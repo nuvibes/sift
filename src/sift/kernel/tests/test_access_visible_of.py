@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which of a list of files a viewer may see is a membership read of its own, seeking each id, and
-answers exactly what the wall's rows for those ids answer, for every way a viewer sees."""
 
 from __future__ import annotations
 
@@ -46,7 +44,6 @@ async def _file(database: Database, world: World, folder: str | None, *, present
 
 
 async def _same(access: Repository, viewer: Viewer, ids: list[str]) -> set[str]:
-    """The membership read's answer, proved equal to the wall's rows for the same ids."""
     seen = await access.visible_of(viewer, ids)
     assert seen == set(await access.assets_of(viewer, ids)), viewer
     return seen
@@ -72,7 +69,6 @@ async def test_the_answer_is_the_walls_for_every_way_a_viewer_sees(
     assert seen[tiles] == seen[opened] == seen[shut] | {concealed}
     assert seen[actors.guest] == {world.solo, world.twin, unreached}
 
-    # Each thing hidden, then shown again: the vault's answer moves, and the two reads with it.
     for kind, thing in (
         ("person", world.person),
         ("tag", world.tag),
@@ -127,7 +123,6 @@ def _steps(path: Path, viewer: Viewer, ids: list[str]) -> int:
 async def test_its_cost_is_the_list_not_the_library(
     access: Repository, actors: Actors, world: World, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Four times the library costs the same twenty ids nothing more."""
     asked = [await _file(temp_db, world, world.mid, present=True) for _ in range(20)]
     for _ in range(200):
         await _file(temp_db, world, world.leaf, present=True)

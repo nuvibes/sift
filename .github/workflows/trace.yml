@@ -1,6 +1,3 @@
-# One browser spec on the runner with Playwright's trace recorded, for a red that this PC cannot
-# reproduce: the trace carries every action, the DOM at each, the console and the network, which
-# a photograph does not. Run by hand, never on a push.
 name: trace
 
 on:
@@ -16,7 +13,6 @@ on:
         type: string
         default: ""
 
-# Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
 
 defaults:

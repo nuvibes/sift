@@ -1,8 +1,3 @@
-/*
- * The file panel on a phone held on its side: the picture has the whole height, and the strip with
- * the way out shares one line over its top edge with the file's bar. The unit environment answers
- * only a plain `screen` rule, so the sideways rule is read as one.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

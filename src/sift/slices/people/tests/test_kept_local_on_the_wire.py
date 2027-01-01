@@ -1,21 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person or a Site kept local says so on every row a screen is handed.
-
-## Why this is a wire field at all, when a route already answers the question
-
-`GET /api/stash-boxes/enrichment/{subject}/{id}` answers where one row stands, and an entity menu
-asks it as the menu opens: one request for the one row somebody right-clicked. That is the right
-shape for a MENU and it cannot be the shape for a MARK: a mark is drawn on every card of a page of
-sixty with nobody pressing anything, so drawing it from that route would be sixty requests to say
-one word. The flag rides on the row instead.
-
-## What each test here is really holding
-
-The wall, the by-id read and the WRITE REPLY, because those are three different statements and a
-screen reads all three. The write reply is the one that looks optional and is not: a screen puts a
-write reply in place of the row it was holding, so a field left out of it is a mark that a rename
-silently takes off the card, the fault `_person_view` guards against for the restricted badge.
-"""
 
 from __future__ import annotations
 
@@ -51,7 +34,6 @@ def test_a_person_kept_local_says_so_on_the_wall(client: TestClient) -> None:
 
 
 def test_a_person_nobody_kept_local_says_so_too(client: TestClient) -> None:
-    """The other half, so the field is not simply always true."""
     sign_in(client)
     person = make_person(client, "Neve Arbor")
 
@@ -69,7 +51,6 @@ def test_a_person_kept_local_says_so_on_their_own_page(client: TestClient) -> No
 
 
 def test_renaming_a_person_hands_the_mark_back(client: TestClient) -> None:
-    """The write reply. A rename that answered False would take the mark off the card."""
     sign_in(client)
     person = make_person(client, "Ada Lumen")
     _keep(client, _KEEP_A_PERSON, person)

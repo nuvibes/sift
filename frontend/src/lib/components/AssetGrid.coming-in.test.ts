@@ -1,7 +1,3 @@
-/*
- * Files coming into a wall of pages by themselves: when they wait, what stays where it is, and what
- * a long import costs. The screen is 1200 by 900 and jsdom lays nothing out, so the boxes are stood in for.
- */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -42,7 +38,6 @@ vi.mock('$lib/api/client', () => ({
 			const limit = Number(query.limit ?? 24);
 			if (server.hold) await server.hold;
 			const items = server.ids.slice(offset, offset + limit).map((id) => {
-				// No two rows alike, or a wall laid wrongly falls back into step.
 				const n = Number(id.replace(/\D/g, ''));
 				const [width, height] = [60 + ((n * n * 31 + n * 17) % 113), 100];
 				return { id, media_type: 'image', width, height, thumb: true, concealed: false };
@@ -95,7 +90,6 @@ beforeEach(() => {
 		const top = this.classList.contains('wall') ? -scroller().scrollTop : 0;
 		return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top } as DOMRect;
 	});
-	// The browser's own observer, for which every tile it watches is on screen.
 	vi.stubGlobal(
 		'IntersectionObserver',
 		class {
@@ -155,7 +149,6 @@ const said = () => host.querySelector('.unseen[role="status"]')?.textContent?.tr
 const pager = () =>
 	host.querySelector('nav.pager .where')?.textContent?.replace(/\s+/g, ' ').trim();
 
-/** Past the window a read holds the next one back for. */
 async function later() {
 	await vi.advanceTimersByTimeAsync(11_000);
 	await settle();
@@ -168,7 +161,6 @@ function placeOf(element: Element): [number, number] {
 	return [Number(found?.[1]), Number(found?.[2])];
 }
 
-/** The tiles on screen, each with its element and where on the screen it is seen. */
 function onScreen() {
 	const seen = new Map<string, { element: Element; x: number; y: number }>();
 	for (const element of host.querySelectorAll<HTMLElement>('.placed')) {
@@ -180,7 +172,6 @@ function onScreen() {
 	return seen;
 }
 
-/** Every tile seen before is the same element, seen in the same place. */
 function stayed(before: ReturnType<typeof onScreen>) {
 	const now = onScreen();
 	expect(before.size).toBeGreaterThan(5);
@@ -404,7 +395,6 @@ describe('further down the page', () => {
 		expect(tile(server.ids[0])).toBeNull();
 
 		await scrollTo(1100);
-		// What was on screen as the answer landed is where it was, thirty files further down.
 		expect(scroller().scrollTop).toBeGreaterThan(1100);
 		expect(pager()).toMatch(/^1-/);
 
@@ -513,7 +503,6 @@ describe('a long import', () => {
 			await vi.advanceTimersByTimeAsync(200);
 		}
 		await later();
-		// A hundred seconds of it, read once in each ten.
 		expect(server.reads.length).toBeLessThanOrEqual(12);
 		expect(server.layouts).toBeLessThanOrEqual(12);
 		expect(tile(server.ids[0]), 'the newest file never came in').not.toBeNull();

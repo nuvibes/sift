@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file is, for an admin's window to show it in its folder.
-
-Apart from `/local-file`, which feeds a drag out of Sift: a file that holds a place keeps its path
-here, as showing it in its folder takes nothing out. The path is still only for this computer.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +20,6 @@ NEVER_EXISTED = "01HX0000000000000000000099"
 
 @pytest.fixture
 def client(app: FastAPI, request: pytest.FixtureRequest) -> Iterator[TestClient]:
-    """A caller with an address, loopback unless a test names another (see `test_local_file`)."""
     host = getattr(request, "param", "127.0.0.1")
     with TestClient(app, client=(host, 51234)) as running:
         yield running
@@ -46,8 +40,6 @@ def test_an_admin_on_this_computer_is_told_the_path(client: TestClient, library:
 
 
 def test_a_file_holding_a_place_still_has_a_folder(client: TestClient, library: Library) -> None:
-    """`/local-file` names no path for it, as that answer feeds a drag out. This one opens nothing
-    and takes nothing out, so the rule is not needed here, and `/local-file`'s stays as it was."""
     sign_in(client)
     asset_id = library.id_of("h264")
     original = Path(str(_where(client, asset_id)["path"]))

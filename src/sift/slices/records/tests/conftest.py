@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An application and a session. Nothing is seeded, and nothing needs to be.
-
-This slice answers with a description of what a field IS, never with any thing's value, so there is
-no library for its answer to depend on. An empty one is the honest fixture.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +37,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str = "admin") -> str:
-    """Become somebody. Returns their user id."""
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"records-{role}", password=PASSWORD
     )

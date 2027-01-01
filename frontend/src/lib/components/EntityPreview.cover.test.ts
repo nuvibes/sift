@@ -1,5 +1,3 @@
-/* What the card says beside the name: a PMV creator, and what put the name on the file it was
- * opened from; and what stands for somebody whose cover will not load. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -13,7 +11,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get }
 }));
 
-/** The chip the card hangs on, wired by hand: a snippet built here cannot spread its props. */
 const chip = createRawSnippet<[{ props: Record<string, unknown> }]>((given) => ({
 	render: () => '<a class="chip" href="/people/p-1">the chip</a>',
 	setup: (node) => {
@@ -54,7 +51,6 @@ afterEach(() => {
 const card = () => document.querySelector<HTMLElement>('.preview');
 const mark = () => card()?.querySelector<HTMLElement>('[role="img"][aria-label="PMV creator"]');
 
-/** The card, open and with its numbers in. */
 async function rested(over: Partial<ComponentProps<typeof EntityPreview>> = {}) {
 	drawn = mount(EntityPreview, {
 		target: document.body.appendChild(document.createElement('div')),

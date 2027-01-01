@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The semantic endpoints over HTTP, against the real application.
-
-What spends the machine's time is admin-only (and refused with 409 while the feature is off);
-what a search needs is open to anybody signed in. Status answers on every install.
-"""
 
 from __future__ import annotations
 
@@ -55,7 +50,6 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 @pytest.fixture
 def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A fetch that downloads nothing and stays open until the test ends."""
     release = threading.Event()
 
     async def held(self: SemanticService, **_: object) -> list[str]:
@@ -64,7 +58,6 @@ def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iter
 
     monkeypatch.setattr(SemanticService, "install_models", held)
     yield
-    # Before the app stops, which waits for the job.
     release.set()
 
 
@@ -85,9 +78,6 @@ def switch_on(client: TestClient) -> None:
     set_app_setting(db_path(client), semantic_settings.ENABLED_KEY, "true")
 
 
-# --- who gets through the door ---------------------------------------------------------------
-
-
 def test_a_guest_is_refused_every_one_of_them(client: TestClient) -> None:
     sign_in(client, "guest")
 
@@ -97,17 +87,11 @@ def test_a_guest_is_refused_every_one_of_them(client: TestClient) -> None:
 
 
 def test_nobody_signed_in_is_refused_every_one_of_them(client: TestClient) -> None:
-    """Signed out, a read is 401 and a write is turned away first by the cross-site check."""
     assert client.get("/api/semantic/status").status_code == 401
     assert client.post("/api/semantic/models/fetch").status_code == 403
 
 
-# --- what the screen reads ---------------------------------------------------------------------
-
-
 def test_status_answers_on_a_fresh_install(client: TestClient) -> None:
-    """Switched off, no models, nothing described, and every one of those is a different fact
-    the screen has to be able to tell apart."""
     sign_in(client, "admin")
 
     body = client.get("/api/semantic/status").json()
@@ -116,7 +100,6 @@ def test_status_answers_on_a_fresh_install(client: TestClient) -> None:
     assert body["ready"] is False
     assert body["installed"] == []
     assert body["described_files"] == 0
-    # Off is a decision somebody made, not a fault to report.
     assert body["problem"] is None
 
 
@@ -168,8 +151,6 @@ def test_status_counts_the_files_not_read_yet_once_it_can_describe(
 def test_status_reads_its_settings_once_and_an_admins_count_off_the_library(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The pane's settings come from one read, and an admin's waiting files from the library's
-    kept count rather than a walk of what they may see."""
     import asyncio
     from collections import Counter
     from contextlib import contextmanager
@@ -181,8 +162,6 @@ def test_status_reads_its_settings_once_and_an_admins_count_off_the_library(
     sign_in(client, "admin")
     switch_on(client)
     client.get("/api/semantic/status")
-    # Each statement with the task that ran it: the first status queued the models' fetch, whose
-    # own settings reads run on the pool's task and are not the request's.
     ran: list[tuple[asyncio.Task[Any] | None, str]] = []
     judged = db_module._judged
 
@@ -226,7 +205,6 @@ def test_status_reads_its_settings_once_and_an_admins_count_off_the_library(
 def test_status_says_no_figure_while_the_library_is_counted(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """While the kept counts are built the poll says so, rather than walking every file."""
     from sift.kernel.content import ContentStore
 
     async def building(self: ContentStore, *_: object) -> None:
@@ -249,11 +227,7 @@ def test_status_names_which_models_and_device_are_chosen(client: TestClient) -> 
     assert body["device"] == "auto"
 
 
-# --- what it refuses to start ------------------------------------------------------------------
-
-
 def test_the_models_are_not_fetched_while_the_feature_is_off(client: TestClient) -> None:
-    """The one network call the switch exists to prevent."""
     sign_in(client, "admin")
 
     answer = client.post("/api/semantic/models/fetch")
@@ -271,7 +245,6 @@ def test_fetching_the_models_queues_a_job_once_it_is_on(
 
     assert answer.status_code == 200
     assert answer.json()["job_id"]
-    # A second press joins it: two downloads would append to one partial file.
     again = client.post("/api/semantic/models/fetch", params={"again": "true"})
     assert again.json()["job_id"] == answer.json()["job_id"]
     database = client.app.state.database.path  # type: ignore[attr-defined]
@@ -279,28 +252,17 @@ def test_fetching_the_models_queues_a_job_once_it_is_on(
     assert SEMANTIC_FETCH_MODELS in registered_alone()
 
 
-# --- removing the index --------------------------------------------------------------------------
-
-
 def test_the_index_can_be_removed_even_with_the_feature_off(client: TestClient) -> None:
-    """Clearing up what an earlier decision left behind is exactly what somebody does after
-    switching it off, so this one does not refuse."""
     sign_in(client, "admin")
 
     answer = client.delete("/api/semantic/index")
 
     assert answer.status_code == 200
     assert answer.json()["removed_frames"] == 0
-    # Queued: on a large library removing it is minutes of writes, never one request's.
     assert answer.json()["job_id"]
 
 
-# --- what looks like this, and who may ask ---------------------------------------------------
-
-
 def test_anybody_signed_in_may_ask_what_looks_like_a_file(client: TestClient) -> None:
-    """The one route here that is not admin-only. It is a way of browsing rather than a control
-    over the install, and refusing a guest would make the feature admin-only in effect."""
     sign_in(client, "guest")
 
     answer = client.get("/api/assets/01HX0000000000000000000099/similar")
@@ -311,8 +273,6 @@ def test_anybody_signed_in_may_ask_what_looks_like_a_file(client: TestClient) ->
 def test_a_file_nothing_knows_about_answers_nothing_rather_than_refusing(
     client: TestClient,
 ) -> None:
-    """The same answer a file they may not see gives. A refusal that differs from an empty answer
-    is a way to ask whether a file exists."""
     sign_in(client, "admin")
 
     body = client.get("/api/assets/01HX0000000000000000000099/similar").json()
@@ -321,8 +281,6 @@ def test_a_file_nothing_knows_about_answers_nothing_rather_than_refusing(
 
 
 def test_the_answer_says_which_of_the_two_ways_found_it(client: TestClient) -> None:
-    """They are not interchangeable, and a screen that drew them identically would have somebody
-    comparing "nearly the same picture" against "a model thinks these resemble each other"."""
     sign_in(client, "admin")
 
     body = client.get("/api/assets/01HX0000000000000000000099/similar").json()
@@ -339,7 +297,6 @@ def test_anybody_signed_in_is_told_what_is_in_the_way(client: TestClient) -> Non
     assert answer.json() == {"available": False, "why": "off"}
 
     switch_on(client)
-    # Exactly these two: the sentence with this machine's hardware in it is an admin's.
     assert client.get("/api/semantic/available").json() == {
         "available": False,
         "why": "no_models",
@@ -396,7 +353,6 @@ def test_nobody_signed_in_is_not_told_whether_it_can(client: TestClient) -> None
 def test_asking_for_the_word_model_answers_while_it_is_still_loading(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Anybody who may search by look may ask; the answer comes before the load ends."""
     import asyncio
     import threading
 
@@ -435,7 +391,6 @@ def test_nobody_signed_in_may_ask_for_the_word_model(client: TestClient) -> None
 
 
 def test_anybody_signed_in_may_ask_how_much_has_been_described(client: TestClient) -> None:
-    """Anybody signed in may ask how much is described; an unready install answers two zeroes."""
     sign_in(client, "guest")
 
     answer = client.get("/api/semantic/coverage")
@@ -447,7 +402,6 @@ def test_anybody_signed_in_may_ask_how_much_has_been_described(client: TestClien
 def test_an_install_that_can_run_the_feature_is_told_the_scoped_counts(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A ready install answers the service's scoped counts."""
 
     async def can_run(self: SemanticService) -> Readiness:
         return Readiness(supported=True, enabled=True, ready=True, family="stub", device="cpu")
@@ -462,14 +416,10 @@ def test_an_install_that_can_run_the_feature_is_told_the_scoped_counts(
 
 
 def test_nobody_signed_in_is_not_told_how_much_has_been_described(client: TestClient) -> None:
-    """Scoped counts, and the scope starts with being signed in at all."""
     assert client.get("/api/semantic/coverage").status_code == 401
 
 
 def test_lookalikes_come_back_resolved_against_whoever_asked(client: TestClient) -> None:
-    """The candidates are found without any notion of who is asking (it is arithmetic over
-    numbers), so the answer goes back through the ordinary read. That is what narrows it to what
-    this user may actually see, in the one statement every other screen uses."""
     import asyncio
 
     from sift.kernel.db import Database
@@ -521,21 +471,15 @@ def test_lookalikes_come_back_resolved_against_whoever_asked(client: TestClient)
 def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A file the asker may not see answers exactly as an invented id: the subject is resolved
-    before the lookalikes. The stand-in answers per subject and the neighbour is shared, so the two
-    replies would really differ without the guard."""
     from sift.slices.semantic.similar import Similar, Tier
     from sift.testing.library import seed_asset, seed_root, share_folder
 
-    # Asset ids differ before their last character: `seed_asset` derives the location id from it.
     withheld_id, neighbour_id = "01HX0000000000000000000201", "01HX0000000000000000000212"
     private_root, private_folder = "01HX0000000000000000000200", "01HX0000000000000000000203"
     shared_root, shared_folder = "01HX0000000000000000000204", "01HX0000000000000000000205"
     invented_id = "01HX0000000000000000000299"
 
     settings = get_settings()
-    # Separate directories, because a root's path is unique: two roots sharing one is a state the
-    # application cannot produce.
     private_path = tmp_path / "library" / "private"
     shared_path = tmp_path / "library" / "shared"
     for directory in (private_path, shared_path):
@@ -543,8 +487,6 @@ def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(
 
     guest_id = sign_in(client, "guest")
 
-    # One file nobody shared, and one the guest may see. The similarity runs from the first to the
-    # second, which is precisely the direction the guard has to stop.
     seed_root(
         db_path(client), private_root, folder_id=private_folder, path=private_path, name="Priv"
     )
@@ -572,15 +514,12 @@ def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(
     share_folder(db_path(client), shared_folder, guest_id, grant_id="01HX0000000000000000000206")
 
     async def pretend(asset_id: str, *, limit: int = 200, asker: object = None) -> Similar:
-        """The service's own shape: neighbours for a file it has described, nothing for anything
-        else. An id that names no file has no fingerprint to compare, which is the cheap tier."""
         if asset_id == withheld_id:
             return Similar(tier=Tier.LOOKS, neighbours=((neighbour_id, 0.2),))
         return Similar(tier=Tier.MATCHES, neighbours=())
 
     client.app.state.semantic.similar_to = pretend  # type: ignore[attr-defined]
 
-    # The guest really can reach the neighbour, so an unguarded reply would carry its id.
     assert client.get(f"/api/assets/{neighbour_id}/similar").status_code == 200
 
     invented = client.get(f"/api/assets/{invented_id}/similar")
@@ -591,11 +530,7 @@ def test_a_file_the_asker_may_not_see_answers_exactly_as_an_invented_id_does(
     assert withheld.json() == {"tier": "matches", "items": []}
 
 
-# --- moving a library to the new models ------------------------------------------------------
-
-
 def on_compact(client: TestClient) -> None:
-    """A library made when `compact` was chosen: it reads that set until the switch."""
     from sift.testing.library import write_rows
 
     write_rows(
@@ -605,8 +540,6 @@ def on_compact(client: TestClient) -> None:
 
 
 def _read_the_set_again(client: TestClient) -> None:
-    """After a write to `semantic_set` from here: the running service reads it once and keeps it,
-    as only its own switch changes it, and any task of its own may have been the one to read it."""
     from sift.kernel.wiring import part_of_app
     from sift.slices.semantic.service import SERVICE
 
@@ -665,7 +598,6 @@ def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_pres
     client.post("/api/semantic/switch")
     switched = client.post("/api/semantic/switch/now")
     assert switched.status_code == 200
-    # No going back: a library on the new models has nothing beside to stop.
     assert client.delete("/api/semantic/switch").status_code == 409
 
 
@@ -718,8 +650,6 @@ def switch_figures(client: TestClient) -> dict[str, object]:
 def _held_back(
     client: TestClient, tmp_path: Path, *names: str, transient: int | None = 1
 ) -> list[str]:
-    """A switch-over whose tasks are done, and these files described by the old models only:
-    tried with the new ones, or given up on (0), or never tried (None)."""
     from sift.slices.semantic import weights
     from sift.testing.library import write_rows
 
@@ -769,7 +699,6 @@ def _held_back(
 def test_files_never_tried_are_counted_apart_from_the_ones_that_were(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Nothing is queued for them and nothing failed: no file is said to have been tried."""
     sign_in(client, "admin")
     switch_on(client)
     _held_back(client, tmp_path, "a.mp4", "b.mp4", transient=None)
@@ -788,7 +717,6 @@ def test_files_the_switch_does_not_wait_for_are_counted_by_why(
     sign_in(client, "admin")
     switch_on(client)
     ids = _held_back(client, tmp_path, "a.mp4", "b.mp4", "c.mp4", transient=0)
-    # Off the disk too: a read of the folder by the running app brings back a file it finds there.
     (tmp_path / "library" / "a.mp4").unlink()
     write_rows(
         db_path(client),
@@ -803,8 +731,6 @@ def test_files_the_switch_does_not_wait_for_are_counted_by_why(
 def test_a_switch_over_says_the_same_two_numbers_here_and_on_its_row(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A file in the reader's Hidden is described like any other, and one whose copies are gone is
-    not waited for: each stood in one screen's figures and not in the other's."""
     from sift.slices.media_jobs.tests.support import counted_page
     from sift.slices.semantic import weights
     from sift.testing.auth import hide_for_caller
@@ -888,7 +814,6 @@ def test_nothing_holds_a_library_back_that_is_not_being_moved(client: TestClient
 
 
 def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient) -> None:
-    """Told from the queue: no check has run, so no note says it."""
     sign_in(client, "admin")
     switch_on(client)
     on_compact(client)
@@ -907,7 +832,6 @@ def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient)
     def the_walk_alone() -> bool:
         return switch_figures(client)["running_jobs"] == 1
 
-    # The check the cancel asked for may still be running beside the new walk.
     assert until_here(the_walk_alone, "the check after the cancel ended")
 
 
@@ -982,9 +906,6 @@ def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(
 
 
 async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
-    """With files waiting and every kind priced, the time is the work spread over the workers
-    the describing pool runs, or the measured pace once there is one. That is the offer's: once
-    under way, its task's record times it."""
     from dataclasses import replace
     from importlib import import_module
     from types import SimpleNamespace
@@ -1049,7 +970,6 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)))
     alone = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
     admin = Viewer(id="admin", role=Role.ADMIN, show_hidden=True)
-    # The package exports the router itself under the module's name.
     switch = import_module("sift.slices.semantic.router")._switch
 
     async def timed(ledger: Ledger, asked: object) -> tuple[int | None, int | None]:
@@ -1059,14 +979,11 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
 
     assert await timed(Ledger(None), request) == time_left.measured(60.0, None, 2)
     assert await timed(Ledger(None), alone) == time_left.measured(60.0, None, 1)
-    # A video is as many pictures as the frames read of it: eleven of one this long.
     left["video"] = SimpleNamespace(files=2, lengths={11: 2})
     assert await timed(Ledger(None), request) == time_left.measured(192.0, None, 2)
     del left["video"]
     assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)
-    # The kinds as this run's minutes priced them, not the live price alone.
     assert await timed(Ledger(4.0, moved=15.0), request) == time_left.measured(150.0, 4.0, 2)
-    # Under way, its task's record says when it ends, and nothing here says otherwise.
     state = replace(state, under_way=True, held_back=0)
     assert await timed(Ledger(4.0), request) == (None, None)
 

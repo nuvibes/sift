@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every route that CHANGES a cover answers with the thing whose cover it changed.
-
-The client replaces the row it holds with the reply, so a cover route answering `null` makes the
-screen report a failure for a write that landed. `api.put<T>` asserts the reply type rather than
-deriving it, so no type checker sees this. Every mounted route ending `/cover` or
-`/cover-picture` that writes must declare a response model; `ANSWERS_WITH_NOTHING` is empty.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +17,6 @@ from sift.testing.routes import leaf_routes
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The real application, for its ROUTE TABLE only, with no worker pool: no request is sent."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
@@ -36,8 +28,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     get_settings.cache_clear()
 
 
-#: Cover writers deliberately answering with no body, and why. Empty: every one's client reads a
-#: field off the reply.
 ANSWERS_WITH_NOTHING: dict[tuple[str, str], str] = {}
 
 _WRITES = {"PUT", "POST", "PATCH"}
@@ -55,8 +45,6 @@ def _cover_writers(app: FastAPI) -> list[tuple[str, str, APIRoute]]:
     return found
 
 
-#: The things that carry a cover, by route stem, each set by picking a file (`/cover`) or
-#: uploading a picture (`/cover-picture`). A username has no page to choose one on.
 COVERED = (
     "/api/collections/{collection_id}",
     "/api/people/{person_id}",
@@ -68,7 +56,6 @@ COVERED = (
 
 
 def test_the_family_is_all_here(app: FastAPI) -> None:
-    """The family is all here, named, so a scan matching nothing fails."""
     found = sorted((method, path) for method, path, _ in _cover_writers(app))
     expected = sorted(
         [("PUT", stem + "/cover") for stem in COVERED]
@@ -95,8 +82,6 @@ def test_every_cover_write_answers_with_the_row(app: FastAPI) -> None:
 
 @pytest.mark.parametrize("suffix", ["/cover", "/cover-picture"])
 def test_the_two_ways_in_answer_alike(app: FastAPI, suffix: str) -> None:
-    """Picking a file and uploading a picture answer with the SAME shape, per entity: the screen
-    replaces its row with either."""
     by_entity = {
         path.removesuffix(suffix): route.response_model
         for _method, path, route in _cover_writers(app)

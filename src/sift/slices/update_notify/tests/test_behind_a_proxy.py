@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""When the proxy is what kept the release list out, the check's row says so."""
 
 from __future__ import annotations
 

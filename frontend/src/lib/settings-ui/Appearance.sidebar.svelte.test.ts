@@ -1,6 +1,3 @@
-/* The Appearance pane mounted: the sidebar's rows shown, hidden, moved and reset from here, and the
- * tile-size note a guest is told. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { rail } from '$lib/components/shell/rail-state.svelte';
@@ -37,7 +34,6 @@ vi.mock('$lib/grid/tile-marks.svelte', async (original) => {
 	real.tileMarks.load = async () => {};
 	return real;
 });
-/* The pickers and the tile picture have their own test files. */
 vi.mock('./ThemeChoices.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -183,7 +179,6 @@ describe('the sidebar, arranged from here', () => {
 		expect(order().slice(0, 3)).toEqual(['browse', 'sites', 'people']);
 	});
 
-	/* What comes under a still pointer as the rows slide: the row itself, or the list between two. */
 	it.each([
 		['the row itself', () => handle('people').closest('li')!],
 		['a gap between two rows', () => host.querySelector('ul.rows')!]

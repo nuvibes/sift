@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A subscribed file taken in again: what a newer one keeps, replaces and takes out, and what a
-check does and never does. The address is stood in: `fetch` answers what each test says."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ import aiohttp
 import pytest
 from structlog.testing import capture_logs
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
@@ -73,8 +70,6 @@ async def _public(url: str, here: bool) -> None:
 
 
 class Publisher:
-    """What the address answers next, and how often it was asked."""
-
     def __init__(self) -> None:
         self.raw: bytes | None = None
         self.asked = 0
@@ -168,8 +163,6 @@ async def test_a_confirmed_match_stays_when_the_file_drops_its_person(
     store: Store,
     temp_db: Database,
 ) -> None:
-    """Only the faces the file gave go: the person, a face confirmed on her, and a face the file
-    gave her that has since been matched to a file of hers, stay."""
     subscribed = await _subscribed(subscriptions)
     publisher.raw = a_pack(version="1", people=["Ada Lovelace", "Grace Hopper"])
     await subscriptions.check(subscribed, KEY)
@@ -230,7 +223,6 @@ async def test_a_merged_person_stays_merged(
     store: Store,
     temp_db: Database,
 ) -> None:
-    """A merge moves the file's claim to the person kept; the newer file follows it there."""
     subscribed = await _subscribed(subscriptions)
     publisher.raw = a_pack(version="1")
     await subscriptions.check(subscribed, KEY)
@@ -379,7 +371,6 @@ async def test_the_address_is_sealed_and_in_no_log_line(
 async def test_delete_face_data_takes_the_subscriptions_and_their_addresses(
     subscriptions: Subscriptions, publisher: Publisher, service: FaceService, temp_db: Database
 ) -> None:
-    """Left in place, the next check would bring the deleted people back."""
     kept = await _subscribed(subscriptions)
     publisher.raw = a_pack(version="1")
     await subscriptions.check(kept, KEY)
@@ -450,7 +441,6 @@ async def test_a_file_removed_by_hand_during_an_unsubscribe_takes_nothing_twice(
 async def test_forgetting_all_counts_only_the_ones_it_forgot_itself(
     subscriptions: Subscriptions, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One is removed by its own press while the others go."""
     older = await _subscribed(subscriptions)
     await _subscribed(subscriptions)
     real = subscriptions._secrets.forget
@@ -475,7 +465,6 @@ async def test_a_check_of_one_gone_or_paused_since_it_was_queued_asks_nothing(
     assert await subscriptions.check("no-such-one", KEY) is None
     assert await subscriptions.check(subscribed, KEY, scheduled=True) is None
     assert publisher.asked == 0
-    # A press asks a paused one all the same.
     assert await subscriptions.check(subscribed, KEY) == "unchanged"
     assert publisher.asked == 1
 
@@ -555,7 +544,6 @@ async def test_faces_turned_off_while_the_file_was_read_takes_nothing_in(
 async def test_a_file_with_its_numbers_missing_is_refused_as_not_one(
     subscriptions: Subscriptions, publisher: Publisher, store: Store
 ) -> None:
-    """The manifest reads and the numbers it lists are not in the file."""
     subscribed = await _subscribed(subscriptions)
     whole = BytesIO()
     with zipfile.ZipFile(BytesIO(a_pack())) as held, zipfile.ZipFile(whole, "w") as cut:
@@ -625,7 +613,6 @@ async def test_each_file_taken_in_is_a_history_line_that_says_what_came_and_what
     await subscriptions.check(subscribed, KEY)
     publisher.raw = a_pack(version="2", people=["Ada Lovelace"])
     await subscriptions.check(subscribed, KEY)
-    # The same file again is no line.
     await subscriptions.check(subscribed, KEY)
 
     lines = await temp_db.fetch_all(
@@ -665,8 +652,6 @@ async def test_a_file_taken_in_draws_no_picture_and_has_no_undo_of_its_own() -> 
 
 
 class _Unlocked:
-    """The system's key, or None while it waits for a password."""
-
     def __init__(self, key: bytes | None) -> None:
         self._key = key
 
@@ -711,7 +696,6 @@ async def test_the_daily_run_queues_the_checks_and_each_asks_once_the_key_is_the
     assert str(waiting.value).endswith(f"{SEALED}.")
     assert publisher.asked == 0
 
-    # Paused since it was queued: a daily check keeps to that, and a press does not.
     await subscriptions.pause(subscribed, paused=True)
     await temp_db.execute(
         "UPDATE jobs SET state = 'queued', claimed_by = NULL WHERE type = ?",

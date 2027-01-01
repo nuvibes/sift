@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag put on files by hand is one line in History with an Undo: it takes the tag off the files
-that press put it on and no other, and lets go of a tag the press created."""
 
 from __future__ import annotations
 
@@ -86,7 +84,6 @@ def test_the_undo_takes_the_tag_off_the_files_the_press_put_it_on_and_no_other(
     assert (undone["undone"], undone["said"]) == (True, None)
     assert _on(client, dunes) == {library.shared}
     assert _tags(client) == [DUNES]
-    # Nothing is left for a second one.
     assert client.post(f"/api/workbench/decisions/{receipt}/undo", json={}).status_code == 404
 
 
@@ -130,7 +127,6 @@ def test_a_typed_name_creates_a_tag_that_the_undo_removes_and_says_so(
     made = first["tag"]
     assert (made["name"], made["made"]) == (DUNES, True)
 
-    # The rest of a selection too large for one request.
     then = _put(client, [library.private], made["id"], decision_ids=first["decision_ids"])
 
     assert then["decision_ids"] == first["decision_ids"]
@@ -275,7 +271,6 @@ async def test_while_a_file_or_the_tag_is_in_a_shut_hidden_nothing_goes(
     assert await on.reverse(admin, receipt.id, receipt.payload) == Reversal(0, 1, VAULT_LOCKED_MANY)
     assert touched == []
 
-    # What hiding the tag left on its own row would hold it.
     await temp_db.execute("DELETE FROM tag_user_state")
     opened = replace(admin, show_hidden=True)
     assert await on.reverse(opened, receipt.id, receipt.payload) == Reversal(1, 1, REMOVED_TOO)

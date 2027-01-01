@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A copy past Windows' limit is made and kept, and a sample's leftovers are tidied."""
 
 from __future__ import annotations
 
@@ -73,7 +72,6 @@ async def test_the_copy_lands_beside_a_deep_original(
             job_queue=job_queue,
         )
         assert sorted(one.name for one, _entry in listed(folder)) == ["clip-10MB.mp4", "clip.mp4"]
-        # What the stand-in encoder wrote last: its bytes, and 32 more for each run of it.
         made = (CORPUS / "accepted.mp4").read_bytes() + bytes(32 * len(ran.calls))
         assert read_bytes(folder / "clip-10MB.mp4") == made
     assert system_tree(folder / "clip.mp4") in ran.calls[0]
@@ -98,7 +96,6 @@ async def test_an_edits_copy_passes_the_limit_beside_an_original_that_does_not(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The added words of the copy's name are what makes its path too long."""
     inside = "d" * (FILE - len(str(managed.path / "x" / "photo.jpg")) + 1)
     folder = managed.path / inside
     assert len(str(folder / "photo.jpg")) == FILE

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What each press of a swap asks of the server. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -43,7 +42,6 @@ afterEach(() => {
 
 const PICKS = [{ kind: 'asset', id: 'f1' }] as never;
 
-/* The press, the verb and address it goes to, and what it carries. */
 const PRESSES: [string, () => Promise<unknown>, 'get' | 'post' | 'put' | 'del', string, unknown][] =
 	[
 		[

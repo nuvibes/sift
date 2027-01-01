@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every path the front door sorts is one a route answers, so a renamed route cannot slip out of
-the list that kept it at home, and a write no route takes stops at the door."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ def test_a_listed_write_is_a_route(root: str) -> None:
     assert _answers(root, {path for _verb, path in _WRITES})
 
 
-#: What a guest does about their own request: the only swap writes answered from outside.
 _A_GUESTS_ASKING = {
     ("POST", "/api/swap/requests"),
     ("POST", "/api/swap/requests/{request_id}/withdraw"),
@@ -77,12 +74,8 @@ def test_what_lets_somebody_in_or_removes_asks_for_the_password(verb: str, path:
     assert reach_of(verb, path) is Reach.ASKS
 
 
-# --- the whole table, asked from outside -----------------------------------------------------
-
-
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The real application, for its route table and its door."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
@@ -90,7 +83,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     get_settings.cache_clear()
 
 
-#: What the stand-in behind the door answers, so a request it let in is told from its refusals.
 LET_IN = 299
 
 
@@ -102,7 +94,6 @@ async def _behind(scope: Scope, receive: Receive, send: Send) -> None:
 async def _ask(
     asked: ASGIApp, app: FastAPI, method: str, path: str, *, away: bool = True
 ) -> tuple[int, str]:
-    """The status and the words of the answer to exactly this path, at an unhurried pace."""
     provide(app, FRONT_DOOR, FrontDoor(host=PUBLIC_HOST))
     headers = from_outside() if away else {"host": "localhost"}
     status, body = 0, b""
@@ -160,5 +151,4 @@ async def test_every_real_route_reaches_as_far_as_the_lists_say(app: FastAPI) ->
 )
 async def test_a_write_no_route_takes_stops_at_the_door(app: FastAPI, path: str) -> None:
     assert await _ask(app, app, "POST", path) == (403, front_door.NOT_OPEN)
-    # At home the router answers it, as it did.
     assert await _ask(app, app, "POST", path, away=False) == (405, "Method Not Allowed")

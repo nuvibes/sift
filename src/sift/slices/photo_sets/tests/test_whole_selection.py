@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put into a Photo Set and taken out again: one task each way, and one
-line in History however many pages it took."""
 
 from __future__ import annotations
 
@@ -45,8 +43,6 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, shoot: Shoot
     )
     assert [(one["verb"], one["touched"]) for one in lines] == [("linked", 3), ("unlinked", 3)]
 
-    # The task's own Undo is the one line's, and puts every picture back where it stood, whichever
-    # page took it out.
     assert [added, removed] == [{"kind": "photo_set_change", "id": one["id"]} for one in lines]
     undone = client.post(f"/api/photo-sets/changes/{removed['id']}/undo")
     assert undone.is_success, undone.text

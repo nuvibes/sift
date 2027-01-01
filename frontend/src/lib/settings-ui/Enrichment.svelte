@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* What a stash-box is allowed to write, field by field. */
 	import { onMount, type Snippet } from 'svelte';
 	import {
 		fetchSettings,
@@ -22,9 +21,7 @@
 	import { optionsFor } from './control';
 
 	interface Props {
-		/** The section's list of stash-boxes, for the status line. Read, never loaded, here. */
 		boxes?: StashBoxes;
-		/** The list itself, drawn by the section after the rows. */
 		list?: Snippet;
 	}
 
@@ -32,12 +29,8 @@
 
 	const SECTION = 'Stash-boxes';
 
-	/** The prefix every per-field rule's key opens with. */
 	const RULE = 'enrich.';
 
-	/** What each subject is called as a heading here. */
-	/* Plain plural nouns, the way every heading in Sift's settings is written: "A person" reads
-	   as the start of a sentence rather than as the name of a group of rows. */
 	const HEADINGS: Record<string, string> = {
 		person: 'People',
 		site: 'Sites',
@@ -51,25 +44,15 @@
 	let loadFailed = $state(false);
 	let failure: unknown = $state(null);
 
-	/* The switches behind More settings, in the order somebody reads them rather than the order
-	 * they sort in. */
 	const SWITCH_ORDER = [
-		/* Which stash-box the lookups nobody pressed ask: the routing of the automatic runs. */
 		'stash_boxes.auto_box',
 		'stash_boxes.duration_tolerance_s',
-		/* "Confirm exact matches automatically": it decides only for the runs nobody pressed (a
-		   pressed Auto-enrich accepts an exact match on its own), so it sits after the choices
-		   that shape every lookup. */
 		'stash_boxes.apply_certain'
-		/* `records.show_every_field` is on Appearance, not here: it changes nothing but how much
-		   of a record is DRAWN. */
 	];
 
 	const consentEntry = $derived(entries.find((one) => one.key === STASH_SCAN_KEY));
 	const on = $derived(values[STASH_SCAN_KEY] === true);
 
-	/* More settings and the switches behind it are drawn only while lookups are on: a link
-	   landing on one while they are off rings the switch and says so. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			if (on || loading || !consentEntry?.label) return null;
@@ -91,8 +74,6 @@
 				return (at === -1 ? SWITCH_ORDER.length : at) - (bt === -1 ? SWITCH_ORDER.length : bt);
 			})
 	);
-	/* Grouped by what the rule is ABOUT, in the order the server sent them, which is the order
-	   the record is read in, so the rules for a person line up with the person's own page. */
 	const grouped = $derived.by(() => {
 		const out = new Map<string, SettingEntry[]>();
 		for (const one of entries) {
@@ -105,7 +86,6 @@
 		return [...out];
 	});
 
-	/* The one answer every rule holds, or null where they disagree. */
 	const rules = $derived(entries.filter((one) => one.key.startsWith(RULE)));
 
 	function sharedAcross(across: SettingEntry[]): string | null {
@@ -119,20 +99,14 @@
 
 	const shared = $derived(sharedAcross(rules));
 
-	/** The three options, each with its note, taken from any one rule. They are declared
-	 * identically on all of them. */
 	const strategies = $derived(rules[0] ? optionsFor(rules[0]) : []);
 
 	onMount(() => void load());
 
-	/* And again when a setting moves somewhere else: this account in a browser, a second window,
-	 * or another admin changing one the installation shares. */
 	whenChanged(settingChanges, () => void load());
 
-	/** Rising, so an older read cannot land over a newer one. */
 	let asked = 0;
 
-	/* The skeleton is for the FIRST read only (`loading` starts true and is never set again). */
 	async function load() {
 		const mine = ++asked;
 		const first = entries.length === 0;
@@ -140,8 +114,6 @@
 			const sections = await fetchSettings();
 			if (mine !== asked) return;
 			const section = sections.find((one) => one.name === SECTION);
-			// A section that is absent is different from one that is present and empty: absent means
-			// the request did not answer for it, and silence must not read as "there is nothing here".
 			[loadFailed, failure] = [section === undefined, null];
 			entries = section?.settings ?? [];
 			values = Object.fromEntries(entries.map((one) => [one.key, one.value]));
@@ -152,8 +124,6 @@
 		}
 	}
 
-	/* Every rule together, in ONE request. A loop of thirty-five saves would be thirty-five
-	 * round trips, thirty-five change broadcasts and thirty-five chances to end up half applied. */
 	async function saveAll(next: string) {
 		const before = { ...values };
 		const batch = Object.fromEntries(rules.map((one) => [one.key, next]));
@@ -177,8 +147,6 @@
 		}
 	}
 
-	/* Where lookups stand, in one line under the switch, read from the list of stash-boxes the
-	   section already holds. */
 	const usable = $derived(
 		(boxes?.items ?? []).filter((box) => box.enabled && box.has_key && box.key_ready)
 	);
@@ -199,7 +167,6 @@
 	const pages = $derived(on && switches.length > 0 ? [morePage] : []);
 </script>
 
-<!-- More settings: the switches that shape every lookup, for somebody tuning it. -->
 {#snippet moreSettings()}
 	<SettingGroup>
 		{#each switches as entry (entry.key)}
@@ -249,11 +216,6 @@
 			{#snippet always()}
 				{@render list?.()}
 				{#if rules.length > 0}
-					<!--
-						Forty settings, one question. As forty menus in four blocks, each carrying the
-						same sentence of help, answering them would mean reading the same three options
-						forty times.
-					-->
 					<PresetGroup
 						heading="Stash-box fields"
 						help="Choose what Sift does with each detail from a stash-box."

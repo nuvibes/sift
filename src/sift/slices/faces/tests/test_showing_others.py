@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file a pass filed for somebody while its faces say otherwise: the kept rows are the folder
-pass's own veto, a Yes takes the name off, a No keeps it by a person's word, and each is undone
-whole."""
 
 from __future__ import annotations
 
@@ -12,7 +9,6 @@ from typing import cast
 import pytest
 from structlog.testing import capture_logs
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
@@ -44,8 +40,6 @@ pytestmark = pytest.mark.integration
 
 
 class Filed:
-    """Bryn Calloway filed by a folder on six files, each with other faces on it."""
-
     def __init__(self) -> None:
         self.bryn = self.elina = ""
         self.files: dict[str, str] = {}
@@ -253,8 +247,6 @@ async def test_a_hidden_file_is_neither_listed_nor_reached(
 
 
 class _Pressed:
-    """A task as its handler sees it."""
-
     def __init__(self, user_id: str, payload: dict[str, object]) -> None:
         self.pressed_by = user_id
         self.payload = payload
@@ -446,7 +438,6 @@ async def test_a_file_filed_by_hand_as_the_press_lands_is_left_and_no_receipt_is
         await _filed_by_hand(temp_db, filed.bryn, asset_id)
         return await name_of(person_id)
 
-    # Read between the question's rows and the write.
     monkeypatch.setattr(store, "person_name", filed_meanwhile)
     answer = service.keep_showing_others if keep else service.take_off_showing_others
 
@@ -554,7 +545,6 @@ async def test_a_read_about_one_person_holds_no_file_of_another(
     assert {one.asset_id for one in of_bryn} == {
         filed.files[key] for key in ("other", "two_others", "refused", "waits")
     }
-    # Bryn's file, where Elina is filed with her own face on it: a Yes about her leaves it.
     done = await service.take_off_showing_others(admin, filed.elina, list(filed.files.values()))
     assert done.changed == 1
     assert (await _source(temp_db, filed.elina, filed.files["other"]))[0] == "folder"

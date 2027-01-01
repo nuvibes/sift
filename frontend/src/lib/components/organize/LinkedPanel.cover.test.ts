@@ -1,4 +1,3 @@
-/* The kind of link shown, chosen from the bar and kept in the address, each kind its own list. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { PagerProps } from '$lib/components/common/Pager.svelte';

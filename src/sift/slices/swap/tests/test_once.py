@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each file read once: the whole-file check at the end, for a side whose hello says `once`, and
-the shape an older Sift knows for one that does not. On loopback, with the session tests' rigs."""
 
 from __future__ import annotations
 
@@ -50,7 +48,6 @@ _COUNT = transfer.chunk_count(len(_DATA))
 
 
 async def _as_it_is(source: Path, _workdir: Path) -> Prepared:
-    """An original made ready as `transfer.prepare` makes one: its stamp, nothing read whole."""
     info = source.stat()
     return Prepared(source, info.st_size, copy=False, stamp=(info.st_size, info.st_mtime_ns))
 
@@ -58,9 +55,6 @@ async def _as_it_is(source: Path, _workdir: Path) -> Prepared:
 def _pieces_of(data: bytes) -> str:
     chunks = [data[n * CHUNK_SIZE : (n + 1) * CHUNK_SIZE] for n in range(_COUNT)]
     return pieces.pieces_digest(transfer.chunk_digest(one) for one in chunks)
-
-
-# --- the pieces' digest and the version ----------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -118,15 +112,9 @@ async def test_the_senders_pieces_digest_reads_only_the_pieces_it_never_sent(
         await pieces.pieces_of(ready, sent)
 
 
-# --- two Sifts: each file read once, or twice for a side that checks first ------------------------
-
-
 async def _a_swap_of_one_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, older: bool
 ) -> tuple[dict[str, bytes], Counter[str], list[dict[str, Any]]]:
-    """A real host sending `_DATA` to a real guest. What landed, how often the host read each
-    chunk of the original, and every header it sent. With `older`, each side reads the other's
-    hello as an older Sift's, which never says `once`."""
     library = tmp_path / "library"
     library.mkdir()
     (library / "a.bin").write_bytes(_DATA)
@@ -168,15 +156,12 @@ async def _a_swap_of_one_file(
     monkeypatch.setattr(swap.Conn, "send", recorded)
     if older:
         real_peer = handshake._peer
-        # Both sides read the other from the joining exchange through the one function.
         monkeypatch.setattr(handshake, "_peer", lambda *args: replace(real_peer(*args), once=False))
     host_db = await _database(tmp_path / "host.sqlite3")
     guest_db = await _database(tmp_path / "guest.sqlite3")
     hoster = _Hoster()
     proxy = _Proxy(hoster)
     await proxy.start()
-    # The rig's two-second watchdog, tripped on a loaded runner, cuts the stream and the file is
-    # sent again from what landed: a count of reads needs one unbroken stream.
     patient = {"watchdog_seconds": 30.0}
     host = _sessions(
         host_db,
@@ -234,9 +219,6 @@ async def test_a_file_is_read_once_unless_the_receiver_checks_the_whole_first(
         assert all(len(one["version"]) == 64 and "digest" not in one for one in headers)
 
 
-# --- a host against a guest written by hand ----------------------------------------------------
-
-
 @pytest.mark.integration
 @_needs_psk
 @pytest.mark.parametrize(("once", "changed"), [(True, False), (True, True), (False, False)])
@@ -266,7 +248,6 @@ async def test_a_host_names_the_version_only_to_a_guest_that_says_once(
             chunk = await stream.read(WITHIN)
             assert isinstance(chunk, Chunk)
             await stream.send({"ack": chunk.index, "file": 0})
-        # The rest of the file was held from before: the host reads it now for the digest.
         if changed:
             (tmp_path / "library" / "a").write_bytes(_DATA + b"edited")
             await stream.send({"check": 0})
@@ -274,7 +255,6 @@ async def test_a_host_names_the_version_only_to_a_guest_that_says_once(
             return
         await stream.send({"check": 0})
         assert await stream.read(WITHIN) == {"file": 0, "pieces": _pieces_of(_DATA)}
-        # Asked again, and again: the same answer, the file read for it once.
         for _ in range(3):
             await stream.send({"check": 0})
             assert await stream.read(WITHIN) == {"file": 0, "pieces": _pieces_of(_DATA)}
@@ -315,11 +295,7 @@ async def test_a_file_that_cannot_be_read_whole_for_an_older_guest_is_made_ready
         assert len(made) == 2
 
 
-# --- a guest against a host written by hand ----------------------------------------------------
-
-
 def _versioned(index: int, version: str, chunks: list[int]) -> dict[str, Any]:
-    """A header as a host sends it to a guest that says `once`."""
     return {
         "file": index,
         "size": len(_DATA),
@@ -379,9 +355,6 @@ async def test_a_guest_lands_a_file_only_when_the_pieces_digest_matches(
 async def test_a_guest_resumes_by_version_across_a_cut(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The chunks a guest holds are kept by the sender's version of the file: a stream that comes
-    back with the same version is told what the guest has, and the whole is still checked."""
-    # Every chunk written down as it is verified, so the manifest can be read after two.
     monkeypatch.setattr(receiving, "RECORD_EVERY", 1)
     async with _guest_rig(tmp_path, {"a": _DATA}, retry_seconds=0.1) as rig:
         control = await rig.connected()
@@ -396,7 +369,6 @@ async def test_a_guest_resumes_by_version_across_a_cut(
         assert manifest is not None and (manifest.version, manifest.digest) == ("v" * 64, None)
         assert manifest.done == (0, 1)
 
-        # The tunnel goes; the guest dials again, and the host answers its hello.
         live = rig.live
         rig.lock_with[0] = os.urandom(32)
         assert rig.pinger is not None

@@ -1,13 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A small database shaped like Stash's (schema 85), holding the few rows a test names.
-
-Only the tables and columns the reader reads, with Stash's own names, so a test can say what a
-Stash library holds without a copy of anybody's. The names are this project's invented cast.
-"""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (builds a foreign database file that is not a Sift library)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
 _TABLES = (
@@ -75,31 +70,23 @@ _TABLES = (
     ),
 )
 
-#: The stash-box every id in the fixture names, by its address.
 BOX = "https://stash-box.example/graphql"
 
-#: The zip the fixture's zipped picture sits in, beside the scenes.
 ZIP = "set.zip"
 
-#: The folder Stash scans, as Stash spells it.
 TOP = "/media/stash/Clips"
 
-#: The OSHash of the one scene a test finds by fingerprint alone.
 OSHASH = "00ffee1122334455"
 
-#: The third scene's fingerprints, for the file that arrives after a run (`waiting=True`): its
-#: OSHash, and its video fingerprint as Stash stores one (a signed 64-bit number) and as Sift does.
 WAITING_OSHASH = "1234abcd5678ef90"
 WAITING_PHASH = -2
 WAITING_PHASH_HEX = "fffffffffffffffe"
 
-#: The one person, Site and tag only the waiting scene carries.
 WAITING_PERSON = "Jane Moe"
 WAITING_SITE = "Moe Studio"
 WAITING_TAG = "Rooftop"
 
 
-#: The gallery `gallery=N` adds, and the name of its Nth picture's file.
 GALLERY = "Poolside"
 
 
@@ -107,21 +94,17 @@ def picture(number: int) -> str:
     return f"pool-{number:02d}.jpg"
 
 
-#: The person, Site and tag `extras=True` adds that Stash attaches to nothing, and the group.
 ALONE_PERSON = "Jane Alone"
 ALONE_SITE = "Lone Studio"
 ALONE_TAG = "Unused"
-#: The tag only the first person wears, on no file.
 WORN_TAG = "Freckles"
 GROUP = "Poolside Movie"
 
-#: A picture Stash keeps in its database, and one it keeps as a file in its blobs folder.
 IN_DATABASE = "aa11bb22cc33dd44ee55ff6677889900"
 IN_FOLDER = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
 
 
 def a_png() -> bytes:
-    """The smallest picture ffmpeg reads: one pixel, as a PNG."""
     import struct
     import zlib
 
@@ -137,8 +120,6 @@ def a_png() -> bytes:
 
 
 def blobs_folder(folder: Path) -> Path:
-    """Stash's blobs folder with the one picture `extras=True` keeps as a file, where Stash puts
-    it (two folders named by the checksum's first two pairs of characters)."""
     place = folder / IN_FOLDER[:2] / IN_FOLDER[2:4]
     place.mkdir(parents=True, exist_ok=True)
     (place / IN_FOLDER).write_bytes(a_png())
@@ -154,16 +135,6 @@ def make_stash(
     gallery: int = 0,
     extras: bool = False,
 ) -> Path:
-    """Write the fixture: two People, a Site under a network, four tags (one with two parents),
-    two scenes, a picture and a picture in a zip, three markers, three saved filters and the
-    stash-box ids of a person, a Site and a scene. Answers the path.
-
-    `waiting` adds a third scene whose file no test library holds at first, with a person, a Site
-    and a tag nothing else carries: the third marker is on it. `gallery` adds a gallery of that
-    many pictures beside the scenes (`picture(n)`, numbered from one). `extras` adds what Sift has
-    no field for (a director, a weight, custom fields, captions), a resume point and time watched,
-    a tag a person wears, pictures (one in the database, one in the blobs folder), a group of the
-    two scenes, and a person, a Site and a tag Stash attaches to nothing."""
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     try:
@@ -203,8 +174,6 @@ def make_stash(
                 " VALUES (3, 'still.jpg', NULL, 1)",
                 (),
             ),
-            # A zip beside the scenes, with one picture in it: Stash files the picture under a
-            # folder whose path is the zip's own.
             (
                 "INSERT INTO files (id, basename, zip_file_id, parent_folder_id)"
                 " VALUES (4, ?, NULL, 1)",
@@ -235,8 +204,6 @@ def make_stash(
             ("INSERT INTO images (id, title) VALUES (1, 'A still')", ()),
             ("INSERT INTO images_files VALUES (1, 3, 1)", ()),
             ("INSERT INTO images_tags VALUES (1, 3)", ()),
-            # A moment (no end) and a stretch, both on the scene the library holds, and one on the
-            # scene it does not.
             ("INSERT INTO scene_markers VALUES (1, '', 12.0, 2, 1, NULL)", ()),
             ("INSERT INTO scene_markers VALUES (2, 'The jump', 30.0, 3, 1, 45.5)", ()),
             ("INSERT INTO scene_markers_tags VALUES (2, 4)", ()),
@@ -333,7 +300,6 @@ def make_stash(
                 ("INSERT INTO tags (id, name) VALUES (9, ?)", (ALONE_TAG,)),
             ]
         for sql, params in rows:
-            # Every statement is a literal from the fixture's own list above, its values bound as `?`.
             # nosemgrep: sift-no-string-built-sql
             connection.execute(sql, params)
         connection.commit()

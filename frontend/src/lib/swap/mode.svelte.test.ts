@@ -1,7 +1,3 @@
-/*
- * Swap mode's picks: one list for the window, a pick made again takes it out, leaving the mode
- * abandons the offer, and the server's ceiling is kept here too.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pieceOf, wordsOf } from '$lib/components/common/toast-pieces';
@@ -19,7 +15,6 @@ describe('swapMode', () => {
 		swapMode.toggle({ kind: 'person', id: 'p1', name: 'Ava Example' });
 		swapMode.toggle({ kind: 'asset', id: 'a1', name: 'harbor-walk.mp4' });
 		expect(swapMode.has('person', 'p1')).toBe(true);
-		// The same id as another kind is another thing.
 		expect(swapMode.has('site', 'p1')).toBe(false);
 		expect(swapMode.chosen()).toEqual([
 			{ kind: 'person', id: 'p1' },
@@ -40,7 +35,6 @@ describe('swapMode', () => {
 	});
 
 	it('refuses a pick past the ceiling the server holds a swap to', () => {
-		// Filled in one step: a thousand single picks each copy the list and time out on a busy machine.
 		swapMode.enter();
 		const full = Array.from({ length: MOST_PICKS }, (_, at) => ({
 			kind: 'asset' as const,
@@ -65,7 +59,6 @@ describe('swapMode', () => {
 		}));
 		expect(swapMode.takeMany(many)).toEqual(many.slice(MOST_PICKS));
 		expect(swapMode.picks).toHaveLength(MOST_PICKS);
-		// Held already: nothing new, nothing refused.
 		expect(swapMode.takeMany(many.slice(0, 5))).toEqual([]);
 	});
 
@@ -108,7 +101,6 @@ describe('swapMode', () => {
 		swapMode.toggle({ kind: 'person', id: 'p1', name: 'Ava Example' });
 		swapMode.toggle({ kind: 'asset', id: 'a1', name: 'harbor-walk.mp4' });
 
-		// A full load runs the module again from nothing; only the tab's storage is left.
 		vi.resetModules();
 		const fresh = (await import('./mode.svelte')).swapMode;
 		expect(fresh.on).toBe(false);

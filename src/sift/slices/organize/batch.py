@@ -1,29 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Renaming many files together from one template, planned in full before anything is written.
-
-    preview(ids, template)   every new name, with the ones that clash marked. Writes nothing.
-    apply(ids, template)     the same plan, carried out one file at a time through `rename`,
-                             and ONE receipt whose Undo puts every file back.
-
-The words are the kernel's naming words, the same ones a download is named with, filled here from
-what the library knows about each file (`library_facts`): the username it is filed under and its
-Site, its title, the code its Site files it under, the day it was released, and the day it was
-added, which is what `{date}` means for a file already in the library.
-
-**Every name is planned before any file moves**, in the order the files were given, against the
-names already in each folder. A name the disk already holds, or one an earlier file of the batch
-has just claimed, is a clash, and the person chooses what a clash does: take the next number, or
-leave that file as it is. The plan is made again at the moment of applying, from the disk as it
-is then, and each rename still claims its name exclusively, so a name taken in between is a file
-left alone and never a file written over.
-
-**One receipt for the whole batch.** Each rename is recorded on its own as well, which is what
-lets the Undo walk them backwards: a file renamed again since is refused by the per-file undo it
-goes through, and the rest still go back.
-
-A large batch, or one on a folder served from another machine, runs as a task with progress
-rather than holding a request open while a share answers a thousand renames.
-"""
 
 from __future__ import annotations
 
@@ -75,39 +50,20 @@ from sift.slices.organize.service import (
 
 log = get_logger(__name__)
 
-#: What a name that clashes does: takes the next number, or leaves that file as it is.
 OnClash = Literal["number", "skip"]
 
-#: What the plan says about one file.
-#:
-#: `renamed` gets the name the template made; `numbered` gets it with the next number, because
-#: the name clashed; `same` keeps its name (the template made the name it already has, or made
-#: nothing); `taken` and `twice` keep their names because the name clashed and the person chose to
-#: leave those alone, `taken` with a file already in the folder and `twice` with an earlier file
-#: of this batch; `refused` cannot be renamed at all, and says why.
 State = Literal["renamed", "numbered", "same", "taken", "twice", "refused"]
 
-#: The most files one batch takes. The ceiling Enrich keeps for a selection of files, for the same
-#: reason: past it a selection is a library, and a library is renamed a folder at a time.
 MOST_FILES = 1000
 
-#: The most files a batch renames while the request waits. Past it, or on a folder served from
-#: another machine, it runs as a task with progress instead.
 MOST_WHILE_WAITING = 200
 
-#: How many planned rows a preview sends back. The counts cover the whole batch; the rows are what
-#: a person reads down, and a list of a thousand names is read by nobody.
 PREVIEW_ROWS = 100
 
-#: The receipt's queue name: what the Undo asks the workbench for.
 QUEUE = RENAME_QUEUE
 
-#: The task, by the name the queue knows it by.
 RENAME_BATCH = "organize_rename_batch"
 
-#: What each word means for a file already in the library, over the kernel's own keys. The kernel's
-#: sentences are a download's, and `{date}` there is the day of the download; here it is the day
-#: the file was added.
 WORDS: dict[str, str] = {
     "name": "The current filename, without its extension.",
     "n": "The file's number in this batch, such as 1, 2, 3.",
@@ -124,8 +80,6 @@ WORDS: dict[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class Planned:
-    """One file of the plan: what it is called now, what it would be called, and why."""
-
     asset_id: str
     before: str
     after: str
@@ -140,10 +94,7 @@ class Planned:
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """The whole batch, planned, in the order the files were given."""
-
     rows: tuple[Planned, ...]
-    #: Whether any of the files sits on a folder served from another machine.
     remote: bool = False
 
     def count(self, *states: State) -> int:
@@ -155,14 +106,11 @@ class Plan:
 
     @property
     def as_task(self) -> bool:
-        """Whether carrying this out is a task rather than an answer the request waits for."""
         return self.moving > MOST_WHILE_WAITING or (self.remote and self.moving > 0)
 
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """One file a batch could not rename: what it is still called, and why."""
-
     asset_id: str
     name: str
     reason: str
@@ -170,66 +118,46 @@ class Kept:
 
 @dataclass(frozen=True, slots=True)
 class Applied:
-    """What carrying a batch out did."""
-
     renamed: int = 0
     skipped: int = 0
     receipt_id: str | None = None
     job_id: str | None = None
-    #: The first refusal met on the way, as a sentence, where a file was left alone.
     reason: str | None = None
-    #: The first file renamed, as its id and its new name.
     first: tuple[str, str] | None = None
-    #: Every file that could not be renamed; one left by the person's own clash rule is not here.
     kept: tuple[Kept, ...] = ()
 
     @property
     def kept_because(self) -> str | None:
-        """One sentence for all of `kept`, where they are several and share a reason that has one."""
         shared = len(self.kept) > 1 and {one.reason for one in self.kept} == {SEVERAL_COPIES}
         return SEVERAL_COPIES_EACH if shared else None
 
 
 @dataclass(slots=True)
 class Done:
-    """What a batch has renamed so far, carried across a stop at a hand back to its one receipt."""
-
     moves: list[str] = field(default_factory=list)
     renamed: list[tuple[str, str]] = field(default_factory=list)
-    #: What each renamed file was called before, by its id.
     was: dict[str, str] = field(default_factory=dict)
     skipped: int = 0
     reason: str | None = None
-    #: The plan's rows from this one on were not reached; None when the batch ran to its end.
     stopped_at: int | None = None
-    #: The files the plan moves that were not reached.
     unreached: int = 0
-    #: The receipt every rename is written onto as it is made, once the first one opens it.
     receipt_id: str | None = None
-    #: Where in `moves` that receipt starts: a receipt taken back mid-batch is not added to.
     receipt_from: int = 0
-    #: The files refused on the way, by this stretch.
     kept: list[Kept] = field(default_factory=list)
-    #: The files this stretch renamed, for the search index once it ends.
     fresh: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
 class _Folder:
-    """The names one folder holds, folded for comparison, as the plan goes down the batch."""
-
     held: set[str]
-    #: The names an earlier file of this batch has claimed, so a clash can say which kind it is.
     claimed: set[str] = field(default_factory=set)
 
 
 def _folded(name: str) -> str:
-    """A name as a folder compares it: a case-insensitive disk holds `A.mp4` and `a.mp4` as one."""
     return name.casefold()
 
 
 def _listing(directory: Path) -> set[str]:
-    """Every name in one folder, folded. Blocking, and called from a thread."""
     try:
         with os.scandir(system_path(directory)) as entries:
             return {_folded(entry.name) for entry in entries}
@@ -244,15 +172,6 @@ def plan(
     *,
     on_clash: OnClash,
 ) -> Plan:
-    """Every file's new name, decided in order against what each folder holds. Pure.
-
-    `places` is the batch in its order; `stems` the stem the template made for each placed file
-    (empty where it made nothing); `folders` the names each folder holds now, folded.
-
-    Planned the way it will be carried out: file by file, in order. A file that moves gives its old
-    name up, so a later file may take it, which is what makes renumbering a run of files work; a
-    name an earlier file has claimed is a clash for every file after it.
-    """
     state = {directory: _Folder(held=set(names)) for directory, names in folders.items()}
     rows: list[Planned] = []
     remote = False
@@ -287,7 +206,6 @@ def _one(
     folder: _Folder,
     on_clash: OnClash,
 ) -> Planned:
-    """One file of the plan. See `plan`."""
     if _folded(wanted) == _folded(before):
         return Planned(asset_id, before, before, "same", location_id=location_id)
     try:
@@ -307,23 +225,13 @@ def _one(
     return Planned(asset_id, before, before, clash, location_id=location_id)
 
 
-# --- what the library knows about each file -------------------------------------------------------
-
-
 class ReadsNamingFacts(Protocol):
-    """What `library_facts` asks of the organizer, and nothing more of it."""
-
     async def naming_facts(self, asset_ids: Sequence[str]) -> dict[str, dict[str, object]]: ...
 
 
 async def library_facts(
     organizer: ReadsNamingFacts, placed: Sequence[tuple[str, Place]], *, first: int = 1
 ) -> dict[str, Facts]:
-    """What the template can say about each placed file, keyed by file. `{n}` is its place among
-    them, from `first`, in the order given (a batch carried on after a stop counts on from where
-    it stopped). The rows come through the organizer, which reads them from
-    the kernel's content store: what a file is called and who it was filed under are the kernel's
-    facts, read where every other read of a file's row is scoped."""
     rows = await organizer.naming_facts([asset_id for asset_id, _ in placed])
     facts: dict[str, Facts] = {}
     for nth, (asset_id, place) in enumerate(placed, start=first):
@@ -347,7 +255,6 @@ def _text(value: object) -> str | None:
 
 
 def _day(value: object) -> date | None:
-    """A release date as a calendar day, or None for anything that does not read as one."""
     if not isinstance(value, str) or len(value) < 10:
         return None
     try:
@@ -356,16 +263,10 @@ def _day(value: object) -> date | None:
         return None
 
 
-# --- planning and carrying out ---------------------------------------------------------------------
-
-
-#: What a rename, once done, tells the search index about. Handed in: the index is another area's.
 Touched = Callable[[Sequence[str]], Awaitable[None]]
 
 
 class BatchRenamer:
-    """The batch rename: planned here, carried out one file at a time through the organizer."""
-
     def __init__(
         self,
         organizer: Organizer,
@@ -391,8 +292,6 @@ class BatchRenamer:
         first: int = 1,
         location_id: str | None = None,
     ) -> Plan:
-        """Every file's new name, from the disk as it is now, `{n}` counted from `first`. Writes
-        nothing. `location_id` names which copy, for one file stored more than once."""
         wanted = list(dict.fromkeys(asset_ids))
         places = await self._organizer.places(wanted, actor=actor, location_id=location_id)
         ordered = [(one, places[one]) for one in wanted]
@@ -415,7 +314,6 @@ class BatchRenamer:
         actor: Viewer,
         location_id: str | None = None,
     ) -> Applied:
-        """Plan again and carry it out, or hand it to a task where it is large or remote."""
         planned = await self.plan(
             asset_ids, template, on_clash=on_clash, actor=actor, location_id=location_id
         )
@@ -429,14 +327,10 @@ class BatchRenamer:
                 {
                     "actor_id": actor.id,
                     "asset_ids": list(dict.fromkeys(asset_ids)),
-                    # What `fill` makes of it, unchanged; carried in the form that cannot be
-                    # mistaken for a path by the payload's own check.
                     "template": without_unsafe(template),
                     "on_clash": on_clash,
                     **({} if location_id is None else {"location_id": location_id}),
                 },
-                # Once. A second attempt would fill the template over names the first attempt
-                # already gave, and `{name}` would then repeat itself in every one of them.
                 max_attempts=1,
                 requested_by=actor.id,
             )
@@ -451,11 +345,6 @@ class BatchRenamer:
         actor: Viewer,
         progress: Callable[[int, int], Awaitable[bool]] | None = None,
     ) -> Applied:
-        """Rename every file the plan moves, in order, each written onto the one receipt.
-
-        `progress` is told how far along the batch is and answers whether to carry on; a task
-        stopped half way keeps what it did, and its receipt names exactly that.
-        """
         done = await self.stretch(planned, template, actor=actor, progress=progress)
         return replace(self.finish(done), kept=(*_refused(planned), *done.kept))
 
@@ -468,9 +357,6 @@ class BatchRenamer:
         progress: Callable[[int, int], Awaitable[bool]] | None = None,
         done: Done | None = None,
     ) -> Done:
-        """Rename the files the plan moves, in order, onto what `done` already holds, until
-        `progress` says to stop. Each rename is on the receipt before the next file is touched,
-        so a batch that ends any way at all, even with no stretch after this one, has one."""
         done = done or Done()
         moving = [(at, row) for at, row in enumerate(planned.rows) if row.moves]
         try:
@@ -504,12 +390,10 @@ class BatchRenamer:
                     break
         finally:
             if done.fresh:
-                # The name and the path are both indexed. Once a stretch, not once a file.
                 await self._touched(done.fresh)
         return done
 
     def finish(self, done: Done) -> Applied:
-        """What the batch did, over all its stretches: its receipt is already written."""
         skipped = done.skipped + done.unreached
         log.info("organize.renamed_batch", renamed=len(done.renamed), skipped=skipped)
         return Applied(
@@ -523,12 +407,6 @@ class BatchRenamer:
     async def _noted(
         self, done: Done, move_id: str, renamed: tuple[str, str], template: str, actor: Viewer
     ) -> None:
-        """Write one rename onto the batch's receipt: the first opens it, every later one is
-        added to it, and one taken back meanwhile is left as it is for a new one.
-
-        Its subjects are every renamed file, so the batch is on each file's own History; its
-        payload is the moves in the order they were made, which is the order Undo walks backwards.
-        """
         done.moves.append(move_id)
         done.renamed.append(renamed)
         done.fresh.append(renamed[0])
@@ -554,7 +432,6 @@ class BatchRenamer:
 
 
 def _refused(planned: Plan) -> tuple[Kept, ...]:
-    """The files the plan could not rename at all, in the batch's order."""
     return tuple(
         Kept(row.asset_id, row.before, row.reason or "")
         for row in planned.rows
@@ -563,23 +440,15 @@ def _refused(planned: Plan) -> tuple[Kept, ...]:
 
 
 def _said(done: Done, template: str) -> tuple[str, str]:
-    """The open receipt's sentence and payload, over the moves written onto it so far."""
     moves = done.moves[done.receipt_from :]
     was = {one: done.was[one] for one, _ in done.renamed[done.receipt_from :] if one in done.was}
     return rename_receipt(moves, was, template)
 
 
-# --- taking a batch back ----------------------------------------------------------------------------
-
-
-#: Why a file of a batch did not go back. True of every refusal the organizer's undo makes: each
-#: one is something that changed after the batch ran.
 KEPT_SINCE = "because something changed after the rename"
 
 
 def undone_in_part(put_back: int, of: int, open_now: str | None = None) -> str | None:
-    """The line an undo of a batch says when not every file went back, or None when all did;
-    `open_now` is said instead where a program having them open is all that kept them."""
     if put_back == of:
         return None
     why = f". {open_now}" if open_now else f", {KEPT_SINCE}."
@@ -592,11 +461,7 @@ def undone_in_part(put_back: int, of: int, open_now: str | None = None) -> str |
 
 
 class BatchRenameReceipts:
-    """How a batch rename is taken back. A reverser with no card: the act is on each file's
-    History and in the record, not in a pile anybody works through."""
-
     name = QUEUE
-    #: Every batch can be taken back, file by file, as far as each file still allows.
     reversible = True
 
     def __init__(self, organizer: Organizer, *, touched: Touched) -> None:
@@ -604,15 +469,9 @@ class BatchRenameReceipts:
         self._touched = touched
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the line names how many files, and each file's own History names the batch."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
-        """Put every file of the batch back, newest rename first, and say how many went back.
-
-        Each goes back through the organizer's own undo, which refuses a file that has been renamed
-        or moved since: that file keeps where it is now, and the rest still go back.
-        """
         with waiting_for_held():
             return await self._put_back(viewer, moves_of(payload))
 
@@ -634,15 +493,12 @@ class BatchRenameReceipts:
         return Reversal(
             put_back=len(put_back),
             of=len(moves),
-            # One file says its own reason, as its Undo on the file's page does.
             said=str(refused[0])
             if len(refused) == len(moves) == 1
             else undone_in_part(len(put_back), len(moves), open_now),
         )
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The batch's line: the one file by both its names, or how many. None for a receipt with
-        no moves."""
         count = len(moves_of(recorded.payload))
         if count == 0:
             return None
@@ -652,8 +508,6 @@ class BatchRenameReceipts:
 
 
 def _one_said(recorded: Recorded) -> Worded:
-    """A rename of one file: "You renamed IMG_1.mp4 to beach.mp4", without the old name on a
-    receipt from before it was kept."""
     subject = next((one for one in recorded.subjects if one.kind == "asset"), None)
     if subject is None:
         return Worded(said=(DOER, " renamed ", Named(kind="asset", id="")))
@@ -663,14 +517,10 @@ def _one_said(recorded: Recorded) -> Worded:
 
 
 def moves_of(payload: str) -> list[str]:
-    """The moves a receipt of a rename or a move names, in the order they were made."""
     moves = payload_held(payload).get("moves")
     if not isinstance(moves, list):
         return []
     return [one for one in moves if isinstance(one, str) and one]
-
-
-# --- the task -----------------------------------------------------------------------------------
 
 
 def register_handlers(
@@ -681,7 +531,6 @@ def register_handlers(
     access: Repository,
     touched: Touched,
 ) -> None:
-    """Claim the batch rename's task. Called once, at boot, by whoever built the organizer."""
     renamer = BatchRenamer(organizer, database, recorder, touched=touched)
 
     async def handle(context: JobContext) -> None:
@@ -692,15 +541,6 @@ def register_handlers(
 
 
 async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Repository) -> None:
-    """Carry out a batch too large, or too far away, to wait for. Planned again from the disk now.
-
-    A cancel half way keeps what it did, and its receipt names exactly that: it is never run a
-    second time, because the template would be filled again over names it already gave. A pause, or
-    Sift stopping, keeps only the files not yet reached for its next run, `{n}` counting on from
-    where it stopped, and the receipt carried for that stretch to add to.
-    Every rename is on the receipt as it is made, so a row cancelled while it waits, or a stretch
-    that fails part way, leaves a receipt for every file it renamed.
-    """
     actor_id = context.require_str(
         "actor_id", "Sift couldn't tell who started this task. Start the task again."
     )
@@ -710,7 +550,6 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
         [one for one in raw_ids if isinstance(one, str)] if isinstance(raw_ids, list) else []
     )
     on_clash: OnClash = "skip" if context.payload.get("on_clash") == "skip" else "number"
-    # The vault open, as the files were chosen with it: see `media_edit.jobs._actor`.
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None:
         await context.set_note(
@@ -737,7 +576,6 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
         planned, template, actor=actor, progress=progress, done=_done_of(context.payload)
     )
     if done.stopped_at is not None and context.stopping() != STOP_TO_CANCEL:
-        # Its receipt so far is written as each file is renamed (`BatchRenamer.stretch`).
         renamed = Applied(renamed=len(done.renamed), skipped=done.skipped, reason=done.reason)
         await context.carry_forward(_carried(context.payload, planned, done, first), _note(renamed))
     await context.set_note(_note(renamer.finish(done)))
@@ -748,7 +586,6 @@ def _counted(value: object, least: int) -> int:
 
 
 def _done_of(payload: dict[str, object]) -> Done:
-    """What earlier stretches of a batch handed back at a stop renamed, from its payload."""
     moves = payload.get("moves")
     renamed = payload.get("renamed")
     reason = payload.get("reason")
@@ -771,8 +608,6 @@ def _done_of(payload: dict[str, object]) -> Done:
 def _carried(
     payload: dict[str, object], planned: Plan, done: Done, first: int
 ) -> dict[str, object]:
-    """The payload of the files not reached yet: `{n}` counts on past every placed file before
-    them, and what was renamed rides along to the receipt."""
     at = done.stopped_at or len(planned.rows)
     placed_before = sum(1 for row in planned.rows[:at] if row.location_id is not None)
     return {

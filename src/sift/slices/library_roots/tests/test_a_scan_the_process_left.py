@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a scan already handed on when its process goes, with no cleanup of its own run."""
 
 from __future__ import annotations
 
@@ -31,8 +30,6 @@ async def test_every_file_below_a_scans_checkpoint_has_its_read_queued_when_the_
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The next claim starts past the checkpoint, so a read not queued by then is never asked for:
-    the file stays without its length, its size and its picture."""
     names = pictures(root_path, 6)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)

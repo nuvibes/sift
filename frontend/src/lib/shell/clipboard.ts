@@ -1,19 +1,15 @@
-/*
- * Putting text on the clipboard over plain http, where `navigator.clipboard` does not exist: the
- * fallback is `execCommand('copy')` on a temporary textarea, torn down immediately.
- */
+// quirk: A page served over plain http has no navigator.clipboard, but execCommand still copies
 
 import { bridge } from '$lib/bridge';
 import { stampForAFileName } from '$lib/shell/when';
 
-/** True if it landed; never throws. */
 export async function copyText(text: string): Promise<boolean> {
 	if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
 		try {
 			await navigator.clipboard.writeText(text);
 			return true;
 		} catch {
-			// Present but refused; the fallback can still succeed.
+			// quirk: navigator.clipboard can be there and still refuse a write that execCommand makes
 		}
 	}
 	return legacyCopy(text);
@@ -23,15 +19,10 @@ function legacyCopy(text: string): boolean {
 	if (typeof document === 'undefined') return false;
 	const holder = document.createElement('textarea');
 	holder.value = text;
-	// Off-screen, not hidden, so it can be selected; read-only so no mobile keyboard appears.
 	holder.setAttribute('readonly', '');
 	holder.style.position = 'fixed';
 	holder.style.top = '-1000px';
 	holder.style.opacity = '0';
-	/*
-	 * WHO HAD THE FOCUS, given back afterwards: removing the holder would leave focus on `<body>`
-	 * and tear down the tooltip that says "Copied". Read BEFORE the holder is added.
-	 */
 	const had = document.activeElement;
 	document.body.appendChild(holder);
 	try {
@@ -42,14 +33,10 @@ function legacyCopy(text: string): boolean {
 		return false;
 	} finally {
 		holder.remove();
-		// Only to something still on the page.
 		if (had instanceof HTMLElement && had.isConnected) had.focus({ preventScroll: true });
 	}
 }
 
-/* --- A picture */
-
-/** Whether a picture can be put on the clipboard: in the app always, in a browser on https. */
 export function canCopyPicture(): boolean {
 	return bridge.canWriteClipboard() || browserCopiesPictures();
 }
@@ -64,10 +51,7 @@ function browserCopiesPictures(): boolean {
 	);
 }
 
-/**
- * True if it landed; never throws. In the app through the shell alone, so no page rule refuses it;
- * a browser writes PNG only, so anything else is drawn into one first.
- */
+// quirk: A browser puts only PNG pictures on the clipboard
 export async function copyPicture(picture: Blob): Promise<boolean> {
 	const png = await asPng(picture);
 	if (png === null) return false;
@@ -81,7 +65,6 @@ export async function copyPicture(picture: Blob): Promise<boolean> {
 	}
 }
 
-/** The picture as PNG, or null when it does not decode. */
 async function asPng(picture: Blob): Promise<Blob | null> {
 	if (picture.type === 'image/png') return picture;
 	if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
@@ -100,12 +83,6 @@ async function asPng(picture: Blob): Promise<Blob | null> {
 	}
 }
 
-/* --- Reading it */
-
-/**
- * Whether a Paste BUTTON can work here: reading without a paste event needs a secure context, or
- * the desktop client. Ctrl-V always works.
- */
 export function canReadClipboard(): boolean {
 	if (bridge.canReadClipboard()) return true;
 	return (
@@ -121,12 +98,10 @@ export interface Pasted {
 	file: File | null;
 }
 
-/* A raw bitmap is the one case with no name, so a timestamp, which sorts by when it was taken. */
 function bitmapName(when: Date): string {
 	return `Pasted ${stampForAFileName(when)}.png`;
 }
 
-/** Never throws; an empty answer is ordinary. */
 export async function readClipboard(): Promise<Pasted> {
 	const native = await bridge.readClipboard();
 	if (native !== null) {
@@ -158,9 +133,7 @@ async function browserClipboard(): Promise<Pasted> {
 	}
 }
 
-/*
- * Decoded here: the content policy refuses `fetch` of a data URL, and the bytes are already here.
- */
+// quirk: A content policy that limits connections refuses a fetch of a data URL too
 function fileFromDataUrl(dataUrl: string): File | null {
 	try {
 		const comma = dataUrl.indexOf(',');

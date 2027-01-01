@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a person off files is one decision with the faces naming them there: one receipt, one
-line, and one Undo that puts every row back as it stood."""
 
 from __future__ import annotations
 
@@ -42,7 +40,6 @@ pytestmark = [pytest.mark.integration]
 
 ADA = "Ada Lovelace"
 
-#: Every table a removal writes, in an order two reads can be compared by.
 _WRITTEN = {
     "asset_people": "asset_id, person_id",
     "asset_person_refusals": "asset_id, person_id",
@@ -63,7 +60,6 @@ _GIVER = {"confirmed": "person", "matched": "sift"}
 def _face(
     client: TestClient, asset_id: str, person: str, *, word: str = "confirmed", claimed: bool = True
 ) -> str:
-    """One face naming somebody, with all a confirmation leaves: its memory, picture and claim."""
     track, other = new_id(), new_id()
     rows: list[tuple[str, tuple[object, ...]]] = [
         (
@@ -76,7 +72,6 @@ def _face(
             "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
             " person_id, confidence, attribution, attributed_at, created_at, named_by)"
             " VALUES (?, ?, 0, 0, 1, 0.8, ?, 0.9, ?, 5, 0, ?)",
-            # Who gave the name, as the faces' own writes record it.
             (track, asset_id, person, word, _GIVER.get(word)),
         ),
         (
@@ -118,7 +113,6 @@ def _face(
 
 
 def _standing(client: TestClient) -> dict[str, list[dict[str, object]]]:
-    """All of it over one connection, since opening the database is what a read here costs."""
 
     async def run() -> dict[str, list[dict[str, object]]]:
         database = Database(db_path(client), readers=1)
@@ -169,7 +163,6 @@ def test_the_face_named_as_her_goes_with_the_file_and_undo_puts_everything_back(
     assert after["asset_people"] == after["face_asset_people"] == []
     [face] = after["face_tracks"]
     assert (face["person_id"], face["attribution"], face["confidence"]) == (None, None, None)
-    # Refused, and remembered by what the face looks like, so a rescan keeps the answer.
     [refused] = after["face_rejections"]
     assert (refused["track_id"], refused["person_id"]) == (track, ada)
     [remembered] = after["face_rejected"]
@@ -202,7 +195,6 @@ def test_the_line_names_the_person_and_the_file_once(client: TestClient, library
 def test_a_file_with_no_face_of_her_comes_back_as_it_was(
     client: TestClient, library: Library
 ) -> None:
-    """A name a folder gave keeps where it came from, and another person's face is left alone."""
     sign_in(client)
     ada, bryn = make_person(client, ADA), make_person(client, "Bryn Calloway")
     _face(client, library.shared, bryn)
@@ -273,7 +265,6 @@ def test_a_selection_is_one_decision_with_only_the_faces_it_holds(
 def test_a_name_remembered_with_no_face_left_goes_with_a_receipt_and_comes_back(
     client: TestClient, library: Library
 ) -> None:
-    """What a scan that found no face leaves: the name remembered for her, and nothing else."""
     sign_in(client)
     ada = make_person(client, ADA)
     _face(client, library.shared, ada)
@@ -321,7 +312,6 @@ def test_the_card_counts_her_faces_for_an_admin_and_never_for_a_guest(
         cards = client.get(f"/api/assets/{library.shared}/people").json()
         return {card["id"]: card["named_faces"] for card in cards}
 
-    # A question is not a name, so it is not counted.
     assert faces() == {ada: 2, bryn: 0}
     guest = sign_in(client, "guest")
     write(
@@ -395,12 +385,7 @@ def test_an_older_undo_leaves_a_newer_removal_standing(
     assert _standing(client) == before
 
 
-# --- the service itself, for what no route reaches ------------------------------------------------
-
-
 class _NoFaces:
-    """A file's faces where there are none, counting what is asked after the write."""
-
     def __init__(self) -> None:
         self.calls: list[str] = []
 
@@ -448,7 +433,6 @@ async def test_a_run_cut_between_pages_leaves_what_it_took_on_its_receipt(
     told = _Told()
     off, ledger, admin, ada = await _built(temp_db, access, told)
     files = await some_files(temp_db, 7)
-    # She is on none of the first page, whose refusals the receipt of the next still carries.
     await PeopleService(temp_db, access).assign(files[2:], [ada], actor=Actor.user(admin.id))
     writes = Writes(temp_db, monkeypatch)
     writes.fail_at = 3
@@ -532,12 +516,10 @@ async def test_an_undo_while_the_person_is_in_a_locked_hidden_moves_nothing_and_
     await hide(temp_db, "person", ada, admin.id)
     told.files.clear()
 
-    # A bare no: a sentence here would tell of somebody the reader is not shown.
     assert await off.reverse(admin, receipt.id, receipt.payload) is False
     assert await temp_db.fetch_all("SELECT 1 FROM asset_people") == []
     assert told.files == []
 
-    # Nothing was used up: with Hidden open the same undo puts her back.
     opened = replace(admin, show_hidden=True)
     assert await off.reverse(opened, receipt.id, receipt.payload) is True
     [row] = await temp_db.fetch_all("SELECT asset_id FROM asset_people")

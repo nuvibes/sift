@@ -1,6 +1,3 @@
-/* A cell's number and edge: the number shows while the cell is pointed at or aimed at, and for a
-   moment on every cell after a number key; the edge is drawn for each reason a cell is about to be
-   acted on. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

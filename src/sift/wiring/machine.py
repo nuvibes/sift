@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What this machine is and can do: the hardware probe, and the self-test that measures it."""
 
 from __future__ import annotations
 
@@ -52,33 +51,21 @@ log = get_logger(__name__)
 
 
 async def build_machine(app: FastAPI, settings: Settings) -> HardwareReport:
-    """What this machine can do, before anything depends on the answer.
-
-    The SQLite check comes first of all: a library that cannot do what the schema needs should stop
-    the boot while there is still nothing on disk to be sorry about.
-
-    The hardware is looked at one time. The result sizes the worker pool and the read pool, is
-    served at /health, and logs at startup any accelerator that was asked for but is not here.
-    """
     provide(app, wiring.SQLITE, check_sqlite_capabilities())
-    # The graphics-card runtime goes in front before anything can import one: the first build of
-    # that library loaded wins for the life of the process, and here nothing has run yet to race it.
+    # quirk: A process keeps the first build of the graphics-card runtime it loads until it ends
     accelerated = accel.enable(settings)
     log.info("boot.accelerator", enabled=accelerated)
     hardware = await probe(settings, kept=kept_probe(settings))
-    # Every background tool is held to its share of this machine's memory from here on.
     set_machine_memory(hardware.total_ram_bytes)
     provide(app, wiring.HARDWARE, hardware)
     return hardware
 
 
 def kept_probe(settings: Settings) -> Path:
-    """Where the hardware probe's program answers are kept between starts."""
     return settings.cache_dir / "hardware-probe.json"
 
 
 async def probe_again(settings: Settings, hardware: HardwareReport) -> None:
-    """After a start that used kept answers, ask the programs again for the next start."""
     if hardware.answers_kept:
         await reprobe(settings, hardware, kept=kept_probe(settings))
 
@@ -90,8 +77,6 @@ def build_self_test(
     store: Storage,
     hub: settings_hub.SettingsService,
 ) -> None:
-    """The self-test's runner, before the Build's products, which hold it. The watches and the
-    queue it reads come later in the boot, so they are looked up when read."""
 
     async def ask(requested_by: str | None) -> str | None:
         queue = wiring.part_of_app(app, wiring.QUEUE)
@@ -125,8 +110,6 @@ def build_self_test(
 async def settle_automatic(
     app: FastAPI, hardware: HardwareReport, store: Storage, hub: settings_hub.SettingsService
 ) -> None:
-    """Before the workers are sized: what an earlier version's benchmark wrote, back on Automatic,
-    and what was measured behind it. A damaged library opens read-only, so nothing is settled."""
     runner = wiring.part_of_app(app, performance.SELF_TEST_RUNNER)
     rates = performance.RatesStore(store.database)
     if not store.database.damage.writing_stopped:
@@ -153,7 +136,6 @@ def _in_force(
 async def model_passes(
     settings: Settings, hardware: HardwareReport, hub: settings_hub.SettingsService
 ) -> list[ModelPass]:
-    """Each model pass as it runs on this device: its set models, on its set device."""
     frames = sampling.MAX_FRAMES
     side = face_tuning.DETECTOR_INPUT
     detector, recognizer = face_weights.pairing(str(await hub.get_app(face_settings.MODEL_KEY)))
@@ -228,8 +210,6 @@ async def model_passes(
 
 
 async def _notify(app: FastAPI, changed: set[str]) -> None:
-    """Tell the reactions which settings an Undo put back. Looked up at press time: the
-    reactions are assembled after the workers start."""
     react = wiring.part_of_app_or_none(app, wiring.ON_SETTINGS_CHANGED)
     if react is not None:
         await react(changed)
@@ -240,7 +220,6 @@ async def _root_count(store: Storage) -> int:
 
 
 async def _storage_of_root(store: Storage, root_id: str) -> StorageToMeasure | None:
-    """The storage a library folder is on, or None where the folder is gone."""
     root = await store.library.get_root(root_id)
     if root is None:
         return None
@@ -256,7 +235,6 @@ async def _scan(queue: JobQueue, root_id: str, requested_by: str | None) -> None
 
 
 async def _run_benchmark(context: JobContext, **parts: Any) -> None:
-    """The benchmark job, the slice's function read when it runs rather than when it is wired."""
     await performance.run_benchmark(context, **parts)
 
 
@@ -267,9 +245,6 @@ def build_benchmark(
     hub: settings_hub.SettingsService,
     workbench: Workbench,
 ) -> None:
-    """The benchmark job (`wiring.ON_FOLDER_ADDED`, then once nothing waits), the folder's scan
-    after it, a storage with no number measured again (`StorageWatch`), and its Undo. Built after
-    the self-test's runner and before the workers start."""
     runner = wiring.part_of_app(app, performance.SELF_TEST_RUNNER)
     first = performance.FirstBenchmark()
     provide(app, performance.FIRST_BENCHMARK, first)

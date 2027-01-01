@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An answer about one group that lands once another is open: the open row keeps its own guests,
- * name and Delete. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -97,7 +95,6 @@ const inside = () =>
 		one.getAttribute('aria-label')
 	);
 
-/* The open group's name box is the last on the page; the first creates a group. */
 const nameBox = () =>
 	[...document.querySelectorAll<HTMLInputElement>('input[type="text"]')].at(-1)!;
 

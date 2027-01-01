@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the site-icon build knows by hand; every picture entry was fetched and looked at."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-#: Hosts that are one site: the pack refuses two entries claiming one name.
 HOST_JOINS: dict[str, str] = {
     "t.me": "telegram.org",
     "threads.net": "threads.com",
@@ -15,10 +13,8 @@ HOST_JOINS: dict[str, str] = {
     "web.archive.org": "archive.org",
 }
 
-#: Sites no crawl layer reaches: `(host, name, other names it answers to)`.
 NAMED_SITES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("archive.org", "Internet Archive", ("Wayback Machine",)),
-    # Sites a studio could claim as its home; named here so the studio never takes their logo.
     ("amarotic.com", "Amarotic", ()),
     ("aventertainments.com", "AV Entertainment", ()),
     ("hotmovies.com", "HotMovies", ()),
@@ -29,7 +25,6 @@ NAMED_SITES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("vrporn.com", "VRPorn", ()),
 )
 
-#: What a site is called where the first box to name it named a link kind instead.
 NAMES: dict[str, str] = {
     "discord.com": "Discord",
     "eporner.com": "Eporner",
@@ -45,11 +40,9 @@ NAMES: dict[str, str] = {
     "empornium.is": "Empornium",
 }
 
-#: Words a library row may wear for a site, by host, where the boxes spell them differently.
 ALIASES: dict[str, tuple[str, ...]] = {
     "discord.com": ("Discord", "Discord Server"),
     "reddit.com": ("Reddit", "Reddit User", "reddit user", "reddit post", "subreddit"),
-    # `Twitter` is X's old name for the same site, so a row still called Twitter draws X's mark.
     "x.com": ("Twitter", "x.com (twitter)", "X / Twitter", "Twitter (X)", "X (Twitter)"),
     "pmvhaven.com": ("PMV Haven", "PMV Haven creator", "PMV Haven profile", "PMV Haven video"),
     "eporner.com": ("Eporner", "Eporner profile", "Eporner video"),
@@ -92,7 +85,6 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "share.myfreecams.com": ("MFC Share",),
 }
 
-#: Vectors on Wikimedia Commons that are the brand's own mark; marks only, never a wordmark.
 COMMONS: dict[str, str] = {
     "instagram.com": "Instagram logo 2016.svg",
     "facebook.com": "2023 Facebook icon.svg",
@@ -106,21 +98,17 @@ COMMONS: dict[str, str] = {
     "wikipedia.org": "Wikipedia-logo-v2.svg",
     "imdb.com": "IMDB Logo 2016.svg",
     "themoviedb.org": "Tmdb.new.logo.svg",
-    # National film databases whose own mark is a flag.
     "bgafd.co.uk": "Flag of the United Kingdom.svg",
     "egafd.com": "Flag of Europe.svg",
 }
 
-#: Sites whose plate comes off whatever its colour, decided per brand by looking.
 PLATE_OFF: frozenset[str] = frozenset({"camsoda.com"})
 
-#: A site's own icons that are not its mark (another brand's, or a photograph), by host.
 NOT_ITS_MARK: dict[str, str] = {
     "uviu.com": "its web manifest serves its network's mark, not the UViU wordmark",
     "babepedia.com": "its own icons are photographs of a person",
 }
 
-#: Pictures chosen by hand, tried first: `(address, what it is)`.
 PICKED: dict[str, tuple[str, str]] = {
     "babepedia.com": (
         "https://www.babepedia.com/images/logo2020-trans.png",
@@ -133,7 +121,6 @@ PICKED: dict[str, tuple[str, str]] = {
     ),
 }
 
-#: Withheld: a real person's picture never ships here; such a site draws its first letter.
 PHOTOGRAPHS: frozenset[str] = frozenset(
     {
         "harmony.fan",
@@ -148,7 +135,6 @@ PHOTOGRAPHS: frozenset[str] = frozenset(
     }
 )
 
-#: Withheld like `PHOTOGRAPHS`: a drawn figure reads as somebody, not as a site.
 MASCOTS: frozenset[str] = frozenset(
     {
         "corbinfisher.com",
@@ -160,7 +146,6 @@ MASCOTS: frozenset[str] = frozenset(
     }
 )
 
-#: Why an entry is withheld, decided by a list, never by pixels at build time.
 WITHHELD_WHY: dict[str, str] = {
     "photograph": (
         "the site's own icon is a photograph or likeness of a real person, which this public "
@@ -178,7 +163,6 @@ WITHHELD_WHY: dict[str, str] = {
 
 
 def withheld_reason(hosts: Iterable[str], *, kind: bool = False) -> str | None:
-    """The `WITHHELD_WHY` key an entry is withheld for under any of its hosts, or None."""
     if kind:
         return "link kind"
     claimed = set(hosts)
@@ -189,7 +173,6 @@ def withheld_reason(hosts: Iterable[str], *, kind: bool = False) -> str | None:
     return None
 
 
-#: Simple Icons slugs by host, where the brand's title there is not the site's name here.
 SIMPLE_ICONS: dict[str, str] = {
     "x.com": "x",
     "bsky.app": "bluesky",
@@ -208,10 +191,8 @@ SIMPLE_ICONS: dict[str, str] = {
     "boosty.to": "boosty",
 }
 
-#: Pinned, so a rebuild draws the same mark until somebody moves it on purpose.
 SIMPLE_ICONS_VERSION = "16.32.0"
 
-#: Link kinds that are not sites: withheld, recognised by name, and given no picture.
 LINK_KINDS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("kind-home", "Home", ("Home page", "Homepage")),
     ("kind-official-website", "Official Website", ("Website", "Official Site", "Web site")),

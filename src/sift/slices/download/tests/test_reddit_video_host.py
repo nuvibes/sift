@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A video host is matched on the host, never on a substring of it."""
 
 from __future__ import annotations
 

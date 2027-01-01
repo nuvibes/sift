@@ -1,5 +1,3 @@
-/* The Audio player passes pictures by: the walk stops on the first clip, or not at all. */
-
 import { describe, expect, it } from 'vitest';
 import { firstClip, MOST_PASSED } from './audio-run';
 

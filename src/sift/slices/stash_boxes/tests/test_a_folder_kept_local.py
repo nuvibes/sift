@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's "Don't enrich": the door refuses every file under it, and its route sets the mark,
-writes one History line each way, and answers a folder this viewer cannot see as That item is no longer in your library.."""
 
 from __future__ import annotations
 
@@ -10,7 +8,6 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-# The ledger the mark is recorded in.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import wiring
 from sift.kernel.access import Effect, ObjectType, Repository, Role
@@ -36,8 +33,6 @@ _EPOCH = 1_700_000_000
 
 
 class _Adapter:
-    """Counts what it was asked: reaching it is what sends a request to somebody else's service."""
-
     def __init__(self) -> None:
         self.asked = 0
 
@@ -48,7 +43,6 @@ class _Adapter:
 
 
 async def _beach_days(db: Database) -> None:
-    """`Beach days/Morning`, a file inside `Morning`, and a file in `Harbour` beside it."""
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'r1', '/r1', ?)",
         (_EPOCH,),
@@ -152,8 +146,6 @@ async def test_the_route_keeps_a_folder_local_and_writes_one_line_each_way(
 async def test_a_files_menu_reason_names_the_folder_that_keeps_it_local(
     temp_db: Database, access: Repository, client: httpx.AsyncClient
 ) -> None:
-    """Not "Kept local by something this file belongs to": the folder, by name, since the switch on the
-    file's own row will not turn it off and the reader needs to know where to look."""
     await _beach_days(temp_db)
     service = StashBoxService(temp_db, SecretStore(temp_db), _Adapter())  # type: ignore[arg-type]
     app = client._transport.app  # type: ignore[attr-defined]
@@ -176,8 +168,6 @@ async def test_a_files_menu_reason_names_the_folder_that_keeps_it_local(
 async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_see(
     temp_db: Database, access: Repository, client: httpx.AsyncClient
 ) -> None:
-    """The folder it sits in keeps it out of swaps, which is not why it is kept local; a guest
-    shown the file alone is not told the name of the folder above it."""
     await _beach_days(temp_db)
     service = StashBoxService(temp_db, SecretStore(temp_db), _Adapter())  # type: ignore[arg-type]
     app = client._transport.app  # type: ignore[attr-defined]
@@ -199,8 +189,6 @@ async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_
 async def test_a_folder_gone_before_the_write_is_no_such_folder_and_no_line(
     temp_db: Database,
 ) -> None:
-    """The route reads its name first; a rescan that removes it before the write leaves nothing
-    to mark."""
     await temp_db.initialize_schema()
     admin = await create_user(temp_db, Role.ADMIN)
     lines = "SELECT COUNT(*) AS n FROM workbench_decisions"

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The endpoints, against a real application.
-
-The refusals here are the ones the interface must not be trusted for. Hiding the Backup section
-from a guest is a courtesy; a guest who types the address gets a refusal from the server, and that
-is what these ask about. The round trip is here too, because export and restore are one promise
-and testing them apart proves neither.
-"""
 
 from __future__ import annotations
 
@@ -38,8 +31,6 @@ pytestmark = [pytest.mark.integration]
 PASSWORD = "Corr3ct-Horse!staple9"
 PASSWORD_TWO = "An0ther-Secur3!keyword"
 
-#: Every backup route, by the method that reaches it. Written out rather than discovered, so a
-#: route added without a thought about who may call it is not silently swept up as covered.
 ROUTES = (
     ("POST", "/api/backup/export"),
     ("POST", "/api/backup/restore"),
@@ -55,11 +46,6 @@ ROUTES = (
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """A real application, with the workers idle.
-
-    The pool is stopped because nothing here is about background work, and a running pool writes to
-    the database this file exports and replaces underneath it.
-    """
     media = tmp_path / "media"
     media.mkdir()
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
@@ -85,21 +71,17 @@ def sign_in(client: TestClient, role: Role) -> str:
 
 
 def test_a_guest_is_refused_every_backup_route(app: TestClient) -> None:
-    """An export is a copy of the whole library's records. It is not a guest's to take."""
     sign_in(app, Role.GUEST)
     answers = {(method, path): app.request(method, path).status_code for method, path in ROUTES}
     assert {door: got for door, got in answers.items() if got != 403} == {}
 
 
 def test_nobody_signed_in_is_refused_every_backup_route(app: TestClient) -> None:
-    """Turned away either as nobody (401) or by the cross-site check that runs first (403). Which
-    of the two is not this feature's decision; being refused is."""
     answers = {(method, path): app.request(method, path).status_code for method, path in ROUTES}
     assert {door: got for door, got in answers.items() if got not in {401, 403}} == {}
 
 
 def run_the_backup(client: TestClient, job_id: str, user_id: str) -> None:
-    """Run the queued backup's handler as a worker would, on the application's own loop."""
     portal = client.portal
     assert portal is not None, "the client is not running the application"
 
@@ -115,7 +97,6 @@ def run_the_backup(client: TestClient, job_id: str, user_id: str) -> None:
 
 
 def press_and_run(client: TestClient, user_id: str) -> dict[str, object]:
-    """Save a backup pressed, the task it queued run, and the backup it saved answered as listed."""
     pressed = client.post("/api/backup/export")
     assert pressed.status_code == 202, pressed.text
     run_the_backup(client, pressed.json()["job_id"], user_id)
@@ -125,13 +106,10 @@ def press_and_run(client: TestClient, user_id: str) -> dict[str, object]:
 
 
 def test_an_admin_exports_and_restores_through_the_api(app: TestClient) -> None:
-    """The round trip a person actually makes: press the button, keep the file, put it back."""
     user_id = sign_in(app, Role.ADMIN)
     app.post("/api/tags", json={"name": "worth-keeping"})
 
     answer = press_and_run(app, user_id)
-    # Into the backup folder, named as saved by hand, so no rule ever deletes it; the list says
-    # where it went rather than carrying the file.
     folder = get_settings().data_dir / "backups"
     assert answer["folder"] == str(folder)
     name = str(answer["name"])
@@ -139,7 +117,6 @@ def test_an_admin_exports_and_restores_through_the_api(app: TestClient) -> None:
     assert answer["path"] == str(folder / name)
     assert answer["size_bytes"] == (folder / name).stat().st_size
 
-    # A browser on another device is handed a copy when it asks, by the name the list shows.
     copy = app.get(f"/api/backup/saved/{name}")
     assert copy.status_code == 200
     assert copy.headers["content-disposition"].startswith("attachment")
@@ -159,12 +136,10 @@ def test_an_admin_exports_and_restores_through_the_api(app: TestClient) -> None:
     assert put_back.json()["carried"] == ["faces/references", "covers"]
     assert app.get("/api/backup/contents").status_code == 200
 
-    # The session survived because it was in the backup too, so the tag can be read straight back.
     assert [tag["name"] for tag in app.get("/api/tags").json()["items"]] == ["worth-keeping"]
 
 
 def test_the_export_leaves_nothing_staged_in_the_data_directory(app: TestClient) -> None:
-    """The one file a press makes is the one in the backup folder: nothing else is kept."""
     user_id = sign_in(app, Role.ADMIN)
     staging = Path(app.app.state.settings.data_dir) / "backup-staging"  # type: ignore[attr-defined]
 
@@ -175,8 +150,6 @@ def test_the_export_leaves_nothing_staged_in_the_data_directory(app: TestClient)
 
 
 def test_two_presses_make_one_backup_task_and_the_second_says_so(app: TestClient) -> None:
-    """The press answers with the task immediately; pressed again before it has run, the answer is
-    the sentence for a backup already being saved, and the queue holds one task."""
     sign_in(app, Role.ADMIN)
 
     first = app.post("/api/backup/export")
@@ -225,15 +198,12 @@ def test_saving_a_schedule_reports_it_back_and_reading_it_agrees(app: TestClient
     }
     assert app.get("/api/backup/schedule").json() == saved.json()
 
-    # The days, weeks and months kept, saved with the floor, and kept when left out.
     figures = {"daily": 3, "weekly": 0, "monthly": 12}
     tiers = app.put("/api/backup/schedule", json={"keep": 3, "folder": "", **figures}).json()
     assert {key: tiers[key] for key in figures} == figures
     kept = app.put("/api/backup/schedule", json={"keep": 3, "folder": ""}).json()
     assert {key: kept[key] for key in figures} == figures
 
-    # Left out, How often and the time of day keep what is stored: the Backup pane does not draw
-    # them, and its save must not put back what it read on arrival.
     again = app.put("/api/backup/schedule", json={"keep": 5, "folder": ""}).json()
     assert (again["every_days"], again["at"], again["keep"]) == (14, "04:30", 5)
 
@@ -241,7 +211,6 @@ def test_saving_a_schedule_reports_it_back_and_reading_it_agrees(app: TestClient
 def test_a_schedule_naming_a_folder_sift_cannot_reach_is_refused_and_nothing_is_saved(
     app: TestClient,
 ) -> None:
-    """Told now, on the screen, rather than by a job failing every night from here on."""
     sign_in(app, Role.ADMIN)
     when = app.put("/api/settings", json={"values": {"tasks.backup.when": "work"}})
     assert when.status_code == 204
@@ -278,17 +247,9 @@ def test_a_schedule_that_is_not_one_is_refused(app: TestClient) -> None:
 
 
 def test_turning_the_schedule_on_queues_the_first_backup(app: TestClient) -> None:
-    """Saving the setting is not the feature. A backup actually being due is.
-
-    The task's When decides whether it starts on its own and the schedule says how often, so a
-    daily schedule under the default When (only when pressed) queues nothing, and the same save
-    once the When is its schedule queues the first run.
-    """
     sign_in(app, Role.ADMIN)
     daily = {"every_days": 1, "keep": 3, "folder": ""}
 
-    # `type`, which is what the route takes. Written as `job_type` (the queue's own word for it),
-    # this would filter nothing and count every job there was.
     assert app.put("/api/backup/schedule", json=daily).status_code == 200
     assert app.get("/api/jobs", params={"type": "backup_run"}).json()["total"] == 0
 
@@ -302,12 +263,6 @@ def test_turning_the_schedule_on_queues_the_first_backup(app: TestClient) -> Non
 def test_a_folder_that_could_never_be_one_is_refused_by_the_settings_it_would_be_stored_in(
     app: TestClient,
 ) -> None:
-    """A relative folder is refused even while only a press runs it, where nothing resolves it.
-
-    It would be read against wherever Sift happened to be started from, which is a different
-    folder on a different day. The refusal comes from the preference declaration rather than from
-    a second copy of the rule here, so the screen and this endpoint cannot come to disagree.
-    """
     sign_in(app, Role.ADMIN)
 
     refused = app.put("/api/backup/schedule", json={"keep": 3, "folder": "backups"})
@@ -319,7 +274,6 @@ def test_a_folder_that_could_never_be_one_is_refused_by_the_settings_it_would_be
 def test_an_export_while_other_library_work_runs_is_a_conflict_and_queues_nothing(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Refused, never waited for: somebody is waiting on the answer, and no task is left behind."""
     from sift.slices.backup.service import BackupService
 
     monkeypatch.setattr(BackupService, "refusal_while_busy", lambda _self: BUSY[RESTORING])
@@ -336,8 +290,6 @@ def test_an_export_while_other_library_work_runs_is_a_conflict_and_queues_nothin
 def test_the_unmarked_backups_are_listed_and_one_is_deleted_by_its_name(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The list names the backups no rule deletes; a Delete takes the one named and answers the
-    list as it stands. A name the list does not hold is a 404 and deletes nothing."""
     monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
     sign_in(app, Role.ADMIN)
     folder = get_settings().data_dir / "backups"
@@ -374,8 +326,6 @@ def test_the_unmarked_backups_are_listed_and_one_is_deleted_by_its_name(
 def test_the_contents_answer_while_the_folders_are_still_being_measured(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The screen asks for the sizes as it opens; a walk of a large faces folder must never stand
-    between that ask and its answer. Not measured yet is said, then the figures follow."""
     from sift.slices.backup import sizes
 
     released = threading.Event()
@@ -409,8 +359,6 @@ def test_the_contents_answer_while_the_folders_are_still_being_measured(
 def test_a_restore_ends_every_other_sign_in_and_keeps_the_restorers_own(
     app: TestClient,
 ) -> None:
-    """A backup holds its day's sessions, links and passwords; put back, they would undo every
-    sign-out and change made since."""
     db_path = app.app.state.database.path  # type: ignore[attr-defined]
     admin_id = sign_in(app, Role.ADMIN)
     _same, elsewhere, _csrf = establish_session(
@@ -456,8 +404,6 @@ def test_a_restore_ends_every_other_sign_in_and_keeps_the_restorers_own(
 def test_the_kept_figures_are_checked_at_the_door_and_asking_deletes_nothing(
     app: TestClient, tmp_path: Path
 ) -> None:
-    """Asking what figures would keep reads only; a press with figures out of bounds is refused
-    before anything is read, and one naming backups that do not go deletes nothing."""
     sign_in(app, Role.ADMIN)
     folder = tmp_path / "data" / "backups"
     folder.mkdir(parents=True, exist_ok=True)
@@ -494,7 +440,6 @@ def test_the_kept_figures_are_checked_at_the_door_and_asking_deletes_nothing(
 
 
 def _two_days_of_backups(app: TestClient) -> tuple[Path, Path]:
-    """This library's automatic backups of two days, the older first."""
     folder = get_settings().data_dir / "backups"
     folder.mkdir(parents=True, exist_ok=True)
     service = part_of_app(app.app, SERVICE)  # type: ignore[arg-type]

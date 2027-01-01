@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A decoder is told which protocols it may open, starts with only the variables it needs, and on
-Windows runs confined: low integrity, writing only the files it was asked to write."""
 
 from __future__ import annotations
 
@@ -39,10 +37,7 @@ with_vendored = pytest.mark.skipif(not VENDORED, reason="needs the shipped ffmpe
 
 PASSES, FAILS, SLOW = confine.Proof.CONFINED, confine.Proof.ORDINARY, confine.Proof.UNSETTLED
 
-# --- the arguments -------------------------------------------------------------------------------
 
-
-#: What stands before every input, for a tool not asked which decoders it has.
 GUARDS = [
     *("-protocol_whitelist", "file,pipe"),
     *("-format_whitelist", policy.CONTAINERS),
@@ -67,7 +62,6 @@ def test_every_ffmpeg_input_is_told_what_it_may_be_opened_with() -> None:
 
 
 def test_no_source_hands_ffmpeg_its_input_as_a_dash() -> None:
-    """This ffmpeg opens `-` through `fd`, which the list leaves out; `pipe:0` is the same bytes."""
     root = Path(policy.__file__).parents[1]
     dashes = [
         one.relative_to(root).as_posix()
@@ -140,8 +134,6 @@ def test_sifts_own_reader_is_planned_confined_when_asked() -> None:
 
 @pytest.mark.parametrize("tool", sorted(policy.LIBWEBP))
 def test_a_libwebp_reader_is_planned_confined_alone_with_only_the_outputs_asked(tool: str) -> None:
-    """A libwebp tool reads a file from outside: confined unasked, one process, proven by its
-    version, and its arguments never read as outputs the way ffmpeg's are."""
     argv = [f"C:\\tools\\{tool}.exe", "-dump", "a.webp"]
     planned = policy.plan(argv)
     assert planned.confined and planned.processes == 1 and planned.argv == argv
@@ -156,12 +148,8 @@ def test_the_picture_reader_runs_isolated() -> None:
     assert argv[1:4] == ["-I", "-B", "-c"]
 
 
-# --- the token, on this machine ------------------------------------------------------------------
-
-
 @pytest.fixture
 def listener() -> Iterator[tuple[int, list[bytes]]]:
-    """A loopback listener that records the first line of every connection it is sent."""
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
     server.listen(5)
@@ -265,7 +253,6 @@ async def test_a_confined_ffmpeg_writes_its_output_which_then_closes_again(tmp_p
         confined=False,
     )
     still = tmp_path / "still.jpg"
-    # No `-y`: the output Sift opens for it beforehand is one ffmpeg is told it may write.
     done = await sp.run(
         [FFMPEG, "-v", "error", "-i", str(source), "-frames:v", "1", str(still)], time_limit=60
     )
@@ -309,12 +296,7 @@ async def test_a_confined_child_cannot_start_another(tmp_path: Path) -> None:
     assert done.returncode != 0
 
 
-# --- a launcher in front of the real tool --------------------------------------------------------
-
-
 def _launcher(folder: Path, name: str = "ffmpeg") -> str:
-    """A real launcher under a tool's name: Python's own for a virtual environment, which starts
-    the interpreter as its child. That answers `-h...` with its help and a clean exit."""
     folder.mkdir(exist_ok=True)
     base = Path(sys.base_prefix)
     shutil.copy(base / "Lib" / "venv" / "scripts" / "nt" / "venvlauncher.exe", folder / "x")
@@ -325,7 +307,6 @@ def _launcher(folder: Path, name: str = "ffmpeg") -> str:
 
 @pytest.fixture
 def said(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, object]]]:
-    """What the launch point logs, by event."""
     events: list[tuple[str, dict[str, object]]] = []
 
     class Log:
@@ -411,7 +392,6 @@ async def test_the_shipped_tools_pass_their_proof(fresh: confine._State) -> None
 def test_a_launchers_words_say_where_the_real_one_goes(named: str, says: str) -> None:
     words = str(sp._launcher(named))
     assert says in words and "tools" not in words.split(". ", 1)[1].split("Put")[1]
-    # A row's one line shows it whole.
     assert in_one_line(words) == words == in_plain_words(words)
     assert "Put" not in str(sp._launcher("python"))
 
@@ -455,7 +435,6 @@ def test_a_share_is_known_as_one() -> None:
 def test_a_local_folder_that_is_a_link_to_a_share_is_known_as_one(
     monkeypatch: pytest.MonkeyPatch, real: str
 ) -> None:
-    """Else the output is staged in a folder the share keeps for one account alone."""
     calls = SimpleNamespace(GetDriveTypeW=lambda root: 4 if root.startswith("Z:") else 3)
     monkeypatch.setattr(confine, "_api", lambda: (calls, calls))
     linked = Path("C:/Library/Films")
@@ -477,12 +456,7 @@ def test_a_folder_that_cannot_be_followed_is_taken_as_named(
     assert not confine.is_remote(Path("C:/Library/a.mp4"))
 
 
-# --- the refusals, with Windows standing in -------------------------------------------------------
-
-
 class _Calls:
-    """A stand-in for a Windows library: every call answers `answer`, or what `answers` names."""
-
     def __init__(self, answer: object = 1, **answers: object) -> None:
         self._answer = answer
         self._answers = answers
@@ -587,8 +561,6 @@ def test_the_launcher_is_put_in_once(monkeypatch: pytest.MonkeyPatch, fresh: obj
 
 
 class _Proofs:
-    """Stands in for `_prove`: what each start answers, and what it was asked."""
-
     def __init__(self, *answers: confine.Proof) -> None:
         self.answers = list(answers)
         self.asked: list[tuple[bool, float]] = []
@@ -820,7 +792,6 @@ async def _by_stream(argv: list[str]) -> None:
 
 @pytest.fixture
 def output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """An output every tool started here is remembered as having been opened."""
     path = tmp_path / "written.jpg"
     real = confine.launched
 
@@ -838,7 +809,6 @@ async def test_an_output_is_closed_again_off_the_loop(
     output: Path,
     way: Callable[[list[str]], Awaitable[None]],
 ) -> None:
-    """Setting a file's label waits on its disk, and every request waits on the loop."""
     closed: list[tuple[Path, int]] = []
 
     def labelled(path: Path, _sddl: str, _information: int) -> bool:
@@ -858,7 +828,6 @@ async def test_a_cancelled_run_still_closes_its_output(
     output: Path,
     way: Callable[[list[str]], Awaitable[None]],
 ) -> None:
-    """Cancelled while the label is being set: the caller hears of it once the output is closed."""
     closing, go_on = threading.Event(), threading.Event()
     closed: list[Path] = []
 
@@ -888,12 +857,7 @@ def test_said_once_is_said_once(fresh: confine._State) -> None:
     assert fresh.logged == {"subprocess.test_event"}
 
 
-# --- a folder whose files may be changed but whose rights may not --------------------------------------
-
-
 def _rights(path: Path) -> list[str]:
-    """Who may do what with `path`, as `icacls` lists it, without its name or its integrity label
-    (an output kept is labelled medium, which is what an unlabelled file reads as)."""
     listed = std.run(
         [r"C:\Windows\System32\icacls.exe", str(path)], capture_output=True, text=True, timeout=60
     )
@@ -937,13 +901,11 @@ async def test_a_folder_sift_may_change_but_not_label_still_gets_its_outputs(
     )
     assert done.returncode == 0, done.stderr
     assert len(list(frames.glob("f-*.jpg"))) == 5
-    # Confined throughout, and nothing of the staging left behind or open to a low writer.
     assert fresh.lost == {}
     assert not list(modify_only.glob(f"{confine.STAGE_PREFIX}*"))
     assert not list(frames.glob(f"{confine.STAGE_PREFIX}*"))
     assert not _can_write_low(still)
     assert not _can_write_low(frames / "f-001.jpg")
-    # Each takes its folder's rights, as a file made there does: open to every user who may read.
     with (modify_only / "made.jpg").open("w"), (frames / "made.jpg").open("w"):
         pass
     assert _rights(still) == _rights(modify_only / "made.jpg")
@@ -1046,9 +1008,6 @@ def test_rights_are_not_handed_down_off_windows(monkeypatch: pytest.MonkeyPatch)
     assert not confine.inherit_rights(Path("x"))
 
 
-# --- a file for the account Sift runs as, and nobody else ----------------------------------------
-
-
 @on_windows
 def test_a_file_is_closed_to_every_account_but_the_one_sift_runs_as(tmp_path: Path) -> None:
     kept = tmp_path / "kept.txt"
@@ -1064,7 +1023,6 @@ def test_a_file_is_closed_to_every_account_but_the_one_sift_runs_as(tmp_path: Pa
         timeout=30,
     ).stdout.replace(str(kept), "", 1)
     granted = [line.strip() for line in listed.splitlines() if ":(" in line]
-    # One entry, the whole of it, and none handed down by the folder.
     assert len(granted) == 1 and granted[0].endswith(":(F)")
     assert kept.read_text(encoding="utf-8") == "for one account"
 
@@ -1075,8 +1033,6 @@ def test_no_file_is_closed_to_other_accounts_off_windows(monkeypatch: pytest.Mon
 
 
 class _NoToken:
-    """The two libraries, where the process's own token will not open or will not say whose it is."""
-
     def __init__(self, opens: int) -> None:
         self._opens = opens
         self.closed = 0

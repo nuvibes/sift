@@ -1,4 +1,3 @@
-/* A link to one file: a plain press opens its panel over the screen, any other is the browser's. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -39,7 +38,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** Press the filename, and say whether the browser was left to follow the link. */
 function press(more: MouseEventInit = {}): boolean {
 	const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...more });
 	let followed = false;

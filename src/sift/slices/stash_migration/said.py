@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Stash run and the pass that lands what waited say when they finish: the task's note."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:  # pragma: no cover (a name for the type checker only)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.slices.stash_migration.tally import Tally
 
 
@@ -19,8 +18,6 @@ def listed(parts: Sequence[str]) -> str:
 
 
 def note_of_run(tally: Tally) -> str:
-    """The task's own sentence when it finishes: what came across, what has no files in Stash
-    either, and what waits for its files, with the list of those on the screen below it."""
     said = (
         f"Imported {tally.scenes_matched:,} of {tally.scenes:,} files and "
         f"{tally.images_matched:,} of {tally.images:,} pictures, with "
@@ -33,10 +30,7 @@ def note_of_run(tally: Tally) -> str:
             (tally.marks, "Loop", "Loops"),
             (tally.saved_searches, "saved search", "saved searches"),
             (tally.collections, "Collection", "Collections"),
-            # A picture Stash kept on a Person, Site or Tag, which became its cover here: said as
-            # a cover, so it is never read as one more of the pictures counted just before.
             (tally.pictures, "cover", "covers"),
-            # The player's own words for a resume point (`Remember where you left off`).
             (
                 tally.resume_points,
                 "file that remembers where you left off",
@@ -63,7 +57,6 @@ def note_of_run(tally: Tally) -> str:
     moved = folders_moved(tally)
     if moved:
         said += f" {moved}"
-    # What stayed behind says so, and why, so "0 Loops" never stands for "the videos are not here".
     waiting = [
         counted(count, one, many)
         for count, one, many in (
@@ -97,9 +90,6 @@ def note_of_run(tally: Tally) -> str:
 
 
 def folders_moved(tally: Tally) -> str:
-    """The sentence for a folder match that differs from the one the read showed, in the
-    screen's own words for the match; empty when it is the same. A read taken before a folder
-    was added would otherwise leave the counts above unexplained."""
     parts = []
     for count, what in (
         (tally.folders_matched_since_read, "a folder in this library"),
@@ -115,7 +105,6 @@ def folders_moved(tally: Tally) -> str:
 
 
 def note_of_landing(files: int, tally: Tally) -> str:
-    """The pass's own sentence: how many newly imported files were given what waited for them."""
     said = f"Imported what Stash kept for {counted(files, 'newly imported file', 'newly imported files')}"
     if tally.marks:
         said += f", with {counted(tally.marks, 'Loop', 'Loops')}"

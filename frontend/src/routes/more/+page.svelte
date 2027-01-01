@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* More: who is signed in, every section of Settings, and Sign out at the foot, as a list at
-	 * its own address. */
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import DestinationList, { type Destination } from '$lib/components/shell/DestinationList.svelte';
@@ -16,8 +14,6 @@
 	import { openSettingsInstead } from '$lib/settings-ui/settings-view';
 	import { signOut } from '$lib/shell/sign-out';
 
-	/* The groups a guest can open, for the reason the Settings list gives: the server refuses
-	   the rest, and a door that will not open is worse than none. */
 	const groups = $derived(
 		SETTINGS_GROUPS.map((group) => ({
 			heading: group.heading,
@@ -59,9 +55,7 @@
 
 	<div class="section-stack">
 		{#if phoneWidth.yes}<Envelope row />{/if}
-		<!-- The rail's leaf or bolt, on the device that has no rail; nothing while it has nothing to say. -->
 		<TurboModeRow />
-		<!-- The desk's bar holds this press; nothing until the server has said which way it is. -->
 		{#if phoneWidth.yes && vault.loaded}
 			<ActionRow
 				label="Hidden"
@@ -76,9 +70,6 @@
 			<DestinationList items={group.rows} label={group.heading} />
 		{/each}
 
-		<!-- The row Settings > Profile ends with, in the same words and in the same place, at the
-		     foot: one way to sign out, drawn the same wherever it is offered, and last, where a
-		     thumb reaching for a section never lands on it. -->
 		<SectionHeading>{SIGN_OUT.name}</SectionHeading>
 		<ActionRow
 			label={SIGN_OUT.row}

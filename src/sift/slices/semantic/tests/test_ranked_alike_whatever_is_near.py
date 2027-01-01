@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's ranking asks the same of the database whether the nearest files are theirs or not, so
-its time says nothing of files they may not see."""
 
 from __future__ import annotations
 
@@ -41,7 +39,6 @@ def _toward(axis: int) -> list[float]:
 async def _library(
     database: Database, *, small: bool = False
 ) -> tuple[VectorStore, Viewer, Viewer, set[str]]:
-    """Half the files shared with the guest near one axis, the other half near another."""
     await database.initialize_schema()
     guest = await create_user(database, Role.GUEST)
     admin = await create_user(database, Role.ADMIN)
@@ -73,7 +70,6 @@ async def _library(
         for n, asset_id in enumerate(placed[root]):
             await store.put(asset_id, [(0, _near(axis, n))], revision=REVISION)
     if small:
-        # Room for both copies a quarter the size, and for neither whole.
         async with database.write() as c:
             await c.execute("UPDATE semantic_counts SET files = ?", (2 * EACH,))
         store.keep_within((4 * EACH + 1) * small_row_bytes(DIMENSION) * MEMORY_SHARE)
@@ -89,7 +85,6 @@ async def _library(
 async def _asked(
     database: Database, monkeypatch: pytest.MonkeyPatch, rank: Any
 ) -> tuple[list[str], list[str]]:
-    """The statements one ranking runs, and the files it found."""
     asked: list[str] = []
     reads = database.fetch_all
 
@@ -117,7 +112,6 @@ async def test_a_guest_asks_the_same_whether_the_nearest_are_theirs(
             return lambda: store.nearest_files(
                 _toward(axis), revision=REVISION, limit=50, asker=viewer
             )
-        # Frames are asked for eight to a file: five files outnumber nothing hidden here.
         return lambda: store.nearest(_toward(axis), revision=REVISION, limit=5, asker=viewer)
 
     theirs_near = await _asked(temp_db, monkeypatch, rank(1, guest))

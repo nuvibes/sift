@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A PIN is answered only at home: never to a request the front door judges to be from outside."""
 
 from __future__ import annotations
 
@@ -33,7 +32,5 @@ def _request(port: int, host: str = "localhost") -> Request:
 
 def test_a_pin_is_answered_on_this_network_and_not_through_a_proxy_that_says_nothing() -> None:
     assert _over_the_local_network(_request(5171))
-    # On the listener kept for a proxy, and at Sift's public name: both from this computer, with
-    # no header a proxy would add.
     assert not _over_the_local_network(_request(5172))
     assert not _over_the_local_network(_request(5171, host="sift.example.com"))

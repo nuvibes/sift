@@ -1,4 +1,3 @@
-/* A face whose picture will not load, left as its initial everywhere it stands. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Race from './Race.svelte';

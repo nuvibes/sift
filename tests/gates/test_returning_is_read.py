@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A RETURNING statement whose rows nobody reads cannot be committed.
-
-SQLite keeps a statement with a RETURNING clause IN PROGRESS until its rows are stepped through, so
-an `execute` that ignores them fails the commit ("SQL statements in progress") and takes the write
-with it. The shape reads like any other write; `execute_fetchall` is the fix this keeps.
-"""
 
 from __future__ import annotations
 
@@ -17,17 +11,13 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: A module-level SQL constant, as this project writes them.
 _CONSTANT = re.compile(r'^(_[A-Z0-9_]+)\s*=\s*(?:"""|")(.*?)(?:"""|")\s*$', re.S | re.M)
 
 
 def _returning_constants(text: str) -> set[str]:
-    """The SQL constants in one file whose statement carries a RETURNING clause, read from the
-    assignment: the call site names only the constant."""
     found = set()
     for match in _CONSTANT.finditer(text):
         statement = match.group(2)
-        # The clause is written in capitals, a comment's mention is not.
         if re.search(r"\bRETURNING\b", statement):
             found.add(match.group(1))
     return found
@@ -55,7 +45,6 @@ def test_no_returning_statement_is_run_without_its_rows_being_read() -> None:
 
 
 def test_the_check_can_tell_when_one_is_not_read() -> None:
-    """A planted unread statement is caught, from text."""
     planted = (
         '_SET_IT = "UPDATE things SET name = ? WHERE id = ? RETURNING id"\n'
         "\n"
@@ -71,14 +60,12 @@ def test_the_check_can_tell_when_one_is_not_read() -> None:
 
 
 def test_a_statement_with_no_returning_clause_is_not_reported() -> None:
-    """A write with no RETURNING clause is left alone."""
     plain = '_SET_IT = "UPDATE things SET name = ? WHERE id = ?"\n'
 
     assert _returning_constants(plain) == set()
 
 
 def test_prose_about_returning_something_is_not_a_clause() -> None:
-    """Prose saying a query "returns" something is not a clause."""
     commented = (
         '_MAKE_IT = """\nCREATE TABLE things (\n  -- a search returning none\n  id TEXT\n)\n"""\n'
     )

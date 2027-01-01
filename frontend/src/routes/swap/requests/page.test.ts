@@ -1,4 +1,3 @@
-/* The Requests page's old address: a redirect to the Swaps page, landing on its Requests. */
 import { expect, it } from 'vitest';
 
 import { load } from './+page';

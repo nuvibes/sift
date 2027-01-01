@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Favorites: everything with a heart on it. */
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import { FAVORITES_SOURCE } from '$lib/grid/grid.svelte';
 	import { untrack } from 'svelte';
@@ -7,10 +6,8 @@
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
 
-	/* Constant, and deliberately not derived from the address. */
 	const QUERY = { fav: 'yes' };
 
-	/* The page's own search, the box every wall wears (`WallControls`), searching THIS screen. */
 	let term = $state(wordsIn(page.url));
 	const words = new WallWords();
 	const typedHere = $derived(wordsIn(page.url));

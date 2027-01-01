@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The phone as a remote, driven against the real application and the real live connection.
-
-Every rule the design names is a case here: a screen is its user's alone (another user's answers
-exactly like a guessed id), a locked session neither lists nor commands, a Hidden file is named
-only to a phone whose own session opened Hidden, every number is bounded, the routes are rate
-limited, and a command rides the one live connection, wakes it early, expires in seconds and is
-never repeated to a connection that opens later.
-"""
 
 from __future__ import annotations
 
@@ -65,7 +57,6 @@ SCREENS_ROUTE = "/api/remote/screens"
 
 
 def a_report(**changes: Any) -> dict[str, Any]:
-    """A player's report, as the desktop sends it. Any field can be changed by name."""
     body: dict[str, Any] = {
         "label": "Sift on the desk",
         "surface": "player",
@@ -80,9 +71,6 @@ def a_report(**changes: Any) -> dict[str, Any]:
     }
     body.update(changes)
     return body
-
-
-# --- the booted application -------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -119,7 +107,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, *, who: str = "one", role: str = "admin") -> tuple[str, str]:
-    """A real user with a real session, now the one calling. Returns (user id, session token)."""
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"remote-{who}", password=PASSWORD
     )
@@ -149,9 +136,6 @@ def bus_of(client: TestClient) -> ChangeBus:
     return client.app.state.changes  # type: ignore[attr-defined,no-any-return]
 
 
-# --- pairing is the sign-in -------------------------------------------------------------------
-
-
 def test_a_screen_offered_is_listed_for_its_own_user(client: TestClient) -> None:
     sign_in(client)
     assert report(client) == 204
@@ -165,7 +149,6 @@ def test_a_screen_offered_is_listed_for_its_own_user(client: TestClient) -> None
 
 
 def test_another_users_screen_is_neither_listed_nor_commandable(client: TestClient) -> None:
-    """Another user's screen answers exactly as a guessed id does: the same status, the same words."""
     sign_in(client, who="owner")
     report(client)
     sign_in(client, who="stranger")
@@ -205,11 +188,7 @@ def test_a_screen_withdrawn_is_gone(client: TestClient) -> None:
     report(client)
     assert client.delete(f"{SCREENS_ROUTE}/{DESK}").status_code == 204
     assert listed(client) == []
-    # And again, for a screen that is not there: the same answer, because it is the same outcome.
     assert client.delete(f"{SCREENS_ROUTE}/{DESK}").status_code == 204
-
-
-# --- Hidden -----------------------------------------------------------------------------------
 
 
 def test_a_hidden_file_is_not_named_to_a_phone_that_has_not_opened_hidden(
@@ -246,7 +225,6 @@ def test_an_ordinary_file_is_named(client: TestClient) -> None:
 def test_a_file_the_phone_cannot_reach_is_not_named_and_not_called_hidden(
     client: TestClient,
 ) -> None:
-    """A screen can name any id. The phone is told only what it could open itself."""
     sign_in(client, role="guest", who="guest")
     report(client, file=AN_ASSET)
     [screen] = listed(client)
@@ -255,7 +233,6 @@ def test_a_file_the_phone_cannot_reach_is_not_named_and_not_called_hidden(
 
 
 def test_a_walls_cells_are_named_by_the_same_rule_as_its_file(client: TestClient) -> None:
-    """A cell's file is the phone's to see only where the phone's own session may open it."""
     user_id, _ = sign_in(client)
     hide_for(db_path(client), "asset", AN_ASSET, user_id)
     report(
@@ -301,9 +278,6 @@ def test_a_report_choosing_past_its_own_list_is_refused(client: TestClient) -> N
     assert report(client, repeat="forever") == 422
 
 
-# --- bounds -----------------------------------------------------------------------------------
-
-
 def test_a_command_the_screen_did_not_offer_is_refused(client: TestClient) -> None:
     sign_in(client)
     report(client)
@@ -333,7 +307,6 @@ def test_a_report_offering_another_surfaces_verb_is_refused(client: TestClient) 
 
 
 def a_still_clock(client: TestClient) -> None:
-    """The app's screens, on a clock that does not move, so an allowance cannot refill mid-test."""
     frozen = Clock()
     client.app.state.remote_screens = Screens(frozen)  # type: ignore[attr-defined]
 
@@ -357,9 +330,6 @@ def test_reports_are_rate_limited(client: TestClient) -> None:
     assert set(answers[tuning.REPORT_BURST :]) == {429}
 
 
-# --- the one live connection ------------------------------------------------------------------
-
-
 def test_a_command_rides_the_live_connection_to_the_users_tabs(client: TestClient) -> None:
     sign_in(client)
     report(client)
@@ -381,7 +351,6 @@ def test_a_command_rides_the_live_connection_to_the_users_tabs(client: TestClien
 def test_a_command_does_not_wait_for_the_next_beat(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The connection is woken by the command, not found by its next look."""
     live = sys.modules["sift.slices.live.router"]
     real = live._rest
     resting: list[bool] = []
@@ -393,7 +362,6 @@ def test_a_command_does_not_wait_for_the_next_beat(
         woken = asyncio.ensure_future(wake.wait())
         try:
             await asyncio.wait({going, woken}, return_when=asyncio.FIRST_COMPLETED)
-            # A rest a wake ends is over within a few turns of the loop, not when its beat is.
             for _ in range(50):
                 await asyncio.sleep(0)
             ended_by_a_wake.append(wake.is_set() and going.done())
@@ -403,7 +371,6 @@ def test_a_command_does_not_wait_for_the_next_beat(
             woken.cancel()
 
     monkeypatch.setattr(live, "_rest", rest)
-    # The longest beat a command outlives, so a rest nothing wakes still ends and says so.
     monkeypatch.setattr(live_tuning, "BEAT_SECONDS", COMMAND_SECONDS - 0.5)
     sign_in(client)
     report(client)
@@ -415,12 +382,10 @@ def test_a_command_does_not_wait_for_the_next_beat(
 
 
 def test_a_command_is_not_repeated_to_a_connection_that_opens_later(client: TestClient) -> None:
-    """The reconnecting tab asks for a repair, and the repair does not carry the command."""
     sign_in(client)
     report(client)
     marker = client.get("/api/live").json()["marker"]
     command(client, "player.playPause", 0)
-    # Something else moved too, so the late connection is owed a repair and is sent one.
     report(client, playing=False)
 
     with client.websocket_connect(f"/api/live/stream?since={marker}") as socket:
@@ -453,9 +418,6 @@ def test_the_repair_rereads_screens_and_never_replays_a_command() -> None:
     assert About.SCREENS in REPAIRED
     assert About.REMOTE not in REPAIRED
     assert About.OPINIONS not in REPAIRED
-
-
-# --- the bus, without a socket ----------------------------------------------------------------
 
 
 def a_command(n: int = 0) -> RemoteCommand:
@@ -503,8 +465,6 @@ def test_publishing_a_command_reaches_only_its_user_and_does_not_move_the_mark()
 
 
 class _Quiet:
-    """A connection whose browser never sends anything, so only a timer or a wake ends a rest."""
-
     async def receive(self) -> dict[str, Any]:
         await asyncio.sleep(3600)
         return {}
@@ -516,7 +476,6 @@ class _Closing:
 
 
 def test_a_wake_ends_the_beat_early(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A beat longer than the wait: only the wake can end the rest inside it.
     monkeypatch.setattr(live_tuning, "BEAT_SECONDS", 2 * EVENTUALLY_SECONDS)
 
     async def run() -> bool:
@@ -540,9 +499,6 @@ def test_a_rest_with_a_wake_still_ends_on_a_frame_and_on_the_beat() -> None:
     answer, took = asyncio.run(quiet())
     assert answer is True
     assert took >= BEAT_SECONDS * 0.9
-
-
-# --- the store, on its own clock --------------------------------------------------------------
 
 
 class Clock:
@@ -662,7 +618,6 @@ def test_a_choice_is_held_to_the_list_the_screen_reported() -> None:
 
 
 def test_every_verb_the_phone_can_send_is_bounded() -> None:
-    """A verb added to the enum and not to the bounds would raise on its first press."""
     assert set(VALUES) == set(RemoteAction)
 
 
@@ -677,18 +632,10 @@ def test_an_allowance_refills_at_its_rate() -> None:
     assert allowance.spend("u") == 0.0
 
 
-# --- the client holds the same words and the same numbers -------------------------------------
-
 CLIENT = Path(__file__).resolve().parents[5] / "frontend" / "src" / "lib"
 
 
 def test_the_desk_names_every_verb_the_phone_can_send() -> None:
-    """The client's list of remote verbs is this enum, word for word and in order.
-
-    A verb here and not there is a button on the phone the desk never answers, and the reverse is a
-    verb the desk offers and the server refuses. Read out of the source, because the client's list
-    is a plain array long before anything runs.
-    """
     source = (CLIENT / "shell" / "shortcuts.ts").read_text(encoding="utf-8")
     block = re.search(r"export const REMOTE_ACTIONS = \[(.*?)\]", source, re.DOTALL)
     assert block is not None, "the client's list of remote verbs has moved"
@@ -702,8 +649,6 @@ def test_the_desk_reports_as_often_as_the_server_expects() -> None:
     assert int(found.group(1).replace("_", "")) == tuning.REPORT_EVERY_SECONDS * 1000
     assert tuning.REPORT_EVERY_SECONDS * 3 <= tuning.SCREEN_SECONDS
 
-
-# --- the phone driving a screen, which the desk says ------------------------------------------
 
 PHONE = "phone-remote-0001"
 
@@ -724,7 +669,6 @@ def test_a_phone_driving_a_screen_is_named_on_it_until_it_lets_go(client: TestCl
         assert hold(client) == 204
         assert subscription.take(as_admin=True).about == (About.SCREENS,)
         assert listed(client)[0]["controlled_by"] == ["Safari on an iPhone or iPad"]
-        # A renewal is a heartbeat: nothing moved, so nobody is woken.
         assert hold(client) == 204
         assert not subscription.take(as_admin=True)
         gone = client.delete(f"{SCREENS_ROUTE}/{DESK}/controllers/{PHONE}")
@@ -762,8 +706,6 @@ def test_a_phone_that_stops_saying_so_is_let_go_and_a_withdrawn_screen_takes_its
     assert screens.controlled_by("u", DESK) == []
 
 
-# --- a browser holding something back ---------------------------------------------------------
-
 QUIET_ROUTE = "/api/remote/quiet"
 LAPTOP = "laptop-tab-0001"
 
@@ -771,7 +713,6 @@ LAPTOP = "laptop-tab-0001"
 def test_the_screens_answer_counts_a_browser_not_offering_until_it_speaks_up(
     client: TestClient,
 ) -> None:
-    """A tab with its switch off says only that it exists; the phone reads the count."""
     user_id, _ = sign_in(client)
     bus = bus_of(client)
     subscription = bus.subscribe(user_id)
@@ -782,7 +723,6 @@ def test_the_screens_answer_counts_a_browser_not_offering_until_it_speaks_up(
         answer = client.get(SCREENS_ROUTE).json()
         assert answer["not_offering"] == 1
         assert answer["screens"] == []
-        # A renewal is a heartbeat: nobody is woken.
         assert client.put(f"{QUIET_ROUTE}/{LAPTOP}").status_code == 204
         assert not subscription.take(as_admin=True)
         assert client.delete(f"{QUIET_ROUTE}/{LAPTOP}").status_code == 204
@@ -805,7 +745,6 @@ def test_a_browser_not_offering_stops_counting_once_it_offers_or_goes_quiet() ->
     screens = Screens(clock)
     assert screens.keep_quiet("u", LAPTOP) is True
     assert screens.not_offering("u") == 1
-    # Offering the same tab is the switch turned on: it is a screen now, not a tab holding back.
     screens.report("u", LAPTOP, a_screen_report(app=False))
     assert screens.not_offering("u") == 0
     assert screens.keep_quiet("u", LAPTOP) is True

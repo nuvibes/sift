@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who may read and write the people screens, and what the vault keeps back of a person's own
-row; media concealment is the resolver's."""
 
 from __future__ import annotations
 
@@ -19,12 +17,8 @@ from sift.slices.people.tests.conftest import (
 )
 from sift.testing.auth import TEST_PIN
 
-# Only the locked vault is tested here: no HTTP route builds an unlocked viewer yet. The unlocked
-# side is tested in the access layer.
-
 
 def _vault(client: TestClient, person_id: str, name: str) -> None:
-    """Put an existing person into the vault, last, as happens in life."""
     response = client.put(f"/api/people/{person_id}", json={"name": name, "vault": True})
     assert response.status_code == 200, response.text
 
@@ -32,7 +26,6 @@ def _vault(client: TestClient, person_id: str, name: str) -> None:
 def test_a_vaulted_person_is_absent_from_the_list_and_the_count(
     client: TestClient, library: Library
 ) -> None:
-    """A vaulted person is absent from the list and the count, admins included."""
     sign_in(client)
     open_person = make_person(client, "Jane Doe")
     hidden = make_person(client, "Hidden One", vault=True)
@@ -45,11 +38,6 @@ def test_a_vaulted_person_is_absent_from_the_list_and_the_count(
 
 
 def test_a_vaulted_person_is_absent_from_autocomplete(client: TestClient) -> None:
-    """Typing their name must not confirm they exist.
-
-    An autocomplete row is nothing but a name, which is the identifying part, so the prefix
-    that would match them returns nothing at all.
-    """
     sign_in(client)
     make_person(client, "Hidden One", vault=True)
 
@@ -57,8 +45,6 @@ def test_a_vaulted_person_is_absent_from_autocomplete(client: TestClient) -> Non
 
 
 def test_a_vaulted_person_is_not_named_by_the_resolver(client: TestClient) -> None:
-    """Not by their name and not by an alias. A username is not a third way in: a download
-    files a file under the person directly, so the username names them by naming them."""
     sign_in(client)
     hidden = make_person(client, "Hidden One")
     assert client.post(f"/api/people/{hidden}/aliases", json={"alias": "H1"}).status_code == 201
@@ -72,7 +58,6 @@ def test_a_vaulted_person_is_not_named_by_the_resolver(client: TestClient) -> No
 def test_a_vaulted_person_is_concealed_from_every_route_that_takes_their_id(
     client: TestClient,
 ) -> None:
-    """A vaulted person is concealed from every route taking their id, as for one never minted."""
     sign_in(client)
     hidden = make_person(client, "Hidden One")
     alias = client.post(f"/api/people/{hidden}/aliases", json={"alias": "Her Other Name"})
@@ -91,7 +76,6 @@ def test_a_vaulted_person_is_concealed_from_every_route_that_takes_their_id(
 def test_a_vaulted_person_cannot_be_assigned_to_anything(
     client: TestClient, library: Library
 ) -> None:
-    """Assigning would say they exist, through a route that answers 200 or 404 on their id."""
     sign_in(client)
     hidden = make_person(client, "Hidden One")
     _vault(client, hidden, "Hidden One")
@@ -100,7 +84,6 @@ def test_a_vaulted_person_cannot_be_assigned_to_anything(
 
 
 def test_vaulting_a_person_afterwards_takes_them_out_of_the_list(client: TestClient) -> None:
-    """The flag is a toggle, not something only set at creation."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -114,7 +97,6 @@ def test_vaulting_a_person_afterwards_takes_them_out_of_the_list(client: TestCli
 def test_a_guest_is_shown_only_people_they_can_reach_something_through(
     client: TestClient, library: Library
 ) -> None:
-    """A guest sees only people they reach something through."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     assign(client, [library.shared], [person])
@@ -133,8 +115,6 @@ def test_a_guest_is_shown_only_people_they_can_reach_something_through(
 def test_the_wall_is_paged_and_the_pages_do_not_overlap_or_lose_anybody(
     client: TestClient, library: Library
 ) -> None:
-    """Paging that repeats or drops a row is worse than none: the wall is where somebody is
-    named, and a person who falls between two pages is a person who cannot be found at all."""
     sign_in(client)
     for index in range(7):
         make_person(client, f"Person {index}")
@@ -151,8 +131,6 @@ def test_the_wall_is_paged_and_the_pages_do_not_overlap_or_lose_anybody(
 def test_the_total_is_what_this_user_may_see_rather_than_what_exists(
     client: TestClient, library: Library
 ) -> None:
-    """The number a paginator is drawn from. Reporting the absolute one would say how many are
-    being kept back, which is the thing concealing them was for."""
     sign_in(client)
     reachable = make_person(client, "Jane Doe")
     assign(client, [library.shared], [reachable])
@@ -181,7 +159,6 @@ def test_a_page_past_the_end_is_empty_rather_than_wrapping_round(
 def test_a_count_never_includes_what_the_asker_was_not_shown(
     client: TestClient, library: Library
 ) -> None:
-    """Two users asking about one person are meant to get different numbers."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     assign(client, [library.shared, library.private], [person])
@@ -197,7 +174,6 @@ def test_a_count_never_includes_what_the_asker_was_not_shown(
 def test_the_resolver_names_nobody_a_guest_could_not_already_see(
     client: TestClient, library: Library
 ) -> None:
-    """The resolver names nobody a guest could not already see."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.post(f"/api/people/{person}/aliases", json={"alias": "JD"})
@@ -214,19 +190,12 @@ def test_the_resolver_names_nobody_a_guest_could_not_already_see(
     found = client.get("/api/people/resolve", params={"term": "JD"}).json()["people"]
 
     assert [p["id"] for p in found] == [person], "shared, so now they may be named"
-    # And the card is the same card the list draws, so its count is the list's, never a zero
-    # beside somebody the list shows with files.
     assert found[0]["asset_count"] == 1
 
 
 def test_a_guest_cannot_read_the_other_names_of_someone_they_may_not_see(
     client: TestClient, library: Library
 ) -> None:
-    """The alias list is every other name a person goes by, which is the identifying part.
-
-    Handing it to somebody the people list is refusing to show them to would give away more than
-    the list ever would, through a route that only needs an id to reach.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.post(f"/api/people/{person}/aliases", json={"alias": "JD"})
@@ -244,7 +213,6 @@ def test_a_guest_cannot_read_the_other_names_of_someone_they_may_not_see(
 def test_the_resolver_does_not_hand_back_the_notes_written_about_somebody(
     client: TestClient, library: Library
 ) -> None:
-    """Free text an admin wrote is not part of naming somebody, and this route is not admin-only."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(
@@ -260,9 +228,7 @@ def test_the_resolver_does_not_hand_back_the_notes_written_about_somebody(
 def test_the_notes_about_somebody_are_not_on_the_card_any_route_builds(
     client: TestClient, library: Library
 ) -> None:
-    """Notes are on no card any route builds; Details are read on their own route."""
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -281,19 +247,13 @@ def test_the_notes_about_somebody_are_not_on_the_card_any_route_builds(
 
     assert [p["name"] for p in on_asset] == ["Jane Doe"]
     assert on_asset[0]["notes"] is None
-    # Filed by hand with no picture of her own, she wears the file she was filed on, which this
-    # guest may see (`test_a_person_filed_by_hand_wears_that_file_when_they_have_no_picture`).
     assert on_asset[0]["cover_asset_id"] == library.shared
 
 
 def test_a_person_filed_by_hand_wears_that_file_when_they_have_no_picture(
     client: TestClient, library: Library
 ) -> None:
-    """Filing somebody on a file by hand gives them that file as their picture when they have none,
-    as a stash-box's filing does: the filing row fires the default-cover rule
-    (`kernel/access/default_covers.py`), whoever wrote it. A picture somebody chose stays."""
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -318,8 +278,6 @@ def test_a_person_filed_by_hand_wears_that_file_when_they_have_no_picture(
 def test_a_guest_is_never_given_the_details_on_somebody_nor_may_write_them(
     client: TestClient, library: Library
 ) -> None:
-    """Details are an admin's own: a guest who may see the person reads none, and every reply a
-    guest can reach about them leaves the words out."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "notes": "what I wrote"})
@@ -341,7 +299,6 @@ def test_a_guest_is_never_given_the_details_on_somebody_nor_may_write_them(
         assert reply.status_code == 200, reply.text
         assert "what I wrote" not in reply.text
 
-    # And the write is still refused, which is what makes the read safe to open.
     refused = client.put(f"/api/people/{person}", json={"name": "Jane Doe", "notes": "mine now"})
     assert refused.status_code == 403
     assert guest is not None
@@ -350,11 +307,6 @@ def test_a_guest_is_never_given_the_details_on_somebody_nor_may_write_them(
 def test_details_on_somebody_a_guest_may_not_see_is_a_404_not_a_refusal(
     client: TestClient, library: Library
 ) -> None:
-    """Somebody outside a guest's library has no Details to read, and is not confirmed to exist.
-
-    The route is open to a guest, so this is the case that matters: reading it goes through the
-    same scoped lookup the name does, and a 403 here would confirm that the person is real.
-    """
     sign_in(client)
     hidden = make_person(client, "Not Yours")
     client.put(f"/api/people/{hidden}", json={"name": "Not Yours", "notes": "private"})
@@ -370,12 +322,6 @@ def test_details_on_somebody_a_guest_may_not_see_is_a_404_not_a_refusal(
 def test_a_persons_cover_rides_along_when_the_viewer_may_see_it(
     client: TestClient, library: Library
 ) -> None:
-    """The face a person is drawn as, so a screen can draw them as a face rather than a name.
-
-    Shown only because the cover is an asset this guest may see (here, the very asset they are
-    looking at). A cover is a picture of one of their files, and one you may not open is one you are
-    not told about.
-    """
     sign_in(client)
     person = make_person(client, "Reya")
     assign(client, [library.shared], [person])
@@ -391,13 +337,9 @@ def test_a_persons_cover_rides_along_when_the_viewer_may_see_it(
 def test_a_cover_the_viewer_cannot_see_is_withheld_not_leaked(
     client: TestClient, library: Library
 ) -> None:
-    """A cover set to a file this guest has no grant on is withheld: its id would otherwise say a
-    hidden asset exists. They still get the person (reachable through the shared clip) with no
-    cover, exactly as they would for a person who has none set."""
     sign_in(client)
     person = make_person(client, "Reya")
     assign(client, [library.shared], [person])
-    # The cover is the private asset, which an admin may see and so may set; the guest may not.
     client.put(f"/api/people/{person}/cover", json={"asset_id": library.private})
 
     guest = sign_in(client, "guest", who="two")
@@ -409,12 +351,6 @@ def test_a_cover_the_viewer_cannot_see_is_withheld_not_leaked(
 
 
 def test_editing_somebody_without_sending_notes_leaves_them_alone(client: TestClient) -> None:
-    """No route hands notes to a screen, so a screen cannot send them back.
-
-    Treating that silence as "clear them" would make every edit (a rename, the vault) destroy
-    them quietly. An explicit null still clears them, which is the difference between not saying and
-    saying nothing.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "notes": "keep me"})
@@ -433,7 +369,6 @@ def test_editing_somebody_without_sending_notes_leaves_them_alone(client: TestCl
 def test_a_guest_may_read_the_screens_and_write_none_of_them(
     client: TestClient, library: Library
 ) -> None:
-    """Creating, renaming, deleting and assigning change what every other user sees."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -460,7 +395,6 @@ def test_signing_in_is_required_for_all_of_it(client: TestClient) -> None:
 def test_an_asset_nobody_shared_is_missing_rather_than_refused(
     client: TestClient, library: Library
 ) -> None:
-    """A 403 on an asset somebody was never shown confirms it exists."""
     sign_in(client)
     make_person(client, "Jane Doe")
 
@@ -471,14 +405,7 @@ def test_an_asset_nobody_shared_is_missing_rather_than_refused(
     assert client.get(f"/api/assets/{library.private}/people").status_code == 404
 
 
-# --- hiding somebody, for one user ----------------------------------------------------------------
-#
-#
-# Hiding somebody for one user has a route of its own, like every other entity.
-
-
 def test_a_guest_can_hide_somebody_for_themselves(client: TestClient, library: Library) -> None:
-    """And for nobody else. A vault is per user, so an admin goes on seeing them."""
     sign_in(client)
     person = make_person(client, "Marion Dell")
     assign(client, [library.shared], [person])
@@ -501,12 +428,6 @@ def test_a_guest_can_hide_somebody_for_themselves(client: TestClient, library: L
 def test_somebody_hidden_cannot_be_taken_back_out_while_the_vault_is_locked(
     client: TestClient,
 ) -> None:
-    """The seal, the same one a site, a collection and a tag have.
-
-    It matters more in this direction than in the other: somebody this user hid is absent from
-    their scoped list, so before the PIN is entered the unhide is the 404 an unknown id gets:
-    answering at all would confirm they are there.
-    """
     sign_in(client)
     person = make_person(client, "Marion Dell")
 
@@ -525,7 +446,6 @@ def test_somebody_hidden_cannot_be_taken_back_out_while_the_vault_is_locked(
 def test_the_vault_route_answers_a_concealed_person_as_it_answers_an_unknown_one(
     client: TestClient,
 ) -> None:
-    """One id, one answer, in both directions. A different status is the reveal."""
     sign_in(client)
     person = make_person(client, "Marion Dell")
     assert client.put(f"/api/people/{person}/vault", json={"vault": True}).status_code == 204

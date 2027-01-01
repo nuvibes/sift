@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's task over three products writes each product's result and little else: the products
-write no progress of their own inside it, and the task checks for a cancel only between them."""
 
 from __future__ import annotations
 
@@ -21,15 +19,10 @@ from sift.slices.importing import IDENTIFY_FILE, Product, ProductRegistry
 from sift.slices.importing.jobs import build_file
 from sift.slices.semantic.records import LibrarySet
 
-#: The products' three results, the task's progress after each (the bar a running row draws), and
-#: the two cancel checks between products. Before: thirteen, the products marking their own
-#: progress, the task marking 1.0 twice, and a cancel check ahead of the first product too.
 MOST_WRITES = 8
 
 
 class _Results:
-    """Each product's service as far as a file's task reaches it: one write for its result."""
-
     def __init__(self, database: Database, refusing: str | None = None) -> None:
         self._database = database
         self._refusing = refusing
@@ -118,7 +111,6 @@ async def test_a_three_product_file_task_makes_at_most_its_results_writes_and_a_
     cost = JobCost()
     with costing(cost), pytest.raises(JobBlocked) if refusing else nullcontext():
         await build_file(context, products=_registry(results))
-    # A product that must wait parks only itself.
     assert results.made == [one for one in ("faces", "meaning", "watermarks") if one != refusing]
     assert cost.writes <= MOST_WRITES, f"{cost.writes} writes for one file's three products"
     job = await job_queue.get(context.job.id)

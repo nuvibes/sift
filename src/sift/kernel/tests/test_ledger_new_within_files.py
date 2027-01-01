@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Scan run's new files are a part of its files: its History line never says more new than files.
-
-A walk hands each file it imports to a probe of its own, which is where the file is counted; the
-file is new where it is counted, so a probe still waiting when the run closes counts in neither.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +32,6 @@ async def test_a_job_never_says_more_files_new_than_it_finished(temp_db: Databas
     )
     await ledger.start()
 
-    # The walk read six files and handed each to a probe; four of those probes ran in this run.
     ledger.finished("scan", duration_ms=10, ok=True, units=0, arrived=6)
     for _ in range(4):
         ledger.finished("probe", duration_ms=10, ok=True, media_type="video", arrived=1)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The attempt: one fetch of a link into the job's workspace, watched for a full disk and a pause."""
 
 from __future__ import annotations
 
@@ -63,14 +62,11 @@ log = get_logger(__name__)
 
 _DISK_CHECK_INTERVAL_SECONDS = 2.0
 
-#: Each read after the tool, as the row names it.
 _READS = {"creator": "who posted the file", "art": "the Site's pictures", "music": "the music"}
 
 
 @dataclass
 class Reach:
-    """The held route, opened again for each read after the tool, and what its tunnel refused."""
-
     open: Callable[[], AbstractAsyncContextManager[str | None]]
     refused: dict[str, str] = field(default_factory=dict)
 
@@ -82,25 +78,21 @@ class Reach:
         return f"Sift didn't read {listed}. {next(iter(self.refused.values()))}"
 
 
-#: The word the queue uses for a stop that keeps what has arrived. Read from `JobContext.stopping`,
-#: which answers this, `cancel`, or nothing at all.
 _PAUSE = "pause"
 
 
-#: How long a download waits for finished files to move off its disk before it looks again.
 ROOM_WAIT_SECONDS = 120.0
 
 
 class _DiskLow(Exception):
-    """Free space on the download disk fell below the floor while a fetch was in flight."""
+    pass
 
 
 class _PauseWanted(Exception):
-    """Somebody paused this download while the fetch was in flight; the handler makes it `JobPaused`."""
+    pass
 
 
 def _free_bytes(path: Path) -> int:
-    """Bytes free on the filesystem `path` sits on. Reads the disk, so it is called off the loop."""
     return shutil.disk_usage(path).free
 
 
@@ -116,22 +108,6 @@ async def _fetch_guarding_disk(
     report: progress.Report = progress.nowhere,
     stopping: Stopping,
 ) -> Fetched:
-    """Run the fetch, stopping it if free space on the download disk runs low or somebody pauses it.
-
-    Every download path writes into `into` (the direct fetcher and the shell-out tools alike), so
-    watching the space there and cancelling the fetch covers all of them together. Cancelling stops
-    the transfer and kills the tool (the shared subprocess runner reaps its child on cancellation),
-    so a link that streams without end, or resolves to something far larger than the disk, cannot
-    fill it out from under the database. Raises `_DiskLow` when it does; otherwise returns, or
-    re-raises, exactly what the fetch did.
-
-    A PAUSE is stopped the same way, here because this is the one place awake while a fetch runs.
-    Raises `_PauseWanted`, which keeps everything already written where it is.
-
-    The reason is read on the same beat as the disk, so a pause takes effect within one interval
-    rather than at the end of the fetch. A `cancel` is not read here at all: cancelling fences the
-    worker's claim, which stops the job whether or not the handler notices.
-    """
     fetch = asyncio.ensure_future(
         downloader.fetch(
             url,
@@ -166,7 +142,6 @@ async def _walk(url: str, proxy: str | None) -> None:
 async def on_route[T](
     reach: Reach, read: Callable[[str | None], Awaitable[T]], *, what: str
 ) -> T | None:
-    """One read made after the tool, on the route the download holds; None if its tunnel went down."""
     try:
         async with reach.open() as proxy:
             return await read(proxy)
@@ -192,16 +167,7 @@ async def attempt(
     report: progress.Report,
     seams: Seams,
 ) -> AsyncIterator[tuple[Fetched, Reach]]:
-    """The fetch: the folder it lands in, the way out it takes, and what a failure of it means.
-
-    Yields what was fetched with the route still held, until the caller's last request for the
-    link. Every failure of the fetch ends here: given up, waiting, paused, or left to a retry.
-    """
-    # Written down as it is resolved and before the fetch, so a running row names the folder it is
-    # going into; every run writes it again.
     await service.record_folder(download_id, dest_folder_id)
-    # Asked BEFORE the fetch, as the import asks after it: a link with nowhere to land would be
-    # fetched in full and then refused. No retry finds a folder either.
     try:
         await resolve_destination(context.library, dest_folder_id)
     except NoDestination as nowhere_to_land:
@@ -210,19 +176,14 @@ async def attempt(
     async def already_have(media_key: str) -> bool:
         return await service.item_already_done(hash_value, media_key)
 
-    # Bound before the route is taken, so a failure on the way to it reads as a direct one.
     proxy: str | None = None
     floor = _MIN_FREE_DISK_BYTES
     way_out = seams.router or _direct_only()
     async with contextlib.AsyncExitStack() as held:
         try:
-            # Held from the walk to the last read: a tunnel that is not up refuses here, so nothing
-            # goes out directly.
             taken: Route = await held.enter_async_context(way_out.take(job.url))
             proxy = taken.proxy
             await service.record_route(download_id, taken.label, address=taken.address)
-            # Every line logged while the route is held names it: the tunnel's id and name, never
-            # its address, bound to this task's context only.
             held.enter_context(
                 structlog.contextvars.bound_contextvars(
                     download_id=download_id, route=taken.tunnel_id or DIRECT, via=taken.label
@@ -236,7 +197,6 @@ async def attempt(
                 into=staging,
                 cookies_file=cookies_file,
                 proxy=proxy,
-                # Only for a link whose contents change; a permalink was settled by its address.
                 already_have=already_have if mutable else None,
                 floor=floor,
                 report=report,
@@ -247,15 +207,12 @@ async def attempt(
             if isinstance(exc, _DiskLow):
                 await _wait_for_room(seams, service, download_id, staging, floor)
             await _fetch_failed(context, service, download_id, exc, direct=proxy is None)
-        # The tunnel asked again by id, never the Site's setting: a stopped one refuses.
         yield fetched, Reach(partial(way_out.through, taken.tunnel_id))
 
 
 async def _wait_for_room(
     seams: Seams, service: DownloadService, download_id: str, staging: Path, floor: int
 ) -> None:
-    """A disk too full to go on: waited out while finished files move off it, keeping what has
-    arrived; where they move only when asked, ended saying so. Returns where nothing can help."""
     if seams.make_room is None:
         return
     room = await seams.make_room(staging, floor)
@@ -275,35 +232,26 @@ async def _fetch_failed(
     *,
     direct: bool,
 ) -> NoReturn:
-    """End the job the way this failure of the fetch calls for; anything unforeseen goes through."""
     if isinstance(exc, TunnelError):
-        # A tunnel that is down stays down until somebody turns it on: the thing to go and fix.
         await _give_up(service, download_id, str(exc))
     if isinstance(exc, _PauseWanted):
-        # What arrived stays in the workspace the queue keeps, and Resume continues from it.
         raise JobPaused(_paused_message()) from exc
     if isinstance(exc, _DiskLow):
-        # A full disk stays full until somebody frees space.
         await _give_up(service, download_id, _disk_full_message())
     if isinstance(exc, CookiesNeeded):
-        # No cookies saved for a Site that only serves with them: the row waits, it does not fail.
         raise JobBlocked(str(exc)) from exc
     if isinstance(
         exc, LoginRequired | NothingFound | PrivateNetworkRefused | UnsupportedURL | UrlRejected
     ):
-        # As permanent as a refusal of the pasted link: recorded, not retried.
         said = await _record_failure(service, download_id, exc, direct=direct)
         raise JobFailedPermanently(said) from exc
     if isinstance(exc, LookupFailedForNow):
-        # The network, not the address: waited out like a dropped connection.
         await _retry_or_give_up(context, service, download_id, str(exc))
         raise exc
     if isinstance(exc, NoAnswer):
-        # Another attempt would sit through the same wait; Try again is the next ask.
         said = await _record_failure(service, download_id, exc, direct=direct)
         raise JobFailedPermanently(said) from exc
     if isinstance(exc, DownloadError | SubprocessError):
-        # Retried; on the last attempt written down with what was learned about it.
         if isinstance(exc, DownloadError) and context.attempt >= context.job.max_attempts:
             await _record_failure(service, download_id, exc, direct=direct)
         else:

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Change location past the plan: the check as it runs and is stopped, a folder it refused, files
- * missing at the new place, the change itself, and undoing the last one. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -35,7 +33,6 @@ const result = (id: string, over: object = {}) => ({
 });
 const FILMS = { id: 'films', name: 'Films' };
 const CLIPS = { id: 'clips', name: 'Clips' };
-/* The library's own store, which knows each folder's name and the way to it. */
 const library = {
 	roots: [FILMS, CLIPS],
 	named: (id: string, name: string) => thing('folder', `f-${id}`, name)
@@ -88,7 +85,6 @@ async function press(label: string): Promise<void> {
 	await settle();
 }
 
-/* The last change is undone, which names both places without pointing at either. */
 async function planTheUndo(): Promise<void> {
 	props = reactiveProps({ open: true, from: 'E:\\New', library, onchanged: vi.fn<() => void>() });
 	drawn = mount(ChangeLocation, { target: document.body, props });

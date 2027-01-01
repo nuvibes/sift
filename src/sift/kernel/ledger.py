@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one door every act in the library is written through: a closed verb list, few subjects
-per event, and snapshots of names rather than keys, so a row outlives what it is about."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ from sift.kernel.vocabulary import (
     SubjectKind,
 )
 
-#: Every word an event's verb may be, closed so two areas cannot spell one act two ways.
 VERBS: Final = frozenset(
     {
         "added",
@@ -35,7 +32,6 @@ VERBS: Final = frozenset(
         "revealed",
         "shared",
         "unshared",
-        # A thing kept from a guest, and let go of again: the opposite of a share, never one.
         "restricted",
         "unrestricted",
         "kept_local",
@@ -50,12 +46,10 @@ VERBS: Final = frozenset(
         "produced",
         "deleted",
         "forgot",
-        # Two words for the two endings, because a reader filters on the verb.
         "downloaded",
         "download_failed",
         "paused",
         "resumed",
-        # Which judgement lives in the queue's own payload.
         "decided",
         "cookies_saved",
         "cookies_replaced",
@@ -66,22 +60,18 @@ VERBS: Final = frozenset(
         "pressed",
         "face_run",
         "song_named",
-        # A swap's payload never holds an address, a token or the code.
         "swap_started",
         "swap_ended",
         "swap_waiting",
         "swap_port",
         "swap_undone",
-        # A guest's request for a swap: asked, taken back, declined, and a decline taken back.
         "swap_asked",
         "swap_withdrawn",
         "swap_declined",
         "swap_put_back",
-        # Retired sends; kept so the older lines still read.
         "wall_sent",
         "restored",
         "adopted",
-        # Acts on the computer running Sift (`kernel/machine_acts.py`), not on the library.
         "sharing_turned_on",
         "sharing_turned_off",
         "start_with_windows_on",
@@ -96,19 +86,14 @@ VERBS: Final = frozenset(
     }
 )
 
-#: The acts Sift may record without naming its task, each saying how the task is already known.
 SIFT_WITHOUT_A_TASK: Final[Mapping[str, str]] = {
     "ran": "the subject is the run itself, named with the task's own word",
 }
 
-#: The kinds that always have a name: nobody can name one afterwards, so a nameless one is refused.
 NAMED_KINDS: Final = frozenset(
     {"asset", "person", "tag", "site", "collection", "photo_set", "song"}
 )
 
-#: What each kind is called now, the one definition the writer and the history reader share.
-#: An asset answers in the file page's order: title, name on disk, then the name it arrived under.
-#: A person or Site being deleted keeps its name with a space after it (`deleting.FREE_THE_NAME`).
 NAME_NOW: Final[Mapping[str, str]] = {
     "asset": (
         "SELECT a.id AS id, COALESCE(NULLIF(a.title, ''),"
@@ -126,7 +111,6 @@ NAME_NOW: Final[Mapping[str, str]] = {
     "username": "SELECT id AS id, name AS name FROM usernames WHERE id IN (?*)",
     "login": "SELECT id AS id, username AS name FROM users WHERE id IN (?*)",
     "guest_group": "SELECT id AS id, name AS name FROM acl_groups WHERE id IN (?*)",
-    # A guest's request for a swap is called by who asked.
     "swap_request": (
         "SELECT r.id AS id, u.username AS name FROM swap_requests r"
         " JOIN users u ON u.id = r.user_id WHERE r.id IN (?*)"
@@ -138,15 +122,11 @@ NAME_NOW: Final[Mapping[str, str]] = {
     ),
 }
 
-#: How many ids one name lookup binds, well under SQLite's variable limit.
 _NAMES_PER_READ: Final = 500
 
 
-#: The most subjects one event may name, unless it is a receipt or a press on many files
-#: (`record_press`): above it, a list is really a pass and hands a count.
 MOST_SUBJECTS: Final = 8
 
-#: The three words `created_by_kind` already stores, reused rather than re-spelled.
 ACTOR_SIFT: Final = "sift"
 ACTOR_USER: Final = "user"
 ACTOR_BOX: Final = "box"
@@ -154,31 +134,24 @@ ACTOR_BOX: Final = "box"
 
 @dataclass(frozen=True, slots=True)
 class Actor:
-    """Who took an act: a snapshot of kind and id (a user, a pass for Sift, a box), never a key."""
-
     kind: str
     id: str | None = None
 
     @staticmethod
     def sift(via: str | None = None) -> Actor:
-        """Sift itself, and which pass or task (`SIFT_ACTS_BY`)."""
         return Actor(ACTOR_SIFT, via)
 
     @staticmethod
     def user(user_id: str) -> Actor:
-        """Somebody signed in, by their user id."""
         return Actor(ACTOR_USER, user_id)
 
     @staticmethod
     def box(box_id: str) -> Actor:
-        """A stash-box answered, by its id."""
         return Actor(ACTOR_BOX, box_id)
 
 
 @dataclass(frozen=True, slots=True)
 class Object:
-    """What an act was done with, and the name it had at the time."""
-
     kind: SubjectKind
     id: str
     name: str | None = None
@@ -186,15 +159,11 @@ class Object:
 
 @dataclass(frozen=True, slots=True)
 class Reversal:
-    """What makes an event a receipt: the queue that can take it back, and the sentence it shows."""
-
     queue: str
     title: str
     detail: str
 
 
-# A User removed while their act ran is written as one removed after it: no account, and the
-# actor's id kept, so the act and the work it records still stand.
 _RECORD = (
     "INSERT INTO workbench_decisions"
     " (id, queue, user_id, title, detail, payload, decided_at, reversed_at,"
@@ -204,10 +173,7 @@ _RECORD = (
     " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
-#: The receipt an act names as the one it was written under: there, and a receipt.
 _IS_A_RECEIPT = "SELECT 1 FROM workbench_decisions WHERE id = ? AND queue <> ?"
-#: A receipt this user wrote and nobody has taken back, how many rows it keeps for its Undo, and
-#: the act written under it.
 STANDING_RECEIPT = (
     "SELECT d.payload AS payload, d.object_id AS thing_id,"
     " (SELECT COUNT(*) FROM undo_rows u WHERE u.receipt_id = d.id) AS kept,"
@@ -216,13 +182,11 @@ STANDING_RECEIPT = (
     " FROM workbench_decisions d"
     " WHERE d.id = ? AND d.queue = ? AND d.user_id = ? AND d.reversed_at IS NULL"
 )
-#: The files a receipt names, in the order it took them.
 FILES_OF_A_RECEIPT = (
     "SELECT subject_id FROM workbench_decision_subjects"
     " WHERE decision_id = ? AND kind = 'asset' ORDER BY rowid"
 )
 
-# `OR IGNORE`: a subject handed twice is the same true thing said twice.
 _RECORD_SUBJECT = (
     "INSERT OR IGNORE INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
     " VALUES (?, ?, ?, ?)"
@@ -230,7 +194,7 @@ _RECORD_SUBJECT = (
 
 
 class LedgerError(ValueError):
-    """A call the door refuses, with a sentence saying which rule it broke."""
+    pass
 
 
 async def record_event(
@@ -246,11 +210,6 @@ async def record_event(
     under: str | None = None,
     at: int | None = None,
 ) -> str:
-    """Write one event on the caller's own connection; its id is also its receipt id.
-
-    `under` is the receipt of the press this act is part of, written before it: History says the
-    press once, by its receipt, and lists the act under that line. `at` is the moment of a press
-    of several acts, so they are one line however long the press took to write."""
     _refuse_actor(actor, verb)
     await _refuse_under(connection, under, receipt)
 
@@ -272,7 +231,6 @@ async def record_event(
 
     subjects, object = await _named(connection, subjects, object)
 
-    # Read here so no writer can forget it; only a User's act was taken from a window.
     stamped = current_client() if actor.kind == ACTOR_USER else None
 
     event_id = new_id()
@@ -309,8 +267,6 @@ async def record_event(
 async def _refuse_under(
     connection: Connection, under: str | None, receipt: Reversal | None = None
 ) -> None:
-    """An act is written under a receipt that is there, and a receipt under nothing: an act
-    naming one that never came would be on no line of History at all."""
     if under is None:
         return
     if receipt is not None:
@@ -322,7 +278,6 @@ async def _refuse_under(
         )
 
 
-#: A press's files counted on its own row as each page lands; `touched` moves no fold mark.
 _PRESS_GREW = "UPDATE workbench_decisions SET touched = touched + ? WHERE id = ? AND verb = ?"
 
 
@@ -338,13 +293,6 @@ async def record_press(
     payload: str | None = None,
     at: int | None = None,
 ) -> str:
-    """One act for a whole press on many files, every file a subject and `touched` their count.
-    `under` and `at` as `record_event` takes them; an act added to (`into`) keeps its own.
-
-    A press written in pages calls this once per page, in that page's own write, handing back the
-    id the first page answered as `into`: the files land on the one act as their rows do, so a
-    press cut short between pages names exactly the files it wrote. A page that wrote no file
-    does not call it."""
     named = list(dict.fromkeys(files))
     if not named:
         raise LedgerError("a press on no files is an event about nothing")
@@ -391,7 +339,6 @@ async def record_press(
     return event_id
 
 
-# Only a receipt nobody has taken back: a line taken back says what it took back.
 _EXTEND = (
     "UPDATE workbench_decisions SET title = ?, payload = ?"
     " WHERE id = ? AND queue <> ? AND reversed_at IS NULL"
@@ -406,9 +353,6 @@ async def extend_receipt(
     payload: str,
     subjects: Sequence[Subject],
 ) -> bool:
-    """Add to a receipt an act that runs a while writes as it goes: its sentence and payload as
-    they read now, and the subjects it has reached since. False, and nothing written, when the
-    receipt is not there or has been taken back: the caller opens a new one."""
     named, _ = await _named(connection, list(subjects), None)
     cursor = await connection.execute(_EXTEND, (title, payload, receipt_id, LEDGER_QUEUE))
     if not cursor.rowcount:
@@ -426,8 +370,6 @@ _PLACE_UNDER = (
 
 
 async def place_under(connection: Connection, receipt_id: str, acts: Sequence[str]) -> int:
-    """Name `receipt_id` as the receipt these acts were written under, for acts a press wrote
-    before an act could say so: how many took it. A receipt and an act under one are left."""
     await _refuse_under(connection, receipt_id)
     placed = 0
     for one in acts:
@@ -461,7 +403,6 @@ def _refuse_actor(actor: Actor, verb: str) -> None:
 async def _named(
     connection: Connection, subjects: list[Subject], object: Object | None
 ) -> tuple[list[Subject], Object | None]:
-    """The same things, each carrying its name; a name the caller handed is kept as handed."""
     missing: dict[str, set[str]] = {}
     for one in subjects:
         if not one.name and one.kind in NAME_NOW:
@@ -478,7 +419,6 @@ async def _named(
     if object is not None and not object.name:
         object = replace(object, name=found.get((object.kind, object.id), object.name))
 
-    # Refused only where the row is gone: a row with an empty name is recorded as it is.
     for kind, thing_id, name in [
         *((one.kind, one.id, one.name) for one in named),
         *(() if object is None else ((object.kind, object.id, object.name),)),
@@ -495,7 +435,6 @@ async def _named(
 async def _names_now(
     connection: Connection, missing: dict[str, set[str]]
 ) -> tuple[dict[tuple[str, str], str], set[tuple[str, str]]]:
-    """The names found for the missing ids, and which of those rows are there at all."""
     found: dict[tuple[str, str], str] = {}
     there: set[tuple[str, str]] = set()
     for kind, ids in missing.items():
@@ -509,21 +448,14 @@ async def _names_now(
     return found, there
 
 
-#: The kinds whose rename History can take back: the name is the row's own, nothing hangs on it.
 RENAMES_TAKEN_BACK: frozenset[str] = frozenset({"tag", "photo_set"})
 
-#: An edit's payload flag: what was there before is kept apart, admin-only, so Undo can put it
-#: back. The words themselves never go in the payload, which History lines are worded from.
 BEFORE_KEPT: Final = "before_kept"
 
 
 def taken_back_sort(
     kind: str, verb: str | None, payload: str, object_kind: str | None
 ) -> str | None:
-    """Which sort of act this is among those a History of `kind` can take back, or None.
-
-    Only the newest standing act of each sort is taken back, so an older act never undoes one made
-    since: a rename, a Photo Set's files put in or taken out, its cover, its details."""
     if verb == "renamed":
         return "renamed" if kind in RENAMES_TAKEN_BACK else None
     if kind != "photo_set":
@@ -541,8 +473,6 @@ def taken_back_sort(
     return "notes" if held.get("field") == "notes" else "cover"
 
 
-# Not reversed already, and still the newest rename of that thing, so an older name never
-# replaces one given since.
 _RENAME_HELD = """
 SELECT d.payload AS payload, s.subject_id AS subject_id, s.name AS name
   FROM workbench_decisions d
@@ -562,15 +492,12 @@ _TAKE_BACK = "UPDATE workbench_decisions SET reversed_at = ? WHERE id = ? AND re
 
 @dataclass(frozen=True, slots=True)
 class Renamed:
-    """A rename History may take back: what it renamed, from what, to what."""
-
     subject_id: str
     before: str
     after: str
 
 
 async def rename_to_take_back(connection: Connection, kind: str, event_id: str) -> Renamed | None:
-    """The rename `event_id` made, where it is this kind's, not taken back and the newest."""
     if kind not in RENAMES_TAKEN_BACK:
         return None
     rows = list(await connection.execute_fetchall(_RENAME_HELD, (kind, event_id, LEDGER_QUEUE)))
@@ -586,5 +513,4 @@ async def rename_to_take_back(connection: Connection, kind: str, event_id: str) 
 
 
 async def taken_back(connection: Connection, event_id: str) -> None:
-    """Mark an act taken back; its line stays, drawn as reversed."""
     await connection.execute(_TAKE_BACK, (int(time.time()), event_id))

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A selection of things shared with one group of guests, kept from it, or taken back, as one
-press."""
 
 from __future__ import annotations
 
@@ -30,10 +28,6 @@ from sift.slices.sharing.selection import Press, Shared, recorded
 
 
 class GroupSelectionSharing:
-    """The half of the sharing service for a selection and a group. `named` names a thing for
-    History, `about` for a message, `give_the_rest` gives a group's guests what a write left owed
-    them, and `fold_soon` files what a large press left."""
-
     def __init__(
         self,
         database: Database,
@@ -58,8 +52,6 @@ class GroupSelectionSharing:
         *,
         back: bool,
     ) -> None:
-        """Do to each thing, already checked, what a press on it alone does. One write, unless it
-        holds the writer past its target: the rest then follow in the next."""
         press = Press(viewer.id, Object(GROUP, found.group.id, found.group.name), effect, back)
         left = [(one, await self._named(*one)) for one in things]
         users = [one.user_id for one in found.members]
@@ -81,7 +73,6 @@ class GroupSelectionSharing:
         await self._fold_soon()
 
     async def _page(self, press: Press, left: Sequence[tuple[Shared, Named]]) -> int:
-        """One write: how many of `left` it did, one at the least."""
         done = 0
         async with self._db.write() as connection:
             began = time.monotonic()
@@ -112,7 +103,6 @@ class GroupSelectionSharing:
         return done
 
     async def _do(self, connection: Connection, press: Press, one: Shared) -> list[str]:
-        """One thing's grant to the group: who is in it."""
         (object_type, object_id), group = one, str(press.whom.id)
         kind = object_type.value
         members = await groups.take_back(connection, group, kind, object_id, press.dropped.value)
@@ -131,7 +121,6 @@ class GroupSelectionSharing:
         user_id: str,
         done: Sequence[tuple[Shared, Named]],
     ) -> None:
-        """One write's things in one guest's messages, one message a kind of thing."""
         about: dict[str, list[str]] = {}
         for one, _named in done:
             thing = self._about(*one)

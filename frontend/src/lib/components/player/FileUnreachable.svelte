@@ -1,11 +1,4 @@
 <script lang="ts">
-	/*
-	 * A file whose bytes Sift cannot reach, said the same way for a picture and a video.
-	 *
-	 * The row is still in the library (its facts are below the stage), so this says what is known
-	 * and what the likely reasons are, never "not found": the file is found, its bytes are not.
-	 * The glyph is the one the tile's gone mark wears, distinct from the hidden mark's crossed eye.
-	 */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { Empty } from '$lib/components/common';
@@ -13,16 +6,12 @@
 
 	interface Props {
 		id: string;
-		/** A scan of a library folder it was in is waiting or running, which finds it if it moved. */
 		scanQueued?: boolean;
-		/** In the small panel, where the fact alone fits between the arrows: full size says the rest. */
 		compact?: boolean;
 	}
 
 	let { id, scanQueued = false, compact = false }: Props = $props();
 
-	/* The small panel stands on other screens, with the file's name nowhere on it, so it is read
-	   here; a file that may not be named, or a read that fails, leaves the plain sentence. */
 	let name = $state<string | null>(null);
 	async function read(): Promise<void> {
 		if (!compact) return;
@@ -37,7 +26,6 @@
 		name = null;
 		void read();
 	});
-	/* It may be renamed or hidden while the panel stands. */
 	whenChanged(libraryChanges, new WalkingPace(read));
 </script>
 
@@ -61,7 +49,6 @@
 		place-items: center;
 		block-size: 100%;
 		overflow-wrap: anywhere;
-		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
 		padding: var(--space-4) calc(var(--space-2) + var(--control-height) + var(--space-2));
 	}
 </style>

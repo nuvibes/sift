@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The refusals and the empty answers, which are most of what this feature does.
-
-A folder reader spends nearly all its time deciding NOT to say something, so the cases here are the
-feature working rather than its edges: a folder nothing can be read out of, a name two people
-answer to, a claim about a folder that has gone. Each of them is a place where doing the wrong
-thing means a wrong attribution, and a wrong attribution in a library nobody audits gives no sign
-which entries to distrust.
-"""
 
 from __future__ import annotations
 
@@ -59,9 +51,6 @@ async def people_of_asset(db: Database, asset_id: str) -> set[str]:
 
 class TestTheReaderSaysNothing:
     def test_a_tie_that_clears_the_share_still_names_nobody(self) -> None:
-        # Both groups in every file that has a face. The share cannot separate them, so the
-        # written-out tie guard is what does, and it has to, because picking one here is a wrong
-        # attribution that looks exactly like a right one.
         assert dominant({"pile-a": 5, "pile-b": 5}, with_faces=5) is None
 
     def test_a_name_that_is_nothing_but_punctuation(self) -> None:
@@ -73,8 +62,6 @@ class TestTheReaderSaysNothing:
         assert not reads_like_a_name("one two three four five")
 
     def test_a_folder_whose_deepest_word_is_not_a_name_claims_nobody(self) -> None:
-        # `Instagram` is a site, so the deepest WORD is the sentence below it, which is not a
-        # name, and the reading comes back with the site and nothing else.
         reading = read_chain(["Instagram", "send these to dave before friday"])
         assert reading.name == ""
         assert reading.site == "Instagram"
@@ -102,8 +89,6 @@ class TestNearMisses:
         assert near_misses("Nadia", [("p-1", "Alexandra")]) == []
 
     def test_names_too_short_to_judge_are_left_alone(self) -> None:
-        # Two edits turn any three-letter name into any other, so below the floor everybody would
-        # be everybody else's near miss.
         assert near_misses("Ana", [("p-1", "Alex")]) == []
         assert near_misses("Alex", [("p-1", "Ana")]) == []
 
@@ -117,8 +102,6 @@ class TestNearMisses:
             assert near_misses(name, fold_known(people)) == near_misses(name, people)
 
     def test_the_banded_count_is_exact_up_to_the_limit(self) -> None:
-        """Only cells near the diagonal are worked out, and a row past the limit stops it: every
-        distance up to `NEAR_MISS_EDITS` is the full count's, and anything past it is one more."""
 
         def full(one: str, other: str) -> int:
             previous = list(range(len(other) + 1))
@@ -163,7 +146,6 @@ class TestNearMisses:
 
         claim = (await service.pending(admin)).items[0]
         assert claim.near_miss == NADIA
-        # And nothing was merged. Suggesting one is the whole of what this does.
         assert claim.proposed == "Nady"
 
     async def test_a_near_miss_this_account_may_not_see_is_not_mentioned(
@@ -215,8 +197,6 @@ class TestTheOnesThatCannotBeAnswered:
         await service.rebuild()
         claim = (await service.pending(admin)).items[0]
 
-        # Two people called Jane arrive between the pass and the answer, which the stash-box allows
-        # on purpose. Which of them was meant is not a question a folder name can answer.
         for person_id in (ONE_JANE, ANOTHER_JANE):
             await temp_db.execute(
                 "INSERT INTO people (id, name, created_at) VALUES (?, 'Jane', 0)", (person_id,)
@@ -235,12 +215,6 @@ class TestTheOnesThatCannotBeAnswered:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Held between reading the list and answering it, so the answer is refused too.
-
-        The list would already have dropped this row. The refusal here is the second half of the
-        same rule, and it is the half that matters: a claim id somebody kept from an earlier page
-        must not be a way to act on a folder they have since put away.
-        """
         for index in range(5):
             await add_file(library, f"Nadia Vance/clip{index}.mp4")
         await name_folders()
@@ -283,8 +257,6 @@ class TestThePassDoesNothing:
     async def test_an_empty_folder_is_read_and_dropped(
         self, service: SuggestionService, store: Store, library: Library
     ) -> None:
-        # A folder row with no files under it: the tree query never offers one, and this is the
-        # belt to that brace: a folder emptied between the two reads of one pass.
         assert await service.rebuild() == 0
 
     async def test_a_folder_already_answered_for_that_person_is_not_written_again(
@@ -310,7 +282,6 @@ class TestThePassDoesNothing:
 
         assert await service.rebuild() == 3
         await temp_db.execute("DELETE FROM folder_passes", ())
-        # Answered already, so the second pass writes nothing rather than three more rows.
         assert await service.rebuild() == 0
 
     async def test_a_site_folder_whose_filenames_name_nobody(
@@ -374,8 +345,6 @@ class TestArrivals:
         claim = (await service.pending(admin)).items[0]
         await service.confirm(admin, claim.id)
 
-        # A different folder entirely, which nobody has answered. Nothing standing applies to it,
-        # and nothing has looked at it, so the pass leaves it alone.
         elsewhere = await add_file(library, "Somebody Else/one.mp4")
         await name_folders()
         await service.rebuild()
@@ -383,8 +352,6 @@ class TestArrivals:
 
 
 class TestTheLastFewBranches:
-    """Cases that exist because the code guards against them, proved rather than assumed."""
-
     def test_a_name_of_nothing_but_numbers(self) -> None:
         assert not reads_like_a_name("12 34")
 
@@ -410,7 +377,6 @@ class TestTheLastFewBranches:
         faces.piles_here = {"Nadia Vance": {"pile-1": 5}}
         assert await service.rebuild() == 1
 
-        # The pass runs again over the same folder, which is what happens when a file arrives.
         await store.database.execute("DELETE FROM folder_passes", ())
         assert await service.rebuild() == 0
 
@@ -438,7 +404,6 @@ class TestTheLastFewBranches:
         faces.looked = {"Nadia Vance": (3, 3)}
         faces.named_here = {"Nadia Vance": {SOMEBODY_KNOWN: 3}}
 
-        # Every file already carries them, so the rung fires and lands nothing.
         assert await service.rebuild() == 0
 
     async def test_a_folder_that_is_visible_but_holds_nothing_visible(
@@ -459,8 +424,6 @@ class TestTheLastFewBranches:
 
         for one in added:
             await access.set_asset_vault(admin, one.asset.id, vault=True)
-        # The folder itself is not concealed, but there is nothing in it this user may open,
-        # so there is nothing to say about it, and saying "a folder of nothing" says something.
         assert (await service.pending(admin)).items == []
 
     async def test_confirming_a_name_somebody_already_has_finds_them_rather_than_making_one(
@@ -481,7 +444,6 @@ class TestTheLastFewBranches:
         await service.rebuild()
         claim = (await service.pending(admin)).items[0]
 
-        # Created by hand between the pass and the answer.
         await temp_db.execute(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)",
             (NADIA, "nadia vance"),
@@ -492,7 +454,6 @@ class TestTheLastFewBranches:
 
 
 async def test_the_schema_is_only_built_once(temp_db: Database) -> None:
-    """A database already at this version is left alone rather than rebuilt over."""
     from sift.slices.suggestions import schema
 
     await temp_db.initialize_schema()
@@ -503,8 +464,6 @@ async def test_the_schema_is_only_built_once(temp_db: Database) -> None:
 async def test_a_library_from_before_the_standing_no_to_a_silent_write_gains_it(
     temp_db: Database,
 ) -> None:
-    """Step 11 on a library at 10: the table the Undo of a silent write keeps its no in, and
-    nothing else touched."""
     from sift.slices.suggestions import schema
 
     await temp_db.initialize_schema()
@@ -523,8 +482,6 @@ async def test_a_library_from_before_the_standing_no_to_a_silent_write_gains_it(
 async def test_a_standing_no_is_said_only_for_a_folder_still_here(
     store: Store, library: Library, library_store: LibraryStore
 ) -> None:
-    """The Undo of a filing whose folder was deleted since has nothing to refuse: no row, and the
-    answer says so. The same press on a folder still here says its no."""
     folder = (await library_store.upsert_folder(library.root.id, "refused/here")).id
     async with store.database.write() as connection:
         await connection.execute(
@@ -540,9 +497,6 @@ async def test_a_standing_no_is_said_only_for_a_folder_still_here(
     assert await store.folder_refusals() == {(folder, "p-refused")}
 
 
-# --- the picture on a folder claim ----------------------------------------------------------------
-
-
 def _odd_with(*piles: str, leading: str | None) -> OddFilesOut:
     return OddFilesOut(leading=leading, portraits={pile: f"face-of-{pile}" for pile in piles})
 
@@ -554,10 +508,6 @@ def test_a_claim_shows_its_own_groups_face() -> None:
 
 
 def test_a_claim_whose_group_was_rebuilt_away_shows_the_folders_biggest_group() -> None:
-    """Regrouping replaces every pile wholesale and runs whenever a batch of scanning settles, so
-    after any sweep the id on a claim names nothing. Without this the card whose whole reason for
-    existing is "the same face runs through this folder" would draw a blank person glyph after a
-    full rescan."""
     gone = "01HX000000000000000000GNE0"
 
     shown = _a_face_to_show(gone, _odd_with("pile-small", "pile-big", leading="pile-big"))
@@ -572,8 +522,6 @@ def test_a_folder_with_no_grouped_faces_left_shows_nothing_rather_than_guessing(
 async def test_a_username_whose_site_has_gone_tells_no_site(
     store: Store, temp_db: Database
 ) -> None:
-    """A Site deleted leaves its Usernames with no Site: a press on one tells the Sites it is
-    on, and there are none, while a Site named outright is told."""
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, kind, created_at) VALUES ('s1', 'Instagram',"
         " 'instagram', NULL, 0)"

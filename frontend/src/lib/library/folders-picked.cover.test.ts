@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Several folders kept from swaps, or let back into them, in one press. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ show: vi.fn(), keep: vi.fn() }));

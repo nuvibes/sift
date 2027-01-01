@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No over a run keeps each page's faces in a row beside its receipt, so the receipt stays small
-however many faces the run reaches, and a receipt written before still reads and undoes whole."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ import json
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.history import history_of_asset
 from sift.kernel.access.history_person import history_of_person
@@ -19,7 +17,7 @@ from sift.slices.faces.queue import PREVIEW, IdentifiedRecords
 from sift.slices.faces.refusing import SHOWN_AT_MOST, RefusalReceipt, refusal_payload
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.tests.conftest import reject_named
-from sift.slices.faces.tests.test_a_no_over_a_run import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_a_no_over_a_run import (  # noqa: F401
     FACES,
     admin,
     bryn,
@@ -35,7 +33,6 @@ SAID = "You said {} faces are not Bryn Calloway"
 
 
 async def _faces(temp_db: Database) -> list[tuple[object, ...]]:
-    """Every face as it stands: whose, how, how sure, when and by whom."""
     rows = await temp_db.fetch_all(
         "SELECT id, asset_id, person_id, attribution, confidence, attributed_at, named_by"
         " FROM face_tracks ORDER BY id",
@@ -45,7 +42,6 @@ async def _faces(temp_db: Database) -> list[tuple[object, ...]]:
 
 
 async def _of_every_kind(temp_db: Database, person: str) -> None:
-    """The run's faces told apart, so one put back as another shows; two are in one file."""
     ids = [str(one[0]) for one in await _faces(temp_db)]
     for at, one in enumerate(ids):
         await temp_db.execute(
@@ -123,7 +119,6 @@ async def test_a_receipt_written_before_still_reads_and_its_undo_puts_every_face
     before = await _faces(temp_db)
     standing = await service.standing_to_refuse(admin, bryn, named=True)
     done = await service.refuse_standing(admin, bryn, standing)
-    # The whole run in the payload and nothing beside it, as every receipt was.
     older = {**refusal_payload(bryn, standing), "person_id": bryn}
     await temp_db.execute(
         "UPDATE workbench_decisions SET payload = ? WHERE id = ?",
@@ -162,7 +157,6 @@ async def test_the_press_is_one_line_on_the_person_and_on_a_file_with_two_of_the
             (done.decision_id, SAID.format(FACES + 1))
         ]
 
-    # Taken back, the receipt accounts for no face any more.
     receipt = await _receipt(written, done.decision_id)
     assert await written.mark_reversed(receipt.id)
     person = await history_of_person(temp_db, admin, bryn)

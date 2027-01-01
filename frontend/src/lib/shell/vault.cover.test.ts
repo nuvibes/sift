@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A PIN that could not be set for a reason that is neither the password nor the PIN. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { Unreachable } from '$lib/api/client';
 import { Vault } from './vault.svelte';

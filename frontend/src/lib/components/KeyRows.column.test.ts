@@ -1,5 +1,3 @@
-/* Several lists of keys on one page share one key column: every list is handed every key on the
- * page, laid unseen in its first key cell, and each list reads key and sentence on one baseline. */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -40,7 +38,6 @@ it('puts the key before the sizer, so the first row keeps its baseline', () => {
 		props: { shortcuts: first.shortcuts, widest: [first.shortcuts[0].shown] }
 	}) as Record<string, unknown>;
 	flushSync();
-	// A block ahead of the key would set the cell's first baseline and push the key a line down.
 	const cell = host.querySelector('dt');
 	const kinds = [...(cell?.childNodes ?? [])]
 		.filter((node) => node.nodeType === Node.ELEMENT_NODE || node.textContent?.trim())

@@ -1,8 +1,6 @@
 <script lang="ts">
-	/* DRESSED BY: KeptPill (the pill, the bubble, the three dots and the right-click are all its:
-	   this file declares what a saved WALL's verbs are and what its bubble draws). */
+	/* DRESSED BY: KeptPill (the pill, the bubble, the three dots and the right-click are all its: */
 
-	/* One Saved Layout, as the same pill a kept filter is; its bubble is the layout's snapshot. */
 	import KeptPill from '$lib/components/common/KeptPill.svelte';
 	import LayoutSnapshot from './LayoutSnapshot.svelte';
 	import type { Preset } from '$lib/theater/presets.svelte';
@@ -14,7 +12,6 @@
 		onupdate?: (kept: Preset) => void;
 		onrename?: (kept: Preset) => void;
 		onremove?: (kept: Preset) => void;
-		/** A write against this one is in flight. See `KeptPill.busy`, which is what draws it. */
 		busy?: boolean;
 	}
 

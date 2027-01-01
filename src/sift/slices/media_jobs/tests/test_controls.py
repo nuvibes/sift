@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pause, resume and cancel for a pass, a sub-task or the whole queue, and what Run now presses."""
 
 from __future__ import annotations
 
@@ -17,13 +16,10 @@ __all__ = ["app", "client"]
 
 
 def _named(name: str) -> dict[str, str | None]:
-    """The one task a press took, where it is about no file."""
     return {"name": name, "subject": None, "subject_kind": None, "subject_id": None}
 
 
 def test_every_run_now_on_a_pass_presses_a_task_and_a_part_it_has(client: TestClient) -> None:
-    """Run now on a pass presses the tasks `FAMILY_RUNS` names: each id a task Tasks lists, each
-    part one of that task's, and every pass has one."""
     from sift.kernel.jobs.families import LONG_PASSES
     from sift.slices.media_jobs.router_controls import FAMILY_RUNS
 
@@ -47,7 +43,6 @@ def test_a_pass_a_sub_task_or_the_whole_queue_pauses_and_resumes(client: TestCli
     held = client.post("/api/jobs/pause", json={"family": "identify"}).json()
     assert held["paused"] is False and "face_scan" in held["types"]
     page = client.get("/api/jobs", params={"fold": "true", "limit": 100}).json()
-    # No models are here: it says that, since Resume alone would start nothing.
     assert page["families"]["identify"]["record"]["state"] == "cannot_run"
     assert page["families"]["scan"]["record"]["held"] is None
     row = {one["id"]: one for one in page["jobs"]}["01HX00000000000000000000C2"]
@@ -120,7 +115,6 @@ def test_a_pause_where_no_tasks_run_is_refused(monkeypatch: pytest.MonkeyPatch) 
 async def test_music_and_duplicate_fingerprints_read_off_by_the_import_gate(
     client: TestClient,
 ) -> None:
-    """Out of the box music fingerprints are off, and nothing refuses their claim-only follow-on."""
     from sift.kernel import wiring
 
     board = wiring.part_of_app(client.app, wiring.QUEUE).switchboard  # type: ignore[arg-type]
@@ -130,8 +124,6 @@ async def test_music_and_duplicate_fingerprints_read_off_by_the_import_gate(
 
 
 def test_a_pass_paused_holds_its_products_run_as_another_passs_steps(client: TestClient) -> None:
-    """Fingerprint's music runs as Generate's per-file steps: its pause holds the music product,
-    not Generate, and its cancel stops the steps that make only music."""
     from sift.kernel import wiring
     from sift.testing.jobs import seed_job
 
@@ -199,7 +191,6 @@ def test_a_press_head_reads_in_the_press_words_and_is_no_kind_of_work(client: Te
 def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
     app: FastAPI, client: TestClient
 ) -> None:
-    """A pass canceled beside a running scan leaves the scan's run open and unflagged."""
     from sift.kernel import wiring
 
     flagged: list[list[str] | None] = []
@@ -246,8 +237,6 @@ def test_a_task_still_running_under_a_pause_says_it_is_finishing(client: TestCli
 
 
 def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestClient) -> None:
-    """Pause all and Cancel all reach every run still to finish, and Resume all the ones a pause
-    holds some work of, whichever state or kind of run the list shows."""
     from sift.testing.jobs import seed_job
 
     db = client.app.state.database.path  # type: ignore[attr-defined]
@@ -282,12 +271,10 @@ def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestCl
     assert narrowed == runs()
     client.post("/api/jobs/pause", json={"type": "preview"})
     client.post("/api/jobs/pause", json={"family": "generate"})
-    # The file whose previews and faces are both to come goes on with its faces.
     assert runs()["paused"] == 2
     client.post("/api/jobs/pause", json={})
     assert runs() == {**whole, "paused": whole["unfinished"], "to_pause": 0}
 
-    # The whole queue's own Resume leaves what was paused one by one; Resume all starts that too.
     assert client.post("/api/jobs/resume", json={}).json()["types"] != []
     assert runs()["paused"] == 2
     assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}
@@ -295,7 +282,6 @@ def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestCl
 
 
 def test_a_swap_under_way_is_counted_by_neither_a_pause_nor_a_resume(client: TestClient) -> None:
-    """A pause of every task lets a swap go on, so no press says it reaches it; Cancel all does."""
     seed(client, "01HX00000000000000000000G1", state="queued", job_type="dedup_scan")
     seed(client, "01HX00000000000000000000G2", state="queued", job_type="swap_session")
     sign_in(client, "admin")
@@ -309,13 +295,11 @@ def test_a_swap_under_way_is_counted_by_neither_a_pause_nor_a_resume(client: Tes
     client.post("/api/jobs/pause", json={})
     assert runs() == {**whole, "paused": whole["unfinished"] - 1, "to_pause": 0}
     client.post("/api/jobs/resume-all")
-    # Paused by its own name it is held, and is counted.
     client.post("/api/jobs/pause", json={"type": "swap_session"})
     assert runs() == {**whole, "paused": 1, "to_pause": whole["to_pause"]}
 
 
 def test_a_timed_tasks_next_run_is_counted_by_no_press_over_everything(client: TestClient) -> None:
-    """Cancel all leaves it at its moment, so nothing says it ends it."""
     from sift.testing.library import write_rows
 
     db = client.app.state.database.path  # type: ignore[attr-defined]
@@ -339,7 +323,6 @@ def test_a_timed_tasks_next_run_is_counted_by_no_press_over_everything(client: T
 
 
 def test_one_task_resumed_while_every_task_is_paused_goes_on_alone(client: TestClient) -> None:
-    """Resume on a row is no press that does nothing: that task starts and the others stay held."""
     from sift.kernel import wiring
 
     seed(client, "01HX00000000000000000000F1", state="queued", job_type="dedup_scan")

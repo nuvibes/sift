@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A capture hears a logger an earlier test used, and used again under another configuration;
-and a log one test configured is not the next test's."""
 
 from __future__ import annotations
 

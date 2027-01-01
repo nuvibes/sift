@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many files a delete from disk would refuse for the folder each is in, for its sheet."""
 
 from __future__ import annotations
 
@@ -20,23 +19,16 @@ from sift.kernel.library_write import (
 )
 from sift.slices.delete.refusals import refused_of
 
-#: How many folders a delete's sheet asks the disk about, and how many of them together.
 MOST_FOLDERS_ASKED: Final = 64
 FOLDERS_AT_ONCE: Final = 8
-#: How long the files of one folder that takes no new ones are asked about, over all of them.
 FILES_ASKED_SECONDS: Final = 10.0
 
 
 @dataclass(frozen=True, slots=True)
 class Reach:
-    """What a delete from disk of some files would leave and take, for its sheet."""
-
-    #: How many sit inside an archive, which stay.
     inside_archives: int
-    #: How many it refuses for the folder they are in, and why the first of them.
     unwritable: int
     refusal: str
-    #: How many copies it takes beyond the first of each file it takes.
     extra_copies: int
 
 
@@ -48,11 +40,6 @@ async def refused_for_the_folder(
     places: Mapping[str, Sequence[Location]],
     refusals: Callable[[Sequence[Location]], Awaitable[Mapping[str, str]]],
 ) -> tuple[set[str], str]:
-    """Which of these files have a copy the folder it is in keeps, and why the first does.
-    `refusals` answers for the copies in one folder: why each it keeps stays, by the copy's id. It
-    is asked for up to `MOST_FOLDERS_ASKED` folders; a file in one not asked is not counted, nor is
-    a picture inside an archive."""
-    # A picture inside an archive is refused for the archive, whatever its folder.
     loose = {
         asset_id: copies
         for asset_id, copies in places.items()
@@ -78,7 +65,6 @@ async def refused_for_the_folder(
 async def kept_in_their_folder(
     library: LibraryStore, content: ContentStore, copies: Sequence[Location]
 ) -> dict[str, str]:
-    """Why each of these copies in one folder that a delete would refuse stays, by its id."""
     try:
         await require_root(library, copies[0].root_id)
         folder = (await content.path_of(copies[0])).parent

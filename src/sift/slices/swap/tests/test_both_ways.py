@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap that sends and receives, on loopback: a real host and a real guest, each offering, each
-answering the other's offer, each landing what it took, at the same time.
-
-Every rule of a swap one way, held in the direction from the guest to the host as well: a file
-with a place arrives stripped, Do not swap keeps a file out of the guest's offer, a side asks only
-for what it does not already hold, each arrival names the device it came from, a cut part-way is
-joined again and both directions finish, and End ends both sides. And the shape both devices must
-know: an older guest is turned away in words before anything is named, and a host's hello in a swap
-one way carries only the fields it always has.
-
-Nothing leaves this machine: the session tests' own fakes (a host "tunnel" nobody dials and a
-CONNECT proxy on loopback), as `test_session.py` uses them.
-"""
 
 from __future__ import annotations
 
@@ -62,13 +49,11 @@ from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
-#: Who pressed on each side. The host's is the row the session's start goes on the ledger under.
 HOST_VIEWER: Any = SimpleNamespace(id="viewer")
 GUEST_VIEWER: Any = SimpleNamespace(id="admin")
 
 
 async def _as_it_is(source: Path, workdir: Path) -> Prepared:
-    """A copy, unstripped: the strip is proven in `test_transfer.py`, so the bytes are known."""
 
     def run() -> Prepared:
         workdir.mkdir(parents=True, exist_ok=True)
@@ -92,8 +77,6 @@ def _offer_of(files: dict[str, Path]) -> Offer:
 
 @dataclass
 class _Side:
-    """One device: its sessions, what it landed, and the landing handed each file."""
-
     sessions: SwapSessions
     landed: dict[str, bytes] = field(default_factory=dict)
     landings: list[LandingSession] = field(default_factory=list)
@@ -118,13 +101,11 @@ class _Rig:
     host_device: str = ""
 
     async def connected(self) -> str:
-        """Both sides past the hello, showing one code."""
         await _until(lambda: self.host.facts().code and self.guest.facts().code)
         assert self.host.facts().code == self.guest.facts().code
         return str(self.host.facts().code)
 
     async def both_match(self, chosen: list[Chosen]) -> None:
-        """They match on both sides, the guest's with what it sends; and both offer screens."""
         await self.host.sessions.answer_code(self.host.id, True)
         await self.guest.sessions.answer_code(
             self.guest.id, True, viewer=GUEST_VIEWER, chosen=chosen
@@ -137,8 +118,6 @@ class _Rig:
 
 
 def _wants(holds: set[str]) -> Callable[[Offer, str], Any]:
-    """An offer screen's reading: every file offered but those this side already holds (the
-    dedup rule, which `test_diff.py` proves) and those unticked."""
 
     async def assess(arrived: Offer, _device: str) -> tuple[OfferScreen, Callable[[Taken], Diff]]:
         def answer(taken: Taken) -> Diff:
@@ -168,8 +147,6 @@ async def _both_ways(
     receive: bool = False,
     **kwargs: Any,
 ) -> AsyncIterator[_Rig]:
-    """A host that pressed Start under Send and receive, and a guest that joined it, both running.
-    Each lands what it takes as the real landing does: counted on its own row in a transaction."""
     host_db = await _database(tmp_path / "host.sqlite3")
     guest_db = await _database(tmp_path / "guest.sqlite3")
     hoster = _Hoster()
@@ -270,22 +247,14 @@ async def _both_ways(
 
 
 def _arrival_line(landing: LandingSession) -> str:
-    """The History line the landing writes for a file that arrived in this session."""
     payload = {"device": landing.peer_device, "session": landing.short_id}
     return say.text_of(say.feed_line("added", by="Sift", payload=payload, task=VIA_SWAP).pieces)
-
-
-# --- a whole swap both ways --------------------------------------------------------------------
 
 
 @_needs_psk
 async def test_both_ways_each_side_lands_what_it_took_and_no_place_leaves_either_way(
     tmp_path: Path,
 ) -> None:
-    """The host sends two files and takes two of the guest's three: the third it already holds
-    (the dedup rule), the guest's photograph with a place in it arrives stripped, and the one
-    without arrives byte for byte. Each arrival names the device it came from, each row counts both
-    directions, and both end as done."""
     mine, theirs = tmp_path / "host-files", tmp_path / "guest-files"
     mine.mkdir()
     theirs.mkdir()
@@ -308,16 +277,12 @@ async def test_both_ways_each_side_lands_what_it_took_and_no_place_leaves_either
         await rig.connected()
         assert rig.host.facts().two_way and rig.guest.facts().two_way
         assert (await rig.guest.row()).two_way, "the host's hello said so, and the row says it"
-        # The guest's They match says what it sends: with nothing chosen it is refused in words.
         with pytest.raises(SwapRefused, match="Choose what to send, then click"):
             await rig.guest.sessions.answer_code(rig.guest.id, True, viewer=GUEST_VIEWER)
         await rig.both_match([Chosen(kind="person", id="guest-person")])
-        # Each offer comes from its own side's make_offer, the guest's as whoever pressed They
-        # match there, knowing the host's face model.
         assert rig.guest.offers_made == [
             (GUEST_VIEWER, [Chosen(kind="person", id="guest-person")], "model-a")
         ]
-        # What taking the guest's offer would bring on the host: not the file it already holds.
         plain, placed = (guest_files[key].stat().st_size for key in ("g-plain", "g-placed"))
         assert await rig.host.sessions.weigh_answer(rig.host.id, Taken()) == (
             2,
@@ -365,9 +330,6 @@ async def test_both_ways_do_not_swap_and_kept_local_hold_on_the_guests_offer(
     library: Library,  # noqa: F811
     access: Repository,
 ) -> None:
-    """The guest's offer is read as the host's is (`offer_for`): a file marked Do not swap and a
-    file kept local are never offered, and only the file beside them crosses, so an empty answer
-    is not the proof."""
     ids = library.ids
     await library.db.execute("UPDATE assets SET keep_from_swaps = 1 WHERE id = ?", (ids["p2"],))
     files = tmp_path / "guest-library"
@@ -411,13 +373,7 @@ async def test_both_ways_do_not_swap_and_kept_local_hold_on_the_guests_offer(
         assert rig.guest.landed == {"h1": b"host file"}
 
 
-# --- cut off part-way, and joined again ------------------------------------------------------------
-
-
 class _CuttingProxy(_Proxy):
-    """The guest's tunnel, on loopback, able to drop every connection it carries in one go: a cut,
-    the way a tunnel makes one."""
-
     def __init__(self, hoster: _Hoster) -> None:
         super().__init__(hoster)
         self.writers: list[asyncio.StreamWriter] = []
@@ -437,10 +393,6 @@ class _CuttingProxy(_Proxy):
 async def test_both_ways_cut_part_way_is_joined_again_and_both_directions_finish(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every connection drops while files go both ways: neither side ends, the guest dials again,
-    each side says again what the other may not have heard, and both directions carry on from the
-    chunks already verified to the end."""
-    # Every chunk written down as it is verified, so the cut comes at a known point.
     monkeypatch.setattr(receiving_side, "RECORD_EVERY", 1)
     mine, theirs = tmp_path / "host-files", tmp_path / "guest-files"
     mine.mkdir()
@@ -452,8 +404,6 @@ async def test_both_ways_cut_part_way_is_joined_again_and_both_directions_finish
     for key, data in guest_data.items():
         (theirs / key).write_bytes(data)
 
-    # A chunk is known by a short digest of its bytes, the same on both sides, so what a receiver
-    # wrote down and what a sender sent again can be compared.
     sent: dict[str, int] = {"cuts": 0}
     cutting: list[_CuttingProxy] = []
     written: dict[tuple[str, str, int], str] = {}
@@ -494,9 +444,6 @@ async def test_both_ways_cut_part_way_is_joined_again_and_both_directions_finish
             monkeypatch.setattr(store, "rejoined", counted)
             real_record = store.record_done
 
-            # The cut comes once the receivers have written two chunks down as verified, so what
-            # carries on afterwards is measured against a known point, however far the senders had
-            # run ahead of them.
             async def marked(
                 session_id: str, file_key: str, done: Any, now: int, real: Any = real_record
             ) -> None:
@@ -529,9 +476,6 @@ async def test_both_ways_cut_part_way_is_joined_again_and_both_directions_finish
         assert not again, f"carried on from what is verified, not sent again: {again}"
 
 
-# --- End, and the shape both devices must know ---------------------------------------------------
-
-
 @_needs_psk
 async def test_both_ways_end_on_either_side_ends_both(tmp_path: Path) -> None:
     mine = tmp_path / "host-files"
@@ -551,7 +495,6 @@ async def test_both_ways_end_on_either_side_ends_both(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("first", "reason"),
     [
-        # Sift 0.2.4's hello, as that release sends it: version 1, its key and a signature.
         (
             {"v": 1, "device": "x", "key": "00" * 32, "nonce": "00" * 32, "sig": "00" * 64},
             handshake.THEIRS_OLDER,
@@ -562,8 +505,6 @@ async def test_both_ways_end_on_either_side_ends_both(tmp_path: Path) -> None:
 async def test_a_guest_of_another_version_is_told_this_ones_and_the_host_ends_saying_which(
     tmp_path: Path, first: dict[str, Any], reason: str
 ) -> None:
-    """Never fallen back to: the host answers with the version it speaks, ends saying which side
-    needs updating, and the token is spent. Nothing about the library is named."""
     async with _host_rig(tmp_path) as rig:
         conn = await rig.dial_joining()
         await conn.send(first)
@@ -577,8 +518,6 @@ async def test_a_guest_of_another_version_is_told_this_ones_and_the_host_ends_sa
 
 @_needs_psk
 async def test_both_ways_a_host_in_a_swap_one_way_says_nothing_of_both(tmp_path: Path) -> None:
-    """A swap that only sends tells the guest so: the host says nothing of sending back, whatever
-    the guest says it can do."""
     async with _host_rig(tmp_path) as rig:
         await rig.join(both=1)
         assert rig.joined is not None and not rig.joined.peer.both
@@ -605,13 +544,8 @@ async def test_both_ways_start_names_a_folder_for_what_arrives(tmp_path: Path) -
         await database.close()
 
 
-# --- the screen's read, and the row from before ---------------------------------------------------
-
-
 @pytest.mark.unit
 def test_both_ways_each_side_reads_its_own_sending_and_receiving() -> None:
-    """The row's first figures are the host's to the guest and its `back_` figures the guest's to
-    the host: the host sends the first and receives the second, the guest the other way round."""
     row = SessionRow(
         id="01KZTWOWAYS00000000000001",
         role="host",
@@ -660,8 +594,6 @@ def test_both_ways_each_side_reads_its_own_sending_and_receiving() -> None:
     )
     assert (receiving.offered_files, receiving.files, receiving.bytes) == (9, 7, 800)
     assert (receiving.rate_bps, receiving.moving) == (80, True)
-    # The guest reads the same two directions the other way round, but for the received count,
-    # which each side says only on the direction it receives (`received_files`).
     guest_sending, guest_receiving = _directions(replace(row, role="guest"), facts)
     assert guest_sending is not None and guest_receiving is not None
     assert guest_sending == receiving.model_copy(update={"received_files": None})
@@ -669,14 +601,11 @@ def test_both_ways_each_side_reads_its_own_sending_and_receiving() -> None:
     assert receiving.received_files == facts.back_received_files
     assert sending.received_files is None
     assert _directions(replace(row, two_way=False), facts) == (None, None)
-    # One way from the guest to the host: the host only receives and the guest only sends, the
-    # guest's files, never the host's empty first figures.
     assert _directions(replace(row, only="receive"), facts) == (None, receiving)
     only_sending, nothing = _directions(replace(row, role="guest", only="send"), facts)
     assert nothing is None and only_sending == guest_sending
 
 
-#: The two tables as version two had them, written out: today's CREATE holds every later column.
 _SESSIONS_AT_2 = """
 CREATE TABLE swap_sessions (
   id            TEXT PRIMARY KEY,
@@ -717,8 +646,6 @@ CREATE TABLE swap_manifests (
 async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_its_rows(
     tmp_path: Path,
 ) -> None:
-    """Version two's table, as somebody who upgrades has it: the columns are added where they
-    are missing, nothing is rebuilt, and a row from before reads as a swap one way."""
     from sift.slices.swap import schema
 
     database = await _database(tmp_path / "old.sqlite3")
@@ -733,7 +660,6 @@ async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_it
                 " ('01KZOLDSESSION00000000002', 'guest', 'done', 1, 4)"
             )
             await schema.initialize(connection, on_disk=2)
-            # Run again, as a half-finished step would be: a column already there is left alone.
             await schema.initialize(connection, on_disk=2)
         row = await SessionStore(database).get("01KZOLDSESSION00000000002")
         assert row is not None and row.sent_files == 4
@@ -746,8 +672,6 @@ async def test_both_ways_a_swap_table_from_before_gains_its_columns_and_keeps_it
 async def test_a_host_that_only_receives_offers_nothing_and_takes_the_guests_files(
     tmp_path: Path,
 ) -> None:
-    """Start under Receive: the host offers nothing and sends nothing, the guest only sends, the
-    host weighs and takes what it is offered, and History says each side's way."""
     theirs = tmp_path / "guest-files"
     theirs.mkdir()
     one = theirs / "g1.bin"
@@ -772,7 +696,6 @@ async def test_a_host_that_only_receives_offers_nothing_and_takes_the_guests_fil
         for row in (host_row, guest_row):
             assert (row.state, row.end_reason) == ("done", "done")
             assert (row.sent_files, row.back_files) == (0, 1)
-        # History says each side's way: the host received the one file, the guest sent it.
         for side, only in ((rig.host, "receive"), (rig.guest, "send")):
             ended = await side.sessions.store.database.fetch_all(
                 "SELECT payload FROM workbench_decisions WHERE verb = 'swap_ended'", ()
@@ -798,8 +721,6 @@ async def _row_once_two_way(side: _Side) -> SessionRow:
 
 @_needs_psk
 async def test_the_guests_offer_waits_for_the_hosts_they_match(tmp_path: Path) -> None:
-    """THE CODE RELEASES THE OFFER both ways: the guest's own They match is not enough for its
-    offer to be read or sent; the host's They match is."""
     theirs = tmp_path / "guest-files"
     theirs.mkdir()
     one = theirs / "g1.bin"
@@ -821,8 +742,6 @@ async def test_the_guests_offer_waits_for_the_hosts_they_match(tmp_path: Path) -
 
 @_needs_psk
 async def test_the_guests_offer_waits_for_its_own_they_match(tmp_path: Path) -> None:
-    """The host's They match is not enough either: the guest's offer waits for its own, which says
-    what it sends."""
     theirs = tmp_path / "guest-files"
     theirs.mkdir()
     one = theirs / "g1.bin"

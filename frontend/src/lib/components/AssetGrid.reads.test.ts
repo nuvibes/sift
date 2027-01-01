@@ -1,12 +1,7 @@
-/*
- * How many reads a page costs: one per question, whatever shape its files are, and the pager says
- * only a page that has landed whole.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 
-/** The library in order, how many new files sit above it, and page reads held back on request. */
 const server = vi.hoisted(() => ({
 	reads: [] as Record<string, unknown>[],
 	holdAfter: false,
@@ -95,7 +90,6 @@ class FakeObserver {
 	}
 }
 
-/* Every resize observer the wall makes, to tell it the box changed. */
 const sized = { observers: [] as ResizeObserverCallback[] };
 class FakeResize {
 	constructor(callback: ResizeObserverCallback) {

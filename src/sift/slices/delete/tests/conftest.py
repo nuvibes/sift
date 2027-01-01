@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real library and real files: what is tested is whether bytes are still on disk."""
 
 from __future__ import annotations
 
@@ -19,9 +18,7 @@ from sift.kernel.jobs import Ended, Ending, JobContext, JobQueue
 from sift.slices.delete import unlinking
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
-
-# The scan's own harness, so a removal is checked against a real scan (`test_removed_stays_out`).
-from sift.slices.library_roots.tests.conftest import (  # noqa: F401 (fixtures)
+from sift.slices.library_roots.tests.conftest import (  # noqa: F401
     capabilities,
     context_for,
     handlers,
@@ -30,22 +27,17 @@ from sift.slices.library_roots.tests.conftest import (  # noqa: F401 (fixtures)
 )
 from sift.testing.fixtures import create_user
 
-#: A file the ingress gate accepts, reused rather than re-made. The gate has to pass for a file to
-#: become an asset at all, and these tests are not about the gate.
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
 
 @dataclass(frozen=True, slots=True)
 class Library:
-    """A root Sift is allowed to change, and the directory behind it."""
-
     root: Root
     path: Path
 
 
 @pytest.fixture
 async def managed(library_store: LibraryStore, tmp_path: Path) -> Library:
-    """A root in an ordinary directory Sift may write in."""
     directory = tmp_path / "library"
     directory.mkdir()
     root = await library_store.create_root(name="Videos", abs_path=directory)
@@ -56,8 +48,6 @@ async def managed(library_store: LibraryStore, tmp_path: Path) -> Library:
 async def read_only(
     library_store: LibraryStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Library:
-    """A root in a folder the filesystem will not let Sift write in, faked at `is_writable` for this
-    folder only, since Windows ignores `chmod`."""
     from sift.kernel.paths import is_writable as real
 
     directory = tmp_path / "archive"
@@ -73,8 +63,6 @@ async def read_only(
 
 
 class RecordingPlaybackCache:
-    """Stands in for the transcoded-segment cache and records what it was asked to drop."""
-
     def __init__(self) -> None:
         self.discarded: list[str] = []
 
@@ -97,8 +85,6 @@ def deleter(
     playback_cache: RecordingPlaybackCache,
     job_queue: JobQueue,
 ) -> Deleter:
-    """The deleter the application builds, with its collaborators: the scanner's own memory is
-    the real one, so what a removal leaves for the next scan is read where a scan reads it."""
     return Deleter(
         temp_db,
         content_store,
@@ -112,7 +98,6 @@ def deleter(
 
 @pytest.fixture
 def add_file(content_store: ContentStore, settings: Settings) -> Callable[[Library, str], Any]:
-    """Put a real, gate-passing file in a library and index it, as a scan would."""
 
     async def add(
         library: Library,
@@ -124,8 +109,6 @@ def add_file(content_store: ContentStore, settings: Settings) -> Callable[[Libra
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((CORPUS / source).read_bytes())
         checked = verify_ingress(target, origin=Origin.SCAN, settings=settings)
-        # A scan names the folder row it made on the way past. Optional here because most of these
-        # tests are about one file rather than about where it sits.
         return await content_store.ingest(
             checked, root_id=library.root.id, rel_path=rel_path, folder_id=folder_id
         )
@@ -135,7 +118,6 @@ def add_file(content_store: ContentStore, settings: Settings) -> Callable[[Libra
 
 @pytest.fixture
 async def admin(temp_db: Database) -> Viewer:
-    """A real user, since deletions name their user by foreign key."""
     return await create_user(temp_db, Role.ADMIN)
 
 
@@ -146,17 +128,14 @@ async def guest(temp_db: Database) -> Viewer:
 
 @pytest.fixture(autouse=True)
 def no_wait_for_open_files(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A file held open is tried again once and not for half a minute, but where a test says so."""
     monkeypatch.setattr(unlinking, "HELD_WAIT_SECONDS", 0.0)
     monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 0.0)
 
 
-#: How a delete ends that took some of its files and left others.
 PARTLY = Ended(Ending.PARTLY)
 
 
 async def noted(context: JobContext) -> str | None:
-    """What a delete's row says of it."""
     row = await context.queue.get(context.job.id)
     assert row is not None
     return row.note

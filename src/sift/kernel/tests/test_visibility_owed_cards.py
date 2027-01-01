@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The cards of every wall, the Photo Sets reads and App History while a large hide is being paid: they answer,
-and with the numbers they end at."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ _ROOT = (
     "SELECT root_id AS id FROM asset_locations GROUP BY root_id"
     " ORDER BY COUNT(DISTINCT asset_id) DESC LIMIT 1"
 )
-#: The busiest things of a kind and a few the reader has nothing of: what a wall's page holds.
 _PAGE = (
     "SELECT object_id AS id FROM (SELECT object_id, permitted FROM viewer_entity_counts"
     " WHERE user_id = :user AND kind = :kind ORDER BY permitted DESC, object_id LIMIT 50)"
@@ -60,7 +57,6 @@ async def library(
 
 
 def _readers(lib: FixtureLibrary) -> dict[str, Viewer]:
-    """The one who hides, in each way Hidden can stand, and one who is owed nothing."""
     return {
         "shut": Viewer(id=lib.admin, role=Role.ADMIN),
         "locked tiles": Viewer(id=lib.admin, role=Role.ADMIN, concealment=Concealment.PLACEHOLDER),
@@ -82,7 +78,6 @@ async def _pages(database: Database, lib: FixtureLibrary) -> dict[str, list[str]
 async def _told(
     database: Database, repository: Repository, viewer: Viewer, pages: dict[str, list[str]]
 ) -> dict[str, object]:
-    """Every read of this file, as one reader is answered."""
     cards = {
         f"cards of {kind}": await repository.card_counts(viewer, kind, ids)
         for kind, ids in pages.items()
@@ -106,8 +101,6 @@ async def _told(
 
 
 async def _under_way(database: Database, lib: FixtureLibrary) -> None:
-    """A person, a Site and a song being merged away and a Photo Set being deleted, all of the
-    pages asked about."""
     marks = (
         ("person", lib.person, lib.small_person),
         ("site", lib.site, None),
@@ -133,7 +126,6 @@ async def test_every_card_and_photo_set_read_answers_as_it_will_once_all_is_paid
 
     await database.execute(*hidden_row("root", root, lib.admin))
     assert await database.fetch_one("SELECT 1 FROM visibility_owing") is not None
-    # Read one way to the last page, whichever the hide chose.
     await database.execute("UPDATE visibility_owing SET theirs = ?", (theirs,))
     samples = [
         {name: await _told(database, repository, one, pages) for name, one in readers.items()}
@@ -158,7 +150,6 @@ async def test_every_card_and_photo_set_read_answers_as_it_will_once_all_is_paid
                 assert answer == after[name][asked], (at, name, asked)
     for asked in after["shut"]:
         assert after["shut"][asked] != before["shut"][asked], f"the hide moves nothing of {asked}"
-    # A cover of the made library is only chosen once something of it moves.
     for asked in after["guest"]:
         if not asked.startswith(("wall", "people")):
             assert after["guest"][asked] == before["guest"][asked], asked
@@ -166,7 +157,6 @@ async def test_every_card_and_photo_set_read_answers_as_it_will_once_all_is_paid
         assert await visibility.differences(connection) == []
 
 
-#: One thing of a kind with every file in Hidden and the thing itself shown, by its files' rows.
 _ALL_IN_HIDDEN = (
     "SELECT object_id AS id FROM viewer_entity_counts WHERE user_id = ? AND kind = ?"
     " AND permitted > 0 AND permitted = concealed ORDER BY object_id LIMIT 1"
@@ -180,7 +170,6 @@ _NAMED = "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id
 
 
 async def _hidden(database: Database, lib: FixtureLibrary, root: str, hidden: int) -> None:
-    """The library folder hidden or shown, and every page of it paid."""
     if hidden:
         await database.execute(*hidden_row("root", root, lib.admin))
     else:

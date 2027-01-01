@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page ordered by how well its words matched costs steps in proportion to the files matched:
-the ranking is looked up for each file, never read through for each file."""
 
 from __future__ import annotations
 
@@ -31,7 +29,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _add(temp_db: Database, root_id: str, count: int, start: int, *, analysed: bool) -> None:
-    """`count` files whose names hold the word, every other one twice, so scores tie and differ."""
     async with temp_db.write() as c:
         for index in range(start, start + count):
             asset_id = new_id()
@@ -56,7 +53,6 @@ def _page_steps(path: Path, actors: Actors, sort: str) -> tuple[int, int]:
     try:
         asked = AssetFilter(text="harbour")
         if sort == SIMILARITY:
-            # Half the files named nearest by a model, as a search by meaning hands them in.
             ids = asyncio.run(stepped.fetch_all("SELECT id FROM assets ORDER BY rowid"))
             near = tuple((str(row[0]), index / 1000) for index, row in enumerate(ids[::2]))
             asked = replace(asked, neighbours=near)
@@ -81,8 +77,6 @@ async def test_a_page_ranked_by_its_words_grows_with_the_files_matched_not_their
     analysed: bool,
     sort: str,
 ) -> None:
-    """Twice the matched files costs about twice the steps, not four times, with the library's
-    statistics gathered and before they ever are."""
     root_id = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",
@@ -98,8 +92,6 @@ async def test_a_page_ranked_by_its_words_grows_with_the_files_matched_not_their
 
 
 def test_a_ranked_page_joins_no_ranking_to_the_files_it_walks() -> None:
-    """The walk merges the rankings' rows with its own by sorting, and the page's rows read their
-    scores off the page: neither joins a ranking, which no index holds."""
     for sort in (RELEVANCE, SIMILARITY):
         page = assets_query(sort, "\n1", arranged=False, counted=False)
         assert "LEFT JOIN relevance" not in page and "LEFT JOIN semantic" not in page
@@ -107,7 +99,6 @@ def test_a_ranked_page_joins_no_ranking_to_the_files_it_walks() -> None:
 
 
 def test_a_page_of_a_viewers_own_list_never_reads_the_librarys_ranking() -> None:
-    """Neither as its files are held nor as the page is sorted from them."""
     theirs = f"\na.id IN (SELECT value FROM {RANKED_LIST})"  # noqa: S608
     for where, by_index in ((theirs, False), ("\n1", True)):
         page = page_query(RELEVANCE, where, arranged=False, counted=False)

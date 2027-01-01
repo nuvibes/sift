@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A link's redirect walk goes out the way its download does, measured against stand-ins on loopback.
-
-The Site and the tunnel are both stood in for: a local server that counts what reaches it and
-whether a tunnel carried it, and a local HTTP proxy in the tunnel's place.
-"""
 
 from __future__ import annotations
 
@@ -47,15 +42,12 @@ from sift.slices.download.tests.jobs_support import _caps, _seed_download
 from sift.slices.download.url_guard import UrlRejected
 
 _SITE_NAME = "stand-in-site.example"
-#: A name this machine's resolver answers with a private address.
 _PRIVATE_NAME = "stand-in-private.example"
 _CARRIED = "x-stand-in-tunnel"
 
 
 @dataclass
 class _Site:
-    """Counts each request, and whether the stand-in tunnel carried it."""
-
     hops: int
     last: str | None = None
     seen: list[tuple[str, str, bool]] = field(default_factory=list)
@@ -86,7 +78,6 @@ class _Site:
 
 
 def _proxy_to(site_port: int) -> Callable[..., Awaitable[None]]:
-    """A plain HTTP proxy in a tunnel's place: whatever host is asked for, the stand-in Site."""
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         head = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1")
@@ -117,7 +108,6 @@ class _Ground:
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    """Every time this machine's resolver is asked a stand-in name."""
     names: list[str] = []
     real = socket.getaddrinfo
     answers = {_SITE_NAME: "127.0.0.1", _PRIVATE_NAME: "10.0.0.5"}
@@ -129,7 +119,6 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
         return real(host, port, *args, **kwargs)
 
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
-    # The stand-in Site is on loopback, which the address rule refuses; here it counts as public.
     for module in (url_guard, net, public_net):
         rule = module.address_is_public
         monkeypatch.setattr(
@@ -153,8 +142,6 @@ async def _standing(site: _Site) -> AsyncIterator[_Ground]:
 
 
 class _Tool:
-    """Fetches the link through whatever route it is handed, as the tools do."""
-
     ran = False
 
     def handles(self, _url: str) -> bool:
@@ -201,7 +188,6 @@ def run(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> Callable[[str, EgressRouter, _Tool], Awaitable[str]]:
-    """One download of a link to its end (here always a failure); the row's sentence."""
 
     async def one(url: str, router: EgressRouter, tool: _Tool) -> str:
         await _seed_download(temp_db, "d1", url=url)
@@ -276,15 +262,11 @@ async def test_a_tunnelled_redirect_to_a_private_address_is_refused_before_the_t
 async def test_a_private_link_is_refused_before_its_route_is_taken(
     asked: list[str], run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Refused by its address alone: a tunnel that is down never gets to say so."""
     tool = _Tool()
     async with _standing(_Site(0)) as ground:
         said = await run("http://10.0.0.42/panel", _router(ground, monkeypatch, up=False), tool)
     assert "private or local" in said
     assert ground.site.seen == [] and not tool.ran
-
-
-# --- every other request for the link: no name of a tunnelled Site is asked here ---------------
 
 
 def _on(ground: _Ground, path: str = "/x", *, name: str = _SITE_NAME) -> str:
@@ -296,7 +278,6 @@ def _proxy(ground: _Ground) -> str:
 
 
 async def test_a_page_or_api_read_through_a_tunnel_names_nothing_here(asked: list[str]) -> None:
-    """The resolvers, the re-resolve of a stale address, and the creator and music reads."""
     async with _standing(_Site(0)) as ground:
         got = await curl.guarded_get(_on(ground), proxy=_proxy(ground))
         posted = await curl.guarded_post(_on(ground, "/api"), proxy=_proxy(ground))
@@ -336,13 +317,11 @@ async def test_a_direct_media_address_is_still_resolved_and_pinned(
         async with net.guarded_session() as session:
             with pytest.raises(UrlRejected):
                 await Downloader()._fetch_fresh(session, item, tmp_path, proxy=None)
-    # The address and its redirect were both checked here, and the private one refused.
     assert _SITE_NAME in asked and _PRIVATE_NAME in asked
     assert ground.site.direct("GET") == 1 and ground.site.carried("GET") == 0
 
 
 async def test_a_session_read_through_a_tunnel_names_nothing_here(asked: list[str]) -> None:
-    """The Site readers' guarded session and the art read, which use it."""
     async with (
         _standing(_Site(0)) as ground,
         net.guarded_session(proxy=_proxy(ground)) as session,
@@ -353,7 +332,6 @@ async def test_a_session_read_through_a_tunnel_names_nothing_here(asked: list[st
 
 
 async def test_a_tool_chained_to_a_tunnel_names_nothing_here(asked: list[str]) -> None:
-    """The tools, and the playlist read a bulk paste makes, go through the tool proxy."""
     async with _standing(_Site(0)) as ground:
         through = TOOL_PROXY.address_for(_proxy(ground))
         async with (
@@ -364,12 +342,7 @@ async def test_a_tool_chained_to_a_tunnel_names_nothing_here(asked: list[str]) -
     assert ground.site.carried("GET") == 1 and asked == []
 
 
-# --- one route held from the first request to the last ------------------------------------------
-
-
 class _Writes(_Tool):
-    """Fetches through its route, then leaves a picture behind as the tools do."""
-
     def __init__(self, then: Callable[[], None] = lambda: None) -> None:
         self.then = then
 
@@ -389,7 +362,6 @@ def landed(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> Callable[..., Awaitable[str]]:
-    """One download that lands, with an art read standing in for every read after the tool."""
 
     async def one(url: str, router: EgressRouter, tool: _Tool, **reads: Any) -> str:
         await _seed_download(temp_db, "d1", url=url)
@@ -432,7 +404,6 @@ async def test_the_reads_after_the_tool_go_out_on_the_route_still_held(
 
         status = await landed(ground.url, router, _Writes(), keep_art=keep_art)
     assert status == "done"
-    # Held twice while the read runs: the download's own hold, and the read's confirmation of it.
     assert seen == {"proxy": _proxy(ground), "leases": 2}
     assert _the_tunnel(router)._leases == 0
     assert ground.site.direct("GET") == 0 and ground.site.carried("GET") == 2
@@ -458,14 +429,12 @@ async def test_a_tunnel_stopped_after_the_tool_sends_nothing_more_and_says_so(
         router = _router(ground, monkeypatch)
 
         def stop() -> None:
-            # What stopping a tunnel immediately does: no process, and no port it owns.
             monkeypatch.setattr(_the_tunnel(router), "running", lambda: False)
 
         status = await landed(ground.url, router, _Writes(then=stop), keep_art=keep_art)
     assert status == "done"
     assert reads == []
     assert [(m, carried) for m, _p, carried in ground.site.seen] == [("HEAD", True), ("GET", True)]
-    # The creator read (this host's page might name one) and the art read, each refused by name.
     assert [one["read"] for one in said] == ["creator", "art"]
     assert all("Sweden" in one["detail"] for one in said)
     row = await download_service.get("d1")
@@ -484,7 +453,6 @@ async def test_the_music_read_is_made_on_the_held_route_or_not_at_all(
     monkeypatch: pytest.MonkeyPatch,
     download_service: DownloadService,
 ) -> None:
-    """The one Site that records music; its page is asked on the route the row names, or never."""
     reads: list[tuple[str | None, int]] = []
     async with _standing(_Site(0)) as ground:
         router = _router(ground, monkeypatch)

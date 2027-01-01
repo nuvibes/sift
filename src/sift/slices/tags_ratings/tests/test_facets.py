@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Tags wall, counted along one dimension and filtered by it, over HTTP."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ _CATEGORY = "UPDATE tags SET category = ? WHERE id = ?"
 
 
 def test_the_tags_wall_counts_tags_by_category(client: TestClient) -> None:
-    """A row counts tags, not the files carrying them."""
     sign_in(client)
     place = make_tag(client, "beach")
     other_place = make_tag(client, "city")
@@ -39,7 +37,6 @@ def test_the_tags_wall_counts_tags_by_category(client: TestClient) -> None:
 
 
 def test_the_tags_wall_narrows_by_the_value_the_panel_handed_back(client: TestClient) -> None:
-    """Clicking a row returns exactly the rows it counted, which is why the value IS the filter."""
     sign_in(client)
     place = make_tag(client, "beach")
     mood = make_tag(client, "quiet")
@@ -52,7 +49,6 @@ def test_the_tags_wall_narrows_by_the_value_the_panel_handed_back(client: TestCl
 
 
 def test_a_facet_the_tags_wall_does_not_have_is_refused(client: TestClient) -> None:
-    """An unknown dimension is refused on the Tags wall too."""
     sign_in(client)
 
     response = client.get("/api/tags/facets", params={"facet": "favourite_colour"})
@@ -61,7 +57,6 @@ def test_a_facet_the_tags_wall_does_not_have_is_refused(client: TestClient) -> N
 
 
 def test_the_tags_wall_declares_the_disagreements_column_too(client: TestClient) -> None:
-    """The Tags wall declares the disagreements column; nothing disagrees here."""
     sign_in(client)
     make_tag(client, "beach")
 

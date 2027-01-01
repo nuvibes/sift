@@ -1,5 +1,3 @@
-/* Settings > Faces: subscribing to a facial fingerprints file at an address, each row naming its
- * host alone, a failing one saying why and what it kept, and Remove asking keep or take out. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -139,7 +137,5 @@ it('shows the first few and a Show N more', async () => {
 it("leaves a mistyped address to Sift's own answer, not the browser's", async () => {
 	const host = await draw();
 
-	// The browser's check of a `type="url"` field stops the submit before Sift is asked, and the
-	// last answer stays on screen under an address it was never about.
 	expect(host.querySelector<HTMLFormElement>('form')?.noValidate).toBe(true);
 });

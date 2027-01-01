@@ -1,12 +1,9 @@
-/* The generated description of the server is wired to something. */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-/** The whole of `src`, resolved from this file rather than from the working directory. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLIENT = readFileSync(join(SOURCE, 'lib/api/client.ts'), 'utf8');
 
@@ -35,7 +32,6 @@ describe('the generated schema is read by something', () => {
 
 	it('has an importer', () => {
 		const readers = files
-			// By either name: the client sits beside it and reaches for it relatively.
 			.filter((file) => /from '(\$lib\/api|\.)\/schema'/.test(file.source))
 			.map((file) => file.where);
 
@@ -45,15 +41,11 @@ describe('the generated schema is read by something', () => {
 
 describe("the client's path is the generated type", () => {
 	it('builds it from the generated paths and nothing else', () => {
-		// Not a hand-kept list that happens to be spelled the same.
 		expect(CLIENT).toMatch(/import type \{ paths \} from '\.\/schema'/);
 		expect(CLIENT).toMatch(/export type ApiPath = \w+<\w+<keyof paths>>/);
 	});
 
 	it('is what every verb takes', () => {
-		/* All six, by name. Five of them typed and one left as a plain string is the shape of
-		 * the fault: one way in that nothing checks, and every call somebody wants unchecked
-		 * quietly moving to it. */
 		for (const verb of ['get', 'post', 'put', 'patch', 'del']) {
 			expect(CLIENT, `api.${verb}`).toMatch(new RegExp(`\\b${verb}: <T>\\(path: ApiPath[,)]`));
 		}
@@ -65,9 +57,6 @@ describe("the client's path is the generated type", () => {
 	});
 
 	it('leaves no address carrying its own query string', () => {
-		/* A question mark inside the path is how a call escapes the type without looking like
-		 * it: the generated names have no query in them, so an address built with one appended
-		 * can only be written as a free string. */
 		const appending = files
 			.filter((file) => /api\.\w+(<[^(]*>)?\(\s*[`'"][^`'"]*\?[^`'"]*[`'"]/.test(file.source))
 			.map((file) => file.where);

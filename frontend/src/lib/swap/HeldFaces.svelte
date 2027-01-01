@@ -1,18 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it reads one person's held faces from the server and draws nothing
-	   without them; the row it draws is the person page's own "needs your input" row shape. */
-	/*
-	 * The face descriptions a swap brought for somebody this library already had, offered on their
-	 * page.
-	 *
-	 * Another install's say-so about a person we know is a suggestion, never a reference trusted to
-	 * name faces, so the swap holds them and nothing uses them until an admin presses Add here. The
-	 * row has the shape of the one above it (`WaitingForYou`'s "need your input"): what is waiting
-	 * on the left, the act on the right, one line under it saying what the press does.
-	 *
-	 * Draws nothing when nothing is waiting, which is the ordinary case, and for anybody but an
-	 * admin: the routes are an admin's, like every swap route.
-	 */
+	/* NOT ON THE GALLERY: it reads one person's held faces from the server and draws nothing without them; the row it draws is the person page's own "needs your input" row shape. */
 	import { Button, HistorySentence } from '$lib/components/common';
 	import { addHeldFaces, heldFaces, type HeldFaces } from '$lib/components/swap/swap';
 	import { fromWords } from './held-from';
@@ -24,9 +11,7 @@
 
 	interface Props {
 		personId: string;
-		/** Whose they are, said in the line under the row and in the toast. */
 		name: string;
-		/** Told how many were added, so what reads the references can read them again. */
 		onadded?: (added: number) => void;
 	}
 
@@ -44,8 +29,6 @@
 	);
 
 	const waiting = $derived(held.value.waiting);
-	/* Which device they came from, by the name given it here: a few are named, the rest counted
-	   and a press away, and faces from a swap History no longer has say what they always said. */
 	const whence = $derived(fromWords(held.value.devices ?? []));
 	const first = $derived(name.trim().split(/\s+/)[0] || 'this Person');
 	const said = $derived(
@@ -95,7 +78,6 @@
 {/if}
 
 <style>
-	/* The row, then the line saying what the press does, close under it: `WaitingForYou`'s shape. */
 	.asks {
 		display: flex;
 		flex-direction: column;

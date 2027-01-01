@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Loops a viewer is shown: their own, the machine's and an admin's, never another guest's."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from sift.kernel.access.loop_reach import loop_id_shown, loop_shown
 from sift.kernel.db import Database
 from sift.testing.fixtures import Actors, create_user
 
-# The rule under test is spliced in; it carries no values.
 _MADE = (
     "WITH made(id, created_by) AS (VALUES ('mine', :guest), ('theirs', :other),"  # noqa: S608
     " ('machine', NULL), ('admins', :admin))"
@@ -26,7 +24,7 @@ async def _shown(database: Database, viewer: Viewer, actors: Actors, other: View
         "other": other.id,
         "admin": actors.admin.id,
     }
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     rows = await database.fetch_all(_MADE, who)
     return {str(row["id"]) for row in rows}
 

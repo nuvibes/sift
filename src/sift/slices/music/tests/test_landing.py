@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a file's music while its bytes are still on the local disk.
-
-The two properties: the DESTINATION folder's switch decides whether it happens at all, and what it
-writes is keyed by the identity of the bytes rather than by a file that may not exist yet.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +25,6 @@ async def _library(tmp_path: Path) -> Database:
 
 @pytest.fixture(autouse=True)
 def _no_gate() -> object:
-    """Each case sets the gate it wants and leaves the module as it found it."""
     yield
     music_landing.install_gate(None)
 
@@ -55,7 +49,6 @@ def _gate(answer: bool) -> Callable[[str, str], Awaitable[bool]]:
     return allowed
 
 
-#: The folder every case lands its file in, unless the case is about which folder that is.
 _ROOT = "root-1"
 
 
@@ -63,8 +56,6 @@ _ROOT = "root-1"
 async def test_the_fingerprint_is_kept_under_the_identity_of_the_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """There may be no file row yet, and there may never be one. An identity is true of the bytes
-    whatever becomes of them."""
     monkeypatch.setattr(chromaprint, "read_whole_track", _read((5, 6, 7)))
     music_landing.install_gate(_gate(True))
     database = await _library(tmp_path)
@@ -106,7 +97,6 @@ async def test_nothing_is_read_while_the_switch_is_off(
 async def test_nothing_is_read_before_the_boot_has_said_which_switch_decides(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A build that forgot the wiring reads nothing, rather than reading every file that arrives."""
 
     async def refuse(*args: object, **kwargs: object) -> chromaprint.Fingerprint:
         raise AssertionError("no gate is installed")
@@ -123,8 +113,6 @@ async def test_nothing_is_read_before_the_boot_has_said_which_switch_decides(
 
 
 def test_the_slice_declared_itself_into_the_kernels_registry() -> None:
-    """At import, the way a schema step and a forgetting do: the kernel must not know this slice
-    exists and cannot call it by name."""
     assert music_landing.LANDING in landing.registered_landings()
 
 
@@ -138,11 +126,11 @@ VALUES (?, ?, ?, 'staged', 0, ?, ?)
 @pytest.mark.parametrize(
     ("media_type", "probed_at", "acodec", "read"),
     [
-        ("image", None, None, False),  # a still never has a sound track
+        ("image", None, None, False),
         ("gif", None, None, False),
-        ("video", 5, None, False),  # probed, and probing found no audio stream
-        ("video", None, None, True),  # just arrived: nothing kept to ask, so it is read
-        ("video", 5, "aac", True),  # probed, with sound
+        ("video", 5, None, False),
+        ("video", None, None, True),
+        ("video", 5, "aac", True),
     ],
 )
 async def test_a_file_known_to_be_silent_is_not_read(
@@ -153,9 +141,6 @@ async def test_a_file_known_to_be_silent_is_not_read(
     acodec: str | None,
     read: bool,
 ) -> None:
-    """No ffmpeg launch for bytes Sift already knows carry no sound. Without this, every still that
-    arrived would be handed to ffmpeg, which would fail and log `chromaprint.no_audio` for a
-    picture."""
     launched: list[Path] = []
 
     async def reading(source: Path, *, settings: Settings) -> chromaprint.Fingerprint:
@@ -179,9 +164,6 @@ async def test_a_file_known_to_be_silent_is_not_read(
 async def test_only_a_folder_that_said_on_has_its_arrivals_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The music switch is off out of the box and on per folder, and at arrival the folder asked is
-    the one the file is going INTO. A file landing in a folder that said nothing is not read at
-    all (no pending row), because the read is the cost the switch exists to avoid."""
     launched: list[Path] = []
     asked: list[tuple[str, str]] = []
 
@@ -218,7 +200,6 @@ async def test_only_a_folder_that_said_on_has_its_arrivals_read(
 async def test_a_file_with_no_known_destination_is_not_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No folder to ask is off, even where every folder that could be asked would say yes."""
 
     async def refuse(*args: object, **kwargs: object) -> chromaprint.Fingerprint:
         raise AssertionError("no destination is off")

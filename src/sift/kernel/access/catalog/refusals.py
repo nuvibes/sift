@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Kept local and kept from swaps: the refusals a file, a person, a Site, a tag or a folder can
-carry."""
 
 from __future__ import annotations
 
@@ -11,12 +9,6 @@ from typing import Literal
 
 from sift.kernel.db import Connection, Database, PointRead, point_read
 
-# What must never be sent outside this machine: catalog columns on catalog tables, kept here
-# rather than in the stash-box slice because Sift's own passes read the refusal too.
-
-
-#: Whether this thing is kept local, per kind: one point read per table, written out as `_MADE_BY`
-#: is, keyed by the word the wire and the rows both use.
 _KEPT_LOCAL: Mapping[str, PointRead] = {
     "asset": point_read("catalog.asset_kept_local", "SELECT keep_local FROM assets WHERE id = ?"),
     "person": point_read("catalog.person_kept_local", "SELECT keep_local FROM people WHERE id = ?"),
@@ -27,8 +19,6 @@ _KEPT_LOCAL: Mapping[str, PointRead] = {
     ),
 }
 
-#: The kinds that carry "Don't enrich". A folder is never sent itself; its mark keeps the files
-#: under it at home. A collection and a Photo Set are never sent.
 KEPT_LOCAL_KINDS = tuple(_KEPT_LOCAL)
 
 _SET_KEPT_LOCAL: Mapping[str, str] = {
@@ -41,19 +31,9 @@ _SET_KEPT_LOCAL: Mapping[str, str] = {
 
 
 async def kept_local(database: Database, kind: str, local_id: str) -> bool:
-    """Whether this thing must never be sent to a stash-box: the "enrich" purpose of `refused_here`.
-
-    False for an unknown kind and for a missing row alike: neither is a refusal.
-    """
     return await refused_here(database, "enrich", kind, local_id)
 
 
-#: Whether a file is kept local by itself or by any person, tag or Site it is filed under, Sites
-#: reaching up (`SITE_REACH`) so keeping a network local keeps its labels' files local, or by any
-#: folder a copy of it sits in, at any depth (`folder_ancestry`). One point read over five arms, `LIMIT 1` since the answer is yes or no. A join rather than a stored column:
-#: it is read once per outbound question, never once per row of a wall.
-# The site-reach fragment is written out rather than joined in: the SQL rule refuses any joined
-# statement. `test_kept_local_over_carries_the_site_reach_fragment` holds the copy to the original.
 _KEPT_LOCAL_OVER = point_read(
     "catalog.kept_local_over",
     "SELECT 1 AS refused FROM assets WHERE id = ? AND keep_local = 1"
@@ -84,19 +64,12 @@ _KEPT_LOCAL_OVER = point_read(
 
 
 async def kept_local_over(database: Database, asset_id: str) -> bool:
-    """Whether this FILE is kept local, by itself or by anything it is filed under.
-
-    The door asks this; a menu draws `kept_local`, the row's own switch.
-    """
     if not asset_id:
         return False
-    # Five bindings written out: the SQL rule reads a multiplied tuple as text being built.
     bound = (asset_id, asset_id, asset_id, asset_id, asset_id)
     return await database.fetch_one(_KEPT_LOCAL_OVER, bound) is not None
 
 
-#: Which of a page of files are kept local, one statement for the page. The partial index
-#: `ix_assets_kept_local` leaves nothing to walk where nothing is kept local.
 _KEPT_LOCAL_AMONG = """
 SELECT id FROM assets
  WHERE keep_local = 1 AND id IN (SELECT value FROM json_each(?))
@@ -104,7 +77,6 @@ SELECT id FROM assets
 
 
 async def kept_local_among(database: Database, asset_ids: Sequence[str]) -> set[str]:
-    """The ids among these that are kept local. Empty for an empty page."""
     if not asset_ids:
         return set()
     rows = await database.fetch_all(_KEPT_LOCAL_AMONG, (json.dumps(list(asset_ids)),))
@@ -112,25 +84,12 @@ async def kept_local_among(database: Database, asset_ids: Sequence[str]) -> set[
 
 
 async def set_kept_local_on(connection: Connection, kind: str, local_id: str, kept: bool) -> bool:
-    """Keep this thing local, or let it be enriched again. False when there was no such row.
-
-    It cannot recall what was already sent. On the caller's connection only, so the ledger's event
-    is in the same transaction as the flag.
-    """
     return await set_refused_on(connection, "enrich", kind, local_id, kept)
 
 
-# --- THE REFUSAL, BY PURPOSE -----------------------------------------------------------------
-#
-# "Do not enrich" and "Do not swap" are one mechanism: a mark on a row, reaching every file filed
-# under it, recorded in the ledger by its writer. The purposes nest one way: not enriching keeps a
-# thing out of swaps too, and `refused_over` is the one place that decides it.
-
-#: What a thing can be refused for. The words the routes and the ledger use.
 Purpose = Literal["enrich", "swap"]
 PURPOSES: tuple[Purpose, ...] = ("enrich", "swap")
 
-#: WHETHER THIS THING IS MARKED "DO NOT SWAP" ON ITS OWN ROW, per kind. The `_KEPT_LOCAL` shape.
 _KEPT_FROM_SWAPS: Mapping[str, PointRead] = {
     "asset": point_read(
         "catalog.asset_kept_from_swaps", "SELECT keep_from_swaps FROM assets WHERE id = ?"
@@ -157,14 +116,11 @@ _SET_KEPT_FROM_SWAPS: Mapping[str, str] = {
     "folder": "UPDATE folders SET keep_from_swaps = ? WHERE id = ?",
 }
 
-#: Each purpose's own-row read, the column it reads, and its writer.
 _OWN: Mapping[Purpose, tuple[Mapping[str, PointRead], str, Mapping[str, str]]] = {
     "enrich": (_KEPT_LOCAL, "keep_local", _SET_KEPT_LOCAL),
     "swap": (_KEPT_FROM_SWAPS, "keep_from_swaps", _SET_KEPT_FROM_SWAPS),
 }
 
-#: WHETHER AN ENTITY IS KEPT OUT OF SWAPS: its own "Do not swap", or its own "Do not enrich". An
-#: entity answers for itself alone, as `kept_local` explains: a person is not inside a Site.
 _ENTITY_KEPT_FROM_SWAPS: Mapping[str, PointRead] = {
     "person": point_read(
         "catalog.person_refused_for_swaps",
@@ -180,9 +136,6 @@ _ENTITY_KEPT_FROM_SWAPS: Mapping[str, PointRead] = {
     ),
 }
 
-#: WHETHER A FOLDER IS REFUSED BY THE WHOLE RULE, per purpose: its own mark or one on any folder
-#: it is inside, since a folder's mark reaches every file at any depth under it. Its depth-0 row in
-#: `folder_ancestry` is itself.
 _FOLDER_REFUSED_OVER: Mapping[Purpose, PointRead] = {
     "enrich": point_read(
         "catalog.folder_kept_local_over",
@@ -196,9 +149,6 @@ _FOLDER_REFUSED_OVER: Mapping[Purpose, PointRead] = {
     ),
 }
 
-#: WHETHER A FILE IS KEPT OUT OF SWAPS by itself or by anything it is filed under, under either
-#: purpose. `_KEPT_LOCAL_OVER`'s shape and its site-reach fragment, with both columns asked on every
-#: arm. `test_refused_over_carries_the_site_reach_fragment` holds the copy to the original.
 _KEPT_FROM_SWAPS_OVER = point_read(
     "catalog.kept_from_swaps_over",
     "SELECT 1 AS refused FROM assets WHERE id = ? AND (keep_local = 1 OR keep_from_swaps = 1)"
@@ -229,11 +179,6 @@ _KEPT_FROM_SWAPS_OVER = point_read(
 
 
 async def refused_here(database: Database, purpose: Purpose, kind: str, local_id: str) -> bool:
-    """Whether this thing's OWN row carries the refusal for this purpose. What a switch draws.
-
-    False for a kind this cannot describe and for a row that is not there, for the reason
-    `kept_local` gives.
-    """
     statements, column, _ = _OWN[purpose]
     statement = statements.get(kind)
     if statement is None or not local_id:
@@ -248,7 +193,6 @@ _PEOPLE_KEPT_LOCAL_AMONG = (
 
 
 async def people_kept_local_among(database: Database, person_ids: Sequence[str]) -> set[str]:
-    """`refused_over` for enriching, asked of a list of People in one statement."""
     if not person_ids:
         return set()
     rows = await database.fetch_all(_PEOPLE_KEPT_LOCAL_AMONG, (json.dumps(list(person_ids)),))
@@ -256,12 +200,6 @@ async def people_kept_local_among(database: Database, person_ids: Sequence[str])
 
 
 async def refused_over(database: Database, purpose: Purpose, kind: str, local_id: str) -> bool:
-    """Whether this thing is refused for this purpose by the WHOLE rule. What the door asks.
-
-    A file answers for everything it is filed under as well as for itself, a folder for itself and
-    every folder it is inside, any other entity for itself. For a swap, "Do not enrich" refuses as
-    well (see the head of this section).
-    """
     if not local_id:
         return False
     if kind == "folder":
@@ -282,18 +220,12 @@ async def refused_over(database: Database, purpose: Purpose, kind: str, local_id
 async def set_refused_on(
     connection: Connection, purpose: Purpose, kind: str, local_id: str, refused: bool
 ) -> bool:
-    """Mark this thing refused for this purpose, or take the mark off. False when there was no row.
-
-    On the caller's connection, so the ledger's event is in the same transaction.
-    """
     statement = _OWN[purpose][2].get(kind)
     if statement is None or not local_id:
         return False
     return bool((await connection.execute(statement, (1 if refused else 0, local_id))).rowcount)
 
 
-#: Every file kept out of swaps by either mark, by itself or through what it is filed under: what a
-#: guest leaves out of what it says it holds. Each arm starts from a partial index.
 _FILES_KEPT_FROM_SWAPS = (
     "SELECT id FROM assets WHERE keep_local = 1"
     " UNION SELECT id FROM assets WHERE keep_from_swaps = 1"
@@ -323,13 +255,10 @@ _FILES_KEPT_FROM_SWAPS = (
 
 
 async def files_kept_from_swaps(database: Database) -> set[str]:
-    """The ids of every file a swap must neither offer nor admit to holding. Empty on most libraries."""
-    # A read over every file, so it goes down the sweep lane and never holds the ordinary pool.
     rows = await database.sweep_all(_FILES_KEPT_FROM_SWAPS, what="files kept from swaps")
     return {str(row["id"]) for row in rows}
 
 
-#: Which of a page of files will not go in a swap: `_KEPT_FROM_SWAPS_OVER`'s rule over the page.
 _REFUSED_FOR_SWAPS_AMONG = (
     "SELECT id FROM assets WHERE id IN (SELECT value FROM json_each(:ids))"
     " AND (keep_local = 1 OR keep_from_swaps = 1)"
@@ -359,8 +288,6 @@ _REFUSED_FOR_SWAPS_AMONG = (
 
 
 async def refused_for_swaps_among(database: Database, asset_ids: Sequence[str]) -> set[str]:
-    """The ids among these that no swap will send: what swap mode marks on a wall's tiles. Empty
-    for an empty page."""
     if not asset_ids:
         return set()
     rows = await database.fetch_all(
@@ -369,10 +296,6 @@ async def refused_for_swaps_among(database: Database, asset_ids: Sequence[str]) 
     return {str(row["id"]) for row in rows}
 
 
-#: WHAT A FILE IS FILED UNDER THAT KEEPS IT OUT OF SWAPS: each person, tag and Site (a Site above
-#: its own counts, through the reach) and each folder a copy sits in at any depth that carries
-#: either mark, with which. What a press on a file
-#: swap mode will not send says it by. The file's own marks are `refused_here`'s.
 _REFUSERS_OF_FILE = point_read(
     "catalog.refusers_of_file",
     "SELECT 'person' AS kind, p.id AS id, p.keep_local AS keep_local FROM asset_people ap"
@@ -401,22 +324,14 @@ _REFUSERS_OF_FILE = point_read(
 
 @dataclass(frozen=True, slots=True)
 class Refuser:
-    """One thing a file is filed under that keeps it out of swaps, and by which mark."""
-
-    #: `folder`, `person`, `site` or `tag`.
     kind: str
     id: str
-    #: Kept local ("Don't enrich") when true; "Don't swap" when false.
     kept_local: bool
 
 
 async def refusers_of_file(database: Database, asset_id: str) -> list[Refuser]:
-    """Everything this file is filed under or sits in that keeps it out of swaps, by kind in
-    alphabetical order (folders, people, Sites, tags), each in id order. Ids only: who may be told
-    a name is the caller's question."""
     if not asset_id:
         return []
-    # Four bindings written out: the SQL rule reads a multiplied tuple as text being built.
     rows = await database.fetch_all(_REFUSERS_OF_FILE, (asset_id, asset_id, asset_id, asset_id))
     return [
         Refuser(kind=str(row["kind"]), id=str(row["id"]), kept_local=bool(row["keep_local"]))
@@ -424,7 +339,6 @@ async def refusers_of_file(database: Database, asset_id: str) -> list[Refuser]:
     ]
 
 
-#: `_REFUSERS_OF_FILE` over a page of files, with each file's own mark as a row of kind `asset`.
 _REFUSERS_AMONG = (
     "SELECT id AS asset_id, 'asset' AS kind, id AS id, keep_local AS keep_local FROM assets"
     " WHERE id IN (SELECT value FROM json_each(:ids)) AND (keep_local = 1 OR keep_from_swaps = 1)"
@@ -458,8 +372,6 @@ _REFUSERS_AMONG = (
 
 
 async def refusers_among(database: Database, asset_ids: Sequence[str]) -> dict[str, list[Refuser]]:
-    """What keeps each of a page of files out of swaps, by file: `refusers_of_file`'s list, after
-    the file itself where it wears a mark of its own. A file nothing keeps out is absent."""
     if not asset_ids:
         return {}
     rows = await database.fetch_all(
@@ -473,7 +385,6 @@ async def refusers_among(database: Database, asset_ids: Sequence[str]) -> dict[s
     return found
 
 
-#: Which folders above this one keep it out of swaps, the nearest first.
 _REFUSERS_OF_FOLDER = point_read(
     "catalog.refusers_of_folder",
     "SELECT f.id AS id, f.keep_local AS keep_local FROM folder_ancestry an"
@@ -484,7 +395,6 @@ _REFUSERS_OF_FOLDER = point_read(
 
 
 async def refusers_of_folder(database: Database, folder_id: str) -> list[Refuser]:
-    """Every folder this one is inside that keeps it out of swaps, the nearest first."""
     if not folder_id:
         return []
     rows = await database.fetch_all(_REFUSERS_OF_FOLDER, (folder_id,))
@@ -494,8 +404,6 @@ async def refusers_of_folder(database: Database, folder_id: str) -> list[Refuser
     ]
 
 
-#: THE FOLDERS THAT CARRY A MARK ON THEIR OWN ROW, with which: what a folder row wears. Each arm
-#: starts from a partial index, so a library with no marked folder reads nothing.
 _MARKED_FOLDERS = (
     "SELECT id, keep_local, keep_from_swaps FROM folders WHERE keep_local = ?"
     " UNION SELECT id, keep_local, keep_from_swaps FROM folders WHERE keep_from_swaps = ?"
@@ -503,7 +411,5 @@ _MARKED_FOLDERS = (
 
 
 async def marked_folders(database: Database) -> dict[str, tuple[bool, bool]]:
-    """Each folder whose own row carries "Don't enrich" or "Don't swap", as (kept local, kept from
-    swaps). Ids only, never names: which of them a viewer may see is the caller's read."""
     rows = await database.fetch_all(_MARKED_FOLDERS, (1, 1))
     return {str(row["id"]): (bool(row["keep_local"]), bool(row["keep_from_swaps"])) for row in rows}

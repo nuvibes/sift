@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Getting a large file over HTTP: resumably, reportably, and stoppably.
-
-- **It resumes.** What has arrived is kept beside the destination and asked for by byte range next
-  time.
-- **It reports**, and **it can be stopped**: the reader simply stops asking, and the partial file
-  stays for a later attempt.
-- **It never puts anything in place.** It writes a `.part` file and says whether it finished;
-  whether the bytes are right is the caller's question, because its two callers check differently.
-- **It goes the way the system says**: the environment's and the system's proxy settings apply.
-- **A failure is a sentence**: a bad answer, a refused or dropped connection, a name that does not
-  resolve, a timeout and a certificate refused each say what to check, about the host that failed,
-  which after a redirect is not the one asked. The client's own words follow the sentence.
-- **It trusts what the machine trusts now, and the bundled roots beside it** (`trust`), read
-  afresh for every session, because a root this machine gains while Sift runs counts from then on.
-"""
 
 from __future__ import annotations
 
@@ -32,28 +17,17 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: How much of a download to read at a time.
 CHUNK = 1 << 20
 
-#: How long to wait for the first byte, and for each subsequent read. Split, because a slow but
-#: live transfer of a large file is fine and a dead socket is not.
 CONNECT_TIMEOUT = 30.0
 READ_TIMEOUT = 120.0
 
-#: Told how many bytes have arrived and how many are expected. Returning False stops the transfer,
-#: which is how cancelling works.
 Progress = Callable[[int, int], bool]
 
-#: How a session is obtained. Typed loosely on purpose: the real one comes from the HTTP client and
-#: a test hands in one that answers from memory, and pinning the shape here would either import the
-#: client into every test or describe half of it badly.
 SessionFactory = Callable[[], Any]
 
 
 class FetchFailed(Exception):
-    """A file could not be downloaded. `sentence` is for a person to read; `words` are the HTTP
-    client's own, and the message is the two together."""
-
     def __init__(self, sentence: str, words: str = "") -> None:
         super().__init__(f"{sentence} {words}" if words else sentence)
         self.sentence = sentence
@@ -61,17 +35,12 @@ class FetchFailed(Exception):
 
 
 class Untrusted(FetchFailed):
-    """The certificate was refused: the same answer on the next ask, so not one to ask again."""
+    pass
 
 
 @waits_on_storage
 def trust() -> ssl.SSLContext:
-    """What a secure connection is checked against: this machine's roots as they are now, and the
-    bundled set, which holds the roots a Windows install fetches only when a browser needs them.
-
-    Built per session, never the client's own context, which is made once at import and so never
-    sees a root the machine gains afterwards.
-    """
+    # quirk: Windows fetches some root certificates only when a browser needs them
     import certifi
 
     context = ssl.create_default_context()
@@ -80,8 +49,6 @@ def trust() -> ssl.SSLContext:
 
 
 async def outbound_session(*, resolver: Any = None, **options: Any) -> aiohttp.ClientSession:
-    """A session for reaching beyond this machine, checked against `trust`. Every outbound session
-    is opened here; `options` are the client's own. The roots are read off the event loop."""
     import aiohttp
 
     context = await asyncio.to_thread(trust)
@@ -89,8 +56,6 @@ async def outbound_session(*, resolver: Any = None, **options: Any) -> aiohttp.C
     return aiohttp.ClientSession(connector=connector, **options)
 
 
-#: Why a transfer failed, after "Sift couldn't download the <what>. ". The job's plain words
-#: (`kernel.jobs.failure_words`) recognise each of these.
 ANSWERED = "{host} returned an error ({status}). Try again later."
 REFUSED = "{host} refused the connection. A firewall, proxy or your network may be blocking it."
 NOT_FOUND = (
@@ -99,7 +64,6 @@ NOT_FOUND = (
 )
 NO_ANSWER = "{host} didn't respond. Check your internet connection, then try again."
 UNTRUSTED = "Sift couldn't connect to {host} securely{because}"
-#: What the certificate check said, by OpenSSL's verify code; a code not here says no more.
 SAYS_NO_MORE = "."
 UNKNOWN_ISSUER = ", because Sift doesn't trust its security certificate."
 OUT_OF_DATE = (
@@ -126,7 +90,6 @@ UNREACHED = (
 )
 DROPPED = "Sift lost its connection to {host}. Check your internet connection, then try again."
 KEPT = " When you start again, the download continues from where it stopped."
-#: After a redirect: where the address asked for sent the download.
 SENT_ON = " {asked} redirected the download to {host}."
 
 
@@ -138,11 +101,6 @@ async def fetch_resumable(
     progress: Progress | None = None,
     session_factory: SessionFactory | None = None,
 ) -> bool:
-    """Download `url` into `partial`, continuing a previous attempt if there is one.
-
-    True when the whole thing has arrived. False when whoever asked for it said to stop, and then
-    what has arrived stays where it is, so the next attempt asks for the remainder.
-    """
     import aiohttp
 
     await asyncio.to_thread(partial.parent.mkdir, parents=True, exist_ok=True)
@@ -163,21 +121,16 @@ async def fetch_resumable(
         async with client, client.get(url, headers=headers) as response:
             final = _host_of(getattr(response, "url", None)) or asked
             if response.status == 416:
-                # Nothing past where we stopped: the partial is the whole file, or too long, which
-                # the caller's own check refuses.
                 return True
             if response.status not in (200, 206):
                 log.warning("fetch.failed", host=final, asked=asked, status=response.status)
                 why = ANSWERED.format(host=final, status=response.status)
                 raise FetchFailed(await _failed(what, why + _sent_on(asked, final), partial))
             if response.status == 200:
-                # The range was ignored, so what is already here is not a prefix of what arrives.
                 have = 0
             total = have + int(response.headers.get("Content-Length") or 0)
             return await _stream(response, partial, have=have, total=total, progress=progress)
     except (aiohttp.ClientError, TimeoutError) as exc:
-        # The connection that failed names its own host, which after a redirect is not `asked`;
-        # a proxy's is the proxy's.
         if not isinstance(exc, aiohttp.ClientProxyConnectionError):
             final = str(getattr(exc, "host", None) or final)
         log.warning("fetch.failed", host=final, asked=asked, error=repr(exc))
@@ -188,7 +141,6 @@ async def fetch_resumable(
 
 
 def _host_of(url: object) -> str | None:
-    """The host of the address a response came from, where it says one."""
     host = getattr(url, "host", None)
     return host if isinstance(host, str) and host else None
 
@@ -198,7 +150,6 @@ def _sent_on(asked: str, host: str) -> str:
 
 
 def _why(exc: BaseException, host: str) -> str:
-    """What went wrong with the connection, and what to check. Most specific first."""
     import aiohttp
 
     if isinstance(exc, aiohttp.ClientConnectorCertificateError):
@@ -220,7 +171,6 @@ def _why(exc: BaseException, host: str) -> str:
 
 
 async def _failed(what: str, why: str, partial: Path) -> str:
-    """The whole sentence, saying what was downloaded is kept only when something was."""
     kept = KEPT if await asyncio.to_thread(size_of, partial) else ""
     return f"Sift couldn't download the {what}. {why}{kept}"
 
@@ -228,7 +178,6 @@ async def _failed(what: str, why: str, partial: Path) -> str:
 async def _stream(
     response: Any, partial: Path, *, have: int, total: int, progress: Progress | None
 ) -> bool:
-    """Write what arrives. False when whoever asked for it said to stop."""
     written = have
     mode = "ab" if have else "wb"
     with await asyncio.to_thread(partial.open, mode) as out:
@@ -242,7 +191,6 @@ async def _stream(
 
 
 def size_of(path: Path) -> int:
-    """How much of a file is already there, and zero where there is none."""
     try:
         return path.stat().st_size
     except OSError:

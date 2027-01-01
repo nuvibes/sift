@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The readers of a touch stroke: a quick straight one down a sheet's head puts it away, read as it
- * ends; one up, down or across the viewer carries it with the finger. Never from a control.
- */
 import type { Attachment } from 'svelte/attachments';
 
 import { move } from '$lib/shell/motion.svelte';
 
-/** In CSS pixels. */
 export const SWIPE_DISTANCE = 56;
 const SWIPE_SLANT = 1.5;
-/** A slower stroke is a drag somebody may still take back. */
 export const SWIPE_TIME = 800;
 
 const CONTROLS =
@@ -18,7 +12,6 @@ const CONTROLS =
 
 type StrokeWay = 'left' | 'right' | 'up' | 'down';
 
-/** Null for too short, too slow, or too slanted. */
 export function readStroke(dx: number, dy: number, ms: number): StrokeWay | null {
 	if (ms > SWIPE_TIME) return null;
 	const across = Math.abs(dx);
@@ -32,7 +25,6 @@ export function readStroke(dx: number, dy: number, ms: number): StrokeWay | null
 	return dy > 0 ? 'down' : 'up';
 }
 
-/** A control INSIDE the element; the menu around it does not count. */
 function onAControl(node: HTMLElement, target: EventTarget | null): boolean {
 	if (!(target instanceof Element)) return false;
 	const control = target.closest(CONTROLS);
@@ -46,7 +38,7 @@ interface StrokeTargets {
 	on: Partial<Record<StrokeWay, () => void>>;
 }
 
-/* The click a lifting finger may still produce is swallowed; the element needs `touch-action`. */
+// quirk: A touch browser may still raise a click from the finger that ended a swipe
 export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 	return (node) => {
 		type Begun = { x: number; y: number; at: number; pointer: number };
@@ -96,24 +88,18 @@ export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 	};
 }
 
-/** Before a finger has gone this far it may still be a tap. */
 const CARRY_BEGINS = 10;
-/** The share of the screen past which what is let go of goes on, however slowly it went. */
 const CARRY_SHARE = 1 / 3;
-/** How far back from its furthest a finger comes to have changed its mind. */
 export const TAKEN_BACK = 24;
-/** What a finger's travel is worth where nothing comes with it. */
 const NOTHING_THERE = 0.3;
 
 interface Carried {
 	along: number;
 	across: number;
-	/** The furthest it went the way it is going. */
 	reach: number;
 	ms: number;
 }
 
-/** Whether what is let go of goes on the way it was carried: far enough, or a flick, not taken back. */
 export function goesOn({ along, across, reach, ms }: Carried, enough: number): boolean {
 	const far = Math.abs(along);
 	if (reach - far > TAKEN_BACK) return false;
@@ -121,29 +107,19 @@ export function goesOn({ along, across, reach, ms }: Carried, enough: number): b
 	return far >= enough || flick === 'left' || flick === 'right';
 }
 
-/** On to a file, out of the viewer, or to what is known about the file. */
 type Landing = SwipeWay | 'close' | 'info';
 
 export interface SwipeTargets {
 	live: boolean;
-	/** Whether there is a file that way. */
 	next: boolean;
 	previous: boolean;
-	/** Whether there is anything known about the file to open. */
 	info: boolean;
-	/** Where the finger has carried the file to, in pixels from where it began. */
 	follow: (x: number, y: number) => void;
-	/** Let go, null for back where it was. */
 	land: (way: Landing | null) => void;
 }
 
 const STEPS_ATTRIBUTE = 'data-steps';
 
-/**
- * The file under the finger: up is next and down previous, right puts the viewer away and left opens
- * what is known about the file.
- * The element needs `touch-action: none`, or the browser takes the finger for a scroll.
- */
 export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElement> {
 	return (node) => {
 		type Held = { x: number; y: number; at: number; pointer: number };
@@ -153,7 +129,6 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 
 		const down = (event: PointerEvent) => {
 			if (event.pointerType !== 'touch') return;
-			/* A second finger is a pinch, and what the first had carried goes back. */
 			if (!event.isPrimary) return drop();
 			held = null;
 			axis = null;
@@ -167,7 +142,6 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 			};
 		};
 
-		/** How far the finger has gone along the axis it took, and off it; null before it took one. */
 		const carried = (event: PointerEvent): Carried | null => {
 			if (held === null || event.pointerId !== held.pointer) return null;
 			const x = event.clientX - held.x;
@@ -185,7 +159,6 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 			const now = carried(event);
 			if (now === null) return;
 			const { next, previous, follow } = targets();
-			/* The way to what is known opens a sheet, so the picture only leans that way. */
 			const comes = axis === 'x' ? now.along > 0 : now.along < 0 ? next : previous;
 			const gone = comes ? now.along : now.along * NOTHING_THERE;
 			if (axis === 'x') follow(gone, 0);
@@ -230,15 +203,10 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 
 export const STEP_TRAVEL = 24;
 
-/**
- * A file stepped to by a key arrives from its own side, at `fast`; reduced motion fades. One a
- * finger carried is already there (`Pages`).
- */
 export function stepArrival(within: Element | null, way: SwipeWay): Promise<void> {
 	const box = within?.querySelector(`[${STEPS_ATTRIBUTE}]`) ?? null;
 	if (box === null) return Promise.resolve();
 	const from = way === 'next' ? STEP_TRAVEL : -STEP_TRAVEL;
-	/* The ending style is removed: a leftover transform re-anchors fixed children. */
 	const settle = () => {
 		(box as HTMLElement).style.removeProperty('transform');
 		(box as HTMLElement).style.removeProperty('opacity');

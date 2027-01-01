@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The screens' routes: the guest's Take answers the offer with what was skipped and unticked, is
-refused where there is no offer to answer, the tunnels list says which can host a swap, and the
-face descriptions a swap brought wait on a person's page until they are added.
-
-Who may call them is the authz matrix's; here `require_admin` and the CSRF check are stood in for.
-"""
 
 from __future__ import annotations
 
@@ -30,15 +24,11 @@ pytestmark = pytest.mark.integration
 
 
 class _Access:
-    """Two people, one of them out of this viewer's sight."""
-
     async def visible_person(self, viewer: object, person_id: str) -> SimpleNamespace | None:
         return SimpleNamespace(name="Cassia Lynn") if person_id == "p-seen" else None
 
 
 class _Recognition:
-    """What the face feature holds under a name, spent by a claim, as `claim_for` spends it."""
-
     def __init__(self) -> None:
         self.held = {"Cassia Lynn": 3}
         self.claims: list[tuple[str, str]] = []
@@ -47,7 +37,6 @@ class _Recognition:
         return self.held.get(name, 0)
 
     async def held_packs(self, person_id: str, name: str) -> list[str]:
-        """Two swaps' packs (one with a device History knows) and a file's."""
         if not self.held.get(name):
             return []
         return ["swap S-MET p1", "swap S-GONE p1", "Shared S-OTHER p1"]
@@ -139,15 +128,6 @@ async def test_the_tunnels_say_whether_each_can_host(world: Any) -> None:
 
 
 def test_nothing_the_screens_read_can_carry_an_address() -> None:
-    """The session read and the tunnels list are what the swap screens draw, so neither may have a
-    field an address, a port or the secret could travel in. The token is the one place an address
-    is, sealed inside it, and it is only on the host's own read while nobody has joined (or again
-    while a tunnel has cut the session off, to be sent again).
-
-    The one server named is the tunnel's own, `endpoint`: the VPN provider's machine Sites and
-    Tunnels already shows beside every tunnel, drawn beside the chooser
-    so a swap's tunnel is chosen with its server in view. Never the hosting's public
-    address or port, which only the token carries."""
     carrying = {"address", "ip", "ipv4", "public_ipv4", "port", "external_port", "secret"}
     for model in (SwapSession, SwapTunnel):
         named = {part for field in model.model_fields for part in field.split("_")}
@@ -162,7 +142,6 @@ async def faces(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, _Recog
     await sessions.store.create("S-MET", role="guest", started_at=1, started_by="admin")
     await sessions.store.move("S-MET", "connected", peer_device="DEVICE-ONE")
     await sessions.store.remember_partner("DEVICE-ONE", "S-MET", 5)
-    # A file's pack whose name reads like a swap's is not one.
     await sessions.store.create("S-OTHER", role="guest", started_at=1, started_by="admin")
     await sessions.store.move("S-OTHER", "connected", peer_device="DEVICE-TWO")
     await sessions.store.name_partner("DEVICE-ONE", "Hollis Danforth")
@@ -182,13 +161,10 @@ async def faces(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, _Recog
 
 
 async def test_what_a_swap_brought_is_offered_and_only_the_press_adds_it(faces: Any) -> None:
-    """The read counts and writes nothing; the press adds, answers what it added and what is left,
-    and a second press adds nothing."""
     client, recognition = faces
 
     read = await client.get("/api/swap/people/p-seen/held-faces")
     assert read.status_code == 200, read.text
-    # The device a swap History knows, by the name given it here; the other is not guessed.
     assert read.json() == {
         "waiting": 3,
         "added": 0,
@@ -216,8 +192,6 @@ async def test_somebody_out_of_sight_is_not_there_to_offer_faces_for(faces: Any)
 async def test_a_met_device_is_named_by_the_admin_and_forgotten_with_its_swaps_kept(
     world: Any,
 ) -> None:
-    """Remembered once per session however often its people joined again; the name is the
-    admin's own text, cleaned; forgetting takes the row and leaves the session."""
     client, sessions = world
     await sessions.store.create("S1", role="host", started_at=1, started_by="admin")
     await sessions.store.move("S1", "connected", peer_device="DEVICE-ONE")

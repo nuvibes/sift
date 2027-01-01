@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The database's disk full: the write leaves nothing half done, the task waits the longest wait
-before its next try, and its row says the disk ran out of room."""
 
 from __future__ import annotations
 
@@ -12,7 +10,6 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import retrying
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 
-#: As the worker pool stores a failure it will try again (`worker_pool._settle_row`).
 STORED = "OperationalError: database or disk is full"
 
 

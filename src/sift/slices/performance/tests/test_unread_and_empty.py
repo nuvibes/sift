@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where there is nothing to read or what came back cannot be read: each measure says so plainly
-rather than guessing."""
 
 from __future__ import annotations
 
@@ -32,12 +30,8 @@ from sift.slices.performance.measure_models import Ask
 from sift.slices.performance.selftest_figures import StorageLevel
 from sift.slices.performance.tests.test_tuning import ROW, weight
 
-# --- choosing --------------------------------------------------------------------------------------
-
 
 def test_lean_falls_back_to_the_best_reading_when_every_candidate_is_beaten() -> None:
-    """Paired round by round, the smaller candidate doubles the larger in six rounds of ten, so it
-    beats it; its own middle is too far below to stand. The best reading is the answer."""
     rising = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
     larger = Figure(2, (*rising, 1000.0, 1000.0, 1000.0, 1000.0), taken=tuple(range(10)))
     smaller = Figure(
@@ -69,9 +63,6 @@ async def test_no_candidates_choose_nothing() -> None:
     assert (found.chosen, found.why) == (None, choosing.NONE_FIT)
 
 
-# --- the decoder ----------------------------------------------------------------------------------
-
-
 async def test_a_decoder_with_no_time_left_to_read_gives_nothing(
     tmp_path: Path, settings: Settings
 ) -> None:
@@ -97,9 +88,6 @@ async def test_a_decoder_with_no_time_left_to_read_gives_nothing(
     assert found is None
 
 
-# --- what was kept --------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -112,9 +100,6 @@ async def test_a_decoder_with_no_time_left_to_read_gives_nothing(
 )
 def test_a_carried_on_run_that_cannot_be_read_is_none(text: str) -> None:
     assert rates.pending_from_json(text) is None
-
-
-# --- the card's answers ---------------------------------------------------------------------------
 
 
 class _Answers:
@@ -148,9 +133,6 @@ def test_answers_of_another_count_or_shape_do_not_agree(card: list[np.ndarray]) 
     assert not tuning_answers.answers_agree(_Answers(card), on_cpu, ask)
 
 
-# --- the drive's counters -------------------------------------------------------------------------
-
-
 class _Kernel:
     def __init__(self, handle: int, answers: bool) -> None:
         self.handle, self.answers, self.closed = handle, answers, 0
@@ -180,9 +162,6 @@ def test_a_drive_that_will_not_open_or_answer_says_nothing(
     assert uncached.moved("C:\\") is None and silent.closed == 1
 
 
-# --- archived photos -------------------------------------------------------------------------------
-
-
 async def test_archived_photos_with_no_time_left_say_nothing(tmp_path: Path) -> None:
     async def run_level(files: list[object], *, at_once: int, **_: object) -> StorageLevel:
         return StorageLevel(at_once=at_once, seconds=1.0, bytes_read=1, seeks=len(files))
@@ -191,9 +170,6 @@ async def test_archived_photos_with_no_time_left_say_nothing(tmp_path: Path) -> 
     assert (
         await selftest_photos.archives_hold(photos, 4, run_level, Deadline("storage", 0.0)) is None
     )
-
-
-# --- a video's header ------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One press that downloads every model, and the GPU support where a card Sift can drive is here.
-
-Suggested once, on a new install, to the admin: the face, Smart Search and watermark models,
-each said with what it is for, and GPU support when the startup probe found a card that needs
-it. Every file is checked as each feature's own download checks it (`WeightStore.fetch`, the
-pinned digests of `accel`). It is a job, so it survives a reload and a restart, and a press after
-a failure fetches only what is still missing: a resumed file costs only its rest.
-
-Each feature is turned on once its files are in, by the admin who pressed, as if they had
-pressed its switch: a switch queues no pass over files already in the library, so nothing here
-does either.
-"""
 
 from __future__ import annotations
 
@@ -39,14 +27,11 @@ _PROGRESS_TICK = 0.5
 
 
 class Switches(Protocol):
-    """The settings the press reads and writes, as the admin who pressed."""
-
     async def get_app(self, key: str) -> Any: ...
     async def app_is_stored(self, key: str) -> bool: ...
     async def apply(self, viewer: Viewer, updates: dict[str, Any]) -> None: ...
 
 
-#: Who pressed, read again inside the job: the press acts as them.
 Viewers = Callable[[str], Awaitable[Viewer | None]]
 
 
@@ -55,23 +40,14 @@ class Gpu:
     """The GPU support the press would take, where a card needs it."""
 
     kind: str
-    """`nvidia` or `amd`, the device it serves."""
     card: str
     download_bytes: int
     pinned: bool
-    """Whether this version of Sift knows exactly what it would fetch; False means it is left out
-    and said so, never fetched unchecked."""
 
 
 def gpu_wanted(
     settings: Settings, hardware: HardwareReport, *, capable: bool | None = None
 ) -> Gpu | None:
-    """The GPU support this machine would use and does not have yet, or None.
-
-    Only a card the probe found: a chip built into the processor is never a reason to download
-    anything. Asking whether the runtime Sift carries already drives an NVIDIA card costs a model
-    process, so it is asked only where there is such a card, and waited for only by the download
-    itself: a screen hands in the answer it knows (`capable`)."""
     if hardware.cuda:
         if accel.installed(settings) or (accel.already_capable() if capable is None else capable):
             return None
@@ -82,23 +58,19 @@ def gpu_wanted(
 
 
 def nothing_installed(settings: Settings) -> bool:
-    """Whether no feature has a model here yet: the install the suggestion is for."""
     return not any(offer.any_installed(settings) for offer in offers())
 
 
 def still_to_download(offer: Offer, settings: Settings) -> int:
-    """What one feature's part still downloads: its files not yet here, as they travel."""
     return sum(one.archive_bytes or one.size_bytes for one in offer.missing(settings))
 
 
 def missing_bytes(settings: Settings, gpu: Gpu | None) -> int:
-    """What the press would still download: each feature's `still_to_download` and the GPU's."""
     models = sum(still_to_download(offer, settings) for offer in offers())
     return models + (gpu.download_bytes if gpu is not None and gpu.pinned else 0)
 
 
 def _in_order() -> list[Offer]:
-    """Smallest first, so the first feature is on as soon as it can be."""
     return sorted(offers(), key=lambda offer: offer.download_bytes)
 
 
@@ -110,7 +82,6 @@ async def fetch_all(
     switches: Switches,
     viewers: Viewers,
 ) -> None:
-    """Each feature's missing files, then its switch on; then the GPU support, proved."""
     viewer = await viewers(str(context.payload.get("by", "")))
     if viewer is None or not viewer.is_admin:
         log.info("performance.models.skipped", reason="no admin pressed it")
@@ -135,7 +106,6 @@ async def fetch_all(
             await ticker
     await context.set_progress(1.0)
     log.info("performance.models.finished")
-    # The new models timed on the GPU, in a short run of their own.
     from sift.slices.performance.benchmark import ask_for_tuning
 
     on_card = hardware.cuda or hardware.dml_device is not None
@@ -144,8 +114,6 @@ async def fetch_all(
 
 
 class _Tally:
-    """Bytes in across every piece, read by a ticker: a transfer's callback cannot wait."""
-
     def __init__(self, total: int) -> None:
         self.total = total
         self.done = 0
@@ -170,7 +138,6 @@ class _Tally:
             try:
                 await context.raise_if_canceled()
             except BaseException:
-                # A flag, not a teardown: a partial file stays whole for the next press.
                 self.stop = True
                 raise
 
@@ -178,10 +145,8 @@ class _Tally:
 async def _one_feature(
     offer: Offer, settings: Settings, switches: Switches, viewer: Viewer, tally: _Tally
 ) -> bool:
-    """One feature's files, then its switch; False when the press was stopped."""
     missing = offer.missing(settings)
     if missing:
-        # The set fetched is the set used: chosen only where nobody chose already.
         chosen = {
             key: value
             for key, value in offer.chooses.items()
@@ -205,7 +170,6 @@ async def _one_feature(
 async def _the_gpu(
     gpu: Gpu, settings: Settings, hardware: HardwareReport, tally: _Tally, context: JobContext
 ) -> None:
-    """The GPU support, then the proof that it runs a model; a GPU that fails leaves the CPU."""
     if not gpu.pinned:
         await context.set_note(GPU_NOT_YET)
         log.info("performance.models.gpu_left_out", kind=gpu.kind)
@@ -225,7 +189,6 @@ async def _the_gpu(
         log.warning("performance.models.gpu_unusable", detail=problem)
 
 
-#: Said where an AMD GPU is here and this version cannot fetch its support yet.
 GPU_NOT_YET = (
     "This version of Sift doesn't support your GPU, so Faces, Smart Search and"
     " Watermarks use the CPU."
@@ -246,8 +209,6 @@ def register_handlers(
 
 
 def available_now(settings: Settings) -> tuple[str, ...]:
-    """What the runtime offers, without starting a process: the kept answer where a model process
-    has given one, else what the installed builds say they carry."""
     from sift.kernel.ml.child import DEVICES
 
     known = DEVICES.known()
@@ -261,13 +222,10 @@ def available_now(settings: Settings) -> tuple[str, ...]:
     return tuple(found)
 
 
-#: The models a feature reads several of together on a card (`ml.gather`), and what it reads.
 _TOGETHER = {"picture reader": "pictures", "recognizer": "faces"}
 
 
 def runs_on(device: str, settings: Settings, hardware: HardwareReport, feature: str) -> str:
-    """What a feature's device setting settles on here, in a screen's words, with how many
-    pictures it reads together there: `GPU: <card>, 8 pictures together`."""
     from sift.kernel.ml.child import FELL_BACK
 
     if device == AUTO and feature in FELL_BACK:

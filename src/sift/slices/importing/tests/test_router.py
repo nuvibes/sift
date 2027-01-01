@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Importing screen's four endpoints.
-
-## What this file covers
-
-The slice's own logic is covered beside it; this is everything between a request and that logic,
-which is where a 404, a 400 and an admin check live.
-
-## Why the routes are called directly rather than through a client
-
-Both, and each for what only it can answer. The two below that go through a `TestClient` are about
-WIRING: that the dependency helpers reach the parts the application assembled, and that a guest is
-refused, and neither can be answered by calling a function whose arguments were handed in. The
-rest are about what the route DECIDES, and calling them directly is what lets a real policy, a real
-preferences store and a real probed file stand behind them without a scan having to run first.
-"""
 
 from __future__ import annotations
 
@@ -60,9 +45,6 @@ from sift.slices.importing.products import (
     Reading,
     count_lacking_kept,
 )
-
-# NOT `from sift.slices.importing import router`: the package's `__init__` binds that name to
-# the APIRouter OBJECT, so the import succeeds and every attribute read off it is missing.
 from sift.slices.importing.router import (
     _runs_that_made,
     _switch_label,
@@ -86,22 +68,10 @@ from sift.testing.fixtures import LibraryRoot
 
 pytestmark = pytest.mark.anyio
 
-#: Not a viewer any route reads. `require_admin` has already answered by the time these run, and
-#: every one of them takes the viewer only so that FastAPI declares the dependency, which is what
-#: the two `TestClient` tests at the foot of this file are for.
 NOBODY = cast(Viewer, None)
 
 
 class _Wall:
-    """The Files wall's count, as the sheet asks it, over a library where every file is visible.
-
-    The sheet counts a product's given-up files as the wall its line opens counts them
-    (`Repository.count_visible`). Whether that count keeps to the vault's rule is the vault gate's
-    question (`test_every_count_hides_what_the_vault_hides`), over the real application; this
-    stands in for the wall so these tests ask only what the sheet does with the answer, and it
-    writes down what it was asked, so a sheet that asked about the wrong set fails here.
-    """
-
     def __init__(self, content: ContentStore) -> None:
         self._content = content
         self.asked: list[AssetFilter] = []
@@ -117,12 +87,7 @@ def _wall(content: ContentStore) -> Repository:
     return cast(Repository, _Wall(content))
 
 
-#: The viewer a PRESS is made by. Starting a Build reads who pressed it: the run it queues names
-#: them (`jobs.requested_by`), so those calls take a real one rather than `NOBODY`.
 PRESSER = Viewer(id="acct-presser", role=Role.ADMIN)
-
-
-# --- what the routes decide ---------------------------------------------------------------------
 
 
 async def test_a_folder_is_listed_with_the_answers_it_gives_differently(
@@ -131,7 +96,6 @@ async def test_a_folder_is_listed_with_the_answers_it_gives_differently(
     library_store: LibraryStore,
     library_root: LibraryRoot,
 ) -> None:
-    """Every folder, and the keys a folder is allowed to answer."""
     prefs = RootPreferences(temp_db)
     await prefs.set(library_root.id, {"importing.generate": False})
     policy = policy_over(Preferences(), content_store, prefs)
@@ -146,8 +110,6 @@ async def test_a_folder_is_listed_with_the_answers_it_gives_differently(
 async def test_answering_for_a_folder_nobody_has_is_a_404(
     temp_db: Database, content_store: ContentStore, library_store: LibraryStore
 ) -> None:
-    """Refused before anything is stored. A row against a folder that is not there describes a
-    decision about nothing, and nothing would ever read it back."""
     prefs = RootPreferences(temp_db)
     policy = policy_over(Preferences(), content_store, prefs)
 
@@ -170,8 +132,6 @@ async def test_a_key_nothing_gates_is_refused_rather_than_stored(
     library_store: LibraryStore,
     library_root: LibraryRoot,
 ) -> None:
-    """The route's own words: an override no job reads is a row that looks like a decision and is
-    not one. Named in the refusal, so the answer says which key it would not take."""
     prefs = RootPreferences(temp_db)
     policy = policy_over(Preferences(), content_store, prefs)
 
@@ -187,7 +147,6 @@ async def test_a_key_nothing_gates_is_refused_rather_than_stored(
 
     assert refused.value.status_code == 400
     assert "importing.nonsense" in str(refused.value.detail)
-    # And nothing was written: a refused answer leaves the folder following the library.
     assert await prefs.for_root(library_root.id) == {}
 
 
@@ -197,8 +156,6 @@ async def test_answering_for_a_folder_stores_it_and_hands_it_back(
     library_store: LibraryStore,
     library_root: LibraryRoot,
 ) -> None:
-    """The happy path, and the answer comes back from the STORE rather than from the request,
-    which is what makes a null putting a key back to following the library visible."""
     prefs = RootPreferences(temp_db)
     policy = policy_over(Preferences(), content_store, prefs)
 
@@ -223,8 +180,6 @@ async def test_the_sheet_counts_each_product_and_ticks_what_the_switches_want(
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """Every number on the sheet is taken now and exact; the union is what the run is weighed by;
-    a machine that has never built has no price rather than a guess."""
     a, b, c = [
         await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abc"
     ]
@@ -244,8 +199,6 @@ async def test_the_sheet_counts_each_product_and_ticks_what_the_switches_want(
         ("pictures", True, 2),
         ("faces", False, 2),
     ]
-    # The union over the TICKED rows: faces is off, so b counts once and c, which only faces would
-    # touch, is not counted at all. A row that is off still says how many files it would touch.
     assert sheet.files == 2
     assert sheet.rows[0].seconds_per_file is None
     assert sheet.running is False
@@ -262,9 +215,6 @@ async def test_the_sheet_says_what_a_product_gave_up_on_and_can_be_told_to_forge
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """A file a product could not make is its own line on the row and out of the count: folded
-    in, it would be offered by every Build for ever. Trying again forgets the verdicts and nothing
-    more: the sheet re-reads with the files back among what is lacking."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     registry = registry_of(Made("pictures", {a, b}))
     await content_store.record_verdict(b, "pictures", code="no_frame", reason="No frame.")
@@ -281,7 +231,6 @@ async def test_the_sheet_says_what_a_product_gave_up_on_and_can_be_told_to_forge
     )
     assert [(row.files, row.cannot) for row in sheet.rows] == [(1, 1)]
     assert sheet.files == 1
-    # Counted as the wall the line's link opens counts it: the Files wall, `left_out:pictures`.
     assert wall.asked == [AssetFilter(where=Where("left_out", ("pictures",)))]
 
     forgotten = await retry_build(
@@ -351,8 +300,6 @@ async def test_the_sheet_says_the_worker_time_a_file_of_the_last_build_on_this_m
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """The per-file figure is WORKER time: 25 files in 460 seconds of worker time is 18.4 a file.
-    How long the work takes is Activity's figure, so the sheet carries no wait of its own."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     ledger = Ledger(temp_db, profile="abc", families_of={})
@@ -382,7 +329,6 @@ async def test_a_run_too_short_to_time_still_says_its_worker_time(
     library_root: LibraryRoot,
     job_queue: JobQueue,
 ) -> None:
-    """A run that began and ended inside one second still measured its worker time."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     ledger = Ledger(temp_db, profile="abc", families_of={})
@@ -405,8 +351,6 @@ async def test_a_run_too_short_to_time_still_says_its_worker_time(
 
 
 def test_the_pace_is_read_from_the_newest_runs_until_they_hold_enough_files() -> None:
-    """The pace as it is now, not the history: once the newest runs hold enough of this product's
-    files, the older ones are not read at all, however many there are."""
     from types import SimpleNamespace
 
     from sift.kernel.jobs.ledger import PACE_OVER_ITEMS
@@ -460,9 +404,6 @@ async def test_a_build_asked_for_quiet_hours_waits_for_them_and_pauses_with_them
     handlers: None,
     body: dict[str, object],
 ) -> None:
-    """Marked on the run itself, so every page and task it hands out waits for the range and stops
-    being handed out when it closes. `tonight` is the former spelling and means the same, until the
-    client sends `at`."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     started = await start_build(
@@ -485,16 +426,6 @@ async def test_a_family_with_nothing_lacking_starts_no_run_of_its_own(
     job_queue: JobQueue,
     handlers: None,
 ) -> None:
-    """One request, two families, and only one of them has anything to do.
-
-    The pane asks for Generate and Identify separately, so a request naming both gets both: each
-    weighed by its OWN files. A family with nothing lacking must start no run: a Generate run
-    queued over a library that needs no pictures walks the whole library to find nothing, and shows
-    up on the Activity screen as work somebody is waiting on.
-
-    The early return above this cannot cover it: that one fires when NOTHING at all is lacking, and
-    here something is.
-    """
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(
         Made("pictures", {a}),
@@ -514,7 +445,6 @@ async def test_a_family_with_nothing_lacking_starts_no_run_of_its_own(
     assert started.job_ids is not None and len(started.job_ids) == 1, (
         "a run was started for the family that had nothing to do"
     )
-    # And it is the GENERATE run, weighed by its own one file rather than by the request's total.
     job = await job_queue.get(started.job_ids[0])
     assert job is not None
     assert job.type == GENERATE
@@ -522,8 +452,6 @@ async def test_a_family_with_nothing_lacking_starts_no_run_of_its_own(
 
 
 async def _kept_for(registry: ProductRegistry, content: ContentStore, *groups: list[str]) -> None:
-    """The kept counts of these products built, as a library at rest has them: a press reads
-    them and counts nothing itself."""
     for keys in groups:
         await count_lacking_kept(registry, content, keys)
     await content._kept.settled()
@@ -549,8 +477,6 @@ async def test_nothing_missing_queues_nothing(
 async def test_a_press_before_the_count_is_kept_starts_the_run_that_says_nothing_was_missing(
     content_store: ContentStore, job_queue: JobQueue, context_for: Any, handlers: None
 ) -> None:
-    """The count is not kept yet, so the press does not wait on a walk of the library: it starts
-    the run, which weighs itself as it walks, and whose first page says nothing was missing."""
     registry = registry_of(Made("pictures", set()))
     started = await start_build(
         body=BuildRequest(products=["pictures"]),
@@ -587,8 +513,6 @@ async def test_a_product_nothing_knows_is_refused_rather_than_ignored(
 
 
 async def test_quiet_hours_that_began_today_next_open_tomorrow() -> None:
-    """A start hour already gone by today is tomorrow's: the moment a Build asked for "At quiet
-    hours" says it will start at is never in the past."""
     from datetime import datetime, timedelta
 
     async def midnight() -> str:
@@ -601,7 +525,6 @@ async def test_quiet_hours_that_began_today_next_open_tomorrow() -> None:
 
 
 async def test_the_registry_says_when_quiet_hours_next_open() -> None:
-    """Built without the composition root, it is the next time the start hour comes round."""
     from datetime import datetime
 
     async def eleven() -> str:
@@ -611,9 +534,6 @@ async def test_the_registry_says_when_quiet_hours_next_open() -> None:
     moment = datetime.fromtimestamp(opens)
     assert (moment.hour, moment.minute) == (23, 0)
     assert opens > int(datetime.now().timestamp())
-
-
-# --- the wiring, which only a real application can answer ---------------------------------------
 
 
 @pytest.fixture
@@ -641,24 +561,15 @@ def _sign_in(client: TestClient, role: str) -> None:
 
 
 def test_the_routes_reach_the_parts_the_application_assembled(client: TestClient) -> None:
-    """`_policy` and `_roots` read the composition root, and a handed-in argument cannot say
-    whether they found anything. A fresh install has no folders, which is the honest empty answer
-    rather than an error."""
     _sign_in(client, "admin")
 
     listed = client.get("/api/importing/folders")
     assert listed.status_code == 200, listed.text
     assert listed.json()["folders"] == []
     assert listed.json()["keys"], "the policy said nothing may be answered per folder"
-    # Every key comes with what it is called, and a key retired into a task's When is called by
-    # the task it became, not printed as the key, which is what a page reading labels off the
-    # registered rows would show, since several of these keys no longer have one.
     labels = listed.json()["labels"]
     assert sorted(labels) == sorted(listed.json()["keys"])
     assert not [key for key, label in labels.items() if label == key], labels
-    # A key retired into a task's When is called by what a FOLDER's answer does, declared where
-    # the key was retired: the task's title would promise a run over the folder, and a folder's
-    # answer only decides what happens as a file arrives.
     assert labels["importing.generate"] == "Generate as files are imported"
     helps = listed.json()["helps"]
     assert helps["music.fingerprint"].endswith("so Sift can identify its Song.")
@@ -676,8 +587,6 @@ def test_the_routes_reach_the_parts_the_application_assembled(client: TestClient
         "watermarks",
         "music",
     ], "the products the composition root registers, in the sheet's order"
-    # Every product the root registers has a family on the Activity screen, or a Build narrowed
-    # to it would count as its coordinator's work there.
     from sift.kernel.jobs.families import PRODUCT_FAMILIES
 
     assert {row["key"] for row in sheet.json()["rows"]} <= set(PRODUCT_FAMILIES)
@@ -685,8 +594,6 @@ def test_the_routes_reach_the_parts_the_application_assembled(client: TestClient
 
 
 def test_a_guest_is_refused_every_one_of_them(client: TestClient) -> None:
-    """Admin-only, and the SERVER is what says so: the screen is not offered to a guest, which is
-    a courtesy rather than a guarantee."""
     _sign_in(client, "guest")
 
     assert client.get("/api/importing/folders").status_code == 403
@@ -698,7 +605,6 @@ def test_a_guest_is_refused_every_one_of_them(client: TestClient) -> None:
 async def test_a_request_that_ticks_nothing_queues_nothing(
     content_store: ContentStore, job_queue: JobQueue, handlers: None
 ) -> None:
-    """Nothing ticked is answered without walking the library: there is no product to count."""
     started = await start_build(
         body=BuildRequest(products=[]),
         content=content_store,
@@ -718,9 +624,6 @@ async def test_try_again_forgets_what_a_product_gave_up_on_and_nothing_else(
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Try again` beside the failed files of a task: those files are offered to that product's
-    next run, Activity counts them and is told to read again, and a verdict another product left
-    stands."""
     told: list[object] = []
     monkeypatch.setattr(
         sys.modules["sift.slices.importing.router"],
@@ -778,12 +681,7 @@ async def test_forgetting_the_verdicts_of_a_product_nothing_knows_is_refused(
     assert "sandwiches" in str(refused.value.detail)
 
 
-# --- "Run now" on a file or a selection ---------------------------------------------------------
-
-
 class _Seeing:
-    """The access layer, as much of it as the press reads: which of these this viewer may open."""
-
     def __init__(self, *, hidden: set[str] | None = None) -> None:
         self.hidden = hidden or set()
 
@@ -792,8 +690,6 @@ class _Seeing:
 
 
 def _press_registry(*made: Made, cannot: str | None = None) -> ProductRegistry:
-    """Products as the composition root declares them for a press: the picture gated by the
-    hover-preview switch and made again on a press, faces the same, and a reading of the file."""
     from dataclasses import replace
 
     registry = registry_of()
@@ -823,7 +719,6 @@ _ALL_ON = {"importing.generate": True, "performance.generate_previews": True}
 
 @pytest.fixture
 def saying(content_store: ContentStore, temp_db: Database) -> Any:
-    """The real gate over the real folder answers, with the library's switches as given."""
 
     def policy(**values: bool) -> Any:
         return policy_over(Preferences(**values), content_store, RootPreferences(temp_db))
@@ -853,8 +748,6 @@ async def _press(
 
 
 class _EveryFileRead:
-    """A library where no read gave up: the presses that are not about one that did."""
-
     async def verdicted_among(self, _product: object, _ids: object) -> set[str]:
         return set()
 
@@ -862,8 +755,6 @@ class _EveryFileRead:
 async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_queues_nothing(
     job_queue: JobQueue, handlers: None, saying: Any, temp_db: Database, content_store: ContentStore
 ) -> None:
-    """Nobody will look at it, so the press never says somebody is: alone it answers with the
-    read's own sentence, among others it is counted as refused, and its read can still be pressed."""
     said = "This version of Sift doesn't support the CineForm format."
     a, b = new_id(), new_id()
     async with temp_db.write() as connection:
@@ -876,7 +767,6 @@ async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_qu
     await content_store.record_verdict(
         a, VerdictProduct.PROBE, code="format_not_processed", reason=said
     )
-    # A verdict left from an old read of a file since read: it is pressed like any other.
     await content_store.record_verdict(b, VerdictProduct.PROBE, code="unreadable", reason="old")
     registry = _press_registry(Made("faces", {a, b}, family=Family.IDENTIFY))
     press = partial(_press, registry, job_queue, policy=saying(**_ALL_ON), content=content_store)
@@ -900,8 +790,6 @@ async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_qu
 async def test_the_press_offers_every_per_file_pass_grouped_by_the_stage_that_owns_it(
     handlers: None,
 ) -> None:
-    """The list the menus draw: Scan's reading, then each family's products under the stage's own
-    press, in the words the Importing pane uses, read from the declarations, never listed here."""
     registry = _press_registry(
         Made("pictures", set()), Made("faces", set(), family=Family.IDENTIFY)
     )
@@ -928,8 +816,6 @@ async def test_the_press_offers_every_per_file_pass_grouped_by_the_stage_that_ow
 async def test_a_pass_that_does_not_run_for_one_file_is_refused(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """A whole-library pass (looking for near duplicates, say) is not a smaller thing for one
-    file, and a name nothing declared is the same answer."""
     with pytest.raises(HTTPException) as refused:
         await _press(
             _press_registry(Made("pictures", set())),
@@ -961,8 +847,6 @@ async def test_a_file_this_admin_may_not_open_is_the_404_a_made_up_one_gets(
 async def test_a_press_queues_one_task_per_file_ahead_and_named_for_the_presser(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """Again means again: the task carries the key the picture's maker reads, it runs ahead of the
-    library-wide work, it names who pressed, and the sentence is the pass's own words."""
     from sift.kernel.jobs import PRESSED_FILE_PRIORITY
 
     a, b = new_id(), new_id()
@@ -985,8 +869,6 @@ async def test_a_press_queues_one_task_per_file_ahead_and_named_for_the_presser(
 async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """Whoever started it (an arriving file's own job, a pass over the library, an earlier press),
-    it is answering exactly this right now. Alone, the press is refused with a sentence."""
     a, b = new_id(), new_id()
     await job_queue.enqueue("preview", {"asset_id": a})
     assert await job_queue.claim("a-worker") is not None, "a's own work is under way"
@@ -1005,10 +887,6 @@ async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
 async def test_a_press_pulls_the_files_own_waiting_work_forward(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """A press is now, even for work already in the queue. An arriving file's pictures held for
-    quiet hours are not left there ("already waiting for it") until the range opens: the press
-    collapses onto the waiting row instead, runs it now, ahead, named for the presser, and adds no
-    second row. Pressed twice, it is still one row."""
     from sift.kernel.jobs import PRESSED_FILE_PRIORITY
 
     a, b = new_id(), new_id()
@@ -1032,10 +910,6 @@ async def test_a_press_pulls_the_files_own_waiting_work_forward(
 async def test_a_landing_task_is_waiting_work_for_a_press_only_where_it_will_make_it(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """A file's landing task names no products and makes what the switches let start on arrival.
-    Judged by that one rule: where it will make the pictures it is this press's work, pulled
-    forward with no second row; where the task runs only when pressed it will make nothing, so the
-    press queues its own and the file is still worked once."""
     from sift.slices.importing.coming import ARRIVED
 
     a, b = new_id(), new_id()
@@ -1078,7 +952,6 @@ async def test_a_task_for_another_product_of_the_same_file_does_not_count_as_wai
 async def test_a_switch_that_says_no_leaves_the_file_out_and_is_named_when_it_refuses_all(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """Refused the way Importing refuses it, by the same rule: the press names the switch."""
     with pytest.raises(HTTPException) as refused:
         await _press(
             _press_registry(Made("pictures", set())),
@@ -1113,8 +986,6 @@ async def test_a_pass_that_cannot_run_here_is_refused_with_its_own_sentence(
 async def test_a_pass_that_only_fills_gaps_is_offered_only_where_the_file_lacks_it(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """A maker that skips a file which has what it makes is declared so, and the press says how
-    many already had it rather than reporting work it will not do."""
     a, b = new_id(), new_id()
     registry = _press_registry(Made("faces", {a}, family=Family.IDENTIFY))
 
@@ -1129,7 +1000,6 @@ async def test_a_pass_that_only_fills_gaps_is_offered_only_where_the_file_lacks_
 async def test_what_a_press_left_out_is_one_list_without_semicolons(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """Two reasons are joined the way a person lists them, never spliced with a semicolon."""
     a, b, c = new_id(), new_id(), new_id()
     await job_queue.enqueue(IDENTIFY_FILE, {"asset_id": c, "products": ["faces"]})
     assert await job_queue.claim("a-worker") is not None, "c's own work is under way"
@@ -1170,10 +1040,6 @@ def test_a_press_names_at_most_what_a_bulk_sheet_may() -> None:
 def test_run_now_offers_every_product_the_sheet_counts_and_reading_the_file_again(
     client: TestClient,
 ) -> None:
-    """THE REGISTRY GATE, against the application as assembled: every pass the press offers is
-    one the Build sheet already counts (whose maker is handed one file's task, `{"asset_id"}`, by
-    `jobs.build_file`) or a reading whose job type is a claimed handler reading one file. A pass
-    added to the sheet is offered by the same declaration; nothing lists them twice."""
     from sift.kernel.jobs import registered_handlers
 
     _sign_in(client, "admin")
@@ -1205,7 +1071,6 @@ def test_a_guest_is_refused_run_now(client: TestClient) -> None:
 
 
 def test_a_pass_name_is_taken_once_whether_by_a_product_or_a_reading() -> None:
-    """One press names one pass, so a product and a reading may not share a key, in either order."""
     registry = _press_registry(Made("pictures", set()))
     with pytest.raises(ValueError):
         registry.register_reading(
@@ -1219,12 +1084,7 @@ def test_a_pass_name_is_taken_once_whether_by_a_product_or_a_reading() -> None:
         registry.register(Made("details", set()).product())
 
 
-# --- A stage's every pass: "Identify all" --------------------------------------------------------
-
-
 def _identify_registry(lacking_faces: set[str], *, cannot: str | None = None) -> ProductRegistry:
-    """Three Identify passes as a press meets them: faces fills gaps (only `lacking_faces` want
-    it), marks is made again and gated by the hover-preview switch, and meaning may not run here."""
     from dataclasses import replace
 
     async def refusing() -> str | None:
@@ -1252,9 +1112,6 @@ def _identify_registry(lacking_faces: set[str], *, cannot: str | None = None) ->
 async def test_identify_all_runs_every_identify_pass_in_one_press_and_says_so(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """ONE REQUEST, EVERY PASS OF THE STAGE: the server expands `identify:all` into the passes it
-    draws under Identify now, each pressed exactly as a single pass is, and answers with one
-    sentence counting FILES: a file handed two passes is one file."""
     a, b = new_id(), new_id()
     registry = _identify_registry({a})
 
@@ -1275,9 +1132,6 @@ async def test_identify_all_runs_every_identify_pass_in_one_press_and_says_so(
 async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that_cannot_run(
     job_queue: JobQueue, handlers: None, saying: Any
 ) -> None:
-    """A pass refused by a switch, or unable to run on this machine, is left out and named as a
-    single pass's press names it (the rest still run) and only a press where no pass queued
-    anything is refused."""
     a = new_id()
     registry = _identify_registry({a}, cannot="The models are not there.")
     off = saying(**{**_ALL_ON, "performance.generate_previews": False})
@@ -1290,8 +1144,6 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
         ' Marks: "Generate hover previews" is turned off for the file.'
         " Meaning: The models are not there."
     )
-    # Under way now: a press has nothing to add to work already running (waiting work it would
-    # pull forward instead. See `test_a_press_pulls_the_files_own_waiting_work_forward`).
     assert await job_queue.claim("a-worker") is not None
 
     with pytest.raises(HTTPException) as refused:
@@ -1353,13 +1205,6 @@ _AGREE_VERDICT = (
 def test_every_product_names_the_same_files_lacking_by_its_term_and_by_its_page_check(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, switched_on: bool
 ) -> None:
-    """A Build meets only the files a product's `lack()` term names and then asks its
-    `lacking_among`: a file the second calls lacking and the first does not would never be met by
-    any press. Over every kind of file (lacking, made, made under an older recipe, given up on,
-    given up on only for now, away, not read yet, described, described and then read again),
-    both name one set, for every product the application registers: switched on or off as a
-    fresh library has it, and with faces, meaning and watermarks switched on and their models
-    standing in as ready."""
     from sift.kernel.content import RECIPE_VERSIONS, DerivativeKind
     from sift.kernel.wiring import CONTENT
     from sift.slices.importing.products import lacking_files_page, lacking_on_page
@@ -1380,7 +1225,6 @@ def test_every_product_names_the_same_files_lacking_by_its_term_and_by_its_page_
         await database.execute(_AGREE_ROOT, (root, "agree", "agree-root"))
         made: list[str] = []
         shapes = [
-            # kind, probed, duration, acodec, status, derivatives at, verdict
             ("image", 1, None, None, "present", None, None),
             ("video", 1, 5000, "aac", "present", None, None),
             ("gif", 1, 800, None, "present", None, None),
@@ -1409,8 +1253,6 @@ def test_every_product_names_the_same_files_lacking_by_its_term_and_by_its_page_
                     )
             for key in keys if verdict is not None else []:
                 await database.execute(_AGREE_VERDICT, (asset_id, key, int(verdict == "transient")))
-        # Meaning: described by this model since the file was read (made), described and then
-        # read again (owed again, as `describe_asset` decides), described by another model.
         for asset_id, revision, at_ms in (
             (made[0], _FAKE_MODEL, 2000),
             (made[3], _FAKE_MODEL, 500),
@@ -1455,9 +1297,6 @@ _AGREE_DESCRIBED = (
 
 
 def _switch_on_the_models(products: ProductRegistry, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Faces, meaning and watermarks on, their models standing in as installed and ready, at the
-    services' own questions (`enabled`, `readiness`, `embedder`, `ready`), so every term and page
-    check each product asks is its real one."""
     from types import SimpleNamespace
 
     def service(key: str) -> Any:
@@ -1493,9 +1332,6 @@ async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
     handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The press answers from the kept counts or starts the run that weighs itself: no statement
-    of its own reads `assets`, kept or not, and a count still being built behind it (held here for
-    good) does not hold the answer back."""
     import re
 
     import sift.kernel.db as db_module
@@ -1508,14 +1344,11 @@ async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
     judged = db_module._judged
 
     def recorded(stage: str, statement: Any, sql: str, params: Any = ()) -> Any:
-        # Every statement while the press runs, the writer's included (it runs them on its own
-        # task); not the kept count's build behind it (`backlog.*` tasks, `_build` held below).
         task = asyncio.current_task()
         if pressing[0] and not (task and task.get_name().startswith("backlog.")):
             seen.append(sql)
         return judged(stage, statement, sql, params)
 
-    # Reads are judged in `db`, writes in `db_judged`: both, so the press's write is seen too.
     monkeypatch.setattr(db_module, "_judged", recorded)
     monkeypatch.setattr(db_judged, "_judged", recorded)
     held = asyncio.Event()
@@ -1546,11 +1379,6 @@ async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
 def test_every_kept_term_reads_only_the_file_columns_whose_change_marks_the_file(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A kept count is moved by the marks a write leaves, and an update of `assets` marks the file
-    only when a column in `COUNTED_ASSET_COLUMNS` changes; a term reading any other is never kept
-    (`StoredCounts.totals`). Every term that reaches the kept counts, taken at their one door as
-    each registered product's Build, the faces backlog, the watermarks still to read and Smart
-    Search's still to describe ask them with everything switched on, reads only those."""
     from sift.kernel.access import Role
     from sift.kernel.content import backlog
     from sift.kernel.wiring import CONTENT

@@ -1,5 +1,3 @@
-/* A list on the pane's edges draws the line between two rows on those edges too: the item is
- * pulled out to the hover ground's extent, so the line is painted inset by the same amounts. */
 import { expect, it } from 'vitest';
 import { compile } from 'svelte/compiler';
 import source from './DataRows.svelte?raw';

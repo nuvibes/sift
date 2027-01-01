@@ -1,10 +1,3 @@
-/* A closing menu answers Escape until the library says the close is complete, and not after.
- *
- * Held against the rule the panels underneath read (`keystrokeIsUnanswered`), because that is the
- * whole contract: without it the file popout would close its History pane on an Escape aimed at an
- * Add-to menu that was still on screen but already closed as far as the library was concerned.
- */
-
 import { afterEach, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -27,7 +20,6 @@ function guard(): ClosingMenu {
 	return made!;
 }
 
-/** What a panel listening on the window would conclude about one keystroke. */
 function panelHears(key = 'Escape'): boolean {
 	const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
 	document.body.dispatchEvent(event);
@@ -48,7 +40,6 @@ it('answers Escape from the moment the menu closes until the close is complete',
 	menu.changed(false);
 	expect(menu.closing).toBe(true);
 	expect(panelHears()).toBe(false);
-	// Only Escape: a closing menu has no claim on any other key.
 	expect(panelHears('ArrowDown')).toBe(true);
 
 	menu.complete(false);

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Theming: look preferences kept per user so they follow a person; only the browser reads them."""
 
 from __future__ import annotations
 
@@ -7,42 +6,30 @@ import re
 
 from sift.kernel.settings_registry import ReadBy, SettingError, register_setting
 
-#: Fixed choices: a value no stylesheet matches would leave the page on the default silently.
 BASE_KEY = "appearance.theme_base"
 ACCENT_KEY = "appearance.theme_accent"
 
-#: The colour the seventh accent is derived from, `#rrggbb`. Its own key, so trying a named
-#: accent does not forget it and `ACCENT_KEY` keeps its `choices`.
 ACCENT_HEX_KEY = "appearance.theme_accent_hex"
 
-#: Kept colours in their order; wearing one copies it into `ACCENT_HEX_KEY`.
 ACCENT_SWATCHES_KEY = "appearance.theme_accent_swatches"
 
-#: Ten under the six still reads as a row of choices, not a palette to search.
 MAX_SWATCHES = 10
 
-#: Two keys, each naming a face of its own role, so one display face can pair with two text
-#: faces without appearing twice in its menu.
 FACE_DISPLAY_KEY = "appearance.theme_face_display"
 FACE_BODY_KEY = "appearance.theme_face_body"
 
-#: Read only by the browser, which writes every time through `lib/shell/when.ts`.
 CLOCK_KEY = "appearance.clock"
 
 CLOCKS: tuple[str, ...] = ("12", "24")
 
-#: Darkest first: true black, the old near-black, then one neutral grey at two lightnesses.
 BASES: tuple[str, ...] = ("obsidian", "midnight", "graphite", "chrome")
 
-#: In picker order: one lightness, hues spaced evenly from the brand blue.
 NAMED_ACCENTS: tuple[str, ...] = ("blue", "magenta", "red", "gold", "green", "cyan")
 
-#: Derived by the browser from `ACCENT_HEX_KEY` into the same five roles.
 CUSTOM_ACCENT = "custom"
 
 ACCENTS: tuple[str, ...] = (*NAMED_ACCENTS, CUSTOM_ACCENT)
 
-#: Each face is checked for tabular figures by the client's gate before it is offered here.
 DISPLAY_FACES: tuple[str, ...] = (
     "archivo",
     "space-grotesk",
@@ -58,7 +45,6 @@ DISPLAY_FACE_LABELS: tuple[str, ...] = (
     "JetBrains Mono",
 )
 
-#: DM Sans has no tabular figures; the stylesheet draws its numerals in the Main font.
 BODY_FACES: tuple[str, ...] = (
     "instrument-sans",
     "inter",
@@ -78,7 +64,6 @@ BODY_FACE_LABELS: tuple[str, ...] = (
 
 
 def _colour(value: object) -> str:
-    """A colour checked for shape only, lower-cased; legibility is the browser's derivation."""
     if not isinstance(value, str):
         raise SettingError("expected a color, written as a hash and six digits")
     text = value.strip()
@@ -88,7 +73,6 @@ def _colour(value: object) -> str:
 
 
 def _swatches(value: object) -> list[str]:
-    """The kept colours, each through `_colour`; a duplicate is refused rather than folded."""
     if not isinstance(value, list):
         raise SettingError("expected a list of colors")
     if len(value) > MAX_SWATCHES:
@@ -99,7 +83,6 @@ def _swatches(value: object) -> list[str]:
     return kept
 
 
-#: Six digits only: the browser's picker writes six, and one spelling reads back.
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
 register_setting(
@@ -116,7 +99,6 @@ register_setting(
         " and Chrome are neutral grays, and Chrome is lighter."
     ),
     help="Choose Sift's background color.",
-    # Not asked at first run: nothing lasting is lost by never being asked.
 )
 
 register_setting(
@@ -139,7 +121,6 @@ register_setting(
     key=ACCENT_HEX_KEY,
     read_by=ReadBy.CLIENT,
     scope="user",
-    # The default accent's blue as `app.css` gives it, the one place allowed to name a colour.
     default="#2563eb",
     validator=_colour,
     section="Appearance",
@@ -152,7 +133,6 @@ register_setting(
     key=ACCENT_SWATCHES_KEY,
     read_by=ReadBy.CLIENT,
     scope="user",
-    # The settings schema moves an older custom colour in as the first kept one.
     default=[],
     validator=_swatches,
     section="Appearance",
@@ -195,7 +175,6 @@ register_setting(
     choices=CLOCKS,
     choice_labels=("12-hour", "24-hour"),
     section="Appearance",
-    # "Clock" under the pane's "Time" heading, so the row does not repeat the heading's word.
     label="Clock",
     help="Choose how Sift shows the time.",
 )

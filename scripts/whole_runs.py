@@ -23,16 +23,13 @@ import sys
 from collections.abc import Callable
 
 SUITE = "suite.yml"
-#: What a whole run leaves when it ends: this and the tree's id.
 RECORD = "whole-run-"
-#: How a run is started by somebody who may write here. A pull request is not among them.
 STARTED_HERE = ("push", "schedule", "workflow_dispatch")
 
 Ask = Callable[[str], dict[str, object] | None]
 
 
 def ask_github(path: str) -> dict[str, object] | None:
-    """One API read, or None when GitHub did not answer with an object."""
     done = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=False)
     if done.returncode != 0:
         return None
@@ -62,7 +59,6 @@ def _tree_of(run: dict[str, object]) -> object:
 
 
 def _of_the_suite(run: dict[str, object]) -> bool:
-    """Whether it is a run of the suite started by somebody who may write here."""
     return (
         run.get("event") in STARTED_HERE
         and str(run.get("path")).partition("@")[0] == f".github/workflows/{SUITE}"
@@ -74,14 +70,10 @@ def _green(run: dict[str, object]) -> bool:
 
 
 def _began(run: dict[str, object]) -> str:
-    """When it started, as GitHub writes it: one form, so the text sorts as the time does."""
     return str(run.get("run_started_at") or run.get("created_at") or "")
 
 
 def passed(repository: str, tree: str, ask: Ask = ask_github) -> str | None:
-    """The address of the newest whole run that ended on this tree, if it passed, or None.
-
-    A later red one stands against an earlier green one. One still going has left no record."""
     ended = []
     for record in _listed(ask(records_path(repository, tree)), "artifacts"):
         by = record.get("workflow_run")
@@ -97,14 +89,10 @@ def passed(repository: str, tree: str, ask: Ask = ask_github) -> str | None:
 
 
 def against(repository: str, tree: str, ask: Ask = ask_github) -> str | None:
-    """What stands against a release of this tree, in one sentence, or None when it passed.
-
-    The tree and not the commit: a commit that changes no file was tested by the run before it."""
     return None if passed(repository, tree, ask) is not None else not_passed(tree)
 
 
 def not_passed(tree: str) -> str:
-    """The refusal. An answer of "not found" reads as no record, so the login is named too."""
     return (
         f"the newest whole run of {SUITE} on the tree {tree[:12]} has not passed, or there is "
         "none, or this login cannot see the repository's runs. One still running says nothing "
@@ -113,7 +101,6 @@ def not_passed(tree: str) -> str:
 
 
 def last(repository: str, ask: Ask = ask_github) -> str | None:
-    """The commit of the newest whole run that passed on main, or None."""
     runs = f"repos/{repository}/actions/workflows/{SUITE}/runs"
     for run in _listed(ask(f"{runs}?branch=main&status=success&per_page=50"), "workflow_runs"):
         name = f"{RECORD}{_tree_of(run)}"
@@ -126,7 +113,6 @@ def last(repository: str, ask: Ask = ask_github) -> str | None:
 
 
 def pushes(repository: str, ask: Ask = ask_github) -> list[str]:
-    """The commits of the newest hundred pushes to main that started the suite, oldest first."""
     runs = f"repos/{repository}/actions/workflows/{SUITE}/runs"
     found = _listed(ask(f"{runs}?branch=main&event=push&per_page=100"), "workflow_runs")
     return [str(run.get("head_sha")) for run in reversed(found)]

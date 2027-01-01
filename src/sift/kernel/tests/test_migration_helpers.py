@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a schema step asks of the library it finds, and the one edit it may make in place."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ _PARENT_AND_CHILD = (
 
 
 async def test_a_check_is_widened_without_a_row_moving(temp_db: Database) -> None:
-    """The table is a parent of itself and of another, so a rebuild would take rows with it."""
     async with temp_db.write() as connection:
         for statement in _PARENT_AND_CHILD:
             await connection.execute(statement)
@@ -61,7 +59,6 @@ async def test_a_check_is_widened_without_a_row_moving(temp_db: Database) -> Non
 async def test_a_definition_it_does_not_recognise_is_refused_and_left_alone(
     temp_db: Database,
 ) -> None:
-    """The fragment has to be there exactly once, or nothing is changed."""
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, state TEXT)")
         with pytest.raises(MigrationError, match="not the shape"):
@@ -87,9 +84,6 @@ async def test_a_column_is_asked_for_by_name_and_an_absent_table_has_none(
         assert not await column_exists(connection, "nowhere", "state")
 
 
-#: A table another table's trigger names in its body, which is what makes the rebuild fail by
-#: default: between the drop and the rename the name does not exist, and a rename reparses every
-#: trigger in the schema.
 _NAMED_BY_A_TRIGGER = (
     "CREATE TABLE grants (id TEXT PRIMARY KEY, kind TEXT CHECK(kind IN ('a')))",
     "CREATE TABLE folders (id TEXT PRIMARY KEY)",
@@ -128,8 +122,6 @@ async def test_a_table_another_trigger_names_is_rebuilt_and_the_trigger_still_re
 
 
 async def test_a_rebuild_that_fails_puts_the_rename_rule_back(temp_db: Database) -> None:
-    """Every step runs on the one writer connection, so a flag left on would change every later
-    rename's meaning."""
     with pytest.raises(Exception, match="no such table"):
         async with temp_db.write() as connection:
             await rebuild_in_place(connection, ("DROP TABLE nowhere",))
@@ -159,7 +151,6 @@ async def test_a_table_taken_back_or_made_by_another_connection_is_known(
     await temp_db.execute("CREATE TABLE held (id TEXT PRIMARY KEY)")
     with pytest.raises(RuntimeError, match="taken back"):
         async with temp_db.write() as connection:
-            # A row first: the driver opens a transaction for a row and not for a table.
             await connection.execute("INSERT INTO held (id) VALUES ('one')")
             await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
             assert await table_exists(connection, "jobs")
@@ -214,7 +205,6 @@ async def test_asking_for_a_table_costs_the_same_in_a_schema_of_any_size(
 
 
 async def test_no_view_is_asked_for_as_a_table(access: Repository, temp_db: Database) -> None:
-    """The one kind of name `table_exists` would answer wrongly for."""
     views = {
         str(row["name"])
         for row in await temp_db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'view'")

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rows a Stash library imported say so, and never read as a stash-box's.
-
-The shared lookups make every row under the stash-box word. A Stash library is not a stash-box, so
-its rows are named with their own word: as they are made (`catalog.mark_made_via`) and, for a
-library that already holds them, by the catalog step that brings it across.
-"""
 
 from __future__ import annotations
 
@@ -45,9 +39,7 @@ async def test_a_row_the_lookups_just_made_is_named_as_the_stash_library_s(
     assert brought is not None and typed is not None
 
     assert await mark_made_via(temp_db, "person", brought, VIA_STASH_LIBRARY)
-    # Only a row still reading what the lookups wrote moves: one somebody made keeps its maker.
     assert not await mark_made_via(temp_db, "person", typed, VIA_STASH_LIBRARY)
-    # A word that is no pass of Sift's is refused rather than written.
     assert not await mark_made_via(temp_db, "person", brought, "nonsense")
 
     assert await _made(temp_db, "people", brought) == ("sift", VIA_STASH_LIBRARY)
@@ -57,7 +49,6 @@ async def test_a_row_the_lookups_just_made_is_named_as_the_stash_library_s(
 async def test_the_step_names_a_stash_library_s_rows_and_leaves_a_box_s_site_alone(
     temp_db: Database, access: object
 ) -> None:
-    """A Site a box's username brought keeps the box's word; one a Stash library made does not."""
     async with temp_db.write() as connection:
         person = await create_person_on(connection, "Wren Halloway", made=by_sift(VIA_STASH))
     assert person is not None
@@ -67,8 +58,6 @@ async def test_the_step_names_a_stash_library_s_rows_and_leaves_a_box_s_site_alo
     )
 
     async with temp_db.write() as connection:
-        # The library as it stood before this step: 72, not "the version before the newest", which
-        # would stop naming this step the moment another was added after it.
         await schema.initialize_catalog(connection, 72)
 
     assert await _made(temp_db, "people", person) == ("sift", VIA_STASH_LIBRARY)

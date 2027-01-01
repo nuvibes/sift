@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing a facial fingerprints file over HTTP: only what it brought goes, its History line puts
-it back, and the pictures an Undo needs are left alone in between."""
 
 from __future__ import annotations
 
@@ -59,8 +57,6 @@ def _faces_root(client: TestClient) -> Path:
 
 
 def _held(client: TestClient) -> None:
-    """Studio Faces brought Wren two faces and holds Cass waiting; Second Faces gave Wren one of
-    the same pictures; Wren confirmed a third here; a swap and the folders' row stand apart."""
     root = _faces_root(client)
     for picture in ("references/r1/r1.jpg", "packs/f1/f1.jpg"):
         (root / picture).parent.mkdir(parents=True, exist_ok=True)
@@ -80,18 +76,12 @@ def _held(client: TestClient) -> None:
             (_FACE, ("f1", "e1", "packs/f1/f1.jpg", "a")),
             *((_FACE, (f"f{digest}", "e2", None, digest)) for digest in ("d1", "d2", "d3", "d4")),
             (_FACE, ("f9", "e9", None, "d2")),
-            # Brought by Studio Faces alone: goes.
             (_REFERENCE, ("r1", "p1", "references/r1/r1.jpg", "d1", "pack", None, None)),
-            # Second Faces gave Wren the same picture: stays.
             (_REFERENCE, ("r2", "p1", None, "d2", "pack", None, None)),
-            # Confirmed on a face here as well: stays.
             (_REFERENCE, ("r3", "p1", None, "d3", "pack", None, "t1")),
-            # Written with the file's id: goes, unless a confirmation holds it too.
             (_REFERENCE, ("r4", "p2", None, "x1", "pack", "pk", None)),
             (_REFERENCE, ("r5", "p2", None, "x2", "pack", "pk", "t2")),
-            # Ilse's own, of a picture Studio Faces also holds for Wren: never its business.
             (_REFERENCE, ("r6", "p2", None, "d1", "confirmed", None, None)),
-            # Wren's own, added here, of a picture Studio Faces also holds for her: stays.
             (_REFERENCE, ("r7", "p1", None, "d4", "added", None, None)),
         ],
     )
@@ -102,7 +92,6 @@ def _references(client: TestClient) -> list[tuple[object, ...]]:
 
 
 def test_the_list_holds_each_file_with_what_removing_it_takes_out(client: TestClient) -> None:
-    """Never a swap's or the folders' standing row: those are not a file anybody imported."""
     sign_in(client, "admin")
     _held(client)
 
@@ -135,11 +124,9 @@ def test_removing_a_file_takes_out_only_what_it_brought(client: TestClient) -> N
         ("pk2",),
         ("sw",),
     ]
-    # Kept for the Undo, on disk.
     root = _faces_root(client)
     assert (root / "references/r1/r1.jpg").is_file()
     assert (root / "packs/f1/f1.jpg").is_file()
-    # Gone already, and never a swap's or the folders' row.
     for gone in ("pk", "sw", "fo"):
         assert client.delete(f"/api/faces/packs/{gone}").status_code == 404
 
@@ -240,7 +227,6 @@ def test_a_removal_that_took_nothing_else_says_only_that_the_file_went() -> None
     assert _worded({"file": "Studio Faces", "faces": 0, "waiting": 0}) == Worded(
         said=(DOER, " removed the facial fingerprints file Studio Faces")
     )
-    # Without its counts there is nothing to word it from.
     assert _worded({"file": "Studio Faces", "faces": 2}) is None
 
 

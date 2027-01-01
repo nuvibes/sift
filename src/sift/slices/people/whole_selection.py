@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put on people or Sites or taken off them: what the task does with
-each page.
-
-A person or a Site taken off leaves one line in History, whose Undo puts every file back, however
-many pages it took.
-"""
 
 from __future__ import annotations
 
@@ -47,7 +41,6 @@ def _site_words(asked: Mapping[str, Any], *, done: bool) -> Words:
 async def _off_sites_of(
     press: Press, named: Mapping[str, str], off_sites: OffSites, access: Repository
 ) -> list[str]:
-    """A page of the files off each Site, on the receipt its pages share; the files that came off."""
     unnamed = (await access.actionable_of(press.viewer, press.files)).hidden
     receipts = press.carried.setdefault("receipts", {})
     off: dict[str, None] = {}
@@ -75,7 +68,6 @@ def register_actions(
     access: Repository,
     reindexer: ReindexSeam,
 ) -> None:
-    """Declare what may be done to a whole selection here. Called once, at start."""
 
     async def people(press: Press) -> Sequence[str]:
         named = {

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""History names the fields a stash-box filled in, never one it only offered."""
 
 from __future__ import annotations
 
@@ -22,8 +21,6 @@ pytestmark = pytest.mark.anyio
 
 
 class _WritesOne(_Enricher):
-    """A writer with nothing behind it for `height`."""
-
     async def apply(self, decided: Plan, *, creating: object = False) -> tuple[str, ...]:
         written = await super().apply(decided, creating=creating)
         return tuple(key for key in written if key != "height")

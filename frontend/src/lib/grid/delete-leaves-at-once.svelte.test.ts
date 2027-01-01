@@ -1,11 +1,3 @@
-/*
- * A large delete takes its files off the wall at the press, in one update, and they stay off.
- *
- * The task deletes a page of files at a time and rings the library bell after each, and the wall
- * reads its page again on that bell. The server still lists the files not reached yet, so a re-read
- * that took its answer whole would put them back and they would leave again a page at a time.
- */
-
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -21,10 +13,8 @@ vi.mock('$lib/api/client', () => ({
 }));
 
 const mocked = vi.mocked(api);
-/** More than a page of the wall, so the re-reads reach files it had not drawn. */
 const SELECTED = 300;
 
-/** The library as the server holds it: one file goes per tick of the task. */
 function library(ids: string[]) {
 	const left = [...ids];
 	mocked.get.mockImplementation((async (
@@ -58,7 +48,6 @@ function library(ids: string[]) {
 }
 
 beforeEach(() => {
-	// The press is timed on the real clock; only the follower's waits are faked.
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	vi.clearAllMocks();
 });
@@ -99,7 +88,6 @@ it('takes every selected tile off at the press in one update, and a re-read leav
 	expect(updates).toBe(1);
 	expect(perFile).not.toHaveBeenCalled();
 
-	// The bell after each page of the task: the wall reads its page again, and stays empty.
 	let emptyAt = 0;
 	for (let tick = 1; tick <= SELECTED; tick += 1) {
 		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
@@ -171,13 +159,11 @@ it('is not called empty while a delete took its rows off and more files are coun
 	await grid.loadAt({}, { at: 0 });
 	expect(grid.nothingToDraw).toBe(false);
 
-	// The press: the selection is held as leaving and its rows come off the wall.
 	filesLeaving.hold(shown);
 	grid.forgetMany(shown);
 	expect([grid.items.length, grid.total]).toEqual([0, 7]);
 	expect(grid.nothingToDraw, 'seven files are still counted').toBe(false);
 
-	// The delete ended and the wall read again: an answer of nothing is empty.
 	filesLeaving.release(shown);
 	mocked.get.mockImplementation((async () => ({
 		items: [],

@@ -1,11 +1,3 @@
-/* A Get to know Sift step, pressed.
- *
- * The steps are drawn inside the Settings panel on Get to know Sift. A step whose place is in
- * Settings (Add your library is `/settings/library`) followed as a page load would change only
- * the route's parameters there, so the panel would fade out and leave the screen empty. It opens
- * the panel at that section instead; a step anywhere else stays an ordinary link.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import PathSteps from './PathSteps.svelte';

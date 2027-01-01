@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A default cover is a picture, never a GIF or a video; a thing with no picture wears its letter,
-and catalog step 93 gives back every default cover the rule had put on a GIF or a video."""
 
 from __future__ import annotations
 
@@ -44,7 +42,6 @@ async def _cover(database: Database, person_id: str) -> str | None:
 async def test_the_first_picture_is_the_cover_and_a_gif_or_a_video_never_is(
     temp_db: Database, world: World
 ) -> None:
-    """The world's files are videos: `loose` turned into a GIF, `twin` into a picture."""
     await _kind(temp_db, world.loose, "gif")
     await _kind(temp_db, world.twin, "image")
     person, letter = await _person(temp_db), await _person(temp_db)
@@ -78,8 +75,6 @@ async def test_a_file_read_again_as_another_kind_moves_the_rules_pick(
 async def test_step_93_gives_back_a_default_on_a_gif_or_a_video_and_never_a_chosen_one(
     temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A library at catalog 92 whose rule picked videos and GIFs: each such default goes to the
-    first picture filed there, or the letter; a cover somebody chose stays on its video."""
     async with temp_db.write() as connection:
         for statement in default_covers.drop_triggers():
             await connection.execute(statement)

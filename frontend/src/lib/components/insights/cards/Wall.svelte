@@ -1,16 +1,10 @@
 <script lang="ts" module>
 	import type { components } from '$lib/api/schema';
 
-	/** A Saved Layout's grid, as the card carries it. */
 	export type WallShape = components['schemas']['ShapeBody'];
 </script>
 
 <script lang="ts">
-	/*
-	 * The most-used Saved Layout in miniature: its own grid, each cell a file it showed, the most
-	 * played first. A cell with no file to show (one the reader may not be told of) stays the
-	 * wall's dark ground.
-	 */
 	import { Avatar } from '$lib/components/common';
 
 	type NamedRow = components['schemas']['NamedRow'];
@@ -37,7 +31,6 @@
 </div>
 
 <style>
-	/* The screen a wall fills, 16:9, its cells a hairline apart on the dark of Theater. */
 	.wall {
 		display: grid;
 		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

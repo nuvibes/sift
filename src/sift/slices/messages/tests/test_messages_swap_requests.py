@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's request for a swap in the message center: every admin is told while it waits, with
-Approve and Decline on the row, and the guest who asked is told the answer; nobody else is told
-anything, and the admins' message goes once the request stops waiting or its guest is turned off.
-"""
 
 from __future__ import annotations
 
@@ -10,7 +6,7 @@ import time
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import messages
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access.sentences_pieces import said, text_of, thing
@@ -111,7 +107,6 @@ async def test_admins_are_told_while_it_waits_and_the_guest_of_the_answer(
     assert await _words(temp_db, actors.admin) == [], "answered by one admin, gone for every one"
     assert await _words(temp_db, actors.guest) == ["Your request for a Swap was declined"]
 
-    # A request that has run out, or whose guest is turned off, waits for nobody.
     late = await _request(temp_db, actors.guest)
     async with temp_db.write() as connection:
         await messages.post_to_admins(connection, Kind.SWAP_ASKED, Thing("swap_request", late))

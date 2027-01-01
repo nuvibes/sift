@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""App History counts its lines from the closings' index alone, never from each line's row."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ _COUNTED = "SCAN t USING COVERING INDEX ix_workbench_closings"
 
 
 async def _plan(db: Database) -> list[str]:
-    # On the writer: EXPLAIN on a pooled reader keeps the schema that reader last loaded.
     async with db.write() as connection:
         cursor = await connection.execute(
             "EXPLAIN QUERY PLAN " + _ADMIN_PAGE,  # nosemgrep: sift-no-string-built-sql
@@ -49,7 +47,6 @@ async def test_a_history_from_version_twenty_three_gains_the_index(temp_db: Data
             "CREATE INDEX ix_workbench_closings"
             " ON workbench_decisions(decided_at DESC, id DESC) WHERE closes = 1"
         )
-        # A long record's measures, taken under the older index: the planner has none of the new.
         await connection.execute("ANALYZE")
         await connection.execute("DELETE FROM sqlite_stat1 WHERE tbl = 'workbench_decisions'")
         await connection.executemany(

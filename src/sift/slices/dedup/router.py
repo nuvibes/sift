@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The maintenance endpoints, all admin-only: they describe the whole library, so a guest is
-simply refused."""
 
 from __future__ import annotations
 
@@ -60,9 +58,7 @@ router = APIRouter(tags=["dedup"])
 
 _PAGE = 100
 
-#: Each row draws a still and its paths, so a page is what a screen shows.
 RECLAIM_PAGE = 24
-#: The shared ceiling: the panel sizes its page from the screen.
 MAX_RECLAIM = MAX_PAGE_SIZE
 
 
@@ -71,7 +67,6 @@ def _service(request: Request) -> DedupService:
 
 
 def _refusal(error: DedupError) -> HTTPException:
-    """Each refusal with its own status (404, 403 or 409) and its own sentence."""
     if isinstance(error, NotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
     if isinstance(error, NotAllowed):
@@ -79,14 +74,12 @@ def _refusal(error: DedupError) -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, str(error))
 
 
-#: Up to eight stills each; also the unit a confirm acts on.
 GROUP_PAGE = 24
 
 
 async def _facts_of(
     request: Request, admin: Viewer, groups: Sequence[Group]
 ) -> dict[str, FileView]:
-    """What the screen prints about these files, in four reads; hidden files are left out."""
     access = wiring.access(request)
     wanted = sorted({one for group in groups for one in group.ids})
     if not wanted:
@@ -109,7 +102,6 @@ async def _facts_of(
             id=asset_id,
             media_type=asset.media_type,
             concealed=shut,
-            # Nothing about a file in a locked Hidden is printed: not its name and not where it sits.
             original_filename=None if shut else names.get(("asset", asset_id)),
             where=None if shut else where,
             copies=1 if shut or place is None else place.copies,
@@ -125,7 +117,6 @@ async def _facts_of(
 
 
 async def _awaiting_one(request: Request, admin: Viewer) -> FileNamed | None:
-    """The one video still to be fingerprinted, by a name this admin may read."""
     one = await _service(request).awaiting_one()
     if one is None:
         return None
@@ -134,7 +125,6 @@ async def _awaiting_one(request: Request, admin: Viewer) -> FileNamed | None:
 
 
 def _group_view(group: Group, facts: dict[str, FileView]) -> GroupView:
-    """One group as the screen reads it, with no keeper where a file is hidden from this session."""
     hidden = any(facts[one].concealed for one in group.ids if one in facts)
     return GroupView(
         files=[facts[one] for one in group.ids if one in facts],
@@ -167,7 +157,6 @@ async def list_groups(
 
     window = wanted[offset : offset + limit]
     facts = await _facts_of(request, admin, window)
-    # A group with a file this user may not have is left off this page, and counted.
     shown = [one for one in window if all(id_ in facts for id_ in one.ids)]
 
     matching, waiting = await service.pending_counts(dials)
@@ -196,7 +185,6 @@ async def list_groups(
 
 
 def group_key(group: Group) -> str:
-    """The one name a group has: its method and its smallest file (the client's `keyOf`)."""
     return f"{group.method}:{group.ids[0]}"
 
 
@@ -229,7 +217,6 @@ async def missing_from_group(
 async def _group_at(
     request: Request, admin: Viewer, settings: SettingsSeam, method: str, first: str
 ) -> tuple[Group, dict[str, FileView]]:
-    """The group at this address with its files' facts, or a 404."""
     service = _service(request)
     dials = await read_dials(settings)
     for group in await service.groups(dials):
@@ -249,7 +236,6 @@ async def _group_at(
 
 
 def _declared_levels() -> list[ChoiceView]:
-    """The closeness dial's choices from their registry, or none if the setting is missing."""
     declared = get_registered(LEVEL_KEY)
     if declared is None or declared.choices is None or declared.choice_labels is None:
         return []
@@ -275,7 +261,6 @@ async def _acting_on(
     dials: Dials,
     asked: GroupSettleRequest,
 ) -> tuple[list[tuple[Group, str | None]], int]:
-    """Accept only groups the server computed at these dials with no hidden file; count the rest."""
     every = await _service(request).groups(dials)
     by_ids = {group.ids: group for group in every}
     matched: list[tuple[Group, str | None]] = []
@@ -283,7 +268,6 @@ async def _acting_on(
         group = by_ids.get(tuple(sorted(set(choice.ids))))
         if group is None or group.too_big:
             continue
-        # The keeper as asked for, never inferred: a stray id is refused rather than deleting files.
         matched.append((group, choice.keep))
     if not matched:
         return [], len(asked.groups)
@@ -316,7 +300,6 @@ async def confirm_groups(
     settled = removed = copies = refused = 0
     stayed: dict[str, None] = {}
     absent: dict[str, None] = {}
-    # A group with no keeper in it is left: acting would delete every file.
     asked = [(group, keep) for group, keep in acting if keep is not None and keep in group.ids]
     unknown += len(acting) - len(asked)
     try:
@@ -325,14 +308,12 @@ async def confirm_groups(
         raise _refusal(error) from error
     for (_group, keep), done in zip(asked, answered, strict=True):
         if done is None:
-            # Left alone and named, with the rest of the page still answered.
             absent[keep] = None
             continue
         settled += 1
         removed += len(done.removed)
         copies += done.copies
         refused += len(done.refused)
-        # A GIF is grouped twice, so the disk can refuse one file twice.
         stayed |= dict.fromkeys(done.refused)
     return GroupSettleResult(
         settled=settled,
@@ -386,15 +367,12 @@ async def reclaim_space(
     if start is not None:
         offset = resume_at(await service.reclaim_position(start), near)
     entries = await service.reclaim(limit=limit, offset=offset)
-    # Rows and vault in one walk of the sharing rules.
     rows = await access.assets_of(admin, [entry.asset_id for entry in entries])
-    # A locked tile is dropped too: every row prints its copies' paths.
     shown = [
         entry
         for entry in entries
         if entry.asset_id in rows and not locked(rows[entry.asset_id], admin)
     ]
-    # The whole path: two copies usually differ only by library folder.
     said = await wiring.whereabouts(request, admin)
     totals = await service.reclaim_totals()
     return ReclaimView(
@@ -463,11 +441,7 @@ async def release_copy(
         raise _refusal(error) from error
 
 
-# Carrying an attribution onto copies: read at the tightest setting, never the reader's dial.
-
-
 async def _offers_for(request: Request, admin: Viewer, settings: SettingsSeam) -> list[CarryOffer]:
-    """Every offer in the library, minus groups with a file this admin may not be shown."""
     service = _service(request)
     offers = await service.carry_offers(await read_dials(settings))
     if not offers:
@@ -508,5 +482,4 @@ async def carry_everywhere(
     return CarryResult(carried=carried, files=files)
 
 
-# Removing extra copies by themselves, beside the list of copies it acts on.
 router.include_router(copies_router)

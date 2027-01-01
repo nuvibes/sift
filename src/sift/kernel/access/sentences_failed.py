@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a run failed at, as its History line says it: the count, and what "Show which" opens to."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from sift.kernel.access.sentences_ledger import Group
 from sift.kernel.access.sentences_pieces import Line, Piece, many, said
 from sift.kernel.access.sentences_things import counted, heading
 
-#: The kind of a group of failures. The client heads a line's failures "Show which" by it.
 FAILED = "failed"
 
 NOT_KEPT = "This run is from before Sift recorded why files failed."
@@ -19,9 +17,6 @@ MORE_NOT_LISTED = "More files failed than Sift can list."
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    """One reason a run's work failed: the files it failed on, those listed and how many there
-    were, or how many `times` it happened to work about no one file."""
-
     why: str
     files: tuple[Piece, ...] = ()
     of_files: int = 0
@@ -30,23 +25,17 @@ class Failure:
 
 @dataclass(frozen=True, slots=True)
 class Failures:
-    """What one run's line says failed: how many, and why each did."""
-
     total: int
     each: tuple[Failure, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class RunFiles:
-    """What one run's line may name for its reader: what failed, and the one file it was about."""
-
     failed: Failures | None = None
     only: Piece | None = None
 
 
 def failed_said(failed: Failures, only: Piece | None = None) -> Line:
-    """ "6 failed", or the one file that did, by name, unless the line has named it already as
-    the `only` file of its run; nothing where nothing did."""
     total = failed.total
     files = [one for each in failed.each for one in each.files]
     if total < 1:
@@ -58,7 +47,6 @@ def failed_said(failed: Failures, only: Piece | None = None) -> Line:
 
 
 def failed_groups(failed: Failures) -> tuple[Group, ...]:
-    """One group per reason, headed by it, its files under it; never none under a count."""
     if failed.total < 1:
         return ()
     groups = [
@@ -80,8 +68,6 @@ def _headed(one: Failure) -> str:
 
 
 def failures_in(payload: Mapping[str, object]) -> tuple[int | None, list[Mapping[str, object]]]:
-    """How many failed and each reason's row, as `RunFailures.kept` wrote them; a count of None on
-    a run recorded before they were kept."""
     kept = payload.get("failed")
     if not isinstance(kept, Mapping):
         return None, []

@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	/** How far to move a list from `left` to `left + width` so it stays between `start` and `end`. */
 	export function shiftInto(left: number, width: number, start: number, end: number): number {
 		if (left + width > end) return Math.max(start, end - width) - left;
 		return left < start ? start - left : 0;
@@ -7,15 +6,7 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * The list under the search box: one listbox holding the groups the server filled (the filters
-	 * that match what is typed, the things in the library that do, the searches already run), each
-	 * under its heading, with the letters that were typed picked out of every row.
-	 *
-	 * WHY NOT SHARED: button: a row here is a listbox OPTION, not a button. It carries `role="option"`
-	 * and `aria-selected` inside a `role="listbox"`, and is an element at all only because an `<li>`
-	 * cannot be reached by keyboard or activated.
-	 */
+	/* WHY NOT SHARED: button: a row here is a listbox OPTION, not a button. */
 	import { counted } from '$lib/entity/entity-counts';
 	import { Button } from '$lib/components/common';
 	import Panel from '$lib/components/common/Panel.svelte';
@@ -28,20 +19,13 @@
 	import { rowKind } from './search-kinds';
 
 	interface Props {
-		/** Whether the list is up. */
 		showing: boolean;
-		/** The letters the rows are on the list for, which are marked in bold. */
 		typing: string;
-		/** Whether pressing a row leaves the page, which the row says with an arrow. */
 		leaves: (row: Row) => boolean;
-		/** Act on the row that was drawn. */
 		onchoose: (row: Row) => void;
-		/** Put the thing a row names in the search as a filter. A phone's, whose rows offer it beside
-		 *  opening the thing, and say a filter by its name with no syntax to type. */
 		onfilter?: (row: Row) => void;
 		onremoverecent: (event: Event, remembered: Remembered) => void;
 		onclearrecent: (event: Event) => void;
-		/** As wide as its rows, past the field's edges where it must, rather than the field's width. */
 		wide?: boolean;
 	}
 
@@ -62,7 +46,6 @@
 	$effect(() => {
 		const box = popover;
 		if (!box || !wide || typeof ResizeObserver === 'undefined') return;
-		/* Held inside the bar's content box: the rail and the caption buttons are not the app's. */
 		const bar = box.closest('header') ?? document.documentElement;
 		const place = () => {
 			const at = box.getBoundingClientRect();
@@ -81,18 +64,14 @@
 		};
 	});
 
-	/* A heading above each group's first row, read off the rows so a new kind cannot misfile one. */
 	const HEADINGS: Record<Row['kind'], string | null> = {
-		// The words typed need no heading: the row says them.
 		text: null,
-		// It sits at the foot of its band, which already has a heading.
 		more: null,
 		filter: 'Filters',
 		match: 'In your library',
 		recent: 'Recent'
 	};
 
-	/** The value a press beside the row would filter by, or null where it has none to offer. */
 	function filtersBy(row: Row): string | null {
 		if (!onfilter || row.kind !== 'match' || row.match.field == null || !leaves(row)) return null;
 		return row.match.value;
@@ -107,21 +86,13 @@
 	}
 </script>
 
-<!-- One suggestion's text with the typed letters picked out, by the component the settings search
-     shares, so the matched letters are one colour on every screen. -->
 {#snippet marked(text: string)}<MarkedText {text} typed={typing} />{/snippet}
 
 {#if showing}
-	<!-- The list comes out from under the top bar as Sort by and the Filter panel do (`fromBar`). -->
 	<div class="popover" transition:fromBar class:wide bind:this={popover} style:--shift="{shift}px">
-		<!-- `sm`, so the lit row's ground never touches the list's edge. -->
 		<Panel inset="sm" corner="md" elevated="low">
-			<!-- A heading is a `role="presentation"` item: a listbox may own options and nothing else, or
-		     `aria-activedescendant` loses its chain. -->
 			<Scroller>
 				<ul class="hits" id="search-suggestions" role="listbox" aria-label="Suggestions">
-					<!-- Keyed by position: two people with one name is the ordinary case, and a duplicate key
-				     blanks the list. -->
 					{#each searchBox.rows as row, index (index)}
 						{@const kind = rowKind(row)}
 						{@const heading = headingAt(index)}
@@ -129,16 +100,12 @@
 							<li class="head section-label" role="presentation">
 								<span>{heading}</span>
 								{#if heading === 'Recent'}
-									<!-- `quiet`: a word that acts on a heading, as Clear all after chips is, with
-								     no slab and no underline until pointed at. `link` is a run inside a
-								     sentence and wears its underline always. -->
 									<Button tone="quiet" onmousedown={onclearrecent}>Clear</Button>
 								{/if}
 							</li>
 						{/if}
 						{@const value = filtersBy(row)}
 						<li class:recent={row.kind === 'recent' || value !== null}>
-							<!-- tabindex=-1: focus stays on the input, the combobox pattern. -->
 							<button
 								type="button"
 								id="search-suggestion-{index}"
@@ -148,13 +115,10 @@
 								class:on={index === searchBox.highlighted}
 								class:more={row.kind === 'more'}
 								onmousedown={(event) => {
-									/* mousedown: the input blurs on mousedown and the list would be gone
-								   before a click landed. */
 									event.preventDefault();
 									onchoose(row);
 								}}
 							>
-								<!-- The kind's name on hover and as the glyph's own name. -->
 								<Tooltip label={kind.name}>
 									<Icon name={kind.icon} size={16} label={kind.name} />
 								</Tooltip>
@@ -163,33 +127,24 @@
 									<span class="named">{@render marked(row.filter.label)}</span>
 									<span class="value hint">{row.filter.set_from ?? row.filter.hint}</span>
 								{:else if row.kind === 'filter'}
-									<!-- The label first (whatever put the row on the list), the hint unmarked, and the
-								     example carrying the token, the short thing to type. -->
 									<span class="token">{@render marked(row.filter.label)}</span>
 									<span class="value">{row.filter.hint}</span>
 									<span class="detail">{@render marked(row.filter.example)}</span>
-									<!-- A filter set by a click says where, in place of an id nobody types. -->
 									{#if row.filter.set_from}<span class="detail">{row.filter.set_from}</span>{/if}
 								{:else if row.kind === 'match'}
-									<!-- A line of text rather than a chip: most suggestions are not picked, and a
-								     wall of faces is the work somebody came to this box to avoid. -->
 									<span class="value">{@render marked(row.match.value)}</span>
 									{#if row.match.detail}<span class="detail">{row.match.detail}</span>{/if}
-									<!-- The asker's own count: what picking it would give them. -->
 									{#if row.match.count !== null && row.match.count !== undefined}
 										<span class="count">{counted(row.match.count)}</span>
 									{/if}
-									<!-- A row that leaves the page says so. -->
 									{#if leaves(row)}
 										<span class="goes" aria-hidden="true">
 											<Icon name="arrow_forward" size={16} />
 										</span>
 									{/if}
 								{:else if row.kind === 'more'}
-									<!-- How many pressing this will show, from the row itself. -->
 									<span class="value">Show {counted(row.reveals)} more</span>
 								{:else if row.kind === 'text'}
-									<!-- Unmarked: this row IS what was typed. -->
 									<span class="value">{row.query}</span>
 									<span class="detail">Search</span>
 								{:else}
@@ -201,7 +156,6 @@
 									{/if}
 								{/if}
 							</button>
-							<!-- A sibling of the row: a button inside a button is markup browsers take apart. -->
 							{#if value !== null}
 								<span class="remove">
 									<Tooltip label="Filter by this">
@@ -256,16 +210,10 @@
 		translate: var(--shift) 0;
 	}
 
-	/* The ceiling is on the box that scrolls; the panel is a grid so it resolves to a height. */
 	.popover :global(.scroll-root) {
 		max-block-size: var(--drop-list-cap);
 	}
 
-	/*
-	 * The scrollbar held off the edge, into a gutter of its own. A margin, because the library places
-	 * the bar with an inline `right`, which no stylesheet rule can beat; a margin shifts the box that
-	 * `right` placed. Here rather than in `Scroller`, since each caller has its own inset.
-	 */
 	.popover :global(.scroll-bar) {
 		margin-inline-end: var(--space-1);
 	}
@@ -276,8 +224,6 @@
 		list-style: none;
 	}
 
-	/* A gutter only while the scrollbar shows, so it never covers a row's far end: the bar, its
-	   margin off the edge, and daylight. */
 	.popover :global(.scroll-root:has(.scroll-bar[data-state='visible']) .hits) {
 		padding-inline-end: calc(var(--scroll-bar) + var(--space-1) + var(--space-half));
 	}
@@ -301,7 +247,6 @@
 		flex: none;
 	}
 
-	/* Each result its own object, separated by the gap between them rather than a ruled line. */
 	.hits li:not(.head) {
 		margin-block-end: 3px;
 	}
@@ -310,7 +255,6 @@
 		margin-block-end: 0;
 	}
 
-	/* No ground at rest, said so the browser's white one does not show; it steps in when lit. */
 	.hits li:not(.head) > button {
 		background: transparent;
 	}
@@ -322,13 +266,11 @@
 		padding: var(--space-2) var(--space-2) var(--space-1);
 	}
 
-	/* Not above the first group: the list's own top edge separates it from the box. */
 	.head:not(:first-child) {
 		margin-block-start: var(--space-2);
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/* The token as it will be typed, monospaced so it reads as something to enter. */
 	.token {
 		flex: none;
 		color: var(--sift-accent-text);
@@ -339,7 +281,6 @@
 		color: inherit;
 	}
 
-	/* A finger's height on a phone, where each filter is said by its name and what it is for. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.hits li:not(.head) > button {
 			min-block-size: var(--touch-target);
@@ -355,14 +296,12 @@
 		font: var(--text-body-sm);
 	}
 
-	/* The row that reveals more is an offer about the list: centred, only as wide as its words. */
 	.hits li:not(.head) > button.more {
 		justify-content: center;
 		inline-size: fit-content;
 		margin-inline: auto;
 	}
 
-	/* The face of a word that acts, as `Clear all` wears it, without a slab's padding or border. */
 	.hits li:not(.head) > button.more .value {
 		flex: none;
 		font: var(--text-label);
@@ -381,14 +320,12 @@
 		cursor: pointer;
 	}
 
-	/* The pointer's row and the keyboard's row look the same; the heading's Clear keeps its own. */
 	.hits li:not(.head) > button:hover,
 	.hits li:not(.head) > button.on {
 		background: var(--sift-surface-4);
 		color: var(--sift-ink);
 	}
 
-	/* The app's one menu-row corner (`--menu-row-radius`). */
 	.hits li:not(.head) > button {
 		border-radius: var(--menu-row-radius);
 		transition: background-color var(--dur-instant) var(--ease);
@@ -404,8 +341,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* On a lit row the accent is the ground, so the marked letters take the row's ink. `:global`,
-	   because the run carries `MarkedText`'s scoping. */
 	.hits li > button.on :global(.hit),
 	.hits li:not(.head) > button:hover :global(.hit) {
 		color: inherit;
@@ -423,7 +358,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The mark on a row that leaves, quiet: it tells two kinds of row apart. */
 	.goes {
 		flex: none;
 		display: grid;

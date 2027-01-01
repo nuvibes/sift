@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file taken out of a shared Collection is told as taken to the guest who lost it, and one put in is
-told as a change like any other, except to a guest the Collection is restricted for."""
 
 from __future__ import annotations
 

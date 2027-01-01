@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of moved files is placed in as many trips to the writer's thread whatever it holds."""
 
 from __future__ import annotations
 
@@ -23,8 +22,6 @@ pytestmark = pytest.mark.integration
 
 
 class Told(PagePacer):
-    """Pages of `size`; what the pacer was told each held."""
-
     def __init__(self, size: int) -> None:
         super().__init__(size, most=size, least=size)
         self.told: list[float] = []
@@ -34,7 +31,6 @@ class Told(PagePacer):
 
 
 async def recorded(store: ContentStore, root: LibraryRoot, count: int) -> list[Location]:
-    """This many files, each recorded once, in the folder `old`."""
     found = []
     for n in range(count):
         asset, _new = await store.upsert_asset(
@@ -87,7 +83,6 @@ async def test_a_page_costs_as_many_trips_whatever_it_holds(
 async def test_the_pages_shrink_where_the_database_itself_is_slow(
     content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
 ) -> None:
-    """At 10 ms a file, two files hold the writer for as long as a page aims to."""
     places = await recorded(content_store, library_root, 20)
     async with temp_db.write() as connection:
         await connection.create_function("slowly", 0, lambda: time.sleep(0.01))
@@ -129,7 +124,6 @@ async def test_the_wait_for_a_turn_at_the_writer_is_not_told_as_a_hold(
 async def test_a_page_that_fails_part_way_places_none_of_its_files(
     content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
 ) -> None:
-    """The page before it stays placed: each page is its own transaction."""
     places = await recorded(content_store, library_root, 6)
     fails_at = places[4].id
 
@@ -213,7 +207,6 @@ async def test_a_short_page_makes_the_next_smaller_and_never_larger(
 async def test_every_place_a_file_left_goes_when_it_takes_its_new_one(
     content_store: ContentStore, library_root: LibraryRoot, temp_db: Database
 ) -> None:
-    """Onto a path recorded for another file too: the disk holds the moved one there now."""
     first, second = await recorded(content_store, library_root, 2)
     copy = await content_store.add_location(
         asset_id=first.asset_id, root_id=library_root.id, rel_path="copy.mp4", size_bytes=1, mtime=0
@@ -229,7 +222,6 @@ async def test_every_place_a_file_left_goes_when_it_takes_its_new_one(
 async def test_a_place_that_hides_its_file_stays_when_the_file_moves_out_of_it(
     content_store: ContentStore, library_root: LibraryRoot, temp_db: Database, actors: Actors
 ) -> None:
-    """Else the move alone would show the file to somebody it is hidden from."""
     (was,) = await recorded(content_store, library_root, 1)
     folder = new_id()
     await temp_db.execute(

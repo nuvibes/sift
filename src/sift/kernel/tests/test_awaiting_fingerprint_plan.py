@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The count of videos waiting for a fingerprint reads the indexes of the files waiting, under the
-statistics a large library leaves, where the planner left alone takes the index of every video."""
 
 from __future__ import annotations
 
@@ -11,7 +9,6 @@ from sift.kernel.db import Database
 
 pytestmark = pytest.mark.anyio
 
-#: `sqlite_stat1` as a library of 309,205 files left it.
 _STATISTICS = (
     ("assets", "ix_assets_media", "309205 201"),
     ("assets", "ix_assets_print_version", "309205 201"),

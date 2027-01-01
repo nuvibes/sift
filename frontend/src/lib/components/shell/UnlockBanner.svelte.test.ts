@@ -5,11 +5,6 @@ import { imports } from '$lib/library/imports.svelte';
 import { REFUSED, unlock } from '$lib/shell/unlock.svelte';
 import UnlockBanner from './UnlockBanner.svelte';
 
-/* A restart keeps the session signed in and seals every saved key, so work that needs one parks.
- * A Blocked tab alone never says what it needs. These hold the bar that says so: there the moment the keys are locked, with the field in
- * it, put aside by unlocking or by Not now, and back when work stops for the key.
- */
-
 const VIEWER: Viewer = {
 	id: 'u1',
 	username: 'wren',
@@ -25,16 +20,13 @@ const VIEWER: Viewer = {
 	boot: 'run-1'
 };
 
-/* Where the bar remembers a Not now in this browser (`unlock.svelte.ts`). */
 const KEPT = 'sift.unlock.not-now';
 
 let host: HTMLElement;
 let banner: Record<string, unknown> | null = null;
 let posted: unknown[] = [];
-/* What `/auth/me` says the keys are now, and whether the password is the right one. */
 let lockedOnServer = true;
 let rightPassword = true;
-/* Which run of the server `/auth/me` says answered. */
 let bootOnServer = 'run-1';
 
 function render(viewer: Partial<Viewer> = {}) {
@@ -61,9 +53,7 @@ beforeEach(() => {
 	rightPassword = true;
 	bootOnServer = 'run-1';
 	imports.passwordWanted = 0;
-	// The queue has been read: the count is a count, not "nothing known yet".
 	imports.queue = {} as unknown as typeof imports.queue;
-	// Forget a Not now from an earlier test: the aside is forgotten once the keys are unlocked.
 	session.viewer = { ...VIEWER, secrets_locked: false };
 	unlock.follow(0);
 	localStorage.removeItem(KEPT);
@@ -186,7 +176,6 @@ describe('a window open across a restart', () => {
 });
 
 describe('a Not now across a reload', () => {
-	/* A page loaded again: what the page held is gone and what the browser keeps is not. */
 	function reload() {
 		const kept = localStorage.getItem(KEPT);
 		if (banner) void unmount(banner, { outro: false });
@@ -213,7 +202,6 @@ describe('a Not now across a reload', () => {
 
 		reload();
 		expect(bar(), 'a reload asked again').toBeNull();
-		// The queue arrives with the same two parked: still aside. A third brings it back.
 		imports.queue = {} as unknown as typeof imports.queue;
 		imports.passwordWanted = 2;
 		flushSync();

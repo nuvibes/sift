@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person put on files by hand is one line in History with an Undo: it takes off the files that
-press put on and no other, and lets go of a person the press created."""
 
 from __future__ import annotations
 
@@ -85,7 +83,6 @@ def test_the_undo_takes_off_the_files_the_press_put_on_and_no_other(
     assert done["changed"] == 2 and done["person"] is None
     [receipt] = done["decision_ids"]
     said, held = _line(client)
-    # Two presses on one person within the minute are one line.
     assert said == f"You named {ADA} in 3 files"
     assert (held["final"], held["reversed_at"]) == (False, None)
     assert _undo(client, receipt) == {
@@ -96,9 +93,7 @@ def test_the_undo_takes_off_the_files_the_press_put_on_and_no_other(
         "pieces": [],
     }
     assert _on(client, ada) == {library.shared}
-    # She was in the library before the press.
     assert _people(client) == [ADA]
-    # The search index lost her name on the files she left.
     found = client.get("/api/assets", params={"q": "Lovelace"}).json()["items"]
     assert [one["id"] for one in found] == [library.shared]
 
@@ -133,7 +128,6 @@ def test_a_file_s_own_history_keeps_its_line_and_gains_the_undo_s(
 def test_a_file_put_on_again_since_is_the_later_press_s(
     client: TestClient, library: Library
 ) -> None:
-    """Within the same second too, which the moment on the row can't tell apart."""
     sign_in(client)
     ada = make_person(client, ADA)
     [first] = _put(client, [library.shared, library.private], ada)["decision_ids"]
@@ -175,7 +169,6 @@ def test_the_undo_reaches_whoever_she_was_merged_into(client: TestClient, librar
 
     undone = _undo(client, done["decision_ids"][0])
 
-    # The press did not create the one kept, who stays with nothing said.
     assert (undone["undone"], undone["said"]) == (True, None)
     assert _on(client, bryn) == {library.private}
     assert _people(client) == [BRYN]
@@ -224,7 +217,6 @@ def test_a_typed_name_creates_a_person_whom_the_undo_removes_and_says_so(
     who = done["person"]
     assert (who["name"], who["made"], done["changed"]) == (ADA, True, 2)
     assert _on(client, who["id"]) == {library.shared, library.private}
-    # The press is one line, not one for her and one for the files.
     assert client.get("/api/ledger").json()["total"] == 1
     [receipt] = done["decision_ids"]
     assert _undo(client, receipt)["said"] == REMOVED_TOO
@@ -242,13 +234,11 @@ def test_a_person_the_press_created_stays_while_anything_is_kept_for_them(
     [receipt] = done["decision_ids"]
     assert _undo(client, receipt)["said"] == f"{ADA} stays, because 1 file is filed for {ADA}"
     assert _on(client, ada) == {library.private}
-    # The later press created nobody, so its Undo lets nobody go.
     assert _undo(client, later)["said"] is None
     assert _people(client) == [ADA]
 
 
 def test_a_typed_name_somebody_has_puts_them_on(client: TestClient, library: Library) -> None:
-    """By their name in any case, then by another name one person has."""
     sign_in(client)
     ada, bryn = make_person(client, ADA), make_person(client, BRYN)
     client.post(f"/api/people/{bryn}/aliases", json={"alias": ADA})
@@ -358,7 +348,6 @@ class _Told:
 async def _pressed(
     temp_db: Database, access: Repository, files: list[str]
 ) -> tuple[OnFiles, _Told, Viewer, str, str, str]:
-    """Ada, created by a press on these files: the reverser, the presser, her id and the receipt."""
     admin = await create_user(temp_db, Role.ADMIN)
     people = PeopleService(temp_db, access)
     ada, made = await people.person_for_a_press(admin, ADA, make=True)
@@ -431,7 +420,6 @@ async def test_a_press_of_many_pages_is_one_receipt_and_one_taken_back_between_i
     stored = await ledger.decision(receipt)
     assert stored is not None and begun.at == json.loads(stored.payload)["at"]
 
-    # A receipt this user cannot see, or that no longer stands: skipped, not an error.
     none_left = await press_putting_on(
         temp_db, PEOPLE_ON_FILES_QUEUE, admin.id, begun=["never-a-receipt"]
     )

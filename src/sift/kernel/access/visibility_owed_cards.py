@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the pages of a large loss still owe the pairs one page's cards are a side of.
-
-The view of the pairs answers for every pair the owed files touch. A page draws a few cards, so this
-starts from the owed files that are in one of them and reads their other side alone. The two add up
-a file the same way, and a test holds them to one answer."""
 
 from __future__ import annotations
 
@@ -19,22 +14,17 @@ _FILED: Final = {one.kind: (one.source, one.column) for one in _KERNEL_COUNTED}
 _KINDS: Final = sorted({kind for pair in PAIRED for kind in pair})
 _PAIRED_FILED: Final = {kind: _FILED[kind] for kind in _KINDS}
 
-#: A Site's pairs are kept by the usernames under it.
 _SIDE: Final = "CASE :kind WHEN 'site' THEN 'username' ELSE :kind END"
-# The pairs they have, as `visibility_due.KEPT_OF_THEIRS` is for things.
 _KEPT: Final = (
     "visibility_owing g CROSS JOIN viewer_pair_counts c ON c.user_id = g.user_id AND g.theirs = 1"
 )
 
 
 def _paired_with(kind: str) -> str:
-    """The kinds kept in a pair with this one."""
     return ", ".join(f"'{b if a == kind else a}'" for a, b in PAIRED if kind in (a, b))
 
 
 def _held(files: str) -> str:
-    """The files that are in a card: the table of the cards' kind alone is reached. One SELECT, as
-    it is written in again wherever it is named."""
     joins = "".join(
         f" LEFT JOIN {table} {kind} ON {_SIDE} = '{kind}' AND {kind}.asset_id = o.asset_id"
         for kind, (table, _column) in _PAIRED_FILED.items()
@@ -64,7 +54,6 @@ def _kept_of(card: str, other: str) -> str:
 
 
 def _summed_of(card: str, other: str) -> str:
-    """What is already added up of the cards' pairs."""
     return (
         f"SELECT s.id_{card}, s.kind_{other}, s.id_{other}, s.permitted, s.concealed"  # noqa: S608
         f" FROM {SUMMED.format(table=PAIRS)} AND s.kind_{card} = {_SIDE}"
@@ -72,10 +61,6 @@ def _summed_of(card: str, other: str) -> str:
     )
 
 
-# `moved` is how far each file moves a pair, as in `visibility_due`: a file whose members were read
-# before they changed (`r`) gives what it has now, and takes the members read (`b`, `bb`) off. Every
-# paired kind is marked with the others, so the card's side answers for both. For a reader read from
-# the files still theirs it is each of those, and the counts as they are kept are taken off.
 PAIRS_OF_CARDS: Final = splice(
     """WITH RECURSIVE card(id) AS MATERIALIZED (
   SELECT value FROM json_each(:ids) WHERE :kind != 'site'

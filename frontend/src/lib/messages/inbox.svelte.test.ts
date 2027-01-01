@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The messages store: the unread count and the shown rows, drawn on the press and put right when
- * the server refuses. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -15,7 +13,6 @@ vi.mock('$lib/swap/bell-answers', () => ({ requestNow: vi.fn(), saidDeclined: vi
 
 const message = (n: number, read = false): Message => ({ id: `m${n}`, read }) as Message;
 
-/** What the server holds, answered a page at a time as its route does. */
 let held: Message[];
 
 const reads = () => vi.mocked(api.get).mock.calls.map(([path, options]) => [path, options?.query]);

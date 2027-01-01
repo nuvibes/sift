@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every statement reading a kept count is one the engine takes while a reader is owed a loss."""
 
 from __future__ import annotations
 
@@ -20,8 +19,6 @@ from sift.kernel.access.repository.their_facets import counts_first
 from sift.kernel.db import Database
 from sift.kernel.db_two_texts import OPENS, _both, _first
 
-#: How deep a statement may be once the engine has written in its views, and each table named in
-#: its WITH again at every use. It refuses one deeper than a thousand.
 DEEPEST = 850
 _HOLDS_A_MARKER = re.compile(r"<<\w+>>|\{\{?\w+\}")
 _OWED = "INSERT INTO visibility_owing (user_id) SELECT id FROM users LIMIT 1"
@@ -47,7 +44,6 @@ def _texts(value: object, depth: int = 0) -> Iterator[str]:
 
 
 def _statements() -> dict[str, str]:
-    """Every whole statement a module holds that reads a kept count, by where it is."""
     for one in pkgutil.walk_packages(sift.__path__, "sift."):
         if ".tests" not in one.name and not one.name.endswith("__main__"):
             importlib.import_module(one.name)
@@ -62,12 +58,10 @@ def _statements() -> dict[str, str]:
     return {f"{where} {at}": sql for at, (sql, where) in enumerate(found.items())}
 
 
-#: A file filter and a row filter, so a builder writes the form that holds them.
 _FILES_ASKED, _ROWS_ASKED = "a.size_bytes >= 0", "1 = 1 AND 2 = 2"
 
 
 def _built() -> dict[str, str]:
-    """The statements a function puts together as it is asked, which no module holds."""
     found = {
         "rest_query": rest_query(by_list=False),
         "rest_query by list": rest_query(by_list=True),
@@ -77,7 +71,6 @@ def _built() -> dict[str, str]:
     }
     for wall in ("people", "sites", "tags", "collections", "photo_sets", "songs", "usernames"):
         page, position = getattr(entities, f"{wall}_query"), getattr(entities, f"{wall}_position")
-        # The Usernames wall has no filter of its rows.
         rows = () if wall == "usernames" else (_ROWS_ASKED,)
         for files in ("1", _FILES_ASKED):
             found[f"{wall} {files}"] = page(files, *rows)
@@ -111,7 +104,6 @@ def _bound(sql: str) -> object:
 
 
 async def test_every_statement_compiles_while_a_reader_is_owed(tmp_path: Path) -> None:
-    # Every module is read first, so the library has every table they name.
     held, built = _statements(), _built()
     database = Database(tmp_path / "library.sqlite3", readers=1)
     await database.connect()
@@ -126,8 +118,6 @@ async def test_every_statement_compiles_while_a_reader_is_owed(tmp_path: Path) -
 
 
 def test_no_page_of_history_adds_up_what_is_owed() -> None:
-    """A line asks whether a thing is all in Hidden, never how many files it has: summed, one page
-    read every file a large hide took. A Site's usernames say how many."""
     of_history = {
         where: sql
         for where, sql in ((where, _both(sql)[2]) for where, sql in _statements().items())
@@ -142,7 +132,6 @@ def test_no_page_of_history_adds_up_what_is_owed() -> None:
 
 
 async def _refused(database: Database, found: dict[str, str]) -> dict[str, str]:
-    """What the engine will not compile, with room to spare."""
     refused: dict[str, str] = {}
 
     def explained(connection: sqlite3.Connection) -> None:
@@ -151,10 +140,9 @@ async def _refused(database: Database, found: dict[str, str]) -> dict[str, str]:
             sql = sql.replace("(?*)", "(SELECT ?)")
             for owed in (_both(sql)[2], *(asked for _, asked in _first(sql))):
                 try:
-                    # nosemgrep: sift-no-string-built-sql (a statement of the source's own)
+                    # nosemgrep: sift-no-string-built-sql
                     connection.execute("EXPLAIN " + owed, _bound(owed))  # type: ignore[arg-type]
                 except sqlite3.Error as error:
-                    # A piece another module ends.
                     if str(error) != "incomplete input":
                         refused[where] = str(error)
         connection.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, before)
@@ -177,7 +165,6 @@ async def test_a_library_at_version_forty_gains_what_is_owed_without_a_rebuild(
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
         for name in made - {"visibility_owing"}:
-            # A name read from the schema just above.
             # nosemgrep: sift-no-string-built-sql
             await connection.execute(f"DROP VIEW {name}")
         await connection.execute("DROP TABLE visibility_owing")
@@ -208,8 +195,6 @@ async def test_a_view_of_another_build_is_written_again_as_the_library_opens(
 _STEPS = re.compile(r";\s*(?=(?:INSERT|UPDATE|DELETE|SELECT|REPLACE|WITH)\b|$)")
 _OF_THE_ROW = re.compile(r"\b(?:OLD|NEW)\.\w+", re.IGNORECASE)
 _INDEXED = re.compile(r"SEARCH (\w+) USING AUTOMATIC")
-#: What a trigger may index as it runs: a list the statement itself works out, which has no key. Each
-#: is as long as said, on a library of 318,067 files.
 _WORKED_OUT = {
     "reach_up": "each Site with the Sites above it, 1.1 ms of a removed copy's 3.3",
     "then_up": "the same, as the Sites stood before a move",
@@ -219,10 +204,7 @@ _WORKED_OUT = {
 
 
 async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
-    """A trigger runs for each row a write touches. A plan that indexes a table there says its key is
-    missing or unused, and indexes it again for every row: over what was owed, the removal of a
-    folder of 7,579 files held the library for 31 minutes."""
-    _statements()  # Every module read, so the library has every trigger they declare.
+    _statements()
     path = tmp_path / "library.sqlite3"
     database = Database(path, readers=1)
     await database.connect()
@@ -239,9 +221,9 @@ async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
         ).fetchall():
             for step in filter(None, map(str.strip, _STEPS.split(body[: body.rindex("END")]))):
                 try:
-                    # nosemgrep: sift-no-string-built-sql (the library's own triggers)
+                    # nosemgrep: sift-no-string-built-sql
                     plan = connection.execute(
-                        # nosemgrep: sift-no-string-built-sql (the library's own triggers)
+                        # nosemgrep: sift-no-string-built-sql
                         "EXPLAIN QUERY PLAN " + _OF_THE_ROW.sub("NULL", step)
                     ).fetchall()
                 except sqlite3.Error as refused:

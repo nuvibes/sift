@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The groups of faces waiting for a name, as each viewer may see them: an admin every group, a
-guest only the faces on files shared with them, and a group they see none of is not there."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.faces.schema  # noqa: F401  (the face tables the waiting reads join)
+import sift.slices.faces.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -16,7 +14,6 @@ pytestmark = pytest.mark.anyio
 
 
 async def _pile(database: Database, *asset_ids: str, status: str = "open") -> str:
-    """One group with one face on each of these files."""
     pile_id = new_id()
     await database.execute(
         "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at) "
@@ -36,8 +33,6 @@ async def _pile(database: Database, *asset_ids: str, status: str = "open") -> st
 async def piles(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> tuple[str, str, str]:
-    """`both` has faces on solo and twin, `twin_only` on twin alone, `set_aside` is ignored; the
-    guest is shown solo and nothing else."""
     both = await _pile(temp_db, world.solo, world.twin)
     twin_only = await _pile(temp_db, world.twin)
     set_aside = await _pile(temp_db, world.solo, status="ignored")
@@ -48,11 +43,8 @@ async def piles(
 async def test_the_sizes_of_the_wall_count_only_the_faces_this_viewer_sees(
     access: Repository, actors: Actors, piles: tuple[str, str, str]
 ) -> None:
-    # The admin sees two faces of `both` and one of `twin_only`.
     assert await access.waiting_pile_sizes(actors.admin, "open", at_least=2) == (1, 1)
     assert await access.waiting_pile_sizes(actors.admin, "open", at_least=1) == (2, 0)
-    # The guest sees one face of `both` and nothing of `twin_only`, which is not under the floor:
-    # it is not there at all.
     assert await access.waiting_pile_sizes(actors.guest, "open", at_least=2) == (0, 1)
     assert await access.waiting_pile_sizes(actors.guest, "open", at_least=0) == (1, 0)
     assert await access.waiting_pile_sizes(actors.guest, "ignored", at_least=1) == (1, 0)
@@ -71,7 +63,6 @@ async def test_a_page_of_the_wall_lists_and_totals_only_what_this_viewer_sees(
         [(both, 1)],
         1,
     )
-    # A ceiling bounds a group by the faces this viewer sees, not by the faces it holds.
     assert await access.waiting_pile_page(actors.admin, "open", limit=10, offset=0, ceiling=1) == (
         [(twin_only, 1)],
         1,

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The server lets go of a connection whose headers do not come, and of one too many: each attack
-is made over real sockets against the server as `main.server_config` sets it up."""
 
 from __future__ import annotations
 
@@ -24,8 +22,6 @@ _ASKED = b"GET / HTTP/1.1\r\nHost: sift.example\r\n"
 
 
 async def _slow_app(scope: Any, receive: Any, send: Any) -> None:
-    """Answers `ok`, after a wait longer than the headers' deadline where the path asks for one;
-    a socket is accepted and answers each message with the same words."""
     if scope["type"] == "websocket":
         await receive()
         await send({"type": "websocket.accept"})
@@ -40,7 +36,6 @@ async def _slow_app(scope: Any, receive: Any, send: Any) -> None:
 
 @pytest.fixture
 async def port(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[int]:
-    """A server on loopback speaking the protocol Sift's own server is configured with."""
     monkeypatch.setattr(connections, "HEADERS_SECONDS", 0.3)
     monkeypatch.setattr(connections, "CONNECTIONS_AT_ONCE", 4)
     ours = sift_main.server_config(SimpleNamespace(host="127.0.0.1", port=0))  # type: ignore[arg-type]
@@ -50,7 +45,6 @@ async def port(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[int]:
         )
     )
     serving = asyncio.create_task(server.serve())
-    # The server's own flag: it has no event to wait on.
     while not server.started:  # noqa: ASYNC110
         await asyncio.sleep(0.01)
     yield server.servers[0].sockets[0].getsockname()[1]
@@ -59,7 +53,6 @@ async def port(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[int]:
 
 
 async def _closed(reader: asyncio.StreamReader) -> bool:
-    """Whether the server ended the connection, sending nothing."""
     try:
         return await asyncio.wait_for(reader.read(), EVENTUALLY_SECONDS) == b""
     except (TimeoutError, ConnectionError) as ended:
@@ -76,7 +69,6 @@ async def _answer(port: int, asked: bytes = _ASKED + b"Connection: close\r\n\r\n
 
 
 async def test_a_connection_that_never_finishes_its_headers_is_let_go(port: int) -> None:
-    """The attack: headers sent a byte at a time and never ended, which holds a connection open."""
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
     writer.write(_ASKED)
 
@@ -125,7 +117,6 @@ async def test_a_socket_outlives_the_headers_deadline(port: int) -> None:
 
 
 async def test_one_connection_too_many_is_closed_unread_and_room_comes_back(port: int) -> None:
-    """The attack: connections opened and held until the server has none left for anybody."""
 
     async def room_again() -> bool:
         with contextlib.suppress(ConnectionError):
@@ -133,7 +124,6 @@ async def test_one_connection_too_many_is_closed_unread_and_room_comes_back(port
         return False
 
     monkey = pytest.MonkeyPatch()
-    # Held open by the attacker for as long as the test runs.
     monkey.setattr(connections, "HEADERS_SECONDS", HELD_SECONDS)
     try:
         held = [await asyncio.open_connection("127.0.0.1", port) for _ in range(4)]

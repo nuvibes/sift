@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders a rule leaves empty go too: off the disk, and out of the library.
-
-A folder goes only once files of the rule have left it and the disk says nothing is in it, so one
-holding a file Sift has no row for stays. The ruled folder itself always stays, since new files come
-in there, and so do a folder with a rule of its own and one shared or kept private by itself: made
-again under the same name, it would have lost that. The folders one run removes are one receipt,
-whose Undo moves that run's files back, each making its folder again."""
 
 from __future__ import annotations
 
@@ -34,11 +27,9 @@ from sift.slices.organize.rules import Placed
 
 log = get_logger(__name__)
 
-#: The payload keys of a run's removed folders, and of the folder their files went to.
 FOLDERS = "folders"
 MOVED_TO = "to"
 
-# Files left these folders by a rule in an earlier run, one that left others behind or stopped.
 _LEFT_BY_A_RULE = """
 SELECT DISTINCT from_folder_id FROM file_moves
  WHERE moved_by_sift = 1 AND kind = 'move' AND undone_at IS NULL
@@ -48,31 +39,23 @@ SELECT DISTINCT from_folder_id FROM file_moves
 
 @dataclass(frozen=True, slots=True)
 class Out:
-    """One file a run moved out: the path it left, and its move, none for an archive."""
-
     rel_path: str
     move_id: str | None
 
 
 class Emptied:
-    """The folders a rule's run leaves empty, removed."""
-
     def __init__(self, database: Database, library: LibraryStore, access: Repository) -> None:
         self._db = database
         self._library = library
         self._access = access
 
     async def remove(self, placed: Placed, ruled: set[str], out: Sequence[Out]) -> int:
-        """Remove every folder under the rule's own that its files left empty, deepest first;
-        how many went. `ruled` are the folders with a rule. A disk that stops answering ends it,
-        and the rule's next run finds what is left."""
         root = await self._library.get_root(placed.source.root_id)
         if root is None:
             return 0
         base = Path(root.abs_path)
         gone: list[FolderRow] = []
         try:
-            # A drive that has gone away answers as an empty one would.
             if await ask(base, partial(os.path.isdir, system_path(base))):
                 for folder in await self._left(placed, out):
                     if folder.id in ruled or await self._access.grants_on(
@@ -90,8 +73,6 @@ class Emptied:
         return len(gone)
 
     async def _left(self, placed: Placed, out: Sequence[Out]) -> list[FolderRow]:
-        """The folders under the rule's own that its files left, and those above them, deepest
-        first."""
         source = placed.source
         below = {
             one.rel_path: one
@@ -113,11 +94,9 @@ class Emptied:
         return [below[path] for path in deepest]
 
     async def _record(self, placed: Placed, gone: list[FolderRow], out: Sequence[Out]) -> None:
-        """One line for the run's folders, with an Undo where files left them that can go back."""
         paths = {one.rel_path for one in gone}
         moves = [one.move_id for one in out if one.move_id and _parent(one.rel_path) in paths]
         one = len(gone) == 1
-        # App History counts runs of one title as one line, so one folder is named in it.
         name = PurePosixPath(gone[0].rel_path).name
         title = (
             f"Removed the empty folder {name}" if one else f"Removed {len(gone):,} empty folders"
@@ -142,8 +121,6 @@ class Emptied:
 
 
 def worded(recorded: Recorded) -> Worded | None:
-    """ "Sift removed the empty folder Trips after moving the files to the folder Kept", or None for
-    a receipt that names no folder."""
     held = recorded.held()
     folders = held.get(FOLDERS)
     if not isinstance(folders, list) or not folders:

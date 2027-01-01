@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A greyed press inside a Hint that speaks only when there is a reason, in a sheet that Escape
-	   closes. */
 	import Hint from './Hint.svelte';
 
 	let { why = '' }: { why?: string } = $props();

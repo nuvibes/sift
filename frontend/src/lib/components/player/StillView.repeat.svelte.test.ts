@@ -1,12 +1,3 @@
-/* What happens at the end, on a picture.
- *
- * A run set to Repeat all moves off a picture after its rest, so the answer moving the run has to
- * be changeable from the screen it is moving, not drawn dimmed there ("A picture has no end to
- * repeat"). The answer is one, held where every player reads it
- * (`dwell.mode`), and a picture moves a run on by the same rule a clip's end does
- * (`run.movesOnAfter`): Repeat one and Stop at the end stay on it, Repeat all rests and moves on.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import StillHarness from './StillHarness.svelte';
@@ -34,15 +25,12 @@ function takeDown() {
 	host?.remove();
 }
 
-/** The account's answers, as if they had arrived: photographs included, and `mode` at the end. */
 function answers(mode: LoopMode) {
 	dwell.known = true;
 	dwell.pictures = true;
 	dwell.mode = mode;
 }
 
-/** A photograph in a run: `onplayedthrough` is where the run goes once it has rested. The run
-    brought it up unless `reachedByRun` says a press did. */
 function picture(onplayedthrough?: () => void, reachedByRun = true) {
 	takeDown();
 	host = document.createElement('div');
@@ -54,7 +42,6 @@ function picture(onplayedthrough?: () => void, reachedByRun = true) {
 	flushSync();
 }
 
-/** The drawer's control for what happens at the end, whichever answer it shows; opens the drawer. */
 function endControl(): HTMLButtonElement {
 	if (!host.querySelector('.panel')) {
 		(host.querySelector('[aria-label="More controls"]') as HTMLElement).click();
@@ -158,8 +145,6 @@ describe('the control on a picture', () => {
 });
 
 describe('the bar on a picture in a run', () => {
-	/** The bar's presses, left to right, by their glyph: the shape under the hand. The end's control
-	    says its answer, which is the thing changing here, so it is read as the one control it is. */
 	function barShape(): string[] {
 		const ends = new Set(['Repeat all', 'Repeat one', 'Stop at the end']);
 		return [...host.querySelectorAll('.player-bar button')].map((one) => {
@@ -224,7 +209,6 @@ describe('R and S on a picture', () => {
 });
 
 describe('the phone, on a picture', () => {
-	/** The still's offer to the phone, mounted alone: nothing here needs the stage. */
 	function offer() {
 		takeDown();
 		host = document.createElement('div');
@@ -245,7 +229,6 @@ describe('the phone, on a picture', () => {
 		expect(remote.state().repeat).toBe('loop_all');
 		const repeat = remote.actions['player.repeat'];
 		expect(repeat, 'the phone has no repeat press on a picture').toBeDefined();
-		// Place 0 is Stop at the end, in the order the control cycles through.
 		expect(repeat?.({ key: null, value: 0 })).toBe(true);
 		expect(dwell.mode).toBe('once');
 

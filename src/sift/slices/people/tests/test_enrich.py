@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a person and a site are read and written when a stash-box answers about them.
-
-The kernel decides WHAT is written, field by field, from the registry and the rule somebody chose
-for each. These two are the other half: how to get at the rows once that is settled. Nothing here
-decides anything, and that separation is the point.
-
-Four kinds of field land in four places, and the ones with consequences are the list ones. An
-import ADDS to an alias list; the form's save replaces it, because a form sends the whole list. A
-writer that used the form's statement would delete every alias a stash-box did not happen to carry.
-
-And usernames: an address a box lists joins the person to a username only where a file is already
-filed under it; every other address is kept as a link on the person, and nothing is made for it.
-"""
 
 from __future__ import annotations
 
@@ -39,8 +26,6 @@ pytestmark = pytest.mark.anyio
 
 
 class _Naming:
-    """Turns a name into a row. `known` is what this library already has."""
-
     def __init__(self, known: set[str] | None = None) -> None:
         self.known = set(known or ())
         self.made: list[str] = []
@@ -67,31 +52,16 @@ class _Naming:
     async def tag_named(self, name: str, *, creating: bool) -> str | None:
         return await self._named(name, creating=creating)
 
-    async def mark_pmv_creator(self, person_id: str) -> None:  # pragma: no cover (see below)
-        """Never reached from here, and stood in for all the same.
-
-        Who MAKES the edits is a claim a stash-box makes about a FILE it recognised, so the file's
-        writer is the only one that says it. Leaving the verb off this double would have made that a
-        fact about the double rather than about the writers, and mypy would have said so first.
-        """
+    async def mark_pmv_creator(self, person_id: str) -> None:  # pragma: no cover
         self.marked.append(person_id)
 
-    async def mark_created_by_box(  # pragma: no cover (see `mark_pmv_creator` above)
+    async def mark_created_by_box(  # pragma: no cover
         self, kind: str, local_id: str, source_id: str
     ) -> None:
-        """Never reached from here either, and stood in for the same reason.
-
-        Which box INVENTED a row is learned while applying an answer about a FILE, so the file's
-        writer is the only one that says it. The double carries the verb so that stays a fact about
-        the writers rather than about the double.
-        """
         self.made_by.append((kind, local_id, source_id))
 
 
 def _list(held: Mapping[str, object], key: str) -> list[object]:
-    """One list field out of a record. The record's values are `object`, because a record holds
-    whatever the registry says a field is, so reading one for a comparison narrows it here rather
-    than at every assertion."""
     value = held[key]
     assert isinstance(value, list)
     return value
@@ -116,7 +86,6 @@ async def _a_person(temp_db: Database, name: str = "Jane") -> str:
 
 
 async def _address(temp_db: Database, site: str, url: str) -> None:
-    """A Site's address, which is the first of its links (`sites.SITE_ADDRESS`)."""
     await temp_db.execute(
         "INSERT INTO site_links (id, site_id, url, label, created_at) VALUES (?, ?, ?, NULL, 0)",
         (new_id(), site, url),
@@ -138,7 +107,6 @@ async def _a_tag(temp_db: Database, tag_id: str, name: str) -> None:
 async def _a_filed_username(
     temp_db: Database, site: str, handle: str, url: str | None = None
 ) -> str:
-    """A username on a Site with one file filed under it: the only kind an address joins."""
     _, username_id = await seed_site_username(
         temp_db, site=site, name=handle, url=url, made=by_sift("stash")
     )
@@ -154,14 +122,9 @@ async def _a_filed_username(
     return username_id
 
 
-# --- a person ------------------------------------------------------------------------------------
-
-
 async def test_a_person_reads_their_lists_from_the_tables_the_lists_live_in(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A plan built against a person whose aliases came back empty would offer to write every alias
-    they already have."""
     person = await _a_person(temp_db)
     await service.add_alias(person, "JD")
     await service.add_link(person, "https://example.test/jane")
@@ -178,9 +141,6 @@ async def test_a_person_reads_their_lists_from_the_tables_the_lists_live_in(
 async def test_many_people_read_together_are_each_what_their_own_reads_say(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The survey reads every linked person in five reads; a plan against one person reads them
-    through the one-person statements. The two must agree field for field and in list order, or a
-    disagreement would show on the panel and not on the wall filter."""
     first = await _a_person(temp_db, "Esme Wrenfield")
     second = await _a_person(temp_db, "Bryn Calloway")
     alone = await _a_person(temp_db, "Cassia Lynn")
@@ -209,8 +169,6 @@ async def test_many_people_read_together_are_each_what_their_own_reads_say(
         one["aliases"] = [row.alias for row in await service.aliases_of(person)]
         one["links"] = [row.url for row in await service.links_of(person)]
         one["tags"] = [str(row["name"]) for row in await service.tags_of_person(person)]
-        # The accounts are the one-person read's own: the batch and the one read must agree on
-        # them, and the rest of the record is checked field by field above.
         one["accounts"] = (await writer.current(person))["accounts"]
         assert many[person] == one
         assert await writer.current(person) == one
@@ -241,8 +199,6 @@ async def test_a_persons_usernames_are_read_back_as_the_site_the_name_and_the_ad
 async def test_an_address_on_no_site_sift_can_name_is_kept_as_a_link_and_makes_nothing(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A box's page with no Site name is no username anywhere: it stays a link on the person. The
-    catalog's own answer for no Site is the same: nothing filed, nothing to join."""
     assert await filed_username(temp_db, site="  ", name="esmewrenfield") == FiledAt(None, None)
     person = await _a_person(temp_db)
     writer = PersonWriter(service, _Naming())
@@ -265,8 +221,6 @@ async def test_an_address_on_no_site_sift_can_name_is_kept_as_a_link_and_makes_n
 async def test_a_person_is_never_among_the_names_an_answer_would_invent(
     service: PeopleService,
 ) -> None:
-    """Applying a stash-box's answer ABOUT somebody is a write to a person who already exists. The
-    pass that would create people is the bulk one over files, and the file's writer counts those."""
     writer = PersonWriter(service, _Naming())
 
     unknown = await writer.missing({"name": "Somebody Else", "tags": ["blonde"]})
@@ -277,8 +231,6 @@ async def test_a_person_is_never_among_the_names_an_answer_would_invent(
 async def test_a_persons_usernames_never_ask_for_a_site(
     service: PeopleService,
 ) -> None:
-    """A username is joined only where a file is filed under it, and an address is otherwise a
-    link: neither makes a Site, so none is ever missing on a person's account."""
     writer = PersonWriter(service, _Naming({"Known"}))
 
     unknown = await writer.missing(
@@ -315,9 +267,6 @@ async def test_a_record_field_is_written_and_the_rest_of_the_record_is_left_alon
 async def test_an_alias_is_added_rather_than_replacing_what_is_there(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """An import never removes what is already there. The form's save replaces the whole list,
-    because a form sends the whole list, and using that statement here would delete every alias a
-    stash-box did not happen to carry."""
     person = await _a_person(temp_db)
     await service.add_alias(person, "JD")
     writer = PersonWriter(service, _Naming())
@@ -331,17 +280,6 @@ async def test_an_alias_is_added_rather_than_replacing_what_is_there(
 async def test_an_alias_this_person_already_answers_to_is_not_an_error(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A stash-box repeating a name Sift already holds must not take the write down.
-
-    The alias collation folds unaccented A-Z, so "JD" and "jd" on one person are one alias, and
-    the planner cannot see that, because it compares the strings it was given. So a box that files
-    somebody under a different case offers a spelling that looks new and inserts as a duplicate,
-    every single time that person is enriched.
-
-    Raised out of this writer, it would go up through the planner and out of the batch job,
-    stopping it where it stood with the rest of the people never asked about. The service knows a
-    duplicate is not an error (`ensure_alias`), and this goes through it.
-    """
     person = await _a_person(temp_db)
     await service.add_alias(person, "JD")
     writer = PersonWriter(service, _Naming())
@@ -352,16 +290,12 @@ async def test_an_alias_this_person_already_answers_to_is_not_an_error(
 
     held = await writer.current(person)
     assert _texts(held, "aliases") == ["JD", "Jane Doe"]
-    # And the field is still reported as written, because one of the two landed.
     assert "aliases" in written
 
 
 async def test_a_list_field_whose_every_entry_was_already_held_is_not_counted_as_written(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """`write` answers with what LANDED, its own stated rule, for the two list fields too:
-    counted from what was ASKED for, a person the box agrees with entirely would report both as
-    written and the log line would say so."""
     person = await _a_person(temp_db)
     await service.add_alias(person, "JD")
     await service.add_link(person, "https://example.test/jane")
@@ -414,8 +348,6 @@ async def test_a_tag_is_made_and_put_on_when_creating_was_asked_for(
 async def test_a_username_is_not_made_under_a_site_the_run_may_not_invent(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The site is looked up BEFORE anything is written, so a run that may not create rows does not
-    make a Username under a Site it just invented."""
     person = await _a_person(temp_db)
     writer = PersonWriter(service, _Naming())
 
@@ -432,8 +364,6 @@ async def test_a_username_is_not_made_under_a_site_the_run_may_not_invent(
 async def test_a_username_entry_missing_its_site_or_its_name_is_dropped_and_the_rest_kept(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A tolerant reader in front of a strict writer. An entry missing its site is a fact about a
-    stash-box's data rather than a fault here, and one bad entry must not lose the other nine."""
     person = await _a_person(temp_db)
     await _a_filed_username(temp_db, "SomeSite", "esmewrenfield")
     writer = PersonWriter(service, _Naming({"SomeSite"}))
@@ -461,8 +391,6 @@ async def test_a_username_entry_missing_its_site_or_its_name_is_dropped_and_the_
 async def test_an_address_on_a_host_this_library_lives_at_is_a_username_there(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A blank site is the adapter saying the icon pack does not know the host. The library may:
-    a Site whose own address is on that host is where the username goes."""
     person = await _a_person(temp_db)
     site = new_id()
     await temp_db.execute("INSERT INTO sites (id, name) VALUES (?, ?)", (site, "Clipvault"))
@@ -494,9 +422,6 @@ async def test_an_address_on_a_host_this_library_lives_at_is_a_username_there(
 async def test_an_address_alone_makes_no_username_and_is_kept_as_a_link_on_its_site(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """THE RULE: a username on a Site exists only when a file is filed under it. A box listing a
-    person's model page on a Site the library knows, with nothing filed under that name, gives
-    the person a link on that Site; no username is made, and no Site either."""
     person = await _a_person(temp_db)
     site = await _a_site(temp_db, "Clipvault")
     naming = _Naming({"Clipvault"})
@@ -521,7 +446,6 @@ async def test_an_address_alone_makes_no_username_and_is_kept_as_a_link_on_its_s
 async def test_an_address_on_a_site_nobody_has_made_makes_no_site(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The box names a Site this library has never had: still only a link, and no Site."""
     person = await _a_person(temp_db)
     naming = _Naming()
     writer = PersonWriter(service, naming)
@@ -545,8 +469,6 @@ async def test_an_address_on_a_site_nobody_has_made_makes_no_site(
 async def test_an_address_on_no_site_anybody_knows_is_a_link_and_makes_no_site(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A person's own domain, an agency: a plain link on the person, counted with the links,
-    never a Site called by the box's word for the kind of link."""
     person = await _a_person(temp_db)
     naming = _Naming()
     writer = PersonWriter(service, naming)
@@ -570,10 +492,7 @@ async def test_an_address_on_no_site_anybody_knows_is_a_link_and_makes_no_site(
 @pytest.mark.parametrize(
     ("name", "address"),
     [
-        # A PAGE on the host is not the Site's own address: a box lists a studio's page on another
-        # site among its links, and matching it would file that site's addresses under the studio.
         ("Clipvault", "https://agency.example.test/about/clipvault"),
-        # A label is never a site, wherever it says it lives.
         ("Modeling Agency", "https://agency.example.test"),
     ],
 )
@@ -613,9 +532,6 @@ async def test_a_list_field_that_is_not_a_list_writes_nothing(
 
     held = await writer.current(person)
     assert (held["aliases"], held["links"], held["accounts"]) == ([], [], [])
-
-
-# --- a site --------------------------------------------------------------------------------------
 
 
 async def test_a_site_reads_its_lists_from_their_own_tables(
@@ -660,8 +576,6 @@ async def test_a_sites_record_is_written_and_its_lists_are_added_to(
     held = await writer.current(site)
     assert _texts(held, "aliases") == ["Elsewhere", "Otherwhere"]
     assert held["links"] == ["https://example.test/site"]
-    # The notes are not a record field: they are the site's own column, and the record is what a
-    # stash-box could have an opinion on. Read from the row itself.
     row = await temp_db.fetch_one("SELECT notes FROM sites WHERE id = ?", (site,))
     assert row is not None
     assert row["notes"] == "A note."
@@ -688,8 +602,6 @@ async def test_a_persons_addresses_are_added_rather_than_replacing_what_is_there
 async def test_a_tag_a_person_already_carries_is_not_counted_as_one_to_invent(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The count is what the confirm button shows, so a name this library already has must not be
-    in it, twice over for a name that turns up under two fields."""
     writer = PersonWriter(service, _Naming({"blonde"}))
 
     assert await writer.missing({"tags": ["blonde", "blonde"]}) == ()
@@ -727,9 +639,6 @@ async def test_a_sites_tag_is_skipped_unless_creating_was_asked_for(
 
 
 class _Minting(_Naming):
-    """Makes a real Site when creating is allowed, as the wiring's naming does: Sift's pass word,
-    which `record_who_invented` then turns into the box's."""
-
     def __init__(self, database: Database, known: set[str] | None = None) -> None:
         super().__init__(known)
         self._db = database
@@ -757,7 +666,6 @@ async def _maker_of(temp_db: Database, name: str) -> tuple[object, object]:
 async def test_a_parent_a_box_names_is_one_more_site_it_could_invent(
     service: PeopleService,
 ) -> None:
-    """Listed where the permission is asked for, like any Site a box names."""
     writer = SiteWriter(service, _Naming({"Northlight Group"}))
 
     assert await writer.missing({"parent": "Harbour Network"}) == (
@@ -769,8 +677,6 @@ async def test_a_parent_a_box_names_is_one_more_site_it_could_invent(
 async def test_a_parent_a_box_names_is_made_through_the_naming_and_only_when_allowed(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """Never made as if somebody typed it: through the naming seam, so the run records the box as
-    its maker, and not at all where inventing Sites was not allowed."""
     site = await _a_site(temp_db)
     naming = _Minting(temp_db)
     writer = SiteWriter(service, naming)
@@ -796,8 +702,6 @@ async def test_a_parent_a_box_names_is_made_through_the_naming_and_only_when_all
 async def test_a_parent_a_box_names_that_would_make_a_loop_is_dropped(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A box naming a Site's own child as its parent is refused by the rule the form's save uses,
-    and the answer is dropped rather than raised: nothing else the box said is lost."""
     parent = await _a_site(temp_db, "Harbour Network")
     child = await _a_site(temp_db, "Harbour Films")
     await temp_db.execute("UPDATE sites SET parent_id = ? WHERE id = ?", (parent, child))
@@ -825,7 +729,6 @@ async def test_a_parent_a_box_names_that_would_make_a_loop_is_dropped(
 async def test_a_parent_somebody_takes_on_reconcile_is_theirs(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A person choosing the box's parent made it, and the row says who."""
     site = await _a_site(temp_db)
     writer = SiteWriter(service, _Minting(temp_db))
 
@@ -835,7 +738,6 @@ async def test_a_parent_somebody_takes_on_reconcile_is_theirs(
 
 
 async def test_each_writer_says_which_subject_it_owns(service: PeopleService) -> None:
-    """One writer per subject, and which one it is has to be readable without running it."""
     assert PersonWriter(service, _Naming()).subject is Subject.PERSON
     assert SiteWriter(service, _Naming()).subject is Subject.SITE
 
@@ -843,12 +745,6 @@ async def test_each_writer_says_which_subject_it_owns(service: PeopleService) ->
 async def test_a_name_and_notes_are_counted_beside_the_record_columns(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The two fields that are not record columns still have to appear in what was written.
-
-    They live on the person's own row and are written by their own statement, so nothing in the
-    column list names them, and the count on a confirm screen is made of this answer. A writer
-    that wrote a name and did not say so would report one field where three landed.
-    """
     person = await _a_person(temp_db)
     writer = PersonWriter(service, _Naming())
 
@@ -867,8 +763,6 @@ async def test_a_name_and_notes_are_counted_beside_the_record_columns(
 async def test_two_tags_landing_on_a_person_are_still_one_field_written(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """`written` names FIELDS and not rows. Both tags go on; "tags" is said once, because the
-    confirm screen counts the fields a plan decided rather than the rows underneath them."""
     person = await _a_person(temp_db)
     ids = {"blonde": new_id(), "freckled": new_id()}
     for name, tag_id in ids.items():
@@ -884,8 +778,6 @@ async def test_two_tags_landing_on_a_person_are_still_one_field_written(
         person, {"tags": list(ids)}, creating=True, actor=Actor.sift("stash")
     )
 
-    # One FIELD, counted twice: the key is what the confirm toast counts and the number is what
-    # the History line says: "2 tags" rather than "tags".
     assert written == {"tags": 2}
     assert _texts(await writer.current(person), "tags") == ["blonde", "freckled"]
 
@@ -893,7 +785,6 @@ async def test_two_tags_landing_on_a_person_are_still_one_field_written(
 async def test_two_tags_landing_on_a_site_are_still_one_field_written(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """The same for a site, and asserted separately because it is a second copy of the loop."""
     site = await _a_site(temp_db)
     ids = {"adult": new_id(), "amateur": new_id()}
     for name, tag_id in ids.items():
@@ -916,8 +807,6 @@ async def test_two_tags_landing_on_a_site_are_still_one_field_written(
 async def test_an_address_the_person_already_holds_is_not_counted_again(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """A second fetch from the same box offers the same address: nothing is added, and the count
-    says so rather than claiming a link that was already there."""
     person = await _a_person(temp_db)
     writer = PersonWriter(service, _Naming())
     values = {
@@ -940,8 +829,6 @@ async def test_an_address_the_person_already_holds_is_not_counted_again(
 async def test_asking_about_nobody_reads_nothing(
     service: PeopleService, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A survey with no linked people is answered without a read: five statements over an empty
-    list would each scan their table's index for nothing."""
 
     async def _no_reads(*_: object) -> object:
         raise AssertionError("a read was made for an empty list")
@@ -952,8 +839,6 @@ async def test_asking_about_nobody_reads_nothing(
 
 
 def test_a_site_invented_by_an_act_of_neither_a_user_nor_a_named_pass_says_so_as_unsaid() -> None:
-    """A user's act is theirs and a named pass of Sift's is that pass's; anything else, a box or a
-    pass with no name, is recorded as unsaid rather than claimed for somebody."""
     from sift.kernel.access.catalog import MADE_UNSAID, by_sift
     from sift.kernel.access.catalog import by_user as made_by_user
     from sift.slices.people.service_base import _made_by

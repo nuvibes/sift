@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The settings endpoints, generated from the registry rather than written per setting."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 
 def _service(request: Request) -> SettingsService:
-    """The whole store, which only this feature may have; others take the read-only view."""
     return part_of(request, SERVICE)
 
 
@@ -70,8 +68,6 @@ async def update_settings(
 
 
 async def _from_outside(request: Request, viewer: Viewer, keys: set[str]) -> None:
-    """From outside an admin changes their own preferences, and what guests may do with the
-    password given again; every other setting of the whole Sift reaches the computer."""
     if not viewer.is_admin or not came_from_outside(request):
         return
     whole = {

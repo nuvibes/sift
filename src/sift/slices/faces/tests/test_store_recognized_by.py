@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a person is recognized by: references, models and measuring again."""
 
 from __future__ import annotations
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to, so a slice test's
-# database has it. Registration happens at import and the fixtures migrate at setup.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import (
     Ingested,
@@ -28,9 +25,6 @@ pytestmark = pytest.mark.integration
 async def test_matching_and_grouping_see_only_the_faces_the_model_in_use_described(
     store: Store, temp_db: Database, clip: Ingested, other_clip: Ingested
 ) -> None:
-    """Two models' numbers are the same length and mean nothing to each other. A file the
-    previous model described is out of matching and grouping until it is measured again, and it
-    is what the pass that measures again is handed."""
     await record(store, clip.asset.id)
     await record(store, other_clip.asset.id)
     await temp_db.execute(
@@ -101,11 +95,6 @@ async def test_the_gallery_is_one_models_references_and_the_rest_wait_to_be_meas
 async def test_measuring_a_file_again_replaces_its_numbers_carries_every_decision_and_undoes_the_arithmetic(
     store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """The one transaction that a model change rests on. Each face's numbers are replaced; the
-    three memories that hold a copy of a face's numbers (a name given, a pile set aside, a pile
-    built by hand) are found by the copy and given the new ones, which is only possible at
-    this moment; what Sift decided by arithmetic is undone and what a person decided stays; and
-    the scan is restamped, which puts the file back into matching."""
     person = await make_person(temp_db, "Ada Lovelace")
     named, matched = await record(store, clip.asset.id, 2, distinct=True)
     named_face = (await store.faces_of(named))[0]
@@ -214,8 +203,6 @@ async def test_stored_pictures_are_read_together_and_a_missing_one_reads_as_none
 async def test_taking_a_name_off_takes_back_the_pictures_that_face_gave_them(
     store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """What taking a name off has to do as well as taking the name off. Otherwise a face agreed to
-    by mistake goes on being one of the things that person is recognized by, permanently."""
     person = await make_person(temp_db, "Ada Lovelace")
     tracks = await record(store, clip.asset.id, count=1)
     detections = await store.faces_of(tracks[0])
@@ -239,8 +226,6 @@ async def test_taking_a_name_off_takes_back_the_pictures_that_face_gave_them(
 async def test_taking_a_name_off_a_face_with_no_picture_left_takes_nothing_back(
     store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """A reference is keyed by the identity of its picture, so a face whose crops have gone from
-    disk cannot say which rows it put there. Nothing is removed rather than something guessed."""
     person = await make_person(temp_db, "Ada Lovelace")
     tracks = await record(store, clip.asset.id, count=1)
     for detection in await store.faces_of(tracks[0]):
@@ -261,17 +246,12 @@ async def test_taking_a_name_off_a_face_with_no_picture_left_takes_nothing_back(
 async def test_how_many_appearances_somebody_agreed_to(
     store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """Not the same number as their reference count, and the difference is why it is reported:
-    agreeing to one appearance files every stored picture of it, so eight decisions can add
-    thirty-odd references and a bar that jumps by thirty reads as broken when it is truthful."""
     person = await make_person(temp_db, "Ada Lovelace")
     tracks = await record(store, clip.asset.id, count=3)
 
     assert await store.confirmed_appearances(person) == 0
 
     await store.attribute(tracks[0], person, confidence=1.0, attribution=Attribution.CONFIRMED)
-    # Two of the other kind rather than one, so that counting the wrong side of the comparison
-    # gives a different number rather than the same one by coincidence.
     await store.attribute(tracks[1], person, confidence=0.7, attribution=Attribution.MATCHED)
     await store.attribute(tracks[2], person, confidence=0.6, attribution=Attribution.MATCHED)
 
@@ -279,8 +259,6 @@ async def test_how_many_appearances_somebody_agreed_to(
 
 
 async def test_everybodys_reference_count_in_one_answer(store: Store, temp_db: Database) -> None:
-    """For a picker drawing several people together. Asking per row turns choosing a name into one
-    request per keystroke per candidate."""
     ada = await make_person(temp_db, "Ada Lovelace")
     grace = await make_person(temp_db, "Grace Hopper")
     await make_person(temp_db, "Nobody At All")
@@ -304,19 +282,12 @@ async def test_everybodys_reference_count_in_one_answer(store: Store, temp_db: D
 
     counts = await store.reference_counts()
 
-    # People with no references are absent rather than zero: that is what the table can say.
     assert counts == {ada: 2, grace: 1}
 
 
 async def test_the_count_that_decides_a_bar_is_of_this_models_pictures_only(
     store: Store, temp_db: Database
 ) -> None:
-    """Two questions, two answers, and only one of them is about the comparison being made.
-
-    A screen reporting how well covered somebody is wants every picture of them. The bar Sift
-    attaches to them at wants the ones a comparison actually reads, and after a model change
-    those differ, so counting all of them there would lower the bar on evidence nothing is using.
-    """
     ada = await make_person(temp_db, "Ada Lovelace")
     for index, model in enumerate(("test-recognizer", "test-recognizer", "an-older-model")):
         await store.add_reference(

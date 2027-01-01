@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pieces a thread is folded and worded from, asked one rule at a time.
-
-A receipt's payload is a string its queue wrote, so anything unreadable in it is nothing rather
-than an error on a page somebody opened to find out what happened. The folds decide which of two
-lines about one press goes, and a line that should have stood and went is a missing act.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +9,6 @@ from typing import Any, cast
 
 import pytest
 
-# Imported for their side effect: registering the record's, the faces' and the stash-boxes' tables.
 import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
@@ -63,12 +56,8 @@ ANSWER = ("person", PERSON, BOX, "birthdate")
 
 
 def line(kind: str, at: int, **fields: Any) -> Event:
-    """One line of a thread, of this kind at this moment, with whatever else the case names."""
     plain = Event(at=at, actor=Actor.YOU, actor_name=None, kind=kind, pieces=say.said(kind))
     return replace(plain, **fields)
-
-
-# --- what a receipt's payload declares ------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -104,7 +93,6 @@ def test_a_receipt_declares_the_faces_it_answered_and_only_a_yes_or_a_no_counts(
 
 @pytest.mark.unit
 def test_a_receipt_cut_short_after_a_key_it_declares_says_nothing() -> None:
-    """Naming the key is what has it decoded, so this one is read and found broken."""
     whole = {"subject": "person", "local_id": PERSON, "box_id": BOX, "key": "birthdate"}
     kept = json.dumps({RECEIPT_KEPT: [{**whole, "how": KEPT_BY_THE_PRESS}]})
     faces = json.dumps(
@@ -120,7 +108,6 @@ def test_a_receipt_cut_short_after_a_key_it_declares_says_nothing() -> None:
 
 @pytest.mark.unit
 def test_a_receipt_that_declares_nothing_is_never_decoded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A payload listing every file of a press is read on the event loop, once per act drawn."""
     decoded: list[str] = []
 
     def loads(text: str) -> object:
@@ -137,9 +124,6 @@ def test_a_receipt_that_declares_nothing_is_never_decoded(monkeypatch: pytest.Mo
     declared = json.dumps({"link": {"kind": "asset", "id": FILE, "words": "it", "href": "/a"}})
     assert receipt_link(declared) == Link(kind="asset", id=FILE, name="it", href="/a")
     assert decoded == [declared]
-
-
-# --- one line per press ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -160,9 +144,6 @@ def test_a_face_line_no_receipt_answered_for_stands_as_it_was() -> None:
     assert one_line_per_face_answer([receipt, answered, unanswered]) == [receipt, unanswered]
 
 
-# --- a stored title's words -----------------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_a_declared_link_is_placed_on_its_words_only_where_the_title_has_them() -> None:
     link = Link(kind="person", id=PERSON, name="Jane Roe")
@@ -180,9 +161,6 @@ def test_here_in_a_title_is_the_file_and_a_name_before_it_is_left_alone() -> Non
     named = say.said(say.thing("person", PERSON, "Jane Roe"), " was named here")
     file = Link(kind="asset", id=FILE, name="clip.png")
     assert say.text_of(the_file_named(named, file)) == "Jane Roe was named in clip.png"
-
-
-# --- how sure a face match was --------------------------------------------------------------------
 
 
 @pytest.mark.anyio
@@ -223,7 +201,6 @@ async def test_a_face_match_says_how_sure_it_was_on_the_persons_page(
         temp_db, rows, {"d1": file, "d2": file}, own=say.thing("person", PERSON, "Jane Roe")
     )
 
-    # A match of somebody else, read on this page, keeps its title.
     assert set(lines) == {"d1"}
     assert say.text_of(lines["d1"]).startswith("Sift recognized Jane Roe in clip.png")
     assert await face_sures(temp_db, [(FILE, PERSON), (FILE, OTHER)]) == {
@@ -242,9 +219,6 @@ async def test_no_face_is_sure_of_anything_where_faces_were_never_read(
 ) -> None:
     await temp_db.execute("DROP TABLE face_tracks")
     assert await face_sures(temp_db, [(FILE, PERSON)]) == {}
-
-
-# --- who did it, and what a box's answer refused ---------------------------------------------------
 
 
 @pytest.mark.unit
@@ -280,7 +254,6 @@ async def test_a_kept_answer_is_read_the_one_way_on_every_kind_of_page(
 
     events = await kept_events(temp_db, say.thing(subject, PERSON, "Jane Roe"))
 
-    # Oldest first, and a key breaks a tie within one second.
     assert [(one.at, one.answer) for one in events] == [
         (AT, (subject, PERSON, BOX, "mid_note")),
         (AT + 1, (subject, PERSON, BOX, "alpha_note")),
@@ -290,9 +263,6 @@ async def test_a_kept_answer_is_read_the_one_way_on_every_kind_of_page(
         ("kept_mine", Actor.SOMEBODY, None)
     }
     assert "StashDB" in say.text_of(events[0].pieces)
-
-
-# --- the folds that make one line of a press -------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -324,7 +294,6 @@ def test_a_box_counts_a_filing_whose_site_is_gone_and_lists_only_what_has_a_page
 
 @pytest.mark.unit
 def test_every_act_a_box_line_takes_is_one_it_counts() -> None:
-    """The box's line always has something to say: `_said_by` hands it only these acts."""
     assert {*_FOLDS_BY_SOURCE, "filed"} <= {act for act, _kind, _words in _BOX_WROTE}
 
 
@@ -343,7 +312,6 @@ def test_a_receipt_that_says_only_decided_keeps_its_title_though_its_thing_is_he
     file = Piece("clip.mp4", kind="asset", id="01HX0000000000000000001006")
     kept = _decided_line(cast(Row, stored), about, own=file)
     assert kept == titled("Grouped 3 pictures", None)
-    # The same receipt carrying a real verb is worded from the record instead.
     worded = _decided_line(cast(Row, {**stored, "verb": "added"}), about, own=file)
     assert worded != titled("Grouped 3 pictures", None)
     assert "Harbour" in say.text_of(worded)

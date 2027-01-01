@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The docs site's Markdown, read into blocks of plain text that the Documentation pane draws.
- * The build runs it (`scripts/docs_pages.js`), and anything it does not know stops the build. */
 
 export type DocLink =
 	| { kind: 'page'; slug: string; anchor?: string }
@@ -8,7 +6,6 @@ export type DocLink =
 	| { kind: 'place'; path: string }
 	| { kind: 'outside'; href: string };
 
-/** A run of text: a plain string, or words with a mark. */
 export type DocInline =
 	string | { kind: 'strong' | 'code'; text: string } | { kind: 'link'; text: string; to: DocLink };
 
@@ -35,13 +32,11 @@ export interface DocPage {
 export type DocMenuItem = { slug: string; title: string } | { label: string; items: DocMenuItem[] };
 
 export interface DocBook {
-	/** The front page's words, drawn above the menu. */
 	home: DocBlock[];
 	menu: DocMenuItem[];
 	pages: Record<string, DocPage>;
 }
 
-/** What only the build knows: where a link goes and which picture a path names. */
 interface DocReading {
 	link(href: string): DocLink;
 	screen(src: string): string;
@@ -53,7 +48,6 @@ const refuse = (what: string): never => {
 	throw new DocRefused(what);
 };
 
-/** The front matter's title and menu order, and the Markdown under it. */
 export function frontOf(markdown: string): { title: string; order?: number; body: string } {
 	const text = markdown.replace(/\r\n?/g, '\n');
 	const end = text.startsWith('---\n') ? text.indexOf('\n---\n', 3) : -1;
@@ -75,7 +69,6 @@ function unquoted(value: string): string {
 	return value;
 }
 
-/** The id the docs site gives a heading: lower case, punctuation dropped, spaces as hyphens. */
 export function slugOf(words: string): string {
 	return words
 		.toLowerCase()
@@ -83,7 +76,6 @@ export function slugOf(words: string): string {
 		.replace(/ /g, '-');
 }
 
-/** The words of some runs, without their marks. */
 export function wordsOf(inline: DocInline[]): string {
 	return inline.map((run) => (typeof run === 'string' ? run : run.text)).join('');
 }
@@ -96,7 +88,6 @@ const FENCE = /^(```|~~~)/;
 const IMAGE_LINE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 const TABLE_RULE = /^\|(?:\s*:?-+:?\s*\|)+$/;
 
-/** Read one page's Markdown into blocks. */
 export function readBlocks(body: string, reading: DocReading): DocBlock[] {
 	const page = new PageReader(reading);
 	const lines = body.replace(/\r\n?/g, '\n').split('\n');
@@ -120,7 +111,6 @@ class PageReader {
 		this.reading = reading;
 	}
 
-	/** Read the line at `at`, and return the last line it used. */
 	line(lines: string[], at: number): number {
 		const line = lines[at] as string;
 		if (FENCE.test(line)) return this.code(lines, at);
@@ -191,7 +181,6 @@ class PageReader {
 		return anchors;
 	}
 
-	/** A block that cannot carry an anchor refuses one left waiting for it. */
 	private plain(what: string): void {
 		this.flush();
 		if (this.anchors.length > 0) refuse(`an anchor before ${what}: ${this.anchors.join(', ')}`);
@@ -250,7 +239,6 @@ class PageReader {
 		return at - 1;
 	}
 
-	/** Runs that may not carry an anchor. */
 	private bare(text: string): DocInline[] {
 		const { inline, anchors } = this.runs(text);
 		if (anchors.length > 0) refuse(`an anchor where none is drawn: ${text}`);
@@ -278,7 +266,6 @@ const INLINE_ANCHOR = /^<a id="([^"]+)"><\/a>/;
 const ENTITY = /^&(#\d+|[a-z]+);/;
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
 
-/** The runs of one line: bold, code, links and plain text, with the anchors it carries. */
 export function inlineOf(
 	text: string,
 	reading: DocReading
@@ -364,7 +351,6 @@ class Runs {
 	}
 }
 
-/** Text with its character references written out; one the pane does not know stops the build. */
 function decoded(text: string): string {
 	return text.replace(/&(#\d+|[a-z]+);/g, (whole, name: string) => {
 		if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)));

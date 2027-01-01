@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder of people past Windows' path limit is counted, read and imported as any other."""
 
 from __future__ import annotations
 
@@ -27,8 +26,6 @@ DEEP = "d" * 120
 
 @pytest.fixture(autouse=True)
 def really_off() -> Iterator[None]:
-    """The whole test, its set-up included, in a process where Windows itself refuses a plain
-    path past the limit: what a PC with the setting off is."""
     with long_paths_really_off():
         yield
 
@@ -54,7 +51,6 @@ def people(really_off: None, tmp_path: Path) -> Path:
 
 
 def test_a_plain_call_past_the_limit_fails_here(people: Path) -> None:
-    """What every other test in this file stands on."""
     assert not people.exists()
     with pytest.raises(FileNotFoundError):
         (people / "a").write_bytes(b"")
@@ -72,7 +68,6 @@ def test_a_deep_folder_of_people_is_counted_whole(people: Path) -> None:
 
 
 def test_the_pictures_of_a_deep_person_are_not_left_out_without_a_word(tmp_path: Path) -> None:
-    """The folder fits and its pictures do not: it was listed, and each picture read as no file."""
     ada = tmp_path / ("w" * (230 - len(str(tmp_path)) - 1))
     picture = _written(ada / ("p" * 40 + ".jpg"), b"one")
     note = _written(ada / ("n" * 40 + ".txt"), b"notes")

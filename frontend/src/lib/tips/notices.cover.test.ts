@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A Notice whose having been seen could not be read. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { notices } from './notices.svelte';
 

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking one address for its facial fingerprints file.
-
-https only, on the public internet only, every redirect looked at here before it is followed, the
-answer capped in bytes and in time, and nothing about this library in the request: the address as
-it was given, the session's own headers, and the two that ask whether the file changed.
-
-The session and its route come from outside (`Opener`): the guarded session on the way out the
-installation's downloads take, so a tunnel that is down refuses rather than going out directly.
-"""
 
 from __future__ import annotations
 
@@ -25,17 +16,12 @@ from sift.kernel.sizes import size_said
 
 log = get_logger(__name__)
 
-#: The only scheme asked. A test's stand-in on loopback speaks plain http and widens this.
 SCHEMES = frozenset({"https"})
 
-#: The most one file may be. A person in a file is about 2 kB a face of numbers, so this holds
-#: tens of thousands of people with pictures; a bigger answer is not a facial fingerprints file.
 MOST_BYTES = 200_000_000
 
-#: The longest one check may take, connecting, redirects and the whole body together.
 MOST_SECONDS = 600.0
 
-#: The most redirects followed before giving up.
 MOST_HOPS = 5
 
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
@@ -52,14 +38,10 @@ NO_ROUTE = "The tunnel for downloads isn't connected. Turn it on in Settings > S
 
 
 def answered(status: int) -> str:
-    """What a check that got an error back says."""
     return f"The address returned an error ({status}). Nothing was changed."
 
 
 class Refused(Exception):
-    """A check that took nothing in, with the one sentence that says why. `read` is how many
-    bytes of the answer were read before it was refused."""
-
     def __init__(self, said: str, *, reason: str, read: int = 0) -> None:
         super().__init__(said)
         self.reason = reason
@@ -68,24 +50,17 @@ class Refused(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Fetched:
-    """A newer file, and what the address said about it for the next check."""
-
     raw: bytes
     etag: str | None
     modified: str | None
 
 
-#: Holds the way out for an address and yields a guarded session on it, with its proxy (None for
-#: direct). Raises where the way out cannot be taken.
 Opener = Callable[[str], AbstractAsyncContextManager[tuple[aiohttp.ClientSession, str | None]]]
 
-#: Refuses an address that is not public (`UrlRejected`), or raises `OSError` where the name
-#: cannot be looked up now; `here` is False through a proxy, which resolves names itself.
 Vet = Callable[[str, bool], Awaitable[object]]
 
 
 def host_of(url: str) -> str:
-    """The host alone, the one part of an address ever shown or logged."""
     try:
         return (urlsplit(url).hostname or "").lower()
     except ValueError:
@@ -93,7 +68,6 @@ def host_of(url: str) -> str:
 
 
 def refusal_of_address(url: str) -> str | None:
-    """Why an address can never be subscribed to, before anything is asked, or None."""
     try:
         parts = urlsplit(url.strip())
     except ValueError:
@@ -108,8 +82,6 @@ def refusal_of_address(url: str) -> str | None:
 async def fetch(
     url: str, *, etag: str | None, modified: str | None, opener: Opener, vet: Vet
 ) -> Fetched | None:
-    """The file at `url` if it changed since `etag` / `modified`, None if it did not. Raises
-    `Refused` with the sentence to show."""
     try:
         async with asyncio.timeout(MOST_SECONDS):
             return await _fetch(url, etag=etag, modified=modified, opener=opener, vet=vet)
@@ -160,7 +132,6 @@ async def _fetch(
 async def _opened(
     url: str, opener: Opener
 ) -> AsyncIterator[tuple[aiohttp.ClientSession, str | None]]:
-    """The session on its way out; only the opening is caught, so a refusal inside stays its own."""
     async with AsyncExitStack() as stack:
         try:
             opened = await stack.enter_async_context(opener(url))
@@ -171,7 +142,6 @@ async def _opened(
 
 
 async def _vetted(url: str, vet: Vet, *, here: bool) -> None:
-    """Every hop is https and public before it is asked."""
     problem = refusal_of_address(url)
     if problem is not None:
         raise Refused(problem, reason="scheme")
@@ -179,7 +149,6 @@ async def _vetted(url: str, vet: Vet, *, here: bool) -> None:
         await vet(url, here)
     except UrlRejected as rejected:
         if rejected.reason != "private_address":
-            # A name that does not exist is on no network at all.
             raise Refused(UNREACHED, reason="unreached") from None
         raise Refused(PRIVATE, reason="private_address") from None
     except OSError:
@@ -187,7 +156,6 @@ async def _vetted(url: str, vet: Vet, *, here: bool) -> None:
 
 
 async def _capped(answer: aiohttp.ClientResponse) -> bytes:
-    """The body, refused the moment it passes `MOST_BYTES`, never read whole first."""
     declared = answer.content_length
     if declared is not None and declared > MOST_BYTES:
         raise Refused(TOO_LARGE, reason="too_large")

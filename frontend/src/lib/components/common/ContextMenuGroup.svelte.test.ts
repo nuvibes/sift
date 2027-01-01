@@ -1,10 +1,3 @@
-/*
- * A menu is divided into its parts by its groups, and the line between two parts is the group's.
- *
- * Drawn for real: the declared list through `VerbMenuItems`, opened through the three-dot door,
- * with the group's own stylesheet in the document, so what is asserted is which lines a person
- * would actually see rather than which elements happen to exist.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -29,7 +22,6 @@ afterEach(() => {
 
 const run = () => {};
 
-/** Declared out of order on purpose: the menu's order is the groups', never the declaration's. */
 const VERBS: Verb[] = [
 	{ id: 'delete', label: 'Delete', icon: 'delete', destructive: true, run },
 	{ id: 'share', label: 'Share', icon: 'group', group: 'share', run },
@@ -55,7 +47,6 @@ async function open(props: { verbs: Verb[]; extra?: 'rows' | 'none' }) {
 
 const rows = () => [...document.querySelectorAll('[role="menuitem"]')].map(words);
 
-/** The lines a person sees: separators the stylesheet has not taken away. */
 const lines = () =>
 	[...document.querySelectorAll('[role="menu"] .menu-separator')].filter(
 		(line) => getComputedStyle(line).display !== 'none'
@@ -71,7 +62,6 @@ describe('a menu drawn from a declared list', () => {
 	it('draws one line between each two groups and none above the first', async () => {
 		await open({ verbs: VERBS });
 
-		// Four groups (file, keep, share, and Delete alone), so three lines.
 		expect(lines()).toHaveLength(3);
 		const groups = [...document.querySelectorAll('[role="menu"] .menu-group')];
 		expect(
@@ -101,7 +91,6 @@ describe('a menu drawn from a declared list', () => {
 			]
 		});
 
-		// No group declared: the declaration's own order, and nothing fenced.
 		expect(rows()).toEqual(['Beta', 'Alpha']);
 		expect(document.querySelector('[role="menu"] .menu-separator')).toBeNull();
 	});

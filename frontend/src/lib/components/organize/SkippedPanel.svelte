@@ -1,24 +1,4 @@
 <script lang="ts">
-	/*
-	 * Files in your own folders that Sift read, would not take, and left exactly where they were.
-	 *
-	 * The other half of the same refusal that fills Quarantine, and the two are apart because they
-	 * have opposite answers to "where is my file". A quarantined file is in a folder of Sift's own
-	 * and Sift may move it. One of these is untouched on somebody's own disk: Sift reads a library
-	 * and does not rearrange it, so all that exists is a note saying it walked past.
-	 *
-	 * A file removed from Sift is listed here too, and Try again brings it back. Those rows can be
-	 * picked, or all of them together, and brought back with one press.
-	 *
-	 * Which is why the only action here is Try again. There is nothing to delete (the file is
-	 * not Sift's) and nothing to import, because letting one through does not push it past the
-	 * gate. It forgets the refusal, and the next scan reads the file properly. A file that really is
-	 * what Sift thought is refused again, which is the right answer for somebody who pressed this
-	 * on a hunch.
-	 *
-	 * Grouped by folder, because the first thing somebody asks of a list of paths is which drive
-	 * they are on.
-	 */
 	import {
 		ActionBar,
 		Button,
@@ -44,7 +24,6 @@
 
 	let problem = $state<string | undefined>(undefined);
 
-	/* Removed files picked for one press, by folder and path; `everyRemoved` is the whole list's. */
 	const REMOVED = 'removed_from_sift';
 	let picked = $state<Set<string>>(new Set());
 	let everyRemoved = $state(false);
@@ -54,8 +33,6 @@
 		return `${rootId}\n${one.rel_path}`;
 	}
 
-	/* How big the picked files are, read off their own rows: they are paths Sift no longer holds,
-	 * so there is nothing to ask. None when a pick of every one reaches past the rows listed. */
 	const pickedBytes = $derived.by(() => {
 		let bytes = 0;
 		let known = 0;
@@ -83,7 +60,6 @@
 		everyRemoved = false;
 	}
 
-	/** What the press came to: nothing is on the wall until a scan, which may wait to be pressed. */
 	async function sayNext(what: string) {
 		await taskList.ensure();
 		const waits = taskList.row('scan')?.when === 'press';
@@ -120,11 +96,9 @@
 	async function letThrough(rootId: string, one: Skipped) {
 		problem = await refused.allow(rootId, one.rel_path);
 		if (problem === undefined) void sayNext(nameOf(one.rel_path));
-		// The card's count and the record behind it both changed. Nothing else announces it.
 		answered.changed();
 	}
 
-	/** When something happened, the way somebody reads a date. */
 	function on(seconds: number): string {
 		return onRecord(seconds);
 	}
@@ -136,8 +110,6 @@
 		message={problem ?? refused.rereadProblem}
 	/>
 
-	<!-- No sentence here: the screen above draws the card's own, which says exactly this (see
-	     `SkippedQueue.survey`), and one fact gets one wording. -->
 	{#if refused.loading && !refused.loaded}
 		<PanelLoading of="rows" />
 	{:else if !refused.loaded}
@@ -220,7 +192,6 @@
 		margin: var(--space-2) 0 var(--space-2);
 	}
 
-	/* What the list above it leaves out, in quiet ink. */
 	.left-out {
 		margin: var(--space-3) 0 0;
 		color: var(--sift-ink-3);
@@ -232,15 +203,11 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* A row keeps its subject on one line, and cuts it there: a path and its sentence are read. */
 	.path {
 		overflow-wrap: anywhere;
 		white-space: normal;
 	}
 
-	/* The sentence under a row's name. Inside the row's own subject rather than a snippet of its
-	   own, because a `DataRow` has one subject and everything else about it is trailing or an
-	   action, and a second line here is part of what the row IS about, not a figure beside it. */
 	.why {
 		display: block;
 		margin-block-start: var(--space-1);

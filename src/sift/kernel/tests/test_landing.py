@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What runs for a file that has just landed, and what happens when it will not.
-
-The properties worth holding are the two that decide whether this can ever break an import: a hook
-that raises is logged and the next one still runs, and a registry with no handle installed does
-nothing at all rather than failing.
-"""
 
 from __future__ import annotations
 
@@ -21,8 +15,6 @@ pytestmark = [pytest.mark.unit]
 
 
 class _Noted:
-    """A landing that writes down what it was handed."""
-
     def __init__(
         self, name: str, seen: list[tuple[str, str, str]], roots: list[str | None] | None = None
     ) -> None:
@@ -48,7 +40,6 @@ class _Refuses:
 
 @pytest.fixture(autouse=True)
 def _clean_registry() -> object:
-    """Each case gets the registry to itself: it is process-global, like every other one here."""
     kept = landing.registered_landings()
     landing._REGISTERED.clear()
     landing.install(None)
@@ -66,7 +57,6 @@ def test_a_name_is_claimed_once() -> None:
 
 @pytest.mark.asyncio
 async def test_nothing_runs_until_a_handle_is_installed(tmp_path: Path) -> None:
-    """A build that forgot the wiring is inert rather than quietly wrong."""
     seen: list[tuple[str, str, str]] = []
     landing.register_landing("one", lambda database: _Noted("one", seen))
     await landing.landed(tmp_path / "a.mp4", "identity-a", settings=Settings(), root_id=None)
@@ -93,8 +83,6 @@ async def test_every_landing_is_handed_the_file_and_its_identity(tmp_path: Path)
 
 @pytest.mark.asyncio
 async def test_every_landing_is_told_the_folder_the_file_is_going_into(tmp_path: Path) -> None:
-    """A landing a folder can switch off has to ask THAT folder, and at staging the destination is
-    the only folder there is to ask. None where nothing is known, handed on as None."""
     roots: list[str | None] = []
     landing.register_landing("one", lambda database: _Noted("one", [], roots))
     database = Database(tmp_path / "landing.sqlite3")
@@ -110,8 +98,6 @@ async def test_every_landing_is_told_the_folder_the_file_is_going_into(tmp_path:
 
 @pytest.mark.asyncio
 async def test_a_landing_that_raises_never_fails_the_landing(tmp_path: Path) -> None:
-    """The import is what somebody asked for. Work done on the side while the bytes happened to be
-    local is not, and it must not be able to take the import down with it."""
     seen: list[tuple[str, str, str]] = []
     landing.register_landing("refuses", lambda database: _Refuses())
     landing.register_landing("after", lambda database: _Noted("after", seen))
@@ -127,7 +113,6 @@ async def test_a_landing_that_raises_never_fails_the_landing(tmp_path: Path) -> 
 
 @pytest.mark.asyncio
 async def test_a_landing_is_built_once_and_kept(tmp_path: Path) -> None:
-    """Building one per file would open whatever it holds on every import."""
     built = 0
 
     def build(database: Database) -> _Noted:
@@ -149,8 +134,6 @@ async def test_a_landing_is_built_once_and_kept(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_installing_again_drops_what_was_built_against_the_old_handle(tmp_path: Path) -> None:
-    """A landing bound to a database that has been closed is worse than none: it would fail every
-    import quietly for the rest of the run."""
     built = 0
 
     def build(database: Database) -> _Noted:
@@ -172,8 +155,6 @@ async def test_installing_again_drops_what_was_built_against_the_old_handle(tmp_
 
 
 class _Store:
-    """The content store's one read a landing may make, answering from a dict."""
-
     held: ClassVar[dict[str, object]] = {}
 
     def __init__(self, database: object, settings: Settings) -> None:
@@ -187,9 +168,6 @@ class _Store:
 async def test_the_known_shape_is_the_files_own_row_or_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A landing asks what Sift already holds about the bytes it was handed: the kind, and the
-    probe's answer where the probe has run. Bytes Sift has no row for yet answer None rather than a
-    shape made up from defaults, because a landing deciding on an invented shape decides wrongly."""
     from types import SimpleNamespace
 
     from sift.kernel.content import identity

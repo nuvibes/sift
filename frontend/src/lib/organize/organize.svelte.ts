@@ -1,5 +1,3 @@
-/* The workbench: what is waiting, and taking a decision back. */
-
 import { api } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { type ToastWords } from '$lib/components/common/toast-pieces';
@@ -8,23 +6,17 @@ import { recorded } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
 import { bandsOf, tabsFor, unsettledOf } from '$lib/organize/bands';
 
-/* One thing to draw on a card. */
 export type Preview = components['schemas']['PreviewView'];
 
-/** One pile on the board. */
 export type Queue = components['schemas']['QueueView'];
 
 export type Board = components['schemas']['BoardView'];
 
-/* The board, held between visits. Every wall keeps its rows in a store like this one, draws the
- * last answer immediately and replaces it when a fresh one lands. */
 export class Held {
 	found = $state<Board | null>(null);
 
-	/* A request already in flight, so several screens asking together ask once. */
 	#asking: Promise<Board> | null = null;
 
-	/** Ask the server, and PUBLISH the ask while it is in flight. */
 	async refresh(): Promise<Board> {
 		const asking = board().then((answer) => {
 			this.found = answer;
@@ -39,7 +31,6 @@ export class Held {
 		}
 	}
 
-	/** Ask again for the queues one screen draws, and put their answers into the board as held. */
 	async refreshOnly(names: readonly string[]): Promise<Board> {
 		if (this.found === null || names.length === 0) return this.refresh();
 		const answer = await board(names);
@@ -59,8 +50,6 @@ export class Held {
 		return merged;
 	}
 
-	/** A decision moved the counts of the tabs `queue` stands among: said to be unknown, as before a
-	 * first count, until they are asked for again. The old figures are wrong from here on. */
 	async recount(queue: string): Promise<void> {
 		const held = this.found;
 		if (held === null) return;
@@ -74,14 +63,9 @@ export class Held {
 		};
 		try {
 			await this.refreshOnly(names);
-		} catch {
-			// Unread: a tab without a number, never one with the wrong number.
-		}
+		} catch {}
 	}
 
-	/* The board answers immediately with what it has; a card whose piles are still being counted asks
-	 * for them on its own, apart from every other card, and is filled in when its answer lands. A
-	 * card whose request fails keeps what it had. */
 	#countLate(answer: Board): void {
 		for (const band of bandsOf(answer.queues)) {
 			for (const card of band.cards) {
@@ -95,8 +79,6 @@ export class Held {
 		}
 	}
 
-	/* A card's own answer, put into the board as it is NOW: only a pile that is still waiting for
-	 * its count is replaced, so a newer board that already brought it is never set back. */
 	#fill(fresh: Board): void {
 		const held = this.found;
 		if (held === null) return;
@@ -106,44 +88,35 @@ export class Held {
 		this.found = { ...held, queues: held.queues.map((one) => landed(one) ?? one) };
 	}
 
-	/** The board, if it is not already here. For a screen that NEEDS it but does not own it. */
 	async ensure(): Promise<void> {
 		if (this.found !== null) return;
 		try {
-			// Whatever is already in flight, from either half.
 			await (this.#asking ?? this.refresh());
-		} catch {
-			// See above: a crumb that stays generic is not a failure worth telling anybody about.
-		}
+		} catch {}
 	}
 }
 
 export const heldBoard = new Held();
 
-/** The board, or only the queues `only` names. */
 export async function board(only?: readonly string[]): Promise<Board> {
 	return only ? api.get<Board>('/workbench', { query: { only } }) : api.get<Board>('/workbench');
 }
 
-/** What taking one decision back did: whether anything went back, and how much of it. */
 export type Undone = components['schemas']['UndoneView'];
 
 export async function undo(id: string): Promise<Undone> {
 	return api.post<Undone>(`/workbench/decisions/${encodeURIComponent(id)}/undo`, {});
 }
 
-/** The toast for an undo answer: `whole` when every act went back, `none` when nothing did. */
 export function undoneLine(answer: Undone, whole: string, none: string): ToastWords {
 	if (answer.pieces?.length) return answer.pieces;
 	if (answer.said) return answer.said;
 	return answer.undone ? whole : none;
 }
 
-/** That a decision was made, for anything drawing counts that a decision changes. */
 class Answered {
 	stamp = $state(0);
 
-	/** Something was decided, or taken back. Anything showing a count should ask again. */
 	changed(): void {
 		this.stamp += 1;
 		recorded.changed();
@@ -152,8 +125,6 @@ class Answered {
 
 export const answered = new Answered();
 
-/** Take back one press's decisions, the newest first. Every one is tried; one refused fails all.
- * `back` is how many went back. */
 async function undoAll(ids: readonly string[]): Promise<{ answer: Undone; back: number }> {
 	const each: Undone[] = [];
 	const refused: unknown[] = [];
@@ -168,11 +139,9 @@ async function undoAll(ids: readonly string[]): Promise<{ answer: Undone; back: 
 	return { answer: back[0] ?? each[0], back: back.length };
 }
 
-/** Say what a decision did, and offer to take it back: one, or every one a press wrote. */
 export function decided(
 	message: ToastWords,
 	decision: string | readonly string[] | null,
-	/* `back` words how many decisions the Undo took back; without it several are counted. */
 	options: { after?: () => void | Promise<void>; back?: (count: number) => ToastWords } = {}
 ): void {
 	const ids = (typeof decision === 'string' ? [decision] : (decision ?? [])).filter(Boolean);

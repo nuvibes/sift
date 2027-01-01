@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A tag that does not exist yet. A tag is the one kind whose whole record is on its own row,
-	 * so the create and the record are two writes to one table rather than writes to several. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
@@ -28,8 +26,6 @@
 				aliases: ((draft.aliases as string[]) ?? []).map((one) => one.trim()).filter(Boolean),
 				parent: String(draft.parent ?? '').trim()
 			});
-			// The picture LAST, because it goes on a row and the row was made by the line above:
-			// there is nothing to put a cover on until the create has answered.
 			if (cover) await tags.uploadCover(made.id, cover);
 			toasts.show([thing('tag', made.id, name), ' was added'], { tone: 'success' });
 		} catch (error) {

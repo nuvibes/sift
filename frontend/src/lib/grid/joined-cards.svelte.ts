@@ -1,21 +1,11 @@
-/*
- * A phone's wall of cards as one scroll: `CardPaging` holds a run of rows, and this follows the box
- * they scroll in, asks for the rows after or before as an end comes near, and keeps the card on
- * screen where it is when rows join above it. The wall of files has its own (`JoinedWall`), which
- * lays its tiles out by arithmetic; cards are laid out by the stylesheet, so this reads them.
- */
-
 import { tick, untrack } from 'svelte';
 import { keptBy, type KeptPlace } from '$lib/components/shell/page-scroll';
 import type { CardPaging } from './cards.svelte';
 
-/** How many screenfuls from an end of what is held the rows past it are asked for. */
 const AHEAD_SCREENS = 2;
 
-/** How long a scroll rests before the wall says where it is. */
 const RESTED_MS = 200;
 
-/** On a child of the wall that is a heading between cards, not a card. */
 export const BETWEEN_CARDS = 'data-between-cards';
 
 export function cardsIn(wall: HTMLElement): HTMLElement[] {
@@ -24,7 +14,6 @@ export function cardsIn(wall: HTMLElement): HTMLElement[] {
 	);
 }
 
-/** The first of `cards`, which run down the wall, that `passes`; their number where none does. */
 function firstWhere(cards: readonly HTMLElement[], passes: (box: DOMRect) => boolean): number {
 	let from = 0;
 	let to = cards.length;
@@ -36,19 +25,15 @@ function firstWhere(cards: readonly HTMLElement[], passes: (box: DOMRect) => boo
 	return from;
 }
 
-/** Follow one wall for as long as it is drawn. Called in an effect; the answer stops it. */
 export function joinCards(wall: HTMLElement, area: HTMLElement, paging: CardPaging): () => void {
 	let cards: HTMLElement[] = [];
-	/* The top card on screen and where it stood, by which the scroll is put right. */
 	let seen: { card: HTMLElement; y: number } | null = null;
-	/* On the list's first row, where newer ones come in over it rather than out of sight. */
 	let onFirstRow = true;
 	let resting: ReturnType<typeof setTimeout> | undefined;
 
 	const edge = () => area.getBoundingClientRect().top;
 	const yOf = (card: HTMLElement) => card.getBoundingClientRect().top - edge();
 
-	/* A card with a pixel left on screen is not on it: a scroll stops at whole pixels, a row may not. */
 	function look(): void {
 		if (cards.length === 0 || area.clientHeight <= 0) return;
 		const top = edge();
@@ -78,8 +63,6 @@ export function joinCards(wall: HTMLElement, area: HTMLElement, paging: CardPagi
 		if (!paging.arriving && seen) paging.rested(paging.range.offset);
 	}
 
-	/* The cards were laid out again: a page asked for is shown from its first row, and under
-	   anything else the card on screen stays where it is. */
 	function settle(landed: boolean): void {
 		cards = cardsIn(wall);
 		if (landed && paging.arriving) {
@@ -117,7 +100,6 @@ export function joinCards(wall: HTMLElement, area: HTMLElement, paging: CardPagi
 
 	$effect(() => {
 		if (paging.landings === 0) return;
-		/* After the tick: a wall may hand its rows on through an effect of its own. */
 		void tick().then(() => wall.isConnected && untrack(() => settle(true)));
 	});
 

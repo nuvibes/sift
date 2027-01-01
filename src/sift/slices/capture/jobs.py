@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The import job: the background half of taking an upload or a paste in."""
 
 from __future__ import annotations
 
@@ -25,23 +24,19 @@ log = get_logger(__name__)
 
 IMPORT = "import"
 
-#: Origins that Sift staged; scans and downloads never come through here.
 _STAGED_ORIGINS = frozenset({Origin.DROP, Origin.PASTE, Origin.UPLOAD})
 
 
 class StagingGone(JobFailedPermanently):
-    """The staged file an import was queued for is not there. Nothing to retry: it will not return."""
+    pass
 
 
-#: How the sentence of a refused file opens. The client offers Quarantine on these words.
 REFUSED_OPENS = "Sift didn't import the file."
 
-#: Kept as long as a settled job, so a failed import can be retried from Activity.
 STAGING_KEEP_SECONDS = SETTLED_RETENTION_SECONDS
 
 
 async def run_import(context: JobContext, *, settings: Settings, reindexer: ReindexSeam) -> None:
-    """Import a staged file: resolve it from its id, then run the one pipeline over it."""
     staging_id = context.payload.get("staging_id")
     dest_folder_id = context.payload.get("dest_folder_id")
     if not isinstance(staging_id, str) or not is_id(staging_id):
@@ -68,22 +63,17 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
             probe_priority=context.hands_out_at,
         )
         if outcome.already_at is not None:
-            # Nothing landed: the note is the sentence the drop answers with.
             await context.set_note(f"Already in your library: {outcome.already_at}")
     except IngressRejected as refused:
         why = why_left_out(refused.reason.value, str(refused), refused.detected)
-        # Finished, with nothing to mend: the file is in Quarantine and no retry reads it
-        # differently, so the run is done and its note is the sentence the upload answers with.
         await context.set_note(f"{REFUSED_OPENS} {why}")
     except JobFailedPermanently:
         await _remove(staging_dir)
         raise
-    # Any other failure keeps the staged file so the queue's retry still has it.
     await _remove(staging_dir)
 
 
 async def _named_after(source: Path, asset_id: str, context: JobContext) -> Path:
-    """A staged screenshot, renamed after the present name of the file it was taken of."""
     asset = await context.content.get(asset_id)
     if asset is None:
         return source
@@ -108,7 +98,6 @@ async def _remove(staging_dir: Path) -> None:
 def sweep_staging(
     data_dir: Path, *, keep_seconds: float = STAGING_KEEP_SECONDS, now: float | None = None
 ) -> int:
-    """Remove staged files older than the queue keeps a job for. Blocking; how many went."""
     staging_root = data_dir / STAGING_DIR_NAME
     if not staging_root.is_dir():
         return 0
@@ -128,7 +117,6 @@ def sweep_staging(
 
 
 def _staged_origin(value: object) -> Origin:
-    """The origin from the payload, refused unless it is one this job actually stages."""
     if not isinstance(value, str):
         raise ValueError("an import needs to know where its bytes came from")
     try:
@@ -141,7 +129,6 @@ def _staged_origin(value: object) -> Origin:
 
 
 def _staged_file(staging_dir: Path) -> Path:
-    """The one file in a staging directory. Blocking."""
     if not staging_dir.is_dir():
         raise StagingGone(
             f"Sift couldn't import the file because its temporary copy, {staging_dir.name}, "
@@ -157,7 +144,6 @@ def _staged_file(staging_dir: Path) -> Path:
 
 
 def register_handlers(*, settings: Settings, reindexer: ReindexSeam) -> None:
-    """Claim the import job type. Called once, at boot, before anything queues one."""
     register_handler(
         IMPORT,
         partial(run_import, settings=settings, reindexer=reindexer),

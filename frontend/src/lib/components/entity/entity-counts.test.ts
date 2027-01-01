@@ -47,14 +47,6 @@ it("draws the cells in the rail's order on every kind of card, whatever its own 
 	expect(tag).toEqual(['people', 'sites', 'loops']);
 });
 
-/*
- * The row is one line at every size a card comes in.
- *
- * The sizes are the card rungs: a card is at least 200, 260, 320 or 400 wide (`justify.ts`
- * CARD_WIDTHS), its body pads by 12 a side and the row is pulled out 8 on its start side, so the
- * row has the card's width less 16. A cell is 16 + 16 + 4 = 36 of padding, glyph and gap plus its
- * figure; real cells are 41-51 wide. The fold is about 30, and the gap between cells 4.
- */
 const ROW_OF = (card: number) => card - 2 * 12 + 8;
 const GAP = 4;
 const PLUS = 30;

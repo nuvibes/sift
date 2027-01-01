@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The six walls and a Collection's own page, when what they read fails: a fault in Sift itself is
- * said with the reference its log line has, and any other failure in the screen's own sentence.
- * The answers go through the real client, so the reference comes from the header a 500 carries. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { collections } from '$lib/library/collections.svelte';
@@ -38,7 +35,6 @@ const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 interface Screen {
 	what: string;
 	path: string;
-	/** The read that fails, under `/api`. */
 	read: string;
 	own: string;
 	load: () => Promise<{ default: unknown }>;
@@ -109,7 +105,6 @@ const SCREENS: Screen[] = [
 let failing: { read: string; status: number };
 let drawn: ReturnType<typeof mount> | undefined;
 
-/* The first page loads most of the client. */
 beforeAll(async () => {
 	for (const { load } of SCREENS) await load();
 }, 60_000);
@@ -150,7 +145,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** The problem line of a screen whose read is answered with this status. */
 async function lineOf(screen: Screen, status: number, role: Viewer['role']) {
 	failing = { read: screen.read, status };
 	session.viewer = { id: 'u1', username: 'wren', role } as Viewer;

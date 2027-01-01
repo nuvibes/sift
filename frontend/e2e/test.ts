@@ -10,8 +10,6 @@ import { ORIGIN } from './own';
 
 export { expect };
 
-/** A request still waiting as the test ended: what it asked, by the names in its query and never
-    their values, and for how long. */
 function unanswered(request: Request, since: number): string {
 	const { pathname, searchParams } = new URL(request.url());
 	const names = [...new Set(searchParams.keys())].join('&');
@@ -19,12 +17,8 @@ function unanswered(request: Request, since: number): string {
 	return `unanswered: ${request.method()} ${pathname}${names && `?${names}`} after ${waited} s`;
 }
 
-/** The page's own word on a failure: console errors, uncaught errors, requests that failed, were
-    refused or were never answered. Attached beside the photograph only when the test did not end as expected, so
-    a blank page on a runner says why. */
 export const test = base.extend<{ page: Page }, { launchOptions: LaunchOptions }>({
 	launchOptions: [PORTS_IN_ORDER, { scope: 'worker' }],
-	/* This worker's own Sift, in place of the one address the configuration names. */
 	baseURL: ORIGIN,
 	page: async ({ page }, use, testInfo) => {
 		const said: string[] = [];

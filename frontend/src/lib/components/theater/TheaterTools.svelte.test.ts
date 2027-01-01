@@ -1,8 +1,3 @@
-/*
- * Theater's own controls on the top bar: what acts on the whole wall, and nothing about one cell.
- * A cell's Screenshot is in that cell's drawer, first, where the popout player's drawer keeps it.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

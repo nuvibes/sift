@@ -1,14 +1,8 @@
-/*
- * The facts a panel of diagnostics is made of, shared by the player and a Theater cell. The file's
- * own facts are `$lib/library/facts`; these add the panel's `Unknown` where a record draws a dash.
- */
-
 import * as facts from '$lib/library/facts';
 import type { components } from '$lib/api/schema';
 
 const UNKNOWN = 'Unknown';
 
-/** Every field may be null, and all eight are carried, so none is reported unknown while held. */
 export type FileFacts = Pick<
 	components['schemas']['AssetDetail'],
 	'width' | 'height' | 'container' | 'size_bytes' | 'vcodec' | 'acodec' | 'fps' | 'bit_depth'
@@ -25,7 +19,6 @@ export function rate(file: FileFacts | null | undefined): string {
 	return facts.rate(file?.fps) ?? UNKNOWN;
 }
 
-/* Reduced by the GCD; a shape nobody says out loud is reported as a decimal. */
 export function ratio(file: FileFacts | null | undefined): string {
 	const across = file?.width;
 	const down = file?.height;
@@ -39,7 +32,6 @@ export function ratio(file: FileFacts | null | undefined): string {
 	return `${(across / down).toFixed(2)}:1`;
 }
 
-/* Overall: size over length, the number that decides whether a file streams. */
 export function bitrate(file: FileFacts | null | undefined, seconds: number): string {
 	const bytes = file?.size_bytes;
 	if (!bytes || bytes <= 0 || !Number.isFinite(seconds) || seconds <= 0) return UNKNOWN;
@@ -56,10 +48,6 @@ export function size(bytes: number | null | undefined): string {
 	return facts.size(bytes) ?? UNKNOWN;
 }
 
-/*
- * How the file is being played, as a participle (direct play, remuxing, transcoding), never the
- * code's own words. `copy_kind` says which of two problems a remux was for, in brackets.
- */
 export function playingAs(route: string | null | undefined, copy?: string | null): string {
 	if (route === 'direct') return 'Direct play';
 	if (route === 'remux') return copy === 'repaired' ? 'Remuxing (repaired)' : 'Remuxing';
@@ -90,10 +78,6 @@ export function bufferedAhead(
 
 export { clock } from '$lib/shell/duration';
 
-/**
- * What to say about a file whose sound is stored far from its picture, for the item detail and a
- * Theater cell. Opens on what somebody NOTICES; the repaired sentence is the player's own.
- */
 function repairWords(state: string | null | undefined): string {
 	if (state === 'repaired') return REPAIRED_WORDS;
 	if (state === 'pending') {
@@ -102,7 +86,6 @@ function repairWords(state: string | null | undefined): string {
 			"The copy has the same quality, and the original file doesn't change."
 		);
 	}
-	/* The one where something is wrong for the reader; a wall has no link, so it stands alone. */
 	if (state === 'off') {
 		return (
 			'This video may stutter when you skip through it. To let Sift create an optimized copy, ' +
@@ -112,20 +95,14 @@ function repairWords(state: string | null | undefined): string {
 	return '';
 }
 
-/** The server's `_COPY_REASON`, held once so a test can hold the two together. */
 export const REPAIRED_WORDS =
 	'This is an optimized copy that plays smoothly when you skip. The quality is the same. ' +
 	"The original file doesn't change.";
 
-/**
- * Why the file takes the path it takes, in the server's words, for the file page, the corner panel
- * and a Theater cell alike. An unread file is left out.
- */
 export function noticeWords(
 	plan: { route: string; reason: string; streamable?: boolean } | null | undefined,
 	repair: string | null | undefined
 ): string {
-	// Said by the panel over the picture already.
 	if (plan && plan.route === 'transcode' && plan.streamable === false) return '';
 	if (plan && plan.route !== 'direct' && plan.route !== 'unread') return plan.reason;
 	return repairWords(repair);

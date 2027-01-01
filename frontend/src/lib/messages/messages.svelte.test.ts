@@ -1,6 +1,3 @@
-/* The envelope and its panel, drawn from a stand-in list in each state: the badge says the unread
- * count and nothing at nought, a row reads unread twice over, a press opens its thing and reads it,
- * and a long list is a first few with "Show N more". */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -163,7 +160,6 @@ it('lists each thing of a message about several, a first few at a time, and read
 	const panel = draw(MessagesPanel, { inbox, now: NOW, onleave: left });
 	const [many, one] = [...panel.querySelectorAll('li.message')];
 	expect(one.querySelector('details')).toBeNull();
-	// The row itself leads nowhere: there is no one thing it is about.
 	expect(many.querySelector('a.open')).toBeNull();
 
 	const each = many.querySelector('details') as HTMLDetailsElement;

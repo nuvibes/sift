@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The files sharing a song with this one: the lookalikes' strip, and its reasons, exactly. A
-	 * group by fingerprint, not a ranking; the heading counts it and opens the Files wall at
-	 * `same_music:<id>`. Absent when empty; the server counts only what this account may see.
-	 */
 	import Button from '$lib/components/common/Button.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
@@ -27,13 +22,11 @@
 
 	interface Props {
 		id: string;
-		/** For the chip on the Files wall, which would otherwise read the ID. */
 		name?: string | null;
 	}
 
 	let { id, name = null }: Props = $props();
 
-	/** `--strip-tall`, held equal by the test beside this, as the lookalikes' is. */
 	const TALL = 96;
 
 	let group = $state<SameMusic | null>(null);
@@ -46,7 +39,6 @@
 	onDestroy(() => previews.dispose());
 
 	$effect(() => {
-		// The last file's group goes first.
 		const asked = id;
 		group = null;
 		void (async () => {
@@ -54,13 +46,11 @@
 				const found = await sameMusicOf(asked);
 				if (asked === id) group = found;
 			} catch {
-				// A feature nobody switched on: no strip.
 				if (asked === id) group = null;
 			}
 		})();
 	});
 
-	/* Read again in place on a pairing pass, never blanked. */
 	whenChanged(sameMusicChanges, () => {
 		const asked = id;
 		sameMusicOf(asked).then(
@@ -76,14 +66,12 @@
 	const count = $derived(group?.count ?? files.length);
 	const tail = $derived(count === 1 ? '1 file' : `${count.toLocaleString()} files`);
 
-	/* Name the chip first (`facetValueLabel`). */
 	function toWall() {
 		if (name) rememberFacetNames(SAME_MUSIC_FIELD, [{ value: id, label: name, count }]);
 	}
 </script>
 
 {#snippet arrow(way: -1 | 1, icon: 'chevron_left' | 'chevron_right', words: string)}
-	<!-- Named buttons, as on the lookalikes. -->
 	<Tooltip label={words}>
 		<Button
 			tone="ghost"
@@ -102,7 +90,6 @@
 
 {#if files.length > 0}
 	<section class="same-music">
-		<!-- The heading leaves for the wall of the whole group, its count in the tail. -->
 		<Fold
 			section
 			weight={450}
@@ -118,7 +105,6 @@
 					<ul>
 						{#each files as item (item.id)}
 							<li>
-								<!-- `showStranger`, as the lookalikes. -->
 								<Tile
 									{item}
 									width={Math.round(TALL * aspectOf(item))}
@@ -163,7 +149,6 @@
 		flex: 1 1 auto;
 	}
 
-	/* Padded so a tile's hover ring is not shaved. */
 	ul {
 		display: flex;
 		flex-wrap: nowrap;

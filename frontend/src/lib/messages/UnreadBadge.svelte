@@ -1,9 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: drawn there on the envelope, which wears it.
-	 *
-	 * How many messages are unread, in the accent, and nothing at nought. Out of a screen reader's
-	 * way: what wears it says the count in its own name.
-	 */
+	/* NOT ON THE GALLERY: drawn there on the envelope, which wears it. */
 	import { badgeOf } from './messages-words';
 
 	let { unread }: { unread: number } = $props();
@@ -14,7 +10,6 @@
 {/if}
 
 <style>
-	/* Tabular, since it changes. */
 	.badge {
 		display: grid;
 		place-items: center;

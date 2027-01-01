@@ -1,19 +1,9 @@
 <script lang="ts">
-	/*
-	 * ONE WHOLE, SPLIT INTO ITS SHARES: a single bar the width of its box, and a key under it that
-	 * says each part's share and figure in words.
-	 *
-	 * The one honest drawing of parts of a whole: lengths along one line, which people compare far
-	 * better than the angles of a pie. The parts keep the order they are given, a part with nothing
-	 * in it is left out, and the shares add up to exactly 100 (`shares`). The key is the reading of
-	 * it, so the bar itself is hidden from assistive technology.
-	 */
 	import { shares, type Series } from '$lib/components/charts/series';
 
 	interface Props {
 		parts: readonly { series: Series; value: number }[];
 		format: (value: number) => string;
-		/** What the whole is: the key's name for assistive technology. */
 		label: string;
 	}
 
@@ -57,7 +47,6 @@
 		margin: 0;
 	}
 
-	/* The parts end to end with a mark gap of ground between them, so two neighbours stay two. */
 	.whole {
 		display: flex;
 		gap: var(--chart-mark-gap);

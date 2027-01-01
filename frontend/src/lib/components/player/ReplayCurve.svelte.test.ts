@@ -1,5 +1,3 @@
-/* The replay curve's peak lands where it belongs and the curve passes through its points. */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount } from 'svelte';
 
@@ -33,7 +31,6 @@ function anchors(path: string): [number, number][] {
 
 describe('the curve', () => {
 	it('draws nothing at all for a file nobody has replayed a slice of', () => {
-		// An empty answer draws no path, not a flat line.
 		expect(draw({ heat: [] }).querySelector('path')?.getAttribute('d')).toBe('');
 	});
 
@@ -47,7 +44,6 @@ describe('the curve', () => {
 	});
 
 	it('passes THROUGH every point rather than near it, so no peak moves', () => {
-		/* Catmull-Rom: the tallest point sits at its own slice. */
 		const d = draw({ heat: [0, 1, 0] })
 			.querySelector('path')!
 			.getAttribute('d')!;
@@ -57,7 +53,6 @@ describe('the curve', () => {
 	});
 
 	it('takes a value outside the range it promises as the edge of it', () => {
-		/* Normalised by the server; out of range is clamped. */
 		const d = draw({ heat: [2, -1] })
 			.querySelector('path')!
 			.getAttribute('d')!;
@@ -74,7 +69,6 @@ describe('the curve', () => {
 	});
 
 	it('is named for anyone who cannot see it, and hidden from them while it is not on screen', () => {
-		/* A picture with a name, hidden while not attended to. */
 		const showing = draw({ heat: [0, 1], label: 'What you have replayed most' });
 		expect(showing.getAttribute('aria-label')).toBe('What you have replayed most');
 		expect(showing.getAttribute('aria-hidden')).toBe('false');

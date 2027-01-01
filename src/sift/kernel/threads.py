@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Threads kept for work somebody is waiting on, so a background decode never stalls a video."""
 
 from __future__ import annotations
 
@@ -22,17 +21,14 @@ from sift.kernel.thread_marks import waits_on_storage as waits_on_storage
 
 log = get_logger(__name__)
 
-#: Roughly how many people may watch together.
 MIN_SERVING_THREADS = 8
 
-#: These wait on disks, so more than the cores is fine, but not without a ceiling.
 MAX_SERVING_THREADS = 32
 
 MIN_SHARED_THREADS = 16
 
 SHARED_THREAD_HEADROOM = 8
 
-#: A tool's launch plus the file work either side of it.
 THREADS_PER_WORKER = 3
 
 _serving: ThreadPoolExecutor | None = None
@@ -41,12 +37,10 @@ _shared_size = 0
 
 
 def serving_threads(cores: int) -> int:
-    """Threads kept for waiting work, from the hardware, never the worker count an admin raises."""
     return max(MIN_SERVING_THREADS, min(MAX_SERVING_THREADS, cores))
 
 
 def open_serving_pool() -> None:
-    """Create the pool once at start-up; a second call keeps the first pool."""
     global _serving
     if _serving is not None:
         return
@@ -57,7 +51,6 @@ def open_serving_pool() -> None:
 
 
 def close_serving_pool() -> None:
-    """Let the pool go at shutdown without waiting, so a container is stopped, not killed."""
     global _serving
     if _serving is None:
         return
@@ -66,12 +59,10 @@ def close_serving_pool() -> None:
 
 
 def shared_threads(workers: int) -> int:
-    """The shared pool's size, from the workers who fill it rather than the language default."""
     return max(MIN_SHARED_THREADS, workers * THREADS_PER_WORKER + SHARED_THREAD_HEADROOM)
 
 
 def size_shared_pool(workers: int) -> bool:
-    """Resize the shared pool for `workers`, never cancelling the old queue; True if changed."""
     global _shared, _shared_size
     wanted = shared_threads(workers)
     if _shared is not None and wanted == _shared_size:
@@ -86,7 +77,6 @@ def size_shared_pool(workers: int) -> bool:
 
 
 def close_shared_pool() -> None:
-    """Let the shared pool go at shutdown. Not waited on, for the reason the serving pool is not."""
     global _shared, _shared_size
     if _shared is None:
         return
@@ -95,29 +85,19 @@ def close_shared_pool() -> None:
     _shared_size = 0
 
 
-# --- turns at computing in this process -----------------------------------------------------------
-# Python runs one thread at a time, and on Windows each of the others waiting for it takes a core
-# (`sift.GIL_SWITCH_SECONDS`), so in eco mode background work computes here one piece at a time.
-
-#: A turn held longer than this is logged: every other background piece waited for it.
 LONG_TURN_SECONDS = 1.0
 
-#: How many background pieces compute at once, or None for no limit.
 _turns: int | None = None
 
-#: True inside work a person pressed for, which waits for no turn.
 _PRESSED: contextvars.ContextVar[bool] = contextvars.ContextVar("sift_pressed", default=False)
 
 
 @dataclass
 class _Line:
-    """One event loop's turns: how many are held, and who waits, longest first."""
-
     held: int = 0
     waiting: deque[asyncio.Future[None]] = field(default_factory=deque)
 
     def let_in(self) -> None:
-        """Hand a turn to each waiter there is room for."""
         while self.waiting and (_turns is None or self.held < _turns):
             waiter = self.waiting.popleft()
             if not waiter.done():
@@ -146,8 +126,6 @@ _LINES: WeakKeyDictionary[asyncio.AbstractEventLoop, _Line] = WeakKeyDictionary(
 
 
 def set_turns(count: int | None) -> bool:
-    """How many background pieces may compute at once from now on, those waiting included; True
-    when it changed. Pieces already computing finish."""
     global _turns
     wanted = None if count is None else max(1, count)
     if wanted == _turns:
@@ -161,7 +139,6 @@ def set_turns(count: int | None) -> bool:
 
 @contextmanager
 def for_a_press(pressed: bool) -> Iterator[None]:
-    """Around a job: with `pressed`, a person asked for this very job, and it waits for no turn."""
     token = _PRESSED.set(pressed)
     try:
         yield
@@ -170,11 +147,6 @@ def for_a_press(pressed: bool) -> Iterator[None]:
 
 
 async def in_turn[**P, T](work: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
-    """Compute on a thread, background work in its turn; a request or a pressed job goes at once.
-
-    For Python and array work alone: `work` waits on nothing, or it would hold the turn meanwhile.
-    A job cancelled while it computes leaves the thread to finish, and the turn is held until then.
-    """
     if foreground.serving() or _PRESSED.get():
         return await asyncio.to_thread(work, *args, **kwargs)
     loop = asyncio.get_running_loop()
@@ -213,7 +185,6 @@ async def in_turn[**P, T](work: Callable[P, T], *args: P.args, **kwargs: P.kwarg
 
 
 async def on_serving_thread[**P, T](work: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
-    """Run `work` on a serving thread, or the ordinary pool when none is open (tests)."""
     if _serving is None:
         return await asyncio.to_thread(work, *args, **kwargs)
     loop = asyncio.get_running_loop()

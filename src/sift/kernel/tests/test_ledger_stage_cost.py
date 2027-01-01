@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stage tally runs on the event loop for every timed stage: what one costs does not grow with
-how many the run has had, so it cannot hold the loop however long a pass goes on."""
 
 from __future__ import annotations
 

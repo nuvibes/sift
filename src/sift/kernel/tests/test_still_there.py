@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether a recorded copy is on the disk: only a definite "no" is one."""
 
 from __future__ import annotations
 
@@ -13,8 +12,6 @@ from sift.kernel.content import still_there
 
 
 class _Content:
-    """The two questions asked of the store, answered with one path."""
-
     def __init__(self, path: Path) -> None:
         self.path = path
 
@@ -52,7 +49,6 @@ async def test_a_picture_is_asked_of_its_archive(tmp_path: Path) -> None:
     content = _Content(archive)
     assert await still_there.still_there(content, _location("1.jpg"), tmp_path)
     assert not await still_there.still_there(content, _location("2.jpg"), tmp_path)
-    # An archive that will not open says nothing about what is in it.
     archive.write_bytes(b"not an archive")
     assert await still_there.still_there(content, _location("2.jpg"), tmp_path)
     archive.unlink()

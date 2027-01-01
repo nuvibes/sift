@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Library folders: the words of Change location, and what somebody can type to find it. */
 import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Searchable } from './search';
 
-/** The sentence under the Folders title. */
 export const FOLDERS_LEDE = 'Choose which folders containing your media Sift imports from.';
 
 export const COPY = {
@@ -31,7 +29,6 @@ export const COPY = {
 	close: 'Cancel',
 	goOn: 'Continue without the missing files',
 	change: 'Change location',
-	/** Each folder by name, more than two folded behind the first. */
 	changed: (folders: readonly (string | ToastPiece)[]): ToastPiece[] => [
 		{ text: 'Sift is scanning ' },
 		...allNamed(folders),
@@ -42,7 +39,6 @@ export const COPY = {
 		...allNamed(folders),
 		{ text: ` last changed from ${from} to ${to}.` }
 	],
-	/** A folder the last change named that has since been removed from Sift. */
 	removed: 'a library folder you removed',
 	undo: 'Undo'
 };

@@ -3,17 +3,10 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/*
- * The three marks on a file's action row (heart, stars, O counter) are one row, and the heart and
- * the counter are pressed alike: both wear the one press in `app.css` (`mark-press`), and
- * neither declares its own. Read off the stylesheets, because jsdom computes no cascade.
- */
-
 function source(path: string): string {
 	return readFileSync(resolve(path), 'utf8');
 }
 
-/** The declarations of the first rule whose selector is exactly `selector`, as a name -> value map. */
 function rule(css: string, selector: string): Record<string, string> {
 	const at = css.indexOf(`${selector} {`);
 	expect(at, `no rule for ${selector}`).toBeGreaterThanOrEqual(0);
@@ -58,8 +51,6 @@ describe('the O counter on the action row', () => {
 	});
 
 	it('opens One fewer and Start again as a sheet on a phone, where there is no right button', () => {
-		// The rows are declared once and rendered in both shapes; on a phone the press is the door
-		// (a MenuButton with the same Button as its trigger), on a desktop the press is one more.
 		expect(row).toMatch(/\{#snippet oCounterRows\(\)\}/);
 		expect(row.match(/\{@render oCounterRows\(\)\}/g)).toHaveLength(2);
 		const phone = row.slice(row.indexOf('{#if phoneWidth.yes}'), row.indexOf('{:else}'));

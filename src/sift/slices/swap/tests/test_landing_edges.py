@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The edges of adding what a swap received: a full disk while a file waits its turn, and an end
-that finds nothing left to start."""
 
 from __future__ import annotations
 
@@ -14,7 +12,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 def _half(**fields: Any) -> Any:
-    """A receiving half with only what the landing loop reads."""
 
     async def say(_words: str) -> None:
         return None

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happened to a site or a tag, in order, and the private shape `history_members` shares
-with them."""
 
 from __future__ import annotations
 
@@ -73,17 +71,15 @@ from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wire import HistoryFilesPage, HistoryLink
 
-if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.workbench import Workbench
 
-#: Tables a feature owns, which a process that never imported it does not have.
 _FEATURE_TABLES = (
     "workbench_decisions",
     "workbench_decision_subjects",
     "tag_stash_box_links",
     "site_stash_box_links",
     "stash_boxes",
-    # So a line names its box (`stash_box_tables_in`).
     "asset_stash_box_matches",
     "stash_box_kept",
 )
@@ -96,9 +92,6 @@ NAMES_A_FILE = """
          SELECT 1 FROM workbench_decision_subjects f
           WHERE f.decision_id = d.id AND f.kind = 'asset'))"""
 
-#: Every bulk judgement that named one of these things, newest last. Never a ledger event
-#: (`LEDGER_QUEUE`), and only a receipt whose every file this viewer may be shown (see
-#: `history_person._DECIDED`).
 _DECIDED = splice(
     """
 SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
@@ -117,25 +110,20 @@ SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-#: The sentence of one counted group: who, the page's thing, the source, the files and how many.
 _Said = Callable[[str | None, Piece, str | None, Piece, int], Line]
 
-#: `created_by_act` is the act whose copy a Sift-made tag came from (`sentences.FROM_ACT`).
 _TAG = (
     "SELECT name, created_at, created_by_kind, created_by_via, created_by_user_id,"
     " created_by_box_id, created_by_act"
     " FROM tags WHERE id = ?"
 )
 
-#: Read even with no moment: whether the row exists decides between an empty history and none.
 _SITE = (
     "SELECT name, created_at, created_by_kind, created_by_via, created_by_user_id,"
     " created_by_box_id"
     " FROM sites WHERE id = ?"
 )
 
-#: Every file this tag was put on, grouped by what decided it and by the machine's local day; only
-#: files this viewer may be shown.
 _TAG_FILES_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -165,7 +153,6 @@ _TAG_FILES_NO_LEDGER = splice(
     TAKEN=NOTHING_TAKEN,
 )
 
-#: Without the stash-box tables: NULL where the box would be.
 _TAG_FILES_NO_BOX_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -190,10 +177,8 @@ _TAG_FILES_NO_BOX_NO_LEDGER = splice(
     _TAG_FILES_NO_BOX_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
 )
 
-# A filing that is a download's own act, as its row says: the download's line already says it.
 _NOT_A_DOWNLOAD = "(link.source IS NULL OR link.source <> 'download')"
 
-#: Every filing made under this site, through its usernames.
 _SITE_FILES_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -226,7 +211,6 @@ _SITE_FILES_NO_LEDGER = splice(
     TAKEN=NOTHING_TAKEN,
 )
 
-#: Without the stash-box tables: NULL where the box would be.
 _SITE_FILES_NO_BOX_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -257,8 +241,6 @@ _SITE_FILES_NO_BOX_NO_LEDGER = splice(
     TAKEN=NOTHING_TAKEN,
 )
 
-#: Grants on the thing itself, the object type bound so the admin-only rule is written once. A
-#: share with a group is one row, whoever is in it.
 _GRANTS = """
 SELECT u.username AS username, g.effect AS effect, g.created_at AS created_at,
        g.subject_user_id AS user_id, 0 AS to_group, g.id AS made
@@ -286,8 +268,6 @@ async def _counted_events(
     parameter: str,
     here: set[str],
 ) -> list[Event]:
-    """One event per group of a count by source and day: its one file by name, or a number linking
-    to exactly the files it counted (`files_of_filing`)."""
     events: list[Event] = []
     subject = own.id or ""
     called = await the_one_files(database, rows)
@@ -319,7 +299,6 @@ async def _counted_events(
 
 
 async def _grant_events(database: Database, viewer: Viewer, own: Piece) -> list[Event]:
-    """Who a thing was shared with or kept from. Admin only: the caller decides."""
     object_type, object_id = own.kind or "", own.id or ""
     granted = list(await database.fetch_all(_GRANTS, {"type": object_type, "thing": object_id}))
     makers = await share_makers(database, viewer, object_type, object_id, granted)
@@ -352,7 +331,6 @@ def _made_event(
     via: str | None = None,
     act: str | None = None,
 ) -> Event:
-    """The arrival of the page's own thing."""
     made = say.entity_created if created else say.entity_added
     return Event(
         at=at,
@@ -378,8 +356,6 @@ async def _ledger_events(
     *,
     name_now: str | None = None,
 ) -> list[Event]:
-    """What the ledger recorded about one of these things (`history.ledger_events`), with the link
-    table's box lines beside it."""
     kind = own.kind or ""
     ledger = await ledger_events(
         database,
@@ -398,9 +374,6 @@ async def _ledger_events(
 
 @dataclass(frozen=True, slots=True)
 class _Decided:
-    """The receipts a queue wrote about one of these things, with their Undo and reversal, in
-    their places; `unsaid` are worded once it is known which of them the page shows."""
-
     database: Database
     viewer: Viewer
     own: Piece
@@ -412,7 +385,6 @@ class _Decided:
     async def lines(
         self, rows: Sequence[Row], among: Sequence[Row], unsaid: Collection[str] = ()
     ) -> list[Event]:
-        """The lines of `among`, the ones of `rows` worded and the `unsaid` marked."""
         said = await decided_said(self.database, self.bench, self.viewer, rows, own=self.own)
         return _decision_events(
             among,
@@ -426,8 +398,6 @@ class _Decided:
         )
 
     async def placed(self, page: PageOf | None) -> list[Event]:
-        """Every line, worded where no `page` is asked for. A stash-box answer kept is worded at
-        once: another line may be folded into it, by its words."""
         if page is None:
             return await self.lines(self.rows, self.rows)
         early = [row for row in self.rows if kept_answers_of(row["payload"])]
@@ -435,7 +405,6 @@ class _Decided:
         return await self.lines(early, self.rows, {str(row["id"]) for row in self.rows} - told)
 
     async def said(self, events: Sequence[Event]) -> list[Event]:
-        """The events with the words of those that still had none."""
         wanted = {one.unsaid for one in events if one.unsaid is not None}
         if not wanted:
             return list(events)
@@ -455,12 +424,10 @@ async def _decided_by(
     final_queues: Sequence[str],
     bench: Workbench | None = None,
 ) -> _Decided:
-    """The receipts of one of these things this viewer may be told of, not worded yet."""
     decided: list[Row] = []
     if {"workbench_decisions", "workbench_decision_subjects"} <= here:
         asked = {"kind": own.kind, "subject": own.id, "ledger": LEDGER_QUEUE}
         decided = list(await database.fetch_all(_DECIDED, {**verdict_of(viewer), **asked}))
-    # Read before the actors resolve, so one lookup names everybody.
     who = _Who(
         viewer=viewer,
         names=await _names_of(
@@ -477,8 +444,6 @@ async def _ordered(
     access: Repository | None,
     page: PageOf | None,
 ) -> list[Event]:
-    """The newest `kept` in the one order (`history.ordered`). With a `page`, only its lines are
-    worded, and the rest hold their places with no words at all."""
     events = ordered(one_line_per_kept(events))[-kept:]
     at = slice(None) if page is None else page.among(len(events))
     shown = await unshown_said(
@@ -514,8 +479,6 @@ async def history_of_tag(
     bench: Workbench | None = None,
     page: PageOf | None = None,
 ) -> list[Event]:
-    """Everything that happened to one tag, oldest first. Unscoped: the route resolves the tag
-    first; the viewer only gates the sharing."""
     kept = _bounded(limit)
     here = await _here(database)
     tag = await database.fetch_one(_TAG, (tag_id,))
@@ -538,7 +501,6 @@ async def history_of_tag(
             act=tag["created_by_act"] if made_a_copy else None,
         )
     ]
-    # The receipts first, so a tagging a card says leaves the count.
     receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
     decided = await receipts.placed(page)
     events.extend(
@@ -579,19 +541,16 @@ async def history_of_tag(
 
 
 def _receipts_in(here: set[str]) -> bool:
-    """Whether the record of decisions is here, so a counted row can name its receipt."""
     return {"workbench_decisions", "workbench_decision_subjects"} <= here
 
 
 def _tag_files(here: set[str]) -> str:
-    """Which of the four tag-files statements this process can run."""
     if stash_box_tables_in(here):
         return _TAG_FILES if _receipts_in(here) else _TAG_FILES_NO_LEDGER
     return _TAG_FILES_NO_BOX if _receipts_in(here) else _TAG_FILES_NO_BOX_NO_LEDGER
 
 
 def _site_files(here: set[str]) -> str:
-    """Which of the four Site-files statements this process can run."""
     if stash_box_tables_in(here):
         return _SITE_FILES if _receipts_in(here) else _SITE_FILES_NO_LEDGER
     return _SITE_FILES_NO_BOX if _receipts_in(here) else _SITE_FILES_NO_BOX_NO_LEDGER
@@ -607,7 +566,6 @@ async def history_of_site(
     bench: Workbench | None = None,
     page: PageOf | None = None,
 ) -> list[Event]:
-    """Everything that happened to one site, oldest first."""
     kept = _bounded(limit)
     here = await _here(database)
     site = await database.fetch_one(_SITE, (site_id,))
@@ -678,8 +636,6 @@ async def press_files_page(
     object_id: str,
     offset: int,
 ) -> HistoryFilesPage | None:
-    """A page of a press's files, or of a day of downloads by the act it closed with, for a page
-    this viewer may open; None where the act is not that page's or names no file they may see."""
     things, total = await press_files_on(
         database, viewer, event_id, object_kind=object_kind, object_id=object_id, offset=offset
     )

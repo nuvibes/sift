@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happened to a site, a tag, a shelf or a Photo Set, in order.
-
-Four subjects through one shape, so what can go wrong here is mostly what the shape does with a
-kind: a count landing under the wrong actor, a sentence naming the wrong thing, a grant an admin may
-read reaching a guest, and the two thin ones quietly answering nothing at all because a statement
-was wrong rather than because the table has no moment in it.
-
-THE ONE ASYMMETRY IS THE SITE: its arrival line is drawn where there IS a moment and left out where
-there is not, because `sites.created_at` alone is nullable: an older row's value was read off the
-earliest signal it had, and a site with no signal has none. So both cases are here, and the KINDS
-are asserted rather than the length.
-"""
 
 from __future__ import annotations
 
@@ -18,14 +6,7 @@ from collections.abc import Sequence
 
 import pytest
 
-# Imported for its side effect: registering the tables the stash-box feature owns, so a kernel
-# database has them. Every install creates them whether the feature is switched on or not, and the
-# guarded case is proved by dropping them.
 import sift.slices.stash_boxes.schema
-
-# And the workbench's, for the same reason: the receipt source these four threads read is
-# `workbench_decisions`, and a kernel database has the table only once the slice
-# that owns it has registered.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer, history_members
 from sift.kernel.access.history import Actor, Event
@@ -53,7 +34,6 @@ from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
-#: A fixed clock, so every assertion is about order rather than about when the test ran.
 MADE_AT = 1_700_000_000
 PUT_AT = MADE_AT + 100
 LINKED_AT = MADE_AT + 200
@@ -69,7 +49,6 @@ MISSING = "01HX0000000000000000000799"
 
 A_DAY = 86400
 
-#: The root every file in this module sits loose in. See `make_file`.
 LIBRARY_ROOT = "01HX0000000000000000000790"
 
 
@@ -79,9 +58,6 @@ async def make_file(database: Database, asset_id: str) -> None:
         " VALUES (?, ?, 1, 'video', ?)",
         (asset_id, f"digest-{asset_id}", MADE_AT),
     )
-    # IN THE LIBRARY, loose in one root: a count of files counts only the files the reader may be
-    # shown, and a file with no location is shown to nobody: the stored verdict has no row for
-    # it. So a file here is where an admin sees it and a guest sees it only if shared.
     await database.execute(
         "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
         (LIBRARY_ROOT, "library", "/library", 0),
@@ -182,13 +158,9 @@ async def grant(
 
 
 async def only_admin(access: Repository, actors: Actors) -> Viewer:
-    """An admin reloaded from the database, so the role is whatever the row says."""
     loaded = await access.load_viewer(actors.admin.id)
     assert loaded is not None
     return loaded
-
-
-# --- a tag ---------------------------------------------------------------------------------
 
 
 async def test_a_tag_with_one_of_everything_comes_back_oldest_first(
@@ -209,9 +181,6 @@ async def test_a_tag_with_one_of_everything_comes_back_oldest_first(
     ]
     assert events[0].what == "The Tag poolside was added to the library"
     assert events[1].what == "The Tag poolside was added to 01HX0000000000000000000710.mp4"
-    # No run recorded who linked it, and nothing recorded who shared it: both passive, and the
-    # guest is never the one who did it. A link with no run behind it says that honestly: the link
-    # is older than the record of what a box fills in.
     assert (
         events[2].what == "StashDB was linked to the Tag poolside before Sift recorded the answer"
     )
@@ -219,7 +188,6 @@ async def test_a_tag_with_one_of_everything_comes_back_oldest_first(
 
 
 async def record_the_ask(database: Database, *, subject: str, local_id: str, applied: str) -> None:
-    """What an ask FILLED IN: `enrichment_runs.applied`, version 52 of the catalog."""
     await database.execute(
         "INSERT INTO enrichment_runs (id, subject, local_id, box_id, at, automatic, applied)"
         " VALUES ('run-1', ?, ?, ?, ?, 0, ?)",
@@ -230,11 +198,6 @@ async def record_the_ask(database: Database, *, subject: str, local_id: str, app
 async def test_a_box_that_filled_a_tag_s_fields_in_names_them(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """ "its" and not "their": a tag is a thing. The person thread next door says the other word.
-
-    The labels are the record registry's own, in the record's own order, so renaming a field
-    renames this line rather than leaving a screen saying a word nothing else uses.
-    """
     await make_tag(temp_db)
     await link_tag(temp_db)
     await record_the_ask(
@@ -251,7 +214,6 @@ async def test_a_box_that_filled_a_tag_s_fields_in_names_them(
 async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The same sentence on the other entity thread, which is the point of one reader for both."""
     await make_site(temp_db)
     await link_site(temp_db)
     await record_the_ask(temp_db, subject="site", local_id=SITE, applied='["details"]')
@@ -264,7 +226,6 @@ async def test_a_box_that_filled_a_site_s_fields_in_says_so_the_same_way(
 async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The empty list is a real outcome: linked, and everything was already here."""
     await make_tag(temp_db)
     await link_tag(temp_db)
     await record_the_ask(temp_db, subject="tag", local_id=TAG, applied="[]")
@@ -280,12 +241,6 @@ async def test_a_box_that_filled_nothing_in_says_so_rather_than_saying_nothing(
 async def test_a_tag_enriched_through_its_writer_draws_one_line_for_the_press(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The writer and the run together, as a press does them: ONE line, the box's.
-
-    The tag writer writes no event of its own, so "Edited the aliases" is not drawn beside
-    "StashDB filled in this tag's aliases" for the same press: the `enriched` event written beside the run
-    is the record.
-    """
     await make_tag(temp_db)
     await link_tag(temp_db)
     landed = await TagWriter(TagService(temp_db, access)).write(
@@ -305,11 +260,6 @@ async def test_a_tag_enriched_through_its_writer_draws_one_line_for_the_press(
 async def test_two_boxes_of_one_name_do_not_hide_each_other_s_line(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The table line and the ledger's presses are matched by WHICH box, not by what it is called.
-
-    Matched on the name, a press of one box would take the other same-named box's table line off
-    the thread, so a link that stood would never be drawn.
-    """
     other = "01HX0000000000000000000708"
     await make_tag(temp_db)
     await link_tag(temp_db)
@@ -337,11 +287,6 @@ async def test_two_boxes_of_one_name_do_not_hide_each_other_s_line(
 async def test_a_second_ask_that_filled_nothing_says_it_checked(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A Refresh re-fetches and fills nothing: it says the box had nothing new, not a new link.
-
-    Drawing "Linked to StashDB" and "by hand" on every press would read as a link made over and
-    over. The first press still says it linked.
-    """
     await make_tag(temp_db)
     await link_tag(temp_db)
     moments = iter([LINKED_AT, LINKED_AT + A_DAY])
@@ -365,7 +310,6 @@ async def test_a_second_ask_that_filled_nothing_says_it_checked(
 
 
 def said_of(events: Sequence[Event]) -> str:
-    """The one `enriched` line on a thread."""
     said = [one.what for one in events if one.kind == "enriched"]
     assert len(said) == 1
     return said[0]
@@ -374,8 +318,6 @@ def said_of(events: Sequence[Event]) -> str:
 async def test_the_tag_names_itself_in_its_own_first_line(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The subject of its own history is linked all the same: the read does not know which screen
-    is drawing it, and the same event is a row wherever a tag's thread is read."""
     await make_tag(temp_db)
 
     arrived = (await history_of_tag(temp_db, actors.admin, TAG))[0]
@@ -386,15 +328,12 @@ async def test_the_tag_names_itself_in_its_own_first_line(
 async def test_a_tag_that_is_not_there_has_no_history(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """An empty list rather than a line saying it exists. The route answers 404 above this."""
     assert await history_of_tag(temp_db, actors.admin, MISSING) == []
 
 
 async def test_each_source_says_who_put_the_tag_on_and_which_of_the_three_ways(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """`via` is the `enriched:` filter's own word, and it is what separates a pass from a person on
-    a row whose kind says only that a tag was put on."""
     await make_tag(temp_db)
     for index, source in enumerate((None, "stash_box", "something_later")):
         await tag_a_file(
@@ -428,7 +367,6 @@ async def test_each_source_says_who_put_the_tag_on_and_which_of_the_three_ways(
 async def test_files_put_on_one_day_are_one_line_and_not_one_line_each(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A tag on four thousand files is not four thousand lines anybody can read."""
     await make_tag(temp_db)
     for index in range(3):
         await tag_a_file(temp_db, f"01HX000000000000000000073{index}", source=None, at=PUT_AT)
@@ -443,9 +381,6 @@ async def test_files_put_on_one_day_are_one_line_and_not_one_line_each(
 async def test_a_tag_put_on_before_the_moment_was_recorded_has_no_time(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """`decided_at` is null for a row written before the column existed, and a made-up date on a
-    screen somebody is reading to find out what really happened is the one thing a history may not
-    do."""
     await make_tag(temp_db)
     await tag_a_file(temp_db, "01HX0000000000000000000740", source=None, at=None)
 
@@ -459,12 +394,8 @@ async def test_a_tag_put_on_before_the_moment_was_recorded_has_no_time(
 async def test_a_library_with_no_stash_boxes_still_has_a_tag_history(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A process that never imported the stash-box slice has never registered its schema, so the
-    link table is genuinely absent and a statement naming it is a hard error, not an empty answer."""
     await make_tag(temp_db)
     for table in ("tag_stash_box_links", "site_stash_box_links"):
-        # From the fixed tuple above, not from anything read: this is a test taking tables away to
-        # prove the read stands without them.
         await temp_db.execute(f"DROP TABLE {table}")  # nosemgrep: sift-no-string-built-sql
 
     assert [one.kind for one in await history_of_tag(temp_db, actors.admin, TAG)] == ["added"]
@@ -473,7 +404,6 @@ async def test_a_library_with_no_stash_boxes_still_has_a_tag_history(
 async def test_who_a_tag_was_kept_from_is_an_admins_to_read(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Who else is a user on this install is not something a tag a guest may see discloses."""
     await make_tag(temp_db)
     await grant(temp_db, "tag", TAG, user_id=actors.guest.id, effect="restrict")
 
@@ -485,38 +415,21 @@ async def test_who_a_tag_was_kept_from_is_an_admins_to_read(
     assert [one.kind for one in guest] == ["added"]
 
 
-# --- a site --------------------------------------------------------------------------------
-
-
 async def test_a_site_with_no_moment_on_its_row_still_has_no_arrival_line(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A site with no moment has no arrival line.
-
-    `sites.created_at` is nullable where every other one is not: an older row's value was read off
-    the earliest signal it had, and a site with no usernames, no address and no stash-box link has
-    no signal of any kind. A line dated to the moment of the upgrade would be a made-up date on a
-    screen somebody is reading to find out what happened.
-    """
     await make_site(temp_db)
     await make_username(temp_db)
 
     events = await history_of_site(temp_db, actors.admin, SITE)
 
     assert [one.kind for one in events] == ["filed"]
-    # Named, not counted (`sentences.usernames_added`).
     assert events[0].what == "The username harlowquin was added to Studio"
 
 
 async def test_a_site_that_knows_when_it_appeared_says_so_and_says_who_made_it(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The other half: an arrival line, at the site's own moment, naming its maker.
-
-    `Actor.SIFT` here because a site reached through a download or a folder read is made by a pass
-    for nobody in particular, which is what the unscoped write path in `kernel/access/catalog.py`
-    records. A site somebody typed in reads `you`, and one made before v41 reads `somebody`.
-    """
     await make_site(temp_db)
     await temp_db.execute(
         "UPDATE sites SET created_at = ?, created_by_kind = 'sift' WHERE id = ?",
@@ -552,13 +465,6 @@ async def test_usernames_added_on_one_day_are_counted_together(
 async def test_the_usernames_a_site_gained_are_named_and_each_is_the_way_to_who_it_is(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Not "30 usernames added to it" with none of them named. Each is named, and pressing one
-    goes where every username goes (`username_opens`): its person, or the files under it.
-
-    Past five the line says "and N more", and the rest arrive as one detail group under exactly
-    those words, which the row opens in place. The blank row (a filing's own "poster unknown")
-    is not a username anybody added and is not said.
-    """
     await make_site(temp_db)
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES ('01HX0000000000000000000790', ?, ?)",
@@ -576,8 +482,6 @@ async def test_the_usernames_a_site_gained_are_named_and_each_is_the_way_to_who_
     assert line.what == (
         "The usernames name0, name1, name2, name3, name4 and 3 more were added to Studio"
     )
-    # The first five are named where they sit; the "3 more" is ONE piece carrying the rest, which
-    # the row opens in place: nothing is found by matching its words in the sentence.
     shown = [one for one in line.pieces if one.kind == "username"]
     assert [one.text for one in shown] == [f"name{number}" for number in range(5)]
     assert shown[0].href == "/people/01HX0000000000000000000790"
@@ -591,8 +495,6 @@ async def test_the_usernames_a_site_gained_are_named_and_each_is_the_way_to_who_
 async def test_a_site_whose_only_row_is_the_blank_one_says_no_username_was_added(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Not "1 username added to this Site" on a site nobody added a username to: the blank row a filing
-    makes for "poster unknown" is not counted as one."""
     await make_site(temp_db)
     await make_username(temp_db, name="")
 
@@ -602,8 +504,6 @@ async def test_a_site_whose_only_row_is_the_blank_one_says_no_username_was_added
 async def test_each_source_says_who_filed_files_under_the_site(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The folder arm is here and not on a tag's: a folder read files a site, and nothing reads a
-    folder name and reaches a tag."""
     await make_site(temp_db)
     await make_username(temp_db)
     for index, source in enumerate((None, "stash_box", "folder", "something_later")):
@@ -617,8 +517,6 @@ async def test_each_source_says_who_filed_files_under_the_site(
     said = {
         event.what: (event.actor, event.actor_name, event.via)
         for event in await history_of_site(temp_db, actors.admin, SITE)
-        # The username line wears `filed` too, and names its usernames, so it is told apart by
-        # what it names, not by a lowercase word it does not say.
         if event.kind == "filed" and not any(one.kind == "username" for one in event.links)
     }
 
@@ -651,8 +549,6 @@ async def test_a_site_carries_its_stash_box_link_and_its_sharing(
         ("enriched", LINKED_AT, "stash"),
         ("shared", SHARED_AT, None),
     ]
-    # And a guest sees the link and not the sharing: who else is a user on this install is not
-    # something a site they may see should disclose.
     guest = await history_of_site(temp_db, actors.guest, SITE)
     assert [one.kind for one in guest] == ["enriched"]
 
@@ -666,9 +562,6 @@ async def test_a_library_with_no_stash_boxes_still_has_a_site_history(
         await temp_db.execute(f"DROP TABLE {table}")  # nosemgrep: sift-no-string-built-sql
 
     assert [one.kind for one in await history_of_site(temp_db, actors.admin, SITE)] == ["filed"]
-
-
-# --- a shelf -------------------------------------------------------------------------------
 
 
 async def test_a_shelf_says_it_was_made_and_by_you_when_it_was_yours(
@@ -687,7 +580,6 @@ async def test_a_shelf_says_it_was_made_and_by_you_when_it_was_yours(
 async def test_a_shelf_somebody_else_made_names_nobody(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A guest is told another user made a shelf and never which, as a file's history does."""
     await make_collection(temp_db, owner=actors.admin.id)
 
     made = (await history_of_collection(temp_db, actors.guest, COLLECTION))[0]
@@ -698,8 +590,6 @@ async def test_a_shelf_somebody_else_made_names_nobody(
 async def test_a_shelf_with_no_owner_at_all_names_nobody(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """`owner_id` is `ON DELETE CASCADE` on the user and nullable besides, so a shelf can outlive
-    any record of who made it."""
     await make_collection(temp_db, owner=None)
 
     made = (await history_of_collection(temp_db, actors.admin, COLLECTION))[0]
@@ -744,9 +634,6 @@ async def test_a_shelfs_sharing_is_an_admins_to_read(
     assert [one.kind for one in guest] == ["added"]
 
 
-# --- a Photo Set ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("origin", "actor", "said"),
     [
@@ -764,9 +651,6 @@ async def test_how_a_photo_set_was_made_is_the_first_line(
     actor: Actor,
     said: str,
 ) -> None:
-    """A set Sift assembled from a folder and one somebody put together by hand are different
-    enough that the first line should say which. The words are the column's, which is a CHECK
-    constraint, so this list is the whole of what the schema allows."""
     await make_photo_set(temp_db, origin=origin)
 
     made = (await history_of_photo_set(temp_db, actors.admin, PHOTO_SET))[0]
@@ -778,8 +662,6 @@ async def test_how_a_photo_set_was_made_is_the_first_line(
 async def test_a_photo_set_made_from_a_folder_names_the_folder_where_it_may_be_seen(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """ "from the folder Beach days", linked to the folder; a folder since gone, or one the reader
-    may not see all the way down, keeps "from a folder", the words the line has without one."""
     await make_photo_set(temp_db, origin="folder")
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('root-s', 'L', '/l', 0)"
@@ -794,7 +676,6 @@ async def test_a_photo_set_made_from_a_folder_names_the_folder_where_it_may_be_s
 
     made = (await history_of_photo_set(temp_db, actors.admin, PHOTO_SET, access=access))[0]
     assert made.what == "Sift created the Photo Set Pool shoot from the folder Beach days"
-    # Linked by the folder's id, never its path: `in:` reads a path as every folder under it.
     assert ("folder", "folder-beach", "Beach days", "/browse?in=folder-beach") in [
         (one.kind, one.id, one.name, one.href) for one in made.links
     ]
@@ -838,14 +719,9 @@ async def test_a_photo_sets_sharing_is_an_admins_to_read(
     assert [one.kind for one in guest] == ["added"]
 
 
-# --- the cap -------------------------------------------------------------------------------
-
-
 async def test_the_cap_keeps_the_newest_so_a_long_thread_loses_its_beginning(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The same rule every other history reads by: a timeline reads down, and what somebody is
-    looking for is what happened recently."""
     await make_tag(temp_db)
     for index in range(3):
         await tag_a_file(
@@ -861,22 +737,14 @@ async def test_the_cap_keeps_the_newest_so_a_long_thread_loses_its_beginning(
 async def test_a_limit_below_one_still_answers_with_something(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The route refuses it, and the read clamps rather than trusting that: a kernel function is
-    callable from anywhere and a slice of zero would be a thread that draws nothing at all."""
     await make_tag(temp_db)
 
     assert len(await history_of_tag(temp_db, actors.admin, TAG, limit=0)) == 1
 
 
-# --- THE WAY TO WHAT A NUMBER COUNTS, AND A BOX THAT WAS OVERRULED -------------------------------
-
-
 async def test_a_tags_count_is_the_way_to_the_files_it_counted(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """ "Put on 4,000 files" with no way to those files is a number somebody then has to go and
-    reproduce by hand. The link's name is the phrase the sentence already
-    carries, so a client finds it exactly where it sits."""
     await make_tag(temp_db)
     for asset_id in ("01HX0000000000000000000750", "01HX0000000000000000000751"):
         await tag_a_file(temp_db, asset_id, source=None, at=PUT_AT)
@@ -886,7 +754,6 @@ async def test_a_tags_count_is_the_way_to_the_files_it_counted(
     )
 
     assert put.what == "The Tag poolside was added to 2 files"
-    # THIS LINE'S files, not every file the tag is on: by hand (no source), on its UTC day.
     assert [(one.kind, one.name, one.href) for one in put.links] == [
         ("tag", "poolside", None),
         ("files", "2 files", f"/browse?tagged={TAG}~~2023-11-14"),
@@ -896,7 +763,6 @@ async def test_a_tags_count_is_the_way_to_the_files_it_counted(
 async def test_a_sites_count_is_the_way_to_what_is_filed_under_it(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The same for a site, through the facet the filter bar itself writes when a row is clicked."""
     await make_site(temp_db)
     await make_username(temp_db)
     for asset_id in ("01HX0000000000000000000751", "01HX0000000000000000000752"):
@@ -918,8 +784,6 @@ async def test_a_sites_count_is_the_way_to_what_is_filed_under_it(
 async def test_a_tag_s_and_a_site_s_counts_say_only_the_files_the_reader_may_be_shown(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """On the entity threads every count joins the stored verdict for the reader. A guest shown
-    one of two files reads one; so does an admin with the other in the vault, shut."""
     shown, kept = "01HX0000000000000000000760", "01HX0000000000000000000761"
     await make_tag(temp_db)
     await tag_a_file(temp_db, shown, source=None, at=PUT_AT)
@@ -932,8 +796,6 @@ async def test_a_tag_s_and_a_site_s_counts_say_only_the_files_the_reader_may_be_
             " VALUES (?, ?, NULL, ?)",
             (asset_id, USERNAME, PUT_AT),
         )
-    # And a username whose only file is the one kept from the guest: a name that exists only on a
-    # file they were not shown is the same disclosure as counting it.
     await make_username(temp_db, "01HX0000000000000000000707", name="quillmoss")
     await temp_db.execute(
         "INSERT INTO asset_usernames (asset_id, username_id, source, decided_at)"
@@ -966,23 +828,11 @@ async def test_a_tag_s_and_a_site_s_counts_say_only_the_files_the_reader_may_be_
     ]
 
 
-# --- A COUNT OPENS EXACTLY ITS OWN FILES --------------------------------------------------------
-#
-# A line saying 4 files opens those 4, not the 500 under the whole Site or tag: each counted line
-# opens its own group, and these hold the spelling of that address.
-
-
 async def test_two_days_of_filings_open_two_different_walls(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """One source on two days is two lines, and each line's number goes to its own day: the whole
-    point. An undated filing (written before `decided_at` existed) is a third line whose address
-    says so with an empty day, and a filing by hand says so with an empty source."""
     await make_site(temp_db)
     await make_username(temp_db)
-    # A folder pass, not a download: a filing whose row says download is the download's own act
-    # and is left to its download line (`_NOT_A_DOWNLOAD`).
-    # Two files a line, because a line about one file names it and links it.
     for last in "12":
         one = f"01HX00000000000000000007{last}"
         await file_a_file(temp_db, f"{one}1", source="folder", at=PUT_AT)
@@ -1008,9 +858,6 @@ async def test_two_days_of_filings_open_two_different_walls(
 async def test_a_stash_box_line_names_its_box_in_the_address(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A stash-box's lines are split by WHICH box as well, so its address carries the box: "StashDB
-    put it on 3 files" and "A stash-box put it on 2 files" on one day are two different sets. The
-    name is escaped like any value in an address."""
     await make_tag(temp_db)
     await make_box(temp_db, name="fansdb mirror")
     for asset_id in ("01HX0000000000000000000771", "01HX0000000000000000000781"):
@@ -1020,7 +867,6 @@ async def test_a_stash_box_line_names_its_box_in_the_address(
             " state, found_at) VALUES (?, ?, 'remote', '{}', 'certain', 'applied', ?)",
             (asset_id, BOX, PUT_AT),
         )
-    # And two the box never matched, which the History says no box for.
     for asset_id in ("01HX0000000000000000000772", "01HX0000000000000000000782"):
         await tag_a_file(temp_db, asset_id, source="stash_box", at=PUT_AT)
 
@@ -1035,16 +881,11 @@ async def test_a_stash_box_line_names_its_box_in_the_address(
         f"/browse?tagged={TAG}~stash_box~2023-11-14",
         f"/browse?tagged={TAG}~stash_box~2023-11-14~fansdb%20mirror",
     ]
-    # And the line names the box, because the match table is on this thread's list of feature
-    # tables (`_FEATURE_TABLES`); without it every tag's line would say "A stash-box".
     said = sorted(one.what for one in await history_of_tag(temp_db, actors.admin, TAG))
     assert "fansdb mirror added the Tag poolside to 2 files" in said
 
 
 def test_the_filing_box_is_the_history_box() -> None:
-    """The filing leaves ask which box by the History's own expression, written out a second time
-    because query text is never built from another module's fragment. This keeps the copies one
-    expression: a box the leaf spelled differently from the line would open a different set."""
     import re
 
     from sift.kernel.access import constraints, history
@@ -1061,8 +902,6 @@ def test_the_filing_box_is_the_history_box() -> None:
 async def test_a_box_that_was_overruled_about_a_tag_says_which_field_was_kept(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """One line says a box was agreed to know this tag; this says which of its answers was turned
-    down, read off `stash_box_kept.decided_at`."""
     await make_tag(temp_db)
     await make_box(temp_db)
     await temp_db.execute(
@@ -1081,9 +920,6 @@ async def test_a_box_that_was_overruled_about_a_tag_says_which_field_was_kept(
 async def test_a_receipt_about_a_tag_is_on_the_tag_s_thread_with_its_undo(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A judgement somebody took ON a tag (sitting on the Organize board with an Undo under it)
-    is drawn on the tag's own page. Modelled on the person thread's receipt source, through the same
-    `_decision_events`, so the Undo obeys the same three conditions."""
     await make_tag(temp_db)
     await temp_db.execute(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at)"
@@ -1108,8 +944,6 @@ async def test_a_receipt_about_a_tag_is_on_the_tag_s_thread_with_its_undo(
 async def test_a_receipt_s_undo_is_withheld_where_its_queue_can_never_take_one_back(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The same rule a file's thread and a person's read by, and the reason it is the route that
-    answers it: an affordance the server would refuse is worse than none."""
     await make_tag(temp_db)
     await temp_db.execute(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at)"
@@ -1131,14 +965,9 @@ async def test_a_receipt_s_undo_is_withheld_where_its_queue_can_never_take_one_b
     assert decided.undo is None
 
 
-# --- an event read from its OBJECT's page -----------------------------------------------------
-
-
 async def test_a_merge_read_on_the_survivor_names_what_was_merged_in(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The survivor is the merge's OBJECT, and its page must not say "Merged into poolside" of
-    itself. Read from the object's side the line is turned round and names the other tag."""
     await make_tag(temp_db)
     other = "01HX0000000000000000000709"
     async with temp_db.write() as connection:
@@ -1159,12 +988,6 @@ async def test_a_merge_read_on_the_survivor_names_what_was_merged_in(
 async def test_a_deleted_file_is_on_the_thread_of_a_person_it_was_on(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A delete names the file AND everything it was on as subjects, so the person's page reads it.
-
-    The deletion writer lists the people, tags, Sites and shelves the file was on, so the
-    event is reached from the person's side by the ordinary subject read: no writer change and
-    no object-side read are needed. The line names the file, struck through.
-    """
     person, clip = "01HX0000000000000000000720", "01HX0000000000000000000721"
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, 'Ada Lumen', ?)", (person, MADE_AT)
@@ -1195,14 +1018,9 @@ async def test_a_deleted_file_is_on_the_thread_of_a_person_it_was_on(
     ]
 
 
-# --- the stash-box tables gone, the record kept ----------------------------------------------
-
-
 async def test_a_tag_and_a_site_count_their_files_where_the_stash_box_tables_are_not(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A process without the stash-box feature reads the statement that names no box, and still
-    counts every file put on the tag and filed under the Site."""
     await make_tag(temp_db)
     await make_site(temp_db)
     await make_username(temp_db)
@@ -1217,8 +1035,6 @@ async def test_a_tag_and_a_site_count_their_files_where_the_stash_box_tables_are
     assert "The Tag poolside was added to 3 files" in tagged
     assert "01HX0000000000000000000760.mp4 was filed under Studio" in filed
 
-
-# --- a song --------------------------------------------------------------------------------
 
 SONG = "01HX0000000000000000000770"
 
@@ -1236,7 +1052,6 @@ async def make_song(
 async def name_song_on(
     database: Database, asset_id: str, *, source: str | None, at: int, came_from: str | None = None
 ) -> None:
-    """A file carrying the song, called `<id>.mp4`, put on it with no act the ledger recorded."""
     await make_file(database, asset_id)
     await database.execute(
         "UPDATE asset_locations SET filename = ? WHERE asset_id = ?",
@@ -1288,7 +1103,6 @@ async def test_a_song_says_every_file_it_was_named_on_by_day_and_by_where_the_na
 
 
 async def unname(database: Database, asset_id: str, on_disk: str, *, status: str) -> None:
-    """Leave a file only the name it has, or last had, on the disk."""
     await database.execute(
         "UPDATE assets SET title = NULL, original_filename = NULL WHERE id = ?", (asset_id,)
     )
@@ -1320,8 +1134,6 @@ async def test_a_file_named_only_on_the_disk_is_named_in_its_song_s_line(
 async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest(
     temp_db: Database, access: Repository, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Past fifty files a day's line counts them; its Show each lists them newest first, and past a
-    hundred says it is the newest hundred. Only the files listed are looked up by name."""
     looked_up: list[str] = []
 
     async def noted(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:

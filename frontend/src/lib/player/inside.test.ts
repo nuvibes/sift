@@ -1,8 +1,3 @@
-/*
- * The counts of what happens inside a sitting: each is taken off by exactly what a landed piece
- * carried, so a piece that fails goes again and a count made while it was in the air is kept.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { FilledClock, MOST_SEEKS, SeekLog, SpeedTimes } from './inside';

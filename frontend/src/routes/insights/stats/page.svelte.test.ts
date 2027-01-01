@@ -1,8 +1,3 @@
-/* The Stats view, drawn from a fixture answer of the contracts' shape: the index of families, a panel
- * per table (figures, bars, days, each list whole) in its board family, a block under its floor as its
- * one line, the way back, the address a tile opens lit, the tabs and arrows kept on this screen, and
- * Copy putting a table on the clipboard as tab-separated text. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -251,7 +246,6 @@ describe('the Stats view', () => {
 			['Viewed', '3 h', ''],
 			['Daily average', '30 min', '10 min']
 		]);
-		/* The trend: a bar per mark, named by Overview's own bars, walked by the arrows. */
 		const spark = table.querySelector('[role="group"]') as HTMLElement;
 		expect(spark.querySelectorAll('.column')).toHaveLength(2);
 		spark.dispatchEvent(new FocusEvent('focus'));
@@ -268,7 +262,6 @@ describe('the Stats view', () => {
 		flushSync();
 		expect(spark.getAttribute('aria-label')).toBe('Viewed, Trend');
 
-		/* What counts: held by a press, let go by Escape and by leaving. */
 		const press = figures.querySelector<HTMLButtonElement>('button[aria-label="What counts"]')!;
 		const bubble = () => document.querySelector('[role="tooltip"]');
 		press.click();
@@ -289,7 +282,6 @@ describe('the Stats view', () => {
 		press.dispatchEvent(new FocusEvent('blur'));
 		flushSync();
 		await vi.waitFor(() => expect(bubble()).toBeNull());
-		/* The definition is on the panel, not a column of the table. */
 		expect(words(table)).not.toContain('Time a file was in front of you.');
 	});
 
@@ -350,7 +342,6 @@ describe('the Stats view', () => {
 		expect(
 			[...table.querySelectorAll<HTMLElement>('.share')].map((bar) => bar.style.inlineSize)
 		).toEqual(['100%', '50%']);
-		/* A picture the browser could not draw is drawn as the letter. */
 		const cover = table.querySelector('.cover') as HTMLElement;
 		expect(cover).not.toBeNull();
 		cover.dispatchEvent(new Event('error'));

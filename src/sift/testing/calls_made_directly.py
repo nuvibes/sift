@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""For a test that does one thing after another, each database call made where it is asked.
-
-The application hands every call to its connection's thread and waits for the answer to come back,
-so that a long read holds nobody up. In a test with nobody to hold up, thousands of calls spend
-most of its time changing threads. A file of such tests says so with
-`pytest.mark.usefixtures("calls_made_directly")`; what it asks and what it is answered are the same.
-
-Not for a test about two things at a time: a call holds the event loop until it is done. Between
-two calls every other task gets its turn, as it does in the application.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +21,6 @@ async def _made(
 
 async def _opened(self: aiosqlite.core.Connection) -> aiosqlite.core.Connection:
     if self._connection is None:
-        # Its thread has nothing to do: a connection answers only on the thread that opened it.
         self._tx.put_nowait((None, lambda: aiosqlite.core._STOP_RUNNING_SENTINEL))
         self._connection = self._connector()
     return self

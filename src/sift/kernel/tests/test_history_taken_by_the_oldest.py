@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file is accounted for by the oldest standing receipt that names the thing on it, no other.
-
-Two receipts can name one person on one file. A pane that draws only the newer one must still count
-the file apart, because the older receipt is the one every tab folds it into.
-"""
 
 from __future__ import annotations
 
@@ -69,8 +64,6 @@ async def test_only_the_oldest_standing_receipt_takes_the_file(
 async def test_a_file_thread_folds_into_the_oldest_receipt_not_taken_back(
     temp_db: Database, kind: str
 ) -> None:
-    """The file's own thread reads the same fold: a receipt taken back accounts for nothing, and
-    the oldest standing one does."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         for receipt, at, reversed_at in (("undone", 1, 5), ("older", 2, None), ("newer", 3, None)):

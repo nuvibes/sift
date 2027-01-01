@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A model runtime that dies as it loads costs one child, and the Faces screen says so."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ client = test_routes.client
 
 @pytest.fixture
 def never_answered(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
-    """A runtime that is asked and does not answer while the test runs; how often it was asked."""
     over = threading.Event()
     asked: list[int] = []
 
@@ -50,7 +48,6 @@ def never_answered(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[int]]:
 
 
 def landed() -> None:
-    """Wait for the question asked behind a screen to have been answered, one way or another."""
     behind = ml_child.DEVICES._behind
     assert behind is not None, "nothing was asked"
     behind.join(timeout=60)
@@ -59,7 +56,6 @@ def landed() -> None:
 def test_no_screen_waits_for_a_runtime_that_does_not_answer(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, never_answered: list[int]
 ) -> None:
-    """Settings > Faces, Settings > Smart Search and Activity, with both features on."""
     monkeypatch.setattr(Embedder, "installed", lambda _self: True)
     turn_on(client)
     set_app_setting(test_routes.db_path(client), semantic_settings.ENABLED_KEY, "true")
@@ -139,7 +135,6 @@ def test_a_runtime_that_kills_its_process_leaves_the_server_answering_in_words(
 async def test_the_identify_readiness_says_the_same_words_and_never_raises(
     service: FaceService, preferences: FakePreferences, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Asked by the task queue moments after every start: a crash here was a crash per start."""
 
     def crashed(_settings: Settings) -> tuple[str, ...]:
         raise DeviceUnavailable("it stopped with code 0xC0000005")

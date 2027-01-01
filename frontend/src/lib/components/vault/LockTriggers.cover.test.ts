@@ -1,5 +1,3 @@
-/* What the lock triggers say and do when the server refuses, when the tab is left, when the
- * settings change under them, and on the panic shortcut. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LockTriggers from './LockTriggers.svelte';

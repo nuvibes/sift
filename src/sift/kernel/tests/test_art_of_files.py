@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The picture token for a page of files, asked once for the page: the three screens drawing stills
-off rows that are not the grid's go through this one reader (`art_of_files`), or their bare
-addresses are refused the week-long promise."""
 
 from __future__ import annotations
 
@@ -19,8 +16,6 @@ STAMP = 4
 
 
 async def a_file(database: Database) -> str:
-    """One file in the library. The schema is raised here rather than in a fixture because the
-    empty-page test must not need one: that it costs no read at all is the thing it proves."""
     await database.initialize_schema()
     asset_id = new_id()
     await database.execute(
@@ -40,12 +35,10 @@ async def a_picture(database: Database, asset_id: str, *, kind: str, digest: str
 
 
 async def test_nothing_asked_about_is_no_read_at_all(temp_db: Database) -> None:
-    """An empty page must not cost a statement, because an empty page is the ordinary case."""
     assert await art_of_files(temp_db, [], stamp=STAMP) == {}
 
 
 async def test_a_file_with_no_pictures_yet_is_absent_rather_than_None(temp_db: Database) -> None:
-    """A file with nothing built has no token: one invented would pin an empty frame for a week."""
     asset_id = await a_file(temp_db)
 
     assert await art_of_files(temp_db, [asset_id], stamp=STAMP) == {}
@@ -61,7 +54,6 @@ async def test_a_file_with_pictures_gets_a_token(temp_db: Database) -> None:
 
 
 async def test_the_token_moves_when_the_picture_is_rebuilt(temp_db: Database) -> None:
-    """Which is the whole point of it: an address that did not move could not be kept safely."""
     asset_id = await a_file(temp_db)
     await a_picture(temp_db, asset_id, kind="thumb", digest="aaa")
     before = await art_of_files(temp_db, [asset_id], stamp=STAMP)
@@ -75,8 +67,6 @@ async def test_the_token_moves_when_the_picture_is_rebuilt(temp_db: Database) ->
 
 
 async def test_the_token_moves_with_what_this_user_may_see(temp_db: Database) -> None:
-    """The stamp is the viewer's. A vault that shuts changes which pictures exist for them, and an
-    address that stayed put would go on being drawn out of the browser's own store."""
     asset_id = await a_file(temp_db)
     await a_picture(temp_db, asset_id, kind="thumb", digest="aaa")
 
@@ -87,9 +77,6 @@ async def test_the_token_moves_with_what_this_user_may_see(temp_db: Database) ->
 
 
 async def test_one_answer_per_file_however_many_pictures_it_has(temp_db: Database) -> None:
-    """A file has a still, a clip and a strip, and a join that fans out (as one over
-    `asset_locations` can) gives a caller the same id twice and a screen keyed by id a duplicate
-    key."""
     asset_id = await a_file(temp_db)
     await a_picture(temp_db, asset_id, kind="thumb", digest="aaa")
     await a_picture(temp_db, asset_id, kind="preview", digest="bbb")
@@ -103,7 +90,6 @@ async def test_one_answer_per_file_however_many_pictures_it_has(temp_db: Databas
 async def test_a_page_of_more_files_than_one_statement_binds_is_still_answered(
     temp_db: Database,
 ) -> None:
-    """A folder's odd files out are as many as the folder holds, so the page has no ceiling."""
     asset_id = await a_file(temp_db)
     await a_picture(temp_db, asset_id, kind="thumb", digest="aaa")
     others = [new_id() for _ in range(most_bound_values())]

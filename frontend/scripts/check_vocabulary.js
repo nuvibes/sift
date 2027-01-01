@@ -1,60 +1,4 @@
 #!/usr/bin/env node
-/*
- * Every string a person reads in the client, held to the screen's words, as a ratchet, per file.
- *
- * ## What it reads
- *
- * `lib/copy.js`: every string the client puts on screen, found with the Svelte and TypeScript
- * parsers by WHERE it is written: text between tags, every copy attribute (a dialog's
- * `consequence`, `message`, `detail`, `lead` among them), lookup tables, toasts, the words a `.ts`
- * helper returns, the arms of a ternary. The desktop shell, its installer and the manifests are read
- * with it (`lib/copy-shell.js`).
- *
- * ## What it counts, per file
- *
- * The words come from `tests/gates/data/vocabulary.json`, the one list every copy gate reads
- * (`lib/vocabulary.js` loads it here, `tests/gates/vocabulary.py` in Python).
- *
- * - `wrong_words`: the one-word-per-thing map, with its per-screen scopes, counted over every
- *   string and held at zero (`HELD`). This is the one reader of the client's copy for it; the
- *   Python gate reads the server's.
- * - `retired_words`, `insider_phrases`: the words the agreed vocabulary replaced, and the words
- *   from inside the machinery.
- * - `contractions`: the uncontracted forms a person would not say ("cannot", "does not", "it
- *   is"), each naming its contraction.
- * - `phrasing`: the shapes of a sentence a person would not write ("take it out", "at once", a
- *   subject left out, a rule said as a slogan, one pronoun for two things, over 40 words).
- * - `plainer_words`: the ordinary word in place of a coined one ("filename", "select"), and the
- *   endings that add nothing (", for you to confirm").
- * - `capital_names`: Swap, Song and Tag written without their capital.
- * - `spelling`: British spellings. Not a ratchet: held at zero everywhere (`heldAtZero` below).
- * - `lower_case_names`: a name written without its capital ("the site"). Held at zero too.
- * - `verbs`: a button's text, a confirm label or a menu row's label whose first word is not on
- *   the agreed verb list, or is a verb scoped to other screens (the swap's Start, Join, End).
- * - `title_case`: a LABEL (a heading, a badge, a button, a menu row: `labelShaped`) with a
- *   capital after its first word that is not a name (`notSentenceCase`, the Python settings gate's
- *   rule over the one list of names). One count per label.
- * - `row_errors`, `row_warnings`: a settings row's label or help that a pane under `settings-ui`
- *   draws itself, held to `row_shape` (a label of 10 words and no closing stop, help of two
- *   sentences and 56 words that is not about the control), the rule the Python settings gate holds over the
- *   registry. `rowFaults` in `lib/vocabulary.js`; each fault's level is `row_shape.levels`, and a
- *   suggestion is not counted.
- * - `raw_count`: a number written before the word it counts without `counted()` grouping it
- *   (`rawCounts`): `${n} files`, `{row.count} files`, "4000 files". Read off the source rather than
- *   the copy, because the copy reader turns a substitution into a gap. Held at zero (`HELD`).
- *
- * ## Why a ratchet and not a ban
- *
- * Bringing each count to zero is a large rewrite, and words come back while it is in progress. So
- * each file's count is recorded in `scripts/gate-baselines.json` under `vocabulary`, a rise fails,
- * a file with no entry is held at zero, and a fall fails until it is recorded (`node
- * scripts/check_vocabulary.js --record`, which the pre-commit hook runs for you), so the recorded
- * number is always the true one: the same ratchet as `lib/tree.js`, one level deeper because it
- * is kept per file.
- *
- * A check whose rewrite has finished leaves the ratchet for `HELD_AT_ZERO` (`lib/vocabulary.js`):
- * zero everywhere, nothing recorded, and `--record` refused while one is found.
- */
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -87,17 +31,13 @@ import {
 	verbInstead
 } from './lib/vocabulary.js';
 
-/** How each fault of a settings row counts: `row_shape.levels`. A suggestion is never counted. */
 const ROW_LEVELS = /** @type {Record<string, string>} */ (
 	/** @type {any} */ (loadVocabulary()).row_shape.levels
 );
 
 const GATE = 'vocabulary';
 
-/**
- * One offence, as the gate lists it: which check, where, what was found and what to write.
- *
- * @typedef {{
+/** @typedef {{
  *   check: string,
  *   file: string,
  *   line: number,
@@ -108,75 +48,40 @@ const GATE = 'vocabulary';
  */
 
 /** @typedef {Record<string, number>} PerFile A count per file under `src`. */
-/** What `gate-baselines.json` records per file. */
-/*
- * `wrong_words` is at zero and HELD below, so a regression is refused outright and `--record`
- * cannot write one down. It is still counted with the others (`COUNTED`). This is the one reader
- * of the client's copy for it; the Python gate reads the server's copy only.
- */
 const ALL_CHECKS = [
 	...CHECKS.filter((check) => check !== 'wrong_words'),
 	'row_errors',
 	'row_warnings'
 ];
-/**
- * Every check held at ZERO: the word lists `lib/vocabulary.js` holds there, `raw_count`, which
- * starts held rather than recorded: a ratchet would let `--record` write a regression down, and
- * `title_case` and `verbs`, ratchets until they reached zero.
- */
 const HELD = [...HELD_AT_ZERO, 'raw_count', 'wrong_words', 'title_case', 'verbs'];
-/** Every check read off each string: the recorded ones, and the ones held at zero. */
 const COUNTED = [...CHECKS, ...HELD_AT_ZERO];
-/** Every check a count is kept for, for the totals line and `--survey`. */
 const REPORTED = [...ALL_CHECKS, ...HELD];
 
-/**
- * The component gallery. It is its own repository, nested here and absent from a clone, so a count
- * that read it would record one number in this tree and find another in a clone. The gates that
- * count per file leave it out by this same prefix.
- */
 const GALLERY = 'routes/design/';
 
-/**
- * Not counted: a test, a generated declaration, the gallery, or a component only a test mounts
- * (`StageHarness.svelte`, `StageProbe.svelte`), which the application never draws.
- *
- * @param {string} where
+/** @param {string} where
  */
 const skipped = (where) =>
 	/\.test\.|\.d\.ts$|(?:Harness|Probe)\.svelte$/.test(where) || where.startsWith(GALLERY);
 
-/** The shell's words no screen shows: a start's facts in the log, and a code. @type {Record<string, string[]>} */
+/** @type {Record<string, string[]>} */
 const NEVER_SHOWN = {
 	'desktop/src/facts.ts': ['as set in Settings', 'held off for this start', 'none beside Sift'],
 	'desktop/src/door.ts': ['no account']
 };
 
-/**
- * Files whose every value is a name, so sentence case is not a question they can be asked: the
- * country table ("United Arab Emirates", "Isle of Man") is the whole of it.
- *
- * @param {string} where
+/** @param {string} where
  */
 const allNames = (where) => where === 'lib/people/countries.ts';
 
-/**
- * Text that is not words to put in sentence case, because each capital is somebody else's: a key
- * combination names each key as it is printed ("Ctrl + Shift + Z", "M + Up"), a command is typed
- * as the program spells it (`Remove-NetFirewallRule -DisplayName`), and another program's own line
- * shown as a hint keeps its spelling ("# Netscape HTTP Cookie File").
- *
- * @param {string} text
+/** @param {string} text
  */
 export const notCased = (text) =>
 	/^\S+(?: \+ \S+(?: arrow)?)+$/.test(text.trim()) ||
 	/^[A-Z][a-z]+-[A-Z][A-Za-z]+(?:\s|$)/.test(text.trim()) ||
 	/^# /.test(text.trim());
 
-/**
- * `{ copy, counts, unreadable }` for the whole tree: counts[check][file] = occurrences.
- *
- * @returns {Promise<{
+/** @returns {Promise<{
  *   counts: Record<string, PerFile>,
  *   where: Offence[],
  *   unreadable: string[],
@@ -195,8 +100,6 @@ export async function readTree() {
 	let files = 0;
 	const paths = await everyFile(SOURCE, ['.svelte', '.ts']);
 	const outside = await shellFiles();
-	// A submenu's rows built by a function in one file and hung under a row in another: the rows are
-	// the objects of the parent's verb when the parent starts with one (`submenuCalls`).
 	const builders = new Set();
 	for (const path of paths) {
 		for (const call of submenuCalls(await readFile(path, 'utf8'))) {
@@ -224,7 +127,6 @@ export async function readTree() {
 			});
 		}
 		const copy = copyIn(source, file, (specifier) => {
-			// The pane's copy module sits beside the component; a specifier it cannot read is no module.
 			try {
 				return readFileSync(resolve(dirname(path), `${specifier}.ts`), 'utf8');
 			} catch {
@@ -251,9 +153,6 @@ export async function readTree() {
 					});
 				}
 			}
-			// A label that opens with a substitution (`${n} more`) starts with data, not a verb.
-			// A busy state ("Saving\u2026") is the control mid-press, not what it does: `isBusyLabel`.
-			// A report ("Copied", "Nothing to compress") is the control on itself: `isReportLabel`.
 			if (
 				one.control &&
 				!/^\s/.test(one.text) &&
@@ -307,10 +206,7 @@ export async function readTree() {
 	return { counts, where, unreadable, strings, files };
 }
 
-/**
- * `{ rose, fell }` for one check, as `file: now, recorded n` lines.
- *
- * @param {PerFile} now
+/** @param {PerFile} now
  * @param {PerFile} recorded
  * @returns {{ rose: string[], fell: string[] }}
  */
@@ -326,14 +222,7 @@ export function compare(now, recorded) {
 	return { rose, fell };
 }
 
-/**
- * Every complaint for a check held at zero, whatever the baselines say.
- *
- * `where` is `readTree`'s list of offences. `recorded` is the gate's baselines, read for one thing
- * only: a number written beside a held check would read as an allowance, so an entry is refused
- * rather than ignored.
- *
- * @param {Offence[]} where
+/** @param {Offence[]} where
  * @param {Record<string, PerFile>} recorded
  * @returns {string[]}
  */
@@ -367,7 +256,6 @@ async function main() {
 		);
 		process.exit(1);
 	}
-	/* A reader that found nothing would hold every count at zero and pass forever. */
 	if (strings < 3000 || files < 300) {
 		console.error(
 			`vocabulary: read only ${strings} strings in ${files} files, which cannot be right.`
@@ -376,7 +264,6 @@ async function main() {
 	}
 
 	const all = JSON.parse(await readFile(BASELINES, 'utf8'));
-	/* Before any recording, so `--record` cannot write a held check's regression down either. */
 	const held = heldAtZero(where, all[GATE] ?? {});
 	if (held.length > 0) {
 		console.error(
@@ -385,7 +272,6 @@ async function main() {
 		process.exit(1);
 	}
 	if (all[GATE] === undefined) {
-		/* The first run records what is there; every run after it holds it. */
 		if (!recording()) {
 			console.error(
 				`${GATE}: nothing recorded in scripts/gate-baselines.json. Run: node scripts/check_vocabulary.js --record`
@@ -450,7 +336,6 @@ async function main() {
 const sortedCounts = (per) =>
 	Object.fromEntries(Object.entries(per).sort(([a], [b]) => a.localeCompare(b)));
 
-/* `--survey` prints what would be recorded, for a first baseline or a reader change. */
 if (process.argv.includes('--survey')) {
 	const { counts, strings, files, unreadable } = await readTree();
 	console.log(

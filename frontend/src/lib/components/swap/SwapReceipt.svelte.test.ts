@@ -1,7 +1,3 @@
-/* A swap's receipt, drawn: the heavy number and its context, a row per group with how it was
- * filed, what was not taken and why, the folder, and the Undo that asks once and then says what it
- * removed. On the host the same card says what was sent. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import SwapReceipt from './SwapReceipt.svelte';
@@ -130,7 +126,6 @@ describe('the guest card', () => {
 		expect(said(card)).toContain(
 			'Undone: 1,065 files removed from the library and deleted from disk.'
 		);
-		// What else went is folded under the line.
 		expect(card.querySelector('details')?.textContent).toContain(
 			'More about this The undo also deleted 1 Person that the Swap created.'
 		);
@@ -147,7 +142,6 @@ describe('the guest card', () => {
 
 describe('the numbers agree with each other', () => {
 	it('counts the time from the first byte and says the wait at the code apart', () => {
-		// 42 files, 543 MB, moving 45 s after three minutes at the code.
 		const card = draw(SwapReceiptCard, {
 			receipt: guestReceipt({
 				files: 42,
@@ -536,8 +530,6 @@ describe('the receipt read by its session', () => {
 	});
 
 	it('keeps the receipt shown while its page reads the session again, and reads it once', async () => {
-		/* The swap page reads its session on every bell and hands the same id down each time: the
-		   receipt is read once and never empties into the skeleton. Another swap's id reads anew. */
 		api.readReceipt.mockResolvedValue(guestReceipt());
 		const props = $state({ sessionId: 'session-1', bell: 0 });
 		host = document.createElement('div');

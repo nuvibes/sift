@@ -11,7 +11,6 @@ export async function pressCrumb(page: Page, label: string): Promise<void> {
 	await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 
-/* The trail's words, read from its folded press where the bar has folded it to fit. */
 export async function trailWords(page: Page): Promise<string> {
 	const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
 	const fold = trail.getByRole('button', { name: 'Show the folded steps' });

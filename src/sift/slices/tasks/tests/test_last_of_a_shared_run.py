@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run is a pass's and tasks share it: each task's row says how long its own part took and when
-that ended, and a run whose work the benchmark holds has not finished."""
 
 from __future__ import annotations
 
@@ -89,7 +87,6 @@ async def test_a_task_that_shared_a_run_says_its_own_part_of_it(
     (run,) = await book.recent()
     assert run.products == {}, "a span is no count of files made"
 
-    # A run from before this was kept says the whole of it.
     await temp_db.execute("UPDATE work_runs SET products = ?", (json.dumps({}),))
     assert (await said())[0] == (BEGAN + 320, 320)
 

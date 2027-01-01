@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Creating Photo Sets from folders, or undoing it, where the server refuses. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ show: vi.fn(), post: vi.fn(), undo: vi.fn() }));

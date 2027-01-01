@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Select everything a wall matches: made from the query the wall itself takes, for its viewer."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ _JOB_OF = "UPDATE selections SET job_id = ? WHERE id = ?"
 
 
 def _files_in(client: TestClient, selection_id: str) -> list[str]:
-    """What is kept, read as the next task would: no route hands the ids back."""
     import asyncio
 
     from sift.kernel.db import Database
@@ -217,7 +215,6 @@ def test_a_selection_says_whether_its_files_are_listed(
         (JobState.RUNNING, {"kind": "decision", "id": "r"}, None),
         (JobState.DONE, None, None),
         (JobState.DONE, {"kind": "press", "id": "p", "of": 2}, ("press", "p")),
-        # Another move folded into the same line: its Undo would take that one back too.
         (JobState.DONE, {"kind": "press", "id": "p", "of": 1}, None),
     ],
 )
@@ -230,7 +227,6 @@ async def test_the_undo_of_a_task_is_offered_once_it_is_over_and_only_for_its_ow
     async def of_the_line(*_asked: Any) -> list[str]:
         return ["one", "two"]
 
-    # The package hands out the router under its module's name, so the module is reached by its own.
     monkeypatch.setitem(_undo_of.__globals__, "press_of", of_the_line)
     nobody: Any = None
     job: Any = SimpleNamespace(state=state, payload={UNDO: kept})

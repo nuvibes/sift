@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap's Undo under way: its mark, and what it made that the Undo is still to let go.
-
-Written at the press, before anything goes, and struck off a page at a time in the write that
-lets each page go, so what has not been let go is on the plan at every instant and a stop, a
-restart or a crash takes up from it. The files need no list: the swap's own lines on the ledger
-name them, and one already removed is no longer in its folder. The mark counts what has gone so
-far and goes, with the plan, in the write that says the swap undone.
-"""
 
 from __future__ import annotations
 
@@ -16,8 +8,6 @@ from dataclasses import dataclass
 
 from sift.kernel.db import Connection, Database
 
-#: The order things are let go in: the usernames first, then the people they named, then the
-#: Sites the usernames were on.
 KINDS = ("username", "person", "site")
 
 CREATE_UNDOING = """
@@ -70,8 +60,6 @@ _FINISH = "DELETE FROM swap_undoing WHERE session_id = ?"
 
 @dataclass(frozen=True, slots=True)
 class Mark:
-    """An Undo under way: who pressed it, when, and what has gone so far."""
-
     actor_id: str
     started_at: int
     files: int = 0
@@ -89,7 +77,6 @@ async def begin_on(
     now: int,
     made: Mapping[str, Sequence[str]],
 ) -> bool:
-    """Mark the Undo and write down what it is to let go; False where one is under way."""
     cursor = await connection.execute(_MARK, (session_id, actor_id, now))
     if not cursor.rowcount:
         return False
@@ -114,7 +101,6 @@ async def mark_of(database: Database, session_id: str) -> Mark | None:
 
 
 async def planned(database: Database, session_id: str) -> dict[str, tuple[str, ...]]:
-    """What the Undo has still to let go, by kind, in the order it goes."""
     out: dict[str, list[str]] = {kind: [] for kind in KINDS}
     for row in await database.fetch_all(_PLANNED, (session_id,)):
         out[str(row["kind"])].append(str(row["row_id"]))
@@ -127,7 +113,6 @@ async def struck_on(
     page: Sequence[tuple[str, str]],
     went: Mapping[str, int],
 ) -> None:
-    """A page let go: its rows off the plan, what went counted on the mark, in its own write."""
     for place, kind in enumerate(KINDS):
         ids = [row_id for one, row_id in page if one == kind]
         if ids:
@@ -143,15 +128,12 @@ async def count_files_on(
     in_use: int | None = None,
     changed: int | None = None,
 ) -> None:
-    """Files removed since the last count; with `in_use` and `changed`, what the file pass left."""
     await connection.execute(_FILES, (files, in_use, changed, session_id))
 
 
 async def under_way(database: Database) -> list[str]:
-    """Every swap whose Undo is under way."""
     return [str(row["session_id"]) for row in await database.fetch_all(_UNDER_WAY, ())]
 
 
 async def finish_on(connection: Connection, session_id: str) -> None:
-    """The Undo is over: its mark goes, and its plan with it."""
     await connection.execute(_FINISH, (session_id,))

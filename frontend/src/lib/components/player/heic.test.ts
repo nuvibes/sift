@@ -2,7 +2,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { drawsHeic, forgetHeic } from './heic';
 
-/** A browser with no `ImageDecoder` (plain http), whose pictures load or fail as told. */
 function drawing(answer: 'load' | 'error'): string[] {
 	const handed: string[] = [];
 	vi.stubGlobal('ImageDecoder', undefined);

@@ -1,15 +1,9 @@
-/* Waiting for the backend to be ready by polling `/health`, and a start that never comes good
- * ending with why: the exit code and the end of its own log. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* Read rather than started. Nothing here spawns anything (`waitForHealth` is handed a child that
-   is already there, or none at all), but the module reaches for `spawn` at import. */
 vi.mock('node:child_process', () => ({
 	spawn: vi.fn()
 }));
 
-/* Only the log read is stood in for. */
 const logText = { value: null as string | null };
 vi.mock('node:fs', async (original) => {
 	const real = await original<typeof import('node:fs')>();
@@ -25,8 +19,6 @@ vi.mock('node:fs', async (original) => {
 import { Backend, BackendStartError } from './backend';
 import { backendLogFile } from './paths';
 
-/** The failure a wait ended in. It throws rather than answering nothing when the wait SUCCEEDED,
- *  so a test that expected a failure says that, instead of reading a property off nothing. */
 function failed(waiting: Promise<void>): Promise<InstanceType<typeof BackendStartError>> {
 	return waiting.then(
 		() => {
@@ -36,7 +28,6 @@ function failed(waiting: Promise<void>): Promise<InstanceType<typeof BackendStar
 	);
 }
 
-/** A backend with a child already under it, which is the state `start` leaves before it waits. */
 function waiting(): { backend: InstanceType<typeof Backend>; wait: () => Promise<void> } {
 	const backend = new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});
 	(backend as unknown as { child: unknown }).child = { pid: 1 };
@@ -55,9 +46,6 @@ beforeEach(() => {
 	logText.value = null;
 	vi.stubGlobal('fetch', async (url: string) => {
 		asked.push(url);
-		/* The last answer repeats rather than running out: a test says what the backend keeps
-		   answering, and a queue that emptied would put a failure of the test's own making at
-		   the end of the shell's sentence. */
 		const next = answers.length > 1 ? answers.shift() : answers[0];
 		if (next instanceof Error) throw next;
 		if (next === undefined) throw new Error('nothing is listening yet');
@@ -70,7 +58,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** An answer from `/health`, as the shell reads it: the status and nothing else. */
 function answered(status: number): Response {
 	return { ok: status >= 200 && status < 300, status } as Response;
 }
@@ -85,7 +72,6 @@ describe('waiting for the backend to be ready', () => {
 		expect(asked).toEqual(['http://127.0.0.1:5171/health']);
 	});
 
-	/* The whole reason it polls. */
 	it('keeps asking through a refusal and a not-ready answer', async () => {
 		vi.useFakeTimers();
 		const { wait } = waiting();
@@ -98,8 +84,6 @@ describe('waiting for the backend to be ready', () => {
 		expect(asked).toHaveLength(3);
 	});
 
-	/* A backend that died while starting is the case where waiting for the deadline would be
-	   ninety seconds of a window with nothing in it, for an answer that is already known. */
 	it('stops waiting immediately when the backend has gone, and says its last words', async () => {
 		logText.value = 'sift.main: the port was taken\n';
 		const { backend, wait } = waiting();
@@ -109,7 +93,6 @@ describe('waiting for the backend to be ready', () => {
 		expect(asked).toEqual([]);
 	});
 
-	/* The first start after an update checks the whole library before it listens. */
 	it('waits past the deadline while the backend says it is still starting', async () => {
 		vi.useFakeTimers();
 		const { backend, wait } = waiting();
@@ -154,7 +137,6 @@ describe('waiting for the backend to be ready', () => {
 		const failure = await waited;
 		expect(failure).toBeInstanceOf(BackendStartError);
 		expect(failure.message).toContain("didn't finish loading");
-		// What went wrong last, so a wrong status is not reported as silence.
 		expect(failure.detail).toContain('500');
 		expect(failure.detail).toContain('something went wrong at the end');
 	});
@@ -187,7 +169,6 @@ describe('the end of the backend own log', () => {
 		expect(failure.detail).toContain('the last line');
 	});
 
-	/* A start that failed before the backend wrote anything at all. */
 	it('names the file it looked in when there is nothing in it', async () => {
 		logText.value = null;
 		const { backend, wait } = waiting();

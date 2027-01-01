@@ -1,6 +1,3 @@
-/* The Database Switcher when an ask is refused, answers nothing or has ended: what is said, what
- * stays pressable, and what the keyboard does in the boxes. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { GREYED } from '$lib/tips/greyed';
@@ -38,7 +35,6 @@ vi.mock('$lib/api/client', () => {
 	return { ApiError, api: { get, post, put } };
 });
 vi.mock('$lib/shell/health', () => ({ serverBootId: async () => 'run-1' }));
-/* Its own reads and its own test file; stood in for here. */
 vi.mock('./FromStash.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -61,7 +57,6 @@ const WORK = {
 	in_folder: true,
 	current: false
 };
-/** Kept outside the libraries folder, so it is taken off the list rather than deleted. */
 const AWAY = {
 	...WORK,
 	id: 'id-away',
@@ -87,7 +82,6 @@ const PLAN = {
 let host: HTMLDivElement;
 let drawn: Record<string, unknown> | null = null;
 
-/** Answer each read by its address: a value to hand back, or an error to refuse with. */
 function answering(answers: Record<string, unknown> = {}) {
 	const all: Record<string, unknown> = {
 		'/libraries': SERVER,
@@ -116,7 +110,6 @@ const said = () => (host.textContent ?? '').replace(/\s+/g, ' ').trim();
 const alerts = () =>
 	[...host.querySelectorAll('[role="alert"]')].map((one) => one.textContent?.trim());
 
-/** A control's words, without the icon drawn inside it. */
 function words(one: Element): string {
 	const copy = one.cloneNode(true) as Element;
 	for (const icon of copy.querySelectorAll('[aria-hidden="true"]')) icon.remove();
@@ -166,7 +159,6 @@ async function choose(library: string, act: string) {
 	await settle();
 }
 
-/** What a greyed press says when the pointer rests on it. */
 async function reasonFor(press: HTMLElement): Promise<string> {
 	press.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 	await vi.advanceTimersByTimeAsync(500);
@@ -325,7 +317,6 @@ describe('duplicating this library', () => {
 		await settle();
 	}
 
-	/** Start a copy called Trial and let the queue's next answer say it has gone from the line. */
 	async function copyThenEnd(listed: object[]) {
 		post.mockResolvedValue({ job_id: 'job-1' });
 		await openForm();

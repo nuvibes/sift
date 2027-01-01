@@ -1,4 +1,3 @@
-/* An entity page hands its header a verb the server keeps for an admin only when an admin is looking. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -6,7 +5,6 @@ const PAGES = ['people', 'tags', 'sites', 'collections', 'photo-sets', 'songs'].
 	(kind) => `src/routes/${kind}/[id]/+page.svelte`
 );
 
-/* Tagging and deleting are admin-only routes on every kind. */
 const ADMIN_ONLY = ['ontag', 'onuntag', 'ondelete'];
 
 describe("the entity pages' header verbs", () => {

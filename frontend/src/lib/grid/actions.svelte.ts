@@ -1,8 +1,3 @@
-/*
- * The things that can be done to a file or a set, once for every screen of tiles. A screen supplies
- * how to look one up, stop showing one and record a change; the dialogs are the screen's.
- */
-
 import { copiesSaid, counted, withCopies } from '$lib/entity/entity-counts';
 import { api, ApiError } from '$lib/api/client';
 import { copyText } from '$lib/shell/clipboard';
@@ -48,45 +43,36 @@ import type { OpinionPatch } from '$lib/library/changes.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
 import { moveBack } from '$lib/library/take-back';
 
-/** The least a row must be for the bar to act on it; `hidden` absent reads as false. */
 export type Actionable = Pick<
 	components['schemas']['AssetSummary'],
 	'id' | 'media_type' | 'favorite' | 'rating' | 'concealed' | 'original_filename'
 > &
 	Partial<Pick<components['schemas']['AssetSummary'], 'hidden' | 'pinned'>>;
 
-/** `keepSelection`: a right press on the picker keeps the flyout up for the next pick. */
 export interface PutOnHow {
 	keepSelection?: boolean;
-	/** Follows the Undo of the notice. */
 	undone?: () => void;
 }
 
 export interface Surroundings<Item extends Actionable> {
 	lookup: (id: string) => Item | undefined;
-	/** Cleared by every action that finishes, except a picker write (see `PutOnHow`). */
 	selection: Selection;
-	/** Move this screen's copy before the server answers. */
 	setState?: (
 		id: string,
 		state: OpinionPatch,
 		keep?: (item: { favorite: boolean }) => boolean
 	) => void;
 	forget?: (id: string) => void;
-	/** A selection off in one update, where the screen can. */
 	forgetMany?: (ids: readonly string[]) => void;
 	refresh?: () => void;
-	/** Favorites shows favorites, so un-hearting one there takes it off. */
 	stillBelongs?: (item: { favorite: boolean }) => boolean;
 	showingHidden?: () => boolean;
 }
 
 export type DeleteMode = 'sift' | 'disk';
 
-/** The most files a delete answers itself: the server's `MOST_WHILE_WAITING`. */
 const MOST_NAMED = 20;
 
-/** The most files one request carries: the server's `MOST_IN_ONE_PRESS`. */
 const MOST_IN_ONE_PRESS = 20_000;
 
 const NOTHING_DONE: DeleteDone = {
@@ -114,7 +100,6 @@ function addedUp(one: DeleteDone, two: DeleteDone): DeleteDone {
 		vault_locked: one.vault_locked || two.vault_locked,
 		moved: one.moved + two.moved,
 		in_use: one.in_use + two.in_use,
-		// True of the sum only where it is true of every part that kept a file for it.
 		in_use_by_sift:
 			one.in_use + two.in_use > 0 &&
 			[one, two].every((part) => part.in_use === 0 || part.in_use_by_sift),
@@ -122,26 +107,22 @@ function addedUp(one: DeleteDone, two: DeleteDone): DeleteDone {
 		other_reason_many: one.other_reason_many ?? two.other_reason_many,
 		extra_copies: (one.extra_copies ?? 0) + (two.extra_copies ?? 0),
 		left: [...(one.left ?? []), ...(two.left ?? [])],
-		// Each request's task is followed on its own, so the sum names none.
 		job_id: null
 	};
 }
 
 type DeleteProgress = components['schemas']['DeleteProgress'];
 
-/** How often a delete handed to a task is asked how far it has got. */
 export const FOLLOW_EVERY_MS = 1500;
 
 const ENDED: readonly string[] = ['done', 'failed', 'canceled'];
 
-/** What the toast says while the files go. */
 function deletingWords(done: number, of: number, mode: DeleteMode): string {
 	return mode === 'disk'
 		? `Deleting ${counted(done)} of ${counted(of)} files`
 		: `Removing ${counted(done)} of ${counted(of)} files from Sift`;
 }
 
-/** What it says while a pause holds the task. */
 function pausedWords(done: number, of: number, mode: DeleteMode): string {
 	return mode === 'disk'
 		? `Paused. ${counted(done)} of ${counted(of)} files deleted.`
@@ -155,11 +136,9 @@ interface Followed {
 	progress: number;
 	state: string;
 	note: string | null;
-	/** Once it has ended: the files it did not take, by name. */
 	left: readonly FileLeft[];
 }
 
-/** Deletes of one kind followed together: one toast counts through every batch of them. */
 interface DeleteRun {
 	mode: DeleteMode;
 	toast: number;
@@ -177,7 +156,6 @@ function followed(tasks: readonly { jobId: string; ids: string[] }[]): Followed[
 	}));
 }
 
-/** Where a run has got: files done, of how many. */
 function reached(run: DeleteRun): { done: number; total: number } {
 	const total = run.followed.reduce((sum, one) => sum + one.ids.length, 0);
 	const done = Math.round(
@@ -186,14 +164,12 @@ function reached(run: DeleteRun): { done: number; total: number } {
 	return { done, total };
 }
 
-/** What a finished run says: the server's notes, or what was stopped or put back. */
 function finalWords(run: DeleteRun, back: number): ToastWords {
 	const notes = run.followed.map((one) => one.note).filter((one): one is string => !!one);
 	const left = run.followed.flatMap((one) => one.left);
 	const canceled = run.followed.some((one) => one.state === 'canceled');
 	if (notes.length) {
 		const said = notes.join(' ');
-		/* A note counts what stayed; stopped part-way, what stayed was only not reached. */
 		if (canceled || left.length === 0) return said;
 		return [
 			`${said} `,
@@ -217,14 +193,9 @@ function finalWords(run: DeleteRun, back: number): ToastWords {
 	return deletingWords(done, total, run.mode);
 }
 
-/**
- * Following a delete handed to a task, from the app rather than a screen, so it goes on across
- * pages. The files left every wall at the press; any the task did not take are read back at the end.
- */
 class DeleteFollower {
 	#runs = new Map<DeleteMode, DeleteRun>();
 
-	/** A batch pressed while one of its kind is under way joins it, under the same toast. */
 	follow(tasks: readonly { jobId: string; ids: string[] }[], mode: DeleteMode): void {
 		const joining = this.#runs.get(mode);
 		if (joining) {
@@ -244,11 +215,9 @@ class DeleteFollower {
 		void this.#follow(run);
 	}
 
-	/** The x stops every task of the run; the toast stays to say where it stopped. */
 	async #cancel(run: DeleteRun): Promise<void> {
 		for (const one of run.followed) {
 			if (ENDED.includes(one.state)) continue;
-			// A task that ended meanwhile has nothing to stop, which is what was asked.
 			await api.post(`/jobs/${one.jobId}/cancel`).catch(() => undefined);
 		}
 	}
@@ -257,7 +226,6 @@ class DeleteFollower {
 		const turn = accountTurn();
 		for (;;) {
 			await new Promise((resume) => setTimeout(resume, FOLLOW_EVERY_MS));
-			// Signed out meanwhile: the task goes on, and Activity has it.
 			if (turn !== accountTurn()) {
 				this.#runs.delete(run.mode);
 				filesLeaving.release(run.followed.flatMap((one) => one.ids));
@@ -287,7 +255,6 @@ class DeleteFollower {
 		}
 	}
 
-	/** The files not taken come back on every wall, and the toast says so, or a new one if hidden. */
 	#end(run: DeleteRun, words: ToastWords, tone: 'info' | 'error'): void {
 		this.#runs.delete(run.mode);
 		filesLeaving.release(run.followed.flatMap((one) => one.ids));
@@ -296,7 +263,6 @@ class DeleteFollower {
 		else if (tone === 'error') toasts.show(words, { tone });
 	}
 
-	/** One task's progress, and the files of it that went since the last time it was asked. */
 	async #ask(one: Followed): Promise<void> {
 		if (ENDED.includes(one.state)) return;
 		const answer = await api.post<DeleteProgress>('/assets/delete/progress', {
@@ -304,7 +270,6 @@ class DeleteFollower {
 		});
 		const gone = answer.gone.filter((id) => one.pending.has(id));
 		for (const id of gone) one.pending.delete(id);
-		// Already off at the press; said again for a wall that read the page meanwhile.
 		if (gone.length) filesGone.left(gone);
 		one.progress = answer.progress;
 		one.state = answer.state;
@@ -313,7 +278,6 @@ class DeleteFollower {
 	}
 }
 
-/** The one follower, for every screen. */
 export const deletes = new DeleteFollower();
 
 export class AssetActions<Item extends Actionable> {
@@ -323,7 +287,6 @@ export class AssetActions<Item extends Actionable> {
 		this.#around = around;
 	}
 
-	/** One file's name as this screen shows it; null for a locked tile, or one it does not hold. */
 	#nameOf(id: string): string | null {
 		const held = this.#around.lookup(id);
 		return held && !held.concealed ? held.original_filename || null : null;
@@ -333,10 +296,6 @@ export class AssetActions<Item extends Actionable> {
 		return this.#around.selection;
 	}
 
-	/**
-	 * Pin to ONE target state for the whole set, in one request; a wall ordered by the pin re-reads
-	 * (`refresh`), since nothing leaves it.
-	 */
 	async pin(ids: string[], pinned: boolean): Promise<void> {
 		const before = ids.map((id) => this.#around.lookup(id));
 		for (const one of before) {
@@ -347,10 +306,8 @@ export class AssetActions<Item extends Actionable> {
 				pinned
 			});
 		}
-		/* The write is `pinning`'s, one spelling of one address. */
 		const done = await setFilesPinned(ids, pinned);
 		if (done.skipped > 0) {
-			// All or nothing on the screen: the reply counts what was left out, never which.
 			for (const one of before) {
 				if (!one) continue;
 				this.#around.setState?.(one.id, {
@@ -363,7 +320,6 @@ export class AssetActions<Item extends Actionable> {
 			this.#around.refresh?.();
 			return;
 		}
-		// Ordered by this, so re-read.
 		this.#around.refresh?.();
 		this.#done(
 			done.changed,
@@ -374,21 +330,17 @@ export class AssetActions<Item extends Actionable> {
 		this.#selection.clear();
 	}
 
-	/** One target state: any not yet a favorite makes them all favorites. */
 	async favorite(ids: string[]): Promise<void> {
 		const wanted = ids.some((id) => !this.#around.lookup(id)?.favorite);
 		const before = ids.map((id) => this.#around.lookup(id));
 		for (const one of before) {
 			if (!one) continue;
-			// Optimistic, WITHOUT the drop test: a removed row has nowhere to come back to.
 			this.#around.setState?.(one.id, { favorite: wanted, rating: one.rating });
 		}
-		/* ONE request for the selection (`overChunks` splits at the server's cap). */
 		const done = await overChunks(ids, (chunk) =>
 			api.post<BulkWriteDone>('/assets/favorite', { body: { asset_ids: chunk, favorite: wanted } })
 		);
 		if (done.skipped > 0) {
-			/* All or nothing on the screen, as the pin. */
 			for (const one of before) {
 				if (!one) continue;
 				this.#around.setState?.(one.id, { favorite: one.favorite, rating: one.rating });
@@ -398,7 +350,6 @@ export class AssetActions<Item extends Actionable> {
 			this.#selection.clear();
 			return;
 		}
-		/* Settled on the value written; the drop test belongs here, where it landed. */
 		for (const one of before) {
 			if (!one) continue;
 			this.#around.setState?.(
@@ -408,19 +359,15 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
-		// Said only for more than one file.
 		this.#done(
 			done.changed,
 			before,
 			(one) => one.favorite !== wanted,
 			wanted ? 'Favorited' : 'Unfavorited'
 		);
-		// The action is over, so the selection is too.
 		this.#selection.clear();
 	}
 
-	/** Nothing for a single file, whose tile shows it; for a set, how many the server changed, the
-	 * one by its name where this screen held a single file that was not so before. */
 	#done(
 		changed: number,
 		before: readonly (Item | undefined)[],
@@ -435,10 +382,8 @@ export class AssetActions<Item extends Actionable> {
 		});
 	}
 
-	/** Whether the file leaves depends on whether the vault is open. */
 	async hide(ids: string[], hide: boolean): Promise<void> {
 		const leaves = hide ? !vault.unlocked : (this.#around.showingHidden?.() ?? false);
-		// A wall under this file's own screen drops the tile at the press too.
 		if (leaves) filesGone.left(ids);
 		const moved = await applyHidden(ids, hide, {
 			noun: 'file',
@@ -447,7 +392,6 @@ export class AssetActions<Item extends Actionable> {
 				return name ? thing('asset', id, name) : undefined;
 			},
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
-			/* The whole selection in as few requests as the server's limit of ids allows. */
 			setMany: inParts((wanted, vault) =>
 				api.post<FilesHidden>('/assets/vault', { body: { asset_ids: wanted, vault } })
 			),
@@ -457,12 +401,10 @@ export class AssetActions<Item extends Actionable> {
 		});
 		if (moved.length === 0) return;
 		this.#selection.clear();
-		// Staying put, it still wears a new mark.
 		if (!leaves) libraryChanges.changed();
 		if (leaves && !this.#around.forget) this.#around.refresh?.();
 	}
 
-	/** Rows taken off at the press did not go: this screen and any wall under it read again. */
 	#readBack(): void {
 		this.#around.refresh?.();
 		libraryChanges.changed();
@@ -476,15 +418,8 @@ export class AssetActions<Item extends Actionable> {
 		}));
 	}
 
-	/**
-	 * A delete already agreed to, as ONE delete however large: a few files while the request
-	 * waits, more as a task the toast counts through. The files leave the wall at the press; any
-	 * refused are read back, with the reason. Not a transaction: bytes deleted cannot come back.
-	 */
-	/** Every tile of `wanted` off the walls in one update, and whether a wall here forgot them. */
 	#takeOff(wanted: string[]): boolean {
 		const { forget, forgetMany } = this.#around;
-		// Held until the delete ends: a wall's re-read meanwhile still lists the files not reached.
 		filesLeaving.hold(wanted);
 		if (forgetMany) forgetMany(wanted);
 		else if (forget) for (const id of wanted) forget(id);
@@ -496,7 +431,6 @@ export class AssetActions<Item extends Actionable> {
 		if (ids.length === 0) return;
 		const wanted = [...new Set(ids)];
 		const tasks: { jobId: string; ids: string[] }[] = [];
-		/* Read before the tiles go; a longer selection is a task, which counts. */
 		const names = new Map(
 			wanted.length > MOST_NAMED ? [] : wanted.map((id) => [id, this.#nameOf(id)])
 		);
@@ -528,24 +462,18 @@ export class AssetActions<Item extends Actionable> {
 		this.#selection.clear();
 		if (tasks.length) {
 			deletes.follow(tasks, mode);
-			// The server leaves a task's files out of every read now: each wall reads once, and the
-			// files the wall had not loaded take the place of those it forgot.
 			libraryChanges.changed();
 			return;
 		}
 
-		/* Done while the request waited: the ones refused are read back, every wall told once. */
 		filesLeaving.release(wanted);
 		if (answer.skipped > 0) this.#readBack();
 		else if (!forgotten) this.#around.refresh?.();
-		/* Said once; it settles pairs on the duplicate screens. */
 		if (answer.changed > 0 && answer.skipped === 0) libraryChanges.changed();
 		if (answer.changed > 0) this.#sayGone(wanted, names, answer, mode);
 		announceKept(answer);
 	}
 
-	/** What a delete took, the one file by its name and every copy counted, as the question and the
-	 * task's note count them; a file that has left Sift has no page to link. */
 	#sayGone(
 		wanted: readonly string[],
 		names: ReadonlyMap<string, string | null>,
@@ -578,12 +506,10 @@ export class AssetActions<Item extends Actionable> {
 		const chosen = ids
 			.map((id) => this.#around.lookup(id))
 			.filter((asset): asset is Item => asset !== undefined && !asset.concealed);
-		/* Awaited: it checks each file is there before claiming the download. */
 		await saveEach(chosen);
 		this.#selection.clear();
 	}
 
-	/** One value for the set; a failure part-way stops. */
 	async rate(ids: string[], rating: number | null): Promise<void> {
 		const before = ids.map((id) => this.#around.lookup(id));
 		for (const one of before) {
@@ -594,7 +520,6 @@ export class AssetActions<Item extends Actionable> {
 			api.post<BulkWriteDone>('/assets/rating', { body: { asset_ids: chunk, rating } })
 		);
 		if (done.skipped > 0) {
-			// Every row back, and a re-read.
 			for (const one of before) {
 				if (!one) continue;
 				this.#around.setState?.(one.id, { favorite: one.favorite, rating: one.rating });
@@ -628,7 +553,6 @@ export class AssetActions<Item extends Actionable> {
 		announceLanded(ids, chosen, kind, done, (id) => this.#nameOf(id));
 	}
 
-	/** One request; nothing is removed. */
 	async tag(
 		ids: string[],
 		chosen: readonly PickChoice[],
@@ -659,7 +583,6 @@ export class AssetActions<Item extends Actionable> {
 	): Promise<BulkWriteDone | null> {
 		if (chosen.length === 0) return null;
 		try {
-			// One request per collection, in turn, so a failure is one message.
 			const each: FilesAdded[] = [];
 			for (const one of chosen) each.push(await collections.add(one.id, ids));
 			const done = mergeBulk(each);
@@ -669,7 +592,6 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch (failure) {
-			// A cap the server words for the person (a guest's collection is full) is said as it is.
 			const said = failure instanceof ApiError && failure.said;
 			toasts.show(said ? failure.message : "Sift couldn't add the files to the Collection", {
 				tone: 'error',
@@ -731,7 +653,6 @@ export class AssetActions<Item extends Actionable> {
 	): Promise<BulkWriteDone | null> {
 		if (chosen.length === 0) return null;
 		try {
-			// One request per set, in turn.
 			const each: FilesAdded[] = [];
 			for (const one of chosen) each.push(await photoSets.add(one.id, ids));
 			const done = mergeBulk(each);
@@ -749,7 +670,6 @@ export class AssetActions<Item extends Actionable> {
 		}
 	}
 
-	/** A file carries ONE song, so it moves to this one. */
 	async song(
 		ids: string[],
 		chosen: readonly Choice[],
@@ -770,7 +690,6 @@ export class AssetActions<Item extends Actionable> {
 		}
 	}
 
-	/** Through the server's file-moving route, where the checks and the undo record live. */
 	async move(
 		ids: string[],
 		folderId: string,
@@ -778,9 +697,7 @@ export class AssetActions<Item extends Actionable> {
 		folderName: string | null = null
 	): Promise<void> {
 		if (ids.length === 0 || !folderId) return;
-		// One request per chunk; a refusal is reported once at the end. A copy is named for one file.
 		const copy = ids.length === 1 && locationId !== null ? { location_id: locationId } : {};
-		/* Files going to another drive are copied and checked by a task; the answer says how many. */
 		let queued = 0;
 		const left: FileLeft[] = [];
 		const moves: string[] = [];
@@ -794,7 +711,6 @@ export class AssetActions<Item extends Actionable> {
 			return answer;
 		});
 		this.#selection.clear();
-		/* The files not named as left, which are those moved or handed to the task. */
 		const kept = new Set(left.map((one) => one.asset_id));
 		const went = ids.filter((id) => !kept.has(id));
 		if (done.changed > 0) {
@@ -819,7 +735,6 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (done.skipped > 0) {
-			// The server's sentence says how to fix it.
 			const reason = reasonFor(done, done.skipped);
 			const why = reason ? `. ${reason}` : '';
 			toasts.show(
@@ -831,7 +746,6 @@ export class AssetActions<Item extends Actionable> {
 		}
 	}
 
-	/** The one file it could be, by name and linked, or how many of them. */
 	#oneOf(ids: readonly string[], count: number): string | ToastPiece {
 		if (count !== 1) return `${counted(count)} files`;
 		if (ids.length !== 1) return 'one file';

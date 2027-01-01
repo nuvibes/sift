@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The question before a person comes off a file: her faces in it are said by count and by name, and
- * only where there are any, from the cross and from the menu alike. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

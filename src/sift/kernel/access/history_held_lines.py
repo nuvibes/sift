@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folded line's press less what Hidden holds back, read from what is kept by press and by thing
-(`history_held_presses`, `history_held_things`): one row a line and one a thing some of whose acts
-are held, never an act. The name and the newest act of such a thing are sought only for those a line
-shows, from the newest down.
-"""
 
 from __future__ import annotations
 
@@ -23,8 +18,6 @@ SELECT k.press_id AS press_id, k.acts AS acts, k.untold AS untold, k.standing AS
   FROM json_each(:presses) p
  CROSS JOIN workbench_held_presses k ON k.press_id = p.value AND k.user_id = :viewer
 """
-# The things of these presses a held act names, none of them a file in Hidden, each beside its
-# press's own row.
 _THINGS = """
 SELECT t.about AS about, t.press_id AS press_id, t.kind AS kind, t.thing AS thing, t.acts AS held,
        p.acts AS acts, p.name AS name, p.at AS at, p.latest AS latest
@@ -40,7 +33,6 @@ SELECT 0, t.press_id, t.kind, t.thing, t.acts, o.acts, o.name, NULL, NULL
     ON o.press_id = t.press_id AND o.object_kind = t.kind AND o.object_id = t.thing
 """
 
-# An act this admin is told of: neither counted among those their files hold nor one of `:others`.
 _TOLD = splice(
     "d.id NOT IN (SELECT value FROM json_each(:others)) AND NOT {{COUNTED}}", COUNTED=COUNTED
 )
@@ -52,8 +44,6 @@ _WANTED = """WITH wanted AS (
 )"""
 _NAMES_IT = """EXISTS (SELECT 1 FROM workbench_decision_subjects s
                  WHERE s.decision_id = d.id AND s.kind = w.kind AND s.subject_id = w.thing)"""
-# Whether the newest act, the newest moment and the largest name a press keeps of a thing are each
-# an act's this admin is told of; most often the one act is all three.
 _NEWEST_TOLD = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing
@@ -71,7 +61,6 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing
     NAMES_IT=_NAMES_IT,
     TOLD=_TOLD,
 )
-# The things for which one is not: summed from their own acts of the press.
 _NEWEST_LEFT = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS name,
@@ -85,7 +74,6 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS 
     WANTED=_WANTED,
     TOLD=_TOLD,
 )
-# The same for presses of few acts, each read once: things about (1) and done with (0).
 _LEFT_BY_PRESS = splice(
     """{{WANTED}}
 SELECT 1 AS about, d.press_id AS press_id, s.kind AS kind, s.subject_id AS thing,
@@ -112,8 +100,6 @@ SELECT 0, d.press_id, d.object_kind, d.object_id, MAX(d.object_name), 0, ''
 )""",
     TOLD=_TOLD,
 )
-# The name of a thing done with: the press's own where an act told carries it, else the largest one
-# such an act does.
 _NAMES_LEFT = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
@@ -135,9 +121,6 @@ Key = tuple[str, str]
 
 @dataclass(slots=True)
 class Part:
-    """A thing some of a press's acts naming it are held back: how many are left, and the name and
-    newest act the press keeps of it, no smaller than its own until it is settled."""
-
     acts: int
     name: str | None
     at: int
@@ -147,9 +130,6 @@ class Part:
 
 @dataclass(slots=True)
 class Less:
-    """What comes off one press: its sums, how many of its things are gone, the things gone that are
-    no file in Hidden (`objects` and `subjects`, None), and those left in part."""
-
     acts: int = 0
     untold: int = 0
     standing: int = 0
@@ -171,9 +151,6 @@ class Less:
 async def less_by_press(
     database: Database, values: Mapping[str, object], presses: Sequence[str], near: str
 ) -> tuple[dict[str, Less], str]:
-    """What Hidden holds back from each of these presses, and the acts of theirs anything but a file
-    holds, as a JSON list. `near` is those acts as the page's own read found them, each its id and
-    whether that is certain."""
     bound = {"viewer": values["viewer"], "presses": json.dumps(list(presses))}
     less = {
         str(row["press_id"]): Less(
@@ -209,7 +186,6 @@ async def less_by_press(
         )
         known.acts -= int(row["acts"])
     for (about, press, thing), left in things.items():
-        # A file in Hidden is counted by its press's row already.
         if (press, thing) not in hidden:
             less.setdefault(press, Less()).takes(about, thing, left)
     return less, json.dumps(others)
@@ -227,9 +203,6 @@ def _part(row: Row, acts: int, kept: str = "") -> Part:
 
 @dataclass(slots=True)
 class Listing:
-    """One kind of thing a line lists a page of: those told whole, and those left in part. By the
-    newest act, or by id where the line pages its files."""
-
     press: str
     kind: str
     by_id: bool
@@ -237,8 +210,6 @@ class Listing:
     whole: list[tuple[int, str, str]] = field(default_factory=list)
 
     def unsettled(self, shown: int, ahead: int) -> list[list[object]]:
-        """The parts among the first `shown` still to be settled, and as many as `ahead` after them,
-        asked together."""
         ranked = [(at, latest, thing) for at, latest, thing in self.whole]
         ranked += [(one.at, one.latest, thing) for thing, one in self.parts.items()]
         if self.by_id:
@@ -266,8 +237,6 @@ async def settle_small(
     acts: Mapping[str, int],
     shown: int,
 ) -> None:
-    """Every thing in part of the presses that cost less read act by act than `shown` of their things
-    one by one."""
     wanted: dict[tuple[int, str, Key], Part] = {}
     for press, one in less.items():
         parts = [(1, key, part) for key, part in one.subjects.items() if part is not None]
@@ -288,8 +257,6 @@ async def settle_small(
 async def settle(
     database: Database, viewer: object, others: str, listings: Sequence[Listing], shown: int
 ) -> None:
-    """The name and newest act of each thing in part its line shows, as this admin is told of them:
-    from the first down, since what a press keeps is no smaller than what is left."""
     of = {(one.press, one.kind): one for one in listings}
     ahead = 0
     while wanted := [ask for one in listings for ask in one.unsettled(shown, ahead)]:
@@ -308,7 +275,6 @@ async def settle(
                 one.name, one.at, one.latest = name, int(row["at"]), str(row["latest"])
                 one.settled = True
         for press, kind, thing, *_kept in left:
-            # Its last act told of went between the two reads.
             if not of[str(press), str(kind)].parts[str(thing)].settled:
                 del of[str(press), str(kind)].parts[str(thing)]
 
@@ -316,7 +282,6 @@ async def settle(
 async def names_left(
     database: Database, viewer: object, others: str, wanted: Sequence[tuple[str, Key, Part]]
 ) -> None:
-    """The name of each of these things a press was done with, as this admin is told of it."""
     asked = {
         (press, *key): one for press, key, one in wanted if one.name is not None and not one.settled
     }

@@ -1,5 +1,3 @@
-/* A file of facial fingerprints: what taking one in and building one send to the server. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

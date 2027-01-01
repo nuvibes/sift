@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large selection's delete, stopped wherever it is: the disk, the list, the row and History say
-the same of every file."""
 
 from __future__ import annotations
 
@@ -15,7 +13,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel import ledger
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.job_lines import lines_for
@@ -65,7 +63,6 @@ async def pool_of(
     tmp_path: Path,
     clean_handlers: None,
 ) -> AsyncIterator[Callable[[], Any]]:
-    """Starts the workers the application runs its tasks with, as often as it is asked."""
     gone.register_handlers(
         deleter=deleter, content=content_store, library=library_store, access=access
     )
@@ -82,7 +79,6 @@ async def pool_of(
             ),
             poll_interval=0.01,
             heartbeat_interval=0.01,
-            # Only ends a hang: a page let go is finished, however long the machine takes.
             shutdown_grace=HELD_SECONDS,
         )
         started.append(pool)
@@ -95,8 +91,6 @@ async def pool_of(
 
 
 class Disk:
-    """The disk, answering no delete from the `nth` on until it is let go."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch, nth: int) -> None:
         self.reached, self.go = threading.Event(), threading.Event()
         self._lock, self._asked, self._answered = threading.Lock(), 0, 0
@@ -162,7 +156,6 @@ async def _told(pool: WorkerPool, why: str) -> JobContext:
 
 
 async def _canceled(pool: WorkerPool, queue: JobQueue, job_id: str) -> None:
-    """Cancel the task under way; back once it was told and the pool has let go of it."""
     [running] = pool._running.values()
     await queue.cancel(job_id)
     await until(lambda: running.stopping() == STOP_TO_CANCEL, "the task told of the cancel")
@@ -170,7 +163,6 @@ async def _canceled(pool: WorkerPool, queue: JobQueue, job_id: str) -> None:
 
 
 def at_one_moment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """History dates every act alike: it folds acts into one line by the time between them."""
     now = time.time()
     monkeypatch.setattr(ledger, "time", SimpleNamespace(time=lambda: now))
 
@@ -189,11 +181,9 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pressed while files are going, before Sift has forgotten all of the page."""
     at_one_moment(monkeypatch)
     disk = slow()
     if mode == "sift":
-        # Nothing leaves the disk: held at the second write of the page instead.
         real, writes = content_store.forget_locations, [0]
 
         async def forget(*args: Any, **options: Any) -> list[str]:
@@ -294,7 +284,6 @@ async def test_a_canceled_delete_run_again_deletes_the_rest_and_tries_what_staye
     job_id = await task.start(job_queue, ids, mode="disk", actor=admin)
     pool = await pool_of()
     await until(disk.reached.is_set, "a file of the first page being deleted")
-    # Told before the page may end, or the task could go on to the next one.
     await _canceled(pool, job_queue, job_id)
     disk.go.set()
     await until(disk.quiet, "the disk answering")
@@ -352,8 +341,6 @@ async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The files of a page are off the disk and the write that forgets them never lands; a file
-    held open is counted once however often the task starts."""
     real_unlink = service._unlink
 
     def unlink(path: Path) -> None:
@@ -364,7 +351,6 @@ async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     monkeypatch.setattr(service, "_unlink", unlink)
     monkeypatch.setattr(service, "PAGE_MOST", 2)
     monkeypatch.setattr(service, "PAGE_FIRST", 2)
-    # A slow write would halve the page and change how many writes there are.
     monkeypatch.setattr(service, "WRITE_TARGET_MS", 3_600_000.0)
     monkeypatch.setattr("sift.kernel.jobs.worker_pool.backoff", lambda *_args: 0.0)
     real, writes = content_store.forget_locations, [0]

@@ -1,11 +1,7 @@
-/* An update asked by the backend for an admin on another computer runs its installer with no
- * window; a failure after the stop puts the library back on the air (`main.ts`). */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { boot, LIBRARY, resetScene, scene, settle } from '../test/main-scene';
 
-/* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock('./permissions', () => ({ guardPermissions: vi.fn() }));
 vi.mock('./verbs', async (original) =>
 	(await import('../test/main-scene')).doubles.verbs(original)

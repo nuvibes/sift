@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Swaps: for an admin the three doors (Start a swap, Join a swap, Exchange), the requests,
-	 * what is in progress, the devices met and the past swaps; for a guest how to ask, and their
-	 * requests. With a session or a door in the address, that one screen and a way back. */
 	import { onDestroy, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -70,17 +67,13 @@
 	import { session as viewer } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
-	/** How often a running session is read between bells. */
 	const POLL_MS = 2000;
 
-	/* A guest starts and joins nothing here: the address opens one swap or a door for an admin. */
 	const admin = $derived(viewer.isAdmin);
 	const asked = (name: string) => (admin ? page.url.searchParams.get(name) : null);
 	const sessionId = $derived(asked('session'));
 	const door = $derived(asked('door'));
-	/* Swap again with one device, from its row under the devices. */
 	const againDevice = $derived(asked('again'));
-	/* Joined from the Exchange door: what the person meant, which the server cannot know. */
 	const meantExchange = $derived(page.url.searchParams.get('exchange') === '1');
 
 	let session = $state<SwapSession | null>(null);
@@ -88,14 +81,10 @@
 	let compared = $state(false);
 	let took = $state(false);
 	let busy = $state(false);
-	/* What the guest of a swap that sends and receives sends them, chosen beside the code. */
 	let offering = $state<Chosen[]>([]);
 	let offeringBoxes = $state(true);
 	const picksHere = $derived(session?.two_way === true && session.role === 'guest');
-	/* What the guest picked in swap mode before it pasted the token, waiting for this session. */
 	let pickedBefore = $state<ExchangePick[]>([]);
-	/* A swap that goes both ways is an exchange, and its screens say so; one that goes only from
-	   the guest to the host is a swap. */
 	const noun = $derived(session && isExchange(session) ? 'exchange' : 'Swap');
 
 	const stage = $derived(session ? stageOf(session, compared, took) : null);
@@ -115,11 +104,9 @@
 				session = null;
 				problem = "Sift couldn't find that Swap. It may have ended when Sift restarted.";
 			}
-			// Anything else is the server briefly out of reach: the next poll or bell asks again.
 		}
 	}
 
-	/* A new session in the address starts from nothing: its own code, its own answer. */
 	$effect(() => {
 		const id = sessionId;
 		session = null;
@@ -131,8 +118,6 @@
 		if (id) void refresh();
 	});
 
-	/* A bell reads a running session again; one that is over has nothing more to say, and its
-	   receipt reads itself. */
 	whenChanged(jobChanges, () => {
 		if (session === null || isLive(session)) void refresh();
 	});
@@ -154,17 +139,14 @@
 		void goto(`${SWAPS_HREF}?${new URLSearchParams(params)}`);
 	}
 
-	/* A guest's walls, each press picking what the request asks for. */
 	function pickToAsk(): void {
 		swapMode.enter();
 		void goto('/browse');
 	}
 
-	/* Join's other half, whose door a phone draws none of. */
 	const joinInstead = (to: string) =>
 		void goto(`${SWAPS_HREF}?${new URLSearchParams({ door: to })}`, { replaceState: true });
 
-	/* The way back to the page from one swap or one door. */
 	const DOORS: Readonly<Record<string, string>> = {
 		start: SWAPS_WORDS.start,
 		join: SWAPS_WORDS.join,
@@ -184,9 +166,7 @@
 		here ? [{ label: SWAPS_WORDS.title, href: SWAPS_HREF }, { label: here }] : undefined
 	);
 
-	/* A link to one section: once the page is drawn, bring its heading into view. */
 	const hash = $derived(decodeURIComponent(page.url.hash.slice(1)));
-	/* A request's own link is brought into view by the list, once the list has read the request. */
 	const request = $derived(requestIn(hash));
 	$effect(() => {
 		const to = hash;
@@ -194,8 +174,6 @@
 		void tick().then(() => document.getElementById(to)?.scrollIntoView?.({ block: 'start' }));
 	});
 
-	/* One write about the swap on screen, and whether its answer was drawn. Once another swap is
-	   open the answer is dropped, and a refusal is said in a toast. */
 	async function wrote(
 		write: (id: string) => Promise<SwapSession>,
 		otherwise: string
@@ -244,13 +222,11 @@
 		if (answered) took = true;
 	}
 
-	/* The guest cut off: dial now rather than at the next try. */
 	async function retry(): Promise<void> {
 		problem = null;
 		await wrote(retrySwap, "Sift couldn't try again. Click Try again now.");
 	}
 
-	/* The other device as the screens name it: its name where there is one, its id grouped. */
 	const peer = $derived(
 		session
 			? (deviceWords(session.peer_name, session.peer_device) ??
@@ -259,7 +235,6 @@
 	);
 	const known = $derived(swappedBeforeWords(session?.swapped_before));
 
-	/* A clock of the page's own for the cut-off's countdowns; the session is read at its pace. */
 	let now = $state(Date.now() / 1000);
 	$effect(() => {
 		if (session?.state !== 'cut_off') return;
@@ -280,7 +255,6 @@
 	<Panel label="The {noun}">
 		<Empty busy scope="block">{words}</Empty>
 		{#if groups?.length}
-			<!-- On the host: what they chose fills in here the moment they answer. -->
 			<SwapManifest {groups} label="What you offered" />
 		{/if}
 		<div class="finish">
@@ -320,7 +294,6 @@
 
 <PageFrame {crumbs}>
 	{#snippet header()}
-		<!-- The page's sentence stands over the page, not over one swap or one door. -->
 		<PageHeader title={SWAPS_WORDS.title} icon="swap_horiz" lede={here ? undefined : what} />
 	{/snippet}
 
@@ -360,7 +333,6 @@
 							bind:shareBoxes={offeringBoxes}
 						/>
 					{:else if meantExchange && session.role === 'guest'}
-						<!-- Pasted under Exchange, and their token is a swap that only sends. -->
 						<p class="lands">You're only receiving files in this Swap.</p>
 					{/if}
 					<SwapCode
@@ -384,7 +356,6 @@
 						session.role === 'host' ? session.manifest : null
 					)}
 				{:else if stage === 'offer' && session.offer}
-					<!-- Where what is taken will land, now there is a session to name the folder by. -->
 					<p class="lands">{landingWords('the folder you chose', session.short_id)}</p>
 					{#if session.manifest?.length}
 						<ManifestOffer {session} {busy} ontake={take} />
@@ -399,8 +370,6 @@
 				{:else if stage === 'progress'}
 					<SwapProgress {session} {busy} onend={() => void end()} />
 				{:else if stage === 'cut-off'}
-					<!-- Not ended: a tunnel dropped under it, and the same token joins it again. The
-					     host shows the token again, since a port the provider moved remakes it. -->
 					<Panel label="The {noun}">
 						<p class="ended">{cutOffWords(session)}</p>
 						{#if !gaveUp(session) && rejoinWords(session.rejoin_until, now, session.role)}
@@ -461,7 +430,6 @@
 			<JoinSwap exchange onjoined={(id) => open({ session: id, exchange: '1' })} />
 			{@render instead('join', 'Join a Swap instead')}
 		{:else if !admin}
-			<!-- How to ask first; on a wide window it stands beside the requests, in an admin's columns. -->
 			<div class="sections">
 				<div class="running">
 					<Panel label={SWAPS_WORDS.ask.heading}>
@@ -477,7 +445,6 @@
 			</div>
 		{:else}
 			{#if phoneWidth.yes}
-				<!-- Start asks which way the swap goes, and Join has the exchange under it. -->
 				<ul class="ways">
 					{@render way('start', 'swap_horiz', SWAPS_WORDS.start, SWAPS_WORDS.startNote)}
 					{@render way('join', 'content_paste', SWAPS_WORDS.join, SWAPS_WORDS.joinNote)}
@@ -508,7 +475,6 @@
 					</Panel>
 				</div>
 			{/if}
-			<!-- In reading order; on a wide window the two that grow stand on the left. -->
 			<div class="sections">
 				<div class="asked"><SwapRequests {request} /></div>
 				<div class="running"><SwapsRunning /></div>
@@ -527,11 +493,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-		/* The sections lay out by the room the page has, whatever the rail takes. */
 		container-type: inline-size;
 	}
 
-	/* One step's card, as wide as the receipt it ends in, so its buttons stay by its words. */
 	.one-step > :global(*) {
 		max-inline-size: var(--page-measure);
 	}
@@ -577,20 +541,16 @@
 		margin: 0;
 	}
 
-	/* One column in reading order: requests, in progress, devices, past swaps. */
 	.sections {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-8);
 	}
 
-	/* A table or a card shrinks with its column instead of pushing it wider. */
 	.sections > div {
 		min-inline-size: 0;
 	}
 
-	/* Wide: requests and past swaps on the left, what is in progress and the devices beside
-	   them. The middle row takes the slack, so neither column opens a gap for the other. */
 	@container (min-width: 1200px) {
 		.sections {
 			display: grid;
@@ -616,7 +576,6 @@
 		}
 	}
 
-	/* The one quiet way to the swaps' own pane in Settings, under the lists. */
 	.past {
 		margin: 0;
 		font: var(--text-body-sm);
@@ -628,7 +587,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Wraps on a phone, where three presses in one row would widen the panel past the screen. */
 	.finish {
 		display: flex;
 		flex-wrap: wrap;
@@ -637,8 +595,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The doors stand side by side at one height, and each one's press sits at its foot, so
-	   three sentences of different lengths do not leave three buttons at three heights. */
 	.doors .finish {
 		align-self: end;
 	}

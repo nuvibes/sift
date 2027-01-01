@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rows of what a Stash run could not import yet. See `schema` for the tables and why.
-
-Everything here reads and writes this slice's own five tables and nothing else: which files here
-carry a waiting row's fingerprints is the content store's question (`ContentStore.carriers_of`),
-asked by the service with the keys read here.
-"""
 
 from __future__ import annotations
 
@@ -21,18 +15,12 @@ from sift.kernel.db import Database
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.sorting import sort_key
 
-#: One scene or image as the run would have written it, in the run's own shape: `fields` in
-#: Sift's field keys, `rating` out of ten, the two counts, its markers (for a scene) and the Stash
-#: galleries it is in (for a picture), with the Stash database those galleries belong to.
 Package = dict[str, Any]
 
 
 @dataclass(frozen=True)
 class WaitingFile:
-    """One file Stash kept for a waiting row, as Stash knew it."""
-
     path: str
-    #: Where that path is on this device by the read's folders, or None where no folder matched.
     here: str | None = None
     oshash: str | None = None
     phash: str | None = None
@@ -42,8 +30,6 @@ class WaitingFile:
 
 @dataclass(frozen=True)
 class Waiting:
-    """One scene or image that waits for its file."""
-
     id: str
     kind: str
     stash_id: int
@@ -56,8 +42,6 @@ class Waiting:
 
 @dataclass(frozen=True)
 class KeptGallery:
-    """What a Stash gallery became here: its Photo Set, once it had one, and its pictures here."""
-
     name: str
     photo_set_id: str | None
     pictures: tuple[str, ...] = field(default_factory=tuple)
@@ -65,23 +49,17 @@ class KeptGallery:
 
 @dataclass(frozen=True)
 class KeptGroup:
-    """What a Stash group became here: its Collection, once it had one, and its scenes here."""
-
     name: str
     collection_id: str | None
     scenes: tuple[str, ...] = field(default_factory=tuple)
 
 
-#: The most rows of one table written or dropped per turn at the writer; a turn's size is
-#: `PagePacer`'s. A whole list of 100,000 in one turn held it 1,212 ms.
 WAITING_PER_WRITE = 2000
 
 _CURRENT = "SELECT current FROM stash_waiting_run"
 
 _MAKE_CURRENT = "UPDATE stash_waiting_run SET current = ?"
 
-#: What another run left: the list before this one, or the rows of a run that stopped part way.
-#: A row's files go with it.
 _FORGET_OTHER_WAITING = (
     "DELETE FROM stash_waiting WHERE id IN (SELECT id FROM stash_waiting"
     " WHERE run <> (SELECT current FROM stash_waiting_run) LIMIT ?)"
@@ -104,15 +82,11 @@ _INSERT_FILE = (
     " size_bytes, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
-#: The table keeps Sift's own words for what waits (a file, a picture): a CHECK constraint is the
-#: set of words Sift chose, never a stash-box's or Stash's, and the reader's words (scene, image)
-#: stay on the reader's side of this store. Files sort before pictures, as they did.
 _OUR_WORD = {"scene": "file", "image": "picture"}
 _THEIR_WORD = {our: theirs for theirs, our in _OUR_WORD.items()}
 
 _INSERT_ENTITY = "INSERT INTO stash_waiting_entities (run, kind, name, record) VALUES (?, ?, ?, ?)"
 
-# Every read below is of the list: the rows of the current run and no other.
 _COUNT = (
     "SELECT COUNT(*) AS n FROM stash_waiting WHERE run = (SELECT current FROM stash_waiting_run)"
 )
@@ -122,7 +96,6 @@ _ANY = (
     " WHERE run = (SELECT current FROM stash_waiting_run)) AS any_waiting"
 )
 
-#: Every waiting row's file identities, which is what the pass looks for among the files here.
 _KEYS = (
     "SELECT f.waiting_id, f.path, f.here, f.oshash, f.phash, f.size_bytes, f.duration_ms"
     " FROM stash_waiting w JOIN stash_waiting_files f ON f.waiting_id = w.id"
@@ -140,8 +113,6 @@ _FILES_OF = (
     " ORDER BY waiting_id, position"
 )
 
-#: A page of what waits, in the order a person reads a list of things: scenes before pictures,
-#: then by name, the id breaking a tie so a page never shifts under a reader.
 _PAGE = (
     "SELECT * FROM stash_waiting WHERE run = (SELECT current FROM stash_waiting_run)"
     " ORDER BY kind, label_key, id LIMIT ? OFFSET ?"
@@ -209,21 +180,13 @@ def _file_from(row: Any) -> WaitingFile:
 
 
 class WaitingStore:
-    """The five tables, read and written. One per application, held by the service."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
     async def replace(
         self, rows: Sequence[Waiting], entities: Mapping[tuple[str, str], Mapping[str, Any]]
     ) -> None:
-        """What waits, as the newest run found it, in the place of the list before.
-
-        Written under a new run number a paced page a turn, then made the list in one small
-        write: a reader sees the earlier list whole until then and this one whole after, a stop
-        part way leaves the earlier one, and a second run leaves as many rows as the first."""
         pacer = PagePacer(PRESS_FIRST_PAGE, most=WAITING_PER_WRITE)
-        # A run that stopped part way left rows under a number this one may take.
         await self._forget_other_runs(pacer)
         found = await self._db.fetch_one(_CURRENT)
         run = (int(found["current"]) if found is not None else 0) + 1
@@ -248,12 +211,10 @@ class WaitingStore:
             pacer.held((time.monotonic() - began) * 1000)
         async with self._db.write() as connection:
             await connection.execute(_MAKE_CURRENT, (run,))
-            # Settings > From Stash lists what waits, and an open pane re-reads on the settings bell.
             announce(EVERY_ADMIN, About.SETTINGS)
         await self._forget_other_runs(pacer)
 
     async def _write_rows(self, run: int, page: Sequence[Waiting], pacer: PagePacer) -> None:
-        """One page of a run's rows and their files, in one turn at the writer."""
         waiting = [
             (
                 one.id,
@@ -289,7 +250,6 @@ class WaitingStore:
         pacer.held((time.monotonic() - began) * 1000)
 
     async def _forget_other_runs(self, pacer: PagePacer) -> None:
-        """Every row that is not of the list dropped, a paced page a turn."""
         while True:
             await sleep(pacer.pause)
             async with self._db.write() as connection:
@@ -306,18 +266,14 @@ class WaitingStore:
         return int(row["n"]) if row is not None else 0
 
     async def anything(self) -> bool:
-        """Whether anything waits at all: the one read the pass makes when nothing does."""
         row = await self._db.fetch_one(_ANY)
         return bool(row is not None and row["any_waiting"])
 
     async def keys(self) -> list[tuple[str, WaitingFile]]:
-        """Every waiting row's files, by the row they belong to. Through the lane: a Stash library
-        can leave tens of thousands waiting, and this is read whole by a pass nobody waits on."""
         rows = await self._db.sweep_all(_KEYS, what="stash_waiting_keys")
         return [(str(row["waiting_id"]), _file_from(row)) for row in rows]
 
     async def rows(self, waiting_ids: Sequence[str]) -> list[Waiting]:
-        """These rows whole, with their files; an id no longer waiting is left out."""
         if not waiting_ids:
             return []
         wanted = json.dumps(list(dict.fromkeys(waiting_ids)))
@@ -330,7 +286,6 @@ class WaitingStore:
         ]
 
     async def page(self, offset: int, limit: int) -> tuple[int, list[Waiting]]:
-        """How many wait, and one page of them with their files."""
         total = await self.count()
         found = await self._db.fetch_all(_PAGE, (limit, offset))
         ids = [str(row["id"]) for row in found]
@@ -338,18 +293,14 @@ class WaitingStore:
         return total, [whole[one] for one in ids if one in whole]
 
     async def entity(self, kind: str, name: str) -> dict[str, Any] | None:
-        """The waiting record of one person, Site or tag, or None when it does not wait."""
         row = await self._db.fetch_one(_ENTITY, (kind, name))
         return None if row is None else dict(json.loads(str(row["record"])))
 
     async def entity_landed(self, kind: str, name: str) -> None:
-        """That record came across, so it waits no longer. An open Settings > From Stash re-reads."""
         await self._db.execute(_FORGET_ENTITY, (kind, name))
         announce_now(EVERY_ADMIN, About.SETTINGS)
 
     async def landed(self, waiting_id: str) -> None:
-        """That row came across, so it waits no longer. Its files go with it. An open Settings >
-        From Stash re-reads."""
         await self._db.execute(_FORGET, (waiting_id,))
         announce_now(EVERY_ADMIN, About.SETTINGS)
 

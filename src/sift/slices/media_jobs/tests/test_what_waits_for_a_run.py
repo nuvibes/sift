@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a pass has left is said to wait for a run of its task only where nothing live leads to it,
-and a pass at rest holds still while another works on the same files."""
 
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ def _write(client: TestClient, statement: str, params: tuple[object, ...] = ()) 
 
 
 def _library(client: TestClient, *, read: bool = True) -> None:
-    """Three pictures there, read or not, with nothing made for them."""
     _write(
         client,
         "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
@@ -54,9 +51,8 @@ def _library(client: TestClient, *, read: bool = True) -> None:
 
 def _row(client: TestClient, family: str) -> dict[str, Any]:
     client.app.state.work_ahead._asked_at = None  # type: ignore[attr-defined]
-    client.get("/api/jobs")  # begins the count
+    client.get("/api/jobs")
     for _ in range(100):
-        # Asked before the page is read: a count that lands while it is read is not in it.
         landed = client.app.state.work_ahead._asked_at is not None  # type: ignore[attr-defined]
         body = client.get("/api/jobs").json()["families"][family]["record"]
         if landed:
@@ -66,13 +62,10 @@ def _row(client: TestClient, family: str) -> dict[str, Any]:
 
 
 def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: TestClient) -> None:
-    """The files Generate has left were said to run by themselves while Smart Search described
-    them, and to wait for a press a moment later: a job brings only what it makes nearer."""
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
     _library(client)
     said = [_row(client, "generate")["left"]["on_request"]]
-    # Paused, which no worker of the app takes.
     seed_job(
         path,
         "01HY00000000000000000000A1",
@@ -103,7 +96,6 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
 
 
 def test_a_file_sift_gave_up_reading_is_not_read(client: TestClient) -> None:
-    """Of three files, two unread and one that could not be read: none is done."""
     sign_in(client, "admin")
     _library(client, read=False)
     _write(
@@ -119,8 +111,6 @@ def test_a_file_sift_gave_up_reading_is_not_read(client: TestClient) -> None:
 async def test_the_files_under_way_and_the_counts_are_one_moment(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
 ) -> None:
-    """A file whose picture lands between the two reads is still lacking it in both: read apart,
-    it left the files under way first and was said to wait for a press."""
     await temp_db.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at, probed_at)"
         " VALUES (?, 'd', 1, 'image', 1, 1)",
@@ -158,8 +148,6 @@ async def test_the_files_under_way_and_the_counts_are_one_moment(
 
 
 def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) -> None:
-    """Every thumbnail made again: the files whose task waits are left and not done, so the row
-    counts down with its tasks. It stood at 2,605 of 2,605 while the card said 611 queued."""
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
     _library(client)
@@ -184,7 +172,6 @@ def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) ->
     again = _row(client, "generate")
     assert (again["done"], again["total"]) == (1, 3)
     assert again["left"] == {"queued": 2, "coming": 0, "on_request": 0}
-    # The read of a file hands on what it lacks, and makes nothing it has again.
     seed_job(
         path,
         "01HY00000000000000000000C9",
@@ -198,8 +185,6 @@ def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) ->
 def test_a_parked_task_leaves_what_it_made_done_and_the_rest_to_no_turn(
     client: TestClient,
 ) -> None:
-    """One task makes a file's description and waits for its faces: the file is described, though
-    the task is there still. Sixty such files read as sixty left to describe."""
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
     _library(client)

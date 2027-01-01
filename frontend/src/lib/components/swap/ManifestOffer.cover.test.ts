@@ -1,4 +1,3 @@
-/* An answer to an offer whose weighing or tunnels could not be read, and the order it is sent in. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -17,7 +16,6 @@ vi.mock('./swap', async (importOriginal) => ({
 	weighAnswer: mocks.weigh,
 	swapTunnels: mocks.tunnels
 }));
-/* The Manifest's own ticks have tests of their own; what they come to is this screen's. */
 vi.mock('./SwapManifest.svelte', () => ({
 	default: (_at: unknown, props: { choose: unknown }) => {
 		mocks.choose = props.choose;

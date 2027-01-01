@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes the search-by-meaning endpoints send and accept; none carries a vector."""
 
 from __future__ import annotations
 
@@ -40,16 +39,12 @@ class SemanticSwitch(Wire):
     seconds_high: int | None = None
     running_jobs: int = 0
     clearing: int = 0
-    #: With no task of it left, of the files this viewer may see (`service.HeldBack`); 0 before.
     held_back: int = 0
     untried: int = 0
     gone: int = 0
     unreadable: int = 0
-    #: The file, where it is one.
     held_back_file: HeldBackFile | None = None
-    #: Whether the switch waits, and for no file this viewer may see.
     held_back_unseen: bool = False
-    #: Its tasks were canceled: nothing walks until Process again or Run now is pressed.
     on_hold: bool = False
 
 
@@ -69,19 +64,15 @@ class SemanticStatus(Wire):
     device: str
     indexed_frames: int = 0
     described_files: int = 0
-    #: False while the library's kept counts are built: `waiting_files` is no figure yet.
     counted: bool = True
     waiting_files: int = 0
     unread_files: int = 0
     running_jobs: int = 0
     problem: str | None = None
     why: SmartSearchWhy | None = None
-    #: The model runtime has not said yet what it can run on here: ask again.
     device_checking: bool = False
-    #: Files from a previous model: out of every search until Build describes them again.
     described_by_another_model: int = 0
     installed: list[str] = Field(default=[])
-    #: Moving to the set every device runs; None where there is nothing to move or clear.
     switch: SemanticSwitch | None = None
 
 
@@ -121,7 +112,6 @@ class SimilarItem(Wire):
     height: int | None = None
     duration_ms: int | None = None
     art: str | None = None
-    #: No copy of the file is anywhere Sift can read now.
     unreachable: bool = False
 
 

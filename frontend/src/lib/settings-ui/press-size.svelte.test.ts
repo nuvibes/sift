@@ -1,6 +1,3 @@
-/* One press height, decided by what holds the press: every press is the default size, a settings
- * row's, a form's and a dialog's alike, and only a holder that is itself small gives the small
- * one to what it draws. */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 

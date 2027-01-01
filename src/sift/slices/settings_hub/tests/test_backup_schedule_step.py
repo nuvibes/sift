@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v13 step: the backup's How often becomes a count of days (1, 7), and Off becomes a When
-of "Only when you press Run now"; the old key stays answerable (see `retire_setting`)."""
 
 from __future__ import annotations
 
@@ -11,17 +9,12 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 12
 
-#: Written out, never imported: the step must not move with the code.
 OLD = "backup.schedule"
 DAYS = "backup.every_days"
 WHEN = "tasks.backup.when"
-#: A neighbour on the same table, which no step touches.
 KEPT = "download.remember"
-#: The rows this step can write or must leave alone. A later step that seeds a key of its own
-#: runs in the same upgrade and is that step's test to read, not this one's.
 READ = (OLD, DAYS, WHEN, KEPT)
 
 
@@ -53,14 +46,11 @@ async def test_weekly_is_carried_as_seven_days(temp_db: Database) -> None:
 
 
 async def test_off_makes_the_backup_wait_for_a_press(temp_db: Database) -> None:
-    """Off under a When that started it on its own took no backup; after the step it still takes
-    none, because the When now says so."""
     await _made(temp_db, ((OLD, '"off"'), (WHEN, '"work"')))
     assert await _stepped(temp_db) == {WHEN: '"press"'}
 
 
 async def test_off_with_no_when_stored_stores_the_press(temp_db: Database) -> None:
-    """Stored rather than left to the default, so a later default cannot start it on its own."""
     await _made(temp_db, ((OLD, '"off"'),))
     assert await _stepped(temp_db) == {WHEN: '"press"'}
 

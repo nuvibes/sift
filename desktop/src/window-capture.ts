@@ -1,15 +1,10 @@
-/* A picture of a window's contents, whole or one area of it. */
-
 import type { NativeImage, Rectangle } from 'electron';
 
-/** The one method of a window's contents a capture needs, named so a test can hand in its own. */
 export interface Capturable {
 	capturePage(rect?: Rectangle): Promise<NativeImage>;
 	getZoomFactor(): number;
 }
 
-/** The area asked for, in the units `capturePage` takes, or undefined for the whole window:
- * anything but four finite numbers with some size is the whole window. */
 export function captureRect(area: unknown, zoom: number): Rectangle | undefined {
 	if (typeof area !== 'object' || area === null) return undefined;
 	const { x, y, width, height } = area as Record<string, unknown>;
@@ -24,7 +19,6 @@ export function captureRect(area: unknown, zoom: number): Rectangle | undefined 
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** The window's pixels as a PNG, or null where the capture came back empty or failed. */
 export async function captureWindow(
 	contents: Capturable,
 	area: unknown
@@ -33,7 +27,6 @@ export async function captureWindow(
 		const rect = captureRect(area, contents.getZoomFactor());
 		const image =
 			rect === undefined ? await contents.capturePage() : await contents.capturePage(rect);
-		/* An empty image still encodes, to a file that does not open. */
 		if (image.isEmpty()) return null;
 		return new Uint8Array(image.toPNG());
 	} catch {

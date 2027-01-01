@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a produced copy inherits from the file it was made from.
-
-The rule under test is one sentence: what conceals or describes follows the copy, what exposes it
-to somebody else does not. The concealment half is the one that matters most, and it is the one
-that cannot be noticed by looking at a screen: a copy that should have been hidden and is not
-looks exactly like an ordinary file, and the only person who would spot it is the person it was
-being hidden from.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +41,6 @@ async def _a_person(database: Database, name: str) -> str:
 
 
 async def _a_folder(database: Database, root_id: str, name: str) -> str:
-    """One folder directly under a root. Created with its root the first time it is asked for."""
     await database.execute(
         "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
         " VALUES (?, 'lib', ?, ?)",
@@ -66,12 +57,6 @@ async def _a_folder(database: Database, root_id: str, name: str) -> str:
 async def _place(
     database: Database, asset_id: str, *, root_id: str, folder: str, name: str
 ) -> None:
-    """Put a file somewhere. Nothing is visible to anybody until it is somewhere.
-
-    That is a rule of the resolver rather than of this module (an asset with no location is the
-    record of a file that is no longer anywhere, and no screen shows one), but it is why every
-    test below builds a library instead of only rows.
-    """
     await database.execute(
         "INSERT INTO asset_locations"
         " (id, asset_id, root_id, folder_id, rel_path, filename, first_seen_at, last_seen_at)"
@@ -97,11 +82,6 @@ async def prepared(temp_db: Database) -> Database:
 async def test_a_copy_of_a_hidden_file_arrives_hidden(
     prepared: Database, access: Repository
 ) -> None:
-    """The one that is a disclosure if it is missing, and a silent one.
-
-    Mutate the hidden column out of what is carried and this fails, which is the whole reason it
-    is a test of its own rather than a line in a broader one.
-    """
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -122,7 +102,6 @@ async def test_a_copy_of_a_hidden_file_arrives_hidden(
 async def test_a_copy_of_a_file_hidden_from_two_users_is_hidden_from_both(
     prepared: Database, access: Repository
 ) -> None:
-    """Concealment is per user, so carrying it is per user too."""
     admin = await create_user(prepared, Role.ADMIN)
     guest = await create_user(prepared, Role.GUEST)
     original = await _an_asset(prepared, "digest-one")
@@ -146,7 +125,6 @@ async def test_a_copy_of_a_file_hidden_from_two_users_is_hidden_from_both(
 async def test_a_copy_of_a_file_nobody_hid_is_not_hidden(
     prepared: Database, access: Repository
 ) -> None:
-    """The other direction, which a version that carried everything would get wrong."""
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -167,7 +145,6 @@ async def test_a_copy_of_a_file_nobody_hid_is_not_hidden(
 async def test_a_copy_carries_the_tags_and_the_people(
     prepared: Database, access: Repository
 ) -> None:
-    """It is the same content, so it is the same tags and the same people in it."""
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
     tag = await _a_tag(prepared, "holiday")
@@ -196,16 +173,6 @@ async def test_a_copy_carries_the_tags_and_the_people(
 async def test_a_copy_carries_how_each_tag_and_each_person_got_there_and_when(
     prepared: Database, access: Repository
 ) -> None:
-    """Otherwise every inherited row reads as a decision somebody made.
-
-    A blank source means "a person put this here", so a copy that dropped it would turn a
-    stash-box's work into somebody's own choice, and a sweep for what a box added would miss the
-    copies. This holds it for the PERSON as well as the tag.
-
-    The moment comes across unchanged rather than being restamped with today. What the column
-    records is when somebody decided this file is of that thing, and the copy is of the same thing;
-    today's date would say a decision was taken that nobody took.
-    """
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
     tag = await _a_tag(prepared, "holiday")
@@ -234,8 +201,6 @@ async def test_a_copy_carries_how_each_tag_and_each_person_got_there_and_when(
 async def test_a_copy_joins_the_collections_its_source_is_in(
     prepared: Database, access: Repository
 ) -> None:
-    """A collection is a claim about the content, and a copy is the same content: a copy left
-    outside every collection would look as if it belonged and not be there."""
     from sift.kernel.access import Role
     from sift.testing.fixtures import create_user
 
@@ -269,12 +234,6 @@ async def test_a_copy_joins_the_collections_its_source_is_in(
 
 
 async def test_a_copy_does_not_inherit_a_share(prepared: Database, access: Repository) -> None:
-    """A grant is a deliberate decision about a specific file.
-
-    Extending one to a file that did not exist when it was made is deciding on somebody's behalf,
-    and it is the one direction of this feature that would hand somebody access rather than take
-    it away.
-    """
     guest = await create_user(prepared, Role.GUEST)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -294,7 +253,6 @@ async def test_a_copy_does_not_inherit_a_share(prepared: Database, access: Repos
 async def test_a_copy_does_not_inherit_a_view_history(
     prepared: Database, access: Repository
 ) -> None:
-    """Those are records of watching THAT file. They are not true of a copy nobody has opened."""
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -317,7 +275,6 @@ async def test_a_copy_does_not_inherit_a_view_history(
     assert row["view_count"] == 0
     assert row["watched_ms"] == 0
     assert row["resume_ms"] is None
-    # The rating is the one thing on that row that describes the content rather than the watching.
     assert row["rating"] == 5
 
 
@@ -337,7 +294,6 @@ async def test_inheriting_from_a_file_with_nothing_on_it_writes_nothing(
 async def test_inheriting_twice_is_the_same_as_inheriting_once(
     prepared: Database, access: Repository
 ) -> None:
-    """A retried job must not double anything, and the join tables are what would."""
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
     tag = await _a_tag(prepared, "holiday")
@@ -352,23 +308,9 @@ async def test_inheriting_twice_is_the_same_as_inheriting_once(
     assert len(tags) == 1
 
 
-# --- the routes into the vault that a copy does NOT inherit -------------------------------------
-#
-# Copying the hidden flag, the tags and the People across covers most of concealment and not all of
-# it. A file is concealed by any of six things and only some of them travel with a copy: the flag
-# does, the tags and the People do, the folder does because the copy lands in it, and a
-# collection, a site, and a second copy of the original sitting somewhere hidden do not.
-#
-# These three are that gap. Each one is a file that is nowhere to be seen, compressed, producing a
-# copy that sits on the ordinary grid in plain sight. There is nothing on any screen that would say
-# so, which is why they are tests rather than something to notice later.
-
-
 async def test_a_copy_of_a_file_hidden_by_its_collection_is_concealed_by_joining_it(
     prepared: Database, access: Repository
 ) -> None:
-    """A hidden collection conceals what is in it, and the copy joins it. So the copy is concealed
-    by the same thing the original is, before the comparison at the end has anything to do."""
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -396,8 +338,6 @@ async def test_a_copy_of_a_file_hidden_by_its_collection_is_concealed_by_joining
         prepared, access, source_asset_id=original, copy_asset_id=copy, now=NOW
     )
 
-    # No flag was carried (there is none on the original's own row), and the comparison at the
-    # end found nothing to do: the copy joined the hidden collection, and that conceals it.
     assert inherited.hidden_for == 0
     assert inherited.collections == 1
     assert inherited.concealed_for == 0
@@ -407,7 +347,6 @@ async def test_a_copy_of_a_file_hidden_by_its_collection_is_concealed_by_joining
 async def test_a_copy_of_a_file_hidden_by_its_site_is_concealed_too(
     prepared: Database, access: Repository
 ) -> None:
-    """A site reaches a file through two hops, and a copy has neither of them."""
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -442,11 +381,6 @@ async def test_a_copy_of_a_file_hidden_by_its_site_is_concealed_too(
 async def test_a_copy_is_concealed_when_the_originals_other_copy_sits_somewhere_hidden(
     prepared: Database, access: Repository
 ) -> None:
-    """The same bytes in two folders, one of them hidden, conceals the file everywhere.
-
-    The produced copy lands beside ONE of them (the visible one), so landing in the same folder
-    as the original is not the guarantee it looks like when the original is in more than one.
-    """
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -455,7 +389,6 @@ async def test_a_copy_is_concealed_when_the_originals_other_copy_sits_somewhere_
     hidden_folder = await _a_folder(prepared, root, "private")
     await _place(prepared, original, root_id=root, folder=open_folder, name="clip.mp4")
     await _place(prepared, original, root_id=root, folder=hidden_folder, name="clip.mp4")
-    # The copy goes beside the VISIBLE one, which is where the write path puts it.
     await _place(prepared, copy, root_id=root, folder=open_folder, name="clip-10MB.mp4")
     await prepared.execute(
         "INSERT INTO folder_user_state (folder_id, user_id, hidden, hidden_at, updated_at)"
@@ -475,13 +408,6 @@ async def test_a_copy_is_concealed_when_the_originals_other_copy_sits_somewhere_
 async def test_a_copy_concealed_by_a_tag_it_inherited_is_not_hidden_a_second_time(
     prepared: Database, access: Repository
 ) -> None:
-    """When what the copy inherited already conceals it, nothing further is written, on purpose.
-
-    A hidden tag conceals everything under it, and the copy carries the tag, so it is concealed the
-    moment it is tagged. Stamping a hidden flag on the copy as well would look harmless and would
-    quietly split the two apart: un-hiding the tag would bring the original back and leave the copy
-    concealed by a flag nobody remembers setting, on a screen that gives no reason for it.
-    """
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -512,11 +438,6 @@ async def test_a_copy_concealed_by_a_tag_it_inherited_is_not_hidden_a_second_tim
 async def test_a_copy_of_a_file_nobody_concealed_is_left_alone(
     prepared: Database, access: Repository
 ) -> None:
-    """The other direction, and the one a comparison that answered yes to everything would fail.
-
-    A version of this that concealed every copy would pass all three tests above and be useless,
-    so this is the line that says the comparison is reading something.
-    """
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -546,7 +467,6 @@ async def test_a_copy_of_a_file_nobody_concealed_is_left_alone(
 async def test_a_disabled_user_is_not_something_to_conceal_from(
     prepared: Database, access: Repository
 ) -> None:
-    """There is nobody to hide from, and building a viewer for them would answer nothing."""
     admin = await create_user(prepared, Role.ADMIN)
     original = await _an_asset(prepared, "digest-one")
     copy = await _an_asset(prepared, "digest-two")
@@ -563,9 +483,6 @@ async def test_a_disabled_user_is_not_something_to_conceal_from(
 
     assert inherited.concealed_for == 0
     assert not await access.is_concealed(admin.id, original)
-
-
-# --- the tag every copy carries ----------------------------------------------------------------
 
 
 async def test_the_tag_is_made_the_first_time_and_reused_after(
@@ -601,7 +518,6 @@ async def test_tagging_the_same_file_twice_attaches_it_once(
 
 
 async def test_the_tag_is_an_ordinary_one(prepared: Database, access: Repository) -> None:
-    """Not a special marker: it is in the tags table, so it filters and sorts like every other."""
     asset = await _an_asset(prepared, "digest-one")
     tag_id = await lineage.tag_produced(
         prepared, asset_id=asset, tag_name="Compressed", act=ACT_COMPRESS, now=NOW, new_id=new_id()

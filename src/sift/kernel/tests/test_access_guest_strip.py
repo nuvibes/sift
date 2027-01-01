@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's favorites holding a word cost nothing for the files that guest is not shown."""
 
 from __future__ import annotations
 
@@ -43,7 +42,6 @@ async def _file(db: Database, root_id: str, name: str) -> str:
 
 
 async def _strip(path: Path, viewer: Viewer) -> tuple[list[str], list[int]]:
-    """The strip as Browse asks it, and the steps of each of its statements."""
     counted = Counted(path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))

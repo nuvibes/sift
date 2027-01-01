@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading the track a video is set to off its page's `__NUXT_DATA__` island.
-
-Best effort: a failure here never costs somebody a download that already succeeded."""
 
 from __future__ import annotations
 
@@ -13,33 +10,25 @@ from sift.kernel.threads import in_turn
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.page_tags import attributes
 
-#: Runs after a download has landed and must never make one feel slow.
 _TIME_LIMIT = 12.0
 
-#: Generous: the payload sits near the end of a large document.
 _MAX_PAGE_BYTES = 8_000_000
 
-#: Above the real shape's depth (`music` -> list -> entry -> string).
 _MAX_DEPTH = 6
 
 _ISLAND = "__NUXT_DATA__"
 _ISLAND_KEY = _ISLAND.lower().encode()
 
-#: A script tag's own text read past this is not the island's.
 _LONGEST_TAG = 8192
 
 
 def _island(html: str) -> str | None:
-    """The text of the page's data island, or None: read from the script that names it, as the
-    island sits near the end of a large page."""
     raw = html[:_MAX_PAGE_BYTES].encode("utf-8", "replace")
-    low = raw.lower()  # ASCII only, so every offset still matches `raw`
+    low = raw.lower()
     at = 0
-    # Each find starts past the last one's end, so no stretch of the page is read twice.
     while (named := low.find(_ISLAND_KEY, at)) >= 0:
         start = low.rfind(b"<script", at, named)
         if start < 0 or low.find(b">", start, named) >= 0:
-            # Named in a script's text or elsewhere on the page, not in a script tag's own.
             at = named + len(_ISLAND_KEY)
             continue
         end = low.find(b">", named)
@@ -55,7 +44,6 @@ def _island(html: str) -> str | None:
 
 
 def music_in_page(html: str, *, url: str) -> str | None:
-    """The track this page's video is set to, found by the video's own id, or None."""
     wanted = _video_id(url)
     if not wanted:
         return None
@@ -79,7 +67,6 @@ def music_in_page(html: str, *, url: str) -> str | None:
 
 
 def _video_id(url: str) -> str | None:
-    """The id at the end of a `/video/some-title_<id>` address, or None."""
     parts = [one for one in urlsplit(url).path.split("/") if one]
     if len(parts) < 2 or parts[0] != "video":
         return None
@@ -88,7 +75,6 @@ def _video_id(url: str) -> str | None:
 
 
 def _written(payload: list[Any], reference: Any) -> str | None:
-    """The first track of one `music` value as a line to store, or None."""
     tracks = _at(payload, reference)
     if not isinstance(tracks, list) or not tracks:
         return None
@@ -99,12 +85,10 @@ def _written(payload: list[Any], reference: Any) -> str | None:
     song = _text(_at(payload, first.get("song")))
     if artist and song:
         return f"{artist} - {song}"
-    # A title alone is still searchable.
     return song or artist or None
 
 
 def _at(payload: list[Any], reference: Any, depth: int = 0) -> Any:
-    """One payload value, following devalue references to a limited depth: a cycle must not hang."""
     if depth >= _MAX_DEPTH:
         return None
     if isinstance(reference, bool) or not isinstance(reference, int):
@@ -119,7 +103,6 @@ def _text(value: Any) -> str:
 
 
 async def music_of(url: str, *, proxy: str | None = None) -> str | None:
-    """Fetch `url` through the guard and read the track off it. Never raises."""
     try:
         fetched = await curl.guarded_get(url, proxy=proxy, time_limit=_TIME_LIMIT)
     except Exception:

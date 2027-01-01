@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Derivatives: what a file turns out to be, and everything the grid draws it with.
-
-A library is a pile of files until something opens each one and works out what it is. That is
-this feature: it probes, it builds the still the grid shows, the clip that plays under the
-cursor, and the strip of frames the player's scrubber reads, all in the background, as jobs,
-because it is slow and nobody should be made to watch it.
-
-It also owns the screen that makes that background work visible. Everything else in Sift is
-something a person asked for; this is the part that happens on its own, and the dashboard is
-where it stops being mysterious.
-
-Nothing built here is precious. Every derivative lives in the cache directory, never beside the
-original, and deleting the lot costs nothing but the CPU to build them again.
-"""
 
 from __future__ import annotations
 
@@ -63,7 +49,6 @@ from sift.slices.media_jobs.router_piles import piles
 
 router.include_router(piles)
 
-#: Upkeep nobody times, drawn on no pane: once a day at the opening of quiet hours, as deleting is.
 register_schedule(
     ScheduledTask(
         id="unplayed-copies",

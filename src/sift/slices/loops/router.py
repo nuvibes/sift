@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for loops: making one is not admin-only, every read is scoped by the join."""
 
 from __future__ import annotations
 
@@ -58,7 +57,6 @@ def _missing() -> HTTPException:
 
 
 async def _marks(access: Repository, viewer: Viewer, loops: list[LoopView]) -> dict[str, GrantMark]:
-    """Which of the files behind these rows are shared or restricted, by asset id, in one call."""
     if not loops:
         return {}
     return await access.visible_marks(
@@ -67,7 +65,6 @@ async def _marks(access: Repository, viewer: Viewer, loops: list[LoopView]) -> d
 
 
 async def _one(access: Repository, viewer: Viewer, loop: LoopView) -> LoopSummary:
-    """One loop, answered with the same fields the wall sends."""
     return _view(loop, (await _marks(access, viewer, [loop])).get(loop.asset_id))
 
 
@@ -82,7 +79,6 @@ def _view(loop: LoopView, mark: GrantMark | None = None) -> LoopSummary:
         media_type=loop.media_type,
         width=loop.width,
         height=loop.height,
-        # The mark's length, which the tile's badge describes, not the video's.
         duration_ms=loop.length_ms,
         favorite=loop.favorite,
         rating=loop.rating,
@@ -116,19 +112,16 @@ async def _require_loop(access: Repository, viewer: Viewer, loop_id: str) -> Loo
 
 
 async def _require_mine(access: Repository, viewer: Viewer, loop_id: str) -> LoopView:
-    """The same read, refused as missing unless the loop is this user's or they are an admin."""
     loop = await _require_loop(access, viewer, loop_id)
     if not viewer.is_admin and loop.created_by != viewer.id:
         raise _missing()
     return loop
 
 
-#: This wall's own parameters, which the query language does not have.
 OWN: Final = frozenset({"asset_id", "called", "collection", "person", "site", "tag"})
 
 
 def _filters(request: Request) -> QueryParams:
-    """What the address asks of the query language."""
     asked = request.query_params.multi_items()
     return QueryParams([(name, value) for name, value in asked if name not in OWN])
 
@@ -142,7 +135,6 @@ async def _narrowing(
     site: str | None,
     collection: str | None,
 ) -> AssetFilter:
-    """Which files this wall's marks may be cut from: the related filter and the viewer's filter."""
     asked = await engine.constrain(viewer, _filters(request))
     related = related_filter(person=person, site=site, collection=collection)
     return asked if related is NO_FILTER else asked.also(related.where)
@@ -192,7 +184,6 @@ async def list_loops(
         sort=sort,
         asset_id=asset_id,
         asset_filter=narrowing,
-        # The tag stays out of the filter: the statement answers it per mark (see `loops_query`).
         tag=tag,
         called=typed,
     )
@@ -206,8 +197,6 @@ async def list_loops(
     )
 
 
-#: Loops one User may make: one every five seconds without pause, with a burst of sixty. Each is a
-#: row kept and a still made, so nobody marking by hand meets it.
 LOOPS_PER_SECOND, LOOPS_BURST = 0.2, 60
 _LOOPS_PACE: Part[Pace] = Part("loops_pace")
 
@@ -242,7 +231,7 @@ async def create_loop(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refused)) from refused
     visible = await access.visible_loop(viewer, loop.id)
     if visible is None:
-        raise _missing()  # pragma: no cover (the file resolved a moment ago)
+        raise _missing()  # pragma: no cover
     return await _one(access, viewer, visible)
 
 
@@ -318,9 +307,7 @@ async def forget_loops(
         skipped=skipped,
         reason=OUT_OF_REACH if skipped else None,
         reason_many=OUT_OF_REACH_MANY if skipped else None,
-        # Never the vault: a locked mark was never shown to this user.
         vault_locked=False,
-        # Read before the delete, which takes the name with it.
         only=next(iter(mine.values())) if changed == 1 and len(mine) == 1 else None,
     )
 

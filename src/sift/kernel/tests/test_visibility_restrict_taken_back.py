@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large restrict taken back is filed after its press, as a share made is: the press decides none
-of its files, a guest sees less than is shared with them until the last page, and never more."""
 
 from __future__ import annotations
 

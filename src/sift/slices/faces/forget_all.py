@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Delete face data: every face, reference and picture, a bounded batch per write.
-
-There is one writer, and a sign-in queues behind whatever holds it. So each table goes a batch at a
-time, sized by what the last one held the writer for (`PagePacer`). The pictures go last, after
-every row naming them, with no write held while the disk works. It runs as a job (`FACE_FORGET`),
-so Activity shows it.
-
-The names this feature put on files go with it, and only those: a person attached by hand stays.
-`face_removals` stays too: it says a picture is not a face at all, a fact about the file. So does
-`face_pair_answers`: that two people are different people is about them, not about a face.
-"""
 
 from __future__ import annotations
 
@@ -25,10 +14,8 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
 from sift.slices.faces.settings import ENABLED_KEY
 
-#: Rows the first write of each table takes, before anything about its cost is known.
 FIRST_BATCH = 50
 
-#: The most rows one write ever takes, however cheap they measure.
 MOST_BATCH = 5000
 
 _UNNAMED = (
@@ -39,8 +26,6 @@ _CLAIMS = "SELECT rowid, asset_id, person_id FROM face_asset_people LIMIT ?"
 _TAKE_NAME = "DELETE FROM asset_people WHERE asset_id = ? AND person_id = ?"
 _TAKE_CLAIM = "DELETE FROM face_asset_people WHERE rowid = ?"
 
-# Literal statements, never a table name formatted in. Rows that reference others go first, so no
-# delete takes another table's rows with it, uncounted.
 TABLES = (
     "DELETE FROM face_rejections WHERE rowid IN (SELECT rowid FROM face_rejections LIMIT ?)",
     "DELETE FROM face_rejected WHERE rowid IN (SELECT rowid FROM face_rejected LIMIT ?)",
@@ -77,12 +62,6 @@ async def forget_all(
     touched: Touched | None = None,
     progress: Progress | None = None,
 ) -> int:
-    """Delete it all. Returns how many files lost a name this feature put on them.
-
-    `touched` hears the files each batch took a name off, for the search index; it writes too, so
-    its time counts against the batch that named the files. The event goes in the last write, with
-    the count read before the first takes the rows that say so.
-    """
     row = await database.fetch_one(_UNNAMED, ())
     unnamed = int(row["n"]) if row is not None else 0
     steps = len(TABLES) + 2
@@ -104,13 +83,11 @@ async def forget_all(
             index_ms = index.ms
         pacer.held(max(held.ms, index_ms), carried=len(rows))
         await asyncio.sleep(pacer.pause)
-    # The walls drop the names now rather than when every face table is empty.
     async with database.write() as connection:
         announce(await bump_every_cache_stamp(connection), About.LIBRARY)
     for done, statement in enumerate(TABLES, start=1):
         if progress is not None:
             await progress(done / steps)
-        # Each table its own measure: a row of one costs nothing like a row of another.
         pacer = PagePacer(FIRST_BATCH, most=MOST_BATCH)
         while True:
             with timed_writes() as held:
@@ -121,7 +98,6 @@ async def forget_all(
             pacer.held(held.ms, carried=cursor.rowcount)
             await asyncio.sleep(pacer.pause)
     async with database.write() as connection:
-        # The subject is the feature's switch: the act was done to the install, not to a file.
         await record_event(
             connection,
             actor=actor,
@@ -130,8 +106,6 @@ async def forget_all(
             count=unnamed or None,
         )
         announce(await bump_every_cache_stamp(connection), About.LIBRARY)
-    # Outside every write: no row names a picture any more, and the writer is free while the disk
-    # works.
     for root in roots:
         await asyncio.to_thread(remove_tree, root)
     if progress is not None:
@@ -140,7 +114,6 @@ async def forget_all(
 
 
 def remove_tree(root: Path) -> None:
-    """Every picture under `root`, and the folders holding them."""
     if not root.exists():
         return
     for path in sorted(root.rglob("*"), reverse=True):

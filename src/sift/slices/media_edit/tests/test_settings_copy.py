@@ -1,15 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Editing settings say what their numbers are and what the app calls the thing they make.
-
-Each compression size starts at one of Discord's upload limits, and its help line says which one.
-The number in that sentence is read from the preset's own default, so the two cannot disagree.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.media_edit  # noqa: F401  (registers the settings)
+import sift.slices.media_edit  # noqa: F401
 from sift.kernel.settings_registry import get_registered, get_retired
 from sift.slices.media_edit.settings import (
     DEFAULTS,

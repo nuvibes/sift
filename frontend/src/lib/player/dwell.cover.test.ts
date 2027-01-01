@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Whether a run plays on through the list, by the loop mode in force. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { dwell, LOOP_MODE_KEY } from './dwell.svelte';
 import { DEFAULT_LOOP_MODE } from './loop-modes';

@@ -1,4 +1,3 @@
-/* A cover framed over a picture the caller draws, and over one measured as it loads. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';

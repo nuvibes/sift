@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A run of the queue on the table's own columns, and the steps it started under it. */
 	import {
 		Button,
 		ContextMenuGroup,
@@ -46,9 +45,7 @@
 		onunlock: (id: string) => void;
 		onretry: (job: Job) => void;
 		oncancel: (job: Job) => void;
-		/** What holds every run now, as a sentence without its full stop. */
 		held?: string | null;
-		/** What a pause of it names, where its type is one task's whole work; else it has none. */
 		which?: readonly Which[];
 		onpause?: (job: Job, which: readonly Which[], paused: boolean) => void;
 	}
@@ -73,16 +70,13 @@
 	const doing = $derived(doingOf(job, line));
 	const folds = $derived(queue.folded && !step && (job.steps?.count ?? 0) > 0);
 	const locked = $derived(job.waits_for_password && session.secretsLocked);
-	/* The reason as pieces, where it names a file or a folder to link. */
 	const linked = $derived(
 		job.steps?.failure && job.steps.count > 0 ? [] : (job.names?.reason ?? [])
 	);
 	const failed = $derived(linked.length > 0 || whyOf(job) !== null);
-	/* While the rest of a run goes on, how many of its steps failed. */
 	const failures = $derived(shown === 'failed' ? 0 : (job.steps?.by_state.failed ?? 0));
 	const waits = $derived(waitsFor(job, held));
 	const isPaused = $derived(shown === 'paused' || job.pausing);
-	/* Told by kind and not by import, so a press on one import's row resumes them all. */
 	const allImports = $derived(isPaused && which.some((one) => one.importing));
 	const more = $derived(
 		[
@@ -97,7 +91,6 @@
 		].some(Boolean)
 	);
 
-	/* A run somebody has to act on opens by itself, until a person folds it. */
 	let said = $state<boolean | null>(null);
 	const opened = $derived(more && (said ?? (shown === 'failed' || shown === 'blocked')));
 
@@ -114,8 +107,6 @@
 </script>
 
 {#snippet name()}
-	<!-- A download's row points at the Downloads screen (`?job=`), which knows its Site; a finished
-	     run opens the file it is about. -->
 	{#if job.type === 'download'}
 		<a class="opens word-link" href="/downloads?job={job.id}"><FileName name={subjectOf(job)} /></a>
 	{:else if shown === 'done' && fileOf(job)}
@@ -195,7 +186,6 @@
 	{#if waits}<p>{waits}</p>{/if}
 	{#if allImports}<p>{COPY.resumesImports}</p>{/if}
 	{#if failed}
-		<!-- In plain words; the tool's own are whole on the hover, redacted on their way in. -->
 		<FailedWhy of={subjectOf(job)} hover={linked.length > 0 ? null : job.error}>
 			{#if linked.length > 0}<HistorySentence pieces={linked} />{:else}{whyOf(job)}{/if}
 		</FailedWhy>
@@ -284,7 +274,6 @@
 		text-decoration: underline;
 	}
 
-	/* What stands among a run's steps and is not one, across the table. */
 	.under {
 		grid-column: 1 / -1;
 		padding-inline-start: var(--space-6);

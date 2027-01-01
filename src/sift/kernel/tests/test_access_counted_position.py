@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's place in an order the page continues from a row, counted rather than ranked: the same
-place the window over every visible file gives, for every viewer, filter and order."""
 
 from __future__ import annotations
 
@@ -41,7 +39,6 @@ _FILTERS = (AssetFilter(), AssetFilter(where=Where("media_type", ("image",))))
 
 
 async def _keyed(temp_db: Database, files: list[str]) -> None:
-    """Ties and empty values on every order's key."""
     for index, asset_id in enumerate(files):
         await temp_db.execute(
             "UPDATE assets SET added_at = ?, duration_ms = ?, size_bytes = ?, filename_sort = ?"
@@ -57,8 +54,6 @@ async def _keyed(temp_db: Database, files: list[str]) -> None:
 
 
 async def _marked(temp_db: Database, files: list[str], viewer: str) -> None:
-    """Each keyed sort's key on some files, with ties, noughts and empty values: ratings, hearts,
-    views, view counts, O counts, a heart's history and edits."""
     for index, asset_id in enumerate(files[:11]):
         await temp_db.execute(
             "INSERT INTO asset_user_state (asset_id, user_id, rating, favorite, last_viewed_at,"
@@ -134,14 +129,10 @@ async def test_a_counted_place_is_the_ranked_place(
 async def test_a_counted_place_reads_no_window(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The statements carry no ranking, and the rows after the file are read on the order's own
-    index: fewer steps for a file near the end, however large the library before it."""
     files = await library(temp_db, access, world, actors)
     await _keyed(temp_db, files)
     member, after, before = position_counts("newest", "1")
     assert "ROW_NUMBER" not in member + after + before
-    # A real library's statistics: one viewer's verdicts are every file, so the planner would walk
-    # them first and every file with them.
     await temp_db.execute("ANALYZE")
     for table, index, stat in _SKEW:
         await temp_db.execute("DELETE FROM sqlite_stat1 WHERE tbl = ? AND idx = ?", (table, index))
@@ -161,11 +152,7 @@ async def test_a_counted_place_reads_no_window(
                 )
                 assert walked in plan or "USING PRIMARY KEY" in plan, plan
                 assert "TEMP B-TREE" not in plan and "SCAN v" not in plan, plan
-                # The order's side is fixed, not left to the planner: a real library's histograms
-                # have it walk the verdicts first, every file of them, where these rows do not.
                 assert "CROSS JOIN viewer_assets v" in side, side
-        # Which side is shorter is read off the order's index alone, and the Edited sort's edited
-        # files off their moments' index: neither walks the library in another order.
         for order in [*sorted(SEEKABLE_SORTS - {"random"}), "id_desc", "id_asc"]:
             raw = library_before_query(order)
             plan = _plan(connection, raw, {"after_key": 0, "after_id": files[0], "cap": 9})
@@ -193,9 +180,6 @@ async def test_a_place_on_a_wall_of_every_file_reads_no_verdict_per_file(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A viewer with a verdict on every file, two of them in the vault: each place on the whole
-    library is the ranked place, counted off the order's index and the vault's own rows, never the
-    counts that probe a verdict per file."""
     files = await library(temp_db, access, world, actors)
     await _keyed(temp_db, files)
     await _marked(temp_db, files, actors.admin.id)
@@ -275,8 +259,6 @@ async def test_the_rows_counted_after_a_file_do_not_grow_with_the_files_before_i
 async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Counted from the nearer end: a file at the top of a wall reads as many rows at two sizes of
-    the files after it, for a seekable sort and for one led by the viewer's own key."""
     files = await library(temp_db, access, world, actors)
     await temp_db.execute("UPDATE assets SET added_at = 1000")
     top = await _file(temp_db, "image", (world.root_two, None, "top.jpg"))
@@ -300,14 +282,11 @@ async def test_a_place_near_the_top_costs_the_same_however_many_files_follow(
 
 
 def test_every_order_counted_off_the_library_is_walked_on_an_index() -> None:
-    """A place is counted off the library's own index for every seekable order and every keyed
-    sort's rest: an order with no such walk is refused rather than counted some slower way."""
     for order in {*SEEKABLE_SORTS - {"random"}, *(rest for _, rest in KEYED_FIRST.values())}:
         assert library_before_query(order) and library_before_query(order, before=False), order
 
 
 def test_no_row_numbers_are_no_rows() -> None:
-    """A vault the kept count says holds files and whose rows are gone reads as none held."""
     for row in (None, {"row_numbers": None}, {"row_numbers": ""}):
         assert read_file_positions._row_numbers(cast(Any, row)).size == 0
     assert read_file_positions._row_numbers(cast(Any, {"row_numbers": "3,1"})).tolist() == [3, 1]

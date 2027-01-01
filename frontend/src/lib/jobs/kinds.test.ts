@@ -3,9 +3,6 @@ import type { JobsPage } from './family';
 import { kindChoices } from './kinds';
 import { OLDER_KINDS } from './queue.svelte';
 
-/* The list's Type choice: the kinds the server names, by their names, and ONE "Runs from older versions" for
- * every kind this version no longer runs, whose stored id is never a word on the list. */
-
 function page(over: Partial<JobsPage>): JobsPage {
 	return {
 		jobs: [],

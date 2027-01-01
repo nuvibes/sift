@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Answering what a compression would do, starting one, and recording what came out of it.
-Answers come from the index; the work is a job per file."""
 
 from __future__ import annotations
 
@@ -37,13 +35,10 @@ log = get_logger(__name__)
 COMPRESS = "compress"
 COMPRESS_SAMPLE = "compress_sample"
 
-#: A photograph is absent: everything here is about running time, frame rate and sound.
 _IMAGE = "image"
-#: Why a photo is never compressed.
 _RESIZE_INSTEAD = "You can resize a photo instead of compressing it. Open the photo and use Modify."
 COMPRESSIBLE = frozenset({"video", "gif"})
 
-#: An ordinary tag, found by name, so renaming it means the next copy creates a new one.
 PRODUCED_TAG = "Compressed"
 
 OPERATION = "compress"
@@ -51,15 +46,12 @@ OPERATION = "compress"
 
 @dataclass(frozen=True, slots=True)
 class Target:
-    """A resolved request: how many bytes, whether it must play anywhere, and what to call it."""
-
     bytes: int | None
     compatibility: bool
     preset: Preset | None
 
     @property
     def label(self) -> str:
-        """The size in the filename, so two targets of one file do not collide."""
         if self.bytes is None:
             return "compatible"
         megabytes = self.bytes / BYTES_PER_MEGABYTE
@@ -68,8 +60,6 @@ class Target:
 
 
 class CompressService:
-    """The feature's one object. Held at `app.state.compressor`."""
-
     def __init__(
         self,
         database: Database,
@@ -91,7 +81,6 @@ class CompressService:
         return int(self._clock())
 
     async def resolve_target(self, request: CompressRequest) -> Target:
-        """Turn a preset name into the number it currently stands for, read at the moment of asking."""
         if request.preset is None:
             return Target(bytes=None, compatibility=request.compatibility, preset=None)
         if request.preset is Preset.CUSTOM:
@@ -110,8 +99,6 @@ class CompressService:
         )
 
     async def preflight(self, request: CompressRequest, *, viewer: Viewer) -> Preflight:
-        """Every file's answer, before anything is encoded. Writability is advisory, asked once per
-        root."""
         target = await self.resolve_target(request)
         verdicts: list[FileVerdict] = []
         writable_by_root: dict[str, str | None] = {}
@@ -150,7 +137,6 @@ class CompressService:
     ) -> FileVerdict:
         asset = await self._access.open_asset(viewer, asset_id)
         if asset is None:
-            # One answer for missing and hidden, except this user's own vault (`kernel.reach`).
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
@@ -168,10 +154,8 @@ class CompressService:
             )
 
         locations = await self._access.locations(viewer, asset_id)
-        # The copy asked for, for a file stored in more than one place.
         locations = [one for one in locations if one.id == location_id] or locations
-        if not locations:  # pragma: no cover - an openable asset always has a visible location
-            # The access layer guarantees a location; a sentence rather than an index error if not.
+        if not locations:  # pragma: no cover
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
@@ -181,7 +165,6 @@ class CompressService:
             )
         filename = locations[0].filename
         root_id = locations[0].root_id
-        # Per root, or per copy where one is named.
         key = location_id or root_id
         if key not in cache:
             cache[key] = await self._writer.writable_beside(
@@ -219,8 +202,6 @@ class CompressService:
         )
 
     async def start(self, request: CompressRequest, *, viewer: Viewer) -> CompressStarted:
-        """Queue one job per file. Files Sift will not act on are skipped, as are unreachable ones
-        unless forced."""
         if not viewer.is_admin:
             raise NotAllowed("Only admins can compress files.")
 
@@ -258,8 +239,6 @@ class CompressService:
     async def sample(
         self, asset_id: str, request: CompressRequest, *, viewer: Viewer
     ) -> SampleStarted:
-        """Queue a few seconds encoded the way the whole file would be, so it can be looked at."""
-        # Visibility before permission: 'not an admin' would confirm the file exists.
         asset = await self._access.open_asset(viewer, asset_id)
         if asset is None:
             raise NotFound(OUT_OF_REACH)
@@ -296,7 +275,6 @@ class CompressService:
         target_bytes: int | None,
         actor_id: str | None,
     ) -> None:
-        """Write down that this file was compressed out of that one."""
         await provenance.record(
             self._db,
             asset_id=asset_id,
@@ -310,7 +288,6 @@ class CompressService:
 
 
 def source_facts(asset: Asset) -> plan.SourceFacts:
-    """What the arithmetic needs, straight off the indexed row. No file is opened."""
     return plan.SourceFacts(
         width=asset.width,
         height=asset.height,
@@ -325,13 +302,11 @@ def source_facts(asset: Asset) -> plan.SourceFacts:
 
 
 def output_filename(source_name: str | None, target: Target) -> str:
-    """The copy's name: `beach trip.mp4` at ten megabytes becomes `beach trip-10MB.mp4`."""
     stem = (source_name or "file").rsplit(".", 1)[0] or "file"
     return f"{stem}-{target.label}.{tuning.COMPATIBLE_CONTAINER}"
 
 
 def _suggested(unreachable: list[FileVerdict]) -> int | None:
-    """The smallest target every file could meet: the largest of their individual smallests."""
     smallest = [
         each.smallest_reachable_bytes
         for each in unreachable

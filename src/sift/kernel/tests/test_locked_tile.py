@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A wall of things under "Show a locked tile": a row only a hidden file puts there has no name.
-
-`_LOCKED_TILE` in `repository/entities.py` is the rule. These put it to all five walls it is spliced
-into, on the one library shape that makes it bite: `solo` is the only file of its person, its tag,
-its collection, its photo set and its Site, so hiding `solo` leaves each of the five with every
-file the viewer may see in the vault.
-
-Three things must hold together, and a rule that keeps two of them is the fault this file guards:
-the row stays on the wall with its count (every other card counts it), it carries no name and
-answers no typed word, and a read by id (the row's own page) still has the name.
-"""
 
 from __future__ import annotations
 
@@ -25,8 +14,6 @@ from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.testing.fixtures import Actors, World, hide
 
-#: One wall and the by-id read of the same kind: `(kind, the world's id for it, its real name,
-#: the wall's rows for a viewer and a typed word, the row by id)`.
 Wall = Callable[[Repository, Viewer, str], Awaitable[list[Any]]]
 ById = Callable[[Repository, Viewer, str], Awaitable[Any]]
 
@@ -61,7 +48,6 @@ WALLS: list[tuple[str, str, Wall, ById]] = [
 
 
 def _count(row: Any) -> int:
-    """A thing counts files; a container counts what is in it."""
     return int(row.asset_count) if hasattr(row, "asset_count") else int(row.item_count)
 
 
@@ -76,7 +62,6 @@ async def test_a_row_only_a_hidden_file_puts_on_the_wall_is_a_locked_tile(
     wall: Wall,
     by_id: ById,
 ) -> None:
-    """Listed, counted, nameless and unfindable with the vault shut, and named on its own page."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     tiles = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     row_id = world.object_id(kind)
@@ -108,10 +93,6 @@ async def test_a_row_only_a_hidden_file_puts_on_the_wall_is_a_locked_tile(
 async def test_under_leave_nothing_there_is_no_tile_to_draw(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Under "Show nothing" nothing the vault holds is counted, so the row has nought under it:
-    a guest is never shown it, and an admin (whose wall lists rows with nothing under them)
-    sees it named with a nought, which is what a row nothing was filed under looks like. A padlock
-    there would be the one sign of the vault that mode promises not to give."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     assert actors.admin.concealment is Concealment.FULLY_GONE
 
@@ -123,7 +104,6 @@ async def test_under_leave_nothing_there_is_no_tile_to_draw(
 async def test_one_file_left_in_the_open_keeps_the_name(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Every file hidden, not some: a person with one file anybody may see is named by it."""
     await temp_db.execute(
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.loose, world.person)
     )
@@ -137,7 +117,6 @@ async def test_one_file_left_in_the_open_keeps_the_name(
 async def test_a_locked_tile_sorts_after_every_named_row_by_name(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A padlock placed alphabetically among names says roughly what the name is."""
     other = new_id()
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
@@ -157,8 +136,6 @@ async def test_a_locked_tile_sorts_after_every_named_row_by_name(
 async def test_a_song_only_a_hidden_file_carries_withholds_its_artists_with_its_name(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The artists a song credits say what the song is as surely as its name does, so a locked
-    tile on the Songs wall carries none, and the song's own page still names them."""
     artist = new_id()
     await temp_db.execute(
         "INSERT INTO songs (id, name, name_sort, created_at) VALUES (?, 'Blue', 'blue', 0)",

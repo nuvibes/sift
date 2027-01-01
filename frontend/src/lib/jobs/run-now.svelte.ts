@@ -1,5 +1,3 @@
-/** "RUN TASK" ON A FILE OR A SELECTION: the Importing pane's own presses, filtered to what was
- * picked. */
 import { ApiError, api } from '$lib/api/client';
 import { filesSaid } from '$lib/entity/entity-counts';
 import { MOST_SELECTED } from '$lib/grid/grid.svelte';
@@ -15,20 +13,16 @@ type RunNowStarted = components['schemas']['RunNowStarted'];
 let known = $state<RunNowGroup[] | null>(null);
 let asking: Promise<void> | null = null;
 
-/** The stages and their per-file passes, as the server declared them. Empty until loaded. */
 export function runNowGroups(): readonly RunNowGroup[] {
 	return known ?? [];
 }
 
-/** Load it once. Safe to call from every menu that opens: the second call joins the first. */
 export function loadRunNowGroups(): void {
 	if (known !== null || asking !== null) return;
 	asking = (async () => {
 		try {
 			known = (await api.get<RunNowPasses>('/importing/run-now')).groups;
 		} catch {
-			// A guest, or a server that cannot be reached: no Run task row, which is the right failure,
-			// since the passes still run for every file that arrives, and Importing still has its own.
 			known = [];
 		} finally {
 			asking = null;
@@ -36,8 +30,6 @@ export function loadRunNowGroups(): void {
 	})();
 }
 
-/** Run one pass now (or a stage's every pass) for these files, say what happened, and answer
- * whether it started. One request, so one message: a range picked by hand can be longer. */
 export async function runNow(ids: string[], run: string): Promise<boolean> {
 	if (ids.length > MOST_SELECTED) {
 		toasts.show(`Select ${filesSaid(MOST_SELECTED)} or fewer to run a task on them`);

@@ -1,4 +1,3 @@
-/* The paged lists a swap's screens ask for, and how a swap that stopped early is said. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIRECTION, SESSION } from './samples';
 import {

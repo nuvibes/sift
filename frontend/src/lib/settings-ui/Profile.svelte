@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* You, and the things you can do about being you: change your name, change the password, set
-	 * the PIN, and sign out. */
 	import { faultOr } from '$lib/api/fault';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { onMount } from 'svelte';
@@ -35,14 +33,11 @@
 	let newPassword = $state('');
 	let confirmation = $state('');
 	let busy = $state(false);
-	/* One error, shown against the field it belongs to. */
 	let oldError = $state<string | undefined>(undefined);
 	let newError = $state<string | undefined>(undefined);
 
 	const role = $derived(session.viewer?.role === 'admin' ? WHO.admin : WHO.guest);
 
-	// Seeded from whoever is signed in once the answer arrives, so the box starts at the current
-	// name rather than empty: somebody correcting a typo edits it instead of retyping it.
 	let newName = $state('');
 	let nameError = $state<string | undefined>(undefined);
 	let renaming = $state(false);
@@ -51,24 +46,18 @@
 		if (session.viewer && !newName) newName = session.viewer.username;
 	});
 
-	/* Each form's press is lit only while that form has something to save, so the pane at rest
-	   carries no lit primary at all and a typed form is the one that is. */
 	const nameChanged = $derived(
 		newName.trim() !== '' && newName.trim() !== (session.viewer?.username ?? '')
 	);
 	const passwordReady = $derived(oldPassword !== '' && newPassword !== '' && confirmation !== '');
 
-	/* The PIN form. */
 	let pinPassword = $state('');
 	let newPin = $state('');
 	let pinError = $state<string | null>(null);
 	let savingPin = $state(false);
 
-	/* Whether a PIN is set at all, which is the only thing this form reads. */
 	onMount(() => void vault.load());
 
-	/* Through the vault's one PIN write, the same one Hidden's first-press dialog uses, so the
-	   two forms cannot come to disagree about what a PIN is or what a refusal means. */
 	async function savePin(event: SubmitEvent) {
 		event.preventDefault();
 		if (savingPin || newPin.length !== PIN_DIGITS) return;
@@ -98,11 +87,9 @@
 		renaming = true;
 		try {
 			await api.post(`/auth/users/${viewer.id}/username`, { body: { username: newName } });
-			// Re-read rather than assumed: the name on screen everywhere else comes from here.
 			await session.load();
 			toasts.show('Username changed', { tone: 'success' });
 		} catch (error) {
-			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && (error.status === 409 || error.status === 429))
 				nameError = error.detail ?? "That username can't be used.";
 			else nameError = faultOr(error, "Sift couldn't save the username.");
@@ -123,8 +110,6 @@
 
 		busy = true;
 		try {
-			// The server re-wraps the account's master key and revokes every OTHER session, keeping
-			// this one, so a password change does not sign you out of the browser you changed it in.
 			await api.post('/auth/password', {
 				body: { old_password: oldPassword, new_password: newPassword }
 			});
@@ -136,7 +121,6 @@
 			if (error instanceof ApiError && error.status === 401) {
 				oldError = "That isn't your current password.";
 			} else if (error instanceof ApiError && error.status === 422) {
-				// The policy sentence is written for the person to act on, so it is shown as-is.
 				newError = error.detail ?? "That password doesn't meet the requirements.";
 			} else {
 				toasts.show(saveProblem(error, "Sift couldn't change the password"), {
@@ -152,8 +136,6 @@
 
 <PaneLede text={mayChangeSignIn(session.viewer) ? PROFILE.lede : PROFILE.ledeLookedAfter} />
 
-<!-- The pane's own rows, group by group: the forms are rows too (`FormCard`), so nothing here is
-     a card standing in a column of rows. -->
 {#if session.viewer}
 	<SettingGroup id="profile.who">
 		<FactRow label={WHO.label} help={role} fact={session.viewer.username} />
@@ -161,12 +143,10 @@
 {/if}
 
 {#if !mayChangeSignIn(session.viewer)}
-	<!-- A guest several people share: nobody may lock the rest out by changing the sign-in. -->
 	<SettingGroup id="profile.looked-after">
 		<Note>{LOOKED_AFTER}</Note>
 	</SettingGroup>
 {:else}
-	<!-- Renaming yourself, here rather than only under Settings. -->
 	<SettingGroup id="profile.name" heading={USERNAME.name} help={USERNAME.lede}>
 		<FormCard onsubmit={renameSelf}>
 			<FieldRow label="Username" error={nameError}>
@@ -201,7 +181,6 @@
 		</FormCard>
 	</SettingGroup>
 
-	<!-- Two sentences, and which one you get depends on what is true for you. -->
 	<SettingGroup
 		id="profile.password"
 		heading={PASSWORD.name}
@@ -245,11 +224,6 @@
 	</SettingGroup>
 {/if}
 
-<!--
-	Your PIN, after your password, and for a guest whose admin manages the sign-in too: it opens
-	their own Hidden and signs nobody in. The head of this file says why it is here and why the
-	argument for Privacy is a real one to lose.
--->
 <SettingGroup id="profile.pin" heading={PIN.name} help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}>
 	<FormCard onsubmit={savePin}>
 		<FieldRow
@@ -269,7 +243,6 @@
 
 		<FieldRow label="New PIN" help="Six digits." error={pinError ?? undefined}>
 			{#snippet control({ id, describedBy, invalid })}
-				<!-- The shared PIN control. See `PinBox`. -->
 				<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
 			{/snippet}
 			{#snippet press()}
@@ -315,8 +288,6 @@
 </SettingGroup>
 
 <style>
-	/* The sentence UNDER a form rather than the one above it: smaller and quieter, because it is
-	   something to read afterwards rather than the thing that introduces the control. */
 	.note {
 		margin: 0;
 		font: var(--text-body-sm);

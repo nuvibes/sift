@@ -1,4 +1,3 @@
-/* What a cut-off swap left here: one file by its name, several opening to their list. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

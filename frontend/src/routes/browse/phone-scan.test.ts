@@ -1,4 +1,3 @@
-/* Browse on a phone, over a library whose first scan is waiting: it says so, and offers no second. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -45,7 +44,6 @@ const { taskList } = await import('$lib/jobs/tasks.svelte');
 let host: HTMLElement;
 let drawn: ReturnType<typeof mount>;
 
-/** Activity's page, with the scan as it stands. */
 function stands(scan: TaskRecord) {
 	imports.hold(pageOf({ scan: passOf('Scan', scan) }), imports.sent());
 }

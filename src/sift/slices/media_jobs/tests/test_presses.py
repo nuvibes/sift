@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Activity's Library tasks describe a run somebody pressed over some files by those files.
-
-Run task over forty files, with nothing else going, must not read the library's figures under
-Identify's caret or price the library's owed files as the time left. These hold the row to the
-presses' own figures while they are all the family is doing, to the library's figures plus the
-presses' remade work beside a pass over the library, and to the library's alone otherwise.
-"""
 
 from __future__ import annotations
 
@@ -40,10 +33,8 @@ from sift.testing.library import seed_asset, seed_root, write_rows
 
 ROOT_ID = "01HX0000000000000000000R01"
 FOLDER_ID = "01HX0000000000000000000F01"
-#: Three files whose ids differ before the last character, which their locations' ids drop.
 FILES = [f"01HX000000000000000000{n}A01" for n in range(1, 4)]
 
-#: A pass over the library's page: a top about no file, which nobody pressed file by file.
 _PAGE = (
     "INSERT INTO jobs (id, parent_id, type, state, payload, created_at, updated_at, root_id,"
     " requested_by) VALUES (?, NULL, 'generate', 'queued', ?, 1, 1, ?, NULL)"
@@ -56,7 +47,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
-    # No workers: what is pressed stays queued, and the figures read are the press's own.
     async def _no_workers(self: WorkerPool) -> None: ...
 
     monkeypatch.setattr(WorkerPool, "start", _no_workers)
@@ -101,7 +91,6 @@ def _generate(client: TestClient) -> dict[str, Any]:
 
 
 def _bar(family: dict[str, Any]) -> tuple[int, int, int]:
-    """What its record says is done, wanted, and has a task."""
     record = family["record"]
     return record["done"], record["total"], record["left"]["queued"]
 
@@ -116,9 +105,6 @@ def _lines(family: dict[str, object]) -> dict[str, tuple[int, int]]:
 def test_a_run_pressed_over_some_files_is_drawn_by_those_files_and_beside_a_pass_as_the_sum(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Thumbnails pressed for three files: Generate reads "0 of 3" on the thumbnails line and has
-    three left, not the library's figures; one lands and it reads "1 of 3". A pass over the
-    library starts beside it, and the row is the library's again, those three among its files."""
     db_path = _admin_with_files(client, tmp_path)
     library = _generate(client)
 
@@ -152,8 +138,6 @@ async def _nothing(_context: object) -> None:
 
 
 class _Book:
-    """A ledger that answers nothing and writes down what each family was priced from."""
-
     def __init__(self) -> None:
         self.left: dict[str, float] = {}
 
@@ -170,9 +154,6 @@ class _Book:
 
 
 async def test_a_press_alone_is_priced_from_its_own_rows_never_the_librarys_owed_files() -> None:
-    """Identify's library owes 2,500 files and nothing of it is queued; forty files are pressed
-    for both of its passes. The time left is priced from the eighty pressed rows still going, and
-    the lines under the caret are the press's: 3 of 40 and 1 of 40."""
     register_handler("peering", _nothing, name="Peering", family=Family.IDENTIFY)
     register_handler("marking", _nothing, name="Marking", family=Family.IDENTIFY)
     work = {
@@ -199,8 +180,6 @@ async def test_a_press_alone_is_priced_from_its_own_rows_never_the_librarys_owed
 
 
 async def test_beside_a_pass_over_the_library_the_row_is_the_librarys_count() -> None:
-    """A pass over the library is going, and so are forty files pressed again. The library's count
-    holds those among what it has left (`Owed`), so nothing is added to it."""
     register_handler("peering", _nothing, name="Peering", family=Family.IDENTIFY)
     work = {
         "peering": KindOfWork(done=98500, outstanding=40, failed=0, waiting=1500, total=100000),
@@ -230,8 +209,6 @@ async def test_beside_a_pass_over_the_library_the_row_is_the_librarys_count() ->
 
 
 def test_a_read_somebody_pressed_holds_back_no_pass_after_it() -> None:
-    """Scan pressed for some files hands Generate nothing it waits on: Generate keeps its own
-    words and its own time left, which a read of the library's arrivals would raise."""
 
     def family(**over: object) -> FamilyOfWork:
         base: dict[str, object] = {"label": "x", "types": [], "task": None}
@@ -252,9 +229,6 @@ def test_a_read_somebody_pressed_holds_back_no_pass_after_it() -> None:
 
 
 def test_every_product_is_drawn_on_a_line_of_its_own_family(client: TestClient) -> None:
-    """The map that puts a coordinator's task on its product's line names a type registered in
-    the product's own family, for every product a family is declared for: read from a booted
-    application, whose handlers are registered."""
     families = registered_families()
     assert set(PRODUCT_TYPES) == set(PRODUCT_FAMILIES)
     for key, job_type in PRODUCT_TYPES.items():
@@ -262,12 +236,8 @@ def test_every_product_is_drawn_on_a_line_of_its_own_family(client: TestClient) 
 
 
 async def test_beside_a_pass_waiting_for_quiet_hours_the_row_is_the_press_alone() -> None:
-    """Generate's pictures for new files wait for quiet hours and forty files are pressed now:
-    what runs now is the press, so the row is its figures and its time left; the waiting pass is
-    the library's row again once the press is over or the range opens."""
     register_handler("peering", _nothing, name="Peering", family=Family.IDENTIFY)
     work = {
-        # Eighty of the pass's rows held, and the forty pressed ones going.
         "peering": KindOfWork(done=98500, outstanding=120, failed=0, waiting=1500, total=100000),
     }
 
@@ -299,7 +269,6 @@ async def test_beside_a_pass_waiting_for_quiet_hours_the_row_is_the_press_alone(
     assert running.total == 100000, "one of the pass's rows runs: the library's row"
 
 
-#: A row of work, with who pressed it: a top unless a parent is named.
 _ROW = (
     "INSERT INTO jobs (id, parent_id, type, state, payload, created_at, updated_at, root_id,"
     " requested_by) VALUES (?, NULL, ?, ?, ?, 1, 1, ?, ?)"
@@ -310,10 +279,6 @@ _ROW = (
 def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_belongs(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Faces and meaning pressed for a file, a face scan of an arriving file, and faces grouped
-    again after it. The arriving file's scan is the library's work, so Identify is the library's
-    row; the meaning task is Smart Search's and not one of Identify's lines; the regrouping is a
-    chore nothing counts, which makes nobody's row the library's."""
     db_path = _admin_with_files(client, tmp_path)
     before = counted_page(client, fold=True)["families"]
 
@@ -362,9 +327,6 @@ def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_be
 
 
 async def test_a_run_over_one_folder_alone_is_drawn_by_that_folders_files() -> None:
-    """A task's Run now over one folder whose files lacked faces seventy times when it was
-    pressed, ten made since: the line reads 10 of 70 and the time left is priced on the 60, not
-    on the library's owed files."""
     register_handler("peering", _nothing, name="Peering", family=Family.IDENTIFY)
     work = {
         "peering": KindOfWork(done=98500, outstanding=70, failed=0, waiting=1500, total=100000),
@@ -402,7 +364,6 @@ async def test_a_run_over_one_folder_alone_is_drawn_by_that_folders_files() -> N
     )
 
 
-#: A second library folder, and its two files.
 OTHER_ROOT = "01HX0000000000000000000R02"
 OTHER_FOLDER = "01HX0000000000000000000F02"
 OTHER_FILES = [f"01HX000000000000000000{n}B01" for n in range(1, 3)]
@@ -410,7 +371,6 @@ OTHER_FILES = [f"01HX000000000000000000{n}B01" for n in range(1, 3)]
 
 @pytest.mark.integration
 async def _keep_generate_counts(client: TestClient, roots: list[str]) -> None:
-    """The kept count of Generate's products over these folders, built and settled."""
     from sift.kernel import wiring
     from sift.slices.importing import PRODUCTS
     from sift.slices.importing.products import count_lacking_kept
@@ -427,9 +387,6 @@ async def _keep_generate_counts(client: TestClient, roots: list[str]) -> None:
 def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Generate's Run now with one folder ticked: the thumbnails line is what the run has made of
-    what that folder's files lacked, and what is left is the count a dry run over the folder
-    states (`count_lacking` with its roots), read once by the work ahead: one source for both."""
     from sift.kernel import wiring
     from sift.slices.importing import PRODUCTS
     from sift.slices.importing.products import count_lacking
@@ -448,7 +405,6 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
             cache_dir=tmp_path / "cache",
             filename=f"other-{n}.mp4",
         )
-    # Read, so a count of what they lack can see them.
     write_rows(
         db_path,
         [("UPDATE assets SET probed_at = 1 WHERE id = ?", (one,)) for one in OTHER_FILES],
@@ -465,15 +421,13 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
         )
     ).each["thumbnails"]
     assert stated == len(OTHER_FILES)
-    # The press counts nothing itself: it reads the kept count of Generate's products over the
-    # folder, built here as a library at rest has it (one not kept yet the run takes as it walks).
     asyncio.run(_keep_generate_counts(client, [OTHER_ROOT]))
 
     started = client.post("/api/tasks/generate/run", json={"at": "now", "locations": [OTHER_ROOT]})
     assert started.status_code == 200, started.text
     (page_id,) = started.json()["job_ids"]
     assert _lines(_generate(client))["thumbnail"] == (0, stated), "what the dry run states"
-    task_id = new_id()  # minted after its page, as a task the page hands out is
+    task_id = new_id()
     made = json.dumps({"asset_id": OTHER_FILES[0], "products": ["thumbnails"]})
     write_rows(
         db_path,
@@ -487,11 +441,9 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
     )
     folder = _generate(client)
     assert _lines(folder)["thumbnail"] == (1, stated)
-    # In files, as the bar counts them: never its parts added together.
     done, total, queued = _bar(folder)
     assert queued == total - done == max(of - got for got, of in _lines(folder).values())
 
-    # A run asked for before runs carried their counts is drawn as the library's work.
     older_id = "01HX0000000000000000000P03"
     older = json.dumps({"products": ["thumbnails"], "files": 2, "roots": [OTHER_ROOT]})
     write_rows(
@@ -505,8 +457,6 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
 
 
 def test_a_task_making_two_products_is_drawn_on_both_of_their_lines() -> None:
-    """A run's task for one file makes its preview and its strip on one read: it is work of both
-    of Generate's lines, never of only the last one named."""
     from sift.kernel.jobs import JobState
     from sift.kernel.jobs.queue import PressedWork
     from sift.slices.media_jobs.presses import families_of
@@ -519,10 +469,6 @@ def test_a_task_making_two_products_is_drawn_on_both_of_their_lines() -> None:
 async def test_a_run_over_folders_reads_only_what_it_carries_and_without_it_is_the_librarys() -> (
     None
 ):
-    """The counts a run over some folders carries are read for the products a family draws,
-    and a product nothing maps, or a count that is not one, is passed over. A run that carries
-    none, asked for before runs carried them, is the library's work, and what it made is not
-    drawn as a run of its own."""
     from sift.kernel.jobs import JobState
     from sift.kernel.jobs.queue import LiveWork, PressedWork
     from sift.slices.media_jobs.presses import read_presses
@@ -563,14 +509,11 @@ async def test_a_run_over_folders_reads_only_what_it_carries_and_without_it_is_t
     run = older[Family.GENERATE]
     assert (run.folders, run.library, run.folders_done) == (0, 2, {})
 
-    # Its last task ended between the two reads: nobody's work, and never the library's.
     ended, lines = await read_presses(Queue([]), set())  # type: ignore[arg-type]
     assert ended == {} and lines == []
 
 
 async def test_a_folder_run_pressed_before_its_count_was_kept_is_read_as_weighing_itself() -> None:
-    """Its top carries the key the page writes, so Activity says it is calculating; a run that
-    took its count at the press is not."""
     from sift.kernel.jobs.queue import LiveWork, PressedWork
     from sift.slices.importing.jobs import WEIGHED_AS_WALKED
     from sift.slices.media_jobs.presses import WEIGHED_AS_WALKED as READ_AS

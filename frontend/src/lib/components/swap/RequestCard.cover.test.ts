@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a request's card opens, hands over to copy, and says of what is no longer shared. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -219,7 +218,6 @@ it('says the rest of the files could not be read, and offers them again', async 
 });
 
 describe('answering a request on a phone', () => {
-	/* Which files were sent before is read by the card, and is not what is pressed here. */
 	beforeEach(() => noServerAt('/api/swap/requests/r1/sent'));
 
 	afterEach(() => {

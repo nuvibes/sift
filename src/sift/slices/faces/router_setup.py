@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces settings and the work behind them: the models, a look through the library,
-regrouping, packs, and forgetting everything."""
 
 from __future__ import annotations
 
@@ -72,15 +70,10 @@ router = APIRouter(tags=["faces"])
 
 
 def _pack_filename(name: str) -> str:
-    """A safe download name built from the pack's own: reduced to letters, digits, dashes and
-    underscores, since it goes into a response header."""
     safe = "".join(
         character if character.isalnum() or character in "-_" else "-" for character in name
     )
     return f"{safe.strip('-') or 'faces'}-faces.zip"
-
-
-# --- the feature itself ---------------------------------------------------------------------------
 
 
 @router.get("/faces/settings")
@@ -92,10 +85,8 @@ async def face_settings_state(
     server. `enabled` and `ready` are two fields, so a fresh install reads as waiting for a
     download rather than broken."""
     configured = await service.configuration()
-    # Off the kept counts, so a poll never waits on a walk of the library while they are built.
     backlog = await service.backlog_kept()
     never_scanned, scanned_before = backlog or (0, 0)
-    # Before the problem, so an answer landing between the two is never lost by both.
     checking = await service.device_checking()
     return FaceSettingsView(
         counted=backlog is not None,
@@ -172,13 +163,9 @@ async def scan_library(
     """
     if not await service.enabled():
         raise _off()
-    # The device AND the chosen models (`FaceService.cannot_scan`), as every door that scans asks.
     problem = await service.cannot_scan()
     if problem is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, problem)
-    # ONE WALK OF THE LIBRARY AT A TIME: a second walk would queue every file twice, and a second
-    # window does not know the button is hidden. Asked of the queue (a sweep is running or has its
-    # next page waiting); `dedupe` closes the gap of two presses in the same instant.
     if await queue.outstanding(FACE_SWEEP):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -189,7 +176,6 @@ async def scan_library(
         FACE_SWEEP,
         {"viewer": viewer.id, "offset": 0, "force": force, "queued": 0},
         dedupe=True,
-        # The Identify pass this starts names the person who pressed it. See `jobs.requested_by`.
         requested_by=viewer.id,
     )
     log.info("faces.sweep.requested", job_id=job_id, force=force)
@@ -247,7 +233,6 @@ async def known_people(
                 faces=faces,
                 verdict=band_of(faces),
                 starters=starters,
-                # Her picture, as the People wall reads it for this viewer: withheld with the file.
                 cover_asset_id=person.cover_asset_id,
                 cover_upload_id=person.cover_upload_id,
                 cover_at_ms=person.cover_at_ms,
@@ -283,19 +268,13 @@ async def import_pack(
     try:
         outcome = await service.import_pack(await file.read(), while_off=True)
     except WeightError as error:
-        # The model has to be there to read a pack against; said in words.
         raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
     except PackError as error:
-        # The pack's own refusal, written to be shown, naming nothing from inside the file but
-        # its model.
         log.info("faces.pack.rejected", reason="pack")
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     except (ValueError, KeyError, OSError) as error:
-        # Somebody else's file, or a truncated download. Refused whole: nothing is half-imported,
-        # and the message does not quote the file back, which is somebody else's data.
         log.info("faces.pack.rejected", reason=type(error).__name__)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, NOT_ONE) from error
-    # Once, through the queue: the pass places what the file holds and matches the library again.
     if outcome.added and recognizing:
         await ask_for_fingerprints(queue, delay=0)
     return PackImported(added=outcome.added, people=len(outcome.held), recognizing=recognizing)
@@ -405,7 +384,6 @@ async def remove_waiting_fingerprints(
 
 
 def _name_taken(name: str, people: Iterable[PersonSuggestion], viewer: Viewer) -> JSONResponse:
-    """The refusal that asks whose the faces are, naming everybody the answer may choose."""
     art = face_version(viewer.cache_stamp)
     refusal = NameTakenView(
         detail=f"You already have a Person called {name}. Add these faces to them, or create"
@@ -486,13 +464,6 @@ async def _carried(
     person_ids: list[str],
     entry_ids: list[str],
 ) -> tuple[list[str], list[str], int]:
-    """The People and waiting entries a facial fingerprints file carries for this viewer (none
-    named is everybody), and how many entries go as people of their own.
-
-    Held to the People wall read with Hidden open and to Kept local alone: Hidden is not what keeps
-    somebody out of the file, and "Do not swap" governs swaps. An entry named as somebody refused
-    stays too, since it would carry their name out.
-    """
     opened = replace(viewer, show_hidden=True)
     everyone = not person_ids and not entry_ids
     asked = await service.shareable_people() if everyone else list(dict.fromkeys(person_ids))

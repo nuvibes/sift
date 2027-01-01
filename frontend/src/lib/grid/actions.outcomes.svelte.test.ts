@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the shared verbs say when a write did not land, how a delete handed to a task ends, moving
- * to another drive, saving, and copying a link. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -71,7 +69,6 @@ afterEach(() => {
 	mocks.copyText.mockResolvedValue(true);
 });
 
-/* Each verb, the store's write it makes, and what it says when that breaks. */
 const VERBS: [
 	'tag' | 'collect' | 'assign' | 'site' | 'photoSet' | 'song',
 	() => unknown,

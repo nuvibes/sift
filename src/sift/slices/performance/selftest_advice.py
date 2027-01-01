@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a measurement advises: the settings to change, each with the readings that support it."""
 
 from __future__ import annotations
 
@@ -16,14 +15,11 @@ from sift.slices.performance.selftest_figures import (
     sureness,
 )
 
-#: A setting on Automatic, which uses what was measured; for the shares, each share's own number.
 AS_MEASURED = 0
 
 
 @dataclass(frozen=True)
 class Recommendation:
-    """One setting, what it is now, and what the measurement says it should be."""
-
     key: str
     label: str
     current: int
@@ -32,18 +28,15 @@ class Recommendation:
 
     @property
     def differs(self) -> bool:
-        """Whether a person set a number that isn't the measured one: Automatic uses that one."""
         return self.current != AS_MEASURED and self.current != self.suggested
 
 
-#: What the recommendations may touch, one list to check against the screen.
 WORKER_COUNT_KEY = "performance.worker_count"
 GENERATION_LIMIT_KEY = "performance.generation_limit"
 SHARE_READS_KEY = "performance.share_reads_at_once"
 
 
 def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Recommendation]:
-    """What to change: tasks a margin above the measured level, previews at it, or nothing."""
     best = measurement.best
     if measurement.failed is not None or best is None:
         return []
@@ -51,10 +44,8 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
     measured = best.at_once
     threads = measurement.cores
 
-    # A margin rather than a multiple, so nothing is recommended that the test never ran.
     jobs = min(max(1, threads - 1), measured + max(2, measured // 2))
 
-    # A cap above the task count could never take effect while still reading as a measurement.
     generation = min(measured, jobs)
 
     if measurement.why is not None:
@@ -114,7 +105,6 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
 
 
 def _found_said(measurement: Measurement, best: Level) -> str:
-    """What the encodes measured in turns found: each width's middle, and what stopped wider."""
     readings = ", ".join(
         f"{one.at_once} at {one.throughput:.3g} a second"
         for one in measurement.levels
@@ -129,7 +119,6 @@ def _found_said(measurement: Measurement, best: Level) -> str:
 
 
 def _why_not_wider(levels: Sequence[Level], best: Level) -> str:
-    """What stopped the ladder past the answer, said of clips: the task count is another number."""
     margin = round((1 - NEAR_BEST) * 100)
     wider = [one for one in levels if one.at_once > best.at_once]
     said = ""
@@ -144,7 +133,6 @@ def _why_not_wider(levels: Sequence[Level], best: Level) -> str:
 
 
 def _tasks_said(jobs: int, measured: int, threads: int) -> str:
-    """Why the task count is what it is, beside the clips measured."""
     kept = (
         f"Sift keeps one of the computer's {threads} threads free for everything that isn't a task"
     )
@@ -162,7 +150,6 @@ def _tasks_said(jobs: int, measured: int, threads: int) -> str:
 
 
 def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> str:
-    """One share's number, the readings it came from, and why not more or fewer."""
     readings = ", ".join(
         f"{level.at_once} at the same time {level.megabytes_per_second:.0f} MB/s"
         for level in curve.levels
@@ -188,7 +175,6 @@ def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> 
         )
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
     if curve.why is not None:
-        # A sure choice explains the fewest readers, so it is said only where they are the ones used.
         said = used.at_once == best.at_once or not curve.sure
         sure = (
             how_sure(
@@ -211,7 +197,6 @@ def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> 
 def recommend_share_reads(
     storages: Sequence[StorageCurve], *, current: dict[str, int]
 ) -> Recommendation | None:
-    """Automatic, or the number set where every share measured it; None where none was measured."""
     measured = [
         (one, best, used)
         for one in storages

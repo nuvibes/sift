@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Descriptions held a byte a number, for a library whose numbers do not fit in memory whole.
-
-The rounding moves a distance by a few thousandths, so a ranking here is rough: it is taken deeper
-than the page, and `kept.Kept` reads those rows' own numbers again to order them exactly.
-"""
 
 from __future__ import annotations
 
@@ -18,25 +13,19 @@ import numpy.typing as npt
 
 from sift.slices.semantic.kept import Ranked, Ranking, Rows
 
-#: One number of a unit vector, from -1 to 1, as a signed byte.
 SCALE = 127.0
 
-#: How much deeper than the page a rough ranking is taken, and never less deep than this.
 DEEPER = 1.5
 LEAST_DEEP = 400
 
-#: Rows turned back into floats at a time: few enough to stay in the processor's cache.
 PIECE = 256
 
-#: Threads that read the rows of a large copy together, and the rows that make one worth it.
 READERS = min(4, os.cpu_count() or 1)
 ROWS_A_READER = 50_000
 
 
 @dataclass(slots=True)
 class SmallRows(Rows):
-    """Rows of a quarter the size, ranked roughly."""
-
     number: ClassVar[type[np.generic]] = np.int8
 
     def stored(self, vectors: npt.NDArray[np.float32]) -> npt.NDArray[Any]:
@@ -51,7 +40,6 @@ class SmallRows(Rows):
         want: int,
         keep: npt.NDArray[np.bool_] | None = None,
     ) -> Ranking:
-        """The `want` rows roughly nearest `query`, with the keys to read them again by."""
         size = self.size
         want = min(want, size if keep is None else int(keep.sum()))
         if want <= 0:
@@ -69,7 +57,6 @@ class SmallRows(Rows):
         return Ranking(near, [int(key) for key in self.keys[rows]])
 
     def _products(self, query: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
-        """Every row's product with `query`, a piece at a time, by several threads where large."""
         size = self.size
         found = np.empty(size, np.float32)
 

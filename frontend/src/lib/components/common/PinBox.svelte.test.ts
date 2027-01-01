@@ -1,6 +1,3 @@
-/* The PIN control: the cells say how many digits, and no digit is drawn. What this file wrote
- * is tested: the transformer that drops what is not a digit from a paste. */
-
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -30,14 +27,12 @@ function cells(): HTMLElement[] {
 }
 
 it('draws one cell per digit a PIN has', () => {
-	/* Six cells; an older, shorter PIN leaves the last empty. */
 	draw();
 
 	expect(cells()).toHaveLength(PIN_DIGITS);
 });
 
 it('masks the digits and says how many have been typed', () => {
-	/* No digit reaches the page as text, while the cells say how far the typing is. */
 	draw({ value: '4172' });
 
 	expect(host.querySelector('.pin-box')?.textContent?.trim()).toBe('');
@@ -45,17 +40,15 @@ it('masks the digits and says how many have been typed', () => {
 });
 
 it('marks a refused PIN on the CELLS, which is the element the rule is on', () => {
-	/* The class sits where the cells are: the primitive puts aria-invalid on its hidden input. */
 	draw({ value: '9999', invalid: true });
 
 	expect(host.querySelector('input')?.getAttribute('aria-invalid')).toBe('true');
 	expect(host.querySelector('.pin-box')?.classList.contains('refused')).toBe(true);
-	// The sentence saying WHICH PIN was wrong belongs to the screen, not to the control.
 	expect(host.textContent).not.toContain('not right');
 });
 
 it('takes the hyphens and spaces out of a pasted PIN', () => {
-	/* A spaced paste is cleaned; the clipboard is stood in for, as jsdom has no DataTransfer. */
+	// quirk: jsdom has no DataTransfer
 	draw();
 	const input = host.querySelector('input') as HTMLInputElement;
 	const paste = new Event('paste', { bubbles: true, cancelable: true });

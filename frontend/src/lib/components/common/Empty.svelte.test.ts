@@ -1,14 +1,3 @@
-/*
- * The sentence is a sentence, and a link inside it is part of it.
- *
- * `.said` must not be a flex container: that would blockify every child and split a mid-sentence
- * link (as on `/organize/tagger`) and the words around it into separate boxes, with a stranded full
- * stop.
- *
- * jsdom applies none of a component's CSS, so the rule is read rather than measured, and the DOM
- * half is asserted beside it, because the rule matters only while the markup is one paragraph of
- * inline content.
- */
 import { readFileSync } from 'node:fs';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,7 +17,6 @@ afterEach(() => {
 	removeStyles();
 });
 
-/** A sentence with a link in the middle of it, which is the shape five call sites have. */
 const SENTENCE = createRawSnippet(() => ({
 	render: () =>
 		'<span>Nothing is waiting. Switch matching on in <a href="/settings">Settings</a>.</span>'
@@ -66,21 +54,16 @@ describe('the rule that lays it out', () => {
 	})();
 
 	it('does not blockify what is inside the sentence', () => {
-		// Flex and grid both do it, and either would put the link back on a line of its own. The
-		// layout that wants a column is the box AROUND the words, which is `.empty`.
 		expect(rule).not.toMatch(/display:\s*(inline-)?(flex|grid)/);
 	});
 
 	it('leaves the spinner its room without a container to do it', () => {
-		// A `Spinner` is an inline-block sitting on the text's own baseline, so a margin is the
-		// whole of what the row needs.
 		const source = readFileSync('src/lib/components/common/Empty.svelte', 'utf8');
 		expect(source).toMatch(/\.said :global\(\.spinner\) \{\s*margin-inline-end/);
 	});
 });
 
 describe('the scope says what the empty thing is', () => {
-	/** The whole state, drawn with its own stylesheet in the document. */
 	function drawn(props: Record<string, unknown>) {
 		draw({ title: 'No results for this search', ...props });
 		const box = host.querySelector('.empty') as HTMLElement;

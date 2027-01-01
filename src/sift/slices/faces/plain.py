@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A face pass's records as the plain values a step takes and answers (`prepare`)."""
 
 from __future__ import annotations
 

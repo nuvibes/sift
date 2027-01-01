@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A column of the file wall is read, for anybody but an admin, from their own files: its work
-never follows what the files they may not see carry."""
 
 from __future__ import annotations
 
@@ -30,8 +28,6 @@ from sift.testing.steps import Counted
 
 _SHOWN, _KEPT = 30, 60
 
-#: The columns grouped from the viewer's own files, whichever filter is beside them. Who made a
-#: file is read from tables a feature owns, which this library does not hold.
 _COLUMNS = tuple(sorted(set(FACETS) - ADMIN_FACETS - {"created"}))
 
 _FILTERS: dict[str, AssetFilter] = {
@@ -73,14 +69,11 @@ async def _file(db: Database | Connection, root: str, kind: str = "video") -> st
 
 
 async def _files(db: Database, root: str, count: int, kind: str = "video") -> list[str]:
-    """`count` more files, in one write."""
     async with db.write() as write:
         return [await _file(write, root, kind) for _ in range(count)]
 
 
 async def _carry(db: Database, files: list[str], word: str, by: str, site: str = "") -> str:
-    """Every file of `files` given one of each thing a column reads, named by `word`, its
-    Username on `site` or on a Site made here, all in one write. Returns the Site."""
     async with db.write() as write:
         made = {kind: new_id() for kind in ("person", "tag", "username", "collection")}
         made |= {kind: new_id() for kind in ("photo_set", "song", "artist")}
@@ -94,7 +87,6 @@ async def _carry(db: Database, files: list[str], word: str, by: str, site: str =
             )
         for kind in ("tag", "collection", "photo_set", "song", "artist"):
             await write.execute(
-                # The table is one of the five named above; every value is bound.
                 # nosemgrep: sift-no-string-built-sql
                 f"INSERT INTO {kind}s (id, name, created_at) VALUES (?, ?, ?)",  # noqa: S608
                 (made[kind], word, _EPOCH),
@@ -139,7 +131,6 @@ async def _carry(db: Database, files: list[str], word: str, by: str, site: str =
             for into, link in links.items():
                 filled = tuple(new_id() if value is None else value for value in link)
                 marks = ", ".join("?" * (len(link) + 1))
-                # The table and columns are the keys of `links` above; every value is bound.
                 # nosemgrep: sift-no-string-built-sql
                 await write.execute(f"INSERT INTO {into} VALUES ({marks})", (asset_id, *filled))  # noqa: S608
             await write.execute(_OWN_ROW, (*row, asset_id))
@@ -148,11 +139,6 @@ async def _carry(db: Database, files: list[str], word: str, by: str, site: str =
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> dict[str, Any]:
-    """Thirty files shared with the guest, each carrying one of everything and half of them
-    marked by the guest, and five that carry nothing, beside sixty kept ones of another kind
-    that carry nothing yet. One more kept file,
-    made last, carries its own from the start: a read of a file's links then ends on a row
-    whatever the sixty come to carry, never once on the end of the table."""
     root = new_id()
     async with temp_db.write() as write:
         await write.execute(
@@ -180,8 +166,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
 async def _read(
     db: Database, viewer: Viewer, asked: AssetFilter, columns: tuple[str, ...] = _COLUMNS
 ) -> dict[str, tuple[int, object]]:
-    """Each column's steps and answer, read as a panel reads one: the kept list, then the column.
-    Then all of them as a panel reads several, in one walk."""
     found: dict[str, tuple[int, object]] = {}
     counted = Counted(db.path)
     try:
@@ -208,7 +192,6 @@ def _moved(before: dict[str, tuple[int, object]], after: dict[str, tuple[int, ob
     }
 
 
-#: Statistics kept from when a library was a few files, read after it grew.
 _STALE = (
     ("assets", "sqlite_autoindex_assets_1", "20 1"),
     ("viewer_assets", "viewer_assets", "20000 9000 1"),
@@ -231,7 +214,6 @@ _STATISTICS = ["as built", "a large library's", "gone stale"]
 
 
 async def _told(db: Database, statistics: str) -> None:
-    """The planner told what `statistics` names of the library."""
     if statistics == "as built":
         return
     await db.execute("ANALYZE")
@@ -249,11 +231,9 @@ async def test_a_column_costs_a_guest_the_same_whatever_kept_files_carry(
     before = await _read(temp_db, actors.guest, _FILTERS[asked])
     admin = await _read(temp_db, actors.admin, _FILTERS[asked])
 
-    # On the Site there is: the tree of Sites is read whole wherever one is asked about.
     await _carry(temp_db, library["new"], "zqxv", actors.admin.id, library["site"])
 
     assert _moved(before, await _read(temp_db, actors.guest, _FILTERS[asked])) == {}
-    # The admin, shown the kept files, reads them: the columns are not simply unread.
     assert asked == "a mark of theirs" or _moved(
         admin, await _read(temp_db, actors.admin, _FILTERS[asked])
     )
@@ -263,8 +243,6 @@ async def test_a_column_costs_a_guest_the_same_whatever_kept_files_carry(
 async def test_a_column_read_from_what_the_other_kinds_hold_costs_a_guest_the_same(
     actors: Actors, library: dict[str, Any], temp_db: Database, statistics: str
 ) -> None:
-    """Before the counts kept per kind are filled, a column under some kinds is the whole
-    column less what the other kinds hold."""
     await _told(temp_db, statistics)
     await temp_db.execute("UPDATE visibility_by_media SET upto = '', done = 0")
     before = await _read(temp_db, actors.guest, _FILTERS["a kind"])
@@ -290,13 +268,10 @@ async def test_a_site_only_kept_files_are_under_costs_a_guests_columns_nothing(
 async def test_a_guest_who_hides_a_site_pays_nothing_for_the_sites_they_are_not_shown(
     actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
-    """Behind placeholders, a hidden name is asked up from each Site a file is under, never over
-    every Site."""
     bare = await temp_db.fetch_all(_BARE, (actors.guest.id,))
     hidden = await _carry(temp_db, [str(bare[0][0])], "veil", actors.admin.id)
     await hide(temp_db, "site", hidden, actors.guest.id)
     locked = replace(actors.guest, concealment=Concealment.PLACEHOLDER)
-    # Asked of their own marks, so the columns are grouped from the files, not read off counts.
     marked = _FILTERS["a mark of theirs"]
     before = await _read(temp_db, locked, marked)
 
@@ -308,7 +283,6 @@ async def test_a_guest_who_hides_a_site_pays_nothing_for_the_sites_they_are_not_
 async def test_a_guests_columns_count_their_own_files_as_an_admins_count_them(
     access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
-    """The same values and counts an admin reads over the same files."""
     async with temp_db.write() as write:
         for asset_id in library["kept"]:
             await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
@@ -317,15 +291,12 @@ async def test_a_guests_columns_count_their_own_files_as_an_admins_count_them(
         theirs = await access.facet_counts(actors.guest, column, limit=200)
         every = await access.facet_counts(actors.admin, column, limit=200)
         assert theirs == every, column
-        # Their own marks are gone, and nobody but an admin is told a folder's name.
         assert theirs or column in {"rating", "in"}, column
 
 
 async def test_a_site_hidden_or_kept_local_from_above_reads_for_a_guest_as_for_an_admin(
     access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
-    """The Site over the files' own is hidden by each of the two and kept local: behind
-    placeholders both are told the same names, and both read the files as kept local."""
     async with temp_db.write() as write:
         for asset_id in library["kept"]:
             await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
@@ -362,7 +333,6 @@ _BARE = (
 async def test_a_network_is_the_top_of_a_sites_chain_for_a_guest_as_for_an_admin(
     access: Repository, actors: Actors, library: dict[str, Any], temp_db: Database
 ) -> None:
-    """A Site two below the top counts under the top, and a Site alone is no network."""
     async with temp_db.write() as write:
         for asset_id in library["kept"]:
             await write.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
@@ -390,7 +360,6 @@ async def test_a_network_is_the_top_of_a_sites_chain_for_a_guest_as_for_an_admin
     assert {row.value: row.count for row in theirs} == {"over": _SHOWN + 2}
 
 
-#: A second thing of one name, and a file put under it, by column.
 _TWINS = {
     "photo_sets": (
         "INSERT INTO photo_sets (id, name, created_at) VALUES (?, 'seen', ?)",
@@ -407,8 +376,6 @@ _TWINS = {
 async def test_a_name_two_things_share_costs_a_guest_the_same_whatever_kept_files_sit_under_them(
     actors: Actors, library: dict[str, Any], temp_db: Database, column: str
 ) -> None:
-    """Two things of one name are counted once from their files: a guest's count reads the files
-    they are shown, however many kept files sit under either."""
     create, put = _TWINS[column]
     twin = new_id()
     shown = await temp_db.fetch_one(

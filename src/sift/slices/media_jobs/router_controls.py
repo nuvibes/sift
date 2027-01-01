@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pause, resume and cancel for a pass, a sub-task or the whole queue, and what a pass's row says
-of its sub-tasks: which are off, which are paused, and what its Run now presses."""
 
 from __future__ import annotations
 
@@ -47,15 +45,10 @@ from sift.slices.media_jobs.job_types import STEPS_IN
 
 controls = APIRouter()
 
-#: What a pass that somebody paused, or every pass while the whole queue is, says.
 PAUSED = "Paused."
 
-#: What a task still running says once it is paused: some stop after the file in hand, some at
-#: their end.
 FINISHING = "Finishing the current file before pausing."
 
-#: What Run now on each pass presses, by the sub-task it runs: a task, and its part that is this
-#: pass's (None for all of it). A test holds every id to the task registry and every part to its task.
 FAMILY_RUNS: dict[Family, tuple[tuple[str | None, str, str | None], ...]] = {
     Family.SCAN: ((None, "scan", None),),
     Family.GENERATE: ((None, "generate", None),),
@@ -69,7 +62,6 @@ FAMILY_RUNS: dict[Family, tuple[tuple[str | None, str, str | None], ...]] = {
 
 
 def runs(family: Family, off: Collection[str]) -> list[RunPress]:
-    """Run now's presses for a pass, less a sub-task switched off."""
     return [
         RunPress(task=task, parts=None if part is None else [part])
         for job_type, task, part in FAMILY_RUNS.get(family, ())
@@ -80,7 +72,6 @@ def runs(family: Family, off: Collection[str]) -> list[RunPress]:
 async def switched_off(
     board: Switchboard, types: Sequence[str], work: Mapping[str, KindOfWork]
 ) -> list[str]:
-    """The family's sub-tasks switched off with none of their work queued or running."""
     off: list[str] = []
     for job_type in sorted(types):
         kind = work.get(job_type)
@@ -92,7 +83,6 @@ async def switched_off(
 
 
 def part_line(job_type: str, done: int, total: int, *, on: bool = True) -> PartOfWork:
-    """One sub-task's line: its count, what a file of it is called and what it makes."""
     product = next(iter(products_of(job_type=job_type)), None)
     caption = counted_as(job_type)
     return PartOfWork(
@@ -101,7 +91,6 @@ def part_line(job_type: str, done: int, total: int, *, on: bool = True) -> PartO
 
 
 def parts_off(off: Sequence[str], work: Mapping[str, KindOfWork]) -> list[PartOfWork]:
-    """The lines of the sub-tasks switched off: drawn as off, counted in nothing."""
     lines: list[PartOfWork] = []
     for job_type in off:
         kind = work.get(job_type)
@@ -112,15 +101,12 @@ def parts_off(off: Sequence[str], work: Mapping[str, KindOfWork]) -> list[PartOf
 
 
 def paused_parts(pause: Pause, parts: list[PartOfWork]) -> list[PartOfWork]:
-    """The pass's lines with each paused sub-task said so."""
     return [
         one.model_copy(update={"paused": True}) if one.type in pause.types else one for one in parts
     ]
 
 
 def _waits_paused(steps: StepSummary, pause: Pause) -> bool:
-    """Whether a run's steps wait for a Resume: all that are left, or beside ones parked on what
-    this device lacks, where every task is paused."""
     if steps.state is JobState.BLOCKED:
         return pause.everything and steps.by_state.get(JobState.QUEUED.value, 0) > 0
     return steps.state is JobState.QUEUED
@@ -129,13 +115,10 @@ def _waits_paused(steps: StepSummary, pause: Pause) -> bool:
 async def held_views(
     views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | None
 ) -> list[JobView]:
-    """A waiting row of paused work says Paused: it is not in the line while the pause holds. One
-    still running says it is finishing."""
     if pool is None or not (pool.holding.held_all or pool.holding.held or pool.holding.products):
         return views
     pause = pool.holding.pause
     named = {job.id: (job.payload or {}).get("products") for job in jobs}
-    # What a task naming no product would make, asked once a kind.
     unnamed: dict[str, tuple[str, ...]] = {}
     shown: list[JobView] = []
     for one in views:
@@ -155,7 +138,6 @@ async def held_views(
         elif held and one.steps is None and one.state is JobState.RUNNING:
             one = one.model_copy(update={"note": FINISHING, "pausing": True})
         elif held and one.steps is not None and one.steps.state is JobState.RUNNING:
-            # A pause of one kind says nothing of the steps of others: they may go on.
             steps_go_on = one.steps.by_state.get(JobState.RUNNING.value, 0) > 0
             one = one.model_copy(update={"pausing": pause.everything or not steps_go_on})
         shown.append(one)
@@ -165,7 +147,6 @@ async def held_views(
 async def failures_of(
     queue: JobQueue, tops: Sequence[Job], counts: Mapping[str, StepCounts]
 ) -> dict[str, FamilyFailure]:
-    """The newest failure of each top that failed or holds a failed step."""
     failed = [
         job.id
         for job in tops
@@ -202,9 +183,6 @@ class Held(Wire):
 
 
 def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
-    """The job types and products a press names, or None for the whole queue; a 404 for a name
-    nobody runs. A pass's products reach its work run as another pass's per-file steps; an import
-    names none, so the tasks of a run of Generate, which name theirs, stay as they are."""
     if which.importing:
         reading = {t for t, f in registered_families().items() if CHECKS.get(t, f) is Family.SCAN}
         return sorted(reading.union(STEPS_IN)), []
@@ -221,8 +199,6 @@ def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
 
 
 async def _named(which: WhichWork, queue: JobQueue) -> tuple[list[str], list[str]] | None:
-    """`types_of`, and for a run the types that make what its products name: Fingerprint pressed
-    alone runs as Generate's tasks, and is not Generate to pause."""
     if which.run is None:
         return types_of(which)
     job = await queue.get(which.run)
@@ -268,7 +244,6 @@ async def resume_work(
     the whole queue is paused goes on alone: every other type is held on its own from then."""
     named = await _named(which, queue)
     if named is not None and pool.holding.held_all:
-        # Held before the whole is let go, so nothing else starts between the two.
         pool.holding.hold(set(registered_handlers()) - watched_job_types(), PRODUCT_TYPES)
         pool.holding.release()
     pool.holding.release(*(named or (None,)))

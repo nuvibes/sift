@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library folder removed: its files are taken from everybody in pages before the delete, which
-then decides nothing for them, and what is left is what the delete alone leaves."""
 
 from __future__ import annotations
 
@@ -37,7 +35,6 @@ _COPY = (
     " first_seen_at, last_seen_at) SELECT ?, ?, root_id, id, rel_path || ?, ?, 0, 0"
     " FROM folders WHERE id = ?"
 )
-#: The folder inside the removed library folder's one folder.
 _INNER = "0" * 26
 _FOLDER = (
     "INSERT INTO folders (id, root_id, parent_id, rel_path, name) SELECT ?, root_id, id,"
@@ -61,16 +58,12 @@ _KEPT = (
 
 
 class Coast(NamedTuple):
-    """A library folder with files nowhere else, one with a copy in another library folder, and one
-    in it twice; one User hides a folder of it and another a file."""
-
     db: Database
     store: LibraryStore
     root: str
     admin: str
     other: str
     guest: str
-    #: A file nowhere else, the one with a copy elsewhere, and the one there twice.
     alone: str
     elsewhere: str
     twice: str
@@ -108,7 +101,6 @@ async def _coast(where: Path, built_library: Built) -> Coast:
             "SELECT root_id AS id FROM asset_locations GROUP BY 1 ORDER BY COUNT(*) DESC, 1 LIMIT 2"
         )
     ]
-    # The files of a small made-up library folder are all in one folder: a third go to one inside it.
     [top, far] = [
         str(row["id"])
         for row in await database.fetch_all(
@@ -149,7 +141,6 @@ async def _coast(where: Path, built_library: Built) -> Coast:
 async def coast(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Coast]:
-    # Small pages of one size, so a removal of this few files is many of them.
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     monkeypatch.setattr(visibility_withdrawing, "FIRST_PAIRS", 400)
     monkeypatch.setattr(PagePacer, "held", lambda _self, _ms: None)
@@ -161,7 +152,6 @@ async def coast(
 def _after_each_write(
     monkeypatch: pytest.MonkeyPatch, database: Database, then: Callable[[int], Awaitable[None]]
 ) -> list[int]:
-    """`then` called behind each write but its own, with how many were made."""
     real, made = database.write, [0]
     inside = False
 
@@ -182,8 +172,6 @@ def _after_each_write(
 async def test_a_removal_in_pages_leaves_what_the_delete_alone_leaves(
     coast: Coast, tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Everybody's rows, whose Hidden each file was in, what holds it now, and every count; and no
-    write on the way shows anybody a file they were not shown before."""
     beside = await _coast(tmp_path / "beside", built_library)
     await beside.held_kept()
     await beside.db.execute("DELETE FROM library_roots WHERE id = ?", (beside.root,))
@@ -196,14 +184,12 @@ async def test_a_removal_in_pages_leaves_what_the_delete_alone_leaves(
     writes = _after_each_write(monkeypatch, coast.db, nothing_more)
     await coast.removed()
     assert writes[0] > 5
-    # The two hands name their Users apart: the second is made by each.
     kept, expected = await coast.left(), await beside.left()
     for ours, theirs in zip(kept, expected, strict=True):
         named = {tuple(coast.other if v == beside.other else v for v in row) for row in theirs}
         assert ours == named
     assert any(row[0] == coast.other and row[1] == "asset" for row in kept[1])
     assert any(row[0] == coast.admin and row[1] == "asset" for row in kept[1])
-    # The copy elsewhere is still there, in the Hidden of the one who hid the file.
     assert {(coast.other, coast.elsewhere, 1), (coast.admin, coast.elsewhere, 0)} <= kept[0]
     assert not {row for row in kept[0] if row[1] in (coast.alone, coast.twice)}
     await beside.db.close()
@@ -214,8 +200,6 @@ async def test_a_removal_in_pages_leaves_what_the_delete_alone_leaves(
 async def test_a_file_there_twice_is_kept_as_hidden_for_whoever_hid_it_and_nobody_else(
     coast: Coast, hidden: str | None, paged: bool
 ) -> None:
-    """Its first place gone, the other is in a library folder no longer there. That holds it back
-    from nobody: a mark for a User who never hid it would keep its lines from them."""
     if hidden == "file":
         await coast.db.execute(_HIDE_FILE, (coast.twice, coast.other))
     elif hidden is not None:
@@ -240,8 +224,6 @@ async def test_a_file_there_twice_is_kept_as_hidden_for_whoever_hid_it_and_nobod
 async def test_a_file_somebody_changes_between_two_pages_is_gone_all_the_same(
     coast: Coast, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A press on a file already taken decides it again, while its place is there: what comes back
-    is what its reader had, and the delete takes it."""
     before = await coast.rows(_SHOWN)
     back: list[bool] = []
 
@@ -272,8 +254,6 @@ async def test_a_removal_stopped_part_way_gives_every_file_back(coast: Coast) ->
 
 
 async def test_a_copy_nobody_has_the_file_of_costs_no_decision(coast: Coast) -> None:
-    """The whole write, once everybody's rows are taken: under half of what it costs with them,
-    its files decided once at its end."""
 
     await coast.held_kept()
 

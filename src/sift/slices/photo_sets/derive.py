@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rules that make a photo set without anybody asking: an archive, a post, a Stash gallery."""
 
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ async def set_from_stash_library(
     content: ContentStore,
     service: PhotoSetService,
 ) -> str | None:
-    """A gallery a Stash library kept, as a set of its pictures that are here: the id, or None."""
     made = await _one_set(
         asset_ids,
         name=name,
@@ -43,7 +41,6 @@ async def set_from_post(
     content: ContentStore,
     service: PhotoSetService,
 ) -> PhotoSet | None:
-    """One post's pictures as a set: the row, so a receipt names what was really made, or None."""
     return await _one_set(
         asset_ids,
         name=name,
@@ -65,14 +62,12 @@ async def _one_set(
     service: PhotoSetService,
     why: str,
 ) -> PhotoSet | None:
-    """The body the sequence rules share: guard, create, fill, cover; the guards are the rule."""
     if len(asset_ids) < MIN_PICTURES:
         return None
     stills = await content.stills_among(asset_ids)
     if len(stills) != len(asset_ids):
         return None
     photo_set = await service.create(name=name, origin=origin, origin_url=url)
-    # Sift worked this grouping out, so the record says Sift and which rule, by the origin word.
     await service.add(photo_set.id, stills, actor=Actor.sift(origin))
     await service.set_cover(photo_set.id, stills[0], actor=Actor.sift(origin))
     log.info(why, photo_set=photo_set.id, pictures=len(stills))
@@ -88,8 +83,6 @@ async def set_from_archive(
     content: ContentStore,
     service: PhotoSetService,
 ) -> str | None:
-    """One archive's pictures as a set, keyed on library and path: the id, or None, as for one
-    whose set somebody took away."""
     if len(asset_ids) < MIN_PICTURES:
         return None
     if await is_kept_out(service.database, content, root_id, rel_path):

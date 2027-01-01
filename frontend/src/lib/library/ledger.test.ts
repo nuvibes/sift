@@ -1,4 +1,3 @@
-/* THE RECORD'S TWO FILTERS, read back. */
 import { describe, expect, it } from 'vitest';
 
 import * as ledger from './ledger';

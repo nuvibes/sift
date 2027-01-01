@@ -1,6 +1,4 @@
 <script lang="ts" module>
-	/* No design declaration: `check_design_entries.js` reads `lib/components/common/` alone. */
-
 	export interface Fact {
 		name: string;
 		value: string;
@@ -8,14 +6,8 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: this is a description list. The site's own <dl>, <dt> and <dd> already
-	   pair a name with its value for a screen reader, which is the whole of the semantics here:
-	   there is no state, no focus and nothing to operate. */
+	/* WHY NOT BITS-UI: this is a description list. */
 
-	/*
-	 * Machine facts read down: quiet names, loud tabular values aligned to the end. Beside its one
-	 * user.
-	 */
 	interface Props {
 		facts: Fact[];
 		label?: string;

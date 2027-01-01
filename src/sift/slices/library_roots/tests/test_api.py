@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The library's endpoints, driven against the real application.
-
-A root is the server's disk and is refused to a guest; a folder is somebody's library and is
-scoped, so one a guest may not see is missing rather than forbidden: a 403 would confirm it exists.
-"""
 
 from __future__ import annotations
 
@@ -50,7 +45,6 @@ pytestmark = [pytest.mark.integration]
 
 LIBRARY = "/api/library"
 ROOTS = "/api/library/roots"
-#: The Scan task's Run now: the whole-library pass.
 SCAN_NOW = "/api/tasks/scan/run"
 FOLDERS = "/api/library/folders"
 
@@ -72,7 +66,6 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 @pytest.fixture
 def idle_client(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """The application with no workers, so what is waiting in the queue stays waiting."""
 
     async def _no_workers(self: WorkerPool) -> None: ...
 
@@ -99,8 +92,6 @@ def library(tmp_path: Path) -> Path:
 
 
 def folders_named(client: TestClient, *names: str) -> dict[str, dict[str, object]]:
-    """Wait for a scan to have made folder rows for these, then hand them back by name. A folder
-    row exists once a scan has found a file inside it."""
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while time.monotonic() < deadline:
         found = {
@@ -118,11 +109,7 @@ def add_root(client: TestClient, path: Path) -> dict[str, object]:
     return dict(response.json())
 
 
-# --- adding a root ---------------------------------------------------------------------------
-
-
 def test_a_root_is_added_and_listed_without_its_path(client: TestClient, library: Path) -> None:
-    """A root's absolute path goes in and never comes back to the browser."""
     sign_in(client, "admin")
     created = add_root(client, library)
 
@@ -137,7 +124,6 @@ def test_a_root_is_added_and_listed_without_its_path(client: TestClient, library
 def test_an_overlapping_root_is_refused_in_words_a_person_can_act_on(
     client: TestClient, library: Path
 ) -> None:
-    """The overlap refusal, as somebody adding a folder actually meets it."""
     sign_in(client, "admin")
     add_root(client, library)
     inside = library / "clips"
@@ -164,7 +150,6 @@ def test_a_folder_that_is_not_there_is_refused_with_the_reason(
 
 
 def test_a_guest_cannot_see_or_add_a_root(client: TestClient, library: Path) -> None:
-    """A root describes the server's disk. It is not a guest's business that one exists."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -174,12 +159,7 @@ def test_a_guest_cannot_see_or_add_a_root(client: TestClient, library: Path) -> 
     assert client.post(ROOTS, json={"abs_path": str(library)}).status_code == 403
 
 
-# --- the vault ------------------------------------------------------------------------------
-# A whole library can be put in the vault, so losing the way back in costs the most.
-
-
 def test_a_library_cannot_be_hidden_without_a_pin(client: TestClient, library: Path) -> None:
-    """Without a PIN a vaulted library would be lost, not concealed."""
     user_id = sign_in(client, "admin")
 
     refused = client.post(ROOTS, json={"abs_path": str(library), "vault": True})
@@ -195,13 +175,11 @@ def test_a_library_cannot_be_hidden_without_a_pin(client: TestClient, library: P
 def test_an_existing_library_cannot_be_moved_into_the_vault_without_a_pin(
     client: TestClient, library: Path
 ) -> None:
-    """The vault flag rides on the ordinary edit, so the refusal is about the flag going on."""
     user_id = sign_in(client, "admin")
     root = add_root(client, library)
 
     refused = client.patch(f"{ROOTS}/{root['id']}", json={"vault": True})
     assert refused.status_code == 409
-    # An edit that says nothing about the vault is untouched by the rule.
     assert client.patch(f"{ROOTS}/{root['id']}", json={}).status_code == 200
 
     give_pin(client.app.state.database.path, user_id)  # type: ignore[attr-defined]
@@ -211,8 +189,6 @@ def test_an_existing_library_cannot_be_moved_into_the_vault_without_a_pin(
 def test_a_hidden_library_cannot_be_brought_back_until_the_vault_is_open(
     client: TestClient, library: Path
 ) -> None:
-    """A hidden library cannot be brought back until the vault is open: this screen lists vaulted
-    libraries, so no concealment stands in front of the write."""
     user_id = sign_in(client, "admin")
     db = client.app.state.database.path  # type: ignore[attr-defined]
     give_pin(db, user_id)
@@ -227,11 +203,7 @@ def test_a_hidden_library_cannot_be_brought_back_until_the_vault_is_open(
     assert client.patch(f"{ROOTS}/{root['id']}", json={"vault": False}).json()["vault"] is False
 
 
-# --- changing and removing -------------------------------------------------------------------
-
-
 def test_a_root_keeps_the_name_the_directory_has(client: TestClient, library: Path) -> None:
-    """There is no renaming: the name follows the directory, so there are never two names."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -242,7 +214,6 @@ def test_a_root_keeps_the_name_the_directory_has(client: TestClient, library: Pa
 
 
 def test_removing_a_root_deletes_no_files(client: TestClient, library: Path) -> None:
-    """Removing a root deletes no files."""
     sign_in(client, "admin")
     kept = library / "holiday.mp4"
     kept.write_bytes(b"the user's file")
@@ -255,7 +226,6 @@ def test_removing_a_root_deletes_no_files(client: TestClient, library: Path) -> 
 
 
 def test_a_root_a_folder_is_still_leaving_is_not_removed(client: TestClient, library: Path) -> None:
-    """Removing it mid-change would strand the files on their way: refused with why, and kept."""
     sign_in(client, "admin")
     root = add_root(client, library)
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -296,8 +266,6 @@ def test_a_rescan_queues_a_scan(client: TestClient, library: Path) -> None:
 def test_a_scan_only_rescan_says_so_in_the_payload_and_an_ordinary_one_does_not(
     client: TestClient, library: Path
 ) -> None:
-    """`scan_only` is left out of the payload when false, so an ordinary scan's identity (and the
-    dedupe that matches it) is unchanged; both shapes are read back off the row."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -323,7 +291,6 @@ def test_a_scan_only_rescan_says_so_in_the_payload_and_an_ordinary_one_does_not(
 def test_a_root_says_while_a_scan_of_it_waits_or_runs(
     idle_client: TestClient, library: Path
 ) -> None:
-    """Folders inside a root may still arrive while a scan of it is waiting or under way."""
     client = idle_client
     sign_in(client, "admin")
     root = client.post(ROOTS, json={"abs_path": str(library), "scan": False}).json()
@@ -335,8 +302,6 @@ def test_a_root_says_while_a_scan_of_it_waits_or_runs(
 
 
 def test_two_rescans_of_one_root_are_one_scan(idle_client: TestClient, library: Path) -> None:
-    """A double press is one scan: both answers carry the same job id. No worker runs, so the
-    first press is still waiting when the second arrives."""
     client = idle_client
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -383,8 +348,6 @@ def _counts(client: TestClient) -> list[tuple[str, int]]:
 
 
 def test_a_press_of_rescan_is_waited_on(client: TestClient, library: Path) -> None:
-    """A press of Scan (Run now or one folder's) is queued at the waited-on priority, since a cap
-    cannot help while a long pass holds every worker; priority is read at claiming."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -403,7 +366,6 @@ def test_a_press_of_rescan_is_waited_on(client: TestClient, library: Path) -> No
 def test_a_scan_the_machine_started_stays_at_the_ordinary_priority(
     client: TestClient, library: Path
 ) -> None:
-    """A scan the machine started, such as adding a folder, stays at the ordinary priority."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -417,8 +379,6 @@ def test_a_scan_the_machine_started_stays_at_the_ordinary_priority(
 def test_a_press_collapses_onto_a_machine_walk_and_takes_it_to_the_front(
     idle_client: TestClient, library: Path
 ) -> None:
-    """A press that collapses onto a waiting machine walk takes it to the front: a collapse keeps
-    the more urgent priority. No workers, so the walk is still waiting."""
     client = idle_client
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -433,7 +393,6 @@ def test_a_press_collapses_onto_a_machine_walk_and_takes_it_to_the_front(
 
 
 def _priorities(client: TestClient) -> dict[str, int]:
-    """Every walk on the queue and how urgent it is."""
     db = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(db) as connection:  # nosemgrep: sift-no-database-driver-outside-kernel
         return {
@@ -447,8 +406,6 @@ def _priorities(client: TestClient) -> dict[str, int]:
 def test_a_rescan_of_one_folder_is_not_collapsed_onto_a_rescan_of_the_root(
     client: TestClient, library: Path
 ) -> None:
-    """A scan of one folder is not collapsed onto a scan of its root: different payload, different
-    work."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -461,8 +418,6 @@ def test_a_rescan_of_one_folder_is_not_collapsed_onto_a_rescan_of_the_root(
 def test_a_press_of_scan_runs_whatever_the_scan_task_s_when_says(
     client: TestClient, library: Path
 ) -> None:
-    """A press runs whatever the Scan task's When says: the When decides only whether a walk starts
-    on its own."""
     sign_in(client, "admin")
     root = add_root(client, library)
     saved = client.put("/api/settings", json={"values": {"tasks.scan.when": "press"}})
@@ -480,7 +435,6 @@ def test_a_press_of_scan_runs_whatever_the_scan_task_s_when_says(
 
 
 def _scans_queued(client: TestClient) -> int:
-    """How many walks are on the queue, of either shape."""
     db = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(db) as connection:  # nosemgrep: sift-no-database-driver-outside-kernel
         (queued,) = connection.execute(
@@ -490,8 +444,6 @@ def _scans_queued(client: TestClient) -> int:
 
 
 def test_the_scan_task_s_when_is_drawn_on_the_importing_screen(client: TestClient) -> None:
-    """Scan's When is drawn on Importing, on by default; Settings draws no second control
-    for it, nor for duplicates or suggestions."""
     sign_in(client, "admin")
 
     tasks = {one["id"]: one for one in client.get("/api/tasks").json()["tasks"]}
@@ -507,14 +459,11 @@ def test_the_scan_task_s_when_is_drawn_on_the_importing_screen(client: TestClien
 
 
 def test_a_rescan_of_a_root_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """A rescan of a missing root is a 404, not a job that fails unseen."""
     sign_in(client, "admin")
     assert client.post(f"{ROOTS}/01HX0000000000000000000009/rescan").status_code == 404
 
 
 def test_scanning_everything_is_ONE_request(client: TestClient, library: Path) -> None:
-    """Scanning every folder is one request, read from the library now rather than from what the
-    screen last listed."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -522,12 +471,10 @@ def test_scanning_everything_is_ONE_request(client: TestClient, library: Path) -
 
     assert response.status_code == 200, response.text
     assert len(response.json()["job_ids"]) == 1
-    # The Scan task's Run now is the one door: `/library/rescan` is not an address.
     assert client.post(f"{LIBRARY}/rescan").status_code == 405
 
 
 def test_scanning_everything_is_admin_only(client: TestClient) -> None:
-    """A guest may not start work."""
     sign_in(client, "guest")
     assert client.post(SCAN_NOW, json={"at": "now"}).status_code == 403
 
@@ -535,12 +482,8 @@ def test_scanning_everything_is_admin_only(client: TestClient) -> None:
 def test_an_empty_library_is_a_pass_that_finds_nothing_and_not_a_refusal(
     client: TestClient,
 ) -> None:
-    """ "Every folder" in an empty library is a pass that finds nothing, not a 404."""
     sign_in(client, "admin")
     assert client.post(SCAN_NOW, json={"at": "now"}).status_code == 200
-
-
-# --- the folder tree -------------------------------------------------------------------------
 
 
 def test_a_new_root_comes_with_a_folder_to_browse(client: TestClient, library: Path) -> None:
@@ -554,7 +497,6 @@ def test_a_new_root_comes_with_a_folder_to_browse(client: TestClient, library: P
 
 
 def test_a_guest_with_no_grants_sees_an_empty_tree(client: TestClient, library: Path) -> None:
-    """Empty, not forbidden. There is nothing here to tell them about."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -568,7 +510,6 @@ def test_a_guest_with_no_grants_sees_an_empty_tree(client: TestClient, library: 
 def test_a_folder_a_guest_may_not_see_is_missing_rather_than_forbidden(
     client: TestClient, library: Path
 ) -> None:
-    """A 403 would confirm the folder exists."""
     sign_in(client, "admin")
     add_root(client, library)
     hidden = client.get(FOLDERS).json()["folders"][0]["id"]
@@ -583,7 +524,6 @@ def test_a_folder_a_guest_may_not_see_is_missing_rather_than_forbidden(
 def test_a_folder_that_never_existed_answers_exactly_the_same(
     client: TestClient, library: Path
 ) -> None:
-    """Made-up and forbidden are indistinguishable from outside."""
     sign_in(client, "admin")
     add_root(client, library)
     hidden = client.get(FOLDERS).json()["folders"][0]["id"]
@@ -599,8 +539,6 @@ def test_a_folder_that_never_existed_answers_exactly_the_same(
 def test_a_folder_says_how_many_of_its_files_the_viewer_may_see(
     client: TestClient, library: Path
 ) -> None:
-    """A guest is told their own count and nothing of the folder's room on the disk; the
-    subfolder they are not shown is out of the count, and is a 404 itself."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
     guest = sign_in(client, "guest")
@@ -632,11 +570,7 @@ def test_a_folder_says_how_many_of_its_files_the_viewer_may_see(
     assert client.get(f"{FOLDERS}/{more}").status_code == 404
 
 
-# --- the folder tree, filtered and moved -----------------------------------------------------
-
-
 def test_the_tree_can_be_asked_for_one_folder_s_children(client: TestClient, library: Path) -> None:
-    """One folder's children, as the browser asks when a row is opened."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -650,14 +584,7 @@ def test_the_tree_can_be_asked_for_one_folder_s_children(client: TestClient, lib
     assert all(folder["parent_id"] == top["id"] for folder in children.json()["folders"])
 
 
-# --- what a folder IS ---------------------------------------------------------------------------
-# A folder's properties are facts about the server's disk and physical counts, so the route is
-# admin-only.
-
-
 def _properties_holding(client: TestClient, folder_id: str, *, files: int) -> dict[str, Any]:
-    """A folder's properties, once the scan has taken in every file under it, which can lag behind
-    the row appearing."""
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         said = client.get(f"{FOLDERS}/{folder_id}/properties")
@@ -671,9 +598,7 @@ def _properties_holding(client: TestClient, folder_id: str, *, files: int) -> di
 def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
     client: TestClient, library: Path
 ) -> None:
-    """A folder's count and size are over its whole subtree, as a file manager's "Contains" is."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
-    # Two pictures, so two files rather than two copies of one.
     draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -689,7 +614,6 @@ def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
         f"{FOLDERS}/{folders['clips']['id']}/properties", params={"copies": True}
     ).json()
     assert asked["copies_on_disk"] == 2
-    # A floor: what ffmpeg produces is not this test's business.
     assert facts["size_bytes"] > 0
     assert facts["created_at"] is not None
 
@@ -697,8 +621,6 @@ def test_a_folder_s_properties_are_its_path_its_size_and_what_is_under_it(
 def test_a_library_folder_does_not_count_itself_among_its_folders(
     client: TestClient, library: Path
 ) -> None:
-    """A library root does not count itself among its folders. Its path prefix is empty, so every
-    folder row matches it, its own included."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
@@ -716,7 +638,6 @@ def test_a_library_folder_does_not_count_itself_among_its_folders(
 def _facts_holding(
     client: TestClient, parent_id: str, folder_id: str, *, files: int
 ) -> dict[str, Any]:
-    """One folder's row from the facts route, once its subtree count has settled."""
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         said = client.get(f"{FOLDERS}/facts", params={"parent": parent_id})
@@ -732,7 +653,6 @@ def _facts_holding(
 def test_the_facts_an_order_needs_come_back_for_a_whole_screenful(
     client: TestClient, library: Path
 ) -> None:
-    """One request gives the size and time facts for a screenful of folders, over each subtree."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
@@ -759,8 +679,6 @@ def test_the_facts_an_order_needs_come_back_for_a_whole_screenful(
 def test_the_facts_route_is_not_shadowed_by_the_folder_it_sits_beside(
     client: TestClient, library: Path
 ) -> None:
-    """`/folders/facts` is declared before `/folders/{folder_id}`, or the router answers it as a
-    folder named "facts"."""
     sign_in(client, "admin")
 
     assert client.get(f"{FOLDERS}/facts").status_code == 200
@@ -769,7 +687,6 @@ def test_the_facts_route_is_not_shadowed_by_the_folder_it_sits_beside(
 def test_a_guest_is_not_told_what_is_in_the_folders_either(
     client: TestClient, library: Path
 ) -> None:
-    """A guest is not told the folder facts: they count what a folder physically holds."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -779,7 +696,6 @@ def test_a_guest_is_not_told_what_is_in_the_folders_either(
 
 
 def test_a_guest_is_not_told_how_big_a_folder_is(client: TestClient, library: Path) -> None:
-    """A guest is refused the properties outright: size and location describe the server's disk."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -794,7 +710,6 @@ def test_a_guest_is_not_told_how_big_a_folder_is(client: TestClient, library: Pa
 def test_properties_for_a_folder_whose_row_will_not_resolve_on_the_disk_is_a_404(
     client: TestClient, library: Path
 ) -> None:
-    """A row whose path escapes its library is refused by the confinement every write uses."""
     sign_in(client, "admin")
     root = add_root(client, library)
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -816,7 +731,6 @@ def test_properties_for_a_folder_whose_row_will_not_resolve_on_the_disk_is_a_404
 def test_a_folder_whose_library_row_has_gone_is_a_404_rather_than_an_error(
     client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder whose library row has gone answers 404, as a torn-down library passes through."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -835,7 +749,6 @@ async def _says_nothing(*args: object, **kwargs: object) -> None:
 def test_a_folder_the_repository_will_not_describe_is_left_out_of_the_facts(
     client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder the repository will not describe is left out of the facts rather than raising."""
     draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -850,19 +763,14 @@ def test_a_folder_the_repository_will_not_describe_is_left_out_of_the_facts(
 
 
 def test_a_directory_that_will_not_say_when_it_was_made_says_nothing(tmp_path: Path) -> None:
-    """None where the filesystem will not answer, never an invented date."""
     assert _created_at(tmp_path / "never-made") is None
     assert _created_at(tmp_path) is not None
 
 
 def test_properties_for_a_folder_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """A 404, the same answer as a folder somebody may not see."""
     sign_in(client, "admin")
 
     assert client.get(f"{FOLDERS}/01HX0000000000000000000009/properties").status_code == 404
-
-
-# --- changing a root -------------------------------------------------------------------------
 
 
 def test_changing_a_root_that_is_not_there_is_a_404(client: TestClient) -> None:
@@ -874,7 +782,6 @@ def test_changing_a_root_that_is_not_there_is_a_404(client: TestClient) -> None:
 
 
 def test_a_root_cannot_be_renamed_at_all(client: TestClient, library: Path) -> None:
-    """A name sent to the patch route is ignored."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -884,16 +791,7 @@ def test_a_root_cannot_be_renamed_at_all(client: TestClient, library: Path) -> N
     assert response.json()["name"] == library.name
 
 
-# --- a root Sift may change the files in ---------------------------------------------------------
-# There is no per-root `managed` flag: adding a folder is the permission, and whether the disk
-# allows a write is asked per folder at the moment of the write (`check_folder_may_change`).
-
-
-# --- the parts that are reached without a whole application ------------------------------------
-
-
 async def test_telling_the_watcher_nothing_when_there_is_no_watcher() -> None:
-    """Without an application there is no watcher, and the rewatch asks rather than assumes."""
     from types import SimpleNamespace
 
     from sift.slices.library_roots.router import _rewatch
@@ -902,19 +800,15 @@ async def test_telling_the_watcher_nothing_when_there_is_no_watcher() -> None:
 
 
 def test_adding_a_root_reads_it_straight_away(client: TestClient, library: Path) -> None:
-    """Adding a folder reads it straight away; watching reports only later changes."""
     sign_in(client, "admin")
     add_root(client, library)
 
-    # A job does not name its path, so the claim is on the count of scans. The parameter is
-    # `type`: an unknown parameter is discarded, which would count every job.
     queued = client.get("/api/jobs", params={"type": "scan"}).json()
     assert queued["total"] == 1, "adding a folder queued no scan of it"
     assert queued["jobs"][0]["type"] == "scan"
 
 
 def test_a_folder_can_be_added_without_reading_it_yet(client: TestClient, library: Path) -> None:
-    """`scan: false` adds the folder without reading it yet; the row is still there."""
     sign_in(client, "admin")
 
     response = client.post(ROOTS, json={"abs_path": str(library), "scan": False})
@@ -926,7 +820,6 @@ def test_a_folder_can_be_added_without_reading_it_yet(client: TestClient, librar
 
 
 def test_asking_what_was_skipped_in_a_folder_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """A 404 rather than an empty list, which would read as "nothing was refused here"."""
     sign_in(client, "admin")
 
     never = "01HX0000000000000000000099"
@@ -934,7 +827,6 @@ def test_asking_what_was_skipped_in_a_folder_that_is_not_there_is_a_404(client: 
 
 
 def test_what_a_folder_refused_is_listed_by_name(idle_client: TestClient, library: Path) -> None:
-    """What a folder refused is listed by name, as the scanner writes it."""
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
@@ -952,18 +844,12 @@ def test_what_a_folder_refused_is_listed_by_name(idle_client: TestClient, librar
         ],
     )
 
-    # The quarantine screen draws both piles for every root in one go.
     (mine,) = [one for one in client.get(QUARANTINE).json()["left_alone"] if one["root_id"] == root]
     listed = mine["rejections"]
 
     assert [one["rel_path"] for one in listed] == ["clips/broken.mp4"]
     assert listed[0]["reason"] == "not_decodable"
     assert listed[0]["detected"] == "text"
-
-
-# --- the sharing mark on a folder row -----------------------------------------------------------
-# The added-folders list carries the sharing mark too: a share deeper in has no row here, so the
-# tree keeps it as well.
 
 
 def test_a_shared_folder_row_carries_the_mark_and_an_ordinary_one_does_not(
@@ -990,7 +876,6 @@ def test_a_shared_folder_row_carries_the_mark_and_an_ordinary_one_does_not(
 
     marked = next(row for row in client.get(ROOTS).json()["roots"] if row["id"] == root["id"])
     assert marked["shared"] is True
-    # Decided on the folder itself: the filled mark.
     assert marked["shared_here"] is True
     assert marked["restricted"] is False
 
@@ -998,7 +883,6 @@ def test_a_shared_folder_row_carries_the_mark_and_an_ordinary_one_does_not(
 def test_a_root_with_no_folder_row_yet_simply_has_no_mark(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A root not yet walked has no folder row, so it has no mark rather than a guess."""
     empty = tmp_path / "nothing-in-here"
     empty.mkdir()
     sign_in(client, "admin")
@@ -1015,7 +899,6 @@ def test_a_root_with_no_folder_row_yet_simply_has_no_mark(
 def test_the_root_row_and_the_tree_row_give_the_same_answer(
     client: TestClient, library: Path
 ) -> None:
-    """The root row and the tree row read the mark once: a share on the root shows on both."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     root = add_root(client, library)
@@ -1041,7 +924,6 @@ def test_the_root_row_and_the_tree_row_give_the_same_answer(
 
 @POSIX_ONLY
 async def test_a_folder_whose_parent_cannot_be_searched_counts_as_not_there(tmp_path: Path) -> None:
-    """A permission error raising out of the check counts as not there: the guard fails closed."""
     shut = tmp_path / "shut"
     (shut / "share").mkdir(parents=True)
     shut.chmod(0o000)
@@ -1054,7 +936,6 @@ async def test_a_folder_whose_parent_cannot_be_searched_counts_as_not_there(tmp_
 async def test_a_check_that_raises_counts_as_not_there_on_every_operating_system(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A check that raises is a refusal on every operating system."""
     monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", _refuses)
 
     assert await _reachable(tmp_path) is False
@@ -1063,8 +944,6 @@ async def test_a_check_that_raises_counts_as_not_there_on_every_operating_system
 async def test_a_share_that_never_answers_is_given_up_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share that never answers is given up on at the real bound; the folder is there, so the
-    False comes from giving up."""
 
     answer = threading.Event()
     answered: list[str] = []
@@ -1074,7 +953,6 @@ async def test_a_share_that_never_answers_is_given_up_on(
         answered.append("here")
         return "here"
 
-    # The package exports a `router` object, so the module is reached by name.
     monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", slowly)
 
     try:
@@ -1085,14 +963,12 @@ async def test_a_share_that_never_answers_is_given_up_on(
 
 
 async def test_a_folder_on_this_computer_is_read_on_the_spot(tmp_path: Path) -> None:
-    """A local folder is asked through `presence` directly, with no thread or timeout."""
     assert presence(tmp_path) == "here"
     assert presence(tmp_path / "never") == "missing"
 
 
 @POSIX_ONLY
 async def test_a_local_folder_whose_parent_cannot_be_searched_is_silent(tmp_path: Path) -> None:
-    """A local stat refused is silent, not gone: the same fail-closed rule."""
     shut = tmp_path / "shut"
     (shut / "disk").mkdir(parents=True)
     shut.chmod(0o000)
@@ -1103,7 +979,6 @@ async def test_a_local_folder_whose_parent_cannot_be_searched_is_silent(tmp_path
 
 
 def test_a_folder_on_this_computer_is_asked_too(client: TestClient, library: Path) -> None:
-    """Every root's presence is asked, local ones too: a disk can be unplugged."""
     sign_in(client, "admin")
     local = add_root(client, library)
 
@@ -1114,7 +989,6 @@ def test_a_folder_on_this_computer_is_asked_too(client: TestClient, library: Pat
 
 
 def test_a_folder_that_has_gone_says_so(client: TestClient, library: Path, tmp_path: Path) -> None:
-    """The same row read with its folder there and then gone, so the field cannot always be True."""
     sign_in(client, "admin")
     add_root(client, library)
     assert client.get(ROOTS).json()["roots"][0]["reachable"] is True
@@ -1123,15 +997,12 @@ def test_a_folder_that_has_gone_says_so(client: TestClient, library: Path, tmp_p
 
     gone = client.get(ROOTS).json()["roots"][0]
     assert gone["reachable"] is False
-    # The disk answered and the folder is not on it.
     assert gone["presence"] == "missing"
 
 
 def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
     client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share goes through the waited check, so a slow stat answers silent without holding the
-    screen."""
     sign_in(client, "admin")
     root = add_root(client, library)
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -1145,7 +1016,6 @@ def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
         answered.append("here")
         return "here"
 
-    # The package exports a `router` object, so the module is reached by name.
     monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", slowly)
 
     try:
@@ -1154,14 +1024,12 @@ def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
     finally:
         answer.set()
     assert listed["reachable"] is False
-    # Kept waiting: silent, never missing.
     assert listed["presence"] == "silent"
 
 
 def test_folders_can_be_listed_before_their_shares_say_whether_sift_may_write(
     client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A chooser of where files go lists them first: a share's folders say null, none is asked."""
     sign_in(client, "admin")
     near = tmp_path / "near"
     near.mkdir()
@@ -1188,8 +1056,6 @@ def test_folders_can_be_listed_before_their_shares_say_whether_sift_may_write(
 def test_the_list_can_be_read_without_asking_a_share(
     client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The list comes first and the shares' answers after: a share is left unasked, not guessed at,
-    while a folder on this computer is still looked at."""
     sign_in(client, "admin")
     near = tmp_path / "near"
     near.mkdir()
@@ -1213,7 +1079,6 @@ def test_the_list_can_be_read_without_asking_a_share(
 
 
 def test_a_rescan_can_be_narrowed_to_one_folder(client: TestClient, library: Path) -> None:
-    """A rescan can be narrowed to one folder."""
     sign_in(client, "admin")
     root = add_root(client, library)
     top = client.get(FOLDERS).json()["folders"][0]
@@ -1225,7 +1090,6 @@ def test_a_rescan_can_be_narrowed_to_one_folder(client: TestClient, library: Pat
 
 
 def test_a_rescan_of_a_folder_that_is_not_there_is_a_404(client: TestClient, library: Path) -> None:
-    """A rescan of a missing folder is a 404 up front; the job checks again regardless."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -1237,7 +1101,6 @@ def test_a_rescan_of_a_folder_that_is_not_there_is_a_404(client: TestClient, lib
 
 
 def test_a_rescan_of_a_folder_in_another_root_is_a_404(client: TestClient, tmp_path: Path) -> None:
-    """A folder from another library is not one of this root's."""
     sign_in(client, "admin")
     first = tmp_path / "one"
     second = tmp_path / "two"
@@ -1256,15 +1119,10 @@ def test_a_rescan_of_a_folder_in_another_root_is_a_404(client: TestClient, tmp_p
     assert response.status_code == 404
 
 
-# --- the two piles of files Sift would not take ------------------------------------------------
-# Moved files and left-alone files are on one screen: they have opposite answers to "where is my
-# file".
-
 QUARANTINE = "/api/library/quarantine"
 
 
 def _quarantine_a_file(client: TestClient, name: str, **note: object) -> Path:
-    """Put a file in the quarantine directory with the note the ingress gate writes beside it."""
     import json
 
     from sift.kernel.ingress import NOTE_SUFFIX
@@ -1279,8 +1137,6 @@ def _quarantine_a_file(client: TestClient, name: str, **note: object) -> Path:
 
 
 def _refuse_a_file_in_place(client: TestClient, root_id: str, rel_path: str) -> None:
-    """The row a scan writes for a file it will not take. Callers run with no workers, since a scan
-    that misses the file forgets the refusal."""
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
         [
@@ -1299,7 +1155,6 @@ def _refuse_a_file_in_place(client: TestClient, root_id: str, rel_path: str) -> 
 def test_both_piles_are_shown_and_are_labelled_apart(
     idle_client: TestClient, library: Path
 ) -> None:
-    """Both piles are shown and labelled apart: only a moved file can be deleted from here."""
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
@@ -1333,14 +1188,12 @@ def test_both_piles_are_shown_and_are_labelled_apart(
 def test_a_folders_refusals_are_a_page_with_the_whole_count_beside_it(
     idle_client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder's refusals come a page at a time, with the whole count beside them."""
     import importlib
 
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
     _refuse_a_file_in_place(client, root, "clips/one.mp4")
-    # The helper's row has a fixed id, so the second refusal is written beside it.
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
         [
@@ -1367,7 +1220,6 @@ def test_a_folders_refusals_are_a_page_with_the_whole_count_beside_it(
 def test_a_folder_that_refused_nothing_is_not_listed_at_all(
     client: TestClient, library: Path
 ) -> None:
-    """A folder that refused nothing has no row."""
     sign_in(client, "admin")
     add_root(client, library)
 
@@ -1377,7 +1229,6 @@ def test_a_folder_that_refused_nothing_is_not_listed_at_all(
 def test_a_file_with_no_note_is_listed_and_says_the_reason_is_not_known(
     client: TestClient,
 ) -> None:
-    """A quarantined file with no note is listed, saying the reason is not known."""
     sign_in(client, "admin")
     directory = client.app.state.settings.quarantine_dir  # type: ignore[attr-defined]
     directory.mkdir(parents=True, exist_ok=True)
@@ -1389,7 +1240,6 @@ def test_a_file_with_no_note_is_listed_and_says_the_reason_is_not_known(
 
 
 def test_the_stored_retention_rule_is_what_the_screen_reports(client: TestClient) -> None:
-    """The screen reports the retention rule from the reader the job uses."""
     sign_in(client, "admin")
     set_app_setting(
         client.app.state.database.path,  # type: ignore[attr-defined]
@@ -1401,7 +1251,6 @@ def test_the_stored_retention_rule_is_what_the_screen_reports(client: TestClient
 
 
 def test_a_quarantined_file_is_deleted_with_its_note(client: TestClient) -> None:
-    """A quarantined file is deleted with its note."""
     sign_in(client, "admin")
     target = _quarantine_a_file(client, "abc-moved.bin", reason="not_decodable")
     from sift.kernel.ingress import NOTE_SUFFIX
@@ -1414,14 +1263,11 @@ def test_a_quarantined_file_is_deleted_with_its_note(client: TestClient) -> None
 
 
 def _decided(client: TestClient) -> list[dict[str, Any]]:
-    """Each receipt on the Decisions tab of History, newest first."""
     page: dict[str, Any] = client.get("/api/ledger", params={"decisions": "true"}).json()
     return [one["receipt"] for one in page["items"]]
 
 
 def test_deleting_a_quarantined_file_is_written_into_the_record(client: TestClient) -> None:
-    """Deleting a quarantined file is recorded as a decision that cannot be undone, written after
-    the unlink so it never claims a deletion that failed."""
     sign_in(client, "admin")
     _quarantine_a_file(client, "abc-moved.bin", reason="not_decodable")
 
@@ -1434,7 +1280,6 @@ def test_deleting_a_quarantined_file_is_written_into_the_record(client: TestClie
 
 
 def test_a_delete_that_found_nothing_writes_no_record(client: TestClient) -> None:
-    """A delete that found nothing writes no record."""
     sign_in(client, "admin")
 
     assert client.delete(f"{QUARANTINE}/never-existed.bin").status_code == 404
@@ -1451,7 +1296,6 @@ def test_deleting_a_quarantined_file_that_is_not_there_is_a_404(client: TestClie
 def test_a_name_reaching_out_of_the_quarantine_directory_deletes_nothing(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A name carrying a separator deletes nothing outside the quarantine directory."""
     sign_in(client, "admin")
     outside = tmp_path / "not-yours.bin"
     outside.write_bytes(b"somebody else's file")
@@ -1462,7 +1306,6 @@ def test_a_name_reaching_out_of_the_quarantine_directory_deletes_nothing(
 
 
 def test_a_guest_is_shown_neither_pile(client: TestClient) -> None:
-    """A guest is shown neither pile: both name files on the server's disk."""
     sign_in(client, "guest")
 
     assert client.get(QUARANTINE).status_code == 403
@@ -1472,7 +1315,6 @@ def test_a_guest_is_shown_neither_pile(client: TestClient) -> None:
 def test_forgetting_a_refusal_lets_the_next_scan_look_at_the_file_again(
     idle_client: TestClient, library: Path
 ) -> None:
-    """Forgetting a refusal puts the file back in front of the gate, not past it."""
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
@@ -1491,7 +1333,6 @@ def test_forgetting_a_refusal_lets_the_next_scan_look_at_the_file_again(
 def test_forgetting_a_refusal_is_written_into_the_record(
     idle_client: TestClient, library: Path
 ) -> None:
-    """Forgetting a refusal is recorded: which file, which folder, what happens next."""
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
@@ -1510,8 +1351,6 @@ def test_forgetting_a_refusal_is_written_into_the_record(
 def test_a_decision_about_a_file_that_was_never_imported_names_nothing(
     idle_client: TestClient, library: Path
 ) -> None:
-    """A decision about a never-imported file names no subject. The root id is not a folder id, so
-    it is not written as one."""
     client = idle_client
     sign_in(client, "admin")
     root = str(add_root(client, library)["id"])
@@ -1523,7 +1362,6 @@ def test_a_decision_about_a_file_that_was_never_imported_names_nothing(
 
     db = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(db) as connection:  # nosemgrep: sift-no-database-driver-outside-kernel
-        # The allow's own decision; a task run names its run instead.
         linked = connection.execute(
             "SELECT s.decision_id FROM workbench_decision_subjects s"
             " JOIN workbench_decisions d ON d.id = s.decision_id WHERE d.queue = 'skipped'"
@@ -1533,7 +1371,6 @@ def test_a_decision_about_a_file_that_was_never_imported_names_nothing(
 
 
 def test_forgetting_a_refusal_in_a_folder_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """A 204 would read as forgotten for a folder that does not exist."""
     sign_in(client, "admin")
 
     never = "01HX0000000000000000000099"
@@ -1558,10 +1395,6 @@ def test_a_guest_cannot_forget_a_refusal(idle_client: TestClient, library: Path)
     assert response.status_code == 403
 
 
-# --- when the machine refuses --------------------------------------------------------------------
-# The call is made to fail, since Windows ignores the `chmod` bits; each guard fails closed.
-
-
 def _refuses(*_args: object, **_kwargs: object) -> object:
     raise PermissionError(13, "Permission denied")
 
@@ -1569,7 +1402,6 @@ def _refuses(*_args: object, **_kwargs: object) -> object:
 async def test_a_folder_the_machine_will_not_answer_about_counts_as_not_there(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refused stat counts as not there: the guard fails closed."""
     monkeypatch.setattr(os, "stat", _refuses)
 
     assert await _reachable(tmp_path) is False
@@ -1578,25 +1410,18 @@ async def test_a_folder_the_machine_will_not_answer_about_counts_as_not_there(
 async def test_a_local_folder_the_machine_will_not_answer_about_is_silent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refused local stat is silent, not absent."""
     monkeypatch.setattr(os, "stat", _refuses)
 
     assert presence(tmp_path) == "silent"
 
 
-# --- arranging folders from inside Sift -------------------------------------------------------
-# Each refusal is a 400 with the kernel's sentence, or a 404.
-
-
 def add_managed_root(client: TestClient, path: Path) -> dict[str, object]:
-    """A library, which is all arranging needs."""
     response = client.post(ROOTS, json={"abs_path": str(path)})
     assert response.status_code == 201, response.text
     return dict(response.json())
 
 
 def top_folder_of(client: TestClient, root_id: str) -> str:
-    """The folder row standing for a library, which is where a first folder goes."""
     folders = client.get(FOLDERS, params={"root": root_id}).json()["folders"]
     assert folders, "a library has a folder row standing for itself from the moment it is added"
     return str(folders[0]["id"])
@@ -1605,7 +1430,6 @@ def top_folder_of(client: TestClient, root_id: str) -> str:
 def test_an_admin_makes_a_folder_and_it_is_on_the_disk(
     idle_client: TestClient, library: Path
 ) -> None:
-    """A folder made is on the disk and in the tree at the same time."""
     sign_in(idle_client, "admin")
     root = add_managed_root(idle_client, library)
 
@@ -1621,8 +1445,6 @@ def test_an_admin_makes_a_folder_and_it_is_on_the_disk(
 def test_a_folder_on_the_disk_no_scan_recorded_is_placed_rather_than_refused(
     idle_client: TestClient, library: Path
 ) -> None:
-    """An empty folder no scan recorded is placed rather than refused; placed twice it is the same
-    folder, and a name nothing holds is made."""
     sign_in(idle_client, "admin")
     root = add_managed_root(idle_client, library)
     (library / "Inbox").mkdir()
@@ -1663,8 +1485,6 @@ def test_placing_a_folder_where_a_file_has_the_name_is_refused_in_words(
 def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
     idle_client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Making a folder where the disk will not let Sift write is refused in words. The disk is made
-    to say no, since `chmod` is ignored on Windows."""
     sign_in(idle_client, "admin")
     root = add_root(idle_client, library)
 
@@ -1688,7 +1508,6 @@ def test_making_a_folder_in_a_library_sift_may_only_read_is_refused_in_words(
 def test_a_folder_is_renamed_on_the_disk_and_keeps_its_id(
     idle_client: TestClient, library: Path
 ) -> None:
-    """A renamed folder keeps its id, which shares and rules are written on."""
     sign_in(idle_client, "admin")
     root = add_managed_root(idle_client, library)
     made = idle_client.post(
@@ -1707,7 +1526,6 @@ def test_a_folder_is_renamed_on_the_disk_and_keeps_its_id(
 def test_renaming_a_folder_to_something_that_is_not_a_name_is_refused_in_words(
     idle_client: TestClient, library: Path
 ) -> None:
-    """A name that is not a filename is refused with the kernel's sentence, not a 500."""
     sign_in(idle_client, "admin")
     root = add_managed_root(idle_client, library)
     made = idle_client.post(
@@ -1723,7 +1541,6 @@ def test_renaming_a_folder_to_something_that_is_not_a_name_is_refused_in_words(
 def test_a_library_is_told_where_it_moved_to(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """Saying a library moved changes one stored path; nothing under it is re-read."""
     sign_in(client, "admin")
     root = add_root(client, library)
     moved = tmp_path / "moved"
@@ -1739,7 +1556,6 @@ def test_a_library_is_told_where_it_moved_to(
 def test_telling_sift_a_library_that_is_not_there_has_moved_is_a_404(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A real folder with an id no library has is a 404."""
     sign_in(client, "admin")
     somewhere = tmp_path / "somewhere"
     somewhere.mkdir()
@@ -1754,7 +1570,6 @@ def test_telling_sift_a_library_that_is_not_there_has_moved_is_a_404(
 def test_telling_sift_a_library_moved_somewhere_that_is_not_there_is_refused_in_words(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """A move is refused in words by the same checks adding a library makes."""
     sign_in(client, "admin")
     root = add_root(client, library)
 
@@ -1767,7 +1582,6 @@ def test_telling_sift_a_library_moved_somewhere_that_is_not_there_is_refused_in_
 
 @pytest.fixture
 def statements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every statement a request runs from here on, by name: what runs beside one is not its own."""
     seen: list[str] = []
     real = db_module._judged
 
@@ -1785,7 +1599,6 @@ def statements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_the_quarantine_reads_every_folder_in_the_same_number_of_statements(
     idle_client: TestClient, tmp_path: Path, statements: list[str]
 ) -> None:
-    """Three times the folders, each refusing files, and not one statement more."""
     client = idle_client
     sign_in(client, "admin")
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -1824,13 +1637,9 @@ def test_the_quarantine_reads_every_folder_in_the_same_number_of_statements(
     assert read_after(4) == few
 
 
-# --- Change location ------------------------------------------------------------------------------
-
-
 def test_library_folders_change_location_together_after_a_check(
     idle_client: TestClient, tmp_path: Path
 ) -> None:
-    """Plan, check, change: every folder under the old start, one transaction, nothing copied."""
     client = idle_client
     sign_in(client, "admin")
     old, new = tmp_path / "old", tmp_path / "new"
@@ -1871,8 +1680,6 @@ def test_library_folders_change_location_together_after_a_check(
 def test_a_change_of_location_for_one_folder_leaves_its_sibling_where_it_is(
     idle_client: TestClient, tmp_path: Path
 ) -> None:
-    """Both folders sit under the old start; a check asked about one checks that one, and of a
-    check about both only the one asked for moves."""
     client = idle_client
     sign_in(client, "admin")
     old, new = tmp_path / "old", tmp_path / "new"
@@ -1917,8 +1724,6 @@ def _checked_change(client: TestClient, old: Path, new: Path, root_ids: list[str
 def test_a_change_of_location_names_what_did_not_follow(
     idle_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A storage measured first, a new place Sift can't write in, and a backup folder left in the
-    old place are each said; a folder the picker can't be given is still moved."""
     from sift.kernel import wiring
     from sift.kernel.content import LibraryError, LibraryStore
     from sift.slices.library_roots import relocation_routes

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Where the three Recognition features stand, as a search finds them on Identify's page. */
 import type { Searchable } from './search';
 
 export const SEARCHABLE: Searchable[] = [

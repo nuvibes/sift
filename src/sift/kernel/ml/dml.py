@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The AMD runtime: a DirectML build of the model runtime, fetched on request and kept apart.
-
-It is a whole second build of the runtime, at its own version, so it is never installed over the
-one Sift carries. It is unpacked into a folder of its own beside the models and put first on the
-import path only in a model process running for an AMD card (`session.load_runtime`); the server
-never imports the runtime, and every other model process imports the build it always did. One
-process imports one build: the first one in is the one it keeps.
-
-DirectML is the AMD path with a Python package; its publisher keeps it for existing users. Each
-session on it runs one input at a time, with no memory pattern (`runtime.Runner._open`), and the
-model process answers one ask at a time, which is what DirectML asks of a caller.
-"""
 
 from __future__ import annotations
 
@@ -25,11 +13,8 @@ from sift.kernel.ml import accel
 from sift.kernel.ml.accel import Wheel
 from sift.kernel.ml.child import forget_devices
 
-#: The runtime build, the interpreter, and the provider: every part is load-bearing.
 PIN = "1.24.4-cp313-dml"
 
-#: The one package: its runtime libraries and DirectML's own library travel inside it.
-#: The digest and the size are the index's own; `install` refuses a package without them.
 WHEELS: tuple[Wheel, ...] = (
     Wheel(
         "onnxruntime-directml",
@@ -40,36 +25,29 @@ WHEELS: tuple[Wheel, ...] = (
     ),
 )
 
-#: What a screen says comes down the wire before anybody agrees: about 25 MB.
 ABOUT_BYTES = 25_100_000
 
-#: The package and what it unpacks to, both on the disk while it unpacks.
 PEAK_BYTES = ABOUT_BYTES + 80_000_000
 
 
 def directory(settings: Settings) -> Path:
-    """Where this exact build lives: once per device, beside the models and the NVIDIA one."""
     return settings.models_dir / accel.FOLDER / PIN
 
 
 def installed(settings: Settings) -> bool:
-    """Whether a complete installation is there; says nothing about whether the card works."""
     return (directory(settings) / "ready.json").is_file()
 
 
 def pinned() -> bool:
-    """Whether this version of Sift knows exactly what it would fetch."""
     return all(accel._pinned(wheel) for wheel in WHEELS)
 
 
 def enable(settings: Settings) -> bool:
-    """Put the installed build first, before the runtime is imported; False when there is none."""
     if not installed(settings):
         return False
     root = str(directory(settings))
     if root not in sys.path:
         sys.path.insert(0, root)
-    # DirectML's own library sits beside the runtime's; found first there, not in the system's.
     beside = os.path.join(root, "onnxruntime", "capi")
     if accel._CAN_ADD_DLL_DIRECTORY and beside not in accel._dll_added:
         accel._dll_directories.append(os.add_dll_directory(beside))
@@ -83,7 +61,6 @@ async def install(
     progress: Progress | None = None,
     session_factory: SessionFactory | None = None,
 ) -> bool:
-    """Fetch, check and unpack the build; True when done, False when stopped."""
     return await accel.install_set(
         directory(settings),
         WHEELS,
@@ -115,7 +92,6 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 
 
 async def works(settings: Settings, device_id: int | None) -> str | None:
-    """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not await asyncio.to_thread(installed, settings):
         return "You haven't downloaded GPU support yet."
     if device_id is None:
@@ -133,7 +109,6 @@ async def works(settings: Settings, device_id: int | None) -> str | None:
 
 
 def remove(settings: Settings) -> None:
-    """Throw the build away; Sift made it and can fetch it again."""
     import shutil
 
     root = directory(settings)

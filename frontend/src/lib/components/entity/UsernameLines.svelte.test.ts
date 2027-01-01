@@ -1,14 +1,3 @@
-/*
- * A person's usernames on one Site, under a card: where a username is shown.
- *
- * Checked through the wiring the two pages use (`UsernamesUnderCardsHarness`): a person's Sites tab
- * draws each username under its Site's card, a Site's People tab draws each person's usernames on
- * it under that person's card, and a stash-box profile link with nothing under it is drawn under
- * neither. Then the sheet a line opens: the ID typed where none is known and corrected behind a
- * confirmation, an ID another username has answered with the server's own sentence, the display
- * name and page link edited, the files one press away, and a wrong join taken off.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -34,7 +23,6 @@ vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.toast } }));
 vi.mock('$lib/people/people-picker', () => ({ askPeople: vi.fn(), makePerson: vi.fn() }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
-/* Which handles Sift keeps a picture for, by Site: one, so a line with none draws no picture. */
 vi.mock('$lib/entity/creator-art.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/entity/creator-art.svelte')>()),
 	usernameArt: (one: { username: string; site_name?: string | null }) =>
@@ -46,7 +34,6 @@ import { ApiError } from '$lib/api/client';
 import type { Username } from '$lib/people/usernames.svelte';
 import { noServerAt } from '../../../test-setup';
 
-/* Left unanswered on purpose: the card art and the stash-boxes, read on the way past. */
 noServerAt('/api/creator-art', '/api/stash-boxes');
 
 function username(over: Partial<Username> = {}): Username {
@@ -106,7 +93,6 @@ async function draw(
 	await settle();
 }
 
-/** The card whose name is `name`, as an element to look inside. */
 function card(name: string): Element | null {
 	return (
 		[...host.querySelectorAll('.card')].find((one) =>
@@ -115,7 +101,6 @@ function card(name: string): Element | null {
 	);
 }
 
-/** Press the button reading exactly `words`, else the first whose words include them. */
 function press(words: string, within: ParentNode = document.body): void {
 	const buttons = [...within.querySelectorAll<HTMLButtonElement>('button')];
 	(
@@ -138,7 +123,6 @@ describe("a person's Sites tab", () => {
 		);
 
 		expect(card('SomeSite')?.textContent).toContain('esmewrenfield');
-		// What the count IS is said on the line, and the Site's number is its ID, never "no.".
 		const line = card('SomeSite')?.textContent?.replace(/\s+/g, ' ') ?? '';
 		expect(line).toContain('posted 3 files');
 		expect(line).toContain('ID 51234567');
@@ -147,7 +131,6 @@ describe("a person's Sites tab", () => {
 	});
 
 	it('does not draw a profile link with no files and no number', async () => {
-		// A library can hold thousands of these: they are the record's Links, not usernames.
 		await draw(
 			'person',
 			'sites',
@@ -193,7 +176,6 @@ describe("a Site's People tab", () => {
 });
 
 describe('the sheet a username line opens', () => {
-	/** Type into the sheet's field labelled `label`. */
 	function type(label: string, value: string): void {
 		const field = [...document.body.querySelectorAll('label')].find(
 			(one) => one.textContent?.trim() === label
@@ -238,7 +220,6 @@ describe('the sheet a username line opens', () => {
 		type('SomeSite ID', '5151');
 		press('Save ID');
 		await settle();
-		// Asked first: nothing written until the question is answered.
 		expect(mocks.save).not.toHaveBeenCalled();
 		expect(document.body.textContent).toContain('Change the SomeSite ID?');
 		expect(document.body.textContent).toContain(
@@ -363,8 +344,6 @@ describe('the picture a username is shown with', () => {
 });
 
 describe('a handle longer than its card', () => {
-	/* At a phone's width a handle is one word, so the link's own wrapping cannot break it, and a
-	   long one like "orlafennimore" would run past a card's inner edge and be cut by its border. */
 	it('is cut with an ellipsis inside the card, as the name above it is', () => {
 		const rule = linesSource.match(/\n\t\.usernames li > :global\(\.btn\)\s*\{([^}]*)\}/);
 		expect(rule, 'no rule bounds the handle to its row').not.toBeNull();

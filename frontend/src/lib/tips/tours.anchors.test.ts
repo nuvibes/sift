@@ -1,7 +1,3 @@
-/*
- * Every step of every tour, on or off, points at a control that still carries its `data-tip`: a
- * renamed or removed control fails here before a tour points at nothing.
- */
 import { describe, expect, it } from 'vitest';
 
 import { TOURS } from './tours';
@@ -18,7 +14,6 @@ const NAV = import.meta.glob('/src/lib/components/shell/nav.ts', {
 	eager: true
 }) as Record<string, string>;
 
-/** Whether some control in the tree carries this anchor. */
 export function anchored(at: string, sources: Record<string, string>, nav: string): boolean {
 	const literal = `data-tip="${at}"`;
 	if (Object.values(sources).some((text) => text.includes(literal))) return true;

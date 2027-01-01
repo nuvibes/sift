@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The running app keeps what start-up built out of every later collection.
-
-A full collection stops everything else for as long as it takes to walk the tracked objects, and
-nearly all of them were built at start-up and live until the process ends. Held to the app itself:
-the helper works wherever it is called, and nothing else says the server calls it.
-"""
 
 from __future__ import annotations
 

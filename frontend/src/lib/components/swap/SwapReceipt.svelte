@@ -1,12 +1,5 @@
 <script lang="ts">
-	/*
-	 * A swap's receipt, read by its session: the Done screen, and what History opens for the swap.
-	 * Undo asks once, then hands the swap's Undo to a task on Activity: every file the swap landed
-	 * leaves the library, and the disk where they sit in the swap's own folder. The receipt is read
-	 * again as the task moves, until it says undone.
-	 *
-	 * NOT ON THE GALLERY: it reads a receipt by its session; the card it draws, SwapReceiptCard, is.
-	 */
+	/* NOT ON THE GALLERY: it reads a receipt by its session; the card it draws, SwapReceiptCard, is. */
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError, isMissing } from '$lib/api/client';
@@ -22,12 +15,8 @@
 
 	let { sessionId }: Props = $props();
 
-	/* The id as a value: a page that reads its session again hands the same id over and over, and
-	   only a different swap reads a receipt again. An ended swap's receipt changes only by its own
-	   Undo: its press answers here, and its task is followed on the queue's bell. */
 	const id = $derived(sessionId);
 
-	/** How long to wait for a receipt the swap's end is still writing, and how often to look. */
 	const LOOK_AGAIN_MS = 2000;
 	const LOOKS = 3;
 
@@ -41,8 +30,6 @@
 
 	$effect(() => {
 		const reading = id;
-		// What is shown stays until the answer is in; another swap's receipt goes straight away.
-		// Read untracked, so the answer landing here does not read it again.
 		if (untrack(() => receipt?.session_id) !== reading) receipt = null;
 		missing = false;
 		failed = false;
@@ -67,7 +54,6 @@
 		};
 	});
 
-	/* While the Undo's task runs, each move of the queue reads the receipt again. */
 	whenChanged(jobChanges, () => {
 		const shown = receipt;
 		if (!shown?.undoing) return;

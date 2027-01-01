@@ -1,5 +1,3 @@
-/* A benchmark's wait: the time left counts down every second between the server's answers,
- * and the press beside the bar cancels the run's job (Cancel, or Skip on a first folder). */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

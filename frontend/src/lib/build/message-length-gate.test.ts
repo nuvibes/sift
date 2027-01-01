@@ -1,14 +1,7 @@
-/** What the message-length gate refuses, driven with components written for the purpose.
- *
- * `scripts/check_message_length.js` holds a confirm, a dialog's lead, an empty state and a notice
- * to three sentences outside "More about this".
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { messagesIn, verdict } from '../../../scripts/lib/messages.js';
 
-/* Tighter than the shipped limits, so the specimens stay short. */
 const LIMITS = { sentences: 2, sentence_words: 25 };
 
 const judged = (source: string, assembled: Record<string, string> = {}) =>

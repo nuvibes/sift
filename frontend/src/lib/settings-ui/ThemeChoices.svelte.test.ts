@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 
-/* The lettering and the backgrounds, as the Appearance pane offers them. */
-
 const fetchSettingValues = vi.fn();
 const saveSettings = vi.fn();
 
@@ -38,7 +36,6 @@ function render(): void {
 	flushSync();
 }
 
-/** The cards of one group, by the group's name, as name and chosen state. */
 function cards(group: string): { name: string; chosen: boolean; press: () => void }[] {
 	const root = host.querySelector(`[aria-label="${group}"]`);
 	expect(root, `no group called ${group}`).not.toBeNull();
@@ -112,8 +109,6 @@ describe('the backgrounds', () => {
 });
 
 describe('the saved colors', () => {
-	/* A second row under the six: each kept colour a radio named by its hex, painted as it will
-	 * be WORN on the base in force, the one in force marked. */
 	const APP_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app.css');
 
 	function wearMidnight(): void {
@@ -133,7 +128,6 @@ describe('the saved colors', () => {
 	const colours = (count: number) =>
 		Array.from({ length: count }, (_, index) => colour(20 + index * 20, 90, 200));
 
-	/** A colour as the page reports a painted background, for comparing with a dot. */
 	const asRgb = (hex: string) => {
 		const at = (index: number) => parseInt(hex.slice(index, index + 2), 16);
 		return `rgb(${at(1)}, ${at(3)}, ${at(5)})`;
@@ -209,9 +203,6 @@ describe('the saved colors', () => {
 		expect(saveSettings).toHaveBeenLastCalledWith({ [ACCENT_SWATCHES_KEY]: [row[1]] });
 	});
 
-	/* A phone has no right button and a hold there is a selection, so its door is the three dots
-	 * acting on what is picked: the colour in force, worn by pressing its dot. */
-	/** A row's words, less its glyph: an icon is a ligature, a private-use character in the text. */
 	const named = (row: HTMLElement): string =>
 		(row.textContent ?? '').replace(/[^\x20-\x7e]/g, '').trim();
 
@@ -236,7 +227,6 @@ describe('the saved colors', () => {
 				`button[aria-label="Saved color ${row[1]}"]`
 			);
 			expect(dots, 'no door to a saved color on a phone').not.toBeNull();
-			// The library opens on pointerdown; a click as well would open and shut it again.
 			dots!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 			flushSync();
 			let rows: HTMLElement[] = [];
@@ -262,7 +252,6 @@ describe('the saved colors', () => {
 		saveSettings.mockClear();
 		render();
 
-		// The picker is inside the Custom chip's popover.
 		const custom = [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find((one) =>
 			one.textContent?.includes('Custom')
 		);
@@ -280,7 +269,6 @@ describe('the saved colors', () => {
 
 		const said = document.querySelector('.keep-said')?.textContent ?? '';
 		expect(said).toContain('You can save up to ten colors');
-		// One sentence for a desk and a phone: it names the act, never a pointer a phone lacks.
 		expect(said).toContain('Remove one to save another.');
 		expect(said).not.toMatch(/right-click/i);
 		expect(saveSettings).not.toHaveBeenCalled();

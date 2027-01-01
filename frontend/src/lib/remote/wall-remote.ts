@@ -1,24 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A Theater wall's presses that only the phone makes, and what the wall reports about its drawer.
- *
- * ## Why these are here and not in the screen's table
- *
- * The screen's table (`routes/theater/+page.svelte`) answers the keyboard and the phone from one
- * set of rows, and the rows a key reaches stay there. These are the rest of what the wall's bar
- * and a cell's drawer offer: the scrubber and the volume slider (a number, which no key carries),
- * the drawer's presses that have no letter (shuffle, Save as Loop, Randomize, the size, Hear only
- * this, the timer), and the two lists the bar chooses from (the layouts and the saved presets).
- * Each acts exactly as its control on the desk does, through the same wall and cell methods, so a
- * press on the phone and a press at the desk cannot come to mean two things. The screen spreads
- * them into its table; none has a shortcut, so the keyboard never asks one.
- *
- * ## What a press acts on
- *
- * The rule the desk's controls follow: what the wall is addressing (the chosen cell, or every
- * cell after Every cell), except where the thing is one clip's (the scrubber, the A-B loop and
- * its Save, the size), which is the cell the bar is drawing.
- */
 import { clipTheStretch } from '$lib/edit/edit.svelte';
 import { LAYOUTS, type LayoutId } from '$lib/theater/layouts';
 import { pressShuffle } from '$lib/theater/orders';
@@ -29,12 +9,10 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import type { Actions, TheaterAction } from '$lib/shell/shortcuts';
 import type { ScreenState } from './offer.svelte';
 
-/** The one cell the bar is drawing: what a position, a loop or a size belongs to. */
 function drawn(wall: Wall): Cell | undefined {
 	return wall.cells[Math.min(wall.focused, wall.cells.length - 1)];
 }
 
-/** Whether a cell's A-B loop is marked at both ends on the file it is showing. */
 function savable(cell: Cell | undefined): cell is Cell {
 	return (
 		cell !== undefined &&
@@ -46,12 +24,6 @@ function savable(cell: Cell | undefined): cell is Cell {
 	);
 }
 
-/**
- * Keep a cell's marked stretch as a Loop: the drawer's Save as Loop, with its words.
- *
- * One save at a time per wall's worth of presses: a second press while one is on its way would
- * make a second copy of the same stretch.
- */
 let saving = false;
 
 async function saveTheLoop(cell: Cell): Promise<void> {
@@ -73,7 +45,6 @@ async function saveTheLoop(cell: Cell): Promise<void> {
 	}
 }
 
-/** The presses only the phone makes. See the head of this file. */
 export function wallPresses(wall: Wall): Actions<TheaterAction> {
 	return {
 		'theater.seekTo': ({ key, value }) => {
@@ -118,7 +89,6 @@ export function wallPresses(wall: Wall): Actions<TheaterAction> {
 			wall.solo(Math.min(wall.focused, wall.cells.length - 1));
 			return true;
 		},
-		// Zero is no timer, as the drawer's field reads it: the cell waits for the file to end.
 		'theater.timer': ({ key, value }) => {
 			if (key !== null || value === null) return false;
 			wall.addressed.forEach((cell) => (cell.timerSeconds = value > 0 ? value : null));
@@ -130,7 +100,6 @@ export function wallPresses(wall: Wall): Actions<TheaterAction> {
 			wall.setLayout(layout.id as LayoutId);
 			return true;
 		},
-		// The preset's place in the list this wall reported, which is the store's own order.
 		'theater.preset': ({ key, value }) => {
 			const kept = value === null ? undefined : presets.items[value];
 			if (key !== null || kept === undefined) return false;
@@ -140,20 +109,12 @@ export function wallPresses(wall: Wall): Actions<TheaterAction> {
 	};
 }
 
-/**
- * What the wall reports beyond playing: the drawer of the cell the bar is drawing, the bar's two
- * lists, and what each cell shows. The presets are asked for once, the first time a wall reports,
- * so the list is there to offer; the wall offers them from the moment they arrive.
- */
 let askedForPresets = false;
 
 export function wallState(wall: Wall): Partial<ScreenState> {
 	if (!askedForPresets) {
 		askedForPresets = true;
-		void presets.ensure().catch(() => {
-			// Nothing to do: a wall whose presets could not be read offers none to the phone, and
-			// the Saved Layouts panel asks again when it is opened.
-		});
+		void presets.ensure().catch(() => {});
 	}
 	const cell = drawn(wall);
 	const rungs = cell?.plan?.qualities ?? [];

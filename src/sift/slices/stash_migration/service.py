@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Bringing a Stash library into this one.
-
-Read: Stash's database is copied through SQLite's backup into Sift's data folder, opened read-only,
-and summarised. Run: a task over that copy matches every scene and image to a file here (by path,
-then OSHash, then video fingerprint, `Finder`), brings across the People, Sites and Tags they carry,
-and fills each file through the same writers a stash-box answer uses, never overwriting what this
-library says. What belongs to other features goes through their own doors (`ports.StashDoors`).
-
-Nothing lands without its file: what a missing file would have carried waits (`waiting`) until a
-scan brings the file in and `land` applies it. Running again adds nothing twice.
-"""
 
 from __future__ import annotations
 
@@ -81,27 +70,16 @@ from sift.slices.stash_migration.waiting import Package, Waiting, WaitingFile
 log = get_logger(__name__)
 
 
-#: How many scenes or images between two reports of progress and two looks for a Cancel.
 BATCH = 500
 
 
-#: The three kinds of named thing, by the word the waiting rows and the doors use for each.
 _KINDS: dict[str, Subject] = {"person": Subject.PERSON, "site": Subject.SITE, "tag": Subject.TAG}
 
-#: How deep a chain of parents is followed when a waiting Site or tag is made. Stash refuses a loop
-#: and so does Sift; this only stops a damaged copy from recursing without end.
 _DEEPEST = 32
 
 
 class StashMigration(NewLibraryMixin, DoorsMixin):
-    """Reading a Stash database and bringing it into this library. One per application."""
-
-    # --- read ---------------------------------------------------------------------------------
-
-    # --- run ----------------------------------------------------------------------------------
-
     async def run(self, context: JobContext) -> None:
-        """The task. See the module's own description for the order and the rules."""
         user_id = context.job.requested_by
         if not user_id:
             raise JobFailedPermanently(
@@ -150,7 +128,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
             scenes = await self._items(context, stashed, tally, actor, user_id, matched)
             await self._file_links(context, stashed, tally, scenes, kept)
         finally:
-            # Whatever was asked before a stop is kept for the next run.
             await kept.flush()
         await self._galleries(stashed, tally, matched, source, actor)
         await self._groups(stashed, tally, scenes, source, actor, user_id)
@@ -174,8 +151,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
     async def _match(
         self, stashed: Stashed, tally: Tally, mapping: Mapping[str, str]
     ) -> dict[tuple[str, int], str]:
-        """Which file here each scene and image is, before anything is written: what comes across
-        depends on it. Counts how each was found."""
         finder = await self._finder()
         matched: dict[tuple[str, int], str] = {}
         for one in [*stashed.scenes, *stashed.images]:
@@ -210,9 +185,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         actor: Actor,
         decided: Decided,
     ) -> Known:
-        """Tags with their parents, Sites with theirs, and People: only those that come across now
-        (`decide`). Answers which row here each one of Stash's became, for the parts of the run
-        that follow."""
         known = Known()
         ids: dict[str, str] = {}
         for one in stashed.tags:
@@ -259,7 +231,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         decided: Decided,
         known: Known,
     ) -> None:
-        """The People of `_catalog` that come across now, each kept in `known`."""
         for one in stashed.performers:
             if ("person", one.name) not in decided.come:
                 continue
@@ -277,11 +248,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
                 raise JobCanceled
 
     async def _merge(self, subject: Subject, local: str, one: Entity | Item, actor: Actor) -> None:
-        """Offer one row's fields to the writer that owns it, every field on Merge.
-
-        The rows the write invents (a scene's People, its Site, its Tags) are named as made from
-        this Stash library, as the rows `_made` makes are.
-        """
         decided = await self._enricher.plan_for(
             subject=subject, local_id=local, source_id=SOURCE, offered=one.fields, strategies={}
         )
@@ -297,12 +263,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
     async def _made(
         self, subject: Subject, name: str, *, via: str = VIA_STASH_LIBRARY
     ) -> str | None:
-        """The row this name means here, made when it means none, and then said to be made from
-        this Stash library rather than from a stash-box's answer (the lookups' own word).
-
-        `via` is `VIA_STASH_UNATTACHED` for a row Stash attached to nothing: the mark the People,
-        Sites and Tags walls filter by (`created=stash_unattached`), so the review of those is one
-        list. Only a row made here wears it; one this library already had is left as it was."""
         found = await self._named(subject.value, name, creating=False)
         if found is not None:
             return found
@@ -312,7 +272,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         return made
 
     async def _named(self, kind: str, name: str, *, creating: bool) -> str | None:
-        """One of the three lookups, by the subject's own word."""
         if kind == Subject.PERSON.value:
             return await self._naming.person_named(name, creating=creating)
         if kind == Subject.SITE.value:
@@ -322,7 +281,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         return None
 
     async def _finder(self) -> Finder:
-        """Every place and fingerprint this library holds, read once, through the kernel."""
         roots = [(root.id, Path(root.abs_path)) for root in await self._library.roots()]
         places = {
             (one.root_id, one.rel_path.casefold()): one.asset_id
@@ -346,8 +304,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         user_id: str,
         matched: Mapping[tuple[str, int], str],
     ) -> dict[int, str]:
-        """Every matched scene, then every matched image: written, and rated for whoever asked.
-        Answers which file here each matched scene is, for the markers."""
         everything = [*stashed.scenes, *stashed.images]
         total = max(1, len(everything))
         scenes: dict[int, str] = {}
@@ -366,9 +322,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
     async def _write_item(
         self, one: Item, asset_id: str, actor: Actor, user_id: str | None, tally: Tally
     ) -> None:
-        """One scene's or image's record onto its file, and the person's own opinion of it, where
-        they have not given one here: the run and the pass that lands what waited both write
-        through this, so a file that arrives late is given exactly what a file found immediately is."""
         await self._merge(Subject.ASSET, asset_id, one, actor)
         if user_id is None or (
             one.rating is None
@@ -393,13 +346,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
     async def _carry_watching(
         self, one: Item, asset_id: str, user_id: str, held: AssetUserState, tally: Tally
     ) -> None:
-        """Where Stash would pick a scene up and how long it was watched, for this person, where
-        they have said nothing here: a resume point fills an empty one, the time watched is raised
-        to Stash's and never lowered, so a second run adds nothing. No date comes with either.
-
-        One write through the store's own sitting-without-a-view (`record_watch_time`), which
-        replaces the resume point: it is handed the one already here when there is one, so a place
-        this person reached in Sift is never moved by Stash's."""
         more_ms = max(0, one.played_ms - held.watched_ms)
         resume = held.resume_ms if held.resume_ms is not None else one.resume_ms
         if more_ms == 0 and resume == held.resume_ms:
@@ -410,8 +356,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         tally.resume_points += 1 if resume != held.resume_ms else 0
         tally.time_watched += 1 if more_ms else 0
 
-    # --- what belongs to other features --------------------------------------------------------
-
     async def _marks(
         self,
         stashed: Stashed,
@@ -420,8 +364,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         scenes: Mapping[int, str],
         known: Known,
     ) -> None:
-        """Each scene marker as a Loop on the video it was made on, where that video is here. A
-        marker on a video that is not here waits with it (`_keep_waiting`)."""
         tag_ids = {one.name: local for local, one in known.tag.values()}
         for one in stashed.markers:
             asset_id = scenes.get(one.scene_id)
@@ -438,8 +380,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         user_id: str | None,
         tally: Tally,
     ) -> None:
-        """One marker as a Loop, through the Loops feature's own writer. Refused where the stretch is
-        already marked, which is what makes a second run add none."""
         if self.doors is None:
             return
         start_ms = max(0, round(one.start_seconds * 1000))
@@ -465,8 +405,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         tally.marks += 1
         tally.marks_from_moments += 1 if one.end_seconds is None else 0
 
-    # --- what waits for its file ---------------------------------------------------------------
-
     async def _keep_waiting(
         self,
         stashed: Stashed,
@@ -478,11 +416,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         user_id: str,
         source: str,
     ) -> None:
-        """Every scene and image whose file is not here, kept in the run's own shape with what
-        Stash knew of its file, and the records of the People, Sites and Tags only they carry.
-
-        Replaces what an earlier run kept, whole: a scene that has arrived since is matched now
-        and no longer waits, and one still missing is kept once, never twice."""
         markers, box_ids = _by_scene(stashed)
         in_gallery, in_group = _memberships(stashed)
         came = (
@@ -508,8 +441,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
             )
             wanted |= names_in(one.fields, row.package["markers"]) - came
             rows.append(row)
-        # A waiting person's tags and a waiting Site's or tag's parent wait with it, as their own
-        # records, unless they came across already.
         wanted = _with_what_they_carry(wanted, stashed, _worn_tags(stashed)) - came
         records = _records_of(stashed, wanted)
         await self._waiting.replace(rows, records)
@@ -522,13 +453,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         tally.waiting = [said_waiting(one) for one in rows]
 
     async def land(self, context: JobContext) -> None:
-        """The pass: apply what waits to the files that have arrived for it, then forget it.
-
-        Asked for after a batch of new files is fingerprinted, beside the duplicate sweep and the
-        stash-box sweep, and after a scan settles, because a picture is found by where it is and a
-        scan is what brings a new place. Every write goes through the run's own writers
-        (`_write_item`, `_mark`, `_grow_gallery`, `_ensure`), as Sift's own act from this Stash
-        library. With nothing waiting it reads one row and ends."""
         if not await self._waiting.anything():
             return
         arrived = await self._arrived()
@@ -549,16 +473,11 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         log.info("stash.landed", files=len(arrived), marks=tally.marks)
 
     async def arrived_count(self) -> int:
-        """How many waiting scenes and pictures a file here now carries, and so how much the pass
-        has ahead of it. The pass's own question, counted."""
         if not await self._waiting.anything():
             return 0
         return len(await self._arrived_ids())
 
     async def _arrived_ids(self) -> dict[str, str]:
-        """Which waiting rows a file here now carries, by row: the one question the pass asks,
-        answered by one read of the files that carry the waiting rows' keys, through the matcher
-        the run uses."""
         keys = await self._waiting.keys()
         if not keys:
             return {}
@@ -590,8 +509,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         return [(row, found[row.id]) for row in await self._waiting.rows(list(found))]
 
     async def _pictures_chosen(self) -> Pictures | None:
-        """Whether the run that left rows waiting was asked to bring pictures, and from where: the
-        choice is the read's (`choose`), kept in its plan; None when it was not asked for."""
         try:
             plan = json.loads(
                 await asyncio.to_thread((self.folder / PLAN_NAME).read_text, encoding="utf-8")
@@ -610,7 +527,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         *,
         pictures: Pictures | None = None,
     ) -> None:
-        """One waiting scene or picture onto the file that arrived for it."""
         package = row.package
         user_id = row.user_id
         if user_id is not None and not await self._still_a_user(user_id):
@@ -678,12 +594,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         *,
         pictures: Pictures | None = None,
     ) -> str | None:
-        """A person, Site or tag a landing file carries, made from its kept record where it waited
-        and is still absent, with the heart, the stars and the stash-box ids Stash kept on it.
-
-        One that did not wait (it came across with the run, or was never Stash's) is left to the
-        file's own write, which finds it or makes it. A kept record is applied once and then
-        forgotten, so the next file carrying the same person finds her made."""
         record = await self._waiting.entity(kind, name)
         subject = _KINDS[kind]
         if record is None:
@@ -695,8 +605,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
             )
         else:
             parent = None
-        # The tags a person or a Site wears come first, from their own kept records, so the merge
-        # below finds them made rather than inventing each from its name alone.
         worn = entity.fields.get("tags")
         if kind != "tag" and isinstance(worn, list) and depth < _DEEPEST:
             for tag in worn:
@@ -732,8 +640,6 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
         actor: Actor,
         tally: Tally,
     ) -> None:
-        """One picture for a person, Site or tag that landed after the run, read from the copy the
-        read left (a checksum names the same picture in any copy, so a newer read is as good)."""
         copy = self.folder / COPY_NAME
         if not await asyncio.to_thread(copy.is_file):
             tally.pictures_not_found += 1
@@ -756,10 +662,7 @@ class StashMigration(NewLibraryMixin, DoorsMixin):
 def _found_in(
     finder: Finder, one: Item, mapping: Mapping[str, str], tally: Tally
 ) -> tuple[str, str] | None:
-    """The file here one scene or image is, by the first of its files that is found."""
     found: tuple[str, str] | None = None
-    # A file inside a zip is looked for like any other: Sift reads a zip where it is, and
-    # a picture in one is kept at the zip's path with its own name under it, as Stash's is.
     for stash_file in one.files:
         found = finder.find(stash_file, mapping)
         if found is not None:
@@ -770,7 +673,6 @@ def _found_in(
 
 
 def _memberships(stashed: Stashed) -> tuple[dict[int, list[list[Any]]], dict[int, list[list[Any]]]]:
-    """Each image's galleries and each scene's groups, as `[stash id, name]` pairs."""
     in_gallery: dict[int, list[list[Any]]] = {}
     for gallery in stashed.galleries:
         for image_id in gallery.images:
@@ -783,7 +685,6 @@ def _memberships(stashed: Stashed) -> tuple[dict[int, list[list[Any]]], dict[int
 
 
 def _finder_of(roots: list[tuple[str, Path]], carriers: Sequence[Carrier]) -> Finder:
-    """A `Finder` over only the files that carry a waiting row's keys."""
     finder = Finder(roots, {}, {}, {})
     for carrier in carriers:
         if carrier.kind == "place" and carrier.root_id and carrier.rel_path is not None:
@@ -809,7 +710,6 @@ def _waiting_of(
     user_id: str,
     source: str,
 ) -> Waiting:
-    """One scene or image whose file is not here, as the row that waits for it."""
     package: Package = {
         "fields": dict(one.fields),
         "rating": one.rating,
@@ -847,12 +747,10 @@ def _waiting_of(
     )
 
 
-#: Whether a waiting row's User is still a User. A User's table is not a permission table.
 _USER_EXISTS = "SELECT 1 FROM users WHERE id = ?"
 
 
 def register_stash_handlers(migration: StashMigration) -> None:
-    """Claim the task and the pass. Called once, at boot, beside the other handlers."""
     from sift.kernel.jobs import register_handler
 
     async def handle(context: JobContext) -> None:
@@ -862,14 +760,9 @@ def register_stash_handlers(migration: StashMigration) -> None:
         await migration.land(context)
 
     register_handler(STASH_IMPORT, handle, name="Importing a Stash library", alone=True)
-    # One at a time: the settle that asks for it collapses a batch's requests onto one waiting
-    # row. Beside a run it is harmless rather than prevented: every write either makes is a fill
-    # or a find, so a row both apply is applied once in effect. A row the run keeps again after
-    # the pass has landed it is landed, to no effect, by the next pass.
     register_handler(
         STASH_ARRIVED, land, name="Importing what Stash kept for newly imported files", alone=True
     )
 
 
-#: The Stash migration.
 SERVICE: Part[StashMigration] = Part("stash_migration")

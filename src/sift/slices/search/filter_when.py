@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The facets of number and time: ranges, stars, lengths, moments and the flags beside them."""
 
 from __future__ import annotations
 
@@ -32,13 +31,9 @@ from sift.slices.search.filter_fields import (
 )
 from sift.slices.search.filter_parse import _presence
 
-# --- the value parsers ----------------------------------------------------------------------
-
 
 @dataclass(frozen=True, slots=True)
 class Range:
-    """A closed interval, either end open. The one range grammar, used by three fields."""
-
     low: int | None
     high: int | None
 
@@ -48,7 +43,6 @@ def _range(
     point: Callable[[str], tuple[int, int]],
     whole: Callable[[str], tuple[int, int]] | None = None,
 ) -> Range:
-    """Parse the grammar above, given how to read one value."""
     text = value.strip()
     if not text:
         raise Unreadable("a filter needs a value")
@@ -57,11 +51,6 @@ def _range(
     if ".." in text:
         start, _, end = text.partition("..")
         if end.startswith("<"):
-            # The top end is the first value NOT wanted, so the last one wanted is the one below
-            # it, in the field's own unit, which is what `point` already answers in. One below a
-            # day's FIRST second is the last second of the day before, one below 60,000 ms is
-            # 59,999, one below four stars is three. The predicates stay `<=`, so nothing
-            # downstream has to learn a second shape of range.
             end = end[1:].strip()
             if not start or not end:
                 raise Unreadable("a range needs both ends")
@@ -79,7 +68,6 @@ def _range(
 
 
 def _number(text: str) -> int:
-    """A whole number small enough to be stored. Anything else cannot describe an asset."""
     if not _NUMBER.match(text) or len(text) > 10 or int(text) > MAX_NUMBER:
         raise Unreadable("the number is too big or isn't a whole number")
     return int(text)
@@ -88,20 +76,16 @@ def _number(text: str) -> int:
 def _stars(value: str) -> tuple[int, int]:
     if not _NUMBER.match(value.strip()):
         raise Unreadable("a rating is a number of stars")
-    # Clamped, not refused: `rating:9+` means "the top ones", and answering that with nothing
-    # would be pedantry rather than accuracy.
     star = clamp_rating(int(value.strip()))
     return star, star
 
 
 def _times(value: str) -> tuple[int, int]:
-    """A count of presses, as an exact point on the O-counter scale."""
     count = _number(value.strip())
     return count, count
 
 
 def _length(value: str) -> tuple[int, int]:
-    """A duration, in milliseconds. `30s`, `5m`, `1h`, or a bare number of seconds."""
     text = value.strip().lower()
     match = _LENGTH.match(text)
     if match:
@@ -114,7 +98,6 @@ def _length(value: str) -> tuple[int, int]:
 
 
 def _instant(value: str, now: int) -> tuple[int, int]:
-    """A point in time, as the first and last second it covers."""
     text = value.strip().lower()
 
     ago = _AGO.match(text)
@@ -134,14 +117,12 @@ def _instant(value: str, now: int) -> tuple[int, int]:
 
 
 def _since(value: str, now: int) -> tuple[int, int]:
-    """What a value means standing alone in `added:`."""
     text = value.strip().lower()
     if _AGO.match(text):
         return _instant(text, now)[0], now
     return _instant(text, now)
 
 
-#: What `viewed:` takes beyond a plain yes or no, and what each word narrows to.
 _VIEWED_STATES = {
     "finished": "finished",
     "started": "started",
@@ -150,25 +131,16 @@ _VIEWED_STATES = {
 }
 
 
-#: The one state that is two leaves rather than one, and it is written as those two rather than as a
-#: third predicate: opened, and not one to go back to. A second copy of the resume rule in SQL is
-#: exactly how a facet comes to count a set that clicking it does not return, which is the fault
-#: this word exists to avoid.
 _VIEWED_DONE = frozenset({"done"})
 
 
 def _viewed(value: str) -> Constraint:
-    """What `viewed:` filters to: a state by name, or a plain yes or no."""
-    # Spaces read as underscores, which is the spelling rule the language already applies to every
-    # label it accepts as a token, so "continue watching" and `continue_watching` are one word
-    # here. The three states with no space in them are unaffected.
     word = value.strip().lower().replace(" ", "_")
     if word in _VIEWED_DONE:
         return AllOf((Where("viewed"), Not(Where("resuming"))))
     named = _VIEWED_STATES.get(word)
     if named is not None:
         return Where(named)
-    # Touched at all, or not touched at all: the wide pair, and `viewed:any` says the same thing.
     opened = Where("opened")
     return opened if _flag(value) else Not(opened)
 
@@ -183,7 +155,4 @@ def _flag(value: str) -> bool:
 
 
 def presence_word(found: Field, value: str) -> bool | None:
-    """Whether a value is one of the words asking if a dimension is there at all (`none`, `any`),
-    and which way: the same reading `_leaf` gives it, for code that has to tell such a word from a
-    value naming something."""
     return _presence(found, value)

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An answer that lands after the next file is on screen: it is about the file it was pressed on,
- * and the one now shown keeps its own heart, stars and O count. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -16,7 +14,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** A write that answers when the test says so. */
 function held() {
 	let land!: (answer: unknown) => void;
 	let refuse!: (why: Error) => void;

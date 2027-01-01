@@ -1,18 +1,3 @@
-// Sift works with no internet, and never tells anyone else who is using it.
-//
-// One <link> to a font CDN would undo both: the page would need that host to be reachable, and that
-// host would learn the address of every person who opens Sift, every time they open it, without
-// anyone choosing it. The same is true of an icon set, a script, an analytics beacon: any of them,
-// added once, by someone who only wanted the font to look right.
-//
-// So the built output is checked rather than the intention. This reads what actually shipped.
-//
-// What it looks at, and what it does not: an absolute URL in a *reference* (a stylesheet's url(),
-// a tag's src or href) is a fetch, and is refused. A URL sitting in a string in a script is not a
-// fetch; the framework puts its own documentation links into error messages, and failing the build
-// over those would teach everyone to ignore this. The runtime control on the rest is the policy the
-// server sends, which confines the page to Sift's own origin whatever the code tries.
-
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,16 +5,13 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = join(here, '../../src/sift/web');
 
-// A reference position: something the browser will go and get.
 const REFERENCES = [
-	/url\(\s*['"]?(https?:)?\/\/[^)'"]+/gi, // css url()
-	/\bsrc\s*=\s*['"](https?:)?\/\/[^'"]+/gi, // <script src>, <img src>
-	/\bhref\s*=\s*['"](https?:)?\/\/[^'"]+/gi, // <link href>
+	/url\(\s*['"]?(https?:)?\/\/[^)'"]+/gi,
+	/\bsrc\s*=\s*['"](https?:)?\/\/[^'"]+/gi,
+	/\bhref\s*=\s*['"](https?:)?\/\/[^'"]+/gi,
 	/@import\s+(url\()?\s*['"](https?:)?\/\/[^'")]+/gi
 ];
 
-// Hosts that exist to serve someone else's assets. Refused wherever they appear, including inside a
-// script, because there is no innocent reason for one of these to be in the bundle at all.
 const OFFSITE_HOSTS = [
 	'fonts.googleapis.com',
 	'fonts.gstatic.com',

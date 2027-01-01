@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a stopped whole run carries on, what it holds while it goes, and the short run that sizes
-newly downloaded models."""
 
 from __future__ import annotations
 
@@ -29,9 +27,6 @@ UNSURE_CARD = CardCurve(
 
 async def _source(into: Path, _settings: Any) -> Path:
     return into / "clip.mp4"
-
-
-# --- carried on -----------------------------------------------------------------------------------
 
 
 def test_a_recent_stopped_run_is_carried_on_and_an_old_one_is_not() -> None:
@@ -101,12 +96,6 @@ async def test_nothing_is_held_where_no_rates_were_kept_yet(tmp_path: Path) -> N
     runner._hold(card=UNSURE_CARD)
     await asyncio.gather(*runner._holding)
     assert await store.load(a_machine().profile) is None
-
-
-# --- newly downloaded models ----------------------------------------------------------------------
-
-
-# --- a run with too few usable readings ------------------------------------------------------------
 
 
 NOTHING_USABLE = Measurement(cores=8, why=choosing.BUSY, sure=False)

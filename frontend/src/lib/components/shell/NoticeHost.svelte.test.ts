@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The facts the layout offers a Notice for, who is told, and where each one leads. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -46,7 +45,6 @@ import { notices } from '$lib/tips/notices.svelte';
 import { noServerAt } from '../../../test-setup';
 import NoticeHost from './NoticeHost.svelte';
 
-// The swap drawer reads the default tunnel, which nothing here waits for.
 noServerAt('/api/settings');
 
 let host: HTMLElement;
@@ -156,7 +154,6 @@ describe('new Smart Search models', () => {
 
 describe("beside swap mode's drawer", () => {
 	it('the drawer alone says a tunnel is missing, once, with one press to add one', async () => {
-		/* The first swap's tour holds every Notice back by itself. */
 		mocks.seenFor.mockImplementation(async (tip: string) =>
 			tip.startsWith('tour.') ? 'seen' : null
 		);

@@ -1,11 +1,5 @@
 <script lang="ts">
-	/* A quiet line across the top while Windows' signing requirement for network shares is off
-	 * because it was turned off FROM SIFT on this PC: at each start of the window and once a day
-	 * while it stays open, for an admin, read live each time. Somebody whose PC never required it
-	 * is not reminded, and turning it back on anywhere clears it.
-	 *
-	 * NOT ON THE GALLERY: a singleton the layout already renders, drawn only from Windows' live state
-	 * in the Sift app; its shape is `ShellBanner`, drawn there. */
+	/* NOT ON THE GALLERY: a singleton the layout already renders, drawn only from Windows' live state in the Sift app; its shape is `ShellBanner`, drawn there. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, ShellBanner } from '$lib/components/common';
@@ -39,7 +33,6 @@
 		return () => clearInterval(daily);
 	});
 
-	/* Keep it off: no reminder on this PC until it is next turned off from Sift. */
 	async function keepOff() {
 		const keep = signingBridge()?.keepSmbSigningOff;
 		if (keep === null || keep === undefined) return;

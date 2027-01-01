@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a job's one line says of it: its failure as written down, and how long it waited."""
 
 from __future__ import annotations
 
@@ -12,15 +11,12 @@ from sift.kernel.log import JobCost
 
 
 def stored(error: BaseException) -> str:
-    """How a failure is written down, retried or not: a sentence for a person as written, anything
-    else under its kind's name, so a screen can tell them apart (`failure_words.in_plain_words`)."""
     if written_for_a_person(error):
         return str(error)
     return f"{type(error).__name__}: {error}"
 
 
 def queued_s(job: Job) -> int | None:
-    """Seconds from when the job could first be claimed to its claim."""
     if job.started_at is None:
         return None
     ready = max(job.created_at, job.run_after or 0)
@@ -36,11 +32,6 @@ def summary(
     *,
     pace: Pace,
 ) -> dict[str, Any]:
-    """The job's one line: what became of it and where its time went. At Normal it stands for its
-    claim and its settle too (`SAID_BY_THE_SUMMARY`), so it carries their fields: the worker, the
-    claim's moment, the attempt, the workers running and its kind's cap; the line's own time is the
-    settle's. A job that raised names the
-    error's class and the frame that raised it, which `job.failed` and `job.retrying` do not."""
     asset_id = job.payload.get("asset_id")
     raised = {} if error is None else {"error": type(error).__name__, "where": where_raised(error)}
     return {

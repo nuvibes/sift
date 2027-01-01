@@ -1,5 +1,3 @@
-/* The phone's list of screens when the server cannot be asked, a bell while it is watched, and a
- * file whose name could not be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { screenChanges } from '$lib/library/changes.svelte';
@@ -18,7 +16,6 @@ const LIST = {
 	not_offering: 0
 };
 
-/** What a read of the list, and of a file, answers or throws. */
 let list: () => Promise<unknown>;
 let file: () => Promise<unknown>;
 const reads = () => mocks.get.mock.calls.filter(([path]) => path === '/remote/screens').length;

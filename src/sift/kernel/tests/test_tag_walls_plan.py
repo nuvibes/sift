@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag's own walls reach its files by the tag, not by walking every file any tag is on, where a
-library has many tags and one of them is on most of its files."""
 
 from __future__ import annotations
 
@@ -14,7 +12,6 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.anyio
 
-#: 500 tags over 80,000 files, one on nine files in ten.
 _SKEWED = (
     ("asset_tags", "ix_asset_tags_tag", "101940 204"),
     ("asset_tags", "sqlite_autoindex_asset_tags_1", "101940 2 1"),
@@ -54,7 +51,6 @@ async def test_a_tags_wall_seeks_the_files_by_the_tag(
     }[wall]
     await listed(actors.admin, asset_filter=AssetFilter(where=Where("tags", (world.tag,))))
     ((sql, params),) = sent
-    # On the connection that was told: another keeps the statistics it opened with.
     async with temp_db.write() as connection:
         rows = await connection.execute_fetchall(
             "EXPLAIN QUERY PLAN " + sql,  # nosemgrep: sift-no-string-built-sql

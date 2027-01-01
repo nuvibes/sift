@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ending } from './model-fetch';
 
-/* How a model download that left no models behind ended, said from the task's own row. */
-
 const apiGet = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/client', () => ({ api: { get: apiGet }, ApiError: class extends Error {} }));
 
@@ -12,7 +10,6 @@ const { toasts } = await import('$lib/shell/toasts.svelte');
 const arrived = vi.fn<(row: Ending | null) => Promise<string | null>>();
 const watch = new ModelFetchWatch('probe_fetch_models', (row) => arrived(row));
 
-/** The queue's answer once the download has ended: its own row, in the state it ended in. */
 function endsAs(row: { state: string; error?: string | null; progress?: number } | null): void {
 	const jobs = row ? [{ id: 'j1', error: null, progress: 0, note: null, ...row }] : [];
 	apiGet.mockResolvedValue({ jobs });
@@ -66,7 +63,6 @@ describe('a download that ended without the models', () => {
 		await ended();
 		expect(watch.outcome).toBe("The download of the models didn't finish. See why in Activity.");
 
-		// The row can't be read a second time: said the same way, never as success.
 		apiGet
 			.mockResolvedValueOnce({ jobs: [{ id: 'j1', state: 'failed', progress: 0, note: null }] })
 			.mockRejectedValueOnce(new Error('offline'));

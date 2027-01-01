@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass somebody pressed says who on the file's History, for as long as its line stands.
-
-No pass's own row records a press: the job that ran it did, and a job row is gone a week after it
-settles. So the worker pool records the press beside the work (`kernel.presses`), in the
-transaction that marks the job done, and each pass line reads it beside its own row: the line is
-the presser's where its row was written inside the stretch the pressed job ran in, and Sift's
-otherwise. Who is named by the rule every History line names a user by: "You", the user's name to
-an admin, "Another user" to anybody else and for a user removed since.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +8,6 @@ import time
 
 import pytest
 
-# The feature tables these lines read, registered so a kernel database has them.
 import sift.slices.faces.schema
 import sift.slices.music.schema
 import sift.slices.semantic.schema
@@ -45,11 +35,9 @@ from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.anyio
 
-#: The fixture library's arrival moment (`testing.fixtures._EPOCH`); every pass here is an hour on.
 ARRIVED = 1_700_000_000
 LATER = ARRIVED + 3_600
 BOX = "01HX0000000000000000000952"
-#: The kinds the pass lines are drawn as: the fixture library's namings and taggings are not these.
 _KINDS = frozenset({"face_run", "watermark", "ready", "scanned", "asked", "left_out", "pressed"})
 
 
@@ -60,8 +48,6 @@ def _words(event: Event) -> str:
 async def _press(
     database: Database, asset_id: str, pass_key: str, user_id: str, *, at: int = LATER
 ) -> None:
-    """A press of one pass on one file, its work running a minute either side of `at`: the act
-    `kernel.presses` writes, with its moment set rather than read off the clock."""
     act = new_id()
     await database.execute(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at,"
@@ -75,7 +61,6 @@ async def _press(
 
 
 async def _share(database: Database, asset_id: str, user_id: str) -> None:
-    """The file shared with a guest: the one way a guest reaches a file's History at all."""
     await database.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
         " VALUES (?, 'item', ?, ?, 'share', 0)",
@@ -108,7 +93,6 @@ async def _name(database: Database, user_id: str) -> str:
 async def test_a_look_for_faces_somebody_pressed_says_who_to_each_reader(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The admin is told the guest's name, the guest is told it was this person, and the line is theirs."""
     await _share(temp_db, world.solo, actors.guest.id)
     await _scan_faces(temp_db, world.solo)
     await _press(temp_db, world.solo, "faces", actors.guest.id)
@@ -125,7 +109,6 @@ async def test_a_look_for_faces_somebody_pressed_says_who_to_each_reader(
 async def test_a_guest_is_never_told_who_else_pressed(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Who else uses this install is the sharing screens' to tell, and they tell an admin only."""
     await _share(temp_db, world.solo, actors.guest.id)
     await _scan_faces(temp_db, world.solo)
     await _press(temp_db, world.solo, "face_scan", actors.admin.id)
@@ -150,8 +133,6 @@ async def test_a_user_removed_since_reads_as_another_user(
 async def test_a_look_sift_ran_by_itself_after_the_press_is_sift_s(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The press stays on the record and the newer scan is outside its stretch: the line is Sift's.
-    And a press whose stretch the file's scan was written before is no claim on that scan."""
     await _scan_faces(temp_db, world.solo, at=LATER + 3_600)
     await _press(temp_db, world.solo, "faces", actors.guest.id)
     await _scan_faces(temp_db, world.twin, at=LATER - 3_600)
@@ -183,7 +164,6 @@ async def test_a_press_of_another_pass_says_nothing_about_this_one(
 async def test_every_other_pressed_pass_says_who_in_its_own_words(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """One file put through every other pass by one press each, and each line said as the press."""
     who = actors.guest.id
     name = await _name(temp_db, who)
     await temp_db.execute(
@@ -243,7 +223,6 @@ async def test_every_other_pressed_pass_says_who_in_its_own_words(
         f"{name} had Sift generate a hover preview for solo.mp4, and Sift couldn't yet",
         f"{name} had Sift read the details of solo.mp4 again",
     ]
-    # A press is never folded into a sitting of Sift's housekeeping, which would lose who.
     assert not any(one.routine for one in lines)
 
 
@@ -269,7 +248,6 @@ async def test_a_stash_box_ask_somebody_pressed_says_who(
 async def test_fingerprints_somebody_pressed_are_theirs_on_the_ledger_s_line(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The one pass whose line is the ledger's act, said again as the presser's."""
     async with temp_db.write() as connection:
         await record_event(
             connection,
@@ -294,7 +272,6 @@ def test_a_job_records_its_file_and_every_pass_it_carried() -> None:
     assert pressed_job("generate_file", {"asset_id": "a", "products": ["thumbnails"]}, "u", 5) == (
         Pressed(asset_id="a", passes=("generate_file", "thumbnails"), user_id="u", started_at=5)
     )
-    # Nobody pressed it, or it is not about one file: nothing is recorded.
     assert pressed_job("face_scan", {"asset_id": "a"}, None, 5) is None
     assert pressed_job("generate", {"products": ["thumbnails"]}, "u", 5) is None
 
@@ -302,9 +279,6 @@ def test_a_job_records_its_file_and_every_pass_it_carried() -> None:
 async def test_a_pressed_run_records_its_own_family_s_files_and_no_other(
     temp_db: Database, job_queue: JobQueue, world: World, actors: Actors
 ) -> None:
-    """A Generate run somebody pressed hands its files to Generate tasks, and those are the press;
-    the Identify work one of them hands on follows its own When and is Sift's, as `requested_by`
-    and `timing` stop at the edge of the family."""
 
     async def page(context: JobContext) -> None:
         await context.enqueue_child(
@@ -313,7 +287,6 @@ async def test_a_pressed_run_records_its_own_family_s_files_and_no_other(
 
     async def one(context: JobContext) -> None:
         await context.enqueue_child("identify_one", {"asset_id": world.twin})
-        # Marked to run now, and still not the press: a press reaches its own family only.
         await context.enqueue_child("identify_one", {"asset_id": world.loose}, at="now")
 
     async def nothing(context: JobContext) -> None:
@@ -357,8 +330,6 @@ async def test_a_pressed_run_records_its_own_family_s_files_and_no_other(
 async def test_every_press_of_a_pass_is_kept_and_folded_where_it_ran_again_and_again(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A second look replaces the first one's row, never the first press: each press no line says
-    is a line of its own, and presses of one pass a moment apart are one line that counts them."""
     who = actors.guest.id
     name = await _name(temp_db, who)
     await _share(temp_db, world.solo, who)
@@ -378,7 +349,6 @@ async def test_every_press_of_a_pass_is_kept_and_folded_where_it_ran_again_and_a
     ]
     assert [one.kind for one in lines] == ["pressed", "pressed", "pressed", "face_run"]
     assert not any(one.routine for one in lines)
-    # The reader's own presses are said as theirs.
     [*_, last] = await _lines(temp_db, access, actors.guest, world.solo)
     assert _words(last) == "You had Sift look for faces in solo.mp4, and Sift found none"
 
@@ -418,15 +388,12 @@ async def test_a_job_s_press_is_one_act_and_a_gone_file_or_user_writes_none(
         (),
     )
     assert [(row["who"], row["file"]) for row in rows] == [(actors.admin.id, world.solo)]
-    # Begun when it ended where the job never said when it began.
     assert json.loads(rows[0]["payload"]) == {"passes": ["p"], "began": LATER}
 
 
 async def test_the_presses_a_library_kept_before_are_carried_into_the_ledger_once(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Catalog 85: each press the old record held is an act, the rows one job wrote are one press,
-    a user removed since keeps the id, and the old record goes. A second run changes nothing."""
     gone = await create_user(temp_db, Role.GUEST)
     await temp_db.execute(
         "CREATE TABLE pass_presses (asset_id TEXT NOT NULL, pass TEXT NOT NULL,"
@@ -477,8 +444,6 @@ async def test_the_presses_a_library_kept_before_are_carried_into_the_ledger_onc
 async def test_a_catalog_with_no_ledger_beside_it_still_lets_the_old_record_go(
     temp_db: Database, world: World
 ) -> None:
-    """The kernel brought up alone, as its own tests bring it up, has no ledger to carry a press
-    into: the step writes no act and still takes the old record away, so it finishes."""
     _ = world
     await temp_db.execute(
         "CREATE TABLE pass_presses (asset_id TEXT NOT NULL, pass TEXT NOT NULL,"
@@ -508,7 +473,6 @@ def test_a_press_is_said_in_the_feed_and_on_a_page_by_its_passes() -> None:
     )
     page = say.event_said("pressed", by=say.YOU, here=say.VANTAGE_FILE, own=file, payload=payload)
     assert say.text_of(page.pieces).startswith("You had Sift generate a thumbnail and a hover")
-    # A press naming no pass this build knows is the task it was.
     alone = say.event_said(
         "pressed", by=say.YOU, here=say.VANTAGE_FILE, own=file, payload={"passes": ["x"]}
     )
@@ -546,7 +510,6 @@ def test_presses_folded_in_the_feed_say_their_passes() -> None:
 async def test_a_press_says_again_only_where_every_file_had_been_read_before(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """In App History and on a file's own page: a first import's read is no second one."""
     from sift.kernel.access import sentences as say
     from sift.kernel.access.history_feed import presses_recent
 
@@ -575,7 +538,6 @@ async def test_a_press_says_again_only_where_every_file_had_been_read_before(
     page = [_words(one) for one in await _lines(temp_db, access, actors.admin, world.solo)]
     assert page == ["You had Sift read the details of solo.mp4"]
 
-    # One of the two had been read before: not both, so the line does not say so.
     later = LATER + 5_000
     for asset in (world.solo, world.loose):
         await _press(temp_db, asset, "details", actors.admin.id, at=later)
@@ -618,8 +580,6 @@ def test_again_is_said_of_the_read_and_not_of_another_pass_beside_it() -> None:
 async def test_fingerprints_sift_made_with_nobody_pressing_are_sift_s(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The ledger's fingerprints line keeps Sift as who did it where no press of that pass covers
-    its moment, even beside a press of another pass at the same moment."""
     async with temp_db.write() as connection:
         await record_event(
             connection,
@@ -643,8 +603,6 @@ async def test_fingerprints_sift_made_with_nobody_pressing_are_sift_s(
 async def test_a_look_for_faces_whose_record_will_not_read_still_says_it_looked(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A look's counts are its act's payload; one that will not read says the look happened and
-    nothing it cannot vouch for."""
     async with temp_db.write() as connection:
         await record_event(
             connection,
@@ -681,8 +639,6 @@ def _act(payload: object, *, actor_id: str | None = "u-1") -> LedgerEvent:
 
 
 def test_a_pressed_act_that_names_no_pass_or_no_presser_is_no_press() -> None:
-    """A press is a presser and the passes the job ran. An act missing either (an empty or
-    malformed list of passes, or no presser) claims no pass line, so the line stays Sift's."""
     assert press_of(_act({"passes": ["faces"], "began": ARRIVED})) == Press(
         id="p-1", user_id="u-1", passes=("faces",), began=ARRIVED, ended=ARRIVED + 100
     )

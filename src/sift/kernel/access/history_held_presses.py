@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many acts of each press each User's Hidden holds back by a file, kept as the record and
-Hidden change, so App History's page reads a press's answer and never the acts of every hidden file.
-
-`workbench_held_files` are the files counted in: every other table here is that list and the record
-summed, and nothing else. A file whose verdict moved is owed (`workbench_held_owed`) and counted in
-or out by the write that moved it, or, where that moved many, behind it a page per write. A reader
-with a file owed reads the vault as if nothing were kept (`history_feed`), so these are never late.
-
-What is held back by a person, a tag, a folder or a place is few, and read as it was.
-"""
 
 from __future__ import annotations
 
@@ -57,12 +47,6 @@ from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
-# `named` and `files`: of an act on many files, how many it names and how many of those are counted
-# in: held once all are. `by_object`: done with a file counted in, which holds it alone.
-# A press's `verb`, `queue` and `under` are one act's, and say of every act of it what the feed
-# narrows on: its key holds them, but for the queue of an act with no verb, which is a receipt's.
-# `untold` and `standing` are of the acts counted; `objects` and `files` are how many files of that
-# Hidden it was done with and about, whatever their acts. Its other things: `history_held_things`.
 TABLES: Final = (
     """CREATE TABLE IF NOT EXISTS workbench_held_files (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -105,7 +89,6 @@ TABLES: Final = (
     THINGS_TABLE,
     "CREATE INDEX IF NOT EXISTS ix_workbench_held_presses_user"
     " ON workbench_held_presses(user_id, whole, under, verb, queue)",
-    # The presses done with or about one thing, a file apart: those are counted above.
     "CREATE INDEX IF NOT EXISTS ix_workbench_press_objects_thing"
     " ON workbench_press_objects(object_kind, object_id) WHERE object_kind <> 'asset'",
     "CREATE INDEX IF NOT EXISTS ix_workbench_press_subjects_thing"
@@ -113,7 +96,6 @@ TABLES: Final = (
 )
 
 
-#: Whether the act `d` is counted among those the viewer's files hold back.
 COUNTED: Final = splice(
     """(CASE WHEN d.touched IS NULL THEN {{BY_ANOTHER}}
      ELSE EXISTS (SELECT 1 FROM workbench_held_many m
@@ -122,16 +104,13 @@ COUNTED: Final = splice(
     HELD=put(MANY_HELD, R="m"),
 )
 
-#: Whether what is kept answers for the viewer: no file of theirs owed, every press summed, and no
-#: filing that leaves a file of theirs without a row.
 KEPT_ANSWERS: Final = """(NOT EXISTS (SELECT 1 FROM workbench_held_owed WHERE user_id = :viewer)
      AND NOT EXISTS (SELECT 1 FROM workbench_held_again)
      AND NOT EXISTS (SELECT 1 FROM workbench_press_totals WHERE whole = 0)
      AND NOT EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer))"""
 
-# Not OR IGNORE: inside a trigger that gives way to the statement that fired it.
+# quirk: SQLite overrides an OR IGNORE inside a trigger with that of the statement that fired it
 _ONCE = " ON CONFLICT DO NOTHING"
-# The press the act `{{ACT}}` is in summed again whole as the write ends.
 _AGAIN = (
     "INSERT INTO workbench_held_again (press_id) SELECT q.press_id"  # noqa: S608
     " FROM workbench_decisions q WHERE q.id = {{ACT}} AND q.press_id IS NOT NULL" + _ONCE
@@ -156,9 +135,7 @@ _ONE_LESS = splice(
     STANDS=stands("OLD"),
 )
 
-# --- what an act does to them ---
 
-# The Users who have the act `NEW`, on one file or a few, held by a file.
 _HOLDERS = """(SELECT h.user_id FROM workbench_decision_subjects s
           CROSS JOIN workbench_held_files h ON h.file_id = s.subject_id
          WHERE s.decision_id = NEW.id AND s.kind = 'asset'
@@ -193,8 +170,6 @@ SELECT NEW.press_id WHERE NEW.press_id IS NOT NULL
     HOLDERS=_HOLDERS,
     ONE_MORE=_ONE_MORE,
 )
-# One write of `named` and `files` together: apart, an act all of whose files are in Hidden would be
-# let go and taken in again for each of them.
 _FILE_NAMED = splice(
     """{{ASK_ONCE}};
 {{THING}};
@@ -241,7 +216,6 @@ _OF_MANY = (
 
 
 def _many_moves(row: str, held: str) -> tuple[str, str]:
-    """The Users `row` of the acts on many files says hold it, and its two sums."""
     users = f"(SELECT {row}.user_id AS user_id WHERE {held})"
     sums = [put(_OF_MANY, WHAT=what("d"), ROW=row) for what in (untold, stands)]
     return users, f"{sums[0]} AS a, {sums[1]} AS b"
@@ -267,7 +241,6 @@ _WHOLE = """EXISTS (SELECT 1 FROM workbench_press_totals w
                  WHERE w.press_id = workbench_held_presses.press_id AND w.whole = 1
                    AND workbench_held_presses.acts >= w.acts)"""
 
-# An act that changes where it stands: its share of its press's two sums, and the thing done with.
 _SAME_PRESS = "OLD.press_id IS NEW.press_id AND NEW.press_id IS NOT NULL"
 _STANDS_ELSE = splice(
     """UPDATE workbench_held_presses
@@ -279,12 +252,10 @@ _STANDS_ELSE = splice(
     STANDS=stands("NEW"),
     HELD_BY=put(HELD_BY, ACT="NEW.id"),
 )
-# Not a file on either side: an act done with another file is held by others (`act_changes`).
 _NO_FILE = "OLD.{{KIND}} IS NOT 'asset' AND NEW.{{KIND}} IS NOT 'asset'"
 
 
 def _file_moves(thing: str, column: str) -> Callable[[str, str], str]:
-    """A file a press names for the first time, or no longer: its rows of the Users hiding it."""
 
     def moved(row: str, sign: str) -> str:
         if sign == "-":
@@ -306,12 +277,9 @@ def _file_moves(thing: str, column: str) -> Callable[[str, str], str]:
 _done_with_file = _file_moves("object_id", "objects")
 _about_file = _file_moves("subject_id", "files")
 
-# --- what a file does to them ---
 
 _OWE_FILE = "INSERT INTO workbench_held_owed (user_id, file_id)"
-# Of a User still there: one being deleted takes their rows along, and is owed nothing.
 _OWE_ROW = _OWE_FILE + " SELECT id, {{R}}.{{FILE}} FROM users WHERE id = {{R}}.user_id" + _ONCE  # noqa: S608
-# A file that came or went with a row kept of an earlier going.
 _OWE_GONE = (
     _OWE_FILE + " SELECT went.user_id, {{R}}.id FROM users u CROSS JOIN gone_from_hidden went"  # noqa: S608
     " ON went.user_id = u.id AND went.kind = 'asset' WHERE went.thing_id = {{R}}.id" + _ONCE
@@ -398,7 +366,6 @@ TRIGGERS: Final[dict[str, str]] = {
             _about_file("OLD", "-"),
         ),
         SPENT,
-        # What no writer does today: the press is summed again whole as the write ends.
         (
             "workbench_held_file_changes",
             "AFTER UPDATE ON workbench_decision_subjects"
@@ -492,11 +459,8 @@ TRIGGERS: Final[dict[str, str]] = {
     )
 }
 
-# --- files counted in and out ---
 
 _PAGE = "SELECT user_id, file_id FROM workbench_held_owed ORDER BY user_id, file_id LIMIT ?"
-# Of the owed files `:files` of `:user`: whether Hidden holds each, there or gone, and whether it is
-# counted in.
 _NOW = """
 SELECT f.value AS file,
        EXISTS (SELECT 1 FROM viewer_assets v
@@ -520,8 +484,6 @@ _PAID = (
     "DELETE FROM workbench_held_owed"
     " WHERE user_id = :user AND file_id IN (SELECT value FROM json_each(:files))"
 )
-# Every act naming one of these files, read once for all a page counts of it: `others` where it is on
-# many, or another file holds it (asked while none of these is counted in).
 _NAMED_BY = put(
     NAMING,
     WHAT=splice(
@@ -534,7 +496,6 @@ _NAMED_BY = put(
     ),
     AND="",
 )
-# What a page comes to for each press, `:presses`: a JSON list of each press and its sums.
 _PRESSES = splice(
     """INSERT INTO workbench_held_presses
        (user_id, press_id, acts, untold, standing, objects, files)
@@ -586,8 +547,6 @@ _MANY_NONE = """DELETE FROM workbench_held_many
         CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
            ON d.object_kind = 'asset' AND d.object_id = f.value)"""
 _OWN_ROWS_IN = own_rows_in(COUNTED.replace(":viewer", ":user"))
-#: What a page of files in Hidden writes once their acts are read, and one of files out of it; the
-#: second of each only where an act of theirs is on many files or held by another.
 COMES_IN: Final = ((_PRESSES, _COUNT_IN, THINGS_IN), (OWN_ROWS_OUT, _MANY, _MANY_WITH))
 GOES_OUT: Final = (
     (THINGS_OUT,),
@@ -596,7 +555,6 @@ GOES_OUT: Final = (
 )
 
 
-# Presses summed again whole from the files counted in.
 _AGAIN_ACTS = (
     "FROM workbench_held_again p CROSS JOIN workbench_decisions d ON d.press_id = p.press_id"
 )
@@ -673,8 +631,6 @@ ANY_AGAIN: Final = (
 
 @dataclass(slots=True)
 class _Moved:
-    """What a page of files moves: the acts they alone hold, and each press's sums."""
-
     acts: dict[str, str] = field(default_factory=dict)
     objects: Counter[tuple[str, str, str]] = field(default_factory=Counter)
     sums: dict[str, list[int]] = field(default_factory=dict)
@@ -730,7 +686,6 @@ async def _goes_out(connection: Connection, user: str, files: list[str]) -> None
 
 
 async def settle_page(connection: Connection, limit: int) -> int:
-    """The next `limit` owed files counted in or out, in this write: how many there were."""
     rows = await connection.execute_fetchall(_PAGE, (limit,))
     owed: dict[str, list[str]] = {}
     for row in rows:
@@ -748,18 +703,15 @@ async def settle_page(connection: Connection, limit: int) -> int:
     return sum(len(files) for files in owed.values())
 
 
-#: The most files a write that moved them counts itself: more are left to the pages behind it.
 SETTLED_NOW = 50
 _MORE_OWED = "SELECT 1 FROM workbench_held_owed LIMIT 1 OFFSET ?"
 ANY_OWED: Final = "SELECT 1 FROM workbench_held_owed LIMIT 1"
 
-#: Off in a test that drives the pages itself.
 RUN_PAGES = True
 _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
 
 
 async def settle(connection: Connection) -> None:
-    """Before a write commits: the few files it owed counted, or the pages for many started."""
     if not await tables_held.holds(connection, "workbench_held_owed"):
         return
     try:
@@ -768,7 +720,7 @@ async def settle(connection: Connection) -> None:
                 await connection.execute(statement)
         if not await connection.execute_fetchall(ANY_OWED, ()):
             return
-    except OperationalError:  # the table dropped since, as an older record's step does
+    except OperationalError:
         tables_held.forget(connection)
         return
     if not await connection.execute_fetchall(_MORE_OWED, (SETTLED_NOW,)):
@@ -792,27 +744,21 @@ def _start(database: Database) -> None:
 
 
 async def _behind(database: Database) -> None:
-    # Started by whichever write left files owed: a request's context would make every page its.
     foreground.in_the_background()
     await fill_owed(database)
 
 
-#: The most files one page counts, and the first page of a run: grown by what each held.
 FILL_PAGE = 1_000
 FIRST_FILL = 50
 
 
 async def fill_owed(database: Database) -> None:
-    """Every owed file counted."""
     await in_pages(database, ANY_OWED, settle_page)
 
 
 async def in_pages(
     database: Database, any_owed: str, page: Callable[[Connection, int], Awaitable[object]]
 ) -> None:
-    """What `any_owed` finds, a `page` of it per write sized by what the last held the writer for. A
-    press also leaves pages to Hidden's own run (`visibility_refill`): they take turns, so a
-    request waits behind one page and never two."""
     pacer = PagePacer(FIRST_FILL, most=FILL_PAGE)
     try:
         while await database.fetch_all(any_owed):
@@ -824,14 +770,9 @@ async def in_pages(
             pacer.held((time.monotonic() - began) * 1000)
             await asyncio.sleep(pacer.pause)
     except Exception as failure:
-        # Taken up again by the next write that owes many, or the next start; a read meanwhile asks
-        # the vault as before.
         log.warning("history.kept_presses_stopped", error=repr(failure))
 
 
-# --- every start ---
-
-# What Hidden holds and what is counted in, wherever they differ.
 _OWE_DIFFERENCES = splice(
     """{{OWE}}
 SELECT v.user_id, v.asset_id FROM viewer_assets v
@@ -866,20 +807,14 @@ _TRIGGERS_THERE = (
     " AND name IN (SELECT value FROM json_each(?))"
 )
 _NO_TRIGGER = "DROP TRIGGER IF EXISTS {{NAME}}"
-#: The same triggers dropped, for a test that takes the record back to an older shape.
 HELD_DROPS: Final = tuple(splice(_NO_TRIGGER, NAME=name) for name in TRIGGERS)
 
 
 async def drop_older(connection: Connection) -> None:
-    """The presses' rows of an older shape gone, and their triggers with them, so `keep_true` counts
-    everything again: nothing here but what Hidden and the record give."""
     await connection.execute("DROP TABLE IF EXISTS workbench_held_presses")
 
 
 async def keep_true(connection: Connection) -> None:
-    """The step and every start: the tables and triggers there. Where a trigger was missing or
-    older everything is counted again, owed whatever Hidden holds; with every trigger in place
-    the counts were kept by them, and a start reads nothing that grows with Hidden."""
     for statement in TABLES:
         await connection.execute(statement)
     there = {
@@ -888,9 +823,8 @@ async def keep_true(connection: Connection) -> None:
     }
     if all(there.get(name) == ddl for name, ddl in TRIGGERS.items()):
         return
-    # None in place while everything goes: each row emptied would move the sums of its press.
     for name in TRIGGERS:
-        # nosemgrep: sift-no-string-built-sql (this module's own triggers)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(splice(_NO_TRIGGER, NAME=name))
     for statement in _EMPTIED:
         await connection.execute(statement)
@@ -900,7 +834,6 @@ async def keep_true(connection: Connection) -> None:
 
 
 async def any_owed(database: Database) -> bool:
-    """Asked by the start: whether a file is still to be counted."""
     there = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_held_owed'"
     return bool(await database.fetch_all(there)) and bool(await database.fetch_all(ANY_OWED))
 

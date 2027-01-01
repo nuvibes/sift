@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who sees a file after a rule or a Move takes it to another folder: whoever the folder it lands in
-is shared with, read through the real visibility read. Nothing of the folder it left goes with it."""
 
 from __future__ import annotations
 

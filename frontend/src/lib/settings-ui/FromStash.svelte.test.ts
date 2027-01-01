@@ -1,5 +1,3 @@
-/* Importing a Stash library: what the row offers while a new read is on its way. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -17,7 +15,6 @@ const switching = vi.hoisted(() => ({ follow: vi.fn(async () => true) }));
 
 vi.mock('./follow-switch', () => ({ followSwitch: switching.follow }));
 
-/* The desktop application's file dialog, when a test says the shell is there. */
 const shell = vi.hoisted(() => ({ file: null as string | null, present: false }));
 vi.mock('$lib/bridge', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/bridge')>();
@@ -108,8 +105,6 @@ it('stops offering to import the last read once a new read starts', async () => 
 	expect(host.textContent).not.toContain('Import into this library');
 });
 
-/* The database is chosen, never typed: in the desktop application its own file dialog answers
-   the path, and the read is asked for that file immediately. */
 it('reads the file chosen in the desktop file dialog, with no box to type in', async () => {
 	calls.post.mockClear();
 	calls.get.mockImplementation(async () => null);
@@ -134,12 +129,9 @@ it('reads the file chosen in the desktop file dialog, with no box to type in', a
 	expect(calls.post).toHaveBeenCalledWith('/stash-migration/read', {
 		body: { path: 'D:\\Stash\\stash-go.sqlite' }
 	});
-	// Chosen in the system's own dialog, its folder is given to Sift first, as Add a folder does.
 	expect(calls.post.mock.calls[0]).toEqual(['/library/grants', { body: { path: 'D:\\Stash' } }]);
 });
 
-/* In a browser the chooser is Add a folder's: the folders Sift has and this device, walked down to
-   the database FILE, which is what is read; a folder is never what is chosen. */
 it('chooses the database file in the chooser, never a folder, and grants a folder off the device', async () => {
 	const database = { name: 'stash-go.sqlite', path: 'D:\\stash\\stash-go.sqlite' };
 	calls.get.mockImplementation(
@@ -305,7 +297,6 @@ it('makes a new library for the read by name, then follows Sift onto it', async 
 	for (let turn = 0; turn < 4; turn++) await tick();
 	flushSync();
 
-	// No pictures in this read, so there is no choice to make and none is sent.
 	expect(calls.post).toHaveBeenCalledWith('/stash-migration/new-library', {
 		body: { name: 'Stash at home', pictures: false, blobs: null }
 	});
@@ -397,7 +388,6 @@ it('lists what waits for its file: by name, by Stash path, with what waits on it
 	);
 	expect(rows[1]).toContain('A stillPicture');
 	expect(rows[1]).toContain('/media/stash/Clips/still.jpg');
-	// Two rows fit on one page, so there is nothing to page through.
 	expect(fold.textContent).not.toContain('of 2 waiting');
 });
 
@@ -499,7 +489,6 @@ it('offers the pictures with the press, and asks for the blobs folder only when 
 	expect(host.textContent).toContain(
 		"Use Stash's pictures as covers for 1,200 People and 150 Sites that don't have one yet"
 	);
-	// Offered as the folder beside the database, shown chosen rather than in a box to type in.
 	const folder = host.querySelector('#stash-blobs') as HTMLElement;
 	expect(folder.textContent).toContain('blobs');
 	expect(host.querySelector('input#stash-blobs')).toBeNull();

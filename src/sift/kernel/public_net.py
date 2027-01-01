@@ -1,29 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The public internet and nothing else: the rule, and the proxy that holds the download tools to it.
-
-A download is a link somebody pasted, fetched by the server. Everything reached from it (the page,
-a CDN the page names, a redirect, every segment of a playlist) must be on the public internet:
-never this machine's loopback, the private network it sits on, a link-local or metadata address.
-`address_is_public` is that rule, in one place, for every way Sift fetches on a stranger's say-so.
-
-Sift's own fetches apply it to every connection they open. The two download tools cannot be reached
-that way: they are separate programs that follow redirects and fetch segments themselves. So they
-are told to use `ToolProxy`, a proxy on loopback that applies the rule to every connection they ask
-for (CONNECT for https, an absolute-URI request for plain http) and answers 403 for a
-destination that is not public, before anything is opened.
-
-**Direct**, the name is resolved here, every address it offers is checked, and the connection goes
-to the checked address itself, so a name that answers differently a moment later reaches nothing new.
-
-**Through a tunnel**, the proxy is chained to the tunnel's own, and a name is NOT resolved here: a
-lookup on this machine would tell this machine's resolver every site the tunnel carries. A literal
-address is checked; a name is resolved inside the tunnel, whose private ranges are the provider's
-and not this network's.
-
-The proxy runs on a thread of its own with its own event loop, so the bytes of a download never
-queue behind a page being served. It starts on first use and lives as long as the process;
-`ToolProxy.close` lets it go at shutdown.
-"""
 
 from __future__ import annotations
 
@@ -49,26 +24,19 @@ log = get_logger(__name__)
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
-#: The most a request or response head may be. A tool's head is a few hundred bytes.
 HEAD_LIMIT = 64 * 1024
 
-#: How long a client may take to send its request head once connected.
 HEAD_TIMEOUT_SECONDS = 30.0
 
-#: How long opening a connection to a destination, or to the tunnel's proxy, may take.
 CONNECT_TIMEOUT_SECONDS = 30.0
 
-#: The largest piece moved in one step of a relay.
 RELAY_CHUNK = 64 * 1024
 
-#: How many runs' traffic is kept to be asked about. A run is asked once, right after it ends.
 REMEMBERED_RUNS = 256
 
-#: The status line of a refusal. The reason phrase is what a tool quotes when it reports the failure.
 REFUSED_STATUS = "403 Blocked by Sift: not a public address"
 
-#: Request headers that belong to the hop from the tool to this proxy and never travel further.
-#: `Expect` is dropped so no destination answers `100 Continue`, which would be a second head.
+# quirk: A server may answer Expect with a 100 Continue head of its own before the real one
 _REQUEST_HOP_BY_HOP = frozenset(
     {
         "connection",
@@ -81,33 +49,19 @@ _REQUEST_HOP_BY_HOP = frozenset(
     }
 )
 
-#: Response headers that belong to the hop from the destination to this proxy.
 _RESPONSE_HOP_BY_HOP = frozenset({"connection", "keep-alive", "proxy-connection"})
 
-#: A host the C library reads as a numeric IPv4 address without asking DNS: `2130706433`,
-#: `0177.0.0.1`, `0x7f.1`, `127.1`.
+# quirk: The C library reads 2130706433, 0x7f.1 and 127.1 as IPv4 addresses without asking DNS
 _NUMERIC_IPV4 = re.compile(r"^(0x[0-9a-f]+|[0-9]+)(\.(0x[0-9a-f]+|[0-9]+)){0,3}$", re.IGNORECASE)
 
-#: Resolves a host and port to every address it offers.
 Resolver = Callable[[str, int], Awaitable[list[str]]]
 
-#: Opens a connection to an address and port.
 Dialer = Callable[[str, int], Awaitable[tuple[asyncio.StreamReader, asyncio.StreamWriter]]]
 
 
-# --- the rule ------------------------------------------------------------------------------------
-
-
 def _blocked(ip: IPAddress) -> bool:
-    """Whether an address is one the server must never be pointed at.
-
-    `is_global` already excludes most of these; the rest are named so the intent is readable and a
-    change to one library's notion of "global" cannot silently open a hole. The metadata address
-    (169.254.169.254) is link-local and is caught by that.
-    """
     mapped = getattr(ip, "ipv4_mapped", None)
     if mapped is not None:
-        # ::ffff:127.0.0.1 is the IPv4 address for every purpose that matters here.
         ip = mapped
     return (
         not ip.is_global
@@ -117,18 +71,11 @@ def _blocked(ip: IPAddress) -> bool:
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_unspecified
-        # fec0::/10, deprecated but still routed inside some networks; `is_global` lets it by.
         or getattr(ip, "is_site_local", False)
     )
 
 
 def address_is_public(address: str) -> bool:
-    """Whether a resolved IP string is one the server may be pointed at.
-
-    The single home of the address policy: the pasted-link check, the connector that pins Sift's
-    own requests, and the tools' proxy all decide "public or not" here. An address that will not
-    even parse is not public.
-    """
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
@@ -137,11 +84,6 @@ def address_is_public(address: str) -> bool:
 
 
 def literal_address(host: str) -> IPAddress | None:
-    """The address a host names by itself, or None when it is a name.
-
-    Includes the legacy numeric IPv4 spellings a client turns into an address without asking DNS,
-    so `2130706433` is judged as the loopback address it is.
-    """
     bare = host.strip("[]").rstrip(".")
     try:
         return ipaddress.ip_address(bare)
@@ -156,25 +98,20 @@ def literal_address(host: str) -> IPAddress | None:
 
 
 def _names_this_machine(host: str) -> bool:
-    """`localhost` and every name under it, which resolve to loopback without asking DNS."""
     name = host.rstrip(".").lower()
     return name == "localhost" or name.endswith(".localhost")
 
 
-#: The only schemes Sift fetches.
 SAFE_SCHEMES = frozenset({"http", "https"})
 
 
 class UrlRejected(Exception):
-    """A URL may not be fetched; the message names no address, `reason` is a stable code."""
-
     def __init__(self, message: str, *, reason: str) -> None:
         super().__init__(message)
         self.reason = reason
 
 
 def named_here(host: str) -> list[str]:
-    """The address a host names without asking a resolver; empty for an ordinary name."""
     literal = literal_address(host)
     if literal is not None:
         return [str(literal)]
@@ -182,8 +119,6 @@ def named_here(host: str) -> list[str]:
 
 
 def refusal_of(url: str, addresses: Callable[[str], list[str]] = named_here) -> str | None:
-    """Why a URL may not be fetched, as a `UrlRejected.reason`, or None. `addresses` gives every
-    address the host offers; the default asks no resolver."""
     try:
         parts = urlsplit(url)
         host = parts.hostname
@@ -198,27 +133,16 @@ def refusal_of(url: str, addresses: Callable[[str], list[str]] = named_here) -> 
     return None
 
 
-# --- what one run went through -------------------------------------------------------------------
-
-
 @dataclass(frozen=True, slots=True)
 class Refusal:
-    """One connection the proxy would not open: where it was asked to go, and why not."""
-
-    #: `host:port`, as the tool asked. Never a path or a query.
     destination: str
-    #: A short stable code: `private_address` or `local_name`.
     reason: str
 
 
 @dataclass(frozen=True, slots=True)
 class Traffic:
-    """What one run of a tool sent through the proxy, once its connections have closed."""
-
     connections: int = 0
-    #: Bytes from the tool to its destinations, heads included.
     sent: int = 0
-    #: Bytes from the destinations back to the tool, heads included.
     received: int = 0
     refused: tuple[Refusal, ...] = ()
 
@@ -229,12 +153,7 @@ class _Tally:
     received: int = 0
 
 
-# --- one request ---------------------------------------------------------------------------------
-
-
 class _Answer(Exception):
-    """The proxy answers the tool itself rather than connecting it anywhere."""
-
     def __init__(self, status: str, text: str, refusal: Refusal | None = None) -> None:
         super().__init__(status)
         self.status = status
@@ -262,7 +181,6 @@ class _Request:
     headers: tuple[tuple[str, str], ...]
     host: str
     port: int
-    #: The run this request belongs to, from the proxy address the tool was handed.
     run: str | None
 
     @property
@@ -282,11 +200,6 @@ class _Request:
 
 
 def _run_of(headers: tuple[tuple[str, str], ...]) -> str | None:
-    """The run named in the proxy address's password, which a tool sends as Basic credentials.
-
-    The password rather than the user: a client that is handed a user with no password sends no
-    credentials at all.
-    """
     for key, value in headers:
         if key.lower() != "proxy-authorization":
             continue
@@ -302,7 +215,6 @@ def _run_of(headers: tuple[tuple[str, str], ...]) -> str | None:
 
 
 def _parse(head: bytes) -> _Request:
-    """A request head, as a tool sends it to a proxy. Raises `_Answer` for anything else."""
     lines = head.decode("latin-1").split("\r\n")
     parts = lines[0].split(" ")
     if len(parts) != 3 or not parts[2].startswith("HTTP/1."):
@@ -336,7 +248,6 @@ def _parse(head: bytes) -> _Request:
 def _without(
     headers: tuple[tuple[str, str], ...], hop_by_hop: frozenset[str]
 ) -> list[tuple[str, str]]:
-    """The headers that travel on, less the hop-by-hop ones and any `Connection` names."""
     named = {
         token.strip().lower()
         for key, value in headers
@@ -352,11 +263,6 @@ def _head(first: str, headers: list[tuple[str, str]]) -> bytes:
 
 
 def _forward_head(request: _Request, *, absolute: bool) -> bytes:
-    """The request as it travels on: to a tunnel's proxy whole, to a destination in origin form.
-
-    `Connection: close` on every one: the next request a tool makes may be to another host, and it
-    must come back through the proxy to be judged rather than ride a connection already open.
-    """
     if absolute:
         target = request.target
     else:
@@ -369,7 +275,6 @@ def _forward_head(request: _Request, *, absolute: bool) -> bytes:
 
 
 def _response_head(head: bytes) -> bytes:
-    """A destination's response head, told the connection closes after it."""
     lines = head.decode("latin-1").split("\r\n")
     headers: list[tuple[str, str]] = []
     for line in lines[1:]:
@@ -380,7 +285,6 @@ def _response_head(head: bytes) -> bytes:
 
 
 def _body_length(request: _Request) -> int:
-    """How many body bytes follow a plain request's head."""
     if request.header("transfer-encoding") is not None:
         raise _Answer("501 Not Implemented", "A chunked request body isn't proxied.")
     declared = request.header("content-length")
@@ -401,7 +305,6 @@ async def _pump(
 
 
 async def _first_of(*work: Awaitable[None]) -> None:
-    """Run each until one finishes, then stop the rest. A closed or reset side ends the relay."""
     tasks = [asyncio.ensure_future(item) for item in work]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -412,7 +315,6 @@ async def _first_of(*work: Awaitable[None]) -> None:
 
 
 async def _discard(source: asyncio.StreamReader) -> None:
-    """Read until the tool closes. Anything it sends after its request is not proxied."""
     while await source.read(RELAY_CHUNK):
         pass
 
@@ -435,9 +337,6 @@ async def _closed(writer: asyncio.StreamWriter) -> None:
         await writer.wait_closed()
 
 
-# --- the proxy -----------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True, slots=True)
 class _Upstream:
     url: str
@@ -446,7 +345,6 @@ class _Upstream:
 
 
 def _upstream_of(url: str | None) -> _Upstream | None:
-    """The tunnel's proxy a listener chains to. Only a plain HTTP proxy, which is what a tunnel is."""
     if url is None:
         return None
     parts = urlsplit(url)
@@ -475,38 +373,18 @@ class _Run:
 
 
 class ToolProxy:
-    """A loopback proxy the download tools are told to use, refusing any destination not public.
-
-    One listener per way out: direct, or chained to one tunnel's proxy. Each address handed out
-    names a run of its own in its credentials, so what one run was refused can be asked afterwards
-    without mixing it with another run on the same route. The credentials name a run and grant
-    nothing; a connection without them is served the same way.
-    """
-
     def __init__(self, *, resolve: Resolver | None = None, dial: Dialer | None = None) -> None:
         self._resolve = resolve if resolve is not None else _default_resolve
         self._dial = dial if dial is not None else _default_dial
-        # Two locks, because the proxy's own thread takes one of them. `_starting` guards the loop
-        # and the listeners and is never taken there, so a caller may hold it while waiting for a
-        # listener to start; `_lock` guards the runs, which the proxy's thread records into.
         self._starting = threading.Lock()
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._listeners: dict[_Upstream | None, _Listener] = {}
         self._runs: OrderedDict[str, _Run] = OrderedDict()
-        # Touched only on the proxy's own loop.
         self._handlers: set[asyncio.Task[object]] = set()
 
-    # --- the caller's side, on any thread ---
-
     def address_for(self, upstream: str | None = None) -> str:
-        """The proxy address one run of a tool is handed, chained to `upstream` when there is one.
-
-        Starts the proxy on first use. Raises ValueError for an upstream that is not a plain HTTP
-        proxy. Nothing here waits on the network; the first address for a way out waits for the
-        proxy's own thread to start accepting on it, so it is served from the moment it is handed.
-        """
         chained = _upstream_of(upstream)
         run = secrets.token_hex(8)
         with self._starting:
@@ -520,7 +398,6 @@ class ToolProxy:
         return f"http://sift:{run}@127.0.0.1:{listener.port}"
 
     def traffic_of(self, address: str) -> Traffic | None:
-        """What the run handed `address` went through, or None for an address this did not hand out."""
         run = urlsplit(address).password
         with self._lock:
             found = self._runs.get(run) if run is not None else None
@@ -529,7 +406,6 @@ class ToolProxy:
             return Traffic(found.connections, found.sent, found.received, tuple(found.refused))
 
     def chained_to(self, address: str) -> str | None:
-        """The tunnel proxy the listener behind `address` chains to; None when it goes direct."""
         port = urlsplit(address).port
         with self._starting:
             for listener in self._listeners.values():
@@ -538,7 +414,6 @@ class ToolProxy:
         raise LookupError("That address isn't one this proxy handed out.")
 
     def close(self) -> None:
-        """Stop every listener and connection, and the proxy's thread. The next use starts it again."""
         with self._starting:
             loop, thread = self._loop, self._thread
             listeners = list(self._listeners.values())
@@ -551,18 +426,14 @@ class ToolProxy:
             done.result(timeout=5)
         loop.call_soon_threadsafe(loop.stop)
         thread.join(timeout=5)
-        # A loop that did not stop in that time is left to the process exit rather than waited on.
         with contextlib.suppress(RuntimeError):
             loop.close()
-
-    # --- setting up, under `_starting` ---
 
     def _listen(self, chained: _Upstream | None) -> _Listener:
         loop = self._running_loop()
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            # On Windows another program may otherwise bind the same port with SO_REUSEADDR and
-            # receive the tools' connections in this proxy's place.
+            # quirk: Windows lets another program bind a port already in use through SO_REUSEADDR
             exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
             if exclusive is not None:
                 sock.setsockopt(socket.SOL_SOCKET, exclusive, 1)
@@ -570,8 +441,6 @@ class ToolProxy:
             sock.listen()
             sock.setblocking(False)
             port = int(sock.getsockname()[1])
-            # Under a context of its own: `call_soon_threadsafe` copies the caller's, and every
-            # connection the listener accepts would then log under whichever download started it.
             started = contextvars.Context().run(
                 asyncio.run_coroutine_threadsafe, self._serve(sock, chained), loop
             )
@@ -590,8 +459,6 @@ class ToolProxy:
             thread.start()
             self._loop, self._thread = loop, thread
         return self._loop
-
-    # --- on the proxy's loop ---
 
     async def _serve(self, sock: socket.socket, upstream: _Upstream | None) -> asyncio.Server:
         async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -612,7 +479,6 @@ class ToolProxy:
         client_writer: asyncio.StreamWriter,
         upstream: _Upstream | None,
     ) -> None:
-        # Always a task: the server runs each connection as one.
         task = cast("asyncio.Task[object]", asyncio.current_task())
         self._handlers.add(task)
         tally = _Tally()
@@ -695,7 +561,6 @@ class ToolProxy:
     async def _open(
         self, request: _Request, upstream: _Upstream | None
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-        """Judge the destination, then connect: to it, or to the tunnel's proxy in front of it."""
         literal = literal_address(request.host)
         if literal is not None:
             self._judge(request, [str(literal)])
@@ -703,7 +568,6 @@ class ToolProxy:
             if literal is None and _names_this_machine(request.host):
                 raise self._refusal(request, "local_name")
             log.info("tool_proxy.passed", destination=request.destination, route="tunnel")
-            # The tunnel's own proxy on loopback, reached as it is: it is not a destination.
             return await self._connect(upstream.host, upstream.port, _default_dial)
         try:
             addresses = await self._resolve(request.host, request.port)
@@ -725,7 +589,6 @@ class ToolProxy:
         raise _Answer("502 Bad Gateway", "Sift couldn't connect to that address.")
 
     def _judge(self, request: _Request, addresses: list[str]) -> None:
-        """Refuse unless every address is public: a client is free to connect to any of them."""
         if not addresses or not all(address_is_public(address) for address in addresses):
             raise self._refusal(request, "private_address")
 
@@ -752,7 +615,6 @@ class ToolProxy:
         server_writer: asyncio.StreamWriter,
         tally: _Tally,
     ) -> None:
-        """Ask the tunnel's proxy for the tunnel the tool asked this one for."""
         asked = (f"CONNECT {request.target} HTTP/1.1\r\nHost: {request.target}\r\n\r\n").encode(
             "latin-1"
         )
@@ -767,8 +629,6 @@ class ToolProxy:
         status = head.split(b" ", 2)[1:2]
         if status != [b"200"]:
             raise _Answer("502 Bad Gateway", "The tunnel couldn't connect to that address.")
-
-    # --- the record, from the proxy's loop ---
 
     def _refused(self, request: _Request | None, refusal: Refusal) -> None:
         with self._lock:
@@ -790,7 +650,6 @@ def _add(tally: _Tally, *, sent: int = 0, received: int = 0) -> None:
     tally.received += received
 
 
-#: The one proxy the download tools use, for the life of the process.
 TOOL_PROXY = ToolProxy()
 
 

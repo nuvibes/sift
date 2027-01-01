@@ -1,10 +1,3 @@
-/*
- * In swap mode a card that will not go wears the pick's shape in the danger colour with the
- * do-not-swap mark, a press on it picks nothing and says why with the switch that changes it, and a
- * drag across it leaves it out. Out of the mode the card is drawn as it always was.
- *
- * Real cards, as the People wall hands them their rows' marks (`refusedMark`).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

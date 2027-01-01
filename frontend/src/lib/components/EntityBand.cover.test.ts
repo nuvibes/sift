@@ -1,4 +1,3 @@
-/* The ways out of the band of named things, and what stands when one of its two reads fails. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -37,7 +36,6 @@ const HEART = {
 	concealed: false
 };
 
-/** Answers per word; an Error is a refusal. */
 let named: Record<string, unknown[] | Error>;
 let hearted: Record<string, unknown[] | Error>;
 let host: HTMLElement;

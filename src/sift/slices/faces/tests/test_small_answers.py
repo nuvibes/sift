@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Small answers at the edges: nobody to compare, nothing recording, somebody already gone."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ import dataclasses
 import numpy as np
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import Ingested
@@ -22,13 +21,13 @@ from sift.slices.faces.store import Store
 from sift.slices.faces.store_records import Standing
 from sift.slices.faces.tests.conftest import make_person, person_vector
 from sift.slices.faces.tests.test_clear_groups import known
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     clip,
     group,
     library,
     toward,
 )
-from sift.slices.faces.tests.test_pairs import Alike, admin, alike  # noqa: F401 (fixtures)
+from sift.slices.faces.tests.test_pairs import Alike, admin, alike  # noqa: F401
 
 pytestmark = pytest.mark.integration
 

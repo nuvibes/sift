@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Adding a folder that is refused, and one Sift can read but not write. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -20,7 +19,6 @@ afterEach(() => {
 
 const BEACH = { name: 'beach', path: 'D:\\media\\beach' };
 
-/** The dialog open, with the picker standing in one folder. */
 async function openIn(
 	folder: { writable: boolean; readOnlyMount: boolean; selected?: null },
 	refusal?: string

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file a program has open, on its way to another folder: waited for a moment, then said as what
-it is. Sift's own tasks open every file they read, so a file just imported is held now and then."""
 
 from __future__ import annotations
 
@@ -17,13 +15,10 @@ from sift.slices.organize.asking import Rename, rename
 
 log = get_logger(__name__)
 
-#: How long a task waits, over all of its files; one of them has `HELD_WAIT_SECONDS` of it at most.
 TASK_WAIT_SECONDS: Final = 30.0
 
-#: How many files of one act are asked after: each question costs a fifth of a second.
 MOST_ASKED: Final = 4
 
-#: Why a file stayed, for one and for several, by who has it open.
 OPEN_IN_SIFT: Final = (
     "Sift is using the file for a task or a player. Try again in a moment.",
     "Sift is using the files for a task or a player. Try again in a moment.",
@@ -32,7 +27,6 @@ OPEN_ELSEWHERE: Final = (
     "Another app is using the file. Close it in that app, then try again.",
     "Another app is using the files. Close them in that app, then try again.",
 )
-#: Where nobody can say which program it is.
 OPEN: Final = (
     "An app is using the file. Close it if you have it open, then try again in a moment.",
     "An app is using the files. Close the files if you have them open, then try again in a moment.",
@@ -40,8 +34,6 @@ OPEN: Final = (
 
 
 class _Patience:
-    """What is left of one act's wait, over all of its files, and of its questions."""
-
     def __init__(self, seconds: float) -> None:
         self.left = seconds
         self.asks = MOST_ASKED
@@ -52,7 +44,6 @@ _PATIENCE: ContextVar[_Patience | None] = ContextVar("held_patience", default=No
 
 @contextlib.contextmanager
 def waiting_for_held(seconds: float = HELD_WAIT_SECONDS) -> Iterator[None]:
-    """The moves and renames made inside wait for files a program has open, `seconds` in all."""
     token = _PATIENCE.set(_Patience(seconds))
     try:
         yield
@@ -67,9 +58,6 @@ async def once_free[Refused: LibraryWriteRefused](
     refused: type[Refused],
     let_go: Callable[[], None],
 ) -> None:
-    """Move a file within its disk, trying again while it is held and the act has patience left.
-    `move` raises `refused` where a program has the file open, whereupon `let_go` stops Sift's own
-    tasks on it (`being_moved`); it is raised again saying whose."""
     patience = _PATIENCE.get()
     kept: list[Refused] = []
 
@@ -96,7 +84,6 @@ async def _whose(source: Path, patience: _Patience) -> tuple[str, str]:
     if patience.asks <= 0:
         return OPEN
     patience.asks -= 1
-    # Loaded here: only a file that stayed pays for it.
     from sift.kernel import file_holders
 
     found = await file_holders.who_holds(source)

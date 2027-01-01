@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTree, type Folder } from './tree';
 
-/* The shape, and the one case that looks like a bug and is not. */
-
 const ROOT = 'root-1';
 
 function folder(id: string, name: string, parent_id: string | null, root_id = ROOT): Folder {
@@ -24,7 +22,6 @@ function folder(id: string, name: string, parent_id: string | null, root_id = RO
 	};
 }
 
-// Videos            (the folder standing for the root) clips holiday archive
 const LIBRARY: Folder[] = [
 	folder('videos', 'Videos', null),
 	folder('clips', 'clips', 'videos'),
@@ -48,14 +45,12 @@ describe('buildTree', () => {
 	});
 
 	it('leaves a folder with no children without a children array', () => {
-		// What the Tree reads to decide whether there is anything to open.
 		const tree = buildTree(LIBRARY);
 		const archive = tree[0].children?.find((child) => child.id === 'archive');
 		expect(archive?.children).toBeUndefined();
 	});
 
 	it('shows a shared folder whose parent is concealed, at the top', () => {
-		// Not defensive: restrict a folder, share one inside it, and this is what the server sends.
 		const shared = [folder('videos', 'Videos', null), folder('holiday', 'holiday', 'clips')];
 
 		const tree = buildTree(shared);

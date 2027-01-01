@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one record of a task: which state its facts are, and what goes with each state."""
 
 from __future__ import annotations
 
@@ -45,26 +44,21 @@ FAILED = Failed(runs=2, why="It broke.", retry_helps=False)
         (Facts(), Doing.IDLE),
         (Facts(waiting=3), Doing.DUE),
         (Facts(waiting=3, running=1), Doing.WORKING),
-        # Between two of its tasks, or two files the read hands it, it is still at work.
         (Facts(waiting=3, going_on=True), Doing.WORKING),
         (Facts(going_on=True, left=Left(coming=9)), Doing.WORKING),
         (Facts(left=Left(coming=9, on_request=2)), Doing.IDLE),
         (Facts(waiting=3, held=QUIET), Doing.HELD),
-        # Finishing the files in hand, a pause is said; quiet hours are not.
         (Facts(running=1, held=PAUSED), Doing.HELD),
         (Facts(running=1, held=QUIET), Doing.WORKING),
         (Facts(later=TOMORROW), Doing.LATER),
         (Facts(later=TOMORROW, held=PAUSED), Doing.HELD),
         (Facts(on=False, waiting=1), Doing.OFF),
-        # Resume would start nothing of these, so they do not say Paused.
         (Facts(on=False, held=PAUSED), Doing.OFF),
         (Facts(ready=False, held=PAUSED), Doing.CANNOT_RUN),
         (Facts(on=False, running=1), Doing.WORKING),
         (Facts(ready=False, problem="No models."), Doing.CANNOT_RUN),
-        # A task that starts to find the models missing does nothing: the state holds still.
         (Facts(ready=False, running=2), Doing.CANNOT_RUN),
         (Facts(ready=False, part=True, running=2), Doing.WORKING),
-        # Of files another pass's models hold up, none is next; of files already done, none is left.
         (Facts(parked=6, problem="No models.", left=Left(queued=2)), Doing.CANNOT_RUN),
         (
             Facts(parked=6, problem="No models.", going_on=True, left=Left(queued=2)),
@@ -84,8 +78,6 @@ def test_the_state_of_some_facts(facts: Facts, state: Doing) -> None:
 
 
 def test_a_reason_is_said_with_its_state_alone() -> None:
-    """What holds a task, when it starts and when it ends each go with one state: none is left
-    beside another for a screen to choose between."""
     facts = Facts(
         problem="No models.",
         held=QUIET,
@@ -117,13 +109,11 @@ def test_a_task_at_rest_is_not_up_to_date_before_its_files_are_counted() -> None
 
 
 def test_a_task_at_rest_says_what_a_run_of_it_would_take_and_no_end() -> None:
-    """A press's price is known before the press; nothing counts down to it."""
     left = Left(on_request=90)
     resting = record_of(Facts(left=left, ends=ENDS))
     assert (resting.ends, resting.would_take) == (None, ENDS)
     assert record_of(Facts(ends=ENDS)).would_take is None, "with nothing left there is no run"
     assert record_of(Facts(left=left, ends=Ends(unknown=NoEnd.MEASURING))).would_take is None
-    # Something else of the task is queued: that has an end of its own, these files have none.
     beside = record_of(Facts(left=left, waiting=1, ends=ENDS))
     assert (beside.state, beside.ends, beside.would_take) == (Doing.DUE, None, None)
 

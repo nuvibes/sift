@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Is Sift keeping up: the four `/health` readings, and the figures behind them. */
 	import type { ServerHealth } from '$lib/shell/health';
 	import type { SelfTest } from '$lib/shell/selftest';
 	import Button from '$lib/components/common/Button.svelte';
@@ -11,37 +10,27 @@
 
 	let { health, selfTest }: { health: ServerHealth; selfTest: SelfTest | null } = $props();
 
-	/* How long the tick stays before the button goes back to offering the copy. */
 	const COPIED_FOR = 2000;
 
-	/* Above this many rows in one read, the number is drawn as a problem. */
 	const WIDE_READ_ROWS = 500;
-	/* Above this, a pause is long enough that somebody watching a video would see it. */
 	const NOTICEABLE_SECONDS = 0.25;
 
-	/* Tenths at most: this answers "did Sift stop", not by how many milliseconds. */
 	function readablePause(seconds: number): string {
 		if (seconds < 0.1) return COPY.pause.tiny;
 		return COPY.pause.seconds(seconds.toFixed(1));
 	}
 
-	/* Whole numbers: the figure only has to read as far too large. */
 	function roundedMicroseconds(measured: number): string {
 		return Math.round(measured).toLocaleString();
 	}
 
-	/* IS SIFT KEEPING UP: one sentence from the four `/health` readings (`kernel/diagnostics`),
-	 * which are behind Details. */
 	type Instrument = 'loop' | 'threads' | 'database' | 'queue';
 
 	interface Reading {
 		kind: Instrument;
 		name: string;
-		/** The longest since Sift started, in seconds. */
 		longest: number;
-		/** How many readings reached `NOTICEABLE_SECONDS` since Sift started. */
 		times: number;
-		/** How long the one in flight has waited so far, or null where there is no live reading. */
 		now: number | null;
 	}
 
@@ -86,7 +75,6 @@
 		return found;
 	});
 
-	/** The reading that is noticeably waiting at this moment, the longest first, if any is. */
 	const waitingNow = $derived(
 		readings
 			.filter((one) => one.now !== null && one.now >= NOTICEABLE_SECONDS)
@@ -109,12 +97,9 @@
 		)}${measuring}`;
 	});
 
-	/* Reasons the server counts by these words (`kernel/subprocess_confine`); any other is a program. */
 	const ON_A_SHARE = 'share';
 	const NO_CONFINED_START = 'unavailable';
 
-	/* PROGRAMS THAT RAN WITHOUT THEIR PROTECTION, most first. Only a share is expected; it is said
-	 * as information, and the line is marked only when another reason is among them. */
 	const unprotected = $derived.by(() => {
 		const lost = health.confinement;
 		if (!lost || lost.lost <= 0) return null;
@@ -138,7 +123,6 @@
 		};
 	});
 
-	/* The figures behind the fold, as text somebody pastes into a bug report. */
 	let reportCopied = $state(false);
 
 	async function copyReport(): Promise<void> {
@@ -182,8 +166,6 @@
 				</ul>
 			</div>
 		{/if}
-		<!-- The pane's fold, named for what it holds. Not `MoreAbout`, whose summary never
-			     changes on purpose. -->
 		<Fold summary={COPY.keepingUp.details} id="performance.details">
 			<div class="details-body">
 				<table class="work" data-testid="keeping-up-readings">
@@ -213,7 +195,6 @@
 				<p class="note">{COPY.keepingUp.explain}</p>
 				{#if health.database}
 					{#if !health.database.pointReadsInline}
-						<!-- Not a wait: the reason the database waits are the shape they are. -->
 						<p class="note" data-testid="point-reads-verdict">
 							{COPY.keepingUp.slowLookups(
 								roundedMicroseconds(health.database.pointReadMicroseconds)
@@ -244,8 +225,6 @@
 						</SectionHeading>
 						<p class="note">{COPY.report.lede}</p>
 						{#if health.work.length > 0}
-							<!-- Ordered by the total, as the server ranked it: the shape worth catching is
-							     a cheap thing done far too often, which the worst single run hides. -->
 							<table class="work" data-testid="work-health">
 								<thead>
 									<tr>
@@ -270,8 +249,6 @@
 							</table>
 						{/if}
 						{#if health.widest.length > 0}
-							<!-- The one figure that is not a stopwatch: how many rows a read handed back,
-							     which is the same on a busy device as on an idle one. -->
 							<table class="work" data-testid="widest-reads">
 								<thead>
 									<tr>
@@ -340,22 +317,18 @@
 		color: var(--sift-warn);
 	}
 
-	/* A kind of work is named in one unbroken word (`jobs.page.housekeeping`), which at a phone's
-	   width is wider than its column has: it breaks where it must, so the figures stay on screen. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.work th[scope='row'] {
 			overflow-wrap: anywhere;
 		}
 	}
 
-	/* The machine notes above. Quieter than a problem and not red: nothing is wrong. */
 	.note {
 		margin: 0;
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
 	}
 
-	/* The answer and what is folded under it, as one column under the block's heading. */
 	.keeping-up {
 		display: flex;
 		flex-direction: column;
@@ -382,13 +355,11 @@
 		font: var(--text-body);
 	}
 
-	/* The answer, marked when something is waiting at this moment. */
 	.verdict.bad {
 		color: var(--sift-warn);
 	}
 
-	/* The column inside the fold, rather than a flex `<details>`: a disclosure laid out as a
-	   flex box is drawn differently from one browser to the next. */
+	/* quirk: Browsers draw a details element laid out as a flex box differently from one another */
 	.details-body {
 		display: flex;
 		flex-direction: column;

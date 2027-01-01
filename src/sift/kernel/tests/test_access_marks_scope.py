@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A viewer's own marks on files no longer shared with them: the files are neither shown nor
-counted, under any mark and in any column of marks."""
 
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ _MARK = (
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> dict[str, list[str]]:
-    """Twelve files shared with the guest, six of them marked, and eight more shared for now."""
     root = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -51,7 +48,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
 
 
 async def _read(db: Database, viewer: Viewer) -> dict[str, tuple[int, Any]]:
-    """Steps and answer of a page under each mark, and of each column of marks."""
     found: dict[str, tuple[int, Any]] = {}
     counted = Counted(db.path)
     try:

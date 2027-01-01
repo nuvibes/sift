@@ -1,13 +1,4 @@
 <script lang="ts">
-	/*
-	 * Files Sift added to a person that show only other people: every face on them has a name, and
-	 * none is the person's.
-	 *
-	 * One card a person. The card leads with its own question, whose Yes covers every folder Sift
-	 * added by faces alone in one press; the folders are the detail under it, each a quiet answer. A folder named for the person comes after and is its own press:
-	 * the person may simply be out of the frame there. Yes removes the person from the files; No
-	 * keeps the person on them. Each is one decision, and its toast carries the Undo.
-	 */
 	import { coverUrl } from '$lib/entity/art';
 	import {
 		Avatar,
@@ -37,7 +28,6 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	let people = $state<OthersPerson[]>([]);
-	/** The answer on its way, by person and folder. One at a time. */
 	let answering = $state<string | null>(null);
 	let loading = $state(true);
 	let failed = $state(false);
@@ -55,7 +45,6 @@
 		}
 	}
 
-	/* And again whenever the library changes underneath: a face named elsewhere ends a row here. */
 	$effect(() => {
 		void libraryChanges.generation;
 		void load();
@@ -67,7 +56,6 @@
 		return count === 1 ? '1 file' : `${count.toLocaleString()} files`;
 	}
 
-	/** The files left out of the question until their last face has a name. */
 	function waits(count: number): string {
 		return count === 1
 			? '1 more has an unnamed face'
@@ -289,7 +277,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The person's question and its answer, the card's one main action, above the folders. */
 	.ask {
 		display: grid;
 		gap: var(--space-2);
@@ -302,12 +289,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* A card is narrower than a page: a lower floor keeps a row's count and answer on its line. */
 	.folder-rows {
 		--row-subject-floor: 6rem;
 	}
 
-	/* One column no wider than the row gives it, or a long path would widen the note past the cut. */
 	.where {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -315,7 +300,6 @@
 		min-inline-size: 0;
 	}
 
-	/* On a phone a path and its note are read whole, so they wrap. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.where {
 			white-space: normal;
@@ -329,7 +313,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Read whole at any width: it is why the row is its own press. */
 	.note {
 		font: var(--text-data);
 		color: var(--sift-ink-3);

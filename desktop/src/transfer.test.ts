@@ -1,5 +1,3 @@
-/* The transfer itself: the file it writes, and the two markers a drag depends on. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -24,7 +22,6 @@ afterEach(() => {
 
 const URL_ASKED = 'http://192.168.1.5:5171/api/assets/A/stream';
 
-/** A fetch that answers from a queue, and records what it was asked for. */
 function answering(...answers: (Response | Error)[]): Fetch & { asked: string[] } {
 	const asked: string[] = [];
 	const impl = async (url: string): Promise<Response> => {
@@ -36,21 +33,14 @@ function answering(...answers: (Response | Error)[]): Fetch & { asked: string[] 
 	return Object.assign(impl, { asked });
 }
 
-/* --- the two markers, which are the whole contract with the drag ------------------------------ */
-
-/* A streamed drag hands the receiving application a stream over this very file while it is still
- * being written. */
-
 describe('the markers', () => {
 	it('marks the file done, before it renames it into place', async () => {
 		await transferTo(answering(reply('hello')), URL_ASKED, {}, at, 5, () => {});
 
-		// Beside the PARTIAL name, because that is the file the reader opened and followed.
 		expect(fs.existsSync(markerFiles(at).done)).toBe(true);
 		expect(fs.existsSync(markerFiles(at).failed)).toBe(false);
 	});
 
-	/* A file from another computer arrives with Windows' mark of where it came from. */
 	it.runIf(process.platform === 'win32')(
 		'carries the mark it is given under its finished name',
 		async () => {
@@ -75,8 +65,6 @@ describe('the markers', () => {
 	});
 
 	it('does not inherit what a previous attempt said about itself', async () => {
-		/* A failed attempt leaves a marker. Without clearing it, the next drag of the same clip hands
-		 * the receiver a stream that reports failure before a single byte has been asked for. */
 		fs.mkdirSync(path.dirname(at.partial), { recursive: true });
 		fs.writeFileSync(markerFiles(at).failed, '');
 
@@ -85,8 +73,6 @@ describe('the markers', () => {
 		expect(fs.existsSync(markerFiles(at).failed)).toBe(false);
 	});
 
-	/* The one failure the transfer cannot report, because there is nothing left of it to report
-	 * with. The host leaves this from outside when the process doing the work has died. */
 	it('can be marked failed from outside, for a transfer whose process has gone', () => {
 		fs.mkdirSync(path.dirname(at.partial), { recursive: true });
 
@@ -111,8 +97,6 @@ describe('the transfer', () => {
 		expect(fetchImpl.asked[0]).toBe(URL_ASKED);
 	});
 
-	/* The window's own credential travels with the request, because the process making it is not
-	   the one that is signed in. */
 	it('sends the headers it was given', async () => {
 		const seen: Record<string, string>[] = [];
 		const fetchImpl: Fetch = async (_url, init) => {
@@ -125,8 +109,6 @@ describe('the transfer', () => {
 		expect(seen[0]).toEqual({ Cookie: 'sift=abc' });
 	});
 
-	/* The whole reason a copy is kept. The first drag pays for the transfer; every one after it is
-	 * instant, which is what makes the interaction bearable at all. */
 	it('reuses a file it already has rather than fetching twice', async () => {
 		const fetchImpl = answering(reply('hello'));
 		const first = await transferTo(fetchImpl, URL_ASKED, {}, at, 5, () => {});
@@ -137,7 +119,6 @@ describe('the transfer', () => {
 		expect(fetchImpl.asked).toHaveLength(1);
 	});
 
-	/* A fetch that dies half way must leave NOTHING a cache check would accept. */
 	it('leaves nothing behind when the transfer fails', async () => {
 		const dies = {
 			ok: true,
@@ -157,7 +138,6 @@ describe('the transfer', () => {
 		expect(fs.readFileSync(retried as string, 'utf8')).toBe('whole');
 	});
 
-	/* NOTHING, and not only at the moment it gives up. */
 	it('leaves nothing behind a moment after the transfer fails either', async () => {
 		const dies = {
 			ok: true,
@@ -175,8 +155,6 @@ describe('the transfer', () => {
 		expect(fs.existsSync(at.finished)).toBe(false);
 	});
 
-	/* The partial cannot be opened, and the first bytes arrive after the stream has already failed
-	 * and closed itself: giving up must not wait for a close that has been and gone. */
 	it('gives up on a stream that closed itself before the first bytes arrived', async () => {
 		const unopenable = { ...at, partial: path.join(temp, 'gone', 'clip.mp4.partial') };
 		const late = {

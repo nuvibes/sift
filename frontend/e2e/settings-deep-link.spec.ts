@@ -8,23 +8,6 @@ import { REGISTRY_HOME, resolveAddress, settingsPath } from '../src/lib/settings
 import { signInAsAdmin } from './admin';
 import { removePhotos, seedPhotos } from './seed';
 
-/*
- * The settings deep link lands on its row and rings it, through EVERY door, every time.
- *
- * A deep link is an address with a row in it: `/settings/{section}#{key}`. It is made by five doors
- * (a `SettingLink` in a sentence, a search result, an address typed or bookmarked, an address
- * that was retired and redirects, and a row that is on a sub-page or behind a fold), and it can
- * fail in one of two silent ways: the hunt for the row gives up while a big pane is still loading,
- * or the row is hidden and the ring lights something nobody can see.
- *
- * `settings-anchor.svelte.test.ts` holds the hunt and `sections.test.ts` the one resolver every
- * door goes through; `test_every_settings_result_points_at_something.py` proves statically that
- * every search entry and every `SettingLink` resolves to an element on the pane it opens. What only
- * a real browser can say is that the row is ON SCREEN and RUNG when the person arrives: one
- * journey per door, below.
- */
-
-/** The row an address names, found by its id (which has dots in it) and its ring. */
 function row(page: Page, key: string) {
 	return page.locator(`[id="${key}"]`);
 }
@@ -42,9 +25,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a SettingLink in a sentence opens the pane and rings the row', async ({ page }) => {
-	/* A file page whose playback repair is off says so on its stage and ends the sentence with the
-	   switch as the link. Served as a fake so the page is the same on every checkout: the DESIGN
-	   GALLERY, which draws the link's specimen, is its own repository and is not in a clean one. */
 	await page.route('**/api/assets/d1', (route) =>
 		route.fulfill({
 			status: 200,
@@ -66,14 +46,10 @@ test('a SettingLink in a sentence opens the pane and rings the row', async ({ pa
 	);
 	await page.route('**/api/assets/d1/plan*', (route) => route.fulfill({ status: 404 }));
 	await page.goto('/asset/d1');
-	/* The stage keeps drawing while the fake's clip never arrives, so the link is pressed by its
-	   own event rather than waited on to hold still: what is proved is where the link lands. */
 	const link = page.getByRole('link', { name: 'Open the setting' }).first();
 	await expect(link).toBeAttached({ timeout: 15_000 });
 	await link.dispatchEvent('click');
 
-	/* The link names Performance; the row is drawn under Import tasks on Tasks and Activity, so the
-	   address it opens is that pane's: the resolver's row map, followed from a link. */
 	await expect(page).toHaveURL(/\/settings\/tasks#performance\.repair_playback$/);
 	await rung(page, 'performance.repair_playback');
 });
@@ -112,8 +88,6 @@ test('a retired section that became a TAB lands on that tab', async ({ page }) =
 test('a row on a pane still LOADING long past six seconds is rung once it is drawn', async ({
 	page
 }) => {
-	/* A pane that takes longer to draw than a fixed wait would make the link give up before the
-	   row exists. Held back eight seconds here, well past any such wait. */
 	await page.route('**/api/settings', async (route) => {
 		await new Promise((settle) => setTimeout(settle, 8000));
 		await route.continue();
@@ -125,15 +99,12 @@ test('a row on a pane still LOADING long past six seconds is rung once it is dra
 });
 
 test('a row on a SUB-PAGE opens the sub-page and rings it', async ({ page }) => {
-	/* The stash-box field rules are one level down, behind their group's Edit. */
 	await page.goto('/settings/stash-boxes#enrich.person.name');
 
 	await rung(page, 'enrich.person.name');
 });
 
 test("a task's When, chosen in its row's menu, opens that menu", async ({ page }) => {
-	/* The row is rung and its When is behind the dots: the ring opens the menu, so nobody is left
-	   wondering where to press. */
 	await page.goto('/settings/schedule#tasks.duplicates.when');
 
 	await rung(page, 'tasks.duplicates.when');
@@ -156,8 +127,6 @@ test('a task row named on the old Activity address opens the Tasks tab and rings
 	await expect(page.getByRole('tab', { name: 'Tasks', selected: true })).toBeVisible();
 });
 
-/* A row that moved to another pane keeps its old address: a bookmark or a link written before
-   the move lands on the row's new home and rings it there. One per move. */
 const MOVED: { what: string; old: string; lands: string; key: string }[] = [
 	{
 		what: 'a recognition switch, on its own pane',
@@ -184,8 +153,6 @@ const MOVED: { what: string; old: string; lands: string; key: string }[] = [
 		key: 'guests.can_change_sign_in'
 	},
 	{
-		/* The switch itself is drawn only in the app on the computer running Sift; in a browser the
-		   group it belongs to is rung, with a sentence saying where the switch is. */
 		what: 'network sharing, in Reaching Sift on Privacy and Security',
 		old: '/settings/general#privacy.network_sharing',
 		lands: '/settings/privacy#privacy.network_sharing',
@@ -207,7 +174,6 @@ const MOVED: { what: string; old: string; lands: string; key: string }[] = [
 
 for (const move of MOVED) {
 	test(`an old address lands on its new home: ${move.what}`, async ({ page }) => {
-		// Folders draws a folder's own settings once the library has a folder.
 		const seeded = await seedPhotos(page, 'linked', 1);
 		try {
 			await page.goto(move.old);
@@ -220,14 +186,6 @@ for (const move of MOVED) {
 	});
 }
 
-/*
- * EVERY ADDRESS SETTINGS GIVES OUT, walked: each registered setting and each row a pane declares
- * for itself, opened by its address. Each lands on its row, open, on screen and rung, or the pane
- * says in a sentence why the row is not drawn this moment; none says the setting is not on the page.
- *
- * The rows a pane declares are read from the `SEARCHABLE` declarations beside each pane (the
- * search's second feeder), as text, since the index itself is a client module.
- */
 const NOT_ON_THE_PAGE = "That setting isn't on this page.";
 
 function declaredRows(): { section: string; key: string }[] {
@@ -245,8 +203,6 @@ function declaredRows(): { section: string; key: string }[] {
 	return found;
 }
 
-/* The ring is set as the scroll to its row begins, and the scroll is a smooth one: the row is given
-   the time the scroll takes to arrive rather than measured part of the way there. */
 async function arrives(lit: Locator): Promise<boolean> {
 	try {
 		await expect(lit).toBeInViewport({ timeout: 5_000 });
@@ -280,14 +236,10 @@ test('every address settings gives out lands on a row that is seen, or says why 
 		const address = settingsPath(to);
 		if (walked.has(address)) continue;
 		walked.add(address);
-		/* Each address opened as one typed or bookmarked is: a page load of its own. Followed from
-		   the last one's page instead, a ring or a toast left by the address before is what this
-		   would read. */
 		await page.goto('about:blank');
 		await page.goto(address);
 		const lit = page.locator('[data-sift-found]').first();
 		const said = page.locator('.toast .message').first();
-		// Either, or both: a row can be rung while a toast says what about it is folded away.
 		await expect(lit.or(said).first(), `${address}: nothing rung or said`).toBeVisible({
 			timeout: 20_000
 		});
@@ -297,8 +249,6 @@ test('every address settings gives out lands on a row that is seen, or says why 
 			continue;
 		}
 		const ownRow = row(page, to.key ?? '');
-		/* The ring goes after RING_MS, which a slow scroll can outlast: the row rung is followed
-		   by its id, not by the ring on it. */
 		const litId = await page.evaluate(
 			() => document.querySelector('[data-sift-found]')?.id || null
 		);

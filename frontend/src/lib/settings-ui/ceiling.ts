@@ -1,7 +1,5 @@
-/* The words of a number Sift chooses on Automatic and a person caps on Manual. */
 import type { SettingEntry } from '$lib/settings-ui/settings';
 
-/** What is stored for a setting on Automatic. */
 export const AUTOMATIC = 0;
 
 export const CEILING = {
@@ -9,10 +7,8 @@ export const CEILING = {
 		{ value: 'automatic', label: 'Automatic' },
 		{ value: 'manual', label: 'Manual' }
 	],
-	/** The choice's own name, since the row's label names the number. */
 	choice: (label: string) => `${label}: Automatic or Manual`,
 	why: 'Choose Manual to set this yourself.',
-	/** The line under a row: where Automatic's number is from, or what it would be. */
 	line(entry: SettingEntry, onAutomatic: boolean): string | undefined {
 		const found = entry.automatic;
 		if (!found) return undefined;

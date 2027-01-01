@@ -31,7 +31,6 @@ const SMALL = {
 let drawn: Record<string, unknown> | undefined;
 
 beforeEach(() => {
-	/* jsdom has no pointer capture, and the menu releases it on the way down. */
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture']) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, { value: () => false, configurable: true });

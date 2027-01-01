@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder plan of a walk: the same answer as the rules written the slow way, and off the loop."""
 
 from __future__ import annotations
 
@@ -20,13 +19,9 @@ from sift.slices.library_roots.walking import FolderMoves, Walk, Walked
 type Item = tuple[str, int | None]
 type Tree = dict[str, set[Item]]
 
-#: Few enough that made-up folders share them; the dots and spaces sort around the slash.
 FOLDERS = ("a", "b", "a b", "a-b", "a.b", "v1.0", ".kept", "A\u00f1o")
 FILES = ("cover.jpg", "01.jpg", "02.jpg", "clip.mp4", "set.zip", "no-dot")
 SEEDS = range(1500)
-
-
-# --- the rules, compared pair by pair -------------------------------------------------------------
 
 
 def _above(rel_path: str) -> str:
@@ -128,9 +123,6 @@ def _slow_plan(
     )
 
 
-# --- made-up trees --------------------------------------------------------------------------------
-
-
 def _with_parents(tree: Tree) -> Tree:
     for one in list(tree):
         while one := _above(one):
@@ -147,7 +139,6 @@ def _place(chance: random.Random, tree: Tree) -> str:
 def _drawn(chance: random.Random) -> set[Item]:
     if chance.random() < 0.35:
         return set()
-    # Mostly sizes of its own, sometimes stock files every folder holds.
     top = chance.choice((2, 40, 4000))
     return {(chance.choice(FILES), chance.randrange(top)) for _ in range(chance.randrange(1, 6))}
 
@@ -194,8 +185,6 @@ def _rearranged(chance: random.Random, tree: Tree) -> Tree:
 
 
 class _Made:
-    """One made-up library: what is recorded, what the disk holds, and the walk between them."""
-
     def __init__(self, seed: int) -> None:
         chance = random.Random(seed)
         self.under = chance.choice(("", "", "top", "top/in"))
@@ -277,7 +266,6 @@ def _row(*, name: str = "", size: int | None = None, inside: str | None = None) 
 
 @pytest.fixture
 def nothing_made_since(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The disk holds what the walk listed."""
     monkeypatch.setattr(moved_folders, "_there_now", lambda *_: set())
 
 
@@ -298,14 +286,12 @@ async def test_every_made_up_tree_gets_the_plan_the_slow_rules_give(
             was.count("/") != now.count("/") for was, now in expected.pairs
         )
         seen["gone and new, unpaired"] += bool(expected.added and expected.removed)
-    # Trees that never reached a rule would agree about it for nothing.
     assert len(seen) == 5 and min(seen.values()) >= 50, seen
 
 
 async def test_only_folders_sharing_a_file_are_compared(
     nothing_made_since: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sixty renamed folders of camera files, the same names in each: sixty comparisons."""
     made = _Made(0)
     made.under, made.unlisted, made.refused = "", set(), {}
     made.known = [f"was-{one}" for one in range(60)]

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Build: what it hands out, in what order, and what it says it did.
-
-The products are stand-ins that answer from sets, so every assertion here is about what the pass
-ASKED for and what the task CALLED; the real pictures, faces and meaning are each tested where they
-are made.
-"""
 
 from __future__ import annotations
 
@@ -78,11 +72,6 @@ CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" /
 async def a_probed_file(
     root: LibraryRoot, content: ContentStore, settings: Settings, name: str
 ) -> str:
-    """A file the library has read. Only a read file is offered anything.
-
-    Its bytes carry its name on the end, so two files made here are two assets: identical bytes
-    would be one asset with two locations, and every count in these tests would be one.
-    """
     landed = root.path / name
     landed.write_bytes((CORPUS / "accepted.mp4").read_bytes() + name.encode("ascii"))
     checked = verify_ingress(landed, origin=Origin.SCAN, settings=settings)
@@ -92,8 +81,6 @@ async def a_probed_file(
 
 
 class Made:
-    """A product that lacks for a fixed set of files, and records what it was asked to make."""
-
     def __init__(
         self,
         key: str,
@@ -105,8 +92,6 @@ class Made:
         self.key = key
         self.lacking = set(lacking)
         self.on = on
-        #: Which run makes this. A request can tick products of both families and the route starts
-        #: one run per family, so a test about that has to be able to say which.
         self.family = family
         self.built: list[str] = []
 
@@ -143,8 +128,6 @@ class Made:
 
 
 class Unmeasured:
-    """A machine that has not been measured, recording when it is."""
-
     def __init__(self) -> None:
         self.measured_times = 0
         self.is_measured = False
@@ -219,9 +202,6 @@ async def test_a_machine_never_measured_is_measured_before_the_first_file(
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """The reads every task makes are shaped by rates only the self-test knows, so the first page
-    of a run asks for the benchmark and queues itself again behind it, once: the page queued again
-    hands out the files whether or not the run could measure."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     machine = Unmeasured()
     machine.stays_unmeasured = True
@@ -266,8 +246,6 @@ async def test_a_press_held_behind_the_benchmark_is_one_line_the_pressers_with_i
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The run ends while the benchmark goes and the files come in a second one: History has the
-    second alone, by whoever pressed, and no page that walked the library is one of its files."""
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
     monkeypatch.setattr(registry_module, "_FAMILIES", {})
     wanted = {
@@ -301,7 +279,6 @@ async def test_a_press_held_behind_the_benchmark_is_one_line_the_pressers_with_i
         await ledger.settle({}, settings={})
         return await temp_db.fetch_all(lines)
 
-    # The pool's own steps, one job at a time, so the first run ends before the files are made.
     async def one_job() -> bool:
         job = await job_queue.claim("a-worker")
         if job is not None:
@@ -375,8 +352,6 @@ async def test_a_ticked_product_nothing_on_the_page_lacks_is_handed_out_for_nobo
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """Ticked, and already made for every file on this page: no task names it, and the product
-    that is lacking still goes out."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}), Made("faces", set()))
 
@@ -407,8 +382,6 @@ async def test_a_ticked_product_nothing_on_the_page_lacks_is_handed_out_for_nobo
 def test_where_a_page_starts_is_read_only_from_the_shape_the_walk_writes(
     carried: object, key: str | None
 ) -> None:
-    """The payload is stored and read back, so anything but a file id, an older walk's key among
-    them, starts at the top rather than at a key the walk would misread."""
     assert _page_key(carried) == key
 
 
@@ -420,10 +393,6 @@ async def test_a_library_wider_than_a_page_asks_for_the_next_page(
     context_for: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One page per job, the job asking for itself again with where it got to. The page weighs
-    nothing of its own: the family's counter carries the files. See
-    `sift.wiring.work_ahead._pass_ahead`."""
-    # The pass reads the page size by the name it imported, so both bindings are narrowed.
     monkeypatch.setattr(products_module, "PAGE", 2)
     ids = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abc"]
     registry = registry_of(Made("pictures", set(ids)))
@@ -455,7 +424,6 @@ async def test_a_library_wider_than_a_page_asks_for_the_next_page(
     assert job.units == 0, "the page is about no file; the counter carries the files"
     assert job.note == "3 files were missing something."
 
-    # The next page is the rest of the library, by key: exactly the file not yet handed out.
     following = await context_for(GENERATE, {**pages[0].payload, "after": after})
     await build(
         following,
@@ -479,9 +447,6 @@ async def test_a_whole_run_walks_again_for_files_read_behind_its_walk_until_one_
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A walk goes behind its own tasks, so a file read after the walk passed its place is missed
-    by it: the run walks again from the top, hands that file out, and ends at a walk that finds
-    nothing. The walks again are bounded, so files that never stop landing cannot keep it alive."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     pictures = Made("pictures", {a})
     registry = registry_of(pictures)
@@ -503,7 +468,6 @@ async def test_a_whole_run_walks_again_for_files_read_behind_its_walk_until_one_
     assert handed == [a]
     pictures.lacking.discard(a)
 
-    # Read while the first walk's tasks ran, behind where it had got to.
     late = await a_probed_file(library_root, content_store, settings, "late.mp4")
     pictures.lacking.add(late)
     handed, [third] = await walk(again)
@@ -514,7 +478,6 @@ async def test_a_whole_run_walks_again_for_files_read_behind_its_walk_until_one_
     handed, following = await walk(third)
     assert handed == [] and following == [], "a walk that hands out nothing ends the run"
 
-    # A library that never stops landing files: the last walk allowed hands out and stops.
     later = await a_probed_file(library_root, content_store, settings, "later.mp4")
     pictures.lacking.add(later)
     last = {**third, jobs_module.WALK: jobs_module.AGAIN_WALKS}
@@ -534,7 +497,6 @@ VALUES (?, ?, ?, ?, ?, 0, 0)
 
 
 async def _read_files(database: Database, root: LibraryRoot, count: int) -> list[str]:
-    """`count` read files with a copy present, written straight in: a library, not a fixture run."""
     ids = []
     async with database.write() as connection:
         for number in range(count):
@@ -555,16 +517,12 @@ async def test_a_press_over_a_few_lacking_files_walks_them_not_the_library(
     context_for: Any,
     kept: bool,
 ) -> None:
-    """Five files lacking in a library of five thousand: the run is one page that hands out the
-    five and one walk again that finds nothing, whether the count of what is lacking is kept yet
-    or not. A walk of the library would be a page a thousand files, five of them a walk."""
     ids = await _read_files(temp_db, library_root, 5000)
     few = set(ids[::1000])
     pictures = Made("pictures", few)
     registry = registry_of(pictures)
     assert await files_lacking(registry, ["pictures"], content_store) == len(few)
     if kept:
-        # The press's count keeps the union, as the Build sheet's does.
         await content_store._kept.settled()
 
     pages = 0
@@ -582,7 +540,6 @@ async def test_a_press_over_a_few_lacking_files_walks_them_not_the_library(
         pages += 1
         children = await job_queue.children(context.job.id)
         handed += [str(one.payload["asset_id"]) for one in children if one.type == GENERATE_FILE]
-        # The tasks ran before the next page, as the queue runs them.
         pictures.lacking.clear()
         following = [dict(one.payload) for one in children if one.type == GENERATE]
         payload = following[0] if following else None
@@ -596,8 +553,6 @@ async def test_a_kept_count_pages_from_its_rows_and_never_walks_the_files(
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Once the union is kept, a page is the kept rows' few and those files decided again: no
-    statement walks the assets by key, and the page is exactly the files lacking."""
     ids = await _read_files(temp_db, library_root, 300)
     few = set(ids[::100])
     registry = registry_of(Made("pictures", few))
@@ -624,9 +579,6 @@ async def test_a_term_given_up_or_building_between_its_total_and_its_rows_is_dec
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The total answered but the term has no built rows by the time its page reads them (given up
-    to another, or still building, as on a first press of a new product): the page is decided
-    over the files, not read as empty."""
     ids = await _read_files(temp_db, library_root, 50)
     few = set(ids[::10])
     registry = registry_of(Made("pictures", few))
@@ -644,8 +596,6 @@ async def test_a_term_given_up_or_building_between_its_total_and_its_rows_is_dec
 async def test_taking_over_waiting_work_writes_only_what_the_pull_would_change(
     job_queue: JobQueue, handlers: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A waiting task already as urgent, as named and as timed as the press is the press's
-    already: it is counted as taken over and not written again. A less urgent one is raised."""
     from sift.slices.importing.coming import take_over
 
     await job_queue.enqueue(GENERATE_FILE, {"asset_id": "a", "products": ["pictures"]}, priority=10)
@@ -674,8 +624,6 @@ async def test_a_walk_again_that_only_takes_over_its_own_waiting_tasks_ends_the_
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """The first walk's tasks still wait when the walk again comes round: their files are still
-    lacking and still coming, which is no new file, so the run ends there."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
     first = await context_for(GENERATE, {"products": ["pictures"], "files": 1})
@@ -700,9 +648,6 @@ async def test_a_folder_run_walks_again_and_its_weight_grows_by_what_it_hands_ou
     context_for: Any,
     capabilities: Any,
 ) -> None:
-    """A run over some folders misses what is read behind its walk as a whole run does, so it
-    walks again over the same folders. Activity weighs it by the count on its top row, so a walk
-    again raises that count by what it hands out, and done never passes the total."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     pictures = Made("pictures", {a})
     registry = registry_of(pictures)
@@ -719,7 +664,6 @@ async def test_a_folder_run_walks_again_and_its_weight_grows_by_what_it_hands_ou
     top = await job_queue.get(first.job.id)
     assert top is not None and top.payload["each"] == {"pictures": 1}, "the press's own walk"
 
-    # A step of the same run, as the queue runs it: its top is the press's row.
     pictures.lacking.discard(a)
     late = await a_probed_file(library_root, content_store, settings, "late.mp4")
     pictures.lacking.add(late)
@@ -743,10 +687,6 @@ async def test_a_landing_task_the_switches_leave_idle_is_not_taken_for_a_press(
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A file's landing task names no products and makes what the switches want when it runs. A
-    task run only when pressed wants nothing, so taking that task over for a press would leave the
-    file lacking for good: the press hands out its own. Where the switches want it, the waiting
-    task is the press's and no second one is handed out."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     faces = Made("faces", {a, b}, family=Family.IDENTIFY)
     registry = registry_of(faces)
@@ -798,8 +738,6 @@ async def test_the_task_makes_each_product_in_order_and_times_each_under_its_nam
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """The timings are what the sheet prices the next Build from, so their names are the product
-    keys under the Build prefix: a stage the ledger files as a product."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     pictures = Made("pictures", {a})
     faces = Made("faces", {a})
@@ -836,9 +774,6 @@ async def test_a_product_nothing_registers_any_more_is_skipped_not_refused(
 async def test_a_file_a_product_gave_up_on_is_left_out_of_the_page_and_the_count(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings
 ) -> None:
-    """The verdict, honoured in both places the Build decides its files: the page the pass
-    walks and the count the sheet states. A transient verdict (a share away) excludes
-    nothing, because the next scan clears it and the file is still wanted."""
     a, b, c = [
         await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abc"
     ]
@@ -868,15 +803,12 @@ async def test_files_lacking_counts_a_file_once_however_many_products_it_lacks(
 async def test_what_is_lacking_is_split_by_kind_once_per_file_or_once_per_product(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings
 ) -> None:
-    """The mix an estimate of time left prices. A Build's tasks carry every product of a file, so
-    a file counts once; work queued one product at a time counts a file once for each."""
     a, b, c = [
         await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abc"
     ]
     registry = registry_of(Made("pictures", {a, b}), Made("faces", {b, c}))
 
     keys = ["pictures", "faces"]
-    # Off the kept counts alone: nothing until they are built behind the first ask.
     assert await lacking_by_kind(registry, keys, content_store) == {}
     await content_store._kept.settled()
     assert await lacking_by_kind(registry, keys, content_store) == {"video": 3}
@@ -897,7 +829,6 @@ async def test_the_task_reads_the_file_once_for_every_product(
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """The products run inside the one-pass reader's context, and are handed to it in order."""
     from collections.abc import AsyncIterator, Sequence
     from contextlib import asynccontextmanager
 
@@ -931,8 +862,6 @@ async def test_the_identify_task_decodes_a_still_once_around_every_product(
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """The still reader opens inside the video reader, once, with the products in order, and every
-    product is made inside it; Generate's task is handed no still reader."""
     from collections.abc import AsyncIterator, Sequence
     from contextlib import asynccontextmanager
 
@@ -964,8 +893,6 @@ async def test_a_landing_files_task_makes_what_the_switches_want_when_it_runs(
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """A task handed out as the file landed names no products: the import switches are asked when
-    it runs, so a switch turned off since leaves its pass out, and none left makes nothing."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     faces = Made("faces", {a}, family=Family.IDENTIFY)
     marks = Made("watermarks", {a}, family=Family.IDENTIFY)
@@ -994,8 +921,6 @@ async def test_a_file_not_yet_read_is_held_for_its_read_and_then_made(
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """Pressed before its read, a picture of unknown size would be looked at as two pixels square
-    and filed as having nobody in it: the task waits for the read, then makes it."""
     landed = library_root.path / "early.mp4"
     landed.write_bytes((CORPUS / "accepted.mp4").read_bytes() + b"early")
     checked = verify_ingress(landed, origin=Origin.SCAN, settings=settings)
@@ -1024,8 +949,6 @@ async def test_a_file_whose_read_gave_up_for_good_ends_the_task_and_waits_for_no
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """A read that will never come is not waited for: the task is done, says the read's own
-    sentence, and makes nothing. One given up on for a moment is still waited for."""
     landed = library_root.path / "left out.mp4"
     landed.write_bytes((CORPUS / "accepted.mp4").read_bytes() + b"left out")
     checked = verify_ingress(landed, origin=Origin.SCAN, settings=settings)
@@ -1060,8 +983,6 @@ async def test_a_products_housekeeping_runs_once_before_the_first_page(
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """Meaning drops the descriptions of files that have left the library before a run; a product
-    says so with `before_run`, and it runs on the first page only, and only when ticked."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     runs: list[str] = []
 
@@ -1101,9 +1022,6 @@ async def test_a_products_housekeeping_runs_once_before_the_first_page(
     assert runs == ["pruned"], "once, on the first page"
 
 
-# --- the registry itself --------------------------------------------------------------------------
-
-
 def test_a_product_registered_twice_is_a_bug_rather_than_an_override() -> None:
     registry = registry_of(Made("pictures", set()))
     with pytest.raises(ValueError, match="pictures"):
@@ -1111,8 +1029,6 @@ def test_a_product_registered_twice_is_a_bug_rather_than_an_override() -> None:
 
 
 async def test_a_registry_handed_no_self_test_treats_the_machine_as_measured() -> None:
-    """What a test that is not about measuring gets, and what the registry holds until the
-    composition root hands it the real self-test: measured already, and measuring does nothing."""
     registry = registry_of()
     await registry.machine.measure()
     assert await registry.machine.answered() is True
@@ -1121,8 +1037,6 @@ async def test_a_registry_handed_no_self_test_treats_the_machine_as_measured() -
 async def test_a_page_asked_about_a_product_nothing_registers_skips_it(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings
 ) -> None:
-    """The same forgiveness the task shows: a key from an older client names nothing here, and the
-    page is about the products that are."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("pictures", {a}))
 
@@ -1138,14 +1052,6 @@ async def test_each_familys_page_job_hands_out_its_OWN_file_type(
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """THE REASON THE HANDLER IS A CLOSURE PER FAMILY rather than a lambda in the loop.
-
-    A lambda written inside `for family, (run_type, file_type) in RUNS.items()` binds those names
-    rather than their values, so every handler registered would read whichever pair the loop
-    finished on, and BOTH families' page jobs would hand out Identify tasks and ask for Identify
-    pages. The Generate run would then queue work under the wrong family, be counted on the wrong
-    bar, and its tasks would be claimed by handlers expecting a different payload.
-    """
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(
         Made("pictures", {a}),
@@ -1156,9 +1062,6 @@ async def test_each_familys_page_job_hands_out_its_OWN_file_type(
         (GENERATE, GENERATE_FILE, "pictures"),
         (IDENTIFY, IDENTIFY_FILE, "faces"),
     ):
-        # The closure as `register_handlers` builds it, one family at a time. Built here rather
-        # than registered, because the fixtures have already claimed both types, and what is
-        # being asked is which pair this handler CLOSED OVER, which is a fact about the closure.
         handler = jobs_module._page_handler(content_store, registry, run_type, file_type, None)
         context = await context_for(run_type, {"products": [ticked], "files": 1})
         await handler(context)
@@ -1175,13 +1078,6 @@ async def test_a_product_that_has_to_wait_does_not_park_the_others(
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """One product waiting does not stop the others.
-
-    A product raises `JobBlocked` when it needs something no retry can supply (the face models
-    not fetched, say). Run in a line, the first such raise would end the task where it stood and
-    everything after it in the sheet would never be attempted, while the row said "waiting", which
-    is true of one product and would be said about all of them.
-    """
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     faces = Made("faces", {a})
     meaning = Made("meaning", {a})
@@ -1212,9 +1108,6 @@ async def test_a_page_takes_over_a_files_waiting_work_rather_than_handing_it_out
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A file's own pictures held for quiet hours, and a Build pressed now: the held row becomes
-    the run's (now, named for the presser, and no second task), so the pictures are not made
-    twice when the range opens."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     pictures = Made("pictures", {a, b})
     registry = ProductRegistry(night_start=pictures.night)
@@ -1247,9 +1140,6 @@ async def test_work_that_finished_while_the_page_was_read_is_not_handed_out_agai
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A file's own picture job writes its picture and finishes after the page read what is
-    lacking and before it looked at what is coming: the file is given no task, since what it lacked
-    is made."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     pictures = Made("pictures", {a, b})
     context = await context_for(GENERATE, {"products": ["pictures"], "files": 2})
@@ -1289,8 +1179,6 @@ async def test_a_product_says_which_passes_read_what_it_made_and_the_task_asks_f
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A Generate that made fingerprints asks for the duplicate sweep and the stash-box ask once
-    its files stop landing: nothing else asks for them after a pressed run."""
 
     async def nothing(_context: JobContext) -> None:
         return None
@@ -1317,8 +1205,6 @@ async def test_a_product_that_fails_outright_fails_the_task_and_nothing_after_it
     settings: Settings,
     context_for: Any,
 ) -> None:
-    """Only a hold or a wait lets the others go on. A plain failure is the task's own, so it
-    reaches the queue as one, and a failure swallowed here would read as a file made."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     faces = Made("faces", {a})
     meaning = Made("meaning", {a})
@@ -1410,7 +1296,6 @@ async def test_a_product_the_machine_cannot_make_just_now_is_held_and_the_others
 
 
 async def _beside(database: Database, root: LibraryRoot, name: str) -> LibraryRoot:
-    """A second library folder next to the first."""
     directory = root.path.parent / name
     directory.mkdir(exist_ok=True)
     root_id = new_id()
@@ -1430,8 +1315,6 @@ async def test_a_run_over_some_folders_counts_and_walks_only_them_on_every_page(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The folders ride in the run's payload from the press to its last page, so every page hands
-    out only their files, and the count it is weighed by is theirs. A whole run is unchanged."""
     monkeypatch.setattr(products_module, "PAGE", 2)
     garden = await _beside(temp_db, library_root, "garden")
     inside = []
@@ -1439,7 +1322,6 @@ async def test_a_run_over_some_folders_counts_and_walks_only_them_on_every_page(
         inside.append(await a_probed_file(library_root, content_store, settings, f"{n}.mp4"))
         await a_probed_file(garden, content_store, settings, f"garden-{n}.mp4")
     registry = registry_of(Made("pictures", set(await _every_file(content_store))))
-    # The press reads the kept counts, as on a library at rest.
     for over in ([library_root.id], None):
         await products_module.count_lacking_kept(registry, content_store, ["pictures"], roots=over)
     await content_store._kept.settled()
@@ -1482,7 +1364,6 @@ async def test_a_run_over_some_folders_counts_and_walks_only_them_on_every_page(
         payload = following[0].payload
     assert sorted(handed) == sorted(inside)
 
-    # The whole press: every file counted, and a payload with no folders in it at all.
     whole, [whole_id] = await start_runs(
         ["pictures"], content=content_store, products=registry, queue=job_queue, requested_by=None
     )
@@ -1498,10 +1379,6 @@ async def _every_file(content: ContentStore) -> list[str]:
 async def test_the_next_night_start_is_tonight_before_it_and_tomorrow_after_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Both sides of the clock, fixed in the test: a run at ten in the morning waits for tonight's
-    start, a run half an hour after it waits for tomorrow's. Read from the wall clock, the branch
-    the test takes would depend on the hour it was run at (a runner in the small hours never saw
-    the first)."""
     import time
     from datetime import datetime
 
@@ -1531,11 +1408,6 @@ async def test_work_a_run_takes_over_is_its_own_in_its_total_once(
     temp_db: Database,
     over_folders: bool,
 ) -> None:
-    """One rule for a whole run and one over some folders: what a run is weighed by is every file
-    it hands out and every file whose waiting work it takes over from another run. A whole run's
-    figures are the library's own counts, which hold both; a run over some folders pressed before
-    its count was kept grows its weight by both, and a walk again meeting the same rows adds
-    nothing."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     pictures = Made("pictures", {a, b})
     registry = registry_of(pictures)
@@ -1543,7 +1415,6 @@ async def test_work_a_run_takes_over_is_its_own_in_its_total_once(
     if over_folders:
         payload.update(roots=[library_root.id], each={"pictures": 0})
     first = await context_for(GENERATE, payload)
-    # Another run's waiting work for b, queued less urgently than this run.
     await job_queue.enqueue(
         GENERATE_FILE, {"asset_id": b, "products": ["pictures"]}, priority=first.job.priority + 1
     )
@@ -1566,8 +1437,6 @@ async def test_work_a_run_takes_over_is_its_own_in_its_total_once(
     assert await total() == 2, "a handed out and b taken over"
 
     [again] = [one for one in await job_queue.children(first.job.id) if one.type == GENERATE]
-    # The walk again taken by itself, as a worker would, leaving every task still waiting: a claim
-    # loop would take the waiting tasks first, and a running task is not one to take over.
     worker = new_id()
     await temp_db.execute(
         "UPDATE jobs SET state = 'running', claimed_by = ? WHERE id = ?", (worker, again.id)
@@ -1588,7 +1457,6 @@ async def test_work_taken_over_weighs_a_run_only_by_the_products_it_asked_for(
     job_queue: JobQueue,
     context_for: Any,
 ) -> None:
-    """A waiting task taken over may make more than this run asks; only what it asks is counted."""
     a, b = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "ab"]
     registry = registry_of(Made("pictures", {a, b}))
     payload: dict[str, object] = {
@@ -1617,7 +1485,6 @@ async def test_work_taken_over_weighs_a_run_only_by_the_products_it_asked_for(
 async def test_a_product_run_inside_a_file_task_marks_no_progress_of_its_own(
     context_for: Any,
 ) -> None:
-    """The file task marks once per product; what else a product sets reaches the task itself."""
     context: JobContext = await context_for(GENERATE, {"products": []})
     seen = jobs_module._ProductsSee(context)
 
@@ -1633,9 +1500,6 @@ async def test_a_product_run_inside_a_file_task_marks_no_progress_of_its_own(
 async def test_a_scan_that_changes_nothing_about_a_file_leaves_no_mark_to_fold(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings, temp_db: Database
 ) -> None:
-    """A scan writes every file it meets again (`identity = excluded.identity`). Marking each
-    would leave the library's worth of marks for the next press to fold; only a change to a
-    column a count reads marks the file."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
 
     async def clock() -> int:
@@ -1658,9 +1522,6 @@ async def test_a_kept_count_too_far_behind_its_marks_answers_not_kept_and_catche
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A press after a scan that touched the library must not pay for every mark: a read with
-    more marks to add in than `READ_MOST_MARKS` answers "not kept" (the run weighs itself), and
-    the paced fold behind it brings the count back."""
     from sift.kernel.content import backlog
     from sift.kernel.content.backlog import Term
 
@@ -1683,7 +1544,6 @@ async def test_a_kept_count_too_far_behind_its_marks_answers_not_kept_and_catche
 async def _a_folder_run_of_its_own(
     job_queue: JobQueue, temp_db: Database, roots: list[str], files: list[str], priority: int
 ) -> str:
-    """Another run over some folders, its page finished and its files' thumbnails waiting."""
     top = await job_queue.enqueue(
         GENERATE,
         {
@@ -1712,14 +1572,9 @@ async def test_a_run_ends_at_all_of_what_it_took_over_and_the_run_it_took_from_e
     context_for: Any,
     temp_db: Database,
 ) -> None:
-    """Three files' work waits under another run; two have none. The run hands out two and takes
-    the three over as its own steps: weighed 5, drawn done of 5 as they finish, and the run it
-    took them from, weighed 3 with nothing left, drops to nothing and ends."""
     made = [await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abcde"]
     registry = registry_of(Made("thumbnails", set(made)))
     roots = [library_root.id]
-    # The other run's rows are older than this run, as waiting work is: held back while this
-    # run's page is claimed, then waiting again.
     other = await _a_folder_run_of_its_own(
         job_queue, temp_db, roots, made[:3], DEFAULT_PRIORITY + 1
     )
@@ -1753,8 +1608,6 @@ async def test_a_run_ends_at_all_of_what_it_took_over_and_the_run_it_took_from_e
     assert top is not None and top.payload["each"] == {"thumbnails": 5}
 
     async def drawn() -> tuple[int, int]:
-        # What Activity draws a folder run's line from (`media_jobs.presses`): its rows done since
-        # it began, by the run, against the weight it carries.
         rows = await job_queue.pressed_since([GENERATE_FILE], first.job.created_at)
         done = sum(one.count for one in rows if one.folders and one.state is JobState.DONE)
         weighed = await job_queue.get(first.job.id)
@@ -1780,8 +1633,6 @@ async def test_a_run_pressed_before_its_count_was_kept_is_weighed_whole_by_its_f
     context_for: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Its later pages wait behind its tasks, so Time left would wait for them too: with more
-    pages to come the first counts what lacks, and a walk of one page weighs what it handed out."""
     from sift.slices.importing.products import Counted
 
     monkeypatch.setattr(products_module, "PAGE", page)
@@ -1824,8 +1675,6 @@ async def test_waiting_work_first_met_by_a_walk_again_is_weighed_once(
     capabilities: Any,
     temp_db: Database,
 ) -> None:
-    """A file read behind the first walk whose work waits under another run, as urgent as this
-    one, so the pull changes nothing about the row: still this run's work, weighed once."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     thumbnails = Made("thumbnails", {a})
     registry = registry_of(thumbnails)
@@ -1859,8 +1708,6 @@ async def test_waiting_work_first_met_by_a_walk_again_is_weighed_once(
         )
         return again.id
 
-    # One more file read behind with no work waiting, so this walk hands one out and the run
-    # walks once more, meeting the row it took over again.
     later = await a_probed_file(library_root, content_store, settings, "later.mp4")
     thumbnails.lacking.add(later)
     second = await walk_again(first.job.id)
@@ -1881,8 +1728,6 @@ async def test_a_file_pressed_by_a_person_stays_their_press_when_a_run_meets_it(
     context_for: Any,
     temp_db: Database,
 ) -> None:
-    """Someone pressed Run now on one file: its row stays under their press, where its Run now and
-    Stop are, and is not this run's work, though no second task is queued for it."""
     a = await a_probed_file(library_root, content_store, settings, "a.mp4")
     registry = registry_of(Made("thumbnails", {a}))
     first = await context_for(
@@ -1919,8 +1764,6 @@ async def test_a_file_pressed_by_a_person_stays_their_press_when_a_run_meets_it(
 async def test_a_term_reading_a_column_no_mark_watches_is_never_kept(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings
 ) -> None:
-    """A title change marks no file, so a count by title kept in rows would go stale unseen: it is
-    walked every time instead, and never built."""
     from sift.kernel.content.backlog import Term
 
     await a_probed_file(library_root, content_store, settings, "a.mp4")
@@ -1937,8 +1780,6 @@ async def test_a_term_reading_a_column_no_mark_watches_is_never_kept(
 async def test_a_loop_already_at_its_end_writes_its_last_step_once(
     context_for: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A rescan with nothing to read is at its end from its first file: writing that again for
-    every file it met was a turn of the writer per unchanged file."""
     context = await context_for(GENERATE, {"products": ["thumbnails"]})
     written: list[float] = []
     set_progress = context.queue.set_progress

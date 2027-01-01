@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An alias a merge left of somebody in a User's Hidden is not in what they offer, and matches
-nobody to somebody offered to them."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-import sift.slices.stash_boxes.schema  # noqa: F401 (registers the stash-box link tables)
+import sift.slices.stash_boxes.schema  # noqa: F401
 from sift.kernel.access import Repository, Role
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database

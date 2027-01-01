@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""At every start a library's triggers are held to this build's. A set some build wrote (its digest
-kept when made) is rewritten and no stored answer is rebuilt; a set no build wrote rebuilds them."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import pytest
 from sift.kernel.access import visibility, visibility_made
 from sift.kernel.db import Connection, Database
 
-# A trigger's text as an earlier build could have written it: the same step with one more statement.
 _EARLIER = (
     "CREATE TRIGGER vis_recompute_refill INSTEAD OF INSERT ON visibility_step_refill BEGIN"
     " SELECT 1; END"

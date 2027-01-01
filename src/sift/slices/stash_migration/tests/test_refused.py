@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Stash routes refuse, and why, before anything in the library is changed.
-
-A real application, as the run's own tests use: each refusal is asked for over HTTP and read back
-as the status and the sentence the screen shows, then the library is read to see nothing moved.
-"""
 
 from __future__ import annotations
 
@@ -46,7 +41,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 
 
 def _given(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """Stash's folder with its database, and this library's folder of the same name."""
     given = tmp_path / "given"
     stash = make_stash(given / "stash-go.sqlite")
     clips = tmp_path / "media" / "Clips"
@@ -57,9 +51,6 @@ def _given(tmp_path: Path) -> tuple[Path, Path, Path]:
 def test_a_read_of_a_missing_file_or_of_no_database_is_refused_and_keeps_no_copy(
     app: FastAPI, tmp_path: Path
 ) -> None:
-    """A name with no file behind it, and a file that is not a database, are each refused with
-    the sentence the pane shows. The refused copy is not left behind, so the pane does not go on
-    showing the read before it as if it were this one."""
     given, stash, clips = _given(tmp_path)
     (given / "notes.sqlite").write_bytes(b"These are notes, not a database. " * 200)
     with TestClient(app) as client:
@@ -83,8 +74,6 @@ def test_a_read_of_a_missing_file_or_of_no_database_is_refused_and_keeps_no_copy
 
 
 def test_a_read_whose_record_is_damaged_reads_as_no_read(app: FastAPI, tmp_path: Path) -> None:
-    """The pane is drawn from the copy and the record kept beside it. A record that cannot be
-    read says nothing was read, so the pane offers a new read rather than a run over a guess."""
     given, stash, clips = _given(tmp_path)
     with TestClient(app) as client:
         database, _user_id = _signed_in(client)
@@ -98,9 +87,6 @@ def test_a_read_whose_record_is_damaged_reads_as_no_read(app: FastAPI, tmp_path:
 def test_a_run_is_refused_with_nothing_read_while_one_waits_or_with_no_blobs_folder(
     app: FastAPI, tmp_path: Path
 ) -> None:
-    """Run asks for one task over the last read: never with nothing read, never a second beside
-    one already waiting, and never with a blobs folder that is not a folder, so the task cannot
-    start on a choice it would only fail on later."""
     given, stash, clips = _given(tmp_path)
     with TestClient(app) as client:
         database, _user_id = _signed_in(client)
@@ -129,8 +115,6 @@ def test_a_run_is_refused_with_nothing_read_while_one_waits_or_with_no_blobs_fol
 
 
 def test_a_new_library_is_refused_before_anything_is_made(app: FastAPI, tmp_path: Path) -> None:
-    """A new library is only made for a read whose folders match folders here (else it would
-    have no files to scan), and only where Sift can make one."""
     given, stash, clips = _given(tmp_path)
     with TestClient(app) as client:
         database, _user_id = _signed_in(client)
@@ -138,7 +122,6 @@ def test_a_new_library_is_refused_before_anything_is_made(app: FastAPI, tmp_path
         assert unread.status_code == 409
         assert unread.json()["detail"] == "Read a Stash database first."
 
-        # Read with no folder here named as Stash's is: nothing matches.
         _run_sql(
             database,
             [
@@ -179,8 +162,6 @@ def test_a_new_library_is_refused_before_anything_is_made(app: FastAPI, tmp_path
 def test_a_new_library_is_made_with_the_matched_folders_and_switched_to(
     app: FastAPI, tmp_path: Path
 ) -> None:
-    """The route hands the library maker the name and a seed that gives the new library the
-    folders the read matched, under their names here. It answers 202: the switch is arranged."""
     given, stash, clips = _given(tmp_path)
     made = tmp_path / "libraries" / "Other" / "data"
     made.mkdir(parents=True)
@@ -213,16 +194,12 @@ def test_a_new_library_is_made_with_the_matched_folders_and_switched_to(
     assert _read(fresh, "SELECT name, abs_path FROM library_roots") == [
         ("Clips", str(clips.resolve()))
     ]
-    # The choice about pictures is kept with the read before it goes with the new library.
     assert json.loads((made / FOLDER / PLAN_NAME).read_text(encoding="utf-8"))["pictures"] is True
 
 
 def test_a_run_without_the_other_features_says_what_it_left_undone(
     app: FastAPI, tmp_path: Path
 ) -> None:
-    """Favourites, ids, markers, filters, groups and pictures are each written by another
-    feature. A run that cannot reach them still brings the files' own records across, and its
-    report names each part it could not do rather than counting it as nothing."""
     given, stash, clips = _given(tmp_path)
     with TestClient(app) as client:
         database, _user_id = _signed_in(client)

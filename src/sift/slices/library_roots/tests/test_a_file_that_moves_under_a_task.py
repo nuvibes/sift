@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task whose file moves while it runs starts again at the new path: nothing about the file is wrong,
-and its work is still to do."""
 
 from __future__ import annotations
 
@@ -59,7 +57,6 @@ async def top(library_store: LibraryStore, tmp_path: Path) -> LibraryRoot:
 async def filed(
     content_store: ContentStore, library_store: LibraryStore, top: LibraryRoot
 ) -> tuple[FolderRow, Location]:
-    """One file in a folder of a library folder."""
     folder = await library_store.upsert_folder(top.id, "harbor")
     (top.path / "harbor").mkdir()
     (top.path / "harbor/clip.mp4").write_bytes(b"x")
@@ -148,8 +145,6 @@ async def test_a_file_on_its_way_is_waited_for_and_never_marked_missing(
     filed: tuple[FolderRow, Location],
     running: Running,
 ) -> None:
-    """The folder is at its new place on the disk a moment before the library says so. Marked missing
-    then, the file would leave every screen until the next scan."""
     folder, located = filed
 
     async def reads(context: JobContext) -> None:
@@ -175,7 +170,6 @@ async def test_a_file_on_its_way_is_waited_for_and_never_marked_missing(
 async def _held(
     content: ContentStore, job: Job, error: Exception, places: list[Location]
 ) -> JobHeld | None:
-    """What a task that read the file at these places and failed is held with, or None."""
     try:
         async with held_if_moved(content, job):
             for one in places:
@@ -229,8 +223,6 @@ async def test_a_folder_is_on_its_way_until_the_library_is_told(
 
 
 class Held:
-    """A folder no rename moves while a task has a file in it open."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.open: set[str] = set()
         self.tries = 0
@@ -255,8 +247,6 @@ async def test_a_folder_sifts_tasks_hold_open_moves_and_they_start_again(
     running: Running,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The move waited 5 s for a task that would have read on, and was refused. A task that begins
-    meanwhile opens nothing."""
     folder, located = filed
     held, read = Held(monkeypatch), list[Path]()
     over = asyncio.Event()
@@ -316,8 +306,6 @@ async def test_a_task_stopped_by_a_person_is_not_started_again_by_a_move(
 async def test_a_move_stops_only_the_tasks_reading_their_own_file_there(
     job_queue: JobQueue, content_store: ContentStore, filed: tuple[FolderRow, Location]
 ) -> None:
-    """Not one that reads another folder, one that reads the file for a task about more, nor the
-    task that moves the file."""
     _folder, located = filed
     job = await _reader_of(job_queue, located)
     over, opened = asyncio.Event(), list[int]()
@@ -364,7 +352,6 @@ async def test_a_task_whose_file_left_its_disk_ends_with_nothing_to_work_on(
     running: Running,
     tmp_path: Path,
 ) -> None:
-    """Its folder was moved out of the library: every task on every file of it failed."""
     _folder, located = filed
     (top.path / "other.mp4").write_bytes(b"x")
     (top.path / "harbor").rename(tmp_path / "harbor")

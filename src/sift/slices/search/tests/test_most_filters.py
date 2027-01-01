@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A search holds so many filters; one with more is refused by name on every read that takes it.
-
-An empty page without the reason would read as a library that holds no such file.
-"""
 
 from __future__ import annotations
 
@@ -102,7 +98,6 @@ def test_every_read_names_a_search_past_the_most(
         assert (drawn.status_code, drawn.json()["detail"]) == (422, REASON), kind
 
 
-#: What each page of files is, as the filter it asks its own files with.
 PAGES: dict[str, Callable[[World], dict[str, str]]] = {
     "Favorites": lambda world: {"fav": "yes"},
     "Loops": lambda world: {"loops": "any"},
@@ -122,7 +117,6 @@ def test_a_pages_own_filter_is_beside_the_most_a_person_may_choose(
     name = next(iter(its))
     own = {**its, "own": name}
     typed = name if name in ("people", "sites") else "tags"
-    # One column filled, and typed words, of the page's own field where that takes a name.
     for chosen in (
         {"in": "|".join(_some(MAX_TERMS))},
         {"q": " ".join(f"{typed}:{one}" for one in _some(MAX_TERMS))},
@@ -138,7 +132,6 @@ def test_a_pages_own_filter_is_beside_the_most_a_person_may_choose(
         _named(
             client.get("/api/assets/facets", params={**more, "facet": "media"}).json()["problems"]
         )
-        # Unsaid, the page's own is one of them.
         _named(client.get("/api/assets", params={**its, **chosen}).json()["problems"])
 
 
@@ -195,7 +188,6 @@ def test_history_lines_count_once_each_and_are_refused_past_the_most() -> None:
 
 
 def test_an_over_long_choice_beside_another_is_never_dropped() -> None:
-    """Read without it, the search would answer for a filter the person did not type."""
     asked = parse(QueryParams({"q": "media:video OR tags:" + "|".join(_some(MAX_TERMS + 1))}))
     assert asked.cut_off
     assert _problems(asked)[0].kind == "too_many"
@@ -221,7 +213,6 @@ def test_reading_the_typed_words_counts_their_filters(
 
 
 def _kept_before_the_limit(client: TestClient, viewer: Viewer, name: str, query: str) -> None:
-    """A saved filter as a release with no limit left it."""
     service = wiring.part_of_app(cast(FastAPI, client.app), search.SERVICE)
     client.portal.call(service.save_search, viewer, name, query)  # type: ignore[union-attr]
 
@@ -285,7 +276,6 @@ def test_a_saved_search_past_the_most_is_named_to_its_user_alone(
     assert asked(admin, ids["Many"]) == ("Many", "filters", MAX_TERMS)
     assert asked(admin, ids["Long"]) == ("Long", "value", MAX_VALUE)
     assert asked(admin, ids["Few"]) is None
-    # Another user with one past the most of their own is not answered for this one.
     guest = Viewer(id=sign_in(client, "guest"), role=Role.GUEST)
     _kept_before_the_limit(client, guest, "Theirs", "tags=" + "|".join(_some(MAX_TERMS + 1)))
     assert asked(guest, ids["Many"]) is None

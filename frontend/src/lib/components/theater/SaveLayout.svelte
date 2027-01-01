@@ -1,18 +1,12 @@
 <script module lang="ts">
-	/** A Saved Layout keeps filters, and files handed over from a selection are not one. */
 	export const HANDED_NOT_KEPT =
 		"A Saved Layout doesn't include files you selected, so those cells use the filters shown above.";
 
-	/** The same, where what a cell was handed is a Loop. */
 	export const LOOPS_NOT_KEPT =
 		"A Saved Layout doesn't include Loops you selected, so those cells use the filters shown above.";
 </script>
 
 <script lang="ts">
-	/*
-	 * Saving the wall on screen as a Saved Layout, or over one: the name, then everything loading it
-	 * will give back, and what it will not. Held by the screen, since the panel shuts under it.
-	 */
 	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
 	import LayoutSnapshot from './LayoutSnapshot.svelte';
@@ -31,7 +25,6 @@
 	let name = $state('');
 	let keeping = $state(false);
 
-	// The name starts as the one being updated, and empty for a new one, each time it opens.
 	$effect(() => {
 		if (presets.asking) name = presets.asking.over?.name ?? '';
 	});
@@ -51,7 +44,6 @@
 			}
 			presets.asking = null;
 		} catch (failure) {
-			// A name already used is an answer somebody acts on, in the server's own sentence.
 			if (failure instanceof NameTaken) toasts.show(failure.message, { tone: 'error', failure });
 			else {
 				const ours = over
@@ -145,7 +137,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* Cancel, then Save on the trailing edge, where every decision here ends. */
 	.decide {
 		display: flex;
 		justify-content: flex-end;

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* An invite link: the guest chooses their own password and is signed in. */
 	import InviteCard from './InviteCard.svelte';
 </script>
 

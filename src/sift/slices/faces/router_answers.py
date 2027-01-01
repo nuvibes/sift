@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The answers given on Faces: naming, accepting, refusing, setting aside and moving faces, a
-group or a run at a time."""
 
 from __future__ import annotations
 
@@ -97,8 +95,6 @@ async def face_group(
 async def _whom(
     service: FaceService, viewer: Viewer, body: NameFacesWrite, *, make: bool
 ) -> tuple[str | None, bool]:
-    """Who a naming is for, and whether this call made them. Nobody is made unless `make`: a
-    name typed for faces this viewer cannot name stands for nobody."""
     if body.person_id is not None:
         if not await service.may_see_person(viewer, body.person_id):
             raise _missing()
@@ -139,7 +135,6 @@ async def name_faces(
     changed, offered, receipt = 0, 0, None
     if named and person_id is not None:
         if body.whole_group:
-            # With the receipt a group's Yes writes, so it is taken back the same way.
             answered = await service.name_groups(viewer, named, person_id, made=made)
             changed, offered = answered.changed, answered.offered
             receipt = answered.decision_id or None
@@ -150,15 +145,12 @@ async def name_faces(
             )
     if changed:
         if made and person_id is not None:
-            # What a pack held for the name, as for anybody made in People.
             await service.claim_for(person_id, str(body.name))
         await ask_for_rematching(queue)
     elif made and not offered and person_id is not None:
-        # The new name named no face: nothing was named, so nobody is kept for it.
         await service.let_go_of_made(person_id)
         person_id = None
     log.info("faces.named", changed=changed, offered=offered, skipped=actionable.skipped)
-    # SPREAD, never a field list, so a field added to the reply cannot be left out.
     return FacesDecided(
         **BulkWriteDone.after(actionable, changed).model_dump(),
         person_id=person_id,
@@ -192,7 +184,6 @@ async def accept_faces(
     if changed:
         await ask_for_rematching(queue)
     log.info("faces.accepted", changed=changed, skipped=actionable.skipped)
-    # `FacesDecided` rather than its base: narrowing it would change the published schema.
     return FacesDecided(**BulkWriteDone.after(actionable, changed).model_dump())
 
 
@@ -254,8 +245,6 @@ async def _refuse(
     *,
     named: bool,
 ) -> FacesRefused:
-    """A No over one person's named faces or proposals: here when the run is short, as a task
-    when it is long. The task is handed the faces this press reached."""
     refusing = await service.standing_to_refuse(viewer, person_id, named=named, only=_only(body))
     if len(refusing) > jobs_refuse.IN_REQUEST_AT_MOST:
         await queue.enqueue(
@@ -462,8 +451,6 @@ async def set_aside_faces(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
     if not actionable.allowed:
-        # Nothing to do is not an error: a selection wholly inside a locked vault keeps the
-        # sentence that explains it.
         return FacesDecided(**BulkWriteDone.after(actionable, 0).model_dump())
     moved = await service.set_aside(list(actionable.allowed))
     if moved is None:
@@ -489,7 +476,6 @@ async def move_faces(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)
     if not actionable.allowed:
-        # Answered rather than refused, as `set_aside` above; `pile_id` stays empty.
         return MovedFaces(**BulkWriteDone.after(actionable, 0).model_dump())
     moved = await service.move_faces(list(actionable.allowed), body.pile_id)
     if moved is None:

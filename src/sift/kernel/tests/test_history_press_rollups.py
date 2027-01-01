@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folded line read from its press's own totals: the same line the walk of its acts gives, at a
-cost that does not grow with the press, and the totals of a record that had none summed a page per
-write behind the start."""
 
 from __future__ import annotations
 
@@ -32,7 +29,6 @@ ADMIN = Viewer(id="01HX000000000000000000ADMN", role=Role.ADMIN, show_hidden=Tru
 @pytest.fixture
 async def record(temp_db: Database) -> Database:
     await temp_db.initialize_schema()
-    # The admin reading: a file that went is said to a User the record knows.
     await temp_db.execute(
         "INSERT INTO users (id, username, password_hash, role, created_at)"
         " VALUES (?, 'keeper', 'x', 'admin', 0)",
@@ -46,8 +42,6 @@ def _id(n: int) -> str:
 
 
 async def _press(db: Database, first: int, acts: int, *, at: int = AT) -> None:
-    """`acts` filings by one task a second apart, one press: each on one of 150 people, about two
-    files (gone from the library, so an admin is told of them) and a tag."""
     async with db.write() as connection:
         for n in range(first, first + acts):
             await connection.execute(
@@ -91,7 +85,6 @@ async def test_a_line_read_from_its_totals_is_the_line_its_acts_give(
     walked = await _walked(record, monkeypatch)
     stored, total = await presses_recent(record, ADMIN)
     assert walked == [] and total == 2
-    # Hidden shut with nothing hidden: the same lines, read from the totals too.
     lines, _total = await presses_recent(record, replace(ADMIN, show_hidden=False))
     assert walked == []
     assert [_line(one) for one in stored] == [_line(one) for one in lines]
@@ -111,7 +104,6 @@ async def test_a_line_costs_its_pages_and_never_the_things_it_names(record: Data
         heard: list[StatementRun] = []
         budget = statement_budget()
         budget.heard = heard
-        # Only a connection opened while the budget hears counts its steps.
         counted = Database(record.path, readers=1)
         try:
             await counted.connect()
@@ -142,7 +134,6 @@ async def test_a_record_at_version_twenty_one_owes_every_press_and_sums_them_a_p
         "SELECT COUNT(*) AS n FROM workbench_press_totals WHERE whole = 0"
     )
     assert owed is not None and owed["n"] == 5
-    # A page, then a stop: what is left is taken up where it was.
     async with record.write() as connection:
         assert await fill_page(connection, 2) == 2
     await _press(record, 9_000, 2, at=AT + 9_000_000)
@@ -156,7 +147,6 @@ async def test_a_record_at_version_twenty_one_owes_every_press_and_sums_them_a_p
 
 
 def test_a_line_lists_at_most_a_page_of_each_kind_and_its_files_by_id_when_paged() -> None:
-    """A flood of one kind cannot crowd out another; files past a page are paged by id instead."""
     from sift.kernel.access.history_events import FEED_FOLD_SHOWN, Thing
     from sift.kernel.access.history_feed import FoldedThing, _Held
 
@@ -172,7 +162,6 @@ def test_a_line_lists_at_most_a_page_of_each_kind_and_its_files_by_id_when_paged
         FEED_FOLD_SHOWN,
         6,
     )
-    # A small press lists every thing, newest first.
     small = _Held(subjects=files[:3]).shaped()
     assert [one.id for one in small.subjects] == [
         "f997",
@@ -196,7 +185,6 @@ async def _walked(record: Database, monkeypatch: pytest.MonkeyPatch) -> list[obj
 
 
 async def _walk_of(record: Database, viewer: Viewer) -> list[tuple[object, ...]]:
-    """The lines as the walk of each press's acts gives them, read with no stored totals."""
     with pytest.MonkeyPatch.context() as patch:
 
         async def none(*_args: object, **_named: object) -> dict[str, object]:
@@ -209,8 +197,6 @@ async def _walk_of(record: Database, viewer: Viewer) -> list[tuple[object, ...]]
 async def test_a_line_is_walked_only_where_its_totals_are_not_yet_its_own(
     record: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Owed: walked. Naming a file with no place, or read while a filing of this admin's is under
-    way: read from the totals less what is held back, and the line the walk gives."""
     walked = await _walked(record, monkeypatch)
     assert await presses_recent(record, ADMIN) == ([], 0)
     await _press(record, 0, 3)
@@ -224,8 +210,6 @@ async def test_a_line_is_walked_only_where_its_totals_are_not_yet_its_own(
     assert len(walked) == 1
     await record.execute("UPDATE workbench_press_totals SET whole = 1")
 
-    # A file with no place, named by the press: an admin is told of it as of one that went, so
-    # its act stays in the line.
     await record.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES ('f00001', 'digest-f00001', 1, 'video', 0)"
@@ -240,7 +224,6 @@ async def test_a_line_is_walked_only_where_its_totals_are_not_yet_its_own(
     await presses_recent(record, ADMIN)
     assert len(walked) == 1
 
-    # A filing of this admin's under way, with a file it has not reached.
     await record.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES ('elsewhere', 'digest-elsewhere', 1, 'video', 0)"
@@ -260,7 +243,6 @@ async def test_the_sum_behind_the_start_paces_its_pages_and_stops_without_harm(
 ) -> None:
     from sift.kernel.access import history_press_totals as totals
 
-    # A record with no presses' totals at all (no record of acts) owes nothing.
     assert not await totals.presses_owed(temp_db)
     await temp_db.initialize_schema()
     record = temp_db
@@ -279,7 +261,6 @@ async def test_the_sum_behind_the_start_paces_its_pages_and_stops_without_harm(
     await fill_owed(record)
     assert await totals.presses_owed(record)
     monkeypatch.undo()
-    # More than the first page: paced over several writes, and whole after.
     await fill_owed(record)
     assert not await totals.presses_owed(record)
     assert await totals_differences(record) == []

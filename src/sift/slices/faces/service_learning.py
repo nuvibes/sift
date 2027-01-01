@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sift learning from its own surest names of somebody well known, and the receipt a re-match's
-names are written down with, which the learning's receipt shares so one Undo takes back either."""
 
 from __future__ import annotations
 
@@ -30,20 +28,14 @@ from sift.slices.faces.service_grouping import GroupingMixin
 
 log = get_logger(__name__)
 
-#: The most references filed per turn at the writer; a turn's size is `PagePacer`'s. A person's
-#: 800 in one turn held it 355 ms on a library's shape.
 _LEARNED_PER_WRITE = 200
 
-#: Sift's own picks of somebody taken out of her references past the cap (`settle_picks`). Final:
-#: the faces keep their name, and the next learning run files picks again within the cap.
 PICKS_RETIRED_QUEUE = "picks-retired"
 
 
 def _learned_words(
     person_id: str, name: str, pairs: Sequence[tuple[str, str, float]], given: int
 ) -> tuple[str, dict[str, str], str]:
-    """The receipt for faces Sift named that it learned from: title, link and the line under it.
-    One per person per run."""
     one = len(pairs) == 1
     many = "1 face" if one else f"{len(pairs):,} faces"
     title = f"Sift added {many} to the reference pictures of {name}"
@@ -76,13 +68,6 @@ def _matched_payload(
     learned: Collection[str] | None = None,
     run: str | None = None,
 ) -> str:
-    """A match receipt's payload, or with `learned` (the references filed) a learning one's.
-
-    `asked_here` is None on a scan, whose faces were nobody's a moment earlier; on a re-match each
-    face's state BEFORE the run goes with it, which faces Undo puts back under Needs your input
-    and at what confidence. `run` is the pass that made the match, which History keeps on a line
-    of its own (`history_events._FACES_RUN`).
-    """
     return json.dumps(
         {
             "person_id": person_id,
@@ -108,21 +93,9 @@ def _matched_payload(
 
 
 class LearningMixin(GroupingMixin):
-    """Sift's surest names of somebody, filed as references, with an Undo for each run."""
-
     async def learn_from_recognitions(
         self, given: Mapping[str, int], configured: Configured, *, run: str | None = None
     ) -> int:
-        """Sift files its surest names of somebody well known as references. How many were filed.
-
-        For each person with at least `tuning.LEARNING_REFERENCES` pictures people gave, every
-        face Sift named as her (`MATCHED`, never a question) at `tuning.LEARNING_CONFIDENCE` or
-        above becomes a reference (`Origin.RECOGNIZED`), one per file (`recognitions_to_learn`), so
-        her description follows the library rather than the few faces somebody pressed. Each run's
-        are written down per person with an Undo that takes them out again, and a reference
-        also goes with its face's name (`unmatch`). The clearest face of each that is not turned past the quality
-        bar's angle, for the reason a confirmation files none of those.
-        """
         await self.settle_picks()
         learned = 0
         line = configured.bar.min_frontality
@@ -181,14 +154,10 @@ class LearningMixin(GroupingMixin):
         made: Collection[str],
         run: str | None = None,
     ) -> None:
-        """Write down the faces one run filed as her references (`LEARNED_FROM`), with the rows
-        it made: its Undo takes those out and leaves the names, which it did not give. The
-        pictures it rested on are her own before this run's were added.
-        """
         if self._recorder is None:
             return
         name = await self._store.person_name(person_id)
-        if name is None:  # pragma: no cover (the person was read a moment ago to learn from)
+        if name is None:  # pragma: no cover
             return
         title, link, detail = _learned_words(person_id, name, pairs, given)
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
@@ -223,8 +192,6 @@ class LearningMixin(GroupingMixin):
             )
 
     async def settle_picks(self) -> int:
-        """Take Sift's own picks of anybody past the cap out of her references, the oldest first,
-        each person's with her History line in the same write. How many went."""
         gone = 0
         for person_id, over in await self._store.picks_over_cap():
             name = await self._store.person_name(person_id) or "a deleted Person"
@@ -252,21 +219,16 @@ class LearningMixin(GroupingMixin):
 
 
 class RetiredPickRecords:
-    """Picks taken out past the cap, in History. Final: see `PICKS_RETIRED_QUEUE`."""
-
     name = PICKS_RETIRED_QUEUE
     reversible = False
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the pictures went with the references."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Nothing to put back. See the class."""
         return False
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This line, worded when shown, the person named. See `kernel.workbench.Recorded`."""
         held = recorded.held()
         person, references = held.get("person_id"), held.get("references")
         if not isinstance(person, str) or not isinstance(references, list) or not references:

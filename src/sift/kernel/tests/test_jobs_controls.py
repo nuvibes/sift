@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The operator's controls and housekeeping: retention, clearing, stopping everything, pausing."""
 
 from __future__ import annotations
 
@@ -43,19 +42,7 @@ from sift.testing.fixtures import FakeClock
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
-# --- retention -----------------------------------------------------------------------------
-#
-# The table is the queue's whole memory, and without pruning it grows by thousands of rows a day
-# with no ceiling. These say what may be forgotten, what may not, and (the one that matters most)
-# that forgetting a parent can never take a live child with it.
-
-
 async def _aged(queue: JobQueue, job_id: str, *, seconds_ago: int) -> None:
-    """Backdate a job so a retention window can be tested without waiting a week.
-
-    Both stamps: a job queued and settled that long ago. The prune counts from the settling
-    (`updated_at`); see the test below for a job queued long ago that settled just now.
-    """
     async with queue._db.write() as connection:
         await connection.execute(
             "UPDATE jobs SET created_at = ?, updated_at = ? WHERE id = ?",
@@ -78,12 +65,6 @@ async def test_a_finished_job_older_than_the_window_is_forgotten(job_queue: JobQ
 async def test_a_job_queued_long_ago_that_settled_just_now_is_kept(
     job_queue: JobQueue, state: str
 ) -> None:
-    """The window counts from the settling, not from the queueing.
-
-    A job that waited or ran for longer than the window before it finished must still be on the
-    task screen for the whole window after it finished; counted from `created_at` it would go at
-    the next pass, and a job parked a month after it was queued would go the moment it parked.
-    """
     job_id = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, job_id, state)
     async with job_queue._db.write() as connection:
@@ -98,7 +79,6 @@ async def test_a_job_queued_long_ago_that_settled_just_now_is_kept(
 
 @pytest.mark.integration
 async def test_a_finished_job_inside_the_window_is_kept(job_queue: JobQueue) -> None:
-    """The window is the whole feature. A prune that ignored it would empty the screen."""
     recent = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, recent, "done")
     await _aged(job_queue, recent, seconds_ago=SETTLED_RETENTION_SECONDS - 60)
@@ -112,18 +92,6 @@ async def test_a_finished_job_inside_the_window_is_kept(job_queue: JobQueue) -> 
 async def test_only_settled_and_uninteresting_states_are_forgotten(
     job_queue: JobQueue, state: str
 ) -> None:
-    """`failed` is the one that would be easy to sweep with the rest and must not be.
-
-    It is the only record that something did not happen, the reclaim screen counts it, and clearing
-    it is already something somebody chooses. The two live states are here for the obvious reason:
-    age is not a reason to forget work that has not happened yet.
-
-    **`blocked` is not in this list, though that reasoning sounds as if it should be:** *age is not
-    a reason to forget work that has not happened yet* is true of a job parked for an afternoon,
-    and assumes a park is always a short wait for a thing that arrives. A scan parked on a
-    recognition family with no weights is one row per file and only the weights arriving clears it,
-    so the pile has no ceiling at all (see the two tests below and `PARKED_RETENTION_SECONDS`).
-    """
     job_id = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, job_id, state)
     await _aged(job_queue, job_id, seconds_ago=SETTLED_RETENTION_SECONDS * 10)
@@ -134,12 +102,6 @@ async def test_only_settled_and_uninteresting_states_are_forgotten(
 
 @pytest.mark.integration
 async def test_a_parked_job_is_kept_far_longer_than_a_finished_one(job_queue: JobQueue) -> None:
-    """Long enough that nothing which was going to be released is ever reached by the sweep.
-
-    A park is work waiting for one thing (a login, a set of weights), and the thing arriving
-    releases it. Two weeks is an ordinary wait for somebody who has not signed in; a finished job
-    the same age has been gone for a week.
-    """
     parked = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, parked, "blocked")
     await _aged(job_queue, parked, seconds_ago=SETTLED_RETENTION_SECONDS * 2)
@@ -150,14 +112,6 @@ async def test_a_parked_job_is_kept_far_longer_than_a_finished_one(job_queue: Jo
 
 @pytest.mark.integration
 async def test_a_job_parked_past_its_own_window_is_forgotten(job_queue: JobQueue) -> None:
-    """The ceiling on a pile only one act can clear.
-
-    A scan parked on a family whose weights are not on disk parks a row per file, so a library
-    scanned that way leaves as many parked rows as it has files and every list of the queue reads
-    past all of them for as long as the family stays that way. This discards work rather than
-    forgetting a record of it (see `PARKED_RETENTION_SECONDS`), which is why the window is a
-    month and not a week.
-    """
     parked = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, parked, "blocked")
     await _aged(job_queue, parked, seconds_ago=PARKED_RETENTION_SECONDS + 60)
@@ -170,12 +124,6 @@ async def test_a_job_parked_past_its_own_window_is_forgotten(job_queue: JobQueue
 async def test_forgetting_a_parent_can_never_take_a_live_child_with_it(
     job_queue: JobQueue,
 ) -> None:
-    """The cascade is the danger, and this is the test that says it cannot fire.
-
-    `parent_id` carries ON DELETE CASCADE, so deleting an old finished parent would delete whatever
-    hangs off it, including a job that is running right now. The prune only takes childless rows,
-    so a tree is peeled from the leaves and a parent becomes eligible only once nothing is under it.
-    """
     job_type = noop_handler()
     parent = await job_queue.enqueue(job_type, {"asset_id": "P"})
     child = await job_queue.enqueue(job_type, {"asset_id": "C"}, parent_id=parent)
@@ -193,12 +141,6 @@ async def test_forgetting_a_parent_can_never_take_a_live_child_with_it(
 async def test_a_settled_tree_is_peeled_leaf_first_over_successive_passes(
     job_queue: JobQueue,
 ) -> None:
-    """The other half of the rule above: once nothing is live, the whole tree does go.
-
-    Two passes rather than one, and that is the design rather than a shortcoming: the parent is
-    not childless until the child has gone. The watchdog runs every thirty seconds, so catching up
-    costs time nobody is waiting on.
-    """
     job_type = noop_handler()
     parent = await job_queue.enqueue(job_type, {"asset_id": "P"})
     child = await job_queue.enqueue(job_type, {"asset_id": "C"}, parent_id=parent)
@@ -216,7 +158,6 @@ async def test_a_settled_tree_is_peeled_leaf_first_over_successive_passes(
 
 @pytest.mark.integration
 async def test_one_pass_removes_no_more_than_its_batch(job_queue: JobQueue) -> None:
-    """The bound is what keeps housekeeping off the single writer for long stretches."""
     job_type = noop_handler()
     for index in range(5):
         job_id = await job_queue.enqueue(job_type, {"asset_id": str(index)})
@@ -231,13 +172,6 @@ async def test_one_pass_removes_no_more_than_its_batch(job_queue: JobQueue) -> N
 
 @pytest.mark.integration
 async def test_the_watchdog_sweep_forgets_what_is_settled_and_old(job_queue: JobQueue) -> None:
-    """The second half of the sweep, which nothing else reaches through the sweep itself.
-
-    Reclaiming is what recovers a stuck queue and every test above it is about that. This is the
-    housekeeping pass on the same timer, and the only thing that runs it in production is this
-    function, so a sweep that stopped calling it would leave the table growing for ever with a
-    green suite, because `prune_settled` is tested on its own and would go on passing.
-    """
     old = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     await _state(job_queue, old, "done")
     await _aged(job_queue, old, seconds_ago=SETTLED_RETENTION_SECONDS * 10)
@@ -248,7 +182,6 @@ async def test_the_watchdog_sweep_forgets_what_is_settled_and_old(job_queue: Job
 
 
 async def _ran(queue: JobQueue, job_id: str, *, state: str = "done") -> None:
-    """Settle a job as a RUN: picked up by a worker, then ended. What the prune keeps one of."""
     async with queue._db.write() as connection:
         await connection.execute(
             "UPDATE jobs SET state = ?, started_at = ? WHERE id = ?",
@@ -258,9 +191,6 @@ async def _ran(queue: JobQueue, job_id: str, *, state: str = "done") -> None:
 
 @pytest.mark.integration
 async def test_a_types_only_run_is_kept_however_old_it_is(job_queue: JobQueue) -> None:
-    """A weekly backup's row is a week old at the moment the next one falls due. Taken then, the
-    queue would hold no run of the backup at all until the next one ended, and the scheduler and
-    Activity's last run read it from here."""
     only = await job_queue.enqueue(noop_handler("weekly_chore"))
     await _ran(job_queue, only)
     await _aged(job_queue, only, seconds_ago=SETTLED_RETENTION_SECONDS * 10)
@@ -271,7 +201,6 @@ async def test_a_types_only_run_is_kept_however_old_it_is(job_queue: JobQueue) -
 
 @pytest.mark.integration
 async def test_a_newer_run_lets_the_old_one_go(job_queue: JobQueue) -> None:
-    """One run is kept per type, the NEWEST, so the pile is still bounded."""
     kind = noop_handler("weekly_chore")
     old = await job_queue.enqueue(kind)
     new = await job_queue.enqueue(kind)
@@ -289,8 +218,6 @@ async def test_a_newer_run_lets_the_old_one_go(job_queue: JobQueue) -> None:
 async def test_a_waiting_row_taken_back_is_not_a_run_and_does_not_displace_one(
     job_queue: JobQueue,
 ) -> None:
-    """A schedule change cancels the waiting row before it ever starts. That is not a run of
-    anything, so it neither counts as the newest run nor is kept as one."""
     kind = noop_handler("weekly_chore")
     ran = await job_queue.enqueue(kind)
     await _ran(job_queue, ran)
@@ -304,13 +231,8 @@ async def test_a_waiting_row_taken_back_is_not_a_run_and_does_not_displace_one(
     assert await job_queue.get(ran) is not None
 
 
-# --- throwing failures away, which running them again cannot replace ------------------------------
-
-
 @pytest.mark.integration
 async def test_clearing_the_failures_removes_them(job_queue: JobQueue) -> None:
-    """A failure that cannot succeed is offered again, fails again, and is still there. Without
-    this the only way to empty a screen full of them would be to retry every one and watch it."""
     handler = noop_handler()
     failed = []
     for _ in range(3):
@@ -327,8 +249,6 @@ async def test_clearing_the_failures_removes_them(job_queue: JobQueue) -> None:
 
 @pytest.mark.integration
 async def test_clearing_the_failures_leaves_everything_else_alone(job_queue: JobQueue) -> None:
-    """Cancelled work is somebody's decision and finished work ages out by itself. Neither is this
-    button's business, and a delete that took either would be taking something nobody offered."""
     handler = noop_handler()
     stopped = await job_queue.enqueue(handler)
     await job_queue.cancel(stopped)
@@ -349,9 +269,6 @@ async def test_clearing_the_failures_leaves_everything_else_alone(job_queue: Job
 
 @pytest.mark.integration
 async def test_a_failure_with_work_still_under_it_is_left_where_it_is(job_queue: JobQueue) -> None:
-    """`parent_id` cascades on delete, so removing a parent removes every child, including one
-    that is running this second. Taking only rows nothing hangs off means the cascade can never
-    fire, and the tree comes apart leaf by leaf over successive presses instead."""
     handler = noop_handler()
     parent = await job_queue.enqueue(handler, max_attempts=1)
     await job_queue.claim(WORKER)
@@ -369,17 +286,8 @@ async def test_nothing_to_clear_is_a_zero_rather_than_a_fuss(job_queue: JobQueue
     assert (await job_queue.clear_failed()).rows == 0
 
 
-# --- stopping the whole queue --------------------------------------------------------------------
-
-
 @pytest.mark.integration
 async def test_stopping_everything_takes_running_work_as_well(job_queue: JobQueue) -> None:
-    """The one that makes the button mean anything.
-
-    Work here is produced by work: a scan hands out a probe per file it walks. Taking only what is
-    waiting would empty the queue and leave the scan that filled it still walking, so the rows
-    would be back within a second and the press would look like it did nothing.
-    """
     handler = noop_handler()
     waiting = await job_queue.enqueue(handler)
     running = await job_queue.enqueue(handler)
@@ -400,9 +308,6 @@ async def test_stopping_everything_takes_running_work_as_well(job_queue: JobQueu
 async def test_stopping_everything_calls_off_a_pass_whose_head_had_finished(
     job_queue: JobQueue,
 ) -> None:
-    """The head of a pass hands its work out and ends, so its own row says done while the pass is
-    still going. Stopped, the pass is called off, head and all; a pass that had finished, and a
-    head with nothing under it, stay done."""
     noop_handler("scan")
     noop_handler("probe")
     over = await job_queue.enqueue("scan")
@@ -424,8 +329,6 @@ async def test_stopping_everything_calls_off_a_pass_whose_head_had_finished(
 
 @pytest.mark.integration
 async def test_stopping_everything_leaves_what_is_already_over_alone(job_queue: JobQueue) -> None:
-    """Finished and failed work is not this button's business. A failure is what `clear_failed`
-    is for, and rewriting one as cancelled would lose the fact that it was tried and broke."""
     handler = noop_handler()
     done = await job_queue.enqueue(handler)
     await job_queue.claim(WORKER)
@@ -447,8 +350,6 @@ async def test_stopping_everything_leaves_what_is_already_over_alone(job_queue: 
 async def test_a_finished_parent_reads_finished_whatever_its_children_do(
     job_queue: JobQueue,
 ) -> None:
-    """A parent's progress is its own: done is 1.0 with its children still waiting, and stopping
-    them leaves it there."""
     handler = noop_handler()
     parent = await job_queue.enqueue(handler)
     await job_queue.claim(WORKER)
@@ -472,21 +373,12 @@ async def test_nothing_to_stop_is_a_zero_rather_than_a_fuss(job_queue: JobQueue)
     assert (await job_queue.cancel_everything()).rows == 0
 
 
-# --- pausing, and starting again ----------------------------------------------------------
-#
-# A pause is not a cancel with a nicer word, and the difference is entirely in what is kept: the
-# row, its attempts, its place in the world, and whatever the handler had already written into its
-# workspace. These hold each of those, and the two ways a pause can be got wrong: a paused job
-# that something claims anyway, and a paused job that something sweeps up as an orphan.
-
-
 async def _paused_workspaces(tmp_path: Path) -> Workspaces:
     return Workspaces(tmp_path / "workspaces")
 
 
 @pytest.mark.integration
 async def test_a_waiting_job_is_paused_now_and_nobody_claims_it(job_queue: JobQueue) -> None:
-    """Nothing is running it, so there is nobody to ask and nothing half-written to look after."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe")
 
@@ -513,7 +405,6 @@ async def test_a_paused_job_is_counted_as_itself_and_as_work_that_is_not_finishe
 
 @pytest.mark.integration
 async def test_starting_a_paused_job_again_keeps_everything_it_had(job_queue: JobQueue) -> None:
-    """The same job going back into the line: same payload, same priority, same attempts spent."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe", {"asset_id": "a1"}, priority=20, run_after=1 << 40)
     await job_queue.pause(job_id)
@@ -533,7 +424,6 @@ async def test_starting_a_paused_job_again_keeps_everything_it_had(job_queue: Jo
 async def test_a_job_that_is_not_pausable_says_so_rather_than_pretending(
     job_queue: JobQueue,
 ) -> None:
-    """The answer the route turns into a 409. A finished job is not something to stop."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe")
     claimed = await job_queue.claim(WORKER)
@@ -546,8 +436,6 @@ async def test_a_job_that_is_not_pausable_says_so_rather_than_pretending(
 
 @pytest.mark.integration
 async def test_the_watchdog_leaves_a_paused_job_where_it_is(job_queue: JobQueue) -> None:
-    """The reaper takes RUNNING rows whose heartbeat has gone quiet. A paused row has no worker by
-    design, and reclaiming it would be the queue quietly undoing somebody's decision."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe")
     await job_queue.pause(job_id)
@@ -561,8 +449,6 @@ async def test_the_watchdog_leaves_a_paused_job_where_it_is(job_queue: JobQueue)
 
 @pytest.mark.integration
 async def test_a_paused_job_can_still_be_cancelled(job_queue: JobQueue) -> None:
-    """Stopping something for now and stopping it for good are different presses, and the second
-    has to reach the first: a Stop that left a pile of paused rows behind would not be one."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe")
     await job_queue.pause(job_id)
@@ -582,12 +468,6 @@ async def test_a_running_handler_is_asked_to_stop_and_keeps_what_it_wrote(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """The whole point of the state, in one test.
-
-    The handler writes a part-file, watches `stopping()`, and raises `JobPaused` when it is asked.
-    The row lands in `paused` with the attempt handed back, and the part-file is still there,
-    which is the difference between pausing a download at forty per cent and starting it again.
-    """
     workspaces = await _paused_workspaces(tmp_path)
     asked = asyncio.Event()
     stopped = asyncio.Event()
@@ -627,8 +507,6 @@ async def test_a_running_handler_is_asked_to_stop_and_keeps_what_it_wrote(
     assert (workspaces.of(job_id) / "part").read_bytes() == b"148 of 240"
 
 
-#: A heartbeat interval nothing in a test will ever reach, so the only way the handler can hear a
-#: request is the queue waking its worker.
 _NEVER_BEATS = 3600.0
 
 
@@ -639,20 +517,13 @@ async def test_a_pause_reaches_a_handler_that_only_reads_stopping_without_waitin
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """The press is heard within one of the handler's own checks, not at the next heartbeat.
-
-    Refreshed only by the fifteen-second beat, a paused download would go on for seconds and
-    hundreds of megabytes. The heartbeat here never comes round at all, and the handler never beats
-    of its own accord (it reads `stopping()` and nothing else, as the download's fetch watcher
-    does), so the only thing that can carry the pause to it is the queue waking the worker.
-    """
     workspaces = await _paused_workspaces(tmp_path)
     running = asyncio.Event()
     heard: list[str] = []
 
     async def handler(context: JobContext) -> None:
         running.set()
-        while True:  # polls on purpose: this is the shape of the download's fetch watcher
+        while True:
             if context.stopping() == STOP_TO_PAUSE:
                 break
             await asyncio.sleep(0.01)
@@ -689,8 +560,6 @@ async def test_a_cancel_drops_a_running_handler_without_waiting_for_a_beat(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """The same wake for a cancel: the worker beats immediately, finds the claim gone, and drops the
-    handler, rather than waiting for the next heartbeat, fetching all the while."""
     running = asyncio.Event()
     dropped = asyncio.Event()
 
@@ -729,7 +598,6 @@ async def test_a_cancel_drops_a_running_handler_without_waiting_for_a_beat(
 async def test_a_listener_that_raises_does_not_stop_the_pause_or_the_other_listeners(
     job_queue: JobQueue,
 ) -> None:
-    """The request is the write; telling a listener is a courtesy that must not undo it."""
     heard: list[list[str]] = []
 
     def broken(job_ids: object) -> None:
@@ -747,8 +615,6 @@ async def test_a_listener_that_raises_does_not_stop_the_pause_or_the_other_liste
 
 
 async def test_a_queued_job_is_told_to_whoever_listens_for_work(job_queue: JobQueue) -> None:
-    """An idle worker hears a press immediately rather than at its next poll; a listener that raises
-    is logged, not fatal, and one that stopped listening hears nothing."""
     heard: list[int] = []
 
     def broken() -> None:
@@ -759,7 +625,7 @@ async def test_a_queued_job_is_told_to_whoever_listens_for_work(job_queue: JobQu
     await job_queue.enqueue("download", require_handler=False)
     await job_queue.enqueue_many("download", [{}, {}], require_handler=False)
     unlisten()
-    unlisten()  # stopping twice is nothing more
+    unlisten()
     await job_queue.enqueue("download", require_handler=False)
 
     assert heard == [1, 1, 1], "once per row a worker could take, nothing once it stopped listening"
@@ -772,13 +638,6 @@ async def test_a_resume_while_the_handler_is_still_stopping_withdraws_the_pause(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """Pause, then Resume before the handler has finished winding down.
-
-    A handler slower to stop than the gap between the two presses would otherwise land `paused` over
-    the resume and leave the row paused for good. So a resume that finds no paused row withdraws the
-    request instead, and a handler that lands after that goes back into the line rather than into a
-    pause nobody wants any more.
-    """
     workspaces = await _paused_workspaces(tmp_path)
     asked = asyncio.Event()
     noticed = asyncio.Event()
@@ -795,8 +654,6 @@ async def test_a_resume_while_the_handler_is_still_stopping_withdraws_the_pause(
             await context.raise_if_canceled()
             if context.stopping() == STOP_TO_PAUSE:
                 noticed.set()
-                # Still winding down (the tool being killed, the part-file flushed) while
-                # somebody presses Resume.
                 await asyncio.wait_for(let_go.wait(), timeout=HELD_SECONDS)
                 raise JobPaused("stopped part way through")
             await asyncio.sleep(0.01)
@@ -835,7 +692,6 @@ async def test_a_resumed_job_is_claimed_again_and_finds_the_same_workspace(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """The other half: the bytes are not merely kept, the next attempt is handed them."""
     workspaces = await _paused_workspaces(tmp_path)
     (workspaces.root / "placeholder").mkdir(parents=True)
     seen: list[bytes] = []
@@ -878,12 +734,6 @@ async def test_a_handler_that_ignores_the_ask_still_ends_paused_when_it_stops(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """A handler is allowed to ignore `stopping()`. What it may not do is leave the row running.
-
-    This one never looks, and raises for a reason of its own after the pause was asked for. The
-    interruption was ours, so the row lands in `paused` rather than being charged a failure, and
-    the workspace it was part way through is kept with it.
-    """
     workspaces = await _paused_workspaces(tmp_path)
     asked = asyncio.Event()
     let_go = asyncio.Event()
@@ -926,14 +776,13 @@ async def test_a_job_that_finishes_before_it_notices_the_ask_is_done(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """Finishing is not something a pause undoes, and the workspace goes with the job."""
     workspaces = await _paused_workspaces(tmp_path)
     noop_handler("download")
     job_id = await job_queue.enqueue("download")
 
     claimed = await job_queue.claim(WORKER)
     assert claimed is not None
-    assert await job_queue.pause(job_id) is True  # asked while it runs
+    assert await job_queue.pause(job_id) is True
     assert await job_queue.complete(job_id, WORKER) is True
 
     job = await job_queue.get(job_id)
@@ -944,8 +793,6 @@ async def test_a_job_that_finishes_before_it_notices_the_ask_is_done(
 
 @pytest.mark.integration
 async def test_a_restart_leaves_a_job_that_was_asked_to_pause_paused(job_queue: JobQueue) -> None:
-    """Pause it, then quit Sift. The request was written on the row, so the shutdown that hands
-    every running job back honours it instead of putting it straight back in the line."""
     noop_handler("download")
     job_id = await job_queue.enqueue("download")
     assert await job_queue.claim(WORKER) is not None
@@ -963,7 +810,6 @@ async def test_a_restart_leaves_a_job_that_was_asked_to_pause_paused(job_queue: 
 async def test_a_workspace_nothing_is_coming_back_to_is_swept_at_boot(
     job_queue: JobQueue, tmp_path: Path
 ) -> None:
-    """The case no worker can clean up after: a job that ended with nobody running it."""
     workspaces = await _paused_workspaces(tmp_path)
     noop_handler("download")
     living = await job_queue.enqueue("download")
@@ -982,7 +828,6 @@ async def test_a_workspace_nothing_is_coming_back_to_is_swept_at_boot(
 
 @pytest.mark.unit
 def test_a_workspace_is_refused_a_name_that_would_leave_the_root(tmp_path: Path) -> None:
-    """This module deletes directories, so the name it is handed is checked rather than trusted."""
     workspaces = Workspaces(tmp_path / "workspaces")
 
     for name in ("..", "", "../elsewhere", "nested/below"):
@@ -990,12 +835,8 @@ def test_a_workspace_is_refused_a_name_that_would_leave_the_root(tmp_path: Path)
             workspaces.of(name)
 
 
-# --- the queue's smaller doors, each asked on its own -------------------------------------------
-
-
 @pytest.mark.integration
 async def test_stopping_listening_twice_is_stopping_once(job_queue: JobQueue) -> None:
-    """A worker that unhooks on its way out and again in its `finally` must not raise."""
     told: list[list[str]] = []
     unlisten = job_queue.listen_for_stops(lambda ids: told.append(list(ids)))
     unlisten()
@@ -1087,8 +928,6 @@ async def test_a_timing_word_the_queue_does_not_know_is_refused(job_queue: JobQu
 async def test_somebody_is_waiting_only_for_urgent_work_that_is_due(
     job_queue: JobQueue, fake_clock: FakeClock
 ) -> None:
-    """What decides whether background work gives way: urgent work, claimable now. Background
-    work, or urgent work held for later, is nobody waiting."""
     queue = JobQueue(job_queue._db, clock=fake_clock.now)
     noop_handler("scan")
     await queue.enqueue("scan", priority=BACKGROUND_PRIORITY)
@@ -1118,7 +957,6 @@ async def test_quiet_hours_work_is_counted_for_the_types_asked_about(job_queue: 
 async def test_quiet_hours_work_waiting_is_counted_apart_from_work_already_running(
     job_queue: JobQueue,
 ) -> None:
-    """What has not started is what quiet hours still hold back; a run already going is not."""
     noop_handler("quiet_work")
     await job_queue.enqueue("quiet_work", {"n": 1})
     await job_queue.enqueue("quiet_work", {"n": 2})
@@ -1128,7 +966,6 @@ async def test_quiet_hours_work_waiting_is_counted_apart_from_work_already_runni
     asked = frozenset({"quiet_work"})
     assert await job_queue.held_by_type(asked) == {"quiet_work": 2}
     assert await job_queue.held_by_type(asked, waiting_only=True) == {"quiet_work": 1}
-    # Both readings from one statement, as the Tasks screen asks them.
     assert await job_queue.held_and_waiting_by_type(asked) == ({"quiet_work": 2}, {"quiet_work": 1})
 
 
@@ -1146,8 +983,6 @@ async def test_withdrawing_when_nothing_is_waiting_takes_back_nothing(job_queue:
 async def test_settling_into_a_pass_that_is_switched_off_asks_for_nothing(
     job_queue: JobQueue,
 ) -> None:
-    """A file's work asks for the passes that read what it made; one switched off is skipped, and
-    the file's work does not fail for having asked."""
     from sift.kernel.jobs import Switch
 
     noop_handler("dedup_sweep")
@@ -1180,8 +1015,6 @@ async def test_a_pause_that_lands_after_the_claim_was_lost_is_not_ours(
 
 @pytest.mark.integration
 async def test_a_hold_that_lands_after_the_claim_was_lost_is_not_ours(job_queue: JobQueue) -> None:
-    """The same fence every write a worker makes carries: a worker whose claim went cannot put the
-    job back in the line under somebody else's feet."""
     noop_handler("face_scan")
     await job_queue.enqueue("face_scan")
     job = await job_queue.claim(WORKER)
@@ -1217,7 +1050,6 @@ async def test_the_next_scheduled_run_is_the_earliest_waiting_and_none_without_o
     await job_queue.enqueue("tidy_up", {}, run_after=1_900_000_000)
 
     assert await job_queue.next_scheduled("tidy_up") == 1_900_000_000
-    # Several types in one read: a type with nothing waiting is absent, an empty ask reads nothing.
     noop_handler("sweep_up")
     assert await job_queue.next_scheduled_of(["tidy_up", "sweep_up"]) == {"tidy_up": 1_900_000_000}
     assert await job_queue.next_scheduled_of([]) == {}
@@ -1246,7 +1078,6 @@ async def test_the_last_finished_run_is_the_one_before_a_run_still_going(
 
 @pytest.mark.integration
 async def test_a_failed_last_run_carries_why_it_failed(job_queue: JobQueue) -> None:
-    """Activity says why the last run of a chore failed; the row's own words are the answer."""
     noop_handler("tidy_up")
     await job_queue.enqueue("tidy_up", {})
     job = await job_queue.claim(WORKER)
@@ -1261,7 +1092,6 @@ async def test_a_failed_last_run_carries_why_it_failed(job_queue: JobQueue) -> N
 
 @pytest.mark.integration
 async def test_the_last_done_run_is_found_past_a_newer_failure(job_queue: JobQueue) -> None:
-    """A page that says what its run did reads the last run that finished, not the last attempt."""
     noop_handler("tidy_up")
     await job_queue.enqueue("tidy_up", {})
     done = await job_queue.claim(WORKER)
@@ -1369,8 +1199,6 @@ async def test_a_cancel_of_a_pass_stops_its_types_and_nothing_else(job_queue: Jo
 async def test_a_products_cancel_tells_its_listener_only_the_products_it_was_asked_of(
     job_queue: JobQueue,
 ) -> None:
-    """A step making two products, canceled by a press naming only one: a listener that raises
-    keeps none from hearing the one it was asked of, never the other the step also made."""
     told: list[tuple[set[str], set[str]]] = []
 
     async def raising(kinds: set[str], products: set[str]) -> None:
@@ -1389,7 +1217,6 @@ async def test_a_products_cancel_tells_its_listener_only_the_products_it_was_ask
 
     assert told == [({"media_step"}, {"thumbs"})]
 
-    # Cancel all names no product, so everything its steps made is told.
     await job_queue.enqueue(
         "media_step", {"products": ["thumbs", "previews"]}, require_handler=False
     )
@@ -1416,7 +1243,6 @@ async def test_a_cancel_of_a_product_stops_only_the_steps_making_nothing_else(
 async def test_a_cancel_of_a_pass_leaves_the_steps_it_hands_out_for_another_pass(
     job_queue: JobQueue,
 ) -> None:
-    """One type makes both passes' products: Generate's Cancel is not Fingerprint's."""
     asked: dict[str, dict[str, object]] = {
         "own": {"products": ["thumbs"]},
         "both": {"products": ["thumbs", "prints"]},
@@ -1451,8 +1277,6 @@ async def test_a_chunk_already_finished_when_its_stop_lands_is_passed_over(
 async def test_a_big_stop_stops_running_work_first_and_writes_a_chunk_at_a_time(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A stop of a whole import holds the writer a chunk at a time, and the work that queues more
-    is stopped, and told, in the first one."""
     monkeypatch.setattr(queue_controls, "_STOP_CHUNK", 2)
     handler = noop_handler()
     head = await job_queue.enqueue(handler)
@@ -1493,8 +1317,6 @@ async def test_retrying_more_failures_than_a_chunk_retries_every_one(
 async def test_clearing_the_failures_takes_only_what_was_childless_when_pressed(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A chunk at a time, a failed parent whose failed child goes in one chunk is not then taken
-    by the next: the press takes what nothing hung off when it was made."""
     monkeypatch.setattr(queue_controls, "_STOP_CHUNK", 1)
     handler = noop_handler()
     parent = await job_queue.enqueue(handler, max_attempts=1)
@@ -1512,11 +1334,8 @@ async def test_clearing_the_failures_takes_only_what_was_childless_when_pressed(
 
 @pytest.mark.integration
 async def test_the_prune_reads_finished_rows_by_when_they_settled(job_queue: JobQueue) -> None:
-    """Every thirty seconds: through the index of done rows by their settling, never a walk of
-    the week's done rows to find the few old enough."""
     async with job_queue._db.read() as connection:
         rows = await connection.execute_fetchall(
-            # The text is the queue's own module constant.
             "EXPLAIN QUERY PLAN "  # nosemgrep: sift-no-string-built-sql
             + queue_controls._PRUNE_SETTLED,
             {"cutoff": 1, "parked_cutoff": 1, "batch": 1},
@@ -1540,7 +1359,6 @@ async def test_a_cancel_since_the_newest_walk_is_seen_and_an_older_one_is_not(
     assert await job_queue.cancel_types(kinds) == 2
     assert await job_queue.canceled_since_newest("walk", kinds)
 
-    # A walk asked for later is the newest: what was canceled before it no longer holds.
     await job_queue._db.execute(
         "UPDATE jobs SET updated_at = updated_at - 60, created_at = created_at - 60"
     )

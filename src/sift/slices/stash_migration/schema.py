@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Stash run could not import yet, kept until its file arrives, and which sets and
-Collections it made."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from sift.kernel.db import Connection, register_schema_initializer
 COMPONENT = "stash_migration"
 VERSION = 4
 
-#: The table as versions 2 and 3 held it, for the steps that start from it.
 _WAITING_V3 = """
 CREATE TABLE IF NOT EXISTS stash_waiting (
   id       TEXT PRIMARY KEY,
@@ -24,8 +21,6 @@ CREATE TABLE IF NOT EXISTS stash_waiting (
 )
 """
 
-#: `run` is the Stash run a row was written by. One run's rows are the list (`stash_waiting_run`):
-#: the next run writes its own beside them a page at a time and becomes the list in one write.
 _CREATE_WAITING = """
 CREATE TABLE IF NOT EXISTS stash_waiting (
   id       TEXT PRIMARY KEY,
@@ -41,7 +36,6 @@ CREATE TABLE IF NOT EXISTS stash_waiting (
 )
 """
 
-#: The list's own order (`waiting._PAGE`), within a run.
 _WAITING_ORDER = (
     "CREATE INDEX IF NOT EXISTS ix_stash_waiting_page ON stash_waiting (run, kind, label_key, id)"
 )
@@ -91,7 +85,6 @@ CREATE TABLE IF NOT EXISTS stash_galleries (
 """
 
 
-#: Version 2: Sift's words in the CHECK; SQLite cannot alter one, so both tables are rebuilt.
 _TO_VERSION_2 = (
     _WAITING_V3.replace("stash_waiting (", "stash_waiting_v2 (", 1),
     "INSERT INTO stash_waiting_v2 SELECT id,"
@@ -120,8 +113,6 @@ CREATE TABLE IF NOT EXISTS stash_groups (
 """
 
 
-#: Version 4: a run number on what waits. SQLite cannot alter a UNIQUE or a key, so the three
-#: tables are rebuilt, every row there under run 0, which is the list.
 _TO_VERSION_4 = (
     _CREATE_WAITING.replace("stash_waiting (", "stash_waiting_v4 (", 1),
     "INSERT INTO stash_waiting_v4 (id, run, kind, stash_id, read_at, user_id, label, label_key,"

@@ -1,4 +1,3 @@
-/* A receipt that could not be read, kept apart from one that was never written. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

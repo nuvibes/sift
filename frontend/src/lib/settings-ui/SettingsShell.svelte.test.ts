@@ -1,5 +1,3 @@
-/* The settings shell: the list of sections, and the pane that shows one of them. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -37,7 +35,6 @@ afterEach(() => {
 	removeStyles();
 });
 
-/** The pane's scrolling box, with a scroll position jsdom will actually keep. */
 function paneBox(): { box: HTMLElement; top: () => number } {
 	const box = [...(host?.querySelectorAll<HTMLElement>('.pane-slot *') ?? [])].find((element) =>
 		[...element.attributes].some((attribute) => attribute.name.includes('viewport'))
@@ -124,9 +121,7 @@ describe('changing section', () => {
 	});
 });
 
-/* THE SECTION'S TITLE AND THE SEARCH BOX START ON ONE LINE, at the desktop width. */
 describe('the pane heading and the search box', () => {
-	/** Every style rule in the shell's sheet, with the media condition it sits under, if any. */
 	function rules(): { media: string; selector: string; style: CSSStyleDeclaration }[] {
 		const found: { media: string; selector: string; style: CSSStyleDeclaration }[] = [];
 		for (const sheet of [...document.styleSheets]) {
@@ -176,8 +171,6 @@ describe('the pane heading and the search box', () => {
 		expect(searchTop).toBe(paneTop);
 	});
 
-	/* A setting found under a section starts its words on the left edge of the section's icon: the
-	   two rows share one box edge and one inset, and nothing indents the list under the section. */
 	it('starts a found setting on the left edge of its section icon', () => {
 		applyStyles(shellSource);
 

@@ -1,4 +1,3 @@
-/* Failed sign-ins: how many, how many from outside, and a caution only where the password was right. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -14,10 +13,8 @@ import { onRecord, span } from '$lib/shell/when';
 import { FAILED } from './Privacy.search';
 
 const HOUR = 3600;
-/* Two days back, so no line's day turns over while a test runs. */
 const AN_HOUR = (Math.floor(Date.now() / 1000 / HOUR) - 48) * HOUR;
 
-/** That many hours, newest first, the first with one try, the second with two, and on. */
 const hours = (many: number) =>
 	Array.from({ length: many }, (_, back) => ({ at: AN_HOUR - back * HOUR, tries: back + 1 }));
 
@@ -92,7 +89,6 @@ describe('failed sign-ins', () => {
 			}),
 			'12'
 		);
-		// The control column holds the bare count; where they came from is said under the row.
 		expect(host.querySelector('.fact')?.textContent?.trim()).toBe('12');
 		expect(host.textContent).toContain('9 came from outside your network.');
 		expect(host.textContent).not.toContain('12, 9 from outside');

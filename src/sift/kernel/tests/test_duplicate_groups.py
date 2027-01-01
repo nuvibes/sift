@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The near-duplicate groups kept per set of dials: the version 35 step, the pruning rule, and a
-kept grouping equal to a fresh one after every kind of write that moves the pairs."""
 
 from __future__ import annotations
 
@@ -95,8 +93,6 @@ def test_nothing_kept_and_nothing_shown_is_an_empty_grouping() -> None:
     assert pruned([], set()) == []
 
 
-# --- the gate: kept equals fresh after every kind of write -----------------------------------
-
 _DIALS = Dials(
     level=DEFAULT_ACCURACY, max_duration_gap_ms=DEFAULT_MAX_DURATION_GAP_MS, rule=DEFAULT_RULE
 )
@@ -105,8 +101,6 @@ _ADMIN = Viewer(id="admin", role=Role.ADMIN)
 
 
 class _Deleter:
-    """Takes a file out of the library, its pairs with it, as the real deleter's last step does."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
@@ -138,7 +132,6 @@ async def _asset(temp_db: Database, asset_id: str, width: int) -> None:
         " VALUES (?, ?, 'image', '0123456789abcdef', ?, 100, 1000, 1)",
         (asset_id, f"digest-{asset_id}", width),
     )
-    # In a library folder: a file with no place left is in no group.
     await temp_db.execute(
         "INSERT OR IGNORE INTO library_roots (id, name, abs_path, created_at)"
         " VALUES ('root', 'Pictures', '/library/pictures', 1)"
@@ -177,7 +170,6 @@ def _changed(temp_db: Database) -> Changed:
 
 
 async def _read(kept: KeptGroupings, service: DedupService) -> tuple[list[Group], bool]:
-    """The groups as a reader of the kept grouping gets them, and whether they were kept."""
     changes = PairChanges(service._db)
     mark = await changes.mark()
     held = await kept.held(_KEY, Group, partial(changes.changed, _DIALS))
@@ -205,27 +197,19 @@ async def test_kept_equals_fresh_after_every_kind_of_write(
     kept = KeptGroupings(temp_db)
     assert not await _equal(kept, dedup)
     assert await _equal(kept, dedup)
-    # A decision that the files differ takes its group out without grouping again.
     dismissed = await _group_of(dedup, "f3")
     await dedup.dismiss_group(dismissed, actor=_ADMIN)
     assert await _equal(kept, dedup)
-    # Its undo puts the same group back, as the grouping kept it.
     await dedup.restore_group(dismissed.pairs)
     assert await _equal(kept, dedup)
-    # Keeping one file of a group deletes the rest, their pairs with them.
     await settle_group(dedup, await _group_of(dedup, "f5"), keep="f7", actor=_ADMIN)
     assert await _equal(kept, dedup)
-    # A pair filed by a scan.
     await dedup._file([Pair("f8", "f9", "phash", 1)])
     assert not await _equal(kept, dedup)
-    # A file removed from the end of a group of three leaves part of it.
     await temp_db.execute("DELETE FROM assets WHERE id = 'f2'")
     assert not await _equal(kept, dedup)
-    # A file removed with its whole group.
     await temp_db.execute("DELETE FROM assets WHERE id = 'f9'")
     assert await _equal(kept, dedup)
-    # A pair answered before anybody was asked, and one put back after it was answered: its
-    # group comes back as it was kept.
     await dedup.mark_unrelated("f3", "f4")
     assert await _equal(kept, dedup)
     await dedup.dismiss_group(await _group_of(dedup, "f3"), actor=_ADMIN)
@@ -234,10 +218,8 @@ async def test_kept_equals_fresh_after_every_kind_of_write(
     assert await _equal(kept, dedup)
     await dedup.unsettle(pair)
     assert await _equal(kept, dedup)
-    # A pair joining a kept group to another file.
     await dedup._file([Pair("f0", "f4", "phash", 2)])
     assert not await _equal(kept, dedup)
-    # A file in the vault: the groups are the library's, scoped where they are shown.
     someone = await create_user(temp_db, Role.ADMIN)
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
@@ -250,8 +232,6 @@ async def test_kept_equals_fresh_after_every_kind_of_write(
 async def test_a_grouping_kept_with_its_closest_pairs_is_made_again(
     temp_db: Database, dedup: DedupService
 ) -> None:
-    """A library kept its groups under this key while each carried its closest pair, and an
-    unchanged library would go on answering from them."""
     closest = [replace(one, distance=1) for one in await _fresh(dedup)]
     key = f"{_DIALS.level.value}:{_DIALS.max_duration_gap_ms}:{_DIALS.rule}"
     await KeptGroupings(temp_db).keep(key, closest, await PairChanges(temp_db).mark())
@@ -267,7 +247,6 @@ async def test_a_grouping_kept_with_its_closest_pairs_is_made_again(
 
 async def test_a_restart_keeps_the_grouping(temp_db: Database, dedup: DedupService) -> None:
     await _equal(KeptGroupings(temp_db), dedup)
-    # A new process: a new service and a new store over the same library.
     assert await _equal(KeptGroupings(temp_db), await _service(temp_db))
 
 
@@ -302,7 +281,6 @@ async def test_a_grouping_kept_with_no_mark_groups_again(
     temp_db: Database, dedup: DedupService
 ) -> None:
     await _equal(KeptGroupings(temp_db), dedup)
-    # As a grouping was kept before the change list: the groups alone, and a list from the start.
     await temp_db.execute("UPDATE duplicate_groups_kept SET groups = groups ->> '$.groups'")
     await temp_db.execute("UPDATE dedup_pair_floor SET floor = 0")
     assert not await _equal(KeptGroupings(temp_db), dedup)
@@ -316,7 +294,6 @@ async def test_a_pair_changed_while_it_waits_groups_again(
     (pair,) = (await _group_of(dedup, "f3")).pairs
     await temp_db.execute("UPDATE dedup_candidates SET distance = 4 WHERE id = ?", (pair,))
     assert not await _equal(kept, dedup)
-    # A pair the dials no longer show is placed by its row as it is now.
     await temp_db.execute("UPDATE dedup_candidates SET distance = 99 WHERE id = ?", (pair,))
     assert not await _equal(kept, dedup)
 
@@ -358,9 +335,6 @@ async def test_a_gone_trigger_is_made_again_and_every_grouping_groups_again(
     assert await _equal(kept, dedup)
 
 
-# --- the gate: a kept grouping is read at what changed, whatever the number of pairs ----------
-
-
 @pytest.fixture
 def hearing() -> Iterator[list[StatementRun]]:
     heard: list[StatementRun] = []
@@ -378,7 +352,6 @@ def _by_name(heard: list[StatementRun]) -> dict[str, int]:
 async def _steps_at(
     size: int, tmp_path: Path, heard: list[StatementRun]
 ) -> tuple[dict[str, int], dict[str, int]]:
-    """Steps of the groups read after a restart, and after a decision, over `size` groups."""
     database = Database(tmp_path / f"groups{size}.sqlite3")
     await database.connect()
     try:
@@ -404,7 +377,6 @@ async def _steps_at(
 async def test_the_groups_read_costs_what_changed_not_every_pair(
     tmp_path: Path, hearing: list[StatementRun]
 ) -> None:
-    """A statement's steps are counted every `STEP_EVERY`, so each may differ by one count."""
     small = await _steps_at(40, tmp_path, hearing)
     large = await _steps_at(160, tmp_path, hearing)
     for at_small, at_large in zip(small, large, strict=True):

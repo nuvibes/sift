@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The per-host pacer. Time is injected, so a wait is asserted rather than waited out.
-
-The bucket lets a small burst through and then paces; a "too many requests" answer blocks every task
-aimed at the host together and widens its interval; a run of clean requests relaxes it back.
-"""
 
 from __future__ import annotations
 
@@ -23,8 +18,6 @@ from sift.slices.download.sources.ratelimit import (
 
 
 class _Clock:
-    """A hand-advanced monotonic clock."""
-
     def __init__(self) -> None:
         self.t = 0.0
 
@@ -35,7 +28,7 @@ class _Clock:
 def _sleep_into(clock: _Clock, recorded: list[float]) -> Callable[[float], Awaitable[None]]:
     async def sleep(seconds: float) -> None:
         recorded.append(seconds)
-        clock.t += seconds  # a slept second is a second of refill
+        clock.t += seconds
 
     return sleep
 
@@ -49,19 +42,11 @@ def test_parse_retry_after_honours_only_the_plain_seconds_form() -> None:
 
 
 def test_a_retry_after_the_remote_host_made_up_is_absent_rather_than_fatal() -> None:
-    """This header is written by somebody else's server, so it is parsed rather than trusted.
-
-    The superscript is the one that matters: `"\u00b2".isdigit()` is True while `float("\u00b2")`
-    raises, so a host answering with one could crash a download job. A negative or infinite wait is
-    dropped for the same reason: neither is a delay anybody can serve.
-    """
     assert parse_retry_after("\u00b2") is None
     assert parse_retry_after("\u00b9\u00b2\u00b3") is None
     assert parse_retry_after("-5") is None
     assert parse_retry_after("inf") is None
     assert parse_retry_after("nan") is None
-    # A digit `float()` genuinely reads is still honoured: this refuses what cannot be converted,
-    # not everything unfamiliar.
     assert parse_retry_after("\u0663") == 3.0
 
 
@@ -73,16 +58,16 @@ async def test_a_burst_goes_through_immediately_then_pacing_takes_over() -> None
     )
     for _ in range(3):
         await lim.acquire("h")
-    assert waits == []  # the whole burst is free
+    assert waits == []
 
     await lim.acquire("h")
-    assert waits[-1] == pytest.approx(2.0)  # bucket empty: pace at the refill interval
+    assert waits[-1] == pytest.approx(2.0)
 
 
 async def test_an_unpaced_host_never_waits() -> None:
     clock = _Clock()
     waits: list[float] = []
-    lim = HostRateLimiter(clock=clock, sleep=_sleep_into(clock, waits))  # default interval 0
+    lim = HostRateLimiter(clock=clock, sleep=_sleep_into(clock, waits))
     for _ in range(10):
         await lim.acquire("anything.example")
     assert waits == []
@@ -98,7 +83,7 @@ async def test_a_too_many_requests_answer_blocks_every_task_until_the_cooldown()
         sleep=_sleep_into(clock, waits),
         jitter_frac=0.0,
     )
-    lim.note_retry_after("h", 10.0)  # even with tokens to spare, the backoff dominates
+    lim.note_retry_after("h", 10.0)
 
     await lim.acquire("h")
     assert waits[-1] == pytest.approx(10.0)
@@ -113,10 +98,10 @@ async def test_jitter_moves_the_pacing_wait_around_its_mean() -> None:
         clock=clock,
         sleep=_sleep_into(clock, waits),
         jitter_frac=0.5,
-        rand=lambda: 1.0,  # the top of the jitter range
+        rand=lambda: 1.0,
     )
-    await lim.acquire("h")  # full bucket: free
-    await lim.acquire("h")  # empty: 1.0 * (1 + 0.5 * (2*1 - 1)) = 1.5
+    await lim.acquire("h")
+    await lim.acquire("h")
     assert waits[-1] == pytest.approx(1.5)
 
 
@@ -129,10 +114,10 @@ async def test_jitter_over_one_cannot_produce_a_negative_wait() -> None:
         clock=clock,
         sleep=_sleep_into(clock, waits),
         jitter_frac=2.0,
-        rand=lambda: 0.0,  # 1 + 2*(0-1) = -1 -> a negative wait, clamped to 0
+        rand=lambda: 0.0,
     )
-    await lim.acquire("h")  # free
-    await lim.acquire("h")  # clamped to 0 -> no sleep recorded
+    await lim.acquire("h")
+    await lim.acquire("h")
     assert waits == []
 
 
@@ -143,32 +128,32 @@ def test_widen_grows_a_step_each_complaint_up_to_the_cap() -> None:
     lim.note_retry_after("h", 0.0)
     assert lim._current["h"] == pytest.approx(2.25)
     lim.note_retry_after("h", 0.0)
-    assert lim._current["h"] == pytest.approx(3.0)  # capped at base * factor
+    assert lim._current["h"] == pytest.approx(3.0)
     lim.note_retry_after("h", 0.0)
     assert lim._current["h"] == pytest.approx(3.0)
 
 
 def test_an_unpaced_host_is_never_widened() -> None:
-    lim = HostRateLimiter()  # no configured interval for "h" -> base 0
+    lim = HostRateLimiter()
     lim.note_retry_after("h", 0.0)
-    assert "h" not in lim._current  # nothing to widen; the shared backoff rode it out
+    assert "h" not in lim._current
 
 
 def test_the_interval_relaxes_only_after_the_clean_streak_and_only_above_base() -> None:
     lim = HostRateLimiter(intervals={"h": 1.0}, decay_after=2)
-    lim._current["h"] = 2.0  # as if widened earlier
-    lim._note_clean("h")  # streak 1 < 2: no change
+    lim._current["h"] = 2.0
+    lim._note_clean("h")
     assert lim._current["h"] == pytest.approx(2.0)
-    lim._note_clean("h")  # streak hits 2: relax one step, max(1.0, 2.0*0.8) = 1.6
+    lim._note_clean("h")
     assert lim._current["h"] == pytest.approx(1.6)
 
     at_base = HostRateLimiter(intervals={"h": 1.0}, decay_after=1)
-    at_base._current["h"] = 1.0  # already at base: a clean streak does not push it below
+    at_base._current["h"] = 1.0
     at_base._note_clean("h")
     assert at_base._current["h"] == pytest.approx(1.0)
 
     unseen = HostRateLimiter(intervals={"h": 1.0}, decay_after=1)
-    unseen._note_clean("h")  # never widened (cur is None): nothing to relax
+    unseen._note_clean("h")
     assert "h" not in unseen._current
 
 
@@ -186,8 +171,6 @@ def test_the_process_limiter_paces_the_free_middleman_apis() -> None:
 
 
 def test_a_declared_pace_is_recorded_and_a_wider_one_replaces_it() -> None:
-    """For a caller whose pace is configuration rather than a constant. A stash-box carries its own
-    requests-per-minute, so the number is not known when the limiter is built."""
     lim = HostRateLimiter()
 
     lim.pace("box.example", 2.0)
@@ -198,8 +181,6 @@ def test_a_declared_pace_is_recorded_and_a_wider_one_replaces_it() -> None:
 
 
 def test_re_declaring_a_pace_does_not_undo_a_backoff_a_refusal_asked_for() -> None:
-    """The half that is easy to get wrong. A box that has just asked Sift to slow down would
-    otherwise be back at full speed on the next request that happened to mention its pace."""
     lim = HostRateLimiter()
     lim.pace("box.example", 1.0)
     lim._widen("box.example")
@@ -212,8 +193,6 @@ def test_re_declaring_a_pace_does_not_undo_a_backoff_a_refusal_asked_for() -> No
 
 
 def test_a_pace_wider_than_the_backoff_takes_over_from_it() -> None:
-    """The other direction, and it is the reason this is a comparison rather than a skip: a base
-    slower than the backoff makes the backoff meaningless, so it is dropped rather than kept."""
     lim = HostRateLimiter()
     lim.pace("box.example", 1.0)
     lim._widen("box.example")
@@ -224,16 +203,13 @@ def test_a_pace_wider_than_the_backoff_takes_over_from_it() -> None:
     assert lim._base_interval("box.example") == pytest.approx(60.0)
 
 
-# --- the Downloads settings' waits --------------------------------------------------------------
-
-
 async def test_the_pacer_spaces_each_request_from_the_start_of_the_one_before() -> None:
     clock = _Clock()
     slept: list[float] = []
     pacer = Pacer(0.5, clock=clock, sleep=_sleep_into(clock, slept))
 
-    await pacer.wait()  # the first goes immediately
-    clock.t += 0.2  # the request took a fifth of a second
+    await pacer.wait()
+    clock.t += 0.2
     await pacer.wait()
     await pacer.wait()
 
@@ -257,14 +233,13 @@ async def test_a_refusal_holds_its_host_for_every_downloader_and_only_that_host(
 
     held = note_too_many_requests("https://Bunkr.example/a/b", POLICY, limiter=limiter)
     await wait_out_backoff("https://other.example/x", limiter=limiter)
-    assert slept == []  # another host is not held
+    assert slept == []
     await wait_out_backoff("https://bunkr.example/next", limiter=limiter)
     assert held == POLICY.pacing.wait_after_too_many_requests
     assert slept == [held]
 
 
 def test_the_rate_limit_codes_are_the_ones_the_failure_reader_writes() -> None:
-    """Both spellings a refusal can be read as, taken from the reader rather than retyped."""
     from sift.slices.download.sources import failures
 
     status = failures.explain_status("https://cdn.example/x", 429).code
@@ -278,6 +253,6 @@ async def test_a_request_slower_than_the_pace_is_followed_immediately() -> None:
     slept: list[float] = []
     pacer = Pacer(0.5, clock=clock, sleep=_sleep_into(clock, slept))
     await pacer.wait()
-    clock.t += 0.7  # the request took longer than the pace asks between starts
+    clock.t += 0.7
     await pacer.wait()
     assert slept == []

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A change of a few hundred files leaves their counts to the pages after it. What a read gives
-in between: after a share fewer than are shown, after one is taken back the counts of now."""
 
 from __future__ import annotations
 
@@ -24,13 +22,11 @@ from sift.testing.fixtures import Actors, World, counts_caught_up, plain_files
 __all__ = ["library"]
 
 _FILES = "SELECT COUNT(*) AS n FROM viewer_assets WHERE user_id = ?"
-#: The number before it was lowered: these writes were counted while their press waited.
 _BEFORE = 1_000
 
 
 @pytest.fixture
 async def guest(library: Library, monkeypatch: pytest.MonkeyPatch) -> str:
-    """One shared the second largest root alone."""
     lib, database, _root = library
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", 250)
     guest = lib.guests[0]
@@ -42,7 +38,6 @@ async def guest(library: Library, monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 async def _third(database: Database) -> str:
-    """A root of a few hundred files."""
     return str((await database.fetch_all(_ROOTS))[2]["id"])
 
 
@@ -61,7 +56,6 @@ async def _read(database: Database, guest: str) -> counts_read.Counts:
 async def test_a_thing_one_large_write_filled_opens_on_its_files_before_the_pages(
     temp_db: Database, world: World, actors: Actors, access: Repository, kind: str
 ) -> None:
-    """A count of nought answers its page empty without a look, so one just filled never reads it."""
     await plain_files(temp_db, world.leaf, 400)
     thing = new_id()
     made, filled = {
@@ -89,7 +83,7 @@ async def test_a_thing_one_large_write_filled_opens_on_its_files_before_the_page
 
 
 class OneTooMany(AssertionError):
-    """The debt below, and nothing else that may go wrong in its test."""
+    pass
 
 
 @pytest.mark.xfail(
@@ -102,7 +96,6 @@ class OneTooMany(AssertionError):
 async def test_a_guests_total_is_right_in_the_moment_a_large_thing_is_gone(
     temp_db: Database, world: World, actors: Actors, access: Repository, kind: str
 ) -> None:
-    """A debt, marked: this passes, and so fails here, the day the write takes the count along."""
     await access.grant(ObjectType.GLOBAL, None, actors.guest.id, Effect.SHARE)
     await plain_files(temp_db, world.leaf, 400)
     thing, username = new_id(), new_id()
@@ -163,7 +156,6 @@ async def test_after_a_share_the_counts_catch_up_with_the_pages_and_never_run_ah
     assert await _owed(database) == gained - visibility_settled.FIRST_COUNTED
     pressed = await _read(database, guest)
     await _pages_end(database)
-    # Fewer than are shown, never more.
     settled = await _read(database, guest)
     assert settled.keys() >= pressed.keys() >= before.keys()
     for less, more in ((before, pressed), (pressed, settled)):

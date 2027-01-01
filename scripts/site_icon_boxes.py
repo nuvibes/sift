@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the site-icon build asks the stash-boxes: their sites, their studios and their logos."""
 
 from __future__ import annotations
 
@@ -25,20 +24,15 @@ from sift.kernel.secrets import open_secret
 from sift.slices.auth.crypto import WrappedKey, unwrap_master_key
 from sift.slices.stash_boxes.known_boxes import SITES_ARE_SITES, sites_are_for
 
-#: Files a top-level studio's network needs before its site earns an icon: a choice of pack size
-#: (about eleven hundred pictures), counted over the network, not the studio.
 SCENE_FLOOR = 50
 
 
-#: The adapter's own pace: the account a throttle would hit is the maintainer's.
 REQUESTS_PER_MINUTE = 240
 
 
-#: Hosts that are never a site's own address, however a studio files them.
 _NOT_A_SITE = ("web.archive.org", "archive.org", "localhost")
 
 
-# Only the fields every stash-box has. A studio's own address, and enough to name it.
 _STUDIO_PAGE = """
 query($page: Int!) {
   queryStudios(input: {page: $page, per_page: 100, has_parent: false, sort: NAME, direction: ASC}) {
@@ -70,8 +64,6 @@ query($name: String!) {
 
 @dataclass(frozen=True, slots=True)
 class Box:
-    """One configured stash-box, with its key open in memory and nowhere else."""
-
     slug: str
     name: str
     endpoint: str
@@ -80,7 +72,6 @@ class Box:
 
 
 def _library(data_dir: Path) -> sqlite3.Connection:
-    """The library's database, opened read only: this script never writes to a library."""
     path = data_dir / DATABASE_FILENAME
     if not path.is_file():
         raise SystemExit(f"no library at {path}: point SIFT_DATA_DIR at one")
@@ -90,7 +81,6 @@ def _library(data_dir: Path) -> sqlite3.Connection:
 
 
 def _boxes(connection: sqlite3.Connection, password: str) -> list[Box]:
-    """Every switched-on stash-box, its key unsealed; nothing prints, logs or writes a key."""
     row = connection.execute(
         "SELECT mk_wrapped, mk_nonce, mk_kdf_salt FROM users"
         " WHERE role = 'admin' AND disabled = 0 ORDER BY created_at, id"
@@ -132,8 +122,6 @@ def _boxes(connection: sqlite3.Connection, password: str) -> list[Box]:
 
 
 class Pace:
-    """One permit every quarter of a second, shared by every thread asking one box."""
-
     def __init__(self, per_minute: int) -> None:
         self._gap = 60.0 / per_minute
         self._lock = threading.Lock()
@@ -148,9 +136,8 @@ class Pace:
 
 
 def ask(box: Box, query: str, variables: dict[str, object] | None = None) -> dict[str, object]:
-    """One GraphQL question; a stash-box answers `200 OK` with an `errors` array too."""
     body = json.dumps({"query": query, "variables": variables or {}}).encode("utf-8")
-    request = urllib.request.Request(  # noqa: S310 (a configured stash-box endpoint)
+    request = urllib.request.Request(  # noqa: S310
         box.endpoint,
         data=body,
         headers={
@@ -162,7 +149,6 @@ def ask(box: Box, query: str, variables: dict[str, object] | None = None) -> dic
     with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
         payload = json.loads(answer.read())
     if payload.get("errors"):
-        # The message is the box's, and it never carries a key: what it names is the query.
         raise RuntimeError(f"{box.name} refused the question: {payload['errors']}")
     data = payload.get("data")
     if not isinstance(data, dict):
@@ -171,7 +157,6 @@ def ask(box: Box, query: str, variables: dict[str, object] | None = None) -> dic
 
 
 def top_level_studios(box: Box, pace: Pace) -> list[dict[str, object]]:
-    """Every studio with no parent, in pages of a hundred."""
     found: list[dict[str, object]] = []
     page = 1
     while True:
@@ -185,7 +170,6 @@ def top_level_studios(box: Box, pace: Pace) -> list[dict[str, object]]:
 
 
 def own_address(studio: dict[str, object]) -> str | None:
-    """A studio's own home page, or None, including when its "home" is a page on another site."""
     urls = studio.get("urls")
     if not isinstance(urls, list):
         return None
@@ -203,7 +187,6 @@ def own_address(studio: dict[str, object]) -> str | None:
 
 
 def is_own_address(address: str, name: str) -> bool:
-    """Whether an address is a site's own: its root, or a page whose host carries its name."""
     parts = urllib.parse.urlsplit(address.strip() if "//" in address else f"//{address.strip()}")
     if parts.path in ("", "/"):
         return True
@@ -215,7 +198,6 @@ def is_own_address(address: str, name: str) -> bool:
 def scene_counts(
     box: Box, studio_ids: list[str], cache: dict[str, int], cache_path: Path, pace: Pace
 ) -> None:
-    """Count each network's files, cached: six threads share one paced permit queue."""
     todo = _not_counted(box, studio_ids, cache)
     total = todo.qsize()
     if not total:
@@ -237,7 +219,6 @@ def scene_counts(
                 )
                 count = int(block["count"])
             except (urllib.error.URLError, RuntimeError, TimeoutError, KeyError, ValueError):
-                # Unknown, not zero: left out of the pack, and asked again by a later run.
                 count = -1
             with lock:
                 cache[f"{box.slug}:{studio_id}"] = count
@@ -263,14 +244,12 @@ def _not_counted(box: Box, studio_ids: list[str], cache: dict[str, int]) -> queu
 
 
 def box_sites(box: Box, pace: Pace) -> list[Candidate]:
-    """Layer two: the sites a stash-box files links under, each with the box's icon for it."""
     pace.wait()
     block = cast(dict[str, Any], ask(box, _SITES)["querySites"])
     sites = cast(list[dict[str, Any]], block["sites"])
     found: list[Candidate] = []
     for site in sites:
         host = host_of(str(site.get("url") or ""))
-        # A zero-width space has been seen at the front of a box's site name.
         name = str(site["name"]).replace("\u200b", "").strip()
         if host and not (host.endswith(_NOT_A_SITE) and host not in catalog.HOST_JOINS.values()):
             icon = str(site.get("icon") or "")
@@ -287,7 +266,6 @@ def box_sites(box: Box, pace: Pace) -> list[Candidate]:
 
 
 def _studio_image(studio: dict[str, object]) -> str | None:
-    """A studio's logo on its stash-box: the first image it has, which is the one the box shows."""
     images = studio.get("images")
     if isinstance(images, list):
         for one in images:
@@ -297,7 +275,6 @@ def _studio_image(studio: dict[str, object]) -> str | None:
 
 
 def box_studios(box: Box, pace: Pace, cache: dict[str, int], cache_path: Path) -> list[Candidate]:
-    """Layer three: the networks with a home page and more files than the floor."""
     if not box.studios_are_sites:
         print(f"  {box.name}: its studios are people, so none of them is a site, skipped")
         return []
@@ -331,13 +308,11 @@ def box_studios(box: Box, pace: Pace, cache: dict[str, int], cache_path: Path) -
 
 
 def label_images(box: Box, pace: Pace, named: list[Candidate]) -> dict[str, str]:
-    """The box's logo for each site named by hand, from a studio of that name linking its host."""
     if not box.studios_are_sites:
         return {}
     found: dict[str, str] = {}
     for one in named:
         studios: list[dict[str, Any]] = []
-        # By every word it goes by: the box's search does not find `Tushy Raw` from `TushyRaw`.
         for word in (one.name, *one.aliases):
             pace.wait()
             try:
@@ -352,7 +327,6 @@ def label_images(box: Box, pace: Pace, named: list[Candidate]) -> dict[str, str]
             image = _studio_image(studio)
             words = {word.strip().lower() for word in (one.name, *one.aliases)}
             same = str(studio.get("name") or "").strip().lower() in words
-            # Anywhere in a link: a box may file a label with only an IAFD page naming its host.
             if same and image and any(one.host in url.lower() for url in urls):
                 found[one.host] = image
                 break
@@ -361,7 +335,6 @@ def label_images(box: Box, pace: Pace, named: list[Candidate]) -> dict[str, str]
 
 
 def studio_images(box: Box, pace: Pace) -> dict[str, str]:
-    """Every top-level studio's logo on this box, by studio id. A page of a hundred per request."""
     if not box.studios_are_sites:
         return {}
     found: dict[str, str] = {}
@@ -374,8 +347,6 @@ def studio_images(box: Box, pace: Pace) -> dict[str, str]:
 
 
 class BoxPictures:
-    """What the stash-boxes said about pictures, kept for a run without keys; addresses only."""
-
     def __init__(self, path: Path) -> None:
         self.path = path
         held: dict[str, Any] = {}

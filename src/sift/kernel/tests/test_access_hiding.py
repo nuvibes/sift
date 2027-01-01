@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Live permissions, hiding, which is personal to a user, and the vault at every site that has
-to agree about it.
-"""
 
 from __future__ import annotations
 
@@ -11,8 +8,6 @@ from pathlib import Path
 
 import pytest
 
-# Imported for their tables: the unnamed-face condition, `same_music`, the `enriched:` predicates
-# and the ledger every concealment writes all read one, and the application always has them.
 import sift.slices.faces.schema
 import sift.slices.music.schema
 import sift.slices.stash_boxes.schema
@@ -40,8 +35,6 @@ from sift.kernel.tests.access_helpers import (
 )
 from sift.testing.fixtures import Actors, World, create_user, hide
 
-# --- live permissions -----------------------------------------------------------------------
-
 
 async def test_revoking_a_share_denies_the_next_request(
     access: Repository, actors: Actors, world: World
@@ -68,7 +61,6 @@ async def test_adding_a_restrict_denies_the_next_request(
 async def test_disabling_a_user_kills_their_live_session(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Disabled means disabled now: the viewer is rebuilt from the database on every request."""
     assert await access.load_viewer(actors.guest.id) is not None
 
     await temp_db.execute("UPDATE users SET disabled = 1 WHERE id = ?", (actors.guest.id,))
@@ -88,7 +80,6 @@ async def test_a_role_change_applies_immediately(
 
 
 async def test_an_admin_is_the_oldest_enabled_one(access: Repository, temp_db: Database) -> None:
-    """A pass running as Sift reads through the oldest enabled admin, the same one every run."""
     first = await create_user(temp_db, Role.ADMIN)
     second = await create_user(temp_db, Role.ADMIN)
     assert await access.an_admin() == first.id
@@ -108,9 +99,6 @@ async def test_a_viewer_for_an_unknown_user_is_nobody(access: Repository) -> Non
     assert await access.load_viewer(new_id()) is None
 
 
-# --- hiding, which is personal to a user ------------------------------------------------------
-
-
 async def test_hiding_a_file_conceals_it_from_the_user_that_hid_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
@@ -126,11 +114,6 @@ async def test_hiding_a_file_conceals_it_from_the_user_that_hid_it(
 async def test_actionable_of_separates_a_locked_vault_from_everything_else(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """`actionable_of` sorts a batch into actionable, concealed and unknown.
-
-    Only the concealed pile is the viewer's to fix, a PIN away; a missing file and somebody else's
-    stay one pile, or the answer tells a stranger which ids exist.
-    """
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     nowhere = new_id()
 
@@ -145,7 +128,6 @@ async def test_actionable_of_separates_a_locked_vault_from_everything_else(
 async def test_actionable_of_keeps_the_callers_order_and_counts_a_repeat_once(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Answers keep the asked order, and the same id twice is ONE item."""
     answer = await access.actionable_of(actors.admin, [world.twin, world.solo, world.twin])
 
     assert answer.allowed == (world.twin, world.solo)
@@ -154,7 +136,6 @@ async def test_actionable_of_keeps_the_callers_order_and_counts_a_repeat_once(
 async def test_actionable_of_allows_everything_once_the_vault_is_open(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Opening the vault changes the answer: a concealed row is concealed by the SESSION."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     unlocked = replace(actors.admin, show_hidden=True)
 
@@ -167,8 +148,6 @@ async def test_actionable_of_allows_everything_once_the_vault_is_open(
 async def test_actionable_of_treats_a_placeholder_as_out_of_reach_not_as_allowed(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A placeholder tile is on screen and still not actionable: `actionable_of` mirrors the strict
-    `open_asset`, since tagging it would reveal it through a count."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     keeps_the_tile = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
 
@@ -181,8 +160,6 @@ async def test_actionable_of_treats_a_placeholder_as_out_of_reach_not_as_allowed
 async def test_memberships_tally_all_five_kinds_over_the_whole_selection(
     access: Repository, world: World, temp_db: Database
 ) -> None:
-    """A picker's memberships come back as one answer about the SET, five kinds in one call, and an
-    id carried by two files comes back as two."""
     await temp_db.execute(
         "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (world.twin, world.tag)
     )
@@ -199,17 +176,11 @@ async def test_memberships_tally_all_five_kinds_over_the_whole_selection(
 async def test_memberships_add_across_the_pages_a_wide_selection_is_cut_into(
     access: Repository, world: World, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A selection is cut into pages for SQLite's bindings, each page answering for itself only.
-
-    Forced small so a tally that assigns rather than adds would show. Duplicates are dropped BEFORE
-    the cut, or one file either side of a boundary would count twice.
-    """
     await temp_db.execute(
         "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (world.twin, world.tag)
     )
     monkeypatch.setattr("sift.kernel.access.repository.read_listed_files.MAX_PAGE_SIZE", 2)
 
-    # `loose` carries nothing; it is here to push `twin` onto a second page.
     across = await access.memberships_of([world.solo, world.loose, world.twin])
     assert across.tags == {world.tag: 2}, "a page answered for the selection instead of for itself"
 
@@ -249,7 +220,6 @@ async def test_hiding_a_root_conceals_what_is_under_it(
 async def test_one_hidden_copy_conceals_the_file(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Hiding a folder that holds a copy of `twin` conceals the file, not just the copy."""
     await hide(temp_db, "folder", world.other, actors.admin.id)
 
     page = await access.visible_assets(actors.admin)
@@ -259,8 +229,6 @@ async def test_one_hidden_copy_conceals_the_file(
 async def test_placeholder_mode_shows_the_tile_and_not_the_content(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A locked placeholder comes back from the list, or there is no tile to lock, and never from
-    the content path."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     viewer = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
 
@@ -277,7 +245,6 @@ async def test_placeholder_mode_shows_the_tile_and_not_the_content(
 async def test_hiding_a_person_conceals_their_assets(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Hiding a person conceals their files for the user who hid them, as hiding a folder does."""
     await hide(temp_db, "person", world.person, actors.admin.id)
 
     page = await access.visible_assets(actors.admin)
@@ -311,14 +278,10 @@ async def test_hiding_a_tag_conceals_what_carries_it(
 async def test_hiding_a_site_conceals_what_came_from_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A site reaches a file through two hops: its usernames, and a username on the file."""
     await hide(temp_db, "site", world.site, actors.admin.id)
 
     page = await access.visible_assets(actors.admin)
     assert world.solo not in {item.asset.id for item in page.items}
-
-
-# --- and it is personal: what one user hides is plainly there for the next
 
 
 @pytest.mark.parametrize(
@@ -341,8 +304,6 @@ async def test_what_one_user_hides_stays_visible_to_another(
     world: World,
     temp_db: Database,
 ) -> None:
-    """Hidden by an admin and shared with a guest, the guest still sees it: to keep something from
-    a guest, restrict it."""
     target_id = world.object_id(target)
     assert target_id is not None
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
@@ -358,7 +319,6 @@ async def test_what_one_user_hides_stays_visible_to_another(
 async def test_a_guest_hiding_something_does_not_conceal_it_from_the_admin(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A guest can keep a file off their own screen and cannot take it off anybody else's."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     await hide(temp_db, "asset", world.solo, actors.guest.id)
 
@@ -369,8 +329,6 @@ async def test_a_guest_hiding_something_does_not_conceal_it_from_the_admin(
 async def test_a_share_does_not_reveal_what_the_viewer_hid_themselves(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A share cannot put back on your screen what you chose to hide: the two answer different
-    questions."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     await hide(temp_db, "asset", world.solo, actors.guest.id)
 
@@ -389,8 +347,6 @@ async def test_a_person_share_does_not_reveal_a_person_the_viewer_hid(
 async def test_a_hidden_person_shows_a_placeholder_in_placeholder_mode(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """In placeholder mode the tile stays, marked concealed, and the bytes do not come: the flag,
-    not only the row's absence, carries the concealment."""
     await hide(temp_db, "person", world.person, actors.admin.id)
     viewer = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
 
@@ -404,7 +360,6 @@ async def test_a_hidden_person_shows_a_placeholder_in_placeholder_mode(
 async def test_placeholder_mode_works_for_a_guest_too(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A guest with a share who hides a file gets the same placeholder an admin gets."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     await hide(temp_db, "asset", world.solo, actors.guest.id)
     viewer = replace(actors.guest, concealment=Concealment.PLACEHOLDER)
@@ -419,8 +374,6 @@ async def test_placeholder_mode_works_for_a_guest_too(
 async def test_an_asset_in_two_hidden_collections_appears_once(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A file in two hidden collections is one placeholder tile with a total of one: a plain UNION
-    ALL would count it twice."""
     second = new_id()
     await temp_db.execute(
         "INSERT INTO collections (id, name, created_at) VALUES (?, 'two', ?)", (second, 1)
@@ -441,7 +394,6 @@ async def test_an_asset_in_two_hidden_collections_appears_once(
 async def test_a_person_nobody_hid_conceals_nothing(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Having a person does not conceal a file; only this viewer hiding them does."""
     page = await access.visible_assets(actors.admin)
     assert world.solo in {item.asset.id for item in page.items}
 
@@ -449,8 +401,6 @@ async def test_a_person_nobody_hid_conceals_nothing(
 async def test_a_logical_restrict_beats_a_share_on_a_different_membership(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A restrict on one membership and a share on another resolve to denied: one logical restrict
-    anywhere wins, which a single grant cannot tell from every restrict."""
     await access.grant(ObjectType.TAG, world.tag, actors.guest.id, Effect.RESTRICT)
     await access.grant(ObjectType.COLLECTION, world.collection, actors.guest.id, Effect.SHARE)
 
@@ -460,7 +410,6 @@ async def test_a_logical_restrict_beats_a_share_on_a_different_membership(
 async def test_two_logical_shares_still_reveal_the_asset(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Shares on two memberships reveal a file: they are not AND-ed."""
     await access.grant(ObjectType.TAG, world.tag, actors.guest.id, Effect.SHARE)
     await access.grant(ObjectType.PERSON, world.person, actors.guest.id, Effect.SHARE)
 
@@ -475,16 +424,11 @@ async def test_every_site_conceals_the_same_files(
     world: World,
     temp_db: Database,
 ) -> None:
-    """A file the resolver conceals is counted by nothing.
-
-    The viewer is an admin, for whom every grant answers yes, so only concealment removes a row.
-    """
     await conceal(temp_db, world, case, actors)
 
     page = await access.visible_assets(actors.admin, limit=50)
     visible = {item.asset.id for item in page.items}
 
-    # Something was concealed: a rule that conceals nothing agrees with itself perfectly.
     assert visible != {world.solo, world.twin, world.loose}, "hiding this concealed no file at all"
 
     for name, holds in SUBTREE.items():
@@ -497,23 +441,18 @@ async def test_every_site_conceals_the_same_files(
         expected = sum(1 for asset in holds if world.object_id(asset) in visible)
         assert await access.folder_file_count(actors.admin, folder) == expected
 
-    # The tag suggester copies the rule; `solo` is the only tagged file. A vaulted tag is gone from
-    # the list, as a vaulted person is: a name beside a zero says what is kept back.
     counts = {tag.id: tag.asset_count for tag in await access.suggest_tags(actors.admin)}
     if case.kind == "tag":
         assert world.tag not in counts, "a hidden tag is gone from the list entirely"
     else:
         assert counts[world.tag] == (1 if world.solo in visible else 0)
 
-    # The people suggester copies the rule too.
     people_counts = {p.id: p.asset_count for p in (await access.suggest_people(actors.admin)).items}
     if case.kind == "person":
         assert world.person not in people_counts, "a hidden person is gone from the list entirely"
     else:
         assert people_counts[world.person] == (1 if world.solo in visible else 0)
 
-    # A person's position on the People wall answers by id, so a concealed person has NONE ("not for
-    # you" and "not there" are one answer), and a visible one agrees with the wall's order.
     listed_people = [p.id for p in (await access.suggest_people(actors.admin)).items]
     where_person = await access.position_of_person(actors.admin, world.person)
     if case.kind == "person":
@@ -531,18 +470,14 @@ async def test_every_site_conceals_the_same_files(
     else:
         assert sites[world.site].asset_count == (1 if world.solo in visible else 0)
 
-    # The usernames wall copies the rule and can COUNT a file nobody may see; `solo` is the only
-    # file under this username. Still listed at zero for an admin, as a site is.
     usernames = {one.id: one for one in (await access.list_usernames(actors.admin, limit=50)).items}
     if case.kind == "site":
-        # Concealing a site takes its usernames with it.
         assert world.username not in usernames, (
             "a username on a concealed site is still on the wall"
         )
     else:
         assert usernames[world.username].asset_count == (1 if world.solo in visible else 0)
 
-    # The collections lister copies it twice: the count and the cover.
     collections = {c.id: c for c in await access.visible_collections(actors.admin)}
     if case.kind == "collection":
         assert world.collection not in collections, (
@@ -553,9 +488,6 @@ async def test_every_site_conceals_the_same_files(
         assert held.item_count == (1 if world.solo in visible else 0)
         assert held.cover_asset_id == (world.solo if world.solo in visible else None)
 
-    # Naming files outright, as a group of unidentified faces does, is the grid with one more
-    # conjunct. Asked for TWO of the three files: `loose` appearing says the ids were ignored, and
-    # `solo` or `twin` missing says they replaced the concealment rule instead of joining it.
     asked = {world.solo, world.twin}
     named = await access.visible_assets(
         actors.admin,
@@ -569,8 +501,6 @@ async def test_every_site_conceals_the_same_files(
         "the count beside a named set counts what the page does not show"
     )
 
-    # A file's position answers by id: a concealed file has NONE, and a visible one agrees with the
-    # grid's order, since a position over a wider set would count the files skipped.
     listed = [item.asset.id for item in page.items]
     for asset_id in (world.solo, world.twin, world.loose):
         at = await access.position_of(actors.admin, asset_id)
@@ -590,18 +520,12 @@ async def test_a_file_that_is_nowhere_is_counted_by_nothing(
     world: World,
     temp_db: Database,
 ) -> None:
-    """An asset whose last copy has gone is counted by no site, and is still an asset.
-
-    An asset row outlives its copies, so re-adding a folder reconnects its tags and views. The grid
-    draws no tile for a file that is nowhere, and every count must agree with it.
-    """
     await temp_db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (world.solo,))
 
     page = await access.visible_assets(actors.admin, limit=50)
     visible = {item.asset.id for item in page.items}
     assert visible == {world.twin, world.loose}, "the grid still draws a file that is nowhere"
 
-    # The asset row survives: losing a copy must not delete it.
     row = await temp_db.fetch_one("SELECT id FROM assets WHERE id = ?", (world.solo,))
     assert row is not None, "losing the last copy must not delete what Sift knows about the file"
 
@@ -622,14 +546,12 @@ async def test_a_file_that_is_nowhere_is_counted_by_nothing(
 
     held = {c.id: c for c in await access.visible_collections(actors.admin)}[world.collection]
     assert held.item_count == 0, "the collection counts a file the grid will not show"
-    # A cover is a picture OF the file.
     assert held.cover_asset_id is None, "a file that is nowhere is still being drawn as a cover"
 
 
 async def test_a_file_that_is_nowhere_does_not_come_back_when_the_vault_is_open(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Unlocking does not bring back a file whose copies have gone: it was never concealed."""
     await temp_db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (world.solo,))
     unlocked = replace(actors.admin, show_hidden=True)
 
@@ -642,8 +564,6 @@ async def test_a_file_that_is_nowhere_does_not_come_back_when_the_vault_is_open(
     assert people[world.person] == 0
 
 
-#: The rules that decide who may see a file, which only the stored verdict's maintainer spells; a
-#: read joins `viewer_assets` and asks nothing else about permission.
 _PERMISSION_PHRASES = (
     "grant_effect(",
     "global_scope(",
@@ -658,8 +578,6 @@ _PERMISSION_PHRASES = (
 
 
 def test_no_read_statement_carries_a_permission_rule() -> None:
-    """No read statement carries a permission rule: the resolver is written once, in `visibility`,
-    and every listing joins `viewer_assets`."""
     package = Path(repository.__file__).parent
     for path in sorted(package.glob("*.py")):
         source = path.read_text(encoding="utf-8")
@@ -670,7 +588,6 @@ def test_no_read_statement_carries_a_permission_rule() -> None:
 
 
 def test_every_listing_of_files_reads_the_stored_verdict() -> None:
-    """Every statement here that lists files for a `:viewer` joins `viewer_assets`."""
     for name, body in _access_ctes():
         if "FROM assets a" in body and ":viewer" in body and "viewer_assets" not in body:
             raise AssertionError(f"`{name}` lists files for a viewer without the stored verdict")
@@ -681,7 +598,6 @@ def test_every_listing_of_files_reads_the_stored_verdict() -> None:
     )
 
 
-#: A cover gate: the row's chosen picture, probed against the stored verdict for this viewer.
 _COVER_GATE = re.compile(
     r"EXISTS \(SELECT 1 FROM viewer_assets cv WHERE cv\.asset_id = \w+\.(?:cover_asset_id|asset_id)"
     r" AND cv\.user_id = :viewer AND \((:reveal_named|:reveal) = 1 OR cv\.concealed = 0\)\)"
@@ -689,11 +605,6 @@ _COVER_GATE = re.compile(
 
 
 def test_a_cover_is_gated_on_PERMISSION_and_never_on_the_wall_s_narrowing() -> None:
-    """A cover is gated on the stored verdict for the viewer, never on the wall's filter.
-
-    Gated on `counted`, an album on a person's page would lose a picture that is not one of her
-    files.
-    """
     source = _access_source()
     gates = _COVER_GATE.findall(source)
     assert len(gates) >= 7, "the cover gates moved; this check is reading the wrong thing"
@@ -703,15 +614,7 @@ def test_a_cover_is_gated_on_PERMISSION_and_never_on_the_wall_s_narrowing() -> N
             assert "cover" not in body, "the wall's narrowing decides a cover"
 
 
-# --- how many copies there are, asserted here rather than counted in comments
-
-
 def test_the_verdict_is_written_exactly_once() -> None:
-    """One statement decides permission, and everything else reads its answers.
-
-    The ladder is spelled once in `visibility_verdict`; the place rules are assembled from one list of
-    fragments into the places table and the badge's in-place form, both held by the truth table.
-    """
     from sift.kernel.access import visibility_verdict
 
     verdict_source = Path(visibility_verdict.__file__).read_text(encoding="utf-8")
@@ -731,7 +634,6 @@ def test_the_verdict_is_written_exactly_once() -> None:
         "LADDER_ADMITS = ",
     ):
         assert spelled_once not in everything_else, f"{spelled_once!r} is written a second time"
-    # The ladder's rungs: a copy elsewhere stays behind the next rule change.
     for rung in ("& 4) = 4", "& 2) = 2 THEN 0"):
         assert rung not in everything_else, f"a rung of the ladder ({rung!r}) is written again"
     assert "ladder_admits(" in everything_else, "the badge no longer splices the ladder by name"
@@ -740,7 +642,6 @@ def test_the_verdict_is_written_exactly_once() -> None:
     )
 
 
-#: Words that were in the comments this test exists to keep out.
 _ORDINALS = (
     "first",
     "second",
@@ -756,10 +657,6 @@ _ORDINALS = (
 
 
 def test_no_comment_in_the_access_package_numbers_the_resolver() -> None:
-    """No comment in the access package numbers the resolver's copies, which goes stale silently.
-
-    Scoped to sentences that mention the resolver, so "the first present location wins" is fine.
-    """
     text = " ".join(_access_source().split())
     offenders = [
         sentence
@@ -773,8 +670,6 @@ def test_no_comment_in_the_access_package_numbers_the_resolver() -> None:
 async def test_a_files_record_says_where_it_is_only_to_a_viewer_who_may_have_its_bytes(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The record behind one check: a locked tile carries no place and no name on disk, the opened
-    vault both, and a file this viewer may not know of no record at all."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     peeking = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
 
@@ -790,8 +685,6 @@ async def test_a_files_record_says_where_it_is_only_to_a_viewer_who_may_have_its
 async def test_a_things_position_is_its_place_on_the_page_as_this_reader_counts_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The later name holds two files, one hidden by the admin: it leads for a reader who sees
-    both, and ties at one, on the names, for one who does not."""
     few, many = new_id(), new_id()
     held = [(world.solo, few), (world.solo, many), (world.twin, many)]
     for thing, name in ((few, "Ada Byron"), (many, "Nadia Vance")):

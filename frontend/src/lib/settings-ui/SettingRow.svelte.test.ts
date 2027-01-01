@@ -6,12 +6,9 @@ import type { SettingEntry } from '$lib/settings-ui/settings';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import source from './SettingRow.svelte?raw';
 
-/* A menu whose choices are NUMBERS hands back a number. */
-
 let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
 
-/* jsdom has no pointer capture; see `Select.svelte.test.ts` for why the menu needs it stubbed. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -119,8 +116,6 @@ describe("a menu's width on a row", () => {
 
 		const style = getComputedStyle(chooser);
 		expect(style.width).not.toBe('100%');
-		// Where the row packs: the far edge on a desktop window, the start once the row stacks on a
-		// phone (`--row-pack`, published by `LabelledRow`; `row-pack.test.ts` holds the flip).
 		expect(style.justifyContent).toBe('var(--row-pack, flex-end)');
 		expect(style.maxInlineSize).toBe('100%');
 		expect(getComputedStyle(host.querySelector('.ui-select')!).inlineSize).not.toBe('100%');

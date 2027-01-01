@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which files share a song: the step that adds the tables, the index, the pairing that follows a
-fingerprint, the group one hop wide and scoped to whoever is asking, and the route.
-
-Against a real database carrying Sift's own schema. The pairing is held by what it WRITES
-(`music_pairs`, the stamp, the one call to the hook) because that is what every later reader
-takes as the answer; and the group by the stored verdict it is scoped through, which is a real
-table kept by real triggers in the world fixture rather than something a fake could stand in for.
-"""
 
 from __future__ import annotations
 
@@ -56,13 +48,11 @@ def _song(values: int, seed: int) -> np.ndarray:
 
 
 def _noisy(song: np.ndarray, rate: float, seed: int) -> np.ndarray:
-    """The same song with a few of its bits flipped: another cut of it, as far as the rule sees."""
     bits = np.random.default_rng(seed).random((len(song), 32)) < rate
     mask = (bits * (1 << np.arange(32, dtype=np.uint64))).sum(axis=1).astype(np.uint32)
     return song ^ mask
 
 
-#: One song, a second cut of it, and a song that is neither: 1,500 values, about three minutes.
 SONG = _song(1500, 11)
 OTHER_CUT = _noisy(SONG, 0.05, 12)
 UNRELATED = _song(1500, 13)
@@ -89,8 +79,6 @@ def _kept(values: Sequence[int] | np.ndarray) -> Kept:
     )
 
 
-#: A copy of a file, there to read. A file owes a fingerprint only while it has one (see
-#: `kernel.content.presence`), so every file here is given one.
 _COPY = (
     "INSERT INTO asset_locations"
     " (id, asset_id, root_id, folder_id, rel_path, filename, first_seen_at, last_seen_at)"
@@ -153,8 +141,6 @@ def _context(asset_id: str, **payload: Any) -> JobContext:
 
 
 class _Told:
-    """The hook, recording every call."""
-
     def __init__(self, *, fail: bool = False) -> None:
         self.calls: list[tuple[str, list[Pair]]] = []
         self._fail = fail
@@ -193,9 +179,6 @@ async def _refuse_to_read(*args: object, **kwargs: object) -> chromaprint.Finger
     raise AssertionError("pairing a fingerprint already kept must not open the file")
 
 
-# --- the step ---------------------------------------------------------------------------------
-
-
 _V3_TABLES = (
     "audio_fingerprint_keys",
     "music_pairs",
@@ -204,7 +187,6 @@ _V3_TABLES = (
     "music_lookups",
 )
 
-#: Back to v2 as v2 shipped it: none of the five tables, and no column.
 _BACK_TO_V2 = (
     "DROP TABLE audio_fingerprint_keys",
     "DROP TABLE music_pairs",
@@ -224,7 +206,6 @@ async def test_the_keys_are_replaced_and_the_candidates_are_the_files_over_the_f
         for asset_id, values in (("asset-1", SONG), ("asset-2", OTHER_CUT), ("asset-3", UNRELATED)):
             await store.keep(asset_id, _kept(values))
             await store.index_keys(asset_id, keys_of(values.tolist()))
-        # Indexed a second time: the first set is gone rather than doubled.
         await store.index_keys("asset-2", keys_of(OTHER_CUT.tolist()))
         rows = await database.fetch_all(
             "SELECT COUNT(*) AS keys FROM audio_fingerprint_keys WHERE asset_id = 'asset-2'"
@@ -232,22 +213,16 @@ async def test_the_keys_are_replaced_and_the_candidates_are_the_files_over_the_f
         assert int(rows[0]["keys"]) == len(keys_of(OTHER_CUT.tolist()))
 
         found = await store.candidates("asset-1", keys_of(SONG.tolist()))
-        # The other cut, and never the file itself; the unrelated song shares a handful by chance
-        # and is under the floor.
         assert [one.asset_id for one in found] == ["asset-2"]
         assert found[0].shared > 100
         assert found[0].duration_ms == chromaprint.covers_ms(len(OTHER_CUT))
         assert await store.candidates("asset-1", set()) == []
-        # Bounded, the most shared first: from the other cut, the song itself leads.
         await store.index_keys("asset-3", keys_of(SONG.tolist()))
         (first,) = await store.candidates("asset-2", keys_of(OTHER_CUT.tolist()), limit=1)
         assert first.asset_id in {"asset-1", "asset-3"}
         assert len(await store.candidates("asset-2", keys_of(OTHER_CUT.tolist()))) == 2
     finally:
         await database.close()
-
-
-# --- the pairing, as the fingerprint task continues ------------------------------------------
 
 
 async def test_a_fingerprint_just_read_is_paired_and_the_hook_told_once(
@@ -300,8 +275,6 @@ async def _values(store: MusicStore, asset_id: str) -> tuple[int, ...]:
 async def test_a_fingerprint_kept_before_pairing_is_paired_from_its_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every fingerprint kept before this step existed: it has one, so nothing is read, and it is
-    not paired, so it is paired now. A second run is a point read and nothing more."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     told = _Told()
@@ -311,7 +284,6 @@ async def test_a_fingerprint_kept_before_pairing_is_paired_from_its_row(
         await store.keep("asset-1", _kept(SONG))
         await store.keep("asset-2", _kept(OTHER_CUT))
         await service.fingerprint(_context("asset-1"), settings=Settings())
-        # asset-2 had no keys yet when asset-1 searched: nothing to find.
         assert await _pairs(database) == []
         await service.fingerprint(_context("asset-2"), settings=Settings())
         assert await _pairs(database) == [("asset-1", "asset-2")]
@@ -328,7 +300,6 @@ async def test_a_fingerprint_kept_before_pairing_is_paired_from_its_row(
 async def test_a_claimed_fingerprint_is_paired_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Taken at staging, claimed by identity, and paired in the same task, without a read."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     told = _Told()
@@ -370,8 +341,6 @@ async def _tool(settings: Settings) -> str:
 async def test_a_failure_past_the_fingerprint_keeps_it_and_leaves_the_file_unpaired(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The fingerprint is the expensive half and is already written; a pairing that falls over is
-    logged, and the file is left unstamped so the next run pairs it again, and tells again."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     failing = _Told(fail=True)
@@ -397,7 +366,6 @@ async def test_a_failure_past_the_fingerprint_keeps_it_and_leaves_the_file_unpai
 async def test_a_fingerprint_read_again_loses_its_stamp_and_its_old_pairs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Keys and pairs cut from the old values do not describe the new ones."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -420,8 +388,6 @@ async def test_a_fingerprint_read_again_loses_its_stamp_and_its_old_pairs(
 async def test_the_work_owed_is_an_unpaired_fingerprint_as_well_as_a_missing_one(
     tmp_path: Path,
 ) -> None:
-    """The Build's count and the page's question describe one set: waiting for a read, or read and
-    not yet paired. Paired, or empty, is done."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -478,11 +444,7 @@ async def test_a_file_s_pairs_written_ring_the_same_music_bell_once_and_nothing_
     assert told == [(EVERY_ADMIN, About.SAME_MUSIC)]
 
 
-# --- the group ----------------------------------------------------------------------------------
-
-
 async def _fourth(temp_db: Database, world: World) -> str:
-    """A fourth file beside the world's three, so a chain can be longer than one hop."""
     fourth = new_id()
     await temp_db.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
@@ -505,7 +467,6 @@ VALUES (?, ?, ?, 0, 5, 5, ?)
 
 
 async def _chain(temp_db: Database, links: Sequence[tuple[str, str, float]]) -> None:
-    """Pairs written straight into the table: the group reads the table, whoever wrote it."""
     for first, second, ber in links:
         one = Pair.of(
             first, second, Match(ber=ber, offset_s=0.0, windows=5, matching=5, short=False), _EPOCH
@@ -516,8 +477,6 @@ async def _chain(temp_db: Database, links: Sequence[tuple[str, str, float]]) -> 
 async def test_the_group_is_one_hop_closest_first_and_never_the_file(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """solo - twin - loose - fourth: from solo, twin and loose, and fourth is a hop too far. A file
-    reached through another scores the weaker of the two links."""
     fourth = await _fourth(temp_db, world)
     await _chain(
         temp_db,
@@ -530,8 +489,6 @@ async def test_the_group_is_one_hop_closest_first_and_never_the_file(
     store = MusicStore(temp_db)
     assert await store.music_group(world.solo) == [world.twin, world.loose]
     assert await store.same_music_of(actors.admin.id, world.solo) == [world.twin, world.loose]
-    # From the middle, both sides are one hop: twin's partners and theirs.
-    # loose and fourth tie at 0.1 (fourth is reached through loose) and the id decides.
     assert await store.music_group(world.twin) == [world.loose, fourth, world.solo]
     assert world.twin not in await store.music_group(world.twin)
     assert GROUP_LIMIT >= 100
@@ -543,26 +500,20 @@ async def test_the_group_answers_to_the_viewer_and_never_bridges_through_a_hidde
     await _chain(temp_db, [(world.solo, world.twin, 0.2), (world.twin, world.loose, 0.1)])
     store = MusicStore(temp_db)
     guest = actors.guest.id
-    # A guest shared nothing sees nothing of the group.
     assert await store.same_music_of(guest, world.solo) == []
-    # Shared solo and twin: twin, and not loose, which is not theirs to see.
     for one in (world.solo, world.twin):
         await access.grant(ObjectType.ITEM, one, guest, Effect.SHARE)
     assert await store.same_music_of(guest, world.solo) == [world.twin]
-    # An admin hides twin: it is gone from the group with the vault shut, and it is no
-    # bridge to loose either way: a chain through a hidden file would describe it.
     await hide(temp_db, "asset", world.twin, actors.admin.id)
     admin = actors.admin.id
     assert await store.same_music_of(admin, world.solo) == []
     assert await store.same_music_of(admin, world.solo, reveal=True) == [world.twin]
-    # Sift's own acts see the whole group whatever anybody has hidden.
     assert await store.music_group(world.solo) == [world.twin, world.loose]
 
 
 async def test_the_filter_keeps_the_files_the_strip_draws(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """From every file of a chain, whichever side of its pairs it is on, and by keys alone."""
     fourth = await _fourth(temp_db, world)
     chain = [world.solo, world.twin, world.loose, fourth]
     await _chain(temp_db, [(one, other, 0.1) for one, other in pairwise(chain)])
@@ -582,7 +533,7 @@ async def test_the_filter_keeps_the_files_the_strip_draws(
     statement = "EXPLAIN QUERY PLAN " + assets_count_query(where)
     binds = defaultdict(lambda: None, bound, viewer=actors.admin.id)
     async with temp_db.read() as connection:
-        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
+        # nosemgrep: sift-no-string-built-sql
         rows = await (await connection.execute(statement, binds)).fetchall()
     steps = [str(row["detail"]) for row in rows]
     assert not [one for one in steps if re.match(r"SCAN [mp]\b", one)], steps
@@ -597,17 +548,13 @@ async def test_the_route_answers_a_file_it_cannot_see_as_one_that_is_not_there(
     assert [one.id for one in seen.files] == [world.twin, world.loose]
     assert seen.count == 2
     assert seen.files[0].media_type == "video"
-    # The guest may not see solo: the same empty answer as an id that names nothing at all.
     hidden_from = await same_music(world.solo, service, access, actors.guest)
     nowhere = await same_music("01HX0000000000000000000000", service, access, actors.guest)
     assert hidden_from.model_dump() == nowhere.model_dump() == {"files": [], "count": 0}
-    # Shared twin and loose but not solo: solo's group is theirs to see, and solo is not, so it
-    # is still the answer an id that names nothing gets, and nothing about solo is worked out.
     for one in (world.twin, world.loose):
         await access.grant(ObjectType.ITEM, one, actors.guest.id, Effect.SHARE)
     still_hidden = await same_music(world.solo, service, access, actors.guest)
     assert still_hidden.model_dump() == nowhere.model_dump()
-    # And from loose, the guest sees twin, and solo is neither drawn nor counted.
     from_loose = await same_music(world.loose, service, access, actors.guest)
     assert [one.id for one in from_loose.files] == [world.twin]
     assert from_loose.count == 1

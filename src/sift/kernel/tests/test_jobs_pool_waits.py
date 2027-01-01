@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pool's waits: the worker kept for watched work, a stop on a damaged library, and how long a
-failed task waits before it is tried again."""
 
 from __future__ import annotations
 
@@ -28,8 +26,6 @@ pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
 async def test_work_that_arrives_before_the_kept_worker_waits_ends_its_wait_once() -> None:
-    """The worker kept for watched work was busy when it arrived: its next wait is over at once, and
-    the one after lasts until something else does."""
     waking, stop = Waking(), asyncio.Event()
     waking.work_arrived()
     async with asyncio.timeout(EVENTUALLY_SECONDS):
@@ -47,9 +43,6 @@ async def test_work_that_arrives_before_the_kept_worker_waits_ends_its_wait_once
 async def test_the_kept_worker_refused_a_waiting_watched_job_takes_no_other_workers_wake(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A watched job waits behind a running one of a type that runs alone. The kept worker, handed
-    nothing, waits apart from the idle ones, so the next job's one wake reaches a worker that can
-    take it."""
     plain = Recorder()
     register_handler("watched_kind", Recorder().handler, name="Test job", watched=True, alone=True)
     register_handler("plain_kind", plain.handler, name="Test job")
@@ -86,8 +79,6 @@ async def test_the_kept_worker_refused_a_waiting_watched_job_takes_no_other_work
 async def test_a_pool_stops_when_the_library_was_found_damaged_as_it_ran(
     job_queue: JobQueue,
 ) -> None:
-    """Nothing is written to a damaged library, the stop's own hand-back included: the workers end
-    all the same, and the damage was said once already."""
     going = asyncio.Event()
 
     async def work(_context: JobContext) -> None:
@@ -109,8 +100,7 @@ async def test_a_pool_stops_when_the_library_was_found_damaged_as_it_ran(
 
 
 def test_a_failure_is_classified_before_its_retry_is_spent() -> None:
-    """The same second finds the same disk, share or busy database; broken bytes never change."""
-    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
+    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 
     from sift.kernel.content import FileStillChanging
     from sift.kernel.media import FFmpegError

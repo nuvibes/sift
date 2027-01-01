@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sort the viewer's own state leads (rated, favorite, viewed, most viewed, O count, favorited)
-reads that viewer's keyed files first and the rest after them, and every page of it is the page
-the plain walk of the whole wall gives, for each user and every way a vault can stand."""
 
 from __future__ import annotations
 
@@ -51,7 +48,6 @@ def _ways(actors: Actors) -> list[Viewer]:
 
 
 async def _marked(temp_db: Database, actors: Actors, files: list[str]) -> None:
-    """Each user's marks over some files, with ties, a vaulted file among them, and a pin."""
     for user, step in ((actors.admin.id, 1), (actors.guest.id, 2)):
         for index, asset_id in enumerate(files[::step]):
             rated = None if index % 4 == 3 else index % 3 + 1
@@ -62,7 +58,6 @@ async def _marked(temp_db: Database, actors: Actors, files: list[str]) -> None:
             )
             if index % 3 != 1:
                 await temp_db.execute(_HEART, (new_id(), user, asset_id, 0, 1, 2000 + index % 2))
-    # Edited moments, with ties, which the sort breaks by when the file was added.
     for index, asset_id in enumerate(files[::2]):
         await temp_db.execute(
             "INSERT OR REPLACE INTO asset_edits (asset_id, edited_at) VALUES (?, ?)",
@@ -101,7 +96,6 @@ async def test_a_sort_led_by_the_viewers_own_keys_is_the_plain_walks_order(
 async def test_a_keyed_sorts_first_page_reads_no_more_in_a_larger_library(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The keyed files lead and fill the page: files nobody marked are never read for it."""
     files = await library(temp_db, access, world, actors)
     await _marked(temp_db, actors, files)
     sizes: list[dict[tuple[str, str], int]] = []
@@ -123,7 +117,6 @@ async def test_a_keyed_sorts_first_page_reads_no_more_in_a_larger_library(
     assert sizes[0] == sizes[1]
 
 
-#: A real library's statistics: a million files, two in three edited, moments shared by about 49.
 _EDITED_SKEW = (
     ("asset_edits", "ix_asset_edits_at", "674280 49"),
     ("asset_edits", "asset_edits", "674280 1"),
@@ -134,8 +127,6 @@ _EDITED_SKEW = (
 async def test_the_edited_sort_walks_its_moments_under_a_real_librarys_statistics(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Two in three files edited: the page walks the moments' index newest first, never every
-    file sorted; anybody but an admin walks their own edited files' keys the same way."""
     files = await library(temp_db, access, world, actors)
     await _marked(temp_db, actors, files)
     await temp_db.execute("ANALYZE")
@@ -171,7 +162,6 @@ async def test_the_edited_sort_walks_its_moments_under_a_real_librarys_statistic
         assert plans, sent
         for plan in plans:
             assert index in plan, plan
-            # Their page is one statement in the index's order: nothing is sorted.
             assert viewer.is_admin or "TEMP B-TREE" not in plan, plan
             assert "SCAN a " not in plan + " " and "SCAN a\n" not in plan, plan
 

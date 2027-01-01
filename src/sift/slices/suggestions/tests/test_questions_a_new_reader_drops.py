@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder read again by a new reader keeps only the questions that reader asks.
-
-A question is stored by the folder and the name it proposes, so a reader that now spells a folder's
-name differently writes a second question beside the first: one folder, two cards, and the old one
-is the reading that was improved away. The pass that reads the folder takes back what it no longer
-asks, and only that: an answer is somebody's word, and a question another folder's reading may
-still be asking waits until that folder is read too.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +19,6 @@ pytestmark = pytest.mark.integration
 
 
 def _an_older_reader(monkeypatch: pytest.MonkeyPatch, spells: dict[str, str]) -> None:
-    """Read each folder named in `spells` as naming somebody else, the way an older reader would."""
 
     def read(chain: tuple[str, ...], **kwargs: Any) -> naming.Reading:
         reading = naming.read_chain(chain, **kwargs)
@@ -38,7 +29,6 @@ def _an_older_reader(monkeypatch: pytest.MonkeyPatch, spells: dict[str, str]) ->
 
 
 def _a_newer_reader(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The reader as it is, under the next version, which is what makes every folder read again."""
     monkeypatch.setattr(service_pass, "read_chain", naming.read_chain)
     monkeypatch.setattr(service_pass, "PARSER_VERSION", naming.PARSER_VERSION + 1)
 
@@ -105,8 +95,6 @@ async def test_a_question_another_unread_folder_may_still_ask_is_kept(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Both of her folders ask about her folder above them. Only one of them moves, so only one is
-    read: the question only the other one asks is still asked, and stays."""
     await add_file(library, "Nadia Vance/Videos/one.mp4")
     await add_file(library, "Nadia Vance/Pics/two.mp4")
     await name_folders()
@@ -123,7 +111,6 @@ async def test_a_question_another_unread_folder_may_still_ask_is_kept(
 
 
 async def _somebody_here(temp_db: Database, name: str) -> None:
-    """Somebody already in the library, which is the premise of naming them from a title."""
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (new_id(), name)
     )
@@ -137,8 +124,6 @@ async def test_a_username_folders_question_asked_again_is_the_one_already_standi
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A folder named for one username on one site, read again under a new reader that reads it
-    the same way: the question it asks is the one standing, and nothing is written twice."""
     await add_file(library, "harlowquin (RedGifs)/clip.mp4")
     await name_folders()
     await service.rebuild()
@@ -159,7 +144,6 @@ async def test_a_person_named_in_the_files_asked_again_is_the_one_already_standi
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The same for a folder named after nobody whose files name somebody the library holds."""
     await _somebody_here(temp_db, "Talia Brandt")
     for title in (
         "An evening with Talia Brandt.mp4",
@@ -198,7 +182,6 @@ async def test_a_question_by_a_name_that_is_never_one_goes_without_a_new_reader(
     path: str,
     then: list[str],
 ) -> None:
-    """Only the folders under the question are read again, once; every other one stays read."""
     await add_file(library, path)
     await add_file(library, "Esme Wrenfield/clip.mp4")
     await name_folders()
@@ -226,8 +209,6 @@ async def test_a_question_a_pass_may_not_take_back_has_no_folder_read_for_it(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With recognition off, a question a face group asked stays: read again, it would be at every
-    pass."""
     for index in range(5):
         await add_file(library, f"Holiday/clip{index}.mp4")
     await name_folders()

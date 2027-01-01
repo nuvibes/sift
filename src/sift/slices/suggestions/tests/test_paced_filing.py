@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pass files a folder a paced page of files per write: one person's folder or one Site's can
-hold thousands, and every filing fires the kept counts' triggers."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ async def test_a_folder_filed_silently_is_written_a_page_per_write_and_recorded_
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One person's folder can hold thousands of files: never all of them in one write."""
     for index in range(5):
         await add_file(library, f"Nadia Vance/clip{index}.mp4")
     await temp_db.execute(
@@ -44,7 +41,6 @@ async def test_a_folder_filed_silently_is_written_a_page_per_write_and_recorded_
     faces.named_here = {"Nadia Vance": {SOMEBODY_KNOWN: 5}}
     monkeypatch.setattr(service_folders, "ATTRIBUTE_FIRST_PAGE", 2)
     monkeypatch.setattr(service_folders, "ATTRIBUTE_MOST_PAGE", 2)
-    # A page is sized by how long the last one held the writer, so the clock stands still.
     monkeypatch.setattr(service_folders, "time", SimpleNamespace(monotonic=lambda: 0.0))
     pages: list[int] = []
     attributing = attribute_assets_recording_on
@@ -70,7 +66,6 @@ async def test_a_folder_filed_again_with_nothing_new_records_nothing(
     name_folders: Callable[[], Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One pass reached the same folder five times and wrote five lines, four about nothing."""
     for index in range(3):
         await add_file(library, f"Nadia Vance/clip{index}.mp4")
     await temp_db.execute(
@@ -109,8 +104,6 @@ async def test_a_site_folder_read_again_is_named_a_page_per_write(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A site folder answered before is read again by every pass that sees it move: its files
-    are named a page per write, never the whole folder in one."""
     await add_file(library, "QMTV/QMTV - Jane Doe - Show 34.mp4")
     await add_file(library, "QMTV/QMTV - Mary Roe - Show 35.mp4")
     await name_folders()

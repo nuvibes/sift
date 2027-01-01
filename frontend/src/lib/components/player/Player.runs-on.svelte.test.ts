@@ -1,11 +1,3 @@
-/* A run moving on by itself keeps the element somebody pressed play on.
- *
- * Safari lets a video start with its sound on by itself only on an element somebody has already
- * pressed play on, and a run moving on (Repeat all, Shuffle or not) asks for the next file after
- * an await, outside any press. A new element for every file would land paused on every one of them.
- * These drive the end of a file and ask for the next file playing in the SAME element.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { abLoop } from '$lib/player/loop.svelte';
@@ -94,7 +86,6 @@ describe('the end of a file in a run', () => {
 			const now = host.querySelector('video')!;
 			now.dispatchEvent(new Event('ended'));
 			flushSync();
-			// Between the end and the next plan the element is still on the stage.
 			expect(host.querySelector('video')).toBe(first);
 			await settle();
 			const after = host.querySelector('video')!;

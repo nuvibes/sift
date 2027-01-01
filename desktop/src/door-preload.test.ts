@@ -1,6 +1,3 @@
-/* The door's press, against a page that counts every write to its fields: what was typed is read
- * once, at the press, and never written, through the server starting, checking and refusing. */
-
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -9,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { wireDoor, type DoorIpc } from './door-preload';
 import { checkShown, DOOR_SIGN_IN, DOOR_START, DOOR_STATE, DOOR_WORDS, doorPage } from './door';
 
-/** A field whose value only the person types; any write from the code is counted. */
 class Field {
 	writes = 0;
 	focused = 0;
@@ -46,7 +42,6 @@ function scene({
 		setAttribute: (name: string, value: string) => attributes.set(name, value),
 		removeAttribute: (name: string) => attributes.delete(name)
 	};
-	/* The plain starting door's one line, with the words the page carries for it. */
 	const line = {
 		textContent: DOOR_WORDS.starting as string,
 		dataset: { starting: DOOR_WORDS.starting, libraryCheck: DOOR_WORDS.libraryCheck } as Record<
@@ -54,7 +49,6 @@ function scene({
 			string
 		>
 	};
-	/* The check's block, on either door. */
 	const check = { hidden: true };
 	const checkSaid = { textContent: '' };
 	const bar = { hidden: true, value: 0 };
@@ -256,7 +250,6 @@ describe('the door press', () => {
 		door.tell('starting');
 		expect(door.button.textContent).toBe(DOOR_WORDS.starting);
 		expect(door.busy()).toBe(true);
-		/* A second press while the first is held sends nothing more. */
 		door.press();
 		expect(door.asked).toHaveLength(1);
 
@@ -299,7 +292,6 @@ describe('the door press', () => {
 
 		expect(door.codeRow.hidden).toBe(false);
 		expect(door.code.focused).toBe(1);
-		/* Nothing goes until a code is typed. */
 		door.press();
 		expect(door.asked).toHaveLength(1);
 		door.code.type(' 123456 ');

@@ -11,45 +11,25 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is nothing to behave. This is the two-column grid a settings pane is
-	made of; the controls in the right column are the library's. */
+	/* WHY NOT BITS-UI: there is nothing to behave. */
 
-	/* A name, a sentence explaining it and the thing itself: the row behind SettingRow and FactRow,
-	   with a fixed control column. DataRow is one of many in a keyed list; this is one of a few. */
 	import type { Snippet } from 'svelte';
 	import MoreAbout from './MoreAbout.svelte';
 	import PathCopy from '$lib/settings-ui/PathCopy.svelte';
 
 	interface Props {
-		/** What the row is about. Plain text; the caller owns whether it is also a `<label for>`.
-		 *  Left out where the heading above says it: `help` or `foot` then stands for the row. */
 		label?: string;
-		/**
-		 * An address for this row, on the row so a link lands on its name (settings-anchor rings
-		 * it).
-		 */
 		id?: string;
-		/** The label as markup, for a row that has to bind it to a control with `for`. */
 		name?: Snippet;
-		/** One sentence saying what this is. The part that is usually missing. */
 		help?: string;
-		/** The help's `id`, so a control in the right column can point at it. */
 		helpId?: string;
-		/** Reference material folded away: licence terms, sizes, figures. */
 		disclosure?: string;
-		/** The right column: a control, a fact, a badge, a button. */
 		children: Snippet;
-		/** Dim the whole row, for a setting hanging off one switched off. */
 		inert?: boolean;
-		/** Let the right column size itself, for a row whose right side is a short fact. */
 		looseColumn?: boolean;
-		/** A wider control column, for two controls side by side. */
 		wide?: boolean;
-		/** A line under the help about the row's state, on the left with the words. */
 		foot?: Snippet;
-		/** A field with a press beside it: the two laid out as one control row. */
 		besideField?: boolean;
-		/** The control under the name, the row's whole width (a text area). */
 		stacked?: boolean;
 	}
 
@@ -69,7 +49,6 @@
 		stacked = false
 	}: Props = $props();
 
-	/* The row's name as drawn (a caller's `name` is its own markup), for its settings path. */
 	let named = $state<HTMLElement | null>(null);
 	const isNamed = $derived(Boolean(label || name));
 	const said = () => label ?? named?.querySelector('.name')?.textContent?.trim() ?? '';
@@ -87,7 +66,6 @@
 	class:stacked
 >
 	<div class="named path-host" bind:this={named}>
-		<!-- Inside Settings only: elsewhere there is no settings path and it draws nothing. -->
 		{#if isNamed}<PathCopy name={said} />{/if}
 		{#if name}{@render name()}{:else if label}<span class="name">{label}</span>{/if}
 
@@ -100,15 +78,12 @@
 		{@render children()}
 	</div>
 
-	<!-- After the control, which stands higher: Tab reaches the row's own control first. -->
 	{#if disclosure}<div class="fold"><MoreAbout text={disclosure} row={said} /></div>{/if}
 
-	<!-- A wide row's foot takes a line of its own under both columns. -->
 	{#if foot && wide}<div class="foot spans">{@render foot()}</div>{/if}
 </div>
 
 <style>
-	/* A fixed control column, so every control sits the same distance from the edge. */
 	.row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) var(--settings-control-col, 15rem);
@@ -117,22 +92,16 @@
 		padding: var(--space-4) 0;
 	}
 
-	/* The line between rows is the lower row's top edge, drawn only after a row (`ruled-row`). */
 	:global(:is(.ruled-row, :has(> .ruled-row))) + .row,
 	:global(:is(.ruled-row, :has(> .ruled-row)) + *) > .row:first-child {
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/*
-	 * A group of choices (`choices`) draws no line between its rows; after, and as heavy, so it
-	 * wins.
-	 */
 	:global(.choices) > .row,
 	:global(.choices) > :global(*) > .row:first-child {
 		border-block-start: 0;
 	}
 
-	/* Wider, and never more than most of the row, so a narrow window still leaves the name room. */
 	.row.wide {
 		grid-template-columns: minmax(0, 1fr) var(--settings-control-col-wide, min(26rem, 60%));
 	}
@@ -147,7 +116,6 @@
 		align-items: baseline;
 	}
 
-	/* The fold under the name, with the control beside them both. */
 	.row.folded:not(.stacked) {
 		grid-template-rows: auto 1fr;
 	}
@@ -161,7 +129,6 @@
 		min-inline-size: 0;
 	}
 
-	/* A name alone stands level with its control. */
 	.row.name-alone:not(.stacked) {
 		align-items: center;
 	}
@@ -177,13 +144,11 @@
 		min-width: 0;
 	}
 
-	/* Each can hold a path or a file's name: one with no break still wraps inside its cell. */
 	.named,
 	.foot {
 		overflow-wrap: anywhere;
 	}
 
-	/* The name carries weight as well as size and ink; global too, for a caller's own `name`. */
 	.name,
 	.named :global(.name) {
 		display: block;
@@ -209,19 +174,15 @@
 		line-height: 1.5;
 	}
 
-	/* Nothing above it to stand off from, where the row has no name. */
 	.named > :is(.help, .foot):first-child {
 		margin-block-start: 0;
 	}
 
-	/* Every foot line of every row at the one reading measure, whatever the control column took. */
 	.foot.spans {
 		grid-column: 1 / -1;
 	}
 
-	/* Packed to the column's end, so every control ends on one edge. */
 	.control {
-		/* Published as --row-pack, so a multi-part control follows the row onto a phone. */
 		--row-pack: flex-end;
 		display: flex;
 		align-items: center;
@@ -230,12 +191,10 @@
 		min-inline-size: 0;
 	}
 
-	/* Short numbers one under another are one width, whatever their digits or their word for zero. */
 	.control :global(.number) {
 		min-inline-size: var(--settings-number-min);
 	}
 
-	/* A field takes what its press leaves, so the press stays on the line. */
 	.row.beside-field .control > :global(.text-input) {
 		flex: 1 1 0;
 	}
@@ -246,7 +205,6 @@
 		text-align: end;
 	}
 
-	/* On a phone the control goes under the name, the row's whole width. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row,
 		.row.wide,
@@ -259,7 +217,6 @@
 			grid-template-rows: none;
 		}
 
-		/* What more there is to read is a press at the end of the name's line. */
 		.row.folded {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
@@ -282,8 +239,6 @@
 			text-align: start;
 		}
 
-		/* A short fact stays on its name's line where the row has a foot: under it, the fact would
-		   stand after the foot's own sentences, away from its name. A longer one wraps in its part. */
 		.row.loose:not(.folded, .stacked):has(> .named > .foot) {
 			grid-template-columns: minmax(0, 1fr) fit-content(45%);
 		}
@@ -295,9 +250,6 @@
 		}
 	}
 
-	/* A row whose one control is a switch: on a phone the switch stands at its end and the whole
-	   row is its press. The switch's own ring reaches over the row, so a press anywhere is a press
-	   on the button; what the row holds to press besides it stands over the ring. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row:has(> .control :global(.switch)):not(:has(> .control :global(button:not(.switch)))) {
 			position: relative;
@@ -313,7 +265,6 @@
 			column-gap: var(--space-1);
 		}
 
-		/* Every switch down a pane stands on one edge, so the press stands before it. */
 		.row.folded:not(:has(> .control :global(button:not(.switch))))
 			> .control:has(:global(.switch)) {
 			grid-area: 1 / 3;
@@ -349,7 +300,6 @@
 		}
 	}
 
-	/* PathCopy places itself in the gutter of whatever carries this class. */
 	.path-host {
 		position: relative;
 	}

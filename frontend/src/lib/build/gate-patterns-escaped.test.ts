@@ -1,6 +1,3 @@
-/* The gates build patterns out of the code they read, so a name or an expression goes into a
- * pattern escaped whole: `$` and `+` are characters of the code there, never pattern syntax. */
-
 import { describe, expect, it } from 'vitest';
 
 import { menuFaultsIn } from '../../../scripts/lib/menu-groups.js';

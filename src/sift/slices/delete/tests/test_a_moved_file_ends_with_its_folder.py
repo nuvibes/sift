@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting a folder ends the files whose last copy it held, wherever they were recorded before."""
 
 from __future__ import annotations
 
@@ -101,8 +100,6 @@ async def test_a_file_that_may_still_be_somewhere_keeps_its_entry(
     admin: Viewer,
     tmp_path: Path,
 ) -> None:
-    """A second copy that is there, one that left and no scan has judged, one back since it was
-    marked, a drive unplugged, and a mount point left empty."""
     asset_id = await the_file(temp_db)
     drive = tmp_path / "drive"
     put(drive / NAME)
@@ -141,7 +138,6 @@ async def test_removing_the_library_folder_of_a_moved_file_strands_it_as_any_oth
     access: Repository,
     admin: Viewer,
 ) -> None:
-    """The files are still on disk, so their entries wait for the folder to be added again."""
     asset_id = await the_file(temp_db)
     move(library, "a", "b")
     await scan("b")

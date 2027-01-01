@@ -1,36 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The schema a library has is pinned whole, so it cannot change without a version moving.
-
-`CREATE TABLE IF NOT EXISTS` is the whole of a component's first step, and the clause that makes it
-safe to re-run is the clause that makes it blind: on a database that already has the table it does
-nothing at all. So an edit to the text inside that statement changes what a NEW library gets and
-leaves every EXISTING library as it was, with no error at any point in between. A spelling
-correction that renames a column inside a CREATE is the classic case: new libraries get the new
-name, every existing one keeps the old, and the first write to the column fails.
-
-**So the check is not "is the schema right". It is "did the schema change while the versions stood
-still".** `schema_shape.json` records every table (each column with its type and constraints, and
-the table's own constraints), every index, every virtual table and view, every trigger by the table
-it is on, the rows a new library starts with, and the version of every component. Change any of it
-and the pin disagrees; the two honest ways out are to put it back, or to raise the component's
-version, add an `if 0 < on_disk < N:` step that brings an existing library across, and update the
-pin in the same commit.
-
-What is deliberately NOT pinned:
-
-- Column ORDER. A column an existing library gains by `ALTER TABLE` lands at the end of its table
-  while a new library's CREATE may name it anywhere, and nothing reads a column by position.
-- The spelling of the SQL: comments, quoting, case and spacing. SQLite keeps the text a table was
-  made with, so a rename or an added column changes the text without changing the table.
-- A trigger's body. The triggers are written by the boot's invariants (`visibility.keep_true`,
-  `waiting.keep_true`), which rewrite any whose text differs at every start, so a changed body
-  reaches every library without a version; only which triggers exist, and on what, is pinned.
-
-The same pin holds a library named in `PYTEST_SIFT_LIBRARY`, when a run names one: a
-library whose every component is at the pinned version has exactly the pinned schema. That is the
-property each component's first step depends on, since it creates the pinned shape and nothing
-brings a library at that version any further.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +13,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.db import Database, library_database, registered_components
 from sift.kernel.version import app_version
 
@@ -53,27 +21,19 @@ pytestmark = pytest.mark.gate
 
 PIN = Path(__file__).parent / "schema_shape.json"
 
-#: The tables SQLite makes for a full-text index: its own storage, not part of anybody's schema.
 _FTS5_SHADOWS = ("data", "idx", "content", "docsize", "config")
 
-#: Virtual tables a feature makes when it first stores something, not when the schema is built. A
-#: new library has none of them, so they and the storage their module makes beside them are left
-#: out of the comparison rather than pinned.
 MADE_ON_FIRST_USE = ("semantic_frames", "semantic_files")
 
-#: Columns a new library fills with the release it was made by. The pin holds the word below in
-#: their place, so a release does not change the pin; any other value there still disagrees.
 RUNNING_RELEASE_HELD_IN = (("version_booted", "version"),)
 RUNNING_RELEASE = "the running release"
 
-#: A table constraint begins with one of these words; anything else in the list is a column.
 _CONSTRAINT_WORDS = frozenset({"constraint", "primary", "unique", "check", "foreign"})
 
 _TWO_CHARACTER_OPERATORS = ("<=", ">=", "<>", "!=", "==", "||", "<<", ">>", "->")
 
 
 def tokens(sql: str) -> list[str]:
-    """SQL as its words: comments dropped, identifiers unquoted and lowercased, literals kept."""
     out: list[str] = []
     at, end = 0, len(sql)
     while at < end:
@@ -116,7 +76,6 @@ def tokens(sql: str) -> list[str]:
 
 
 def _table(sql: str) -> dict[str, Any]:
-    """One CREATE TABLE as its columns by name, its table constraints, and what follows the list."""
     words = tokens(sql)
     items: list[list[str]] = [[]]
     depth = 0
@@ -141,8 +100,6 @@ def _table(sql: str) -> dict[str, Any]:
 
 
 def _rows(connection: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
-    """A table's rows as column-to-value maps, in an order that does not depend on storage."""
-    # The name comes out of the database's own catalog, never from a caller.
     cursor = connection.execute(f'SELECT * FROM "{table}"')  # noqa: S608  # nosemgrep: sift-no-string-built-sql
     names = [column[0] for column in cursor.description]
     found = [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
@@ -150,13 +107,6 @@ def _rows(connection: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
 
 
 def describe(connection: sqlite3.Connection, *, with_rows: bool = True) -> dict[str, Any]:
-    """Everything a library's schema is, in a form where column order and spelling do not count.
-
-    Automatic indexes are described by the constraint that makes them, a full-text index's own
-    storage by the index, and a trigger by the table it is on (see the module docstring). The rows
-    are read only when asked for: a new library's are part of its shape, and a library in use holds
-    somebody's data, which a comparison of shapes has no reason to read.
-    """
     rows = connection.execute(
         "SELECT type, name, tbl_name, sql FROM sqlite_master"
         " WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY type, name"
@@ -196,7 +146,6 @@ def _is_virtual(sql: str) -> bool:
 
 
 def differences(pinned: Any, actual: Any, path: str = "") -> list[str]:
-    """Every place two descriptions disagree, one line each, named by where in the schema."""
     if isinstance(pinned, dict) and isinstance(actual, dict):
         found: list[str] = []
         for key in sorted(set(pinned) | set(actual)):
@@ -218,7 +167,6 @@ def _versions(connection: sqlite3.Connection) -> dict[str, int]:
 
 
 async def _new_library(tmp_path: Path) -> dict[str, Any]:
-    """What a new library is: every component brought up from nothing, as a boot does."""
     target = tmp_path / "new.sqlite3"
     database = Database(target)
     await database.connect()
@@ -244,18 +192,15 @@ def _pinned() -> dict[str, Any]:
 
 
 def written(shape: dict[str, Any]) -> str:
-    """The pin's text. One order for every writer, so a change to it shows only what changed."""
     return json.dumps(shape, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def unversioned(pinned: dict[str, Any], actual: dict[str, Any]) -> list[str]:
-    """What changed while every component stayed at its version: no existing library would get it."""
     return differences(pinned, actual) if pinned["versions"] == actual["versions"] else []
 
 
 @pytest.mark.regression
 async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
-    """The gate itself: a new library, whole, against the pin, versions included."""
     found = differences(_pinned(), await _new_library(tmp_path))
     registered = {name: one.version for name, one in registered_components().items()}
     assert not found, (
@@ -270,20 +215,11 @@ async def test_a_new_library_has_the_pinned_schema(tmp_path: Path) -> None:
     )
 
 
-#: Names the library folder or database file the test below reads; unset, it reads none. Not a
-#: `SIFT_` name: the settings refuse to start on one they do not know.
 LIBRARY_TO_READ = "PYTEST_SIFT_LIBRARY"
 
 
 @pytest.mark.regression
 def test_the_library_here_has_the_pinned_schema() -> None:
-    """A library at the pinned versions has the pinned schema, read without changing anything.
-
-    What each component's first step relies on: it creates the pinned shape, so a library that
-    reached a version by the steps before it has to hold the same shape, or it and a new library
-    part ways for good. Rows are neither read nor compared: this library has data.
-    Opt-in: runs only when `PYTEST_SIFT_LIBRARY` names a library folder or database file to read.
-    """
     named = os.environ.get(LIBRARY_TO_READ, "")
     if not named:
         pytest.skip(f"{LIBRARY_TO_READ} names no library, so no library is opened")
@@ -321,7 +257,6 @@ def _described(*statements: str) -> dict[str, Any]:
 
 
 def test_column_order_quoting_and_comments_do_not_count() -> None:
-    """The same table, made one way and brought to the same shape another: no difference."""
     made = _described(
         "CREATE TABLE t (id TEXT PRIMARY KEY, name TEXT NOT NULL, added INTEGER,"
         " CHECK (added >= 0))"
@@ -339,8 +274,6 @@ def test_column_order_quoting_and_comments_do_not_count() -> None:
 
 
 def test_the_pin_notices_a_renamed_column_and_a_changed_constraint() -> None:
-    """The edits a CREATE can take that an existing library never sees, planted: a column renamed,
-    and a constraint added to a column or to the table."""
     pinned = _described("CREATE TABLE face_scans (id TEXT PRIMARY KEY, recognizer TEXT)")
     renamed = _described("CREATE TABLE face_scans (id TEXT PRIMARY KEY, recogniser TEXT)")
     checked = _described(
@@ -354,7 +287,6 @@ def test_the_pin_notices_a_renamed_column_and_a_changed_constraint() -> None:
     assert [line.split(" changed")[0] for line in differences(pinned, checked)] == [
         "/tables/face_scans/columns/recognizer"
     ]
-    # A constraint of the table's own, written after its columns rather than on one of them.
     held_once = _described(
         "CREATE TABLE face_scans (id TEXT PRIMARY KEY, recognizer TEXT, UNIQUE (recognizer))"
     )
@@ -364,7 +296,6 @@ def test_the_pin_notices_a_renamed_column_and_a_changed_constraint() -> None:
 
 
 def test_a_trigger_is_pinned_by_its_table_and_not_its_body() -> None:
-    """A trigger the boot rewrites may change its body freely; one that appears or moves may not."""
     table = "CREATE TABLE t (id TEXT PRIMARY KEY, n INTEGER)"
     one = _described(table, "CREATE TRIGGER t_in AFTER INSERT ON t BEGIN SELECT 1; END")
     other_body = _described(table, "CREATE TRIGGER t_in AFTER INSERT ON t BEGIN SELECT 2; END")

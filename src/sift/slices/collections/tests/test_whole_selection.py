@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put into a Collection and taken out again: one task each way, and one
-line in History however many pages it took."""
 
 from __future__ import annotations
 
@@ -100,7 +98,6 @@ def test_a_guest_fills_only_their_own_with_only_what_they_may_see(
     edit_items(client, admins, [library.first])
     guest = sign_in(client, "guest")
     share(client, library.first, guest)
-    # Shown to them, which is not theirs to change.
     grant_on_collection(client, admins, guest)
     made = make_collection(client, "mine")
     selected = select_everything(client)

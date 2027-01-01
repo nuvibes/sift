@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * A card's figures side by side, each its number over its label: what a band's tile counts
-	 * beside its lead figure. A figure of nothing is left out, as everywhere on Insights.
-	 */
 	import type { components } from '$lib/api/schema';
 	import { saidOf, worthACard } from '$lib/components/insights/figures';
 
@@ -29,8 +25,6 @@
 {/if}
 
 <style>
-	/* Side by side while every number fits whole; a figure that would be cut takes a row of its
-	   own instead ("about 357,000" beside two more in a tile's half). */
 	.tally {
 		display: flex;
 		flex-wrap: wrap;
@@ -38,7 +32,6 @@
 		margin: 0;
 	}
 
-	/* Packed to the top, so numbers stay level beside a label that took a second line. */
 	.one {
 		display: flex;
 		flex: 1 1 0;
@@ -50,7 +43,6 @@
 		border-inline-start: 2px solid var(--sift-accent-tint-2);
 	}
 
-	/* A label takes three lines before it is cut: three figures share a tile's half. */
 	dt {
 		display: -webkit-box;
 		overflow: hidden;

@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What somebody can find on the Users pane, declared beside the pane that draws it. */
 import type { Searchable } from './search';
 
-/** The list of guests, by the words on its heading and in a search result alike. */
 export const GUESTS = {
 	name: 'Guests',
 	help: 'Add guests, and choose what they can see and do.'
 };
 
-/** The one-press guest, by the words on its row and in a search result alike. */
 export const RANDOM_GUEST = {
 	name: 'Create a random guest',
 	help: 'Create a guest with a random username and password. Sift only shows the password once.'
 };
 
-/** The groups of guests, by the words on the pane and in a search result alike. */
 export const GROUPS = {
 	name: 'Groups of guests',
 	help: 'Share files, folders, People or Tags with several guests at the same time.',
@@ -32,7 +28,6 @@ export const GROUPS = {
 			: things === 1
 				? '1 thing shared or restricted'
 				: `${things} things shared or restricted`,
-	/** After the one thing a group was given, by name. */
 	shared: 'Shared',
 	restricted: 'Restricted',
 	things: 'Shared or restricted',
@@ -44,7 +39,6 @@ export const GROUPS = {
 	empty: 'No guests are in this group yet.',
 	add: 'Add a guest',
 	addOne: 'Add',
-	/** The same act from a guest's own row, where the groups are what is chosen. */
 	addTo: 'Add to group',
 	takeOut: 'Remove',
 	noGuests: 'No guests yet.',
@@ -57,7 +51,6 @@ export const GROUPS = {
 	removed: (name: string): string => `Deleted the group ${name}`
 } as const;
 
-/** What every guest may do, by the words on its heading and in a search result alike. */
 export const GUEST_RULES = {
 	heading: 'What guests can do',
 	help: 'Choose what guests can do with their account and the files you share.',
@@ -69,7 +62,6 @@ export const GUEST_RULES = {
 	}
 } as const;
 
-/** A User's sub-page of what they can see, by the words on its press and in a search result. */
 export const GRANTS_PAGE = {
 	verb: 'Show what this guest can see',
 	title: (username: string) => `What ${username} can see`,
@@ -90,7 +82,6 @@ export const SEARCHABLE: Searchable[] = [
 		...GUESTS,
 		key: 'users.guests',
 		section: 'users',
-		// Nobody looking for this types "guest" first. They type the thing they are trying to do.
 		keywords: 'add user invite share people who can sign in new user permissions'
 	},
 	{
@@ -106,7 +97,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: GROUPS.help,
 		keywords: 'group groups guests share with several many everyone team family friends members'
 	},
-	/* The names a group's row draws, found at the groups. */
 	{ name: GROUPS.field, key: 'users.groups', section: 'users', keywords: 'group name rename' },
 	{
 		name: GROUPS.things,
@@ -143,7 +133,6 @@ export const SEARCHABLE: Searchable[] = [
 		keywords:
 			'access granted shared restricted permissions what can guest see files folders people tags'
 	},
-	/* The two headings of a guest's page, found at the menu on their row that opens it. */
 	{
 		name: GRANTS_PAGE.shared,
 		key: 'users.grants',
@@ -156,7 +145,6 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'users',
 		keywords: 'restricted restrict guest blocked denied cannot see'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: 'Your account',
 		section: 'users',

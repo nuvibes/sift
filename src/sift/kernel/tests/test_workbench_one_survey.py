@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One survey of a queue at a time, and never a survey that began before a change a read must see."""
 
 from __future__ import annotations
 
@@ -19,8 +18,6 @@ __all__ = ["admin", "bus"]
 
 
 class Counted(Gated):
-    """A gated queue counting how many of its surveys run at the same time."""
-
     def __init__(self, name: str, **kwargs: object) -> None:
         super().__init__(name, **kwargs)
         self.inflight = 0
@@ -36,8 +33,6 @@ class Counted(Gated):
 
 
 class ReadsFirst(Narrow):
-    """An unmarked queue that reads its pile as a survey begins and answers once let go."""
-
     def __init__(self, name: str, **kwargs: object) -> None:
         super().__init__(name, None, **kwargs)
         self.gate = asyncio.Event()
@@ -100,8 +95,6 @@ async def test_a_marked_read_at_the_running_mark_shares_its_survey(
 async def test_an_unmarked_read_sees_a_change_made_during_the_running_survey(
     admin: Viewer, bus: ChangeBus, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The running survey read the pile before the change; a read after the change waits for a
-    survey begun after it, and every read arriving meanwhile shares that one."""
     _ = bus
     bench = Workbench()
     quarantine = ReadsFirst("quarantine", count=1)

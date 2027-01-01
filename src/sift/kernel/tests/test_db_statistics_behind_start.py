@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A start leaves its statistics refresh to run behind it: the planner keeps the counts the last run
-wrote until it has run, and only what a schema step left uncounted is counted in the start."""
 
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_registry")
 
 
 def _asked(database: Database, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, bool]]:
-    """Every refresh asked of `database`, and none run."""
     asked: list[tuple[str, bool]] = []
 
     async def counted(*, reason: str, every_table: bool = False, force: bool = False) -> bool:
@@ -146,7 +143,6 @@ async def test_a_count_after_a_step_that_fails_leaves_the_start_standing(
 async def test_a_step_under_a_running_sift_refreshes_before_it_returns(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A restore of an older library: no start follows it to run the owed refresh."""
     path = tmp_path / "s.sqlite3"
     await _library_a_step_behind(path)
     _only(1, _first)
@@ -197,7 +193,6 @@ async def test_a_start_with_no_step_does_not_wait_for_its_refresh(
         await database.close()
 
 
-#: Two texts of one plan, so the second is prepared afresh rather than taken from the cache.
 _PLANS = {
     7: "EXPLAIN QUERY PLAN SELECT * FROM t WHERE x = 1 AND y = 7",
     8: "EXPLAIN QUERY PLAN SELECT * FROM t WHERE x = 1 AND y = 8",
@@ -205,8 +200,6 @@ _PLANS = {
 
 
 async def _planned(reader: Connection, y: int) -> str:
-    """The reader's plan, after a real read: a plan alone is made without looking at the file, so
-    only a read finds the schema moved."""
     await reader.execute_fetchall("SELECT count(*) FROM t")
     rows = await reader.execute_fetchall(_PLANS[y])
     return " ".join(str(row[-1]) for row in rows)
@@ -219,7 +212,6 @@ async def test_a_connection_that_read_before_the_refresh_plans_by_the_new_counts
         await connection.execute("CREATE TABLE t (x INTEGER, y INTEGER)")
         await connection.execute("CREATE INDEX ix_t_x ON t (x)")
         await connection.execute("CREATE INDEX ix_t_y ON t (y)")
-        # x tells rows apart, y does not: the counts send a seek through ix_t_x.
         await connection.executemany("INSERT INTO t VALUES (?, 1)", [(n,) for n in range(2000)])
 
     db_module._REGISTRY.clear()
@@ -231,7 +223,6 @@ async def test_a_connection_that_read_before_the_refresh_plans_by_the_new_counts
         await database.initialize_schema()
         async with database.read() as reader:
             assert "ix_t_x" in await _planned(reader, 7)
-        # Three times the rows, and now y tells them apart: stale by the boot's rule.
         async with database.write() as writer:
             await writer.executemany(
                 "INSERT INTO t VALUES (1, ?)", [(n,) for n in range(10_000, 14_000)]

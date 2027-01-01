@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the endpoints here send back."""
 
 from __future__ import annotations
 
@@ -20,10 +19,8 @@ class WatermarkStatus(Wire):
     device: str
     read_files: int = 0
     marks_found: int = 0
-    #: False while the library's kept counts are being built: `waiting_files` reads nought.
     counted: bool = True
     waiting_files: int = 0
-    #: Files not read yet, which `waiting_files` cannot see.
     unread_files: int = 0
     running_jobs: int = 0
     problem: str | None = None

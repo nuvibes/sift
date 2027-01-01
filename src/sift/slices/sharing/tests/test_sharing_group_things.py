@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a group was given, by name, and which of its guests would lose which: each thing named as a
-way to it, a page at a time, and never one the admin asking has in a locked Hidden."""
 
 from __future__ import annotations
 
@@ -46,7 +44,6 @@ def test_a_group_lists_each_thing_it_was_given_as_a_way_to_it(
     }
     assert {one["name"] for one in found["items"]} >= {"second.mp4"}
     assert all(one["name"] for one in found["items"])
-    # A page at a time, the total with each.
     second = _things(client, group, limit=1, offset=1)
     assert (second["total"], second["items"]) == (3, found["items"][1:2])
 
@@ -70,7 +67,6 @@ def test_the_one_thing_a_group_was_given_is_named_on_the_list(
 def test_a_group_given_the_whole_library_lists_it_with_nothing_to_open(
     client: TestClient, library: Library
 ) -> None:
-    """The whole library has no id, name or folder, on its own row and beside a thing that has."""
     inside, _, _ = _guests(client)
     group = _group(client, "Zebrafinch", inside)
     _give(client, group, "global", None)
@@ -97,7 +93,6 @@ def test_each_guest_and_what_they_would_lose_is_a_row_of_its_own(
 
     found = _things(client, group, "losing")
 
-    # The tag was shared with one of them directly, so only the other loses it.
     assert [(one["guest"], one["kind"]) for one in found["items"]] == [
         ("also", "person"),
         ("inside", "person"),

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The switches, declared once at import; install-wide, and nothing runs until the first is on."""
 
 from __future__ import annotations
 
@@ -20,15 +19,12 @@ from sift.slices.semantic.weights import NAMESPACE, STANDARD, working_set
 
 ENABLED_KEY = "semantic.enabled"
 
-#: Retired into the task's When; without the check every import would queue a no-op job.
 DESCRIBE_ON_IMPORT_KEY = "semantic.describe_on_import"
-#: Removed: there is one set of models now, and a library's descriptions say which set it is on.
 MODEL_KEY = "semantic.model"
 DEVICE_KEY = "semantic.device"
 
 
 def describes_together(*, workers: int, faces_together: int, faces_running: bool) -> int:
-    """How many files may be described together: what recognition's share leaves, at least one."""
     if not faces_running:
         return max(1, workers)
     return max(1, workers - faces_together)
@@ -45,7 +41,6 @@ def register() -> None:
             "Find files using natural language descriptions, such as a beach at sunset, and"
             " find similar files."
         ),
-        # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
             "Smart Search uses an AI model that runs on the computer running Sift, and Sift"
             " doesn't include the model. Click Download the models to download SigLIP 2"
@@ -54,7 +49,6 @@ def register() -> None:
             " If the task runs as files are imported,"
             " turning this on also processes the files already in your library."
         ),
-        # Off until somebody says yes on the Smart Search pane; there is no first-run question.
     )
     remove_setting(
         MODEL_KEY,
@@ -74,7 +68,6 @@ def register() -> None:
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         choice_notes=DEVICE_NOTES,
-        # Refused here, not hours later in the job: a validator would rewrite the stored value.
         refuse=device_refusal(FEATURE),
         help=DEVICE_HELP,
         disclosure=DEVICE_DISCLOSURE,

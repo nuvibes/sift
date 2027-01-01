@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * A file's record, edited where it is read: the same grid in both modes, every cell reserving a
-	 * control's height, so nothing moves on Edit. Both layouts draw `FieldEditor`.
-	 */
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { Button, EditMarks, Problem } from '$lib/components/common';
@@ -25,33 +21,15 @@
 		subject: RecordSubject;
 		values: Record<string, unknown>;
 		editing?: boolean;
-		/** Anything that throws leaves the boxes up with what was typed. */
 		onsave?: (draft: Record<string, unknown>) => Promise<void>;
 		oncancel?: () => void;
 		label: string;
-		/** So Save and Cancel can be drawn outside it (`<button form>`), where Edit was. */
 		formId?: string;
-		/**
-		 * Draw only filled fields while READ: a file's thirty-odd machine facts would be mostly
-		 * dashes. Every field shows in edit mode, so Edit grows the record; the caller lifts its
-		 * cap too.
-		 */
 		onlyFilled?: boolean;
-		/** Which half to draw, by the registry's `group`; absent draws both. */
 		group?: FieldGroup;
-		/**
-		 * An empty field draws "Add", opening the form on that row; the opposite answer to
-		 * `onlyFilled`.
-		 */
 		onadd?: (key: string) => void;
-		/** Read once per opening. */
 		focusField?: string | null;
-		/** A still's measured half carries facts false of a photograph (`appliesToKind`). */
 		mediaType?: string | null;
-		/**
-		 * A line under one field's value while read, like where a song name came from
-		 * (`MusicSource`).
-		 */
 		under?: Snippet<[FieldDescription]>;
 	}
 
@@ -73,8 +51,6 @@
 
 	const uid = $props.id();
 
-	/* `filledIn` is the registry module's, so a tab's count and its pane agree. */
-
 	const all = $derived(
 		fields
 			.drawn(subject)
@@ -83,7 +59,6 @@
 			.filter((one) => !onlyFilled || editing || filledIn(values[one.key]))
 	);
 
-	/* On a phone an empty fact is a press under the filled ones, said as what it adds. */
 	const adds = $derived(
 		phoneWidth.yes && onadd && !editing
 			? all.filter((one) => one.editable && !filledIn(values[one.key]))
@@ -91,7 +66,6 @@
 	);
 	const facts = $derived(all.filter((one) => !adds.includes(one)));
 
-	/* The fields whose name alone does not read after "Add". */
 	const SAID: Record<string, string> = {
 		title: 'a title',
 		site_code: 'a Site code',
@@ -101,11 +75,9 @@
 	};
 	const addSaid = (one: FieldDescription) => `Add ${SAID[one.key] ?? withinSentence(one.label)}`;
 
-	/* Short facts first, the wide ones last across the width: a paragraph's box is four lines. */
 	const WIDE = ['paragraph', 'names', 'links', 'tags', 'accounts', 'sources'];
 	const shown = $derived(facts.filter((one) => !WIDE.includes(one.kind)));
 
-	/* The wide half with the paragraph LAST, the one thing with no bound on its height. */
 	const wide = $derived(
 		facts
 			.filter((one) => WIDE.includes(one.kind))
@@ -115,7 +87,6 @@
 	let busy = $state(false);
 	let problem = $state<string | undefined>();
 
-	/* Seeded when editing STARTS and never again, so a re-fetch cannot throw away typing. */
 	let draft = $state<Record<string, unknown>>({});
 	let open = false;
 	$effect(() => {
@@ -128,7 +99,6 @@
 		}
 	});
 
-	/* The pressed row's box, focused once per opening, keyed on `editing`. */
 	let focused = false;
 	$effect(() => {
 		if (!editing) {
@@ -140,11 +110,9 @@
 		const key = untrack(() => focusField);
 		if (!key) return;
 		const box = document.getElementById(`${uid}-${key}-box`);
-		// A machine fact has no box.
 		if (box instanceof HTMLElement) box.focus();
 	});
 
-	/* Blank list entries dropped, the rest trimmed. */
 	function cleaned(held: Record<string, unknown>): Record<string, unknown> {
 		const out: Record<string, unknown> = { ...held };
 		for (const one of all) {
@@ -156,7 +124,6 @@
 		return out;
 	}
 
-	/* ONE FIELD alone, from "Add": its tick saves that field only, never the rest as loaded. */
 	let alone = $state<string | null>(null);
 	let aloneValue = $state<unknown>(null);
 
@@ -193,7 +160,6 @@
 		}
 	}
 
-	/* Enter keeps and Escape leaves; not Enter in a paragraph or a list. */
 	function aloneKeys(event: KeyboardEvent, one: FieldDescription) {
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -213,8 +179,6 @@
 		try {
 			await onsave(cleaned($state.snapshot(draft)));
 		} catch (failure) {
-			// One sentence; a route's refusal (a rename on disk) arrives as itself. See
-			// `saveProblem`.
 			problem = saveProblem(failure);
 		} finally {
 			busy = false;
@@ -222,7 +186,6 @@
 	}
 </script>
 
-<!-- One cell's contents, for both halves of the grid. -->
 {#snippet cell(one: FieldDescription)}
 	{#if editing && one.editable}
 		<FieldEditor
@@ -251,12 +214,8 @@
 			</EditMarks>
 		</div>
 	{:else if onadd && one.editable && !filledIn(values[one.key])}
-		<!--
-		"Add" where the value would be, in the `link` tone, announced with the field's name.
-		-->
 		<Button tone="link" aria-label="Add {one.label}" onclick={() => add(one.key)}>Add</Button>
 	{:else}
-		<!-- Not editable on the server: drawn as it reads in both modes. -->
 		<RecordValue
 			kind={one.kind}
 			value={editing ? draft[one.key] : values[one.key]}
@@ -276,7 +235,6 @@
 							{one.label}
 						</label>
 					</dt>
-					<!-- One `dd` in both modes, or the cell would move. -->
 					<dd>
 						{@render cell(one)}{#if under && !editing}{@render under(one)}{/if}
 					</dd>
@@ -319,13 +277,11 @@
 			</ul>
 		{/if}
 
-		<!-- Only the message: Save and Cancel are the page's, through `form=`. -->
 		{#if editing || alone !== null}<Problem message={problem} />{/if}
 	</form>
 {/if}
 
 <style>
-	/* `auto-fill`, and identical to the read-only record's, so the grid never changes on Edit. */
 	.record {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -348,7 +304,6 @@
 		color: inherit;
 	}
 
-	/* A control's height reserved in BOTH modes, centred, so nothing moves on Edit. */
 	dd {
 		margin: 0;
 		min-inline-size: 0;
@@ -357,14 +312,10 @@
 		align-content: center;
 	}
 
-	/* The "Add" link starts under its label rather than stretched and centred. */
 	dd > :global(.link) {
 		justify-self: start;
 	}
 
-	/*
-	 * An offset, not a negative margin, which would shrink the tooltip wrapper and break the words.
-	 */
 	dd :global(.copyable) {
 		justify-self: start;
 		position: relative;
@@ -375,7 +326,6 @@
 		min-inline-size: 0;
 	}
 
-	/* A phone's presses for the empty facts, a row each, their words where the facts' are. */
 	.adds {
 		margin: var(--space-3) 0 0;
 		padding: 0;
@@ -392,7 +342,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The same grid as the facts above. */
 	.wide {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -401,13 +350,11 @@
 		align-items: end;
 	}
 
-	/* No reserved height: nothing is under them but the Save row. */
 	.wide dd {
 		min-block-size: 0;
 		display: block;
 	}
 
-	/* Fill the cell; a textarea otherwise sizes itself from `cols`. */
 	.wide dd :global(textarea),
 	.wide dd :global(input) {
 		inline-size: 100%;

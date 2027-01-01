@@ -37,7 +37,6 @@ afterEach(async () => {
 	pane = undefined;
 });
 
-/** The settings of a pane being drawn, which is where every pane builds its own. */
 function settings(): SettingsPanel {
 	let made: SettingsPanel | undefined;
 	pane = mount(Fold, {

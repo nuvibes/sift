@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which presses each guest is told of by their files: kept what the record asked whole gives after
-every write that moves an act, a file or a row of theirs; App History's page read from it is the page
-the vault gives, at a cost that does not grow with the record; and a file taken from a guest takes its
-lines away in the same moment, whatever is still owed."""
 
 from __future__ import annotations
 
@@ -61,7 +57,6 @@ def _file(n: int) -> str:
 
 @pytest.fixture
 async def record(temp_db: Database, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """An admin, a guest with a row of every file and another with none."""
     for module in (visibility_refill, history_held_presses, history_seen_presses):
         monkeypatch.setattr(module, "RUN_PAGES", False)
     await temp_db.initialize_schema()
@@ -137,7 +132,6 @@ async def _hide(db: Database, *files: int, hidden: int = 1) -> None:
 
 
 async def _asked_whole(db: Database, viewer: Viewer, **narrowed: object) -> tuple[list[Press], int]:
-    """The page with the vault asked of every press."""
 
     async def nothing(*_: object) -> None:
         return None
@@ -148,7 +142,6 @@ async def _asked_whole(db: Database, viewer: Viewer, **narrowed: object) -> tupl
 
 
 async def _same(db: Database, few: int = history_guest_pages.FEW) -> int:
-    """Every page, for each guest, is the one the vault gives; how many lines the first guest has."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(history_guest_pages, "FEW", few)
         for viewer in (GUEST, OPENED, OTHER):
@@ -159,7 +152,6 @@ async def _same(db: Database, few: int = history_guest_pages.FEW) -> int:
 
 
 async def _right(db: Database) -> int:
-    """What is kept is the record asked whole, and answers; and every page is the vault's."""
     assert await seen_differences(db) == []
     with pytest.MonkeyPatch.context() as patch:
 
@@ -180,12 +172,10 @@ async def test_every_write_leaves_what_is_kept_what_the_record_gives(record: Dat
     assert await _right(record) == 12
     await _take(record, 3, 103, 7)
     assert await _right(record) == 10
-    # One of the two files an act names is theirs again: the other holds it still.
     await _give(record, 103)
     assert await _right(record) == 10
     await _give(record, 3)
     assert await _right(record) == 11
-    # An act between two presses joins them, and its going parts them.
     for n, at in ((40, 90_000), (41, 90_100), (42, 90_050)):
         await _act(record, n, AT + at, (n,), verb="filed")
         await _take(record, 40)
@@ -193,7 +183,6 @@ async def test_every_write_leaves_what_is_kept_what_the_record_gives(record: Dat
         await _give(record, 40)
     await record.execute("DELETE FROM workbench_decisions WHERE id = ?", (_id(42),))
     await _right(record)
-    # An act that names no file is every guest's, and one that comes to name one is not.
     await _act(record, 50, AT + 100_000, ())
     assert await _right(record) == 14
     assert (await presses_recent(record, OTHER))[1] == 1
@@ -230,7 +219,6 @@ async def test_a_press_on_many_files_is_told_by_any_one_of_them(record: Database
     assert await _right(record) == 0
     await _give(record, 3)
     assert await _right(record) == 1
-    # With Hidden open a file in it tells the press, and shut it does not.
     await _hide(record, 3)
     assert await _right(record) == 0
     assert (await presses_recent(record, OPENED))[1] == 1
@@ -289,7 +277,6 @@ async def test_a_file_taken_from_a_guest_takes_its_lines_before_anything_is_sett
 async def test_a_long_press_is_looked_through_a_page_at_a_time(
     record: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its newest acts taken away, the act that keeps it is sought from where the last page ended."""
     monkeypatch.setattr(history_seen_presses, "ACTS_A_PRESS", 4)
     monkeypatch.setattr(history_seen_presses, "PRESSES_NOW", 2)
     async with record.write() as connection:

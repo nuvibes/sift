@@ -1,7 +1,3 @@
-/*
- * A re-read nobody asked for (a change announcement) arriving while a page somebody turned to is
- * still loading must not replace that page with the one they left.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

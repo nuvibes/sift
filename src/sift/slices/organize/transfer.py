@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Moving a file to another disk, where a rename cannot: copied beside its new place under a
-staging name, read back and compared, given its name without overwriting, its location repointed,
-and only then removed from where it was.
-
-An archive moves the same way, as one file, and every picture indexed from it is repointed in the
-same write as the others, so no reader sees some of them moved and some not.
-
-Every step is written down first (`kernel.content.transfers`), so a stop at any moment leaves at
-least one whole copy, and `recover` finishes the move or takes it back. Only the staging copy and,
-once the location names the new place, the first copy are ever removed: never the file at the
-target."""
 
 from __future__ import annotations
 
@@ -48,53 +37,40 @@ from sift.kernel.storage_waits import (
 
 log = get_logger(__name__)
 
-#: What a scratch file in a library folder ends with: no media extension, so the walk skips it.
 WORKING_SUFFIX = ".sift"
 
-#: A scratch name, and the one earlier versions gave: the file's own name with 38 characters more,
-#: which a stop may have left behind.
 _WORKING = re.compile(r"\.[0-9A-Z]{8}\.sift|\..+\.sift-part", re.DOTALL)
 
-#: How much of a file is read or written at a time.
 CHUNK = 4 * 1024 * 1024
 
-#: How often a move left waiting for a disk is tried again, in seconds.
 SETTLE_EVERY = 300.0
 
 
-#: What a moved archive takes with it that is not a location: what a scan remembers about it, told
-#: as (from library folder, from path, to library folder, to path). Asked again after a stop, so it
-#: does nothing the second time.
 Carried = Callable[[str, str, str, str], Awaitable[None]]
 
 
 async def nothing_carried(*where: str) -> None:
-    """Nothing a scan remembers is carried: a move made without the scanner."""
     del where
 
 
 def working_name(token: str) -> str:
-    """The scratch name a file is built or copied under, before it is given its real one: 14
-    characters whatever the file is called, so a path that fits is not made too long by it. The end
-    of an id is its random part, so two operations never share one."""
     return f".{token[-8:]}{WORKING_SUFFIX}"
 
 
 def is_working(name: str) -> bool:
-    """Whether this is a scratch name, of this version or an earlier one."""
     return _WORKING.fullmatch(name) is not None
 
 
 class TransferRefused(LibraryWriteRefused):
-    """A move between disks did not happen, and the file is still where it was."""
+    pass
 
 
 class _ScratchTaken(Exception):
-    """Something else has the scratch name: left alone, as it is not this move's to remove."""
+    pass
 
 
 class _Changed(Exception):
-    """The file changed while it was being copied."""
+    pass
 
 
 NOT_THE_SAME = "The new copy was damaged, so Sift didn't move the file. Try again."
@@ -107,36 +83,29 @@ NO_ROOM = "The destination folder doesn't have enough free space, so Sift didn't
 
 
 def name_taken(name: str) -> str:
-    """Why a move stopped at a name something there already has."""
     return (
         f'A file or folder named "{name}" already exists in the destination folder, so'
         " Sift didn't move the file."
     )
 
 
-#: `name_taken` for a run that counts the files it left.
 SAME_NAME = (
     "A file or folder with the same name already exists in the destination folder, so"
     " Sift didn't move the file."
 )
 
 
-#: A file that is not where Sift last saw it, for one and for several.
 GONE = "Sift couldn't find the file. If you moved it, scan its new location."
 GONE_MANY = "Sift couldn't find the files. If you moved them, scan their new location."
 
 
-#: What to do about a path too long for Windows, after either way of saying it.
 _SHORTER = (
     "Shorten the name of one of its folders, or choose a folder closer to the top of the drive."
 )
-#: `check_length`'s refusal for a run that counts the files it left.
 TOO_LONG = f"Their full paths in the destination folder are too long for Windows. {_SHORTER}"
 
 
 def check_length(destination: Path) -> None:
-    """Refuse a move to a path Windows could not open: the file would arrive, and Sift and every
-    other program would then read it as missing."""
     if too_long(destination):
         name = destination.name
         raise TransferRefused(
@@ -148,10 +117,6 @@ def check_length(destination: Path) -> None:
 
 
 class Stayed:
-    """The files a move left where they were, counted by why: each reason with no file's name in
-    it, the sentence of the first file that stayed for it, and that file's name if it is to be
-    said."""
-
     def __init__(self) -> None:
         self._why: dict[str, tuple[int, str, str | None]] = {}
 
@@ -162,7 +127,6 @@ class Stayed:
         self._why[counted] = (so_far + files, first, named)
 
     def refused(self, refusal: LibraryWriteRefused) -> None:
-        """One file that stayed, for the reason it was refused with."""
         self.add(refusal.counted, str(refusal), names=refusal.names)
 
     def add_all(self, other: Stayed) -> None:
@@ -174,12 +138,10 @@ class Stayed:
         return sum(files for files, _said, _named in self._why.values())
 
     def words(self) -> str | None:
-        """How many stayed and why, the most common reason first; None where none did."""
         there = {counted: why for counted, why in self._why.items() if counted != GONE_MANY}
         gone = self._why.get(GONE_MANY, (0, "", None))[0]
         said = [self._words(there)] if there else []
         if gone:
-            # Not one that stayed: it is somewhere else, or deleted.
             said.append(GONE if gone == 1 else GONE_MANY.replace("the files", f"{gone:,} files", 1))
         return " ".join(said) or None
 
@@ -198,7 +160,6 @@ class Stayed:
 
 
 def _reason(counted: str, files: int, said: str, named: str | None) -> str:
-    """Why these files stayed: one in its own sentence, several in one that counts them."""
     if files == 1:
         return said
     return counted if named is None else f'{counted} One of them is "{named}".'
@@ -208,7 +169,6 @@ def _stayed(files: int) -> str:
     return "1 file wasn't moved" if files == 1 else f"{files:,} files weren't moved"
 
 
-#: What the copy on this thread asks: the disk it reads, and the disk it writes. Set by `_asking`.
 _SIDES: ContextVar[tuple[Waited, Waited] | None] = ContextVar("copy_sides", default=None)
 
 
@@ -217,7 +177,6 @@ def _sides() -> tuple[Waited, Waited]:
 
 
 def _asking[T](work: Callable[[], T], source: Waited, target: Waited) -> T:
-    """`work` with what it asks of its two disks heard. Blocking, on a thread of its own."""
     _SIDES.set((source, target))
     return work()
 
@@ -227,13 +186,11 @@ async def _between[T](source: Path, target: Path, work: Callable[[], T]) -> T:
 
 
 def copy_checked(source: Path, staging: Path) -> tuple[int, str]:
-    """Copy `source` to a new file at `staging`, flushed to the disk, with its modified time; the
-    size and digest of the bytes read. Refuses a file that changed while it was read. Blocking."""
     here, there = _sides()
     hasher = blake3()
     with here:
         before = os.stat(system_path(source))
-        reading = open(system_path(source), "rb")  # noqa: SIM115 (closed by the `with` below)
+        reading = open(system_path(source), "rb")  # noqa: SIM115
     with reading:
         with there:
             try:
@@ -249,34 +206,27 @@ def copy_checked(source: Path, staging: Path) -> tuple[int, str]:
         size != after.st_size
     ):
         raise _Changed(source.name)
-    # The same modified time, so a scan of the new place finds the file it already knows.
     with there:
         os.utime(system_path(staging), ns=(after.st_atime_ns, after.st_mtime_ns))
     return size, hasher.hexdigest()
 
 
 def digest_of(path: Path, side: Waited | None = None) -> tuple[int, str]:
-    """The size and digest of the whole file as it is on the disk now. Blocking."""
     return digest(path, side or Waited(), chunk=CHUNK)
 
 
 def read_back(path: Path) -> tuple[int, str]:
-    """The size and digest of the copy as the disk it is on holds it, read past this machine's
-    cache, so the check is of the disk and not of what was just written. Blocking."""
     size, digested, past_the_cache = digest_past_cache(path, _sides()[1])
     if not past_the_cache:
         log.info("organize.read_back_cached", path_name=path.name)
     return size, digested
 
 
-#: Whether a copy is read back whole: off only inside `checking(whole=False)`, for a rule that
-#: says so. Every other move, a Move pressed and Change location among them, reads it all.
 _WHOLE: ContextVar[bool] = ContextVar("whole_check", default=True)
 
 
 @contextlib.contextmanager
 def checking(*, whole: bool) -> Iterator[None]:
-    """The moves made inside, each copy checked whole or by its size and both ends."""
     token = _WHOLE.set(whole)
     try:
         yield
@@ -285,9 +235,6 @@ def checking(*, whole: bool) -> Iterator[None]:
 
 
 def copy_is_right(staging: Path, source: Path, size: int, digest: str, *, whole: bool) -> bool:
-    """Whether the copy is the file. Whole: read back past the cache and compared by digest.
-    Otherwise its size, and its first and last `uncached.STRETCH` bytes read back past the cache
-    and compared with the file's: damage in the middle of a large file is not seen. Blocking."""
     if whole:
         return read_back(staging) == (size, digest)
     here, there = _sides()
@@ -303,24 +250,19 @@ def copy_is_right(staging: Path, source: Path, size: int, digest: str, *, whole:
 
 
 def place(staging: Path, destination: Path) -> None:
-    """Give the checked copy its real name, refusing with `FileExistsError` where the name is
-    taken. Windows' rename never replaces; elsewhere a hard link is the call that refuses."""
+    # quirk: A rename refuses a taken name on Windows, but replaces the file on other systems
     if os.name == "nt":
         os.rename(system_path(staging), system_path(destination))
         return
-    os.link(
-        system_path(staging), system_path(destination)
-    )  # pragma: no cover - not reached on Windows
+    os.link(system_path(staging), system_path(destination))  # pragma: no cover
     os.unlink(system_path(staging))  # pragma: no cover
 
 
 def room_for(directory: Path, size: int) -> bool:
-    """Whether the disk holding `directory` has space for `size` more bytes. Blocking."""
     return shutil.disk_usage(system_path(directory)).free > size
 
 
 def _only_the_file_is_gone(path: Path) -> bool:
-    """Whether the file is not there though its folder is. Blocking."""
     return os.path.isdir(system_path(path.parent)) and not os.path.lexists(system_path(path))
 
 
@@ -337,8 +279,6 @@ def _size_of(path: Path) -> int | None:
 
 
 class Transferer:
-    """The organizer's move between two disks, and the settling of one a stop interrupted."""
-
     def __init__(
         self,
         database: Database,
@@ -353,7 +293,6 @@ class Transferer:
         self._library = library
         self._now = now
         self._carried = carried
-        #: The moves this process is making now, which settling leaves alone.
         self._active: set[str] = set()
 
     async def move(
@@ -366,7 +305,6 @@ class Transferer:
         to_rel_path: str,
         to_folder_id: str | None,
     ) -> Location:
-        """Move one file to `destination` on another disk, and repoint its location there."""
         token = new_id()
         transfer = Transfer(
             id=token,
@@ -392,8 +330,6 @@ class Transferer:
         to_rel_path: str,
         to_folder_id: str | None,
     ) -> int:
-        """Move an archive to `destination` on another disk, every picture indexed from it
-        repointed together; how many were."""
         first = members[0]
         token = new_id()
         transfer = Transfer(
@@ -414,7 +350,6 @@ class Transferer:
     async def _carry_out(
         self, transfer: Transfer, source: Path, destination: Path
     ) -> Location | int:
-        """Every step of one move, its row written before anything is copied."""
         size = await lanes.ask(source, partial(_size_of, source))
         if size is not None and not await lanes.ask(
             destination, partial(room_for, destination.parent, size)
@@ -432,8 +367,6 @@ class Transferer:
         return moved
 
     async def _copy_and_place(self, transfer: Transfer, source: Path, destination: Path) -> None:
-        """Copy, read back, compare, and name; anything refused takes the move back. One whose
-        disk stopped answering is left to `recover`, which asks that disk again."""
         staging = destination.parent / transfer.staging
         try:
             size, digested = await _between(
@@ -469,13 +402,11 @@ class Transferer:
             ) from failure
 
     async def _take_back(self, transfer: Transfer, staging: Path) -> None:
-        """Remove the staging copy, never the target, and forget the move."""
         await lanes.ask(staging, partial(_unlink_quietly, staging))
         await self._store.finish(transfer.id)
         log.info("organize.transfer_taken_back", transfer_id=transfer.id)
 
     async def _repoint(self, transfer: Transfer) -> Location | int:
-        """The location names the new place, in the same write that records it."""
         if transfer.archive:
             return await self._repoint_archive(transfer)
         moved = await self._content.relocate(
@@ -486,15 +417,12 @@ class Transferer:
             then=TransferStore.repointed(transfer.id, now=self._now()),
         )
         if moved is None:
-            # Removed from the library meanwhile: the copy at the target is left for a scan.
             await self._store.finish(transfer.id)
             raise TransferRefused("That file isn't in your library anymore.")
         log.info("organize.transfer_repointed", transfer_id=transfer.id)
         return moved
 
     async def _repoint_archive(self, transfer: Transfer) -> int:
-        """Every picture of the archive names the new place, in the write that records it; then
-        what a scan remembers of the archive follows it."""
         moved = await self._content.relocate_archive(
             transfer.from_root_id,
             transfer.from_rel_path,
@@ -504,7 +432,6 @@ class Transferer:
             then=TransferStore.repointed(transfer.id, now=self._now()),
         )
         if not moved:
-            # Every picture removed from the library meanwhile: the copy at the target is a scan's.
             await self._store.finish(transfer.id)
             raise TransferRefused("The pictures in that .zip file aren't in your library anymore.")
         await self._carry_memory(transfer)
@@ -520,7 +447,6 @@ class Transferer:
         )
 
     async def _still_at_first(self, transfer: Transfer) -> bool:
-        """Whether the library still names the first copy, which is then never removed."""
         if transfer.archive:
             left = await self._content.archive_members(
                 transfer.from_root_id, transfer.from_rel_path
@@ -533,8 +459,6 @@ class Transferer:
         )
 
     async def _remove_first(self, transfer: Transfer) -> bool:
-        """Remove the first copy, only while the location names the target; whether the move is
-        finished. A copy that cannot go yet is tried again at the next start."""
         if await self._still_at_first(transfer):
             log.warning("organize.transfer_not_repointed", transfer_id=transfer.id)
             return False
@@ -554,8 +478,6 @@ class Transferer:
         return True
 
     async def _path(self, root_id: str, rel_path: str) -> Path | None:
-        """Where a path of a library folder is on the disk, or None while it cannot be said: a
-        drive that is not answering is never read as a file that is gone."""
         root = await self._library.get_root(root_id)
         if root is None:
             return None
@@ -564,12 +486,10 @@ class Transferer:
             return None
         try:
             return await lanes.ask(base / "any", partial(confine, base, base / rel_path))
-        except PathEscape:  # pragma: no cover - the rows hold paths checked when they were written
+        except PathEscape:  # pragma: no cover
             return None
 
     async def recover(self) -> int:
-        """Finish or take back every move a stop interrupted; how many are still open after. One
-        whose disk does not answer is left for the next start."""
         left = 0
         for transfer in await self._store.open():
             if transfer.id in self._active:
@@ -588,7 +508,6 @@ class Transferer:
         return left
 
     async def keep_settling(self, stop: asyncio.Event, *, every: float = SETTLE_EVERY) -> None:
-        """Settle interrupted moves at the start, and again while any waits for a disk to answer."""
         while not stop.is_set():
             try:
                 await self.recover()
@@ -598,7 +517,6 @@ class Transferer:
                 await asyncio.wait_for(stop.wait(), every)
 
     async def _settle(self, transfer: Transfer) -> bool:
-        """One interrupted move, from the step it reached."""
         if transfer.step is Step.REPOINTED:
             if transfer.archive:
                 await self._carry_memory(transfer)
@@ -607,7 +525,6 @@ class Transferer:
         if target is None:
             return False
         staging = target.parent / transfer.staging
-        # The rename may have happened before its step was written: the target says.
         if (
             transfer.step is Step.VERIFIED
             and not await lanes.ask(staging, partial(os.path.exists, system_path(staging)))
@@ -621,8 +538,6 @@ class Transferer:
         return True
 
     async def _finish_placed(self, transfer: Transfer, target: Path) -> bool:
-        """The copy has its name at the target: repoint and remove the first, or, if the target is
-        gone, forget the move, the first copy untouched."""
         if await lanes.ask(target, partial(_size_of, target)) != transfer.size_bytes:
             await self._store.finish(transfer.id)
             log.warning("organize.transfer_target_gone", transfer_id=transfer.id)
@@ -634,24 +549,17 @@ class Transferer:
 async def carry_the_loose(
     source_dir: Path, target_dir: Path, token: str, kept: set[str]
 ) -> tuple[int, Stayed]:
-    """`carry_loose`, given up when either disk stops answering."""
     work = partial(carry_loose, source_dir, target_dir, token, kept)
     return await _between(source_dir / "any", target_dir / "any", work)
 
 
 async def prune(directory: Path) -> bool:
-    """`prune_empty`, given up when the disk stops answering."""
     return await heard(directory, partial(prune_empty, directory))
 
 
 def carry_loose(
     source_dir: Path, target_dir: Path, token: str, kept: set[str]
 ) -> tuple[int, Stayed]:
-    """Move every file under `source_dir` the library has no row for (`kept` are paths inside it
-    that do, left alone) to the same place under `target_dir`: copied under a staging name, read
-    back and compared, named without overwriting, then removed. A file already at the target with
-    the same bytes is a stop's work finished. How many moved, and those that stayed.
-    Blocking."""
     moved, stayed = 0, Stayed()
     for here, names in _walked(source_dir, _sides()[0]):
         for name in sorted(names):
@@ -669,7 +577,6 @@ def carry_loose(
 
 
 def _carry_one(source: Path, destination: Path, token: str) -> None:
-    """One file with no row: moved, or refused with why it stays. Blocking."""
     here, there = _sides()
     staging = destination.parent / working_name(token)
     with there:
@@ -707,7 +614,6 @@ def _carry_one(source: Path, destination: Path, token: str) -> None:
 
 
 def _walked(directory: Path, side: Waited) -> Iterator[tuple[str, list[str]]]:
-    """Each folder under `directory` and its files' names, each listing a question of its own."""
     walk = os.walk(system_tree(directory))
     while True:
         with side:
@@ -718,8 +624,6 @@ def _walked(directory: Path, side: Waited) -> Iterator[tuple[str, list[str]]]:
 
 
 def prune_empty(directory: Path, side: Waited | None = None) -> bool:
-    """Remove the folders left empty under `directory`, deepest first, and it too if empty;
-    whether it is gone. Blocking."""
     side = side or Waited()
     for here in sorted((one for one, _names in _walked(directory, side)), key=len, reverse=True):
         with side:
@@ -729,8 +633,6 @@ def prune_empty(directory: Path, side: Waited | None = None) -> bool:
 
 
 def remove_empty(directory: Path) -> bool:
-    """Remove one folder the disk says is empty; whether this removed it. A link to a folder stays:
-    removing one never asks what is behind it. Blocking."""
     if os.path.islink(system_path(directory)) or os.path.isjunction(system_path(directory)):
         return False
     try:
@@ -741,7 +643,6 @@ def remove_empty(directory: Path) -> bool:
 
 
 def _whole(target: Path, transfer: Transfer, side: Waited) -> bool:
-    """Whether the file at the target is the checked copy. Blocking."""
     try:
         return digest_of(target, side) == (transfer.size_bytes, transfer.digest)
     except OSError:

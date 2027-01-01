@@ -3,29 +3,19 @@ import { signInAsAdmin } from './admin';
 import { settled } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
-/*
- * A column that both includes and excludes (`?media=image&media=-video`) draws two chips, both
- * removable: comparing the screen's own filters against only the FIRST value would draw the second
- * as a locked chip. The address is set directly, as a link or the back button would.
- */
-
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
 	await pinTheBar(page);
 	await page.setViewportSize({ width: 1500, height: 900 });
 });
 
-/* By the shared chip's classes, so a rename breaks the component's tests too. `.narrows` is
-   `display: contents`, so the chip is its child. */
 const CHIP = '.filters .narrows > .chip';
 
 async function chips(page: import('@playwright/test').Page) {
 	return page.locator(CHIP).evaluateAll((drawn) =>
 		drawn.map((chip) => ({
 			text: (chip.textContent ?? '').replace(/\s+/g, ' ').trim(),
-			// The shared chip's words: `refused` and `selected`.
 			excluded: chip.classList.contains('refused'),
-			// The facet row's three-state box, an element rather than a second button.
 			box: (() => {
 				const held = chip.querySelector('.box .box');
 				if (held === null) return 'none';
@@ -46,8 +36,6 @@ test('one column, one value in and one out, is two chips and no padlock', async 
 	expect(drawn[0].text).toContain('Photos');
 	expect(drawn[1].text).toContain('Videos');
 
-	/* Two chips, both removable: the screen's own constraint is not drawn at all, so counting
-	   locked chips would be nought either way. */
 	expect(drawn).toHaveLength(2);
 	await expect(page.locator(`${CHIP} > button.remove`)).toHaveCount(2);
 });
@@ -56,7 +44,6 @@ test('the excluded value is struck through, and the included one is not', async 
 	await page.goto('/browse?media=image&media=-video');
 	await expect(page.locator(CHIP).first()).toBeVisible();
 
-	/* A line through the value, as the facet row wears it: a computed style only a browser has. */
 	const lines = await page
 		.locator(`${CHIP} .value`)
 		.evaluateAll((values) => values.map((value) => getComputedStyle(value).textDecorationLine));
@@ -70,7 +57,6 @@ test('the refusal is in the accessible name, not only in the strike', async ({ p
 	const chip = page.locator(CHIP).first();
 	await expect(chip).toBeVisible();
 
-	/* A line through text is not announced, so a word says it. */
 	await expect(chip).toContainText('not');
 });
 
@@ -78,13 +64,11 @@ test('both chips can be taken off, and the screen keeps the other one', async ({
 	await page.goto('/browse?media=image&media=-video');
 	await expect(page.locator(CHIP)).toHaveCount(2);
 
-	/* The chip first: its cross rises only while the chip is hovered. */
 	const first = page.locator(CHIP).first();
 	await first.hover();
 	await first.locator('button.remove').click();
 	await expect(page.locator(CHIP)).toHaveCount(1);
 
-	// The one left is still an exclusion.
 	expect(new URL(page.url()).searchParams.getAll('media')).toEqual(['-video']);
 });
 
@@ -164,7 +148,6 @@ test('the tick that fills the search leaves its row under the pointer', async ({
 		.locator('li [aria-pressed]')
 		.last();
 	await expect(row).toHaveAttribute('aria-pressed', 'false');
-	/* The panel slides in: the row is measured once it stands still. */
 	await settled(page.locator('body'));
 	const before = await row.boundingBox();
 

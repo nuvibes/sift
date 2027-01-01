@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Messages: what happened that is addressed to one User, kept in that User's own list.
-
-A row holds who it is for, its kind, the thing it is about and when, never a sentence or a name:
-the words are built when the list is read, from the thing as the reader may see it then. Every
-read goes through one statement (`_SHOWN`), which leaves out a message whose thing the reader may
-not be shown now, so its page, its total and the unread count all follow one rule.
-
-A thing shared alone is a row of its own. One press on several, and what reached a guest through a
-share above it, is one row a kind with the things beside it (`message_things`): a row each would push
-the guest's other unread messages past `MOST_UNREAD`. It is read while the guest may be shown any of
-them, and counts those; taking one back removes that one. Shares of one kind of thing that came
-together are read as one message about all of them (`TOGETHER_SECONDS`).
-"""
 
 from __future__ import annotations
 
@@ -40,29 +27,18 @@ VERSION = 2
 
 
 class Kind(StrEnum):
-    """Every kind of message; each has its sentence in the messages feature."""
-
-    #: To a guest: a thing was shared with them.
     SHARED = "shared"
-    #: To a guest: things of one kind came to be in what is shared with them.
     ADDED = "added"
-    #: To every admin: a guest set their password from an invite link.
     INVITE_USED = "invite_used"
-    #: To one admin: their account was signed in to from outside the home network.
     OUTSIDE_SIGN_IN = "outside_sign_in"
-    #: To every admin: a guest asked for files to be swapped into their own Sift.
     SWAP_ASKED = "swap_asked"
-    #: To the guest who asked: their request was approved, or declined.
     SWAP_APPROVED = "swap_approved"
     SWAP_DECLINED = "swap_declined"
-    #: To every admin: a swap lost the connection and needs a new token. Shown while it does.
     SWAP_WAITING = "swap_waiting"
 
 
-#: A sign-in's own line in History, by its id: what still says its device once the session ends.
 SIGN_IN: Final = "sign_in"
 
-#: What a message can be about: the things a share names, a User, and a whole library or folder.
 ABOUT_KINDS: Final = frozenset(
     {
         "asset",
@@ -81,23 +57,16 @@ ABOUT_KINDS: Final = frozenset(
     }
 )
 
-#: The id of a message about a share of the whole library.
 WHOLE_LIBRARY: Final = "all"
 
-#: The kinds one press on several shares as one message; a library folder is a message of its own.
 HELD_TOGETHER: Final = frozenset(
     {"asset", "folder", "tag", "person", "collection", "photo_set", "site", "song"}
 )
 
-#: The most things of one message its reader is listed; the message counts every one.
 MOST_LISTED: Final = 500
 
-#: The most unread messages one User keeps; past it the oldest unread go first.
 MOST_UNREAD: Final = 500
-#: Shares of one kind of thing no further apart than this are one message: a press on many things
-#: shares them one after another.
 TOGETHER_SECONDS: Final = 60
-#: Days a read message is kept, and days any message is kept.
 KEEP_READ_DAYS: Final = 30
 KEEP_ANY_DAYS: Final = 180
 
@@ -114,7 +83,6 @@ CREATE TABLE IF NOT EXISTS messages (
 )
 """
 
-#: The things a message about itself stands for; their kind is the message's `about_kind`.
 _CREATE_THINGS = """
 CREATE TABLE IF NOT EXISTS message_things (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -124,9 +92,7 @@ CREATE TABLE IF NOT EXISTS message_things (
 """
 
 _INDEXES = (
-    # A User's list, newest first.
     "CREATE INDEX IF NOT EXISTS ix_messages_user ON messages(user_id, at, id)",
-    # What a share taken back removes.
     "CREATE INDEX IF NOT EXISTS ix_messages_about ON messages(user_id, about_kind, about_id)",
 )
 
@@ -145,8 +111,6 @@ register_schema_initializer(COMPONENT, VERSION, _initialize, depends_on=["identi
 
 @dataclass(frozen=True, slots=True)
 class Thing:
-    """What a message is about: a kind of `ABOUT_KINDS` and its id."""
-
     kind: str
     id: str
 
@@ -187,8 +151,6 @@ def _refused(kind: Kind, about: Thing | None) -> None:
 async def post_message(
     connection: Connection, to: str | None, kind: Kind, about: Thing | None = None
 ) -> None:
-    """Write one message for `to` on the caller's connection; None is nobody, a write Sift began.
-    The same kind about the same thing replaces the last one, so a press twice reads once."""
     _refused(kind, about)
     if to is None:
         return
@@ -204,7 +166,6 @@ async def post_message(
 
 
 async def post_to_admins(connection: Connection, kind: Kind, about: Thing | None = None) -> None:
-    """The same message for every admin who can sign in, read in the caller's transaction."""
     _refused(kind, about)
     for row in list(await connection.execute_fetchall(_ADMINS, ())):
         await post_message(connection, str(row[0]), kind, about)
@@ -223,8 +184,6 @@ _SHARED_MORE = "UPDATE messages SET at = ? WHERE id = ? AND user_id = ? AND read
 
 
 async def post_added(connection: Connection, to: str, kind: str, things: Iterable[str]) -> None:
-    """Write that these things of one kind came to be in what is shared with `to`: beside the ones
-    they have not read about yet, or as a message of their own. The caller announces it."""
     ids = sorted(set(things))
     if kind not in ABOUT_KINDS or not ids:
         raise ValueError(f"nothing of kind {kind!r} can be said to be added")
@@ -234,7 +193,6 @@ async def post_added(connection: Connection, to: str, kind: str, things: Iterabl
         message = str(unread[0][0])
         await connection.execute(_ADDED_AGAIN, (now, message))
     else:
-        # About itself: the things are beside it, and the row's check wants an id.
         message = new_id()
         await connection.execute(_INSERT, (message, Kind.ADDED.value, kind, message, now, to))
     await connection.execute(_ADD_THING, (message, json.dumps(ids)))
@@ -244,14 +202,10 @@ async def post_added(connection: Connection, to: str, kind: str, things: Iterabl
 async def post_shared(
     connection: Connection, to: str, kind: str, things: Iterable[str], *, into: str | None = None
 ) -> str:
-    """Write that one press shared these things of one kind with `to`, as one message, on the
-    caller's connection; its id. A press written in pages hands back the id the last page answered
-    as `into`: they join it while it is there and unread, and are a message of their own past that."""
     ids = sorted(set(things))
     if kind not in HELD_TOGETHER or not ids:
         raise ValueError(f"nothing of kind {kind!r} can be said to be shared together")
     now = int(time.time())
-    # What an earlier message said of one of these is said by this one.
     await take_back_many_on(connection, to, kind, ids)
     joined = into is not None and (
         (await connection.execute(_SHARED_MORE, (now, into, to))).rowcount == 1
@@ -266,8 +220,6 @@ async def post_shared(
 
 
 async def tell_what_arrived(database: Database) -> int | None:
-    """One message a guest and kind for everything that newly reached them, and how many things
-    were told; None where the counts are still being moved, with everything left waiting."""
     async with database.write() as connection:
         arrived = await visibility_arrivals.take(connection)
         if arrived is None:
@@ -279,27 +231,23 @@ async def tell_what_arrived(database: Database) -> int | None:
 
 
 async def tell(database: Database, to: str, kind: Kind, about: Thing | None = None) -> None:
-    """`post_message` in a write of its own, for a caller that holds no connection."""
     async with database.write() as connection:
         await post_message(connection, to, kind, about)
 
 
 async def take_back(database: Database, user_id: str, about: Thing) -> None:
-    """Remove every message this User has about this thing: it was taken back from them."""
     async with database.write() as connection:
         if await take_back_on(connection, user_id, about):
             announce(Audience.of_user(user_id), About.MESSAGES)
 
 
 async def take_back_on(connection: Connection, user_id: str, about: Thing) -> bool:
-    """`take_back` on the caller's connection, who announces it: whether there was any."""
     return await take_back_many_on(connection, user_id, about.kind, [about.id])
 
 
 async def take_back_many_on(
     connection: Connection, user_id: str, kind: str, things: Iterable[str]
 ) -> bool:
-    """`take_back_on` for these things of one kind: a message about several keeps the rest."""
     ids = json.dumps(sorted(set(things)))
     alone = await connection.execute(_TAKE_BACK, (user_id, kind, ids))
     held = await connection.execute(_TAKE_BACK_HELD, (ids, user_id, kind))
@@ -309,19 +257,12 @@ async def take_back_many_on(
 
 
 async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
-    """Remove every User's messages about this thing on the caller's connection, and tell
-    each of them."""
     rows = list(await connection.execute_fetchall(_TAKE_BACK_ALL, (about.kind, about.id)))
     for user_id in sorted({str(row[0]) for row in rows}):
         announce(Audience.of_user(user_id), About.MESSAGES)
 
 
-# --- the one read --------------------------------------------------------------------------------
-
-
 def _held_shown() -> str:
-    """The things beside a message `m` the reader may be shown now, by the rule every thing is: a
-    part of a statement that reads `m`."""
     return splice(
         "SELECT t.about_id FROM message_things t JOIN {{KEPT}} vm"
         " ON vm.user_id = :viewer AND vm.kind = m.about_kind AND vm.object_id = t.about_id"
@@ -335,7 +276,6 @@ def _held_shown() -> str:
     )
 
 
-#: What each message holds that the reader may be shown now: how many, and the first by id.
 _MEMBERS = splice(
     "SELECT m.id AS id, (SELECT COUNT(*) FROM ({{SHOWN}})) AS holds,"
     " (SELECT json_group_array(l.about_id)"
@@ -345,10 +285,6 @@ _MEMBERS = splice(
     SHOWN=_held_shown(),
 )
 
-#: A User's own messages whose thing they may be shown now, newest first, with the total and the
-#: unread count over the same messages. `:open` is the reader's Hidden opened in this session.
-#: Shares that came together are one message, dated and named by the newest of them; a read one and
-#: an unread one are never together. A library folder is a folder here, as it is in the words.
 _SHOWN = splice(
     """
 WITH seen AS MATERIALIZED (
@@ -406,11 +342,8 @@ SELECT f.held, COUNT(*) OVER () AS total, SUM(f.unread) OVER () AS unread
 )
 
 
-#: The folder each library folder is, only where the reader may be shown it now: `_SHOWN`'s own
-#: rule for a folder. The top one alone has an empty path.
 _LIBRARY_FOLDERS = splice(
     "SELECT f.root_id, f.id FROM json_each(:roots) w"
-    # Scoped to this reader by their own counts, two lines down.
     " JOIN folders f"  # nosemgrep: sift-no-asset-sql-outside-kernel
     " ON f.root_id = w.value AND f.rel_path = ''"
     " JOIN {{KEPT}} ve"
@@ -427,35 +360,26 @@ _SIGN_INS = (
 
 @dataclass(frozen=True, slots=True)
 class Stored:
-    """One message as kept: no words, only what they are built from."""
-
     id: str
     kind: str
     about: Thing | None
     at: int
     read_at: int | None
-    #: The shares that came together with this one, newest first.
     others: tuple[Stored, ...] = ()
-    #: The things a message about itself stands for that the reader may be shown now, `MOST_LISTED`
-    #: at the most, and how many there are.
     members: tuple[str, ...] = ()
     holds: int = 0
 
     @property
     def together(self) -> bool:
-        """Whether it stands for the things beside it, not for the one it names."""
         return self.about is not None and self.about.id == self.id
 
     @property
     def ids(self) -> str:
-        """Every row this message stands for, as the statements over them read it."""
         return json.dumps([self.id, *(one.id for one in self.others)])
 
 
 @dataclass(frozen=True, slots=True)
 class Shown:
-    """A page of the messages a User may be shown, how many there are and how many are unread."""
-
     messages: tuple[Stored, ...]
     total: int
     unread: int
@@ -463,8 +387,6 @@ class Shown:
 
 @dataclass(frozen=True, slots=True)
 class Reader:
-    """Who is reading: their id, whether they are an admin, and whether their Hidden is open."""
-
     user_id: str
     is_admin: bool
     hidden_open: bool
@@ -473,7 +395,6 @@ class Reader:
 async def library_folders(
     database: Database, reader: Reader, root_ids: Iterable[str]
 ) -> dict[str, str]:
-    """The folder each of these library folders is, by its id, where this reader may see it."""
     wanted = sorted(set(root_ids) - {WHOLE_LIBRARY})
     if not wanted:
         return {}
@@ -489,7 +410,6 @@ async def library_folders(
 
 
 async def devices_of(database: Database, sign_ins: Iterable[str]) -> dict[str, str]:
-    """The device each of these sign-ins was from, by its line's id; none on this computer."""
     wanted = sorted(set(sign_ins))
     if not wanted:
         return {}
@@ -501,7 +421,6 @@ async def devices_of(database: Database, sign_ins: Iterable[str]) -> dict[str, s
 async def shown(
     database: Database, reader: Reader, *, limit: int, offset: int = 0, only: str | None = None
 ) -> Shown:
-    """A page of `_SHOWN`; with `only`, the one message of that id, if it may be shown."""
     rows = await database.fetch_all(
         _SHOWN,
         {
@@ -517,7 +436,6 @@ async def shown(
     if not rows:
         if offset == 0:
             return Shown(messages=(), total=0, unread=0)
-        # Past the end: the totals come from the first page's row.
         first = await shown(database, reader, limit=1, only=only)
         return Shown(messages=(), total=first.total, unread=first.unread)
     return Shown(
@@ -530,8 +448,6 @@ async def shown(
 async def with_members(
     database: Database, reader: Reader, messages: tuple[Stored, ...]
 ) -> tuple[Stored, ...]:
-    """The messages, each one about several holding the things of it the reader may be shown now,
-    and so each that came together with it."""
     asked = [each.id for one in messages for each in (one, *one.others) if each.together]
     if not asked:
         return messages
@@ -578,13 +494,11 @@ _REMOVE_ONE = "DELETE FROM messages WHERE id IN (SELECT value FROM json_each(?))
 
 
 async def _one(database: Database, reader: Reader, message_id: str) -> Stored | None:
-    """The message of this id, only where the reader may be shown it now."""
     found = await shown(database, reader, limit=1, only=message_id)
     return found.messages[0] if found.messages else None
 
 
 async def mark_read(database: Database, reader: Reader, message_id: str) -> Stored | None:
-    """Mark one of the reader's shown messages read; None where there is no such message."""
     one = await _one(database, reader, message_id)
     if one is None:
         return None
@@ -596,7 +510,6 @@ async def mark_read(database: Database, reader: Reader, message_id: str) -> Stor
 
 
 async def mark_all_read(database: Database, reader: Reader) -> int:
-    """Mark every unread message of the reader's read; how many were."""
     async with database.write() as connection:
         cursor = await connection.execute(_READ_ALL, (int(time.time()), reader.user_id))
         changed = max(0, cursor.rowcount or 0)
@@ -606,7 +519,6 @@ async def mark_all_read(database: Database, reader: Reader) -> int:
 
 
 async def remove(database: Database, reader: Reader, message_id: str) -> bool:
-    """Remove one of the reader's shown messages; False where there is no such message."""
     one = await _one(database, reader, message_id)
     if one is None:
         return False
@@ -616,20 +528,16 @@ async def remove(database: Database, reader: Reader, message_id: str) -> bool:
     return True
 
 
-# --- keeping the table small ---------------------------------------------------------------------
-
 _PRUNE = "DELETE FROM messages WHERE (read_at IS NOT NULL AND at < ?) OR at < ? RETURNING user_id"
 
 
 async def prune(database: Database, *, now: float | None = None) -> int:
-    """Remove the read messages past `KEEP_READ_DAYS` and every message past `KEEP_ANY_DAYS`."""
     moment = int(time.time() if now is None else now)
     async with database.write() as connection:
         gone = await connection.execute_fetchall(
             _PRUNE, (moment - KEEP_READ_DAYS * 86_400, moment - KEEP_ANY_DAYS * 86_400)
         )
         removed = len(list(gone))
-        # Each User whose list lost a row, so an open panel and its count follow.
         for user_id in sorted({str(row["user_id"]) for row in gone}):
             announce(Audience.of_user(user_id), About.MESSAGES)
     if removed:

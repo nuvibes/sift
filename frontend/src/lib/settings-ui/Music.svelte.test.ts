@@ -1,6 +1,3 @@
-/* Settings > Music: two tasks, two rows. Making the fingerprints, and asking AcoustID about
- * them. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { TaskView, TasksView } from '$lib/jobs/tasks.svelte';
@@ -154,14 +151,12 @@ it("draws the lookup task's own row while the lookup is on, with what waits and 
 	expect(host.querySelector('[id="music.acoustid-when"]')?.contains(row)).toBe(true);
 	expect(words).toContain('When Songs are looked up');
 	expect(words).toContain('12 files have a music fingerprint but no Song yet.');
-	// Asked and not known: said apart, and never in the count of what is still owed.
 	expect(words).toContain("AcoustID didn't recognize the Song in 3 files.");
 	expect(words).toContain('Run the lookup in Tasks and Activity.');
 	const link = [...host.querySelectorAll('a')].find(
 		(one) => one.textContent?.trim() === 'Tasks and Activity'
 	);
 	expect(link?.getAttribute('href')).toContain('/settings/tasks');
-	// No press on the pane: the library's fingerprints leave only from Tasks or a chosen When.
 	const presses = [...host.querySelectorAll('button')].map((one) => one.textContent?.trim());
 	expect(presses).not.toContain('Run now');
 	expect(mocks.post).not.toHaveBeenCalled();
@@ -218,7 +213,6 @@ it('answers a link to a lookup row while the lookup is off by ringing its switch
 				expect.stringContaining('is hidden while \u201cName Songs with AcoustID\u201d')
 			);
 		}
-		// A key the pane draws whatever the lookup says is not explained away.
 		await expect(revealSetting('tasks.music.when')).resolves.toBe(true);
 		expect(show).toHaveBeenCalledTimes(1);
 	} finally {

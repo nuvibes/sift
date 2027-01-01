@@ -1,4 +1,3 @@
-/* The pile of stash-box matches: what each read asks for, and what an answer sends. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	answeredFor,

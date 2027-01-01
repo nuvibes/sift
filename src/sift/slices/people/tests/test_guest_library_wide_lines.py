@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Over HTTP: a decision naming no file is an admin's line on a tag's and a Site's History."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ PASS = "Sift looked over the whole library for this"
 
 
 def _seeded(client: TestClient, library: Library) -> tuple[str, str, str]:
-    """A tag and a Site on the shared file, and one decision about both that names no file."""
     tag, site, username, decision = new_id(), new_id(), new_id(), new_id()
     write(
         db_path(client),

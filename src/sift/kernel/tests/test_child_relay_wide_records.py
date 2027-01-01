@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A record the model process writes in UTF-16 is relayed as that record."""
 
 from __future__ import annotations
 
@@ -47,13 +46,10 @@ def test_a_record_behind_wide_words_with_no_line_end_is_still_that_record(heard:
     ]
 
 
-#: "Shanghai" and "model" in Chinese; the first holds a newline's byte, as `\u0a15` does.
 _FOLDER = "C:/\u4e0a\u6d77/\u6a21\u578b"
 
 
 class _Arriving(io.RawIOBase):
-    """A pipe whose bytes come a few at a time, and which nobody may read past `most` bytes of."""
-
     def __init__(self, said: bytes, step: int, most: int | None = None) -> None:
         self._said, self._step, self._at = said, step, 0
         self._most = len(said) + 1 if most is None else most
@@ -76,7 +72,6 @@ class _Arriving(io.RawIOBase):
 def test_a_letter_that_holds_a_newline_s_byte_does_not_end_the_line(
     heard: _Heard, words: str, ending: str
 ) -> None:
-    """The last line has no end of its own, as when the process dies in the middle of it."""
     ml_child.relay(io.BytesIO(_wide(words + ending + words)), 3)
 
     assert [fields["line"] for _, _, fields in heard.lines] == [words, words]

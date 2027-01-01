@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every write that changes what the library IS says so in the record, or says why it does not.
-
-There is no single write transaction to catch every act from underneath, so each writer records
-what it did, and a writer that says nothing is an absence no search for a mistake can find. So a
-function that changes a `WATCHED` table and calls no door fails until somebody answers in
-`EXCUSED`: a measurement, a cache or a derived row nobody decided.
-
-`opinions`, `plays` and `search_events` are not watched: they ARE a record, one append-only row
-each, read only by the user they belong to. An `INSERT ... ON CONFLICT ... DO UPDATE` is an update
-here, or the opinion writers would pass by the shape of their statement
-(`test_the_upsert_form_is_seen`).
-"""
 
 from __future__ import annotations
 
@@ -25,8 +13,6 @@ pytestmark = [pytest.mark.gate]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: The tables whose changes the record is about: each row is something somebody DECIDED and says
-#: only what is true now, so without a record the fact is overwritten or deleted with it.
 WATCHED: dict[str, str] = {
     "assets": "a record field typed on a file, overwritten in place",
     "asset_people": "who is in a file; the row is deleted on removal",
@@ -52,15 +38,10 @@ WATCHED: dict[str, str] = {
     "person_user_state": "somebody concealed or revealed",
     "site_user_state": "a Site concealed or revealed",
     "folder_user_state": "a folder concealed or revealed",
-    # The downloads queue's two: a download row is overwritten by every attempt, and forgetting a
-    # Site's cookies deletes its row.
     "downloads": "how a fetch ended; the row is overwritten in place by every attempt",
     "site_connections": "cookies saved, replaced or forgotten for a Site; a forget deletes its row",
 }
 
-#: The door, in each spelling a writer reaches it by: the door itself, the queues' receipt form,
-#: and the `Recording` a kernel write carries into its own transaction. A helper in the same module
-#: is covered by the module-level pass below.
 _RECORDS = (
     "record_event(",
     "record_on(",
@@ -70,32 +51,20 @@ _RECORDS = (
     "_user_event(",
     "_record_deletions(",
     "_record_edit(",
-    # The door for one press on many files, each paced page adding its files to the one act.
     "record_press(",
-    # Helpers in a writer's own module that write the event in the caller's transaction.
     "_cover_set(",
     "_record_outcome(",
     "_pressed(",
-    # The opinion door, at the CALL SITE: an opinion is not a ledger event, but the write that
-    # replaces what somebody thought appends what it replaced in the same transaction.
-    # `records=OpinionKind.` by the enum's name, so an unrelated `records` argument cannot match.
     "records=OpinionKind.",
     "record_opinion(",
 )
 
-#: Where the record IS (the ledger, the schema), history restated (migrations), and tests.
 _SKIP = ("kernel/ledger.py", "schema.py", "schema_steps.py", "migrations.py", "/tests/", "testing/")
 
-#: The writes that deliberately record nothing, each a promise that what it writes is not an ACT:
-#: a measurement, a cache, a row Sift read off a file, or a helper whose caller records.
 NOT_AN_ACT: dict[str, str] = {
-    # Change location: what already reached the folder from above, written on the folder itself.
     "kernel.content.rehoming._give_what_reached_it": "the sharing and Hidden a folder already had from above, written on the folder as it becomes a library folder: nobody's view changes",
-    # A held download's reason, cleared when it runs: the disk's state, not an act.
     "slices.download.service_ledger.mark_waiting": "why a held download waits, shown on its row and cleared once it runs: the state of a disk, not an act",
-    # A derived set re-tied to its folder or archive that came back; its making and filling record.
     "slices.photo_sets.service._made_once": "a derived set re-tied to the archive that came back: nobody decided it; its making and filling record their events",
-    # The upsert writers, each answered.
     "kernel.content.user_state.record_view": "a view counted: a measurement of what happened, not an act on the library, and it has a table of its own, `plays`",
     "kernel.content.user_state.record_watch_time": "time watched and where somebody got to: the same measurement as the view beside it, minus the view",
     "kernel.access.alias_sources.start": "a one-time step of catalog 101 run by the schema: it adds the column and restates, from History, what each alias came from; nobody acts, and the merges it reads are already on the record",
@@ -106,7 +75,6 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.content.identity_store._upsert_asset": "a file as Sift read it off the disk, which is the family every other identity writer here is excused as",
     "kernel.content.identity_verdicts.clear_verdicts": "Try again on a row of failed files: a fingerprint no read gave is blanked so the next pass reads the file again; nobody decided anything about the file",
     "kernel.content.identity_probes.keep_probe": "what ffprobe said about a file, kept; Sift read it rather than deciding it",
-    # `_on` helpers: the caller opened the transaction and knows who acted, so the event is theirs.
     "kernel.access.default_covers.faces_back_to_the_rule": "a one-time step of catalog 79 run by the schema: it restates the cover rule over covers the faces store had taken, and the ledger keeps the covers' own acts",
     "slices.faces.store_removals._take_page_off": "one page of a No; the disagreements' No writes the receipt in the first page's write and extends it in each later one",
     "slices.faces.store_showing_others._keep_page": "one page of a No over files showing other people; its caller writes the receipt in the first page's write and extends it in each later one",
@@ -137,24 +105,20 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.access.creator_studios.put_back": "the Undo of a receipt on the caller's connection; the workbench marks that receipt taken back, which is the record of the act",
     "kernel.access.creator_studios._site_put_back": "the Site half of `put_back`, moved out whole; the same receipt is the record",
     "kernel.access.creator_studios._let_go_of_what_the_move_made": "the let-go half of `put_back`, moved out whole; the same receipt is the record",
-    # A stash-box answer taken back writes ONE receipt for the whole act.
     "kernel.access.catalog.take_back.take_off_filed_on": "a helper on the caller's connection; the take-back that calls it writes one receipt for the whole act",
     "kernel.access.catalog.take_back.remove_shell_on": "a helper on the caller's connection; the take-back that calls it writes one receipt for the whole act",
     "kernel.access.catalog.take_back.put_back_on": "the Undo of a take-back's receipt on the caller's connection; the workbench marks that receipt taken back, which is the record of the act",
-    # The song door's helpers (`kernel/content/songs.py`), on the caller's connection.
     "kernel.content.songs.song_called": "a helper on the caller's connection: the song a name means, stamped with the recording an answer named; the act and its record are the caller's",
     "kernel.content.songs.choose": "a helper on the caller's connection: a person's choice of a file's song; the record form's Save records it",
     "kernel.content.songs.put_on_by_hand": "a helper on the caller's connection; the song's page records the file it put on the song",
     "kernel.content.songs.take_off": "a helper on the caller's connection; the song's page records the file it took off the song",
     "kernel.content.songs.take_back": "the Undo of a shared name's receipt on the caller's connection; the workbench marks that receipt taken back, which is the record of the act",
-    # One press of Save is one act, recorded by `browse.set_record` naming every field that moved.
     "kernel.content.identity_fields.set_title": "one field of one Save; browse.set_record writes the event for the whole save",
     "kernel.content.identity_fields.set_details": "one field of one Save; browse.set_record writes the event for the whole save",
     "kernel.content.identity_fields.set_release_date": "one field of one Save; browse.set_record writes the event for the whole save",
     "kernel.content.identity_fields.set_production_date": "one field of one Save; browse.set_record writes the event for the whole save",
     "kernel.content.identity_fields.set_site_code": "one field of one Save; browse.set_record writes the event for the whole save",
     "kernel.content.identity_fields.set_download_url": "one field of one Save; browse.set_record writes the event for the whole save",
-    # What Sift READ off a file.
     "kernel.content.identity_probes.record_probe": "what the decoder read off the file; nobody decided it",
     "kernel.content.identity_probes.take_shown_size": "the size a video is shown at, worked out from the reading kept of it; nobody decided it",
     "kernel.content.hashing.record_whole_digest": "the digest of every byte of a file, read while it was still in staging; nobody decided it",
@@ -165,19 +129,14 @@ NOT_AN_ACT: dict[str, str] = {
     "kernel.content.identity_fields.seed_download_url": "fills a blank at import and never argues with a correction",
     "kernel.content.identity_store._add_location": "another place the same bytes sit; the arrival row is the record",
     "kernel.content.identity_store._end_unplaced": "the file ending; the deleter above records it with the name it had",
-    # Caches, derived rows and positions.
     "kernel.cache_stamp.bump_cache_stamp": "a cache stamp, which is what makes a picture stale",
     "kernel.cache_stamp.bump_every_cache_stamp": "a cache stamp, which is what makes a picture stale",
-    "slices.people.merge._filled": "a read: it works out which blanks a merge WOULD fill, to say so on the sheet; the merge is the act",
     "slices.people.site_merge._links_go_after": "one step of a Site merge: it re-mints the going site's link ids so they land after the survivor's; the merge records the fold in the same transaction",
     "slices.faces.store_removals._bring_into_line": "derived from the face tables; a redraw, not a decision",
-    # A merge records each fold one level up, in the same transaction.
     "slices.people.merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
     "slices.people.site_merge._one_into": "one step of a merge; merge_many records each fold in the same transaction",
-    # In the last write, or a write of its own before it where a task carries the merge out.
     "slices.people.merge.take_cover": "one step of a merge; merge_many records each fold in the same transaction, a large merge at its press",
     "slices.people.site_merge.fold_twin": "one step of a merge; merge_many records each fold in the same transaction, a large merge at its press",
-    # Credentials: nothing anybody can act on (as `test_a_write_says_who_it_concerns.py` says).
     "slices.auth.everyone.put_back": "the restoring admin's own credentials, carried over a restore",
     "slices.auth.service._admit": "stamps a session; a credential, not a list",
     "slices.download.service_listing.mark_seen": "an acknowledgement for the rail; no download row changes",
@@ -188,8 +147,6 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.auth.managed_users._replace_password": "a credential, not an act on the library",
     "slices.auth.admin_cli.reset_password": "a credential, from the console, with no session behind it",
     "slices.auth.managed_users._record_rename": "the daily rename allowance; a counter, not an act",
-    # The downloads queue's bookkeeping: the row moving through states is work in progress, and
-    # `mark_done` and `mark_failed` each write the one event.
     "slices.download.service_base._queue_for": "writes which job runs this row; the job is how, not what",
     "slices.download.service_ledger.mark_running": "how far a fetch has got; a progress state, not an act",
     "slices.download.service_ledger.mark_skipped": "this link was already fetched; nothing was added",
@@ -198,13 +155,10 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.download.service_ledger.mark_quarantined": "the gate set the file aside; nothing entered the library",
     "slices.download.service_controls.retry": "puts a failed row back in the line; the next ending records itself",
     "slices.download.service_base.fetch_anyway": "runs a skipped row again; the file landing is the act",
-    # The list's own tidying: the row stays, so a re-pasted link is not fetched twice.
     "slices.download.service_controls.hide": "takes a settled row off the queue's list; the download is unchanged",
     "slices.download.service_controls.restore": "puts a removed row back on the list; the download is unchanged",
-    # A Site's answer, and a stamp where the cookies are unsealed: the machinery working.
     "slices.download.service_connections.record_login_health": "what a Site answered about the cookies; nobody decided it",
     "slices.download.service_connections.open_cookie": "stamps when the cookies were last used; a counter, not an act",
-    # Statements held in a mapping, a tuple or an import.
     "kernel.access.catalog.makers.mark_created_by_box": "which box invented a row, stamped moments after the creation the caller records; provenance, nobody decided it",
     "kernel.access.catalog.makers.clear_created_by_box": "the foreign key's SET NULL written by hand when a box is removed; the rows themselves do not change",
     "kernel.access.repository.store.make_grant": "a helper on the caller's connection; `grant` and the selection press each write the event of the share",
@@ -215,18 +169,13 @@ NOT_AN_ACT: dict[str, str] = {
     "slices.tags_ratings.service._write_record": "the rows of a tag's record; set_record records edited in the same transaction, and merge_enriched_record is one step of an enrichment whose run writer records enriched",
 }
 
-#: Writers that ARE acts and do not record yet, with what each needs. EMPTY, and apart from
-#: `NOT_AN_ACT` so "not got to it yet" can never be written down as "not an act".
-OWED: dict[str, str] = {
-    # An entry that learns to record is taken out, or it waits to excuse the next of that name.
-}
+OWED: dict[str, str] = {}
 
 
 EXCUSED: dict[str, str] = {**NOT_AN_ACT, **OWED}
 
 
 def _watched(sql: str) -> bool:
-    """Whether a string changes one of the tables above. Reads the statement, not the name."""
     lowered = " ".join(sql.split()).lower()
     upserts = "on conflict" in lowered and "do update" in lowered
     for table in WATCHED:
@@ -236,15 +185,12 @@ def _watched(sql: str) -> bool:
             return True
         if re.search(rf"\bupdate\s+or\s+\w+\s+{table}\b", lowered):
             return True
-        # The upsert overwrites a row as an UPDATE does; a plain INSERT destroys nothing.
         if upserts and re.search(rf"\binsert\s+(or\s+\w+\s+)?into\s+{table}\b", lowered):
             return True
     return False
 
 
 def _holds_a_watched_write(value: ast.expr | None) -> bool:
-    """Whether a module-level value IS a watched statement, or a mapping or sequence of them
-    (`entity_state._SET_PINNED` is five upserts under five keys)."""
     if isinstance(value, ast.Constant) and isinstance(value.value, str):
         return _watched(value.value)
     if isinstance(value, ast.Dict):
@@ -255,7 +201,6 @@ def _holds_a_watched_write(value: ast.expr | None) -> bool:
 
 
 def _local_statement_names(tree: ast.Module) -> set[str]:
-    """Every module-level constant this module DEFINES holding a write to a watched table."""
     found: set[str] = set()
     for node in tree.body:
         if isinstance(node, ast.Assign) and _holds_a_watched_write(node.value):
@@ -270,7 +215,6 @@ def _local_statement_names(tree: ast.Module) -> set[str]:
 
 
 def _module_path(module: str) -> Path | None:
-    """The file a `sift.` module name is, or None for anything outside the tree."""
     if module != "sift" and not module.startswith("sift."):
         return None
     parts = module.split(".")[1:]
@@ -284,7 +228,6 @@ def _module_path(module: str) -> Path | None:
 
 
 def _imported_from(path: Path, node: ast.ImportFrom) -> str | None:
-    """The absolute module name an import statement reads from, relative ones resolved."""
     if node.level == 0:
         return node.module
     package = path.relative_to(SOURCE).parent.parts
@@ -305,8 +248,6 @@ def _defined_in(path: Path) -> set[str]:
 
 
 def _body(lines: list[str], node: ast.AsyncFunctionDef | ast.FunctionDef) -> str:
-    """The function's text, as `ast.get_source_segment` cuts it, which splits the whole file anew
-    for each."""
     assert node.end_lineno is not None
     assert node.end_col_offset is not None
     last = lines[node.end_lineno - 1].encode()[: node.end_col_offset].decode()
@@ -315,11 +256,6 @@ def _body(lines: list[str], node: ast.AsyncFunctionDef | ast.FunctionDef) -> str
 
 
 def _statement_names(tree: ast.Module, path: Path) -> set[str]:
-    """Every name in this module that holds a write to a watched table, read from the statements.
-
-    A bare string at module level, a MAPPING of them (`entity_state._SET_PINNED`), or a statement
-    IMPORTED from a sibling (`repository.folders._SET_FOLDER_VAULT`).
-    """
     found = set(_defined_in(path))
     for node in tree.body:
         if not isinstance(node, ast.ImportFrom):
@@ -337,7 +273,6 @@ def _statement_names(tree: ast.Module, path: Path) -> set[str]:
 
 @functools.cache
 def _writers() -> dict[str, str]:
-    """Every function that changes a watched table, named module.function, with its body."""
     found: dict[str, str] = {}
     for path in sorted(SOURCE.rglob("*.py")):
         posix = path.as_posix()
@@ -369,7 +304,6 @@ def _writers() -> dict[str, str]:
 
 
 def _silent() -> list[str]:
-    """The writers that call no door at all."""
     return sorted(
         name for name, body in _writers().items() if not any(one in body for one in _RECORDS)
     )
@@ -387,7 +321,6 @@ def test_a_write_that_changes_the_library_records_an_event_or_says_why_not() -> 
 
 
 def test_nothing_is_excused_that_no_longer_needs_excusing() -> None:
-    """No exemption names a writer that has gone or learned to record."""
     stale = sorted(set(EXCUSED) - set(_silent()))
 
     assert not stale, (
@@ -398,7 +331,6 @@ def test_nothing_is_excused_that_no_longer_needs_excusing() -> None:
 
 
 def test_the_walk_finds_the_writes_it_is_about() -> None:
-    """A walk that found nothing would pass for ever, and so would one that found everything."""
     writers = _writers()
     speaking = [name for name, body in writers.items() if any(one in body for one in _RECORDS)]
 
@@ -407,14 +339,11 @@ def test_the_walk_finds_the_writes_it_is_about() -> None:
 
 
 def test_every_reason_is_a_reason() -> None:
-    """An empty excuse is not one, and neither is a name repeated back."""
     for name, reason in EXCUSED.items():
         assert len(reason.split()) >= 4, f"{name} is excused without a reason"
 
 
 def test_the_upsert_form_is_seen() -> None:
-    """The upsert form is seen, written as real statements so an empty walk cannot pass; the last
-    two must NOT match."""
     favorite = (
         "INSERT INTO asset_user_state (asset_id, user_id, favorite, updated_at)"
         " VALUES (?, ?, ?, ?)"
@@ -426,7 +355,6 @@ def test_the_upsert_form_is_seen() -> None:
         " VALUES (?, ?, ?, ?, ?)"
         " ON CONFLICT(person_id, user_id) DO UPDATE SET hidden = excluded.hidden"
     )
-    # An upsert on an unwatched table, and a plain insert on a watched one.
     unwatched = (
         "INSERT INTO opinions (id, user_id, kind) VALUES (?, ?, ?)"
         " ON CONFLICT(id) DO UPDATE SET kind = excluded.kind"
@@ -444,15 +372,12 @@ def test_the_upsert_form_is_seen() -> None:
 
 
 def test_the_two_lists_mean_different_things_and_stay_apart() -> None:
-    """No writer is in both lists, or a reader believes whichever half excuses it."""
     both = sorted(set(NOT_AN_ACT) & set(OWED))
 
     assert not both, "\n  ".join(["these are excused twice, with two different meanings:", *both])
 
 
 def test_a_statement_held_in_a_mapping_a_sequence_or_an_import_is_seen() -> None:
-    """Real writers holding their statement in a mapping (`set_pinned`), a tuple (the created-by-box
-    sweep) and a sibling module (`set_folder_vault`) are found."""
     found = set(_writers())
     assert "kernel.content.entity_state.set_pinned" in found
     assert "kernel.access.catalog.makers.clear_created_by_box" in found

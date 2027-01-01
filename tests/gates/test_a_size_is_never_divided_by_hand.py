@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Nothing in `src/sift` works a size out itself: `kernel.sizes.size_said` says every one.
-
-`test_a_size_is_said_one_way` reads the units a slice writes. This reads the arithmetic, everywhere:
-a division by 1024 twice or more, which says a size about 5% under every screen, and a division by
-a million or more inside an f-string. `DIVIDED` holds what is not a file's size, counted per file,
-each with its reason.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +30,6 @@ DIVIDED: Mapping[str, tuple[int, str]] = {
     ),
 }
 
-#: The units written outside the slices, which the other gate does not read.
 WRITTEN: Mapping[str, tuple[int, str]] = {
     "kernel/content/hashing.py": (2, "a size that has to match to the byte"),
     "kernel/content/perceptual.py": (1, "a frame's length to the byte"),
@@ -46,7 +38,6 @@ WRITTEN: Mapping[str, tuple[int, str]] = {
 
 
 def _value(node: ast.expr, named: Mapping[str, float]) -> float | None:
-    """What a constant expression comes to, or None."""
     match node:
         case ast.Constant(value=int() | float() as value):
             return float(value)
@@ -66,7 +57,6 @@ def _value(node: ast.expr, named: Mapping[str, float]) -> float | None:
 
 
 def _constants(tree: ast.Module) -> dict[str, float]:
-    """The module's own names for a number, in the order they are given."""
     named: dict[str, float] = {}
     for node in tree.body:
         match node:
@@ -82,7 +72,6 @@ def _constants(tree: ast.Module) -> dict[str, float]:
 
 
 def sizes_divided(tree: ast.Module) -> list[int]:
-    """The line of every division that turns bytes into a larger unit."""
     named = _constants(tree)
     said = {
         id(inner)
@@ -95,7 +84,6 @@ def sizes_divided(tree: ast.Module) -> list[int]:
         if not isinstance(node, ast.BinOp):
             continue
         by = _value(node.right, named)
-        # `n / 1024 / 1024` is one division: the second is by the two together.
         if (
             isinstance(node.op, ast.Div | ast.FloorDiv)
             and isinstance(node.left, ast.BinOp)
@@ -108,7 +96,6 @@ def sizes_divided(tree: ast.Module) -> list[int]:
             hit = by in _BINARY or (by in _THOUSANDS and id(node) in said)
         else:
             hit = isinstance(node.op, ast.RShift) and by in _SHIFTS
-        # Two constants make a constant: a limit, never a size being said.
         if (hit and _value(node.left, named) is None) or (hit and id(node) in said):
             found.append(node.lineno)
     return sorted(found)

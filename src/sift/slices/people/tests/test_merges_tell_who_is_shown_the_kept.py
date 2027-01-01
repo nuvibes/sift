@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A merge of Sites, and a large merge carried out a page a write, change the one kept: whoever
-is shown it is told, whichever files moved."""
 
 from __future__ import annotations
 
@@ -34,7 +32,6 @@ async def bus() -> AsyncIterator[ChangeBus]:
 
 
 async def _site_of(db: Database, actors: Actors, asset_id: str, name: str) -> str:
-    """A Site made by filing one file under a username of it."""
     await file_asset_under_username(
         db, asset_id=asset_id, site=name, name=f"{name} one", made=by_user(actors.admin.id)
     )
@@ -46,7 +43,6 @@ async def _site_of(db: Database, actors: Actors, asset_id: str, name: str) -> st
 async def test_a_guest_shown_only_the_site_kept_is_told_of_a_merge_into_it(
     temp_db: Database, access: Repository, actors: Actors, world: World, bus: ChangeBus
 ) -> None:
-    """None of the files that move is the guest's: only the Site they are shown changed."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     stranger = (await create_user(temp_db, Role.GUEST)).id
     keeping = await _site_of(temp_db, actors, world.solo, "Harbour")
@@ -66,7 +62,6 @@ async def test_a_guest_shown_only_the_site_kept_is_told_of_a_merge_into_it(
 async def test_a_guest_shown_only_the_person_kept_is_told_as_a_large_merge_ends(
     temp_db: Database, access: Repository, actors: Actors, world: World, bus: ChangeBus
 ) -> None:
-    """The press takes the one going out of her panel, so she is told then and as it ends."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     stranger = (await create_user(temp_db, Role.GUEST)).id
     going = await attribute_to_person(
@@ -104,7 +99,6 @@ async def test_a_username_leaving_a_shared_site_is_told_as_taken_by_its_own_writ
     bus: ChangeBus,
     twin: bool,
 ) -> None:
-    """Whether it moves or is folded onto the same username there, and before the merge ends."""
     stranger = (await create_user(temp_db, Role.GUEST)).id
     keeping = await _site_of(temp_db, actors, world.solo, "Harbour")
     going = await _site_of(temp_db, actors, await _kept_file(temp_db, world.root), "Harbor")

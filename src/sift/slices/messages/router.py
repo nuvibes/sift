@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A User's own messages: the list, the unread count, and marking, removing and answering one.
-
-Every route reads the asker's own list through the one statement that leaves out what they may not
-be shown now, so an id that is somebody else's, gone, or about a thing taken back answers exactly
-as an id that never was.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +32,6 @@ NO_MESSAGE = "Sift couldn't find that message."
 MessageId = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[0-9A-Za-z]+$")]
 ActionId = Annotated[str, Path(min_length=1, max_length=32, pattern=r"^[a-z_]+$")]
 
-#: What answers a press on a message's row, by its kind and the press: bound where it is wired.
 Answer = Callable[[Viewer, messages.Stored], Awaitable[None]]
 ANSWERS: dict[tuple[str, str], Answer] = {}
 
@@ -58,11 +51,8 @@ class MessageOut(Wire):
     at: int
     read: bool
     pieces: list[HistoryPiece]
-    #: The sentence as plain words, for a reader that draws no pieces.
     what: str
-    #: Each thing the sentence counts, where it stands for several that came together.
     things: list[HistoryPiece]
-    #: The heading over `things` where it lists only some of what the sentence counts.
     listed: str
     actions: list[MessageAction]
 

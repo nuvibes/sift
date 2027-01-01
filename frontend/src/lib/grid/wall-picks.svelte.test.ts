@@ -1,7 +1,3 @@
-/*
- * A selection of everything a wall matches, without the wall: what is in it, what is unticked, and
- * what is asked of the server.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contentsSource } from '$lib/library/collections.svelte';
 import { MOST_UNTICKED } from '$lib/library/kept-selection.svelte';
@@ -65,7 +61,6 @@ it('selects a Collection\u2019s own files by its id, with the wall\u2019s filter
 			query: {
 				q: 'low',
 				collections: ['reeds', 'c1'],
-				// The tab's own mark first, so two tabs on one wall keep a selection each.
 				wall: expect.stringMatching(/^[0-9a-f]{12} \/browse$/)
 			}
 		}

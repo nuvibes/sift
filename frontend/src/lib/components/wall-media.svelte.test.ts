@@ -1,5 +1,3 @@
-/* A tile taken off the page is off the screen too, though no observer says so. */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { Grid } from '$lib/grid/grid.svelte';
 import { WallMedia } from './wall-media.svelte';

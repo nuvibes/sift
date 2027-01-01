@@ -1,10 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: every group on it reads this install's real swaps and devices. */
-	/*
-	 * Settings > Swaps: what a swap tells another Sift about this install (the device id and its
-	 * reset) and the tunnel a join goes through, then the ways to the lists that are on the Swaps
-	 * page. Admins only, as every swap setting is.
-	 */
 	import { goto } from '$app/navigation';
 	import { sectionHref, SWAPS_SECTION } from '$lib/swap/swaps-page';
 	import ActionRow from './ActionRow.svelte';

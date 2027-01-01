@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site's icon from the installed pack, by its link or by its own name."""
 
 from __future__ import annotations
 
@@ -27,19 +26,15 @@ from sift.slices.people.router_base import _NOT_FOUND
 
 router = APIRouter(tags=["people"])
 
-# --- the site icons that ship with Sift -----------------------------------------------------
 
-
-#: The longest host name DNS allows. A host longer than this is not a host, and the query is refused
-#: before it is looked at rather than walked label by label.
 _LONGEST_HOST = 253
 
 
 def _pack_slug_for_link(host: str) -> str | None:
-    """The shipped logo for the site an ADDRESS is on: its exact host, then each parent domain."""
     try:
         labels = site_icon_host(host).split(".")
-    except ValueError:  # an unclosed `[` reads as a broken IPv6 literal: no host, so no logo
+    # quirk: Python's urlsplit raises on an unclosed bracket, which it reads as a broken IPv6 address
+    except ValueError:
         return None
     for start in range(max(len(labels) - 1, 0)):
         found = site_icon_slug(".".join(labels[start:]))
@@ -48,8 +43,7 @@ def _pack_slug_for_link(host: str) -> str | None:
     return None
 
 
-# Declared BEFORE `/sites/icons/{slug}`, and it has to be: routes are matched in the order they are
-# declared, and the slug route would otherwise take `for` as a slug and answer 404.
+# quirk: FastAPI matches routes in the order they are declared, so a parameter takes a word declared after it
 @router.get("/sites/icons/for")
 async def site_icon_for_link(
     request: Request,
@@ -60,7 +54,7 @@ async def site_icon_for_link(
 
     **The host and not the address.**
     """
-    del viewer  # signed in is the whole of the check; nothing here is scoped to who is asking.
+    del viewer
     slug = _pack_slug_for_link(host)
     path = site_icon_path(slug) if slug is not None else None
     if path is None:
@@ -78,7 +72,7 @@ async def site_icon(
 
     **The slug is compared against the manifest before it is part of a path**
     """
-    del viewer  # signed in is the whole of the check; nothing here is scoped to who is asking.
+    del viewer
     path = site_icon_path(slug)
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND, headers=KEEPABLE)

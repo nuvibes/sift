@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* `Tasks and Activity > Logs`, under the log: record something slow, then read what held it up. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {
@@ -24,7 +23,6 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY, VERDICT_KEY } from './Recorder.search';
 
-	/* At most this many bars in the load chart: a five-minute recording is sampled every second. */
 	const MOST_BARS = 60;
 
 	onMount(() => {
@@ -70,7 +68,6 @@
 		{ id: 'others', label: COPY.others, paint: NEUTRAL }
 	];
 
-	/* The samples in at most `MOST_BARS` groups, each the average of its seconds. */
 	function loadBars(recording: Recording): ChartBar[] {
 		const samples = recording.samples.filter((one) => one.processor_sift !== null);
 		if (samples.length === 0) return [];
@@ -259,7 +256,6 @@
 		line-height: 1.5;
 	}
 
-	/* The claim leads; its figures are a sentence, so they are set as one. */
 	.headline {
 		font: var(--text-h2);
 	}
@@ -268,7 +264,6 @@
 		font: var(--text-h3);
 	}
 
-	/* One length for every request's bar, whatever its key holds: the bars compare by eye. */
 	.split {
 		inline-size: calc(var(--page-measure) / 2);
 		max-inline-size: 100%;

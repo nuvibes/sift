@@ -1,8 +1,4 @@
 <script lang="ts">
-	/* What a finished run found past its suggestions, folded: the numbers Sift uses, its
-	 * notes, the decoder, previews on the GPU and each installed model. How many readings were
-	 * disturbed is one line in view, since such a result may be wrong; which ones is folded, and one
-	 * alone is that line. */
 	import { Fold, SectionHeading } from '$lib/components/common';
 	import type { Recommendation, SelfTest } from '$lib/shell/selftest';
 	import Readings, { type Reading } from './Readings.svelte';
@@ -12,7 +8,6 @@
 
 	const M = COPY.measure;
 
-	/* The notes the server marks as warnings, a reading taken while other programs were busy. */
 	const warnings = $derived(selfTest.warnings);
 	const notes = $derived([
 		...(warnings.length > 1 ? warnings : []),
@@ -36,7 +31,6 @@
 		}));
 	}
 
-	/* The most memory one task took: a run on its own can take more than the model's first file. */
 	function oneTask(model: SelfTest['models'][number]): number {
 		const alone = model.levels.find((level) => level.at_once === 1);
 		return Math.max(model.megabytes ?? 0, alone?.megabytes ?? 0);
@@ -72,7 +66,6 @@
 				<p class="said" data-testid="self-test-note">{note}</p>
 			{/each}
 			{#if decode}
-				<!-- The two rates Generate and Identify read every file by. -->
 				<p class="said" data-testid="self-test-decode">
 					{M.decode(
 						Math.round(decode.frames_per_second),
@@ -88,7 +81,6 @@
 				</div>
 			{/if}
 			{#if models.length > 0}
-				<!-- A model not measured is said in the notes, so only the measured are listed. -->
 				<div data-testid="self-test-models">
 					<SectionHeading level={3}>{COPY.measure.models}</SectionHeading>
 					{#each models as model (model.name)}

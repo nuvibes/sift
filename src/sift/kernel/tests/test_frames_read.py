@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The frames a task reads of a video, by its products and the video's length."""
 
 from __future__ import annotations
 
@@ -20,16 +19,13 @@ async def _nothing(_context: object) -> None:
     ("job_type", "products", "seconds", "frames"),
     [
         ("identify_file", ("meaning",), 11, 11),
-        # The describing ladder thins out past 20 s; a face pass's count never falls.
         ("identify_file", ("meaning",), 30, 10),
         ("identify_file", ("faces", "meaning"), 30, 20),
         ("face_scan", None, 3600, 30),
         ("fingerprint_file", None, 2, 2),
-        # One frame of a video of any length.
         ("watermark_read", None, 3600, 1),
         ("thumbnail", None, 3600, 1),
         ("probe", None, 3600, 1),
-        # A length nobody read.
         ("face_scan", None, None, 1),
     ],
 )

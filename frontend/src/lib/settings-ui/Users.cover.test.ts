@@ -1,6 +1,3 @@
-/* Acting on a guest when it does not go through, the invite link by hand, and the page of what one
- * guest can see. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { drilldown } from './drilldown.svelte';
@@ -15,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 	del: vi.fn(),
 	copyText: vi.fn(),
 	show: vi.fn(),
-	/* A component that draws nothing: the groups and the rules have their own test files. */
 	nothing: () => {}
 }));
 
@@ -34,7 +30,6 @@ vi.mock('$lib/settings-ui/settings', async (original) => ({
 }));
 vi.mock('./GuestGroups.svelte', () => ({ default: mocks.nothing }));
 vi.mock('./GuestRules.svelte', () => ({ default: mocks.nothing }));
-/* Whose page is open is what this file asks of it. */
 vi.mock('./UserGrants.svelte', () => ({
 	default: (anchor: Comment, props: { user: string }) => {
 		const page = document.createElement('p');
@@ -76,7 +71,6 @@ async function draw(users = [GUEST, OTHER]) {
 
 const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
-/** Choose a verb from one guest's own menu. */
 async function choose(verb: string, username = 'wren') {
 	await vi.waitFor(() => {
 		flushSync();

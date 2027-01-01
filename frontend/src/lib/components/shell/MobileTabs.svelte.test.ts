@@ -1,16 +1,3 @@
-/*
- * The phone tab bar, which the design gallery deliberately cannot show.
- *
- * It is a singleton the layout renders, fixed to the bottom of the window and hidden on anything but a phone,
- * so drawing a second one on the gallery would put a duplicate bar over the page at exactly the
- * width the gallery is hardest to read at. That is a good reason to keep it off the gallery and no
- * reason at all to leave it unchecked.
- *
- * Four things here would be silent if they broke: which tab is lit (including on a screen reached
- * from the Library list), that every tab is a plain link to a screen of its own, that a guest is
- * not offered an admin's tab, and that the bar announces itself: it is one of two navigations in
- * the app carrying the same name, and whichever is showing is the only one a locator may resolve.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 
@@ -75,8 +62,6 @@ function tab(href: string): HTMLAnchorElement {
 
 describe('the bar a phone navigates with', () => {
 	it('draws the declared tabs, and takes them from the one list', () => {
-		/* Not a copy of them. A second list is a second answer to "what is on the phone bar" the day
-		   one of them moves. */
 		draw();
 
 		expect(tabs().map((one) => one.getAttribute('href'))).toEqual(
@@ -85,10 +70,6 @@ describe('the bar a phone navigates with', () => {
 	});
 
 	it('is the five places a phone is used from, in their order', () => {
-		/* Browse, Library, Remote, Downloads, More. Browse keeps meaning the wall of files, Library
-		   the list of every kind, and the Remote drives the desk's screens, one press from anywhere
-		   while something plays at the desk. A phone has no Theater: its own full screen holds one
-		   video, and a wall is several. */
 		draw();
 
 		expect(tabs().map((one) => one.lastElementChild?.textContent)).toEqual([
@@ -105,8 +86,6 @@ describe('the bar a phone navigates with', () => {
 
 		draw();
 
-		/* The Remote stays: a guest watches, and drives their own screens, which are all the server
-		   lists them. */
 		expect(tabs().map((one) => one.getAttribute('href'))).toEqual([
 			'/browse',
 			'/library',
@@ -126,7 +105,6 @@ describe('the bar a phone navigates with', () => {
 	});
 
 	it('stays lit on a deeper page of the same section', () => {
-		/* `/browse` is the section, not the page: a filter in the address must not unlight it. */
 		mocks.pathname = '/downloads/d-1';
 
 		draw();
@@ -135,7 +113,6 @@ describe('the bar a phone navigates with', () => {
 	});
 
 	it('lights Library on a screen its list leads to', () => {
-		/* People is reached from Library on a phone, so standing on a person is standing in Library. */
 		mocks.pathname = '/people/p-1';
 
 		draw();
@@ -166,13 +143,8 @@ describe('the bar a phone navigates with', () => {
 	});
 
 	it('leaves every press to the link: More is a screen of its own, not a panel', () => {
-		/* A tab that opened Settings itself would put its first section up with nothing behind it,
-		   and every way back would lead to that same section. A plain link to /more is a history entry that
-		   Back returns to. */
 		draw();
 
-		/* Read after every handler on the way up has had it, then stopped, because the test
-		   document cannot follow a link. */
 		let taken: boolean | undefined;
 		const seen = (event: Event) => {
 			taken = event.defaultPrevented;

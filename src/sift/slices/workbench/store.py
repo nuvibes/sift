@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading and writing the record of what was decided."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from sift.kernel.ledger import Actor, Reversal, record_event
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.vocabulary import LEDGER_QUEUE, Subject
 
-# Receipts and ledger events share one table; `_RECENT` is the receipts alone, newest first.
 _RECENT = (
     "SELECT * FROM workbench_decisions WHERE queue <> ?"
     " ORDER BY decided_at DESC, id DESC LIMIT ? OFFSET ?"
@@ -20,7 +18,6 @@ _RECENT = (
 _COUNT = "SELECT COUNT(*) AS total FROM workbench_decisions WHERE queue <> ?"
 _ONE = "SELECT * FROM workbench_decisions WHERE id = ?"
 
-# `reversed_at IS NULL` makes a second undo press a no-op rather than a second reversal.
 _MARK_REVERSED = (
     "UPDATE workbench_decisions SET reversed_at = ? WHERE id = ? AND reversed_at IS NULL"
 )
@@ -28,8 +25,6 @@ _MARK_REVERSED = (
 
 @dataclass(frozen=True, slots=True)
 class Decision:
-    """One decision as it was recorded."""
-
     id: str
     queue: str
     user_id: str | None
@@ -55,8 +50,6 @@ def _decision(row: object) -> Decision:
 
 
 class Store:
-    """The decision record. One per application."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
@@ -82,7 +75,6 @@ class Store:
         object: LedgerObject | None = None,
         via: str | None = None,
     ) -> str:
-        """Write down what a decision did on the caller's connection, in the same transaction."""
         return await record_event(
             connection,
             actor=Actor.user(user_id) if user_id else Actor.sift(via),
@@ -94,7 +86,6 @@ class Store:
         )
 
     async def recent(self, *, limit: int, offset: int) -> tuple[list[Decision], int]:
-        """Every receipt, newest first, unfolded, and how many there are. See `_RECENT`."""
         rows = await self._db.fetch_all(_RECENT, (LEDGER_QUEUE, limit, offset))
         totals = await self._db.fetch_all(_COUNT, (LEDGER_QUEUE,))
         total = int(totals[0]["total"]) if totals else 0
@@ -105,13 +96,11 @@ class Store:
         return None if row is None else _decision(row)
 
     async def mark_reversed(self, decision_id: str) -> bool:
-        """Claim a decision for reversal before its rows go back; False if somebody already has."""
         async with self._db.write() as connection:
             cursor = await connection.execute(_MARK_REVERSED, (self._now(), decision_id))
             return bool(cursor.rowcount)
 
     async def unmark_reversed(self, decision_id: str) -> None:
-        """Give the claim back, when the reversal turned out to do nothing."""
         async with self._db.write() as connection:
             await connection.execute(
                 "UPDATE workbench_decisions SET reversed_at = NULL WHERE id = ?", (decision_id,)

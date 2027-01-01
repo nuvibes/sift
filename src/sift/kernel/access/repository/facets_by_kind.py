@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The facet columns under some kinds of file alone, off the counts kept per kind."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ from sift.kernel.access.repository.asset_facets import (
 from sift.kernel.access.visibility_by_media import LINK_WHOLE_NOW
 from sift.kernel.sql_splice import splice
 
-# A column under some kinds of file, off the counts kept per kind: each kind's rows a range of its
-# own (`kind/value`), summed by value, since a file is of one kind.
 _BY_KIND = splice(
     """
 WITH c(value, permitted, concealed) AS (
@@ -35,7 +32,6 @@ summed(value, files) AS (
     KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'"),
 )
 
-# How many files of some kinds carry any person, for the people column's Has row.
 _PRESENCE_BY_KIND = splice(
     """
 SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
@@ -48,7 +44,6 @@ SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
 
 
 def _named_by_kind(facet: str, also: str = "") -> str:
-    """The people or Sites column kept per kind, `also` beside its concealed clause."""
     template, kind = (
         (_PEOPLE_BY_KIND, "media_person") if facet == "people" else (_SITES_BY_KIND, "media_site")
     )
@@ -57,8 +52,6 @@ def _named_by_kind(facet: str, also: str = "") -> str:
     )
 
 
-# The named columns under some kinds of file, a name two rows share counted once as
-# `_NAMED_COLUMN` counts it, from those rows' memberships of the kinds.
 _NAMED_BY_KIND = """<<BY_KIND>>,
 named(facet_value, object_id, files) AS (
   SELECT fx.name, fx.id, s.files
@@ -91,7 +84,6 @@ SELECT s.facet_value, COUNT(DISTINCT m.asset_id)
 
 
 def _linked_by_kind(facet: str, also: str = "") -> str:
-    """The tags or collections column kept per kind, `also` beside its concealed clause."""
     kind, table, hiding, key, members = _STORED_NAMED[facet]
     return _column(
         _NAMED_BY_KIND,
@@ -106,7 +98,6 @@ def _linked_by_kind(facet: str, also: str = "") -> str:
     )
 
 
-#: The columns kept per kind of file, by facet: a question of kinds alone reads them once whole.
 BY_KIND_COLUMNS: dict[str, str] = {
     "people": _named_by_kind("people"),
     "in": _column(_KEYED_BY_KIND, BY_KIND=_BY_KIND, SHOWN=_SHOWN, KIND="media_place"),
@@ -120,15 +111,12 @@ BY_KIND_COLUMNS: dict[str, str] = {
     "collections": _linked_by_kind("collections"),
 }
 
-#: The marker of a column kept per kind in another set than the one it is stored whole with.
 BY_KIND_FILLED_LATER: dict[str, str] = {"tags": LINK_WHOLE_NOW, "collections": LINK_WHOLE_NOW}
 
-#: The searched columns kept per kind, kept to the names holding `:match`.
 BY_KIND_MATCHED: dict[str, str] = {
     facet: _named_by_kind(facet, name_holds("fx.name")) for facet in ("people", "sites")
 } | {facet: _linked_by_kind(facet, name_holds("fx.name")) for facet in ("tags", "collections")}
 
-#: The Has row of a column kept per kind, by facet.
 BY_KIND_PRESENCE: dict[str, str] = {
     facet: _column(_PRESENCE_BY_KIND, SHOWN=_SHOWN, KIND="media_has_" + facet)
     for facet in ("people", "sites", "tags", "collections")

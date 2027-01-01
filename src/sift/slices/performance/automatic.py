@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The numbers an earlier version's benchmark wrote into the settings, put back on Automatic.
-
-It wrote what it measured where a person types a number, so the two read alike. Once per library,
-each stored number that was the benchmark's becomes Automatic, which now uses what was measured;
-any other is a person's and stays."""
 
 from __future__ import annotations
 
@@ -21,14 +16,12 @@ from sift.slices.performance.selftest_advice import AS_MEASURED
 
 log = get_logger(__name__)
 
-#: Under the History line, whose Undo puts each number back as one set by hand.
 SETTLED_DETAIL: Final = (
     "The numbers came from the benchmark. Automatic always uses the most recent"
     " benchmark, so running the benchmark again updates the numbers. Undo restores the previous"
     " numbers, except for settings you changed since."
 )
 
-#: The last change made to one setting, whoever made it.
 _LAST_CHANGE = """
 SELECT d.actor_kind, d.actor_id, d.payload
 FROM workbench_decision_subjects s JOIN workbench_decisions d ON d.id = s.decision_id
@@ -45,9 +38,6 @@ async def settle_stored_numbers(
     current: Callable[[], Awaitable[dict[str, int]]],
     save: Callable[..., Awaitable[str | None]],
 ) -> dict[str, int]:
-    """The numbers that became Automatic, by setting. The benchmark's are those it was the last to
-    write, by History, and those equal to what it recommends, which a press of its Apply stored.
-    `save` writes them as Sift, with one History line. Safe to run twice."""
     if await rates.numbers_settled():
         return {}
     stored = await current()

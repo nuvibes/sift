@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tie between a small width and a large one goes to the small one, whichever widths happened to
-be read again: fed the three whole runs of the card where 2 and 6 read within 1% of each other and
-the answer came out 6, 6 and 2."""
 
 from __future__ import annotations
 
@@ -19,19 +16,16 @@ from sift.slices.performance.choosing import (
 from sift.slices.performance.selftest_figures import how_sure
 from sift.slices.performance.tests.test_choosing import Machine, chosen, curve
 
-#: What the card's choice runs on when nothing was kept (`measure_encoder.CAREFUL_PREVIEWS`).
 HELD = 1
 
 
 def figure(candidate: int, middle: float, low: float, high: float, readings: int = 3) -> Figure:
-    """A figure whose readings give this middle and this low and high (`Figure.half`)."""
     shape = {2: [1.0, -1.0], 3: [1.0, -1.0, 0.0], 4: [1.0, -1.0, 0.5, -0.5]}[readings]
     unit = Figure(candidate, tuple(middle + step for step in shape)).half
     scale = (high - low) / 2 / unit
     return Figure(candidate, tuple(middle + step * scale for step in shape))
 
 
-#: The three runs as recorded on the quiet PC: what was read again, and what was read once.
 RUN_1 = (
     [
         figure(4, 1.6388, 0.9535, 2.3242, 4),
@@ -73,7 +67,6 @@ def test_the_three_runs_give_one_answer_the_smaller(
 
 
 def test_which_widths_were_read_again_does_not_change_the_answer() -> None:
-    """Run 1 as if 2 had been read again and 6 only once: still 2."""
     swapped = (
         [figure(2, 1.7479, 1.20, 2.30, 4), figure(4, 1.6388, 0.9535, 2.3242, 4)],
         {1: 1.1537, 3: 1.29, 6: 1.7719, 8: 1.5654},
@@ -112,7 +105,6 @@ def test_the_screen_says_the_smaller_won() -> None:
 
 
 async def test_after_a_climb_the_smallest_near_the_best_is_read_again_and_runs() -> None:
-    """The card's curve with 2 and 6 alike: the climb's best is 6, and 2 is read again and wins."""
     rates = {1: 1.15, 2: 1.75, 3: 1.29, 4: 1.64, 6: 1.77, 8: 1.57}
     machine = Machine(curve(**{f"c{at}": value for at, value in rates.items()}), noise=0.005)
     found = await chosen(machine, tuple(rates), climb=0.05, near=3, max_warmups=0)

@@ -21,10 +21,6 @@
 	import type { Verb } from '$lib/components/common/verbs';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { SideScroll } from '$lib/components/common/side-scroll.svelte';
-	/*
-	 * Who is in this file, as faces. A face with no name is drawn as one and nothing asks why: the
-	 * server has settled who this account may be told about. Absent when there is nothing.
-	 */
 	import {
 		facesOf,
 		formatRange,
@@ -60,43 +56,27 @@
 	interface Props {
 		id: string;
 		seekable?: boolean;
-		/** A new object each time, so the same face twice works. */
 		onseek?: (moment: { ms: number }) => void;
 	}
 
 	let { id, seekable = false, onseek }: Props = $props();
 
 	let faces = $state<Sighting[]>([]);
-	/* False only for a file still waiting for its first look; no faces after one says nothing. */
 	let looked = $state(true);
-	/* Why no look is coming, where the file's read gave up for good. */
 	let whyNot = $state<string | null>(null);
 	let busy = $state(false);
 	let confirmRemove = $state(false);
 	let confirmAside = $state(false);
 	let naming = $state(false);
 
-	/**
-	 * ONE box for both questions, one key (`confirm.face_removal`); reset on open, written on
-	 * press.
-	 */
 	let stopAsking = $state(false);
 
-	/* Read early; until it lands the guard stays. */
 	$effect(() => {
 		if (session.isAdmin) void recallInterfaceState();
 	});
 
-	/*
-	 * The face a destructive verb was pressed on, outliving the press until the dialog is answered.
-	 */
 	let aimed = $state<Sighting | null>(null);
 
-	/**
-	 * Every verb for one face, as buttons on its card: name (an admin's), take a name off only
-	 * where the name is visible, open its group only while the pile still exists. A face with a
-	 * person on it is in no group by design, so that place goes to the person instead.
-	 */
 	function verbsFor(face: Sighting): Verb[] {
 		const grouped = groupOf(face);
 		const person = grouped ? null : face.person_id;
@@ -104,7 +84,6 @@
 			aimed = face;
 			act();
 		};
-		/* The ones a face cannot take are disabled with their reason, so presses stay in place. */
 		const why: Partial<Record<string, string>> = {
 			'show-group': grouped ? undefined : turnedAway(face) ? TURNED : NOT_IN_A_GROUP,
 			undo: face.person_id ? undefined : NOT_NAMED
@@ -137,10 +116,6 @@
 		});
 	}
 
-	/**
-	 * What a phone's row opens: the card's play and its doors, then the card's verbs, each saying
-	 * under it what its tooltip says. The doors alone for a guest.
-	 */
 	function rowVerbs(face: Sighting): Verb[] {
 		const play: Verb[] =
 			seekable && onseek
@@ -164,7 +139,6 @@
 
 	const few = new FirstFew(() => faces.length);
 
-	/* Two functions sharing the QUESTION, not the act. */
 	function askOrSetAside(): void {
 		if (faceRemovalConfirmSkipped()) {
 			void setAside();
@@ -183,25 +157,21 @@
 		confirmRemove = true;
 	}
 
-	/* Fills `peopleStore` on opening, or the sheet opens on "Nothing matched." */
 	function askWhoThisIs(): void {
 		void peopleStore.load();
 		naming = true;
 	}
 
-	/* Turned past the quality bar's angle: kept to be named, never named by Sift alone. */
 	function turnedAway(face: Sighting): boolean {
 		return face.turned === true;
 	}
 
 	const TURNED = 'Turned too far from the camera';
-	/* An unnamed face waits for the grouping an Identify run ends with, never in no group for good. */
 	const NOT_IN_A_GROUP = 'Not in a group yet. Sift groups this face the next time Identify runs.';
 	const NOT_NAMED = 'Not named yet';
 	const SHOW_PERSON = 'Show this Person';
 	const NOT_LOOKED = "Sift hasn't checked this file for faces yet";
 
-	/* The file's own Run task press for Faces, where this account may press it. */
 	$effect(() => {
 		if (session.isAdmin) loadRunNowGroups();
 	});
@@ -215,31 +185,23 @@
 			)[0] ?? null
 	);
 
-	/* The group a face waits in while it still exists, for every door onto it. */
 	function groupOf(face: Sighting): Sighting | null {
 		return face.pile_id && face.pile_status ? face : null;
 	}
 
-	/* From the one function that knows where a pile lives. */
 	function groupHref(face: Sighting): string | null {
 		const grouped = groupOf(face);
 		return grouped?.pile_id ? pileHref({ id: grouped.pile_id, status: grouped.pile_status }) : null;
 	}
 
-	/* A verb runs a handler, so it navigates; the name is the anchor. */
 	async function openTheGroup(face: Sighting): Promise<void> {
 		const href = groupHref(face);
 		if (href) await goto(href);
 	}
 
 	const searchPeople = async (typed: string) => (await peopleNamed(typed)).map(personRow);
-	/* Through `personRow`, so a row has its face. */
 	const personChoices = $derived(peopleStore.items.map(personRow));
 
-	/**
-	 * One face, one person; the rest of its group is named with it, which `changed` counts, and it is
-	 * read: the server skips a face that already carries somebody.
-	 */
 	async function nameIt(chosen: Choice[]) {
 		const face = aimed;
 		const who = chosen[0];
@@ -249,7 +211,6 @@
 			const done = await nameFaces([face.track_id], whoIs(who), true);
 			const named = { id: done.person_id ?? who.id, name: done.person_name ?? who.name };
 			if (done.skipped > 0) {
-				// Before the "already named" reading: a face left out by the vault is not that.
 				announceSkipped(done, 'face');
 			} else if (done.changed === 0) {
 				toasts.show('That face already has a name', { tone: 'info' });
@@ -280,7 +241,6 @@
 		}
 	}
 
-	/* No toast: the sheet reports once, by what it goes on to do. */
 	function makePerson(name: string): Promise<Choice> {
 		return Promise.resolve(typedPerson(name));
 	}
@@ -306,7 +266,6 @@
 		}
 	}
 
-	/* Written here, before the act: "stop asking" is true either way. */
 	function confirmedAside(): void {
 		if (stopAsking) skipFaceRemovalConfirm();
 		void setAside();
@@ -349,11 +308,9 @@
 		}
 	}
 
-	/* A string, so a replaced record object does not re-run everything. */
 	const heldId = $derived(id);
 
 	$effect(() => {
-		// Cleared before the request, or the last file's faces sit under the new picture.
 		const wanted = heldId;
 		faces = [];
 		looked = true;
@@ -366,30 +323,20 @@
 		});
 	});
 
-	/*
-	 * Names land on faces long after the scan, so the library bell re-reads
-	 * (`FaceService.rematch`).
-	 */
 	reloadOnLibraryChange(() => reload());
 
-	/* `SideScroll`, shared with the lookalikes strip. */
 	const strip = new SideScroll();
 
 	$effect(() => strip.watch());
 </script>
 
-<!--
-One face across: crop left, name top, verbs bottom right. No context menu: every verb is a button.
--->
 {#snippet picture(face: Sighting)}
 	<img src={cropUrl(face)} alt="" loading="lazy" />
 {/snippet}
 
-<!-- The name OVER the press, as a sibling, since a link cannot sit inside a button. -->
 {#snippet nameAndWhen(face: Sighting)}
 	{@const grouped = groupHref(face)}
 	<span class="beside">
-		<!-- Only the mark for a QUESTION beside the name. -->
 		<span class="naming">
 			{#if face.person_id && face.person_name}
 				<a class="who goes" href={pageOf('person', face.person_id)}>{face.person_name}</a>
@@ -413,9 +360,6 @@ One face across: crop left, name top, verbs bottom right. No context menu: every
 	</span>
 {/snippet}
 
-<!--
-Turned away: matched, but never grouped or a reference; a mark, so the card keeps its shape.
--->
 {#snippet turnedMark(face: Sighting)}
 	{#if turnedAway(face)}
 		<Tooltip label={TURNED} placement="top">
@@ -425,7 +369,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/snippet}
 
 {#snippet verbButton(face: Sighting, verb: Verb)}
-	<!-- A face card's own presses, on a card that is itself small: the small ones. -->
 	<Hint
 		heading={verb.why ? verb.label : (oneFaceSays(verb.id) ?? verb.label)}
 		sentence={verb.why ? sentenceOf(verb.why) : ''}
@@ -444,7 +387,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	</Hint>
 {/snippet}
 
-<!-- A phone's row: the face, who it is, and one press that opens everything the card holds. -->
 {#snippet asRow(face: Sighting)}
 	{@const verbs = rowVerbs(face)}
 	{@const name = face.person_name ?? NOT_NAMED}
@@ -482,10 +424,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	{@const acts = session.isAdmin ? verbsFor(face) : []}
 	{@const keeps = acts.filter((verb) => !verb.destructive)}
 	{@const destroys = acts.filter((verb) => verb.destructive)}
-	<!--
-	The whole card is the press; the verbs are a sibling raised over it, their room taken by
-	`.beside`.
-	-->
 	<div
 		class="card"
 		class:acting={acts.length > 0}
@@ -493,7 +431,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		style:--apart={destroys.length > 0 && keeps.length > 0 ? 1 : 0}
 	>
 		{#if seekable && onseek}
-			<!-- `Pressable`, from the moment of the PICTURE. -->
 			<Pressable
 				class="whole"
 				radius="md"
@@ -504,7 +441,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 				{@render picture(face)}
 			</Pressable>
 		{:else if groupOf(face)}
-			<!-- A photograph's card presses through to the face's group. -->
 			<Pressable
 				class="whole"
 				radius="md"
@@ -519,11 +455,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		{/if}
 		{@render nameAndWhen(face)}
 		{#if acts.length > 0}
-			<!--
-			The same five verbs on every face, disabled with a reason where they do not apply.
-			Discard and
-			Delete carry `ONE_FACE_SAYS`; the destructive one comes last, a step apart.
-			-->
 			<div class="doings">
 				{#each keeps as verb (verb.id)}{@render verbButton(face, verb)}{/each}
 				{#if destroys.length > 0}
@@ -536,7 +467,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	</div>
 {/snippet}
 
-<!-- One snippet for both questions, worded for the stronger verb; the whole row is the control. -->
 {#snippet dontAsk()}
 	<div class="again">
 		<Pressable
@@ -553,7 +483,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/snippet}
 
 {#snippet arrow(way: -1 | 1, name: 'chevron_left' | 'chevron_right', words: string)}
-	<!-- Named shared buttons, reachable by everybody, at the shared pace (`nudgeDelay`). -->
 	<Tooltip label={words}>
 		<Button
 			tone="ghost"
@@ -571,9 +500,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/snippet}
 
 {#if faces.length === 0 && !looked}
-	<!-- Never looked at is not the same as nobody found; the press is the file's own Run task. -->
 	<section class="faces unlooked" aria-label="Faces in this file">
-		<!-- A read that gave up for good: its sentence, and no press that would wait for ever. -->
 		{#if whyNot !== null}
 			<Note>{whyNot}</Note>
 		{:else}
@@ -618,7 +545,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		</Fold>
 	</section>
 
-	<!-- The sheet "Add to > Person" opens. -->
 	<PickDialog
 		bind:open={naming}
 		title="Who is this?"
@@ -633,7 +559,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		oncreate={makePerson}
 	/>
 
-	<!-- One question in two words; the verb on the button is the card's word. -->
 	<ConfirmDialog
 		bind:open={confirmAside}
 		title="Discard this face?"
@@ -661,14 +586,12 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {/if}
 
 <style>
-	/* The column holding these owns the gap (`.under` in `AssetView`). */
 	.faces {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
 	}
 
-	/* The sentence at the start, its press at the end. */
 	.unlooked {
 		flex-direction: row;
 		align-items: center;
@@ -687,7 +610,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		flex: 1 1 auto;
 	}
 
-	/* ONE ROW, or thirty sightings would be four rows of crops. */
 	ul {
 		display: flex;
 		flex-wrap: nowrap;
@@ -697,7 +619,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		list-style: none;
 	}
 
-	/* A phone's rows, one under another in the sheet's own scroll. */
 	.listed {
 		flex-direction: column;
 		gap: 0;
@@ -743,10 +664,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		flex: 1;
 	}
 
-	/*
-	 * A grid of two columns, crop and name, the press spanning both and the name's column laid over
-	 * it, so the name can be a link. The box from `Panel`'s tokens, which has no zero-inset state.
-	 */
 	.card {
 		--crop: 4rem;
 		position: relative;
@@ -758,7 +675,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		background: var(--sift-card);
 	}
 
-	/* The press IS the card; `:global` for `Pressable`. */
 	.card :global(.whole) {
 		grid-column: 1 / -1;
 		grid-row: 1;
@@ -767,7 +683,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		align-items: stretch;
 	}
 
-	/* Over the press; it takes no pointer itself. */
 	.beside {
 		grid-column: 2;
 		grid-row: 1;
@@ -782,7 +697,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		padding-inline-end: var(--space-2);
 	}
 
-	/* The verbs' room, from `--control-height-sm` and `--verbs`, never a number written here. */
 	.acting .beside {
 		padding-block-end: calc(var(--control-height-sm) + var(--space-1));
 		min-inline-size: calc(
@@ -811,7 +725,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		margin-inline-start: 0;
 	}
 
-	/* The card's corner on the two shared edges; `object-fit: cover`, the height stretched. */
 	img {
 		inline-size: var(--crop);
 		align-self: stretch;
@@ -821,7 +734,6 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		background: var(--sift-surface-3);
 	}
 
-	/* Wraps: a mark on the name's line would widen the card past the strip. */
 	.naming {
 		display: flex;
 		flex-wrap: wrap;

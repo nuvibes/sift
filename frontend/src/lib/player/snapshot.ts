@@ -1,10 +1,3 @@
-/*
- * Keeping a piece of what plays: the last seconds as a clip (`clipTheStretch`), or a screenshot of
- * the frame, the player or the window (those two in the app only). Where it goes is
- * `playback.screenshot`: the clipboard by default, or the library; never the machine's Downloads.
- * Where a browser refuses the clipboard, it downloads; a copy that fails says so.
- */
-
 import { stampForAFileName } from '$lib/shell/when';
 import { bridge, type CaptureArea } from '$lib/bridge';
 import { triggerDownload } from '$lib/capture/copy-out';
@@ -21,7 +14,6 @@ import { ACTS } from './acts';
 
 export const LAST_SECONDS = [5, 10, 30, 60] as const;
 
-/** Near the start, what there is; null when nothing is behind the playhead. */
 export function lastStretch(
 	playheadSeconds: number,
 	seconds: number
@@ -32,7 +24,6 @@ export function lastStretch(
 	return { startMs, durationMs: endMs - startMs };
 }
 
-/** One function for the player and a cell (`ClipButton`). */
 export async function keepTheLast(
 	of: string,
 	playheadSeconds: number,
@@ -90,7 +81,7 @@ export function frameName(playheadSeconds: number): string {
 function download(blob: Blob, filename: string): void {
 	const address = URL.createObjectURL(blob);
 	triggerDownload(address, filename);
-	// Revoking immediately can cancel the download in some browsers.
+	// quirk: Revoking an object URL right after the click cancels the download in some browsers
 	setTimeout(() => URL.revokeObjectURL(address), 1000);
 }
 
@@ -115,9 +106,7 @@ const SCREENSHOT_KEY = 'playback.screenshot';
 const SCREENSHOT_FOLDER_KEY = 'playback.screenshot_folder';
 type ShotAction = 'copy' | 'save';
 
-/* WHY NOT FOLLOWED: read fresh at every press and never held, so a change made anywhere
-   applies to the next screenshot with nothing to follow. */
-/** What this person asked a screenshot to do, and where a saved one goes ('' is the default). */
+/* WHY NOT FOLLOWED: read fresh at every press and never held, so a change made anywhere applies to the next screenshot with nothing to follow. */
 async function asked(): Promise<{ action: ShotAction; folder: string }> {
 	try {
 		const values = await fetchSettingValues();
@@ -134,22 +123,17 @@ async function asked(): Promise<{ action: ShotAction; folder: string }> {
 const SAVED = 'Screenshot saved to your library';
 const NOT_COPIED = "Sift couldn't copy the screenshot";
 
-/** What the toast says once a saved screenshot is in the library, and how. */
 interface Saying {
 	said: string;
 	tone?: 'success';
 }
 const SAVED_AS_ASKED: Saying = { said: SAVED, tone: 'success' };
 
-/** Soon, then less often, for as long as a small picture could take. */
 const LANDED_WAITS_MS = [250, 250, 500, 1000] as const;
 const LANDED_FOR_MS = 30_000;
 
 type JobRow = components['schemas']['JobView'];
 
-/*
- * THE TOAST OPENS THE NEW FILE, so it waits for the import's first step to name it (`subject_id`).
- */
 async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Promise<void> {
 	const job = encodeURIComponent(jobId);
 	for (let tried = 0, waited = 0; waited < LANDED_FOR_MS; tried += 1) {
@@ -175,9 +159,7 @@ async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Pr
 				toasts.show(row.note);
 				return;
 			}
-		} catch {
-			// A dropped read while the import runs is not an answer. Keep asking.
-		}
+		} catch {}
 		const wait = LANDED_WAITS_MS[Math.min(tried, LANDED_WAITS_MS.length - 1)];
 		await new Promise((wake) => setTimeout(wake, wait));
 		waited += wait;
@@ -185,7 +167,6 @@ async function sayWhereItLanded(jobId: string, name: string, saying: Saying): Pr
 	toasts.show(saying.said, { tone: saying.tone });
 }
 
-/* The import decides the name (`<name>-ss.png`, numbered). */
 async function landedName(assetId: string, sent: string): Promise<string> {
 	try {
 		const file = await request<{ filename?: string | null; original_filename?: string | null }>(
@@ -198,7 +179,6 @@ async function landedName(assetId: string, sent: string): Promise<string> {
 	}
 }
 
-/* Through the upload's door; an empty folder is the default downloads folder. An admin's alone. */
 async function saveToLibrary(
 	picture: Blob,
 	name: string,
@@ -228,7 +208,6 @@ async function saveToLibrary(
 	}
 }
 
-/** Exported for its test: the choice between clipboard, library and download. */
 export async function deliver(
 	picture: Blob,
 	name: string,
@@ -236,7 +215,6 @@ export async function deliver(
 	copies = false
 ): Promise<void> {
 	const { action, folder } = await asked();
-	// `copies`: a press that says the clipboard is where it goes, whatever a screenshot is set to.
 	if (
 		!copies &&
 		action === 'save' &&
@@ -253,7 +231,6 @@ export async function deliver(
 		toasts.show(`Your browser can't copy pictures here, so Sift downloaded ${name}`);
 		return;
 	}
-	// The app never drops the picture: an admin's goes into the library, anyone else's downloads.
 	if (session.isAdmin) {
 		await saveToLibrary(picture, name, folder, of, {
 			said: `${NOT_COPIED}, so it was saved to your library`
@@ -264,7 +241,6 @@ export async function deliver(
 	toasts.show(`${NOT_COPIED}, so ${name} was downloaded`, { tone: 'error' });
 }
 
-/** `stage` for the player as drawn, `still` for a picture, `of` to name a saved one. */
 export async function takeShot(
 	shot: Shot,
 	{
@@ -278,7 +254,6 @@ export async function takeShot(
 		stage: HTMLElement | null;
 		still?: HTMLImageElement | HTMLCanvasElement | null;
 		of?: string | null;
-		/** Always to the clipboard. */
 		copies?: boolean;
 	}
 ): Promise<void> {
@@ -291,14 +266,12 @@ export async function takeShot(
 	await deliver(taken.picture, taken.name, of, copies);
 }
 
-/* WHAT THE SHUTTER COVERS IS WHAT WAS PHOTOGRAPHED; null is the whole screen. */
 function shutterArea(shot: Shot, source: Pictured | null, stage: HTMLElement | null): Box | null {
 	if (shot === 'window') return null;
 	if (shot === 'player' && stage !== null) return stage.getBoundingClientRect();
 	return source === null ? null : drawnBox(source);
 }
 
-/* Inside its `object-fit: contain` bars. */
 export function drawnBox(source: Pictured): Box {
 	const box = source.getBoundingClientRect();
 	const natural =
@@ -342,7 +315,6 @@ async function pictureOf(
 		};
 	}
 	const area: CaptureArea | null = shot === 'player' && stage !== null ? areaOf(stage) : null;
-	/* The player without its controls (`shooting`); the window as it is. */
 	const bare = shot === 'player';
 	if (bare) document.documentElement.classList.add('shooting');
 	try {
@@ -361,7 +333,6 @@ function areaOf(element: HTMLElement): CaptureArea {
 
 const SETTLE_LIMIT_MS = 500;
 
-/* Let the menu leave first: one frame, then every animation with an end, up to a limit. */
 async function settled(): Promise<void> {
 	await nextFrame();
 	const running =

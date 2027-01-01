@@ -1,8 +1,3 @@
-/* The period's answer, as Insights and its Stats view read it: asked for the place it is given, an
- * answer to a place already left dropped, a failure said, and a re-read that replaces only a
- * different answer, waits out a period still loading and runs once more for a bell that rang
- * meanwhile. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -28,7 +23,6 @@ function page(from: string): InsightsPage {
 	};
 }
 
-/** A promise and the hands that settle it, so a test decides when an answer lands. */
 function later<T>() {
 	let settle!: (value: T) => void;
 	let refuse!: (error: unknown) => void;
@@ -120,7 +114,6 @@ it('re-reads in place: a different answer replaces it, the same one stays, an ar
 	await read.reread();
 	expect(read.answer?.today_is_live).toBe(true);
 	expect(read.arrival).toBe(1);
-	/* A failed re-read leaves the page as drawn. */
 	mocks.get.mockRejectedValue(new Error('down'));
 	await read.reread();
 	expect([read.failed, read.answer?.today_is_live]).toEqual([false, true]);

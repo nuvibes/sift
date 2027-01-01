@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The caption buttons painted in the page's own colours, where there is a window to paint. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { dressTitleBar } from './titlebar.svelte';
 
 const root = document.documentElement;
-/** A color as the window takes it, from its channels. */
 const hex = (...channels: number[]) =>
 	'#' + channels.map((one) => one.toString(16).padStart(2, '0')).join('');
 const SURFACE = hex(30, 32, 36);

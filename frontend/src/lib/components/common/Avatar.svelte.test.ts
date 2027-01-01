@@ -1,12 +1,3 @@
-/*
- * The ground under a picture that is a mark.
- *
- * A site's logo is drawn at the letter's measure on the tint the letter would have stood on, so a
- * wall of sites reads as one thing whether a row has a logo or an initial. Both halves live in this
- * file's stylesheet, aimed at a class on the root, so what a test can hold is that the root wears
- * it; the measure itself is checked in a browser.
- */
-
 import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -56,13 +47,6 @@ it('carries the name hue on the root, so the letter and a mark stand on one colo
 	expect(root.style.getPropertyValue('--hue')).not.toBe('');
 });
 
-/*
- * Every mark at one measure, the letter's.
- *
- * Read out of the stylesheet rather than measured: `30cqi` is a container query unit, and jsdom
- * lays nothing out, so a computed style would be empty whatever the rule said. What is held is that
- * the box is a size and not a ceiling, at the same measure as the monogram's type.
- */
 it("draws a mark at the letter's own measure, never at the size the picture happens to be", () => {
 	const source = readFileSync('src/lib/components/common/Avatar.svelte', 'utf8');
 	const box = source.slice(source.indexOf('.avatar.portrait .picture.mark'));
@@ -70,28 +54,18 @@ it("draws a mark at the letter's own measure, never at the size the picture happ
 
 	expect(rule).toContain('inline-size: 30cqi');
 	expect(rule).toContain('block-size: 30cqi');
-	// A ceiling would make a mark's size a fact about the site's web server.
 	expect(rule).not.toContain('max-inline-size');
 	expect(rule).not.toContain('max-block-size');
-	// The letter is set at the same measure, which is what "the same size as the letter" means.
 	expect(source).toContain('font-size: 30cqi');
-	// And it is fitted into that box whole rather than cropped to it: a logo has no spare edges.
 	expect(source).toContain('object-fit: contain');
 });
 
-/*
- * The ground is the mark's own colour, the way an entity page's backdrop is its cover's. The blur
- * and the scrim are the page's own tokens, so a tile and a page cannot wash a picture at two
- * strengths.
- */
 it('lays the mark down again, blurred, as the tile it stands on', () => {
 	const root = draw({ src: '/api/sites/x/cover', shape: 'portrait', mark: true });
 	const ground = root.querySelector<HTMLImageElement>('img.ground');
 
 	expect(ground).not.toBeNull();
-	// The same address, so the browser serves it from what it already has.
 	expect(ground?.getAttribute('src')).toBe('/api/sites/x/cover');
-	// It is the picture below, out of focus, and there is nothing in it to read out.
 	expect(ground?.getAttribute('aria-hidden')).toBe('true');
 	expect(ground?.getAttribute('alt')).toBe('');
 	expect(root.querySelector('.ground-scrim')).not.toBeNull();
@@ -100,7 +74,6 @@ it('lays the mark down again, blurred, as the tile it stands on', () => {
 	const rule = source.slice(source.indexOf('.avatar.portrait.mark .ground {'));
 	expect(rule.slice(0, rule.indexOf('}'))).toContain('blur(var(--band-blur))');
 	const scrim = source.slice(source.indexOf('.avatar.portrait.mark .ground-scrim {'));
-	// The page's own scrim, and no other.
 	expect(scrim.slice(0, scrim.indexOf('}'))).toContain('background: var(--band-scrim)');
 });
 
@@ -109,11 +82,6 @@ it('lays no ground under a still out of a clip, which fills the tile on its own'
 	expect(root.querySelector('img.ground')).toBeNull();
 });
 
-/*
- * One ground for every mark: nothing about the mark's colour reaches the tile. The pack's tone is
- * not an input here, and the stylesheet names no ground but the tint and no scrim but the page's; a
- * separate ground for dark marks would make two kinds of tile.
- */
 function source(): string {
 	return readFileSync('src/lib/components/common/Avatar.svelte', 'utf8');
 }
@@ -129,12 +97,10 @@ it('lays the same blurred copy and the same scrim under every portrait mark', ()
 	const root = redraw({ src: '/api/sites/x/cover', shape: 'portrait', mark: true });
 	expect(root.querySelector('img.ground')).not.toBeNull();
 	expect(root.querySelector('.ground-scrim')).not.toBeNull();
-	// No class on the root that a second ground could hang from.
 	const classes = [...root.classList].filter((one) => !one.startsWith('svelte-'));
 	expect(classes.sort()).toEqual(['avatar', 'mark', 'portrait']);
 
 	const text = source();
-	// Nothing in the stylesheet or the props varies the ground by what the mark looks like.
 	expect(text).not.toMatch(/\btone\b\s*[?:=]|tone-|--tone-ground|--tint-light|--mark-scrim/);
 	const tile = text.slice(text.indexOf('.avatar.portrait.mark {'));
 	expect(tile.slice(0, tile.indexOf('}'))).toContain('background: var(--tint);');
@@ -146,18 +112,6 @@ it('lays no ground under a mark in a face box, which the mark fills on its own',
 	expect(root.querySelector('.ground-scrim')).toBeNull();
 });
 
-/*
- * The arithmetic, from the two stylesheets rather than from a comment: every hue a name can give,
- * in every base, a one-colour mark on the thinnest and thickest ground the blur can make under it
- * (its blurred copy transparent, and solid).
- *
- * A light mark is held to the floors: 4.5:1 for pure white, because a wordmark is words, and 3:1
- * for one at the edge of the `light` tone (level 190, `scripts/site_icon_art.py tone_of`).
- *
- * A plain black mark is not held to a floor: on this ground it reads at 1.03:1 at the worst hue,
- * and one ground for every tile is preferred over it. That number is what is held, so a change to
- * the tint or scrim that makes the dark case worse fails here.
- */
 it('holds a light mark above the floor on the one ground, and pins the black mark where it was decided', () => {
 	const avatar = source();
 	const css = readFileSync('src/app.css', 'utf8');
@@ -197,17 +151,9 @@ it('holds a light mark above the floor on the one ground, and pins the black mar
 	}
 	expect(worst.white).toBeGreaterThanOrEqual(4.5);
 	expect(worst.lightEdge).toBeGreaterThanOrEqual(3);
-	// The floor is the accepted value (1.025:1, on obsidian, the darkest ground; 1.057:1 on
-	// midnight), not a standard it meets. White reads 11.03:1 and the light edge 6.94:1, both on
-	// chrome.
 	expect(worst.black).toBeGreaterThanOrEqual(1.025);
 });
 
-/*
- * A bare mark: in a row listing sites, the face box's ground would read as a plate behind every
- * logo, since most of the pack is a disc or shape on a transparent square. Bare, the logo stands on
- * nothing; the letter keeps its tile.
- */
 it('draws a bare mark on no ground, and keeps the tile for the letter', () => {
 	const root = redraw({ src: '/api/sites/icons/for?host=x.test', mark: true, bare: true });
 	expect(root.classList.contains('bare')).toBe(true);
@@ -216,9 +162,7 @@ it('draws a bare mark on no ground, and keeps the tile for the letter', () => {
 	const rule = text.slice(text.indexOf('.avatar.bare {'));
 	const body = rule.slice(0, rule.indexOf('}'));
 	expect(body).toContain('background: none');
-	// Nothing clipped: the holder's radius would otherwise take the corners off the logo.
 	expect(body).toContain('overflow: visible');
-	// The letter is drawn on its own tint whatever the box does, and takes the corner itself.
 	const letter = text.slice(text.indexOf('.avatar.bare .monogram {'));
 	expect(letter.slice(0, letter.indexOf('}'))).toContain('border-radius: inherit');
 	const monogram = text.slice(text.indexOf('\t.monogram {'));
@@ -234,11 +178,6 @@ it('is never bare off a face mark: a portrait keeps its ground, a still is not a
 	expect(bare({ src: '/api/sites/x/cover', mark: true })).toBe(false);
 });
 
-/*
- * The letter is the size of a mark. A mark on a portrait is a `30cqi` square; the letter's capital is
- * made that tall by sizing the face by its capital rather than by the em, which is taller than any
- * capital. Read off the stylesheet: jsdom lays nothing out.
- */
 it("sizes the letter by its capital, so it is as tall as a site's mark beside it", () => {
 	const css = readFileSync('src/lib/components/common/Avatar.svelte', 'utf8');
 	const rule = css.match(/\n\t\.monogram \{([^}]*)\}/);
@@ -249,7 +188,6 @@ it("sizes the letter by its capital, so it is as tall as a site's mark beside it
 });
 
 it("draws a glyph in the letter's place where it is given one and nothing loads", () => {
-	/* A song with no cover: the music glyph on the name's tint, never the song's first letter. */
 	const root = draw({ name: 'Lantern Hum', glyph: 'music_note_2' });
 	const monogram = root.querySelector('.monogram');
 	expect(monogram?.querySelector('.icon')).not.toBeNull();
@@ -262,11 +200,6 @@ it('draws the letter where no glyph is given', () => {
 	expect(root.querySelector('.monogram')?.textContent?.trim()).toBe('L');
 });
 
-/*
- * A picture on its way is a blank box, never the letter. The letter says nobody chose a picture,
- * so drawn while a cover loads it would read as a person with no cover until the row was drawn again.
- * The browser's loader is stood in for, because the test document never loads a picture.
- */
 class Answering {
 	static answers: Record<string, 'load' | 'error'> = {};
 	onload: (() => void) | null = null;

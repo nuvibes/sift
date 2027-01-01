@@ -1,10 +1,3 @@
-/*
- * The wall of unnamed piles, and two things held about it.
- *
- * Naming must work when the person is not in the library yet: the picker's create row makes them
- * here, without a trip to People. And the wall has a selection: the long-press-then-click gesture
- * that works on every other wall of tiles picks a pile here rather than opening it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, tick } from 'svelte';
 
@@ -16,7 +9,6 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import type { PileStatus } from '$lib/people/faces.svelte';
 import { noServerAt } from '../../../test-setup';
 
-/* Left unanswered on purpose: the card art and the interface settings, read and kept on the way past. */
 noServerAt('/api/creator-art', '/api/settings/interface');
 
 const faceGroups = vi.fn();
@@ -29,7 +21,6 @@ const fingerprintOffers = vi.fn();
 const makePersonFromFingerprints = vi.fn();
 const goneTo = vi.fn();
 
-/* The sentence stays the module's own, so the card is checked against the words it really says. */
 vi.mock('$lib/people/fingerprint-offers', async (importActual) => ({
 	...(await importActual<typeof import('$lib/people/fingerprint-offers')>()),
 	fingerprintOffers: (...a: unknown[]) => fingerprintOffers(...a),
@@ -58,10 +49,8 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	cropUrl: (id: string) => `/api/faces/${id}/crop`
 }));
 
-/* Invented for this file. Nobody real, which is the rule for a fixture in this repo. */
 const EVERYBODY = [{ id: 'person-1', name: 'Ada Lovelace' }];
 const madePerson = vi.fn(async (name: string) => ({ id: 'person-new', name }));
-/** What the picker asked the server for, in order. */
 const lookedUp: string[] = [];
 
 vi.mock('$lib/people/people.svelte', () => ({
@@ -71,9 +60,6 @@ vi.mock('$lib/people/people.svelte', () => ({
 		},
 		loaded: true,
 		loading: false,
-		/* One PAGE of people for the picker, filtered by what is typed, with the count of what did
-		   not fit: the server's own answer, because the wall's cached page is not what a name is
-		   looked up in. */
 		choices: async (typed: string) => {
 			lookedUp.push(typed);
 			const needle = (typed ?? '').trim().toLowerCase();
@@ -86,7 +72,6 @@ vi.mock('$lib/people/people.svelte', () => ({
 
 const shown = vi.fn();
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: (t: string) => shown(t) } }));
-/* The picker asks for the live names of its remembered rows; none here. */
 vi.mock('$lib/entity/names-now.svelte', () => ({
 	askNames: vi.fn(async () => undefined),
 	nameNow: () => undefined
@@ -146,17 +131,6 @@ function button(root: HTMLElement, words: string): HTMLButtonElement | undefined
 	);
 }
 
-/*
- * A verb the bar keeps behind its three dots, opened and read.
- *
- * The bar names a few verbs and puts the rest one press away: here "Add as Person" and Delete keep
- * their words and Discard and Restore are behind the door. Asking the bar for a button would find
- * nothing, which reads like the verb having been dropped.
- *
- * The rows are portalled to the end of the document, so they are looked for there. Disabled is read
- * off `aria-disabled`, because a menu row is not a `<button>`: bits-ui keeps a disabled row in the
- * list, announced and unreachable, the same "offered and does not apply" the bar's buttons show.
- */
 async function behindTheDoor(root: HTMLElement, words: string): Promise<HTMLElement | undefined> {
 	const door = [...root.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
 		one.className.includes('more')
@@ -173,24 +147,11 @@ function cards(root: HTMLElement): HTMLElement[] {
 	return [...root.querySelectorAll<HTMLElement>('a.faces')];
 }
 
-/** ctrl-click, which is what picking is while nothing is selected yet. */
 function pick(one: HTMLElement) {
 	one.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
 	flushSync();
 }
 
-/*
- * Naming a pile, which is the SAME selector the "Add to" flyouts are.
- *
- * A box, suggestions, an "Add as a new person" row: every one of those is something `PickMenu`
- * already does. So what is asserted here is what this SCREEN is responsible for: that the picker is
- * behind the card's own button, that picking somebody writes the whole pile in one call, and that
- * creating somebody makes them and then names the pile as them. How the list itself behaves is
- * `PickMenu`'s own suite and is deliberately not restated here.
- *
- * The list is PORTALLED to the end of the document by the door that opens it, so the rows are found
- * in `document` and not inside the card.
- */
 describe('naming a pile', () => {
 	it('reads how well everybody is known as the first picker opens, never with the wall', async () => {
 		const root = await render();
@@ -199,7 +160,6 @@ describe('naming a pile', () => {
 		expect(referenceStrengths).toHaveBeenCalledOnce();
 	});
 
-	/** Open the picker behind a card's own "Add as Person", and let its first page land. */
 	async function openTheList(root: HTMLElement): Promise<void> {
 		button(root, 'Add as Person')?.click();
 		flushSync();
@@ -207,13 +167,6 @@ describe('naming a pile', () => {
 		flushSync();
 	}
 
-	/**
-	 * Every row of the flyout. The glyph is a ligature, so its codepoint is stripped.
-	 *
-	 * What a row says is its name, read off `.name` rather than off the row: rows carry the
-	 * person's picture, and a person with no cover draws a monogram letter inside the row's text
-	 * ("A Ada Lovelace"). The create row has no `.name`, so it falls back to the row.
-	 */
 	function saying(row: Element): string {
 		const name = row.querySelector('.name');
 		return ((name ?? row).textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
@@ -234,7 +187,6 @@ describe('naming a pile', () => {
 		flushSync();
 	}
 
-	/** Type into the picker's box and wait for it to ask, which is after its debounce. */
 	async function type(text: string): Promise<void> {
 		const input = document.querySelector('.pick input');
 		if (!(input instanceof HTMLInputElement)) throw new Error('there is no box to narrow with');
@@ -255,9 +207,6 @@ describe('naming a pile', () => {
 		press('Ada Lovelace');
 		for (let turn = 0; turn < 4; turn += 1) await tick();
 
-		/* One call for the pile, not one per face, and the third argument is "and the rest of this
-		   group too". A card draws a PAGE of a pile, so without it a group of forty would be half
-		   named with nothing on screen to say so, and only the server knows the whole pile. */
 		expect(nameFaces).toHaveBeenCalledWith(
 			['pile-1-a', 'pile-1-b'],
 			{ personId: 'person-1' },
@@ -271,14 +220,10 @@ describe('naming a pile', () => {
 		await openTheList(root);
 		await type('Nadia Vance');
 
-		/* The create row is offered only because nobody on the page is called that: otherwise the
-		   quick way to a second "Ada Lovelace" would be sitting under the first one. */
 		expect(rows()).toContain('Create Nadia Vance');
 		press('Create Nadia Vance');
 		for (let turn = 0; turn < 6; turn += 1) await tick();
 
-		// ONE call: the naming carries the name and the server makes the person with it, so
-		// one Undo takes back both. A person made in a call of their own outlives that Undo.
 		expect(madePerson).not.toHaveBeenCalled();
 		expect(nameFaces).toHaveBeenCalledWith(['pile-1-a', 'pile-1-b'], { name: 'Nadia Vance' }, true);
 	});
@@ -303,12 +248,6 @@ describe('picking several piles', () => {
 		first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		flushSync();
 
-		// A second press on something picked lets go of it rather than opening it; the card is a
-		// link, so the click has to be stopped as well.
-		//
-		// Read off the card rather than the bar: the bar animates away, staying in the document for
-		// a beat after the selection empties, so reading its text would test the timing rather than
-		// the selection.
 		expect(root.querySelectorAll('a.faces.picked')).toHaveLength(0);
 	});
 
@@ -333,11 +272,6 @@ describe('picking several piles', () => {
 		const root = await render('ignored');
 		pick(cards(root)[0]);
 
-		/*
-		 * One bar, the same on both walls, with what does not apply disabled rather than absent: a
-		 * missing control reads as a feature that does not exist, a greyed one as one that does not
-		 * apply. Both are behind the bar's three dots, and both are still offered there.
-		 */
 		expect(await behindTheDoor(root, 'Discard')).toBeDefined();
 		expect((await behindTheDoor(root, 'Discard'))?.getAttribute('aria-disabled')).toBe('true');
 		expect((await behindTheDoor(root, 'Restore'))?.getAttribute('aria-disabled')).not.toBe('true');
@@ -354,14 +288,11 @@ describe('picking several piles', () => {
 
 		expect((await behindTheDoor(root, 'Discard'))?.getAttribute('aria-disabled')).not.toBe('true');
 		expect((await behindTheDoor(root, 'Restore'))?.getAttribute('aria-disabled')).toBe('true');
-		// Delete destroys something, so it is one of the ones the bar keeps NAMED.
 		expect(button(root, 'Delete')).toBeDefined();
 	});
 });
 
 describe('a press on a card', () => {
-	/* Anywhere on a card that is not a control opens the group, handed to the card's own link, so
-	   whatever a press on the faces does (open, or pick while picking) the ground does too. */
 	it('hands a press on the ground to the link that opens the group', async () => {
 		const root = await render();
 		const card = root.querySelector('.wall > li') as HTMLElement;
@@ -379,10 +310,6 @@ describe('a press on a card', () => {
 });
 
 describe('the question on a card', () => {
-	/* The one shape every Organize question wears: the crops, then the question with the line
-	   the board says under it, then the answers, naming as the button and the rarer two behind
-	   its chevron in the declared words. A discarded group is asked nothing and offers the way
-	   back. */
 	it('asks who the group is, with naming as the button and the rest behind it', async () => {
 		const root = await render();
 		const card = root.querySelector('.wall > li') as HTMLElement;
@@ -415,12 +342,6 @@ describe('the question on a card', () => {
 	});
 });
 
-/*
- * A group that looks like somebody a facial fingerprints file holds, while making people from
- * fingerprints is off. The server answers which groups (faked here: the answer is keyed by the
- * group); the card asks whether to make them a person, one press makes them, and then the card
- * says who was made as a link to them. A group the server names no one for asks as before.
- */
 describe('the fingerprints question on a card', () => {
 	const offer = { entry_id: 'entry-7', name: 'Liora Fenwick', pile_id: 'pile-2' };
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A list of decision cards takes its columns from `CardWall`, never from a grid of its own."""
 
 from __future__ import annotations
 

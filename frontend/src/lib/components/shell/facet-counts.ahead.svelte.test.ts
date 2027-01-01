@@ -1,5 +1,3 @@
-/* The counts asked before the panel opens: once a question, and not again while it is closed. */
-
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -47,7 +45,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** The questions asked since, a line each however many columns one has. */
 async function questions(): Promise<string[]> {
 	flushSync();
 	await vi.advanceTimersByTimeAsync(0);
@@ -59,7 +56,6 @@ it('asks nothing again for an import while the panel is closed', async () => {
 	for (let second = 0; second < 60; second++) {
 		arrivals.changed();
 		libraryChanges.changed();
-		// The wall read again for the same bells, and says how many it draws.
 		count += 1;
 		flushSync();
 		await vi.advanceTimersByTimeAsync(1000);

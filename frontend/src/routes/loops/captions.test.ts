@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Loops wall names its marks and can be searched by those names. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -129,7 +128,6 @@ async function wall() {
 	return host;
 }
 
-/** Where a placed tile sits, off its `translate3d(x, y, 0)`. */
 function yOf(placed: HTMLElement): number {
 	const found = /translate3d\(\s*[-\d.]+px,\s*([-\d.]+)px/.exec(placed.style.transform);
 	return Number(found?.[1]);
@@ -168,8 +166,6 @@ describe('the Loops wall', () => {
 	});
 
 	it('asks once for a name that matches nothing, however the empty page measures', async () => {
-		/* The pager and the count leave with the rows and come back while a request is out, so
-		   the box the rows are measured in changes height with every ask. */
 		const watchers: ResizeObserverCallback[] = [];
 		vi.stubGlobal(
 			'ResizeObserver',
@@ -194,8 +190,6 @@ describe('the Loops wall', () => {
 			await vi.waitFor(() => expect(server.asks.at(-1)?.called).toBe('zzq'));
 			await settle();
 			for (let measure = 0; measure < 6; measure += 1) {
-				/* Every watcher on the page hears the change, and a shared one walks the entries
-				   it is handed, so each is handed a list as the browser would. */
 				for (const watch of watchers) watch([], {} as ResizeObserver);
 				await settle();
 			}

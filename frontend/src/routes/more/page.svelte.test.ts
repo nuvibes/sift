@@ -1,4 +1,3 @@
-/* More, the phone's list of Settings and the account. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -7,7 +6,6 @@ import { SETTINGS_SECTIONS } from '$lib/settings-ui/sections';
 import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 import { noServerAt } from '../../test-setup';
 
-/* The messages row counts on its way up. */
 noServerAt('/api/messages/unread');
 
 const mocks = vi.hoisted(() => ({
@@ -112,7 +110,6 @@ describe('the More list', () => {
 				(one) => one.textContent?.trim() === 'Sign out'
 			);
 			expect(button, `admin ${admin}`).toBeDefined();
-			/* Following: the button comes after the last section's row in the page's own order. */
 			const after = rows.at(-1)!.compareDocumentPosition(button!);
 			expect(after & Node.DOCUMENT_POSITION_FOLLOWING, `admin ${admin}`).toBeTruthy();
 			unmount(drawn!);

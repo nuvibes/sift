@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stopping cleanly when whoever started Sift lets go of its stdin.
-
-On Windows, Node turns every kill into TerminateProcess, so the desktop shell signals a stop by
-closing the pipe instead, and the backend closes its database and folds the write-ahead log.
-"""
 
 from __future__ import annotations
 
@@ -25,16 +20,11 @@ pytestmark = pytest.mark.integration
 
 
 class _Server:
-    """Only the flag uvicorn actually reads. `should_exit` is what Ctrl-C sets."""
-
     def __init__(self) -> None:
         self.should_exit = False
 
 
 class _Stdin:
-    """A real operating-system pipe, which the watch reads by descriptor: only a real pipe can be
-    open and empty, which is what "the parent still holds it" looks like."""
-
     def __init__(self, read_end: int) -> None:
         self._read_end = read_end
 
@@ -78,7 +68,6 @@ def test_letting_go_of_stdin_asks_the_server_to_stop(
 def test_a_pipe_THAT_IS_STILL_HELD_does_not_stop_anything(
     monkeypatch: pytest.MonkeyPatch, pipe: tuple[int, int]
 ) -> None:
-    """While the parent holds the pipe nothing stops, bytes or no bytes: only its end lets go."""
     read_end, write_end = pipe
     monkeypatch.setattr("sift.main.sys.stdin", _Stdin(read_end))
     server = _Server()
@@ -96,8 +85,7 @@ def test_a_pipe_THAT_IS_STILL_HELD_does_not_stop_anything(
 def test_a_descriptor_that_is_not_there_reads_as_the_parent_being_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A descriptor already closed reads as the parent gone. Closed before the watch starts, since
-    closing it under a blocked `os.read` does not wake the thread on Windows."""
+    # quirk: On Windows closing a descriptor does not wake a thread blocked in os.read on it
     read_end, write_end = os.pipe()
     os.close(read_end)
     os.close(write_end)
@@ -110,8 +98,6 @@ def test_a_descriptor_that_is_not_there_reads_as_the_parent_being_gone(
 
 
 def test_a_process_with_no_stdin_at_all_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`sys.stdin` is None under pythonw and in some service hosts. Nothing to watch, and asking
-    a None for its descriptor would be an exception at start-up rather than a missing convenience."""
     monkeypatch.setattr("sift.main.sys.stdin", None)
     server = _Server()
 
@@ -122,9 +108,6 @@ def test_a_process_with_no_stdin_at_all_is_left_alone(monkeypatch: pytest.Monkey
 
 
 def test_the_watch_does_not_make_the_interpreter_ABORT_ON_ITS_WAY_OUT() -> None:
-    """The watch does not make the interpreter abort at shutdown, which a buffered stdin reader does
-    ("could not acquire lock for <_io.BufferedReader name='<stdin>'>"). Only a child process can
-    show it."""
     program = textwrap.dedent(
         """
         import sys, threading, time
@@ -153,7 +136,6 @@ def test_the_watch_does_not_make_the_interpreter_ABORT_ON_ITS_WAY_OUT() -> None:
 
 @pytest.fixture(autouse=True)
 def _no_stop_left_asked() -> Iterator[None]:
-    """The watch says a stop was asked process-wide; no later test may inherit it."""
     from sift.wiring.lifespan import STOP_ASKED
 
     yield
@@ -161,8 +143,6 @@ def _no_stop_left_asked() -> Iterator[None]:
 
 
 def test_a_thread_still_at_work_after_the_server_stopped_does_not_hold_the_exit() -> None:
-    """The library is closed by then: a thread blocked in a slow read would otherwise hold the
-    process until the shell kills it. The exit keeps its code and names what it did not wait for."""
     program = textwrap.dedent(
         """
         import threading, time
@@ -202,7 +182,6 @@ def test_an_exit_with_nothing_left_running_is_the_ordinary_one() -> None:
 
 
 def test_the_server_loop_ends_without_joining_threads_still_at_work() -> None:
-    """The standard runner joins the loop's thread pool for up to five minutes at its close."""
     import asyncio
     import threading
 
@@ -229,6 +208,4 @@ def test_the_server_loop_ends_without_joining_threads_still_at_work() -> None:
 
 
 def test_the_setting_is_off_unless_somebody_asks() -> None:
-    """The watch is off unless asked for: a container started without `-i` has stdin at end of
-    file."""
     assert Settings().stop_on_stdin_eof is False

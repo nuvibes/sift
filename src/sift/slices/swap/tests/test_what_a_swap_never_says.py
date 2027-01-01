@@ -1,36 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a swap never writes to a log, and the one call its lock never makes.
-
-## No address, no port, no token, no secret, no code
-
-The first requirement of a swap is that neither person learns the other's home address, ever, and
-a log is the one place an address could be written by a line nobody reads twice: a warning with the
-peer's address "for diagnosis", a hosting line with the public port, a refusal carrying the token it
-refused. A log leaves the device in a diagnostics export, a pasted bug report, a backup. So every
-log call in the swap slice and in the tunnel manager under it is read here, and each one may carry
-only its event's name and fields that say what happened, never where or with what key:
-
-- the first argument is a plain string, and there is no other positional argument (an f-string
-  event or a `%s` argument could carry anything at all);
-- no field is NAMED for an address, a port, a token, a secret, a key or the code;
-- no field's VALUE reads a name like that either (`tunnel=hosting.public_ipv4` has an innocent key);
-- no `**` spread, except the one helper named below with what it carries;
-- and every field survives the kernel's redaction. A field the filter blanks by its name (anything
-  named `session...`, for one, which it treats as a login) prints `[redacted]`, which is a line
-  that says nothing while looking like it says something.
-
-The scan is of the source, not of a run, so it covers the lines no test reaches: the refusals and
-the failures, which are exactly the lines written in a hurry.
-
-## The lock never loads a certificate
-
-A TLS server context that loads a certificate as well as the key lets a client with NO key in: the
-handshake simply takes the certificate path. So nothing in the slice may name the calls that load
-one, spelled any way Python can spell a call: an attribute, an imported name, or a string handed to
-`getattr`. This lives here and not beside the lock's own tests because those skip on an interpreter
-without TLS keyed by a pre-shared key, and a rule about what the source SAYS must not depend on what
-the interpreter can run.
-"""
 
 from __future__ import annotations
 
@@ -49,16 +17,12 @@ SOURCE = Path(__file__).resolve().parents[3]
 SWAP = SOURCE / "slices" / "swap"
 TUNNELS = SOURCE / "kernel" / "tunnels"
 
-#: The logger methods. `bind` is here because a bound logger carries its fields into every line.
 _LEVELS = frozenset(
     {"debug", "info", "warning", "warn", "error", "exception", "critical", "msg", "bind"}
 )
 
-#: The words a field's name, or a name its value reads, may not contain. Matched as whole words of
-#: a snake_case identifier, so `skip` is not `ip` and `returncode` is not `code`.
 FORBIDDEN_WORDS = frozenset(
     {
-        # Where: the address, and every name the swap's code gives one.
         "address",
         "addr",
         "ip",
@@ -74,14 +38,12 @@ FORBIDDEN_WORDS = frozenset(
         "proxy",
         "url",
         "uri",
-        # The port the token carries, and the ports beside it.
         "port",
         "ports",
         "mapped",
         "mapping",
         "hosting",
         "listener",
-        # With what: the token, its secret, the keys, the hello's nonce and signature, the code.
         "token",
         "secret",
         "psk",
@@ -93,7 +55,6 @@ FORBIDDEN_WORDS = frozenset(
     }
 )
 
-#: The `**` spreads a log call may use, and what each carries.
 SPREADS: dict[str, str] = {
     "_shape_of": (
         "a pasted tunnel configuration's section NAMES, field NAMES and line and byte counts,"
@@ -104,8 +65,6 @@ SPREADS: dict[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class Said:
-    """One problem with one log call."""
-
     where: str
     what: str
 
@@ -121,8 +80,6 @@ def _words(identifier: str) -> set[str]:
 
 
 def _names_read(node: ast.AST) -> set[str]:
-    """Every identifier an expression reads: its names, its attributes, and any string in it
-    shaped like one (`get_extra_info("peername")` asks for an address by a string)."""
     found: set[str] = set()
     for one in ast.walk(node):
         if isinstance(one, ast.Name):
@@ -139,7 +96,6 @@ def _names_read(node: ast.AST) -> set[str]:
 
 
 def _loggers(tree: ast.Module) -> set[str]:
-    """The names a module binds a logger to (`log = get_logger(__name__)`)."""
     names = set()
     for node in ast.walk(tree):
         if (
@@ -153,7 +109,6 @@ def _loggers(tree: ast.Module) -> set[str]:
 
 
 def problems_in(source: str, where: str) -> tuple[int, list[Said]]:
-    """How many log calls a module makes, and what is wrong with each one that is wrong."""
     tree = ast.parse(source)
     loggers = _loggers(tree) | {"log"}
     calls = 0
@@ -226,14 +181,12 @@ def test_no_swap_or_tunnel_log_line_carries_an_address_a_port_a_token_or_a_code(
 
 
 def test_every_module_logs_through_one_name() -> None:
-    """A logger bound to another name is a set of calls the walk above never reads."""
     for path in _modules():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         assert _loggers(tree) <= {"log"}, f"{path.name} binds its logger to {_loggers(tree)}"
 
 
 def test_the_walk_reads_the_calls_it_is_about() -> None:
-    """A walk that found nothing would pass for ever."""
     total, _ = _walk()
     assert total >= 40, f"only {total} log calls found; the walk is broken"
 
@@ -255,7 +208,6 @@ def test_the_walk_reads_the_calls_it_is_about() -> None:
     ],
 )
 def test_the_walk_refuses_each_way_a_line_could_say_too_much(line: str, why: str) -> None:
-    """The known positives: each shape the rule is about, planted, is found."""
     _, said = problems_in(f"log = get_logger(__name__)\n{line}\n", "planted.py")
     assert said, f"the walk passed {line}"
     assert all(why in str(one) for one in said[:1])
@@ -266,7 +218,6 @@ def test_the_walk_passes_the_shape_every_swap_line_has() -> None:
     assert problems_in(line, "planted.py") == (1, [])
 
 
-#: Every spelling of loading a certificate or building a context that would.
 CERTIFICATE_CALLS = frozenset(
     {"load_cert_chain", "load_default_certs", "create_default_context", "wrap_socket"}
 )
@@ -287,7 +238,6 @@ def _certificate_calls(source: str) -> list[str]:
 
 
 def test_the_lock_never_loads_a_certificate() -> None:
-    """The server context is the key and nothing else. The lock's own file first, as text."""
     lock = (SWAP / "lock.py").read_text(encoding="utf-8")
     assert "load_cert_chain" not in lock
     assert re.search(r"SSLContext\(ssl\.PROTOCOL_TLS_SERVER\)", lock), "the server context moved"

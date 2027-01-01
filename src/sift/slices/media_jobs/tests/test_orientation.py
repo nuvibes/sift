@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A photograph's turn, read where the file is first read and honoured by every picture made of it.
-
-A camera stores the picture the way the sensor saw it and writes a note (the EXIF orientation)
-saying how to turn it. ffmpeg turns every picture it draws by that note, so the size recorded has to
-be the size after the turn: the wall's tile, the orientation filter and the editor all measure the
-picture a person sees.
-
-The picture here is white over black, so where the white ends up says which way it was turned.
-"""
 
 from __future__ import annotations
 
@@ -30,12 +21,10 @@ pytestmark = [pytest.mark.integration]
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
-#: White over black, 64 wide and 32 tall as stored.
 _HALVES = "color=c=white:s=64x16[top];color=c=black:s=64x16[bottom];[top][bottom]vstack"
 
 
 def _noted(path: Path, orientation: int) -> Path:
-    """The same JPEG with one Exif block, holding only this orientation, straight after SOI."""
     entry = struct.pack(">HHIHH", 0x0112, 3, 1, orientation, 0)
     tiff = b"MM\x00*" + struct.pack(">I", 8) + struct.pack(">H", 1) + entry + struct.pack(">I", 0)
     body = b"Exif\x00\x00" + tiff
@@ -46,7 +35,6 @@ def _noted(path: Path, orientation: int) -> Path:
 
 
 def _grey(path: Path, width: int, height: int) -> list[list[int]]:
-    """The picture's brightness, row by row, as ffmpeg decodes it."""
     result = subprocess.run(
         ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path),
          "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"],
@@ -59,7 +47,6 @@ def _grey(path: Path, width: int, height: int) -> list[list[int]]:
 
 
 def _white_side(rows: list[list[int]]) -> str:
-    """Which edge the white half sits against."""
     height, width = len(rows), len(rows[0])
 
     def mean(cells: list[int]) -> float:
@@ -93,7 +80,6 @@ async def test_the_size_and_the_tile_follow_the_note(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """1 is upright, 3 a half turn, 6 a quarter clockwise, 8 a quarter the other way."""
     photo = _noted(draw(library_root.path / "photo.jpg", _HALVES), orientation)
     ingested = await take_in(content_store, library_root, photo, settings)
     asset_id = ingested.asset.id
@@ -120,8 +106,6 @@ async def test_the_catch_up_turns_a_size_read_before_the_turn_was(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """A photograph read before its turn was read recorded the size it is stored at. The pass that
-    re-reads every file kept under an older reading is what puts it the right way round."""
     photo = _noted(draw(library_root.path / "photo.jpg", _HALVES), 6)
     ingested = await take_in(content_store, library_root, photo, settings)
     await content_store.record_probe(ingested.asset.id, width=64, height=32)
@@ -142,8 +126,6 @@ async def test_a_photograph_two_notes_turn_differently_is_drawn_as_a_browser_dra
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """A browser obeys the first Exif block, ffmpeg the last that has a turn: the file is read
-    through a copy carrying the first alone, so its size and its tile are the browser's."""
     photo = _noted(_noted(draw(library_root.path / "photo.jpg", _HALVES), 1), 6)
     ingested = await take_in(content_store, library_root, photo, settings)
     asset_id = ingested.asset.id
@@ -169,8 +151,6 @@ async def test_the_catch_up_reads_again_only_a_photograph_drawn_the_other_way(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """Kept under the reading before the browser's turn was asked: the one drawn apart is read
-    again and its tile drawn again; the one read the same way is only marked current."""
     apart = _noted(_noted(draw(library_root.path / "apart.jpg", _HALVES), 1), 6)
     same = _noted(draw(library_root.path / "same.jpg", _HALVES), 6)
     ids = []
@@ -182,11 +162,9 @@ async def test_the_catch_up_reads_again_only_a_photograph_drawn_the_other_way(
             hardware=hardware,
         )
         ids.append(ingested.asset.id)
-    # As a library read before: at the sensor's size, under the older reading.
     for asset_id in ids:
         await content_store.record_probe(asset_id, width=64, height=32)
     await content_store._db.execute("UPDATE asset_probes SET probe_version = 2")
-    # And with its tiles drawn: nothing asked for.
     await content_store._db.execute("DELETE FROM jobs WHERE type = ?", (jobs.THUMBNAIL,))
 
     context = await context_for("keep_probes", {})

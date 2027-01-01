@@ -1,5 +1,3 @@
-/* The port check, which is the one part of starting a backend that can be tested without one. */
-
 import * as net from 'node:net';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -42,15 +40,12 @@ afterEach(async () => {
 });
 
 describe('the address the shell serves on', () => {
-	/* Fixed by decision, not by convenience. A shell that quietly picked a free
-	 * port would hand out a different address every launch. */
 	it('is 5171 on loopback, and the origin is built from both', () => {
 		expect(PORT).toBe(5171);
 		expect(HOST).toBe('127.0.0.1');
 		expect(ORIGIN).toBe('http://127.0.0.1:5171');
 	});
 
-	/* Two addresses, and only one of them is ever the default. */
 	it('has a separate address for sharing, and it is not the one the window loads', () => {
 		expect(SHARED_HOST).toBe('0.0.0.0');
 		expect(SHARED_HOST).not.toBe(HOST);
@@ -72,7 +67,6 @@ describe('assertPortIsFree', () => {
 		await expect(assertPortIsFree(taken)).rejects.toThrow(String(taken));
 	});
 
-	/* The Windows-only case, and the reason this function checks twice. */
 	it('refuses a port held on every address, whichever probe catches it', async () => {
 		const taken = await hold('0.0.0.0');
 		await expect(assertPortIsFree(taken)).rejects.toThrow(BackendStartError);
@@ -86,20 +80,17 @@ describe('assertPortIsFree', () => {
 		} catch (err) {
 			expect(err).toBeInstanceOf(BackendStartError);
 			const detail = (err as BackendStartError).detail;
-			// Whichever probe fired, the person is told what to actually do about it.
 			expect(detail.length).toBeGreaterThan(40);
 			expect(detail).toMatch(/Sift/);
 		}
 	});
 });
 
-/* How the interpreter is started, which is a shipping property rather than a preference. */
 describe('the flags the backend is started with', () => {
 	it('isolates the interpreter from any other Python on the machine', () => {
 		expect(INTERPRETER_ARGS).toContain('-I');
 	});
 
-	/* Not a second preference, a consequence of the first. */
 	it('asks for unbuffered output on the command line, because isolation ignores the variable', () => {
 		if (!INTERPRETER_ARGS.includes('-I')) return;
 		expect(INTERPRETER_ARGS).toContain('-u');
@@ -120,7 +111,6 @@ describe('the exit code, in words', () => {
 	});
 });
 
-/* The start's beats: `STARTING_LINE` on each, `CHECKING_LINE` after it while the library is checked. */
 describe('the start beats', () => {
 	const read = (pieces: string[]): (LibraryCheck | null)[] => {
 		const told: (LibraryCheck | null)[] = [];

@@ -1,10 +1,3 @@
-/*
- * People Sift can recognize, with the People known from starter pictures alone set apart.
- *
- * The control sits on the tab line where Unnamed faces keeps its small groups: one press shows
- * only them, the other everybody else, each with its count, and the narrowing is in the address so
- * a refresh and Back keep it. Pressing the half that is showing goes back to everybody.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -49,7 +42,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 
 import Probe from './StartersProbe.test.svelte';
 
-/* Invented for this file, as the rule for a fixture in this repo asks. */
 const WREN = {
 	person_id: 'person-1',
 	person_name: 'Wren Halloway',
@@ -75,7 +67,6 @@ async function render(search: string, counts: { starters_only: number; others: n
 	flushSync();
 }
 
-/** The control's two halves as drawn: words, where each goes, and which is showing. */
 function halves(): [string, string | null, string | null][] {
 	return [...host.querySelectorAll<HTMLAnchorElement>('.tabline a')].map((one) => [
 		(one.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -125,7 +116,6 @@ it('draws no control with nobody to set apart and no narrowing to leave', async 
 it('puts the search box on the tab line, holding the words the address carries', async () => {
 	await render('?who=wren', { starters_only: 0, others: 1 });
 
-	// Narrowed on the server by name and alias, so the counts are of what the words found.
 	expect(mocks.identifiedPeople).toHaveBeenCalledWith(expect.anything(), null, 'wren');
 	const box = host.querySelector<HTMLInputElement>('.tabline input[type="search"]');
 	expect(box?.value).toBe('wren');

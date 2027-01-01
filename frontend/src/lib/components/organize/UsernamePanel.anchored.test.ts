@@ -1,17 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * USERNAMES WAITING KEEPS ITS PAGE IN ITS ADDRESS, the way every other Organize list does.
- *
- * The queue is left all the time (for a username's files, or for a person picked for it), so it
- * pages through the shared anchor (`$lib/grid/anchor`): the first card of the page on screen goes
- * into the address as `from`, with the place it was at as `near`, and an arrival asks for the page
- * BY that username. Answering the page's first card is exactly what takes it off the queue, so
- * the server then serves where the page was (`resume_at`); the stand-in below resolves a `from`
- * the same way.
- *
- * Through the real `usernames` client and a stand-in for the transport, so what is proved is the
- * request that actually leaves: `from` and `near` beside `unattached`, never an offset.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -40,13 +27,9 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get }
 }));
 
-/* Two draws of sixty cards each: under coverage instrumentation the transform alone takes the
-   default five seconds, and the test is about the address, not the speed. */
 vi.setConfig({ testTimeout: 20_000 });
 import UsernamePanel from './UsernamePanel.svelte';
 
-/* The queue as the server answers it: each username named after its place, so the stand-in
-   resolves a `from` the way the route does: its place while it waits, else `near`, else 0. */
 function answering(gone: string | null = null): void {
 	mocks.get.mockImplementation(
 		async (_path: string, options: { query: Record<string, string> }) => {
@@ -122,11 +105,8 @@ it('writes the first username of the page it turned to into the address, and ope
 	(pager as unknown as PagerProps).onnext();
 	await settle();
 
-	// The first card of page two, and where it was, on the address it is standing on.
 	expect(written()).toBe('/organize/usernames?from=u060&near=60');
 
-	// Back to it, from the username's files, or after picking somebody: the page is asked for BY
-	// that username, still only among the ones waiting, and drawn.
 	unmount(drawn as Record<string, unknown>);
 	drawn = null;
 	mocks.get.mockClear();
@@ -141,8 +121,6 @@ it('writes the first username of the page it turned to into the address, and ope
 });
 
 it('opens where the page was when the username the address names has been answered since', async () => {
-	/* Saying who the page's first username is takes it off the queue: the ordinary way the row
-	   goes. The cards after it close up, so the same place is the same page with the gap filled. */
 	answering('u060');
 	mocks.at.url = new URL('http://localhost/organize/usernames?from=u060&near=60');
 	await draw();

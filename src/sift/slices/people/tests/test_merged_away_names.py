@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The name of a person or Site somebody had in Hidden stays held from them once it is merged into
-one they are shown: while Hidden is locked no read returns it and it finds nobody. Everybody else
-reads it as the alias it is, but for a guest the one merged away was never shown to."""
 
 from __future__ import annotations
 
@@ -28,7 +25,6 @@ pytestmark = pytest.mark.integration
 GONE = "Nadia Vance"
 ITS_ALIAS = "Elina Sorrel"
 TYPED = "Tam Brightwater"
-#: What an answer says back of the question itself.
 _ASKED = frozenset({"for_query", "term", "q", "query", "prefix", "text"})
 
 
@@ -41,8 +37,6 @@ def _lock(client: TestClient) -> None:
 
 
 def _merged(client: TestClient, library: Library, kind: str, *hiders: str) -> str:
-    """One with an alias merged into another of its kind, each on a file, by an admin with Hidden
-    open. `hiders` had the one going in Hidden and a mark of their own on the one kept."""
     if kind == "person":
         gone, kept = make_person(client, GONE), make_person(client, "Neve Arbor")
         assert assign(client, [library.private], [gone]).status_code == 200
@@ -70,7 +64,6 @@ def _merged(client: TestClient, library: Library, kind: str, *hiders: str) -> st
 
 
 def _tells(client: TestClient, kind: str, kept: str, name: str) -> dict[str, bool]:
-    """Each read, and whether it says the name or finds the one kept by it."""
     many, column = ("people", "people") if kind == "person" else ("sites", "sites")
     asked = {
         "wall": (f"/api/{many}", {"prefix": name}),
@@ -127,7 +120,6 @@ def test_the_name_of_one_merged_away_out_of_hidden_is_held_from_whose_hidden_it_
         told = _tells(client, kind, kept, name)
         assert all(told.values()), (name, told)
 
-    # Another admin never hid it.
     sign_in(client, who="two")
     told = _tells(client, kind, kept, GONE)
     assert all(told.values()), told
@@ -196,13 +188,11 @@ def test_a_save_neither_takes_off_nor_tells_of_an_alias_held_from_whoever_saves(
     _unlock(client)
     assert sorted(aliases()) == sorted([ITS_ALIAS, GONE, "Tam B", TYPED])
 
-    # Typed again while it is held: theirs to see from then on, and no word that it was there.
     _lock(client)
     body = {"name": name, "aliases": [TYPED, GONE]}
     assert client.put(at, json=body).status_code == 200
     assert aliases() == [GONE, TYPED]
 
-    # Taken off with Hidden open, the other is not named in History, which has no Hidden of its own.
     _unlock(client)
     body = {"name": name, "aliases": [TYPED, GONE]}
     assert client.put(at, json=body).status_code == 200
@@ -248,7 +238,6 @@ def test_a_merge_of_the_one_kept_names_and_counts_no_alias_held_and_carries_it(
         page = client.get(f"/api/people/{last}/aliases").text if kind == "person" else ""
         assert name not in page and (told is None or not any(told.values())), (name, told)
     if kind == "person":
-        # The event names what came over, and leaves this out.
         assert GONE not in client.get("/api/ledger").text
 
 
@@ -257,7 +246,6 @@ def test_weighing_says_whose_hide_the_one_kept_would_take(client: TestClient, ki
     admin = sign_in(client)
     make = make_person if kind == "person" else _make_site
     at, part = ("/api/people", "people") if kind == "person" else ("/api/sites", "sites")
-    # Whose mark says hidden, of the two going in fold order and the one kept; whether it is said.
     cases: tuple[tuple[dict[str, bool], bool], ...] = (
         ({"gone": True}, True),
         ({"gone": True, "kept": False}, False),
@@ -280,7 +268,6 @@ def test_weighing_says_whose_hide_the_one_kept_would_take(client: TestClient, ki
         assert weighed.status_code == 200, weighed.text
         assert weighed.json()["hidden_by"] == (f"{GONE} {number}" if said else None), marks
         assert weighed.json()["name_held"] is bool(marks.get("first") or marks.get("gone")), marks
-        # And that is what the merge does.
         assert client.post(f"{at}/merge", json=body).status_code == 200
         _lock(client)
         in_hidden = said or marks.get("kept", False)

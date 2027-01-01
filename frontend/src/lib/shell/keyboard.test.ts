@@ -1,6 +1,3 @@
-/*
- * The keyboard's reading: a field has the focus and the viewport lost a keyboard's height.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { keyboard, keyboardShows, takesTyping } from './keyboard.svelte';

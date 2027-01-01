@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Any of several names of one dimension, or none of them, is asked as one list of them."""
 
 from __future__ import annotations
 
@@ -27,9 +26,7 @@ _BOTH = Where("tags", ("t1", "t2", "t3"))
         ("-tags:beach -tags:city", AllOf((Not(_BOTH),))),
         ("tags:beach OR tags:city", AnyOf((_BOTH,))),
         ("tags:beach OR tags:nowhere", AnyOf((Where("tags", ("t1",)),))),
-        # Every one of them is not any one of them.
         ("tags:beach tags:city", AllOf((Where("tags", ("t1",)), Where("tags", ("t2", "t3"))))),
-        # One dimension's names are not another's.
         (
             "-tags:beach -people:beach fav:yes -tags:city",
             AllOf((Not(Where("people", ("p1",))), Not(_BOTH), Where("favorite"))),

@@ -1,10 +1,6 @@
 <script lang="ts" module>
 	import type { TabLink } from '$lib/components/common/Tabs.svelte';
 
-	/**
-	 * The tabs a phone draws: one with nothing in it after the ones that hold something. A tab whose
-	 * number is not known, and one something waits on, keep their places.
-	 */
 	export function emptyLast(tabs: readonly TabLink[]): TabLink[] {
 		const empty = (tab: TabLink) => tab.count === 0 && !tab.attention;
 		return [...tabs.filter((tab) => !empty(tab)), ...tabs.filter(empty)];
@@ -14,10 +10,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is `Tabs`, which the gallery draws, inside the shared `Scroller`. */
 
-	/*
-	 * An entity page's tabs. On a phone they are one line that scrolls sideways, with the lit tab
-	 * brought into view: nine words wrapped onto two lines push the files down.
-	 */
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -33,7 +25,6 @@
 	let strip = $state<HTMLElement | null>(null);
 	const ordered = $derived(emptyLast(tabs));
 
-	/* Only the strip is moved: `scrollIntoView` would scroll the page under it too. */
 	$effect(() => {
 		void current;
 		void ordered;
@@ -57,8 +48,6 @@
 {/if}
 
 <style>
-	/* Room for a tab's reach above and below, which the scrolling box would cut, given back as
-	   margin so the line stands where the words do. */
 	.strip {
 		flex: 1 0 100%;
 		min-inline-size: 0;

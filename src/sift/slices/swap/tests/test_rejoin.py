@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A cut-off says what cut it, a guest that cannot reach the host stops and asks for a new token,
-a host nobody rejoins hosts again on a fresh port, a Join turns its tunnel on, and a paused queue
-refuses a swap before a token is shown.
-
-On loopback with the session tests' own rigs, and against the parts of a session directly.
-"""
 
 from __future__ import annotations
 
@@ -74,7 +68,6 @@ def _cuts(written: list[Any]) -> list[tuple[str, str | None]]:
 
 
 def _now(live: Any, name: str) -> Any:
-    """A session's field read afresh: a check before an await does not hold after it."""
     return vars(live)[name]
 
 
@@ -82,19 +75,13 @@ async def _no_wait(_seconds: float) -> None:
     await asyncio.sleep(0)
 
 
-# --- what cut it -----------------------------------------------------------------------------------
-
-
 async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each path: a control send failing, the control connection closing, the silence, the
-    streams past their redial limit, the hosting lost. And the ping goes with the cut."""
     _quiet(monkeypatch)
     with capture_logs() as written:
         async with _guest_rig(tmp_path / "send", run=False) as rig:
             live = rig.live
-            # One second throughout: the redial stamps the clock again a moment after the cut.
             at = rig.sessions.now()
             monkeypatch.setattr(rig.sessions, "now", lambda: at)
             live.control = _Said(ConnectionResetError("gone"))  # type: ignore[assignment]
@@ -128,7 +115,6 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
             live.armed = True
             live.watchdog._last = -1e9
             watching = asyncio.create_task(live.watch())
-            # The cut's line, not its first mark: cancelling the watch mid-cut would cut the line.
             await _until(lambda: any(one.get("why") == CUT_SILENT for one in written))
             watching.cancel()
 
@@ -148,7 +134,7 @@ async def test_a_cut_says_which_path_cut_it_and_what_that_path_met(
             host = hosted.live
             await host.hosting_lost(TunnelError("the renewal was refused"))
             assert _now(host, "cut_at") is not None
-            host.hosting = True  # put back, so the end does not wait on a hosting again
+            host.hosting = True
 
     assert _cuts(written) == [
         (CUT_SEND_FAILED, "ConnectionResetError"),
@@ -181,17 +167,11 @@ async def test_a_cut_joined_again_keeps_its_span_and_each_direction_its_first_an
         assert live.cut_spans == [(1005, 1030)] and live.cut_offs == 1
 
 
-# --- the guest that cannot reach the host ------------------------------------------------------------
-
-
 @pytest.mark.integration
 @_needs_psk
 async def test_a_guest_that_cannot_dial_back_asks_for_a_new_token_dials_on_and_joins_on_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every dial back refused: after its wait it asks for a token, by having no next try, and
-    goes on dialling the old address. Only a pasted token that does not lock stops the dials;
-    the new token joins the same session again."""
     _quiet(monkeypatch)
     with capture_logs() as written:
         async with _guest_rig(tmp_path, retry_seconds=0.05) as rig:
@@ -229,7 +209,6 @@ async def test_a_guest_that_cannot_dial_back_asks_for_a_new_token_dials_on_and_j
                     master_key=_MASTER,
                 )
 
-            # A pasted token that reaches nothing is one dial, then said.
             await paste(_PORT + 2)
             await _until(lambda: live.token_missed)
             missed = rig.sessions.extras(rig.id)
@@ -239,7 +218,6 @@ async def test_a_guest_that_cannot_dial_back_asks_for_a_new_token_dials_on_and_j
             failed = [one for one in written if one["event"] == "swap.rejoin_failed"]
             assert len(failed) == len(stopped), "no dial after a token that did not lock"
 
-            # The host's new token: the same secret, for the port it hosts on now.
             rig.lock_with[0] = rig.secret
             assert await paste(_PORT + 1) == rig.id and live.port == _PORT + 1
             conn = await rig.conn()
@@ -287,7 +265,6 @@ async def test_a_pasted_token_that_reaches_the_host_and_then_fails_is_dialled_ag
                 dest_folder_id="folder",
                 master_key=_MASTER,
             )
-            # Locked, so the token was right, and dropped before the host answered.
             (await rig.conn()).close()
             await _until(lambda: any(one["why"] is None for one in _failed(written)))
             assert not live.token_missed
@@ -301,12 +278,7 @@ async def test_a_pasted_token_that_reaches_the_host_and_then_fails_is_dialled_ag
     assert not [one for one in written if one["event"] == "swap.rejoin_given_up"]
 
 
-# --- the host nobody rejoins ---------------------------------------------------------------------------
-
-
 class _Moving(_Hoster):
-    """Hosts on a new port each time it is asked."""
-
     def __init__(self) -> None:
         super().__init__()
         self.calls = 0
@@ -340,7 +312,6 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
             assert facts is not None and facts.token not in (None, old), "the new one is shown"
             assert hoster.stopped == ["tunnel-host"], "the old hosting let go first"
             assert hoster.preferred == [0, 0], "a port that reaches nothing is not asked for"
-            # History: the provider gave another port, and the swap now waits for the token.
             assert await _said(rig, 2) == [("swap_port", False), ("swap_waiting", None)]
             assert live.token is not None and live.token.secret == rig.started.token.secret
             await asyncio.sleep(0.5)
@@ -355,8 +326,6 @@ async def test_a_host_still_cut_off_after_the_guests_dials_hosts_again_and_shows
 async def test_a_token_remade_for_a_joined_swap_cut_off_late_can_still_be_pasted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cut in its twenty-third hour and its port moved: the remade token names the new port and
-    lasts as long as the swap waits. Its secret opened the joining once and opens nothing now."""
     _quiet(monkeypatch)
     clock = [1_800_000_000.0]
     hoster = _Moving()
@@ -386,7 +355,6 @@ async def test_a_token_remade_for_a_joined_swap_cut_off_late_can_still_be_pasted
 async def test_a_token_remade_before_anybody_joined_ends_when_the_first_one_did(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its secret still opens the joining, so no loss of its port and no later hour moves its end."""
     _quiet(monkeypatch)
     clock = [1_800_000_000.0]
     hoster = _Moving()
@@ -454,9 +422,6 @@ async def test_a_port_moved_while_joined_remakes_the_token_and_tells_the_guest(
         assert live.token.port == _PORT + 7, "the same place is no move"
 
 
-# --- a Join whose tunnel is off ------------------------------------------------------------------------
-
-
 @dataclass
 class _View:
     id: str
@@ -466,8 +431,6 @@ class _View:
 
 
 class _Switched(_Hoster):
-    """A tunnel manager whose tunnels can be off, turned on and off again."""
-
     def __init__(self, *, starts: bool = True, enabled: bool = False) -> None:
         super().__init__()
         self.view = _View("tunnel-guest", "NY-711", enabled, running=False)
@@ -551,9 +514,6 @@ async def test_a_tunnel_that_fails_under_the_session_is_logged_in_its_own_words(
     ]
 
 
-# --- a paused queue ------------------------------------------------------------------------------------
-
-
 class _Paused(_Jobs):
     def __init__(self, pause: Pause) -> None:
         super().__init__()
@@ -593,7 +553,6 @@ async def test_start_and_join_under_a_paused_queue_are_refused_before_a_token_or
 async def test_a_queue_that_cannot_say_what_is_paused_refuses_nothing(
     tmp_path: Path,
 ) -> None:
-    """A queue that cannot say what is paused (an older wiring) refuses nothing."""
     database = await _database(tmp_path / "s.sqlite3")
     try:
         sessions = _sessions(database, tmp_path)
@@ -602,9 +561,6 @@ async def test_a_queue_that_cannot_say_what_is_paused_refuses_nothing(
         await sessions.end(started.session_id)
     finally:
         await database.close()
-
-
-# --- the edges -----------------------------------------------------------------------------------------
 
 
 class _WillNotLetGo(_Hoster):

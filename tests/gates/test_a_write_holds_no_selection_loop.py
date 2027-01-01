@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No write loops over a selection, a person's files or the library inside one write.
-
-Sift has one writer, and every press and every task waits behind whatever holds it. A row costs
-about two milliseconds once the kept-count triggers fire, so a loop of a few hundred rows inside
-one `write()` holds every other writer for a second, and a loop whose length follows the library
-holds it for as long as the library is large. Such a write is cut into paced pages instead
-(`db_writer.PagePacer`, each page its own write with its own announcement), the way
-`photo_sets.add` and `suggestions._attribute` do it.
-
-This walks every `write()`, `telling(...)` and `writing(...)` block and fails on a `for` that
-awaits, or an `executemany`, inside one, unless the loop is over a literal or a constant, or is
-listed in `BOUNDED` with what bounds it. A new entry needs a bound that stays small however large
-the library grows; a route's cap counts only where a page of that size holds the writer briefly.
-"""
 
 from __future__ import annotations
 
@@ -25,10 +11,8 @@ pytestmark = pytest.mark.unit
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: The context managers that hold the writer for their block.
 WRITES = frozenset({"write", "telling", "writing", "_writing", "pressed"})
 
-#: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
     "kernel/messages.py::tell_what_arrived::groupby(arrived, key=lambda one: (one[0], one[1]))": (
         "one message a guest and kind with something new, of six kinds, each a few statements"
@@ -338,8 +322,6 @@ BOUNDED: dict[str, str] = {
     ),
 }
 
-#: Loops inside one write measured or reckoned past 250 ms today, each with its size: owed a paced
-#: rewrite (or, for a change seen whole, a task that answers at the press). May only shrink.
 OWED: dict[str, str] = {}
 
 
@@ -353,7 +335,6 @@ def _is_write(item: ast.withitem) -> bool:
 
 
 def _constant(node: ast.expr) -> bool:
-    """A literal, a constant's name, or a range of either: a loop over it does not grow."""
     if isinstance(node, ast.Tuple | ast.List | ast.Set):
         return all(_constant(one) for one in node.elts)
     if isinstance(node, ast.Constant):
@@ -366,7 +347,6 @@ def _constant(node: ast.expr) -> bool:
 
 
 def _loops(block: ast.AsyncWith) -> list[tuple[ast.AST, str]]:
-    """Each loop that awaits, and each `executemany`, in a write block, with what it walks."""
     found: list[tuple[ast.AST, str]] = []
     for node in ast.walk(block):
         if isinstance(node, ast.For | ast.AsyncFor):
@@ -374,7 +354,6 @@ def _loops(block: ast.AsyncWith) -> list[tuple[ast.AST, str]]:
             if awaits and not _constant(node.iter):
                 found.append((node, ast.unparse(node.iter)))
         elif isinstance(node, ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp):
-            # A comprehension is a loop too; an await in its first iterable runs once, not per row.
             first, *rest = node.generators
             each: list[ast.AST] = [*first.ifs, *rest]
             each += [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
@@ -393,7 +372,6 @@ def _loops(block: ast.AsyncWith) -> list[tuple[ast.AST, str]]:
 
 
 def _own(function: ast.AST) -> list[ast.AST]:
-    """The nodes of a function that are not inside a function defined within it."""
     own: list[ast.AST] = []
     waiting = list(ast.iter_child_nodes(function))
     while waiting:
@@ -406,7 +384,6 @@ def _own(function: ast.AST) -> list[ast.AST]:
 
 
 def loops_in_one_write(source: Path) -> dict[str, int]:
-    """Every loop over a collection inside one write, keyed as `BOUNDED` is, with its line."""
     found: dict[str, int] = {}
     for path in sorted(source.rglob("*.py")):
         if "tests" in path.parts or "testing" in path.parts:
@@ -438,7 +415,6 @@ def test_every_loop_in_one_write_is_bounded() -> None:
 
 
 def test_every_bounded_entry_still_names_a_loop() -> None:
-    """An entry whose loop has gone, or been paced, comes out, so the table holds only real ones."""
     found = loops_in_one_write(SOURCE)
     assert sorted((set(BOUNDED) | set(OWED)) - set(found)) == []
     assert not set(BOUNDED) & set(OWED)

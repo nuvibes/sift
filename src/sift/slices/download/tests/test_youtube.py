@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The YouTube username resolver: a pure video-id read plus a best-effort oEmbed lookup for the
-channel's username. The network call is faked."""
 
 from __future__ import annotations
 
@@ -32,10 +30,10 @@ def test_handles_youtube_hosts() -> None:
         ("https://youtu.be/Xy7Qm2Lp9Ka", "Xy7Qm2Lp9Ka"),
         ("https://www.youtube.com/shorts/Xy7Qm2Lp9Ka", "Xy7Qm2Lp9Ka"),
         ("https://www.youtube.com/embed/Xy7Qm2Lp9Ka", "Xy7Qm2Lp9Ka"),
-        ("https://www.youtube.com/@channel", None),  # a channel URL has no video id
-        ("https://youtu.be/tooshort", None),  # not 11 chars
+        ("https://www.youtube.com/@channel", None),
+        ("https://youtu.be/tooshort", None),
         ("https://www.youtube.com/shorts/tooshort", None),
-        ("https://www.youtube.com/feed/subscriptions", None),  # no id anywhere
+        ("https://www.youtube.com/feed/subscriptions", None),
     ],
 )
 def test_extract_video_id(url: str, expected: str | None) -> None:
@@ -47,7 +45,7 @@ def test_channel_from_oembed_prefers_the_handle_then_the_name() -> None:
     assert channel_from_oembed(
         {"author_url": "https://x/channel/UC1", "author_name": " Legacy "}
     ) == ("Legacy")
-    assert channel_from_oembed({"author_name": ""}) is None  # nothing usable
+    assert channel_from_oembed({"author_name": ""}) is None
     assert channel_from_oembed("not-a-dict") is None
 
 

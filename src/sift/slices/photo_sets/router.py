@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for photo sets: admin-only writes, scoped reads and counts, denied reads as 404."""
 
 from __future__ import annotations
 
@@ -114,9 +113,7 @@ async def _not_being_deleted(
     service: Annotated[PhotoSetService, Depends(_service)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> None:
-    """A set being deleted is gone to every route that names one, though its pictures are still
-    being let go."""
-    del viewer  # signed in first, so nobody else learns that a set was here
+    del viewer
     photo_set_id = request.path_params.get("photo_set_id")
     if photo_set_id is not None and await service.being_deleted(photo_set_id):
         raise _missing()
@@ -132,7 +129,6 @@ def _filling(request: Request) -> SetsFilling:
 async def _filling_of(
     filling: SetsFilling, viewer: Viewer, photo_set_ids: list[str]
 ) -> dict[str, PhotoSetFilling]:
-    """How far each set is filled, for an admin: a guest's count is scoped, the chosen are not."""
     if not viewer.is_admin:
         return {}
     found = await filling.of(photo_set_ids)
@@ -170,7 +166,6 @@ def _view(photo_set: PhotoSetView, mark: GrantMark | None = None, *, art: str) -
 
 
 async def _require_set(access: Repository, viewer: Viewer, photo_set_id: str) -> PhotoSetView:
-    """The set, if this viewer may be shown it; 404 otherwise, admins included for a hidden one."""
     photo_set = await access.visible_photo_set(viewer, photo_set_id)
     if photo_set is None:
         raise _missing()
@@ -178,15 +173,12 @@ async def _require_set(access: Repository, viewer: Viewer, photo_set_id: str) ->
 
 
 class PhotoSetsNarrowing:
-    """What the photo sets on the wall are: their tags, cover, maker, and what has been shared."""
-
     def __init__(
         self,
         tags: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
-        # This viewer's own stars and heart, as on the file wall.
         rating: Annotated[list[str] | None, Query()] = None,
         fav: Annotated[list[str] | None, Query()] = None,
         added: Annotated[list[str] | None, Query()] = None,
@@ -202,7 +194,6 @@ class PhotoSetsNarrowing:
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
-        """The picks as the one conjunct the statement takes. See `EntityNarrowing`."""
         return EntityNarrowing.of("photo_set", self.picks, is_admin=viewer.is_admin)
 
 
@@ -257,7 +248,6 @@ async def list_photo_sets(
     marks = await access.visible_marks(
         viewer, ObjectType.PHOTO_SET, [photo_set.id for photo_set in page.items]
     )
-    # What each card draws beside its name, read for this page only. See `Repository.card_counts`.
     counts = await access.card_counts(
         viewer, "photo_set", [photo_set.id for photo_set in page.items]
     )
@@ -358,7 +348,6 @@ async def create_photo_sets_from_folders(
     )
 
 
-# Before `/photo-sets/{photo_set_id}`: FastAPI matches in declaration order.
 @router.get("/photo-sets/zips")
 async def zips_in_folder(
     folder: Annotated[str, Query(min_length=1)],
@@ -385,7 +374,6 @@ async def get_photo_set(
     photo_set = await _require_set(access, viewer, photo_set_id)
     marks = await access.visible_marks(viewer, ObjectType.PHOTO_SET, [photo_set_id])
     filled = await _filling_of(filling, viewer, [photo_set_id])
-    # This user's O tally, asked here only: a sum per card would cost the wall one each.
     return _view(
         photo_set, marks.get(photo_set_id), art=face_version(viewer.cache_stamp)
     ).model_copy(
@@ -409,9 +397,7 @@ async def history_of_a_photo_set(
 ) -> HistoryPage:
     """What happened to this Photo Set, oldest first."""
     await _require_set(access, viewer, photo_set_id)
-    # Decisions that can never be taken back are offered no Undo, asked of the reversers.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # A search is of the words, so it needs every line worded.
     page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_photo_set(
         database,
@@ -468,10 +454,10 @@ async def rename_photo_set(
     """Rename a set. Hiding one is a separate request."""
     await _require_set(access, viewer, photo_set_id)
     if await service.rename(photo_set_id, body.name, actor=Actor.user(viewer.id)) is None:
-        raise _missing()  # pragma: no cover (resolved above, so the row is there)
+        raise _missing()  # pragma: no cover
     visible = await access.visible_photo_set(viewer, photo_set_id)
     if visible is None:
-        raise _missing()  # pragma: no cover (a rename cannot conceal anything)
+        raise _missing()  # pragma: no cover
     return _view(visible, art=face_version(viewer.cache_stamp))
 
 
@@ -500,7 +486,6 @@ async def undo_photo_set_change(
 
 
 def _short_of(undone: TakenBack) -> str | None:
-    """What an Undo of files could not put back, and why; None where it put back all of them."""
     if undone.sort != "files" or undone.put_back >= undone.of:
         return None
     files = "file" if undone.of == 1 else "files"
@@ -590,7 +575,6 @@ async def set_photo_set_cover(
         frame=body.frame,
     )
     await forget_displaced(pictures, before, after=kept)
-    # Queued rather than rendered here, so the request never waits on ffmpeg.
     if body.asset_id is not None and body.at_ms is not None:
         await stills.wants_still(body.asset_id, body.at_ms)
     return await _set_now(access, viewer, photo_set_id)
@@ -622,12 +606,10 @@ async def upload_photo_set_cover(
 async def _pointed(
     service: PhotoSetService, photo_set_id: str, upload_id: str, actor: Actor
 ) -> bool:
-    """`set_cover` answers with the row; `receive_cover` asks whether it landed."""
     return await service.set_cover(photo_set_id, None, None, upload_id, actor=actor) is not None
 
 
 async def _set_now(access: Repository, viewer: Viewer, photo_set_id: str) -> PhotoSetSummary:
-    """The album's own row as a cover write hands it back. Both cover routes send this."""
     visible = await access.visible_photo_set(viewer, photo_set_id)
     if visible is None:
         raise _missing()  # pragma: no cover

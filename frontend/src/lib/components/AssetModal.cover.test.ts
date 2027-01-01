@@ -1,7 +1,3 @@
-/*
- * The file panel on a phone, growing out of the tile that was pressed and stepping with the finger,
- * and what it hands the file it holds.
- */
 import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -51,7 +47,6 @@ const TILE = new DOMRect(20, 100, 100, 200);
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 let tile: HTMLElement;
-/** The first frame of each movement the panel made. */
 let moves: string[] = [];
 
 beforeEach(() => {
@@ -103,7 +98,6 @@ function open(extra: Partial<ComponentProps<typeof AssetModal>> = {}) {
 	return onclose;
 }
 
-/** Close it, and give back the movement it left on: the last one it made. */
 async function leave() {
 	const going = unmount(mounted!, { outro: true });
 	mounted = null;
@@ -119,7 +113,6 @@ const loaded = (id: string, names: object = { filename: `${id}.jpg` }) => {
 };
 const sheet = () => host.querySelector<HTMLElement>('[role="dialog"]')!;
 
-/* A quarter as wide, its middle at 70, 200 where the screen's is at 200, 400. */
 const FROM_THE_TILE = 'translate(-130px, -200px) scale(0.25)';
 const IN_PLACE = 'translate(0px, 0px) scale(0.88)';
 

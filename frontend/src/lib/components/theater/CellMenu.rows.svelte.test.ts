@@ -1,6 +1,3 @@
-/* A cell's menu as somebody opens it with a right-click, and the row of cell buttons at the head
- * of the filter panel: what each says and what each press does to the wall. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -90,15 +87,12 @@ function rows(): HTMLElement[] {
 }
 
 function row(label: string): HTMLElement {
-	/* A row's text carries its icon's name ahead of its label. */
 	const found = rows().find((one) => one.textContent?.trim().endsWith(label));
 	if (!found) throw new Error(`no row ${label} among ${rows().map((one) => one.textContent)}`);
 	return found;
 }
 
-/* A flyout row opened the way a pointer opens it (see `ContextMenuItem`'s own test). */
 function flyOut(label: string): void {
-	/* Its text ends on the flyout's arrow, so it is found by its label alone. */
 	const opener = rows().find(
 		(one) => one.querySelector('.said > span')?.textContent?.trim() === label
 	)!;
@@ -147,7 +141,6 @@ async function openMenu(plan: PlaybackPlan = PLAN): Promise<{
 describe("a cell's menu", () => {
 	it('offers transport, sound, what it plays, and the file', async () => {
 		await openMenu();
-		/* A new wall stands still and silent, so the rows offer to play and to unmute. */
 		for (const label of [
 			'Play',
 			'Next',
@@ -217,7 +210,6 @@ describe("a cell's menu", () => {
 			null
 		);
 		flyOut('Quality');
-		/* One size of several, so a radio row. */
 		const smaller = () =>
 			[...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((one) =>
 				one.textContent?.includes('720p (smaller)')
@@ -299,7 +291,6 @@ describe("a cell's menu", () => {
 		expect(spawned).toHaveBeenCalledTimes(1);
 	});
 
-	/** A row of a flyout, once it is drawn: a plain row or one choice of several. */
 	async function choice(label: string): Promise<HTMLElement> {
 		const found = () =>
 			[

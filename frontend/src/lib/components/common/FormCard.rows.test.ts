@@ -1,6 +1,3 @@
-/* A form on a settings pane is drawn as the pane's own rows: no bordered card, each field a row
- * with its box in the wide control column, a hairline between two fields, and the form marked as
- * a ruled row so the row after it draws the line between them. */
 import { afterEach, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';

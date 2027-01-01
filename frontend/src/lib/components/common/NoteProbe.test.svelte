@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A harness for `Note`, which takes its sentence as children, and a snippet cannot be handed
-	   to `mount` from a test file. The same arrangement `ShellBannerProbe` uses. */
 	import Note, { type NoteTone } from './Note.svelte';
 	import type { IconName } from '$lib/design/icons';
 

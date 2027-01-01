@@ -2,24 +2,14 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * The card walls' page size: measured off a real screen (jsdom falls back to a fixed number), and
- * on a big monitor it asks for more than a route that capped `limit` low would take. The client
- * asking big is proven on a mocked wall; the server taking big against the real thing.
- */
-
-/** Wide and tall enough that a measured page is well over sixty. */
 const BIG = { width: 2560, height: 1440 };
 
-/** Plainly fewer cards, so "sized to the screen" has two readings. */
 const SMALL = { width: 1024, height: 700 };
 
-/** The largest page a wall asks for (`MAX_PAGE_SIZE`, `SERVER_PAGE_CAP`). */
 const CEILING = 200;
 
 type Ask = { limit: number; offset: number; from: string | null };
 
-/** A People wall with enough cards on it to measure. */
 function peopleWall(page: Page, count: number): Ask[] {
 	const asks: Ask[] = [];
 	void page.route('**/api/people?*', async (route) => {
@@ -54,20 +44,14 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize(BIG);
 });
 
-/**
- * The page the People wall settles on, read off its pager ("1-64 of 500"): the requests are
- * the fallback and then remainders (`CardPaging.fill`), and neither is the page.
- */
 async function settledPage(page: Page): Promise<number> {
 	await page.goto('/people');
-	// A card is what the measurement reads. Never `networkidle`: the live connection never settles.
 	await expect(page.locator('.card').first()).toBeVisible();
 	const readout = page.getByRole('button', { name: 'Go to a position' });
 	const last = async () => {
 		const found = (await readout.innerText()).replace(/\s+/g, ' ').match(/^1-(\d+) of/);
 		return found ? Number(found[1]) : -1;
 	};
-	// Settled when two readings agree.
 	let seen = -2;
 	for (let tries = 0; tries < 20; tries += 1) {
 		const now = await last();
@@ -79,13 +63,11 @@ async function settledPage(page: Page): Promise<number> {
 }
 
 test('a wall asks for a page sized to the screen, not a fixed one', async ({ page }) => {
-	/* Two windows, because the claim is that the page FOLLOWS the screen. */
 	const asks = peopleWall(page, 500);
 	await signInAsAdmin(page);
 
 	await page.setViewportSize(BIG);
 	const big = await settledPage(page);
-	// And the server was asked for all of it.
 	expect(Math.max(...asks.map((ask) => ask.offset + ask.limit))).toBeGreaterThanOrEqual(big);
 
 	await page.setViewportSize(SMALL);
@@ -104,8 +86,6 @@ test('a wall asks for a page sized to the screen, not a fixed one', async ({ pag
 });
 
 test('every wall endpoint accepts the largest page a screen could ask for', async ({ page }) => {
-	/* A 422 is the fault: refused before any handler runs, shown as the thing being gone. An empty
-	 * answer is still an answer, so no library is needed. */
 	await signInAsAdmin(page);
 
 	const walls = [
@@ -131,18 +111,15 @@ test('every wall endpoint accepts the largest page a screen could ask for', asyn
 test('the address carries where a wall was left, and a new question forgets it', async ({
 	page
 }) => {
-	/* One test: an anchor never written cannot be wrongly re-read. */
 	const asks = peopleWall(page, 500);
 
 	await signInAsAdmin(page);
 	await page.goto('/people');
 	await expect(page.locator('.card').first()).toBeVisible();
 
-	/* A page on, since the top of a wall is no place and writes nothing. */
 	await page.getByRole('button', { name: 'Next page' }).click();
 	await expect(page).toHaveURL(/[?&]from=/);
 
-	// A new question starts at the top, not at the anchor written for the old one.
 	asks.length = 0;
 	await page.getByRole('searchbox', { name: 'Search People' }).fill('zzzz');
 	await expect.poll(() => asks.length, { timeout: 10_000 }).toBeGreaterThan(0);

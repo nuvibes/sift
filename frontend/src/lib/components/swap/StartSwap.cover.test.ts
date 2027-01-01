@@ -1,4 +1,3 @@
-/* A swap once it is started: handed to the screen that drew the way to start it. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import StartSwap from './StartSwap.svelte';

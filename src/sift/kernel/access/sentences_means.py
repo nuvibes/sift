@@ -1,17 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each mark means, for the tooltip beside it."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
-# --- what each mark means, for the tooltip beside it ---------------------------------------------
-#
-# The server's, beside the sentences they describe, so a kind added here is a kind with words in
-# the same edit, and no pause, cancel or finished task is told it was "Settled at the workbench,
-# and it can be taken back".
-
-#: What each kind's mark means, as a tooltip: what KIND of act the line is, not the line again.
 MEANS: Mapping[str, str] = {
     "added": "Added to the library",
     "moved": "Moved to another folder",
@@ -22,12 +14,9 @@ MEANS: Mapping[str, str] = {
     "tagged": "A Tag was added",
     "filed": "Sift added files to a username or Site",
     "enriched": "Details added from a stash-box",
-    # A stash-box that matched nothing or holds a match still waiting, and AcoustID: each a service
-    # somebody else runs.
     "asked": "Sift looked up details on a stash-box or AcoustID",
     "face_run": "Sift looked for faces",
     "pressed": "A task was run",
-    # Not "from the faces you confirmed": a person is recognized from reference pictures too.
     "matched": "Recognized by Sift",
     "confirmed": "A face confirmed as a Person",
     "rejected": "A face marked as not a person",
@@ -63,9 +52,6 @@ MEANS: Mapping[str, str] = {
     "cookies_forgotten": "A Site's cookies were deleted",
     "canceled": "A download was canceled",
     "ran": "A task finished",
-    # What KIND of act, as every row here says: the line itself names the source ("from AcoustID",
-    # "from the same music as beach.mp4", "from Studio's page"), so the mark's words name all three rather
-    # than saying the line again.
     "song_named": "A Song Sift named from a Site's page, AcoustID or another file with the same"
     " Song",
     "swap_started": "A Swap with another Sift started",
@@ -91,7 +77,6 @@ MEANS: Mapping[str, str] = {
     "signed_in_outside": "An admin signed in from outside your network",
 }
 
-#: What the VERB that made a copy means, where the row says which verb it was.
 _COPY_MEANS: Mapping[str, str] = {
     "trim": "A copy with the ends trimmed",
     "clip": "A clip from another file",
@@ -103,8 +88,6 @@ _COPY_MEANS: Mapping[str, str] = {
 
 
 def means(kind: str, how: str | None = None, actor: str | None = None) -> str:
-    """What one line's mark means. Your own act is said first: the ring around it is the one thing
-    colour is spent on, and a ring nobody has been told about is a ring nobody reads."""
     if actor == "you":
         return "Done by you"
     return (_COPY_MEANS.get(how or "") if how else None) or MEANS.get(

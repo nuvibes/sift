@@ -7,7 +7,6 @@
 	import { importTime } from '$lib/jobs/import-time';
 	import { imports } from '$lib/library/imports.svelte';
 
-	/* The time left is off the page of tasks, read only while somebody points at the line. */
 	let tasks: ReturnType<typeof imports.drawsTasks> | null = null;
 	let timed = $state(false);
 
@@ -75,13 +74,11 @@
 		min-inline-size: 0;
 	}
 
-	/* A long name wraps rather than widening the header. */
 	.what {
 		min-inline-size: 0;
 		overflow-wrap: anywhere;
 	}
 
-	/* The arc is drawn in the colour of what it sits in. */
 	.turning {
 		display: inline-flex;
 		color: var(--sift-accent);

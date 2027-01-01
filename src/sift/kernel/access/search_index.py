@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing the search index, the one path into `assets_fts`: unscoped, since who may see a row is
-decided when it is read."""
 
 from __future__ import annotations
 
@@ -17,39 +15,23 @@ from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.forgetting import register_forgetting
 from sift.kernel.sql_splice import splice
 
-#: The most files in one write, whatever the writes before it held.
 BATCH = 500
 
-#: Files in a pass's first write; later writes are sized by `PagePacer`.
 NAMED_FIRST_PAGE = PRESS_FIRST_PAGE
 
-#: Map rows the orphan sweep reads in its first write; later writes are sized by `PagePacer`.
 SWEEP_FIRST_PAGE = 5_000
 SWEEP_MOST_PAGE = 100_000
 
 
-# Everything an asset can be found by, in one statement. All LEFT joins, so a file with nothing on
-# it is still found by name; aliases fold into People so free text agrees with tokens.
-#: The record fields read as free text: a write moving one reindexes.
 INDEXED_RECORD_FIELDS: frozenset[str] = frozenset({"title", "music"})
 
 _TEXT_OF_ASSETS = """
 SELECT a.id AS asset_id,
        COALESCE(a.title, '') AS title,
-       -- The track a file is set to, which for a large part of this kind of library IS what the
-       -- file is. It has a token of its own (`music:`), and without it here typing a song title
-       -- into the search box would find nothing while the same words in the token found it: two
-       -- halves of one search disagreeing, which is the thing this index exists to stop.
        COALESCE(a.music, '') AS music,
        COALESCE(a.original_filename, '') AS filename,
        COALESCE((SELECT group_concat(l.rel_path, ' ')
                    FROM asset_locations l WHERE l.asset_id = a.id), '') AS path,
-       -- A tag's other names go in with it, for the reason a person's aliases do: a tag imported
-       -- from a stash-box carries the words other people use for the same thing, and a search that
-       -- only matches the one spelling somebody happened to file it under is a search that misses.
-       --
-       -- A UNION subquery rather than two `group_concat`s, so the DISTINCT is the union's and the
-       -- separator stays the space every other column here uses.
        COALESCE((SELECT group_concat(words.name, ' ') FROM (
                    SELECT DISTINCT t.name AS name
                      FROM asset_tags at JOIN tags t ON t.id = at.tag_id
@@ -76,27 +58,12 @@ SELECT a.id AS asset_id,
                     WHERE au.asset_id = a.id AND u.display_name IS NOT NULL
                       AND {{USERNAME_STAYS}}) AS named), '')
          AS usernames,
-       -- The names somebody gave their own groupings. A vaulted collection's name is left in, the
-       -- same as a vaulted person's, because concealment here is decided when the search RUNS:
-       -- the scoped asset query never offers a concealed asset for the index to match against.
-       -- Filtering at write time instead would mean the index disagreed with the tables it is a
-       -- cache of, and would go stale the moment something was un-vaulted.
-       -- A guest's own collection is left out: its name is told to nobody but that guest, and one
-       -- index row answers every User.
        COALESCE((SELECT group_concat(c.name, ' ')
                    FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
                   WHERE ci.asset_id = a.id
                     AND NOT EXISTS (SELECT 1 FROM users cu
                                      WHERE cu.id = c.owner_id AND cu.role <> 'admin')), '')
          AS collections,
-       -- Written as a UNION subquery rather than `group_concat(DISTINCT pl.name)`, which is legal
-       -- but cannot also take a separator: it would join with a comma where every other column
-       -- here joins with a space, and adding the separator later is a syntax error rather than an
-       -- edit. UNION supplies the DISTINCT, and the separator stays explicit like the rest.
-       -- A site's OTHER names go in beside its own, exactly as a person's aliases do above. A site
-       -- that has been linked to a stash-box usually carries three or four of them, and a library
-       -- where searching `NORTHLIGHT` finds nothing because the site is filed as `Northlight Raw` is a
-       -- search that is wrong in the way people notice.
        COALESCE((SELECT group_concat(sites.name, ' ') FROM (
                    SELECT DISTINCT pl.name AS name
                      FROM asset_usernames aa
@@ -124,22 +91,15 @@ def _text_of(which: str) -> str:
     )
 
 
-# Two statements: one asked to do both, by a parameter left NULL, reads every file of the library.
-#: The text of the files named, each a seek by its id.
 _TEXT_OF_NAMED = _text_of("a.id IN (SELECT value FROM json_each(:asset_ids)) ORDER BY a.id")
-#: The text of the next page of every file. By the last id read, never by OFFSET: a file landing
-#: between two pages would shift it.
 _TEXT_AFTER = _text_of("a.id > :after ORDER BY a.id LIMIT :limit")
 
-# Delete before insert on every path but a rebuild, so a row is never written twice; through the
-# map's rowid, since `asset_id` is UNINDEXED and VACUUM may renumber `assets.rowid`.
 _DELETE_ROWS = """
 DELETE FROM assets_fts
  WHERE rowid IN (SELECT fts_rowid FROM assets_fts_rows
                   WHERE asset_id IN (SELECT value FROM json_each(?)))
 """
 _FORGET_ROWS = "DELETE FROM assets_fts_rows WHERE asset_id IN (SELECT value FROM json_each(?))"
-# A plain INSERT: `search_unindexed`'s triggers must see every removal as a DELETE.
 _REMEMBER_ROWS = """
 INSERT INTO assets_fts_rows (asset_id, fts_rowid)
 SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)
@@ -151,7 +111,6 @@ INSERT INTO assets_fts
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
-#: How many assets have no row yet: one read of the number triggers keep (`search_unindexed`).
 _UNINDEXED_COUNT = "SELECT n FROM search_unindexed WHERE id = 1"
 
 _NOT_YET_INDEXED = """
@@ -160,9 +119,7 @@ SELECT a.id FROM assets a
  LIMIT :limit
 """
 
-#: Index rows naming an asset that no longer exists: an FTS5 table carries no keys, and a removed
-#: file must not stay findable.
-# NOT EXISTS, not NOT IN: one NULL id would make NOT IN delete nothing.
+# quirk: NOT IN matches nothing when its list holds one NULL
 _DELETE_ORPHANS = """
 DELETE FROM assets_fts
  WHERE rowid IN (SELECT m.fts_rowid FROM assets_fts_rows m
@@ -174,13 +131,11 @@ DELETE FROM assets_fts_rows
  WHERE NOT EXISTS (SELECT 1 FROM assets a WHERE a.id = assets_fts_rows.asset_id)
 """
 
-#: The last map row of the next window of the sweep, read by rowid from where the last one ended.
 _WINDOW_END = """
 SELECT MAX(at) AS last FROM (SELECT m.rowid AS at FROM assets_fts_rows m
                               WHERE m.rowid > :after ORDER BY m.rowid LIMIT :limit)
 """
 
-#: The files of one window of the map that no longer exist.
 _ORPHANS_IN = """
 SELECT m.asset_id AS asset_id FROM assets_fts_rows m
  WHERE m.rowid > :after AND m.rowid <= :last
@@ -195,12 +150,6 @@ async def index_assets(
     asset_ids: Sequence[str] | None = None,
     rebuild: bool = False,
 ) -> int:
-    """Write the index for one asset, a named set, or all of them, the same rows by every path;
-    returns how many.
-
-    A named file's old rows go by rowid whether or not it still exists, so a removed file leaves
-    nothing behind without a sweep of the whole map; one write per page of files, each page sized
-    by what the last held the writer for."""
     if rebuild:
         return await _rebuild(database)
     if asset_id is not None or asset_ids is not None:
@@ -229,8 +178,6 @@ async def _index_named(database: Database, named: Sequence[str]) -> int:
 
 
 async def _rebuild(database: Database) -> int:
-    """Every file's rows replaced a page per write, then the rows of files gone swept. The index
-    is never emptied, so a search during a rebuild still finds, and no write clears it whole."""
     pacer = PagePacer(NAMED_FIRST_PAGE, most=BATCH)
     written = 0
     after = ""
@@ -251,7 +198,6 @@ async def _rebuild(database: Database) -> int:
 
 
 async def index_on(connection: Connection, asset_ids: Sequence[str]) -> int:
-    """`index_assets` for a named set in the caller's own transaction; returns how many rows."""
     written = 0
     for at in range(0, len(asset_ids), BATCH):
         written += await _write_named(connection, asset_ids[at : at + BATCH])
@@ -259,7 +205,6 @@ async def index_on(connection: Connection, asset_ids: Sequence[str]) -> int:
 
 
 async def _write_named(connection: Connection, asset_ids: Sequence[str]) -> int:
-    """At most a page of named files: their old rows out, a gone file's included, theirs back."""
     rows = await _read_named(connection, asset_ids)
     await _write_page(connection, rows, named=asset_ids)
     return len(rows)
@@ -276,7 +221,6 @@ async def _read_after(connection: Connection, after: str, limit: int) -> list[An
 
 
 async def _write_every(connection: Connection) -> int:
-    """Every file's rows, in the caller's transaction."""
     written = 0
     after = ""
     while True:
@@ -289,8 +233,6 @@ async def _write_every(connection: Connection) -> int:
 
 
 async def sweep_orphans(database: Database) -> None:
-    """The rows of files that no longer exist, taken out a window of the map per write, each
-    window sized by what the last held the writer for."""
     pacer = PagePacer(SWEEP_FIRST_PAGE, most=SWEEP_MOST_PAGE)
     after = 0
     while True:
@@ -312,7 +254,6 @@ async def sweep_orphans(database: Database) -> None:
 
 
 async def _sweep_orphans(connection: Connection) -> None:
-    # Swept on every pass: a deletion arrives here with no text left to write.
     await connection.execute(_DELETE_ORPHANS)
     await connection.execute(_FORGET_ORPHANS)
 
@@ -320,9 +261,7 @@ async def _sweep_orphans(connection: Connection) -> None:
 async def _write_page(
     connection: Connection, rows: Sequence[Any], *, named: Sequence[str] = ()
 ) -> None:
-    """Write one page of rows, every index row and then every map row: per row, the map's trigger
-    would flush FTS5 each time. The old rows of `named` go first (the page's own files when none
-    are named), by rowid through the map."""
+    # quirk: FTS5 flushes its pending rows each time a trigger writes between two of its inserts
     if rows or named:
         ids = json.dumps(list(named) or [str(row["asset_id"]) for row in rows])
         await connection.execute(_DELETE_ROWS, (ids,))
@@ -350,29 +289,20 @@ async def _write_page(
 
 
 async def unindexed_count(database: Database) -> int:
-    """How many assets have no row in the index yet, read off the kept number."""
     rows = await database.fetch_all(_UNINDEXED_COUNT)
     return max(0, int(rows[0]["n"])) if rows else 0
 
 
 async def anything_unindexed(database: Database) -> bool:
-    """Whether any asset has no row in the index yet."""
     return await unindexed_count(database) > 0
 
 
 async def index_new_assets(database: Database, *, limit: int = 2_000) -> int:
-    """Index the assets with no row yet, and nothing else; edits are the periodic rebuild's.
-    They are found on a reader: the look walks the files already indexed."""
     rows = await database.fetch_all(_NOT_YET_INDEXED, {"limit": limit})
     return await _index_named(database, [str(row["id"]) for row in rows])
 
 
-# --- what the end of an asset takes out of here ------------------------------------------------
-
-
 class _ForgetFromSearch:
-    """Clearing deleted assets out of the keyless full-text index, through `index_assets`."""
-
     name = "search-index"
 
     tables = ("assets_fts", "assets_fts_rows")
@@ -382,7 +312,6 @@ class _ForgetFromSearch:
 
     async def forget(self, asset_ids: Sequence[str]) -> int:
         await index_assets(self._database, asset_ids=list(asset_ids))
-        # The number is the files taken out, not the rows written.
         return len(asset_ids)
 
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shared helpers behind the site extractors: host matching, the CDN referer, and the turning of
-an extractor's finds into ResolvedMedia."""
 
 from __future__ import annotations
 
@@ -26,15 +24,14 @@ _JPG5_KEY = b"seltilovessimpcity@simpcityhatesscrapers"
 
 
 def _jpg5_encrypt(url: str) -> str:
-    """The inverse of decrypt_jpg5_xor: XOR with the key, hex, then base64, to make test input."""
     xored = bytes(byte ^ _JPG5_KEY[i % len(_JPG5_KEY)] for i, byte in enumerate(url.encode()))
     return base64.b64encode(xored.hex().encode()).decode()
 
 
 def test_host_matches_is_suffix_exact_not_substring() -> None:
     assert host_matches("bunkr.cr", ("bunkr.cr",))
-    assert host_matches("cdn.bunkr.cr", ("bunkr.cr",))  # a subdomain
-    assert not host_matches("evil-bunkr.cr", ("bunkr.cr",))  # not a label boundary
+    assert host_matches("cdn.bunkr.cr", ("bunkr.cr",))
+    assert not host_matches("evil-bunkr.cr", ("bunkr.cr",))
     assert not host_matches("bunkr.cr.attacker.com", ("bunkr.cr",))
 
 
@@ -51,9 +48,9 @@ def test_source_origin_is_scheme_and_host() -> None:
     [
         ("https://cdn/x.mp4", None, ("video", ".mp4")),
         ("https://cdn/x.JPG", None, ("image", ".jpg")),
-        ("https://cdn/api/file/abc", "clip.webm", ("video", ".webm")),  # name wins over path
-        ("https://cdn/api/file/abc", None, ("other", "")),  # nothing to go on
-        ("https://cdn/x.bin", None, ("other", "")),  # an unknown extension
+        ("https://cdn/api/file/abc", "clip.webm", ("video", ".webm")),
+        ("https://cdn/api/file/abc", None, ("other", "")),
+        ("https://cdn/x.bin", None, ("other", "")),
     ],
 )
 def test_guess_type_and_ext(url: str, filename: str | None, expected: tuple[str, str]) -> None:
@@ -107,12 +104,11 @@ def test_build_resolved_media_with_nothing_is_nothing_found() -> None:
 def test_decrypt_jpg5_xor_round_trips_a_url_and_fails_softly() -> None:
     url = "https://simp.jpg5.su/images/real.jpg"
     assert decrypt_jpg5_xor(_jpg5_encrypt(url)) == url
-    assert decrypt_jpg5_xor("eno=") == ""  # decodes from base64 but is not valid hex
-    assert decrypt_jpg5_xor("//4=") == ""  # decodes to bytes that are not UTF-8
+    assert decrypt_jpg5_xor("eno=") == ""
+    assert decrypt_jpg5_xor("//4=") == ""
 
 
 def _netscape_line(domain: str, name: str, value: str) -> str:
-    # domain, include-subdomains flag, path, secure, expiry, name, value: tab separated.
     return "\t".join([domain, "TRUE", "/", "TRUE", "0", name, value])
 
 
@@ -124,7 +120,7 @@ def test_load_cookie_jar_reads_a_netscape_file_for_the_domain(tmp_path: Path) ->
                 "# Netscape HTTP Cookie File",
                 "#HttpOnly_" + _netscape_line(".coomer.st", "session", "aaa"),
                 _netscape_line(".coomer.st", "theme", "dark"),
-                _netscape_line("other.com", "session", "zzz"),  # a different domain
+                _netscape_line("other.com", "session", "zzz"),
                 "malformed line without enough tabs",
                 "",
             ]
@@ -137,4 +133,4 @@ def test_load_cookie_jar_reads_a_netscape_file_for_the_domain(tmp_path: Path) ->
 def test_load_cookie_jar_is_empty_without_a_readable_file(tmp_path: Path) -> None:
     assert load_cookie_jar(None, "coomer.st") == {}
     assert load_session_cookie(None, "coomer.st") is None
-    assert load_cookie_jar(tmp_path / "missing.txt", "coomer.st") == {}  # OSError on read
+    assert load_cookie_jar(tmp_path / "missing.txt", "coomer.st") == {}

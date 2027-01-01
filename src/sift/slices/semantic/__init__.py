@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Searching by what a picture looks like: off until turned on, no model shipped, may be absent."""
 
 from __future__ import annotations
 
 from sift.kernel.db import Connection, register_connection_extension
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
-from sift.slices.semantic import schema as schema  # registers the schema component
+from sift.slices.semantic import schema as schema
 from sift.slices.semantic import settings, tidy
 from sift.slices.semantic.embed import Embedder
 from sift.slices.semantic.frames import frame_requests
@@ -34,7 +33,6 @@ from sift.slices.semantic.similar import SimilarFinder, Tier
 from sift.slices.semantic.store import DIMENSION, EXTENSION, STORE, Neighbour, VectorStore
 from sift.slices.semantic.whole_picture import WHOLE_PICTURE, WholePicture
 
-# The switch the task names has to be registered before the task is.
 settings.register()
 
 _DESCRIBES = (
@@ -42,7 +40,6 @@ _DESCRIBES = (
     "them with Smart Search."
 )
 
-#: Describing files for Smart Search, as a task; the feature switch is the consent.
 register_schedule(
     ScheduledTask(
         id="smart-search",
@@ -101,7 +98,6 @@ DESCRIBE_ON_IMPORT_KEY = settings.DESCRIBE_ON_IMPORT_KEY
 
 
 async def _load_vector_extension(connection: Connection) -> None:
-    """Add the vector table type to one connection; imported late, so its absence is only logged."""
     import sqlite_vec
 
     await connection.load_extension(sqlite_vec.loadable_path())

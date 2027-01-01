@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A face turned past the quality bar's angle is kept and matched at the bar any face meets.
-
-Large, sharp and whole, refused for its angle alone, it is a face a person recognizes, so a pass
-keeps it (`quality.asked_only`) and a match names it like any other. What it may not do is shape
-what Sift knows: no group carries it, and naming it files no reference. Each test below is the one
-a mutation of its rule turns red; the faces are made-up descriptions, never pictures.
-"""
 
 from __future__ import annotations
 
@@ -39,14 +32,11 @@ pytestmark = pytest.mark.integration
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
-#: The angle the default quality bar (balanced) names faces at is 0.30; these sit either side.
 SQUARE_ON = 0.9
 TURNED = 0.2
 
-#: Against a person described by `person_vector(0)` this scores 0.993: over every line for naming.
 CLOSE = person_vector(0, variant=1)
 
-#: And this 0.5705: over the line for asking, under the line for naming somebody so thinly known.
 AT_57 = person_vector(0, variant=12)
 
 
@@ -87,7 +77,6 @@ def _face(vector: Vector, frontality: float) -> Described:
 
 
 async def _faces(store: Store, asset_id: str, faces: list[tuple[Vector, float]]) -> list[str]:
-    """One appearance per face on the file, in order, with nobody on any of them yet."""
     return await store.replace_pass(
         asset_id,
         [
@@ -130,7 +119,6 @@ async def test_the_store_says_which_open_faces_are_turned_by_their_clearest_face
 
     assert await store.turned_away(0.30) == {turned}
     assert await store.turned_of([square, turned], 0.30) == {turned}
-    # The line is the bar's: under a laxer one the same face is not turned.
     assert await store.turned_away(0.15) == set()
     (face,) = await store.faces_of(turned)
     assert face.turned(0.30) and not face.turned(0.15)
@@ -153,8 +141,6 @@ async def test_a_re_match_names_a_turned_face_that_clears_the_bar_as_it_names_an
 async def test_a_turned_face_under_the_bar_is_asked_about_as_any_face_is(
     service: FaceService, store: Store, person: str, picture: Ingested
 ) -> None:
-    """The bar is the same for both angles: a turned face that only clears the line for asking
-    is a question, exactly as a square-on face at the same score is."""
     await _described(store, person)
     square, turned = await _faces(store, picture.asset.id, [(AT_57, SQUARE_ON), (AT_57, TURNED)])
 
@@ -169,7 +155,6 @@ async def test_a_turned_face_under_the_bar_is_asked_about_as_any_face_is(
 async def test_a_pass_names_a_turned_face_that_clears_the_bar(
     service: FaceService, store: Store, person: str, picture: Ingested
 ) -> None:
-    """The scan's own path (`_attribute`), which judges a face the moment it is found."""
     await _described(store, person)
     (turned,) = await _faces(store, picture.asset.id, [(CLOSE, TURNED)])
 

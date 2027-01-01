@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""While what is left is counted again after a task has ended, only that task's pass is still said
-to be under way."""
 
 from __future__ import annotations
 
@@ -32,8 +30,6 @@ async def _nothing(_context: object) -> None:
 async def test_another_task_s_end_leaves_a_pass_at_rest_as_it_is(
     temp_db: Database, ended: str | None, state: str
 ) -> None:
-    """Generate, Fingerprint and Identify each flashed In progress for a second when what Stash
-    kept was imported, their own runs over and waiting out the gap that closes them."""
     register_handler("flashing", _nothing, name="Flashing", family=Family.GENERATE)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"flashing": Family.GENERATE})
@@ -55,8 +51,6 @@ async def test_another_task_s_end_leaves_a_pass_at_rest_as_it_is(
 async def test_a_pressed_run_is_under_way_until_what_it_left_is_counted(
     temp_db: Database, ended: set[str], done: int
 ) -> None:
-    """Work that starts only on a press is on while its run goes on. As the run ended the row fell
-    back to files left and a Run now, for files that were done."""
     register_handler("flashing", _nothing, name="Flashing", family=Family.GENERATE)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"flashing": Family.GENERATE})
@@ -85,7 +79,6 @@ async def test_a_pressed_run_is_under_way_until_what_it_left_is_counted(
 async def test_a_pass_another_s_tasks_did_is_under_way_until_it_is_counted(
     temp_db: Database,
 ) -> None:
-    """Generate's run makes fingerprints beside its pictures, so no run of Fingerprint's is open."""
     register_handler("fingerprint_file", _nothing, name="Reading", family=Family.FINGERPRINT)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
@@ -113,8 +106,6 @@ async def test_a_pass_another_s_tasks_did_is_under_way_until_it_is_counted(
 
 
 async def test_what_a_pressed_run_s_tasks_made_ended_with_them(temp_db: Database) -> None:
-    """One task makes several products and is counted under none: Fingerprint, run on a press, said
-    "88 files left" beside a Run now for the second between its end and the count."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
     book.finished(
@@ -141,8 +132,6 @@ async def test_the_kinds_that_ended_since_the_count_are_named() -> None:
 
 
 async def test_the_last_run_is_the_one_that_just_ran_out_of_work(temp_db: Database) -> None:
-    """A run stays open for a gap in case more comes, and its row said the run before it, "Last
-    run: 2 hours ago", for a run that had just ended."""
     register_handler("make_files", _nothing, name="Making", family=Family.GENERATE)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
@@ -163,8 +152,6 @@ async def test_the_last_run_is_the_one_that_just_ran_out_of_work(temp_db: Databa
 async def test_a_press_that_gives_a_pass_other_files_shows_none_of_the_old_count(
     temp_db: Database, anew: tuple[str, ...], said: tuple[int, int, str | None]
 ) -> None:
-    """A switch to new models was pressed on a library described whole: its row said "2,735 of
-    2,735 files" while the first of them was being described again."""
     register_handler("flashing", _nothing, name="Flashing", family=Family.GENERATE)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"flashing": Family.GENERATE})

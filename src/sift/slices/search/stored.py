@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A kept filter names each thing by its id, and reads back with the name it has today."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ from sift.slices.search.filters import (
     write,
 )
 
-#: The older spellings too: `platforms=` is a filter over Sites exactly as `sites=` is.
 ENTITY_PARAMETERS: dict[str, Field] = {one.value: one for one in ENTITY_FIELDS} | {
     old: one for old, one in ALIASES.items() if one in ENTITY_FIELDS
 }
@@ -41,8 +39,6 @@ Swaps = Mapping[Field, Mapping[str, str]]
 
 @dataclass(frozen=True, slots=True)
 class Noted:
-    """One value a chip cannot read from the address alone, and what it goes by now."""
-
     spelled: str
     value: str
     name: str | None
@@ -58,7 +54,6 @@ _WALL_IDS: Mapping[str, Mapping[str, Field]] = {
 
 
 def _split(raw: str) -> list[str]:
-    """A parameter's value cut at its separators, quote-aware, the separators kept as pieces."""
     pieces: list[str] = []
     current: list[str] = []
     quoted = False
@@ -80,14 +75,12 @@ def _plain(piece: str) -> str:
 
 
 def _spelled_value(value: str) -> str:
-    """A value as a parameter holds it: quoted where a separator, quote or minus would misread it."""
     if value.startswith("-") or any(character in value for character in ',|"'):
         return '"' + value.replace('"', '""') + '"'
     return value
 
 
 def _is_a_value(found: Field, value: str) -> bool:
-    """Whether this piece names a thing, rather than asking whether the dimension is there."""
     return bool(value) and presence_word(found, value) is None
 
 
@@ -111,7 +104,6 @@ def _typed_leaves(node: Node) -> list[Term]:
 
 
 def entity_values(query: str) -> dict[Field, dict[str, set[str]]]:
-    """Every value of an entity field in a kept filter, with the spellings it is written under."""
     found: dict[Field, dict[str, set[str]]] = {}
     for name, raw in parse_qsl(query, keep_blank_values=True):
         if name == TYPED:
@@ -154,7 +146,6 @@ def _swapped_node(node: Node, swaps: Swaps) -> Node:
 
 
 def _swapped_typed(raw: str, swaps: Swaps) -> str:
-    """Typed text with its entity values swapped through the parser's writer, or untouched."""
     parsed = parse_tokens(raw)
     swapped = _swapped_node(parsed.where, swaps)
     if swapped == parsed.where:
@@ -163,7 +154,6 @@ def _swapped_typed(raw: str, swaps: Swaps) -> str:
 
 
 def swapped(query: str, swaps: Swaps) -> str:
-    """A kept filter with these values put in place of those, and nothing else changed."""
     if not any(swaps.values()):
         return query
     pairs: list[tuple[str, str]] = []
@@ -179,7 +169,6 @@ def swapped(query: str, swaps: Swaps) -> str:
 
 
 def old_refusals(text: str) -> list[tuple[int, str, Field, str]]:
-    """Each `field:"-X"` piece: where it starts, the piece, its field, and X."""
     out: list[tuple[int, str, Field, str]] = []
     for begin, piece in _scan(text):
         name, colon, value = piece.partition(":")
@@ -195,7 +184,6 @@ def _refused_names(body: str) -> list[str]:
 
 
 def respelled(text: str, named: Callable[[Field, str], bool]) -> tuple[str, list[str]]:
-    """Typed text with each old refusal written `-field:X`, where `-X` names nothing and X does."""
     fields: list[str] = []
     for begin, piece, found, body in reversed(old_refusals(text)):
         names = _refused_names(body)
@@ -210,7 +198,6 @@ def respelled(text: str, named: Callable[[Field, str], bool]) -> tuple[str, list
 
 
 async def _refusals_on_the_token(compiler: FilterCompiler, viewer: Viewer, query: str) -> str:
-    """The filter with each old refusal respelled: a page opened before an update still sends it."""
     pairs = parse_qsl(query, keep_blank_values=True)
     old = [one for name, raw in pairs if name == TYPED for one in old_refusals(raw)]
     if not old:
@@ -232,7 +219,6 @@ async def _refusals_on_the_token(compiler: FilterCompiler, viewer: Viewer, query
 
 
 async def as_kept(compiler: FilterCompiler, viewer: Viewer, query: str) -> str:
-    """The filter as it is stored: each name that names exactly one thing as that thing's id."""
     query = await _refusals_on_the_token(compiler, viewer, query)
     swaps: dict[Field, dict[str, str]] = {}
     for found, values in entity_values(query).items():
@@ -247,7 +233,6 @@ async def as_kept(compiler: FilterCompiler, viewer: Viewer, query: str) -> str:
 async def as_shown(
     compiler: FilterCompiler, viewer: Viewer, query: str
 ) -> tuple[str, tuple[Noted, ...]]:
-    """The filter as it reads today, and the notes a chip needs for what the address cannot say."""
     swaps: dict[Field, dict[str, str]] = {}
     notes: list[Noted] = []
     for found, values in entity_values(query).items():
@@ -269,13 +254,12 @@ async def as_shown(
 
 
 def _typed_query(texts: Sequence[str]) -> str:
-    """Several pieces of typed filter text as one kept filter, resolved in one lookup per field."""
     return urlencode([(TYPED, text) for text in texts])
 
 
 def _typed_texts(query: str, count: int) -> list[str]:
     texts = [value for name, value in parse_qsl(query, keep_blank_values=True) if name == TYPED]
-    if len(texts) != count:  # pragma: no cover - every `q` written above is read back
+    if len(texts) != count:  # pragma: no cover
         raise ValueError("a typed filter came back with a different number of pieces")
     return texts
 
@@ -283,7 +267,6 @@ def _typed_texts(query: str, count: int) -> list[str]:
 async def typed_as_kept(
     compiler: FilterCompiler, viewer: Viewer, texts: Sequence[str]
 ) -> list[str]:
-    """Typed filter text as it is stored, by id, for a filter kept as typed words."""
     if not texts:
         return []
     return _typed_texts(await as_kept(compiler, viewer, _typed_query(texts)), len(texts))
@@ -292,7 +275,6 @@ async def typed_as_kept(
 async def typed_as_shown(
     compiler: FilterCompiler, viewer: Viewer, texts: Sequence[str]
 ) -> list[str]:
-    """Typed filter text kept by id, as it reads today: each id as the name it goes by now."""
     if not texts:
         return []
     shown, _ = await as_shown(compiler, viewer, _typed_query(texts))
@@ -300,7 +282,6 @@ async def typed_as_shown(
 
 
 async def names_only_gone(compiler: FilterCompiler, viewer: Viewer, query: str) -> bool:
-    """Whether a kept filter over files filters by named things alone, and every one is gone."""
     asked = parse(QueryParams(query))
     if asked.text or asked.filings or asked.cut_off:
         return False
@@ -314,7 +295,6 @@ async def names_only_gone(compiler: FilterCompiler, viewer: Viewer, query: str) 
 async def wall_names_only_gone(
     compiler: FilterCompiler, viewer: Viewer, wall: str, query: str
 ) -> bool:
-    """The same for a kept filter on a wall of things, whose facets keep ids."""
     held = _WALL_IDS.get(wall, {})
     named: dict[Field, set[str]] = {}
     for key, value in parse_qsl(query):

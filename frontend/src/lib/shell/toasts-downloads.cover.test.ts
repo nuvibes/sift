@@ -1,4 +1,3 @@
-/* Downloads that finished, read from the queue and said on whatever screen is open. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { FinishedDownloads, type FinishedToast } from './toasts-downloads.svelte';

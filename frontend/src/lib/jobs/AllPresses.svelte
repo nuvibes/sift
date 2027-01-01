@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Over the table: what is still to finish, and the four presses that reach every task, each with
-	 * the number it reaches. Run all counts tasks; the other three count runs of the queue. */
 	import {
 		Button,
 		ConfirmDialog,
@@ -41,7 +39,6 @@
 	const running = $derived(toRun(groups));
 	const glance = $derived(queueGlance(queue.page, queue.folded));
 	const failures = $derived(queue.page?.tallies?.failed ?? 0);
-	/* A pause of nothing yet still keeps what starts next from starting. */
 	const unfinished = $derived(runs?.unfinished ?? 0);
 	const paused = $derived(runs?.paused ?? 0);
 	const toPause = $derived(runs?.to_pause ?? 0);
@@ -51,7 +48,6 @@
 
 	let busy = $state(false);
 
-	/* What the last Run all did, until the next press or its own close. */
 	let ran = $state<{ answer: RanAll; off: TaskRow[]; started: number; idle: number } | null>(null);
 	const refused = $derived(
 		(ran?.answer.tasks ?? []).filter((one) => one.outcome === 'refused' || one.outcome === 'paused')
@@ -69,7 +65,6 @@
 		}
 	}
 
-	/* A task no pass or chore draws stands by its own record, read again with the queue's. */
 	const both = async (act: Promise<void>) => {
 		await act;
 		await taskList.load();
@@ -84,7 +79,6 @@
 				const tasks = new Set(
 					answer.tasks.filter((one) => one.outcome === to).map((one) => one.task)
 				);
-				// A task of two rows is counted as the button counted it, once a row.
 				const counted = rows.filter((row) => row.run && tasks.has(row.run.task)).length;
 				return Math.max(counted, tasks.size);
 			};
@@ -92,11 +86,9 @@
 			await queue.refresh();
 		}, words.cannotRun);
 
-	/* CANCEL ALL ASKS FIRST, over the runs it ends and what each still has to do. */
 	let asking = $state(false);
 	let listed = $state<Job[] | null>(null);
 	const few = new FirstFew(() => listed?.length ?? 0);
-	/* Every row still to finish, the steps folded under the runs among them. */
 	const steps = $derived.by(() => {
 		const counts = queue.page?.counts ?? {};
 		const every = Object.entries(counts).reduce(
@@ -106,9 +98,7 @@
 		return every - placedForLater(queue.page);
 	});
 
-	/* A run's own row is a step of it while it is not over. */
 	const stepsOf = (job: Job): [number, boolean] => {
-		// A count that stopped at the server's cap is a floor.
 		if (job.steps?.at_least) return [job.steps.cap, true];
 		return [Math.max(1, stepsLeft(job.steps) + (isFinished(job.state) ? 0 : 1)), false];
 	};
@@ -120,7 +110,6 @@
 		try {
 			listed = await queue.unfinished();
 		} catch {
-			// The question stands without its list: the count and the sum are the page's own.
 			listed = [];
 		}
 	}
@@ -197,7 +186,6 @@
 </div>
 
 {#if ran}
-	<!-- What started, and each task that could not with why, until the next press. -->
 	<div class="ran-block">
 		<Panel edge={false} corner="md">
 			<div class="ran" role="status">

@@ -1,5 +1,3 @@
-/* The steps of a task opened out on Activity: more of them on asking, kept in step with the queue,
- * and gone with the task. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import type { Job, JobsPage, StepsPage } from './family';
@@ -18,10 +16,8 @@ interface Asked {
 	query: { limit: number; offset: number };
 }
 
-/** How many steps the task has, and what a read of them throws instead. */
 let steps: number;
 let refusal: Error | null;
-/** Every read of the steps, by where it started and how many it asked for. */
 let reads: { offset: number; limit: number }[];
 
 beforeEach(() => {

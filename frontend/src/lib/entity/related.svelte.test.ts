@@ -1,6 +1,3 @@
-/* The tab set six entity pages share, and the filtering each tab sends: addresses and query
- * parameters, which draw perfectly when wrong and answer the wrong question. */
-
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +27,6 @@ const mocked = vi.mocked(api);
 
 const KINDS: EntityKind[] = ['person', 'tag', 'site', 'collection', 'photo_set', 'song'];
 
-/** What a wall answers with. Every related wall answers this shape (see the module's own note). */
 function page(items: { id: string; name: string }[] = [], total = items.length) {
 	return { items, total, limit: 60, offset: 0 };
 }
@@ -42,12 +38,9 @@ beforeEach(() => {
 
 describe('what each page can show', () => {
 	it('never offers a page a tab for its own kind', () => {
-		// The one that reads as a page linking to itself.
 		const own: Record<EntityKind, RelatedKind> = {
 			person: 'people',
 			tag: 'tags',
-			// The wall a Site is a ROW of, which is not the `sites_within` tab its own page carries:
-			// that one is what is PART OF it, and is a different question about the same wall.
 			site: 'sites',
 			collection: 'collections',
 			photo_set: 'photo_sets',
@@ -67,7 +60,6 @@ describe('what each page can show', () => {
 	});
 
 	it('gives a site a Sites tab, and gives nothing else one', () => {
-		/* A site is the only thing here that can be part of another of its own kind. */
 		expect(tabsFor('site', 'pf1', '/sites/pf1').map((tab) => tab.id)).toContain('sites_within');
 		for (const on of KINDS.filter((kind) => kind !== 'site')) {
 			expect(tabsFor(on, 'x', '/x').map((tab) => tab.id)).not.toContain('sites_within');
@@ -79,7 +71,6 @@ describe('what each page can show', () => {
 	});
 
 	it("gives a person's people wall its own glyph, because it is not a person", () => {
-		/* The single figure names a person, which is the page you are already on. */
 		const own = tabsFor('person', 'p1', '/people/p1').find((tab) => tab.id === 'people');
 		expect(own?.label).toBe('Seen with');
 		expect(own?.icon).toBe('diversity_3');
@@ -90,7 +81,6 @@ describe('what each page can show', () => {
 	});
 
 	it('puts a Music tab right after Collections, and last on a Collection', () => {
-		/* One agreed place on every page, so the strip reads the same way everywhere. */
 		const ids = (on: EntityKind) => tabsFor(on, 'x', '/x').map((tab) => tab.id);
 		for (const on of ['person', 'tag', 'site'] as const) {
 			const at = ids(on).indexOf('songs');
@@ -124,13 +114,10 @@ describe('what each page can show', () => {
 
 		const pictures = tabsFor('photo_set', 's1', '/photo-sets/s1').find((tab) => tab.id === 'files');
 		expect(pictures?.label).toBe('Pictures');
-		// The same wall on any other page is still Files: the word is the page's, not the wall's.
 		expect(tabsFor('tag', 't1', '/tags/t1').find((tab) => tab.id === 'files')?.label).toBe('Files');
 	});
 
 	it('carries a count only where one was given, so a wall that has not answered shows no number', () => {
-		// `0` and "not yet known" are different facts, and a zero that becomes an eight a moment
-		// later reports a fault that is not there.
 		const tabs = tabsFor('person', 'p1', '/people/p1', { tags: 0 });
 		expect(tabs.find((tab) => tab.id === 'tags')?.count).toBe(0);
 		expect(tabs.find((tab) => tab.id === 'people')?.count).toBeUndefined();
@@ -139,9 +126,6 @@ describe('what each page can show', () => {
 
 describe("where one thing's own page is", () => {
 	it('spells every kind the way its wall is spelt, not the way the kind is', () => {
-		// The one that matters is the photo set: it is named `photo_set` and filed at
-		// `/photo-sets`, so anything building the address from the kind by hand gets it wrong in a
-		// way that 404s only for that one kind.
 		expect(pageOf('person', 'p-1')).toBe('/people/p-1');
 		expect(pageOf('tag', 't-1')).toBe('/tags/t-1');
 		expect(pageOf('site', 's-1')).toBe('/sites/s-1');
@@ -160,7 +144,6 @@ describe('which tab an address names', () => {
 	});
 
 	it('falls back to Files when the address names a tab this page does not have', () => {
-		// A link built for a person's page and opened on a collection's.
 		expect(showing('collection', 'photo_sets')).toBe('files');
 		expect(showing('person', 'nonsense')).toBe('files');
 	});
@@ -170,7 +153,6 @@ describe('which tab an address names', () => {
 	});
 });
 
-/* WHERE A CARD LEADS, which is the other half of the one table the counts are read off. */
 describe('where a card leads', () => {
 	it('carries the page it was pressed from, as a filter the bar can draw', () => {
 		expect(relatedHref('person', 'people', 'p2', 'Jane Doe')).toBe('/people/p2?people=Jane+Doe');
@@ -178,32 +160,24 @@ describe('where a card leads', () => {
 		expect(relatedHref('person', 'photo_sets', 'ps3', 'Jane Doe')).toBe(
 			'/photo-sets/ps3?people=Jane+Doe'
 		);
-		// A song on a tag's Music tab opens its page filtered to that tag's files.
 		expect(relatedHref('tag', 'songs', 'so1', 'beach')).toBe('/songs/so1?tags=beach');
 	});
 
 	it('leaves the two plain walls plain', () => {
-		// A site inside a network is reached by a column rather than by files; a collection's wall
-		// takes no query at all, so a filter sent there is a chip nothing could act on.
 		expect(relatedHref('site', 'sites_within', 's4', 'Another Studio')).toBe('/sites/s4');
 		expect(relatedHref('person', 'collections', 'c5', 'Jane Doe')).toBe('/collections/c5');
 	});
 
 	it('carries nothing while the page has not said its name yet', () => {
-		// An address with an empty filter on it draws a chip for nobody.
 		expect(relatedHref('person', 'people', 'p2', '')).toBe('/people/p2');
 		expect(relatedHref('person', 'people', 'p2')).toBe('/people/p2');
 	});
 
 	it('refuses a wall of media, which has no card to press', () => {
-		// Files and loops are drawn by the media grid and a tile opens a file at a moment, so there
-		// is no page to lead to.
 		expect(() => relatedHref('person', 'loops', 'l1')).toThrow();
 		expect(() => relatedHref('person', 'files', 'a1')).toThrow();
 	});
 
-	/* THE PROPERTY THE WHOLE ARRANGEMENT EXISTS FOR, asked of every wall rather than of one: a
-	 * card asks for the filtered count exactly when its press carries the filtering. */
 	it('counts the narrowed tally on exactly the walls whose press carries the page', async () => {
 		const walls: Exclude<RelatedKind, 'files' | 'loops'>[] = [
 			'photo_sets',
@@ -231,7 +205,6 @@ describe('the narrowing a wall is asked for', () => {
 
 		const [path, options] = mocked.get.mock.calls[0];
 		expect(path).toBe('/people');
-		// `person` here would answer "the people on this person's files", which includes them.
 		expect(options?.query).toMatchObject({ with_person: 'p1' });
 		expect(options?.query).not.toHaveProperty('person');
 	});
@@ -240,7 +213,6 @@ describe('the narrowing a wall is asked for', () => {
 		await loadRelated('site', 'pf1', 'sites_within');
 
 		const [path, options] = mocked.get.mock.calls[0];
-		// The same wall the Sites tab reads, asked the other question.
 		expect(path).toBe('/sites');
 		expect(options?.query).toMatchObject({ parent: 'pf1' });
 		expect(options?.query).not.toHaveProperty('site');
@@ -259,7 +231,6 @@ describe('the narrowing a wall is asked for', () => {
 		expect(mocked.get.mock.calls[2][1]?.query).toMatchObject({ photo_set: 's1' });
 	});
 
-	/* ONE TABLE, TWO READERS: where a card leads and what it counts. */
 	it('asks for the narrowed tally exactly where the press carries the page', async () => {
 		await loadRelated('person', 'p1', 'people');
 		expect(mocked.get.mock.calls[0][1]?.query).toMatchObject({ count: 'narrowed' });
@@ -272,9 +243,6 @@ describe('the narrowing a wall is asked for', () => {
 	});
 
 	it('asks for nothing of the kind where the press is plain', async () => {
-		// A collection's wall takes no query and a site inside a network is reached by a column, so
-		// both open whole, and a card that asked for the filtered count there would print a number
-		// smaller than the page it opens.
 		await loadRelated('person', 'p1', 'collections');
 		expect(mocked.get.mock.calls[0][1]?.query).not.toHaveProperty('count');
 
@@ -283,11 +251,8 @@ describe('the narrowing a wall is asked for', () => {
 	});
 
 	it("asks a song's marks by the query language's `songs`, which the marks wall reads", () => {
-		/* `/loops` declares no `song` parameter, and an undeclared one is ignored: the tab would
-		   draw every mark in the library under the song's name. */
 		const asked = Object.fromEntries(narrowingFor('song', 'so1', 'loops'));
 		expect(asked).toEqual({ songs: 'so1' });
-		// Every other wall on a song's page keeps the walls' own `song`.
 		expect(Object.fromEntries(narrowingFor('song', 'so1', 'collections'))).toEqual({ song: 'so1' });
 	});
 
@@ -298,7 +263,6 @@ describe('the narrowing a wall is asked for', () => {
 	});
 
 	it('refuses Files, which the media grid fetches for itself', async () => {
-		// Asking here would build an address for a wall that does not exist.
 		await expect(
 			loadRelated('person', 'p1', 'files' as Exclude<RelatedKind, 'files'>)
 		).rejects.toThrow();
@@ -357,9 +321,6 @@ describe('a tab searched and ordered', () => {
 });
 
 describe('a count that has not moved', () => {
-	/* The guard that keeps a page from freezing. The Loops tab draws `AssetGrid`, which reports
-	 * its total from an EFFECT rather than once per fetch. */
-
 	it('does not replace the object it holds', () => {
 		const counts = new TabCounts();
 		counts.saw('loops', 7);
@@ -380,8 +341,6 @@ describe('a count that has not moved', () => {
 	});
 
 	it('carries the mark beside a tab as well as the number on it', () => {
-		/* `disagreements` is not a tab and rides on the same map, because it arrives on the same
-		 * request: every number on one strip is taken at one moment. */
 		const counts = new TabCounts();
 		counts.saw('disagreements', 3);
 		expect(counts.current.disagreements).toBe(3);
@@ -391,8 +350,6 @@ describe('a count that has not moved', () => {
 	});
 
 	it('takes the first answer for a tab that had none', () => {
-		// `undefined === 0` is false, so a genuine zero is written rather than swallowed, which
-		// matters, because "no answer yet" and "none of them" draw differently.
 		const counts = new TabCounts();
 		counts.saw('tags', 0);
 
@@ -401,9 +358,6 @@ describe('a count that has not moved', () => {
 });
 
 describe('the strip after the library moves', () => {
-	/* An act on the page (a song's artists edited, a share, a tag put on) writes a History line
-	 * and rings the library's bell. */
-
 	it('asks again for the page it follows, and the later answer wins', async () => {
 		let lines = 3;
 		mocked.get.mockImplementation(async (path: string) =>
@@ -420,7 +374,6 @@ describe('the strip after the library moves', () => {
 	});
 
 	it('leaves History without a number when its thread cannot be read', async () => {
-		/* A subject this user may not see answers no thread: no number, as for a tab not there. */
 		mocked.get.mockImplementation(async (path: string) => {
 			if (path === '/people/p1/history') throw new Error('not found');
 			return { files: 1 };
@@ -444,14 +397,12 @@ describe('the strip after the library moves', () => {
 		expect(counts.boxes).toEqual(['StashDB']);
 		expect(counts.current).not.toHaveProperty('disagreement_boxes');
 
-		// The same names again are not a change, so the strip is not re-derived for nothing.
 		const first = counts.boxes;
 		counts.sawBoxes(['StashDB']);
 		expect(counts.boxes).toBe(first);
 		counts.sawBoxes([]);
 		expect(counts.boxes).toEqual([]);
 
-		// The panel under History reports both together, and its answer is the fresher one.
 		counts.sawDisagreements(1, ['FansDB']);
 		expect(counts.current.disagreements).toBe(1);
 		expect(counts.boxes).toEqual(['FansDB']);
@@ -471,8 +422,6 @@ describe('the strip after the library moves', () => {
 
 describe('the mark one kind of entity wears', () => {
 	it('is the same one the rail draws for that kind of wall', () => {
-		// Read off `SPECS` rather than from a second table, so a page's header and the row somebody
-		// pressed to get there cannot show two different glyphs for one destination.
 		expect(iconOf('tag')).toBe('shoppingmode');
 		expect(iconOf('site')).toBe('public');
 		expect(iconOf('collection')).toBe('box');
@@ -480,9 +429,6 @@ describe('the mark one kind of entity wears', () => {
 	});
 
 	it('gives a person the single figure and not the seen-with group', () => {
-		// `iconFor` answers a different question (what a wall of OTHER things is called on the page
-		// showing it), and its one exception is exactly wrong here: a person's page is about one
-		// person, so the group of three would be a page saying it is about several.
 		expect(iconOf('person')).toBe('person');
 	});
 
@@ -493,7 +439,6 @@ describe('the mark one kind of entity wears', () => {
 
 describe('what kind of thing a wall-s rows are', () => {
 	it('answers with the kind whose wall it is', () => {
-		// The inverse of one table rather than a second table of the same fact.
 		expect(kindOf('people')).toBe('person');
 		expect(kindOf('tags')).toBe('tag');
 		expect(kindOf('sites')).toBe('site');
@@ -502,14 +447,10 @@ describe('what kind of thing a wall-s rows are', () => {
 	});
 
 	it('answers Site for the wall that is the sites wall asked another question', () => {
-		/* `sites_within` is what is PART OF a Site rather than a wall of its own, and a row of
-		   it is a Site, so it is not in the table being inverted and is written out beside it. */
 		expect(kindOf('sites_within')).toBe('site');
 	});
 
 	it('answers nothing for the two walls that are not named things', () => {
-		// The same absence `pinnableOf` reports for them, and for the same reason: a file and a
-		// moment are media, and none of these verbs is about either.
 		expect(kindOf('files')).toBeNull();
 		expect(kindOf('loops')).toBeNull();
 	});

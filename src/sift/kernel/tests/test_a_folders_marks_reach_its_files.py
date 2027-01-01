@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's "Don't enrich" and "Don't swap": the marks reach every file at any depth under the
-folder, through every reader of the refusal, and the reach seeks from the marked folders rather
-than walking the library."""
 
 from __future__ import annotations
 
@@ -32,8 +29,6 @@ _EPOCH = 1_700_000_000
 
 
 async def _tree(db: Database) -> None:
-    """A library `r1` with `top/inner/deep`, a file in `deep`, a file in `top` and one beside it
-    in `other`, so a mark on `top` has a file two folders down to reach and one it must not."""
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'r1', '/r1', ?)",
         (_EPOCH,),
@@ -68,7 +63,7 @@ async def _files(db: Database, fragment: str) -> set[str]:
 async def test_a_folder_kept_local_keeps_every_file_under_it_at_any_depth(
     temp_db: Database, access: Repository
 ) -> None:
-    del access  # the store that builds the schema
+    del access
     await _tree(temp_db)
     assert not await kept_local_over(temp_db, "a-deep")
 
@@ -79,10 +74,8 @@ async def test_a_folder_kept_local_keeps_every_file_under_it_at_any_depth(
     assert not await kept_local_over(temp_db, "a-other"), "a folder beside it"
     assert await refused_over(temp_db, "enrich", "asset", "a-deep")
     assert await _files(temp_db, KEPT_LOCAL_FILES) == {"a-deep", "a-top"}
-    # "Don't enrich" keeps a file out of swaps too.
     assert await refused_over(temp_db, "swap", "asset", "a-deep")
     assert await files_kept_from_swaps(temp_db) == {"a-deep", "a-top"}
-    # The folder inside answers for the mark above it; only `top` carries it on its own row.
     assert await refused_over(temp_db, "enrich", "folder", "deep")
     assert not await refused_here(temp_db, "enrich", "folder", "deep")
     assert await refused_here(temp_db, "enrich", "folder", "top")
@@ -125,7 +118,6 @@ async def test_the_schema_step_gives_folders_both_marks_and_their_partial_indexe
     assert {"ix_folders_kept_local", "ix_folders_kept_from_swaps"} <= indexes
 
 
-#: Every statement that walks a folder's mark down to its files over the whole library, by name.
 _WHOLE_LIBRARY = (
     ("kept local, the walls' fragment", KEPT_LOCAL_FILES),
     ("kept from swaps, the walls' fragment", KEPT_FROM_SWAPS_FILES),
@@ -139,9 +131,6 @@ _WHOLE_LIBRARY = (
 async def test_the_folder_arm_starts_from_the_marked_folders_and_seeks_the_rest(
     temp_db: Database, access: Repository, label: str, statement: str
 ) -> None:
-    """The folder arm reads the partial index of marked folders and seeks `folder_ancestry` and
-    `asset_locations` from there. A walk of either would read every copy in the library on every
-    wall that asks whether a file is kept local."""
     del access
     await _tree(temp_db)
     plan = await temp_db.fetch_all(
@@ -172,8 +161,6 @@ async def test_the_folder_arm_starts_from_the_marked_folders_and_seeks_the_rest(
 async def test_one_files_folders_are_sought_from_its_copies(
     temp_db: Database, access: Repository, label: str, statement: str
 ) -> None:
-    """The door's point read finds a file's folders from its own copies, by index, never by
-    walking the folders or the copies of other files."""
     del access
     await _tree(temp_db)
     plan = await temp_db.fetch_all(
@@ -194,8 +181,6 @@ async def test_one_files_folders_are_sought_from_its_copies(
 async def test_a_list_of_people_is_asked_as_one_by_one(
     temp_db: Database, access: Repository
 ) -> None:
-    """`people_kept_local_among` is `refused_over` for a list: "Don't enrich" alone, never the
-    swap's own mark."""
     del access
     people = ["Ada", "Bryn", "Cara"]
     for name in people:

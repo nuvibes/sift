@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking the stash-boxes what a whole library is, as background work.
-
-One job asks about one file, paced against somebody else's service; the sweep opens nothing, queues
-a job per file not yet asked about, a page at a time, and re-queues itself. Both stop when the
-switch is off, since what they do is send fingerprints out.
-"""
 
 from __future__ import annotations
 
@@ -52,13 +46,11 @@ from sift.slices.stash_boxes.settings import (
     may_invent,
 )
 
-if TYPE_CHECKING:  # pragma: no cover (a name for the type checker only)
-    # Under the type checker only: `entities` imports `strategies_for` from here.
+if TYPE_CHECKING:  # pragma: no cover
     from sift.slices.stash_boxes.entities import EntityEnricher
 
 log = get_logger(__name__)
 
-#: What a job says when what it was queued for is kept local. See `service.KEPT_LOCAL`.
 KEPT_LOCAL_NOTE = "Lookups are off for this item, so Sift didn't send anything."
 
 STASH_SCAN = "stash_box_scan"
@@ -67,22 +59,17 @@ STASH_ENRICH = "stash_box_enrich"
 STASH_LINK_INVENTED = "stash_box_link_invented"
 STASH_CREATOR_PICTURE = "stash_box_creator_picture"
 
-#: What the linking pass is remembered by in `stash_box_catch_ups`, one row per box; the prefix
-#: never changes, or people taken off a box would be asked about again.
 INVENTED_UNLINKED = "invented_unlinked_2026_09_25"
 
 
 def invented_pass(box_id: str) -> str:
-    """The name the linking pass is remembered by for ONE box, so a box off when it ran is asked later."""
     return f"{INVENTED_UNLINKED}:{box_id}"
 
 
-#: The same pass for the Sites a box made, remembered apart under `invented_sites_pass`.
 INVENTED_SITES_UNLINKED = "invented_sites_unlinked"
 
 
 def invented_sites_pass(box_id: str) -> str:
-    """The name the Site half of the linking pass is remembered by for ONE box."""
     return f"{INVENTED_SITES_UNLINKED}:{box_id}"
 
 
@@ -91,7 +78,6 @@ async def _boxes_owed(
     owed: Sequence[tuple[str, str, str, str]],
     remembered: Callable[[str], str] = invented_pass,
 ) -> tuple[set[str], set[str]]:
-    """Of the boxes `owed` names: those this pass asks now, and those that wait (off, or with no word)."""
     asking: set[str] = set()
     waiting: set[str] = set()
     for box_id, word in {box_id: word for _, _, box_id, word in owed}.items():
@@ -105,9 +91,6 @@ async def _boxes_owed(
 
 
 async def inventions_owed(service: StashBoxService) -> bool:
-    """Whether the linking pass has anybody it can ask now: what a finished sweep asks before queueing
-    it.
-    """
     if await service.any_invented_unlinked():
         asking, _ = await _boxes_owed(service, await service.invented_unlinked())
         if asking:
@@ -120,44 +103,28 @@ async def inventions_owed(service: StashBoxService) -> bool:
 
 
 class Outcome(StrEnum):
-    """What asking the stash-boxes about one subject came to; only `FILLED` writes anything."""
-
-    #: Exactly one match, linked, and fields filled in from it.
     WROTE = "wrote"
-    #: Exactly one match and linked, with nothing left to fill in: already in agreement.
     LINKED = "linked"
-    #: More than one match: a judgement for whoever knows their files. `Enrich` opens the chooser.
     AMBIGUOUS = "ambiguous"
-    #: No match on any switched-on box, or no box switched on to ask.
     UNKNOWN = "unknown"
     FAILED = "failed"
-    #: Kept local, so nothing was sent: a decision somebody made, counted back in those words.
     KEPT_LOCAL = "kept_local"
 
     @property
     def settled(self) -> bool:
-        """Whether this one no longer needs a person. What the job counts as done."""
         return self in (Outcome.WROTE, Outcome.LINKED)
 
 
-#: Here rather than beside the enricher, to keep the import one-way.
-
-
-#: How much of the library one sweep job looks at; small, since its work is paced requests.
 SWEEP_PAGE = 100
 
-#: Who a queued job is acting for, resolved when it runs rather than when it was queued.
 ViewerLookup = Callable[[str], Awaitable[Viewer | None]]
 
 
 @dataclass(frozen=True, slots=True)
 class ScanDeps:
-    """What the two jobs need that is not the stash-box service itself, built once at boot."""
-
     access: Repository
     settings: SettingsSeam
     enricher: Enricher
-    #: How a name becomes a row: only to say which box invented a row an unattended apply made.
     naming: Naming
     viewer_for: ViewerLookup
 
@@ -169,11 +136,6 @@ async def scan(
     deps: ScanDeps,
     entities: EntityEnricher | None = None,
 ) -> None:
-    """Ask every switched-on box about one file, and apply the answer only if allowed to.
-
-    `open_asset`, so a concealed file's fingerprints are never sent. A sealed key is `JobBlocked`,
-    which parks the job. Only a `certain` match is ever applied without being asked.
-    """
     if not await _switched_on(deps.settings):
         log.info("stashbox.job.skipped", job=STASH_SCAN, reason="switched off")
         return
@@ -193,7 +155,6 @@ async def scan(
         if value
     }
     if not hashes:
-        # Not an error: a photograph has no video fingerprint, and a new clip none yet.
         await context.set_progress(1.0)
         return
 
@@ -202,8 +163,6 @@ async def scan(
         raise WaitingForPassword("the stash-box keys")
 
     tolerance = _seconds(await deps.settings.get_app(DURATION_KEY)) * 1000
-    # Which box, decided once and carried: "" in the payload is every switched-on box, and only a
-    # payload with no key reads the setting.
     named = context.payload.get("box")
     only = (str(named) or None) if named is not None else await auto_box(deps.settings)
     try:
@@ -215,12 +174,10 @@ async def scan(
             tolerance_ms=tolerance,
             only=only,
             again=bool(context.payload.get("again")),
-            # Asked again, an applied answer that comes back different is taken back.
             writer=file_writer(deps.enricher),
             actor=Actor.user(viewer.id),
         )
     except KeptLocal:
-        # Kept local after this job was queued: the decision is the answer.
         await context.set_progress(1.0)
         await context.set_note(KEPT_LOCAL_NOTE)
         log.info("stashbox.job.skipped", job=STASH_SCAN, reason="kept local", asset_id=asset_id)
@@ -245,8 +202,6 @@ async def _apply_certain(
     key: bytes,
     queue: JobQueue | None,
 ) -> None:
-    """Apply each certain match of one file's scan."""
-    # Read once for the batch: about eighteen settings reads that no match changes.
     rules = await strategies_for(deps.settings, Subject.ASSET)
     inventable = await may_invent(deps.settings)
     for one in certain:
@@ -264,9 +219,6 @@ async def _apply_certain(
 
 
 async def _applying(context: JobContext, settings: SettingsSeam) -> bool:
-    """Whether this question may accept a certain answer unconfirmed: the press's `apply`, else
-    `AUTO_APPLY_KEY`.
-    """
     pressed = context.payload.get("apply")
     if pressed is not None:
         return bool(pressed)
@@ -285,15 +237,10 @@ async def _apply(
     master_key: bytes | None = None,
     queue: JobQueue | None = None,
 ) -> None:
-    """Write what one certain match says, under the rules somebody chose field by field.
-
-    Nothing is created unless switched on per kind (`may_invent`); what it declines is written down.
-    """
     held = await service.match(asset_id, box_id)
-    if held is None:  # pragma: no cover (the scan wrote this row a moment ago)
+    if held is None:  # pragma: no cover
         return
     try:
-        # Asked again: a file kept local while its question was out was just refused.
         await service.nothing_applied(Subject.ASSET, asset_id)
     except KeptLocal:
         log.info("stashbox.applied.refused", reason="kept local", asset_id=asset_id)
@@ -307,14 +254,11 @@ async def _apply(
     )
     if plan is None:
         return
-    # Before the write, while what it creates is still missing.
     wanted = await deps.enricher.missing_for(plan)
     allowed = frozenset((one.kind, one.name) for one in wanted if one.kind in inventable)
     written = await deps.enricher.apply(plan, creating=allowed)
-    # `allowed` names exactly the rows this box invented. See `enrich.record_who_invented`.
     made = await record_who_invented(deps.naming, invented=allowed, box_id=box_id)
     await service.settle(asset_id, box_id, applied=True)
-    # Automatic, the one fact nothing else records, and what the writer says it filled in.
     await service.record_enrichment(
         Subject.ASSET, asset_id, box_id, automatic=True, applied=written
     )
@@ -330,8 +274,6 @@ async def _apply(
             f"{one.kind}:{one.name}" for one in wanted if one.kind not in inventable
         ),
     )
-    # Then linked by the box's own id, after the settle and the run, so a failed request leaves both
-    # done. See `link_invented`.
     if entities is not None:
         await link_invented(entities, linkable(made, held.record, box_id), master_key)
 
@@ -339,7 +281,6 @@ async def _apply(
 def creator_pictures_owed(
     record: FoundRecord, *, box_id: str, asset_id: str
 ) -> list[dict[str, str]]:
-    """One picture job's payload per creator username this answer names with the box's id."""
     ids = record.refs.get(USERNAME_REFS) or {}
     offered = record.fields.get("accounts")
     owed: list[dict[str, str]] = []
@@ -371,7 +312,6 @@ async def ask_for_creator_pictures(
     asset_id: str,
     written: Mapping[str, int],
 ) -> None:
-    """Queue the creator pictures an applied answer is owed, once its usernames have landed."""
     if "accounts" not in written:
         return
     owed = creator_pictures_owed(record, box_id=box_id, asset_id=asset_id)
@@ -387,7 +327,6 @@ async def ask_for_creator_pictures(
 async def keep_creator_picture(
     context: JobContext, *, service: StashBoxService, pictures: CreatorPicturesSeam
 ) -> None:
-    """Give a creator's username the picture the box keeps for the studio it files them as."""
     payload = context.payload
     key = await context.master_key()
     if key is None:
@@ -410,13 +349,11 @@ async def keep_creator_picture(
 
 
 def register_picture_handler(*, service: StashBoxService, pictures: CreatorPicturesSeam) -> None:
-    """Claim the creator-picture job, one at a time; called at boot by whoever holds the picture store."""
     register_handler(
         STASH_CREATOR_PICTURE,
         lambda context: keep_creator_picture(context, service=service, pictures=pictures),
         name="Keeping a creator's picture from a stash-box",
         alone=True,
-        # The picture is the creator's: the file only brought the username.
         outlives_its_file=True,
     )
 
@@ -424,7 +361,6 @@ def register_picture_handler(*, service: StashBoxService, pictures: CreatorPictu
 async def link_invented(
     entities: EntityEnricher, wanted: Sequence[ToLink], master_key: bytes | None
 ) -> Counter[Outcome]:
-    """Link each row an answer invented to the box that named it, by its own id, and count the outcome."""
     tally: Counter[Outcome] = Counter()
     for one in wanted:
         with _one_of_many(
@@ -443,10 +379,6 @@ async def link_invented(
 
 
 def _within(folder: object) -> AssetFilter:
-    """The sweep's work list, narrowed to one folder and everything under it, or the whole library.
-
-    Already scoped to the asking admin, so it can only ever ask about fewer files.
-    """
     if not folder:
         return NO_FILTER
     return AssetFilter(where=AllOf((Where("folder", (0,)),)), folder_scope=((str(folder),),))
@@ -454,8 +386,6 @@ def _within(folder: object) -> AssetFilter:
 
 @dataclass(frozen=True, slots=True)
 class SweepPage:
-    """One page of a sweep, decided: the files it would ask about, and how far it walked."""
-
     asking: tuple[str, ...]
     walked: int
     total: int
@@ -470,9 +400,6 @@ async def sweep_page(
     folder: object,
     only: str | None,
 ) -> SweepPage:
-    """Which files of this page no switched-on box has been asked about; placeholders walked, not
-    asked.
-    """
     page = await access.visible_assets(
         viewer, limit=SWEEP_PAGE, offset=offset, asset_filter=_within(folder)
     )
@@ -482,11 +409,6 @@ async def sweep_page(
 
 
 async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps) -> None:
-    """Queue one question per file that has not been asked about yet, a page at a time.
-
-    Carries the user who asked, or none for Sift's own run. Steps by what the page walked, since a
-    page is capped.
-    """
     if not await _switched_on(deps.settings):
         log.info("stashbox.job.skipped", job=STASH_SWEEP, reason="switched off")
         return
@@ -499,16 +421,13 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
     offset = int(context.payload.get("offset") or 0)
     queued_before = int(context.payload.get("queued") or 0)
     folder = context.payload.get("folder")
-    # Which box: a payload's word was decided for, "" being every box; none reads the setting.
     carried = context.payload.get("box")
     only = (str(carried) or None) if carried is not None else await auto_box(deps.settings)
-    # Absent `apply` stays absent, so the children follow the setting. See `_applying`.
     applying = context.payload.get("apply")
     page = await sweep_page(deps.access, service, viewer, offset=offset, folder=folder, only=only)
     walked = page.walked
     waiting = page.asking
     for asset_id in waiting:
-        # The box rides on each child, so a setting changed halfway cannot split the run.
         child: dict[str, object] = {"asset_id": asset_id, "viewer": viewer.id, "box": only or ""}
         if applying is not None:
             child["apply"] = bool(applying)
@@ -522,19 +441,16 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
     queued = queued_before + len(waiting)
     await context.set_progress(1.0 if page.total == 0 else min(1.0, reached / page.total))
 
-    # An empty page ends it, or it would re-queue itself at the same offset for ever.
     done = walked == 0 or reached >= page.total
     if not done:
         following: dict[str, object] = {
             "offset": reached,
             "queued": queued,
             "folder": folder,
-            # The answer, not the payload, so the whole run asks one box.
             "box": only or "",
         }
         if applying is not None:
             following["apply"] = bool(applying)
-        # A run that began as Sift's stays Sift's.
         if asked_by is not None:
             following["viewer"] = viewer.id
         await context.enqueue_child(STASH_SWEEP, following, priority=context.hands_out_at)
@@ -544,7 +460,6 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
             count=queued,
             only=only or None,
         )
-        # People a box invented before they were linked are asked once a sweep ran with that box on.
         if await inventions_owed(service):
             await context.enqueue_child(STASH_LINK_INVENTED, {}, priority=context.hands_out_at)
     await context.set_note(_swept(queued=queued, done=done))
@@ -552,13 +467,10 @@ async def sweep(context: JobContext, *, service: StashBoxService, deps: ScanDeps
 
 
 async def _sweeping_as(asked_by: object, deps: ScanDeps) -> Viewer | None:
-    """Who a sweep reads the library as, or None (logged) where it must not run."""
     if asked_by is None and not bool(await deps.settings.get_app(ASK_NEW_FILES_KEY)):
-        # The sub-switch gates only the run nobody pressed.
         log.info("stashbox.job.skipped", job=STASH_SWEEP, reason="asking about new files is off")
         return None
     if asked_by is None:
-        # Sift's own act, read through an admin's scope, which is the whole library.
         admin = await deps.access.an_admin()
         if admin is None:
             log.info(
@@ -575,7 +487,6 @@ async def _sweeping_as(asked_by: object, deps: ScanDeps) -> Viewer | None:
 
 
 def _swept(*, queued: int, done: bool) -> str:
-    """How many files this run is going to ask about, once that is known."""
     if not done:
         return "Checking which files to look up\u2026"
     if queued == 0:
@@ -585,9 +496,6 @@ def _swept(*, queued: int, done: bool) -> str:
 
 
 def _seconds(held: object) -> int:
-    """A stored tolerance as whole seconds; anything unreadable is none, grading every perceptual match
-    unsure.
-    """
     try:
         return max(0, int(str(held)))
     except (TypeError, ValueError):
@@ -599,7 +507,6 @@ async def _switched_on(settings: SettingsSeam) -> bool:
 
 
 async def strategies_for(settings: SettingsSeam, subject: Subject) -> dict[str, Strategy]:
-    """The rule somebody chose for each field of one subject; an unreadable value is the default."""
     out: dict[str, Strategy] = {}
     for key in enrichable(subject):
         held = await settings.get_app(strategy_key(subject, key))
@@ -610,7 +517,6 @@ async def strategies_for(settings: SettingsSeam, subject: Subject) -> dict[str, 
     return out
 
 
-#: What went wrong in a batch, each by its kind and id.
 Failed = list[tuple[str, str]]
 
 
@@ -624,10 +530,6 @@ def _one_of_many(
     subject_id: str,
     **about: object,
 ) -> Iterator[None]:
-    """One item of a batch going wrong: logged with its ids, kept, and the loop carries on.
-
-    `JobBlocked` is re-raised: sealed keys are true of every subject, and the kernel parks the job.
-    """
     try:
         yield
     except JobBlocked:
@@ -639,20 +541,13 @@ def _one_of_many(
 
 
 async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> None:
-    """Ask the stash-boxes about a batch of people, sites or tags, in one job paced per box.
-
-    A subject gone since is skipped and one that goes wrong is counted (`_one_of_many`).
-    """
-    # Read from the sealed store now, never carried in the payload: the queue keeps a job for days.
     master_key = await context.master_key()
-    # Named by whoever queued it, so one press stays one decision.
     only = str(context.payload.get("box") or "") or None
     tally: Counter[Outcome] = Counter()
     failed: Failed = []
     for one in context.payload.get("subjects") or []:
         if not isinstance(one, dict):
             continue
-        # A queued job's payload says `site`; the retired word is no longer read.
         try:
             subject = Subject(str(one.get("subject")))
         except ValueError:
@@ -660,7 +555,6 @@ async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> N
         local_id, name = str(one.get("id") or ""), str(one.get("name") or "")
         if not local_id or not name:
             continue
-        # The box's own id where the answer gave one, and only for the box this batch may ask.
         known_box, remote_id = str(one.get("box") or ""), str(one.get("remote_id") or "")
         with _one_of_many(
             tally,
@@ -689,7 +583,6 @@ async def enrich_entities(context: JobContext, *, entities: EntityEnricher) -> N
 
 
 def _enriched(tally: Counter[Outcome]) -> str:
-    """What the batch came to, in a sentence somebody reading the job list can act on."""
     said: list[str] = []
     if tally[Outcome.WROTE]:
         said.append(f"{tally[Outcome.WROTE]} filled in")
@@ -706,7 +599,6 @@ def _enriched(tally: Counter[Outcome]) -> str:
 
 
 def _note_of(tally: Counter[Outcome], failed: Failed) -> list[Run]:
-    """What the batch came to, ending on what failed: the one by name, several by their count."""
     if not failed:
         return [_enriched(tally)]
     of_kind: dict[str, list[str]] = {}
@@ -721,8 +613,6 @@ def _note_of(tally: Counter[Outcome], failed: Failed) -> list[Run]:
 
 
 async def _put_note(context: JobContext, note: list[Run], failed: Failed) -> None:
-    """Put the note on the task, with what "Show which" opens to: the first kind that failed more
-    than once."""
     each = list(dict.fromkeys(failed))
     many = Counter(kind for kind, _id in each)
     listed = next((kind for kind, count in many.items() if count > 1), "")
@@ -734,12 +624,6 @@ async def _put_note(context: JobContext, note: list[Run], failed: Failed) -> Non
 async def link_what_boxes_invented(
     context: JobContext, *, service: StashBoxService, entities: EntityEnricher
 ) -> None:
-    """Link every person and Site a box invented to that box, where it was never done. Once per box.
-
-    Each is asked for by name of that box alone (`EntityEnricher.enrich`), and the pass is
-    remembered in `stash_box_catch_ups` so a link somebody removed is not put back. A box that
-    cannot be asked is not remembered; sealed keys park the pass.
-    """
     people = await service.invented_unlinked()
     sites = await service.invented_sites_unlinked()
     halves = (
@@ -763,7 +647,6 @@ async def link_what_boxes_invented(
     owed = [*people, *sites]
     done = 0
     for subject, rows, remembered, (asking, waiting) in halves:
-        # A box that failed is not remembered, so it is asked again next time.
         faltered: set[str] = set()
         for local_id, name, box_id, word in rows:
             done += 1
@@ -809,10 +692,8 @@ async def link_what_boxes_invented(
 def register_handlers(
     *, service: StashBoxService, deps: ScanDeps, entities: EntityEnricher
 ) -> None:
-    """Claim the job types. Called once, at boot, by whoever built the service."""
     register_handler(
         STASH_SCAN,
-        # `entities` so an exact match applied here links the rows it invents.
         lambda context: scan(context, service=service, deps=deps, entities=entities),
         name="Looking up a file on your stash-boxes",
     )
@@ -820,7 +701,6 @@ def register_handlers(
         STASH_SWEEP,
         lambda context: sweep(context, service=service, deps=deps),
         name="Look up new files on stash-boxes",
-        # One at a time: a settle asks for the sweep as well as a press.
         alone=True,
     )
     register_handler(

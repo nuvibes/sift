@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* How a cell reads the files its filter finds, a page at a time. */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -11,7 +10,6 @@ const PAGE = 60;
 
 export const PAGE_TIMEOUT_MS = 15_000;
 
-/** One page of what a cell plays, and why its filter was refused whole, if it was. */
 export interface CellPage {
 	items: Plays[];
 	read: number;
@@ -19,7 +17,6 @@ export interface CellPage {
 	refusal: string | null;
 }
 
-/** The page after the file `last`, or at `offset` under an order no file can be continued from. */
 export async function filteredPage(
 	asked: Record<string, string>,
 	last: string | null,

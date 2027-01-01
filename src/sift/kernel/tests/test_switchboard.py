@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The off switch over a kind of background work, and whether a family's work can run at all.
-
-Every kind of whole-library pass can be switched off: the walk, the duplicate sweep and the folder
-pass as well as the pictures, the faces, the meaning and the marks.
-
-The property worth holding is that a switch stops the work being WRITTEN DOWN. A handler that opens
-by reading its own switch and returning does the right thing and costs the wrong amount: the job is
-still written, claimed, run and recorded, once per file, for as long as the switch stays off, so a
-library would run a face scan per file with recognition off. That is why the import gates sit in
-front of the enqueue.
-"""
 
 from __future__ import annotations
 
@@ -54,15 +43,8 @@ def _noop(job_type: str) -> None:
     register_handler(job_type, handler, name="Test job")
 
 
-# --- the registry itself ----------------------------------------------------------------------
-
-
 @pytest.mark.unit
 async def test_an_empty_board_allows_everything() -> None:
-    """The rule that keeps this from becoming a list every new job must be added to before it runs.
-
-    Work nobody has declared a switch for is on, and a family nobody was asked about is ready.
-    """
     board = Switchboard()
 
     assert await board.refusal("scan") is None
@@ -72,8 +54,6 @@ async def test_an_empty_board_allows_everything() -> None:
 
 @pytest.mark.unit
 async def test_several_job_types_share_one_switch() -> None:
-    """One thing to a person, three rows to the queue: the walk, the whole-library pass, the
-    catch-up."""
     board = Switchboard()
     board.declare(_switch(False), "scan", "library_scan", "library_reconcile")
 
@@ -84,11 +64,6 @@ async def test_several_job_types_share_one_switch() -> None:
 
 @pytest.mark.unit
 async def test_a_switch_that_cannot_be_read_is_treated_as_on() -> None:
-    """The one wrong answer that looks like nothing being wrong.
-
-    A broken settings read would otherwise silence every background pass in the application at
-    once, with nothing anywhere saying why the library stopped filling.
-    """
 
     async def explode() -> bool:
         raise RuntimeError("the settings table is not there")
@@ -101,8 +76,6 @@ async def test_a_switch_that_cannot_be_read_is_treated_as_on() -> None:
 
 @pytest.mark.unit
 async def test_a_readiness_that_cannot_be_read_is_left_out_rather_than_called_not_ready() -> None:
-    """ "Not known" is the honest answer to a read that did not come back, and a screen that said
-    "waiting for the runtime" over it would be inventing a fault."""
 
     async def fine() -> Readiness:
         return Readiness(ready=True)
@@ -145,11 +118,7 @@ async def test_callers_arriving_together_share_one_ask_and_a_later_caller_asks_a
     assert asked == 2
 
 
-# --- the queue refuses to write the work down ---------------------------------------------------
-
-
 async def test_enqueue_refuses_work_that_is_switched_off(job_queue: JobQueue) -> None:
-    """Refused where the request is, rather than run and thrown away."""
     _noop("scan")
     job_queue.switchboard.declare(_switch(False), "scan")
 
@@ -160,8 +129,6 @@ async def test_enqueue_refuses_work_that_is_switched_off(job_queue: JobQueue) ->
 
 
 async def test_enqueue_allows_the_same_work_once_the_switch_is_on(job_queue: JobQueue) -> None:
-    """Read per request and never held, so a change takes effect on the next job rather than the
-    next restart. The known positive for the test above."""
     _noop("scan")
     job_queue.switchboard.declare(_switch(True), "scan")
 
@@ -174,12 +141,6 @@ async def test_enqueue_allows_the_same_work_once_the_switch_is_on(job_queue: Job
 async def test_a_queued_job_is_cancelled_rather_than_run_when_the_switch_moves(
     job_queue: JobQueue,
 ) -> None:
-    """A switch moves while a queue is full, and the enqueue cannot speak for a row already there.
-
-    A pass over a library hands out thousands of jobs, so switching it off has to stop the ones
-    already queued or the switch means "stop in an hour". Cancelled and not failed: nothing went
-    wrong, and a stopped job belongs in the pile one press clears.
-    """
     ran: list[str] = []
 
     async def handler(context: JobContext) -> None:
@@ -188,7 +149,6 @@ async def test_a_queued_job_is_cancelled_rather_than_run_when_the_switch_moves(
     register_handler("scan", handler, name="Test job")
     job_id = await job_queue.enqueue("scan", {"root_id": "r1"})
 
-    # Queued while it was allowed; switched off before a worker got to it.
     job_queue.switchboard.declare(_switch(False), "scan")
     pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
     await pool.start()
@@ -211,9 +171,6 @@ async def _tick() -> None:
     await asyncio.sleep(0.01)
 
 
-# --- what a screen reads off the board ---------------------------------------------------------
-
-
 @pytest.mark.unit
 async def test_the_switches_are_listed_by_type_and_the_list_is_a_copy() -> None:
     board = Switchboard()
@@ -228,8 +185,6 @@ async def test_the_switches_are_listed_by_type_and_the_list_is_a_copy() -> None:
 
 @pytest.mark.unit
 async def test_a_window_says_the_hour_it_opens_and_nothing_it_cannot_read() -> None:
-    """The hour a held pass says it waits for. Never declared, blank, or unreadable is no hour:
-    the sentence then says there is a window, which is true, rather than inventing one."""
     board = Switchboard()
     assert await board.window_opens(Family.IDENTIFY) is None
 
@@ -254,7 +209,6 @@ async def test_a_window_says_the_hour_it_opens_and_nothing_it_cannot_read() -> N
 
 @pytest.mark.unit
 async def test_quiet_hours_that_cannot_be_read_hold_nothing_back() -> None:
-    """A broken settings read must not silently stop every quiet-hours task in the install."""
     from sift.kernel.jobs.switchboard import NOTHING_HELD
 
     board = Switchboard()
@@ -268,7 +222,6 @@ async def test_quiet_hours_that_cannot_be_read_hold_nothing_back() -> None:
 
 
 async def test_each_question_reads_its_settings_once_and_a_nested_one_shares_it() -> None:
-    """A question's asks share one reading; the next question gets its own, read live."""
     seen: list[object] = []
 
     async def remember() -> bool:
@@ -305,7 +258,6 @@ async def test_each_question_reads_its_settings_once_and_a_nested_one_shares_it(
 
 @pytest.mark.unit
 async def test_an_answer_to_an_earlier_ask_does_not_clear_the_one_out_now() -> None:
-    """A stale ask's answer (a loop since replaced) arrives after a new ask was put out."""
     board = Switchboard()
     assert await board.readiness() == {}
     stale: asyncio.Future[dict[Family, Readiness]] = asyncio.get_running_loop().create_future()
@@ -318,8 +270,6 @@ async def test_an_answer_to_an_earlier_ask_does_not_clear_the_one_out_now() -> N
 
 
 async def test_what_activity_reads_as_off_never_refuses_work() -> None:
-    """A declaration for Activity's eye only: the claim-only work of a folder that said yes still
-    runs while the task's When is Only when you press Run now."""
     board = Switchboard()
     told: list[bool] = [True]
 
@@ -356,8 +306,6 @@ def test_a_passes_products_and_a_sub_tasks_one() -> None:
 async def test_a_when_refuses_unpressed_work_and_is_never_switched_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A task's When, or a switch retired into Whens, says only whether work starts on its own: a
-    press still runs it, so it is never read as off. Any other switch is."""
     task = ScheduledTask(id="sweep", title="Sweep", explain="Sweeps.", job_type="sweep")
     monkeypatch.setitem(schedules._REGISTRY, task.id, task)
 

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A phone's HEIC read whole: the size recorded, the tile drawn, and the copy a browser is given.
-
-The photograph here is laid out the way a phone lays one out, a grid of separately coded tiles
-(`kernel.tests.heif_fixture`), because that is the whole of the fault: ffprobe lists the tiles as
-streams, and a command that asks for the first stream gets one tile. A photograph coded as
-one picture would pass every test below whether the door existed or not.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401  (the ledger's table, see test_jobs)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, DerivativeKind
 from sift.kernel.hardware import HardwareReport
@@ -30,7 +23,6 @@ pytestmark = [pytest.mark.integration]
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
-#: Three tiles across and two down, each 64 pixels square: a whole picture of 192 x 128.
 WHOLE = (192, 128)
 TILE = (64, 64)
 
@@ -69,8 +61,6 @@ async def test_a_phones_heic_is_recorded_at_the_size_of_the_whole_picture(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """ffprobe says a tile; the row says the photograph. And the rest of the reading is still the
-    file's own: its codec is HEVC, not the JPEG of the copy it is measured from."""
     photo = grid_heic(library_root.path / "IMG_0001.heic")
     assert _size_of(photo) == TILE, (
         "the fixture must reproduce what ffprobe says of a phone's photo"
@@ -99,8 +89,6 @@ async def test_the_tile_of_a_phones_heic_is_cut_from_the_whole_picture(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """The tile keeps the photograph's shape, three wide and two high, where one tile of it is
-    square; and it holds every tile's colour, left to right."""
     from PIL import Image
 
     photo = grid_heic(library_root.path / "IMG_0002.heic")
@@ -136,7 +124,6 @@ async def test_an_ordinary_photograph_is_read_from_its_own_bytes_and_given_no_co
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """The door is for HEIF alone: a JPEG is read from its own bytes, and nothing is made of it."""
     ingested = await take_in(content_store, library_root, picture, settings)
 
     await jobs.probe(

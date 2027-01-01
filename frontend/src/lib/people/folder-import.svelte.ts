@@ -1,32 +1,24 @@
-/* Importing a folder of people, as the task Sift runs it. */
-
 /* LIVE: followed by lib/jobs/watch-download.svelte.ts (the task's row read again every two seconds until it ends) */
 import { api, ApiError } from '$lib/api/client';
 import { isFinished } from '$lib/jobs/queue.svelte';
 import { DownloadWatch, sayWaiting } from '$lib/jobs/watch-download.svelte';
 import type { components } from '$lib/api/schema';
 
-/** The task's kind, as the queue knows it. */
 const FOLDER_IMPORT = 'face_folder_import';
 
-/** What the row says before the task's own note arrives. */
 export const READING_THE_FOLDER = 'Loading the folder\u2026';
 
 type Started = { job_id: string };
 type JobRow = components['schemas']['JobView'];
 type LeftOut = components['schemas']['FolderLeftOut'];
 
-/** One fold under the report: its count in the report's own words, and the files behind it. */
 type ReportFold = { summary: string; files: string[] };
 
-/** Import the folder at this path, on the machine Sift runs on. Answers with the task. */
 export async function importFolderByPath(path: string): Promise<string> {
 	const started = await api.post<Started>('/faces/references/folder/path', { body: { path } });
 	return started.job_id;
 }
 
-/* Send a folder chosen on this device. Each file goes with its path under the folder, which says
- * whose folder it sat in: FormData would send the bare name and flatten every folder into one. */
 export async function importFolderFromDevice(files: File[]): Promise<string> {
 	const form = new FormData();
 	for (const file of files) {
@@ -36,7 +28,6 @@ export async function importFolderFromDevice(files: File[]): Promise<string> {
 	return started.job_id;
 }
 
-/** The press's refusal, in the words the screen shows. */
 export function refusalOfImport(error: unknown): string {
 	if (error instanceof ApiError && error.status === 409) {
 		return 'Turn on facial recognition before you import a folder.';
@@ -48,7 +39,6 @@ export function refusalOfImport(error: unknown): string {
 	return "Sift couldn't import that folder. Try again.";
 }
 
-/** One task's last row, or null when the queue no longer lists it. */
 async function rowOf(jobId: string): Promise<JobRow | null> {
 	const page = await api.get<components['schemas']['JobsPage']>('/jobs', {
 		query: { type: FOLDER_IMPORT, limit: 50 }
@@ -56,7 +46,6 @@ async function rowOf(jobId: string): Promise<JobRow | null> {
 	return page.jobs.find((one) => one.id === jobId) ?? null;
 }
 
-/** How a task that has ended is said on the row: its report, its refusal, or that it stopped. */
 export function endedWith(row: Pick<JobRow, 'state' | 'note' | 'error'> | null): string {
 	if (row === null) return 'The import finished. See which faces Sift added in Activity.';
 	if (row.state === 'canceled') {
@@ -66,7 +55,6 @@ export function endedWith(row: Pick<JobRow, 'state' | 'note' | 'error'> | null):
 	return row.note || 'The import has finished.';
 }
 
-/** The report's folds: each reason in the order the report counts them. */
 export function foldsOf(left: LeftOut): ReportFold[] {
 	return left.left_out.map((one) => ({
 		summary: `${one.files.length.toLocaleString('en-US')} ${one.words}`,
@@ -74,7 +62,6 @@ export function foldsOf(left: LeftOut): ReportFold[] {
 	}));
 }
 
-/** Which files a finished import left out, or no folds when they cannot be read. */
 async function foldsOfJob(jobId: string): Promise<ReportFold[]> {
 	try {
 		return foldsOf(await api.get<LeftOut>(`/faces/references/folder/${jobId}/left-out`));
@@ -84,11 +71,8 @@ async function foldsOfJob(jobId: string): Promise<ReportFold[]> {
 }
 
 class FolderImportWatch extends DownloadWatch {
-	/** The task last followed, kept past its end so its last row can be read. */
 	#last: string | null = null;
-	/** Whether the task that ended here finished. Null until one has ended. */
 	succeeded = $state<boolean | null>(null);
-	/** The files under each count of the report, once a task has finished here. */
 	folds = $state<ReportFold[]>([]);
 
 	constructor() {
@@ -111,12 +95,10 @@ class FolderImportWatch extends DownloadWatch {
 		super.follow(jobId, state);
 	}
 
-	/** Where the task has got to, in one line beside its bar. */
 	override get status(): string {
 		if (this.waiting) return sayWaiting(this.position);
 		return this.note ?? READING_THE_FOLDER;
 	}
 }
 
-/** The folder import followed from Settings > Faces. */
 export const folderImport = new FolderImportWatch();

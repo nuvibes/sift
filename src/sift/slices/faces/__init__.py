@@ -1,30 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Recognizing faces: finding them, grouping the ones that look alike, and naming them.
-
-Sift can tell you a file exists. This is what lets it tell you who is in it and, more usefully,
-group the hundreds of faces belonging to people you have not named yet, so that naming somebody is
-one question instead of hundreds.
-
-**It is off until somebody turns it on, and off means off.** No model is loaded, nothing is
-downloaded, nothing is written, and the recognition runtime is not even imported. That is a consent
-gate rather than a tidy default: what this feature measures is people's faces, everything it
-measures stays on this machine, and none of it ever crosses the network.
-
-**Sift ships no models.** The most accurate ones available are published for non-commercial
-research only, so putting them inside a public image would be handing them on under terms nobody
-granted. Enabling the feature offers to fetch a pair, or to use copies already on the machine,
-which is also the answer for a machine with no route to the internet.
-
-Two things about the design are worth knowing from outside it.
-
-**The unit is a face, not a file.** A photograph of three people is three faces, in three groups,
-attributed to three people independently. Saying "not this person" about one of them leaves the
-other two exactly as they were.
-
-**Every face's description is kept.** That is what makes adding a person cost seconds rather than a
-second pass over the whole library: the comparison is against numbers already held, and nothing is
-opened. It is also what makes changing models cheap, because the cropped faces are kept too.
-"""
 
 from __future__ import annotations
 
@@ -126,11 +100,6 @@ from sift.slices.faces.weights import CATALOG, WeightError
 settings.register()
 tidy.register()
 
-#: Face recognition as a task: looking for faces in new files. Its When decides whether that happens
-#: as files arrive, in quiet hours, or only when pressed. Run now is an Identify run over the
-#: library for faces alone. As files arrive by default: the feature switch is the consent and starts
-#: off, so this answer only counts once somebody turns recognition on, and a When somebody chose is a
-#: stored row that a default never moves.
 register_schedule(
     ScheduledTask(
         id="faces",
@@ -148,9 +117,6 @@ register_schedule(
     )
 )
 
-#: Asking the addresses somebody subscribed to for a newer facial fingerprints file, once a day
-#: while faces are on. Drawn on no pane: each address is paused or checked from its own row, and
-#: its checks wait for quiet hours when the Faces task does (`wiring.tasks`).
 register_schedule(
     ScheduledTask(
         id="face-subscriptions",

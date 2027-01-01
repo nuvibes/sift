@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who a write concerns, read from what each user is shown: the users shown some files or a
-thing, and the users whose own files a write moved."""
 
 from __future__ import annotations
 
@@ -32,13 +30,11 @@ async def bus() -> AsyncIterator[ChangeBus]:
 
 @pytest.fixture
 async def stranger(temp_db: Database, access: Repository, actors: Actors, world: World) -> str:
-    """A second guest, given nothing; the first is given one person and so shown her files."""
     await access.grant(ObjectType.PERSON, world.person, actors.guest.id, Effect.SHARE)
     return (await create_user(temp_db, Role.GUEST)).id
 
 
 async def _kept_file(database: Database, root: str) -> str:
-    """A file imported and shared with nobody."""
     asset_id = new_id()
     async with database.write() as connection:
         await connection.execute(
@@ -82,7 +78,6 @@ async def test_a_thing_is_resolved_to_the_users_shown_it(
 
 
 async def test_a_kind_nobody_counts_names_nobody(temp_db: Database, world: World) -> None:
-    """Told to admins alone and fresh for everyone, never taken for a thing no guest is shown."""
     async with temp_db.write() as connection:
         told = await changes.who_may_see_this_thing(connection, "no such kind", world.person)
 
@@ -128,8 +123,6 @@ async def test_a_file_that_went_is_told_to_the_users_who_were_shown_it(
 async def test_a_write_that_announces_nothing_still_lets_go_what_it_moved(
     temp_db: Database, actors: Actors, world: World, stranger: str, bus: ChangeBus
 ) -> None:
-    """A file put under the person a guest was given, by a write that tells nobody: the guest's
-    kept answers are let go all the same, and nobody else's."""
     kept = await _kept_file(temp_db, world.root)
     guest = bus.subscribe(actors.guest.id)
     marks = [bus.mark_for(one, admin=False) for one in (actors.guest.id, stranger)]

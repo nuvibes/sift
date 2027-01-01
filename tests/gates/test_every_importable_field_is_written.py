@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A field an import is allowed to fill in is a field an import can actually fill in.
-
-Declaring a field `imported=True` puts it on the reconcile screen, in plans and rules, and hands it
-to a writer, which may have nowhere to put it. So for every subject with a writer, the keys its
-`write` READS (directly, through methods it calls, or through a module-level collection such as
-`PROMOTED`) cover every imported field. Whether the value LANDS is the writers' own tests.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,6 @@ from sift.kernel.records import Subject, fields_of
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: Where the writers live, one module per owning slice.
 _ENRICH_MODULES = (
     "sift.slices.people.enrich",
     "sift.slices.stash_boxes.enrich",
@@ -31,7 +23,6 @@ _ENRICH_MODULES = (
 
 
 def _writers() -> list[tuple[Subject, ModuleType, type]]:
-    """Every writer class: one in those modules with a `subject` and a `write`."""
     found: list[tuple[Subject, ModuleType, type]] = []
     for name in _ENRICH_MODULES:
         module = importlib.import_module(name)
@@ -56,7 +47,6 @@ def _methods(tree: ast.Module, class_name: str) -> dict[str, ast.AST]:
 
 
 def _values_get(node: ast.AST) -> str | None:
-    """The key in `values.get("x")`, or None for anything else."""
     if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
         return None
     if node.func.attr != "get" or not isinstance(node.func.value, ast.Name):
@@ -68,7 +58,6 @@ def _values_get(node: ast.AST) -> str | None:
 
 
 def _in_values(node: ast.AST) -> str | None:
-    """The key in `"x" in values`, or None."""
     if not isinstance(node, ast.Compare) or len(node.ops) != 1:
         return None
     if not isinstance(node.ops[0], ast.In) or not isinstance(node.left, ast.Constant):
@@ -79,8 +68,6 @@ def _in_values(node: ast.AST) -> str | None:
 
 
 def _named_collection(node: ast.AST, module: object) -> tuple[str, ...]:
-    """The members of a module-level collection of strings named here, asked of the module, since
-    `PROMOTED` is built rather than written out."""
     if not isinstance(node, ast.Name):
         return ()
     held = getattr(module, node.id, None)
@@ -94,7 +81,6 @@ def _named_collection(node: ast.AST, module: object) -> tuple[str, ...]:
 
 
 def keys_written(tree: ast.Module, class_name: str, module: object) -> set[str]:
-    """Every field key one writer's `write` reads, following the methods it calls."""
     methods = _methods(tree, class_name)
     waiting = ["write"]
     seen: set[str] = set()
@@ -125,7 +111,6 @@ def _source(module: ModuleType) -> ast.Module:
 
 
 def test_a_writer_is_found_for_more_than_one_subject() -> None:
-    """A walk that found nothing would pass for ever, which is the way a gate dies quietly."""
     subjects = {subject for subject, _module, _held in _writers()}
     assert len(subjects) >= 3, f"only {sorted(one.value for one in subjects)} have writers"
 
@@ -149,7 +134,6 @@ def test_every_importable_field_has_a_writer_that_reads_it() -> None:
     )
 
 
-#: A writer that takes two fields and drops a third, held as text so it is read like the real ones.
 _INCOMPLETE = """
 class _HalfWriter:
     subject = None
@@ -164,8 +148,6 @@ class _HalfWriter:
 
 
 def test_the_reading_refuses_a_writer_that_drops_a_field() -> None:
-    """The known positive. Without one, a reading that returned every key in the language would
-    pass this gate for ever and catch nothing."""
     read = keys_written(ast.parse(_INCOMPLETE), "_HalfWriter", SimpleNamespace())
 
     assert read == {"title", "people"}
@@ -173,7 +155,6 @@ def test_the_reading_refuses_a_writer_that_drops_a_field() -> None:
 
 
 def test_the_reading_follows_a_helper_and_a_named_list() -> None:
-    """The two forms a real writer uses that a naive reading of `write` alone would miss."""
     holder: Any = SimpleNamespace(_SOME_COLUMNS=frozenset({"height", "country"}))
     source = """
 class _Writer:

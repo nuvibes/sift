@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file past Windows' limit goes when it is deleted, and stays in Sift while the disk has it."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore, Location
@@ -46,7 +45,6 @@ def _put(file: Path, body: bytes) -> Path:
 
 @pytest.fixture
 async def folder(library_store: LibraryStore, managed: Library) -> FolderRow:
-    """The folder deleted, with a row for each folder inside it."""
     for rel_path in (DEEP.rpartition("/")[0], DEEP):
         await library_store.upsert_folder(managed.root.id, rel_path)
     found = await library_store.folder_at(managed.root.id, "harbor")
@@ -62,7 +60,6 @@ def add(
     folder: FolderRow,
     settings: Settings,
 ) -> Add:
-    """A file in the deep folder, with bytes of its own, as a scan would take it in."""
 
     async def added(name: str) -> Location:
         body = (CORPUS / "accepted.mp4").read_bytes() + name.encode()
@@ -131,7 +128,6 @@ async def test_a_folder_with_a_file_sift_does_not_know_stays_with_its_row(
 async def test_a_delete_run_again_takes_the_file_and_does_not_only_count_it(
     deleter: Deleter, managed: Library, admin: Viewer, add: Add, off: None
 ) -> None:
-    """The run before it wrote the file down as going, and stopped before it went."""
     deep = await add("a.mp4")
     tally = _Tally(0, 0, None, None, False)
     await deleter.carry_out(

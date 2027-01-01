@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tasks, read back and run, and the device kept awake for quiet hours, only then.
-
-The power request is proved against a FAKE of the system call, which is the only honest way to
-prove it off Windows and the right way on it: what matters is which flags were asked for and when,
-and a real request would keep the test machine awake.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +6,7 @@ from datetime import datetime
 
 import pytest
 
-import sift.main  # noqa: F401 (every task, and every schema, is declared by importing it)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, JobState, register_handler, registered_handlers
@@ -48,7 +42,6 @@ from sift.wiring.tasks import IDENTIFY_PRODUCTS, TASK_ORDER, rows_products
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("clean_handlers")]
 
-#: Every task whose Run now is a counted pass, and so needs a starter handed in.
 _STARTERS = (
     "generate",
     "identify",
@@ -62,8 +55,6 @@ _STARTERS = (
 
 
 class Calls:
-    """SetThreadExecutionState, recorded rather than made."""
-
     def __init__(self) -> None:
         self.flags: list[int] = []
 
@@ -73,8 +64,6 @@ class Calls:
 
 
 class Settings:
-    """The app settings the service reads, held by the test; defaults from the registry."""
-
     def __init__(self) -> None:
         self.stored: dict[str, object] = {}
 
@@ -87,12 +76,9 @@ class Settings:
 
 @pytest.fixture(autouse=True)
 def _a_run_ends_when_its_family_drains(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These tests settle once; the batch's gap has the ledger's own tests."""
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
 
 
-#: The date every clock of these tests is read from, taken once, so the service's clock, the
-#: test's and a queued row's agree whatever the time of day the run happens at.
 _TODAY = datetime.now()
 
 
@@ -129,8 +115,6 @@ async def queue(temp_db: Database) -> JobQueue:
 async def test_the_request_is_held_only_while_quiet_hours_have_work(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Taken with the system flag and never the display's; withdrawn when the work is gone, when
-    the range closes, and when the person says no."""
     values = Settings()
     values.stored[when_key("backup")] = WHEN_QUIET
     calls = Calls()
@@ -157,9 +141,6 @@ async def test_the_request_is_held_only_while_quiet_hours_have_work(
 async def test_tomorrows_run_waiting_in_the_queue_keeps_nothing_awake(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A timed task's next run is queued the moment its last one ends, to wait for TOMORROW's
-    range. Counted as quiet-hours work, it would hold the device awake all night after the backup
-    had finished: only work due before the range closes keeps it awake."""
     values = Settings()
     values.stored[when_key("backup")] = WHEN_QUIET
     calls = Calls()
@@ -180,8 +161,6 @@ async def test_tomorrows_run_waiting_in_the_queue_keeps_nothing_awake(
 async def test_the_tasks_are_read_in_the_order_the_work_happens(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Not the order the slices were imported in, which would open the screen on Identify faces
-    and Automatic backup with Scan fifth: the order handed in, which names every task once."""
     service = _service(queue, temp_db, Settings(), Calls(), hour=13)
     viewer = Viewer(id="admin-1", role=Role.ADMIN)
 
@@ -222,8 +201,6 @@ async def test_work_held_to_quiet_hours_is_the_work_of_tasks_set_to_them(
 
 
 async def test_a_press_runs_whatever_the_task_is_set_to(queue: JobQueue, temp_db: Database) -> None:
-    """Only when you press Run now is exactly the case a press exists for; the Scan runs now, marked as a
-    press, and "Run during quiet hours" says when the range opens."""
     values = Settings()
     values.stored[when_key("scan")] = WHEN_PRESS
     service = _service(queue, temp_db, values, Calls(), hour=13)
@@ -239,8 +216,6 @@ async def test_a_press_runs_whatever_the_task_is_set_to(queue: JobQueue, temp_db
     assert job is not None and job.timing == "quiet" and job.state is JobState.QUEUED
     assert starts == int(_clock_at(23))
 
-    # Pressed for now while that one waits: the same walk, pulled forward (a press onto waiting
-    # work collapses; see the test below), and never the other way round.
     now_ids, starts = await service.run("scan", at="now", viewer=viewer)
     assert starts is None
     job = await queue.get(now_ids[0])
@@ -248,8 +223,6 @@ async def test_a_press_runs_whatever_the_task_is_set_to(queue: JobQueue, temp_db
 
 
 async def test_a_second_press_collapses_onto_the_first(queue: JobQueue, temp_db: Database) -> None:
-    """Two presses of Scan now are one walk of the library, not two. The second hands back the
-    first's job, and a press onto a run waiting for quiet hours pulls it forward to now."""
     values = Settings()
     values.stored[when_key("scan")] = WHEN_PRESS
     service = _service(queue, temp_db, values, Calls(), hour=13)
@@ -274,9 +247,6 @@ async def test_a_second_press_collapses_onto_the_first(queue: JobQueue, temp_db:
 async def test_at_quiet_hours_on_a_run_already_going_says_it_is_not_waiting(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Run during quiet hours pressed on a Scan already running must not answer "It starts at
-    11:00 PM" over a walk that is under way. The answer is the row's: running or pulled forward,
-    no hour."""
     values = Settings()
     values.stored[when_key("scan")] = WHEN_PRESS
     service = _service(queue, temp_db, values, Calls(), hour=13)
@@ -293,8 +263,6 @@ async def test_at_quiet_hours_on_a_run_already_going_says_it_is_not_waiting(
     same, starts = await service.run("scan", at="quiet", viewer=viewer)
     assert same == held_ids and starts is None, "pulled forward: it is not waiting any more"
 
-    # Once it is RUNNING a press does not join it (a walk already under way built its list before
-    # the press): a second walk is queued for the range, and saying when it starts is then true.
     assert await queue.claim("a-worker") is not None
     later, starts = await service.run("scan", at="quiet", viewer=viewer)
     assert later != held_ids and starts == int(_clock_at(23))
@@ -307,10 +275,7 @@ async def test_every_task_is_read_back_with_its_when(queue: JobQueue, temp_db: D
 
     states = {state.task.id: state for state in await service.states(viewer)}
 
-    # Backups run only when pressed out of the box; a person turns them on.
     assert states["backup"].when == WHEN_PRESS
-    # Generate starts as soon as there is work, so a new library is usable without a press; music
-    # fingerprints are the one pass that waits to be asked for.
     assert states["generate"].when == WHEN_WORK
     assert states["music"].when == WHEN_PRESS
     assert states["update-check"].when == WHEN_WORK
@@ -320,9 +285,6 @@ async def test_every_task_is_read_back_with_its_when(queue: JobQueue, temp_db: D
 async def test_a_task_whose_run_is_one_job_says_when_it_last_ran(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Find duplicate files writes no line of its own and is no long pass, so the work ledger cannot
-    say which task ran, and read from there it would say "never" while Activity showed its run. It
-    is read from the job row, the way Activity's housekeeping reads it."""
     from sift.kernel.jobs.schedules import get_schedule
 
     task = get_schedule("duplicates")
@@ -348,15 +310,11 @@ async def test_a_task_whose_run_is_one_job_says_when_it_last_ran(
 async def test_the_update_check_writes_no_history_line_and_still_says_when_it_last_ran(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """The update check runs at every start and every few hours, and a line in the history for
-    each run would say nothing a person did or owns. It records no runs, and its "last ran" is its
-    job row, which the prune keeps as the type's newest run."""
     from sift.kernel.access.history_events import events_of_entity
     from sift.kernel.jobs.schedules import get_schedule, registered_schedules
 
     task = get_schedule("update-check")
     assert task is not None and task.job_type is not None
-    # As the composition root does (`sift.wiring.tasks.build_tasks`).
     for one in registered_schedules().values():
         if one.records_runs and one.job_type is not None:
             queue.record_runs_of(one.job_type, task_id=one.id, title=one.title)
@@ -380,11 +338,6 @@ async def test_the_update_check_writes_no_history_line_and_still_says_when_it_la
 async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Music's Run now is a Generate run of the music product, and Faces and Watermarks are both
-    Identify. Read by family, Music's row would never move after its own press, and a run of faces
-    alone would read as Watermarks' last run too. A run records the products it was for; a row
-    reads its task's own. A run recorded without products answers by family.
-    """
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Ledger
 
@@ -418,7 +371,6 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     async def lasts() -> dict[str, object]:
         return {s.task.id: s.last for s in await service.states(viewer)}
 
-    # Music pressed: a Generate-family run, handed the music product by its task's payload.
     book.started("generate_file", products=["music"])
     book.finished("generate_file", duration_ms=5.0, ok=True)
     await book.settle({}, settings={})
@@ -426,7 +378,6 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     assert after_music["music"] is not None, "Music's own press is Music's last run"
     assert after_music["generate"] is None, "and it is not Generate's"
 
-    # A file arrives and only its faces are read: an Identify run for faces alone.
     book.started("face_scan")
     book.finished("face_scan", duration_ms=5.0, ok=True)
     await book.settle({}, settings={})
@@ -434,7 +385,6 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     assert after_faces["faces"] is not None
     assert after_faces["watermarks"] is None, "a run of faces alone is not Watermarks' run"
 
-    # One run doing both is both tasks' last run, to the second.
     book.started("face_scan")
     book.started("watermark_read")
     book.finished("face_scan", duration_ms=5.0, ok=True)
@@ -444,8 +394,6 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
     assert both["faces"] == both["watermarks"]
     assert both["watermarks"] is not None
 
-    # A run still open says Running now, not when the run before it ended: after its last task and
-    # before the ledger closes it too. Only the task whose product it makes.
     async def running() -> dict[str, bool]:
         return {s.task.id: s.running for s in await service.states(viewer)}
 
@@ -461,8 +409,6 @@ async def test_a_task_whose_work_is_a_product_reads_its_own_runs_not_its_familys
 async def test_a_run_with_nothing_left_is_said_as_just_run_while_it_waits_to_close(
     queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run closes a gap after its last task, in case more comes; with nothing left in that gap
-    the row says it just finished, never In progress and never the run before it."""
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Ledger
 
@@ -502,9 +448,6 @@ async def test_a_run_with_nothing_left_is_said_as_just_run_while_it_waits_to_clo
 async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Enrichment's chore on Activity is the files' questions and its task is the sweep. Activity
-    and Tasks both read the task's own last finished run through one function, so they agree.
-    """
     from sift.kernel.jobs import WorkSummary
     from sift.kernel.jobs.schedules import get_schedule
     from sift.slices.media_jobs.activity_chores import _housekeeping
@@ -519,7 +462,6 @@ async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
 
     register_handler(task.job_type, ask, name="Looking up the library")
     register_handler("stash_box_scan", ask, name="Asking about a file")
-    # The sweep finishes; then a file's own question, newer, fails, so the two read apart.
     for job_type in (task.job_type, "stash_box_scan"):
         await queue.enqueue(job_type, {})
         job = await queue.claim("worker-1")
@@ -542,13 +484,9 @@ async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
     assert tasks_last.ended_at == swept.finished_at
 
 
-# --- how a run ended, in the row's words ------------------------------------------------------
-
-
 def _outcome(
     *, finished: int | None = 100, stopped: bool = False, done: int = 1, failed: int = 0
 ) -> str | None:
-    """What the row says of a pass that ended this way, or None where it says nothing."""
     from sift.kernel.jobs.ledger import RunRecord
     from sift.slices.tasks.service import _last_of
 
@@ -574,9 +512,6 @@ def _outcome(
 
 
 def test_a_pass_reads_canceled_when_stopped_and_failed_only_when_nothing_went_right() -> None:
-    """A pass somebody stopped part way is CANCELED, never "done" as though it had looked through
-    the library; and one whose every job failed is FAILED, where a few failures among work that
-    was done is still a run that happened."""
     from sift.slices.tasks.service import _last_of
 
     assert _last_of(None) is None
@@ -585,9 +520,6 @@ def test_a_pass_reads_canceled_when_stopped_and_failed_only_when_nothing_went_ri
     assert _outcome(stopped=True, failed=3) == "canceled"
     assert _outcome(done=0, failed=2) == "failed"
     assert _outcome(done=5, failed=2) == "done"
-
-
-# --- the boot refuses a wiring that cannot be right ------------------------------------------
 
 
 async def test_work_mapped_to_a_task_nobody_declared_is_refused_at_boot(
@@ -609,7 +541,6 @@ async def test_work_mapped_to_a_task_nobody_declared_is_refused_at_boot(
 async def test_a_task_whose_run_needs_a_starter_and_has_none_is_refused_at_boot(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """its run now would otherwise queue one bare job where a counted pass was meant."""
     with pytest.raises(ValueError, match="need a starter have none: faces"):
         TasksService(
             queue=queue,
@@ -623,14 +554,9 @@ async def test_a_task_whose_run_needs_a_starter_and_has_none_is_refused_at_boot(
         )
 
 
-# --- the power request when something goes wrong ---------------------------------------------
-
-
 async def test_a_setting_that_cannot_be_read_withdraws_the_request(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A request left standing over a question that did not come back is a device that never
-    sleeps, so a failed read withdraws it rather than leaving it as it was."""
     values = Settings()
     values.stored[when_key("backup")] = WHEN_QUIET
     calls = Calls()
@@ -650,8 +576,6 @@ async def test_a_setting_that_cannot_be_read_withdraws_the_request(
 async def test_a_request_the_system_refuses_is_not_held_and_is_asked_for_again(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """The call answers 0 when it did not take. Believing it had would report a device kept awake
-    that is going to sleep, and never ask again."""
     values = Settings()
     values.stored[when_key("backup")] = WHEN_QUIET
     refusals: list[int] = []
@@ -710,15 +634,10 @@ def test_the_real_call_is_there_only_on_windows(monkeypatch: pytest.MonkeyPatch)
     if sys.platform == "win32":
         call = power._windows_call()
         assert call is not None
-        # The continuous flag alone asks for nothing: it clears this thread's request, which is
-        # the one thing that can be asked of the real call without keeping the machine awake.
         assert call(ES_CONTINUOUS) != 0
     monkeypatch.setattr(sys, "platform", "linux")
     assert power._windows_call() is None
     assert KeepAwake().held is False
-
-
-# --- reading a task back -------------------------------------------------------------------------
 
 
 async def test_a_task_with_a_run_under_way_says_it_is_running(
@@ -743,8 +662,6 @@ async def test_a_task_with_a_run_under_way_says_it_is_running(
 async def test_a_task_that_waits_for_work_next_runs_when_its_held_work_can_start(
     queue: JobQueue, temp_db: Database, hour: int, shut: bool
 ) -> None:
-    """No clock of its own: its next run is the held work's, at the range's opening while it is
-    shut and this moment while it is open."""
     values = Settings()
     values.stored[when_key("generate")] = WHEN_QUIET
     service = _service(queue, temp_db, values, Calls(), hour=hour)
@@ -770,9 +687,6 @@ async def test_a_task_that_waits_for_work_next_runs_when_its_held_work_can_start
 async def test_a_timed_tasks_next_run_is_its_waiting_rows_own_moment(
     queue: JobQueue, temp_db: Database, hour: int, when: str, held_to: str
 ) -> None:
-    """Where quiet hours have no say (the range open now, or the task not held to it) the queued
-    row's moment is the answer as it stands, never one worked out from the cadence. Held to a
-    range still to open, the answer is the opening: the row will not start before it."""
     values = Settings()
     values.stored[when_key("backup")] = when
     values.stored[EVERY_DAYS_KEY] = 1
@@ -790,8 +704,6 @@ async def test_a_timed_tasks_next_run_is_its_waiting_rows_own_moment(
 async def test_a_timed_tasks_placed_run_is_its_next_run_not_work_waiting(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """The row a clock places is said as "Next" with its moment. Counted as waiting as well, a
-    clocked task would say "1 waiting" beside its next run."""
     values = Settings()
     values.stored[when_key("backup")] = WHEN_WORK
     values.stored[EVERY_DAYS_KEY] = 1
@@ -826,8 +738,6 @@ async def test_a_stage_reading_a_task_nobody_declared_is_refused_at_boot(
 
 
 def test_a_task_whose_feature_is_off_names_the_switch_and_where_it_is() -> None:
-    """The row says which switch to turn on and on which pane, rather than drawing a row that
-    does nothing with no word about why."""
     from dataclasses import replace
 
     from sift.kernel.jobs.schedules import get_schedule
@@ -863,7 +773,6 @@ def test_a_task_whose_feature_is_off_names_the_switch_and_where_it_is() -> None:
 async def test_a_task_that_writes_its_own_line_says_how_its_last_run_ended(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Read from the history line the run wrote: its outcome, how long, and what it said."""
     from sift.kernel.ledger import Actor, record_event
     from sift.kernel.vocabulary import Subject
 
@@ -889,7 +798,6 @@ async def test_a_task_that_writes_its_own_line_says_how_its_last_run_ended(
     await wrote('{"outcome": "failed", "seconds": 12, "said": "The disk is full."}')
     assert await last() == ("failed", 12, "The disk is full.")
 
-    # A line some other tool garbled is still a run that happened, told as plainly as it can be.
     await wrote("not json")
     assert await last() == ("done", None, None)
 
@@ -897,8 +805,6 @@ async def test_a_task_that_writes_its_own_line_says_how_its_last_run_ended(
 async def test_a_long_pass_with_no_work_ledger_has_no_last_run(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A pass's runs are the ledger's to say; with no ledger there is no answer, not a guess from
-    the job rows (which hold every page of a pass, not its runs)."""
     from sift.kernel.jobs.families import Family
 
     async def walk(ctx: JobContext) -> None:
@@ -914,9 +820,6 @@ async def test_a_long_pass_with_no_work_ledger_has_no_last_run(
     states = {s.task.id: s for s in await service.states(Viewer(id="admin-1", role=Role.ADMIN))}
 
     assert states["scan"].last is None
-
-
-# --- running one -----------------------------------------------------------------------------
 
 
 async def test_a_press_on_a_counted_pass_is_its_starters_and_queues_nothing_else(
@@ -941,8 +844,6 @@ async def test_a_press_on_a_counted_pass_is_its_starters_and_queues_nothing_else
 async def test_at_quiet_hours_on_work_that_is_no_longer_waiting_names_no_hour(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A row the press landed on that has gone (finished and pruned, or cancelled) is not waiting
-    for the range, so the answer does not promise it an hour."""
 
     async def start(at: str, viewer: Viewer, only: Selection) -> list[str]:
         return ["a-row-that-is-gone"]
@@ -965,14 +866,9 @@ async def test_a_press_asked_for_at_neither_moment_is_refused(
     assert (await queue.list(limit=10)).total == 0
 
 
-# --- part of a task, and its dry run -------------------------------------------------------------
-
-
 def _parted(
     queue: JobQueue, database: Database, started: list[tuple[str, Selection]]
 ) -> TasksService:
-    """A service where Generate has parts and a plan, and Generate and Scan run over some folders.
-    The plan records the selection it was asked for."""
 
     async def start(at: str, viewer: Viewer, only: Selection = EVERYTHING) -> list[str]:
         started.append((at, only))
@@ -1010,7 +906,6 @@ def _parted(
 async def test_a_part_press_hands_its_selection_to_the_starter_and_whole_scan_stays_one_job(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Scan's starter is only for folders: its whole press is still the one deduped walk."""
     started: list[tuple[str, Selection]] = []
     service = _parted(queue, temp_db, started)
     admin = Viewer(id="admin-1", role=Role.ADMIN)
@@ -1041,8 +936,6 @@ async def test_a_press_naming_a_folder_that_is_gone_is_refused(
 async def test_a_dry_run_queues_only_itself_and_its_report_comes_back_on_the_row(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """The dry press queues the plan and nothing of the task; the plan's report is what the row
-    reads back as its last dry run."""
     started: list[tuple[str, Selection]] = []
     service = _parted(queue, temp_db, started)
     register_handlers(service.rehearse)
@@ -1066,7 +959,6 @@ async def test_a_dry_run_queues_only_itself_and_its_report_comes_back_on_the_row
     assert waiting["generate"].dry_running, "the row says so while the plan is out"
     assert not waiting["backup"].dry_running
 
-    # Run as a worker runs it: the handler the dry run registered writes the note.
     claimed = await queue.claim("w")
     assert claimed is not None and claimed.id == ids[0]
     await registered_handlers()[TASK_DRY_RUN](JobContext(job=claimed, worker_id="w", queue=queue))
@@ -1080,7 +972,6 @@ async def test_a_dry_run_queues_only_itself_and_its_report_comes_back_on_the_row
 
 
 async def test_a_failed_dry_run_says_why_in_plain_words(queue: JobQueue, temp_db: Database) -> None:
-    """The row's hover says the failure's kind; the tool's own text stays on the job's row."""
     service = _parted(queue, temp_db, [])
     register_handlers(service.rehearse)
     admin = Viewer(id="admin-1", role=Role.ADMIN)
@@ -1101,8 +992,6 @@ async def test_a_failed_dry_run_says_why_in_plain_words(queue: JobQueue, temp_db
 async def test_a_dry_run_over_some_folders_plans_them_and_says_which(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """The plan is asked for the folders the press named, and its report names them; a folder
-    that left the library while the dry run waited is refused rather than planned as nothing."""
     asked: list[tuple[str, Selection]] = []
     service = _parted(queue, temp_db, asked)
     only = await service.selection("generate", None, ["root-a"])
@@ -1142,8 +1031,6 @@ def test_a_part_nothing_can_start_is_refused_at_boot(queue: JobQueue, temp_db: D
 def test_parts_the_server_could_not_check_or_run_are_refused_at_boot(
     queue: JobQueue, temp_db: Database, parts: dict[str, TaskParts], refused: str
 ) -> None:
-    """A folder list with nothing to read the folders from, or parts of a task nobody declared,
-    would be ticks in the menu the press could not honour."""
     with pytest.raises(ValueError, match=refused):
         TasksService(
             queue=queue,
@@ -1170,8 +1057,6 @@ async def test_a_press_on_sub_tasks_alone_is_described_by_their_names(
 async def test_a_dry_run_is_refused_for_a_task_without_one_and_for_nobody(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A dry run is planned for the person who pressed it; one with no such person (a row queued
-    by hand, or a user deleted while it waited) is refused rather than planned for everybody."""
     service = _parted(queue, temp_db, [])
     admin = Viewer(id="admin-1", role=Role.ADMIN)
 
@@ -1199,15 +1084,10 @@ async def test_a_dry_run_over_some_folders_is_queued_with_them(
     assert [one.payload for one in rows] == [{"task": "generate", "locations": ["root-a"]}]
 
 
-# --- what a row says while its work runs ----------------------------------------------------------
-
-#: The job types a run over the library and its tasks are, as the composition root hands them in.
 _CARRIERS = ("generate", "generate_file", "identify", "identify_file")
 
 
 def _working(queue: JobQueue, database: Database, values: Settings | None = None) -> TasksService:
-    """A service told which products each row answers for and which types carry products, as the
-    composition root tells it (`rows_products`)."""
     return TasksService(
         queue=queue,
         read=(values or Settings()).get,
@@ -1243,8 +1123,6 @@ async def _idle(ctx: JobContext) -> None:
 async def test_a_running_job_is_running_and_never_counted_as_waiting(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """One job running is "Running now" and nothing waiting: waiting is what has not started. And
-    the held number the row carries is of work not started too, since the screen compares the two."""
     values = Settings()
     values.stored[when_key("duplicates")] = WHEN_QUIET
     service = _working(queue, temp_db, values)
@@ -1266,9 +1144,6 @@ async def test_a_running_job_is_running_and_never_counted_as_waiting(
 async def test_a_run_over_the_library_is_the_work_of_the_tasks_whose_products_it_names(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Identify faces pressed: an `identify` run hands out `identify_file` tasks, none of them the
-    task's own type. The row of every task whose product the run names says it is running and
-    how much waits; a task whose product it does not name says nothing."""
     service = _working(queue, temp_db)
     run = await queue.enqueue(
         "identify", {"products": ["faces"], "files": 3}, require_handler=False, at=AT_NOW
@@ -1305,10 +1180,6 @@ async def test_a_run_over_the_library_is_the_work_of_the_tasks_whose_products_it
 async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
     temp_db: Database,
 ) -> None:
-    """Look up new files on stash-boxes: the sweep finishes its own row in two seconds and leaves
-    thousands of questions queued under it. Its run is the family: not over while any of it waits,
-    over when the last of it is, said in the sentence the walk ends with, folded the way Activity
-    folds it, and Activity's row for the chore says the same."""
     from sift.kernel.jobs import WorkSummary
     from sift.slices.media_jobs.activity_chores import _housekeeping
     from sift.testing.fixtures import FakeClock
@@ -1345,8 +1216,6 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
     started = await queue.claim("worker-1")
     assert started is not None and started.id == head
     page = await queue.enqueue(sweep, {"n": 2, "offset": 1}, parent_id=head)
-    # The next page's questions are the page's own children: the last of the family to end is a
-    # row two levels under the head, whose own row stops moving when the page ends.
     asks = [
         await queue.enqueue("stash_box_scan", {"asset_id": one}, parent_id=page)
         for one in ("f-1", "f-2")
@@ -1383,9 +1252,6 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
 async def test_the_identify_stage_reads_a_stopped_identify_run_as_its_last(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Identify pressed and stopped: Faces, Smart Search and Watermarks each say "Last run canceled
-    just now", and so does the stage, which answers for the three products through the same record
-    rather than the pace's, which leaves a stopped run out."""
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Ledger
 
@@ -1420,11 +1286,6 @@ async def test_the_identify_stage_reads_a_stopped_identify_run_as_its_last(
 async def test_a_whole_library_scan_is_the_scan_rows_last_run_and_a_stopped_one_says_so(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Scan pressed over the whole library: a `library_scan` hands a walk to each folder, and the
-    row says the run ended when the last walk did, as one run. A folder's walk the watcher put off
-    to a later moment begins the next run and does not hold this one open: held open, the row
-    would go on saying the run before. Stopped by hand, the row says canceled, as every other
-    row does."""
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import Ledger
 
@@ -1481,8 +1342,6 @@ async def test_a_whole_library_scan_is_the_scan_rows_last_run_and_a_stopped_one_
 async def test_a_paused_run_is_neither_running_nor_waiting_on_the_rows_it_names(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """Paused is held by somebody who means to start it again: not under way, and not work that
-    is waiting to start. The row counts only the rows beside it that are."""
     service = _working(queue, temp_db)
     paused = await queue.enqueue(
         "identify_file",
@@ -1506,8 +1365,6 @@ async def test_a_paused_run_is_neither_running_nor_waiting_on_the_rows_it_names(
 async def test_a_press_is_said_paused_only_for_a_row_still_waiting_that_the_pause_holds(
     queue: JobQueue, temp_db: Database
 ) -> None:
-    """A run already going, a row gone and a row nothing holds are not paused; a waiting row whose
-    every product is held is."""
     service = _working(queue, temp_db)
     held = Pause(products=frozenset({"faces"}))
     going = await queue.enqueue(

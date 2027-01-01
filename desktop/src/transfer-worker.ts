@@ -1,19 +1,14 @@
-/* The utility process that does the fetching. One job at a time is not assumed; several may run. */
-
 import { type Arriving, transferTo } from './transfer';
 
-/** What the main process asks for. */
 export interface TransferRequest {
 	id: string;
 	url: string;
 	headers: Record<string, string>;
 	at: Arriving;
 	total: number | null;
-	/** The mark of a file from another computer, or null (`zone.ts`). */
 	zone?: string | null;
 }
 
-/** What it is told back. */
 export type TransferMessage =
 	| { id: string; kind: 'progress'; received: number; total: number | null }
 	| { id: string; kind: 'settled'; path: string | null };
@@ -38,9 +33,6 @@ async function run(job: TransferRequest): Promise<void> {
 			(received, total) => say({ id: job.id, kind: 'progress', received, total }),
 			job.zone ?? null
 		);
-	} catch {
-		/* `transferTo` answers null for everything it expects to go wrong and leaves the failure
-		 * marker itself. */
-	}
+	} catch {}
 	say({ id: job.id, kind: 'settled', path });
 }

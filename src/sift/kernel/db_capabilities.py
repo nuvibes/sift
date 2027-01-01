@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What this SQLite can do: the full-text and extension-loading checks a start makes."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True)
 class SqliteCapabilities:
-    """What the SQLite this process linked can actually do."""
-
     version: str
     fts5: bool
     load_extension: bool
@@ -33,7 +30,6 @@ class SqliteCapabilities:
 
     @property
     def wal_reset_fixed(self) -> bool:
-        """Whether this version carries the write-ahead log reset fix (`db_engine`)."""
         parts = [int(part) for part in self.version.split(".")[:3] if part.isdecimal()]
         if len(parts) != 3:
             return False
@@ -41,7 +37,6 @@ class SqliteCapabilities:
 
 
 def _fts5_present(connection: sqlite3.Connection) -> bool:
-    """Whether FTS5 is there, asked by building one: a compile option no version number tells."""
     try:
         connection.execute("CREATE VIRTUAL TABLE probe USING fts5(x)")
     except sqlite3.Error:
@@ -50,7 +45,6 @@ def _fts5_present(connection: sqlite3.Connection) -> bool:
 
 
 def _extension_loading_available(connection: sqlite3.Connection) -> bool:
-    """Whether extensions can be loaded at all (Python or SQLite may lack it); left off."""
     try:
         connection.enable_load_extension(True)
     except (AttributeError, sqlite3.Error):
@@ -60,7 +54,6 @@ def _extension_loading_available(connection: sqlite3.Connection) -> bool:
 
 
 def probe_sqlite() -> SqliteCapabilities:
-    """Ask the library what it can do, in memory, before the data directory is opened."""
     connection = sqlite3.connect(":memory:")
     connection.execute("PRAGMA trusted_schema=OFF")
     try:
@@ -78,12 +71,6 @@ def check_sqlite_capabilities(
     *,
     announce: bool = True,
 ) -> SqliteCapabilities:
-    """Refuse to run on a SQLite missing what Sift needs, and record what it has.
-
-    A capability rather than a version: what matters is how the machine's SQLite was built. Only
-    FTS5 stops a boot, since search is made of it; extension loading is recorded. Once at boot.
-    `announce` is off for callers before logging is set up, or console tools.
-    """
     found = capabilities if capabilities is not None else probe_sqlite()
 
     if not found.fts5:

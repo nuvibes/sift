@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whom a move would bring files into sight for: the folder as a whole, and the files a Move takes,
-which may be held by more than their folder."""
 
 from __future__ import annotations
 
@@ -8,7 +6,6 @@ from dataclasses import replace
 
 import pytest
 
-# Imported for its tables: hiding a file writes the ledger, which the application always has.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.access.into_sight import (
@@ -86,7 +83,6 @@ async def _of_clip(
 
 
 async def _both(db: Database, viewer: Viewer, target: Place) -> IntoSight:
-    """The folder's answer, which is also the answer of the one file in it."""
     of_folder = await between_folders(db, viewer, [(DEEP, target)])
     assert await _of_clip(db, viewer, target) == of_folder
     return of_folder
@@ -129,7 +125,7 @@ async def test_a_guest_restricted_is_named_where_the_other_folder_is_shared_with
 ) -> None:
     guest = actors.guest
     await access.grant(ObjectType.FOLDER, "kept", guest.id, Effect.RESTRICT)
-    assert await _both(db, actors.admin, SHELF) == NOBODY  # not shared, so still not seen
+    assert await _both(db, actors.admin, SHELF) == NOBODY
 
     await access.grant(ObjectType.ROOT, "b", guest.id, Effect.SHARE)
     named = IntoSight(guests=(await _name(db, guest),))
@@ -139,8 +135,6 @@ async def test_a_guest_restricted_is_named_where_the_other_folder_is_shared_with
     assert await _both(db, actors.admin, SHELF) == NOBODY
 
 
-#: Each way a share reaches a file but its own folder: the thing shared, and the rows that put the
-#: file `clip` under it.
 SHARED_BY = {
     "folder": (ObjectType.FOLDER, "shelf", ()),
     "library folder": (ObjectType.ROOT, "b", ()),
@@ -186,11 +180,9 @@ SHARED_BY = {
 async def test_a_guest_restricted_is_named_by_every_kind_of_share_that_shows_the_file(
     by: str, db: Database, actors: Actors, access: Repository
 ) -> None:
-    """The folder gone to need not be shared with them: any share that reaches the file is
-    enough, and a restrict on the folder gone to still holds it."""
     guest = actors.guest
     await access.grant(ObjectType.FOLDER, "kept", guest.id, Effect.RESTRICT)
-    assert await _both(db, actors.admin, SHELF) == NOBODY  # nothing shows them the file
+    assert await _both(db, actors.admin, SHELF) == NOBODY
 
     kind, thing, rows = SHARED_BY[by]
     async with db.write() as c:
@@ -238,12 +230,12 @@ async def test_of_a_file_in_two_folders_the_copy_named_is_the_one_that_moves(
     await hide(db, "folder", "kept", actors.admin.id)
     admin = _open(actors.admin)
 
-    assert await _of_clip(db, admin, SHELF) == NOBODY  # a Move with no copy named leaves it
+    assert await _of_clip(db, admin, SHELF) == NOBODY
     assert await _of_clip(db, admin, SHELF, copy="open") == NOBODY
     assert await _of_clip(db, admin, SHELF, copy="copy-clip") == IntoSight(yours=True)
 
     await hide(db, "folder", "beside", actors.admin.id)
-    assert await _of_clip(db, admin, SHELF, copy="copy-clip") == NOBODY  # the other holds it
+    assert await _of_clip(db, admin, SHELF, copy="copy-clip") == NOBODY
 
 
 async def test_the_folders_held_inside_one_are_those_with_a_hide_or_a_restrict_of_their_own(

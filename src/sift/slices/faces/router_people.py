@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One person's faces: Identified for a person, starter pictures, and how well Sift knows
-somebody."""
 
 from __future__ import annotations
 
@@ -94,7 +92,6 @@ async def identified_for_person(
         waiting=found.waiting,
         matched=found.matched,
         confirmed=found.confirmed,
-        # The Files wall's own total for the filter the line opens, so the two cannot disagree.
         unnamed_from_folder=await access.count_visible(
             viewer, AssetFilter(where=Where("unnamed_face", (person_id,)))
         ),

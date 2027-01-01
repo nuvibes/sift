@@ -1,17 +1,13 @@
-/* The facet counts held for the tab: asked once a question, coalesced, refreshed in place. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const sent = vi.hoisted(() => ({
 	asked: [] as string[],
-	/* Holds every answer back until the test lets them go. */
 	gate: null as Promise<void> | null,
 	count: 7
 }));
 
 vi.mock('$lib/api/client', () => ({
 	api: {
-		/* One entry per column, whether asked alone or several to a request. */
 		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
 			const facets = [options?.query?.facet ?? ''].flat().map(String);
 			for (const facet of facets) {
@@ -160,7 +156,6 @@ describe('the live feed', () => {
 			expect(sent.asked).toHaveLength(2);
 			await vi.advanceTimersByTimeAsync(1);
 			expect(sent.asked).toHaveLength(4);
-			// The ordinary window after it.
 			libraryChanges.changed();
 			store.ask(question());
 			await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS - 1);

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* The files a product gave up on, on a page of their own: each by its name, which opens it,
-	   with why in Sift's words (the wall's own `left_out` filter answers both). */
 	import type { Snippet } from 'svelte';
 	import type { components } from '$lib/api/schema';
 	import { api } from '$lib/api/client';
@@ -15,9 +13,7 @@
 	type File = { product: string; id: string; name: string; why: string };
 
 	interface Props {
-		/** Each product whose files are listed, with its name for the line under a file. */
 		products: readonly { key: string; label: string }[];
-		/** What the page is about: a product, or a task of several. */
 		title: string;
 		tone?: ButtonTone;
 		children: Snippet;
@@ -26,7 +22,6 @@
 	let { products, title, tone = 'link', children }: Props = $props();
 
 	/* LIVE: nothing moves it (read each time the page opens; the count that opens it is re-read) */
-	/* Enough to read down; the rest are on the wall the filter draws, a press away. */
 	const SHOWN = 100;
 
 	let files = $state<File[] | null>(null);
@@ -98,7 +93,6 @@
 {/snippet}
 
 <style>
-	/* The Task Queue's failed row: the file, and why under it, one step down. */
 	.subject {
 		display: flex;
 		flex-direction: column;

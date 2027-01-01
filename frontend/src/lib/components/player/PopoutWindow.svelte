@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* The player alone in a window of its own, kept above other windows in the Sift app: the file it
-	   was handed, the corner panel's controls and keys, and the run walked by the page that opened
-	   it (`$lib/player/popout-window`). Closing the window hands the file back to that page. */
 	import { onMount, untrack } from 'svelte';
 	import { Empty, KeyEcho } from '$lib/components/common';
 	import { api, isMissing } from '$lib/api/client';
@@ -25,7 +22,6 @@
 
 	interface Props {
 		asset: string;
-		/** The second it was handed at. */
 		at: number;
 		paused: boolean;
 	}
@@ -33,18 +29,15 @@
 	let { asset: handed, at, paused }: Props = $props();
 
 	type AssetDetail = components['schemas']['AssetDetail'];
-	/* `byTheRun`: the run brought it up, so a picture rests and moves on; an opened one waits. */
 	type Held = ReturnType<typeof heldOf> & { at?: number; paused?: boolean; byTheRun?: boolean };
 
 	const link = new PageLink();
-	/* Sittings here are the corner's: the window is the corner panel, moved out of the page. */
 	const PLACE = { screen: 'corner' } as const;
 
 	let held = $state.raw<Held | null>(null);
 	let around = $state<Around>({ back: false, forward: false, goesOn: false });
 	let player = $state<ReturnType<typeof Player> | null>(null);
 	let playing = $state(false);
-	/** The player says something in place of the picture, and offers there what can be done. */
 	let frameless = $state(false);
 	let playedTo = $state(0);
 	let length = $state(0);
@@ -56,10 +49,8 @@
 	);
 	const clip = $derived(held !== null && !concealed && !showsPicture);
 
-	/* What the end of a file asks of the run, as the corner panel asks it. */
 	const endRule = () => ({ pictures: dwell.pictures, wraps: !dwell.stopsAtTheEnd });
 
-	/** Show a file: `not given` where the server refuses it, which the run then steps past. */
 	async function show(
 		id: string,
 		from: Pick<Held, 'at' | 'paused' | 'byTheRun'> = {},
@@ -88,7 +79,6 @@
 		});
 	});
 
-	/** Next, Back or the end of a file, asked of the page that keeps the run. */
 	async function walk(what: 'forward' | 'back' | 'on') {
 		const from = held?.id;
 		if (!from) return;
@@ -108,7 +98,6 @@
 		}
 	}
 
-	/* A file deleted elsewhere closes the window, as it leaves the corner panel. */
 	whenChanged(libraryChanges, () => {
 		const id = held?.id;
 		if (!id || concealed) return;
@@ -117,7 +106,6 @@
 		});
 	});
 
-	/* Handed back as the window goes, where it had got to. */
 	onMount(() => {
 		const goingAway = () => {
 			if (held === null) return;
@@ -130,7 +118,6 @@
 		};
 	});
 
-	/* A picture's sitting, as the corner panel keeps one: the window has no other. */
 	const still = newSitting();
 	$effect(() => {
 		const id = held !== null && showsPicture && !concealed ? held.id : null;
@@ -141,7 +128,6 @@
 	});
 	onMount(() => () => still.end());
 
-	/* The panel's keys, the last one echoed over the picture. */
 	let keyed = $state<Echo>(muteEcho(false));
 	let keyedPresses = $state(0);
 
@@ -149,7 +135,6 @@
 		try {
 			await saveToDevice(await api.get<AssetDetail>(`/assets/${encodeURIComponent(id)}`));
 		} catch (error) {
-			// A file missing from its folder is said by `saveToDevice`; this is the record unread.
 			toasts.show("Sift couldn't save the file. Try again.", { tone: 'error', failure: error });
 		}
 	}
@@ -160,13 +145,11 @@
 		assetId: () => held?.id ?? null,
 		docked: () => false,
 		save: (id) => void save(id),
-		/* Back into the app: closing the window hands the file back. */
 		expand: () => void bridge.closePopout(),
 		echo: (what) => {
 			keyed = what;
 			keyedPresses += 1;
 		},
-		/* A skip or the sound key is echoed over the picture and leaves the controls down. */
 		flash: (after) => {
 			if (after === 'adjust') return;
 			flash();
@@ -183,7 +166,6 @@
 		if (forward ? around.forward : around.back) void walk(forward ? 'forward' : 'back');
 	}
 
-	/* The controls come with the pointer and go a second after it leaves, as on the panel. */
 	const LINGER_MS = 1000;
 	let hideTimer: ReturnType<typeof setTimeout> | null = null;
 	let pointerOn = false;
@@ -203,7 +185,6 @@
 		if (hideTimer) clearTimeout(hideTimer);
 	});
 
-	/* A right-click on the picture copies the frame on screen: the flash, then a toast. */
 	function copyFrame(event: MouseEvent) {
 		event.preventDefault();
 		if (held === null || concealed || frameless) return;
@@ -301,7 +282,6 @@
 </div>
 
 <style>
-	/* The whole window is the picture: the window's own frame is its edge and its handle. */
 	.popout {
 		position: absolute;
 		inset: 0;
@@ -325,7 +305,6 @@
 		display: grid;
 		place-items: center;
 		block-size: 100%;
-		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
 		padding: var(--space-4) calc(var(--space-2) + var(--control-height) + var(--space-2));
 	}
 

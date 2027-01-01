@@ -1,5 +1,3 @@
-/* The Downloads page's Options: the door every entity page wears, holding the page's three doors
- * and the paste's two choices as its rows. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -37,7 +35,6 @@ const SETTINGS = {
 			name: 'Downloads',
 			settings: [
 				{ key: 'download.remember', value: true, label: 'Skip links you already downloaded' },
-				// Another switch of the same pane, which the menu must not offer for one paste.
 				{ key: 'download.people_from_usernames', value: false, label: 'Add creators to People' }
 			]
 		}
@@ -87,7 +84,6 @@ async function draw(
 		waiting: [{ name: 'Tidewater', downloads: 1 }]
 	}
 ) {
-	// Reactive, as the page's own `$state` is, so a flip is drawn back into the row's tick.
 	const chosen = $state(start);
 	const oncookies = vi.fn();
 	host = document.createElement('div');
@@ -113,7 +109,6 @@ async function draw(
 		}
 	});
 	flushSync();
-	// The switch starts from the setting, and the folder row waits for the folders.
 	await vi.waitFor(() => expect(chosen.remember).toBe(true));
 	await vi.waitFor(() =>
 		expect(mocks.get).toHaveBeenCalledWith('/library/folders', expect.anything())
@@ -123,7 +118,6 @@ async function draw(
 	return { oncookies, chosen };
 }
 
-/** Open the menu and answer its rows, as their words. */
 async function open(): Promise<HTMLElement[]> {
 	host.querySelector('button')?.click();
 	await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
@@ -156,7 +150,6 @@ it('holds the three doors and the two choices as its five rows, in the screen wo
 		expect.stringContaining('Skip links you already downloaded'),
 		expect.stringContaining('Download folder')
 	]);
-	// Two facts, never added into one number: the Site to renew, and the download that waits.
 	expect(words(rows[0])).toContain(
 		'Sunhollow needs new cookies \u00b7 1 download from Tidewater is waiting for cookies'
 	);
@@ -219,7 +212,6 @@ it('holds the switch as a row ticked the way the setting is, and a press flips i
 	flushSync();
 	expect(chosen.remember).toBe(false);
 	expect(skip.getAttribute('aria-checked')).toBe('false');
-	// The menu stays open, so the tick is seen to move, and no setting is written.
 	expect(document.querySelector('[role="menu"]')).not.toBeNull();
 	expect(mocks.put).not.toHaveBeenCalled();
 });
@@ -234,9 +226,6 @@ it('opens Download folder onto the Add list, the default named first, and a pick
 	const { chosen } = await draw();
 	const rows = await open();
 	expect(words(rowNamed(rows, 'Download folder'))).toContain('Sift Downloads (default)');
-	// The way a pointer does it, as `ContextMenuItem.svelte.test.ts` opens a flyout: the sub row
-	// answers the pointer sequence, and a bare `click()` is enough only once the module graph is
-	// warm.
 	const folderRow = rowNamed(rows, 'Download folder');
 	folderRow.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
 	folderRow.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
@@ -256,15 +245,12 @@ it('opens Download folder onto the Add list, the default named first, and a pick
 	folders[1].click();
 	flushSync();
 	expect(chosen.dest).toBe('f-2');
-	// The default row is written whole, with only the folder replaced.
 	await vi.waitFor(() =>
 		expect(mocks.put).toHaveBeenCalledWith('/site-options/*default*', {
 			body: { naming: '{site}', dest_folder_id: 'f-2', downloader: 'ytdlp' }
 		})
 	);
 	await vi.waitFor(() => expect(chosen.dest).toBe(''));
-	/* A folder is one choice of several, so the pick finishes the menu: it closes, rather than
-	   resting open until somebody presses elsewhere. */
 	await vi.waitFor(() => expect(document.querySelectorAll('[role="menu"]').length).toBe(0), {
 		timeout: 3000
 	});

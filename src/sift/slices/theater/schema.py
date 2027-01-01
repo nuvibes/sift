@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three tables: a saved wall, the cells in it, and every time a wall was sat in front of.
-
-An arrangement is a layout plus what each cell was set to, not what any cell was playing. A wall
-is a way of watching rather than a place in a video, and storing the clip would make loading an
-arrangement re-open files somebody watched days ago rather than start a fresh run.
-
-Scoped to the user exactly as saved searches are, and for the same reasons: it is theirs, it is
-read back only to them, and it goes when the user goes. Nothing in an arrangement grants
-anything either: a cell's source is a query, and running a query goes through the same engine any
-typed search does, which is what decides visibility. A saved wall pointed at somebody else's
-restricted files draws empty cells.
-"""
 
 from __future__ import annotations
 
@@ -42,11 +30,6 @@ CREATE TABLE IF NOT EXISTS theater_arrangements (
 )
 """
 
-# A cell of a saved wall.
-#
-# No source KIND column, deliberately. A cell's source is a query and there is no second kind of
-# source it could be, so a column that can only ever hold one value would be a choice the schema
-# claims to offer and nothing can make. Pinning one file is a query that matches one file.
 _CREATE_CELLS = """
 CREATE TABLE IF NOT EXISTS theater_cells (
   arrangement_id TEXT NOT NULL REFERENCES theater_arrangements(id) ON DELETE CASCADE,
@@ -79,20 +62,11 @@ CREATE TABLE IF NOT EXISTS theater_cells (
 """
 
 _INDEXES = (
-    # The only way arrangements are ever read: one user's, newest first.
     "CREATE INDEX IF NOT EXISTS ix_theater_arrangements_user "
     "ON theater_arrangements(user_id, created_at)",
 )
 
 
-#: One row per Theater session: when a wall was opened and closed, how it was laid out, what each
-#: cell drew from, which saved wall it was, and how many files it showed. See `sessions.py` for why
-#: a row of its own and how it is written.
-#:
-#: `session` is the name the wall minted when it opened, and it is unique per user rather than
-#: alone, for the reason `plays.sitting` is: it is the one value here a browser chose, so keyed on
-#: it alone one user's name could land on another user's row. `arrangement_id` carries no key: a
-#: session outlives the saved wall it used, exactly as a sitting outlives its file.
 _CREATE_SESSIONS = """
 CREATE TABLE IF NOT EXISTS theater_sessions (
   id             TEXT PRIMARY KEY,
@@ -110,15 +84,11 @@ CREATE TABLE IF NOT EXISTS theater_sessions (
 )
 """
 
-#: A person's Theater time, in order: the one way these rows are read.
 _SESSION_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_theater_sessions_user ON theater_sessions(user_id, started_at)"
 )
 
 
-#: Version 8: a wall holds only the cells of its grid. Each saved wall keeps one cell per place, the
-#: four layouts that drew more are filed under the grid of the same shape, and the count of the
-#: extra cells goes. Steps are written out, never imported: a step describes a database in the world.
 _PLACES_BY_NAME_8 = {
     "center_stage": 1,
     "center_stage_two": 2,
@@ -138,7 +108,6 @@ _DROP_STRIP_8 = "ALTER TABLE theater_arrangements DROP COLUMN strip"
 
 
 def _places_8(layout: str, shape: str | None) -> int | None:
-    """How many places a stored wall's grid has: its shape's, else its layout name's."""
     try:
         held = json.loads(shape) if shape else None
     except ValueError:
@@ -151,7 +120,6 @@ def _places_8(layout: str, shape: str | None) -> int | None:
 async def _only_the_grid_8(connection: Connection) -> None:
     for row in list(await connection.execute_fetchall(_WITH_EXTRA_CELLS_8)):
         places = _places_8(str(row["layout"]), row["shape"])
-        # A wall whose grid cannot be read keeps its cells: the client draws one per place.
         if places is not None:
             await connection.execute(_DROP_EXTRA_CELLS_8, (row["id"], places))
     for old, new in _RENAMED_8:
@@ -171,6 +139,4 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await _only_the_grid_8(connection)
 
 
-# `users` comes from the identity component, so the key names a table that exists by the time this
-# runs.
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["identity"], baseline=7)

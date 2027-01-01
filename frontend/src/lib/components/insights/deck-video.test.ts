@@ -1,6 +1,3 @@
-/* The deck as a video: the moments of a card's motion, its figures mid-count, the frames as the
- * server reads them, and a card filmed from its painting. The painting itself is `share-card`'s,
- * held in its own test; here it is stood in for. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RecapCard as Card } from '$lib/library/recaps.svelte';
@@ -66,7 +63,6 @@ describe("a card's motion", () => {
 		const steps: Moment[] = moments(320, 600, false);
 		expect(steps).toHaveLength(28);
 		expect(steps[0]).toEqual({ arrived: 0, counted: null });
-		// The first beat has no number: the slide lands at 320 ms, and only then the count runs.
 		expect(steps[9].arrived).toBeLessThan(1);
 		expect(steps[9].counted).toBeNull();
 		expect(steps[10].arrived).toBe(1);
@@ -95,11 +91,9 @@ describe("a card's figures mid-count", () => {
 		);
 		expect(at(0.5)('1,000')).toBe('500');
 		expect(at(0.5)('200')).toBe('100');
-		// A time of day is not an amount, and words that are no figure's are left as they are.
 		expect(at(0.5)('9:10 AM')).toBe('9:10 AM');
 		expect(at(0.5)('Viewed')).toBe('Viewed');
 		expect(at(1)('1,000')).toBe('1,000');
-		// Before the second beat a counting figure is not drawn at all; the rest are.
 		expect(at(null)('1,000')).toBe('');
 		expect(at(null)('9:10 AM')).toBe('9:10 AM');
 		expect(at(null)('Viewed')).toBe('Viewed');
@@ -167,12 +161,10 @@ describe('a card filmed', () => {
 		const total = frames!.reduce((sum, one) => sum + one.held, 0);
 		expect(total).toBe((CARD_MS * FPS) / 1000);
 		expect(frames!.slice(0, -1).every((one) => one.held === 1)).toBe(true);
-		// The card arrives with no number, then the figure counts up to the one it lands on.
 		expect(drawn[0]).toBe('');
 		const counted = drawn.slice(1).map((one) => Number(one.replace(/,/g, '')));
 		expect(counted.at(-1)).toBe(1000);
 		expect(counted).toEqual([...counted].sort((a, b) => a - b));
-		// The slide is painted once, not a frame at a time.
 		expect(drawn.filter((one) => one === '')).toHaveLength(1);
 	});
 

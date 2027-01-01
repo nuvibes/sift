@@ -8,7 +8,6 @@ export const collections = {
 	docs: defineCollection({
 		loader: docsLoader(),
 		schema: docsSchema({
-			// The home page's paragraph on what Sift is, drawn in its hero (src/components/Hero.astro).
 			extend: z.object({ about: z.string().optional() })
 		})
 	})

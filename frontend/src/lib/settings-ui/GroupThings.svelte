@@ -1,7 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-	/* The things a group of guests was given, or which guest would lose which: the first few by name,
-	 * each a way to it, and the rest read a page at a time. */
 	import { untrack } from 'svelte';
 	import { readTo } from '$lib/api/read-to';
 	import { DataRow, DataRows, Problem, ShowMore } from '$lib/components/common';
@@ -11,9 +9,7 @@
 	import { grantedHref, groupThingName } from './user-grants.svelte';
 
 	interface Props {
-		/** Reads a page: the group, and which of the two lists, are the caller's. */
 		read: (limit: number, offset: number) => Promise<GroupThings>;
-		/** What the list is, for a screen reader. */
 		label: string;
 	}
 
@@ -34,14 +30,12 @@
 
 	let turn = 0;
 
-	/** Reads the first `wanted`, at least a page: a list somebody opened stays as far open. */
 	async function readAsFar(wanted: number): Promise<void> {
 		const mine = (turn += 1);
 		let place = 0;
 		try {
 			const page = await readTo(
 				(offset, limit) => read(limit, offset),
-				// By its place: a thing in Hidden comes with no id.
 				() => String(place++),
 				Math.max(PAGE, wanted)
 			);
@@ -55,7 +49,6 @@
 		}
 	}
 
-	/* Read again whenever the caller hands another reader: another group, or a grant that moved. */
 	$effect(() => {
 		void read;
 		untrack(() => void readAsFar(items.length));

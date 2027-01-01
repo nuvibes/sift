@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders a Folder column search names (`asset_facets.folders_named`)."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ FOLDERS = [
 
 
 def test_a_name_is_matched_without_regard_to_case_and_keeps_every_folder_of_it() -> None:
-    """Two spellings of one name are one row, as `in:` finds both."""
     viewer = Viewer(id="admin", role=Role.ADMIN)
     assert folders_named(FOLDERS, " BUNN ", viewer) == {"Bunnies": ["a", "b", "e"]}
     assert folders_named(FOLDERS, "x", viewer) == {}

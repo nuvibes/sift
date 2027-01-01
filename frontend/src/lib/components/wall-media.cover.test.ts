@@ -1,5 +1,3 @@
-/* Which tiles play: the one under the pointer, or everything in view when that was asked for. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -22,7 +20,6 @@ beforeEach(() => {
 	URL.revokeObjectURL = vi.fn();
 	const grid = new Grid();
 	grid.items = [row('a'), row('b'), row('still', false)];
-	/* Made during a component's setup, as a wall makes it: its effects belong to that component. */
 	const holder = () => {
 		wall = new WallMedia(grid, (item) => item.id);
 		return {};

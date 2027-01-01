@@ -1,11 +1,3 @@
-/* One History line's links, followed.
- *
- * A line naming a setting ("You changed Log detail") links to its row. Followed as an ordinary
- * navigation from a settings address that was opened directly, it would change only the route's
- * parameters, the panel would fade out and the screen would stand empty. So it opens the panel the way every
- * settings link does, and every other link stays the browser's.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import HistorySentence from './HistorySentence.svelte';
@@ -248,7 +240,6 @@ describe('a row drawn again for another press', () => {
 		files: { of, total: 9, more }
 	});
 
-	/** The four files past the five a line holds. */
 	const rest = (name: string) => [name, 'two', 'three', 'four'].map(link);
 
 	function open(first: ReturnType<typeof press>) {

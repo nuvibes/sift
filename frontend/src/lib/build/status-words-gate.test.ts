@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* `check_status_words.js`: a retired status word is refused wherever a screen says a state, and a
-   decided word, a reason in its place and a sentence that only mentions one pass. */
 
 import { describe, expect, it } from 'vitest';
 

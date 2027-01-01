@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* One row of the tasks' table: a task, a part of one, or a run of the queue, in the one shape
-	 * whatever its state. What the row has more to say of opens under it. */
 	import type { Snippet } from 'svelte';
 	import { Badge, Button, ProgressBar, Tooltip } from '$lib/components/common';
 	import { givePressSize } from '$lib/components/common/press-size';
@@ -11,35 +9,24 @@
 	import type { Count } from './task-table';
 
 	interface Props {
-		/** The address a search or a link lands on. */
 		id?: string;
-		/** What the row is about, for its presses' names. */
 		title: string;
-		/** The name as drawn, where it is more than its words. */
 		name?: Snippet;
-		/** One sentence on what it does, behind the mark at the end of its name. */
 		help?: string;
 		chip: Chip | null;
-		/** What stands beside the state, where the state alone leaves something out. */
 		beside?: string;
 		count?: Count | null;
 		left?: Snippet | string;
 		last?: Snippet;
-		/** Whether `last` has anything to say. */
 		ran?: boolean;
 		when?: string;
-		/** A part of the row above it. */
 		part?: boolean;
 		compact?: boolean;
 		opened?: boolean;
-		/** Opens and folds the row; absent, it has nothing under it. */
 		ontoggle?: () => void;
-		/** The presses that stand on the row, and the menu behind its dots. */
 		presses?: Snippet;
-		/** The one of them a stopped row waits for, which stands on it on a phone too. */
 		needed?: Snippet;
 		dots?: Snippet;
-		/** What stands under an opened row: its sentences, then rows of its own. */
 		detail?: Snippet;
 		rows?: Snippet;
 	}
@@ -69,7 +56,6 @@
 
 	const turn = $derived(opened ? COPY.list.showLess : COPY.list.showMore);
 
-	/* A row of a dense table: its presses are the small ones; on a phone they are a finger's. */
 	givePressSize(() => (phoneWidth.yes ? undefined : 'small'));
 </script>
 
@@ -122,7 +108,6 @@
 	</div>
 	<div class="when wide" role="cell">{when}</div>
 	<div class="acts" role="cell">
-		<!-- On a phone the presses are behind the dots at the name's end, but the one it waits for. -->
 		{#if phoneWidth.yes}
 			{#if needed}<span class="needed">{@render needed()}</span>{/if}
 		{:else}
@@ -160,7 +145,6 @@
 		min-block-size: var(--control-height);
 	}
 
-	/* A part belongs to the row above it, so no line stands between them. */
 	.task-row.part {
 		min-block-size: var(--space-8);
 		border-block-start: 0;
@@ -179,7 +163,6 @@
 		inline-size: var(--space-6);
 	}
 
-	/* The arrow's glyph stands on the table's own edge, its press reaching past it. */
 	.caret :global(.btn) {
 		margin-inline-start: calc((16px - var(--control-height)) / 2);
 	}
@@ -196,8 +179,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* The mark rides with the name's last word, its press reaching past the column's edge, and never
-	   opens a line. */
 	.about {
 		display: inline-flex;
 		vertical-align: middle;
@@ -224,8 +205,6 @@
 		padding-block: var(--space-1);
 	}
 
-	/* One line high: beside a count too long for both, the bar goes to a second line nobody sees,
-	   and the count is never cut or broken. */
 	.done {
 		display: flex;
 		flex-wrap: wrap-reverse;
@@ -239,7 +218,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* One length on every row, so a share reads the same down the column. */
 	.bar {
 		flex: none;
 		inline-size: calc(10 * var(--space-1));
@@ -263,7 +241,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The first press starts at one x on every row, whatever stands after it. */
 	.presses {
 		display: grid;
 		flex: 1;
@@ -296,7 +273,6 @@
 			grid-template-columns: repeat(2, var(--control-height-sm));
 		}
 
-		/* The presses are their glyphs alone, each named on the hover. */
 		.presses :global(.btn .label) {
 			display: none;
 		}
@@ -307,7 +283,6 @@
 		}
 	}
 
-	/* Narrower still, the count stands under the state and the time left under the name. */
 	@container tasks (max-width: 44.99rem) {
 		.name,
 		.state {
@@ -345,7 +320,6 @@
 		}
 	}
 
-	/* A phone: the name and its dots, the state and its count, the bar, then the times. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.task-row,
 		.task-row.part {
@@ -376,7 +350,6 @@
 			padding-block: 0;
 		}
 
-		/* The bar takes a line of its own under the count. */
 		.done {
 			display: contents;
 		}
@@ -404,7 +377,6 @@
 			justify-self: end;
 		}
 
-		/* With no count, when it last ran stands beside the state. */
 		.task-row:not(.counted) .last {
 			grid-area: done;
 		}
@@ -427,7 +399,6 @@
 			display: block;
 		}
 
-		/* A part with nothing under it has no arrow to keep a place for. */
 		.part .caret:empty {
 			display: none;
 		}

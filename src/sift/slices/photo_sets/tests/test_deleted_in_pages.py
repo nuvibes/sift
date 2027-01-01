@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A set's pictures are let go a page per write before the set goes, and every kept count ends
-where a delete in one write would leave it."""
 
 from __future__ import annotations
 
@@ -112,7 +110,6 @@ def test_a_deleted_sets_pictures_go_in_pages_and_the_counts_end_true(
 def test_whose_hidden_held_a_set_is_kept_before_its_pictures_are_let_go(
     client: TestClient, shoot: Shoot, hidden: bool
 ) -> None:
-    """Every picture of it is in the admin's Hidden, which nothing says once they are let go."""
     sign_in(client, "admin")
     gone, ids = make_set(client, "Quillmere"), _pictures(client, shoot)
     assert edit_items(client, gone, ids).status_code < 300

@@ -1,4 +1,3 @@
-/* The thumb on a phone's joined wall: shown as it moves, dragged to name a place, let go to go. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import WallScrubber from './WallScrubber.svelte';
@@ -9,7 +8,6 @@ const props = $state({ joined: true, offset: 0, shown: 10, total: 2522, onjump: 
 let host: HTMLElement;
 let drawn: Record<string, unknown>;
 
-/* A track 548 tall under a 48px thumb: 500 to travel. */
 beforeEach(() => {
 	vi.useFakeTimers();
 	Object.assign(props, { joined: true, offset: 0, shown: 10, total: 2522 });
@@ -78,7 +76,6 @@ describe('the scrubber', () => {
 		press('pointerup');
 		expect(jumped).toHaveBeenCalledExactlyOnceWith(916);
 		expect(bubble()).toBeNull();
-		/* It stays where it was let go until the wall is there. */
 		expect(thumb()!.style.insetBlockStart).toContain('0.363');
 		moveTo(915);
 		expect(thumb()!.style.insetBlockStart).toContain('0.364');

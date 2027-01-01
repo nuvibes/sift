@@ -1,11 +1,8 @@
 import type { IconName } from '$lib/design/icons';
 import { MORE_ICON_USES } from './icon-uses-more';
 
-/* What every icon in Sift means, and where you would come across it. */
 export interface IconUse {
-	/** What it means, in a few words. */
 	what: string;
-	/** Where in Sift you would see it. */
 	where: string;
 }
 

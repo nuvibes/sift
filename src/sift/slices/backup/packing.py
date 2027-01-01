@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing a backup's archive: whole or not at all, counted in bytes, stoppable between pieces."""
 
 from __future__ import annotations
 
@@ -16,21 +15,16 @@ from typing import Any
 from sift.kernel.long_paths import listed, open_whole, system_path
 from sift.slices.backup.naming import PARTIAL_SUFFIX
 
-#: The members every archive holds; the database also carries its own stamp.
 MANIFEST_MEMBER = "manifest.json"
 DATABASE_MEMBER = "sift.sqlite3"
 
-#: What `zipfile.ZipFile.write` copies a member in, so the archive comes out the same.
 _COPY_CHUNK = 8 * 1024
 
-#: How often a running archive's share packed is told, in seconds.
 REPORT_EVERY = 1.0
 
 
 @dataclass(frozen=True)
 class Carried:
-    """One folder a backup carries; `name` is what a restore matches on, so it never changes."""
-
     name: str
     label: str
     path: Path
@@ -38,13 +32,10 @@ class Carried:
 
 
 class PackingStopped(Exception):
-    """The archive was asked to stop before it was whole; its partial file is gone."""
+    pass
 
 
 class Packing:
-    """How far an archive has got, in bytes of the total it listed before writing; and a stop
-    asked of it, read between pieces. Written by the packing thread, read by the loop."""
-
     def __init__(self, stopped: Callable[[], bool] = lambda: False) -> None:
         self._stopped = stopped
         self._abandoned = False
@@ -55,7 +46,6 @@ class Packing:
         return self.done / self.total if self.total else 0.0
 
     def abandon(self) -> None:
-        """Stop at the next piece whatever `stopped` says: nobody is waiting for it any more."""
         self._abandoned = True
 
     def step(self, written: int) -> None:
@@ -65,7 +55,6 @@ class Packing:
 
 
 def _files_under(folder: Path) -> list[Path]:
-    """Every file under a folder, sorted, off the event loop; empty for a folder not there."""
     if not os.path.isdir(system_path(folder)):
         return []
     found: list[Path] = []
@@ -80,7 +69,6 @@ def _files_under(folder: Path) -> list[Path]:
 
 
 def _size_or_zero(file: Path) -> int:
-    """A listed file's size; one taken away since the listing counts nothing."""
     try:
         return os.stat(system_path(file)).st_size
     except OSError:
@@ -88,7 +76,6 @@ def _size_or_zero(file: Path) -> int:
 
 
 def _add(archive: zipfile.ZipFile, file: Path, name: str, packing: Packing) -> None:
-    """One member, as `ZipFile.write` adds it, counted and stoppable between pieces."""
     member = zipfile.ZipInfo.from_file(system_path(file), name)
     member.compress_type = zipfile.ZIP_DEFLATED
     with open_whole(file, "rb") as source, archive.open(member, "w") as sink:
@@ -104,7 +91,6 @@ def _pack(
     manifest: dict[str, Any],
     packing: Packing | None = None,
 ) -> None:
-    """Write the archive under a name no listing matches, renamed once whole; never over one."""
     if os.path.exists(system_path(destination)):
         raise FileExistsError(destination)
     packing = packing or Packing()
@@ -122,7 +108,6 @@ def _pack(
                 try:
                     _add(archive, file, name, packing)
                 except FileNotFoundError:
-                    # Taken away since the listing.
                     continue
         # nosemgrep: sift-no-file-removal-outside-delete-trash
         os.rename(system_path(partial), system_path(destination))
@@ -134,8 +119,6 @@ def _pack(
 async def _packed(
     writing: Awaitable[None], packing: Packing, report: Callable[[float], Awaitable[None]] | None
 ) -> None:
-    """Await the packing thread, telling `report` its share as it goes. Cancelled, the thread is
-    stopped and waited for, so nothing is still writing once this has returned."""
     work = asyncio.ensure_future(writing)
     try:
         while not (await asyncio.wait({work}, timeout=REPORT_EVERY))[0]:

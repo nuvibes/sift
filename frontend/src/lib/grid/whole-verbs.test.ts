@@ -1,5 +1,3 @@
-/* Which verbs take everything a wall matches: every one the bar offers has its line, none runs on
- * the first files silently, and one under its limit is handed the ids. */
 import { describe, expect, it, vi } from 'vitest';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { barShape, flatVerbs, type Verb, type VerbPick } from '$lib/components/common/verbs';
@@ -50,7 +48,6 @@ function offered(isAdmin: boolean): Verb[] {
 
 const whole = (count: number, state = 'ready') => ({ count, kept: { state } }) as Everything;
 const byId = async () => ['a1', 'a2'];
-/** The rows of the bar, a door's own among them. */
 const rows = (verbs: readonly Verb[]): Verb[] =>
 	verbs.flatMap((verb) => [verb, ...rows(verb.children ?? [])]);
 

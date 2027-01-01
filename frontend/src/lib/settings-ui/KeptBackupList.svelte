@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Automatic backups, a first few at a time: each by its day and size, and where it is kept, the
-	   word for why. */
 	import { FirstFew, LabelledRow, ShowMore } from '$lib/components/common';
 	import { size } from '$lib/library/facts';
 	import { onRecord } from '$lib/shell/when';
@@ -9,7 +7,6 @@
 
 	interface Props {
 		backups: KeptBackup[];
-		/** What the list is, for a reader: the heading or sentence over it. */
 		label: string;
 	}
 

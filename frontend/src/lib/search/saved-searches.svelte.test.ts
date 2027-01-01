@@ -1,13 +1,3 @@
-/* The searches somebody chose to keep, and the three things done to them.
- *
- * Each of them calls the server and then reconciles the local copy, and what is worth holding is
- * WHICH way round. Saving reloads rather than appending, because the server upserts on the name,
- * so saving over a name already used would otherwise show as a second row until the next fetch.
- * Renaming and removing are optimistic, because a label moving and a row leaving are both things
- * an undo would look wrong on, and the rename puts the list back itself when the server refuses,
- * which the remove deliberately does not.
- */
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() }));
@@ -30,14 +20,12 @@ beforeEach(() => {
 	mocks.post.mockResolvedValue({});
 	mocks.patch.mockResolvedValue({});
 	mocks.del.mockResolvedValue({});
-	// A module singleton, so each test starts it from a known state rather than from the last one.
 	savedSearches.items = [];
 	savedSearches.loaded = false;
 	savedSearches.busy = false;
 });
 
 it('saves a question, not a place in the answer', () => {
-	/* A saved search carrying the grid's scroll anchor would re-run at row 57 of 58. */
 	expect(asAQuestion('tags=beach&from=01HX0&offset=57&type=video')).toBe('tags=beach&type=video');
 	expect(asAQuestion('tags=beach')).toBe('tags=beach');
 	expect(asAQuestion('')).toBe('');
@@ -55,8 +43,6 @@ it('strips the position off before the query is sent to be kept', async () => {
 });
 
 it('asks the server once however many times the modal is opened', async () => {
-	// It loads lazily, so a session that never opens the Filters modal never fetches it, and one
-	// that opens it forty times still asks once.
 	mocks.get.mockResolvedValue({ items: [BEACH] });
 
 	await savedSearches.ensure();
@@ -80,8 +66,6 @@ it('does not ask a second time while the first answer is still coming', async ()
 });
 
 it('stops saying it is busy even when the read fails', async () => {
-	// Left true, every later `ensure` returns immediately and the list is empty for the rest of the
-	// session: a screen that has quietly stopped asking.
 	mocks.get.mockRejectedValue(new Error('no'));
 
 	await expect(savedSearches.reload()).rejects.toThrow();
@@ -91,8 +75,6 @@ it('stops saying it is busy even when the read fails', async () => {
 });
 
 it('reloads after a save rather than adding a row of its own', async () => {
-	// The server upserts on the NAME. Appending would show a replaced search as two rows until
-	// something else fetched the list.
 	mocks.get.mockResolvedValue({ items: [BEACH] });
 
 	await savedSearches.save('Beach', 'tags=beach&type=video');
@@ -149,14 +131,6 @@ it('does not put a deleted row back from a read that began before the delete', a
 	expect(mocks.get).toHaveBeenCalledTimes(3);
 });
 
-/* And the fourth thing done to them, which nothing on this screen does: somebody else moves them.
- *
- * A saved search is this account's own, so it can be written from a second browser or from the
- * desktop shell, and the live connection says so by ringing the bell for a list of this account's
- * own. This store is not a component and cannot watch a rune (it lives as long as the tab), so
- * it is subscribed at module scope instead, and a subscription made once at import is exactly the
- * kind that goes on looking correct after it has stopped being wired to anything.
- */
 it('brings the list up to date when the same account writes one somewhere else', async () => {
 	mocks.get.mockResolvedValue({ items: [BEACH] });
 	await savedSearches.ensure();
@@ -169,10 +143,6 @@ it('brings the list up to date when the same account writes one somewhere else',
 });
 
 it('asks for nothing when the list has never been opened', async () => {
-	/* The half that is easy to leave out, and it is the one that costs: the store loads lazily, so a
-	 * session that never opens the Filters modal has nothing to bring up to date. Reloading anyway
-	 * would put a request behind every announcement, on behalf of a screen nobody has looked at,
-	 * and a scan rings these bells for as long as it runs. */
 	expect(savedSearches.loaded).toBe(false);
 
 	mine.changed();
@@ -181,9 +151,6 @@ it('asks for nothing when the list has never been opened', async () => {
 	expect(mocks.get).not.toHaveBeenCalled();
 });
 
-/* A kept filter names things by id and reads back under today's names (the server swaps them in).
- * What the address cannot say for itself arrives as a note, and the chip reads the note: a thing
- * deleted since, a name nothing answers to any more, an id whose name two things share. */
 const GONE_ID = '01J5T6R7S8XYZ3ABCDEFGH4JK5';
 
 it('keeps the words for what the address cannot say, and forgets them on the next load', async () => {
@@ -217,8 +184,6 @@ it("names a gone thing by its kind, in the screen's words", () => {
 	expect(goneLabel('photo_sets', 'Pier')).toBe('a Photo Set named Pier no longer exists');
 });
 
-/* The row's own fault: a tag renamed on another screen while the list is loaded. The server rings
- * the library bell for a rename, and the list is read again, so the chips say the new name. */
 it('reads the list again when something in the library is renamed', async () => {
 	mocks.get.mockResolvedValue({ items: [{ ...BEACH, query: 'tags=harbour' }] });
 	await savedSearches.ensure();

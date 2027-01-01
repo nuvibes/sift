@@ -15,13 +15,10 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { COPY } from './SupportedSites.search';
 
-	/* Which sites Sift knows, and what it can do with each. */
-
 	type SupportedSite = components['schemas']['SupportedSite'];
 
 	let sites = $state<SupportedSite[]>([]);
 	let problem = $state<string | null>(null);
-	/* The first few Sites, and the next few a press. */
 	const steps = new FirstFew(() => sites.length);
 	const drawn = $derived(steps.of(sites));
 
@@ -36,12 +33,10 @@
 	});
 </script>
 
-<!-- What each column says about one Site, drawn once for the table's cell and the phone's card. -->
 {#snippet support(site: SupportedSite)}
 	{#if site.supported}
 		<Badge state="done" label={COPY.supported} />
 	{:else}
-		<!-- Not a shortcoming either: it is what this row is FOR. -->
 		<Badge state="canceled" icon="error" label={COPY.routing} />
 	{/if}
 {/snippet}
@@ -50,15 +45,10 @@
 	{#if site.bulk}
 		<Badge state="done" label={COPY.yes} />
 	{:else}
-		<!-- Not a shortcoming. Asking a site for everything a creator has posted is the most
-		     conspicuous thing a downloader can do, and where it has not been shown to be safe the
-		     answer is no. -->
 		<Badge state="canceled" label={COPY.single} />
 	{/if}
 {/snippet}
 
-<!-- The cookies sheet's own badge and sentence for this Site, from the one table both read
-     (`NEED_BADGE`): the two screens cannot say one Site's need two ways. -->
 {#snippet cookies(site: SupportedSite)}
 	<Badge
 		state={NEED_BADGE[site.cookies].state}
@@ -81,16 +71,12 @@
 {/snippet}
 
 <section>
-	<!-- `sites.supported`: the address follows the table, which is on Sites, beside the tunnels
-	     and cookies of the same Sites; a settings-search result landing on a pane that does not
-	     draw the thing it named teaches somebody the wrong place to look. -->
 	<SectionHeading id="sites.supported">{COPY.name}</SectionHeading>
 	<p class="lede">{COPY.lede}</p>
 
 	<Problem message={problem} />
 
 	{#if sites.length > 0}
-		<!-- What the badges in the rows mean, read with the rows. -->
 		<ul class="answer-key">
 			<li>
 				<Badge state="done" label={COPY.supported} />
@@ -104,8 +90,6 @@
 				<Badge state="canceled" label={COPY.single} />
 				<span>{COPY.singleSays}</span>
 			</li>
-			<!-- The Cookies column's three words, from the same table the column and the cookies sheet
-				     draw. Each Site's own sentence says which of its content "Sometimes required" covers. -->
 			<li>
 				<Badge
 					state={NEED_BADGE.required.state}
@@ -132,8 +116,6 @@
 			</li>
 		</ul>
 		{#if phoneWidth.yes}
-			<!-- One card per Site on a phone: the name, then each column's heading beside what the
-				     table's row says under it. See the header. -->
 			<ul class="site-cards">
 				{#each drawn as site (site.key)}
 					<li class="site-card">
@@ -198,12 +180,6 @@
 </section>
 
 <style>
-	/* `answer-key`, the same name the Appearance pane's second legend takes, and for the same
-	   reason: `.legend` is already drawn elsewhere in settings and Svelte scopes the styles
-	   without scoping the name in the DOM. */
-	/* Two declared columns, the badges in the first and every sentence starting on one line in
-	   the second, as the naming template's glossary lays its words: a row that started its
-	   sentence where its own badge ended would put six sentences at six different x. */
 	.answer-key {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
@@ -214,8 +190,6 @@
 		list-style: none;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
-		/* The pane's one reading measure, as the lede above it: a count of characters is measured in
-		   this list's own smaller type, so it would run past every other paragraph on the pane. */
 		max-inline-size: var(--reading-measure);
 	}
 
@@ -226,7 +200,6 @@
 		align-items: baseline;
 	}
 
-	/* The badge starts its column and keeps its own size. */
 	.answer-key li > :global(.badge) {
 		justify-self: start;
 	}
@@ -270,7 +243,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The badge on its own line and the Site's sentence under it, as the cookies sheet lays them. */
 	.cookies {
 		white-space: normal;
 		max-inline-size: 36ch;
@@ -297,7 +269,6 @@
 		margin-block-end: var(--space-1);
 	}
 
-	/* A SITE AS A CARD, on a phone: the table's row turned on its side. */
 	.site-cards {
 		margin: 0;
 		padding: 0;
@@ -345,8 +316,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The addresses are one run of words that wraps anywhere in the card, never past its edge;
-	   the table's measures are a column's, and the card's column is the card. */
 	.site-facts .hosts,
 	.site-facts .cookies,
 	.site-facts .walls {

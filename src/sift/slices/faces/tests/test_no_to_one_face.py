@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No on one face is a decision with its own line in History, and its Undo puts back the face as
-it stood and every picture that went with it."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.access.history_person import history_of_person
@@ -26,7 +23,7 @@ from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests import test_routes as routes
 from sift.slices.faces.tests.conftest import make_person, reject_named, unit
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     axis,
     cards,
@@ -96,7 +93,6 @@ async def _undo(
 async def _filed_by_hand(
     store: Store, service: FaceService, person: str, track_id: str, settings: Settings
 ) -> None:
-    """The face's own picture, already hers from an import: the row a No on the face takes."""
     crop = (settings.data_dir / "faces" / f"detected/{track_id[:2]}/{track_id}.jpg").read_bytes()
     await store.add_reference(
         person,
@@ -138,7 +134,6 @@ async def test_undo_offers_the_face_again_and_puts_its_picture_back_exactly(
 
     assert await _rows(temp_db, person) == before
     assert await store.refused_tracks([pile], person) == set()
-    # Its memory too, or the next scan of the file would refuse the face again.
     assert await store.rejections_for(clip.asset.id) == []
     found = await service.pile(admin, pile, asked_as=person)
     assert found is not None
@@ -229,7 +224,6 @@ async def test_undo_makes_a_confirmed_face_confirmed_again(
     assert track is not None
     assert (track.person_id, track.attribution) == (person, Attribution.CONFIRMED)
     assert await _rows(temp_db, person) == before
-    # The memory a rescan reads her name back from.
     assert [who for who, _vector in await store.confirmations_for(clip.asset.id)] == [person]
 
 
@@ -244,7 +238,6 @@ async def test_undo_puts_back_when_the_face_was_named(
     ledger: WorkbenchStore,
     at: int | None,
 ) -> None:
-    """Her wall is in the order the names were given, so a face put back keeps its place."""
     person = await make_person(temp_db, SOMEBODY)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
     await service.confirm(faces[0], person)
@@ -282,7 +275,6 @@ async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
     assert await _undo(service, ledger, admin, receipt) is True
     assert await _named_when(store, *faces) == [at, at]
 
-    # One face at a time gathers its own time.
     await service.confirm(faces[0], person, viewer=admin)
     [line], _total = await ledger.recent(limit=1, offset=0)
     assert await _undo(service, ledger, admin, line.id) is True
@@ -298,7 +290,6 @@ async def test_undo_of_a_receipt_without_the_time_names_the_face_now(
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
 ) -> None:
-    """A receipt written before the time was kept still puts the name back."""
     person = await make_person(temp_db, SOMEBODY)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
     await service.confirm(faces[0], person)
@@ -327,7 +318,6 @@ async def test_undo_after_a_rescan_gives_the_picture_to_the_face_found_again(
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
     await service.confirm(faces[0], person)
     done = await service.refuse_face(admin, faces[0], person)
-    # The rescan: the face under a new id, its refusal put back on it.
     again = new_id()
     await temp_db.execute(
         "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, created_at)"
@@ -379,7 +369,6 @@ async def test_only_the_faces_taken_back_get_their_pictures(
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
 ) -> None:
-    """The group's No keeps the pictures it takes as well, each with the face it went with."""
     person = await make_person(temp_db, SOMEBODY)
     other = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, person, 0)
@@ -428,7 +417,6 @@ async def test_undo_brings_back_the_starters_the_no_retired(
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
 ) -> None:
-    """Somebody known by starters alone: without them there is nothing left to offer the face by."""
     person = await make_person(temp_db, SOMEBODY)
     await store.add_reference(
         person,
@@ -487,7 +475,6 @@ async def test_a_second_no_on_the_same_face_writes_nothing_to_undo(
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
 ) -> None:
-    """Its Undo would take back the first."""
     person = await make_person(temp_db, SOMEBODY)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
     assert (await service.refuse_face(admin, faces[0], person)).decision_id
@@ -509,7 +496,6 @@ async def test_undo_of_one_no_leaves_a_folders_refused_proposal(
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
 ) -> None:
-    """The group's own No settled it, and that answer stands."""
     person = await make_person(temp_db, SOMEBODY)
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 3, settings)
     folder = await temp_db.fetch_one(
@@ -553,9 +539,6 @@ async def test_a_picture_whose_file_was_taken_out_since_stays_out(
     assert await _rows(temp_db, person) == []
 
 
-# --- over the wire ---------------------------------------------------------------------------------
-
-
 def test_the_route_answers_with_what_undo_takes_back(client: TestClient, scene: Scene) -> None:
     turn_on(client)
     sign_in(client)
@@ -570,7 +553,6 @@ def test_the_route_answers_with_what_undo_takes_back(client: TestClient, scene: 
     assert decision
     assert client.get(review, params={"person": scene.person}).json()["total"] == 0
 
-    # A guest takes back nothing; any admin may, as with the group's No.
     door = f"/api/workbench/decisions/{decision}/undo"
     sign_in(client, "guest")
     assert client.post(door).status_code == 403

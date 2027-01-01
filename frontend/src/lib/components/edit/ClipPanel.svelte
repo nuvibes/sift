@@ -1,17 +1,6 @@
 <script lang="ts">
-	/* WHY NOT SHARED: button: the three elements on the timeline below are HANDLES: the two ends of the clip and
-	   the playhead you drag to look through it. They carry no words and no glyph, which is the one
-	   shape the shared button cannot take: it requires either children or an icon with a name,
-	   deliberately, so an icon-only control can never ship without a label. A handle is labelled by
-	   where it is on the track. They stay `<button>` because that is what makes them focusable and
-	   gives them Enter, Space and the arrow-key nudge. Every OTHER control in this file is the
-	   shared button. */
+	/* WHY NOT SHARED: button: the three elements on the timeline below are HANDLES: the two ends of the clip and the playhead you drag to look through it. */
 
-	/*
-	 * A video and the cut drawn on it: the real video is the preview, the two marks across the
-	 * bottom. A length can be asked for, which keeps the piece draggable whole; dragging an end
-	 * goes back to a cut by the marks.
-	 */
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { Button } from '$lib/components/common';
@@ -24,10 +13,6 @@
 		durationMs: number;
 		startMs: number;
 		endMs: number;
-		/**
-		 * `trim` or `clip` follow how the piece was CHOSEN; `gif` is a switch only its control
-		 * turns off.
-		 */
 		kind: 'trim' | 'clip' | 'gif';
 		under?: Snippet;
 	}
@@ -41,14 +26,9 @@
 		under
 	}: Props = $props();
 
-	/** Seconds. */
 	const LENGTHS = [5, 10, 15, 30, 60];
 
 	const SHORTEST_MS = 500;
-	/**
-	 * The narrowest the piece is DRAWN, so a short one can still be caught; what is sent is the
-	 * marks.
-	 */
 	const NARROWEST = 44;
 	const NUDGE_MS = 1_000;
 	const STRIDE_MS = 10_000;
@@ -57,7 +37,6 @@
 	let video = $state<HTMLVideoElement | null>(null);
 	let atMs = $state(0);
 	let playing = $state(false);
-	/* Measured once: the sheet changes height under the drag. */
 	let holding = $state<{
 		what: 'start' | 'end' | 'piece' | 'head';
 		rect: DOMRect;
@@ -83,7 +62,6 @@
 		return Math.round(Math.min(1, Math.max(0, along)) * durationMs);
 	}
 
-	/** The video IS the preview. */
 	function show(moment: number): void {
 		if (!video || !Number.isFinite(moment)) return;
 		atMs = Math.min(Math.max(0, moment), durationMs);
@@ -130,7 +108,6 @@
 		if (!holding) return;
 		const now = momentAt(event, holding.rect);
 		if (holding.what === 'head') {
-			// It cannot leave the piece.
 			show(Math.min(Math.max(startMs, now), endMs));
 			return;
 		}
@@ -141,7 +118,6 @@
 			show(startMs);
 			return;
 		}
-		// Dragging an end is a trim, unless a GIF is being made.
 		asked = null;
 		kind = animating ? 'gif' : 'trim';
 		set(holding.what, now);
@@ -166,7 +142,6 @@
 		show(which === 'start' ? startMs : endMs);
 	}
 
-	/* The marks cannot cross or meet. */
 	function set(which: 'start' | 'end', to: number): void {
 		if (which === 'start') {
 			startMs = Math.min(Math.max(0, to), Math.max(0, endMs - SHORTEST_MS));
@@ -182,7 +157,6 @@
 		endMs = start + length;
 	}
 
-	/** From where the piece already starts; a shorter video takes the whole of itself. */
 	function keepFor(seconds: number): void {
 		const length = Math.min(seconds * 1000, durationMs);
 		const start = Math.min(startMs, Math.max(0, durationMs - length));
@@ -193,10 +167,8 @@
 		show(start);
 	}
 
-	/** Read off `kind`, the dialog's, so there is one answer. */
 	const animating = $derived(kind === 'gif');
 
-	/** Off goes back to `clip` or `trim`, by how the piece was chosen. */
 	function animate(): void {
 		kind = animating ? (asked === null ? 'trim' : 'clip') : 'gif';
 	}
@@ -225,7 +197,6 @@
 		onpointerup={release}
 		onpointercancel={() => (holding = null)}
 	>
-		<!-- Dragging the bright part moves the piece; pressing it looks there. -->
 		<div class="gone" style:left="0" style:width={place(startMs)}></div>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
@@ -270,7 +241,6 @@
 
 {@render under?.()}
 
-<!-- Both rows wrap rather than widen the sheet. -->
 <div class="tools">
 	<Button icon={playing ? 'pause' : 'play_arrow'} pressed={playing} onclick={playClip}>
 		{playing ? 'Stop' : 'Play selection'}
@@ -282,10 +252,6 @@
 				{seconds}s
 			</Button>
 		{/each}
-		<!--
-		Create GIF whatever format is written; its length limit is the server's, said in its
-		refusal.
-		-->
 		<Button icon="gif_box" pressed={animating} onclick={animate}>Create GIF</Button>
 	</div>
 </div>

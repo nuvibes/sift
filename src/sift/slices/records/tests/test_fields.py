@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one route: every described field, grouped, in reading order."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from sift.slices.records.tests.conftest import sign_in
 
 
 def test_the_registry_comes_back_grouped_and_in_reading_order(client: TestClient) -> None:
-    """The order is the design, not an accident of how a dictionary happened to iterate."""
     sign_in(client)
 
     answer = client.get("/api/records/fields")
@@ -27,7 +25,6 @@ def test_the_registry_comes_back_grouped_and_in_reading_order(client: TestClient
 
 
 def test_every_described_field_carries_what_a_screen_needs(client: TestClient) -> None:
-    """Every described field carries a label and a type; where it is drawn is read from the enum."""
     sign_in(client)
 
     subjects = client.get("/api/records/fields").json()["subjects"]
@@ -43,7 +40,6 @@ def test_every_described_field_carries_what_a_screen_needs(client: TestClient) -
             if one["kind"] in ("names", "links") and one["editable"]:
                 assert one["entry"] and one["entry"].strip(), one["key"]
             assert isinstance(one["ordered"], bool), one["key"]
-    # The one list whose order is stored says so on the wire, where the form reads it.
     artists = next(one for one in subjects["song"] if one["key"] == "artists")
     assert artists["ordered"] is True
 
@@ -51,10 +47,6 @@ def test_every_described_field_carries_what_a_screen_needs(client: TestClient) -
 def test_a_guest_is_described_the_same_fields_less_an_admins_own_words(
     client: TestClient,
 ) -> None:
-    """This says what a field IS and never what anything's value is. A guest is not told of the
-    Details an admin writes (a tag's Description), which no guest is sent, so no page draws them
-    an empty row; every other field is the same for both.
-    """
     sign_in(client, "admin")
     as_admin = client.get("/api/records/fields").json()
 
@@ -78,12 +70,10 @@ def test_a_guest_is_described_the_same_fields_less_an_admins_own_words(
 
 
 def test_an_anonymous_caller_is_turned_away(client: TestClient) -> None:
-    """The shape of a record is this library's own vocabulary; a session is the price of reading it."""
     assert client.get("/api/records/fields").status_code == 401
 
 
 def test_what_a_file_measures_is_not_offered_for_editing(client: TestClient) -> None:
-    """A box around a file's size invites an edit nothing can honour."""
     sign_in(client)
 
     asset = client.get("/api/records/fields").json()["subjects"]["asset"]

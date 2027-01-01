@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every phrasing a recap card can lead with, by kind.
-
-A phrasing is a headline of two to five words and a context of one or two short sentences. Its
-`story` is the condition its figures must tell (`recaps_voice_facts`); one with no story fits any
-figures that fill its slots. A slot is a word in braces, filled from the card's figures.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +20,6 @@ def _kind(name: str, *lines: tuple[str, str, str, str]) -> tuple[Phrasing, ...]:
     )
 
 
-#: The stories told before any other a card's figures tell: the reader against their own usual.
 FIRST: Mapping[str, frozenset[str]] = {
     "sift_did": frozenset({"day_quiet", "quiet", "big"}),
     "theater": frozenset({"more"}),
@@ -34,13 +27,8 @@ FIRST: Mapping[str, frozenset[str]] = {
 }
 
 
-#: The stories a period still in progress may tell, by kind: what the days so far already make
-#: true and no later day can undo. A kind not here keeps to its fact sentence until it ends.
 HOLDS_SO_FAR: Mapping[str, frozenset[str]] = {
-    # Shares of the days so far, said as such, and a total that only grows.
     "headline": frozenset({"", "theater", "video", "pictures", "even", "long"}),
-    # A day already past its usual; a lighter one is not known yet. A longer period is compared
-    # only once it has ended (`statements.compared`).
     "compared": frozenset({"day_big", "day_up"}),
 }
 

@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A name a pass put on a file backs a likeness to that person, and holds back no other."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -16,7 +15,7 @@ from sift.slices.faces.queue import IdentifiedRecords
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person, person_vector, unit
-from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401 (fixtures)
+from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401
     _asked_by,
     _described,
     _one_face,
@@ -32,7 +31,6 @@ FOLDER = Store.FILED_BY_A_PASS[0]
 
 
 def _like(likeness: float) -> Vector:
-    """A face this like somebody described by `person_vector(0)`, and like nobody else here."""
     return unit([likeness, 0.0, 0.0, 0.0, 0.0, 0.0, (1 - likeness**2) ** 0.5, 0.0])
 
 
@@ -52,7 +50,6 @@ async def _standing(store: Store, track_id: str) -> tuple[str | None, Attributio
 
 
 async def _judged(service: FaceService, how: str, track_id: str, asset_id: str) -> None:
-    """The face judged by a scan of its file, or by a re-match."""
     if how == "scan":
         await service._attribute([track_id], await service.configuration(), asset_id=asset_id)
     else:
@@ -163,7 +160,6 @@ async def test_a_question_sift_asked_is_named_once_the_file_carries_the_person(
     temp_db: Database,
     likeness: float,
 ) -> None:
-    """In one step: a question withdrawn and then named would leave two lines in History."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     await _described(store, person, person_vector(0))
@@ -264,7 +260,6 @@ async def test_a_file_carrying_somebody_else_holds_no_name_back_and_keeps_theirs
 
 
 async def _answered_as(database: Database, asset_id: str, person_id: str) -> None:
-    """The file put in a folder of its own, answered as this person."""
     row = await database.fetch_one(
         "SELECT root_id FROM asset_locations WHERE asset_id = ?", (asset_id,)
     )
@@ -314,8 +309,6 @@ async def test_the_line_is_lower_for_somebody_well_described_who_looks_like_nobo
 async def test_whom_the_passes_filed_is_read_a_bounded_number_of_files_a_turn(
     store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A re-match asks for every unnamed face's file in one go, and gathers the rows of each read
-    on the event loop."""
     asked: list[str] = []
     real = store._db.fetch_all
 

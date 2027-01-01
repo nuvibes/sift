@@ -1,5 +1,3 @@
-/* The picker's own drawing, whose top level is not a folder. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -19,8 +17,6 @@ afterEach(() => {
 	phoneWidth.yes = false;
 });
 
-/* A stand-in for the store: this file is about what gets drawn for a given state, and every state
- * below is one the real store reaches. The store's own transitions are its tests' business. */
 function picker(over: Partial<Picker> = {}): Picker {
 	return {
 		entries: [],
@@ -124,7 +120,6 @@ describe('the list of granted folders', () => {
 		expect(where.querySelectorAll('.picker')).toHaveLength(1);
 	});
 
-	/* The footnote is about a FOLDER. */
 	it('says nothing about file counts', () => {
 		const where = render(picker({ ...TOP, fileCount: 0 }));
 
@@ -198,7 +193,6 @@ describe('gathering several folders together', () => {
 		const one = picker(TOP);
 		const where = render(one, true);
 
-		// `Checkbox` draws a button inside the row's tick slot, not an input.
 		(where.querySelector('.tick button.box') as HTMLButtonElement).click();
 
 		expect(one.choose).toHaveBeenCalledWith(TOP.entries[0]);
@@ -306,7 +300,6 @@ describe('one chooser for every place', () => {
 	});
 });
 
-/* One press goes inside, and the folder the list stands in is the one taken. */
 describe('going into a folder', () => {
 	const rows = () => [...host.querySelectorAll<HTMLButtonElement>('.entry:not(.up)')];
 	const click = (on: Element, detail: number) =>

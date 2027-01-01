@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The start invariants run by name, each after the ones it says it reads the work of."""
 
 from __future__ import annotations
 

@@ -3,8 +3,6 @@ import { isFinished, OLDER_KINDS, Queue, QUEUE_PAGE } from './queue.svelte';
 import type { JobsPage } from './family';
 import { imports } from '$lib/library/imports.svelte';
 
-/* Where the screen's numbers come from, and (the part worth guarding) when it stops asking. */
-
 const EMPTY: JobsPage = {
 	jobs: [],
 	total: 0,
@@ -34,7 +32,6 @@ function page(over: Partial<JobsPage> = {}): JobsPage {
 
 let fetched: string[] = [];
 
-/** The server answering normally. */
 function serveFetch(answer: JobsPage = page({ total: 7 })) {
 	vi.stubGlobal(
 		'fetch',
@@ -45,7 +42,6 @@ function serveFetch(answer: JobsPage = page({ total: 7 })) {
 	);
 }
 
-/** The server saying no. The address is admin-only and the nav item is hidden, not the address. */
 function refuseFetch(status: number) {
 	vi.stubGlobal(
 		'fetch',
@@ -56,7 +52,6 @@ function refuseFetch(status: number) {
 	);
 }
 
-/** The server not answering at all. Unreachable rather than unwilling. */
 function failFetch() {
 	vi.stubGlobal(
 		'fetch',
@@ -68,8 +63,6 @@ function failFetch() {
 
 beforeEach(() => {
 	fetched = [];
-	// The shared page is a module singleton, so a test that left one behind would hand it to the
-	// next test as if the server had said it.
 	imports.page = null;
 	imports.tasks = null;
 	imports.problem = null;
@@ -106,9 +99,6 @@ describe('the default view', () => {
 
 describe('choosing a state', () => {
 	it('asks the server that question rather than filtering what it already has', async () => {
-		/* Filtering the fifty rows in hand would put a number above the table that disagrees
-		   with it: the tallies describe the whole queue, so "Failed 61" over the three failures
-		   that happened to be in the last fifty rows is a screen that lies quietly. */
 		const queue = new Queue();
 		queue.setFilter('failed');
 		await vi.waitFor(() => expect(fetched.some((url) => url.includes('state=failed'))).toBe(true));
@@ -116,8 +106,6 @@ describe('choosing a state', () => {
 		expect(queue.filter).toBe('failed');
 	});
 
-	/* One universe for every tab: All counts families, so a state's tab lists the families whose
-	   row shows that state and its number counts them. */
 	it('asks for the families whose row shows the state, folded like All', async () => {
 		const queue = new Queue();
 		queue.setFilter('failed');
@@ -127,7 +115,6 @@ describe('choosing a state', () => {
 		expect(queue.folded).toBe(true);
 	});
 
-	/* The tallies and the task rows above the list read the held page. */
 	it('keeps the page it has until the new filter has its own, and only the list waits', async () => {
 		const queue = new Queue();
 		await queue.refresh();
@@ -155,8 +142,6 @@ describe('choosing a state', () => {
 });
 
 describe('choosing a kind of task', () => {
-	/* The list's Type narrowing. A kind asks flat, even under All: a step of an import is a task
-	   of its own kind, and a folded page counts only families that START with that kind. */
 	it('asks for that kind flat, with the state beside it when one is chosen', async () => {
 		const queue = new Queue();
 		await queue.setKind('preview');
@@ -217,7 +202,6 @@ describe('when the server says no', () => {
 		serveFetch();
 		await queue.refresh();
 
-		// Unreachable is not unwilling: the answer came back the moment the server did.
 		expect(problem).not.toBeNull();
 		expect(queue.page?.total).toBe(7);
 	});
@@ -250,7 +234,6 @@ describe('a family opened out', () => {
 	});
 });
 
-/** The server answering a family's steps, and the page for anything else. */
 function serveSteps() {
 	vi.stubGlobal(
 		'fetch',
@@ -273,16 +256,11 @@ describe('whether a job is over', () => {
 	});
 
 	it('does not treat a name Sift has no state for as finished', () => {
-		/* `done` is the finished state. A download watched for a state Sift does not have would
-		   sit where it was forever, and the only way to learn the models had arrived would be a
-		   reload. */
 		expect(isFinished('succeeded')).toBe(false);
 		expect(isFinished('running')).toBe(false);
 	});
 });
 
-/* THE LIST IS PAGED BY NUMBER, so every page of a big import's queue can be reached: a page is a
-   fixed fifty, so the pager under it can name its pages, and a new filter starts at the first. */
 describe('the pages of the list', () => {
 	it('reads the page it is turned to, at a fixed size', async () => {
 		serveFetch(page({ total: 3068 }));

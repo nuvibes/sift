@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Several columns in one request: each is the answer the one-column form gives, for every user
-and filter, and the columns that group the files a filter keeps are read in one walk."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ _ASKED = ("tags", "people", "in", "rating", "media", "orientation", "fav", "fold
 
 
 def _dress(client: TestClient, library: Library) -> None:
-    """Tags, a person, a rating and a heart on the two files, so every kind of column has rows."""
     tag, person = new_id(), new_id()
     write(
         db_path(client),
@@ -97,7 +94,6 @@ def test_each_column_is_the_one_column_answer(client: TestClient, library: Libra
                 assert column == ones[column["facet"]], (role, query, column["facet"])
 
 
-#: The five the panel shows whose names a file is filed under, and as many as one request names.
 _FIVE = ("tags", "people", "sites", "collections", "photo_sets")
 _SIXTEEN = (
     *_FIVE,
@@ -110,8 +106,6 @@ _SIXTEEN = (
 def test_the_panel_answers_under_many_tags(
     client: TestClient, library: Library, columns: tuple[str, ...], tags: int
 ) -> None:
-    """A file carrying every tag filtered by is counted in each column, for an admin and a guest,
-    up to the most filters one query may carry."""
     names = [f"tag{n}" for n in range(tags)]
     _dress(client, library)
     rows: list[tuple[str, tuple[Any, ...]]] = []
@@ -155,8 +149,6 @@ async def test_the_walking_columns_of_one_filter_read_one_walk(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Under a filter no stored count answers, every column groups the files it keeps: one
-    statement reads them all, and no column walks on its own."""
     await temp_db.execute("UPDATE assets SET width = 20, height = 10")
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, favorite, updated_at) VALUES (?, ?, 1, 0)",
@@ -184,6 +176,5 @@ async def test_the_walking_columns_of_one_filter_read_one_walk(
     together = await access.facet_columns(actors.admin, wanted, asset_filter=landscape)
     assert together == alone
     assert all(alone[facet] for facet in wanted), alone
-    # Every column, its Has row and the total, from the one statement; none walks on its own.
     grouped = [sql for sql in statements if "facet_value" in sql or "total_count" in sql]
     assert len(grouped) == 1 and "kept(id," in grouped[0], grouped

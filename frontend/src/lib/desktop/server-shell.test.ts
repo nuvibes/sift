@@ -1,6 +1,3 @@
-/* Reaching the computer running Sift through its API: which route each ask goes to, and the
- * restart's wait for a DIFFERENT run of the server before the page is loaded again. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

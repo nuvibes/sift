@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a new install's Playback settings start as."""
 
 from __future__ import annotations
 

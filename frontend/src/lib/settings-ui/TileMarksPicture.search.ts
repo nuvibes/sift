@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The picture of what each mark on a tile means, and the controls that change them. */
 import type { Searchable } from './search';
 
-/** The block on Appearance, by the words on its heading and in a search result alike. */
 export const TILE_MARKS = {
 	name: 'Marks on a tile',
 	help: 'Choose which icons show on a file, and when.'

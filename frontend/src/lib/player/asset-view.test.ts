@@ -1,30 +1,14 @@
-/* Moving between assets, from whatever was on screen when one was opened.
- *
- * The module holds the list behind an open asset, and there are two different questions asked of
- * it. They look like one question and they are not, which is the whole reason this file exists.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The navigation half of the module talks to SvelteKit's history, which is not a thing a unit test
-// has. It is stood in for rather than skipped: the sequence tests below only need it to exist, and
-// the panel tests at the bottom read what was written to it.
 const pushState = vi.fn();
 const replaceState = vi.fn();
-/* A press asks its plan beside the record (`planBeside`); nothing here is about the plan. */
 vi.mock('$lib/player/playback', () => ({ planFor: async () => ({}) }));
 vi.mock('$app/navigation', () => ({
 	pushState: (...args: unknown[]) => pushState(...args),
 	replaceState: (...args: unknown[]) => replaceState(...args)
 }));
 
-/* The viewer reads `page.state` to carry `direct` from one file to the next. A stand-in that can
-   answer both of the things that flag can be. One that could only ever answer one would make the
-   carrying rule untestable in the direction that matters. */
 const pageState: { direct?: boolean } = {};
-/* The screen behind the panel, which is what a sitting says it was opened from. Shallow routing
-   leaves both of these on that screen while the panel is up, and the stand-in lets a test put them
-   anywhere. */
 const behind: { route: string | null; url: URL; params: Record<string, string> } = {
 	route: '/browse',
 	url: new URL('http://sift.test/browse'),
@@ -84,8 +68,6 @@ describe('stepping through what was on screen', () => {
 	});
 
 	it('gives the immediate neighbours, whatever they are', () => {
-		// The buttons walk everything. Somebody pressing Next means the next one: if they wanted
-		// the photographs skipped they would not be pressing a button per item.
 		expect(neighboursOf('b')).toEqual({ previous: 'a', next: 'c' });
 	});
 
@@ -95,8 +77,6 @@ describe('stepping through what was on screen', () => {
 	});
 
 	it('knows nothing about an asset that was not in the list', () => {
-		// Opened from a bare link rather than from a grid. There is no list behind it and therefore
-		// nowhere to go, which has to be reported as nowhere rather than as the first item.
 		expect(neighboursOf('zzz')).toEqual({ previous: null, next: null });
 		expect(nextPlayableAfter('zzz')).toBeNull();
 	});
@@ -104,9 +84,6 @@ describe('stepping through what was on screen', () => {
 
 describe('playing through, which is a different question', () => {
 	it('steps over a still to the next thing that plays', () => {
-		/* A photograph has no end to reach (there is no video element to fire `ended`), so a run
-		 * that advanced onto one would stop there and wait for somebody to come back to the machine:
-		 * "play through" doing nothing. */
 		openAsset('b', [CLIP('a'), CLIP('b'), PHOTO('c'), CLIP('d')]);
 
 		expect(nextPlayableAfter('b')).toBe('d');
@@ -119,8 +96,6 @@ describe('playing through, which is a different question', () => {
 	});
 
 	it('stops when everything left is a still', () => {
-		// Null and the end of the list mean the same thing here (there is nothing further to play),
-		// and both correctly stop rather than looping or landing on something silent.
 		openAsset('a', [CLIP('a'), PHOTO('b'), PHOTO('c')]);
 
 		expect(nextPlayableAfter('a')).toBeNull();
@@ -134,22 +109,12 @@ describe('playing through, which is a different question', () => {
 	});
 
 	it('never goes backwards to find something playable', () => {
-		// Only forwards. A run reaching the end is over; turning round and playing the earlier clips
-		// again is a loop nobody asked for, and "repeat" is the setting that does that on purpose.
 		openAsset('c', [CLIP('a'), CLIP('b'), PHOTO('c')]);
 
 		expect(nextPlayableAfter('c')).toBeNull();
 	});
 });
 
-/*
- * Landing on a file's address COLD, which is the case with no grid behind it.
- *
- * `/asset/{id}` is always a panel. What differs is only what is underneath: opened from a tile
- * there is a grid to go back to, and opened from a link there is nothing. So closing has to go to
- * the library rather than stepping out of Sift entirely. The flag is what tells the two apart, and
- * stepping to the next clip does not put a screen behind the panel, so it has to survive the step.
- */
 describe('an address landed on cold', () => {
 	beforeEach(() => {
 		pushState.mockClear();
@@ -176,12 +141,6 @@ describe('an address landed on cold', () => {
 	});
 
 	it('is NOT cold when the address was followed from a screen inside the app', () => {
-		/* A route that runs for two arrivals: a cold load, where there is nothing behind the
-		   panel and closing has to leave for Browse, and a plain link followed from a screen,
-		   where that screen is one step back. Marking every entry direct would close a file
-		   opened from a Disagreements card onto Browse. The caller answers it, because
-		   SvelteKit's own navigation is the only thing that knows: `from === null` is the first
-		   page of a session and nothing else. */
 		enterAsset('m1', undefined, undefined, { cold: false });
 
 		expect(replaceState).toHaveBeenCalledWith('', {
@@ -200,23 +159,12 @@ describe('an address landed on cold', () => {
 	});
 
 	it('and does not invent it for a file opened from a grid', () => {
-		// The other value, because a flag that is always true is a flag that says nothing.
 		showAsset('m2');
 
 		expect(replaceState).toHaveBeenCalledWith('/asset/m2', { asset: 'm2', direct: undefined });
 	});
 });
 
-/*
- * A RUN THAT REACHES PAST THE PAGE IT WAS OPENED FROM.
- *
- * The wall is paged: it draws sixty-five files out of eight thousand, and the sequence handed to
- * the panel is that page. "Repeat all" must not stop at the bottom of it. These are the two
- * halves that make it go end to end: whether it goes on at all, which has to be answered without
- * a request, and where it goes, which may be a page away.
- */
-
-/** A list the run can read past the end of, standing in for the wall's own reader. */
 function pagedList(pages: Record<number, ReturnType<typeof CLIP>[]>, total: number) {
 	const asked: number[] = [];
 	return {
@@ -238,15 +186,12 @@ describe('a run that reaches past the loaded page', () => {
 		const { reader, asked } = pagedList({ 2: [CLIP('c'), CLIP('d')] }, 4);
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
 
-		// Nothing further down what is held: the end of the page, not the end of the list.
 		expect(nextPlayableAfter('b')).toBeNull();
 		expect(await playOnAfter('b')).toBe('c');
 		expect(asked).toEqual([2]);
 	});
 
 	it('keeps asking while the blocks that come back hold nothing that plays', async () => {
-		// A run of photographs is an ordinary library. Giving up on the first such block would stop
-		// the run in the middle of the list.
 		const { reader } = pagedList({ 1: [PHOTO('b'), PHOTO('c')], 3: [PHOTO('d'), CLIP('e')] }, 5);
 		openAsset('a', [CLIP('a')], undefined, undefined, reader);
 
@@ -338,13 +283,11 @@ describe('a run that reaches past the loaded page', () => {
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
 
 		expect(await playOnAfter('b')).toBe('c');
-		// Now genuinely at the end. Repeat all means play through, so it starts again.
 		expect(await playOnAfter('c')).toBe('a');
 	});
 
 	it('does not wrap onto the file that just finished while something else plays', async () => {
 		openAsset('b', [PHOTO('a'), CLIP('b'), CLIP('c')]);
-		// From the last one, the wrap skips the still and skips itself.
 		expect(await playOnAfter('c')).toBe('b');
 	});
 
@@ -360,40 +303,22 @@ describe('a run that reaches past the loaded page', () => {
 	});
 
 	it('goes on through photographs when the account asked for them to be held', () => {
-		/*
-		 * `runs: false` IS A FACT ABOUT THE FILE, NOT AN ANSWER ABOUT THE RUN.
-		 *
-		 * A still has no end to reach, so it never carries `runs`. Read as "there is nowhere to go",
-		 * that would tell a run of photographs to stop on an install that had asked for photographs
-		 * to be held. The setting is called "Include photos in Repeat all"; without this it would
-		 * include them in everything except whether the run started.
-		 */
 		openAsset('a', [PHOTO('a'), PHOTO('b')]);
 
 		expect(runGoesOn('a', { pictures: true })).toBe(true);
-		// And one photograph on its own is still nowhere to go, whatever the preference says.
 		openAsset('a', [PHOTO('a')]);
 		expect(runGoesOn('a', { pictures: true })).toBe(false);
 	});
 
 	it('says a run goes on while there is more of the list, before any request', () => {
 		const { reader, asked } = pagedList({}, 900);
-		/* THE PAGE HOLDS NOTHING ELSE THAT PLAYS, and that is the whole case.
-		 *
-		 * With a second clip on the page the answer is true either way, so the test would pass
-		 * whether or not the total is consulted. The bottom of a page, with more of the list
-		 * underneath, is the state the fault actually occurs in.
-		 */
 		openAsset('b', [PHOTO('a'), CLIP('b')], undefined, undefined, reader);
 
-		// It decides whether the player is handed an advance handler at all, so it has to answer
-		// from the total rather than from the page, and without asking.
 		expect(runGoesOn('b')).toBe(true);
 		expect(asked).toEqual([]);
 	});
 
 	it('says a run stops at the end of a list it has all of', () => {
-		// The other side, so the answer above cannot become a bare `true`.
 		openAsset('b', [PHOTO('a'), CLIP('b')], undefined, undefined, {
 			from: 0,
 			total: 2,
@@ -410,8 +335,6 @@ describe('a run that reaches past the loaded page', () => {
 	});
 
 	it('does not hand back a file it is already holding', async () => {
-		// An import under a run re-orders the wall, so a block can carry a file already walked.
-		// Appending it would put the run back where it was.
 		const { reader } = pagedList({ 2: [CLIP('a'), CLIP('c')] }, 3);
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
 
@@ -429,18 +352,10 @@ describe('a run that reaches past the loaded page', () => {
 		};
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
 
-		// It wraps rather than throwing: a run is not worth an error message.
 		expect(await playOnAfter('b')).toBe('a');
 	});
 });
 
-/*
- * SHUFFLE IS ONE FIXED SHUFFLED ORDER, walked forwards and backwards.
- *
- * Not a fresh draw per press: that makes Back go to the file beside this one in the LIST, lets
- * files come round again while others never play, and leaves the corner player out of it. These pin
- * the playlist.
- */
 describe('Shuffle', () => {
 	const FIVE = () => ['a', 'b', 'c', 'd', 'e'].map(CLIP);
 
@@ -455,7 +370,6 @@ describe('Shuffle', () => {
 		vi.restoreAllMocks();
 	});
 
-	/** Next, pressed `times` times from `from`, and every file it landed on. */
 	async function nextTimes(from: string, times: number): Promise<string[]> {
 		const landed: string[] = [];
 		let at = from;
@@ -473,18 +387,12 @@ describe('Shuffle', () => {
 
 		const landed = await nextTimes('a', 4);
 
-		// Four presses, four DIFFERENT files, and never the one it started on, which a fresh draw
-		// per press could not promise (it could repeat one file and never reach another).
 		expect(new Set(landed).size).toBe(4);
 		expect([...landed].sort()).toEqual(['b', 'c', 'd', 'e']);
-		// Everything has played, so a new pass begins from where the walk started.
 		expect(await stepForward(landed[3])).toBe('a');
 	});
 
 	it('walks the shuffled list once under Stop at the end, and stops where it runs out', async () => {
-		/* Stop at the end under Shuffle is the end of the SHUFFLED LIST, not of the file: the run
-		 * moves on through every file once and then has nowhere to go, where Repeat all goes
-		 * round again from the file it began on. */
 		dwell.repeats('once');
 		try {
 			openAsset('a', FIVE());
@@ -513,7 +421,6 @@ describe('Shuffle', () => {
 
 		expect(stepBack(third)).toBe(second);
 		expect(stepBack(second)).toBe(first);
-		// And Next from there walks the same order again rather than drawing a new file.
 		expect(await stepForward(first)).toBe(second);
 	});
 
@@ -523,14 +430,12 @@ describe('Shuffle', () => {
 
 		expect(canStepBack(first)).toBe(true);
 		expect(stepBack(first)).toBe('c');
-		// The start of the walk: there is nothing before it, and the bar draws no Back.
 		expect(canStepBack('c')).toBe(false);
 		expect(stepBack('c')).toBeNull();
 	});
 
 	it('offers Back whenever the walk can step back, and only then', async () => {
 		openAsset('a', FIVE());
-		// Shuffle on and no step taken: the file open IS the start, and there is nothing behind it.
 		expect(canStepBack('a')).toBe(false);
 		expect(canStepForward('a')).toBe(true);
 
@@ -539,7 +444,6 @@ describe('Shuffle', () => {
 	});
 
 	it('shuffles what it holds when the list cannot be read any further', async () => {
-		// A face pile, a link: no reader at all, so what was handed in is the whole list.
 		openAsset('b', [CLIP('a'), CLIP('b'), CLIP('c')]);
 
 		const landed = await nextTimes('b', 2);
@@ -549,9 +453,6 @@ describe('Shuffle', () => {
 	});
 
 	it("walks past what is held in the server's seeded order, one seed for the whole run", async () => {
-		/* A hundred and thirty files, of which the page holds three. The stand-in server answers the
-		   seeded arrangement as a fixed permutation (reversed), so what is asserted is that the walk
-		   reads it block by block under ONE seed and reaches every file exactly once. */
 		const all = Array.from({ length: 130 }, (_unused, at) => CLIP(`f${at}`));
 		const arranged = [...all].reverse();
 		const asked: { offset: number; seed: number | undefined }[] = [];
@@ -571,16 +472,13 @@ describe('Shuffle', () => {
 		expect(new Set(landed).size).toBe(129);
 		expect(landed).not.toContain('f1');
 		expect(landed.slice(0, 2)).toEqual(['f129', 'f128']);
-		// Every block asked for in the shuffled order, and every one under the same seed.
 		expect(asked.map((one) => one.offset)).toEqual([0, 60, 120]);
 		expect(new Set(asked.map((one) => one.seed)).size).toBe(1);
 		expect(asked[0].seed).toEqual(expect.any(Number));
-		// Everything has played: a new pass, from the file the walk started on.
 		expect(await stepForward(landed[128])).toBe('f1');
 	});
 
 	it('reads a list its server cannot shuffle whole, and shuffles that', async () => {
-		// The wall of Loops: more of it than is held, and no seeded order to ask for.
 		const { reader, asked } = pagedList(
 			{ 0: [CLIP('a'), CLIP('b')], 2: [CLIP('c'), CLIP('d')] },
 			4
@@ -599,22 +497,16 @@ describe('Shuffle', () => {
 		const one = await playOn('a');
 		const two = await playOn(one as string);
 
-		// A run moving on by itself lands only on what plays, and never twice.
 		expect(new Set([one, two])).toEqual(new Set(['b', 'c']));
-		// Back from where play-through went is where it came from: one walk, not two.
 		expect(stepBack(two as string)).toBe(one);
 		expect(stepBack(one as string)).toBe('a');
 	});
 
 	it('does not land Back on a still the run stepped over', async () => {
-		// Every draw zero, so the order is known: the shared shuffle rotates a-p-q-b to p-q-b-a, and
-		// with the start file taken out the walk is p, q, b: the clip AFTER both stills.
 		vi.spyOn(Math, 'random').mockReturnValue(0);
 		openAsset('a', [CLIP('a'), PHOTO('p'), PHOTO('q'), CLIP('b')]);
 
 		expect(await playOn('a')).toBe('b');
-		// Back returns to what was WATCHED, which was the start, not to the position before this
-		// one, which is a photograph nobody was shown.
 		expect(stepBack('b')).toBe('a');
 	});
 
@@ -627,7 +519,6 @@ describe('Shuffle', () => {
 
 		expect(canStepBack('z')).toBe(true);
 		expect(stepBack('z')).toBe(first);
-		// And Next carries the walk on from where it stood.
 		expect(await stepForward(first)).toBe(second);
 	});
 
@@ -654,8 +545,6 @@ describe('Shuffle', () => {
 	});
 
 	describe('turned off on a file read from beyond the page', () => {
-		/* A list of a hundred with two held. The shuffled walk reads `x` from the server, so the
-		   panel holds no neighbours for it in the list's own order. */
 		function reader(located: number | null) {
 			const inOrder = Array.from({ length: 100 }, (_, at) =>
 				CLIP(at === 50 ? 'x' : at === 49 ? 'w' : at === 51 ? 'z' : `n${at}`)
@@ -744,11 +633,6 @@ describe('a file deleted while it was open', () => {
 	});
 
 	it('comes out of the list, so stepping back does not land on it', () => {
-		/* Delete is on the popout's own menu, so the file the panel is built around can go while
-		   somebody is looking at it. Without this the panel steps on and Previous walks straight
-		   back onto a file that answers 404: "Not found" inside a dialog that was working a
-		   moment ago. The list is the client's copy of what was on screen, so correcting it is
-		   the client's job. */
 		forgetAsset('b');
 
 		expect(neighboursOf('b')).toEqual({ previous: null, next: null });
@@ -757,9 +641,6 @@ describe('a file deleted while it was open', () => {
 	});
 
 	it('leaves the list alone for a file that was never in it', () => {
-		// A file opened from a lookalike strip on a panel that had no list behind it at all. Nothing
-		// to take out is not an error, and removing the wrong row would be far worse than doing
-		// nothing.
 		forgetAsset('z');
 
 		expect(neighboursOf('b')).toEqual({ previous: 'a', next: 'c' });
@@ -875,9 +756,6 @@ describe('where a panel was opened from, for the sittings it reports', () => {
 	});
 
 	it('names the thing for every screen about one thing, so a new one cannot forget', () => {
-		/* A screen about one thing has its id in the address. Each is either a word that names its
-		   thing, or one of the three that are not about a thing a figure counts: a file's own address,
-		   an Organize queue's item, and a recap. */
 		const NOT_A_THING = new Set(['link', 'organize', 'insights']);
 		for (const [route, word] of Object.entries(OPENED_FROM)) {
 			const aboutOne = /\[id\]$/.test(route);
@@ -902,8 +780,6 @@ describe('where a panel was opened from, for the sittings it reports', () => {
 	});
 
 	it('names the Loop only for the file it is a stretch of', () => {
-		/* Stepping on through the wall of Loops is still opened from Loops, and is not that Loop
-		   any more. A sitting claiming it would be a Loop's use counted on the wrong file. */
 		behind.route = '/loops';
 		openAsset('b', [CLIP('b'), CLIP('c')], 1_000, 4_000, null, 'the-loop');
 
@@ -918,15 +794,12 @@ describe('where a panel was opened from, for the sittings it reports', () => {
 		expect(panelPlace('b').loop).toBeNull();
 	});
 
-	/* The component gallery's screens belong to its own repository, nested at `routes/design/` and
-	   absent from a clone. The lists name them for the tree that has them; only that tree is asked. */
 	const GALLERY = '/design';
 	const inGallery = (route: string) => route === GALLERY || route.startsWith(`${GALLERY}/`);
 	const screens = Object.keys(import.meta.glob('/src/routes/**/+page.svelte')).map(
 		(file) => file.replace('/src/routes', '').replace(/\/\+page\.svelte$/, '') || '/'
 	);
 
-	/** On one side of that line: the screens neither list names, and the names that are no screen. */
 	function unnamedAndGone(gallery: boolean): { unnamed: string[]; gone: string[] } {
 		const routes = screens.filter((route) => inGallery(route) === gallery);
 		const named = [...Object.keys(OPENED_FROM), ...OPENS_NO_FILE].filter(
@@ -939,8 +812,6 @@ describe('where a panel was opened from, for the sittings it reports', () => {
 	}
 
 	it('knows every screen: each is named, or declared to show no file of its own', () => {
-		/* A new screen that can open a file has to be given its word when it is added, or every
-		   sitting from it reads `other` for ever and nobody is told. */
 		expect(unnamedAndGone(false)).toEqual({ unnamed: [], gone: [] });
 		expect(Object.keys(OPENED_FROM).filter((route) => OPENS_NO_FILE.includes(route))).toEqual([]);
 	});

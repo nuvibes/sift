@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	/** The words this block writes itself. Each row is named by its switch's own label. */
 	export const COPY = {
 		heading: 'Recognition',
 		help: 'See whether facial recognition, Smart Search and watermark recognition are on.',
@@ -13,8 +12,6 @@
 </script>
 
 <script lang="ts">
-	/* Where the three Recognition features stand: recognizing faces, describing files for Smart
-	 * Search and reading watermarks, each with a link to its own pane, where its switch is. */
 	import { onMount } from 'svelte';
 	import { Problem, SettingLink } from '$lib/components/common';
 	import { fetchSettings, type SettingEntry } from '$lib/settings-ui/settings';
@@ -49,23 +46,17 @@
 	import { watermarksStatusLine } from './Watermarks.search';
 
 	interface Props {
-		/** The block's heading, where the page it stands on wants another. */
 		heading?: string;
 	}
 
 	let { heading = COPY.heading }: Props = $props();
 
-	/** What one switch says under itself. */
 	interface Said {
-		/** The switch's own setting. */
 		key: string;
-		/** Null while its route has not answered, so nothing is claimed before it has. */
 		status: string | null;
-		/** False where this device cannot run it at all: no row, only the sentence saying so. */
 		offered: boolean;
 		ready: boolean;
 		caution: boolean;
-		/** What is left to do on its own section: the models, or another device. */
 		missing: 'models' | 'device' | null;
 	}
 
@@ -80,7 +71,6 @@
 
 	const said = $derived.by((): Said[] => [facesSaid(), semanticSaid(), watermarksSaid()]);
 
-	/** What the faces row says. */
 	function facesSaid(): Said {
 		const facesOn = on(FACES_ENABLED_KEY);
 		const facesReady = facesOn && faces?.ready === true && !faces.device_problem;
@@ -103,7 +93,6 @@
 		};
 	}
 
-	/** What the Search by meaning row says. */
 	function semanticSaid(): Said {
 		const semanticOn = on(SEMANTIC_ENABLED_KEY);
 		const semanticReady = semanticOn && semantic?.ready === true;
@@ -123,7 +112,6 @@
 		};
 	}
 
-	/** What the watermarks row says. */
 	function watermarksSaid(): Said {
 		const watermarksOn = on(WATERMARKS_ENABLED_KEY);
 		const watermarksReady = watermarksOn && watermarks?.ready === true;
@@ -151,7 +139,6 @@
 		void load();
 	});
 
-	/* And again when a switch moves on its feature's pane, in a second window or by another admin. */
 	whenChanged(settingChanges, () => void load());
 
 	const checking = $derived(
@@ -160,7 +147,6 @@
 	);
 	runsOn.readOnceKnown(() => checking);
 
-	/* And while the server is still working out what a line here says. */
 	askAgainWhile(
 		() =>
 			checking ||
@@ -180,7 +166,6 @@
 		try {
 			const sections = await fetchSettings();
 			const all = sections.flatMap((section) => section.settings ?? []);
-			// Each feature's own answer, read side by side.
 			const [face, meaning, marks] = await Promise.all([
 				faceSettings().catch(() => null),
 				semanticStatus().catch(() => null),
@@ -197,7 +182,6 @@
 	}
 </script>
 
-<!-- The way to each switch, one literal link per feature, for the gate that follows every link. -->
 {#snippet openPane(key: string)}
 	{#if key === FACES_ENABLED_KEY}
 		<SettingLink section="faces" setting={key}>{COPY.open(labelFor('faces'))}</SettingLink>
@@ -210,8 +194,6 @@
 	{/if}
 {/snippet}
 
-<!-- The way to what is left to do, one literal link per feature, so the gate that follows every
-     settings link to its row can read each of them. -->
 {#snippet whereTo(one: Said)}
 	{#if one.missing === 'device'}
 		{COPY.device}

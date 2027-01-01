@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v21 step: the switches of the folder and shoot groupings go with what they switched.
-
-A folder becomes a Photo Set when a person chooses it, and nothing proposes shoots, so the three
-stored answers decide nothing and are dropped. Every other stored value stays as it was.
-"""
 
 from __future__ import annotations
 
@@ -14,10 +9,8 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 20
 
-#: Written out, never imported: the step must not move with the code.
 REMOVED = ("photo_sets.from_folders", "shoots.auto_file", "tasks.shoots.when")
 KEPT = ("photo_sets.from_archives", "tasks.suggestions.when")
 

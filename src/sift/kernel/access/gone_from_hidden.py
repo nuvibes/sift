@@ -1,26 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file or a thing that went, and the Hidden it was in, kept in `gone_from_hidden`.
-
-A hide goes with what it hides, so each is written down before it does: a row per User whose Hidden
-held it, and none for anybody else, so no row says it was shown. `held` is what a read asks.
-`known` is 0 on the rows for what went before this was kept: nobody can say whether it was hidden,
-and it is held from whoever has a PIN, without which nothing can be hidden. `say_never_hidden` is an
-admin's answer that none of it was: it is kept, every start takes those rows away by it, and a
-backup from before it is put back with it.
-
-A trigger on each table writes them, whoever deletes. A write that takes the files off a thing
-before the thing itself calls `keep` first, while they still say what its counts were: its rows are
-not `held` until the delete itself makes them so, or a merge under way does (`goes`). An Undo that
-puts a thing back under its own id, and a merge that lets one go, call `forget`.
-
-A folder or a file that went is held through the places above it, and a file through what it belonged
-to in Hidden (`gone_held_through`): it is let go of once none of those is in the User's Hidden, and
-held again when one is put back. One with no such row, hidden itself or gone before they were kept,
-stays held whatever is shown.
-
-A merge leaves names behind (`alias_sources`), so `keep_never_shown` keeps, as `held` 2, each guest
-no file of the one going is shared with. History, which asks for 1, is not told of it.
-"""
 
 from __future__ import annotations
 
@@ -60,10 +38,6 @@ CREATE TABLE IF NOT EXISTS gone_from_hidden (
 ) WITHOUT ROWID
 """
 
-#: Every place above a thing that went and still there then, and each thing in Hidden a file belonged
-#: to: `holds` is whether it is in that User's Hidden, which its own hide says from then on. A holder
-#: that goes says no more, and holds as it did.
-#: Written before the row it belongs to, so the key is asked for at the end of the write.
 CREATE_THROUGH: Final = """
 CREATE TABLE IF NOT EXISTS gone_held_through (
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -82,7 +56,6 @@ CREATE INDEX IF NOT EXISTS ix_gone_held_through_holder
   ON gone_held_through (user_id, holder_kind, holder_id)
 """
 
-#: The answer that nothing gone before this was kept was in anybody's Hidden: one row, or none.
 CREATE_ANSWER: Final = """
 CREATE TABLE IF NOT EXISTS gone_never_hidden (
   one     INTEGER PRIMARY KEY CHECK (one = 1),
@@ -90,7 +63,6 @@ CREATE TABLE IF NOT EXISTS gone_never_hidden (
 )
 """
 
-#: Each kind with a hide of its own: its table, and where a User's hide of it is.
 THINGS: Final = {
     "person": ("people", "person_user_state", "person_id"),
     "tag": ("tags", "tag_user_state", "tag_id"),
@@ -100,13 +72,11 @@ THINGS: Final = {
     "song": ("songs", "song_user_state", "song_id"),
 }
 
-#: Whatever a gone thing can be held through: where a User's hide of it is.
 _HOLDERS: Final = {
     "folder": ("folder_user_state", "folder_id"),
     "root": ("root_user_state", "root_id"),
     **{kind: (state, column) for kind, (_table, state, column) in THINGS.items()},
 }
-# Whether the User `u` has this `holder` in Hidden.
 _HOLDS = "CASE holder.kind {{KINDS}} END".replace(
     "{{KINDS}}",
     " ".join(
@@ -125,7 +95,6 @@ _HOLDS = "CASE holder.kind {{KINDS}} END".replace(
 _NOT_KEPT = """NOT EXISTS (SELECT 1 FROM gone_from_hidden k
                     WHERE k.user_id = u.id AND k.kind = '{{KIND}}' AND k.thing_id = {{THING}})"""
 
-# In Hidden as History asks it of a thing that is there: hidden itself, or every file of it is.
 _KEEP_THING = """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)
 SELECT u.id, '{{KIND}}', {{THING}}, {{HELD}} FROM users u
@@ -139,7 +108,6 @@ SELECT u.id, '{{KIND}}', {{THING}}, {{HELD}} FROM users u
 
 _STILL_HELD = splice(STILL_HELD, GONE="gone_from_hidden")
 
-# What was kept before its files were taken off it, now that it goes itself.
 _GOES = """
 UPDATE gone_from_hidden
    SET held = CASE WHEN known = 1 THEN {{STILL}}
@@ -147,7 +115,6 @@ UPDATE gone_from_hidden
  WHERE user_id IN (SELECT id FROM users) AND kind = '{{KIND}}' AND thing_id = {{THING}} AND held = 0"""
 
 
-# Kept before its files were taken off it, and shown since: the reader sees a file of it now.
 _SEEN_SINCE = """
 DELETE FROM gone_from_hidden
  WHERE user_id IN (SELECT id FROM users) AND kind = '{{KIND}}' AND thing_id = {{THING}} AND held = 0
@@ -187,7 +154,6 @@ def _keep_thing(kind: str, thing: str, held: str) -> str:
     )
 
 
-# A folder and every one under it, which go with it. No name here is one `FOLDER_HELD` uses inside.
 _FOLDERS_GOING = splice(
     """{{ANY_HELD}} AND ({{FOLDER_HELD}}) AND {{NOT_KEPT}}""",
     ANY_HELD=ANY_HELD.replace(":viewer", "u.id"),
@@ -202,7 +168,6 @@ SELECT u.id, 'folder', going.folder_id
  WHERE {{FOLDERS_GOING}}""",
     FOLDERS_GOING=_FOLDERS_GOING,
 )
-# Of each not hidden by itself or by a folder going with it, every place that stays above it.
 _KEEP_FOLDERS_THROUGH = splice(
     """
 INSERT INTO gone_held_through (user_id, kind, thing_id, holder_kind, holder_id, holds)
@@ -220,7 +185,6 @@ SELECT u.id, 'folder', going.folder_id, holder.kind, holder.id, {{HOLDS}}
     FOLDERS_GOING=_FOLDERS_GOING,
 )
 
-# A library folder, which History names as a folder: hidden itself or by its top folder.
 _KEEP_ROOT = splice(
     """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id)
@@ -242,8 +206,6 @@ SELECT u.id, 'folder', going.id FROM users u CROSS JOIN folders going ON going.r
     FOLDER_HELD=splice(FOLDER_HELD, FOLDER="going.id").replace(":viewer", "u.id"),
     NOT_KEPT=splice(_NOT_KEPT, KIND="folder", THING="going.id"),
 )
-# What was not known of a file is, once it has a verdict: a row left as not known would be told of by
-# an answer that was never about it.
 _KNOWN_NOW = """
 DELETE FROM gone_from_hidden
  WHERE user_id IN (SELECT id FROM users) AND kind = 'asset' AND {{WHICH}} AND known = 0
@@ -256,7 +218,6 @@ _OR_HIDDEN_ITSELF = """
                       AND NOT EXISTS (SELECT 1 FROM held_carried c
                                        WHERE c.asset_id = s.asset_id AND c.user_id = s.user_id
                                          AND c.held = 'hidden'))"""
-# With what was kept as an earlier library folder of the file went, which was added again since.
 _OF_ROOT_KNOWN_NOW = splice(
     _KNOWN_NOW.replace("known = 0", "(known = 0 OR held = 0)"),
     OR_ITSELF="",
@@ -265,7 +226,6 @@ _OF_ROOT_KNOWN_NOW = splice(
 )
 _PLACELESS_KNOWN_NOW = splice(_KNOWN_NOW, OR_ITSELF="", WHICH="thing_id = OLD.asset_id")
 
-# Its files in a Hidden, before the hides that hold them go with it.
 _KEEP_FILES_OF_ROOT = splice(
     """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)
@@ -276,7 +236,6 @@ SELECT u.id, 'asset', v.asset_id, 0
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="v.asset_id"),
 )
 
-# The same two for files whose rows are taken before their library folder goes.
 _ROWS_GOING: Final = (
     splice(
         _KNOWN_NOW.replace("known = 0", "(known = 0 OR held = 0)"),
@@ -294,12 +253,6 @@ SELECT u.id, 'asset', v.asset_id, 0
     ),
 )
 
-# A hide Sift gave the file as it left a folder that hid it (`held_follows`) is not the User's own:
-# the file is held through that folder still.
-# What holds a file in the Hidden of each User whose verdict says so, but for one who hid the file
-# itself: every place above each copy, and what it belongs to that is in Hidden. A folder the walk
-# never reached is held by nothing that can be shown, and so is a file with no copy left to say where
-# it was, or that none of these holds.
 _KEEP_FILE_THROUGH = """
 INSERT INTO gone_held_through (user_id, kind, thing_id, holder_kind, holder_id, holds)
 SELECT user_id, 'asset', {{FILE}}, kind, id, holds FROM (
@@ -347,8 +300,6 @@ def _keep_file_through(file: str) -> tuple[str, str]:
     )
 
 
-# Kept as the file lost an earlier last location, and found again since: its verdict now is what is
-# kept. Not of a location that goes with its file or its library folder, which were kept as they went.
 _FOUND_SINCE = """
 DELETE FROM gone_from_hidden
  WHERE kind = 'asset' AND thing_id = OLD.asset_id
@@ -357,7 +308,6 @@ DELETE FROM gone_from_hidden
    AND EXISTS (SELECT 1 FROM assets a WHERE a.id = OLD.asset_id)
    AND EXISTS (SELECT 1 FROM library_roots r WHERE r.id = OLD.root_id)"""
 
-# A file losing its last location is in nobody's sight from then on, and may be cleared much later.
 _KEEP_PLACELESS = splice(
     """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)
@@ -368,8 +318,6 @@ SELECT u.id, 'asset', OLD.asset_id, 0
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="OLD.asset_id"),
 )
 
-#: For the trigger on a file's delete: what each User's verdict says now is what is kept, and of a
-#: file with no verdict, what was kept as it lost its last location, or the User's own hide of it.
 _KEEP_FILE: Final = splice(
     """{{KNOWN_NOW}};
   DELETE FROM gone_from_hidden
@@ -400,8 +348,7 @@ def _before_delete(name: str, table: str, *writes: str, when: str = "") -> str:
     return f"CREATE TRIGGER IF NOT EXISTS {name} BEFORE DELETE ON {table}{when}\nBEGIN{body}\nEND"
 
 
-#: Each trigger by its name, with its table. A verdict's trigger on the same delete takes away what
-#: these read, so each is kept the newest on its table, which SQLite runs first.
+# quirk: SQLite runs the newest trigger on a table first
 TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     **{
         f"gone_{kind}_departs": (
@@ -447,7 +394,6 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     ),
 }
 
-#: A thing its reader takes out of Hidden while a write is taking its files off it.
 SHOWN: Final = tuple(
     splice(
         """
@@ -465,7 +411,6 @@ END
     for kind, (_table, state, column) in THINGS.items()
 )
 
-# A hide that goes with its row was not taken off: nothing is written of a delete.
 _HOLDER_TURNED = """
 CREATE TRIGGER IF NOT EXISTS gone_through_{{KIND}}_{{NAME}} AFTER {{EVENT}} ON {{STATE}}
 WHEN {{WHEN}}
@@ -483,8 +428,6 @@ END
 """
 
 _TURNED = ("turned", "UPDATE OF hidden", "NEW.hidden <> OLD.hidden")
-#: What can hold a gone thing, put in a User's Hidden or taken out of it. A place is kept as a holder
-#: before it has a hide, so its first is told too.
 TURNED: Final = tuple(
     splice(
         _HOLDER_TURNED,
@@ -503,7 +446,6 @@ TURNED: Final = tuple(
     )
 )
 
-#: A User's first PIN, or a PIN taken away by a copy put back: what is not known of follows it.
 PINNED: Final = """
 CREATE TRIGGER IF NOT EXISTS gone_pin_set AFTER UPDATE OF pin_hash ON users
 WHEN (OLD.pin_hash IS NULL) <> (NEW.pin_hash IS NULL)
@@ -523,10 +465,6 @@ _FORGET = (
 
 
 async def keep(connection: Connection, kind: str, *things: str) -> None:
-    """Write down whose Hidden holds each of these things, before the first of its files comes off
-    it. What is kept already stays unless a file of the thing is seen now, and nothing is held back
-    by it until the thing has gone."""
-    # A repair in an older component's step runs before the table is there; the fill follows it.
     if not things or not await table_exists(connection, "gone_from_hidden"):
         return
     for thing in things:
@@ -535,21 +473,16 @@ async def keep(connection: Connection, kind: str, *things: str) -> None:
 
 
 async def keep_files(connection: Connection, files: str) -> None:
-    """Whose Hidden each of `files` (JSON) is in, as `gone_root_departs` writes it: in the write
-    that takes their rows, which leaves that trigger none of them to read."""
     for statement in _ROWS_GOING:
         await connection.execute(statement, {"files": files})
 
 
 async def goes(connection: Connection, kind: str, *things: str) -> None:
-    """What `keep` wrote of each of these is held from now on, as its delete would make it: a
-    merge under way re-points its acts, and its files say no more, before it is deleted."""
     await keep(connection, kind, *things)
     for thing in things:
         await connection.execute(_GOES_NOW[kind], {"thing": thing})
 
 
-# Whoever could open none of its files, hidden from them or not: they never knew of it.
 _NEVER_SHOWN: Final = {
     kind: splice(
         """
@@ -577,31 +510,21 @@ DELETE FROM gone_from_hidden
 
 
 async def keep_never_shown(connection: Connection, kind: str, *things: str) -> None:
-    """After `keep`, the guests each of these about to be merged away was never shown to: at the
-    press, before a grant naming one is forgotten or a file of it moves. A kind whose merge leaves
-    no name behind has none to keep."""
     if kind not in _NEVER_SHOWN:
         return
     for thing in things:
-        # What an earlier press that was not carried out wrote.
         await connection.execute(_SHOWN_AFTER_ALL, (kind, thing))
         await connection.execute(_NEVER_SHOWN[kind], {"thing": thing})
 
 
 async def forget(connection: Connection, kind: str, *things: str) -> None:
-    """These stay after all, or an Undo puts them back under their own ids."""
     for thing in things:
         await connection.execute(_FORGET, (kind, thing))
 
 
-# --- what went before this was kept ---------------------------------------------------------------
-
-#: The kind of the one row that stands for every row of Skipped written before it kept its file's
-#: id, by the reason of those rows.
 SKIPPED_BEFORE: Final = "skipped_before"
 REMOVED_FROM_SIFT: Final = "removed_from_sift"
 
-# On record with no place on a disk, so in nobody's sight, and gone when it is cleared.
 _FILES_WITH_NO_PLACE = """
 INSERT OR IGNORE INTO gone_from_hidden (user_id, kind, thing_id, known, held)
 SELECT u.id, 'asset', a.id, 0, 0 FROM users u CROSS JOIN assets a
@@ -614,7 +537,6 @@ INSERT OR IGNORE INTO gone_from_hidden (user_id, kind, thing_id, known, held)
 SELECT id, ?, ?, 0, pin_hash IS NOT NULL FROM users
 """
 
-# Everything History names that is not there. A library folder is named as a folder.
 _NAMED_AND_GONE = splice(
     """
 INSERT OR IGNORE INTO gone_from_hidden (user_id, kind, thing_id, known, held)
@@ -632,7 +554,6 @@ SELECT u.id, g.kind, g.id, 0, u.pin_hash IS NOT NULL FROM gone g CROSS JOIN user
     KINDS=", ".join(f"'{kind}'" for kind in ("asset", "folder", *THINGS)),
     GONE="\n        ".join(
         [
-            # Asks only that a file is not there: nothing of a row comes back.
             "WHEN 'asset' THEN NOT EXISTS (SELECT 1 FROM assets t WHERE t.id = n.id)",
             "WHEN 'folder' THEN NOT EXISTS (SELECT 1 FROM folders t WHERE t.id = n.id)"
             " AND NOT EXISTS (SELECT 1 FROM library_roots t WHERE t.id = n.id)",
@@ -648,8 +569,6 @@ SELECT u.id, g.kind, g.id, 0, u.pin_hash IS NOT NULL FROM gone g CROSS JOIN user
     ),
 )
 
-# Each alias a merge left, by the merges History has into the one it is on: the name that went, a
-# name the line says it brought, or, where the line names fewer than it counts, any there by then.
 _ALIASES_MERGED = """
 SELECT al.id AS id, json_group_array(DISTINCT s.subject_id) AS sources
   FROM workbench_decisions d
@@ -675,7 +594,6 @@ _ALIASES_MERGED_OF: Final = {
 
 
 async def aliases_merged(connection: Connection, kind: str) -> list[tuple[str, str]]:
-    """Each alias of this kind that History says a merge left, with the ids it came from as JSON."""
     if not await table_exists(connection, "workbench_decision_subjects"):
         return []
     rows = await connection.execute_fetchall(_ALIASES_MERGED_OF[kind])
@@ -694,9 +612,6 @@ SELECT COUNT(DISTINCT user_id) AS users,
 
 @dataclass(frozen=True, slots=True)
 class NotKnown:
-    """What the one-time fill could not tell: the Users, files and other things it wrote rows for,
-    and how many rows."""
-
     users: int
     files: int
     things: int
@@ -704,22 +619,17 @@ class NotKnown:
 
 
 async def not_known(connection: Connection) -> NotKnown:
-    """What is held as not known, counted."""
     (row,) = await connection.execute_fetchall(_NOT_KNOWN)
     return NotKnown(int(row["users"]), int(row["files"]), int(row["things"]), int(row["n"]))
 
 
 async def _keep_what_went_before(connection: Connection) -> None:
-    """The one-time fill: everything gone, for every User, as not known. All of them, since one with
-    no PIN now may have had one; with none, nothing is held from them by it."""
     await connection.execute(_FILES_WITH_NO_PLACE)
     await connection.execute(_SKIPPED_NOT_KEPT, (SKIPPED_BEFORE, REMOVED_FROM_SIFT))
     if await table_exists(connection, "workbench_decisions"):
-        # nosemgrep: sift-no-string-built-sql (the kinds and tables of THINGS, this module's own)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(_NAMED_AND_GONE)
 
-
-# --- the answer that none of it was hidden --------------------------------------------------------
 
 _SAID = "SELECT said_at FROM gone_never_hidden"
 _SAY = "INSERT OR IGNORE INTO gone_never_hidden (one, said_at) VALUES (1, ?)"
@@ -731,8 +641,6 @@ SELECT 1, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)
 
 
 async def say_never_hidden(database: Database) -> NotKnown:
-    """An admin's answer, given once: nothing that went before this was kept was ever hidden. What
-    was held as not known is told of from now on, and this says how much that was."""
     async with database.write() as connection:
         before = await not_known(connection)
         await connection.execute(_SAY, (int(time.time()),))
@@ -743,26 +651,18 @@ async def say_never_hidden(database: Database) -> NotKnown:
 
 
 async def said_never_hidden(database: Database) -> int | None:
-    """When the answer was given, or None."""
     said = await database.fetch_one(_SAID)
     return None if said is None else int(said["said_at"])
 
 
 def say_in_a_copy(database: Path, said_at: int, user_id: str) -> None:
-    """Put the answer into a backup's own file before it is opened, so no start finds it without.
-    Only where the User restoring it is in it, as their sign-in is: of another library nothing was
-    said. Blocking."""
     execute_blocking(database, CREATE_ANSWER)
     execute_blocking(database, _SAY_IN_A_COPY, (said_at, user_id))
 
 
-# --- the table and its triggers ------------------------------------------------------------------
-
 COMPONENT: Final = "gone_from_hidden"
 VERSION: Final = 4
 
-# Each trigger that is missing, or older than one of the verdict's on the same table: a delete runs
-# the newest first, and the verdict's take away what these read.
 _NOT_FIRST = """
 SELECT wanted.key AS name FROM json_each(?) wanted
  WHERE COALESCE((SELECT t.rowid FROM sqlite_master t
@@ -775,7 +675,6 @@ _NOT_THERE = "DROP TRIGGER IF EXISTS {{NAME}}"
 
 
 async def not_first(connection: Connection, triggers: Mapping[str, tuple[str, str]]) -> list[str]:
-    """Which of these triggers, each by its name with its table, do not run before the verdict's."""
     tables = json.dumps({name: table for name, (table, _ddl) in triggers.items()})
     return [str(row[0]) for row in await connection.execute_fetchall(_NOT_FIRST, (tables,))]
 
@@ -783,17 +682,13 @@ async def not_first(connection: Connection, triggers: Mapping[str, tuple[str, st
 async def make_first(
     connection: Connection, triggers: Mapping[str, tuple[str, str]], names: Iterable[str]
 ) -> None:
-    """Make these triggers again, which makes them the newest on their tables."""
     for name in names:
-        # nosemgrep: sift-no-string-built-sql (a trigger's name off a module's own table)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(splice(_NOT_THERE, NAME=name))
         await connection.execute(triggers[name][1])
 
 
 async def keep_true(connection: Connection) -> None:
-    """Every start: these triggers are newer than the verdict's, or are made again. The verdict
-    writes its own again in a later step and when a start repairs them. Then the answer, if one was
-    given, over whatever a step has just written as not known."""
     behind = await not_first(connection, TRIGGERS)
     await make_first(connection, TRIGGERS, behind)
     if behind:
@@ -811,7 +706,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         started = time.monotonic()
         await _keep_what_went_before(connection)
         before = await not_known(connection)
-        # Counts alone: what any of it was called is History's to say.
         log.info(
             "gone_from_hidden.not_known",
             users=before.users,
@@ -822,12 +716,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         )
         for trigger in (*SHOWN, PINNED):
             await connection.execute(trigger)
-    # What was kept before has no holder written beside it, so it stays held.
     if on_disk < 2:
         for statement in (CREATE_THROUGH, CREATE_THROUGH_INDEX, *TURNED):
             await connection.execute(statement)
-    # Every trigger written again: what a library folder's delete keeps of a file whose folder had
-    # gone before (3), and a hide given to a file by Sift not read as the User's own (4).
     if on_disk < 4:
         await make_first(connection, TRIGGERS, TRIGGERS)
 
@@ -848,5 +739,4 @@ register_schema_initializer(
     ],
     baseline=1,
 )
-# After the verdict's own start check, which may write its triggers again.
 register_schema_invariant(COMPONENT, keep_true, after=["visibility"])

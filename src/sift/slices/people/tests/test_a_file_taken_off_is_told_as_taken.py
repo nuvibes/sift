@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file taken by hand off a person, a Site or a username shared with a guest is told to them as
-taken, and so is one put on a person or a Site they are restricted from; to nobody else."""
 
 from __future__ import annotations
 

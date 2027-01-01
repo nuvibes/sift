@@ -1,6 +1,3 @@
-// Which labels a settings pane draws that the settings search cannot find. See
-// `check_settings_search_covers_panes.js`.
-
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 
@@ -8,12 +5,6 @@ import { withoutComments } from './tree.js';
 
 const require = createRequire(import.meta.url);
 
-/**
- * The rows and headings a person reads as the NAME of something on a pane, and the attribute
- * each carries it in. A button's words, a switch's accessible name and a field's placeholder are
- * not here: they are the press or the box, and the row they sit in is what carries the name.
- * `SectionHeading` carries its name as its children.
- */
 export const NAMED_BY = {
 	SettingGroup: 'heading',
 	LabelledRow: 'label',
@@ -23,18 +14,11 @@ export const NAMED_BY = {
 	SectionHeading: null
 };
 
-/* An opening tag of one of those, up to the end of its attributes. Attribute values may hold `>`
-   inside braces (`help={a > b}`), so the tag is read to its end by counting braces, not by
-   regex. */
 const OPENING = new RegExp(`<(${Object.keys(NAMED_BY).join('|')})(?=[\\s>/])`, 'g');
 
-/** A dotted name and nothing else: `COPY.pack.create`, `TILE_MARKS.name`, `label`. */
 const DOTTED = /^[A-Za-z_$][\w$]*(?:\.[\w$]+)*$/;
 
-/**
- * The end of a tag that starts at `from` (just past its name), and whether it closes itself.
- *
- * @param {string} source
+/** @param {string} source
  * @param {number} from
  * @returns {{ end: number, selfClosing: boolean }}
  */
@@ -57,11 +41,7 @@ function tagEnd(source, from) {
 	return { end: source.length, selfClosing: true };
 }
 
-/**
- * One attribute's value in a tag's text: `{ literal }` for `name="words"`, `{ expression }` for
- * `name={...}`, or null when the tag does not carry it.
- *
- * @param {string} tag
+/** @param {string} tag
  * @param {string} name
  * @returns {{ literal?: string, expression?: string } | null}
  */
@@ -78,11 +58,7 @@ function attribute(tag, name) {
 	return null;
 }
 
-/**
- * A row that draws its name as markup (`{#snippet name()}...{/snippet}`, for a `<label>` tied to
- * a box) rather than in its attribute: the words inside, tags taken off.
- *
- * @param {string} source
+/** @param {string} source
  * @param {number} from just past the row's opening tag
  * @param {string} tag
  * @returns {{ literal?: string, expression?: string } | null}
@@ -103,10 +79,7 @@ function nameSnippet(source, from, tag) {
 	return null;
 }
 
-/**
- * Every name a pane draws on a row or heading, as written in its markup.
- *
- * @param {string} source a `.svelte` file
+/** @param {string} source a `.svelte` file
  * @returns {{ tag: string, at: number, line: number, literal?: string, expression?: string }[]}
  */
 export function namesIn(source) {
@@ -140,11 +113,7 @@ export function namesIn(source) {
 	return found;
 }
 
-/**
- * What a pane's script names: the imports from a sibling `.search` module, the dotted aliases it
- * makes of them, and its own string constants.
- *
- * @param {string} source
+/** @param {string} source
  * @returns {{ imports: Map<string, { module: string, name: string }>, aliases: Map<string, string>, strings: Map<string, string> }}
  */
 export function scriptNames(source) {
@@ -170,16 +139,7 @@ export function scriptNames(source) {
 	return { imports, aliases, strings };
 }
 
-/**
- * A `.search.ts` module's exports, evaluated: its words are data, and the only honest reading
- * of `COPY.pack.create` is the string it holds.
- *
- * Transpiled with the TypeScript the client already depends on and run in a fresh context. A
- * sibling `.search` import is loaded the same way; anything else it imports (a counting helper,
- * a formatter) is a stand-in that answers every call and every property with itself and reads
- * as empty text, because those only ever build sentences inside functions, never a name.
- *
- * @param {string} name e.g. `Faces.search`
+/** @param {string} name e.g. `Faces.search`
  * @param {(name: string) => string} read the module's TypeScript source
  * @param {Map<string, Record<string, unknown>>} [loaded]
  * @returns {Record<string, unknown>}
@@ -211,10 +171,7 @@ function standIn() {
 	return self;
 }
 
-/**
- * Walk a dotted path from a value: `pack.create` from `COPY`.
- *
- * @param {unknown} value
+/** @param {unknown} value
  * @param {string[]} path
  * @returns {unknown}
  */
@@ -227,18 +184,12 @@ function walk(value, path) {
 	return here;
 }
 
-/**
- * The words one drawn name reads as, or null when they are decided while the screen runs (a
- * tunnel's name, a task's title, a sentence chosen by a condition): those are the person's own
- * data or a state, never a setting to search for, and no source reading could know them.
- *
- * @param {{ literal?: string, expression?: string }} drawn
+/** @param {{ literal?: string, expression?: string }} drawn
  * @param {ReturnType<typeof scriptNames>} names
  * @param {(module: string) => Record<string, unknown>} load
  * @returns {string | null}
  */
 export function wordsOf(drawn, names, load) {
-	/* Words with a value set into them (`Rename {name}`) name a person's own thing. */
 	if (drawn.literal !== undefined) return drawn.literal.includes('{') ? null : drawn.literal;
 	let expression = drawn.expression ?? '';
 	for (let hops = 0; hops < 5 && DOTTED.test(expression); hops++) {
@@ -257,13 +208,9 @@ export function wordsOf(drawn, names, load) {
 	return null;
 }
 
-/** The comparison: the same words, whatever the case and the spacing. */
 export const said = (/** @type {string} */ text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/**
- * Every name the search index declares, from every `.search.ts` module's `SEARCHABLE`.
- *
- * @param {string[]} modules
+/** @param {string[]} modules
  * @param {(module: string) => Record<string, unknown>} load
  * @returns {Set<string>}
  */
@@ -279,10 +226,7 @@ export function declaredNames(modules, load) {
 	return names;
 }
 
-/**
- * The names one pane draws that the index does not declare.
- *
- * @param {string} source the pane
+/** @param {string} source the pane
  * @param {Set<string>} declared from `declaredNames`
  * @param {(module: string) => Record<string, unknown>} load
  * @param {Set<string>} excused `said` names that are not settings (see the gate's list)

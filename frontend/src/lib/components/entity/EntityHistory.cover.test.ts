@@ -1,4 +1,3 @@
-/* A press on many files, on the history of the page they were added to. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every reply describes all of its fields as sent, because it sends all of them.
-
-Nothing serialises with `exclude_unset`, `exclude_none` or `exclude_defaults`, so every declared key
-is on every reply, but Pydantic leaves a defaulted field out of the schema's `required` list and a
-generated client then treats it as possibly absent. So the application's answerable schemas must
-mark every property required, and a class built on `BaseModel` instead of `Wire` is named by file.
-"""
 
 from __future__ import annotations
 
@@ -20,14 +13,10 @@ from sift.main import create_app
 
 pytestmark = pytest.mark.unit
 
-#: The one module that may name `BaseModel`: it adds the setting.
 THE_BASE = Path("src/sift/kernel/wire.py")
 
-#: The setting that makes a serialisation schema say what is true.
 THE_SETTING = "json_schema_serialization_defaults_required"
 
-#: FastAPI's own two schemas for a 422 body, with no model here to set it on; named, so a Sift
-#: schema cannot drift into the exemption.
 NOT_OURS = frozenset({"HTTPValidationError", "ValidationError"})
 
 
@@ -36,13 +25,10 @@ def _repository_root() -> Path:
 
 
 def _is_a_test(path: Path) -> bool:
-    """Tests are exempt: a model declared in a test never reaches the published schema."""
     return path.name.startswith("test_") or "tests" in path.parts
 
 
 def _classes_built_on_pydantic(source: str) -> list[str]:
-    """The classes in one file that inherit `BaseModel` directly, parsed so a docstring naming it is
-    not one."""
     found: list[str] = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.ClassDef):
@@ -55,7 +41,6 @@ def _classes_built_on_pydantic(source: str) -> list[str]:
 
 
 def _references(node: Any, found: set[str]) -> None:
-    """Every schema named anywhere inside one piece of the document."""
     if isinstance(node, dict):
         ref = node.get("$ref")
         if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
@@ -68,8 +53,6 @@ def _references(node: Any, found: set[str]) -> None:
 
 
 def _answerable(document: dict[str, Any]) -> set[str]:
-    """Every schema a route can answer with, followed all the way down; responses only, since a
-    request field with a default really is optional."""
     schemas = document["components"]["schemas"]
     seed: set[str] = set()
     for operations in document["paths"].values():
@@ -97,7 +80,6 @@ def test_every_reply_describes_all_of_its_fields_as_sent(document: dict[str, Any
     schemas = document["components"]["schemas"]
     answerable = _answerable(document)
 
-    # Known positive: the walk found something.
     assert "AssetSummary" in answerable, "the walk over what a route can answer found nothing"
 
     loose: dict[str, list[str]] = {}
@@ -127,7 +109,6 @@ def test_no_model_is_built_on_pydantic_directly() -> None:
         if path.resolve() != allowed and not _is_a_test(path)
     ]
 
-    # Known positive: the glob read a file that certainly holds models.
     assert (root / "src/sift/slices/people/models.py") in examined, "the walk read no source files"
 
     guilty = {
@@ -145,7 +126,6 @@ def test_no_model_is_built_on_pydantic_directly() -> None:
 
 
 def _sets_the_setting(source: str) -> bool:
-    """Whether `Wire` passes the setting, read from the assignment: the docstring names it too."""
     for node in ast.walk(ast.parse(source)):
         if not (isinstance(node, ast.ClassDef) and node.name == "Wire"):
             continue
@@ -164,7 +144,6 @@ def _sets_the_setting(source: str) -> bool:
 
 
 def test_the_base_really_is_a_model_and_really_carries_the_setting() -> None:
-    """`Wire` is a model and carries the setting."""
     source = (_repository_root() / THE_BASE).read_text(encoding="utf-8")
 
     assert _classes_built_on_pydantic(source) == ["Wire"]

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Swaps pane's words, and what somebody can type to find them. */
 import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Set up how you swap files with other people.',
-	/* What left this pane for the Swaps page, each a press away. */
 	page: {
 		heading: 'On the Swaps page',
 		help: 'Start or join a Swap, answer requests or review previous Swaps.',
@@ -12,7 +10,6 @@ export const COPY = {
 		partners: "Open the devices you've swapped with on the Swaps page",
 		past: 'Open past Swaps on the Swaps page'
 	},
-	/* The swaps that have ended, newest first, each opening its receipt and its Undo. */
 	past: {
 		heading: 'Past Swaps',
 		help: 'Review previous Swaps.',
@@ -26,7 +23,6 @@ export const COPY = {
 		received: 'Received',
 		both: 'Sent and received'
 	},
-	/* The tunnel a join goes through. Which tunnels can host one is said on Sites and Tunnels. */
 	tunnels: {
 		heading: 'Tunnels',
 		help: 'Set the default tunnel used for a Swap.',
@@ -45,7 +41,6 @@ export const COPY = {
 			cannotSave: "Sift couldn't save the default tunnel. Try again."
 		}
 	},
-	/* The id a swap tells another Sift about this install, and its reset. */
 	deviceId: {
 		heading: 'Your device',
 		help: 'See the ID the other person is shown when you swap, and reset it.',
@@ -65,7 +60,6 @@ export const COPY = {
 		cannotLoad: "Sift couldn't load your device ID. Reload the page to try again.",
 		cannotReset: "Sift couldn't reset the device ID."
 	},
-	/* The devices a swap has met, by the name given them here; never anything they say. */
 	partners: {
 		heading: "Devices you've swapped with",
 		help: "Previous devices you've swapped with.",

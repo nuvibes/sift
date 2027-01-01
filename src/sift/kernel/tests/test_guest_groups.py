@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A group of guests is written out as each member's own grants: the rules of that writing, and
-that the grants and the stored verdict equal the ones made by direct grants alone."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# Imported for the tables the stored counts are kept over, as every install has them.
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import changes
@@ -48,7 +45,6 @@ async def _rows(db: Database, sql: str) -> list[tuple[object, ...]]:
 
 
 async def _held(db: Database, user: str) -> set[tuple[str, str | None, str]]:
-    """What one user holds: each grant row as its kind, object and effect."""
     return {
         (str(kind), None if thing is None else str(thing), str(effect))
         for kind, thing, who, effect in await _rows(db, _GRANTS)
@@ -57,7 +53,6 @@ async def _held(db: Database, user: str) -> set[tuple[str, str | None, str]]:
 
 
 async def _listed(db: Database) -> int:
-    """How many grant rows stand only because a group gives them."""
     return len(await _rows(db, "SELECT grant_id FROM acl_grants_by_group"))
 
 
@@ -87,7 +82,6 @@ async def test_a_group_given_a_thing_gives_it_to_every_guest_in_it(
     assert await _held(temp_db, outside) == set()
     assert await _sees(access, outside, world.solo) == set()
     assert await _listed(temp_db) == 2
-    # Given twice is given once.
     await access.give_group(group.id, ObjectType.TAG, world.tag, SHARE)
     assert len(await _rows(temp_db, _GRANTS)) == 2
 
@@ -104,7 +98,6 @@ async def test_a_guest_added_to_a_group_is_given_everything_it_holds(
     assert await access.add_to_group(group.id, [late, late]) == [late]
     assert await _held(temp_db, late) == await _held(temp_db, first)
     assert len(await _held(temp_db, late)) == 3
-    # Already in it: nothing is added and nothing is written twice.
     assert await access.add_to_group(group.id, [late]) == []
     assert len(await _rows(temp_db, _GRANTS)) == 6
 
@@ -118,7 +111,6 @@ async def test_a_share_taken_back_or_narrowed_is_told_as_taken_and_a_widening_is
     sockets = {one: bus.subscribe(one) for one in guests}
 
     def told() -> tuple[set[str], set[str]]:
-        """Who was told of a change, and who of something taken."""
         heard = {one: socket.take(as_admin=False).about for one, socket in sockets.items()}
 
         def of(word: About) -> set[str]:
@@ -145,7 +137,6 @@ async def test_a_share_taken_back_or_narrowed_is_told_as_taken_and_a_widening_is
         assert told() == ({second}, {second})
         await access.add_to_group(group.id, [second])
         assert told() == ({second}, set())
-        # What a group holds back is taken from whoever joins it.
         await access.give_group(group.id, *tag, RESTRICT)
         await access.take_out_of_group(group.id, [second])
         told()
@@ -171,7 +162,6 @@ async def test_a_guest_taken_out_loses_what_only_the_group_gave_in_that_write(
     await access.give_group(group.id, ObjectType.PERSON, world.person, SHARE)
     assert await _sees(access, first, world.solo) == {world.solo}
     assert await access.take_out_of_group(group.id, [first]) == [first]
-    # No row with no reason is left, and the very next read shows nothing of it.
     assert await _held(temp_db, first) == set()
     assert await _sees(access, first, world.solo, world.twin, world.loose) == set()
     assert len(await _held(temp_db, second)) == 2
@@ -186,7 +176,6 @@ async def test_a_guest_taken_out_keeps_what_they_were_given_directly_or_by_anoth
     other = await access.create_group("Family")
     await access.add_to_group(group.id, [first])
     await access.add_to_group(other.id, [first])
-    # The tag directly as well, the person by the other group as well, the collection by one only.
     await access.grant(ObjectType.TAG, world.tag, first, SHARE)
     await access.give_group(group.id, ObjectType.TAG, world.tag, SHARE)
     await access.give_group(group.id, ObjectType.PERSON, world.person, SHARE)
@@ -250,7 +239,6 @@ async def test_what_a_removal_takes_counts_only_what_would_be_lost(
     await access.give_group(other.id, ObjectType.TAG, world.tag, SHARE)
     await access.give_group(other.id, ObjectType.PERSON, world.person, SHARE)
     await access.grant(ObjectType.TAG, world.tag, second, SHARE)
-    # The first loses both, the second the person alone, the third nothing.
     lost = await access.lost_with_group(group.id)
     assert (lost.guests, lost.things) == (2, 2)
     one = await access.lost_with_group(group.id, second)
@@ -286,11 +274,9 @@ async def test_a_direct_unshare_of_a_thing_a_group_gives_does_not_hide_it(
     assert await _sees(access, first, world.solo) == {world.solo}
     (reason,) = await access.reasons_on(ObjectType.TAG, world.tag)
     assert not reason.direct and [name for _, name in reason.groups] == ["Friends"]
-    # Shared directly again it is theirs again, and outlives the group.
     await access.grant(ObjectType.TAG, world.tag, first, SHARE)
     await access.remove_group(group.id)
     assert await _held(temp_db, first) == {("tag", world.tag, "share")}
-    # And a direct unshare with no group behind it removes the row, as it always did.
     await access.revoke(ObjectType.TAG, world.tag, first, SHARE)
     assert await _held(temp_db, first) == set()
 
@@ -317,7 +303,6 @@ async def test_a_thing_that_goes_is_taken_from_every_group(
     await access.forget_object(ObjectType.TAG, world.tag)
     await access.forget_items([world.loose])
     assert await _held(temp_db, first) == set()
-    # A guest who joins later is not given a thing that is gone.
     await access.add_to_group(group.id, [late])
     assert await _held(temp_db, late) == set()
     (listed,) = await access.guest_groups()
@@ -340,8 +325,6 @@ async def test_a_groups_name_is_unique_whatever_its_case(access: Repository) -> 
 
 
 class _Recorded:
-    """A connection that notes the order its statements ran in."""
-
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
         self.ran: list[str] = []
@@ -365,8 +348,6 @@ async def test_every_start_removes_a_grant_with_no_reason_before_it_adds_a_missi
     await access.grant(ObjectType.PERSON, world.person, second, SHARE)
     right = await _rows(temp_db, _GRANTS)
     seen = [await _rows(temp_db, sql) for sql in _VERDICT]
-    # A membership lost behind the rules leaves a row no group gives, a grant row lost leaves a
-    # group's promise unkept, and a grant nothing lists is somebody's own and stays.
     await temp_db.execute(
         "DELETE FROM acl_grants WHERE subject_user_id = ? AND object_type = 'tag'", (first,)
     )
@@ -385,7 +366,6 @@ async def test_every_start_removes_a_grant_with_no_reason_before_it_adds_a_missi
     writes = [one for one in recorded.ran if one.startswith(("DELETE", "INSERT"))]
     assert writes[0].startswith("DELETE FROM acl_grants")
     assert all(one.startswith("INSERT") for one in writes[1:]) and len(writes) == 3
-    # Nothing wrong, nothing written.
     async with temp_db.write() as connection:
         again = _Recorded(connection)
         await groups.keep_true(again)  # type: ignore[arg-type]
@@ -422,15 +402,12 @@ Key = tuple[ObjectType, str | None, str, Effect]
 
 
 class _Intent:
-    """What was asked for, kept apart from either database: direct grants, and groups."""
-
     def __init__(self) -> None:
         self.direct: set[Key] = set()
         self.members: dict[str, set[str]] = {}
         self.given: dict[str, set[tuple[ObjectType, str | None, Effect]]] = {}
 
     def wanted(self) -> set[Key]:
-        """The direct grants, and each group grant as one direct grant per current member."""
         by_group = {
             (kind, thing, user, effect)
             for group, users in self.members.items()
@@ -449,7 +426,6 @@ async def _user(db: Database, user_id: str) -> None:
 
 
 async def _replay(twin: Repository, db: Database, intent: _Intent, standing: set[Key]) -> None:
-    """Bring the twin to the same intent with direct grants and nothing else."""
     wanted = intent.wanted()
     for kind, thing, user, effect in sorted(standing - wanted, key=repr):
         await twin.revoke(kind, thing, user, effect)
@@ -468,8 +444,6 @@ async def test_groups_leave_exactly_what_direct_grants_alone_would(
     content_store: ContentStore,
     tmp_path: Path,
 ) -> None:
-    """Random groups, members, grants and removals: after every write the grants and the stored
-    verdict are the ones the same intent written as direct grants alone leaves."""
     other = Database(tmp_path / "twin.sqlite3")
     await other.connect()
     try:
@@ -508,7 +482,6 @@ async def _one_step(
     users: list[str],
     things: list[tuple[ObjectType, str | None]],
 ) -> None:
-    """One random write to the database with groups, and the same change to the intent."""
     act = rng.choice(
         (
             "group",
@@ -589,7 +562,6 @@ async def test_a_folder_made_its_own_library_folder_keeps_why_each_guest_reached
     assert [one.name for one in await access.groups_on(ObjectType.FOLDER, world.leaf)] == [
         "Friends"
     ]
-    # The group's alone for the first guest, the second's own as well: only the first loses it.
     await access.take_out_of_group(group.id, [first, second])
     assert await _held(temp_db, first) == set()
     assert given in await _held(temp_db, second)
@@ -628,7 +600,6 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
         temp_db, "SELECT verb, object_kind FROM workbench_decisions ORDER BY decided_at, id"
     )
     assert sorted(written) == [("added", "guest_group"), ("shared", "guest_group")]
-    # The tag's own thread: the group once, and the guest it was shared with themselves.
     lines = [
         text_of(one.pieces)
         for one in await _grant_events(temp_db, actors.admin, named("tag", world.tag, "poolside"))
@@ -637,7 +608,6 @@ async def test_a_share_with_a_group_is_one_line_however_many_guests_it_holds(
     assert sum("the group Friends" in one for one in lines) == 1
     assert sum("with guest " in one for one in lines) == 1
     assert "You shared the Tag poolside with the group Friends" in lines
-    # Nobody added, nothing said.
     await access.add_to_group(
         group.id, [first], said=lambda added: joined(added) if added else None
     )
@@ -659,7 +629,6 @@ def test_the_feed_says_each_act_on_a_group_in_its_own_words() -> None:
         ): "{by} removed {the object} from {the subjects}",
         ("removed", None, "guest_group", False): "{by} removed {the subjects}",
         ("added", None, "guest_group", False): "{by} created {the subjects}",
-        # The kind is said by `sentences_things`, so a guest is a guest and two groups are "2".
         ("shared", "login", "tag", True): "{by} shared {the subjects} with {the object}",
     }
     for (verb, object_kind, first_kind, has_object), line in said.items():

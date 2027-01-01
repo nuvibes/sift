@@ -1,13 +1,6 @@
-/*
- * The key words of a card's context, set in the heavier weight as a recap's lines mark them: each
- * number with the unit or the time of day it carries ("40 files", "9 PM", "1,240").
- */
-
-/** A number, then the word it counts or the half of the day it is in, if one follows. */
 const KEY =
 	/\d+(?:[,.:]\d+)*(?:\s(?:AM|PM|hours?|minutes?|min|h|files?|views?|times?|days?|weeks?|people|Sites?)\b)?/g;
 
-/** A run of plain text cut into its key words and the words between them, in order. */
 export function keyWords(text: string): { text: string; key: boolean }[] {
 	const parts: { text: string; key: boolean }[] = [];
 	let from = 0;

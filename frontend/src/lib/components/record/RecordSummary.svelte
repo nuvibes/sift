@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { webHref } from '$lib/shell/web-href';
-	/*
-	 * The few facts under the name, unlabelled, that the server marks as on the record;
-	 * `RecordView` draws the rest. Facts needing a label stand in `RecordFacts`.
-	 */
 	import { Chip, ChipRow } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -42,7 +38,6 @@
 		return (one as { site_name?: string | null }).site_name ?? null;
 	}
 
-	/* The accessible NAME of the link: the host, never a tracking parameter. */
 	function hostOf(url: string): string {
 		try {
 			return new URL(url).hostname.replace(/^www\./, '');
@@ -51,7 +46,6 @@
 		}
 	}
 
-	/* Pressing a name copies it (`copyText`); held by its place, since a name may repeat. */
 	let copiedAt = $state<string | null>(null);
 	let copiedFor: ReturnType<typeof setTimeout> | null = null;
 	const COPIED_MS = 1600;
@@ -66,10 +60,8 @@
 		copiedFor = setTimeout(() => (copiedAt = null), COPIED_MS);
 	}
 
-	/* Pictures that answered 404, shared across the row. */
 	const failed = new SvelteSet<string>();
 
-	/** `linkMarks`, else the plain link glyph. */
 	function markOf(one: unknown): string | null {
 		return linkMarks(urlOf(one), siteOf(one)).find((address) => !failed.has(address)) ?? null;
 	}
@@ -81,7 +73,6 @@
 			{#if one.kind === 'names'}
 				{#if listOf(one.key).length > 0}
 					<ChipRow label={one.label}>
-						<!-- POSITION in the key: a field can hold one value twice. -->
 						{#each listOf(one.key) as entry, at (`${at}:${textOf(entry)}`)}
 							{@const place = `${one.key}:${at}`}
 							<li class="alias">
@@ -97,22 +88,17 @@
 			{:else if one.kind === 'links'}
 				{#if listOf(one.key).length > 0}
 					<ul class="links" aria-label={one.label}>
-						<!-- POSITION in the key: a field can hold one value twice. -->
 						{#each listOf(one.key) as entry, at (`${at}:${urlOf(entry)}`)}
 							{@const url = urlOf(entry)}
 							{@const mark = markOf(entry)}
 							<li>
 								<Tooltip label={url}>
-									<!--
-									`noreferrer`, so this install's address is not sent to the site.
-									-->
 									<a
 										href={webHref(url)}
 										target="_blank"
 										rel="noopener noreferrer external"
 										aria-label={siteOf(entry) ?? hostOf(url)}
 									>
-										<!-- Keyed, so the next picture replaces a failed one. -->
 										{#if mark}
 											{#key mark}
 												<img
@@ -156,7 +142,6 @@
 		translate: 0 var(--lift-y-sm);
 	}
 
-	/* They wrap rather than scroll. */
 	.links {
 		list-style: none;
 		margin: 0;

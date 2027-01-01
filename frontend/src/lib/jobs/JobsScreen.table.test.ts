@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Tasks and Activity on the screen: the table's rows and their presses, a row's menu, and the four
- * presses over the page, each through the route it is meant to go. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -101,7 +99,6 @@ const press = (label: string | RegExp, within: ParentNode = host): HTMLButtonEle
 	expect(found, String(label)).toBeTruthy();
 	return found!;
 };
-/** What stands under an opened row, down to the next row of the table. */
 function opened(title: string): string {
 	let at = line(title)?.nextElementSibling;
 	let text = '';
@@ -111,7 +108,6 @@ function opened(title: string): string {
 	}
 	return text;
 }
-/** The tasks' own records have been read this often: a pause is read there as it is in the queue. */
 const tasksRead = (times: number) =>
 	vi.waitFor(() => expect(asked.filter((one) => one === '/tasks')).toHaveLength(times));
 const settle = async () => {
@@ -363,7 +359,6 @@ describe('a row of the table', () => {
 			path: '/importing/build/retry',
 			body: { products: ['thumbnails'] }
 		});
-		// The products' names are read for the list, and again after the press.
 		await vi.waitFor(() =>
 			expect(asked.filter((one) => one === '/importing/build').length).toBeGreaterThan(1)
 		);
@@ -472,14 +467,12 @@ describe("the lists behind a row's menu", () => {
 	];
 	const FOLDERS = [{ key: 'root-a', label: 'Holidays', path: 'D:/Holidays' }];
 
-	/** A row of an open menu, however deep, by how its words begin. */
 	const item = (label: string) =>
 		[...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((one) =>
 			words(one).startsWith(label)
 		);
 	async function into(title: string, door: string, first: string): Promise<void> {
 		await menu(title);
-		// A phone opens a row's list on a tap, as its own sheet.
 		item(door)!.click();
 		await vi.waitFor(() => {
 			flushSync();

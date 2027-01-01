@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The panel's count is the server's: `tests/gates/test_filters_are_counted_alike.py` runs the same
-   cases through the server's own parser. */
 import { expect, it } from 'vitest';
 
 import cases from './filter-count-cases.json';

@@ -15,19 +15,14 @@
 	import { COPY } from './Sites.search';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* Settings > Sites and Tunnels: how Sift reaches a Site, and whose cookies it holds for one. */
-
-	/* Read here too, so the pane says how many Sites have cookies without opening anything. */
 	const connections = new Connections();
 	connections.follow();
-	/* One reader for the tunnel list, shared with the section below. */
 	const tunnels = new Tunnels();
 
 	let sheetOpen = $state(false);
 
 	onMount(() => connections.load());
 
-	/** Which Site has cookies, or how many do, in a sentence. */
 	const saved = $derived(connections.items);
 	const summary = $derived.by(() => {
 		if (saved.length === 0) return COPY.cookies.none;
@@ -38,10 +33,8 @@
 
 <PaneLede text={COPY.lede} />
 
-<!-- The sheet below seals what it is given with the master key: asked once, above it. -->
 <UnlockSecrets onunlocked={() => void tunnels.load()} />
 
-<!-- The count is the row's sentence and Edit its press, on the right where every press is. -->
 <SettingGroup id="sites.cookies" heading={COPY.cookies.name} help={COPY.cookies.lede}>
 	<Problem message={connections.problem} />
 	<ActionRow
@@ -58,11 +51,8 @@
 
 <TunnelsSection {tunnels} />
 
-<!-- Which Site goes out through which tunnel, directly under the tunnels it names. -->
 <Routing />
 
-<!-- What each Site supports, needs and is known to refuse. -->
 <SupportedSitesSection />
 
-<!-- The one sheet, opened here with nobody named: this door is a list of every Site. -->
 <CookiesSheet bind:open={sheetOpen} site={null} onsaved={() => void connections.load()} />

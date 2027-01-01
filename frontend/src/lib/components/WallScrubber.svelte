@@ -1,37 +1,26 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is drawn over a phone's joined wall while that wall moves, and says
-	   nothing without one. */
+	/* NOT ON THE GALLERY: it is drawn over a phone's joined wall while that wall moves, and says nothing without one. */
 
-	/*
-	 * WHY NOT BITS-UI: its Slider takes a press anywhere on its track, and this track lies over the
-	 * wall's own tiles, so only the thumb may be pressed. Kept from a screen reader: the position
-	 * line at the wall's foot is the same jump, as a number.
-	 */
+	/* WHY NOT BITS-UI: its Slider takes a press anywhere on its track, and this track lies over the wall's own tiles, so only the thumb may be pressed. */
 
-	/* The thumb on the right edge of a phone's joined wall: dragged, it names a position, and let
-	 * go it goes there. Drawn while the wall moves and a moment after. */
 	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 
 	interface Props {
 		joined: boolean;
-		/** What is on screen: its first position, counting from nought, and how many. */
 		offset: number;
 		shown: number;
 		total: number;
-		/** Go to the nth one, counting from one as the position line does. */
 		onjump: (position: number) => void;
 	}
 
 	let { joined, offset, shown, total, onjump }: Props = $props();
 
-	/** How long after the wall last moved the thumb stays. */
 	const STAYS_MS = 1500;
 
 	let track = $state<HTMLElement | null>(null);
 	let moving = $state(false);
-	/* How far down the finger holds it, and where it was let go until the wall is there. */
 	let held = $state<number | null>(null);
 	let dragging = $state(false);
 	let grip = 0;
@@ -60,7 +49,6 @@
 	});
 	$effect(() => () => clearTimeout(hiding));
 
-	/* How far the thumb can travel, and where its top is for a finger at `y`. */
 	function downAt(y: number, thumb: HTMLElement): number {
 		const box = track?.getBoundingClientRect();
 		const travel = (box?.height ?? 0) - thumb.getBoundingClientRect().height;
@@ -118,7 +106,6 @@
 {/if}
 
 <style>
-	/* Down the right edge of what scrolls, clear of the position line; only the thumb is pressed. */
 	.track {
 		position: absolute;
 		inset-block: var(--space-2) calc(var(--frame-footer, 0px) + var(--space-2));
@@ -136,7 +123,6 @@
 		inline-size: var(--touch-target);
 		block-size: var(--touch-target);
 		pointer-events: auto;
-		/* The finger moves the thumb, never the wall under it. */
 		touch-action: none;
 		user-select: none;
 	}
@@ -159,7 +145,6 @@
 		color: var(--sift-accent-text);
 	}
 
-	/* Beside the finger, not under it. */
 	.bubble {
 		position: absolute;
 		inset-inline-end: calc(100% + var(--space-2));

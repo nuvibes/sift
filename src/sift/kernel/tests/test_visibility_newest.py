@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The newest file under each folder, kept beside its count: after every kind of write it is the
-newest the user may see, or still to be found and read by a walk of that folder; the pages behind a
-write find it; a level's order and covers read a row per folder at any size; and a library from
-before it is filled a page at a time, taking up where a stop left it."""
 
 from __future__ import annotations
 
@@ -34,7 +30,6 @@ from sift.testing.steps import Counted
 
 Library = tuple[FixtureLibrary, Database]
 
-#: The newest file under every folder by the facts, for one user and way of reading.
 _TRUE = """
 SELECT an.ancestor_id AS folder_id, a.id AS cover, a.added_at AS at
   FROM viewer_assets v
@@ -66,7 +61,6 @@ async def library(tmp_path: Path, built_library: Built) -> AsyncIterator[Library
 
 
 async def _reads_true(database: Database, users: tuple[str, ...], said: str) -> None:
-    """The covers and the times of every folder, as each user reads them, are the facts' own."""
     row = await database.fetch_one(_FOLDERS)
     assert row is not None
     for user in users:
@@ -105,7 +99,6 @@ async def _paged(database: Database) -> int:
 
 
 async def test_the_newest_is_true_after_every_kind_of_write(library: Library) -> None:
-    """Of the newest file itself wherever one can be named, since any other moves nothing."""
     lib, database = library
     rng = random.Random(5)
     users = (lib.admin, *lib.guests[:2])
@@ -147,7 +140,7 @@ async def test_the_newest_is_true_after_every_kind_of_write(library: Library) ->
         )
         if kind == "later":
             sql, params = sql + " WHERE id = ?", (step, file)
-        # nosemgrep: sift-no-string-built-sql (the test's own statements and names)
+        # nosemgrep: sift-no-string-built-sql
         await database.execute(sql, params)
         said = f"{step}, {kind}"
         await _exact(database, said)
@@ -164,7 +157,6 @@ async def test_the_newest_is_true_after_every_kind_of_write(library: Library) ->
 
 
 async def test_a_file_only_filed_moves_no_folder(library: Library) -> None:
-    """A tag, or a person found on a file, leaves every folder's newest as it was."""
     lib, database = library
     before = await database.fetch_all("SELECT object_id, newest FROM viewer_entity_counts")
     await database.execute(
@@ -179,10 +171,7 @@ async def test_a_file_only_filed_moves_no_folder(library: Library) -> None:
 
 
 async def test_a_page_finds_a_folder_only_after_those_inside_it(library: Library) -> None:
-    """Found one a page, every folder's is the true one from its page on: none is taken from what
-    a folder inside it does not hold yet."""
     lib, database = library
-    # A folder read before the one inside it, which holds its only file.
     held = await database.fetch_one("SELECT root_id FROM asset_locations LIMIT 1")
     assert held is not None
     async with database.write() as connection:
@@ -234,7 +223,6 @@ async def _shown(database: Database, user: str) -> set[str]:
 
 
 async def _answered(database: Database, user: str) -> set[str]:
-    """The files the folders' covers and their order by newest answer with, Hidden shut."""
     row = await database.fetch_one(_FOLDERS)
     assert row is not None
     asked = {"viewer": user, "reveal": 0, "folder_ids": row["ids"]}
@@ -243,7 +231,6 @@ async def _answered(database: Database, user: str) -> set[str]:
         for one in await database.fetch_all(_NEWEST_FILE, asked)
         if one["cover"]
     }
-    # The order's times are the same files' own.
     for one in await database.fetch_all(_NEWEST_UNDER, asked):
         at = await database.fetch_one(
             "SELECT added_at FROM assets WHERE id = ?", (covers[str(one["folder_id"])],)
@@ -257,12 +244,9 @@ async def _answered(database: Database, user: str) -> set[str]:
 async def test_no_folder_answers_with_a_file_just_lost(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch, lose: Any, left_from: int
 ) -> None:
-    """Files hidden or kept from two users in one write of many: before any page no read answers
-    one, though a kept row names it; counted in the write, none does."""
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", left_from)
     lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
-    # Nothing is kept from an admin, so theirs are only ever hidden.
     users = (lib.admin if lose is _hide_each else lib.guests[0], lib.guests[-1])
     each = 600
     kept = (
@@ -291,7 +275,6 @@ async def test_no_folder_answers_with_a_file_just_lost(
             assert await _answered(database, user) <= shown[user]
         await _reads_true(database, users, "to be found")
 
-        # The rows as they were, naming the files lost: each is refused by the answer itself.
         assert any(one[3] and one[3] not in shown[one[0]] for one in before)
         put = (
             "UPDATE viewer_entity_counts SET newest = ?, newest_shown = ?"
@@ -317,8 +300,6 @@ async def test_no_folder_answers_with_a_file_just_lost(
 async def test_no_folder_answers_with_a_file_of_a_library_folder_just_lost(
     tmp_path: Path, built_library: Built, press: str
 ) -> None:
-    """A whole library folder hidden, or its share taken back: the user's counts are kept, and each
-    folder's newest file is walked for where the row still names one just lost."""
     lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     user = lib.guests[-1]
@@ -381,19 +362,16 @@ async def test_a_level_of_folders_reads_a_row_a_folder_at_two_sizes(tmp_path: Pa
         assert max(one.values()) < 60 * 20, made
 
 
-#: What a library at version 39 lacks.
 _KINDS = [kind for fill in bm.BY_LINK_FILLS for kind in fill.sources]
 
 
 def _back_to_39(path: Path) -> None:
-    """The library as the version before left it: no kept newest, no count of the added kinds, the
-    triggers of the time (dropped here, as the step writes them all anew)."""
     connection = sqlite3.connect(path)
     try:
         for name, _table, _ddl in visibility.triggers():
             connection.execute(f"DROP TRIGGER {name}")  # nosemgrep: sift-no-string-built-sql
         for column in vn.COLUMNS:
-            # nosemgrep: sift-no-string-built-sql (the test's own statements and names)
+            # nosemgrep: sift-no-string-built-sql
             connection.execute(f"DROP INDEX ix_viewer_entity_counts_{column}")
             # nosemgrep: sift-no-string-built-sql
             connection.execute(f"ALTER TABLE viewer_entity_counts DROP COLUMN {column}")
@@ -401,7 +379,7 @@ def _back_to_39(path: Path) -> None:
             connection.execute(f"DROP TABLE {fill.marker}")  # nosemgrep: sift-no-string-built-sql
         marks = ", ".join("?" for _ in _KINDS)
         for table in ("viewer_entity_counts", "viewer_wall_totals"):
-            # nosemgrep: sift-no-string-built-sql (the test's own statements and names)
+            # nosemgrep: sift-no-string-built-sql
             connection.execute(f"DELETE FROM {table} WHERE kind IN ({marks})", _KINDS)  # noqa: S608
         connection.execute("UPDATE schema_version SET version = 39 WHERE component = 'visibility'")
         connection.commit()
@@ -446,10 +424,8 @@ async def test_a_library_at_39_is_brought_to_the_same_rows_with_a_stop_half_way(
         assert left is not None and left["n"] > 0, "the step itself reads no file"
         users = (lib.admin, *lib.guests[:2])
         await _reads_true(database, users, "before any page")
-        # A page of each, then a stop; writes in between move only what is held.
         async with database.write() as connection:
             assert await vn.find_page(connection, 3) == 3
-            # One that has held the writer long enough begins no other folder.
             assert await vn.find_page(connection, 3, within_ms=0) == 1
             assert await bm.fill_page(connection, 100, bm.BY_LINK) is True
         await database.execute(*hidden_row("asset", lib.asset, lib.admin))
@@ -472,8 +448,6 @@ async def test_a_library_at_39_is_brought_to_the_same_rows_with_a_stop_half_way(
 
 
 async def test_a_folder_never_waits_on_a_file_a_guest_is_not_shown(tmp_path: Path) -> None:
-    """The guest's order and covers take as many steps however many files are added that they are
-    not shown."""
     lib = await fixture_library(1_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     guest = Viewer(id=lib.guests[0], role=Role.GUEST, show_hidden=False)

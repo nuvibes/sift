@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One run's line on a person's History, over HTTP: its files a page at a time, and its Undo."""
 
 from __future__ import annotations
 
@@ -32,7 +31,6 @@ _SUBJECT = (
 
 
 def _a_run(client: TestClient, library: Library) -> str:
-    """Somebody a scan recognized in two files in one run, as its two receipts."""
     person = make_person(client, "Neve Alder")
     statements: list[tuple[str, tuple[object, ...]]] = []
     for receipt, file in (("R1", library.shared), ("R2", library.private)):
@@ -70,7 +68,6 @@ def test_an_act_that_is_no_runs_line_pages_nothing(client: TestClient, library: 
 def test_undo_hands_the_whole_run_to_each_receipts_own_undo(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The route decides WHICH receipts; taking one back is each area's own (`undo_each`)."""
     sign_in(client, "admin")
     _a_run(client, library)
     asked: list[list[str]] = []

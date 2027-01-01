@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-box ids Stash kept on its scenes become the files' answers: on the scenes matched by
-a run, and on a waiting scene once its file arrives."""
 
 from __future__ import annotations
 

@@ -1,10 +1,5 @@
-/* Which computers a path may name. */
-
 import { isHomeNetworkAddress } from './origins';
 
-/** A home-network address, a plain name of one label as Windows finds on the network, or a name
- *  under a suffix nobody can register publicly; never a public name, and never a WebDAV form
- *  (`host@SSL`, `host@8080`), which leaves over HTTP. */
 export function isHomeNetworkHost(host: string): boolean {
 	if (isHomeNetworkAddress(host)) return true;
 	const labels = host.split('.');
@@ -21,7 +16,6 @@ export function isHomeNetworkHost(host: string): boolean {
 
 const PRIVATE_SUFFIXES = new Set(['local', 'lan', 'home', 'internal']);
 
-/** A path that names another computer: `\\host\...`, `//host/...`, or a device path. */
 export function isSharePath(path: string): boolean {
 	return /^[\\/]{2}/.test(path);
 }

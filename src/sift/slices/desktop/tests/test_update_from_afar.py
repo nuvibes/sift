@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An update asked from another computer: the app there decides everything, and a refusal is said."""
 
 from __future__ import annotations
 

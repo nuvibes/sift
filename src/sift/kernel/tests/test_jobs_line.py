@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a waiting job is in the line, counted from the claim index.
-
-`JobQueue.positions_of` answers for every waiting job on a page of Activity, and the line can be a
-hundred thousand jobs long during a whole-library pass. These hold that the count is the place a
-rank of the whole line gives, that it is read from `ix_jobs_claim_by_id` alone, and that a library
-from before the index ended in `run_after` is given the wider one.
-"""
 
 from __future__ import annotations
 
@@ -27,9 +20,6 @@ async def _nothing(context: JobContext) -> None:
 
 
 async def test_a_place_is_the_count_of_the_line_in_front_of_it(temp_db: Database) -> None:
-    """Places counted a stretch at a time are the places a rank of the whole line gives: several
-    priorities, jobs waiting for their moment among them, and a page holding jobs from anywhere in
-    the line, in any order."""
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -60,9 +50,6 @@ async def test_a_place_is_the_count_of_the_line_in_front_of_it(temp_db: Database
 
 
 async def test_the_line_is_counted_from_the_claim_index_alone(temp_db: Database) -> None:
-    """Every count of the line reads `ix_jobs_claim_by_id` and nothing else: a count that read the
-    table for `run_after` costs a row lookup for every job in front, which is the whole line on the
-    newest page."""
     await temp_db.initialize_schema()
     sql, params = in_clause(queue_module._POSITIONS, ["a", "b"])
     plan = [
@@ -81,8 +68,6 @@ async def test_the_line_is_counted_from_the_claim_index_alone(temp_db: Database)
 async def test_a_queue_from_before_the_counted_line_gets_the_wider_claim_index(
     temp_db: Database,
 ) -> None:
-    """Version 14: a library at 13 has its claim index made again with `run_after` on the end, and
-    keeps its rows; run twice, it changes nothing more."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE IF EXISTS jobs")
         await jobs_schema.initialize(connection, on_disk=0)

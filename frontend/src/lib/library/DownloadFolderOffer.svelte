@@ -1,6 +1,5 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the stored default, read at the moment an offer is weighed and written back immediately) */
-	/* Where downloads go, proposed the moment a library gains its first folder. */
 	import { api, ApiError } from '$lib/api/client';
 	import { Button, Panel, Problem } from '$lib/components/common';
 	import PathText from '$lib/components/PathText.svelte';
@@ -14,20 +13,15 @@
 	type SiteOptions = components['schemas']['SiteOptionsResponse'];
 	type FolderView = components['schemas']['FolderView'];
 
-	/** The scope everything follows unless a Site is given its own. The server's word. */
 	const EVERYTHING = '*default*';
-	/** The folder proposed inside the library's first folder. */
 	const PROPOSED = 'Sift Downloads';
 
 	let { library }: { library: Library } = $props();
 
-	/** The library folder the proposal is inside, once there is one to propose. */
 	let offered = $state<Root | null>(null);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
 
-	/* Plain values rather than state: they record what has been SEEN, and reading them inside
-	   the effect below must not make it run again. */
 	let sawNoFolders = false;
 	let considered = false;
 
@@ -42,19 +36,16 @@
 		void consider(library.roots[0]);
 	});
 
-	/** Propose only where nothing is set: a default somebody already chose is their answer. */
 	async function consider(root: Root): Promise<void> {
 		try {
 			const stored = await api.get<SiteOptions>('/site-options');
 			if (stored.default.dest_folder_id) return;
 		} catch {
-			// Not known, so not proposed: an offer over a folder that may already be set is a guess.
 			return;
 		}
 		offered = root;
 	}
 
-	/** Where the proposed folder would be, written the way the library's own path is. */
 	const proposedPath = $derived.by(() => {
 		if (!offered) return '';
 		const separator = offered.path.includes('\\') ? '\\' : '/';
@@ -73,12 +64,9 @@
 		busy = true;
 		problem = null;
 		try {
-			// Placed rather than made: a Sift Downloads folder already on the disk that no scan has
-			// recorded is the one meant, and a make would refuse its name as taken.
 			const made = await api.post<FolderView>('/library/folders/placed', {
 				body: { parent_id: top.id, name: PROPOSED }
 			});
-			// Read at the moment of the write, so the naming rule and the tool go back as they are.
 			const stored = await api.get<SiteOptions>('/site-options');
 			await api.put(`/site-options/${encodeURIComponent(EVERYTHING)}`, {
 				body: {
@@ -114,9 +102,6 @@
 
 {#if offered}
 	<Panel label="Download folder">
-		<!-- The path through PathText, as every path on screen: where the profile folder's name is
-		     hidden, the server sends a marker for it, and PathText draws that as a blur rather than
-		     as the marker's word. -->
 		<p class="said">
 			Create <span class="path">
 				<PathText path={proposedPath} />
@@ -145,7 +130,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* A path is read a character at a time, and a long one must wrap rather than widen the page. */
 	.path {
 		overflow-wrap: anywhere;
 	}

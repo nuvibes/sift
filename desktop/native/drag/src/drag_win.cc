@@ -1,34 +1,3 @@
-// Windows file drag-out, in the two shapes Sift needs.
-//
-// Electron's built-in startDrag hardcodes 'copyLink', which some drop targets reject
-// (electron#15361, closed not-planned). This addon drives the OS drag itself via OLE DoDragDrop,
-// advertising DROPEFFECT_COPY | DROPEFFECT_MOVE.
-//
-// Two drags, and the difference is where the bytes are.
-//
-//   startDrag(path)          The file is on this machine. Advertise CF_HDROP (a path, and nothing
-//                            else, which is all that format can carry) and the receiver copies it
-//                            itself. Nothing is read, nothing is copied by us, and a 6 GB clip
-//                            starts instantly.
-//
-//   startStreamedDrag(...)   The file is on ANOTHER machine, which is what client mode is. There is
-//                            no path to hand over, and OLE's drag loop ends the instant the mouse
-//                            button comes up, so a fetch that takes seconds cannot happen inside
-//                            one. Advertise a VIRTUAL FILE instead: a descriptor saying what it is
-//                            called and how big it is, and a stream the receiver reads AFTER the
-//                            drop. That is the same mechanism a mail client uses to drag an
-//                            attachment out without ever writing it to disk first.
-//
-// The stream reads a local file that the JavaScript side is writing at the same time, from the
-// network. When it reaches the end of what has arrived it waits for more rather than reporting the
-// end of the file, and it tells the two apart by the marker files the writer leaves: no sockets
-// between the two halves, no shared memory, nothing to leak.
-//
-// IDataObjectAsyncCapability is implemented AND switched on (`SetAsyncMode(TRUE)` beside each
-// DoDragDrop), so the receiver may read on a thread of its own. Without it a receiver reads on its
-// UI thread, inside Drop, inside a modal loop holding a system-wide mouse capture, and the whole
-// desktop stops answering the mouse for as long as the read takes.
-
 #include <napi.h>
 #include <windows.h>
 #include <shlobj.h>
@@ -36,15 +5,7 @@
 #include <string>
 #include <vector>
 
-// ---- shared -----------------------------------------------------------------------------------
-
-// OLE is initialised once for the life of the process rather than around each drag.
-//
-// It must NOT be torn down when a drag ends: a streamed drag hands the receiver an object it goes on
-// reading after DoDragDrop has returned, and uninitialising the apartment out from under it is a
-// crash in somebody else's process. OleInitialize is reference counted and Electron has already
-// called it on this thread, so this only ever adds one that is never given back, which is exactly
-// the lifetime a long-lived UI thread wants.
+// quirk: A drop target goes on reading the data object after DoDragDrop returns, and crashes if OLE is closed then
 static void EnsureOle() {
   static bool started = false;
   if (!started) {
@@ -61,8 +22,6 @@ static std::wstring WideFrom(const Napi::Value& value) {
 static bool Exists(const std::wstring& path) {
   return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
-
-// ---- IDropSource ------------------------------------------------------------------------------
 
 class DropSource : public IDropSource {
   LONG ref_ = 1;
@@ -87,36 +46,18 @@ public:
   }
 };
 
-// ---- the stream over a file that is still arriving ---------------------------------------------
-
-// How long to wait between looks when the reader has caught up with the writer.
 static const DWORD kPollMs = 25;
 
-// How long the file may STOP GROWING before the transfer is called dead.
-//
-// Generous, because it is measured against a network that may simply be slow, and the cost of being
-// wrong is a half-written file in somebody's chat window. The writer marks a real failure with a
-// file of its own, which is answered immediately. This is only for a writer that has gone away
-// without saying so, which means the whole application has.
 static const DWORD kStallLimitMs = 60000;
 
 class ArrivingFileStream : public IStream {
   LONG ref_ = 1;
-  // TWO PATHS FOR ONE FILE, and the second is not belt and braces.
-  //
-  // The download is written to a partial file and RENAMED into place when it finishes, so that a
-  // transfer interrupted half way can never be mistaken for a complete one. A receiver that opens
-  // the stream after that rename (a small file on a fast connection, or a receiver that takes its
-  // time) would find the partial gone and wait for a file that will never come back. So the
-  // finished name is tried too.
   std::wstring path_;
   std::wstring finished_;
   std::wstring done_;
   std::wstring failed_;
   HANDLE file_ = INVALID_HANDLE_VALUE;
   ULONGLONG position_ = 0;
-  // The size the server promised, or -1 when it would not say. With it, the end is known before the
-  // bytes arrive; without it, only the writer's `.done` marker says so.
   LONGLONG total_ = -1;
 
 public:
@@ -149,8 +90,6 @@ public:
     DWORD waited = 0;
     for (;;) {
       if (!Open()) {
-        // The writer has not created it yet. That is the ordinary first moment of a drag, not a
-        // failure, unless it has already given up.
         if (Exists(failed_)) return E_FAIL;
         if (waited >= kStallLimitMs) return E_FAIL;
         Sleep(kPollMs);
@@ -170,7 +109,6 @@ public:
         return S_OK;
       }
 
-      // Nothing there. Either the whole file has been read, or the writer has not caught up.
       if (total_ >= 0 && static_cast<LONGLONG>(position_) >= total_) return S_OK;
       if (Exists(done_)) return S_OK;
       if (Exists(failed_)) return E_FAIL;
@@ -190,8 +128,7 @@ public:
       case STREAM_SEEK_SET: target = move.QuadPart; break;
       case STREAM_SEEK_CUR: target = static_cast<LONGLONG>(position_) + move.QuadPart; break;
       case STREAM_SEEK_END:
-        // Answered from the promised size, never from how much has arrived. A receiver that sized
-        // the file by seeking to its end would otherwise be told whatever had turned up so far.
+        // quirk: A drop target may size a stream by seeking to its end
         if (total_ < 0) return E_NOTIMPL;
         target = total_ + move.QuadPart;
         break;
@@ -205,8 +142,7 @@ public:
 
   HRESULT STDMETHODCALLTYPE SetSize(ULARGE_INTEGER) override { return STG_E_ACCESSDENIED; }
 
-  // Implemented rather than refused, because it is how several receivers actually take the bytes:
-  // they make a stream of their own and ask this one to pour itself in.
+  // quirk: Several drop targets take the bytes by asking the stream to pour itself into one of their own
   HRESULT STDMETHODCALLTYPE CopyTo(IStream* into, ULARGE_INTEGER count, ULARGE_INTEGER* readOut,
                                    ULARGE_INTEGER* writtenOut) override {
     if (!into) return STG_E_INVALIDPOINTER;
@@ -263,10 +199,7 @@ public:
 private:
   bool Open() {
     if (file_ != INVALID_HANDLE_VALUE) return true;
-    // Every share flag, because the other half of this is still writing the file. Without
-    // FILE_SHARE_WRITE the open fails outright; without FILE_SHARE_DELETE the writer cannot rename
-    // it into place when it finishes. An already-open handle follows the file through that rename,
-    // which is why only the FIRST open has to consider both names.
+    // quirk: Windows opens a file being written only with FILE_SHARE_WRITE, and renames it only with FILE_SHARE_DELETE
     for (const std::wstring& where : {path_, finished_}) {
       if (where.empty()) continue;
       file_ = CreateFileW(where.c_str(), GENERIC_READ,
@@ -278,19 +211,12 @@ private:
   }
 };
 
-// ---- the data object --------------------------------------------------------------------------
-
-// One format this object can hand over.
 struct Held {
   FORMATETC format;
   STGMEDIUM medium;
 };
 
-// Serves whichever formats it was built with, and remembers anything the receiver sets on it.
-//
-// The remembering matters: a drop target writes CFSTR_PERFORMEDDROPEFFECT back onto the source's
-// data object to say what it did with the file. A SetData that refuses makes a well-behaved target
-// think the drag failed.
+// quirk: A drop target writes what it did back onto the data object, and takes a refused SetData for a failed drag
 class DataObject : public IDataObject, public IDataObjectAsyncCapability {
   LONG ref_ = 1;
   std::vector<Held> held_;
@@ -334,7 +260,7 @@ public:
     ZeroMemory(out, sizeof(STGMEDIUM));
 
     if (found->medium.tymed == TYMED_HGLOBAL) {
-      // A copy, because the receiver frees what it is given and this object may be asked again.
+      // quirk: A drop target frees the memory that GetData hands it
       SIZE_T size = GlobalSize(found->medium.hGlobal);
       HGLOBAL copy = GlobalAlloc(GHND, size);
       if (!copy) return E_OUTOFMEMORY;
@@ -349,7 +275,6 @@ public:
     }
 
     if (found->medium.tymed == TYMED_ISTREAM) {
-      // The same stream, with a reference added. It is read once, by whoever took the drop.
       out->tymed = TYMED_ISTREAM;
       out->pstm = found->medium.pstm;
       if (out->pstm) out->pstm->AddRef();
@@ -397,12 +322,6 @@ public:
     return OLE_E_ADVISENOTSUPPORTED;
   }
 
-  // ---- IDataObjectAsyncCapability
-  //
-  // Saying yes to all of this is what lets a receiver take the bytes on a thread of its own. It is
-  // the difference between a window that stays alive during a slow transfer and one that appears to
-  // have hung. Nothing here needs to DO anything: the stream is safe to read from any thread, so the
-  // honest answer to every question is the agreeable one.
   HRESULT STDMETHODCALLTYPE SetAsyncMode(BOOL on) override { async_ = on; return S_OK; }
   HRESULT STDMETHODCALLTYPE GetAsyncMode(BOOL* on) override {
     if (on) *on = async_;
@@ -430,9 +349,7 @@ private:
   }
 };
 
-// ---- building the two payloads ----------------------------------------------------------------
-
-// A CF_HDROP block: a DROPFILES header and a double-null-terminated wide path.
+// quirk: CF_HDROP wants two nulls after its path
 static HGLOBAL BuildHDrop(const std::wstring& path) {
   SIZE_T bytes = sizeof(DROPFILES) + (path.size() + 2) * sizeof(wchar_t);
   HGLOBAL h = GlobalAlloc(GHND, bytes);
@@ -448,11 +365,7 @@ static HGLOBAL BuildHDrop(const std::wstring& path) {
   return h;
 }
 
-// A FILEGROUPDESCRIPTORW naming one file: what it is called, and how big it will be.
-//
-// The size is what makes a receiver's own progress bar mean anything, and what stops Explorer
-// asking whether to replace a zero-byte file. When the server would not say how big the file is, the
-// size flag is left off rather than a wrong number being given.
+// quirk: Explorer asks whether to replace a zero-byte file when the descriptor gives no size
 static HGLOBAL BuildDescriptor(const std::wstring& name, LONGLONG total) {
   HGLOBAL h = GlobalAlloc(GHND, sizeof(FILEGROUPDESCRIPTORW));
   if (!h) return nullptr;
@@ -473,16 +386,9 @@ static HGLOBAL BuildDescriptor(const std::wstring& name, LONGLONG total) {
   return h;
 }
 
-// The two clipboard format NAMES, written out rather than taken from the CFSTR_ macros.
-//
-// Those macros go through TEXT(), which is narrow unless the whole translation unit is built as
-// UNICODE, and this one is not. Using them compiles into a call to the narrow registration
-// function with a wide-named format, which is a mismatch the compiler catches only because the two
-// functions differ. Written out, there is nothing to get wrong.
+// quirk: The CFSTR_ macros give a narrow name unless the whole file is built as UNICODE
 static const wchar_t* kFileDescriptorFormat = L"FileGroupDescriptorW";
 static const wchar_t* kFileContentsFormat = L"FileContents";
-
-// ---- what JavaScript calls --------------------------------------------------------------------
 
 static Napi::Value StartDrag(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
@@ -500,37 +406,19 @@ static Napi::Value StartDrag(const Napi::CallbackInfo& info) {
   medium.hGlobal = hDrop;
   data->Add(CF_HDROP, -1, TYMED_HGLOBAL, medium);
 
-  // The same declaration, for the same reason, on the drag that hands over a PATH.
-  //
-  // Reading CF_HDROP is cheap (it is a string), so this one looked innocent. It is not, when the
-  // path is on a NETWORK SHARE: a receiver deciding what it has just been given asks the filesystem
-  // about it, and a share that is asleep answers in seconds rather than microseconds. That question
-  // is asked inside `Drop`, inside the loop below, with the mouse captured. Async mode moves the
-  // whole extraction off the receiver's UI thread, whatever the format, so both drags are answered
-  // the same way rather than one of them being right by luck.
+  // quirk: A drop target asks the file system about a path inside the drop, and a sleeping share answers in seconds
   data->SetAsyncMode(TRUE);
 
   DropSource* source = new DropSource();
   DWORD effect = 0;
   HRESULT hr = DoDragDrop(data, source, DROPEFFECT_COPY | DROPEFFECT_MOVE, &effect);
-  // Released and not deleted, exactly as the streamed drag is: with async mode on, a receiver still
-  // extracting holds a reference of its own and the object lives until it has finished.
   data->Release();
   source->Release();
 
   return Napi::Boolean::New(env, hr == DRAGDROP_S_DROP);
 }
 
-// startStreamedDrag(partialPath, finishedPath, shownName, totalBytes)
-//
-// `partialPath` is the file the JavaScript side is writing the download into, and `finishedPath` is
-// where it renames it when the download completes. Neither need exist yet: the stream waits. And
-// `totalBytes` is -1 when the server would not say how big the file is.
-//
-// CF_HDROP IS DELIBERATELY NOT OFFERED HERE. A receiver that preferred it would be handed the path
-// of a file still being written, would copy whatever had arrived, and would report success. Offering
-// only the virtual file means a receiver that cannot take one gets nothing at all, which is the
-// right failure: nothing, rather than a truncated video in somebody's chat window.
+// quirk: A drop target handed CF_HDROP copies whatever the file holds so far and reports success
 static Napi::Value StartStreamedDrag(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   if (info.Length() < 4 || !info[0].IsString() || !info[1].IsString() || !info[2].IsString() ||
@@ -557,26 +445,15 @@ static Napi::Value StartStreamedDrag(const Napi::CallbackInfo& info) {
   STGMEDIUM contents{};
   contents.tymed = TYMED_ISTREAM;
   contents.pstm = new ArrivingFileStream(path, finished, total);
-  // lindex 0, because FileContents is indexed by position in the group above and there is one file.
+  // quirk: FileContents is asked for by its place in the file group, where the other formats take -1
   data->Add(RegisterClipboardFormatW(kFileContentsFormat), 0, TYMED_ISTREAM, contents);
 
-  // Async mode is switched on here, by the source, because that is how the contract runs: the
-  // source declares async extraction and the target asks `GetAsyncMode` and decides.
-  //
-  // Without it the target extracts on its own UI thread, inside `IDropTarget::Drop`, inside the
-  // `DoDragDrop` below: a modal loop on this thread holding a system-wide mouse capture. For a
-  // file coming over a network that read can take a minute (see `kStallLimitMs`), and nothing on
-  // the desktop gets mouse input until it ends.
-  //
-  // The stream is safe to read from any thread, so yes is the true answer.
+  // quirk: A drop target reads on its UI thread, with the mouse captured, unless the source turns async mode on
   data->SetAsyncMode(TRUE);
 
   DropSource* source = new DropSource();
   DWORD effect = 0;
   HRESULT hr = DoDragDrop(data, source, DROPEFFECT_COPY | DROPEFFECT_MOVE, &effect);
-  // Released, not deleted. A receiver doing the extraction asynchronously still holds a reference,
-  // and the object stays alive until it has finished reading the stream, which is the entire point
-  // of the exercise, and is why OLE is never uninitialised here.
   data->Release();
   source->Release();
 

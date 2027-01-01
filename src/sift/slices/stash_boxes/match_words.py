@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The words and wire shapes of the pile: what an answer would change, and what a press did."""
 
 from __future__ import annotations
 
@@ -40,7 +39,6 @@ from sift.slices.stash_boxes.service import (
 def _settled_line(
     found: Disagreement, *, take_theirs: bool, aside: Sequence[SetAside] = ()
 ) -> tuple[Line, str]:
-    """What a settled disagreement's receipt says: the title, then the detail under it."""
     (field,) = said_plainly(found.subject, [found.key])
     mine, theirs = _value_said(found.mine), _value_said(found.theirs)
     who = thing(found.subject.value, found.local_id, found.name)
@@ -71,22 +69,14 @@ def _settled_line(
 def _settled_words(
     found: Disagreement, *, take_theirs: bool, aside: Sequence[SetAside] = ()
 ) -> tuple[str, str]:
-    """`_settled_line`'s title as words, and its detail."""
     line, detail = _settled_line(found, take_theirs=take_theirs, aside=aside)
     return text_of(line), detail
 
 
-#: The longest a value is drawn in a receipt's TITLE before it is cut. A title is one line of a
-#: History thread; the detail under it carries the value whole.
 _TITLE_VALUE = 60
 
 
 def _value_said(value: object) -> str:
-    """One side of a disagreement as words.
-
-    Never nothing: a disagreement is a CONFLICT, which `kernel.enrichment.decide` makes only where
-    both sides hold a value, and every box set aside beside it is a conflict by the same rule.
-    """
     if isinstance(value, list | tuple):
         return ", ".join(str(one) for one in value)
     return str(value)
@@ -97,26 +87,15 @@ def _cut(said: str) -> str:
 
 
 def _and(parts: Sequence[str]) -> str:
-    """ "a", "a and b", "a, b and c"."""
     if len(parts) < 2:
         return "".join(parts)
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
-#: The kinds of field that hold a LIST, where "14 tags" is a count of rows and means something.
-#: A single-valued field written on three files is three titles, and "3 title" is not a sentence,
-#: so a single field is named bare and the file count at the head of the line carries the number.
 _LISTS = frozenset({Kind.NAMES, Kind.LINKS, Kind.TAGS, Kind.ACCOUNTS, Kind.SOURCES})
 
 
 def _confirmed(count: int, boxes: Sequence[str], written: Mapping[str, int]) -> str:
-    """What confirming a page of matches did: WHOSE answers, to how many files, and what they wrote.
-
-    Every History line says what happened: the boxes are the ones whose matches were settled, in
-    the order first met; the
-    fields are summed over every file's write (`Enricher.apply` answers each field's row count),
-    named with the registry's words so the line renames itself with the record.
-    """
     files = "file" if count == 1 else "files"
     whose = _and([f"{name}'s" for name in boxes]) or "the stash-boxes'"
     head = f"Applied {whose} {'answer' if count == 1 else 'answers'} to {count} {files}"
@@ -128,11 +107,6 @@ def _confirmed(count: int, boxes: Sequence[str], written: Mapping[str, int]) -> 
 
 
 def _did(*, files: int, fields: int, created: int) -> str:
-    """What the decision changed, written when it happens rather than worked out when it is read.
-
-    A sentence assembled later from the current state describes the library as it is now, which is
-    exactly what somebody reading a list of past decisions is trying to look behind.
-    """
     parts = [
         f"{fields} {'field' if fields == 1 else 'fields'} on {files} {'file' if files == 1 else 'files'}"
     ]
@@ -148,7 +122,6 @@ async def _match_view(
     strategies: Mapping[str, Strategy],
     art: str | None = None,
 ) -> MatchView:
-    """One kept answer, with what applying it would do worked out but not done."""
     plan = await enricher.plan_for(
         subject=Subject.ASSET,
         local_id=held.asset_id,
@@ -178,12 +151,6 @@ async def _match_view(
 
 
 async def _field_changes(enricher: Enricher, plan: Plan) -> list[FieldChange]:
-    """What applying a plan would change, each field with the new rows it depends on.
-
-    The press writes a field only where a name in it resolves, and a name nobody ticked is dropped,
-    so the count above the button has to know which fields hang on which ticks. Asked of the same
-    writer the press reaches, one field at a time, so the two can never disagree about a name.
-    """
     changes: list[FieldChange] = []
     for one in plan.decisions:
         if one.outcome is Outcome.KEEP:
@@ -205,11 +172,6 @@ async def _field_changes(enricher: Enricher, plan: Plan) -> list[FieldChange]:
 
 
 def _stands_without(decision: Decision, needs: Sequence[Missing]) -> bool:
-    """Whether a field writes something when none of the new rows it names is made.
-
-    The writer's own rule: a name, a tag or a Site lands when it resolves to a row that is already
-    here, and a username lands when its Site does and the file is not already filed under it.
-    """
     if not needs:
         return True
     missing = {need.name.strip() for need in needs}
@@ -232,30 +194,13 @@ async def _answered(
     answers: Mapping[str, str],
     actor: Actor,
 ) -> int:
-    """Write the answers somebody gave to the fields the rules refused to decide.
-
-    Only fields the plan itself calls a conflict. An answer naming anything else is dropped rather
-    than obeyed: the row somebody was looking at is the offer, and a key that was not on it is a
-    request to write a field nobody was shown.
-    """
     done = 0
     for one in plan.conflicts:
         take = answers.get(one.key)
         if take is None:
             continue
         if take == "both":
-            # Refused outright; it can only arrive from a client that decided for itself.
-            #
-            # A conflict only ever happens on a field that holds one value: a list is merged and
-            # both answers are kept without anybody being asked (`decide`). So the planner cannot
-            # have offered "both" on anything in `conflicts`, and obeying it would write a list into
-            # a single value. "both" is still a word the wire accepts (`SettleField.take`), so this
-            # refusal is what guards an untrusted body.
             continue
-        # Counted rather than checked, and that is not optimism. `write_one` answers False only
-        # where nothing can write this kind of subject, and a plan only exists where something
-        # can, because `plan_for` returns None otherwise. Reaching here with a plan in hand is
-        # therefore already the proof, and a branch on it was one nothing could take.
         await enricher.write_one(plan.subject, plan.local_id, one.key, one.theirs, actor=actor)
         done += 1
     return done

@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Theater endpoints: one user's saved walls, and the record of sitting in front of one.
-
-Four routes for the walls, one for the record (`sessions.py`), and one an open wall beats on. A wall is a way of watching, so everything about watching it (the
-files, the streams, what any user may see) runs through the search and player routes that
-already existed, under the resolver that already decides visibility. There is deliberately no route
-here that returns an asset, a stream or a count.
-
-Authenticated rather than admin-gated, and scoped rather than merely permitted: every statement
-behind these filters on the asking user, so an id belonging to somebody else names no row. A
-guest has walls of their own for the same reason they have saved searches of their own.
-"""
 
 from __future__ import annotations
 
@@ -70,7 +59,6 @@ def _cells(body: ArrangementBody) -> tuple[Cell, ...]:
 
 
 def _shape(body: ArrangementBody) -> Shape | None:
-    """The shape as the service holds it, or None for a wall stored under a layout name alone."""
     if body.shape is None:
         return None
     return Shape(
@@ -84,7 +72,6 @@ def _shape(body: ArrangementBody) -> Shape | None:
 
 
 def name_taken(name: str) -> str:
-    """The refusal a save or a rename onto a name already used reads as, word for word on screen."""
     return f'You already have a Saved Layout called "{name}".'
 
 
@@ -147,8 +134,6 @@ async def save_arrangement(
     try:
         saved = await service.save(viewer, body.name, body.layout, _shape(body), _cells(body))
     except TooMany as full:
-        # 409 rather than 422: nothing about the wall is wrong, and sending it again under another
-        # name will not help. The state of the user is what refuses it.
         raise HTTPException(status.HTTP_409_CONFLICT, str(full)) from full
     except NameTaken as taken:
         raise HTTPException(status.HTTP_409_CONFLICT, name_taken(str(taken))) from taken
@@ -205,8 +190,6 @@ async def delete_arrangement(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-#: Reports one User may write: a wall opened and closed every few seconds without pause, with room.
-#: Each is a row kept, so past it a report is dropped; nobody waits on its answer.
 SESSIONS_PER_SECOND, SESSIONS_BURST = 0.1, 30
 _SESSIONS_PACE: Part[Pace] = Part("theater_sessions_pace")
 

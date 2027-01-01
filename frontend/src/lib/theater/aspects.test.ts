@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS, DEFAULT_ASPECT, aspectLabel, isAspect, ratioOf } from './aspects';
 
-/*
- * The shapes a cell can be held to.
- *
- * Small, and worth having anyway: everything here is a fallback, and a fallback is the code that
- * only runs on the day something is wrong. The interesting cases are all "a word this version does
- * not know" (a wall saved by a later Sift, a row edited by hand), which is exactly the shape
- * nobody exercises by using the app.
- */
-
 describe('what a shape means', () => {
 	it('gives Dynamic no ratio at all, because there is no number to give', () => {
-		// Null is the vocabulary the wall's own arithmetic already speaks (see `Aspect` in `fit.ts`),
-		// so the shape of a cell and the shape of a file are one answer rather than two.
 		expect(ratioOf('dynamic')).toBeNull();
 	});
 
@@ -35,8 +24,6 @@ describe('a word out of the database', () => {
 	});
 
 	it('is refused when it is not one of ours', () => {
-		// A wall saved by a later version, or a row edited by hand. Both reach `Cell.adopt`, which
-		// falls back to Dynamic: the shape a wall saved with no shape is drawn in.
 		expect(isAspect('anamorphic')).toBe(false);
 		expect(isAspect('')).toBe(false);
 		expect(isAspect(null)).toBe(false);

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Building, filling and deleting a collection.
-
-The claims worth breaking the build over are here rather than spread out: that filling one moves
-nothing on disk, that deleting one takes its rows and never its files, and that a collection cannot
-be used to count what somebody was not shown.
-"""
 
 from __future__ import annotations
 
@@ -38,9 +32,6 @@ from sift.testing.library import a_png
 pytestmark = [pytest.mark.integration]
 
 
-# --- building one --------------------------------------------------------------------------
-
-
 def test_a_collection_is_made_empty_and_shows_up_in_the_list(client: TestClient) -> None:
     sign_in(client)
     collection_id = make_collection(client, "Best of")
@@ -53,8 +44,6 @@ def test_a_collection_is_made_empty_and_shows_up_in_the_list(client: TestClient)
 
 
 def test_a_pinned_file_comes_first_under_every_order(client: TestClient, library: Library) -> None:
-    """A collection is sorted like every wall of files, and what this user pinned stands before
-    everything else under each order; among themselves the pinned files keep the order chosen."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -81,7 +70,6 @@ def test_a_pinned_file_comes_first_under_every_order(client: TestClient, library
 def test_a_collection_takes_every_order_a_wall_of_files_takes(
     client: TestClient, library: Library
 ) -> None:
-    """Browse's default, its orders and its shuffle, and an order it does not know is refused."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, [library.first, library.third, library.second])
@@ -106,10 +94,6 @@ def test_a_collection_takes_every_order_a_wall_of_files_takes(
 def test_a_collection_tile_says_whether_its_thumbnail_has_been_built(
     client: TestClient, library: Library
 ) -> None:
-    """The collection grid draws a tile the moment an item is added, before its still is made, so
-    each item carries whether the thumbnail exists: the grid shimmers while it is on its way rather
-    than requesting a picture that is not there and reading the 404 as a failure. Same fact the
-    browse grid's tiles carry, by the same field on the underlying asset."""
     sign_in(client)
     collection_id = make_collection(client, "Best of")
     edit_items(client, collection_id, [library.first])
@@ -118,10 +102,8 @@ def test_a_collection_tile_says_whether_its_thumbnail_has_been_built(
         items = client.get(f"/api/collections/{collection_id}/items").json()["items"]
         return next(one for one in items if one["id"] == asset_id)
 
-    # Freshly indexed: no thumbnail derivative, so the tile says so and will shimmer.
     assert item(library.first)["thumb"] is False
 
-    # Once the thumbnail job has run, the very same item reports it built.
     write(
         db_path(client),
         [
@@ -136,7 +118,6 @@ def test_a_collection_tile_says_whether_its_thumbnail_has_been_built(
 
 
 def test_two_collections_may_share_a_name(client: TestClient) -> None:
-    """Two shortlists really can both be called "best of". The id tells them apart."""
     sign_in(client)
     first = make_collection(client, "Best of")
     second = make_collection(client, "Best of")
@@ -146,7 +127,6 @@ def test_two_collections_may_share_a_name(client: TestClient) -> None:
 
 
 def test_create_add_and_cover(client: TestClient, library: Library) -> None:
-    """The whole loop, in the order somebody would actually do it."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -170,7 +150,6 @@ def test_create_add_and_cover(client: TestClient, library: Library) -> None:
 
 
 def test_adding_the_same_item_twice_changes_nothing(client: TestClient, library: Library) -> None:
-    """A second drop of the same clip is a no-op."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -193,7 +172,6 @@ def test_adding_the_same_item_twice_changes_nothing(client: TestClient, library:
 
 
 def test_the_one_file_a_press_added_is_named(client: TestClient, library: Library) -> None:
-    """One is named so the wall can link it, two are counted, and one already in is not it."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -246,7 +224,6 @@ def test_removing_something_the_collection_never_held_changes_nothing(
 
 
 def test_a_collection_is_never_moved_or_rearranged(client: TestClient, library: Library) -> None:
-    """A collection has no order of its own to write: a move and a rearrange are not actions."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -279,13 +256,8 @@ def test_a_file_with_no_readable_copy_is_marked_in_its_collection(
     }
 
 
-# --- the cover -----------------------------------------------------------------------------
-
-
 def test_a_cover_has_to_be_one_of_the_items(client: TestClient, library: Library) -> None:
-    """A cover pointing outside the collection is a membership nothing else in the model knows."""
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -300,23 +272,13 @@ def test_a_cover_has_to_be_one_of_the_items(client: TestClient, library: Library
         f"/api/collections/{collection_id}/cover", json={"asset_id": library.second}
     )
     assert response.status_code == 404
-    # Refused with nothing written: the cover is still the first item's, which the collection
-    # wears by default (`kernel/access/default_covers.py`).
     assert client.get(f"/api/collections/{collection_id}").json()["cover_asset_id"] == library.first
 
 
 def test_taking_out_the_item_a_cover_names_clears_the_cover(
     client: TestClient, library: Library
 ) -> None:
-    """A cover is one of the items, and that has to stay true after the items change.
-
-    Enforced only when a cover is set, the rule would hold on the way in and nowhere else: take the
-    item out and the collection goes on wearing its picture, which is a tile showing something the
-    collection does not contain. What it wears instead is its first remaining item's picture, the
-    default every empty cover takes (`kernel/access/default_covers.py`).
-    """
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -338,7 +300,6 @@ def test_taking_out_the_item_a_cover_names_clears_the_cover(
 def test_taking_out_another_item_leaves_the_cover_alone(
     client: TestClient, library: Library
 ) -> None:
-    """The other half: only the cover that went stale is cleared, not any cover at all."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -373,9 +334,6 @@ def test_a_cover_of_an_asset_that_never_existed_is_refused(
     assert response.status_code == 404
 
 
-# --- renaming ------------------------------------------------------------------------------
-
-
 def test_a_collection_can_be_renamed(client: TestClient) -> None:
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -390,18 +348,9 @@ def test_a_name_of_nothing_but_spaces_is_refused(client: TestClient) -> None:
     assert client.post("/api/collections", json={"name": "   "}).status_code == 422
 
 
-# --- deleting ------------------------------------------------------------------------------
-
-
 def test_deleting_a_collection_deletes_its_rows_and_never_its_assets(
     client: TestClient, library: Library
 ) -> None:
-    """The one that would be catastrophic to get wrong.
-
-    `collection_items` names the asset with the cascade pointing at the collection. Pointed the
-    other way it is a one-character difference, and deleting a shortlist would delete the media.
-    The files, their rows and their bytes all have to be exactly as they were.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -426,11 +375,6 @@ def test_deleting_a_collection_deletes_its_rows_and_never_its_assets(
 def test_deleting_a_collection_forgets_every_grant_that_named_it(
     client: TestClient, library: Library
 ) -> None:
-    """`acl_grants.object_id` carries no foreign key, so nothing cascades and this is manual.
-
-    A grant left behind applies to whatever object later gets that id: a stale share hands
-    somebody a file, and a stale restrict is a guarantee that quietly stopped being kept.
-    """
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -444,16 +388,6 @@ def test_deleting_a_collection_forgets_every_grant_that_named_it(
 
 
 def test_deleting_an_empty_collection_asks_for_no_library_rebuild(client: TestClient) -> None:
-    """A collection holding nothing changes no indexed text, so it must queue no pass at all.
-
-    A collection's name is indexed on the assets that carry it and on no other, so an empty one
-    changes nothing anywhere. A whole-library rebuild queued regardless would hold the write lock
-    for as long as it runs, so the next delete would wait behind it, and clearing out two dozen
-    empty shortlists would take tens of seconds on a large library.
-
-    Counted rather than asserted absent, because the same job type is queued by other things
-    entirely: what has to be true is that THIS request added none.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Nothing in here")
     before = read(db_path(client), "SELECT id FROM jobs WHERE type = 'fts_reindex'")
@@ -467,13 +401,6 @@ def test_deleting_an_empty_collection_asks_for_no_library_rebuild(client: TestCl
 def test_deleting_a_collection_takes_its_name_off_the_files_it_held(
     client: TestClient, library: Library
 ) -> None:
-    """The half an empty collection cannot prove.
-
-    A version that handed back nothing at all would satisfy the test above and leave every file
-    that was in a deleted collection findable by its name for ever. So this asserts the indexed
-    text really did change, on exactly the assets that carried it, and that the index was
-    corrected rather than emptied, which is the other way to make the name go away.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -492,8 +419,6 @@ def test_deleting_a_collection_takes_its_name_off_the_files_it_held(
 
 
 def _stamp_of(client: TestClient, user_id: str) -> int:
-    """How many times what this user may see has changed. Read straight from the row, because
-    nothing puts it in a response: it reaches a screen only inside a picture's address."""
     rows = read(db_path(client), "SELECT cache_stamp FROM users WHERE id = ?", (user_id,))
     assert rows, "no such account"
     return int(str(rows[0]["cache_stamp"]))
@@ -502,17 +427,6 @@ def _stamp_of(client: TestClient, user_id: str) -> int:
 def test_taking_an_item_out_reaches_the_guest_the_collection_was_shared_with(
     client: TestClient, library: Library
 ) -> None:
-    """**Removing an item revokes access, so it has to invalidate the pictures too.**
-
-    A generated picture is served with an address a browser may keep for a week, and a copy in that
-    store is served with no request and therefore no permission check. Taking the file out of the
-    only collection that reached this guest ends their access to it, but nothing of theirs is
-    written by that, so unless the removal raises their number the addresses they already hold go
-    on working.
-
-    An admin doing the removing has no grant on the collection and has not hidden it, so their own
-    grid must not be thrown away for somebody else's revocation.
-    """
     guest = sign_in(client, "guest")
     admin = sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -534,9 +448,6 @@ def test_taking_an_item_out_reaches_the_guest_the_collection_was_shared_with(
 def test_dropping_a_file_onto_a_collection_it_already_holds_costs_nobody_anything(
     client: TestClient, library: Library
 ) -> None:
-    """Nothing changed, so no address needs to move. The insert reports nothing written and the
-    number stays where it is. Otherwise a re-drop, which is an ordinary slip, would empty the
-    grid of everyone the collection reaches."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -554,16 +465,7 @@ def test_deleting_something_that_never_existed_is_the_same_404(client: TestClien
     assert client.delete(f"/api/collections/{NEVER_EXISTED}").status_code == 404
 
 
-# --- the promise about the filesystem --------------------------------------------------------
-
-
 def test_adding_to_a_collection_moves_no_file(client: TestClient, library: Library) -> None:
-    """The load-bearing one. Organising logically means the disk is untouched.
-
-    Path, bytes and the location row are all compared before and after. A drag-to-add that moved,
-    copied or renamed anything would break the promise the whole storage model is built on, and it
-    would do it silently.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -587,17 +489,9 @@ def test_adding_to_a_collection_moves_no_file(client: TestClient, library: Libra
     assert after_rows == before_rows, "a location row moved"
 
 
-# --- permission scoping --------------------------------------------------------------------
-
-
 def test_a_guest_sees_only_permitted_items_and_a_matching_count(
     client: TestClient, library: Library
 ) -> None:
-    """The count-based existence oracle, closed.
-
-    A collection showing one item above a count of three tells a guest that two more things exist.
-    The number beside the collection and the number of items in it have to be the same number.
-    """
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -618,7 +512,6 @@ def test_a_guest_sees_only_permitted_items_and_a_matching_count(
 def test_a_guest_cannot_see_a_collection_holding_nothing_for_them(
     client: TestClient, library: Library
 ) -> None:
-    """Absent, not empty. A collection they can see nothing in is one they are not told about."""
     sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -633,7 +526,6 @@ def test_a_guest_cannot_see_a_collection_holding_nothing_for_them(
 def test_a_guest_is_not_shown_a_cover_they_may_not_open(
     client: TestClient, library: Library
 ) -> None:
-    """A cover is a picture of an item, so it leaks the item as surely as counting it does."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -646,8 +538,6 @@ def test_a_guest_is_not_shown_a_cover_they_may_not_open(
 
 
 def test_a_guest_may_not_edit_an_admins_collection(client: TestClient, library: Library) -> None:
-    """An admin's collection is read-only to a guest, shared with them or not: each write is
-    answered as one at a collection that does not exist, so it tells them nothing new."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -676,13 +566,6 @@ def test_a_guest_may_not_edit_an_admins_collection(client: TestClient, library: 
 def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_why(
     client: TestClient, library: Library
 ) -> None:
-    """Answered rather than refused, and the collection stays empty either way.
-
-    A 200 here is not the call succeeding: `changed` is zero and `skipped` is one. It is the shape
-    every bulk write in the app uses, and it exists so that a selection where only SOME of the
-    items are out of reach can report both halves. Answering 404 for the all-out-of-reach case
-    would give this route two vocabularies for one situation.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -704,12 +587,6 @@ def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_wh
 def test_an_asset_deleted_mid_request_is_the_same_404_and_not_a_crash(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The window between resolving an asset and writing the membership row.
-
-    Two requests, one adding a file and one deleting it. The foreign key on the membership row
-    catches it; the answer has to be the 404 the resolve would have given a moment later, not the
-    500 an uncaught constraint would surface.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -718,8 +595,6 @@ def test_an_asset_deleted_mid_request_is_the_same_404_and_not_a_crash(
     original = collections_service.CollectionService.add
 
     async def vanish(self, cid, asset_ids, **how):  # type: ignore[no-untyped-def]
-        # The state a competing delete would have left, applied inside the window. Written on the
-        # application's own handle because this runs on the application's loop.
         await self._db.execute("DELETE FROM assets WHERE id = ?", (library.first,))
         return await original(self, cid, asset_ids, **how)
 
@@ -738,16 +613,7 @@ def test_a_collection_that_never_existed_is_the_same_404_as_one_not_shared(
     assert client.get("/api/collections/not-an-id").status_code == 404
 
 
-# --- the vault -----------------------------------------------------------------------------
-
-
 def test_a_vaulted_collection_is_absent_from_the_list(client: TestClient, library: Library) -> None:
-    """Absent, not locked. A locked row still says something is there.
-
-    Concealed from admins too. The vault is not a permission: it hides from everybody until it
-    is unlocked, and an admin who could still see the row would be the exception that makes it
-    worthless.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Private")
     edit_items(client, collection_id, library.all_ids)
@@ -762,13 +628,6 @@ def test_a_vaulted_collection_is_absent_from_the_list(client: TestClient, librar
 def test_a_vaulted_collection_cannot_be_taken_back_out_while_the_vault_is_locked(
     client: TestClient, library: Library
 ) -> None:
-    """The seal. Vaulting is one-way until the vault can be unlocked.
-
-    Two things would leak if this answered. A 204 where a 404 belongs tells anybody holding the id
-    that the collection is there, which is what concealing it was for. And clearing the flag from
-    behind the concealment would put every item back on the grid while the vault is still locked:
-    the write would be the reveal.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Private")
     edit_items(client, collection_id, library.all_ids)
@@ -783,7 +642,6 @@ def test_a_vaulted_collection_cannot_be_taken_back_out_while_the_vault_is_locked
 def test_a_vaulted_collection_answers_every_write_the_way_an_unknown_id_does(
     client: TestClient, library: Library
 ) -> None:
-    """One id, one answer. The vault write is no exception among the writes."""
     sign_in(client)
     collection_id = make_collection(client, "Private")
     edit_items(client, collection_id, library.all_ids)
@@ -802,11 +660,6 @@ def test_vaulting_something_that_never_existed_is_the_same_404(client: TestClien
 def test_a_vaulted_collection_conceals_its_items_everywhere(
     client: TestClient, library: Library
 ) -> None:
-    """The resolver's half of the rule: the items go too, not just the collection's own row.
-
-    Not a second check written here: this asserts the one in the access layer is actually
-    reached, which is what makes a second one unnecessary rather than merely redundant.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Private")
     edit_items(client, collection_id, [library.first])
@@ -831,11 +684,6 @@ def test_vaulting_a_collection_afterwards_conceals_it_too(
 def test_a_vaulted_item_inside_a_normal_collection_is_absent_and_the_count_adjusts(
     client: TestClient, library: Library
 ) -> None:
-    """The other half of the vault rule, and the one a count would give away.
-
-    Concealing the item but leaving the count at three would say a third thing is in there without
-    showing it, which is the same oracle the guest test closes from the other direction.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -862,16 +710,6 @@ def test_a_vaulted_item_is_dropped_as_a_cover_too(client: TestClient, library: L
 def test_a_placeholder_in_a_collection_says_no_more_than_a_placeholder_on_the_grid(
     client: TestClient, library: Library
 ) -> None:
-    """The mode that keeps a gap rather than removing it, and what fills the gap.
-
-    A concealed item reaches this screen only here: the default takes it out of the read entirely.
-    When it does arrive it has to be described the way the grid describes one (its concealment
-    and nothing else), or a collection becomes the one place a hidden file is listed with its
-    dimensions and its kind next to it.
-
-    Reached by handing the route a viewer in placeholder mode, which no session builds yet. Once
-    one does, this is the behaviour it gets.
-    """
     user_id = sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -889,7 +727,6 @@ def test_a_placeholder_in_a_collection_says_no_more_than_a_placeholder_on_the_gr
     try:
         contents = client.get(f"/api/collections/{collection_id}/items").json()
 
-        # The gap is kept, so the wall still has three places in it and the count agrees.
         assert [item["id"] for item in contents["items"]] == library.all_ids[::-1]
         assert contents["total"] == 3
 
@@ -899,9 +736,6 @@ def test_a_placeholder_in_a_collection_says_no_more_than_a_placeholder_on_the_gr
         assert hidden["width"] is None
         assert hidden["height"] is None
         assert hidden["duration_ms"] is None
-        # The heart and the stars are this user's opinion OF A FILE, so a placeholder carrying
-        # them would say a file is worth four stars while refusing to say what it is. The route
-        # does not even ask about a concealed row, which is the stronger form of the same rule.
         assert hidden["favorite"] is False
         assert hidden["rating"] is None
     finally:
@@ -911,11 +745,6 @@ def test_a_placeholder_in_a_collection_says_no_more_than_a_placeholder_on_the_gr
 def test_an_unlocked_vault_shows_a_hidden_collection_item_in_full(
     client: TestClient, library: Library
 ) -> None:
-    """The other half of the placeholder test above. `view.concealed` says this item is vaulted;
-    it does not by itself say the viewer reading it may not see its contents: an unlocked vault
-    is exactly the case where they may, on a collection the same as on the grid or in search.
-    An open vault shows the item, not a bare placeholder.
-    """
     user_id = sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -940,13 +769,6 @@ def test_an_unlocked_vault_shows_a_hidden_collection_item_in_full(
 def test_a_placeholder_is_still_not_allowed_to_be_the_cover(
     client: TestClient, library: Library
 ) -> None:
-    """Keeping the gap is not the same as unlocking the vault.
-
-    A placeholder is a locked tile with no content in it, and the mode that keeps one is a display
-    preference rather than a way in. A cover is a picture, so it stays hidden on the stricter test:
-    nothing short of a real unlock brings it back. Getting these two flags the same way round
-    would publish, at thumbnail size, exactly what the vault is holding.
-    """
     user_id = sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, library.all_ids)
@@ -965,22 +787,12 @@ def test_a_placeholder_is_still_not_allowed_to_be_the_cover(
     try:
         body = client.get(f"/api/collections/{collection_id}").json()
         assert body["cover_asset_id"] is None, "the vault published its contents as a cover"
-        # The count still includes the placeholder, because the list of items still shows it.
-        # The two numbers agree; it is the picture that is withheld.
         assert body["item_count"] == 3
     finally:
         client.app.dependency_overrides.clear()  # type: ignore[attr-defined]
 
 
-# --- the hooks sharing depends on ------------------------------------------------------------
-
-
 def test_a_collection_is_a_valid_grant_object_type(client: TestClient, library: Library) -> None:
-    """The schema accepts a grant naming a collection.
-
-    If a grant naming a collection were refused by the table, sharing one would need a migration
-    rather than rows and a screen.
-    """
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -994,7 +806,6 @@ def test_a_collection_is_a_valid_grant_object_type(client: TestClient, library: 
 
 
 def test_sharing_a_collection_reveals_its_items(client: TestClient, library: Library) -> None:
-    """The resolver already treats a collection as a share scope, which is the hook's whole point."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
@@ -1008,12 +819,6 @@ def test_sharing_a_collection_reveals_its_items(client: TestClient, library: Lib
 
 
 def test_there_is_no_query_column_and_no_smart_collection(client: TestClient) -> None:
-    """Manual only. Saved-search collections do not exist and must not be half-built.
-
-    A `query` column arriving early is not harmless: it is a place for a half-written feature to
-    accumulate rows that nothing evaluates, and a screen that has to decide what a collection with
-    both a query and hand-picked items means.
-    """
     columns = {
         str(row["name"])
         for row in read(db_path(client), "SELECT name FROM pragma_table_info('collections')")
@@ -1023,44 +828,22 @@ def test_there_is_no_query_column_and_no_smart_collection(client: TestClient) ->
         "id",
         "name",
         "cover_asset_id",
-        # The key this tag is ORDERED by, beside the name it is drawn with. `name COLLATE NOCASE`
-        # folds ASCII only, so every accented name sorted after Z; see `kernel.sorting`.
         "name_sort",
-        # A picture somebody UPLOADED as the cover, rather than a still from a file in the
-        # library. Null is a cover taken from a file, which is what every row meant before.
         "cover_upload_id",
-        # Which MOMENT of that file, for a cover taken from a clip. Null is the file's own
-        # picture, which is what every row meant before the column existed.
         "cover_at_ms",
-        # How the cover sits in its frame: the window of the picture the card is drawn as
-        # (`kernel.cover_frame`). Null is the middle of the picture, cut to fit.
         "cover_frame",
         "owner_id",
         "created_at",
-        # WHO MADE IT, as the kind of maker and the user. `owner_id` is whose shelf it IS and
-        # decides who may see it; these say who made it, which is the same value today and need not
-        # stay so. Nothing in Sift makes a shelf on its own, so the kind here is always 'user'.
         "created_by_kind",
         "created_by_via",
         "created_by_user_id",
-        # When somebody took the cover away, so Sift's own rule leaves the shelf without one until
-        # a picture is chosen again (`kernel.covers.cleared_mark`). Null while a cover is chosen.
         "cover_cleared_at",
-        # The file Sift's rule gave the shelf as its cover when nobody chose one, so a choice is
-        # told apart from the rule's pick (`kernel.covers`).
         "cover_by_default",
-        # When the shelf itself was last edited, kept by the database for Recently edited
-        # (`kernel.access.edited`).
         "edited_at",
     }
 
 
-# --- names that could never be typed as a filter token ---------------------------------------
-
-
 def test_a_collection_name_carrying_a_control_character_is_cleaned(client: TestClient) -> None:
-    """Collection names are not in the free-text index, but `collections:"name"` is how one is
-    named in a query, so the same rule applies for the same reason."""
     sign_in(client)
 
     made = client.post("/api/collections", json={"name": "summ\x00er"})
@@ -1081,13 +864,6 @@ def test_a_collection_name_with_a_double_quote_is_refused(client: TestClient) ->
 def test_the_wall_says_which_collections_have_been_shared(
     client: TestClient, library: Library
 ) -> None:
-    """The badge on a collection card, and the gate in front of it.
-
-    A collection has nothing above it to inherit from, so this is the plain read: was a grant
-    written on this row. What an admin is shown, a guest is not: their screen already is the
-    answer, and on a wall both users can see, a badge would describe decisions that are not
-    theirs to read.
-    """
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     shared = make_collection(client, "Handed over")
@@ -1095,8 +871,6 @@ def test_the_wall_says_which_collections_have_been_shared(
     quiet = make_collection(client, "Nothing said")
     grant_on_collection(client, shared, guest, "share")
     grant_on_collection(client, closed, guest, "restrict")
-    # Something in it that the guest can see, or their wall is empty and the second half of this
-    # test passes without checking anything.
     edit_items(client, shared, [library.first])
     share(client, library.first, guest)
 
@@ -1113,8 +887,6 @@ def test_the_wall_says_which_collections_have_been_shared(
 
 
 def test_one_collections_own_row_wears_the_same_mark(client: TestClient, library: Library) -> None:
-    """Opened, renamed or given another cover, it says what the list of them says; a guest is
-    told nothing of it."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     shared = make_collection(client, "Handed over")
@@ -1131,11 +903,6 @@ def test_one_collections_own_row_wears_the_same_mark(client: TestClient, library
     assert client.get(at).json()["shared"] is False
 
 
-# --- tags on a collection -----------------------------------------------------------------------
-#
-# A collection carries tags the way a file, a person and a site do, through a table of its own.
-
-
 def test_a_collection_can_carry_a_tag_and_lose_it(client: TestClient) -> None:
     sign_in(client, "admin")
     collection = make_collection(client, "Keepers")
@@ -1149,7 +916,6 @@ def test_a_collection_can_carry_a_tag_and_lose_it(client: TestClient) -> None:
 
 
 def test_the_same_tag_twice_on_one_collection_is_one_tag(client: TestClient) -> None:
-    """Idempotent, like every other assignment here: pressing twice is not two rows."""
     sign_in(client, "admin")
     collection = make_collection(client, "Keepers")
     tag = client.post("/api/tags", json={"name": "archive"}).json()["id"]
@@ -1160,21 +926,13 @@ def test_the_same_tag_twice_on_one_collection_is_one_tag(client: TestClient) -> 
     assert len(twice.json()) == 1
 
 
-# Who may read and who may write these is asserted by the authorization matrix, which puts every
-# mounted route to a real admin and a real guest, so it is not repeated here. What is here is the
-# behaviour that matrix cannot see.
-
-
 def test_reading_the_tags_of_a_collection_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """The same answer an unknown id and one that is not yours both get."""
     sign_in(client, "admin")
 
     assert client.get(f"/api/collections/{NEVER_EXISTED}/tags").status_code == 404
 
 
 def test_the_tags_on_a_collection_can_be_read_back(client: TestClient) -> None:
-    """The read, on its own. Every other test here goes through the write, which answers with the
-    whole set, so the reader was never actually asked."""
     sign_in(client, "admin")
     collection = make_collection(client, "Keepers")
     tag = client.post("/api/tags", json={"name": "archive"}).json()["id"]
@@ -1186,8 +944,6 @@ def test_the_tags_on_a_collection_can_be_read_back(client: TestClient) -> None:
 
 
 def test_a_moment_of_a_clip_can_be_the_cover(client: TestClient, library: Library) -> None:
-    """A cover is a file AND which moment of it. The still is queued rather than rendered on the
-    request, so what a request can answer is that the choice was written."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
     edit_items(client, collection_id, [library.first])
@@ -1204,8 +960,6 @@ def test_a_moment_of_a_clip_can_be_the_cover(client: TestClient, library: Librar
 def test_a_picture_from_outside_the_library_can_be_uploaded_and_read_back(
     client: TestClient,
 ) -> None:
-    """The case the membership rule above had no answer for: a picture of the SHELF, which is not
-    a pointer at an asset at all. In as a PNG, out as Sift's own JPEG."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -1226,7 +980,6 @@ def test_a_picture_from_outside_the_library_can_be_uploaded_and_read_back(
 
 
 def test_bytes_that_are_not_a_picture_are_refused(client: TestClient) -> None:
-    """The one route here where a stranger chooses the bytes; ffmpeg is what reads them."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -1239,7 +992,6 @@ def test_bytes_that_are_not_a_picture_are_refused(client: TestClient) -> None:
 
 
 def test_a_shelf_with_no_cover_serves_a_404(client: TestClient) -> None:
-    """The same 404 as a shelf that is not there, and as a cover the asker may not open."""
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")
 
@@ -1248,8 +1000,6 @@ def test_a_shelf_with_no_cover_serves_a_404(client: TestClient) -> None:
 
 
 def test_uploading_onto_a_shelf_that_is_not_there_is_a_404(client: TestClient) -> None:
-    """Checked BEFORE the bytes are read, so naming a shelf that does not exist cannot make Sift
-    run ffmpeg."""
     sign_in(client)
 
     sent = client.post(
@@ -1263,9 +1013,6 @@ def test_uploading_onto_a_shelf_that_is_not_there_is_a_404(client: TestClient) -
 def test_the_list_can_be_narrowed_to_the_collections_holding_one_file(
     client: TestClient, library: Library
 ) -> None:
-    """`?asset=` answers the file's own screen: which collections is this in. The same leaf the
-    walls filter by, reached by name, so a file in two of three collections lists exactly those
-    two, and a file in none lists none rather than everything."""
     sign_in(client)
     holding = make_collection(client, "holds it")
     also = make_collection(client, "holds it too")
@@ -1284,17 +1031,6 @@ def test_the_list_can_be_narrowed_to_the_collections_holding_one_file(
 def test_a_collections_rows_carry_this_accounts_heart_and_stars(
     client: TestClient, library: Library
 ) -> None:
-    """So the wall can hand its selection to the shared file verbs, like every other wall.
-
-    Without these, a collection's bar could offer only one act (take it out of this collection)
-    and the verbs somebody uses constantly would be missing on the one screen where they have
-    gathered the files they care about. The wall cannot draw them without knowing whether a file
-    is hearted, and a bar that asked per row would be a request per tile.
-
-    Read for the whole page in one statement, which is what the ids list beside the items is for.
-    A file nobody has said anything about comes back as `false` and `null` rather than as a gap:
-    "not hearted" is a real answer and the tile draws it.
-    """
     sign_in(client)
     collection_id = make_collection(client, "The good ones")
     edit_items(client, collection_id, [library.first, library.second])
@@ -1312,11 +1048,7 @@ def test_a_collections_rows_carry_this_accounts_heart_and_stars(
     assert rows[library.second]["rating"] is None
 
 
-# --- filtered by the cards picked on its tabs ------------------------------------------------
-
-
 def _tag(client: TestClient, name: str, *asset_ids: str) -> None:
-    """One tag, on these files. Seeded directly: what is under test is the filtering, not tagging."""
     tag_id = new_id()
     statements: list[tuple[str, tuple[object, ...]]] = [
         ("INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)", (tag_id, name))
@@ -1331,11 +1063,6 @@ def _tag(client: TestClient, name: str, *asset_ids: str) -> None:
 def test_a_pick_narrows_the_contents_and_the_count_with_them(
     client: TestClient, library: Library
 ) -> None:
-    """The Files tab of a collection reads the picks the way a person's Files tab does.
-
-    Two tags given twice is AND, the meaning a repeated field has everywhere in the query language,
-    and a name nobody holds filters to nothing rather than being ignored.
-    """
     sign_in(client)
     collection_id = make_collection(client, "Best of")
     newest = [library.third, library.second, library.first]
@@ -1365,7 +1092,6 @@ def test_a_pick_narrows_the_contents_and_the_count_with_them(
 def test_a_typed_exclusion_on_a_picked_field_is_read_as_the_language_reads_it(
     client: TestClient, library: Library
 ) -> None:
-    """The route hands each value to the one parser whole, so a minus still means NOT here."""
     sign_in(client)
     collection_id = make_collection(client, "Best of")
     assert edit_items(client, collection_id, library.all_ids).status_code == 200
@@ -1378,13 +1104,6 @@ def test_a_typed_exclusion_on_a_picked_field_is_read_as_the_language_reads_it(
 
 
 def test_a_collection_listing_names_an_uploaded_cover_so_it_is_kept(client: TestClient) -> None:
-    """The wall hands out what the address needs to name this upload, so the picture is KEPT.
-
-    The server makes the week-long promise only to an address carrying the user's token and the
-    upload id (`kernel/covers.py names_its_cover`); a wall row that carried no token would leave
-    every uploaded cover re-checked on every visit. Built from the wire exactly as `coverToken` in
-    `lib/entity/art.ts` builds it.
-    """
     sign_in(client)
     thing = make_collection(client, "Mixtape")
     sent = client.post(

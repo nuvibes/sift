@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A collection's files have no stored order: a wall of them is sorted like every wall of files."""
 
 from __future__ import annotations
 
@@ -37,7 +36,6 @@ def test_a_named_order_wins_and_words_or_a_ranking_choose_one_otherwise() -> Non
 async def test_a_library_with_a_stored_order_loses_it_and_keeps_every_file(
     temp_db: Database, world: World
 ) -> None:
-    """The cover rule's triggers read the column, so the step writes them again around the drop."""
     async with temp_db.write() as connection:
         await connection.execute("ALTER TABLE collection_items ADD COLUMN position INTEGER")
         await connection.execute("UPDATE collection_items SET position = 0")

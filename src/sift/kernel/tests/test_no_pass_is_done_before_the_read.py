@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every row after the read counts an unread file as still to do, by one rule, as the read advances."""
 
 from __future__ import annotations
 
@@ -29,10 +28,8 @@ pytestmark = pytest.mark.unit
 
 _EPOCH = 1_700_000_000
 
-#: A stand-in for a feature's own table: a file has it once its fingerprint is taken.
 _MADE = lacks_fingerprint()
 
-#: The rows after the read, each with what it makes.
 _ROWS: dict[Family, tuple[str, ...]] = {
     Family.GENERATE: ("thumbnails", "previews", "sprites"),
     Family.FINGERPRINT: ("fingerprints", "music"),
@@ -99,7 +96,6 @@ async def _arrives(database: Database, root: LibraryRoot, media_type: str) -> st
 
 
 async def _read_and_made(database: Database, asset_id: str, media_type: str) -> None:
-    """The read, and every product made for it in one go: the most done a row can be."""
     await database.execute(
         "UPDATE assets SET probed_at = ?, duration_ms = ?, acodec = ?, phash = 'p',"
         " videohash = 'v', oshash = 'o', video_phash = 'vp', fingerprint_version = 99 WHERE id = ?",
@@ -119,7 +115,6 @@ async def _read_and_made(database: Database, asset_id: str, media_type: str) -> 
 
 
 async def _bar(registry: ProductRegistry, content: ContentStore, key: str) -> tuple[int, int]:
-    """One product's bar as Activity draws it: `(done, total)`."""
     asked = await work_ahead._asked_of(registry, key)
     assert asked is not None
     owed = (await content.owed({key: asked}, nobody))[key]
@@ -140,7 +135,6 @@ async def test_no_row_after_the_read_is_further_on_than_the_read(
         for family, keys in _ROWS.items():
             bars = [await _bar(registry, content_store, key) for key in keys]
             assert all(done <= read for done, _total in bars), (step, family, bars)
-            # Not merely held down: every file is in every bar it is made for, read or not.
             assert [total for _done, total in bars] == [
                 await wanting(content_store, key) for key in keys
             ]
@@ -166,14 +160,11 @@ async def test_the_unread_are_narrowed_to_the_kinds_the_work_is_made_for(
         "watermarks": 3,
         "meaning": 3,
     }
-    # A product the library has no narrowing for is wanted by every file.
     assert await content_store.coming_count("anything") == 3
 
 
 @pytest.mark.parametrize("key", ["", *PRODUCT_TYPES])
 def test_a_file_taken_in_leaves_the_walk_as_the_library_counts_it(key: str) -> None:
-    """A walk's count falls by a file as the file becomes a row the library counts as coming, and
-    each row's work and whole are the same on both sides of that moment."""
     job_type = PRODUCT_TYPES.get(key, "probe")
     walking = {job_type: KindOfWork(done=4, outstanding=0, failed=0, waiting=6, total=10)}
     a_row = {job_type: KindOfWork(done=4, outstanding=0, failed=0, waiting=7, total=11)}

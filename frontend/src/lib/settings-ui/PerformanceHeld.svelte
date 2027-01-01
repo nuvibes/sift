@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A first folder's wait for the benchmark, on the wall that holds it: how far the run is, and
-	   Skip, which imports the folder now on the usual settings. */
 	import { onDestroy, onMount } from 'svelte';
 	import { fetchSelfTest, POLL_MS, type SelfTest } from '$lib/shell/selftest';
 	import PerformanceWait from './PerformanceWait.svelte';
@@ -11,9 +9,7 @@
 	async function look(): Promise<void> {
 		try {
 			read = await fetchSelfTest();
-		} catch {
-			// The next poll asks again.
-		}
+		} catch {}
 	}
 
 	onMount(() => {

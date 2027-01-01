@@ -1,12 +1,5 @@
-/*
- * PLAYING A GIF OURSELVES, SO THAT IT CAN BE STOPPED: an `<img>` cannot pause, and drawing one onto
- * a canvas draws its FIRST frame, not the one on screen. `ImageDecoder` needs a secure context;
- * elsewhere the caller falls back to the plain `<img>`.
- */
-
 import { fetchInSession } from '$lib/api/client';
 
-/** The size is set only when it changes: setting it reallocates the backing store. */
 function drawFrame(canvas: HTMLCanvasElement, image: VideoFrame): void {
 	if (canvas.width !== image.displayWidth) canvas.width = image.displayWidth;
 	if (canvas.height !== image.displayHeight) canvas.height = image.displayHeight;
@@ -19,9 +12,6 @@ export function canDriveAnimations(): boolean {
 	return typeof globalThis.ImageDecoder !== 'undefined';
 }
 
-/** Said where a GIF cannot be held still; `here`, because it is true only on this address. */
-
-/** GIF's own default. */
 const UNSTATED_MS = 100;
 
 export interface Animation {
@@ -30,11 +20,6 @@ export interface Animation {
 	close(): void;
 }
 
-/**
- * Null where this browser cannot decode one; failures go to `onfail`. `held` starts it stopped.
- * `signal` ends it from the first moment on, while its file is still being read: from then on it
- * draws nothing and says nothing, so the next GIF can have the same canvas.
- */
 export async function driveAnimation(
 	url: string,
 	canvas: HTMLCanvasElement,
@@ -88,7 +73,6 @@ export async function driveAnimation(
 		const count = track?.frameCount ?? 1;
 		try {
 			const { image } = await decoder.decode({ frameIndex: at % Math.max(1, count) });
-			// The cell may have moved on during the await; a VideoFrame holds pixels until closed.
 			if (closed) {
 				image.close();
 				return;
@@ -100,7 +84,6 @@ export async function driveAnimation(
 			if (stopped) return;
 			waiting = setTimeout(() => void step(), Math.max(20, holds));
 		} catch {
-			// A frame that will not decode ends the GIF; one refused by its own closing is no failure.
 			fail();
 		}
 	}
@@ -117,7 +100,6 @@ export async function driveAnimation(
 		decoder = new ImageDecoder({ data, type });
 		await decoder.tracks.ready;
 		if (closed) return control;
-		// Drawn even while held, or a cell opening paused shows nothing.
 		const { image } = await decoder.decode({ frameIndex: 0 });
 		if (closed) {
 			image.close();

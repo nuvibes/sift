@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person put on a file changes what a guest kept from that person may see: the guest's browser
-forgets every picture it holds in the write that names the file, and nobody else's does."""
 
 from __future__ import annotations
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database

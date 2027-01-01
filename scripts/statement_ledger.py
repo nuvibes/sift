@@ -34,7 +34,6 @@ from sift.testing import statement_ledger as ledger
 
 
 def _raises(path: str | None) -> dict[str, ledger.Raise]:
-    """The raises a `--raises` file names, each with its own reason."""
     if path is None:
         return {}
     named: dict[str, Any] = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -52,7 +51,6 @@ def _raises(path: str | None) -> dict[str, ledger.Raise]:
 def _left(
     base: dict[str, Any], block: dict[str, Any], refused: list[str], names: list[str]
 ) -> tuple[dict[str, Any], list[str]]:
-    """Each named statement as `base` has it, or out of the record when new, with its refusals."""
     block = dict(block)
     for name in names:
         lines = [line for line in refused if line.startswith(f"{name}: ")]
@@ -71,8 +69,6 @@ def _left(
 def _priced_by_rows(
     block: dict[str, Any], walks: dict[int, dict[str, ledger.Seen]], raised: dict[str, ledger.Raise]
 ) -> list[str]:
-    """A statement newly priced by the viewer's rows, proved so on the smaller library walked with
-    as many of them as the larger has (`ledger.viewer_priced`) before it is written."""
     named = {name: block[name] for name, one in raised.items() if one.per == "viewer"}
     if not named:
         return []
@@ -81,7 +77,6 @@ def _priced_by_rows(
 
 
 def _arguments() -> argparse.Namespace:
-    """The command line, refused in words where its flags cannot go together."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--record", action="store_true", help="write falls and removals")
     parser.add_argument("--raise", dest="raised", action="append", default=[], metavar="NAME")

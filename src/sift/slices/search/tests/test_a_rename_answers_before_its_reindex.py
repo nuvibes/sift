@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A rename answers before its files are reindexed: the request's work does not grow with them.
-
-A person, tag or collection on thousands of files held every other write for seconds while their
-search text was rewritten inside the request. Priced here in SQLite's own steps, which are the same
-on any machine: a rename of a person on three files costs what one on one file costs, and no
-statement of it touches the search index. The job that does is `test_reindex`'s.
-"""
 
 from __future__ import annotations
 
@@ -19,17 +12,13 @@ from sift.slices.search.tests.conftest import World, db_path, sign_in, write
 
 pytestmark = [pytest.mark.integration]
 
-#: Room for a read that seeks a few more rows; a rewrite of one file's index is far more.
 _SLACK_STEPS = 60
 
-#: Each file the rename's act names is one row of its press's totals: a seek and an upsert (46
-#: steps), the same at any library size.
 _TOTALS_STEPS_A_FILE = 50
 
 
 @pytest.fixture
 def hearing() -> Iterator[list[StatementRun]]:
-    """Opened before the app, so every connection it opens counts its steps."""
     heard: list[StatementRun] = []
     statement_budget().heard = heard
     try:
@@ -39,15 +28,12 @@ def hearing() -> Iterator[list[StatementRun]]:
 
 
 def _context(run: StatementRun) -> bool:
-    """A read of who is asking and what they set, kept by caches that lapse on a slow machine, so a
-    request runs it or not by the clock: not part of what a rename costs."""
     return run.name.startswith(("auth.", "settings.")) or "cache_stamp FROM users" in run.sql
 
 
 def _rename(
     client: TestClient, heard: list[StatementRun], person: str, name: str
 ) -> list[StatementRun]:
-    # Warmed just before, so both measured renames find the request's caches in the same state.
     assert client.put(f"/api/people/{person}", json={"name": f"{name} first"}).status_code == 200
     heard.clear()
     assert client.put(f"/api/people/{person}", json={"name": name}).status_code == 200
@@ -58,7 +44,7 @@ def test_a_rename_costs_the_same_on_three_files_as_on_one_and_never_writes_the_i
     hearing: list[StatementRun], client: TestClient, world: World
 ) -> None:
     sign_in(client)
-    _rename(client, hearing, world.person, "Warm up")  # the first request's own reads, once
+    _rename(client, hearing, world.person, "Warm up")
     on_one = _rename(client, hearing, world.person, "Bryn Calloway")
     write(
         db_path(client),

@@ -1,5 +1,3 @@
-/* Choosing when a task runs where the choice is refused, and the row while the list is missing. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';

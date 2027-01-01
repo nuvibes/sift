@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the writes of a delete cost, in the engine's own steps: the largest that a press waits for,
-one page of a large one, and never a move that somebody else left waiting."""
 
 from __future__ import annotations
 
@@ -12,7 +10,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, visibility_refill
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Connection, Database
@@ -34,8 +32,6 @@ from sift.testing.writes import count_of, some_files
 
 pytestmark = [pytest.mark.integration, pytest.mark.parametrize("kind", [PERSON, SITE])]
 
-#: Engine steps, in hundreds, for a guest it is shared with and hidden by: every write a press waits
-#: for with the most files (2,382 and 4,297 taken), and any one page of five (365 and 682).
 A_PRESS = {PERSON: 3000, SITE: 5400}
 A_PAGE = {PERSON: 460, SITE: 860}
 _ROW = {
@@ -45,8 +41,6 @@ _ROW = {
 
 
 class _Steps:
-    """The engine's steps, in hundreds, of each write opened while it watches."""
-
     def __init__(self, database: Database, monkeypatch: pytest.MonkeyPatch) -> None:
         self.writes: list[int] = []
         real = database.write
@@ -72,8 +66,6 @@ class _Steps:
 
 
 async def _filed(database: Database, access: Repository, kind: str, files: int) -> str:
-    """A person or a Site on this many files, shared with a guest and hidden by them, as costly to
-    let go as one is; its files on a second one too."""
     one, second = new_id(), new_id()
     under = {one: one, second: second}
     named = await some_files(database, files)
@@ -153,9 +145,7 @@ async def test_a_delete_never_settles_a_waiting_move_in_a_write_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
     when: str,
 ) -> None:
-    """Somebody on many other files is given a nationality, before the press or as its pages run."""
     _pages_by_hand(monkeypatch)
-    # Files by Users is what makes a change large enough to wait.
     admin = await create_user(temp_db, Role.ADMIN)
     for _each in range(3):
         await create_user(temp_db, Role.GUEST)
@@ -209,7 +199,6 @@ async def test_a_delete_never_settles_a_waiting_move_in_a_write_of_its_own(
 async def test_a_site_under_the_one_going_is_parted_from_it_before_the_last_write(
     temp_db: Database, access: Repository, kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its many files are taken from whoever saw them through the one going, a page at a time."""
     if kind == PERSON:
         pytest.skip("nobody is under a person")
     going = await _filed(temp_db, access, kind, deleting.PAGE_FIRST)

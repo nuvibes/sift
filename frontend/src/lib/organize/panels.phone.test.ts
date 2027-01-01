@@ -1,5 +1,3 @@
-/* The contact sheets, which a phone's width does not draw: the queues whose work is a whole
- * group laid side by side. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { needsWiderWindow } from './panels';

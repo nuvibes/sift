@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The field registry: what a person, a site, a tag or a file is made of, and how to draw one.
-
-Declared once so the record, the table and the reconcile screen agree; only fillable fields."""
 
 from __future__ import annotations
 
@@ -47,12 +44,8 @@ __all__ = [
     "value_said",
 ]
 
-# The declarations, kept together because the record is read as a whole: its order and labels
-# are decisions about the page, not about any one feature.
-
 
 def _person() -> None:
-    """Somebody in the library."""
     _person_named()
     _person_tagged()
     _person_described()
@@ -60,7 +53,6 @@ def _person() -> None:
 
 
 def _person_named() -> None:
-    # Behind the switch: it is the page's heading. Declared because editing it comes from here.
     register_field(
         key="name",
         subject=Subject.PERSON,
@@ -79,7 +71,6 @@ def _person_named() -> None:
         entry="another name",
         help="Other names this Person uses. Searching for an alias also finds this Person.",
     )
-    # `notes` in the database, "Details" on every screen.
     register_field(
         key="details",
         subject=Subject.PERSON,
@@ -98,8 +89,6 @@ def _person_named() -> None:
         entry="https://\u2026",
         help="Links to this Person online.",
     )
-    # Where they post, apart from where they are written about; attached on its own page, not
-    # typed here, though an import does fill it.
     register_field(
         key="accounts",
         subject=Subject.PERSON,
@@ -115,7 +104,6 @@ def _person_named() -> None:
 
 
 def _person_tagged() -> None:
-    # Behind the switch: the chips are already drawn above the record, beside the opinions.
     register_field(
         key="tags",
         subject=Subject.PERSON,
@@ -123,11 +111,8 @@ def _person_tagged() -> None:
         kind=Kind.TAGS,
         shown=Shown.MORE,
         editable=True,
-        # Faceted on the ID, as two tags can be spelled the same.
         faceted=True,
     )
-    # Whether they make the edits: set here, read as the mark beside the name. Never imported,
-    # as it is decided by which box answered, not by the answer.
     register_field(
         key="pmv_creator",
         subject=Subject.PERSON,
@@ -145,7 +130,6 @@ def _person_tagged() -> None:
 
 
 def _person_described() -> None:
-    # Facts beyond a name, cover and notes; the four on the record are the ones scanned for.
     register_field(
         key="birth_date",
         subject=Subject.PERSON,
@@ -170,15 +154,12 @@ def _person_described() -> None:
         editable=True,
         faceted=True,
     )
-    # Computed from the birthdate and never stored: a written age is wrong within a year.
     register_field(
         key="age",
         subject=Subject.PERSON,
         label="Age",
         kind=Kind.COUNT,
-        # On the record, as its input, the birthdate, is.
         help="Sift calculates this from the birthdate.",
-        # Faceted in five-year bands; the birthdate itself would be the wall again.
         faceted=True,
     )
     register_field(
@@ -235,7 +216,6 @@ def _person_looks() -> None:
         kind=Kind.LENGTH,
         shown=Shown.EVERY,
         editable=True,
-        # In ten-centimetre bands; see `HEIGHT_BAND`.
         faceted=True,
     )
     register_field(
@@ -254,7 +234,6 @@ def _person_looks() -> None:
         kind=Kind.YEAR,
         shown=Shown.EVERY,
         editable=True,
-        # The start is a facet; nearly every career end is blank.
         faceted=True,
     )
     register_field(
@@ -288,7 +267,6 @@ def _person_looks() -> None:
 
 
 def _site() -> None:
-    """A site; without asking, the record shows where it can be found."""
     register_field(
         key="name",
         subject=Subject.SITE,
@@ -324,7 +302,6 @@ def _site() -> None:
         editable=True,
         faceted=True,
     )
-    # No `kind` field: a free word no importer writes filters nothing (see `schema.py`).
     register_field(
         key="aliases",
         subject=Subject.SITE,
@@ -332,11 +309,9 @@ def _site() -> None:
         kind=Kind.NAMES,
         editable=True,
         entry="another name",
-        # Completed from existing sites, so a duplicate shows while it is typed.
         suggests="sites",
         help="Other names for this Site. Searching for an alias also finds this Site.",
     )
-    # A reference to another site, created when the typed name names none, so it can group.
     register_field(
         key="parent",
         subject=Subject.SITE,
@@ -344,9 +319,7 @@ def _site() -> None:
         kind=Kind.TEXT,
         shown=Shown.MORE,
         editable=True,
-        # Completed from the sites that exist; a near-miss spelling groups nothing.
         suggests="sites",
-        # Drawn as a way into that site; its id arrives as `parent_id`.
         links_to="site",
         help="The network or larger Site this one belongs to.",
         faceted=True,
@@ -354,8 +327,6 @@ def _site() -> None:
 
 
 def _tag() -> None:
-    """A tag; the fields below are what every stash-box carries and worth typing by hand."""
-    # Behind the switch, and the one name never imported: another spelling is an alias.
     register_field(
         key="name",
         subject=Subject.TAG,
@@ -375,7 +346,6 @@ def _tag() -> None:
         entry="another word",
         help="Other names for this Tag. Searching for an alias also finds this Tag.",
     )
-    # The tag this one is filed under, like a site's "Part of"; one parent, never imported.
     register_field(
         key="parent",
         subject=Subject.TAG,
@@ -392,7 +362,6 @@ def _tag() -> None:
         ),
         faceted=True,
     )
-    # ONE word: a stash-box carries a single category for a tag.
     register_field(
         key="category",
         subject=Subject.TAG,
@@ -414,7 +383,6 @@ def _tag() -> None:
 
 
 def _photo_set() -> None:
-    """A Photo Set: the pictures that arrived together."""
     register_field(
         key="name",
         subject=Subject.PHOTO_SET,
@@ -442,7 +410,6 @@ def _photo_set() -> None:
 
 
 def _song() -> None:
-    """A piece of music; its AcoustID recording is its identity, not a typed field."""
     register_field(
         key="name",
         subject=Subject.SONG,
@@ -460,7 +427,6 @@ def _song() -> None:
         shown=Shown.MORE,
         editable=True,
     )
-    # Its artists in order, written by the song's own route; never imported.
     register_field(
         key="artists",
         subject=Subject.SONG,
@@ -476,7 +442,6 @@ def _song() -> None:
 
 
 def _asset() -> None:
-    """A file: what it is, then what it measures, which is never editable."""
     _asset_written()
     _asset_named()
     _asset_measured()
@@ -499,7 +464,6 @@ def _asset_written() -> None:
         label="Downloaded from",
         kind=Kind.LINK,
         editable=True,
-        # Not imported: where Sift fetched this copy from, not a fact about the release.
         imported=False,
         help=(
             "The page Sift downloaded this from. This is empty if you didn't download it with Sift."
@@ -512,7 +476,6 @@ def _asset_written() -> None:
         kind=Kind.DATE,
         editable=True,
         help="The date this was released, not the date you imported it.",
-        # Faceted as the year.
         faceted=True,
     )
     register_field(
@@ -524,7 +487,6 @@ def _asset_written() -> None:
         editable=True,
         help="A description from whoever released this.",
     )
-    # Where a stash-box says this can be found, apart from where Sift fetched the copy.
     register_field(
         key="links",
         subject=Subject.ASSET,
@@ -542,10 +504,8 @@ def _asset_written() -> None:
         shown=Shown.EVERY,
         editable=True,
         help="The date this was filmed, which is usually before its release date.",
-        # Not faceted: blank on nearly every row, so it would filter nothing.
         faceted=False,
     )
-    # The release's reference on its Site, what a stash-box is searched by; TEXT, not WORD.
     register_field(
         key="site_code",
         subject=Subject.ASSET,
@@ -558,7 +518,6 @@ def _asset_written() -> None:
 
 
 def _asset_named() -> None:
-    # The track a file is set to, on the record proper; one line, as sites write it differently.
     register_field(
         key="music",
         subject=Subject.ASSET,
@@ -567,7 +526,6 @@ def _asset_named() -> None:
         editable=True,
         help="The Song in this file, as listed on its Site.",
     )
-    # The one field whose save touches the disk, through the rename route and its refusals.
     register_field(
         key="filename",
         subject=Subject.ASSET,
@@ -580,7 +538,6 @@ def _asset_named() -> None:
 
 
 def _asset_measured() -> None:
-    # The measured half from here, each with `group=Group.MEDIA`; a gate holds them to it.
     register_field(
         key="where",
         subject=Subject.ASSET,
@@ -647,7 +604,6 @@ def _asset_measured() -> None:
 
 
 def _asset_drawn_above() -> None:
-    # Three a stash-box knows that are drawn above the record (`Shown.ELSEWHERE`).
     register_field(
         key="people",
         subject=Subject.ASSET,
@@ -684,7 +640,6 @@ def _asset_drawn_above() -> None:
         imported=True,
         help="The username a stash-box lists for this file.",
     )
-    # Who made this, so the plan, which walks this registry, carries it to the writer.
     register_field(
         key="creator",
         subject=Subject.ASSET,
@@ -708,7 +663,6 @@ def _asset_bit_depth() -> None:
 
 
 def _account() -> None:
-    """One username on one site: only what is true of the identity, never of the human."""
     register_field(
         key="display_name",
         subject=Subject.USERNAME,
@@ -726,7 +680,6 @@ def _account() -> None:
         entry="https://\u2026",
         help="The link to this username's page on the Site.",
     )
-    # The number the site knows this username by, so files named only by it can be filed.
     register_field(
         key="number",
         subject=Subject.USERNAME,
@@ -742,14 +695,12 @@ def _account() -> None:
 
 
 def _sources() -> None:
-    """The stash-boxes agreed to know a subject, declared once for every linkable subject."""
     for subject in (Subject.PERSON, Subject.SITE, Subject.TAG):
         register_field(
             key="sources",
             subject=subject,
             label="Stash-boxes",
             kind=Kind.SOURCES,
-            # Behind the switch: provenance rather than a fact about the thing.
             shown=Shown.EVERY,
             help="Where these details came from, and when Sift last looked them up.",
         )

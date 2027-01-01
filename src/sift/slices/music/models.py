@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What this feature's routes answer with."""
 
 from __future__ import annotations
 
@@ -20,12 +19,8 @@ class SameMusicFile(Wire):
     width: int | None = None
     height: int | None = None
     duration_ms: int | None = None
-    #: The token that lets a browser keep this file's pictures for a week without asking. See
-    #: `SimilarItem.art` for why a strip of stills carries it.
     art: str | None = None
-    #: What the file is called, so the strip can name what it draws. A name, never a path.
     name: str | None = None
-    #: No copy of the file is anywhere Sift can read now.
     unreachable: bool = False
 
 

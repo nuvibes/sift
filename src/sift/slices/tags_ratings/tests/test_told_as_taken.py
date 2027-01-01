@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file somebody takes off a tag, or puts under one, is told as taken to the guest the tag is
-shared with or kept from; what a pass tags is told as a change like any other, but to the guest
-the tag is kept from, whose file it takes."""
 
 from __future__ import annotations
 
@@ -39,7 +36,6 @@ async def test_a_press_is_told_as_taken_and_what_a_pass_tags_only_where_it_takes
     bus: ChangeBus,
     effect: Effect,
 ) -> None:
-    """Off a shared tag, or under one kept from the guest: the write does not read which."""
     stranger = (await create_user(temp_db, Role.GUEST)).id
     admin = Actor.user(actors.admin.id)
     service = TagService(temp_db, access)

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a failed edit or compression says in the Failed list: one whole sentence, and whether the
-task runs again."""
 
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ SOURCES = [Path(jobs.__file__), Path(missed.__file__)]
 
 
 def _raised(source: str) -> list[str]:
-    """Every sentence `ProductionFailed` is raised with, its pieces joined."""
     found = []
     for call in re.findall(r"raise ProductionFailed\((.*?)\)(?: from \w+)?\n", source, re.S):
         pieces = re.findall(r'"((?:[^"\\]|\\.)*)"', call)
@@ -59,7 +56,6 @@ async def test_a_disk_that_fills_while_the_file_is_written_is_waited_out(
     full = await _tool_says(monkeypatch, "ffmpeg failed: No space left on device")
     assert isinstance(full, WaitingForSpace) and held_for(full) == ROOM_WAIT
     assert str(full) == "The disk is full. This task continues when you free up disk space."
-    # The tool's own words are never passed off as a sentence for a person.
     other = await _tool_says(monkeypatch, "ffmpeg failed: no such filter")
     assert stored(other) == "FFmpegError: ffmpeg failed: no such filter"
 

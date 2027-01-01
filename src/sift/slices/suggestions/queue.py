@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Folder-led attribution as workbench queues; the decisions live in the service."""
 
 from __future__ import annotations
 
@@ -30,29 +29,24 @@ from sift.slices.suggestions.service import (
 from sift.slices.suggestions.store import NameFiling
 from sift.slices.suggestions.worded import filed_said, filenames_said, folders_said
 
-#: The service writes it into every receipt.
 NAME = QUEUE
 
-#: A tab of the folders page, not a list under the questions.
 FILED = FILED_QUEUE
 
 FOLDERS_GROUP = "folders"
 
-#: The list between the questions and the record: its own address under Organize.
 SHOWING_OTHERS = "showing-others"
 
 PREVIEW = 24
 
 
 def _claim_anchor(claim_id: str) -> str:
-    """Where one folder's question sits on its queue's page, for a still on the board to lead to."""
     return f"/organize/{NAME}#claim-{claim_id}"
 
 
 class FolderQueue:
     name = NAME
     title = "Folders to review"
-    #: A name can be a person, a place or a theme; only a person knows which.
     band = Band.DECISION
     group = FOLDERS_GROUP
     group_title = "Folders"
@@ -63,15 +57,12 @@ class FolderQueue:
         self._service = service
 
     async def available(self) -> bool:
-        """Always: reading folder names needs nothing switched on."""
         return True
 
     async def survey(self, viewer: Viewer) -> Summary:
-        # The outline, not a page: a page resolves every row in full.
         outline = await self._service.outline(viewer, limit=PREVIEW)
         return Summary(
             name=NAME,
-            # Worded like the faces tabs' "Needs Your Input"; the slug stays for links and receipts.
             title=self.title,
             verb="folders to name",
             verb_one="folder to name",
@@ -89,7 +80,6 @@ class FolderQueue:
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Stills from the files the decision filed, scoped to this viewer now."""
         try:
             recorded: Any = json.loads(payload)
         except ValueError:
@@ -107,7 +97,6 @@ class FolderQueue:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Put a decision back; an unreadable record answers False, never an error."""
         recorded = json.loads(payload)
         if not isinstance(recorded, dict):
             return False
@@ -129,22 +118,18 @@ class FolderQueue:
 
 
 class FiledQueue:
-    """What a pass filed under somebody without asking: a record, never a card on the board."""
-
     name = FILED
     title = "Added without asking"
     band = Band.RECORD
     group = FOLDERS_GROUP
     group_title = None
     purpose = None
-    #: Undone per folder; the take-back press writes its own receipt that restores it.
     reversible = True
 
     def __init__(self, service: SuggestionService) -> None:
         self._service = service
 
     async def available(self) -> bool:
-        """Wherever the questions are."""
         return True
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -159,7 +144,6 @@ class FiledQueue:
                 " folder again."
             ),
             icon="folder_supervised",
-            # The rows, not their file counts (see `filed_total`).
             count=await self._service.filed_total(viewer),
         )
 
@@ -167,7 +151,6 @@ class FiledQueue:
         return filed_said(recorded)
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Stills from the files one silent write filed, scoped as `FolderQueue.pictures_of`."""
         found = _folder_record(payload)
         wanted = found.assets[:PREVIEW] if found else []
         if not wanted:
@@ -178,7 +161,6 @@ class FiledQueue:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Take back a folder the pass filed, or restore one taken back, by the record's kind."""
         found = _folder_record(payload)
         if found is None:
             return False
@@ -197,22 +179,18 @@ class FiledQueue:
 
 
 class ShowingOthersQueue:
-    """Files a pass filed for somebody that show only other people: a question per folder."""
-
     name = SHOWING_OTHERS
     title = "May be the wrong Person"
     band = Band.DECISION
     group = FOLDERS_GROUP
     group_title = None
     purpose = "Files that may be assigned to the wrong Person."
-    #: No receipt carries this name: an answer here is recorded, and undone, as the faces' own.
     reversible = False
 
     def __init__(self, service: SuggestionService) -> None:
         self._service = service
 
     async def available(self) -> bool:
-        """Wherever the questions are."""
         return True
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -236,13 +214,10 @@ class ShowingOthersQueue:
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Never asked: see `reversible`."""
         return False
 
 
 class FiledFromFilenamesQueue:
-    """What a file's own name said about where it came from: a report, grouped by username."""
-
     name = FILENAMES_QUEUE
     title = "Enriched from filenames"
     band = Band.LOG
@@ -255,12 +230,10 @@ class FiledFromFilenamesQueue:
         self._service = service
 
     async def available(self) -> bool:
-        """Always: reading a filename needs nothing switched on."""
         return True
 
     async def survey(self, viewer: Viewer) -> Summary:
         filed = await self._service.filed_from_filenames(viewer)
-        # Files waiting on a Site's number nobody has named yet.
         waiting = await self._service.numbers_waiting()
         return Summary(
             name=FILENAMES_QUEUE,
@@ -274,13 +247,11 @@ class FiledFromFilenamesQueue:
             ),
             icon=GLYPH,
             count=filed,
-            # Biggest first: a wrong reading costs most where the pass filed most.
             advice=FILED_ADVICE,
             aside=_filed_aside(waiting),
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Stills from the files one sweep filed, scoped to whoever is reading the record."""
         declined = _declined_record(payload)
         filed = [one.asset_id for one in declined[1]] if declined else _filed_record(payload)[1]
         wanted = filed[:PREVIEW]
@@ -292,7 +263,6 @@ class FiledFromFilenamesQueue:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Undo one sweep's filings, one Photo Set, or a username's No, by the record's kind."""
         photo_set_id = _set_record(payload)
         if photo_set_id:
             return await self._service.take_back_set(photo_set_id, by=viewer)
@@ -318,10 +288,8 @@ FILED_ADVICE = (
 
 
 def _filed_aside(waiting: int) -> Aside | None:
-    """The waiting IDs as their own line with a link, or None; singular or plural."""
     if not waiting:
         return None
-    # "ID" is the screen's word for a Site's number for a username.
     numbers = "ID is" if waiting == 1 else "IDs are"
     return Aside(
         said=(
@@ -333,14 +301,11 @@ def _filed_aside(waiting: int) -> Aside | None:
     )
 
 
-#: A page under a reader: the name was read, never renamed. Matches `enriched:filename`.
 GLYPH = "document_scanner"
 
 
 @dataclass(frozen=True, slots=True)
 class _FolderRecord:
-    """A record about one folder and one person, read back: a silent write or a take back."""
-
     kind: str
     folder_id: str
     person_id: str
@@ -350,7 +315,6 @@ class _FolderRecord:
 
 
 def _folder_record(payload: str) -> _FolderRecord | None:
-    """One of the two folder records from its payload, or None for any other or a partial one."""
     try:
         recorded: Any = json.loads(payload)
     except ValueError:
@@ -373,7 +337,6 @@ def _folder_record(payload: str) -> _FolderRecord | None:
 
 
 def _set_record(payload: str) -> str:
-    """The Photo Set one record made, by its kind, or empty."""
     try:
         recorded: Any = json.loads(payload)
     except ValueError:
@@ -384,7 +347,6 @@ def _set_record(payload: str) -> str:
 
 
 def _declined_record(payload: str) -> tuple[str, list[NameFiling], list[str]] | None:
-    """A username's No from its record: the username, its filings and refusals; None otherwise."""
     try:
         recorded: Any = json.loads(payload)
     except ValueError:
@@ -411,7 +373,6 @@ def _declined_record(payload: str) -> tuple[str, list[NameFiling], list[str]] | 
 
 
 def _filed_record(payload: str) -> tuple[str, list[str]]:
-    """One filing decision's username and files, or `("", [])` for an unreadable record."""
     try:
         recorded: Any = json.loads(payload)
     except ValueError:
@@ -433,7 +394,6 @@ def _pair(recorded: Any, key: str) -> tuple[str, str] | None:
 
 
 def _written(recorded: Any) -> Written:
-    """What a confirmation wrote, as tuples like what went in."""
     return Written(
         attributed=_pairs(recorded, "attributed"),
         filed=_pairs(recorded, "filed"),

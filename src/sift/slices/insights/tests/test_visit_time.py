@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A visit's length is its time in Sift: its pages' time in front and its views over a page, never
-how long the window stayed open."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ async def _visit(
     device: str = PHONE,
     kind: str = "phone",
 ) -> str:
-    """A visit from `began` to `ended` (seconds), each page as `(opened, front_ms)`."""
     sitting = world._id("s")
     await world.run(
         "INSERT INTO app_sessions (id, user_id, device_id, client_kind, started_at_ms, last_at_ms)"
@@ -78,7 +75,6 @@ async def test_a_page_hidden_most_of_the_visit_counts_only_its_time_in_front(
 async def test_a_film_over_the_page_counts_and_so_does_one_begun_within_the_gap(
     world: World,
 ) -> None:
-    # The page stops reporting where the film covers it, at 9:05.
     visit = await _visit(world, at(9), at(9, 5), [(at(9), 5 * _MIN)])
     await _view(world, at(9, 5), 20 * _MIN, length_ms=20 * _MIN)
     await _view(world, at(9, 30), 10 * _MIN)
@@ -105,7 +101,6 @@ async def test_a_view_on_another_device_by_another_user_or_on_no_device_is_not_c
     await _view(world, at(9, 10), 10 * _MIN, device="device-computer")
     await _view(world, at(9, 20), 10 * _MIN, device=None)
     other = await world.add_user("u-other")
-    # Two Users signed in on one browser share its device: theirs is the visit begun last.
     await world.run(
         "INSERT INTO app_sessions (id, user_id, device_id, client_kind, started_at_ms, last_at_ms)"
         " VALUES ('s-other', ?, ?, 'phone', ?, ?)",
@@ -138,7 +133,6 @@ async def test_a_visit_past_midnight_files_each_page_on_its_day_and_cuts_a_film_
 
 
 async def test_the_time_on_each_kind_of_device_is_the_sum_of_its_visits(world: World) -> None:
-    # The view at 13:30 is within the gap of both: it is the one begun last's.
     early = await _visit(world, at(8), at(13), [(at(8), 10 * _MIN), (at(9), 5 * _MIN)])
     late = await _visit(world, at(13, 10), at(14), [(at(13, 10), 7 * _MIN)])
     await _view(world, at(13, 30), 10 * _MIN)

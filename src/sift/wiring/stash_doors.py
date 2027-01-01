@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The doors a Stash run writes through, filled in from the features that own them.
-
-`stash_migration.ports.StashDoors`, built here because this is the one place the migration and the
-features it writes into may be named together. Every service is read off the application
-when it is used rather than captured, for the reason `_photo_set_maker` gives: they are provided
-while the application is being assembled.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +25,6 @@ from sift.slices.search.service import ASSET_WALL, TooMany
 from sift.slices.stash_migration import StashRefused
 from sift.slices.stash_migration.ports import Linked, LinkOn, OpinionOn, Seed
 
-#: Which statement reads a user's heart and stars on each kind, written out rather than built.
 _OPINION = {
     "person": "SELECT favorite, rating FROM person_user_state WHERE person_id = ? AND user_id = ?",
     "site": "SELECT favorite, rating FROM site_user_state WHERE site_id = ? AND user_id = ?",
@@ -41,17 +33,12 @@ _OPINION = {
 
 _SUBJECT: dict[str, Subject] = {"person": Subject.PERSON, "site": Subject.SITE, "tag": Subject.TAG}
 
-#: Whether a Photo Set a run made is still there. Asked before adding, because a set somebody
-#: deleted is not made again by a picture that arrives for it.
 _PHOTO_SET_EXISTS = "SELECT 1 FROM photo_sets WHERE id = ?"
 
-#: The same question of a Collection a run made, for the same reason.
 _COLLECTION_EXISTS = "SELECT 1 FROM collections WHERE id = ?"
 
 
 class StashDoorsFromApp:
-    """`StashDoors`, each door the owning feature's own writer."""
-
     def __init__(self, app: FastAPI) -> None:
         self._app = app
 
@@ -75,7 +62,6 @@ class StashDoorsFromApp:
             return False
         duration = asset.duration_ms
         if duration is not None:
-            # A moment near the end runs to the end rather than past it.
             end_ms = min(end_ms, duration)
         service = wiring.part_of_app(self._app, loops.SERVICE)
         try:
@@ -230,8 +216,6 @@ class StashDoorsFromApp:
         )
 
     async def picture(self, kind: OpinionOn, entity_id: str, blob: bytes, *, actor: Actor) -> bool:
-        # `fill`, never `keep`: a picture somebody chose here is never replaced by Stash's. No box
-        # is named, since no stash-box gave it.
         covers = wiring.part_of_app(self._app, wiring.SUBJECT_COVERS)
         return await covers.fill(_SUBJECT[kind], entity_id, blob, actor=actor, box=None)
 
@@ -247,12 +231,10 @@ class StashDoorsFromApp:
 async def _box_at(
     service: stash_boxes.StashBoxService, endpoint: str
 ) -> stash_boxes.BoxView | None:
-    """The configured box at this address, read as Stash spells it (any case, a trailing slash)."""
     wanted = endpoint.strip().rstrip("/").casefold()
     found = await service.boxes()
     return next((one for one in found if one.endpoint.rstrip("/").casefold() == wanted), None)
 
 
 def stash_doors(app: FastAPI) -> StashDoorsFromApp:
-    """The doors, read off the application as they are used."""
     return StashDoorsFromApp(app)

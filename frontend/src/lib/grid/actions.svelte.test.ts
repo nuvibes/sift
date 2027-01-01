@@ -1,10 +1,3 @@
-/* The actions a bar and a menu share: what they run over, and what they leave alone.
- *
- * The API is stubbed. What is under test is the decision about WHICH files an answer applies to,
- * which is the part these own: a rating that reaches the first of a selection and stops is the
- * failure this file exists to catch, and it looks exactly like a working press.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 
@@ -45,13 +38,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({
 	}
 }));
 
-/* The four stores that own the writes these verbs make.
- *
- * Stubbed at the STORE rather than at `api`, because the question this file asks about them is the
- * store's boundary: was the whole selection handed over in one call, or was the store called once
- * per file? How a store then turns one call into one request (and splits a selection of four
- * thousand into chunks of five hundred) is `bulk.test.ts`'s question and is answered there.
- */
 const done = {
 	changed: 0,
 	skipped: 0,
@@ -77,8 +63,6 @@ const store = {
 	songs: vi.mocked(songs)
 };
 
-/** What the toast said, as the caller handed it over: the opening words and the thing they
-    name, as its piece. */
 function lastToast(): { message: string; href?: string | null; label?: string } {
 	const words = said.mock.calls.at(-1)?.[0] ?? '';
 	if (typeof words === 'string') return { message: words, href: undefined, label: undefined };
@@ -99,7 +83,6 @@ function file(id: string, overrides: Partial<Actionable> = {}): Actionable {
 	};
 }
 
-/** Three files and an `AssetActions` over them, plus what the screen recorded. */
 function around(items: Actionable[]) {
 	const held = new Map(items.map((one) => [one.id, { ...one }]));
 	const written: { id: string; rating?: number | null }[] = [];
@@ -124,14 +107,6 @@ beforeEach(() => {
 	store.photoSets.add.mockResolvedValue({ ...done, changed: 1 });
 });
 
-/*
- * ONE CALL FOR THE WHOLE SELECTION, per destination, never one per file.
- *
- * The failure this guards is invisible on a small selection and ruinous on a real one: a loop
- * awaiting a request per file turns "add these four hundred to a collection" into four hundred
- * round trips, each one announcing that the library changed. It is also the shape a well-meaning
- * edit reaches for, because a per-file call is the easier thing to write.
- */
 describe('every verb that puts files on something', () => {
 	it('hands the whole selection over in one call, per thing picked', async () => {
 		const { actions } = around([file('a'), file('b'), file('c')]);
@@ -178,8 +153,6 @@ describe('every verb that puts files on something', () => {
 			]
 		);
 
-		// Two calls because the endpoint takes ONE collection and the items going into it. What
-		// matters is that neither of them is per file.
 		expect(store.collections.add.mock.calls).toEqual([
 			['c1', ['a', 'b']],
 			['c2', ['a', 'b']]
@@ -187,12 +160,6 @@ describe('every verb that puts files on something', () => {
 	});
 });
 
-/*
- * The sentence afterwards names what it touched, and the name is somewhere to go.
- *
- * "3 files went on 1 tag" would be one wording doing five jobs: it counts the things instead of
- * naming them, and the one part worth a click is not there to click.
- */
 describe('what a verb says when it lands', () => {
 	it('names a photo set, and links to it', async () => {
 		const { actions } = around([file('a')]);
@@ -269,7 +236,6 @@ describe('what a verb says when it lands', () => {
 	});
 
 	it('names and links each destination when several were picked', async () => {
-		// Each Photo Set took all three: a file on both is still one file.
 		store.photoSets.add.mockResolvedValue({ ...done, changed: 3 });
 		const { actions } = around([file('a'), file('b'), file('c')]);
 
@@ -313,7 +279,6 @@ describe('what a verb says when it lands', () => {
 		expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'a', 'a.mp4'));
 		await actions.tag(['b'], beach);
 		expect(lastToast().message).toBe('The file was tagged');
-		// An answer from before the server named it.
 		store.tags.assign.mockResolvedValue({ ...done, changed: 1, skipped: 1 });
 		await actions.tag(['a', 'b'], beach);
 		expect(wordsOf(said.mock.calls[2][0])).toBe('One file was tagged Beach');
@@ -354,7 +319,6 @@ describe('what a verb says when it lands', () => {
 			const { actions } = around(['a', 'b', 'c'].map((id) => file(id)));
 			const beach = [{ id: 'x1', name: 'Beach' }];
 
-			// Of three files picked, the server changed one, then two, then none, then could reach none.
 			answers({ ...done, changed: 1, only: { id: 'b', name: 'b.mp4' } });
 			await actions[verb](['a', 'b', 'c'], beach);
 			expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'b', 'b.mp4'));
@@ -377,21 +341,10 @@ describe('what a verb says when it lands', () => {
 
 		await actions.tag(['a', 'b', 'c'], [{ id: 't1', name: 'Beach' }]);
 
-		// The success line and the one about what was left out have to agree, or the app is
-		// contradicting itself in two lines and somebody is left counting.
 		expect(wordsOf(said.mock.calls[0][0])).toBe('2 files were tagged Beach');
 	});
 });
 
-/*
- * A WRITE FROM THE MENU'S PICKER: it answers with what the server said, and it can be told to leave
- * the selection alone.
- *
- * The flyout stays up after a right press, and the next pick is over the SAME files. Clearing the
- * selection when the write finishes is right for the bar's sheets, which are done, and wrong here:
- * the flyout would be left standing over a selection that was gone. And a write that answered
- * nothing would leave the picker's tick moved after a refusal.
- */
 describe('a write made from the picker', () => {
 	const writes = [
 		[
@@ -461,16 +414,6 @@ describe('a write made from the picker', () => {
 	});
 });
 
-/*
- * THE FOUR OPINIONS, EACH IN ONE REQUEST.
- *
- * The heart, the stars, the pin and the vault go as one request for the selection, not one PER FILE
- * awaited one after another: a selection of a hundred and thirty-four would be a hundred and
- * thirty-four round trips, and a failure part-way would leave it half written with nothing on
- * screen saying which half. They answer `BulkWriteDone`, like every other write over a selection,
- * and what is asserted here is the address, the body and what a partial answer does to the rows,
- * never a count of requests for its own sake.
- */
 describe('a rating set from the bar', () => {
 	it('reaches every file picked in ONE request, and only those', async () => {
 		mocked.post.mockResolvedValue({ ...done, changed: 2 });
@@ -481,8 +424,6 @@ describe('a rating set from the bar', () => {
 		expect(mocked.post.mock.calls).toEqual([
 			['/assets/rating', { body: { asset_ids: ['a', 'b'], rating: 4 } }]
 		]);
-		// The third file was never named. A bulk action that reaches something outside the selection
-		// is worse than one that misses part of it: nothing on screen said it was included.
 		expect(mocked.put).not.toHaveBeenCalled();
 	});
 
@@ -506,7 +447,6 @@ describe('a rating set from the bar', () => {
 		expect(lastToast().message).toBe('Already rated 3 stars');
 		await actions.rate(['a', 'b'], null);
 		expect(lastToast().message).toBe('No rating to clear');
-		// A single file's own tile shows it.
 		await actions.rate(['a'], 6);
 		expect(said).toHaveBeenCalledTimes(2);
 	});
@@ -551,9 +491,6 @@ describe('a rating set from the bar', () => {
 	});
 
 	it('puts every row back when the server could not do all of it', async () => {
-		/* A partial answer says HOW MANY were left out and never WHICH, by design, so the rows
-		 * this can be sure of are the ones it started with, and the wall re-reads. A half-rated
-		 * selection with nothing on screen saying so is the failure this file exists to catch. */
 		mocked.post.mockResolvedValue({ ...done, changed: 1, skipped: 1, reason: 'nope' });
 		const { actions, held } = around([file('a', { rating: 1 }), file('b', { rating: 1 })]);
 
@@ -567,9 +504,6 @@ describe('a rating set from the bar', () => {
 
 describe('the heart from the bar', () => {
 	it('hearts the whole selection in ONE request, to one target state', async () => {
-		/* One state for the set: if any of them is not yet a favorite, the press makes them all
-		 * favorites. Toggling each into whatever it was not does nothing useful on the common
-		 * press. */
 		mocked.post.mockResolvedValue({ ...done, changed: 2 });
 		const { actions, held } = around([file('a', { favorite: true }), file('b')]);
 
@@ -606,8 +540,6 @@ describe('the pin from the bar', () => {
 	});
 
 	it('puts every row back when the server could not do all of it', async () => {
-		// All or nothing on the screen, exactly as the entity walls are: a wall showing three of
-		// five pinned after one press is a wall nobody can reason about.
 		mocked.post.mockResolvedValue({ ...done, changed: 1, skipped: 1, reason: 'nope' });
 		const { actions, held } = around([file('a', { pinned: true }), file('b')]);
 
@@ -759,7 +691,6 @@ describe('removing files', () => {
 				{ value: 300, max: 600 },
 				'Deleting 300 of 600 files'
 			);
-			// What it asks after is only what has not gone yet.
 			expect(mocked.post.mock.calls[1][1]).toEqual({
 				body: { job_id: 'job1', asset_ids: ids }
 			});

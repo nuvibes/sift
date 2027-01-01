@@ -1,9 +1,6 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { counted } from '$lib/entity/entity-counts';
-	/* Two people, two Sites or two songs that turn out to be one: the candidates as cards, what would
-	 * happen in short lines under them and one button, in one sheet. It cannot be undone, so the
-	 * numbers come first; the name that goes stays as another name of the survivor. */
 	import { untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import {
@@ -40,38 +37,28 @@
 	import { GREYED } from '$lib/tips/greyed';
 	import MovingFiles from './MovingFiles.svelte';
 
-	/** Every word that differs between the kinds, fixed here rather than by the caller. */
 	const WORDS: Record<MergeableKind, { one: string; many: string; find: string }> = {
 		person: { one: 'Person', many: 'People', find: 'Search People' },
 		site: { one: 'Site', many: 'Sites', find: 'Search Sites' },
 		song: { one: 'Song', many: 'Songs', find: 'Search Songs' }
 	};
 
-	/** The keeper when it is somebody else, in each kind's own word. */
 	const ANOTHER: Record<MergeableKind, { into: string; pick: string }> = {
 		person: { into: 'another Person', pick: 'Choose another Person' },
 		site: { into: 'another Site', pick: 'Choose another Site' },
 		song: { into: 'another Song', pick: 'Choose another Song' }
 	};
 
-	/** A song as a row of this sheet: its name, its picture where one was chosen, its files. */
 	function songRow(one: Song): MergeSubject {
 		return { ...pickRow('song', one), files: one.item_count };
 	}
 
 	interface Props {
-		/** Who was picked, by id, all read from the server so none silently falls out. */
 		ids?: string[];
-		/** The people already held whole (one, from their page): one asks who they really are,
-		 * several which to keep. */
 		people?: MergeSubject[];
-		/** Which kind this is about: the address, the field name and every word. */
 		kind?: MergeableKind;
-		/** Draw the button. False where something else opens this: a wall's own menu. */
 		withButton?: boolean;
-		/** Open it from outside, for the surfaces that have no button of their own. */
 		open?: boolean;
-		/** Called once the merge has landed, so the page can leave or the wall can reload. */
 		onmerged: (into: string) => void;
 	}
 
@@ -86,17 +73,12 @@
 
 	const words = $derived(WORDS[kind]);
 
-	/** Every id picked, in the order it was picked, which is the order the others fold in. */
 	const picked = $derived(ids ?? people.map((one) => one.id));
-	/** The picks as the server has them, with whole counts; empty until read. */
 	let subjects = $state<MergeSubject[]>([]);
 	let reading = $state(false);
-	/** Whether somebody has pressed a keeper, so the read landing late does not move it back. */
 	let keeperPressed = $state(false);
 
-	/** Whether this is one thing asking who it really is, or several asking which to keep. */
 	const several = $derived(picked.length > 1);
-	/** The one, when there is one. Used for the wording and to keep it out of its own chooser. */
 	const only = $derived(
 		subjects[0] ?? people.find((one) => one.id === picked[0]) ?? { id: picked[0] ?? '', name: '' }
 	);
@@ -104,39 +86,29 @@
 	let busy = $state(false);
 	let failed = $state<string | null>(null);
 	let typed = $state('');
-	/** What the server answered for what was typed. Empty until the first answer lands. */
 	let found = $state<MergeSubject[]>([]);
-	/** Whether the server has answered once, so an empty list can be told from a list not yet read. */
 	let looked = $state(false);
-	/** Whose id is being kept. Set by a press, defaulted for a selection. */
 	let keeping = $state('');
-	/** The kept row on the one-subject path, held so a new search cannot drop it. */
 	let chosen = $state<MergeSubject | null>(null);
-	/** Whether the chooser is open again over a choice already made. See the fold, below. */
 	let changing = $state(false);
 	let weighed = $state<Weighed | null>(null);
 
-	/** The selection biggest first: keeping the most files moves least, a default the card says. */
 	const biggestFirst = $derived(
 		[...subjects].sort((one, other) => (other.files ?? 0) - (one.files ?? 0))
 	);
 
-	/** The row being kept, as a row rather than an id: the button and every line name it. */
 	const into = $derived(
 		several ? (biggestFirst.find((one) => one.id === keeping) ?? null) : chosen
 	);
 
-	/* Who goes, for the summary's counts. */
 	const going = $derived(
 		several ? subjects.filter((one) => one.id !== keeping) : subjects.slice(0, 1)
 	);
 
-	/** What the going ones are called in a line: one named, more counted. */
 	const others = $derived(
 		going.length === 1 ? (going[0]?.name ?? '') : `the other ${going.length}`
 	);
 
-	/** Candidates to merge into from the whole library, with their pictures. */
 	async function candidates(prefix: string): Promise<MergeSubject[]> {
 		const page =
 			kind === 'site'
@@ -147,20 +119,14 @@
 		return page.filter((one) => one.id !== only.id);
 	}
 
-	/* A refusal goes on the sheet while it is open, else to a toast. */
 	function refuse(error: unknown): void {
 		const message = problemFrom(error);
 		failed = message;
 		if (!opened && !withButton) toasts.show(message, { tone: 'error' });
 	}
 
-	/* `opened` is bound straight to the dialog. */
 	$effect(() => {
 		if (!opened) return;
-		/*
-		 * The last opening forgotten here, untracked: `people` is rebuilt on every redraw behind
-		 * it.
-		 */
 		untrack(() => {
 			failed = null;
 			typed = '';
@@ -178,8 +144,6 @@
 		});
 	});
 
-	/* Every pick read by id; the keeper settles on the most files unless one was pressed. A pick
-	   that cannot be read refuses the sheet. */
 	let readingFor = 0;
 	async function readPicks(wanted: string[]): Promise<void> {
 		const mine = ++readingFor;
@@ -216,10 +180,6 @@
 		}
 	}
 
-	/*
-	 * The library's candidates, asked on opening and a beat after typing; a stale answer is
-	 * dropped.
-	 */
 	$effect(() => {
 		if (!opened || several) return;
 		const asked = typed.trim();
@@ -241,10 +201,7 @@
 		return () => clearTimeout(timer);
 	});
 
-	/* What would move, counted as soon as there is a keeper and again on every change; it writes
-	   nothing, and a generation counter drops a stale answer. */
 	let asking = 0;
-	/* The question already asked, so a repaint behind the sheet does not POST again. */
 	let askedFor = '';
 	$effect(() => {
 		const survivor = into?.id ?? '';
@@ -275,22 +232,16 @@
 			});
 	});
 
-	/** One line of what would happen; `beyond` counts what the server did not name. */
 	interface Line {
 		id: string;
 		text: string;
 		names?: string[];
 		beyond?: number;
-		/** How many files the line counts, where each can be listed. */
 		files?: number;
 	}
 
-	/** Which folded lines have been opened in place. Forgotten on every opening. */
-	/* A line's names, and the lines themselves, a first few at a time, so the promises and the
-	   button stay in view; forgotten with the pick. */
 	let nameSteps = $state.raw(new FirstFewEach());
 
-	/** Every face that moves, a question as much as a name, with whose they were. */
 	function facesLines(w: Weighed): Line[] {
 		const lines: Line[] = [];
 		const faces = w.faces_from ?? [];
@@ -311,7 +262,6 @@
 		return lines;
 	}
 
-	/** Every blank the merge fills, by name, or the count of them where none is named. */
 	function filledLines(w: Weighed, survivor: string, others: string): Line[] {
 		const lines: Line[] = [];
 		const filled = w.filled ?? [];
@@ -322,7 +272,6 @@
 					? `${one.label}, missing on ${survivor}, comes from ${one.whose}: ${one.value}`
 					: `${one.label}, missing on ${survivor}, comes from ${one.whose}`
 			});
-		// A count with nothing named beside it is still said, as the count.
 		if (filled.length === 0 && w.facts > 0)
 			lines.push({
 				id: 'facts',
@@ -331,13 +280,11 @@
 		return lines;
 	}
 
-	/** What would happen, in short named lines, files first, noughts left out. */
 	const moving = $derived.by((): Line[] => {
 		const survivor = into?.name ?? '';
 		if (weighed === null || !survivor) return [];
 		const w = weighed;
 		const lines: Line[] = [];
-		/* One gets a singular sentence, more are counted with names after a colon. */
 		const listed = (
 			id: string,
 			count: number,
@@ -362,7 +309,6 @@
 			lines.push({
 				id: 'files',
 				text: `${counted(w.files)} ${w.files === 1 ? 'file moves' : 'files move'} to ${survivor}`,
-				/* A Site's own listing holds the files of the Sites under it, which don't move. */
 				files: kind === 'site' && w.children > 0 ? undefined : w.files
 			});
 		const onSite = (one: { name: string; where?: string | null }) =>
@@ -392,7 +338,6 @@
 			'1 link moves too',
 			'links move too'
 		);
-		// A Site published under one that goes changes which Site it is under.
 		listed(
 			'children',
 			w.children,
@@ -408,13 +353,10 @@
 	const lineSteps = new FirstFew(() => moving.length);
 	const shownLines = $derived(lineSteps.of(moving));
 
-	/** The lines with no number, always drawn: they make the press safe. */
 	const promises = $derived.by(() => {
 		const survivor = into?.name ?? '';
 		if (weighed === null || !survivor) return [];
-		/* Capitalised where the count leads a line. */
 		const leader = going.length === 1 ? others : `The other ${going.length}`;
-		/* A song: only the files move and the others go. */
 		if (kind === 'song') {
 			return [
 				`${leader} ${going.length === 1 ? 'is' : 'are'} deleted`,
@@ -426,7 +368,6 @@
 		return [
 			...(hides === null ? [] : [hides]),
 			"Existing details don't change",
-			/* A name out of Hidden is not found while Hidden is locked, so nothing is promised. */
 			`${leader} ${going.length === 1 ? 'is' : 'are'} deleted` +
 				(!weighed.name_held
 					? `, and the ${going.length === 1 ? 'name stays' : 'names stay'} searchable`
@@ -436,21 +377,18 @@
 		];
 	});
 
-	/** What the sheet is called. It names the act and, once there is a keeper, which way it goes. */
 	const title = $derived(
 		several
 			? `Merge ${counted(picked.length)} ${words.many}`
 			: `Merge ${only.name} into ${ANOTHER[kind].into}`
 	);
 
-	/** The one line under the title: the question this sheet is asking, and nothing else. */
 	const subject = $derived(
 		several
 			? `Merge these ${words.many} if they're the same ${words.one}. Choose which one to keep, and everything from the others moves to it.`
 			: `Merge ${only.name} with another ${words.one} if they're the same. Everything from ${only.name} moves to the one you choose, and ${only.name} is deleted.`
 	);
 
-	/** How many files a candidate holds, for the line under its name. Absent is said as nothing. */
 	function held(one: MergeSubject): string | undefined {
 		if (one.files === undefined) return undefined;
 		return one.files === 1 ? '1 file' : `${counted(one.files)} files`;
@@ -475,8 +413,6 @@
 				survivor.id
 			);
 			opened = false;
-			/* A large merge goes on behind the press: said once, where its progress is, and as the
-			   queue stands now, not at its last word. */
 			if (merged.job_id) await imports.look();
 			const begun = begunWords(merged, imports.queue?.checking_database);
 			if (begun !== null) toasts.show(begun);
@@ -493,17 +429,12 @@
 	}
 </script>
 
-<!-- The button and its failure stacked, not a fourth red button in the row. -->
 {#if withButton}
 	<div class="merge">
 		<Button icon="merge" onclick={start}>Merge into&hellip;</Button>
 		<Problem message={opened ? null : failed} />
 	</div>
 {/if}
-
-<!-- One sheet, insistent; the acting button is this file's, since `Act` would close it while a
-merge runs. -->
-<!-- A candidate's picture; a Site with none wears the Sites glyph, never a person's letter. -->
 
 {#snippet face(one: MergeSubject)}
 	{#if one.picture || kind !== 'site'}
@@ -527,8 +458,6 @@ merge runs. -->
 			{#if several && subjects.length === 0}
 				<p class="quiet">{reading ? `Reading the ${words.many}` : ''}</p>
 			{:else if several}
-				<!-- A radio group of candidate cards; the default, most files, says why. -->
-
 				<ChoiceGroup
 					bind:value={keeping}
 					onchange={() => (keeperPressed = true)}
@@ -547,9 +476,6 @@ merge runs. -->
 					{/each}
 				</ChoiceGroup>
 			{:else if chosen !== null && !changing}
-				<!-- Once picked, the list folds to that row, so the summary stays in view. -->
-				<!-- Named once: a snippet's `chosen` is not narrowed by its branch. -->
-
 				{@const kept = chosen}
 				<ChoiceGroup value={kept.id} label="Which one to keep" layout="column">
 					<ChoiceCard value={kept.id} name={kept.name} note={held(kept)} dense>
@@ -557,13 +483,11 @@ merge runs. -->
 					</ChoiceCard>
 				</ChoiceGroup>
 				<div class="again">
-					<!-- "Somebody" is a person's word; a Site is not somebody, as the title above knows. -->
 					<Button tone="quiet" onclick={() => (changing = true)}>
 						{ANOTHER[kind].pick}
 					</Button>
 				</div>
 			{:else}
-				<!-- The whole library, filtered by the server. -->
 				<NarrowBox bind:value={typed} label={words.find} placeholder={words.find} />
 				{#if found.length === 0}
 					<p class="quiet">
@@ -593,7 +517,6 @@ merge runs. -->
 			{/if}
 		</div>
 
-		<!-- What it comes to, under the choice rather than behind a press. -->
 		<div class="comes-to">
 			{#if into === null}
 				<p class="quiet">
@@ -658,7 +581,6 @@ merge runs. -->
 		gap: var(--space-1);
 	}
 
-	/* The two halves of the sheet: the decision, then what it comes to. */
 	.decide,
 	.comes-to {
 		display: flex;
@@ -670,7 +592,6 @@ merge runs. -->
 		margin-block-start: var(--space-4);
 	}
 
-	/* One outcome per line, no markers. */
 	.lines {
 		display: flex;
 		flex-direction: column;
@@ -680,13 +601,11 @@ merge runs. -->
 		list-style: none;
 	}
 
-	/* The way back out of a choice already made, on the RIGHT of the row like every other action. */
 	.again {
 		display: flex;
 		justify-content: flex-end;
 	}
 
-	/* The picker's circle, sized here, or an avatar fills the card. */
 	.face {
 		display: block;
 		flex: none;
@@ -696,7 +615,6 @@ merge runs. -->
 		border-radius: 50%;
 	}
 
-	/* A Site with nothing to draw: its glyph in the same box, quieter. */
 	.glyph {
 		display: grid;
 		place-items: center;

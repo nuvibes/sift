@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where the ffmpeg Sift found cannot run, a job says so and no file is marked for it."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ pytestmark = pytest.mark.unit
 
 Context = Callable[..., Awaitable[JobContext]]
 
-#: What reads a file's header or drops a copy, and starts no tool.
 NO_TOOL = {jobs.REIDENTIFY, jobs.RECLASSIFY, jobs.UNPLAYED_COPIES}
 
 
@@ -29,7 +27,6 @@ def bound(
     settings: Settings,
     hardware: HardwareReport,
 ) -> dict[str, Callable[[JobContext], Awaitable[None]]]:
-    """Every handler this feature registers, as the queue would call it."""
     found: dict[str, Callable[[JobContext], Awaitable[None]]] = {}
 
     def keep(job_type: str, handler: Callable[[JobContext], Awaitable[None]], **_: object) -> None:
@@ -88,7 +85,6 @@ async def test_a_file_s_own_task_fails_in_words_before_any_product_reads_the_fil
     context_for: Context,
     content_store: ContentStore,
 ) -> None:
-    """The per-file task of a pressed Generate or Identify builds its products itself."""
     from functools import partial
     from typing import TYPE_CHECKING, Any, cast
 

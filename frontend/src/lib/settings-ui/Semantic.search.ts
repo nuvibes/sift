@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Smart Search pane's own words, and its search entries built from the same objects, so a
- * row on the pane and the result a search finds cannot say two different things. */
 import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
@@ -11,14 +9,11 @@ import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte
 import { size } from '$lib/library/facts';
 import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 
-/** Deleting every description, so the next run describes every file again. */
 export const DELETE_INDEX = {
 	name: 'Smart Search index',
 	help: 'Delete the Smart Search index. Sift needs to process every file again before you can use Smart Search.'
 };
 
-/** The words the pane writes itself: the status line, the page one level in, and what the
- * download and a stopped run say. */
 export const COPY = {
 	lede: 'Find files using natural language descriptions.',
 	status: {
@@ -43,7 +38,6 @@ export const COPY = {
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
-		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
 		againHelp: 'Only do this if a file is damaged.',
 		size: 'The download is a few hundred megabytes. You can leave this page, and follow or cancel it in Activity. If you cancel it, it continues from where it stopped the next time.',
@@ -81,8 +75,6 @@ export const COPY = {
 	}
 } as const;
 
-/** Where Smart Search stands, in one line under its switch, shared with the Recognition switches
- * on Importing. */
 export function semanticStatusLine(
 	status: SemanticStatus | null,
 	enabled: boolean,
@@ -94,7 +86,6 @@ export function semanticStatusLine(
 	if (!enabled) return status.indexed_frames > 0 ? COPY.status.offKept : COPY.status.off;
 	if (!status.ready) return status.problem ?? COPY.status.notReady;
 	const standing = status.device_checking ? COPY.status.checking : COPY.status.ready(device);
-	/* No figure yet while the library's kept counts are built: never "0 not described yet". */
 	if (counts === undefined && status.counted === false)
 		return `${standing} ${COUNTING_THE_LIBRARY}.`;
 	return `${standing} ${COPY.status.counts(
@@ -104,9 +95,6 @@ export function semanticStatusLine(
 	)}`;
 }
 
-/** What moving this library to the new models gains and costs, in one paragraph: figures, the
- * download where the files are not here, the space both sets take, and the time on this device
- * where it has a pace to go by. */
 export function switchOffer(offer: SemanticSwitch): string {
 	const gain =
 		`The new models show the picture you're looking for first ${offer.found_first_after}% of the time, ` +
@@ -124,7 +112,6 @@ export function switchOffer(offer: SemanticSwitch): string {
 	return `${gain} ${how}${cost}`;
 }
 
-/** Several clauses as one sentence, the first capitalized. */
 function sentence(clauses: string[]): string {
 	const said =
 		clauses.length > 1
@@ -133,21 +120,17 @@ function sentence(clauses: string[]): string {
 	return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
 
-/** How far a switch-over has got: described, of how many, and the time left, as the task's own
- * record says them, which When to run draws on this pane; the figures alone until that is read. */
 export function switchProgress(
 	going: SemanticSwitch,
 	record: TaskRecord | null = null,
 	eco = false
 ): { fraction: number | null; line: string } {
-	// At rest with files waiting, it is still of the run before the press.
 	const before = record?.state === 'idle' && going.waiting !== 0;
 	const whole = record !== null && record.total > 0 && !before;
 	if (!whole && (going.waiting === null || going.waiting === undefined))
 		return { fraction: null, line: `${COUNTING_THE_LIBRARY}.` };
 	const done = whole ? record.done : going.described;
 	const total = whole ? record.total : going.described + (going.waiting ?? 0);
-	// Nothing to describe is no progress to draw.
 	if (total === 0) return { fraction: null, line: '' };
 	const fraction = done / total;
 	const time = whole && !going.on_hold && done < total ? endSaid(record.ends, eco) : null;
@@ -160,24 +143,19 @@ export function switchProgress(
 
 const OR_SWITCH = 'or Switch now to use the new models anyway.';
 
-/** Files tried with the new models and not described: Sift never switches past them by itself.
- * One file is named in front of it. */
 export const HELD_BACK_ONE = `couldn't be processed with the new models. It may be on a drive that isn't connected. Click Process again to try again, ${OR_SWITCH}`;
 
 export function switchHeldBack(files: number): string {
 	return `${filesSaid(files)} couldn't be processed with the new models. They may be on a drive that isn't connected. Click Process again to try again, ${OR_SWITCH}`;
 }
 
-/** Files the new models have never tried, with no task queued for them. */
 export function switchUntried(files: number): string {
 	const [are, them] = files === 1 ? ["isn't", 'it'] : ["aren't", 'them'];
 	return `${filesSaid(files)} ${are} processed with the new models yet, and nothing is in the queue. Click Process again to process ${them}, ${OR_SWITCH}`;
 }
 
-/** Where no file it waits for can be shown to this user: no count and no name. */
 export const HELD_BACK_UNSEEN = `The new models haven't processed some files yet. Click Process again to process them, ${OR_SWITCH}`;
 
-/** The files the switch leaves behind, by why, or null for none. */
 export function switchNotWaitedFor(gone: number, unreadable: number): string | null {
 	const said: string[] = [];
 	if (gone > 0)
@@ -188,7 +166,6 @@ export function switchNotWaitedFor(gone: number, unreadable: number): string | n
 	return said.length > 0 ? `Sift doesn't wait for ${said.join(' or ')}.` : null;
 }
 
-/** Whether files wait with no task for them, so Process again is the press to offer. */
 export function switchWaits(over: SemanticSwitch): boolean {
 	const waits = over.untried > 0 || over.held_back > 0 || over.held_back_unseen;
 	return over.on_hold || (over.running_jobs === 0 && waits);
@@ -200,7 +177,6 @@ export const HELD_BACK_PAGE = {
 	aFile: 'A file'
 } as const;
 
-/** After the switch, while the old descriptions are cleared a little at a time. */
 export function switchClearing(files: number): string {
 	return `Changed to the new models. Deleting the old index: ${counted(files)} ${files === 1 ? 'file' : 'files'} left.`;
 }
@@ -213,8 +189,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.more.help,
 		keywords: 'smart search models device gpu cpu download again advanced expert'
 	},
-	/* On the page behind More settings, filed under it: the page claims it, so it opens the page
-	   and rings the row. */
 	{
 		name: COPY.models.again,
 		key: 'semantic.models',
@@ -229,7 +203,6 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'semantic',
 		keywords: 'reset clear delete index descriptions smart search start over'
 	},
-	/* Offered only to a library on the older models, and findable whenever it is. */
 	{
 		name: COPY.switchOver.label,
 		key: 'semantic.switch',
@@ -237,7 +210,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: 'Process your library again with newer, more accurate Smart Search models.',
 		keywords: 'smart search new models switch upgrade standard compact describe again accuracy'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.models.heading,
 		section: 'semantic',

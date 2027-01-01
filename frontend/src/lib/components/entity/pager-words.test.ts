@@ -1,4 +1,3 @@
-/* A pager names what its wall holds: a Loops tab counts Loops, not files. */
 import { describe, expect, it } from 'vitest';
 
 import { ASSET_SOURCE, LOOP_SOURCE } from '$lib/grid/grid.svelte';

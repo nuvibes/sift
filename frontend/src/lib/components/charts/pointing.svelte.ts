@@ -1,12 +1,3 @@
-/*
- * Which mark of a chart is pointed at, by the pointer or the keyboard.
- *
- * A chart is one tab stop however many marks it has. The arrows move along its marks, Escape lets
- * go, and the pointed mark's tooltip is held while the chart has focus, so a keyboard reads the
- * same bubble a pointer does.
- */
-
-/** How far each arrow moves: a bar chart goes one mark either way, a calendar a week sideways. */
 export interface Steps {
 	ArrowLeft: number;
 	ArrowRight: number;
@@ -27,7 +18,6 @@ export class Pointing {
 		this.#steps = steps;
 	}
 
-	/** Whether this mark's tooltip is held up by the keyboard. */
 	held(index: number): boolean {
 		return this.focused && this.at === index;
 	}
@@ -36,7 +26,6 @@ export class Pointing {
 		this.at = index;
 	};
 
-	/* Arriving starts at the first mark, so the bubble says where the arrows begin. */
 	focus = () => {
 		this.focused = true;
 		if (this.at === null && this.#count() > 0) this.at = 0;

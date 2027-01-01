@@ -1,15 +1,8 @@
 <script lang="ts">
-	/*
-	 * The period's bars as a skyline: no scale, no key, no grid, the tallest bar lit in the
-	 * family's ink and named over it. Every bar still says its time and its figure, under the
-	 * pointer or the keyboard (`Pointing`: one tab stop, the arrows along the bars), the way every
-	 * chart of Insights does.
-	 */
 	import { Pointing } from '$lib/components/charts/pointing.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	export interface Tower {
-		/** When the bar is: "10 PM", "Tuesday", "March". */
 		when: string;
 		value: number;
 	}
@@ -17,22 +10,18 @@
 	interface Props {
 		bars: readonly Tower[];
 		format: (value: number) => string;
-		/** What the bars are of, to assistive technology. */
 		label: string;
 	}
 
 	let { bars, format, label }: Props = $props();
 
 	const top = $derived(Math.max(0, ...bars.map((bar) => bar.value)));
-	/* The peak: the first of the tallest, so a tie is named the same way every read. */
 	const peak = $derived(top > 0 ? bars.findIndex((bar) => bar.value === top) : -1);
 	const pointing = new Pointing(() => bars.length);
 	const said = (index: number) => `${bars[index].when}, ${format(bars[index].value)}`;
 </script>
 
 <figure class="skyline">
-	<!-- The peak's name over it, slid so it never passes the card's edge: at the left end it starts
-	     at the peak, at the right end it ends there, between them it is centred. -->
 	<p class="over" aria-hidden="true">
 		{#if peak >= 0}
 			<span class="named" style:--at={bars.length > 1 ? peak / (bars.length - 1) : 0.5}>
@@ -110,7 +99,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The room above the baseline: the bar stands at its foot, the peak's name over the peak. */
 	.room {
 		display: flex;
 		flex: 1;
@@ -145,7 +133,6 @@
 		font: var(--text-label);
 	}
 
-	/* Each column is a share of the width, so the peak's middle is its share along it. */
 	.named {
 		position: absolute;
 		inset-inline-start: calc(var(--at) * 100%);

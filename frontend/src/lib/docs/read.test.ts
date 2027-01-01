@@ -1,4 +1,3 @@
-/* The docs reader: what it turns into blocks, and every shape it refuses so the build stops. */
 import { describe, expect, it } from 'vitest';
 
 import { DocRefused, frontOf, inlineOf, readBlocks, slugOf, type DocLink } from './read';

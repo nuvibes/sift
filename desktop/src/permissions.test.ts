@@ -1,5 +1,3 @@
-/* What a page may ask the browser for. */
-
 import { describe, expect, it } from 'vitest';
 
 import { ALLOWED_PERMISSIONS, guardPermissions, mayHave } from './permissions';

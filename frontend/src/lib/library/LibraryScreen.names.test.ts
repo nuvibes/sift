@@ -1,4 +1,3 @@
-/* A library folder's name and path at a phone's width. */
 import { expect, it } from 'vitest';
 
 import source from './LibraryScreen.svelte?raw';

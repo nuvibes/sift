@@ -1,6 +1,3 @@
-/* A wall whose cells carry Loops: dealt across the cells, copied, and kept across leaving Theater
- * and a reload, by id only. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';

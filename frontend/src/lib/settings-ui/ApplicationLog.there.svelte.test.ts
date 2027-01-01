@@ -1,6 +1,3 @@
-/* The Logs tab from ANOTHER computer: where the Sift app on the computer running Sift answers
- * through the server, its own log's lines join the list, marked as that app's, and are read through
- * the server rather than this window's bridge. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

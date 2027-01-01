@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kept list of files stored more than once equals a fresh grouping of every copy after every
-kind of write, and its reads cost the same however many files the library holds."""
 
 from __future__ import annotations
 
@@ -78,14 +76,12 @@ async def test_the_kept_list_is_a_fresh_grouping_after_every_kind_of_write(db: D
     assert await _agree(db) == (2, 350)
     await db.execute("UPDATE asset_locations SET status = 'missing' WHERE id = ?", (gone,))
     assert await _agree(db) == (1, 300)
-    # The copy moves to another file: "a" keeps two copies, one of no known size, so it frees 0.
     await db.execute("UPDATE asset_locations SET asset_id = 'c' WHERE id = ?", (first,))
     await add_location(db, "c", "x/c1.mp4", size_bytes=10)
     assert await _agree(db) == (2, 10)
     await db.execute("DELETE FROM asset_locations WHERE id = ?", (first,))
     assert await _agree(db) == (1, 0)
 
-    # A file leaving takes its copies by cascade.
     await add_location(db, "b", "z/b3.mp4", size_bytes=70)
     assert await _agree(db) == (2, 50)
     await db.execute("DELETE FROM assets WHERE id = 'b'")
@@ -120,7 +116,6 @@ async def _steps(path: Any, sql: str, params: dict[str, Any]) -> int:
 
 
 async def _library(db: Database, start: int, files: int) -> None:
-    """Files with one copy each, and every tenth stored twice."""
     async with db.write() as connection:
         await connection.executemany(
             "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', ?)",

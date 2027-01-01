@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The GIF commands, run rather than read.
-
-A `-filter_complex` with an unlabelled first pad passes every argument check and makes ffmpeg
-refuse to start, so this runs the vendored ffmpeg and puts the output to Sift's ingress gate. The
-source is five generated seconds: a clip too short is written as a single still.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +15,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def _a_real_clip(ffmpeg: str, into: Path) -> Path:
-    """Five seconds of moving picture, made by the ffmpeg that will encode it."""
     source = into / "source.mp4"
     subprocess.run(
         [
@@ -39,7 +32,6 @@ def _a_real_clip(ffmpeg: str, into: Path) -> Path:
 def test_the_command_runs_and_what_it_writes_is_a_gif(
     chosen: str, settings: Settings, tmp_path: Path
 ) -> None:
-    """The command runs, and the ingress gate reads the result as `Kind.GIF`, not a still."""
     source = _a_real_clip(settings.ffmpeg_path, tmp_path)
     fmt = operations.GIF_FORMATS[chosen]
     made = tmp_path / f"made.{fmt.extension}"
@@ -72,7 +64,6 @@ def test_the_command_runs_and_what_it_writes_is_a_gif(
 
 
 def test_the_short_edge_is_the_one_that_gets_capped(settings: Settings, tmp_path: Path) -> None:
-    """The short edge is the one capped, checked on the picture."""
     source = _a_real_clip(settings.ffmpeg_path, tmp_path)
     fmt = operations.GIF_FORMATS["gif"]
     made = tmp_path / "wide.gif"
@@ -97,6 +88,5 @@ def test_the_short_edge_is_the_one_that_gets_capped(settings: Settings, tmp_path
     )  # fmt: skip
     width, height = (int(one) for one in probed.stdout.strip().split("x"))
 
-    # The source is 640x360, so the short edge is the height and it is what the number caps.
     assert height == 480
     assert width > height, "a landscape source came out portrait, so the axes were swapped"

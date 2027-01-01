@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the catch-up pass over the library asks this feature, and the two answers agreeing.
-
-The Identify stage has one button that goes over the files already here for each of its switches,
-and this pass is one of them: without it a library with the feature on would tell the truth only
-about files that had ARRIVED since it was turned on. The two answers below are what a stage's run
-needs from this feature: how many files lack a reading, and which of THESE files lack one. The
-third thing a run asks, whether the work is wanted at all, is the import policy's and is
-deliberately not answered twice.
-
-**The last two are one rule written twice and that is what these tests are really for.** The count
-is a condition the content store evaluates over the whole library; the page question is a statement
-in the access layer. A screen that counted a different population from the one the pass claims would
-report work that never arrives, and nothing else in the tree would notice.
-"""
 
 from __future__ import annotations
 
@@ -41,8 +27,6 @@ EVERY_FILE = (READ_ALREADY, NEVER_READ, READ_BY_AN_OLDER_MODEL, REFUSED, COPY_HA
 
 
 class Preferences:
-    """The settings this feature reads, answered from values a test set."""
-
     def __init__(self, **values: Any) -> None:
         self._values = values
 
@@ -51,12 +35,6 @@ class Preferences:
 
 
 class ModelsOnDisk:
-    """The models as `ready()` reads them. Nothing is loaded and nothing is run.
-
-    A stand-in rather than the real `Reader` because none of this opens a file: what is being
-    checked is which files a pass would be given, which is decided entirely in SQL.
-    """
-
     def __init__(self, *, installed: bool = True, broken: str | None = None) -> None:
         self._installed = installed
         self.broken = broken
@@ -69,7 +47,6 @@ class ModelsOnDisk:
 
 
 async def _library(tmp_path: Path) -> Database:
-    """Five files, one of each state the two answers have to agree about."""
     database = Database(tmp_path / "catchup.sqlite3", readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -82,8 +59,6 @@ async def _library(tmp_path: Path) -> Database:
             " VALUES (?, ?, 'image', 1920, 1080, 0, 1)",
             (asset_id, f"identity-{asset_id}"),
         )
-        # The one whose copy has gone still has a row: a location that is not `present` is what a
-        # file on a share nobody has plugged in looks like.
         await database.execute(
             "INSERT INTO asset_locations"
             " (id, asset_id, root_id, rel_path, filename, status, first_seen_at, last_seen_at)"
@@ -133,13 +108,6 @@ def _service(
 
 
 async def _counted_by_the_term(database: Database, service: WatermarkService) -> int:
-    """How many files the count's own term is true of, asked of the real content store.
-
-    Through `count_lacking` rather than by pasting the condition into a statement of the test's own:
-    a test that builds its own SQL around a term is asserting against its own evaluator, so a term
-    that the content store would wrap differently, or refuse, would still pass here. The
-    settings are genuinely not reached: this one method touches no path.
-    """
     lack = await service.lack()
     assert lack is not None
     counted = await ContentStore(database, cast(Any, None)).count_lacking([lack])
@@ -147,11 +115,6 @@ async def _counted_by_the_term(database: Database, service: WatermarkService) ->
 
 
 async def test_nothing_is_lacking_while_the_feature_is_off(tmp_path: Path) -> None:
-    """Off means no pass, so no file is waiting for one: the same answer the two beside it give.
-
-    `read_on_import` is a different question and is deliberately not asked here: a person may untick
-    the row for one run, and a row that could not be ticked at all is what "off" means.
-    """
     database = await _library(tmp_path)
     try:
         service = _service(database, on=False)
@@ -162,11 +125,6 @@ async def test_nothing_is_lacking_while_the_feature_is_off(tmp_path: Path) -> No
 
 
 async def test_nothing_is_lacking_while_the_models_have_not_been_obtained(tmp_path: Path) -> None:
-    """Sift ships no models, so a fresh install has the feature on and nothing to read with.
-
-    Counting the whole library as waiting there would put a number under the button that no press
-    could ever bring down.
-    """
     database = await _library(tmp_path)
     try:
         service = _service(database, models=ModelsOnDisk(installed=False))
@@ -187,9 +145,6 @@ async def test_a_device_that_stopped_answering_leaves_nothing_lacking(tmp_path: 
 
 
 async def test_a_page_holds_exactly_the_files_a_pass_would_open(tmp_path: Path) -> None:
-    """Read at this revision: no. Read by an older one: yes, because the models changed under it.
-    Refused by an Undo: no, or the next run puts back what somebody just took off. No present
-    copy: no, because there is nothing to open."""
     database = await _library(tmp_path)
     try:
         service = _service(database)
@@ -199,8 +154,6 @@ async def test_a_page_holds_exactly_the_files_a_pass_would_open(tmp_path: Path) 
 
 
 async def test_a_file_whose_bytes_changed_is_read_again(tmp_path: Path) -> None:
-    """The scan row remembers WHAT was read as well as when. A re-encode in place is a different
-    picture, so a mark that was not there before can be, and one that was can have gone."""
     database = await _library(tmp_path)
     try:
         service = _service(database)
@@ -224,11 +177,6 @@ async def test_an_empty_page_asks_the_database_nothing(tmp_path: Path) -> None:
 async def test_the_count_and_the_page_agree_about_every_file_that_can_be_opened(
     tmp_path: Path,
 ) -> None:
-    """THE ONE THIS FILE EXISTS FOR. Two statements, in two layers, for one rule.
-
-    They agree exactly, the file whose copy has gone included: a file with no copy present is not
-    work for either of them, and it becomes work again the moment its copy is back.
-    """
     database = await _library(tmp_path)
     try:
         service = _service(database)
@@ -241,8 +189,6 @@ async def test_the_count_and_the_page_agree_about_every_file_that_can_be_opened(
 
 
 async def test_settings_count_is_exactly_the_files_the_pass_will_open(tmp_path: Path) -> None:
-    """The line under the switch says a figure with no "up to": a file a folder refuses this read
-    for, or one given up on, is left out as the pass leaves it out."""
     from sift.kernel.content import Within
     from sift.slices.watermarks.service import PRODUCT
 
@@ -272,8 +218,6 @@ async def test_settings_count_is_exactly_the_files_the_pass_will_open(tmp_path: 
 async def test_raising_the_matcher_reads_the_marked_files_again_and_the_figure_falls_to_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A reading keeps only the mark's text, so a better matcher needs the file read again. The
-    figure counts what the pass then opens, and falls to nothing as the pass reads each one."""
     from types import SimpleNamespace
 
     from sift.slices.watermarks import frames, signatures
@@ -333,9 +277,6 @@ async def test_raising_the_matcher_reads_the_marked_files_again_and_the_figure_f
 async def test_a_file_read_with_no_picture_in_it_is_given_up_on_and_leaves_the_count(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read, and the reader found no picture in it: a GIF the decoder cannot open. No
-    later pass does better, so it is written down as given up on and the Identify row stops
-    saying it is waiting. A file not read yet is left for the scan that reads it."""
     from types import SimpleNamespace
 
     from sift.slices.watermarks import service as marks

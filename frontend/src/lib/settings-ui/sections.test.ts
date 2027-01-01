@@ -1,4 +1,3 @@
-/* Settings addresses that moved: each old id still lands on a section that is drawn today. */
 import { flushSync, mount, unmount } from 'svelte';
 import { describe, expect, it } from 'vitest';
 
@@ -21,14 +20,12 @@ const drawn = new Set(SETTINGS_SECTIONS.map((section) => section.id));
 
 describe('a settings address that moved', () => {
 	it('sends the old sign-ins address to Users', () => {
-		// The id followed its label, so `/settings/accounts` is an older address.
 		expect(isKnownSection('accounts')).toBe(true);
 		expect(settledSection('accounts')).toBe('users');
 		expect(labelFor('accounts')).toBe('User Management');
 	});
 
 	it('never sends an old id to a section that is not drawn', () => {
-		// The table is read once, so a chain of two retired ids would land on nothing.
 		for (const old of [
 			'accounts',
 			'connections',
@@ -77,30 +74,22 @@ describe('a settings address that moved', () => {
 	});
 
 	it('lands every row of the settings tidy on its new home', () => {
-		// [old section, old key, new section, new key]
 		const moves: [string, string, string, string][] = [
-			// Each recognition switch on its own feature's pane, not on Identify's page.
 			['tasks', 'faces.enabled', 'faces', 'faces.enabled'],
 			['tasks', 'semantic.enabled', 'semantic', 'semantic.enabled'],
 			['tasks', 'watermarks.enabled', 'watermarks', 'watermarks.enabled'],
-			// The backup schedule on Backup and restore.
 			['tasks', 'tasks.backup.when', 'backup', 'tasks.backup.when'],
 			['tasks', 'backup.every_days', 'backup', 'backup.every_days'],
 			['tasks', 'backup.at', 'backup', 'backup.at'],
-			// A folder's own import settings on Folders.
 			['tasks', 'importing.folders', 'library', 'importing.folders'],
-			// The guest rules on User Management.
 			['privacy', 'guests.can_change_sign_in', 'users', 'guests.can_change_sign_in'],
 			['privacy', 'guests.can_save_to_device', 'users', 'guests.can_save_to_device'],
 			['privacy', 'privacy.saved', 'users', 'users.saved'],
-			// Network sharing in Reaching Sift on Privacy and Security.
 			['general', 'privacy.network_sharing', 'privacy', 'privacy.network_sharing'],
 			['privacy', 'privacy.search_history', 'privacy', 'search.keep_records_days'],
-			// The libraries on General.
 			['backup', 'backup.switcher', 'general', 'general.libraries'],
 			['backup', 'backup.new', 'general', 'general.new_library'],
 			['backup', 'backup.duplicate', 'general', 'general.duplicate'],
-			// The swap tunnel on Swaps.
 			['sites', 'swap.default_tunnel', 'swaps', 'swaps.default_tunnel'],
 			['sites', 'swap.guest_tunnel', 'swaps', 'swaps.default_tunnel'],
 			['swaps', 'swaps.join_tunnel', 'swaps', 'swaps.default_tunnel'],
@@ -121,8 +110,6 @@ describe('a settings address that moved', () => {
 	});
 });
 
-/* THE ONE RESOLVER, which every door goes through: a `SettingLink`, a search result, a bookmark
- * and a refresh. */
 describe('the resolver behind every settings address', () => {
 	it('keeps an address that is already current exactly as it is', () => {
 		expect(resolveAddress('playback', 'playback.resume_enabled')).toEqual({
@@ -157,10 +144,8 @@ describe('the resolver behind every settings address', () => {
 			section: 'tasks',
 			key: 'tasks.quiet-hours'
 		});
-		// `jobs` always opened on the queue, which is the Activity tab.
 		expect(resolveAddress('jobs')).toEqual({ section: 'tasks', show: 'now' });
 		expect(settingsPath(resolveAddress('jobs'))).toBe('/settings/tasks?show=now');
-		// A row that moved to a task's row before still lands on it.
 		expect(resolveAddress('importing', 'importing.scan')).toEqual({
 			section: 'tasks',
 			key: 'tasks.scan.when'
@@ -207,17 +192,14 @@ describe('the resolver behind every settings address', () => {
 			section: 'swaps',
 			key: 'swaps.partners'
 		});
-		// Hand-drawn: no server setting is filed under Swaps, so the registry names no home there.
 		expect(REGISTRY_HOME.Swaps).toBeUndefined();
 	});
 
 	it('follows a ROW that moved off a section that still exists', () => {
-		// Appearance is still a section, so only the row can say it left.
 		expect(resolveAddress('appearance', 'appearance.closing_the_window')).toEqual({
 			section: 'general',
 			key: 'general.closing_the_window'
 		});
-		// Drawn on Generate's page under Import tasks; linked to as Performance's.
 		expect(resolveAddress('performance', 'performance.repair_playback')).toEqual({
 			section: 'tasks',
 			key: 'performance.repair_playback'
@@ -236,9 +218,7 @@ describe('the resolver behind every settings address', () => {
 	});
 });
 
-/* The list: four groups, and the ids that are addresses. */
 describe('the sections and their groups', () => {
-	/* THE TREE, pinned whole. */
 	it('is the tree, in the order each group is opened', () => {
 		expect(
 			SETTINGS_GROUPS.map((group) => [group.heading, group.sections.map((one) => one.label)])
@@ -298,7 +278,6 @@ describe('the sections and their groups', () => {
 		expect(music?.admin).toBe(true);
 		expect(learn, 'Get to know Sift is not a section').toBeDefined();
 		expect(learn?.admin).toBeUndefined();
-		/* Everybody reads the licence, so the section that holds it is everybody's. */
 		expect(SETTINGS_SECTIONS.find((one) => one.id === 'updates')?.admin).toBeUndefined();
 	});
 
@@ -336,8 +315,6 @@ describe('the sections and their groups', () => {
 	});
 });
 
-/* The title above a pane is drawn by the frame from the section's ONE declaration (the same
-   words and the same icon the list on the left draws), so the two cannot disagree. */
 describe('the title a section is drawn under', () => {
 	it('is the declaration the list draws, followed through a moved address', () => {
 		const users = SETTINGS_SECTIONS.find((section) => section.id === 'users');
@@ -377,7 +354,6 @@ describe('who Folders is for', () => {
 		expect(firstSectionFor(true)).toBe(DEFAULT_SECTION);
 		const guest = firstSectionFor(false);
 		expect(SETTINGS_SECTIONS.find((one) => one.id === guest)?.admin).toBeUndefined();
-		// The first a guest's list draws, so the lit row and the pane agree.
 		expect(guest).toBe(SETTINGS_SECTIONS.filter((one) => !one.admin)[0].id);
 	});
 });

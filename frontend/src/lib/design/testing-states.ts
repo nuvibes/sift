@@ -1,5 +1,3 @@
-/* Support for the tests, and only for the tests. */
-
 const SPELLED: Record<string, string> = {
 	hover: 'data-hover',
 	active: 'data-active',
@@ -8,11 +6,9 @@ const SPELLED: Record<string, string> = {
 
 const STATE = /^:(hover|active|focus-visible)(?![\w-])/;
 
-/** The same component source, its `<style>` block rewritten as the header says. */
 export function heldStates(source: string): string {
 	return source.replace(/<style>([\s\S]*?)<\/style>/, (_whole, css: string) => {
 		let out = '';
-		/* Which open parentheses belong to a `:global(`, innermost last. */
 		const groups: boolean[] = [];
 		for (let at = 0; at < css.length; at += 1) {
 			if (css.startsWith(':global(', at)) {

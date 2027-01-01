@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag marked "Don't swap" says so on every row a screen is handed.
-
-The people slice's argument (`slices/people/tests/test_kept_from_swaps_on_the_wire.py`): swap mode
-draws a mark on every card that will not go, so the mark rides on the row; the wall, the by-id read
-and the write reply are three statements and a screen reads all three.
-"""
 
 from __future__ import annotations
 

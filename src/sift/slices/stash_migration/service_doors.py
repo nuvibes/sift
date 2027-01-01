@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Stash run brings across through other features' own doors."""
 
 from __future__ import annotations
 
@@ -21,8 +20,6 @@ from sift.slices.stash_migration.waiting import KeptGallery, KeptGroup
 
 
 class DoorsMixin(StashBase):
-    """What a run hands to other features through their own doors (`ports.StashDoors`)."""
-
     async def _galleries(
         self,
         stashed: Stashed,
@@ -31,8 +28,6 @@ class DoorsMixin(StashBase):
         source: str,
         actor: Actor,
     ) -> None:
-        """Each gallery whose pictures are here, as a Photo Set through the one door that makes one,
-        or added to the set an earlier run made for it."""
         for gallery in stashed.galleries:
             here = [
                 asset_id
@@ -51,9 +46,6 @@ class DoorsMixin(StashBase):
         actor: Actor,
         tally: Tally,
     ) -> None:
-        """Pictures of one gallery that are here, into the Photo Set it became: made once (or found,
-        where a zip or a folder here made one of them), then added to, so a second run never makes
-        a second set. A set somebody deleted is not made again: the id kept for it says it is gone."""
         kept = await self._waiting.gallery(source, gallery_id) or KeptGallery(name, None)
         new = [one for one in dict.fromkeys(asset_ids) if one not in kept.pictures]
         if not new:
@@ -81,8 +73,6 @@ class DoorsMixin(StashBase):
         actor: Actor,
         user_id: str | None,
     ) -> None:
-        """Each group whose scenes are here, as a Collection of them in the group's own order, or
-        added to the Collection an earlier run made for it."""
         for group in stashed.groups:
             here = [asset_id for scene_id in group.scenes if (asset_id := scenes.get(scene_id))]
             if here:
@@ -100,11 +90,6 @@ class DoorsMixin(StashBase):
         user_id: str | None,
         tally: Tally,
     ) -> None:
-        """Scenes of one group that are here, into the Collection it became.
-
-        Made once, by the Collections feature's own writer, owned by whoever pressed Run (a
-        Collection is somebody's); added to from then on, so a second run or a scene arriving
-        later never makes a second one. A Collection somebody deleted is not made again."""
         if self.doors is None:
             return
         kept = await self._waiting.group(source, group_id) or KeptGroup(name, None)
@@ -129,10 +114,6 @@ class DoorsMixin(StashBase):
         )
 
     async def _pictures(self, tally: Tally, known: Known, blobs: Path | None, actor: Actor) -> None:
-        """The pictures Stash kept on the People, Sites and Tags that came across, as their covers
-        where they have none, through the cover door (`StashDoors.picture`), which re-encodes every
-        picture that is not a file of the library. Read from this run's copy, or from Stash's blobs
-        folder where Stash keeps them as files."""
         if self.doors is None:
             return
         kinds: tuple[tuple[OpinionOn, dict[int, tuple[str, Entity]]], ...] = (
@@ -174,10 +155,6 @@ class DoorsMixin(StashBase):
             tally.pictures += 1
 
     async def _opinions(self, tally: Tally, user_id: str, known: Known) -> None:
-        """The heart and the stars Stash kept on a performer, a studio or a tag, for whoever asked.
-
-        Theirs, like a file's rating: Stash kept one opinion per library and the person bringing it
-        in is the one who held it. Only what they have not said here is filled (`StashDoors`)."""
         kinds: tuple[tuple[OpinionOn, dict[int, tuple[str, Entity]]], ...] = (
             ("person", known.person),
             ("site", known.site),
@@ -204,11 +181,6 @@ class DoorsMixin(StashBase):
         known: Known,
         kept: Checkpoint | None = None,
     ) -> None:
-        """The stash-box ids Stash kept on its performers, studios and tags, linked here.
-
-        Through the stash-box feature's own link, so a link made here is fetched and kept as one a
-        person makes, and the enrichment never asks again who that row is. A scene's ids are the
-        files' (`_file_links`)."""
         tally.scene_box_ids = len(stashed.box_ids["scene"])
         if self.doors is None:
             return
@@ -242,8 +214,6 @@ class DoorsMixin(StashBase):
         scenes: Mapping[int, str],
         kept: Checkpoint | None = None,
     ) -> None:
-        """The stash-box ids Stash kept on the scenes matched here, each its file's answer from that
-        box, fetched by the id and applied as an exact match is (`StashDoors.link_file`)."""
         if self.doors is None:
             return
         key = await _master_key(context)
@@ -264,7 +234,6 @@ class DoorsMixin(StashBase):
     async def _link_file(
         self, asset_id: str, endpoint: str, remote_id: str, key: bytes | None, tally: Tally
     ) -> str:
-        """One file's link, counted; what it came to."""
         if self.doors is None:
             return ""
         went = (await self.doors.link_file(asset_id, endpoint, remote_id, key)).value
@@ -280,7 +249,6 @@ class DoorsMixin(StashBase):
         key: bytes | None,
         tally: Tally,
     ) -> str:
-        """One row's link, counted; what it came to."""
         if self.doors is None:
             return ""
         went = (await self.doors.link(kind, local, endpoint, remote_id, key)).value
@@ -288,7 +256,6 @@ class DoorsMixin(StashBase):
         return went
 
     async def _searches(self, stashed: Stashed, tally: Tally, user_id: str) -> None:
-        """Stash's saved filters over scenes and images, kept as saved searches over files."""
         for one in stashed.filters:
             said = translate(
                 one,

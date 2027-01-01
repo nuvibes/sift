@@ -1,5 +1,3 @@
-/* The arrows of the lookalikes strip, there only while there is more that way, and the note about
- * Smart Search when the setting cannot be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import LooksLikeThis from './LooksLikeThis.svelte';
@@ -32,7 +30,6 @@ function like(id: string): SimilarItem {
 	};
 }
 
-/* Four tiles of 200 in a strip 300 wide: the end is at 500, three moves away. */
 const TILE = 200;
 const WIDE = 800;
 const BOX = 300;
@@ -87,7 +84,6 @@ function strip(): HTMLElement {
 }
 
 function pointer(on: Element | null, type: string) {
-	// Entering and leaving do not bubble in a browser; a press does.
 	on?.dispatchEvent(
 		new PointerEvent(type, { bubbles: type === 'pointerdown' || type === 'pointerup' })
 	);
@@ -152,7 +148,6 @@ describe('the arrows of the strip', () => {
 });
 
 it('takes the note about Smart Search down when the setting can no longer be read', async () => {
-	// The link in the note reads the settings for itself.
 	noServerAt('/api/settings');
 	session.viewer = { role: 'admin' } as Viewer;
 	mocks.settingValues.mockResolvedValue(new Map([['semantic.enabled', false]]));

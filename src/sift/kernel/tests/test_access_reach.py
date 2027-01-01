@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How far a filter reaches is counted no further than asked, at the cost of that many rows."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from sift.testing.steps import Counted
 
 
 async def _shelf(database: Database, world: World, how_many: int) -> list[str]:
-    """Videos, each with a copy, oldest first."""
     made = []
     for index in range(how_many):
         asset_id = new_id()
@@ -36,7 +34,6 @@ async def _shelf(database: Database, world: World, how_many: int) -> list[str]:
 async def test_a_reach_is_the_count_cut_at_its_bound(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The files a filter keeps, up to the bound; a guest's no more than they are shown."""
     made = await _shelf(temp_db, world, 30)
     some = AssetFilter(where=Where("assets", tuple(made[:12])))
     assert await access.reaches(actors.admin, some, at_most=5) == 5
@@ -49,7 +46,6 @@ async def test_a_reach_is_the_count_cut_at_its_bound(
 async def test_a_reach_costs_its_bound_not_the_wall(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A reach of ten over four hundred files stops at ten of them, where the count reads all."""
     made = await _shelf(temp_db, world, 400)
     counted = Counted(temp_db.path)
     try:

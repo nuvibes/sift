@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task's Cancel, a pass's Cancel and Cancel all leave the same things behind them."""
 
 from __future__ import annotations
 
@@ -7,12 +6,12 @@ import json
 
 import pytest
 
-import sift.main  # noqa: F401 (every schema, the history's among them, is registered by it)
+import sift.main  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue, JobState, queue_controls, queue_rows
 from sift.kernel.jobs.schedules import register_schedule
 from sift.kernel.tests.jobs_helpers import WORKER, noop_handler
-from sift.kernel.tests.test_task_timing import (  # noqa: F401 (the fixture)
+from sift.kernel.tests.test_task_timing import (  # noqa: F401
     DAY,
     _scheduler,
     _tidy,

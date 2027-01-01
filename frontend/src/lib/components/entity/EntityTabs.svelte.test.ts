@@ -1,4 +1,3 @@
-/* An entity page's tabs: one sideways line on a phone, the empty ones last and the lit one in view. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

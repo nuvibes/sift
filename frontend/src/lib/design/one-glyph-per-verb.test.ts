@@ -3,12 +3,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/* One verb, one glyph, wherever the verb is offered. */
-
-/** The whole of `src`, resolved from this file: the runner is started from more than one place. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** A verb literal: an id, the word on it, and the glyph beside that word. */
 const VERB =
 	/id:\s*'[^']+'\s*,\s*label:\s*'([^']{1,40})'\s*(?:as\s+const\s*)?,\s*icon:\s*'([a-z0-9_]+)'/g;
 
@@ -17,21 +13,17 @@ function filesUnder(directory: string): string[] {
 	for (const entry of readdirSync(directory)) {
 		const path = join(directory, entry);
 		if (statSync(path).isDirectory()) {
-			// The gallery is a separate repository nested in the tree and absent from a clone, so a
-			// rule that depended on it would mean one thing here and another there.
 			if (entry !== 'node_modules' && path !== join(SOURCE, 'routes', 'design')) {
 				found.push(...filesUnder(path));
 			}
 			continue;
 		}
-		// A test double is not a menu: one of them names "Scan now" with a glyph of its own.
 		if (entry.includes('.test.')) continue;
 		if (entry.endsWith('.svelte') || entry.endsWith('.ts')) found.push(path);
 	}
 	return found;
 }
 
-/** Every verb declared in one file: its word, its glyph, and the line it is on. */
 function verbsIn(source: string): { label: string; icon: string; line: number }[] {
 	return [...source.matchAll(VERB)].map((match) => ({
 		label: match[1],
@@ -48,7 +40,6 @@ describe('a verb wears the same glyph everywhere it is offered', () => {
 	});
 
 	it('reads the shape it claims to read, proved against a known pair', () => {
-		/* A known positive, because silence and success are the same thing to a sweep. */
 		expect(
 			verbsIn(`{ id: 'enrich', label: 'Enrich', icon: 'search' as const, run: open }`)
 		).toEqual([{ label: 'Enrich', icon: 'search', line: 1 }]);
@@ -60,9 +51,6 @@ describe('a verb wears the same glyph everywhere it is offered', () => {
 	});
 
 	it('draws Enrich as the backlight on every menu that offers it', () => {
-		/* Named rather than left to the sweep below, because this is the one most likely to come
-		   back: the two entity pages declare their Options menu by hand, so the shared list
-		   cannot keep them honest. */
 		const drawn = new Map<string, string>();
 		for (const file of files) {
 			for (const { label, icon } of verbsIn(readFileSync(file, 'utf8'))) {

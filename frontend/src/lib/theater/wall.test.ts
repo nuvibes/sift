@@ -1,11 +1,3 @@
-/* The few things that are true of a whole wall: its shape, and its sound.
- *
- * The sound is the half worth testing hardest, and not because it is complicated. Everything here
- * is one line of logic, and every one of them is a line whose wrong answer is invisible: a cell
- * that is quiet when it should not be looks exactly like a cell somebody muted, and focus and
- * audio drifting apart is the single most repeated complaint about every product in this shape.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -18,13 +10,10 @@ import { session, type Viewer } from '$lib/shell/session.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
 import { saveSettings } from '$lib/settings-ui/settings';
 
-/* The account's Theater row "Start playing when Theater opens", turned on. */
 const AUTOPLAY_ON = { sections: [{ settings: [{ key: 'theater.autoplay', value: true }] }] };
 
-/* And "theater.resume", which keeps the wall for the way back. */
 const RESUME_ON = { sections: [{ settings: [{ key: 'theater.resume', value: true }] }] };
 
-/* A saved custom wall: one wide cell over two, a shape no layout names. */
 const WIDE_OVER_TWO: Shape = {
 	rows: 2,
 	cols: 2,
@@ -35,7 +24,6 @@ const WIDE_OVER_TWO: Shape = {
 	]
 };
 
-/* Six in two rows of three: more cells than the largest layout, so no wall may draw it. */
 const SIX: Shape = {
 	rows: 2,
 	cols: 3,
@@ -48,29 +36,16 @@ const SIX: Shape = {
 };
 
 beforeEach(() => {
-	// Nothing here is about what a cell plays, so every source is empty and no plan is ever asked
-	// for. What is under test is the wall around them.
 	vi.spyOn(api, 'get').mockImplementation(async () => ({ items: [], total: 0 }));
-	// A wall reports its session as it goes; what the server makes of that is not under test here.
 	vi.spyOn(api, 'post').mockImplementation(async () => undefined);
 	vi.spyOn(api, 'put').mockImplementation(async () => undefined);
 });
 
-/* A cell's volume is saved on a timer; written inside the test that set it, it cannot land in a
- * later test, or after the file, as a request nothing answered. */
 afterEach(() => {
 	loudness.settle();
 });
 
 describe('what a wall opens on', () => {
-	/*
-	 * A cell's volume is the PLAYER's volume, and it is set while the cell is still muted.
-	 *
-	 * A cell starting at 100 regardless of the setting would unmute at full volume every time,
-	 * from an application that had been told, in its own settings, how loud to play things. The
-	 * number has to be right BEFORE the unmute, because it is what the sound comes back at; a value
-	 * that arrived when somebody unmuted would arrive one loud second too late.
-	 */
 	it('takes the volume the ordinary player is set to', async () => {
 		vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
 			path === '/settings'
@@ -85,8 +60,6 @@ describe('what a wall opens on', () => {
 		expect(wall.cells[0].muted, 'a cell must still open silent').toBe(true);
 	});
 
-	/* `Settings > Playback`, the Theater rows: each is read when the wall opens, and each turned away
-	 * from its default here, so a row the wall stopped reading would leave the default standing. */
 	it('opens running, advancing and keeping itself as the Theater rows say', async () => {
 		vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
 			path === '/settings'
@@ -112,19 +85,7 @@ describe('what a wall opens on', () => {
 		expect(wall.resumes).toBe(true);
 	});
 
-	/*
-	 * EACH CELL OPENS SOMEWHERE ELSE IN THE LIBRARY, not on the first page of it.
-	 *
-	 * A cell fills its run from `/assets` at offset 0 and shuffles the sixty rows it gets back, so
-	 * without a draw a wall arriving from nothing would pick every cell out of the newest sixty
-	 * files and shuffle them among themselves, which looks random and is the same sixty files
-	 * every evening. What is held here is the pair a reader could not check: that the draw is made
-	 * at all, and that two cells never land on the same file.
-	 */
-	/* The draw an arrival makes when the account asked the wall to start playing on its own; with
-	   that off the wall waits for a start (`what a wall waits for`), and the same draw is its first. */
 	describe('the opening draw', () => {
-		/** One tile, as a page of the library answers with. */
 		function file(id: string, media_type = 'video') {
 			return {
 				id,
@@ -138,14 +99,6 @@ describe('what a wall opens on', () => {
 			};
 		}
 
-		/**
-		 * The server, with the pages it will hand back to the DRAWS in the order they are made.
-		 *
-		 * A draw and a cell filling its own run are the same route now (the draw is a page of a
-		 * freshly seeded shuffle), so the two are told apart here the way the server tells them
-		 * apart: by whether the ask carries `sort=random`. That is deliberate rather than
-		 * convenient, because it is exactly the property the wall has to get right.
-		 */
 		function serving(draws: unknown[][]): {
 			pages: number;
 			asked: number;
@@ -156,7 +109,6 @@ describe('what a wall opens on', () => {
 			vi.spyOn(api, 'get').mockImplementation(async (path: string, options?: unknown) => {
 				const query =
 					((options ?? {}) as { query?: Record<string, string | undefined> }).query ?? {};
-				// A draw is sized to the wall; a cell filling its own shuffled run asks for a page.
 				if (path === '/assets' && query.sort === 'random' && query.limit !== '60') {
 					counted.asked += 1;
 					counted.asks.push(query);
@@ -168,7 +120,6 @@ describe('what a wall opens on', () => {
 				if (path === '/settings') return AUTOPLAY_ON;
 				return { items: [], total: 0 };
 			});
-			// Whatever is drawn can be played, so the cell gets as far as showing it.
 			vi.spyOn(api, 'post').mockImplementation(async () => ({
 				route: 'direct',
 				streamable: true,
@@ -181,10 +132,6 @@ describe('what a wall opens on', () => {
 		}
 
 		it('opens every cell from ONE request', async () => {
-			/* The whole point: every cell of a wall arriving from nothing is on the same filter,
-			   so one page of as many rows as there are cells fills all of them. A draw per cell,
-			   each naming the last, would be serial by construction: a round trip per cell
-			   before the first picture. */
 			const served = serving([[file('a'), file('b'), file('c')]]);
 			const wall = new Wall();
 
@@ -206,9 +153,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('gives the draw a deadline, so a wall cannot open onto an ask that never answers', async () => {
-			/* The same fifteen seconds a cell's own page and every plan have: without a
-			   deadline, a wall opened while the browser's six connections are held by streams
-			   would sit on "Finding something to play" for as long as the ask was queued. */
 			const signals: unknown[] = [];
 			serving([[file('a'), file('b'), file('c')]]);
 			const answer = vi.mocked(api.get).getMockImplementation();
@@ -226,9 +170,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('asks for a shuffle of its own each time, rather than the day the server falls back to', async () => {
-			/* Without a seed the server gives an unseeded shuffle the day's own offset, which holds
-			   for as long as the visit does, and the same files every evening, looking shuffled, is
-			   the exact fault the opening draw exists to fix. */
 			const seeds = new Set<string | undefined>();
 			for (let round = 0; round < 6; round += 1) {
 				const served = serving([[file('a'), file('b')]]);
@@ -241,9 +182,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('takes the rows of the one page by position, so no two cells open on the same file', async () => {
-			/* How distinctness is had: a page cannot hold the same row twice, which is stronger
-			   than an `avoiding` per draw, which only ever avoids the draw immediately before
-			   it. */
 			const served = serving([[file('a'), file('b'), file('c')]]);
 			const wall = new Wall();
 
@@ -254,9 +192,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it("draws under the cells' own filter rather than throwing a draw back", async () => {
-			/* A cell set to Video and GIF does not draw photographs. The filtering travels with
-			   the ask, rather than an unfiltered draw discarded afterwards, which on a library
-			   that is mostly photographs would waste every draw a cell made. */
 			const served = serving([[file('a'), file('b')]]);
 			const wall = new Wall();
 
@@ -266,8 +201,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('gives a narrowed cell a group, and an ask, of its own', async () => {
-			/* Two filters is two questions and there is no honest way to ask them as one. They still
-			   go out together, so the wall waits once rather than twice. */
 			const served = serving([[file('a'), file('c')], [file('b')]]);
 			const wall = new Wall();
 			wall.all[1].source = 'people:Ada Lumen';
@@ -283,9 +216,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('leaves a cell searching by MEANING to find its own', async () => {
-			/* The one filter the route cannot be given: a smart search filters to the closest few
-			   hundred as well as ordering them, and how far down to reach is sized against a page,
-			   which a draw has nothing to supply. */
 			const served = serving([[file('a'), file('c')]]);
 			const wall = new Wall();
 			wall.all[1].source = 'beach';
@@ -300,8 +230,6 @@ describe('what a wall opens on', () => {
 		});
 
 		it('fills the cells the ordinary way when there is nothing to draw', async () => {
-			/* An empty library, or one with nothing this account may see. One ask for the filter they
-			   share, and then every cell it could not answer for fills itself. */
 			const served = serving([]);
 			const wall = new Wall();
 
@@ -311,12 +239,6 @@ describe('what a wall opens on', () => {
 			expect(served.asked, 'the wall asked more than once for one filter').toBe(1);
 		});
 
-		/*
-		 * WHILE THE WALL IS OPENING, A CELL IS NOT "NOTHING CHOSEN YET".
-		 *
-		 * Both round trips are inside this (the account's preferences and the draw), because the
-		 * sentence somebody reads on a page-load is worn through both of them.
-		 */
 		it('says it is opening until every cell has been answered for', async () => {
 			serving([[file('a'), file('b')]]);
 			const wall = new Wall();
@@ -348,7 +270,6 @@ describe('what a wall waits for', () => {
 		};
 	}
 
-	/* The library: every `/assets` ask counted, every file asked by id answered from `known`. */
 	function library(known: ReturnType<typeof file>[], settings: unknown = { sections: [] }) {
 		const asked = { pages: 0, byId: [] as string[] };
 		vi.spyOn(api, 'get').mockImplementation(async (path: string, options?: unknown) => {
@@ -422,7 +343,6 @@ describe('what a wall waits for', () => {
 		expect(wall.paused, 'a start is a press, and the wall stayed held').toBe(false);
 	});
 
-	/* A Saved Layout of three cells with no filter, as one is kept. */
 	const kept = () => ({ id: 'w1', ...new Wall().preset });
 
 	it('plays a Saved Layout opened as its start', async () => {
@@ -637,7 +557,6 @@ describe('two cells and one file', () => {
 describe('the shape', () => {
 	it('draws as many cells as the shape has places', () => {
 		const wall = new Wall();
-		// A wall opens on three feeds side by side.
 		expect(wall.cells).toHaveLength(3);
 
 		wall.setLayout('grid');
@@ -681,10 +600,6 @@ describe('the shape', () => {
 	});
 });
 
-/*
- * HOW MANY VIDEOS A WALL STREAMS: one per place of its shape, and never more than the largest
- * layout. Each cell is a video holding one of the six connections a browser opens to a server.
- */
 describe('the cells a wall draws', () => {
 	it('are the places of its shape and nothing beside them, in every layout', () => {
 		const wall = new Wall();
@@ -704,7 +619,6 @@ describe('the cells a wall draws', () => {
 		expect(wall.canGrow).toBe(false);
 	});
 
-	/* A stored wall that sends more cells than its shape has places: the extra are not drawn. */
 	it('draws only the places of a stored wall that sent more cells than its shape', () => {
 		const wall = new Wall();
 		wall.setLayout('single');
@@ -717,7 +631,6 @@ describe('the cells a wall draws', () => {
 	});
 });
 
-/** Which cells of a wall are heard, by position. */
 function heardCells(wall: Wall): number[] {
 	return wall.cells.flatMap((_, at) => (wall.isAudible(at) ? [at] : []));
 }
@@ -763,7 +676,6 @@ describe('the sound', () => {
 	});
 
 	it('takes the sound with the cell that is promoted', () => {
-		/* Focus and audio desyncing is the one complaint every product in this shape gets. */
 		const wall = new Wall();
 		wall.setLayout('grid');
 		wall.solo(0);
@@ -796,10 +708,6 @@ describe('the sound', () => {
 	});
 
 	it('names nobody to the operating system while everything is silenced', () => {
-		/* `audible` is where the sound last MOVED to and stays put through a master mute: that is
-		 * what lets it come back to the same cell. What is OUTSIDE the wall has to ask a different
-		 * question: an entry on a lock screen naming a clip while the whole wall is muted is the
-		 * operating system being told something untrue. */
 		const wall = new Wall();
 		wall.toggleMute(0);
 		expect(wall.heard).toBe(0);
@@ -841,7 +749,6 @@ describe('the sound', () => {
 	});
 
 	it('lets back only the chosen cell when its Unmute is pressed on a silenced wall', () => {
-		// Sound on, then Silence everything: every cell's own sound is on under the wall's silence.
 		const wall = new Wall();
 		wall.setLayout('grid');
 		wall.toggleMaster();
@@ -868,10 +775,6 @@ describe('the sound', () => {
 
 describe('arriving', () => {
 	it('leaves everything muted whatever the account prefers', async () => {
-		/* The one thing on this screen that cannot be restored from a preference. Both engines pause
-		 * an element that is unmuted without somebody having interacted with the page, so a wall that
-		 * remembered its sound would open and immediately stop, which reads as playback failing
-		 * rather than as an unmute being refused. */
 		const wall = new Wall();
 
 		await wall.open();
@@ -890,13 +793,10 @@ describe('the vault shutting', () => {
 
 		wall.vaultChanged(true);
 
-		// `restart` sets its own state as it goes; what matters is that nothing was left holding the
-		// picture it had. Every cell has let go of what it was showing.
 		expect(wall.cells.every((cell) => cell.playing === null)).toBe(true);
 	});
 
 	it('leaves what is on screen alone when the vault OPENS', () => {
-		/* There is nothing to take away: what changed is that there is more to draw from. */
 		const wall = new Wall();
 		const before = wall.cells[0];
 
@@ -924,10 +824,7 @@ describe('what is saved', () => {
 			end_behaviour: 'loop_all',
 			timer_seconds: null,
 			volume: 40,
-			// A fresh cell shuffles its whole source, and `ordering` above says the same thing.
 			sort: 'random',
-			// The shape a cell is held to. Dynamic is the default: the cell takes the shape of
-			// whatever it happens to be playing.
 			aspect: 'dynamic'
 		});
 		expect(Object.keys(saved.cells[0])).not.toContain('playing');
@@ -947,8 +844,6 @@ describe('what is saved', () => {
 					timer_seconds: 20,
 					volume: 10,
 					sort: null,
-					// A shape a saved wall carries, so adopting one is checked to bring it across
-					// rather than only checked to draw the grid.
 					aspect: 'tall'
 				},
 				...Array.from({ length: 3 }, () => ({
@@ -968,8 +863,6 @@ describe('what is saved', () => {
 		expect(wall.cells[0].source).toBe('in:holiday');
 		expect(wall.cells[0].timerSeconds).toBe(20);
 		expect(wall.cells[0].endBehaviour).toBe('loop_all');
-		// The shape comes across too. A wall of one tall cell beside two wide ones is most of what
-		// makes a wall worth saving, and it is the cell that carries it rather than the layout.
 		expect(wall.cells[0].aspect).toBe('tall');
 		expect(wall.cells[1].aspect).toBe('dynamic');
 	});
@@ -984,11 +877,6 @@ describe('what is saved', () => {
 });
 
 describe('building the wall', () => {
-	/* The model in one line: a wall grows through the four shapes the picker offers, and stops at
-	 * the largest of them. The ladder itself is tested where it
-	 * lives, in `layouts`; what is here is the part the wall owns: which cells are drawn, where a
-	 * new one lands, and what happens to the settings on the cells around it. */
-
 	it('steps up to the next shape the picker offers, and draws the new cell', () => {
 		const wall = new Wall();
 		expect(wall.layout, 'a wall opens on the third rung').toBe('side_by_side_by_side');
@@ -1000,9 +888,6 @@ describe('building the wall', () => {
 	});
 
 	it('walks the whole ladder and stops at the top', () => {
-		/* The ladder end to end, because each rung is a different arithmetic: one to two and two to
-		   three add a column, three to four adds a row AND moves the third cell to the row below it,
-		   and four is where the wall stops being able to hold another big picture. */
 		const wall = new Wall();
 		wall.setLayout('single');
 
@@ -1018,10 +903,6 @@ describe('building the wall', () => {
 	});
 
 	it('grows the same way whichever cell was pressed, because it is not told', () => {
-		/* A feed does not put another one beside, above or below itself: the same wall would
-		   grow into a different shape depending on which cell was pressed and which way: two
-		   presses could reach an L. The rung is the answer, and `spawn` takes no cell and no
-		   side: two walls grown once are the same wall. */
 		const shapes = [0, 1].map(() => {
 			const wall = new Wall();
 			wall.spawn();
@@ -1042,13 +923,6 @@ describe('building the wall', () => {
 	});
 
 	it('takes the settings of the cell that was REMOVED, not of the last one', () => {
-		/*
-		 * The fault this is here for. The cells are a fixed list and the shape says how many of them
-		 * are drawn, so removing the FIRST of three by simply drawing one fewer would leave cell 1
-		 * on screen still holding what was set on it, and cells 2 and 3 would shuffle up into
-		 * places holding somebody else's sources. The wrong cell disappears, and every setting after
-		 * it moves one place.
-		 */
 		const wall = new Wall();
 		wall.setLayout('side_by_side_by_side');
 		wall.all[0].source = 'first';
@@ -1060,14 +934,6 @@ describe('building the wall', () => {
 		expect(wall.cells.map((one) => one.source)).toEqual(['second', 'third']);
 	});
 
-	/*
-	 * DUPLICATING A CELL, which is three properties and not one.
-	 *
-	 * The copy has to carry what the original was set to; it has to land in the place AFTER it, not
-	 * at the end of the wall; and every cell past it has to keep its own settings. The middle one is
-	 * what a duplicate that only grew the shape gets wrong: the next rung's new place is at the
-	 * END, so the new picture would appear at the far end and everything else would shuffle along.
-	 */
 	it('puts the copy in the place after the original, carrying what it was set to', () => {
 		const wall = new Wall();
 		wall.setLayout('side_by_side_by_side');
@@ -1087,21 +953,13 @@ describe('building the wall', () => {
 			'second',
 			'third'
 		]);
-		// The shape travels with the source. A cell IS what `saved` carries, and a copy that took the
-		// source and left the rest is a different cell wearing the same filter.
 		expect(wall.cells[1].aspect).toBe('tall');
 		expect(wall.cells[1].timerSeconds).toBe(20);
-		// And the original is untouched by having been copied.
 		expect(wall.cells[0].aspect).toBe('tall');
 	});
 
 	it('draws the copy in the place beside the original', () => {
-		/* The settings travel, not the slot. The rung's new place is at the END of the shape, so a
-		   duplicate that simply wrote the copy into the new cell would draw it wherever the last
-		   cell is: the wall shuffling itself around a gesture that should only have added to it.
-		   Every later cell's settings slide down by one instead. */
 		const wall = new Wall();
-		// Two feeds, so the copy's rung adds a column beside the original rather than a row below.
 		wall.setLayout('side_by_side');
 		wall.all[0].source = 'first';
 		wall.all[1].source = 'second';
@@ -1119,8 +977,6 @@ describe('building the wall', () => {
 	});
 
 	it('duplicates the only cell there is into a wall of two', () => {
-		// The first rung, which is the one a person meets first: one feed, copied, is two side by
-		// side with the copy in the second place.
 		const wall = new Wall();
 		wall.setLayout('single');
 		wall.all[0].source = 'in:holiday';
@@ -1142,21 +998,11 @@ describe('building the wall', () => {
 		expect(wall.cells[1].source, 'and the original is untouched').toBe('in:holiday');
 	});
 
-	/*
-	 * A DUPLICATE IS A COPY OF WHAT IS ON SCREEN, which is what the word says.
-	 *
-	 * `adopt` throws the run away and picks something fresh out of the source, so a duplicate
-	 * made through it would put a DIFFERENT file beside the cell you were watching.
-	 */
 	it('opens the copy on the clip the original has up, not on a fresh one', () => {
 		const wall = new Wall();
 		wall.all[0].source = 'in:holiday';
 		const showing = { id: 'the-one-on-screen' } as unknown as Playable;
 		wall.all[0].playing = showing;
-		/* On the CLASS rather than on one object: which cell becomes the copy is `duplicate`'s own
-		   arithmetic (the spare at the end of the larger shape), and a test that worked it out here
-		   would be a second copy of that rule, and would go on passing if the rule moved. What is
-		   under test is which METHOD was reached for. */
 		const taking = vi.spyOn(Cell.prototype, 'takeOver').mockResolvedValue();
 		const adopting = vi.spyOn(Cell.prototype, 'adopt').mockImplementation(() => {});
 
@@ -1170,22 +1016,10 @@ describe('building the wall', () => {
 			'video_gif'
 		);
 		expect(adopting, 'adopt would have picked a different file').not.toHaveBeenCalled();
-		/* Put back by hand: these two are on the CLASS, and this file has no `restoreMocks`, so
-		   a `takeOver` left mocked would make every later test in the file duplicate into a cell
-		   that never takes its source. */
 		taking.mockRestore();
 		adopting.mockRestore();
 	});
 
-	/*
-	 * THE CELLS MOVE, AND THAT IS WHAT KEEPS A COPY PLAYING.
-	 *
-	 * Duplicate a cell, close the one it was copied from, and the copy must not start its file
-	 * again from the beginning, which is what sliding the settings one place along through
-	 * `adopt` would do, since `adopt` throws the run away and finds something fresh. Identity is
-	 * what these two pin, because a cell is drawn under its own key: the same cell is the same
-	 * picture, with its element, its playhead and its place in the run still in it.
-	 */
 	it('keeps the copy itself when the cell it was copied from is closed', () => {
 		const wall = new Wall();
 		wall.setLayout('single');
@@ -1216,8 +1050,6 @@ describe('building the wall', () => {
 	});
 
 	it('comes back DOWN the ladder when a cell is taken out, and keeps the feeds in order', () => {
-		/* The fault this guards: a grid with one cell taken out healing into one wide cell under
-		   two, so three portrait feeds are drawn two over one. Three is a rung, and the wall is it. */
 		const wall = new Wall();
 		wall.setLayout('grid');
 		const [, second, third, fourth] = wall.cells;
@@ -1246,9 +1078,6 @@ describe('building the wall', () => {
 	});
 
 	it('saves a built wall under a name no preset answers to, in the shape the SERVER spells', () => {
-		/* The spelling is the point of the second assertion. A browser that sent `rowSpan` where the
-		   server asks for `row_span` would have every save refused with a 422, and the reader takes
-		   either, so a wall saved and read back by the browser alone round-trips and hides it. */
 		const wall = new Wall();
 		wall.adopt({ layout: 'custom', shape: writeShape(WIDE_OVER_TWO), cells: [] });
 
@@ -1285,9 +1114,6 @@ describe('building the wall', () => {
 
 describe('stopping and starting everything', () => {
 	it('starts a cell that had been stopped on its own', () => {
-		/* The fault this guards: a cell stopped by pressing its picture keeps its own hold, and a
-		   play control that only touched the wall's would leave that one cell frozen under "Play
-		   everything" while the control read "Pause everything", with nothing saying why. */
 		const wall = new Wall();
 		wall.all[1].paused = true;
 
@@ -1301,9 +1127,6 @@ describe('stopping and starting everything', () => {
 	});
 
 	it('leaves the hold a cell set for itself alone when everything is stopped', () => {
-		/* Stopping must NOT write the wall's hold into every cell. Which cell somebody deliberately
-		   stopped is the one thing a cell's hold carries, and it is wanted again the moment the wall
-		   starts: overwriting it would make a pause-then-play quietly restart it. */
 		const wall = new Wall();
 		wall.togglePause();
 		wall.all[1].paused = true;
@@ -1317,9 +1140,6 @@ describe('stopping and starting everything', () => {
 });
 
 describe('coming back to a wall that is already running', () => {
-	/* The wall outlives the screen (that is what lets the corner panel keep it playing while
-	   somebody is on another page), so returning to Theater opens the SAME wall a second time. */
-
 	it('does not stop a wall that was already playing', async () => {
 		const wall = new Wall();
 		await wall.open();
@@ -1335,7 +1155,6 @@ describe('coming back to a wall that is already running', () => {
 		const wall = new Wall();
 		await wall.open();
 
-		// Autoplay is off unless the account says otherwise, so a wall arriving is held.
 		expect(wall.paused).toBe(true);
 	});
 });
@@ -1348,7 +1167,6 @@ describe('leaving Theater and coming back', () => {
 		vault.unlocked = false;
 	});
 
-	/* A wall set up and left: two across, the first cell on a clip forty seconds in. */
 	function leave(resumes: boolean) {
 		const wall = showing.ensure();
 		wall.setLayout('side_by_side');
@@ -1447,7 +1265,6 @@ describe('leaving Theater and coming back', () => {
 			leave(true);
 			const stored = sessionStorage.getItem(STORED);
 			expect(stored, 'leaving Theater wrote nothing to the tab').not.toBeNull();
-			// A reload: the page's memory is gone and only the tab's storage is left.
 			showing.resumeChanged(false);
 			sessionStorage.setItem(STORED, stored as string);
 
@@ -1491,7 +1308,6 @@ describe('leaving Theater and coming back', () => {
 	describe('a wall whose other cells were left empty', () => {
 		const STORED = 'sift.theater.kept.account-a';
 		const KNOWN = ['a', 'b', 'c'].map((id) => ({ id, media_type: 'video', concealed: false }));
-		/* What the library would fill a cell with, which nobody handed over. */
 		const LIBRARY = { id: 'z', media_type: 'video', concealed: false };
 		let pages = 0;
 
@@ -1523,7 +1339,6 @@ describe('leaving Theater and coming back', () => {
 			sessionStorage.clear();
 		});
 
-		/* Three cells opened with these handed to them, then left. */
 		async function openedAndLeft(ids: string[]) {
 			const wall = showing.ensure();
 			await wall.open();
@@ -1623,14 +1438,6 @@ describe('leaving Theater and coming back', () => {
 });
 
 describe('silencing everything, and letting it back', () => {
-	/*
-	 * THE MASTER MUTE IS THE SECOND OF TWO, AND LIFTING IT HAS TO BE HEARD.
-	 *
-	 * Every cell starts muted on its own, deliberately: no browser begins several videos with
-	 * sound unasked. So a wall at rest is silent twice over, and a `toggleMaster` that touched only
-	 * one of them would flip a flag with nothing coming out of the speakers: a control that reads
-	 * as broken.
-	 */
 	it('lets the sound back on every cell, not just on the wall', () => {
 		const wall = new Wall();
 		expect(wall.masterMuted, 'a wall does not start silenced').toBe(true);
@@ -1643,13 +1450,6 @@ describe('silencing everything, and letting it back', () => {
 		expect(wall.isAudible(1)).toBe(true);
 	});
 
-	/*
-	 * AND IT UNMUTES EVERY CELL, not only the ones that were already unmuted.
-	 *
-	 * Clearing a cell's own mute only when every cell is muted (so a mute set on one cell an hour
-	 * ago survives a silence-and-back) makes one control do two different things depending on
-	 * state nobody can see. "Unmute all" means all.
-	 */
 	it('unmutes every cell, including one muted by hand', () => {
 		const wall = new Wall();
 		wall.toggleMaster();
@@ -1663,8 +1463,6 @@ describe('silencing everything, and letting it back', () => {
 		expect(wall.all[0].muted).toBe(false);
 	});
 
-	/* Silencing still writes nothing into a cell: a wall that is silent is silent either way, and
-	   the master alone is enough to make it so. */
 	it('silences without writing into each cell', () => {
 		const wall = new Wall();
 		wall.toggleMaster();
@@ -1677,8 +1475,6 @@ describe('silencing everything, and letting it back', () => {
 		);
 	});
 
-	/* Somebody has to be the one the operating system is told about, or the lock screen names
-	   nothing while four cells are playing out loud. */
 	it('points the sound at the cell the keyboard is on when it comes back', () => {
 		const wall = new Wall();
 		wall.focus(1);
@@ -1688,15 +1484,8 @@ describe('silencing everything, and letting it back', () => {
 		expect(wall.heard).toBe(1);
 	});
 
-	/*
-	 * ONE ANSWER FOR ALL OF THEM, which is what makes a press that addresses the whole wall mean
-	 * anything. Flipping each cell to the opposite of itself leaves a wall exactly as it was with
-	 * the two halves swapped, which is the one outcome nobody presses a mute for.
-	 */
 	it('gives every named cell the same answer rather than flipping each', () => {
 		const wall = new Wall();
-		// Three PLACES, because three are named below. Naming a cell the wall is not drawing would
-		// mute something nobody can hear. Positions are what a press addresses; see `Wall.at`.
 		wall.setLayout('side_by_side_by_side');
 		wall.toggleMaster();
 		wall.toggleMute(1);
@@ -1712,9 +1501,6 @@ describe('silencing everything, and letting it back', () => {
 });
 
 describe('talking to every cell in one go', () => {
-	/* The backtick beside the numbers. A SELECTION rather than a second set of shortcuts, so every
-	   verb the bar and the keyboard already have reaches the whole wall without learning a key. */
-
 	it('addresses one cell until it is told otherwise', () => {
 		const wall = new Wall();
 		wall.focus(1);
@@ -1745,14 +1531,6 @@ describe('talking to every cell in one go', () => {
 		expect(wall.addressedAt).toEqual([1]);
 	});
 
-	/*
-	 * THE FLASH IS FOR THE NUMBER, NOT FOR THE PRESS.
-	 *
-	 * Pressing a picture says which cell you meant by being the thing under the pointer; pressing
-	 * `3` says it with a digit, and on a wall of four there is nothing joining the two until the
-	 * wall answers. So the counter the wash replays on is bumped by one of the two and not the
-	 * other: if `focus` bumped it, every click on a cell would flash.
-	 */
 	it('counts a choice made by number, and not a press on the picture', () => {
 		const wall = new Wall();
 		const before = wall.chosenTimes;
@@ -1763,8 +1541,6 @@ describe('talking to every cell in one go', () => {
 		wall.chooseByNumber(1);
 		expect(wall.chosenTimes).toBe(before + 1);
 
-		// Again, on the cell that is already chosen: it has to count, or a second press reads as
-		// having been ignored.
 		wall.chooseByNumber(1);
 		expect(wall.chosenTimes).toBe(before + 2);
 

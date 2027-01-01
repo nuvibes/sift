@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the backend imports before it listens: a count that only falls, and the heavy runtimes that
-belong to work after the start never among them.
-
-Every module imported here is read, and on a first start after an install compiled, before the
-window can be answered; the count is the one figure about it that is the same on every machine.
-A new module at start is a decision: raise the record in the same change, and say why.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 RECORD = Path(__file__).parent / "data" / "boot_imports.json"
 
-#: How far under the record a count may fall before the record has to come down with it.
 SLACK = 10
 
 _COUNT = (
@@ -34,7 +26,6 @@ _COUNT = (
 
 @pytest.fixture(scope="module")
 def imported() -> dict[str, object]:
-    """One fresh interpreter's imports, read once for both tests."""
     done = subprocess.run(
         [sys.executable, "-c", _COUNT], capture_output=True, text=True, check=True, timeout=120
     )

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The read and each pass after it at its own measured pace, a pass taking its share of the read's
-workers once the read ends, "Estimating." before either, a floor while a walk counts or a kind is
-unpriced, held steady, a stopped row said, each kept."""
 
 from __future__ import annotations
 
@@ -15,8 +12,6 @@ import pytest
 from structlog.testing import capture_logs
 
 import sift.kernel.jobs.ledger as ledger_module
-
-# The `ran` event lands in the workbench's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
@@ -36,13 +31,10 @@ FAMILIES = {"probe": Family.SCAN, "thumbnail": Family.GENERATE}
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pooled, "_STEADY", Steady())
-    # The said lines are read through `capture_logs`, which misses a logger an earlier test used.
     uncached_log(monkeypatch, ledger_module)
 
 
 async def _book(temp_db: Database, **paces: float) -> Ledger:
-    """Ten pictures read at 2 s and ten made at 1 s, then ten minutes of work due for each family
-    named, at that many worker seconds a second."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=FAMILIES)
     for job_type, ms in (("probe", 2000), ("thumbnail", 1000)):
@@ -86,7 +78,6 @@ NO_READ = {**WORK, "probe": KindOfWork(done=10, outstanding=0, failed=0, waiting
 async def _priced_together(
     answer: dict[str, FamilyOfWork], *args: Any, **kwargs: Any
 ) -> dict[str, FamilyOfWork]:
-    """Priced as the page prices it, and said as the page says it once every rule has run."""
     figures: dict[str, pooled.Priced] = {}
     priced = await priced_together(answer, *args, **{**kwargs, "figures": figures})
     await pooled.say(priced, args[2], figures)
@@ -106,8 +97,6 @@ async def test_the_read_and_each_pass_after_it_go_at_their_own_measured_pace(
     book = await _book(temp_db, scan=2.0, generate=0.5)
     answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
 
-    # 200 worker seconds of reading at 2 a second: 100 s. 100 of pictures at a half: 50 done when
-    # the read ends, the other 50 at the half and the 1.5 workers neither uses: 125 s.
     assert (answer["scan"].quick_seconds, answer["scan"].slow_seconds) == (76, 130)
     assert (answer["generate"].quick_seconds, answer["generate"].slow_seconds) == (96, 162)
     assert await _said(temp_db) == [(76, 130, 100, 0), (96, 162, 100, 0)]
@@ -118,8 +107,6 @@ async def test_each_row_logs_the_figures_its_time_was_priced_from(temp_db: Datab
     with capture_logs() as logs:
         await _priced_together(_answer(done=3), WORK, KINDS, book, 4, False)
     said = {one["family"]: one for one in logs if one["event"] == "ledger.said"}
-    # The read: 200 worker seconds at its 2. The pictures: 100 at their half, and of the 4 workers
-    # the 1.5 neither uses go to them when it ends, all of it theirs.
     assert (said["scan"]["pace"], said["scan"]["work"], said["scan"]["freed"]) == (2.0, 200, None)
     generate = said["generate"]
     assert (generate["pace"], generate["work"], generate["freed"]) == (0.5, 100, 1.5)
@@ -170,17 +157,13 @@ async def test_a_least_and_a_row_measuring_are_logged_and_not_scored(temp_db: Da
 async def test_a_pass_with_no_pace_of_its_own_yet_is_measuring_not_priced_at_the_reads(
     temp_db: Database,
 ) -> None:
-    # A read on a share goes at a tenth of a worker: priced at that, 100 worker seconds of
-    # pictures would say hours.
     book = await _book(temp_db, scan=0.1)
     with capture_logs() as logs:
         answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
     generate = answer["generate"]
     assert (generate.quick_seconds, generate.slow_seconds) == (None, None)
-    # Nothing of its own has finished: it waits for its first files, with no clock.
     assert generate.time_unknown == pooled.FIRST_FILES
     said = {one["family"]: one for one in logs if one["event"] == "ledger.said"}
-    # The read's own 2,000 s go on the pass's line, the input it will be priced against.
     assert (said["generate"]["read"], said["generate"]["work"]) == (2000, 100)
     assert (said["scan"]["seconds"], said["scan"]["read"]) == (2000, 2000)
     assert await _said(temp_db) == [(1538, 2600, 100, 0)]
@@ -196,7 +179,6 @@ async def test_a_kind_nobody_priced_keeps_the_pass_calculating(
     priced = await _priced_together(answer, work, KINDS, book, 4, False)
     generate = priced["generate"]
     assert (generate.quick_seconds, generate.time_unknown) == (None, MEASURING)
-    # The least the priced part takes is no range: it is not said, nor scored.
     assert await _said(temp_db) == [(76, 130, 100, 0)]
 
 
@@ -250,10 +232,8 @@ async def test_a_pass_with_no_read_ahead_goes_at_its_own_measured_pace_less_its_
 ) -> None:
     book = await _book(temp_db, generate=0.5)
     answer = {"generate": _row("Generate", ["thumbnail"], 100, outstanding=4, running=4)}
-    # 100 worker seconds at the half a worker it has been getting: 200 s, not 100 / 4.
     priced = await _priced_together(dict(answer), NO_READ, KINDS, book, 4, True)
     assert (priced["generate"].quick_seconds, priced["generate"].slow_seconds) == (153, 260)
-    # Half of them waiting for their task's own run: not this pass's work.
     pooled._STEADY.forget(Family.GENERATE)
     work, kinds = less_standing(NO_READ, KINDS, {"thumbnail": 50}, {"thumbnail": {"image": 50.0}})
     halved = await _priced_together(dict(answer), work, kinds, book, 4, True)
@@ -302,7 +282,6 @@ async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
     answer = await _priced_together(answer, WORK, KINDS, book, 4, False)
 
     assert (answer["scan"].quick_seconds, answer["scan"].time_unknown) == (None, STALLED)
-    # The read stopped: a pass is its own work at its own pace, with no floor from the read.
     assert await _said(temp_db) == [(None, None, 100, 1), (153, 260, 100, 0)]
     book._throughput.pop(Family.GENERATE)
     pooled._STEADY.forget(Family.GENERATE)
@@ -313,8 +292,6 @@ async def test_a_row_that_has_stopped_says_so(temp_db: Database) -> None:
 
 
 async def test_a_pass_with_nothing_to_do_or_behind_others_is_no_stall(temp_db: Database) -> None:
-    """A rescan that found nothing has no files waiting: it is not said, nor scored, to stall. A
-    pass whose turn others' tasks hold keeps its range; alone, the same gap is a stall."""
     book = await _book(temp_db, scan=2.0, generate=0.5)
     for family in (Family.SCAN, Family.GENERATE):
         run = book.open_run(family)
@@ -387,8 +364,6 @@ def test_the_read_is_a_shares_only_while_its_own_reads_waited_most_of_a_minute(
 def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run over the library makes a file's faces and its watermark in one carrier's job, and
-    counts the file once for each: two waiting items cost one carrier's item between them."""
     monkeypatch.setattr(pooled, "registered_product_carriers", lambda: frozenset({"identify_file"}))
     row = _row("Identify", ["identify_file", "face_scan", "watermark_read"], 10)
     work = {
@@ -398,10 +373,8 @@ def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
     prices = {("identify_file", "image"): 1.5, ("identify_file", ANY_KIND): 1.5}
     found = pooled._carried_prices(prices, {Family.IDENTIFY: row}, work)
     assert found[("face_scan", "image")] == found[("watermark_read", ANY_KIND)] == 0.75
-    # A type with a price of its own keeps it.
     own = {**prices, ("face_scan", ANY_KIND): 4.0}
     assert ("face_scan", "image") not in pooled._carried_prices(own, {Family.IDENTIFY: row}, work)
-    # Not while the carrier has work going, which is what makes the files waiting.
     going = {**work, "identify_file": KindOfWork(done=0, outstanding=2, failed=0)}
     found = pooled._carried_prices(own, {Family.IDENTIFY: row}, going)
     assert found[("face_scan", "image")] == found[("watermark_read", "image")] == 0.75
@@ -410,8 +383,6 @@ def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
 def test_a_run_costs_a_carriers_item_for_each_file_of_the_type_most_files_lack(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A hundred files lack their faces and a quarter of them the watermark read too: the run
-    reads a hundred files, so the two types together cost a hundred of its items."""
     monkeypatch.setattr(pooled, "registered_product_carriers", lambda: frozenset({"identify_file"}))
     row = _row("Identify", ["identify_file", "face_scan", "watermark_read"], 125)
     files = {"face_scan": 100, "watermark_read": 25}
@@ -438,7 +409,6 @@ async def test_a_type_of_a_few_files_costs_what_its_first_did_else_its_pass_s_de
     for ms in (4000, 8000):
         book.finished("preview", duration_ms=ms, ok=True, media_type="video")
     assert pooled._with_the_few(prices, own, book)[("preview", ANY_KIND)] == 6.0
-    # Ten are enough to be priced from: they are waited for. A pass with no price at all is too.
     enough = {Family.GENERATE: {**few, ("preview", "video"): 10.0}}
     assert pooled._with_the_few(prices, enough, book) == prices
     assert pooled._with_the_few({}, own, book) == {}
@@ -461,7 +431,6 @@ def test_files_waiting_for_their_task_come_off_their_own_type_and_leave_the_arri
 
 
 async def test_a_pass_still_measuring_says_so_with_no_clock(temp_db: Database) -> None:
-    # Nothing finished yet: it waits for the first files; 5 items in a quarter minute: measuring.
     book = await _book(temp_db, scan=0.1)
     answer = await _priced_together(_answer(), WORK, KINDS, book, 4, False)
     assert answer["generate"].time_unknown == pooled.FIRST_FILES
@@ -474,8 +443,6 @@ async def test_a_pass_still_measuring_says_so_with_no_clock(temp_db: Database) -
 
 
 async def test_a_running_pass_whose_figure_drops_out_keeps_its_range(temp_db: Database) -> None:
-    """Identify showed "About 3 to 6 hours", then a poll priced nothing (its rate between windows):
-    the range stays, counted down, never Estimating; a pass running nothing has none to keep."""
     book = await _book(temp_db)
     now = time.monotonic()
     pooled._STEADY.show(Family.GENERATE, now, 12_000.0, 20_000.0)
@@ -496,30 +463,25 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
 ) -> None:
     book = await _book(temp_db, scan=2.0, generate=0.5)
     await _priced_together(_answer(), WORK, KINDS, book, 4, False)
-    # Half the work gone from an old count would say less: the range shown stands until it lands.
     with capture_logs() as logs:
         held = await _priced_together(_answer(), NO_READ, KINDS, book, 4, False, recount=3.0)
     assert (held["generate"].quick_seconds, held["generate"].slow_seconds) == (96, 162)
     assert held["generate"].time_unknown is None
     assert not [one for one in logs if one["event"] == "ledger.said"]
-    # With no range shown yet: Estimating until the count lands.
     pooled._STEADY.forget(Family.GENERATE)
     fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
-    # The words a priced row with no range says (`_estimating`), with no clock.
     said = pooled._estimating(book, Family.GENERATE)
     assert (fresh["generate"].time_unknown, fresh["generate"].no_end) == tuple(said.values())
     assert fresh["generate"].time_unknown == MEASURING
 
 
 def _hours(*explained: float) -> SimpleNamespace:
-    """A ledger whose run's newest hours are explained by its prices this far (`hours_explained`)."""
     return SimpleNamespace(
         hours_explained=lambda _family, _type, _prices, hours: list(explained)[:hours]
     )
 
 
 def _timed(**seconds: float) -> SimpleNamespace:
-    """A ledger whose types' files left take these seconds (`Ledger.type_seconds`)."""
     return SimpleNamespace(type_seconds=lambda _family, _left, _prices, _within: dict(seconds))
 
 
@@ -527,7 +489,6 @@ def test_a_pass_with_workers_to_spare_ends_with_its_slowest_type_at_its_own_pace
     left = {("face_scan", "image"): 100.0, ("watermark_read", "image"): 100.0}
     book = _timed(face_scan=6000.0, watermark_read=600.0)
     assert pooled._slowest(book, Family.IDENTIFY, left, {}, 60.0) == (6000.0, "face_scan")  # type: ignore[arg-type]
-    # A type that finished none, or too few minutes of it, is not timed.
     assert pooled._slowest(_timed(), Family.IDENTIFY, left, {}, 60.0) == (0.0, None)  # type: ignore[arg-type]
     assert pooled._slowest(_timed(), Family.IDENTIFY, {}, {}, 60.0) == (0.0, None)  # type: ignore[arg-type]
 
@@ -541,7 +502,6 @@ def test_only_a_pass_of_one_type_has_its_kinds_fitted() -> None:
     )
     one = {("a", "video"): 10.0, ("a", "image"): 10.0}
     assert pooled._fitted(book, Family.IDENTIFY, one, prices) == (90.0, True)  # type: ignore[arg-type]
-    # Two types make products of the same files: no minute says which took its time.
     two = {**one, ("b", "image"): 10.0}
     assert pooled._fitted(book, Family.IDENTIFY, two, prices) == (60.0, True)  # type: ignore[arg-type]
 
@@ -564,7 +524,6 @@ def test_a_range_over_kinds_told_apart_reaches_as_far_as_its_figures_lately_miss
     assert swing is None, "an hour's pace says nothing of a mix that moved"
 
     def reach(was: float) -> float:
-        """How far a figure of 1,200 s reaches that `was` this twenty minutes ago."""
         pooled._STEADY.forget(Family.IDENTIFY)
         for now, seconds in ((0.0, was), (1200.0, 1200.0)):
             priced = pooled.Priced(seconds, False, swing=None)
@@ -574,7 +533,6 @@ def test_a_range_over_kinds_told_apart_reaches_as_far_as_its_figures_lately_miss
     assert reach(3600.0) == pytest.approx(1.5)
     assert reach(2400.0) == RATIO, "right all along, and no narrower for it"
     assert reach(24000.0) == pooled.SWING_MOST
-    # A pass with a swing of its own keeps it.
     own = pooled.Priced(1200.0, False, swing=1.6)
     assert pooled._missed(Family.IDENTIFY, own, 2400.0, 10) == 1.6
 
@@ -600,13 +558,10 @@ def test_a_pass_beside_another_is_timed_at_its_own_pace_from_the_other_s_end() -
         )
         return [found[one].seconds for one in (Family.SEMANTIC, Family.IDENTIFY)]
 
-    # An hour together, and the two hours after it at twice the pace.
     assert after(10800.0, 3600.0) == [7200.0, 3600.0]
     assert after(3600.0, 10800.0) == [3600.0, 7200.0]
-    # The other's end not known, or priced from its first minutes: the pace it has now.
     assert after(10800.0, None) == [10800.0, None]
     assert after(10800.0, 3600.0, settled={Family.SEMANTIC}) == [10800.0, 3600.0]
-    # One more beside them whose end is not known: neither is when the pass goes alone.
     rows[Family.GENERATE] = _row("Generate", ["thumbnail"], 10, running=1)
     assert after(10800.0, 3600.0) == [10800.0, 3600.0]
 
@@ -614,7 +569,6 @@ def test_a_pass_beside_another_is_timed_at_its_own_pace_from_the_other_s_end() -
 def test_a_pass_of_one_type_and_several_kinds_ends_when_its_minutes_say(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Its newest items were dear for a moment (100 s at its pace); its minutes say 40."""
     monkeypatch.setattr(pooled, "_pace", lambda _ledger, _family, _worked: 2.0)
     monkeypatch.setattr(pooled, "_swing", lambda *_rest: RATIO)
     book: Any = SimpleNamespace(type_seconds=lambda *_rest: {"t": 40.0})
@@ -627,7 +581,6 @@ def test_a_pass_of_one_type_and_several_kinds_ends_when_its_minutes_say(
         ).seconds
 
     assert seconds({("t", "image"): 9.0, ("t", "video"): 1.0}) == 40.0
-    # Of one kind, or of two types, nothing was told apart: the slower of the two figures.
     assert seconds({("t", "image"): 9.0}) == 100.0
     assert seconds({("t", "image"): 9.0, ("u", "video"): 1.0}) == 100.0
 
@@ -643,9 +596,6 @@ def test_the_pool_has_workers_to_spare_only_beyond_what_the_read_keeps_busy() ->
 
 
 def test_the_work_left_of_a_carried_run_is_priced_over_the_minutes_its_pace_is() -> None:
-    """3,600 products on 1,800 files, the newest items priced dear (2 worker seconds each, 7,200
-    in all) while over the pace's own minutes the run finished 5.4 files a second at 6 worker
-    seconds a second: the files at that rate, 333 s, not 7,200 / 6 = 1,200 s."""
     calls: list[tuple[int, float]] = []
 
     def rate(family: Family, of: int, over: float) -> SimpleNamespace:
@@ -655,12 +605,10 @@ def test_the_work_left_of_a_carried_run_is_priced_over_the_minutes_its_pace_is()
     ledger: Any = SimpleNamespace(rate=rate)
     worked = pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, 1800.0)
     assert worked / 6.0 == pytest.approx(1800 / 5.4)
-    # Tasks a second, not products (two to a file here), over the span the pace is read over.
     assert calls[0] == (time_left.TASKS, time_left.rate_over(1200.0))
     assert pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, None) == 7200.0
     nothing: Any = SimpleNamespace(rate=lambda *_args: None)
     assert pooled._same_window(nothing, Family.IDENTIFY, 7200.0, 6.0, 1800.0) == 7200.0
-    # 2,868 files wait for the carrier: never less than they take, however few products are left.
     carried = pooled._same_window(ledger, Family.IDENTIFY, 600.0, 6.0, None, 2868.0)
     assert carried == pytest.approx(600.0 + 6.0 * 2868 / 5.4)
     more = pooled._same_window(ledger, Family.IDENTIFY, 7200.0, 6.0, 1800.0, 10.0)
@@ -680,12 +628,9 @@ def test_only_a_going_carriers_files_of_one_kind_are_counted_as_tasks(
     assert pooled._tasks_left(own, row, {}) is None, "no carrier going: items keep prices"
     mixed = {**own, ("face_scan", "video"): 10.0}
     assert pooled._tasks_left(mixed, row, going) is None, "two kinds keep prices by kind"
-    # 2,868 files wait for the carrier, most of them for products of no type of this pass: the
-    # pass ends when they do, not after its own 1,800.
     many = {"identify_file": KindOfWork(done=0, outstanding=5, failed=0, waiting=2868)}
     assert pooled._carried_left(row, many) == 2868.0
     assert pooled._carried_left(row, going) is None
-    # Past the files the pass's own items wait in: those are priced already.
     assert pooled._carried_left(row, many, own) == 2868.0 - 1800.0
     assert pooled._carried_left(row, many, {("face_scan", "image"): 3000.0}) is None
 
@@ -693,10 +638,6 @@ def test_only_a_going_carriers_files_of_one_kind_are_counted_as_tasks(
 def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Generate 600 worker seconds left, Identify 1,800, the read 900 that comes first: Generate
-    ends between the read and its own (every worker its own) and all three (Identify first). The
-    read keeps its own pricing, a stopped pass and one with no tasks add nothing, a pass alone ends
-    at the pool's whole rate, and a pool with a worker idle has no bounds."""
     monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
     minute = time.monotonic() // 60 - 2
     held = {Family.GENERATE: [[minute, 60.0, 0.0, 0.0, 3600.0, 0.0]]}
@@ -726,7 +667,6 @@ def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
     assert found[Family.GENERATE] == pytest.approx((1500 / rate, 3300 / rate), rel=1e-3)
     assert found[Family.IDENTIFY] == pytest.approx((2700 / rate, 3300 / rate), rel=1e-3)
     assert set(found) == {Family.GENERATE, Family.IDENTIFY}
-    # Alone on a pool that is the bound, Generate gets every worker: the read first, then its own.
     alone = pooled._bounds(rows, figs, (Family.IDENTIFY,), ledger, workers=1)
     assert alone == {Family.GENERATE: pytest.approx((1500 / rate, 1500 / rate), rel=1e-3)}
     ledger.rate = lambda family, of: SimpleNamespace(per_second=1.0)
@@ -735,16 +675,12 @@ def test_each_pass_beside_others_says_true_bounds_at_the_pool_s_whole_rate(
     capped = pooled._bounds(
         two, figs, (), ledger, set(Family), {"face_scan": half, "face_crop": half}, 1
     )
-    # Identify's 600 tasks, 300 of each type, at its 1 worker second a task, not its 1,800.
     assert capped[Family.IDENTIFY] == pytest.approx((1500 / rate, 2100 / rate), rel=1e-3)
     held.clear()
     assert pooled._bounds(rows, figs, (), ledger, workers=1) == {}, "nothing finished: no rate"
 
 
 def test_a_paused_pass_goes_before_no_other(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Generate 600 worker seconds left on 60 files, settled at 10 a file, beside Identify's 120
-    files and Smart Search's 2,400. Paused, Identify takes no worker until its Resume: Generate's
-    latest is not 1,200 worker seconds later for it, priced at Generate's cost or its own."""
     monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
     minute = time.monotonic() // 60 - 2
     busy = [[minute, 60.0, 0.0, 0.0, 3600.0, 0.0]]
@@ -776,8 +712,6 @@ def test_a_paused_pass_goes_before_no_other(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_pool_is_the_bound_only_while_no_worker_sat_idle() -> None:
-    """Six workers busy over ten minutes make it the bound; it stays while no worker sat idle a
-    whole minute, that ends it, and ten busy minutes bring it back."""
     busy = {pooled.POOL_OVER: 6.0, pooled.IDLE_FOR: 6.0}
 
     def throughput(family: Family) -> SimpleNamespace:
@@ -802,8 +736,6 @@ def test_the_pool_is_the_bound_only_while_no_worker_sat_idle() -> None:
 
 
 def test_work_outside_the_passes_is_not_their_pool_s_rate() -> None:
-    """A merge or a backup runs beside the passes under no pass: its worker seconds are no pass's
-    to be priced at, and a pool it keeps busy is not the passes' bound."""
     other = time_left.Throughput()
     other.done(0.0, 1.0, 0.0, 3600.0)
     ledger: Any = SimpleNamespace(
@@ -813,8 +745,6 @@ def test_work_outside_the_passes_is_not_their_pool_s_rate() -> None:
 
 
 def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
-    """A run's last videos after its pictures cost ten times what its tasks had, and its last
-    pictures after its videos a tenth; the same mix, or a kind with no price, costs the same."""
     done = Counter({"image": 90.0, "video": 10.0})
     read = done
     ledger: Any = SimpleNamespace(kinds_done=lambda family, frames=False: read if frames else done)
@@ -830,7 +760,6 @@ def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
     assert against(image=5.0) == pytest.approx(0.5)
     assert against(image=9.0, video=1.0) == pytest.approx(1.0)
     assert against(audio=5.0) == 1.0
-    # Of videos alone, by the frames read of each: eleven left against four done.
     done = Counter({"video": 10.0})
     read = Counter({"video": 40.0})
     assert against(11.0, video=5.0) == pytest.approx(11 / 4)
@@ -839,9 +768,6 @@ def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
 
 
 def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() -> None:
-    """Pace and tasks a second read over two windows priced 3,000 worker seconds for 1,000 tasks
-    while its tasks cost 2 worker seconds each: 2,000. Under its cost, or with nothing to read,
-    its own figure stands."""
     rates = {time_left.WORK: 6.0, time_left.TASKS: 3.0}
     ledger: Any = SimpleNamespace(
         rate=lambda family, of: SimpleNamespace(per_second=rates[of]) if of in rates else None
@@ -864,8 +790,6 @@ def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() ->
 def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two minutes from its first figure, and the clock starts again once it has no work. A pass
-    not settled beside one that is adds its files at the settled pass's cost a task."""
     monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
     rows = {
         Family.GENERATE: _row("Generate", ["thumbnail"], 10, outstanding=2, running=2),
@@ -880,12 +804,10 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
     assert pooled._settled(rows, figs, 1000.0, book) == set()
     assert pooled._settled(rows, figs, 1119.0, book) == set()
     assert pooled._settled(rows, figs, 1120.0, book) == {Family.GENERATE}
-    # Identify, priced while it waits its turn, starts no clock until its tasks run.
     figs[Family.IDENTIFY] = pooled.Priced(90.0, False, work=1800.0, files=100)
     assert pooled._settled(rows, figs, 1150.0, book) == {Family.GENERATE}
     assert pooled._settled(rows, figs, 1300.0, book) == {Family.GENERATE}
     rows[Family.GENERATE] = rows[Family.GENERATE].model_copy(update={"outstanding": 0})
-    # Its queue empty between two files of its run, the clock goes on; it stops with the run.
     book.run = SimpleNamespace(stopped=False)
     assert pooled._settled(rows, figs, 1200.0, book) == {Family.GENERATE}
     book.run = None
@@ -902,14 +824,12 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
     monkeypatch.setattr(pooled, "IDLE_FOR", pooled.POOL_OVER)
     both = rows | {Family.GENERATE: rows[Family.IDENTIFY]}
     bounds = pooled._bounds(both, figs, (), ledger, workers=1)
-    # Identify's 100 files at Generate's 2 worker seconds a file, not its unsettled 1,800.
     assert bounds[Family.GENERATE] == pytest.approx((600 / rate, 800 / rate), rel=1e-3)
 
 
 def test_a_short_pass_waits_an_eighth_of_what_it_has_left_to_say_its_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """200 files identified in eight minutes said Estimating for four, two of them this wait."""
     monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
     rows = {Family.IDENTIFY: _row("Identify", ["face_scan"], 10, outstanding=2, running=2)}
     book: Any = SimpleNamespace(open_run=lambda _family: None)
@@ -927,8 +847,6 @@ def test_a_short_pass_waits_an_eighth_of_what_it_has_left_to_say_its_time(
 def test_a_paced_pass_with_nothing_priced_is_timed_by_its_files_left_and_never_before_the_read() -> (
     None
 ):
-    """With its own pace measured and no worker seconds priced, a pass's files left at the files a
-    second it finishes are its time; the read it waits on still ends first."""
     rates = {time_left.WORK: 2.0, time_left.ITEMS: 0.5}
     ledger: Any = SimpleNamespace(
         rate=lambda family, of=time_left.ITEMS, over=None: (
@@ -945,7 +863,6 @@ def test_a_paced_pass_with_nothing_priced_is_timed_by_its_files_left_and_never_b
     assert priced(60.0, 100.0) == pooled.Priced(200.0, False, 2.0, None, None, 60.0)
     assert priced(500.0, 100.0).seconds == 500.0, "not before the read"
     assert priced(None, 100.0).seconds == 200.0
-    # No files counted, or no files a second measured: it waits for its first figure.
     assert priced(60.0, 0.0).seconds is None
     del rates[time_left.ITEMS]
     assert priced(60.0, 100.0).seconds is None

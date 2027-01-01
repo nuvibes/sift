@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder of people is measured as a scan measures: in the file's own pixels, against the
-library's quality preset, and a face turned past the preset's angle is kept for its person and
-never compared with anybody."""
 
 from __future__ import annotations
 
@@ -40,13 +37,10 @@ from sift.slices.faces.tests.test_schema_baseline import _parents
 
 pytestmark = pytest.mark.integration
 
-#: The middle preset's bar, the one a library is set to unless somebody changed it.
 BALANCED = Bar(min_pixels=96, min_sharpness=40.0, min_frontality=0.30)
 
 
 class TurnedDetector(FakeDetector):
-    """The closer look finds the face turned part of the way: large, sharp, whole, past the angle."""
-
     def refine(self, frame: np.ndarray, detection: Detection, *, margin: float = 0.8) -> Detection:
         self.refine_calls += 1
         box = detection.box
@@ -59,7 +53,6 @@ class TurnedDetector(FakeDetector):
 def _decoding(
     monkeypatch: pytest.MonkeyPatch, reduced: np.ndarray, own: np.ndarray | None
 ) -> list[object]:
-    """The reduced decode, and `own` for any piece asked of the file at its own size."""
     pieces: list[object] = []
 
     async def decode(path: Path, settings: Settings, **asked: object) -> np.ndarray | None:
@@ -75,7 +68,6 @@ def _decoding(
 async def test_a_face_small_in_the_reduced_decode_is_measured_at_the_files_own_size(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, recognizer: FakeRecognizer
 ) -> None:
-    """A 90-pixel face in a 2,048-pixel decode of a 6,000-pixel photograph is 270 there."""
     reduced = noisy_frame(frames.REFERENCE_LONG_SIDE, 1200, seed=4)
     small = draw_face(reduced, x=900, y=500, size=90)
     left, top, right, bottom = frames.reach(small, reduced.shape[1], reduced.shape[0])
@@ -121,7 +113,6 @@ async def test_a_piece_that_cannot_be_read_is_measured_in_the_decode(
 async def test_the_size_floor_is_the_presets(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, recognizer: FakeRecognizer
 ) -> None:
-    """100 pixels clears the middle preset's 96 and not the strict 112 the import used to read."""
     frame = noisy_frame(400, 400, seed=2)
     box = draw_face(frame, x=100, y=100, size=100)
     _decoding(monkeypatch, frame, None)
@@ -157,8 +148,6 @@ async def test_a_turned_face_is_kept_where_asked_and_refused_where_not(
 
 
 def test_a_turned_face_is_never_the_odd_one_out_nor_counted_toward_the_set() -> None:
-    """Compared with nobody: a turned face does not drag the others' likeness down, nor is it
-    called somebody else for being turned."""
     same = [
         Candidate(path=Path(f"{i}.jpg"), findings=(), vector=person_vector(1)) for i in range(4)
     ]

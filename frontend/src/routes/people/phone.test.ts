@@ -1,4 +1,3 @@
-/* The People wall on a phone: its pages joined, and the letters down its edge in name order. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Wall from './+page.svelte';
@@ -111,7 +110,6 @@ afterEach(() => {
 
 const letters = () => host.querySelector<HTMLElement>('.letters');
 
-/** Press the nth of the letters, `#` being nought: the strip is 270 tall. */
 async function press(index: number) {
 	const strip = letters()!;
 	strip.getBoundingClientRect = () => new DOMRect(0, 0, 30, 270);
@@ -120,7 +118,6 @@ async function press(index: number) {
 	await settle();
 }
 
-/* A whole wall is mounted, some tests more than once: seconds on a loaded runner. */
 vi.setConfig({ testTimeout: 30_000 });
 
 describe('the People wall on a phone', () => {

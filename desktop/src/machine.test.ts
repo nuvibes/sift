@@ -1,5 +1,3 @@
-/* What this computer is, for a window whose library lives on another one. */
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as os from 'node:os';
 
@@ -21,7 +19,6 @@ afterEach(() => {
 	forgetMemory();
 });
 
-/** A machine that answers a question, and counts how often it was asked. */
 function answering(said: string | null) {
 	const asked: string[][] = [];
 	const ask = async (file: string, args: string[]): Promise<string | null> => {
@@ -38,8 +35,6 @@ describe('the memory in this computer', () => {
 		expect(await installedMemory(ask)).toBe(68_719_476_736);
 	});
 
-	/* Asked once. It cannot change while the machine is running, and the query starts a process,
-     so a settings screen opened five times would start five of them for one known answer. */
 	it('asks the machine once and remembers the answer', async () => {
 		const ask = answering('68719476736');
 
@@ -50,7 +45,6 @@ describe('the memory in this computer', () => {
 		expect(ask.asked).toHaveLength(1);
 	});
 
-	/* A number slightly under what is installed is a better answer than no row at all. */
 	it('falls back to what the operating system knows', async () => {
 		expect(await installedMemory(answering(null))).toBe(os.totalmem());
 	});
@@ -59,8 +53,6 @@ describe('the memory in this computer', () => {
 		expect(await installedMemory(answering('Get-CimInstance : Access denied'))).toBe(os.totalmem());
 	});
 
-	/* Zero is not an answer about memory; it is the absence of one, and it must not become a row
-     saying "0 GB". */
 	it('does not take a zero as an answer', async () => {
 		expect(await installedMemory(answering('0'))).toBe(os.totalmem());
 	});
@@ -73,12 +65,9 @@ describe('this computer', () => {
 		expect(machine.thread_count).toBe(os.cpus().length);
 		expect(machine.thread_count).toBeGreaterThan(0);
 		expect(machine.installed_ram_bytes).toBe(68_719_476_736);
-		// Named, or honestly not named. Never an empty string, which draws as a blank row.
 		expect(machine.cpu_model === null || machine.cpu_model.length > 0).toBe(true);
 	});
 
-	/* Threads, not cores. A twelve-core chip with two threads each answers 24, and a row labelled
-     "Cores" over that number is wrong. */
 	it('counts logical processors, which is what Node reports', async () => {
 		const machine = await thisMachine(answering(null));
 
@@ -100,10 +89,6 @@ describe('what this computer is called', () => {
 	});
 });
 
-/* The graphics adapters in THIS computer. */
-/* Both platform branches on every platform, so the shell's coverage counts the same lines on
- * Windows and on the Linux runner: without this, one platform skipped a branch the other ran and
- * the ratchet read the difference as a move. */
 function onPlatform<T>(name: NodeJS.Platform, run: () => T): T {
 	const real = Object.getOwnPropertyDescriptor(process, 'platform');
 	Object.defineProperty(process, 'platform', { value: name, configurable: true });
@@ -145,8 +130,6 @@ describe('the platform each question is asked on', () => {
 });
 
 describe('the graphics adapters in this computer', () => {
-	/* THE ONE THIS EXISTS FOR. Read from `AdapterRAM`, a 16 GB card would have no memory beside it
-     at all, because that field is 32 bits and stops at 4293918720. */
 	it('takes what the driver recorded over the field that stops counting', () => {
 		expect(cardFrom('ACME GPU X16|30.0.1|17179869184|4293918720')).toEqual({
 			name: 'ACME GPU X16',
@@ -158,8 +141,6 @@ describe('the graphics adapters in this computer', () => {
 		expect(cardFrom('An old card|1.0||2147483648')?.vram_bytes).toBe(2147483648);
 	});
 
-	/* At the cap it means "four gigabytes or more" and nothing else, which is not a figure to put
-     on a screen. */
 	it('does not believe that fallback at the cap', () => {
 		expect(cardFrom('A big card|1.0||4293918720')?.vram_bytes).toBeNull();
 	});

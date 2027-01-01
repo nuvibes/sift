@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""When reading watermarks runs, and the switch in front of it."""
 
 from __future__ import annotations
 
@@ -14,8 +13,6 @@ pytestmark = pytest.mark.unit
 
 
 def test_reading_runs_as_files_arrive_once_somebody_turns_it_on() -> None:
-    """The When a value never written reads as. The switch in front of it starts off and is never
-    read through the When; a When somebody chose is stored and stays what they chose."""
     task = registered_schedules()["watermarks"]
     declared = get_registered(ENABLED_KEY)
 

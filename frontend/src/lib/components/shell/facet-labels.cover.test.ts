@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { facetNameKnown, facetValueLabel, rememberFacetNames } from './facet-labels';
 
-/* The store is bounded, so a long session cannot keep every name it was ever sent. */
 const KEPT_AT_MOST = 2000;
 
 function send(facet: string, from: number, count: number): void {

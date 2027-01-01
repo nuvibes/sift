@@ -1,5 +1,3 @@
-/* A video taken off the page has already let go of its source. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Tile from '$lib/components/Tile.svelte';

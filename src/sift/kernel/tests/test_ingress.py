@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ingress gate.
-
-Every accepted format and every evasion has a real file in `fixtures/ingress/`, made by ffmpeg or
-built to be exactly wrong: a new evasion ships with the fixture that proves it is caught.
-"""
 
 from __future__ import annotations
 
@@ -55,14 +50,12 @@ def settings(tmp_path: Path) -> Settings:
 
 @pytest.fixture
 def incoming(tmp_path: Path) -> Path:
-    """A directory Sift wrote to, so a rejected file there is Sift's to move."""
     directory = tmp_path / "incoming"
     directory.mkdir()
     return directory
 
 
 def copy_fixture(name: str, into: Path, *, as_name: str | None = None) -> Path:
-    """Always a copy: the gate *moves* the files it rejects, which would eat the corpus."""
     destination = into / (as_name or name)
     destination.write_bytes((FIXTURES / name).read_bytes())
     return destination
@@ -70,14 +63,10 @@ def copy_fixture(name: str, into: Path, *, as_name: str | None = None) -> Path:
 
 @pytest.fixture(scope="module", autouse=True)
 def corpus_survives() -> Iterator[None]:
-    """Fail loudly if a test damaged the corpus."""
     before = {path.name: path.read_bytes() for path in FIXTURES.iterdir()}
     yield
     after = {path.name: path.read_bytes() for path in FIXTURES.iterdir()}
     assert after == before, "a test used a fixture in place; copy it instead"
-
-
-# --- The allowlist
 
 
 def test_the_allowlist_has_one_entry_per_type() -> None:
@@ -86,8 +75,6 @@ def test_the_allowlist_has_one_entry_per_type() -> None:
 
 
 def test_no_extension_is_claimed_by_two_families() -> None:
-    """No extension is claimed by two families, or the answer would depend on iteration order. Two
-    types in one family is fine: a `.webp` is a still or a GIF."""
     seen: dict[str, str] = {}
     for media in ALLOWED_MEDIA:
         for extension in media.extensions:
@@ -97,7 +84,6 @@ def test_no_extension_is_claimed_by_two_families() -> None:
 
 
 def test_every_extension_has_a_leading_dot() -> None:
-    # `path.suffix` returns ".mp4", so an entry written "mp4" would never match.
     assert all(extension.startswith(".") for extension in ALLOWED_EXTENSIONS)
 
 
@@ -105,12 +91,7 @@ def test_the_types_sift_promises_to_handle_are_all_there() -> None:
     by_kind = {kind: {m.name for m in ALLOWED_MEDIA if m.kind is kind} for kind in Kind}
     assert by_kind[Kind.VIDEO] == {"mp4", "mov", "mkv", "webm"}
     assert by_kind[Kind.IMAGE] == {"jpeg", "png", "webp", "heic", "avif"}
-    # An animated WebP, AVIF or HEIC is a GIF: Sift's word for "it moves, it loops, it has a
-    # length".
     assert by_kind[Kind.GIF] == {"gif", "webp-animated", "avif-sequence", "heic-sequence"}
-
-
-# --- Accepted: real files, made by ffmpeg
 
 
 @pytest.mark.parametrize(
@@ -137,15 +118,11 @@ def test_a_genuine_file_is_accepted(
 
 
 def _ftyp(major: bytes, *compatible: bytes) -> bytes:
-    """An ISO base-media header carrying exactly these brands: the brand arithmetic is under test,
-    and ffmpeg cannot write an animated AVIF or HEIC."""
     body = major + b"\x00\x00\x00\x00" + b"".join(compatible)
     return (len(body) + 4).to_bytes(4, "big") + b"ftyp" + body + b"\x00" * 64
 
 
 def test_an_avif_holding_a_SEQUENCE_is_a_GIF_and_not_a_photograph() -> None:
-    """An animated AVIF is a sequence: it carries both sets of brands, so the sequence set is asked
-    first, or it would be filed as a HEIC photograph with no length."""
     media = detect(_ftyp(b"avis", b"avif", b"msf1", b"iso8", b"mif1", b"miaf", b"MA1B"), b"")
     assert media is not None
     assert (media.name, media.kind) == ("avif-sequence", Kind.GIF)
@@ -153,8 +130,6 @@ def test_an_avif_holding_a_SEQUENCE_is_a_GIF_and_not_a_photograph() -> None:
 
 
 def test_a_HEIC_holding_a_sequence_is_the_same_answer_with_the_other_mime() -> None:
-    """An animated HEIC is the same answer with its own MIME type, which decides whether a browser
-    can draw it."""
     media = detect(_ftyp(b"msf1", b"mif1", b"heic", b"miaf"), b"")
     assert media is not None
     assert (media.name, media.kind) == ("heic-sequence", Kind.GIF)
@@ -162,34 +137,25 @@ def test_a_HEIC_holding_a_sequence_is_the_same_answer_with_the_other_mime() -> N
 
 
 def test_an_avif_holding_ONE_picture_is_a_photograph() -> None:
-    """A still AVIF is a photograph: AV1 brand, no sequence brand."""
     media = detect(_ftyp(b"avif", b"mif1", b"miaf"), b"")
     assert media is not None
     assert (media.name, media.kind) == ("avif", Kind.IMAGE)
 
 
 def test_an_unknown_brand_is_still_an_mp4() -> None:
-    """An unknown brand (`iso5`, on fragmented and HLS-derived files) is still an MP4: ISO
-    base-media is identified structurally, and ffprobe decides whether it decodes."""
     head = b"\x00\x00\x00\x1cftypiso5\x00\x00\x02\x00iso5iso6hlsf" + b"\x00" * 64
     media = detect(head, b"")
     assert media is not None
     assert media.name == "mp4"
 
 
-# --- Rejected: the corpus of evasions
-
-
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        # An executable wearing a video extension: MZ, not ftyp.
         ("disguised_exe.mp4", Reason.SIGNATURE_NOT_ALLOWED),
         ("disguised_html.mp4", Reason.SIGNATURE_NOT_ALLOWED),
         ("disguised_zip.png", Reason.SIGNATURE_NOT_ALLOWED),
-        # A real GIF with a payload welded on after its terminator.
         ("polyglot.gif", Reason.DOES_NOT_END_WHERE_IT_SHOULD),
-        # The same against PNG, whose IEND chunk says where the image ends.
         ("polyglot.png", Reason.DOES_NOT_END_WHERE_IT_SHOULD),
         ("empty.mp4", Reason.EMPTY),
         ("truncated.mp4", Reason.SIGNATURE_NOT_ALLOWED),
@@ -206,12 +172,6 @@ def test_a_disguised_file_is_refused(
 def test_a_real_image_wearing_the_wrong_extension_is_taken_as_what_it_IS(
     incoming: Path, settings: Settings
 ) -> None:
-    """A genuine PNG named `.mp4` is imported as a PNG, not quarantined.
-
-    `classify` has already proved it a media container Sift accepts, so the name check could only
-    refuse real media wearing the wrong extension. The type is read off the result and served with
-    `nosniff`, never guessed from the name.
-    """
     verified = verify_ingress(
         copy_fixture("accepted_png_wearing_mp4.mp4", incoming),
         origin=Origin.DOWNLOAD,
@@ -225,7 +185,6 @@ def test_a_real_image_wearing_the_wrong_extension_is_taken_as_what_it_IS(
 def test_a_disguised_executable_is_still_refused_whatever_it_is_named(
     incoming: Path, settings: Settings
 ) -> None:
-    """A `.mp4` that leads with MZ is still refused, a step earlier, whatever its name."""
     with pytest.raises(IngressRejected) as caught:
         verify_ingress(
             copy_fixture("disguised_exe.mp4", incoming), origin=Origin.DOWNLOAD, settings=settings
@@ -237,7 +196,6 @@ def test_a_disguised_executable_is_still_refused_whatever_it_is_named(
 def test_png_bytes_named_jpg_are_a_png_and_the_log_says_the_name_disagreed(
     incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A PNG under a `.jpg` name is taken by its bytes, and the log says why its type differs."""
     configure_logging("INFO", redact_personal=True)
     named = copy_fixture("accepted.png", incoming, as_name="poster.jpg")
 
@@ -256,7 +214,6 @@ def test_png_bytes_named_jpg_are_a_png_and_the_log_says_the_name_disagreed(
 def test_a_name_in_the_same_family_is_not_said_to_disagree(
     incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A matching name logs nothing: a line per ordinary file would bury the rest."""
     configure_logging("INFO", redact_personal=True)
     verify_ingress(copy_fixture("accepted.png", incoming), origin=Origin.SCAN, settings=settings)
 
@@ -267,7 +224,6 @@ def test_a_name_in_the_same_family_is_not_said_to_disagree(
 def test_noise_bytes_under_a_media_name_are_still_refused(
     named: str, incoming: Path, settings: Settings
 ) -> None:
-    """Bytes with no signature at all are refused whatever the name."""
     noise = incoming / named
     noise.write_bytes(bytes((index * 151 + 7) % 256 for index in range(8192)))
 
@@ -280,7 +236,6 @@ def test_noise_bytes_under_a_media_name_are_still_refused(
 def test_a_web_page_named_mov_is_refused_and_called_a_web_page(
     incoming: Path, settings: Settings
 ) -> None:
-    """A site's error page saved under a video's name is refused and labelled for what it is."""
     page = copy_fixture("disguised_html.mp4", incoming, as_name="clip.mov")
 
     with pytest.raises(IngressRejected) as caught:
@@ -291,7 +246,6 @@ def test_a_web_page_named_mov_is_refused_and_called_a_web_page(
 
 
 def test_the_executable_is_identified_as_one(incoming: Path, settings: Settings) -> None:
-    """The operator is told what it really was: a Windows executable."""
     with pytest.raises(IngressRejected) as caught:
         verify_ingress(
             copy_fixture("disguised_exe.mp4", incoming), origin=Origin.SCAN, settings=settings
@@ -300,8 +254,6 @@ def test_the_executable_is_identified_as_one(incoming: Path, settings: Settings)
 
 
 def test_a_motion_photo_is_still_a_photo(incoming: Path, settings: Settings) -> None:
-    """A motion photo is still a photo: phones append a whole video after the JPEG end marker, so
-    JPEG is exempt from the trailing-data rule."""
     photo = incoming / "motion.jpg"
     photo.write_bytes(
         (FIXTURES / "accepted.jpg").read_bytes() + (FIXTURES / "accepted.mp4").read_bytes()
@@ -323,8 +275,6 @@ def test_a_file_that_cannot_be_read_is_refused(tmp_path: Path, settings: Setting
     ),
 )
 def test_a_named_pipe_is_refused_without_blocking(tmp_path: Path, settings: Settings) -> None:
-    """A FIFO is refused *without hanging*: opened the blocking way it waits for a writer that never
-    comes, so the check runs on a thread that must be finished a moment later."""
     if not hasattr(os, "mkfifo"):
         pytest.skip("no FIFO on this platform")
     fifo = tmp_path / "trap.mp4"
@@ -349,7 +299,6 @@ def test_a_named_pipe_is_refused_without_blocking(tmp_path: Path, settings: Sett
 
 
 def test_an_audio_container_is_not_a_video(incoming: Path, settings: Settings) -> None:
-    """An `.m4a` is audio: MP4 and M4A share a container and differ only by brand."""
     audio = incoming / "song.mp4"
     audio.write_bytes(b"\x00\x00\x00\x18ftypM4A \x00\x00\x02\x00M4A mp42" + b"\x00" * 64)
     with pytest.raises(IngressRejected) as caught:
@@ -360,8 +309,6 @@ def test_an_audio_container_is_not_a_video(incoming: Path, settings: Settings) -
 def test_the_refusal_reason_comes_from_the_code_that_refused_it(
     incoming: Path, settings: Settings
 ) -> None:
-    """A file with PNG's first four bytes and not its next four is refused as a wrong signature:
-    the reason is decided here, never inferred from a third-party matcher's answer."""
     forged = incoming / "forged.png"
     forged.write_bytes(b"\x89PNG\xff\xff\xff\xff" + b"\x00" * 64)
 
@@ -369,15 +316,12 @@ def test_the_refusal_reason_comes_from_the_code_that_refused_it(
         verify_ingress(forged, origin=Origin.DOWNLOAD, settings=settings)
 
     assert caught.value.reason is Reason.SIGNATURE_NOT_ALLOWED
-    # The library still labels it.
     assert caught.value.detected == "image/png"
 
 
 def test_a_file_cut_short_is_not_called_an_appended_payload(
     incoming: Path, settings: Settings
 ) -> None:
-    """A PNG with no end marker is refused for what was observed: it does not end where it
-    should."""
     cut_short = incoming / "cut_short.png"
     cut_short.write_bytes((FIXTURES / "accepted.png").read_bytes()[:-8])
 
@@ -388,7 +332,6 @@ def test_a_file_cut_short_is_not_called_an_appended_payload(
 
 
 def test_a_file_pretending_to_be_matroska_is_refused(incoming: Path, settings: Settings) -> None:
-    """The DocType is walked to, so a file merely containing the word is not Matroska."""
     fake = incoming / "fake.mkv"
     fake.write_bytes(b"\x1a\x45\xdf\xa3" + b"\x00" * 32 + b"matroska" + b"\x00" * 32)
     with pytest.raises(IngressRejected):
@@ -396,7 +339,6 @@ def test_a_file_pretending_to_be_matroska_is_refused(incoming: Path, settings: S
 
 
 def test_a_malformed_ebml_length_is_refused(incoming: Path, settings: Settings) -> None:
-    """An EBML length whose leading bit does not say its width is refused rather than guessed at."""
     malformed = incoming / "malformed.mkv"
     malformed.write_bytes(b"\x1a\x45\xdf\xa3" + b"\x42\x82\x00" + b"matroska" + b"\x00" * 16)
     with pytest.raises(IngressRejected) as caught:
@@ -404,11 +346,7 @@ def test_a_malformed_ebml_length_is_refused(incoming: Path, settings: Settings) 
     assert caught.value.reason is Reason.SIGNATURE_NOT_ALLOWED
 
 
-# --- The extension is a claim, never evidence
-
-
 def test_a_real_video_with_no_extension_is_accepted(incoming: Path, settings: Settings) -> None:
-    """A downloader's temp file has no extension; the bytes decide."""
     result = verify_ingress(
         copy_fixture("accepted.mp4", incoming, as_name="tmp0001"),
         origin=Origin.DOWNLOAD,
@@ -420,7 +358,6 @@ def test_a_real_video_with_no_extension_is_accepted(incoming: Path, settings: Se
 def test_the_same_container_family_is_not_a_contradiction(
     incoming: Path, settings: Settings
 ) -> None:
-    """MP4 and M4V are one family: a phone's `.mp4` detected as M4V is ordinary."""
     result = verify_ingress(
         copy_fixture("accepted.mp4", incoming, as_name="clip.m4v"),
         origin=Origin.SCAN,
@@ -436,9 +373,6 @@ def test_the_extension_check_ignores_case(incoming: Path, settings: Settings) ->
         settings=settings,
     )
     assert result.media.name == "jpeg"
-
-
-# --- Quarantine: Sift moves its own files, and only its own
 
 
 @pytest.mark.parametrize(
@@ -463,7 +397,6 @@ def test_a_file_sift_wrote_is_moved_aside(
 def test_a_file_in_the_users_library_is_never_moved(
     origin: Origin, incoming: Path, settings: Settings
 ) -> None:
-    """A refused file in a user's own library is not moved: that would be Sift losing their file."""
     bad = copy_fixture("disguised_exe.mp4", incoming)
 
     with pytest.raises(IngressRejected) as caught:
@@ -476,11 +409,8 @@ def test_a_file_in_the_users_library_is_never_moved(
 def test_a_note_that_cannot_be_written_still_leaves_the_file_refused(
     incoming: Path, settings: Settings
 ) -> None:
-    """A note that cannot be written beside a moved file does not change the refusal; only the
-    sentence saying why is lost."""
     bad = copy_fixture("disguised_exe.mp4", incoming)
     settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
-    # A DIRECTORY where the moved file's note has to go.
     blocked = settings.quarantine_dir / f"{hashed(str(bad))}-{bad.name}{NOTE_SUFFIX}"
     blocked.mkdir()
 
@@ -493,8 +423,6 @@ def test_a_note_that_cannot_be_written_still_leaves_the_file_refused(
     assert blocked.is_dir(), "and nothing overwrote what was in the way"
 
 
-#: Hostile names Windows refuses to create (a backslash, a control character, trailing dots, a
-#: path past the length limit) are skipped there per case: the filesystem itself refuses them.
 NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT = pytest.mark.skipif(
     sys.platform == "win32",
     reason="Windows will not create a file with this name, so there is nothing to point the gate at",
@@ -504,21 +432,17 @@ NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT = pytest.mark.skipif(
 @pytest.mark.parametrize(
     "hostile_name",
     [
-        # A path separator on Windows, legal in a POSIX name.
         pytest.param(
             r"..\..\windows\system32\evil",
             id="windows_separators",
             marks=NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT,
         ),
-        # A leading dot hides the file from the operator.
         pytest.param("...hidden", id="leading_dots"),
-        # Control characters, in a name a human will handle in a terminal.
         pytest.param(
             "clip\n\r\x1b[31mred",
             id="control_characters",
             marks=NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT,
         ),
-        # The filesystem caps a name at 255 bytes.
         pytest.param("A" * 200 + ".mp4", id="very_long", marks=NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT),
         pytest.param("...", id="nothing_left", marks=NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT),
     ],
@@ -526,7 +450,6 @@ NEEDS_A_FILESYSTEM_THAT_ACCEPTS_IT = pytest.mark.skipif(
 def test_a_hostile_filename_cannot_shape_the_quarantine_path(
     hostile_name: str, incoming: Path, settings: Settings
 ) -> None:
-    """A hostile filename is rebuilt, not reused, in the directory an operator will browse."""
     hostile = incoming / hostile_name
     hostile.write_bytes((FIXTURES / "disguised_exe.mp4").read_bytes())
 
@@ -544,7 +467,6 @@ def test_a_hostile_filename_cannot_shape_the_quarantine_path(
 
 
 def test_quarantining_twice_from_one_path_keeps_both(incoming: Path, settings: Settings) -> None:
-    """Two files quarantined from one temporary name are both kept: the earlier is evidence."""
     first = copy_fixture("disguised_exe.mp4", incoming, as_name="tmp0001")
     with pytest.raises(IngressRejected) as caught_first:
         verify_ingress(first, origin=Origin.DOWNLOAD, settings=settings)
@@ -562,14 +484,12 @@ def test_quarantining_twice_from_one_path_keeps_both(incoming: Path, settings: S
 
 
 def test_a_quarantine_that_cannot_be_written_still_refuses(incoming: Path, tmp_path: Path) -> None:
-    """A broken quarantine directory never turns a rejection into an acceptance."""
     settings = Settings(
         data_dir=tmp_path / "data",
         cache_dir=tmp_path / "cache",
         SIFT_QUARANTINE_DIR=tmp_path / "data" / "quarantine" / "nested",
     )
     (tmp_path / "data").mkdir()
-    # A file where the quarantine directory must go.
     (tmp_path / "data" / "quarantine").write_text("in the way")
 
     bad = copy_fixture("disguised_exe.mp4", incoming)
@@ -580,14 +500,9 @@ def test_a_quarantine_that_cannot_be_written_still_refuses(incoming: Path, tmp_p
     assert caught.value.quarantined_to is None
 
 
-# --- The rejection log tells an admin what happened, and nothing else
-
-
 def test_the_rejection_log_says_what_was_refused_and_which_file(
     incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The rejection log names the file and drops the account name in its path, by the logger's
-    own redaction policy."""
     configure_logging("INFO", redact_personal=True)
     bad = copy_fixture("disguised_exe.mp4", incoming, as_name="cute_puppy.mp4")
 
@@ -625,10 +540,8 @@ def test_the_rejection_log_still_loses_the_account_name(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Whose machine this is never survives."""
     configure_logging("INFO", redact_personal=True)
     bad = copy_fixture("disguised_exe.mp4", incoming, as_name="cute_puppy.mp4")
-    # In a home by its own path: the test's folder may be anywhere.
     homes = Path("C:/Users" if os.name == "nt" else "/home")
     refused = homes / "kate" / "Videos" / "cute_puppy.mp4"
     real = ingress.read_ends
@@ -647,8 +560,6 @@ def test_the_rejection_log_still_loses_the_account_name(
 async def test_the_decoder_says_why_it_could_not_read_the_file(
     incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """ffprobe's own words ("moov atom not found") are kept: a fact about the file, not the
-    person."""
     configure_logging("INFO", redact_personal=True)
     bad = copy_fixture("corrupt_body.mp4", incoming, as_name="cut_short.mp4")
 
@@ -665,7 +576,6 @@ async def test_the_decoder_says_why_it_could_not_read_the_file(
 def test_the_same_file_gets_the_same_handle_every_time(
     incoming: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """One file can be followed across log lines without the log naming it."""
     configure_logging("INFO", redact_personal=True)
     handles = []
     for _ in range(2):
@@ -675,9 +585,6 @@ def test_the_same_file_gets_the_same_handle_every_time(
         handles.append(json.loads(capsys.readouterr().out.strip().splitlines()[-1])["handle"])
 
     assert handles[0] == handles[1]
-
-
-# --- The decoder check
 
 
 @pytest.mark.integration
@@ -692,8 +599,6 @@ async def test_a_real_video_decodes(incoming: Path, settings: Settings) -> None:
 async def test_a_valid_signature_on_a_corrupt_body_is_refused(
     incoming: Path, settings: Settings
 ) -> None:
-    """A container the signature accepts but ffprobe cannot read is refused, with the exact reason:
-    the exit-code and video-stream guards are separate, and either answer would prove neither."""
     result = verify_ingress(
         copy_fixture("corrupt_body.mp4", incoming), origin=Origin.DOWNLOAD, settings=settings
     )
@@ -709,7 +614,6 @@ async def test_a_valid_signature_on_a_corrupt_body_is_refused(
 async def test_a_container_with_no_picture_in_it_is_refused(
     incoming: Path, settings: Settings
 ) -> None:
-    """A container with no video stream is refused: every accepted type has a picture."""
     result = verify_ingress(
         copy_fixture("audio_only.mp4", incoming), origin=Origin.DOWNLOAD, settings=settings
     )
@@ -739,16 +643,12 @@ async def test_a_file_that_fails_the_decoder_is_quarantined(
 async def test_a_filename_cannot_become_an_ffprobe_option(
     incoming: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file named `-i` still decodes: ffprobe has no `--`, so an absolute path is passed. The path
-    is RELATIVE here, since pytest's temporary paths are absolute and would pass without the
-    guard."""
     copy_fixture("accepted.mp4", incoming, as_name="-i")
     monkeypatch.chdir(incoming)
 
     result = verify_ingress(Path("-i"), origin=Origin.DOWNLOAD, settings=settings)
     assert result.media.name == "mp4"
 
-    # Not raising is the assertion.
     await verify_decodable(result, settings=settings)
 
 
@@ -756,10 +656,8 @@ async def test_a_filename_cannot_become_an_ffprobe_option(
 async def test_a_hung_decoder_does_not_hang_ingestion(
     incoming: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A decoder that spins is given bounded time and refused, or one file stalls the queue."""
     monkeypatch.setattr(ingress, "_PROBE_TIMEOUT_SECONDS", 0.2)
 
-    # One process, no shell: a wrapper that dies while the sleep lives holds the pipe open.
     hangs = stand_in_tool(tmp_path / "tools", "ffprobe-that-hangs", "import time; time.sleep(5)")
 
     settings = Settings(
@@ -772,7 +670,6 @@ async def test_a_hung_decoder_does_not_hang_ingestion(
     with pytest.raises(IngressRejected) as caught:
         await verify_decodable(result, settings=settings)
 
-    # A stall is transient: the next pass asks again.
     assert caught.value.reason is Reason.TIMED_OUT
     assert caught.value.reason in TRANSIENT_REASONS
     assert caught.value.detected == "timeout"
@@ -780,8 +677,6 @@ async def test_a_hung_decoder_does_not_hang_ingestion(
 
 @pytest.mark.integration
 async def test_a_frame_with_too_many_pixels_is_refused(incoming: Path, tmp_path: Path) -> None:
-    """A frame over the pixel ceiling is refused before anything renders it (a decompression bomb);
-    a fake ffprobe stands in for the bomb."""
     fake = stand_in_tool(tmp_path / "tools", "ffprobe-bomb", "print('video,45000,45000')")
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", ffprobe_path=fake)
     result = verify_ingress(
@@ -798,7 +693,6 @@ async def test_a_frame_with_too_many_pixels_is_refused(incoming: Path, tmp_path:
 async def test_a_video_stream_without_dimensions_is_not_refused_here(
     incoming: Path, tmp_path: Path
 ) -> None:
-    """A stream reporting no dimensions is not refused for it; ffmpeg's allocation cap backs it."""
     fake = stand_in_tool(tmp_path / "tools", "ffprobe-nodims", "print('video')")
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", ffprobe_path=fake)
     result = verify_ingress(
@@ -812,7 +706,6 @@ async def test_a_video_stream_without_dimensions_is_not_refused_here(
 async def test_a_broken_ffprobe_refuses_rather_than_waves_through(
     incoming: Path, tmp_path: Path
 ) -> None:
-    """A decoder that cannot run lets nothing in."""
     settings = Settings(
         data_dir=tmp_path / "data",
         cache_dir=tmp_path / "cache",
@@ -823,9 +716,6 @@ async def test_a_broken_ffprobe_refuses_rather_than_waves_through(
     )
     with pytest.raises((IngressRejected, OSError)):
         await verify_decodable(result, settings=settings)
-
-
-# --- The decoder check asked of a reading's own answer (a still read once)
 
 
 def _answering(tmp_path: Path, name: str, body: str) -> Settings:
@@ -860,9 +750,6 @@ async def test_a_readings_own_answer_passes_the_decoder_check_and_is_returned(
 async def test_a_readings_answer_is_refused_for_what_verify_decodable_refuses(
     incoming: Path, tmp_path: Path, body: str, reason: Reason, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same refusals, with the same reasons, as the separate check: no picture, a frame over
-    the pixel ceiling, a tool that failed or said nothing readable. What the tool said is asked
-    here, never how soon: it runs behind everything else, and a stall has a test of its own."""
     monkeypatch.setattr(ingress, "_PROBE_TIMEOUT_SECONDS", 600)
     settings = _answering(tmp_path, "ffprobe-answers", body)
     result = verify_ingress(
@@ -877,7 +764,6 @@ async def test_a_readings_answer_is_refused_for_what_verify_decodable_refuses(
 async def test_a_readings_hung_tool_is_refused_as_a_stall_in_the_checks_time(
     incoming: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The check's own limit holds for the reading that asks it: a stall is transient."""
     monkeypatch.setattr(ingress, "_PROBE_TIMEOUT_SECONDS", 0.2)
     settings = _answering(tmp_path, "ffprobe-that-hangs", "import time; time.sleep(5)")
     result = verify_ingress(
@@ -889,18 +775,13 @@ async def test_a_readings_hung_tool_is_refused_as_a_stall_in_the_checks_time(
     assert caught.value.detected == "timeout"
 
 
-# --- Properties: a byte-signature parser's interesting inputs are the ones nobody wrote down
-
-
 @given(st.binary(max_size=64))
 def test_the_classifier_never_raises(head: bytes) -> None:
-    """Arbitrary bytes may be rejected, never crash the classifier."""
     detect(head, head)
 
 
 @given(st.binary(min_size=1, max_size=512))
 def test_random_bytes_are_not_media(head: bytes) -> None:
-    """Anything accepted was accepted because of a signature."""
     media = detect(head, head)
     if media is not None:
         signatures = (b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"RIFF", b"\x1a\x45\xdf\xa3")
@@ -909,7 +790,6 @@ def test_random_bytes_are_not_media(head: bytes) -> None:
 
 @given(st.binary(min_size=1, max_size=32))
 def test_a_truncated_real_file_never_becomes_something_else(prefix: bytes) -> None:
-    """A truncated real file never becomes a different accepted type."""
     genuine = (FIXTURES / "accepted.png").read_bytes()
     for cut in range(1, min(len(genuine), 40)):
         media = detect(genuine[:cut], prefix)
@@ -918,7 +798,6 @@ def test_a_truncated_real_file_never_becomes_something_else(prefix: bytes) -> No
 
 @given(st.binary(min_size=1, max_size=16).filter(lambda b: not b.endswith(b"\x3b")))
 def test_appending_bytes_to_a_terminated_format_breaks_it(payload: bytes) -> None:
-    """Bytes after a terminated format's end mean it is not that format."""
     gif = (FIXTURES / "accepted.gif").read_bytes()
     assert detect(gif, gif[-32:]) is not None
 
@@ -926,11 +805,7 @@ def test_appending_bytes_to_a_terminated_format_breaks_it(payload: bytes) -> Non
     assert detect(welded, welded[-32:]) is None
 
 
-# --- The gate stays the only way in
-
-
 def test_no_feature_bypasses_the_gate() -> None:
-    """No feature bypasses the gate: the risk is a new ingress path that never knew of it."""
     slices = Path(__file__).parents[2] / "slices"
     assert list(unguarded_ingress(slices)) == []
 
@@ -938,7 +813,6 @@ def test_no_feature_bypasses_the_gate() -> None:
 def test_the_bypass_check_catches_a_feature_that_hashes_without_verifying(
     tmp_path: Path,
 ) -> None:
-    """The bypass check catches a feature that skips the gate."""
     (tmp_path / "sneaky").mkdir()
     (tmp_path / "sneaky" / "importer.py").write_text(
         "from sift.kernel.content import ingest\ndef run(path):\n    return ingest(path)\n"
@@ -948,7 +822,6 @@ def test_the_bypass_check_catches_a_feature_that_hashes_without_verifying(
 
 
 def test_the_bypass_check_catches_a_forged_proof(tmp_path: Path) -> None:
-    """A feature minting its own `IngressResult` has forged the proof."""
     (tmp_path / "sneaky").mkdir()
     (tmp_path / "sneaky" / "importer.py").write_text(
         "from sift.kernel.ingress import IngressResult\n"
@@ -960,7 +833,6 @@ def test_the_bypass_check_catches_a_forged_proof(tmp_path: Path) -> None:
 
 
 def test_the_bypass_check_catches_a_second_copy_of_the_allowlist(tmp_path: Path) -> None:
-    """A feature's own list of media types is a second allowlist."""
     (tmp_path / "sneaky").mkdir()
     (tmp_path / "sneaky" / "scanner.py").write_text(
         "MEDIA = {'.mp4', '.mkv', '.webm', '.jpg'}\n"
@@ -972,7 +844,6 @@ def test_the_bypass_check_catches_a_second_copy_of_the_allowlist(tmp_path: Path)
 
 
 def test_the_bypass_check_catches_an_allowlist_hiding_in_a_dict(tmp_path: Path) -> None:
-    """A dict is a second allowlist as surely as a set."""
     (tmp_path / "sneaky").mkdir()
     (tmp_path / "sneaky" / "codecs.py").write_text(
         "CODEC_FOR = {'.mp4': 'h264', '.mkv': 'h264', '.webm': 'vp9', '.jpg': None}\n"
@@ -984,12 +855,10 @@ def test_the_bypass_check_catches_an_allowlist_hiding_in_a_dict(tmp_path: Path) 
 
 
 def test_the_bypass_check_is_quiet_on_a_feature_that_does_it_right(tmp_path: Path) -> None:
-    """A feature that does it right passes."""
     (tmp_path / "good").mkdir()
     (tmp_path / "good" / "importer.py").write_text(
         "from sift.kernel.content import ingest\n"
         "from sift.kernel.ingress import Origin, verify_ingress\n"
-        # A list of strings a feature may have; only one like the media allowlist is a copy.
         "PARTIAL_SUFFIXES = ('.part', '.tmp')\n"
         "def run(path, settings):\n"
         "    checked = verify_ingress(path, origin=Origin.UPLOAD, settings=settings)\n"
@@ -999,7 +868,6 @@ def test_the_bypass_check_is_quiet_on_a_feature_that_does_it_right(tmp_path: Pat
 
 
 def test_the_bypass_check_leaves_a_features_own_tests_alone(tmp_path: Path) -> None:
-    """A feature's own tests may build rejected files and forged proofs."""
     (tmp_path / "feature" / "tests").mkdir(parents=True)
     (tmp_path / "feature" / "tests" / "test_it.py").write_text(
         "from sift.kernel.ingress import IngressResult\n"
@@ -1011,7 +879,6 @@ def test_the_bypass_check_leaves_a_features_own_tests_alone(tmp_path: Path) -> N
 
 
 def test_the_bypass_check_does_not_trip_over_an_unusual_call(tmp_path: Path) -> None:
-    """A call that is neither a name nor an attribute does not crash the check."""
     (tmp_path / "odd").mkdir()
     (tmp_path / "odd" / "weird.py").write_text(
         "HANDLERS = [lambda p: p]\n"
@@ -1022,7 +889,6 @@ def test_the_bypass_check_does_not_trip_over_an_unusual_call(tmp_path: Path) -> 
 
 
 def test_a_swapped_file_is_let_in_as_a_swap(incoming: Path, settings: Settings) -> None:
-    """A swap's file is verified like the others, its origin carried, and it is Sift's to move."""
     result = verify_ingress(
         copy_fixture("accepted.mp4", incoming), origin=Origin.SWAP, settings=settings
     )
@@ -1043,21 +909,13 @@ def test_the_result_carries_what_was_decided(incoming: Path, settings: Settings)
         result.size = 0  # type: ignore[misc]
 
 
-# --- animated WebP
-#
-# Served where GIFs were; ffmpeg cannot demux the animation chunks, so accepted as an image it
-# would be a row that never finishes importing.
-
-
 def _webp(chunk: bytes, flags: int = 0) -> bytes:
-    """A WebP header: RIFF, a length, WEBP, then the first chunk and its payload."""
     payload = bytes([flags]) + b"\x00" * 9
     body = b"WEBP" + chunk + len(payload).to_bytes(4, "little") + payload
     return b"RIFF" + len(body).to_bytes(4, "little") + body
 
 
 def test_an_animated_webp_is_a_GIF_rather_than_an_image(incoming: Path, settings: Settings) -> None:
-    """An animated WebP is a GIF, down the path GIFs take, not a still."""
     written = incoming / "animated.webp"
     written.write_bytes(_webp(b"VP8X", flags=0x12))
 
@@ -1070,7 +928,6 @@ def test_an_animated_webp_is_a_GIF_rather_than_an_image(incoming: Path, settings
 def test_a_still_webp_with_an_extended_header_is_still_accepted(
     incoming: Path, settings: Settings
 ) -> None:
-    """The extended header is not the animation flag: it carries alpha and profiles on stills."""
     written = incoming / "still.webp"
     written.write_bytes(_webp(b"VP8X", flags=0x10))
 
@@ -1087,7 +944,6 @@ def test_an_ordinary_webp_is_not_mistaken_for_a_GIF(incoming: Path, settings: Se
 async def test_an_animated_webp_is_checked_by_the_tool_that_can_read_one(
     incoming: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An animated WebP is checked by libwebp's own tools, not ffprobe, which cannot demux it."""
     from sift.kernel import webp
 
     written = incoming / "moving.webp"
@@ -1109,8 +965,6 @@ async def test_an_animated_webp_is_checked_by_the_tool_that_can_read_one(
 async def test_an_animated_webp_that_will_not_open_is_refused_with_what_went_wrong(
     incoming: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A still wearing the animation flag, a truncated download or a missing tool: one refusal,
-    keeping the tool's own words."""
     from sift.kernel import webp
 
     written = incoming / "broken.webp"
@@ -1131,7 +985,6 @@ async def test_an_animated_webp_that_will_not_open_is_refused_with_what_went_wro
 async def test_an_animated_webp_too_big_to_decode_is_refused_like_any_other(
     incoming: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same pixel ceiling holds for an animated WebP's canvas."""
     from sift.kernel import webp
 
     written = incoming / "enormous.webp"
@@ -1152,7 +1005,6 @@ async def test_an_animated_webp_too_big_to_decode_is_refused_like_any_other(
 def test_a_webp_truncated_before_its_flags_is_not_read_past_its_end(
     incoming: Path, settings: Settings
 ) -> None:
-    """A short read answers "not a GIF" rather than reading past what it was given."""
     written = incoming / "short.webp"
     written.write_bytes(b"RIFF\x08\x00\x00\x00WEBPVP8X")
 
@@ -1162,8 +1014,6 @@ def test_a_webp_truncated_before_its_flags_is_not_read_past_its_end(
 def test_a_descriptor_that_is_not_a_regular_file_is_refused_wherever_that_can_happen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The guard asks the descriptor, not the path, what it is, so a swap between check and open
-    cannot slip a special file through: tested on every platform."""
     ordinary = tmp_path / "clip.mp4"
     ordinary.write_bytes(b"\x00" * 64)
     monkeypatch.setattr(os, "fstat", lambda _fd: SimpleNamespace(st_mode=stat.S_IFIFO, st_size=0))
@@ -1208,7 +1058,6 @@ async def test_a_format_sift_leaves_out_is_refused_by_name_where_it_lies(
 async def test_only_the_format_is_asked_as_a_file_comes_in(
     name: str, settings: Settings, incoming: Path
 ) -> None:
-    """A video cut short is its probe's to judge: it may still be on its way."""
     path = copy_fixture(name, incoming)
     found = verify_ingress(path, origin=Origin.UPLOAD, settings=settings)
     await verify_format(found, settings=settings)
@@ -1231,7 +1080,6 @@ async def test_a_tool_that_gives_no_answer_refuses_nothing(
 def test_a_file_that_cannot_be_looked_at_is_not_called_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Refused as what it is: only a file that is not there is no security event."""
 
     def refused(_path: Path) -> str:
         raise PermissionError

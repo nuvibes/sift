@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The end of a recording: the way to the server timed, this browser's half sent with it, the
- * window closing by itself, and what is said when a request fails. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const held = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), fetch: vi.fn() }));

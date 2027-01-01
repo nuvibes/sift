@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The music tables: one fingerprint per file (empty when silent), staged ones by identity, the
-key index and the verified pairs."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ CREATE TABLE IF NOT EXISTS audio_fingerprints_pending (
 )
 """
 
-# `CHECK (id = 1)`: one answer, not a log of them.
 _CREATE_CATCHUP = """
 CREATE TABLE IF NOT EXISTS music_catchup (
   id       INTEGER PRIMARY KEY CHECK (id = 1),
@@ -51,12 +48,10 @@ CREATE TABLE IF NOT EXISTS music_catchup (
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_audio_pending_age ON audio_fingerprints_pending(computed_at)",
     "CREATE INDEX IF NOT EXISTS ix_audio_keys_asset ON audio_fingerprint_keys(asset_id)",
-    # The primary key reads a file's pairs where it is `a_id`.
     "CREATE INDEX IF NOT EXISTS ix_music_pairs_b ON music_pairs(b_id)",
 )
 
 
-#: Counted per user against the whole library.
 WAITING_KIND = "music_waiting"
 WAITING_SCOPE = "library"
 
@@ -66,7 +61,6 @@ CREATE TABLE IF NOT EXISTS music_waiting (
 ) WITHOUT ROWID
 """
 
-#: A probed file with a sound track and no fingerprint row waits; the kernel writes the SQL.
 WAITING = Waiting(
     table="music_waiting",
     done="audio_fingerprints",
@@ -96,7 +90,6 @@ CREATE TABLE IF NOT EXISTS music_pairs (
 ) WITHOUT ROWID
 """
 
-#: Version 4: moved onto the songs by catalog step 81, then dropped here.
 _DROP_NAMES = "DROP TABLE IF EXISTS music_names"
 
 _CREATE_NAME_REFUSALS = """
@@ -121,7 +114,6 @@ CREATE TABLE IF NOT EXISTS music_lookups (
 )
 """
 
-#: One row, never a setting, which any admin write could point at another secret.
 _CREATE_LOOKUP_KEY = """
 CREATE TABLE IF NOT EXISTS music_lookup_key (
   id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -162,7 +154,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await waiting.start(connection, WAITING)
     if 0 < on_disk < 4:
         await connection.execute(_DROP_NAMES)
-    # Version 5: credit the artists of answers already kept; a song credited already is left alone.
     if 0 < on_disk < 5:
         rows = await connection.execute_fetchall(_KEPT_ARTISTS)
         await songs.credit_kept_answers(
@@ -173,18 +164,15 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             await connection.execute(statement)
 
 
-# Depends on `content` (triggers on `assets`) and `catalog` (step 81 reads `music_names`).
 register_schema_initializer(
     COMPONENT, VERSION, initialize, depends_on=["content", "catalog"], baseline=3
 )
 register_waiting(WAITING)
 
-#: The scope is written into the text so the statement is a constant.
 _WAITING_SOURCE = "(SELECT asset_id, 'library' AS scope FROM music_waiting)"
-if f"'{WAITING_SCOPE}'" not in _WAITING_SOURCE:  # pragma: no cover (an edit)
+if f"'{WAITING_SCOPE}'" not in _WAITING_SOURCE:  # pragma: no cover
     raise RuntimeError("the waiting source and its scope disagree")
 
-# Counted per user by the visibility component, so the card hides what the vault hides.
 register_counted(
     Counted(
         WAITING_KIND,

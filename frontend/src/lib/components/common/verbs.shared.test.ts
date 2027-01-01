@@ -1,13 +1,3 @@
-/*
- * A file's menu and a wall's menu open with the same row, and every row the two carry says the
- * same words with the same glyph in the same part of the menu, in the same order. A guest's file
- * menu opens Add to on their own collections and the heart; a guest's wall, with nothing else to
- * put a thing on, stands the heart on its own in its whole instruction.
- *
- * Both lists are built at their widest (an admin, every handler) because a row absent from both
- * is not drift, and a narrower case would hide the rows that are. The rows compared are the
- * flattened ones, doors opened, so a row cannot differ by hiding inside Add to.
- */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fileVerbs, withoutVerbs, type FileVerbHandlers } from '$lib/grid/verbs';
@@ -16,7 +6,6 @@ import { flatVerbs, menuVerbs, type Verb, type VerbPick } from './verbs';
 
 const noop = () => {};
 
-/** A list that answers nothing: the five places a file can be put are lists, not presses. */
 const PICK: VerbPick = {
 	kind: 'tag',
 	plural: 'tags',
@@ -82,7 +71,6 @@ const fileMenu = menuVerbs(
 );
 const wallMenu = menuVerbs(entityVerbs({ isAdmin: true, handlers: WALL }));
 
-/* The third menu: a guest's, on a file and on a wall. */
 const guestFileMenu = menuVerbs(
 	fileVerbs(
 		{
@@ -99,10 +87,6 @@ const guestFileMenu = menuVerbs(
 );
 const guestWallMenu = menuVerbs(entityVerbs({ isAdmin: false, handlers: WALL }));
 
-/*
- * The one shared row whose words differ on purpose: a file's opens "Remove" (the file stays on
- * disk), a wall's "Delete" (the record goes). Its place, last and alone, is still held below.
- */
 const WORDED_APART = new Set(['delete']);
 
 function byId(verbs: readonly Verb[]): Map<string, Verb> {
@@ -185,8 +169,6 @@ describe('no menu', () => {
 	});
 
 	it('keeps a verb its screen took away inside a door', () => {
-		/* Loops draws a Tag of its own (the loop's, not the file's) and takes the file's away. The
-		   file's Tag lives inside Add to, so taking it away has to reach in there. */
 		const loops = flatVerbs(withoutVerbs(fileMenu, ['tag', 'delete']));
 		expect(loops.map((verb) => verb.id)).not.toContain('tag');
 		expect(loops.map((verb) => verb.id)).toContain('collect');
@@ -200,7 +182,6 @@ describe('no menu', () => {
 			'favorite'
 		]);
 		expect(emptied.map((verb) => verb.id)).not.toContain('add');
-		// And the grid takes a wall's verbs away through it, on the bar and the menu alike.
 		expect(readFileSync('src/lib/components/AssetGrid.svelte', 'utf8')).toContain(
 			'withoutVerbs(all, hideVerbs)'
 		);
@@ -209,8 +190,6 @@ describe('no menu', () => {
 
 describe('the rows both menus carry', () => {
 	it("are made by the shared builders, never declared again in the file's menu", () => {
-		// One declaration, so a shared row's words, glyph and part cannot come apart between the
-		// two menus.
 		const source = readFileSync('src/lib/grid/verbs.ts', 'utf8');
 		for (const row of ["id: 'add'", "id: 'favorite'", "id: 'pin'", "id: 'rate'"]) {
 			expect(source, row).not.toContain(row);

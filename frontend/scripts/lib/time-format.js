@@ -1,9 +1,3 @@
-// What `check_one_time_format.js` counts, as a function of one file's code, so the unit suite can
-// hand it lines and watch it refuse them without planting anything in the source tree.
-//
-// The gate's own header says what each shape is and why; this is only the reading of them.
-
-/** Each shape, with the words the gate prints beside a line it found. */
 const SHAPES = [
 	{ what: 'a locale date or time method', find: /\.toLocale(?:Date|Time)String\s*\(/g },
 	{ what: "a Date's fixed-English string", find: /\.to(?:Date|Time|UTC)String\s*\(/g },
@@ -23,9 +17,6 @@ const SHAPES = [
 		what: 'a date built by hand',
 		find: /\$\{[^}]*\.get(?:UTC)?(?:FullYear|Month|Date|Hours|Minutes|Seconds)\(\)/g
 	},
-	/* A rung of a relative ladder: a number with "ago" after it ("${minutes}m ago", "3 hours ago"),
-	   or "in" before one with a unit after ("starts in ${hours}h"). The number is what makes it a
-	   rung. "Asked longer ago" is the name of a filter bucket, not a moment being said. */
 	{
 		what: 'a second ladder of relative words',
 		find: /(?:\}|\d)\s?(?:[a-z]+\s)?ago\b/g
@@ -36,10 +27,7 @@ const SHAPES = [
 	}
 ];
 
-/**
- * Names the code bound to a Date, so `when.toLocaleString()` is caught as well as the literal.
- *
- * @param {string} code
+/** @param {string} code
  * @returns {Set<string>}
  */
 function datesNamedIn(code) {
@@ -60,11 +48,7 @@ function lineOf(text, index) {
 	return text.slice(0, index).split('\n').length;
 }
 
-/**
- * Every line of `code` (comments already taken out) that writes a date, as `{ line, what }`,
- * in line order, one entry per line however many shapes it holds.
- *
- * @param {string} code
+/** @param {string} code
  * @returns {{ line: number, what: string }[]}
  */
 export function datesWrittenIn(code) {

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A decision's line, worded when it is shown, for whoever is reading it.
-
-The area that wrote a decision says what it did; this reader says who did it and what each thing
-it names is called now. So every case here is one of those two questions: the doer as this reader
-may be told it, and a thing that is still there, renamed, merged away, deleted, or never had a name.
-"""
 
 from __future__ import annotations
 
@@ -16,8 +10,6 @@ from pathlib import Path
 
 import pytest
 
-# Imported for their side effect: registering the tables the record and the stash-boxes live in,
-# so a kernel database has them.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
@@ -36,8 +28,6 @@ RENAMED = "01HX0000000000000000000402"
 MERGED_AWAY = "01HX0000000000000000000403"
 DELETED = "01HX0000000000000000000404"
 NAMELESS_GONE = "01HX0000000000000000000405"
-# A chain of four merges, every link of it gone: the reader follows as far as it may and names the
-# last one it reached.
 CHAIN = [f"01HX000000000000000000041{n}" for n in range(5)]
 BOX = "01HX0000000000000000000420"
 SHOOT = "01HX0000000000000000000421"
@@ -47,8 +37,6 @@ GONE_USER = "01HX0000000000000000000423"
 
 @dataclass
 class Area:
-    """A reverser that words its own decisions from a table of answers, one per receipt."""
-
     name: str
     answers: Mapping[str, Callable[[Recorded], Worded | None]] = field(default_factory=dict)
     reversible: bool = True
@@ -65,8 +53,6 @@ class Area:
 
 @dataclass
 class Unworded:
-    """A reverser that cannot word anything: its receipts keep their stored titles."""
-
     name: str
     reversible: bool = True
 
@@ -91,7 +77,6 @@ async def decide(
     object_name: str | None = None,
     subjects: tuple[tuple[str, str, str | None], ...] = (),
 ) -> StoredRow:
-    """One receipt in the record, with the ledger's columns beside it, as a page reads it back."""
     await database.execute(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at,"
         " verb, actor_kind, actor_id, object_kind, object_id, object_name)"
@@ -134,7 +119,6 @@ async def person(database: Database, person_id: str, name: str) -> None:
 
 
 async def merge(database: Database, decision_id: str, gone: str, into: str, name: str) -> None:
-    """The ledger's `merged` event: the one going as its subject, the one kept as its object."""
     await decide(
         database,
         decision_id,
@@ -149,7 +133,6 @@ async def merge(database: Database, decision_id: str, gone: str, into: str, name
 
 @pytest.fixture
 async def library(temp_db: Database, actors: Actors) -> Database:
-    """People still here, renamed, merged away and deleted; one stash-box; the record of merges."""
     await person(temp_db, STILL_HERE, "Jane Roe")
     await person(temp_db, RENAMED, "Ada Lovelace")
     await merge(temp_db, "01HX0000000000000000000431", MERGED_AWAY, STILL_HERE, "Jane Roe")
@@ -271,7 +254,6 @@ async def test_each_thing_is_said_as_it_is_now(library: Database, actors: Actors
     assert [(one.id, one.name) for one in renamed.links] == [(RENAMED, "Ada Lovelace")]
     merged = lines["01HX0000000000000000000464"]
     assert [one.id for one in merged.links] == [STILL_HERE]
-    # A merge whose last step is gone too is said in words, with nothing to open.
     assert lines["01HX0000000000000000000465"].links == ()
 
 
@@ -313,7 +295,6 @@ async def test_a_thing_said_with_its_kind_leads_the_line_with_its_link(
 
     lines = await lines_of(library, bench, actors.admin, [(receipt, 1)])
 
-    # The line opens on a name, so no capital is forced on it.
     assert lines[receipt.id].said == "the Person Jane Roe was kept"
 
 
@@ -365,7 +346,6 @@ async def test_a_face_match_is_said_as_the_one_face_sentence(
         " VALUES (?, ?, 1, 'image', ?, ?)",
         (FILE, f"digest-{FILE}", AT, "clip.png"),
     )
-    # A file with no place left is told of as a deleted one is, with no link.
     await library.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'r1', '/r1', ?)",
         (AT,),
@@ -414,8 +394,6 @@ async def test_a_page_that_cannot_be_worded_draws_its_stored_titles(
 async def test_a_folders_recorded_path_is_said_to_an_admin_alone(
     library: Database, actors: Actors
 ) -> None:
-    """A recorded path names the folders above, which a guest was never shown: one still there goes
-    by its own name, and one that went by none."""
     root, there, gone = (f"01HX000000000000000000049{n}" for n in range(3))
     await library.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",

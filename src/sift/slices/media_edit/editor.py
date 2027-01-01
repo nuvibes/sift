@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Answering what an edit would do, and starting one.
-A Save is an ordered list of steps producing one file, refused or allowed as a whole."""
 
 from __future__ import annotations
 
@@ -40,31 +38,24 @@ log = get_logger(__name__)
 
 EDIT = "edit"
 
-#: Its own tag: what was changed is a different question from what was made smaller.
 EDITED_TAG = "Edited"
 
-#: The provenance verb when one Save did several things.
 SEVERAL_OPERATIONS = "edit"
 
 _IMAGE = "image"
 _VIDEO = "video"
 _GIF = "gif"
 
-#: A note cannot change under an asset id, so this cache never goes stale; the bound is memory.
 _REMEMBERED_ORIENTATIONS = 256
 
 
 @dataclass(frozen=True, slots=True)
 class Shape:
-    """A picture's size at some point in the list of steps. Always as it is seen."""
-
     width: int
     height: int
 
 
 class EditService:
-    """The editor's one object. Held at `app.state.editor`."""
-
     def __init__(
         self,
         database: Database,
@@ -91,13 +82,9 @@ class EditService:
         return int(self._clock())
 
     async def _gif_format(self) -> str:
-        """Which format a GIF is written in, read at the moment of asking so a changed setting
-        applies."""
         return resolve_gif_format(await self._read_app_setting(GIF_FORMAT_KEY))
 
     async def verdict(self, asset_id: str, request: EditRequest, *, viewer: Viewer) -> EditVerdict:
-        """What this edit would produce, or why not: refusals raise, a dragged rectangle off the
-        edge answers."""
         asset = await self._settled(asset_id, viewer=viewer)
         filename = await self._filename(asset_id, request.location_id, viewer=viewer)
 
@@ -115,20 +102,16 @@ class EditService:
             )
         if asset.media_type == _GIF:
             raise Refused("You can't trim a GIF.")
-        # A CHECK constraint names exactly the three kinds; kept for when a fourth arrives.
         raise Refused("Sift can't edit this kind of file.")  # pragma: no cover
 
     async def frame_of(self, asset_id: str, *, viewer: Viewer) -> EditFrame:
-        """How big this picture is as it is seen. Asked once, when the editor opens."""
         asset = await self._settled(asset_id, viewer=viewer)
         return EditFrame(asset_id=asset_id, width=asset.width, height=asset.height)
 
     async def settle(self, asset_id: str, *, viewer: Viewer) -> None:
-        """Establish that this user may act on this file, before the route reads the body."""
         await self._settled(asset_id, viewer=viewer)
 
     async def _settled(self, asset_id: str, *, viewer: Viewer) -> Asset:
-        """The asset, once it is established that this user may see it, and then act on it."""
         asset = await self._access.open_asset(viewer, asset_id)
         if asset is None:
             raise NotFound(OUT_OF_REACH)
@@ -139,14 +122,11 @@ class EditService:
     async def _filename(
         self, asset_id: str, location_id: str | None, *, viewer: Viewer
     ) -> str | None:
-        """The source's name: the chosen copy's, since two copies may be named differently."""
         locations = await self._access.locations(viewer, asset_id)
         chosen = [one for one in locations if one.id == location_id] or locations
         return chosen[0].filename if chosen else None
 
     async def orientation_of(self, asset_id: str) -> Orientation:
-        """Which way up this photograph really goes, read once and remembered; upright when
-        unreadable."""
         remembered = self._orientations.get(asset_id)
         if remembered is not None:
             return remembered
@@ -169,14 +149,12 @@ class EditService:
         if fmt is None:
             raise Refused("Sift can't save a picture in this format.")
         if asset.width is None or asset.height is None:
-            # A refusal that fixes itself once probing has run.
             return _refused(
                 asset.id, "Sift hasn't processed this picture yet. Try again in a moment."
             )
 
         seen = Shape(asset.width, asset.height)
 
-        # The rectangle cut is not always the one drawn; every later answer is about the real one.
         asked = settled(request)
         refusal, result = walk_steps(asked.steps, seen)
         if refusal is not None:
@@ -208,7 +186,6 @@ class EditService:
     async def _cut_verdict(
         self, asset: Asset, request: EditRequest, *, filename: str | None, viewer: Viewer
     ) -> EditVerdict:
-        # The request shape guarantees a cut travels alone.
         step = request.steps[0]
         if step.operation not in ON_MOVING:
             raise Refused("You can trim or clip a video, but not crop it.")
@@ -227,10 +204,8 @@ class EditService:
         if start + length > asset.duration_ms:
             return _refused(asset.id, "The end you chose is after the end of the video.")
 
-        # Asked once, so the copy's name and its limits follow the same format.
         gif_format = await self._gif_format() if step.operation is Operation.GIF else None
 
-        # A trim copies packets and is unbounded; the other two are not copies.
         if (too_long := _too_long(step.operation, length, gif_format)) is not None:
             return _refused(asset.id, too_long)
 
@@ -251,15 +226,12 @@ class EditService:
                 extension=extension,
                 gif_format=gif_format,
             ),
-            # A GIF is rebuilt from the marked moment, so it starts exactly there.
             approximate_start=start > 0 and step.operation is Operation.TRIM,
         )
 
     async def _unless_taken(
         self, verdict: EditVerdict, location_id: str | None, *, viewer: Viewer
     ) -> EditVerdict:
-        """The same answer, unless the copy would land on a name already there; said before Save,
-        not in a log."""
         if not verdict.allowed or not verdict.output_filename:
             return verdict
         taken = await self._writer.name_taken_beside(
@@ -270,7 +242,6 @@ class EditService:
         )
         if not taken:
             return verdict
-        # The name stays in the answer: it is what the person is asked to change, ending included.
         return _refused(
             verdict.asset_id,
             f"A file called \u2018{verdict.output_filename}\u2019 already exists in the same"
@@ -280,7 +251,6 @@ class EditService:
     async def _writability(
         self, asset_id: str, request: EditRequest, *, viewer: Viewer
     ) -> str | None:
-        """Whether a produced file may be written beside this one; the job asks again."""
         return await self._writer.writable_beside(
             asset_id, actor=viewer, location_id=request.location_id
         )
@@ -293,7 +263,6 @@ class EditService:
         extension: str,
         gif_format: str | None = None,
     ) -> str:
-        """What the copy is called: the typed stem with the encoded extension, or a derived name."""
         if request.filename is None:
             return operations.output_filename(
                 source_name,
@@ -301,22 +270,17 @@ class EditService:
                 extension=extension,
             )
         try:
-            # Both the stem and the whole name have to be valid: an empty stem would be a hidden
-            # file.
             stem = filenames.check_filename(request.filename)
             return filenames.check_filename(f"{stem}.{extension}")
         except filenames.InvalidFilename as refused:
             raise Refused(str(refused)) from refused
 
     async def start(self, asset_id: str, request: EditRequest, *, viewer: Viewer) -> EditStarted:
-        """Queue the edit after asking the verdict again; the client is never where a rule lives."""
         answer = await self.verdict(asset_id, request, viewer=viewer)
         if not answer.allowed or answer.output_filename is None:
             raise Refused(answer.reason or "Sift can't do that to this file.")
 
-        # The settled request, which the name in `answer` was built from.
         asked = settled(request)
-        # Only a photograph is opened for its note; a cut copies packets.
         turned = (
             orientation.UPRIGHT
             if any(step.operation in ON_MOVING for step in asked.steps)
@@ -328,12 +292,9 @@ class EditService:
                 "asset_id": asset_id,
                 "actor_id": viewer.id,
                 "steps": [step.model_dump(mode="json") for step in asked.steps],
-                # Carried, so the encoder is pointed at the picture the person aimed at.
                 "quarter_turns": turned.quarter_turns,
                 "mirrored": turned.mirrored,
-                # Carried: the name already has this format's extension.
                 "gif_format": await self._gif_format(),
-                # The intent, never the name of what runs. See `register_handlers`.
                 "as_loop": asked.as_loop,
                 "filename": answer.output_filename,
                 "location_id": asked.location_id,
@@ -350,7 +311,6 @@ class EditService:
 
 
 def settled(request: EditRequest) -> EditRequest:
-    """The request as it will really be carried out: a crop snapped onto the colour blocks, once."""
     return request.model_copy(update={"steps": [_settled_step(step) for step in request.steps]})
 
 
@@ -364,9 +324,6 @@ def _settled_step(step: EditStep) -> EditStep:
 
 
 def walk_steps(steps: Sequence[EditStep], frame: Shape) -> tuple[str | None, Shape]:
-    """Every step in turn against the picture it is handed, and what comes out; stops at the first
-    refusal.
-    Not `walk`, which the blocking-call gate matches by name."""
     shape = frame
     for step in steps:
         refusal = _step_refusal(step, shape)
@@ -377,12 +334,10 @@ def walk_steps(steps: Sequence[EditStep], frame: Shape) -> tuple[str | None, Sha
 
 
 def _after(step: EditStep, shape: Shape) -> Shape:
-    """The picture's size once this step has been applied to it."""
     if step.operation is Operation.CROP:
         return Shape(step.width or shape.width, step.height or shape.height)
     if step.operation is Operation.RESIZE:
         width = step.width or shape.width
-        # Rounded the way ffmpeg's `scale=W:-1` rounds it.
         return Shape(width, max(1, round(shape.height * width / shape.width)) if shape.width else 1)
     if step.turn in QUARTER_TURNS:
         return Shape(shape.height, shape.width)
@@ -394,12 +349,10 @@ def _refused(asset_id: str, reason: str) -> EditVerdict:
 
 
 def _step_refusal(step: EditStep, shape: Shape) -> str | None:
-    """Whether one still step's numbers are true of the picture it is handed. Enlarging is refused."""
     if step.operation is Operation.CROP:
         left, top = step.left or 0, step.top or 0
         box_width, box_height = step.width or 0, step.height or 0
         if box_width < 2 or box_height < 2:
-            # A rectangle that snapped to nothing; usually a tap.
             return "The area you selected is too small. Select a larger area."
         if left + box_width > shape.width or top + box_height > shape.height:
             return (
@@ -415,7 +368,6 @@ def _step_refusal(step: EditStep, shape: Shape) -> str | None:
 
 
 def _too_long(operation: Operation, length_ms: int, gif_format: str | None) -> str | None:
-    """Whether this piece is longer than its kind allows, and the sentence with the limit in it."""
     if operation is Operation.GIF and gif_format is not None:
         allowed = LONGEST_GIF_MS[gif_format]
         if length_ms > allowed:
@@ -438,7 +390,6 @@ def _too_long(operation: Operation, length_ms: int, gif_format: str | None) -> s
 
 
 def derived_suffix(steps: Sequence[EditStep], *, gif_format: str | None = None) -> str:
-    """What Sift calls the copy when nobody typed a name."""
     if len(steps) != 1:
         return operations.SEVERAL
     step = steps[0]
@@ -453,7 +404,6 @@ def derived_suffix(steps: Sequence[EditStep], *, gif_format: str | None = None) 
 
 
 def recorded_operation(steps: Sequence[EditStep]) -> str:
-    """The verb the provenance row carries. The one that was done, or the word for several."""
     return steps[0].operation.value if len(steps) == 1 else SEVERAL_OPERATIONS
 
 

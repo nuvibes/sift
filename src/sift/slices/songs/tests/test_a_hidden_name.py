@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""While Hidden is locked, a hidden thing's name is answered as a free one is.
-
-Every kind of thing whose names may repeat is held to it, for creating and for renaming. A tag's
-and a Site's name are unique in the table, so theirs are held only to what the wall shows.
-"""
 
 from __future__ import annotations
 
@@ -48,7 +43,6 @@ def _wall(client: TestClient, kind: str) -> dict[str, str]:
 
 
 def _said(answer, *varies: str) -> tuple[int, dict[str, object]]:  # type: ignore[no-untyped-def]
-    """An answer's status and body, without what differs between any two new things."""
     body = answer.json()
     return answer.status_code, {
         key: value for key, value in body.items() if key not in ("id", "created_at", *varies)
@@ -73,7 +67,6 @@ def test_a_hidden_name_makes_a_thing_of_its_own_as_a_free_name_does(
     assert new != held
     assert _wall(client, kind) == {free.json()["id"]: FREE, new: typed}
 
-    # The hidden one is as it was, and both are there once Hidden is open.
     assert client.get(f"{WALLS[kind]}/{held}").status_code == 404
     assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
     assert _wall(client, kind) == {held: HIDDEN, free.json()["id"]: FREE, new: typed}
@@ -107,7 +100,6 @@ def test_a_shown_name_answers_the_thing_that_carries_it(client: TestClient, kind
 def test_a_thing_whose_every_file_is_hidden_is_still_on_the_wall_by_name(
     client: TestClient, clips: Clips, kind: str
 ) -> None:
-    """So its name being taken says nothing the wall does not."""
     sign_in(client)
     held = _made(client, kind, HIDDEN)
     files: dict[str, object] = {"asset_ids": [clips.first]}
@@ -126,8 +118,6 @@ def test_a_thing_whose_every_file_is_hidden_is_still_on_the_wall_by_name(
 def test_a_name_passes_over_the_hidden_song_for_the_shown_one_of_that_name(
     client: TestClient, clips: Clips
 ) -> None:
-    """Pressed twice it makes one song, whichever of the two is the older, and the hidden song
-    keeps its files."""
     sign_in(client)
     held = named_by_acoustid(client, clips.first, HIDDEN, "rec-1")
     hide_for_caller(client, "song", held)
@@ -145,7 +135,6 @@ def test_a_name_passes_over_the_hidden_song_for_the_shown_one_of_that_name(
 def test_a_hidden_songs_name_in_a_files_music_field_makes_a_song_of_its_own(
     client: TestClient, clips: Clips
 ) -> None:
-    """The file stays in sight: on the hidden song it would leave with it, which says it is there."""
     sign_in(client)
     held = named_by_acoustid(client, clips.first, HIDDEN, "rec-1")
     hide_for_caller(client, "song", held)
@@ -163,7 +152,6 @@ def test_a_hidden_songs_name_in_a_files_music_field_makes_a_song_of_its_own(
 def test_a_name_the_table_holds_once_is_refused_to_a_second(
     client: TestClient, kind: str, made: int
 ) -> None:
-    """Hidden or not, a second tag or Site of the name is never written."""
     sign_in(client)
     held, other = _made(client, kind, HIDDEN), _made(client, kind, OTHER)
     hide_for_caller(client, kind, held)

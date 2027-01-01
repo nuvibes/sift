@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/*
- * A file's facts are written down in ONE place.
- *
- * A size, a length, a frame rate, a shape, an encoder and a bit depth are drawn on several surfaces:
- * the record on the asset page, the stats panel over a clip or a still, the badge on a tile, the
- * duplicate-pair list in settings and a Theater cell. Separate copies of the arithmetic disagree: a
- * six-gigabyte file reads `5.6 GB` in one panel and `6.0 GB` two inches below it, `H.264` in one
- * and `h264` in the other, and every test passes because each number is right about itself.
- *
- * So this refuses the two things a second copy cannot be written without: a ladder of byte units,
- * and a table of encoder names. Neither has any other reason to appear in this codebase, and
- * `src/lib/library/facts.ts` is the one file allowed to hold them.
- *
- * Deliberately narrow. It does not try to recognise "formatting a size" in general: a gate that
- * guesses at intent produces arguments about whether it is right, and this one is answerable by
- * looking. Anything wanting these units or these names imports them.
- */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -24,15 +7,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = resolve(HERE, '..', 'src');
 
-/** The one file that holds them. */
 const ALLOWED = [resolve(SOURCE, 'lib', 'library', 'facts.ts')];
 
-/*
- * Tests are not a second copy.
- *
- * A test that asserts a panel reads `H.264` is the evidence the one definition works, and refusing
- * it would mean the gate could only be satisfied by having no test of the thing it protects.
- */
 const A_TEST = /\.(test|spec)\.(ts|js)$/;
 
 const TELLS = [

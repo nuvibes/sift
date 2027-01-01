@@ -1,5 +1,3 @@
-/* A wall brought up to date by work that finishes, and a placeholder that goes once its file can
- * be drawn. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 import { capture } from '$lib/capture/capture.svelte';
@@ -30,7 +28,6 @@ beforeEach(() => {
 		shown: { view: { top: 0 }, height: 900 },
 		remember: vi.fn()
 	};
-	// A wall makes one as it is set up, so its effects have an owner here too.
 	const Wall = (() => {
 		new WallCatchUp(parts as unknown as ConstructorParameters<typeof WallCatchUp>[0]);
 		return {};

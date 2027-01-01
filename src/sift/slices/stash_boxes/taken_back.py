@@ -1,42 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking back what a stash-box answer wrote on a file, whole, with one History line and its Undo.
-
-## What a take-back takes off, and what it leaves
-
-An answer applied to a file writes through `AssetWriter.write`, and each writer there has its undo
-here or beside it:
-
-| What the answer wrote (`enrich.py`) | What a take-back does |
-| --- | --- |
-| the six columns (`title` ... `music`) | cleared where the file still holds exactly the value the answer offered and no answer still standing says it (`AssetWriter.take_back_fields`); the Undo writes each back where the field is still empty |
-| the addresses (`links`) | the offered ones come off, unless a standing answer says them; the Undo adds them back |
-| the people (`_attribute`) | every row marked `stash_box` that no standing answer names comes off |
-| the tags (`_tag`) | the same |
-| the Site (`_file_under`, the Site's nameless row) | the same |
-| the usernames (`_file_under_accounts`) | the same |
-| a username's person (`_file_under_accounts`) | goes with the username where the username is a shell; a username still standing keeps it, since nothing records who linked it |
-| a person, a username the answer made, and what its box brought (`record_who_invented`, the box links, the starter faces, the creator picture) | removed where nothing else holds it (`catalog.holds_nothing_on`), and put back whole by the Undo |
-| the creator mark (`_mark_creator`) | left: a flag on a person that may have been there before, and nothing records which answer set it; a person the answer made goes as a shell, flag and all |
-| a Site or a tag the answer made, and what its box brought (other names, links, the box link, the Site's nameless row) | removed where nothing else holds it, as a person is, a network above a removed Site asked the same; put back whole by the Undo |
-
-"Standing" is an answer about the same file still applied, read the way the writer read it. Only
-rows marked `stash_box` are ever touched, so a person, a tag or a username somebody filed by hand,
-or a folder pass filed, stays whatever an answer said.
-
-## Why by what the file holds, and not by what the answer said
-
-Looked up by the NAMES an answer gave, a take-back misses rows: a box that files a creator as a
-studio names a Site ("wrenclips (Storefront)") that the write read as her username on Storefront, and a
-name a library holds twice resolves to nobody. So this reads what the file HOLDS from the box and
-keeps only what a standing answer names: what a refused answer wrote cannot outlive it, however it
-was spelled.
-
-## The repair (stash-box version 19)
-
-Every file with a refused answer and none applied, that still holds a row marked `stash_box`,
-loses those rows, and the shells they leave go too: one History line for the library with the
-counts, an Undo that puts every row back, a log line. Safe to run twice: the second finds nothing.
-"""
 
 from __future__ import annotations
 
@@ -70,29 +32,16 @@ from sift.slices.stash_boxes.enrich import IMPORTED
 
 log = get_logger(__name__)
 
-#: The queue whose reverse is a take-back's Undo: the pile of recognised files (`queue.NAME`),
-#: spelled here because that module builds on the service, which builds on this one.
 RECEIPTS = "tagger"
 
-#: The payload keys a take-back's receipt carries for its Undo, beside `TOOK_BACK` and `boxes`.
 ANSWERS = "answers"
 FIELDS = "fields"
 LINKS = "links"
 FILE = "asset_id"
-#: Which boxes spoke about each file, by name, kept in the receipt when it is written. A file's
-#: page names only these (`sentences.took_back_said`). Kept rather than read when the line is
-#: drawn: the file's answers move on afterwards (asked again, applied, an Undo of this very
-#: take-back), and a line that read them then would come to name a box it never took back.
 BY_FILE = "by_file"
 
 
 def still_said(answers: Iterable[Mapping[str, object]]) -> StillSaid:
-    """What these standing answers' fields say, folded, as `StillSaid` compares it.
-
-    Read as the writer reads them: `site` is a Site's name and `accounts` the usernames. A studio
-    the writer read as a username is said both ways, so a row it filed stays whichever reading the
-    file holds.
-    """
     people: set[str] = set()
     tags: set[str] = set()
     sites: set[str] = set()
@@ -128,24 +77,14 @@ def _names(value: object) -> set[str]:
 
 @dataclass
 class TakenBack:
-    """What one take-back took: the rows, the shells, and what its Undo keeps."""
-
     files: list[str] = field(default_factory=list)
     rows: list[Filed] = field(default_factory=list)
-    #: Each shell removed, as (kind, id, name).
     removed: list[tuple[str, str, str]] = field(default_factory=list)
     kept: list[dict[str, object]] = field(default_factory=list)
-    #: Each thing asked whose Hidden holds it, as (kind, id): once, before its first row goes.
     asked: set[tuple[str, str]] = field(default_factory=set)
-    #: The receipt its History line was written as, once it is.
     receipt_id: str | None = None
 
     def counts(self) -> dict[str, int]:
-        """The counts a History line and a log line say.
-
-        The usernames are counted under `accounts`: the log blanks a value under any key naming a
-        username (`log._PERSONAL_KEY_PARTS`), and these are counts, not names.
-        """
         return {
             "files": len(self.files),
             "people": sum(1 for one in self.rows if one.kind == "person"),
@@ -159,7 +98,6 @@ class TakenBack:
 
 
 _USERNAME_OWNER = "SELECT name, person_id FROM usernames WHERE id = ?"
-#: Without the space a name is given while its row is being deleted.
 _PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
 _SITE_NAME = "SELECT rtrim(name) AS name, parent_id FROM sites WHERE id = ?"
 _TAG_NAME = "SELECT name FROM tags WHERE id = ?"
@@ -168,7 +106,6 @@ _TAG_NAME = "SELECT name FROM tags WHERE id = ?"
 async def take_off_on(
     connection: Connection, asset_id: str, still: StillSaid, taken: TakenBack
 ) -> None:
-    """Take off this file every row a stash-box put there that no standing answer still says."""
     rows = [one for one in await filed_by_on(connection, asset_id, IMPORTED) if not still.says(one)]
     await _keep_whose_hidden_on(connection, rows, taken)
     went = await take_off_filed_on(connection, rows)
@@ -180,7 +117,6 @@ async def take_off_on(
 async def _keep_whose_hidden_on(
     connection: Connection, rows: Sequence[Filed], taken: TakenBack
 ) -> None:
-    """Ask it of all `clear_shells_on` may remove for these rows, while their files are on them."""
     things: list[tuple[str, str]] = []
     for one in rows:
         if one.kind != "username":
@@ -201,14 +137,6 @@ async def _keep_whose_hidden_on(
 
 
 async def clear_shells_on(connection: Connection, taken: TakenBack) -> None:
-    """Remove each username, person, Site and tag these rows leave holding nothing, keeping them
-    for the Undo.
-
-    The usernames first: a username still standing holds the person it names and the Site it is
-    on, and one that goes makes both a question too. A Site that goes makes the network above it a
-    question. What the Undo puts back is kept in the order it is written back: the Sites (a network
-    before what is under it), the tags, the people, the usernames that may name them, the filings.
-    """
     people = dict.fromkeys(one.target_id for one in taken.rows if one.kind == "person")
     kept_usernames: list[dict[str, object]] = []
     for username_id in dict.fromkeys(
@@ -249,7 +177,6 @@ async def clear_shells_on(connection: Connection, taken: TakenBack) -> None:
 async def _clear_sites_on(
     connection: Connection, taken: TakenBack
 ) -> list[list[dict[str, object]]]:
-    """Remove the Sites these usernames leave holding nothing, then the networks above them."""
     sites = list(
         dict.fromkeys(
             one.site_id for one in taken.rows if one.kind == "username" and one.site_id is not None
@@ -269,7 +196,6 @@ async def _clear_sites_on(
 
 
 def _and(items: Sequence[str]) -> str:
-    """ "A", "A and B", "A, B and C"."""
     return (
         items[0]
         if len(items) == 1
@@ -280,7 +206,6 @@ def _and(items: Sequence[str]) -> str:
 
 
 def _words(boxes: Sequence[str], taken: TakenBack) -> tuple[str, str]:
-    """The receipt's title and detail. Composed now, as every receipt's are."""
     counts = taken.counts()
     which = _and(list(boxes))
     files = "1 file" if counts["files"] == 1 else f"{counts['files']:,} files"
@@ -318,13 +243,6 @@ async def record_on(
     actor: Actor,
     extra: Mapping[str, object] | None = None,
 ) -> str:
-    """The one History line for a take-back, as a receipt, with what its Undo keeps beside it.
-
-    About every file it took rows off, every shell it removed and every person or tag that stays
-    without a file, so the line is on each of their pages; said the way every take-back of a stash-box's writes is said (`sentences.TOOK_BACK`),
-    with the boxes named and the counts in the payload. `extra` carries `by_file` (`BY_FILE`):
-    which boxes spoke about each file, so a file's own page names only those.
-    """
     names = [name for _, name in boxes]
     payload: dict[str, object] = {TOOK_BACK: reason, "boxes": names, **taken.counts()}
     payload.update(extra or {})
@@ -352,8 +270,6 @@ async def record_on(
     return receipt_id
 
 
-# --- One answer, taken back --------------------------------------------------------------------
-
 _SETTLE_APPLIED = """
 UPDATE asset_stash_box_matches SET state = ?, decided_at = ?
  WHERE asset_id = ? AND box_id = ? AND state = 'applied'
@@ -369,7 +285,6 @@ UPDATE asset_stash_box_matches SET state = ?, decided_at = ?
 """
 
 
-#: The same, for an answer a re-ask replaced: its record and its stored reading go back with it.
 _PUT_ANSWER_BACK_AS_IT_WAS = """
 UPDATE asset_stash_box_matches SET state = ?, decided_at = ?, remote_id = ?, payload = ?
  WHERE asset_id = ? AND box_id = ? AND state = ?
@@ -378,8 +293,6 @@ UPDATE asset_stash_box_matches SET state = ?, decided_at = ?, remote_id = ?, pay
 
 @dataclass(frozen=True, slots=True)
 class AppliedAnswer:
-    """One applied answer to take back: the file, the box, and the box's name for the line."""
-
     asset_id: str
     box_id: str
     box_name: str
@@ -397,16 +310,6 @@ async def take_back_answer_on(
     links: Sequence[str] = (),
     was: tuple[str, str] | None = None,
 ) -> TakenBack | None:
-    """Take back one applied answer on the caller's connection. None where it was not applied.
-
-    The answer is refused, or put back among the questions (`reopen`: the Undo of the press that
-    applied it, or the box asked again and answering differently); what it filed comes off, its
-    shells go, and the file's History gains one line with an Undo that puts the rows, the fields
-    `cleared` and the addresses `links` (taken off by the writer just before) and the answer's
-    state back. `was` is the answer's record and stored reading where a re-ask is about to write
-    a new one over them, so the Undo puts back the answer that was applied and not the question
-    that replaced it. The search index is told in the same write.
-    """
     held = await (
         await connection.execute(_DECIDED_AT, (answer.asset_id, answer.box_id))
     ).fetchone()
@@ -446,8 +349,6 @@ async def take_back_answer_on(
 
 @dataclass(frozen=True, slots=True)
 class PutBack:
-    """What an Undo put back, and what is left for the file's writer: its fields and addresses."""
-
     rows: int
     asset_id: str | None
     fields: Mapping[str, object]
@@ -457,9 +358,6 @@ class PutBack:
 async def put_back_answers_on(
     connection: Connection, receipt_id: str, payload: Mapping[str, object]
 ) -> PutBack:
-    """Undo a take-back on the caller's connection, from its receipt: every row it kept, and each
-    answer's state where nothing has settled it differently since. The fields and addresses are
-    answered for the file's writer, which is the only thing that writes them."""
     kept = await kept_for_undo_on(connection, receipt_id)
     rows = await put_back_on(connection, kept)
     await forget_kept_on(connection, receipt_id)
@@ -493,11 +391,6 @@ async def put_back_answers_on(
     )
 
 
-# --- What a refused answer left behind, repaired once (stash-box version 19) --------------------
-
-#: Every file with a refused answer and none applied that still holds a row a box filed. From the
-#: three join tables' rows marked `stash_box` (two of them sought on their source index), each kept
-#: only where its file qualifies.
 _OWED = """
 SELECT x.asset_id AS asset_id FROM (
   SELECT asset_id FROM asset_people WHERE source = 'stash_box'
@@ -510,10 +403,6 @@ SELECT x.asset_id AS asset_id FROM (
  ORDER BY x.asset_id
 """
 
-#: The same, for an applied answer a box asked again turned back into a question without taking
-#: back what it wrote (stash-box version 20): a waiting answer its box has found more than once.
-#: The second find is the re-ask's mark, so rows a Stash import filed before it had its own word
-#: (`stash_library`), on a file whose only answer is a first question, are not touched.
 _OWED_BY_A_REASK = """
 SELECT x.asset_id AS asset_id FROM (
   SELECT asset_id FROM asset_people WHERE source = 'stash_box'
@@ -528,8 +417,6 @@ SELECT x.asset_id AS asset_id FROM (
  ORDER BY x.asset_id
 """
 
-#: The boxes whose answers in that state those were, by name, and whether any was certain (an
-#: exact match somebody refused, which no line may call a picture match).
 _REFUSED_BY = """
 SELECT b.id AS id, b.name AS name, MAX(m.grade = 'certain') AS certain
   FROM asset_stash_box_matches m JOIN stash_boxes b ON b.id = m.box_id
@@ -537,7 +424,6 @@ SELECT b.id AS id, b.name AS name, MAX(m.grade = 'certain') AS certain
  GROUP BY b.id, b.name ORDER BY b.name, b.id
 """
 
-#: Each of those files with the boxes whose answer in that state it holds, by name.
 _REFUSED_ON_EACH = """
 SELECT m.asset_id AS asset_id, b.name AS name
   FROM asset_stash_box_matches m JOIN stash_boxes b ON b.id = m.box_id
@@ -545,10 +431,6 @@ SELECT m.asset_id AS asset_id, b.name AS name
  ORDER BY m.asset_id, b.name, b.id
 """
 
-#: THE GATE: how many rows a box filed are on files with an answer and none of them applied: every
-#: one refused, or a question again (a box asked again turns an applied answer back into one, and
-#: a question has written nothing). Nought on a library where a refusal and a re-ask each take
-#: back what the answer wrote.
 LEFT_BY_A_REFUSAL = """
 SELECT COUNT(*) AS n FROM (
   SELECT asset_id FROM asset_people WHERE source = 'stash_box'
@@ -562,20 +444,11 @@ SELECT COUNT(*) AS n FROM (
 
 
 async def left_by_a_refusal(database: Database) -> int:
-    """How many rows a box filed still stand on a file whose answers were refused. See the gate."""
     row = await database.fetch_one(LEFT_BY_A_REFUSAL)
     return 0 if row is None else int(row["n"])
 
 
 async def repair(connection: Connection, *, asked_again: bool = False) -> dict[str, int]:
-    """Stash-box version 19: what refused answers left on their files, taken back once; with
-    `asked_again`, version 20: what applied answers a re-ask reopened left (`_OWED_BY_A_REASK`).
-
-    One History line for the library, said by Sift as it updated, with an Undo that puts every row
-    back, and a log line with the counts. Nothing is recorded where nothing was owed, or where the
-    ledger's table is not there yet (a library that has never written a decision has applied no
-    answer either), so a second run finds nothing and says nothing.
-    """
     event = "stashbox.reasked.repaired" if asked_again else "stashbox.refused.repaired"
     state = "waiting" if asked_again else "refused"
     taken = TakenBack()

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A connection opened as the database closes, or whose opening is stopped, is closed with it.
-
-Each connection runs on a thread that ends only when the connection closes; one dropped half
-opened keeps the whole process from exiting."""
 
 from __future__ import annotations
 
@@ -16,8 +12,6 @@ from sift.kernel.db import DEFAULT_READERS, Database, DatabaseError
 
 
 class _HeldOpening:
-    """`Database._set_up` held at its start until let go, with the connection it was handed."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.reached = asyncio.Event()
         self.let_go = asyncio.Event()
@@ -120,8 +114,6 @@ async def test_a_database_opened_again_after_a_close_opens_connections(tmp_path:
 async def test_a_reader_that_waited_for_an_opening_takes_a_connection_given_back_meanwhile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Connections open one at a time; one given back while the next waited its turn is taken,
-    rather than a further one opened."""
     database = Database(tmp_path / "turn.sqlite3", readers=DEFAULT_READERS + 2)
     await database.connect()
     try:

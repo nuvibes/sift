@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The titles' trigram index: built new, written whole by the version 36 step, kept equal to the
-table by its triggers after every kind of write, read by a title term of three characters or more,
-and answering exactly what the LIKE alone answers."""
 
 from __future__ import annotations
 
@@ -182,7 +179,6 @@ def test_only_a_plain_term_of_three_characters_reads_the_index() -> None:
 
 
 def _steps(path: Path, sql: str, bound: dict[str, object] | tuple[object, ...]) -> int:
-    """SQLite's steps for one statement, on a connection of its own."""
     connection = sqlite3.connect(path)
     try:
         taken = [0]
@@ -201,7 +197,6 @@ def _steps(path: Path, sql: str, bound: dict[str, object] | tuple[object, ...]) 
 async def test_a_title_term_reads_its_matches_not_the_library(
     temp_db: Database, tmp_path: Path
 ) -> None:
-    """The same three matches among four times as many files cost the same steps."""
     where, bound = title_filter("harbour").predicate()
     sql = "SELECT a.id FROM assets a WHERE " + where  # noqa: S608
     taken: list[int] = []
@@ -220,6 +215,5 @@ async def test_a_title_term_reads_its_matches_not_the_library(
             rows = await connection.execute_fetchall(sql, bound)
             assert len(list(rows)) == 3
         scan = _steps(tmp_path / "test.sqlite3", _LIKE_ALONE, (like_anywhere("harbour"),))
-    # The index's own pages deepen a little; a walk would cost four times as much, and does.
     assert taken[1] < 2 * taken[0], taken
     assert taken[1] * 20 < scan, (taken, scan)

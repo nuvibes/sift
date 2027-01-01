@@ -1,5 +1,3 @@
-/* The Logs tab in the desktop app: both logs as one list, and Download log, which shares every log
- * whole as one redacted archive and says where it went. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

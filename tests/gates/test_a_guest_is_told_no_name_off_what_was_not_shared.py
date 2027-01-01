@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest is told a name only where it is on something shared with them.
-
-A library where every name below is on private files only, beside a person whose other files ARE
-shared, two guests and an admin. Every GET a guest may call (`MATRIX`), with each value of its
-enumerated parameters and a probe typed into its boxes, is asked as a guest, and no answer may hold
-one of the names. Then the admin and the first guest act, and the second guest's answers must be
-what they were, but for the fields `MOVES_ANYWAY` lists with why.
-"""
 
 from __future__ import annotations
 
@@ -75,7 +67,6 @@ SONG = "01HXQ000000000000000000M01"
 PRIVATE_SONG = "01HXQ000000000000000000M02"
 LOOP = "01HXQ000000000000000000L01"
 
-#: Each name a guest may not be told, all on private files only.
 MARKERS = (
     "zqfolderprivate",
     "zqcopyplace",
@@ -91,10 +82,8 @@ MARKERS = (
     "zqsongprivate",
 )
 
-#: What a guest IS told, so a library a guest sees nothing of cannot pass.
 SHOWN = ("openperson", "openclip")
 
-#: The ids a route's path names, for a thing of this library the guests are shown.
 IDS = {
     "asset_id": SHARED,
     "person_id": PERSON,
@@ -108,11 +97,9 @@ IDS = {
     "folder_id": SHARED_FOLDER,
 }
 
-#: The text typed into a box: the start every marker shares.
 PROBE = "zq"
 _TYPED = frozenset({"q", "prefix", "match", "term", "query", "text"})
 
-#: The routes whose `facet` names one column of a wall, by the wall's own subject.
 _ENTITY_WALLS = {
     "/api/people/facets": "person",
     "/api/sites/facets": "site",
@@ -122,14 +109,12 @@ _ENTITY_WALLS = {
     "/api/songs/facets": "song",
 }
 
-#: Fields of an answer that move for a reason other than another User's act, and why.
 MOVES_ANYWAY: dict[str, str] = {
     "now": "the clock",
     "server_time": "the clock",
     "seconds_ago": "the clock: since the asker gave their own password",
 }
 
-#: Answers that move by design whoever acts, and why.
 ANSWERS_THAT_MOVE = {"/api/assets/random": "a file drawn at random"}
 
 
@@ -183,7 +168,6 @@ def _seed(db_path: Path, tmp_path: Path) -> None:
     write_rows(
         db_path,
         [
-            # The private username and tag on the person, Site and things the guests ARE shown.
             (
                 "UPDATE usernames SET person_id = ? WHERE id IN (?, ?)",
                 (PERSON, USERNAME, PRIVATE_USERNAME),
@@ -205,7 +189,6 @@ def _seed(db_path: Path, tmp_path: Path) -> None:
                 (PHOTO_SET, PRIVATE_TAG),
             ),
             ("INSERT INTO loop_tags (loop_id, tag_id) VALUES (?, ?)", (LOOP, PRIVATE_TAG)),
-            # A second copy of the shared file, in a folder nobody shared, under another name.
             (
                 "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
                 " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 5, 5)",
@@ -225,8 +208,6 @@ def _seed(db_path: Path, tmp_path: Path) -> None:
 
 
 class Library:
-    """The booted app and a client signed in as each of its three Users."""
-
     def __init__(self, client: TestClient) -> None:
         self.app = client
         self.db_path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -263,7 +244,6 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Library]:
 
 
 def _enumerated(path: str) -> list[dict[str, str]]:
-    """The values of a route's enumerated parameters, one ask each, beside the plain ask."""
     asks: list[dict[str, str]] = [{}]
     if path == "/api/assets/facets":
         asks += [
@@ -282,13 +262,10 @@ def _enumerated(path: str) -> list[dict[str, str]]:
     return asks
 
 
-#: Routes left out, and why.
 _NOT_ASKED = {
-    # The bytes of a video, after a wait for a segment no worker here builds.
     "/api/assets/{asset_id}/hls/{segment}": "video bytes",
 }
 
-#: Each kind of thing a related wall is asked of, with the thing of that kind the guests are shown.
 _RELATED = {
     "person": PERSON,
     "site": SITE,
@@ -300,7 +277,6 @@ _RELATED = {
 
 
 def _filled(path: str, params: Mapping[str, str]) -> list[str]:
-    """The route's addresses in this library: each kind of a related wall, else one."""
     given = {**params, **{key: value for key, value in IDS.items() if key in params}}
     if "entity_id" in params:
         return [
@@ -310,14 +286,12 @@ def _filled(path: str, params: Mapping[str, str]) -> list[str]:
 
 
 def _asks() -> list[tuple[str, dict[str, Any]]]:
-    """Every GET a guest may make, filled for this library, each enumerated value and probe."""
     found: list[tuple[str, dict[str, Any]]] = []
     for (method, path), case in sorted(MATRIX.items()):
         if method != "GET" or case.policy is not Policy.AUTHENTICATED or path in _NOT_ASKED:
             continue
         for filled in _filled(path, case.params):
             for extra in _enumerated(path):
-                # A value an enumerated ask gives replaces the matrix's, and a typed box is its own.
                 plain = {k: v for k, v in case.query.items() if k not in _TYPED or not extra}
                 found.append((filled, {**plain, **extra}))
             found.append((filled, {**case.query, **{name: PROBE for name in _TYPED}}))
@@ -343,7 +317,6 @@ def test_no_answer_names_a_thing_on_private_files_only(library: Library) -> None
     assert not told, "\n".join(told)
     for name in SHOWN:
         assert name.encode() in seen, name
-    # Nor does a guest's filter find a file by a name, a username or a folder they are not shown.
     for typed in (
         "filename:zqcopyname",
         "in:zqcopyplace",
@@ -356,7 +329,6 @@ def test_no_answer_names_a_thing_on_private_files_only(library: Library) -> None
 
 
 def _comparable(body: bytes) -> object:
-    """An answer with the fields that move anyway taken out; bytes where it is not JSON."""
     try:
         parsed = json.loads(body)
     except ValueError:
@@ -389,7 +361,6 @@ def test_another_users_acts_move_nothing_a_guest_reads(library: Library) -> None
             client.post(f"/api/assets/{asset}/view", json={"watch_ms": 5000, "ended": True})
             client.put(f"/api/assets/{asset}/favorite", json={"favorite": True})
             client.put(f"/api/assets/{asset}/rating", json={"rating": 4})
-    # An admin's Loop on a shared file is the guests' to see; on a private one it is not.
     admin.post("/api/loops", json={"asset_id": PRIVATE, "start_ms": 0, "end_ms": 900})
     guest.post("/api/loops", json={"asset_id": SHARED, "start_ms": 0, "end_ms": 900})
     made = admin.post("/api/collections", json={"name": "zqmadelater"})
@@ -405,7 +376,6 @@ def test_another_users_acts_move_nothing_a_guest_reads(library: Library) -> None
         cache_dir=Path(str(library.db_path)).parent / "arrived-cache",
         filename="arrived.mp4",
     )
-    # A still drawn for somebody else's picker on a shared file is not the picture its tile shows.
     write_rows(
         library.db_path,
         [

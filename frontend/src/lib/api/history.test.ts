@@ -1,5 +1,3 @@
-/* Asking for a history, and taking one of its events back. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -54,7 +52,6 @@ function event(over: Partial<HistoryEvent> = {}): HistoryEvent {
 
 describe('the address', () => {
 	it('is the file own history, with the id escaped', () => {
-		// An id is minted by Sift and has nothing in it to escape today.
 		void historyOfAsset('01HX/0');
 
 		expect(mocked.get).toHaveBeenCalledWith('/assets/01HX%2F0/history', {
@@ -63,7 +60,6 @@ describe('the address', () => {
 	});
 
 	it('asks for a number of events only when the caller said one', () => {
-		// Left out, the server answers with its own default.
 		void historyOfAsset('a1', { limit: 10 });
 
 		expect(mocked.get).toHaveBeenCalledWith('/assets/a1/history', { query: { limit: 10 } });
@@ -72,9 +68,6 @@ describe('the address', () => {
 
 describe('the answer', () => {
 	it('is the wire shape, unchanged', async () => {
-		// Every sentence in a history is written by the server in the app own voice, so there is
-		// nothing here to translate, and a mapping layer would be the second vocabulary the
-		// sentences exist to avoid.
 		const sent = [
 			{
 				at: 1757000000,
@@ -98,8 +91,6 @@ describe('the other subjects', () => {
 
 		expect(mocked.get).toHaveBeenCalledWith('/people/01HX%2F0/history', { query: { limit: 3 } });
 	});
-
-	/* The escaping rule holds on every address here: the file's first case proves it. */
 });
 
 describe('taking an event back', () => {
@@ -173,8 +164,6 @@ describe('taking an event back', () => {
 
 describe('the four addresses beside a person', () => {
 	it('are each that entity own history, with the id escaped', () => {
-		// Written here and nowhere else, which is what makes this the only place a wrong one can be
-		// caught, and a wrong address reaches somebody as an empty panel with no error on it.
 		void historyOfSite('pf/1');
 		void historyOfTag('t/1');
 		void historyOfCollection('c/1');

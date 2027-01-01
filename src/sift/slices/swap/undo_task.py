@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap's Undo, carried out as a task once its press has written down what it takes back.
-
-The press marks the swap, writes down what the swap made and says the Undo on History, in one
-short write (`receipt.begin`); the task removes the files a batch at a time and lets go of what the
-swap made a paced page per write. It reads what is left from the swap's own lines on the ledger and
-from the plan, never from its payload, so a run after a stop, a restart or a cancel takes up where
-the last one ended. Files leave the disk, so a pause does not stop it part way; Sift stopping hands
-it back between two writes.
-"""
 
 from __future__ import annotations
 
@@ -24,24 +15,18 @@ from sift.slices.swap.session import SwapSessions
 
 log = get_logger(__name__)
 
-#: The task, by the name the queue knows it by.
 UNDO_SWAP: Final = "undo_swap"
 
-#: What the task reaches at run time, wired after the swap: the library, the access layer and the
-#: delete feature's remover.
 Parts = Callable[[], tuple[LibraryStore, Repository, receipt.Remover]]
 
 
 async def start(queue: JobQueue, session_id: str, *, actor_id: str | None) -> str:
-    """Hand a swap's Undo to its task; the id of the task."""
     return await queue.enqueue(
         UNDO_SWAP, {"session": session_id}, requested_by=actor_id, dedupe=True
     )
 
 
 async def resume(queue: JobQueue, sessions: SwapSessions) -> int:
-    """Hand every Undo under way that no task holds to one: at start, and when a press finds one.
-    Writes nothing where none is under way. Returns how many it started."""
     started = 0
     for session_id in await undo_plan.under_way(sessions.store.database):
         if not await queue.is_live(UNDO_SWAP, {"session": session_id}):
@@ -53,13 +38,10 @@ async def resume(queue: JobQueue, sessions: SwapSessions) -> int:
 
 
 def note_of(files: int) -> str:
-    """What an Undo did, in a sentence."""
     return f"Undone: {files:,} {'file' if files == 1 else 'files'} removed from the library."
 
 
 async def acting_admin(access: Repository, asked_by: str) -> Viewer | None:
-    """Who the Undo runs as: whoever pressed it, or any admin once that account is gone or is no
-    longer one. The press was an admin's and History says it, so it is carried out either way."""
     actor = await access.load_viewer(asked_by, show_hidden=True)
     if actor is not None and actor.is_admin:
         return actor
@@ -68,7 +50,6 @@ async def acting_admin(access: Repository, asked_by: str) -> Viewer | None:
 
 
 async def run(context: JobContext, *, sessions: SwapSessions, parts: Parts) -> None:
-    """Carry out the Undo of the task's swap from where it stands."""
     session_id = context.require_str("session", "This task needs the Swap it undoes.")
     database = sessions.store.database
     mark = await undo_plan.mark_of(database, session_id)
@@ -79,7 +60,6 @@ async def run(context: JobContext, *, sessions: SwapSessions, parts: Parts) -> N
     library, access, remover = parts()
     actor = await acting_admin(access, mark.actor_id)
     if actor is None:
-        # History already says this Undo: the mark stays, and the next start takes it up.
         await context.set_note("Waiting for an admin.")
         return
 
@@ -99,7 +79,6 @@ async def run(context: JobContext, *, sessions: SwapSessions, parts: Parts) -> N
         between=between,
     )
     await sessions.clear_staged(session_id)
-    # Only this task ends the mark: read again, it holds every stretch's counts.
     went = await undo_plan.mark_of(database, session_id) or mark
     kept = await receipt.read(database, session_id)
     whole = receipt.Undone(
@@ -116,7 +95,6 @@ async def run(context: JobContext, *, sessions: SwapSessions, parts: Parts) -> N
 
 
 def register(*, sessions: SwapSessions, parts: Parts) -> None:
-    """Claim the Undo's task. Called once, at boot."""
 
     async def handle(context: JobContext) -> None:
         await run(context, sessions=sessions, parts=parts)

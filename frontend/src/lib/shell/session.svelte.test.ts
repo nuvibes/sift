@@ -7,7 +7,6 @@ afterEach(() => {
 	session.viewer = undefined;
 });
 
-/** Who the server says this is, as `/auth/me` answers. */
 function signedIn(role: 'admin' | 'guest', locked: boolean): void {
 	session.viewer = { id: 'u1', username: 'ada', role, locked } as typeof session.viewer;
 }

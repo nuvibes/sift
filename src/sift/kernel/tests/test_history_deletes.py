@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete's line in App History: each thing with its own clause, and the files a deleted person was
-on as links, naming none that the reader may not be told of."""
 
 from __future__ import annotations
 
@@ -184,7 +182,6 @@ async def test_a_press_says_no_clause_of_the_same_thing_deleted_in_another(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
     await _deleted(temp_db, actors, (TAG, None), (SITE, {"filed": 2}))
-    # Moved back before the next act is written, which so opens a press of its own.
     await temp_db.execute("UPDATE workbench_decisions SET decided_at = decided_at - 7200")
     await _deleted(temp_db, actors, (SITE, {"filed": 5}))
 

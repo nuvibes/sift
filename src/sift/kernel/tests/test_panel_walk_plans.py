@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The filter panel under one thing walks that thing's files once: every column, the ones read
-from their own links among them, is an arm of one statement over the kept files, and under a real
-library's statistics each arm reaches its links from the file, never the link table whole, and
-reads no verdict or file row the walk already kept."""
 
 from __future__ import annotations
 
@@ -23,7 +19,6 @@ pytestmark = pytest.mark.anyio
 
 _PANEL = ("people", "in", "media", "tags", "sites", "collections", "filetype")
 
-#: A real library's statistics (309,205 files) for every table the panel's walk reads.
 _REAL = (
     ("assets", "sqlite_autoindex_assets_1", "309205 1"),
     ("assets", "ix_assets_media", "309205 201"),
@@ -50,8 +45,6 @@ _REAL = (
 async def _site_library(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> list[str]:
-    """The kinds library with every file filed under the world's Site, and one tag on one file:
-    fewer files carry a tag than the Site holds, so the tags column is read from its own links."""
     files = await library(temp_db, access, world, actors)
     for asset_id in files:
         await temp_db.execute(
@@ -72,9 +65,6 @@ async def _walked(
     monkeypatch: Any,
     asked: Where | None = None,
 ) -> list[tuple[str | HeldRead, Any]]:
-    """The statements one panel sends that group files, with their binds: under `asked`, else
-    under the Site and a second Site. Under one Site alone the columns are read off the counts
-    kept under it; under two, no kept count holds the answer and the files are walked."""
     sent: list[tuple[str | HeldRead, Any]] = []
     fetch_all, fetch_held = temp_db.fetch_all, temp_db.fetch_held
 
@@ -104,8 +94,6 @@ async def test_a_panel_under_a_site_is_one_walk_of_its_files(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The columns read from their own links ride the walk the others make: one statement. The
-    admin's three ways: the guest is refused the Site, so nothing of theirs is walked."""
     await _site_library(temp_db, access, world, actors)
     for viewer in _ways(actors)[:3]:
         grouped = await _walked(temp_db, access, viewer, world, monkeypatch)
@@ -120,8 +108,6 @@ async def test_a_panel_under_a_tag_is_one_walk_of_its_files(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Fewer files are in a Collection than carry the tag, so that column could be read from its
-    own links; beside columns that walk the tag's files it joins their walk."""
     for asset_id in await library(temp_db, access, world, actors):
         await temp_db.execute(
             "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)",
@@ -159,16 +145,12 @@ async def test_each_arm_walks_its_links_from_the_kept_files_under_real_statistic
         ]
     finally:
         connection.close()
-    # A link table read whole is a walk of the library's links per column, and the kept files
-    # sought through an index built for them means the walk started from the links.
     links = ("SCAN fxa", "SCAN fxl", "SCAN fxc", "SEARCH a USING AUTOMATIC")
     kept, read = plans
     assert not [step for step in kept + read if step.startswith(links)], plans
-    # The verdict and the file's row are read once, where the files are kept, and by no arm.
     for once in ("SEARCH v ", "SEARCH a "):
         assert sum(step.startswith(once) for step in kept) == 1, kept
         assert not [step for step in read if step.startswith(once)], read
-    # Every arm walks the kept files once: the columns, their Has rows, the folders, the total.
     arms = held.read.split("\nUNION ALL\n")
     walks = [step for step in read if step in ("SCAN a", "SCAN kept")]
     assert len(walks) == len(arms) == 12, read

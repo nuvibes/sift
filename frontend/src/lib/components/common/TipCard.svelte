@@ -11,26 +11,17 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: its Popover places a second way and dismisses on an outside press; a tip
-	 * shares tip-place with the Label and stays until it is closed.
-	 *
-	 * Placed as a Label is (`tip-place`), so all four tips flip and point alike; it moves with any
-	 * scroll or resize, settles once an animation ends, and never takes room from the page.
-	 */
+	/* WHY NOT BITS-UI: its Popover places a second way and dismisses on an outside press; a tip shares tip-place with the Label and stays until it is closed. */
 	import type { Snippet } from 'svelte';
 
 	import { phoneWidth } from './phone-width.svelte';
 	import { placeTip, windowRoom, type TipSide } from './tip-place';
 
 	interface Props {
-		/** The control it points at; null draws it in the corner, with no arrow. */
 		anchor: HTMLElement | null;
 		placement?: TipSide;
-		/** `dialog` for a Guide step, `status` for a Notice. */
 		role: 'dialog' | 'status';
-		/** The id of the heading or sentence that names it. */
 		labelledby?: string;
-		/** A Notice is wider and centred; a Guide step is narrower and reads left to right. */
 		kind: 'step' | 'notice';
 		children: Snippet;
 	}
@@ -43,7 +34,6 @@
 	let side = $state<TipSide | null>(null);
 	let arrow = $state(0);
 
-	/* On a phone the bar is what a first visit reaches for, so a tip keeps under its foot. */
 	function room() {
 		const all = windowRoom();
 		if (!phoneWidth.yes) return all;
@@ -128,7 +118,6 @@
 		text-align: center;
 	}
 
-	/* Pointing at nothing: the top end, below the bar, clear of the window's title strip. */
 	.card.cornered {
 		inset-block-start: calc(var(--window-chrome) + var(--space-16));
 		inset-inline-end: var(--space-4);

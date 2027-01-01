@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Which way the next thing pasted goes out, as one line under the paste box. */
 	import { onMount } from 'svelte';
 	import { Badge, Button } from '$lib/components/common';
 	import { session } from '$lib/shell/session.svelte';
@@ -13,7 +12,6 @@
 	} from '$lib/settings-ui/tunnels-state.svelte';
 
 	interface Props {
-		/** The Sites the paste in the box is from, by the supported list's key, in paste order. */
 		pastedSites?: readonly { key: string; name: string }[];
 	}
 
@@ -26,10 +24,8 @@
 		return tunnels.watch();
 	});
 
-	/** Which way one Site goes, by the rule Settings uses: its own route, else the default. */
 	interface Way {
 		tunnel: Tunnel | null;
-		/** Pointed at a tunnel that has since been deleted. Its downloads refuse until it moves. */
 		gone: boolean;
 	}
 
@@ -40,10 +36,8 @@
 		};
 	}
 
-	/** The glance with nothing pasted: each tunnel carrying Sites, and who is on it. */
 	interface InUse {
 		tunnel: Tunnel;
-		/** "Every Site", "Every other Site", or the names of the Sites routed to it. */
 		sites: string;
 	}
 
@@ -62,8 +56,6 @@
 		});
 	});
 
-	/** Sites pointed at a tunnel that no longer exists, said because they refuse to download: the
-	 *  ones routed there by name, and everything else when it is the DEFAULT that was deleted. */
 	const stranded = $derived.by((): string | null => {
 		const own = tunnels.sites.filter((site) => site.key in tunnels.siteRoutes);
 		const named = own
@@ -77,10 +69,6 @@
 
 {#snippet through(tunnel: Tunnel)}
 	{@const address = addressOf(tunnel)}
-	<!--
-		The server beside the name, covered as Settings covers it: the same rule and the same control,
-		so the two screens cannot disagree about one tunnel.
-	-->
 	<span class="tunnel">
 		{tunnel.name}
 		{#if address}
@@ -97,8 +85,6 @@
 	</span>
 {/snippet}
 
-<!-- Which way the paste goes out, as one status line under the choices: a fact about the
-     connection with the way to change it at its end, not a fourth control. -->
 <div class="way">
 	<span class="named">Connection</span>
 	{#if session.secretsLocked}
@@ -158,8 +144,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* The label, the line (or lines) and the way to change it, on one baseline where they fit,
-	   under the paste box and in line with its start. */
 	.way {
 		display: flex;
 		align-items: baseline;
@@ -197,8 +181,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* The label and the address it names stay on one line, so a wrap never leaves "Tunnel
-	   server" at the end of one line and the number it labels at the start of the next. */
 	.server {
 		display: inline-flex;
 		align-items: center;

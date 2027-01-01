@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Keeping the last seconds as a clip, a frame out of a video or a picture, and what is said while
- * a saved screenshot is on its way into the library. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -149,7 +147,6 @@ describe('a frame', () => {
 });
 
 describe('a screenshot on its way into the library', () => {
-	/* What the import's rows say, one answer per time it is asked about. */
 	let rows: object[];
 
 	beforeEach(() => {

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete of many files, a selection's or a folder's: its writes are a page's, not a file's."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore, identity_places
@@ -32,7 +31,6 @@ FILES = 24
 async def _filed(
     content: ContentStore, store: LibraryStore, library: Library, count: int
 ) -> tuple[FolderRow, list[str]]:
-    """A folder of `count` files, each with bytes of its own."""
     folder = await store.upsert_folder(library.root.id, "harbor")
     assert folder is not None
     (library.path / "harbor").mkdir()
@@ -64,7 +62,6 @@ async def test_a_page_of_files_takes_its_own_write_and_the_index_s(
 ) -> None:
     folder, ids = await _filed(content_store, library_store, managed, FILES)
     held: Any = PagePacer.held
-    # However busy the machine, each write is timed as a light one.
     monkeypatch.setattr(
         PagePacer, "held", lambda pacer, _ms, *, carried=None: held(pacer, 1.0, carried=carried)
     )
@@ -85,7 +82,6 @@ async def test_a_page_of_files_takes_its_own_write_and_the_index_s(
 
     assert await deleter.gone_of(ids) == ids
     assert pages == [PAGE_FIRST, 2 * PAGE_FIRST, FILES - 3 * PAGE_FIRST]
-    # A folder's own row and its grants go last.
     assert writes.opened == 2 * len(pages) + (2 if way == "folder" else 0)
 
 
@@ -107,7 +103,6 @@ async def test_a_page_is_sized_by_its_own_write_and_not_by_what_is_cleared_after
         return {}
 
     monkeypatch.setattr(identity_places, "forget_everywhere", slow)
-    # Its own clock, on which only the clearing takes any time.
     monkeypatch.setattr(
         identity_places, "time", SimpleNamespace(monotonic=lambda: clock[0], time=time.time)
     )
@@ -162,7 +157,6 @@ async def test_a_file_the_disk_keeps_stays_and_the_rest_of_the_folder_goes_and_i
         if target.name == "clip03.mp4":
             raise PermissionError(errno.EACCES, "held")
         if target.name == "clip05.mp4":
-            # Gone since the folder was read.
             real(target)
         real(target)
 
@@ -203,7 +197,6 @@ async def test_a_folder_is_asked_once_a_page_whether_sift_may_change_it(
     else:
         await deleter.remove_many(ids, mode="disk", actor=admin)
 
-    # A folder's own delete asks of each directory first.
     assert len(asked) == (2 if way == "folder" else 1)
 
 
@@ -223,7 +216,6 @@ async def test_a_page_the_disk_keeps_whole_records_nothing_and_the_next_page_sti
         monkeypatch.setattr(module, "PAGE_FILES", page)
     folder, ids = await _filed(content_store, library_store, managed, FILES)
     names = {one: f"clip{nth:02}.mp4" for nth, one in enumerate(ids)}
-    # A folder's delete goes through its files by id.
     ids.sort()
     kept = ids[page : 2 * page]
     gone = [one for one in ids if one not in kept]
@@ -248,7 +240,6 @@ async def test_a_page_the_disk_keeps_whole_records_nothing_and_the_next_page_sti
         assert (set(done.went), set(done.stayed)) == (set(gone), set(kept))
         assert done.reason == refusals.NOT_DELETED
 
-    # The kept files were one whole page, the one in the middle.
     assert len(tried) == FILES
     assert set(tried[page : 2 * page]) == kept_names
     assert await deleter.gone_of(ids) == gone

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A rebuild of the groups and a re-match walk every unnamed face; none of that walking runs on
-the event loop, which answers every request meanwhile."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ pytestmark = pytest.mark.integration
 
 __all__ = ["library", "picture"]
 
-#: Every step that walks a row per face or per group, by where it lives.
 WALKS = (
     (store_tracks, "_unnamed_block"),
     (store_tracks, "_questions"),

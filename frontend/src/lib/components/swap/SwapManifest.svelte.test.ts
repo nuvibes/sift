@@ -1,8 +1,3 @@
-/* The Manifest drawn at each step: the rows in filing order with the state on the right, a row kept
- * out in the danger colour with its mark, a group folding open to its files and reading the next
- * page once, the guest's ticks reaching the answer, the after number, the file crossing now, and a
- * swap of one thing said as a sentence. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
@@ -224,7 +219,6 @@ describe('the Manifest', () => {
 		at.querySelector<HTMLElement>('[aria-label="Take a1.mp4"]')?.click();
 		flushSync();
 		expect([...choose.unticked]).toEqual(['a1']);
-		// One that only looks like a file here: unticked until ticked, and its tick takes it.
 		const look = at.querySelector<HTMLElement>('[aria-label="Take a2.mp4"]');
 		expect(look?.getAttribute('aria-checked')).toBe('false');
 		expect(look?.hasAttribute('disabled') || look?.getAttribute('aria-disabled') === 'true').toBe(
@@ -237,7 +231,6 @@ describe('the Manifest', () => {
 		look?.click();
 		flushSync();
 		expect([...choose.ticked]).toEqual([]);
-		// A kept-out row offers no tick.
 		expect(at.querySelector('[aria-label="Take Orla Tennant"]')).toBeNull();
 	});
 });
@@ -479,7 +472,6 @@ describe('the Manifest in a narrow box on a wide window', () => {
 		roomOf(352);
 		const root = draw(SwapManifest, { groups: two, label: 'What you are offering' });
 		expect(root.querySelectorAll('.words .context').length).toBe(2);
-		/* A number and its unit never part: the line may break only between two figures. */
 		expect(root.querySelector('.words .context')?.textContent).toMatch(
 			/612\u00a0files \S 18\u00a0GB/
 		);

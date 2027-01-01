@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's history, over HTTP.
-
-The read itself is proved in the kernel, beside the tables it gathers. What is proved here is the
-three things only the route decides: that somebody this user may not be shown answers the same
-404 an id that was never minted gets, that the limit is a bounded query parameter rather than
-anything a caller can ask for, and that what comes back on the wire is the shape a client was
-promised.
-"""
 
 from __future__ import annotations
 
@@ -36,12 +28,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def born(client: TestClient, person: str) -> int:
-    """When this person's row says they were created.
-
-    Read back rather than assumed. A person is created through the API and the row takes the real
-    clock, so a decision stamped at a fixed epoch would sort BEFORE their own arrival, which is
-    the history telling the truth about the fixture rather than a fault in the read.
-    """
     rows = read(db_path(client), "SELECT created_at FROM people WHERE id = ?", (person,))
     when = rows[0]["created_at"]
     assert isinstance(when, int)
@@ -51,16 +37,6 @@ def born(client: TestClient, person: str) -> int:
 def test_somebody_says_they_were_added_even_when_nothing_else_has_happened(
     client: TestClient,
 ) -> None:
-    """One line, in the app's own voice, with a time on it, and it says WHO.
-
-    Their arrival is read off their own row, so it is the event every person in the library has,
-    which makes an empty list a reliable sign that something went wrong rather than somebody nobody
-    has touched.
-
-    !! THE ACTOR IS `you`: v41 of the catalog records which of the three makers made a person, and
-    this one was typed into the People screen by the user asking. Somebody made before that
-    version reads `somebody`, which is the only honest answer a row that recorded no maker has.
-    """
     sign_in(client, "admin")
     person = make_person(client, "Neve Alder")
 
@@ -95,8 +71,6 @@ def test_files_named_under_them_arrive_counted_and_dated(
     events = client.get(f"/api/people/{person}/history").json()["items"]
 
     assert [event["kind"] for event in events] == ["added", "named"]
-    # No folder has been answered as them, so the line says only what it can support
-    # (see `sentences.named_on`, which has an arm for each of none, one and several).
     assert events[1]["what"] == "Sift named Harlow Quin on shared.mp4 from a folder name"
     assert events[1]["at"] == named_at
     assert events[1]["actor"] == "sift"
@@ -106,11 +80,6 @@ def test_files_named_under_them_arrive_counted_and_dated(
 def test_somebody_this_user_may_not_be_shown_is_a_404_and_not_an_empty_list(
     client: TestClient,
 ) -> None:
-    """The same answer an id that was never minted gets.
-
-    An empty list would say they exist and nothing has happened to them, which is a different
-    answer and one this user is not entitled to.
-    """
     sign_in(client, "admin")
     hidden = make_person(client, "Marlow Vane", vault=True)
 
@@ -128,11 +97,6 @@ def test_somebody_this_user_may_not_be_shown_is_a_404_and_not_an_empty_list(
 def test_a_guest_may_read_a_history_of_somebody_they_can_see(
     client: TestClient, library: Library
 ) -> None:
-    """Authenticated, not admin: what was decided about a person is part of what their record says.
-
-    Nothing in this history is about another USER, which is what a file's history withholds. The
-    guest reaches them the one way a guest reaches anybody: through a file they were given.
-    """
     sign_in(client, "admin")
     person = make_person(client, "Rowan Pike")
     assign(client, [library.shared], [person])
@@ -143,9 +107,6 @@ def test_a_guest_may_read_a_history_of_somebody_they_can_see(
     answer = client.get(f"/api/people/{person}/history")
 
     assert answer.status_code == 200
-    # Sorted rather than compared in order: both rows take the real clock a moment apart, and a
-    # machine's clock can step backwards, so which of the two is first is not a property of the
-    # read. The ORDER is asserted in the kernel tests, where the times are fixed.
     assert sorted(event["kind"] for event in answer.json()["items"]) == ["added", "named"]
 
 
@@ -159,10 +120,6 @@ def test_signing_out_is_refused_rather_than_answered(client: TestClient) -> None
 def test_a_limit_outside_the_bound_is_refused_rather_than_clamped(
     client: TestClient, limit: int
 ) -> None:
-    """A query parameter is something a caller wrote down, so it is answered rather than corrected.
-
-    The kernel clamps as well, which is what protects a direct call; this is the door saying no.
-    """
     sign_in(client, "admin")
     person = make_person(client, "Neve Alder")
 
@@ -192,9 +149,6 @@ def test_the_limit_keeps_the_newest(client: TestClient, library: Library) -> Non
 def test_a_decision_of_a_kind_that_can_never_be_undone_offers_no_button(
     client: TestClient,
 ) -> None:
-    """Only the registry knows which kinds of decision are final (`copies` releases a copy from a
-    disk, which is gone), and only this route can ask it. The same decision under a reversible
-    queue offers the button, so this cannot pass with the whole read broken."""
     sign_in(client, "admin")
     person = make_person(client, "Neve Alder")
     at = born(client, person) + 60
@@ -233,8 +187,6 @@ def test_a_decision_of_a_kind_that_can_never_be_undone_offers_no_button(
 def test_show_each_says_which_people_have_a_picture_in_one_read(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A person's History lists people under "Show each" with their covers read once for the
-    page, so a chip asks for a picture only where there is one, as App History's do."""
     heard: list[StatementRun] = []
     statement_budget().heard = heard
     try:
@@ -270,7 +222,6 @@ def test_show_each_says_which_people_have_a_picture_in_one_read(
                 answer = client.get(f"/api/people/{person}/history").json()["items"]
                 return len(heard) - before, answer
 
-            # The fewest of three: a task running beside the request only ever adds reads.
             alone = min(statements(())[0] for _ in range(3))
             asked, answer = min(
                 (statements((framed, bare)) for _ in range(3)), key=lambda one: one[0]

@@ -1,12 +1,10 @@
 <script lang="ts" module>
-	/* WHERE THIS FEED WAS LEFT, kept outside the component so it outlives one. */
 	type Place = { offset: number; at: number };
 
 	const places = new Map<string, Place>();
 </script>
 
 <script lang="ts">
-	/* Activity > History: everything this installation has done, newest first. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
@@ -51,40 +49,29 @@
 	import { COPY } from './Ledger.search';
 	import { momentary } from '$lib/tips/greyed';
 
-	/* The line, what can be done about it, and its moment, each in a column of its own. */
 	const HISTORY_COLUMNS: readonly Column[] = [
 		{ id: 'what', width: 'minmax(0, 1fr)' },
 		{ id: 'act', width: '9rem', align: 'end' },
 		{ id: 'at', width: '11rem', align: 'end' }
 	];
 
-	/* The same row at a phone's width: the line alone, with its presses and its moment on a line
-	   of their own under it. */
 	const HISTORY_CARD: readonly Column[] = [{ id: 'what', width: 'minmax(0, 1fr)' }];
 
 	let events = $state<LedgerEvent[]>([]);
 	let total = $state(0);
 	let failed = $state<string | null>(null);
 	let reading = $state(false);
-	/* Nothing has been read yet, which is a different state from "there is nothing". */
 	let asked = $state(false);
 
 	interface Props {
-		/** The act this list opens narrowed to, where it was reached for one: "Saved to a device"
-		 * opens it on `saved`, "How long tasks take" on `ran`. */
 		verb?: string;
-		/** Whether it opens on the decisions alone: what was decided on Organize and what Sift
-		 * filed by itself, each with its Undo, where it was reached from Organize's Decisions
-		 * (or the old address of the record that list replaced). */
 		decisions?: boolean;
 	}
 
 	let { verb: startingVerb = ANY, decisions: startingDecisions = false }: Props = $props();
 
 	let kind = $state(ANY);
-	// The first value only, deliberately. See `verb` above.
 	let verb = $state(untrack(() => startingVerb));
-	/* Everything, or the decisions alone. The first value only, as `verb`. */
 	const EVERYTHING = 'everything';
 	const DECISIONS = 'decisions';
 	let showing = $state(untrack(() => (startingDecisions ? DECISIONS : EVERYTHING)));
@@ -93,7 +80,6 @@
 		{ value: DECISIONS, label: COPY.show.decisions }
 	];
 
-	/* Built from the vocabulary rather than listed here. */
 	const KIND_CHOICES = kindChoices();
 	const VERB_CHOICES = verbChoices();
 
@@ -103,11 +89,8 @@
 		decisions: showing === DECISIONS ? true : undefined
 	});
 
-	/* Where the page on screen starts, counting from zero. */
 	let offset = $state(0);
 
-	/** Read the page starting at `at` for whatever is being asked for now, replacing the one on
-	   screen. */
 	async function readPage(at: number, problem: string = COPY.cannotLoad): Promise<void> {
 		reading = true;
 		failed = null;
@@ -128,21 +111,16 @@
 		}
 	}
 
-	/** The first page, for a narrowing just chosen. */
 	async function start(): Promise<void> {
 		await readPage(0);
 	}
 
-	/** Another page, from the pager under the list. */
 	async function turnTo(at: number): Promise<void> {
 		await readPage(Math.max(0, at), COPY.cannotLoadMore);
 	}
 
-	/* SOMETHING HAPPENED WHILE THIS WAS OPEN: the page on screen read again. */
 	async function refresh(): Promise<void> {
 		if (reading) return;
-		/* A refusal is taken and dropped here, deliberately, and it is caught on the call rather
-		   than around it so that nothing else in this function can be swallowed with it. */
 		const page = await readLedger({ ...narrowing, limit: PAGE, offset }).catch(() => null);
 		if (page === null) return;
 		events = page.items;
@@ -151,11 +129,8 @@
 		asked = true;
 	}
 
-	/* TAKING ONE BACK, from the list that holds every act rather than from the screen it was
-	 * taken on. */
 	let undoing = $state<string | null>(null);
 
-	/** Whether this line can still be taken back. See the note above. */
 	function canUndo(event: LedgerEvent): boolean {
 		return (
 			(event.folded ?? 1) <= 1 &&
@@ -165,8 +140,6 @@
 		);
 	}
 
-	/* UNDO ALL, on a line that stands for a press of many decisions: a task's four thousand
-	 * filings. */
 	function canUndoAll(event: LedgerEvent): boolean {
 		return (
 			(event.folded ?? 1) > 1 &&
@@ -176,18 +149,15 @@
 		);
 	}
 
-	/** Whether a line reads as undone: its decision taken back, or every decision of its press. */
 	function undone(event: LedgerEvent): boolean {
 		if ((event.folded ?? 1) > 1) return !!event.receipt && (event.standing ?? 0) === 0;
 		return !!event.receipt?.reversed_at;
 	}
 
-	/** What else a decision wrote, said under its line. */
 	function moreOf(event: LedgerEvent): string {
 		return event.more ?? '';
 	}
 
-	/* The folded line Undo all was pressed on, while the question is up. */
 	let asking = $state<LedgerEvent | null>(null);
 	let askingOpen = $state(false);
 
@@ -224,10 +194,8 @@
 		}
 	}
 
-	/* A RUN'S OWN REPORT, from its line. */
 	type RunReport = components['schemas']['RunReportView'];
 
-	/** The run whose report a line opens, where the server says it has one. */
 	function runOf(event: LedgerEvent): string | null {
 		return event.report ?? null;
 	}
@@ -245,7 +213,6 @@
 		await readReport(run);
 	}
 
-	/** Read again where Hidden opened or shut meanwhile: the answer is for how it was. */
 	async function readReport(run: string): Promise<void> {
 		try {
 			let asked: number;
@@ -260,7 +227,6 @@
 		}
 	}
 
-	/* An open report is taken off the screen as Hidden opens or shuts, and read again. */
 	$effect(() => {
 		void vault.generation;
 		untrack(() => {
@@ -282,7 +248,6 @@
 		}
 	}
 
-	/* A SWAP'S RECEIPT, from its line: the one the swap left when it ended, opened under it. */
 	function swapOf(event: LedgerEvent): string | null {
 		if (event.verb !== 'swap_ended') return null;
 		return event.subjects.find((one) => one.kind === 'swap')?.id ?? null;
@@ -295,26 +260,18 @@
 		else openReceipts.add(session);
 	}
 
-	/* The page on screen again, which is what shows a line an Undo just took back as taken back,
-	   without moving anybody off the page they were on. */
 	async function reload(): Promise<void> {
 		await readPage(offset);
 	}
 
 	whenChanged(libraryChanges, () => void refresh());
 
-	/* Which list this is, as a key. Two narrowings are two different lists, so where somebody
-	   was in one says nothing about the other. */
 	const key = $derived(JSON.stringify(narrowing));
 
-	/** The element this pane can be found by. The box it scrolls inside is worked out FROM it, at
-	 * the moment it is wanted, and never kept. */
 	let anchor: HTMLElement | null = null;
 
-	/** The scrolling box, once it has answered as one. */
 	let box: HTMLElement | null = null;
 
-	/** The box now, or the last real one. Null until the area has become one. */
 	function scrollBox(): HTMLElement | null {
 		if (anchor?.isConnected) {
 			const found = scrollParent(anchor);
@@ -323,7 +280,6 @@
 		return box;
 	}
 
-	/** Hold on to the element this pane can be found by. The box is worked out from it. */
 	function keepPlace(element: HTMLElement): () => void {
 		anchor = element;
 		return () => {
@@ -332,16 +288,12 @@
 		};
 	}
 
-	/* WHERE THE LIST WAS BEING READ, taken at the moment somebody starts to leave and never from
-	 * a scroll event. */
 	beforeNavigate(() => {
 		const here = scrollBox();
 		if (!here || !asked) return;
 		places.set(key, { offset, at: here.scrollTop });
 	});
 
-	/* The page on its own, so a feed somebody paged through without scrolling (a short window, a
-	   long page) is still remembered. */
 	$effect(() => {
 		if (events.length === 0) return;
 		const on = offset;
@@ -349,7 +301,6 @@
 		untrack(() => places.set(key, { offset: on, at: places.get(key)?.at ?? 0 }));
 		if (!here) return;
 
-		/* THE SECOND DOOR: the press itself, because the leaving it answers announces nothing. */
 		const take = () => {
 			if (asked) places.set(key, { offset, at: here.scrollTop });
 		};
@@ -361,18 +312,14 @@
 		};
 	});
 
-	/** Open where it was left: the same page, and the same place on it. */
 	onMount(() => {
 		const place = places.get(key);
-		/* Left on the first page at its top is not a place: it is where a list opens anyway. */
 		if (!place || (place.offset === 0 && place.at <= 0)) {
 			void start();
 			return;
 		}
 		void readPage(place.offset).finally(() => {
 			void tick().then(() => {
-				/* The box is asked for HERE and not at mount: by now the lines are drawn and the
-				   scrolling area has settled into being one. */
 				const here = scrollBox();
 				if (!here || place.at <= 0) return;
 				here.scrollTop = place.at;
@@ -383,11 +330,6 @@
 
 <SettingGroup id="activity.history" heading={COPY.all.name} help={COPY.all.help} />
 
-<!-- The narrowing carries the addresses the two narrowed doors land on ("Saved to a device" here,
-     "How long tasks take" on Action), so the ring falls on the choice that was made for the reader.
-     One line of three choosers over the list, each first choice naming it ("Every type") and its
-     help on the hover, as the Task Queue's Type has: filters on what is shown, never settings rows.
-     Each address is written out on its element, where the settings search's gate reads it. -->
 {#snippet chooser(
 	said: { label: string; help: string },
 	value: string,
@@ -414,8 +356,6 @@
 			{@render chooser(COPY.action, verb, VERB_CHOICES, (next) => (verb = next))}
 		</span>
 	</Tooltip>
-	<!-- Everything, or the decisions alone, each with its Undo: "Decisions" on Organize lands
-	     here, on this choice. -->
 	<Tooltip label={COPY.show.help}>
 		<span id="activity.decisions">
 			{@render chooser(COPY.show, showing, SHOW_CHOICES, (next) => (showing = next))}
@@ -424,8 +364,6 @@
 </div>
 
 {#if failed}
-	<!-- A Note and not a Problem: `Problem` is this pane's channel for a refused save, and nothing
-	     here saves anything. -->
 	<Note tone="caution">{failed}</Note>
 {/if}
 {#if reportFailed}
@@ -433,10 +371,8 @@
 {/if}
 
 {#if !asked}
-	<!-- Not read yet: the loading state every list has, never the filters over nothing. -->
 	{#if !failed}<Skeleton lines={6} />{/if}
 {:else if events.length === 0}
-	<!-- TWO empty states, because they are two different facts and one sentence cannot be both. -->
 	{#if kind === ANY && verb === ANY && showing === EVERYTHING}
 		<Empty scope="page" icon="history" title={COPY.emptyTitle}>{COPY.empty}</Empty>
 	{:else}
@@ -445,10 +381,6 @@
 		</Empty>
 	{/if}
 {:else}
-	<!-- ONE LIST, newest first, each line with its own moment in the one form every record
-	     takes ("Today 11:37 PM", the full time on hover: `$lib/shell/when`). No day headings: a
-	     heading saying "Today" over lines saying "Today" is the fact twice. -->
-	<!-- Keyed on the width, because a list reads its declaration when it is made. -->
 	{#key phoneWidth.yes}
 		<DataRows
 			items={events}
@@ -458,17 +390,8 @@
 			edges
 		>
 			{#snippet row(one)}
-				<!-- The cells are snippets beside the row, handed in by name, as every columned list does. -->
 				<DataRow compact cells={phoneWidth.yes ? { what } : { what, act, at }} />
 				{#snippet what()}
-					<!-- The line is the SERVER's, built by the one builder every History screen uses and
-					     drawn by the one component that draws a line: the actor first, every named thing
-					     where it sits, a folded list opening in place, and what it stands for under
-					     "Show each". Nothing here assembles a word of it. -->
-					<!-- On Decisions a decision's line leads with the picture its area draws for it (the
-					     server's `still`, one read for the page), so the record can be checked and not
-					     only read. At the row's own height, so a list of them keeps one rhythm; a line
-					     with no picture draws none. -->
 					<div class="what" class:taken-back={undone(one)} class:stilled={!!one.still}>
 						{#if one.still}
 							<span class="still">
@@ -481,8 +404,6 @@
 							</span>
 						{/if}
 						<span class="said">
-							<!-- A press on many files lists its first page of them; the rest are read a
-							     page at a time from where the list has got to. -->
 							<HistorySentence
 								pieces={one.pieces}
 								detail={one.detail}
@@ -501,24 +422,18 @@
 								<span class="since">{moreOf(one)}</span>
 							{/if}
 							{#if undone(one) && one.receipt?.taken_back}
-								<!-- What is true now it has been taken back, in place of the promise the
-								     decision made about itself. Its area's own words, from the server. -->
 								<span class="since">{one.receipt.taken_back}</span>
 							{/if}
 						</span>
 					</div>
 					{#if phoneWidth.yes}
-						<!-- A phone's row has no track for these two: the presses start where the line
-					     starts and the moment ends at the row's end, as the desktop's columns do. -->
 						<span class="under">{@render act()}{@render at()}</span>
 					{/if}
 					{#if runOf(one) && reports.has(runOf(one) ?? '')}
-						<!-- The report as the server wrote it, selectable, under the line it is about. -->
 						<pre class="report">{reports.get(runOf(one) ?? '')?.text}</pre>
 						{#if reports.get(runOf(one) ?? '')?.hidden_left_out}
 							<div class="left-out">
 								<p>{COPY.hiddenLeftOut}</p>
-								<!-- Settings covers the top bar and its button, so the press is here. -->
 								<UnlockButton />
 							</div>
 						{/if}
@@ -533,11 +448,6 @@
 					</Tooltip>
 				{/snippet}
 				{#snippet act()}
-					<!-- On the RIGHT of the row, where an action goes, and drawn at all only
-					     where there is something to press: a line with no receipt was never a
-					     decision, one already undone reads as undone, and a queue that cannot
-					     reverse anything would be offering a button whose only way of saying no
-					     is being pressed. -->
 					<span class="acts">
 						{#if runOf(one)}
 							{@const run = runOf(one) ?? ''}
@@ -582,8 +492,6 @@
 		</DataRows>
 	{/key}
 
-	<!-- A page of lines at a time, by number, and a page typed in: the pager every list has, in
-	     its numbered form, because a page here is the same lines on every screen. -->
 	{#if total > PAGE}
 		<Pager
 			{offset}
@@ -614,7 +522,6 @@
 />
 
 <style>
-	/* The three choosers on one line under the group's heading, wrapping on a narrow window. */
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
@@ -623,10 +530,6 @@
 		margin-block-end: var(--space-4);
 	}
 
-	/* `what` and not `line`: `DataRow` puts `class="line"` on the `<li>` it draws, so the name
-	   would match two nested elements on every row of this pane: the same collision as a second
-	   `.pane` inside the settings shell. */
-	/* WRAPPED. */
 	.what {
 		margin: 0;
 		font: var(--text-body-sm);
@@ -634,7 +537,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* A decision's picture, then its line, the picture at the compact row's own control height. */
 	.what.stilled {
 		display: flex;
 		align-items: center;
@@ -661,15 +563,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* An event that was undone keeps its place in the order (a record that quietly loses its
-	   reversals reads as though nothing had ever happened), and says so in QUIETER INK rather
-	   than by being struck through, as `HistoryRow` does: a line through a sentence is read as
-	   "this is not true", and it was true at the time. */
 	.taken-back {
 		color: var(--sift-ink-3);
 	}
 
-	/* A phone's second line: the presses at the start, the moment at the end. */
 	.under {
 		display: flex;
 		flex-wrap: wrap;
@@ -679,7 +576,6 @@
 		margin-block-start: var(--space-1);
 	}
 
-	/* Two presses or more stand a gap apart, one over the other where the track is narrow. */
 	.acts {
 		display: flex;
 		flex-wrap: wrap;
@@ -691,20 +587,17 @@
 		display: contents;
 	}
 
-	/* A machine fact in the data face, so a column of times does not jitter sideways. */
 	.at {
 		color: var(--sift-ink-3);
 		font: var(--text-data);
 		white-space: nowrap;
 	}
 
-	/* A swap's receipt, the card itself, under the line it is about. */
 	.receipt {
 		margin-block-start: var(--space-2);
 		white-space: normal;
 	}
 
-	/* A run's report: the server's plain text, kept as it was written so it pastes as it reads. */
 	.report {
 		margin: var(--space-2) 0 0;
 		padding-inline-start: var(--space-3);
@@ -715,7 +608,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* What the report above it leaves out, in quiet ink, level with its text. */
 	.left-out {
 		display: flex;
 		flex-wrap: wrap;

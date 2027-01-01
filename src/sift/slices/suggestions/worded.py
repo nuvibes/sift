@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The file-name pass's decisions and a Yes on a folder, worded when they are shown.
-
-See `kernel.workbench.Recorded` for the rule: each line is worded from the payload's kind, ids and
-counts and the ledger's own verb, object and pass. An older filing kept its Site only in the title,
-which is read back strictly from the formats the writer used (`_FILED_ON`).
-"""
 
 from __future__ import annotations
 
@@ -17,17 +11,13 @@ from sift.kernel.vocabulary import VIA_FILENAME, VIA_METADATA
 from sift.kernel.workbench import DOER, Named, Piece, Recorded, Worded
 from sift.slices.suggestions.service_base import SILENT, TAKEN_BACK
 
-#: "Sift added the file to <username> on <Site> from the file's name" and the ID-carrying shapes,
-#: with the two older openings.
 _FILED_ON = re.compile(
     r"(?:Sift added the file to|Sift filed it under|Filed under) (?P<name>\S+) on (?P<site>.+?)"
     r"(?: from the file's (?:own )?name|(?::|, because) the file's name carries ID .+)"
 )
 
-#: What each folder decision did, and which way: Sift adding, or somebody taking back.
 _FILED = {SILENT: ("added", "to"), TAKEN_BACK: ("removed", "from")}
 
-#: How the pass read the username, by the pass that filed it.
 _FROM: dict[str, tuple[str, str]] = {
     VIA_FILENAME: ("the filename", "the filenames"),
     VIA_METADATA: ("the photo details", "the photo details"),
@@ -35,8 +25,6 @@ _FROM: dict[str, tuple[str, str]] = {
 
 
 def filenames_said(recorded: Recorded) -> Worded | None:
-    """One of the pass's three decisions, or a person's No on a whole username, as the act it
-    was. None where it recorded too little."""
     held = recorded.held()
     kind = held.get("kind")
     if kind == "filed":
@@ -51,9 +39,6 @@ def filenames_said(recorded: Recorded) -> Worded | None:
 
 
 def folders_said(recorded: Recorded) -> Worded | None:
-    """An answer on a folder, as the act it was: who added how many files to whom, from which
-    folder, with what else the press wrote said underneath. An older Yes that named a Site kept only
-    the name, which is said as words."""
     held = recorded.held()
     written = held.get("written")
     if held.get("kind") == "ignored":
@@ -79,8 +64,6 @@ def folders_said(recorded: Recorded) -> Worded | None:
 
 
 def _answered_as(recorded: Recorded, held: dict[str, Any], written: dict[str, Any]) -> Piece | None:
-    """Who or what a Yes said a folder is: the ledger's object, the one username the files were
-    added to, or the name an older title kept."""
     if recorded.object_kind in ("person", "site", "username") and recorded.object_id:
         return Named(
             kind=recorded.object_kind, id=recorded.object_id, recorded=recorded.object_name
@@ -93,7 +76,6 @@ def _answered_as(recorded: Recorded, held: dict[str, Any], written: dict[str, An
 
 
 def _discarded(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
-    """A No on a folder: who said the name is nobody's, and which folder was asked about."""
     folder = next((one.id for one in recorded.subjects if one.kind == "folder" and one.id), None)
     proposed = (
         non_empty_str(held.get("proposed")) or recorded.title.removesuffix(" discarded").strip()
@@ -111,8 +93,6 @@ def _discarded(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
 
 
 def filed_said(recorded: Recorded) -> Worded | None:
-    """A folder Sift added to a person without asking, or one taken back or put right: who, how
-    many files, which folder and whose."""
     held = recorded.held()
     kind = held.get("kind")
     folder_id = non_empty_str(held.get("folder_id"))
@@ -123,7 +103,6 @@ def filed_said(recorded: Recorded) -> Worded | None:
     count = len(files) if isinstance(files, list) else 0
     verb, way = _FILED[kind]
     what = "" if not count else f"{plural(count, 'file', 'files')} in "
-    # Its kind is said with a name only: a deleted folder is already "a folder that was deleted".
     folder = Named(kind="folder", id=folder_id, kind_said=True)
     person = Named(kind="person", id=person_id, recorded=recorded.object_name)
     return Worded(said=(DOER, f" {verb} {what}", folder, f" {way} ", person))
@@ -135,8 +114,6 @@ def _rows(written: dict[str, Any], key: str) -> list[Any]:
 
 
 def _first_folder(written: dict[str, Any], recorded: Recorded) -> str | None:
-    """The folder the question was about: the first standing answer the Yes wrote, else the first
-    folder the receipt names."""
     for pair in _rows(written, "remembered"):
         if isinstance(pair, list) and pair and isinstance(pair[0], str) and pair[0]:
             return pair[0]
@@ -144,7 +121,6 @@ def _first_folder(written: dict[str, Any], recorded: Recorded) -> str | None:
 
 
 def _confirmed_more(written: dict[str, Any]) -> tuple[Piece, ...]:
-    """What else the Yes wrote, as the one line under it, or nothing."""
     parts: list[str] = []
     faces = len(_rows(written, "faces"))
     if faces:
@@ -177,8 +153,6 @@ def _filed(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
     )
     site = non_empty_str(held.get("site")) or (shape["site"] if shape else None)
     username = Named(kind="username", id=username_id, recorded=name, on_site=site)
-    # The pass that filed it: the ledger's own word since the pass said it, and the title's
-    # phrase before that: every title this writer wrote said "from the file's name".
     how = _FROM.get(recorded.actor_id or "") or (_FROM[VIA_FILENAME] if shape else None)
     because: tuple[Piece, ...] = ()
     number = non_empty_str(held.get("number"))
@@ -200,7 +174,6 @@ def _filed(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
 
 
 def _declined(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
-    """A person's No on a whole username: every file its names filed there taken back in one go."""
     username_id = non_empty_str(held.get("username_id"))
     files = held.get("files")
     if username_id is None or not isinstance(files, list) or not files:
@@ -240,7 +213,6 @@ def _post_set(recorded: Recorded, held: dict[str, Any]) -> Worded | None:
 def _numbered(held: dict[str, Any]) -> Worded | None:
     username_id = non_empty_str(held.get("username_id"))
     number = non_empty_str(held.get("number"))
-    # The old key on receipts written before the Site was called a Site; `site` since.
     site = non_empty_str(held.get("site")) or non_empty_str(held.get("platform"))
     agreed = held.get("agreed")
     if username_id is None or number is None or site is None or not isinstance(agreed, int):

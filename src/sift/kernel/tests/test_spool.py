@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A small file on a share is read into the cache once; no tool's decode holds the share's place."""
 
 from __future__ import annotations
 
@@ -28,14 +27,10 @@ DISK = Storage(key="C:\\", remote=False)
 
 @pytest.fixture(autouse=True)
 def _a_share(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A path under `share` is on a share of two places; anything else is the local disk.
-    Both its places are asked for."""
     monkeypatch.setattr(lanes, "storage_for", lambda p: SHARE if "share" in p.parts else DISK)
-    # A disk with room, whatever the machine running the tests has left.
     monkeypatch.setattr(identity_local_copies, "_disk_of", lambda _folder: (1 << 40, 1 << 39))
     installed = lanes.StorageLanes(network_reads_at_once=2)
     lanes.install(installed)
-    # Every place asked for, as where more decoders than places read the share.
     monkeypatch.setattr(installed.lane_for(Path("share") / "x"), "waiting", 2)
     yield
     lanes.install(None)
@@ -71,7 +66,6 @@ def _still(settings: Settings, target: Path) -> Path:
 async def test_the_share_is_held_for_the_read_only_and_opened_once(
     content_store: ContentStore, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every tool runs on the cache's copy, after the share's place is let go."""
     still = _still(settings, tmp_path / "share" / "still.jpg")
     events: list[str] = []
     real_reading, real_capture = lanes.reading, tools.capture
@@ -107,7 +101,6 @@ async def test_the_share_is_held_for_the_read_only_and_opened_once(
     assert events[:2] == ["share in", "share out"] and "tool" in events[2:]
     assert events.count("share in") == 1
     assert cost.opens == 1, "the cache's copy is not a library file opened"
-    # Asked again, the copy kept is what the readers get; nothing is read from the share.
     assert await content_store.local_copy("01SPOOL") == found.path
 
 
@@ -146,8 +139,6 @@ async def test_what_is_not_spooled_and_a_failed_read_leaves_nothing(
 async def test_the_bound_follows_the_cache_the_disk_and_the_measured_share(
     content_store: ContentStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """room = min(budget / 16, free - max(budget, disk / 10)); a video only within what seeking it
-    over the share would cost, as measured; nothing without a measure or a capped lane."""
     picture = _source(tmp_path / "share" / "p.jpg")
     video = _source(tmp_path / "share" / "v.mp4", media_type="video")
     monkeypatch.setattr(ContentStore, "LOCAL_COPIES_BUDGET", 1_600)
@@ -209,6 +200,5 @@ async def test_a_picture_resolved_for_decoding_from_a_share_is_the_cache_copy(
 
 
 def test_the_disk_is_asked_where_the_cache_will_be_made(tmp_path: Path) -> None:
-    # The real one: every other test here stands a roomy disk in for it.
     total, free = _disk_of(tmp_path / "not" / "yet")
     assert total >= free > 0

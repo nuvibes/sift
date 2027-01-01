@@ -1,21 +1,13 @@
-/*
- * How long something WAS, in one shape and one set of words: s, min, h, d, two units at most.
- * `duration-gate.test.ts` refuses a second copy. A moment or an estimate is `$lib/shell/when`.
- */
-
-/** A playhead, FLOORED, so it never reads as a second not yet reached. */
 export function clock(seconds: number): string {
 	if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
 	return shape(Math.floor(seconds));
 }
 
-/** A length, ROUNDED: a 9.842-second clip is `0:10`, as its record says. */
 export function lengthClock(seconds: number): string {
 	if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
 	return shape(Math.round(seconds));
 }
 
-/** Floored like `clock`, except that at the end it reads the rounded length itself. */
 export function playheadClock(seconds: number, length: number): string {
 	const ended = Number.isFinite(length) && length > 0 && seconds >= length;
 	return ended ? lengthClock(length) : clock(seconds);
@@ -32,10 +24,6 @@ function shape(whole: number): string {
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 
-/**
- * How long something TOOK, in words; null for what is not a length. Rounded BEFORE it is split, so
- * 59 min 40 s is "1 h", never "60 min".
- */
 export function sayDuration(seconds: number): string | null {
 	if (!Number.isFinite(seconds) || seconds < 0) return null;
 	if (seconds < MINUTE) return 'under a minute';
@@ -46,7 +34,6 @@ export function sayDuration(seconds: number): string | null {
 	return pair(Math.floor(hours / 24), 'd', hours % 24, 'h');
 }
 
-/** A length somebody CHOOSES, spelled out, since a menu row is read as a sentence. */
 export function sayLength(seconds: number): string {
 	if (seconds < MINUTE || seconds % MINUTE !== 0)
 		return seconds === 1 ? '1 second' : `${seconds} seconds`;

@@ -1,6 +1,3 @@
-/* Who a song credits, as somebody reads and presses it: each artist a link to the Music wall
- * filtered on them, and for an admin a right-click that renames the artist on every song. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

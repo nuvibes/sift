@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The menu on the GROUND of the folder view: right-click where there is nothing. */
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import VerbMenuItems from '$lib/components/common/VerbMenuItems.svelte';
@@ -7,9 +6,7 @@
 	import { session } from '$lib/shell/session.svelte';
 
 	interface Props {
-		/** Make a folder inside the one being looked at. Absent where there is nowhere to make one. */
 		onnew?: () => void;
-		/* Say what the folder being looked at IS. */
 		onproperties?: () => void;
 		marks?: FolderMarks;
 	}
@@ -19,10 +16,6 @@
 	const parts = $derived(folderMenuParts({ isAdmin: session.isAdmin, handlers: {} }, marks));
 </script>
 
-<!-- Making a folder is a write into somebody's library, so it is an admin's, and it is withheld
-     rather than shown greyed, because a guest has no way to earn it and a permanently dead row
-     explains nothing. The server refuses it either way; this is what stops it being offered. -->
-<!-- The parts: making something here, what may leave this device, who sees it, what this is. -->
 <ContextMenuGroup>
 	{#if onnew && session.isAdmin}
 		<ContextMenuItem icon="create_new_folder" label="Create folder" onselect={onnew} />

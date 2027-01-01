@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""After every kind of hide and show, by an admin and by a guest, large or small, the default
-covers kept are what the rule run fresh gives: nothing to pick again, nothing empty to fill, and
-nothing left recorded. The files a hide moves are recorded without a key (`CREATE_OWED`), so a
-file recorded twice in one write is read once."""
 
 from __future__ import annotations
 
@@ -28,7 +24,6 @@ Library = tuple[FixtureLibrary, Database]
 async def library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Library]:
-    """A library past the size from which a press of many files defers, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
@@ -41,7 +36,6 @@ async def library(
 
 
 async def _fresh(database: Database) -> list[str]:
-    """What the rule run over everything would change, and anything left recorded."""
     found: list[str] = []
     async with database.write() as connection:
         for kind in default_covers._KINDS:

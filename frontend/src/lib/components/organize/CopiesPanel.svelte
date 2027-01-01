@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* The same bytes in more than one place: which copies to keep is somebody's decision. Paged, with
-	 * the total above; nothing is deleted without a confirm naming the path and what it frees. */
 	import {
 		Button,
 		Chip,
@@ -50,28 +48,22 @@
 	let releasing = $state<{ asset: Redundancy; copy: Copy } | null>(null);
 	let releaseOpen = $state(false);
 
-	/*
-	 * Paged as every Organize list at the server's size, the page in the address (`from`, `near`).
-	 */
 	const PAGE = 24;
 	const paging = new CardPaging(PAGE);
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/** Where the pager goes: the frame's foot, drawn by the route. See `PagerProps`. */
 	let { onpaging }: { onpaging?: OnPaging } = $props();
 	$effect(() => {
 		onpaging?.(paging.asPager(view.redundancies.length, view.totalRedundant, 'files'));
 	});
 	onDestroy(() => onpaging?.(null));
 
-	/** The page on screen, its start written once landed; a release reads the same page back. */
 	async function load(): Promise<void> {
 		if (!(await view.fillReclaim(paging))) return;
 		rememberAnchor(address.url, path, view.redundancies[0]?.asset_id, paging.offset);
 	}
 
-	/* A page turned. The anchor in the address is honoured once, on arrival. */
 	$effect(() => {
 		void paging.offset;
 		void paging.size;
@@ -83,7 +75,6 @@
 	});
 	whenChanged(libraryChanges, () => void load());
 
-	/* Arrived pointing at one row from the board (`_copy_anchor`); once per fragment. */
 	let revealed = '';
 
 	$effect(() => {
@@ -92,9 +83,6 @@
 		if (revealAnchored(wanted)) revealed = wanted;
 	});
 
-	/*
-	 * A closer look through `openAsset`; a file's name is a short id, its paths tell copies apart.
-	 */
 	function nameOf(assetId: string): string {
 		return `the file with the ID ending ${assetId.slice(-6)}`;
 	}
@@ -104,7 +92,6 @@
 		releaseOpen = true;
 	}
 
-	/** What went and what is still there, the file a link by the copy that stays. */
 	function releasedSaid(asset: Redundancy, copy: Copy): ToastWords {
 		const others = asset.copies.filter((one) => one.location_id !== copy.location_id);
 		const gone = `Deleted ${copy.path ?? copy.filename} from your disk. `;
@@ -123,14 +110,11 @@
 			toasts.show(releasedSaid(asset, copy), { tone: 'success' });
 			await load();
 		}
-		// The board's counts and the record behind it both changed. Nothing else announces it.
 		answered.changed();
 	}
 
-	/* The copy being let go, never the total. */
 	const releaseFrees = $derived(releasing ? formatBytes(releasing.copy.size_bytes) : '');
 
-	/* The page in one press: keep each marked copy, let the rest go. */
 	let pageOpen = $state(false);
 	const pageGoing = $derived(
 		view.redundancies.flatMap((asset) => {
@@ -143,7 +127,6 @@
 	const pageFrees = $derived(
 		formatBytes(pageGoing.reduce((sum, one) => sum + (one.copy.size_bytes ?? 0), 0))
 	);
-	/* "the marked copy", which may be a hand's choice. */
 	const pageConsequence = $derived(
 		`For ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy and permanently deletes the other ${pageGoing.length} from your disk. This frees up ${pageFrees}. Each file keeps its Tags and rating.`
 	);
@@ -162,11 +145,9 @@
 			problem = done;
 			return;
 		}
-		// The same page read back: what was on it moved on, and what followed has closed up.
 		await load();
 		problem = undefined;
 		const kept = new Set(done.refused_copies.map((one) => one.location_id));
-		/* By the whole path, which tells two copies of one file apart. */
 		stayed.keep(
 			going
 				.filter((one) => kept.has(one.location_id))
@@ -175,17 +156,14 @@
 		if (done.released > 0) toasts.show(`${copiesSaid(done.released)} deleted`, { tone: 'success' });
 	}
 
-	/** The line over each card, the near-duplicate queue's sentence. */
 	function shapeOf(asset: Redundancy): string {
 		const going = asset.copies.length - 1;
 		return `${counted(asset.copies.length)} copies, ${counted(going)} would be deleted, frees ${formatBytes(asset.reclaimable_bytes)}`;
 	}
 
-	/* What the page is a part of, never a bare list. */
 	const standing = $derived.by(() => {
 		if (!view.loaded) return '';
 		const files = view.totalRedundant === 1 ? 'file' : 'files';
-		/* The pager says the position; no second readout. */
 		const shown = '';
 		const hidden = view.concealed > 0 ? ' Some of these files are hidden.' : '';
 		return `${formatBytes(view.totalReclaimable)} could be freed up by deleting extra copies of ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
@@ -212,7 +190,6 @@
 			You don't have identical files in more than one location.
 		</Empty>
 	{:else}
-		<!-- The near-duplicate queue's strip. -->
 		<PanelBar>
 			<p class="total">{standing}</p>
 			<Hint
@@ -234,12 +211,10 @@
 		<ul class="groups">
 			{#each view.redundancies as asset (asset.asset_id)}
 				{@const keeper = view.copyKeeperOf(asset)}
-				<!-- Named so a board still can point at this row (`_copy_anchor`). -->
 				<li class="group" id="copy-{asset.asset_id}">
 					<Panel tone="recessed" corner="md" inset="lg">
 						<div class="inside">
 							<header>
-								<!-- Always Identical: the same bytes. -->
 								<Chip>Identical</Chip>
 								<span class="shape data">{shapeOf(asset)}</span>
 							</header>
@@ -254,19 +229,11 @@
 											onclick={() => openAsset(asset.asset_id, [])}
 											aria-label="Open {copy.filename}"
 										>
-											<!--
-									The same picture on every tile; the path tells them apart.
-									`Thumb` leaves the ground for a missing still.
-									-->
 											<Thumb kind="asset" id={asset.asset_id} art={asset.art} fit="whole" />
 										</Pressable>
 
 										<p class="name"><FileName name={copy.filename} /></p>
-										<!--
-								The whole path, never `rel_path`, which names a Hidden folder.
-								-->
 										<p class="where"><PathText path={copy.path ?? copy.filename} /></p>
-										<!-- Shape and length off the asset, the same for every copy. -->
 										<p class="facts data">
 											{formatBytes(copy.size_bytes)}{formatDimensions(asset.width, asset.height)
 												? ` \u00b7 ${formatDimensions(asset.width, asset.height)}`
@@ -279,11 +246,6 @@
 											<p class="kept"><Icon name="check_circle" /> Keeping this copy</p>
 										{:else}
 											<div class="acts">
-												<!--
-										The override writes nothing; the page press writes
-										(`copyKeeperOf`).
-										-->
-
 												<Button
 													tone="ghost"
 													disabled={momentary(view.busy)}
@@ -340,12 +302,10 @@
 />
 
 <style>
-	/* The near-duplicate queue's card and tiles, as two tabs of one job. */
 	section {
 		position: relative;
 	}
 
-	/* In the bar beside the press. */
 	.total {
 		flex: 1 1 24ch;
 		margin: 0;
@@ -353,7 +313,6 @@
 		font: var(--text-body);
 	}
 
-	/* Machine facts line up in a column, so a stack of sizes can be read down rather than across. */
 	.data {
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;
@@ -385,10 +344,8 @@
 		font: var(--text-micro);
 	}
 
-	/* `auto-fit`, so tiles fill the row. */
 	.files {
 		display: grid;
-		/* One tile's width: the picture on it is never taller. */
 		--card: 300px;
 		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), var(--card)));
 		justify-content: start;
@@ -402,7 +359,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The copy's two presses at the tile's foot, wrapping rather than squeezing. */
 	.acts,
 	.kept {
 		margin-block-start: auto;
@@ -415,14 +371,12 @@
 		gap: var(--space-2);
 	}
 
-	/* The kept copy marked on the file, which is what is skimmed for. */
 	.keeping {
 		outline: 2px solid var(--sift-accent);
 		outline-offset: var(--space-2);
 		border-radius: var(--radius-sm);
 	}
 
-	/* The outline on the picture, reserved transparent; global, as Pressable's. */
 	.file :global(.preview img) {
 		outline: 2px solid transparent;
 		outline-offset: 2px;
@@ -434,7 +388,6 @@
 		outline-offset: 2px;
 	}
 
-	/* `Thumb` draws it square and uncropped: nothing may be hidden when choosing a copy. */
 	.file :global(.preview img) {
 		max-block-size: var(--card);
 	}
@@ -462,7 +415,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* Words beside the tick, at a control's height. */
 	.kept {
 		display: flex;
 		align-items: center;

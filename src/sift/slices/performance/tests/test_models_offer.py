@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one press that downloads every model: what it would take, the order it works in, that each
-feature is turned on only once its files are in, and that nothing unchecked is ever fetched."""
 
 from __future__ import annotations
 
@@ -47,8 +45,6 @@ class Context:
 
 @dataclass
 class Switches:
-    """The settings, as the admin who pressed writes them; every write kept in order."""
-
     values: dict[str, Any] = field(default_factory=dict)
     writes: list[dict[str, Any]] = field(default_factory=list)
 
@@ -90,7 +86,6 @@ def _machine(**facts: Any) -> HardwareReport:
 
 
 async def _press(context: Context, **parts: Any) -> None:
-    """The job as the queue runs it; `Context` is enough of a job context for it."""
     await models_offer.fetch_all(cast(Any, context), **parts)
 
 
@@ -100,7 +95,6 @@ async def _install(context: Context, **parts: Any) -> None:
 
 @pytest.fixture
 def three(monkeypatch: pytest.MonkeyPatch) -> list[Offer]:
-    """Three features, largest declared first, so the order of the press is seen to be its own."""
     table = [
         Offer("faces", "Faces", "faces", "faces", (_weight("f", 400),), "faces.on", "faces.dev",
               chooses={"faces.model": "accurate"}, note="research only"),
@@ -113,7 +107,6 @@ def three(monkeypatch: pytest.MonkeyPatch) -> list[Offer]:
 
 @pytest.fixture
 def fetched(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """A fetch that puts the file in place, as a verified download would, and says so."""
     order: list[str] = []
 
     async def fetch(self: WeightStore, weight: Weight, *, progress: Any = None, **_: Any) -> None:
@@ -141,9 +134,7 @@ async def test_each_feature_is_turned_on_only_once_its_files_are_in(
         Context(), settings=settings, hardware=_machine(), switches=switches, viewers=_admin
     )
 
-    # Smallest first, so the first feature is on soonest.
     assert fetched == ["w", "s", "f"]
-    # Each switch is written after its own file and never before.
     assert switches.writes == [
         {"w.on": True},
         {"s.on": True},
@@ -248,7 +239,6 @@ def test_an_amd_card_wants_its_runtime_said_unavailable_until_it_is_pinned(
     monkeypatch.setattr(dml, "pinned", lambda: False)
     wanted = models_offer.gpu_wanted(settings, card)
     assert wanted is not None and (wanted.kind, wanted.pinned) == ("amd", False)
-    # Left out of what a press would download.
     assert models_offer.missing_bytes(settings, wanted) == 710
 
 
@@ -309,7 +299,6 @@ def test_the_offer_counts_what_is_here_and_what_comes_down(
     store = three[0].store(settings)
     store.directory().mkdir(parents=True)
     (store.directory() / "permissive.detector.onnx").write_bytes(b"m")
-    # Any model at all of a feature means this is not the install the suggestion is for.
     assert not models_offer.nothing_installed(settings)
     assert three[0].download_bytes == 400
 
@@ -362,7 +351,6 @@ async def test_beside_a_card_the_screen_says_how_many_pictures_it_reads_together
         said = models_offer.runs_on("auto", settings, card, "Smart Search")
         assert said == "GPU: NVIDIA Test Card, one picture at a time"
 
-        # Measured quicker on the processor for these models: Automatic says so.
         both = (pictures, words)
         await tuned.keep_automatic(temp_db, both, "nvidia", card, "cpu")
         assert models_offer.runs_on("auto", settings, card, "Smart Search") == "CPU"
@@ -382,9 +370,6 @@ def test_the_press_is_registered_only_where_it_is_wired(settings: Settings) -> N
     assert models_offer.MODELS_ALL in registered_handlers()
 
 
-# --- the routes ----------------------------------------------------------------------------------
-
-
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     from fastapi.testclient import TestClient
@@ -397,7 +382,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     get_settings.cache_clear()
     with TestClient(create_app()) as booted:
         report = cast(Any, booted.app).state.hardware
-        # No card, so reading the offer never starts a model process to ask about one.
         object.__setattr__(report, "cuda", False)
         object.__setattr__(report, "dml_device", None)
         yield booted
@@ -453,7 +437,6 @@ def test_put_off_it_is_suggested_no_more(client: Any) -> None:
 
 @pytest.fixture
 def fetch_held_open(client: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A fetch that downloads nothing and stays open until the test ends."""
     release = threading.Event()
 
     async def held(_context: object, **_: object) -> None:
@@ -461,7 +444,6 @@ def fetch_held_open(client: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[No
 
     monkeypatch.setattr(models_offer, "fetch_all", held)
     yield
-    # Before the app stops, which waits for the job.
     release.set()
 
 
@@ -527,7 +509,6 @@ def test_an_amd_card_is_offered_its_own_small_runtime_and_refused_while_unchecke
     async def stopped(_s: Settings, *, progress: Any = None) -> bool:
         return False
 
-    # The press queues a job, which would download the runtime.
     monkeypatch.setattr(dml, "install", stopped)
     monkeypatch.setattr(dml, "pinned", lambda: True)
     started = admin.post("/api/performance/accelerator").json()
@@ -609,8 +590,6 @@ def test_without_its_wiring_the_press_is_not_registered(
 def test_each_line_and_the_total_count_only_what_is_still_to_download(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A feature with one of its files already here: its line leaves that file out, as the total
-    does, so the lines add up to the total."""
     faces = Offer(
         "faces", "Faces", "faces", "faces", (_weight("f", 400), _weight("g", 4)), "f.on", "f.dev"
     )

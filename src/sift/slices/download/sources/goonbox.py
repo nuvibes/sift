@@ -1,22 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Resolving a goonbox.cr link to the direct media behind it.
-
-goonbox.cr is a Chevereto-style image host that exposes a small JSON API. An image page `/img/<id>`
-is backed by `/api/images/<id>`, and an album `/a/<id>` by `/api/albums/<id>` paged with a `page`
-query. Each image the API returns names its own original file URL on the CDN, so a link resolves
-straight to direct addresses (no page scraping and no tool), the way the Instagram and Reddit
-resolvers do for their own sites.
-
-Best-effort: any failure (a challenge page, a moved endpoint, a private album) returns nothing and
-lets the caller fall through to a subprocess tool, rather than raising and hanging the resolve.
-
-Scope is goonbox.cr and its file CDN cuckcapital.cr, whose API shape is known. The older jpg.church
-family this host is descended from serves a different, HTML page structure; those domains are left to
-the subprocess tools until each is verified on its own, rather than assumed to share this API.
-
-The API's shape below (the two endpoints, the `original_url` on each image, the `pagination` block
-on an album) is the public behaviour of the site, learned rather than copied from any other tool.
-"""
 
 from __future__ import annotations
 
@@ -36,34 +18,25 @@ from sift.slices.download.sources.tuning import RunPolicy
 
 _SITE = "GoonBox"
 
-# The page host and the CDN host its files sit on (e.g. simp6.cuckcapital.cr), read from the site
-# catalog rather than written out again here. A bare link on the CDN is already the media, with no
-# page to read, so the two are told apart, but which domains the site owns is one fact.
 _HOSTS = hosts_of("goonbox")
 _CDN_HOSTS = ("cuckcapital.cr",)
 
-# The id in an image or album page path. goonbox's own links are bare (`/img/<id>`); the whole
-# segment is the id the API takes.
 _IMAGE_ID_RE = re.compile(r"^/(?:img|image)/([^/?#]+)", re.IGNORECASE)
 _ALBUM_ID_RE = re.compile(r"^/(?:a|album)/([^/?#]+)", re.IGNORECASE)
 
-# A ceiling on album paging: large albums are real, an endless one is a fault or a trap.
 _MAX_ALBUM_PAGES = 200
 
 
 def handles(url: str) -> bool:
-    """Whether this is a goonbox.cr link: one of its pages, or a file on its CDN."""
     return host_matches(source_host(url), _HOSTS)
 
 
 def _origin(url: str) -> str:
-    """The `scheme://host/` root of a URL: where the API lives, and the referer for a CDN file."""
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, parts.netloc, "/", "", ""))
 
 
 def _item(index: int, image: Any, page_url: str) -> ResolvedItem | None:
-    """A direct item from one API image object, or None when it names no original file."""
     if not isinstance(image, dict):
         return None
     url = image.get("original_url")
@@ -86,7 +59,6 @@ def _item(index: int, image: Any, page_url: str) -> ResolvedItem | None:
 
 
 async def _get_json(url: str, proxy: str | None, policy: RunPolicy | None) -> Any:
-    """A JSON body from an API endpoint, or None on a non-200 or an unparseable body."""
     fetched = await curl.guarded_get(url, proxy=proxy, policy=policy)
     if fetched.status_code != 200:
         return None
@@ -110,9 +82,6 @@ async def _resolve_image(
 async def _resolve_album(
     album_id: str, page_url: str, proxy: str | None, policy: RunPolicy | None
 ) -> list[ResolvedItem]:
-    """Every image in an album, across its numbered pages. Stops at the last page the API reports, or
-    at the ceiling, and keeps whatever it gathered if a page fails partway. A download's pages are
-    asked the wait between requests apart, like any other of its requests."""
     origin = _origin(page_url)
     images: list[Any] = []
     pacer = Pacer.for_policy(policy) if policy is not None else None
@@ -146,12 +115,6 @@ async def _resolve_album(
 async def resolve_goonbox(
     url: str, *, proxy: str | None = None, policy: RunPolicy | None = None
 ) -> ResolvedMedia:
-    """Resolve a goonbox.cr link to its direct media via the site's JSON API.
-
-    A bare CDN file link is already the media; an album is walked into its images; an image page is
-    read through the API. Nothing resolved means the fall-through: one subprocess item, so a tool
-    gets the last attempt rather than the resolve failing outright here.
-    """
     host = source_host(url)
     path = urlsplit(url).path
 

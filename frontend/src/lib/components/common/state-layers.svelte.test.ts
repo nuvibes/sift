@@ -1,13 +1,4 @@
-/*
- * The state matrix, held on each primitive's compiled stylesheet: a hover is the state layer on the
- * control's own ground, a press the stronger layer, disabled one strength with no layer under it,
- * and selected a look of its own that a hover does not repeat.
- *
- * jsdom cannot point at anything, so each stylesheet is compiled with `:hover`, `:active` and
- * `:focus-visible` spelled as attributes a test can set, the same move the gallery makes to draw
- * those states. jsdom also leaves `var()` unresolved in a computed value, which is what lets these
- * assert WHICH token a state reads rather than a colour that would change with every theme.
- */
+// quirk: jsdom leaves var() unresolved in a computed value and holds no hover state
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -41,10 +32,6 @@ afterEach(() => {
 	removeStyles();
 });
 
-/**
- * The stylesheet with the three states only a pointer or a keyboard can hold ALSO spelled as
- * attributes a test can set. See `$lib/design/testing-states`.
- */
 const held = heldStates;
 
 function draw<P extends Record<string, unknown>>(component: unknown, props: P): HTMLElement {
@@ -175,11 +162,6 @@ describe('a row', () => {
 });
 
 describe('the line between rows', () => {
-	/*
-	 * Read as the selector the compiled stylesheet draws the line with, matched against two real
-	 * rows: the environment computes no logical borders, and whether the rule reaches a row is the
-	 * whole of the claim.
-	 */
 	it('is drawn by the lower of two rows, and never by the first or under the last', () => {
 		const list = document.createElement('ul');
 		document.body.append(list);
@@ -195,7 +177,6 @@ describe('the line between rows', () => {
 			const rule = css.match(/([^{}]*)\{[^{}]*border-block-start:\s*1px solid[^{}]*\}/);
 			expect(rule, 'no rule draws the line between rows').not.toBeNull();
 			expect(css).not.toMatch(/border-block-end:\s*1px solid/);
-			/* The prelude, after any comment the compiler kept in front of it. */
 			const selector =
 				(rule?.[1] ?? '').split('*/').pop()?.trim().replaceAll(written, mounted) ?? '';
 			expect(lines[0].matches(selector)).toBe(false);

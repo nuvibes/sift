@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A merge changes the person kept, so whoever is shown her is told, whichever files moved."""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ async def bus() -> AsyncIterator[ChangeBus]:
 async def test_a_guest_shown_only_the_person_kept_is_told_of_a_merge_into_her(
     temp_db: Database, access: Repository, actors: Actors, world: World, bus: ChangeBus
 ) -> None:
-    """None of the files that move is the guest's: only the person they are shown changed."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     stranger = (await create_user(temp_db, Role.GUEST)).id
     going = await attribute_to_person(

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Migrate from Stash reads the database FILE chosen, never a folder: several can sit in one.
-
-Stash's `config.yml` chosen stands for the database it names beside it, or `stash-go.sqlite`.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +33,6 @@ def test_the_config_names_the_database(tmp_path: Path) -> None:
 
 
 def test_a_path_from_a_container_is_taken_by_its_name(tmp_path: Path) -> None:
-    """Stash in a container writes its own path (`/root/.stash/...`): the file beside the config
-    with that name is the one meant."""
     make_stash(tmp_path / "mine.sqlite")
     (tmp_path / "config.yml").write_text('database: "/root/.stash/mine.sqlite"\n', encoding="utf-8")
     assert _database_in(tmp_path) == (tmp_path / "mine.sqlite").resolve()
@@ -123,7 +117,6 @@ def test_a_config_chosen_stands_for_the_database_it_names(app: FastAPI, tmp_path
 def test_a_database_in_a_library_folder_is_read_without_a_grant(
     app: FastAPI, tmp_path: Path
 ) -> None:
-    """A folder added by its typed path is a library folder, not a grant: still one Sift has."""
     library = tmp_path / "library"
     make_stash(library / "stash-go.sqlite")
     with TestClient(app) as client:

@@ -1,7 +1,3 @@
-/*
- * Full screen through what the browser offers: the stage where an element may fill the screen,
- * the video's own player where only a video may (an iPhone).
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { enterFullscreen, keepPlayingAcrossExit } from './fullscreen';
@@ -57,7 +53,6 @@ describe('filling the screen', () => {
 });
 
 describe('leaving an iPhone full screen player', () => {
-	/* A video whose paused state the test says, since jsdom plays nothing. */
 	function clip(paused: boolean) {
 		const video = document.createElement('video');
 		let state = paused;

@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which jobs of the suite a push runs: the ones its change can reach.
-
-    bash scripts/coverage_gates.sh --gates 16 > gates.txt
-    python scripts/chosen.py decide gates.txt --event push --base <commit> [--output <file>]
-    python scripts/chosen.py reds gates.txt --base <commit> --failed <folder> < pushes.txt
-
-The change is every file that differs between the last whole run that passed and this commit, so a
-job left out on one push is owed by the next. Anything not known to be out of a job's reach runs
-it, and with no base every job runs. Prints what runs and what does not, with why, as Markdown.
-
-Rule d, for a change inside slices, is worked out and printed and leaves nothing out. `reds` takes
-what a whole run found red (every `*.gate-failed` under the folder) and the pushes since the base,
-and prints which of those reds rule d would have left unseen.
-
-Standard library only.
-"""
 
 from __future__ import annotations
 
@@ -32,27 +16,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SECONDS = ROOT / "scripts" / "coverage_gate_seconds.tsv"
 
-#: The one test file with a job of its own (.github/scripts/shard_tests.py, ALONE).
 ALONE = "tests/gates/test_authz_matrix.py"
-#: The kinds of change known to reach only some jobs, and the jobs each reaches beside `quick`
-#: and the jobs that hold a test reading its tree (`read_by`).
 REACH = {"docs": (), "client": ("e2e",), "desktop": ("shipped",)}
 NAMES = {"docs": "the docs", "client": "the client", "desktop": "the desktop shell"}
-#: The kinds that leave jobs out today. The others are worked out and printed, as rule d is.
 LIVE = ("docs",)
-#: How a test names each tree: a folder in a path, and for the docs a document at the top.
 READS = {
     "docs": re.compile(r"""["'/]docs(?:-site)?["'/]|\b[A-Z][A-Z_-]+\.md\b"""),
     "client": re.compile(r"""["'/]frontend["'/]"""),
     "desktop": re.compile(r"""["'/]desktop["'/]"""),
 }
-#: What puts a gate file in `quick`, which every push runs whole.
 _IN_QUICK = "pytest.mark.unit"
-#: What any slice reaches: the access rules, the assembly and the composition, by what a gate
-#: measures. Rule d never leaves out a gate that measures one of these.
 EVERY_SLICE_REACHES = ("sift.kernel.access", "sift.main", "sift.composition")
 
-#: How a red in the job `shipped` is named among the red gates.
 SHIPPED = "the job shipped"
 
 _TEST = re.compile(r"(?:tests|src/sift/.+/tests)/(?:.+/)?test_\w+\.py")
@@ -71,7 +46,6 @@ class Gate:
         return any(path == one or path.startswith(f"{one.rstrip('/')}/") for one in self.paths)
 
     def reads(self, slices: Collection[str]) -> bool:
-        """Whether it names a path in one of these slices, or measures one."""
         parts = [one.split("/")[3:4] for one in self.paths if _SLICE.match(f"{one}/")]
         parts += [one.split(".")[2:3] for one in self.measures if one.startswith("sift.slices.")]
         return any(one[0] in slices for one in parts)
@@ -83,10 +57,6 @@ class Gate:
 
 @dataclass(frozen=True)
 class Decision:
-    """What a change is, and every job with why it does not run: nothing for one that does.
-
-    `would` is the same for a kind that leaves nothing out yet: what it will leave out once live."""
-
     kind: str
     not_run: dict[str, str]
     slices: frozenset[str] = frozenset()
@@ -98,7 +68,6 @@ class Decision:
 
 
 def read_gates(text: str) -> list[Gate]:
-    """The gates as `coverage_gates.sh --gates N` lists them."""
     found: dict[str, Gate] = {}
     for line in text.splitlines():
         shard, label, handed = line.split("\t")
@@ -112,12 +81,8 @@ def read_gates(text: str) -> list[Gate]:
     return list(found.values())
 
 
-# ------------------------------------------------------------------------- what a file is
-
-
 @cache
 def _python(root: Path) -> dict[str, str]:
-    """The code that could lean on a test file, by its path."""
     return {
         path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
         for tree in ("src", "tests", "scripts", ".github")
@@ -130,7 +95,6 @@ def _module(path: str) -> str:
 
 
 def _leans_on(path: str, text: str) -> set[str]:
-    """Every module a file imports, or names in a dotted string as a plugin is."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.ImportFrom):
@@ -145,16 +109,11 @@ def _leans_on(path: str, text: str) -> set[str]:
 
 
 def test_files(paths: Iterable[str], root: Path = ROOT) -> set[str]:
-    """The paths that are a test file and nothing more: there, and imported by no other file.
-
-    One that is gone is not among them (the gate that listed it may list it no longer), nor is the
-    one with a job of its own, whose rows other tests read."""
     found = set()
     for path in paths:
         folders = path.split("/")[:-1]
         if not _TEST.fullmatch(path) or path == ALONE or "testing" in folders:
             continue
-        # By its last name alone too, as a file beside it could say it.
         names = {_module(path), Path(path).stem}
         others = [
             (other, text)
@@ -171,7 +130,6 @@ def _is_test(path: str) -> bool:
 
 
 def _beside_tests(path: str) -> bool:
-    """Whether it is code a test leans on: a helper among tests, a conftest, the test support."""
     parts = path.split("/")
     return not _is_test(path) and (
         parts[0] == "tests" or "tests" in parts or "testing" in parts or parts[-1] == "conftest.py"
@@ -179,7 +137,6 @@ def _beside_tests(path: str) -> bool:
 
 
 def _through(carrier: str, code: dict[str, str]) -> set[str]:
-    """The files a helper reaches: a conftest's whole folder, else whatever imports it."""
     if carrier.endswith("/conftest.py") or carrier == "conftest.py":
         folder = carrier.removesuffix("conftest.py")
         return {path for path in code if path.startswith(folder) and path != carrier}
@@ -193,10 +150,6 @@ def _through(carrier: str, code: dict[str, str]) -> set[str]:
 
 @cache
 def read_by(root: Path = ROOT) -> dict[str, tuple[str, ...]]:
-    """The test files outside `quick` that read each tree, so a change there runs them too.
-
-    One that names the tree, and one that leans on a helper or a conftest that does, however many
-    helpers lie between."""
     code = _python(root)
     found: dict[str, tuple[str, ...]] = {}
     for kind, named in READS.items():
@@ -218,7 +171,6 @@ def read_by(root: Path = ROOT) -> dict[str, tuple[str, ...]]:
 
 
 def kind_of(path: str) -> str:
-    """The kind of a path by where it is; `shared` for whatever is not known to be less."""
     if path.startswith(("docs/", "docs-site/")) or re.fullmatch(r"[^/]+\.md", path):
         return "docs"
     if path.startswith("frontend/"):
@@ -229,9 +181,6 @@ def kind_of(path: str) -> str:
     if _SLICE.match(path) and "tests" not in parts and parts[-1] != "conftest.py":
         return "slice"
     return "shared"
-
-
-# ------------------------------------------------------------------------- what a change runs
 
 
 def jobs_of(gates: list[Gate]) -> list[str]:
@@ -263,13 +212,11 @@ def _only(kind: str, run: Collection[str], gates: list[Gate], why: str) -> Decis
 
 
 def _holding(tests: Collection[str], gates: list[Gate]) -> set[str]:
-    """The jobs that run these test files."""
     alone = {ALONE} & set(tests)
     tests = set(tests) - alone
     hit = [gate for gate in gates if any(gate.names(one) for one in tests)]
     run = {f"coverage-{gate.shard}" for gate in hit} | ({"authz"} if alone else set())
     if any(gate.in_parts for gate in hit):
-        # A gate in parts is held to its figure over all of them.
         run |= {"coverage-whole", *(f"coverage-{gate.shard}" for gate in gates if gate.in_parts)}
     if any(not any(gate.names(one) for gate in gates) for one in tests):
         run.add("ungated")
@@ -282,7 +229,6 @@ def _for_tests(tests: Collection[str], gates: list[Gate]) -> Decision:
 
 
 def choose(paths: Collection[str], gates: list[Gate], root: Path = ROOT) -> Decision:
-    """What a change to these files runs."""
     if not paths:
         return everything("no changed file", gates)
     tests = test_files(paths, root)
@@ -290,7 +236,6 @@ def choose(paths: Collection[str], gates: list[Gate], root: Path = ROOT) -> Deci
         return _for_tests(tests, gates)
     by_kind: dict[str, list[str]] = {}
     for path in sorted(paths):
-        # A slice's test beside other files is one of the slice's.
         kind = "slice" if path in tests and _SLICE.match(path) else kind_of(path)
         by_kind.setdefault(kind, []).append(path)
     if "shared" in by_kind:
@@ -311,12 +256,8 @@ def choose(paths: Collection[str], gates: list[Gate], root: Path = ROOT) -> Deci
     return Decision(less.kind, dict.fromkeys(less.not_run, ""), would=less.not_run)
 
 
-# ------------------------------------------------------------------------- rule d, said and not done
-
-
 @cache
 def importers(root: Path = ROOT) -> dict[str, frozenset[str]]:
-    """Each slice's importers: the slices whose own code, tests aside, names it."""
     found: dict[str, set[str]] = {}
     for path, text in _python(root).items():
         inside = _SLICE.match(path)
@@ -329,7 +270,6 @@ def importers(root: Path = ROOT) -> dict[str, frozenset[str]]:
 
 
 def left_out_by_rule_d(slices: Collection[str], gates: list[Gate], root: Path = ROOT) -> list[Gate]:
-    """The gates that reach neither these slices nor one that imports them."""
     reached = set(slices).union(*(importers(root).get(one, frozenset()) for one in slices))
     return [
         gate
@@ -339,7 +279,6 @@ def left_out_by_rule_d(slices: Collection[str], gates: list[Gate], root: Path = 
 
 
 def minutes(gates: Iterable[Gate], recorded: Path = SECONDS) -> int:
-    """The gates' recorded time in minutes of one runner, the middle one for a gate not timed."""
     lines = (line.split("\t") for line in recorded.read_text(encoding="utf-8").splitlines())
     known = {line[1]: int(line[0]) for line in lines if len(line) == 2 and line[0].isdigit()}
     middle = sorted(known.values())[len(known) // 2]
@@ -347,7 +286,6 @@ def minutes(gates: Iterable[Gate], recorded: Path = SECONDS) -> int:
 
 
 def rule_d(decision: Decision, gates: list[Gate], root: Path = ROOT) -> str:
-    """What rule d would have left out of this push, as a table of one line."""
     skipped = left_out_by_rule_d(decision.slices, gates, root) if decision.slices else []
     names = ", ".join(gate.label.removeprefix("coverage: ") for gate in skipped) or "nothing"
     also = " It would leave out `shipped` too, unless the desktop shell changed."
@@ -360,7 +298,6 @@ def rule_d(decision: Decision, gates: list[Gate], root: Path = ROOT) -> str:
 
 
 def not_yet(decision: Decision) -> str:
-    """What a kind that leaves nothing out yet would have left out, as a table."""
     lines = [f"| {job} | {why} |" for job, why in decision.would.items() if why]
     head = (
         f"### Would have skipped\n\nThis change is {decision.kind}, which leaves nothing out "
@@ -370,7 +307,6 @@ def not_yet(decision: Decision) -> str:
 
 
 def unseen(red: str, paths: list[str], gates: list[Gate]) -> tuple[str, bool]:
-    """What a push is, and whether its rule would have left out what is red now."""
     decision = choose(paths, gates)
     if decision.would:
         jobs = {SHIPPED: "shipped"} | {gate.label: f"coverage-{gate.shard}" for gate in gates}
@@ -384,7 +320,6 @@ def unseen(red: str, paths: list[str], gates: list[Gate]) -> tuple[str, bool]:
 
 
 def reds(failed: list[str], pushes: dict[str, list[str]], gates: list[Gate]) -> str:
-    """Each red of a whole run against each push since the base, as a table."""
     lines = ["### Reds rule d would have skipped", ""]
     rows = [
         (red, head, *unseen(red, paths, gates)) for red in failed for head, paths in pushes.items()
@@ -405,18 +340,12 @@ def reds(failed: list[str], pushes: dict[str, list[str]], gates: list[Gate]) -> 
     return "\n".join(lines) + "\n"
 
 
-# ------------------------------------------------------------------------- the run
-
-
 def _git(*args: str) -> str | None:
     done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
     return done.stdout.decode("utf-8") if done.returncode == 0 else None
 
 
 def changed(base: str, head: str = "HEAD") -> list[str] | None:
-    """The files that differ, or None when git cannot say `base` is behind `head`.
-
-    A file that moved is both of its names: told as a rename, it would be only the new one."""
     if not base or _git("merge-base", "--is-ancestor", base, head) is None:
         return None
     said = _git("diff", "--name-only", "--no-renames", "-z", base, head)
@@ -434,8 +363,6 @@ def table(decision: Decision, base: str) -> str:
 
 
 def decide(event: str, base: str, gates: list[Gate], passed: str = "") -> Decision:
-    """`passed` is the address of a whole run that passed on this very tree: a night has no more
-    to ask of it, while a run started by hand is somebody asking again."""
     if event == "schedule" and passed:
         return nothing(f"this tree already passed whole in {passed}", gates)
     if event != "push":

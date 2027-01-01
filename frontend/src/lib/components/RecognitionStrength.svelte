@@ -1,15 +1,10 @@
 <script lang="ts" module>
-	/** Where a person's waiting faces came from while Sift knows them only by starter pictures. */
 	export function startersSay(boxes: readonly string[]): string {
 		return `Found using the starter pictures from ${boxes.length > 0 ? boxes.join(' and ') : 'a stash-box'}.`;
 	}
 </script>
 
 <script lang="ts">
-	/*
-	 * How reliably Sift recognizes one person, and what it rests on: the server's rate and verdict.
-	 * Absent where recognition is off or has never named anybody.
-	 */
 	import {
 		recognitionOf,
 		referenceVerdict,
@@ -26,14 +21,8 @@
 	interface Props {
 		personId: string;
 		name?: string | null;
-		/** Bump to re-read: agreeing below moves this number. */
 		refresh?: number;
-		/** A wall's reading of every person, so twenty-four cards make no request each. */
 		strengths?: ReferenceStrengths | null;
-		/**
-		 * Told the stash-boxes behind STARTER pictures: they are never counted, so the page says
-		 * them apart.
-		 */
 		onstarters?: (boxes: readonly string[] | null) => void;
 	}
 
@@ -48,14 +37,12 @@
 
 	const handed = $derived(strengths !== null);
 
-	/* Kept on screen while re-read (`readingAbout`), or the block would flash on every write. */
 	const reading = readingAbout<Reading | null>(
 		() => personId,
 		async (id) => (handed ? null : await primedOr('recognition', id, () => recognitionOf(id))),
 		null,
 		() => refresh
 	);
-	/* The verdict token is the server's on both paths. */
 	const wall = $derived(strengths as Wall | null);
 	const fromWall = $derived<Reading | null>(
 		wall === null
@@ -82,7 +69,6 @@
 		untrack(() => onstarters?.(boxes));
 	});
 
-	/* The server's verdict in words, about the person by name. */
 	function wordsFor(first: string): Record<string, string> {
 		return {
 			none: `Sift can't recognize ${first} yet`,
@@ -120,10 +106,8 @@
 		return `From ${said ?? many(now.references, 'picture', 'pictures')}.${turned}`;
 	}
 
-	/** The meter's name, and the heading of its Hint. */
 	const MEANS = $derived(`How reliably Sift can recognize ${first}`);
 
-	/** The Hint's one sentence: the share where there is one, then when the meter is drawn. */
 	function rateSaid(now: Reading): string {
 		const floor = `Sift shows this after it has ${many(now.floor, 'picture', 'pictures')} of ${first}.`;
 		if (now.rate === null || now.rate === undefined) return floor;
@@ -133,14 +117,9 @@
 
 {#if strength && strength.strong > 0 && !(strength.verdict === 'none' && strength.references === 0)}
 	<div class="block">
-		<!-- The shared meter: a reading, not a task. -->
 		<Hint heading={MEANS} sentence={rateSaid(strength)} stretch>
 			<Meter value={strength.rate ?? 0} max={1} label={MEANS}>
 				{#snippet fill(fraction)}
-					<!--
-					The band is the server's `verdict`; each band its own short gradient, the length
-					clipped, not scaled.
-					-->
 					<div
 						class="spectrum"
 						data-band={strength.verdict}
@@ -161,7 +140,6 @@
 {/if}
 
 <style>
-	/* A bar and two lines; the why is in Settings. */
 	.block {
 		display: flex;
 		flex-direction: column;
@@ -174,10 +152,6 @@
 		gap: var(--space-1);
 	}
 
-	/*
-	 * The one place red is not a failure: a scale from bad to good, in the semantic tokens. The red
-	 * is `--sift-bad-text`, which clears 3:1 on every base's track. No attribute is the floor band.
-	 */
 	.spectrum {
 		--band-orange: color-mix(in oklch, var(--sift-bad-text), var(--sift-warn));
 		block-size: 100%;
@@ -194,9 +168,6 @@
 		background: linear-gradient(90deg, var(--sift-warn), var(--sift-ok));
 	}
 
-	/*
-	 * Towards `--sift-ok-bg`, which keeps the hue (OKLCH would turn towards teal); 72% clears 3:1.
-	 */
 	.spectrum[data-band='strong'] {
 		background: linear-gradient(
 			90deg,

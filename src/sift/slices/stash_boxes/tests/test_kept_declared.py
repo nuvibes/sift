@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every settle receipt says which answers it kept, under the kernel's key, new ones and old.
-
-The History threads draw a kept answer and the receipt of the same press as one line
-(`history.one_line_per_kept`), matched on what the receipt declares (`vocabulary.RECEIPT_KEPT`). A
-receipt that declared nothing would be drawn beside its kept line as before, so the rule for what
-one kept is held here for every generation of receipt, and v15 is held to giving it to the old ones.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,6 @@ def _one(box_id: str, how: str, subject: str = "person") -> dict[str, str]:
 
 
 def test_a_keep_kept_the_box_it_refused() -> None:
-    # The older generation carried the box and nothing else; the current one, both values.
     for recorded in (
         {"subject": "person", "local_id": "P", "key": "height_cm", "box_id": "B"},
         {"subject": "person", "local_id": "P", "key": "height_cm", "box_id": "B", "mine": 1},

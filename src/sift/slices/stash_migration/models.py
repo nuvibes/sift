@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Stash routes take and answer with."""
 
 from __future__ import annotations
 
@@ -45,7 +44,6 @@ class StashRead(Wire):
     source: str | None = None
     ran: StashRan | None = None
     waiting: int = 0
-    #: Where Stash keeps pictures as files; None when all are in the database.
     blobs: str | None = None
     unattached: StashUnattached = Field(default_factory=StashUnattached)
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Theater endpoints send and accept: one shape both ways, judged by the service."""
 
 from __future__ import annotations
 
@@ -14,16 +13,13 @@ from sift.slices.theater.service import MAX_NAME, MAX_SOURCE, MOST_CELLS
 class CellBody(Wire):
     """One cell of a wall: what it draws from and how it behaves; only lengths are capped here."""
 
-    #: The query this cell draws from; empty means the whole library.
     source: str = Field(default="", max_length=MAX_SOURCE)
     media_kind: str
     ordering: str
     end_behaviour: str
-    #: Null means the cell moves on when the clip ends and not before.
     timer_seconds: int | None = None
     volume: int
     sort: str | None = Field(default=None, max_length=32)
-    #: The shape the cell is held to; `dynamic` follows what it plays. Capped, never listed.
     aspect: str = Field(default="dynamic", max_length=32)
 
 
@@ -48,7 +44,6 @@ class ArrangementBody(Wire):
     """A wall as it is saved: a shape, a name, and a cell for each place in it."""
 
     name: str = Field(max_length=MAX_NAME)
-    #: The layout, or `custom`: what a wall without a usable shape is drawn as.
     layout: str
     shape: ShapeBody | None = None
     cells: list[CellBody]
@@ -70,14 +65,12 @@ class Arrangements(Wire):
     items: list[ArrangementOut]
 
 
-#: The longest one Theater session may claim to have been open: a week.
 MAX_SESSION_MS = 7 * 24 * 60 * 60 * 1000
 
 
 class SessionReport(Wire):
     """One report of a Theater session opening or closing; every field is optional."""
 
-    #: How long the wall has been open, as the browser measured it. Zero on the opening report.
     elapsed_ms: int = Field(default=0, ge=0, le=MAX_SESSION_MS)
     ended: bool = False
     layout: str | None = Field(default=None, max_length=32)

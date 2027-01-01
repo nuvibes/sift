@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Automatic uses, from the stored benchmark to the settings screen and the worker pool."""
 
 from __future__ import annotations
 
@@ -69,7 +68,6 @@ def test_after_a_benchmark_automatic_is_what_it_measured() -> None:
     assert (found[WORKERS].number, found[PREVIEWS].number) == (18, 8)
     assert (found[READS].number, found[READS].highest) == (4, 8)
     assert found[SCANS].number == 4, "a quarter of the measured tasks"
-    # The benchmark's share is how many asks the model answers best, not recognition's files.
     assert (found[SHARE].number, found[FIXED].number) == (50, 9), "an even share to start from"
     assert {key for key, one in found.items() if one.measured} == set(found) - {SCANS, SHARE, FIXED}
 

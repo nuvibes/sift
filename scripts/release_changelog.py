@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""CHANGELOG.md read as a release reads it: its sections and the notes each one publishes."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from typing import NamedTuple
 
 from release_common import ROOT, ReleaseFailed, _version_key
 
-#: The section that collects changes before a version carries them.
 UNRELEASED = "Unreleased"
 
 
@@ -26,7 +24,6 @@ _VERSION_TITLE = re.compile(
 _FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 
 
-#: What opens a part of the notes, an area inside it, and one note.
 _PART = re.compile(r"^###(?!#)")
 
 
@@ -36,7 +33,6 @@ _AREA = re.compile(r"^\*\*[^*]+\*\*\s*$")
 _NOTE = re.compile(r"^[-*+]\s")
 
 
-#: The part of the notes that is never shortened.
 _KNOWN_LIMITS = re.compile(r"^###\s+Known limits\s*$")
 
 
@@ -49,8 +45,6 @@ _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _CODE_SPAN = re.compile(r"(`+).+?\1")
 
 
-#: What the Updates screen does not draw: a note written with one of these reads differently there
-#: than on the release page. Looked for outside code, where the characters are meant literally.
 _UNDRAWN = (
     (re.compile(r"<[A-Za-z/!?][^>\n]*>"), "an HTML tag, which the Updates screen shows as text"),
     (re.compile(r"^\s{0,3}\|"), "a table, which the Updates screen shows as rows of pipes"),
@@ -59,15 +53,12 @@ _UNDRAWN = (
 
 
 class ChangelogSection(NamedTuple):
-    """One `## ` section: Unreleased or a version, its date if it has one, and its text."""
-
     title: str
     date: str | None
     body: str
 
 
 def _lines(text: str) -> Iterator[tuple[str, bool]]:
-    """Each line, and whether it belongs to a block of code, its fences included."""
     fence: str | None = None
     for line in text.splitlines():
         opened = _FENCE.match(line)
@@ -80,7 +71,6 @@ def _lines(text: str) -> Iterator[tuple[str, bool]]:
 
 
 def read_changelog(text: str) -> list[ChangelogSection]:
-    """Every section in order: Unreleased first, then each version once, newest first."""
     sections: list[ChangelogSection] = []
     title: tuple[str, str | None] | None = None
     lines: list[str] = []
@@ -129,8 +119,6 @@ def _section_title(title: str) -> tuple[str, str | None]:
 
 
 def release_notes(body: str) -> str:
-    """A section's whole text, at any length; what the Updates screen would draw differently is
-    refused."""
     kept: list[str] = []
     problems: list[str] = []
     for line, code in _lines(_HTML_COMMENT.sub("", body)):
@@ -146,10 +134,6 @@ def release_notes(body: str) -> str:
 
 
 class _Area(NamedTuple):
-    """The notes under one bold line, or under a `### ` heading that has none. `ends[n - 1]` is
-    where the first n notes end in `lines`; other text goes with the note below it, or the last
-    note above."""
-
     heading: str
     lines: list[str]
     ends: list[int]
@@ -162,7 +146,6 @@ def _areas(notes: str) -> list[_Area]:
     areas: list[_Area] = []
     heading = ""
     lines: list[str] = []
-    #: Where each unindented line outside code stands, and whether it opens a note.
     marks: list[tuple[int, bool]] = []
 
     def close() -> None:
@@ -189,12 +172,10 @@ def _areas(notes: str) -> list[_Area]:
 
 
 def _size(notes: str) -> int:
-    """What the notes can take of the limit: GitHub may send a line ending as two characters."""
     return len(notes) + notes.count("\n")
 
 
 def _shown(areas: list[_Area], kept: list[int], page: str) -> str:
-    """The first `kept` notes of each area under their headings, and the line that links the rest."""
     blocks: list[str] = []
     heading = ""
     for one, count in zip(areas, kept, strict=True):
@@ -204,17 +185,11 @@ def _shown(areas: list[_Area], kept: list[int], page: str) -> str:
             blocks.append(one.first(count))
     more = sum(len(one.ends) for one in areas) - sum(kept)
     named = page.removeprefix("https://").rstrip("/")
-    # The address is the link's own words: a Sift that draws no link still shows it.
     rest = f"The full list at [{named}]({page}) has {more} more change{'s' * (more != 1)}."
     return "\n\n".join([*blocks, rest])
 
 
 def updates_notes(notes: str) -> str:
-    """The notes the Updates screen shows: whole where they fit, else each area's first notes.
-
-    The areas take turns, one whole note each, until the next one doesn't fit, so a long area cannot
-    crowd out the ones below it. Known limits stays whole, and the last line says how many notes
-    were left out and where they are."""
     limit = notes_limit()
     if _size(notes) <= limit:
         return notes
@@ -244,7 +219,6 @@ def updates_notes(notes: str) -> str:
 
 
 def full_list_page() -> str:
-    """Where every change is listed, read from the one address the Updates screen links there."""
     source = ROOT / "frontend" / "src" / "lib" / "shell" / "updates.svelte.ts"
     found = re.search(
         r"^export const WHATS_NEW_PAGE = '(https://[^']+)';$",
@@ -257,7 +231,6 @@ def full_list_page() -> str:
 
 
 def notes_limit() -> int:
-    """The most release-notes text the backend keeps, read from the backend itself."""
     source = ROOT / "src" / "sift" / "slices" / "update_notify" / "service.py"
     found = re.search(r"^MAX_NOTES_CHARS = ([\d_]+)$", source.read_text(encoding="utf-8"), re.M)
     if found is None:
@@ -266,7 +239,6 @@ def notes_limit() -> int:
 
 
 def notes_for(version: str, sections: list[ChangelogSection], *, dated: bool) -> str:
-    """The notes `version` is published with, refusing a section that is missing, undated or empty."""
     section = next((one for one in sections if one.title == version), None)
     if section is None:
         raise ReleaseFailed(
@@ -285,7 +257,6 @@ def notes_for(version: str, sections: list[ChangelogSection], *, dated: bool) ->
 
 
 def changelog_covers(version: str, sections: list[ChangelogSection]) -> bool:
-    """Whether `version` has a section of its own, or changes waiting under Unreleased."""
     return any(
         one.title in (version, UNRELEASED) and release_notes(one.body).strip() for one in sections
     )

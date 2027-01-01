@@ -5,9 +5,6 @@ import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
 import { keystrokeIsUnanswered } from '$lib/shell/layers';
 import { keepTextStill, pickKeys } from '$lib/library/pick-keys';
 
-/* A pick of folders inside Settings, in a real DOM: Settings listens on the window and closes on an
- * Escape nobody answered, as `SettingsModal` does; the pick listens on the document. */
-
 let settings: HTMLElement;
 let rows: HTMLElement;
 let row: HTMLElement;

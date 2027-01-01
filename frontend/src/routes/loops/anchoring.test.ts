@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Loops wall keeps the page it was left on. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Wall from './+page.svelte';
 
-/** Where the row the address names sits in the scoped, ordered list, as the server has it. */
 const AT = 120;
 
 const server = vi.hoisted(() => ({ asks: [] as Record<string, unknown>[] }));
@@ -53,7 +51,6 @@ vi.mock('$lib/api/client', () => ({
 			const query = options?.query ?? {};
 			if (path !== '/loops') return { items: [], total: 0, limit: 50, offset: 0, complete: true };
 			server.asks.push(query);
-			// The server resolves a mark into its position in the scoped, ordered list.
 			const anchored = 'from' in query;
 			const offset = anchored ? AT : Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 24);
@@ -76,7 +73,6 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	replaceState: vi.fn((url: string) => {
 		router.replaced.push(url);
-		// The half that matters: the bar moves, and `page.url` does not.
 		window.history.replaceState({}, '', url);
 	})
 }));
@@ -134,8 +130,6 @@ describe('the Loops wall and the mark in its address', () => {
 
 	it('leaves the address naming the mark the page actually starts at', async () => {
 		await wall('/loops?from=mark120');
-		// The server decides where an anchored read lands, so this is the answer's row and not the
-		// one that was asked for, which is the whole reason the address is written afterwards.
 		expect(window.location.search).toBe(`?from=mark${AT}&near=${AT}`);
 	});
 

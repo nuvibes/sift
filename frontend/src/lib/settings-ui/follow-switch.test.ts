@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A wait for the new run belongs to the page that started it. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { abandonSwitches, followSwitch } from './follow-switch';

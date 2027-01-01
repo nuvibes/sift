@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The docs site names nobody real: a person's or username's name in it is one from the cast.
-
-`test_only_invented_names.py` holds the code to `names_cast.txt` and `names_phrases.txt`; this reads
-the docs site with the same matcher and the same lists.
-"""
 
 from __future__ import annotations
 
@@ -15,15 +10,12 @@ from tests.gates import test_only_invented_names as names
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: The files the docs site is written in; the rest are pictures and tool configuration.
 WRITTEN = (".md", ".mdx", ".astro", ".mjs", ".ts", ".css")
 
-#: Every route's function name in title case, generated from the code the other gate reads.
 ROUTES = "docs-site/src/content/docs/developers/api.md"
 
 
 def _named(text: str) -> Iterator[tuple[int, str]]:
-    """Every name-shaped string and every filename's username in one docs file, by line."""
     yield from names._comment_candidates(1, text)
     for number, line in enumerate(text.splitlines(), 1):
         yield from ((number, name) for name in names._handles(line))

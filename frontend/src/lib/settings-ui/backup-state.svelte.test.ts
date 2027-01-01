@@ -3,9 +3,6 @@ import { setCsrfToken } from '$lib/api/client';
 import { Backup, copyAddress, type ScheduleView } from './backup-state.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
-/* Backup, as the settings screen sees it. The behaviour worth testing here is what the screen
- * says when it does not know something. */
-
 const fetchMock = vi.fn();
 const clickMock = vi.fn();
 const createObjectURL = vi.fn(() => 'blob:sift');
@@ -97,8 +94,6 @@ describe('reading the schedule', () => {
 	});
 
 	it('does not claim backups are off when it could not ask', async () => {
-		/* The one that matters. `loaded` staying false is what lets the screen say "Sift could
-		   not read your backup settings" rather than drawing a form that says Never. */
 		answers({ ok: false, status: 500 });
 		const view = new Backup();
 
@@ -137,7 +132,6 @@ describe('saving a backup now', () => {
 		answers({ ok: true, status: 202, body: { job_id: 'j1' } });
 
 		await view.exportNow();
-		// The press has answered; its arc turns for the task, not for the request.
 		expect(view.busy).toBe(false);
 		expect(view.exporting).toBe(true);
 		expect(String(fetchMock.mock.calls[0][0])).toContain('/backup/export');
@@ -153,9 +147,7 @@ describe('saving a backup now', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 		expect(view.exporting).toBe(false);
 		expect(view.saved).toEqual(SAVED);
-		// Said in a toast as well, which outlives the pane.
 		expect(said).toHaveBeenCalledWith(`Saved a backup in ${FOLDER}`);
-		// Nothing was downloaded: a copy for this device is its own press.
 		expect(clickMock).not.toHaveBeenCalled();
 		view.arrive();
 		expect(view.saved).toBeNull();
@@ -218,8 +210,6 @@ describe('saving a backup now', () => {
 
 describe('saving the schedule', () => {
 	it('reports back what the server stored rather than what was typed', async () => {
-		/* The server is what decides: it may refuse a folder, and the screen has to show the
-		   state that really took rather than the one somebody was in the middle of. */
 		answers({ ok: true, body: { ...SCHEDULE, keep: 3, monthly: 12 } });
 		const view = new Backup();
 		view.keep = 99;
@@ -229,12 +219,9 @@ describe('saving the schedule', () => {
 
 		expect(view.keep).toBe(3);
 		expect(view.monthly).toBe(12);
-		/* Only what this pane draws: How often and the time of day are the task's rows on Tasks,
-		   and a body without them keeps what is stored there. */
 		const sent = JSON.parse(String(fetchMock.mock.calls[0][1].body));
 		expect(Object.keys(sent).sort()).toEqual(['daily', 'folder', 'keep', 'monthly', 'weekly']);
 		expect(sent.monthly).toBe(0);
-		// Saved quietly, as every other setting is.
 		expect(view.done).toBeNull();
 	});
 
@@ -295,7 +282,6 @@ describe('restoring', () => {
 
 		expect(fetchMock.mock.calls[0][1].body).toBeInstanceOf(FormData);
 		expect(view.done).toContain('Scan your folders again');
-		// The settings shown afterwards are the restored install's, not the ones from before.
 		expect(view.folder).toBe('/media/nas/backups');
 	});
 

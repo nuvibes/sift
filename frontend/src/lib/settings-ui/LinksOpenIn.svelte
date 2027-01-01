@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Which browser a link out of Sift opens in. On General: it is what happens on this device
-	 * when you press a link (not how Sift looks, and not a connection), which is exactly what
-	 * General is for. */
 	import { onMount } from 'svelte';
 	import { Select } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -11,7 +8,6 @@
 
 	let links = $state<BrowserChoice>({ chosen: null, browsers: [] });
 
-	/** The system default first, because it is what happens when nobody has chosen. */
 	const SYSTEM_DEFAULT = 'system';
 
 	onMount(() => {

@@ -1,6 +1,3 @@
-/* The DESIGN GALLERY's stand-in data: one real file and person borrowed from the library, asked
- * once however many specimens want them, and a music lookup that answers from memory. */
-
 import { describe, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() =>

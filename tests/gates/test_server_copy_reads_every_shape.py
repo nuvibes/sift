@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The server's copy reader finds words by their shape alone (`server_copy._worded_in`): each shape
-it reads, and each that only looks like one."""
 
 from __future__ import annotations
 
@@ -16,7 +14,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 
 def read(source: str) -> list[str]:
-    """What rule 10 reads in one module."""
     return [
         one.text
         for one in server_copy.copy_in(source, "src/sift/x.py")
@@ -125,14 +122,12 @@ def test_a_note_another_rule_reads_goes_out_and_is_not_listed(name: str) -> None
 
 
 def _kinds(node: ast.expr) -> set[str]:
-    """The node types an `isinstance` second argument names: one, or several joined by `|`."""
     if isinstance(node, ast.BinOp):
         return _kinds(node.left) | _kinds(node.right)
     return {ast.unparse(node)}
 
 
 def test_a_rule_asks_the_walk_for_every_kind_of_node_it_tests() -> None:
-    """`_nodes(tree, kinds)` hands a loop only those kinds, so a test for another sees nothing."""
     reader = ast.parse(Path(server_copy.__file__).read_text(encoding="utf-8"))
     loops: list[tuple[ast.expr, ast.expr, ast.AST]] = [
         (one.target, one.iter, one) for one in ast.walk(reader) if isinstance(one, ast.For)
@@ -182,7 +177,6 @@ def test_a_module_is_walked_once_however_many_rules_read_it(
     assert sum(isinstance(node, ast.Module) for node in walked) == 1
 
 
-#: The words a Photo Set's origin is stored as, one of them a word no sentence may say.
 _ORIGINS = "origin IN ('manual','folder','archive', 'stash_library')"
 _SENTENCE = "The picture is in an archive, so Sift skipped the picture."
 

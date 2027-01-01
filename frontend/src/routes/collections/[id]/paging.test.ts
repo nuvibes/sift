@@ -1,4 +1,3 @@
-/* A collection longer than one page is walked to its end by the pager, as every wall of files is. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
@@ -68,7 +67,6 @@ let host: HTMLElement | undefined;
 let drawn: ReturnType<typeof mount> | undefined;
 let unsize: (() => void) | undefined;
 
-/* A box with a size, since jsdom gives every element none. */
 function sized(width: number, height: number): () => void {
 	const was = ['clientWidth', 'clientHeight'].map(
 		(name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const
@@ -123,7 +121,6 @@ async function open() {
 	await settle();
 }
 
-/** The words of the menu a right-click on the first tile opens. */
 async function menuWords(): Promise<string> {
 	host!
 		.querySelector('[data-tile-id] [data-context-menu-trigger]')!
@@ -140,7 +137,6 @@ describe('a collection of 250 files', () => {
 	it('draws every one of them by the time the pager reaches the end', async () => {
 		await open();
 
-		// Only the tiles near the screen are drawn, so a page is told by its range and its first file.
 		const range = () =>
 			(host!.querySelector('nav.pager .range')?.textContent ?? '').split('-').map(Number);
 		let [from, to] = range();
@@ -157,7 +153,6 @@ describe('a collection of 250 files', () => {
 
 		expect(pages).toBeGreaterThan(1);
 		expect(to).toBe(LENGTH);
-		// The route names no row, so the grid must never continue after one.
 		expect(asked.reads.every((query) => !('after' in query))).toBe(true);
 	}, 20_000);
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The task that keeps the messages table small, the pass that tells a guest what was added to
-what is shared with them, and their jobs."""
 
 from __future__ import annotations
 
@@ -16,13 +14,10 @@ from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 MESSAGES_PRUNE = "messages_prune"
 MESSAGES_ADDED = "messages_added"
 
-#: The name of the task that asks for the pass behind a write.
 ASKING_TASK = "messages.asking"
 
-#: Daily: the horizons are in days.
 PRUNE_EVERY_SECONDS = 24 * 60 * 60
 
-#: Upkeep nobody times: drawn on no pane, run once a day at the opening of quiet hours.
 register_schedule(
     ScheduledTask(
         id="messages-prune",
@@ -37,8 +32,6 @@ register_schedule(
 
 
 def register_handlers(*, database: Database, queue: JobQueue) -> None:
-    """Claim the job types, and ask for the pass after every write that leaves an arrival.
-    Called once, at boot."""
     asked: set[asyncio.Task[str]] = set()
 
     def ask() -> None:

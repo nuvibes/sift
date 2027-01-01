@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A made-up day for the series replay, with no recording behind it: passes that share one storage
-lane evenly while they go at once, each minute at a pace a little off the last one's. The same
-passes and seed make the same day."""
 
 from __future__ import annotations
 
@@ -12,7 +9,6 @@ from dataclasses import dataclass
 
 from sift.slices.media_jobs.tests.series import TYPES, Day, Row
 
-#: The seconds a file takes of the lane at an even pace, and the workers it keeps busy meanwhile.
 ELAPSED = {"video": 12.0, "image": 0.6}
 BUSY = {"video": 1.2, "image": 4.0}
 WORKERS = 18
@@ -20,8 +16,6 @@ WORKERS = 18
 
 @dataclass
 class Pass:
-    """A family's files by kind, in the order they are done, from the second it begins."""
-
     family: str
     files: list[str]
     begins: float = 0.0
@@ -29,7 +23,6 @@ class Pass:
 
 
 def by_folder(videos: int, pictures: int, *, seed: int, folders: int = 20) -> list[str]:
-    """The files folder by folder, each folder with a share of the videos of its own."""
     chance = random.Random(seed)
     shares = [chance.random() ** 2 for _ in range(folders)]
     files: list[str] = []
@@ -41,7 +34,6 @@ def by_folder(videos: int, pictures: int, *, seed: int, folders: int = 20) -> li
 
 
 def day_of(passes: Sequence[Pass], *, seed: int) -> tuple[Day, dict[str, float]]:
-    """The passes' day, and when each family's last file was done."""
     chance = random.Random(seed)
     day = Day([0.0], [], workers=WORKERS)
     ends: dict[str, float] = {}
@@ -70,7 +62,6 @@ def day_of(passes: Sequence[Pass], *, seed: int) -> tuple[Day, dict[str, float]]
 
 
 def _read(day: Day, at: float, one: Pass) -> None:
-    """What the screen read of a pass then."""
     job_type, left = TYPES[one.family][0], one.files[one.done :]
     row = Row(len(left), len(left), 4 if left else 0, False, False, None, None)
     day.rows.setdefault(at, {})[one.family] = row

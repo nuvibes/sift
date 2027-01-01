@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A ranked page holds the files its walk kept in its own connection's temporary table."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _held(db: Database) -> list[int]:
-    """How many rows each read connection still holds, of those that made the table."""
     left = []
     async with db.read() as one, db.read() as other:
         for connection in (one, other):
@@ -39,10 +37,9 @@ async def _wall(access: Repository, viewer: Viewer, word: str) -> tuple[int, int
 async def test_two_walls_read_at_once_each_answer_their_own(
     access: Repository, actors: Actors, temp_db: Database, matched: list[str]
 ) -> None:
-    """Each of two connections holds its own files, and neither is left holding one."""
     asks = ((actors.admin, "harbour"), (actors.guest, "plain"), (actors.guest, "harbour"))
     async with temp_db.read(), temp_db.read():
-        pass  # Both are open from here on, and the walls read at once are shared between them.
+        pass
     alone = [await _wall(access, *ask) for ask in asks]
     assert [total for total, _, _ in alone] == [30, 10, 10]
     for _ in range(5):

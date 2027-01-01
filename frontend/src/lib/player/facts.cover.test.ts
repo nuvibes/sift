@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What is held ahead of a playhead that stands where nothing is loaded. */
 import { expect, it } from 'vitest';
 import { bufferedAhead } from './facts';
 

@@ -1,4 +1,3 @@
-/* The picking sheet from the keyboard, and what it does when the files' marks cannot be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

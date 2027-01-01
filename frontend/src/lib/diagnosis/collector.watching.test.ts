@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The collector over the real page: a playing video's stalls and dropped frames, long tasks, and
- * what the browser says of its device. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Collector, deviceSaid } from './collector';

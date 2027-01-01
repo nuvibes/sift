@@ -1,7 +1,3 @@
-<!--
-	Reading the Site's own mark off the picture. The pane says three things and nothing else: whether
-	it can run, what it has read, and the two controls.
--->
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { runsOn } from './runs-on.svelte';
@@ -39,7 +35,6 @@
 	import { filedUnder } from './drilldown.svelte';
 	import { COPY, SEARCHABLE, WATERMARK_RESULTS, watermarksStatusLine } from './Watermarks.search';
 
-	/* Which settings belong on the More settings page, and the order they read in. */
 	const FIELDS = [DEVICE_KEY];
 
 	let entries = $state<Map<string, SettingEntry>>(new Map());
@@ -49,15 +44,12 @@
 	let failure: unknown = $state(null);
 	let forgetting = $state(false);
 
-	/* A read already in flight must not undo a press made while it was in flight. */
 	let generation = 0;
 
 	const consentEntry = $derived(entries.get(ENABLED_KEY));
 
 	onMount(() => {
 		void load();
-		// A download already going is picked up rather than ignored, so opening this screen halfway
-		// through one shows the run rather than the button that starts it.
 		void modelFetch.resume();
 	});
 
@@ -91,13 +83,10 @@
 		} catch (error) {
 			if (entry) entries.set(key, { ...entry, value: previous });
 			entries = new Map(entries);
-			// The server's own words when it sent any. Choosing a graphics card this installation
-			// cannot drive is refused with a sentence saying so, and a generic message would hide it.
 			toasts.show(refusalOf(error), { tone: 'error', failure: error });
 		}
 	}
 
-	/* The switch: the pane follows it at once, and falls back if the save is refused. */
 	async function turn(next: boolean) {
 		enabled = next;
 		await save(ENABLED_KEY, next);
@@ -113,8 +102,6 @@
 		}
 	}
 
-	/* Reading the library is not a button of this pane's. */
-
 	async function forget() {
 		try {
 			const gone = await forgetWatermarkReads();
@@ -125,7 +112,6 @@
 		}
 	}
 
-	/* Where reading stands, in one line under the switch. */
 	const line = $derived(
 		watermarksStatusLine(
 			status,
@@ -137,13 +123,11 @@
 
 	const morePage: SubPage = $derived({
 		title: COPY.more.label,
-		/* The hand rows drawn on the page are the ones its search entries are filed under. */
 		keys: [...FIELDS, ...filedUnder(SEARCHABLE, COPY.more.label)],
 		body: moreSettings,
 		door: COPY.more.action
 	});
 	const pages = $derived(enabled ? [morePage] : []);
-	/* The way out is drawn only once there is something to delete. */
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'watermarks.forget' && status !== null && status.read_files === 0
@@ -152,14 +136,11 @@
 		)
 	);
 
-	/* What is drawn only while it is on, for a link landing on it while it is off. */
 	const offRows = $derived(namesOf([...morePage.keys, 'watermarks.more'], entries, SEARCHABLE));
 
-	/* What Automatic settled on, for the status line. */
 	void runsOn.read();
 </script>
 
-<!-- More settings: what the scan runs on, and downloading the models again. -->
 {#snippet moreSettings()}
 	<SettingGroup>
 		{#each FIELDS as key (key)}
@@ -170,8 +151,6 @@
 		{/each}
 	</SettingGroup>
 	{#if status?.ready && !modelFetch.running}
-		<!-- Named for what pressing it would DO, which is not the same sentence once the files are
-		     already here. -->
 		<SettingGroup heading={COPY.models.heading} help={COPY.models.help}>
 			<ActionRow
 				id="watermarks.models"
@@ -200,7 +179,6 @@
 		{pages}
 	>
 		{#snippet consent()}
-			<!-- The switch, the same setting Identify's page draws. -->
 			{#if consentEntry}
 				<FeatureSwitch entry={consentEntry} on={enabled} onchange={turn} hides={offRows} />
 			{/if}
@@ -211,16 +189,12 @@
 					<p>{modelFetch.outcome}</p>
 				{/if}
 				{#if status.ready}
-					<!-- "Scanned" and "with a watermark" are different numbers on purpose: about half
-					     of a typical library carries no mark at all, so a scan that read forty thousand
-					     files and found twenty thousand marks has not failed at anything. -->
 					<p>{COPY.about}</p>
 				{/if}
 			{/if}
 		{/snippet}
 		{#snippet setup()}
 			{#if needsModels || (enabled && modelFetch.running)}
-				<!-- Three states, and they must be three. -->
 				<ActionRow
 					id="watermarks.download"
 					label={COPY.models.heading}
@@ -274,8 +248,6 @@
 />
 
 <style>
-	/* The percentage beside the bar. Tabular figures so the number does not jitter sideways as
-	   it climbs, which is the whole reason a progress reading is hard to read. */
 	.status {
 		color: var(--sift-ink-2);
 		font: var(--text-data);

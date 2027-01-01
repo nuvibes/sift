@@ -1,12 +1,6 @@
-/*
- * Whole shapes a session, a direction and an Undo start from, for tests and the DESIGN GALLERY:
- * each specimen names only what it changes, so a field the server adds is filled here once.
- */
-
 import type { ReceiptUndo, SwapReceipt } from './receipt';
 import type { SwapAgain, SwapDirection, SwapSession } from './swap';
 
-/** A guest's swap with its code on the screen, nothing offered and nothing moved yet. */
 export const SESSION: SwapSession = {
 	id: 'S1',
 	short_id: 'S1',
@@ -55,7 +49,6 @@ export const SESSION: SwapSession = {
 	ending: false
 };
 
-/** One way of an exchange, nothing wanted yet. */
 export const DIRECTION: SwapDirection = {
 	offered_files: 0,
 	wanted_files: 0,
@@ -70,7 +63,6 @@ export const DIRECTION: SwapDirection = {
 	done: false
 };
 
-/** Swap again with a device whose last swap left nothing to start from. */
 export const AGAIN: SwapAgain = {
 	device: 'D1',
 	name: null,
@@ -80,7 +72,6 @@ export const AGAIN: SwapAgain = {
 	tunnel_id: null
 };
 
-/** An Undo that removed nothing and kept nothing. */
 export const UNDO: ReceiptUndo = {
 	at: 0,
 	files: 0,
@@ -92,7 +83,6 @@ export const UNDO: ReceiptUndo = {
 	changed: 0
 };
 
-/** What a guest is left with when a swap is over: three groups landed, one skipped, Undo offered. */
 export const GUEST_RECEIPT: SwapReceipt = {
 	session_id: 'session-1',
 	role: 'guest',

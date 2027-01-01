@@ -1,7 +1,5 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the libraries on this machine change only by a press here or by opening another library, which restarts the server) */
-	/* The Database Switcher: every library the server knows of, making a new one, and opening
-	 * another. */
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -55,7 +53,6 @@
 	const COPY = PANE.switcher;
 
 	interface Props {
-		/** Which half: the libraries and making one (General), or importing one (Backup). */
 		part: 'libraries' | 'import';
 	}
 
@@ -69,18 +66,13 @@
 	let shell = $state<LibraryList | null>(null);
 	let busy = $state<string | null>(null);
 	let problem = $state<string | null>(null);
-	/* The library whose upgrade is being asked about, by id. */
 	let upgrading = $state<string | null>(null);
-	/* What the server is starting on, while this page waits for it. */
 	let switchingTo = $state<string | null>(null);
 	let newName = $state('');
-	/* Where the next library is kept; empty is the libraries folder. */
 	let newFolder = $state('');
 	let importing = $state<File | null>(null);
 	let importName = $state('');
-	/* The library whose delete is being confirmed, by id, and the name typed to confirm it. */
 	let deleting = $state<string | null>(null);
-	/** The question's own open state: closing it by any way out forgets which library it was. */
 	let asking = {
 		get value() {
 			return deleting !== null;
@@ -89,29 +81,20 @@
 			if (!on) deleting = null;
 		}
 	};
-	/** The library the delete question is about. Kept while the question closes, so the press
-	   that answers it still names the library after the dialog has let go of `open`. */
 	let condemned = $state<ServerLibrary | null>(null);
 	let typedName = $state('');
-	/* What the last delete did, said under the list. */
 	let deletedNote = $state<string | null>(null);
 
 	const offered = bridge.canSwitchLibrary();
-	/* The computer running Sift, where this window cannot switch through its own app. */
 	let desk = $state<ServerDesktop | null>(null);
 	const fromAfar = $derived(!offered && offersServer(desk));
 
-	/* How long a switch is given, and how often it is looked at. */
-
 	onMount(() => {
 		void read();
-		/* A copy already under way (the pane was left and opened again) is followed again. */
 		void copying.resume();
 		void readLastCopy();
 	});
 
-	/* What a read of the list said when it failed: the next good read takes back that alone, never
-	   what an act was refused for. */
 	let unread: string | null = null;
 
 	async function read() {
@@ -148,13 +131,10 @@
 		return error instanceof ApiError ? (error.detail ?? error.message) : fallback;
 	}
 
-	/** Whether two folders are one. Case-insensitive: Windows is. */
 	function same(a: string, b: string): boolean {
 		return a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
 	}
 
-	/* The libraries the app remembers that the server does not list: kept somewhere of their own
-	   and never switched away from by the server. */
 	const remembered = $derived(
 		(shell?.libraries ?? []).filter(
 			(one) => !(server?.libraries ?? []).some((known) => same(known.data_dir, one.dataDir))
@@ -164,7 +144,6 @@
 	const canSwitch = $derived(server?.can_switch ?? false);
 	const whyNoSwitch = $derived(server !== null && !canSwitch ? GREYED.startedByHand : '');
 
-	/** The short word beside a library that cannot simply be opened. */
 	function markFor(one: ServerLibrary): string | undefined {
 		if (one.current) return COPY.marks.current;
 		if (one.verdict === 'older') return COPY.marks.older;
@@ -178,10 +157,8 @@
 		return !one.current && (one.verdict === 'current' || one.verdict === 'older');
 	}
 
-	/* An older library is checked before its update's steps, which takes longer than a start. */
 	let checkingFirst = $state(false);
 
-	/** Wait until a DIFFERENT run of the server answers, then load the page it serves. */
 	async function followTheSwitch(before: string | null, name: string, checking: boolean) {
 		switchingTo = name;
 		checkingFirst = checking;
@@ -191,7 +168,6 @@
 		problem = COPY.stillSwitching;
 	}
 
-	/** Ask the server to switch, and follow it. `ask` makes the request and answers the reply. */
 	async function switchBy(key: string, name: string, ask: () => Promise<SwitchView>) {
 		busy = key;
 		problem = null;
@@ -218,8 +194,6 @@
 		}
 		const upgrade = upgrading === one.id;
 		upgrading = null;
-		// The device goes with the ask, as it does on every act on the computer running Sift, so
-		// History can say which computer the library was switched from.
 		void switchBy(one.id, one.name, async () => {
 			const device = await thisDevice();
 			return api.post<SwitchView>('/libraries/open', {
@@ -258,9 +232,6 @@
 		void switchBy(IMPORT, name, () => api.post<SwitchView>('/libraries/import', { body: form }));
 	}
 
-	/* --- which opens at start, deleting one, taking one off the list ------------------------- */
-
-	/* Behind each row's door: which library opens when Sift starts, and the way off the list. */
 	async function chooseOpening(library: string | null) {
 		problem = null;
 		try {
@@ -296,8 +267,6 @@
 			});
 			deleting = null;
 			deletedNote = COPY.remove.done(one.name);
-			/* The app remembers every library it has opened; one in the Recycle Bin is not one
-			   it can offer to open again. */
 			if (offered) shell = await bridge.forgetLibrary(one.data_dir);
 		} catch (error) {
 			problem = sayRefusal(error, COPY.remove.failed);
@@ -306,14 +275,10 @@
 		}
 	}
 
-	/* --- what only the app can do ----------------------------------------------------------- */
-
 	async function openRemembered(dataDir: string, name: string) {
 		busy = dataDir;
 		problem = null;
 		if (fromAfar) {
-			/* Through the app there, which answers before Sift restarts on it; this page then
-			   waits for the new run, as a switch the server arranges does. */
 			switchingTo = name;
 			const outcome = await actThere(
 				() => openServerLibrary(dataDir),
@@ -327,7 +292,6 @@
 			return;
 		}
 		const settled = await bridge.openLibrary(dataDir);
-		/* Nothing is put back on `ok`: the shell is already loading the new library's own page. */
 		if (settled.ok) return;
 		problem = settled.refusal;
 		busy = null;
@@ -351,8 +315,6 @@
 		shell = await bridge.forgetLibrary(dataDir);
 	}
 
-	/* --- duplicate this library ------------------------------------------------------------- */
-
 	const DUPLICATE = COPY.duplicate;
 
 	let duplicating = $state(false);
@@ -361,10 +323,8 @@
 	let copyPictures = $state(true);
 	let copyProblem = $state<string | null>(null);
 	let copyStarting = $state(false);
-	/* The name asked for, so the sentence at the end can say it. */
 	let copyAsked = $state<string | null>(null);
 
-	/* The task, followed by the watcher every long task on Settings uses. */
 	const copying = new DownloadWatch(
 		DUPLICATE_JOB,
 		async () => {
@@ -419,8 +379,6 @@
 		await readPlan();
 	}
 
-	/* The server measures off the request: while it does, read again each second until the
-	   figures are in; each answer is a new plan, which sets the next read. */
 	const REREAD_MS = 1_000;
 	$effect(() => {
 		if (!duplicating || !plan?.measuring) return;
@@ -455,8 +413,6 @@
 	}
 </script>
 
-<!-- Two halves of one reader: General draws the libraries and making one, Backup and restore
-     importing one. -->
 {#if part === 'libraries'}
 	<SectionHeading id="general.libraries">{COPY.name}</SectionHeading>
 	<p class="lede">{COPY.lede}</p>
@@ -474,9 +430,6 @@
 
 	{#if server}
 		{#each server.libraries ?? [] as one (one.id)}
-			<!-- The reading's own sentence under a library that can't be read, where it has one: the
-		     mark alone says the same of a stranger's file and of a library an older Sift can bring
-		     up to date. -->
 			{#snippet where()}{#if one.data_dir}<span class="path">
 						<PathText path={one.data_dir} />
 					</span>{/if}{#if one.verdict === 'unreadable' && one.detail}<span class="why">
@@ -484,8 +437,6 @@
 					</span>{/if}{#if one.opens_at_start}<span class="start">
 						{COPY.opensAtStart}
 					</span>{/if}{/snippet}
-			<!-- Two parts: which library opens at start, then the row that takes this one away, last
-		     and below its own line. -->
 			{#snippet more()}
 				<ContextMenuGroup>
 					{#if one.opens_at_start}
@@ -564,7 +515,6 @@
 					children={where}
 				/>
 			{:else}
-				<!-- From another computer: opened through the app there, and forgotten only there. -->
 				<ActionRow
 					label={one.name}
 					action={COPY.open}
@@ -588,13 +538,10 @@
 	{/if}
 
 	{#if server}
-		<!-- Rows, each with its control on the right where every press on the pane is: the name box
-	     and Create for a new library, Duplicate, and the file to import. -->
 		{@const folder = newFolder || server.folder}
 		{#snippet createdIn()}{COPY.createdIn}<span class="inline-path">
 				<PathText path={folder} />
 			</span>.{/snippet}
-		<!-- Away from home the server says no folder, so the line about it is left out. -->
 		<LabelledRow
 			id="general.new_library"
 			help={COPY.createdHelp}
@@ -725,8 +672,6 @@
 	{#if server}
 		<FromStash />
 	{:else if !problem}
-		<!-- Its name and what it does are known before the libraries are read: they stand for
-		     real, with what it has chosen and its presses on their way. -->
 		<LabelledRow
 			label={COPY.stash.name}
 			help={COPY.stash.help}
@@ -807,9 +752,6 @@
 	{/if}
 {/if}
 
-<!-- The one destructive act here asks through the shared confirm, as every pane does: the
-     consequence named, the verb on the button, and the name typed exactly before it can be pressed.
-     Nothing is drawn in the row itself. -->
 {#if condemned}
 	{@const asked = condemned}
 	<ConfirmDialog
@@ -847,16 +789,12 @@
 		margin-block-start: var(--space-4);
 	}
 
-	/* A library's folder and, for one that cannot be read, why: each its own line in the row's
-	   foot, the path free to break anywhere, since it has no spaces to break at. */
 	.path,
 	.why,
 	.start {
 		display: block;
 	}
 
-	/* Which library opens when Sift starts, in the row's own ink so it reads as a fact about the
-	   row rather than more of its folder. */
 	.start {
 		color: var(--sift-ink-2);
 	}
@@ -865,13 +803,10 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* A path inside a sentence ("Created in <path>."): it stays in the line and breaks where it
-	   has to, so the full stop after it ends the sentence rather than a line of its own. */
 	.inline-path {
 		overflow-wrap: anywhere;
 	}
 
-	/* The form's presses, at the edge every control ends on. */
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
@@ -891,8 +826,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Said in the reader's own ink rather than the quiet grey: it is the one sentence here about
-	   somebody's real files. */
 	.warning {
 		margin: 0;
 		font: var(--text-body-sm);

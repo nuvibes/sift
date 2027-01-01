@@ -1,6 +1,3 @@
-/* Get to know Sift's learning paths: each path's name, sentence and progress, a goal reached drawn
- * with its date, a goal to do with its help, and nothing that counts what was missed. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

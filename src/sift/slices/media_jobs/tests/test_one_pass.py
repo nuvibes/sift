@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one-pass reader: what each product plans, that the plan matches the product's own ask, and
-the shape the read rule chooses per file."""
 
 from __future__ import annotations
 
@@ -63,9 +61,6 @@ def _launches(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     return seen
 
 
-# --- what each product plans ---------------------------------------------------------------------
-
-
 async def test_the_fingerprints_plan_the_hash_frames_and_the_stash_box_stills(
     video: Path, ingested_video: Ingested
 ) -> None:
@@ -81,9 +76,6 @@ async def test_the_fingerprints_plan_the_hash_frames_and_the_stash_box_stills(
 async def test_the_hash_frames_are_planned_across_the_picture_as_the_fingerprint_asks(
     video: Path, ingested_video: Ingested
 ) -> None:
-    """The plan and the ask read the same length: the picture's, where the row says it stops
-    before the file does. The stash-box grid stays on the file's length: it has to divide the
-    number other people's software divides."""
     facts = dataclasses.replace(
         facts_of(video, ingested_video, duration_ms=10_000), video_duration_ms=4_000
     )
@@ -106,7 +98,6 @@ async def test_the_pictures_plan_the_sprite_only_when_it_is_wanted_and_missing(
     video: Path, ingested_video: Ingested, content_store: ContentStore
 ) -> None:
     facts = facts_of(video, ingested_video)
-    # Only a read file lacks anything: the count and the plan agree on that.
     await content_store.record_probe(
         ingested_video.asset.id, width=320, height=240, duration_ms=VIDEO_SECONDS * 1000
     )
@@ -122,8 +113,6 @@ async def test_the_pictures_plan_the_sprite_only_when_it_is_wanted_and_missing(
     assert len(planned) == 1 and isinstance(planned[0], media.FrameFiles)
     assert planned[0].suffix == ".jpg"
     assert await sprite(content=content_store, allowed=no) == []
-    # The tile's stills are planned too, each moment a still and its grey levels; the preview is
-    # its own decode and reads no prepared frames.
     still, levels = await one_pass.picture_frames(
         facts, kind=DerivativeKind.THUMB, content=content_store, allowed=yes
     )
@@ -142,7 +131,6 @@ async def test_the_pictures_plan_the_sprite_only_when_it_is_wanted_and_missing(
     assert await sprite(content=content_store, allowed=yes) == [], (
         "a sprite already there is not read for"
     )
-    # Unless a person pressed for it again: the press makes it, so the one read plans it.
     from dataclasses import replace
 
     again = await one_pass.picture_frames(
@@ -152,8 +140,6 @@ async def test_the_pictures_plan_the_sprite_only_when_it_is_wanted_and_missing(
 
 
 async def test_a_pictures_term_names_its_own_kind_and_nothing_when_switched_off() -> None:
-    """The Generate row counts each picture by its own term, the same kind
-    `picture_lacking_among` asks about a page at a time."""
 
     async def only_thumbnails(job: str) -> bool:
         return job == jobs.THUMBNAIL
@@ -161,15 +147,11 @@ async def test_a_pictures_term_names_its_own_kind_and_nothing_when_switched_off(
     thumbnails, previews, _sprites = jobs.PICTURES
     lack = await jobs.picture_lack(picture=thumbnails, anywhere=only_thumbnails)
     assert lack is not None
-    # The kind and the recipe it is built at: a picture made by an older recipe is still work to do.
     assert lack.params == (DerivativeKind.THUMB.value, RECIPE_VERSIONS[DerivativeKind.THUMB])
     assert lack.condition.count("NOT EXISTS") == 1
     assert await jobs.picture_lack(picture=previews, anywhere=only_thumbnails) is None, (
         "a picture that is switched off is nothing lacking"
     )
-
-
-# --- the plan and the ask agree -------------------------------------------------------------------
 
 
 async def test_the_fingerprints_read_from_one_decode_are_the_fingerprints_seeking_gives(
@@ -179,8 +161,6 @@ async def test_the_fingerprints_read_from_one_decode_are_the_fingerprints_seekin
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Prepared from the plan, `_grey_frames` and `_video_phash` launch nothing and answer what the
-    seek form answers: the two asks match the plan, and the frames match byte for byte."""
     payload = await ffmpeg.run_json(ffmpeg.probe_args(video, settings=settings))
     probed = ffmpeg.parse_probe(payload)
     source = Source(
@@ -262,12 +242,7 @@ async def test_the_sprite_tiles_read_from_one_decode_are_the_tiles_seeking_gives
         assert a.read_bytes() == b.read_bytes()
 
 
-# --- the reader -----------------------------------------------------------------------------------
-
-
 class Planned:
-    """A product that plans a request, for the reader."""
-
     def __init__(self, request: media.FrameRequest | None) -> None:
         self._request = request
 
@@ -290,7 +265,6 @@ async def test_a_file_never_read_reads_each_product_as_before(
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A file whose length was never read has no moments to weigh, so each product seeks."""
 
     async def never(_path: Path) -> media.ReadRates | None:
         return None
@@ -311,19 +285,15 @@ async def test_a_machine_that_decodes_quickly_reads_the_file_once_for_its_produc
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Thirty moments of a five second clip cost more to seek than to decode: the reader decodes
-    once, and inside, a product's ask is served from the store rather than by seeking."""
 
     async def quick(_path: Path) -> media.ReadRates | None:
         return media.ReadRates(decode_fps=100_000.0, seek_seconds=1.0)
 
     reader = one_pass.OnePassReader(content_store, settings=settings, rates=quick)
-    # The reader reads the file's facts off its record, which only a probe fills in.
     await content_store.record_probe(
         ingested_video.asset.id, width=320, height=240, duration_ms=VIDEO_SECONDS * 1000
     )
     facts = facts_of(video, ingested_video)
-    # The thirty hash frames of a five second clip: one decode is cheaper than thirty seeks.
     (request, _grid) = await one_pass.fingerprint_frames(facts)
     timestamps = sampler.hash_frames(facts.duration_ms)
     launches = _launches(monkeypatch)
@@ -332,7 +302,7 @@ async def test_a_machine_that_decodes_quickly_reads_the_file_once_for_its_produc
         assert prepared is not None and prepared.count == len(request.moments), (
             "one decode of the file, every planned moment in the store"
         )
-        launches.clear()  # the decode's own reading of the file; the ask is what is counted
+        launches.clear()
         frames = await jobs._grey_frames(video, timestamps, settings=settings)
     assert launches == [], "the product's ask was served without a launch"
     assert all(one is not None for one in frames)
@@ -367,14 +337,9 @@ async def test_a_file_that_is_gone_is_left_to_the_products(
         assert media._PREPARED.get() is None
 
 
-# --- what is not a video, and a decode that fails -------------------------------------------------
-
-
 async def test_a_still_plans_no_frames_for_either_product(
     video: Path, ingested_video: Ingested
 ) -> None:
-    """Both plans are about a timeline. A photograph has none, and a video whose running time
-    nothing has measured has no moments to name."""
     still = dataclasses.replace(facts_of(video, ingested_video), media_type="image")
     assert await one_pass.fingerprint_frames(still) == []
     assert one_pass.sprite_tile_frames(still) == []
@@ -391,7 +356,6 @@ async def test_a_file_that_is_not_a_video_is_left_to_the_products(
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A product may plan frames for anything it is handed; the reader decodes only a video."""
 
     async def quick(_path: Path) -> media.ReadRates | None:
         return media.ReadRates(decode_fps=100_000.0, seek_seconds=1.0)
@@ -411,8 +375,6 @@ async def test_a_decode_that_ffmpeg_refuses_leaves_the_products_to_seek(
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Nothing is lost but the saving: the products inside read as they always did, and the
-    reason is in the log rather than in a failed task."""
 
     async def quick(_path: Path) -> media.ReadRates | None:
         return media.ReadRates(decode_fps=100_000.0, seek_seconds=1.0)
@@ -437,8 +399,6 @@ async def test_a_decode_that_ffmpeg_refuses_leaves_the_products_to_seek(
 def test_the_decode_time_limit_has_a_floor_where_the_machine_was_never_measured(
     video: Path, ingested_video: Ingested
 ) -> None:
-    """A guard against a hung decoder, not a budget. With no rate to expect from, or a rate of
-    nothing, the floor is the whole of it; a slow measured rate lifts it above the floor."""
     facts = facts_of(video, ingested_video)
     floor = one_pass.DECODE_TIME_FLOOR_SECONDS
     limit = one_pass.OnePassReader._time_limit
@@ -451,9 +411,6 @@ def test_the_decode_time_limit_has_a_floor_where_the_machine_was_never_measured(
 async def test_the_plan_divides_the_running_time_the_ask_divides(
     video: Path, ingested_video: Ingested
 ) -> None:
-    """The stash-box grid is planned from the unrounded running time the probe kept, as the ask
-    reads it: from the millisecond the row keeps, 10.00469 s plans a moment the ask never makes,
-    and that file is read a second time."""
     seconds = 10.00469
     facts = dataclasses.replace(
         facts_of(video, ingested_video, duration_ms=round(seconds * 1000)),
@@ -479,9 +436,6 @@ async def test_the_plan_divides_the_running_time_the_ask_divides(
     assert [one.moments for one in rounded] != [one.moments for one in asked]
 
 
-# --- seeking once for every product --------------------------------------------------------------
-
-
 def _seek_ask(filters: str, side: int, *seconds: float) -> media.RawFrames:
     return media.RawFrames(
         moments=tuple(media.Moment(seek=("-ss", f"{one:.3f}")) for one in seconds),
@@ -502,7 +456,6 @@ async def test_where_seeking_is_cheaper_each_moment_is_seeked_once_for_every_pro
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two products sharing moments: one launch reads both, each its own seek's very pixels."""
     await content_store.record_probe(
         ingested_video.asset.id, width=320, height=240, duration_ms=VIDEO_SECONDS * 1000
     )
@@ -529,10 +482,8 @@ async def test_where_seeking_is_cheaper_each_moment_is_seeked_once_for_every_pro
             for ask, alone in zip((small, large), own, strict=True):
                 found = prepared.raw(video, ask.moments, filters=ask.filters, pixel_format="rgb24")
                 assert found == alone and None not in alone
-    # One open of the file for both; its stream was read with the products' own seeks above.
     assert cost.opens == 1
 
-    # One ask alone seeks as before; a refused seek leaves the products to seek.
     async with reader.prepared(ingested_video.asset.id, [Planned(small)]):
         assert media._PREPARED.get() is None
 

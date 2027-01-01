@@ -1,83 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the host offers: the files it chose, the facts about them that may travel, and their titles.
-
-## The files are the host's own scoped read of what was chosen
-
-A host chooses people, Sites, tags, collections, photo sets, folders and single files, and at most
-one saved filter. Each is turned into files by the SAME leaf the search grammar filters by (`people`,
-`sites`, `tags`, `collections`, `photo_sets`, `folder`, `assets` in `kernel/access/constraints.py`),
-and a saved filter
-by the search feature's own parse of the query it keeps, then every one of them is read through
-`Repository.visible_assets`, paged to the end. Nothing here decides who may see a file: the read
-that draws the walls decides, so a swap cannot offer a file its host could not open on screen.
-
-The read is made as the host with Hidden OPEN (`swap_reader`), whatever the session that asked had
-unlocked: Hidden governs what a screen shows, never what a swap sends. Two of the kernel's rules on
-top, applied inside that same read, and one of the swap's own:
-
-- **Never a kept-local file.** "Kept local" means nothing about the file leaves this device, and
-  that rule (the file's own switch, or a Site, person or tag above it kept local) is
-  `constraints.KEPT_LOCAL_HERE`. It is read through the `enrichment` leaf, whose `local` value is
-  that expression word for word (`constraints.py`, the `enrichment` predicate), so there is no
-  second copy of it here.
-- **Never a file this device cannot strip.** A format with no strip (`transfer.NEVER_SENT_MIMES`,
-  empty today: HEIC and AVIF have theirs) is left out here rather than failed in the middle of a
-  transfer, so the guest is never offered a file that cannot come.
-- **Never a file marked "Do not swap".** The file's own mark, or a Site, person or tag above it
-  marked, is `constraints.KEPT_FROM_SWAPS_HERE`, read through the `kept_from_swaps` leaf. A person
-  marked is never named either: every file carrying them is left out, and a person with no file in
-  the offer is not offered (below).
-
-So a person or a file somebody hid goes in a swap unless "Do not swap" (or Kept local) keeps it.
-
-The chosen things are a UNION: a person and a Site offer the person's files and the Site's files,
-not only the files that are both. A saved filter is one more member of that union. The union is
-read as two statements rather than one (the entities in one, the saved filter in its own)
-because a saved filter carries more than a tree (its words, its folder scope) and folding one into
-the other would be a filter nobody wrote.
-
-## Facial fingerprints, with no files
-
-The one kind that is not turned into files. A person chosen for their facial fingerprints is
-offered with their names and their fingerprints and nothing else: the people the host's Sift can
-recognize, for a guest that wants to recognize them too. They pass the same doors a person does:
-the scoped read of people with Hidden open, and never a person marked "Do not swap" or "Do not
-enrich" (nothing about them leaves this device). A person with no fingerprints to send (the faces
-feature off, or nobody confirmed a face of theirs) is not offered, for the same reason a person
-with no files is not: nothing of them would arrive.
-
-The fingerprints go as numbers. When the guest's hello named a different face model, the face
-pictures they were read from go beside them (`MAX_OFFER_PICTURES` bounds how many), because
-numbers from one model mean nothing to the other and the picture is what lets the guest make its
-own.
-
-## What travels, and what is made up
-
-Per file: the hashes that let the guest tell whether it already has it, its kind and shape, the
-Site and Username it was filed under (never an address), which offered people are on it, and a
-title Sift makes up, "Ava Example, clip 14 of 38": the file's first offered person and its place
-in that person's offered files. A file under no offered person is titled by its Site
-("Northlight Media, clip 3 of 9"), and one with neither is "Clip 3 of 9". The title is what the
-offer screen lists a file as; the file's own name on disk travels beside it, the leaf alone, and
-is the name it lands under on the other side. For each person: the
-name, the aliases, the stash-box ids when the host allows them, and the facial fingerprints a file
-of them would carry. For each Site: the name. The field list is closed in `models.py`.
-
-A file's song travels with it: its name, the artists kept apart from the name where the host keeps
-them, and the AcoustID recording it is where one said, so the guest can put the file on the song it
-already has (`ingest`). Read through the same scoped door the Music page draws a song by
-(`Repository.visible_song`), as the host with Hidden open: a song that read would not show is
-not sent. Only a guest whose hello said it takes songs is sent them (`Offer.as_sent`).
-
-A person the host chose who has no file in the offer (everything of theirs kept local or kept
-from swaps) is not offered at all: nothing of them would arrive, so their name has no reason to go.
-
-## One call for the host
-
-`offer_for` is the whole of it for the session: the files, the people's facts, the offer. The three
-steps stay separate functions because the first two read and the third is pure, and the titles
-and the closed field list are what the tests hold.
-"""
 
 from __future__ import annotations
 
@@ -113,17 +34,13 @@ from sift.slices.swap.models import (
 )
 from sift.slices.swap.transfer import NEVER_SENT_MIMES
 
-#: Which search leaf turns each kind of chosen thing into files. The leaves are the grammar's own,
-#: so "this person's files" in a swap is exactly what the person's Files tab draws.
 LEAF_OF_KIND: Mapping[str, str] = {
     "person": "people",
     "site": "sites",
     "tag": "tags",
     "collection": "collections",
     "photo_set": "photo_sets",
-    # A song: the files that carry it.
     "song": "songs",
-    # One file, picked on a wall in swap mode: the file itself, through the same walls.
     "asset": "assets",
 }
 
@@ -131,7 +48,6 @@ FOLDER_KIND = "folder"
 
 
 def reach_of(picks: Sequence[Chosen], *, groups_before: int = 0) -> AssetFilter | None:
-    """The picks as one union; their folders are scope group `groups_before`."""
     leaves: dict[str, list[str]] = {}
     folders: list[str] = []
     for one in picks:
@@ -149,37 +65,20 @@ def reach_of(picks: Sequence[Chosen], *, groups_before: int = 0) -> AssetFilter 
     )
 
 
-#: The kind that offers a person's facial fingerprints and no file. See the module docstring.
 FINGERPRINTS_ONLY = "facial_fingerprints"
 
-#: Every file that is NOT kept local, by the kernel's one rule. See the module docstring.
 NOT_KEPT_LOCAL = Not(Where("enrichment", ("local",)))
 
-#: Every file that is NOT marked "Do not swap", by itself or by anything it is filed under.
 NOT_KEPT_FROM_SWAPS = Not(Where("kept_from_swaps"))
 
-#: The order the offer is read in, and so the order a person's files are numbered in: the oldest
-#: first, so "clip 1" is the first one the host had. A seekable order, so each page is one seek.
 OFFER_ORDER = "oldest"
 
-#: What one file is called in a title, by kind.
 _WORD: Mapping[str, str] = {"video": "clip", "image": "picture", "gif": "GIF"}
 
-#: The kinds of file a swap moves, from the word `assets.media_type` stores.
 _KINDS: Mapping[str, FileKind] = {"video": "video", "image": "image", "gif": "gif"}
 
 
 class FaceDescriptions(Protocol):
-    """The facial fingerprints a file of them would carry for each of these people, or None where
-    the faces feature is off. Handed in for the same reason the saved filters are: the faces
-    feature owns them.
-
-    Keyed by person id; a person with none is absent. Each value is `faces_of`'s shape, built by
-    whoever implements this from the references an export reads. `peer_model` is the face model the
-    guest said it uses, or None where it said none: when it names a model other than this one's,
-    each fingerprint carries the face picture it was read from.
-    """
-
     async def descriptions(
         self, person_ids: Sequence[str], *, peer_model: str | None = None
     ) -> Mapping[str, OfferedFaces] | None: ...
@@ -187,42 +86,29 @@ class FaceDescriptions(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Offered:
-    """One file the host will offer, with what the offer says about it besides its own row."""
-
     asset: Asset
-    #: The offered people on this file, in the offer's own order of people.
     people: tuple[str, ...] = ()
     site: str | None = None
     username: str | None = None
-    #: What the file is called on disk now, else the name it arrived under: the leaf alone.
     name: str | None = None
-    #: The file's song, as the scoped read of songs shows it to the host with Hidden open.
     song: OfferedSong | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class OfferedName:
-    """An offered person as the selection knows them: the id and the name the host sees."""
-
     id: str
     name: str
 
 
 @dataclass(frozen=True, slots=True)
 class Selection:
-    """What was chosen, as files: every file in the offer, and the people it will name."""
-
     files: tuple[Offered, ...] = ()
     people: tuple[OfferedName, ...] = ()
-    #: The people chosen for their facial fingerprints alone, who are not already offered through
-    #: a file: the host's own order, each once.
     fingerprints: tuple[OfferedName, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class PersonFacts:
-    """Everything the offer may say about one person."""
-
     id: str
     name: str
     aliases: tuple[str, ...] = ()
@@ -239,13 +125,8 @@ async def files_of(
     *,
     only: Collection[str] | None = None,
 ) -> Selection:
-    """The files `chosen` stands for, as this viewer reads them for a swap (`swap_reader`),
-    kept-local files left out, oldest first. See the module docstring for every rule applied.
-    `only`, where given, is every file that may go: a swap opened for a guest's request is held
-    to what was approved."""
     reader = await swap_reader(access, viewer)
     if reader is None:
-        # Nobody to read as (the user is gone or disabled), and so nothing to offer.
         return Selection()
     seen = await _offered_assets(access, search, reader, chosen)
     if only is not None:
@@ -293,16 +174,12 @@ async def files_of(
 
 
 async def swap_reader(access: Repository, viewer: Viewer) -> Viewer | None:
-    """The host as every swap read sees the library: read from the database, with Hidden open.
-    None for a user gone or disabled."""
     return await access.load_viewer(viewer.id, show_hidden=True)
 
 
 async def _offered_assets(
     access: Repository, search: SavedFilterSeam, reader: Viewer, chosen: Sequence[Chosen]
 ) -> dict[str, Asset]:
-    """Every file `chosen` stands for, each once, read as `reader` (`swap_reader`) with every rule
-    of the module docstring applied: the one read the offer and its weight both make."""
     seen: dict[str, Asset] = {}
     for narrowing in await chosen_filters(search, reader, chosen):
         refusing = narrowing.also(NOT_KEPT_LOCAL).also(NOT_KEPT_FROM_SWAPS)
@@ -316,9 +193,6 @@ async def _offered_assets(
 async def chosen_filters(
     search: SavedFilterSeam, reader: Viewer, chosen: Sequence[Chosen]
 ) -> list[AssetFilter]:
-    """What `chosen` stands for, as filters over the files, before any refusal: the entities as one
-    union, and each saved filter as its own. The offer narrows each by the refusals; what a swap
-    leaves out (`weight.left_out`) reads the same filters for the files the refusals take away."""
     saved = [one.id for one in chosen if one.kind == "filter"]
     entities = [one for one in chosen if one.kind not in ("filter", FINGERPRINTS_ONLY)]
     union = reach_of(entities)
@@ -333,9 +207,6 @@ async def chosen_filters(
 async def weigh(
     access: Repository, search: SavedFilterSeam, viewer: Viewer, chosen: Sequence[Chosen]
 ) -> tuple[int, int]:
-    """How many files the picks would offer and what they add up to, in bytes: the same scoped
-    read as the offer itself (`_offered_assets`), so what the sender is told it will send is what
-    the offer will hold."""
     reader = await swap_reader(access, viewer)
     if reader is None:
         return 0, 0
@@ -350,9 +221,6 @@ async def _fingerprints_of(
     chosen: Sequence[Chosen],
     offered: set[str],
 ) -> tuple[OfferedName, ...]:
-    """The people chosen for their facial fingerprints, as the offer may name them: seen through
-    the scoped read with Hidden open, never one kept from swaps or kept local, and never one
-    already offered through a file (they carry their fingerprints there)."""
     wanted = list(
         dict.fromkeys(one.id for one in chosen if one.kind == FINGERPRINTS_ONLY and one.id)
     )
@@ -376,7 +244,6 @@ async def _fingerprints_of(
 async def files_within(
     access: Repository, viewer: Viewer, narrowed: AssetFilter
 ) -> AsyncIterator[Asset]:
-    """Every file one filter reaches, a wall's page at a time, by seeking past the last one."""
     after: str | None = None
     while True:
         page = await access.visible_assets(
@@ -401,9 +268,6 @@ async def people_of(
     faces: FaceDescriptions | None = None,
     peer_model: str | None = None,
 ) -> list[PersonFacts]:
-    """The facts the offer may carry about each offered person, in the selection's order: the
-    people offered through files, then the people offered for their facial fingerprints alone,
-    each of those only when they have fingerprints to send."""
     everyone = (*selection.people, *selection.fingerprints)
     ids = [one.id for one in everyone]
     if not ids:
@@ -438,11 +302,6 @@ def faces_of(
     *,
     pictures: Mapping[str, bytes] | None = None,
 ) -> OfferedFaces:
-    """A person's references as the offer carries them: the best `MAX_FACES_PER_PERSON` by quality,
-    each description in the pack's own byte form (little-endian four-byte floats), in base64.
-
-    `pictures`, keyed by digest, are the face squares to send beside them: given only when the
-    guest uses another face model. A picture that would not fit the offer's field is left out."""
     usable = [one for one in references if len(one[2]) == dimension]
     best = sorted(usable, key=lambda one: (-one[1], one[0]))[:MAX_FACES_PER_PERSON]
     return OfferedFaces(
@@ -462,7 +321,6 @@ def faces_of(
 
 
 def _picture_text(picture: bytes | None) -> str | None:
-    """A face picture in the offer's form, or None when there is none or it would not fit."""
     if not picture:
         return None
     text = base64.b64encode(picture).decode("ascii")
@@ -470,8 +328,6 @@ def _picture_text(picture: bytes | None) -> str | None:
 
 
 def _within_budget(people: Sequence[PersonFacts]) -> list[OfferedFaces | None]:
-    """Each person's fingerprints with the face pictures past `MAX_OFFER_PICTURES` left off, the
-    offer's order deciding who keeps theirs. Numbers alone are never dropped."""
     spent = 0
     kept: list[OfferedFaces | None] = []
     for one in people:
@@ -490,8 +346,6 @@ def _within_budget(people: Sequence[PersonFacts]) -> list[OfferedFaces | None]:
     return kept
 
 
-#: Which song each of these files is on: the membership alone, the song itself read through the
-#: scoped door after it.
 _SONGS_OF_FILES = (
     "SELECT asset_id, song_id FROM song_files WHERE asset_id IN (SELECT value FROM json_each(?))"
 )
@@ -500,9 +354,6 @@ _SONGS_OF_FILES = (
 async def _songs_of(
     access: Repository, database: Database, viewer: Viewer, ids: Sequence[str]
 ) -> dict[str, OfferedSong]:
-    """Each offered file's song as the offer carries it, keyed by file. A file on no song, or on
-    one the scoped read does not show this viewer whole (a locked tile names nothing), is absent. The artists are the ones the song
-    credits, in order; the name says them too."""
     on: dict[str, str] = {}
     for start in range(0, len(ids), _NAMES_PER_READ):
         rows = await database.fetch_all(
@@ -527,12 +378,10 @@ async def _songs_of(
     return {asset_id: song for asset_id, song_id in on.items() if (song := said[song_id])}
 
 
-#: How many files one read of their names on disk asks about: a page, as every list read is.
 _NAMES_PER_READ = MAX_PAGE_SIZE
 
 
 async def _names_on_disk(access: Repository, viewer: Viewer, ids: Sequence[str]) -> dict[str, str]:
-    """What each offered file is called on disk now (the file page's own reading), a page at a time."""
     names: dict[str, str] = {}
     for start in range(0, len(ids), _NAMES_PER_READ):
         names.update(await access.names_on_disk(viewer, ids[start : start + _NAMES_PER_READ]))
@@ -540,7 +389,6 @@ async def _names_on_disk(access: Repository, viewer: Viewer, ids: Sequence[str])
 
 
 def _leaf(name: str | None) -> str | None:
-    """The last segment of a name, held to the wire's ceiling: a folder never travels with it."""
     if not name:
         return None
     leaf = name.replace("\\", "/").rsplit("/", 1)[-1].strip()
@@ -550,15 +398,9 @@ def _leaf(name: str | None) -> str | None:
 def build(
     selection: Selection, people: Sequence[PersonFacts], *, share_boxes: bool = True
 ) -> Offer:
-    """The offer, from the selection and the people's facts. Pure: no reads, no clock.
-
-    `share_boxes` is the host's "Share stash-box ids" tick. Off, no stash-box id travels.
-    """
     index = {one.id: position for position, one in enumerate(people)}
 
-    # Each person's offered files, in the offer's order: what "clip 14 of 38" counts in.
     under: dict[str, list[str]] = {}
-    # The files under no offered person, by the Site they were filed under (or none).
     loose: dict[str | None, list[str]] = {}
     for one in selection.files:
         placed = [person_id for person_id in one.people if person_id in index]
@@ -628,7 +470,6 @@ def build(
 
 
 def title(head: str | None, media_type: str, place: int, count: int) -> str:
-    """A made-up name: "{head}, clip {n} of {count}", or "Clip {n} of {count}" with no head."""
     word = _WORD[media_type]
     if head is None:
         return f"{word[:1].upper()}{word[1:]} {place} of {count}"
@@ -636,7 +477,6 @@ def title(head: str | None, media_type: str, place: int, count: int) -> str:
 
 
 def _kind(media_type: str) -> FileKind:
-    # Every kind a file can be: the content schema's CHECK holds `media_type` to these three.
     return _KINDS[media_type]
 
 
@@ -652,10 +492,6 @@ async def offer_for(
     peer_model: str | None = None,
     only: Collection[str] | None = None,
 ) -> Offer:
-    """The host's offer for what it chose: `files_of`, then `people_of`, then `build`.
-
-    `peer_model` is the face model the guest's hello named (see `FaceDescriptions`); `only` is
-    `files_of`'s."""
     selection = await files_of(access, database, search, viewer, chosen, only=only)
     people = await people_of(database, selection, viewer=viewer, faces=faces, peer_model=peer_model)
     return build(selection, people, share_boxes=share_boxes)

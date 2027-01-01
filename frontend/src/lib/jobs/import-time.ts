@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* How long the import has left, as the rows on Tasks and Activity say it: read off `passes` and
- * `chores`, so the line over a wall never says another time than they do. */
 import { ESTIMATING } from './estimating';
 import { chores, passes, sayLeft, type ChoreView, type JobsPage, type Pass } from './family';
 import { farEnd } from './standing';
 
-/* The passes a file goes through on its way in, first to last. */
 const ON_THE_WAY_IN = ['scan', 'generate'];
 
 interface Row {
-	/** The row's time, or in its own words why it has none. */
 	said: string;
-	/** The far end of its time in seconds, which says the row that ends last; null with no time. */
 	ends: number | null;
 }
 
-/* A row's time and its far end, or in its own words why it has none. */
 function rowOf(one: Pass | ChoreView): Row {
 	const ends = one.when === '' ? null : farEnd(one.record.ends);
 	if (ends !== null) return { said: one.when, ends };
@@ -32,7 +26,6 @@ function passRows(page: JobsPage): Row[] {
 		.map(rowOf);
 }
 
-/* Downloads are a row of their own, and count only while one is on its way. */
 function downloadRow(page: JobsPage): Row[] {
 	const coming = page.jobs.some(
 		(job) => job.type === 'download' && (job.state === 'queued' || job.state === 'running')
@@ -41,10 +34,6 @@ function downloadRow(page: JobsPage): Row[] {
 	return row ? [rowOf(row)] : [];
 }
 
-/**
- * The time left of the row that ends last ("About 15 to 35 minutes left"). While any of them has
- * no time the import has none, and this is that row's reason. Null with nothing on its way.
- */
 export function importTime(page: JobsPage | null): string | null {
 	if (page === null) return null;
 	const rows = [...passRows(page), ...downloadRow(page)];

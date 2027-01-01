@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The end of a file takes its name off the reference pictures filed from it, and nothing more.
-
-A reference outlives the appearance it was cut from (that is the point of filing one), so the
-row stays. What goes is `asset_id`, which named the file so a rescan could hand the reference on;
-with the file gone it names nothing, and the gate in tests/gates/test_every_store_lets_go.py
-refuses an asset id nothing clears.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +33,6 @@ async def _library(database: Database) -> None:
             "CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
             "created_at INTEGER NOT NULL)"
         )
-        # The files' people, which the kept disagreements are worked out from.
         await connection.execute(
             "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
             " source TEXT, PRIMARY KEY (asset_id, person_id))"
@@ -75,7 +67,6 @@ async def _references(database: Database) -> dict[str, tuple[object, object]]:
 
 
 def test_the_references_table_is_somebody_s_job() -> None:
-    """The registration the gate reads, under the name the fire point walks."""
     assert declared_tables()["face_references"] == forgetting.ForgetReferenceFiles.name
     assert forgetting.ForgetReferenceFiles.name in registered_forgettings()
 
@@ -90,8 +81,6 @@ async def test_a_deleted_file_leaves_its_references_behind_without_its_id(
     cleared = await entry.build(temp_db).forget([_GONE])
 
     assert cleared == 1
-    # The row stays, its appearance id stays (the boot repair reads a NULL there as "orphaned by
-    # a rescan" and would re-pin it elsewhere), and only the file's id goes.
     assert await _references(temp_db) == {
         "r-gone": (_TRACK, None),
         "r-kept": (_TRACK, _KEPT),
@@ -100,7 +89,6 @@ async def test_a_deleted_file_leaves_its_references_behind_without_its_id(
 
 
 async def test_only_the_ids_handed_over_lose_their_claim(temp_db: Database) -> None:
-    """The sweep clears exactly the ids it is given and no other reference's file."""
     await _library(temp_db)
 
     entry = registered_forgettings()[forgetting.ForgetReferenceFiles.name]
@@ -124,7 +112,6 @@ async def test_a_file_that_filed_no_reference_takes_no_write(
 async def test_the_references_of_a_file_are_found_in_the_index_and_not_in_every_row(
     temp_db: Database,
 ) -> None:
-    """Each row holds the numbers of a face, so reading them all takes the time of a page of files."""
     await _library(temp_db)
 
     # nosemgrep: sift-no-string-built-sql

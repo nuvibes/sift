@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One History line's group of filings as an address, and the condition it stands for."""
 
 from __future__ import annotations
 
@@ -10,15 +9,12 @@ from datetime import date, timedelta
 from sift.kernel.access.constraints import Where
 from sift.kernel.access.filter_parts import ConstraintError
 
-# --- one filing, a History line's count, as an address (History and search import neither) ---
-
 FILING_PARAMETERS: dict[str, tuple[str, str]] = {
     "filed": ("filed_under", "filed_under_box"),
     "tagged": ("tagged_with", "tagged_with_box"),
     "named": ("named_as", "named_as_box"),
 }
 
-#: The source a stash-box writes, and the only one a filing's box is asked of.
 BOX_SOURCE = "stash_box"
 
 _FILING_SEPARATOR = "~"
@@ -30,9 +26,6 @@ _EPOCH = date(1970, 1, 1)
 
 @dataclass(frozen=True, slots=True)
 class Filing:
-    """One History line's group: `<id>~<source>~<day>`, with `~<box>` where a stash-box did it.
-    An empty source, day or box is a real line with its own count; the day is the local one."""
-
     parameter: str
     subject: str
     source: str | None
@@ -51,7 +44,6 @@ class Filing:
 
     @property
     def value(self) -> str:
-        """The spelling in an address. `read` of this is this filing again."""
         day = "" if self.day is None else (_EPOCH + timedelta(days=self.day)).isoformat()
         parts = [self.subject, self.source or "", day]
         if self.box is not None:
@@ -60,7 +52,6 @@ class Filing:
 
     @classmethod
     def read(cls, parameter: str, value: str) -> Filing | None:
-        """The filing an address names, or None, which the caller answers with matching nothing."""
         parts = value.split(_FILING_SEPARATOR, 3)
         if len(parts) < 3:
             return None
@@ -81,7 +72,6 @@ class Filing:
 
     @property
     def where(self) -> Where:
-        """The condition: exactly the rows this line counted, inside the viewer's own scope."""
         plain, boxed = FILING_PARAMETERS[self.parameter]
         if self.source == BOX_SOURCE:
             return Where(boxed, (self.subject, self.day, self.box))

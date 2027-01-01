@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The asked-only reconcile's record, worded when shown: Sift did it, and whose names came off.
-
-An older stored title named nobody doing it and counted the People nowhere, though the payload
-keeps each one; they are worded from the payload when shown.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +37,6 @@ def test_one_person_is_named_and_many_are_counted() -> None:
 
 
 def test_a_record_this_build_cannot_read_keeps_its_stored_title() -> None:
-    """Not JSON, or JSON that is not a record: nothing to word, so the stored title is shown."""
     recorded = Recorded(
         id="01R", queue="asked-only", payload="not json", title="", detail="", decided_at=0
     )
@@ -51,8 +45,6 @@ def test_a_record_this_build_cannot_read_keeps_its_stored_title() -> None:
 
 
 async def test_the_record_draws_no_file_and_offers_nothing_to_take_back() -> None:
-    """Putting a name back on a file Sift only asked about would be the fault again, so the
-    record is final: no still to draw and no Undo that would put the names back."""
     records = AskedOnlyRecords()
     viewer: Any = None
     assert await records.pictures_of(viewer, "{}") == ()

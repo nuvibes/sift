@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the player's routes share: the log, the service, the 404, and opening an asset the viewer may watch."""
 
 from __future__ import annotations
 
@@ -21,14 +20,12 @@ def _player(request: Request) -> PlayerService:
 
 
 def _missing() -> HTTPException:
-    """The one answer for "no such asset" and "not yours"."""
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND, detail="Sift couldn't find this file."
     )
 
 
 async def _open(access: Repository, viewer: Viewer, asset_id: str) -> Asset:
-    """The asset, if this viewer may actually watch it. 404 otherwise, either way."""
     asset = await access.open_asset(viewer, asset_id)
     if asset is None:
         raise _missing()

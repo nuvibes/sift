@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What History says of a share: the thing and the guest by name, each a way to it."""
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ def _press(client: TestClient, path: str, body: dict[str, Any], method: str = "P
 
 
 def feed_lines(client: TestClient) -> list[dict[str, Any]]:
-    """The feed, newest first, each line with its words as one sentence."""
     items = client.get("/api/ledger").json()["items"]
     return [{**one, "what": "".join(piece["text"] for piece in one["pieces"])} for one in items]
 
@@ -67,7 +65,6 @@ def test_a_share_names_the_thing_and_the_guest_and_links_both(
 
     private, shared = feed_lines(client)[:2]
     assert private["what"] == "You kept the Tag seeded tag private from guest sharing-guest"
-    # Two whole folders and the library are one press: nothing is named "a share".
     assert shared["what"] == ("You shared the whole library and 2 folders with guest sharing-guest")
     assert _linked(shared)["sharing-guest"] == GUESTS
 
@@ -75,7 +72,6 @@ def test_a_share_names_the_thing_and_the_guest_and_links_both(
 def test_one_folder_taken_back_is_named_and_not_counted(
     client: TestClient, library: Library
 ) -> None:
-    """ "You stopped sharing 1 folder with guest wren" told an admin nothing."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     grant = {
@@ -96,7 +92,6 @@ def test_one_folder_taken_back_is_named_and_not_counted(
 def test_a_group_is_said_as_the_group_and_two_of_them_as_two(
     client: TestClient, library: Library
 ) -> None:
-    """Never "the group 2 groups of guests"; one that is gone says so, unlinked."""
     sign_in(client, "admin")
     made = [_press(client, "/groups", {"name": name}, "POST") for name in ("Friends", "Cousins")]
     assert feed_lines(client)[0]["what"] == "You created 2 groups of guests"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Folders as one viewer may see them: one folder, a level of the tree, its counts and covers."""
 
 from __future__ import annotations
 
@@ -27,11 +26,6 @@ from sift.kernel.content import ROOT_REL_PATH
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
 
-#: How many files carry each of several people by a pass's doing (a `source`, which filing by hand
-#: leaves NULL) under each of several folders, as one user may see them. The pairs bind as JSON
-#: `[[folder_id, person_id], ...]`; a pair with nothing to count is absent. The verdict is an
-#: EXISTS, not a join: a join lets the planner walk an admin's whole verdict first, and an EXISTS
-#: cannot be an outer loop, whatever the statistics say.
 _FILED = """
   FROM (SELECT json_extract(pair.value, '$[0]') AS folder_id,
                json_extract(pair.value, '$[1]') AS person_id
@@ -56,7 +50,6 @@ SELECT p.folder_id AS folder_id, p.person_id AS person_id, COUNT(DISTINCT ap.ass
     FILED=_FILED,
 )
 
-#: By person alone: a file under a folder and its own subfolder is one file.
 _FILED_TOTALS = splice(
     """
 SELECT p.person_id AS person_id, COUNT(DISTINCT ap.asset_id) AS files
@@ -68,7 +61,6 @@ SELECT p.person_id AS person_id, COUNT(DISTINCT ap.asset_id) AS files
 
 
 def _folders_of(root_id: str, rel_path: str) -> list[tuple[str, str]]:
-    """A path's library top and each folder down to it, the path itself included."""
     parts = [part for part in rel_path.split("/") if part]
     return [(root_id, ROOT_REL_PATH)] + [
         (root_id, "/".join(parts[:depth])) for depth in range(1, len(parts) + 1)
@@ -76,8 +68,6 @@ def _folders_of(root_id: str, rel_path: str) -> list[tuple[str, str]]:
 
 
 class FolderReads(RepositoryCore):
-    """The scoped reads of folders."""
-
     async def get_folder(self, viewer: Viewer, folder_id: str) -> Folder | None:
         if not _is_object_id(folder_id):
             return None
@@ -90,8 +80,6 @@ class FolderReads(RepositoryCore):
     async def filed_counts(
         self, viewer: Viewer, pairs: Sequence[tuple[str, str]]
     ) -> dict[tuple[str, str], int]:
-        """How many of a folder's files carry a person by a pass's doing, for each (folder,
-        person) asked about, through the subtree and this viewer's verdict. Absent means none."""
         wanted = [
             (folder_id, person_id)
             for folder_id, person_id in dict.fromkeys(pairs)
@@ -110,16 +98,12 @@ class FolderReads(RepositoryCore):
     async def filed_totals(
         self, viewer: Viewer, pairs: Sequence[tuple[str, str]]
     ) -> dict[str, int]:
-        """How many files carry each person by a pass's doing under ANY of the folders asked
-        about with them, each file once: `filed_counts` runs through the subtree, so a folder's
-        count and its own subfolder's share files. Absent means none."""
         folders: dict[str, list[str]] = {}
         for folder_id, person_id in dict.fromkeys(pairs):
             if _is_object_id(folder_id) and _is_object_id(person_id):
                 folders.setdefault(person_id, []).append(folder_id)
         found: dict[str, int] = {}
         chunk: list[tuple[str, str]] = []
-        # A person's folders stay in one statement: a total split in two would count twice.
         for at, (person_id, theirs) in enumerate(folders.items(), start=1):
             chunk += [(folder_id, person_id) for folder_id in theirs]
             if len(chunk) >= MAX_PAGE_SIZE or at == len(folders):
@@ -131,8 +115,6 @@ class FolderReads(RepositoryCore):
     async def visible_folders_of(
         self, viewer: Viewer, folder_ids: Sequence[str]
     ) -> dict[str, Folder]:
-        """Which of these folders this viewer may see, keyed by id: the batch `get_folder`, one
-        read. Absent means not allowed or not there, alike."""
         wanted = [folder_id for folder_id in dict.fromkeys(folder_ids) if _is_object_id(folder_id)]
         if not wanted:
             return {}
@@ -145,9 +127,6 @@ class FolderReads(RepositoryCore):
         return found
 
     async def folder_summaries(self, viewer: Viewer, folder_ids: Sequence[str]) -> dict[str, int]:
-        """How many files this viewer may see under each of these folders, off the stored verdict;
-        a folder holding nothing they may see is absent. Whether the FOLDER may be seen is
-        `visible_folders_of`'s question."""
         wanted = [folder_id for folder_id in dict.fromkeys(folder_ids) if _is_object_id(folder_id)]
         found: dict[str, int] = {}
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
@@ -163,8 +142,6 @@ class FolderReads(RepositoryCore):
         return found
 
     async def folder_covers(self, viewer: Viewer, folder_ids: Sequence[str]) -> dict[str, str]:
-        """The newest file this viewer may see under each of these folders, for the folders that
-        have one. A picture for a folder on a screen; read for a screen's worth, never a list's."""
         wanted = [folder_id for folder_id in dict.fromkeys(folder_ids) if _is_object_id(folder_id)]
         found: dict[str, str] = {}
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
@@ -190,15 +167,6 @@ class FolderReads(RepositoryCore):
         parent_id: str | None = None,
         top_level: bool = False,
     ) -> list[Folder]:
-        """Every folder this viewer may see, in path order, optionally filtered.
-
-        The whole tree, one library's, one folder's children or each library's first level are one
-        statement with different binds. A tree is read whole, so a leaf and an unopened folder never
-        need a second rule. A folder whose parent is absent is correct (nearest wins), and a caller
-        must place it, not drop it. Roots are never offered: a root's path is a fact about the
-        machine. A malformed id is an empty answer; None means "do not filter by this", which is
-        safe because the scoping is in the statement.
-        """
         for given in (root_id, parent_id):
             if given is not None and not _is_object_id(given):
                 return []
@@ -209,9 +177,6 @@ class FolderReads(RepositoryCore):
     async def visible_folders_on(
         self, viewer: Viewer, places: Iterable[tuple[str, str]]
     ) -> list[Folder]:
-        """The folders on these paths this viewer may see: each (root id, relative path) stands for
-        its library's top and every folder down to it, so saying where a few files sit reads those
-        folders and not the whole tree."""
         wanted = list(dict.fromkeys(one for place in places for one in _folders_of(*place)))
         found: list[Folder] = []
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
@@ -219,14 +184,11 @@ class FolderReads(RepositoryCore):
         return found
 
     async def folder_file_count(self, viewer: Viewer, folder: Folder) -> int:
-        """How many files this viewer may see in a folder and everything under it, each once, as
-        its wall counts them. A `Folder`, so only one already given to the viewer."""
         row = await self._db.fetch_one(
             _COUNT_FILES_UNDER,
             {
                 "folder_id": folder.id,
                 "reveal": self._reveal_existence(viewer),
-                # Leaves out what THIS viewer has hidden, so it matches their own grid.
                 "viewer": viewer.id,
             },
         )
@@ -235,9 +197,6 @@ class FolderReads(RepositoryCore):
     async def folder_contents(
         self, viewer: Viewer, folder: Folder, *, copies: bool = False
     ) -> FolderContents | None:
-        """What is under a folder: how many files, how many bytes, how many folders. None for a guest.
-        The same kept count `folder_file_count` reads, so a move and the properties panel agree;
-        a guest is told that count alone. `copies` walks the folder's copies too."""
         if not viewer.is_admin:
             return None
 
@@ -259,9 +218,6 @@ class FolderReads(RepositoryCore):
     async def folder_facts(
         self, viewer: Viewer, folders: Sequence[Folder], *, newest: bool
     ) -> list[FolderFacts] | None:
-        """What an order of these folders reads, each over everything under it: the kept files and
-        bytes, and with `newest` when its newest file was imported. Only folders already given to
-        the viewer; None for a guest, as `folder_contents`."""
         if not viewer.is_admin:
             return None
         found: list[FolderFacts] = []

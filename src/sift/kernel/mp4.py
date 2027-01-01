@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How far an MP4 stores its audio from the video it belongs with, read from the `moov` index.
-
-A wide gap makes browsers storm on seeking; ffprobe would read the whole file."""
+# quirk: A browser storms the server on a seek when an MP4 keeps its sound far from its picture
 
 from __future__ import annotations
 
@@ -19,14 +17,11 @@ from sift.kernel.long_paths import open_whole, system_path
 
 log = get_logger(__name__)
 
-#: A box header; size 1 means a 64-bit size follows, size 0 runs to the end of the file.
 _HEADER = 8
 _LARGE_HEADER = 16
 
-#: The most index read into memory; past it the file is unmeasurable rather than guessed at.
 MAX_INDEX_BYTES = 64 * 1024 * 1024
 
-#: Boxes walked into on the way to a sample table; nothing else is.
 _CONTAINERS = frozenset({b"moov", b"trak", b"mdia", b"minf", b"stbl"})
 
 _MOOV = b"moov"
@@ -42,22 +37,18 @@ _STSC = b"stsc"
 _STSZ = b"stsz"
 _STTS = b"stts"
 
-#: The gap at which a file needs repairing, shared by the repair job and the screen explaining it.
 NEEDS_REPAIR_BYTES = 20 * 1024 * 1024
 
-#: The two handler types measured; a file carrying neither cannot be.
 _VIDEO = b"vide"
 _AUDIO = b"soun"
 
 
 class Malformed(Exception):
-    """The file does not parse as a box structure."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class Box:
-    """One box: its kind, start, size, and the length of its own header."""
-
     kind: bytes
     start: int
     size: int
@@ -74,14 +65,11 @@ class Box:
 
 @dataclass(frozen=True, slots=True)
 class Track:
-    """One track, with a factory for its samples so a long video's need not be held."""
-
     kind: bytes
     samples: Callable[[], Iterator[tuple[int, float]]]
 
 
 def _measure(blob: bytes, at: int, limit: int) -> Box:
-    """One box header at `at`, refusing anything that runs past `limit`, the bytes truly held."""
     if at + _HEADER > limit:
         raise Malformed("a box header runs past the end")
     size = struct.unpack_from(">I", blob, at)[0]
@@ -100,7 +88,6 @@ def _measure(blob: bytes, at: int, limit: int) -> Box:
 
 
 def boxes(blob: bytes, start: int, end: int) -> Iterator[Box]:
-    """The boxes laid end to end between two points; raises `Malformed` on anything else."""
     at = start
     while at < end:
         box = _measure(blob, at, end)
@@ -109,7 +96,6 @@ def boxes(blob: bytes, start: int, end: int) -> Iterator[Box]:
 
 
 def find(blob: bytes, start: int, end: int, kind: bytes) -> Box | None:
-    """The first box of one type directly inside this range."""
     for box in boxes(blob, start, end):
         if box.kind == kind:
             return box
@@ -117,7 +103,6 @@ def find(blob: bytes, start: int, end: int, kind: bytes) -> Box | None:
 
 
 def index_box(path: Path, size: int) -> tuple[bytes, Box] | None:
-    """The file's `moov`, read by seeking past the media, relative to the blob; or None."""
     with open_whole(path, "rb") as handle:
         at = 0
         while at < size:
@@ -139,7 +124,6 @@ def index_box(path: Path, size: int) -> tuple[bytes, Box] | None:
 
 
 def _table(blob: bytes, box: Box, width: int) -> tuple[int, int]:
-    """Where a full box's entries start and how many there are."""
     at = box.body + 8
     if at > box.end:
         raise Malformed(f"table {box.kind!r} has no count")
@@ -150,7 +134,6 @@ def _table(blob: bytes, box: Box, width: int) -> tuple[int, int]:
 
 
 def _offsets(blob: bytes, stbl: Box) -> list[int]:
-    """Where every chunk of this track begins, absolute in the file."""
     table = find(blob, stbl.body, stbl.end, _STCO) or find(blob, stbl.body, stbl.end, _CO64)
     if table is None:
         raise Malformed("a track has no chunk offsets")
@@ -161,7 +144,6 @@ def _offsets(blob: bytes, stbl: Box) -> list[int]:
 
 
 def _samples_per_chunk(blob: bytes, stbl: Box, chunks: int) -> list[int]:
-    """Samples per chunk, expanded from `stsc`'s run-length form with its 1-based chunk numbers."""
     table = find(blob, stbl.body, stbl.end, _STSC)
     if table is None:
         raise Malformed("a track has no sample-to-chunk table")
@@ -184,7 +166,6 @@ def _samples_per_chunk(blob: bytes, stbl: Box, chunks: int) -> list[int]:
 
 
 def _durations(blob: bytes, stbl: Box) -> Iterator[int]:
-    """Each sample's duration in the track's ticks, expanded from run-length `stts`."""
     table = find(blob, stbl.body, stbl.end, _STTS)
     if table is None:
         raise Malformed("a track has no time-to-sample table")
@@ -196,7 +177,6 @@ def _durations(blob: bytes, stbl: Box) -> Iterator[int]:
 
 
 def _sizes(blob: bytes, stbl: Box) -> Iterator[int]:
-    """Each sample's byte size from `stsz`; a non-zero `sample_size` means all are that size."""
     table = find(blob, stbl.body, stbl.end, _STSZ)
     if table is None:
         raise Malformed("a track has no sample size table")
@@ -214,7 +194,6 @@ def _sizes(blob: bytes, stbl: Box) -> Iterator[int]:
 
 
 def _samples(blob: bytes, stbl: Box, timescale: int) -> Iterator[tuple[int, float]]:
-    """Every sample as (byte position, second it plays at), samples sitting end to end in chunks."""
     offsets = _offsets(blob, stbl)
     per_chunk = _samples_per_chunk(blob, stbl, len(offsets))
     sizes = _sizes(blob, stbl)
@@ -233,7 +212,6 @@ def _samples(blob: bytes, stbl: Box, timescale: int) -> Iterator[tuple[int, floa
 
 
 def _timescale(blob: bytes, mdia: Box) -> int:
-    """Ticks per second for this track, from `mdhd`. Version 1 widens two fields, not this one."""
     box = find(blob, mdia.body, mdia.end, _MDHD)
     if box is None:
         raise Malformed("a track has no media header")
@@ -248,7 +226,6 @@ def _timescale(blob: bytes, mdia: Box) -> int:
 
 
 def _handler(blob: bytes, mdia: Box) -> bytes:
-    """What kind of track this is: `vide`, `soun`, or something this does not care about."""
     box = find(blob, mdia.body, mdia.end, _HDLR)
     if box is None:
         raise Malformed("a track has no handler")
@@ -259,7 +236,6 @@ def _handler(blob: bytes, mdia: Box) -> bytes:
 
 
 def tracks(blob: bytes, moov: Box) -> list[Track]:
-    """Every video and audio track in an index, as sample positions against sample times."""
     found: list[Track] = []
     for trak in boxes(blob, moov.body, moov.end):
         if trak.kind != _TRAK:
@@ -282,7 +258,6 @@ def tracks(blob: bytes, moov: Box) -> list[Track]:
 
 
 def gap_between(video: Iterator[tuple[int, float]], audio: list[tuple[int, float]]) -> int:
-    """The largest byte distance from a video sample to the nearest-in-time audio sample."""
     ordered = sorted(audio, key=lambda pair: pair[1])
     when = [moment for _, moment in ordered]
     worst = 0
@@ -293,8 +268,6 @@ def gap_between(video: Iterator[tuple[int, float]], audio: list[tuple[int, float
 
 
 def worst_gap(path: Path) -> int | None:
-    """The worst video-to-audio byte gap; zero with no audio, None when the file cannot be read."""
-    # The whole walk is guarded, as the lazy tables raise only when walked.
     try:
         size = os.stat(system_path(path)).st_size
         held = index_box(path, size)
@@ -306,7 +279,6 @@ def worst_gap(path: Path) -> int | None:
         audio = [track for track in found if track.kind == _AUDIO]
         if video and not audio:
             return 0
-        # A track that walks to nothing is unknown (None), never a perfect zero.
         worst: int | None = None
         for sound in audio:
             listened = list(sound.samples())

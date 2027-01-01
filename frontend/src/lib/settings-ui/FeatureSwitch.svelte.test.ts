@@ -1,5 +1,3 @@
-/* The switch first on a recognition feature's pane: the same setting Identify's page draws. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -48,7 +46,6 @@ it('is the switch itself, under its own name and address, and saves through the 
 	control?.click();
 	flushSync();
 	expect(saved).toEqual([true]);
-	// No way off the pane: the switch is here, not a link to another page.
 	expect(row?.querySelector('a')).toBeNull();
 });
 

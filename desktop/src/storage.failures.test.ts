@@ -1,24 +1,14 @@
-/* What `storage.ts` does when the filesystem answers badly: the half `storage.test.ts` cannot
- * reach, because it works against real directories that behave. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 const fake = vi.hoisted(() => ({
-	/** The error `rename` should throw, or null to let the real one run. */
 	renameCode: null as string | null,
-	/** The error `readdir` should throw, or null to let the real one run. */
 	readdirCode: null as string | null,
-	/** Which path `readdirCode` applies to, matched as a substring. */
 	readdirFailsOn: 'other-drive',
-	/** True to make the write probe fail, as a folder somebody cannot write to would. */
 	refuseWrites: false,
-	/** A file name whose `stat` should fail, as one deleted between the listing and the stat. */
 	vanishing: null as string | null,
-	/** A file name whose copy should land SHORT, to make the whole copy come up short. */
 	truncateCopyOf: null as string | null,
-	/** Every file the move copied, in the order it copied them. */
 	copied: [] as string[]
 }));
 
@@ -55,7 +45,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 		},
 		async copyFile(from: string, to: string) {
 			fake.copied.push(from);
-			/* A short write rather than no write at all. */
 			if (fake.truncateCopyOf !== null && from.endsWith(fake.truncateCopyOf)) {
 				return actual.writeFile(to, 'short');
 			}
@@ -153,7 +142,6 @@ describe('a move to another drive', () => {
 
 		expect(seen[0]).toEqual({ copied: 0, total: 650 });
 		expect(seen.at(-1)).toEqual({ copied: 650, total: 650 });
-		/* Never backwards, or a bar would jump about. */
 		for (let step = 1; step < seen.length; step += 1) {
 			expect(seen[step].copied).toBeGreaterThanOrEqual(seen[step - 1].copied);
 		}
@@ -164,8 +152,6 @@ describe('a move to another drive', () => {
 
 		await move(current, target);
 
-		/* The order is the whole of the safety here. Moving the database first would put the
-		   irreplaceable half in the risky position for no reason at all. */
 		const which = fake.copied.map((one) =>
 			one.includes(`${path.sep}cache${path.sep}`) ? 'cache' : 'data'
 		);
@@ -186,7 +172,6 @@ describe('when it cannot finish', () => {
 			'the copy is smaller than the original'
 		);
 		expect((outcome as { reason: string }).reason).toContain("You didn't lose anything.");
-		/* The database is still where it was, which is the whole promise. */
 		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
 		expect(await sizeOf(current.dataDir)).toBe(550);
 	});
@@ -219,7 +204,6 @@ describe('refusals that need the disk to be in a bad mood', () => {
 	});
 
 	it('refuses a folder it cannot write to, BEFORE anything has been stopped', async () => {
-		/* The write test is the last of the refusals and the only one that finds out by trying. */
 		const target = await emptyFolder('other-drive');
 		fake.refuseWrites = true;
 
@@ -229,7 +213,6 @@ describe('refusals that need the disk to be in a bad mood', () => {
 	});
 
 	it('counts a file that went between the listing and the stat as nothing rather than failing', async () => {
-		/* The number is a size on screen, not an invariant. */
 		fake.vanishing = 'thumb.jpg';
 
 		expect(await sizeOf(current.cacheDir)).toBe(0);
@@ -238,7 +221,6 @@ describe('refusals that need the disk to be in a bad mood', () => {
 
 describe('a source folder that cannot be listed', () => {
 	it('refuses and leaves the originals where they are, rather than deleting what it never copied', async () => {
-		/* A folder that cannot be listed must fail the move. */
 		const target = await emptyFolder('other-drive');
 		fake.readdirCode = 'EACCES';
 		fake.readdirFailsOn = `${path.sep}quarantine`;

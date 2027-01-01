@@ -1,11 +1,3 @@
-/*
- * A tag Sift put on a file it produced wears the glyph of the verb that made the file.
- *
- * The Created by line of the tag a compressed copy wears and of the tag an edited copy wears must
- * not be one wand for two acts. Each act draws the glyph its own verb wears on a file's menu, read here
- * from the menu itself, so a verb that changes its glyph moves the Created by line with it or fails
- * this rather than leaving the two to disagree.
- */
 import { expect, it } from 'vitest';
 import type { VerbPick } from '$lib/components/common/verbs';
 import { fileVerbs, type FileVerbHandlers, type Verb } from '$lib/grid/verbs';
@@ -44,7 +36,6 @@ const HANDLERS: FileVerbHandlers = {
 	remove: NOTHING
 };
 
-/** The menu of one file of this kind, as an admin sees it. */
 function menuOf(mediaType: string): Verb[] {
 	return fileVerbs(
 		{
@@ -67,7 +58,6 @@ it("draws each act in its own verb's glyph: Compress, and the editor's Modify", 
 	expect(modify?.label).toBe('Modify');
 	expect(MADE_ACTS.compress.icon).toBe(compress?.icon);
 	expect(MADE_ACTS.edit.icon).toBe(modify?.icon);
-	// And the two are two marks: one glyph for both acts is the fault this table exists to end.
 	expect(MADE_ACTS.compress.icon).not.toBe(MADE_ACTS.edit.icon);
 });
 
@@ -76,13 +66,10 @@ it('says each act in the Enriched by grammar, and keeps the general row with no 
 	expect(madeLabel('produced', 'edit')).toBe('Sift, while editing files');
 	expect(madeLabel('produced', null)).toBe('Sift, while creating a copy');
 	expect(madeIcon('produced', null)).toBe('auto_fix_high');
-	// A word this build has no act for is the general row, never a hole.
 	expect(madeIcon('produced', 'later')).toBe('auto_fix_high');
 	expect(madeLabel('produced', 'later')).toBe('Sift, while creating a copy');
 });
 
-/* Every word a row's `created_by_via` may hold, read from the server's closed list, has a Created by
-   sentence of its own: a word missing here is drawn bare ("Created by shoot"). */
 it('says every pass that makes a row in words, never by its stored word', async () => {
 	const { readFileSync } = await import('node:fs');
 	const vocabulary = readFileSync('../src/sift/kernel/vocabulary.py', 'utf8');

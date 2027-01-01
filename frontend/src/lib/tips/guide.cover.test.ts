@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Which step a tour is on, as its card counts them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { anchorOf, guide } from './guide.svelte';
 

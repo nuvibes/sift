@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo Sets a person creates from ZIP files, alone or beside folders: one set per ZIP file, its
-pictures in the order they were found in it, one receipt for the press, and one Undo."""
 
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ ZIPS = "/api/photo-sets/zips"
 
 
 def _zip(client: TestClient, shoot: Shoot, name: str, pictures: int, *, status: str = "present"):  # type: ignore[no-untyped-def]
-    """A ZIP file in the shoot's folder holding `pictures` stills; their ids in recorded order."""
     made: list[str] = []
     statements: list[tuple[str, tuple[object, ...]]] = []
     for at in range(pictures):
@@ -38,7 +35,6 @@ def _zip(client: TestClient, shoot: Shoot, name: str, pictures: int, *, status: 
                 (asset, f"digest-{name}-{at}", f"{at}.jpg"),
             )
         )
-        # Recorded out of name order: a set from a ZIP file keeps the order it was found in.
         member = f"{pictures - at:02d}.jpg"
         statements.append(
             (
@@ -64,7 +60,6 @@ def _zip(client: TestClient, shoot: Shoot, name: str, pictures: int, *, status: 
 
 
 def _hidden(client: TestClient, user: str, kind: str, ids: list[str]) -> None:
-    """Things this user put in their Hidden, which is shut."""
     sql = {
         "asset": "INSERT INTO asset_user_state (asset_id, user_id, hidden, updated_at)"
         " VALUES (?, ?, 1, 0)",
@@ -98,9 +93,7 @@ def test_a_zip_in_a_folder_is_listed_with_whether_it_is_a_set(
 
     listed = client.get(ZIPS, params={"folder": shoot.folder}).json()["zips"]
 
-    # A ZIP file gone from the disk is not drawn as though it were there.
     assert listed == [{"folder_id": shoot.folder, "name": "beach.zip", "photo_set_id": None}]
-    # Its pictures are the ZIP file's set, never the folder's own.
     pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
     assert [one["pictures"] for one in pressed["created"]] == [2]
 
@@ -143,7 +136,6 @@ def test_a_zip_already_a_set_a_gone_one_and_one_below_are_left_and_said(
     sign_in(client, "admin")
     _zip(client, shoot, "beach.zip", 2)
     _zip(client, shoot, "gone.zip", 2, status="missing")
-    # A ZIP file in a folder below is that folder's, never reached through this one.
     _zip(client, shoot, "below/inner.zip", 2)
     first = {"folder_id": shoot.folder, "name": "beach.zip"}
     client.post(ROUTE, json={"zips": [first]})
@@ -238,7 +230,6 @@ def test_a_zip_with_no_photo_in_it_is_left_and_said(client: TestClient, shoot: S
 def test_a_zip_whose_every_picture_is_in_a_shut_hidden_is_answered_as_one_that_is_not_there(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """The list leaves it out, so naming it says no more than naming one that was never there."""
     me = sign_in(client, "admin")
     _hidden(client, me, "asset", _zip(client, shoot, "beach.zip", 2))
     assert client.get(ZIPS, params={"folder": shoot.folder}).json() == {"zips": []}
@@ -268,7 +259,6 @@ def test_a_zip_never_names_its_set_in_a_shut_hidden(client: TestClient, shoot: S
     pictures = _zip(client, shoot, "beach.zip", 2)
     chosen = {"zips": [{"folder_id": shoot.folder, "name": "beach.zip"}]}
     [made] = client.post(ROUTE, json=chosen).json()["created"]
-    # One picture taken out of the set is still shown, and lists the ZIP file.
     assert edit_items(client, made["id"], pictures[:1], remove=True).status_code == 200
     _hidden(client, me, "photo_set", [made["id"]])
 

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Playback: what happens when you open a video, and what this device will do to make it
-	 * play, and, as a group of its own, what a Theater wall starts as. */
 	import { onMount } from 'svelte';
 	import {
 		LabelledRow,
@@ -33,7 +31,6 @@
 	const panel = new SettingsPanel();
 
 	const BLOCKS: SettingBlock[] = [
-		/* Whether a place is kept and for which videos, read together, then the playthrough. */
 		{
 			heading: COPY.leftOff,
 			keys: [
@@ -43,11 +40,9 @@
 			],
 			dependsOn: { 'playback.resume_minimum_seconds': 'playback.resume_enabled' }
 		},
-		/* What converting costs in quality, beside what it costs in disk. */
 		{ heading: COPY.converted, keys: ['playback.max_transcode_height', 'playback.cache_max_gb'] }
 	];
 
-	/* What a screenshot does, taken from the player's drawer: copied, or saved into the library. */
 	const SCREENSHOTS: SettingBlock[] = [
 		{ heading: COPY.screenshots, keys: ['playback.screenshot'] }
 	];
@@ -56,10 +51,8 @@
 	const destinations = new Destinations();
 	destinations.follow();
 
-	/* Filed under Playback and never drawn here: the player is their control (see the head). */
 	const ON_THE_PLAYER = ['playback.volume', 'playback.muted', 'playback.loop_mode'];
 
-	/* What a search or a link that names a row this pane is not drawing is told, and shown. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			if (panel.loading || panel.failed) return null;
@@ -76,26 +69,17 @@
 		})
 	);
 
-	/* Theater's rows, as one group under its own heading, LAST: one video first, then the popout
-	   it plays in, then the phone that can drive either, then the wall of several. */
 	const THEATER: SettingBlock[] = [
 		{
 			heading: COPY.theater,
 			keys: ['theater.layout', 'theater.autoplay', 'theater.timer_seconds', 'theater.resume'],
-			/* The default layout is the Layouts chooser on the wall, so it draws each shape as
-			   the wall's own chooser does, from the same glyph. */
 			pictures: { 'theater.layout': layoutPicture },
 			tooltips: { 'theater.layout': (value) => layout(value).tooltip }
 		}
 	];
 
-	/* This account's own answer rather than a registry setting, which is why it is read here and
-	   not through `panel`: it lives in the interface document beside the popout's other
-	   preference. */
 	let toMini = $state(true);
 
-	/* Whether this page is Sift's own app, which offers what it plays to the phone whatever the
-	   switch says (`screenOffer`). */
 	const inTheApp = bridge.isDesktop();
 
 	onMount(() => {
@@ -105,7 +89,6 @@
 	});
 </script>
 
-<!-- One layout, drawn as its own shape: the same picture the wall's Layouts chooser draws. -->
 {#snippet layoutPicture(option: { value: string; label: string })}
 	<LayoutGlyph shape={layout(option.value)} />
 {/snippet}
@@ -120,9 +103,6 @@
 	<SettingsList {panel} blocks={BLOCKS} />
 
 	<SettingsList {panel} blocks={SCREENSHOTS} />
-	<!-- Where a saved screenshot lands: a folder of the library, the default downloads folder unless
-	     one is chosen. Only while Save is the answer, and only for an admin: adding a file to the
-	     library is an admin's act, and for anybody else a saved screenshot is a download. -->
 	{@const folderRow = panel.entry(SCREENSHOT_FOLDER)}
 	{#if panel.value(SCREENSHOT) === 'save' && session.isAdmin && folderRow}
 		<SettingGroup>
@@ -143,7 +123,6 @@
 		</SettingGroup>
 	{/if}
 
-	<!-- The popout, which is where a video is actually watched. -->
 	<SettingGroup heading={COPY.popout}>
 		<LabelledRow
 			id="playback.popout.leave_to_mini"
@@ -164,8 +143,6 @@
 		</LabelledRow>
 	</SettingGroup>
 
-	<!-- The phone as a remote: whether a player or wall open in THIS browser offers itself to the
-	     Remote tab. Sift's own app always does, so there the switch stands on and still, saying so. -->
 	<SettingGroup heading={COPY.remote}>
 		<LabelledRow
 			id="playback.remote.this_browser"

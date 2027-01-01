@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Long bytes in a failed comparison are told by their length and a short digest.
-
-A test that compares received files with the ones sent prints both sides in full when it fails,
-and a file of a few megabytes becomes millions of lines of escaped bytes in a run's log: nothing a
-person can read, and text the run-log privacy scan has to read as if it could hold names. What the
-reader needs is whether the two sides are the same bytes, which a digest says in sixteen letters.
-"""
 
 from __future__ import annotations
 
@@ -14,13 +7,10 @@ from typing import Any
 
 from blake3 import blake3
 
-#: Bytes up to this long are shown as they are; anything longer is told by length and digest.
 SHOWN_WHOLE = 64
 
 
 class _Told:
-    """Stands in for long bytes when a comparison is printed."""
-
     def __init__(self, data: bytes | bytearray) -> None:
         self.text = f"<{len(data)} bytes, blake3 {blake3(bytes(data)).hexdigest()[:16]}>"
 
@@ -47,7 +37,6 @@ def _long(value: Any) -> bool:
 
 
 def told(value: Any) -> Any:
-    """`value` with every long run of bytes in it, at any depth, told by its length and digest."""
     if isinstance(value, bytes | bytearray):
         return _Told(value) if len(value) > SHOWN_WHOLE else value
     if isinstance(value, dict):
@@ -60,7 +49,6 @@ def told(value: Any) -> Any:
 
 
 def pytest_assertrepr_compare(op: str, left: Any, right: Any) -> list[str] | None:
-    """The explanation of a failed `==` that holds long bytes; pytest's own for everything else."""
     if op != "==" or not (_long(left) or _long(right)):
         return None
     shown_left, shown_right = told(left), told(right)

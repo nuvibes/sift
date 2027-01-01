@@ -1,12 +1,3 @@
-/*
- * Which entry in each stash-box a person, a Site or a tag is: the box by name, the id, the box's
- * own page, and Remove for an admin.
- *
- * The rules defended are the ones a screenshot cannot show: the page opened is the one the SERVER
- * named (never an address built here), an id with no page is text rather than a guessed link, a
- * guest is offered nothing to press but the page, and Remove asks first and then asks the page to
- * read the links again rather than editing a copy of its own.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { StashBoxLink } from '$lib/entity/enrich.svelte';
@@ -122,7 +113,6 @@ it("names each box and opens the box's own page for the id, as the server named 
 		'https://stashdb.example/performers/0b5d3c1e-7f2a-4c9e-9a41-2d6f8e1b3a70',
 		'https://fansdb.example/performers/f-77'
 	]);
-	// Somewhere else entirely, so never in place of the page the person was on.
 	expect(pages.every((one) => one.getAttribute('target') === '_blank')).toBe(true);
 	expect(pages.every((one) => one.getAttribute('rel')?.includes('noopener'))).toBe(true);
 });
@@ -176,8 +166,6 @@ it("says so when the link could not be forgotten, and leaves the page's list alo
 	document.querySelector<HTMLButtonElement>('.confirm')?.click();
 	flushSync();
 
-	// The sentence the module words a failure in, as the toast shows it (its full stop is the
-	// toast's to tidy).
 	await vi.waitFor(() =>
 		expect(toasts.items.map((one) => one.message).join(' ')).toContain(
 			'That stash-box link could not be forgotten'
@@ -187,8 +175,6 @@ it("says so when the link could not be forgotten, and leaves the page's list alo
 });
 
 it('says under each box what it filled in that the record still holds as it gave it', () => {
-	/* The same `gave` the record's hover reads, so the band and the hover cannot disagree about
-	   where a value came from. A key the record does not describe is left out rather than guessed. */
 	const drawnHost = draw({
 		links: [
 			linked({ gave: ['birth_date', 'height_cm', 'no_such_field'] }),

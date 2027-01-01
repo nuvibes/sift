@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large delete of a person or a Site answers at its press and is finished by a task; a small one
-is finished as the press waits, by the same pages. Between the two no screen names what is going."""
 
 from __future__ import annotations
 
@@ -62,8 +60,6 @@ _DELETED = "SELECT payload FROM workbench_decisions WHERE verb = 'deleted'"
 
 
 class _Told:
-    """The search index and the face feature, as the task tells them."""
-
     def __init__(self) -> None:
         self.queued: list[list[str]] = []
         self.released = 0
@@ -154,7 +150,6 @@ async def test_a_start_hands_a_delete_cut_short_to_its_task_which_finishes_and_n
     )
     running = await job_queue.get(context.job.id)
     assert running is not None and 0 < running.progress <= 0.99
-    # Named by what its History line kept, with nowhere to go.
     said = await lines_for(temp_db, access, admin, {"row": running.payload})
     named = "".join(one.text for one in said["row"].note)
     assert NAME in named and going not in repr(said["row"])
@@ -254,17 +249,12 @@ async def test_the_words_a_file_is_found_by_leave_out_what_is_going(
     assert NAME not in await words() and "bryn" not in (await words()).lower()
 
 
-# --- the app ----------------------------------------------------------------------------------
-
-#: Reads that name what is gone: the record of the delete, and the files' own words for where they
-#: came from.
 _RECORDS = re.compile(r"/(ledger|history|activity|jobs|tasks|decisions|recent)\b")
 _NOT_ASKED = re.compile(r"/(events|stream|logs|export|download-file|diagnostics)\b")
 
 
 _IN_A_GROUP = "/api/sharing/groups/{group_id}/things"
 _BY_GROUP = "/api/sharing/groups/{group_id}/losing"
-#: Reads that ask by a name, a kind or a column, filled as a screen fills them.
 _ASKED = (
     *(f"/api/assets/facets?facet={one}" for one in ("people", "sites", "network", "usernames")),
     "/api/assets/facets/columns?facet=people&facet=sites&facet=usernames",
@@ -287,7 +277,6 @@ _ASKED = (
 
 
 def _reads(client: TestClient, ids: dict[str, str], *, of: str = "") -> dict[str, str]:
-    """Every read of the API that these ids fill (only those `of` one of them), and its answer."""
     app = client.app
     assert isinstance(app, FastAPI)
     said: dict[str, str] = {}
@@ -315,7 +304,7 @@ def _routes(app: FastAPI) -> list[str]:
             if isinstance(one, APIRoute):
                 if "GET" in (one.methods or ()):
                     found.append(one.path)
-            elif hasattr(one, "routes"):  # pragma: no cover (how a router is held)
+            elif hasattr(one, "routes"):  # pragma: no cover
                 walk(one.routes)
 
     walk(app.routes)
@@ -326,7 +315,6 @@ def _routes(app: FastAPI) -> list[str]:
 
 
 def _all_filed(client: TestClient, library: Library, person: str, site: str, name: str) -> None:
-    """A row of the person or the Site in every table a screen names one from."""
     under, track = _username(client, site, f"{name}-handle"), new_id()
     _attribute(client, library.shared, under)
     write(
@@ -394,7 +382,6 @@ def _all_filed(client: TestClient, library: Library, person: str, site: str, nam
 def test_from_the_press_on_no_read_of_the_app_names_what_is_going(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    """Every read, by every id there is, before the press and after it: a guest's too."""
     guest = sign_in(client, "guest")
     as_guest = (dict(client.cookies), dict(client.headers))
     sign_in(client)
@@ -445,7 +432,6 @@ def test_from_the_press_on_no_read_of_the_app_names_what_is_going(
     async def held(_queue: object, kind: str, *, by: str | None) -> None:
         handed.append(kind)
 
-    # The task is held back, so the delete stays under way while the screens are asked.
     monkeypatch.setattr(deleting_task, "start", held)
     client.headers.update(as_admin[1])
     client.cookies.clear()

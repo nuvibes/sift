@@ -1,27 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Decide whether a line of read text is a site's mark, and whose. Only an exact address files a
-file; a fuzzy read is kept as a reading."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
-#: What a mark is; these words are what `watermark_reads.kind` stores.
 SITE = "site"
 STUDIO = "studio"
 NOTICE = "notice"
 CHANNEL = "channel"
 USERNAME = "username"
 
-#: The addresses a mark can carry, written whole: a bare site name matches too many captions.
 SIGNATURES: tuple[tuple[str, str], ...] = (
     ("OnlyFans", "onlyfans.com"),
     ("Fansly", "fansly.com"),
 )
 
-#: Studios' addresses, each filed under the Studio's own name with the address as an alias. Matched
-#: whole and exactly, one lookup per address on the line, so the table's length costs nothing.
 STUDIOS: dict[str, str] = {
     "blacked.com": "Blacked",
     "blackedraw.com": "BlackedRaw",
@@ -34,56 +28,41 @@ STUDIOS: dict[str, str] = {
     "wifey.com": "Wifey",
 }
 
-#: Distributor bands: the written phrase, its tidied form, and the site the distributor re-hosts.
 NOTICES: tuple[tuple[str, str, str], ...] = (
     ("DMCA PROTECTED CONTENT", "dmcaprotectedcontent", "OnlyFans"),
 )
 
-#: Matched whole and in context: `chat.me/x` contains `t.me/x` (see `_channel_in`).
 CHANNEL_HOST = "t.me"
 
-#: The tag a kind that names no site puts on the file.
 TAG_OF = {
     CHANNEL: "Telegram mirror",
 }
 
-#: Bump when a change here would read the same text differently; separate from `weights.REVISION`.
 MATCHER_VERSION = 1
 
 MAX_DISTANCE = 2
 
-#: Dropped rather than replaced, so `only fans .com` still matches.
 _KEPT = re.compile(r"[^a-z0-9./_-]")
 
-#: No hyphen: it would let a caption's tail run into the username.
 _USERNAME = re.compile(r"[a-z0-9_.]{3,30}")
 
-#: A whole address on the raw line: `notblacked.com` and `blacked.com.au` are other addresses.
 _ADDRESS = re.compile(r"(?<![a-z0-9.-])[a-z0-9-]+(?:\.[a-z0-9-]+)+(?![a-z0-9-])")
 
-#: Read off the raw line: tidying drops the `@` (see `_username_in`).
 _AT_USERNAME = re.compile(r"@([a-z0-9_.]{3,30})")
 
-#: A corner crop leaves `fans.com/`, four edits from `onlyfans.com` but two from `fansly.com`.
 MIN_TAIL = 8
 
-#: Short reads are usually a cropped mark, so only an exact match counts.
 SHORT_USERNAME = 6
 
 
 @dataclass(frozen=True, slots=True)
 class Mark:
-    """One mark found in one line of read text, and what it carried."""
-
     kind: str
-    #: The site to file under; None for a channel or a bare username.
     site: str | None
     host: str | None
     username: str | None
-    #: Only zero files anything.
     distance: int
     text: str
-    #: Read as a cut-off tail rather than as edits (see `MIN_TAIL`).
     truncated: bool = False
 
     @property
@@ -92,7 +71,6 @@ class Mark:
 
 
 def _tidied(line: str) -> tuple[str, set[int]]:
-    """The tidied line and where gaps closed: the address ignores gaps, a username stops at one."""
     kept: list[str] = []
     breaks: set[int] = set()
     gap = False
@@ -108,7 +86,6 @@ def _tidied(line: str) -> tuple[str, set[int]]:
 
 
 def distance_to(word: str, target: str, *, ceiling: int) -> int:
-    """How many edits turn one short word into another, giving up past `ceiling`."""
     if word == target:
         return 0
     if abs(len(word) - len(target)) > ceiling:
@@ -131,7 +108,6 @@ def distance_to(word: str, target: str, *, ceiling: int) -> int:
 
 
 def _username_after(text: str, breaks: set[int], at: int) -> str | None:
-    """The username straight after the address, cut at the first closed gap, or None."""
     if at >= len(text) or text[at] != "/":
         return None
     start = at + 1
@@ -143,7 +119,6 @@ def _username_after(text: str, breaks: set[int], at: int) -> str | None:
 
 
 def mark_in(line: str) -> Mark | None:
-    """The best mark of any kind in one line of read text, or None."""
     text, breaks = _tidied(line)
     best = _site_in(text, breaks)
     for found in (
@@ -158,7 +133,6 @@ def mark_in(line: str) -> Mark | None:
 
 
 def _site_in(text: str, breaks: set[int]) -> Mark | None:
-    """The closest site address in one tidied line; a tie goes to the one with a username."""
     best: Mark | None = None
     for site, host in SIGNATURES:
         for length in range(len(host) - MAX_DISTANCE, len(host) + MAX_DISTANCE + 1):
@@ -185,12 +159,10 @@ def _site_in(text: str, breaks: set[int]) -> Mark | None:
     return best
 
 
-#: Kind before distance: an address read off this copy outranks a band's inference.
 _KIND_ORDER = {SITE: 0, STUDIO: 0, NOTICE: 1, CHANNEL: 2, USERNAME: 3}
 
 
 def _rank(mark: Mark) -> tuple[int, int, int, int]:
-    """How good a reading is, lowest first."""
     return (
         _KIND_ORDER[mark.kind],
         mark.distance,
@@ -224,7 +196,6 @@ def _tail_in(text: str, breaks: set[int], site: str, host: str) -> Mark | None:
 
 
 def _studio_in(line: str) -> Mark | None:
-    """A Studio's address standing whole on the raw line, or None; never a near miss."""
     for found in _ADDRESS.finditer(line.lower()):
         host = found.group(0)
         studio = STUDIOS.get(host)
@@ -234,7 +205,6 @@ def _studio_in(line: str) -> Mark | None:
 
 
 def _notice_in(text: str) -> Mark | None:
-    """A distributor's band in one tidied line, or None; exact containment only."""
     for written, tidied, site in NOTICES:
         if tidied in text:
             return Mark(kind=NOTICE, site=site, host=None, username=None, distance=0, text=written)
@@ -242,7 +212,6 @@ def _notice_in(text: str) -> Mark | None:
 
 
 def _channel_in(text: str, breaks: set[int]) -> Mark | None:
-    """A `t.me/<name>` channel starting the line, after a non-address symbol or a closed gap."""
     at = text.find(CHANNEL_HOST)
     while at != -1:
         if at == 0 or at in breaks or not text[at - 1].isalnum():
@@ -261,7 +230,6 @@ def _channel_in(text: str, breaks: set[int]) -> Mark | None:
 
 
 def _username_in(line: str) -> Mark | None:
-    """A bare `@name` from the raw line, since tidying drops the `@`."""
     found = _AT_USERNAME.search(line.lower())
     if found is None:
         return None
@@ -274,7 +242,6 @@ def _username_in(line: str) -> Mark | None:
 
 
 def best_mark(lines: list[str]) -> Mark | None:
-    """The best mark across every line read from one file."""
     best: Mark | None = None
     for line in lines:
         found = mark_in(line)
@@ -284,7 +251,6 @@ def best_mark(lines: list[str]) -> Mark | None:
 
 
 def tags_in(lines: list[str]) -> list[str]:
-    """The tags the channels on one file's frame ask for; a notice files instead."""
     kinds = set()
     for line in lines:
         text, breaks = _tidied(line)
@@ -295,7 +261,6 @@ def tags_in(lines: list[str]) -> list[str]:
 
 
 def nearest_username(name: str, known: list[str]) -> str | None:
-    """The username the read name points at: exact, or one edit for a long enough name."""
     folded = name.lower()
     for candidate in known:
         if candidate.lower() == folded:

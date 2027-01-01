@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The boot finds the tables the planner's statistics no longer describe and analyzes each again,
-so a partial index counted empty when it was made is not walked for ever as if it cost nothing."""
 
 from __future__ import annotations
 
@@ -15,7 +13,6 @@ from sift.kernel.ids import new_id
 
 pytestmark = pytest.mark.usefixtures("clean_registry")
 
-# A face-like table: most rows have no person, a partial index keeps the named ones.
 _TRACKS = (
     "CREATE TABLE track (id INTEGER PRIMARY KEY, asset_id TEXT NOT NULL, person_id TEXT,"
     " seen INTEGER NOT NULL)",
@@ -58,14 +55,11 @@ async def _stale(database: Database) -> list[str]:
 
 
 async def _plan(database: Database) -> str:
-    """How a reader runs the statement now. Run first, and asked in words not used before: a plan
-    asked for twice is the first answer again, since it reads no table and never sees the counts
-    move."""
     async with database.read() as connection:
         await connection.execute_fetchall(_BY_FILE, ("a1",))
-        # nosemgrep: sift-no-string-built-sql (this file's own statement, and a new id)
+        # nosemgrep: sift-no-string-built-sql
         afresh = f"EXPLAIN QUERY PLAN {_BY_FILE} /* {new_id()} */"
-        # nosemgrep: sift-no-string-built-sql (the same)
+        # nosemgrep: sift-no-string-built-sql
         rows = await connection.execute_fetchall(afresh, ("a1",))
     return " ".join(str(row[3]) for row in rows)
 
@@ -115,7 +109,6 @@ async def test_a_partial_index_counted_empty_is_stale_only_once_it_holds_a_row(
     await _add(database, 0, 1000, named=False)
     await _analyzed(database)
     assert await _stale(database) == []
-    # Fewer rows than would move the table: only the index's own emptiness can say it.
     await _add(database, 1000, 300, named=True)
     assert await _stale(database) == ["track"]
 
@@ -124,8 +117,6 @@ async def test_a_partial_index_counted_empty_is_stale_only_once_it_holds_a_row(
 async def test_an_index_made_after_the_last_analyze_makes_its_table_stale(
     database: Database,
 ) -> None:
-    """A catalog step that adds an index leaves it with no statistics row, and the planner then
-    seeks through an older index: the table is stale until it is analyzed again."""
     async with database.write() as connection:
         await connection.execute(
             "CREATE TABLE later (id INTEGER PRIMARY KEY, kind TEXT, prio INTEGER)"
@@ -146,7 +137,6 @@ async def test_an_index_made_after_the_last_analyze_makes_its_table_stale(
 async def test_the_boot_refresh_analyzes_what_is_stale_and_the_plan_follows_the_file(
     database: Database,
 ) -> None:
-    """The case that held every write: an index counted empty is chosen over the file's own."""
     await _add(database, 0, 1000, named=False)
     await _analyzed(database)
     await _add(database, 1000, 300, named=True)

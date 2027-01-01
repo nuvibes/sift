@@ -1,10 +1,3 @@
-/** What the glyph-reach gate refuses.
- *
- * `scripts/check_glyph_reach.js` holds every component's style rules to
- * `scripts/lib/glyph-reach.js`: a rule that sets a glyph's ink names the glyph by a child
- * combinator, so it cannot tint the glyph of a button inside the element it styles.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {

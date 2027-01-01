@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The three ways Sift names a song on a file, through the one writer, and where a name came from.
-
-`seed_music_on` is the kernel's one writer of `assets.music` for Sift's own acts: a Site's page, an
-AcoustID answer, a name shared from another file. Each fills only an empty field and records one
-`song_named` act; `music_provenance` reads the act back to say which of the three (or a person)
-put the current name there.
-"""
 
 from __future__ import annotations
 
@@ -14,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's tables)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import songs
 from sift.kernel.content.identity import (
     MUSIC_FROM_ACOUSTID,
@@ -51,8 +44,6 @@ async def _library(tmp_path: Path) -> Database:
 
 
 def test_a_song_is_cleaned_as_text_and_never_as_an_address() -> None:
-    """A song is not an address: a URL cleaner would cut "Where Is Home? - Band" at the question
-    mark."""
     assert cleaned_song("  Where Is Home? - Band ") == "Where Is Home? - Band"
     assert cleaned_song("Song #1 -  X") == "Song #1 - X"
     assert cleaned_song("\x00 ") == ""
@@ -72,7 +63,6 @@ async def test_each_source_fills_only_an_empty_field_and_says_where_it_came_from
                 source=MUSIC_FROM_ACOUSTID,
                 facts={"score": 0.9},
             )
-            # FILLS ONLY WHEN EMPTY, whatever the source.
             assert not await seed_music_on(connection, "a", "Red - Juno Marsh")
             assert await seed_music_on(
                 connection,
@@ -88,7 +78,6 @@ async def test_each_source_fills_only_an_empty_field_and_says_where_it_came_from
         )
         acoustid, shared = (dict(row) for row in rows)
         acoustid_said = json.loads(acoustid["payload"])
-        # The song it was put on, by id: the act's own record of which song an Undo takes back.
         song_id = acoustid_said.pop("song_id")
         assert acoustid_said == {
             "song": "Blue - Marla Quist",
@@ -97,7 +86,6 @@ async def test_each_source_fills_only_an_empty_field_and_says_where_it_came_from
         }
         assert json.loads(shared["payload"])["song_id"] == song_id
         assert acoustid["object_kind"] is None
-        # The lookup is a task of its own; the spread rides the fingerprint task that settled it.
         assert (acoustid["actor_id"], shared["actor_id"]) == (
             "music_lookup",
             "fingerprint",
@@ -111,9 +99,7 @@ async def test_each_source_fills_only_an_empty_field_and_says_where_it_came_from
         provenance = await music_provenance(database, "b", "Blue - Marla Quist")
         assert provenance is not None
         assert (provenance.source, provenance.from_asset_id) == ("shared", "a")
-        # The act is the receipt: what an Undo goes through, handed over rather than guessed.
         assert provenance.act_id == shared["id"]
-        # A name somebody typed over Sift's reads as typed, and no name reads as none.
         typed = await music_provenance(database, "b", "Typed - Robin Vale")
         assert typed is not None and typed.source == "typed"
         assert await music_provenance(database, "b", None) is None
@@ -144,15 +130,12 @@ async def test_a_source_that_breaks_its_own_rule_is_refused(tmp_path: Path) -> N
 
 @pytest.mark.asyncio
 async def test_the_songs_a_group_carries_and_one_files_song_and_length(tmp_path: Path) -> None:
-    """The music feature's two questions about the files themselves, asked of the kernel: a feature
-    may not read the files' table."""
     database = await _library(tmp_path)
     try:
         await database.execute(
             "UPDATE assets SET music = '  Blue - Marla Quist ', duration_ms = 190000 WHERE id = 'a'"
         )
         await database.execute("UPDATE assets SET music = '   ' WHERE id = 'b'")
-        # Only a file carrying a song answers, stripped; a blank song is no song.
         assert await songs_of(database, ["a", "b", "gone"]) == {"a": "Blue - Marla Quist"}
         assert await songs_of(database, []) == {}
         own = await song_and_length(database, "a")
@@ -164,7 +147,6 @@ async def test_the_songs_a_group_carries_and_one_files_song_and_length(tmp_path:
         cleared = await song_and_length(database, "b")
         assert cleared is not None and cleared.music is None
         assert await song_and_length(database, "gone") is None
-        # A page's worth together answers as each alone; a file not there is absent.
         page = await songs_and_lengths(database, ["a", "b", "gone", "a"])
         assert sorted(page) == ["a", "b"]
         assert page["a"] == own and page["b"] == cleared
@@ -175,7 +157,6 @@ async def test_the_songs_a_group_carries_and_one_files_song_and_length(tmp_path:
 
 @pytest.mark.asyncio
 async def test_a_name_no_act_of_sifts_wrote_reads_as_typed(tmp_path: Path) -> None:
-    """Nothing records a name somebody typed, so a file with a song and no act behind it is theirs."""
     database = await _library(tmp_path)
     try:
         provenance = await music_provenance(database, "a", "Typed - Robin Vale")
@@ -186,9 +167,6 @@ async def test_a_name_no_act_of_sifts_wrote_reads_as_typed(tmp_path: Path) -> No
 
 @pytest.mark.asyncio
 async def test_an_act_this_build_cannot_read_is_no_claim_on_the_name(tmp_path: Path) -> None:
-    """A receipt outlives the version that wrote it. One whose payload is not readable, or names a
-    source this build does not know, says nothing about where the name came from, so the name
-    reads as the person's, never as a source guessed at."""
     database = await _library(tmp_path)
     try:
         for asset_id, payload in (
@@ -216,9 +194,6 @@ async def test_an_act_this_build_cannot_read_is_no_claim_on_the_name(tmp_path: P
 async def test_a_name_with_no_song_behind_it_is_read_off_the_act_that_wrote_it(
     tmp_path: Path,
 ) -> None:
-    """A name written before songs were kept as rows has only its act to say where it came from:
-    a shared name names the file it was shared from, and an act that names no source was a
-    Site's page, the one source there was."""
     database = await _library(tmp_path)
     try:
         for asset_id, payload in (
@@ -243,7 +218,6 @@ async def test_a_name_with_no_song_behind_it_is_read_off_the_act_that_wrote_it(
         assert await music_provenance(database, "b", "Blue - Marla Quist") == MusicProvenance(
             source=MUSIC_FROM_SITE, act_id="act-b"
         )
-        # Another name typed over either since is the person's.
         for asset_id in ("a", "b"):
             provenance = await music_provenance(database, asset_id, "Typed - Robin Vale")
             assert provenance == MusicProvenance(source=MUSIC_TYPED)
@@ -253,13 +227,11 @@ async def test_a_name_with_no_song_behind_it_is_read_off_the_act_that_wrote_it(
 
 @pytest.mark.asyncio
 async def test_a_name_comes_off_only_while_the_file_still_says_it(tmp_path: Path) -> None:
-    """Sift's name, taken back, must not take a name somebody typed over it since."""
     database = await _library(tmp_path)
     try:
         async with database.write() as connection:
             await seed_music_on(connection, "a", "Blue - Marla Quist")
             await seed_music_on(connection, "b", "Blue - Marla Quist")
-            # Somebody typed another song onto b, through the one door a typed song takes.
             await songs.choose(connection, "b", "Typed - Robin Vale", made=songs.UNSAID)
         async with database.write() as connection:
             assert await unseed_music_on(connection, "a", "Blue - Marla Quist")

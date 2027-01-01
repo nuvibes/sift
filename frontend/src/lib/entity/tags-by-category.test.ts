@@ -1,4 +1,3 @@
-/* The tags wall grouped by category: one list to page through, taken out of the server's lists. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const server = vi.hoisted(() => ({

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files of a library folder that was removed stay on record with no place until they are cleared:
-History names them to an admin and Insights counts them as before, those in that admin's Hidden with it
-open alone, and a guest is told of none."""
 
 from __future__ import annotations
 
@@ -13,7 +10,7 @@ from typing import NamedTuple
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access.history_events import (
     events_of_asset,
@@ -56,7 +53,6 @@ class Library(NamedTuple):
     press: str
 
     async def place(self, root: Root) -> None:
-        """Each file in a folder of its own, as a scan finds them again."""
         for name, file in self.files.items():
             folder = await self.service._library.upsert_folder(root.id, name)
             self.folders[name] = folder.id
@@ -81,11 +77,9 @@ class Library(NamedTuple):
             assert await self.content.remove_asset_if_unplaced(file)
 
     async def named(self, viewer: Viewer) -> list[str]:
-        """Which files History names to this reader, every read of it saying the same."""
         page, total = await presses_recent(self.db, viewer)
         if viewer.is_admin:
             assert len(page) == total, "the count is of the lines shown"
-        # A press on many files is told where any of them may be, so a file's own act is what is asked.
         own = [
             one
             for one in NAMES
@@ -99,7 +93,6 @@ class Library(NamedTuple):
         return own
 
     async def counted(self, viewer: Viewer, metric: str = "files_added") -> tuple[int, int]:
-        """An Insights figure of today: with Hidden open, and with it locked."""
         rows = await count_day(self.db.fetch_all, viewer.id, local_today(), [metric])
         return (rows[0].whole, rows[0].shown(locked=True)) if rows else (0, 0)
 
@@ -116,8 +109,6 @@ def make(
     tmp_path: Path,
 ) -> Make:
     async def made(hidden: str = "folder") -> Library:
-        """A library folder of three files, each named by an act and by one press on them all: one
-        shared with a guest, and one in an admin's Hidden, itself or by its folder."""
         admin, other, guest = [
             await create_user(temp_db, role) for role in (Role.ADMIN, Role.ADMIN, Role.GUEST)
         ]
@@ -195,7 +186,6 @@ async def test_an_admin_is_told_of_a_removed_folders_files_as_before(
 
 
 async def test_a_guest_is_told_of_no_file_of_a_removed_folder(make: Make) -> None:
-    """Shown to them or not, as of a file deleted."""
     library = await make()
     assert await library.named(library.guest) == [SHARED]
     assert await library.counted(library.guest) == (1, 1)
@@ -207,15 +197,12 @@ async def test_a_guest_is_told_of_no_file_of_a_removed_folder(make: Make) -> Non
 
 
 async def test_a_folder_added_again_and_removed_again_keeps_what_was_true_last(make: Make) -> None:
-    """What held a file as its first library folder went says nothing once the file is shown."""
     library = await make()
     await library.removed(library.root)
     again = await library.added_again()
     assert await library.named(library.guest) == [SHARED]
-    # The hide on the folder that went is the file's own now, until a person shows the file.
     assert await library.named(library.admin) == [SHARED, PLAIN]
     await hide(library.db, "asset", library.files[HELD], library.admin.id, hidden=False)
-    # And its folder, hidden again on the row made at the same place.
     await hide(library.db, "folder", library.folders[HELD], library.admin.id, hidden=False)
     assert await library.named(library.admin) == list(NAMES)
     await hide(library.db, "asset", library.files[PLAIN], library.admin.id)
@@ -227,7 +214,6 @@ async def test_a_folder_added_again_and_removed_again_keeps_what_was_true_last(m
 
 
 async def test_a_file_nobody_can_say_was_shown_is_held_from_an_admin_with_a_pin(make: Make) -> None:
-    """One whose library folder went before whose Hidden held it was kept."""
     library = await make()
     await library.removed(library.root)
     await library.db.execute(

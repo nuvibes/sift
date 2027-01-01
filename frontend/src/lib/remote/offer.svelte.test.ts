@@ -1,12 +1,3 @@
-/*
- * A tab offering its open player or wall to the phone, and answering the phone's commands from the
- * same table its keys are answered from.
- *
- * What is worth proving: the application offers and a browser tab does not until it is switched
- * on; a heartbeat is quiet and a change is not; a command acts only on the screen it names and is
- * said back; and closing the surface takes the screen away.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -88,7 +79,6 @@ describe('who offers', () => {
 			surface: 'player',
 			app: true,
 			file: 'f1',
-			// Full screen is never offered: a browser fills the screen only for a press at the desk.
 			supports: ['player.playPause', 'player.corner']
 		});
 	});
@@ -197,7 +187,6 @@ describe('the label', () => {
 		expect(labelFor(true, WINDOWS_CHROME, 'DESK-DOWNSTAIRS')).toBe(
 			'The Sift app on DESK-DOWNSTAIRS'
 		);
-		/* A browser tab has no shell; a name handed to it is not its own to say. */
 		expect(labelFor(false, WINDOWS_CHROME, 'DESK-UPSTAIRS')).toBe('Chrome on Windows');
 		expect(labelFor(true, WINDOWS_CHROME, null)).toBe('The Sift app on Windows');
 	});
@@ -282,9 +271,6 @@ describe('the drawer and the lists', () => {
 });
 
 describe('a viewer offering whatever it shows', () => {
-	/* Offered by the video player alone, a popout showing a photograph or a GIF would offer
-	   nothing and the phone would see no screen. The viewer offers once; every read and press goes to
-	   whatever it shows now. */
 	it('answers from the clip, then from the picture, with its own presses laid over', async () => {
 		const { offerViewer, screenOffer } = await import('./offer.svelte');
 		let surface: Surface | null = null;

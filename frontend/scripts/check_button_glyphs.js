@@ -1,16 +1,3 @@
-// Every button wears what its sort says: an act its glyph and words, a navigation or an answer its
-// words, a glyph alone only under a tooltip.
-//
-// The rule is at the head of `lib/components/common/Button.svelte`; what is refused is in
-// `lib/button-glyphs.js`, which the unit suite drives with planted markup
-// (`src/lib/build/button-glyphs-gate.test.ts`). Refused: an icon-only button with no `Tooltip` around
-// it (bar the named few in `UNLABELLED`, which can only shrink), an act named in plain words with no
-// glyph or with another act's glyph, and an answer or a word-tone button wearing a glyph. Counted as
-// a ratchet: a navigation wearing a glyph that is not a direction mark.
-//
-// The gallery under `routes/design/` is not read: it draws controls for comparison on purpose, and
-// it is a separate repository absent from a clone.
-
 import { readFile } from 'node:fs/promises';
 
 import { buttonFaultsIn, UNLABELLED } from './lib/button-glyphs.js';
@@ -18,10 +5,8 @@ import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from '.
 
 const DRAWN_ON_PURPOSE = 'routes/design/';
 
-/** A test plants what it asserts about. */
 const A_TEST = /\.test\.svelte$/;
 
-/** Far below the real count: it catches a walk or a reader that has stopped finding buttons. */
 const AT_LEAST = 200;
 
 const faults = [];

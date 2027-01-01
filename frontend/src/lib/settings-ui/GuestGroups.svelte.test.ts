@@ -1,8 +1,3 @@
-/*
- * Settings > Users > Groups of guests: the groups with how many guests each holds, a row opened on
- * who is in it and who could be added, a long list a few at a time, and a removal that says what
- * it takes away.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 
@@ -103,7 +98,6 @@ describe('groups of guests on the Users pane', () => {
 		expect(text).toContain('Groups of guests');
 		expect(text).toContain('Group name');
 		expect(text).toContain('No groups yet.');
-		// Pressed with no name typed, it says what is missing and creates nothing.
 		button('Create group')?.click();
 		await settle();
 		expect(host.textContent).toContain('Type a name for the group.');
@@ -219,7 +213,6 @@ describe('groups of guests on the Users pane', () => {
 		await openRow();
 		button('Delete group', host)?.click();
 		await settle();
-		// The question's own button, drawn after the row's.
 		[...document.body.querySelectorAll('button')]
 			.filter((one) => one.textContent?.includes('Delete group'))
 			.at(-1)
@@ -248,7 +241,6 @@ describe('groups of guests on the Users pane', () => {
 		await settle();
 		expect(mocks.createGroup).toHaveBeenCalledWith('Friends');
 		expect(host.textContent).toContain('You already have a group with that name.');
-		// Another name typed: what the last one was refused for is no longer said.
 		if (field) {
 			field.value = 'Family';
 			field.dispatchEvent(new Event('input', { bubbles: true }));

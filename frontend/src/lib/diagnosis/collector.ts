@@ -1,8 +1,3 @@
-/*
- * What this browser keeps while a recording runs, in memory only: its own requests to Sift by
- * route template and correlation id, long tasks, frame pacing while scrolling, and a playing
- * video's stalls and dropped frames. Nothing is observed before Start or after Stop.
- */
 import type { components } from '$lib/api/schema';
 import { API_PREFIX, onAnswered } from '$lib/api/client';
 
@@ -10,23 +5,18 @@ export type BrowserHalf = components['schemas']['BrowserHalf'];
 type BrowserRequest = components['schemas']['BrowserRequest'];
 type Video = components['schemas']['RecordedVideo'];
 
-/** What the server bounds each list at; past these the rest are left out here. */
 const MOST_REQUESTS = 3000;
 const MOST_LONG_TASKS = 1000;
 const MOST_VIDEOS = 8;
 
-/** A frame slower than this while scrolling is a visible stutter. */
 export const SLOW_FRAME_MS = 50;
 
-/** Frames are watched this long after the last scroll. */
 const SCROLL_SETTLES_MS = 500;
 
 const VIDEO_LOOK_MS = 1000;
 
-/** What a request is called when it is none of the server's own routes. */
 export const OTHER_ROUTE = 'other';
 
-/* A template as a pattern: `{asset_id}` one segment, `{path:path}` any number. */
 function compiled(template: string): { pattern: RegExp; template: string; weight: number } {
 	const parts = template.split(/(\{[^}]+\})/);
 	let source = '';
@@ -41,7 +31,6 @@ function compiled(template: string): { pattern: RegExp; template: string; weight
 	return { pattern: new RegExp(`^${source}$`), template, weight: literal };
 }
 
-/** Names an address by the template the server's own log gives its route, never by its ids. */
 export function routeNamer(templates: readonly string[]): (address: string) => string {
 	const all = templates.map(compiled).sort((a, b) => b.weight - a.weight);
 	return (address) => {
@@ -73,7 +62,6 @@ interface VideoSeen {
 	bitrate: number | null;
 }
 
-/** The hooks a collector reaches the page through, swapped in a test. */
 export interface Page {
 	now(): number;
 	observe(type: string, take: (entries: PerformanceEntry[]) => void): (() => void) | null;
@@ -121,7 +109,6 @@ export class Collector {
 
 	constructor(private readonly page: Page = BROWSER_PAGE) {}
 
-	/** Whether anything is being watched right now. */
 	get watching(): boolean {
 		return this.undo.length > 0;
 	}
@@ -172,7 +159,6 @@ export class Collector {
 		});
 	}
 
-	/** Every observer and listener let go, and what was kept handed over. */
 	stop(): Omit<BrowserHalf, 'probe' | 'device'> {
 		if (this.watching) this.lookAtVideos();
 		for (const off of this.undo.splice(0)) off();
@@ -187,8 +173,6 @@ export class Collector {
 	private requests(): BrowserRequest[] {
 		const taken = new Set<PerformanceResourceTiming>();
 		const ids = new Map<PerformanceResourceTiming, string | null>();
-		// Each answer finds the browser's own timing of that request: the same address, begun at or
-		// after it was asked. Both are this browser's clock; the server's is never compared.
 		for (const answer of this.answers) {
 			const match = this.resources
 				.filter(
@@ -271,7 +255,6 @@ export class Collector {
 			if (!seen || !quality) continue;
 			seen.dropped = quality.droppedVideoFrames;
 			seen.total = quality.totalVideoFrames;
-			// Chromium counts the bytes handed to the decoder: over the time played, the bitrate.
 			const decoded = (element as { webkitVideoDecodedByteCount?: number })
 				.webkitVideoDecodedByteCount;
 			if (decoded && element.currentTime > 1) seen.bitrate = (decoded * 8) / element.currentTime;
@@ -290,7 +273,6 @@ export class Collector {
 	}
 }
 
-/** What the browser says of its device. Its connection is left out: the probe times it. */
 export function deviceSaid(): components['schemas']['DeviceSaid'] {
 	const nav = navigator as Navigator & { deviceMemory?: number };
 	return {

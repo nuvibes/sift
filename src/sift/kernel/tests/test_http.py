@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The HTTPS decision that the cookie Secure flag and HSTS both key off."""
 
 from __future__ import annotations
 
@@ -25,13 +24,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.anyio]
 @pytest.mark.parametrize(
     ("scheme", "forwarded", "expected"),
     [
-        ("https", "", True),  # direct TLS, LAN
-        ("http", "", False),  # direct plain HTTP, LAN
-        ("http", "https", True),  # behind a TLS-terminating proxy
-        ("http", "http", False),  # proxy that did not terminate TLS
-        ("http", "https,http", True),  # first hop is the browser; later hops are proxies
-        ("http", " HTTPS ", True),  # tolerant of spacing and case
-        ("http", "http,https", False),  # a later hop claiming https does not count
+        ("https", "", True),
+        ("http", "", False),
+        ("http", "https", True),
+        ("http", "http", False),
+        ("http", "https,http", True),
+        ("http", " HTTPS ", True),
+        ("http", "http,https", False),
     ],
 )
 def test_is_https(scheme: str, forwarded: str, expected: bool) -> None:
@@ -43,9 +42,7 @@ def test_is_https(scheme: str, forwarded: str, expected: bool) -> None:
     [
         ({SESSION_COOKIE_NAME: "home"}, "home"),
         ({SECURE_SESSION_COOKIE_NAME: "outside"}, "outside"),
-        # Another host of the domain can plant the plain name, never the HTTPS one.
         ({SESSION_COOKIE_NAME: "planted", SECURE_SESSION_COOKIE_NAME: "outside"}, "outside"),
-        # Signed out: the browser may still send the name with nothing in it.
         ({SESSION_COOKIE_NAME: ""}, None),
         ({"theme": "dark"}, None),
     ],
@@ -57,9 +54,6 @@ def test_a_planted_cookie_never_stands_in_for_the_https_session(
 
 
 class _Body:
-    """A response body handed over one chunk at a time through `iter_chunked`, the real client's
-    shape: `read(n)` does NOT answer with n bytes."""
-
     def __init__(self, *chunks: bytes) -> None:
         self._chunks = chunks
         self.taken = 0
@@ -71,22 +65,18 @@ class _Body:
 
 
 async def test_a_body_longer_than_one_read_comes_back_whole() -> None:
-    """A body longer than one read comes back whole: a truncated picture is still a file, and a
-    browser draws as much as it was given."""
     body = _Body(b"first", b"second", b"third")
 
     assert await read_capped(body, 100) == b"firstsecondthird"
 
 
 async def test_reading_stops_at_the_cap_rather_than_at_whatever_arrives() -> None:
-    """Reading stops at the cap: the body comes from a machine Sift does not control."""
     body = _Body(b"a" * 10, b"b" * 10, b"c" * 10)
 
     assert await read_capped(body, 15) == b"a" * 10 + b"b" * 5
 
 
 async def test_reading_stops_taking_chunks_once_the_cap_is_reached() -> None:
-    # Not only trimmed after: a body that never ends would otherwise be read in full.
     body = _Body(b"a" * 10, b"b" * 10, b"c" * 10)
 
     await read_capped(body, 15)
@@ -105,7 +95,6 @@ async def test_a_body_with_nothing_in_it_is_nothing_rather_than_an_error() -> No
 
 
 async def test_exactly_the_cap_and_one_over_it_are_told_apart() -> None:
-    """Exactly the cap and one over are told apart: a caller asks for `cap + 1`."""
     at_the_cap = await read_capped(_Body(b"a" * 10), 11)
     over_it = await read_capped(_Body(b"a" * 11), 11)
 
@@ -114,14 +103,7 @@ async def test_exactly_the_cap_and_one_over_it_are_told_apart() -> None:
 
 
 def test_how_much_one_read_takes_is_readable_without_reaching_for_a_private_name() -> None:
-    """`chunk_bytes` is public, so a test can build a body more than one read long."""
     assert chunk_bytes() > 0
-
-
-# --- whether a filesystem path is worth answering with
-#
-# A path is no secret (an admin sees them in the folder picker), but meaningless to another
-# machine, where it would be a drag of a file that is not there.
 
 
 @pytest.mark.parametrize(
@@ -132,7 +114,6 @@ def test_how_much_one_read_takes_is_readable_without_reaching_for_a_private_name
         pytest.param("localhost", [], True, id="by_name"),
         pytest.param("192.168.1.41", [], False, id="another_machine"),
         pytest.param(None, [], False, id="no_client_at_all"),
-        # Behind a proxy the loopback address is the proxy's own.
         pytest.param("127.0.0.1", ["X-Forwarded-For"], False, id="loopback_behind_a_proxy"),
         pytest.param("127.0.0.1", ["cf-connecting-ip"], False, id="loopback_behind_a_tunnel"),
     ],
@@ -172,26 +153,15 @@ def test_whether_a_caller_reached_sift_over_the_local_network(
     assert reached_over_the_local_network(client_host, headers) is expected
 
 
-# --- the socket origin rule, here because two features open sockets and neither may import the
-# other
-
-
 def test_the_origin_rule() -> None:
     allowed = ("https://sift.example",)
 
-    # Same origin.
     assert origin_is_allowed("http://sift.lan:5171", "sift.lan:5171", ())
-    # An origin the operator listed, from the setting the HTTP side reads.
     assert origin_is_allowed("https://sift.example", "sift.lan", allowed)
-    # Anything else, with a session riding on it, is the attack.
     assert not origin_is_allowed("https://not-sift.example", "sift.lan", allowed)
-    # A name that merely starts the same is a different site.
     assert not origin_is_allowed("https://sift.lan.not-sift.example", "sift.lan", ())
-    # A scheme change is a different origin: the downgrade.
     assert not origin_is_allowed("http://sift.example", "sift.lan", allowed)
 
 
 def test_a_caller_with_no_origin_is_not_the_threat() -> None:
-    """A caller with no Origin is a script or a tool, with nothing of yours to be tricked into
-    sending; browsers always send one."""
     assert origin_is_allowed(None, "sift.lan", ())

@@ -6,8 +6,6 @@ import hiddenDialog from '$lib/components/HiddenDialog.svelte?raw';
 import shareDialog from '$lib/components/ShareDialog.svelte?raw';
 import networkMark from '$lib/components/entity/NetworkMark.svelte?raw';
 
-/* One glyph for a network, and it is not a house. */
-
 const HOUSES = 'other_houses';
 const NETWORK = 'hub';
 

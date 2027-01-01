@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The job this feature claims, and its routes.
-
-The handler is the Build's unit of work: a file given its fingerprint and its bar filled. The routes
-are admin-only and behind the CSRF check where they write, which are stood in for here because
-they have their own tests.
-"""
 
 from __future__ import annotations
 
@@ -38,8 +32,6 @@ pytestmark = [pytest.mark.unit]
 
 
 class _Service:
-    """What the handler and the route ask of the service, written down."""
-
     def __init__(self) -> None:
         self.fingerprinted: list[object] = []
 
@@ -70,8 +62,6 @@ async def test_the_job_is_claimed_and_fills_its_bar_when_the_file_is_done() -> N
 
 @pytest.mark.asyncio
 async def test_a_database_already_at_this_version_is_left_alone() -> None:
-    """The tables are made once. An upgrade that re-ran the CREATEs would be harmless today and a
-    fault the day one of them stops saying IF NOT EXISTS."""
     ran: list[Any] = []
 
     class _Connection:
@@ -82,12 +72,7 @@ async def test_a_database_already_at_this_version_is_left_alone() -> None:
     assert ran == []
 
 
-# --- the lookup's settings routes ------------------------------------------------------------------
-
-
 class _Lookup:
-    """The lookup's settings, answering from what it holds and writing down every change."""
-
     def __init__(self) -> None:
         self.sealed: list[tuple[str, bytes]] = []
         self.forgotten = 0
@@ -168,8 +153,6 @@ def test_the_lookup_state_carries_the_count_the_catch_up_would_queue() -> None:
 
 
 def test_a_key_is_sealed_only_when_the_saved_keys_are_open_and_it_says_something() -> None:
-    """Locked since a restart: refused with the way to unlock. Blank: refused. Otherwise sealed
-    under the key that is open, and the answer says one is set."""
     lookup = _Lookup()
     locked = _lookup_app(lookup, _Starter(starts=True), key=None).put(
         "/music/lookup/key", json={"key": "the-key"}
@@ -199,8 +182,6 @@ def test_removing_the_key_forgets_it_and_answers_the_state() -> None:
 
 
 def test_the_music_routes_have_no_second_door_to_the_lookup_tasks_run() -> None:
-    """Asking AcoustID about the library is the lookup task's Run now, on the tasks' own run
-    route. The Music pane has no press of its own, so nothing here can start it."""
     answer = _lookup_app(_Lookup(), _Starter(starts=True)).post("/music/lookup/run")
     assert answer.status_code in (404, 405)
 
@@ -215,9 +196,6 @@ def test_the_check_answers_what_the_key_check_said() -> None:
 
 
 class _Pressed:
-    """The lookup's starter as a press of Enrich or Ask again reaches it: refused while the lookup
-    cannot run, otherwise queuing as many of the files it is handed as the test says."""
-
     def __init__(self, *, queues: int, ready: bool = True) -> None:
         self.queues, self.ready = queues, ready
         self.handed: list[tuple[list[str], str, bool]] = []
@@ -237,8 +215,6 @@ class _Pressed:
 
 
 class _Actionable:
-    """What this user may act on: every file but the one in Hidden."""
-
     async def actionable_of(self, viewer: Viewer, asset_ids: list[str]) -> object:
         from types import SimpleNamespace
 
@@ -298,8 +274,6 @@ def _press_app(starter: _Pressed) -> TestClient:
 def test_an_enrich_press_sends_only_what_the_user_may_act_on_and_says_what_it_did(
     again: bool, queues: int, left_out: int, said: str
 ) -> None:
-    """A file in Hidden is never handed to the lookup, a file named twice is one file, and the
-    sentence counts what was queued and what was left out."""
     starter = _Pressed(queues=queues)
     answer = _press_app(starter).post(
         "/music/lookup/files",
@@ -364,7 +338,6 @@ def test_a_press_while_the_lookup_cannot_run_is_refused_in_words(
 
 
 def test_a_file_that_shares_its_song_with_nothing_answers_an_empty_strip() -> None:
-    """Visible, and no group: the same empty answer a file the viewer may not see gets."""
 
     class _Access:
         async def can_view(self, viewer: Viewer, asset_id: str) -> bool:

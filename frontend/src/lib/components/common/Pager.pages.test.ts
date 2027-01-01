@@ -1,7 +1,3 @@
-/*
- * The numbered pager's numbers: the first and last page, the one being read and one either side,
- * and a gap only where it hides more than one page.
- */
 import { describe, expect, it } from 'vitest';
 import { pageMarks } from './Pager.svelte';
 

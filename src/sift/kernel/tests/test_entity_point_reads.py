@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking about one person, Site or tag costs that row: a point read, seeking its own keys.
-
-A cover picture and an entity page each ask first whether the viewer may be shown the thing. The
-wall's statement answers that, and unfiltered it walks every row of the wall before the id
-condition is reached; the one-row form reads the row and its stored counts by their keys.
-"""
 
 from __future__ import annotations
 
@@ -14,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.repository.entities import PERSON_BY_ID, SITE_BY_ID, TAG_BY_ID
 from sift.kernel.access.repository.grants import _EFFECTIVE_ASSET_MARKS
@@ -27,7 +21,6 @@ from sift.kernel.seams import DisagreementSeam
 from sift.slices.related.router import related_counts
 from sift.testing.fixtures import Actors, World
 
-#: Each one-row read and the alias its statement gives the row.
 ONE_ROW: list[tuple[PointRead, str]] = [
     (PERSON_BY_ID, "p"),
     (SITE_BY_ID, "pl"),
@@ -39,7 +32,6 @@ ONE_ROW: list[tuple[PointRead, str]] = [
 
 
 async def _plan(database: Database, statement: PointRead) -> list[str]:
-    """The plan with every parameter bound NULL; the schema decides it, not the rows."""
     params = dict.fromkeys(re.findall(r":([A-Za-z_][A-Za-z0-9_]*)", statement.sql))
     rows = await database.fetch_all(
         "EXPLAIN QUERY PLAN " + statement.sql,  # nosemgrep: sift-no-string-built-sql
@@ -59,8 +51,6 @@ async def test_a_read_by_id_seeks_its_row(
 
 
 class _Recorded:
-    """The statements a read sent, so a test can say which kind each was."""
-
     def __init__(self, database: Database, monkeypatch: pytest.MonkeyPatch) -> None:
         self.sent: list[object] = []
         real_all, real_one = database.fetch_all, database.fetch_one
@@ -110,8 +100,6 @@ class _NoWaiting:
 
 
 class _Asked:
-    """The repository, counting which listings a request asked for."""
-
     def __init__(self, access: Repository) -> None:
         self._access = access
         self.listings: list[str] = []
@@ -123,7 +111,6 @@ class _Asked:
         return found
 
 
-#: The tabs a card cannot answer, each still off its own listing: Seen with, and the tags within.
 LEFT_TO_LISTINGS = {"person": ["suggest_people"], "tag": ["list_tags"], "site": []}
 
 

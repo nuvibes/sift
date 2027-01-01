@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A walk and a count asked for some library folders stay inside them; a whole one is unchanged.
-
-A Build over some folders counts its files with `count_lacking` and hands them out a page at a
-time with `asset_ids_page`, both given the same `roots`. Every page has to stay inside the folders
-asked for, and the count has to be the number of files those pages hand out, or the run's bar and
-the files it touches describe two different sets.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +24,6 @@ async def _root(database: Database, name: str) -> str:
 
 
 async def _file(database: Database, at: int, *copies: tuple[str, str], kind: str = "video") -> str:
-    """A read file with a copy in each named folder, each `(root id, status)`."""
     asset_id = new_id()
     await database.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at, probed_at)"
@@ -49,7 +41,6 @@ async def _file(database: Database, at: int, *copies: tuple[str, str], kind: str
 
 
 async def _walk(content: ContentStore, roots: list[str] | None) -> list[list[str]]:
-    """Every page of a walk two files at a time, as the Build pages through it."""
     pages: list[list[str]] = []
     after = None
     while True:
@@ -66,12 +57,9 @@ async def test_every_page_of_a_walk_over_some_folders_stays_inside_them(
 ) -> None:
     holidays = await _root(temp_db, "holidays")
     garden = await _root(temp_db, "garden")
-    # Interleaved by when they arrived, so a page that ignored the folders would mix them.
     inside = [await _file(temp_db, _EPOCH + n, (holidays, "present")) for n in range(0, 10, 2)]
     outside = [await _file(temp_db, _EPOCH + n, (garden, "present")) for n in range(1, 10, 2)]
-    # In both folders: inside, because one of the folders asked for holds it.
     both = await _file(temp_db, _EPOCH + 20, (garden, "present"), (holidays, "present"))
-    # Its copy in the folder asked for is gone: nothing there to read, so not inside.
     gone_here = await _file(temp_db, _EPOCH + 21, (holidays, "missing"), (garden, "present"))
 
     pages = await _walk(content_store, [holidays])
@@ -103,6 +91,5 @@ async def test_a_whole_walk_and_count_are_the_library_and_no_folder_is_nothing(
     everything = Lack("1")
     assert (await content_store.count_lacking([everything])).files == 5
     assert (await content_store.count_lacking([everything], roots=[holidays, garden])).files == 5
-    # Asked for folders and given none, nothing: never the whole library by accident.
     assert await _walk(content_store, []) == []
     assert (await content_store.count_lacking([everything], roots=[])).files == 0

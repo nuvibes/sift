@@ -1,17 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site's thread says how each of its usernames arrived, and every thread draws from what the
-install actually has.
-
-The record, the stash-box tables and the face tables belong to features, and a process that never
-registered one has none of its tables. A thread that named a missing table would be a page that
-does not draw, so each is asked with the tables there and with them gone.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: registering the record's and the stash-boxes' tables.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history import Actor
@@ -43,7 +35,6 @@ async def arrived(
     actor_id: str | None,
     payload: str = "{}",
 ) -> None:
-    """A username on the Site, and the `added` event its arrival wrote."""
     await database.execute(
         "INSERT INTO usernames (id, site_id, name, name_sort, created_at) VALUES (?, ?, ?, ?, ?)",
         (username_id, SITE, name, sort_key(name), AT),
@@ -113,7 +104,6 @@ async def test_a_sites_usernames_say_who_added_them_and_a_box_made_site_names_it
     assert [one.actor_name for one in made] == ["StashDB"]
     said = {one.what for one in events if one.kind == "filed"}
     assert "You added the username wrenna to Quillhouse" in said
-    # The User who added it by hand, by Username, as the reader is an admin.
     assert any(one.startswith("guest") and " added the username rowanp to " in one for one in said)
     assert "The username nadiav was added to Quillhouse before Sift recorded how" in said
     assert any(line.startswith("Sift added the username quillmoss to Quillhouse") for line in said)
@@ -132,15 +122,12 @@ async def test_every_thread_draws_without_the_tables_a_feature_never_made(
         await history_of_photo_set(temp_db, actors.admin, world.photo_set),
     ]
 
-    # Each still draws the line that made it, from its own row.
     assert all(thread for thread in threads[:1] + threads[2:])
 
 
 async def test_a_site_made_before_its_moment_was_kept_still_says_who_made_it(
     temp_db: Database, access: object, actors: Actors
 ) -> None:
-    """A Site whose row says who made it and not when draws its arrival "before this was recorded"
-    rather than an empty History. A Site that says neither keeps the empty one."""
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, created_by_kind, created_by_via)"
         " VALUES (?, 'Quillhouse', ?, 'sift', 'stash')",
@@ -156,9 +143,6 @@ async def test_a_site_made_before_its_moment_was_kept_still_says_who_made_it(
 async def test_a_run_s_usernames_removed_since_are_counted_not_named_bare(
     temp_db: Database, actors: Actors
 ) -> None:
-    """A box's run joined three usernames to a person and two were removed since. A removed one has
-    no Site left to say it on, and two bare "wrenna" beside each other read as one row twice, so
-    the line names the one still there on its Site and counts the rest as removed."""
     from sift.kernel.access.history_boxes import filled_named
     from sift.kernel.access.sentences import filled_field, text_of
 
@@ -216,8 +200,6 @@ async def test_a_run_s_usernames_removed_since_are_counted_not_named_bare(
 async def test_the_newest_line_of_each_thing_is_read_together_from_both_sides(
     temp_db: Database, actors: Actors
 ) -> None:
-    """Each run's newest line, whether it names the run as its subject or as its object; a run
-    with no line is absent, and asking about nothing reads nothing."""
     first, second, quiet = "01HX0000000000000000000R01", "01HX0000000000000000000R02", "R3"
     async with temp_db.write() as connection:
         for at, (said, subject) in enumerate([("1", first), ("2", second), ("3", first)], start=1):

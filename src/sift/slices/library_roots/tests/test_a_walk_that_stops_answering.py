@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A storage that stops answering under a scan marks nothing: a walk given up at the folder that
-did not answer sweeps nothing missing, and a file whose bytes were being read when it stopped is
-neither refused nor remembered as unreadable."""
 
 from __future__ import annotations
 
@@ -39,8 +36,6 @@ def _pictures(directory: Path, count: int) -> None:
 
 @pytest.fixture
 def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
-    """The share is its own storage; whatever a test makes block, blocks until this is set. A test
-    shortens the waits as it plants its hang."""
     share = tmp_path / "share"
 
     def storage(path: Path) -> Storage:

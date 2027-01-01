@@ -1,5 +1,3 @@
-/* Matrices from this encoder that OpenCV's QR reader decodes back to the same text. */
-
 export const DECODED: { text: string; rows: string[] }[] = [
 	{
 		text: 'Sift',

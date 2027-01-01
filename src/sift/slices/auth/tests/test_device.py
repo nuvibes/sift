@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The device a browser signs in from: a cookie of its own, kept on the session and on every act.
-
-Over real HTTP, because what is under test is the boundary: what the browser is handed, what it
-sends back, and what the server writes from it.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +33,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     get_settings.cache_clear()
     with TestClient(create_app()) as c:
         app = c.app
-        # The floor hasher, so signing in is not paced by the machine's tuned one.
         app.state.auth = AuthService(  # type: ignore[attr-defined]
             app.state.database,  # type: ignore[attr-defined]
             hasher=Hasher(resolve_argon2_params(None)),
@@ -51,7 +45,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 
 def _read(client: TestClient, sql: str) -> list[dict[str, Any]]:
-    """Read on a connection of the test's own: the app's handle lives on the client's loop."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> list[dict[str, Any]]:
@@ -84,7 +77,6 @@ def test_signing_in_gives_the_browser_a_device_and_the_session_keeps_it(
     (session,) = _read(client, "SELECT device_id, client_kind FROM sessions")
     assert session == {"device_id": device, "client_kind": "app"}
 
-    # Signing in again on the same browser is the same device, and ends the session it had.
     again = client.post(
         "/api/auth/login",
         json={"username": "wren", "password": PASSWORD},
@@ -107,7 +99,6 @@ def test_a_browser_signed_in_before_devices_were_kept_is_given_one_when_it_asks_
     assert device is not None and device_from(device) == device
     (session,) = _read(client, "SELECT device_id, client_kind FROM sessions")
     assert session == {"device_id": device, "client_kind": "tablet"}
-    # And asked again with one, it is left as it is.
     assert DEVICE_COOKIE_NAME not in client.get("/api/auth/me").cookies
 
 
@@ -153,7 +144,6 @@ CHROME_ON_WINDOWS = (
 def _sign_in_fresh(
     client: TestClient, username: str, device: str | None, said: str = CHROME_ON_WINDOWS
 ) -> TestClient:
-    """A sign-in from a browser with no session yet, carrying `device` as its device cookie."""
     client.cookies.clear()
     if device is not None:
         client.cookies.set(DEVICE_COOKIE_NAME, device)
@@ -197,12 +187,9 @@ def test_a_new_sign_in_replaces_the_same_users_sign_in_on_the_same_device_only(
     assert made.status_code == 201, made.text
     one, two = "a" * 22, "b" * 22
 
-    # The guest on two devices, as two people sharing it are: neither ends the other.
     _sign_in_fresh(client, "fennick", one)
     _sign_in_fresh(client, "fennick", two)
-    # The admin on the guest's first device id: another user, so the guest keeps theirs.
     _sign_in_fresh(client, "wren", one)
-    # And a sign-in kept from before devices were, with none, is never matched.
     _sign_in_fresh(client, "fennick", None)
     _write(client, "UPDATE sessions SET device_id = NULL WHERE device_id NOT IN (?, ?)", (one, two))
     before = _sessions(client)
@@ -212,7 +199,6 @@ def test_a_new_sign_in_replaces_the_same_users_sign_in_on_the_same_device_only(
         two,
     ]
 
-    # The guest again on the first device: that device's older sign-in goes, the rest stay.
     _sign_in_fresh(client, "fennick", one)
     after = _sessions(client)
     guest = [row["device"] for row in after if row["who"] == "fennick"]

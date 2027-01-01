@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The working mark after a Yes about somebody: on while the re-match the press asked for is queued
- * or running, off once the queue holds none, and off when the queue cannot be read. The queue's
- * answers are faked; the clock is the test's.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 

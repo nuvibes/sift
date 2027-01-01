@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The secret store and the job-side master key.
-
-The properties that matter here are the ones a backup depends on: the row on disk is ciphertext,
-and without the key derived from the password there is no way back to the cookie.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +36,6 @@ async def test_a_stolen_backup_without_the_key_is_worthless(
     secret_store: SecretStore, master_key: bytes
 ) -> None:
     secret_id = await secret_store.seal(_COOKIE, master_key)
-    # The whole database is here; the key (derived from a password held nowhere) is not.
     assert await secret_store.open(secret_id, generate_master_key()) is None
 
 
@@ -73,7 +67,6 @@ async def test_the_admin_key_is_none_until_the_admin_logs_in(
     keys = MasterKeyStore()
     secrets = AdminMasterKey(temp_db, keys)
 
-    # Nobody has entered the password since the process started.
     assert await secrets.master_key() is None
 
     key = generate_master_key()
@@ -111,7 +104,6 @@ async def test_a_request_still_holding_a_changed_key_seals_and_opens_under_the_n
     replaced(master_key, second)
     replaced(second, newest)
 
-    # Taken before either change, so it is followed through both.
     during = await secret_store.seal(b"saved while the password changed", master_key)
 
     assert await secret_store.open(before, master_key) == _COOKIE

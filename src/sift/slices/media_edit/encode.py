@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ffmpeg commands that produce a compressed or converted copy of a file.
-The sound is copied, never encoded, except where the target container cannot carry it."""
 
 from __future__ import annotations
 
@@ -27,8 +25,6 @@ __all__ = [
 
 
 def video_filters(*, height: int | None, fps: float | None, hdr: bool = False) -> str | None:
-    """The filter chain for one rung, or None. HDR is tone-mapped first; `min(N,ih)` never scales
-    up."""
     parts: list[str] = []
     if hdr:
         parts.append(HDR_TO_SDR)
@@ -48,8 +44,6 @@ def compress_args(
     convert_audio: bool = False,
     hdr: bool = False,
 ) -> list[str]:
-    """Re-encode the picture at one rung's constant quality and size, and copy the sound across.
-    The thread cap appears twice: before the input for decoding, after it for the encoder."""
     filters = video_filters(height=rung.height, fps=rung.fps, hdr=hdr)
     return [
         settings.ffmpeg_path,
@@ -67,7 +61,7 @@ def compress_args(
         "medium",
         "-crf",
         str(rung.crf),
-        # H.264 outside 4:2:0 will not play in Safari or on several televisions.
+        # quirk: Safari and several televisions will not play H.264 outside 4:2:0
         "-pix_fmt",
         "yuv420p",
         *_audio_args(convert_audio),
@@ -88,8 +82,6 @@ def rewrap_args(
     settings: Settings,
     convert_audio: bool = False,
 ) -> list[str]:
-    """Put the same streams in a container that plays anywhere, rebuilding only sound it cannot
-    carry."""
     return [
         settings.ffmpeg_path,
         *background_flags(settings),
@@ -118,8 +110,6 @@ def sample_args(
     at_ms: int,
     settings: Settings,
 ) -> list[str]:
-    """A few seconds encoded exactly as the whole file would be, without sound. A zero seek is left
-    out."""
     filters = video_filters(height=rung.height, fps=rung.fps)
     return [
         settings.ffmpeg_path,
@@ -152,7 +142,6 @@ def sample_args(
 
 
 def _audio_args(convert: bool) -> list[str]:
-    """Copy the sound, or, in the one case a container leaves no choice, rebuild it."""
     if not convert:
         return ["-c:a", "copy"]
     return ["-c:a", tuning.FALLBACK_ACODEC, "-b:a", tuning.FALLBACK_AUDIO_BITRATE]

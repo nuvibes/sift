@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person Sift makes from facial fingerprints says so, in History and on the Created by line."""
 
 from __future__ import annotations
 
@@ -12,5 +11,4 @@ def test_the_word_is_its_own_and_is_said_in_words() -> None:
     assert VIA_FACIAL_FINGERPRINTS in MADE_VIAS
     assert VIA_FACIAL_FINGERPRINTS != VIA_FACES
     assert from_pass(VIA_FACIAL_FINGERPRINTS) == " from facial fingerprints"
-    # A History line by it draws its mark, as a line by any pass that files does.
     assert VIA_FACIAL_FINGERPRINTS in VIAS

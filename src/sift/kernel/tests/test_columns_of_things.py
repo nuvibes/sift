@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel under one Site or one person reads off the counts kept under it: every column
-and its Has row the same as the files give, for every way a viewer and a vault can stand (a hidden
-person, a restricted Site, a Site hidden above another, a vaulted file); the same after every kind
-of write; filled after start-up; reading as many rows at two library sizes, by a seek."""
 
 from __future__ import annotations
 
@@ -50,8 +46,6 @@ _PANEL = ("people", "in", "media", "tags", "sites", "collections", "filetype")
 
 
 class _Things:
-    """`files_of`'s shelf, given tags, collections of one name and the people of `library`."""
-
     def __init__(self, shelf: _Shelf, people: list[str], tags: list[str]) -> None:
         self.shelf, self.people, self.tags = shelf, people, tags
 
@@ -75,8 +69,6 @@ async def _collection(db: Database, name: str) -> str:
 
 
 async def _things(db: Database, access: Repository, world: World, actors: Actors) -> _Things:
-    """Tags on files under several Sites, one hidden by the guest; two collections of one name
-    sharing a file; and a person hidden by both users on files in the admin's vault."""
     shelf = await files_of(db, access, world, actors)
     files = shelf.files
     tags = [await _tag(db, name) for name in ("dune", "reef", "kelp")]
@@ -102,15 +94,12 @@ async def _things(db: Database, access: Repository, world: World, actors: Actors
 
 
 def _asked(things: _Things) -> list[Where]:
-    """One term per Site (a network, a hidden one, one under a hidden network) and per person
-    (a hidden one among them), and one naming nothing."""
     sites = [Where("sites", (site,)) for site in things.shelf.sites.values()]
     people = [Where("people", (person,)) for person in things.people]
     return [*sites, *people, Where("sites", (new_id(),))]
 
 
 async def columns_agree(access: Repository, actors: Actors, things: _Things) -> None:
-    """Every column under each thing, read off its counts, equals the one the files give."""
     for viewer in _ways(actors):
         for hidden_only in (False, True):
             for term in _asked(things):
@@ -144,7 +133,6 @@ async def _sent(temp_db: Database, viewer: Viewer, term: Where) -> list[str]:
 
 
 def _walked(sent: list[str]) -> bool:
-    """Whether a read went through the files: the panel's walk, or a Has row counted from them."""
     return any("facet_key" in one or "fxa.asset_id = a.id" in one for one in sent)
 
 
@@ -157,7 +145,6 @@ async def test_the_columns_under_a_thing_are_the_counted_columns_for_every_viewe
         _PANEL,
         asset_filter=AssetFilter(where=Where("sites", (things.shelf.sites["network"],))),
     )
-    # Under the network, the Sites within it; a file filed twice under one Site counts once.
     assert {one.value for one in shut["sites"]} == {"any", "Near", "Far"}
     assert [(one.value, one.count) for one in shut["collections"]][2:] == [("Twin", 2)]
     await columns_agree(access, actors, things)
@@ -167,7 +154,6 @@ async def test_the_columns_under_a_thing_read_the_kept_counts_and_no_file(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
     things = await _things(temp_db, access, world, actors)
-    # Each viewer asked of a Site they hide nothing above, so no column is empty.
     for viewer, site in (
         (actors.admin, "near"),
         (actors.guest, "lone"),
@@ -188,13 +174,10 @@ async def test_the_columns_under_a_thing_read_the_kept_counts_and_no_file(
             presence = [one for one in BY_THING_PRESENCE[thing].values() if one is not None]
             assert all(one in sent for one in presence)
             assert not _walked(sent)
-    # Behind placeholders a Has row leaves out a file whose only names are hidden: walked where
-    # the viewer hides one (a person), read off the counts where they hide none (a tag).
     locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     sent = await _sent(temp_db, locked, Where("people", (things.people[1],)))
     assert BY_THING_COLUMNS["person"]["tags"] in sent and _walked(sent)
     assert BY_THING_PRESENCE["person"]["tags"] in sent
-    # Two terms: walked.
     both = AllOf(
         (Where("people", (things.people[1],)), Where("sites", (things.shelf.sites["near"],)))
     )
@@ -215,11 +198,9 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
     files, names, sites = things.shelf.files, things.shelf.names, things.shelf.sites
     newcomer = await _person(temp_db, "Teo Larkin")
     writes: list[tuple[str, tuple[Any, ...]]] = [
-        # A person linked and unlinked, on a file under a Site and one under none.
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (files[0], newcomer)),
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (files[12], newcomer)),
         ("DELETE FROM asset_people WHERE asset_id = ? AND person_id = ?", (files[0], newcomer)),
-        # A file filed under a Username, and taken off one.
         (
             "INSERT INTO asset_usernames (asset_id, username_id) VALUES (?, ?)",
             (files[12], names["near_a"]),
@@ -228,10 +209,8 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
             "DELETE FROM asset_usernames WHERE asset_id = ? AND username_id = ?",
             (files[3], names["near_a"]),
         ),
-        # A tag put on and taken off.
         ("INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (files[12], things.tags[2])),
         ("DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = ?", (files[0], things.tags[0])),
-        # A collection given a file, and a kind and a type changed.
         (
             "INSERT INTO collection_items (collection_id, asset_id, added_at)"
             " SELECT id, ?, 0 FROM collections WHERE name = 'Twin' LIMIT 1",
@@ -239,7 +218,6 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
         ),
         ("UPDATE assets SET media_type = 'video' WHERE id = ?", (files[1],)),
         ("UPDATE assets SET container = 'MKV' WHERE id = ?", (files[2],)),
-        # A copy added under another folder, a folder renamed, a copy taken away.
         (
             "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
             " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'top/mid/y.jpg', 'y.jpg', 0, 0)",
@@ -247,7 +225,6 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
         ),
         ("UPDATE folders SET name = 'leaf' WHERE id = ?", (world.mid,)),
         ("DELETE FROM asset_locations WHERE asset_id = ? AND folder_id = ?", (files[0], world.mid)),
-        # A Username moved to another Site, a Site moved out of its network, a file deleted.
         ("UPDATE usernames SET site_id = ? WHERE id = ?", (sites["lone"], names["near_b"])),
         ("UPDATE sites SET parent_id = NULL WHERE id = ?", (sites["far"],)),
         ("DELETE FROM assets WHERE id = ?", (files[4],)),
@@ -265,7 +242,6 @@ async def test_the_counts_under_each_thing_are_the_facts_after_every_kind_of_wri
 
 
 async def _refill(temp_db: Database) -> None:
-    """The counts under each thing as an upgraded library has them: none, the fill not begun."""
     async with temp_db.write() as connection:
         for kind in bm.BY_THING.sources:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
@@ -304,23 +280,18 @@ async def test_a_library_at_version_twenty_four_keeps_its_counts_and_fills_after
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The version 25 step: the triggers rewritten, nothing rebuilt, the marker at nothing held,
-    and run again it changes nothing; the panel walks until the fill makes the counts whole."""
     things = await _things(temp_db, access, world, actors)
-    # This test pages the fill itself: the step leaves the fourth set stale.
     monkeypatch.setattr(bm, "RUN_FILLS", False)
     async with temp_db.write() as connection:
         for kind in bt.KINDS:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
         await visibility._drop_triggers(connection)
         await connection.execute("DROP TABLE visibility_by_thing")
-        # Nor had it the folder column's set, which keeps the folder column under each thing.
         await connection.execute("DROP TABLE visibility_by_column")
-        # Nor the sets that keep what files with anyone, or any Site, carry.
         for later in bm.BY_LINK_FILLS:
             for kind in later.sources:
                 await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
-            # nosemgrep: sift-no-string-built-sql (a module constant's name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(f"DROP TABLE {later.marker}")
     stored = await temp_db.fetch_all("SELECT * FROM viewer_assets ORDER BY user_id, asset_id")
 
@@ -366,8 +337,6 @@ def _statements() -> list[str]:
 async def test_the_columns_under_a_thing_read_no_more_rows_in_a_larger_library(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Files under other Sites and people added twice over: each column under one Site and one
-    person reads the same rows each time."""
     things = await _things(temp_db, access, world, actors)
     other = await _person(temp_db, "Orla Finch")
     sizes = []
@@ -437,8 +406,6 @@ async def test_the_columns_under_a_thing_seek_their_range_under_a_real_librarys_
         connection.close()
 
 
-#: A library of 20,000 files whose Collections hold sixteen: the statistics that once had a write
-#: walk every row of `collection_items` and of `assets` for each file it touched.
 _FEW_IN_COLLECTIONS = (
     ("collection_items", "sqlite_autoindex_collection_items_1", "16 2 1"),
     ("collection_items", "ix_collection_items_asset", "16 1"),
@@ -451,8 +418,6 @@ _FEW_IN_COLLECTIONS = (
 async def test_a_write_reads_the_counts_under_a_thing_from_the_files_it_names(
     access: Repository, temp_db: Database
 ) -> None:
-    """Each kind kept under a thing, read for named files, seeks the thing's rows by file and
-    walks no table whole, however few rows the column's table holds."""
     await temp_db.execute("ANALYZE")
     for table, index, stat in _FEW_IN_COLLECTIONS:
         await temp_db.execute("DELETE FROM sqlite_stat1 WHERE tbl = ? AND idx = ?", (table, index))
@@ -471,7 +436,6 @@ async def test_a_write_reads_the_counts_under_a_thing_from_the_files_it_names(
                 # nosemgrep: sift-no-string-built-sql
                 for row in connection.execute("EXPLAIN QUERY PLAN " + asked, ('["x"]',))
             )
-            # The thing's tables are `bt*`, the column's `bc*`: none of them walked whole.
             assert re.search(r"\bSCAN b[ct]", plan) is None, (kind, plan)
     finally:
         connection.close()

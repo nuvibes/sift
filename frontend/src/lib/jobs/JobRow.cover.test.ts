@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A row of the queue opened to its steps, and where a row's name leads. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -98,7 +97,6 @@ function draw(
 }
 
 const steps = () => [...host.querySelectorAll('.task-row.part')];
-/** What the opened row says, sentence by sentence. */
 const detail = () => [...host.querySelectorAll('.detail > p')].map(words);
 function open(): void {
 	host.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();

@@ -1,11 +1,3 @@
-/*
- * A covered run of text is painted over, and the frost on it is a look, never a blur of the text.
- *
- * The box wears the veils' softness (an edge faded along a gaussian and a blurred band of light)
- * so it reads as a line of text out of focus rather than a hard tile. What must never follow from
- * that is the text itself becoming partly legible: it stays transparent on an opaque ground, and
- * the only thing blurred is the made-up light on a layer of its own.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -16,7 +8,6 @@ import source from './Covered.svelte?raw';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** The global stylesheet, where the frost is declared. */
 const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
 let host: HTMLElement;
@@ -40,7 +31,6 @@ function render(shown: boolean): HTMLElement {
 	return box;
 }
 
-/** The compiled rules of this component, as `selector { body }` pairs, scoping class dropped. */
 function rules(): { selector: string; body: string }[] {
 	const css = (
 		compile(source, { filename: 'Covered.svelte', css: 'external' }).css?.code ?? ''
@@ -102,9 +92,7 @@ describe('the frost', () => {
 		]) {
 			expect(tokens.match(new RegExp(`\\n\\s*${name}:`, 'g')), name).toHaveLength(1);
 		}
-		// Built on the veil's blur, so a softer or harder veil moves the cover with it.
 		expect(tokens).toMatch(/--frost-fade:\s*calc\(var\(--blur-veil\) \* 2\)/);
-		// A few percent of the ink: a light, never a colour that could carry anything.
 		expect(tokens).toMatch(
 			/--frost-light:\s*color-mix\(in srgb, var\(--sift-ink\) \d%, transparent\)/
 		);

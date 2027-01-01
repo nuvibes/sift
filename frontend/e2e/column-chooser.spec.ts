@@ -1,8 +1,3 @@
-/*
- * The Filter panel's column chooser opens without the page growing a scroll bar for a frame: the
- * list hangs below its trigger near the window's foot, and a first frame drawn past the foot shakes
- * the whole screen.
- */
 import { signInAsAdmin } from './admin';
 import { expect, test } from './test';
 
@@ -19,7 +14,6 @@ test('opening a column chooser never draws the page past the window for a frame'
 	const chooser = page.locator('button[aria-label="What this column shows"]').first();
 	await expect(chooser).toBeVisible();
 
-	// Record the document's height on every frame from the press until the list has settled.
 	await page.evaluate(() => {
 		const seen: number[] = [];
 		(window as unknown as { __frames: number[] }).__frames = seen;

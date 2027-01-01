@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Bringing files back from Skipped: one, a page, or every file removed from Sift, each written
-into the record in words that say which it was."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ _HIDE_ROOT = (
 
 @pytest.fixture
 def idle_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """The application with no workers, so no scan forgets what a test wrote."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
@@ -188,7 +185,6 @@ HELD, BESIDE = "Sandbar Runways", "Harbor Lane"
 
 
 def _two_folders(client: TestClient, root: str) -> str:
-    """Two folders of a library folder; the one a test puts in Hidden is answered."""
     held = new_id()
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
@@ -205,7 +201,6 @@ def _two_folders(client: TestClient, root: str) -> str:
 
 
 def _stored(client: TestClient, detail: str, payload: dict[str, object]) -> None:
-    """A receipt as it was written before the folder was one of the things it names."""
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
         [
@@ -244,7 +239,6 @@ def test_app_history_says_no_skipped_file_of_a_folder_in_hidden(
                 {"root_id": root, "rel_path": paths[0]},
             )
 
-        # The second is asked with the first in Hidden, so the two are no one line to begin with.
         if folder == HELD:
             assert HELD in client.get("/api/ledger").text
             hide_for_caller(client, "folder", held)

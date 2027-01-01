@@ -1,4 +1,3 @@
-/* The Performance pane as somebody with ten drives sees it: what stays in view, counted. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';
@@ -87,7 +86,6 @@ const LADDER = [1, 2, 4, 8, 16].map((at, step) => ({
 	megabytes_per_second: [34.6, 31.2, 32.3, 31.2, 31.2][step]
 }));
 
-/* Seventeen folders on one share, a fast local drive, seven more, and one not measured yet. */
 function storage(at: number) {
 	const base = {
 		storage: `${String.fromCharCode(68 + at)}:\\`,
@@ -211,7 +209,6 @@ const TEN_DRIVES = {
 
 let host: HTMLElement;
 
-/* The settings search scrolls to what it found; this document has no layout to scroll. */
 Element.prototype.scrollIntoView = () => {};
 
 afterEach(() => host?.remove());
@@ -228,7 +225,6 @@ async function render(): Promise<void> {
 	flushSync();
 }
 
-/** In view: not inside a fold that is shut (a fold's own summary is in view). */
 function seen(element: Element): boolean {
 	for (let at = element.parentElement; at; at = at.parentElement) {
 		if (at instanceof HTMLDetailsElement && !at.open && element.closest('summary') === null) {
@@ -238,7 +234,6 @@ function seen(element: Element): boolean {
 	return true;
 }
 
-/* A block of text a person reads as one line or more: a ladder list counts once. */
 const BLOCKS = 'p, li, dt, summary, h2, h3, .name, .help, .figures > span, ul';
 
 function blocks(within: Element): Element[] {
@@ -262,8 +257,6 @@ it('keeps one row per drive in view and every figure folded under it', async () 
 	const words = blocks(host)
 		.filter((one) => one.matches('ul') || !one.querySelector(BLOCKS))
 		.reduce((sum, one) => sum + (one.textContent ?? '').trim().split(/\s+/).length, 0);
-	/* Drawn as one list of figures per drive, this fixture read 8 blocks a drive, 20 lines of more
-	   than two figures and 1,205 words in view. */
 	expect(
 		perDrive.every((one) => one <= 5),
 		String(perDrive)
@@ -306,8 +299,6 @@ it('puts whether Sift is keeping up first and the settings under their heading t
 	expect(group?.querySelector('h2')?.textContent?.trim()).toBe(COPY.much.atOnce);
 });
 
-/* The pane as it was seen: five readings disturbed, three suggestions that change nothing beside
-   two that do. */
 const DISTURBED = [
 	'The GPU at 1, 2, 4 at the same time was measured while other programs were busy.',
 	'Smart Search at 1 at the same time was measured while other programs were busy.',
@@ -356,8 +347,6 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 	const busy = leaves.filter((one) =>
 		/results may be inaccurate because other apps were busy/.test(one.textContent ?? '')
 	);
-	/* Drawn before: 94 blocks and 495 words in view, five busy lines, five suggestion rows (three
-	   changing nothing) and every device row Sift has. */
 	expect(words).toBeLessThanOrEqual(380);
 	expect(busy.map((one) => one.textContent?.trim())).toEqual([COPY.measure.disturbed(DISTURBED)]);
 	expect(rows.map((one) => one.getAttribute('data-key'))).toEqual([

@@ -1,6 +1,3 @@
-/* Every animation names a motion somebody declared: `scripts/check_named_motions.js`, read on
- * stylesheets written here so each rule is seen to fire and to stay quiet. */
-
 import { describe, expect, it } from 'vitest';
 
 import { named, stylesOf, unnamedMotions } from '../../../scripts/check_named_motions.js';

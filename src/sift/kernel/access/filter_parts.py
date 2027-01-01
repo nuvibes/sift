@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""SQL a filter leaf and a facet count both read, written once so a row selects what it counted."""
 
 from __future__ import annotations
 
@@ -9,12 +8,9 @@ from sift.kernel.access.sites import SITE_KEPT_LOCAL_ABOVE, SITE_REACH
 
 
 class ConstraintError(ValueError):
-    """A constraint that could never describe an asset."""
+    pass
 
 
-#: The joins by which an alias reaches a file: a person's through who is on the file, a Site's
-#: through the file's usernames. The search index writes a file's names by them, and a word a
-#: held alias holds is looked for again by them: one text, so the two cannot come apart.
 ALIAS_OF_A_PERSON_ON = "asset_people ap JOIN people_aliases al ON al.person_id = ap.person_id"
 ALIAS_OF_A_SITE_ON = (
     "asset_usernames aa JOIN usernames ac ON ac.id = aa.username_id"
@@ -22,10 +18,6 @@ ALIAS_OF_A_SITE_ON = (
 )
 
 
-#: Every file under a Site, person, tag or folder kept local, uncorrelated so SQLite builds it
-#: once. The folder arm starts from the marked folders (a partial index), reaches every folder
-#: inside each through `folder_ancestry`, and takes the copies there: any copy of a file inside a
-#: marked folder keeps the file, since the bytes are the same wherever they sit.
 KEPT_LOCAL_FILES = (
     "SELECT ap.asset_id FROM asset_people ap"  # noqa: S608
     " JOIN people p ON p.id = ap.person_id AND p.keep_local = 1"
@@ -41,15 +33,10 @@ KEPT_LOCAL_FILES = (
     " WHERE kf.keep_local = 1"
 )
 
-#: Kept local by its own switch or by anything it is filed under.
 KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + KEPT_LOCAL_FILES + "))"
 
-#: The task whose files (`asset_ids`, or those of a kept `selection`) leave every wall while it
-#: waits or runs: a delete.
 FILES_LEAVING_TASK = "delete_files"
 
-# Its rows that still take their files with nobody pressing: a person's pause or an end lists
-# them again, so nothing stored can outlive the task.
 _LEAVING_FROM = " FROM jobs j INDEXED BY ix_jobs_by_type"
 _LEAVING_ROWS = (
     " WHERE j.type = '" + FILES_LEAVING_TASK + "'"
@@ -58,8 +45,6 @@ _LEAVING_ROWS = (
 )
 FILES_LEAVING = "EXISTS (SELECT 1" + _LEAVING_FROM + _LEAVING_ROWS + ")"
 
-# The files unticked in each waiting delete of a whole selection, beside their task: one unticked
-# in one selection may be in another's. Read once, never for each file.
 _SPARED = (
     "SELECT j.id || spared.value"
     + _LEAVING_FROM
@@ -67,7 +52,6 @@ _SPARED = (
     + _LEAVING_ROWS
     + " AND spared.type = 'text'"
 )
-# Read once per statement; text only, as one NULL in a NOT IN list leaves every file out.
 _HELD_IDS = (
     "SELECT held.value"
     + _LEAVING_FROM
@@ -85,9 +69,7 @@ _HELD_IDS = (
 NOT_LEAVING = "a.id NOT IN (" + _HELD_IDS + ")"
 LEAVING = "a.id IN (" + _HELD_IDS + ")"
 
-#: What a viewer who is no admin is shown, as a statement starts from it. The one-row list in
-#: front has no statistics, and SQLite builds a filter over a whole table it is about to look rows
-#: up in only while every table before it has them: so a lookup stays one seek per file of theirs.
+# quirk: SQLite builds a filter over a whole table only while every table before it has statistics
 THEIR_FILES = "json_each('[0]') lead CROSS JOIN viewer_assets fv"
 
 _JOINED = re.compile(r"\n( *)JOIN ")
@@ -95,22 +77,16 @@ _JOINED_BY_ID = re.compile(r"CROSS JOIN (\w+) (\w+) ON \2\.id = ")
 
 
 def by_its_id(joins: str) -> str:
-    """Each thing joined by its id reached through its primary key: a table of few rows would
-    otherwise be read whole for every row before it."""
+    # quirk: SQLite may read a table of few rows whole for every outer row instead of seeking by its key
     return _JOINED_BY_ID.sub(
         r"CROSS JOIN \1 \2 INDEXED BY sqlite_autoindex_\1_1 ON \2.id = ", joins
     )
 
 
 def from_theirs(joins: str) -> str:
-    """Joins read in the order written, for a statement that starts from a viewer's own rows:
-    each link is reached from the row before it, and a thing by its id (`by_its_id`)."""
     return by_its_id(_JOINED.sub(r"\n\1CROSS JOIN ", joins))
 
 
-#: `KEPT_LOCAL_FILES` among one viewer's own files, for anybody but an admin: each arm starts
-#: from the files they are shown and reaches what a file is under from the file, so no arm lists
-#: a link of a file they are not shown.
 _THEIR_KEPT_LOCAL_FILES = by_its_id(
     "SELECT ap.asset_id FROM "  # noqa: S608
     + THEIR_FILES
@@ -136,16 +112,12 @@ _THEIR_KEPT_LOCAL_FILES = by_its_id(
     " WHERE fv.user_id = :viewer"
 )
 
-#: `KEPT_LOCAL_HERE` for anybody but an admin.
 THEIR_KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + _THEIR_KEPT_LOCAL_FILES + "))"
 
-#: Who made one file. A download counts only if it began no later than a minute after the file
-#: arrived; the minute is slack for a clock that steps backwards.
 FILE_MADE_BY = (
     "CASE WHEN EXISTS (SELECT 1 FROM produced_files mb WHERE mb.asset_id = a.id"
     " AND mb.operation = 'compress') THEN 'compress'"
     " WHEN EXISTS (SELECT 1 FROM produced_files mb WHERE mb.asset_id = a.id) THEN 'edit'"
-    # Uncorrelated: built once from the swaps, not by reading every decision of every file.
     " WHEN a.id IN (SELECT ms.subject_id FROM workbench_decisions md"
     " CROSS JOIN workbench_decision_subjects ms ON ms.decision_id = md.id AND ms.kind = 'asset'"
     " WHERE md.actor_id = 'swap' AND md.verb = 'added' AND md.actor_kind = 'sift') THEN 'swap'"
@@ -154,8 +126,6 @@ FILE_MADE_BY = (
     " ELSE 'library' END"
 )
 
-#: Every file `FILE_MADE_BY` may give a value other than `library`, listed from the few records
-#: of making one.
 FILES_MADE_HERE = (
     "SELECT mb.asset_id FROM produced_files mb"
     " UNION SELECT ms.subject_id FROM workbench_decisions md"
@@ -165,7 +135,6 @@ FILES_MADE_HERE = (
     " WHERE mdl.state = 'done' AND mdl.asset_id IS NOT NULL"
 )
 
-#: `KEPT_LOCAL_FILES` over `keep_from_swaps`.
 KEPT_FROM_SWAPS_FILES = (
     "SELECT ap.asset_id FROM asset_people ap"  # noqa: S608
     " JOIN people p ON p.id = ap.person_id AND p.keep_from_swaps = 1"
@@ -181,7 +150,6 @@ KEPT_FROM_SWAPS_FILES = (
     " WHERE kf.keep_from_swaps = 1"
 )
 
-#: Kept out of swaps by its own mark or by anything it is filed under.
 KEPT_FROM_SWAPS_HERE = "(a.keep_from_swaps = 1 OR a.id IN (" + KEPT_FROM_SWAPS_FILES + "))"
 
 
@@ -204,9 +172,6 @@ def foreign_owner(owner: str, viewer: str = ":viewer") -> str:
     return f"({owner} <> {viewer} AND {guest_owner(owner)})"
 
 
-# Read on the People wall and the Files wall, so one row means one set on both.
-
-#: Whole years, as `_age_from` counts them; under 18 or over 120 is a wrong birthdate.
 AGE_YEARS = (
     "CASE WHEN date({col}) IS NULL THEN NULL"
     " WHEN date({col}) > date('now', '-18 years') THEN NULL"
@@ -216,10 +181,8 @@ AGE_YEARS = (
     " - (strftime('%m-%d', 'now') < strftime('%m-%d', date({col}))) AS TEXT) END"
 )
 
-#: Whether `{age}` falls between two whole numbers; one age is a span of one.
 AGE_WITHIN = "CAST({age} AS INTEGER) BETWEEN {{}} AND {{}}"
 
-#: When a stash-box was last asked, as days back from now: `{at}` is a time, never NULL here.
 ASKED_BANDS = (
     " WHEN {at} >= CAST(strftime('%s', 'now') AS INTEGER) - 86400 THEN 'today'"
     " WHEN {at} >= CAST(strftime('%s', 'now') AS INTEGER) - 604800 THEN 'week'"
@@ -227,7 +190,6 @@ ASKED_BANDS = (
     " ELSE 'older' END"
 )
 
-#: Ten-centimetre bands, the step heights are read in, with the sparse ends named.
 HEIGHT_BAND = (
     "CASE WHEN {col} IS NULL OR CAST({col} AS INTEGER) <= 0 THEN NULL"
     " WHEN CAST({col} AS INTEGER) < 150 THEN '<150'"

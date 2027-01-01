@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a site's own pages for its icons: the declared links, the manifest, the page's logos."""
 
 from __future__ import annotations
 
@@ -10,22 +9,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-#: What Sift says it is when it asks a site for its picture: plainly itself, never a browser, so a
-#: maintainer's one-off crawl is not dressed up as somebody's Chrome.
 USER_AGENT = "Sift/0.1 (+https://github.com/nuvibes/sift) site icon pack, fetched once"
 
 
-#: How long one request to somebody else's site may take.
 REQUEST_TIMEOUT = 8.0
 
 
-#: How many DIFFERENT hosts one favicon may be chased across: the site and one hand-off (`www.`, a
-#: CDN). Past that a redirect is a request to somebody nobody asked about.
 MAX_HOSTS = 2
 
 
 def host_of(address: str) -> str:
-    """The host an address is on, lower case, without `www.`. Empty when there is not one."""
     cleaned = address.strip()
     if not cleaned:
         return ""
@@ -33,12 +26,7 @@ def host_of(address: str) -> str:
     return (parsed.hostname or "").lower().removeprefix("www.")
 
 
-# --- fetching one site's picture ------------------------------------------------------------------
-
-
 class _CountingRedirects(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect, and refuses once it has been sent to a third host."""
-
     def __init__(self, first: str) -> None:
         self.hosts = {first}
 
@@ -52,13 +40,10 @@ class _CountingRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def _get(url: str, limit: int) -> bytes:
-    """Read up to `limit` bytes from a URL, following at most two hosts."""
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
-        # A `<link href="data:...">` or a `javascript:` is not something to open. Checked before
-        # anything is built, so the refusal is the first thing that happens rather than the last.
         raise ValueError("not a web address")
     opener = urllib.request.build_opener(_CountingRedirects(host_of(url)))
-    request = urllib.request.Request(  # noqa: S310 (a site's own address, http(s) only)
+    request = urllib.request.Request(  # noqa: S310
         url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"}
     )
     with opener.open(request, timeout=REQUEST_TIMEOUT) as answer:
@@ -81,11 +66,6 @@ _SVG_TYPE = re.compile(r"\btype\s*=\s*[\"']?image/svg\+xml", re.IGNORECASE)
 
 
 def declared_icons(page: str, base: str) -> list[tuple[int, str]]:
-    """Every icon a page declares, largest first, each with the size it claims to be.
-
-    A `<link>` that declares no size is nought: the site did not say. Read with a regular
-    expression, four attributes off one kind of element; one it misses costs a fallback to
-    `/favicon.ico`."""
     found: list[tuple[int, str]] = []
     for tag in _LINK.findall(page[:200_000]):
         rel = (_REL.search(tag) or [None, ""])[1].lower()
@@ -96,11 +76,8 @@ def declared_icons(page: str, base: str) -> list[tuple[int, str]]:
             continue
         size = _SIZES.search(tag)
         if "mask-icon" in rel:
-            # Safari's pinned-tab SILHOUETTE: one flat shape meant to be filled with a colour the
-            # page names elsewhere. Drawn as it is, it is a black blob, never the site's logo.
+            # quirk: Safari's mask-icon is a flat silhouette for the page to colour, never the site's logo
             continue
-        # An SVG is WEIGHED -1 only to keep it apart: `picture_sources` takes every declared SVG
-        # out and asks for them FIRST, the best picture a site has.
         vector = href.group(1).lower().split("?")[0].endswith(".svg") or bool(_SVG_TYPE.search(tag))
         weight = -1 if vector else int(size.group(1)) if size else 0
         found.append((weight, urllib.parse.urljoin(base, href.group(1))))
@@ -110,16 +87,10 @@ def declared_icons(page: str, base: str) -> list[tuple[int, str]]:
 _MANIFEST_LINK = re.compile(r"<link\b[^>]*\brel\s*=\s*[\"']?manifest[\"'\s>][^>]*>", re.IGNORECASE)
 
 
-#: Where a web manifest lives when the page does not say. Both spellings are in wide use and
-#: neither is more correct than the other, so both are asked for.
 _MANIFEST_PATHS = ("/manifest.json", "/site.webmanifest")
 
 
 def manifest_addresses(page: str, base: str) -> list[str]:
-    """Every address this site's web manifest might be at, the one it declares first.
-
-    The declared one first because it is the only one that is not a guess: Instagram's is at
-    `/data/manifest.json`, which neither conventional path would ever have found."""
     found: list[str] = []
     for tag in _MANIFEST_LINK.findall(page[:200_000]):
         href = _HREF.search(tag)
@@ -130,10 +101,6 @@ def manifest_addresses(page: str, base: str) -> list[str]:
 
 
 def manifest_icons(raw: bytes, base: str) -> list[tuple[int, str]]:
-    """The icons a web manifest declares, largest first. Empty for anything that is not one.
-
-    Where some of the biggest sites keep their real picture. The parse IS the check: a site with no
-    manifest answers its HTML for any address. The largest number in `sizes` is read."""
     try:
         held = json.loads(raw)
     except (ValueError, UnicodeDecodeError):
@@ -159,10 +126,6 @@ _CONTENT = re.compile(r"\bcontent\s*=\s*[\"']([^\"']+)", re.IGNORECASE)
 
 
 def og_image(page: str, base: str) -> str | None:
-    """The picture a site shows when a link to it is pasted, or None.
-
-    THE LAST RESORT, the one source not claimed to be an icon, so held to `OG_SQUARENESS` and
-    tried after everything else."""
     for tag in _OG_IMAGE.findall(page[:200_000]):
         content = _CONTENT.search(tag)
         if content is not None:
@@ -184,8 +147,6 @@ _LOGO_MARKED = re.compile(
 )
 
 
-#: Where the logo element's contents stop being its logo: its first close, or the first control:
-#: ManyVids marks a header block `...Logo` whose first drawing is the menu button's icon.
 _BLOCK_END = re.compile(
     r"</(?:a|div|span|header|h1|figure|picture)>|<(?:button|nav|input|form)\b", re.IGNORECASE
 )
@@ -207,11 +168,6 @@ def _letters(text: str) -> str:
 
 
 def page_logos(page: str, base: str, names: tuple[str, ...]) -> list[str]:
-    """The logo the site draws in its own page, as addresses: an inline SVG as a `data:` one.
-
-    **Narrow on purpose: a page is full of OTHER brands' logos.** A picture counts only INSIDE an
-    element the page marks as its logo (a `class` or `id` with `logo` in it), or when its own `alt`
-    or `title` names the site AND the word logo. Still judged like any source, and LOOKED AT."""
     head = page[:400_000]
     words = {_letters(name) for name in names if len(_letters(name)) >= 4}
     found: list[str] = []
@@ -227,7 +183,6 @@ def page_logos(page: str, base: str, names: tuple[str, ...]) -> list[str]:
             opening = head[svg.start() : head.find(">", svg.start()) + 1]
             sizes = [float(size) for size in _SMALL_SVG.findall(opening)]
             if sizes and max(sizes) <= 32:
-                # An icon drawn at icon size (a chevron, a burger), not a logo.
                 continue
             if end is not None and end.end() - svg.start() < 200_000:
                 markup = head[svg.start() : end.end()]
@@ -236,8 +191,6 @@ def page_logos(page: str, base: str, names: tuple[str, ...]) -> list[str]:
                 encoded = base64.b64encode(markup.encode("utf-8")).decode("ascii")
                 found.append(f"data:image/svg+xml;base64,{encoded}")
         elif img is not None:
-            # And the picture must SAY it is the logo or the site, read off its PATH and alt text,
-            # never its host: every picture a site serves is on its own host.
             src = _SRC.search(img.group(0))
             alt = _ALT.search(img.group(0))
             said = _letters(

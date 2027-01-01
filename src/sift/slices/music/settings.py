@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The music settings: the name a folder answers with, and the AcoustID lookup's switches."""
 
 from __future__ import annotations
 
@@ -8,14 +7,10 @@ from typing import Any
 from sift.kernel.settings_registry import SettingError, register_setting
 
 FINGERPRINT_KEY = "music.fingerprint"
-# Retired into the music task's When; the key stays as the name the import gate and folders use.
 
 
-def register() -> None:
-    """Nothing left to declare: the one switch is the music task's When."""
+def register() -> None: ...
 
-
-# The lookup, read at run time so turning it off stops what waits; its key is sealed, not a setting.
 
 LOOKUP_KEY = "music.lookup"
 
@@ -25,7 +20,6 @@ _SECTION = "Music"
 
 
 def _route(value: Any) -> str | None:
-    """A tunnel's id, or None for straight out; whether it runs is asked when a lookup goes out."""
     if value is None:
         return None
     if not isinstance(value, str):
@@ -55,7 +49,6 @@ register_setting(
     key=LOOKUP_ROUTE_KEY,
     scope="app",
     default=None,
-    # The pane draws the live tunnel list; the validator decides what may be stored.
     choices=("direct",),
     choice_labels=("Direct",),
     validator=_route,

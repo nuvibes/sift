@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Signing in from the internet, over real HTTP: codes, invites, devices, and what a session taken
-from somebody can and cannot do."""
 
 from __future__ import annotations
 
@@ -42,17 +40,13 @@ ADMIN = "Corr3ct-Horse!staple9"
 GUEST = "An0ther-Secur3!keyword"
 CHOSEN = "Ch0sen-by-the-guest!7"
 
-#: Held still, so no code runs out while a test is between two requests.
 NOW = int(time.time())
 
 
 @dataclass
 class Person:
-    """One browser: its session, at home or away."""
-
     browser: TestClient
     token: str = ""
-    #: The device cookie this browser sends, if any.
     device: str = ""
 
     def ask(self, method: str, path: str, *, away: bool = False, body: Any = None) -> Any:
@@ -63,7 +57,6 @@ class Person:
             headers[CSRF_HEADER_NAME] = derive_csrf_token(self.token)
         if held:
             headers["cookie"] = "; ".join(held)
-        # One client, so one event loop; nothing is kept between two people but what they hold.
         self.browser.cookies.clear()
         answer = self.browser.request(method, f"/api{path}", headers=headers, json=body)
         given = _cookie(answer) or answer.cookies.get(SESSION_COOKIE_NAME)
@@ -79,8 +72,6 @@ class Person:
 
 
 def _cookie(answer: Any) -> str:
-    """The session off the raw header, under either of its names: a Secure cookie is not kept by
-    a client on plain http. A name being taken away is not a session."""
     for said in answer.headers.get_list("set-cookie"):
         name, _, rest = said.partition("=")
         value = str(rest.split(";", 1)[0])
@@ -130,9 +121,6 @@ def turn_on(person: Person, password: str, *, away: bool = False) -> tuple[bytes
     )
     assert on.status_code == 200, on.text
     return secret, on.json()["codes"]
-
-
-# --- an admin --------------------------------------------------------------------------------
 
 
 def test_with_no_code_set_up_an_admin_is_refused_as_a_wrong_password_is(
@@ -189,7 +177,6 @@ def test_wrong_codes_shut_the_code_for_a_while_even_to_the_right_one(
     answers = [thief.sign_in("kate", ADMIN, away=True, code="000000").status_code for _ in range(6)]
     assert answers == [401] * 5 + [429]
     assert thief.sign_in("kate", ADMIN, away=True, code=code_for(secret)).status_code == 429
-    # At home nothing is asked, so a thief cannot keep the admin out.
     assert Person(app).sign_in("kate", ADMIN).status_code == 200
 
 
@@ -207,9 +194,9 @@ def test_an_admin_is_told_of_refused_sign_ins_and_which_had_the_password(
     thief = Person(app)
     thief.sign_in("kate", "Wr0ng-entirely!pass")
     thief.sign_in("nobody-at-all", "Wr0ng-entirely!pass", away=True)
-    thief.sign_in("kate", ADMIN, away=True)  # right, with no code set up to give
+    thief.sign_in("kate", ADMIN, away=True)
     turn_on(admin, ADMIN)
-    thief.sign_in("kate", ADMIN, away=True)  # asked for the code, which is no refusal
+    thief.sign_in("kate", ADMIN, away=True)
     thief.sign_in("kate", ADMIN, away=True, code="000000")
     told = admin.ask("GET", "/auth/failed").json()
     assert told == {
@@ -228,7 +215,6 @@ async def test_failed_sign_ins_are_a_week_shown_and_a_month_kept(temp_db: Databa
     async with temp_db.write() as connection:
         await initialize_sessions(connection, on_disk=0)
     day = 24 * 3600
-    # On the hour, so the two tries a second apart are counted in one row whenever this runs.
     now = NOW - NOW % 3600
     for at in (now - 40 * day, now - 8 * day, now - day, now - day + 1):
         await note_failed(temp_db, outside=True, password_right=False, now=at)
@@ -373,9 +359,6 @@ def test_a_code_not_given_back_is_asked_of_nobody(app: TestClient, admin: Person
     assert again.status_code == 409
 
 
-# --- guests ----------------------------------------------------------------------------------
-
-
 def test_a_guest_signs_in_from_outside_with_a_password_alone(
     app: TestClient, admin: Person, guest_id: str
 ) -> None:
@@ -387,8 +370,6 @@ def test_a_guest_signs_in_from_outside_with_a_password_alone(
 def test_a_guest_asks_for_a_swap_from_outside_and_the_swap_itself_stays_home(
     app: TestClient, admin: Person, guest_id: str
 ) -> None:
-    """The ask is the guest's own and leaves a line for an admin; it is answered by its route,
-    not shut at the door. Starting, joining and approving a swap reach the tunnel: home only."""
     guest = Person(app)
     assert guest.sign_in("visitor", GUEST, away=True).status_code == 200
 
@@ -423,7 +404,6 @@ def test_a_guest_who_turns_codes_on_is_asked_and_their_other_devices_stay_home(
 def test_until_an_admin_allows_it_a_guest_changes_nothing_of_their_sign_in(
     app: TestClient, admin: Person
 ) -> None:
-    """Several people may share one guest, so the careful answer is the one it starts with."""
     admin.ask("POST", "/auth/users", body={"username": "visitor", "password": GUEST})
     guest = Person(app)
     guest.sign_in("visitor", GUEST)
@@ -449,18 +429,12 @@ def test_nobody_sharing_a_guest_can_shut_out_the_rest(
         ("DELETE", "/auth/sessions/x", None),
     ]:
         assert one.ask(method, path, away=True, body=body).status_code == 403, path
-    # The PIN is no part of the sign-in: it opens their Hidden, and whoever shares the guest and
-    # knows its password sets another, so one of them choosing it shuts nobody out.
     other = Person(app)
     other.sign_in("visitor", GUEST, away=True)
     for person, pin in ((one, "135790"), (other, "246801")):
         chosen = {"pin": pin, "current_password": GUEST}
         assert person.ask("PUT", "/auth/pin", away=True, body=chosen).status_code == 204
-    # An admin's own is always theirs.
     assert admin.ask("GET", "/auth/sessions").status_code == 200
-
-
-# --- invites ---------------------------------------------------------------------------------
 
 
 def test_an_invite_sets_a_password_once(app: TestClient, admin: Person, guest_id: str) -> None:
@@ -482,7 +456,6 @@ def test_an_invite_sets_a_password_once(app: TestClient, admin: Person, guest_id
     again = Person(app).ask("POST", "/auth/invite", away=True, body=body)
     unknown = Person(app).ask("POST", "/auth/invite/look", away=True, body={"token": "x"})
     assert (again.status_code, again.json()) == (unknown.status_code, unknown.json())
-    # What was signed in on the old password is out, and the old password with it.
     assert held.ask("GET", "/auth/me", away=True).status_code == 401
     assert Person(app).sign_in("visitor", GUEST, away=True).status_code == 401
 
@@ -540,7 +513,6 @@ def test_a_sign_in_short_of_its_code_ends_no_sign_in_on_its_device(app: TestClie
     assert away.sign_in("kate", ADMIN, away=True, code=code_for(secret)).status_code == 200
     assert admin.ask("GET", "/auth/me").status_code == 401
 
-    # The password right and the code missing, or wrong: the device's sign-in stands.
     other = Person(app, device="d" * 22)
     assert other.sign_in("kate", ADMIN, away=True).status_code == 401
     assert other.sign_in("kate", ADMIN, away=True, code="000000").status_code == 401
@@ -553,9 +525,6 @@ def test_no_invite_is_made_for_an_admin(admin: Person) -> None:
     assert admin.ask("POST", "/auth/users/nobody/invite").status_code == 404
     assert admin.ask("POST", f"/auth/users/{own}/sign-out").status_code == 403
     assert admin.ask("POST", "/auth/users/nobody/sign-out").status_code == 404
-
-
-# --- devices ---------------------------------------------------------------------------------
 
 
 def test_a_user_sees_and_ends_only_their_own_devices(
@@ -585,9 +554,6 @@ def test_an_admin_signs_a_guest_out_everywhere(
     assert admin.ask("POST", f"/auth/users/{guest_id}/sign-out").status_code == 204
     assert {one.ask("GET", "/auth/me", away=True).status_code for one in people} == {401}
     assert Person(app).sign_in("visitor", GUEST, away=True).status_code == 200
-
-
-# --- two together, and a damaged library ---------------------------------------------------------
 
 
 async def test_two_people_holding_one_link_are_let_in_once(
@@ -651,7 +617,6 @@ def test_a_sign_in_over_a_damaged_library_opens_the_app_at_home(
     person = Person(app)
     signed = person.sign_in("kate", ADMIN)
     assert signed.status_code == 200, signed.text
-    # The session is in memory alone, so its user is read by itself.
     me = person.ask("GET", "/auth/me")
     assert (me.status_code, me.json()["username"], me.json()["role"]) == (200, "kate", "admin")
 
@@ -673,9 +638,6 @@ async def test_guesses_from_outside_never_slow_the_same_name_at_home(
     waited.clear()
     await service.login("kate", ADMIN)
     assert not any(waited)
-
-
-# --- a copied cookie -------------------------------------------------------------------------------
 
 
 def test_giving_the_password_again_ends_every_copy_of_the_cookie(
@@ -724,7 +686,6 @@ def test_signing_in_or_taking_a_link_ends_the_session_the_browser_came_with(
     assert guest.token != first
     assert Person(app, first).ask("GET", "/auth/me").status_code == 401
 
-    # A link opened in a browser somebody else is signed in on.
     link = admin.ask("POST", f"/auth/users/{guest_id}/invite").json()["token"]
     before = admin.token
     taken = admin.ask("POST", "/auth/invite", body={"token": link, "password": CHOSEN})
@@ -808,12 +769,7 @@ def test_the_log_says_a_sign_in_came_from_outside_with_a_code_and_the_password_g
     assert any("password_again.ok" in line for line in written)
 
 
-# --- when the password was given again ------------------------------------------------------------
-
-
 def test_the_session_says_when_its_password_was_given_again(app: TestClient, admin: Person) -> None:
-    """The desktop app's question before turning SMB signing off: by the server's clock, so a
-    proof is told apart from an older one, and never kept by anything between."""
     auth = app.app.state.auth  # type: ignore[attr-defined]
     auth._clock = lambda: NOW + 500
     assert admin.ask("POST", "/auth/again", body={"password": ADMIN}).status_code == 204
@@ -849,17 +805,12 @@ def test_a_session_signed_out_while_its_question_was_under_way_is_not_signed_in(
 def test_a_guest_away_is_never_asked_for_the_password_again(
     app: TestClient, admin: Person, guest_id: str
 ) -> None:
-    """Giving the password again guards what an admin's taken session could do; a guest's
-    session, however long since its password, is judged by the route as it always is."""
     guest = Person(app)
     assert guest.sign_in("visitor", GUEST, away=True).status_code == 200
     app.app.state.auth._clock = lambda: NOW + 3600  # type: ignore[attr-defined]
     answer = guest.ask("POST", "/assets/delete", away=True, body={"asset_ids": ["x"]})
     assert "sift-asks" not in answer.headers
     assert answer.status_code != 403 or answer.json()["detail"] != "Enter your password to do this."
-
-
-# --- a sign-in that stops where the code is asked ------------------------------------------------
 
 
 async def _with_a_code(service: AuthService) -> tuple[str, bytes]:
@@ -873,7 +824,6 @@ async def _with_a_code(service: AuthService) -> tuple[str, bytes]:
 async def test_a_right_password_that_never_gives_the_code_is_counted_after_ten_minutes(
     make_service: Callable[..., AuthService],
 ) -> None:
-    """The attack: somebody holding the password tries it from outside and stops at the code."""
     now = [float(NOW)]
     service = make_service(clock=lambda: now[0])
     await _with_a_code(service)
@@ -882,21 +832,18 @@ async def test_a_right_password_that_never_gives_the_code_is_counted_after_ten_m
         with pytest.raises(CodeNeeded):
             await service.login("kate", ADMIN, outside=True)
         now[0] += 60
-    # Not yet: an honest sign-in is at this same place until its code is typed.
     assert (await service.failed_lately()).tries == 0
 
     now[0] = NOW + 60 + STOPPED_SECONDS + 1
     counted = await service.failed_lately()
     assert (counted.tries, counted.outside, counted.password_right) == (2, 2, 2)
     assert counted.last_at == NOW + 60
-    # Once, however often it is read.
     assert (await service.failed_lately()).tries == 2
 
 
 async def test_stops_at_the_code_are_not_counted_once_the_library_is_damaged(
     make_service: Callable[..., AuthService], auth_db: Database
 ) -> None:
-    """Two users stopped: with nothing to be written, both are let go and sign-in goes on."""
     now = [float(NOW)]
     service = make_service(clock=lambda: now[0])
     admin_id, _secret = await _with_a_code(service)
@@ -936,7 +883,6 @@ async def test_an_honest_sign_in_that_goes_on_to_give_its_code_is_never_counted(
 async def test_a_sign_in_at_home_does_not_clear_a_stop_from_outside(
     make_service: Callable[..., AuthService],
 ) -> None:
-    """The person whose password it is signs in at home while somebody else is stopped outside."""
     now = [float(NOW)]
     service = make_service(clock=lambda: now[0])
     await _with_a_code(service)
@@ -946,6 +892,5 @@ async def test_a_sign_in_at_home_does_not_clear_a_stop_from_outside(
     await service.login("kate", ADMIN)
 
     now[0] += STOPPED_SECONDS + 1
-    # Read by the next sign-in too, with nobody looking at the figure.
     await service.login("kate", ADMIN)
     assert (await failed_lately(service._db, now=int(now[0]))).tries == 1

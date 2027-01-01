@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The period tabs and the arrows either side of the days they cover: the tools row of Insights
-	 * and of its Stats view, so stepping through periods reads the same on both. Each screen keeps
-	 * its own address (`path`), so the tabs and arrows of the Stats view stay on the Stats view.
-	 */
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 
@@ -22,13 +17,9 @@
 
 	interface Props {
 		place: Place;
-		/** The answer drawn, which says where the period starts and ends. */
 		answer: InsightsPage | null;
-		/** A period's answer on its way: the arrows wait for it and the days are dimmed. */
 		loading: boolean;
-		/** The screen's own address, which the tabs and arrows keep. */
 		path: string;
-		/** A press after the arrows. */
 		after?: Snippet;
 	}
 
@@ -36,7 +27,6 @@
 
 	const tabs = $derived(tabsFor(place, path));
 	const steps = $derived(answer && !loading ? stepsFrom(answer) : { earlier: null, later: null });
-	/* The days the answer covers, as every date on screen is written (`$lib/shell/when`). */
 	const days = $derived(
 		answer === null
 			? ''
@@ -91,8 +81,6 @@
 		gap: var(--space-2) var(--space-4);
 	}
 
-	/* On a phone the steps wrap under the periods, and a finger's reach round each needs the two
-	   lines further apart than a desk does, or a press just under "Week" would go to Earlier. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.periods {
 			row-gap: var(--space-4);
@@ -111,7 +99,6 @@
 		white-space: nowrap;
 	}
 
-	/* The press after the arrows stands at the row's end, its words on the tabs' line. */
 	.after {
 		margin-inline-start: auto;
 	}

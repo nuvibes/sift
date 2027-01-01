@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read of somebody's library on a thread waits with a deadline, or it does not go.
-
-A share that stops answering blocks a read for as long as the system lets it, and a thread blocked
-on it cannot be stopped. `lanes.read`, `read_moving` and `answer` wait with a deadline, keep the
-place for a thread still out and refuse the storage meanwhile; a thread started bare inside a
-lane's `reading` block waits for ever, and frees its place while it still holds the share.
-
-What this can tell from the source: a thread started inside a `reading` block, and a folder's
-own probe (`FOLDER_PROBES`) handed to a bare thread anywhere. What it cannot: a bare
-thread reading a library file outside every `reading` block, because nothing in the source says a
-path is under a library folder. A tool run inside a `reading` block is not a thread: its kill is
-bounded in `kernel.subprocess`.
-"""
 
 from __future__ import annotations
 
@@ -25,14 +12,10 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: The blocks that hold a place in a storage's lane.
 PLACES = frozenset({"reading", "reading_if"})
 
-#: The ways a thread is started bare.
 BARE_THREADS = frozenset({"to_thread", "on_serving_thread", "run_in_executor"})
 
-#: What asks a library folder anything outside a file's read: whether it answers, whether a file is
-#: still there, which folders moved, what a new place lists.
 FOLDER_PROBES = frozenset(
     {
         "_answers",
@@ -51,7 +34,6 @@ FOLDER_PROBES = frozenset(
     }
 )
 
-#: Bare threads inside a place that read nothing of the library, with the reason.
 ALLOWED: dict[str, str] = {}
 
 

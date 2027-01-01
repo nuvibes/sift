@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Tags wall keeps the page it was left on. The position is the half that is written into the
- * address; a wall that writes nothing there loses its place on the way back from a row. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Wall from './+page.svelte';
 import { tagsSort } from './sort.svelte';
 import { TAGS_PER_PAGE, tags } from '$lib/entity/tags.svelte';
 import { LAST_PAGE, MEASURED, SHORT, arrival, wallHarness } from '$lib/design/testing-walls';
 
-/* The fewest cards that show it, the arithmetic the round trip rests on (8 to a page, a list of
- * 17, Last landing on row 16) and why the arrival carries `near`: all in
- * `$lib/design/testing-walls`, once. */
 const NAMED = LAST_PAGE;
 const ARRIVAL = arrival('/tags', 'tag', NAMED);
 
@@ -23,7 +18,6 @@ vi.mock('$lib/api/client', () => ({
 			const query = options?.query ?? {};
 			if (path !== '/tags') return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
-			// The server resolves a row into its position in the scoped, ordered list.
 			const named = String(query.from ?? '');
 			const offset = named ? Number(named.replace('tag', '')) : Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 24);
@@ -65,7 +59,6 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	replaceState: vi.fn((url: string) => {
 		router.replaced.push(url);
-		// The half that matters: the bar moves, and `page.url` does not.
 		window.history.replaceState({}, '', url);
 	})
 }));
@@ -97,11 +90,8 @@ describe('the Tags wall and the row in its address', () => {
 	it('leaves the address naming the page it is on, even the one it opened at', async () => {
 		await measuredWall(ARRIVAL);
 		await press('first');
-		// The top of a wall is no place: the address names none, so the way back opens at the top.
 		expect(window.location.search).toBe('');
 		await press('last');
-		// Back where it started, and the address has to say so: the way back reads the address the
-		// wall was LEFT at, so an address still naming the front page opens the wall there.
 		expect(window.location.search).toBe(`?from=tag${NAMED}&near=${NAMED}`);
 	});
 
@@ -114,7 +104,6 @@ describe('the Tags wall and the row in its address', () => {
 	});
 });
 
-/* ONE FIRST PAGE. */
 describe('the Tags wall asks for its first page once', () => {
 	it('trims the page it holds when the first card is measured, and asks nothing more', async () => {
 		server.whole = SHORT;
@@ -127,7 +116,6 @@ describe('the Tags wall asks for its first page once', () => {
 	it('asks at the measured size on the next visit, and only once', async () => {
 		server.whole = SHORT;
 		await measuredWall('/tags');
-		// The rows go with the wall (`leave`), or the next visit measures a held card immediately.
 		leave();
 		await wall('/tags');
 		expect(server.asks.map((ask) => Number(ask.limit))).toEqual([MEASURED]);
@@ -140,7 +128,6 @@ describe('the Tags wall asks for its first page once', () => {
 	});
 });
 
-/* THE CARD'S COVER ADDRESS CARRIES THE ROW'S MOMENT AND TOKEN. */
 describe('the Tags wall hands each card its cover moment', () => {
 	it("puts the row's moment and token on the cover's address", async () => {
 		const host = await wall('/tags');
@@ -149,8 +136,6 @@ describe('the Tags wall hands each card its cover moment', () => {
 	});
 });
 
-/* A COLD LINK KEEPS ITS PLACE. A fresh load of `?from=` must not re-ask for offset 0 after the
- * first card measures and before the wall has moved to the offset the anchor resolved to. */
 describe('the Tags wall opened cold at a row', () => {
 	it('keeps the place the link names when the first card measures, and asks once', async () => {
 		await measuredWall(`/tags?from=tag${NAMED}`);

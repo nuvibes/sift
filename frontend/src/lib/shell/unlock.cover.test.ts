@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The unlock bar beside what this browser kept of a Not now. */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { session } from './session.svelte';
 import { unlock } from './unlock.svelte';

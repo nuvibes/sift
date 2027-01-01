@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Tasks page's first read after a start, which never waits for the first count of what each
-pass has left."""
 
 from __future__ import annotations
 
@@ -22,8 +20,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 async def test_the_first_read_after_a_start_says_calculating_while_the_count_is_held(
     temp_db: Database,
 ) -> None:
-    """Held, the page answers with what the queue knows and every pass says it is calculating;
-    once released, the figures are the count's."""
 
     async def nothing(_context: JobContext) -> None:
         return None

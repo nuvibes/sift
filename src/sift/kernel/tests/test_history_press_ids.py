@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every act carries its press's label, one label a press: kept when its opening goes, the smaller
-side relabelled where two presses join, the later part where one parts."""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_held_presses import HELD_DROPS
 from sift.kernel.access.history_press_totals import TOTALS_DROPS
@@ -55,21 +52,17 @@ async def test_a_press_keeps_its_label_through_joins_partings_and_its_opening_go
     before = await _labels(temp_db)
     assert len(set(before.values())) == 2 and await _exact(temp_db)
 
-    # An act bridging the two: the three acts take the ten's label.
     await _act(temp_db, 100, AT + 150)
     joined = await _labels(temp_db)
     assert set(joined.values()) == {before[0]} and await _exact(temp_db)
 
-    # An act just before the opening takes the opening over and keeps the label.
     await _act(temp_db, 101, AT - 30)
     assert set((await _labels(temp_db)).values()) == {before[0]} and await _exact(temp_db)
 
-    # The bridge going parts them: the earlier part keeps the label, the later takes a new one.
     await temp_db.execute("DELETE FROM workbench_decisions WHERE id = ?", (f"01HX{100:022d}",))
     parted = await _labels(temp_db)
     assert parted[0] == before[0] and parted[10] != before[0] and await _exact(temp_db)
 
-    # A move across joins them again; a move away parts them and leaves the act alone.
     moved = f"01HX{5:022d}"
     await temp_db.execute(
         "UPDATE workbench_decisions SET decided_at = ? WHERE id = ?", (AT + 150, moved)
@@ -80,7 +73,6 @@ async def test_a_press_keeps_its_label_through_joins_partings_and_its_opening_go
     )
     assert len(set((await _labels(temp_db)).values())) == 3 and await _exact(temp_db)
 
-    # Its openings going leave the rest of a press its label.
     kept = await _labels(temp_db)
     for n in (101, 0, 1):
         await temp_db.execute("DELETE FROM workbench_decisions WHERE id = ?", (f"01HX{n:022d}",))
@@ -89,7 +81,6 @@ async def test_a_press_keeps_its_label_through_joins_partings_and_its_opening_go
 
 
 async def test_a_record_at_version_seventeen_is_labelled_once(record: Database) -> None:
-    """The version 18 step: a record with marks and no labels gains every act's label."""
     temp_db = record
     from sift.slices.workbench.schema import initialize_workbench
 
@@ -117,7 +108,6 @@ async def test_a_record_at_version_seventeen_is_labelled_once(record: Database) 
 
 
 async def test_an_older_rename_recorded_as_a_move_is_called_a_rename(record: Database) -> None:
-    """The version 25 step: a person's new name for a folder in the same folder, and nothing else."""
     temp_db = record
     from sift.slices.workbench.schema import initialize_workbench
 
@@ -150,7 +140,6 @@ async def test_an_older_rename_recorded_as_a_move_is_called_a_rename(record: Dat
     assert {int(str(row["id"])[4:]): str(row["verb"]) for row in rows} == {
         n: verb for n, _kind, _now, _before, verb in acts
     }
-    # Each rename is a press of its own, apart from the moves it was folded with.
     labels = await _labels(temp_db)
     assert len({labels[0], labels[1], labels[2]}) == 3 and labels[2] == labels[3]
     assert await _exact(temp_db)

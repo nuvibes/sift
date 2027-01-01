@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The face pass's picture work, done beside the models rather than in the server.
-
-Each step is handed one picture and plain values and answers plain values and arrays
-(`sift.kernel.ml.steps`): the faces in a frame with a score for each one worth a closer look, the
-closer look at one face, and the descriptions of a file's aligned faces. Nothing here reads a
-setting, a cache or the library; everything a step needs arrives in its values.
-"""
 
 from __future__ import annotations
 
@@ -29,9 +22,6 @@ def _weight(params: Mapping[str, Any]) -> Weight:
     return Weight(**params["weight"])
 
 
-# --- the arithmetic, apart from any model ---------------------------------------------------------
-
-
 def measure(
     detection: Detection,
     aligned: cropping.Aligned,
@@ -40,7 +30,6 @@ def measure(
     strength: float = 0.0,
     recognisability: float = 1.0,
 ) -> Quality:
-    """A face measured against the bar, in its aligned square."""
     min_pixels, min_sharpness, min_frontality = bar
     return quality_module.assess(
         detection.box,
@@ -58,8 +47,6 @@ def measure(
 def ranked(
     frame: np.ndarray, found: Sequence[Detection], lift: Sequence[float], bar: Sequence[float]
 ) -> list[float | None]:
-    """For each face, the score its frame is ranked by for the closer look; None under the size
-    floor, which only the box decides."""
     scores: list[float | None] = []
     for detection in found:
         if quality_module.own_long_side(detection.box, lift) < bar[0]:
@@ -76,14 +63,12 @@ def looked_closer(
     bar: Sequence[float],
     refine: Callable[[np.ndarray, Detection], Detection],
 ) -> tuple[Detection, cropping.Aligned, Quality]:
-    """One face looked at again for its landmarks, aligned by them and measured again."""
     sharpened = refine(picture, detection)
     aligned = fitting.align(picture, sharpened.landmarks)
     return sharpened, aligned, measure(sharpened, aligned, bar)
 
 
 def _found(params: Mapping[str, Any], *, threshold: float, timestamp_ms: int) -> list[Detection]:
-    """A detector's answer, handed back in `params`, read as faces (`fitting.read`)."""
     return fitting.read(
         str(params["family"]),
         list(params["outputs"]),
@@ -95,17 +80,7 @@ def _found(params: Mapping[str, Any], *, threshold: float, timestamp_ms: int) ->
     )
 
 
-# --- the steps --------------------------------------------------------------------------------------
-#
-# A detector's model runs between two steps: one fits the picture into the blob the model reads,
-# the next reads the model's answer against the same picture. Neither needs a model, so both run
-# in the preparation pool, several pictures at a time.
-
-
 def fit_frame(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """A frame fitted for the detector; with a border (`fitting.add_border`) for the second look,
-    and how far the border moved the picture. The fitted input is left in a shared block, which
-    the model's process maps by name."""
     frame = np.asarray(picture)
     border = float(params["border"])
     pad_x = pad_y = 0
@@ -116,8 +91,6 @@ def fit_frame(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str
 
 
 def read_frame(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """The faces in a frame from the detector's answer, back in the frame's own pixels; with a
-    bar, each with its score for the closer look, measured in this frame."""
     frame = np.asarray(picture)
     pad_x, pad_y = params["pad"]
     found = [
@@ -134,8 +107,6 @@ def read_frame(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[st
 
 
 def fit_closer(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """The piece round one face fitted for the detector, or no piece when the face is too small
-    for a closer look (`fitting.closer_window`)."""
     frame = np.asarray(picture)
     detection = detection_of(params["detection"])
     window = fitting.closer_window(frame.shape[0], frame.shape[1], detection.box)
@@ -149,8 +120,6 @@ def fit_closer(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[st
 
 
 def read_closer(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """The face as the closer look found it (`fitting.sharpened`); with a bar, aligned by its new
-    landmarks and measured again."""
     frame = np.asarray(picture)
     detection = detection_of(params["detection"])
     window = params.get("window")
@@ -172,12 +141,7 @@ def read_closer(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[s
     }
 
 
-# A recognizer's preparation is a few small squares beside its model call, so describing is one
-# ask of the model process: prepare, then infer.
-
-
 def describe(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """A file's aligned faces described in one run of the recognizer (`recognize.Recognizer`)."""
     chips = np.asarray(params["chips"])
     count = len(chips)
     pixels = chips.astype(np.float32)

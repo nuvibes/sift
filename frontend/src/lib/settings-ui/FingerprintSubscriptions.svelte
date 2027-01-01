@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Settings > Faces: subscribing to a facial fingerprints file somebody publishes at an https
-	 * address, and each subscription with its Pause, Check now and Remove. The address is typed
-	 * once and never shown again: a row names its host. */
 	import {
 		Button,
 		ConfirmDialog,
@@ -32,11 +29,8 @@
 	import FormCard from '$lib/components/common/FormCard.svelte';
 
 	interface Props {
-		/** Whether recognition is on: off, nothing is asked and the rows say so. */
 		enabled: boolean;
-		/** The switch's own name, for the sentence that links to it. */
 		switchLabel: string;
-		/** A subscription went with what it brought, so the pane's other lists changed. */
 		onchanged: () => void;
 	}
 
@@ -68,7 +62,6 @@
 	$effect(() => {
 		void read();
 	});
-	/* A check ends long after its press, and another admin may add or remove one. */
 	whenChanged(settingChanges, () => void read());
 
 	async function add() {
@@ -118,7 +111,6 @@
 	}
 </script>
 
-<!-- `novalidate`: a mistyped address is answered in the form's own words, not the browser's. -->
 <FormCard
 	id="faces.subscribe"
 	title={WORDS.subscribe}
@@ -260,7 +252,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The name and its lines on the left, the three presses on the right. */
 	.rows {
 		margin: 0;
 		padding: var(--space-1) 0;

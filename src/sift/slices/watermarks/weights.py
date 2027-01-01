@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two watermark models (a finder and an English-only reader), where to get them, and their
-size; none ships."""
 
 from __future__ import annotations
 
@@ -18,15 +16,12 @@ __all__ = [
     "working_set",
 ]
 
-#: Its own, so deleting these cannot reach another feature's models.
 NAMESPACE = "watermarks"
 
-#: A file read by anything else is stale, so a model change sweeps the library again.
 REVISION = "pp-ocrv4-mobile-en"
 
 _BASE = "https://huggingface.co"
 
-#: The commits the files were verified at, so a file replaced upstream breaks no new download.
 _FINDER_AT = "5cd2cac1bd4243c43ea2e3742b1b4bbef0a28aed"
 _READER_AT = "08c153163242809c0668c72ecb50d1652874011c"
 
@@ -41,7 +36,6 @@ CATALOG: dict[str, Weight] = {
         size_bytes=4767934,
         archive_member=None,
         licence="Apache-2.0",
-        # One crop a run; its sides follow the crop, so only the batch is fixed.
         fixed_sizes=("DynamicDimension.0=1",),
     ),
     "reader": Weight(
@@ -65,7 +59,7 @@ def download_bytes() -> int:
 def working_set() -> tuple[Weight, Weight]:
     try:
         return CATALOG["finder"], CATALOG["reader"]
-    except KeyError:  # pragma: no cover - a declaration error, not a runtime one
+    except KeyError:  # pragma: no cover
         raise WeightError("the watermark models aren't declared") from None
 
 

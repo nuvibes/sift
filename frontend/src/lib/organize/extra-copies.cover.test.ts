@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the last pass over extra copies says it did, and the count, the list and the setting the
-   panel reads and writes. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';

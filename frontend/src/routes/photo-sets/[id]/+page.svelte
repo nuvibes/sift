@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* One photo set: its cover and name, the pictures in it, and what else those pictures reach. */
 	import type { Crumb } from '$lib/components/common';
 	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { stillHere } from '$lib/shell/still-here';
@@ -78,7 +77,6 @@
 
 	const setId = $derived(page.params.id ?? '');
 	const here = stillHere(() => setId);
-	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
 
 	const asked = $derived(page.url.searchParams.get('show'));
@@ -86,22 +84,15 @@
 	const shown = $derived<RelatedKind>(chosenTab('photo_set', asked));
 	const fileWords = new TabWords();
 
-	/* The subject, and the three flags that go with fetching it, shared with every other entity
-	 * detail page rather than written out here. */
 	const subject = new EntitySubject<PhotoSet>((id) => api.get<PhotoSet>(`/photo-sets/${id}`));
 	subject.follow(() => setId);
-	/* Read through a `const` so the markup keeps its narrowing (see the person page). */
 	const set = $derived(subject.value);
 
-	/* The two boxes the rename and the notes are typed into, kept in step with whatever is on
-	   screen. */
 	$effect(() => {
 		renamed = set?.name ?? '';
 		noted = set?.notes ?? '';
 	});
 
-	/* Everything the record is made of, in one place: the summary under the name, the panel
-	   beside it and the form are three surfaces over the same facts. */
 	const recordValues = $derived({
 		name: set?.name ?? '',
 		details: set?.notes ?? '',
@@ -112,18 +103,13 @@
 	let busy = $state(false);
 	let confirmDelete = $state(false);
 
-	/* Sharing a set shares its pictures, and keeps doing so as more of them arrive, which is the
-	   point of sharing a subject rather than a folder: it reaches next month's pictures without
-	   anybody going back to it. */
 	let shareOpen = $state(false);
 	const shareTarget = $derived<ShareTarget | null>(
 		set ? { type: 'photo_set', id: set.id, label: set.name } : null
 	);
-	/* The numbers beside the tab words. */
 	const counts = new TabCounts();
 	let editing = $state(false);
 
-	/* What this page can do to this album, behind the one door every entity page wears. */
 	const options = $derived<Verb[]>(
 		session.isAdmin
 			? [
@@ -143,10 +129,8 @@
 				]
 			: askForThing(false, 'photo_set', set)
 	);
-	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);
 
-	/* WHO MADE IT, for the line under the name. */
 	let madeBy = $state<Maker | null>(null);
 	let madeByFor = $state('');
 	$effect(() => {
@@ -158,11 +142,8 @@
 		});
 	});
 
-	/** The whole record, saved once. The name and the details go to two routes because they are two
-	 *  routes; what changed is what is sent. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!set) return;
-		/* Held from the press: the page may be on another Photo Set before the last write goes. */
 		const one = set;
 		const wanted = String(draft.name ?? '').trim() || one.name;
 		if (wanted !== one.name) {
@@ -177,10 +158,8 @@
 	}
 
 	$effect(() => counts.follow('photo_set', setId));
-	/* The strip's numbers follow the library as its walls do: History has no wall to report one. */
 	reloadOnLibraryChange(() => counts.refresh());
 
-	/* How many files the Files tab holds while picks filter it (null: nothing picked). */
 	let narrowedFiles = $state<number | null>(null);
 	let narrowedAsk = 0;
 	$effect(() => {
@@ -199,11 +178,8 @@
 	const tabs = $derived([
 		...tabsFor('photo_set', setId, `/photo-sets/${setId}`, {
 			...counts.current,
-			// The filtered figure while picks are in force, the record's own otherwise. See `narrowedFilesTotal`.
 			files: narrowedFiles ?? set?.item_count
 		}),
-		/* And it wears its number: the strip is a MAP of what this page can show, and one bare
-		   word on a row of numbered ones reads as a tab nobody has looked at yet. */
 		{
 			id: HISTORY,
 			label: 'History',
@@ -213,7 +189,6 @@
 		}
 	]);
 
-	/* This account's own opinion of the set, not the set's. */
 	async function heart(favorite: boolean) {
 		if (!set) return;
 		try {
@@ -252,7 +227,6 @@
 		}
 	}
 
-	/* What somebody wrote about the set. */
 	async function saveNotes(event: SubmitEvent) {
 		event.preventDefault();
 		if (!set || busy) return;
@@ -270,9 +244,6 @@
 		}
 	}
 
-	/* The cover, chosen from the set itself, which is the only place it can honestly be chosen
-	   from, since a cover is a picture of what is inside. */
-	/* Bound to its own id: the header's Undo may be pressed once another Photo Set is on screen. */
 	const coverOf =
 		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
 			subject.value = await api.put<PhotoSet>(`/photo-sets/${one}/cover`, {
@@ -296,8 +267,6 @@
 		}
 	}
 
-	/* A picture from OUTSIDE the album, which is the one thing "chosen from the set itself"
-	   above could not answer: an album may have no single picture that stands for it. */
 	async function uploadCover(file: File) {
 		if (!set) return;
 		const form = new FormData();
@@ -306,8 +275,6 @@
 		toasts.show('Cover set', { tone: 'success' });
 	}
 
-	/* Taking a picture out of the set. It leaves the grouping and stays exactly where it is on
-	   disk, which is what the wording has to say. */
 	async function takeOut(assetId: string, forget: (id: string) => void) {
 		if (!set) return;
 		const { id, name: called } = set;
@@ -317,8 +284,6 @@
 				body: { asset_ids: [assetId] }
 			});
 			forget(assetId);
-			// The set's History thread records this, so it is told immediately, as every other
-			// write in this tab that a history shows does.
 			recorded.changed();
 			if (set) subject.amend(id, { item_count: Math.max(0, set.item_count - 1) });
 			toasts.show(['Removed from ', thing('photo_set', id, called), ". The file hasn't moved."], {
@@ -335,8 +300,6 @@
 	async function remove() {
 		await deleteFromPage('photo_set', set, (one) => api.del(`/photo-sets/${one}`), here);
 	}
-	/* The trail, handed to whichever grid is showing and drawn by the frame's band above the
-	   identity band: the same trail on every tab of this page. */
 	const crumbs = $derived<Crumb[]>([
 		{ label: 'Photo Sets', href: '/photo-sets' },
 		{ label: set?.name ?? '' }
@@ -345,9 +308,6 @@
 
 <svelte:head><title>Photo Set</title></svelte:head>
 
-<!-- A link dropped anywhere on this page is fetched and filed under it, exactly as one
-     dropped on its card on the wall is. Only while there IS one: a page still settling
-     has no id to aim at. See `EntityDropZone`. -->
 {#if set}
 	<EntityDropZone kind="photo_set" id={set.id} name={set.name} />
 {/if}
@@ -366,7 +326,6 @@
 {:else}
 	{@const shot = set}
 	{#snippet tabStrip()}
-		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
 		{#if counts.answered}
 			<EntityTabs
 				tabs={tabsCarryingPicks(tabs, page.url)}
@@ -376,8 +335,6 @@
 		{:else}
 			<HeaderSkeleton look="tabs" />
 		{/if}
-		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
-		     them. Draws nothing while nothing is picked. See `picks.ts`. -->
 		<PickedFilter />
 	{/snippet}
 
@@ -431,17 +388,12 @@
 	{/snippet}
 
 	{#if editing}
-		<!-- Editing takes the page. See the person's, which explains why. -->
 		<PageFrame header={identity}>
 			{#snippet children()}
 				{@render editing_form()}
 			{/snippet}
 		</PageFrame>
 	{:else if showingHistory}
-		<!-- The thread, in the frame every other screen uses. -->
-		<!-- History draws the identity and the tab strip in the shape every other tab does
-		     (`PageAbove`, then the strip as the heading row), so the strip stands at one height
-		     on every tab. -->
 		<EntityHistory
 			{crumbs}
 			{identity}
@@ -476,12 +428,7 @@
 							/>
 						{/snippet}
 						{#snippet menuExtra(item, grid)}
-							<!-- The two things this screen can do to a picture that the grid knows nothing about.
-						     Admin only, because both change what everybody sees: the cover is the set's face,
-						     and membership is what the set IS. -->
 							{#if session.isAdmin}
-								<!-- Two parts of the menu, in its order: filing (what the set holds), then
-							     changing the set (its face). -->
 								<ContextMenuGroup>
 									<ContextMenuItem
 										label="Remove from this Photo Set"
@@ -534,8 +481,6 @@
 	/>
 {/if}
 
-<!-- The pencil's sheet. The same files this page's own wall shows, and the same route the
-     right-click menu already writes through: one way to set a cover, reached from two places. -->
 {#if set}
 	<PickPicture
 		bind:open={pickingPicture}

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file taken in is refused, before a byte lands, by a library folder Sift may not write in."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ async def test_a_read_only_folder_refuses_the_file_and_nothing_lands(
 ) -> None:
     from sift.kernel.paths import is_writable as real
 
-    # Windows ignores chmod, so the filesystem's answer is faked for this library alone.
     def refusing_here(path: Path, **_options: str) -> bool:
         return False if root_path in (path, *path.parents) else real(path)
 

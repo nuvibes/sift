@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The firewall's last answer, so a screen never waits on the app starting PowerShell to read it.
-
-The app's read takes over a second each time. A read answers what is kept and, once that is a
-minute old, asks the app again behind its answer; only the first read of a launch waits.
-"""
 
 from __future__ import annotations
 
@@ -16,15 +11,12 @@ from sift.slices.desktop.models import FirewallView
 
 log = get_logger(__name__)
 
-#: How old the kept answer may get before a read asks the app again, behind the answer it gives.
 FRESH_SECONDS = 60.0
 
 Ask = Callable[[], Awaitable[FirewallView]]
 
 
 class KeptFirewall:
-    """One app's last firewall answer and when it was given."""
-
     def __init__(self) -> None:
         self._answer: FirewallView | None = None
         self._at = 0.0
@@ -32,7 +24,6 @@ class KeptFirewall:
         self._behind: asyncio.Task[None] | None = None
 
     async def read(self, ask: Ask) -> FirewallView:
-        """The kept answer, asked again behind it once it is `FRESH_SECONDS` old."""
         answer = self._answer
         if answer is None:
             async with self._first:
@@ -49,19 +40,15 @@ class KeptFirewall:
         try:
             self.keep(await ask())
         except Exception as error:
-            # The last answer stands; the next read asks again.
             log.info("desktop.firewall_reread_failed", reason=type(error).__name__)
 
     def keep(self, answer: FirewallView) -> FirewallView:
-        """Keep what the app answered, a read or the state after opening the port."""
         self._answer, self._at = answer, time.monotonic()
         return answer
 
 
-#: By the app's address: a new launch of the app is another app.
 _KEPT: dict[str, KeptFirewall] = {}
 
 
 def kept_for(address: str | None) -> KeptFirewall:
-    """The kept answer of the app at `address`."""
     return _KEPT.setdefault(str(address), KeptFirewall())

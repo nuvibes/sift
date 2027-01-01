@@ -1,7 +1,3 @@
-/*
- * The mark on a face Sift is asking about: one glyph, in the accent. A face with a name wears none,
- * whoever gave the name, so the question is the only mark there is.
- */
 import { readFileSync } from 'node:fs';
 
 import { afterEach, expect, it } from 'vitest';

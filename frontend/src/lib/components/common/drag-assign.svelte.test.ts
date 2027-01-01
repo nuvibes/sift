@@ -1,17 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ASSIGN_TYPE, carriesAssign, readAssign, startAssign } from './drag-assign.svelte';
 
-/* The drag that files something without moving it.
- *
- * The payload carries ids and nothing else. That is the property worth guarding: there is no path
- * in it, so the gesture has no way to move a file even if somebody later wired it to something
- * that could.
- *
- * The private media type is the other half. `text/plain` is readable by any page and writable by
- * any page, so a drag out of a text editor would otherwise arrive looking like a valid asset id.
- */
-
-/** A DataTransfer good enough to carry a payload. jsdom does not implement one. */
 function transfer(initial: Record<string, string> = {}) {
 	const store = new Map(Object.entries(initial));
 	return {
@@ -60,8 +49,6 @@ describe('what a drag carries', () => {
 
 describe('what it refuses to read', () => {
 	it('ignores a drag from somewhere else entirely', () => {
-		// The whole reason for the private type. Text dragged out of another application arrives
-		// as text/plain, and reading that would let any page hand this one an asset id.
 		const data = transfer({ 'text/plain': JSON.stringify({ kind: 'asset', ids: ['a1'] }) });
 
 		expect(readAssign(dragEvent(data))).toBeNull();
@@ -94,8 +81,7 @@ describe('deciding whether to accept a drop', () => {
 	});
 
 	it('reads the type list rather than the payload', () => {
-		// During dragover the browser exposes only the types, never the data. A target that
-		// decided by reading the payload would refuse every drop it was actually offered.
+		// quirk: A browser shows only a drag's types during dragover, never its data
 		const data = transfer({ [ASSIGN_TYPE]: '' });
 
 		expect(carriesAssign(dragEvent(data), 'asset')).toBe(true);

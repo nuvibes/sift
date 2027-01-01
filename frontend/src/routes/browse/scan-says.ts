@@ -1,10 +1,7 @@
-/* What an empty library says while its first scan waits or runs, in the words its task uses. */
-
 import type { TaskRecord } from '$lib/jobs/standing';
 
 interface ScanSays {
 	says: string;
-	/** The words before the link to Tasks and Activity. */
 	follow: string;
 }
 
@@ -27,7 +24,6 @@ const SAYS: Record<Going, ScanSays> = {
 	held: QUEUED
 };
 
-/** Null where no scan is waiting or running, so one is offered. */
 export function scanSays(record: TaskRecord | null): ScanSays | null {
 	if (record === null) return null;
 	const { state, held, running, waiting } = record;

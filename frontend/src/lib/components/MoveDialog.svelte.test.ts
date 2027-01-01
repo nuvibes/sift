@@ -1,8 +1,3 @@
-/*
- * The sentence about the disk is always there, the count is in the question, and nothing goes until
- * a destination is chosen.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -10,10 +5,6 @@ import { api, ApiError } from '$lib/api/client';
 import type { MovedFiles } from '$lib/library/into-sight';
 import MoveDialog from './MoveDialog.svelte';
 
-/*
- * The picker stood in for: jsdom cannot lay out the listbox, so this writes the bound value
- * directly.
- */
 const picker = vi.hoisted(() => ({ props: null as { value: string } | null }));
 
 const stored = vi.hoisted(() => ({
@@ -31,7 +22,6 @@ vi.mock('$lib/components/common', async (importOriginal) => ({
 	}
 }));
 
-/* After the sheet is on screen: it clears the choice on every open. */
 function choose(folderId: string) {
 	picker.props!.value = folderId;
 	flushSync();

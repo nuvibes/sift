@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The first open of a database tries again, for a few seconds, on a disk error alone.
-
-Windows lets go of a killed process's files in its own time, and until it has, the file can
-answer a disk error to the next process that opens it."""
 
 from __future__ import annotations
 
@@ -17,7 +13,6 @@ from sift.kernel import db as db_module
 from sift.kernel.db import Database
 from sift.testing.recorded_asyncio import RecordedAsyncio
 
-#: SQLite's codes: SQLITE_IOERR_SHORT_READ, SQLITE_BUSY, SQLITE_CANTOPEN, SQLITE_CORRUPT, SQLITE_NOTADB.
 _IOERR_SHORT_READ = 10 | (2 << 8)
 _BUSY = 5
 _CANTOPEN = 14
@@ -32,9 +27,6 @@ def _error(code: int, text: str) -> sqlite3.OperationalError:
 
 
 class _Failing:
-    """`Database._set_up` answering `error` on its first `times` opens of the writer (or of any
-    connection, `writers_only` False), counted."""
-
     def __init__(
         self,
         monkeypatch: pytest.MonkeyPatch,

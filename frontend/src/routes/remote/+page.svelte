@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Remote: the phone as a remote for what is already open at the desk. */
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import RemoteScreen from '$lib/remote/RemoteScreen.svelte';

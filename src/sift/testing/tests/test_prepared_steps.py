@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test's new database is given the library this process made with this code's own steps, and it
-is the one those steps make. A test that could tell the difference gets the steps themselves."""
 
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ pytestmark = pytest.mark.integration
 _SCHEMA = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name"
 _TABLES = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name"
 
-#: The PRAGMAs that do something, or read the whole file, when they are asked.
 _ACTS = {
     "foreign_key_check",
     "incremental_vacuum",
@@ -40,7 +37,6 @@ _ACTS = {
     "shrink_memory",
     "wal_checkpoint",
 }
-#: What differs between any two files, and what only says what has been used so far.
 _OF_THE_FILE = {"data_version", "database_list", "freelist_count", "page_count", "schema_version"}
 _OF_THE_USE = {"module_list", "_opened", "_point_cookie"}
 
@@ -65,23 +61,21 @@ async def opened(tmp_path: Path) -> AsyncIterator[Opened]:
 
 
 async def _all(database: Database) -> dict[str, list[str]]:
-    """The schema, and every table's rows, each as text and in order."""
     found = {"": [repr(tuple(row)) for row in await database.fetch_all(_SCHEMA)]}
     for (table,) in await database.fetch_all(_TABLES):
-        # nosemgrep: sift-no-string-built-sql (a table's name, read from the schema)
+        # nosemgrep: sift-no-string-built-sql
         rows = await database.fetch_all(f'SELECT * FROM "{table}"')  # noqa: S608
         found[str(table)] = sorted(repr(tuple(row)) for row in rows)
     return found
 
 
 async def _left_on(database: Database) -> dict[str, object]:
-    """Every setting of the writer's connection, and every plain value the database object holds."""
     found: dict[str, object] = {}
     async with database.write() as connection:
         for (name,) in await connection.execute_fetchall("SELECT name FROM pragma_pragma_list"):
             if name in _ACTS or name in _OF_THE_FILE:
                 continue
-            # nosemgrep: sift-no-string-built-sql (a setting's name, read from SQLite)
+            # nosemgrep: sift-no-string-built-sql
             rows = await connection.execute_fetchall(f"PRAGMA {name}")
             found[str(name)] = [tuple(row) for row in rows]
     plain = (bool, int, str, type(None))
@@ -124,7 +118,6 @@ async def test_a_marked_test_runs_the_steps(opened: Opened) -> None:
 
 @pytest.fixture
 async def made(opened: Opened) -> None:
-    """This process's library, made by the start of a test that was without."""
     await opened("first.sqlite3")
     if STATE.wanted is not None:
         await asyncio.to_thread(pytest_runtest_setup, cast(pytest.Item, STATE.item))

@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Forgetting marks over a selection, from the Loops wall.
- *
- * The behaviour worth pinning is not the wording on its own: it is that the rows come off the
- * screen on the server's word, that the exception goes through the one place that knows how to say
- * it, and that ONE request covers the whole selection rather than one per mark.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,8 +32,6 @@ beforeEach(() => {
 
 describe('what the verb says', () => {
 	it('says Delete and names the LOOP, never the file, however many there are', () => {
-		// The whole wording problem on this wall: the shared file verb is hidden here because it
-		// removes the video, so this one names what it deletes. Never "Forget".
 		expect(forgetLabel(1)).toBe('Delete this Loop');
 		expect(forgetLabel(12)).toBe('Delete 12 Loops');
 		expect(forgetLabel(1)).not.toMatch(/forget|file|video/i);
@@ -58,7 +49,6 @@ describe('what the verb says', () => {
 
 	it('names the one Loop, or links the file it was cut from where it had no name', () => {
 		const only = { name: 'the splash', asset_id: 'a1', file_name: 'a.mp4' };
-		// The Loop is gone, so its name opens nothing.
 		expect(forgottenWords({ changed: 1, only })).toEqual([
 			"Deleted the Loop the splash. This didn't delete any files."
 		]);
@@ -96,8 +86,6 @@ describe('forgetting a selection', () => {
 	});
 
 	it('hands the exception to the ONE place that knows how to say it', async () => {
-		// Not a sentence written here. A dozen screens answer this shape and only one of them would
-		// remember the Unlock button; `announceSkipped` is where that is settled.
 		sent.post.mockResolvedValue(answer({ changed: 1, skipped: 1, reason: 'not yours' }));
 
 		await forgetLoops(['a', 'b'], vi.fn());

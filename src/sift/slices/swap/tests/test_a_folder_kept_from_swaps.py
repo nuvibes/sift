@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's "Don't swap": the route sets the mark with one History line each way, a file under
-the folder is out of every swap and says which folder keeps it out, and the picks' weight counts
-it among what is left out."""
 
 from __future__ import annotations
 
@@ -12,7 +9,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger the mark is recorded in)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Role
 from sift.kernel.access.viewer import Concealment
@@ -113,11 +110,9 @@ async def test_a_folder_in_hidden_is_named_only_while_hidden_is_unlocked(
     admin = await create_user(temp_db, Role.ADMIN)
     await temp_db.execute("UPDATE folders SET keep_from_swaps = 1 WHERE id = 'f-beach'")
     await hide(temp_db, "folder", "f-beach", admin.id)
-    # Left out of every wall, or drawn there as a locked tile: no name either way.
     for reader in (admin, replace(admin, concealment=Concealment.PLACEHOLDER)):
         (locked,) = await refusal.refused_by(access, temp_db, reader, "asset", "a-shore")
         assert (locked.kind, locked.id, locked.name) == ("folder", None, None)
-    # Its own mark is not a folder above it.
     assert await refusal.refused_by(access, temp_db, admin, "folder", "f-beach") == []
     opened = await access.load_viewer(admin.id, show_hidden=True)
     assert opened is not None
@@ -130,8 +125,6 @@ async def test_a_folder_in_hidden_is_named_only_while_hidden_is_unlocked(
 async def test_the_swap_chooser_leaves_a_marked_folders_files_out_and_counts_them(
     library: Library,  # noqa: F811
 ) -> None:
-    """A person picked whole: the file of theirs inside a folder kept out of swaps is not offered,
-    and the total under the picks counts it among what a mark elsewhere keeps back."""
     from sift.slices.swap import offer
     from sift.slices.swap.models import Chosen
     from sift.slices.swap.weight import left_out

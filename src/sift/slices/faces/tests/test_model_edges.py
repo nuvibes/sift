@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The edges of the model side: a refusal from the preparation pool that is not the one a caller
-acts on keeps its own type, a block of descriptions that cannot share one shape is refused, a
-middle of nothing stays nothing, and either runner hands back blocks the caller owns."""
 
 from __future__ import annotations
 
@@ -31,8 +28,6 @@ pytestmark = pytest.mark.unit
 
 
 class Refusing:
-    """A preparation pool, or a model process, whose step failed with an error of `kind`."""
-
     def __init__(self, kind: str) -> None:
         self.kind = kind
 
@@ -51,7 +46,6 @@ class Refusing:
 
 
 def test_a_detector_step_that_failed_for_another_reason_is_not_dressed_as_a_poor_face() -> None:
-    """Only the alignment refusal becomes the caller's own type; anything else stays a failure."""
     detector = AnchorDetector(None, detector_loaded("accurate"), preparer=Refusing("MemoryError"))  # type: ignore[arg-type]
 
     with pytest.raises(steps.StepFailed) as failure:
@@ -71,7 +65,6 @@ def test_a_describing_step_that_failed_for_another_reason_is_not_a_batch_refusal
 
 
 def test_descriptions_of_different_lengths_are_refused_one_block() -> None:
-    """Two models' descriptions in one block would be read as rows of the wrong width."""
     one = recognize.pack((1.0, 0.0))
     other = recognize.pack((1.0, 0.0, 0.0))
 
@@ -80,7 +73,6 @@ def test_descriptions_of_different_lengths_are_refused_one_block() -> None:
 
 
 def test_the_middle_of_descriptions_that_cancel_out_is_left_at_nothing() -> None:
-    """Never divided by a length of nothing: the middle stays all zeros, as four-byte floats."""
     block = np.array([[0.6, 0.8], [-0.6, -0.8]], dtype="<f4")
 
     middle = regroup_steps.middle(block)
@@ -110,7 +102,6 @@ def test_the_runner_in_this_process_hands_each_answer_back_in_a_block_of_its_own
         blocks = Runner(settings, machine()).run_shared(loaded, picture)  # type: ignore[arg-type]
 
     try:
-        # The input crossed as the array its block holds, and every output is a block it owns.
         assert handed[0].tolist() == [[7.0, 7.0]]
         assert [block.array.tolist() for block in blocks] == [one.tolist() for one in _answers()]
         assert not any(block.released for block in blocks)
@@ -144,7 +135,6 @@ def test_the_runner_in_a_process_of_its_own_hands_back_the_blocks_it_was_answere
 def test_a_card_lost_while_answering_in_blocks_names_the_input(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, in_a_process_of_its_own: bool
 ) -> None:
-    """The shared-block answer says what was being worked on, as the plain one does."""
     from structlog.testing import capture_logs
 
     from sift.kernel.ml.child import ChildRunner as KernelChildRunner

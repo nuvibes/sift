@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Partway through a read, each file the count found is in the library or still to read, not both."""
 
 from __future__ import annotations
 

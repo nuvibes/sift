@@ -98,7 +98,6 @@ def _level(alert: dict[str, object]) -> str:
 
 
 def written_out(folder: Path, areas: set[str]) -> tuple[list[Finding], list[str]]:
-    """Vale over the copy written out of code and the root files; the proof's misses, if any."""
     written = copy_extract.write(folder, areas)
     config = folder / ".vale.ini"
     config.write_text(copy_extract.vale_config(SITE / "styles"), encoding="utf-8", newline="\n")
@@ -128,7 +127,6 @@ def written_out(folder: Path, areas: set[str]) -> tuple[list[Finding], list[str]
 
 
 def docs_pages() -> list[Finding]:
-    """The copy rules over the docs pages as written. Every other docs rule is `check_docs.py`'s."""
     vocab = vocabulary.load()
     checks = docs_vale_rules.copy_checks(vocab)
     alerts = run_vale(SITE / ".vale.ini", ["src/content/docs", "openings"], SITE)
@@ -155,7 +153,6 @@ def docs_pages() -> list[Finding]:
 
 
 def row_findings(areas: set[str]) -> list[Finding]:
-    """A settings row's shape, listed for the areas that hold rows (counted by their own gates)."""
     shape = vocabulary.row_shape()
     levels = shape["levels"]
     found: list[Finding] = []
@@ -170,7 +167,6 @@ def row_findings(areas: set[str]) -> list[Finding]:
 
 
 def everything(areas: set[str]) -> tuple[list[Finding], list[str]]:
-    """Every finding in the areas named, and the Vale proof's misses."""
     with tempfile.TemporaryDirectory(prefix="sift-copy-") as scratch:
         found, misses = written_out(Path(scratch), areas)
     if "docs" in areas:
@@ -181,7 +177,6 @@ def everything(areas: set[str]) -> tuple[list[Finding], list[str]]:
 
 
 def counts(found: list[Finding]) -> dict[str, dict[str, int]]:
-    """Errors and warnings per file, from the findings this gate counts (not a row's shape)."""
     out: dict[str, dict[str, int]] = {level: {} for level in COUNTED}
     for one in found:
         if one.level in COUNTED and not one.rule.startswith("row."):
@@ -190,7 +185,6 @@ def counts(found: list[Finding]) -> dict[str, dict[str, int]]:
 
 
 def gate(found: list[Finding], misses: list[str]) -> list[str]:
-    """Every complaint: each error and warning (held at zero everywhere), and the proof's misses."""
     complaints = [f"the copy rules read differently in Vale: {miss}" for miss in misses]
     faults = [one for one in found if one.level in COUNTED and not one.rule.startswith("row.")]
     if faults:

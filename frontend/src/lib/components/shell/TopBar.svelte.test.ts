@@ -1,12 +1,3 @@
-/* The bar across the top, and the rule about what may be on it.
- *
- * Only what spans every screen. Search is a way into the whole library, the vault control is also
- * the panic button and has to be reachable from wherever somebody is standing, and Add is the same
- * action whatever is on screen. Anything belonging to one page sits on that page's own header row,
- * and the test for that is here rather than there: a control creeping back onto this bar is the
- * failure, and this is the file that notices.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -23,7 +14,6 @@ import { searchBox } from '$lib/search/search.svelte';
 import { gridAutoplay } from '$lib/grid/autoplay.svelte';
 import { pageTrail } from './trail.svelte';
 
-/* Left unanswered on purpose: whether Smart Search is ready, read on the way past. */
 noServerAt('/api/semantic/available', '/api/messages/unread');
 
 const mocks = vi.hoisted(() => ({
@@ -42,10 +32,6 @@ vi.mock('$app/navigation', () => ({ goto: () => Promise.resolve(), afterNavigate
 
 let host: HTMLElement;
 
-/* The vault control is drawn only once the vault's own state has arrived, which is deliberate:
- * drawn immediately, it would say Hidden is locked and then correct itself, so every
- * reload of an open vault would flash shut. Without that state set here, every test would measure
- * a bar with no vault control on it at all, and two of them assert it IS there. */
 beforeEach(() => {
 	vault.loaded = true;
 });
@@ -58,8 +44,6 @@ afterEach(() => {
 	host?.remove();
 });
 
-/* What every control on the bar is called. The icon buttons name themselves through the glyph they
- * hold rather than on the button, so reading the button alone finds nothing at all. */
 function named(root: HTMLElement): string[] {
 	return [...root.querySelectorAll('button')].map((button) =>
 		[
@@ -82,11 +66,6 @@ function render() {
 
 describe('the account control', () => {
 	it('is not on the bar at all', () => {
-		/*
-		 * One account icon per screen: the sidebar carries a Profile row with that glyph. Sign out
-		 * lives on the profile page that row goes to, and locking is Ctrl+L and the Hidden control
-		 * beside it.
-		 */
 		render();
 
 		expect(host.querySelector('.session')).toBeNull();
@@ -96,19 +75,6 @@ describe('the account control', () => {
 
 describe('what else is on it', () => {
 	it('carries the sidebar toggle, the hidden-items control and Add', () => {
-		/*
-		 * What the bar draws when the screen under it has published nothing: the sidebar toggle,
-		 * search, the vault and Add, plus the screen's own menus.
-		 *
-		 * The screen's menus live up here because the alternative is every screen growing its own
-		 * row (a filter bar in the grid, an order dropdown on People, another on Sites) or one
-		 * shared row under this one, which is two bars that both look global with the difference
-		 * between them needing to be explained.
-		 *
-		 * There is no kept-filters trigger. What somebody has kept is kept across every screen, but
-		 * reaching for a filter you kept is part of deciding how to filter, so the kept filters
-		 * are at the foot of the filter panel.
-		 */
 		render();
 
 		const joined = named(host).join(' | ').toLowerCase();
@@ -118,42 +84,14 @@ describe('what else is on it', () => {
 		expect(joined).toContain('lock hidden');
 		expect(joined).toContain('add');
 
-		/*
-		 * And the three that act on the screen are drawn too, on a screen that has published
-		 * nothing at all.
-		 *
-		 * Absent there, the bar would be four controls wide on Browse, two on a wall of people and
-		 * one on Tags, and the survivors would slide sideways each time to close the gap: learning
-		 * where Sort is on one screen would buy nothing on the next. So the bar has one shape and
-		 * only the state of a control changes, as the size slider does with `Nothing to resize on
-		 * this screen` on it.
-		 */
 		expect(joined).toContain('filter');
 		expect(joined).toContain('sort by');
 		expect(joined).toContain('preview');
 	});
 
 	it('draws them unavailable, rather than merely drawing them', () => {
-		/*
-		 * The other half of the rule above, and the half that could rot silently: a bar that drew
-		 * Filter and Sort on Settings and left them PRESSABLE would open a panel about files over a
-		 * screen that has none. Drawn is not the claim: drawn and visibly refusing is.
-		 *
-		 * Asked of the real attribute rather than of a class, because `disabled` is what stops the
-		 * click, what a screen reader reads out, and what the dimming rule keys off. A test that
-		 * checked the opacity would pass on a control that still worked.
-		 */
 		render();
 
-		/*
-		 * The accessible name, not the text.
-		 *
-		 * These triggers are marks alone, so what is in the button is one ligature and nothing
-		 * else. Reading the text would find "" for every control and this test would go green
-		 * having compared three empty strings, which is the worst way for it to fail.
-		 *
-		 * `words` still strips the ligature, for the controls on this bar that do have a label.
-		 */
 		const nameOf = (one: Element) => (one.getAttribute('aria-label') || words(one)).toLowerCase();
 
 		const off = [...host.querySelectorAll('button')].filter((one) => one.disabled);
@@ -162,28 +100,17 @@ describe('what else is on it', () => {
 		expect(names).toContain('filter');
 		expect(names).toContain('sort by');
 
-		// And there is no kept-filters trigger to be either: the kept filters are
-		// drawn at the foot of the filter panel. Asserted rather than dropped, so its return would be
-		// a decision somebody took rather than a line nobody noticed.
 		const saved = [...host.querySelectorAll('button')].find((one) =>
 			nameOf(one).includes('saved filters')
 		);
 		expect(saved).toBeUndefined();
 
-		/* The slider is an input rather than a button. Reached by element and not through the button
-		   sweep above: looked for among the BUTTONS, "tile size" could never be found or fail, since
-		   a range input is never one. */
 		const slider = host.querySelector('input[type="range"]');
 		expect(slider).not.toBeNull();
 		expect((slider as HTMLInputElement).disabled).toBe(true);
 	});
 
 	it('leaves the hidden-items control off until the vault has said which way it is', () => {
-		/* The control names its own state ("Unlock Hidden" against "Lock Hidden") so
-		 * drawing it before that state arrives means drawing it wrong and then correcting it. On a
-		 * reload with the vault open that is a flash of "shut" over something that is not.
-		 *
-		 * The rest of the bar is unaffected: the gap is one control, not a bar that has not loaded. */
 		vault.loaded = false;
 		render();
 
@@ -194,7 +121,6 @@ describe('what else is on it', () => {
 	});
 
 	it('and offers the hidden-items control to a guest as well', () => {
-		// Hiding is personal, so a guest has their own to open and this is what opens it.
 		mocks.session.isAdmin = false;
 		render();
 
@@ -232,13 +158,7 @@ describe('the tile size, at every width', () => {
 	});
 });
 
-/*
- * Where the bar's labels open: below it, since the window's title strip is drawn over everything
- * above it; the screen menus open away from whichever edge their row is on. Read from the source,
- * since the label only exists while it is showing.
- */
 describe('the labels on the bar', () => {
-	/** Every `<Tooltip ...>` opening tag in a file, braces respected. */
 	function tooltipTags(text: string): string[] {
 		const tags: string[] = [];
 		for (let at = text.indexOf('<Tooltip'); at !== -1; at = text.indexOf('<Tooltip', at + 1)) {
@@ -255,8 +175,6 @@ describe('the labels on the bar', () => {
 		return tags;
 	}
 
-	// SearchBox's two modes are the Tabs primitive's icon tabs, whose tooltips Tabs itself
-	// opens at the bottom; the box writes no label of its own.
 	it.each([
 		['TopBar', topBarSource, /placement="bottom"/],
 		['ScreenMenus', screenMenusSource, /placement=\{labelSide\}/]
@@ -267,18 +185,11 @@ describe('the labels on the bar', () => {
 	});
 });
 
-/*
- * At a phone's width the bar is one line of squares: the search and one control for Filter and Sort
- * at the start, Add at the end. The unit environment answers only a plain `screen` media
- * rule, so the phone rules are read with their condition swapped for it; which CONTROLS are drawn
- * is a branch in the markup, on `phone`, and is set directly.
- */
 describe("the bar at a phone's width", () => {
 	afterEach(() => {
 		removeStyles();
 		phoneWidth.yes = false;
 		screenBar.close();
-		// What a screen published stays in the store until another screen replaces it.
 		const done = Symbol('done');
 		screenBar.publish(done, {});
 		screenBar.release(done);
@@ -299,17 +210,11 @@ describe("the bar at a phone's width", () => {
 		expect(getComputedStyle(host.querySelector('.actions') as HTMLElement).justifyContent).toBe(
 			'flex-end'
 		);
-		// The rail is off the screen and there is no hover: neither control has a job here.
 		expect(getComputedStyle(host.querySelector('.collapse') as HTMLElement).display).toBe('none');
 		expect(getComputedStyle(host.querySelector('.preview') as HTMLElement).display).toBe('none');
 	});
 
 	it('draws a search square over cards, which opens the search the shortcut opens', () => {
-		/*
-		 * The field squeezed beside the squares would come out about 72px wide with its words cut at
-		 * three letters. Drawn in place rather than beside a hidden field: a field hidden by a stylesheet
-		 * is a second search box in the tab order.
-		 */
 		phoneWidth.yes = true;
 		screenBar.publish(Symbol('people'), { filterable: true, subject: 'person' });
 		render();
@@ -341,7 +246,6 @@ describe("the bar at a phone's width", () => {
 	});
 
 	it('opens the sheet on a screen that orders and does not filter', () => {
-		/* The sheet holds the orders too, so a screen with orders and no facets still has one. */
 		phoneWidth.yes = true;
 		screenBar.publish(Symbol('wall'), {
 			filterable: 'Nothing to filter here',
@@ -444,10 +348,6 @@ describe("the bar at a phone's width", () => {
 	});
 });
 
-/*
- * Filter, Sort by and the search box are one centre group between two equal ends, so its midpoint
- * is the bar's; the ends pack against it, with the collapse and Add at the edges.
- */
 describe('the centre group and the two ends', () => {
 	afterEach(() => {
 		removeStyles();
@@ -489,7 +389,6 @@ describe('the centre group and the two ends', () => {
 		const bar = host.querySelector('.topbar') as HTMLElement;
 		applyStyles(topBarSource, bar);
 
-		// The trail has no floor of its own and never sizes its end: it takes what is left.
 		const trail = getComputedStyle(host.querySelector('.trail') as HTMLElement);
 		expect(trail.minInlineSize).toBe('0px');
 		expect(trail.contain).toBe('inline-size');
@@ -498,18 +397,12 @@ describe('the centre group and the two ends', () => {
 		);
 		const trailing = host.querySelector('.trailing') as HTMLElement;
 		expect(getComputedStyle(trailing).marginInlineStart).toBe('auto');
-		// The end group is measured whole, so neither of its parts may shrink.
 		expect(getComputedStyle(trailing).flexShrink).toBe('0');
 		expect(getComputedStyle(host.querySelector('.near') as HTMLElement).flexShrink).toBe('0');
 		expect(getComputedStyle(bar).getPropertyValue('gap')).toBe('var(--space-3)');
 	});
 });
 
-/*
- * Hidden holds one place on every screen: straight after the play control, before anything a
- * screen puts up on this bar. Theater puts up its Sound control and its key sheet, and the row
- * reads Play everything, Hidden, Sound, rather than the vault wandering to after them.
- */
 describe('the order of the controls about the whole window', () => {
 	afterEach(() => {
 		const done = Symbol('done');
@@ -535,11 +428,6 @@ describe('the order of the controls about the whole window', () => {
 	});
 });
 
-/*
- * The preview control is named for what pressing it will do. Named for the state the tiles are
- * in, the tooltip over the lit control would say "Preview everything visible" while everything
- * visible was already previewing, and read backwards on every press.
- */
 describe('the preview control on a wall of files', () => {
 	afterEach(() => {
 		if (gridAutoplay.mode === 'visible') gridAutoplay.toggle();
@@ -565,8 +453,6 @@ describe('the preview control on a wall of files', () => {
 });
 
 describe("the screen's trail, on the search box's line", () => {
-	/* A frame says its trail and the bar draws it, so a trailed screen starts on the same line as
-	   every other. On a phone the bar is a row of squares and the frame draws the trail instead. */
 	const owner = Symbol('a frame');
 
 	afterEach(() => {

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files part way through a move between two disks: one row each, written before the first byte.
-
-A move across disks is a copy, a check, a rename into place, a repoint of the file's location and
-the removal of the first copy. Each step is recorded here as it is reached, so a stop at any moment
-can be finished or taken back at the next start, and a scan between two steps can leave both ends
-of the move alone (`moving_at`)."""
 
 from __future__ import annotations
 
@@ -48,8 +42,6 @@ _INDEXES = (
     " ON file_transfers(from_root_id, from_rel_path)",
 )
 
-# A folder becoming a library folder of its own at another place: `to_root_id` is chosen before
-# the library folder row is written, so the row and the change name it alike at every step.
 _CREATE_FOLDERS = """
 CREATE TABLE IF NOT EXISTS folder_transfers (
   id            TEXT PRIMARY KEY,
@@ -79,22 +71,14 @@ register_schema_initializer(COMPONENT, VERSION, initialize, baseline=1)
 
 
 class Step(StrEnum):
-    """How far a move got. Each is written only once what it names is true on the disk."""
-
-    #: Nothing is at the target yet but, perhaps, a part-written copy under the staging name.
     INTENT = "intent"
-    #: The staging copy was read back whole and matches: `size_bytes` and `digest` say what it is.
     VERIFIED = "verified"
-    #: The copy has its real name at the target; the location still names the first copy.
     PLACED = "placed"
-    #: The location names the target; the first copy is still to be removed.
     REPOINTED = "repointed"
 
 
 @dataclass(frozen=True, slots=True)
 class Transfer:
-    """One move between two disks, and the step it has reached."""
-
     id: str
     location_id: str
     asset_id: str
@@ -107,7 +91,6 @@ class Transfer:
     step: Step
     size_bytes: int | None = None
     digest: str | None = None
-    #: An archive, whose pictures' locations are repointed together.
     archive: bool = False
 
 
@@ -149,14 +132,10 @@ SELECT 1 FROM file_transfers
 
 
 class TransferStore:
-    """The rows of moves in progress. Read and written only by the move itself and by a scan's
-    question whether a path is one end of a move (`moving_at`)."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
     async def begin(self, transfer: Transfer, *, now: int) -> None:
-        """Write the intent, before anything is copied."""
         await self._db.execute(
             _BEGIN,
             (
@@ -177,25 +156,19 @@ class TransferStore:
         )
 
     async def verified(self, transfer_id: str, *, size: int, digest: str, now: int) -> None:
-        """The staging copy was read back whole and is what was copied."""
         await self._db.execute(_VERIFIED, (Step.VERIFIED.value, size, digest, now, transfer_id))
 
     async def placed(self, transfer_id: str, *, now: int) -> None:
-        """The copy has its real name at the target."""
         await self._db.execute(_ADVANCE, (Step.PLACED.value, now, transfer_id))
 
     @staticmethod
     def repointed(transfer_id: str, *, now: int) -> tuple[str, tuple[Any, ...]]:
-        """The statement that records the repoint, run in the same write as the repoint itself."""
         return _ADVANCE, (Step.REPOINTED.value, now, transfer_id)
 
     async def finish(self, transfer_id: str) -> None:
-        """The move is done, or taken back: nothing is left of it to settle."""
         await self._db.execute(_FINISH, (transfer_id,))
 
     async def open(self) -> list[Transfer]:
-        """Every move not yet finished or taken back, oldest first: a handful at most. One at a step
-        only a later version of Sift knows is left for that version to finish."""
         rows = await self._db.fetch_all(_OPEN)
         known = [_transfer(row) for row in rows if str(row["step"]) in Step]
         if len(known) < len(rows):
@@ -204,18 +177,12 @@ class TransferStore:
 
 
 class FolderStep(StrEnum):
-    """How far a folder's change of location got."""
-
-    #: Nothing is registered yet: a stop takes the change back.
     INTENT = "intent"
-    #: The library folder row is written and the folder rows are its: a stop finishes the change.
     REGISTERED = "registered"
 
 
 @dataclass(frozen=True, slots=True)
 class FolderChange:
-    """A folder of one library folder becoming a library folder of its own at another place."""
-
     id: str
     folder_id: str
     from_root_id: str
@@ -252,7 +219,6 @@ _FOLDER_MADE = "UPDATE folder_transfers SET made_target = 1, updated_at = ? WHER
 _FOLDER_FINISH = "DELETE FROM folder_transfers WHERE id = ?"
 _FOLDER_OPEN = "SELECT * FROM folder_transfers ORDER BY started_at, id"
 _FOLDER_ONE = "SELECT * FROM folder_transfers WHERE id = ?"
-# Either end: the library folder the folder leaves, and the one it becomes.
 _FOLDER_MOVING = """
 SELECT 1 FROM folder_transfers
  WHERE to_root_id = ?
@@ -266,14 +232,10 @@ _FOLDER_MOVING_ROOT = (
 
 
 class FolderChanges:
-    """The rows of folders changing location. Read by the change itself, by a scan, which waits
-    while either library folder is changing, and by the watcher, which leaves both alone."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
     async def begin(self, change: FolderChange, *, now: int) -> None:
-        """Write the intent, before anything is made or registered."""
         await self._db.execute(
             _FOLDER_BEGIN,
             (
@@ -292,12 +254,10 @@ class FolderChanges:
         )
 
     async def made_target(self, change_id: str, *, now: int) -> None:
-        """Sift made the folder at the new place, which taking the change back removes."""
         await self._db.execute(_FOLDER_MADE, (now, change_id))
 
     @staticmethod
     def registered(change_id: str, *, now: int) -> tuple[str, tuple[Any, ...]]:
-        """The statement that records the registration, run in the same write as it."""
         return _FOLDER_STEP, (FolderStep.REGISTERED.value, now, change_id)
 
     async def finish(self, change_id: str) -> None:
@@ -312,18 +272,14 @@ class FolderChanges:
 
 
 async def folder_moving(database: Database, root_id: str) -> bool:
-    """Whether a folder is leaving this library folder, or this one is a folder still arriving."""
     return await database.fetch_one(_FOLDER_MOVING_ROOT, (root_id, root_id)) is not None
 
 
 async def folder_moving_at(database: Database, root_id: str, rel_dir: str) -> bool:
-    """Whether this folder of a library folder is part of a folder changing location."""
     row = await database.fetch_one(_FOLDER_MOVING, (root_id, root_id, rel_dir, rel_dir))
     return row is not None
 
 
 async def moving_at(database: Database, root_id: str, rel_path: str) -> bool:
-    """Whether this path is either end of a move in progress, which a scan leaves alone: the copy
-    at the target before the repoint, and the first copy after it, belong to no location."""
     row = await database.fetch_one(_MOVING_AT, (root_id, rel_path, root_id, rel_path))
     return row is not None

@@ -1,4 +1,3 @@
-/* The offer of a page to take a link: up while the link is over it, gone once it has left. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import EntityDropZone from './EntityDropZone.svelte';
@@ -43,7 +42,6 @@ it('stays while the link crosses from one part of the page to the next', async (
 	expect(drag('dragenter')).toBe(true);
 	expect(drag('dragleave')).toBe(true);
 	drag('dragleave');
-	// It fades as it goes.
 	await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
 });
 

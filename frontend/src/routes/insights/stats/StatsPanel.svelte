@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * One panel of the Stats view: its block's name over its title, what its figures count on the
-	 * title's mark, its Copy at the end of the line, its sentence, its chart drawn small, and its
-	 * table. A list's table is its own chart, a bar behind each name; a figures table sets its
-	 * figures large. A long table scrolls inside the panel, which stands no taller than a story card.
-	 */
 	import { Avatar, Button, Panel, Scroller, SectionHeading, Tooltip } from '$lib/components/common';
 	import Fold from '$lib/components/common/Fold.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -26,7 +20,6 @@
 
 	interface Props {
 		panel: Shown;
-		/** The panel a board tile opened the view at. */
 		lit?: boolean;
 	}
 
@@ -35,13 +28,10 @@
 	const block = $derived(panel.block);
 	const table = $derived(panel.table);
 	const list = $derived(panel.part.kind === 'list' ? block.lists[panel.part.index] : null);
-	/* A figures table is named by its block; any other by its own caption, under its block's name. */
 	const byBlock = $derived(panel.part.kind === 'figures' || !table);
 	const called = $derived(byBlock ? block.title : table!.caption);
 	const heading = $derived(`stats-${panel.id}`);
 
-	/* On a phone a long table under the chart that draws it is folded: a day's hours are a screen
-	   and a half of it. */
 	const LONG_TABLE = 12;
 	const folded = $derived(
 		phoneWidth.yes &&
@@ -49,9 +39,7 @@
 			(table?.rows.length ?? 0) > LONG_TABLE
 	);
 
-	/* The definition a press is holding up. */
 	let held = $state(false);
-	/* The covers the browser could not draw, drawn as the letter instead. */
 	let refused = $state<string[]>([]);
 
 	async function copy(one: Table) {
@@ -215,8 +203,6 @@
 </article>
 
 <style>
-	/* The family's colour down the panel's leading edge, the board's colour for the same figures.
-	   The holder carries the address and the ring; the box is `Panel`'s. */
 	.panel {
 		--edge: var(--sift-accent);
 		position: relative;
@@ -260,7 +246,6 @@
 		--edge: var(--family-alongside-ink);
 	}
 
-	/* The panel a tile opened the view at: ringed in its family's colour, over the focus ring. */
 	.panel.lit {
 		box-shadow: 0 0 0 var(--focus-width) var(--edge);
 	}
@@ -276,7 +261,6 @@
 		background: var(--edge);
 	}
 
-	/* One child in the box, so a panel stretched to its row keeps its contents at the top. */
 	.inside {
 		display: flex;
 		flex-direction: column;
@@ -284,7 +268,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The titles at the start of the line and Copy at its end. */
 	.head {
 		display: flex;
 		align-items: flex-start;
@@ -331,7 +314,6 @@
 		min-inline-size: 0;
 	}
 
-	/* A chart across a whole row stands beside its table rather than over it. */
 	@container (min-width: 960px) {
 		.paired {
 			display: grid;
@@ -340,7 +322,6 @@
 		}
 	}
 
-	/* A long table scrolls inside its panel rather than drawing the page out. */
 	.capped :global(.scroll-root) {
 		max-block-size: var(--story-height);
 	}

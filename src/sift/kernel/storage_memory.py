@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which storage each folder is on, asked of the operating system once per storage, not per folder.
-
-A folder is on its parent's storage unless it is a link or another volume's mount point, which one
-look at the folder tells; on a share not even that, as the client does not follow the server's
-links. So a walk of a library resolves its root once and nothing below it. An answer is kept for
-`KEPT_SECONDS`, since a drive letter can be mapped to another share while Sift runs, and an answer
-the system could not give is never kept.
-"""
 
 from __future__ import annotations
 
@@ -20,10 +12,8 @@ from pathlib import Path
 from sift.kernel.content.mounts import Storage, storage_of_known
 from sift.kernel.long_paths import system_path
 
-#: How long a folder's answer stands before the system is asked again.
 KEPT_SECONDS = 300.0
 
-#: Past this many folders the memory starts again rather than grow without end.
 _KEPT_MOST = 65536
 
 _LINKED = stat.S_ISLNK
@@ -34,9 +24,7 @@ _REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
 class _Kept:
     storage: Storage
     at: float
-    #: The folder's device, which a child on the same volume shares; None on a share.
     device: int | None
-    #: Whether the system said so; an assumed answer is never kept.
     known: bool
 
 
@@ -58,7 +46,6 @@ def _keep(folder: str, kept: _Kept) -> _Kept:
 
 
 def _inherited(folder: Path, above: _Kept, now: float) -> _Kept | None:
-    """The parent's answer, where the folder cannot lead anywhere else; None where it might."""
     if above.storage.remote:
         return _Kept(above.storage, now, None, above.known)
     try:
@@ -89,23 +76,19 @@ def _learned(folder: str, now: float) -> _Kept:
 
 
 def storage_of_folder(folder: str) -> Storage:
-    """Which storage a folder is on. Blocking on a first sight: async code asks `learn` first."""
     now = time.monotonic()
     kept = _fresh(folder, now)
     return (kept or _learned(folder, now)).storage
 
 
 def known(folder: str) -> bool:
-    """Whether the answer for `folder` is in hand, so asking costs no call to the system."""
     return _fresh(folder, time.monotonic()) is not None
 
 
 async def learn(folder: str) -> None:
-    """Have the answer for `folder` ready, asking the system on a thread rather than the loop."""
     if _fresh(folder, time.monotonic()) is None:
         await asyncio.to_thread(storage_of_folder, folder)
 
 
 def forget() -> None:
-    """Ask the system again from now on."""
     _KEPT.clear()

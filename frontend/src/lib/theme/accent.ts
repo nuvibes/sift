@@ -1,62 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A seventh accent worked out from one chosen colour by the five rules `app.css` records for the
- * six. Every role is solved for its contrast floor; the caller hands in the grounds read off the
- * page, since a colour is named in `app.css` and nowhere else.
- */
 
-/** Red, green and blue, each 0..1. */
 type Rgb = [number, number, number];
 
-/** OKLCH, the space the palette was solved in: its lightness matches what the eye sees. */
 type Lch = [number, number, number];
 
-/** The three grounds a derived accent has to hold up against, as the page is wearing them. */
 export interface Ground {
-	/** `--p-bg`: the app canvas. The tint is mixed into this, and the text role is lifted on it. */
 	canvas: string;
-	/** `--p-surface-3`: an input, a hover. The highest surface the text role is allowed on. */
 	surface3: string;
-	/** `--p-surface-4`: a chip, a pressed button. Where the ring's own line has to stay visible. */
 	surface4: string;
 }
 
-/** The five values an accent block in the stylesheet sets, in the same roles and order. */
 export interface AccentFamily {
-	/** `--p-accent`: the fill. Buttons and markers, carrying white. */
 	accent: string;
-	/** `--p-accent-hover`: the fill, one step lighter. */
 	hover: string;
-	/** `--p-accent-text`: accent-coloured words, on a card. */
 	text: string;
-	/** `--p-accent-bg`: the tinted surface under an active row or a selected chip. */
 	bg: string;
-	/** `--p-accent-ring-line`: the focus ring's own line. */
 	ring: string;
 }
 
-/* The floors, from the design system. */
 const TEXT_FLOOR = 4.5;
 const ELEMENT_FLOOR = 3;
 
-/* What the six were solved to (`app.css`), with margins above the published floors. */
 const TEXT_ON_CARD = 4.7;
 const RING_ON_CHIP = 3.05;
 const TEXT_ON_CANVAS = 9;
 
-/* Where the shipped text roles stop; past it a hue stops reading as the one chosen. */
 const TEXT_CEILING = 0.78;
 
-/* The shipped hover gap; not held to the white floor, as a hover is transient. */
 const HOVER_STEP = 0.0523;
 
-/* Reproduces all fifteen shipped tints to within a rounding step. */
 const TINT_SHARE = 0.22;
 
-/* A colour exactly on the sRGB edge rounds outside it, and a clipped channel moves the hue. */
 const CHROMA_HEADROOM = 0.98;
 
-/* About half what the eye can tell apart, under one 8-bit step. */
 const LIGHTNESS_STEP = 0.002;
 
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -65,7 +41,6 @@ const toLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055)
 const toGamma = (c: number): number =>
 	c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 
-/** `#rgb` or `#rrggbb`. See `isHex`. */
 function parseHex(value: string): Rgb {
 	const digits = value.trim().replace('#', '');
 	const wide =
@@ -78,7 +53,6 @@ function parseHex(value: string): Rgb {
 	return [at(0), at(2), at(4)];
 }
 
-/** `#rrggbb`, lower case; out-of-gamut channels are clamped here and nowhere else. */
 function toHex(rgb: Rgb): string {
 	return (
 		'#' +
@@ -92,7 +66,6 @@ function toHex(rgb: Rgb): string {
 	);
 }
 
-/** Whether a string is a colour a person may have typed: a shape check, as the server's is. */
 export function isHex(value: string): boolean {
 	return /^#[0-9a-fA-F]{6}$/.test(value.trim());
 }
@@ -130,11 +103,9 @@ function fromLch([lightness, chroma, hue]: Lch): Rgb {
 	return fromOklab([lightness, chroma * Math.cos(radians), chroma * Math.sin(radians)]);
 }
 
-/** Whether a colour returns to sRGB unclipped: a clipped channel moves its hue. */
 const inGamut = (rgb: Rgb): boolean =>
 	rgb.every((channel) => channel >= -0.0005 && channel <= 1.0005);
 
-/** The most chroma sRGB holds at this lightness and hue, bisected: no closed form. */
 function chromaCeiling(lightness: number, hue: number): number {
 	let low = 0;
 	let high = 0.45;
@@ -146,10 +117,8 @@ function chromaCeiling(lightness: number, hue: number): number {
 	return low;
 }
 
-/* Eight bits a channel: every floor is checked on what gets painted, not on the float. */
 const snap = (rgb: Rgb): Rgb => parseHex(toHex(rgb));
 
-/** The chosen hue and chroma at a lightness, inside sRGB: a muted pick stays muted. */
 function at(lightness: number, chroma: number, hue: number): Rgb {
 	return snap(
 		fromLch([lightness, Math.min(chroma, CHROMA_HEADROOM * chromaCeiling(lightness, hue)), hue])
@@ -161,7 +130,6 @@ function luminance(rgb: Rgb): number {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** The WCAG 2.x ratio, 1..21, written out so the floors mean exactly what is quoted. */
 export function contrast(a: Rgb, b: Rgb): number {
 	const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
 	return (high + 0.05) / (low + 0.05);
@@ -169,10 +137,6 @@ export function contrast(a: Rgb, b: Rgb): number {
 
 const WHITE: Rgb = [1, 1, 1];
 
-/**
- * The fill: the chosen colour moved in lightness only as far as white text on it and a marker on
- * the canvas both need, searched outward; where no lightness clears both, the closest.
- */
 function fillFor(chosen: Lch, canvas: Rgb): Rgb {
 	const [chosenLightness, chroma, hue] = chosen;
 	let best: { rgb: Rgb; score: number } | null = null;
@@ -190,11 +154,9 @@ function fillFor(chosen: Lch, canvas: Rgb): Rgb {
 			if (best === null || score > best.score) best = { rgb, score };
 		}
 	}
-	// Unreachable for every hue on today's bases; another base would be a stylesheet change.
 	return best!.rgb;
 }
 
-/** The text role: the lowest lightness legible everywhere it is allowed, lifted towards 9.0:1. */
 function textFor(chosen: Lch, fill: Rgb, tint: Rgb, ground: Ground): Rgb {
 	const [, chroma, hue] = chosen;
 	const canvas = parseHex(ground.canvas);
@@ -215,11 +177,9 @@ function textFor(chosen: Lch, fill: Rgb, tint: Rgb, ground: Ground): Rgb {
 		legible = rgb;
 		if (contrast(rgb, canvas) >= TEXT_ON_CANVAS || lightness >= TEXT_CEILING) return rgb;
 	}
-	// Nothing at or under white cleared the card: white clears everything a dark base can hold.
 	return legible ?? WHITE;
 }
 
-/** The tint: the fill mixed into the canvas in OKLab, where an average is perceptual. */
 function tintFor(fill: Rgb, canvas: Rgb): Rgb {
 	const front = toOklab(fill);
 	const back = toOklab(canvas);
@@ -232,7 +192,6 @@ function tintFor(fill: Rgb, canvas: Rgb): Rgb {
 	);
 }
 
-/** The whole family from one `#rrggbb` colour and the grounds of the page it goes onto. */
 export function accentFamily(chosen: string, ground: Ground): AccentFamily {
 	const canvas = parseHex(ground.canvas);
 	const wanted = toLch(parseHex(chosen));
@@ -242,7 +201,6 @@ export function accentFamily(chosen: string, ground: Ground): AccentFamily {
 	const tint = tintFor(fill, canvas);
 	const text = textFor(wanted, fill, tint, ground);
 
-	// Between the fill and the word: seen against a chip without being as loud as the fill.
 	const ring = at((toLch(fill)[0] + toLch(text)[0]) / 2, chroma, hue);
 
 	return {
@@ -254,10 +212,8 @@ export function accentFamily(chosen: string, ground: Ground): AccentFamily {
 	};
 }
 
-/* About the smallest difference anybody can see side by side. */
 const SEEN_APART = 0.02;
 
-/** How the worn fill differs from the chosen colour, or null when it looks the same. */
 export function wornDifferently(
 	chosen: string,
 	worn: string

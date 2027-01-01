@@ -13,9 +13,6 @@ import { api } from '$lib/api/client';
 import { jobChanges } from '$lib/library/changes.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
-/* The Performance screen: the device, the benchmark, whether Sift is keeping up, and the figures
- * for a bug report. */
-
 const fetchSettings = vi.fn<() => Promise<SettingSection[]>>();
 const saveSettings = vi.fn<(values: Record<string, unknown>) => Promise<void>>();
 let drawn: Record<string, unknown> | undefined;
@@ -27,8 +24,6 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
 	fetchSettings: () => fetchSettings(),
 	saveSettings: (values: Record<string, unknown>) => saveSettings(values),
-	// A rating is drawn wherever this reaches, and the rating scale registers its watcher at module
-	// scope.
 	onSettingsSaved: vi.fn()
 }));
 
@@ -36,7 +31,6 @@ vi.mock('$lib/shell/health', () => ({
 	fetchHealth: () => fetchHealth()
 }));
 
-/* The machine probe, which is its own admin-only route rather than part of the settings. */
 const machine = vi.fn<(url?: string) => Promise<unknown>>();
 const posted = vi.fn<(url: string) => Promise<unknown>>();
 const copied = vi.hoisted(() => vi.fn(async () => true));
@@ -56,9 +50,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 	};
 });
 
-/* The shell, which is the only thing that can say what computer this window is on. */
 const localHardware = vi.hoisted(() => vi.fn(async () => null as unknown));
-/* Whether this page is inside the desktop application at all. */
 const isDesktop = vi.hoisted(() => vi.fn(() => true));
 
 vi.mock('$lib/bridge', () => ({
@@ -83,7 +75,6 @@ const PERFORMANCE: SettingSection = {
 			maximum: 64,
 			scope: 'app'
 		},
-		/* Recognition's budget: a CHOICE, and a number drawn only while the choice is `share`. */
 		{
 			key: 'faces.machine_budget',
 			value: 'share',
@@ -103,8 +94,6 @@ const PERFORMANCE: SettingSection = {
 			unit: '%',
 			scope: 'app'
 		},
-		/* Sent by an older server. Never drawn here, in any mode: quiet hours are on Tasks, and
-		   the pane links there. */
 		{
 			key: 'faces.nightly_from',
 			value: '23:00',
@@ -115,8 +104,6 @@ const PERFORMANCE: SettingSection = {
 	]
 };
 
-/* A machine with a card in it. The readout is the only thing that reads this, and what it says
-   about the two expensive features comes from their SETTINGS, not from here. */
 const MACHINE = {
 	cpu_model: 'A processor',
 	cpu_count: 8,
@@ -130,7 +117,6 @@ const MACHINE = {
 	warnings: []
 };
 
-/* THE TWO DEVICE SETTINGS LIVE IN OTHER SECTIONS, and that is the whole point of these fixtures. */
 const SMART_SEARCH: SettingSection = {
 	name: 'Smart Search',
 	settings: [
@@ -150,25 +136,17 @@ async function render(sections: SettingSection[] = [PERFORMANCE]) {
 	host = document.createElement('div');
 	document.body.append(host);
 	drawn = mount(Performance, { target: host });
-	/* The sub-page is mounted beside the pane, exactly as the settings shell mounts it: what
-	   Sift builds ahead is a `PresetGroup`, and its rows are drawn by the SHELL rather than by
-	   the pane. */
 	mount(DrilldownPage, { target: host, props: { behind: 'Performance' } });
-	/* onMount kicks off an async load: let the settings read land and the DOM settle. */
 	await vi.waitFor(() => expect(fetchSettings).toHaveBeenCalled());
 	await new Promise((settled) => setTimeout(settled, 0));
 	flushSync();
 }
 
-/* A machine that will not describe itself, which is the ordinary case for every test here but
-   the two about the readout. */
 beforeEach(() => {
 	machine.mockRejectedValue(new Error('nothing is answering'));
 });
 
 afterEach(() => {
-	/* The open sub-page is MODULE state, so it outlives the host it was drawn in and the next
-	   test would start with the last one's page already up. */
 	drilldown.close();
 	machine.mockReset();
 	fetchSettings.mockReset();
@@ -181,8 +159,6 @@ afterEach(() => {
 
 describe('the performance screen', () => {
 	it('draws how much Sift does at the same time as one row, its numbers on a page behind its Edit', async () => {
-		/* Concurrency is beside the step back that lowers it, not beside the stages on
-		   Importing. */
 		await render();
 
 		const row = host.querySelector('[id="performance.concurrency"]');
@@ -196,7 +172,6 @@ describe('the performance screen', () => {
 			expect(host.querySelector('[id="performance.worker_count"]')).not.toBeNull()
 		);
 		expect(drilldown.title).toBe('Concurrency');
-		// The budget's own row, and the number that belongs to its answer; never quiet hours' times.
 		expect(host.querySelector('[id="faces.machine_budget"]')).not.toBeNull();
 		expect(host.querySelector('[id="faces.core_share"]')).not.toBeNull();
 		expect(host.querySelector('[id="faces.nightly_from"]')).toBeNull();
@@ -215,7 +190,6 @@ describe('the performance screen', () => {
 	});
 
 	it('draws the one setting it owns: stepping back while the computer is in use', async () => {
-		/* Filed under Performance by the registry and drawn here, on by default. */
 		const stepBack: SettingSection = {
 			name: 'Performance',
 			settings: [
@@ -269,9 +243,6 @@ describe('the performance screen', () => {
 	});
 
 	it('reads what each feature runs on from ITS OWN SECTION, not from this one', async () => {
-		/* THE FAULT THIS GUARDS, in one sentence: the table saying "CPU" on a machine set to use
-		 * the card, because the two settings were looked up in the Performance section and they
-		 * are not in it. */
 		machine.mockResolvedValue(MACHINE);
 		await render([PERFORMANCE, SMART_SEARCH, IDENTIFY]);
 
@@ -286,15 +257,12 @@ describe('the performance screen', () => {
 	});
 
 	it('draws each fact as one row with one unbroken line, in the shape of every fact row', async () => {
-		/* The line is the ROW's, so it runs under the name and the value alike; a line per cell
-		   would leave a gap between the two halves of every fact. */
 		machine.mockResolvedValue(MACHINE);
 		await render([PERFORMANCE]);
 		const rows = [...host.querySelectorAll<HTMLElement>('.readings > div')];
 		expect(rows.length).toBeGreaterThan(1);
 		applyStyles(readFileSync('src/lib/settings-ui/Readings.svelte', 'utf8'), rows[0]);
 		try {
-			// The unit environment keeps a logical border as written, so it is read that way.
 			const line = (element: Element) =>
 				/\bsolid\b/.test(getComputedStyle(element).getPropertyValue('border-block-start'));
 			const second = getComputedStyle(rows[1]);
@@ -313,7 +281,6 @@ describe('the performance screen', () => {
 	});
 
 	it('says nothing at all about a feature whose setting it cannot see', async () => {
-		/* A missing key must not come back as "CPU" just because it is not the string `nvidia`. */
 		machine.mockResolvedValue(MACHINE);
 		await render([PERFORMANCE]);
 
@@ -322,12 +289,9 @@ describe('the performance screen', () => {
 		);
 		expect(names).not.toContain('Smart Search');
 		expect(names).not.toContain('Recognizing faces');
-		// The one that is read off the machine rather than off a setting is still there.
 		expect(names).toContain('Converting video');
 	});
 });
-
-/* IS SIFT KEEPING UP: one sentence, and the four instruments behind Details. */
 
 const QUIET: ServerHealth = {
 	loop: { worstLagSeconds: 0.04, heldCount: 0 },
@@ -370,8 +334,6 @@ function row(kind: string): HTMLElement | null {
 
 describe('is Sift keeping up', () => {
 	it('is absent for anyone the server does not answer', async () => {
-		// A guest gets no reading at all, so there is nothing to draw, not a zero, which would read
-		// as "measured, and fine".
 		await show(null);
 
 		expect(block()).toBeNull();
@@ -395,7 +357,6 @@ describe('is Sift keeping up', () => {
 		expect(verdict()).toBe(
 			'Not always. Sift has frozen 4 times since it started, for up to 1.8 seconds.'
 		);
-		// History, not a fault happening now: the sentence is not marked.
 		expect(block()?.querySelectorAll('.verdict.bad')).toHaveLength(0);
 	});
 
@@ -453,16 +414,13 @@ describe('is Sift keeping up', () => {
 
 		const details = host.querySelector('[id="performance.details"]');
 		expect(details?.tagName).toBe('DETAILS');
-		// The one fold, not a disclosure drawn by hand.
 		expect(details?.classList.contains('fold')).toBe(true);
 		expect(details?.querySelector('summary')?.textContent).toBe('See the details');
 		const cells = [...(row('threads')?.querySelectorAll('th, td') ?? [])].map((one) =>
 			one.textContent?.trim()
 		);
 		expect(cells).toEqual(['Video and file work', '1.4 seconds', '6', 'clear']);
-		// Two marked, not three: nothing is waiting at this moment.
 		expect(row('threads')?.querySelectorAll('td.bad')).toHaveLength(2);
-		// The app's own heartbeat has no live reading: a held loop cannot report until it is free.
 		expect(row('loop')?.querySelectorAll('td')[2]?.textContent?.trim()).toBe('');
 	});
 
@@ -487,8 +445,6 @@ describe('is Sift keeping up', () => {
 		expect(said).toContain('local disk');
 	});
 
-	/* PROGRAMS THAT RAN WITHOUT THEIR PROTECTION: a fault beside the verdict, each reason in plain
-	 * words. A library on a network share is expected to lose it, so that alone is not marked. */
 	function unprotected(): HTMLElement | null {
 		return host.querySelector('[data-testid="unprotected"]');
 	}
@@ -542,8 +498,6 @@ describe('is Sift keeping up', () => {
 	});
 });
 
-/* Measuring the machine. */
-
 const MEASURED: SelfTest = {
 	job_id: null,
 	running: false,
@@ -586,7 +540,6 @@ const MEASURED: SelfTest = {
 };
 
 describe('testing this machine', () => {
-	/* What a case leaves out is the test's at rest: no figures, no progress, no task. */
 	type Said = Omit<SelfTest, 'measurement' | 'progress' | 'job_id'> &
 		Partial<Pick<SelfTest, 'measurement' | 'progress' | 'job_id'>>;
 	async function withTest(state: Said | null) {
@@ -605,7 +558,6 @@ describe('testing this machine', () => {
 		flushSync();
 	}
 
-	/* The apply button, found by what it SAYS rather than by a class. */
 	function applyButton(): HTMLButtonElement | null {
 		const buttons = [...(panel()?.querySelectorAll('button') ?? [])] as HTMLButtonElement[];
 		return buttons.find((one) => /^\s*(Use the|Saving)/.test(one.textContent ?? '')) ?? null;
@@ -650,8 +602,6 @@ describe('testing this machine', () => {
 		).toContain('Run the benchmark');
 	});
 
-	/* THE TEST NEVER RUNS UNASKED, so the pane has to say what is waiting on it, and has to stop
-	 * saying it the moment there are rates on file. */
 	it('says what is waiting on the test while this machine has never been measured', async () => {
 		await withTest({
 			stands_from: null,
@@ -709,7 +659,6 @@ describe('testing this machine', () => {
 	});
 
 	it('picks up a run that was already going before the screen was opened', async () => {
-		// The run belongs to the server, not to this tab.
 		await withTest({
 			stands_from: null,
 			running: true,
@@ -737,9 +686,7 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('button.measure')).toBeNull();
 	});
 
-	/* A RUN IN FLIGHT HAS TO LOOK LIKE ONE, for all of its two to four minutes. */
 	it('hears a run that starts while the screen is open, and follows it to its end', async () => {
-		// A first folder added anywhere starts one: the queue's own bell says so.
 		await withTest({ ...MEASURED, measured: false, finished: false, measurement: null });
 		const left = () => panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent;
 		expect(left()).toBeUndefined();
@@ -750,7 +697,6 @@ describe('testing this machine', () => {
 		flushSync();
 		await vi.waitFor(() => expect(left()?.trim()).toBe('Up to 10 minutes left.'));
 
-		// The run is asked for by its own watch from here, and its end is seen.
 		fetchSelfTest.mockResolvedValue(MEASURED);
 		await vi.waitFor(() => expect(left()).toBeUndefined());
 		expect(panel()?.querySelector('[data-testid="self-test-running"]')).toBeNull();
@@ -810,8 +756,6 @@ describe('testing this machine', () => {
 
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
 		expect(said).toContain('Round 3 of up to 5');
-		/* And a bar, because a sentence that changes every twenty seconds is easy to miss and a
-		   bar that moves is not. */
 		const bar = panel()?.querySelector(
 			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
@@ -819,8 +763,6 @@ describe('testing this machine', () => {
 		expect(bar?.getAttribute('aria-valuemax')).toBe('5');
 	});
 
-	/* Before the first level lands there is nothing measured, and the count still has to be
-	   honest: round one, of up to five. */
 	it('and reads as the first round before anything has been measured', async () => {
 		await withTest({
 			stands_from: null,
@@ -850,7 +792,6 @@ describe('testing this machine', () => {
 		);
 	});
 
-	/* THE BOUNDARY: never a sixth round of up to five. */
 	const rung = (at_once: number, responsive = true) => ({
 		at_once,
 		seconds: 20,
@@ -892,15 +833,12 @@ describe('testing this machine', () => {
 		const said = panel()?.querySelector('[data-testid="self-test-rounds"]')?.textContent ?? '';
 		expect(said).not.toContain('Round 6');
 		expect(said).toContain('Finished 5 of up to 5 encoding rounds');
-		/* The bar is full and stays full: the ladder is over, not the run. */
 		const bar = panel()?.querySelector(
 			'[role="progressbar"][aria-label="Benchmarking the computer running Sift"]'
 		);
 		expect(bar?.getAttribute('aria-valuenow')).toBe('5');
 	});
 
-	/* And the other way the ladder ends: it broke out because the machine stopped keeping up, so
-	   rungs are left unrun and none of them is about to start either. */
 	it('does not name a round that the ladder broke out before reaching', async () => {
 		await withTest({
 			stands_from: null,
@@ -936,8 +874,6 @@ describe('testing this machine', () => {
 		expect(said).toContain('Finished 3 of up to 5 encoding rounds');
 	});
 
-	/* The rounds' bar and count are the encoding stage's own: past it the run names the stage it is
-	   on, over a bar of the time left. The time left is the server's seconds to the run's fixed end. */
 	it('names the step past the rounds, counts the time left to the end and offers Cancel', async () => {
 		const progress = {
 			cores: 24,
@@ -1067,8 +1003,6 @@ describe('testing this machine', () => {
 		);
 	});
 
-	/* Cancel stands by Run while a run goes, cancels the job the way Activity does, once, and
-	   says in one sentence what the run kept; Run stays to start again. */
 	it.each([
 		[true, COPY.measure.again],
 		[false, COPY.measure.run]
@@ -1103,8 +1037,6 @@ describe('testing this machine', () => {
 		}
 	});
 
-	/* Right after a press the run is queued or pausing work: no rung of it is measured yet, and
-	   the last result's rungs are never read as this run's. */
 	it('starts a pressed run at round one, whatever the last run reached', async () => {
 		await withTest({ ...MEASURED, running: true });
 
@@ -1141,7 +1073,6 @@ describe('testing this machine', () => {
 	});
 
 	it('groups the frames a second it measured, the way every other count on screen is grouped', () => {
-		// Never a bare run of digits beside a count that is grouped.
 		expect(COPY.measure.decode(1480, 27, false)).toContain(
 			`about ${(1480).toLocaleString()} frames`
 		);
@@ -1168,7 +1099,6 @@ describe('testing this machine', () => {
 		await withTest(MEASURED);
 
 		const numbers = panel()?.querySelector('.suggestion .numbers')?.textContent ?? '';
-		// Never "4 -> 2", typed with a hyphen and a greater-than sign.
 		expect(numbers.replace(/\s+/g, ' ')).toContain('4 \u2192 2');
 		expect(numbers).not.toContain('->');
 	});
@@ -1193,7 +1123,6 @@ describe('testing this machine', () => {
 		expect(COPY.measure.matched(3)).toBe("Sift already uses the benchmark's other 3 results.");
 	});
 
-	/* Every measured number in one of three places, by whose number is in use. */
 	describe('whose number is in use', () => {
 		const TASKS: Recommendation = {
 			key: 'performance.worker_count',
@@ -1290,7 +1219,6 @@ describe('testing this machine', () => {
 	});
 
 	it('says a test that could not run is not a slow machine', async () => {
-		// The two call for opposite things, and a result of zero would be read as the second.
 		await withTest({
 			stands_from: null,
 			running: false,
@@ -1325,8 +1253,6 @@ describe('testing this machine', () => {
 		);
 	});
 
-	/* A share, and the three facts somebody on one needs beside its curve: what was measured,
-	 * what Sift is reading at, and where the share stopped delivering more. */
 	const ON_A_SHARE = {
 		...MEASURED,
 		share_reads_now: 2,
@@ -1356,7 +1282,6 @@ describe('testing this machine', () => {
 		}
 	} as unknown as SelfTest;
 
-	/* One storage's row: its name, the count of folders, and the two figures at its end. */
 	function drives(): HTMLElement[] {
 		return [
 			...(panel()?.querySelectorAll<HTMLElement>('[data-testid="self-test-storages"] .storage') ??
@@ -1365,7 +1290,6 @@ describe('testing this machine', () => {
 	}
 	const said = (element: Element | null | undefined) =>
 		(element?.textContent ?? '').replace(/\s+/g, ' ').trim();
-	/* A list of figures as name and value, read the way the screen pairs them. */
 	function facts(within: Element | null | undefined): [string, string][] {
 		return [...(within?.querySelectorAll('.readings > div') ?? [])].map((row) => [
 			said(row.querySelector('dt')),
@@ -1404,13 +1328,11 @@ describe('testing this machine', () => {
 		expect(said(nas.querySelector('[data-testid="storage-glance"]'))).toBe(
 			'Up to 34.6 MB/s Reads 1 file at a time'
 		);
-		// A local drive with no limit says where it was quickest.
 		expect(said(nvme.querySelector('.name'))).toBe('Drive C:');
 		expect(said(nvme.querySelector('.help'))).toBe('1 library folder');
 		expect(said(nvme.querySelector('[data-testid="storage-glance"]'))).toBe(
 			'Up to 5,259 MB/s Quickest at 16 simultaneous reads'
 		);
-		// The figures are seeks into files, not a copy, and the screen says so once for them all.
 		expect(panel()?.querySelectorAll('[data-testid="self-test-seek-speeds"]')).toHaveLength(1);
 		expect(said(panel()?.querySelector('[data-testid="self-test-seek-speeds"]'))).toBe(
 			COPY.measure.seekSpeeds
@@ -1457,7 +1379,6 @@ describe('testing this machine', () => {
 			['1 read', '22 MB/s'],
 			['8 simultaneous reads', '26 MB/s']
 		]);
-		// The quickest level is the one drawn bold.
 		expect(said(details.querySelector('[data-testid="storage-ladder"] .best dt'))).toBe('1 read');
 		expect(said(details.querySelector('[data-testid="storage-folders"]'))).toBe(
 			'Library folders Clips, Trips'
@@ -1706,7 +1627,6 @@ describe('testing this machine', () => {
 			['1 at the same time', '0.50 files a second'],
 			['2 at the same time', '0.40 files a second']
 		]);
-		// Everything here is folded under one line, shut until opened.
 		const found = panel()?.querySelector<HTMLDetailsElement>('[id="performance.found"]');
 		expect(said(found?.querySelector('summary'))).toBe(COPY.measure.found);
 		expect(found?.open).toBe(false);
@@ -1727,14 +1647,12 @@ describe('testing this machine', () => {
 	});
 
 	it('says nothing about a number the server did not send', async () => {
-		// Zero is not a reading, and "Sift reads 0 files at the same time" says the opposite of what happens.
 		await withTest(MEASURED);
 
 		expect(panel()?.querySelector('[data-testid="self-test-share-reads"]')).toBeNull();
 	});
 
 	it('is quiet when the settings already match what the machine can do', async () => {
-		// Three rows all saying "leave this exactly as it is" is worse than one sentence saying so.
 		await withTest({
 			...MEASURED,
 			recommendations: [{ ...MEASURED.recommendations[0], current: 0, differs: false }]
@@ -1745,8 +1663,6 @@ describe('testing this machine', () => {
 	});
 });
 
-/* The two diagnosis tables, behind the same fold under "For a bug report": their only use is
- * diagnosis, so they carry a Copy button and are not read to decide anything. */
 describe('the figures for a bug report', () => {
 	function report(): HTMLElement | null {
 		return host.querySelector('[data-testid="bug-report"]');
@@ -1758,7 +1674,6 @@ describe('the figures for a bug report', () => {
 	];
 
 	it('is absent while nothing has been measured yet', async () => {
-		// The ordinary answer moments after a start. An empty table would read as a broken screen.
 		await show(QUIET);
 
 		expect(report()).toBeNull();
@@ -1771,8 +1686,6 @@ describe('the figures for a bug report', () => {
 	});
 
 	it('names each kind of work, how often it ran, and keeps the order the server ranked', async () => {
-		// Ranked by the TOTAL: the fault worth catching is a cheap thing done far too often, and
-		// ordering by the worst single run is exactly what hides it.
 		await show({ ...QUIET, work: WORK });
 
 		const text = report()?.textContent ?? '';
@@ -1801,7 +1714,6 @@ describe('the figures for a bug report', () => {
 	});
 });
 
-/* The memory row, which reads one of two numbers. */
 describe('the memory row', () => {
 	async function memoryRow(over: Record<string, unknown>): Promise<string | undefined> {
 		machine.mockResolvedValue({ ...MACHINE, ...over });
@@ -1826,7 +1738,6 @@ describe('the memory row', () => {
 	});
 
 	it('says what the machine has, and only that', async () => {
-		/* The addressable figure is deliberately NOT shown beside it. */
 		const said = await memoryRow({
 			installed_ram_bytes: 34_359_738_368,
 			total_ram_bytes: 33_285_996_544
@@ -1835,8 +1746,6 @@ describe('the memory row', () => {
 		expect(said).toBe('32 GB');
 	});
 
-	/* Linux has no equivalent that is not a guess, so nothing is answered there and the row
-	   falls back to the addressable figure rather than to "Unknown". */
 	it('falls back to the addressable figure where nothing will say what is installed', async () => {
 		const said = await memoryRow({ installed_ram_bytes: null });
 
@@ -1844,7 +1753,6 @@ describe('the memory row', () => {
 	});
 });
 
-/* The two computers. */
 describe('the machine blocks', () => {
 	async function drawn(local: unknown, desktop = true) {
 		isDesktop.mockReturnValue(desktop);
@@ -1866,13 +1774,10 @@ describe('the machine blocks', () => {
 		expect(shown.textContent).toContain('This device');
 		const block = shown.querySelector('[data-testid="local-hardware"]')?.textContent ?? '';
 		expect(block).toContain('A laptop processor');
-		// Its OWN card, which is not the one doing the work and is named anyway.
 		expect(block).toContain('AMD Radeon(TM) Graphics');
 		expect(block).toContain('2 GB');
 	});
 
-	/* On the machine running the library there is nothing to add, and a second block saying the
-	   same thing twice would invite somebody to look for a difference that cannot exist. */
 	it('draws one block, under the plain heading, on the machine running the library', async () => {
 		const shown = await drawn(null);
 
@@ -1880,7 +1785,6 @@ describe('the machine blocks', () => {
 		expect(shown.querySelector('[data-testid="local-hardware"]')).toBeNull();
 	});
 
-	/* A BROWSER IS NOT A MACHINE. */
 	it('does not call the server "this machine" when read in a browser', async () => {
 		const shown = await drawn(null, false);
 
@@ -1889,8 +1793,6 @@ describe('the machine blocks', () => {
 		expect(shown.querySelector('[data-testid="local-hardware"]')).toBeNull();
 	});
 
-	/* THREADS, not cores. An eight-core chip with two threads each reports 16, and a row
-	   labelled "Cores" over that number is simply wrong. */
 	it('calls the count what it is', async () => {
 		const shown = await drawn(null);
 
@@ -1902,8 +1804,6 @@ describe('the machine blocks', () => {
 	});
 });
 
-/* Every card, not just the first. A machine can have more than one, and a description of
- * somebody's computer that names half of it is quietly wrong. */
 describe('the graphics cards', () => {
 	async function cardRows(cards: unknown) {
 		machine.mockResolvedValue({ ...MACHINE, gpu_cards: cards });
@@ -1928,7 +1828,6 @@ describe('the graphics cards', () => {
 		expect(rows[1][1]).toContain('RTX 3060');
 	});
 
-	/* Which one does the work is the question a two-card machine actually has. */
 	it('says which one Sift uses, but only when there is a choice', async () => {
 		const two = await cardRows([
 			{ name: 'A', can_compute: true },
@@ -1940,8 +1839,6 @@ describe('the graphics cards', () => {
 		expect(one[0][1]).not.toContain('Sift uses this one');
 	});
 
-	/* WHICH ONE, NOT WHICH POSITION. Windows enumerates adapters in its own order, so a machine
-	   that lists its built-in chip first would have had the mark on the wrong row. */
 	it('marks the card that can do the work, wherever it is in the list', async () => {
 		const rows = await cardRows([
 			{ name: 'AMD Radeon(TM) Graphics', can_compute: false },
@@ -1962,7 +1859,6 @@ describe('the graphics cards', () => {
 		expect(rows[1][1]).not.toContain('Sift uses this one');
 	});
 
-	/* A driver that reports a device but will not name it. */
 	it('still draws a row for a card that will not say what it is', async () => {
 		const rows = await cardRows([{ name: null, vram_bytes: null }]);
 

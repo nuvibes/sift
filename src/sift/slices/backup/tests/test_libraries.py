@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Making libraries, importing one, and asking to be started on another.
-
-The supervisor is a recorder: whether the process can be restarted, and whether it was asked. What
-these pin is everything decided BEFORE that ask: that a refusal leaves no folder and no note, that
-an older library gets its backup copy first, that a newer one is refused with the sentence every
-other door uses, and that the note names the library the page chose and nothing a request carried.
-"""
 
 from __future__ import annotations
 
@@ -58,8 +51,6 @@ MAKER = Viewer(id="maker-1", role=Role.ADMIN)
 
 @dataclass
 class Supervisor:
-    """What `sift.kernel.lifecycle` answers, recorded."""
-
     present: bool = True
     agrees: bool = True
     asked: list[bool] = field(default_factory=list)
@@ -93,17 +84,11 @@ async def service(
 
 
 def a_library(prepared_db: Database, data_dir: Path) -> Path:
-    """A copy of the prepared database as another library's, in `data_dir`."""
     data_dir.mkdir(parents=True)
     return adopt_database(prepared_db.path, data_dir)
 
 
 def shift_a_component(database: Path, by: int) -> None:
-    """Move one component's recorded version forward, so the file reads as newer than this build.
-
-    Not backward: one step back from the pin can land below a component's baseline, which reads as
-    unreadable rather than older. `wind_back` chooses a component for that.
-    """
     execute_blocking(
         database,
         "UPDATE schema_version SET version = version + ? WHERE component = "
@@ -113,17 +98,11 @@ def shift_a_component(database: Path, by: int) -> None:
 
 
 def recorded_versions(database: Path) -> dict[str, int]:
-    """Each component's version as the file records it."""
     rows = fetch_blocking(database, "SELECT component, version FROM schema_version")
     return {str(component): int(str(version)) for component, version in rows}
 
 
 def wind_back(database: Path, *, below_baseline: bool = False) -> str:
-    """Record one component as an older Sift left it, and say which one.
-
-    One version behind is a library this build brings forward; below a baseline is one it cannot.
-    Which component gives which is the registry's answer, so it is chosen, never named.
-    """
     versions = recorded_versions(database)
     name = wind_below_a_baseline(versions) if below_baseline else wind_one_back(versions)
     execute_blocking(
@@ -135,7 +114,6 @@ def wind_back(database: Path, *, below_baseline: bool = False) -> str:
 
 
 def the_refusal_for(database: Path) -> str:
-    """The sentence the library reading gives for a database too old to bring forward."""
     versions = recorded_versions(database)
     said = too_old_to_bring_forward(versions)
     assert said is not None
@@ -163,8 +141,6 @@ async def test_the_list_holds_the_running_library_first_then_the_folder(
 async def test_a_library_too_old_to_bring_forward_is_listed_with_the_reason(
     service: LibrariesService, prepared_db: Database
 ) -> None:
-    """The mark alone reads the same for a stranger's file and for a library an older Sift can
-    bring up to date, so the reading's own sentence travels with it."""
     database = a_library(prepared_db, service.folder / "Far" / "data")
     wind_back(database, below_baseline=True)
     stranger = service.folder / "Stranger" / "data"
@@ -198,7 +174,6 @@ async def test_create_makes_an_empty_library_with_its_maker_and_asks_to_restart(
     }
     assert supervisor.asked == [True]
     assert made.id == library_id(service.folder / "Work" / "data")
-    # The library being left is written down, so the way back is on the list from inside the new one.
     registry = json.loads((service.folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
     assert registry["elsewhere"] == [
         {"data_dir": str(settings.data_dir), "cache_dir": str(settings.cache_dir)}
@@ -219,7 +194,6 @@ async def test_a_library_is_made_in_a_chosen_folder_and_finds_its_way_back_from_
     assert made.id == library_id(data_dir)
     assert made.in_folder is False
     assert the_note(settings) == {"data_dir": str(data_dir), "cache_dir": str(cache_dir)}
-    # Listed from the libraries folder, and that folder found again from inside it.
     registry = json.loads((service.folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
     assert {"data_dir": str(data_dir), "cache_dir": str(cache_dir)} in registry["elsewhere"]
     assert libraries_folder(data_dir) == service.folder
@@ -280,7 +254,6 @@ async def test_a_place_sift_cannot_write_in_is_refused_and_nothing_is_made(
 async def test_a_place_that_takes_folders_but_no_files_takes_a_library(
     service: LibrariesService, tmp_path: Path
 ) -> None:
-    """What Windows gives an ordinary account at the top of C:."""
     place = tmp_path / "top"
     place.mkdir()
     everyone = "*S-1-1-0"
@@ -456,12 +429,7 @@ async def test_an_imported_file_that_is_not_sift_leaves_no_folder(
     assert not (service.folder / "Stranger").exists()
 
 
-# --- an imported library's first line: where it came from ----------------------------------------
-
-
 async def first_lines(folder: Path, name: str, backup: BackupService) -> list[tuple[object, ...]]:
-    """Open the library `name` as its own start would, let it record where it came from, and read
-    back what its History says: every line of the two acts that say where a library came from."""
     data_dir = folder / name / "data"
     made = Database(data_dir / DATABASE_FILENAME)
     await made.connect()
@@ -472,7 +440,6 @@ async def first_lines(folder: Path, name: str, backup: BackupService) -> list[tu
         )
         await opened.record_origin()
         assert not (data_dir / ORIGIN_FILENAME).exists()
-        # A second start says nothing more: the note went with the line.
         await opened.record_origin()
         rows = await made.fetch_all(
             "SELECT d.verb, d.actor_kind, d.actor_id, s.kind, s.name FROM workbench_decisions d"
@@ -490,9 +457,6 @@ async def first_lines(folder: Path, name: str, backup: BackupService) -> list[tu
 async def test_an_imported_backup_says_it_was_restored_from_that_day(
     service: LibrariesService, backup: BackupService, tmp_path: Path
 ) -> None:
-    """Import on the Database Switcher makes a new library of a backup, and its History says so
-    first, by the backup's day, as the backup task's act: whoever pressed Import may have no row
-    in the library it made."""
     exported = tmp_path / "exported.zip"
     await backup.export_to(exported)
     await service.import_file(exported, "Restored", chosen="exported.zip")
@@ -505,8 +469,6 @@ async def test_an_imported_backup_says_it_was_restored_from_that_day(
 async def test_an_imported_database_file_says_it_was_created_from_that_file(
     service: LibrariesService, backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """A Sift database file is named by the name it was chosen under, never by the staged copy's,
-    and only by the last part of whatever path the browser sent."""
     source = a_library(prepared_db, tmp_path / "given")
     await service.import_file(source, "Given", chosen="C:\\fakepath\\old-library.sqlite3")
 
@@ -540,8 +502,6 @@ async def test_a_database_file_with_no_name_is_still_said(
 async def test_an_origin_note_that_cannot_be_read_is_removed_and_says_nothing(
     service: LibrariesService, settings: Settings, prepared_db: Database, written: str
 ) -> None:
-    """Each way a note can fail to be one: no JSON, no object, a backup's fields of the wrong kind,
-    a file's name that is not text. A line written from any of them would say something untrue."""
     (settings.data_dir / ORIGIN_FILENAME).write_text(written, encoding="utf-8")
     await service.record_origin()
     assert not (settings.data_dir / ORIGIN_FILENAME).exists()
@@ -573,14 +533,9 @@ async def test_a_note_nothing_acted_on_is_removed_at_start(
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
 
 
-# --- the list, read from a folder in every state it can be found in -----------------------------
-
-
 async def test_a_library_kept_elsewhere_is_listed_from_the_folders_note(
     service: LibrariesService, tmp_path: Path
 ) -> None:
-    """The way BACK: a library outside the folder is known only from the note written as it was
-    left, and is listed from it, once, and not in the folder."""
     away = tmp_path / "away" / "data"
     service.folder.mkdir(parents=True)
     (service.folder / REGISTRY_FILENAME).write_text(
@@ -606,8 +561,6 @@ async def test_a_note_that_does_not_hold_a_list_lists_nothing_from_it(
 async def test_a_library_running_from_inside_the_folder_is_listed_once_and_left_off_the_note(
     prepared_db: Database, backup: BackupService, supervisor: Supervisor, tmp_path: Path
 ) -> None:
-    """The running library IS one of the folder's members, so it is not listed a second time; and
-    leaving it writes nothing on the note, which is only for libraries the folder cannot show."""
     folder = tmp_path / "libraries"
     folder.mkdir()
     (folder / REGISTRY_FILENAME).write_text(
@@ -648,13 +601,9 @@ async def test_a_second_library_made_keeps_the_note_the_first_wrote(
     ]
 
 
-# --- opening one, and each thing that refuses it ------------------------------------------------
-
-
 async def test_a_library_whose_database_has_gone_is_refused_as_not_there(
     service: LibrariesService, supervisor: Supervisor
 ) -> None:
-    """A drive or a share that is not connected: the folder is listed, its database is not there."""
     (service.folder / "Unplugged" / "data").mkdir(parents=True)
 
     with pytest.raises(
@@ -671,8 +620,6 @@ async def test_a_library_whose_database_has_gone_is_refused_as_not_there(
 async def test_a_folder_holding_a_file_that_is_no_database_is_refused(
     service: LibrariesService, supervisor: Supervisor
 ) -> None:
-    """Somebody's file under the library's name: unreadable as a database, so there is nothing
-    this copy of Sift can open there."""
     data_dir = service.folder / "Stranger" / "data"
     data_dir.mkdir(parents=True)
     (data_dir / DATABASE_FILENAME).write_bytes(b"this is not a database, it is a letter" * 100)
@@ -687,7 +634,6 @@ async def test_a_folder_holding_a_file_that_is_no_database_is_refused(
 async def test_a_library_too_old_to_bring_forward_is_refused_with_the_reason(
     service: LibrariesService, prepared_db: Database, supervisor: Supervisor
 ) -> None:
-    """The reading says which release brings it up to date; the refusal is that sentence."""
     database = a_library(prepared_db, service.folder / "Far" / "data")
     wind_back(database, below_baseline=True)
 
@@ -720,8 +666,6 @@ async def test_an_older_library_whose_backup_copy_cannot_be_made_is_not_opened(
     supervisor: Supervisor,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The promise on the screen is a way back; a one-way upgrade with nothing behind it is the
-    one thing this must never do quietly."""
     from sift.slices.backup import libraries
 
     database = a_library(prepared_db, service.folder / "Earlier" / "data")
@@ -741,9 +685,6 @@ async def test_an_older_library_whose_backup_copy_cannot_be_made_is_not_opened(
     assert supervisor.asked == []
 
 
-# --- making one, and what a failure leaves --------------------------------------------------------
-
-
 async def test_only_an_admin_of_this_library_can_make_another(service: LibrariesService) -> None:
     with pytest.raises(NotALibrary, match="Only an admin"):
         await service.create("Work", Viewer(id="nobody-here", role=Role.ADMIN))
@@ -756,7 +697,6 @@ async def test_a_library_that_fails_part_way_through_being_made_leaves_no_folder
     supervisor: Supervisor,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Half a library is worse than none: it lists, and it cannot be opened."""
     from sift.slices.backup import libraries
 
     def fails(_database: Path, _row: tuple[object, ...]) -> None:
@@ -773,8 +713,6 @@ async def test_a_library_that_fails_part_way_through_being_made_leaves_no_folder
 async def test_a_seed_fills_the_new_library_before_it_is_opened(
     service: LibrariesService, settings: Settings, supervisor: Supervisor
 ) -> None:
-    """A caller that makes a library with something in it (a Stash import) has it written into
-    the new database before the switch is asked for, so the first start finds it there."""
     seen: list[tuple[Path, Path, bool]] = []
 
     async def seed(database: Path, data_dir: Path) -> None:
@@ -812,7 +750,6 @@ async def test_an_imported_database_from_a_newer_sift_is_refused_and_leaves_no_f
 async def test_an_imported_database_too_old_to_bring_forward_says_so_and_leaves_no_folder(
     service: LibrariesService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """It IS a Sift library, so "not a Sift library" would send somebody the wrong way."""
     source = a_library(prepared_db, tmp_path / "given")
     wind_back(source, below_baseline=True)
 
@@ -820,15 +757,12 @@ async def test_an_imported_database_too_old_to_bring_forward_says_so_and_leaves_
         await service.import_file(source, "Far")
     assert str(refused.value) == the_refusal_for(source)
     assert not (service.folder / "Far").exists()
-    # And no libraries folder or mark either: a refused upload made nothing.
     assert not (service.folder / REGISTRY_FILENAME).exists()
 
 
 async def test_a_name_that_answers_to_a_folder_the_listing_does_not_show_is_refused(
     service: LibrariesService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows answers to a folder's short 8.3 alias as well as to its name, and a listing shows
-    only the name, so the name is also asked of the filesystem itself before a folder is made."""
     (service.folder / "Work").mkdir(parents=True)
 
     async def shows_nothing(_folder: Path) -> list[Path]:
@@ -845,8 +779,6 @@ async def test_a_name_that_answers_to_a_folder_the_listing_does_not_show_is_refu
 async def test_an_imported_backup_arrives_with_the_work_it_had_waiting_canceled(
     service: LibrariesService, backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """The backup was taken with work queued about files the original still looks after; the new
-    library must not pick it up and do it a second time."""
     from sift.kernel.jobs import JobQueue
     from sift.slices.backup.libraries import COPIED_NOTE
 
@@ -864,8 +796,6 @@ async def test_an_imported_backup_arrives_with_the_work_it_had_waiting_canceled(
 async def test_a_database_the_desktop_app_adopts_is_settled_like_every_other_copy(
     service: LibrariesService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """The third door (a database file chosen in the app's own picker) goes through the same
-    `make_its_own_library` as an import and a duplicate."""
     from sift.kernel.jobs import JobQueue
     from sift.main import ADOPT_LIBRARY, answer_about_a_library
     from sift.slices.backup.libraries import COPIED_NOTE
@@ -893,8 +823,6 @@ async def test_a_database_the_desktop_app_adopts_is_settled_like_every_other_cop
 async def test_a_backup_too_old_to_bring_forward_is_refused_before_anything_is_unpacked(
     service: LibrariesService, backup: BackupService, tmp_path: Path
 ) -> None:
-    """The archive's own database is read with the same baseline rule a library folder is, so a
-    restore cannot swap in a file the next start refuses, and an import cannot make one."""
     import zipfile
 
     from sift.slices.backup.packing import DATABASE_MEMBER
@@ -922,8 +850,6 @@ async def test_a_backup_too_old_to_bring_forward_is_refused_before_anything_is_u
 
 
 def test_an_imported_database_from_before_sign_ins_is_already_signed_out(tmp_path: Path) -> None:
-    """An imported file can come from a Sift old enough to have no sign-in table, and a library
-    with no sign-ins is already signed out, not a failed import."""
     from sift.slices.backup.libraries import sign_everyone_out
 
     database = tmp_path / "old.sqlite3"
@@ -935,7 +861,6 @@ def test_an_imported_database_from_before_sign_ins_is_already_signed_out(tmp_pat
 
 
 def test_a_copied_database_with_no_jobs_table_has_no_work_to_cancel(tmp_path: Path) -> None:
-    """A file from before the queue holds no work waiting; settling it is not a failed import."""
     from sift.slices.backup.libraries import COPIED_NOTE, make_its_own_library
 
     database = tmp_path / "old.sqlite3"
@@ -944,9 +869,6 @@ def test_a_copied_database_with_no_jobs_table_has_no_work_to_cancel(tmp_path: Pa
     make_its_own_library(database, now=1, note=COPIED_NOTE)
 
     assert fetch_blocking(database, "SELECT name FROM sqlite_master") == [("t",)]
-
-
-# --- what a duplicate walks ---------------------------------------------------------------------
 
 
 def test_a_walk_counts_every_file_in_nested_folders_and_never_follows_a_link(
@@ -976,7 +898,6 @@ def test_a_walk_counts_every_file_in_nested_folders_and_never_follows_a_link(
 def test_a_folder_the_walk_cannot_read_is_passed_over(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder somebody locked is not Sift's to copy, and the rest of the cache still is."""
     from sift.slices.backup import copying
 
     root = tmp_path / "cache"
@@ -995,12 +916,7 @@ def test_a_folder_the_walk_cannot_read_is_passed_over(
     assert [(path.name, size) for path, size in copying._walk(root)] == [("kept.jpg", 3)]
 
 
-# --- deleting one, taking one off the list, and which opens at start ----------------------------
-
-
 class Bin:
-    """What was sent to the Recycle Bin, taken out of the way as the real move would."""
-
     def __init__(self) -> None:
         self.took: list[Path] = []
 
@@ -1088,8 +1004,6 @@ async def test_the_library_chosen_to_open_at_start_is_marked_and_kept_through_a_
     assert sum(marked.values()) == 1
     written = json.loads((service.folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))
     assert written[OPENS_AT_START]["data_dir"] == str(service.folder / "Holiday" / "data")
-    # Leaving for another library rewrites the mark with the list of libraries kept elsewhere;
-    # the choice of which opens at start is not the switch's to change.
     service._remember_current()
     assert (
         json.loads((service.folder / REGISTRY_FILENAME).read_text(encoding="utf-8"))[OPENS_AT_START]
@@ -1127,7 +1041,6 @@ async def test_a_library_kept_elsewhere_is_taken_off_the_list_and_left_alone(
 
 
 def _kept_elsewhere(service: LibrariesService, tmp_path: Path) -> str:
-    """A library outside the folder, on the folder's note, by the id the list gives it."""
     away = tmp_path / "away" / "data"
     away.mkdir(parents=True)
     service.folder.mkdir(parents=True, exist_ok=True)
@@ -1141,7 +1054,6 @@ def _kept_elsewhere(service: LibrariesService, tmp_path: Path) -> str:
 async def test_forgetting_the_library_that_opens_at_start_leaves_whichever_opened_last(
     service: LibrariesService, tmp_path: Path
 ) -> None:
-    """A library off the list cannot be the one Sift opens at start: the choice goes with it."""
     away = _kept_elsewhere(service, tmp_path)
     await service.choose_opening(away)
 
@@ -1168,7 +1080,6 @@ async def test_forgetting_another_library_keeps_the_choice_of_which_opens_at_sta
 async def test_only_a_library_kept_elsewhere_can_be_taken_off_the_list(
     service: LibrariesService, prepared_db: Database
 ) -> None:
-    """The open library is the one running, and one in the folder is deleted, never forgotten."""
     running = (await service.listed())[0]["id"]
     other = _member(service, prepared_db, "Holiday")
 
@@ -1182,8 +1093,6 @@ async def test_only_a_library_kept_elsewhere_can_be_taken_off_the_list(
 async def test_an_id_on_no_list_is_refused_by_each_door_and_changes_nothing(
     service: LibrariesService,
 ) -> None:
-    """The page sends ids it read from the list; one that names nothing now (a list read before
-    a delete elsewhere) is refused rather than taken as some other library."""
     gone = "0123456789abcdef0123"
     recycle = Bin()
 

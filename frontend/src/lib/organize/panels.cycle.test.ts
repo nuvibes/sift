@@ -1,4 +1,3 @@
-/* Nothing the registry imports imports the registry back. */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,10 +6,8 @@ import { describe, expect, it } from 'vitest';
 const LIB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = join(LIB, 'organize', 'panels.ts');
 
-/* A value import (not `import type`, which is erased and cannot make a cycle), single or multi-line. */
 const IMPORT = /^\s*import\s+(?!type\b)(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
 
-/** The file an import names, or null for a package or anything outside the tree. */
 function resolveImport(from: string, spec: string): string | null {
 	let base: string;
 	if (spec.startsWith('$lib/')) base = join(LIB, spec.slice('$lib/'.length));
@@ -35,7 +32,6 @@ function importsOf(file: string): string[] {
 		.filter((one): one is string => one !== null);
 }
 
-/** Every path of imports from the registry that comes back to it. */
 function loopsBack(): string[][] {
 	const loops: string[][] = [];
 	const seen = new Set<string>();
@@ -61,7 +57,6 @@ describe('the registry of panels', () => {
 	});
 
 	it('reads the imports it is walking: the wall of groups reaches the addresses', () => {
-		/* A reader that followed nothing would find no loop anywhere. */
 		const wall = join(LIB, 'components', 'faces', 'FaceGroups.svelte');
 		expect(importsOf(wall)).toContain(join(LIB, 'organize', 'addresses.ts'));
 		expect(importsOf(REGISTRY)).toContain(

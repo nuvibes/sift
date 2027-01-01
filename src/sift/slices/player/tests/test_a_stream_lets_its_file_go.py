@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""However a stream ends, the file it held open is closed, and never on the loop; and a plan for a
-file played as it is asks the file's storage nothing."""
 
 from __future__ import annotations
 
@@ -31,13 +29,10 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = [pytest.mark.integration]
 
-# The package exports the APIRouter under the module's name.
 _ROUTES = importlib.import_module("sift.slices.player.router")
 
 
 class _Books:
-    """Every file opened to be sent, and the thread each was closed on."""
-
     def __init__(self) -> None:
         self.opened: list[OpenedFile] = []
         self.closed: dict[int, str] = {}
@@ -185,7 +180,7 @@ async def test_a_browser_that_goes_away_leaves_no_file_open(
 
     response = service.Sent(held, chunks(), status_code=200, media_type="video/mp4", headers={})
     scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
-    with pytest.raises(Exception):  # noqa: B017  (the server's own word for it)
+    with pytest.raises(Exception):  # noqa: B017
         await response(scope, receive, send)
     await asyncio.to_thread(books.settled)
 
@@ -216,8 +211,6 @@ def test_a_plan_for_a_file_played_as_it_is_asks_its_storage_nothing(
 def test_a_file_that_cannot_be_read_ends_in_the_players_own_words(
     client: TestClient, library: Library, why: str
 ) -> None:
-    """What the player does: it plays the plan, its stream is refused, and it asks once more for a
-    plan without the codec it was refused, which says why."""
     sign_in(client)
     asset_id = library.id_of("h264")
     if why == "gone":
@@ -239,8 +232,6 @@ def test_a_file_that_would_not_open_has_its_folder_looked_at_before_the_next_pla
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """With a drive away, each file of it is not put on screen to fail: one is, and the plans after
-    it say so themselves, for as long as they keep finding it away."""
     sign_in(client)
     first, second = library.id_of("h264"), library.id_of("hevc")
     shutil.rmtree(library.media)
@@ -267,7 +258,6 @@ def test_a_file_that_would_not_open_has_its_folder_looked_at_before_the_next_pla
 async def test_a_plan_for_a_picture_in_an_archive_pulls_it_as_its_stream_does(
     tmp_path: Path, books: _Books
 ) -> None:
-    """Ahead of the passes reading that storage: `locate` would wait its turn behind them."""
     copy = tmp_path / "001.jpg"
     copy.write_bytes(b"x")
     asset = SimpleNamespace(id="a")

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The last step of Add a folder: the folder's Move finished files rule, set before its first scan
-   starts, or passed with one press. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -16,7 +14,6 @@ const NEW = { name: 'Incoming', path: 'C:\\Fast\\Incoming' };
 const SHELF = { name: 'Shelf', path: 'D:\\Shelf' };
 
 let mounted: Record<string, unknown> | null = null;
-/** Every write, in the order it was asked for. */
 let wrote: string[];
 let put: ReturnType<typeof vi.spyOn>;
 
@@ -70,7 +67,6 @@ async function press(label: string): Promise<void> {
 	flushSync();
 }
 
-/** The sheet open with the new folder chosen, in a library of so many folders. */
 async function choosing(roots: number) {
 	const library = {
 		busy: false,

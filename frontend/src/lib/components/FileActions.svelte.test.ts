@@ -3,14 +3,6 @@ import { flushSync, mount } from 'svelte';
 import { reactiveProps, words as wordsOn } from '$lib/design/testing.svelte';
 import FileActionsProbe from './FileActionsProbe.test.svelte';
 
-/* These actions change files on somebody's disk, so what is asserted here is when they appear.
- *
- * A greyed-out button on every file in a read-only library teaches people to ignore the menu; a
- * button that appears and then refuses is worse. The rule is that the server is asked first and the
- * controls are absent unless it says yes, and the hiding is a courtesy, not the control, which is
- * why the last group asserts the request is made rather than assumed.
- */
-
 const get = vi.fn();
 const post = vi.fn();
 
@@ -43,7 +35,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** Mount, and let the answer the server was going to give arrive before anything is asserted. */
 async function render(props: Record<string, unknown> = {}) {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -107,9 +98,6 @@ describe('whether the actions are offered at all', () => {
 		await render();
 
 		expect(button('Rename')).toBeDefined();
-		// And moving is deliberately NOT here. It is the same verb every surface showing files
-		// offers, so it comes from the one place that declares them; what is left here is the pair
-		// that only exists on a single file's own screen.
 		expect(button('Move')).toBeUndefined();
 		expect(button('Hide')).toBeUndefined();
 	});
@@ -165,7 +153,6 @@ describe('whether the actions are offered at all', () => {
 
 		expect(button('Rename')).toBeUndefined();
 		expect(button('Undo move')).toBeUndefined();
-		// Not the reason either. Nobody asked a question, so there is nothing to answer.
 		expect(host.textContent?.trim()).toBe('');
 	});
 
@@ -221,12 +208,9 @@ describe('renaming', () => {
 		flushSync();
 
 		expect(post).toHaveBeenCalledWith('/assets/asset-1/rename', { body: { name: 'beach.mp4' } });
-		// What it would take back is the rename just made, and it says so.
 		expect(button('Undo rename')).toBeDefined();
 		expect(button('Undo move')).toBeUndefined();
 
-		// And the component is holding the new name, not the one it was given as a prop. Reopening
-		// the box is where that shows: without this it could keep offering `clip.mp4` forever.
 		button('Rename')?.click();
 		flushSync();
 		expect((document.querySelector('input') as HTMLInputElement).value).toBe('beach.mp4');
@@ -247,9 +231,6 @@ describe('renaming', () => {
 		await Promise.resolve();
 		flushSync();
 
-		// The words are the product: they say what to do next. A generic failure would leave
-		// somebody with a box that will not close and no idea what to change.
-		// The body, not the host: the box is a sheet and a sheet is portalled out of the markup.
 		expect(document.body.textContent).toContain("already something called 'taken.mp4'");
 	});
 });
@@ -270,8 +251,6 @@ describe('undo', () => {
 	});
 
 	it('names the move the server offered, not one it worked out for itself', async () => {
-		// Two moves exist as far as this component is concerned; only the one it was handed may be
-		// used. Undoing anything else would take back something nobody asked about.
 		allowed({ undo_move_id: 'move-7' });
 		post.mockResolvedValue({
 			asset_id: 'asset-1',

@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A finished job whose settle meets a database held past the settle's patience keeps its work:
-the write is tried until it lands, the watchdog leaves the row be meanwhile, and no attempt is
-charged for a lock that was not the job's."""
 
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from typing import Any
 
 import pytest
@@ -27,8 +24,6 @@ async def _claimed(job_queue: JobQueue) -> Any:
 def _held_for(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch, refusals: int, meanwhile: Any = None
 ) -> list[int]:
-    """The settle's write refused as a held database would, `refusals` times, then let through;
-    the settle's patience spent at once, so every refusal past the first is past it."""
     tries: list[int] = []
     real_complete = job_queue.complete
 
@@ -71,7 +66,6 @@ async def test_the_watchdog_leaves_a_row_whose_settle_is_waiting(
     reclaimed: list[tuple[list[str], list[str]]] = []
 
     async def watchdog() -> None:
-        # Its quiet measured from a minute ahead: every running row is stale enough to take.
         reclaimed.append(await job_queue.reclaim(stale_after=-60, error="nobody answered"))
 
     _held_for(job_queue, monkeypatch, refusals=3, meanwhile=watchdog)

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the pages of a large loss still owe each folder's name.
-
-A file is under every folder above it, so the view of a name's files walks up from each file owed.
-Files leave a folder together: here the ones with a single copy are added up in the folder that
-holds them, and only that folder is walked up from. The two add up to the same, and a test holds
-them to it."""
 
 from __future__ import annotations
 
@@ -22,10 +16,6 @@ _READ: Final = (
 )
 _FILLED: Final = "CROSS JOIN visibility_by_column bm ON bm.done = 1 OR pl.asset_id <= bm.upto"
 
-# `moved` is how far each file moves the counts, as in `visibility_due`. A file with a second copy
-# is once under a name both are under, so it is walked for by itself. For a reader read from the
-# files still theirs it is each of those, and the counts as they are kept are taken off.
-# The counts they have, as `visibility_due.KEPT_OF_THEIRS`.
 _KEPT: Final = (
     "visibility_owing g CROSS JOIN viewer_entity_counts c ON c.user_id = g.user_id AND g.theirs = 1"
 )

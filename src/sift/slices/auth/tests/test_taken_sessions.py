@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a copied cookie, a race or a stale sign-in can still do once it should do nothing."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from typing import Any
 
 import pytest
 
-# A guest made is a line on History, whose table is this one's.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.client import Client
@@ -35,17 +33,12 @@ WRONG_PIN = "135790"
 
 
 class CountingHasher(Hasher):
-    """Counts the PINs it is asked to judge; a PIN is the six-digit secret."""
-
     judged = 0
 
     def verify(self, stored: Any, given: str) -> bool:
         if given.isdigit():
             type(self).judged += 1
         return super().verify(stored, given)
-
-
-# --- the PIN -----------------------------------------------------------------------------------
 
 
 async def test_pins_sent_together_are_counted_before_they_are_judged(
@@ -100,9 +93,6 @@ async def test_wrong_pins_on_the_lock_screen_together_still_end_the_session(
     assert await service.resolve_session_state(admin.session_token) is None
 
 
-# --- the password, given again -------------------------------------------------------------------
-
-
 async def test_giving_the_password_again_moves_the_session_and_ends_the_copy(
     service: AuthService,
 ) -> None:
@@ -128,12 +118,7 @@ async def test_a_session_ended_before_it_could_move_is_not_moved(service: AuthSe
         await service.move(admin.session_token)
 
 
-# --- a sign-in overtaken ---------------------------------------------------------------------------
-
-
 class PausingHasher(Hasher):
-    """Holds a sign-in after its password is judged, until let go."""
-
     def __init__(self, params: Any) -> None:
         super().__init__(params)
         self.judged = threading.Event()
@@ -182,9 +167,6 @@ async def test_a_sign_in_under_way_when_the_user_is_turned_off_is_refused(
         await under_way
 
 
-# --- the wait says nothing a refusal does not ------------------------------------------------------
-
-
 async def test_a_right_password_refused_from_outside_does_not_shorten_the_wait(
     make_service: Callable[..., AuthService],
 ) -> None:
@@ -213,9 +195,6 @@ def test_a_name_in_the_log_is_not_its_plain_digest() -> None:
     assert _account(typed.casefold()) != plain
     assert _account(typed.casefold()) == _account(typed.casefold() + "\noutside")
     assert len(_account("kate")) == 12
-
-
-# --- signing everybody out -------------------------------------------------------------------------
 
 
 async def test_signing_everyone_out_keeps_only_the_one_who_asked(service: AuthService) -> None:
@@ -258,9 +237,6 @@ async def test_signing_out_of_a_damaged_library_still_ends_the_session(
     await service.logout(admin.session_token)
     assert await service.resolve_session_state(admin.session_token) is None
     assert not service.vault_unlocks.is_unlocked(hash_token(admin.session_token))
-
-
-# --- the stores ----------------------------------------------------------------------------------
 
 
 def test_hidden_left_unused_past_the_setting_shuts_and_a_beat_is_not_use() -> None:
@@ -317,9 +293,6 @@ def test_keeping_one_key_drops_the_rest() -> None:
     assert not keys.has("a")
 
 
-# --- a restore ---------------------------------------------------------------------------------
-
-
 async def test_a_restore_carries_the_restorers_sign_in_and_ends_the_rest(
     service: AuthService, auth_db: Database
 ) -> None:
@@ -339,7 +312,6 @@ async def test_a_restore_carries_the_restorers_sign_in_and_ends_the_rest(
     kept = await service.keeping(admin.user_id, admin.session_token)
     service.vault_unlocks.unlock(hash_token(admin.session_token))
 
-    # What a backup of an older day brings back: another password, no code, no session.
     await auth_db.execute(
         "UPDATE users SET password_hash = 'old', pin_hash = NULL WHERE id = ?", (admin.user_id,)
     )
@@ -377,9 +349,6 @@ async def test_ending_the_last_session_elsewhere_forgets_the_key(service: AuthSe
     (listed,) = await service.signed_in(admin.user_id, other.session_token)
     assert await service.end_session(admin.user_id, listed.id)
     assert not service.master_keys.has(admin.user_id)
-
-
-# --- a damaged library, a race, and what is left unread -------------------------------------------
 
 
 class _Clock:

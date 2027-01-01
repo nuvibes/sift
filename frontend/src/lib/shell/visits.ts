@@ -1,10 +1,3 @@
-/*
- * The pages somebody had in front of them, for Insights: a page about a thing or a place (a file
- * opened over a wall is a sitting instead). Time counts only while the tab shows; batched, reported
- * again every `EVERY_MS` under one id, sent on hide and close. A page resumed after a reload is the
- * same visit (`Kept`). Each visit belongs to who was signed in when it began.
- */
-
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { ReadonlyURLSearchParams } from '$app/state';
@@ -24,10 +17,6 @@ export type VisitReport = components['schemas']['VisitReport'];
 
 const EVERY_MS = 60_000;
 
-/**
- * The server's `SESSION_GAP_MS`: a visit out of sight longer than this ended when it was last in
- * front, so it never spans two sittings.
- */
 export const VISIT_GAP_MS = 30 * 60_000;
 
 const MOST = 240;
@@ -82,10 +71,6 @@ export interface Where {
 	settings?: string | null;
 }
 
-/**
- * Null for what is not a visit (signing in, a file's own address, the Remote). Settings counts
- * wherever it is open.
- */
 export function placeOf(where: Where): Place | null {
 	const { route, params, search } = where;
 	if (where.settings) return word('settings', where.settings);
@@ -108,7 +93,6 @@ function word(place: VisitPlace, ref: string): Place | null {
 	return A_WORD.test(ref) ? { place, ref } : null;
 }
 
-/** Not `randomUUID`, which plain http withholds. */
 function newVisitId(): string {
 	const bytes = new Uint8Array(16);
 	crypto.getRandomValues(bytes);
@@ -126,7 +110,6 @@ interface Open {
 	sent: { front: number; last: number; at: number } | null;
 }
 
-/** Durations only; the wall clock measures the time away between two documents. */
 export interface Kept {
 	id: string;
 	place: VisitPlace;
@@ -136,7 +119,6 @@ export interface Kept {
 	front: number;
 	lastAgo: number;
 	savedAt: number;
-	/** How long the tab had been out of sight; absent while it showed. */
 	awayAgo?: number;
 }
 
@@ -145,7 +127,6 @@ interface Waiting {
 	report: VisitReport;
 }
 
-/** Handed in so a test can stand in for each. */
 export interface Surroundings {
 	now: () => number;
 	who: () => string | null;
@@ -202,7 +183,6 @@ export class Visits {
 		const kept = keep?.read();
 		if (!keep || !kept) return null;
 		if (kept.place !== place.place || kept.ref !== place.ref || kept.user !== user) return null;
-		// A clock stepped back reads as no time away.
 		const away = Math.max(0, keep.wall() - kept.savedAt);
 		if (away + (kept.awayAgo ?? 0) > VISIT_GAP_MS) return null;
 		return {
@@ -252,7 +232,6 @@ export class Visits {
 		if (!showing) void this.flush(true);
 	}
 
-	/** The open visit ends where it was last in front, and the page is a new visit from now. */
 	#again(now: number): void {
 		const open = this.#open;
 		if (!open) return;
@@ -260,7 +239,6 @@ export class Visits {
 		this.#open = this.#fresh(open.place, open.user, now, false);
 	}
 
-	/** A file over the page is a sitting, not time on the page. */
 	cover(covered: boolean): void {
 		this.#covered = covered;
 		this.#settle();
@@ -277,9 +255,7 @@ export class Visits {
 		if (mine.length === 0) return;
 		try {
 			await this.#world.send(mine.slice(-MOST), leaving);
-		} catch {
-			// Let go: a report kept back could go as the wrong person after a sign-out.
-		}
+		} catch {}
 	}
 
 	#settle(): void {
@@ -305,9 +281,6 @@ export class Visits {
 		this.#save();
 	}
 
-	/**
-	 * Not handed over again unless it moved, so closing a tab (hide, then leave) is one request.
-	 */
 	#keep(open: Open, ended: boolean, leaving: boolean): void {
 		const now = this.#world.now();
 		const front = open.frontMs + (open.since === null ? 0 : now - open.since);
@@ -333,7 +306,6 @@ const KEPT_KEY = 'sift.visit.open';
 
 export const visits = new Visits({
 	now: () => performance.now(),
-	// Nobody while Sift is locked.
 	who: () => (session.viewer && !session.viewer.locked ? session.viewer.id : null),
 	send: async (reports, leaving) => {
 		await api.post('/insights/visits', { body: { visits: reports }, keepalive: leaving });
@@ -351,15 +323,12 @@ export const visits = new Visits({
 			try {
 				if (kept) sessionStorage.setItem(KEPT_KEY, JSON.stringify(kept));
 				else sessionStorage.removeItem(KEPT_KEY);
-			} catch {
-				// A browser that keeps nothing for the page splits a visit at a reload, no worse.
-			}
+			} catch {}
 		},
 		wall: () => Date.now()
 	}
 });
 
-/** Also says which kind of window this is (`client-kind.ts`). */
 export function noteWhere(where: Where & { covered: boolean }): void {
 	setClientKind(
 		kindOf({
@@ -379,10 +348,9 @@ export function noteWhere(where: Where & { covered: boolean }): void {
 let watching: (() => void) | null = null;
 
 export function watchVisits(): () => void {
-	// One watcher whoever asks.
 	if (watching) return watching;
 	const tab = () => visits.tab(document.visibilityState === 'visible');
-	// Leaving hides too: Chrome can fire the leaving first.
+	// quirk: Chrome can fire pagehide before it says the page is hidden
 	const leave = () => visits.tab(false);
 	const every = setInterval(() => void visits.flush(), EVERY_MS);
 	document.addEventListener('visibilitychange', tab);
@@ -396,7 +364,6 @@ export function watchVisits(): () => void {
 	return watching;
 }
 
-/** A file opened from the library's wall with words typed in. */
 export function noteSearchOpen(
 	route: string | null,
 	search: ReadonlyURLSearchParams,
@@ -404,7 +371,5 @@ export function noteSearchOpen(
 ): void {
 	const query = route === '/browse' ? (search.get('q') ?? '').trim() : '';
 	if (!query || !session.viewer) return;
-	api.post('/search/opened', { body: { query, asset_id: id } }).catch(() => {
-		// The file opened; a note about it that did not save is nothing to tell anybody.
-	});
+	api.post('/search/opened', { body: { query, asset_id: id } }).catch(() => {});
 }

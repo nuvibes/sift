@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's own page in Faces costs by that person, not by the library, and reads the same to an
-administrator, to a guest, and with Hidden shut or open."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ _REFERENCE = (
     " recognizer, asset_id, created_at) VALUES (?, ?, ?, x'00', 1.0, ?, ?, ?, 0)"
 )
 _BANDS = ("matched", "suggested", "confirmed", None)
-#: More rows than this beside a person may add to a read of that person: an index a level deeper.
 _DEEPER = 200
 
 
@@ -66,8 +63,6 @@ async def _somebody(db: Database, person: str) -> str:
 async def viewers(
     temp_db: Database, access: Repository, store: Store, world: World
 ) -> dict[str, Viewer]:
-    """A person with faces on a shared file, on one hidden by the administrator, on one nobody
-    shared and on one with no place left; and everybody who may ask."""
     del store
     admin = await create_user(temp_db, Role.ADMIN)
     guest = await create_user(temp_db, Role.GUEST)
@@ -95,8 +90,6 @@ async def viewers(
 async def _shown_faces(
     db: Database, person: str, viewer: Viewer, *, revealed: bool
 ) -> list[tuple[str, str | None]]:
-    """The person's faces on the files this viewer may be shown, in the screen's order, read the
-    long way: every face, then every file."""
     files = {
         str(row["asset_id"])
         for row in await db.fetch_all(
@@ -180,7 +173,6 @@ async def test_a_persons_strength_counts_the_faces_the_viewer_may_see(
 ) -> None:
     faces = await _shown_faces(temp_db, world.person, viewers[who], revealed=who == "open")
     if who == "open":
-        # Nothing is held back from an open administrator, a file with no place left included.
         rows = await temp_db.fetch_all("SELECT id, attribution FROM face_tracks")
         faces = [(str(row["id"]), row["attribution"]) for row in rows]
     bands = Counter(band for _face, band in faces)
@@ -230,7 +222,6 @@ async def test_strength_and_references_cost_nothing_for_the_files_beside_them(
 async def test_who_has_chosen_references_is_asked_of_people_never_of_every_reference(
     store: Store, temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """In the People order, one model's own pictures alone, whatever each person's count."""
     for person in ("Cara", "Bela", "Dana", "Ezra"):
         await _somebody(temp_db, person)
     await _references(temp_db, "Cara", 2, at="c")

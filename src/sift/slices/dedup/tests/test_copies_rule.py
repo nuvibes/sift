@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rule for which copies of one file may go by themselves, with no disk behind it."""
 
 from __future__ import annotations
 
@@ -62,7 +61,6 @@ def test_a_tie_in_age_goes_to_the_lower_path() -> None:
 
 
 def test_copies_one_scan_saw_together_keep_the_file_that_changed_first() -> None:
-    # One scan reads a folder's copies in the same second; the copy made later is the newer one.
     copies = [_copy("a-copy", seen=10, changed=200), _copy("a", seen=10, changed=100)]
 
     assert _going(copies) == ["a-copy"]

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The schema steps begin only once the start's check has found the file sound, and the writer is
-free while it reads, the start saying meanwhile that it checks after an update: a damaged file, in
-a table the steps touch or in one they do not, is refused with no step begun."""
 
 from __future__ import annotations
 
@@ -24,7 +21,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_registry")
 _ROWS = 3000
 
 
-#: Two tables alike, each with an index deep enough to have leaves under its root.
 _TABLES = (
     (
         "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)",
@@ -63,7 +59,6 @@ async def _library(path: Path) -> None:
 
 
 def _stepped(path: Path) -> tuple[int, bool, int]:
-    """The recorded version, whether the step's table exists, and the step's rows, read raw."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         version = connection.execute(
@@ -83,7 +78,6 @@ def _stepped(path: Path) -> tuple[int, bool, int]:
 async def _start_with_the_check_held(
     path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Database, asyncio.Event, asyncio.Event, asyncio.Task[None]]:
-    """A start whose check waits to be let go; the step says when it has written."""
     answered = asyncio.Event()
     stepped = asyncio.Event()
     real = db_damage.check_once

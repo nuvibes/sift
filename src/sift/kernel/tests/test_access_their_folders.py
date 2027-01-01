@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders of anybody but an admin are read from their grants: the same folders the rules give
-when asked of every folder there is, and no work that says how many others there are or what they
-are named."""
 
 from __future__ import annotations
 
@@ -38,7 +35,6 @@ _FILTERS: dict[str, AssetFilter] = {
 
 
 async def _root(db: Database, name: str) -> str:
-    """A library and the row for its own top, as adding one writes them."""
     root = new_id()
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, 0)",
@@ -49,7 +45,6 @@ async def _root(db: Database, name: str) -> str:
 
 
 async def _folder(db: Database, root: str, top: str, path: str) -> str:
-    """The folder at `path`, its id its library's name and its path."""
     above, _, name = path.rpartition("/")
     await db.execute(_FOLDER, (f"{top}/{path}", root, f"{top}/{above}", path, name))
     return f"{top}/{path}"
@@ -99,8 +94,6 @@ _SHARES: dict[str, Callable[[Database, Repository, Viewer], Awaitable[None]]] = 
 
 
 async def _library(db: Database) -> dict[str, str]:
-    """`a`, and below it `a/x`, `a/y` and `a/y/x`, in the library that is shared, beside `b` that
-    is not, and a second library; `x` is then a name of two folders of theirs."""
     roots = {name: await _root(db, name) for name in ("one", "two")}
     for path in ("a", "a/x", "a/y", "a/y/x", "b", "b/z"):
         await _folder(db, roots["one"], "one", path)
@@ -108,15 +101,12 @@ async def _library(db: Database) -> dict[str, str]:
     await _folder(db, roots["two"], "two", "c")
     await _file(db, roots["two"], "two/c")
     for marker in ("visibility_by_media", "visibility_by_column", "visibility_by_link_place"):
-        # A marker's own table, one of the three named here.
         # nosemgrep: sift-no-string-built-sql
         await db.execute(f"UPDATE {marker} SET done = 1")  # noqa: S608
     return roots
 
 
 async def _more_kept(db: Database, roots: dict[str, str]) -> None:
-    """Folders and files the guest is not shown: some of their own folders' names among them, in
-    their own spelling and another, and a file of theirs with a copy in none."""
     for path in ("b/x", "b/Y", "b/a", *(f"b/n{n}" for n in range(12)), "b/x/deep"):
         await _folder(db, roots["one"], "one", path)
         await _file(db, roots["one"], f"one/{path}")
@@ -126,7 +116,6 @@ async def _more_kept(db: Database, roots: dict[str, str]) -> None:
 
 
 async def _reads(db: Database, viewer: Viewer) -> dict[str, tuple[int, object]]:
-    """The steps and answer of each read of the folders a viewer may see."""
     counted = Counted(db.path)
     access = Repository(cast(Any, counted), cast(Any, None))
     root = await db.fetch_one("SELECT id FROM library_roots WHERE name = 'one'")
@@ -183,8 +172,6 @@ async def test_a_guests_folders_cost_and_say_the_same_whatever_is_kept_from_them
 async def test_a_name_borne_by_a_kept_folder_counts_only_the_folders_they_are_shown(
     access: Repository, actors: Actors, temp_db: Database, spelled: str
 ) -> None:
-    """A file shared by itself sits in a kept folder of the name: the count kept by that name takes
-    it in, and what choosing the name finds does not."""
     roots = await _library(temp_db)
     await _shared_folder(temp_db, access, actors.guest)
     kept = await _folder(temp_db, roots["two"], "two", spelled)
@@ -284,8 +271,6 @@ async def test_what_is_kept_below_a_share_stays_kept(
     monkeypatch: pytest.MonkeyPatch,
     kept: str,
 ) -> None:
-    """Every folder, each library's, the first level and every level: the folders named here, and
-    the same rows, Hidden shown or not, as the rules asked of every folder there is."""
     roots = await _library(temp_db)
     grants, hidden, shown = _KEPT_BELOW[kept]
     for kind, thing, effect in grants:
@@ -316,7 +301,6 @@ async def test_what_is_kept_below_a_share_stays_kept(
 async def test_a_folder_whose_place_is_not_known_is_not_shown(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """A folder under a parent of another library has no place of its own."""
     roots = await _library(temp_db)
     await _shared_library(temp_db, access, actors.guest)
     await temp_db.execute(_FOLDER, ("stray", roots["two"], "one/a", "stray", "stray"))
@@ -332,8 +316,6 @@ async def test_the_folders_read_from_the_grants_are_the_rules_own(
     monkeypatch: pytest.MonkeyPatch,
     seed: int,
 ) -> None:
-    """Over trees, shares, restricts and hidden folders drawn at random, every question answers
-    what the rules asked of every folder there is answer."""
     draw = random.Random(seed)
     paths: dict[str, list[str]] = {}
     roots = {name: await _root(temp_db, name) for name in ("one", "two", "three")}
@@ -379,7 +361,6 @@ async def test_the_folders_read_from_the_grants_are_the_rules_own(
 async def test_a_guests_column_is_cut_after_the_names_kept_from_them_are_dropped(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """Names they are not shown hold more files than theirs: the limit still fills with theirs."""
     roots = await _library(temp_db)
     await _shared_folder(temp_db, access, actors.guest)
     for n in range(6):

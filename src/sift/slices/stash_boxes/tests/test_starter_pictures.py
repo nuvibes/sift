@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's stash-box pictures, handed to the face feature as bytes through this slice's door.
-
-The face feature files up to five of them as STARTER references (see its `file_starters`). What
-this slice owes it: every usable picture a box offered, largest first, kept with the link so it is
-never asked for twice, and nothing at all for somebody kept local.
-"""
 
 from __future__ import annotations
 
@@ -36,11 +30,8 @@ def test_every_usable_picture_is_kept_largest_first() -> None:
         "https://box.test/large",
         "https://box.test/middle",
         "https://box.test/small",
-        # A picture the box gives no size for (a vector logo reads as -1) is ranked last rather
-        # than dropped, so a Site whose only picture is one still has a picture.
         "https://box.test/broken",
     )
-    # And the one picture a chooser draws is the first of them: one reading of one reply.
     assert _picture(images) == "https://box.test/large"
 
 
@@ -61,8 +52,6 @@ def test_the_list_is_kept_with_the_record() -> None:
 
 @dataclass
 class _Door:
-    """The stash-box service, standing still: two links, one kept before the list existed."""
-
     kept_local_people: set[str] = field(default_factory=set)
     asked_again: list[str] = field(default_factory=list)
     fetched: list[str] = field(default_factory=list)
@@ -133,8 +122,6 @@ async def test_no_more_than_asked_for_is_fetched() -> None:
 
 @dataclass
 class _TwoBoxes(_Door):
-    """A link to each of two boxes; the second kept no list, so it would be asked again."""
-
     async def links_of(self, subject: Subject, local_id: str) -> list[SourceLink]:
         def link(box: str, pictures: tuple[str, ...]) -> SourceLink:
             record = FoundRecord(
@@ -163,7 +150,6 @@ async def test_with_every_box_switched_off_she_was_not_asked_about_and_can_be_la
     door = _TwoBoxes(switched_off={"north", "south"})
     pictures = StarterPictures(door)  # type: ignore[arg-type]
 
-    # None, not an empty list, which the face feature would remember as "no box has a picture".
     assert await pictures.pictures_of("p", b"key", most=5) is None
     assert door.fetched == [] and door.asked_again == []
 
@@ -178,15 +164,12 @@ async def test_with_every_box_switched_off_she_was_not_asked_about_and_can_be_la
 async def test_somebody_kept_local_is_asked_about_nowhere(most: int) -> None:
     door = _Door(kept_local_people={"p"})
 
-    # None, not an empty list: she was not asked about, which says nothing about her pictures.
     assert await StarterPictures(door).pictures_of("p", b"key", most=most) is None  # type: ignore[arg-type]
     assert door.fetched == [] and door.asked_again == []
 
 
 @dataclass
 class _Bare(_Door):
-    """One link that kept no picture and no list; asking again answers, or cannot be done."""
-
     unreachable: bool = False
 
     async def links_of(self, subject: Subject, local_id: str) -> list[SourceLink]:
@@ -207,8 +190,6 @@ class _Bare(_Door):
 async def test_every_box_answering_with_no_picture_is_an_empty_list_and_not_asking_is_none() -> (
     None
 ):
-    """ "Nothing there" and "could not ask" are two answers, so the face feature can remember the
-    first and stop offering starters for People no box holds a picture of."""
     answered = _Bare()
     unreachable = _Bare(unreachable=True)
 
@@ -232,12 +213,7 @@ async def test_a_picture_that_will_not_come_is_not_asking() -> None:
     assert door.fetched == ["https://f/1", "https://f/2", "https://s/1"]
 
 
-# --- the link that asks for them ------------------------------------------------------------------
-
-
 class _Heard:
-    """The face feature's ear, standing still: who it was told was linked."""
-
     def __init__(self) -> None:
         self.people: list[str] = []
 
@@ -297,9 +273,6 @@ async def test_a_site_or_a_tag_is_nobody_to_take_pictures_of() -> None:
     assert heard.people == []
 
 
-# --- the list of people, a list asked for again, and a box gone mid-fetch -------------------------
-
-
 async def test_the_people_offered_starters_are_the_ones_the_door_says_are_linked() -> None:
     asked: list[bool] = []
 
@@ -315,8 +288,6 @@ async def test_the_people_offered_starters_are_the_ones_the_door_says_are_linked
 
 
 async def test_a_link_asked_again_takes_its_pictures_from_the_fresh_record() -> None:
-    """The old link kept one picture and no list; asking again brings the list, and that is what
-    is fetched, not the one picture the old record kept."""
 
     @dataclass
     class _Refreshed(_Bare):

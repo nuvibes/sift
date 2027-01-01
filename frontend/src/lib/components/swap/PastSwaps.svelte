@@ -1,10 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real past swaps, and each opens its real receipt and its Undo. */
-	/*
-	 * The Swaps page's past swaps: every swap that has ended, newest first, a few at a time. Each
-	 * row says when, with whom, which way, how many files and how much, how it ended and whether it
-	 * was undone; its press opens the receipt under it, the same card History opens, with its Undo.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import {
@@ -35,22 +30,18 @@
 
 	const COPY = PANE.past;
 
-	/** How many past swaps one read from the server holds. */
 	const PAGE = 25;
 
 	let swaps = $state<PastSwap[] | null>(null);
 	let total = $state(0);
 	let problem = $state<string | null>(null);
-	/* The receipt open under its row: one at a time, as a long list reads best. */
 	let open = $state<string | null>(null);
-	/* The newest few, and the next few a press; a page is read when a step reaches past it. */
 	const steps = new FirstFew(() => total, {
 		held: () => swaps?.length ?? 0,
 		fetch: () => read(swaps?.length ?? 0, PAGE)
 	});
 	const shown = $derived(steps.of(swaps ?? []));
 
-	/** Reads `count` from `start`: from the top it replaces what is held, past it adds on. */
 	async function read(start: number, count: number): Promise<void> {
 		try {
 			const page = await readTo(
@@ -71,18 +62,14 @@
 	}
 
 	onMount(() => void read(0, PAGE));
-	/* A swap ending is a task ending: what is held is read again, and stays drawn until it is.
-	   At a pace, since every other task rings the same bell. */
 	whenChanged(jobChanges, new WalkingPace(() => read(0, Math.max(PAGE, swaps?.length ?? 0))));
 
-	/* Which way the files went, from this side. */
 	function wayOf(one: PastSwap): string {
 		if (one.two_way && !one.only) return COPY.both;
 		const sent = one.only ? one.only === 'send' : one.role === 'host';
 		return sent ? COPY.sent : COPY.received;
 	}
 
-	/* The files and their size, both ways added up for an exchange. */
 	function moved(one: PastSwap): string {
 		const files = one.files + one.back_files;
 		const bytes = size(one.bytes + one.back_bytes);
@@ -97,7 +84,6 @@
 	];
 	const PHONE_COLUMNS: Column[] = [{ id: 'who', width: 'minmax(0, 1fr)' }];
 
-	/* The device by the name given it here, else its id; the id in full is the name's tooltip. */
 	function nameOf(one: PastSwap): string {
 		return one.device_name ?? one.device ?? deviceWords(one);
 	}
@@ -191,7 +177,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* A swap's receipt, the card itself, under the row it is about, as History opens it. */
 	.receipt {
 		margin-block-start: var(--space-2);
 		white-space: normal;

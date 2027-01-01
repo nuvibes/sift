@@ -1,14 +1,8 @@
-// One veil, one drop offer, one withheld face, each drawn by its own component.
-//
-// The rule is in `lib/one-veil.js`, which the unit suite drives with planted lines
-// (`src/lib/build/one-veil-gate.test.ts`). Not a ratchet: the count is zero and one is a failure.
-
 import { readFile } from 'node:fs/promises';
 
 import { handDrawnVeilsIn } from './lib/one-veil.js';
 import { everySvelteFile, fromSource, SOURCE, withoutComments } from './lib/tree.js';
 
-/** A test harness may mount anything; it is a test, not a screen. */
 const A_HARNESS = /\.test\.svelte$/;
 
 const offenders = [];

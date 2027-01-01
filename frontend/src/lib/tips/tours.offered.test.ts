@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isNewLibrary, shellOffers, standsAside, tourOf } from './tours';
 
-/* The first look around says where Add is: somebody whose library already holds folders is not
-   walked through it after an update, and still starts it again from Get to know Sift. */
 describe('who is offered a tour', () => {
 	it('the shell leaves the first look around to Browse', () => {
 		expect(shellOffers('admin', '/browse')).not.toContain('tour.first_run');
@@ -47,7 +45,6 @@ describe('who is offered a tour', () => {
 	});
 });
 
-/* A step's card is drawn over everything, so over a file's view it would cover the player. */
 describe('a tour under an open panel', () => {
 	it('stands aside for a file and for Settings, and for nothing else', () => {
 		expect(standsAside({ asset: 'a1' })).toBe(true);

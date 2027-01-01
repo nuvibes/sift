@@ -52,7 +52,6 @@ describe('the QR encoder', () => {
 	it('writes the version information from version 7', () => {
 		const matrix = qrMatrix('x'.repeat(110));
 		expect(matrix.length).toBe(45);
-		// Version 7 is 000111 110010 010100, its last bit at the top of the block.
 		const block = [0, 1, 2, 3, 4, 5].map((b) => [0, 1, 2].map((a) => matrix[b][34 + a]));
 		const read = block
 			.flat()

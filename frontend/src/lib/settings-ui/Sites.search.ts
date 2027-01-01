@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Sites and Tunnels pane: cookies, the tunnels, and which Site uses which: its words, and
- * what somebody can type to find them. */
 import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
@@ -33,20 +31,14 @@ export const COPY = {
 			notConnecting: 'Not connecting',
 			off: 'Off'
 		},
-		/* Whether a swap can be hosted on the tunnel, as the last try to host one found: the
-		   server's `can_host`, which is null until somebody tries. */
 		hosting: {
 			can: 'Can start a Swap',
 			cannot:
 				"This tunnel can't start a Swap. You need a tunnel to a P2P VPN server with port forwarding turned on.",
 			untried: 'Not tried for a Swap yet'
 		},
-		/* "P2P VPN server", not "P2P server": a VPN or proxy server keeps its word, and a bare
-		   "server" is the retired word for this device. */
 		hostingHelp:
 			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on. Downloads through that tunnel pause for a moment when a Swap starts or ends.',
-		/* The press that asks, through the tunnel, which address a Site sees. The screen draws the
-		   address after `seen`, and `seenPhrase` names it for the control that uncovers it. */
 		check: {
 			press: 'Check',
 			pressFor: (name: string) => `Check the tunnel ${name}`,
@@ -80,9 +72,6 @@ export const COPY = {
 		importButton: 'Import tunnel',
 		deleteTitle: (name: string | null) =>
 			name ? `Delete the tunnel ${name}?` : 'Delete this tunnel?',
-		/* NOT "Sites sent through it use your own connection": the route is left pointing at the
-		   deleted tunnel on purpose (`delete_tunnel`, and the routes table's own note), so those
-		   Sites refuse to download until they are pointed somewhere else. */
 		deleteSays:
 			"This deletes the tunnel's configuration. Sites that use it stop downloading until you select another tunnel or your own IP address for them.",
 		deleteConfirm: 'Delete'
@@ -97,7 +86,6 @@ export const COPY = {
 		deleted: 'Deleted tunnel',
 		defaultLabel: 'Default for every Site',
 		defaultHelp: "Choose the default connection for Sites you haven't set yourself.",
-		/** What Show N more counts under the Sites. */
 		noun: 'Sites',
 		itsDeleted: 'Tunnel deleted',
 		using: (tunnel: string) => `Using ${tunnel}`,
@@ -136,7 +124,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.unlock.help,
 		keywords: 'secrets locked keys cookies logins tunnels password unlock after restart'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.cookies.row,
 		key: 'sites.cookies-saved',

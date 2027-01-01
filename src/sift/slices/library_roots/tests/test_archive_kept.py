@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An archive as it was when every picture in it was last taken in is not opened again.
-
-Its pictures are claimed from the rows, so the sweep leaves them on the wall, and the plan and the
-count say the same. Anything a take-in would still have to do opens it: a pass that never finished
-it, a change to it, or a picture of it missing, never read, kept from a feature by a moment, or
-removed from Sift or brought back.
-"""
 
 from __future__ import annotations
 
@@ -34,8 +27,6 @@ Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
 
 class Opened:
-    """Counts the archives a take-in opens, by their index."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.count = 0
 
@@ -78,7 +69,6 @@ def _stale(where: Path, seconds_ago: float = 3600) -> None:
 
 
 async def _read(temp_db: Database) -> None:
-    """Every picture probed, as the probes a scan hands out would leave them."""
     await temp_db.execute("UPDATE assets SET probed_at = 1")
 
 
@@ -96,7 +86,6 @@ async def kept(
     temp_db: Database,
     scan: Callable[..., Awaitable[None]],
 ) -> Path:
-    """A ZIP taken in whole once, its pictures read since."""
     where = gallery(root_path / "set" / "shoot.zip", ["01.png", "02.png", "03.png"], tmp_path)
     _stale(where)
     await scan()
@@ -124,10 +113,8 @@ async def test_an_unchanged_archive_is_claimed_from_the_rows_and_not_opened(
     await scan(remember)
 
     assert opened.count == 0
-    # Claimed, so the sweep left every picture where it was.
     assert await _present(temp_db) == before
     assert len(before) == 3
-    # Offered to the grouping in the order its pictures were first recorded, as a take-in does.
     rows = await temp_db.fetch_all("SELECT asset_id FROM asset_locations ORDER BY rowid")
     assert settled == [[str(row["asset_id"]) for row in rows]]
 
@@ -138,11 +125,9 @@ async def test_an_archive_never_taken_in_whole_is_opened(
     opened: Opened,
     scan: Callable[..., Awaitable[None]],
 ) -> None:
-    # A library from before this was written down, or a pass cut short.
     await temp_db.execute("DELETE FROM scan_archives")
     await scan()
     assert opened.count == 1
-    # And written down by that pass, so the next opens nothing.
     await scan()
     assert opened.count == 1
 
@@ -156,7 +141,6 @@ async def test_an_archive_whose_size_or_age_moved_is_opened(
     await scan()
     assert opened.count == 1
 
-    # A size of its own at the same age: its pictures' rows alone would not tell.
     import zipfile
 
     held = kept.stat().st_mtime_ns
@@ -288,7 +272,6 @@ async def test_the_plan_and_the_count_agree_with_the_scan(
         raise AssertionError("an unchanged archive was opened to plan a scan")
 
     monkeypatch.setattr(scan_plan, "inspect_archive", refuses)
-    # Claimed, so nothing has to look inside it for the sweep either.
     monkeypatch.setattr(still_there, "member_still_there", refuses)
     planned = await scan_plan.plan_scan(capabilities, service, root)
     assert (planned.archives, planned.missing, planned.new, planned.changed) == (0, 0, 0, 0)
@@ -296,7 +279,6 @@ async def test_the_plan_and_the_count_agree_with_the_scan(
     assert counted is not None
     assert counted.files == 0
 
-    # Changed: opened by all three.
     _stale(kept, 7200)
     monkeypatch.setattr(scan_plan, "inspect_archive", real_inspect)
     monkeypatch.setattr(still_there, "member_still_there", real_member_still_there)
@@ -310,8 +292,6 @@ async def test_the_plan_and_the_count_agree_with_the_scan(
 async def test_an_existing_library_learns_the_archives_on_its_next_scan(
     temp_db: Database, service: LibraryService
 ) -> None:
-    """Nothing carried over: each archive is opened once by the next scan and written down then
-    (`test_an_archive_never_taken_in_whole_is_opened`), and not one picture is read again."""
     await temp_db.execute("DROP TRIGGER scan_archives_removed_added")
     await temp_db.execute("DROP TRIGGER scan_archives_removed_moved")
     await temp_db.execute("DROP TRIGGER scan_archives_removed_gone")
@@ -331,7 +311,6 @@ async def test_an_existing_library_learns_the_archives_on_its_next_scan(
 
 
 def _with_a_companion(archive: Path) -> None:
-    """A companion entry beside the pictures: a picture's name over bytes that are no picture."""
     import zipfile
 
     with zipfile.ZipFile(archive, "a") as writing:
@@ -348,8 +327,6 @@ async def test_a_picture_refused_for_what_it_is_does_not_open_its_archive_again(
     monkeypatch: pytest.MonkeyPatch,
     scan: Callable[..., Awaitable[None]],
 ) -> None:
-    """Its bytes cannot change while the archive does not, so it is counted and never asked again,
-    and it is one line for the archive rather than an event of its own."""
     events: list[str] = []
     monkeypatch.setattr(ingress, "security_event", lambda kind, **fields: events.append(kind))
     where = gallery(root_path / "shoot.zip", ["01.png", "02.png"], tmp_path)

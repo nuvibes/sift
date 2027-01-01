@@ -1,6 +1,3 @@
-/* The next file found while this one plays: what the end of a clip will step to, held with its
- * record and plan, and dropped when the order or the end rule changes. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ pushState: vi.fn(), replaceState: vi.fn() }));
@@ -31,7 +28,6 @@ import { libraryChanges } from '$lib/library/changes.svelte';
 const CLIP = (id: string) => ({ id, runs: true });
 const PHOTO = (id: string) => ({ id, runs: false });
 
-/** Let every answer in flight land. */
 async function settle(): Promise<void> {
 	for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
@@ -40,7 +36,6 @@ beforeEach(() => {
 	get.mockClear();
 	run.shuffle = false;
 	openAsset('a', [CLIP('a'), PHOTO('bp'), CLIP('c')]);
-	// The press asks its own plan (`planBeside`); what follows counts the look ahead's.
 	planFor.mockClear();
 });
 

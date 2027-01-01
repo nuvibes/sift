@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables permission resolution reads: if the resolver joins a table, the kernel owns it."""
 
 from __future__ import annotations
 
@@ -40,13 +39,10 @@ ACCESS_COMPONENT = "access"
 ACCESS_VERSION = 6
 
 
-#: Access version 5: the fragment of the stored CHECK widened so a grant can name a song.
 _GRANT_KINDS_WAS = "'photo_set')"
 _GRANT_KINDS_NOW = "'photo_set','song')"
 
 
-#: Names ordered by a stored `sort_key`, as `(table, name column, key column)`: NOCASE folds ASCII
-#: only. Read by `tests/gates/test_one_ordering.py`.
 SORT_KEYS: tuple[tuple[str, str, str], ...] = (
     ("people", "name", "name_sort"),
     ("tags", "name", "name_sort"),
@@ -61,8 +57,6 @@ SORT_KEYS: tuple[tuple[str, str, str], ...] = (
     ("tag_aliases", "alias", "alias_sort"),
 )
 
-#: When a membership arrived or a site was made, as `(table, column)`; NULL is before this was
-#: recorded. Read by `tests/gates/test_a_membership_says_when.py`.
 _ADDED_AT_COLUMNS: tuple[tuple[str, str], ...] = (
     ("sites", "created_at"),
     ("collection_items", "added_at"),
@@ -80,19 +74,13 @@ _ADDED_AT_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
-#: A tag's one parent, so the tags form a tree.
 _ADD_TAG_PARENT = (
     "ALTER TABLE tags ADD COLUMN parent_id TEXT REFERENCES tags(id) ON DELETE SET NULL"
 )
 
-#: The default cover's columns on the five tables that carry a cover. `{table}` is this module's own
-#: word.
 _COVER_TABLES = ("people", "sites", "tags", "collections", "photo_sets")
 
 
-#: A folded filename index for the one read in `catalog` that learns a username's number. An
-#: invariant, not a step: `asset_locations` is another component's table, and a rebuild there drops
-#: it.
 _FILENAME_FOLDED_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_loc_filename_folded ON asset_locations(lower(filename))"
 )
@@ -128,7 +116,6 @@ _SEARCH_UNINDEXED_TRIGGERS = (
 
 
 async def _keep_the_filename_index(connection: Connection) -> None:
-    """Put the folded-filename index back, whatever any other component did to its table."""
     if await table_exists(connection, "asset_locations"):
         await connection.execute(_FILENAME_FOLDED_INDEX)
 
@@ -150,8 +137,7 @@ _TRIGGERS_PRESENT = (
 
 
 async def _keep_the_unindexed_count(connection: Connection) -> None:
-    """Put `search_unindexed`'s triggers back and re-count: a rebuild of `assets` drops them
-    silently."""
+    # quirk: SQLite drops a table's triggers with the table, so a rebuild of a table loses them
     for table in ("assets", "assets_fts_rows", "search_unindexed"):
         if not await table_exists(connection, table):
             return
@@ -181,17 +167,14 @@ async def initialize_access(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_ACL_GRANTS)
         for index in _ACCESS_INDEXES:
             await connection.execute(index)
-    # Version 5: only the stored CHECK widens, so no grant moves and no trigger is lost.
     if 0 < on_disk < 5 and not await check_allows(connection, "acl_grants", "song"):
         await widen_a_check(connection, "acl_grants", was=_GRANT_KINDS_WAS, now=_GRANT_KINDS_NOW)
-    # Version 6: named groups of guests, and which grants stand only because a group gives them.
     if on_disk < 6:
         for statement in (*groups.TABLES, *groups.INDEXES):
             await connection.execute(statement)
 
 
 async def file_tags_in_a_tree(connection: Connection) -> None:
-    """Step 71: the one parent a tag may be filed under, and its index."""
     await connection.execute(_ADD_TAG_PARENT)
     await connection.execute(_INDEX_TAG_PARENT)
 

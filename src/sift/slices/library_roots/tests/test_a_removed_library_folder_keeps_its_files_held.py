@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library folder removed, and added again: what kept a file out of somebody's sight still does.
-
-Its folders come back with new rows, so a hide or a restrict that named an old one would be lost,
-and the grants must not go while the files they kept from a guest can still be opened."""
 
 from __future__ import annotations
 
@@ -37,7 +33,6 @@ _PLACED = (
 
 
 _TIDE_NOW = "SELECT id FROM folders WHERE rel_path = 'tide'"
-#: A person showing the place again, as the write itself.
 _SHOWN = {
     "folder": "UPDATE folder_user_state SET hidden = 0 WHERE folder_id = ? AND user_id = ?",
     "root": "UPDATE root_user_state SET hidden = 0 WHERE root_id = ? AND user_id = ?",
@@ -52,12 +47,10 @@ class Library(NamedTuple):
     admin: Viewer
     guest: Viewer
     root: Root
-    #: A file in the folder `tide` and one in `cove`.
     tide: str
     cove: str
 
     async def place(self, root: Root) -> dict[str, str]:
-        """Each file in its folder, as a scan finds them; the folders by name."""
         folders = {}
         for name, file in (("tide", self.tide), ("cove", self.cove)):
             folder = await self.store.upsert_folder(root.id, name)
@@ -77,7 +70,6 @@ class Library(NamedTuple):
         return listed
 
     async def removed_and_added_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Removed through the service, looking at what the guest is shown as the rows go."""
         before = await self.shown(self.guest)
         seen: list[set[str]] = []
         real = self.store.delete_root
@@ -152,8 +144,6 @@ async def test_a_place_shown_again_shows_its_files_that_stand_under_it_again(
     monkeypatch: pytest.MonkeyPatch,
     hidden: Literal["folder", "root"],
 ) -> None:
-    """Removed and added again, the place is hidden still and each file has a hide of its own.
-    Showing the place shows the files that are under it again; one that is elsewhere stays."""
     made, folders = library
     await hide(
         made.db, hidden, folders["tide"] if hidden == "folder" else made.root.id, made.admin.id
@@ -162,7 +152,6 @@ async def test_a_place_shown_again_shows_its_files_that_stand_under_it_again(
     read = _TIDE_NOW if hidden == "folder" else "SELECT id FROM library_roots"
     now = await made.db.fetch_one(read)
     assert now is not None
-    # One more file that the folder held, now in the folder beside it.
     left_it: list[str] = []
     if hidden == "folder":
         left_it = await some_files(made.db, 1)
@@ -220,8 +209,6 @@ async def test_a_restrict_lifted_from_a_folder_added_again_lets_the_guest_see_it
 async def test_what_left_a_hidden_place_is_counted_by_the_place_added_again(
     library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, hidden: str
 ) -> None:
-    """The files a hidden folder or library folder left are its own to count when it is shown
-    again, and the row made again at its place is the one a person shows."""
     made, folders = library
     was = folders["tide"] if hidden == "folder" else made.root.id
     await hide(made.db, hidden, was, made.admin.id)
@@ -244,7 +231,6 @@ async def test_what_left_a_hidden_place_is_counted_by_the_place_added_again(
 async def test_a_grant_left_naming_a_place_that_is_gone_goes_at_the_next_start(
     library: tuple[Library, dict[str, str]],
 ) -> None:
-    """A removal that stopped after the rows went left its grants: nothing reads one."""
     made, _folders = library
     for kind in ("folder", "root"):
         await made.db.execute(_GRANT, (new_id(), kind, new_id(), made.guest.id, "restrict"))
@@ -262,8 +248,6 @@ async def test_a_grant_left_naming_a_place_that_is_gone_goes_at_the_next_start(
 async def test_a_folder_added_again_holds_what_is_put_in_it_afterwards(
     library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, held: str, on: str
 ) -> None:
-    """The folder's own hide and restrict are kept by its path: a file put in the folder that is
-    there again, which was never in the first, is out of the same sight."""
     made, folders = library
     place = folders["tide"] if on == "folder" else made.root.id
     if held == "hidden":

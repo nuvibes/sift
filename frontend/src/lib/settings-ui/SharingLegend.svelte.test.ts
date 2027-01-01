@@ -1,4 +1,3 @@
-/* The sharing marks' legend on Appearance: what each mark means is folded, who sees them is not. */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SharingLegend, { TILE_SIZE_NOTE } from './SharingLegend.svelte';
@@ -43,7 +42,6 @@ it('says the tile-size note once, inside the fold with the legend', () => {
 		one.textContent?.includes(TILE_SIZE_NOTE)
 	);
 	expect(note?.closest('details')).not.toBeNull();
-	/* Appearance says it on its own only where there is no legend. */
 	expect(appearance).not.toContain(TILE_SIZE_NOTE);
 	expect(appearance).toMatch(/<SharingLegend \/>\s*\{:else\}\s*<p class="note">\{TILE_SIZE_NOTE\}/);
 });

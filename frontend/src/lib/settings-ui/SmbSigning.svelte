@@ -1,8 +1,4 @@
 <script lang="ts">
-	/* Signing on network shares on Settings > Performance: changed only in the Sift app's window on
-	 * the computer running Sift, on Windows, for an admin, and only when a library folder is on a network
-	 * share. Any other window of an admin's says where to set it, while the app there offers it.
-	 * Windows' state is read live each time. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -44,7 +40,6 @@
 		if (signing === null || report === null) return;
 		busy = true;
 		try {
-			/* Off asks for the password every time; the desktop app checks it was given just now. */
 			if (!on && !(await askAgain.ask(COPY.passwordWhy))) {
 				said = COPY.nothingChanged;
 				return;
@@ -73,7 +68,6 @@
 {/if}
 
 <style>
-	/* The same step from the drives above as the row it stands for. */
 	.elsewhere {
 		margin-block-start: var(--space-4);
 	}

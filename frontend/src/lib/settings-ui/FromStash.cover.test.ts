@@ -1,6 +1,3 @@
-/* Migrate from Stash: what is said when an ask is refused or a run ends without a record, and the
- * folder of pictures chosen both ways. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -11,7 +8,6 @@ import FromStash from './FromStash.svelte';
 const COPY = PANE.switcher.stash;
 
 const calls = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), follow: vi.fn() }));
-/* The desktop application's folder dialog: what it answers, or absent in a browser. */
 const shell = vi.hoisted(() => ({ present: false, folder: null as string | null }));
 
 vi.mock('$lib/api/client', async (original) => ({
@@ -52,7 +48,6 @@ const INSIDE = { name: 'blobs', path: 'E:\\Pictures\\blobs' };
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
-/** Answer each read by its address: a value to hand back, or an error to refuse with. */
 function answering(answers: Record<string, unknown> = {}) {
 	const all: Record<string, unknown> = {
 		'/stash-migration': READ,
@@ -93,7 +88,6 @@ async function draw() {
 	await settle();
 }
 
-/** A control's words, without the icon drawn inside it. */
 function words(one: Element): string {
 	const copy = one.cloneNode(true) as Element;
 	for (const icon of copy.querySelectorAll('[aria-hidden="true"]')) icon.remove();
@@ -118,7 +112,6 @@ const alerts = () =>
 const status = () => [...host.querySelectorAll('[role="status"]')].map((one) => words(one));
 const blobs = () => host.querySelector('#stash-blobs')?.textContent?.trim();
 
-/** What a greyed press says when the pointer rests on it. */
 async function reasonFor(greyed: HTMLElement): Promise<string> {
 	greyed.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 	await vi.advanceTimersByTimeAsync(500);
@@ -282,7 +275,6 @@ describe('importing into a new library', () => {
 });
 
 describe("the folder of Stash's pictures", () => {
-	/* The second Choose: the first is the database's. */
 	const chooseBlobs = () => press(COPY.choose, 1);
 
 	it("is the one chosen in the application's folder dialog, given to Sift first", async () => {
@@ -320,7 +312,6 @@ describe("the folder of Stash's pictures", () => {
 		await press(ROOT.name);
 		await press(COPY.useFolder);
 		expect(blobs()).toBe(ROOT.path);
-		// One Sift already has needs no giving.
 		expect(calls.post).not.toHaveBeenCalled();
 	});
 

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Your path over HTTP: its one route, answered for whoever is signed in.
-
-A small application carrying only this router and the parts it reads, with the sign-in and the
-cross-site check stood in for: those two are the auth slice's and are proved there and by the
-authz matrix. What is under test here is what the routes answer and refuse. Driven in the test's
-own event loop (`httpx.ASGITransport`), because the database it reads was opened in that loop.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import wiring
 from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
@@ -49,7 +42,6 @@ def app(temp_db: Database, people: dict[str, Viewer], settings: Settings) -> Fas
     board.register(Pile("folders", 25, verb="folders to name"))
     provide(app, wiring.DATABASE, temp_db)
     provide(app, wiring.WORKBENCH, board)
-    # Held already, on a fixed clock, which is also what the router does on first use.
     provide(
         app,
         SERVICE,
@@ -87,7 +79,6 @@ async def test_the_paths_are_read_whole(
 async def test_no_quest_can_be_declined_any_more(
     app: FastAPI, client: httpx.AsyncClient, people: dict[str, Viewer]
 ) -> None:
-    """There are no weekly quests: the address answers as one that does not exist."""
     as_(app, people["admin"])
     assert (await client.post("/api/insights/path/quests/folders/decline")).status_code in (
         404,
@@ -105,7 +96,6 @@ async def test_no_hint_can_be_marked_seen(
 async def test_the_service_is_built_on_first_use_and_held_for_every_request(
     temp_db: Database, people: dict[str, Viewer], settings: Settings
 ) -> None:
-    """One service for the life of the application, built on the first request."""
     app = FastAPI()
     provide(app, wiring.DATABASE, temp_db)
     provide(app, wiring.WORKBENCH, Workbench())

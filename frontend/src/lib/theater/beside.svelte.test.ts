@@ -1,4 +1,3 @@
-/* The foot a Theater wall shares with the Audio player standing at one end of its bar. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { beside, endAt, footOf, FULL_WIDE, standsBeside, tightAt } from './beside.svelte';

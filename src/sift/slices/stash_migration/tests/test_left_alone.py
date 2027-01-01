@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a run leaves as a person left it: their own rating on a file, and a Collection they
-deleted."""
 
 from __future__ import annotations
 
@@ -77,7 +75,6 @@ class _Collections:
 
 
 def test_a_collection_somebody_deleted_is_not_made_again() -> None:
-    """Made once; once deleted, a scene that arrives later for its group makes no second one."""
     migration = StashMigration.__new__(StashMigration)
     kept = _Kept()
     doors = _Collections()

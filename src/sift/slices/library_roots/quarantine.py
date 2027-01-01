@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files Sift would not take, and what became of them: the ones it moved, and the ones it left.
-The moved pile is read from the quarantine directory, the only record that stays true."""
 
 from __future__ import annotations
 
@@ -28,8 +26,6 @@ from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
-#: Zero keeps everything: these are the person's bytes, often refused only because Sift could not
-#: read them.
 DEFAULT_KEEP_DAYS = 0
 
 KEEP_DAYS_KEY = "quarantine.keep_days"
@@ -39,9 +35,6 @@ _SECONDS_A_DAY = 86_400
 
 @dataclass(frozen=True, slots=True)
 class Quarantined:
-    """One file Sift moved out of the way, as the screen shows it."""
-
-    #: The filename on disk, never a path (see `resolve`).
     id: str
     original_name: str
     reason: str
@@ -49,7 +42,6 @@ class Quarantined:
     origin: str
     size_bytes: int | None
     quarantined_at: int
-    #: False where the note is missing; the file is still listed, saying the reason is not known.
     explained: bool = True
 
 
@@ -71,8 +63,6 @@ def _whole(value: object) -> int | None:
 
 
 def keep_days_from(stored: object) -> int:
-    """The retention rule in days, read in one place for the screen and the job; negative means
-    zero."""
     try:
         days = int(str(stored))
     except (TypeError, ValueError):
@@ -81,13 +71,11 @@ def keep_days_from(stored: object) -> int:
 
 
 def listing(settings: Settings) -> list[Quarantined]:
-    """Everything in the quarantine directory, newest first, notes folded into their files."""
     directory = settings.quarantine_dir
     found: list[Quarantined] = []
     try:
         entries = sorted(directory.iterdir())
     except OSError:
-        # No directory yet: nothing has ever been refused.
         return []
 
     for entry in entries:
@@ -96,9 +84,7 @@ def listing(settings: Settings) -> list[Quarantined]:
         try:
             on_disk = entry.stat()
         except OSError:
-            # Gone or a dangling link between listing and reading.
             continue
-        # One stat; the directory may be on a network mount.
         if not S_ISREG(on_disk.st_mode):
             continue
         note_path = entry.with_name(entry.name + NOTE_SUFFIX)
@@ -119,8 +105,6 @@ def listing(settings: Settings) -> list[Quarantined]:
 
 
 def resolve(settings: Settings, name: str) -> Path | None:
-    """The file this id names, or None. The id must be one bare filename directly inside the
-    directory."""
     if not name or name != Path(name).name or name in (".", ".."):
         return None
     directory = settings.quarantine_dir
@@ -129,13 +113,11 @@ def resolve(settings: Settings, name: str) -> Path | None:
         if candidate.parent != directory.resolve() or not candidate.is_file():
             return None
     except (OSError, RuntimeError):
-        # A self-referencing symlink raises RuntimeError from `resolve`.
         return None
     return candidate
 
 
 def remove(settings: Settings, name: str) -> bool:
-    """Delete one quarantined file and its note. True if there was one to delete."""
     target = resolve(settings, name)
     if target is None:
         return False
@@ -151,8 +133,6 @@ def remove(settings: Settings, name: str) -> bool:
 
 
 def prune(settings: Settings, *, keep_days: int, now: float | None = None) -> int:
-    """Remove everything older than the retention rule; zero days removes nothing. Returns how many
-    went."""
     if keep_days <= 0:
         return 0
     cutoff = (time.time() if now is None else now) - keep_days * _SECONDS_A_DAY
@@ -179,15 +159,11 @@ SELECT root_id, COUNT(*) AS n FROM scan_rejections WHERE root_id IN (?*) AND on_
  GROUP BY root_id
 """
 
-# Removed before the row kept which file it was, so nothing says whose Hidden held it.
 _NOT_KNOWN = splice(
     "(r.reason = :removed AND r.asset_id IS NULL AND {{HELD}})",
     HELD=gone_held(splice("'{{KIND}}'", KIND=SKIPPED_BEFORE), ":removed"),
 )
 
-# The skipped files a reader is told of while their Hidden is locked, of the row `r`: not one under
-# a folder or library folder in it, not one whose own file is in it, and not one removed from Sift
-# that was in it as it went, or may have been.
 _TOLD = splice(
     """ AND NOT ({{ROOT_HELD}}
        OR {{NOT_KNOWN}}
@@ -237,19 +213,15 @@ _ROOTS_PER_STATEMENT = 500
 
 @dataclass(frozen=True, slots=True)
 class Told:
-    """The skipped files one reader is told of while their Hidden is locked, by library folder."""
-
     rows: dict[str, list[Row]]
     counts: dict[str, int]
     removed: dict[str, int]
-    #: Whether one was left out that nobody can say was in Hidden, which tells nothing of what was.
     left_out: bool
 
 
 async def told_in_roots(
     database: Database, root_ids: Sequence[str], viewer: Viewer, *, limit: int
 ) -> Told:
-    """`refused_in_roots` for a reader whose Hidden is locked, with how many were removed."""
     said = {"viewer": viewer.id, "removed": REMOVED_FROM_SIFT}
     within = {**said, "roots": json.dumps(list(root_ids))}
     rows: dict[str, list[Row]] = {}
@@ -265,7 +237,6 @@ async def told_in_roots(
 
 
 async def told_count(database: Database, viewer: Viewer) -> int:
-    """How many skipped files a reader whose Hidden is locked is told of."""
     said = {"viewer": viewer.id, "removed": REMOVED_FROM_SIFT}
     return sum(int(row["n"]) for row in await database.fetch_all(_REFUSED_TOLD_COUNTS, said))
 
@@ -273,8 +244,6 @@ async def told_count(database: Database, viewer: Viewer) -> int:
 async def refused_in_roots(
     database: Database, root_ids: Sequence[str], *, limit: int
 ) -> tuple[dict[str, list[Row]], dict[str, int]]:
-    """Each folder's first `limit` refusals by path, and its total; folders refusing nothing are
-    absent."""
     rows: dict[str, list[Row]] = {}
     counts: dict[str, int] = {}
     ids = list(dict.fromkeys(root_ids))

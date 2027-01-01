@@ -13,7 +13,6 @@ const OFF: SigningReport = {
 	shares: true
 };
 
-/* The desktop app's verbs, faked; nothing reaches the PC. */
 const read = vi.fn<(folders: string[]) => Promise<SigningReport>>();
 const turn = vi.fn();
 const keep = vi.fn<() => Promise<boolean>>();

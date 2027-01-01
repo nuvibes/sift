@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Snapshots of the database, and making and switching libraries."""
 
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ async def build_backup(
     pool: WorkerPool,
     queue: JobQueue,
 ) -> None:
-    """Snapshots of the database, given the pool so a restore can stop the workers for the swap."""
     service = backup.BackupService(
         store.database,
         settings,
@@ -30,11 +28,9 @@ async def build_backup(
         hub.apply,
         workers=pool,
         library=store.library,
-        # The public address that came back is answered immediately, not at the next start.
         on_restored=lambda: open_front_door(app, hub),
     )
     provide(app, backup.SERVICE, service)
-    # The backup folder is a use of a granted folder, so the grant stays while the folder is chosen.
     store.library.use_grants_for(
         "Sift saves backups in that folder. Choose another backup folder first, then"
         " remove this one.",
@@ -42,11 +38,9 @@ async def build_backup(
     )
     hub.check_with(backup.FOLDER_KEY, service.folder_refusal)
     backup.register_handlers(service=service, queue=queue)
-    # Its next run is placed by the one scheduler in `build_tasks`.
 
 
 async def build_libraries(app: FastAPI, settings: Settings, store: Storage) -> None:
-    """Making libraries and switching between them, after backup, whose unpacking an import uses."""
     service = backup.LibrariesService(
         store.database, settings, wiring.part_of_app(app, backup.SERVICE)
     )

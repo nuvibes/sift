@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The picture an entity is drawn as, served and received one way for all of them.
-
-Reading and receiving share a module so an upload winning over a file is one rule, not two."""
 
 from __future__ import annotations
 
@@ -41,7 +38,7 @@ from sift.kernel.sizes import size_said
 from sift.kernel.threads import in_turn
 from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, Wire, history_event
 
-if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_line import Event
 
 log = get_logger(__name__)
@@ -49,22 +46,17 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ChosenCover:
-    """What an entity's row says its picture is; an upload wins over a file, a moment needs one."""
-
     asset_id: str | None = None
     at_ms: int | None = None
     upload_id: str | None = None
-    #: The window of that picture it is drawn as, or None for the whole; read only by `frame_of`.
     frame: CoverFrame | None = None
 
     @property
     def picture(self) -> str | None:
-        """Which picture this is, as `picture_named` spells it. None for no cover."""
         return picture_named(asset_id=self.asset_id, at_ms=self.at_ms, upload_id=self.upload_id)
 
 
 def chosen_from_row(row: Mapping[str, Any] | Row) -> ChosenCover:
-    """A row's four cover columns as a `ChosenCover`, so no service forgets the frame."""
     asset_id, at_ms = row["cover_asset_id"], row["cover_at_ms"]
     upload_id = row["cover_upload_id"]
     return ChosenCover(
@@ -76,8 +68,6 @@ def chosen_from_row(row: Mapping[str, Any] | Row) -> ChosenCover:
 
 
 class _ScopedCover(Protocol):
-    """A row the scoped read answered, carrying the cover columns as this viewer may know them."""
-
     @property
     def cover_asset_id(self) -> str | None: ...
     @property
@@ -89,8 +79,6 @@ class _ScopedCover(Protocol):
 
 
 def chosen_of(scoped: _ScopedCover) -> ChosenCover:
-    """The cover a scoped row names: a file this viewer may not see is already withheld there,
-    with its moment and frame, so the route needs no second read of the row."""
     return ChosenCover(
         asset_id=scoped.cover_asset_id,
         at_ms=scoped.cover_at_ms,
@@ -101,8 +89,6 @@ def chosen_of(scoped: _ScopedCover) -> ChosenCover:
 
 @dataclass(frozen=True, slots=True)
 class CoverChange:
-    """What one cover write stores and what its History line says; a reframe is its own act."""
-
     frame: str | None
     object: Object | None
     payload: str | None
@@ -118,7 +104,6 @@ def cover_change(
     frame: CoverFrame | None,
     box: Object | None = None,
 ) -> CoverChange:
-    """The stored frame and the event for writing these pointers over `before`."""
     stored = stored_frame(frame, asset_id=asset_id, at_ms=at_ms, upload_id=upload_id)
     after = picture_named(asset_id=asset_id, at_ms=at_ms, upload_id=upload_id)
     kept = None if frame is None or frame.is_whole else frame
@@ -132,30 +117,23 @@ def cover_change(
     )
 
 
-#: The bytes are held in memory to be piped, so an unbounded upload is an unbounded allocation.
 COVER_PICTURE_MAX_BYTES = 20_000_000
 
 _CHUNK_BYTES = 1 << 20
 
-#: Taller and finer than a thumbnail: a cover is the only copy, with no original behind it.
 _COVER_HEIGHT = 720
 _COVER_QUALITY = 4
 
-#: Long enough for a large photograph on a slow machine; a hang is a failure.
 _ENCODE_TIMEOUT = 30.0
 
-#: Inside the cache directory Sift owns, never beside a library.
 _COVERS_DIR = "covers"
 
-#: Framed pictures apart from uploads: an upload is the only copy, a cut can be made again.
 _FRAMED_DIR = "framed"
 
-#: Framed cuts made together, so a wall opened for the first time is not one ffmpeg per card.
 _CUTTING_AT_A_TIME = 2
 
 _EVERY_UPLOAD = "SELECT id, rel_cache_path FROM cover_pictures"
 
-#: Every cover drawn through a window, of each kind that carries a cover.
 _FRAMED_COVERS = """
 SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM people WHERE cover_frame IS NOT NULL
 UNION ALL
@@ -172,13 +150,10 @@ SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM songs WHER
 
 
 class CoverPictureRefused(Exception):
-    """The bytes could not be made into a cover; carries the sentence to show."""
+    pass
 
 
 class CoverPictures:
-    """The store for cover pictures somebody uploaded: one row, one file, one re-encode."""
-
-    #: The folder under the cache that holds them and their framed cuts.
     FOLDER = _COVERS_DIR
 
     def __init__(self, database: Database, settings: Settings) -> None:
@@ -187,7 +162,6 @@ class CoverPictures:
 
     @property
     def database(self) -> Database:
-        """The library these pictures belong to, for `SubjectCovers`."""
         return self._db
 
     @property
@@ -195,8 +169,6 @@ class CoverPictures:
         return self._settings.cache_dir / _COVERS_DIR
 
     async def receive(self, read: Callable[[int], Awaitable[bytes]]) -> str:
-        """Take an uploaded picture in, re-encoded from memory, and return its row's id."""
-        # The bytes are never a file: piped to ffmpeg, capped while read, the file before the row.
         raw = bytearray()
         while True:
             chunk = await read(_CHUNK_BYTES)
@@ -210,7 +182,7 @@ class CoverPictures:
         if not raw:
             raise CoverPictureRefused("That file is empty. Choose another picture.")
         if svg_raster.looks_like_svg(bytes(raw)):
-            # ffmpeg cannot read an SVG; drawn once in memory, its PNG takes the same re-encode.
+            # quirk: ffmpeg cannot read an SVG
             try:
                 raw = bytearray(await in_turn(svg_raster.rasterise, bytes(raw)))
             except svg_raster.SvgRefused as refused:
@@ -231,13 +203,11 @@ class CoverPictures:
         try:
             await media.run(argv, time_limit=_ENCODE_TIMEOUT, stdin=bytes(raw))
         except media.FFmpegError as failure:
-            # The tool's own words name paths and demuxers, so they are logged, never shown.
             log.info("cover.upload.refused", detail=str(failure))
             raise CoverPictureRefused("Sift can't open that picture. Try a JPEG or PNG.") from None
 
         size = await asyncio.to_thread(_size_of, destination)
         if size is None:
-            # A zero exit is not proof there is a picture, so the picture is checked.
             raise CoverPictureRefused("Sift can't open that picture. Try a JPEG or PNG.")
 
         await self._db.execute(
@@ -249,7 +219,6 @@ class CoverPictures:
         return upload_id
 
     async def path_of(self, upload_id: str) -> Path | None:
-        """The file a row points at, or None when it is missing or escapes the cache."""
         row = await self._db.fetch_one(
             "SELECT rel_cache_path FROM cover_pictures WHERE id = ?", (upload_id,)
         )
@@ -260,15 +229,12 @@ class CoverPictures:
         return await asyncio.to_thread(_confined, candidate, cache)
 
     async def kept_as(self, upload_id: str) -> str | None:
-        """Where a stored picture is, relative to the cache, as its row says; None if no row."""
         row = await self._db.fetch_one(
             "SELECT rel_cache_path FROM cover_pictures WHERE id = ?", (upload_id,)
         )
         return None if row is None else str(row["rel_cache_path"])
 
     async def framed(self, source: Path, frame: CoverFrame) -> Path | None:
-        """The window `frame` of `source`, cut once on the way out and kept, or None if it fails."""
-        # Named by the source's identity and the frame's token, so nothing needs invalidating.
         identity = await asyncio.to_thread(_identity_of, source)
         if identity is None:
             return None
@@ -290,19 +256,15 @@ class CoverPictures:
                 await asyncio.to_thread(_unlink_quietly, scratch)
                 return None
         if await asyncio.to_thread(_size_of, scratch) is None:
-            # A zero exit is not proof there is a picture.
             await asyncio.to_thread(_unlink_quietly, scratch)
             return None
         try:
             await asyncio.to_thread(os.replace, scratch, destination)
         except OSError:
-            # The leftovers sweep took the scratch file mid-cut; the whole picture is sent instead.
             return None
         return destination
 
     async def kept(self) -> set[str]:
-        """Every cache path a cover still draws on: each upload, and each cut of a window a cover
-        is drawn through. For the leftovers sweep, as no derivative row names them."""
         uploads = {
             str(row["id"]): str(row["rel_cache_path"])
             for row in await self._db.sweep_all(_EVERY_UPLOAD, (), what="cover pictures")
@@ -321,7 +283,6 @@ class CoverPictures:
         return set(uploads.values()) | {f"{_COVERS_DIR}/{_FRAMED_DIR}/{one}.jpg" for one in named}
 
     async def forget(self, upload_id: str) -> None:
-        """Drop an uploaded picture no cover names any more: the row first, then the file."""
         await self._db.execute("DELETE FROM cover_pictures WHERE id = ?", (upload_id,))
         path = self._settings.cache_dir / _COVERS_DIR / f"{upload_id}.jpg"
         await asyncio.to_thread(_unlink_quietly, path)
@@ -333,7 +294,6 @@ _CUTTING: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore
 
 
 def _cutting() -> asyncio.Semaphore:
-    """The bound on framed cuts in flight, one per loop, as a semaphore belongs to its loop."""
     loop = asyncio.get_running_loop()
     bound = _CUTTING.get(loop)
     if bound is None:
@@ -342,14 +302,12 @@ def _cutting() -> asyncio.Semaphore:
 
 
 def _cut_name(identity: str, frame: CoverFrame) -> str:
-    """A cut's file name: the source's identity and the frame's token, so nothing is invalidated."""
     return hashlib.blake2s(f"{identity}|{frame.token}".encode(), digest_size=16).hexdigest()
 
 
 def _source_of(
     chosen: ChosenCover, uploads: Mapping[str, str], stills: Mapping[str, Sequence[Derivative]]
 ) -> str | None:
-    """The cache path of the picture a framed cover is cut from, as the cover route finds it."""
     if chosen.upload_id is not None:
         return uploads.get(chosen.upload_id)
     wanted = params_key(None if chosen.at_ms is None else {"at_ms": chosen.at_ms})
@@ -360,8 +318,6 @@ def _source_of(
 
 
 def _cuts_named(cache: Path, cuts: Sequence[tuple[str, bool, CoverFrame]]) -> set[str]:
-    """The file name each cut has while its source is as it is now; blocking, as it reads the
-    disk. A source is found as `path_of` or `derivative_at` finds it, so the names agree."""
     named = set()
     for relative, uploaded, frame in cuts:
         if uploaded:
@@ -378,7 +334,6 @@ def _cuts_named(cache: Path, cuts: Sequence[tuple[str, bool, CoverFrame]]) -> se
 
 
 def _identity_of(path: Path) -> str | None:
-    """A picture's identity for naming its cuts: lexical path, size and write time, or None."""
     try:
         measured = path.stat()
     except OSError:
@@ -395,7 +350,6 @@ def _size_of(path: Path) -> int | None:
 
 
 def _confined(candidate: Path, root: Path) -> Path | None:
-    """The path if it is really inside the cache and there; compared lexically, not resolved."""
     fixed = Path(os.path.abspath(candidate))
     if not fixed.is_relative_to(Path(os.path.abspath(root))):
         return None
@@ -403,14 +357,11 @@ def _confined(candidate: Path, root: Path) -> Path | None:
 
 
 def _unlink_quietly(path: Path) -> None:
-    """Remove a cover picture Sift wrote into its own cache, from a path this module composed."""
-    # The cache is disposable and a file that is already gone is the outcome asked for.
     with contextlib.suppress(OSError):
         path.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def bytes_reader(blob: bytes) -> Callable[[int], Awaitable[bytes]]:
-    """Bytes already in hand, in the shape `CoverPictures.receive` reads from."""
     view = memoryview(blob)
     at = 0
 
@@ -425,19 +376,11 @@ def bytes_reader(blob: bytes) -> Callable[[int], Awaitable[bytes]]:
 
 @dataclass(frozen=True, slots=True)
 class CoverHandle:
-    """How one subject's cover is read and pointed, handed in by the slice owning its table."""
-
-    #: What the row says its picture is.
     chosen: Callable[[str], Awaitable[ChosenCover]]
-    #: Point the row at an upload: `(local_id, upload_id, actor, box) -> whether a row changed`.
     point_at: Callable[[str, str, Actor, Object | None], Awaitable[bool]]
 
 
 class SubjectCovers:
-    """Giving a person, site or tag a fetched picture as their cover, through `receive`.
-
-    `fill` only where there is none, for unattended runs; `keep` replaces, on a press."""
-
     def __init__(self, pictures: CoverPictures) -> None:
         self._pictures = pictures
         self._handles: dict[Subject, CoverHandle] = {}
@@ -446,7 +389,6 @@ class SubjectCovers:
         self._handles[subject] = handle
 
     async def has_one(self, subject: Subject, local_id: str) -> bool:
-        """Whether a gap-filler must leave this cover alone: a cleared one counts, a default not."""
         handle = self._handles.get(subject)
         if handle is None:
             return False
@@ -461,7 +403,6 @@ class SubjectCovers:
     async def fill(
         self, subject: Subject, local_id: str, blob: bytes, *, actor: Actor, box: Object | None
     ) -> bool:
-        """Make these bytes the cover only where there is none. True when a picture landed."""
         handle = self._handles.get(subject)
         if handle is None or await self.has_one(subject, local_id):
             return False
@@ -470,7 +411,6 @@ class SubjectCovers:
     async def keep(
         self, subject: Subject, local_id: str, blob: bytes, *, actor: Actor, box: Object | None
     ) -> bool:
-        """Make these bytes the cover, replacing what was there; `actor` is who pressed."""
         handle = self._handles.get(subject)
         if handle is None:
             return False
@@ -491,16 +431,13 @@ class SubjectCovers:
             log.info("covers.subject.refused", subject_id=local_id, why=str(refusal))
             return False
         if not await handle.point_at(local_id, upload_id, actor, box):
-            # Nothing points at what was just stored, so it is swept now.
             await self._pictures.forget(upload_id)
             return False
-        # After the write, never before it: see `forget_displaced`.
         await forget_displaced(self._pictures, before)
         return True
 
 
 def cover_payload(asset_id: str | None, upload_id: str | None, box: Object | None) -> str | None:
-    """A cover event's payload where the picture is not a library file, naming any stash-box."""
     if asset_id is not None:
         return None
     said: dict[str, str] = {"cover": "none" if upload_id is None else "picture"}
@@ -512,7 +449,6 @@ def cover_payload(asset_id: str | None, upload_id: str | None, box: Object | Non
 
 
 def cleared_mark(asset_id: str | None, upload_id: str | None) -> int | None:
-    """The `cover_cleared_at` a write stores: the time where it names no picture, else NULL."""
     return int(time.time()) if asset_id is None and upload_id is None else None
 
 
@@ -523,7 +459,6 @@ def upload_kept_by_put(
     frame: CoverFrame | None,
     before: ChosenCover,
 ) -> str | None:
-    """The upload a cover PUT may name: only the current cover's, so uploads stay unshared."""
     if upload_id is not None and (asset_id is not None or upload_id != before.upload_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     if frame is not None and asset_id is None and upload_id is None:
@@ -537,7 +472,6 @@ def upload_kept_by_put(
 async def forget_displaced(
     pictures: CoverPictures, before: ChosenCover, *, after: str | None = None
 ) -> None:
-    """Drop the upload a cover change replaced, after the write and never before it."""
     if before.upload_id is not None and before.upload_id != after:
         await pictures.forget(before.upload_id)
 
@@ -549,14 +483,12 @@ async def receive_cover(
     before: ChosenCover,
     point_at: Callable[[str], Awaitable[bool]],
 ) -> None:
-    """Take an uploaded cover in and point one entity at it, sweeping the picture if that fails."""
     try:
         upload_id = await pictures.receive(read)
     except CoverPictureRefused as refusal:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from None
 
     if not await point_at(upload_id):
-        # Nothing points at the picture just stored, so it is swept here.
         await pictures.forget(upload_id)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
 
@@ -564,9 +496,6 @@ async def receive_cover(
 
 
 def names_its_cover(request: Request, chosen: ChosenCover, *, stamp: int) -> bool:
-    """Whether the asked address names which cover this is, so a keepable reply stays true.
-
-    An upload must carry the user's stamp too, and a framed cover its frame token."""
     asked = request.query_params.get(ART_KEY)
     if not asked:
         return False
@@ -580,19 +509,16 @@ def names_its_cover(request: Request, chosen: ChosenCover, *, stamp: int) -> boo
     return asked.endswith(f".{chosen.asset_id}{moment}{framed}")
 
 
-#: The query key that asks for a cover's whole picture, whatever its frame: `?whole=1`.
 WHOLE_KEY = "whole"
 
 
 def frame_served(request: Request, chosen: ChosenCover) -> CoverFrame | None:
-    """The window this request is answered with; `?whole=1` gives the frame editor the whole."""
     if request.query_params.get(WHOLE_KEY) == "1":
         return None
     return chosen.frame
 
 
 def names_the_shipped(request: Request, instead: Path, *, stamp: int) -> bool:
-    """Whether the address names the shipped picture with the user's stamp and its token."""
     asked = request.query_params.get(ART_KEY)
     return bool(asked) and asked == f"{face_version(stamp)}.{token_of(instead)}"
 
@@ -609,10 +535,6 @@ async def serve_cover(
     pictures: CoverPictures,
     instead: Path | None = None,
 ) -> Response:
-    """The picture an entity is drawn as: an upload, a file's still, a moment, or a shipped one.
-
-    An upload wins; a moment comes from the row, never the caller; a miss is a 404 the client
-    falls back from, except a whole-file cover, which falls to the shipped picture."""
     if chosen.upload_id is None and chosen.asset_id is None and instead is not None:
         sending = _shipped(request, viewer, instead)
     elif chosen.upload_id is not None:
@@ -624,7 +546,6 @@ async def serve_cover(
 
 
 def _shipped(request: Request, viewer: Viewer, instead: Path) -> _Sending:
-    # Kept only when the address names this shipped picture.
     return (
         instead,
         "image/png",
@@ -652,7 +573,6 @@ async def _upload(
     return (
         path,
         "image/jpeg",
-        # Kept only when the address names this upload (`names_its_cover`).
         keeps(
             request,
             version=(
@@ -681,10 +601,8 @@ async def _file_cover(
             viewer, chosen.asset_id, DerivativeKind.THUMB, params=params
         )
     except ValueError:
-        # A row naming a path outside the cache is any other miss.
         served = None
     if served is None:
-        # A whole-file cover falls to the shipped picture: its second address is this same still.
         if instead is not None and chosen.at_ms is None:
             return instead, "image/png", CAREFUL
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No cover")
@@ -694,7 +612,6 @@ async def _file_cover(
     return (
         path,
         "image/jpeg",
-        # Kept only when the address names this file and moment (`names_its_cover`).
         keeps(
             request,
             version=(
@@ -710,7 +627,6 @@ async def _file_cover(
 async def _in_its_frame(
     request: Request, chosen: ChosenCover, pictures: CoverPictures, source: Path
 ) -> tuple[Path, bool]:
-    """`source` cut to its frame; False where the cut failed and the whole is sent carefully."""
     frame = frame_served(request, chosen)
     if frame is None:
         return source, True
@@ -720,22 +636,15 @@ async def _in_its_frame(
     return framed, True
 
 
-# A History line's "Show each" names people and tags by chip. Each chip asks for its picture only
-# where its row has one, so a page of chips is one read per kind rather than a request per chip.
-
-
 class CoveredLink(HistoryLink):
     """One thing under a History line's "Show each", with the cover columns its wall's row carries,
     read for this viewer, so a chip asks for a picture only where there is one."""
 
-    #: Whether it has a picture to ask for; null where its cover was not read (a kind whose
-    #: picture is not only its cover, such as a Site's shipped logo), so the chip asks as before.
     pictured: bool | None = None
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None
     cover_at_ms: int | None = None
     cover_frame: CoverFrame | None = None
-    #: The reader's token for the picture, as every wall's row carries it.
     art: str | None = None
 
 
@@ -752,8 +661,6 @@ class CoveredEvent(HistoryEvent):
 
 
 class _Shown(Protocol):
-    """A History line of any page: its groups, copied with new ones."""
-
     @property
     def detail(self) -> Sequence[HistoryDetail]: ...
     def model_copy(
@@ -761,24 +668,19 @@ class _Shown(Protocol):
     ) -> Self: ...
 
 
-#: The kinds whose picture is their cover alone. A Site is answered with its shipped logo where
-#: nobody chose a cover, so its chip asks as before.
 _COVERED_KINDS = ("person", "tag")
 
 
 async def history_covered(
     access: Repository, viewer: Viewer, events: Sequence[Event]
 ) -> list[CoveredEvent]:
-    """An entity's or a file's History lines on the wire, their "Show each" carrying covers."""
     lines = [
         CoveredEvent.model_validate(history_event(one), from_attributes=True) for one in events
     ]
     return await covered_lines(access, viewer, lines)
 
 
-#: How many lines of a thing's History one page holds unless asked.
 HISTORY_PAGE = 50
-#: The longest search of a History a route takes.
 HISTORY_WORDS_MOST = 200
 
 
@@ -801,8 +703,6 @@ async def history_page(
     words: str = "",
     also: Mapping[str, Sequence[str]] | None = None,
 ) -> HistoryPage:
-    """The page of a whole thread that ends `offset` lines before its newest; with `words`, of
-    the lines they are found in (`history_line.found_in`), counted the same way."""
     events = found_in(events, words, also)
     shown = events[PageOf(offset, limit).among(len(events))]
     return HistoryPage(
@@ -815,10 +715,6 @@ async def history_page(
 async def covered_lines[Line: _Shown](
     access: Repository | None, viewer: Viewer, items: list[Line]
 ) -> list[Line]:
-    """The page with each person and tag under "Show each" carrying its cover columns, read once
-    per kind for the whole page by the walls' own rows with their covers alone (`covers_by_ids`),
-    so a cover this viewer may not see is absent as it is there. One deleted since is left as it
-    was drawn."""
     wanted: dict[str, set[str]] = {kind: set() for kind in _COVERED_KINDS}
     for one in (one for item in items for group in item.detail for one in group.entries):
         if one.kind in wanted and one.id and not one.gone:
@@ -853,8 +749,6 @@ async def covered_lines[Line: _Shown](
 
 
 def _with_cover(one: HistoryLink, cover: ShownCover | None, art: str) -> HistoryLink:
-    """One entry carrying the cover read for it, or saying it has none to ask for. One this viewer
-    may not see is read as none: its cover address would answer nothing either."""
     if cover is None:
         return one.model_copy(update={"pictured": False})
     return one.model_copy(

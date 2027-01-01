@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Configuring the boxes, and the questions asked of them by hand: a name, a file, a picture."""
 
 from __future__ import annotations
 
@@ -87,7 +86,7 @@ async def add_box(
     for one in await service.boxes():
         if one.id == box_id:
             return BoxResponse(**asdict(one))
-    raise _missing()  # pragma: no cover (written a statement ago)
+    raise _missing()  # pragma: no cover
 
 
 @router.put("/stash-boxes/{box_id}", dependencies=[Depends(csrf_protect)])
@@ -226,14 +225,10 @@ async def recognise(
         if value
     }
     if not hashes:
-        # Not an error: a photograph has no video fingerprint and a clip that has not been through
-        # the catch-up pass has none yet. Nothing to ask means nothing was asked.
         return LookUpResult(answers=[])
     try:
         answers = await service.recognise(asset_id, hashes, key)
     except KeptLocal:
-        # The door refused, and it says so in its own words with the status every other refusal
-        # of this kind answers, rather than reaching the global handler as a 500.
         raise _kept_local() from None
     return LookUpResult(answers=[_answer(one) for one in answers])
 
@@ -268,21 +263,13 @@ async def keep_picture(
     if not await _exists(service, box_id):
         raise _missing()
     kind = _subject(body.subject)
-    # ONE scoped read. `name_of` resolves through the same read `_may_see` uses, so a subject this
-    # viewer may not see has no name either, and no name is the same answer as not there.
     if await name_of(access, viewer, kind, body.local_id) is None:
         raise _missing()
-    # A box's picture made the subject's cover is a stored answer APPLIED, and the fetch it needs
-    # names nothing local, so the door lets it through by design (`picture` is exempt). Refused
-    # here instead, like every other writer of what a box said. See `nothing_applied`.
     try:
         await service.nothing_applied(kind, body.local_id)
     except KeptLocal:
         raise _kept_local() from None
 
-    # The address out of Sift's own copy of what this box said, never out of the request. See
-    # `KeepPicture` for why: what the browser holds is Sift's proxy address, and handing that back
-    # is an address on the wrong host, which the adapter refuses.
     linked = [one for one in await service.links_of(kind, body.local_id) if one.source_id == box_id]
     if not linked:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This item isn't linked to that stash-box.")
@@ -290,14 +277,10 @@ async def keep_picture(
     if not where:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That entry doesn't have a picture.")
 
-    # A COVER fetch: the bytes go to the cover door, which draws a vector logo safely, so an SVG
-    # may come here and never through the picture route below.
     got = await service.picture(box_id, where, key, vector=True)
     if got is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that picture.")
     blob, _content_type = got
-    # The user who pressed Keep picture, and the box the picture came from: the line reads
-    # "Cover set to FansDB's picture" by whoever pressed it.
     if not await covers.keep(
         kind,
         body.local_id,

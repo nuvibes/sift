@@ -4,7 +4,6 @@ import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 import { expect, test } from './test';
 
-/* How unlike a section's two empty sides may be, as a share of the pane. */
 const LOPSIDED = 0.1;
 
 async function open(page: Page, section: string): Promise<void> {
@@ -15,7 +14,6 @@ async function open(page: Page, section: string): Promise<void> {
 	await stillFor(body, 400);
 }
 
-/** The empty width each side of what the section draws, and where the section list stands. */
 function sides(page: Page) {
 	return page.evaluate(() => {
 		const pane = document.querySelector('.measure')!;
@@ -33,8 +31,6 @@ function sides(page: Page) {
 			range.selectNodeContents(words.currentNode);
 			add(range.getClientRects());
 		}
-		/* The list of pages and an empty state count as wide as the column they fill: links end where
-		 * their words do, and an empty state's words stand in its middle. */
 		for (const part of body.querySelectorAll(
 			'button, input, .row, .separator, .doc-menu, .empty'
 		)) {
@@ -70,7 +66,6 @@ test('no section leaves an empty band on one side, and the section list never mo
 	expect([...lists]).toHaveLength(1);
 });
 
-/** Where the rows and headings of the page start and end, each edge once. */
 function edges(page: Page) {
 	return page.evaluate(() => {
 		const body = document.querySelector('.section-body')!;

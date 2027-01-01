@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which stash-box a line about a box's filing names: the boxes that named a person on some files,
-and the box a filing Sift took off on a box's answer was taken off for."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from typing import Any
 
 import pytest
 
-# Imported for their side effect: the stash-box tables and the ledger's.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_boxes import boxes_that_named
@@ -48,7 +45,6 @@ async def _applied(db: Database, asset_id: str, box_id: str) -> None:
 
 
 async def test_the_boxes_that_named_her_are_said_the_most_files_first(temp_db: Database) -> None:
-    """A filing naming no box, on a file two boxes answered, is no box's: never a guess."""
     await _boxes_and_files(temp_db, "a1", "a2", "a3", "a4")
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES ('p1', 'Wren', 'wren', 0)"
@@ -88,8 +84,6 @@ def _removal(event_id: str, subjects: tuple[Thing, ...]) -> LedgerEvent:
 
 
 async def test_a_removal_naming_no_file_is_left_to_say_a_stash_box(temp_db: Database) -> None:
-    """In App History a removal whose file this reader is not given names no box; the one beside it
-    on a file with one applied answer names that box."""
     await _boxes_and_files(temp_db, "a1")
     await _applied(temp_db, "a1", "b-south")
     on_a_file = _removal("e1", (Thing("asset", "a1", "one.mp4"),))
@@ -113,11 +107,8 @@ def _answer(box: str, payload: object) -> dict[str, object]:
 @pytest.mark.parametrize(
     ("kind", "receipts", "answers", "boxes"),
     [
-        # The take-back's own list for this file, where it kept one per file.
         ("tag", [_receipt({"boxes": [NORTH, SOUTH], "by_file": {"a1": [SOUTH]}})], [], [SOUTH]),
-        # A receipt that lists no boxes names the box it was written about.
         ("tag", [_receipt({}, box=NORTH)], [], [NORTH]),
-        # Two boxes: the one whose readable answer names it; an unreadable one names nothing.
         (
             "tag",
             [_receipt({"boxes": [NORTH, SOUTH]})],
@@ -128,7 +119,6 @@ def _answer(box: str, payload: object) -> dict[str, object]:
             ],
             [SOUTH],
         ),
-        # A Site is named by the answer's own Site or by one of its accounts.
         (
             "site",
             [_receipt({"boxes": [NORTH, SOUTH]})],

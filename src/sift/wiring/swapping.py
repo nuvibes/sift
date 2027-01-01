@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The swap: two installs trading files through their own tunnels, on a token."""
 
 from __future__ import annotations
 
@@ -64,8 +63,6 @@ def _offer_maker(
 
 def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
     async def assess(offer, device):  # type: ignore[no-untyped-def]
-        # The guest's reading, as an admin with the vault shut: what the library holds is a
-        # fact about the library, and a match against a hidden file is still a match.
         admin_id = await store.access.an_admin()
         if admin_id is None:
             raise swap.SwapRefused("There's no admin to receive a Swap on this device.")
@@ -91,8 +88,6 @@ def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
 
 def _default_tunnel(hub: settings_hub.SettingsService) -> Callable[[], Awaitable[str | None]]:
     async def default_tunnel() -> str | None:
-        # The tunnel chosen for swaps; never the downloads' route, which would send a swap
-        # through a tunnel nobody had chosen for it.
         chosen = await hub.get_app(swap.DEFAULT_TUNNEL_KEY)
         return str(chosen) if chosen else None
 
@@ -118,16 +113,6 @@ async def build_swap(
     downloads: Downloads,
     understanding: Understanding,
 ) -> None:
-    """The swap: two installs trading files through their own VPN tunnels, on a token.
-
-    Everything the session needs from the rest of Sift is handed in here, and each line is a seam
-    another area owns: the offer reads the host's files through the access layer and a saved
-    filter through the search feature's own compiler; the diff reads what this library already
-    holds through the kernel's duplicate reader and the dedup feature's ONE rule of "near"; the
-    landing goes through capture's `import_file` (the one gate) and holds faces through the face
-    feature's pack import; the host's files are located through the scoped `locate` over a fresh,
-    vault-shut viewer, so nothing hidden is ever offered or served.
-    """
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
     search_service = wiring.part_of_app(app, search.SERVICE)
     face_descriptions = SwapFaceDescriptions(understanding.faces)
@@ -180,7 +165,6 @@ async def build_swap(
         ),
     )
     if not store.database.damage.writing_stopped:
-        # An Undo a stop cut short is handed back to its task.
         await swap_undo.resume(queue, sessions)
     queue.listen_for_settled(swap.SWAP_SESSION, sessions.on_settled)
     provide(app, swap.SESSIONS, sessions)
@@ -196,7 +180,6 @@ def _answer_requests(
     requests: swap_requests.SwapRequests,
     default_tunnel: Callable[[], Awaitable[str | None]],
 ) -> None:
-    """A guest's requests, and Approve and Decline on the message every admin is sent about one."""
     provide(app, router_requests.REQUESTS, requests)
     approve, decline = router_requests.answers(
         lambda: requests,
@@ -206,18 +189,15 @@ def _answer_requests(
     )
     for action, act in (("approve", approve), ("decline", decline)):
         messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)] = partial(_about_request, act)
-    # The message names what was asked for, as the admin reading it may see it.
     messages_sentences.HOLDS[swap_requests.ABOUT] = requests.asked_said
 
 
 def _name_swaps(database: Database) -> None:
-    """A message about a swap names the other device, as History does."""
     messages_sentences.NAMES["swap"] = partial(swap.peer_devices, database)
 
 
 async def _about_request(
     act: Callable[[Viewer, str], Awaitable[None]], viewer: Viewer, stored: Stored
 ) -> None:
-    # The message list read it through the one statement, so it names a request that waits.
     if stored.about is not None:
         await act(viewer, stored.about.id)

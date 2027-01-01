@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The facets under the filter bar: what each dimension joins and groups by, and how a value
-whose own row is concealed is kept out of the counts."""
 
 from __future__ import annotations
 
@@ -46,10 +44,6 @@ if TYPE_CHECKING:
     from sift.kernel.access.repository.views import Folder
     from sift.kernel.access.viewer import Viewer
 
-#: The folder column searched by name, read from the folder groups `in:` expands (the named
-#: folders and everything below them), then their copies, then each copy's file: a row counts what
-#: choosing it returns, and the walk costs those copies once. Only the groups from
-#: `:folder_groups_from` on are the searched names; any before are the filter's own.
 FOLDER_TREE_START = (
     "\n  FROM in_scope fxs"
     "\n  CROSS JOIN asset_locations fxl ON fxl.folder_id = fxs.folder_id"
@@ -57,8 +51,6 @@ FOLDER_TREE_START = (
     "\n  CROSS JOIN assets a ON a.id = fxl.asset_id"
 )
 FOLDER_TREE_VALUE = "fxs.grp"
-#: The same groups reached from a file's own copies, for a read that starts from the files a
-#: viewer is shown: it costs their files, whatever else the folders hold.
 FOLDER_TREE_JOINS = (
     "\n  JOIN asset_locations fxl ON fxl.asset_id = a.id"
     "\n  JOIN in_scope fxs ON fxs.folder_id = fxl.folder_id AND fxs.grp >= :folder_groups_from"
@@ -66,9 +58,6 @@ FOLDER_TREE_JOINS = (
 
 
 def folders_named(folders: Iterable[Folder], text: str, viewer: Viewer) -> dict[str, list[str]]:
-    """The ids of the folders whose name holds `text`, ignoring case, by name: from the folders
-    the viewer may see, a hidden one only with Hidden open, as `kernel.where` names them. Names
-    that differ only in case are one, under the first spelling, as `in:` reads a name."""
     needle = text.strip().casefold()
     spelled: dict[str, str] = {}
     named: dict[str, list[str]] = {}
@@ -82,19 +71,13 @@ def folders_named(folders: Iterable[Folder], text: str, viewer: Viewer) -> dict[
     return named
 
 
-#: Dimensions only an admin may ask about. Not about access (every file counted is one the asker
-#: may see): `sharing` describes the decisions of the person running Sift, not the media.
 ADMIN_FACETS = frozenset({"sharing"})
 
 
-#: What each facet column joins and groups by, chosen by a validated key; every value is the query
-#: language's own, so a row's click finds exactly what it counted. Aliases start `fx`.
 FACETS: dict[str, tuple[str, str]] = {
     "tags": (
         "\n  JOIN asset_tags fxa ON fxa.asset_id = a.id"
         "\n  JOIN tags fx ON fx.id = fxa.tag_id"
-        # A vaulted tag comes off the list entirely: a name listed with a zero beside it still
-        # names the thing being hidden.
         "\n  LEFT JOIN tag_user_state fxh ON fxh.tag_id = fx.id AND fxh.user_id = :viewer",
         "fx.name",
     ),
@@ -104,11 +87,7 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN person_user_state fxh ON fxh.person_id = fx.id AND fxh.user_id = :viewer",
         "fx.id",
     ),
-    # No `fxh` join: a Site is concealed by anything above it as well, so `_CONCEALED_SITE` walks
-    # the chain rather than reading one row.
     "sites": (
-        # CROSS JOIN: the files drive the usernames, not the other way round (fresh planner
-        # statistics turned it round; round P's ledger gate).
         "\n  CROSS JOIN asset_usernames fxa ON fxa.asset_id = a.id"
         "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"
         "\n  JOIN sites fx ON fx.id = fxc.site_id",
@@ -133,10 +112,6 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN song_user_state fxh ON fxh.song_id = fx.id AND fxh.user_id = :viewer",
         "fx.name",
     ),
-    # By the folder's NAME, not its path, because the name is what `in:` reads back: two "2024"
-    # folders are one row, as `in:2024` is one filter. A file counts once under every folder above
-    # a copy of it, as `in:` takes a folder's subtree, and only under folders the viewer is shown
-    # (`:folders_shown`), as `in:` resolves a name.
     "in": (
         "\n  JOIN asset_locations fxl ON fxl.asset_id = a.id"
         "\n  JOIN folder_ancestry fxn ON fxn.folder_id = fxl.folder_id"
@@ -144,39 +119,23 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN folder_user_state fxh ON fxh.folder_id = fx.id AND fxh.user_id = :viewer",
         "fx.name",
     ),
-    # A column, or a band computed from one. No sound is the filter `acodec:none`, not a codec.
     "media": ("", "a.media_type"),
     "filetype": ("", "LOWER(a.container)"),
     "vcodec": ("", "LOWER(a.vcodec)"),
     "acodec": ("", "LOWER(a.acodec)"),
-    # The track a file is set to, as a name: not lowered, and a locked tile counts under none, as
-    # its track can name a hidden song.
     "music": ("", "CASE WHEN :reveal_named = 1 OR v.concealed = 0 THEN a.music END"),
-    # What the tile's mark says, by any route, from the lists `sharing:` filters by. A file shared
-    # with one guest and withheld from another is `both` here, then counted under each
-    # (`sharing_apart`). Admin-only, at the route (`ADMIN_FACETS`).
     "sharing": (
         "\n  LEFT JOIN (" + SHARING_OF_FILES + ") fx ON fx.asset_id = a.id",
         SHARING_WORD,
     ),
-    # The O counter, per user, one row per count (`o_count:3` is the filter). A LEFT join: a file
-    # this user never touched has no state row and counts under nought.
     "o_count": (
         "\n  LEFT JOIN asset_user_state fxo ON fxo.asset_id = a.id AND fxo.user_id = :viewer",
         "CAST(COALESCE(fxo.o_count, 0) AS TEXT)",
     ),
-    # Stars are per user: the asking viewer's own row and nobody else's. A LEFT join, as `o_count`
-    # takes one: a file they never rated is under `none`.
     "rating": (
         "\n  LEFT JOIN asset_user_state fxr ON fxr.asset_id = a.id AND fxr.user_id = :viewer",
         "COALESCE(CAST(fxr.rating AS TEXT), 'none')",
     ),
-    # Opened or not, per user, off `last_viewed_at` as `viewed:` reads it. A LEFT join, because
-    # "not opened" is the absence of a state row. Three states and a file is in exactly one:
-    # `none` never touched, `continue` part-way through (the player's own resume rule, from
-    # `user_state`, first in the ladder), `done` opened with nowhere to go back to. `done` and not
-    # `yes`, because `yes` is the wider word and the row would not return what it counted. With
-    # resuming off, `:resume_min_ms` binds NULL and the column reads two values.
     "viewed": (
         "\n  LEFT JOIN asset_user_state fxv ON fxv.asset_id = a.id AND fxv.user_id = :viewer",
         "CASE WHEN "
@@ -186,25 +145,13 @@ FACETS: dict[str, tuple[str, str]] = {
         + " THEN 'continue'"
         " WHEN fxv.last_viewed_at IS NOT NULL THEN 'done' ELSE 'none' END",
     ),
-    # Bands rather than numbers, where no two files share a value.
     "resolution": ("", resolution_band("a.width", "a.height")),
-    # RANGES, each naming exactly its band, and HALF-OPEN (`A..<B`) because the cuts are `<`: a
-    # closed range would claim back the file sitting on a cut. The value stays the language's; what
-    # a row is called is the client's table, held to this CASE by `test_one_name_per_filter.py`.
-    # Any other range typed or kept still parses and returns exactly its files.
     "duration": (
         "",
         duration_band("a.duration_ms"),
     ),
-    # Six half-open bands, as `duration`'s.
     "size": ("", size_band("a.size_bytes")),
-    # The three words `orientation:` takes; NULL, left out of the column, for a file never measured.
     "orientation": ("", orientation("a.width", "a.height")),
-    # How a file came to be enriched without a person doing it, one row per way and per box with a
-    # word (a file recognised by two boxes is under both), each arm reading the tables its
-    # `enriched:` predicate reads. The username arms are FILINGS, not namings. A box Sift has no
-    # word for is under no row, since no filter could name it; `enriched:stash` still finds it. A
-    # LEFT join, so a file nothing wrote to is under `none`.
     "enriched": (
         "\n  LEFT JOIN ("
         "SELECT sb.asset_id, b.slug AS via FROM asset_stash_box_matches sb"
@@ -224,15 +171,11 @@ FACETS: dict[str, tuple[str, str]] = {
         ") fx ON fx.asset_id = a.id",
         "COALESCE(fx.via, 'none')",
     ),
-    # Who made the file, one answer each: the expression `created:` reads.
     "created": ("", FILE_MADE_BY),
-    # Whether THIS user hearted the file (`fav:`); a LEFT join, as `viewed` takes one.
     "fav": (
         "\n  LEFT JOIN asset_user_state fxf ON fxf.asset_id = a.id AND fxf.user_id = :viewer",
         "CASE WHEN COALESCE(fxf.favorite, 0) = 1 THEN 'yes' ELSE 'no' END",
     ),
-    # Whether a Loop this viewer is shown (`loop_reach`) is marked in the file: `loops:any` or
-    # `loops:none`. Another User's Loop marks nothing here.
     "loops": (
         "",
         splice(
@@ -241,11 +184,8 @@ FACETS: dict[str, tuple[str, str]] = {
             SHOWN=loop_shown("fxl"),
         ),
     ),
-    # Which of Sift's products gave up on the file (`left_out:`). A transient verdict is a retry
-    # still to come, so it is not counted.
     "left_out": (
         "\n  JOIN file_verdicts fx ON fx.asset_id = a.id AND fx.transient = 0"
-        # The probe and the identity are verdicts of their own, not products.
         " AND fx.product NOT IN ('"
         + VerdictProduct.PROBE
         + "', '"
@@ -253,25 +193,14 @@ FACETS: dict[str, tuple[str, str]] = {
         + "')",
         "fx.product",
     ),
-    # WHEN a file was last put to a box outside this machine, one row per file (`enriched` above is
-    # WHO wrote to it). Kept local is a row of its own, first, so a file held back never reads as
-    # one nobody got round to. `now` is read in the statement, which is built once; the bands are
-    # days, so "this week" is the last seven. It reads `stash_box_scans`, one row per box asked
-    # whatever came back, so "never" means never asked.
     "enrichment": (
         "\n  LEFT JOIN (SELECT asset_id, MAX(scanned_at) AS at FROM stash_box_scans"
         " GROUP BY asset_id) fx ON fx.asset_id = a.id",
         "CASE WHEN " + KEPT_LOCAL_HERE + " THEN 'local'"
         " WHEN fx.at IS NULL THEN 'never'" + ASKED_BANDS.format(at="fx.at"),
     ),
-    # The release year. A file with no date is NULL and left out of the column.
     "released": ("", release_year("a.release_date")),
-    # The network a file was put out by: the root of its Site's `parent_id` chain, by ID because
-    # two networks may share a name (`FACET_LABELS` names it). A root is a Site with no parent and
-    # at least one Site within it; its own files count under it, as `network:<id>` selects them. A
-    # standalone Site is no network. UNION, so a parent loop terminates and drops out. The root's
-    # name is carried down the recursion: joined back to `sites`, the planner drives the whole
-    # statement from that small table.
+    # quirk: SQLite plans a whole statement from one small joined table, and only UNION ends a recursion on a loop
     "network": (
         "\n  JOIN asset_usernames fxa ON fxa.asset_id = a.id"
         "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"
@@ -285,9 +214,6 @@ FACETS: dict[str, tuple[str, str]] = {
         " AND fxh.user_id = :viewer",
         "fx.root_id",
     ),
-    # What the people on a file are like: six words off a person's record and two bands. UPPER, as
-    # the predicates fold, so two boxes' spellings are one row. A concealed person's attributes are
-    # counted, unlike their name: the word names nobody, and `hair:` returns their files too.
     "gender": (
         "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
@@ -318,7 +244,6 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
         "UPPER(fxp.breast_type)",
     ),
-    # The same expression the `height:` and `age:` predicates compare against, from `constraints`.
     "height": (
         "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
@@ -329,19 +254,16 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
         AGE_YEARS.format(col="fxp.birth_date"),
     ),
-    # The year somebody on the file started out, one row per year, as the People wall offers it.
     "career": (
         "\n  JOIN asset_people fxa ON fxa.asset_id = a.id"
         "\n  JOIN people fxp ON fxp.id = fxa.person_id",
         "CAST(fxp.career_start_year AS TEXT)",
     ),
-    # By name, case aside, as `usernames:` matches: one name on two Sites is one row.
     "usernames": (
         "\n  CROSS JOIN asset_usernames fxa ON fxa.asset_id = a.id"
         "\n  JOIN usernames fx ON fx.id = fxa.username_id",
         "fx.name COLLATE NOCASE",
     ),
-    # Who the file's song credits; a hidden song's credits are concealed with it.
     "artists": (
         "\n  JOIN song_files fxs ON fxs.asset_id = a.id"
         "\n  JOIN song_artists fxsa ON fxsa.song_id = fxs.song_id"
@@ -349,8 +271,6 @@ FACETS: dict[str, tuple[str, str]] = {
         "\n  LEFT JOIN song_user_state fxh ON fxh.song_id = fxs.song_id AND fxh.user_id = :viewer",
         "fx.name",
     ),
-    # A flag, as `pmv:` reads it: `yes` when anybody on the file makes PMVs, every other file `no`.
-    # The files are found once from the few creators, not asked about once per file.
     "pmv": (
         "",
         "CASE WHEN a.id IN (SELECT fxa.asset_id FROM people fxp JOIN asset_people fxa"
@@ -358,13 +278,10 @@ FACETS: dict[str, tuple[str, str]] = {
     ),
 }
 
-#: The named-thing columns that also count `any` and `none`: the link `tags:any` reads, joined bare,
-#: and the same test of what it may count, so a row counts the wall it opens.
 _PRESENCE_LINKS: dict[str, tuple[str, str]] = {
     "tags": ("asset_tags", ""),
     "people": ("asset_people", ""),
     "sites": ("asset_usernames", "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"),
-    # As `collections:any` reads it: a guest's own collection is counted by nobody.
     "collections": (
         "collection_items",
         "\n  JOIN collections fxo ON fxo.id = fxa.collection_id AND NOT "
@@ -382,10 +299,8 @@ FACET_PRESENCE: dict[str, tuple[str, str]] = {
     for name, (table, more) in _PRESENCE_LINKS.items()
 }
 
-#: The same link as a test of one file, for a Has row counted beside other columns: the file once,
-#: however many links it carries.
 FACET_HAS: dict[str, str] = {
-    name: "\n   AND EXISTS (SELECT 1 FROM "  # noqa: S608 (module constants only)
+    name: "\n   AND EXISTS (SELECT 1 FROM "  # noqa: S608
     + table
     + " fxa"
     + more
@@ -393,12 +308,8 @@ FACET_HAS: dict[str, str] = {
     for name, (table, more) in _PRESENCE_LINKS.items()
 }
 
-#: A name spelled as a presence word cannot be filtered to by name (`tags:none` asks presence).
 PRESENCE_WORDS = frozenset({"any", "none"})
 
-#: The other spellings a dimension answers to: whatever its filter answers to. The kernel may not
-#: import the search slice's own table, so `test_a_renamed_facet_agrees_with_the_renamed_token`
-#: holds the two together.
 FACETS_RENAMED: dict[str, str] = {
     "folder": "in",
     "file_type": "filetype",
@@ -406,26 +317,18 @@ FACETS_RENAMED: dict[str, str] = {
     "audio_codec": "acodec",
 }
 
-#: The dimensions whose value is an ID, since two networks or two people may share a name, and the
-#: name on the row whose primary key IS the value, so the grouping never has two answers.
 FACET_LABELS: dict[str, str] = {"network": "fx.root_name", "people": "fx.name"}
 
-#: Which facets hide a value whose own row this viewer may not be told about. A scalar has no row.
 _NAMED_FACETS = frozenset(
     {"tags", "people", "sites", "collections", "photo_sets", "songs", "in", "network", "artists"}
 )
 
-#: Leaves a concealed name out of the grouping, off the per-user state each joins as `fxh`.
 _CONCEALED_VALUE = "\n   AND (:reveal_named = 1 OR COALESCE(fxh.hidden, 0) = 0)"
 
-#: ...except a Site, concealed by anything above it too. `network` groups by the root, which has
-#: nothing above it, so it reads its own row.
 _CONCEALED_SITE = "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fx.id") + ")"
 
-#: ...and a guest's own collection, which is a name nobody else is told, an admin included.
 _FOREIGN_SHELF = "\n   AND NOT " + foreign_owner("fx.owner_id")
 
-#: How many links could give a column read through them a value, counted no further than `:most`.
 LINKED_ROWS = {
     **{
         word: "SELECT COUNT(*) AS n FROM (SELECT 1 FROM people p"  # noqa: S608
@@ -443,12 +346,10 @@ LINKED_ROWS = {
     "network": "SELECT COUNT(*) AS n FROM (SELECT 1" + IN_A_NETWORK + " LIMIT :most)",  # noqa: S608
 }
 
-#: ...and a username, concealed by its Site.
 _CONCEALED_USERNAME = (
     "\n   AND (:reveal_named = 1 OR NOT " + SITE_CONCEALED.format(site="fx.site_id") + ")"
 )
 
-#: ...and a folder the viewer is not shown, whose name `in:` would not resolve to it.
 FOLDERS_SHOWN = "folders_shown"
 _SHOWN_FOLDER = "\n   AND +fx.id IN (SELECT value FROM json_each(:folders_shown))"
 
@@ -462,7 +363,6 @@ _CONCEALED_BY_FACET: dict[str, str] = {
 }
 
 
-#: The columns naming a kind of thing that can be merged away. A network goes with its root Site.
 _NOT_GOING: dict[str, str] = {
     "people": not_going("'person'", "fx.id"),
     "sites": not_going("'site'", "fx.id"),
@@ -473,22 +373,15 @@ _NOT_GOING: dict[str, str] = {
 
 
 def concealed_value(facet: str) -> str:
-    """The clause that keeps out of the grouping a name this viewer may not be told about, and one
-    being merged away; the empty string for a dimension with neither."""
     going = _NOT_GOING.get(facet)
     return _CONCEALED_BY_FACET.get(facet, "") + (f"\n   AND {going}" if going else "")
 
 
-# --- the columns read off the stored counts, for a question that narrows nothing ----------------
-
-#: One stored count row (`c`) by the page's two vault rules: what a column counts of its files.
 _SHOWN = (
     "CASE WHEN :hidden_only = 1 THEN CASE WHEN :reveal = 1 THEN c.concealed ELSE 0 END"
     " ELSE c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END END"
 )
 
-#: Per value: the kind its count is kept under, the table naming it, the hiding per user, the
-#: column both key it by, and the memberships two values sharing one name are counted from.
 _STORED_NAMED: dict[str, tuple[str, str, str, str, str]] = {
     "tags": ("tag", "tags", "tag_user_state", "tag_id", "asset_tags"),
     "collections": (
@@ -506,15 +399,11 @@ _STORED_NAMED: dict[str, tuple[str, str, str, str, str]] = {
         "photo_set_items",
     ),
     "songs": ("song", "songs", "song_user_state", "song_id", "song_files"),
-    # Hidden by its Site, not by a row of its own.
     "usernames": ("username", "usernames", "", "username_id", "asset_usernames"),
 }
 
-# The counts of the one kind a column is filled with.
 _OF_ONE_KIND = kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'<<KIND>>'")
 
-# A column grouped by NAME: each name one count row answers is read off it; a name two rows share
-# (two photo sets of one name) counts its files once, from those rows' memberships alone.
 _NAMED_COLUMN = splice(
     """
 WITH named(facet_value, object_id, files) AS (
@@ -545,7 +434,6 @@ SELECT s.facet_value, COUNT(DISTINCT m.asset_id)
     KEPT=_OF_ONE_KIND,
 )
 
-# People by id, named beside it.
 _PEOPLE_COLUMN = splice(
     """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files, fx.name AS facet_label
@@ -559,7 +447,6 @@ SELECT c.object_id AS facet_value, <<SHOWN>> AS files, fx.name AS facet_label
     KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'person'"),
 )
 
-# A column whose value is the count row's own key: the kind of file, a folder's name.
 _KEYED_COLUMN = splice(
     """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files
@@ -571,8 +458,6 @@ SELECT c.object_id AS facet_value, <<SHOWN>> AS files
     KEPT=_OF_ONE_KIND,
 )
 
-# Sites by id, each named by its own row, whose name is unique: a Site concealed by anything above
-# it is left out as the walked column leaves it out (`concealed_value`).
 _SITES_COLUMN = splice(
     """
 SELECT fx.name AS facet_value, <<SHOWN>> AS files
@@ -586,7 +471,6 @@ SELECT fx.name AS facet_value, <<SHOWN>> AS files
     KEPT=_OF_ONE_KIND,
 )
 
-# How many files carry any of one dimension (`has_<facet>`), for its Has and No rows.
 _PRESENCE = splice(
     """
 SELECT <<SHOWN>> AS files
@@ -626,26 +510,18 @@ SELECT fx.name AS facet_value, s.files AS files
 
 
 def _column(template: str, **parts: str) -> str:
-    """A stored column's statement: module constants filled with module constants."""
     for name, value in parts.items():
         template = template.replace("<<" + name + ">>", value)
     return template
 
 
-#: The Has row of a stored column, a seek on one count row.
 STORED_PRESENCE = point_read("access.facet_presence", _column(_PRESENCE, SHOWN=_SHOWN))
 
 
 def name_holds(name: str) -> str:
-    """The clause keeping the values whose shown name holds `:match`, ignoring ASCII case as the
-    columns' own lookups fold a name."""
     return "\n   AND instr(LOWER(" + name + "), LOWER(:match)) > 0"
 
 
-#: The columns searched by name over every value, not the top values held: by the expression
-#: naming a value in the column's walk (`FACETS`), and the links a file carries a value by with
-#: the table naming it, so a walk starts from the files under a matching name. Names first where
-#: the links are indexed by name: each name is tested once, not once per file under it.
 SEARCHED_NAMES: dict[str, tuple[str, str]] = {
     "tags": (
         "fx.name",
@@ -681,7 +557,6 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
         "artists fxn CROSS JOIN song_artists fxj ON fxj.artist_id = fxn.id"
         " CROSS JOIN song_files fxm ON fxm.song_id = fxj.song_id",
     ),
-    # A network is named by its root, which each Site within it is walked to, as the column's own.
     "network": (
         "fx.root_name",
         "(WITH RECURSIVE fxr(id, name) AS ("
@@ -694,22 +569,18 @@ SEARCHED_NAMES: dict[str, tuple[str, str]] = {
 }
 
 
-#: The columns whose values are codes the client names, searched by the codes whose names match.
 CODED_FACETS = frozenset({"nationality"})
 
 
 def searched_files(facet: str) -> str:
-    """The files under a name holding `:match`, as a list a searched column's walk starts from
-    (`SEARCHED_NAMES`): the walk costs the files under those names, not the library."""
     return (
-        "\n   AND a.id IN (SELECT fxm.asset_id FROM "  # noqa: S608 (module constants only)
+        "\n   AND a.id IN (SELECT fxm.asset_id FROM "  # noqa: S608
         + SEARCHED_NAMES[facet][1]
         + " WHERE instr(LOWER(fxn.name), LOWER(:match)) > 0)"
     )
 
 
 def _stored(facet: str, also: str = "") -> str:
-    """A stored column's statement, `also` beside its concealed clause."""
     if facet in _STORED_NAMED:
         kind, table, hiding, key, members = _STORED_NAMED[facet]
         return _column(
@@ -734,12 +605,9 @@ def _stored(facet: str, also: str = "") -> str:
     )
 
 
-#: Every column a stored count answers, by facet: the rest are counted from the page's statement.
 STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAMED} | {
     "people": _stored("people"),
     "media": _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND="media"),
-    # By name, as `in:` reads it. A shut vault leaves out a hidden folder's own name, so where
-    # placeholders show what it holds the column is counted from the page's statement instead.
     "in": _column(
         _KEYED_COLUMN.replace(
             _OF_ONE_KIND, kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="'place'")
@@ -760,20 +628,14 @@ STORED_COLUMNS: dict[str, str] = {facet: _stored(facet) for facet in _STORED_NAM
     },
 }
 
-#: The Photo Sets column off the counts kept by name, a file once under a name however many sets
-#: bear it: read where no name is held back, which a count by name cannot tell.
 PHOTO_SETS_BY_NAME = _column(_KEYED_COLUMN, SHOWN=_SHOWN, KIND=SET_NAME)
 
-#: The stored columns of `SEARCHED_NAMES`, kept to the names holding `:match`: a seek on the
-#: viewer's counts of that kind, each name tested, so the read costs the column's values.
 STORED_MATCHED: dict[str, str] = {
     facet: _stored(facet, name_holds("fx.name"))
     for facet in SEARCHED_NAMES
     if facet in STORED_COLUMNS
 }
 
-#: The columns whose counts are filled after start-up (`visibility_by_media`), by the statement
-#: saying whether their set holds every file: read off them only once it does.
 FILLED_LATER: dict[str, str] = {
     "filetype": FILE_WHOLE_NOW,
     "sites": FILE_WHOLE_NOW,
@@ -788,12 +650,8 @@ FILLED_LATER: dict[str, str] = {
     "enriched": ENRICHED_WHOLE_NOW,
 }
 
-#: The columns whose counts kept per kind, under one thing, of what was viewed and whole by name
-#: are filled after start-up, by the same statement: read off them only once it says whole.
 KEPT_FILLED_LATER: dict[str, str] = {"in": COLUMN_WHOLE_NOW}
 
-# The nationality column's values among the codes asked (`:among`), off the viewer's kept counts:
-# a seek per code, whatever the column holds.
 NATIONALITIES_AMONG = _column(
     """
 SELECT c.object_id AS facet_value, <<SHOWN>> AS files
@@ -809,8 +667,6 @@ SELECT c.object_id AS facet_value, <<SHOWN>> AS files
 )
 
 
-# A column under one Site or person (`:thing`), off the counts kept under it: its range of rows
-# (`thing/value`), each value once (`visibility_by_thing`).
 _THING_RANGE = (
     "c.user_id = :viewer AND c.kind = '<<KIND>>'"
     " AND c.object_id > :thing || '/' AND c.object_id < :thing || '0'"
@@ -826,8 +682,6 @@ WITH summed(value, files) AS (
     KEPT=_OF_ONE_KIND,
 )
 
-# The named columns under one thing, as `_NAMED_COLUMN` reads them: a name two rows share counts
-# its files once, from those rows' memberships under the thing (`<<UNDER>>`).
 _NAMED_BY_THING = splice(
     """
 WITH named(facet_value, object_id, files) AS (
@@ -860,7 +714,6 @@ SELECT s.facet_value, COUNT(DISTINCT m.asset_id)
     KEPT=_OF_ONE_KIND,
 )
 
-#: The files under each thing, for a name two rows share: a Site with the Sites within it.
 _UNDER: dict[str, str] = {
     "site": (
         "SELECT tu.asset_id FROM asset_usernames tu JOIN usernames tn ON tn.id = tu.username_id"  # noqa: S608
@@ -871,7 +724,6 @@ _UNDER: dict[str, str] = {
     "with_sites": "SELECT tc.asset_id FROM asset_usernames tc WHERE :thing = 'any'",
 }
 
-# How many files under one thing carry any of a dimension, for its Has row.
 _PRESENCE_BY_THING = splice(
     """
 SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
@@ -883,7 +735,6 @@ SELECT COALESCE(SUM(<<SHOWN>>), 0) AS files
     ),
 )
 
-#: Each panel column a thing keeps, by the column kept (`visibility_by_thing`).
 THING_COLUMN_OF: dict[str, str] = {
     "people": "person",
     "in": "place",
@@ -921,14 +772,11 @@ def _thing_column(thing: str, facet: str, also: str = "") -> str:
     return _column(_KEYED_BY_KIND, BY_KIND=by_thing)
 
 
-#: The columns kept under one Site or person, by thing and facet: a question of that one thing
-#: alone reads them once whole.
 BY_THING_COLUMNS: dict[str, dict[str, str]] = {
     thing: {facet: _thing_column(thing, facet) for facet in THING_COLUMN_OF}
     for thing in THING_TERMS.values()
 }
 
-#: The searched columns kept under one thing, kept to the names holding `:match`.
 BY_THING_MATCHED: dict[str, dict[str, str]] = {
     thing: {
         facet: _thing_column(thing, facet, name_holds("fx.name"))
@@ -938,8 +786,6 @@ BY_THING_MATCHED: dict[str, dict[str, str]] = {
     for thing in THING_TERMS.values()
 }
 
-#: The Has row of a column kept under one thing, by thing and facet. None where every file under
-#: the thing carries it, a Site's Sites and a person's people: that row is the thing's own count.
 BY_THING_PRESENCE: dict[str, dict[str, str | None]] = {
     thing: {
         facet: (
@@ -953,8 +799,6 @@ BY_THING_PRESENCE: dict[str, dict[str, str | None]] = {
     for thing in THING_TERMS.values()
 }
 
-# A column under what the viewer opened, off the counts of what each user viewed: the viewer's own
-# range of them (`user/value`), and the files opened by a resume point alone read with it.
 _BY_VIEWER = splice(
     """
 WITH c(value, permitted, concealed) AS (
@@ -972,14 +816,12 @@ summed(value, files) AS (
     KEPT=_OF_ONE_KIND,
 )
 
-# Each column's held files, as rows of (value, permitted, concealed) like the counts' own.
 _HELD_ROWS = {
     "media": "SELECT ha.media_type, 1, hv.concealed<<FROM>><<WHERE>>",
     "people": (
         "SELECT hp.person_id, 1, hv.concealed<<FROM>>"
         " CROSS JOIN asset_people hp ON hp.asset_id = hs.asset_id<<WHERE>>"
     ),
-    # A file once under the name of each folder above any copy of it, as `in:` takes a name.
     "in": (
         "SELECT name, 1, concealed FROM (SELECT DISTINCT hs.asset_id, hf.name, hv.concealed<<FROM>>"
         " CROSS JOIN asset_locations hl ON hl.asset_id = hs.asset_id"
@@ -993,7 +835,6 @@ _HELD_ROWS = {
     "filetype": (
         "SELECT LOWER(ha.container), 1, hv.concealed<<FROM>><<WHERE>> AND ha.container <> ''"
     ),
-    # A file once under a Site, however many of its usernames are filed there.
     "sites": (
         "SELECT site_id, 1, concealed FROM (SELECT DISTINCT hs.asset_id, hu.site_id, hv.concealed"
         "<<FROM>> CROSS JOIN asset_usernames hn ON hn.asset_id = hs.asset_id"
@@ -1011,7 +852,6 @@ def _by_viewer(kind: str, held: str) -> str:
     return _column(_BY_VIEWER, KIND=kind, HELD=rows, SHOWN=_SHOWN)
 
 
-#: The columns kept per viewer under `opened`, by facet: read whole, never by the files.
 BY_VIEWED_COLUMNS: dict[str, str] = {
     "media": _column(_KEYED_BY_KIND, BY_KIND=_by_viewer("viewed_media", "media")),
     "people": _column(
@@ -1028,7 +868,6 @@ BY_VIEWED_COLUMNS: dict[str, str] = {
     ),
 }
 
-#: The Has row of a column kept per viewer, by facet.
 BY_VIEWED_PRESENCE: dict[str, str] = {
     facet: _column(
         "<<BY_KIND>>SELECT COALESCE(SUM(files), 0) AS files FROM summed",
@@ -1037,7 +876,6 @@ BY_VIEWED_PRESENCE: dict[str, str] = {
     for facet in ("people", "sites")
 }
 
-#: How many files the viewer opened, for a column's No row: each file is of exactly one kind.
 BY_VIEWED_TOTAL = _column(
     "<<BY_KIND>>SELECT COALESCE(SUM(files), 0) AS files FROM summed",
     BY_KIND=_by_viewer("viewed_media", "media"),

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A reader who loses many files at once keeps their counts, and every read of them is exact from
-the write that took the files to the last page behind it."""
 
 from __future__ import annotations
 
@@ -63,7 +61,7 @@ _IN_ROOT = (
     "SELECT DISTINCT asset_id FROM asset_locations WHERE root_id = ? ORDER BY asset_id LIMIT ?"
 )
 _USERNAME_ON_FILES_IN_ROOT = (
-    "INSERT OR IGNORE INTO asset_usernames (username_id, asset_id)"  # noqa: S608 (the statement above)
+    "INSERT OR IGNORE INTO asset_usernames (username_id, asset_id)"  # noqa: S608
     f" SELECT ?, asset_id FROM ({_IN_ROOT})"
 )
 _COLUMNS = ("tags", "people", "sites", "collections", "photo_sets", "songs")
@@ -73,8 +71,6 @@ _COLUMNS = ("tags", "people", "sites", "collections", "photo_sets", "songs")
 async def library(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
-    """A library with one library folder of more files than a press decides, the pages driven
-    here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = await _opened(lib.path)
@@ -133,8 +129,6 @@ _PLACES = (
 
 
 async def _whole(database: Database, user: str) -> None:
-    """Which things are all in Hidden, and which have a file at all: asked of the files, as the
-    counts say, in each way a statement asks."""
 
     async def those(table: str, kinds: Iterable[str], more: str = "") -> set[tuple[str, str]]:
         sql = splice(_HAS, THINGS=table, MORE=more)
@@ -167,7 +161,6 @@ async def _whole(database: Database, user: str) -> None:
 
 
 async def _places_agree(database: Database, user: str) -> int:
-    """A folder's name is owed the same by the view of its files as by the folders they are in."""
     whole = {
         str(row["object_id"]): (row["permitted"], row["concealed"])
         for row in await database.fetch_all(_PLACES, {"viewer": user})
@@ -181,7 +174,6 @@ async def _places_agree(database: Database, user: str) -> int:
 
 
 async def _paged(database: Database, *users: str, most: int = 1_000, each: int = 1) -> int:
-    """The pages, one write each, every read exact after each (or each `each`th)."""
     pages = 0
     while pages < most and await visibility_refill.next_page(database):
         pages += 1
@@ -191,7 +183,6 @@ async def _paged(database: Database, *users: str, most: int = 1_000, each: int =
 
 
 async def _few_each(database: Database) -> None:
-    """Every owing reader read from what is owed, whichever way its press chose."""
     await database.execute("UPDATE visibility_owing SET theirs = 0")
 
 
@@ -204,9 +195,6 @@ _READ_FROM = "SELECT theirs FROM visibility_owing WHERE user_id = ?"
 async def test_a_reader_is_read_from_their_files_where_a_hide_holds_all_of_them_back(
     library: Library, times: int, theirs: int
 ) -> None:
-    """A file held back is still theirs: their files are the smaller read only where every one of
-    them is owed. The counts are only told here what the reader holds, so nothing is read from
-    them after."""
     lib, database, root = library
     hidden = await database.fetch_one(_SHOWN_IN_ROOT, (lib.admin, root))
     assert hidden is not None and hidden["n"] >= visibility_deferred.DEFER_FROM
@@ -229,7 +217,6 @@ async def _ends_true(database: Database) -> None:
 
 
 async def _pressed(database: Database, statement: str, values: tuple[object, ...]) -> None:
-    """One write as the sharing press makes it: a caller that files what it defers."""
     async with database.write() as connection:
         await connection.execute(visibility_deferred.MAY_DEFER)
         await connection.execute(statement, values)
@@ -237,7 +224,6 @@ async def _pressed(database: Database, statement: str, values: tuple[object, ...
 
 
 async def _told(database: Database, viewer: Viewer, tmp: Path) -> dict[str, object]:
-    """What the screens are told of this viewer's files, off the kept counts."""
     settings = Settings(data_dir=tmp / "data", cache_dir=tmp / "cache")
     repository = Repository(database, ContentStore(database, settings))
     columns = await repository.facet_columns(viewer, _COLUMNS, limit=200)
@@ -254,7 +240,6 @@ async def _told(database: Database, viewer: Viewer, tmp: Path) -> dict[str, obje
 
 
 async def _named_apart(database: Database, root: str) -> str:
-    """A tag, a waiting group of faces and nothing else, of files in the root alone."""
     tag, pile = new_id(), new_id()
     files = [str(row["asset_id"]) for row in await database.fetch_all(_IN_ROOT, (root, 12))]
     async with database.write() as connection:
@@ -299,7 +284,6 @@ async def test_a_large_hide_reads_exact_at_every_page_and_tells_no_name_it_took(
     await _exact(database, lib.admin, lib.guests[0], every_way=True)
     pages = await _paged(database, lib.admin, each=4)
     assert pages >= 6
-    # No page changed what anybody is told: it was right from the press.
     assert await _told(database, admin, tmp_path) == hidden
     await _ends_true(database)
 
@@ -317,7 +301,6 @@ async def test_a_second_hide_and_a_show_of_part_meet_the_pages_of_the_first(
     await database.execute(*hidden_row("person", person, lib.admin))
     await _exact(database, lib.admin)
     assert await _paged(database, lib.admin, most=2, each=2) == 2
-    # Shown again with most of it still owed: filed a page at a time, exact at each.
     await database.execute(*hidden_row("root", root, lib.admin, hidden=False))
     await _exact(database, lib.admin)
     await _paged(database, lib.admin, each=5)
@@ -325,8 +308,6 @@ async def test_a_second_hide_and_a_show_of_part_meet_the_pages_of_the_first(
 
 
 async def test_writes_to_files_still_owed_are_counted_once(library: Library) -> None:
-    """A tag given and taken, a person taken, a file grown, one deleted and one moved, of files the
-    pages have not reached."""
     lib, database, root = library
     await database.execute(*hidden_row("root", root, lib.admin))
     rows = await database.fetch_all(
@@ -341,7 +322,6 @@ async def test_writes_to_files_still_owed_are_counted_once(library: Library) -> 
         ("DELETE FROM assets WHERE id = ? AND id <> ?", ""),
     )
     for at, (statement, value) in enumerate(each):
-        # Module text with its values bound.
         # nosemgrep: sift-no-string-built-sql
         await database.execute(statement, (files[at], value))
         await _exact(database, lib.admin)
@@ -352,8 +332,6 @@ async def test_writes_to_files_still_owed_are_counted_once(library: Library) -> 
 async def test_many_files_still_owed_given_up_and_grown_in_one_write_read_exact(
     library: Library,
 ) -> None:
-    """Too many to fold in their write: they stay owed beside what they were in and their size as
-    the counts hold them, read before the write changed either."""
     lib, database, root = library
     await database.execute(*hidden_row("root", root, lib.admin))
     async with database.write() as connection:
@@ -377,7 +355,6 @@ async def test_many_files_still_owed_given_up_and_grown_in_one_write_read_exact(
     await _ends_true(database)
 
 
-#: Every so many of the owed files, for each way a file can have been touched since.
 _OWED_FILES = "SELECT asset_id FROM visibility_owed WHERE owed = 1 ORDER BY asset_id"
 _MOVED = "INSERT INTO visibility_move_files (asset_id, since) VALUES (?, 1)"
 _WAS_UNDER = (
@@ -394,7 +371,6 @@ _READ_FIRST = (
 async def test_a_folders_name_is_owed_the_same_whichever_way_it_is_added_up(
     library: Library,
 ) -> None:
-    """Files with several copies, waiting on a move, and read before they changed."""
     lib, database, root = library
     await database.execute(*hidden_row("root", root, lib.admin))
     await _few_each(database)
@@ -420,7 +396,6 @@ async def test_a_folders_name_is_owed_the_same_whichever_way_it_is_added_up(
 
 
 async def test_a_username_moved_while_its_files_are_owed_reads_exact(library: Library) -> None:
-    """The Site's files are owed and wait on the move: each is given back as the counts hold it."""
     lib, database, root = library
     username = await database.fetch_one(
         "SELECT aa.username_id AS id, u.site_id FROM asset_usernames aa"
@@ -428,9 +403,8 @@ async def test_a_username_moved_while_its_files_are_owed_reads_exact(library: Li
         " ORDER BY COUNT(*) DESC LIMIT 1"
     )
     assert username is not None
-    # More files than a move decides in its own write.
     await database.execute(
-        # nosemgrep: sift-no-string-built-sql (this file's own statement)
+        # nosemgrep: sift-no-string-built-sql
         _USERNAME_ON_FILES_IN_ROOT,
         (username["id"], root, visibility_settled.LEFT_FROM + 50),
     )
@@ -444,7 +418,6 @@ async def test_a_username_moved_while_its_files_are_owed_reads_exact(library: Li
         "UPDATE usernames SET site_id = ? WHERE id = ?", (there["id"], username["id"])
     )
     assert await database.fetch_one("SELECT 1 FROM visibility_move") is not None
-    # The move itself is counted by its pages for everybody, so its Site reads as it was till then.
     apart = await counts_read.apart(database, lib.admin, every_way=True)
     assert {name[1] for name in apart if name[0] in ("thing", "bound", "row", "every")} <= {
         one.kind for one in visibility.counted() if "site" in one.kind
@@ -474,7 +447,7 @@ async def test_a_write_hiding_many_files_one_by_one_keeps_true_counts(library: L
     files = await database.fetch_all(_IN_ROOT, (root, visibility_settled.OWED_FROM + 200))
     async with database.write() as connection:
         for row in files:
-            # nosemgrep: sift-no-string-built-sql (one written statement, its values bound)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(*hidden_row("asset", str(row["asset_id"]), lib.admin))
     assert await _owing(database) == {lib.admin}
     assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
@@ -499,8 +472,6 @@ async def test_what_is_owed_outlives_a_stop(library: Library) -> None:
 
 
 async def test_a_large_hide_during_a_refill_owes_only_what_was_counted(library: Library) -> None:
-    """An admin made a guest and an admin again is counted from nothing, so what the refill has not
-    reached is owed by nobody: their counts read low until it ends, and never below nothing."""
     lib, database, root = library
     for role in ("guest", "admin"):
         await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
@@ -525,7 +496,6 @@ async def test_a_large_hide_during_a_refill_owes_only_what_was_counted(library: 
 async def test_every_sample_taken_as_the_pages_run_is_the_last_one(
     library: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The pages in the background, as the app runs them, and the reader asked every 20 ms."""
     lib, database, root = library
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", True)
     await visibility_refill.remember(database)
@@ -570,9 +540,6 @@ _STILL_SHOWN = (
 async def test_a_large_hide_shows_nothing_from_its_answer_on_and_stages_no_file(
     library: Library, before: str
 ) -> None:
-    """Before any page has run: nothing of the folder is shown and every count is exact. Each file
-    is written four times: its row, what is owed of it, the covers it may move, and the file as
-    one App History has still to count."""
     lib, database, root = library
     if before == "hidden once":
         for hidden in (True, False):
@@ -585,8 +552,6 @@ async def test_a_large_hide_shows_nothing_from_its_answer_on_and_stages_no_file(
     async with database.write() as connection:
         changes = connection.total_changes
         await connection.execute(*hidden_row("root", root, lib.admin))
-        # The rest is the folder's own row, the reader named as owed and then caught up, and
-        # their library total.
         assert connection.total_changes - changes <= 4 * held["n"] + 4
     left = await database.fetch_one(_STILL_SHOWN, (lib.admin, root))
     assert left is not None and left["n"] == 0
@@ -607,8 +572,6 @@ _LISTED_CONCEALED = (
 def _hiding_at_version_42(
     halves: visibility._Recompute, table: str, column: str, members: str
 ) -> vt._Named:
-    """`visibility_triggers._hiding_large` as version 42 wrote it: a large hide's files listed
-    first."""
     kind = visibility_hide_steps._KIND_OF[table]
 
     def reach(row: str) -> str:
@@ -662,7 +625,6 @@ def _hiding_at_version_42(
 
 
 async def _at_version(database: Database, version: int) -> None:
-    """The library with the triggers versions 42 and 43 wrote, at that version."""
     with pytest.MonkeyPatch.context() as older:
         older.setattr(vt, "_hiding_large", _hiding_at_version_42)
         visibility._built.cache_clear()
@@ -683,7 +645,6 @@ async def _triggers(database: Database) -> dict[str, str]:
     return {str(row["name"]): visibility._body_of(str(row["sql"])) for row in rows}
 
 
-#: What a hide writes, and the counts a recount would write.
 _KEPT_ROWS = tuple(
     splice("SELECT * FROM {{TABLE}}", TABLE=table)
     for table in (
@@ -713,8 +674,6 @@ async def _kept_rows(connection: Connection) -> _Rows:
 
 
 async def _rows_each_hide_leaves(database: Database, user: str, root: str) -> dict[str, _Rows]:
-    """The rows as they stand, then after a hide, a show and a hide again of the largest thing of
-    each kind; every one is taken back."""
     left = {}
     async with database.write() as connection:
         left["nothing hidden"] = await _kept_rows(connection)
@@ -737,10 +696,7 @@ _STEP_45, _STEP_53 = "visibility.sizes_in_thousands", "visibility.total_kept_who
 async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
     library: Library,
 ) -> None:
-    """The version 44 step, from 42 and from 43: the triggers rewritten as the library opens, every
-    stored row kept but the counts by measure, which the version 45 step fills again."""
     lib, database, root = library
-    # Every total one too many: a recount would put it right.
     await database.execute("UPDATE viewer_stats SET permitted = permitted + 1")
     await _at_version(database, 42)
     older = await _triggers(database)

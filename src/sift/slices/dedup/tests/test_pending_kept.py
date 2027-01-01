@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The count of pairs waiting for an answer is kept by triggers, equal to a fresh count after every
-kind of write, and read as one row however many pairs there are."""
 
 from __future__ import annotations
 
@@ -71,10 +69,8 @@ async def test_the_kept_count_is_a_fresh_count_after_every_kind_of_write(
     await temp_db.execute("UPDATE dedup_candidates SET distance = 2 WHERE id = ?", (plain[1],))
     await temp_db.execute("DELETE FROM dedup_candidates WHERE id = ?", (plain[2],))
     assert await _kept(temp_db) == await _fresh(temp_db) == 2
-    # Pairs with no files cannot be grouped; only the scanned pair stays.
     await temp_db.execute("DELETE FROM dedup_candidates WHERE id = ?", (plain[1],))
 
-    # A file leaving takes its pairs by cascade.
     await temp_db.execute("DELETE FROM assets WHERE id = ?", (first.asset.id,))
     assert await _kept(temp_db) == await _fresh(temp_db) == 0
     assert await service.pending_counts(dials()) == (0, 0)
@@ -150,8 +146,6 @@ async def _admin(db: Database) -> Any:
 async def test_a_pair_trigger_gone_is_put_back_at_boot(
     temp_db: Database, service: DedupService
 ) -> None:
-    """A change no trigger wrote is one a kept grouping would never replay, so every grouping kept
-    groups again."""
     lists = PairChanges(temp_db)
     await temp_db.execute("DROP TRIGGER dedup_pair_added")
     before = await lists.mark()

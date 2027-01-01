@@ -11,11 +11,7 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * One picture filling the screen, with nothing else on it. Wheel to magnify, drag to move,
-	 * double-press to fit; Escape, the corner or a press beside the picture to leave.
-	 * WHY NOT BITS-UI: it is a flavour of `Modal`, the one file allowed to import the library's dialog parts.
-	 */
+	/* WHY NOT BITS-UI: it is a flavour of `Modal`, the one file allowed to import the library's dialog parts. */
 	import Modal from './Modal.svelte';
 	import { Zoomable } from './zoom.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -23,14 +19,12 @@
 	interface Props {
 		open?: boolean;
 		src: string;
-		/** What it is of, for the heading and for anybody who cannot see it. */
 		name: string;
 	}
 
 	let { open = $bindable(false), src, name }: Props = $props();
 
 	const view = new Zoomable();
-	/* This viewer is a magnifier the whole time it is open. */
 	view.canMagnify = true;
 	let picture = $state<HTMLImageElement | null>(null);
 
@@ -38,14 +32,12 @@
 		view.watch(picture);
 	});
 
-	/* A new picture, or closing, starts again at fit. */
 	$effect(() => {
 		void src;
 		void open;
 		view.reset();
 	});
 
-	/** A press ending on the space around the picture closes it, unless it panned. */
 	function letGo(event: PointerEvent): void {
 		const dragged = view.release(event);
 		if (!dragged && event.target === event.currentTarget) open = false;
@@ -54,9 +46,6 @@
 
 <Modal bind:open bleed title={name} description="Press Escape to close." sheetClass="viewer">
 	{#snippet children()}
-		<!--
-		The gestures are on the whole layer, so the empty width beside a portrait answers too.
-		-->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<!-- svelte-ignore a11y_click_events_have_key_events: magnifying is a POINTER affordance and
 		has no keyboard meaning; the picture is open and Escape closes it. -->
@@ -69,10 +58,7 @@
 			onpointerup={letGo}
 			onpointercancel={(event) => view.release(event)}
 			onclick={(event) =>
-				/* The second click of a double-click is not a press: without this a double-click
-				   would step the zoom in and straight back out, which reads as the picture
-				   flinching. A refusal rather than `=== 1`, because a click dispatched by a test
-				   carries no count at all. */
+				/* quirk: A click sent by script carries detail 0, where a person's first click carries 1 */
 				event.detail <= 1 && !view.panned && view.step(event)}
 		>
 			<img
@@ -94,8 +80,7 @@
 </Modal>
 
 <style>
-	/* WHY NOT SHARED: button: the corner control on a full-bleed picture is a bare glyph on the picture
-	itself, where a ground and padding would be chrome. */
+	/* WHY NOT SHARED: button: the corner control on a full-bleed picture is a bare glyph on the picture itself, where a ground and padding would be chrome. */
 
 	.field {
 		inline-size: 100%;
@@ -105,9 +90,6 @@
 		overflow: hidden;
 		touch-action: none;
 	}
-
-	/* Fitted, never cropped or enlarged. No transform transition here, or the wheel lags; a stepped
-	zoom asks for one (`Zoomable.transition`). */
 
 	.picture {
 		max-inline-size: 100%;
@@ -138,7 +120,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* A finger's size on a phone, clear of the notch. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.leave {
 			inset-block-start: calc(var(--space-4) + var(--safe-top));

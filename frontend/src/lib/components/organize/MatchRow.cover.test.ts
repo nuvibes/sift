@@ -1,4 +1,3 @@
-/* A match already answered, a value that is a record of its own, and the file opened in place. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

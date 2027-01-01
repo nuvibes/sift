@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which pictures a folder import left out: kept by file as it reads, answered by reason."""
 
 from __future__ import annotations
 
@@ -29,8 +28,6 @@ class _Job(Context):
 
 
 def _reports(root: Path) -> dict[str, PersonReport]:
-    """Two people's folders: every reason once or more, a near copy among them, one kept, and two
-    files that are no photo."""
 
     def person(name: str, *pictures: tuple[str, tuple[Finding, ...]]) -> PersonReport:
         report = PersonReport(name=name, added=1, findings=[Finding.BELOW_MINIMUM])
@@ -104,7 +101,6 @@ async def test_each_fold_lists_as_many_files_as_the_report_counts(
     assert headings[0] == "3 photos with no face"
     assert "1 photo that can't be read" in headings
     for heading in headings:
-        # The report has said that these are photos; a heading over their files stands alone.
         assert heading.replace(" photos", "").replace(" photo", "") in said.replace(
             " photos", ""
         ).replace(" photo", "")
@@ -148,7 +144,6 @@ async def test_a_library_before_40_gains_the_table_and_twice_is_once(temp_db: Da
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
         await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY)")
-        # The files' people, which the kept disagreements are worked out from.
         await connection.execute(
             "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
             " source TEXT, PRIMARY KEY (asset_id, person_id))"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables behind who may see which file, and the statements that fill, move and check them."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from sift.kernel.access.sites import FILES_SITES_REACH
 
 
 def _filled(template: str, **names: str) -> str:
-    """One statement from a template and the module constants it names as `<<NAME>>`."""
     text = template
     for name, value in names.items():
         text = text.replace("<<" + name + ">>", value)
@@ -18,16 +16,11 @@ def _filled(template: str, **names: str) -> str:
 
 @dataclass(frozen=True)
 class Watched:
-    """A table a counted kind reads: the update that can move it, the table's keys, and which of
-    its rows say anything, a condition on `<<ROW>>` (every row, where empty)."""
-
     table: str
     update: str = "UPDATE"
     keys: tuple[tuple[str, ...], ...] = ()
     row: str = ""
 
-
-# --- the tables ----------------------------------------------------------------------------
 
 _CREATE_FOLDER_ANCESTRY = """
 CREATE TABLE IF NOT EXISTS folder_ancestry (
@@ -38,7 +31,6 @@ CREATE TABLE IF NOT EXISTS folder_ancestry (
 ) WITHOUT ROWID
 """
 
-# Every copy under a folder: seek by the ancestor, read the folder ids off the index.
 _CREATE_ANCESTRY_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_folder_ancestry_ancestor"
     " ON folder_ancestry(ancestor_id, folder_id)"
@@ -53,13 +45,11 @@ CREATE TABLE IF NOT EXISTS viewer_assets (
 ) WITHOUT ROWID
 """
 
-# Partial: the Hidden screen reads only the concealed rows.
 _CREATE_CONCEALED_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_viewer_assets_concealed"
     " ON viewer_assets(user_id, asset_id) WHERE concealed = 1"
 )
 
-# The sizes of the same two sets of files, so the vault holds back bytes by the same rule.
 _CREATE_VIEWER_STATS = """
 CREATE TABLE IF NOT EXISTS viewer_stats (
   user_id   TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -70,8 +60,6 @@ CREATE TABLE IF NOT EXISTS viewer_stats (
 )
 """
 
-# Scratch: the pairs a recompute works on, so a folder move reads its copies BEFORE the ancestry
-# changes.
 _CREATE_PENDING = """
 CREATE TABLE IF NOT EXISTS visibility_pending (
   user_id  TEXT NOT NULL,
@@ -80,7 +68,6 @@ CREATE TABLE IF NOT EXISTS visibility_pending (
 ) WITHOUT ROWID
 """
 
-# Scratch: what each place says for one user, worked out once per place and probed per copy.
 _CREATE_PLACES = """
 CREATE TABLE IF NOT EXISTS visibility_places (
   user_id    TEXT NOT NULL,
@@ -93,8 +80,6 @@ CREATE TABLE IF NOT EXISTS visibility_places (
 ) WITHOUT ROWID
 """
 
-# How many files of each thing a user may see and how many the vault holds back, moved only by the
-# fold in `visibility_settled`.
 _CREATE_ENTITY_COUNTS = """
 CREATE TABLE IF NOT EXISTS viewer_entity_counts (
   user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -113,8 +98,6 @@ CREATE TABLE IF NOT EXISTS viewer_entity_counts (
 ) WITHOUT ROWID
 """
 
-# How many files two things share, per user, so a card reads its cells as short ranges. A site is no
-# side of a pair: its reach moves without a file moving, so the pair is kept on the username.
 _CREATE_PAIR_COUNTS = """
 CREATE TABLE IF NOT EXISTS viewer_pair_counts (
   user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -128,20 +111,16 @@ CREATE TABLE IF NOT EXISTS viewer_pair_counts (
 ) WITHOUT ROWID
 """
 
-# The B side as a range, covering, so a card read from that side never probes the table.
 _CREATE_PAIR_COUNTS_B_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_viewer_pair_counts_b"
     " ON viewer_pair_counts(user_id, kind_b, id_b, kind_a, id_a, permitted, concealed)"
 )
 
-# Partial: the sweep reads only the rows a recompute has just emptied.
 _CREATE_PAIR_COUNTS_EMPTY_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_viewer_pair_counts_empty"
     " ON viewer_pair_counts(user_id) WHERE permitted <= 0"
 )
 
-# How many live partners of one kind a thing has, per user, kept only by the triggers on
-# `viewer_pair_counts`.
 _CREATE_PARTNER_COUNTS = """
 CREATE TABLE IF NOT EXISTS viewer_partner_counts (
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -166,14 +145,12 @@ TABLES = (
 )
 
 
-#: A kind's file and concealed counts over `v`, the two forms of `Counted.distinct`.
 _ROWS_COUNTED = ("COUNT(*)", "COALESCE(SUM(v.concealed), 0)")
 _FILES_COUNTED = (
     "COUNT(DISTINCT v.asset_id)",
     "COUNT(DISTINCT CASE WHEN v.concealed = 1 THEN v.asset_id END)",
 )
 
-#: The sizes beside those counts, over `v` and `a`.
 _BYTES_SUMMED = (
     "COALESCE(SUM(a.size_bytes), 0)",
     "COALESCE(SUM(CASE WHEN v.concealed = 1 THEN a.size_bytes END), 0)",
@@ -207,14 +184,11 @@ _DELETE_STAGED = _filled(
 
 _INSERT_ROWS = "INSERT INTO viewer_assets (user_id, asset_id, concealed)<<ROWS>>"
 
-# CROSS JOIN, so the walk starts from the staged pairs rather than every row the user has.
 _STAGED_ROWS = (
     "visibility_pending s CROSS JOIN viewer_assets v"
     " ON v.user_id = s.user_id AND v.asset_id = s.asset_id"
 )
 
-# The counts, moved as sets. `WHERE 1 = 1` lets the parser tell an upsert's ON CONFLICT from a
-# join's ON.
 _STAGED_ROWS_SIZED = _STAGED_ROWS + " JOIN assets a ON a.id = v.asset_id"
 
 _STATS_TAKEN = _filled(
@@ -243,7 +217,6 @@ _STATS_GIVEN = _filled(
     CONCEALED_BYTES=_BYTES_SUMMED[1],
 )
 
-# `<<MEMBERS>>` and `<<OBJECT>>` are filled per kind by `_each_kind`.
 _COUNTS_TAKEN_ONE = (
     "UPDATE viewer_entity_counts SET permitted = permitted - d.n, concealed = concealed - d.c,"
     " permitted_bytes = permitted_bytes - d.b, concealed_bytes = concealed_bytes - d.cb,"
@@ -277,7 +250,6 @@ _COUNTS_EMPTIED = (
     " AND user_id IN (SELECT DISTINCT user_id FROM visibility_pending)"
 )
 
-# Each membership is held once per file, so COUNT(*) over the join counts files.
 _PAIR_JOIN = (
     "<<STAGED_ROWS>> JOIN <<TABLE_A>> ma ON ma.asset_id = v.asset_id"
     " JOIN <<TABLE_B>> mb ON mb.asset_id = v.asset_id"
@@ -314,8 +286,7 @@ _PAIRS_EMPTIED = (
 )
 
 
-# The partner totals, moved by a pair row crossing nought. NOT EXISTS rather than OR IGNORE: a
-# conflict clause in a trigger is replaced by the firing statement's, an upsert.
+# quirk: SQLite overrides a conflict clause inside a trigger with that of the statement that fired it
 _PARTNER_ENSURED = (
     "INSERT INTO viewer_partner_counts (user_id, kind, object_id, partner_kind)"
     " SELECT <<ROW>>.user_id, <<ROW>>.kind_<<THIS>>, <<ROW>>.id_<<THIS>>, <<ROW>>.kind_<<THAT>>"
@@ -382,7 +353,6 @@ USER = "<<USER>>"
 
 _ONE_USER_EVERY_FILE = "SELECT <<USER>> AS user_id, a.id AS asset_id FROM assets a"
 
-# From the copies, so a copy whose root and folder disagree is decided on its own row.
 _EVERY_PLACE = "SELECT DISTINCT root_id, folder_id FROM asset_locations"
 
 _ONE_USER_EVERY_PLACE = _filled(
@@ -397,7 +367,6 @@ _DROP_USER_ROWS = "DELETE FROM viewer_assets WHERE user_id = <<USER>>"
 
 SCOPE = "<<SCOPE>>"
 
-# Every count from the rows; the scope marker narrows a user's rebuild.
 _ENTITY_COUNT_ROWS_ONE = (
     "SELECT v.user_id AS user_id, '<<KIND>>' AS kind, <<OBJECT>> AS object_id,"
     " <<FILES>> AS permitted, <<CONCEALED>> AS concealed,"
@@ -441,8 +410,6 @@ _USER_STATS = _filled(
 )
 
 
-# --- the pairs a change can reach ------------------------------------------------------------
-
 _EVERY_USER_ONE_FILE = "SELECT u.id AS user_id, {asset} AS asset_id FROM users u"
 
 _EVERY_USER_FILES_OF_USERNAME = (
@@ -457,8 +424,6 @@ _EVERY_USER_UNDER_FOLDER = (
     " WHERE an.ancestor_id = {folder}"
 )
 
-# Bounded to the subtree of the site whose parent changed. `noqa: S608`: module constants and `NEW`
-# only.
 _EVERY_USER_UNDER_SITE = (
     "SELECT DISTINCT u.id AS user_id, reached.asset_id"  # noqa: S608
     "  FROM users u, (" + FILES_SITES_REACH.format(ancestors="= {site}") + ") reached"
@@ -476,7 +441,6 @@ _ONE_USER_UNDER_FOLDER = (
     " WHERE an.ancestor_id = {folder}"
 )
 
-# A site reaches the files of every label under it, the same reach the search and the walls read.
 _MEMBERS_OF = {
     "tag": "SELECT DISTINCT {user} AS user_id, asset_id FROM asset_tags WHERE tag_id = {object}",
     "person": (
@@ -486,7 +450,6 @@ _MEMBERS_OF = {
         "SELECT DISTINCT {user} AS user_id, asset_id FROM collection_items"
         " WHERE collection_id = {object}"
     ),
-    # `noqa: S608`: module constants only, filled with a trigger's own row references.
     "site": (
         "SELECT DISTINCT {user} AS user_id, reached.asset_id"  # noqa: S608
         "  FROM (" + FILES_SITES_REACH.format(ancestors="= {object}") + ") reached"
@@ -507,15 +470,12 @@ _HIDING_TABLES = {
     "song": ("song_user_state", "song_id"),
 }
 
-#: The memberships the verdict reads only through a grant naming their thing or a User hiding it,
-#: by kind: a change of one whose thing is neither moves the counts over it and no answer.
 PLAIN_MEMBERSHIPS = {
     "asset_tags": "tag",
     "asset_people": "person",
     "collection_items": "collection",
 }
 
-# Whether the thing of membership row <<ROW>> is one no grant names and no User hides.
 _PLAIN = (
     "(NOT EXISTS (SELECT 1 FROM <<STATE>> WHERE <<COLUMN>> = <<ROW>>.<<COLUMN>> AND hidden = 1)"
     " AND NOT EXISTS (SELECT 1 FROM acl_grants WHERE object_type = '<<KIND>>'"
@@ -524,13 +484,11 @@ _PLAIN = (
 
 
 def plain(table: str, row: str) -> str:
-    """Whether membership row `row` (NEW or OLD) of `table` names a plain thing (`_PLAIN`)."""
     kind = PLAIN_MEMBERSHIPS[table]
     state, column = _HIDING_TABLES[kind]
     return _filled(_PLAIN, STATE=state, COLUMN=column, ROW=row, KIND=kind)
 
 
-#: The keys of the two tables whose own columns move a Site's reach, for their BEFORE guards.
 _USERNAME_KEYS: tuple[tuple[str, ...], ...] = (
     ("id",),
     ("site_id", "name"),
@@ -548,11 +506,8 @@ _MEMBERSHIP_TABLES = (
 )
 
 
-# --- the backfill --------------------------------------------------------------------------------
-
 _CLEAR_ANCESTRY = "DELETE FROM folder_ancestry"
 
-# Recursive here only: the triggers keep the table afterwards. UNION, so a loop ends the walk.
 _FILL_ANCESTRY = """
 WITH RECURSIVE reach(folder_id, root_id) AS (
   SELECT f.id, f.root_id FROM folders f WHERE f.parent_id IS NULL
@@ -623,8 +578,6 @@ SELECT 'extra' AS what, user_id, asset_id, concealed FROM (
 )
 """
 
-# The counts are worked out once for both sides.
-# Subqueries on both sides of each EXCEPT: compound operators bind left to right.
 _ENTITY_COUNT_DIFFERENCES = _filled(
     "WITH fresh AS MATERIALIZED (<<ROWS>>)"
     " SELECT 'count missing' AS what, user_id || '/' || kind || '/' || object_id,"

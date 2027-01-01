@@ -15,8 +15,6 @@ import {
 import { resolveAddress, SETTINGS_SECTIONS, type SettingsSection } from './sections';
 import type { Searchable } from './search';
 
-/* Finding a setting by typing what you call it. */
-
 const REGISTRY: SettingSection[] = [
 	{
 		name: 'Appearance',
@@ -38,15 +36,12 @@ const REGISTRY: SettingSection[] = [
 	},
 	{
 		name: 'Privacy',
-		// No label: the registry refuses one of these, so this is a guard rather than a case.
 		settings: [{ key: 'privacy.orphan', value: 1 }]
 	}
 ];
 
 describe('the registry half of the index', () => {
 	it("files a server section by the written-down join, not by the screen's label", () => {
-		/* Theater's settings are drawn on Playback and Identify's on Faces: neither server name
-		   is a label on the list, and a join by name would drop both out of the search. */
 		const found = fromRegistry([
 			{ name: 'Theater', settings: [{ key: 'theater.layout', value: 'x', label: 'Layout' }] },
 			{ name: 'Identify', settings: [{ key: 'faces.enabled', value: true, label: 'Faces' }] }
@@ -56,7 +51,6 @@ describe('the registry half of the index', () => {
 	});
 
 	it('turns a section NAME into the section id an address is built from', () => {
-		/* The reply names sections the way they are shown; a link needs the id. */
 		const [theme] = fromRegistry(REGISTRY);
 
 		expect(theme.section).toBe('appearance');
@@ -64,13 +58,10 @@ describe('the registry half of the index', () => {
 	});
 
 	it('leaves out a setting with no label rather than showing its key', () => {
-		/* `privacy.orphan` is a result nobody typed and nobody could read. */
 		expect(fromRegistry(REGISTRY).map((one) => one.key)).not.toContain('privacy.orphan');
 	});
 
 	it('carries the words on the CHOICES as things to search by', () => {
-		/* Somebody looking for "Ten" is looking for the setting that offers it, and no label
-		   says so. */
 		const scale = fromRegistry(REGISTRY).find((one) => one.name === 'Rating scale');
 
 		expect(scale?.keywords).toBe('Five Ten');
@@ -91,7 +82,6 @@ describe('what matches', () => {
 	});
 
 	it('puts a name match above a help match', () => {
-		/* "dark" is in Theme's HELP and in nothing else's name. */
 		const withBoth = indexOf(
 			[
 				...REGISTRY,
@@ -108,15 +98,12 @@ describe('what matches', () => {
 	});
 
 	it('reaches a hand-written control through the words its pane declared', () => {
-		/* The whole reason the second feeder exists. Nothing on the Users pane says "invite",
-		   and "invite" is what somebody types when they want to let another person in. */
 		const names = matching(index, 'invite').map((one) => one.name);
 
 		expect(names).toContain('Guests');
 	});
 
 	it('reaches a control through a word that appears nowhere on it', () => {
-		/* The control is called Tunnels and says "WireGuard". */
 		const names = matching(indexOf([], true), 'vpn').map((one) => one.name);
 
 		expect(names).toContain('Tunnels');
@@ -124,8 +111,6 @@ describe('what matches', () => {
 });
 
 describe('where a row was found, which is what the list shows to explain itself', () => {
-	/* The three tiers are the ORDER above and they are also the answer to "why is this row
-	 * here". */
 	const row = { name: 'Space for the log', section: 'privacy', help: 'How much Sift keeps.' };
 
 	it('says nothing was found when nothing was typed', () => {
@@ -147,18 +132,14 @@ describe('where a row was found, which is what the list shows to explain itself'
 	});
 
 	it('names the HELP for a row the sentence is the only reason for', () => {
-		/* The case that matters: "let" is inside "Sift" and inside nothing else here, so the row
-		   appears with not one letter marked on it. */
 		expect(matchedIn(row, 'much')).toBe('help');
 	});
 
 	it('needs EVERY word in one tier, so a word each side is a help match', () => {
-		/* "log" is in the name and "much" is only in the sentence. */
 		expect(matchedIn(row, 'log much')).toBe('help');
 	});
 
 	it('agrees with the order `matching` puts things in', () => {
-		/* The two must never part company. */
 		const index = indexOf(REGISTRY, true);
 		for (const found of matching(index, 'dark')) {
 			expect(matchedIn(found, 'dark')).not.toBeNull();
@@ -168,8 +149,6 @@ describe('where a row was found, which is what the list shows to explain itself'
 
 describe('the declared half', () => {
 	it('names only addresses that land on a section that exists', () => {
-		/* A result opening `/settings/typo` is a dead end that looks like a working search, and
-		   nothing else would ever catch it: the entry compiles, matches, and goes nowhere. */
 		const ids = new Set(everySection().map((one) => one.id));
 
 		for (const entry of DECLARED) {
@@ -236,8 +215,6 @@ describe('who an entry is offered to', () => {
 });
 
 describe('gathered under the section each thing is on', () => {
-	/* Three sections, so "only what this caller draws" and "the order groups come out in" are
-	   both askable. */
 	const SECTIONS: SettingsSection[] = [
 		{ id: 'appearance', label: 'Appearance', icon: 'palette' },
 		{ id: 'sites', label: 'Sites', icon: 'public' },
@@ -265,8 +242,6 @@ describe('gathered under the section each thing is on', () => {
 	});
 
 	it('leads with a section whose own NAME matches, with nothing under it', () => {
-		/* A section is something Settings can be searched for, not only the settings ON it:
-		   otherwise typing its name finds whatever happens to mention it in a sentence. */
 		const found = grouped(INDEX, SECTIONS, 'sites');
 
 		expect(found.map((one) => one.section.id)).toEqual(['sites']);
@@ -274,17 +249,12 @@ describe('gathered under the section each thing is on', () => {
 	});
 
 	it('keeps the order `matching` decided, so nothing is ranked twice', () => {
-		/* "vpn" is a keyword on two entries. Which group leads is decided by where its best
-		   match came in the flat list, and nothing here re-scores anything. */
 		const found = grouped(INDEX, SECTIONS, 'vpn');
 
 		expect(found.map((one) => one.section.id)).toEqual(['sites', 'secret']);
 	});
 
 	it('draws nothing for a section this caller did not offer', () => {
-		/* How a guest is kept from being shown a door that will not open: the shell passes the
-		   sections it is willing to draw, and this drops the rest rather than the caller
-		   filtering afterwards and having to remember to. */
 		const forAGuest = SECTIONS.filter((one) => one.id !== 'secret');
 		const found = grouped(INDEX, forAGuest, 'vpn');
 
@@ -292,16 +262,12 @@ describe('gathered under the section each thing is on', () => {
 	});
 
 	it('drops a result whose section answers to nothing at all', () => {
-		/* It can only happen if the server renames a section out from under the label-to-id join
-		   in `fromRegistry`. */
 		const found = grouped(INDEX, SECTIONS, 'vpn').flatMap((one) => one.entries);
 
 		expect(found.map((one) => one.name)).not.toContain('Orphaned');
 	});
 
 	it('files an entry naming a retired section under the pane that inherited it', () => {
-		/* History is a tab of Activity. A declaration still naming `ledger` is drawn under
-		   Activity, and keeps its own section, which is what opens it on the right TAB. */
 		const withActivity: SettingsSection[] = [
 			...SECTIONS,
 			{ id: 'tasks', label: 'Tasks and Activity', icon: 'calendar_clock' }
@@ -342,13 +308,10 @@ describe('gathered under the section each thing is on', () => {
 	});
 
 	it('says nothing rather than a section when nothing matched', () => {
-		/* Null, so the pane keeps what it was showing. Emptying it because somebody mistyped a
-		   letter on the way to a word that matches is a screen that flickers while you type. */
 		expect(firstMatch(grouped(INDEX, SECTIONS, 'zzzz'))).toBeNull();
 	});
 });
 
-/* The sections that moved keep being found by the words a person already uses for them. */
 describe('the sections that moved', () => {
 	const REAL_REGISTRY: SettingSection[] = [
 		{
@@ -374,7 +337,6 @@ describe('the sections that moved', () => {
 		expect(lands('share this library on your network')[0]).toBe('privacy');
 		expect(lands('ask before deleting from disk')).not.toContain('editing');
 		expect(lands('share this library on your network')).not.toContain('general');
-		// The firewall is drawn with who can reach Sift.
 		expect(lands('firewall')).toContain('privacy');
 		expect(lands('firewall')).not.toContain('general');
 	});
@@ -382,8 +344,6 @@ describe('the sections that moved', () => {
 
 describe('one place, one result', () => {
 	it("shows the default tunnel for a swap once, on the row Swaps' Tunnels group draws", () => {
-		/* The registry files it under one section and Swaps draws it under its own key: both halves
-		   answer, and the list must say it once. */
 		const registry: SettingSection[] = [
 			{
 				name: 'Privacy',
@@ -398,7 +358,6 @@ describe('one place, one result', () => {
 			}
 		];
 		const found = grouped(indexOf(registry, true), everySection(), 'default tunnel');
-		/* Other rows answer to the same words (the group, and its help); the setting is there once. */
 		const rows = found.flatMap((one) => one.entries).filter((one) => one.name === 'Default tunnel');
 		expect(rows).toHaveLength(1);
 		const only = rows[0];
@@ -420,8 +379,6 @@ describe('a name that begins with what was typed', () => {
 	});
 
 	it('lands a search for "version" on Updates, over a setting that says it further in', () => {
-		/* The registry half comes first in the index, so without the lead a setting naming a
-		   version halfway through would be the first result and Enter would open its pane. */
 		const registry: SettingSection[] = [
 			{
 				name: 'Identify',

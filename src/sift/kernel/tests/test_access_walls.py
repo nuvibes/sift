@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The walls of things filtered on their own rows, the O tally, the reads the shoots and
-suggestions passes are built on, and the by-id reads.
-"""
 
 from __future__ import annotations
 
@@ -10,8 +7,6 @@ from typing import Any
 
 import pytest
 
-# Imported for their tables: the unnamed-face condition, `same_music`, the `enriched:` predicates
-# and the ledger every concealment writes all read one, and the application always has them.
 import sift.slices.faces.schema
 import sift.slices.music.schema
 import sift.slices.stash_boxes.schema
@@ -50,18 +45,14 @@ from sift.kernel.tests.access_helpers import _EPOCH, _a_file_called, _migrated
 from sift.kernel.vocabulary import VIA_DOWNLOAD, VIA_FILENAME, VIA_FOLDER, VIA_WATERMARK
 from sift.testing.fixtures import Actors, World, hide
 
-# --- the walls of THINGS, filtered on their own rows, and counted along one dimension
-
 
 async def _person_row(database: Database, name: str, **columns: object) -> str:
-    """Somebody with a record, with the columns a stash-box fills in."""
     person_id = new_id()
     await database.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
         (person_id, name, sort_key(name), 1_700_000_000),
     )
     for column, value in columns.items():
-        # One statement per column: no SQL is built from a name, here as in the source.
         statements = {
             "hair_color": "UPDATE people SET hair_color = ? WHERE id = ?",
             "country": "UPDATE people SET country = ? WHERE id = ?",
@@ -75,8 +66,6 @@ async def _person_row(database: Database, name: str, **columns: object) -> str:
 async def test_entity_facets_count_the_noun_and_not_its_files(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """A facet on a wall of people counts PEOPLE: two blonde people on three files reads 2. The
-    stash-box's upper case and a typed lower case are one value."""
     first = await _person_row(temp_db, "Neve Arbor", hair_color="BLONDE")
     second = await _person_row(temp_db, "Wren Halloway", hair_color="blonde")
     third = await _person_row(temp_db, "Cass Ivory", hair_color="RED")
@@ -91,15 +80,12 @@ async def test_entity_facets_count_the_noun_and_not_its_files(
     counted = await access.people_facets(actors.admin, "hair_color")
 
     assert [(one.value, one.count) for one in counted] == [("BLONDE", 2), ("RED", 1)]
-    # A word is readable, so no label is sent.
     assert all(one.label is None for one in counted)
 
 
 async def test_an_entity_facet_is_counted_over_only_the_files_a_filter_reaches(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """The panel describes the wall as looked at: a file filter is spliced in at the listing's seam,
-    and with none the statement is used whole."""
     on_the_tagged_file = await _person_row(temp_db, "Neve Arbor", hair_color="BLONDE")
     elsewhere = await _person_row(temp_db, "Wren Halloway", hair_color="RED")
     await temp_db.execute(
@@ -113,7 +99,6 @@ async def test_an_entity_facet_is_counted_over_only_the_files_a_filter_reaches(
     whole = await access.people_facets(actors.admin, "hair_color")
     assert sorted((one.value, one.count) for one in whole) == [("BLONDE", 1), ("RED", 1)]
 
-    # Only `world.solo` carries the tag, so the person on `world.twin` is not counted.
     narrowed = await access.people_facets(
         actors.admin, "hair_color", asset_filter=AssetFilter(where=Where("tags", (world.tag,)))
     )
@@ -123,8 +108,6 @@ async def test_an_entity_facet_is_counted_over_only_the_files_a_filter_reaches(
 async def test_entity_facets_leave_out_a_person_the_vault_is_holding(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """A concealed person is not counted: the count comes from the statement that decides the
-    wall."""
     await _person_row(temp_db, "Neve Arbor", hair_color="RED")
     hidden = await _person_row(temp_db, "Wren Halloway", hair_color="RED")
     await hide(temp_db, "person", hidden, actors.admin.id)
@@ -137,7 +120,6 @@ async def test_entity_facets_leave_out_a_person_the_vault_is_holding(
 async def test_entity_narrowing_ands_two_keys_and_ors_a_repeated_one(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """A repeated key is OR within a facet; two keys are AND across them."""
     both = await _person_row(temp_db, "Neve Arbor", hair_color="BLONDE", country="US")
     other_hair = await _person_row(temp_db, "Wren Halloway", hair_color="RED", country="US")
     other_country = await _person_row(temp_db, "Cass Ivory", hair_color="BLONDE", country="DE")
@@ -152,7 +134,6 @@ async def test_entity_narrowing_ands_two_keys_and_ors_a_repeated_one(
     assert other_country not in {one.id for one in page.items}
     assert page.total == 2
 
-    # The facet counts are of the same filtered set.
     counted = await access.people_facets(actors.admin, "country", narrowing=narrowing)
     assert [(one.value, one.count) for one in counted] == [("US", 2)]
 
@@ -160,8 +141,6 @@ async def test_entity_narrowing_ands_two_keys_and_ors_a_repeated_one(
 async def test_the_one_facet_whose_values_are_handed_in_narrows_and_counts_the_same_set(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """Stash-box disagreements, bound in from outside the statement, behave like any column: the
-    row counting N selects those N."""
     disagreeing = await _person_row(temp_db, "Neve Arbor", hair_color="RED")
     await _person_row(temp_db, "Wren Halloway", hair_color="RED")
     await _person_row(temp_db, "Cass Ivory", hair_color="BLONDE")
@@ -177,7 +156,6 @@ async def test_the_one_facet_whose_values_are_handed_in_narrows_and_counts_the_s
         "disagrees",
         narrowing=EntityNarrowing.of("person", {}, is_admin=True, disagreeing=[disagreeing]),
     )
-    # "no" is everybody else this viewer may see, read off the wall.
     everyone = await access.suggest_people(
         actors.admin,
         narrowing=EntityNarrowing.of("person", {}, is_admin=True, disagreeing=[disagreeing]),
@@ -191,7 +169,6 @@ async def test_the_one_facet_whose_values_are_handed_in_narrows_and_counts_the_s
 async def test_a_wall_with_nothing_disagreeing_counts_everybody_under_the_other_row(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """An EMPTY list of disagreeing ids is a real answer: the second row holds the whole wall."""
     await _person_row(temp_db, "Neve Arbor")
     await _person_row(temp_db, "Wren Halloway")
 
@@ -203,19 +180,15 @@ async def test_a_wall_with_nothing_disagreeing_counts_everybody_under_the_other_
 
 
 def test_the_ids_are_resolved_for_a_pick_or_for_a_count_and_for_nothing_else() -> None:
-    """The disagreeing ids are resolved only for a pick or a count of that column: every other
-    page of every wall must not pay for one enrichment plan per link."""
     assert asks_disagreements({"disagrees": ["yes"]}) is True
     assert asks_disagreements({}, "disagrees") is True
 
     assert asks_disagreements({}) is False
     assert asks_disagreements({"linked": ["yes"]}, "linked") is False
-    # A key sent with nothing in it filters nothing.
     assert asks_disagreements({"disagrees": []}) is False
 
 
 def test_a_disagreement_pick_without_the_ids_is_refused_rather_than_answered() -> None:
-    """A disagreement pick without the ids is refused: bound empty it would blank the wall."""
     with pytest.raises(ConstraintError):
         EntityNarrowing.of("person", {"disagrees": ["yes"]}, is_admin=True)
 
@@ -224,7 +197,6 @@ def test_a_disagreement_pick_without_the_ids_is_refused_rather_than_answered() -
 
 
 def test_the_disagreeing_ids_are_bound_even_where_nothing_is_picked() -> None:
-    """The disagreeing ids are bound even unpicked: the facet count reuses the wall's statement."""
     where, bound = EntityNarrowing.of("person", {}, is_admin=True, disagreeing=["p1"]).predicate()
 
     assert where == "1"
@@ -234,8 +206,6 @@ def test_the_disagreeing_ids_are_bound_even_where_nothing_is_picked() -> None:
 async def test_entity_ages_sit_where_their_birthdays_say(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """Somebody born twenty-five years ago today is 25 and a day later 24; the boundary dates come
-    from SQLite, so the clock cannot drift the assertion."""
     row = await temp_db.fetch_one(
         "SELECT date('now', '-25 years') AS exact,"
         " date('now', '-25 years', '+1 day') AS younger,"
@@ -246,7 +216,6 @@ async def test_entity_ages_sit_where_their_birthdays_say(
     await _person_row(temp_db, "Neve Arbor", birth_date=str(row["exact"]))
     await _person_row(temp_db, "Wren Halloway", birth_date=str(row["younger"]))
     await _person_row(temp_db, "Cass Ivory", birth_date=str(row["oldest"]))
-    # Too young for an adult library, and not a date: both absent.
     await _person_row(temp_db, "Juno Marsh", birth_date=str(row["child"]))
     await _person_row(temp_db, "Ash Ellery", birth_date="1990-00-00")
 
@@ -262,13 +231,11 @@ async def test_entity_ages_sit_where_their_birthdays_say(
 async def test_entity_height_bands_sit_where_their_edges_say(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """The two open ends are named and the ten-centimetre bands are closed at both edges."""
     await _person_row(temp_db, "Neve Arbor", height_cm=149)
     await _person_row(temp_db, "Wren Halloway", height_cm=150)
     await _person_row(temp_db, "Cass Ivory", height_cm=159)
     await _person_row(temp_db, "Juno Marsh", height_cm=199)
     await _person_row(temp_db, "Ash Ellery", height_cm=200)
-    # Nobody's height.
     await _person_row(temp_db, "Robin Vale", height_cm=0)
 
     counted = await access.people_facets(actors.admin, "height_cm")
@@ -280,7 +247,6 @@ async def test_entity_height_bands_sit_where_their_edges_say(
         ("<150", 1),
     ]
 
-    # Picking the band returns exactly what it counted.
     narrowed = EntityNarrowing.of("person", {"height_cm": ["150-159"]}, is_admin=True)
     page = await access.suggest_people(actors.admin, narrowing=narrowed)
     assert page.total == 2
@@ -289,7 +255,6 @@ async def test_entity_height_bands_sit_where_their_edges_say(
 async def test_entity_facets_answer_for_every_wall_that_has_them(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """One dimension of each of the other four walls PARSES and counts its own noun."""
     await temp_db.execute("UPDATE tags SET category = 'PLACE' WHERE id = ?", (world.tag,))
     await temp_db.execute(
         "UPDATE collections SET owner_id = ? WHERE id = ?", (actors.admin.id, world.collection)
@@ -304,15 +269,12 @@ async def test_entity_facets_answer_for_every_wall_that_has_them(
     collections = await access.collection_facets(actors.admin, "mine")
     assert [(one.value, one.count) for one in collections] == [("yes", 1)]
 
-    # Nothing shared: the sharing column is empty, never hidden.
     assert await access.photo_set_facets(actors.admin, "sharing") == []
 
 
 async def test_every_wall_counts_every_facet_it_declares(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """Every column a wall of things declares parses and counts its own noun; `disagrees` is bound
-    by the route."""
     readers: dict[str, Callable[..., Awaitable[list[Any]]]] = {
         "person": access.people_facets,
         "site": access.site_facets,
@@ -345,8 +307,6 @@ async def test_every_wall_counts_every_facet_it_declares(
 async def test_an_age_span_kept_in_an_address_still_narrows_the_people_wall(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """Ages are listed a year at a time; an address kept under older spans (`25-29`, `50+`) still
-    narrows to those people."""
     row = await temp_db.fetch_one("SELECT date('now', '-25 years') AS exact")
     assert row is not None
     await _person_row(temp_db, "Neve Arbor", birth_date=str(row["exact"]))
@@ -368,7 +328,6 @@ async def test_an_age_span_kept_in_an_address_still_narrows_the_people_wall(
 async def test_entity_facets_label_a_value_that_is_an_id(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """A tag on a person is counted by ID and labelled by NAME: two tags can share a spelling."""
     person = await _person_row(temp_db, "Neve Arbor")
     await temp_db.execute(
         "INSERT INTO person_tags (person_id, tag_id) VALUES (?, ?)", (person, world.tag)
@@ -383,8 +342,6 @@ async def test_entity_facets_label_a_value_that_is_an_id(
 async def test_the_created_by_facet_counts_the_box_that_made_a_row_and_narrows_to_it(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
-    """WHO MADE a row, counted under the box's own WORD, so the filter means the same on every
-    install. A box with no word, or a row made before makers were recorded, is no value."""
     made = await _person_row(temp_db, "Neve Arbor")
     by_hand = await _person_row(temp_db, "Wren Halloway")
     from_nowhere = await _person_row(temp_db, "Marlow Quill")
@@ -419,9 +376,6 @@ async def test_created_by_counts_sift_and_the_asking_user_beside_the_boxes(
     access: Repository,
     actors: Actors,
 ) -> None:
-    """A Sift pass and a person typing are makers of their own; "Me" is the row made by the user
-    ASKING, worked out per user, and another user's rows are no value (that would publish who made
-    what)."""
     by_sift = await _person_row(temp_db, "Pell Quorley")
     by_me = await _person_row(temp_db, "Sibyl Marrow")
     by_someone_else = await _person_row(temp_db, "Thessaly Rook")
@@ -450,9 +404,6 @@ async def test_every_creating_write_records_the_pass_that_made_the_row(
     temp_db: Database,
     access: Repository,
 ) -> None:
-    """A site, a person and a filing each say WHICH pass invented them, and the upsert's first
-    answer
-    stands: `DO NOTHING` keeps a site a person added theirs."""
     made = await ensure_site(temp_db, "Larkspur", made=by_sift(VIA_DOWNLOAD))
     row = await temp_db.fetch_one(
         "SELECT created_by_kind, created_by_via FROM sites WHERE id = ?", (made,)
@@ -460,7 +411,6 @@ async def test_every_creating_write_records_the_pass_that_made_the_row(
     assert row is not None
     assert (row["created_by_kind"], row["created_by_via"]) == ("sift", "download")
 
-    # The same name from a person: the row keeps its answer.
     again = await ensure_site(temp_db, "larkspur", made=MADE_BY_A_PERSON)
     assert again == made
     row = await temp_db.fetch_one(
@@ -469,7 +419,6 @@ async def test_every_creating_write_records_the_pass_that_made_the_row(
     assert row is not None
     assert (row["created_by_kind"], row["created_by_via"]) == ("sift", "download")
 
-    # A typed site says 'user'.
     typed = await ensure_site(temp_db, "Quillon", made=by_user("admin-1"))
     row = await temp_db.fetch_one(
         "SELECT created_by_kind, created_by_via, created_by_user_id FROM sites WHERE id = ?",
@@ -479,7 +428,6 @@ async def test_every_creating_write_records_the_pass_that_made_the_row(
     assert (row["created_by_kind"], row["created_by_via"]) == ("user", None)
     assert row["created_by_user_id"] == "admin-1"
 
-    # The username upsert hands the same maker to the site.
     site, _username = await seed_site_username(
         temp_db, site="Verrow", name="nerith", made=by_sift(VIA_FILENAME)
     )
@@ -487,7 +435,6 @@ async def test_every_creating_write_records_the_pass_that_made_the_row(
     assert row is not None
     assert row["created_by_via"] == "filename"
 
-    # The filing that invents a site asks for the maker separately (`file_assets_under_site_on`).
     async with temp_db.write() as connection:
         filed = await file_assets_under_site_on(
             connection,
@@ -507,7 +454,6 @@ async def test_a_person_invented_from_a_username_or_a_folder_says_which(
     temp_db: Database,
     access: Repository,
 ) -> None:
-    """A person invented by a download and one from a folder name each say which road made them."""
     async with temp_db.write() as connection:
         from_a_folder = await create_person_on(
             connection, "Nuvella Brink", made=by_sift(VIA_FOLDER)
@@ -543,7 +489,6 @@ async def test_a_person_invented_from_a_username_or_a_folder_says_which(
 
 
 async def test_entity_narrowing_refuses_what_no_wall_declares() -> None:
-    """A key no wall declares is refused: the route and the registry have come apart."""
     with pytest.raises(ConstraintError):
         EntityNarrowing.of("person", {"favourite_colour": ["blue"]})
     with pytest.raises(ConstraintError):
@@ -551,31 +496,23 @@ async def test_entity_narrowing_refuses_what_no_wall_declares() -> None:
 
 
 def _without_ids(predicate: tuple[str, dict[str, object]]) -> tuple[str, dict[str, object]]:
-    """A predicate minus the disagreeing ids every wall statement binds."""
     statement, bound = predicate
     return statement, {key: value for key, value in bound.items() if key != DISAGREEING}
 
 
 async def test_entity_narrowing_gives_an_admin_only_facet_to_nobody_else() -> None:
-    """`sharing` asked by a non-admin matches NOTHING, never the whole wall."""
     refused = EntityNarrowing.of("collection", {"sharing": ["shared"]}, is_admin=False)
     assert _without_ids(refused.predicate()) == ("0", {})
 
     allowed = EntityNarrowing.of("collection", {"sharing": ["shared"]}, is_admin=True)
     statement, bound = allowed.predicate()
     assert "acl_grants" in statement
-    # The disagreeing ids are always bound, so the picked value is the only OTHER binding.
     assert [value for key, value in bound.items() if key != DISAGREEING] == ['["shared"]']
 
-    # Nothing at all is the whole wall.
     assert _without_ids(EntityNarrowing.of("collection", {}).predicate()) == ("1", {})
 
 
-# --- the O tally, summed over one subject's files, for each of the subjects
-
-
 async def _press(temp_db: Database, viewer: Viewer, asset_id: str, times: int) -> None:
-    """Somebody's own counter on one file."""
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, o_count, updated_at)"
         " VALUES (?, ?, ?, ?)"
@@ -587,7 +524,6 @@ async def _press(temp_db: Database, viewer: Viewer, asset_id: str, times: int) -
 async def test_every_entity_sums_this_users_o_tally_over_its_own_files(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Each subject answers what THIS user counted, a real sum: `twin` is in every one."""
     await temp_db.execute(
         "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (world.twin, world.tag)
     )
@@ -621,7 +557,6 @@ async def test_every_entity_sums_this_users_o_tally_over_its_own_files(
 
 
 async def _a_song_carried_by(temp_db: Database, world: World) -> None:
-    """The world's song, heard in `solo` and `twin`."""
     await temp_db.execute(
         "INSERT INTO songs (id, name, name_sort, created_at) VALUES (?, 'tune', 'tune', 0)",
         (world.song,),
@@ -635,11 +570,9 @@ async def _a_song_carried_by(temp_db: Database, world: World) -> None:
 async def test_an_o_tally_is_this_users_own_and_reaches_no_file_it_may_not_see(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The ROWS summed are this viewer's and the FILES counted are those they may see."""
     await _press(temp_db, actors.admin, world.solo, 5)
 
     assert await access.o_count_of_tag(actors.admin, world.tag) == 5
-    # A guest was shown nothing, so nought.
     assert await access.o_count_of_person(actors.guest, world.person) == 0
     assert await access.o_count_of_site(actors.guest, world.site) == 0
     assert await access.o_count_of_tag(actors.guest, world.tag) == 0
@@ -650,7 +583,6 @@ async def test_an_o_tally_is_this_users_own_and_reaches_no_file_it_may_not_see(
 async def test_an_o_tally_asked_about_something_that_is_not_an_id_asks_the_database_nothing(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A non-id is refused, or NULL would sum the whole library."""
     assert await access.o_count_of_site(actors.admin, "../../etc") == 0
     assert await access.o_count_of_tag(actors.admin, "not-an-id") == 0
     assert await access.o_count_of_collection(actors.admin, "") == 0
@@ -660,7 +592,6 @@ async def test_an_o_tally_asked_about_something_that_is_not_an_id_asks_the_datab
 async def test_a_network_sums_the_tally_of_every_label_under_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A network's tally rolls up its labels' files, which are never filed under it."""
     network = new_id()
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
@@ -676,8 +607,6 @@ async def test_a_network_sums_the_tally_of_every_label_under_it(
 async def test_the_username_number_read_matches_any_separator_after_the_name(
     temp_db: Database,
 ) -> None:
-    """The username-number read is a PRE-FILTER, never narrower than the parser behind it: a dash
-    is a separator as much as an underscore."""
     await _migrated(temp_db)
     root_id = new_id()
     await temp_db.execute(
@@ -708,8 +637,6 @@ async def test_the_username_number_read_matches_any_separator_after_the_name(
 
 
 async def test_the_folded_filename_index_is_put_back_on_every_boot(temp_db: Database) -> None:
-    """The folded-filename index is a schema INVARIANT, put back on every boot: it sits on another
-    component's table, whose rebuild drops it while the catalog's version stands."""
     await _migrated(temp_db)
     await temp_db.execute("DROP INDEX ix_loc_filename_folded")
     assert await _the_folded_index(temp_db) is None
@@ -720,9 +647,6 @@ async def test_the_folded_filename_index_is_put_back_on_every_boot(temp_db: Data
 
 
 async def test_the_username_number_read_is_shaped_for_that_index(temp_db: Database) -> None:
-    """The username-number read spells the indexed EXPRESSION and carries no `LIKE` (a pattern built
-    from a joined column defeats an index). The plan is not asserted: on six rows a planner rightly
-    scans."""
     await _migrated(temp_db)
     index = await _the_folded_index(temp_db)
     assert index is not None
@@ -733,7 +657,6 @@ async def test_the_username_number_read_is_shaped_for_that_index(temp_db: Databa
 
 
 async def _the_folded_index(temp_db: Database) -> str | None:
-    """How the folded-filename index is written down, or nothing."""
     row = await temp_db.fetch_one(
         "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
         ("ix_loc_filename_folded",),
@@ -741,13 +664,9 @@ async def _the_folded_index(temp_db: Database) -> str | None:
     return None if row is None else str(row["sql"])
 
 
-# --- the by-id reads a page of names is resolved through
-
-
 async def test_a_page_of_sites_by_id_is_the_wall_row_for_row_network_included(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """`visible_sites` filtered to one network still counts its labels' files."""
     network = new_id()
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
@@ -770,7 +689,6 @@ async def test_a_page_of_sites_by_id_is_the_wall_row_for_row_network_included(
 async def test_a_page_of_tags_by_id_is_the_wall_row_for_row(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """`visible_tags` gives the wall's answer."""
     for viewer in (actors.admin, actors.guest):
         wall = {one.id: one for one in (await access.list_tags(viewer, limit=100)).items}
         assert viewer is actors.guest or world.tag in wall
@@ -782,8 +700,6 @@ async def test_a_page_of_tags_by_id_is_the_wall_row_for_row(
 async def test_names_on_disk_is_the_present_copys_name_for_a_whole_list(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """What each file is called NOW, scoped: the imported name goes stale after a rename. `twin`'s
-    name is its copy that would open."""
     await temp_db.execute(
         "UPDATE asset_locations SET rel_path = ?, filename = ? WHERE asset_id = ?",
         ("top/mid/leaf/Renamed.mp4", "Renamed.mp4", world.solo),
@@ -798,7 +714,6 @@ async def test_names_on_disk_is_the_present_copys_name_for_a_whole_list(
     path = await access.locate(actors.admin, world.twin)
     assert path is not None and names[world.twin] == path.name
     assert "not-an-id" not in names
-    # A file with no present copy is absent, like one the viewer may not have.
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (world.solo,)
     )
@@ -806,12 +721,7 @@ async def test_names_on_disk_is_the_present_copys_name_for_a_whole_list(
     assert await access.names_on_disk(actors.guest, [world.twin]) == {}
 
 
-# --- the walls ordered by the bytes under each row
-
-
 async def _a_second_of_each(temp_db: Database, world: World) -> dict[str, tuple[str, str]]:
-    """Beside each of the world's things, holding `solo`, a second holding `twin` and `loose`: more
-    files and fewer bytes. Answers each wall's (the world's, the second) pair."""
     for asset_id, size in ((world.solo, 9_000), (world.twin, 10), (world.loose, 10)):
         await temp_db.execute("UPDATE assets SET size_bytes = ? WHERE id = ?", (size, asset_id))
     second = {kind: new_id() for kind in ("tag", "person", "collection", "photo_set", "song")}
@@ -876,7 +786,6 @@ async def _a_second_of_each(temp_db: Database, world: World) -> dict[str, tuple[
 async def _wall_of(
     access: Repository, viewer: Viewer, kind: str, sort: str, *, narrowed: bool = False
 ) -> list[str]:
-    """The ids on one wall, in the order asked for; `narrowed` counts live through a filter."""
     more: dict[str, Any] = {}
     if narrowed:
         more = {"asset_filter": AssetFilter(where=Not(Where("favorite"))), "count_narrowed": True}
@@ -899,7 +808,6 @@ async def _wall_of(
 async def test_every_wall_orders_by_the_bytes_under_a_row_apart_from_its_count(
     access: Repository, actors: Actors, world: World, temp_db: Database, kind: str
 ) -> None:
-    """The second row holds more files and fewer bytes, so the two size pairs disagree."""
     world_row, second_row = (await _a_second_of_each(temp_db, world))[kind]
 
     def pair(ids: list[str]) -> list[str]:
@@ -927,8 +835,6 @@ _NARROWED_KINDS = ["person", "site", "tag", "photo_set", "song"]
 async def test_every_wall_orders_by_the_running_time_under_a_row_and_puts_none_last(
     access: Repository, actors: Actors, world: World, temp_db: Database, kind: str, narrowed: bool
 ) -> None:
-    """The world's row holds one long file and the second two short ones; once the long one's
-    time is gone, the world's row has none and is last under both orders."""
     world_row, second_row = (await _a_second_of_each(temp_db, world))[kind]
 
     async def pair(sort: str) -> list[str]:
@@ -945,7 +851,6 @@ async def test_every_wall_orders_by_the_running_time_under_a_row_and_puts_none_l
 
 
 def test_a_quoted_pick_is_a_name_and_only_a_bare_minus_refuses() -> None:
-    """A name beginning with a minus is picked in quotes; a minus outside them refuses."""
     narrowing = EntityNarrowing.of(
         "person", {"country": ['"-raw"', '-"-cut"', "-de", "-"]}, is_admin=True
     )

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The retired scan history: a new library never gains its table, and the component stays.
-
-The history it kept is the work ledger's now, which is what the Performance screen reads. The
-component is still registered, at the version a library records, so a library that has been through
-it reads as one this build knows rather than as one from a newer Sift.
-"""
 
 from __future__ import annotations
 
@@ -39,8 +33,6 @@ async def test_the_step_creates_nothing_at_any_version(temp_db: Database) -> Non
 
 
 def test_the_component_is_registered_where_a_library_records_it() -> None:
-    """A name missing from the registry reads as a component this build has never heard of, which
-    is the newer-library refusal; the baseline is the version itself, since no step remains."""
     component = registered_components()[benchmarks.COMPONENT]
 
     assert (component.version, component.baseline) == (benchmarks.VERSION, benchmarks.VERSION)

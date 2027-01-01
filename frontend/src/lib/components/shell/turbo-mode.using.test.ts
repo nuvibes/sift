@@ -1,5 +1,3 @@
-/* Somebody using Sift on any device: its own cause, said in one wording wherever eco mode is. */
-
 import { describe, expect, it } from 'vitest';
 import { imports } from '$lib/library/imports.svelte';
 import { ecoWhy, leafDimmed, turboModeSays, usingShare } from './turbo-mode';

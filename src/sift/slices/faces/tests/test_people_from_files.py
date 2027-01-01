@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Facial fingerprints come in as fingerprints, and place themselves by face.
-
-An import holds every person a facial fingerprints file or a folder of people names, and never
-gives anybody anything by name (`test_packs.py`). The pass after it places each held entry by the
-faces in the library that match it: given to the person whose own pictures already match those
-faces, made into a new person by Sift where the faces are nobody's, asked about on the group while
-making people is off, and left held where nothing matches. Each person made or given an entry is
-one History line, and its Undo takes back what it added and keeps the next pass off the entry.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.config import Settings
 from sift.kernel.content import Ingested
@@ -68,7 +59,6 @@ RECOGNIZER = "test-recognizer"
 
 
 async def _faces(store: Store, asset_id: str, vectors: list[Vector]) -> list[str]:
-    """One appearance per vector on the file, with nobody on any of them yet."""
     return await store.replace_pass(
         asset_id,
         [
@@ -129,9 +119,6 @@ async def _her_own(store: Store, person_id: str, vector: Vector, pictures: int =
         )
 
 
-# --- the arithmetic -------------------------------------------------------------------------------
-
-
 def _row(entry: str, vector: Vector) -> tuple[str, bytes]:
     return entry, np.asarray(vector, dtype="<f4").tobytes()
 
@@ -143,8 +130,6 @@ def _face(
 
 
 def test_a_face_counts_for_the_one_entry_it_is_likest_and_the_named_faces_decide() -> None:
-    """A face matching two entries counts for the closer one alone. Whose faces they are is
-    counted per person, MATCHED or CONFIRMED only: a question is nobody's match."""
     held = held_from(
         [_row("a", person_vector(1)), _row("a", person_vector(1, 1)), _row("b", person_vector(2))],
         bar=0.6,
@@ -166,15 +151,9 @@ def test_a_face_counts_for_the_one_entry_it_is_likest_and_the_named_faces_decide
     assert place(held, faces, left_out={"t4"})[-1].entry_id == "a", "a set-aside face counts"
 
 
-# --- the pass -------------------------------------------------------------------------------------
-
-
 async def test_an_import_attaches_nothing_and_the_pass_makes_a_second_namesake_by_face(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """A box-made Liora Fenwick has no face to match, so the file's Liora Fenwick, whose faces
-    are in the library and nobody's, becomes a second person made by Sift from facial
-    fingerprints, never the first one's references."""
     box_made = await make_person(temp_db, "Liora Fenwick")
     await service.import_pack(a_pack(people=["Liora Fenwick"]))
     tracks = await _faces(store, clip.asset.id, [person_vector(0), person_vector(0, 1)])
@@ -190,7 +169,6 @@ async def test_an_import_attaches_nothing_and_the_pass_makes_a_second_namesake_b
     assert len(await store.references(str(made["id"]))) == 2
     assert await store.references(box_made) == []
     assert not await store.unclaimed_entries()
-    # The re-match after it names the faces as her.
     await service.rematch()
     named = await store.track(tracks[0])
     assert named is not None and named.person_id == made["id"]
@@ -203,9 +181,6 @@ async def test_an_entry_joins_the_person_whose_own_faces_match_whatever_she_is_c
     clip: Ingested,
     preferences: FakePreferences,
 ) -> None:
-    """Her confirmed faces match the faces the entry matches, so the entry is hers: its faces her
-    references and its name one she also answers to. A claim is not a new person, so it happens
-    with making people switched off too."""
     preferences.set(face_settings.PEOPLE_FROM_FILES_KEY, False)
     tamsin = await make_person(temp_db, "Tamsin")
     await _her_own(store, tamsin, person_vector(0))
@@ -225,7 +200,6 @@ async def test_an_entry_joins_the_person_whose_own_faces_match_whatever_she_is_c
 async def test_an_entry_nothing_matches_stays_held(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """Never a person without a face."""
     await service.import_pack(a_pack(people=["Orla Tennant"]))
     await _faces(store, clip.asset.id, [person_vector(7)])
 
@@ -253,7 +227,6 @@ async def test_with_making_off_the_group_is_asked_and_a_yes_makes_the_person(
     assert not await _people_called(temp_db, "Wren Halloway")
     (offer,) = await service.fingerprint_offers()
     assert offer.name == "Wren Halloway"
-    # What the question says the entry holds: its faces, the count its file gave, and the file.
     assert (offer.faces, offer.confirmed, offer.source) == (2, 3, "Sample set")
     piles = await temp_db.fetch_all("SELECT DISTINCT pile_id FROM face_tracks")
     assert {str(row["pile_id"]) for row in piles} == {offer.pile_id}
@@ -265,7 +238,6 @@ async def test_with_making_off_the_group_is_asked_and_a_yes_makes_the_person(
     assert made["id"] == person_id
     assert (made["created_by_kind"], made["created_by_user_id"]) == ("user", admin.id)
     assert await service.fingerprint_offers() == []
-    # Turned on later, the pass finds nothing left to make.
     preferences.set(face_settings.PEOPLE_FROM_FILES_KEY, True)
     assert (await service.recognize_from_fingerprints()).made == []
 
@@ -290,7 +262,6 @@ async def test_turning_making_on_later_makes_the_held_entries_that_already_match
 async def test_a_swaps_entries_are_never_placed_by_face(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """A swap's held faces are a suggestion about somebody already here: never a new namesake."""
     await make_person(temp_db, "Wren Halloway")
     await service.take_from_swap(
         a_pack(name=f"{store.SWAPPED_PACKS}session person", people=["Wren Halloway"]),
@@ -307,8 +278,6 @@ async def test_a_swaps_entries_are_never_placed_by_face(
 async def test_a_re_import_names_the_folder_of_an_entry_made_before_folders_were_named(
     store: Store, temp_db: Database
 ) -> None:
-    """An entry made before folders were named takes its folder from the next import of it; an
-    entry that has a folder keeps the first."""
     folder = await store.folder_import_pack(RECOGNIZER)
     entry = await store.keep_pack_entry(pack_id=folder, name="Orla Tennant", aliases=(), links=())
     again = await store.keep_pack_entry(
@@ -345,9 +314,6 @@ async def test_a_folder_of_people_is_placed_by_face_and_its_faces_are_added_not_
     assert reference.origin is FaceOrigin.ADDED
 
 
-# --- the faces that made her are hers ------------------------------------------------------------
-
-
 async def _filed_under(database: Database, asset_id: str) -> list[str]:
     rows = await database.fetch_all(
         "SELECT person_id FROM asset_people WHERE asset_id = ? ORDER BY person_id", (asset_id,)
@@ -359,10 +325,6 @@ async def _filed_under(database: Database, asset_id: str) -> list[str]:
 async def test_a_person_made_from_faces_is_named_on_them_and_holds_their_files(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested, grouped: bool
 ) -> None:
-    """The faces that matched the entry are named as the person it made, MATCHED at the likeness
-    they matched with, and the file they are in is filed under her, before any re-match: a person
-    made from facial fingerprints never holds nothing. The re-match after it leaves each face
-    named as it is."""
     await service.import_pack(a_pack(people=["Liora Fenwick"]))
     tracks = await _faces(store, clip.asset.id, [person_vector(0), person_vector(0, 1)])
     if grouped:
@@ -388,14 +350,10 @@ async def test_a_person_made_from_faces_is_named_on_them_and_holds_their_files(
 async def test_a_question_the_entry_matches_is_named_and_a_face_only_near_it_makes_nobody(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested, other_clip: Ingested
 ) -> None:
-    """A face asked about somebody else is a question, not a match, so the entry it matches
-    names it; a face under the entry's bar is no match at all, and an entry with only such a face
-    makes nobody."""
     tamsin = await make_person(temp_db, "Tamsin")
     await service.import_pack(a_pack(people=["Liora Fenwick", "Orla Tennant"]))
     (asked,) = await _faces(store, clip.asset.id, [person_vector(0)])
     await store.attribute(asked, tamsin, confidence=0.45, attribution=Attribution.SUGGESTED)
-    # Half way to Orla Tennant's faces: well under her bar.
     (near,) = await _faces(
         store, other_clip.asset.id, [unit([0.0, 0.5, 0.0, 0.0, 0.86, 0.0, 0.0, 0.0])]
     )
@@ -418,9 +376,6 @@ async def test_a_question_the_entry_matches_is_named_and_a_face_only_near_it_mak
 async def test_a_claim_names_her_on_the_faces_nobody_had_and_a_second_run_names_nothing(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested, other_clip: Ingested
 ) -> None:
-    """Given to the person whose own faces match, the entry names her on its other faces too and
-    files their file under her, all but a face somebody said is not her. Run again, the pass finds
-    the entry spent and writes nothing."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     tamsin = await make_person(temp_db, "Tamsin")
@@ -456,7 +411,6 @@ async def test_an_entry_another_write_placed_first_gives_her_nothing(
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pass and a press on one entry: the write that lands second writes nothing at all."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     tamsin = await make_person(temp_db, "Tamsin")
@@ -481,7 +435,6 @@ async def test_a_face_answered_while_the_pass_was_placing_it_keeps_the_answer(
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Read as nobody's, then confirmed as somebody before the pass wrote: it stays hers."""
     tamsin = await make_person(temp_db, "Tamsin")
     await service.import_pack(a_pack(people=["Liora Fenwick"]))
     first, answered = await _faces(store, clip.asset.id, [person_vector(0), person_vector(0, 1)])
@@ -514,7 +467,6 @@ async def test_a_file_already_filed_under_her_is_not_sent_to_the_search_index_ag
     other_clip: Ingested,
     reindexer: RecordingReindexer,
 ) -> None:
-    """Somebody filed it under her by hand: naming her face there moves none of its People."""
     tamsin = await make_person(temp_db, "Tamsin")
     await _her_own(store, tamsin, person_vector(0))
     await _faces(store, clip.asset.id, [person_vector(0)])
@@ -560,9 +512,6 @@ async def test_a_yes_makes_only_the_entry_asked_about_and_names_only_its_faces(
     assert [str(row["name"]) for row in await store.unclaimed_entries()] == ["Neve Arbor"]
 
 
-# --- the record and its Undo ----------------------------------------------------------------------
-
-
 async def test_undo_of_a_person_made_takes_her_and_her_names_back_and_keeps_the_entry_held(
     service: FaceService,
     store: Store,
@@ -601,12 +550,10 @@ async def test_undo_of_a_person_made_takes_her_and_her_names_back_and_keeps_the_
     assert await _filed_under(temp_db, clip.asset.id) == [], "her file stayed filed"
     assert await store.claimed_people(clip.asset.id) == []
     assert await store.references(str(made["id"])) == []
-    # Held again, offered to somebody adding her by hand, and left alone by the next pass.
     assert [str(row["name"]) for row in await store.unclaimed_entries("Liora Fenwick")] == [
         "Liora Fenwick"
     ]
     assert (await service.recognize_from_fingerprints()).made == []
-    # Nor asked about on the group while making people is off.
     preferences.set(face_settings.PEOPLE_FROM_FILES_KEY, False)
     await service.regroup(full=True)
     assert await service.fingerprint_offers() == []
@@ -644,7 +591,6 @@ async def test_undo_that_puts_every_face_back_with_somebody_groups_nothing(
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Only a face back with nobody wants a group; one back as a question about her has a home."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     tamsin = await make_person(temp_db, "Tamsin")
@@ -675,7 +621,6 @@ async def test_undo_that_puts_every_face_back_with_somebody_groups_nothing(
 async def test_undo_skips_what_it_cannot_read_in_the_record_and_puts_back_the_rest(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """A History line outlives the version that wrote it: an unreadable face costs only itself."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     await service.import_pack(a_pack(people=["Liora Fenwick"]))
@@ -704,9 +649,6 @@ def _recorded(receipt: Decision) -> Recorded:
         detail=receipt.detail,
         decided_at=0,
     )
-
-
-# --- what asks for the pass -----------------------------------------------------------------------
 
 
 async def test_a_scan_asks_for_the_pass_only_when_a_face_of_the_file_matches_an_entry(
@@ -758,9 +700,6 @@ def test_making_people_from_fingerprints_is_on_by_default() -> None:
     assert declared.label == "Create People as faces are recognized"
 
 
-# --- end to end -----------------------------------------------------------------------------------
-
-
 async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_by_face(
     service: FaceService,
     store: Store,
@@ -771,10 +710,6 @@ async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The whole road on the test rig: a folder of three people is held as three entries and
-    asks nothing; the pass gives one to the person here whose own faces match it (under another
-    name), makes one a new person where the faces are nobody's, and leaves one held that no face
-    matches. Each person made or given one is one History line."""
     shades = {"Tamsin Vale": 40, "Liora Fenwick": 130, "Orla Tennant": 220}
     root = tmp_path / "references"
     for name in shades:
@@ -788,7 +723,6 @@ async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_
         return frame
 
     monkeypatch.setattr("sift.slices.faces.frames.decode_image", decode)
-    # Each folder's face is told apart by how bright it was drawn: one person per brightness.
     recognizer.rule = lambda chip: person_vector(min(int(float(chip.mean()) // 86), 2) + 4)
 
     written = WorkbenchStore(temp_db)
@@ -802,7 +736,6 @@ async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_
 
     assert sorted(report.added for report in reports) == [1, 1, 1]
     assert len(await store.unclaimed_entries()) == 3
-    # Each says the folder of people it came from, never the one pack every folder shares.
     assert {str(one["source"]) for one in await service.waiting()} == {"references"}
     assert await store.references(tamsin) and len(await store.references(tamsin)) == 3
 
@@ -813,7 +746,6 @@ async def test_a_folder_of_three_people_is_held_then_claimed_made_and_left_held_
     assert [str(row["name"]) for row in await store.unclaimed_entries()] == ["Orla Tennant"]
     receipts, _total = await written.recent(limit=20, offset=0)
     assert len([one for one in receipts if one.queue == FINGERPRINTS_QUEUE]) == 2
-    # The person it made says the folder too, under her name on the known list.
     (liora,) = await _people_called(temp_db, "Liora Fenwick")
     assert await service.created_from([str(liora["id"])]) == {str(liora["id"]): "references"}
 
@@ -824,7 +756,6 @@ async def test_undo_leaves_a_person_the_file_made_who_was_rated_since_and_says_s
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """Everything the library keeps for her holds her, not only files and names."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     await service.import_pack(a_pack(people=["Liora Fenwick"]))

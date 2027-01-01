@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test that reaches past this machine is refused and fails. No test here reaches past it."""
 
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ from sift.testing.leaving_the_machine import (
 
 pytestmark = pytest.mark.unit
 
-#: An address set aside for documents: nobody answers at it.
 NOBODY = "203.0.113.5"
 
 
@@ -41,7 +39,7 @@ NOBODY = "203.0.113.5"
         ("127.8.8.8", False),
         ("::1", False),
         ("fe80::1%eth0", True),
-        ("0.0.0.0", False),  # noqa: S104 (a host judged, never bound)
+        ("0.0.0.0", False),  # noqa: S104
         ("", False),
         (None, False),
     ],
@@ -100,7 +98,6 @@ def test_what_stays_on_the_machine_is_let_by(tmp_path: Path) -> None:
     assert door.ended() == []
 
 
-#: Tests of a run of their own. Each is refused before anything is sent.
 _REACHING = f'''
 import contextlib, socket, sys
 import pytest
@@ -132,7 +129,6 @@ def test_at_home():
 def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, asked: bool) -> None:
     (tmp_path / "test_reaching.py").write_text(_REACHING, encoding="utf-8")
     folder = tmp_path / "record"
-    # The options of the run around this one would change what it prints.
     left_out = (FOLDER, "PYTEST_ADDOPTS")
     env = {key: value for key, value in os.environ.items() if key not in left_out}
     if asked:
@@ -152,7 +148,6 @@ def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, ask
         check=False,
     )
 
-    # The one that swallowed the refusal passed its own body, and fails at its end.
     assert "2 failed, 2 passed, 3 errors" in ran.stdout, ran.stdout + ran.stderr
     assert "lookup no-such-host.example" in ran.stdout
     assert "test_at_home" not in ran.stdout

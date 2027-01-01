@@ -34,7 +34,6 @@ describe('placeTip', () => {
 	it('keeps pointing at the control when nudged off centre at the left edge', () => {
 		const at = placeTip({ left: 2, top: 400, width: 30, height: 30 }, BUBBLE, 'top', ROOM);
 		expect(at.x).toBe(4);
-		// Centred it would start at -43; nudged right, the arrow moves left to stay over 17.
 		expect(at.x + at.arrow).toBe(17);
 	});
 

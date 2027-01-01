@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The row Sift keeps of a file's move, and what reads one."""
 
 from __future__ import annotations
 
@@ -30,8 +29,6 @@ SELECT * FROM file_moves
  LIMIT 1
 """
 
-# The files whose last move by a rule was undone, with none by anybody since: where the rule would
-# take them from. One whose bytes changed has another id, so it is not among them.
 _PUT_BACK = """
 SELECT back.location_id, MAX(back.undone_at) AS undone_at
   FROM file_moves back
@@ -46,7 +43,6 @@ SELECT back.location_id, MAX(back.undone_at) AS undone_at
 
 
 async def put_back(database: Database, asset_ids: Sequence[str]) -> dict[str, int]:
-    """Which copies of these files somebody's Undo took back from a rule, and when, by location."""
     rows = await database.fetch_all(_PUT_BACK, (json.dumps(list(asset_ids)),))
     return {str(row["location_id"]): int(row["undone_at"]) for row in rows}
 
@@ -62,7 +58,6 @@ def move_row(
     by_sift: bool = False,
     reason: str | None = None,
 ) -> tuple[str, tuple[Any, ...]]:
-    """The one statement that records a file's move."""
     return _INSERT_MOVE, (
         move_id,
         kind,
@@ -82,6 +77,4 @@ def move_row(
 
 
 def moved_outside(before: Location, after: Location, at: int) -> tuple[str, tuple[Any, ...]]:
-    """The record of a move another program made, for the write in which a scan finds it: neither
-    a person nor Sift is said to have made it."""
     return move_row(new_id(), before, after, at)

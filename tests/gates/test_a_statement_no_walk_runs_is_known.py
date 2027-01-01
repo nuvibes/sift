@@ -1,22 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A statement over a library-sized table is run by the ledger's walk, or listed as not run.
-
-The statement ledger prices what its walk runs and is silent about the rest, so a new pass could
-read every file with nothing said. This finds the rest without running it: every whole statement a
-module holds, a function hands over or a builder puts together, compiled over an empty library,
-that opens one of `LIBRARY_SIZED_TABLES` and has no price. `data/statements_not_walked.json` counts
-them under the reason they are not run, by place, by what they do and by the tables they read end
-to end. A new one, or one that
-begins to walk a table, fails here until the walk runs it or it is listed; one that the walk now
-runs, or that is gone, has to leave.
-
-    python -m tests.gates.test_a_statement_no_walk_runs_is_known          # writes what fell
-    python -m tests.gates.test_a_statement_no_walk_runs_is_known --add "why"    # and what is new
-
-Not found: a statement put together inside a method, one over a table only its feature makes as it
-runs, and a trigger's body. A builder's forms are one entry however many it gives, and one of them
-walked is not all of them walked: the entry stays while any form has no price.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +31,6 @@ _OPENS = ("OpenRead", "OpenWrite", "ReopenIdx")
 
 
 def _everything() -> tuple[set[tuple[str, str, bool]], list[HeldRead]]:
-    """Every whole statement in the source, with where it is and whether a builder gives it."""
     modules = statements._modules()
     made, tables = statements.built(modules)
     found = {(writes._AT.sub("", at), sql, True) for at, sql in made.items()}
@@ -74,10 +55,7 @@ def _everything() -> tuple[set[tuple[str, str, bool]], list[HeldRead]]:
 def _reads(
     connection: sqlite3.Connection, sql: str, of_page: Mapping[int, str]
 ) -> tuple[set[str], list[str]]:
-    """The library-sized tables a statement opens, and those it reads end to end; none where it
-    compiles on no library."""
     bound = statements._bound(sql)
-    # Sift's own text: compiled, never run.
     try:
         # nosemgrep: sift-no-string-built-sql
         program = connection.execute("EXPLAIN " + sql, bound).fetchall()  # type: ignore[arg-type]
@@ -96,7 +74,6 @@ def _reads(
 def not_walked(
     connection: sqlite3.Connection, found: set[tuple[str, str, bool]], priced: set[str]
 ) -> dict[str, int]:
-    """How many statements over a library-sized table have no price, by place and kind."""
     pages = connection.execute("SELECT rootpage, tbl_name FROM sqlite_schema").fetchall()
     of_page = {int(page): str(table).lower() for page, table in pages}
     listed: Counter[str] = Counter()
@@ -122,7 +99,6 @@ def not_walked(
 
 
 def problems(now: Mapping[str, int], listed: Mapping[str, tuple[int, str]]) -> list[str]:
-    """What the list and the source disagree on, each with what to do."""
     said = []
     for kind in sorted(set(now) | set(listed)):
         is_now, was = now.get(kind, 0), listed.get(kind, (0, ""))[0]
@@ -137,7 +113,6 @@ def problems(now: Mapping[str, int], listed: Mapping[str, tuple[int, str]]) -> l
 
 
 def _listed() -> dict[str, tuple[int, str]]:
-    """Each kind with how many are listed and why."""
     by_why = json.loads(LISTED.read_text(encoding="utf-8")) if LISTED.exists() else {}
     return {kind: (count, why) for why, kinds in by_why.items() for kind, count in kinds.items()}
 
@@ -160,7 +135,6 @@ def library(
     tmp_path_factory: pytest.TempPathFactory,
     found: tuple[set[tuple[str, str, bool]], list[HeldRead]],
 ) -> Iterator[sqlite3.Connection]:
-    """An empty library, open to compile statements on."""
     connection = _open(tmp_path_factory.mktemp("not_walked"), found[1])
     yield connection
     connection.close()
@@ -208,12 +182,12 @@ def _write(why: str | None) -> int:
         else:
             kept[reason][kind] = count
     for kind in refused:
-        # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+        # nosemgrep: sift-no-print-or-raw-logger
         print(f'refused: {kind}: new; have the walk run it, or --add "why"')
     if refused:
         return 1
     LISTED.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n", "utf-8", newline="\n")
-    # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+    # nosemgrep: sift-no-print-or-raw-logger
     print(f"{sum(now.values()):,} statements listed, {len(now):,} kinds")
     return 0
 

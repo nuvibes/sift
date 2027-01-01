@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a swap's Undo lets go: only what the swap made and nothing holds, asked as every other
-door that lets a row go asks it (`catalog.held_among`)."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every component registers its schema)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.db import Database
 from sift.slices.swap import receipt

@@ -1,5 +1,3 @@
-/* The two long-running things searching by meaning does, followed from outside any one screen. */
-
 import type { TaskRecord } from './standing';
 import { noEnd, passOf, range, record } from './testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +25,6 @@ vi.mock('$lib/search/semantic.svelte', () => ({
 
 vi.mock('$lib/jobs/queue.svelte', () => ({
 	isFinished: (state: string) => ['done', 'failed', 'canceled'].includes(state),
-	/* Activity's rows, as the test sets them. */
 	Queue: class {
 		get page() {
 			return activity.page;
@@ -41,7 +38,6 @@ vi.mock('$lib/jobs/queue.svelte', () => ({
 const { availability, coverage, describing, modelFetch } =
 	await import('$lib/jobs/semantic-runs.svelte');
 
-/** A status with everything answered, so a test only says the part it is about. */
 function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 	return {
 		supported: true,
@@ -65,7 +61,6 @@ function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 	};
 }
 
-/* Start reading, and let the first reading land. */
 async function attach() {
 	void describing.attach();
 	await vi.advanceTimersByTimeAsync(0);
@@ -88,8 +83,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/* --- describing the library ------------------------------------------------------------- */
-
 describe('whether anything is actually describing', () => {
 	it('says nothing is running before the first reading lands', () => {
 		expect(describing.running).toBe(false);
@@ -104,8 +97,6 @@ describe('whether anything is actually describing', () => {
 	});
 
 	it('a run that stopped halfway is stopped, not running', async () => {
-		/* The exact state switching the feature off mid-run leaves behind: work left, nothing
-		   doing it. */
 		describing.status = status({ described_files: 10, waiting_files: 90, running_jobs: 0 });
 
 		expect(describing.running).toBe(false);
@@ -120,7 +111,6 @@ describe('whether anything is actually describing', () => {
 	});
 
 	it('a feature that cannot run is neither, whatever the counts say', () => {
-		/* Switched on with no models is an ordinary state. */
 		describing.status = status({ ready: false, waiting_files: 90, running_jobs: 0 });
 
 		expect(describing.running).toBe(false);
@@ -130,7 +120,6 @@ describe('whether anything is actually describing', () => {
 
 describe('how far through it is', () => {
 	it('is null on an install where nothing has been described and nothing is waiting', () => {
-		/* Not "0% done": not started. A bar at zero on a fresh install reads as stuck. */
 		describing.status = status();
 
 		expect(describing.fraction).toBeNull();
@@ -251,7 +240,6 @@ describe('reading a run while it goes', () => {
 });
 
 describe('how long is left', () => {
-	/* One figure on every screen: Activity's Time left for meaning, never a rate of its own. */
 	const family = (ends: TaskRecord['ends']) => ({
 		families: { semantic: passOf('Smart Search', record({ state: 'working', ends })) }
 	});
@@ -292,9 +280,6 @@ describe('how long is left', () => {
 	});
 });
 
-/* --- fetching the models ---------------------------------------------------------------- */
-
-/* The progress of a download is read off the jobs list, which is one `api.get`. */
 function theJobSays(row: {
 	state: string;
 	progress?: number;
@@ -319,8 +304,6 @@ describe('following a model download', () => {
 	});
 
 	it('re-reads whether the install can search by meaning once the job is over', async () => {
-		/* Deliberately re-read rather than deduced from the job's last state: finishing, failing
-		   and being cancelled all ask the same question, and the status is where it is answered. */
 		apiGet.mockResolvedValue({ jobs: [] });
 		semanticStatus.mockResolvedValue(status({ ready: true }));
 		semanticAvailable.mockResolvedValue({ available: true, why: null });
@@ -389,8 +372,6 @@ describe('following a model download', () => {
 		expect(modelFetch.outcome).toBe('The models could not be fetched.');
 	});
 });
-
-/* --- whether Smart Search can be used, and why not --------------------------------------- */
 
 describe('whether Smart Search can be used', () => {
 	it('reads the answer again on demand, which is what a switch elsewhere does', async () => {
@@ -466,8 +447,6 @@ describe('how much of the library a search by meaning can reach', () => {
 	});
 
 	it('says nothing at all rather than a fraction it could not read', async () => {
-		/* Zero and zero is how the line disappears. A sentence built out of a failed read would
-		   be a number somebody could act on that nothing stands behind. */
 		semanticCoverage.mockResolvedValue({ described: 17581, library: 101397 });
 		await coverage.load();
 
@@ -479,7 +458,6 @@ describe('how much of the library a search by meaning can reach', () => {
 	});
 
 	it('shares one request between walls asking at the same moment', async () => {
-		/* Two walls drawing the same search must not be two counts over the library. */
 		semanticCoverage.mockResolvedValue({ described: 1, library: 2 });
 
 		await Promise.all([coverage.load(), coverage.load(), coverage.load()]);

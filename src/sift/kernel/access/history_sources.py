@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a file's own tables record about it: the point reads its History is drawn from."""
 
 from __future__ import annotations
 
@@ -61,8 +60,6 @@ __all__ = [
     "pressers_of",
 ]
 
-# Every statement below is a point read on one file; `test_a_point_read_is_not_a_library_read` plans
-# each and fails any that walks the library.
 _ADDED = point_read("history.added", "SELECT added_at, original_filename FROM assets WHERE id = ?")
 
 _FIRST_PLACE = point_read(
@@ -128,8 +125,6 @@ SELECT ac.name AS name, pl.id AS site_id, pl.name AS site, link.source AS source
     ),
 )
 
-#: Applied matches only. The `+` on `m.state` keeps the planner on the primary key rather than every
-#: applied match in the library; the subquery takes the last run only.
 _ENRICHED = point_read(
     "history.enriched",
     """
@@ -147,7 +142,6 @@ SELECT b.name AS box, m.decided_at AS decided_at, m.grade AS grade, m.remote_id 
 """,
 )
 
-#: Boxes asked about this file that found nothing, one line per box at its last ask.
 _ASKED = point_read(
     "history.asked",
     "SELECT b.name AS box, COUNT(*) AS asks, MAX(s.scanned_at) AS scanned_at"
@@ -164,8 +158,6 @@ _FACE_SCAN = point_read(
     " FROM face_scans WHERE asset_id = ?",
 )
 
-#: Every face the scan found, so the line can name them; `LEFT` because an unnamed face matters
-#: most.
 _FACES_FOUND = point_read(
     "history.faces_found",
     splice(
@@ -215,7 +207,6 @@ _PRODUCED = point_read(
     " a.size_bytes FROM produced_files p JOIN assets a ON a.id = p.asset_id WHERE p.asset_id = ?",
 )
 
-#: What was made out of this file, newest first and capped as the editing feature caps it.
 _MADE_INTO = point_read(
     "history.made_into",
     """
@@ -228,8 +219,6 @@ SELECT p.asset_id, p.operation, p.produced_by, p.produced_at, p.target_bytes, a.
 
 MOST_COPIES = 12
 
-#: The decisions that named this file, never an event (`LEDGER_QUEUE`), and only where the reader
-#: may see every file it names, since the stored title's count cannot be scoped.
 _DECIDED = point_read(
     "history.decided",
     splice(
@@ -249,8 +238,6 @@ SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
     ),
 )
 
-#: A grant on a tag or person reaches this file too, but happened to the tag, not the file. A
-#: share with a group is one row, whoever is in it.
 _GRANTS = point_read(
     "history.grants",
     """
@@ -269,7 +256,6 @@ SELECT gr.name, gg.effect, gg.created_at, gg.group_id, 1, gg.made
 """,
 )
 
-#: The nearest folder above the file that was answered as the person.
 _NAMING_FOLDER = point_read(
     "history.naming_folder",
     """
@@ -293,7 +279,6 @@ async def naming_folders(
     person_ids: Sequence[str],
     seen: Mapping[str, frozenset[str]] | None = None,
 ) -> dict[str, Piece]:
-    """The folder each person was named from on this file, where the reader may see it."""
     found: dict[str, Piece] = {}
     named = {
         person_id: row
@@ -314,15 +299,12 @@ async def naming_folders(
 async def _folders_seen(
     access: Repository, viewer: Viewer, places: Iterable[tuple[str, str]]
 ) -> Mapping[str, frozenset[str]]:
-    """Of the folders on these (root id, relative path) places, those this reader may see now, by
-    library (`kernel.where`)."""
     return (await folders_on(access, viewer, places))[0]
 
 
 async def folders_on(
     access: Repository, viewer: Viewer, places: Iterable[tuple[str, str]]
 ) -> tuple[Mapping[str, frozenset[str]], dict[str, Piece]]:
-    """`_folders_seen`, and each library folder this reader may see, as a line names it."""
     folders = await access.visible_folders_on(viewer, places)
     tops = {
         one.root_id: say.folder_named(one.id, one.name)
@@ -335,7 +317,6 @@ async def folders_on(
 def arrived_in(
     moves: Sequence[Row], first: Row | None, seen: Mapping[str, frozenset[str]], viewer: Viewer
 ) -> tuple[str, str | None] | None:
-    """The folder a file was in when Sift took it in, and how the reader may be told it."""
     if moves:
         root_id, path = str(moves[0]["from_root_id"]), str(moves[0]["from_rel_path"])
     elif first is not None:
@@ -350,7 +331,6 @@ def arrived_in(
 
 
 def _landed(row: Row, seen: Mapping[str, frozenset[str]], viewer: Viewer) -> str | None:
-    """The folder a move landed in, as the reader may be told it, or None to name it as it is."""
     folder = say.moved_into(str(row["to_rel_path"]))
     if folder == say.THE_TOP:
         return None
@@ -358,7 +338,6 @@ def _landed(row: Row, seen: Mapping[str, frozenset[str]], viewer: Viewer) -> str
 
 
 def landing_folders(moves: Sequence[Row], arrived: tuple[str, str] | None) -> list[tuple[str, str]]:
-    """Each (library, folder path) a file's lines name; the top of a library is left out."""
     places = [(str(row["root_id"]), str(row["to_rel_path"])) for row in moves]
     if arrived is not None:
         places.append(arrived)
@@ -374,7 +353,6 @@ _FOLDER_AT = point_read(
 async def folder_ids(
     database: Database, places: Sequence[tuple[str, str]]
 ) -> dict[tuple[str, str], str]:
-    """Each folder's id by (library, path), for the ones still here."""
     found: dict[tuple[str, str], str] = {}
     for place in places:
         row = await database.fetch_one(_FOLDER_AT, place)
@@ -391,8 +369,6 @@ def _move_events(
     folders: Mapping[tuple[str, str], str] | None = None,
     tops: Mapping[str, Piece] | None = None,
 ) -> list[Event]:
-    """A rename or a move, plus the moment it was taken back where it was; `tops` names each
-    library folder a move landed at the top of (`folders_on`)."""
     events: list[Event] = []
     undoable = ""
     if who.viewer.is_admin:
@@ -430,7 +406,6 @@ def _move_events(
         )
         if row["undone_at"] is None:
             continue
-        # Somebody, never the mover: nothing records who put a file back.
         events.append(
             Event(
                 at=int(row["undone_at"]),
@@ -444,7 +419,6 @@ def _move_events(
 
 
 def _filed_site(row: Row) -> Piece | None:
-    """The site a filing names, as somewhere to go; a username has no page and stays words."""
     if row["site_id"] is None:
         return None
     return say.thing("site", str(row["site_id"]), str(row["site"]))

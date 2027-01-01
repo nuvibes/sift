@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the bar's own controls do when pressed: the sidebar, Hidden, a screen's panel and the size
-   of the tiles. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 
@@ -20,7 +18,6 @@ import { rail } from './rail-state.svelte';
 import { screenBar } from './screen-bar.svelte';
 import TopBar, { nearestStep } from './TopBar.svelte';
 
-/* Read on the way past, and not what these are about. */
 noServerAt('/api/semantic/available', '/api/messages/unread');
 
 type ScreenTools = Parameters<typeof screenBar.publish>[1];

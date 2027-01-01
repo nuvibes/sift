@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A selection of everything a wall matches: listed once, read a page at a time, and acted on by a
-task that takes up where a stop left it."""
 
 from __future__ import annotations
 
@@ -94,8 +92,6 @@ def selections(
 
 
 class Marks:
-    """An action that only remembers which files it was handed, and each page's own number."""
-
     def __init__(self) -> None:
         self.files: list[str] = []
         self.pages: list[int] = []
@@ -149,7 +145,6 @@ def actions(
 
 @pytest.fixture
 def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Two files a kept page, so a handful of files is several."""
     monkeypatch.setattr(store, "PAGE_FILES", 2)
 
 
@@ -228,12 +223,10 @@ async def test_what_every_file_is_on_is_read_as_far_as_something_still_is(
 
     whole = await selections.on_every_file(actors.admin, SelectionAsked(id=kept.id), kinds)
     assert (whole["tags"], whole.get("collections", set())) == ({tag}, set())
-    # A kind nothing is on all of is asked about no further.
     assert asked[0] == ["collections", "tags"]
     assert asked[-1] == ["tags"]
     assert len(asked) == kept.pages
 
-    # A file unticked is not in it, so what the rest are on is on all of it.
     less = SelectionAsked(id=kept.id, except_ids=[listed[-1]])
     assert (await selections.on_every_file(actors.admin, less, kinds))["tags"] == {tag, near}
 
@@ -324,7 +317,6 @@ async def test_a_large_selection_is_listed_by_a_task(
     after = await selections.of(actors.admin, kept.id)
     assert after.listed and after.question is None
     assert sum(map(len, await _pages_of(selections, SelectionAsked(id=kept.id)))) == after.files
-    # Listed once: the list is not read again for whoever asks second.
     assert await selections.list_files(kept.id) == after
 
 
@@ -406,7 +398,6 @@ async def test_an_action_waits_for_a_selection_still_being_listed(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pressed before the list is written, it runs on every file and never on a part."""
     await _library(temp_db, world, 4)
     monkeypatch.setattr(store, "MOST_WHILE_WAITING", 1)
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=4)
@@ -438,10 +429,8 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     with pytest.raises(SelectionRefused) as refused:
         await actions.start(actors.admin, asked, "mark", {})
     assert refused.value.status_code == 409
-    # Named before its task has begun, when its row still keeps no line.
     assert f'"Mark {kept.files} files"' in refused.value.detail
 
-    # Once its row names something, the refusal does too, as the message over it says it.
     context = await _claimed(job_queue)
     await temp_db.execute("UPDATE tags SET name = 'dunes' WHERE id = ?", (world.tag,))
     said: list[Run] = ["Add ", ThingKept("tag", world.tag, "a Tag"), " to 2 files"]
@@ -575,7 +564,6 @@ async def test_a_stop_between_two_pages_goes_on_at_the_next_one(
     await actions.run(again)
 
     assert marks.files[:2] == first and len(marks.files) == len(set(marks.files)) == kept.files
-    # What a page kept for the next one came through the stop.
     assert marks.pages == list(range(1, len(marks.pages) + 1))
     done = await job_queue.get(context.job.id)
     assert done is not None and done.note == f"Marked {kept.files} files."
@@ -591,7 +579,6 @@ async def test_what_follows_from_the_files_follows_once_for_all_of_them(
     job_queue: JobQueue,
     small_pages: None,
 ) -> None:
-    """Not once a page, and never lost to a failure between two of them."""
     await _library(temp_db, world, 5)
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=5)
     await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
@@ -606,7 +593,6 @@ async def test_what_follows_from_the_files_follows_once_for_all_of_them(
     assert job is not None and job.payload["so_far"]["page"] == 2
     await actions.run(JobContext(job=job, worker_id="worker", queue=job_queue))
 
-    # The last page written down had not said its files were settled, so they are again.
     assert len(marks.settled) == 2 and marks.settled[1] == marks.files
     assert len(marks.files) == kept.files
 
@@ -695,7 +681,6 @@ async def test_an_action_that_changed_no_file_ends_as_nothing_to_do(
     unchanged: int,
     ending: Ending | None,
 ) -> None:
-    """One file changed among many that needed none is a whole one: it is done."""
     await _library(temp_db, world, 3)
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=3)
     await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
@@ -736,8 +721,6 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
     small_pages: None,
     one_is_gone: bool,
 ) -> None:
-    """A file in another admin's Hidden is one this admin acts on: their row says all of them, and
-    a reader whose Hidden holds one is told of the rest."""
     other = await create_user(temp_db, Role.ADMIN)
     await plain_files(temp_db, world.leaf, 3)
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=3)
@@ -821,7 +804,6 @@ async def test_a_newer_selection_leaves_the_one_a_task_is_at_until_its_ending_is
     monkeypatch: pytest.MonkeyPatch,
     walls: tuple[str, ...],
 ) -> None:
-    """Whether the newer one is of the same wall or one too many."""
     await _library(temp_db, world, 2)
     monkeypatch.setattr(store, "MOST_KEPT", 2)
     clock.now = time.time()
@@ -829,7 +811,6 @@ async def test_a_newer_selection_leaves_the_one_a_task_is_at_until_its_ending_is
     job_id = await actions.start(actors.admin, SelectionAsked(id=first.id), "mark", {})
     for wall in walls[1:]:
         await selections.make(actors.admin, EVERYTHING, wall=wall, files=2)
-    # Not by a day's clearing either, where the task runs that long.
     clock.now += store.KEPT_SECONDS + 1
     await selections.sweep()
     assert (await selections.of(actors.admin, first.id)).job_id == job_id
@@ -867,7 +848,6 @@ async def test_a_task_is_asked_after_by_its_id_once_another_has_the_selection(
     kept = await selections.of(actors.admin, kept.id)
     found = [await selections.task_of(kept, one) for one in (None, first)]
     assert [one and one.id for one in found] == [second, first]
-    # And never a task that was given another selection.
     assert await selections.task_of(other, first) is None
 
 

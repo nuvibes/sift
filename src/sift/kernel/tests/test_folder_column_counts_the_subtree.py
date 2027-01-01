@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Under another filter the Folder column counts each name as choosing it filters: every file in a
-folder of that name or anywhere below one, among the filter's files, for an admin and for a guest;
-under kinds alone off the counts kept per folder and kind; and a guest's read follows their files."""
 
 from __future__ import annotations
 
@@ -34,7 +31,6 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-#: Three levels and a second top folder sharing the middle one's name.
 _TREE = (("top", None, "top"), ("mid", "top", "top/mid"), ("leaf", "mid", "top/mid/leaf"))
 
 
@@ -61,9 +57,6 @@ async def _copy(db: Database, asset: str, root: str, folder: str, path: str) -> 
 
 
 async def _library(db: Database, access: Repository, actors: Actors) -> dict[str, Any]:
-    """Files of two kinds at each of three levels, half of them tagged; a second top folder named
-    as the middle one, unshared, holding one file of both trees and one file shared alone. The
-    guest is shared the first top folder, less one file in it."""
     root, tag = new_id(), new_id()
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",
@@ -90,14 +83,12 @@ async def _library(db: Database, access: Repository, actors: Actors) -> dict[str
     alone = await _file(db, root, ids["other"], "mid/alone", "image", tag)
     await access.grant(ObjectType.FOLDER, ids["top"], actors.guest.id, Effect.SHARE)
     await access.grant(ObjectType.ITEM, alone, actors.guest.id, Effect.SHARE)
-    # One image inside the shared tree withheld from the guest: their counts are not the admin's.
     withheld = await _file(db, root, ids["leaf"], "top/mid/leaf/withheld", "image", tag)
     await access.grant(ObjectType.ITEM, withheld, actors.guest.id, Effect.RESTRICT)
     return {"root": root, "tag": tag, "folders": ids}
 
 
 async def _chosen(access: Repository, viewer: Viewer, base: tuple[Any, ...]) -> dict[str, int]:
-    """Each name's wall total when it is chosen beside `base`, over the folders it resolves to."""
     named = folders_named(await access.visible_folders(viewer), "", viewer)
     walls: dict[str, int] = {}
     for name, folders in named.items():
@@ -135,15 +126,12 @@ async def test_each_folder_counts_what_choosing_it_shows_under_another_filter(
         walls = await _chosen(access, viewer, base)
         assert walls, viewer
         assert await _column(access, viewer, base) == walls
-    # The top folder holds every level below it: more than the files directly in it.
     assert (await _column(access, actors.admin, base))["top"] >= 6
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
 
 
 async def _spelled_two_ways(db: Database, access: Repository, actors: Actors) -> dict[str, Any]:
-    """The library with a folder below the leaf spelling the middle one's name another way, its
-    files copied into the top folder too."""
     library = await _library(db, access, actors)
     root, folders, tag, deep = library["root"], library["folders"], library["tag"], new_id()
     await db.execute(
@@ -174,7 +162,6 @@ async def test_a_hidden_folder_is_named_by_no_column_a_shut_vault_shows(
         assert "leaf" not in column
         assert column == await _chosen(access, viewer, base)
     assert opened["leaf"] > 0
-    # The files a shut vault holds back still count where their tiles are drawn.
     assert shut["top"] < held["top"] == opened["top"]
 
 
@@ -182,8 +169,6 @@ async def test_a_hidden_folder_is_named_by_no_column_a_shut_vault_shows(
 async def test_the_column_is_one_walk_of_the_files_whatever_names_share_a_folder(
     temp_db: Database, access: Repository, actors: Actors, asked: str
 ) -> None:
-    """Alone or beside other columns, under one folder's own files or its whole subtree: a name
-    spelled two ways, or borne by two folders, is never walked for again."""
     library = await _spelled_two_ways(temp_db, access, actors)
     tree = AllOf(_filters(library)[asked])
     top = library["folders"]["top"]
@@ -228,8 +213,6 @@ async def _steps(db: Database, viewer: Viewer, base: tuple[Any, ...]) -> tuple[i
 async def test_a_guests_folder_column_costs_the_same_whatever_hidden_files_it_holds(
     temp_db: Database, access: Repository, actors: Actors, asked: str
 ) -> None:
-    """Hidden files first outside the filter, then inside it: the same rows either way, so only
-    what they carry differs."""
     library = await _library(temp_db, access, actors)
     base = _filters(library)[asked]
     other = new_id()
@@ -250,14 +233,12 @@ async def test_a_guests_folder_column_costs_the_same_whatever_hidden_files_it_ho
             "UPDATE asset_tags SET tag_id = ? WHERE asset_id = ?", (library["tag"], asset)
         )
     assert await _steps(temp_db, actors.guest, base) == before
-    # The admin is shown them, and pays for them.
     assert (await _steps(temp_db, actors.admin, base))[1] != admin_before[1]
 
 
 async def test_a_folder_renamed_leaves_its_counts_stale_then_dropped_and_filled_again(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Recounting a renamed folder's subtree in its write held the writer about 1 ms a file."""
     library = await _library(temp_db, access, actors)
     renamed = await temp_db.fetch_all(
         "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis_folders_name%'"
@@ -274,7 +255,6 @@ async def test_a_folder_renamed_leaves_its_counts_stale_then_dropped_and_filled_
     for viewer in (actors.admin, actors.guest):
         walls = await _chosen(access, viewer, ())
         assert "attic" in walls and "top" not in walls
-        # Walked while the counts are stale.
         assert await _column(access, viewer, ()) == walls
     await visibility_by_media.fill_in_background(temp_db)
     (held,) = await temp_db.fetch_all("SELECT upto, done FROM visibility_by_column")
@@ -305,7 +285,6 @@ async def test_a_rename_starts_the_fill_behind_its_own_write(
 async def test_each_folder_counts_its_own_files_where_only_its_own_are_asked_for(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Folders' own files alone, under no other filter: the stored column, never the subtree's."""
     await _library(temp_db, access, actors)
     own = AssetFilter(folder_depth=FolderDepth.DIRECT)
     for viewer in (actors.admin, actors.guest):

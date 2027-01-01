@@ -1,4 +1,3 @@
-/* A browser whose decoder will not answer is asked by drawing instead. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { drawsHeic, drawsHeicNow, forgetHeic } from './heic';
 

@@ -1,16 +1,3 @@
-/* The vocabulary of orders, and the one place it is written down.
- *
- * Six of the file grid's orders apply to every kind of thing in the library, and four walls offer
- * them. They are TAKEN OUT of the grid's own list rather than written beside it, so the label
- * somebody reads on Browse and the label they read on Tags are one string rather than two that
- * happen to agree today.
- *
- * That is the whole thing under test here. It is not a test of arithmetic, it is a test that two
- * lists which must agree cannot drift: the failure that puts three names on one idea ("Most
- * seen", "Most used", "Most items" all meaning how many files this accounts for, the first of
- * them a wrong word besides).
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -37,11 +24,6 @@ import { LOOP_SOURCE } from '$lib/grid/grid.svelte';
 
 describe('the orders every wall shares', () => {
 	it('are entries taken out of the grid list, not a second copy', () => {
-		/* Four of the six carry the grid's own label, so `Newest first` on the People wall is
-		   literally the same string as `Newest first` on Browse rather than two that happen to
-		   agree today. The two SIZE orders are the exception and they are checked by name below:
-		   they measure bytes on a file and a count everywhere else, so one word for both would
-		   tell neither wall what it sorts by. */
 		const COUNTED = new Set(['largest', 'smallest']);
 		const SUMMED = new Set(['largest_total', 'smallest_total', 'longest_total', 'shortest_total']);
 		for (const shared of UNIVERSAL_SORTS) {
@@ -53,8 +35,6 @@ describe('the orders every wall shares', () => {
 	});
 
 	it('are the eleven that every kind of thing can answer, and only those', () => {
-		// Written out, deliberately. Deriving this list the same way the module does would make the
-		// test a second copy of the module and it could never disagree with it.
 		expect(UNIVERSAL_SORTS.map((one) => one.value)).toEqual([
 			'newest',
 			'oldest',
@@ -93,14 +73,10 @@ describe('the orders every wall shares', () => {
 	});
 
 	it('offer Recently edited on every wall, under the one name and the pencil History draws', () => {
-		/* The server keeps when each thing was last edited and every wall orders by it under the
-		   one key, so the files, People, Sites, Tags, Collections and Photo Sets menus all carry
-		   the row, spelled once. */
 		const grid = SORT_OPTIONS.find((one) => one.value === 'edited');
 		expect(grid?.label).toBe('Recently edited');
 		expect(UNIVERSAL_SORTS.find((one) => one.value === 'edited')?.label).toBe('Recently edited');
 		expect(sortIcon('edited')).toBe('edit');
-		// The wall of marks declares its own orders rather than taking the whole list.
 		expect(LOOP_SOURCE.sorts).toContain('edited');
 	});
 
@@ -111,38 +87,22 @@ describe('the orders every wall shares', () => {
 	});
 
 	it('word the size order for what the wall is actually counting', () => {
-		/* "Largest file" is bytes and is exactly right on a wall of files. On a wall of tags the
-		   same KEY orders by how many files are under each row, so that name would describe
-		   something the server is not doing.
-
-		   One vague word for both (`Biggest first`) would keep the vocabulary to one list and cost
-		   both walls a name that says what they sort by. Two exact names for two measurements is
-		   the answer. */
 		expect(SORT_OPTIONS.find((one) => one.value === 'largest')?.label).toBe('Largest file');
 		expect(UNIVERSAL_SORTS.find((one) => one.value === 'largest')?.label).toBe('Most files');
 		expect(UNIVERSAL_SORTS.find((one) => one.value === 'smallest')?.label).toBe('Fewest files');
 	});
 
 	it('gives every order it offers a mark, and only the two name rows share one', () => {
-		/* A menu of twelve words is read from the top every time. The glyph is what makes a row
-		   findable by shape, and `sortIcon` is the one table that says which, so the Sort menu on
-		   a wall of files and the one on a wall of people cannot draw different marks for the same
-		   word. */
 		for (const option of SORT_OPTIONS) {
 			expect(sortIcon(option.value), `${option.value} has no mark`).toBeTruthy();
 		}
 		for (const option of [...ENTITY_OPINION_SORTS, ...UNIVERSAL_SORTS]) {
 			expect(sortIcon(option.value), `${option.value} has no mark`).toBeTruthy();
 		}
-		/* The names have no direction to draw, so one alphabet serves both rows. */
 		expect(sortIcon('name_az')).toBe(sortIcon('name_za'));
 	});
 
 	it('gives the orders one wall alone offers a mark too', () => {
-		/* The Site order (the download queue) and the artist order (the Music wall) live outside
-		   the two lists above, so the loop there never reaches them: an order with no mark would
-		   stand bare at the foot of its menu, its words out of line with every row above it. The
-		   artist order wears the Artists column's mark. */
 		for (const option of [SITE_ORDER, ARTIST_ORDER]) {
 			expect(sortIcon(option.value), `${option.value} has no mark`).toBeTruthy();
 		}
@@ -150,12 +110,6 @@ describe('the orders every wall shares', () => {
 	});
 
 	it('draws the four time orders as one family, told apart by shape and by direction', () => {
-		/* Two rules in one. A CLOCK is when a file arrived and an HOURGLASS is how long it runs,
-		   so the two questions are told apart before the words are read; the arrow says which
-		   end, so no two of the four can be confused for each other.
-
-		   `longest` and `shortest` sharing one glyph is the case this pins hardest: a mark that
-		   is identical on two opposite rows is a mark that says nothing. */
 		expect(sortIcon('newest')).toBe('clock_arrow_up');
 		expect(sortIcon('oldest')).toBe('clock_arrow_down');
 		expect(sortIcon('longest')).toBe('hourglass_arrow_up');
@@ -220,20 +174,12 @@ describe('the whole list', () => {
 
 describe('asking to be shuffled again', () => {
 	it('is not an order, so no list of orders carries it', () => {
-		/* It is a press: the chooser refuses to deliver a press of the order already showing, and for
-		   the one order that is a DRAW that press means something. Nothing may remember it as an
-		   order, no other wall may offer it, and the server has never heard of it. */
 		expect(SORT_OPTIONS.map((one) => one.value)).not.toContain(RESHUFFLE);
 		expect(UNIVERSAL_SORTS.map((one) => one.value)).not.toContain(RESHUFFLE);
 		expect(RESHUFFLE_OPTION.value).toBe(RESHUFFLE);
 	});
 
 	it('is a row the chooser PRESSES rather than one it keeps', () => {
-		/* The row is an action, not an option: as an ordinary option the first press would make
-		   it the chosen value and the chooser would then refuse it exactly as it refuses a
-		   re-selection of Random. The flag is what stops it ever becoming the value. See
-		   `action` in `common/Select.svelte`. Every real order is unflagged, or it could never
-		   be chosen. */
 		expect(RESHUFFLE_OPTION.action).toBe(true);
 		expect(SORT_OPTIONS.some((one) => 'action' in one)).toBe(false);
 	});
@@ -243,8 +189,6 @@ describe('asking to be shuffled again', () => {
 	});
 
 	it('mints a whole number inside the space the server folds onto', () => {
-		/* Larger than the modulus is not refused there, it is folded, so two addresses that look
-		   different would be one shuffle with nothing saying so. */
 		for (let press = 0; press < 200; press += 1) {
 			const seed = mintSeed();
 			expect(Number.isInteger(seed)).toBe(true);
@@ -254,8 +198,6 @@ describe('asking to be shuffled again', () => {
 	});
 });
 
-/* A note is one line under its label. A longer one makes its row three lines, and on a plain wall
-   the list then passes the menu's height and its last order goes under the scroll arrow. */
 describe('the words under Similarity', () => {
 	it('each fit one line of the Sort menu', () => {
 		for (const note of [SIMILAR_TO_WORDS, SIMILAR_TO_FILE, SIMILARITY_NEEDS]) {

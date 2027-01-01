@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The survey, as a job.
-
-Two of the tidyings count by reading a whole directory off the disk (every picture Sift has
-made, every face it has cut out) and that is seconds on a fast disk and much longer on a share.
-So the count is not taken when the Maintenance screen opens. It is taken here, when somebody asks
-for it, and the kernel keeps the answer with the moment it was made for the screen to read.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +12,6 @@ TIDY_SURVEY = "tidy_survey"
 
 
 async def survey(_context: JobContext, *, resources: Resources) -> None:
-    """Count what every costly tidying would remove, and keep the answers."""
     await survey_costly(resources)
 
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of the wall and the filter panel's counts stop once the browser stopped asking: filters
-ticked one after another each leave a read behind, and those held up the last one's."""
 
 from __future__ import annotations
 

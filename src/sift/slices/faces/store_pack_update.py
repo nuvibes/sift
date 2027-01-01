@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a newer edition of a facial fingerprints file takes out of the one before it.
-
-The file's row and its entries stay, so a person it still holds keeps whoever claimed her. What it
-no longer holds goes as removing the file takes it (`store_pack_removal`): a person it dropped, and
-a face it dropped from somebody it still holds, with each reference a claim of that face wrote for
-a person here. A reference somebody confirmed on a face here (`track_id`), or that another file's
-entry also gave that person, stays; so do the People themselves, their names, their other
-references and the files filed under them. A face counts as held only under the model the newer
-file was made with, so a file made again after a model change replaces every face it carried.
-"""
 
 from __future__ import annotations
 
@@ -27,8 +17,6 @@ SELECT e.id AS entry_id, e.name AS name, e.claimed_person_id AS person_id,
  ORDER BY e.id, f.id
 """
 
-#: The references the dropped faces gave People, by the rule `store_pack_removal._BROUGHT` keeps.
-#: `?1` is the file, `?2` the (person, picture) pairs dropped.
 _GIVEN = """
 SELECT DISTINCT r.id AS id, r.crop_path AS crop_path
   FROM json_each(?2) g
@@ -51,8 +39,6 @@ _NEW_EDITION = (
 
 @dataclass(frozen=True, slots=True)
 class Edition:
-    """The newer file as its row records it."""
-
     version: str
     recognizer: str
     dimension: int
@@ -62,9 +48,6 @@ class Edition:
 
 @dataclass
 class Retracted:
-    """What a newer edition took out: the people it no longer holds, by name, the references
-    their dropped faces had given People, and the pictures to delete once the write has landed."""
-
     people: list[str] = field(default_factory=list)
     references: int = 0
     pictures: list[str] = field(default_factory=list)
@@ -73,9 +56,6 @@ class Retracted:
 async def retract_on(
     connection: Connection, pack_id: str, held: Mapping[str, Set[str]], edition: Edition
 ) -> Retracted:
-    """Take out of `pack_id` every person and face the newer file no longer holds, inside the
-    caller's write, and record the newer file on the row. `held` is each person's name, folded,
-    to the pictures the newer file holds for them under `edition.recognizer`."""
     rows = list(await connection.execute_fetchall(_HELD, (pack_id,)))
     gone_entries: dict[str, str] = {}
     gone_faces: list[str] = []

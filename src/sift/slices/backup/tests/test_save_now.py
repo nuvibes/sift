@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Save a backup on the Backup pane: one backup into the backup folder, saved by hand.
-
-The press writes where the automatic backups go, under the name no rule deletes, and the pane lists
-it with the other backups no rule takes. History says a backup was saved and the folder it went to,
-never what it holds. A browser on another device asks for a copy of it by its name, and only a
-name the list shows is ever handed out.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +19,6 @@ pytestmark = pytest.mark.anyio
 
 
 async def _save(backup: BackupService, actors: Actors) -> Path:
-    """What the pressed backup task does: a run kept as saved by hand, then its History line."""
     saved = await backup.run_scheduled(pressed=True)
     await backup.record_saved(saved, actors.admin.id)
     return saved
@@ -46,7 +38,6 @@ async def test_a_press_saves_into_the_backup_folder_as_one_saved_by_hand(
     assert saved.parent == elsewhere.resolve()
     assert saved.is_file()
     assert saved.name.endswith(SAVED_MARK + ".zip")
-    # Nothing staged for a request is left behind, and nothing else is written beside it.
     assert [entry.name for entry in elsewhere.iterdir()] == [saved.name]
 
 

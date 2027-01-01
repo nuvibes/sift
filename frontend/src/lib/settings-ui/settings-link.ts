@@ -1,4 +1,3 @@
-/* A link to a settings address, followed as the panel rather than as a page load. */
 import { openSettingsInstead } from '$lib/settings-ui/settings-view';
 
 export function followSettingsLink(event: MouseEvent, href: string): void {

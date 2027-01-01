@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether one released version is newer than another; an unreadable one is never an update."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ _DIGITS = re.compile(r"^\d+$")
 
 @dataclass(frozen=True, slots=True)
 class Version:
-    """A parsed version; build metadata is dropped, as it names the same release."""
-
     release: tuple[int, int, int]
     prerelease: tuple[str, ...] = ()
 
@@ -29,7 +26,6 @@ class Version:
 
 
 def parse(text: str) -> Version | None:
-    """A version read out of a release feed or a package, or None if it is not one."""
     match = _PATTERN.match(text.strip())
     if match is None:
         return None
@@ -40,7 +36,6 @@ def parse(text: str) -> Version | None:
 
 
 def is_newer(candidate: str, current: str) -> bool:
-    """Whether `candidate` is a later release than `current`; False if either will not parse."""
     later = parse(candidate)
     running = parse(current)
     if later is None or running is None:
@@ -49,13 +44,11 @@ def is_newer(candidate: str, current: str) -> bool:
 
 
 def is_same(one: str, other: str) -> bool:
-    """Whether both name one release, however each is written; False if either will not parse."""
     parsed = parse(one)
     return parsed is not None and parsed == parse(other)
 
 
 def _prerelease_lt(left: tuple[str, ...], right: tuple[str, ...]) -> bool:
-    """Order two pre-release markers of one release; no marker sorts above every pre-release."""
     if not left:
         return False
     if not right:

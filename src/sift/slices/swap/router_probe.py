@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel speed probe's routes: host a sink, read it, stop it, send to one."""
 
 from __future__ import annotations
 

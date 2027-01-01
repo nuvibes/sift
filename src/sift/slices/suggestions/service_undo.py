@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The undo: taking an answer, a folder or a username's filings back, and putting them back again."""
 
 from __future__ import annotations
 
@@ -40,20 +39,13 @@ log = get_logger(__name__)
 
 
 def _taken_back_sentence(name: str, place: str, files: int) -> str:
-    """The stored title of a folder taken back, which `worded.filed_said` says again with who
-    pressed and a way to the folder and the person."""
     if files:
         return f"Removed {plural(files, 'file', 'files')} in the folder {place} from {name}"
     return f"Removed the folder {place} from {name}"
 
 
 class UndoMixin(FolderRuleMixin):
-    """Takes back what an answer or a pass wrote, and puts a folder or a username back."""
-
     async def take_back(self, written: Written, *, claim_id: str) -> bool:
-        """Put back what one confirmation did, and only what it did. The files come off a paced
-        page per write first; each step is a no-op once done, so an undo cut short between pages is
-        finished by pressing it again, and the claim reopens only in the last write."""
         if written.created_people:
             async with self._store.write() as connection:
                 await gone_from_hidden.keep(connection, "person", *written.created_people)
@@ -72,7 +64,6 @@ class UndoMixin(FolderRuleMixin):
                 await self._store.forget_folder_person_on(
                     connection, folder_id=folder_id, person_id=person_id
                 )
-            # Told BEFORE the people it invented go, so a guest shared one of them is told too.
             announce(
                 await self._told(
                     connection,
@@ -87,7 +78,6 @@ class UndoMixin(FolderRuleMixin):
                 if await person_is_bare_on(connection, person_id):
                     await remove_person_on(connection, person_id)
             reopened = await self._store.reopen_on(connection, claim_id)
-            # The other folders of that name the same Yes answered are asked again too.
             for namesake_id, _folder in written.namesakes:
                 await self._store.reopen_on(connection, namesake_id)
 
@@ -97,8 +87,6 @@ class UndoMixin(FolderRuleMixin):
         return reopened
 
     async def _lift_files(self, written: Written) -> dict[str, list[str]]:
-        """The people and the filings one confirmation put on files, taken off a paced page per
-        write. Answers the filings by username, as the last write tells them."""
         by_person: dict[str, list[str]] = {}
         for asset_id, person_id in written.attributed:
             by_person.setdefault(person_id, []).append(asset_id)
@@ -111,8 +99,6 @@ class UndoMixin(FolderRuleMixin):
                 return await self._told(connection, people=[person])
 
             await self._in_paced_writes(files, detach)
-        # Grouped by the username, not one statement per file: a folder of three thousand
-        # files is one decision about one username.
         by_username: dict[str, list[str]] = {}
         for asset_id, username_id in written.filed:
             by_username.setdefault(username_id, []).append(asset_id)
@@ -130,16 +116,9 @@ class UndoMixin(FolderRuleMixin):
         return by_username
 
     async def _unteach_after(self, written: Written) -> None:
-        """Undo what a confirmation taught from its faces, and withdraw the may-be cards it caused."""
-        # And what `confirm` taught from the faces it named, after the transaction for the same
-        # reason it was taught after one. The person the faces were named as is the one the folder
-        # was remembered as: a person claim remembers exactly one, and only a person claim names a
-        # group. Anything else (no faces, or a shape that remembered several) taught nothing.
         remembered = {person_id for _folder, person_id in written.remembered}
         if written.faces and len(remembered) == 1:
             await self._faces.unteach(written.faces, next(iter(remembered)))
-        # A may-be card the pass put up on a namesake folder had that answer as its reason, as the
-        # folder's own take back withdraws one. Its writer says nothing, so this rings.
         withdrawn = 0
         for _claim, folder_id in written.namesakes:
             for person_id in remembered:
@@ -148,17 +127,12 @@ class UndoMixin(FolderRuleMixin):
             announce_now(EVERY_ADMIN, About.LIBRARY)
 
     async def take_back_silent(self, viewer: Viewer, *, folder_id: str, person_id: str) -> bool:
-        """The Undo on a silent write's own History line: the same act as the press on its row of
-        Added without asking (`take_back_folder`), with no second line, since the Undo marks the
-        line it was pressed on. True if anything went back."""
         taken = await self._take_folder_back(viewer, folder_id=folder_id, person_id=person_id)
         return taken.files > 0 or taken.forgot
 
     async def take_back_folder(
         self, viewer: Viewer, *, folder_id: str, person_id: str
     ) -> FolderTakenOff:
-        """The press on a row of Organize > Folders > Added without asking: take a folder back from
-        the person it was added to, as ONE decision with its own Undo (`put_folder_back`)."""
         return await self._take_folder_back(
             viewer, folder_id=folder_id, person_id=person_id, record=True
         )
@@ -216,8 +190,6 @@ class UndoMixin(FolderRuleMixin):
                     object=LedgerObject(kind="person", id=person_id, name=name or None),
                 )
             announce(await self._told(connection, people=[person_id]), About.LIBRARY)
-        # The may-be card goes after the transaction, through the faces side's own door, as the
-        # pass takes one back when its reason goes. Its writer says nothing, so this rings.
         if await self._faces.withdraw_proposals(folder_id, person_id):
             announce_now(EVERY_ADMIN, About.LIBRARY)
         log.info("suggestions.folder_taken_back", folder_id=folder_id, files=removed)
@@ -233,10 +205,6 @@ class UndoMixin(FolderRuleMixin):
         linked: bool,
         refused: bool,
     ) -> bool:
-        """The Undo of `take_back_folder`: the person back on the files it took them off, as the
-        folder pass's own rows, the folder's answer back where it stood, the no forgotten where that
-        press said it, and the may-be card put up again by the pass's own rule. True if anything
-        came back."""
         if await self._access.get_folder(viewer, folder_id) is None:
             return False
         if person_id not in await self._access.visible_people(viewer, [person_id]):
@@ -264,10 +232,6 @@ class UndoMixin(FolderRuleMixin):
         return bool(written or relinked)
 
     async def take_back_filings(self, *, username_id: str, asset_ids: Sequence[str]) -> bool:
-        """Put back one filename filing. True if anything was actually put back.
-
-        **And the file is remembered as refused, in the same transaction.**
-        """
         if not asset_ids:
             return False
         async with self._store.write() as connection:
@@ -276,12 +240,10 @@ class UndoMixin(FolderRuleMixin):
             )
             if removed:
                 await self._store.refuse_filename_on(connection, asset_ids)
-                # The Username's wall and its Site's grid on other tabs let the files go.
                 announce(await self._told(connection, usernames=[username_id]), About.LIBRARY)
         return removed > 0
 
     async def take_back_username(self, viewer: Viewer, *, username_id: str) -> UsernameTakenOff:
-        """Take back every filing a file's own name made under one username, as ONE decision."""
         nothing = UsernameTakenOff(files=0, decision_id=None)
         username = await self._access.visible_username(viewer, username_id)
         if username is None:
@@ -344,8 +306,6 @@ class UndoMixin(FolderRuleMixin):
         filings: Sequence[NameFiling],
         refused: Sequence[str],
     ) -> bool:
-        """Undo `take_back_username`: the filings written back as they stood, and the refusals it
-        added forgotten. True if any filing came back."""
         if not filings:
             return False
         if await self._access.visible_username(viewer, username_id) is None:

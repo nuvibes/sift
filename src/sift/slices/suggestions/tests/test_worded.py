@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The file-name pass's decisions, worded when shown: never "own name", "made" or "number"."""
 
 from __future__ import annotations
 
@@ -69,7 +68,6 @@ def test_a_no_on_a_whole_username_says_who_took_how_many_off_which_username() ->
 
 
 def test_a_no_on_a_username_naming_no_file_is_left_to_its_stored_words() -> None:
-    """A record that does not say which username or which files has no line to word."""
     for held in ({"username_id": "01U", "files": []}, {"files": [["01A", "filename", 0, None]]}):
         assert filenames_said(_receipt({"kind": "declined", **held})) is None
 
@@ -121,8 +119,6 @@ def test_a_filing_that_carried_an_id_says_which() -> None:
 
 
 def test_a_receipt_that_recorded_too_little_is_not_worded_at_all() -> None:
-    """Said with a piece missing, a receipt would read as a different act: a filing of nothing,
-    a Photo Set of no photos. It is left to its stored title instead."""
     payloads: list[dict[str, object]] = [
         {"kind": "filed", "assets": ["01A"]},
         {"kind": "filed", "username_id": "01U"},
@@ -147,8 +143,6 @@ def test_a_receipt_whose_payload_is_not_an_object_is_not_worded() -> None:
 
 
 def test_the_card_words_its_decisions_with_the_passs_own_words() -> None:
-    """One wording for one decision, wherever it is drawn: the card hands its record to the same
-    reader rather than keeping a second copy of the words."""
     from typing import Any, cast
 
     from sift.slices.suggestions.queue import FiledFromFilenamesQueue
@@ -179,8 +173,6 @@ CONFIRMED: dict[str, object] = {
 
 
 def test_a_yes_on_a_folder_is_a_sentence_naming_the_person_and_the_folder() -> None:
-    """Never the receipt's title ("quillmoss \u2014 2 files"): the doer, the count, the person and
-    the folder, both linked by the reader, and the namesake said under it."""
     said = folders_said(
         _receipt(
             CONFIRMED,
@@ -202,7 +194,6 @@ def test_a_yes_on_a_folder_is_a_sentence_naming_the_person_and_the_folder() -> N
 
 
 def test_a_yes_naming_a_site_or_a_no_keeps_its_stored_words() -> None:
-    """A Site's Yes records no person, and a No records no filing: neither has a line to word."""
     assert folders_said(_receipt(CONFIRMED)) is None
     assert (
         folders_said(
@@ -250,8 +241,6 @@ def test_what_else_a_yes_wrote_is_said_under_it_and_nothing_when_it_wrote_nothin
 
 
 def test_a_yes_that_kept_no_standing_answer_names_the_folder_its_receipt_names() -> None:
-    """A folder whose every file was held back keeps no answer, so the folder the line names is
-    the one the receipt is about; a receipt naming no folder at all has no line to word."""
     odd: dict[str, object] = {"attributed": [], "remembered": [[""], "01F", []]}
     said = folders_said(_yes(odd, subjects=(Subject(kind="folder", id="01F", name="Shoots"),)))
     assert said is not None
@@ -260,7 +249,6 @@ def test_a_yes_that_kept_no_standing_answer_names_the_folder_its_receipt_names()
 
 
 def test_an_answer_that_named_a_site_or_a_username_names_and_links_it() -> None:
-    """A Yes that named a Site records the Site; an older one kept only the name in its title."""
     site = folders_said(
         _receipt(
             {"kind": "confirmed", "written": {"filed": [["01A", "01U"], ["01B", "01V"]]}},
@@ -284,9 +272,6 @@ def test_an_answer_that_named_a_site_or_a_username_names_and_links_it() -> None:
 
 
 def test_an_answer_on_a_folder_that_does_not_say_what_it_wrote_keeps_its_stored_words() -> None:
-    """Everything else a line needs is here, so what is missing is the only reason for no line: a
-    Yes with no record of what it wrote would read as "added 0 files", and an act this reader does
-    not know would read as a Yes."""
     known: dict[str, Any] = {
         "object_kind": "person",
         "object_id": "01P",
@@ -321,7 +306,6 @@ def test_a_no_on_a_folder_says_who_discarded_which_name_for_which_folder() -> No
 
 
 def test_a_folder_sift_added_on_its_own_names_the_folder_and_the_person() -> None:
-    """ "Added 904 files in the folder X to Y" named nobody doing it and linked neither."""
     held = {"folder_id": "01F", "person_id": "01P", "assets": ["01A", "01B"]}
     folder, person = (
         Named(kind="folder", id="01F", kind_said=True),

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press on many files is ONE act naming every file it wrote (`ledger.record_press`), and every
-reader still finds it from each file's side: the feed draws it as one line counting the files this
-viewer may see, a page of them at a time, and a file's own history still says the act."""
 
 from __future__ import annotations
 
@@ -29,8 +26,6 @@ _SEES = "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed) VAL
 async def _tagged(
     database: Database, access: Repository, *, hidden: int = 0
 ) -> tuple[Viewer, list[str], str]:
-    """An admin who sees every file but `hidden` of them (kept in their Hidden), and one press of a
-    tag on all of them."""
     admin = await create_user(database, Role.ADMIN)
     viewer = Viewer(id=admin.id, role=Role.ADMIN)
     files = await some_files(database, FILES)
@@ -58,7 +53,6 @@ async def test_a_tag_on_many_files_is_one_act_naming_every_file(
     assert {one.id for one in line.event.subjects} == set(files)
     assert line.event.object is not None and line.event.object.id == tag
 
-    # Every file's own history still says it, found from the file's side.
     for one in files:
         (act,) = [e for e in await events_of_asset(temp_db, viewer, one) if e.verb == "linked"]
         assert act.id == line.event.id
@@ -75,10 +69,8 @@ async def test_a_file_in_the_vault_leaves_the_rest_of_the_press_on_the_feed_unco
     seen, counted = await press_files(temp_db, viewer, line.event.id)
     assert counted == FILES - 2 and {one.id for one in seen} == set(files[2:])
 
-    # A visible file's own history keeps the act; a hidden one's is the vault's to keep.
     assert [e.id for e in await events_of_asset(temp_db, viewer, files[3]) if e.verb == "linked"]
 
-    # With the vault open, every file is named and counted.
     opened = Viewer(id=viewer.id, role=Role.ADMIN, show_hidden=True)
     assert (await press_files(temp_db, opened, line.event.id))[1] == FILES
 
@@ -86,8 +78,6 @@ async def test_a_file_in_the_vault_leaves_the_rest_of_the_press_on_the_feed_unco
 async def test_a_press_with_one_file_in_sight_is_said_on_the_feed_as_an_act_on_that_file(
     temp_db: Database, access: Repository
 ) -> None:
-    """Not "1 file": the feed names the one file this viewer may see, as an act on one file does,
-    with no count and no page of files behind it."""
     viewer, files, tag = await _tagged(temp_db, access, hidden=FILES - 1)
 
     (line,), _total = await presses_recent(temp_db, viewer, verb="linked")

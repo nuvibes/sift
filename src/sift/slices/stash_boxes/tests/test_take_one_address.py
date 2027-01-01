@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's usernames are taken from a linked box one address at a time: of two, the one ticked
-lands and the other does not."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ def test_of_two_addresses_only_the_one_ticked_is_taken(client: TestClient) -> No
 
     assert taken.status_code == 200, taken.text
     assert taken.json() == {"fields": 1}
-    # Filed under nothing here, so each address lands as a link on the person (`_attach`).
     links = client.get(f"/api/stash-boxes/record/person/{person}").json()["values"]["links"]
     assert FIRST["url"] in links
     assert SECOND["url"] not in links

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The server and the client agree about which tabs an entity page has, in order.
-
-`TABS_FOR` in `slices/related/router.py` decides which numbers the counts endpoint answers with, and
-`TABS_FOR` in `frontend/src/lib/entity/related.svelte.ts` which tabs are drawn: out of step, a tab
-has
-no number, or a number is counted for nothing. Files is first on every page.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 CLIENT = REPO / "frontend" / "src" / "lib" / "entity" / "related.svelte.ts"
 
-#: The client's declaration as text, matched rather than parsed.
 _CLIENT_BLOCK = re.compile(
     r"const TABS_FOR: Record<EntityKind, RelatedKind\[\]> = \{(.*?)\n\};", re.S
 )
@@ -55,7 +47,6 @@ def test_both_sides_know_about_the_same_kinds_of_page() -> None:
 
 
 def test_every_page_shows_exactly_the_walls_the_server_counts() -> None:
-    """Same walls, same order, on every kind of entity page."""
     server, client = _server_tabs(), _client_tabs()
     for kind in sorted(server):
         assert server[kind] == client[kind], (

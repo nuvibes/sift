@@ -1,4 +1,3 @@
-/* A wall inside a page about something: the band above its title, and none where it has none. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import EntityGrid from './EntityGrid.svelte';

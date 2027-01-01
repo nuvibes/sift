@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's page: the covers, links, notes, History and aliases drawn on it."""
 
 from __future__ import annotations
 
@@ -63,8 +62,6 @@ from sift.slices.people.service import (
 
 router = APIRouter(tags=["people"])
 
-# --- the covers, served -------------------------------------------------------------------------
-
 
 @router.get("/people/{person_id}/cover")
 async def person_cover(
@@ -113,8 +110,6 @@ def _link_view(link: Link, *, shown: bool) -> LinkView:
 
 
 async def _links_seen(access: Repository, viewer: Viewer, links: list[Link]) -> list[LinkView]:
-    """Links as this viewer is told about them: a link whose site they may not be shown reads as
-    UNFILED (no site id, no site name), and the link itself stays."""
     filed = sorted({link.site_id for link in links if link.site_id is not None})
     shown = await access.visible_sites(viewer, filed) if filed else {}
     return [_link_view(link, shown=link.site_id in shown) for link in links]
@@ -155,7 +150,7 @@ async def add_link(
     )
     if added is None:
         held = [link for link in await service.links_of(person_id) if link.url == body.url]
-        if not held:  # pragma: no cover (the conflict that produced None is exactly this row)
+        if not held:  # pragma: no cover
             raise _missing()
         added = held[0]
     (seen,) = await _links_seen(access, viewer, [added])
@@ -179,9 +174,6 @@ async def remove_link(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# --- notes ----------------------------------------------------------------------------------
-
-
 @router.get("/people/{person_id}/notes")
 async def notes_of_person(
     person_id: str,
@@ -194,9 +186,6 @@ async def notes_of_person(
     """
     person = await _require_person(service, viewer, person_id)
     return PersonNotes(notes=person.notes if viewer.is_admin else None)
-
-
-# --- history -------------------------------------------------------------------------------
 
 
 @router.get("/people/{person_id}/history")
@@ -213,11 +202,6 @@ async def history_of_a_person(
 ) -> HistoryPage:
     """What happened to this person, oldest first."""
     await _require_person(service, viewer, person_id)
-    # The registry is asked which kinds of decision can never be taken back, and the answer is
-    # handed to the read so it offers no Undo on those: the same question the file's history and
-    # the decisions screen ask, from the same place, because an affordance the server would refuse
-    # is worse than none. Asked of the REVERSERS rather than of the queues: a decision written by a
-    # pile that has since been retired is still one somebody can take back.
     final = [one.name for one in workbench.reversers if not one.reversible]
     events = await history_of_person(
         database,
@@ -227,7 +211,6 @@ async def history_of_a_person(
         bench=workbench,
         access=access,
     )
-    # A folded line stands for more files than it lists: a search reads all their names.
     also = (
         await run_names(database, await _runs(workbench, database, viewer, person_id))
         if q.strip()
@@ -241,7 +224,6 @@ async def history_of_a_person(
 async def _runs(
     workbench: Workbench, database: Database, viewer: Viewer, person_id: str
 ) -> list[Run]:
-    """The runs behind this person's folded lines, from the record's own reader."""
     reader = workbench.person_runs
     return [] if reader is None else await reader.of_person(database, viewer, person_id)
 
@@ -268,9 +250,6 @@ async def files_of_a_line_on_a_person(
         total=total,
         offset=offset,
     )
-
-
-# --- aliases --------------------------------------------------------------------------------
 
 
 @router.get("/people/{person_id}/aliases")
@@ -304,8 +283,6 @@ async def add_alias(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "this Person already has that alias"
         ) from None
-    # An alias is indexed beside the name it belongs to, so adding one changes what every file that
-    # person is on will match, and those files can be named.
     await reindexer.touched_many(await service.assets_of_person(person_id))
     return _alias_view(alias)
 
@@ -325,7 +302,5 @@ async def remove_alias(
     await _require_person(service, viewer, person_id)
     if not await service.remove_alias(person_id, alias_id, actor=Actor.user(viewer.id)):
         raise _missing()
-    # The other direction of the same thing: the alias was indexed on this person's files, and now
-    # is not. Removing one moves no `asset_people` row, so the set is the same after as before.
     await reindexer.touched_many(await service.assets_of_person(person_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)

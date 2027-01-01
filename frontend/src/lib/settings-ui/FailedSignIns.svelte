@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* How many sign-ins were refused this week, and whether any had the right password. */
 	/* LIVE: nothing moves it (read as the pane opens; no bell rings for a refused sign-in) */
 	import { onMount } from 'svelte';
 	import { FirstFew, Fold, Problem, ShowMore } from '$lib/components/common';
@@ -26,7 +25,6 @@
 	});
 </script>
 
-<!-- The total stands in the control column; where they came from and the warning under it. -->
 {#snippet said()}
 	{#if found}
 		{#if hours.length === 1}
@@ -72,7 +70,6 @@
 		list-style: none;
 	}
 
-	/* Read twice: somebody had the password. */
 	.caution {
 		color: var(--sift-warn);
 	}

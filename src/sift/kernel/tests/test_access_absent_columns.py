@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The panel under the absence of a dimension (`tags:none`): a column read as the stored one less
-the files carrying it is the column counted from the files the filter keeps, for every viewer,
-and it costs those files, not the library."""
 
 from __future__ import annotations
 
@@ -28,8 +25,6 @@ _FACETS = ["media", "tags", "people", "in", "rating", "collections"]
 
 
 async def _library(temp_db: Database, actors: Actors, plain: int) -> dict[str, str]:
-    """`plain` files with nothing on them, and six that carry tags, a person, a collection, over
-    two folders of one root; the admin rates and hides some, the guest is shown the root."""
     ids = {name: new_id() for name in ("root", "f1", "f2", "tag_a", "tag_b", "person", "coll")}
     async with temp_db.write() as c:
         await c.execute(
@@ -119,9 +114,6 @@ async def test_a_column_under_an_absence_is_the_column_its_files_give(
     monkeypatch: pytest.MonkeyPatch,
     dimension: str,
 ) -> None:
-    """Identical answers read as the stored column less the carrying files and counted from the
-    files kept, for the admin with the vault shut, open and as locked tiles, and a guest; with a
-    tag and a file hidden, and with nothing hidden."""
     ids = await _library(temp_db, actors, plain=30)
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
     asked = {"calls": 0}
@@ -141,7 +133,6 @@ async def test_a_column_under_an_absence_is_the_column_its_files_give(
             await hide(temp_db, "asset", ids["file0"], actors.admin.id)
         for viewer in _ways(actors):
             with monkeypatch.context() as patched:
-                # As before what the carrying files hold is counted, when they are read instead.
                 patched.setattr(read_file_facets.FileFacets, "_lacked", never)
                 patched.setattr(read_file_facets.FileFacets, "_absent", counted)
                 subtracted = await _columns(access, viewer, dimension)
@@ -150,7 +141,6 @@ async def test_a_column_under_an_absence_is_the_column_its_files_give(
                 walked.setattr(read_file_facets.FileFacets, "_absent", never)
                 assert subtracted == await _columns(access, viewer, dimension), (viewer, hidden)
             assert subtracted == await _columns(access, viewer, dimension), (viewer, hidden)
-    # Fewer files carry each dimension than lack it, so some column was read the stored way.
     assert asked["calls"] > 0
 
 
@@ -173,7 +163,6 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_panel_under_no_tags_costs_the_tagged_files_not_the_library(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """The panel under No tags is flat: four times the untagged files cost it nothing more."""
     ids = await _library(temp_db, actors, plain=100)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, actors.admin)

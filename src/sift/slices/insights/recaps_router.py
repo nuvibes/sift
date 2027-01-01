@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The recaps on the wire: the list with the one being announced, one recap opened, the cross.
-
-**A User reads only their own.** Every read is asked with the caller's id beside the recap's
-(`store.recap`), so somebody else's recap is not a row this route can find. It answers 404 (the
-same answer as an id that was never minted, and as a recap a locked vault leaves out), so the
-answer never says which of the three it was.
-
-**Opening marks it seen, on a GET.** Reading a recap is the act that ends its announcement, and the
-contract says so; nothing else about the recap moves, so a GET that is repeated, prefetched or
-replayed only ever draws the same moment again (`seen_at` is written once).
-"""
 
 from __future__ import annotations
 

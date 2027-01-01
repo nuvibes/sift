@@ -1,25 +1,10 @@
-// A confirm, a dialog's lead, an empty state and a notice say what happens and what is lost in
-// three sentences at most, each of 25 words at most; anything more goes under "More about this".
-//
-// The limits are `message_shape` in `tests/gates/data/vocabulary.json`. Each message is read the
-// way the screen joins it (`lib/messages.js`); its longest reading is judged. A message the source
-// cannot join (a sentence handed in whole at run time) is named in `ASSEMBLED` with the reason, so
-// it is never passed in silence. Not a ratchet: one is a failure.
-//
-//     node scripts/check_message_length.js           the gate
-//     node scripts/check_message_length.js --list    every message, longest first, as a table
-
 import { readFile } from 'node:fs/promises';
 
 import { messagesIn, verdict } from './lib/messages.js';
 import { everySvelteFile, fromSource, SOURCE } from './lib/tree.js';
 import { loadVocabulary } from './lib/vocabulary.js';
 
-/**
- * Messages the source cannot join, by `file  where` (`where` as the gate prints it), each with why
- * it passes unread.
- *
- * @type {Record<string, string>}
+/** @type {Record<string, string>}
  */
 export const ASSEMBLED = {
 	'lib/components/AssetGrid.svelte  Empty children':
@@ -88,7 +73,6 @@ export const ASSEMBLED = {
 		"the swap's waiting line, from a function over the session"
 };
 
-/** A test harness mounts a component to drive it; that is a test using it, not a screen. */
 const A_HARNESS = /\.test\.svelte$/;
 
 const limits = /** @type {any} */ (loadVocabulary()).message_shape;

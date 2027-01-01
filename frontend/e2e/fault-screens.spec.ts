@@ -2,9 +2,6 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* One failure is said once, with its reference, wherever a screen says it. The failing request is
- * answered here: the server these tests run has no such fault. */
-
 const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 
@@ -47,7 +44,6 @@ test('a toast of a failed press carries the reference, and opens the log', async
 	await expect(page.getByRole('searchbox', { name: 'Filter the log' })).toHaveValue(REFERENCE);
 });
 
-/** The boxes some words are drawn in: one for each line they are broken over. */
 async function boxesOf(line: Locator, words: string) {
 	return line.evaluate((node, wanted) => {
 		const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
@@ -83,7 +79,6 @@ for (const width of [1524, 375, 320]) {
 		await toggle.click();
 		const toast = page.locator('.toast').filter({ hasText: REFERENCE });
 		await expect(toast).toBeInViewport({ ratio: 1 });
-		// Pointed at, it stays up while it is measured.
 		await toast.hover();
 		const boxes = await boxesOf(toast.locator('.message'), REFERENCE);
 		expect(boxes).toHaveLength(1);

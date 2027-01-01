@@ -1,4 +1,3 @@
-/* The token copied, or said not to be, and how long it has waited by a clock of its own. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

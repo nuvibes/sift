@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The words of each viewer's own files, kept as an index of their own: true after every write,
-gone with the viewer, and read at a cost that does not follow files they may not be shown."""
 
 from __future__ import annotations
 
@@ -43,10 +41,8 @@ async def _slots(db: Database) -> dict[str, int]:
 
 
 async def _held(db: Database, slot: int | None = None) -> list[str]:
-    """The files in one viewer's index, or in every index."""
     found: list[str] = []
     for one in range(1, viewer_words.SLOTS + 1) if slot is None else [slot]:
-        # The table is one of a fixed set, named by a slot the module checks.
         # nosemgrep: sift-no-string-built-sql
         rows = await db.fetch_all("SELECT asset_id FROM " + viewer_words.table(one))  # noqa: S608
         found += [str(row["asset_id"]) for row in rows]
@@ -71,7 +67,6 @@ async def _file(db: Database, root_id: str, name: str) -> str:
 
 @pytest.fixture
 async def other(temp_db: Database, actors: Actors) -> Viewer:
-    """A second viewer who is not an admin."""
     return await create_user(temp_db, Role.GUEST)
 
 
@@ -79,7 +74,6 @@ async def other(temp_db: Database, actors: Actors) -> Viewer:
 async def library(
     access: Repository, actors: Actors, other: Viewer, temp_db: Database
 ) -> dict[str, list[str]]:
-    """Two files shared with the guest, and many more holding `zqxv` that only `other` is shown."""
     root_id = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -133,8 +127,6 @@ async def test_a_word_in_files_only_another_viewer_is_shown_costs_what_no_word_c
     library: dict[str, list[str]],
     temp_db: Database,
 ) -> None:
-    """`zqxv` is in sixty files of the other viewer's range and none of the guest's; `zqxu` is in
-    no file. The guest's read of each takes the same steps and finds nothing."""
     assert len(await _found(access, other, "zqxv")) == 60
     assert await _steps(temp_db, actors.guest, "zqxv") == await _steps(
         temp_db, actors.guest, "zqxu"
@@ -255,9 +247,6 @@ _RETITLE = "UPDATE assets SET title = ? WHERE id = ?"
 async def test_every_write_of_a_long_run_leaves_the_index_as_one_written_fresh(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed: int
 ) -> None:
-    """Shares, restricts, hides, filings, moves, files and things removed, a role changed, words
-    changed and indexed, a viewer made and removed, several in one write and writes stopped half
-    way: after each the index holds exactly the rows one written from the facts would."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await fixture_library(140, seed, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -306,8 +295,6 @@ async def test_every_write_of_a_long_run_leaves_the_index_as_one_written_fresh(
 async def test_a_viewers_closest_match_is_by_how_well_their_own_files_match(
     access: Repository, actors: Actors, library: dict[str, list[str]], temp_db: Database
 ) -> None:
-    """The file holding the word twice leads the newer file holding it once, for the guest as
-    for an admin; newest first would put them the other way round."""
     root = await temp_db.fetch_one("SELECT id FROM library_roots")
     assert root is not None
     twice = await _file(temp_db, str(root["id"]), "zqxr zqxr.mp4")
@@ -326,7 +313,6 @@ async def test_a_viewers_closest_match_is_by_how_well_their_own_files_match(
     assert await ordered(actors.guest, "newest") == [once, twice]
     assert await ordered(actors.guest, "relevance") == [twice, once]
     assert await ordered(actors.admin, "relevance") == [twice, once]
-    # ...and a link to one of them lands where that page shows it.
     kept = await access.word_matches(actors.guest, _searched("zqxr"))
     for place, asset_id in enumerate((twice, once)):
         assert place == await access.position_of(
@@ -335,8 +321,6 @@ async def test_a_viewers_closest_match_is_by_how_well_their_own_files_match(
 
 
 class _Texts(Counted):
-    """`Counted`, keeping each statement's text and what it bound."""
-
     def __init__(self, path: Any) -> None:
         super().__init__(path)
         self.ran: list[tuple[str, Any]] = []
@@ -351,8 +335,6 @@ _COLUMNS = ("media", "tags", "people", "in", "rating")
 
 
 async def _address(db: Database, viewer: Viewer, asked: AssetFilter) -> tuple[Any, list[str]]:
-    """One address as the service reads it: the list once, then the page and five columns; the
-    answers, and the statements after the list that walk the viewer's files again."""
     texts = _Texts(db.path)
     try:
         reads = FileReads(cast(Any, texts), cast(Any, None))
@@ -386,12 +368,8 @@ async def _tagged(db: Database, files: list[str]) -> str:
 async def test_every_column_of_an_address_reads_the_list_matched_once(
     access: Repository, actors: Actors, library: dict[str, list[str]], temp_db: Database
 ) -> None:
-    """Typed words, a tag, and both: after the one list no read of the page or of the five
-    columns walks the viewer's files again, Rating's included, and the answers are the ones the
-    reads give with no list."""
     tag = await _tagged(temp_db, [library["shared"][0], library["kept"][0]])
     words, tagged = Where("text_match"), Where("tags", (tag,))
-    # The last as a wall opened from a Username asks it: the filter's own ALL inside the wall's.
     for where, text in (
         ((words,), "zqxw"),
         ((tagged,), None),
@@ -446,7 +424,6 @@ async def _page_steps(
 async def mostly_shown(
     access: Repository, actors: Actors, library: dict[str, list[str]], temp_db: Database
 ) -> list[str]:
-    """Enough more files shared with the guest that their pages walk the library's order."""
     root = await temp_db.fetch_one("SELECT id FROM library_roots")
     assert root is not None
     more = [await _file(temp_db, str(root["id"]), f"more {n}.mp4") for n in range(70)]
@@ -457,7 +434,6 @@ async def mostly_shown(
 
 async def _set(db: Database, column: str, value: str, files: list[str]) -> None:
     for asset_id in files:
-        # The column is named by the test itself; the value is bound.
         # nosemgrep: sift-no-string-built-sql
         await db.execute(f"UPDATE assets SET {column} = ? WHERE id = ?", (value, asset_id))  # noqa: S608
 
@@ -465,8 +441,6 @@ async def _set(db: Database, column: str, value: str, files: list[str]) -> None:
 async def test_a_value_only_files_they_are_not_shown_carry_costs_a_page_what_no_value_costs(
     actors: Actors, library: dict[str, list[str]], mostly_shown: list[str], temp_db: Database
 ) -> None:
-    """A filter on a file's own row: sixty files the guest is not shown pass it, and their page
-    costs what it costs for a value no file carries."""
     await _set(temp_db, "vcodec", "zqcd", library["kept"])
     carried = await _page_steps(
         temp_db, actors.guest, AssetFilter(where=AllOf((Where("vcodec", ("zqcd",)),)))
@@ -485,9 +459,6 @@ async def test_a_kind_the_files_they_are_not_shown_are_of_costs_a_walked_page_no
     temp_db: Database,
     sort: str,
 ) -> None:
-    """A page of one kind, walked in the library's order past sixty files the guest is not
-    shown: the same steps whether those files are of that kind or of another, in an order their
-    own keys hold and in one they don't."""
     asked = AssetFilter(where=AllOf((Where("media_type", ("video",)),)))
     await _set(temp_db, "media_type", "image", library["kept"])
     another = await _page_steps(temp_db, actors.guest, asked, sort)
@@ -503,8 +474,6 @@ async def test_conditions_keeping_more_files_than_a_list_stands_for_are_read_wit
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Past the most a list stands for conditions alone with, none is made; with words it is,
-    since those bound it."""
     tag = await _tagged(temp_db, library["shared"])
     tagged = AssetFilter(where=AllOf((Where("tags", (tag,)),)))
     both = AssetFilter(where=AllOf((Where("text_match"), Where("tags", (tag,)))), text="zqxw")
@@ -523,8 +492,6 @@ async def test_a_filter_one_stored_count_answers_with_many_files_reads_no_list(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A Person's files are counted as they are linked: past the most a list stands for there,
-    the count alone says so."""
     person = new_id()
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at, name_sort) VALUES (?, ?, ?, ?)",

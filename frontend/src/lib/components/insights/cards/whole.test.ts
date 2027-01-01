@@ -5,7 +5,6 @@ import { shedToFit } from './whole';
 const LEAST = ['.said', '.context', '.tally'];
 const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
 
-/* A card `has` high; its words are as high as the parts still shown, each 20, under a 40 head. */
 function words(has: number, parts: string[] = ['context', 'said', 'tally']): HTMLElement {
 	const card = document.createElement('div');
 	card.className = 'card';
@@ -100,7 +99,6 @@ describe("a tile's words at the card's edge", () => {
 		block.classList.add('quiet');
 		const sentence = block.firstElementChild as HTMLElement;
 		sentence.style.lineHeight = `${LINE}px`;
-		// Seven lines when nothing holds it to fewer.
 		const drawn = () => LINE * Math.min(7, parseInt(kept()) || 7);
 		const kept = () => block.style.getPropertyValue('--said-lines');
 		sentence.getBoundingClientRect = () => ({ height: drawn() }) as DOMRect;
@@ -139,7 +137,6 @@ describe("a tile's words at the card's edge", () => {
 			block.getBoundingClientRect = () => box(0, high);
 		};
 		first.getBoundingClientRect = () => box(0, 40);
-		// The figure on two lines, and on one once it is smaller.
 		last.getBoundingClientRect = () => box(40, block.hasAttribute('data-tight') ? 90 : 130);
 		stretched(100);
 		shedToFit(block, LEAST);

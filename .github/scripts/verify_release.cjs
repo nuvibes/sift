@@ -1,14 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// Checks one published release the way an installed copy will: with the desktop shell's own
-// verifier and the public key compiled into it. A release this refuses is one no installed copy
-// would take, so it fails here first.
-//
-//   node .github/scripts/verify_release.cjs <folder of downloaded assets> <tag>
-//
-// Needs the shell compiled (`npm run build` in desktop/). Refuses when the tag, the installer's
-// name, the signed manifest and pyproject.toml disagree about the version, when either signature
-// does not verify, or when the installer's SHA-256 is not the one both signed files name.
 
 'use strict';
 
@@ -19,9 +9,6 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
-// The verifier sits in a module that imports Electron for its other half. Nothing used here
-// touches it, and outside Electron the package would try to fetch its binary, so it is stood in
-// for by an empty object.
 const load = Module._load;
 Module._load = function (request, ...rest) {
 	return request === 'electron' ? {} : load.call(this, request, ...rest);

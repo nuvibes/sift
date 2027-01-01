@@ -1,5 +1,3 @@
-/* Something taken from this account while a wall's page is on its way: the answer coming was read
-   before it, so the page is asked for again and the first answer is never drawn. */
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +34,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** The answers asked for, handed over by the test. */
 function pending<T>() {
 	const out: ((value: T) => void)[] = [];
 	return { out, ask: () => new Promise<T>((settle) => out.push(settle)) };
@@ -44,7 +41,6 @@ function pending<T>() {
 
 const settled = () => new Promise((done) => setTimeout(done, 0));
 
-/** A wall as a screen mounts one: its catch-up following the library's bell. */
 function mounted() {
 	const grid = new Grid();
 	grid.containerWidth = 1000;

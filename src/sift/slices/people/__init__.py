@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""People, Usernames and Sites: attribution as three things rather than one.
-
-    Site       the site or source          Instagram, TikTok, a studio
-    Username   one name on one site        a name on Instagram
-    People     the human depicted          a person, across every site they appear on
-
-They vary independently: one person holds usernames on five sites, one username posts several
-people, one site hosts thousands of usernames.
-
-The same name on two sites is **two usernames**: `UNIQUE(site_id, name)`, not `UNIQUE(name)`.
-
-This slice owns no table: the access layer holds them, because a grant can name a person or a
-site and its one resolver (name, alias, linked username) joins them.
-"""
 
 from __future__ import annotations
 

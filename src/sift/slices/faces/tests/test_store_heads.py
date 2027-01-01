@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The first faces of every card on a page of people, read for the page in one go."""
 
 from __future__ import annotations
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to, so a slice test's
-# database has it. Registration happens at import and the fixtures migrate at setup.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -21,8 +18,6 @@ pytestmark = pytest.mark.integration
 async def test_each_cards_surest_faces_are_one_read_for_the_page(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """The surest matched faces of every card on the page, each person's as `surest_matched`
-    pages them, read in one statement."""
     track_ids = await record(store, clip.asset.id, count=5)
     busy = await make_person(temp_db, "Ada Lovelace")
     quiet = await make_person(temp_db, "Grace Hopper")

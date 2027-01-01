@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No over a long run of one person's faces, as a task: the press is answered with the count
-immediately and the refusal runs here, a page a write, where the Task Queue shows it."""
 
 from __future__ import annotations
 
@@ -13,14 +11,10 @@ log = get_logger(__name__)
 
 FACE_REFUSE = "face_refuse"
 
-#: The most faces an answer over a person covers inside the request; a longer No is this task and
-#: a longer Yes is `jobs_agree.FACE_AGREE`.
 IN_REQUEST_AT_MOST = 200
 
 
 async def refuse(context: JobContext, *, service: FaceService) -> None:
-    """Refuse the faces the press named (`track_ids`) as its person, as the user who pressed. A
-    face answered since the press is left as it was answered (the run reads them again)."""
     if not await service.enabled():
         log.info("faces.job.skipped", job=FACE_REFUSE, reason="switched off")
         return
@@ -43,8 +37,6 @@ async def refuse(context: JobContext, *, service: FaceService) -> None:
 
 
 async def answer_filed(context: JobContext, *, service: FaceService) -> None:
-    """Yes or No over the files the press named (`asset_ids`), as the user who pressed. The
-    service narrows them again, so a file answered since the press is left as it was answered."""
     if not await service.enabled():
         log.info("faces.job.skipped", job=FACE_FILED_ANSWER, reason="switched off")
         return
@@ -66,7 +58,6 @@ async def answer_filed(context: JobContext, *, service: FaceService) -> None:
 
 
 def register_refusing(service: FaceService) -> None:
-    """The tasks a long No about a person runs as; beside `register_agreeing`."""
     register_handler(
         FACE_REFUSE,
         lambda context: refuse(context, service=service),

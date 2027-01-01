@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file sits on the disk is an admin's to know.
-
-Every field a guest's answer can hold is read off the API description, and each one named like a
-place is listed here with why it tells a guest none. A new one fails until it is listed.
-"""
 
 from __future__ import annotations
 
@@ -19,10 +14,8 @@ from tests.gates.test_authz_matrix import MATRIX
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: A field's name that says it may hold a place on the disk.
 _PLACE = re.compile(r"(^|_)(path|paths|where|location|locations|folder|directory|dir|root)($|_)")
 
-#: Each such field a guest's answer can hold, and what it holds for a guest.
 TOLD_NOTHING: dict[str, str] = {
     "AssetDetail.where": "None for a guest",
     "FolderDetail.root_id": "an id, which names nothing",

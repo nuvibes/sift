@@ -1,18 +1,8 @@
-/*
- * Marking the cell a control is about, while the pointer is on it.
- *
- * Four handlers is not much to prove. What is worth proving is the part easiest to get wrong:
- * WHEN the question is asked. A control that acts on
- * whatever is selected has to ask at the moment the pointer arrives, or it marks the cell that was
- * chosen when the component was built, which is a wash on the wrong rectangle, and a wash on the
- * wrong rectangle is worse than none at all.
- */
 import { describe, expect, it } from 'vitest';
 
 import { aims, aimsAtChosen } from './aim';
 import type { Wall } from './wall.svelte';
 
-/** Just enough wall for the two things this reads. */
 function aWall(everyCell = false): Wall {
 	return { aiming: null, everyCell } as unknown as Wall;
 }
@@ -32,8 +22,6 @@ describe('pointing at a control that names a cell', () => {
 	});
 
 	it('answers the keyboard the same way it answers the pointer', () => {
-		// The whole row is reachable by tab, and somebody moving through it is asking the same
-		// question about the same cells.
 		const wall = aWall();
 		const handlers = aims(wall, 0);
 
@@ -71,8 +59,6 @@ describe('a control that acts on whatever is chosen', () => {
 	});
 
 	it('marks every cell while the whole wall is selected', () => {
-		// The verb really does land on all of them then, and a wash on one would be a lie about
-		// what is about to happen.
 		const wall = aWall(true);
 
 		aims(
@@ -84,14 +70,7 @@ describe('a control that acts on whatever is chosen', () => {
 	});
 });
 
-/*
- * A CONTROL THAT LEAVES THE PAGE WHILE POINTED AT LETS GO.
- *
- * An element taken out of the page fires no `mouseleave` and no `blur`, so a panel shut with Escape
- * over "Cell 2" would leave the wash on the wall with nothing on screen able to take it off.
- */
 describe('a control taken off the page while it is pointed at', () => {
-	/** Spread onto an element, pointed at, and the element's attachment run and torn down. */
 	function onto(handlers: ReturnType<typeof aims>) {
 		const [key] = Object.getOwnPropertySymbols(handlers);
 		const node = document.createElement('button');
@@ -127,8 +106,6 @@ describe('a control taken off the page while it is pointed at', () => {
 	});
 
 	it('leaves a neighbour spreading the SAME handlers alone', () => {
-		/* A cell's bar spreads one object over ten controls. One of them going while the pointer is on
-		   another is not the pointed-at control leaving. */
 		const wall = aWall();
 		const shared = aims(wall, 2);
 		const pointed = onto(shared);

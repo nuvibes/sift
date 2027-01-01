@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The device's model store is where every reader looks, and never a library's own data folder.
-
-The one-time move of a library's own copies into the store is retired (see `kernel.ml.store`);
-what stays is the rule it served: the face, Smart Search and watermark models and the graphics-card
-runtime are read from `Settings.models_dir`, once per device, whichever library asks.
-"""
 
 from __future__ import annotations
 
@@ -37,12 +31,7 @@ def test_every_reader_reads_the_store(tmp_path: Path) -> None:
     assert runtime.parent.name == accel.FOLDER
 
 
-# --- a partial download that is wrong, or unwanted -----------------------------------------------
-
-
 class Answer:
-    """One answer from memory: a status and its body."""
-
     def __init__(self, status: int, body: bytes = b"") -> None:
         self.status = status
         self.headers = {"Content-Length": str(len(body))}
@@ -60,8 +49,6 @@ class Answer:
 
 
 class Server:
-    """Answers each request in turn, and keeps the range each one asked for."""
-
     def __init__(self, *answers: Answer | BaseException) -> None:
         self.answers = list(answers)
         self.ranges: list[str | None] = []
@@ -142,7 +129,7 @@ async def test_a_damaged_archive_is_refused_and_leaves_nothing_behind(
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr("reader.onnx", member)
     data = bytearray(archive.read_bytes())
-    data[45] ^= 0xFF  # inside the member's compressed bytes, so reading it fails its check
+    data[45] ^= 0xFF
     archive.write_bytes(bytes(data))
     weight = _weight(member, member="reader.onnx")
 
@@ -164,7 +151,6 @@ async def test_a_connection_that_fails_offers_the_file_by_hand(probe: WeightStor
     with pytest.raises(WeightError) as failed:
         await probe.fetch(weight, session_factory=lambda: Server(refused))
 
-    # The client's own words last, after everything a person reads.
     assert str(failed.value) == (
         "Sift couldn't download the reader model. "
         + fetch.REFUSED.format(host="models.example.test")
@@ -175,7 +161,6 @@ async def test_a_connection_that_fails_offers_the_file_by_hand(probe: WeightStor
 
 
 async def test_a_refused_certificate_fails_its_task_without_a_retry(probe: WeightStore) -> None:
-    """The same certificate is refused on the next ask a second later, so no attempt is spent on it."""
     check = ssl.SSLCertVerificationError(1, "unable to get local issuer certificate")
     check.verify_code = 20
     refused = aiohttp.ClientConnectorCertificateError(

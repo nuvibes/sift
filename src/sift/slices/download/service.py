@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The download ledger and the sites' saved cookies, and the one entry point capture calls.
-
-The ledger is the `downloads` table, with the hash that lets a re-dropped link be skipped rather
-than fetched twice; the saved cookies are `site_connections` and the sealed jars behind them; and
-`submit_url` queues a link pasted on the capture screen under the same guards as one dropped on a
-folder. One module per act (`service_base`, `service_listing`, `service_controls`,
-`service_ledger`, `service_connections`, over `service_views` and `service_sites`); this module is
-the door the rest imports.
-"""
 
 from __future__ import annotations
 
@@ -48,9 +39,7 @@ from sift.slices.download.service_views import UsernameFrom as UsernameFrom
 
 
 class DownloadService(DownloadConnections):
-    """The ledger, the sites' cookies, and the URL door. Held on the application, one per database."""
+    pass
 
 
-#: The download ledger, under the part the kernel declares as `URL_IMPORTER`, named from it so a
-#: rename cannot leave capture looking up a name nothing answers to.
 SERVICE: Part[DownloadService] = Part(URL_IMPORTER.name)

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap's own files are read for their digest from the data folder, which can share a library
-folder's disk: a disk that stops answering ends the read."""
 
 from __future__ import annotations
 

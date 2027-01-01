@@ -29,7 +29,6 @@ GATES = ROOT / "scripts" / "coverage_gate_seconds.tsv"
 
 
 def sessions(run: Path, kind: str) -> list[dict[str, float]]:
-    """The seconds by name in each file of that kind, in the run's folder and the ones in it."""
     found = []
     for path in sorted([*run.glob(f"*.{kind}"), *run.glob(f"*/*.{kind}")]):
         lines = (line.partition("\t") for line in path.read_text(encoding="utf-8").splitlines())
@@ -42,7 +41,6 @@ def one_run(run: Path) -> tuple[dict[str, float], dict[str, float]]:
 
 
 def middle(runs: list[dict[str, float]]) -> dict[str, float]:
-    """Each name's middle time over the runs that timed it."""
     seen: dict[str, list[float]] = defaultdict(list)
     for run in runs:
         for name, seconds in run.items():
@@ -51,7 +49,6 @@ def middle(runs: list[dict[str, float]]) -> dict[str, float]:
 
 
 def rewrite(path: Path, times: dict[str, float], heading: str, places: int) -> None:
-    """The file's leading comment, or `heading` for a new file, then a line a name."""
     kept = heading
     if path.is_file():
         text = path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -81,7 +78,6 @@ def main(argv: list[str]) -> int:
     if files:
         rewrite(FILES, files, FILES_HEADING, 1)
     if gates:
-        # Whole seconds: the shell that deals the gates reads no fraction.
         rewrite(GATES, gates, "", 0)
     print(f"{len(files)} test files and {len(gates)} gates timed over {len(runs)} run(s)")
     return 0 if files or gates else 1

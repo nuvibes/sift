@@ -1,12 +1,3 @@
-/* The swap screens, drawn: the token with its sentence, the code before anything else, the offer's
- * rows and whole screen with Take and Skip, the progress with the session's own estimate, and the
- * Swaps block on Privacy.
- *
- * What is held here is what only a drawing can show: the sentence beside the token word for word,
- * a Skip reaching the answer that is sent, the shared-files sentence, the unticked files that are
- * already here, and that nothing on any of these screens is an address.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import OfferScreen from './OfferScreen.svelte';
@@ -21,9 +12,7 @@ import * as settings from '$lib/settings-ui/settings';
 import { noServerAt } from '../../../test-setup';
 import { DIRECTION, SESSION } from './samples';
 
-// The Start panel's settings link pulls the settings store in, which reads the settings once.
 noServerAt('/api/settings');
-// Send and receive's folder chooser reads the library's folders and the download settings.
 noServerAt('/api/library/folders', '/api/site-options', '/api/search/saved');
 import type { OfferScreen as Screen, PersonRow, SwapSession } from './swap';
 
@@ -50,7 +39,6 @@ vi.mock('./swap', async (real) => ({
 
 const SENTENCE = "This token holds your VPN's address, not your home's, and it works once.";
 
-/** A dotted IPv4 address anywhere in what is drawn. */
 const ADDRESS = /\b\d{1,3}(?:\.\d{1,3}){3}\b/;
 
 let host: HTMLElement;
@@ -257,7 +245,6 @@ describe('the offer', () => {
 			}),
 			ontake: () => undefined
 		});
-		// Said before it is opened: the answer tells them which of these are here.
 		expect(where.textContent).toContain(
 			"The other person can tell which of these files you already have, because Sift doesn't download them again."
 		);
@@ -299,8 +286,6 @@ describe('the offer', () => {
 
 describe('what a swap carries, as a size', () => {
 	it('the offer says everything offered, and what taking these would bring as people are skipped', async () => {
-		// Weighed always, the whole offer too, for its room: here the whole does not fit and
-		// the answer without the second person does.
 		const room = (fits: boolean) => ({ fits, needed: 1_000_000, free: 2_000_000, folder: 'Inbox' });
 		api.weighAnswer.mockImplementation(async (_id: string, skipped: number[]) =>
 			skipped.length
@@ -572,9 +557,7 @@ describe('the progress', () => {
 		expect(text).toContain('1 of 2 files sent');
 		expect(text).toContain('3.0 GB of 6.0 GB');
 		expect(text).toContain('Receive');
-		// Answered here, nothing moving yet: the first file is on its way.
 		expect(text).toContain('In progress');
-		// 3 GB left at 80 Mbit/s, the one direction moving: five minutes, as every estimate says it.
 		expect(text).toContain('Under 5 minutes left');
 		expect(text).not.toMatch(ADDRESS);
 	});
@@ -619,7 +602,6 @@ describe('the progress', () => {
 		const text = (where.textContent ?? '').replace(/\s+/g, ' ');
 		expect(text).toContain('17 MB/s on 14 streams');
 		expect(text).toContain('60 MB Done');
-		// The finished direction's last rate is never drawn.
 		expect(text).not.toContain('1.0 MB/s');
 	});
 
@@ -635,7 +617,6 @@ describe('the progress', () => {
 	});
 
 	it('says received and filed on the receiving side, and the sender as it was', () => {
-		// 30 received, 12 of them filed so far: the landing is behind the pieces arriving.
 		const receiving = draw(SwapProgress, {
 			session: { ...session(), received_files: 30 } as SwapSession,
 			onend: () => {}
@@ -700,11 +681,7 @@ describe('the progress', () => {
 
 describe('Start the Swap, the tunnel chooser', () => {
 	it('re-reads the tunnels when a setting moves, so one imported while the panel is open is offered', async () => {
-		// The default for swaps, which the selection waits for: none chosen.
 		vi.spyOn(settings, 'fetchSettingValues').mockResolvedValue(new Map());
-		/* A tunnel imported on the Sites pane while this panel stands open must appear in the
-		   chooser without a reload, not only the list read once on arrival. Every tunnel route
-		   rings the settings bell, and the chooser reads again on it. */
 		api.swapTunnels.mockResolvedValue([{ id: 't1', name: 'Tunnel one', can_host: false }]);
 		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {} });
 		await vi.waitFor(() => expect(where.textContent).toContain('Tunnel one'));
@@ -718,10 +695,8 @@ describe('Start the Swap, the tunnel chooser', () => {
 		flushSync();
 		await tick();
 		await vi.waitFor(() => expect(api.swapTunnels).toHaveBeenCalledTimes(2));
-		// The chooser holds the tunnel that can host, or the first: with none able, the first stays.
 		const chooser = where.querySelector('[aria-label="Tunnel"]');
 		expect(chooser?.textContent).toContain('Tunnel one');
-		// The second is offered once the list opens; the options are the chooser's own rows.
 		expect(api.swapTunnels).toHaveBeenCalledTimes(2);
 	});
 });
@@ -733,10 +708,8 @@ describe('Settings > Swaps > Your device ID', () => {
 		await vi.waitFor(() => expect(where.textContent).toContain('ABCD-EFGH-IJKL-MNOP'));
 		expect(where.textContent).toContain('Your device ID');
 		expect(where.querySelector('[id="swaps.device_id"]')).not.toBeNull();
-		// The swap starts from the Swap screen alone: no row here starts one or lists the tunnels.
 		expect(where.textContent).not.toContain('Start or join a Swap');
 		expect(where.textContent).not.toContain('Tunnels that can host a swap');
-		// The reset waits behind the row's three dots, and the menu row only asks.
 		const more = where.querySelector<HTMLButtonElement>('[aria-label="More for your device ID"]');
 		expect(more, 'no three dots on the id row').toBeTruthy();
 		more?.click();

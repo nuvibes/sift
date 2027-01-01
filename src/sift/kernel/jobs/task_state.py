@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How one task stands: the one record every screen prints, decided here and nowhere else.
-
-What a screen says of a state is the screen's; what the state is, how much is left and when it
-ends are read from here, so two screens can't answer the same question by two rules."""
 
 from __future__ import annotations
 
@@ -46,7 +42,7 @@ class HeldBy(StrEnum):
     BENCHMARK = "benchmark"
     DATABASE_CHECK = "database_check"
     NO_ROOM = "no_room"
-    PASSWORD = "password"  # noqa: S105 (a reason, not a secret)
+    PASSWORD = "password"  # noqa: S105
     OTHER_TASKS = "other_tasks"
 
 
@@ -73,7 +69,6 @@ class Outcome(StrEnum):
 
 
 def outcome_of(state: JobState, ending: Ending | None) -> Outcome:
-    """How a finished run ended, from its row."""
     return Outcome(state.value if ending is None else ending.value)
 
 
@@ -167,7 +162,6 @@ class LastRun(Wire):
 
 
 def last_run_of(run: TaskRun) -> LastRun | None:
-    """A finished run of one job and what it started, or None while it goes."""
     if run.finished_at is None:
         return None
     return LastRun(
@@ -181,13 +175,9 @@ def last_run_of(run: TaskRun) -> LastRun | None:
 def last_of_pass(
     run: RunRecord | Run | None, products: Sequence[str] = (), ended: int | None = None
 ) -> LastRun | None:
-    """How a pass's last run ended, from the work ledger, or None for none finished: of one shared
-    with other tasks, the part of it that made these `products`. `ended`: when the work of a run
-    still open ran out, whose close waits out a gap for more."""
     over = None if run is None else run.finished_at if ended is None else ended
     if run is None or over is None:
         return None
-    # A run stopped part way is canceled, never done.
     outcome = Outcome.DONE
     if run.stopped:
         outcome = Outcome.CANCELED
@@ -251,11 +241,8 @@ class TaskRecord(Wire):
 
 @dataclass(frozen=True, slots=True)
 class Facts:
-    """What is known of a task at one moment, before any of it is judged."""
-
     on: bool = True
     ready: bool = True
-    #: Whether some of its work runs though it is not ready (`Readiness.part`).
     part: bool = False
     problem: str | None = None
     lacks: ModelsOf | None = None
@@ -263,10 +250,7 @@ class Facts:
     later: Later | None = None
     running: int = 0
     waiting: int = 0
-    #: Its tasks that wait for what this device lacks: `problem` says what, on a pass that is
-    #: ready itself, too, where one task makes its work and another's.
     parked: int = 0
-    #: Whether its run goes on between two of its tasks: more of its files are on their way.
     going_on: bool = False
     making: Sequence[str] = ()
     left: Left = field(default_factory=Left)
@@ -277,7 +261,6 @@ class Facts:
 
 
 def _all_parked(facts: Facts) -> bool:
-    """Whether what it has left waits for what another pass lacks, and nothing else is coming."""
     return (
         facts.parked > 0
         and facts.problem is not None
@@ -289,11 +272,8 @@ def _all_parked(facts: Facts) -> bool:
 
 def _doing(facts: Facts) -> Doing:
     paused = facts.held is not None and facts.held.by is HeldBy.PAUSED
-    # A task of work that can't run here starts, finds that out and is blocked: it does nothing.
     working = facts.running > 0 and (facts.ready or facts.part)
     if paused and (working or (facts.on and facts.ready)):
-        # Said while it finishes the files in hand, too: nothing new of it starts. One turned off,
-        # or not able to run here, says that: Resume would start nothing.
         return Doing.HELD
     if working:
         return Doing.WORKING
@@ -312,18 +292,13 @@ def _doing(facts: Facts) -> Doing:
     return Doing.DUE if facts.waiting else Doing.IDLE
 
 
-#: The states with an end to count down to.
 _ENDING = frozenset({Doing.WORKING, Doing.DUE})
 
 
 def record_of(facts: Facts) -> TaskRecord:
-    """The record: the state, and only what goes with it. A reason is there with its state alone,
-    and an end only where something counts down to it."""
     state = _doing(facts)
-    # Of files only a press starts, none has begun: nothing counts down to their end.
     begun = not 0 < facts.left.total == facts.left.on_request
     timed = state in _ENDING
-    # At rest only as far as is counted: nothing says up to date before the count has landed.
     priced = facts.ends is not None and facts.ends.unknown is None
     counting = facts.ends is not None and facts.ends.unknown is NoEnd.COUNTING
     return TaskRecord(
@@ -346,13 +321,11 @@ def record_of(facts: Facts) -> TaskRecord:
     )
 
 
-#: How many files each product was tried on and can't be made for, as one user sees the library.
 Refused = Callable[["Viewer"], Awaitable[Mapping[str, int]]]
 
 
 def with_refused(
     record: TaskRecord, products: Sequence[str], refused: Mapping[str, int]
 ) -> TaskRecord:
-    """The record with what this user is told its `products` could not be made for."""
     mine = {key: refused[key] for key in products if refused.get(key)}
     return record.model_copy(update={"refused": mine}) if mine else record

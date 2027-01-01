@@ -2,27 +2,13 @@ import { expect, test } from './test';
 import { existsSync } from 'node:fs';
 import { signInAsAdmin } from './admin';
 
-/** Whether the private gallery is nested in this tree. See the root .gitignore. */
 const GALLERY_HERE = existsSync(new URL('../src/routes/design/+page.svelte', import.meta.url));
 
-/*
- * A covered run of text leaves no letter on the screen, frost and all.
- *
- * `Covered` wears a soft edge and a blurred band of light so it reads as text out of focus rather
- * than a hard tile. The unit test holds the rules (transparent text, an opaque ground, the blur on
- * a layer of its own); this holds what came out of the renderer: the middle of the covered box,
- * photographed, is one smooth ground with no letter shapes in it, while the same text shown is
- * all edges. The two are three orders of magnitude apart (about 9 against about 9700 on the
- * gallery's specimen at 3x), so the floor sits well clear of both.
- */
-
-/** The spread of the light in the middle of the nth covered box of the gallery's specimen. */
 async function spread(page: import('@playwright/test').Page, nth: number): Promise<number> {
 	const box = page.locator('section[data-names="Covered"] .covered').nth(nth);
 	await box.scrollIntoViewIfNeeded();
 	const at = await box.boundingBox();
 	if (!at) throw new Error('the specimen drew no box');
-	// A veil in from every edge, where the soft edge has ended and only the ground is left.
 	const inset = 4;
 	const png = await page.screenshot({
 		clip: {
@@ -67,7 +53,6 @@ test('a covered box photographs as a smooth ground, and the same text shown does
 	const covered = await spread(page, 0);
 	const shown = await spread(page, 1);
 
-	// The known positive first: shown, the letters are there to be found.
 	expect(shown).toBeGreaterThan(1000);
 	expect(covered).toBeLessThan(60);
 });

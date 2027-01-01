@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The picture work of a face pass runs beside the models, and answers what it answered in place.
-
-The steps are run here, through the same codec and shared block the model process uses
-(`steps.run_here`); the stand-in model's answer is a function of the exact bytes it is handed,
-so a blob that changed by one bit finds different faces.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +38,6 @@ def _seed(array: np.ndarray) -> int:
 
 
 def _detector_answer(blob: np.ndarray) -> list[np.ndarray]:
-    """A detector's nine outputs, decided by the blob's bytes: a few faces at the middle scale."""
     rng = np.random.default_rng(_seed(blob))
     size = blob.shape[-1]
     scores, edges, marks = [], [], []
@@ -65,8 +58,6 @@ def _recognizer_answer(blob: np.ndarray) -> list[np.ndarray]:
 
 
 class Model:
-    """A model process stand-in for a detector: answers each blob and keeps it."""
-
     def __init__(self, answer: Callable[[np.ndarray], list[np.ndarray]]) -> None:
         self.answer = answer
         self.blobs: list[np.ndarray] = []
@@ -78,8 +69,6 @@ class Model:
         return self.answer(blob)
 
     def run_shared(self, loaded: Loaded | None, blob: SharedBlock) -> list[SharedBlock]:
-        """`run`, as the model's process answers: the input mapped from its block, the outputs
-        left in blocks of their own, both kept for a test to see they were let go."""
         self.handed.append(blob)
         answer = [SharedBlock.create(one) for one in self.run(loaded, blob.array)]
         self.answered.extend(answer)
@@ -87,9 +76,6 @@ class Model:
 
 
 class Pool:
-    """The preparation pool's stand-in: runs each step here, through the same codec, and records
-    which were asked."""
-
     def __init__(self) -> None:
         self.asked: list[str] = []
 
@@ -102,9 +88,6 @@ class Pool:
 
 
 class Beside:
-    """A model process stand-in for a recognizer: runs its step here and records it, and refuses
-    a bare model run, which would mean the server prepared a blob itself."""
-
     def __init__(self, answer: Callable[[np.ndarray], list[np.ndarray]]) -> None:
         self.answer = answer
         self.asked: list[str] = []
@@ -156,9 +139,6 @@ def _frame() -> np.ndarray:
     return frame
 
 
-# --- values cross the process line exactly ---------------------------------------------------------
-
-
 def test_a_face_and_its_measure_come_back_exactly_as_they_went() -> None:
     detection = Detection(
         box=Box(x=3, y=4, width=50, height=61),
@@ -186,8 +166,6 @@ def echo(picture: Any, params: Mapping[str, Any], infer: Any) -> dict[str, Any]:
 
 
 def test_a_weight_crosses_to_a_step_with_every_field_its_own_type_and_value() -> None:
-    """A step rebuilds the model's record from plain values: an integer arriving as a float, or
-    a missing field arriving as a default, would name a different file to verify."""
     for weight in CATALOG.values():
         echoed = steps.run_here(
             Step("sift.slices.faces.tests.test_prepare", "echo"),
@@ -201,12 +179,7 @@ def test_a_weight_crosses_to_a_step_with_every_field_its_own_type_and_value() ->
             assert type(getattr(rebuilt, field.name)) is type(getattr(weight, field.name))
 
 
-# --- each step answers what the work in place answered ---------------------------------------------
-
-
 def _fine_on_top() -> np.ndarray:
-    """Faint texture in the top half and none below, so a face's rank depends on where it is:
-    the detail term only saturates on a coarser picture than this."""
     frame = np.full((360, 640, 3), 128, dtype=np.uint8)
     frame[:180] += np.random.default_rng(9).integers(0, 6, (180, 640, 3), dtype=np.uint8)
     return frame
@@ -272,7 +245,6 @@ def test_a_face_whose_landmarks_cannot_be_aligned_is_refused_as_it_always_was() 
 
 @pytest.fixture
 def placed(monkeypatch: pytest.MonkeyPatch) -> list[SharedBlock]:
-    """Every frame a detector places in a shared block."""
     made: list[SharedBlock] = []
     place = steps.place
 
@@ -332,12 +304,7 @@ def test_describing_hands_the_model_the_squares_arranged_as_before() -> None:
     assert [one.strength for one in described] == [float(np.linalg.norm(row)) for row in raw]
 
 
-# --- the pass prepares nothing in the server -------------------------------------------------------
-
-
 class _Stills:
-    """Hands the pass frames already decoded, as the reader does."""
-
     async def stream(self, path: Path, **_: object) -> AsyncGenerator[Frame]:
         for at in (0, 500, 1000):
             yield Frame(pixels=_frame(), timestamp_ms=at)
@@ -348,7 +315,6 @@ class _Stills:
 
 @pytest.fixture
 def only_inside_a_step(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    """Every piece of picture work refuses to run outside a step, and says where it was asked."""
     outside: list[str] = []
     for module, name in (
         (fitting, "fit"),

@@ -1,10 +1,3 @@
-/*
- * The box everything else stands in, and the one question its tone answers.
- *
- * `caution` has to be distinguishable: a tone drawing the same ground and edge as the ordinary
- * panel would do nothing, and the dialogs using it would lose their caution box.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 
@@ -21,7 +14,6 @@ function render(props: Record<string, unknown> = {}): HTMLElement {
 	return host;
 }
 
-/** A panel's own classes, without the compiler's scoping hash. */
 function tones(where: HTMLElement): string[] {
 	const panel = where.querySelector('.panel');
 	expect(panel).not.toBeNull();
@@ -52,8 +44,6 @@ describe('the box', () => {
 });
 
 describe('the caution tone', () => {
-	/* The whole point of it: the box itself says "read this twice", so a caution must not come out
-	   wearing the ordinary panel's ground. */
 	it('is its own ground, not the raised one', () => {
 		const own = tones(render({ tone: 'caution' }));
 
@@ -62,9 +52,6 @@ describe('the caution tone', () => {
 		expect(own).not.toContain('recessed');
 	});
 
-	/* And it keeps everything else a panel decides. A tone that quietly took the corner or the inset
-	   with it would be a second panel rather than a third ground, which is exactly what this was
-	   built instead of. */
 	it('and keeps the corner and the inset every other panel has', () => {
 		const caution = tones(render({ tone: 'caution' }));
 
@@ -72,8 +59,6 @@ describe('the caution tone', () => {
 		expect(caution).toContain('inset-md');
 	});
 
-	/* The edge carries the colour as well as the ground, so a caution asked for no edge must still
-	   lose it: the two are answered by different props and `edgeless` is the later rule. */
 	it('and an edgeless caution still has no edge', () => {
 		const own = tones(render({ tone: 'caution', edge: false }));
 
@@ -83,8 +68,6 @@ describe('the caution tone', () => {
 });
 
 describe("the card's ground", () => {
-	/* A panel standing on the page wears the card's ground; one floating over the screen keeps the
-	   card tone. The rule keys on `floating`, so the class is what has to be right. */
 	it('is worn by a raised panel standing on the page', () => {
 		expect(tones(render())).not.toContain('floating');
 	});

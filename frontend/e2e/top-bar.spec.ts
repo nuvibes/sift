@@ -1,5 +1,3 @@
-/* The top bar keeps its shape on every screen; only a control's state changes. Every screen is
- * visited, since any one of them can publish a different bar. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { SIZE_STEPS } from '../src/lib/grid/justify';
@@ -7,7 +5,6 @@ import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
 import { settled, stillFor } from './settled';
 
-// Settings publishes nothing into the bar, so it is the strictest case: all defaults.
 const SCREENS = [
 	'/browse',
 	'/favorites',
@@ -19,8 +16,6 @@ const SCREENS = [
 	'/settings'
 ] as const;
 
-/* Each screen's heading: the bar survives a navigation, so the incoming heading is the signal.
- * Not anchored: a heading starts with its screen's icon glyph. */
 const HEADINGS: Record<(typeof SCREENS)[number], RegExp> = {
 	'/browse': /Browse/,
 	'/favorites': /Favorites/,
@@ -29,21 +24,16 @@ const HEADINGS: Record<(typeof SCREENS)[number], RegExp> = {
 	'/tags': /Tags/,
 	'/collections': /Collections/,
 	'/recent': /Recently viewed/,
-	// Settings redirects to its first section, so that is the heading.
 	'/settings': /Folders/
 };
 
-/** Open a screen and wait for its heading and the web font: the fallback is narrower. */
 async function open(page: Page, screen: (typeof SCREENS)[number]) {
 	await page.goto(screen);
 	await expect(page.locator('h1').first()).toHaveText(HEADINGS[screen]);
 	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-/* The named menus in order, from the row only: the account's actions at the far end differ
- * by account by design. */
 async function menus(page: Page): Promise<{ name: string; x: number; off: boolean }[]> {
-	// Believed only once two readings agree: the bar can still be the outgoing screen's.
 	let previous = '';
 	for (let attempt = 0; attempt < 40; attempt += 1) {
 		const now = JSON.stringify(await read(page));
@@ -64,7 +54,6 @@ async function read(page: Page): Promise<{ name: string; x: number; off: boolean
 	for (const button of await buttons.all()) {
 		const box = (await button.boundingBox())!;
 		found.push({
-			// The accessible name: the button's text is an icon ligature.
 			name: (await button.getAttribute('aria-label')) ?? '',
 			x: Math.round(box.x - middle),
 			off: await button.isDisabled()
@@ -75,7 +64,6 @@ async function read(page: Page): Promise<{ name: string; x: number; off: boolean
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
-	// Wide enough that the menus sit on the top bar, not on the filter bar below.
 	await page.setViewportSize({ width: 1440, height: 900 });
 });
 
@@ -88,7 +76,6 @@ test('the same controls, in the same order, on every screen', async ({ page }) =
 
 		expect(here, `${screen} has no menus at all`).toContain('Filter');
 		expect(here, `${screen} is missing the order control`).toContain('Sort by');
-		// The kept filters live in the Filter panel; asserted absent so a return is deliberate.
 		expect(here, `${screen} still draws the retired kept-filters menu`).not.toContain(
 			'Saved Filters'
 		);
@@ -98,11 +85,8 @@ test('the same controls, in the same order, on every screen', async ({ page }) =
 	}
 });
 
-/* A text button's edges move a pixel or two with fonts and scrollbars; a control appearing
- * slides the rest by a whole button's width. */
 const SLACK = 4;
 
-/** The centre group's midpoint less the bar's. */
 async function offCentre(page: Page): Promise<number> {
 	return page.evaluate(() => {
 		const bar = document.querySelector('header.topbar')!.getBoundingClientRect();
@@ -111,7 +95,6 @@ async function offCentre(page: Page): Promise<number> {
 	});
 }
 
-/** Where the centre group's floor binds, how far the start end gives way. */
 async function floorShortfall(page: Page): Promise<number> {
 	return page.evaluate(() => {
 		const bar = document.querySelector('header.topbar') as HTMLElement;
@@ -146,7 +129,6 @@ test('the centre group stands on the middle of the bar at every width, the rail 
 });
 
 test('and in the same place, near enough to read as the same place', async ({ page }) => {
-	// The same labels at the same x, centred on the bar's midpoint on every screen.
 	let expected: number[] | null = null;
 
 	for (const screen of SCREENS) {
@@ -170,7 +152,6 @@ test('and in the same place, near enough to read as the same place', async ({ pa
 });
 
 test('a control that cannot act is drawn refusing, not drawn missing', async ({ page }) => {
-	// Disabled, not merely dimmed: the real attribute is what stops the click.
 	await page.goto('/settings');
 	const off = new Map((await menus(page)).map((one) => [one.name, one.off]));
 
@@ -185,7 +166,6 @@ test('a control that cannot act is drawn refusing, not drawn missing', async ({ 
 });
 
 test('the size slider acts on a wall of cards, not only on a wall of files', async ({ page }) => {
-	// Entity walls have a size too, just no row height.
 	const slider = page.locator('.size input[type="range"]');
 
 	await page.goto('/people');
@@ -199,8 +179,6 @@ test('the size slider acts on a wall of cards, not only on a wall of files', asy
 });
 
 test('a notch grows the cards, and the wall still fills its width', async ({ page }) => {
-	/* Each notch is bigger, never smaller than a media tile at the same notch, and the wall
-	 * reaches the header's edge. More cards than a row holds, or a partial row would pass. */
 	const me = await page.request.get('/api/auth/me');
 	const csrf = (await me.json()).csrf_token;
 	const stamp = Date.now();
@@ -218,7 +196,6 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 		let previous = 0;
 		const seen: number[] = [];
 
-		// The ladder itself: a notch off it falls back to automatic.
 		for (const notch of SIZE_STEPS) {
 			await page.goto('/people');
 			await page.evaluate((value) => {
@@ -226,7 +203,6 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 			}, notch);
 			await page.goto('/people');
 
-			// A card, not the placeholder that stands in its place while the people are read.
 			const face = page.locator('.card:not([aria-hidden]) .face').first();
 			await expect(face).toBeVisible();
 			const box = (await face.boundingBox())!;
@@ -236,7 +212,6 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 				`at ${width}px, notch ${notch} drew a picture ${Math.round(box.height)} tall: smaller than a media tile at the same notch`
 			).toBeGreaterThanOrEqual(notch);
 
-			// Never smaller, not always bigger: at 1024 two notches can share a column count.
 			expect(
 				box.height,
 				`at ${width}px, notch ${notch} (${Math.round(box.height)}) came out smaller than the notch below it (${Math.round(previous)})`
@@ -244,7 +219,6 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 			previous = box.height;
 			seen.push(Math.round(box.height));
 
-			// The rightmost card, not the last one, reaches the wall's right edge.
 			const wall = (await page.locator('.wall').first().boundingBox())!;
 			const edges = await page
 				.locator('.card')
@@ -259,12 +233,10 @@ test('a notch grows the cards, and the wall still fills its width', async ({ pag
 		if (width === 2560) wide.push(...seen);
 	}
 
-	// Four sizes at a wide window, or a slider that did nothing would pass above.
 	expect(new Set(wide).size, `the four notches drew ${wide.join(', ')} on a wide window`).toBe(4);
 });
 
 test('the hover lift is not clipped by the top of the scrolling body', async ({ page }) => {
-	// Room above the wall, or the scroller clips the top row's hover lift.
 	const me = await page.request.get('/api/auth/me');
 	const csrf = (await me.json()).csrf_token;
 	for (let at = 0; at < 6; at += 1) {
@@ -278,7 +250,6 @@ test('the hover lift is not clipped by the top of the scrolling body', async ({ 
 	const card = page.locator('.card').first();
 	await expect(card).toBeVisible();
 
-	// The notch is set, not inherited: it is a shared admin's preference other tests move.
 	const slider = page.locator('.size input[type="range"]');
 	await slider.fill('1');
 	const body = page.locator('.frame-body').first();
@@ -297,7 +268,6 @@ test('the hover lift is not clipped by the top of the scrolling body', async ({ 
 });
 
 test('a press on the orders a pause opened keeps them open', async ({ page }) => {
-	// The list toggles on a press, so resting first and then pressing used to shut it again.
 	await open(page, '/tags');
 	const sort = page.getByRole('combobox', { name: /Sort by/ });
 	await expect(sort).toBeEnabled();
@@ -310,11 +280,8 @@ test('a press on the orders a pause opened keeps them open', async ({ page }) =>
 });
 
 test('every wall offers the same four orders the file grid does', async ({ page }) => {
-	// One sort vocabulary on every wall, read from the grid's own list.
 	const UNIVERSAL = ['Newest first', 'Oldest first', 'Name A-Z', 'Name Z-A'];
 
-	/* Walls that count files say so; the grid sorts by bytes. One key (`largest`), an exact word
-	 * per wall from `COUNTED_INSTEAD` in `sort-state.svelte.ts`. */
 	const SIZE_PAIR: Record<string, readonly string[]> = {
 		'/browse': ['Largest file', 'Smallest file'],
 		'/people': [
@@ -361,7 +328,6 @@ test('every wall offers the same four orders the file grid does', async ({ page 
 		await sort.click();
 
 		for (const order of [...UNIVERSAL, ...SIZE_PAIR[screen], ...OPINIONS]) {
-			// An option of the app's listbox, and no other role.
 			await expect(
 				page.getByRole('option', { name: order }),
 				`${screen} does not offer ${order}`
@@ -372,9 +338,6 @@ test('every wall offers the same four orders the file grid does', async ({ page 
 	}
 });
 
-/* The packaged window draws its caption buttons over this bar's end, so that room is
- * padded by hand here; at 1024 the search field needs 227px for one row. */
-/** The three caption buttons, plus the bar's own end padding behind them. */
 const CAPTION_BUTTONS = 154;
 
 test('the search field never hangs over the row below with nothing typed in it', async ({
@@ -390,7 +353,6 @@ test('the search field never hangs over the row below with nothing typed in it',
 		content: `header.topbar { padding-inline-end: ${CAPTION_BUTTONS}px !important; }`
 	});
 
-	// 960 is the desktop window's floor; 1060 is the worst squeeze with the rail open.
 	for (const width of [1440, 1200, 1100, 1060, 1024, 1000, 960]) {
 		await page.setViewportSize({ width, height: 900 });
 		await expect
@@ -404,8 +366,6 @@ test('the search field never hangs over the row below with nothing typed in it',
 			)
 			.toBeLessThanOrEqual(0);
 
-		/* One row at every width: the tile size and the menus stay, so where room runs short the end
-		 * group draws tighter and the field keeps its floor. Polled: the rail's width animates. */
 		await expect
 			.poll(async () => Math.round((await field.boundingBox())!.width), {
 				message: `the field went under its floor at ${width}px`
@@ -414,7 +374,6 @@ test('the search field never hangs over the row below with nothing typed in it',
 		await expect(size, `the tile size left the bar at ${width}px`).toBeVisible();
 	}
 
-	// The paste half goes only where the field would be short without its room.
 	const paste = page.getByRole('button', { name: 'Paste from clipboard' });
 	await page.setViewportSize({ width: 1024, height: 900 });
 	await expect(paste).toBeHidden();
@@ -423,14 +382,11 @@ test('the search field never hangs over the row below with nothing typed in it',
 });
 
 test('a field too narrow for the keyboard hint drops the hint, not the row', async ({ page }) => {
-	// The second guard alone: a field squeezed by hand drops its hint rather than wrapping.
-	// Wide enough to start with that the bar itself leaves the hint its room.
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await page.goto('/browse');
 	const field = page.locator('header.topbar .search');
 	const hint = page.locator('header.topbar .search .shortcut');
 
-	// A known positive.
 	await expect(hint).toBeVisible();
 	const oneRow = (await field.boundingBox())?.height;
 	expect(oneRow, 'the field should be one row to begin with').toBeLessThan(60);
@@ -440,7 +396,6 @@ test('a field too narrow for the keyboard hint drops the hint, not the row', asy
 			content: `header.topbar .centre > .wrap { inline-size: ${px}px !important; }`
 		});
 
-	// A property, not a boundary: a container query measures the content box, not the padding.
 	await track(300);
 	await expect(hint, 'there is room for the hint at 300px').toBeVisible();
 
@@ -468,7 +423,6 @@ test('every row of the search list lies inside the bar, its words whole', async 
 			.click();
 	}
 	await expect(network.first(), 'Show more never reached the Network row').toBeVisible();
-	// Measured once settled: a bar mid-entrance puts every row "past" it.
 	await settled(page.locator('header.topbar'));
 	await settled(page.locator('#search-suggestions'));
 
@@ -490,8 +444,6 @@ test('every row of the search list lies inside the bar, its words whole', async 
 	expect(outside, 'rows past the bar or with their words cut').toEqual([]);
 });
 
-/* One row at every width: the tile size, the paste half and the menus stay on the bar, nothing
-   unfolds a row below it, and a trail short of room ends in an ellipsis with the whole path named. */
 test('the bar is one row at every width, its trail ending in an ellipsis', async ({ page }) => {
 	for (const width of [1024, 1400, 1770, 2286]) {
 		await page.setViewportSize({ width, height: 800 });
@@ -508,8 +460,6 @@ test('the bar is one row at every width, its trail ending in an ellipsis', async
 		}
 	}
 
-	/* A person's own page, whose trail runs past the room the start end has at 1024. Two steps
-	   whatever the library holds: a trail under Organize grows a step with the work waiting there. */
 	await page.setViewportSize({ width: 1024, height: 800 });
 	const [person] = await seedPeople(
 		page,
@@ -531,7 +481,6 @@ test('the bar is one row at every width, its trail ending in an ellipsis', async
 		});
 		expect(line.style).toBe('ellipsis nowrap');
 		expect(line.cut, 'the trail had room for itself, so nothing was cut').toBe(true);
-		/* The whole path, every step, in the tooltip of the line that was cut. */
 		const steps = (await trail.locator('li > a, li > .here').allTextContents()).map((one) =>
 			one.trim()
 		);

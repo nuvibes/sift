@@ -7,11 +7,6 @@ import { goto } from '$app/navigation';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-/* Adding things. What the server decides (link versus bytes) is tested where the server is; what
- * is tested here is that this gathers what the browser gives and calls the right endpoint with it,
- * and that a refusal becomes a toast rather than an unhandled rejection.
- */
-
 const originalFetch = globalThis.fetch;
 const followed = vi.fn();
 
@@ -92,7 +87,6 @@ describe('a file from the picker', () => {
 		const call = fetched.call();
 		expect(url(call)).toBe('http://localhost:5171/api/capture/import/file');
 		expect(form(call).get('file')).toBeInstanceOf(File);
-		// A placeholder appears immediately, keyed by the job that will settle it.
 		expect(capture.imports).toEqual([{ id: 'j1', name: 'clip.png', toast: expect.any(Number) }]);
 	});
 });
@@ -175,8 +169,6 @@ describe('settling a placeholder', () => {
 	});
 
 	it('says where a file already is when it landed once', () => {
-		/* A file the library already has is not copied again; the import's note says where it is,
-		   and that sentence is what the drop answers with. */
 		imports.page = {
 			jobs: [
 				{
@@ -226,8 +218,6 @@ describe('settling a placeholder', () => {
 		said.action?.run();
 		expect(goto).toHaveBeenCalledWith('/organize/quarantine');
 
-		// One file is said in the server's own sentence. A run that broke put nothing in Quarantine,
-		// so it is offered no way there.
 		for (const [one, label] of [
 			[row('j4', 'done', refused), 'Open quarantine'],
 			[row('j4', 'failed', null, broke), undefined]
@@ -308,8 +298,6 @@ describe('the Paste button', () => {
 		expect(sent()?.get('origin')).toBe('paste');
 	});
 
-	/* Nothing usable is an ordinary outcome, not a failure: somebody presses the button with a row
-	 * of spreadsheet cells on the clipboard. It says so rather than appearing to do something. */
 	it('says so when there is nothing on the clipboard it can take', async () => {
 		window.sift = { readClipboard: async () => ({ text: '', image: null }) };
 		const sent = stubSend();
@@ -332,7 +320,6 @@ describe('the Paste button', () => {
 	});
 });
 
-/** Catch the FormData the store would have posted, without a server. */
 function stubSend(): () => FormData | null {
 	let body: FormData | null = null;
 	vi.stubGlobal(

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The numbers read off the stored counts are the numbers the page's own statement counts: every
-Filter column read that way, its Has and No rows, and a wall narrowed by one term, for every way a
-vault can stand; an empty term answers immediately, and a question is counted once."""
 
 from __future__ import annotations
 
@@ -31,7 +28,6 @@ from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import carry_the_song
 from sift.testing.fixtures import Actors, World, hide
 
-#: True of every file, and no stored count answers it: the same question asked the counted way.
 _ALWAYS = Where("added_from", (0,))
 
 
@@ -40,7 +36,6 @@ def _counted_way(*terms: Where) -> AssetFilter:
 
 
 def _ways(actors: Actors) -> list[Viewer]:
-    """Each user with the vault shut, open, and shut behind placeholders."""
     return [
         one
         for base in (actors.admin, actors.guest)
@@ -53,7 +48,6 @@ def _ways(actors: Actors) -> list[Viewer]:
 
 
 async def _nothing_differs(temp_db: Database) -> None:
-    # A folder's rename leaves the counts by folder name stale, filled again behind the write.
     if await temp_db.fetch_all("SELECT 1 FROM visibility_by_column WHERE upto = '!'"):
         await visibility_by_media.fill_in_background(temp_db)
     async with temp_db.write() as connection:
@@ -80,9 +74,6 @@ async def _columns_agree(access: Repository, actors: Actors) -> None:
 async def _folders_say_what_choosing_returns(
     access: Repository, viewer: Viewer, stored: list[Any], counted: list[Any]
 ) -> None:
-    """The folder column under nothing counts each name with everything below it: the files
-    choosing that name lists. A name no visible folder bears (reached through a shared file) keeps
-    the count of the files in folders so named, as the counted way reads them."""
     folders = await access.visible_folders(viewer)
     direct = {row.value: row.count for row in counted}
     for row in stored:
@@ -100,7 +91,6 @@ async def test_every_stored_column_says_what_the_statement_counts(
 ) -> None:
     await carry_the_song(temp_db, world)
     await _columns_agree(access, actors)
-    # A name two folders share counts a file once; a renamed folder moves its files' name.
     await temp_db.execute(
         "UPDATE folders SET name = (SELECT name FROM folders WHERE id = ?) WHERE id = ?",
         (world.leaf, world.other),
@@ -169,8 +159,6 @@ async def test_a_one_term_wall_totals_what_its_statement_counts(
 
 
 class _Heard:
-    """A plain connection that keeps every statement a read sends."""
-
     def __init__(self, path: Any) -> None:
         self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
@@ -236,8 +224,6 @@ async def test_a_question_is_counted_once_while_nothing_is_announced(
 async def test_a_library_at_version_fifteen_is_given_the_panels_counts(
     temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The version 16 step: the panel's kinds counted from the stored rows, the triggers
-    rewritten, nothing rebuilt, and run again it changes nothing."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
@@ -279,7 +265,6 @@ async def _sent(temp_db: Database, viewer: Viewer, asked: AssetFilter) -> list[s
 async def test_browses_own_question_reads_the_stored_total(
     actors: Actors, temp_db: Database
 ) -> None:
-    """Browse always carries its resume setting, which narrows nothing."""
     sent = await _sent(temp_db, actors.admin, AssetFilter(resume_min_ms=60_000))
     assert not [sql for sql in sent if "COUNT(*) AS total_count" in sql]
 
@@ -287,7 +272,6 @@ async def test_browses_own_question_reads_the_stored_total(
 async def test_a_narrowed_page_sorts_its_ids_before_reading_its_rows(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A page the planner may read from its members sorts their ids, then reads its own rows."""
     sent = await _sent(temp_db, actors.admin, _counted_way())
     assert [sql for sql in sent if "paged(paged_id)" in sql]
 
@@ -295,7 +279,6 @@ async def test_a_narrowed_page_sorts_its_ids_before_reading_its_rows(
 async def test_the_term_with_fewest_files_is_asked_first(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The planner reads the first term's members and tests the rest against them."""
     await temp_db.execute(
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.twin, world.person)
     )
@@ -310,8 +293,6 @@ async def test_the_term_with_fewest_files_is_asked_first(
 async def test_the_oldest_kept_total_goes_when_the_keep_is_full(
     actors: Actors, world: World, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Totals are kept for the most recent questions only: past the keep, the oldest is counted
-    afresh when its next page is asked."""
     monkeypatch.setattr(read_file_counts, "mark_for", lambda *_, **__: "still")
     monkeypatch.setattr(read_file_counts, "_TOTALS_KEPT", 1)
     heard = _Heard(temp_db.path)

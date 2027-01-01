@@ -1,6 +1,3 @@
-/* The player's own window: the main window's isolation, only its own page, kept on top at one
- * level, one at a time, closed with the main window, and opened only by a trusted page's press. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BrowserWindow, ipcRenderer, resetElectronStub, sender } from '../test/electron-stub';
@@ -37,7 +34,6 @@ function theWindow(): Stub {
 	return window;
 }
 
-/* What Chromium would do with a navigation: whether the page let it happen. */
 function navigates(window: Stub, url: string): boolean {
 	let refused = false;
 	const listener = window.pageListeners.get('will-navigate') as unknown as (
@@ -188,7 +184,6 @@ describe('the window', () => {
 
 	it('keeps its size and corner however often it is opened, where Windows rounds them', async () => {
 		kept = [{ display: 1, x: 105, y: 200, width: 488, height: 274 }];
-		/* What the desktop makes of a place asked for: a little larger, a little further left. */
 		const drawn = { x: 100, y: 200, width: 501, height: 282 };
 		for (let time = 0; time < 3; time += 1) {
 			await popout.open(HERE, hand());
@@ -230,7 +225,6 @@ describe('the verbs', () => {
 	beforeEach(() => {
 		registerVerbs(reachOf);
 		registerPopout(reachOf, popout);
-		/* A press left over from another test is used up, so "Sift saves a log only after you press Download log" means none. */
 		takeGesture(sender.sender as object);
 	});
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The writes that leave a message, each through the real act: an invite used, a sign-in from
-outside, and the list kept small."""
 
 from __future__ import annotations
 
@@ -11,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 import sift.slices.messages as feature
 import sift.slices.messages.jobs as feature_jobs
 from sift.kernel import messages
@@ -76,7 +74,6 @@ def app(tmp_path: Path) -> Iterator[TestClient]:
 
 
 def test_signing_in_from_outside_tells_that_admin(app: TestClient) -> None:
-    """With the code an admin needs away, as the sign-in tests set it up."""
     admin = Person(app)
     assert admin.ask("POST", "/auth/setup", body={"username": "kate", "password": ADMIN}).is_success
     secret, _backup = turn_on(admin, ADMIN)
@@ -92,9 +89,6 @@ def test_signing_in_from_outside_tells_that_admin(app: TestClient) -> None:
     assert admin.ask("GET", "/messages/unread").json() == {"unread": 1}
 
 
-# --- keeping the list small ----------------------------------------------------------------------
-
-
 async def test_writing_the_same_again_and_reading_twice_change_nothing(temp_db: Database) -> None:
     await temp_db.initialize_schema()
     admin = await create_user(temp_db, Role.ADMIN)
@@ -102,7 +96,6 @@ async def test_writing_the_same_again_and_reading_twice_change_nothing(temp_db: 
     await messages.tell(temp_db, admin.id, Kind.OUTSIDE_SIGN_IN)
     one = (await messages.shown(temp_db, reader, limit=1)).messages[0]
     assert await messages.mark_read(temp_db, reader, one.id) == one
-    # Read again: found, and nothing written or told.
     assert await messages.mark_read(temp_db, reader, one.id) is not None
     assert await messages.mark_all_read(temp_db, reader) == 0
     assert await messages.prune(temp_db) == 0

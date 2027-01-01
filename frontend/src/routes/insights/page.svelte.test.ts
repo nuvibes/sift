@@ -1,12 +1,3 @@
-/* The Insights screen, drawn from fixture answers of the contracts' shape.
- *
- * What is held here is what the screen decides rather than what a tile draws: it asks for the
- * period its address names, it lays the answer out as the board's tiles and no others (so What
- * Sift did is on an admin's board and absent from a guest's because the server left it out), the
- * first screen stands before the answer lands, the tabs run All, Day, Week, Month, Year, and the
- * arrows move the address.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -28,8 +19,6 @@ const mocks = vi.hoisted(() => ({
 	post: vi.fn(async () => undefined)
 }));
 
-/* Only the one read this screen makes is the fixture; everything the recaps and the hint read
-   answers "nothing yet", which each of them draws as nothing or as its own empty line. */
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const real = await importOriginal<Record<string, unknown>>();
 	return {
@@ -76,7 +65,6 @@ const VIEWING: [string, string][] = [
 	['opinions', 'Opinions']
 ];
 
-/** An answer for September, in the fixed order, with or without the block only an admin is sent. */
 function page(over: Partial<InsightsPage> = {}, { admin = false } = {}): InsightsPage {
 	return {
 		period: 'month',
@@ -111,7 +99,6 @@ async function open(data: Place, props: { data: Place } = { data }): Promise<HTM
 	return host;
 }
 
-/* The board's tiles, in its order. */
 const slots = (root: HTMLElement) =>
 	[...root.querySelectorAll('.board [data-slot]')].map((one) => one.getAttribute('data-slot'));
 const tile = (root: HTMLElement, slot: string) =>
@@ -196,8 +183,6 @@ describe('the Insights screen', () => {
 		expect(pressed).toHaveBeenCalledTimes(1);
 	});
 
-	/* The tile's link takes no press of its own (`pointer-events: none`): whatever lies over its
-	   middle, the headline's line of words included, is the tile, and the tile hands it on. */
 	it('opens Stats from a press on the words over the middle of the headline tile', async () => {
 		mocks.insights.mockResolvedValue(page());
 		const screen = await open({ period: 'month', at: '2026-09-14' });

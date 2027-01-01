@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Several files' descriptions go in one write, each with its record, and each fails alone."""
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ async def writer(temp_db: Database) -> DescriptionWriter:
 
 @pytest.fixture
 def writes(writer: DescriptionWriter, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[float]]:
-    """One entry a write block, once the index is ready."""
     seen: list[float] = []
     monkeypatch.setattr(
         kernel_db, "report_write_block", lambda _a, got, end: seen.append(end - got)
@@ -63,7 +61,6 @@ async def queued(writer: DescriptionWriter, files: int) -> None:
 
 
 async def held(database: Database) -> tuple[set[str], set[str]]:
-    """The files with numbers, and the files on record as described."""
     numbers = await database.fetch_all("SELECT DISTINCT asset_id FROM semantic_frame_keys")
     return {str(one["asset_id"]) for one in numbers}, await Records(database).settled_ids(REVISION)
 
@@ -175,7 +172,6 @@ async def test_each_task_is_told_its_own_wait_and_its_own_part_of_the_hold(
     said = [cost.summary() for cost in costs]
     assert [one["writes"] for one in said] == [1, 1]
     assert all(one["writer_wait_ms"] >= 40 for one in said)
-    # The parts add up to the one hold, so two tasks never count the same milliseconds.
     together = sum(one["writer_held_ms"] for one in said)
     assert 0 < together <= writes[-1] * 1000 + 2
 

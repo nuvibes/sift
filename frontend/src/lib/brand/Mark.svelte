@@ -1,13 +1,11 @@
 <script lang="ts">
 	interface Props {
-		/** Rendered height in px. Vector, so any value is sharp. */
 		height: number;
 	}
 
 	let { height }: Props = $props();
 </script>
 
-<!-- The mark: a lowercase "s" that doubles as a sieve, with the grain falling out of it. -->
 <svg
 	style:height="{height}px"
 	fill="currentColor"

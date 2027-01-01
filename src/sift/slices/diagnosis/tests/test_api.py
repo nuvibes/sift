@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Start and Stop over the wire, an admin's only, with the browser's half joined by its ids."""
 
 from __future__ import annotations
 
@@ -88,14 +87,12 @@ def test_start_stop_joins_the_browsers_request_to_its_server_line(client: TestCl
     assert out.headers["content-disposition"].startswith("attachment")
     assert json.loads(out.content)["id"] == started["id"]
     assert client.get("/api/diagnosis").json()["kept"][0]["id"] == started["id"]
-    # The statements a request ran carry its id, so they join to it with no clock involved.
     document = kept.load(Path(client.app.state.settings.data_dir), started["id"])  # type: ignore[attr-defined]
     assert document is not None and document["server"]["statements"].get(reading)
     assert client.post(f"/api/diagnosis/{started['id']}/stop", json={}).status_code == 404
     gone = "01HX0000000000000000000099"
     assert client.get(f"/api/diagnosis/{gone}").status_code == 404
     assert client.get(f"/api/diagnosis/{gone}/export").status_code == 404
-    # Stopped from a browser that did not press Start: the server's half alone, said so.
     again_id = client.post("/api/diagnosis/start").json()["id"]
     alone = client.post(f"/api/diagnosis/{again_id}/stop", json={"browser": None}).json()
     assert any("didn't get data from this browser" in note for note in alone["notes"])
@@ -120,7 +117,6 @@ def test_sifts_own_device_is_described_by_its_hardware_report(
 ) -> None:
     app: FastAPI = client.app  # type: ignore[assignment]
     found = part_of_app(app, HARDWARE)
-    # What Windows can address of 64 GB is a little less: the line says what is installed.
     provide(
         app,
         HARDWARE,
@@ -139,7 +135,6 @@ def test_sifts_own_device_is_described_by_its_hardware_report(
     assert stopped.status_code == 200, stopped.text
     (said,) = stopped.json()["findings"]
     assert said["context"] == line
-    # The kept copy says the same, read later from anywhere.
     kept_copy = client.get(f"/api/diagnosis/{started['id']}").json()
     assert kept_copy["findings"][0]["context"] == line
     assert kept_copy["device"] == stopped.json()["device"]

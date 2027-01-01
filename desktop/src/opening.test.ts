@@ -1,6 +1,3 @@
-/* The opening frame: shown over the window immediately, gone when the real page has painted, and the
- * look it is drawn in kept for the next start without ever holding a picture of the library. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -37,7 +34,6 @@ afterEach(() => {
 const STARTING = 'sift-shell://app/door?kind=starting&canvas=10141c';
 const SIGN_IN = 'sift-shell://app/door?kind=sign-in&canvas=10141c';
 
-/* The stub stands in for Electron's window; the frame touches only what the stub has. */
 const window = (): BrowserWindow => new BrowserWindow({});
 const asWindow = (stub: BrowserWindow): ConstructorParameters<typeof Opening>[0] =>
 	stub as unknown as ConstructorParameters<typeof Opening>[0];
@@ -66,7 +62,6 @@ describe('the look', () => {
 	});
 
 	it('says when the look cannot be kept, and goes on', () => {
-		// A file where the folder should be: the write fails, the start is not held up by it.
 		const blocker = path.join(folder, 'blocker');
 		fs.writeFileSync(blocker, '');
 		paths.userData = blocker;
@@ -77,7 +72,6 @@ describe('the look', () => {
 		expect(doorAddress('sift-shell://app', 'sign-in', '#10141c')).toBe(
 			'sift-shell://app/door?kind=sign-in&canvas=10141c'
 		);
-		/* Anything that is not a colour is the default canvas, never text in the page. */
 		expect(doorAddress('sift-shell://app', 'starting', 'red;}')).toBe(
 			'sift-shell://app/door?kind=starting&canvas=0a0b10'
 		);
@@ -95,7 +89,6 @@ describe('the frame', () => {
 		expect(view?.background).toBe('#10141c');
 		expect(view?.bounds).toEqual({ x: 0, y: 0, width: 1400, height: 900 });
 		expect(view?.loaded).toEqual([STARTING]);
-		/* No preload: a starting door can ask the shell for nothing. */
 		expect(JSON.stringify(view?.options)).not.toContain('preload');
 	});
 
@@ -135,7 +128,6 @@ describe('the frame', () => {
 		vi.useFakeTimers();
 		const opening = new Opening(asWindow(window()), SIGN_IN, '#10141c', DOOR_PRELOAD);
 		const view = WebContentsView.instances[0];
-		/* The load held back: the stub's own answers immediately. */
 		let loaded = (): void => {};
 		view!.webContents.once = (event: string, run: () => void) => {
 			if (event === 'did-finish-load') loaded = run;
@@ -161,7 +153,6 @@ describe('the frame', () => {
 		await new Promise((done) => setImmediate(done));
 		expect(shown).toBe(1);
 		expect(frame.takeShown()).toBe(true);
-		/* The keyboard goes to the door, so typing lands in its field without a click. */
 		expect(WebContentsView.instances[0]?.focused).toBe(1);
 	});
 

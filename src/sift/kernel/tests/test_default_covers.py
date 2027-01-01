@@ -1,19 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An entity with no cover wears its first file's picture, whatever path left it empty.
-
-The rule is kept by triggers on the rows a filing writes (`kernel/access/default_covers.py`), so
-each test here writes the rows the way any writer would and reads the cover back. The one path the
-triggers leave to their callers, a merge, is asked through `assign_if_empty`; the slice's merge test
-holds the merge to calling it. A tag and a Site are left out of the rule, and catalog step 76 gave
-back what it had given them: the last three tests.
-"""
 
 from __future__ import annotations
 
 import pytest
 from structlog.testing import capture_logs
 
-# The ledger's table, which step 76 writes its History lines into.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, default_covers, schema
 from sift.kernel.access.default_covers import (
@@ -36,7 +27,6 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture
 async def world(world: World, temp_db: Database) -> World:
-    """The world's files are videos, and a default cover is a picture: these tests file pictures."""
     await temp_db.execute("UPDATE assets SET media_type = 'image'")
     return world
 
@@ -72,7 +62,6 @@ async def _file(database: Database, asset_id: str, person_id: str, at: int) -> N
 
 
 async def _clear_by_hand(database: Database, person_id: str) -> None:
-    """What the people slice's cover statement writes for a PUT naming no picture."""
     await database.execute(
         "UPDATE people SET cover_asset_id = NULL, cover_upload_id = NULL, cover_at_ms = NULL,"
         " cover_frame = NULL, cover_cleared_at = 1, cover_by_default = NULL WHERE id = ?",
@@ -81,12 +70,9 @@ async def _clear_by_hand(database: Database, person_id: str) -> None:
 
 
 async def test_a_filing_gives_every_kind_its_first_file(temp_db: Database, world: World) -> None:
-    """The world files `solo` under a person, a tag and a Site, with no cover written by anybody."""
     assert await _cover(temp_db, "person", world.person) == world.solo
     assert (await standing(temp_db, "person", world.person)).by_default
 
-    # A collection and a Photo Set made empty, then given pictures at one moment: the first filed is
-    # the cover; picked again, a collection takes the older file, a Photo Set its first in order.
     shelf, album = new_id(), new_id()
     await temp_db.execute(
         "INSERT INTO collections (id, name, created_at) VALUES (?, 'shelf', 0)", (shelf,)
@@ -146,7 +132,6 @@ async def test_a_cover_whose_file_leaves_the_library_is_the_next_first_file(
     await _file(temp_db, world.twin, person, 2)
     await _file(temp_db, world.solo, person, 3)
     assert await _cover(temp_db, "person", person) == world.loose
-    # One somebody chose goes the same way when its file does.
     await temp_db.execute(
         "UPDATE people SET cover_asset_id = ?, cover_by_default = NULL WHERE id = ?",
         (world.solo, person),
@@ -162,8 +147,6 @@ async def test_a_cover_whose_file_leaves_the_library_is_the_next_first_file(
 async def test_a_default_whose_file_is_taken_off_moves_on_and_a_chosen_one_stays(
     temp_db: Database, world: World
 ) -> None:
-    """A filing undone takes the rule's pick with it: the next first file, then the letter. A face
-    named and taken back must not leave a person with no files wearing a file that is not theirs."""
     person = await _person(temp_db, "Tamsin Vellory")
     await _file(temp_db, world.loose, person, 1)
     await _file(temp_db, world.twin, person, 2)
@@ -180,7 +163,6 @@ async def test_a_default_whose_file_is_taken_off_moves_on_and_a_chosen_one_stays
     )
     assert await _cover(temp_db, "person", person) is None
 
-    # A picture somebody chose stays where they put it when its file is taken off.
     await _file(temp_db, world.loose, person, 3)
     await _file(temp_db, world.twin, person, 4)
     await temp_db.execute(
@@ -207,7 +189,6 @@ async def test_a_cover_cleared_by_hand_stays_empty_until_one_is_chosen(
     assert await _cover(temp_db, "person", person) is None
     assert (await standing(temp_db, "person", person)).cleared
 
-    # Chosen again, the mark goes; and when that file leaves, the rule is back.
     await temp_db.execute(
         "UPDATE people SET cover_asset_id = ?, cover_cleared_at = NULL WHERE id = ?",
         (world.twin, person),
@@ -217,7 +198,6 @@ async def test_a_cover_cleared_by_hand_stays_empty_until_one_is_chosen(
 
 
 async def test_a_merge_asks_for_the_survivor(temp_db: Database, world: World) -> None:
-    """A move is not a filing: the survivor is asked for after the carry, by its caller."""
     kept, going = await _person(temp_db, "Wrenna Sable"), await _person(temp_db, "Pell Quorley")
     await _file(temp_db, world.loose, going, 1)
     await temp_db.execute(
@@ -233,7 +213,6 @@ async def test_a_merge_asks_for_the_survivor(temp_db: Database, world: World) ->
 async def test_the_catalog_step_fills_every_gap_once_and_counts_it(
     temp_db: Database, world: World
 ) -> None:
-    # A library from before the rule: no triggers, and people and tags filed with no cover.
     async with temp_db.write() as connection:
         for statement in default_covers.drop_triggers():
             await connection.execute(statement)
@@ -244,7 +223,6 @@ async def test_the_catalog_step_fills_every_gap_once_and_counts_it(
     async with temp_db.write() as connection:
         await schema.initialize_catalog(connection, 74)
     assert await _cover(temp_db, "person", person) == world.twin
-    # Filed under both, and wearing neither's picture: the rule leaves a tag and a Site.
     assert await _cover(temp_db, "tag", world.tag) is None
     assert await _cover(temp_db, "site", world.site) is None
 
@@ -255,9 +233,6 @@ async def test_the_catalog_step_fills_every_gap_once_and_counts_it(
 async def test_the_step_gives_every_face_sift_made_a_cover_back_to_the_whole_first_picture(
     temp_db: Database, world: World
 ) -> None:
-    """A library at catalog 78: a face Sift cut out of a file wearing as somebody's cover. Step 79
-    takes every such face off, and the rule gives the whole first picture filed under them, or the
-    letter where none is there to read. An upload and a picture somebody chose stay."""
     faced = await _person(temp_db, "Oriel Pasque")
     await _file(temp_db, world.loose, faced, 1)
     await _file(temp_db, world.twin, faced, 2)
@@ -266,7 +241,6 @@ async def test_the_step_gives_every_face_sift_made_a_cover_back_to_the_whole_fir
     chosen = await _person(temp_db, "Cadell Brisk")
     await _file(temp_db, world.loose, chosen, 1)
     await _file(temp_db, world.twin, chosen, 2)
-    # What the faces feature wrote: the face's file and the face, no default, no moment.
     for person in (faced, alone):
         await temp_db.execute(
             "UPDATE people SET cover_asset_id = ?, cover_track_id = 'a-face',"
@@ -298,7 +272,6 @@ async def test_the_step_gives_every_face_sift_made_a_cover_back_to_the_whole_fir
     assert upload is not None and upload["cover_upload_id"] == "an-upload"
     assert await _cover(temp_db, "person", chosen) == world.twin
 
-    # Said once: a second run finds no face to give back.
     async with temp_db.write() as connection:
         assert await default_covers.faces_back_to_the_rule(connection) == {
             "faces": 0,
@@ -343,8 +316,6 @@ async def test_a_trigger_taken_by_a_rebuild_is_put_back_at_boot_and_the_gap_fill
 async def test_a_trigger_this_build_does_not_know_is_reported_and_left(
     temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A trigger under the rule's name that no kind of this build wants, left by a newer build or a
-    hand, is named in the log for whoever reads it, and nothing of this build's is torn down."""
     _ = world
     await temp_db.execute(
         "CREATE TRIGGER default_cover_stray AFTER UPDATE OF name ON tags BEGIN SELECT 1; END"
@@ -366,8 +337,6 @@ async def test_a_trigger_this_build_does_not_know_is_reported_and_left(
 async def test_a_catalog_with_no_files_under_it_is_left_without_triggers(
     temp_db: Database,
 ) -> None:
-    """The rule's triggers sit on the files' tables; a catalog brought up with none is not given
-    triggers that would name tables which are not there."""
     await temp_db.execute("CREATE TABLE people (id TEXT PRIMARY KEY, cover_asset_id TEXT)")
 
     async with temp_db.write() as connection:
@@ -380,9 +349,6 @@ async def test_a_catalog_with_no_files_under_it_is_left_without_triggers(
 async def test_a_kind_that_wears_no_cover_stands_nowhere(temp_db: Database, world: World) -> None:
     assert await standing(temp_db, "username", world.username) == default_covers.Standing()
     assert await standing(temp_db, "person", "nobody") == default_covers.Standing()
-
-
-# --- a tag and a Site: named things the rule leaves alone ---------------------------------------
 
 
 async def _site(database: Database, name: str, parent: str | None = None) -> str:
@@ -404,8 +370,6 @@ async def _tag(database: Database, name: str) -> str:
 async def test_a_tag_and_a_site_a_network_too_never_take_a_files_picture(
     temp_db: Database, world: World
 ) -> None:
-    """Filed, filed again, a copy come back, asked on purpose: a tag and a Site stay their letter or
-    their icon. The world files `solo` under its tag and its Site before anything here."""
     network = await _site(temp_db, "a network")
     label = await _site(temp_db, "a label within", parent=network)
     handle = new_id()
@@ -445,9 +409,6 @@ async def test_a_tag_and_a_site_a_network_too_never_take_a_files_picture(
 async def test_the_step_gives_back_what_the_rule_gave_and_never_what_was_chosen(
     temp_db: Database, world: World
 ) -> None:
-    """A library at catalog 75: tags and Sites wearing the rule's pick, others wearing a picture
-    somebody chose, and the old triggers still on them. Step 76 takes the triggers off and gives
-    back exactly the picks, and says so on History in lines of at most eight."""
     tags = [world.tag, *[await _tag(temp_db, f"tag {n}") for n in range(9)]]
     for tag_id in tags:
         await temp_db.execute(
@@ -460,8 +421,6 @@ async def test_the_step_gives_back_what_the_rule_gave_and_never_what_was_chosen(
             "UPDATE sites SET cover_asset_id = ?, cover_by_default = ? WHERE id = ?",
             (world.loose, world.loose, site_id),
         )
-    # Chosen: a file with no note of a pick, the rule's own file with a moment somebody set, and a
-    # stash-box's picture over a pick that has since moved away.
     chosen_file, chosen_moment = await _tag(temp_db, "chosen"), await _tag(temp_db, "moment")
     await temp_db.execute(
         "UPDATE tags SET cover_asset_id = ? WHERE id = ?", (world.twin, chosen_file)
@@ -475,7 +434,6 @@ async def test_the_step_gives_back_what_the_rule_gave_and_never_what_was_chosen(
         "UPDATE sites SET cover_upload_id = 'an-upload', cover_by_default = ? WHERE id = ?",
         (world.loose, boxed),
     )
-    # One of the old triggers, which would put a pick straight back if it outlived the step.
     await temp_db.execute(
         "CREATE TRIGGER default_cover_tag_lost AFTER UPDATE OF cover_asset_id ON tags"
         " WHEN NEW.cover_asset_id IS NULL"
@@ -515,7 +473,6 @@ async def test_the_step_gives_back_what_the_rule_gave_and_never_what_was_chosen(
         ("edited", "sift", COVER_TAKEN_AWAY)
     }
 
-    # Once: run again, nothing is taken and nothing more is said.
     async with temp_db.write() as connection:
         assert await take_back_tags_and_sites(connection) == {"tag": 0, "site": 0}
     again = await temp_db.fetch_one(
@@ -527,8 +484,6 @@ async def test_the_step_gives_back_what_the_rule_gave_and_never_what_was_chosen(
 async def test_the_step_gives_back_on_a_library_with_no_ledger_and_says_it_in_the_log(
     temp_db: Database, world: World
 ) -> None:
-    """Step 76 run on a library whose ledger's table is not there yet: the picks still go back,
-    and the counts it returns are what the log says, since there is no History to write them on."""
     await temp_db.execute(
         "UPDATE tags SET cover_asset_id = ?, cover_by_default = ? WHERE id = ?",
         (world.solo, world.solo, world.tag),
@@ -546,11 +501,7 @@ def test_a_cover_taken_away_says_what_every_cover_writer_says() -> None:
     assert cover_payload(None, None, None) == COVER_TAKEN_AWAY
 
 
-# --- a file in Hidden ----------------------------------------------------------------------------
-
-
 async def _hide(database: Database, asset_id: str) -> None:
-    """An admin puts the file in Hidden, as the file's own Hide writes it."""
     admin = await create_user(database, Role.ADMIN)
     await database.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
@@ -567,8 +518,6 @@ async def _hide(database: Database, asset_id: str) -> None:
 async def test_a_file_in_hidden_is_a_cover_only_where_every_file_is(
     temp_db: Database, world: World
 ) -> None:
-    """Filed first or not, a file in Hidden gives way to one nobody hides; a person whose every
-    file is in Hidden still wears the first of them."""
     await _hide(temp_db, world.loose)
     person = await _person(temp_db, "Ysolde Farrow")
     await _file(temp_db, world.loose, person, 1)
@@ -584,8 +533,6 @@ async def test_a_file_in_hidden_is_a_cover_only_where_every_file_is(
 async def test_a_cover_put_in_hidden_later_gives_way_and_one_shown_again_takes_its_turn(
     temp_db: Database, world: World
 ) -> None:
-    """The rule's pick follows Hidden as it moves: a cover hidden after it was picked goes to a
-    file nobody hides, and where every file was hidden, the first one shown again is the cover."""
     person = await _person(temp_db, "Ysolde Farrow")
     await _file(temp_db, world.loose, person, 1)
     await _file(temp_db, world.twin, person, 2)
@@ -605,9 +552,6 @@ async def test_a_cover_put_in_hidden_later_gives_way_and_one_shown_again_takes_i
 async def test_the_step_picks_again_a_cover_in_hidden_where_a_file_nobody_hides_is_filed(
     temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A library at catalog 88: the rule picked the first file, which is in Hidden. Step 89 moves
-    the pick to the file nobody hides, leaves a person whose every file is hidden and a cover
-    somebody chose where they are, logs how many, and a second run moves nothing."""
     async with temp_db.write() as connection:
         for statement in default_covers.drop_triggers():
             await connection.execute(statement)
@@ -645,7 +589,6 @@ async def test_the_step_picks_again_a_cover_in_hidden_where_a_file_nobody_hides_
     async with temp_db.write() as connection:
         assert set((await default_covers.out_of_hidden(connection)).values()) == {0}
 
-    # A catalog made before the stored verdict exists has nothing to read: no cover moves.
     async def absent(_connection: object) -> bool:
         return False
 

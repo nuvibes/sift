@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Who is signed in, where the server's answer is not one about that. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, Unreachable } from '$lib/api/client';
 import { needsSetup, session } from './session.svelte';

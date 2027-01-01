@@ -1,6 +1,3 @@
-/* A cell's element inside a loop: it goes back to the start at the end, and starting again is from
- * the start of the stretch, not the top of the file. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

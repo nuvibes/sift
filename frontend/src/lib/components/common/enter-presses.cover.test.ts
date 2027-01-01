@@ -6,7 +6,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** A one-line box on a page with the handler on it, as a screen draws one. */
 function box(handler: (event: KeyboardEvent) => void, inside: Element = document.body) {
 	const input = inside.appendChild(document.createElement('input'));
 	input.addEventListener('keydown', handler);

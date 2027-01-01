@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""From an asset to a file a decoder can open."""
 
 from __future__ import annotations
 
@@ -27,35 +26,28 @@ if TYPE_CHECKING:
 log = get_logger("sift.kernel.media")
 
 
-#: How long a job whose copies are all out of reach waits before it looks again, attempt handed back.
 AWAY_WAIT = 600.0
 
 
 class MissingAsset(NoLongerApplies):
-    """The file has left the library, itself or with its folder: its task ends, and did not fail."""
-
     def __init__(self, message: str = NOT_IN_THE_LIBRARY) -> None:
         super().__init__(message)
 
 
 class InNoFolder(MissingAsset):
-    """Every library folder the file was in has been removed. Its row is kept, for one added again."""
+    pass
 
 
 class NoReadableCopy(Exception):
-    """No copy of this asset could be read: one of the two below."""
+    pass
 
 
 class CopiesAway(NoReadableCopy, JobHeld):
-    """A drive or share a copy lives on is not answering: the job waits for it, attempt handed back."""
-
     def __init__(self, message: str, *, retry_in: float = AWAY_WAIT) -> None:
         super().__init__(message, retry_in=retry_in)
 
 
 class CopiesGone(NoReadableCopy, JobFailedPermanently):
-    """Every copy is gone from where Sift last saw it, its folder answering: no retry finds it."""
-
     expected = True
 
     def __init__(self, message: str, *, gone: Sequence[Location] = ()) -> None:
@@ -65,18 +57,12 @@ class CopiesGone(NoReadableCopy, JobFailedPermanently):
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """An asset, a file of it a decoder can open (`path`), and the user's own file (`original`).
-
-    Where the file was read from a share at its take-in and that copy is still kept, both are the
-    local copy: the same bytes, so no pass after the take-in reads the share again."""
-
     asset: Asset
     location: Location
     path: Path
     original: Path
 
 
-#: What a task says of a picture its archive will not give up.
 UNREAD_ARCHIVE = (
     "Sift couldn't open the .zip file this picture is in. It may be incomplete or damaged."
 )
@@ -86,7 +72,6 @@ _GONE = "gone"
 
 
 async def resolve(store: ContentStore, asset_id: str) -> Source:
-    """Find an asset and the first copy that opens; a location known to be missing is not tried."""
     asset = await store.get(asset_id)
     if asset is None:
         raise MissingAsset
@@ -111,7 +96,6 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
             return Source(asset=asset, location=location, path=path, original=path)
         lost[_AWAY].append(location)
 
-    # In no library folder: its folder was removed, before this task or while it looked.
     if not await store.locations(asset_id):
         raise InNoFolder
     if lost[_AWAY]:
@@ -127,12 +111,10 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
 
 
 def _copies(count: int) -> str:
-    """The file's one copy, or every copy of it, after "Sift couldn't open"."""
     return "this file" if count == 1 else f"any of the {count} copies of this file"
 
 
 async def _answered(store: ContentStore, location: Location) -> Path | str | None:
-    """`_where`, `_AWAY` where it stopped answering, or None where the location cannot be used."""
     try:
         return await _where(store, location)
     except lanes.StoppedAnswering:
@@ -144,7 +126,6 @@ async def _answered(store: ContentStore, location: Location) -> Path | str | Non
 
 
 async def _where(store: ContentStore, location: Location) -> Path | str:
-    """The file holding this copy, or whether its drive is away or the file gone from it."""
     if location.inside_an_archive:
         container = await store.container_path_of(location)
     else:
@@ -159,13 +140,10 @@ async def _where(store: ContentStore, location: Location) -> Path | str:
 
 
 async def _asked(path: Path, question: Callable[[], bool]) -> bool:
-    """A yes or no about `path` from its drive or share, given up on as every read of it is."""
     return await lanes.ask(path, question)
 
 
 async def _opened(store: ContentStore, location: Location, container: Path) -> Path | None:
-    """A path a decoder can open for a copy whose file is there; None if reading it out failed
-    on the way, as a share that drops does."""
     if not location.inside_an_archive:
         return container
     try:
@@ -187,31 +165,16 @@ async def _opened(store: ContentStore, location: Location, container: Path) -> P
         raise JobFailedPermanently(UNREAD_ARCHIVE) from refused
 
 
-#: How many seeked moments a video's products ask for, at the fewest, when a whole read is weighed
-#: against seeking over the share.
 SEEKED_MOMENTS = 4
 
-#: This machine's measured rates for a file, as the self-test kept them (`rates_from`).
 _RATES: list[Callable[[Path], Awaitable[ReadRates | None]]] = []
 
 
 def rates_from(provider: Callable[[Path], Awaitable[ReadRates | None]] | None) -> None:
-    """Where `spooled` asks a share's measured rates; None forgets it."""
     _RATES[:] = [] if provider is None else [provider]
 
 
 async def spool_bound(store: ContentStore, source: Source) -> int:
-    """The largest file read whole into the cache before a tool opens it, in bytes; 0 for none.
-
-    Only where the storage's places are the scarce thing: a capped lane (a share, or a storage
-    measured to few places) with every place taken or asked for as the file is opened. A local
-    disk, and a share with a place free (as few decoders as places, a weak processor), keep the
-    tools reading the file itself, so the copy never costs where the places are not short. Then:
-    room = min(budget / 16, free - max(budget, disk / 10)) over the cache's copies budget and its
-    disk, so the spool never fills the disk nor takes more than its share of the budget.
-    A picture is read whole by its decoder anyway: bound = room. A video is spooled only while its
-    whole read is no slower than seeking it over the share, as the self-test measured the share:
-    bound = min(room, rate * seek_seconds * SEEKED_MOMENTS); with no self-test, none."""
     installed = lanes.installed()
     lane = None if installed is None else installed.lane_for(source.path)
     if lane is None or not lane.capped or lane.active + lane.waiting < lane.places:
@@ -227,10 +190,6 @@ async def spool_bound(store: ContentStore, source: Source) -> int:
 
 
 async def spooled(store: ContentStore, source: Source) -> Source:
-    """`source`, read from a share's file into the cache first where it is small enough
-    (`spool_bound`): the share's place is held for one sequential read, and no tool's decode holds
-    it after. Each running task spools only its own file, so the files waiting in the spool are
-    never more than the tasks the hardware budget lets run."""
     location, asset = source.location, source.asset
     if location.inside_an_archive or source.path != source.original:
         return source
@@ -248,13 +207,10 @@ async def spooled(store: ContentStore, source: Source) -> Source:
 
 
 async def resolve_decodable(store: ContentStore, asset_id: str, *, settings: Settings) -> Source:
-    """`resolve`, and a readable copy where a decoder cannot read the file itself: an animated WebP,
-    a HEIF photograph, a JPEG a browser turns."""
     source = await spooled(store, await resolve(store, asset_id))
-    # Here, not at the top: the WebP module imports this one.
     from sift.kernel import jpeg_turn, webp
 
-    # ffmpeg reads one tile of a HEIF photograph; libheif reads it whole.
+    # quirk: ffmpeg reads one tile of a HEIF photograph
     if heif.is_heif_still(source.asset):
         readable = await heif.readable_copy(store, source.asset, source.path, settings=settings)
     elif webp.needs_a_readable_copy(source.asset):

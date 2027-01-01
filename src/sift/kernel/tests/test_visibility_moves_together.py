@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Several moves of many files wait together, whatever the kind of each and whether one is inside
-another. After every page each kept count is what the test counts itself: every file by the facts of
-just before the first move it waits on, kept aside as that move was made."""
 
 from __future__ import annotations
 
@@ -37,14 +34,10 @@ from sift.testing.fixture_library import FixtureLibrary
 _MOVE_PERSON = "UPDATE people SET country = ? WHERE id = ?"
 _PAGE = 150
 
-#: What each file is a member of, of every kind a move changes: (kind, thing) once a file.
 _Facts = dict[str, frozenset[tuple[str, str]]]
 
 
 class Tree:
-    """Usernames on Sites under Sites, folders under folders and two people, each of enough
-    files to wait, and many of the files in several of them."""
-
     def __init__(self, database: Database, users: tuple[str, ...]) -> None:
         self.database, self.users = database, users
         self.ids: dict[str, str] = {}
@@ -56,20 +49,18 @@ class Tree:
         for one in visibility.counted():
             if not visibility_moving.moved_by([one]):
                 continue
-            # nosemgrep: sift-no-string-built-sql (module constants)
+            # nosemgrep: sift-no-string-built-sql
             for row in await self.database.fetch_all(
-                # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+                # nosemgrep: sift-no-string-built-sql
                 f"SELECT asset_id, {one.column} FROM {one.source}"  # noqa: S608
             ):
                 held.setdefault(str(row[0]), set()).add((one.kind, str(row[1])))
         return {file: frozenset(things) for file, things in held.items()}
 
     async def move(self, sql: str, thing: str, to: str | None) -> None:
-        """One move, the facts just before it kept under the number it was given."""
         before, known = await self.facts(), await self.numbers()
         await self.database.execute(sql, (self.ids.get(to, to) if to else None, self.ids[thing]))
         kept, self.now = await self.numbers(), await self.facts()
-        # The same one number: put back, and whatever waits holds the facts of just before it.
         for number in kept - known or kept:
             self.at[number] = before
         await _nothing_left(self.database)
@@ -81,7 +72,6 @@ class Tree:
         }
 
     async def true(self) -> None:
-        """Every count of a kind a move changes, of every User, as it should now be."""
         now = self.now
         since = {
             str(row[0]): self.at[int(row[1])]
@@ -102,7 +92,7 @@ class Tree:
         kinds = [one.kind for one in visibility.counted() if visibility_moving.moved_by([one])]
         for user in self.users:
             if user not in owing and any(pair[0] == user for pair in owed):
-                continue  # filed again for them: their counts read less until the fold.
+                continue
             expected: Counter[tuple[str, str]] = Counter()
             for row in await self.database.fetch_all(
                 "SELECT asset_id FROM viewer_assets WHERE user_id = ?", (user,)
@@ -118,9 +108,9 @@ class Tree:
                 if str(row[0]) in kinds:
                     read[str(row[0]), str(row[1])] += int(row[2])
             for kind in kinds if user in owing else ():
-                # nosemgrep: sift-no-string-built-sql (module constants)
+                # nosemgrep: sift-no-string-built-sql
                 for row in await self.database.fetch_all(
-                    # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+                    # nosemgrep: sift-no-string-built-sql
                     f"SELECT object_id, permitted FROM {PREFIX}{kind} WHERE user_id = ?",  # noqa: S608
                     (user,),
                 ):
@@ -129,7 +119,6 @@ class Tree:
             assert read == expected, (user, read - expected, expected - read)
 
     async def pages(self, most: int | None = None) -> int:
-        """Pages of a few files, every count true after each; whether any was left."""
         paced = visibility_refill.Paced()
         for name in ("filing", "leftover", "refill", "fold"):
             setattr(paced, name, PagePacer(_PAGE, most=_PAGE, least=_PAGE))
@@ -140,7 +129,6 @@ class Tree:
         raise AssertionError  # pragma: no cover
 
     async def part_counted(self) -> None:
-        """Pages until some of the files that wait are counted, and not all."""
         waiting = before = await self.waiting()
         while waiting == before:
             assert await self.pages(1), "no page was left"
@@ -159,9 +147,6 @@ class Tree:
 
 
 async def _planted(connection: Connection, ids: dict[str, str]) -> None:
-    """`site` under `old` under `above`, and `new` and `aside` under none, each but `above` with a
-    Username of its own. A top folder `top` of a library folder holds `left` and `right`, and `left`
-    holds `moved`, which holds `within`."""
     for name in ("above", "old", "new", "aside", "site"):
         ids[name] = new_id()
     for name, under in (
@@ -179,7 +164,6 @@ async def _planted(connection: Connection, ids: dict[str, str]) -> None:
         str(row[0])
         for row in await connection.execute_fetchall("SELECT id FROM assets ORDER BY id")
     ]
-    # A file carries two of them where they meet, so one move counts it while another has it wait.
     for name, on, some in (
         ("first", "site", files[0:250]),
         ("second", "aside", files[125:375]),
@@ -207,7 +191,6 @@ async def _planted(connection: Connection, ids: dict[str, str]) -> None:
             "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
             (ids[name], str(root[0]), ids[holder] if holder else None, name, name),
         )
-    # A copy each, beside the ones the files have, and two where the folders meet.
     for name, some in (
         ("within", files[50:250]),
         ("moved", files[200:400]),
@@ -250,7 +233,6 @@ async def _grown(lib: FixtureLibrary, database: Database) -> Tree:
     made = Tree(database, (lib.admin, *lib.guests[:2]))
     async with database.write() as connection:
         await _planted(connection, made.ids)
-        # The first guest loses files to a move and is given others by it.
         for kind, thing in (("site", "old"), ("folder", "left")):
             await connection.execute(_GRANT, (new_id(), kind, made.ids[thing], lib.guests[0]))
     made.now = await made.facts()
@@ -258,7 +240,6 @@ async def _grown(lib: FixtureLibrary, database: Database) -> Tree:
     return made
 
 
-#: Each move by a name of its own: what it writes, of which thing, where to and where back.
 _MOVES: dict[str, tuple[str, str, str | None, str | None]] = {
     "a username": (_MOVE_USERNAME, "first", "aside", "site"),
     "another username": (_MOVE_USERNAME, "second", "new", "aside"),
@@ -271,21 +252,17 @@ _MOVES: dict[str, tuple[str, str, str | None, str | None]] = {
     "a person": (_MOVE_PERSON, "person", "de", "fr"),
     "another person": (_MOVE_PERSON, "other", "de", "fr"),
 }
-#: Every two of the moves that read one fact, and one of each kind beside one of every other.
 _ONE_FACT = (tuple(_MOVES)[:5], tuple(_MOVES)[5:8], tuple(_MOVES)[8:])
 _ONE_EACH = ("a username", "a site", "a folder", "a person")
 
 
 async def together(tree: Tree, first: str, second: str) -> None:
-    """The first move, then the second while the first waits part counted, then each put back while
-    both wait, the first before the second, with a page between any two."""
     (sql, thing, there, back), (other, beside, to, home) = _MOVES[first], _MOVES[second]
     await tree.move(sql, thing, there)
     assert len(await tree.numbers()) == 1
     await tree.part_counted()
     await tree.move(other, beside, to)
     assert len(await tree.numbers()) == 2
-    # Neither write read a file.
     assert not await tree.database.fetch_all("SELECT 1 FROM visibility_members")
     await tree.part_counted()
     await tree.move(sql, thing, back)
@@ -294,7 +271,6 @@ async def together(tree: Tree, first: str, second: str) -> None:
     await tree.settled()
 
 
-#: Each two once: a put-back leaves them waiting the other way round.
 _PAIRS = [
     (first, second)
     for first, second in combinations(_MOVES, 2)
@@ -318,7 +294,6 @@ async def test_a_thing_moved_again_and_again_while_no_file_is_read_ends_exact(tr
         for to in ways:
             await tree.move(sql, thing, to)
         assert len(await tree.numbers()) == len(ways)
-        # All of them since the first, by whose facts they are counted.
         since = await tree.database.fetch_all("SELECT DISTINCT since FROM visibility_move_files")
         assert [int(row[0]) for row in since] == [1]
         await tree.settled()
@@ -334,7 +309,6 @@ async def test_a_write_to_files_two_moves_left_waiting_counts_each_once(tree: Tr
         " ON l.asset_id = f.asset_id AND l.folder_id = ? ORDER BY f.since, f.asset_id",
         (tree.ids["first"], tree.ids["within"]),
     )
-    # Of the files in both, some wait since the first move and some, counted for it, the second.
     both = [str(row[0]) for row in rows]
     for file, change in (
         (both[0], "DELETE FROM asset_usernames WHERE asset_id = ? AND username_id = ?"),
@@ -345,7 +319,7 @@ async def test_a_write_to_files_two_moves_left_waiting_counts_each_once(tree: Tr
         (both[-3], "DELETE FROM assets WHERE id = ? AND id <> ?"),
     ):
         named = tree.ids["third" if change.startswith("INSERT") else "first"]
-        # nosemgrep: sift-no-string-built-sql (a literal of this test)
+        # nosemgrep: sift-no-string-built-sql
         await tree.database.execute(change, (file, named))
         tree.now = await tree.facts()
         await tree.true()
@@ -384,7 +358,6 @@ async def test_a_move_past_the_most_kept_reads_what_waits_first(tree: Tree) -> N
                 (person, person, person),
             )
     tree.ids |= {person: person for person in few}
-    # Moves of no file are numbered too: a file that waits may read any of them as it was.
     for person in few[1:]:
         await tree.move(_MOVE_PERSON, person, "de")
         await tree.true()
@@ -394,7 +367,6 @@ async def test_a_move_past_the_most_kept_reads_what_waits_first(tree: Tree) -> N
     await tree.settled()
 
 
-#: The tables of the version before, which kept one move.
 _ONE_MOVE = (
     "CREATE TABLE visibility_move (kind TEXT NOT NULL PRIMARY KEY, object_id TEXT NOT NULL,"
     " was TEXT) WITHOUT ROWID",
@@ -422,22 +394,21 @@ async def test_a_library_at_version_forty_six_goes_on_with_the_move_that_waits(
             ("visibility_move_files", "asset_id"),
             ("visibility_move_ancestry", "folder_id, ancestor_id, 0"),
         ):
-            # nosemgrep: sift-no-string-built-sql (literal names)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(
-                # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+                # nosemgrep: sift-no-string-built-sql
                 f"CREATE TEMP TABLE kept_{table} AS SELECT {columns} FROM {table}"  # noqa: S608
             )
-            # nosemgrep: sift-no-string-built-sql (a literal table name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(f"DROP TABLE {table}")
         for statement in _ONE_MOVE:
             await connection.execute(statement)
         for table in ("visibility_move", "visibility_move_files", "visibility_move_ancestry"):
-            # nosemgrep: sift-no-string-built-sql (a literal table name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(f"INSERT INTO {table} SELECT * FROM temp.kept_{table}")  # noqa: S608
-            # nosemgrep: sift-no-string-built-sql (a literal table name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(f"DROP TABLE temp.kept_{table}")
         before = await connection.execute_fetchall("SELECT COUNT(*) FROM visibility_move_files")
-        # Another component's step writes before this one's, with a share still being filed.
         await connection.execute(
             "INSERT INTO visibility_filing (user_id, object_type, object_id) VALUES (?, 'folder', ?)"
             " ON CONFLICT DO UPDATE SET after = ''",
@@ -449,7 +420,6 @@ async def test_a_library_at_version_forty_six_goes_on_with_the_move_that_waits(
         after = await connection.execute_fetchall("SELECT COUNT(*) FROM visibility_move_files")
         gone = "SELECT 1 FROM sqlite_master WHERE name = 'visibility_was_ancestry'"
         assert not await connection.execute_fetchall(gone)
-        # The whole-library check keeps its own.
         left = "SELECT name FROM sqlite_temp_master WHERE name <> 'visibility_expected'"
         assert not await connection.execute_fetchall(left)
     assert [tuple(row) for row in after] == [tuple(row) for row in before]

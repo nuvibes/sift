@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a swap records: this install's device, each session, each file's received chunks, the
-receipt each side keeps when a swap ends, and the identity each landed file was offered under.
-
-The token's secret is never stored, and no row holds a peer's address. A session counts both
-ways: the sending columns are host to guest, the `back_` columns guest to host.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +19,6 @@ log = get_logger(__name__)
 COMPONENT = "swap"
 VERSION = 14
 
-# `CHECK (id = 1)`: one install, one device id.
 _CREATE_DEVICE = """
 CREATE TABLE IF NOT EXISTS swap_device (
   id             INTEGER PRIMARY KEY CHECK (id = 1),
@@ -80,11 +73,8 @@ CREATE TABLE IF NOT EXISTS swap_manifests (
 ) WITHOUT ROWID
 """
 
-# When a tunnel cut the session off, or NULL: a column, since rebuilding the table would cascade
-# its DROP into every verified chunk.
 _ADD_CUT_OFF_AT = "ALTER TABLE swap_sessions ADD COLUMN cut_off_at INTEGER"
 
-# The second direction, added a column at a time where missing, for the same reason.
 _ADD_TWO_WAY = (
     ("two_way", "ALTER TABLE swap_sessions ADD COLUMN two_way INTEGER NOT NULL DEFAULT 0"),
     (
@@ -96,10 +86,8 @@ _ADD_TWO_WAY = (
     ("back_bytes", "ALTER TABLE swap_sessions ADD COLUMN back_bytes INTEGER NOT NULL DEFAULT 0"),
 )
 
-# The folder a swap made for what it landed, by id, so a rename does not lose it.
 _ADD_FOLDER_ID = "ALTER TABLE swap_sessions ADD COLUMN folder_id TEXT"
 
-# Before the column: the folder named `Swap-<short id>` in the chosen folder, if still there.
 _FILL_FOLDER_ID = """
 UPDATE swap_sessions
    SET folder_id = (SELECT f.id FROM folders f
@@ -108,11 +96,8 @@ UPDATE swap_sessions
  WHERE folder_id IS NULL AND dest_folder_id IS NOT NULL
 """
 
-# The sender's version of the file, for a sender that checks the whole at the end (`pieces`).
 _ADD_VERSION = "ALTER TABLE swap_manifests ADD COLUMN version TEXT"
 
-# The receipt of each side of a swap, written when it ends: what landed or was sent per group, and
-# its Undo once pressed. The session's own row keeps the counts; this keeps the rest.
 _CREATE_RECEIPTS = """
 CREATE TABLE IF NOT EXISTS swap_receipts (
   session_id  TEXT PRIMARY KEY REFERENCES swap_sessions(id) ON DELETE CASCADE,
@@ -123,14 +108,11 @@ CREATE TABLE IF NOT EXISTS swap_receipts (
 ) WITHOUT ROWID
 """
 
-# Earlier swaps with a device, and the last rate through a tunnel, are read by these.
 _INDEXES_6 = (
     "CREATE INDEX IF NOT EXISTS ix_swap_sessions_peer ON swap_sessions(peer_device)",
     "CREATE INDEX IF NOT EXISTS ix_swap_sessions_tunnel ON swap_sessions(tunnel_id, ended_at)",
 )
 
-# The identity each landed file was offered under: the sender's own bytes, which the strip on
-# both sides changes, so the next offer of the same original is known for what it is.
 _CREATE_LANDED_AS = """
 CREATE TABLE IF NOT EXISTS swap_landed_as (
   identity   TEXT PRIMARY KEY,
@@ -141,9 +123,6 @@ CREATE TABLE IF NOT EXISTS swap_landed_as (
 
 _INDEX_LANDED_AS = "CREATE INDEX IF NOT EXISTS ix_swap_landed_as_asset ON swap_landed_as(asset_id)"
 
-# Version 8: the identity is the sending device's word, kept per device. A row of version 7 says
-# nothing of which device's swap wrote it, so it cannot be kept as any one device's and goes: the
-# next offer of that file is judged by its fingerprints alone.
 _DROP_LANDED_AS = "DROP TABLE IF EXISTS swap_landed_as"
 _CREATE_LANDED_AS_8 = """
 CREATE TABLE IF NOT EXISTS swap_landed_as (
@@ -155,10 +134,6 @@ CREATE TABLE IF NOT EXISTS swap_landed_as (
 ) WITHOUT ROWID
 """
 
-# Version 9: the devices met in a swap whose code both people said matches. Never an address,
-# a port or a token: only the device's id, the name this side's admin gave it (never what the
-# device calls itself), and when and how often. Forgetting one deletes its row; the sessions
-# stay, so History still says what each swap did.
 _CREATE_PARTNERS = """
 CREATE TABLE IF NOT EXISTS swap_partners (
   device       TEXT PRIMARY KEY,
@@ -170,15 +145,8 @@ CREATE TABLE IF NOT EXISTS swap_partners (
 ) WITHOUT ROWID
 """
 
-# Version 10: a swap one way from the guest to the host. `only` is what THIS side does in a
-# session that is otherwise kept as one both ways (`two_way`): 'receive' on a host that offered
-# nothing, 'send' on the guest that joined it. NULL for an exchange and the ordinary one way.
 _ADD_ONLY = "ALTER TABLE swap_sessions ADD COLUMN only TEXT CHECK (only IS NULL OR only IN ('send', 'receive'))"
 
-# Version 11: a landing about to copy a file into the library, written before the copy and
-# deleted in the transaction that writes the file's `added` line. One left behind is a landing a
-# stop of Sift cut between the two: the next start claims the file it names by its folder, its
-# name and the identity of its bytes, or nothing (`leftovers.repair_landings`).
 _CREATE_LANDINGS = """
 CREATE TABLE IF NOT EXISTS swap_landings (
   session_id  TEXT NOT NULL REFERENCES swap_sessions(id) ON DELETE CASCADE,
@@ -193,9 +161,7 @@ CREATE TABLE IF NOT EXISTS swap_landings (
 """
 
 _INDEXES = (
-    # The boot step ends every session a restart interrupted, by state.
     "CREATE INDEX IF NOT EXISTS ix_swap_sessions_state ON swap_sessions(state)",
-    # The week's sweep reads manifests oldest first.
     "CREATE INDEX IF NOT EXISTS ix_swap_manifests_age ON swap_manifests(updated_at)",
 )
 
@@ -223,8 +189,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
-    """Versions 6 to 12: receipts, the identities files landed as kept per device, partners,
-    the one-way column, the landings under way and the Undos under way."""
     if on_disk < 6:
         await connection.execute(_CREATE_RECEIPTS)
         for statement in _INDEXES_6:
@@ -246,7 +210,6 @@ async def _receipts_and_landings(connection: Connection, on_disk: int) -> None:
 
 
 async def _requests(connection: Connection) -> None:
-    """Version 13: a guest's requests for a swap and the files each names."""
     await connection.execute(CREATE_REQUESTS)
     await connection.execute(CREATE_REQUEST_FILES)
     for statement in REQUEST_INDEXES:
@@ -254,8 +217,6 @@ async def _requests(connection: Connection) -> None:
 
 
 async def _asked_and_sent(connection: Connection) -> None:
-    """Version 14: the things a request names besides files, and the files each guest was sent
-    in the swaps their requests opened."""
     await connection.execute(CREATE_REQUEST_THINGS)
     await connection.execute(CREATE_SENT)
     for statement in SENT_INDEXES:
@@ -293,5 +254,4 @@ async def _add_folder_id(connection: Connection) -> None:
     log.info("swap.folders_known", swaps=int(found[0]["n"]))
 
 
-# `users` is named in a request's foreign key without a dependency, as in `user_state`.
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["content"], baseline=1)

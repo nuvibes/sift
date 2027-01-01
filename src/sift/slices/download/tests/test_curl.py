@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The guarded curl_cffi front door: it vets an address, then GETs it as an impersonated browser,
-by default without following redirects and without a saved login. curl_cffi is faked; the vetting is
-real."""
 
 from __future__ import annotations
 
@@ -27,7 +24,6 @@ class _FakeResponse:
         self._body = text.encode("utf-8")
 
     async def aiter_content(self) -> AsyncIterator[bytes]:
-        # Hand the body back in two chunks, the way a real streamed read arrives.
         half = len(self._body) // 2
         yield self._body[:half]
         yield self._body[half:]
@@ -72,9 +68,7 @@ def _fake_session_factory(
 async def test_it_vets_then_requests_as_an_impersonated_browser_without_redirects(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        curl, "check_url", lambda _url, **_k: None
-    )  # the guard is tested on its own below
+    monkeypatch.setattr(curl, "check_url", lambda _url, **_k: None)
     calls: list[dict[str, Any]] = []
     session_kwargs: list[dict[str, Any]] = []
     response = _FakeResponse(200, {"Content-Type": "application/json"}, '{"ok":1}')
@@ -95,8 +89,8 @@ async def test_it_vets_then_requests_as_an_impersonated_browser_without_redirect
     assert call["impersonate"] == "chrome"
     assert call["allow_redirects"] is False
     assert call["headers"]["Accept"] == "application/json"
-    assert "User-Agent" in call["headers"]  # a browser agent is always sent
-    assert session_kwargs[0]["cookies"] is None  # no saved login by default
+    assert "User-Agent" in call["headers"]
+    assert session_kwargs[0]["cookies"] is None
 
 
 async def test_it_can_omit_the_user_agent_for_apis_that_reject_one(
@@ -110,7 +104,7 @@ async def test_it_can_omit_the_user_agent_for_apis_that_reject_one(
 
     await guarded_get("https://api.example/x", user_agent=None)
 
-    assert "User-Agent" not in calls[0]["headers"]  # only the impersonation sets one
+    assert "User-Agent" not in calls[0]["headers"]
 
 
 async def test_it_can_carry_a_saved_login_and_never_follows_a_redirect(
@@ -127,8 +121,7 @@ async def test_it_can_carry_a_saved_login_and_never_follows_a_redirect(
 
     await guarded_get("https://www.reddit.com/r/x.json", cookies={"session": "TOKEN"})
 
-    assert session_kwargs[0]["cookies"] == {"session": "TOKEN"}  # the login is on the session
-    # A cookie is never allowed to ride a redirect off an unpinnable client: redirects are refused.
+    assert session_kwargs[0]["cookies"] == {"session": "TOKEN"}
     assert calls[0]["allow_redirects"] is False
 
 
@@ -150,7 +143,7 @@ async def test_it_posts_a_form_body_after_vetting(monkeypatch: pytest.MonkeyPatc
     assert call["method"] == "POST"
     assert call["data"] == {"url": "https://post"}
     assert call["impersonate"] == "chrome"
-    assert call["allow_redirects"] is False  # a service API answers directly
+    assert call["allow_redirects"] is False
     assert call["headers"]["Origin"] == "https://api.example"
 
 
@@ -163,7 +156,7 @@ async def test_it_refuses_a_private_address_before_building_a_session(
     monkeypatch.setattr(curl, "AsyncSession", _fail)
 
     with pytest.raises(UrlRejected):
-        await guarded_get("http://127.0.0.1/x")  # real check_url: loopback is refused
+        await guarded_get("http://127.0.0.1/x")
 
 
 async def test_post_refuses_a_private_address_before_building_a_session(
@@ -175,14 +168,12 @@ async def test_post_refuses_a_private_address_before_building_a_session(
     monkeypatch.setattr(curl, "AsyncSession", _fail)
 
     with pytest.raises(UrlRejected):
-        await guarded_post("http://169.254.169.254/latest", data={"x": "y"})  # link-local refused
+        await guarded_post("http://169.254.169.254/latest", data={"x": "y"})
 
 
 async def test_an_oversized_response_body_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A misbehaving or hostile service that answers with a huge body cannot exhaust memory: the read
-    is streamed and aborted once it passes the ceiling, rather than buffered whole."""
     monkeypatch.setattr(curl, "check_url", lambda _url, **_k: None)
-    monkeypatch.setattr(curl, "_MAX_BODY_BYTES", 4)  # a tiny ceiling for the test
+    monkeypatch.setattr(curl, "_MAX_BODY_BYTES", 4)
     monkeypatch.setattr(
         curl,
         "AsyncSession",
@@ -194,8 +185,6 @@ async def test_an_oversized_response_body_is_refused(monkeypatch: pytest.MonkeyP
 
 
 class _NoAnswerThenOk:
-    """A session factory whose first asks get no connection at all, then an answer."""
-
     def __init__(self, failures: int) -> None:
         self.failures = failures
         self.asks = 0
@@ -239,8 +228,6 @@ def _policy(*, retries: int, timeout: float) -> Any:
 async def test_a_downloads_lookup_is_asked_again_when_nothing_answered(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Given the download's settings, a lookup that got no answer is asked again up to the retries,
-    and a longer connection timeout raises the service's own ceiling (a shorter one does not)."""
     monkeypatch.setattr(curl, "check_url", lambda _url, **_k: None)
     sessions = _NoAnswerThenOk(failures=2)
     monkeypatch.setattr(curl, "AsyncSession", sessions)
@@ -267,11 +254,7 @@ async def test_a_lookup_with_no_retries_left_or_no_policy_is_asked_once(
         assert sessions.asks == (1 if policy is None else 2)
 
 
-# --- the address checked is the address fetched -------------------------------------------------
-
-
 async def _counting_server(host: str, port: int) -> tuple[asyncio.Server, list[str]]:
-    """A server on loopback that answers every request and keeps each request line."""
     seen: list[str] = []
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -287,13 +270,9 @@ async def _counting_server(host: str, port: int) -> tuple[asyncio.Server, list[s
 async def test_a_name_that_answers_differently_the_second_time_reaches_only_the_checked_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The attack: a name whose first answer is public and whose next is this machine. curl looks
-    `localhost` up itself as loopback, so without the pin the request lands on the private server.
-    """
     private, private_seen = await _counting_server("127.0.0.1", 0)
     port = private.sockets[0].getsockname()[1]
     checked, checked_seen = await _counting_server("127.0.0.2", port)
-    # The stand-in for a public address is a second loopback one, told to the check alone.
     monkeypatch.setattr(
         socket, "getaddrinfo", lambda *_a, **_k: [(socket.AF_INET, 0, 0, "", ("127.0.0.2", 0))]
     )
@@ -316,7 +295,6 @@ def test_the_pin_names_the_host_its_port_and_every_checked_address() -> None:
     assert curl.pinned("http://media.example:8080/x", ("93.184.216.34",)) == {
         CurlOpt.RESOLVE: ["media.example:8080:93.184.216.34"]
     }
-    # Nothing was looked up here (a tunnel carries the name), or the host is an address already.
     assert curl.pinned("https://media.example/x", ()) == {}
     assert curl.pinned("https://93.184.216.34/x", ("93.184.216.34",)) == {}
 
@@ -336,7 +314,6 @@ async def test_a_get_and_a_post_both_hold_curl_to_what_was_checked(
 
     await guarded_get("https://api.example/x")
     await guarded_post("https://api.example/x", data={"a": "b"})
-    # Through a proxy the name is the proxy's to look up, so there is nothing to hold curl to.
     await guarded_get("https://api.example/x", proxy="http://127.0.0.1:9")
 
     held = {CurlOpt.RESOLVE: ["api.example:443:93.184.216.34"]}

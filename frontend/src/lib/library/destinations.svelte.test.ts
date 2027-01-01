@@ -1,4 +1,3 @@
-/* The one writer of the default download folder, and the one copy of it every chooser reads. */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';

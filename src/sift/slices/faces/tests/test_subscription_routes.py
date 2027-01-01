@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The subscription endpoints: an admin's alone, the address in once and never out again.
-
-Faces stay off here but for one test, whose address is stood in, so no address is ever asked: the
-checks themselves are `test_subscription_update` and `test_subscription_fetch`.
-"""
 
 from __future__ import annotations
 
@@ -78,7 +73,6 @@ def test_the_address_goes_in_once_and_only_its_host_comes_back(client: TestClien
     for said in (made.text, listed.text, str(logs)):
         assert "s3cret" not in said
         assert "/pub/set.zip" not in said
-    # Faces are off: nothing is queued, and nothing is asked.
     assert "face_subscription_check" not in queued_types(client)
 
 
@@ -123,7 +117,6 @@ def test_pause_check_and_remove(client: TestClient) -> None:
     paused = client.patch(f"/api/faces/subscriptions/{subscription}", json={"paused": True})
     assert paused.status_code == 204
     assert client.get("/api/faces/subscriptions").json()["items"][0]["paused"] is True
-    # Faces off: a press asks nothing and says why.
     assert client.post(f"/api/faces/subscriptions/{subscription}/check").status_code == 409
 
     removed = client.delete(f"/api/faces/subscriptions/{subscription}?keep=false")
@@ -165,7 +158,6 @@ def test_with_faces_on_subscribing_and_check_now_each_queue_a_check_as_a_press(
     assert made.status_code == 201
     assert queued(made.json()["job_id"]) == [("face_subscription_check", subscription, admin)]
 
-    # A press while one waits answers the one waiting, so the first goes.
     write(db_path(client), [("DELETE FROM jobs", ())])
     asked = client.post(f"/api/faces/subscriptions/{subscription}/check")
     assert asked.status_code == 200

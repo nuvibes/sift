@@ -1,5 +1,3 @@
-/* A delete carried out while its request waited is a row like a task's: its confirm's words for a
- * title, its note, and on a failure the count of files that stayed, with no Try again. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Job } from './family';

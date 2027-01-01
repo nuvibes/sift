@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A removal Sift made on a stash-box's answer, named for the box it was made on.
-
-The event itself carries no box: the line names the box its take-back receipt names, else the
-box whose kept answer named the thing, else the file's one applied answer. See `removals_named`.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +21,6 @@ from sift.kernel.vocabulary import VIA_STASH
 if TYPE_CHECKING:
     from sift.kernel.access.history_events import LedgerEvent
 
-#: The take-back receipts about these files: the line every take-back writes, naming the boxes.
 _TAKE_BACKS_OF = """
 SELECT s.subject_id AS asset_id, d.decided_at AS at, d.payload AS payload,
        d.object_name AS box
@@ -36,7 +30,6 @@ SELECT s.subject_id AS asset_id, d.decided_at AS at, d.payload AS payload,
    AND d.verb = 'removed' AND d.object_kind = 'box'
 """
 
-#: Each box's kept answer on these files, by the box's name, with whether it stands applied.
 _ANSWERS_OF = """
 SELECT m.asset_id AS asset_id, b.name AS box, m.state AS state, m.payload AS payload
   FROM asset_stash_box_matches m
@@ -44,23 +37,18 @@ SELECT m.asset_id AS asset_id, b.name AS box, m.state AS state, m.payload AS pay
  WHERE m.asset_id IN (?*)
 """
 
-#: The other names of each thing a removal took off, which an answer may have named it by.
 _ALIASES_OF: Mapping[str, str] = {
     "person": "SELECT person_id AS id, alias FROM people_aliases WHERE person_id IN (?*)",
     "tag": "SELECT tag_id AS id, alias FROM tag_aliases WHERE tag_id IN (?*)",
     "site": "SELECT site_id AS id, alias FROM site_aliases WHERE site_id IN (?*)",
 }
 
-#: How far apart a removal and its take-back's receipt may be stamped: one act, written in one
-#: transaction from separate reads of the clock.
 _SAME_ACT_SLACK = 2
 
-#: Which of an answer's fields names a thing of each kind, read the way the take-back reads them.
 _FIELD_OF_KIND: Mapping[str, str] = {"person": "people", "tag": "tags", "site": "site"}
 
 
 def _answer_names(stored: object, kind: str) -> set[str]:
-    """What one kept answer names of this kind, folded: its people, its tags or its Sites."""
     with suppress(TypeError, ValueError):
         held = json.loads(str(stored))
         records = held if isinstance(held, list) else [held]
@@ -81,7 +69,6 @@ def _answer_names(stored: object, kind: str) -> set[str]:
 
 
 def _receipt_boxes(row: Row, asset_id: str) -> list[str]:
-    """The boxes one take-back receipt names for this file: its own list, else every box."""
     payload = say.payload_of(None if row["payload"] is None else str(row["payload"]))
     raw = payload.get("boxes")
     by_file = payload.get("by_file")
@@ -93,7 +80,6 @@ def _receipt_boxes(row: Row, asset_id: str) -> list[str]:
 
 
 def _is_box_removal(event: LedgerEvent) -> bool:
-    """A filing Sift took off a file on a stash-box's answer, read from either side."""
     return (
         event.verb == "unlinked"
         and event.actor_kind == "sift"
@@ -105,22 +91,6 @@ def _is_box_removal(event: LedgerEvent) -> bool:
 async def removals_named(
     database: Database, drawn: Sequence[LedgerEvent], page_file: str | None = None
 ) -> list[LedgerEvent]:
-    """These events, each filing Sift took off a file on a stash-box's answer naming that box.
-
-    `page_file` is the file whose own page this is, where it is one: an event read from the file's
-    side does not list the file among its subjects.
-
-    The box goes into the payload under `sentences.ANSWER_OF`, which the line's back reads. An event
-    that already names it keeps it. Otherwise, in order:
-
-    - THE TAKE-BACK IT WAS PART OF: the receipt about the same file at the same moment names the
-      boxes it took back. One box is that box.
-    - Several: those whose kept answer on the file names the thing taken off, by its name or one
-      of its other names.
-    - No receipt: the file's one applied answer, the fallback `BOX_OF_A_ROW` keeps.
-
-    Anything else names no box, and the line says "a stash-box", rather than a guess.
-    """
     owed = [one for one in drawn if _is_box_removal(one) and _answer_of(one) is None]
     files = sorted({file for one in owed if (file := _file_of(one, page_file)) is not None})
     present = {str(row["name"]) for row in await database.fetch_all(_BOX_TABLES)}
@@ -170,7 +140,6 @@ def _boxes_of_removal(
     answers: Sequence[Row],
     file: str,
 ) -> list[str]:
-    """The boxes one removal was made on, by the rules `removals_named` gives, or none."""
     same_act = [row for row in receipts if abs(int(row["at"]) - at) <= _SAME_ACT_SLACK]
     if same_act:
         boxes = list(dict.fromkeys(b for row in same_act for b in _receipt_boxes(row, file)))
@@ -189,7 +158,6 @@ def _boxes_of_removal(
 async def _aliases_of(
     database: Database, owed: Sequence[LedgerEvent]
 ) -> dict[tuple[str, str], set[str]]:
-    """Each removed thing's other names, folded, by (kind, id). A table not here gives none."""
     present = {str(row["name"]) for row in await database.fetch_all(_ALIAS_TABLES)}
     out: dict[tuple[str, str], set[str]] = {}
     for kind, statement in _ALIASES_OF.items():
@@ -215,15 +183,12 @@ _ALIAS_TABLES = (
 
 
 def _file_of(event: LedgerEvent, page_file: str | None) -> str | None:
-    """The file a removal took the filing off: the one it names, else the page's own."""
     return next((one.id for one in event.subjects if one.kind == "asset"), page_file)
 
 
 def _answer_of(event: LedgerEvent) -> object:
-    """The boxes an event's payload already names (`sentences.ANSWER_OF`), or None."""
     return say.payload_of(event.payload).get(say.ANSWER_OF) or None
 
 
 def _with_answer_of(stored: str | None, boxes: list[str]) -> str:
-    """The payload again with the boxes named, keeping whatever the writer wrote beside it."""
     return json.dumps({**say.payload_of(stored), say.ANSWER_OF: boxes})

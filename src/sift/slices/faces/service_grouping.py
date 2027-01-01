@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Grouping the faces nobody has named into piles of look-alikes."""
 
 from __future__ import annotations
 
@@ -21,8 +20,6 @@ def _piles_of(
     rows: Sequence[int],
     previous_ids: Sequence[str],
 ) -> tuple[list[tuple[np.ndarray, list[str]]], dict[int, str]]:
-    """A rebuild's answer as piles of faces, each with its middle, and the old pile each group
-    keeps the identity of (position -> pile id). `rows` names the faces the answer counts in."""
     pending = [track_ids[at] for at in rows]
     members = answer["members"].tolist()
     made: list[tuple[np.ndarray, list[str]]] = []
@@ -37,27 +34,17 @@ def _piles_of(
 
 
 class GroupingMixin(FaceServiceBase):
-    """Building, and topping up, the piles of unnamed faces."""
-
     async def regroup(self, *, full: bool = False) -> int:
-        """Pile up every appearance nobody has been attached to, leaving set-aside and hand-built
-        piles alone.
-
-        Incremental by default, so piles keep their identity; `full` re-clusters from scratch
-        and keeps each rebuilt pile's nearest old identity (`carry_identities`).
-        """
         await self._require_enabled()
         configured = await self.configuration()
         if not full:
             return await self._group_the_new(configured)
-        # And the faces turned past the bar's angle, which are never grouped.
         kept = (
             await self._store.ignored_track_ids()
             | await self._store.by_hand_track_ids()
             | await self._store.turned_away(configured.bar.min_frontality)
         )
         unnamed = await self._store.unattributed_block(configured.recognizer)
-        # A walk of every unnamed face, so in a thread, as the answer's unpacking is below.
         rows = await in_turn(
             lambda: [at for at, track_id in enumerate(unnamed.track_ids) if track_id not in kept]
         )
@@ -66,8 +53,6 @@ class GroupingMixin(FaceServiceBase):
             return 0
 
         previous_ids, previous = await self._store.open_piles_for_grouping()
-        # In the preparation pool: from scratch this grows with the square of the faces, and the
-        # middles and the identities are arithmetic over every one of them.
         answer = await regroup_asks.ask(
             regroup_asks.GROUPED,
             unnamed.vectors,
@@ -81,9 +66,7 @@ class GroupingMixin(FaceServiceBase):
         return len(made)
 
     async def _group_the_new(self, configured: Configured) -> int:
-        """The incremental grouping: place the faces in no pile, and touch nothing else."""
         pile_ids, centroids = await self._store.open_piles_for_grouping()
-        # A turned face is in no group: one name for a group would name it too.
         turned = await self._store.turned_away(configured.bar.min_frontality)
         loose = [
             one for one in await self._store.unpiled(configured.recognizer) if one[0] not in turned
@@ -103,8 +86,6 @@ class GroupingMixin(FaceServiceBase):
         await self._store.add_to_piles(joined)
         made: list[str] = []
         if left:
-            # In the preparation pool, as a rebuild is; a group too small to show is not
-            # written, and its faces wait for the next pass.
             answer = await regroup_asks.ask(
                 regroup_asks.GROUPED,
                 np.asarray([vectors[index] for index in left], dtype="<f4"),

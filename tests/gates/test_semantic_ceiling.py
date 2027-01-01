@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The deepest a search by meaning may look is a depth the vector index will actually answer.
-
-Two constants, in two slices, that have to agree. The search widens its ask when a page comes back
-short, up to a ceiling of its own; the vector store multiplies whatever it is asked for by a margin,
-because a lookup runs before any permission rule does and some of what it returns is filtered out
-afterwards; and the index refuses any single lookup past a hard limit compiled into it. Set the
-ceiling above what survives that multiplication and the refusal arrives as a database error in the
-middle of an ordinary search: a page near the end of a result set, where the count can never grow
-enough to satisfy the loop, widens until it crosses the limit.
-
-Neither slice can hold this on its own. The search does not know the margin and must not: it talks
-to a seam, and a second vector store would have a margin of its own. The store does not know the
-ceiling and should not, because widening is the caller's policy. So the agreement is checked here,
-where both are in view, and it is a gate rather than a comment because nothing about breaking it
-shows up until somebody scrolls far enough to reach the deep case.
-"""
 
 from __future__ import annotations
 

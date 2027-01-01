@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Every device signed in as you, and a way to sign each one out but this. */
 	/* LIVE: nothing moves it (read as the pane opens and after each Sign out; no bell rings for a sign-in) */
 	import { onMount } from 'svelte';
 	import { FirstFew, Problem, ShowMore } from '$lib/components/common';
@@ -12,7 +11,6 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { DEVICES } from './Profile.search';
 
-	/* `name` as the server sends it, until the generated types carry it. */
 	type SignedIn = Said & { name?: string | null };
 
 	let devices = $state<SignedIn[]>([]);
@@ -23,7 +21,6 @@
 		[...devices].sort((a, b) => Number(b.current) - Number(a.current) || b.last_seen - a.last_seen)
 	);
 
-	/* This device and the ones used last, a few at a time. */
 	const steps = new FirstFew(() => ordered.length);
 
 	onMount(() => void load());
@@ -38,7 +35,6 @@
 		}
 	}
 
-	/* What the browser said it is ("Chrome on Windows"), or else its kind of window. */
 	function kindOf(device: SignedIn): string {
 		return device.name ?? DEVICES.kinds[device.kind] ?? DEVICES.kinds.unknown;
 	}
@@ -70,7 +66,6 @@
 	}
 </script>
 
-<!-- This device first, then the ones used last. -->
 {#snippet row(device: SignedIn)}
 	{#if device.current}
 		<FactRow label={kindOf(device)} help={when(device)} fact={DEVICES.here} />

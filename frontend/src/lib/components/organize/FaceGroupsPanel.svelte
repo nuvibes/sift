@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* The groups of look-alike faces waiting for a name. The groups under five faces and the
-	 * discarded ones are left out behind two chips at the tab line's end, each a filter of this one
-	 * wall read off the address; the page is kept there too (`from`), placed by the server. */
 	import { page as address } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 
@@ -24,7 +21,6 @@
 		type ToCheckShow
 	} from '$lib/people/faces.svelte';
 
-	/** Where the pager and the two chips go, both drawn by the route. */
 	let { onpaging, ontools }: { onpaging?: OnPaging; ontools?: OnTools } = $props();
 
 	const WALL = '/organize/faces-to-name';
@@ -36,14 +32,12 @@
 
 	let groups = $state<FaceGroup[]>([]);
 	let total = $state(0);
-	/* How many groups each chip opens, off the last answer; null before the first one. */
 	let underFloor = $state<number | null>(null);
 	let discarded = $state<number | null>(null);
 	const someSmall = $derived((underFloor ?? 0) > 0);
 	const someDiscarded = $derived((discarded ?? 0) > 0);
 	let loading = $state(true);
 	let failed = $state(false);
-	/** Files a running scan still has to look at: groups are piled as it runs, not before. */
 	let scanning = $state(0);
 
 	async function stillScanning(): Promise<number> {
@@ -56,8 +50,6 @@
 	}
 	const paging = new CardPaging(PAGE, 'faces.unnamed');
 
-	/* The groups on screen are of another list or page than the one asked for: taken down until the
-	 * answer, or they would stand under its name. */
 	const turning = $derived(paging.turning(showing));
 	const drawn = $derived(turning ? [] : groups);
 
@@ -73,7 +65,6 @@
 
 	async function read() {
 		const asked = showing;
-		/* Taken as the read starts; the address may have moved on by the answer. */
 		const path = address.url.pathname;
 		const page = await paging.fill(
 			asked,
@@ -93,16 +84,13 @@
 				offset: answer.offset
 			})
 		);
-		// Overtaken by a newer read, which finishes this one's work.
 		if (page === null) return;
 		groups = page.rows;
 		total = page.total;
-		// A landing brings no answer, so the count on screen stands.
 		if (page.answer) {
 			underFloor = page.answer.small_groups;
 			discarded = page.answer.discarded_groups;
 		}
-		/* In the same synchronous turn as the rows (`CardPaging.land`). */
 		paging.land(page.offset);
 		rememberAnchor(address.url, path, groups[0]?.id, page.offset);
 		loading = false;
@@ -114,35 +102,27 @@
 		}
 	}
 
-	/*
-	 * Arrive on the address's anchor whenever the filter is entered; an offset cannot cross
-	 * filters.
-	 */
 	let arrivedFor: ToCheckShow | null = null;
 	$effect(() => {
 		const now = showing;
 		if (now !== arrivedFor) {
 			arrivedFor = now;
-			// Untracked: its answer writes the address; arrived before the offset is read.
 			untrack(() => paging.arrive(anchorIn(address.url)));
 		}
 		void paging.offset;
 		void paging.size;
 		void answered.stamp;
-		/* Untracked, as on every wall, or `land` would re-run it. */
 		untrack(() => void load());
 	});
 
 	reloadOnLibraryChange(() => load());
 
 	$effect(() => {
-		/* Another page of this list has the same total; another list's is not known yet. */
 		const unknown = turning === 'list' || (loading && groups.length === 0);
 		onpaging?.({
 			...paging.asPager(
 				unknown ? 0 : groups.length,
 				unknown ? 0 : total,
-				/* Nouns, as `PagerProps.noun` asks: without one an empty list reads "No to name". */
 				aside ? 'discarded groups' : small ? 'small groups' : 'unnamed groups'
 			),
 			loading: unknown
@@ -150,7 +130,6 @@
 	});
 	onDestroy(() => onpaging?.(null));
 
-	/* The chips, reported to the tab line, and taken back as the panel goes. */
 	$effect(() => {
 		ontools?.(small || aside || someSmall || someDiscarded ? heldBack : null);
 	});
@@ -160,14 +139,12 @@
 		`Sift is still scanning ${scanning.toLocaleString()} ${scanning === 1 ? 'file' : 'files'} for faces.`
 	);
 
-	/** A chip's words: the number, once it is known, and what they are. */
 	const counted = (many: number | null, kind: 'small' | 'discarded') =>
 		many === null
 			? `${kind === 'small' ? 'Small' : 'Discarded'} groups`
 			: `${many.toLocaleString()} ${kind} ${many === 1 ? 'group' : 'groups'}`;
 </script>
 
-<!-- Links, so the filter survives a refresh and a shared link; the lit one leads back to them all. -->
 {#snippet heldBack()}
 	{#if small || someSmall}{@render chip(counted(underFloor, 'small'), 'small', small)}{/if}
 	{#if aside || someDiscarded}
@@ -216,7 +193,6 @@
 				Sift doesn't ask about groups you discarded. You can restore them at any time.
 			</p>
 		{/if}
-		<!-- Kept through a turn, so what it reads once is not read again for every page. -->
 		<FaceGroups
 			status={aside ? 'ignored' : 'open'}
 			supplied={drawn}

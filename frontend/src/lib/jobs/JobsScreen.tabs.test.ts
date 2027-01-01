@@ -1,5 +1,3 @@
-/* Settings > Tasks and Activity opens on Tasks: the section's first tab is the one a person
- * sets, with Activity, the queue, drawn under the tasks and read there. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { drilldown } from '$lib/settings-ui/drilldown.svelte';
@@ -74,7 +72,6 @@ describe('the tabs of Tasks and Activity', () => {
 		expect(drilldown.reveal('activity.saved', 'tasks')).toBe(true);
 		flushSync();
 		expect(tabs()[1]).toEqual(['App History', 'true']);
-		// The claim is the section's: a key looked for on another section is not this screen's.
 		expect(drilldown.reveal('faces.unclaimed', 'faces')).toBe(false);
 	});
 });

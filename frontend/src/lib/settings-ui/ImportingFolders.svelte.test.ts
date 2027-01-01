@@ -1,5 +1,3 @@
-/* A folder's own answers, each row called by what it answers. */
-
 import { words } from '$lib/design/testing.svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -60,7 +58,6 @@ it('calls each key by the name the list sends, a retired one by the task it beca
 });
 
 it("names each folder's Edit by its folder, so a screen reader can tell them apart", async () => {
-	// A pane of them all called "Edit" is a list of identical names to a screen reader.
 	mocks.fetchFolderAnswers.mockResolvedValue({
 		folders: [
 			{ root_id: 'root-1', name: 'Holiday', answers: {} },
@@ -103,8 +100,6 @@ it('falls back to the key only when the list names nothing for it', async () => 
 });
 
 it("draws the server's folder words for a key and the help under it", async () => {
-	/* The server names a retired key by what a folder's answer does (only what happens as a file
-	   ARRIVES there), declared where the key was retired, and sends the help with it. */
 	await open({
 		folders: [{ root_id: 'root-1', name: 'Holiday', answers: {} }],
 		keys: ['music.fingerprint'],
@@ -118,7 +113,6 @@ it("draws the server's folder words for a key and the help under it", async () =
 	const text = (host.textContent ?? '').replace(/\s+/g, ' ');
 	expect(text).toContain('Fingerprint music as files are imported');
 	expect(text).toContain('when Generate runs for this folder.');
-	// And a folder that has said nothing follows the library, which is off out of the box.
 	expect(text).toContain('Default');
 });
 

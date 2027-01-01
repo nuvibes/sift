@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder under a person's folder whose files all open with that person's name: the repeated
-first field is the person, never a Site, and each claim is checked against the folder it is on."""
 
 from __future__ import annotations
 
@@ -46,8 +44,6 @@ async def test_a_prefix_another_folder_already_holds_is_still_claimed_on_this_on
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """The Site claim is written on the folder of the files, so only that folder's claims say
-    whether it is already asked."""
     await add_file(library, "Esme Wrenfield/clips/QMTV - Mary Roe - Show 34.mp4")
     await add_file(library, "Esme Wrenfield/clips/QMTV - Jane Doe - Show 35.mp4")
     await name_folders()

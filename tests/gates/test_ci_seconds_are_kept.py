@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every hosted run keeps how long its test files and its coverage gates took, and one script
-turns a run's record into the two files the shards are dealt by.
-
-The shards are dealt by recorded times, and times nobody can record again go stale without
-anything going red: the shards drift apart and the run gets longer. So the pieces are pinned
-together: what the suite keeps, where, and that the script reads exactly that.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +21,6 @@ SUITE = REPO / ".github" / "workflows" / "suite.yml"
 
 @pytest.fixture
 def seconds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """scripts/ci_seconds.py, writing into this test's folder."""
     spec = importlib.util.spec_from_file_location(
         "ci_seconds_under_test", REPO / "scripts" / "ci_seconds.py"
     )
@@ -50,7 +42,6 @@ def test_a_runs_record_becomes_the_two_files(seconds: ModuleType, tmp_path: Path
     first, second, third = (tmp_path / name for name in ("one", "two", "three"))
     kept(first, "outcomes-ungated", "a.file-seconds", "10.0\ttests/t_u.py\n")
     kept(first, "outcomes-authz", "b.file-seconds", "30.0\ttests/t_z.py\n")
-    # A file three gates name, in two shards: the middle of its times, never their sum.
     kept(first, "outcomes-coverage-2", "c.file-seconds", "8.0\tsrc/t_a.py\n")
     kept(first, "outcomes-coverage-2", "d.file-seconds", "10.0\tsrc/t_a.py\n5.0\tsrc/t_b.py\n")
     kept(first, "outcomes-coverage-3", "e.file-seconds", "15.0\tsrc/t_a.py\n")
@@ -121,7 +112,6 @@ def test_the_suite_keeps_the_times_where_the_script_reads_them() -> None:
     for name in ("ungated", "authz"):
         assert '--outcomes "$RUNNER_TEMP/outcomes"' in runs(name), name
         assert kept_as(name) == f"outcomes-{name}"
-    # A gate's files are timed by the gate's own session: no other job runs them.
     assert "--outcomes $RUNNER_TEMP/outcomes" in runs("coverage")
     assert 'COV_TIMES_FILE="$RUNNER_TEMP/outcomes/shard.gate-seconds"' in runs("coverage")
     assert kept_as("coverage").startswith("outcomes-coverage-")

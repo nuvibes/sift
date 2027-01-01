@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A duplicates scan that waits for an import is not a run: no Done row, no line in History."""
 
 from __future__ import annotations
 

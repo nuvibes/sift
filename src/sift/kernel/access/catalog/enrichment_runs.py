@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""When a stash-box last enriched a thing, and what each ask filled in."""
 
 from __future__ import annotations
 
@@ -13,10 +12,6 @@ from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Database, point_read
 from sift.kernel.ids import new_id
 
-#: The last enrichment of one subject per box, newest first, sought on
-#: `ix_enrichment_runs_subject`. The box is looked up apart, as in `made_by`, because `stash_boxes`
-#: may be absent. Every ask is kept, and the id breaks a tie in `at`: two runs in one second are
-#: ordinary, and a ULID minted under a floor that never goes down sorts the later one last.
 _ENRICHMENT_OF = point_read(
     "catalog.enrichment_of",
     "SELECT box_id, at, automatic FROM enrichment_runs r"
@@ -27,7 +22,6 @@ _ENRICHMENT_OF = point_read(
     " ORDER BY at DESC, box_id",
 )
 
-#: Every ask is written, never replaced.
 _RECORD_ENRICHMENT = (
     "INSERT INTO enrichment_runs (id, subject, local_id, box_id, at, automatic, applied)"
     " VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -36,24 +30,14 @@ _RECORD_ENRICHMENT = (
 
 @dataclass(frozen=True, slots=True)
 class EnrichmentRun:
-    """The last time one box enriched one thing, and whether anybody pressed it.
-
-    The box's name and slug are carried because every reader draws them; a forgotten box has none.
-    """
-
     box_id: str
     box_name: str | None
     box_slug: str | None
     at: int
-    #: True where nobody pressed anything (Auto-enrich, or an exact match applying itself): the one
-    #: fact about a run that cannot be recovered afterwards.
     automatic: bool
-    #: The fields an ask filled are on the row too, read by the history threads directly.
 
 
 async def enrichment_of(database: Database, kind: str, local_id: str) -> list[EnrichmentRun]:
-    """Every box that has enriched this thing, newest first. Empty where none has, or for a kind
-    this cannot describe."""
     if kind not in _KEPT_LOCAL or not local_id:
         return []
     rows = list(await database.fetch_all(_ENRICHMENT_OF, (kind, local_id)))
@@ -82,7 +66,6 @@ async def enrichment_of(database: Database, kind: str, local_id: str) -> list[En
 
 
 def _applied(applied: Mapping[str, int] | Sequence[str]) -> dict[str, int] | list[str]:
-    """What goes in the column: an object where the counts are known, a list where they are not."""
     return dict(applied) if isinstance(applied, Mapping) else list(applied)
 
 
@@ -96,12 +79,6 @@ async def record_enrichment(
     at: int,
     applied: Mapping[str, int] | Sequence[str] | None = None,
 ) -> bool:
-    """Write down that this box has just enriched this thing. False for a kind with no subject.
-
-    Appends: a file's History asks how often a box was asked. `applied` is which fields the ask
-    filled: None where no plan ran, an empty list where one ran and filled nothing, and a mapping of
-    field to rows gained, stored as a JSON object (a bare sequence is still stored as a list).
-    """
     if kind not in _KEPT_LOCAL or not local_id or not box_id:
         return False
     async with telling(database, whoever_sees(kind, local_id), About.LIBRARY) as connection:
@@ -120,12 +97,9 @@ async def record_enrichment_on(
     at: int,
     applied: Mapping[str, int] | Sequence[str] | None = None,
 ) -> bool:
-    """`record_enrichment` on the caller's connection, for a writer whose ledger event belongs in
-    the same transaction as the run. False for a kind with no subject."""
     if kind not in _KEPT_LOCAL or not local_id or not box_id:
         return False
     await connection.execute(
-        # `enrichment_runs.subject` has a CHECK naming the same four words the wire does.
         _RECORD_ENRICHMENT,
         (
             new_id(),

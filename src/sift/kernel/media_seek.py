@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One seeked read of each moment for every consumer of a file.
-
-Where seeking is cheaper than one decode (`media.choose_read_shape`), each moment any consumer asks
-for is still read once: its seeked input split into each consumer's filters, the very chain
-`media.raw_stream_args` gives each, so every consumer is handed the pixels its own seek reads.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +22,6 @@ def seek_once_graph(
     stream: int = 0,
     shape: media.Shape | None = None,
 ) -> str:
-    """Per seeked input, its first frame split once, each branch through its consumer's filters."""
     picked = media._picked(stream)
     asked = [media._step_for(request, shape) + request.filters for request in requests]
     chains: list[str] = []
@@ -53,12 +46,10 @@ def seek_once_args(
     workspace: Path,
     settings: Settings,
 ) -> list[str]:
-    """Every moment of `moments` seeked once, each request's frames written under `workspace`."""
     argv = [settings.ffmpeg_path, *media.seek_flags(), *media._inputs(source, moments, settings)]
     argv += ["-filter_complex_script", tool_path(script)]
     for r, request in enumerate(requests):
         for m, moment in enumerate(request.moments):
-            # A moment asked twice is read once, as its first.
             if moment in moments and request.moments.index(moment) == m:
                 argv += ["-map", f"[o{r}_{m}]", "-frames:v", "1", "-fps_mode", "passthrough"]
                 argv += ["-pix_fmt", request.pixel_format, "-f", "rawvideo"]
@@ -69,7 +60,6 @@ def seek_once_args(
 def _collect(
     source: Path, requests: Sequence[media.RawFrames], workspace: Path
 ) -> media.PreparedFrames:
-    """Each ask whose every moment came back whole. Blocking, for a thread."""
     frames = media.PreparedFrames()
     for r, request in enumerate(requests):
         found: list[media.Pixels | None] = []
@@ -91,9 +81,6 @@ async def seek_once(
     time_limit: float,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
 ) -> media.PreparedFrames:
-    """Seek each moment any request asks for once, in as few processes as the line and the memory
-    allow. A request is prepared only where every one of its moments came back: the rest read as
-    they would have. `FFmpegError` where a process would not run or its line is too long."""
     wanted = list(dict.fromkeys(moment for request in requests for moment in request.moments))
     size = await media.moments_per_process(source, wanted, settings=settings, priority=priority)
     reading = await media._reading_of(source, settings=settings, priority=priority)

@@ -31,7 +31,6 @@ PREFIX = "outcomes-"
 
 
 def read(folder: Path, kind: str) -> set[str]:
-    """Every test the folder's `.failed` or `.flaky` files name."""
     return {
         line
         for path in sorted(folder.glob(f"*.{kind}"))
@@ -40,14 +39,12 @@ def read(folder: Path, kind: str) -> set[str]:
     }
 
 
-#: Where a failure was raised, as pytest ends a traceback and as a browser report names it.
 _WHERE = re.compile(r"^(\S+\.(?:py|ts):\d+)")
 _COLOURS = re.compile(r"\x1b\[[0-9;]*m")
 SAID_AT_MOST = 200
 
 
 def first_said(text: str) -> str:
-    """Where a failure was raised and its first line, from what a test said as it failed."""
     lines = _COLOURS.sub("", text).splitlines()
     where = [found.group(1) for line in lines if (found := _WHERE.match(line))]
     errors = [line[1:].strip() for line in lines if line.startswith("E ") and line[1:].strip()]
@@ -56,10 +53,8 @@ def first_said(text: str) -> str:
 
 
 def why(folder: Path) -> dict[str, str]:
-    """What each flaky test of the folder first said, by the test's name."""
     found: dict[str, str] = {}
     for path in sorted(folder.glob("*.why")):
-        # A test's part begins a line: what it said may hold `== ` itself.
         for part in re.split(r"^== ", path.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]:
             name, _, text = part.partition("\n")
             found.setdefault(name.strip(), first_said(text))
@@ -67,12 +62,10 @@ def why(folder: Path) -> dict[str, str]:
 
 
 def _first_error(test: dict[str, Any]) -> str:
-    """A browser test's first failed try: where, on a line of its own, then what it said."""
     for result in test.get("results", []):
         error = result.get("error") or next(iter(result.get("errors", [])), None)
         if error:
             at = error.get("location") or {}
-            # A report written on Windows is read on Linux: this reads either separator on both.
             where = f"{PureWindowsPath(at['file']).name}:{at['line']}\n" if at.get("file") else ""
             return where + "E " + str(error.get("message", "")).strip().replace("\n", "\nE ")
     return ""
@@ -81,10 +74,7 @@ def _first_error(test: dict[str, Any]) -> str:
 def browser_tests(
     suite: dict[str, Any], above: tuple[str, ...] = (), said: dict[str, str] | None = None
 ) -> dict[str, set[str]]:
-    """The tests of a Playwright report's suite by status, each named by file and titles; what a
-    flaky one first said goes into `said`."""
     found: dict[str, set[str]] = defaultdict(set)
-    # A file's own suite is titled with the file's name, which every spec under it carries too.
     titles = above if suite.get("title") == suite.get("file") else (*above, suite.get("title", ""))
     for spec in suite.get("specs", []):
         name = " > ".join(part for part in (spec["file"], *titles, spec["title"]) if part)
@@ -115,7 +105,6 @@ def browser(report: Path, folder: Path) -> None:
 
 
 def listing(title: str, lines: list[str], none: str, said: dict[str, str] | None = None) -> str:
-    """A titled list; under a line that `said` knows, what that test first said."""
 
     def one(line: str) -> str:
         first = (said or {}).get(line, "").replace("`", "'")
@@ -135,7 +124,6 @@ def job(folder: Path) -> str:
 
 
 def artifacts(root: Path) -> list[tuple[str, Path]]:
-    """`(name without the prefix, folder)` for each downloaded artifact."""
     return [
         (path.name.removeprefix(PREFIX), path)
         for path in sorted(root.iterdir())
@@ -161,7 +149,6 @@ def run(root: Path) -> str:
 
 
 def hunt(root: Path, copies: int) -> str:
-    """Each failed test with how many copies it failed in, the most often first."""
     failed_in: dict[str, set[str]] = defaultdict(set)
     for name, folder in artifacts(root):
         copy = name.split("-", 1)[0]

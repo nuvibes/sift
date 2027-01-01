@@ -8,10 +8,6 @@
 
 	const WATCH_EVERY = 2000;
 
-	/*
-	 * People whose Yes queued a re-match, so their card and page mark it until the queue holds
-	 * none.
-	 */
 	class Rematching {
 		readonly people = new SvelteSet<string>();
 		#watching = false;
@@ -34,8 +30,6 @@
 		}
 	}
 
-	/* A queue that cannot be read is not matching: a mark that never goes is worse than none. Nor
-	 * is a task somebody paused, which waits until Resume however long that is. */
 	async function stillMatching(): Promise<boolean> {
 		return stillRunning([FACE_AGREE, 'face_rematch']);
 	}
@@ -54,14 +48,10 @@
 
 	export const rematching = new Rematching();
 
-	/** The task a long Yes to one person's proposals runs as. */
 	export const FACE_AGREE = 'face_agree';
 
-	/** The task a long No over one person's faces runs as. */
 	export const FACE_REFUSE = 'face_refuse';
 
-	/* Follow a task to its end: `tick` every two seconds while one of these types runs and once
-	 * after. A `tick` answering false stops the watch, for a screen that has gone. */
 	export async function untilTasksEnd(
 		types: readonly string[],
 		tick: () => boolean | Promise<boolean>
@@ -77,13 +67,10 @@
 		return count === 1 ? '1 face' : `${count.toLocaleString()} faces`;
 	}
 
-	/** What a long Yes has started on, which the Task Queue shows until it ends. */
 	export function agreeingWith(faces: number): string {
 		return `Confirming ${facesSaid(faces)}`;
 	}
 
-	/** What a Yes over somebody's faces did: how many are theirs now, the person linked, and how
-	 * many more of the same groups it asks about. */
 	export function agreedWith(
 		answer: { changed: number; offered: number },
 		personId: string,
@@ -96,7 +83,6 @@
 		];
 	}
 
-	/** What a No over somebody's faces did, matched or only asked about, the person linked. */
 	export function markedAsNot(
 		count: number,
 		personId: string,
@@ -108,7 +94,6 @@
 		];
 	}
 
-	/** What a long No has started on, which the Task Queue shows until it ends. */
 	export function markingAsNot(
 		count: number,
 		personId: string,
@@ -127,11 +112,6 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * What Sift knows of one face, as two counts: recognized as them, whoever gave the name, and
-	 * awaiting your input; then the files a folder filed whose face waits unnamed. Counts and ways
-	 * in, one smallest page asked once; a zero is absent.
-	 */
 	import type { components } from '$lib/api/schema';
 	import { identifiedForPerson } from '$lib/people/faces.svelte';
 	import { primedOr, readingAbout } from '$lib/entity/subject.svelte';
@@ -139,7 +119,6 @@
 
 	interface Props {
 		personId: string;
-		/** Whose faces, said in the tooltips; absent, the pronoun. */
 		name?: string;
 		refresh?: number;
 		help?: string;
@@ -162,11 +141,9 @@
 
 	const NOTHING: Counts = { named: 0, waiting: 0, unnamed_from_folder: 0 };
 
-	/* Kept on screen while re-read (`readingAbout`). */
 	const counts = readingAbout<Counts>(
 		() => personId,
 		async (id) => {
-			// Over everything this viewer may see; `total` is not one of them.
 			const answer = await primedOr('identified', id, () => identifiedForPerson(id, ONE));
 			return {
 				named: answer.confirmed + answer.matched,
@@ -180,10 +157,8 @@
 
 	const found = $derived(counts.value);
 
-	/* Both go to THIS person's review screen, never the wall of everybody. */
 	const named = $derived(`/organize/known-people/${encodeURIComponent(personId)}?show=named`);
 	const toCheck = $derived(`/organize/known-people/${encodeURIComponent(personId)}?show=suggested`);
-	/* Neither reaches these faces, so the Files wall filtered to them. */
 	const unnamed = $derived(`/browse?${new URLSearchParams({ unnamed_face: personId })}`);
 	const unnamedTip = $derived(
 		`Files Sift added to ${whom} by folder name that have an unnamed face.`
@@ -209,12 +184,10 @@
 			</p>
 		{/if}
 		{#if found.waiting > 0}
-			<!-- The one that asks something, with its action on the right. -->
 			<div class="asks">
 				<div class="row">
 					<span class="words">
 						<Tooltip label={waitingTip} placement="bottom">
-							<!-- The singular is its own sentence; the words are the way in. -->
 							<a class="number" href={toCheck}>
 								{found.waiting === 1
 									? '1 face awaiting your input'
@@ -243,7 +216,6 @@
 {/if}
 
 <style>
-	/* The readings in the cover's column. */
 	.counts {
 		display: flex;
 		flex-direction: column;
@@ -260,7 +232,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Tabular, so stacked numbers line up. */
 	.number {
 		font: var(--text-body);
 		font-variant-numeric: tabular-nums;
@@ -285,14 +256,12 @@
 		gap: var(--space-2);
 	}
 
-	/* On a phone the words take the line and Open stands under them. */
 	@media (max-width: 767px) {
 		.row {
 			flex-wrap: wrap;
 			justify-content: flex-end;
 		}
 
-		/* The words' box, or end-packing slides them off the start edge. */
 		.words {
 			flex-basis: 100%;
 		}

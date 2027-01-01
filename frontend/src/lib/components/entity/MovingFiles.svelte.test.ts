@@ -1,4 +1,3 @@
-/* The files a merge moves, listed by name behind the count that says how many. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import MovingFiles from './MovingFiles.svelte';
@@ -10,7 +9,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get }
 }));
 
-/** The files on each thing going, which the listing answers a page at a time. */
 let on: Record<string, string[]>;
 let drawn: Record<string, unknown> | null = null;
 

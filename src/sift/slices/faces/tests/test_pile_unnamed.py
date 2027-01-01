@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The unnamed faces each group holds, kept by the face writes: equal to a count of the faces
-after every kind of write, and filled once for a library that had faces before it was kept."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ async def _library(connection: Connection) -> None:
         await connection.execute(statement)
     await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
     await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY)")
-    # The files' people, which the kept disagreements are worked out from.
     await connection.execute(
         "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
         " source TEXT, PRIMARY KEY (asset_id, person_id))"
@@ -70,17 +67,14 @@ async def test_the_kept_count_follows_every_write(temp_db: Database) -> None:
             await _face(connection, track, pile, person)
         assert await _agree(connection) == [("g1", 2), ("g2", 1)]
 
-        # Named, then named again as the same nobody: one fewer, then no change.
         await connection.execute("UPDATE face_tracks SET person_id = 'p1' WHERE id = 't1'")
         await connection.execute("UPDATE face_tracks SET person_id = NULL WHERE id = 't2'")
         assert await _agree(connection) == [("g1", 1), ("g2", 1)]
 
-        # Moved between groups, out of any group, and into one.
         await connection.execute("UPDATE face_tracks SET pile_id = 'g2' WHERE id = 't2'")
         await connection.execute("UPDATE face_tracks SET pile_id = 'g1' WHERE id = 't5'")
         assert await _agree(connection) == [("g1", 1), ("g2", 2)]
 
-        # A name taken off, a face gone, a whole group gone and its file gone.
         await connection.execute("UPDATE face_tracks SET person_id = NULL WHERE id = 't3'")
         await connection.execute("DELETE FROM face_tracks WHERE id = 't4'")
         assert await _agree(connection) == [("g1", 2), ("g2", 1)]

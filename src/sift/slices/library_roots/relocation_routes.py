@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Change location's endpoints: admin-only, as every route naming a library folder's path is."""
 
 from __future__ import annotations
 
@@ -47,18 +46,14 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-# Served under the library router, which gives it its prefix.
 location_router = APIRouter(tags=["library"])
 
-#: Where backups are saved, which a change of location names when it was in the old place too.
 BACKUP_FOLDER_KEY = "backup.folder"
 
-#: How long a drive letter is given to say which share it names before the plan is refused.
 DRIVE_ANSWER_SECONDS = 10.0
 
 
 async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange) -> list[Planned]:
-    """The library folders under the old start; one in Hidden only while Hidden is open."""
     from sift.slices.library_roots import relocating
 
     hidden = set() if viewer.show_hidden else await library.hidden_roots(viewer.id)
@@ -83,8 +78,6 @@ async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange)
 async def _which(
     access: Repository, viewer: Viewer, one: FolderCheck
 ) -> tuple[Line, tuple[Group, ...]]:
-    """What one folder's result says and lists for this viewer. A file they may not be shown is
-    counted in the sentence and named nowhere."""
     if one.state != "done" or one.unreadable or one.sample_differs or not one.same:
         return one.line(), ()
     listed = [*one.missing_files, *one.other_size_files]
@@ -106,8 +99,6 @@ async def _which(
 
 
 def _checked(one: CheckedFile) -> Piece:
-    """The file by its path under the folder: a way to it, or plain where it stands for several
-    or for none."""
     if len(one.assets) == 1:
         return thing("asset", one.assets[0], one.rel_path)
     return Piece(one.rel_path)
@@ -182,7 +173,6 @@ async def check_location_change(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "That library folder isn't in the old location."
         )
-    # Never empty: at least one id is asked for, and every one is offered.
     check = await service.relocations.start(
         [offered[root_id] for root_id in dict.fromkeys(body.root_ids)],
         old_start=body.old_start.strip(),
@@ -286,12 +276,10 @@ async def change_location(
 
 
 async def _grants_follow(library: LibraryStore, moved: list[Root]) -> None:
-    """The folder picker may open the new places, and gives back the old ones nothing uses."""
     for root in moved:
         try:
             await library.ensure_grant(Path(root.abs_path))
         except LibraryError:
-            # The picker's confinement only: a library folder is read without a grant.
             log.info("library.relocated_without_grant", root_id=root.id)
     await library.release_unused_grants()
 
@@ -299,8 +287,6 @@ async def _grants_follow(library: LibraryStore, moved: list[Root]) -> None:
 async def _scan_new_places(
     request: Request, queue: JobQueue, moved: list[Root], viewer: Viewer
 ) -> bool:
-    """A scan of each new place; a storage never measured is measured briefly first, as for a
-    folder added there. Whether one was."""
     react = part_or_none(request, wiring.ON_FOLDER_ADDED)
     measuring = False
     for root in moved:
@@ -312,7 +298,6 @@ async def _scan_new_places(
 
 
 async def _refuses_writes(folder: Path) -> bool:
-    """Whether the folder said Sift can't write in it; one that does not answer has not said so."""
     try:
         return not await ask_folder(folder, partial(is_writable, folder))
     except FolderNotAnswering:
@@ -322,8 +307,6 @@ async def _refuses_writes(folder: Path) -> bool:
 async def _still_to_do(
     moved: list[Root], old_start: str, preferences: SettingsSeam, profile: PurePath | None
 ) -> list[str]:
-    """What holds a path and did not follow, in sentences: a new place Sift can't write in, and a
-    backup folder in the old place."""
     from sift.slices.library_roots import relocating
 
     notes = [

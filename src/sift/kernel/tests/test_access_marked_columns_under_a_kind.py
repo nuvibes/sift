@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Under one kind of file, a column of the viewer's own marks is read from the files they marked:
-four times the files of that kind cost it nothing more."""
 
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-#: Each column, with the value a marked file holds and the value every other file holds.
 _MARKED = {
     "fav": ("yes", "no"),
     "rating": ("8", "none"),
@@ -29,7 +26,6 @@ _MARKED = {
 
 
 def _read(path: Path, viewer: Viewer) -> dict[str, tuple[int, dict[str, int]]]:
-    """Each column under Image: the steps it took, and the files under each value."""
     images = AssetFilter(where=Where("media_type", ("image",)))
     said = {}
     for facet in _MARKED:
@@ -48,7 +44,6 @@ async def test_a_column_of_marks_under_one_kind_costs_the_marked_files_only(
 ) -> None:
     path = tmp_path / "test.sqlite3"
     await plain_files(temp_db, world.mid, 100)
-    # One image and one video marked, so the kind still narrows what the column counts.
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, favorite, rating, o_count,"
         " last_viewed_at, updated_at)"

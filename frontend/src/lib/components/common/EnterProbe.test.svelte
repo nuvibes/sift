@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A sheet of each shape Enter meets: one primary act beside a one-line and a multi-line box,
-	   and a destructive question with a box in it. */
 	import Button from './Button.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import Modal from './Modal.svelte';

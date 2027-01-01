@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The size a video is decoded at and the size it is shown at, from one ffprobe answer.
-
-They differ where a stream's pixels are not square: 720 by 576 pixels at 64:45 are shown 1024 wide.
-"""
 
 from __future__ import annotations
 
@@ -15,13 +11,11 @@ from typing import Any
 
 from sift.kernel.media_frames import the_moving_picture
 
-#: The ratios believed; outside them a file states nonsense. Real files run from 8:9 to 2:1.
 _NARROWEST, _WIDEST = 0.25, 4.0
 
-#: A ratio this near one is a scaler's rounding (1280:1281), which nobody sees.
 _ROUNDING = 0.01
 
-#: Pictures, which a browser draws pixel for pixel whatever ratio their header states.
+# quirk: A browser draws a picture pixel for pixel whatever ratio its header states
 _PICTURE_BRANDS = frozenset({"avif", "avis", "heic", "heix", "hevc", "mif1", "msf1"})
 
 _RATIO = re.compile(r"(\d{1,9}):(\d{1,9})")
@@ -30,27 +24,20 @@ _STATED = re.compile(rb'"sample_aspect_ratio":"(\d{1,9}):(\d{1,9})"')
 
 @dataclass(frozen=True, slots=True)
 class Shape:
-    """One video stream's two sizes, both after the quarter turn it is drawn with."""
-
     decoded: tuple[int, int]
-    """The pixels a filter is handed: what a crop or a sample of the frame is counted in."""
 
     shown: tuple[int, int]
-    """What a player draws, its width even: what a tile, a filter by size or a card wants."""
 
     @property
     def square(self) -> bool:
         return self.decoded == self.shown
 
     def drawn_at(self, size: tuple[int, int] | None = None) -> str:
-        """The step that goes before a picture's own filters so its pixels come out square, at
-        `size` where those filters cut in one; nothing where the frame already is that size."""
         width, height = size or self.shown
         return "" if (width, height) == self.decoded else f"scale={width}:{height},setsar=1,"
 
 
 def _unequal(across: int, down: int) -> bool:
-    """Whether a stated ratio is one to act on: sane, and further from square than a rounding."""
     if across <= 0 or down <= 0:
         return False
     ratio = across / down
@@ -60,8 +47,6 @@ def _unequal(across: int, down: int) -> bool:
 def shape_of(
     video: dict[str, Any], container: object = None, frame: dict[str, Any] | None = None
 ) -> Shape | None:
-    """Both sizes of one stream, or None where it states none. `container` is the answer's
-    `format`; `frame` the first frame of a still, which holds its turn."""
     width, height = _whole(video.get("width")), _whole(video.get("height"))
     if not width or not height or width < 0 or height < 0:
         return None
@@ -70,7 +55,6 @@ def shape_of(
     if stated is not None and not _is_a_picture(container):
         across, down = int(stated[1]), int(stated[2])
         if _unequal(across, down):
-            # The nearest even width, in whole numbers.
             shown = max(2, 2 * ((width * across + down) // (2 * down)))
     if quarter_turned(video, frame):
         return Shape(decoded=(height, width), shown=(height, shown))
@@ -95,7 +79,6 @@ def _is_a_picture(container: object) -> bool:
 
 
 def quarter_turned(video: dict[str, Any], frame: dict[str, Any] | None = None) -> bool:
-    """Whether the picture is drawn a quarter turn from how it is stored, by ffmpeg's own turn."""
     for holder in (frame, video):
         for side in (holder or {}).get("side_data_list") or []:
             angle = side.get("rotation") if isinstance(side, dict) else None
@@ -105,18 +88,11 @@ def quarter_turned(video: dict[str, Any], frame: dict[str, Any] | None = None) -
 
 
 def shape_in(streams: Sequence[dict[str, Any]], container: object = None) -> Shape | None:
-    """Both sizes of the file whose streams these are."""
     video = the_moving_picture(streams)
     return None if video is None else shape_of(video, container)
 
 
 def unequal_shape(body: bytes | None) -> Shape | None:
-    """The shape in a kept, compressed ffprobe answer whose pixels are not square; None for every
-    other answer, none kept, and one that cannot be read.
-
-    The stated ratios are looked for in the text first: nearly every file states square ones, and
-    parsing the whole answer costs several times the search.
-    """
     if not body:
         return None
     try:
@@ -132,7 +108,5 @@ def unequal_shape(body: bytes | None) -> Shape | None:
 
 
 def shown_apart(body: bytes | None, width: int | None, height: int | None) -> int:
-    """For SQL: 1 where a kept answer shows pixels that are not square and the stored size is not
-    the size the file is shown at."""
     shape = unequal_shape(body)
     return int(shape is not None and shape.shown != (width, height))

@@ -2,12 +2,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { agreed } from './settled';
 
-/*
- * Insights in a real browser: the Stats view, a chart read from the keyboard, and the deck's cards
- * at one size. The page's answer is fabricated: what is under test is the screen, not the counting,
- * which the server's own tests hold to the ledger.
- */
-
 const HOUR = 3_600_000;
 const piece = (text: string, kind: string | null = null, id: string | null = null) => ({
 	text,
@@ -280,7 +274,6 @@ test("a recap's cards are one size and Later never moves", async ({ page: browse
 	const presses: { x: number; y: number }[] = [];
 	for (let at = 0; at < 4; at += 1) {
 		await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${at + 1} of `));
-		// The card slides in, so both are read once neither is moving.
 		const [box, press] = await agreed(
 			browser,
 			() => Promise.all([slide.locator('article').first().boundingBox(), later.boundingBox()]),
@@ -318,10 +311,8 @@ test('a figure says what it counts on a hover, and Alongside under its floor say
 	await browser.goto('/insights?period=week');
 	await browser.getByRole('button', { name: 'What counts' }).nth(1).hover();
 	await expect(browser.getByRole('tooltip')).toContainText('What sessions counts.');
-	// A press holds it, and it is the mark's own: the tile does not open Stats.
 	await browser.getByRole('button', { name: 'What counts' }).nth(1).click();
 	await expect(browser.getByRole('tooltip')).toContainText('What sessions counts.');
-	// Held: the pointer going away leaves it up.
 	await browser.mouse.move(1, 1);
 	await expect(
 		browser.getByRole('tooltip').filter({ hasText: 'What sessions counts.' })
@@ -343,7 +334,6 @@ test('a set of cards is saved one file each, the unticked card left out', async 
 }) => {
 	await browser.goto('/insights/recaps/r-one');
 	await expect(browser.getByRole('button', { name: 'Save all as pictures' })).toBeVisible();
-	// The tick is the card in view's: turn to the last card and leave it out of the set.
 	for (let turn = 0; turn < 3; turn += 1)
 		await browser.getByRole('button', { name: 'Later' }).click();
 	await browser.getByRole('checkbox', { name: 'Include this card in the pictures' }).click();
@@ -358,7 +348,6 @@ test('a deck is saved as a video through the server, frames in', async ({ page: 
 	let frames = 0;
 	await browser.route('**/api/insights/recaps/r-one/video', async (route) => {
 		const body = route.request().postDataBuffer();
-		// One film of frames, each a picture: a two-card deck is far over ten kilobytes.
 		frames = body ? Math.floor(body.length / 10_000) : 0;
 		await route.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from('mp4') });
 	});

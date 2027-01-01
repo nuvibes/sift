@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading places in a file straight from the disk, past the system's cache.
-
-A benchmark of a local disk that reads through the cache measures memory. Windows opens the file
-unbuffered; elsewhere each place is dropped from the cache before it is read.
-"""
 
 from __future__ import annotations
 
@@ -14,16 +9,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from sift.kernel.long_paths import system_path
-
-# Re-exported: the boundary an unbuffered read needs, and whether this system has one, are the
-# kernel's, shared with the read-back of a moved file.
 from sift.kernel.uncached import ALIGN as ALIGN
 from sift.kernel.uncached import AVAILABLE as AVAILABLE
 
 
 def read(path: Path, places: Sequence[int], size: int) -> int:
-    """Read `size` bytes at each of `places`, all aligned. How many bytes came back."""
-    buffer = mmap.mmap(-1, size)  # page aligned, as an unbuffered read needs
+    buffer = mmap.mmap(-1, size)
     try:
         return _read(path, places, buffer)
     finally:
@@ -34,7 +25,6 @@ if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 
-    # The system calls and the unbuffered open are declared once, in the kernel.
     from sift.kernel.uncached import OPEN_UNBUFFERED as _OPEN
     from sift.kernel.uncached import kernel32 as _kernel32
 
@@ -58,14 +48,10 @@ if sys.platform == "win32":
             del target
             kernel32.CloseHandle(handle)
 
-    #: The volume's own counters (`IOCTL_DISK_PERFORMANCE`), asked of a handle opened for no
-    #: access at all, which needs no administrator: bytes read, then bytes written, first.
     _PERFORMANCE = 0x70020
     _COUNTERS_SIZE = 88
 
     def moved(storage: str) -> int | None:
-        """Bytes the drive `storage` (`E:\\`) has read and written since the system started, by
-        anybody; None for a share, or where the drive will not say."""
         bare = storage.rstrip("\\/")
         if len(bare) != 2 or bare[1] != ":" or not bare[0].isalpha():
             return None
@@ -86,7 +72,7 @@ if sys.platform == "win32":
             counters.raw[8:16], "little"
         )
 
-else:  # pragma: no cover (the suite runs on Windows)
+else:  # pragma: no cover
 
     def moved(storage: str) -> int | None:
         del storage

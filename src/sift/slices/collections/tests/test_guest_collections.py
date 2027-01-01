@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's own collections: made by them, filled from what they are shown, told to nobody else.
-
-The claims: a guest adds only files they are shown, and an id they are not shown is answered as
-one that never existed; another guest learns nothing of the collection from any list, count,
-filter or picker; an admin sees one only on asking, and may open or delete it but not change it;
-and a guest's collections go with the guest.
-"""
 
 from __future__ import annotations
 
@@ -33,7 +26,6 @@ from sift.slices.insights.metrics_things import VIEWED_MS_COLLECTION
 
 pytestmark = [pytest.mark.integration]
 
-# The module, not the router object the package exports under the same name.
 collections_router = importlib.import_module("sift.slices.collections.router")
 
 _GRANTS_ON = "SELECT id FROM acl_grants WHERE object_type = 'collection' AND object_id = ?"
@@ -47,8 +39,6 @@ _UNSHARE = (
 
 
 def _guests(client: TestClient, library: Library) -> tuple[str, str]:
-    """Two guests, each shown the first two files; the admin signs in first, so the library has
-    one. Returns their user ids; nobody is signed in as either yet."""
     sign_in(client)
     first = sign_in(client, "guest", who="a")
     second = sign_in(client, "guest", who="b")
@@ -90,7 +80,6 @@ def test_a_guest_makes_a_collection_of_their_own_and_fills_it(
         (collection_id,),
     )
     assert made == {"owner_id": first, "created_by_kind": "user", "created_by_user_id": first}
-    # And the picker ticks it, with the admin's lists absent rather than empty.
     asked = _memberships(client, [library.first])
     assert asked["collections"]["all"] == [collection_id]
     assert set(asked) == {"collections", "favorite"}
@@ -115,7 +104,6 @@ def test_a_file_a_guest_is_not_shown_is_answered_as_one_that_never_existed(
 def test_a_guest_cannot_add_to_an_admins_collection_or_another_guests(
     client: TestClient, library: Library
 ) -> None:
-    """Both answered exactly as a collection that does not exist."""
     _guests(client, library)
     sign_in(client)
     admins = make_collection(client, "Mixtape")
@@ -136,8 +124,6 @@ def test_a_guest_cannot_add_to_an_admins_collection_or_another_guests(
 def test_another_guest_learns_nothing_of_a_guests_collection(
     client: TestClient, library: Library
 ) -> None:
-    """Guest B is shown the same file guest A filed: no list, count, filter, facet or picker of
-    B's names A's collection or counts it."""
     _guests(client, library)
     sign_in(client, "guest", who="a")
     collection_id = make_collection(client, "A's secret")
@@ -218,7 +204,6 @@ def test_deleting_a_guest_takes_their_collections(client: TestClient, library: L
     assert read(db_path(client), "SELECT id FROM collections WHERE owner_id = ?", (first,)) == []
     held = "SELECT asset_id FROM collection_items WHERE collection_id = ?"
     assert read(db_path(client), held, (collection_id,)) == []
-    # And the other guest's counts never held it.
     sign_in(client, "guest", who="b")
     assert _listed(client)["total"] == 0
 
@@ -226,7 +211,6 @@ def test_deleting_a_guest_takes_their_collections(client: TestClient, library: L
 def test_a_guest_has_no_limit_of_collections_but_a_burst_of_creates_waits(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """More of them than the 200 a guest was once held to."""
     first, _second = _guests(client, library)
     held = [(new_id(), f"kept {n}") for n in range(200)]
     write(
@@ -249,7 +233,6 @@ def test_a_guest_has_no_limit_of_collections_but_a_burst_of_creates_waits(
     make_collection(client, "Two")
     refused = client.post("/api/collections", json={"name": "Three"})
     assert (refused.status_code, refused.json()["detail"]) == (429, TOO_FAST)
-    # Held to per guest, and an admin not at all.
     sign_in(client, "guest", who="b")
     make_collection(client, "One")
     sign_in(client)
@@ -258,7 +241,6 @@ def test_a_guest_has_no_limit_of_collections_but_a_burst_of_creates_waits(
 
 
 def test_a_guests_collection_cannot_be_shared(client: TestClient, library: Library) -> None:
-    """No grant names a guest's own collection: refused as one that does not exist."""
     _first, second = _guests(client, library)
     sign_in(client, "guest", who="a")
     collection_id = make_collection(client, "Mine")
@@ -278,8 +260,6 @@ def test_a_guests_collection_cannot_be_shared(client: TestClient, library: Libra
 def test_another_guest_counts_no_file_through_a_guests_collection(
     client: TestClient, library: Library
 ) -> None:
-    """The total under `collections=` is counted from the files the filter keeps, never from the
-    stored count, which every User shown a file in the collection holds."""
     _guests(client, library)
     sign_in(client, "guest", who="a")
     collection_id = make_collection(client, "Mine")
@@ -324,7 +304,6 @@ def test_an_admins_history_counts_a_guests_collection_and_does_not_name_it(
     assert "Collection" in told
     assert "Lantern Hum" not in told
     assert collection_id not in told
-    # The file's own History says the same of it.
     of_file = client.get(f"/api/assets/{library.first}/history")
     assert of_file.status_code == 200, of_file.text
     assert "Lantern Hum" not in of_file.text and collection_id not in of_file.text

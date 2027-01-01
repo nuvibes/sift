@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete handed to a task waits for the files a program has open, once for all of them, says so
-on its row, and is stopped or carried on from there with no file counted twice."""
 
 from __future__ import annotations
 
@@ -43,18 +41,14 @@ claimed, filed, forgets, press, run = (
 )
 context_of = selections.context_of
 
-#: How many tries the clock of these tests gives a wait: it goes on a second at each look.
 TRIES = 6
 
 
 class Held:
-    """The files a program has open, by name, and what happens as the row says it waits."""
-
     def __init__(self) -> None:
         self.names: set[str] = set()
         self.tried: list[str] = []
         self.said: list[str] = []
-        #: Where the bar stood each time.
         self.bars: list[float] = []
         self.then: Callable[[], None] = lambda: None
 
@@ -255,7 +249,6 @@ async def test_a_file_a_program_really_has_open_goes_once_it_is_closed(
     job_queue: JobQueue,
     held: Held,
 ) -> None:
-    """Windows deletes no file that is open; elsewhere it goes at the first try."""
     reading: IO[bytes] = (managed.path / "harbor" / "clip03.mp4").open("rb")
     held.then = reading.close
     said = await press(filed[0], admin)
@@ -336,7 +329,6 @@ async def test_1500_open_files_of_a_selection_cost_one_wait_and_hear_a_stop(
 async def _of_a_selection(
     context_of: Any, content: ContentStore, library: Library, held: Held
 ) -> JobContext:
-    """A selection's task with two of its files open, one of them with a second copy that is not."""
     ids = await selections._stored_twice(library, content)
     held.names = {"many1.mp4", "many2.mp4"}
     context: JobContext = await context_of(ids)
@@ -475,9 +467,6 @@ async def test_sifts_own_tasks_let_go_of_a_file_being_deleted(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A thumbnail and then a preview held the file open for all of the wait, and the delete failed
-    with the file open in Sift. The tasks are stopped; one whose file stays all the same is queued
-    again."""
     held.names = {"clip03.mp4", "clip20.mp4"}
     await press(filed[0], admin)
     context = await claimed()
@@ -496,7 +485,6 @@ async def test_sifts_own_tasks_let_go_of_a_file_being_deleted(
     async def noted(self: JobQueue, job_id: str, **more: Any) -> list[str]:
         gone = await cancel(self, job_id, **more)
         stopped.extend(gone)
-        # Open for as long as its task runs; the other is open in another app too.
         if ids["clip20.mp4"] in gone:
             held.names.discard("clip20.mp4")
         return gone

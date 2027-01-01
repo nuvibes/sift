@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel program, checked where the pack put it: gone, altered, restored, and no pack at all.
-
-A virus scanner can take the program off an install that finished cleanly, and the screen must not
-then say a tunnel "did not connect", or refuse a download over a tunnel that "no longer exists".
-These read the one sentence on the tunnel rows and on a download's row, over a pack made in a
-temporary folder, and hold the digest the check compares with to the program the vendor manifest
-pins.
-"""
 
 from __future__ import annotations
 
@@ -42,14 +34,12 @@ from sift.testing.logs import uncached_log
 
 REPO = Path(__file__).resolve().parents[4]
 
-#: What the pack's program holds in these tests: bytes of their own, never the real program.
 _SHIPPED = b"the tunnel program as the pack shipped it"
 
 _CONFIG = "[Interface]\nPrivateKey = x\n\n[Peer]\nPublicKey = y\n"
 
 
 def _pack(tmp_path: Path) -> Path:
-    """A pack's tool folder holding the program as it shipped."""
     folder = tmp_path / "vendor" / "bin"
     folder.mkdir(parents=True)
     (folder / PROGRAM).write_bytes(_SHIPPED)
@@ -86,15 +76,12 @@ def test_a_program_removed_changed_and_restored_is_said_each_way_and_logged_once
 
 
 def test_with_no_pack_there_is_nothing_to_compare_with() -> None:
-    """Linux, or a checkout that has not fetched the tools: the machine's own copy is the right
-    one, and the launch's own refusal says when it is missing."""
     assert _check_over(None).fault() is None
 
 
 def test_the_digest_is_read_again_only_when_the_file_moves(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Asked before every start and on every read of the tunnel list, so it must cost a `stat`."""
     folder = _pack(tmp_path)
     check = _check_over(folder)
     read: list[Path] = []
@@ -154,8 +141,6 @@ async def test_every_tunnel_row_says_the_program_was_removed_and_clears_when_it_
 async def test_a_download_through_a_tunnel_whose_program_was_removed_fails_with_the_same_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The way out every download takes. The tunnel could not start, so it is not in the running
-    set, and the refusal is the program's sentence rather than "no longer exists"."""
     folder = _pack(tmp_path)
     (folder / PROGRAM).unlink()
     monkeypatch.setattr(client, "CHECK", _check_over(folder))
@@ -173,8 +158,6 @@ async def test_a_download_through_a_tunnel_whose_program_was_removed_fails_with_
 def test_a_program_there_but_unreadable_is_said_as_removed_and_read_again_next_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A scanner holding the file, or taking it: the program cannot run, so it is as good as
-    gone, and nothing is remembered from the read that failed."""
     folder = _pack(tmp_path)
     check = _check_over(folder)
     real = client._digest_of
@@ -191,7 +174,6 @@ def test_a_program_there_but_unreadable_is_said_as_removed_and_read_again_next_t
     assert len(reads) == 1
 
 
-#: Whole, with keys shaped like keys, so nothing but the program stands between it and the check.
 _WHOLE_CONFIG = (
     f"[Interface]\nPrivateKey = {b64encode(bytes(range(32))).decode()}\n\n"
     f"[Peer]\nPublicKey = {b64encode(bytes(range(32, 64))).decode()}\n"
@@ -202,8 +184,6 @@ _WHOLE_CONFIG = (
 async def test_a_configuration_pasted_with_the_program_removed_is_refused_with_the_programs_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Checking a configuration needs the program, so the refusal sends somebody to the scanner
-    rather than to the file they pasted."""
     folder = _pack(tmp_path)
     (folder / PROGRAM).unlink()
     monkeypatch.setattr(client, "CHECK", _check_over(folder))
@@ -221,8 +201,6 @@ async def test_a_configuration_pasted_with_the_program_removed_is_refused_with_t
 async def test_with_the_program_removed_no_tunnel_is_started_and_the_check_says_it_once(
     tmp_path: Path, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """At sign-in and on a download's ask alike: the program's sentence is the check's to say,
-    once, and not a start failure logged per tunnel and per download."""
     uncached_log(monkeypatch, store_module)
 
     async def accepts(_config: str, **_kwargs: object) -> None:
@@ -240,7 +218,6 @@ async def test_with_the_program_removed_no_tunnel_is_started_and_the_check_says_
     store = TunnelStore(temp_db, SecretStore(temp_db), read_key=read_key)
     await store.add(name="Sweden", config=_CONFIG, master_key=key)
     await store.add(name="Norway", config=_CONFIG, master_key=key)
-    # Both meant to be running, as a start before the program went would have left them.
     await temp_db.execute("UPDATE tunnels SET enabled = 1")
     (folder / PROGRAM).unlink()
     first = (await store.list())[0].id
@@ -255,8 +232,6 @@ async def test_with_the_program_removed_no_tunnel_is_started_and_the_check_says_
 
 
 def test_the_digest_is_the_program_the_manifest_pins() -> None:
-    """The program is built here, and the manifest pins the digest of the file its recipe makes.
-    Moving that pin without moving `client.SHA256` would call every install's program altered."""
     manifest = json.loads((REPO / "scripts" / "vendor_manifest.json").read_text(encoding="utf-8"))
     (entry,) = [one for one in manifest["built"] if one["name"] == "wireproxy"]
     assert entry["version"] == client.VERSION

@@ -3,9 +3,6 @@ import { flushSync, mount, unmount } from 'svelte';
 import SavedFilterButton from './SavedFilterButton.svelte';
 import type { SavedSearch } from '$lib/search/saved-searches.svelte';
 
-/* One kept filter's pill: its menu is built only from the handlers supplied, as a failing row
- * reads as broken. The library's menus are pressed for real in `saved-searches.spec.ts`. */
-
 const KEPT: SavedSearch = {
 	id: 'one',
 	name: 'Runway clips',
@@ -35,7 +32,6 @@ afterEach(() => {
 	host.remove();
 });
 
-/* A pill's words without the glyph's ligature text, which `.trim()` does not remove. */
 function pillName(pill: Element | null | undefined): string {
 	return [...(pill?.childNodes ?? [])]
 		.filter((node) => !(node instanceof Element && node.classList.contains('icon')))
@@ -49,7 +45,6 @@ it('draws the name it was kept under, behind the mark saying what kind of thing 
 
 	const pill = host.querySelector('.name');
 	expect(pillName(pill)).toBe('Runway clips');
-	// The funnel says once what sort of thing the pills are.
 	expect(pill?.querySelector('.icon'), 'the pill drew no kind mark').not.toBeNull();
 });
 
@@ -63,7 +58,6 @@ it('pressing the pill applies that filter and nothing else', () => {
 });
 
 it('offers no menu at all when the caller can honour none of it', () => {
-	// A three-dot control opening an empty menu says something is there.
 	draw({});
 
 	expect(host.querySelector('button.more')).toBeNull();
@@ -76,7 +70,6 @@ it('offers a menu once there is one thing to put in it', () => {
 });
 
 it('names the menu after the filter it belongs to', () => {
-	// Seven "More" buttons would not say which is which.
 	draw({ onremove: () => {} });
 
 	expect(host.querySelector('button.more')?.getAttribute('aria-label')).toBe(
@@ -84,7 +77,6 @@ it('names the menu after the filter it belongs to', () => {
 	);
 });
 
-/** The chips the bubble draws, each as its words; the bubble opens on a pointer move. */
 async function bubbleChips(): Promise<HTMLElement[]> {
 	host.querySelector('.name')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 	await vi.waitFor(() => {
@@ -110,7 +102,6 @@ it('draws one chip for each value in the bubble, so none is cut short', async ()
 		'Somebody',
 		'Other'
 	]);
-	// How the values of one filter combine, on each of its chips; a refusal has nothing to say.
 	expect(chips.map((chip) => chip.querySelector('.match')?.getAttribute('aria-label'))).toEqual([
 		undefined,
 		undefined,
@@ -124,10 +115,8 @@ it('draws one chip for each value in the bubble, so none is cut short', async ()
 });
 
 it('says what the filter holds, before anybody presses it', () => {
-	// The tooltip is portalled and only exists while shown, so this asserts the parts were read.
 	draw({});
 	const named = host.querySelector('.name');
 
-	// Mounting with a real stored query (cursor, included and excluded values) draws cleanly.
 	expect(named).not.toBeNull();
 });

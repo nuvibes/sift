@@ -1,4 +1,3 @@
-/* A Collection's files on a phone: one scroll of them, with the Collection's own two verbs. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -118,7 +117,6 @@ async function open() {
 	await settle();
 }
 
-/** The rows of the menu a hold on the nth tile opens. */
 async function menuOf(nth: number): Promise<HTMLElement[]> {
 	host
 		.querySelectorAll('[data-tile-id] [data-context-menu-trigger]')

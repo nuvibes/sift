@@ -1,5 +1,3 @@
-/* The supported list's Cookies column: the cookies sheet's own badge and sentence, per Site. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -64,13 +62,11 @@ async function render() {
 	flushSync();
 }
 
-/** One Site's Cookies cell. */
 const cellOf = (name: string) =>
 	[...document.querySelectorAll('tbody tr')]
 		.find((row) => row.querySelector('th')?.textContent?.trim() === name)
 		?.querySelector('td.cookies') ?? null;
 
-/* The badge's own word: its text nodes, without the icon's ligature beside them. */
 const badgeWord = (cell: Element | null) =>
 	(cell?.querySelector('.badge .word, .badge .said')?.textContent ?? '')
 		.replace(/\s+/g, ' ')
@@ -96,7 +92,6 @@ describe('the Cookies column', () => {
 	});
 });
 
-/* The table draws its first five Sites and more by a press, the legend above the rows. */
 it('draws the first five Sites, more by a press, with what the badges mean above them', async () => {
 	const many = Array.from({ length: 12 }, (_, at) =>
 		site(`s${at}`, `Site ${at}`, 'not_needed', 'Everything downloads without cookies.')
@@ -122,8 +117,6 @@ it('draws the first five Sites, more by a press, with what the badges mean above
 	expect(document.body.textContent).toContain('10 of 12 Sites');
 });
 
-/* On a phone the table would scroll sideways inside the pane (650 pixels wide at 393), so each
-   Site is a card there: the same words, the name and then each column's heading beside its answer. */
 describe('at a phone width', () => {
 	it('draws one card per Site and no table', async () => {
 		phoneWidth.yes = true;

@@ -1,20 +1,7 @@
-/* The board in a real browser: every card one shape, and its one button only opens the pile.
- *
- * A card on Organize names its pile, says what the pile is for, counts it, shows a few stills and
- * opens the pile's page with one button, Review. Nothing on the board decides anything: a question
- * about one named person or file is asked on the page, never on the card. Every part of that is
- * covered by unit tests; this drives the press end to end and measures the cards laid out.
- *
- * So the fixture is a MOCKED board, which is what every spec in this suite does with data it
- * needs to be exact about (see `asset-modal.spec.ts` and `compress.spec.ts`). What is real here
- * is the client: the cards, their sizes as the browser lays them out, and where a press goes. The
- * shapes below are the server's own `QueueView`, with the `purpose` it sends.
- */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/** One pile, as the server sends it. */
 function pile(over: Record<string, unknown>) {
 	return {
 		name: 'folders',
@@ -34,7 +21,6 @@ function pile(over: Record<string, unknown>) {
 	};
 }
 
-/** Three piles: one with stills, one without, one in another band. */
 const BOARD = {
 	queues: [
 		pile({
@@ -43,7 +29,6 @@ const BOARD = {
 				id: `a${at}`,
 				href: `/asset/a${at}`
 			})),
-			// An older server's first question. The card must not ask it.
 			first: {
 				id: 'claim-1',
 				kind: 'claim',

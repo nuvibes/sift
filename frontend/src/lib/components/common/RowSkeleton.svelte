@@ -9,43 +9,30 @@
 		states: ['in columns', 'without columns', 'one line', 'a setting']
 	} satisfies DesignEntry;
 
-	/** What stands in one cell: a tick, a picture, words, a badge, a figure or a press. */
 	export type RowBone = 'tick' | 'mark' | 'words' | 'stacked' | 'chip' | 'figure' | 'press';
 </script>
 
 <script lang="ts">
 	/* WHY NOT BITS-UI: there is no skeleton in it, and nothing here is pressed. */
 
-	/* The list's own `DataRows` and its own columns with blocks in the cells, so a row that lands is
-	 * where its placeholder was. */
 	import DataRow from './DataRow.svelte';
 	import DataRows, { type Column } from './DataRows.svelte';
 	import Skeleton from './Skeleton.svelte';
 
 	interface Props {
-		/** How many rows. */
 		rows?: number;
-		/** The list's columns, and what stands in each, by column `id`. */
 		columns?: readonly Column[];
 		cells?: Record<string, RowBone>;
-		/** The list's own tracks and edges, as it hands them to `DataRows`. */
 		actions?: string;
 		folds?: boolean;
 		edges?: boolean;
-		/** Without columns: what stands before the words, and what stands at the row's end. */
 		lead?: RowBone;
 		ends?: readonly RowBone[];
-		/** How many lines of words a row has. */
 		lines?: 1 | 2;
-		/** The second line is small print (a path). */
 		fine?: boolean;
-		/** `setting` is a pane's `LabelledRow`: a name, its help and a control. */
 		look?: 'list' | 'setting';
-		/** A setting with a line under its help (a note, or its "More about this"), as most have. */
 		foot?: boolean;
-		/** A setting whose control is a fact (a version): on a phone it stands under the words. */
 		fact?: boolean;
-		/** How tall a row of the list stood last time, in pixels, where the list keeps that. */
 		room?: number | null;
 	}
 
@@ -89,7 +76,6 @@
 	</span>
 {/snippet}
 
-<!-- A narrow list's words, with the row's facts on a line under them. -->
 {#snippet stacked()}
 	<span class="stacked">
 		{@render words()}
@@ -143,7 +129,6 @@
 		block-size: var(--space-5);
 	}
 
-	/* A column's own width where there is one, a glyph's room where there is none. */
 	.mark {
 		aspect-ratio: 1;
 	}
@@ -185,7 +170,6 @@
 		gap: var(--space-3);
 	}
 
-	/* Each line as tall as the words that land in it, the bone in its middle. */
 	.name,
 	.under,
 	.figure {
@@ -212,7 +196,6 @@
 		font: var(--text-micro);
 	}
 
-	/* A settings row's own inset, and the line between two. */
 	.setting {
 		display: flex;
 		align-items: flex-start;
@@ -220,7 +203,6 @@
 		padding-block: var(--space-4);
 	}
 
-	/* The line under the help stands a step off it, as the row's own does. */
 	.foot {
 		display: grid;
 		align-items: center;
@@ -230,7 +212,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* On a phone the help takes two lines, and the control stands on the line under it. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.footed > .press {
 			display: none;
@@ -246,7 +227,6 @@
 			margin-block-start: var(--space-3);
 		}
 
-		/* A fact drops under its help, which takes two lines here. */
 		.facted {
 			flex-direction: column;
 			gap: 0;
@@ -271,8 +251,6 @@
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/* No two rows alike, as no two names are. */
-	/* A row as tall as the list's rows stood last time. */
 	.list :global(.line) {
 		min-block-size: var(--row-room, auto);
 	}

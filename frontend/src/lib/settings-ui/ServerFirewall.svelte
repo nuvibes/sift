@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Windows Firewall on the computer running Sift, seen from another computer. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, Note } from '$lib/components/common';

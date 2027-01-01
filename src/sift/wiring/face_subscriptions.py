@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Subscribing to facial fingerprints files: the faces slice's checks, given the downloads' guarded
-session and their way out.
-
-A check is the installation's own outbound traffic on a stranger's address, so it leaves the way a
-download does (`EgressRouter.route_for`): the Site's own route where the address is a Site's, the
-downloads' default otherwise, and a tunnel that is down refuses rather than going direct.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +22,6 @@ from sift.slices.download.url_guard import LookupFailedForNow, vet_url
 def build_face_subscriptions(
     app: FastAPI, database: Database, face_service: faces.FaceService, queue: JobQueue
 ) -> faces.Subscriptions:
-    """The subscriptions behind the routes, and the handlers of their checks."""
     egress = wiring.part_of_app(app, EGRESS)
 
     @asynccontextmanager

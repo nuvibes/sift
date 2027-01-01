@@ -1,4 +1,3 @@
-/* A guest is offered only what the server does for a guest, and a refused remove is said. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
@@ -72,7 +71,6 @@ let host: HTMLElement | undefined;
 let drawn: ReturnType<typeof mount> | undefined;
 let unsize: (() => void) | undefined;
 
-/* A box with a size, since jsdom gives every element none. */
 function sized(width: number, height: number): () => void {
 	const was = ['clientWidth', 'clientHeight'].map(
 		(name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const
@@ -113,7 +111,6 @@ async function open(role: 'admin' | 'guest') {
 	flushSync();
 }
 
-/** The rows of the menu a right-click on the first tile opens, once it has its shared verbs. */
 async function menuRows(): Promise<string[]> {
 	host!
 		.querySelector('[data-tile-id] [data-context-menu-trigger]')!

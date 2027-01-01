@@ -1,4 +1,3 @@
-/* What Automatic settled on: an answer asked before the check landed is not kept over it. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

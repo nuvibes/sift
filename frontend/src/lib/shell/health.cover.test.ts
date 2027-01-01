@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The engine the library is kept in, and the reads that carried the most rows. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchHealth, sqliteEngine } from './health';
 

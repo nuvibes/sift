@@ -1,30 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Whether a Sift on another computer may send this one to a network share it names. Opening a
- * file on a share signs this computer in there, so each share is asked about once, here. */
 
 import { BrowserWindow, dialog, type WebContents } from 'electron';
 
 import { log } from './log';
 
-/** A share a server was allowed to name, as saved. */
 export interface AllowedShare {
-	/** The server that named it, e.g. "http://192.168.1.20:5171". */
 	origin: string;
-	/** The share, e.g. "\\\\nas\\media", in lower case. */
 	share: string;
 }
 
-/** What is known about the shares each server may name. */
 export interface ShareBook {
-	/** True or false as somebody answered; null when nobody has been asked. */
 	answer(origin: string, share: string): boolean | null;
 	keep(origin: string, share: string, allowed: boolean): void;
 }
 
-/* A share's name goes into a dialog, so it is short and holds only what a name on screen can. */
 const SHOWABLE = /^\\\\[a-z0-9.-]{1,253}\\[^\\/\p{C}]{1,80}$/u;
 
-/** The `\\host\share` a path is on, in lower case, or null for one that cannot be shown. */
 export function shareOf(named: string): string | null {
 	const parts = named.split('\\');
 	if (parts.length < 5 || parts[0] !== '' || parts[1] !== '') return null;
@@ -32,7 +23,6 @@ export function shareOf(named: string): string | null {
 	return SHOWABLE.test(share) ? share : null;
 }
 
-/** The saved yes answers, and the no answers of this run, behind one book. */
 export function shareBook(
 	saved: () => readonly AllowedShare[],
 	save: (allowed: AllowedShare[]) => void
@@ -55,7 +45,6 @@ export function shareBook(
 	};
 }
 
-/** The shares one server may no longer name: its entries go when the server is forgotten. */
 export function withoutServer(allowed: readonly AllowedShare[], origin: string): AllowedShare[] {
 	return allowed.filter((one) => one.origin !== origin);
 }
@@ -66,10 +55,8 @@ export function isAllowedShare(v: unknown): v is AllowedShare {
 	return typeof o.origin === 'string' && typeof o.share === 'string';
 }
 
-/* The questions on screen now, so one share is never asked about twice at once. */
 const asking = new Map<string, Promise<boolean>>();
 
-/** Whether this server may use this share: the kept answer, or the person's, asked once. */
 export async function mayUseShare(
 	book: ShareBook,
 	contents: WebContents,

@@ -1,14 +1,8 @@
-// A long list opens in growing steps through ShowMore, never whole behind "Show all".
-//
-// The rule is in `lib/first-few.js`, which the unit suite drives with planted lines
-// (`src/lib/build/first-few-gate.test.ts`). Not a ratchet: the count is zero and one is a failure.
-
 import { readFile } from 'node:fs/promises';
 
 import { stepFaultsIn } from './lib/first-few.js';
 import { everyFile, fromSource, SOURCE, withoutComments } from './lib/tree.js';
 
-/** A test or a harness may say anything; it is not a screen. */
 const NOT_A_SCREEN = /\.(test|spec)\.(ts|js)$|\.test\.svelte$/;
 
 const offenders = [];

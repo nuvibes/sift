@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real application, a real database, and three files a song can be put on.
-
-Over HTTP, for the reason the Photo Sets suite gives: a song is a permission surface and a promise
-about every file that carries it, and both live in the router, the dependencies and the access layer
-together. Everything is seeded through a connection of this helper's own, on its own loop, for the
-reason written there too.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +23,6 @@ _EPOCH = 1_700_000_000
 
 PASSWORD = "A-Songs-Test-Passw0rd!"
 
-#: Well-formed, and never minted. The control every refusal is compared against.
 NEVER_EXISTED = "01HX0000000000000000000098"
 
 _INSERT_ASSET = """
@@ -54,8 +46,6 @@ ON CONFLICT DO NOTHING
 
 @dataclass(frozen=True, slots=True)
 class Clips:
-    """Three clips in one folder: what songs are put on in these tests."""
-
     first: str
     second: str
     third: str
@@ -66,7 +56,6 @@ class Clips:
 
 
 def run(db_path: Path, work) -> object:  # type: ignore[no-untyped-def]
-    """Run `work(database)` on a connection of this helper's own, on its own loop."""
 
     async def go() -> object:
         database = Database(db_path, readers=1)
@@ -106,7 +95,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str:
-    """Become somebody, holding a PIN. Returns their user id."""
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"songs-{role}-{who}", password=PASSWORD
     )
@@ -118,7 +106,6 @@ def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str
 
 @pytest.fixture
 def clips(client: TestClient, tmp_path: Path) -> Clips:
-    """A library folder holding three clips, with real bytes on disk."""
     media = tmp_path / "media" / "clips"
     media.mkdir(parents=True, exist_ok=True)
     root, folder = new_id(), new_id()
@@ -165,7 +152,6 @@ def clips(client: TestClient, tmp_path: Path) -> Clips:
 def named_by_acoustid(
     client: TestClient, asset_id: str, song: str, recording: str = "rec-1"
 ) -> str:
-    """AcoustID names a file's song, as the lookup writes it. Returns the song's id."""
 
     async def work(database: Database) -> str:
         async with database.write() as connection:
@@ -188,7 +174,6 @@ def named_by_acoustid(
 
 
 def share(client: TestClient, asset_id: str, user_id: str) -> None:
-    """Share one file with one person, at the item level."""
 
     async def work(database: Database) -> None:
         await database.execute(_SHARE_ITEM, (new_id(), asset_id, user_id))

@@ -1,5 +1,3 @@
-/* The two chips of Unnamed faces, the small groups and the discarded ones, as the tab line draws
- * them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Snippet } from 'svelte';
 import { Panel } from '$lib/components/common';
@@ -25,7 +23,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: { get: async () => ({ files: 0 }) }
 }));
-/* The wall of groups has tests of its own, and is not what the tab line draws. */
 vi.mock('../faces/FaceGroups.svelte', () => ({ default: () => ({}) }));
 
 let drawn: Record<string, unknown>[] = [];
@@ -37,7 +34,6 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-/** The chips the panel hands the tab line, drawn there: words, address, and whether chosen. */
 async function chips(search: string, small_groups: number, discarded_groups: number) {
 	mocks.at.url = new URL(`http://sift.test/organize/faces-to-name${search}`);
 	mocks.toCheck.mockResolvedValue({

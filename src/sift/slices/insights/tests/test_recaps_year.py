@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The year's own cards: its days, its first and last month, its people month by month, its five
-files, and the closing card's six figures, each drawn for the reader's vault as it stands."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ JANUARY, JUNE, DECEMBER = date(2025, 1, 10), date(2025, 6, 5), date(2025, 12, 12
 
 
 async def a_year(world: World) -> tuple[str, str]:
-    """January on videos, a June mostly hidden, December on pictures; one person hidden."""
     await world.run(
         "INSERT INTO people (id, name, created_at) VALUES (?, 'Elina Sorrel', 1)", (HER,)
     )
@@ -133,7 +130,6 @@ async def test_a_locked_year_leaves_out_what_it_may_not_say(world: World) -> Non
     await a_year(world)
     recap_id = await year_recap(world)
     recap = await opened(world, recap_id, unlocked=False)
-    # The hidden person's cards are absent; the closing card keeps, without her.
     assert of(recap, "race") is None and of(recap, "top_person") is None
     closing = of(recap, "closing")
     assert closing is not None and closing.hidden_things == []
@@ -144,7 +140,6 @@ async def test_a_locked_year_leaves_out_what_it_may_not_say(world: World) -> Non
         "Busiest day",
         "Views",
     ]
-    # June's hidden part is out of its day, so December is the busiest the reader is told of.
     heat = of(recap, "heatmap")
     assert heat is not None and heat.calendar is not None and heat.figure is not None
     assert heat.figure.value == 20 * HOUR and heat.figure.hidden_part == 0

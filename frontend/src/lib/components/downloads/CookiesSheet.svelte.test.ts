@@ -1,15 +1,3 @@
-/*
- * The cookies sheet: the four states, the read-back in front of Save, and the two asks.
- *
- * What is pinned is what a person can tell from this screen, because what it is about is invisible
- * by design. A cookie travels one way (sent, sealed, never rendered back), so the state pill, the
- * line under it and the read-back are the only evidence that the right file went to the right Site.
- * Each is checked against its words rather than a class, since the words are the feature.
- *
- * The last test holds the vocabulary: the thing is cookies, and "login" is not a word this surface
- * uses.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
@@ -28,8 +16,6 @@ import { imports } from '$lib/library/imports.svelte';
 import CookiesSheet from './CookiesSheet.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
-/* A fixed moment. Not tidiness: a wall clock can step backwards, so a relative sentence read
-   twice can come back as two different sentences. */
 const NOW = Date.UTC(2026, 8, 19, 12, 0, 0);
 const AT = (days: number) => (NOW + days * 86400000) / 1000;
 
@@ -147,7 +133,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** Mount the sheet open, and let the two list reads land. */
 async function render(overrides: Record<string, unknown> = {}) {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -159,28 +144,21 @@ async function render(overrides: Record<string, unknown> = {}) {
 	return props;
 }
 
-/** Everything a person can read on the sheet, portal and all. */
 const words = () => document.body.textContent ?? '';
 
-/** One Site's row on the list. */
 const rowNamed = (name: string) =>
 	[...document.querySelectorAll('ul.sites > li')].find(
 		(row) => row.querySelector('.who')?.textContent?.trim() === name
 	);
 
-/** One Site's row as it reads across. */
 const rowText = (name: string) => (rowNamed(name)?.textContent ?? '').replace(/\s+/g, ' ');
 
-/** The badge on one Site's row, and its word. */
 const badgeOf = (name: string) => rowNamed(name)?.querySelector('.badge') ?? null;
-/* The character an icon name is drawn as, so a badge's mark can be named rather than guessed. */
 const glyphOf = (name: string) =>
 	String.fromCodePoint(parseInt((codepoints as Record<string, string>)[name], 16));
-/* The badge's own word: its text nodes, without the icon's ligature beside them. */
 const rowBadge = (name: string) =>
 	(badgeOf(name)?.querySelector('.word, .unseen')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-/** One named button, wherever it was portalled to. */
 function button(name: string): HTMLButtonElement {
 	const found = [...document.querySelectorAll('button')].find(
 		(one) => one.getAttribute('aria-label') === name || wordsOn(one).startsWith(name)
@@ -189,7 +167,6 @@ function button(name: string): HTMLButtonElement {
 	return found as HTMLButtonElement;
 }
 
-/** Escape, as a browser sends it: at the document, and cancelable. */
 async function escape() {
 	document.dispatchEvent(
 		new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
@@ -208,13 +185,10 @@ describe('the four states, in words', () => {
 	it('says what each Site stands at, and when it ends and was last used', async () => {
 		await render();
 
-		// The three the server sent, each in the state's own words rather than a colour alone.
 		expect(words()).toContain('Cookies saved');
 		expect(words()).toContain('Cookies expire soon');
 		expect(words()).toContain('Cookies expired');
 
-		// The line under the name. Both halves, and neither invented: Tidewater has never been used,
-		// so it says so rather than reporting a moment it does not have.
 		expect(words()).toContain('Last used yesterday.');
 		expect(words()).toContain('Not used yet.');
 		expect(words()).toContain('Expired ');
@@ -274,20 +248,14 @@ describe('the four states, in words', () => {
 	it('gives a supported Site with nothing saved a line of its own', async () => {
 		await render();
 
-		// The Site somebody opens this sheet FOR is by definition the one with no row, so a list of
-		// only what is already saved cannot show it.
 		expect(words()).toContain('Quillbrook');
-		// Its badge says what the Site NEEDS, never "None": that is the question somebody with
-		// nothing saved is asking, and "None" answers a different one.
 		expect(rowBadge('Quillbrook')).toBe('Not required');
 		expect(words()).not.toContain('None');
-		// And the sentence under it is the catalog's, for this Site, not a guess about the history.
 		expect(words()).toContain('Sift never sends cookies here.');
 		expect(words()).not.toContain('have not needed any');
 	});
 
 	it('says each need in its own word and colour when nothing is saved, and "Cookies saved" once it is', async () => {
-		// Nothing saved anywhere, so every row says its need.
 		mocks.get.mockImplementation((path: string) =>
 			Promise.resolve(path === '/supported-sites' ? SITES : [])
 		);
@@ -299,27 +267,22 @@ describe('the four states, in words', () => {
 		expect(badgeOf('Sunhollow')?.classList.contains('state-blocked')).toBe(true);
 		expect(rowBadge('Tidewater')).toBe('Not required');
 		expect(badgeOf('Tidewater')?.classList.contains('state-queued')).toBe(true);
-		// The grey answer wears the grey state's own list mark, never a tick, which is the mark of
-		// a thing done.
 		expect(badgeOf('Tidewater')?.querySelector('.icon')?.textContent).toBe(
 			glyphOf('playlist_add_check')
 		);
 		expect(badgeOf('Tidewater')?.querySelector('.icon')?.textContent).not.toBe(glyphOf('check'));
-		// What Sometimes required means on this Site, under the badge.
 		expect(rowText('Sunhollow')).toContain('Age-restricted videos need cookies.');
 	});
 
 	it('says how saved cookies stand once there are some, whatever the Site needs', async () => {
 		await render();
 
-		// Sunhollow is Sometimes required and has cookies saved: the badge is about the cookies now.
 		expect(rowBadge('Sunhollow')).toBe('Cookies saved');
 		expect(badgeOf('Sunhollow')?.classList.contains('state-done')).toBe(true);
 	});
 });
 
 describe('the read-back in front of Save', () => {
-	/** Type a file into the box and let the settling timer fire. */
 	async function paste(text: string) {
 		const box = document.querySelector('textarea') as HTMLTextAreaElement;
 		box.value = text;
@@ -332,7 +295,6 @@ describe('the read-back in front of Save', () => {
 	it('will not save until the server has said what it read', async () => {
 		await render({ site: 'sunhollow' });
 
-		// Nothing pasted: nothing to describe, and nothing to save.
 		expect(button('Save cookies').disabled).toBe(true);
 
 		mocks.post.mockResolvedValueOnce({
@@ -378,7 +340,6 @@ describe('the read-back in front of Save', () => {
 		expect(button('Save cookies').disabled).toBe(true);
 	});
 
-	/* The mark's word is the sentence's first word: read out once, by the sentence. */
 	it('reads the read-back once to a screen reader', async () => {
 		await render({ site: 'sunhollow' });
 
@@ -414,8 +375,6 @@ describe('the read-back in front of Save', () => {
 	it('saves, then tries the download again, when it was opened from a stopped row', async () => {
 		const props = await render({ site: 'sunhollow', retry: 'd-42' });
 
-		// The words say what the press will do. "Save cookies" here would be true and incomplete,
-		// and somebody would go back to the queue to press Try again on a row that is already going.
 		expect(button('Save and try the download again')).toBeTruthy();
 
 		mocks.post.mockResolvedValueOnce({
@@ -430,7 +389,6 @@ describe('the read-back in front of Save', () => {
 		const paths = mocks.post.mock.calls.map((call) => call[0]);
 		expect(paths).toContain('/site-connections');
 		expect(paths).toContain('/downloads/d-42/retry');
-		// The retry goes AFTER the save, or it starts against cookies that are only half written.
 		expect(paths.indexOf('/downloads/d-42/retry')).toBeGreaterThan(
 			paths.indexOf('/site-connections')
 		);
@@ -442,11 +400,7 @@ describe('the two asks', () => {
 	it('asks before forgetting, and names the Site and what waits on it', async () => {
 		await render();
 
-		// The menu is the door; what matters is that the press does not remove anything by itself.
 		await press('More for Sunhollow');
-		// A menu row is the library's `menuitem`, not a button, and the icon in front of its words
-		// is a LIGATURE: a private-use codepoint that `trim()` leaves in place, so the words are
-		// matched with it stripped rather than compared whole.
 		const rows = [...document.querySelectorAll('[role="menuitem"]')];
 		const forget = rows.find((row) =>
 			(row.textContent ?? '')
@@ -474,17 +428,11 @@ describe('the two asks', () => {
 
 		expect(mocks.post).toHaveBeenCalledWith('/site-connections/c-1/check');
 		expect(words()).toContain('Sunhollow still accepts these.');
-		// Read out where the press was, as an answer rather than an interruption.
 		expect(document.querySelector('.said')?.getAttribute('role')).toBe('status');
 	});
 });
 
 describe('the word', () => {
-	/*
-	 * Nobody hands Sift an account here, and calling it a login says Sift holds more than it holds,
-	 * so the word does not appear at all, in copy or in comment, in any of the files this feature
-	 * is written in.
-	 */
 	const here = dirname(fileURLToPath(import.meta.url));
 	const FILES = [
 		join(here, 'CookiesSheet.svelte'),
@@ -501,11 +449,9 @@ describe('the word', () => {
 });
 
 describe('the table', () => {
-	/** Each row's Site name, in order. */
 	const rows = () =>
 		[...document.querySelectorAll('ul.sites > li .who')].map((one) => one.textContent?.trim());
 
-	/** One Site's row, as a person reads it across. */
 	const rowOf = (name: string) =>
 		(
 			[...document.querySelectorAll('ul.sites > li')].find(
@@ -522,8 +468,6 @@ describe('the table', () => {
 		expect(rowOf('Quillbrook')).toContain('Sift never sends cookies here.');
 	});
 
-	/* Every row has a mark: the pack's logo asked by the Site's own address where it has one, and
-	   the letter where it has none, never an empty cell. */
 	it('gives every row a mark, asked by the Site address', async () => {
 		await render();
 
@@ -536,7 +480,6 @@ describe('the table', () => {
 		expect(asked).toContain('/api/sites/icons/for?host=sunhollow.example');
 	});
 
-	/* Drawn as the download queue draws it: the logo alone, no plate behind it. */
 	it("draws every Site's mark bare, as the download queue does", async () => {
 		await render();
 
@@ -545,7 +488,6 @@ describe('the table', () => {
 		for (const one of drawn) expect(one.classList.contains('bare')).toBe(true);
 	});
 
-	/* A picture beside the Site's written name: nothing to press, focus or hear twice. */
 	it("keeps the Site's mark a picture rather than a control", async () => {
 		await render();
 
@@ -589,8 +531,6 @@ describe('the table', () => {
 });
 
 describe('the stack', () => {
-	/* Cancel on the add step takes that step off and leaves the list showing. As the dialog's Close
-	   it would drop somebody back on the page having only meant not to add these cookies. */
 	it('goes back to the list on Cancel, and stays open', async () => {
 		const props = await render();
 
@@ -611,10 +551,6 @@ describe('the stack', () => {
 		expect(document.querySelector('ul.sites')).not.toBeNull();
 	});
 
-	/*
-	 * Escape says what Cancel says on the add step: back a step, not closing the whole sheet, so
-	 * the same wish gets one answer whichever hand it comes from.
-	 */
 	it('goes back to the list on Escape, and stays open', async () => {
 		const props = await render();
 

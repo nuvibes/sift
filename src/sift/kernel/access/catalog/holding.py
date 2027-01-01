@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What still holds a person, a username, a Site or a tag: one list, asked a page at a time.
-
-Every door that lets go of rows nobody holds any more (a stash-box answer taken back, a swap
-undone) asks here, so a table that comes to point at one of these is placed once and holds for
-all of them. A caller says only what is its own: the tables whose rows go with a row it made.
-"""
 
 from __future__ import annotations
 
@@ -14,7 +8,6 @@ from collections.abc import Collection, Mapping, Sequence
 from sift.kernel.db import Connection
 from sift.kernel.sql_splice import splice
 
-#: The table a shell's own row is in, by the kind a caller names.
 SHELL_TABLES: Mapping[str, str] = {
     "person": "people",
     "username": "usernames",
@@ -22,22 +15,6 @@ SHELL_TABLES: Mapping[str, str] = {
     "tag": "tags",
 }
 
-#: Everything in this library that points at a person, a username, a Site or a tag, and what a
-#: shell may let go with it. `HOLDS` holds the row: a file, a face somebody confirmed or Sift recognized in a file,
-#: a username still filed, a folder read as hers, an opinion, a download, a studio somebody
-#: answered. Anything else is what a stash-box brings with a row it made, and goes with the row
-#: and comes back with its Undo: every row of that table (`None`), or the rows a condition picks
-#: (a starter face is a picture her box keeps of her; a face somebody confirmed holds her).
-#:
-#: A Site is held by a child Site, a username still on it, a tag, a connection, a person's link, a
-#: download, an opinion or a watermark read; a tag by anything it is on, a child tag or an opinion.
-#: A Site's nameless row (what files are filed under when no username is known) goes with the Site
-#: once nothing is filed under it (`GOES_WITH`).
-#:
-#: Held to the database by a gate (`test_a_refusal_takes_back_what_it_filed`): a table added
-#: tomorrow that points at one of these fails it until it is placed here, so nothing holding a row
-#: is let go by omission. A column that names one of these with no foreign key is placed in
-#: `NOT_DECLARED` or said not to hold (`test_every_undeclared_pointer_is_placed`).
 HOLDS = "holds"
 POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
     "people": (
@@ -46,7 +23,6 @@ POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
         ("downloads", "person_id", HOLDS),
         ("face_asset_people", "person_id", HOLDS),
         ("face_confirmations", "person_id", HOLDS),
-        # That she is not somebody else: it means nothing without her.
         ("face_pair_answers", "other_person_id", None),
         ("face_pair_answers", "person_id", None),
         ("face_pile_proposals", "person_id", HOLDS),
@@ -104,9 +80,6 @@ POINTING_AT: Mapping[str, tuple[tuple[str, str, str | None], ...]] = {
     ),
 }
 
-#: What holds one of these and is no foreign key: a grant names its object by kind and id, so a
-#: person, a Site or a tag shared with or kept from somebody, or from a group, is held while the
-#: grant stands.
 NOT_DECLARED: Mapping[str, tuple[tuple[str, str, str], ...]] = {
     "people": (
         ("acl_grants", "object_id", "object_type = 'person'"),
@@ -122,18 +95,11 @@ NOT_DECLARED: Mapping[str, tuple[tuple[str, str, str], ...]] = {
     ),
 }
 
-#: A brought row a delete would only clear, removed with its shell instead: a Site's nameless row
-#: names nothing once its Site is gone, so it goes, and an Undo of a take-back puts it back after
-#: the Site.
 GOES_WITH: frozenset[tuple[str, str]] = frozenset({("usernames", "site_id")})
 
-#: The rows of one page, bound once as a JSON array.
 _WANTED = "SELECT wanted.value AS id FROM json_each(?) AS wanted WHERE EXISTS ({{HELD}})"
 _ONE_TABLE = "SELECT 1 FROM {{TABLE}} WHERE {{COLUMN}} = wanted.value{{UNLESS}}"
 
-#: Per table that may be held: what holds a page of its rows, one statement per pointing table,
-#: each a probe per row on that column. Written out of the lists above at import (`splice`), so
-#: nothing that arrives at run time reaches the text.
 _HELD_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
     table: tuple(
         (
@@ -164,8 +130,6 @@ _HELD_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
     for table, pointing in POINTING_AT.items()
 }
 
-#: The same lists as counts of one row's holders, for `first_holding`; a table named twice (a
-#: grant) keeps its first rule.
 _COUNT = "SELECT COUNT(*) AS total FROM {{TABLE}} WHERE {{COLUMN}} = ?{{UNLESS}}"
 _COUNTED_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
     table: tuple(
@@ -188,9 +152,6 @@ _COUNTED_BY: Mapping[str, tuple[tuple[str, str], ...]] = {
     for table, pointing in POINTING_AT.items()
 }
 
-#: Whether a person ever did something to it, off the ledger: a link made by hand, a cover or a
-#: note set, a name typed, as the subject or as the object of the line. An act a caller names in
-#: `not_acts` is not one on it (a file of theirs deleted names them as well).
 _TOUCHED_AS_SUBJECT = splice(
     _WANTED,
     HELD="SELECT 1 FROM workbench_decision_subjects s JOIN workbench_decisions d"
@@ -225,7 +186,6 @@ _GOES_WITH_PAGE: Mapping[str, tuple[str, ...]] = {
 
 
 async def tables_here(connection: Connection) -> frozenset[str]:
-    """The tables this library has: a feature never turned on holds nothing."""
     return frozenset(
         str(one["name"]) for one in await connection.execute_fetchall(_TABLES_HERE, ())
     )
@@ -240,14 +200,6 @@ async def held_among(
     not_acts: Collection[str] = (),
     here: frozenset[str] | None = None,
 ) -> frozenset[str]:
-    """Which of these persons, usernames, Sites or tags something still holds: a table pointing
-    at it, a grant, or an act of a person on the ledger. One statement per table that may hold,
-    whatever the number of rows.
-
-    `goes_with` names the pointing tables whose rows go with a row the caller made, so they hold
-    nothing for it (the faces a swap held for a person it created). `here` is `tables_here`, read
-    once by a caller asking about several pages in one write.
-    """
     if not ids:
         return frozenset()
     table = SHELL_TABLES[kind]
@@ -266,7 +218,6 @@ async def held_among(
     return frozenset(held)
 
 
-#: `first_holding`'s name for an act of a person on the ledger, which is no table's row.
 BY_AN_ACT = "an act"
 
 
@@ -278,9 +229,6 @@ async def first_holding(
     first: Sequence[str] = (),
     not_acts: Collection[str] = (),
 ) -> tuple[str, int] | None:
-    """What holds this row, for a sentence: the pointing table and how many of its rows do, the
-    tables in `first` asked before the list's own order; `BY_AN_ACT` where only the ledger does;
-    None where nothing does (`held_among` is the question itself)."""
     present = await tables_here(connection)
     counted = dict(_COUNTED_BY[SHELL_TABLES[kind]])
     for other in (*first, *(one for one in counted if one not in first)):
@@ -295,8 +243,6 @@ async def first_holding(
 
 
 async def remove_shells_on(connection: Connection, kind: str, ids: Sequence[str]) -> int:
-    """Remove these rows, each already found holding nothing, and what goes with them; how many
-    of them went. Nothing is kept to put back: for a door whose Undo is not an Undo of this."""
     if not ids:
         return 0
     table = SHELL_TABLES[kind]

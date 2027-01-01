@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* When a rule moves its files, and whether each copy is checked: what a rule asks beside its two
-	   folders, wherever one is set. Over them, whom those folders would show files to. */
 	import { Field, MoreAbout, Select, Switch } from '$lib/components/common';
 	import IntoSight from './IntoSight.svelte';
 	import { MOVE_COPY, type Timing } from './move-rules.svelte';
@@ -8,7 +6,6 @@
 	interface Props {
 		timing: Timing;
 		checked: boolean;
-		/** The folder the files leave, and the one they go to once it is chosen. */
 		from?: string;
 		to?: string;
 	}

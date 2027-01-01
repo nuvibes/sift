@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Blanking a place where it lies as a file is read, the answer kept per set of bytes, and the
-in-memory door for what Sift made itself."""
 
 from __future__ import annotations
 
@@ -51,7 +49,6 @@ def test_the_blanks_are_laid_over_any_chunk_they_reach() -> None:
     data = b"0123456789"
     whole = blanks.over(0, data)
     assert whole == b"01ab45cde9"
-    # Read in pieces that cut through the edits, the pieces are the same bytes.
     assert b"".join(blanks.over(at, data[at : at + 3]) for at in range(0, 10, 3)) == whole
     assert blanks.over(9, b"9") == b"9", "a chunk past every edit is handed back as it is"
 

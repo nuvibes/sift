@@ -1,10 +1,3 @@
-/*
- * The orders a Theater cell may be put in.
- *
- * Worth a file of its own because the list is a SUBSET taken by key, and a subset taken by key is
- * the kind of thing that goes quietly wrong: a key renamed in `SORT_OPTIONS` leaves this filtering
- * nothing out, and the control would then offer an order a cell cannot hold with nothing saying so.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -43,15 +36,10 @@ describe('what a cell can be ordered by', () => {
 	});
 
 	it('offers Random, which a cell can hold for the life of its run', () => {
-		/* Random is a cell order: a cell keeps a seed in memory for the life of its run, which
-		   is all a seed has to survive. See `Cell.seed`. Held on its own because the filter
-		   above would keep passing if it went. */
 		expect(CELL_ORDERS.map((one) => one.value)).toContain(RANDOM);
 	});
 
 	it('spells every order the way the file wall spells it', () => {
-		// Taken out of one list rather than written again: `Newest first` here and `Newest first` on
-		// Browse have to be one string, not two that happen to match today.
 		for (const order of CELL_ORDERS) {
 			const wall = SORT_OPTIONS.find((one) => one.value === order.value);
 			expect(wall?.label).toBe(order.label);
@@ -63,16 +51,11 @@ describe('what a cell can be ordered by', () => {
 	});
 
 	it('says why the control is dim in words about a CELL, not about the screen', () => {
-		// The general sentence is "nothing to order on this screen", which is false above a wall of
-		// files: there is plainly something to order. See the module.
 		expect(NO_CELL_TO_ORDER).toContain('cell');
 		expect(NO_CELL_TO_ORDER).not.toContain('screen');
 	});
 });
 
-/*
- * SIMILARITY IN A CELL: close to what the cell draws from, and dimmed where that is nothing.
- */
 describe('Similarity in a cell', () => {
 	const row = (source: string) =>
 		cellOrders('newest', source).find((one) => one.value === SIMILARITY);
@@ -97,14 +80,6 @@ describe('Similarity in a cell', () => {
 	});
 });
 
-/*
- * ASKING FOR THE SHUFFLE AGAIN, which is the one press the chooser cannot deliver on its own.
- *
- * It refuses a re-selection of the order already showing, which is right for every other order and
- * wrong for this one: a shuffle is a draw, and asking for it again is asking for a different one.
- * So the menu carries a second row while the cell is shuffled. Held here rather than in the screen
- * because a decision written inside a route file is a decision nothing can test.
- */
 describe('asking a shuffled cell to shuffle again', () => {
 	it('offers the extra row only while the cell is already shuffled', () => {
 		expect(cellOrders(RANDOM).map((one) => one.value)).toContain(RESHUFFLE);
@@ -113,8 +88,6 @@ describe('asking a shuffled cell to shuffle again', () => {
 	});
 
 	it('leaves the orders themselves alone', () => {
-		// The extra row is an extra row, not a replacement: everything else on the menu is still
-		// there and still in the order the file wall shows it in.
 		const values = CELL_ORDERS.map((one) => one.value);
 		expect(
 			cellOrders(RANDOM)
@@ -135,25 +108,13 @@ describe('asking a shuffled cell to shuffle again', () => {
 	});
 
 	it('is offered as a PRESS, so the chooser never keeps it as the cell order', () => {
-		/* The row is an action, not an option: as an ordinary option the first press would make
-		   it the chosen value and every press after it would be swallowed. The flag is what the
-		   chooser reads; see `action` in `common/Select.svelte`. */
 		const row = cellOrders(RANDOM).find((one) => one.value === RESHUFFLE);
 		expect(row?.action).toBe(true);
 		expect(cellOrders(RANDOM).filter((one) => one.action)).toHaveLength(1);
 	});
 });
 
-/*
- * WHAT THE PRESS DOES TO THE CELLS THE BAR HAS ADDRESSED.
- *
- * Held here for the reason the list above is: it is a decision about orders, and a decision written
- * inside a route file is a decision nothing can test. The bar handing over the right cells is the
- * wall's own property and is checked there (`wall.addressed`); what this answers is what happens to
- * whichever cells arrive.
- */
 describe('putting the addressed cells in an order', () => {
-	/** A cell that only records what was asked of it. See `Orderable`. */
 	function fake() {
 		const put: (string | null)[] = [];
 		let reordered = 0;
@@ -176,8 +137,6 @@ describe('putting the addressed cells in an order', () => {
 	}
 
 	it('touches the cells it was handed and nothing else', () => {
-		// One cell picked on the bar is one cell ordered. The wall decides WHICH; this only ever
-		// reaches the list it is given, which is what keeps that decision the wall's alone.
 		const one = fake();
 		const other = fake();
 
@@ -203,8 +162,6 @@ describe('putting the addressed cells in an order', () => {
 	});
 
 	it('rebuilds the run for an ordinary order, and leaves what is playing alone', () => {
-		// An order is a fact about what comes next. `restart` throws the file on screen away, which is
-		// what the casino control is for. See `Cell.reorder`.
 		const one = fake();
 
 		applyOrder([one.cell], 'newest');
@@ -214,9 +171,6 @@ describe('putting the addressed cells in an order', () => {
 	});
 
 	it('LANDS the cell on the draw it just asked for', () => {
-		/* A shuffle is a draw, and a draw that leaves the front of the run alone changes nothing
-		   anybody can see: a request under a fresh seed and a picture that never moves. See
-		   `applyOrder`. */
 		const one = fake();
 
 		applyOrder([one.cell], RANDOM);
@@ -226,9 +180,6 @@ describe('putting the addressed cells in an order', () => {
 	});
 
 	it('lands it again on Shuffle again, which is the only thing that press can change', () => {
-		// The order is already Random, so the row means a DIFFERENT draw and nothing else. It arrives
-		// as Random (nothing stores `reshuffle`), and it has to land, or it is a control that
-		// provably does nothing.
 		const one = fake();
 
 		applyOrder([one.cell], RANDOM);
@@ -240,8 +191,6 @@ describe('putting the addressed cells in an order', () => {
 	});
 
 	it('draws again on every press, not only on the second', () => {
-		/* Three deep, because two can pass on a control that merely alternates, and once on and
-		   once off is exactly what that fault looks like from the screen. */
 		const one = fake();
 
 		applyOrder([one.cell], RANDOM);
@@ -272,8 +221,6 @@ describe("the drawer's Shuffle", () => {
 	}
 
 	it('puts a cell in Random order, afresh on every press that turns it on', () => {
-		/* Turning it back on must not resume the previous order from its top; `orderBy(RANDOM)`
-		   is what mints the new seed, so each press on has to reach it. */
 		const one = fake();
 
 		pressShuffle([one.cell], false);
@@ -329,7 +276,6 @@ describe('the order a small source comes round in', () => {
 
 	it('orders the files it plays, and puts the ones it stepped over last', () => {
 		const passed = new Set(['x', 'y']);
-		// Shown last time: a b c. The page differs, the files shown in it do not.
 		const next = ids(
 			anotherRound(['x', 'a', 'y', 'b', 'c'], run('a', 'x', 'b', 'y', 'c'), 'c', passed)
 		);
@@ -342,10 +288,6 @@ describe('the order a small source comes round in', () => {
 		expect(next.slice(-2).sort(), 'a stepped-over file stood in front').toEqual(['x', 'y']);
 	});
 
-	/*
-	 * Two deals that SHOW as one. Direct play goes first, so [b, a, c] with only `a` converted is
-	 * shown b c a (the round just played), although it was dealt in another order.
-	 */
 	it('judges a round on the order it will be shown in, not the order it was dealt in', () => {
 		const direct = (id: string) => id !== 'a';
 		const showing = (order: readonly string[]) => showingOrder(order, direct, 4, 'a');

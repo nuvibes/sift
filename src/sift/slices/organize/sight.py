@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whom a rule, or a Move, would bring files into sight for (`kernel.access.into_sight`), asked of
-the folders as each names them."""
 
 from __future__ import annotations
 
@@ -21,8 +19,6 @@ from sift.slices.organize.rules import Placed, Spot
 
 
 async def _place_of(library: LibraryStore, spot: Spot) -> Place:
-    """The folder at a spot or, where Sift has none there yet, the nearest above it: a new folder
-    stands as the one it is created in."""
     path = spot.rel_path
     while True:
         folder = await library.folder_at(spot.root_id, path)
@@ -40,8 +36,6 @@ async def sight_of_a_rule(
     target: Spot | None,
     rules: Sequence[Placed],
 ) -> IntoSight:
-    """Whom a rule from `source` to `target` would show its files to, those of a folder inside the
-    source that is itself hidden or restricted among them. No target is one outside the library."""
     folder = await library.folder_at(source.root_id, source.rel_path)
 
     async def landing(rel_path: str) -> Place:
@@ -54,7 +48,7 @@ async def sight_of_a_rule(
     nearer = [one.source for one in rules if one.source != source and _inside(one.source, source)]
     for held in [] if folder is None else await held_inside(database, folder.id):
         if any(one.holds(held.root_id, held.rel_path) for one in nearer):
-            continue  # that rule moves its files, not this one
+            continue
         moves.append((Place(held.root_id, held.folder_id), await landing(held.rel_path)))
     return await between_folders(database, viewer, moves)
 
@@ -75,7 +69,6 @@ async def sight_of_a_move(
     folder_id: str,
     copy: str | None,
 ) -> IntoSight:
-    """Whom a Move of these files, or of a whole selection, would show any of them to."""
     folder = await library.get_folder(folder_id)
     if folder is None:
         return IntoSight()

@@ -1,6 +1,3 @@
-/* Where the player's own window opens: its last place on the display Sift is on, always wholly on
- * a display that is there now. */
-
 import { describe, expect, it } from 'vitest';
 
 import { isPlace, MIN_HEIGHT, MIN_WIDTH, placeFor, pulledOnto, remembered } from './popout-place';

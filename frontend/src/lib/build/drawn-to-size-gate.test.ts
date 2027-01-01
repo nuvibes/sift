@@ -1,5 +1,3 @@
-/** What the design fence counts as a literal size, and what naming one as drawn to size does. */
-
 import { describe, expect, it } from 'vitest';
 
 import {

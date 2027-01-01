@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A warning is something a person running Sift should look at: a job whose file is gone, and a
-file deleted between a folder's listing and its read, are outcomes said below a warning."""
 
 from __future__ import annotations
 
@@ -69,7 +67,6 @@ def _settings(tmp_path: Path) -> Settings:
 
 
 def _said(capsys: pytest.CaptureFixture[str]) -> list[tuple[str, str]]:
-    """The lines written, as the log file has them: this module's logger is the configured one."""
     lines = [json.loads(one) for one in capsys.readouterr().out.splitlines() if one.startswith("{")]
     return [(line["event"], line["level"]) for line in lines]
 

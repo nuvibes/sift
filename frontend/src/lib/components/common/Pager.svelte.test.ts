@@ -1,4 +1,3 @@
-/* The bar at the foot of a wall: every turn lands at the top of the new page. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -19,7 +18,6 @@ afterEach(() => {
 });
 
 function draw(props: Partial<Record<string, unknown>> = {}) {
-	/* The scrolling body a screen registers, sitting where the last page left it. */
 	box = document.createElement('div');
 	document.body.append(box);
 	release = scrollingBody(box);
@@ -50,10 +48,6 @@ function press(label: string): void {
 
 describe('a page turn from the bar at the foot', () => {
 	it('turns the page AND puts the scrolling body back at the top', () => {
-		/*
-		 * The next page must not arrive under a box still scrolled to the bottom of the last. The
-		 * pager owns the press; the shell's scroll helper knows which box is scrolling.
-		 */
 		const onnext = vi.fn();
 		draw({ onnext });
 

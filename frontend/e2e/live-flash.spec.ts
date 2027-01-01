@@ -3,37 +3,19 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos, type SeededFolder } from './seed';
 
-/* A change made in one window shows in the other in place: nothing on the page moves, nothing is
- * taken off the screen and drawn again, and no loading state stands over what was drawn.
- *
- * The watching window is armed before the change: a layout-shift observer, a mutation observer
- * counting what is removed and added under the page, and a poll for the change itself. Each case
- * annotates its figures (ms from the writing window's answer to the change on screen, the shift,
- * the largest subtree removed) so a record can be kept from the hosted suite's own runs.
- */
-
-/* A screen re-reads for the feed's bells at a walking pace, once per ten seconds, so a row made
-   elsewhere can show up to ten seconds after the last read, and a loaded machine its share. */
 const SHOWN_WITHIN_MS = 15_000;
-/** The most a page may shift when the change itself inserts nothing above what is read. */
 const STILL = 0.001;
-/** A re-read that swaps more than this many elements out and back is a remount. */
 const REMOUNT = 20;
 
-// One case at a time: a row another case makes would land inside this one's watch.
 test.describe.configure({ mode: 'serial' });
 
 const opened: BrowserContext[] = [];
-/** What a case added to the library, and the page that added it. */
 const added: { by: Page; folder: SeededFolder }[] = [];
 test.afterEach(async () => {
-	// Here and not at a case's last line: a case that fails leaves its folder in the library,
-	// and its retry, on the same Sift, is refused the same folder.
 	for (const { by, folder } of added.splice(0)) await removePhotos(by, folder);
 	for (const context of opened.splice(0)) await context.close();
 });
 
-/** A folder of photos this case owns, taken out of the library when the case ends. */
 async function photosHere(by: Page, name: string, count: number): Promise<SeededFolder> {
 	const folder = await seedPhotos(by, name, count);
 	added.push({ by, folder });
@@ -58,10 +40,8 @@ async function write(page: Page, method: 'post' | 'put' | 'delete', path: string
 	return answer.status() === 204 ? {} : ((await answer.json()) as Record<string, unknown>);
 }
 
-/** What `arm` waits to see: a text on the page, a tile by its id, or an attribute's value. */
 type Shown = { text: string } | { tile: string } | { id: string; attribute: string; value: string };
 
-/** Watch `page` for `shown`, for anything removed, and for `read`, what is being read, moving. */
 async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
 	await page.evaluate(
 		([condition, read]) => {
@@ -88,9 +68,6 @@ async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
 					const place = document.querySelector(read);
 					const sources = entry.sources.filter((one) => one.node !== null);
 					const said = sources.map((one) => named(one.node!, one.previousRect, one.currentRect));
-					/* The sidebar, a count and the pager follow whatever else the server is doing (a task
-					   beginning draws the leaf and moves the rows under it), so a shift counts only
-					   when what is being read is part of it. */
 					if (sources.some(({ node }) => place?.contains(node) || node!.contains(place))) {
 						seen.shift += entry.value;
 						seen.moved.push(...said);
@@ -137,7 +114,6 @@ async function arm(page: Page, shown: Shown, read = 'main'): Promise<void> {
 	);
 }
 
-/** The figures since `arm`, once the change has shown and a second has passed for anything after. */
 async function figures(page: Page, answeredAt: number) {
 	await expect
 		.poll(
@@ -207,15 +183,12 @@ for (const [list, path] of [
 	}) => {
 		const { writer, watcher } = await twoWindows(browser);
 		const screen = path.replace('/api', '');
-		// A row below for the newcomer to slide past: an empty wall becoming a list is the screen
-		// changing state, not a row arriving, and it moves by design.
 		const below = await write(writer, 'post', path, { name: `Zzz below ${list} ${Date.now()}` });
 		await watcher.addInitScript(
 			(key) => localStorage.setItem(key, 'name_az'),
 			`sift${screen.replace('/', '.')}.sort`
 		);
 		await watcher.goto(screen);
-		// The placeholders giving way to the first cards is a shift of the page's own, not the row's.
 		await expect(watcher.getByRole('status', { name: 'Loading' })).toHaveCount(0);
 		await expect(watcher.getByText(`Zzz below ${list}`, { exact: false })).toBeVisible();
 		await watcher.evaluate(() => document.fonts.ready);
@@ -239,7 +212,6 @@ test('a file hearted elsewhere joins Favorites without a reload', async ({ brows
 	const seeded = await photosHere(writer, 'live-flash-favorites', 1);
 	const file = seeded.assetIds[0];
 	await watcher.goto('/favorites');
-	// The page as it is drawn: no loading shape is there before its first read begins, either.
 	await expect(
 		watcher.locator('main .tile').or(watcher.getByText('No Favorites yet.')).first()
 	).toBeVisible();
@@ -284,7 +256,6 @@ test("a folder made elsewhere joins Browse's folders and the rest stay drawn", a
 	await watcher.goto(`/browse?folders=${top!.id}`);
 	await expect(watcher.locator('.band li').getByText('Aaa held')).toBeVisible();
 
-	// Every frame from here: a skeleton put back over the band, or a row taken off and drawn again.
 	await watcher.evaluate(() => {
 		const seen = { bones: 0, rowsGone: 0 };
 		(window as unknown as { __band: typeof seen }).__band = seen;

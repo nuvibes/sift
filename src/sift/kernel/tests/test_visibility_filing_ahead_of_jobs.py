@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large share's pages go before the jobs' writes: the guest's files fill while jobs write."""
 
 from __future__ import annotations
 
@@ -68,8 +67,6 @@ async def _shown(database: Database, guest: str) -> int:
 async def _share_and_time(
     lib: FixtureLibrary, database: Database, *, expect: int = 0
 ) -> tuple[int, float]:
-    """A guest with nothing is shared the largest library folder while jobs write without a
-    pause: how many files it gave them, and the seconds until `expect` of them were theirs."""
     guest = lib.guests[0]
     async with database.write() as connection:
         await connection.execute(_UNSHARE, (guest,))
@@ -94,7 +91,6 @@ async def _share_and_time(
     while expect and await _shown(database, guest) - before < expect:  # noqa: ASYNC110
         await asyncio.sleep(HOLD / 2)
     took = time.perf_counter() - pressed
-    # The counts fold behind the files: without the jobs, so the test does not wait them out.
     done.set()
     await asyncio.gather(*jobs)
     await _settled(database)
@@ -118,12 +114,10 @@ async def test_pages_a_press_left_run_as_its_work_and_a_jobs_do_not(library: Lib
         assert given >= visibility_deferred.DEFER_FROM
         pressed = list(said)
         said.clear()
-        # The same guest loses the folder in a write no request made.
         async with database.write() as connection:
             await connection.execute(_UNSHARE, (lib.guests[0],))
         await _settled(database)
 
-    # The guest is first cleared by a write no request made, then shared the folder by one.
     assert True in pressed and all(pressed[pressed.index(True) :])
     assert said and not any(said)
 
@@ -137,11 +131,9 @@ async def test_a_share_fills_while_jobs_write_without_waiting_out_their_line(
     _, took = await _share_and_time(lib, database, expect=given)
 
     with pytest.MonkeyPatch.context() as patched:
-        # As it was: a page waits behind every job write asked before it.
         patched.setattr(foreground, "for_a_person", _nothing)
         _, took_in_line = await _share_and_time(lib, database, expect=given)
 
-    # Each page behind eight job writes of 20 ms waits at least 160 ms: ahead it waits out one.
     assert took < took_in_line / 2
 
 

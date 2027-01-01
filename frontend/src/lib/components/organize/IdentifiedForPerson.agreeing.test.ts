@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A Yes on a person's own page says which faces are theirs now, with an Undo that puts them back
- * under Needs your input. A long one is a task: the press says what it handed over ("Confirming N
- * faces") and offers no Undo yet. Either marks her while the re-match runs. The server is faked.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

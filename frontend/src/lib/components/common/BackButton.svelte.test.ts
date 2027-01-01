@@ -1,14 +1,3 @@
-/*
- * The way back, and what it costs to get it wrong.
- *
- * Given a destination this is a link, and following a link to a bare address is a new navigation
- * that throws away the query a wall wrote its position into. The claim under test: a plain click
- * goes to the address the wall was left at when back is the same place, and every other press
- * follows the href, so it never walks somebody out of the app.
- *
- * Goes to the address, not `history.back()`: see `Breadcrumbs.svelte.test.ts`.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -17,8 +6,6 @@ import { noteAddress } from '$lib/shell/navigation.svelte';
 
 const gone = vi.mocked(goto);
 
-/* "We were there, and then we came here." Two notes, because that is what a person does and
-   what the module reads: the address it holds as PREVIOUS is the one noted before the current. */
 function cameFrom_wasAt(href: string) {
 	noteAddress(new URL(href));
 	noteAddress(new URL(`${window.location.origin}/people/anna`));
@@ -82,7 +69,6 @@ it('follows the link when back is somewhere else', () => {
 });
 
 it('follows the link for somebody who arrived here directly', () => {
-	/* The whole reason `to` exists. With nothing behind them, stepping back leaves Sift. */
 	draw({ to: '/people', label: 'People' });
 
 	press();
@@ -91,8 +77,6 @@ it('follows the link for somebody who arrived here directly', () => {
 });
 
 it('leaves a modified click alone, whatever back would have been', () => {
-	/* Ctrl, Shift, Meta, Alt and a middle-click each mean "somewhere else, not this window", and
-	   answering any of them by moving THIS window ignores what was asked. */
 	cameFrom_wasAt(`${window.location.origin}/people`);
 	draw({ to: '/people', label: 'People' });
 
@@ -124,8 +108,6 @@ it('closes rather than moves when the caller handed it a way to close', () => {
 });
 
 it('steps back to the place it names where the browser can say it is the screen before', () => {
-	/* Shares `returnTo` with the crumb: a step back returns to the entry the wall was left in, which
-	   brings the scroll with it. Counted over the tabs, so two tabs in means two steps. */
 	const entries = ['/people?from=abc', '/people/anna', '/people/anna?tab=faces'].map(
 		(path, index) => ({
 			url: `${window.location.origin}${path}`,

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What ties an installer to the commit it was built from: the packages it was built with, the
-record written beside it, and the tag it is published under."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-#: The locked group holding what turns the source tree into a wheel.
 PACKAGING = "packaging"
 
 
@@ -23,7 +20,6 @@ def record_of(installer: Path) -> Path:
 
 
 def write_record(installer: Path, *, commit: str, clean: bool) -> Path:
-    """Beside the installer, never published: which commit it holds, and whether all of it was."""
     record = record_of(installer)
     said = {"sha256": _digest(installer), "commit": commit, "clean": clean}
     record.write_text(json.dumps(said, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -31,7 +27,6 @@ def write_record(installer: Path, *, commit: str, clean: bool) -> Path:
 
 
 def why_not_this_commit(installer: Path, commit: str) -> str | None:
-    """None when the installer was built whole from `commit`, else what is wrong with it."""
     record = record_of(installer)
     if not record.is_file():
         return f"nothing beside {installer.name} says which commit it was built from"
@@ -46,7 +41,6 @@ def why_not_this_commit(installer: Path, commit: str) -> str | None:
 
 
 def why_not_this_tag(answer: dict[str, object], tag: str, here: Callable[[str], str]) -> str | None:
-    """None when GitHub's `tag` is the one here and both name HEAD, else what differs."""
     held = answer.get("object")
     there = held.get("sha") if isinstance(held, dict) else None
     if there != here(f"refs/tags/{tag}"):
@@ -57,7 +51,6 @@ def why_not_this_tag(answer: dict[str, object], tag: str, here: Callable[[str], 
 
 
 def build_wheel(uv: str, python_version: str, root: Path, run: Callable[..., str]) -> Path:
-    """Sift as a wheel, made by the locked packaging tools at their locked hashes."""
     place = root / "build" / "packaging"
     locked, wheels = place / "requirements.txt", place / "wheels"
     run([uv, "venv", "--clear", "--python", python_version, str(place / "env")], where=root)

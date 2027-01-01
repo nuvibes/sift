@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each scheduled task's runs, read off the job rows: the last few, and the last one finished."""
 
 from __future__ import annotations
 
@@ -10,14 +9,6 @@ from sift.kernel.db import Row
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import _FOLDED, Ending, JobState, TaskRun
 
-#: The last few runs of each scheduled task, in one read for all of them, so the screen's cost does
-#: not grow with the number of tasks.
-#:
-#: From the JOB rows, not `work_runs`: the ledger records one run per family, and every task's job is
-#: in the `other` family. Ordered by when the work BEGAN. A run is a family (`TaskRun`): running
-#: while any row is live, ended when the last did, its state folded by `_FOLDED` as Activity folds
-#: it. Driven from the types asked about, never a read of the table, and built from module constants
-#: only (`noqa: S608`).
 _TASK_RUNS = (
     """
 SELECT id, type, started_at, created_at, state, error, ending, place, runs,
@@ -29,7 +20,6 @@ SELECT id, type, started_at, created_at, state, error, ending, place, runs,
   SELECT id, type, started_at, created_at, state, error, ending,
          ROW_NUMBER() OVER (
            -- ordered by the clock: a run is placed by when it began, a moment only the clock
-           -- records (`started_at`); created_at stands in for a row from before that column
            PARTITION BY type ORDER BY COALESCE(started_at, created_at) DESC, id DESC
          ) AS place,
          COUNT(*) OVER (PARTITION BY type) AS runs
@@ -47,13 +37,10 @@ SELECT id, type, started_at, created_at, state, error, ending, place, runs,
        CROSS JOIN jobs ON jobs.type = asked.value
        WHERE jobs.state IN ('running', 'done', 'failed', 'canceled')
          AND jobs.root_id = jobs.id
-         -- A waiting row taken back before it started is not a run: counting it would place the
-         -- next run of a weekly task from the moment it was switched off, and show it as the last.
          AND (jobs.state != 'canceled' OR jobs.started_at IS NOT NULL)
          AND (:started_by = 'anyone'
               OR (:started_by = 'schedule') = (jobs.requested_by IS NULL AND jobs.timing IS NULL))
     )
-   -- bound: every state a run can be in, or only the three it can have ENDED in
    WHERE state IN (SELECT value FROM json_each(:states))
 ) AS run
  WHERE place <= :most
@@ -63,20 +50,12 @@ SELECT id, type, started_at, created_at, state, error, ending, place, runs,
 
 
 def _task_runs() -> str:
-    """`_TASK_RUNS` for the two readers that ask it. Handed out the way `_family_tally` hands out
-    its statement: text put together from this module's constants and nothing a caller supplied."""
     return _TASK_RUNS
 
 
-#: The states a run can be in, for `JobQueue.task_runs`, and the three it can have ENDED in, for
-#: `JobQueue.last_finished_runs`. Bound into `_TASK_RUNS` so both ask it through one statement.
 _A_RUN_IS: tuple[str, ...] = ("running", "done", "failed", "canceled")
 _A_RUN_ENDED: tuple[str, ...] = ("done", "failed", "canceled")
 
-#: Who started a run, for `JobQueue.last_finished_runs`: anybody; the task's own schedule (a head
-#: row nobody pressed, `requested_by` and `timing` both empty); or a press. Bound into `_TASK_RUNS`
-#: as `:started_by`, where "schedule" keeps the first kind of row and "press" every other: the
-#: scheduler places a task's next run from its own runs alone (`TaskClock`).
 ANYONE = "anyone"
 STARTED_BY_SCHEDULE = "schedule"
 STARTED_BY_PRESS = "press"
@@ -84,7 +63,6 @@ _STARTED_BY: tuple[str, ...] = (ANYONE, STARTED_BY_SCHEDULE, STARTED_BY_PRESS)
 
 
 def _task_runs_from(rows: Sequence[Row]) -> dict[str, list[TaskRun]]:
-    """`_TASK_RUNS`'s rows as each type's runs, newest first."""
     runs: dict[str, list[TaskRun]] = {}
     for row in rows:
         began = row["started_at"]
@@ -105,16 +83,9 @@ def _task_runs_from(rows: Sequence[Row]) -> dict[str, list[TaskRun]]:
 
 
 class TaskRuns(QueueCore):
-    """What the job rows say about each scheduled task's runs."""
-
     async def task_runs(
         self, job_types: Sequence[str], *, most: int = 5
     ) -> dict[str, list[TaskRun]]:
-        """The newest few runs of each of these job types, newest first, and how many there are.
-
-        One statement for every type (`_TASK_RUNS`); a type that has never run is an absent key.
-        What bounds it is the settled prune: a week of rows, and always each type's newest run.
-        """
         if not job_types:
             return {}
         rows = await self._db.fetch_all(
@@ -135,14 +106,6 @@ class TaskRuns(QueueCore):
         ended_in: Sequence[JobState] = (),
         started_by: str = ANYONE,
     ) -> dict[str, TaskRun]:
-        """Each of these job types' last FINISHED run, keyed by type; a type that never finished one
-        is absent.
-
-        The one answer to "when did this task last run", read by its Tasks row and by Activity, so
-        the two cannot differ. A run is its whole family, so one whose handed-out work still waits is
-        still going. `ended_in` narrows to runs that ended so; `started_by` to the runs its own
-        schedule started (the scheduler places the next run from those) or to the others.
-        """
         if not job_types:
             return {}
         if started_by not in _STARTED_BY:

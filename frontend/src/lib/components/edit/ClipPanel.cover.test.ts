@@ -1,5 +1,3 @@
-/* The preview beside the marks: where it stands once it loads, when it runs out, and a drag the
- * system takes away. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -7,7 +5,6 @@ import ClipPanel from './ClipPanel.svelte';
 
 let drawn: Record<string, unknown> | null = null;
 
-/* Ten minutes on a track 1000 px wide: one pixel is 600 ms. */
 beforeEach(() => {
 	vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
 	vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);

@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-boxes somebody configured, and the questions Sift is allowed to ask them.
-
-This is the whole of what the rest of Sift may reach: the adapter is held here and handed out
-nowhere, so pacing, caching and the hard stop on a refusal cannot be gone around.
-
-A box that is switched off, unreachable or has no key is a feature that is ABSENT, never an error
-on a screen. Sift works with no network at all and nothing here is on the path of anything else.
-
-The service is built in layers, one module per act: `configured`, `asking`, `linking`,
-`matches`, `scanning` and `ledger`. This module is the door the rest of Sift imports from.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +26,7 @@ from sift.slices.stash_boxes.ledger import Undecided as Undecided
 
 
 class StashBoxService(BoxLedger):
-    """Configure the boxes, and ask them things. One per application."""
+    pass
 
 
-#: The stash-boxes.
 SERVICE: Part[StashBoxService] = Part("stash_boxes")

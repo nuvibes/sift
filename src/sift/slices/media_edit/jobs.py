@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Producing a compressed or edited copy, and a few seconds of one to look at first.
-The write seam places every file; every call that waits runs on a thread."""
 
 from __future__ import annotations
 
@@ -52,7 +50,6 @@ from sift.slices.media_edit.tuning import Rung
 
 log = get_logger(__name__)
 
-#: Sift's own cache, never a library folder: a sample is thrown away.
 SAMPLES_DIRECTORY = "compress-samples"
 
 REFUSED_BY_THE_CHECK = (
@@ -60,14 +57,11 @@ REFUSED_BY_THE_CHECK = (
     " folder as the original, which didn't change."
 )
 
-#: ffmpeg exited 0 and wrote no file, which the same bytes do every time.
 NOTHING_WRITTEN = "Sift couldn't create the new file. The original may be incomplete or damaged."
 
 
 @dataclass(frozen=True, slots=True)
 class _Request:
-    """The payload, once it has been read and checked."""
-
     asset_id: str
     actor_id: str
     target_bytes: int | None
@@ -89,7 +83,6 @@ async def compress(
     database: Database,
     follow_on: Sequence[str] = (),
 ) -> None:
-    """One file: encode it down to the target, put it beside the original, and index it."""
     from sift.slices.media_edit.missed import missed_note, renamed_for_its_size
 
     request = _read(context)
@@ -110,7 +103,6 @@ async def compress(
             staged = await renamed_for_its_size(writer, staged, size=over, actor=viewer)
         placed = await writer.keep(staged)
     finally:
-        # A no-op once placed; otherwise no scratch file is left in somebody's folder.
         await writer.discard(staged)
 
     copy_id = await _index(
@@ -138,8 +130,6 @@ async def compress(
 
 
 async def _actor(access: Repository, actor_id: str) -> Viewer:
-    """The user this job acts for, with the vault open: a job has no session, and concealment is
-    their own flag."""
     viewer = await access.load_viewer(actor_id, show_hidden=True)
     if viewer is None:
         raise ProductionFailed(
@@ -165,8 +155,6 @@ def _read(context: JobContext) -> _Request:
 
 
 def _converts_audio(request: _Request, facts: plan.SourceFacts) -> bool:
-    """Whether this run rebuilds the sound: only for compatibility, and only when the container
-    needs it."""
     return request.compatibility and plan.needs_audio_conversion(facts)
 
 
@@ -179,8 +167,6 @@ async def _produce(
     facts: plan.SourceFacts,
     settings: Settings,
 ) -> int | None:
-    """Write the finished bytes to the scratch path: rewrap when enough, else climb the ladder.
-    Answers the size they came out at when that is over the target."""
     if plan.rewrap_is_enough(facts, target_bytes=request.target_bytes):
         with timing_hook("compress.rewrap", asset_id=request.asset_id):
             await _run(
@@ -194,7 +180,6 @@ async def _produce(
         return None
 
     if request.target_bytes is None:
-        # Compatibility with no size: one encode at the best rung.
         rungs = plan.allowed_rungs(facts)
         rung = rungs[0] if rungs else tuning.RUNGS[0]
         await _encode_rung(
@@ -214,12 +199,10 @@ async def _climb(
     facts: plan.SourceFacts,
     settings: Settings,
 ) -> int | None:
-    """Encode, weigh, decide, repeat, and end holding the best rung that fitted, re-encoded if
-    overwritten; or the smallest there is, answering its size, where none did."""
     target = request.target_bytes
-    assert target is not None  # noqa: S101 (the caller branches on this above)
+    assert target is not None  # noqa: S101
     rungs = plan.allowed_rungs(facts)
-    if not rungs:  # pragma: no cover - a source always has at least the floor rung available
+    if not rungs:  # pragma: no cover
         raise ProductionFailed("Sift can't compress this file.")
 
     attempts: tuple[plan.Attempt, ...] = ()
@@ -290,12 +273,10 @@ async def _encode_rung(
             )
         )
     if not await lanes.ask(staged.working, partial(os.path.exists, system_path(staged.working))):
-        # ffmpeg can exit 0 and write nothing.
         raise ProductionFailed(NOTHING_WRITTEN)
 
 
 async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int | None) -> None:
-    """Wait before starting if the disk has no room; the estimate errs high."""
     expected = target or facts.size_bytes or 0
     free = (
         await lanes.ask(directory / "any", partial(shutil.disk_usage, system_path(directory)))
@@ -309,8 +290,6 @@ async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int
 
 
 async def _run(argv: list[str]) -> None:
-    """Run ffmpeg at background priority, with this feature's own time limit. Its own words are
-    the tool's, not a person's, so they go on as they are; a full disk is waited out."""
     try:
         await run_tool(
             argv,
@@ -330,12 +309,9 @@ async def _size_of(path: Path) -> int:
 
 
 def _checked(produced: Path, settings: Settings, waited: Waited) -> IngressResult:
-    """The produced file through the gate. One given up on is removed once its disk answers, so
-    the task's next run finds the name free. Blocking."""
     with waited:
         checked = verify_ingress(produced, origin=Origin.SCAN, settings=settings)
     if waited.abandoned:
-        # Built by this task a moment ago, and nothing else knows it yet.
         with suppress(FileNotFoundError):
             os.unlink(system_path(produced))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise Abandoned
@@ -362,11 +338,9 @@ async def _index(
     follow_on: Sequence[str],
     also: Sequence[tuple[str, Mapping[str, object]]] = (),
 ) -> str:
-    """Take the finished file in through the gate, then make it a copy of its source; its id."""
     try:
         checked = await heard(placed.path, partial(_checked, placed.path, settings))
     except IngressRejected as rejection:
-        # Kept in its folder, so a second run would only find the name taken.
         log.warning("produced.refused", asset_id=source_asset_id, reason=rejection.reason.value)
         raise ProductionFailed(REFUSED_BY_THE_CHECK) from rejection
 
@@ -408,9 +382,9 @@ async def _index(
         now=now,
         size_bytes=ingested.asset.size_bytes,
     )
-    await duplicates.mark_unrelated(source_asset_id, copy_id)  # a copy matches its original
-    await reindexer.touched(copy_id)  # its tags were added after indexing
-    for job_type, extra in (*((one, {}) for one in follow_on), *also):  # by the composition root
+    await duplicates.mark_unrelated(source_asset_id, copy_id)
+    await reindexer.touched(copy_id)
+    for job_type, extra in (*((one, {}) for one in follow_on), *also):
         await context.enqueue_child(
             job_type, {"asset_id": copy_id, **extra}, priority=context.hands_out_at
         )
@@ -426,19 +400,13 @@ async def _index(
 
 @dataclass(frozen=True, slots=True)
 class _Edit:
-    """An edit's payload, once it has been read and checked."""
-
     asset_id: str
     actor_id: str
     steps: tuple[EditStep, ...]
-    #: Decided when the edit was asked for, so the cut matches what was aimed at.
     orientation: Orientation
-    #: Decided when asked for: the name already carries its extension.
     gif_format: str
-    #: An intent, never a job name.
     as_loop: bool
     filename: str
-    #: Which copy the new file goes beside; None for a file stored in one place.
     location_id: str | None = None
 
 
@@ -455,10 +423,8 @@ async def edit(
     follow_on: Sequence[str] = (),
     also_if_asked: Sequence[str] = (),
 ) -> None:
-    """One file, one edit: build the new picture or cut, put it beside the original, index it."""
     request = _read_edit(context)
     viewer = await _actor(access, request.actor_id)
-    # Which piece of the source this is, known only now.
     cut = next((step for step in request.steps if step.operation in ON_MOVING), None)
     cut_start = (cut.start_ms or 0) if cut else 0
     cut_length = (cut.duration_ms or 0) if cut else 0
@@ -468,7 +434,6 @@ async def edit(
         request.asset_id, filename=request.filename, actor=viewer, location_id=request.location_id
     )
     try:
-        # An edit's output is never meaningfully bigger than its source.
         await _require_room(staged.working.parent, facts=source_facts(source.asset), target=None)
         with timing_hook("edit.encode", asset_id=request.asset_id, steps=len(request.steps)):
             making_gif = any(step.operation is Operation.GIF for step in request.steps)
@@ -479,7 +444,6 @@ async def edit(
         if not await lanes.ask(
             staged.working, partial(os.path.exists, system_path(staged.working))
         ):
-            # ffmpeg can exit 0 having written nothing.
             raise ProductionFailed(NOTHING_WRITTEN)
         placed = await writer.keep(staged)
     finally:
@@ -502,7 +466,6 @@ async def edit(
         database=database,
         settings=settings,
         follow_on=follow_on,
-        # Only when asked, with the three facts about the cut a follow-on cannot find for itself.
         also=(
             [
                 (
@@ -529,7 +492,6 @@ def _read_edit(context: JobContext) -> _Edit:
     try:
         steps = tuple(EditStep.model_validate(each) for each in raw)
     except ValidationError as broken:
-        # A payload from a version that meant something else by it.
         raise ProductionFailed("Sift couldn't apply these edits. Edit the file again.") from broken
 
     return _Edit(
@@ -542,7 +504,6 @@ def _read_edit(context: JobContext) -> _Edit:
             quarter_turns=int(payload.get("quarter_turns") or 0),
             mirrored=bool(payload.get("mirrored")),
         ),
-        # Older jobs lack the field; `gif` is what they meant.
         gif_format=str(payload.get("gif_format") or "gif"),
         as_loop=bool(payload.get("as_loop")),
         filename=context.require_str("filename", "This task needs a name for the new file."),
@@ -553,16 +514,12 @@ def _read_edit(context: JobContext) -> _Edit:
 def _edit_args(
     source: Source, staged: Staged, *, request: _Edit, square: str = "", settings: Settings
 ) -> list[str]:
-    """The one command this edit is: a cut by its container, stills as one chain over one decoded
-    frame."""
     if any(step.operation in ON_MOVING for step in request.steps):
         moving = operations.moving_format_for(source.asset.mime)
-        if moving is None:  # pragma: no cover - the service refuses this before anything is queued
+        if moving is None:  # pragma: no cover
             raise ProductionFailed("Sift can't cut a file in that format.")
         cut = next(step for step in request.steps if step.operation in ON_MOVING)
-        # A GIF rebuilds the picture and drops the sound, so it is not a cut.
         if cut.operation is Operation.GIF:
-            # Cap the short edge, from the probed shape.
             width, height = source.asset.width or 0, source.asset.height or 0
             return operations.gif_args(
                 source.path,
@@ -574,7 +531,6 @@ def _edit_args(
                 square=square,
                 settings=settings,
             )
-        # A clip is re-encoded to start exactly where marked; a trim is copied.
         return operations.cut_args(
             source.path,
             staged.working,
@@ -586,12 +542,11 @@ def _edit_args(
         )
 
     still = operations.still_format_for(source.asset.mime)
-    if still is None:  # pragma: no cover - the service refuses this before anything is queued
+    if still is None:  # pragma: no cover
         raise ProductionFailed("Sift can't save a picture in that format.")
     return operations.still_args(
         source.path,
         staged.working,
-        # The camera's note first, so the chain works on the picture as seen.
         filters=[*request.orientation.filters(), *(_filter_for(step) for step in request.steps)],
         fmt=still,
         settings=settings,
@@ -599,7 +554,6 @@ def _edit_args(
 
 
 def _filter_for(step: EditStep) -> str:
-    """One still step, as the one filter it is."""
     if step.operation is Operation.CROP:
         return operations.crop_filter(
             left=step.left or 0,
@@ -609,7 +563,7 @@ def _filter_for(step: EditStep) -> str:
         )
     if step.operation is Operation.RESIZE:
         return operations.resize_filter(width=step.width or 0)
-    if step.turn is None:  # pragma: no cover - a rotation without a direction is refused
+    if step.turn is None:  # pragma: no cover
         raise ProductionFailed("This task needs to know which way to turn the picture.")
     return operations.turn_filter(step.turn)
 
@@ -620,8 +574,6 @@ async def compress_sample(
     settings: Settings,
     access: Repository,
 ) -> None:
-    """A few seconds encoded the way the whole file would be, from a quarter of the way in, into the
-    cache."""
     asset_id = context.require_str("asset_id", "This task needs to know which file to work on.")
     actor_id = context.require_str(
         "actor_id", "Sift couldn't tell who started this task. Start the task again."
@@ -655,7 +607,6 @@ async def compress_sample(
 
 
 def samples_directory(settings: Settings) -> Path:
-    """Where samples are kept: Sift's own cache, in a folder of their own so a sweep can find them."""
     return settings.cache_dir / SAMPLES_DIRECTORY
 
 
@@ -672,7 +623,6 @@ def register_handlers(
     follow_on: Sequence[str] = (),
     also_if_asked: Sequence[str] = (),
 ) -> None:
-    """Claim the job types this feature owns, binding what each handler needs. Called once, at boot."""
     register_handler(
         COMPRESS,
         partial(
@@ -705,11 +655,7 @@ def register_handlers(
             reindexer=reindexer,
             database=database,
             follow_on=follow_on,
-            # Named from outside: this slice never learns what a Loop is.
             also_if_asked=also_if_asked,
         ),
         name="Saving edit",
     )
-
-
-# No job limit here: compress takes its share through the division every long pass uses.

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fixtures for the download slice.
-
-The seam this slice consumes (the shared import pipeline) belongs to another slice and is not
-here to import, so a fake stands in its place. The fake is not a stub that returns a canned value:
-it runs the real ingress gate and the real content store, because that is exactly the boundary the
-integration tests are about. What it does not do is fetch anything from the internet; the downloader
-seam is faked too, and it writes a real file into the workspace the job hands it.
-"""
 
 from __future__ import annotations
 
@@ -19,11 +11,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# Imported for its side effect: registering the record's own tables, so a database built for this
-# slice has them. A download that lands or gives up writes an event through `kernel/ledger.py` in
-# the same transaction as the row, and the door has nowhere to write without them. The application
-# always has them (every install registers every slice), and this is what makes a test database
-# the same shape. The same line every other slice that records an event carries.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings, get_settings
 from sift.kernel.content import ContentStore
@@ -54,10 +41,7 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as started:
-        # Boot wires the real download handler, which reaches the network. These endpoint tests
-        # exercise the API (submit, list, cancel, cookies), not the fetch itself (test_jobs covers
-        # that with fakes), so it is swapped for a no-op. The autouse registry save/restore in the
-        # shared fixtures puts the real handler back after the test.
+
         async def noop(_ctx: object) -> None:
             return None
 
@@ -66,8 +50,6 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 
 class MakeContext(Protocol):
-    """Builds a claimed job context for a payload, the way the fixture below does."""
-
     async def __call__(
         self,
         payload: dict[str, object],
@@ -77,30 +59,16 @@ class MakeContext(Protocol):
     ) -> JobContext: ...
 
 
-#: Re-exported so this slice's tests go on importing it from their own conftest. It lives in the
-#: shared fixtures because more than one slice needs a file that is genuinely not the last one.
 __all__ = ["png_bytes"]
 
 
 @dataclass(frozen=True, slots=True)
 class FakeOutcome:
-    """The shape the import pipeline reports back, named so the job can read it structurally."""
-
     asset_id: str
     was_duplicate: bool
 
 
 class FakeFetcher:
-    """A downloader that writes a caller-chosen file instead of reaching the internet.
-
-    `produce` is the bytes it will drop into the workspace; `filename` its name. Setting
-    `produce` to None makes it produce nothing, which is how the "a page with no media" path is
-    exercised without a real tool.
-
-    `username` is what resolving the address taught, which the real downloader hands back
-    beside the files: the uploader a site's own API named for a link that does not carry one.
-    """
-
     def __init__(
         self,
         produce: bytes | None = None,
@@ -111,7 +79,6 @@ class FakeFetcher:
     ) -> None:
         self.produce = produce
         self.filename = filename
-        #: Further files from the same address, which is what an album is. One paste, many files.
         self.also = list(also)
         self.username = username
         self.calls: list[tuple[str, Path | None]] = []
@@ -143,13 +110,6 @@ class FakeFetcher:
 
 
 class RealImport:
-    """A stand-in for the shared import pipeline that runs the real gate and the real store.
-
-    This is what makes the integration tests real: a file the fake downloader produced goes through
-    `verify_ingress` (which quarantines a disguised one and raises) and, if it passes, into the
-    content store, so the asset the ledger points at genuinely exists.
-    """
-
     def __init__(self, store: ContentStore, root: LibraryRoot, settings: Settings) -> None:
         self._store = store
         self._root = root
@@ -172,32 +132,22 @@ class RealImport:
 
 @pytest.fixture(autouse=True)
 def _clean_login_switches() -> None:
-    """A tripped killswitch is module-global and would otherwise leak from one test into the next,
-    where it reads as a site that mysteriously stopped sending its login."""
     cookie_health.reset()
 
 
 @pytest.fixture(autouse=True)
 def _managed_dirs(settings: Settings) -> None:
-    """Create the directories Sift owns, so the job's workspace has somewhere to live."""
     for directory in settings.managed_dirs:
         directory.mkdir(parents=True, exist_ok=True)
 
 
 @pytest.fixture
 def master_key() -> bytes:
-    """A real 256-bit master key, the kind a login produces."""
     return generate_master_key()
 
 
 @pytest.fixture
 async def admin_id(temp_db: Database) -> str:
-    """A real user row, and its id, for a write that records who took the act.
-
-    A real row rather than a made-up id: the record keeps the user as a foreign key beside the
-    snapshot that outlives it (`workbench_decisions.user_id`), so an event written against an id
-    nothing points at is refused by the database rather than by anything here.
-    """
     await temp_db.initialize_schema()
     user_id = new_id()
     await temp_db.execute(
@@ -215,13 +165,6 @@ async def secret_store(temp_db: Database) -> SecretStore:
 
 
 class RecordingReindexer:
-    """Stands in for the search index's "this changed" seam.
-
-    A recorder rather than a no-op: attribution is supposed to tell the index it wrote a username,
-    and a stub that silently accepted the call would let that stop happening without a test
-    noticing, leaving the index stale.
-    """
-
     def __init__(self) -> None:
         self.touched_ids: list[str] = []
         self.rebuilds = 0
@@ -236,7 +179,7 @@ class RecordingReindexer:
     async def index_now(self, asset_ids: Sequence[str]) -> None:
         self.touched_ids.extend(asset_ids)
 
-    async def queue_many(self, asset_ids: Sequence[str]) -> None:  # pragma: no cover (no rename)
+    async def queue_many(self, asset_ids: Sequence[str]) -> None:  # pragma: no cover
         await self.touched_many(asset_ids)
 
     async def renamed(self) -> None:
@@ -268,7 +211,6 @@ def real_import(
 
 @pytest.fixture
 def make_context(job_queue: JobQueue) -> MakeContext:
-    """Build a real, claimed job context for a payload, so the handler runs as a worker runs it."""
 
     async def build(
         payload: dict[str, object],
@@ -293,7 +235,4 @@ def make_context(job_queue: JobQueue) -> MakeContext:
 
 @pytest.fixture
 def workspaces(tmp_path: Path) -> Workspaces:
-    """Where a job's work in progress lives. Real rather than faked: the whole point of the
-    handler taking the job's own directory instead of a temporary one is that what it writes
-    survives a pause, and a fake that hands back a fresh path each time would hide exactly that."""
     return Workspaces(tmp_path / "workspaces")

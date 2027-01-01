@@ -4,12 +4,8 @@ import { toldOfAChange } from './told';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
 
-/* The wrapper every request goes through. Worth testing directly rather than through a screen:
- * these are the rules that hold for all of them, and a screen only ever exercises one. */
-
 const originalFetch = globalThis.fetch;
 
-/** The arguments the wrapper handed to fetch, which is what these tests are actually about. */
 type FetchCall = [URL | RequestInfo, RequestInit];
 
 function respondWith(status: number, body: unknown = {}, extra: Record<string, string> = {}) {
@@ -23,7 +19,6 @@ function respondWith(status: number, body: unknown = {}, extra: Record<string, s
 	);
 	globalThis.fetch = mock as unknown as typeof fetch;
 	return {
-		/** The nth call, typed. Fails loudly rather than returning undefined into an assertion. */
 		call(index = 0): FetchCall {
 			const calls = mock.mock.calls as unknown as FetchCall[];
 			if (!calls[index]) throw new Error(`fetch was not called ${index + 1} time(s)`);
@@ -35,7 +30,6 @@ function respondWith(status: number, body: unknown = {}, extra: Record<string, s
 	};
 }
 
-/** The error a request threw, as an ApiError. Keeps `unknown` out of every assertion below. */
 async function failure(promise: Promise<unknown>): Promise<ApiError> {
 	try {
 		await promise;
@@ -46,14 +40,10 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
 	throw new Error('the request was expected to fail and did not');
 }
 
-/** Where the wrapper sent the browser, if it sent it anywhere. */
 let wentTo: string[] = [];
 
 function standingOn(path: string) {
 	wentTo = [];
-	// Written out rather than spread from a URL: a URL's properties live on its prototype, so a
-	// spread of one is an empty object and `origin` comes back undefined, which fails every request
-	// in this file with "Invalid URL" and says nothing about why.
 	vi.stubGlobal('location', {
 		origin: 'http://localhost:5171',
 		href: `http://localhost:5171${path}`,
@@ -72,7 +62,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/* A real address, because the client only accepts real ones. */
 const ANY_PATH = '/assets';
 
 describe('the CSRF token', () => {
@@ -124,9 +113,6 @@ describe('the session', () => {
 
 describe('a parameter', () => {
 	it('is escaped here, so no caller has to remember to', async () => {
-		// A name with an ampersand in it is ordinary. Pasted into an address unescaped it ends the
-		// parameter and the rest of the name becomes something else: a request that quietly asks a
-		// different question.
 		const fetched = respondWith(200);
 
 		await api.get('/auth/me', { query: { term: 'Quillhouse & Sons #2' } });
@@ -137,7 +123,6 @@ describe('a parameter', () => {
 	});
 
 	it('is left out when there is nothing to say, rather than sent empty', async () => {
-		// An absent value and an empty one are different questions.
 		const fetched = respondWith(200);
 
 		await api.get('/auth/me', { query: { term: undefined, offset: 0 } });
@@ -146,7 +131,6 @@ describe('a parameter', () => {
 	});
 
 	it('sends every value of a list, as a repeated parameter', async () => {
-		/* Which is what every list route reads as a set of values for one filter. */
 		const fetched = respondWith(200);
 
 		await api.get('/auth/me', { query: { hair_color: ['BLONDE', 'RED'], limit: 24 } });
@@ -166,8 +150,6 @@ describe('a parameter', () => {
 });
 
 describe('what a failure says', () => {
-	/* The one that matters. The server answers an identical 404 whether a thing is missing or is
-	 * there and not yours, so that asking cannot be a way of finding out. */
 	it('says a thing was not found, and never that it was forbidden', async () => {
 		respondWith(404, { detail: "Sift couldn't find that." });
 
@@ -182,7 +164,6 @@ describe('what a failure says', () => {
 	});
 
 	it('does not read the server body into the message either', async () => {
-		// A 404 whose body says too much must not reach the screen through this.
 		respondWith(404, { detail: 'asset 01HX exists but belongs to someone else' });
 
 		const error = await failure(api.get('/assets/01HX'));
@@ -218,7 +199,6 @@ describe('a fault in Sift itself', () => {
 
 		expect(error.reference).toBe(REFERENCE);
 		expect(error.message).toBe(`Something went wrong in Sift. Reference: ${REFERENCE}.`);
-		// Half the screens say the detail where there is one, so it says the reference too.
 		expect(error.detail).toBe(error.message);
 	});
 
@@ -255,14 +235,11 @@ describe('a fault in Sift itself', () => {
 	});
 });
 
-/** A 401 the server marked as "there is no session", which is the only kind that redirects. */
 function noSession() {
 	return respondWith(401, {}, { 'www-authenticate': 'Session' });
 }
 
 describe('a session that ended underneath somebody', () => {
-	/* An account can be blocked, reset or expired while its owner is looking at a page that was
-	 * drawn while it was still theirs. */
 	it('sends the browser to the sign-in screen', async () => {
 		noSession();
 
@@ -272,8 +249,6 @@ describe('a session that ended underneath somebody', () => {
 	});
 
 	it('leaves a wrong credential alone, wherever it was checked', async () => {
-		/* Signing in with the wrong password is a 401. So is mistyping your current password on
-		 * the change-password form, and so is a wrong PIN. */
 		respondWith(401);
 
 		await failure(api.post('/auth/login', { body: { username: 'kate', password: 'no' } }));
@@ -284,7 +259,6 @@ describe('a session that ended underneath somebody', () => {
 	});
 
 	it('does not do it for a visitor who was never signed in', async () => {
-		// `/auth/me` is asked on every page load, including on the sign-in screen.
 		standingOn('/login');
 		noSession();
 
@@ -293,8 +267,6 @@ describe('a session that ended underneath somebody', () => {
 		expect(wentTo).toEqual([]);
 	});
 
-	/* THE SCREEN THAT CREATES THE ACCOUNT. `/login` and `/setup` are the same case: nobody is
-	 * signed in on either, and `/auth/me` answers 401 with the session marker on both. */
 	it('and does not do it on the screen that creates the first account', async () => {
 		standingOn('/setup');
 		noSession();
@@ -304,7 +276,6 @@ describe('a session that ended underneath somebody', () => {
 		expect(wentTo).toEqual([]);
 	});
 
-	/* The locked screen takes the same list, so a 423 on an auth screen cannot bounce either. */
 	it('and does not send an auth screen to the locked screen either', async () => {
 		standingOn('/setup');
 		respondWith(423, {}, { 'sift-locked': 'session' });
@@ -324,7 +295,6 @@ describe('a session that ended underneath somebody', () => {
 });
 
 describe("the server's own words", () => {
-	/* Kept, and kept apart. */
 	it('are carried alongside the message, not inside it', async () => {
 		respondWith(400, { detail: 'Sift is already watching that folder as part of Videos.' });
 
@@ -372,7 +342,6 @@ describe("the server's own words", () => {
 	});
 
 	it('are absent when the body is not something this app sent', async () => {
-		// A proxy, a load balancer, anything in front of the app that answers in HTML.
 		globalThis.fetch = vi.fn(
 			async () => new Response('<html>502 Bad Gateway</html>', { status: 502 })
 		) as unknown as typeof fetch;
@@ -384,7 +353,6 @@ describe("the server's own words", () => {
 	});
 
 	it('are not a way around what a 404 refuses to say', async () => {
-		// The detail exists for refusals somebody can act on.
 		respondWith(404, { detail: 'asset 01HX exists but belongs to someone else' });
 
 		const error = await failure(api.get('/assets/01HX'));
@@ -418,7 +386,6 @@ describe('a multipart body', () => {
 
 		const [, init] = fetched.call();
 		expect(init.body).toBeInstanceOf(FormData);
-		// The boundary lives in a header only the browser can write; setting it here breaks the parse.
 		expect(fetched.headers()).not.toHaveProperty('content-type');
 	});
 
@@ -434,7 +401,6 @@ describe('a multipart body', () => {
 
 describe('a request that must outlive the page', () => {
 	it('is marked keepalive when asked, and is not otherwise', async () => {
-		// The player's last view-report fires while the tab is closing.
 		const fetched = respondWith(204);
 
 		await api.post('/assets/a1/view', { body: { watch_ms: 5 }, keepalive: true });
@@ -447,8 +413,6 @@ describe('a request that must outlive the page', () => {
 
 describe('a server that does not answer', () => {
 	it('fails with the one sentence, whatever the browser said', async () => {
-		// The browser's own words are "Failed to fetch", and a screen that draws a thrown message
-		// as it stands would draw exactly that when Sift stops.
 		globalThis.fetch = vi.fn(async () => {
 			throw new TypeError('Failed to fetch');
 		}) as unknown as typeof fetch;
@@ -479,8 +443,6 @@ describe('a server that does not answer', () => {
 	});
 });
 
-/* A page's first draw asks for the same addresses from several places together: a second read of
-   an address already on its way joins it rather than going again. */
 describe('a read already on its way', () => {
 	it('is joined, and each caller holds its own copy of the answer', async () => {
 		respondWith(200, { folders: [{ name: 'Holidays' }] });
@@ -525,7 +487,6 @@ describe('a read already on its way', () => {
 		toldOfAChange();
 		await Promise.all([before, api.get('/library/folders'), api.get('/library/folders')]);
 
-		// The two asked after it join each other.
 		expect(globalThis.fetch).toHaveBeenCalledTimes(2);
 	});
 

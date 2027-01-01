@@ -1,8 +1,3 @@
-/*
- * The lookalikes strip, drawn: the addresses it builds, one heading whose tooltip says how it was
- * answered, and a video moving under the cursor.
- */
-
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -32,7 +27,6 @@ vi.mock('$lib/player/asset-view', () => ({
 	showStranger: (id: string, from: string | null, runs: boolean) => showStranger(id, from, runs)
 }));
 
-/* Every address asked for; a clip answered "not ok" keeps this out of the blob machinery. */
 const asked: string[] = [];
 
 let host: HTMLElement;
@@ -47,7 +41,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	host?.remove();
-	// Portalled tooltips outlive the host.
 	for (const bubble of document.querySelectorAll('[role="tooltip"]')) bubble.remove();
 	findSimilar.mockReset();
 	forgetLookalikes();
@@ -57,7 +50,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/* `art` is the token that lets the thumbnail assertion fail. */
 function like(id: string, art: string | null = `${id}-token`): SimilarItem {
 	return {
 		id,
@@ -91,7 +83,6 @@ it('draws nothing at all when there is nothing like this file', async () => {
 });
 
 it('says why the strip is empty when this file can never be compared', async () => {
-	/* A file the decoder refused would otherwise read as "found nothing like it". */
 	await shown(
 		{ tier: 'matches', items: [] },
 		'asset-1',
@@ -104,7 +95,6 @@ it('says why the strip is empty when this file can never be compared', async () 
 });
 
 it('and still draws the matches it has, rather than hiding them behind the sentence', async () => {
-	/* The sentence does not replace the strip. */
 	await shown({ tier: 'matches', items: [like('abc')] }, 'asset-1', 'the frames would not decode');
 
 	expect(host.textContent).toContain(
@@ -120,7 +110,6 @@ it('and says nothing of the kind for a file that simply has no lookalikes', asyn
 });
 
 it('points every picture at the address that really serves a thumbnail', async () => {
-	// With a token and without: two addresses.
 	await shown({ tier: 'looks', items: [like('abc'), like('def', null)] });
 
 	const sources = [...host.querySelectorAll('img')].map((img) => img.getAttribute('src'));
@@ -128,7 +117,6 @@ it('points every picture at the address that really serves a thumbnail', async (
 });
 
 it('opens a lookalike in the sheet it is already inside, rather than navigating', async () => {
-	/* Inside the file's sheet, so asserted through the one function that moves it. */
 	await shown({ tier: 'looks', items: [like('abc')] });
 
 	expect(host.querySelector('ul a'), 'a lookalike is not a link out of this sheet').toBeNull();
@@ -139,7 +127,6 @@ it('opens a lookalike in the sheet it is already inside, rather than navigating'
 });
 
 it('gives the lookalike a place in the run, just after the file it was opened from', async () => {
-	/* `from` keeps the bar's outer pair for a lookalike. */
 	await shown({ tier: 'looks', items: [like('abc')] }, 'opened-from-me');
 
 	(host.querySelector('ul button') as HTMLButtonElement | null)?.click();
@@ -148,7 +135,6 @@ it('gives the lookalike a place in the run, just after the file it was opened fr
 });
 
 it('says a photograph does not play, so a run steps over it rather than waiting on it', async () => {
-	/* `runs` is the file's fact a run reads. */
 	await shown({
 		tier: 'looks',
 		items: [{ ...like('pic'), media_type: 'image', duration_ms: null }]
@@ -221,7 +207,6 @@ it('says nothing when the feature is off and the request fails', async () => {
 	expect(host.querySelector('section')).toBeNull();
 });
 
-/* SMART SEARCH OFF, said to an admin with the switch as the link. */
 async function withSwitch(role: 'admin' | 'guest', on: boolean, tier: SimilarPage['tier']) {
 	session.viewer = { role } as Viewer;
 	settingValues.mockResolvedValue(new Map([['semantic.enabled', on]]));
@@ -255,7 +240,6 @@ it('and tells a guest nothing it cannot act on, and asks nothing', async () => {
 });
 
 it('hands Tile the same height the stylesheet calls --strip-tall', () => {
-	/* The stylesheet's and the script's copies kept one number. */
 	const source = readFileSync(resolve('src/lib/components/LooksLikeThis.svelte'), 'utf8');
 	const inScript = source.match(/const TALL = (\d+);/)?.[1];
 	const css = readFileSync(resolve('src/app.css'), 'utf8');
@@ -265,7 +249,6 @@ it('hands Tile the same height the stylesheet calls --strip-tall', () => {
 });
 
 it('keeps its lookalikes through a record read again for the same file', async () => {
-	/* A replaced record object must not empty the strip. */
 	findSimilar.mockResolvedValue({ tier: 'matches', items: [like('b'), like('c')] });
 	const shown = $state({ record: { id: 'asset-1', views: 0 } });
 	host = document.createElement('div');

@@ -1,14 +1,4 @@
 <script lang="ts">
-	/*
-	 * The Manifest: what a swap carries, as one list grouped the way Sift files things (People, Sites,
-	 * Collections, Photo Sets, Songs, then the other files). It is written before anything moves and
-	 * every step draws it again; only the state column changes. A group folds open to its files: the
-	 * sample the session carries first, then a page at a time, asked once per opening and never by
-	 * the poll. On a phone a group's files open as a sheet.
-	 *
-	 * With `choose`, the guest's offer: a tick per group and per file, the after number, and the
-	 * rows already here unticked with why. A row kept out stays on the list in the danger colour.
-	 */
 	import { goto } from '$app/navigation';
 	import type { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -52,21 +42,14 @@
 
 	interface Props {
 		groups: readonly ManifestGroup[];
-		/** What the list is, for a screen reader. */
 		label: string;
-		/** The session, to ask for a group's files past the sample. */
 		sessionId?: string;
-		/** The guest's answer as it stands: the groups and the files left unticked, and the files
-		 *  that only look like one here ticked to come anyway. */
 		choose?: {
 			skipped: SvelteSet<string>;
 			unticked: SvelteSet<string>;
-			/* Absent where nothing looks like a file here can be ticked (the DESIGN GALLERY's). */
 			ticked?: SvelteSet<string>;
 		} | null;
-		/** The file crossing now, drawn on its group's row. */
 		now?: Crossing | null;
-		/** Before Start: only a row kept out has a state to say. */
 		weighing?: boolean;
 	}
 
@@ -107,17 +90,14 @@
 		else choose.unticked.add(file.key);
 	}
 
-	/* A file here already is never ticked; one that only looks like one is unticked until ticked. */
 	function fileOn(group: ManifestGroup, file: ManifestFile): boolean {
 		if (!choose || file.held === 'same' || choose.skipped.has(group.key)) return false;
 		if (file.held === 'look') return choose.ticked?.has(file.key) ?? false;
 		return !choose.unticked.has(file.key);
 	}
 
-	/* The groups folded open, and the files read for each past its sample. */
 	let open = $state<string | null>(null);
 	let pages = $state<Record<string, { files: ManifestFile[]; total: number }>>({});
-	/* The groups with a page on its way: one group's read does not hold up another's. */
 	const reading = new Set<string>();
 
 	function filesOf(group: ManifestGroup): ManifestFile[] {
@@ -137,14 +117,11 @@
 			const page = await groupFiles(sessionId, group.key, have.length, GROUP_PAGE);
 			pages = { ...pages, [group.key]: { files: [...have, ...page.files], total: page.total } };
 		} catch {
-			// Out of reach for now: the sample stays, and the press asks again.
 		} finally {
 			reading.delete(group.key);
 		}
 	}
 
-	/* Each group's files a first few at a time; a step past what is read asks for the next page. A
-	   manifest with no session to ask holds only its sample, and says how many more it has. */
 	const groupSteps = new Map<string, FirstFew>();
 
 	function stepsOf(group: ManifestGroup): FirstFew {
@@ -164,19 +141,14 @@
 		open = open === group.key ? null : group.key;
 	}
 
-	/* The narrow form is chosen by the room the table has, not only by the window: a drawer on a
-	   wide window is as narrow as a phone. Zero is "not measured yet". */
 	const TIGHT_UNDER = 576;
 	let room = $state(0);
 	const tight = $derived(phoneWidth.yes || (room > 0 && room < TIGHT_UNDER));
 
-	/* A number stays on the line of its unit, so a narrow line breaks between two figures. */
 	function unbroken(text: string): string {
 		return text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0');
 	}
 
-	/* A track for Open what landed only while a landed group has a page to open; on a phone the
-	   press stands under the name instead, leaving the row its width. */
 	const openable = $derived(
 		!tight && rows.some((one) => stateOf(one, null) === 'landed' && landedHref(one) !== null)
 	);
@@ -191,12 +163,10 @@
 		...(choose ? [{ id: 'after', width: '8rem', align: 'end' as const }] : []),
 		{ id: 'state', width: '9rem', align: 'end' as const }
 	]);
-	/* An offer's row has a tick and more to say, and the tick is its state: the words take the row. */
 	const TIGHT_COLUMNS = $derived([
 		{ id: 'what', width: 'minmax(0, 1fr)' },
 		...(choose ? [] : [{ id: 'state', width: '7rem', align: 'end' as const }])
 	]);
-	/** Why a file's box is greyed: the library has it, or its group is left out. */
 	function whyNotTaken(group: ManifestGroup, file: ManifestFile): string {
 		const has = file.held === 'same' || (file.held === 'look' && !choose?.ticked);
 		const words = has ? heldFileWords(file.held) : null;
@@ -235,8 +205,6 @@
 	{/if}
 {/snippet}
 
-<!-- Under its group, on the group's own columns: the title under the name, the facts under the
-     size. In the phone's sheet, a plain list. -->
 {#snippet fileList(group: ManifestGroup, aligned: boolean)}
 	{#if aligned}
 		<DataRows
@@ -264,7 +232,6 @@
 			{#each stepsOf(group).of(filesOf(group)) as file (file.key)}
 				{@const held = heldFileWords(file.held)}
 				<li>
-					<!-- On a phone the whole line is the tick's press. -->
 					<svelte:element
 						this={choose && phoneWidth.yes ? 'label' : 'span'}
 						class="file wraps"
@@ -299,7 +266,6 @@
 	{/if}
 {:else}
 	<div class="fit" bind:clientWidth={room}>
-		<!-- A list declares its columns once, so the other form is another list. -->
 		{#key tight}
 			<DataRows
 				items={rows}
@@ -314,7 +280,6 @@
 					{#snippet what()}
 						<span class="what" class:out={group.left_out !== null}>
 							{#if canTick(group)}
-								<!-- On a phone the picture is part of the tick's press. -->
 								<svelte:element this={phoneWidth.yes ? 'label' : 'span'} class="take">
 									<Checkbox
 										state={ticked(group) ? 'on' : 'off'}
@@ -414,7 +379,6 @@
 {/if}
 
 <style>
-	/* The box whose width picks the form: never widened by what is in it. */
 	.fit {
 		min-inline-size: 0;
 	}
@@ -468,13 +432,11 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Kept out: the danger colour on the name and the reason, as a refused pick wears it. */
 	.out .name,
 	.reason {
 		color: var(--sift-bad-text);
 	}
 
-	/* The picture's box: a disc the row's control height, the size the Avatar fills. */
 	.face {
 		display: block;
 		inline-size: var(--control-height);
@@ -518,8 +480,6 @@
 		min-inline-size: 0;
 	}
 
-	/* In the sheet: the title and its facts on one line where there is room, the facts under it
-	   where there is not. */
 	.file.wraps {
 		flex-wrap: wrap;
 		row-gap: 0;

@@ -1,4 +1,3 @@
-/* What a feature runs on: choosing a GPU waits for the model runtime, and the row says so. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -21,7 +20,6 @@ const ENTRY = {
 	scope: 'app'
 } as unknown as SettingEntry;
 
-/* jsdom has no pointer capture, which the menu asks about on a press. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, configurable: true });

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each figure on Insights counts, one sentence by its label, said one press away from it."""
 
 from __future__ import annotations
 
@@ -7,8 +6,6 @@ from collections.abc import Mapping
 
 from sift.kernel.access.sentences import Line, said
 
-#: WHAT EACH FIGURE COUNTS, one sentence by the figure's label, said one press away from the figure
-#: (`models.Figure.defines`). `test_statements` walks every label the page and the recaps draw.
 DEFINITIONS: Mapping[str, str] = {
     "Viewed": (
         "The time you spent viewing files. A video counts after 30 seconds or a quarter of"
@@ -77,6 +74,5 @@ DEFINITIONS: Mapping[str, str] = {
 
 
 def definition(label: str) -> Line | None:
-    """What a figure of this label counts, or None for a label with no definition."""
     words = DEFINITIONS.get(label)
     return None if words is None else said(words)

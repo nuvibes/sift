@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What somebody can find on Appearance that is not a registry setting: the headings of its groups
- * and the sidebar's reset. Its rows are the registry's and feed the search by themselves. */
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -8,7 +6,6 @@ export const COPY = {
 } as const;
 
 export const SEARCHABLE: Searchable[] = [
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: 'Ratings',
 		section: 'appearance',

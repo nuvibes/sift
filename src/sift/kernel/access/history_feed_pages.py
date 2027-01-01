@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which presses a page of App History holds, and how many the feed does: one statement for a guest,
-and for an admin whichever costs least of what is kept, what Hidden holds back, and the closings."""
 
 from __future__ import annotations
 
@@ -20,13 +18,8 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
-# The acts of the press `{{C}}` is in, as a condition on `d`: its label, which the record keeps on
-# every act (`history_presses.PRESS_TRIGGERS`), so a press costs its own acts.
 _IN_PRESS = "d.press_id = {{C}}.press_id"
 
-# A press is on the feed when the vault and the narrowing leave it an act. Its verb and its queue
-# are its key's, so those two narrow on the closing before any act is read; so is whether it was
-# written under a receipt, and such a press is no line: its receipt's line lists it (`_UNDER`).
 _SHOWN = """(:verb IS NULL OR {{C}}.verb = :verb)
    AND (:decisions = 0 OR {{C}}.queue <> :ledger)
    AND {{C}}.under IS NULL
@@ -34,8 +27,6 @@ _SHOWN = """(:verb IS NULL OR {{C}}.verb = :verb)
 {{NOTHING_HIDDEN}}
 {{FILTERED}})"""
 
-# Each press on a page as its line: the newest and oldest act of it the feed holds. How many is
-# counted where a folded line's things are read (`_FOLDED_THINGS`), on the same walk of its acts.
 _LINES = """
 SELECT (SELECT d.id FROM workbench_decisions d WHERE {{IN_PRESS}}
 {{NOTHING_HIDDEN}}
@@ -53,14 +44,12 @@ SELECT (SELECT d.id FROM workbench_decisions d WHERE {{IN_PRESS}}
 
 
 def _shown(press: str) -> str:
-    """`_SHOWN` for the closing named `press`."""
     return splice(
         _SHOWN, IN_PRESS=_IN_PRESS, C=press, NOTHING_HIDDEN=NOTHING_HIDDEN, FILTERED=_FILTERED
     )
 
 
 def _lines(total: str, beside: str = "") -> str:
-    """`_LINES` with the pager's count read by `total`, and any column more a page carries."""
     return splice(
         _LINES,
         IN_PRESS=_IN_PRESS,
@@ -72,8 +61,6 @@ def _lines(total: str, beside: str = "") -> str:
     )
 
 
-# One page of presses, newest first by their newest act: a walk down the closings that stops at the
-# page, and the count of every press the feed holds for the pager.
 _FOLDED_PAGE = splice(
     """
 WITH page AS (
@@ -92,17 +79,11 @@ WITH page AS (
     ),
 )
 
-# How many presses, for a page that came back empty (a page past the end carries no total).
 _FOLDED_TOTAL = splice(
     "SELECT COUNT(*) AS total FROM workbench_decisions c WHERE c.closes = 1 AND {{SHOWN}}\n",
     SHOWN=_shown("c"),
 )
 
-# The same page and count for an admin, read from what the vault holds back rather than by asking it
-# of every press. A closing the narrowing keeps is on the feed unless no act of its press passes the
-# vault; then the closing itself fails it, so it is among the acts held back (`history_held`), and
-# only those closings are asked, of a press with no act beside those held back, and only where it is
-# not certain of each. A page deep in the feed so steps over each closing above it once.
 _NARROWED = (
     "(:verb IS NULL OR {{C}}.verb = :verb) AND (:decisions = 0 OR {{C}}.queue <> :ledger)"
     " AND {{C}}.under IS NULL"
@@ -130,7 +111,6 @@ unshown AS MATERIALIZED (
     SHOWN=_shown("t"),
 )
 
-# The planner prices either index of the closings alike; only the one named holds all this reads.
 _ADMIN_COUNT = splice(
     """((SELECT COUNT(*) FROM workbench_decisions t INDEXED BY ix_workbench_closings
     WHERE t.closes = 1 AND {{KEPT}})
@@ -138,12 +118,10 @@ _ADMIN_COUNT = splice(
     KEPT=splice(_NARROWED, C="t"),
 )
 
-# The acts held back from the page's own presses, for what comes off its lines (`withheld`).
 _NEAR = """,
        (SELECT json_group_array(json_array(id, surely)) FROM pressed
          WHERE press_id IN (SELECT press_id FROM page)) AS near"""
 
-# `_FOLDED_PAGE` and `_FOLDED_TOTAL` for an admin, counted as above.
 _ADMIN_LINES = """
 {{UNSHOWN}},
 page AS (
@@ -167,9 +145,6 @@ _ADMIN_TOTAL = splice(
     COUNT=_ADMIN_COUNT,
 )
 
-# `_ADMIN_PAGE` with the presses not shown found from the closings instead (`maybe_held`), for a Hidden
-# holding more files than the record has presses. What comes off its lines is asked of the page's
-# own presses after it.
 _LARGE_UNSHOWN = splice(
     """WITH {{MAYBE_HELD}},
 unshown AS MATERIALIZED (
@@ -197,8 +172,6 @@ SELECT COUNT(*) AS presses FROM workbench_decisions t INDEXED BY ix_workbench_cl
 async def _asked_of_closings(
     database: Database, values: dict[str, object], presses: int | None = None
 ) -> bool:
-    """Whether the vault is asked of the closings: Hidden holds more files than there are presses,
-    or not every file it holds can be told from its rows."""
     files = await files_to_walk(database, values)
     if not files:
         return files is None
@@ -208,12 +181,9 @@ async def _asked_of_closings(
     return files > presses
 
 
-# Whether the press the closing `{{C}}` ends is about a thing of the kind.
 _ABOUT_KIND = """EXISTS (SELECT 1 FROM workbench_press_subjects s
                   WHERE s.press_id = {{C}}.press_id AND s.kind = :kind)"""
 
-# The presses a narrowing to one kind holds: of the presses about a thing of that kind, each with an
-# act the feed holds, which ends at the first one found; so a kind costs its presses, not its acts.
 _KIND_HITS = """
 WITH hits AS MATERIALIZED (
   SELECT t.id AS id
@@ -228,8 +198,6 @@ WITH hits AS MATERIALIZED (
 
 
 def _kind_pages(hits: str, answers: str = "1") -> tuple[str, str]:
-    """A page of the presses `hits` finds, narrowed to one kind, and its count, NULL where not
-    `answers`."""
     page = splice(
         """{{HITS}},
 page AS (
@@ -246,7 +214,6 @@ page AS (
     return page, splice(total, HITS=hits, ANSWERS=answers)
 
 
-# `_FOLDED_PAGE` and `_FOLDED_TOTAL` narrowed to one kind.
 _FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL = _kind_pages(
     splice(
         _KIND_HITS,
@@ -258,7 +225,6 @@ _FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL = _kind_pages(
     )
 )
 
-# How many presses are about a thing of one kind, whoever may see them.
 _OF_KIND = splice(
     "SELECT COUNT(*) AS presses FROM workbench_decisions t INDEXED BY ix_workbench_closings\n"
     " WHERE t.closes = 1 AND {{KEPT}} AND {{ABOUT}}\n",
@@ -266,9 +232,6 @@ _OF_KIND = splice(
     ABOUT=splice(_ABOUT_KIND, C="t"),
 )
 
-# `_FOLDED_KIND_PAGE` for an admin, read from what the vault holds back as `_ADMIN_PAGE` is: a press
-# about the kind is on the feed unless each of its acts naming the kind is held back, so only a
-# press with such an act among those held back is asked. `:about` is what `_OF_KIND` counted.
 _KIND_UNSHOWN = splice(
     """WITH {{HELD_BACK}},
 pressed AS MATERIALIZED (
@@ -305,13 +268,6 @@ _ADMIN_KIND_TOTAL = splice(
     "{{UNSHOWN}}\nSELECT {{COUNT}} AS total\n", UNSHOWN=_KIND_UNSHOWN, COUNT=_KIND_COUNT
 )
 
-# The same pages with Hidden locked, where what its files hold back is kept by press
-# (`history_held_presses`): a press all of whose acts they hold is off the feed by its own row, so
-# only the presses held back by anything else are sought, first and by themselves, since a page
-# naming them would hold the search for them once a use. Each with the acts it is held by, and its
-# closing where it is off the feed. A thing in Hidden is asked of the vault's own tables, so what
-# it holds is certain; a press on many files of which one has no row is not. And a row naming no
-# press where what is kept answers, or a feed with nothing held would read as one not counted yet.
 _CLOSING = """(SELECT x.id FROM workbench_decisions x WHERE x.press_id = {{PRESS}}
         ORDER BY x.decided_at DESC, x.id DESC LIMIT 1)"""
 _HELD_OTHERWISE = splice(
@@ -347,10 +303,6 @@ SELECT NULL, NULL, NULL WHERE {{ANSWERS}}
     ANSWERS=KEPT_ANSWERS,
     KEPT=splice(_NARROWED, C="t"),
 )
-# Narrowed to one kind, the closings of those presses, and of the presses only some of whose acts are
-# held back, that leave no act naming the kind: `:sure` acts are held back for certain, `:asked` ones
-# the vault is asked of, and any other act not counted in is in sight. A press their files hold whole
-# is off by its own row, and taken off the count once.
 _KEPT_KIND_UNSHOWN = splice(
     """WITH about AS MATERIALIZED (
   SELECT t.id AS id, t.press_id AS press_id
@@ -384,8 +336,6 @@ SELECT p.id AS id FROM about p
 
 
 def _kept_page(narrowed: str) -> tuple[str, str]:
-    """The page and its count from what is kept, of the presses `narrowed` keeps; the count is NULL
-    where that does not answer."""
     count = splice(
         """((SELECT COUNT(*) FROM workbench_decisions t INDEXED BY ix_workbench_closings
     WHERE t.closes = 1 AND {{KEPT}})
@@ -426,7 +376,6 @@ _KEPT_KIND_PAGE, _KEPT_KIND_TOTAL = _kept_page(f"{_NARROWED}\n     AND {_ABOUT_K
 async def _page_read(
     database: Database, viewer: Viewer, kind: str | None, values: dict[str, object]
 ) -> tuple[str, str, dict[str, object]]:
-    """The page and the total to read, whichever costs less, and what they bind."""
     if kind is None:
         if not viewer.is_admin:
             return _FOLDED_PAGE, _FOLDED_TOTAL, values
@@ -444,7 +393,6 @@ async def _page_read(
 async def page_of_presses(
     database: Database, viewer: Viewer, kind: str | None, bound: dict[str, object]
 ) -> tuple[list[dict[str, object]], int]:
-    """The page's presses, by whichever statement costs least, and how many the feed holds."""
     if viewer.is_admin and not viewer.show_hidden:
         rows, count = await _kept_rows(database, kind, bound)
         if count is not None:
@@ -457,8 +405,6 @@ async def page_of_presses(
 async def _kept_rows(
     database: Database, kind: str | None, bound: dict[str, object]
 ) -> tuple[list[dict[str, object]], int | None]:
-    """`page_of_presses` from what is kept by press; no count where that does not answer, at the
-    first of these reads or at a later one: the count behind a large hide may end between them."""
     found = await database.fetch_all(_HELD_OTHERWISE, bound)
     others = {str(row["press_id"]): row for row in found if row["press_id"] is not None}
     if len(others) == len(found):
@@ -487,7 +433,6 @@ async def _kept_rows(
         rows[0] |= {"near": json.dumps(near), "kept": True}
     elif count is not None and count > int(str(bound["offset"])):
         return [], None
-    # A press shut away between the two reads has no act left to say.
     return [row for row in rows if row["id"] is not None], count
 
 

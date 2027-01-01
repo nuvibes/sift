@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Collections wall and its lookups, scoped to the viewer asking."""
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import in_clause
 from sift.kernel.paging import MAX_PAGE_SIZE
 
-#: The collections one viewer may add to, of a list of ids (`addable_collections`).
 _ADDABLE = (
     "SELECT c.id FROM collections c"  # noqa: S608
     " WHERE (CASE WHEN ? = 1 THEN NOT " + guest_shelf("c.id") + " ELSE c.owner_id = ? END)"
@@ -44,8 +42,6 @@ _ADDABLE = (
 
 
 class CollectionReads(RepositoryCore):
-    """The scoped reads of collections."""
-
     async def collection_facets(
         self,
         viewer: Viewer,
@@ -58,8 +54,6 @@ class CollectionReads(RepositoryCore):
         narrowing: EntityNarrowing = NO_NARROWING,
         match: str | None = None,
     ) -> list[FacetCount]:
-        """What the collections on this wall are made of, along one dimension. See
-        `people_facets`."""
         return await self._entity_facets(
             "collection",
             facet,
@@ -73,7 +67,6 @@ class CollectionReads(RepositoryCore):
                 anywhere=anywhere,
                 limit=max(1, min(limit, MAX_PAGE_SIZE)),
                 asset_filter=asset_filter,
-                # Whose counts them, so an admin's panel can offer the row that shows them.
                 guest_shelves=asks_guest_shelves(narrowing, viewer)
                 or (viewer.is_admin and facet == "mine"),
             ),
@@ -96,17 +89,11 @@ class CollectionReads(RepositoryCore):
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
             "list_empty": self._lists_empty_rows(viewer, asset_filter),
-            # A guest's own collection is on their wall from the moment it is made.
             "own_empty": 1 if asset_filter is NO_FILTER else 0,
-            # A guest's own is told to nobody else; an admin sees them only on asking.
             "guest_shelves": 1 if guest_shelves and viewer.is_admin else 0,
-            # A wall narrowed to one tag also lists the rows carrying it. See `own_tags_of`.
             "own_tags": own_tags_of(asset_filter),
             "reveal": self._reveal_existence(viewer),
             "reveal_named": self._reveal_named(viewer),
-            # A read naming its row by id keeps the name of a row the walls draw as a locked tile;
-            # see `_LOCKED_TILE`. Worked out here, beside the id it is about, so no caller can
-            # bind the id and forget the other.
             "by_id": 1 if collection_id is not None else 0,
             "collection_id": collection_id,
             "prefix": prefix,
@@ -119,13 +106,6 @@ class CollectionReads(RepositoryCore):
     async def visible_collections(
         self, viewer: Viewer, *, limit: int = MAX_PAGE_SIZE
     ) -> list[CollectionView]:
-        """Collections this viewer may know about, by name, each with a scoped count.
-
-        The one collections lister. The list screen, the drag target and anything that offers a
-        collection to add to all read it, for the reason the tag and people suggesters give: two
-        of them drifting apart is a collection appearing in one place and not the other with
-        nothing to say which is right.
-        """
         return (await self.list_collections(viewer, limit=limit)).items
 
     async def list_collections(
@@ -140,7 +120,6 @@ class CollectionReads(RepositoryCore):
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
     ) -> CollectionPage:
-        """One page of the same list, with the scoped total beside it. See `list_tags`."""
         if limit < 1:
             raise ValueError("a collection list needs at least one row")
         limit = min(limit, MAX_PAGE_SIZE)
@@ -148,8 +127,6 @@ class CollectionReads(RepositoryCore):
             raise ValueError("a page cannot start before the first row")
 
         where, bound = asset_filter.predicate()
-        # ...and the wall's OWN rows, filtered by what the thing is rather than by its files. A
-        # second seam beside the file filter rather than part of it; see `_row_narrowed`.
         narrowed, picked = narrowing.predicate()
         params = self._collection_params(
             viewer,
@@ -172,19 +149,11 @@ class CollectionReads(RepositoryCore):
         return CollectionPage(items=[_collection_from_row(row) for row in rows], total=total)
 
     async def visible_collection(self, viewer: Viewer, collection_id: str) -> CollectionView | None:
-        """One collection, if this viewer may be shown it.
-
-        None means "no such collection" and "not for you" together, which is the only answer
-        either should get. Built from the query the list is built from rather than reimplemented:
-        a by-id route deciding this for itself is a second opinion about what exists, and that is
-        how a list comes to refuse something a detail route hands over.
-        """
         if not _is_object_id(collection_id):
             return None
         rows = await self._db.fetch_all(
             COLLECTION_BY_ID,
             self._unfiltered()
-            # An admin opens a guest's own by its id: asked for by name, which no list is.
             | self._collection_params(
                 viewer, collection_id=collection_id, limit=1, guest_shelves=True
             ),
@@ -195,8 +164,6 @@ class CollectionReads(RepositoryCore):
         return _collection_from_row(rows[0])
 
     async def addable_collections(self, viewer: Viewer, collection_ids: Sequence[str]) -> set[str]:
-        """Which of these collections this viewer may add to: an admin the library's own, a guest
-        only their own. What a picker's ticks are drawn against, so a tick names nothing else."""
         wanted = [one for one in dict.fromkeys(collection_ids) if _is_object_id(one)]
         if not wanted:
             return set()
@@ -215,13 +182,6 @@ class CollectionReads(RepositoryCore):
         asset_filter: AssetFilter = NO_FILTER,
         narrowing: EntityNarrowing = NO_NARROWING,
     ) -> int | None:
-        """How far into the Collections wall one collection sits, counting from zero.
-
-        None if it is not in it. Every argument `list_collections` takes, for the reason
-        `position_of_photo_set` gives: a position only means anything in the list it was taken from.
-        """
-        # An id that is not an id matches nothing, and is never bound as NULL: the statement reads
-        # a NULL here as "no filter" and would answer with the position of an arbitrary row.
         if not _is_object_id(collection_id):
             return None
 
@@ -233,11 +193,9 @@ class CollectionReads(RepositoryCore):
             | picked
             | self._collection_params(
                 viewer,
-                # The wall is never filtered to one collection, and this must not be either.
                 collection_id=None,
                 prefix=prefix,
                 anywhere=anywhere,
-                # Not read by this statement; bound anyway. See `position_of_tag`.
                 limit=1,
                 sort=sort,
                 asset_filter=asset_filter,
@@ -247,5 +205,4 @@ class CollectionReads(RepositoryCore):
         )
         if not rows:
             return None
-        # ROW_NUMBER counts from one and an offset counts from zero. Converted here, once.
         return int(rows[0]["position"]) - 1

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the switchboard and quiet hours hold back, asked at most every few seconds."""
 
 from __future__ import annotations
 
@@ -13,15 +12,8 @@ from sift.kernel.jobs.switchboard import QuietHold
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY, PRIORITY_MAX, PRIORITY_MIN
 from sift.kernel.lanes import full_storages
 
-#: How long "can this family run here" stays true: the pool's own `RECONFIGURE_SECONDS`.
 READINESS_FRESH_FOR_SECONDS = 3
 
-# What the workers could be running of these types: the rows a claim could take now, by its own terms
-# (`queue_claim._CLAIM`), and those running; `behind` marks the background's. Rows held, put off to
-# later, waiting for a password, or passed over while their storage's lane is full are not in it, or
-# work that cannot run would take room from work that can. Each count stops at `:most`, so it reads
-# at most that many rows per kind, timing, class and storage however long the queue; only while a
-# product is held does it read past the rows that make nothing else, as the claim does.
 _DEMAND_BY_TYPE = """
 WITH RECURSIVE gave_way(storage) AS (
      SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
@@ -100,7 +92,6 @@ SELECT type, behind, SUM(n) AS wanted FROM (
 HAVING SUM(n) > 0
 """
 
-# Quiet-hours work by type and state: what Tasks counts as held, and what keeps the device awake.
 _HELD_BY_TYPE = """
 SELECT type, state, COUNT(*) AS held FROM jobs
  WHERE unlikely(state IN ('queued', 'running'))
@@ -112,11 +103,7 @@ SELECT type, state, COUNT(*) AS held FROM jobs
 
 
 class SwitchboardReads(QueueCore):
-    """What the board and quiet hours hold back, kept for a few seconds between asks."""
-
     async def _held(self) -> QuietHold:
-        """What the claim holds back of the work nobody pressed right now (quiet hours, and a disk
-        with no room), kept for `READINESS_FRESH_FOR_SECONDS`, and never past the opening."""
         now, seen = self._now(), self._hold_seen()
         if (
             seen is not None
@@ -129,15 +116,11 @@ class SwitchboardReads(QueueCore):
         return answer
 
     def forget_quiet_hours(self) -> None:
-        """Ask quiet hours again at the next claim: a saved When or range reaches the queue immediately."""
         self._quiet_seen = None
 
     async def demand_by_type(
         self, kinds: Collection[str], *, most: int, pause: Pause, unnamed: Collection[str] = ()
     ) -> tuple[dict[str, int], dict[str, int]]:
-        """How many rows of these kinds the workers could be running now, counted no further than
-        `most` or so: the background's apart, second. Of the types in `unnamed`, a row that names
-        no product is held. See `_DEMAND_BY_TYPE`."""
         quiet = await self._held()
         not_ready = await self._not_ready_types()
         waiting = [kind for kind in kinds if kind not in not_ready and not pause.holds(kind)]
@@ -172,13 +155,9 @@ class SwitchboardReads(QueueCore):
         due_before: int | None = None,
         waiting_only: bool = False,
     ) -> dict[str, int]:
-        """Quiet-hours work not yet finished, by type, open or not; `due_before` leaves out rows due
-        from then on, `waiting_only` what has started."""
         if types is None:
             types = (await self._switchboard.quiet_hold()).types
         listed = json.dumps(sorted(types))
-        # Kept like the Tasks page's other long reads: exact on a small queue, answered from the
-        # last reading and read again behind it on a large one.
         rows = await self._kept_read(
             ("held_by_type", listed, due_before),
             lambda: self._db.fetch_all(_HELD_BY_TYPE, (listed, due_before, due_before)),
@@ -193,7 +172,6 @@ class SwitchboardReads(QueueCore):
     async def held_and_waiting_by_type(
         self, types: frozenset[str]
     ) -> tuple[dict[str, int], dict[str, int]]:
-        """`held_by_type` for these types, and its `waiting_only` reading, from one statement."""
         listed = json.dumps(sorted(types))
         rows = await self._kept_read(
             ("held_by_type", listed, None),
@@ -208,8 +186,6 @@ class SwitchboardReads(QueueCore):
         return held, waiting
 
     async def _not_ready_types(self) -> set[str]:
-        """The job types whose family cannot run here now, kept `READINESS_FRESH_FOR_SECONDS`; a
-        family with no answer is ready, since holding its work back would invent a fault."""
         from sift.kernel.jobs.worker_pool import gated_by_readiness, registered_families
 
         now = self._now()

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a face pass knows about a folder, in the kernel because two features that may not import
-each other speak it."""
 
 from __future__ import annotations
 
@@ -13,8 +11,6 @@ pytestmark = pytest.mark.unit
 
 
 def test_a_folder_nobody_has_looked_at_is_not_a_folder_with_nobody_in_it() -> None:
-    """A folder no pass has finished differs from one looked at that holds nobody: collapsed, a new
-    library would guess thousands of times."""
     untouched = FolderFaces()
     looked = FolderFaces(looked_at=12, with_faces=0)
 
@@ -26,7 +22,6 @@ def test_a_folder_nobody_has_looked_at_is_not_a_folder_with_nobody_in_it() -> No
 
 
 def test_each_folder_gets_its_own_empty_collections() -> None:
-    """Each folder gets its own dictionaries: the defaults are factories, not a shared literal."""
     one = FolderFaces()
     another = FolderFaces()
 
@@ -40,15 +35,12 @@ def test_each_folder_gets_its_own_empty_collections() -> None:
 
 
 def test_nothing_here_can_be_edited_after_it_is_made() -> None:
-    """These cross a seam. A reader that could write one could change what the other side said."""
     found = FolderFaces(looked_at=1)
     with pytest.raises(AttributeError):
         found.looked_at = 2  # type: ignore[misc]
 
 
 def test_a_row_taken_off_a_file_is_kept_whole_with_its_file_and_its_face() -> None:
-    """An Undo puts these rows back, so each keeps every column, and a claim on the file as a whole
-    says it had no face."""
     gone = FacesUnnamed()
     track: dict[str, object] = {"table": "face_tracks", "id": "face-1", "confidence": 0.7}
     gone.keep(track, "file-1", "face-1")
@@ -69,8 +61,6 @@ def test_a_row_taken_off_a_file_is_kept_whole_with_its_file_and_its_face() -> No
 
 
 def test_the_stamp_is_a_short_string_that_moves_when_any_part_of_it_does() -> None:
-    """It exists so a pass can tell which folders are worth reading properly, and it is compared as
-    text, so two different sets of counts must never write the same one."""
     assert FolderStamp(tracks=3, looked_at=12, latest=1_700_000_000).as_text() == "3:12:1700000000"
     assert FolderStamp().as_text() == "0:0:0"
 

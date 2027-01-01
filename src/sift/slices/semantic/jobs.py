@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Describing the library, as background jobs: one file, the tile pass, and the model download."""
 
 from __future__ import annotations
 
@@ -33,29 +32,19 @@ log = get_logger(__name__)
 SEMANTIC_DESCRIBE = "semantic_describe"
 SEMANTIC_FETCH_MODELS = "semantic_fetch_models"
 SEMANTIC_FORGET = "semantic_forget"
-#: The tile pass: HEIF stills described from one tile, described again from the whole picture.
 SEMANTIC_WHOLE_PICTURE = "semantic_whole_picture"
 
-#: The switch-over to the set every device runs: the walk that hands out one job a file, each
-#: file's job, the look once they stop landing that switches, and the clearing of a set no
-#: longer kept.
 SEMANTIC_SWITCH = "semantic_switch"
 SEMANTIC_DESCRIBE_BESIDE = "semantic_describe_beside"
 SEMANTIC_SWITCH_CHECK = "semantic_switch_check"
 SEMANTIC_CLEAR = "semantic_clear"
 
-#: Files handed out per write of the walk.
 SWITCH_PAGE = 500
 
-#: On a walk a person or a start asked for: the files tried before and not described are handed
-#: out too. A walk the check asks for leaves them, so a file that fails every time is tried once
-#: a press, a start or a scan that saw it again, and never by a walk after a walk.
 _AGAIN = {"again": True}
 
-#: On the check that found the switch-over on hold: the hold outlives the canceled tasks' rows.
 _HELD = "held"
 
-#: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
 SWITCH_ON_HOLD = (
     "You canceled the tasks for the new models. To continue, click Process again in"
     " Settings > Smart Search. To keep your current models, click Stop and delete."
@@ -66,14 +55,10 @@ SWITCH_CANNOT_RUN = "Waiting for Smart Search to start before processing files w
 SWITCHED = "Sift processed every file with the new models and changed to them."
 SWITCHED_WITH_NOTHING = "There weren't any files to process, so Sift changed to the new models."
 
-#: Once a second rather than once a chunk, so the write lock is not held for the download.
 _PROGRESS_TICK = 1.0
 
 
 async def on_hold(queue: JobQueue, service: SemanticService, *, asking: int = 0) -> bool:
-    """Whether a cancel holds the switch-over: one is under way, nothing of it is outstanding but
-    the `asking` walk, and since its newest walk was asked for a task of it was canceled or a check
-    found it so (canceled rows are pruned, a type's newest finished one is not)."""
     if (await service.library_set()).beside is None:
         return False
     if await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH) > asking:
@@ -90,8 +75,6 @@ async def on_hold(queue: JobQueue, service: SemanticService, *, asking: int = 0)
 
 
 async def walks_again(queue: JobQueue, service: SemanticService) -> bool:
-    """Whether the switch-over hands out by itself the files nothing is queued for: somebody
-    asked for its walk, and no cancel holds it (`switch_check`)."""
     return bool(await queue.newest_of(SEMANTIC_SWITCH, limit=1)) and not await on_hold(
         queue, service
     )
@@ -105,8 +88,6 @@ async def ask_for_walk(
     at: str | None = None,
     priority: int | None = None,
 ) -> str:
-    """Queue a walk of the switch-over over every file it lacks, and the new models' download
-    where any is missing."""
     if await asyncio.to_thread(weights.download_bytes, weights.STANDARD, service.settings):
         await queue.enqueue(
             SEMANTIC_FETCH_MODELS,
@@ -129,8 +110,6 @@ async def ask_for_walk(
 async def carry_on(
     queue: JobQueue, service: SemanticService, *, requested_by: str | None, at: str | None = None
 ) -> list[str]:
-    """Queue the walk of a switch-over none of whose tasks is queued or running, on hold or not,
-    which Smart Search's Run now adds; else nothing."""
     if not await _at_rest(queue, service):
         return []
     job_id = await ask_for_walk(queue, service, requested_by=requested_by, at=at)
@@ -139,16 +118,12 @@ async def carry_on(
 
 
 async def _at_rest(queue: JobQueue, service: SemanticService) -> bool:
-    """Whether a switch-over is under way with no walk and no file's job queued or running."""
     if not await service.enabled() or (await service.library_set()).beside is None:
         return False
     return not await queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH)
 
 
 async def resume(queue: JobQueue, service: SemanticService) -> bool:
-    """At a start, queue the walk of a switch-over left part way: the rest of a pass a person
-    began, so none for one never walked, and none while a cancel holds it (the check then keeps the
-    hold on record). Whether it did."""
     if not await _at_rest(queue, service):
         return False
     if await on_hold(queue, service):
@@ -162,9 +137,7 @@ async def resume(queue: JobQueue, service: SemanticService) -> bool:
 
 
 async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
-    """Hand out one job per file the set written beside has still to describe, a page a write."""
     if not (await service.readiness()).ready:
-        # Each file's job would describe nothing, and the check after them walk again.
         await context.set_note(SWITCH_CANNOT_RUN)
         return
     again = bool(context.payload.get("again"))
@@ -185,17 +158,13 @@ async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
     await context.set_progress(1.0)
     log.info("semantic.switch.walked", files=handed, again=again)
     if not handed:
-        # Nothing to hand out: decided here, as no file's job will ask.
         await _conclude(context, service=service, asking=1)
         return
     await context.set_note(f"{handed:,} files queued for the new models.")
-    # Asked once the files stop landing; each file's job asks again as it finishes.
     await context.queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK)
 
 
 async def describe_beside(context: JobContext, *, service: SemanticService) -> None:
-    """Describe one file with the set a switch-over writes; then ask whether it is done. A failure
-    is written on the file and asks too, so the last file to end is never one nothing follows."""
     asset_id = str(context.payload["asset_id"])
     try:
         frames = await service.describe_beside(asset_id)
@@ -211,19 +180,13 @@ async def describe_beside(context: JobContext, *, service: SemanticService) -> N
 
 
 async def check_after_a_cancel(queue: JobQueue, service: SemanticService) -> None:
-    """A cancel of a switch-over's walk or files: the check says it is on hold, and where to carry
-    on. A canceled row runs nothing, so nothing of it would ask."""
     if (await service.library_set()).beside is not None:
         await queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK, delay=0)
 
 
 async def switch_check(context: JobContext, *, service: SemanticService) -> None:
-    """Once the switch-over's files, or an import's, stop landing: switch when no file is left that
-    can be described, walk again for the files not tried yet, and wait for the ones that were. A
-    cancel of its tasks holds it: no walk follows until somebody asks for one."""
     await context.set_progress(1.0)
     if await context.queue.outstanding(SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH):
-        # A job still to finish, or paused, asks again as it finishes.
         return
     await _conclude(context, service=service)
 
@@ -237,7 +200,6 @@ async def _conclude(context: JobContext, *, service: SemanticService, asking: in
         log.info("semantic.switch.held")
         return
     if not await context.queue.newest_of(SEMANTIC_SWITCH, limit=1):
-        # Both sets on record and no walk ever asked for: the whole library is a person's to start.
         return
     untried, tried = await service.beside_waiting()
     if not untried and not tried:
@@ -254,7 +216,6 @@ async def _conclude(context: JobContext, *, service: SemanticService, asking: in
 
 
 async def _switch(context: JobContext, *, service: SemanticService) -> None:
-    """Read the new set from now on, and say which files that did not wait for."""
     held = await service.held_by_reach()
     await service.switch_now()
     await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
@@ -267,7 +228,6 @@ async def _switch(context: JobContext, *, service: SemanticService) -> None:
 
 
 def _not_waited_for(gone: int, refused: int) -> str:
-    """The files a switch leaves behind, by why; empty for none."""
     said = []
     if gone:
         are = "file that is" if gone == 1 else "files that are"
@@ -278,7 +238,6 @@ def _not_waited_for(gone: int, refused: int) -> str:
 
 
 def _tried_said(tried: Sequence[str]) -> list[Run]:
-    """What the switch-over waits for: the one file by its name, or how many."""
     files: Run = Kept("asset", tried[0], "1 file") if len(tried) == 1 else f"{len(tried):,} files"
     they = "It" if len(tried) == 1 else "They"
     return [
@@ -290,7 +249,6 @@ def _tried_said(tried: Sequence[str]) -> list[Run]:
 
 
 async def clear(context: JobContext, *, service: SemanticService) -> None:
-    """Clear what no set kept holds, a batch a write, timing the longest hold."""
     if not await service.clearing_owed():
         await context.set_progress(1.0)
         return
@@ -307,9 +265,6 @@ async def clear(context: JobContext, *, service: SemanticService) -> None:
 async def describe(
     context: JobContext, *, service: SemanticService, settles_into: Sequence[str] = ()
 ) -> None:
-    """Describe one file, then ask for the passes that read descriptions (`settles_into`), and
-    during a switch-over for the check, as the file may be the last the new set lacked: a batch of
-    imports asks once."""
     if not await service.enabled():
         log.info("semantic.job.skipped", job=SEMANTIC_DESCRIBE, reason="switched off")
         return
@@ -326,7 +281,6 @@ async def describe(
 
 
 async def tile_pass(context: JobContext, *, service: SemanticService, tiles: WholePicture) -> None:
-    """Process again, from the whole picture, every HEIF still described from one tile."""
     if not await service.enabled():
         log.info("semantic.job.skipped", job=SEMANTIC_WHOLE_PICTURE, reason="switched off")
         return
@@ -336,7 +290,6 @@ async def tile_pass(context: JobContext, *, service: SemanticService, tiles: Who
         page, after = await tiles.read_from_a_tile(after=after)
         for asset_id in page:
             await tiles.take_back(asset_id)
-            # The file alone, so a start finding the same files collapses onto the queued jobs.
             await context.enqueue_child(SEMANTIC_DESCRIBE, {"asset_id": asset_id}, dedupe=True)
         queued += len(page)
         if not after:
@@ -352,13 +305,11 @@ async def tile_pass(context: JobContext, *, service: SemanticService, tiles: Who
 
 
 async def fetch_models(context: JobContext, *, service: SemanticService) -> None:
-    """Download the models; the callback only records, and a ticker reports and cancels."""
     if not await service.enabled():
         log.info("semantic.job.skipped", job=SEMANTIC_FETCH_MODELS, reason="switched off")
         return
 
     latest = [0, 0]
-    # Which file of the set is being fetched, so three bars in a row do not read as retries.
     at = {"index": 0, "of": 0}
     role = ""
     stop = False
@@ -380,7 +331,6 @@ async def fetch_models(context: JobContext, *, service: SemanticService) -> None
             written, total = latest
             index, of = at["index"], at["of"]
             if of:
-                # Across the whole set, so the bar only ever goes forward.
                 within = min(written / total, 1.0) if total else 0.0
                 await context.set_progress(min((index + within) / of, 1.0))
                 await context.set_note(f"{role}, {index + 1} of {of}")
@@ -389,14 +339,11 @@ async def fetch_models(context: JobContext, *, service: SemanticService) -> None
             try:
                 await context.raise_if_canceled()
             except BaseException:
-                # A flag, not a cancel: a partial file resumes, where a torn write could not be
-                # trusted.
                 stop = True
                 raise
 
     ticker = asyncio.create_task(report())
     try:
-        # `again` is the repair path for a file that exists but refuses to load.
         again = bool(context.payload.get("again"))
         installed = await service.install_models(progress=note, force=again, on_file=starting)
     finally:
@@ -434,7 +381,6 @@ def register_handlers(
         lambda context: tile_pass(context, service=service, tiles=tiles),
         name="Processing photos again at full size",
         family=Family.SEMANTIC,
-        # One at a time: two copies would queue the same files twice.
         alone=True,
     )
     register_handler(
@@ -479,6 +425,5 @@ def register_handlers(
 
 
 async def forget(context: JobContext, *, service: SemanticService) -> None:
-    """Delete the index for whoever pressed it. See `SemanticService.clear_index`."""
     await service.clear_index(Actor.user(context.pressed_by) if context.pressed_by else None)
     await context.set_progress(1.0)

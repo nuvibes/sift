@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two people whose pictures are alike, asked about once: "Are X and Y the same person?" Yes is the
-merge every other screen uses, so only the No is kept here. Nothing in the matching reads it."""
 
 from __future__ import annotations
 
@@ -24,23 +22,17 @@ from sift.slices.faces.service_identified import IdentifiedMixin, _KnownCard
 from sift.slices.faces.service_may_be import AlikePerson, ToCheckView
 from sift.slices.faces.service_visibility import Sighting
 
-#: The faces that show who somebody is, the surest name first: never one Sift only asks about.
 _SHOWN_AS = (Attribution.CONFIRMED, Attribution.MATCHED)
 
 _Offered = tuple[PersonSuggestion, PersonSuggestion, float]
 
 
 def pair_key(person_id: str, other_person_id: str) -> str:
-    """A pair's own id on the review list, the same whichever way it is asked."""
     return ":".join(sorted((person_id, other_person_id)))
 
 
 class PairsMixin(IdentifiedMixin):
-    """The pairs a viewer is asked about, the No over one, and whom a person looks like."""
-
     async def _alike(self, viewer: Viewer, wanted: Callable[[AlikePair], bool]) -> list[_Offered]:
-        """The `wanted` pairs of people who look alike, the most alike first, where this viewer
-        may be shown both; a pair with one of them held back is absent."""
         configured = await self.configuration()
         gallery = await self._gallery_for(configured.groups, configured.recognizer)
         pairs = [pair for pair in gallery.alike_pairs if wanted(pair)]
@@ -60,8 +52,6 @@ class PairsMixin(IdentifiedMixin):
         faces_per_card: int,
         who: frozenset[str] | None = None,
     ) -> tuple[list[ToCheckView], int]:
-        """The pairs nobody has answered, the most alike first: a page and their total. A search
-        keeps a pair that names either."""
         answered = await self._store.answered_pairs()
 
         def waits(pair: AlikePair) -> bool:
@@ -80,7 +70,6 @@ class PairsMixin(IdentifiedMixin):
                 kind=ToCheckKind.PAIR,
                 id=pair_key(one.id, other.id),
                 size=1,
-                # The first who has a face, for a reader that draws a card by its first face.
                 faces=faces[one.id] or faces[other.id],
                 best=likeness,
                 alike=(AlikePerson(one, faces[one.id]), AlikePerson(other, faces[other.id])),
@@ -91,7 +80,6 @@ class PairsMixin(IdentifiedMixin):
     async def _shown_as(
         self, viewer: Viewer, people: Collection[PersonSuggestion], *, each: int
     ) -> dict[str, list[Sighting]]:
-        """The first `each` faces named as each of these people that this viewer is shown."""
         faces: dict[str, list[Sighting]] = {person.id: [] for person in people}
         if not faces or each <= 0:
             return faces
@@ -118,8 +106,6 @@ class PairsMixin(IdentifiedMixin):
     async def also_alike(
         self, viewer: Viewer, person_ids: Collection[str]
     ) -> dict[str, PersonSuggestion]:
-        """Of these people, whom each looks most like of the others this viewer may be shown. An
-        answer that the two are different People does not change who they look like."""
         found: dict[str, PersonSuggestion] = {}
 
         def names_one(pair: AlikePair) -> bool:
@@ -134,9 +120,6 @@ class PairsMixin(IdentifiedMixin):
     async def say_different(
         self, viewer: Viewer, person_id: str, other_person_id: str
     ) -> RunAnswered:
-        """No: these two are different People, kept with one receipt and never asked again while
-        it stands. Nothing changed where that is already the answer, or where this viewer may not
-        be told of one of them."""
         await self._require_enabled()
         named = await self._repository.visible_people(viewer, [person_id, other_person_id])
         if len(named) != 2:
@@ -166,7 +149,6 @@ class PairsMixin(IdentifiedMixin):
         return RunAnswered(changed=1, decision_id=receipt)
 
     async def forget_different(self, answer_id: str) -> bool:
-        """Undo a No: the two may be asked about again. False where the answer has gone."""
         async with self._store.database.write() as connection:
             forgotten = await self._store.forget_pair_answer_on(connection, answer_id)
             if forgotten:
@@ -174,14 +156,11 @@ class PairsMixin(IdentifiedMixin):
         return forgotten
 
     async def has_pictures_of(self, person_id: str) -> bool:
-        """Whether Sift holds any reference picture of them, by any model."""
         await self._require_enabled()
         return not await self._store.without_references([person_id])
 
 
 class DifferentPeopleRecords:
-    """How "different people" is said in History and taken back."""
-
     name = DIFFERENT_PEOPLE_QUEUE
     group = "faces"
     reversible = True
@@ -190,15 +169,12 @@ class DifferentPeopleRecords:
         self._service = service
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the line names both people, and each name has its picture."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Forget the answer, found by its own id: one of the two may have been merged since."""
         return await self._service.forget_different(str(json.loads(payload)["answer_id"]))
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """ "You said <person> and <person> are different People"."""
         people = recorded.held().get("people")
         if not isinstance(people, list) or len(people) != 2:
             return None

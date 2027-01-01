@@ -6,9 +6,6 @@ import { COPY } from './Sites.search';
 import { api } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 
-/* The address beside a tunnel in Settings is the SERVER it connects to, and it says so: the same
- * words the Downloads table and a download's details put on the same number. */
-
 let host: HTMLElement;
 let showing: Record<string, unknown> | null = null;
 
@@ -28,7 +25,6 @@ function tunnel(over: Partial<Tunnel> = {}): Tunnel {
 	};
 }
 
-/** A reader already carrying its answers, which never asks the server. */
 function reader(items: Tunnel[]): TunnelsState {
 	const tunnels = new TunnelsState();
 	tunnels.items = items;
@@ -74,8 +70,6 @@ describe("a tunnel's address in Settings", () => {
 	});
 });
 
-/* Whether a tunnel can host a swap is the server's answer from the last try (`can_host`), and
- * each row says it in one of three ways. */
 describe('whether a tunnel can host a swap', () => {
 	it('says each of the three answers on its own row', () => {
 		show([
@@ -103,14 +97,12 @@ describe('whether a tunnel can host a swap', () => {
 	it('explains under the list which tunnel can host, and that downloads pause', () => {
 		show([tunnel()]);
 
-		// The sentence, without the note's glyph (whose ligature is text too).
 		const note = [...host.querySelectorAll('.note span')].find((node) =>
 			words(node).startsWith('To start a Swap, you need a tunnel')
 		);
 		expect(words(note ?? null)).toBe(
 			'To start a Swap, you need a tunnel to a P2P VPN server with port forwarding turned on. Downloads through that tunnel pause for a moment when a Swap starts or ends.'
 		);
-		// Under the list, not above it: the list comes first in the page's order.
 		const list = host.querySelector('.hosting');
 		expect(
 			list && note && list.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING

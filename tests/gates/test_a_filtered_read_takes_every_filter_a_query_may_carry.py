@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every read that takes a filter answers under as many filters as one query may carry.
-
-SQLite refuses a statement once its cursors pass `SQLITE_LIMIT_EXPR_DEPTH`, at most 1,000, where a
-WITH names a table, and what a WITH names is written in again at every use. A filter written three
-times into a statement is refused at a third of the filters.
-
-Both halves are found, never listed: the functions that write a filter into a statement, by their
-`where` in the source, each asked with every two of its other parameters' values; and the repository's
-reads, by their `asset_filter`, each run for an admin and a guest at every order and column. The
-first reaches what a small library never asks for; the second what a read puts together itself.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +19,7 @@ import pytest
 
 import sift
 import sift.kernel.access.repository as repository
-import sift.main  # (every feature's tables, which a read may name)
+import sift.main
 from sift.kernel.access import AllOf, AssetFilter, Not, Repository, Where
 from sift.kernel.access.constraints import _ARITY, _SET_VALUED, ENTITY_FACETS, PREDICATES, Node
 from sift.kernel.access.repository import assets
@@ -48,19 +37,14 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = [pytest.mark.gate, pytest.mark.anyio]
 
-#: What the engine is built with, and the most of it a read under every filter may need: the one
-#: number of `test_every_statement_has_room_on_this_engine`.
 CEILING = 1_000
 MOST = 850
 
-#: The conditions of the fullest search: every filter it may carry, and the three that are none of
-#: them: a word, the username a wall is of, and the kinds of file a screen plays.
 HELD = MAX_TERMS + 3
 
 _WHOLE = re.compile(r"\s*(--[^\n]*\n\s*)*(SELECT|WITH|INSERT)\b")
 _LIST = "SELECT asset_id AS id FROM asset_tags"
 
-#: What a function that writes a filter in is asked with, by the names of its other parameters.
 GIVEN: dict[str, Sequence[object]] = {
     "sort": sorted(SORT_KEYS),
     "drive": (assets.DRIVE_LIBRARY, *assets._DRIVES, None),
@@ -85,7 +69,6 @@ GIVEN: dict[str, Sequence[object]] = {
     "arms": ([("", "a.media_type", "", "")] * 3,),
 }
 
-#: The functions that write a filter in and are not asked, each with why.
 NOT_ASKED = {
     **dict.fromkeys(
         (
@@ -107,8 +90,6 @@ NOT_ASKED = {
 def _filter(
     kind: str, count: int, world: World, *, text: bool = False, plain: bool = False
 ) -> AssetFilter:
-    """`count` filters of one kind, the last a word where `text`: each turned round, so it keeps
-    every file, or `plain`, as the list of files it is."""
     values = 1 if kind in _SET_VALUED else _ARITY[kind]
     folders: dict[str, Any] = {}
     parts: list[Node]
@@ -130,7 +111,7 @@ def _filter(
 def _compiles(connection: sqlite3.Connection, sql: str, room: int) -> bool:
     connection.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, room)
     try:
-        # nosemgrep: sift-no-string-built-sql (compiled, never run)
+        # nosemgrep: sift-no-string-built-sql
         connection.execute("EXPLAIN " + sql, defaultdict(lambda: None))
     except sqlite3.Error:
         return False
@@ -138,7 +119,6 @@ def _compiles(connection: sqlite3.Connection, sql: str, room: int) -> bool:
 
 
 def _needs(connection: sqlite3.Connection, sql: str) -> int:
-    """The least room a statement compiles in; one past the ceiling where the engine refuses it."""
     low, high = 1, CEILING + 1
     while low < high:
         middle = (low + high) // 2
@@ -150,7 +130,6 @@ def _needs(connection: sqlite3.Connection, sql: str) -> int:
 
 
 def _heaviest(connection: sqlite3.Connection, world: World) -> str:
-    """The kind of filter that takes the most room."""
 
     def fits(kind: str, room: int) -> bool:
         where, _ = _filter(kind, 8, world).predicate()
@@ -159,7 +138,6 @@ def _heaviest(connection: sqlite3.Connection, world: World) -> str:
     kinds = [
         kind
         for kind in PREDICATES
-        # A word is asked beside the others.
         if kind not in ("text_match", "text_contains") and fits(kind, CEILING)
     ]
     low, high = 1, CEILING
@@ -173,7 +151,6 @@ def _heaviest(connection: sqlite3.Connection, world: World) -> str:
 
 
 def builders() -> dict[str, Callable[..., Any]]:
-    """The functions of the repository that write a filter's `where` into a text."""
     found: dict[str, Callable[..., Any]] = {}
     for path in sorted(Path(next(iter(repository.__path__))).glob("*.py")):
         named = [
@@ -189,7 +166,6 @@ def builders() -> dict[str, Callable[..., Any]]:
 
 
 def _asked(build: Callable[..., Any]) -> list[Mapping[str, object]]:
-    """The first of each parameter, with every value of every two of them in turn."""
     wants = [one for one in inspect.signature(build).parameters if one != "where"]
     first = {one: GIVEN[one][0] for one in wants}
     ways: list[Mapping[str, object]] = [first]
@@ -205,7 +181,6 @@ def _uses(held: HeldRead) -> int:
 
 
 def _written(connection: sqlite3.Connection, built: object) -> list[str]:
-    """The whole statements a builder's answer is run as."""
     if isinstance(built, HeldRead):
         assert _uses(built) > 1, "rows read once are not held: that is one statement"
         table_for(connection, built)
@@ -235,12 +210,10 @@ async def test_a_statement_has_room_for_every_filter(
                 try:
                     plain, full = (build(where=one, **given) for one in ("1", where))
                 except (ValueError, KeyError, TypeError):
-                    # An order or a side it has no form for.
                     continue
                 for bare, sql in zip(
                     _written(connection, plain), _written(connection, full), strict=True
                 ):
-                    # What it says of a refusal differs, so it is told by the bare one compiling.
                     if _compiles(connection, bare, CEILING):
                         asked += 1
                         if not _compiles(connection, sql, MOST):
@@ -259,7 +232,6 @@ async def test_a_statement_has_room_for_every_filter(
     )
 
 
-#: The wall each entity facets read is of.
 WALL_OF = {
     "tag_facets": "tag",
     "people_facets": "person",
@@ -268,12 +240,10 @@ WALL_OF = {
     "photo_set_facets": "photo_set",
     "song_facets": "song",
 }
-#: The reads that take a filter and are given it by no wall, each with why.
 NOT_RUN = {"word_matches": "reads a guest's words, and is run before every read given words"}
 
 
 def _reads() -> dict[str, Callable[..., Any]]:
-    """The repository's own reads that take a filter."""
     return {
         name: read
         for name, read in inspect.getmembers(Repository, inspect.isfunction)
@@ -282,7 +252,6 @@ def _reads() -> dict[str, Callable[..., Any]]:
 
 
 def _ways(name: str, read: Callable[..., Any], asks: Mapping[str, object]) -> list[dict[str, Any]]:
-    """What a read is run with: at every order it has or in every column, and each switch."""
     wants = inspect.signature(read).parameters
     needs = {one for one, how in wants.items() if how.default is inspect.Parameter.empty}
     unknown = needs - asks.keys() - {"self", "viewer", "asset_filter", "facet"}
@@ -293,7 +262,6 @@ def _ways(name: str, read: Callable[..., Any], asks: Mapping[str, object]) -> li
         if name in WALL_OF:
             columns = sorted(ENTITY_FACETS[WALL_OF[name]])
         else:
-            # A read of names is asked of a column with names, one of codes of a column of codes.
             named = SEARCHED_NAMES if "match" in needs else FACETS
             columns = sorted(CODED_FACETS if "among" in needs else named)
         ways = [base | {"facet": one} for one in columns]
@@ -307,7 +275,6 @@ def _ways(name: str, read: Callable[..., Any], asks: Mapping[str, object]) -> li
 
 
 def _holding() -> set[str]:
-    """The functions that ask for a held read."""
     found = set()
     for path in Path(sift.__file__).parent.rglob("*.py"):
         if "tests" in path.parts or "testing" in path.parts:
@@ -331,7 +298,6 @@ async def test_every_read_answers_under_every_filter(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Run, not only compiled, with the room of every read connection lowered to `MOST`."""
     files = await library(temp_db, access, world, actors)
     connection = sqlite3.connect(temp_db.path, cached_statements=0)
     register(connection)
@@ -385,7 +351,6 @@ async def test_every_read_answers_under_every_filter(
                 refused[f"{name} {way} {shape} {viewer.role}"] = str(error)
             else:
                 ran += 1
-    # The columns of a dimension's absence are read from what the files carrying it hold.
     for carried in ("has_tags", "has_sites", "has_collections", "has_photo_sets"):
         absent = AssetFilter(where=Not(Where(carried)))
         await access.facet_columns(actors.admin, ("tags", "people", "media"), asset_filter=absent)

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The service on its own, for an id that names nothing, which the router resolves away but a
-second caller would not."""
 
 from __future__ import annotations
 
@@ -30,12 +28,6 @@ async def test_deleting_a_collection_that_never_existed_says_so(
 async def test_a_delete_that_found_nothing_still_forgot_the_grants(
     service: CollectionService, temp_db: Database, access: Repository
 ) -> None:
-    """Forget-first, and the order is the point.
-
-    The grants are cleared before the row is looked for, so a failure between the two leaves
-    grants naming a collection that still exists, recoverable, rather than a collection gone
-    and its grants left pointing at whatever id turns up next.
-    """
     await temp_db.execute(
         "INSERT INTO users (id, username, password_hash, role, created_at, disabled) "
         "VALUES ('u1', 'guest', 'x', 'guest', 0, 0)",
@@ -62,9 +54,6 @@ async def test_setting_a_cover_on_a_collection_that_never_existed_says_so(
 
 
 def test_a_membership_write_is_announced_to_the_account_that_made_it() -> None:
-    """On an install where nothing is shared, `bump_stamps_for_object` names nobody, so the
-    writer is told about their own write separately, or the file's History would not move. A pass of
-    Sift's has no user to tell."""
     from sift.kernel.audience import NOBODY, Audience
     from sift.slices.collections.service import _and_the_actor
 

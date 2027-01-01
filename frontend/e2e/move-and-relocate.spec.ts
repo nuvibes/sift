@@ -8,28 +8,19 @@ import { signInAsAdmin } from './admin';
 import { MEDIA, MEDIA_NAME } from './own';
 import { csrfOf, removeFolder, skipTheFirstFolderBenchmark } from './seed';
 
-/*
- * Where files go after Sift: a folder's rule on Settings > Folders, set through its sheet, and a
- * folder inside a library folder given a new place from its menu on Browse. Both against the real
- * server, on folders this file makes in the media area and removes again.
- */
-
 const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
 );
 
-// This file's own folders: the media area is shared with other spec files.
 const SOURCE = 'rule-source';
 const TARGET = 'rule-target';
 const HOLDER = 'relocate-holder';
 const INNER = 'inner';
 
-/* Serial: the folders are made once and every test reads them. */
 test.describe.configure({ mode: 'serial' });
 
 const roots: string[] = [];
 
-/** Hand the media area over, as the desktop's folder dialog does; the picker walks only those. */
 async function handOverTheMediaArea(page: Page): Promise<void> {
 	const { grants } = (await (await page.request.get('/api/library/grants')).json()) as {
 		grants: { path: string }[];
@@ -97,13 +88,11 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 1000 });
 });
 
-/** Go inside a folder in the sheet's picker, which takes the folder it stands in. */
 async function goInto(sheet: Locator, folder: string): Promise<void> {
 	await sheet.locator('ul.entries').getByRole('button', { name: folder, exact: true }).click();
 	await expect(standingIn(sheet)).toHaveText(folder);
 }
 
-/** The folder the sheet's picker stands in. */
 function standingIn(sheet: Locator): Locator {
 	return sheet
 		.getByRole('navigation', { name: 'Folder location' })
@@ -122,21 +111,17 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	const sheet = page.getByRole('dialog', { name: 'Add a rule' });
 	await expect(sheet).toBeVisible();
 
-	// First the folder whose files move, then where they go.
 	await expect(sheet.getByText('Origin folder', { exact: true })).toBeVisible();
 	const next = sheet.getByRole('button', { name: 'Next' });
-	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
 	await expect(sheet.getByText('Select a folder in the list to open it.')).toBeVisible();
 	await goInto(sheet, MEDIA_NAME);
 	await goInto(sheet, SOURCE);
 	await next.click();
 	await expect(sheet.getByText('Destination folder', { exact: true })).toBeVisible();
-	// The second step opens on the folder that holds the first one's.
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
 	await goInto(sheet, TARGET);
 
-	// The check is on unless turned off; off is said on the rule's own row.
 	const check = sheet.getByRole('switch', {
 		name: 'Check each copy before removing the original'
 	});
@@ -196,7 +181,6 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 	await row.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Change location' }).click();
 	const sheet = page.locator('.change-location');
-	// The press is named by its own word and its field.
 	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();
 	const picker = page.getByRole('dialog').last();
 	await picker.locator('ul.entries button').first().click();
@@ -218,7 +202,6 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 test('a folder inside a library folder refuses a new place inside a library folder', async ({
 	page
 }) => {
-	// The inner folder exists for Sift once the library folder holding it has been read.
 	await expect
 		.poll(
 			async () => {
@@ -242,7 +225,6 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	await expect(sheet).toBeVisible();
 	await expect(sheet).toContainText('to another drive or NAS as its own library folder');
 
-	// A location inside a library folder is refused in words, and the sheet stays to choose again.
 	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();
 	const chooser = page.getByRole('dialog', { name: 'New location' });
 	await chooser.getByRole('button', { name: 'Back to the folders in Sift' }).click();

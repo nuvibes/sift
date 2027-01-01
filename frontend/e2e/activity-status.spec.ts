@@ -4,13 +4,8 @@ import { signInAsAdmin } from './admin';
 import { reread } from './routes';
 import { settled } from './settled';
 
-/* Tasks and Activity is one table at every width: a state stands at one x in every group, no
- * words run under the next cell or past the row, and every press is reached by the keyboard and by
- * a finger. The longest words are put into the server's own answer; the rest is the real screen. */
-
 const WIDTHS = [2286, 1100, 420];
 
-/** What holds a task, as the server's record says it. */
 const heldBy = (by: string, over: object = {}) => ({
 	state: 'held',
 	held: { by, opens: null, tasks: [], room: null, ...over },
@@ -28,7 +23,6 @@ const SETTLING = {
 	folders: []
 };
 
-/* The longest answer of each kind a row can give. */
 const FAMILIES: Record<string, object> = {
 	scan: working(45 * 60, 47 * 3600),
 	generate: { ...heldBy('window', { opens: '23:00' }), refused: { thumbnails: 5 } },
@@ -52,7 +46,6 @@ const run = (id: string, over: object) => ({
 const RUNS = [
 	run('waits', { later: SETTLING }),
 	run('ended', { state: 'done', attempts: 2, subject: 'sunset_over_the_harbor_wall.mp4' }),
-	// Names and notes with nowhere to break stay in their own room.
 	run('long', { state: 'done', subject: `${'harbor'.repeat(20)}.mp4` }),
 	run('failed', {
 		state: 'failed',
@@ -106,7 +99,6 @@ async function open(page: Page, width: number): Promise<void> {
 	await settled(page.locator('body'));
 }
 
-// The screen refetches on its own, so a late answer can still be in a handler when the test ends.
 test.afterEach(async ({ page }) => {
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
@@ -116,14 +108,12 @@ for (const width of WIDTHS) {
 		page
 	}) => {
 		await open(page, width);
-		// Every row open, so its sentences and its parts are measured too.
 		const folded = page.locator('.caret [aria-expanded="false"]');
 		while ((await folded.count()) > 0) await folded.first().click();
 		await settled(page.locator('body'));
 
 		const { chips, faults, rows } = await page.evaluate(() => {
 			const drawn = (el: Element) => {
-				// Its words, not its box: a name that wraps leaves its box as wide as the whole line.
 				const range = document.createRange();
 				const boxes: DOMRect[] = [];
 				const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -145,7 +135,6 @@ for (const width of WIDTHS) {
 				const edge = row.getBoundingClientRect().right;
 				const cells = [...row.children]
 					.filter((cell) => said(cell) && getComputedStyle(cell).display !== 'none')
-					// The bar has a line of its own on a phone: what is measured is the words.
 					.map((cell) => cell.querySelector('.figure') ?? cell)
 					.map((cell) => ({ said: said(cell), box: drawn(cell) }));
 				for (const [at, one] of cells.entries()) {

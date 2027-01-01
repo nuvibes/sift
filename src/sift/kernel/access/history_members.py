@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happened to a shelf, a Photo Set or a song, in order: the three things files are put in
-one at a time, so their histories name the files added on a day."""
 
 from __future__ import annotations
 
@@ -32,7 +30,7 @@ from sift.kernel.sql_splice import splice
 from sift.kernel.when import day_number
 from sift.kernel.where import folder_said
 
-if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.workbench import Workbench
 
 _COLLECTION = "SELECT name, owner_id, created_at FROM collections WHERE id = ?"
@@ -49,14 +47,11 @@ _SONG = (
 )
 
 
-# The files the record says were put in the thing: one list, read off the thing's own acts.
 _RECORDED = """SELECT s.subject_id FROM workbench_decisions d
                     CROSS JOIN workbench_decision_subjects s
                        ON s.decision_id = d.id AND s.kind = 'asset'
                     WHERE d.object_kind = '{{KIND}}' AND d.object_id = :subject
                       AND d.verb = 'linked'"""
-# Files put in a shelf or a Photo Set that the ledger did not record, read off `added_at`, only
-# those the viewer may see.
 _SHELF_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
@@ -84,8 +79,6 @@ SELECT link.asset_id AS id,
     RECORDED=splice(_RECORDED, KIND="photo_set"),
 )
 
-# Files a song was named on that the ledger did not record against the song, read off `song_files`.
-# Only files the viewer may see.
 _SONG_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
@@ -104,29 +97,22 @@ SELECT link.asset_id AS id,
     RECORDED=splice(_RECORDED, KIND="song"),
 )
 
-#: The most files one day's addition names before it counts them.
 _ADDITIONS_NAMED = 50
 
-#: How many of a counted day's files its "Show each" lists (`history_events.FEED_FOLD_SHOWN`).
 _ADDITIONS_LISTED = 100
 
 
-#: How a Photo Set came to be, by `photo_sets.origin`, and who that makes the actor.
 _ORIGINS: dict[str, tuple[Actor, str]] = {
     "manual": (Actor.SOMEBODY, ""),
     "download": (Actor.SIFT, " from a download"),
     "folder": (Actor.SIFT, " from a folder"),
     "archive": (Actor.SIFT, " from a .zip file"),
-    # A post read out of file names says names, not a download.
     "filename": (Actor.SIFT, " from the files' names"),
-    # Reads old rows: proposing shoots is retired.
     "shoot": (Actor.SIFT, " from a shoot"),
 }
 
 
 async def _from_the_folder(access: Repository, viewer: Viewer, found: Row) -> Line | None:
-    """ " from the folder Beach", or None where the folder is gone or not fully visible
-    (`kernel.where`)."""
     if found["folder_name"] is None:
         return None
     path, name = str(found["folder_path"] or ""), str(found["folder_name"])
@@ -136,14 +122,10 @@ async def _from_the_folder(access: Repository, viewer: Viewer, found: Row) -> Li
     return say.said(" from the folder ", say.folder_named(str(found["folder_id"]), name))
 
 
-#: How long after a task made a Photo Set a file going in is still that task's filling
-#: (`history_events.FEED_FOLD_GAP`).
 _FILLED_BY_THE_TASK = 60
 
 
 def _names_wanted(day_rows: Sequence[Row]) -> list[str]:
-    """The files of a day whose names its line or its "Show each" says: a thing of many thousand
-    files says a few hundred, and only those are looked up."""
     shown = day_rows if len(day_rows) <= _ADDITIONS_NAMED else day_rows[-_ADDITIONS_LISTED:]
     return [str(row["id"]) for row in shown]
 
@@ -151,8 +133,6 @@ def _names_wanted(day_rows: Sequence[Row]) -> list[str]:
 def _day_said(
     day_rows: Sequence[Row], called: Mapping[str, str]
 ) -> tuple[Line, tuple[Detail, ...]]:
-    """A day's files as its line says them: each by name, or counted, a counted day opening to its
-    newest files under the line."""
     count = len(day_rows)
     names = [(one, say.name_of("asset", called.get(one))) for one in _names_wanted(day_rows)]
     if count <= _ADDITIONS_NAMED:
@@ -171,8 +151,6 @@ async def _addition_events(
     how: say.Part = "",
     until: int | None = None,
 ) -> list[Event]:
-    """One line per day of files put in a shelf or Photo Set that the record did not say. Only a
-    task's own filling names an actor."""
     days: dict[tuple[bool, int | None], list[Row]] = {}
     for row in rows:
         at = None if row["at"] is None else int(row["at"])
@@ -210,14 +188,12 @@ async def history_of_collection(
     bench: Workbench | None = None,
     page: PageOf | None = None,
 ) -> list[Event]:
-    """Everything that happened to one shelf, oldest first."""
     kept = _bounded(limit)
     here = await _here(database)
     shelf = await database.fetch_one(_COLLECTION, (collection_id,))
     if shelf is None:
         return []
 
-    # The shelf's maker is named only to an admin.
     own = say.thing("collection", collection_id, str(shelf["name"]))
     owner = None if shelf["owner_id"] is None else str(shelf["owner_id"])
     actor, actor_name = await _user_of(database, viewer, owner)
@@ -245,7 +221,6 @@ async def history_of_collection(
 async def _user_of(
     database: Database, viewer: Viewer, user_id: str | None
 ) -> tuple[Actor, str | None]:
-    """The User who made one of these, with the Username read for an admin alone."""
     names = await _names_of(database, [user_id] if user_id and user_id != viewer.id else [])
     return _Who(viewer=viewer, names=names).of(user_id)
 
@@ -261,7 +236,6 @@ async def history_of_photo_set(
     page: PageOf | None = None,
     access: Repository | None = None,
 ) -> list[Event]:
-    """Everything that happened to one Photo Set, oldest first."""
     kept = _bounded(limit)
     here = await _here(database)
     found = await database.fetch_one(_PHOTO_SET, (photo_set_id,))
@@ -272,7 +246,6 @@ async def history_of_photo_set(
     actor, worded = _ORIGINS.get(str(found["origin"]), (Actor.SOMEBODY, ""))
     actor_name: str | None = None
     if found["created_by_kind"] == "user":
-        # Created by a person's press, from a folder or by hand: a User's, not a task's.
         maker = found["created_by_user_id"]
         actor, actor_name = await _user_of(database, viewer, None if maker is None else str(maker))
     how: say.Part = worded
@@ -305,7 +278,6 @@ async def history_of_photo_set(
 
 
 async def _song_events(database: Database, own: Piece, rows: Sequence[Row]) -> list[Event]:
-    """One line per day, source and source file of the files a song was named on."""
     groups: dict[tuple[str | None, str | None, int | None], list[Row]] = {}
     for row in rows:
         at = None if row["at"] is None else int(row["at"])
@@ -344,7 +316,6 @@ async def _song_events(database: Database, own: Piece, rows: Sequence[Row]) -> l
 async def _song_maker(
     database: Database, viewer: Viewer, row: Row
 ) -> tuple[Actor, str | None, str]:
-    """Who made a song, as its own row says: the actor, the name and the task's phrase."""
     kind, maker = row["created_by_kind"], row["created_by_user_id"]
     if kind == "sift":
         return Actor.SIFT, None, say.from_pass(row["created_by_via"])
@@ -363,8 +334,6 @@ async def history_of_song(
     bench: Workbench | None = None,
     page: PageOf | None = None,
 ) -> list[Event]:
-    """Everything that happened to one song, oldest first. Unscoped: the route resolves the song
-    first."""
     kept = _bounded(limit)
     here = await _here(database)
     found = await database.fetch_one(_SONG, (song_id,))

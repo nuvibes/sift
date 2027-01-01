@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The products a Build can make, and the music feature that is one of them."""
 
 from __future__ import annotations
 
@@ -54,18 +53,10 @@ from sift.wiring.tasks import task_products_of
 
 
 class Wanted(Protocol):
-    """Whether a press of this work would make it: the feature and the picture switched on."""
-
     def __call__(self, job_type: str, asset_id: str | None = None) -> Awaitable[bool]: ...
 
 
 async def _music_waiting(service: music.MusicService, viewer: Viewer) -> int:
-    """How many files this user can see that still want an audio fingerprint.
-
-    The scoped count. A card that stated the library's own total would publish, in the
-    difference, how much this user is not being shown. That is the rule for every card on this
-    board.
-    """
     return await service.waiting_for(viewer.id)
 
 
@@ -84,8 +75,6 @@ def _register_pictures(
     async def chosen_preview_shape() -> str:
         return str(await hub.get_app(performance.PREVIEW_SHAPE_KEY))
 
-    # One product per picture, so the Generate row can say how many of each are missing and a
-    # person can ask for the still alone. The three on one task still read the file once.
     for picture in media_jobs.PICTURES:
         products.register(
             importing.Product(
@@ -120,8 +109,6 @@ def _register_pictures(
                 ),
                 governed_by=picture.job_type,
                 never_made=without_derivative(picture.kind),
-                # A press on a file that has this picture makes it again: `build_picture` honours
-                # the key. See `Product.again`.
                 doing=f"Creating {picture.label.lower()} for",
                 again=True,
             )
@@ -157,10 +144,7 @@ def _register_fingerprints(
             never_made=without_fingerprint(),
             made_while_off=True,
             doing="Fingerprinting",
-            # `fingerprint_one` measures the file every time it is asked.
             again=True,
-            # What reads the fingerprints, asked for once a run's files stop landing: the same
-            # three the fingerprint chain asks for after its last page.
             settles_into=(
                 dedup.DEDUP_SCAN,
                 stash_boxes.STASH_SWEEP,
@@ -196,12 +180,7 @@ def _register_faces_and_meaning(
             governed_by=faces.FACE_SCAN,
             never_made=face_service.never_looked_at(),
             doing="Looking for faces in",
-            # A press on a finished scan looks at it again from the first moment; one on a pass
-            # the time limit cut short reads on from where it stopped (see
-            # `FaceService._resume_point`). Either way the press looks again.
             again=True,
-            # The device AND the chosen models: a press with the models missing would start a pass
-            # whose every file waited on a download nobody asked for. See `cannot_scan`.
             cannot_run=face_service.cannot_scan,
         )
     )
@@ -215,19 +194,15 @@ def _register_faces_and_meaning(
         lacking_among=meaning.waiting_among,
         build=partial(semantic.describe_file, service=meaning),
         frames=semantic.frame_requests,
-        # A deleted file cannot reach its own descriptions (they live in a table that takes
-        # no foreign key), so each run of the Build drops them first.
+        # quirk: A SQLite virtual table takes no foreign key, so no delete cascades into it
         before_run=meaning.prune_index,
         governed_by=semantic.SEMANTIC_DESCRIBE,
         never_made=meaning.never_described(),
         doing="Describing",
-        # A file described since it was last read is not described again (`describe_asset`),
-        # so a press offers it only where the description is missing or out of date.
         again=False,
         cannot_run=partial(meaning_cannot_run, meaning),
     )
     products.register(product)
-    # A switch to new models describes the files a run by hand would.
     meaning.follow_folders(partial(products.within, product))
 
 
@@ -235,12 +210,6 @@ def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, want
     async def marks_switched_on() -> bool:
         return await wanted(watermarks.WATERMARK_READ)
 
-    # The third identification pass. "Identify now" runs what the stage's switches say, and the
-    # watermark switch sits among them (`IDENTIFY_KEYS` on the client, `generate_keys` in
-    # `build_imports`), so the button's own sentence, "for each thing switched on above", needs a
-    # product behind it. `switched_on` is the import policy's answer, not a second one: a folder
-    # can already say no to this read, and the Build must honour that the same way a file arriving
-    # does.
     marks_service = wiring.part_of_app(app, watermarks.SERVICE)
     product = importing.Product(
         key=watermarks.PRODUCT,
@@ -254,15 +223,11 @@ def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, want
         governed_by=watermarks.WATERMARK_READ,
         never_made=marks_service.never_read(),
         doing="Looking for a watermark on",
-        # `read_asset` reads the file every time it is asked.
         again=True,
         cannot_run=partial(marks_cannot_run, marks_service),
-        # Its one frame, the two crops cut by a graph of its own, which a task's one decode
-        # carries as it carries the faces' and meaning's moments.
         frames=marks_frame_requests,
     )
     products.register(product)
-    # Settings' count of what is left asks the folders as the pass does.
     marks_service.follow_folders(partial(products.within, product))
 
 
@@ -275,17 +240,10 @@ def _build_song_names(
     music_store: music.MusicStore,
 ) -> music.SongNames:
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
-    # WHAT A FILE'S SONG IS CALLED, once its pairs settle: the name spreads through the group that
-    # shares the song (one undoable receipt per file), and a file still without one is looked up on
-    # AcoustID by the lookup's own task, where an admin allowed it. The lookup goes out through the guarded connector and
-    # the downloads' own tunnel resolver, as a stash-box does, so a tunnel id means one thing to
-    # both. See `slices/music/names.py` and `slices/music/lookup.py`.
     song_names_store = music.NameStore(store.database)
     acoustid = music.AcoustIDClient(
         guarded_session, through=wiring.part_of_app(app, EGRESS).through
     )
-    # One starter for both ways a file comes to be asked about: its pairing settling, where the
-    # lookup task's own When starts it, and a press of that task (`build_tasks`).
     lookup_starter = music.LookupStarter(song_names_store, hub, enqueue=queue.enqueue)
     song_names = music.SongNames(
         song_names_store,
@@ -311,7 +269,6 @@ def _build_song_names(
         music.LOOKUP,
         music.LookupSettings(song_names_store, download.SecretStore(store.database), acoustid, hub),
     )
-    # The shared names' receipts, taken back from a file's History. A reverser with no card.
     board.register_reverser(
         music.SharedNameReceipts(song_names_store, touched=reindexer.touched_many)
     )
@@ -329,16 +286,6 @@ def _register_music(
     wanted: Wanted,
 ) -> None:
     policy = wiring.part_of_app(app, importing.SERVICE)
-    # WHAT SONG IS IN A FILE. Built here because this is the only place that has all four of the
-    # things it needs: the switches the import policy answers, the content store the count spans,
-    # the board the card sits on, and the ledger the card's price is read from.
-    #
-    # THE SERVICE IS HANDED THE PRESS'S ANSWER (`wanted`), because every one of its questions is
-    # asked for a press: the Build's count and page, a file's Run task, the card's count and the
-    # job those start. The music task is "Only when you press Run now" out of the box, and asked the
-    # arrival way every one of those would answer off: the Build would count nothing, the card
-    # would never appear and a pressed job would return without reading. The scan's follow-on reaches the same
-    # job and is kept from reading by `CLAIM_ONLY`, not by the switch.
     music_store = music.MusicStore(store.database)
     song_names = _build_song_names(app, store, hub, queue, board, music_store)
     music_service = music.MusicService(
@@ -349,22 +296,14 @@ def _register_music(
     )
     provide(app, music.SERVICE, music_service)
     music.register_handlers(service=music_service, settings=settings)
-    # And the arrival's own question for the read taken at staging, asked of the folder the file is
-    # going INTO: see `slices/music/landing.py`. Installed rather than passed for the reason
-    # written there.
     music.install_gate(policy.allows_for_root)
 
     async def music_on_arrival() -> bool:
-        """Whether the library starts this on its own: what the Build sheet ticks the row from.
-        The one question here that is the arrival's rather than a press's: see above."""
         return await policy.allows(music.AUDIO_FINGERPRINT, None)
 
     products.register(
         importing.Product(
             key=music.PRODUCT,
-            # GENERATE, while the JOB is in the Fingerprint family, and the two are different
-            # questions: a family is what somebody watches on the Activity screen and a product is
-            # which of the two runs makes it. The stash-box fingerprints are split the same way.
             family=Family.GENERATE,
             label="Music fingerprints",
             help="Used to identify the Song in a file.",
@@ -372,13 +311,10 @@ def _register_music(
             lack=music_service.lack,
             lacking_among=music_service.lacking_among,
             build=partial(music.fingerprint_one, service=music_service, settings=settings),
-            # No frames: this reads the sound and never a picture, so there is no moment for the
-            # kernel's one-decode reader to prepare.
             before_run=music_service.before_run,
             governed_by=music.AUDIO_FINGERPRINT,
             never_made=music_service.never_fingerprinted(),
             doing="Generating a music fingerprint for",
-            # A file that has its sound fingerprint is not read again (`MusicService.fingerprint`).
             again=False,
         )
     )
@@ -403,17 +339,12 @@ def _registry(
         end = str(await hub.get_app(tasks.UNTIL_KEY))
         return next_opening(start, end, int(time.time()))
 
-    # The self-test's runner answers two questions for the Build: has this machine been measured,
-    # and what are its rates for reading a file at a path. The one-pass reader turns the second
-    # into one decode per file where that is the cheaper shape.
     machine = wiring.part_of_app(app, performance.SELF_TEST_RUNNER)
     return importing.ProductRegistry(
         night_start=night_start,
         quiet_opens=quiet_opens,
         machine=machine,
         measured_by=performance.BENCHMARK,
-        # So a folder's own answer for a product's work counts for its files: see
-        # `Product.governed_by`, named on each registration below.
         policy=policy,
         one_pass=media_jobs.OnePassReader(
             store.content, settings=settings, rates=machine.read_rates
@@ -428,7 +359,6 @@ def _older_files(
     hub: settings_hub.SettingsService,
     queue: JobQueue,
 ) -> importing.OlderFiles:
-    """The files a task's When says start by themselves and nothing got to."""
     whens = {
         key: when_key(task) for task, keys in task_products_of(products).items() for key in keys
     }
@@ -460,7 +390,6 @@ def _older_files(
     importing.register_older_files(older)
     products.pressed = older.pressed
     queue.listen_for_called_off(older.call_off)
-    # Models that came by download: what waited for them has files to go to now.
     for models in (
         faces.FACE_FETCH_WEIGHTS,
         semantic.SEMANTIC_FETCH_MODELS,
@@ -479,24 +408,9 @@ def build_products(
     queue: JobQueue,
     understanding: Understanding,
 ) -> importing.ProductRegistry:
-    """The products a Build can make, each answered for by the feature that owns the work.
-
-    After the understanding, because three of the products are its passes, and the music feature is
-    built here because its only way in is as a product and a card on the same board.
-    """
-    # THE PRODUCTS A BUILD CAN MAKE, declared where the three features that answer for them meet.
-    # Each is four questions (is it wanted, what lacking it looks like, which of these lack it,
-    # make it for this file) answered by the feature that owns the work, through the same
-    # handlers an arriving file gets and the same switches, so a Build cannot make something the
-    # switches refuse or miss something they want.
     policy = wiring.part_of_app(app, importing.SERVICE)
     accelerator = wiring.part_of_app(app, wiring.ACCELERATOR)
 
-    # WHAT A PRODUCT READS IS THE PRESS'S ANSWER. A product is made by a Build, a Run now or a
-    # file's Run task, every one of them somebody pressing, so it is asked whether the WHAT is on
-    # (the feature, the picture) and never whether the task starts on its own. Asked the arrival
-    # way, "Generate thumbnails automatically" off would refuse a press of Generate and draw every
-    # picture on the Build sheet as off with nothing to make.
     async def wanted(job_type: str, asset_id: str | None = None) -> bool:
         return await policy.allows(job_type, asset_id, pressed=True)
 
@@ -506,9 +420,6 @@ def build_products(
     _register_faces_and_meaning(products, understanding, wanted)
     _register_watermarks(products, app, wanted)
     _register_music(products, app, settings, store, hub, queue, understanding.workbench, wanted)
-    # WHAT "Scan now" MEANS FOR ONE FILE: reading it again from disk (how big, how long, what
-    # kind), which is the arriving file's own first job. Offered beside the products on a file's
-    # "Run task", and nowhere on the Build: nothing lacks it. See `importing.Reading`.
     products.register_reading(
         importing.Reading(
             key="details",
@@ -519,9 +430,6 @@ def build_products(
         )
     )
     provide(app, importing.PRODUCTS, products)
-    # The pass's run and task, registered once the products they read are there. A file's task
-    # decodes a still once for its passes, and a file that just landed is asked for by the import
-    # switches (`arriving_products`), the way `build_imports` hands its task out.
     importing.register_handlers(
         content=store.content,
         products=products,

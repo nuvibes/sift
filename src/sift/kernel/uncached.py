@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a file straight from its disk, past this machine's cache.
-
-A read that the system answers from memory says nothing about the disk: a benchmark would measure
-memory, and a copy read back to be checked would be compared with itself. Windows opens the file
-unbuffered; elsewhere each stretch is dropped from the cache before it is read. Where neither can be
-done the read is an ordinary one, and `digest` says which it was.
-"""
 
 from __future__ import annotations
 
@@ -19,20 +12,15 @@ from blake3 import blake3
 
 from sift.kernel.long_paths import system_path
 
-#: Places and sizes are on this boundary, which an unbuffered read needs.
 ALIGN = 4096
 
-#: Whether this system can read past its cache at all.
 AVAILABLE = sys.platform == "win32" or hasattr(os, "posix_fadvise")
 
-#: How much is read at a time: a whole number of `ALIGN`.
 STRETCH = 4 * 1024 * 1024
 
 
 def digest(path: Path, *, stretch: int = STRETCH) -> tuple[int, str, bool]:
-    """The size and digest of the whole file as its disk holds it, and whether the read went past
-    the cache. Blocking."""
-    buffer = mmap.mmap(-1, stretch)  # page aligned, as an unbuffered read needs
+    buffer = mmap.mmap(-1, stretch)
     try:
         answer = _uncached(path, buffer)
     finally:
@@ -44,12 +32,10 @@ def digest(path: Path, *, stretch: int = STRETCH) -> tuple[int, str, bool]:
 
 
 def ends(path: Path, *, span: int = STRETCH) -> tuple[int, bytes, bytes, bool]:
-    """The size of a file, its first and its last `span` bytes as its disk holds them (the
-    whole file, twice, when it is shorter), and whether the reads went past the cache. Blocking."""
     size = os.stat(system_path(path)).st_size
     tail_from = max(0, size - span)
     aligned = tail_from - tail_from % ALIGN
-    buffer = mmap.mmap(-1, span + ALIGN)  # page aligned, a whole number of ALIGN
+    buffer = mmap.mmap(-1, span + ALIGN)
     try:
         head = _range(path, buffer, 0)
         tail = _range(path, buffer, aligned)
@@ -79,7 +65,6 @@ if sys.platform == "win32":
 
     @cache
     def kernel32() -> ctypes.WinDLL:
-        """The system calls an unbuffered read needs, with their argument types declared."""
         library = ctypes.WinDLL("kernel32", use_last_error=True)
         library.CreateFileW.restype = wintypes.HANDLE
         library.CreateFileW.argtypes = (
@@ -117,11 +102,9 @@ if sys.platform == "win32":
         )
         return library
 
-    #: Read access, every share mode, an existing file, and no buffering by the system.
     OPEN_UNBUFFERED = (0x80000000, 7, None, 3, 0x20000000, None)
 
     def _uncached(path: Path, buffer: mmap.mmap) -> tuple[int, str] | None:
-        """None where the file cannot be opened unbuffered, which an ordinary read then answers."""
         library = kernel32()
         handle = library.CreateFileW(system_path(path), *OPEN_UNBUFFERED)
         if handle is None or handle == wintypes.HANDLE(-1).value:
@@ -138,7 +121,6 @@ if sys.platform == "win32":
                     raise ctypes.WinError(ctypes.get_last_error())
                 hasher.update(buffer[: came.value])
                 size += came.value
-                # A short read is the end: past it an unbuffered read would start off its boundary.
                 if came.value < len(buffer):
                     return size, hasher.hexdigest()
         finally:
@@ -146,8 +128,6 @@ if sys.platform == "win32":
             library.CloseHandle(handle)
 
     def _range(path: Path, buffer: mmap.mmap, offset: int) -> bytes | None:
-        """Up to a buffer's worth from `offset`, on the boundary, past the cache; None where the
-        file cannot be opened unbuffered."""
         library = kernel32()
         handle = library.CreateFileW(system_path(path), *OPEN_UNBUFFERED)
         if handle is None or handle == wintypes.HANDLE(-1).value:
@@ -166,7 +146,7 @@ if sys.platform == "win32":
             del target
             library.CloseHandle(handle)
 
-else:  # pragma: no cover (the suite runs on Windows)
+else:  # pragma: no cover
 
     def _range(path: Path, buffer: mmap.mmap, offset: int) -> bytes | None:
         if not hasattr(os, "posix_fadvise"):

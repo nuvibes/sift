@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The SSRF guard. The reject list is the control, and it grows with every evasion found."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ from sift.slices.download.url_guard import UrlRejected, check_url, confine_to, g
 
 _REAL_GETADDRINFO = socket.getaddrinfo
 
-# What each named host resolves to, so a test never depends on real DNS. A literal IP resolves to
-# itself; a name resolves to whatever this map says.
 _DNS = {
     "localhost": ["127.0.0.1"],
     "public.example": ["93.184.216.34"],
@@ -46,15 +43,11 @@ def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _terminal(_url: str) -> None:
-    """A follower that says every URL is a final destination: no redirects in these tests."""
     return None
 
 
-# Every one of these must be refused. The list is the security control.
 _REJECTED = [
     "file:///etc/passwd",
-    # A resolvable, public host, so only the scheme check can refuse these. Otherwise an
-    # unresolvable host would refuse them first and the scheme guard would go untested.
     "ftp://public.example/x",
     "gopher://public.example/x",
     "data:text/plain,hi",
@@ -65,9 +58,9 @@ _REJECTED = [
     "http://172.16.0.5/",
     "http://169.254.169.254/latest/meta-data/",
     "http://[::1]/",
-    "http://[::ffff:127.0.0.1]/",  # an IPv4 address wearing an IPv6 wrapper
-    "http://private.example/",  # a name that resolves to a private address
-    "http://mixed.example/",  # resolves to one public and one private address
+    "http://[::ffff:127.0.0.1]/",
+    "http://private.example/",
+    "http://mixed.example/",
 ]
 
 
@@ -85,7 +78,7 @@ _ACCEPTED = [
 
 @pytest.mark.parametrize("url", _ACCEPTED, ids=_ACCEPTED)
 async def test_the_guard_allows_ordinary_public_urls(url: str) -> None:
-    await guard_url(url, follow=_terminal)  # does not raise
+    await guard_url(url, follow=_terminal)
 
 
 async def test_an_unresolvable_host_is_refused() -> None:
@@ -108,7 +101,6 @@ async def test_a_resolver_that_says_try_later_is_a_wait_not_a_bad_address(
 
 
 async def test_a_name_not_found_with_no_way_out_is_a_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Offline, every name is "not found": with no route out, that says nothing of the address."""
     monkeypatch.setattr(url_guard, "_has_a_route", lambda: False)
     with pytest.raises(url_guard.LookupFailedForNow):
         await guard_url("http://nowhere.invalid/", follow=_terminal)
@@ -195,9 +187,6 @@ def test_confine_refuses_a_file_that_escapes_the_folder(tmp_path: Path) -> None:
         confine_to(tmp_path / "sub", escaping)
 
 
-# --- through a tunnel: nothing is resolved on this machine ---------------------------------------
-
-
 def test_through_a_tunnel_a_name_is_never_asked_of_this_machine(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -212,7 +201,7 @@ def test_through_a_tunnel_a_name_is_never_asked_of_this_machine(
     "url",
     [
         "http://10.0.0.42/",
-        "http://2130706433/",  # the loopback address spelled as one number
+        "http://2130706433/",
         "http://localhost/",
         "http://admin.localhost./",
         "ftp://public.example/x",
@@ -232,12 +221,8 @@ async def test_a_walk_through_a_tunnel_judges_each_hop_without_resolving_it() ->
         await guard_url("http://private.example/", follow=follow, here=False)
 
 
-# --- asking where a link goes ------------------------------------------------------------------
-
-
 @pytest.fixture
 async def answering() -> AsyncIterator[tuple[str, dict[str, bytes]]]:
-    """A server on loopback answering each path with the head scripted for it."""
     heads: dict[str, bytes] = {}
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -256,7 +241,6 @@ async def answering() -> AsyncIterator[tuple[str, dict[str, bytes]]]:
 
 @pytest.fixture
 def real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Loopback only: these tests reach a server on this machine by its literal address."""
     monkeypatch.setattr(socket, "getaddrinfo", _REAL_GETADDRINFO)
 
 
@@ -287,7 +271,6 @@ async def test_next_hop_lets_an_unreachable_address_through_to_the_tool() -> Non
 
 
 async def test_next_hop_never_swallows_a_refusal() -> None:
-    """A refusal raised by the guarded session's own check reaches the walk, not a None."""
 
     class _Refusing:
         def head(self, *_args: object, **_kwargs: object) -> object:
@@ -298,9 +281,6 @@ async def test_next_hop_never_swallows_a_refusal() -> None:
 
 
 def test_address_is_public_is_the_one_policy_the_pin_and_the_prewalk_share() -> None:
-    """The shared address rule (`sources.net` pins live connections through it): a public address
-    passes, every private/local/metadata one does not, and a string that is not an address at all is
-    not public rather than an error."""
     assert url_guard.address_is_public("93.184.216.34") is True
     assert url_guard.address_is_public("127.0.0.1") is False
     assert url_guard.address_is_public("10.0.0.5") is False
@@ -310,8 +290,6 @@ def test_address_is_public_is_the_one_policy_the_pin_and_the_prewalk_share() -> 
 
 
 class _Socket:
-    """A datagram socket whose connect fails for the families in `dead`."""
-
     def __init__(self, dead: set[int], family: int, *_args: object) -> None:
         self.dead, self.family = dead, family
 
@@ -336,6 +314,5 @@ class _Socket:
 def test_a_way_out_is_any_family_with_a_route(
     monkeypatch: pytest.MonkeyPatch, dead: set[int], way_out: bool
 ) -> None:
-    """An IPv6-only machine still has a way out; one with neither route has none."""
     monkeypatch.setattr(socket, "socket", lambda family, *rest: _Socket(dead, family, *rest))
     assert url_guard._has_a_route() is way_out

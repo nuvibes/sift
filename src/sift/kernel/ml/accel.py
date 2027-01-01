@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fetching the graphics-card runtime on request into the data directory, and proving it works.
-
-Verified wheel by wheel before unpacking; proved by running a model in a separate process."""
 
 from __future__ import annotations
 
@@ -36,11 +33,10 @@ log = get_logger(__name__)
 
 
 class AccelError(Exception):
-    """The graphics-card runtime could not be installed. The message is for a person to read."""
+    pass
 
 
 def refused_for_good(exc: FetchFailed) -> type[AccelError]:
-    """A refused certificate fails for good; built late, as the inference child imports this."""
     if not isinstance(exc, Untrusted):
         return AccelError
     from sift.kernel.jobs.queue_rows import JobFailedPermanently
@@ -50,23 +46,15 @@ def refused_for_good(exc: FetchFailed) -> type[AccelError]:
 
 @dataclass(frozen=True, slots=True)
 class Wheel:
-    """One package, pinned to the byte."""
-
     name: str
     version: str
     url: str
     digest: str
-    """SHA-256, as the index publishes it. Not the BLAKE3 the model files use: this one is quoted
-    from the publisher rather than measured here, and a digest anybody can check against the
-    published one is worth more than a faster one only Sift knows."""
     size_bytes: int
 
 
-#: Every part is load-bearing: the runtime Sift carries, the interpreter, and the CUDA generation.
 PIN = "1.28.0-cp313-cu13"
 
-#: Regenerate with `uv pip compile ... 'onnxruntime-gpu[cuda,cudnn]==<version>'` and keep only the
-#: GPU support and `nvidia-*` lines; the rest is already inside Sift, and a second numpy breaks it.
 WHEELS: tuple[Wheel, ...] = (
     Wheel(
         "onnxruntime-gpu",
@@ -119,36 +107,28 @@ WHEELS: tuple[Wheel, ...] = (
     ),
 )
 
-#: How much comes down the wire, so a screen can say so before anybody starts.
 TOTAL_BYTES = sum(wheel.size_bytes for wheel in WHEELS)
 
-#: Unpacked size; wheels and libraries coexist while the last unpacks, so `PEAK_BYTES` is the need.
 UNPACKED_BYTES = 1_800_000_000
 PEAK_BYTES = TOTAL_BYTES + UNPACKED_BYTES
 
-#: Written last, so an interrupted install never looks finished.
 _MARKER = "ready.json"
 
-#: Partly downloaded packages, inside the folder, so a resume costs only the remainder.
 _PARTS = ".parts"
 
 
-#: The runtime's corner of the device's model store.
 FOLDER = "accel"
 
 
 def directory(settings: Settings) -> Path:
-    """Where this exact set lives: once per device, beside the models."""
     return settings.models_dir / FOLDER / PIN
 
 
 def installed(settings: Settings) -> bool:
-    """Whether a complete installation is there; says nothing about whether the card works."""
     return (directory(settings) / _MARKER).is_file()
 
 
 def already_capable() -> bool:
-    """Whether the runtime Sift already imports drives a card, so nothing need be downloaded."""
     from sift.kernel.config import get_settings
 
     try:
@@ -159,7 +139,6 @@ def already_capable() -> bool:
 
 
 def capable_known() -> bool | None:
-    """`already_capable` for a screen: None while the runtime has not answered yet; never a wait."""
     from sift.kernel.config import get_settings
 
     try:
@@ -169,30 +148,23 @@ def capable_known() -> bool | None:
     return None if available is None else why_unusable("nvidia", available) is None
 
 
-# Held for ever, as `add_dll_directory` undoes itself when its handle is collected.
 _dll_directories: list[object] = []
 
-#: Directories already added, so `enable` stays idempotent: Windows' list overflows with a
-#: misleading "filename too long" (206) error.
+# quirk: Windows' list of DLL folders overflows when one is added again and again, as filename too long
 _dll_added: set[str] = set()
 
-#: Named so both answers can be tested on either system.
 _CAN_ADD_DLL_DIRECTORY = hasattr(os, "add_dll_directory")
 
 
 def enable(settings: Settings) -> bool:
-    """Make the installed runtime the one imported, before the import; False when there is none."""
     if not installed(settings):
         return False
     root = directory(settings)
-    # Everything touched is inside Sift's folder and this process; nothing system-wide changes.
     if str(root) not in sys.path:
-        # The front, so Sift's own processor build is not found first.
         sys.path.insert(0, str(root))
     if _CAN_ADD_DLL_DIRECTORY:
         found = library_directories(root)
         for where in found:
-            # Once each, for the life of the process. See `_dll_added`.
             if str(where) not in _dll_added:
                 _dll_directories.append(os.add_dll_directory(str(where)))
                 _dll_added.add(str(where))
@@ -201,7 +173,6 @@ def enable(settings: Settings) -> bool:
 
 
 def _put_first_on_the_path(directories: list[Path]) -> None:
-    r"""Also first on this process's PATH: the libraries' own imports use the ordinary search."""
     current = os.environ.get("PATH", "")
     already = {part.casefold() for part in current.split(os.pathsep) if part}
     adding = [str(one) for one in directories if str(one).casefold() not in already]
@@ -211,7 +182,6 @@ def _put_first_on_the_path(directories: list[Path]) -> None:
 
 
 def library_directories(root: Path) -> list[Path]:
-    r"""Every folder under `nvidia/` that holds a library, found by looking, not by a layout."""
     return sorted({found.parent for found in root.glob("nvidia/**/*.dll")})
 
 
@@ -221,7 +191,6 @@ async def install(
     progress: Progress | None = None,
     session_factory: SessionFactory | None = None,
 ) -> bool:
-    """Fetch and verify every package, then unpack; True when done, False when stopped."""
     return await install_set(
         directory(settings),
         WHEELS,
@@ -239,8 +208,6 @@ async def install_set(
     progress: Progress | None = None,
     session_factory: SessionFactory | None = None,
 ) -> bool:
-    """One pinned set into `root`: each package fetched and its digest checked, then all
-    unpacked and the marker written last; True when done, False when stopped."""
     unpinned = [wheel.name for wheel in wheels if not _pinned(wheel)]
     if unpinned:
         raise AccelError(
@@ -290,23 +257,19 @@ async def install_set(
         json.dumps({"pin": pin, "packages": {w.name: w.version for w in wheels}}, indent=2),
         "utf-8",
     )
-    # The kept answer about which devices work is now stale.
     forget_devices()
     log.info("ml.accel.installed", pin=pin, bytes=total_bytes)
     return True
 
 
-#: A digest is 64 hexadecimal characters; anything else is a pin nobody has filled in.
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def _pinned(wheel: Wheel) -> bool:
-    """Whether a package's digest is written down, so what arrives can be checked against it."""
     return bool(_DIGEST.fullmatch(wheel.digest)) and wheel.size_bytes > 0
 
 
 def remove(settings: Settings) -> None:
-    """Throw the whole set away; Sift made it and can fetch it all again."""
     root = directory(settings)
     shutil.rmtree(root, ignore_errors=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
     forget_devices()
@@ -314,7 +277,6 @@ def remove(settings: Settings) -> None:
 
 
 def _matches(path: Path, digest: str) -> bool:
-    """Whether a file on disk is exactly the one that was promised."""
     if not path.is_file():
         return False
     hasher = hashlib.sha256()
@@ -330,7 +292,6 @@ def _unpack_all(root: Path, files: list[tuple[Wheel, Path]]) -> None:
 
 
 def _unpack(root: Path, wheel: Wheel, archive: Path) -> None:
-    """Unzip one package, refusing a `.data` section this cannot install correctly."""
     with zipfile.ZipFile(archive) as bundle:
         for member in bundle.namelist():
             first = member.split("/", 1)[0]
@@ -339,7 +300,6 @@ def _unpack(root: Path, wheel: Wheel, archive: Path) -> None:
                     f"the {wheel.name} package has to be installed by a package installer, and "
                     "Sift only knows how to unpack the simple kind. Nothing was installed."
                 )
-            # Each member's place is proved inside the folder before anything is written.
             parts = member.rstrip("/").split("/")
             if any(part in ("", ".", "..") or ":" in part or "\\" in part for part in parts):
                 raise AccelError(f"the {wheel.name} package names a file outside the folder.")
@@ -352,10 +312,8 @@ def _unpack(root: Path, wheel: Wheel, archive: Path) -> None:
         bundle.extractall(root)
 
 
-#: A model every runtime build ships for its own tests, so nothing is fetched.
 _PROOF_MODEL = "mul_1.onnx"
 
-#: Long enough for a first CUDA context on a cold driver.
 _PROOF_TIMEOUT = 120.0
 
 _PROOF = """
@@ -384,7 +342,6 @@ print(json.dumps({"ok": True, "version": onnxruntime.__version__}))
 
 
 async def works(settings: Settings) -> str | None:
-    """Prove the card runs a model, in a process of its own; None when it does, else a reason."""
     if not installed(settings):
         return "You haven't downloaded GPU support yet."
 
@@ -393,9 +350,7 @@ async def works(settings: Settings) -> str | None:
 
 
 async def prove(argv: list[str], *, pin: str) -> str | None:
-    """Run a proof in a process of its own; None when it ran a model, else the reason it gave."""
     try:
-        # The limit covers starting the proof too.
         finished = await asyncio.wait_for(
             run_once(argv, time_limit=_PROOF_TIMEOUT), timeout=_PROOF_TIMEOUT
         )
@@ -409,7 +364,6 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     if finished.returncode == 0:
         log.info("ml.accel.proved", pin=pin)
         return None
-    # A failing runtime writes pages first; the sentence a person needs is at the end.
     said = _readable(finished.stderr or finished.stdout)
     log.warning("ml.accel.proof_failed", detail="\n".join(said[-8:])[:800])
     return (
@@ -418,26 +372,21 @@ async def prove(argv: list[str], *, pin: str) -> str | None:
     )
 
 
-#: Non-printable text from another program, removed here where a person's sentence is built.
 _UNREADABLE = re.compile(r"[^\x20-\x7e]+")
 
-#: The colour codes left once the escape character is gone.
 _COLOUR = re.compile(r"\[[0-9;]*m")
 
 
 def _readable(raw: bytes) -> list[str]:
-    r"""The child's output as lines; dropping zero bytes reads both its wide and UTF-8 halves."""
     return raw.replace(b"\x00", b"").decode("utf-8", "replace").strip().splitlines()
 
 
-#: A line naming the real load failure, preferred over the summarising last line.
 _A_REASON = re.compile(
     r"error loading|onnxruntimeerror|is missing|cannot find|failed to create", re.I
 )
 
 
 def _last_sentence(lines: list[str]) -> str:
-    """The line that best says why, made safe to put on a screen."""
     cleaned = [_COLOUR.sub("", _UNREADABLE.sub(" ", line)).strip() for line in lines]
     kept = [line for line in cleaned if line]
     for line in reversed(kept):

@@ -1,28 +1,3 @@
-// Every string a person reads in the client, found by where it is written: the one reader the
-// copy gates share.
-//
-// Read with the real parsers: Svelte's for the markup, TypeScript's for every script and markup
-// expression. A string is judged by WHERE it sits, in two strengths:
-//
-// - **Copy by position**: text between tags; an attribute or object field whose name is a copy
-//   name (`COPY_NAMES`); a toast's message; what a function named for words returns
-//   (`labelFor`, `sayWhen` ...); a bare word in a place declared by name (`NOUN_KEYS`,
-//   `WORD_ARGUMENTS`, `WORD_RETURNS`); the arms of a ternary or `??` that ends in one of those. Read
-//   whatever it looks like: `label: 'Faces'` is copy.
-// - **Copy by shape** (`copy-shape.js`): any other string in a value position (a table's value, an
-//   argument, an array element), read only when it is sentence-shaped (`'Nothing to review'`, not
-//   `'grid wide'`), a label of one word, a noun with its article, a template that puts a word
-//   beside a value, or a word's one-or-many form.
-//
-// Never read: comments; identifiers, import paths and types; a string compared against (`===`,
-// `case`, `in`) or used as a key; a log call's arguments; a class, a style, an address or an icon.
-//
-// ## What it reports
-//
-// `{ line, text, kind, control }` per string. `kind` says which rule found it. `control` is set
-// when the string names what a control DOES (a button's text, a confirm label, a menu row's label),
-// which is what the verb allow-list reads.
-
 import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 
@@ -36,17 +11,10 @@ import {
 } from './copy-shape.js';
 import { copyInInstaller, copyInManifest } from './copy-shell.js';
 
-/**
- * One string a person reads: the line it is on, its words, which rule found it, and whether it
- * names what a control does.
- *
- * @typedef {{ line: number, text: string, kind: string, control: boolean }} CopyString
+/** @typedef {{ line: number, text: string, kind: string, control: boolean }} CopyString
  */
 
-/**
- * How a string reads from where it sits (see `classify`).
- *
- * @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean, offWhen?: string, named?: boolean, capital?: boolean }} Reading
+/** @typedef {{ strength: 'position' | 'shape', kind: string, control: boolean, offWhen?: string, named?: boolean, capital?: boolean }} Reading
  */
 
 /** @typedef {{ offset: number, text: string, kind: string, control: boolean }} CodeString A copy string, by its offset into the code it was found in. */
@@ -57,12 +25,7 @@ import { copyInInstaller, copyInManifest } from './copy-shell.js';
 /** @typedef {import('svelte/compiler').AST.ExpressionTag} ExpressionTag */
 /** @typedef {Fragment | Fragment['nodes'][number]} TemplateNode A fragment, or anything one holds. */
 
-/**
- * The fragments a block holds, under the names Svelte gives them: `{#if}` its `consequent` and
- * `alternate`, `{#each}` its `body` and `fallback`, `{#await}` its `pending`, `then` and `catch`,
- * `{#key}` its `fragment`, `{#snippet}` its `body`. A block has only its own, and any may be null.
- *
- * @typedef {{
+/** @typedef {{
  *   fragment?: Fragment | null,
  *   consequent?: Fragment | null,
  *   alternate?: Fragment | null,
@@ -74,13 +37,9 @@ import { copyInInstaller, copyInManifest } from './copy-shell.js';
  * }} BlockFragments
  */
 
-/**
- * The control a run of markup text sits in: `open` until its label has started.
- *
- * @typedef {{ open: boolean }} ControlLabel
+/** @typedef {{ open: boolean }} ControlLabel
  */
 
-/** Attribute and field names whose value is copy, whatever it looks like. */
 export const COPY_NAMES = new Set([
 	'action',
 	'actionLabel',
@@ -121,14 +80,8 @@ export const COPY_NAMES = new Set([
 	'why'
 ]);
 
-/**
- * Marks typed where a character belongs (an arrow, three full stops), which a run of markup text
- * can hold with no word beside it. The `typography` list judges them; this only makes sure a text
- * made of nothing else is read at all.
- */
 const TYPED_MARK = /->|<-|=>|\.\.\./;
 
-/** Attribute and field names whose value is never copy: styling, addresses, keys, identities. */
 export const NOT_COPY_NAMES = new Set([
 	'as',
 	'autocomplete',
@@ -142,11 +95,8 @@ export const NOT_COPY_NAMES = new Set([
 	'id',
 	'inputmode',
 	'key',
-	// The client's own addresses: a settings section's id, a screen's tab, never words.
 	'section',
 	'show',
-	// A settings-search entry's other names for a block: old words on purpose, so a person who
-	// types the word the screen once said still finds it. Searched, never shown.
 	'keywords',
 	'kind',
 	'lang',
@@ -160,7 +110,6 @@ export const NOT_COPY_NAMES = new Set([
 	'srcset',
 	'style',
 	'target',
-	// A canvas's settings.
 	'textAlign',
 	'textBaseline',
 	'tone',
@@ -170,16 +119,11 @@ export const NOT_COPY_NAMES = new Set([
 	'width'
 ]);
 
-/** A function or variable whose name says it holds words: what it returns is copy by position. */
 const WORDY_NAME =
 	/(label|title|heading|word|say|sentence|text|message|caption|noun|verb|hint|help|tooltip|summary|phrase|toast|reason|explain|describe)/i;
 
-// A bare word looks like a wire value, so the places that hold one are declared by name.
-
-/** The keys a noun table holds its words under: `{ one: 'Site', many: 'Sites' }`. */
 export const NOUN_KEYS = new Set(['one', 'many', 'plural']);
 
-/** The helpers handed bare words, each with the places of its arguments that are words. */
 export const WORD_ARGUMENTS = new Map([
 	['#done', [1]],
 	['announceSkipped', [1]],
@@ -192,7 +136,6 @@ export const WORD_ARGUMENTS = new Map([
 	['undoneLine', [1, 2]]
 ]);
 
-/** The functions that return bare words, beside every one whose name ends in `Said`. */
 export const WORD_RETURNS = new Set([
 	'askConsequence',
 	'copies',
@@ -227,15 +170,11 @@ const holdsWords = (name, tableName) =>
 	WORDY_NAME.test(name) ||
 	WORDY_NAME.test(tableName);
 
-/** Whether what a function returns is words. @param {string} name */
+/** @param {string} name */
 const returnsWords = (name) =>
 	WORDY_NAME.test(name) || WORD_RETURNS.has(name) || /Said$/.test(name);
 
-/**
- * Whether an argument is one a helper in `WORD_ARGUMENTS` puts on screen. A count comes first, so a
- * call that opens with a string is another function of the same name.
- *
- * @param {ts.CallExpression | ts.NewExpression} call
+/** @param {ts.CallExpression | ts.NewExpression} call
  * @param {ts.Node} argument
  */
 function isAWordArgument(call, argument) {
@@ -251,7 +190,7 @@ function isAWordArgument(call, argument) {
 	return at === 0 || textOf(given[0]) === null;
 }
 
-/** Whether a call adds words to a list, told by the list's name or what returns the list. @param {ts.CallExpression | ts.NewExpression} call */
+/** @param {ts.CallExpression | ts.NewExpression} call */
 function addsWords(call) {
 	const list = listAddedTo(call);
 	if (!list) return false;
@@ -263,18 +202,13 @@ function addsWords(call) {
 const argumentStrength = (call, argument) =>
 	isAWordArgument(call, argument) || addsWords(call) ? 'position' : 'shape';
 
-/** Calls whose first argument is a message a person reads. */
 const TOAST_CALL =
 	/^(?:toasts?|notify)\.(?:show|success|error|info|warn|warning)$|^(?:alert|confirm)$/;
 
-/** Calls whose arguments are never copy: logs, the DOM, storage, addresses, patterns. */
 const NOT_COPY_CALL =
 	/^(?:console\.\w+|log\.\w+|require|import|goto|fetch|api\.\w+|new URL|URL|URLSearchParams|RegExp|new RegExp|[\w.?]+\.(?:querySelector(?:All)?|getElementById|closest|matches|addEventListener|removeEventListener|setAttribute|getAttribute|hasAttribute|removeAttribute|toggleAttribute|getPropertyValue|setProperty|removeProperty|getItem|setItem|removeItem|startsWith|endsWith|includes|indexOf|lastIndexOf|split|replace|replaceAll|match|matchAll|test|join|padStart|padEnd|get|set|has|delete|add|toggle|contains|dispatchEvent|postMessage|createElement|createComment|localeCompare|toLocaleString|toLocaleDateString|toLocaleTimeString|search|searchParams\.\w+|matchMedia))$/;
 
-/**
- * The words of a string node, a substitution read as a space.
- *
- * @param {ts.Node} node
+/** @param {ts.Node} node
  * @returns {string | null}
  */
 function textOf(node) {
@@ -297,15 +231,13 @@ const TRANSPARENT = new Set([
 	ts.SyntaxKind.ArrayLiteralExpression
 ]);
 
-/** Svelte's runes that hand back what they are given, so the variable's name says what it is. */
 const RUNE = /^\$(?:derived|state|state\.raw|bindable)$/;
 
-/** Whether a node only hands on the value it holds. @param {ts.Node} at @param {ts.Node} child */
+/** @param {ts.Node} at @param {ts.Node} child */
 const passesOn = (at, child) =>
 	TRANSPARENT.has(at.kind) ||
 	(ts.isCallExpression(at) && child !== at.expression && RUNE.test(at.expression.getText()));
 
-/** The rune a function is handed to, so the function answers for the variable. */
 const RUNE_BY = /^\$derived\.by$/;
 
 /** @type {Set<ts.SyntaxKind>} */
@@ -316,10 +248,7 @@ const PASSING_OPERATORS = new Set([
 	ts.SyntaxKind.AmpersandAmpersandToken
 ]);
 
-/**
- * The name a property, variable or function is written under, or ''.
- *
- * @param {ts.NamedDeclaration | undefined} node
+/** @param {ts.NamedDeclaration | undefined} node
  * @returns {string}
  */
 function nameOf(node) {
@@ -330,14 +259,10 @@ function nameOf(node) {
 	return '';
 }
 
-/**
- * The function a `return` or an arrow body belongs to, named as it is called.
- *
- * @param {ts.Node} node
+/** @param {ts.Node} node
  * @returns {string}
  */
 function enclosingFunctionName(node) {
-	// A source file's `parent` is undefined, whatever the type says: that is where the walk ends.
 	for (let at = /** @type {ts.Node | undefined} */ (node); at; at = at.parent) {
 		if (ts.isFunctionDeclaration(at) || ts.isMethodDeclaration(at)) return nameOf(at);
 		if (ts.isArrowFunction(at) || ts.isFunctionExpression(at)) {
@@ -353,10 +278,7 @@ function enclosingFunctionName(node) {
 	return '';
 }
 
-/**
- * Whether an object literal is a control: it carries a label and something that runs.
- *
- * @param {ts.ObjectLiteralExpression} object
+/** @param {ts.ObjectLiteralExpression} object
  * @returns {boolean}
  */
 function isAControl(object) {
@@ -374,11 +296,7 @@ function isAControl(object) {
 	});
 }
 
-/**
- * Whether an object literal is a row of another row's `children`: a submenu under a verb, whose
- * label names what the verb is aimed at ("All 12 on this page" under Confirm), not a second verb.
- *
- * @param {ts.ObjectLiteralExpression} object
+/** @param {ts.ObjectLiteralExpression} object
  * @returns {boolean}
  */
 function isASubmenuRow(object) {
@@ -387,11 +305,7 @@ function isASubmenuRow(object) {
 	return Boolean(at && ts.isPropertyAssignment(at) && nameOf(at) === 'children');
 }
 
-/**
- * The functions whose rows are a submenu, each called as `children: rowsOf(...)`. Filled by the
- * caller from the whole tree (`submenuCalls`), since the two are written in different files.
- *
- * @type {Set<string>}
+/** @type {Set<string>}
  */
 let submenuBuilders = new Set();
 
@@ -400,18 +314,13 @@ export function readRowsOf(names) {
 	submenuBuilders = new Set(names);
 }
 
-/**
- * Every `children: name(...)` in a source, markup included, with the label of the row it sits in.
- *
- * @param {string} source
+/** @param {string} source
  * @returns {{ name: string, parent: string }[]}
  */
 export function submenuCalls(source) {
 	/** @type {{ name: string, parent: string }[]} */
 	const found = [];
 	for (const call of source.matchAll(/\bchildren:\s*([A-Za-z_$][\w$]*)\(/g)) {
-		// The row the call sits in: the nearest object literal around it that has a label of its
-		// own. A spread (`...(boxes ? { children: rows() } : { run })`) is part of the row around it.
 		let open = call.index;
 		for (let level = 0; level < 3 && open > 0; level += 1) {
 			let depth = 0;
@@ -428,7 +337,6 @@ export function submenuCalls(source) {
 				if (char === '{') depth += 1;
 				else if (char === '}' && depth-- === 0) break;
 			}
-			// Its own label, at its own depth: a nested row's label is not the parent's.
 			let own = source.slice(open, close);
 			for (let before = ''; before !== own;) {
 				before = own;
@@ -445,16 +353,11 @@ export function submenuCalls(source) {
 	return found;
 }
 
-/**
- * Whether an object literal is a row a submenu function returns: written in the array literal a
- * function in `submenuBuilders` returns.
- *
- * @param {ts.ObjectLiteralExpression} object
+/** @param {ts.ObjectLiteralExpression} object
  * @returns {boolean}
  */
 function isABuiltSubmenuRow(object) {
 	if (submenuBuilders.size === 0) return false;
-	// Out through the array (TRANSPARENT holds it) to what holds the array.
 	let inner = /** @type {ts.Node} */ (object);
 	let returned = object.parent;
 	let throughAnArray = false;
@@ -469,11 +372,7 @@ function isABuiltSubmenuRow(object) {
 	return isReturned && submenuBuilders.has(enclosingFunctionName(returned));
 }
 
-/**
- * Whether a label is the one a control wears while it is off (`off ? 'Hidden item' : 'Open'`
- * beside `disabled={off}`), which names no act. `branches` are the conditionals it sits in.
- *
- * @param {{ condition: string, whenTrue: boolean }[]} branches
+/** @param {{ condition: string, whenTrue: boolean }[]} branches
  * @param {string | undefined} offWhen the control's `disabled` expression, as written
  * @returns {boolean}
  */
@@ -488,10 +387,7 @@ function saysWhyItIsOff(branches, offWhen) {
 	);
 }
 
-/**
- * The `disabled` expression an object literal control carries, as written, if any.
- *
- * @param {ts.ObjectLiteralExpression} object
+/** @param {ts.ObjectLiteralExpression} object
  * @returns {string | undefined}
  */
 function offWhenOf(object) {
@@ -503,13 +399,12 @@ function offWhenOf(object) {
 	return undefined;
 }
 
-/** A style or key name in a pane's copy module holds words, read by their shape. @param {ts.Node} at @param {string} name @returns {Reading | null} */
+/** @param {ts.Node} at @param {string} name @returns {Reading | null} */
 const inACopyModule = (at, name) =>
 	insideCopyModule(at)
 		? { strength: 'shape', kind: `field:${name}`, control: false, named: true }
 		: null;
 
-/** The never-copy names a label is also written under: `{ name: 'Length', value: 'Unknown' }`. */
 const LABEL_OR_ADDRESS = new Set(['section', 'show', 'value']);
 
 /** @param {string} name @returns {Reading | null} */
@@ -521,7 +416,7 @@ const labelUnder = (name) =>
 /** @param {ts.PropertyAssignment} at @param {string} name */
 const neverCopy = (at, name) => inACopyModule(at, name) ?? labelUnder(name);
 
-/** A value read by the name it is held under. @param {string} name @param {string} kind @returns {Reading | null} */
+/** @param {string} name @param {string} kind @returns {Reading | null} */
 function heldUnder(name, kind) {
 	if (NOT_COPY_NAMES.has(name)) return null;
 	if (COPY_NAMES.has(name) || WORDY_NAME.test(name))
@@ -529,14 +424,7 @@ function heldUnder(name, kind) {
 	return { strength: 'shape', kind, control: false };
 }
 
-/**
- * How one string literal reads, from where it sits: `null` for never copy, else
- * `{ strength: 'position' | 'shape', kind, control }`.
- *
- * `top` is the strength the outermost expression was handed by its markup context: text
- * between tags or a copy attribute is 'position', any other attribute 'shape'.
- *
- * @param {ts.Node} literal
+/** @param {ts.Node} literal
  * @param {Reading | null} top
  * @returns {Reading | null}
  */
@@ -553,7 +441,6 @@ function classify(literal, top) {
 	for (;;) {
 		if (!at || ts.isSourceFile(at)) return unlessOff(top);
 		if (ts.isExpressionStatement(at)) {
-			// A markup expression is parsed as one statement: reaching it is reaching the markup.
 			return ts.isSourceFile(at.parent) && top ? unlessOff(top) : null;
 		}
 		if (passesOn(at, child)) {
@@ -584,7 +471,6 @@ function classify(literal, top) {
 		if (child !== at.initializer) return null;
 		const name = nameOf(at);
 		if (NOT_COPY_NAMES.has(name)) return neverCopy(at, name);
-		// A lookup table's value is copy when the TABLE is named for words: `LABELS.canceled`.
 		let table = ts.isObjectLiteralExpression(at.parent) ? at.parent.parent : null;
 		while (table && TRANSPARENT.has(table.kind)) table = table.parent;
 		const tableName =
@@ -649,7 +535,7 @@ function classify(literal, top) {
 	return held === undefined ? { strength: 'shape', kind: 'value', control: false } : held;
 }
 
-/** What `=` hands its target; any other operator's operand is never copy. @param {ts.BinaryExpression} at @param {ts.Node} child @returns {Reading | null} */
+/** @param {ts.BinaryExpression} at @param {ts.Node} child @returns {Reading | null} */
 function assigned(at, child) {
 	if (at.operatorToken.kind !== ts.SyntaxKind.EqualsToken || child !== at.right) return null;
 	const target = at.left;
@@ -661,7 +547,7 @@ function assigned(at, child) {
 	return heldUnder(name, `assigned:${name}`);
 }
 
-/** A prop's or a parameter's default, or undefined. @param {ts.Node} at @param {ts.Node} child @returns {Reading | null | undefined} */
+/** @param {ts.Node} at @param {ts.Node} child @returns {Reading | null | undefined} */
 function defaulted(at, child) {
 	if (!(ts.isBindingElement(at) || ts.isParameter(at)) || child !== at.initializer)
 		return undefined;
@@ -674,14 +560,7 @@ function defaulted(at, child) {
 	return heldUnder(name, `default:${name}`);
 }
 
-/**
- * Whether a literal is written inside a pane's copy module: the object a `const COPY = { ... }`
- * declares (`settings-ui/<Pane>.search.ts`).
- *
- * Every string in one is on a screen whatever its key, one word included. The nearest declaration
- * decides, so a function's own `const` is judged as itself.
- *
- * @param {ts.Node} node
+/** @param {ts.Node} node
  * @returns {boolean}
  */
 function insideCopyModule(node) {
@@ -691,11 +570,7 @@ function insideCopyModule(node) {
 	return false;
 }
 
-/**
- * Whether a string read by its shape is words. Under a name that is an address as often as a label
- * (`capital`), only a label's capital tells them apart.
- *
- * @param {ts.Node} node @param {string} text @param {Reading} reading
+/** @param {ts.Node} node @param {string} text @param {Reading} reading
  */
 function wordsByShape(node, text, reading) {
 	if (reading.capital && !/^[A-Z][a-z]/.test(text)) return false;
@@ -704,12 +579,7 @@ function wordsByShape(node, text, reading) {
 	);
 }
 
-/**
- * Every copy string in a run of TypeScript, as `{ offset, text, kind, control }`.
- *
- * `top` is how the markup that holds this code reads it (see `classify`), or null for a script.
- *
- * @param {string} code
+/** @param {string} code
  * @param {Reading | null} top
  * @returns {CodeString[]}
  */
@@ -741,13 +611,11 @@ function stringsInCode(code, top) {
 					});
 				} else if (hasWords(text)) short.push({ node, text, reading });
 			}
-			// A template's substitutions may hold words of their own: `${n === 1 ? 'file' : 'files'}`.
 			if (!ts.isTemplateExpression(node)) return;
 		}
 		ts.forEachChild(node, visit);
 	};
 	visit(file);
-	// One arm read makes the other arms of its ternary copy: `n === 1 ? 'it stays' : 'they stay'`.
 	for (const one of short) {
 		if (pluralForm(one.node, one.text) || armsOf(one.node).some((arm) => kept.has(arm))) {
 			found.push({
@@ -761,7 +629,7 @@ function stringsInCode(code, top) {
 	return found.sort((a, b) => a.offset - b.offset);
 }
 
-/** The other literal arms of a literal's ternaries. @param {ts.Node} literal @returns {ts.Node[]} */
+/** @param {ts.Node} literal @returns {ts.Node[]} */
 function armsOf(literal) {
 	/** @type {(node: ts.Node) => ts.Node} */
 	const unwrapped = (node) =>
@@ -787,13 +655,7 @@ function armsOf(literal) {
 	return arms;
 }
 
-/**
- * The strings a pane's copy module declares, by dotted path: `{ 'scan.name': 'Scan now', ... }`.
- *
- * A label written `{COPY.scan.name}` names its verb in the module, not in the markup. Only the
- * COPY object's string literals are read.
- *
- * @param {string} moduleSource
+/** @param {string} moduleSource
  * @returns {Map<string, string>}
  */
 export function copyModuleStrings(moduleSource) {
@@ -840,13 +702,9 @@ export function copyModuleStrings(moduleSource) {
 	return strings;
 }
 
-/** `{COPY.scan.name}` as the markup writes it: the module's own name, then the path. */
 const COPY_REFERENCE = /^\s*COPY((?:\.[A-Za-z_$][\w$]*)+)\s*$/;
 
-/**
- * The module a component's `import { COPY } from './X.search'` names, or null.
- *
- * @param {string} scriptSource
+/** @param {string} scriptSource
  * @returns {string | null}
  */
 function copyModuleOf(scriptSource) {
@@ -854,14 +712,12 @@ function copyModuleOf(scriptSource) {
 	return found ? found[1] : null;
 }
 
-/** Whether an attribute whose name says nothing holds words. @param {string} text @param {string} name */
+/** @param {string} text @param {string} name */
 const wordsInAttribute = (text, name) =>
 	sentenceShaped(text) || labelShapedIn(text, `attribute:${name}`);
 
-/** The element names whose own text is a control's label. */
 const CONTROL_ELEMENTS = /^(?:button|Button|IconButton|MenuItem|ActionButton|LinkButton)$/;
 
-/** Attributes that name what a control does, wherever they are written. */
 const CONTROL_ATTRIBUTES = new Set(['confirmLabel', 'cancelLabel', 'actionLabel']);
 
 /**
@@ -870,26 +726,19 @@ const CONTROL_ATTRIBUTES = new Set(['confirmLabel', 'cancelLabel', 'actionLabel'
  */
 const lineAt = (source, offset) => source.slice(0, offset).split('\n').length;
 
-/**
- * Where a node of a component's script sits in its source: acorn's offsets, which `estree` omits.
- *
- * @param {import('estree').Node} node
+/** @param {import('estree').Node} node
  * @returns {{ start: number, end: number }}
  */
 const spanOf = (node) =>
 	/** @type {import('estree').Node & { start: number, end: number }} */ (node);
 
-/**
- * A Svelte component's copy.
- *
- * @param {string} source
+/** @param {string} source
  * @param {ModuleResolver | null} resolveModule
  * @returns {CopyString[]}
  */
 function copyInSvelte(source, resolveModule) {
 	/** @type {CopyString[]} */
 	const found = [];
-	/* The pane's copy module, when the component imports one and the caller can read it. */
 	/** @type {Map<string, string> | null} */
 	let moduleStrings = null;
 	/**
@@ -916,10 +765,7 @@ function copyInSvelte(source, resolveModule) {
 		}
 	}
 
-	/**
-	 * A control label written as a reference into the copy module, resolved to its words.
-	 *
-	 * @param {ExpressionTag} tag
+	/** @param {ExpressionTag} tag
 	 * @returns {string | null}
 	 */
 	const referenced = (tag) => {
@@ -930,21 +776,17 @@ function copyInSvelte(source, resolveModule) {
 		return moduleStrings.get(match[1].slice(1)) ?? null;
 	};
 
-	/**
-	 * An expression in the markup, read with the strength its context gives it.
-	 *
-	 * @param {{ expression: import('estree').Expression }} tag
+	/** @param {{ expression: import('estree').Expression }} tag
 	 * @param {Reading | null} top
 	 */
 	const expression = (tag, top) => {
 		const { start, end } = spanOf(tag.expression);
-		// Parenthesised so an object literal is not read as a block; the offset steps back one.
 		for (const one of stringsInCode(`(${source.slice(start, end)})`, top)) {
 			push(start + one.offset - 1, one.text, one.kind, one.control);
 		}
 	};
 
-	/** A handler, read as a script. @param {import('svelte/compiler').AST.Attribute} attribute */
+	/** @param {import('svelte/compiler').AST.Attribute} attribute */
 	const handler = (attribute) => {
 		if (!/^on/.test(attribute.name)) return false;
 		for (const part of Array.isArray(attribute.value) ? attribute.value : [attribute.value]) {
@@ -953,11 +795,7 @@ function copyInSvelte(source, resolveModule) {
 		return true;
 	};
 
-	/**
-	 * A tag read in one look: a comment for nothing, a snippet's call, raw markup and a constant for
-	 * the strings in their code. A list's own expression is read here and its body by the walk.
-	 *
-	 * @param {any} node
+	/** @param {any} node
 	 * @returns {boolean} whether nothing in it is left to walk
 	 */
 	const readWhole = (node) => {
@@ -975,15 +813,12 @@ function copyInSvelte(source, resolveModule) {
 	 */
 	const visit = (node, control) => {
 		if (!node || typeof node !== 'object') return;
-		// `control` is null, or the label of the control this text sits in: only its FIRST words name
-		// what the control does ("Show {n} more" starts with Show; "more" is not a label).
 		if (node.type === 'Text') {
 			const text = node.data.replace(/\s+/g, ' ').trim();
 			if (/[A-Za-z]{2,}/.test(text)) {
 				push(node.start, text, 'text', Boolean(control?.open));
 				if (control) control.open = false;
 			} else if (TYPED_MARK.test(text)) {
-				// "12 -> 12" is a number, a typed arrow and a number: read for how it is written.
 				push(node.start, text, 'text', false);
 			}
 			return;
@@ -994,8 +829,6 @@ function copyInSvelte(source, resolveModule) {
 			if (words !== null) push(node.start, words, 'copy-module', true);
 			else
 				expression(node, { strength: 'position', kind: 'text', control: Boolean(control?.open) });
-			// Whatever it held, the label has started: with its own words if the expression had
-			// any, with data ("{n} more") if not, and a label that opens with data names no verb.
 			if (control) control.open = false;
 			return;
 		}
@@ -1003,12 +836,9 @@ function copyInSvelte(source, resolveModule) {
 			const attributes = node.attributes.filter((one) => one.type === 'Attribute');
 			const has = (/** @type {string} */ name) => attributes.some((one) => one.name === name);
 			const disabled = attributes.find((one) => one.name === 'disabled');
-			// Three controls name no act: one always turned off says why, a toggle (`pressed`) names
-			// its option, and a handle that is dragged names the point it marks.
 			const namesNoAct =
 				disabled?.value === true || has('pressed') || (has('onpointerdown') && !has('onclick'));
 			const isControl = CONTROL_ELEMENTS.test(node.name ?? '') && !namesNoAct;
-			// A control turned off now and then: the label it wears while off says why.
 			const offValue = disabled && disabled.value !== true ? disabled.value : null;
 			const offTag = Array.isArray(offValue) ? offValue[0] : offValue;
 			const offWhen =
@@ -1028,8 +858,6 @@ function copyInSvelte(source, resolveModule) {
 					: attribute.value === true
 						? []
 						: [attribute.value];
-				// Words and substitutions are one string: "Move {entry} up", never "Move" and "up". One
-				// that opens with a substitution keeps its gap, so it names no verb.
 				const mixed = parts.length > 1 && parts.some((part) => part.type === 'Text') ? parts : null;
 				if (mixed) {
 					const words = mixed
@@ -1048,8 +876,6 @@ function copyInSvelte(source, resolveModule) {
 							push(part.start, text, `attribute:${name}`, namesTheValue);
 						}
 					} else if (part.type === 'ExpressionTag') {
-						// Only a value's FIRST part names the control: in "Delete {n} {copies}" the
-						// substitution's words come after the verb.
 						const namesTheControl = namesTheValue && (!mixed || part === mixed[0]);
 						const words = namesTheControl ? referenced(part) : null;
 						if (words !== null) {
@@ -1072,7 +898,6 @@ function copyInSvelte(source, resolveModule) {
 			visit(node.fragment, isControl ? { open: true } : control);
 			return;
 		}
-		// What is left is a fragment, a block or a tag; a block keeps its fragments under these names.
 		const inner = /** @type {BlockFragments} */ (node);
 		for (const key of /** @type {const} */ ([
 			'fragment',
@@ -1094,10 +919,7 @@ function copyInSvelte(source, resolveModule) {
 	return found;
 }
 
-/**
- * A `.ts` module's copy.
- *
- * @param {string} source
+/** @param {string} source
  * @returns {CopyString[]}
  */
 function copyInScript(source) {
@@ -1109,14 +931,7 @@ function copyInScript(source) {
 	}));
 }
 
-/**
- * Every string a person reads in one client source file.
- *
- * `where` is the path under `src`. `resolveModule(specifier)` hands back the source of the pane's
- * copy module (`./X.search`), so a label written `{COPY.x}` is read as its words. A file a parser
- * refuses is one entry of kind `unreadable`, so a gate can fail on it.
- *
- * @param {string} source
+/** @param {string} source
  * @param {string} where
  * @param {ModuleResolver | null} [resolveModule]
  * @returns {CopyString[]}
@@ -1127,7 +942,6 @@ export function copyIn(source, where, resolveModule = null) {
 	try {
 		return where.endsWith('.svelte') ? copyInSvelte(source, resolveModule) : copyInScript(source);
 	} catch (error) {
-		/* What was thrown, by its message when it carries one. */
 		const message =
 			(typeof error === 'object' || typeof error === 'function') &&
 			error !== null &&

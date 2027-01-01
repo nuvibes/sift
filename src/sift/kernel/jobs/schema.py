@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The `jobs` table.
-
-One table. Everything slow in Sift (scanning a folder, probing a file, making a thumbnail,
-downloading, transcoding, emptying the trash) is a row in it, and the row is the only thing
-that survives a restart. Nothing about a job lives in memory that is not first written here.
-"""
 
 from __future__ import annotations
 
@@ -24,9 +18,6 @@ log = get_logger(__name__)
 COMPONENT = "jobs"
 VERSION = 25
 
-# The state list is repeated in `JobState`, since a CHECK takes no placeholder; a test holds the two
-# in step. `paused` is a state, not a flag, so nothing that asks of the state can claim it.
-# `to_read` is a walk's files still to read by media kind, as JSON; NULL until it is counted.
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS jobs (
   id           TEXT PRIMARY KEY,
@@ -86,62 +77,29 @@ CREATE TABLE IF NOT EXISTS jobs (
 )
 """
 
-# The queue is ordered BY ID, not by the wall clock: `created_at` is a wall-clock second and a
-# clock steps backwards, while an id is a ULID minted under a floor that never goes down
-# (`kernel.ids.new_id`), so it is the order the jobs were queued in whatever the clock did.
-# The claim's scan path: the oldest queued job of the highest priority, and nothing else read.
-# `run_after` last, so the claim's condition and a count of the line (`_POSITIONS` in the queue)
-# are answered from the index without reading a row. Version 14.
 _CLAIM_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_claim_by_id ON jobs(state, priority, id, run_after)"
 )
 
 _INDEXES = (
     _CLAIM_INDEX,
-    # The watchdog's: running rows whose heartbeat has gone quiet.
     "CREATE INDEX IF NOT EXISTS ix_jobs_watchdog ON jobs(state, heartbeat_at)",
-    # Fan-out. Rolling a child's progress up to its parent, cancelling a parent's whole tree, and
-    # the cascade behind the foreign key all filter on this; without it each one is a full scan.
     "CREATE INDEX IF NOT EXISTS ix_jobs_parent ON jobs(parent_id)",
-    # The queue SCREEN: the newest rows of one state. The unfiltered list is the primary key's own
-    # index walked backwards and needs nothing here.
     "CREATE INDEX IF NOT EXISTS ix_jobs_state_by_id ON jobs(state, id)",
-    # A family's steps counted by state, and whether any is failed or running: each one a seek on
-    # (family, state), capped, rather than a walk of the tree. See `JobQueue.step_counts`.
     "CREATE INDEX IF NOT EXISTS ix_jobs_family ON jobs(root_id, state)",
-    # A family's steps listed in the order they were handed out, a page at a time.
     "CREATE INDEX IF NOT EXISTS ix_jobs_family_by_id ON jobs(root_id, id)",
-    # The top rows, newest first: the page Activity folds. Partial, so it holds the tops only.
-    # `root_id = id` rather than `parent_id IS NULL` (the same rows) because the planner meets the
-    # second with `ix_jobs_parent` and sorts every top instead; see `_FILTERS` in the queue.
     "CREATE INDEX IF NOT EXISTS ix_jobs_tops_by_id ON jobs(id) WHERE root_id = id",
-    # Each type's newest run, which the prune never takes (see `_PRUNE_SETTLED`). Partial, so it
-    # holds settled runs only. The WHERE must match the prune's own terms word for word, or the
-    # planner cannot use it.
     "CREATE INDEX IF NOT EXISTS ix_jobs_last_run ON jobs(type, updated_at, id)"
     " WHERE state IN ('done', 'canceled') AND started_at IS NOT NULL",
 )
 
-# The live questions asked of one kind of work, and the quiet rows Activity leaves out. Version 13.
-#
-# A live row (waiting, running, held) is a handful among a table of settled ones, and the
-# statistics are taken when the queue is empty, so they say a state holds a fifth of the table:
-# with no index that starts from the type, "is any of this type waiting" is a read of every row.
 _BY_TYPE_INDEXES = (
-    # Every question about one type: its rows in one state, newest first; how many it has in each
-    # state; whether any is live. Type first, so a count of a type is a range of this index, and
-    # `id` last, so a page of one type in one state is read in the order the list draws it.
     "CREATE INDEX IF NOT EXISTS ix_jobs_by_type ON jobs(type, state, id)",
-    # The tops nobody pressed, by type and state: what the list's `quiet` rule leaves out, counted.
-    # Partial, so the count reads these rows only, and its WHERE is the rule's own two terms word
-    # for word (`_QUIET_COUNT_HEAD`), or the planner cannot use it.
     "CREATE INDEX IF NOT EXISTS ix_jobs_unpressed_tops ON jobs(type, state)"
     " WHERE root_id = id AND requested_by IS NULL",
 )
 
 
-# The rows by type and state, kept by the table's own triggers, so the tallies above the queue are
-# a read of a few dozen rows rather than of every job a week holds. Version 16.
 _CREATE_TALLIES = """
 CREATE TABLE IF NOT EXISTS job_tallies (
   type  TEXT NOT NULL,
@@ -177,9 +135,6 @@ _COUNT_INTO_TALLIES = """
 INSERT INTO job_tallies (type, state, n) SELECT type, state, COUNT(*) FROM jobs GROUP BY type, state
 """
 
-# The settled rows of the current run and of the last minutes, read without the week behind them.
-# Partial, and each WHERE is its reader's term word for word (`queue_reads`), or the planner cannot
-# use it.
 _SETTLED_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_settled_by_created ON jobs(created_at, state, type)"
     " WHERE state IN ('done', 'failed')",
@@ -188,9 +143,6 @@ _SETTLED_INDEXES = (
 )
 
 
-# The same by family and timing: what a family's hold or quiet hours keeps back. NULL timing is '',
-# and a row reaching nought goes. No index past the key: a read scans a few thousand rows, while an
-# index would cost every state move. Version 17.
 _CREATE_FAMILY_TALLIES = """
 CREATE TABLE IF NOT EXISTS job_family_tallies (
   root_id TEXT NOT NULL,
@@ -237,21 +189,15 @@ INSERT INTO job_family_tallies (root_id, state, type, timing, n)
 SELECT COALESCE(root_id, id), state, type, COALESCE(timing, ''), COUNT(*) FROM jobs GROUP BY 1, 2, 3, 4
 """
 
-# The waiting rows put off to later, few however long the queue: what a tally cannot know, since
-# "later" moves with the clock. Its WHERE is its readers' terms word for word.
 _LATER_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_queued_later ON jobs(run_after)"
     " WHERE state = 'queued' AND run_after IS NOT NULL"
 )
 
 
-# What the claim and the queue's "is this already asked for" read, few rows however long the queue.
-# Each WHERE is its readers' terms word for word. Version 18.
 _LIVE_INDEXES = (
-    # The claim's seek per kind of work and timing: the most urgent, oldest row that never waited.
     "CREATE INDEX IF NOT EXISTS ix_jobs_claim_heads ON jobs(type, timing, priority, id)"
     " WHERE state = 'queued' AND run_after IS NULL",
-    # One job, by its type and exact payload, among the live rows only.
     "CREATE INDEX IF NOT EXISTS ix_jobs_live_payload ON jobs(type, payload)"
     " WHERE state IN ('queued', 'running', 'blocked', 'paused')",
 )
@@ -273,9 +219,6 @@ async def _keep_tallies(connection: Connection) -> None:
         await connection.execute(statement)
 
 
-# A long job's plan, written before it starts, and how far it got: a walk's restart carries on from
-# the last settled batch. `worker_id` is the claim that settled it, so boot can tell a restart that
-# cut work short from a job that never got anywhere. Gone with the job. Version 19.
 _CREATE_PLAN = """
 CREATE TABLE IF NOT EXISTS job_plan (
   job_id   TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
@@ -298,8 +241,6 @@ CREATE TABLE IF NOT EXISTS job_plan_marks (
 """
 
 
-#: Jobs version 22: what somebody paused, kept so a restart starts paused as it stopped: one `all`
-#: row for the whole queue, one `type` or `product` row for each held one. Read at the pool's start.
 _CREATE_HOLDS = """
 CREATE TABLE IF NOT EXISTS job_holds (
   kind TEXT NOT NULL CHECK (kind IN ('all', 'type', 'product')),
@@ -309,15 +250,11 @@ CREATE TABLE IF NOT EXISTS job_holds (
 """
 
 
-#: Jobs version 21: the live rows by the file they concern, so a cache's "is work still owed on
-#: this file" and any other lookup by asset among live rows is a seek (`_WORK_OWED`).
 _LIVE_ASSET_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_live_asset ON jobs(json_extract(payload, '$.asset_id'))"
     " WHERE state IN ('queued', 'running', 'blocked', 'paused')"
 )
 
-#: Jobs version 20: a stash-box master key was carried in the enrich job's payload until round P;
-#: the job reads it from the sealed store now, and the rows that still hold one let it go.
 _FORGET_STASH_BOX_KEYS = (
     "UPDATE jobs SET payload = json_remove(payload, '$.key') "
     "WHERE type = 'stash_box_enrich' AND json_extract(payload, '$.key') IS NOT NULL"
@@ -361,10 +298,6 @@ async def _to_version_22(connection: Connection) -> None:
     await connection.execute(_CREATE_HOLDS)
 
 
-#: Jobs version 23: the storage a job gave way on, and the claim's seeks by it. The claim's heads
-#: leave those rows out, so a storage's waiting rows are passed over in one seek while its lane is
-#: full rather than read through; `ix_jobs_given_way` is the seek per storage, type and timing once
-#: the lane has a place again.
 _CLAIM_HEADS = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_claim_heads ON jobs(type, timing, priority, id)"
     " WHERE state = 'queued' AND run_after IS NULL AND storage IS NULL"
@@ -373,8 +306,6 @@ _GIVEN_WAY_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_given_way ON jobs(storage, type, timing, priority, id)"
     " WHERE state = 'queued' AND storage IS NOT NULL"
 )
-# A family's waiting rows of one kind with no storage, in claim order, for a give-way to mark.
-# Version 24 drops it.
 _SIBLINGS_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_siblings_waiting ON jobs(parent_id, type, priority, id)"
     " WHERE state = 'queued' AND storage IS NULL AND parent_id IS NOT NULL"
@@ -390,9 +321,6 @@ async def _to_version_23(connection: Connection) -> None:
     await connection.execute(_SIBLINGS_INDEX)
 
 
-#: Jobs version 24: most waiting rows name their storage, so the index the claim seeks them by leaves
-#: out the ones put off to later, which it would otherwise read through; and a give-way marks no
-#: sibling, so nothing reads the index of a family's unmarked rows.
 _STORED_HEADS = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_given_way ON jobs(storage, type, timing, priority, id)"
     " WHERE state = 'queued' AND storage IS NOT NULL AND run_after IS NULL"
@@ -410,8 +338,6 @@ async def _to_version_25(connection: Connection) -> None:
         await connection.execute("ALTER TABLE jobs ADD COLUMN ending TEXT")
 
 
-#: (version, the step to it, whether a fresh table needs it too): a fresh install runs the CREATE
-#: and then every step marked so, a database behind runs every step past its version.
 _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = (
     (13, _to_version_13, False),
     (14, _to_version_14, False),
@@ -443,7 +369,6 @@ register_schema_initializer(COMPONENT, VERSION, initialize, baseline=12)
 register_last_id(COMPONENT, "SELECT MAX(id) AS last FROM jobs")
 
 
-# Where the tallies by type and state are not the rows' own count. From the index, never the rows.
 _TALLIES_OFF = """
 SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
   SELECT type, state, n AS kept, 0 AS counted FROM job_tallies
@@ -452,9 +377,6 @@ SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
 ) GROUP BY type, state HAVING SUM(kept) <> SUM(counted)
 """
 
-# Where the tallies by family do not add up to the tallies by type and state: read off the two
-# small tables, as counting the rows by family walks every job. A family tally wrong in its
-# family alone, its type and state right, is not seen.
 _FAMILY_TALLIES_OFF = """
 SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
   SELECT type, state, n AS kept, 0 AS counted FROM job_family_tallies
@@ -465,9 +387,6 @@ SELECT type, state, SUM(kept) AS kept, SUM(counted) AS counted FROM (
 
 
 async def keep_the_tallies_true(connection: Connection) -> None:
-    """Count the tallies again where they are not the rows' count. The triggers keep them with
-    every write, so only a damaged or repaired database differs, and a pass whose running row is
-    not counted reads as waiting until it is put right."""
     rows = await connection.execute_fetchall(_TALLIES_OFF)
     families = await connection.execute_fetchall(_FAMILY_TALLIES_OFF)
     if not rows and not families:

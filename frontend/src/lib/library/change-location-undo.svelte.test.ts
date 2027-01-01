@@ -1,5 +1,3 @@
-/* Undo of a library's change of location: the same folders, planned from where they are now back
- * to where they were, through the same plan and check as any change; nothing without a last one. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const post = vi.fn();

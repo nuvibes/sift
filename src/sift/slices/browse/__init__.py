@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The grid: what a person sees when they open Sift, read-only, and the record of saved copies."""
 
 from __future__ import annotations
 
@@ -20,13 +19,9 @@ from sift.slices.browse.tile_marks import (
     TILE_MARKS,
 )
 
-# Retired: the strip it governed was on no screen; its stored answers go in the v8 step.
-
-# What a tile draws in its corners, one answer per mark; sharing marks reach admins only.
 for _mark in TILE_MARKS:
     register_setting(
         key=_mark.key,
-        # Kept by the server so it follows the user; read only by the browser.
         read_by=ReadBy.CLIENT,
         scope="user",
         default=_mark.default,

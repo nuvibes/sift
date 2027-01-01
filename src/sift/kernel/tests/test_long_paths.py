@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A path past Windows' limit works whether or not the machine's long-path setting is on.
-
-The trees here are real ones, over 260 characters deep. `short_paths` answers for a Windows with the
-setting off, so these fail on any machine when a call is handed the ordinary form."""
 
 from __future__ import annotations
 
@@ -41,17 +37,12 @@ DEEP = "d" * 120
 
 @pytest.fixture
 def deep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A real folder past the limit, on a Windows with long paths off."""
     folder = tmp_path / DEEP / DEEP
     os.makedirs(system_tree(folder))
     assert len(str(folder)) > 260 or os.name != "nt"
     turn_long_paths_off(monkeypatch)
-    # The calls alone: that a path past the limit is refused first has tests of its own below.
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
     return folder
-
-
-# --- the form ---------------------------------------------------------------------------------
 
 
 @windows
@@ -75,7 +66,6 @@ def test_a_share_has_a_form_of_its_own() -> None:
 
 @windows
 def test_the_path_is_made_whole_and_normal_first() -> None:
-    """Windows tidies nothing in an extended path: a `/` or a `..` in one is part of a name."""
     name = "a" * 250
     assert system_path(f"C:/Videos/./Trips/../{name}") == f"\\\\?\\C:\\Videos\\{name}"
 
@@ -89,7 +79,6 @@ def test_a_path_already_as_written_is_left(start: str) -> None:
 
 @windows
 def test_a_length_is_counted_as_windows_counts_it() -> None:
-    """A character outside the first plane is two of Windows' own."""
     assert system_path("C:\\" + "\U0001f3b5" * 123).startswith("\\\\?\\")
     assert not system_path("C:\\" + "\u00e9" * 123).startswith("\\\\?\\")
 
@@ -132,7 +121,6 @@ def test_words_name_a_path_in_its_ordinary_form(said: str, plain: str) -> None:
 
 
 def test_a_name_is_hidden_in_an_extended_path_as_in_an_ordinary_one() -> None:
-    """A line logged or a failure kept: the account's name in the path goes, and so does the form."""
     path = "\\\\?\\C:\\Users\\Kate\\Films\\a.mp4"
     refused = str(FileNotFoundError(2, "not there", path))
     for one in (redaction.redact(refused, personal=True), redaction.redact(path, personal=True)):
@@ -143,9 +131,6 @@ def test_a_name_is_hidden_in_an_extended_path_as_in_an_ordinary_one() -> None:
     assert redaction.redact(refused, personal=False).endswith(
         "'C:\\\\Users\\\\Kate\\\\Films\\\\a.mp4'"
     )
-
-
-# --- the kernel's calls -----------------------------------------------------------------------
 
 
 def test_a_path_is_confined_and_answered_in_the_ordinary_form(tmp_path: Path, deep: Path) -> None:
@@ -234,7 +219,6 @@ async def test_a_deep_folder_is_created_and_renamed(deep: Path) -> None:
 def test_the_unbuffered_read_is_handed_the_extended_form(
     deep: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The system's own call, which `short_paths` does not stand in for."""
     handed: list[str] = []
     real = uncached.kernel32()
 
@@ -284,9 +268,6 @@ def test_what_windows_itself_refuses_is_reached_through_the_seam(tmp_path: Path)
     assert os.stat(system_path(file)).st_size == 14
     assert tool_path(file) == "\\\\?\\" + str(file)
     assert tool_path("C:\\a.mp4") == "C:\\a.mp4"
-
-
-# --- a path that is too long ------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -362,7 +343,6 @@ async def test_a_folder_nothing_could_open_is_not_created(deep: Path, off: None)
 def test_what_is_at_a_path_is_said_as_a_path_itself_says_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: Exception, raised: bool
 ) -> None:
-    """A refused look is no absence: `Path.exists` raises it, and so does this."""
     (tmp_path / "a").write_bytes(b"")
     kept = long_paths.mode_of(tmp_path / "a")
     assert kept is not None and stat.S_ISREG(kept)

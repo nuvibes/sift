@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Move folder, for a folder inside a library folder: it becomes a library folder of its own at
-the new place, and nothing changes but where its files are.
-
-The change is a task of the move queue, one at a time with every other move. Its intent is written
-first; then, in one write, the new library folder is registered, the folder rows become its own
-keeping their ids, and what reached the folder from above (sharing, Hidden, import answers, a rule)
-is given to it (`kernel.content.rehoming`). Its files then move by the engine a Move between disks
-uses, small ones several at once (`flight`), each keeping its id. A stop before the registration
-takes the change back; a stop after it finishes the change at the next start. Scans of both library
-folders wait until it has finished, so neither sees a missing or a doubled file.
-
-The way back is the same change: move the folder back, or Move folder again."""
 
 from __future__ import annotations
 
@@ -77,11 +65,8 @@ ALREADY_CHANGING = (
 SCAN_RUNNING = "Sift is scanning this library folder. The move starts when the scan is done."
 STILL_THERE = "Sift tries again automatically."
 
-#: Whether a scan of a library folder is running now, asked of the feature that runs scans.
 Scanning = Callable[[str], Awaitable[bool]]
 
-#: Told once a library folder is registered or has every file, and who asked for it: the watcher
-#: and a scan follow it.
 Arrived = Callable[[str, bool, str | None], Awaitable[None]]
 
 
@@ -96,8 +81,6 @@ async def _nobody_told(root_id: str, finished: bool, asked_by: str | None) -> No
 
 @dataclass(frozen=True, slots=True)
 class Asked:
-    """A folder, the library folder it is in, and the place it would become a library folder."""
-
     folder: FolderRow
     root: Root
     target: Path
@@ -121,8 +104,6 @@ def _empty_or_absent(target: Path) -> bool:
 
 
 class FolderChanger:
-    """Folders becoming library folders of their own at another place, as tasks of the move queue."""
-
     def __init__(
         self,
         database: Database,
@@ -148,15 +129,10 @@ class FolderChanger:
         self._scanning = scanning
         self._arrived = arrived
         self._changes = FolderChanges(database)
-        #: The changes this process is carrying out now, which settling leaves alone.
         self._active: set[str] = set()
-        #: Waits in a row per change, for a target that cannot take files.
         self._waits: dict[str, int] = {}
 
-    # --- asking -------------------------------------------------------------------------------
-
     async def plan(self, folder_id: str, typed: str) -> Asked:
-        """The folder and where it would go, or a refusal in one plain sentence. Reads the disk."""
         folder = await self._library.get_folder(folder_id)
         root = None if folder is None else await self._library.get_root(folder.root_id)
         if folder is None or root is None:
@@ -186,8 +162,6 @@ class FolderChanger:
         return Asked(folder, root, target)
 
     async def start(self, folder_id: str, typed: str, *, by: str | None) -> str:
-        """Write the intent and queue the change, after the checks it makes again when it runs;
-        the task's id. From the intent on, scans of the library folder wait for the change."""
         asked = await self.plan(folder_id, typed)
         if await self._library.folder_moving(asked.root.id):
             raise OrganizeRefused(ALREADY_CHANGING)
@@ -205,10 +179,7 @@ class FolderChanger:
         await self._changes.begin(change, now=self._organizer.now())
         return await self._queue.enqueue(MOVE_FILES, _payload(change), requested_by=by)
 
-    # --- the task -----------------------------------------------------------------------------
-
     async def run(self, context: JobContext) -> Ended | None:
-        """Register the change if it is not yet, then move every file of the folder."""
         change_id = context.require_str(FOLDER_CHANGE, "This task needs the change it carries out.")
         self._active.add(change_id)
         try:
@@ -220,8 +191,6 @@ class FolderChanger:
             self._active.discard(change_id)
 
     async def _register(self, context: JobContext, change: FolderChange) -> FolderChange | None:
-        """The new place made, and the registration in one write; None, the change taken back
-        and the task's note saying why, where it can no longer be made."""
         try:
             asked = await self.plan(change.folder_id, change.to_abs_path)
         except OrganizeRefused as refused:
@@ -267,7 +236,6 @@ class FolderChanger:
         )
 
     async def _take_back(self, change: FolderChange) -> None:
-        """Forget a change that never registered; a new place Sift made is removed while empty."""
         if change.made_target:
             with contextlib.suppress(OSError):
                 target = Path(change.to_abs_path)
@@ -275,14 +243,10 @@ class FolderChanger:
         await self._changes.finish(change.id)
         log.info("organize.folder_change_taken_back", change_id=change.id)
 
-    # --- the files ----------------------------------------------------------------------------
-
     async def _carry(self, context: JobContext, change: FolderChange) -> Ended | None:
-        """Every file of the folder to the new library folder, oldest first; then whatever is left
-        in it that the library has no row for; then the empty folders it leaves."""
         target = await self._library.get_root(change.to_root_id)
         source = await self._library.get_root(change.from_root_id)
-        if target is None or source is None:  # pragma: no cover - neither is removed while open
+        if target is None or source is None:  # pragma: no cover
             raise JobHeld(transfer.NO_ROOM, retry_in=waited(1))
         prefix = change.from_rel_path + "/"
         located = await self._content.locations_under(change.from_root_id, change.from_rel_path)
@@ -325,7 +289,6 @@ class FolderChanger:
         size: int,
         tally: _Tally,
     ) -> None:
-        """One file, or one archive with every picture in it, moved or left with the reason."""
         path = one.archive_rel_path or one.rel_path
         try:
             if one.archive_rel_path is not None:
@@ -344,9 +307,8 @@ class FolderChanger:
         await tally.moved([one.asset_id], size)
 
     async def _there(self, one: Location) -> bool:
-        """Whether the file is on the disk: a file already missing moves as a row only."""
         source = await self._library.get_root(one.root_id)
-        if source is None:  # pragma: no cover - its library folder is not removed while open
+        if source is None:  # pragma: no cover
             return False
         base = Path(source.abs_path)
         return await ask(base, partial(os.path.lexists, system_path(base / one.rel_path)))
@@ -365,7 +327,6 @@ class FolderChanger:
         self._waits[change.id] = self._waits.get(change.id, 0) + 1
 
     async def _turn_over(self, context: JobContext, started: int) -> bool:
-        """Whether the change has had its turn while another move waits: it goes again behind it."""
         if self._organizer.now() - started < TURN:
             return False
         if not any(one != context.payload for one in await self._queue.queued_payloads(MOVE_FILES)):
@@ -378,8 +339,6 @@ class FolderChanger:
     async def _carry_the_rest(
         self, old: Path, change: FolderChange, kept: set[str], tally: _Tally
     ) -> bool:
-        """Move what has no row and remove the folders left empty, where Sift may write in the
-        folder; whether it is gone."""
         try:
             await check_folder_may_change(old)
         except LibraryWriteRefused as refusal:
@@ -392,8 +351,6 @@ class FolderChanger:
         return await transfer.prune(old)
 
     async def _finish(self, change: FolderChange, source: Root, tally: _Tally) -> None:
-        """What has no row moves too, the folders left empty go, and the change is done; while
-        anything stays, the task waits and tries again."""
         old = Path(source.abs_path) / change.from_rel_path
         kept = {
             (one.archive_rel_path or one.rel_path)[len(change.from_rel_path) + 1 :]
@@ -414,11 +371,7 @@ class FolderChanger:
         await self._arrived(change.to_root_id, True, change.requested_by)
         log.info("organize.folder_changed", change_id=change.id)
 
-    # --- settling -----------------------------------------------------------------------------
-
     async def settle(self) -> int:
-        """Queue again every open change a stop left without its task, to finish it; how many
-        are still open. A change that can no longer be made is taken back when its task runs."""
         left = 0
         for change in await self._changes.open():
             left += 1
@@ -431,13 +384,10 @@ class FolderChanger:
 
 
 def _payload(change: FolderChange) -> dict[str, object]:
-    """The task's payload: the change, whose row says everything else."""
     return {FOLDER_CHANGE: change.id}
 
 
 def _work(located: Sequence[Location]) -> list[tuple[Location, int | None]]:
-    """What moves, oldest first: each file, and each archive once by its first picture, its size
-    not known here, so it goes alone."""
     work: list[tuple[Location, int | None]] = []
     archives: set[str] = set()
     for one in located:

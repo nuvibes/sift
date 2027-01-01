@@ -1,4 +1,3 @@
-/* A library folder the server will not take: what comes back for the box it was typed in. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { session, type Viewer } from '$lib/shell/session.svelte';

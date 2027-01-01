@@ -1,18 +1,3 @@
-/*
- * The stylesheet and the grid's maths agree about how far apart tiles are.
- *
- * The gap has to exist twice: CSS cannot read TypeScript, and the justified layout is pure
- * arithmetic that must not reach into the DOM to find out. Two declarations of one number is the
- * shape that fails silently: somebody changes it in the place they happen to be looking at, and the
- * wall's spacing and its measured widths stop matching.
- *
- * That is not a cosmetic mismatch. The layout scales each row to span the container EXACTLY, and it
- * subtracts the gutter per gap to work out how much width the pictures may take. If the stylesheet
- * draws a wider gap than the maths subtracted, every row overflows by the difference times the
- * number of gaps, which on a row of eight tiles is seven times the error, and shows up as the last
- * tile clipped or the wall growing a horizontal scrollbar.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

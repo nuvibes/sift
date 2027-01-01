@@ -1,4 +1,3 @@
-/* The phone's leaf and bolt: the row at the top of More. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';

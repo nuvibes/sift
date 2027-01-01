@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test's library opens what it uses, and one opened beside itself keeps its connections for the
-next time and leaves none behind."""
 
 from __future__ import annotations
 

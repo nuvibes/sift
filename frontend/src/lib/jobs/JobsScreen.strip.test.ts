@@ -1,4 +1,3 @@
-/* The Activity pane's state row, drawn and pressed. */
 import { glanceOf } from './testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -36,8 +35,6 @@ function job(id: string, state: Job['state'], name: string): Job {
 	};
 }
 
-/* The strip's numbers are the server's `tallies`, which count families; `counts` is the rows the
-   bulk actions act on, a larger universe, so a pill that read it would show the wrong number. */
 function page(jobs: Job[], total = 9): JobsPage {
 	return {
 		jobs,
@@ -68,8 +65,6 @@ const EVERYTHING = page([
 	job('j2', 'blocked', 'odile-fenwick-two.mp4'),
 	job('j3', 'failed', 'bex-corrow-three.mp4')
 ]);
-/* A row only the failed page carries, so a test can tell that page arrived from the list
-   narrowed in place while it was out. */
 const FAILED = page(
 	[job('j3', 'failed', 'bex-corrow-three.mp4'), job('j4', 'failed', 'bex-corrow-four.mp4')],
 	4
@@ -80,7 +75,6 @@ let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
 
 beforeEach(() => {
-	// Activity is drawn under the tasks on the Tasks tab, where the section opens.
 	history.replaceState(null, '', '/settings/tasks');
 	asked = [];
 	imports.page = null;
@@ -94,7 +88,6 @@ beforeEach(() => {
 		vi.fn(async (url: URL) => {
 			const address = url.toString();
 			asked.push(address);
-			// The Tasks tab's own reads, around Activity, refused: these tests are about the queue.
 			if (!address.includes('/api/jobs'))
 				return { ok: false, status: 503, json: async () => ({}) } as Response;
 			const answer = address.includes('state=failed') ? FAILED : EVERYTHING;
@@ -118,8 +111,6 @@ async function open() {
 		expect(host.querySelector('.queue [role="tablist"]')?.textContent).toContain('9')
 	);
 	flushSync();
-	/* The state row, which filters the queue, under the screen's own tabs, which are a row of
-	   the same kind and are not what these tests are about. */
 	const tabs = () => [...host.querySelectorAll('.queue [role="tab"]')] as HTMLButtonElement[];
 	return {
 		tabs,
@@ -135,7 +126,6 @@ async function open() {
 describe("the Activity pane's own tabs", () => {
 	it('are Tasks, App History and Logs, with Activity drawn under the tasks', async () => {
 		await open();
-		// The first row on the screen; the state row is further down, under the tasks.
 		const top = [...host.querySelector('[role="tablist"]')!.querySelectorAll('[role="tab"]')];
 
 		expect(top.map((one) => one.textContent?.trim())).toEqual(['Tasks', 'App History', 'Logs']);
@@ -176,11 +166,9 @@ describe("the Activity pane's state row", () => {
 		expect(row.selected()).toEqual(['Failed']);
 		expect(host.textContent).not.toContain('bryn-calloway-one.mp4');
 		expect(asked.some((address) => address.includes('state=failed'))).toBe(true);
-		// In place: the address did not move, so the page behind the sheet is still there.
 		expect(location.href).toBe(before);
 	});
 
-	/* One universe: every pill is the server's number, All included. */
 	it("keeps every number the server's while a state is chosen, All the sum of the states", async () => {
 		const row = await open();
 
@@ -225,7 +213,6 @@ describe('before the queue has answered', () => {
 	const EMPTY_WORDS = 'No tasks are running or waiting.';
 
 	it('draws no empty state while the read is still out, and none when it fails', async () => {
-		/* A busy server can take seconds to answer, and the list must not say there is nothing to do. */
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(() => new Promise<Response>(() => {}))
@@ -304,10 +291,8 @@ describe('eco mode, under the strip', () => {
 });
 
 describe('the steps behind the tabs, under the strip', () => {
-	/* The tabs count tasks; the rows still to finish under them are the server's `counts`. */
 	it('says how many steps the tasks still to finish hold', async () => {
 		await open();
-		// In progress and Blocked, three and two tasks, are thirty and twenty rows; Failed is done.
 		expect(host.querySelector('.glance')?.textContent).toContain(
 			'5 runs still to finish, 50 with their steps.'
 		);
@@ -324,7 +309,6 @@ describe('the steps behind the tabs, under the strip', () => {
 			)
 		);
 		await open();
-		// The failed count is still said there: only the steps sentence goes.
 		expect(host.querySelector('.glance')?.textContent).toContain('5 runs still to finish.');
 		expect(host.querySelector('.glance')?.textContent).toContain('4 runs failed.');
 	});

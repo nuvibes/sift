@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file that leaves the library takes the tasks that wait for it along, rather than leaving each
-to start, find no file and fail."""
 
 from __future__ import annotations
 
@@ -26,7 +24,6 @@ pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration
 
 @pytest.fixture
 def started() -> Counter[str]:
-    """The file tasks that ran, by the file each was about."""
     seen: Counter[str] = Counter()
 
     async def finds_no_file(context: JobContext) -> None:
@@ -107,7 +104,6 @@ async def test_a_task_with_steps_of_its_own_stays_for_them(
 async def test_a_run_weighs_only_the_files_still_there(
     temp_db: Database, job_queue: JobQueue, started: Counter[str]
 ) -> None:
-    """Its bar would otherwise never reach the end, waiting for files that went."""
     top = await job_queue.enqueue(
         "thumbnail", {"each": {"previews": 3, "fingerprints": 3}, "root_id": "folder"}
     )
@@ -179,8 +175,6 @@ async def test_the_waiting_tasks_of_files_no_folder_holds_go_with_the_folder(
     add_file: Any,
     started: Counter[str],
 ) -> None:
-    """Identify's tasks blocked for models that are not here never start to find that their folder
-    was removed: they were still Blocked five minutes later."""
     files = [
         (await add_file(managed, kind, source=kind)).asset.id
         for kind in ("accepted.mp4", "accepted.jpg")

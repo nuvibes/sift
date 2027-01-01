@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An import's Identify tasks name no products, and are the work of every pass they are for."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ pytestmark = pytest.mark.integration
 
 __all__ = ["app", "client"]
 
-#: What an arriving file is read for: watermarks alone, and Smart Search beside it.
 WATERMARKS = {"watermarks.enabled": True, "watermarks.read_on_import": True}
 SMART_SEARCH = {"semantic.enabled": True, "semantic.describe_on_import": True}
 
@@ -34,13 +32,11 @@ FILES = [f"01HX00000000000000000000D{n}" for n in range(3)]
 
 
 def _said(client: TestClient) -> dict[str, Any]:
-    """Activity's passes, which the Tasks cards draw their work from."""
     families = client.get("/api/jobs").json()["families"]
     return {key: one["record"] for key, one in families.items()}
 
 
 def _counts(record: dict[str, Any]) -> tuple[int, int]:
-    """Its tasks parked and running."""
     assert record["waiting"] == 0
     return record["parked"], record["running"]
 
@@ -59,7 +55,6 @@ def _write(client: TestClient, statement: str, params: tuple[object, ...]) -> No
 def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestClient) -> None:
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
-    # Blocked, which no worker of the app takes.
     for one in FILES:
         payload: dict[str, object] = {"asset_id": one, "arrived": True}
         seed_job(path, one, state="blocked", job_type="identify_file", payload=payload)
@@ -67,8 +62,6 @@ def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestCli
     rows = _said(client)
     assert _counts(rows["identify"]) == (0, 0), "nothing is on"
 
-    # The models are not here, so none can run; they are counted all the same.
-    # Queued before a switch moved, they are the work of what the switches say now.
     _switch(client, WATERMARKS)
     rows = _said(client)
     assert _counts(rows["identify"]) == (3, 0) and _counts(rows["semantic"]) == (0, 0)
@@ -84,7 +77,6 @@ def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestCli
         (FILES[0],),
     )
     rows = _said(client)
-    # With no models here, one that starts finds that out and is blocked: nothing is worked on.
     assert rows["identify"]["state"] == rows["semantic"]["state"] == "cannot_run"
     assert _counts(rows["identify"]) == _counts(rows["semantic"]) == (2, 1)
 
@@ -92,8 +84,6 @@ def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestCli
 async def test_a_row_is_the_work_of_what_it_names_before_what_its_kind_makes(
     clean_handlers: None,
 ) -> None:
-    """A pause of a product still holds only what names it (`named`), as the claim reads it; a
-    question that fails says nobody's, and never stops the read."""
 
     async def makes() -> list[str]:
         return ["faces", "meaning"]
@@ -154,7 +144,6 @@ async def test_a_pass_whose_every_carried_task_waits_for_quiet_hours_says_so(
 async def test_a_pause_of_a_product_holds_a_row_that_names_it_and_no_other(
     named: bool, clean_handlers: None
 ) -> None:
-    """The claim passes over no row that names nothing, so the pass goes on."""
     line = LiveWork("file", False, ("faces",), 3, 0, named=named)
     pause = Pause(products=frozenset({"faces"}))
     assert (await _identify_row(0, pause, line)).paused is named
@@ -185,9 +174,6 @@ async def test_the_queues_grouped_reads_say_whose_an_unnamed_row_is(
 async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
     named: bool, left: tuple[int, int, int], clean_handlers: None
 ) -> None:
-    """Ninety files lack faces and two have a task. Handed out by a run going over the library,
-    whose tasks name what they make, the rest are coming; a file's own task on its way in
-    reaches no other, and the rest wait for a press."""
 
     async def nothing(_context: object) -> None:
         return None
@@ -230,8 +216,6 @@ async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
 async def test_a_pass_whose_files_are_on_their_way_through_the_read_is_under_way(
     reading: int, coming: int, state: str, clean_handlers: None
 ) -> None:
-    """An arriving file's own tasks fingerprint it, with no run of the pass begun: its row said its
-    files start as files are imported, or waited for changes, while its count rose."""
 
     async def nothing(_context: object) -> None:
         return None

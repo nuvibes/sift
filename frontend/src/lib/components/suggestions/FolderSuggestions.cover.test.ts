@@ -1,5 +1,3 @@
-/* A folder whose answer is refused, the files that do not match past the first few of them, and
- * a name given with Enter. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { Proposal } from '$lib/search/suggestions.svelte';
@@ -206,7 +204,6 @@ describe('the files that do not match', () => {
 		await press('Show 10 more');
 
 		expect(tiles()).toHaveLength(30);
-		// `.sheet` is the dialog's own class in the app's stylesheet: it would lift this off the card.
 		expect(host.querySelector('.odd.sheet')).toBeNull();
 		expect(host.querySelector('.odd.tall')).not.toBeNull();
 	});

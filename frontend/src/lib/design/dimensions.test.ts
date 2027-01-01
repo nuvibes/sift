@@ -1,5 +1,3 @@
-/* The same app at every screen size. */
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,66 +6,32 @@ import { describe, expect, it } from 'vitest';
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** The shell's own full height. Something has to be the window, and these are the three that are. */
 const IS_THE_WINDOW: readonly RegExp[] = [
 	/^routes\/\+layout\.svelte$/,
-	/* The card on an empty page, which the three screens outside the application share: sign in,
-	   the locked screen, and the desktop client's connect screen. */
 	/^lib\/components\/common\/DoorCard\.svelte$/
 ];
 
-/** Whether a declaration's viewport unit can actually run away with the screen. */
 const CEILING = /max-(block-size|inline-size|width|height)\s*:/;
 const PINNED = /(min|clamp)\([^;]*\d+(\.\d+)?(px|rem|ch)/;
 
-/* THE ONE MEASUREMENT THAT REALLY IS ABOUT THE WINDOW: the operating system's own caption
- * buttons. */
 const WINDOW_FURNITURE = /env\(\s*titlebar-area-/;
-/* A phone's viewer is the whole window, so its stage is what the window leaves: one token, declared
- * in the window's own stylesheet, that no component writes for itself. */
 const PHONE_STAGE = /--phone-stage-height:\s*calc\(100dvh/;
 const BOUNDED = new RegExp(`${CEILING.source}|${PINNED.source}`);
 
-/* IMPORTANT: A CEILING IS NOT ENOUGH WHEN THE UNIT IS A WIDTH. */
-
-/** What may be `position: fixed`. A MODAL covers the whole application on purpose, including the
- * rail, because that is what "everything else is suspended" looks like. */
 const FIXED_ALLOWED: readonly RegExp[] = [
-	// The phone's menu sheet (every menu at a phone's width, TOUCH): it stands on the window's foot
-	// above the tab bar, which is window geometry by definition, the same case as the drawer below.
 	/lib\/components\/common\/ContextMenu\.svelte$/,
-	// Modals and full-screen veils: they cover the app deliberately.
 	/^lib\/components\/AssetModal\.svelte$/,
-	// The stage FILLING the window, where the browser lets no element fill the screen (a phone): it
-	// is the full-screen case drawn by hand, so the window is exactly what it measures against.
 	/^lib\/components\/player\/MediaStage\.svelte$/,
-	// The drawer: a sheet on the menu layer that slides in from the app's edge, its top pinned under
-	// the window chrome and the top bar (`--drawer-top`), so it anchors to the app, not the window.
 	/^lib\/components\/common\/Drawer\.svelte$/,
 	/^lib\/components\/SettingsModal\.svelte$/,
-	// The offer to take a drop, window-wide and on an entity's page alike: it is drawn only while
-	// something is being HELD over the window, and it says "wherever you let go, it goes here".
 	/^lib\/components\/common\/DropOffer\.svelte$/,
-	// Its VEIL is fixed and covers everything, which is the modal case.
 	/^lib\/components\/shell\/SearchOverlay\.svelte$/,
-	// Portalled and script-placed against a trigger.
 	/^lib\/components\/common\/Tooltip\.svelte$/,
 	/^lib\/components\/common\/TipCard\.svelte$/,
-	// The clear sheet under every portalled menu, popover and select: it covers the whole window on
-	// purpose, so a press beside the open list reaches nothing under it, and the list it stands
-	// under is itself portalled against the window.
 	/^lib\/components\/common\/PageShield\.svelte$/,
-	// Reports on the APPLICATION rather than on a screen, and has to work on the sign-in screen
-	// where there is no content area at all.
 	/^lib\/components\/common\/Toaster\.svelte$/,
-	// Dragged by the person using it, to coordinates they chose, and it outlives the screen it was
-	// started from.
 	/^lib\/components\/player\/MiniPlayer\.svelte$/,
-	// The one thing in the app that IS about the window rather than about the app: the desktop
-	// window's own title bar, holding the caption area the operating system draws over the page and
-	// sized from `env(titlebar-area-*)`.
 	/^lib\/components\/shell\/WindowBar\.svelte$/,
-	// The app-wide dialog and veil rules, which are the modal case written once.
 	/^app\.css$/
 ];
 
@@ -90,10 +54,7 @@ interface Offence {
 	text: string;
 }
 
-/** Every declaration line in a file, with its number, ignoring comments. */
 function declarations(body: string): { line: number; text: string }[] {
-	// Block comments carry the explanations, and several of them quote the very values this
-	// refuses, including the ones above.
 	const withoutComments = body.replace(/\/\*[\s\S]*?\*\//g, (block) =>
 		block.replace(/[^\n]/g, ' ')
 	);
@@ -116,11 +77,9 @@ describe('chrome is measured in pixels, not in screens', () => {
 			if (allowed(file, IS_THE_WINDOW)) continue;
 
 			for (const { line, text } of declarations(readFileSync(path, 'utf8'))) {
-				// A number followed by a viewport unit. The word boundary matters: `overflow` and
-				// `revert` both hold the letters and neither is a length.
 				if (!/\b\d+(\.\d+)?(vh|vw|dvh|dvw|svh|lvh)\b/.test(text)) continue;
 				if (BOUNDED.test(text)) continue;
-				if (WINDOW_FURNITURE.test(text)) continue; // see its declaration
+				if (WINDOW_FURNITURE.test(text)) continue;
 				if (file === 'app.css' && PHONE_STAGE.test(text)) continue;
 
 				offences.push({ file, line, text: text.trim() });
@@ -137,8 +96,6 @@ describe('chrome is measured in pixels, not in screens', () => {
 });
 
 describe('the exemption list is a list of real files', () => {
-	/* A PATTERN THAT MATCHES NOTHING IS AN EXEMPTION NOBODY IS USING, AND IT LOOKS EXACTLY LIKE
-	 * ONE SOMEBODY IS. */
 	it('every exemption names a file that exists', () => {
 		const files = sources().map((path) => relative(SOURCE, path).replaceAll('\\', '/'));
 
@@ -176,7 +133,6 @@ describe('floating chrome anchors to the app, not to the window', () => {
 	});
 
 	it('nothing measures a width against the whole window either', () => {
-		/* The half of the fault that survives fixing the position. */
 		const offences: Offence[] = [];
 
 		for (const path of sources()) {
@@ -185,10 +141,8 @@ describe('floating chrome anchors to the app, not to the window', () => {
 
 			for (const { line, text } of declarations(readFileSync(path, 'utf8'))) {
 				if (!/100vw/.test(text)) continue;
-				// Pinned by an absolute length, so it is a dialog's "this wide, unless the window
-				// is smaller" rather than a thing sized to the screen.
 				if (PINNED.test(text)) continue;
-				if (WINDOW_FURNITURE.test(text)) continue; // see its declaration
+				if (WINDOW_FURNITURE.test(text)) continue;
 				offences.push({ file, line, text: text.trim() });
 			}
 		}
@@ -202,8 +156,6 @@ describe('floating chrome anchors to the app, not to the window', () => {
 });
 
 describe('a screen that changes shape names the width once', () => {
-	/* THE FLOORS, and why they are declarations in script rather than media queries in a
-	 * stylesheet. */
 	const FLOORS = [
 		{ where: 'lib/components/common/phone-width.svelte.ts', name: 'PHONE_WIDTH' },
 		{ where: 'lib/components/common/phone-width.svelte.ts', name: 'DESK_WIDTH' },
@@ -211,7 +163,6 @@ describe('a screen that changes shape names the width once', () => {
 		{ where: 'routes/downloads/narrow.svelte.ts', name: 'FACTS_UNDER_THE_NAME' }
 	];
 
-	/** The screens that follow a floor, and must not carry a width of their own. */
 	const FOLLOWERS = ['routes/downloads/+page.svelte', 'routes/downloads/PasteBox.svelte'];
 
 	it('every floor is declared once, as an absolute length', () => {
@@ -248,7 +199,6 @@ describe('a screen that changes shape names the width once', () => {
 
 describe('the furniture is the same size on every screen', () => {
 	it('every measurement of the frame is an absolute length', () => {
-		/* The tokens themselves, checked for what they ARE rather than for existing. */
 		const css = readFileSync(join(SOURCE, 'app.css'), 'utf8');
 		const FURNITURE = [
 			'--rail-width',

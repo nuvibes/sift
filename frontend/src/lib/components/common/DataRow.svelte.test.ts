@@ -8,14 +8,6 @@ import SOURCE from './DataRow.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import type { Verb } from './verbs';
 
-/* What a plain press on a row means, and what it deliberately does not mean.
- *
- * The row carries three gestures that all look alike from the outside (a press, a right-click and
- * the dots), and two of them doing the same thing while the third does the one anybody wanted
- * is easy to arrive at. The rule is worth a test of its own because nothing about that arrangement looks
- * broken: every gesture works, they simply lead to the wrong places.
- */
-
 const children = createRawSnippet(() => ({
 	render: () => `<span>Pictures <button type="button" class="inside">Rename</button></span>`
 }));
@@ -32,8 +24,6 @@ function render(props: Record<string, unknown>) {
 	host = document.createElement('ul');
 	document.body.append(host);
 	mount(DataRow, { target: host, props: { children, ...props } });
-	// Mounting queues the effects that attach the handlers. Without this the row is on screen and
-	// is not listening yet, which looks exactly like a row that ignores a press.
 	flushSync();
 	return host.querySelector('.row') as HTMLElement;
 }
@@ -101,8 +91,6 @@ describe('a row that was given nothing for a press to do', () => {
 });
 
 describe('what a screen reader is told about a row that takes the focus', () => {
-	/* A group, not a button: a button's content is presentational, and the row's own menu and
-	 * arrow would vanish from the reader with it. */
 	it('is a group named by its label, with the controls inside still read', () => {
 		const row = render({ onpress: () => {}, label: 'Pictures', verbs, ids: ['one'] });
 
@@ -124,10 +112,6 @@ describe('what a screen reader is told about a row that takes the focus', () => 
 });
 
 describe('a row given its own keys (onkeys)', () => {
-	/*
-	 * The keys a caller hands the row are heard wherever the keyboard sits in it, including the
-	 * row's own tab stop where Tab lands first, not only on one of the caller's elements.
-	 */
 	const field = createRawSnippet(() => ({
 		render: () =>
 			`<span>Pictures <button type="button" class="inside">Rename</button><input class="name" /></span>`
@@ -193,10 +177,6 @@ describe('a row given its own keys (onkeys)', () => {
 	});
 });
 
-/* ------------------------------------------------------------------------------------------------
- * THE ARROW, in one place for every list that folds: the end of the row, always visible.
- * ---------------------------------------------------------------------------------------------- */
-
 describe('a row that folds', () => {
 	const arrow = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('.disclose button');
 
@@ -211,8 +191,6 @@ describe('a row that folds', () => {
 
 		const last = row.lastElementChild as HTMLElement;
 		expect(last.classList.contains('disclose'), 'the arrow is not at the end').toBe(true);
-		// The END in the flex row as well as in the markup: the flex row draws its parts by `order`,
-		// so the arrow's must be the highest of the three.
 		const order = (selector: string) =>
 			Number(
 				new RegExp(`\\n\\t${selector.replace('.', '\\.')} \\{[^}]*?order: (\\d+);`).exec(
@@ -250,10 +228,6 @@ describe('a row that folds', () => {
 	});
 });
 
-/* ------------------------------------------------------------------------------------------------
- * CELLS, placed by the list's declaration and never by the row.
- * ---------------------------------------------------------------------------------------------- */
-
 const cell = (text: string) => createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
 
 const DECLARED: Declared = {
@@ -284,7 +258,6 @@ describe('a row in a list that declared columns', () => {
 		});
 		const cells = [...row.querySelectorAll(':scope > .cell')];
 
-		// Three data columns and the actions track, whatever order the row handed them over in.
 		expect(cells.map((one) => one.textContent?.trim())).toEqual(['Thumbnails', '', '9 of 10', '']);
 		expect(cells[2].classList.contains('end')).toBe(true);
 		expect(cells[0].classList.contains('end')).toBe(false);
@@ -373,17 +346,13 @@ describe('the actions of a row in a list that declared columns', () => {
 		const track = row.querySelector(':scope > .cell.do') as HTMLElement;
 		const actions = track.querySelector('.actions') as HTMLElement;
 
-		// No box of its own, so the last column runs to the list's end.
 		expect(getComputedStyle(track).display).toBe('contents');
 		expect(getComputedStyle(row).position).toBe('relative');
 		expect(getComputedStyle(actions).position).toBe('absolute');
 		expect(getComputedStyle(actions).insetInlineEnd).toBe('0px');
-		// Nothing under the pointer at rest: the hidden buttons do not take a press meant for a cell.
 		expect(getComputedStyle(actions).pointerEvents).toBe('none');
 	});
 
-	/* A count under the buttons would be cut through a digit ("12,0" beside Run in Tasks). The ground
-	   fades in before the buttons, in the buttons' own ground, so a figure fades out instead. */
 	it('fades their ground in over what they cover, in the ground they stand on', async () => {
 		const row = renderIn(DECLARED, {
 			cells: { name: cell('clip.mp4'), count: cell('12,000 of 12,000') },
@@ -395,7 +364,6 @@ describe('the actions of a row in a list that declared columns', () => {
 		const css = compile(SOURCE, { filename: 'DataRow.svelte', css: 'external' })
 			.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
 			.replace(/\.svelte-[\w-]+/g, '');
-		// The drawn fade, not the one a touch screen switches off.
 		const fades = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(
 			(one) => /\.actions(:where\(\))?::before$/.test(one[1].trim()) && one[2].includes('content')
 		);
@@ -404,8 +372,6 @@ describe('the actions of a row in a list that declared columns', () => {
 		expect(fades[0][2]).toContain('linear-gradient(to left, var(--actions-ground), transparent)');
 	});
 
-	/* A housekeeping row with no action must not draw its ground and fade on hover, over its own
-	   "Yesterday, failed", which is the phrase to press. */
 	it('draws no ground at all where the row has nothing to offer', async () => {
 		const css = compile(SOURCE, { filename: 'DataRow.svelte', css: 'external' })
 			.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -428,14 +394,11 @@ describe('the actions of a row in a list that declared columns', () => {
 		expect(getComputedStyle(track).display).toBe('flex');
 		expect(getComputedStyle(track).position).toBe('relative');
 		expect(getComputedStyle(actions).insetInlineEnd).toBe('calc(100% + var(--space-1))');
-		// Sized by what it holds, never by the arrow's narrow track, so a worded action stays on
-		// one line.
 		expect(getComputedStyle(actions).inlineSize).toBe('max-content');
 		expect(getComputedStyle(actions).flexWrap).toBe('nowrap');
 	});
 
 	it('lays them on the ground of the surface the list stands on', async () => {
-		// The settings sheet is drawn on the first surface, not the page's ground.
 		expect(settingsModalSource.replace(/\s+/g, ' ')).toMatch(
 			/background: var\(--sift-surface-1\);[^}]*--data-row-base: var\(--sift-surface-1\);/
 		);
@@ -449,12 +412,10 @@ describe('the actions of a row in a list that declared columns', () => {
 				rule
 			);
 		expect(answering, 'no rule takes the hover actions off an answered row').not.toBeNull();
-		// After the hover's own rule, so it wins where both match.
 		expect(rule.indexOf(answering?.[0] ?? '')).toBeGreaterThan(
 			rule.indexOf('.row:hover .actions,')
 		);
 
-		// The selector picks out the row with an open field focused, and not the row beside it.
 		const list = document.createElement('div');
 		list.innerHTML =
 			'<div class="row" id="answered"><div class="cell"><form><input /></form></div><div class="cell do"><div class="actions"></div></div></div>' +

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A cover can be REFRAMED: the window of its picture is written through the cover's own PUT.
-
-The kernel's own tests (`kernel/tests/test_cover_frame.py`) prove the shape, the binding, the
-address and the cut. What these prove is the route: the frame is stored beside the pointers by the
-one statement that writes them, read back on the view every screen draws from, refused where it is
-not a window of anything, and recorded as a reframe rather than as a new choice.
-"""
 
 from __future__ import annotations
 
@@ -66,8 +59,6 @@ def test_choosing_another_picture_without_a_frame_drops_the_window(
 
 
 def test_moving_the_window_is_recorded_as_a_reframe(client: TestClient, library: Library) -> None:
-    """The same picture with a new window says "Cover reframed", not "Cover set to" the file it
-    already was: that line would claim a choice nobody made."""
     sign_in(client)
     person = make_person(client, "Somebody")
     client.put(f"/api/people/{person}/cover", json={"asset_id": library.shared})
@@ -102,9 +93,6 @@ def test_a_frame_with_no_picture_is_refused(client: TestClient) -> None:
 
 
 def test_a_put_cannot_name_an_upload_that_is_not_the_cover(client: TestClient) -> None:
-    """Only the picture already the cover may be named, to reframe it. Any other upload id is
-    refused as missing: pointing this row at another entity's picture would let the next change
-    here delete it from under them."""
     sign_in(client)
     person = make_person(client, "Somebody")
 

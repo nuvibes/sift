@@ -1,6 +1,3 @@
-/* The Privacy pane's rows, each turned on the page: what it saves, what an unreadable answer leaves
- * alone, and what it draws about a computer running Sift somewhere else. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { ServerDesktop } from '$lib/desktop/server-shell';
@@ -38,7 +35,6 @@ vi.mock('$lib/desktop/server-shell', async (original) => ({
 	readServerDesktop: mocks.readServerDesktop,
 	readServerFirewall: mocks.readServerFirewall
 }));
-/* The rows with their own reads and their own test files, stood in for here. */
 vi.mock('./FailedSignIns.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -46,7 +42,6 @@ vi.mock('./MasterKey.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
 
-/* A changed setting is also read again by the stores that live as long as the tab. */
 noServerAt('/api/settings');
 
 const IDLE = 'vault.lock_after_idle_minutes';
@@ -117,7 +112,6 @@ function control(key: string): HTMLElement {
 	return found;
 }
 
-/** Type into a row's box and leave it. */
 async function enter(key: string, text: string) {
 	const box = control(key) as HTMLInputElement;
 	box.value = text;

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files that arrived in a span of time and are still on record, as one user may see them now."""
 
 from __future__ import annotations
 
@@ -11,16 +10,10 @@ from sift.kernel.db import Row, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.sql_splice import splice
 
-#: How a reader runs a statement: a `Database.fetch_all` bound method, or what a feature hands in.
 Fetch = Callable[[str, Mapping[str, Any]], Awaitable[Sequence[Row]]]
 
-# Whether the user's Hidden held a file of `a` with no place left, which has no row to say so.
 _HELD = gone_file_held("a.id").replace(":viewer", ":user")
 
-#: One row for each file still on record that arrived on one of `:days`, a list of `[start, end)`,
-#: and `:user` may see, those whose library folder was removed for an admin: the day it is of, and
-#: whether it is in their Hidden. For a reader that counts them beside what it kept of the files
-#: that went.
 ADDED_AND_HERE: Final = splice(
     """
 SELECT s.value ->> 0 AS start, va.concealed AS concealed
@@ -41,7 +34,6 @@ SELECT s.value ->> 0, {{HELD}}
     HELD=_HELD,
 )
 
-#: The same once for each Site a file is under, with the file and the Site.
 ADDED_AND_HERE_BY_SITE: Final = splice(
     """
 SELECT DISTINCT s.value ->> 0 AS start, a.id AS file, u.site_id AS site_id,
@@ -67,7 +59,6 @@ SELECT DISTINCT s.value ->> 0, a.id, u.site_id, {{HELD}}
     HELD=_HELD,
 )
 
-#: Downloads that finished in the span, for the user who asked for them.
 _DOWNLOADS_FINISHED: Final = """
 SELECT '' AS key, COUNT(*) AS whole, SUM(COALESCE(va.concealed, 1)) AS hidden
   FROM downloads d
@@ -92,7 +83,6 @@ SELECT '' AS key, SUM(a.size_bytes) AS whole,
 HAVING SUM(a.size_bytes) > 0
 """
 
-#: The statements by name, for a test that holds each to the stored verdict.
 STATEMENTS: Final[Mapping[str, str]] = {
     "added_and_here": ADDED_AND_HERE,
     "added_and_here_by_site": ADDED_AND_HERE_BY_SITE,
@@ -102,16 +92,13 @@ STATEMENTS: Final[Mapping[str, str]] = {
 
 
 async def downloads_finished(fetch: Fetch, *, user_id: str, start: int, end: int) -> Sequence[Row]:
-    """The downloads that finished in `[start, end)` for this user: one row, or none."""
     return await fetch(_DOWNLOADS_FINISHED, {"user": user_id, "start": start, "end": end})
 
 
 async def download_bytes(fetch: Fetch, *, user_id: str, start: int, end: int) -> Sequence[Row]:
-    """The bytes of the files those downloads brought that are still here: one row, or none."""
     return await fetch(_DOWNLOAD_BYTES, {"user": user_id, "start": start, "end": end})
 
 
-# Named as the file's own page names it, else by the last name it had on disk.
 _FILE_NAMES = splice(
     """
 SELECT n.id AS id, COALESCE(n.name,
@@ -127,17 +114,14 @@ FetchListed = Callable[[str, Sequence[Any]], Awaitable[Sequence[Row]]]
 
 
 async def file_names(fetch: FetchListed, ids: Sequence[str]) -> Sequence[Row]:
-    """The names of these files, for a card that names one."""
     if not ids:
         return []
     sql, params = in_clause(_FILE_NAMES, list(ids))
     return await fetch(sql, params)
 
 
-#: Whether a file is still in the library, `{file}` its id, for a reader that keeps its own rows.
 STILL_HERE = "EXISTS (SELECT 1 FROM assets still WHERE still.id = {file})"
 
-#: One user's hidden files, the user bound first: the small side to count a table's rows from.
 HIDDEN_FILES = (
     "SELECT hid.asset_id FROM viewer_assets hid INDEXED BY ix_viewer_assets_concealed"
     " WHERE hid.user_id = ? AND hid.concealed = 1"

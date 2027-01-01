@@ -1,5 +1,3 @@
-/* Browse left open while the library's folders change in another tab: its empty wall says how they
- * stand now, and a wall with files in it asks nothing more. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { asTheFeed, libraryChanges } from '$lib/library/changes.svelte';

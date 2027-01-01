@@ -1,5 +1,3 @@
-/* The first question: does this computer hold the library, or look at one somebody else holds? */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -11,8 +9,6 @@ let mounted: Record<string, unknown> | null = null;
 afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
-	/* Removed as well as unmounted: a host left in the document is a screen the NEXT test's query
-	 * finds, and then one test presses the last test's button. */
 	host?.remove();
 	delete window.sift;
 });
@@ -25,7 +21,6 @@ function render(): HTMLElement {
 	return host;
 }
 
-/* A card BY ITS NAME, not by anything its sentence happens to mention. */
 function card(where: HTMLElement, label: string): HTMLButtonElement | undefined {
 	return [...where.querySelectorAll('button')].find((one) =>
 		one.querySelector('.name')?.textContent?.trim().startsWith(label)
@@ -55,8 +50,6 @@ describe('in the desktop app', () => {
 		expect(card(where, 'Another device')).toBeDefined();
 	});
 
-	/* Not decoration. A name on its own tells somebody which words to use; it does not tell them
-	   which one they want, and that is the whole reason this screen exists rather than a switch. */
 	it('and says what each one means rather than only naming it', () => {
 		inTheApp();
 		const where = render();
@@ -76,7 +69,6 @@ describe('in the desktop app', () => {
 		await vi.waitFor(() => expect(chooseMode).toHaveBeenCalledWith('client'));
 	});
 
-	/* Running the library here is what almost everybody wants, and the card says so. */
 	it('and marks running the library here as the one most people want', () => {
 		inTheApp();
 		const where = render();
@@ -96,8 +88,6 @@ describe('in the desktop app', () => {
 		expect(chooseMode).toHaveBeenCalled();
 	});
 
-	/* Pressing twice must not send two answers: the second would arrive while the shell is
-	   already loading the next screen, and the mode it names could be the other one. */
 	it('and a second press while the first is in flight is ignored', async () => {
 		let settle: (value: { ok: boolean; refusal: string | null }) => void = () => {};
 		const chooseMode = vi.fn(

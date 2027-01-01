@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The app's preparation workers give way to everything else; a test session's do not."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ WHERE = steps.Step("sift.kernel.tests.steps_probe", "where")
 
 @pytest.fixture
 def asked_for(monkeypatch: pytest.MonkeyPatch) -> list[Priority]:
-    """The priority each way of setting one was given for a worker whose start is refused."""
     given: list[Priority] = []
 
     def prefix(priority: Priority) -> list[str]:

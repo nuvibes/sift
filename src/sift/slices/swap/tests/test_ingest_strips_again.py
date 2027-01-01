@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receiver's own strip: a received photo is stripped here whatever the sender did."""
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ def _segment(marker: int, payload: bytes) -> bytes:
 async def test_a_received_photo_arrives_with_no_comment_and_no_exif(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """A comment is not a place, so the import after this would let it through."""
     raw = (CORPUS / "accepted.jpg").read_bytes()
     sent = raw[:2] + _segment(0xE1, b"Exif\x00\x00" + SECRET) + _segment(0xFE, SECRET) + raw[2:]
     source = tmp_path / "k1.part"

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The Task Queue: every run, newest first, a page at a time, on the table's columns. */
 	import {
 		applyFrozenOrder,
 		ConfirmDialog,
@@ -31,9 +30,7 @@
 	interface Props {
 		queue: Queue;
 		now: number;
-		/** Whether the rows are drawn closer, here and in the table over it. */
 		compact?: boolean;
-		/** What a pause names for this run, where its type is one task's whole work. */
 		pauses: (job: Job, paused: boolean) => readonly Which[];
 	}
 
@@ -42,7 +39,6 @@
 	const jobs = $derived(queue.listed?.jobs ?? []);
 	const counts = $derived(queue.page?.counts ?? {});
 
-	/* A row under the pointer or the keyboard stays where it is while runs come and go. */
 	let frozen = $state<string[] | null>(null);
 	const shown = $derived(applyFrozenOrder(jobs, frozen, (job) => job.id));
 	const hold = () => (frozen ??= shown.map((job) => job.id));
@@ -52,7 +48,6 @@
 		frozen = null;
 	}
 
-	// Only the states that exist right now, so the row of tallies is not mostly zeroes.
 	const STATES: JobState[] = [
 		'running',
 		'queued',
@@ -63,27 +58,21 @@
 		'done'
 	];
 
-	/* The tab for "everything", which is the absence of a filter rather than a state. */
 	const ALL = 'all';
 	const tallies = $derived<Record<string, number>>(queue.page?.tallies ?? {});
 	const present = $derived(
 		STATES.filter((state) => (tallies[state] ?? 0) > 0 || state === queue.filter)
 	);
 	const tabs = $derived([
-		// No number until the queue has answered: a nought that turns into a twelve a moment later
-		// reports a fault that is not there.
 		{ id: ALL, label: COPY.list.all, count: queue.page ? (tallies.all ?? 0) : undefined },
 		...present.map((state) => ({
 			id: state,
 			label: LABELS[state as BadgeState],
 			count: queue.page ? (tallies[state] ?? 0) : undefined,
-			// The pile that waits for a person rather than for a worker wears the waiting mark.
 			attention: state === 'blocked' ? COPY.list.blockedWaits : undefined
 		}))
 	]);
 
-	/* One kind of run, or every kind, by the names the server declares and one entry for every kind
-	   this version no longer runs. A chosen kind whose last row went keeps its name. */
 	const EVERY_KIND = 'all';
 	const remembered: Record<string, string> = {};
 	$effect(() => {
@@ -94,13 +83,10 @@
 		...kindChoices(queue.page, queue.kind, COPY.list.older, remembered)
 	]);
 
-	/* What the list under the strip is called, so each tab can say it controls it. */
 	const listId = $props.id();
 
-	/* The row parked for the password, opened to its field, or null. */
 	let unlocking = $state<string | null>(null);
 
-	/* The run a toast is about: its file, as a link where it has one, or the task's own name. */
 	function named(job: Job): ToastPiece | string {
 		const file = fileOf(job);
 		if (file) return thing('asset', file, subjectOf(job));
@@ -137,8 +123,6 @@
 		}
 	}
 
-	/* A press on a pile is offered for the pile being looked at, and its label names that pile and
-	   its number, so "them" always points at rows on screen. */
 	const failures = $derived(counts.failed ?? 0);
 	const canceled = $derived(counts.canceled ?? 0);
 	const offered = (state: JobState) =>
@@ -150,7 +134,6 @@
 	let clearOpen = $state(false);
 	let resumeOpen = $state(false);
 
-	/* One press on a pile, and what it took: the one run by name, or how many. */
 	async function press(
 		act: () => Promise<Took>,
 		one: { was: string; did: string },
@@ -223,8 +206,6 @@
 					/>
 				</span>
 			</Tooltip>
-			<!-- What to do with a pile that ended, how the rows are drawn, and the two presses that throw
-			     rows away, last and below their own line. -->
 			<MenuButton label="What you can do with these tasks">
 				{#if failedOffered || canceledOffered}
 					<ContextMenuGroup>
@@ -290,8 +271,6 @@
 		onfocusin={hold}
 		onfocusout={letGo}
 	>
-		<!-- Nothing read is not nothing there: a skeleton until a read lands, and the page's own line
-		     speaks for a read that failed. -->
 		{#if queue.listed === null}
 			{#if !queue.problem}<Skeleton lines={3} />{/if}
 		{:else if jobs.length === 0}
@@ -377,7 +356,6 @@
 		margin-block-start: var(--space-6);
 	}
 
-	/* The heading at the start; which state, which kind and what to do with them at the end. */
 	.head {
 		display: flex;
 		align-items: center;
@@ -408,7 +386,6 @@
 		inline-size: calc(11 * var(--space-4));
 	}
 
-	/* No room for the strip beside the heading: it takes the next line. */
 	@container queue (max-width: 74.99rem) {
 		.head {
 			flex-wrap: wrap;

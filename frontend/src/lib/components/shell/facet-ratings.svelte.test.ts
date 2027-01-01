@@ -1,4 +1,3 @@
-/* The Rating column: a row for each star drawn, over the ratings out of ten that draw it. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/settings-ui/settings', () => ({
@@ -15,7 +14,6 @@ import type { Narrowing } from './screen-bar.svelte';
 
 afterEach(() => ratingScale.forget());
 
-/* A different power of two under each stored value, so a sum names exactly what it added. */
 const row = (value: string, count: number) => ({ value, count, label: null });
 const STORED = Array.from({ length: 10 }, (_, at) => row(String(at + 1), 2 ** at));
 const rows = () => drawnRows('rating', [row('none', 5000), ...STORED]);

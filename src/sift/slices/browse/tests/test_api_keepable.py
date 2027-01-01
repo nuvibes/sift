@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture whose bytes Sift never recorded is careful even when asked for by its token."""
 
 from __future__ import annotations
 

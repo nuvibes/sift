@@ -1,8 +1,3 @@
-/*
- * Arranging the rail by hand: the keyboard, the mouse hold, a drag between rows and into the halves,
- * the two ways out of the mode, and a link from another tab dropped on a destination row.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Rail from './Rail.svelte';
@@ -64,7 +59,6 @@ const button = (name: string) =>
 		HTMLButtonElement | undefined;
 const after = (id: string) => rail.order[rail.order.indexOf(id) + 1];
 
-/** A carried thing, as the browser hands it to a handler. */
 function transfer(initial: Record<string, string> = {}) {
 	const store = new Map(Object.entries(initial));
 	return {
@@ -260,7 +254,6 @@ describe('holding the mouse on a row', () => {
 });
 
 describe('dragging a row while arranging', () => {
-	/* jsdom lays nothing out, so every box is at 0: a pointer below 0 is past a row's middle. */
 	it('lands it after the row it is held below', () => {
 		render();
 		rail.editing = true;
@@ -347,7 +340,6 @@ describe('dragging a row while arranging', () => {
 		expect(host.querySelector('.group.over')).toBeNull();
 	});
 
-	/* An element coming under the pointer gets `dragenter` alone, and a drop then is decided on it. */
 	it('lands in the lit half when let go as another element comes under the pointer', () => {
 		render();
 		rail.editing = true;

@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the folder pass makes of the folders a swap made, and of a folder holding other people's.
-
-A swap lands everything it brings under one folder, `Swap-<short id>`, inside it `People/<person>`
-for a taken person's files, `Sites/<Site>` for a file filed under a Site, and the swap's folder
-itself for a file with neither. Read as an ordinary folder, the swap's folder is a folder whose
-faces are mostly the person with the most files in it, so rung 1 would give it to her without
-asking and the silent write would reach everybody else's files: a face nobody has named vetoes
-nothing, and a file with no face vetoes nothing either.
-
-The rule held here: the swap's folder, its `People` and its `Sites` are containers and never one
-person's; a person's folder under `People` is hers by its name; and a folder holding somebody
-else's own folder is not given to one person by its faces, swap or no swap.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +7,6 @@ from typing import Any
 
 import pytest
 
-# Imported for its side effect: the record of decisions is the workbench slice's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer, attribute_assets_on
 from sift.kernel.access.worded import worded_or_stored
@@ -84,9 +70,6 @@ def _swap_service(
     *,
     record: bool = True,
 ) -> SuggestionService:
-    """The pass with the swap's record behind it: the swap's folder, its People and its Sites as
-    containers, and each person's folder under People as theirs by name. `record=False` is a
-    library that holds no record of any swap."""
 
     async def made() -> Arrivals:
         if not record:
@@ -124,13 +107,6 @@ async def test_a_swap_brings_three_people_and_each_keeps_only_their_own(
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """A swap of three people, small enough to count by hand.
-
-    Her face is named on most of the files with a face (22 of 34, past three fifths), the second
-    person's faces are a group nobody has named, the third's are named as them on three of four,
-    and a Site's files and three loose ones carry nobody. Read as one folder, the swap's folder
-    would be hers.
-    """
     nadia = await _person(temp_db, "Nadia Vance")
     harlow = await _person(temp_db, "harlowquin")
     priya = await _person(temp_db, "Priya Sandoval")
@@ -153,7 +129,6 @@ async def test_a_swap_brings_three_people_and_each_keeps_only_their_own(
         "Priya Sandoval": {priya: 3},
     }
     faces.piles_here = {"harlowquin": {"pile-b": 6}}
-    # Her face is named on none of the third person's files; theirs is, on three of the four.
     faces.contradicts = {nadia: set(priyas[:3])}
     service = _swap_service(store, access, faces, preferences, temp_db)
 
@@ -172,7 +147,6 @@ async def test_a_swap_brings_three_people_and_each_keeps_only_their_own(
         f"{SWAP}/People/harlowquin": {harlow},
         f"{SWAP}/People/Priya Sandoval": {priya},
     }
-    # And no question is asked about the swap's folder or a Site's folder as somebody.
     assert [item.proposed for item in (await service.pending(admin)).items] == []
 
 
@@ -186,8 +160,6 @@ async def test_a_swap_folder_is_nobodys_even_with_one_person_in_it(
     preferences: FakePreferences,
     name_folders: Callable[[], Any],
 ) -> None:
-    """Nobody else's folder is inside to say it is a collection, and it is still not hers: the
-    loose files and the Site's files arrived with nobody on them, and stay that way."""
     nadia = await _person(temp_db, "Nadia Vance")
     await _files(library, add_file, f"{SWAP}/People/Nadia Vance", 6)
     others = await _files(library, add_file, f"{SWAP}/Sites/Northlight", 2)
@@ -218,7 +190,6 @@ async def test_a_persons_folder_a_swap_made_is_hers_by_name_not_by_a_co_stars_fa
     harlow = await _person(temp_db, "harlowquin")
     harlows = await _files(library, add_file, f"{SWAP}/People/harlowquin", 6)
     await name_folders()
-    # Nadia is in five of the six: she is who harlowquin is filmed with.
     faces.looked = {"harlowquin": (6, 6)}
     faces.named_here = {"harlowquin": {nadia: 5}}
     service = _swap_service(store, access, faces, preferences, temp_db)
@@ -240,9 +211,6 @@ async def test_a_folder_somebody_named_swap_is_read_like_any_other(
     preferences: FakePreferences,
     name_folders: Callable[[], Any],
 ) -> None:
-    """The rule keys on what a swap RECORDED, never on the name: a library holding no record of a
-    swap has no swap folders, and one of its folders called `Swap-...` is hers by her faces. The
-    name reads as `Swap`, so she answers to it: a folder named for somebody else is not hers."""
     nadia = await _person(temp_db, "Nadia Vance")
     await temp_db.execute(
         "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at)"
@@ -270,9 +238,6 @@ async def test_a_folder_holding_somebody_elses_own_folder_is_not_given_away_by_i
     faces: FakeFaces,
     name_folders: Callable[[], Any],
 ) -> None:
-    """Not a swap at all: `Favorites` holds her folder and another person's. Her face is on most of
-    its files with a face, and the other person's files are body-only clips with nothing to veto.
-    The folder is a collection of people, and each folder inside is still its own person's."""
     nadia = await _person(temp_db, "Nadia Vance")
     priya = await _person(temp_db, "Priya Sandoval")
     await _files(library, add_file, "Favorites/Nadia Vance", 8)
@@ -302,8 +267,6 @@ async def test_a_folder_holding_only_her_own_folders_is_still_hers(
     faces: FakeFaces,
     name_folders: Callable[[], Any],
 ) -> None:
-    """The refusal is about somebody ELSE: `Videos` holding `Nadia Vance` and her loose clips is
-    hers, folder and all."""
     nadia = await _person(temp_db, "Nadia Vance")
     await _files(library, add_file, "Videos/Nadia Vance", 4)
     loose = await _files(library, add_file, "Videos", 3)
@@ -329,9 +292,6 @@ async def test_a_folder_filed_without_asking_is_taken_back_whole_and_stays_taken
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """The silent write's one receipt, and its Undo: her off every file it put her on (and on none
-    that carried her before), the folder no longer hers, its may-be card gone, and a later pass that
-    reads the same faces leaves it alone."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
@@ -393,8 +353,6 @@ async def test_a_folder_filed_without_asking_reads_on_history_with_the_folder_an
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """The line History draws for the silent write, through the one reader every History screen
-    asks: worded from what the receipt recorded, so her name and the folder's are today's."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
@@ -430,8 +388,6 @@ async def test_a_folder_whose_files_all_carried_her_is_recorded_and_taken_back_a
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """Nothing to put on any file, and still a decision: the folder became hers, which is what
-    files tomorrow's arrivals under her. Its Undo forgets that and leaves every file as it was."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
@@ -472,7 +428,6 @@ async def test_the_librarys_own_folder_holding_somebody_elses_folder_is_not_give
     faces: FakeFaces,
     name_folders: Callable[[], Any],
 ) -> None:
-    """The same refusal at the top of a library, whose own folder has no path inside it."""
     nadia = await _person(temp_db, "Nadia Vance")
     await _person(temp_db, "Priya Sandoval")
     loose = [(await add_file(library, f"clip{i}.mp4")).asset.id for i in range(4)]
@@ -493,7 +448,6 @@ async def test_the_librarys_own_folder_holding_somebody_elses_folder_is_not_give
 async def _filed_by_an_older_build(
     db: Database, folder: str, person_id: str, asset_ids: list[str], *, source: str = "folder"
 ) -> None:
-    """A folder the pass added before it wrote any record: the answer and the rows, nothing else."""
     async with db.write() as connection:
         await attribute_assets_on(
             connection, asset_ids=asset_ids, person_id=person_id, source=source
@@ -516,10 +470,6 @@ async def test_take_back_on_a_row_takes_back_a_folder_added_before_any_record_an
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """Folders the pass added before it wrote any record have no History line to undo from.
-    The row's press reads the library instead: the person comes off what the folder pass put them
-    on under that folder, and off nothing a person or a swap put there; one line is written at the
-    press, and its Undo puts every part back."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
@@ -551,11 +501,9 @@ async def test_take_back_on_a_row_takes_back_a_folder_added_before_any_record_an
     assert total == 1
     assert found[0].id == taken.decision_id
     assert found[0].title == "Removed 3 files in the folder Videos from Nadia Vance"
-    # A second press finds the first one's work done.
     again = await service.take_back_folder(admin, folder_id=videos, person_id=nadia)
     assert (again.files, again.decision_id) == (0, None)
 
-    # The same faces on the next pass do not add it again.
     await name_folders()
     faces.looked = {"Videos": (5, 5)}
     faces.named_here = {"Videos": {nadia: 5}}
@@ -585,9 +533,6 @@ async def test_a_folder_answered_with_no_file_the_pass_filed_is_taken_back_as_th
     preferences: FakePreferences,
     admin: Viewer,
 ) -> None:
-    """A standing answer with nothing the pass filed under it still comes off, and its line says
-    the folder rather than "0 files"; a folder or a person no longer here takes nothing back and
-    puts nothing back."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
@@ -629,8 +574,6 @@ async def test_putting_a_folder_back_restores_only_what_its_take_back_wrote(
     preferences: FakePreferences,
     admin: Viewer,
 ) -> None:
-    """A take back that forgot no answer puts none back, and one that refused nothing leaves a
-    refusal standing; an answer put back with no faces to show proposes no may-be card."""
     service = SuggestionService(store=store, access=access, faces=faces, preferences=preferences)
     nadia = await _person(temp_db, "Nadia Vance")
     await _files(library, add_file, "Videos", 1)
@@ -664,9 +607,6 @@ async def test_a_folder_taken_back_stays_off_its_person_when_a_folder_above_it_i
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """`Nadia Vance` is hers and stays hers; `Nadia Vance/Extras` was taken back from her. The next
-    time a file lands in her folder, its standing answer reaches everything under it except the
-    folder somebody took back."""
     service = SuggestionService(store=store, access=access, faces=faces, preferences=preferences)
     nadia = await _person(temp_db, "Nadia Vance")
     await _files(library, add_file, "Nadia Vance", 2)
@@ -680,7 +620,6 @@ async def test_a_folder_taken_back_stays_off_its_person_when_a_folder_above_it_i
     assert await _people_of(temp_db, extras[0]) == set()
 
     await add_file(library, "Nadia Vance/clip9.mp4")
-    # And somebody else's folder is read past her refusal: it is hers, not theirs.
     tobias = await _person(temp_db, "Tobias Ellery")
     his = await _files(library, add_file, "Tobias Ellery", 2)
     await name_folders()
@@ -703,8 +642,6 @@ async def test_a_swap_folder_is_nobodys_even_where_somebody_answers_to_its_name(
     preferences: FakePreferences,
     name_folders: Callable[[], Any],
 ) -> None:
-    """The neighbour above with the swap's record kept: her faces fill the folder and its name is
-    hers, and the files a swap brought with nobody on them still carry nobody."""
     nadia = await _person(temp_db, "Nadia Vance")
     await temp_db.execute(
         "INSERT INTO people_aliases (id, person_id, alias, alias_sort, added_at)"

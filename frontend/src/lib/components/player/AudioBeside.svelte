@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The Audio player standing at one end of Theater's bar: the grip, the transport, the sound and
-	 * the ways out. The picture is the panel's own, placed beside these by `MiniPlayer`. Dragged to the
-	 * other end, or pressed, it moves there, and the end it was left at is the account's.
-	 */
 	import { onMount } from 'svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { Button, Hint } from '$lib/components/common';
@@ -27,9 +22,7 @@
 		around: { back: boolean; forward: boolean };
 		onwalk: (forward: boolean) => void;
 		onexpand: () => void;
-		/** Short of room: the ways up to the mini player and full size are left out. */
 		tight?: boolean;
-		/** The end drawn, where it is not the account's (the DESIGN GALLERY). */
 		end?: BarEnd;
 	}
 
@@ -46,7 +39,6 @@
 
 	const HIDDEN_REASON = 'This file is hidden';
 
-	/* The end the account last left it at, read once it is drawn. */
 	onMount(() => void recallInterfaceState());
 
 	const standsAt = $derived(end ?? theaterAudioEnd());
@@ -54,12 +46,10 @@
 		standsAt === 'left' ? 'Move to the right end' : 'Move to the left end'
 	);
 
-	/* Further than this and a press on the grip is a drag. */
 	const SLOP = 4;
 	let from: number | null = null;
 	let dragged = false;
 
-	/* Drawn at a given end (the DESIGN GALLERY), it moves nobody's. */
 	function settle(to: BarEnd) {
 		if (end === undefined && to !== standsAt) rememberTheaterAudioEnd(to);
 	}
@@ -84,7 +74,6 @@
 		if (dragged && beside.foot) settle(endAt(event.clientX, beside.foot.centre));
 	}
 
-	/* A press without a drag, or Enter and Space, goes to the other end. */
 	function pressed() {
 		if (dragged) {
 			dragged = false;
@@ -97,7 +86,6 @@
 	const muteWords = $derived(concealed ? HIDDEN_REASON : muted ? ACTS.unmute : ACTS.mute);
 </script>
 
-<!-- No key on any tooltip: on Theater the wall answers the keys, not the Audio player. -->
 <div class="beside-parts">
 	<div class="beside-grip-at">
 		<Tooltip label={moveWords} placement="top">
@@ -161,7 +149,6 @@
 </div>
 
 <style>
-	/* Each part stands in a named area of the panel's grid: 'grip', 'transport' and 'ends'. */
 	.beside-parts {
 		display: contents;
 	}

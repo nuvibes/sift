@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The frame being dragged to, one tile of the strip moved behind a window: one request a
-	 * gesture. Nothing is drawn until the sheet has loaded, since its tile height is unknown till
-	 * then.
-	 */
 	import { frameAt, frameBox, type SpriteSheet } from '$lib/player/trickplay';
 
 	interface Props {
@@ -17,11 +12,9 @@
 
 	let { sheet, url, seconds, duration, at, label }: Props = $props();
 
-	/* Only the tile WIDTH is recorded; the loaded picture gives both. */
 	let natural = $state({ width: 0, height: 0 });
 	const loaded = $derived(natural.width > 0 && natural.height > 0);
 
-	/* The width the tiles were built at. */
 	const WIDTH = 160;
 
 	const box = $derived(frameBox(sheet, frameAt(sheet, seconds, duration), WIDTH, natural));
@@ -32,7 +25,6 @@
 	}
 </script>
 
-<!-- Loaded and measured, never shown: the browser's cache backs every later hover. -->
 <img class="strip" src={url} alt="" aria-hidden="true" onload={measure} />
 
 {#if loaded}
@@ -58,7 +50,6 @@
 		pointer-events: none;
 	}
 
-	/* `--at` as a property (the policy refuses style attributes); it never takes the pointer. */
 	.frame {
 		position: absolute;
 		inset-block-end: calc(100% + var(--space-2));

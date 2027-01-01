@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who a folder suggestion tells. A press announces to the People and Sites it moved; the pass
-rings the library bell once, when it ends, and never per folder; a Yes's receipt says which person
-it was about, which is what the History threads fold its namings into."""
 
 from __future__ import annotations
 
@@ -31,8 +28,6 @@ async def test_a_pass_rings_the_library_bell_once_and_a_pass_that_wrote_nothing_
     name_folders: Callable[[], Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every writer of the pass says nothing, so without this Organize > Suggestions, People and
-    Sites on another tab would keep what the pass changed until they reloaded."""
     rung: list[object] = []
     monkeypatch.setattr(service_pass, "announce_now", lambda _who, about: rung.append(about))
     for index in range(5):
@@ -60,8 +55,6 @@ async def test_a_yes_tells_the_library_and_its_receipt_names_the_person(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A Yes puts a person on a folder's files and tells every other tab; its receipt names the
-    person beyond being a subject, so the History fold can tell its namings are its own."""
     service = SuggestionService(
         store=store,
         access=access,
@@ -91,8 +84,6 @@ async def test_a_yes_tells_the_library_and_its_receipt_names_the_person(
 
 
 class _Moved:
-    """A folder's faces stamp, moved by the test so the pass reads the folder again."""
-
     def as_text(self) -> str:
         return "moved"
 
@@ -106,8 +97,6 @@ async def test_a_pass_whose_only_write_is_a_may_be_card_still_rings_its_bell(
     name_folders: Callable[[], Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The folder pass puts up the may-be card on Faces > Groups and rings even when that is all
-    it wrote, or a Groups page open on another tab would never show the card."""
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES ('nadia', 'Nadia Vance', 0)", ()
     )

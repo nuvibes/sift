@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Settings: storing preferences and the screen that edits them; the registry declares them."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ from sift.slices.settings_hub.service import (
     UnknownSetting,
 )
 
-# Friction, not protection: a file a guest plays is streamed whole, so it is off by default.
 register_setting(
     key="guests.can_save_to_device",
     scope="app",
@@ -46,7 +44,6 @@ register_setting(
 
 
 def _public_address(value: Any) -> str:
-    """Nothing, or a host name; the scheme a person pasted with it is dropped."""
     if not isinstance(value, str):
         raise SettingError("Enter some text.")
     if not value.strip():
@@ -75,7 +72,6 @@ register_setting(
     validator=_public_address,
 )
 
-# Only an admin sees a full path; the name is removed on the server, never just blurred.
 register_setting(
     key=HIDE_ACCOUNT_NAME_KEY,
     scope="user",

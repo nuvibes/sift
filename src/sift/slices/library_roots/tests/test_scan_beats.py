@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A scan's writes per file: a heartbeat by the clock, a count that lands as it grows, and nothing
-written for a file that has not changed."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
 
 Context = Callable[..., Awaitable[JobContext]]
 
-#: Long enough that no beat falls due inside a test.
 NEVER = 3_600.0
 
 
@@ -44,8 +41,6 @@ async def test_a_rescan_beats_by_the_clock_not_once_per_file(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each heartbeat is a turn of the one writer, so a pass over thousands of unchanged files
-    beating per file queued thousands of writes behind everything else."""
     pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
@@ -75,13 +70,12 @@ async def test_an_unchanged_file_with_nothing_to_forget_writes_nothing(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The delete of a passing moment's verdicts is asked only where one exists."""
     pictures(root_path, 3)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
     forgotten: list[str] = []
 
-    async def forget(asset_id: str) -> int:  # pragma: no cover (asked only when it is wrong)
+    async def forget(asset_id: str) -> int:  # pragma: no cover
         forgotten.append(asset_id)
         return 0
 
@@ -103,8 +97,6 @@ async def test_the_count_lands_while_the_scan_is_still_deciding(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A scan claimed before its count shows the files it has decided so far at each beat, rather
-    than one file until every file is decided."""
     pictures(root_path, 4)
     monkeypatch.setattr(taking_in, "BEAT_SECONDS", 0.0)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -133,7 +125,6 @@ async def test_a_count_made_ahead_is_never_lowered_by_the_one_growing(
     handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The count job's total stays on screen until the scan's own replaces it at the end."""
     pictures(root_path, 3)
     monkeypatch.setattr(taking_in, "BEAT_SECONDS", 0.0)
     job_id = await job_queue.enqueue(jobs.SCAN, {"root_id": root.id})
@@ -167,7 +158,6 @@ async def test_a_cancel_heard_between_beats_stops_the_scan(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """What the worker pool's own beat heard is obeyed at the next file, with no write to hear it."""
     pictures(root_path, 2)
     monkeypatch.setattr(taking_in, "BEAT_SECONDS", NEVER)
     context = await context_for(jobs.SCAN, {"root_id": root.id})

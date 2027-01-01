@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How long a Theater cell took to start, carried by the sitting's report and written to the log."""
 
 from __future__ import annotations
 
@@ -22,13 +21,11 @@ Report = Callable[..., list[dict[str, Any]]]
 
 @pytest.fixture
 def report(client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch) -> Report:
-    """Send one theater sitting's first piece as an admin; the `theater.cell_started` lines."""
     sign_in(client)
     asset_id = library.id_of("h264")
 
     def send(**extra: Any) -> list[dict[str, Any]]:
         body = {"watch_ms": 4_000, "sitting": "a-cell-evening", "screen": "theater", **extra}
-        # A logger nothing has used yet, so the capture sees it (`uncached_log`).
         uncached_log(monkeypatch, router_sittings)
         with capture_logs() as logs:
             answer = client.post(f"/api/assets/{asset_id}/view", json=body)

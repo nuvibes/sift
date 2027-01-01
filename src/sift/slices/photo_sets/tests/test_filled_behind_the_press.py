@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Photo Set created from a large folder: the press answers at once and a task fills it, a stop
-part way is taken up at the next start, and Undo takes the press back whole at any moment."""
 
 from __future__ import annotations
 
@@ -35,8 +33,6 @@ ROUTE = "/api/photo-sets/from-folders"
 
 
 def _held_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every folder goes to the task, and the task is never handed it: the set as the press
-    leaves it, for as long as the test looks."""
     monkeypatch.setattr(by_hand, "IN_THE_PRESS", 0)
 
     async def no_task(self: filling.Filling, queue: object, *, by: str | None) -> None:
@@ -55,7 +51,6 @@ def _items(path: Path, set_id: str) -> list[str]:
 
 
 def _filled(path: Path, set_id: str, *, within: float = 30.0) -> None:
-    """Wait for the task to put the last picture in."""
     until = time.monotonic() + within
     while time.monotonic() < until:
         left = read(
@@ -84,7 +79,6 @@ def test_the_press_answers_before_the_set_is_filled(
     [made] = body["created"]
     assert (made["pictures"], made["filling"]) == (2, True)
     assert _items(db_path(client), made["id"]) == []
-    # The set never reads as finished while it is not.
     shown = client.get(f"/api/photo-sets/{made['id']}").json()
     assert shown["filling"] == {"done": 0, "of": 2}
     wall = client.get("/api/photo-sets").json()["items"]
@@ -131,7 +125,6 @@ def test_the_task_fills_the_set_in_order_and_undo_after_it_is_not_refused(
     assert _items(db_path(client), set_id) == shoot.pictures
     events = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     assert [one["what"] for one in events[1:]] == ["You added 2 files to shoot"]
-    # The task's act is the press's own, though the receipt was written before it.
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
     assert (undone["put_back"], undone["of"]) == (1, 1)
     assert read(db_path(client), "SELECT id FROM photo_sets") == []
@@ -151,7 +144,6 @@ def test_undo_part_way_leaves_no_set_no_filling_and_no_line_but_its_own(
     assert read(path, "SELECT id FROM photo_sets") == []
     assert read(path, "SELECT photo_set_id FROM photo_set_filling") == []
     assert read(path, "SELECT photo_set_id FROM photo_set_chosen") == []
-    # The receipt, drawn as undone, says it: nothing beside it says a set was deleted.
     assert read(path, "SELECT id FROM workbench_decisions WHERE verb = 'deleted'") == []
 
 
@@ -163,7 +155,6 @@ def test_a_stop_part_way_is_taken_up_at_the_next_start(
     with monkeypatch.context() as held:
         _held_back(held)
         made = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()["created"][0]
-    # As a stop after the first page leaves it: that page in, the count moved on with it.
     write(
         path,
         [
@@ -178,7 +169,6 @@ def test_a_stop_part_way_is_taken_up_at_the_next_start(
     app = client.app
     assert isinstance(app, FastAPI)
 
-    # What a start does with the rows nobody's task holds.
     async def start() -> None:
         await part_of_app(app, filling.FILLING).resume(part_of_app(app, QUEUE))
 
@@ -192,7 +182,7 @@ def test_a_stop_part_way_is_taken_up_at_the_next_start(
 
 
 def test_the_task_is_named_in_the_screens_words(client: TestClient) -> None:
-    del client  # registered as the app is built
+    del client
     assert registered_job_names()[filling.FILL] == "Creating Photo Sets"
     assert plain(filling.note_of([], 0)) == "This task is up to date."
     assert plain(filling.note_of(["a"], 1500)) == "Added 1,500 pictures to 1 Photo Set."
@@ -200,7 +190,6 @@ def test_the_task_is_named_in_the_screens_words(client: TestClient) -> None:
 
 
 async def test_the_filling_step_comes_to_a_library_from_before_it(temp_db: Database) -> None:
-    """Twice is once, and Undo's two tables are untouched."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE photo_set_chosen")
@@ -216,7 +205,6 @@ async def test_the_filling_step_comes_to_a_library_from_before_it(temp_db: Datab
 def test_a_set_not_filled_before_the_step_has_its_pages_under_its_press(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A library from before a filling row kept its press, with a set no page had reached yet."""
     sign_in(client, "admin")
     path = db_path(client)
     with monkeypatch.context() as held:

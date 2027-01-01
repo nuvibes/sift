@@ -1,5 +1,3 @@
-/* The things a History line names that are not on every library's first page: songs, faces, fields,
- * guests and what failed. */
 import { describe, expect, it } from 'vitest';
 
 import { entityKindOf, FAILED_KIND, hrefOf, markOfLinkKind, type HistoryLink } from './history';

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a run's minutes say a file of each kind takes of it: kept for the next run's price, and
-fitted while it goes, without the minutes another pass's work went beside it."""
 
 from __future__ import annotations
 
@@ -11,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 
-# The `ran` event lands in the workbench's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
@@ -24,9 +21,7 @@ from sift.kernel.jobs.run_records import TOOK
 
 VIDEO, IMAGE = ("thumbnail", "video"), ("thumbnail", "image")
 FAMILIES = {"thumbnail": Family.GENERATE, "face_scan": Family.IDENTIFY}
-#: Worker seconds an item: they say a video costs twenty pictures, and it takes thirty's time.
 PRICES = {VIDEO: 1.0, IMAGE: 0.05}
-#: Videos and pictures a minute, a video taking 1.5 s of it and a picture 0.05 s.
 MIX = ((30, 300), (10, 900), (36, 120), (20, 600), (4, 1080), (24, 480))
 
 
@@ -39,8 +34,6 @@ async def ledger(temp_db: Database) -> Ledger:
 def _opened(
     ledger: Ledger, minutes: int, *, slowed: range = range(0), paused: range = range(0)
 ) -> Run:
-    """An open run of these whole minutes: those `slowed` with another pass's work beside them, at
-    a third of the pace, and those `paused` with work due and nothing worked."""
     run = ledger.started("thumbnail")
     run.began = time.monotonic() - 60.0 * minutes - 1
     for index in range(minutes):
@@ -56,14 +49,11 @@ def _opened(
             counted = run.files.setdefault(kind, FileCount())
             counted.n += n
             counted.ms += n * PRICES[("thumbnail", kind)] * 1000
-    # The minute still going.
     run.minutes.append((minutes, Counter(), [0.0, 1.0, 0.0, 0.0]))
     return run
 
 
 def _as_made(video: float, picture: float) -> bool:
-    """Whether these are what a video and a picture take, not the 1.2 s and 0.06 s that their
-    worker seconds at the run's pace would say."""
     return video == pytest.approx(1.5, rel=0.1) and picture == pytest.approx(0.05, rel=0.1)
 
 
@@ -109,7 +99,6 @@ def test_a_pass_by_itself_again_is_not_priced_by_its_minutes_beside_another(
     found = ledger.fitted(Family.GENERATE, PRICES, 9000.0)
     assert found is not None
     assert _as_made(found.elapsed[VIDEO], found.elapsed[IMAGE]), found
-    # The other still going: its minutes are what this one goes at now.
     del ledger._open[Family.GENERATE]
     _opened(ledger, 100, slowed=range(40, 100))
     found = ledger.fitted(Family.GENERATE, PRICES)
@@ -120,7 +109,6 @@ def test_hours_of_other_mixes_at_one_pace_are_alike(ledger: Ledger) -> None:
     assert ledger.hours_explained(Family.GENERATE, "thumbnail", PRICES, 6) == []
     _opened(ledger, 240, slowed=range(120))
     hours = ledger.hours_explained(Family.GENERATE, "thumbnail", PRICES, 6)
-    # Back to where the other pass ended: the pace moved there for that.
     assert hours == pytest.approx([1.0, 1.0], rel=0.05)
     assert ledger.hours_explained(Family.GENERATE, "another", PRICES, 6) == []
 
@@ -156,7 +144,6 @@ async def test_a_pass_is_priced_from_the_newest_run_big_enough_to_say(
         assert await said(10, {"image": 1}) == nine
         assert await said(20, {"image": 1, "video": 1}) is None, "nothing priced a video"
         await ledger.settle({}, settings={})
-    # Never sooner than its work over the workers there are now.
     assert await said(1, {"image": 1}) == nine
     await _kept(temp_db, files(200, 1000), 4000)
     await ledger._keep_prices(Family.GENERATE)
@@ -171,7 +158,6 @@ async def test_a_run_ending_keeps_what_its_files_took(ledger: Ledger, temp_db: D
     assert kept is not None
     assert kept.files["video"][TOOK] == pytest.approx(1_500_000, rel=0.1)
     assert set(kept.files["image"]) == {"n", "bytes", "ms", TOOK}
-    # A run too short to say keeps the figures it always has.
     short = _opened(ledger, 5)
     short.stopped = True
     await ledger.settle({}, settings={})
@@ -211,7 +197,6 @@ def test_a_pass_beside_another_says_how_much_faster_it_goes_by_itself(ledger: Le
     del ledger._open[Family.GENERATE]
     _opened(ledger, 100, slowed=range(60))
     assert ledger.quicker_alone(Family.GENERATE, PRICES) is None, "by itself again"
-    # Beside it from its first minute: nothing says what its files take alone.
     del ledger._open[Family.GENERATE]
     _opened(ledger, 40, slowed=range(40))
     assert ledger.quicker_alone(Family.GENERATE, PRICES) is None
@@ -231,8 +216,6 @@ def test_only_a_type_with_every_kind_priced_and_minutes_enough_is_timed(ledger: 
 
 
 def test_a_type_is_timed_by_what_it_did_over_the_whole_span_asked_for(ledger: Ledger) -> None:
-    """Fifty minutes at one pace, then ten at half of it: the hour says neither pace, and the
-    newest minutes alone say the slower."""
     run = _opened(ledger, 60)
     for index, minute in enumerate(list(run.minutes)[:60]):
         minute[1].clear()

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* When a task runs, on the pane that owns it, and what it last did and does next. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, type Snippet } from 'svelte';
 	import {
@@ -24,14 +23,9 @@
 	import { REGISTRY_HOME, labelFor } from './sections';
 
 	interface Props {
-		/** The task's id, as `/api/tasks` names it: `scan`, `faces`, `smart-search`, `backup`. */
 		task: string;
-		/** What the row is called. The task's own title when absent; an owning pane may say "When it
-		 *  runs", since the pane's heading already names the thing. */
 		label?: string;
-		/** The sentence under it. The task's own line when absent; an empty string draws none. */
 		help?: string;
-		/** Facts the owning pane adds to the foot, after the task's own. */
 		more?: Snippet;
 	}
 
@@ -39,7 +33,6 @@
 
 	const row = $derived<TaskView | undefined>(taskList.row(task));
 
-	/* The moment every fact on the row is read against, kept half a minute fresh. */
 	let now = $state(Math.floor(Date.now() / 1000));
 
 	onMount(() => {
@@ -56,7 +49,6 @@
 		}
 	}
 
-	/** How the last run ended, in words, with the moment. Null when none is on record. */
 	function lastSaid(one: TaskView): string | null {
 		if (!one.last) return null;
 		const took = one.last.seconds;
@@ -66,11 +58,8 @@
 		);
 	}
 
-	/** Each answer explained in the menu, by the server's value for it. */
 	const WHEN_NOTES: Readonly<Record<string, string>> = COPY.when.notes;
 
-	/* The answers offered, each in the words `whenLabel` gives it, and the current one where it is
-	   none of them: a stage whose tasks disagree reads Mixed, which is drawn and cannot be chosen. */
 	const said = (one: { value: string; label: string }): SelectOption => ({
 		value: one.value,
 		label: taskList.whenLabel(one.value, one.label),
@@ -83,32 +72,25 @@
 		return [{ value: row.when, label: COPY.when.mixed, disabled: true }, ...answers];
 	});
 
-	/* Where the switch that turned this task's feature off is drawn: the pane its section maps to. */
 	const offAt = $derived(
 		row?.off ? { section: REGISTRY_HOME[row.off.section] ?? 'tasks', key: row.off.key } : null
 	);
 
-	/* How it stands: its rows on Activity, off the page those are drawn from, each in the words
-	   they are drawn in; or, for upkeep with no row there, its own. */
 	$effect(() => imports.drawsTasks().done);
 	const lines = $derived<RowOfTask[]>(row ? standingOf(row, imports.tasks) : []);
 	const working = $derived(lines.some((one) => one.record.state === 'working'));
 	const eco = $derived(inEcoMode(imports.tasks));
 
-	/** How much of a line's work is done, while there is some to do now: files as its row counts
-	 * them, else what is queued. */
 	function countSaid({ pass, key, record }: RowOfTask): string | null {
 		if (record.state === 'idle' || record.state === 'off' || record.state === 'cannot_run')
 			return null;
 		if (pass) return doneOf(key, record);
 		const queued = row?.unit === 'file' ? record.left.queued : record.waiting;
-		// One run queued is what its chip says already.
 		if (queued === 0 || (queued === 1 && row?.unit !== 'file' && record.state === 'due'))
 			return null;
 		return COPY.when.waiting(queued, (queued === 1 ? row?.unit : row?.units) ?? '');
 	}
 
-	/** When it ends, why nothing can say, or what a run of it would take. */
 	function timeSaid({ record }: RowOfTask): string | null {
 		if (record.problem) return record.problem;
 		return endSaid(record.ends, eco) || takesSaid(record, eco);
@@ -119,7 +101,6 @@
 		return state === 'working' ? 'running' : 'state';
 	}
 
-	/** The count and the time as one phrase: a range follows the count, a sentence stands after it. */
 	function workSaid(one: RowOfTask): string {
 		const [count, time] = [countSaid(one), timeSaid(one)];
 		if (!count || !time) return count ?? time ?? '';
@@ -127,7 +108,6 @@
 	}
 </script>
 
-<!-- The state's chip, as the row on Activity wears it, and what there is to do. -->
 {#snippet standing(line: RowOfTask)}
 	{@const state = stateOf(line.record, now, line.pass)}
 	{@const work = workSaid(line)}
@@ -172,7 +152,6 @@
 	{:else if taskList.failed}
 		<p class="facts">{faultOr(taskList.failure, COPY.when.cannotLoad)}</p>
 	{:else}
-		<!-- The task is being read: the line it says under itself keeps its room. -->
 		<p class="facts"><Unread of="line" /></p>
 	{/if}
 {/snippet}
@@ -199,15 +178,12 @@
 				/>
 			</div>
 		{:else if !taskList.failed}
-			<!-- And so does its choice, so the rows under it stay where they are. -->
 			<Unread />
 		{/if}
 	</div>
 </LabelledRow>
 
 <style>
-	/* The choice and its press on one line, ending at the column's far edge like every control
-	   on the pane. */
 	.when {
 		display: flex;
 		flex-wrap: wrap;
@@ -217,14 +193,11 @@
 		inline-size: 100%;
 	}
 
-	/* As wide as its widest answer, like every select; packed to the column's end beside its press. */
 	.choice {
 		flex: 0 1 auto;
 		min-inline-size: 0;
 	}
 
-	/* The facts, read left to right under the help: each one a phrase, the line wrapping between
-	   them and never inside one. */
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
@@ -237,18 +210,14 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The sentence for a feature that is off: the whole foot line, so its link is not read as a fact. */
 	.off {
 		flex-basis: 100%;
 	}
 
-	/* A fact that is a sentence (why a feature is off, what a stage still has to do) carries the
-	   `sentence` class and wraps like one; the rest are short phrases. */
 	.facts > :global(*:not(.sentence)) {
 		white-space: nowrap;
 	}
 
-	/* A run that failed is the one fact on the row somebody has to do something about. */
 	.failed {
 		color: var(--sift-bad-text);
 	}

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The access layer's statements over what arrived, as one user may see it."""
 
 from __future__ import annotations
 
@@ -7,7 +6,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import arrivals
 from sift.kernel.db import Database
 
@@ -23,8 +22,6 @@ async def _run(database: Database, sql: str, params: tuple[Any, ...] = ()) -> No
 
 
 async def _file(database: Database, asset_id: str, added_at: int, *, hidden: bool | None) -> None:
-    """A file, with its verdict for USER. `hidden=None` writes no verdict at all, which is a file
-    the user may not see."""
     await _run(
         database,
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', ?)",
@@ -35,10 +32,6 @@ async def _file(database: Database, asset_id: str, added_at: int, *, hidden: boo
 
 
 async def _verdict(database: Database, asset_id: str, hidden: bool) -> None:
-    """The stored verdict, written directly: what is under test is how it is read, not how it is
-    worked out. Written LAST, after any link the file gets: the tables the verdict reads carry
-    triggers that recompute a file's rows on every change, and a file with no folder or grant
-    recomputes to no row at all."""
     await _run(
         database,
         "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, ?)",
@@ -60,8 +53,6 @@ async def database(temp_db: Database) -> Database:
 
 
 def test_every_statement_joins_the_stored_verdict() -> None:
-    """The reason this module is in the access layer: a count that forgot the verdict would hand a
-    user the whole library's arrivals."""
     for name, statement in arrivals.STATEMENTS.items():
         assert "JOIN viewer_assets va ON va.user_id = :user" in statement, name
 

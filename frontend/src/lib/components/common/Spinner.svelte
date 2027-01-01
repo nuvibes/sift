@@ -9,19 +9,14 @@
 		states: ['sm', 'md', 'lg']
 	} satisfies DesignEntry;
 
-	/** 12 inside a chip or badge, 16 beside a word, 20 alone, 28 for a panel. */
 	export type SpinnerSize = 10 | 12 | 16 | 20 | 28;
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is no spinner in it and there will not be. A spinner has no focus, no
-	keyboard and no state: a rotating arc and a live-region word. */
+	/* WHY NOT BITS-UI: there is no spinner in it and there will not be. */
 
-	/* Work with no shape, worth watching; a Skeleton is for a known shape on its way. An arc in
-	   currentColor, so it reads at 12px and takes the colour of what it sits in. */
 	interface Props {
 		size?: SpinnerSize;
-		/** What is being waited for, for a spinner with no words beside it. */
 		label?: string;
 	}
 
@@ -36,14 +31,12 @@
 ></span>
 
 <style>
-	/* One side drawn, so an arc turns; `currentColor` fits it to any button or badge. */
 	.spinner {
 		inline-size: var(--spinner-size);
 		block-size: var(--spinner-size);
 		border-width: var(--spinner-border);
 		display: inline-block;
 		flex: none;
-		/* The size includes the border, so a 14px arc matches a 16px glyph's ink. */
 		box-sizing: border-box;
 		border-radius: var(--radius-full);
 		border-style: solid;
@@ -55,7 +48,6 @@
 		vertical-align: -0.125em;
 	}
 
-	/* A heavier arc as it grows; each rung sets two numbers. The smallest sits inside a badge. */
 	.size-10 {
 		--spinner-size: 10px;
 		--spinner-border: 1.5px;
@@ -81,7 +73,6 @@
 		--spinner-border: 4px;
 	}
 
-	/* Reduced motion stills it as a whole faint ring: a still arc reads as a fault. */
 	:global(:root[data-motion='reduce']) .spinner {
 		animation: none;
 		border-color: currentColor;

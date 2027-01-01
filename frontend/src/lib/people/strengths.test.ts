@@ -1,4 +1,3 @@
-/* How well everybody is known: one read for a screen, asked again only after a failure. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const referenceStrengths = vi.hoisted(() => vi.fn());

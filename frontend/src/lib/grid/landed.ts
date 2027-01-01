@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The notice of files put on something: what it says, its links, and its Undo where there is one. */
 
 import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
@@ -11,8 +10,6 @@ import { toasts } from '$lib/shell/toasts.svelte';
 
 export type LandedKind = 'tag' | 'collection' | 'person' | 'site' | 'photo_set' | 'song';
 
-/** A table of WORDING per kind; `lead` follows "was" and stops before the name, a link, and
- * `already` is a press that found every file there. */
 const LANDED: Record<
 	LandedKind,
 	{
@@ -36,7 +33,6 @@ const LANDED: Record<
 	},
 	person: {
 		wall: '/people',
-		// A person is named bare.
 		lead: 'added to',
 		many: 'added to',
 		already: 'Already on'
@@ -53,7 +49,6 @@ const LANDED: Record<
 		many: 'added to the Photo Sets',
 		already: 'Already in the Photo Set'
 	},
-	/* One song a file: the sentence says where it is now. */
 	song: {
 		wall: '/songs',
 		lead: 'added to the Song',
@@ -62,7 +57,6 @@ const LANDED: Record<
 	}
 };
 
-/** The picks by name, each a link to its page: past the third a count, whose press opens the rest. */
 function linksTo(
 	wall: string,
 	kind: LandedKind,
@@ -87,17 +81,11 @@ function linksTo(
 	return [first, ', ', second, ', ', third, more];
 }
 
-/** The server's answer, with the receipts its Undo takes back. */
 export interface Landed extends FilesAdded {
 	decision_ids?: readonly string[];
-	/** Follows the Undo of the notice. */
 	undone?: () => void;
 }
 
-/**
- * What landed, on what, as a person would say it, with the name as a link (`ToastPiece`). The
- * names come from the caller's picks; without one, the count.
- */
 export function announceLanded(
 	ids: string[],
 	chosen: readonly Choice[],
@@ -111,10 +99,8 @@ export function announceLanded(
 			toasts.show([`${one.already} `, ...linksTo(one.wall, kind, chosen)], { tone: 'success' });
 		return;
 	}
-	/* What the server changed, not what was asked for; on several things a file is counted once. */
 	const landed = Math.min(done.changed, ids.length - done.skipped);
 	const single = landed === 1;
-	/* With more than one picked, which of them it was is the server's to say. */
 	const name = single && ids.length === 1 ? nameOf(ids[0]) : null;
 	const which = name ? { id: ids[0], name } : single && ids.length > 1 ? done.only : null;
 	const several = ids.length === 1 ? 'The file' : 'One file';

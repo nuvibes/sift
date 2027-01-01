@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happened to one person, in order, counted per source and day rather than listed per file."""
 
 from __future__ import annotations
 
@@ -33,8 +32,6 @@ from sift.kernel.access.history import (
     stash_box_tables_in,
 )
 from sift.kernel.access.history_actors import made_by
-
-# Reached past the underscore so a person's thread and a file's say one act the same way.
 from sift.kernel.access.history_boxes import linked_line
 from sift.kernel.access.history_entity import NAMES_A_FILE
 from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
@@ -74,10 +71,9 @@ from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES
 from sift.kernel.where import folder_said
 
-if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.workbench import Workbench
 
-#: The tables a feature owns, absent in a process that never imported its slice.
 _FEATURE_TABLES = (
     "face_confirmations",
     "folder_people",
@@ -98,12 +94,7 @@ _PERSON = (
     " FROM people WHERE id = ?"
 )
 
-#: The face tables keep milliseconds, so their moment is divided down to seconds first.
 
-#: Every file this person was put on, by source, box and day, counting only files this viewer may be
-#: shown.
-# Each group carries its receipt (`history_folds.RECEIPT_OF_A_NAMING`) so a card on this page
-# absorbs its own namings, grouped over a derived row as that constant says.
 _NAMED_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -134,7 +125,6 @@ _NAMED_NO_LEDGER = splice(
     _NAMED_SQL, SEEN=FILE_SEEN_BY_VIEWER, RECEIPT=NO_RECEIPT, TAKEN=NOTHING_TAKEN
 )
 
-#: The same without the stash-box tables; two fixed statements, since query text is never built.
 _NAMED_NO_BOX_SQL = """{{TAKEN}}
 SELECT source, box, day, receipt, COUNT(*) AS files, MAX(decided_at) AS at,
        MIN(asset_id) AS one_file FROM (
@@ -186,8 +176,6 @@ SELECT unixepoch(r.created_at / 1000, 'unixepoch', 'localtime') / 86400 AS day,
     SEEN=FILE_SEEN_BY_VIEWER,
 )
 
-#: A stash-box that knows this person, and what its last ask filled in; a subquery so one box is one
-#: line.
 _LINKED = """
 SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
        (SELECT r.automatic FROM enrichment_runs r
@@ -204,7 +192,6 @@ SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
  WHERE l.person_id = ?
 """
 
-#: Every bulk judgement that named this person, newest first, never an event (`LEDGER_QUEUE`).
 _JUDGED = """
 SELECT d.id AS id
   FROM workbench_decision_subjects s
@@ -213,8 +200,6 @@ SELECT d.id AS id
  ORDER BY d.decided_at DESC, d.id DESC
 """
 
-#: Those of `:among`, newest first, whose every file is one this viewer may be shown, since the
-#: stored title's count cannot be scoped.
 _DECIDED = splice(
     """
 SELECT d.id AS id, d.title AS title, d.queue AS queue, d.user_id AS user_id,
@@ -241,7 +226,6 @@ SELECT f.id AS id, f.root_id AS root_id, f.rel_path AS path, f.name AS name
  ORDER BY f.rel_path
 """
 
-#: In milliseconds, as `faces.store.now_ms` stamps it.
 _TAUGHT = splice(
     """
 SELECT unixepoch(link.created_at / 1000, 'unixepoch', 'localtime') / 86400 AS day,
@@ -254,7 +238,6 @@ SELECT unixepoch(link.created_at / 1000, 'unixepoch', 'localtime') / 86400 AS da
     SEEN=FILE_SEEN_BY_VIEWER,
 )
 
-#: Each refusal a drawn receipt tells carries that receipt, as `_NAMED_SQL` does.
 _RULED_OUT_SQL = """{{TAKEN}}
 SELECT NULL AS source, NULL AS box, day, receipt, COUNT(*) AS files,
        MIN(asset_id) AS one_file, MAX(refused_at) AS at FROM (
@@ -288,7 +271,6 @@ async def history_of_person(
     bench: Workbench | None = None,
     access: Repository | None = None,
 ) -> list[Event]:
-    """Everything that happened to one person, oldest first, the newest `limit` kept."""
     kept = max(1, limit)
     present = {str(row["name"]) for row in await database.fetch_all(_TABLES)}
     here = {name for name in _FEATURE_TABLES if name in present}
@@ -298,7 +280,6 @@ async def history_of_person(
         return []
 
     recorded = {"workbench_decisions", "workbench_decision_subjects"} <= here
-    # One run's matches on many files are one line (`history_runs`), never a line a file.
     reader = None if bench is None else bench.person_runs
     runs = await reader.of_person(database, viewer, person_id) if recorded and reader else []
     folded = {one for run in runs for one in run.ids}
@@ -326,7 +307,6 @@ async def history_of_person(
     seen = {**seen_by(viewer), "person": person_id}
     events.extend(await _person_named_events(database, viewer, access, own, present, seen, drawn))
     events.extend(await _person_face_answers(database, own, here, seen))
-    # Held until the ledger is read: a box it draws press by press loses its latest-run line.
     linked: list[Event] = []
     if {"person_stash_box_links", "stash_boxes"} <= here:
         for row in await database.fetch_all(_LINKED, (person_id,)):
@@ -344,8 +324,6 @@ async def history_of_person(
 async def _newest_decided(
     database: Database, viewer: Viewer, person_id: str, *, kept: int, apart: Collection[str] = ()
 ) -> list[Row]:
-    """The newest `kept` judgements of the person this viewer may be told, oldest first. An older
-    one could not be drawn, so no line is folded into it, and none is asked who may see it."""
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     named = await database.fetch_all(_JUDGED, {"subject": person_id, "ledger": LEDGER_QUEUE})
@@ -356,7 +334,6 @@ async def _newest_decided(
         among = json.dumps(ids[start : start + stretch])
         asked = {**verdict_of(viewer), "among": among, "kept": kept - len(found)}
         found.extend(await database.fetch_all(_DECIDED, asked))
-        # Twice as many each time, so a viewer told of few is asked in few reads.
         start, stretch = start + stretch, stretch * 2
     return found[::-1]
 
@@ -364,7 +341,6 @@ async def _newest_decided(
 async def _person_added(
     database: Database, viewer: Viewer, own: Piece, person: Row, here: set[str]
 ) -> Event:
-    """The line the person arrived with: who made the person, where the row records it."""
     actor, name = await made_by(database, viewer, person, boxes="stash_boxes" in here)
     return Event(
         at=int(person["created_at"]),
@@ -385,7 +361,6 @@ async def _person_decisions(
     final_queues: Sequence[str],
     bench: Workbench | None,
 ) -> list[Event]:
-    """Every decision naming the person, worded the one way the feed words it."""
     decided_files = await files_of_decisions(database, decided)
     said = await decided_said(database, bench, viewer, decided, own=own)
     worded = {key: line.pieces for key, line in said.items()}
@@ -412,7 +387,6 @@ async def _person_named_events(
     seen: dict[str, object],
     drawn: Collection[str | None],
 ) -> list[Event]:
-    """A line per source that named the person on files, each count a link to those files."""
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     events: list[Event] = []
@@ -471,7 +445,6 @@ async def _person_named_events(
 async def _person_face_answers(
     database: Database, own: Piece, here: set[str], seen: dict[str, object]
 ) -> list[Event]:
-    """Each day's Yes and No on the person's faces."""
     events: list[Event] = []
     person_id = own.id or ""
     if "face_confirmations" in here:
@@ -494,7 +467,6 @@ async def _person_face_answers(
                     actor=Actor.SOMEBODY,
                     actor_name=None,
                     kind="rejected",
-                    # No link: a refusal takes the name off the face, so there is nowhere to go.
                     pieces=say.faces_refused(int(row["faces"]), own),
                     faces=_faces_of(person_id, row["assets"], FACE_SAID_NO),
                 )
@@ -509,8 +481,6 @@ async def _person_runs(
     seen: dict[str, object],
     drawn: Collection[str | None],
 ) -> list[Event]:
-    """What a stash-box kept, the faces Sift was taught from, and the files ruled out that no
-    card on the page tells."""
     events: list[Event] = []
     if {"stash_box_kept", "stash_boxes"} <= here:
         events.extend(await kept_events(database, own))
@@ -553,7 +523,6 @@ async def _person_runs(
 async def _person_ledger(
     database: Database, viewer: Viewer, own: Piece, *, kept: int, box_said: bool
 ) -> list[Event]:
-    """The ledger's acts on the person: a rename, an edit, a share taken back."""
     return await ledger_events(
         database,
         viewer,
@@ -571,7 +540,6 @@ async def _person_ledger(
 async def _folders_told(
     access: Repository | None, viewer: Viewer, answered: Sequence[Row]
 ) -> list[Piece]:
-    """The folders answered as a person that this reader may be told, in one read."""
     if access is None or not answered:
         return []
     places = [(str(row["root_id"]), str(row["path"])) for row in answered]
@@ -584,7 +552,6 @@ async def _folders_told(
 
 
 def _faces_agreed(own: Piece, faces: int) -> Line:
-    """The confirmed line's words for a count: the way to exactly the faces it counts."""
     person_id = own.id or ""
     return say.faces_agreed(
         say.thing(
@@ -599,12 +566,10 @@ def _faces_agreed(own: Piece, faces: int) -> Line:
 
 
 def _faces_of(person_id: str, assets: object, how: str) -> tuple[FaceAnswer, ...]:
-    """The faces a day's line counts, one `FaceAnswer` per face, off the files the SQL listed."""
     listed = str(assets).split(",") if assets else []
     return tuple((person_id, asset_id, how) for asset_id in listed if asset_id)
 
 
 def _faces_left(own: Piece, event: Event, left: int) -> Event:
-    """A day's face line said again for the faces no receipt on the page accounts for."""
     pieces = _faces_agreed(own, left) if event.kind == "confirmed" else say.faces_refused(left, own)
     return replace(event, pieces=pieces)

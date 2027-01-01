@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE YEAR'S DAYS, each a square shaded by its time viewed: the Insights page's own calendar,
-	 * with its tooltips and its keyboard, standing in the card, and over it the brightest square
-	 * named: a year's over its own week, a mark down to it and the day beside the mark; a shorter
-	 * calendar's at its start, where the calendar is narrower than the card.
-	 */
 	import HeatMap from '$lib/components/charts/HeatMap.svelte';
 	import type { components } from '$lib/api/schema';
 	import { wordsOf } from '$lib/components/insights/figures';
@@ -22,8 +16,6 @@
 
 	const words = $derived(wordsOf(calendar.days, calendar.unit));
 	const best = $derived(brightest(calendar.days));
-	/* How far across the calendar the brightest day's week stands, as a share of its width: only
-	   a calendar of more weeks than the card is wide for fills the card's width. */
 	const WIDE = 26;
 	const week = $derived(best ? weekOf(calendar.days, best.day) : null);
 	const at = $derived(week && week.weeks > WIDE ? week.share : 0);
@@ -51,7 +43,6 @@
 		overflow: hidden;
 	}
 
-	/* The name stands over its week: from the mark on, or up to it past the middle. */
 	.best {
 		display: flex;
 		align-items: baseline;
@@ -84,8 +75,6 @@
 		color: var(--sift-accent-tint-1);
 	}
 
-	/* In a short tile the squares keep the room: the key goes, then the day is named small, then
-	   only its tooltip names it. */
 	@container tile (height < 135px) {
 		.heat :global(.key) {
 			display: none;

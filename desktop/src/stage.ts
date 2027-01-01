@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The page saying how far it has drawn, for the opening frame over the window. */
 
 import { ipcMain } from 'electron';
 
 import { screenOf, WINDOW_STAGE, type WindowStage } from './opening';
 import { askingFrame, type ReachCheck } from './verbs';
 
-/** `drawn` hears the stage, the look (unchecked, for `opening.ts` to read) and the screen's first
- *  path segment, from a trusted top frame only: a frame inside the page has drawn nothing. */
 export function registerWindowStage(
 	reachOf: ReachCheck,
 	drawn: (stage: WindowStage, look: unknown, screen: string) => void

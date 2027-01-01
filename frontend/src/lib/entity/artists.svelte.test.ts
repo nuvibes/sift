@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Renaming an artist reaches every song crediting them, through the artist's own route. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ put: vi.fn(), shown: vi.fn(), changed: vi.fn() }));

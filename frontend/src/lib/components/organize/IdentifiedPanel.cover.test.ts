@@ -1,5 +1,3 @@
-/* The people Sift can recognize when an answer is refused, when a search finds nobody, and picked
- * by a held press or taken back by the keys. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -113,7 +111,6 @@ function key(init: KeyboardEventInit): KeyboardEvent {
 
 describe('a Yes the server refuses', () => {
 	it('says the faces waiting were not confirmed, and may be pressed again', async () => {
-		// The task the second press starts is asked after every two seconds, past this test's end.
 		vi.useFakeTimers();
 		mocks.confirmLookAlikes.mockRejectedValueOnce(new Error('refused'));
 		mocks.confirmLookAlikes.mockResolvedValue({ changed: 3, running: true });

@@ -1,6 +1,3 @@
-/* The Manifest's words: the order Sift files things in, the after number, the held row's two
- * reasons, the time at a measured rate, and the waiting screens' lines. */
-
 import { describe, expect, it } from 'vitest';
 import {
 	afterNumber,
@@ -72,7 +69,6 @@ describe('the manifest', () => {
 		expect(afterNumber(ava, true)).toBe('203 \u2192 612');
 		expect(afterNumber(ava, false)).toBe('203 \u2192 203');
 		expect(haveWords(ava)).toBe('You have 203 \u00b7 409 to take');
-		// The host is never told what the guest holds.
 		expect(afterNumber(group(), true)).toBeNull();
 	});
 

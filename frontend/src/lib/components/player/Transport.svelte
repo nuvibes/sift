@@ -1,62 +1,43 @@
 <script module lang="ts">
-	/** The words a step with nothing beside it is dimmed with. */
 	export const NOTHING_BEFORE = 'This is the first file';
 	export const NOTHING_AFTER = 'This is the last file';
 </script>
 
 <script lang="ts">
-	/*
-	 * THE TRANSPORT: Repeat, Previous, Play or Pause, Next, Shuffle, in that order, on every bar.
-	 *
-	 * What each press does is the caller's; this file draws the five. Every press is always drawn:
-	 * one with nothing to act on is dimmed with its reason as its words, so a bar keeps one shape.
-	 * Theater's bar passes no Repeat or Shuffle: they stand in its drawer.
-	 */
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { sentenceOf } from '$lib/tips/hints';
 	import { Button } from '$lib/components/common';
 	import { ACTS, keyOf, type Keyboard } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, loopRepeats, type LoopMode } from '$lib/player/loop-modes';
 
-	/** Shuffle on the bar: whether the order is shuffled, and the press that turns it over. */
 	export interface ShuffleControl {
 		on: boolean;
 		onpress: () => void;
-		/** Why it cannot act, drawn dimmed with these words; absent, it is live. */
 		why?: string;
 	}
 
-	/** What happens at the end of a file: the one control with three answers (`loop-modes`). */
 	export interface RepeatControl {
 		mode: LoopMode;
 		onpress: () => void;
-		/** Why it cannot act, drawn dimmed with these words; absent, it is live. */
 		why?: string;
 	}
 
 	interface Props {
 		playing: boolean;
 		onplay?: () => void;
-		/** Whether there is anything to play: false dims Play with `playWhy`. */
 		playable?: boolean;
 		playWhy?: string;
 		onback?: () => void;
 		onforward?: () => void;
 		backLabel?: string;
 		forwardLabel?: string;
-		/** Why Previous or Next cannot act, where there is no handler. */
 		backWhy?: string;
 		forwardWhy?: string;
-		/** Absent where the caller keeps it in its drawer (Theater's). */
 		shuffle?: ShuffleControl;
 		repeat?: RepeatControl;
-		/** Play alone, for the docked phone strip: a thumb's strip has room for one press. */
 		playOnly?: boolean;
-		/** False where a swipe steps instead (a phone in the hand), so the step pair stands down. */
 		steps?: boolean;
-		/** Whose keys this bar answers, so each tooltip shows its key; null where it answers none. */
 		keyboard?: Keyboard | null;
-		/** The handlers that say a verb is being pointed at, spread on every press. See `PlayerBar`. */
 		aims?: Record<string, (() => void) | undefined>;
 	}
 
@@ -92,8 +73,6 @@
 
 <div class="transport">
 	{#if !playOnly && repeat}
-		<!-- `{...aims}` FIRST on every one of these, so anything written after it wins. -->
-		<!-- No key on the tooltip: R answers it, and the act table names no key for it. -->
 		<Hint heading={loopModeLabel(repeat.mode)} sentence={repeat.why ? sentenceOf(repeat.why) : ''}>
 			<Button
 				{...aims}
@@ -186,8 +165,6 @@
 		flex: none;
 	}
 
-	/* The press aimed at without looking: bigger, at full ink. The class twice to outrank the
-	   shared button's own four-class size rule. */
 	.transport :global(.btn.play.play) {
 		inline-size: var(--touch-target);
 		block-size: var(--touch-target);

@@ -1,5 +1,3 @@
-/* How much Sift does at the same time: the numbers behind Edit, and the rows one answer hides. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -35,7 +33,6 @@ function entry(key: string, label: string, value: unknown, over: Partial<Setting
 	return { key, label, value, default: value, ...over } satisfies SettingEntry;
 }
 
-/* jsdom has no pointer capture; see `Select.svelte.test.ts` for why the menu needs it stubbed. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -65,7 +62,6 @@ async function settle(): Promise<void> {
 	flushSync();
 }
 
-/** The page over the stored numbers, where 0 is Automatic, with 18, 8, 12 and 2 behind it. */
 async function draw(stored: Record<string, unknown> = {}): Promise<void> {
 	const at = (key: string, otherwise: unknown) => stored[key] ?? otherwise;
 	mocks.fetchSettings.mockResolvedValue([

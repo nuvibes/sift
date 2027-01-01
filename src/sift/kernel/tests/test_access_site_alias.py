@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Another name a Site goes by, kept once whatever its case."""
 
 from __future__ import annotations
 

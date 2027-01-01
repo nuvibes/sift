@@ -1,23 +1,16 @@
 <script lang="ts">
-	/*
-	 * The one bar of a screen showing several things, for whichever is selected; it knows nothing
-	 * of Theater.
-	 */
 	import type { Snippet } from 'svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 
 	interface Props {
 		open: boolean;
 		label: string;
-		/** Faded with the rest of the chrome, never unmounted, which would replay its arrival. */
 		quiet?: boolean;
 		tall?: number;
 		room?: number;
 		wide?: number;
-		/** Kept clear at one end for something standing beside the bar; the bar moves over by half. */
 		aside?: number;
 		asideAt?: 'start' | 'end';
-		/** The picker first: "to what" before "do this". */
 		lead?: Snippet;
 		overLead?: Snippet;
 		children: Snippet;
@@ -37,10 +30,8 @@
 		asideAt = 'start'
 	}: Props = $props();
 
-	/* The gap between the two is the bar's own token. */
 	const asideRoom = $derived(aside > 0 ? `calc(${aside}px + var(--space-3))` : '0px');
 
-	/* A shut bar is no width, whatever it last measured. */
 	$effect(() => {
 		if (!open) wide = 0;
 	});
@@ -61,7 +52,6 @@
 
 {#if open}
 	<div class="widest" aria-hidden="true" bind:clientWidth={widest} style:--aside={asideRoom}></div>
-	<!-- A region, not a dialog: nothing is trapped. -->
 	<div
 		bind:this={bar}
 		class="stage-bar"
@@ -90,7 +80,6 @@
 {/if}
 
 <style>
-	/* Absolute in its container, so it centres on the screen, not the window. */
 	.stage-bar {
 		position: absolute;
 		inset-block-end: var(--space-4);
@@ -106,7 +95,6 @@
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--sift-line);
 		border-radius: var(--radius-xl);
-		/* A scrim and a blur: legible over moving pictures. */
 		background: var(--sift-scrim);
 		backdrop-filter: blur(var(--blur-glass));
 		transition:
@@ -136,7 +124,6 @@
 		pointer-events: none;
 	}
 
-	/* `visibility` too, or an invisible bar swallows clicks. */
 	.stage-bar.quiet {
 		translate: -50% calc(100% + var(--space-4));
 		opacity: 0;
@@ -147,7 +134,6 @@
 			visibility var(--dur-slow) var(--ease-in);
 	}
 
-	/* This bar is the surface: what is put in it brings no scrim, blur or corner. */
 	.stage-bar :global(.player-bar) {
 		padding: 0;
 		border-radius: 0;
@@ -190,7 +176,6 @@
 		justify-content: center;
 	}
 
-	/* Down to whatever the wall gives (`min-inline-size: 0`). */
 	.controls {
 		grid-column: -2;
 		grid-row: 1 / -1;

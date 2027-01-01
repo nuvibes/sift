@@ -1,16 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Choosing a shelf's cover, read back off the record.
-
-An act that changes what the library IS, so it is written down with the user who took it. The
-column keeps no history of what it held, so without the record the picture somebody chose would be
-invisible the moment the next one replaced it.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.history_events import events_of_asset, events_of_entity
@@ -35,8 +28,6 @@ async def test_a_shelfs_cover_is_on_the_shelf_and_on_the_picture(
     world: World,
     actors: Actors,
 ) -> None:
-    """Both sides of one act. The shelf is the subject and the still is the object, so the file's
-    own History says it was chosen as a cover, which it reaches through the object-side read."""
     shelf = new_id()
     await temp_db.execute(
         "INSERT INTO collections (id, name, created_at) VALUES (?, 'Shortlist', 0)", (shelf,)
@@ -52,17 +43,7 @@ async def test_a_shelfs_cover_is_on_the_shelf_and_on_the_picture(
     ]
 
 
-# --- what somebody THOUGHT of a shelf -----------------------------------------------------------
-#
-# Not the ledger and never the ledger: a shelf hearted is one user's taste, and the feed every
-# admin reads is not where that belongs. It goes in `opinions` beside the file's own, carrying the
-# value the upsert is about to destroy, and `hidden_at` is the one with most to lose, because
-# bringing a shelf back clears it along with the fact that it was ever hidden.
-
-
 async def _thought(database: Database, subject_id: str) -> list[tuple[str, str, object, object]]:
-    """Every opinion about one thing, oldest first. `ORDER BY id` because the id is a ULID and a
-    wall clock can step backwards."""
     rows = await database.fetch_all(
         "SELECT subject_kind, kind, before, after FROM opinions WHERE subject_id = ? ORDER BY id",
         (subject_id,),

@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A delete of more files than the wall loaded: once it is a task the server leaves its files out,
- * so the wall reads once at once and draws the files it had not loaded, under the server's total,
- * and once more when the task ends, which brings back a file it did not take.
- */
 
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -67,7 +62,6 @@ it('reads once when the delete is a task and once when it ends', async () => {
 	expect(grid.items.length).toBeLessThan(picked.length);
 	let reads = 0;
 	let reading: Promise<void> = Promise.resolve();
-	// A wall on screen re-reads on this tab's own ring, as `whenChanged` has it.
 	libraryChanges.subscribe(() => {
 		reads += 1;
 		reading = grid.loadAt({}, { at: 0 }, { quiet: true });

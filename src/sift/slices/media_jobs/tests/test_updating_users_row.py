@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Activity's row for the pages a large change to what Users see leaves, which are no task."""
 
 from __future__ import annotations
 
@@ -24,6 +23,5 @@ async def test_its_row_says_how_many_files_are_left(
     [row] = updating_users(temp_db)
     assert row.record.state is Doing.WORKING
     assert (row.record.done, row.record.total) == (done, total)
-    # No run of it is queued, so there is none to cancel.
     assert row.record.running == row.record.waiting == row.record.left.queued == 0
     assert row.task is None and row.label == "Update what Users see"

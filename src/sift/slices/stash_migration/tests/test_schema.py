@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The slice's tables, brought forward from each version a library may be at."""
 
 from __future__ import annotations
 
@@ -16,8 +15,6 @@ pytestmark = pytest.mark.unit
 async def test_a_library_at_version_2_gains_the_groups_table_and_keeps_its_rows(
     tmp_path: Path,
 ) -> None:
-    """Version 3 remembers which Collection each Stash group became. A library at 2 has its
-    galleries remembered already; those stay, and the new table arrives empty beside them."""
     database = Database(tmp_path / "library.sqlite3", readers=1)
     await database.connect()
     try:
@@ -46,16 +43,13 @@ async def test_a_library_at_version_2_gains_the_groups_table_and_keeps_its_rows(
 async def test_a_library_at_version_1_files_what_waits_under_sifts_own_words(
     tmp_path: Path,
 ) -> None:
-    """Version 1 filed what waits under Stash's words (scene, image) behind a CHECK that refuses
-    any other. A library at 1 is rebuilt so each row reads file or picture, its file identities
-    stay with it, and the groups table arrives beside them."""
     stash_words = schema._WAITING_V3.replace("('file','picture')", "('scene','image')", 1)
     database = Database(tmp_path / "library.sqlite3", readers=1)
     await database.connect()
     try:
         async with database.write() as connection:
             await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
-            # nosemgrep: sift-no-string-built-sql (the test's own text of Stash's table)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(stash_words)
             await connection.execute(schema._CREATE_FILES)
             await connection.execute(schema._CREATE_ENTITIES)
@@ -76,7 +70,6 @@ async def test_a_library_at_version_1_files_what_waits_under_sifts_own_words(
         assert [tuple(row) for row in files] == [("a", "/clips/a.mp4")]
         async with database.write() as connection:
             await connection.execute("DELETE FROM stash_waiting WHERE id = 'a'")
-        # The child table follows the renamed parent, so a row that goes takes its files with it.
         assert await database.fetch_all("SELECT * FROM stash_waiting_files") == []
         assert await database.fetch_all("SELECT * FROM stash_groups") == []
     finally:
@@ -84,8 +77,6 @@ async def test_a_library_at_version_1_files_what_waits_under_sifts_own_words(
 
 
 async def test_a_library_at_the_current_version_is_left_as_it_is(tmp_path: Path) -> None:
-    """A library already at the newest version runs no statement: its remembered groups and what
-    waits are left exactly as they are."""
     database = Database(tmp_path / "library.sqlite3", readers=1)
     await database.connect()
     try:
@@ -116,9 +107,6 @@ CREATE TABLE stash_waiting_entities (
 async def test_a_library_at_version_3_keeps_what_waits_as_the_list_and_gains_its_run(
     tmp_path: Path,
 ) -> None:
-    """Version 4 puts a run number on what waits. A library at 3 keeps every row, its files and
-    its records under run 0, which is the list, and the same thing may wait again under the
-    next run."""
     database = Database(tmp_path / "library.sqlite3", readers=1)
     await database.connect()
     try:
@@ -156,7 +144,6 @@ async def test_a_library_at_version_3_keeps_what_waits_as_the_list_and_gains_its
                 " package) VALUES ('b', 1, 'file', 1, 0, 'A', 'a', '{}')"
             )
             await connection.execute("DELETE FROM stash_waiting WHERE id = 'a'")
-        # The child table follows the renamed parent, so a row that goes takes its files with it.
         assert await database.fetch_all("SELECT * FROM stash_waiting_files") == []
     finally:
         await database.close()

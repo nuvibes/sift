@@ -1,9 +1,3 @@
-/*
- * Where a long right-click menu opens. jsdom lays nothing out, so what is read is what the menu
- * hands the positioning library and what its stylesheet makes of the answer: the room the library
- * offers (the window's whole height less the padding, because it may slide the menu along the
- * pointer's side) and the ceiling the menu takes from that room.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,14 +7,13 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import source from './ContextMenu.svelte?raw';
 import Probe from './ContextMenuTallProbe.test.svelte';
 
-/* jsdom has no pointer capture and the primitives release it on the way down. */
+// quirk: jsdom has no pointer capture, which the menu library releases on its way down
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
 	}
 }
 
-/* A short window: the library reads the viewport from the root element's client box. */
 const WINDOW = { width: 1600, height: 1000 };
 
 let instance: ReturnType<typeof mount> | null = null;
@@ -65,7 +58,6 @@ async function openNearTheBottom(): Promise<HTMLElement> {
 	return menu as unknown as HTMLElement;
 }
 
-/** A `var()` read from `vars` (or its fallback), then a `min()` of plain pixel lengths. */
 function resolved(value: string, vars: Record<string, string>): number {
 	let text = value.trim();
 	const innermost = /var\((--[\w-]+)(?:,\s*([^()]*))?\)/;
@@ -77,15 +69,12 @@ function resolved(value: string, vars: Record<string, string>): number {
 	return Math.min(...parts.map((part) => parseFloat(part)));
 }
 
-/** The shared ceiling every floating list is held to, as the token layer declares it. */
 const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 const SHARED = /--menu-max-height:\s*([^;]+);/.exec(tokens)?.[1];
 
 describe('a menu longer than the room below the pointer', () => {
 	it('is offered the whole window less the padding, not only the room under the pointer', async () => {
 		const menu = await openNearTheBottom();
-		/* Opened 100 px above the bottom edge, and offered the window's whole height: the library
-		   may slide it up along the pointer's side, which is what it does with a menu this long. */
 		const room = menu.parentElement?.style.getPropertyValue('--bits-floating-available-height');
 		expect(room).toBe(`${WINDOW.height - 2 * 8}px`);
 	});

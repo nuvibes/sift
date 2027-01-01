@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The answers on the Suggestions tab: what Yes and No send for a person and for a card of groups,
- * and what is said when one does not land. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -47,7 +45,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
 import Panel from './SuggestionsPanel.svelte';
 
-/* The merge sheet and an uploaded cover ask for creator pictures; no test here is about them. */
 noServerAt('/api/creator-art');
 
 const face = (id: string) => ({ track_id: id, asset_id: `a-${id}`, started_ms: 0, ended_ms: 0 });
@@ -253,7 +250,6 @@ describe('two people who look alike', () => {
 		expect(said).toContain(`Are ${PAIR.pair[0].name} and ${PAIR.pair[1].name} the same person?`);
 		expect(said).toContain('Their faces are 62% similar.');
 		const links = [...host.querySelectorAll('li a')].map((one) => one.getAttribute('href'));
-		// Somebody with no face named as them stands as their own picture, with no faces to open.
 		expect(links).toEqual(['/organize/known-people/p1?via=faces', '/people/p1', '/people/p2']);
 	});
 

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The order a wall opens in, beside the one it was last left in. */
 import { afterEach, expect, it } from 'vitest';
 import { WallSort } from './wall-sort.svelte';
 

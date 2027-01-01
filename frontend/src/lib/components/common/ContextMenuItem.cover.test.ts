@@ -1,5 +1,3 @@
-/* A menu row that goes somewhere, and one that holds rows of its own: on a phone, and under a mouse
- * that has moved on. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	createRawSnippet,
@@ -25,7 +23,6 @@ const stay = (event: Event) => event.preventDefault();
 
 beforeEach(() => {
 	host = document.body.appendChild(document.createElement('div'));
-	/* jsdom has nowhere to go to. */
 	window.addEventListener('click', stay);
 });
 
@@ -38,7 +35,6 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-/** Rows drawn where a menu, or a row of it, draws what it holds, with that menu's contexts. */
 const rows = (...given: Row[]) =>
 	createRawSnippet(() => ({
 		render: () => '<div></div>',
@@ -172,7 +168,6 @@ describe('a row that holds rows', () => {
 		find('Add to').click();
 		await until(() => expect(menus()).toHaveLength(2));
 
-		/* The library waits while the pointer may be crossing to the flyout, so it hears none of this. */
 		menus()[0].addEventListener('pointermove', (event) => event.stopPropagation(), true);
 		vi.useFakeTimers();
 		try {

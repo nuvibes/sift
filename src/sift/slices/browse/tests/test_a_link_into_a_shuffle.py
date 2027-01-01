@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A link to a file in a shuffled Browse opens at that file's place in the shuffle it was read in."""
 
 from __future__ import annotations
 

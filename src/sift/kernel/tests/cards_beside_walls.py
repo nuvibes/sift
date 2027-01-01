@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A card of every kind over one set of files, and each of its numbers held to the rows of the wall
-it opens, both read in one instant: what the tests of a merge under way ask all through it."""
 
 from __future__ import annotations
 
@@ -28,9 +26,7 @@ from sift.testing.fixtures import Actors, hide
 from sift.testing.steps import Counted
 from sift.testing.writes import some_files
 
-#: What a merge can take away, by the wall that lists it.
 WALLS: Final = ("people", "sites", "songs")
-#: Those walls' cells on each kind of card.
 _CELLS: Final = {
     "person": ("sites", "songs"),
     "site": ("sites_within", "people", "songs"),
@@ -40,7 +36,6 @@ _CELLS: Final = {
     "song": ("people", "sites"),
 }
 _EVERY = 200
-#: Between two samples, while the merge moves its pages.
 APART = 0.02
 
 _ROOT = "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, 0)"
@@ -76,12 +71,6 @@ _CARRIES = {
 
 
 class Shelf:
-    """Two things of one kind about to be merged, and a card of every kind over their files.
-
-    The one going has most files, the one kept the last `kept`, half of them on both unless a file
-    holds one of the kind. A tag over the first half reaches the one kept only as files move, and
-    a tag on no file is carried by the one going itself."""
-
     def __init__(self, database: Database, kind: str) -> None:
         self.database = database
         self.kind = kind
@@ -125,7 +114,6 @@ class Shelf:
             await self._put(self.kind, self.going, first)
             await self._put(self.kind, self.kept, last)
         if self.kind == "person":
-            # Somebody with a username on a Site is one of its people, files or none.
             await self._username(network, "bryn", person=self.going)
         if self.kind in _CARRIES:
             for _card, tag in [one for one in self.cards if one[0] == "tag"]:
@@ -134,8 +122,6 @@ class Shelf:
         return self
 
     async def _two_sites(self, network: str, first: list[str], last: list[str]) -> None:
-        """Both in one network; a username on both, whose files move in pages, and one that moves
-        whole."""
         await self.database.execute(
             "UPDATE sites SET parent_id = ? WHERE id IN (?, ?)", (network, self.going, self.kept)
         )
@@ -168,13 +154,11 @@ class Shelf:
 
 
 async def settled(database: Database) -> None:
-    """Nothing a write left owed is still to be counted."""
     while await visibility_refill.next_page(database):
         pass
 
 
 def readers(actors: Actors) -> dict[str, Viewer]:
-    """An admin with Hidden shut, with its tiles drawn locked, and open; and a guest."""
     return {
         "admin": actors.admin,
         "admin, locked tiles": replace(actors.admin, concealment=Concealment.PLACEHOLDER),
@@ -185,7 +169,6 @@ def readers(actors: Actors) -> dict[str, Viewer]:
 
 @contextmanager
 def one_instant(database: Database) -> Iterator[Repository]:
-    """The reads of one moment: a page of a merge landing between two of them is in neither."""
     counted = Counted(database.path)
     counted.connection.set_progress_handler(None, 0)
     try:
@@ -202,14 +185,11 @@ async def _page(access: Repository, viewer: Viewer, wall: str, **narrowed: Any) 
         "songs": access.list_songs,
     }
     page = await reads[wall](viewer, limit=_EVERY, **narrowed)
-    # Nothing on a page says nothing of its total.
     assert len(page.items) == page.total, (wall, narrowed, page.total)
     return tuple(one.id for one in page.items)
 
 
 async def beside(access: Repository, viewer: Viewer, shelf: Shelf) -> dict[tuple[str, ...], int]:
-    """Every number a card or a wall's total says, each asserted to be its rows and none of them
-    the one going; by the card and its cell, and by the wall."""
     said: dict[tuple[str, ...], int] = {}
     for wall in WALLS:
         listed = await _page(access, viewer, wall)
@@ -239,10 +219,6 @@ async def through(
     begin: Callable[[], Coroutine[Any, Any, Any]],
     carry_out: Callable[[], Coroutine[Any, Any, int]],
 ) -> int:
-    """The merge, every reader asked before it, at its press and after it, and one reader after
-    another all through it; how many samples were taken between the press and the end. The moment
-    between its last write and the pages that count what that write left is no sample: a guest's
-    total is one too high there (`test_visibility_left_small`)."""
     who = readers(actors)
     wall = {"person": "people", "site": "sites", "song": "songs"}[shelf.kind]
 
@@ -251,7 +227,6 @@ async def through(
             return await beside(access, who[name], shelf)
 
     async def said_to(name: str) -> dict[tuple[str, ...], int]:
-        # On a thread: a merge times its pages on the loop, and a read there would shrink them.
         return await asyncio.to_thread(asyncio.run, read(name))
 
     async def ended_and_counting() -> bool:
@@ -265,7 +240,6 @@ async def through(
     await begin()
     pressed = {name: await said_to(name) for name in who}
     for name in who:
-        # One fewer on the wall itself and on some card, and never one more, from the press on.
         assert pressed[name][(wall,)] == before[name][(wall,)] - 1, name
         assert all(pressed[name][at] <= n for at, n in before[name].items()), name
         assert sum(pressed[name].values()) < sum(before[name].values()) - 1, name
@@ -278,7 +252,6 @@ async def through(
         try:
             said = await said_to(name)
         except AssertionError:
-            # Asked after, as the merge may end between the two: its mark never comes back.
             if await ended_and_counting() or merge.done():
                 continue
             raise

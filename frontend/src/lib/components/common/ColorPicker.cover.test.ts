@@ -1,4 +1,3 @@
-/* The hue slider under the square: followed on every step, stored when it is let go of. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

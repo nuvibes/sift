@@ -1,47 +1,34 @@
-/* The wall put away for the way back, also kept in the tab's own storage so a reload keeps it.
- * Files are written by id only, so no file name reaches the browser's storage. */
-
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { MediaKind, Playable, SavedCell } from './cell.svelte';
 import type { StoredShape } from './layouts';
 import type { Handed, Plays } from './plays';
 
-/** What one cell played: its file by id, and the Loop of it the cell carried, if one. */
 interface KeptFile {
 	id: string;
 	at: number;
 	seed: number | null;
-	/** Absent in a wall written before a cell could carry a Loop, which reads as a file. */
 	loop?: string;
-	/** The record itself, only while it is kept in memory. */
 	plays?: Plays;
 }
 
-/** How one cell was filled: left empty for a person, from a handed list, or from its filter. */
 interface KeptRun {
 	empty: boolean;
-	/** From the one after what it played, so the way back goes on. */
 	list: Handed[] | null;
-	/** Which kinds of that list play. Absent in an older wall, where all of it does. */
 	kind?: MediaKind;
 }
 
-/** A wall put away: the saved-wall shape, plus each cell's file, place and shuffle. */
 export interface KeptWall {
 	preset: { layout: string; shape: StoredShape; cells: SavedCell[] };
 	playing: (KeptFile | null)[];
 	runs: KeptRun[];
-	/** Whether the wall filled its empty cells itself. */
 	draws: boolean;
 	focused: number;
-	/* Whether the vault was open. A wall kept over an open vault is not taken up once it has shut. */
 	vaultOpen: boolean;
 }
 
 const PREFIX = 'sift.theater.kept.';
 
-/** Write the wall for this account, or forget it with null. */
 export function storeWall(account: string, kept: KeptWall | null): void {
 	try {
 		if (kept === null) {
@@ -61,15 +48,9 @@ export function storeWall(account: string, kept: KeptWall | null): void {
 				focused: kept.focused
 			})
 		);
-	} catch {
-		// A browser that keeps nothing for the page starts Theater afresh after a reload.
-	}
+	} catch {}
 }
 
-/**
- * Read this account's stored wall once, and forget it. `vaultOpen` is false because the server
- * judges every file again as each cell asks for it.
- */
 export function takeStoredWall(account: string): KeptWall | null {
 	let raw: string | null;
 	try {
@@ -86,7 +67,6 @@ export function takeStoredWall(account: string): KeptWall | null {
 	}
 }
 
-/* Another version may have written it, so every field is checked before it is trusted. */
 function readWall(value: unknown): KeptWall | null {
 	if (typeof value !== 'object' || value === null) return null;
 	const { preset, playing, runs, draws, focused } = value as Record<string, unknown>;
@@ -103,7 +83,6 @@ function readWall(value: unknown): KeptWall | null {
 	};
 }
 
-/* Each word of a cell is checked again as the cell takes it; only its outline is checked here. */
 function isCell(value: unknown): value is SavedCell {
 	return (
 		typeof value === 'object' && value !== null && typeof (value as SavedCell).source === 'string'
@@ -136,10 +115,6 @@ function readFile(value: unknown): KeptFile | null {
 	};
 }
 
-/**
- * A kept file asked of the server again, so its name is today's and Hidden is obeyed: null when it
- * is gone, not this account's, or Hidden's placeholder, which has no kind.
- */
 export async function keptFile(asked: string): Promise<Playable | null> {
 	let detail: components['schemas']['AssetDetail'];
 	try {

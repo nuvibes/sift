@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A passed test's text is let go, and a failed test's is still shown whole."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-#: Counts, as the run ends, the texts its reports and its tests still hold.
 _CONFTEST = """
 def pytest_sessionfinish(session):
     kept = session.config.pluginmanager.get_plugin("terminalreporter").stats
@@ -30,7 +28,6 @@ def test_one(speaks):
     assert {holds}
 """
 
-#: Long enough for a cold interpreter importing the kernel on a loaded machine.
 _PATIENCE_SECONDS = 120
 
 

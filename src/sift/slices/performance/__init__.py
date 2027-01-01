@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Performance: how hard Sift works the machine, exposed as preferences, and measured.
-
-It declares the tuning knobs on the Performance screen and provides the resolvers that turn a stored
-number into the effective one. Everything that acts on those numbers lives where the thing being
-tuned lives: the worker pool reconfigures itself from them (wired in `sift/wiring/workers.py`), and
-the library watcher reads the polling ones.
-
-It also owns the self-test: the one thing here that is not a preference. Sift sizes itself from the
-core count, which is a guess; the self-test works the machine, and what it measured is what a
-setting on Automatic uses. It never writes a setting: a number a person set is theirs.
-
-Importing the package registers the settings, the same as every other slice.
-"""
 
 from __future__ import annotations
 

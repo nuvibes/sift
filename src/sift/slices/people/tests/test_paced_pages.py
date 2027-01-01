@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""People put on files, and files filed under or taken off a Site, are written a paced page of
-files per write, so a selection or a dropped link of thousands never holds the one writer for
-long, and a run cut short between pages is finished by the next."""
 
 from __future__ import annotations
 
@@ -26,7 +23,6 @@ _FILED = (
     "SELECT COUNT(DISTINCT aa.asset_id) AS n FROM asset_usernames aa"
     " JOIN usernames u ON u.id = aa.username_id JOIN sites s ON s.id = u.site_id WHERE s.name = ?"
 )
-# The files the acts of a verb name: one act per press, every file it wrote a subject of it.
 _NAMED = (
     "SELECT COUNT(*) AS n FROM workbench_decision_subjects s"
     " JOIN workbench_decisions d ON d.id = s.decision_id WHERE d.verb = ? AND s.kind = 'asset'"
@@ -36,7 +32,6 @@ _ACTS = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = ?"
 
 @pytest.fixture(autouse=True)
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same pages however slow the disk: a slow write would shrink the next one."""
     monkeypatch.setattr(
         service_files, "PagePacer", lambda _first, **_more: PagePacer(PAGE, most=PAGE, least=PAGE)
     )
@@ -82,11 +77,9 @@ async def test_files_under_a_site_are_a_write_per_page_and_resume(
 
     writes.fail_at = 0
     writes.opened = 0
-    # The page written before the failure is on the Site already.
     assert await service.file_under_sites(files, ["Elmfield"], actor=actor) == files[PAGE:]
     assert writes.opened == pages(FILES, PAGE)
     assert await count_of(temp_db, _FILED, ("Elmfield",)) == FILES
 
-    # A press is one act naming the files it changed.
     assert await count_of(temp_db, _NAMED, ("filed",)) == FILES
     assert await count_of(temp_db, _ACTS, ("filed",)) == 2

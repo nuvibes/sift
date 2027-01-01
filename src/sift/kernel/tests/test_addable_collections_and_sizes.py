@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two reads a picker and a selection draw on, each held to the viewer: which collections they may
-add to, and how many bytes of a list of files they may see."""
 
 from __future__ import annotations
 
@@ -36,7 +34,6 @@ async def test_an_admin_adds_to_the_library_and_a_guest_only_to_their_own(
     assert await access.addable_collections(actors.admin, asked) == {world.collection}
     assert await access.addable_collections(actors.guest, asked) == {mine}
     assert await access.addable_collections(other_guest, asked) == {theirs}
-    # An empty id would bind as nothing at all; it is dropped before the read.
     assert await access.addable_collections(actors.guest, ["", ""]) == set()
 
 

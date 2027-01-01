@@ -1,4 +1,3 @@
-/* The order a wall asks for, held to the ones its source understands. */
 import { afterEach, expect, it, vi } from 'vitest';
 import type { RowSource } from '$lib/grid/grid.svelte';
 import { DEFAULT_SORT, gridSort } from '$lib/grid/sort-state.svelte';
@@ -55,7 +54,6 @@ it("says which filter is the page's own, beside what the address chose", () => {
 		pinnable: () => false
 	});
 	expect(order.fullQuery).toMatchObject({ people: 'ada', tags: 'beach', own: 'people' });
-	// A filter saved there says so on Browse too.
 	mocks.url = new URL('http://sift.test/browse?people=ada&tags=beach&own=people');
 	const browse = new WallOrder({
 		query: () => ({}),

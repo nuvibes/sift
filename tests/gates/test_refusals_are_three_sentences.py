@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A refusal a person reads is three sentences at most: what went wrong and what to do.
-
-The client shows a refusal whole, in a toast or a failure line, so the limit is the one a confirm
-keeps (`message_shape` in `data/vocabulary.json`, which `frontend/scripts/check_message_length.js`
-reads too). Held at zero.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +19,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 
 def sentences(text: str) -> list[str]:
-    """The sentences of a refusal, a substitution's gap read as nothing."""
     return [one for one in _END.split(text.strip()) if _WORD.search(one)]
 
 

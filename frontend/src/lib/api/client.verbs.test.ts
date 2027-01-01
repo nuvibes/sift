@@ -1,4 +1,3 @@
-/* The two verbs few screens use: a change in place, and a POST whose answer is a file. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './client';
 

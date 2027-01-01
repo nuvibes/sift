@@ -1,5 +1,3 @@
-/* The scheme that serves the connect screen, and above all what it will NOT serve. */
-
 import * as path from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -28,7 +26,6 @@ describe('resolveWithin', () => {
 		);
 	});
 
-	/* The client routes itself, so `/connect` is not a file. */
 	it('falls back to the page for an address with no file extension', () => {
 		for (const route of ['/', '/connect', '/browse/deep/link']) {
 			expect(resolveWithin(ROOT, route)).toBe(path.join(ROOT, 'index.html'));
@@ -45,8 +42,6 @@ describe('resolveWithin', () => {
 		}
 	});
 
-	/* Encoded, because the check is on the RESOLVED path and not on the text: `%2e%2e` is the same
-	 * climb wearing a different spelling, and a check that read the text would let it through. */
 	it('refuses a climb hidden behind an escape sequence', () => {
 		expect(resolveWithin(ROOT, '/%2e%2e/secret.txt')).toBeNull();
 		expect(resolveWithin(ROOT, '/%2e%2e%2fsecret.txt')).toBeNull();
@@ -60,7 +55,6 @@ describe('resolveWithin', () => {
 		expect(resolveWithin(ROOT, '/%E0%A4%A')).toBeNull();
 	});
 
-	/* A folder whose name merely STARTS with the root's is a different folder. */
 	it('refuses a sibling folder whose name starts the same way', () => {
 		expect(resolveWithin(ROOT, '/../web-old/index.html')).toBeNull();
 	});
@@ -78,10 +72,6 @@ describe('serving the connect screen', () => {
 	});
 
 	it('is declared as a real, secure origin before anything is served', () => {
-		/* `standard` makes it a real origin rather than an opaque one, which is what lets the
-		   client's own `default-src 'self'` policy match its own files; `secure` puts it in the
-		   same class as https, so the parts of the platform that refuse to work in an insecure
-		   context work here. */
 		declareShellScheme();
 
 		expect(schemesDeclared).toEqual([
@@ -105,8 +95,6 @@ describe('serving the connect screen', () => {
 	});
 
 	it('refuses a host that is not the one host', async () => {
-		/* Without this, `sift-shell://anything/../../secret` is a URL somebody could put in
-		   front of this handler, and the path check below it is written against one root. */
 		serveShellPages();
 		const handle = protocolHandlers.get(SHELL_SCHEME)!;
 
@@ -117,8 +105,6 @@ describe('serving the connect screen', () => {
 	});
 
 	it('refuses a path that climbs out of the client folder', async () => {
-		/* The escape, asked of the HANDLER rather than only of the pure function it calls: a
-		   check that is written and not wired is the shape this whole file exists to refuse. */
 		serveShellPages();
 		const handle = protocolHandlers.get(SHELL_SCHEME)!;
 

@@ -1,12 +1,3 @@
-/*
- * THE BOARD'S TILES: which tiles a period's answer is drawn as, where each stands and what card
- * each one is.
- *
- * Every tile is a `RecapCard` filled from the answer (`GET /api/insights`), so a tile on the board
- * and a card in a deck are one drawing. The first screen is the same slots for every answer of a
- * period, drawn as skeletons before it lands, so nothing moves when it does; the families' tiles
- * follow it. The order is the reading order: the grid places each tile in the first room it fits.
- */
 import type { components } from '$lib/api/schema';
 import type { Family } from '$lib/components/insights/cards/family';
 import { drawsAnything } from '$lib/components/insights/figures';
@@ -24,23 +15,17 @@ type NamedList = components['schemas']['NamedList'];
 type NamedRow = components['schemas']['NamedRow'];
 type Kind = RecapCard['kind'];
 
-/** A tile's size in grid units, columns by rows. */
 export type Shape = '1x1' | '2x1' | '2x2' | '4x2' | '6x2';
 
 export interface Tile {
-	/** Which tile this is, unique on the board. */
 	slot: string;
 	shape: Shape;
 	family: Family;
-	/** Where on Stats the tile opens: its block, or one table of it (`most_viewed-person`). */
 	block: string;
-	/** The tile's own title. */
 	title: string;
-	/** Null while the answer is on its way: a skeleton of the same size. */
 	card: RecapCard | null;
 }
 
-/** The first screen's slots, by period: the same before and after the answer lands. */
 const FIRST: readonly { slot: string; shape: Shape; family: Family; block: string }[] = [
 	{ slot: 'headline', shape: '2x2', family: 'viewing', block: 'overview' },
 	{ slot: 'viewed', shape: '4x2', family: 'viewing', block: 'overview' },
@@ -54,19 +39,16 @@ const FIRST: readonly { slot: string; shape: Shape; family: Family; block: strin
 	{ slot: 'third', shape: '1x1', family: 'viewing', block: 'overview' }
 ];
 
-/** A day and the whole record have no days to draw: the 2x1 beside the Sites holds When instead. */
 const HAS_DAYS: ReadonlySet<Span> = new Set(['week', 'month', 'year']);
 
 function slotsOf(period: Span) {
 	return FIRST.map((one) => {
 		if (one.slot !== 'days') return one;
 		if (!HAS_DAYS.has(period)) return { ...one, slot: 'when', block: 'when' };
-		/* A week's days are its bars: it has no calendar of its own on Stats. */
 		return period === 'week' ? { ...one, block: 'overview-bars' } : one;
 	});
 }
 
-/** Whether a card has only a sentence to say: no headline, figure or picture of its own. */
 export function onlySays(card: RecapCard): boolean {
 	const drawn = [card.headline, card.figures, card.rows, card.hidden_things];
 	return (
@@ -76,13 +58,11 @@ export function onlySays(card: RecapCard): boolean {
 	);
 }
 
-/** Whether a card's picture is one or two rows, which a short tile holds as well as a square. */
 export function fewRows(card: RecapCard): boolean {
 	const { cover, chart, calendar, rows } = card;
 	return !(cover || chart || calendar) && rows.length > 0 && rows.length <= 2;
 }
 
-/** The board before its answer: the first screen's tiles, empty. */
 export function skeletonOf(period: Span): Tile[] {
 	return slotsOf(period).map((one) => ({ ...one, title: '', card: null }));
 }
@@ -108,7 +88,6 @@ function cardOf(id: string, kind: Kind, over: Partial<RecapCard> = {}): RecapCar
 	};
 }
 
-/** A row's figure as a card's figure, under `label`. */
 function figureOfRow(row: NamedRow, label: string): Figure {
 	return {
 		label,
@@ -123,12 +102,10 @@ function figureOfRow(row: NamedRow, label: string): Figure {
 	};
 }
 
-/** The list whose rows are all of one kind of thing: `person`, `site`, `photo_set`, `file`. */
 function listOf(block: InsightsBlock | undefined, cover: string): NamedList | null {
 	return block?.lists.find((list) => list.rows[0]?.cover?.startsWith(cover)) ?? null;
 }
 
-/** A week's or a month's days from its bars, one bar a day from the first; a year's as sent. */
 function daysOf(answer: InsightsPage, overview: InsightsBlock | undefined) {
 	if (!overview) return null;
 	if (answer.period === 'year') return overview.calendar ?? null;
@@ -146,25 +123,20 @@ function daysOf(answer: InsightsPage, overview: InsightsBlock | undefined) {
 
 type Line = RecapCard['statement'];
 
-/** Whether two sentences read the same: the headline's tile already says it. */
 function sameLine(one: Line | undefined, other: Line): boolean {
 	const text = (line: Line) => line.map((piece) => piece.text).join('');
 	return one !== undefined && text(one) === text(other);
 }
 
-/** A tile's lines in its recap card's voice, where the overview carries them: the fact sentence
- *  is then the small line under them, as on a card. */
 function voiceOf(overview: InsightsBlock | undefined, kind: 'headline' | 'compared') {
 	const voice = overview?.voices.find((one) => one.kind === kind);
 	return voice ? { headline: voice.headline, context: voice.context } : {};
 }
 
-/** What a block says below its floor, as a tile's card: its one line. */
 function quiet(id: string, kind: Kind, block: InsightsBlock): RecapCard {
 	return cardOf(id, kind, { statement: block.statements[0] ?? [] });
 }
 
-/** The overview's tiles: the time viewed with its bars, its other two figures and its days. */
 function overviewCards(
 	answer: InsightsPage,
 	overview: InsightsBlock,
@@ -186,7 +158,6 @@ function overviewCards(
 	if (days) out.set('days', cardOf('days', 'heatmap', { calendar: days }));
 }
 
-/** The most-viewed lists' tiles: the top People, the top file, the Sites. */
 function listCards(most: InsightsBlock | undefined, out: Map<string, RecapCard>): void {
 	const people = listOf(most, '/api/people/');
 	if (people) out.set('people', cardOf('people', 'top_five', { rows: people.rows.slice(0, 5) }));
@@ -205,7 +176,6 @@ function listCards(most: InsightsBlock | undefined, out: Map<string, RecapCard>)
 	}
 }
 
-/** A block's first figure as a small tile's card. */
 function counted(
 	slot: string,
 	kind: Kind,
@@ -216,14 +186,12 @@ function counted(
 	if (figure) out.set(slot, cardOf(slot, kind, { figure }));
 }
 
-/** When, as the 2x1 a day and the whole record stand beside the Sites. */
 function whenCard(when: InsightsBlock): RecapCard {
 	if (!when.floor_reached) return quiet('when', 'when', when);
 	const [figure, ...figures] = when.figures;
 	return cardOf('when', 'when', { figure: figure ?? null, figures, chart: when.chart });
 }
 
-/** The first screen's cards, by slot. */
 function firstCards(answer: InsightsPage, by: Map<string, InsightsBlock>): Map<string, RecapCard> {
 	const overview = by.get('overview');
 	const out = new Map<string, RecapCard>();
@@ -241,8 +209,6 @@ function firstCards(answer: InsightsPage, by: Map<string, InsightsBlock>): Map<s
 	return out;
 }
 
-/** A block about using Sift as its card: the voice's two lines, its first figure as the heavy
- *  number, and whatever it draws (its days, its share bar, its first rows), the fact sentence under. */
 function voicedCard(id: string, kind: Kind, block: InsightsBlock): RecapCard {
 	const voice = block.voices[0];
 	return cardOf(id, kind, {
@@ -256,8 +222,6 @@ function voicedCard(id: string, kind: Kind, block: InsightsBlock): RecapCard {
 	});
 }
 
-/** The tiles about using Sift itself: the visits, where files were opened from, the devices and
- *  the screens. Below its floor the visits tile says so in its one line; the others are left out. */
 function useTiles(
 	by: Map<string, InsightsBlock>,
 	add: (block: InsightsBlock | undefined, tile: Omit<Tile, 'block' | 'title'>) => void
@@ -281,7 +245,6 @@ function useTiles(
 	for (const id of ['opened_from', 'devices', 'screens']) {
 		const block = by.get(id);
 		if (!block?.floor_reached || block.voices.length === 0) continue;
-		// A list beside its words needs the wide tile: a square has room for one or the other.
 		add(block, {
 			slot: id,
 			shape: '4x2',
@@ -291,8 +254,6 @@ function useTiles(
 	}
 }
 
-/** The families' tiles, in the board's order: viewing, People, Sites, organizing, Theater, the
- *  library, then Alongside. A block with nothing to draw has no tile. */
 function familyTiles(answer: InsightsPage, by: Map<string, InsightsBlock>): Tile[] {
 	const out: Tile[] = [];
 	const add = (
@@ -404,8 +365,6 @@ function familyTiles(answer: InsightsPage, by: Map<string, InsightsBlock>): Tile
 		card: facts('machine', 'sift_did', machine, { rows: machine?.lists[0]?.rows ?? [] })
 	});
 	useTiles(by, add);
-	/* Alongside is looked for by name while the viewing is past its floor, so below its own floor
-	   it says so in its one tile. */
 	const alongside = by.get('overview')?.floor_reached ? by.get('alongside') : undefined;
 	if (alongside && !alongside.floor_reached) {
 		add(alongside, {
@@ -431,8 +390,6 @@ function familyTiles(answer: InsightsPage, by: Map<string, InsightsBlock>): Tile
 	return out;
 }
 
-/** A first-screen slot the answer has nothing for: the block's own line below its floor, else the
- *  list's one line, so no tile is a blank. */
 function without(slot: string, block: InsightsBlock | undefined): RecapCard {
 	const said = block?.statements[0];
 	if (said && said.length > 0) return cardOf(slot, 'headline', { statement: said });
@@ -442,8 +399,6 @@ function without(slot: string, block: InsightsBlock | undefined): RecapCard {
 	return cardOf(slot, 'headline', { statement: [line] });
 }
 
-/** The board for a period's answer: the first screen, then the families. A guest's answer has no
- *  What Sift did, and so no tile for it. */
 export function tilesOf(answer: InsightsPage): Tile[] {
 	const by = new Map(answer.blocks.map((block) => [block.id, block]));
 	const first = firstCards(answer, by);

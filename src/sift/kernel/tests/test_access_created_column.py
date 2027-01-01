@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who made a file (`created`) asks the swaps' own decisions once, not every decision of every
-file, and lists the files Sift made rather than testing every file: a library whose files carry four
-times the decisions costs the column almost nothing more, and one with more files nothing."""
 
 from __future__ import annotations
 
@@ -34,7 +31,6 @@ _SUBJECT = (
 
 
 async def _decide(temp_db: Database, files: list[str], each: int, *, swapped: str = "") -> None:
-    """`each` decisions on every file that are not a swap's; one swap on `swapped`."""
     async with temp_db.write() as c:
         for asset_id in files:
             for _ in range(each):
@@ -47,8 +43,6 @@ async def _decide(temp_db: Database, files: list[str], each: int, *, swapped: st
             await c.execute(_SUBJECT, (decision, swapped))
 
 
-#: A library's statistics where most files carry decisions and few were a swap's: the skew under
-#: which a correlated probe reads every decision of every file.
 _SKEW = (
     ("workbench_decision_subjects", "ix_workbench_subject", "691361 267 3"),
     (

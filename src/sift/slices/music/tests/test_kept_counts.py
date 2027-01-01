@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sound fingerprint kept, or one taken by an older scheme, moves the kept count of what the
-music pass has left exactly as a walk of the library counts it."""
 
 from __future__ import annotations
 
 import pytest
 
-# For its side effect: registering the tables it counts from.
 import sift.slices.music.schema  # noqa: F401
 from sift.kernel import chromaprint
 from sift.kernel.config import Settings

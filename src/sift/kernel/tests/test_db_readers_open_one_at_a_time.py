@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Read connections past the first few open on need, one at a time, and a borrower that waited
-for its turn takes a connection given back meanwhile rather than open another."""
 
 from __future__ import annotations
 
@@ -16,8 +14,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 class _CountedOpens:
-    """Wraps `Database._open`: how many opens ran together at most, and how many there were."""
-
     def __init__(self, database: Database) -> None:
         self._open = database._open
         self.running = 0
@@ -76,7 +72,6 @@ async def test_a_borrower_waiting_its_turn_takes_a_connection_given_back(
                 waiting = asyncio.create_task(later.enter_async_context(database.read()))
                 await asyncio.sleep(0)
                 assert opens.running == 1
-            # Every connection the boot opened is given back while the second borrower waits.
             opens.gate.set()
             await asyncio.wait_for(asyncio.gather(first, waiting), timeout=EVENTUALLY_SECONDS)
         assert opens.count == 1, "the waiting borrower took a pooled connection, not a new one"

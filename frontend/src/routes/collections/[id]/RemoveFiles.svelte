@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The question before files leave a Collection: which ones, and that they leave nothing else. */
 	import { ConfirmDialog } from '$lib/components/common';
 	import NamedFew from '$lib/components/entity/NamedFew.svelte';
 	import { counted } from '$lib/entity/entity-counts';

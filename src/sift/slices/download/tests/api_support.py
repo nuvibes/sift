@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the download endpoint tests share: the application, a signed-in client and stand-ins."""
 
 from __future__ import annotations
 
@@ -16,12 +15,9 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.auth.crypto import generate_master_key
 from sift.testing.auth import establish_session
 
-#: The cookie check route's own module, where its network call is patched.
 download_api = importlib.import_module("sift.slices.download.router_connections")
 
 
-# Every endpoint this slice mounts, with a body where one is needed. Nothing here is reachable
-# without an admin, and this list is what says so for each one rather than for the router.
 _ENDPOINTS = [
     ("POST", "/api/downloads", {"url": "https://example.com/x"}),
     ("GET", "/api/downloads", None),
@@ -69,12 +65,6 @@ def _call(client: TestClient, method: str, path: str, body: dict[str, str] | Non
 
 
 async def _block_the_job_of(database: Database, download_id: str) -> None:
-    """Park the download's job the way the handler does when no cookies are saved for the site.
-
-    Written against the job row rather than by running the handler, because what is under test is
-    what SAVING does, and a test that had to make a real fetch refuse first would be testing the
-    refusal again and this only by implication.
-    """
     await database.execute(
         "UPDATE jobs SET state = 'blocked', error = ? WHERE id ="
         " (SELECT job_id FROM downloads WHERE id = ?)",
@@ -85,32 +75,19 @@ async def _block_the_job_of(database: Database, download_id: str) -> None:
 def _on_the_apps_loop(
     client: TestClient, work: Callable[..., Awaitable[None]], *args: object
 ) -> None:
-    """Run a write against the application's own database ON THE APPLICATION'S LOOP.
-
-    The database's write lock belongs to the loop the client runs the app on. `asyncio.run` makes
-    a second loop, and the lock refuses it ("bound to a different event loop") the moment the app
-    is holding the lock while this waits, which depends on what the app happens to be doing, so
-    the same test passes or fails by timing. The client's portal is that loop.
-    """
+    # quirk: Starlette's TestClient runs the app on a loop of its own, and asyncio.run would start a second
     portal = client.portal
     assert portal is not None, "the client is not running the application"
     portal.call(functools.partial(work, *args))
 
 
 async def _fail_the_row(database: Database, download_id: str) -> None:
-    """End the row the way the handler's failure does, through the service's own statement."""
     from sift.slices.download.service import _SET_FAILED
 
     await database.execute(_SET_FAILED, ("It failed.", None, None, 1, download_id))
 
 
 def _a_folder_in(client: TestClient, tmp_path: Path) -> str:
-    """A real library and the folder row standing for it, made through Sift's own API.
-
-    Through the API rather than by reaching into the store, because everything else in this file is
-    a synchronous test against one client: an async test here opens a second event loop beside the
-    one the client is running on, and the session never completes.
-    """
     directory = tmp_path / "library"
     directory.mkdir(parents=True, exist_ok=True)
     made = client.post("/api/library/roots", json={"abs_path": str(directory)})
@@ -120,8 +97,6 @@ def _a_folder_in(client: TestClient, tmp_path: Path) -> str:
 
 
 def _paste_choices(client: TestClient) -> list[object]:
-    """What each queued row carries for the paste's own choice, read off the rows themselves:
-    what the ROUTES wrote down, which is the half the service's own test cannot see."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> list[object]:
@@ -136,26 +111,10 @@ def _paste_choices(client: TestClient) -> list[object]:
     return asyncio.run(run())
 
 
-# --- a link dropped ON something -----------------------------------------------------------------
-# The aim is resolved when the link is QUEUED, while there is a request and a viewer to resolve it
-# against. The job that files the result runs minutes later with neither, so a check made there
-# would either be no check at all or a second permission model. These are that check.
-
 _A_LINK = "https://www.tiktok.com/@a/video/2"
 
 
 def _aim_on_the_ledger(client: TestClient) -> tuple[str, str]:
-    """Where the one queued download was aimed, read through the service that reads it.
-
-    Through the kernel's own handle rather than a driver of this test's own: a connection opened
-    here misses the pragmas and the single-writer lock, and a read that skips the access layer skips
-    its permission checks with it. A second handle on the same file is free under WAL, and it is the
-    only way to ask an async question from a synchronous test client.
-
-    The ROW rather than `DownloadService.aim_of`, which is what the job reads it with: that function
-    has its own rule (all three parts or nothing) and its own tests in `test_jobs.py`. What is
-    being asked here is what the ROUTE wrote down.
-    """
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> tuple[str, str]:
@@ -178,18 +137,12 @@ def _made(client: TestClient, path: str, body: dict[str, object]) -> str:
     return str(answer.json()["id"])
 
 
-# --- the cookies screen: the read-back, the check, and what a row is shown as -------------------
-
-
 def _unlock(client: TestClient) -> str:
-    """Sign in as an admin and put a master key in memory, which sealing and unsealing both need."""
     user_id = sign_in(client, "admin")
     client.app.state.master_keys.store(user_id, generate_master_key())  # type: ignore[attr-defined]
     return user_id
 
 
-#: A jar in the format a browser extension exports, for one site, expiring a long way out.
-#: Seven tab separated fields: domain, every subdomain, path, secure only, expiry, name, value.
 def _exported(expires: int, *, host: str = ".tiktok.com", name: str = "sessionid") -> str:
     return (
         "# Netscape HTTP Cookie File\n"
@@ -199,8 +152,6 @@ def _exported(expires: int, *, host: str = ".tiktok.com", name: str = "sessionid
 
 
 class _Direct:
-    """A router with no tunnel for the site: the way out is the machine's own."""
-
     def route_for(self, _url: str) -> _Direct:
         return self
 
@@ -212,7 +163,6 @@ class _Direct:
 
 
 def _landed_in(client: TestClient, url: str, folder_id: str) -> str:
-    """A download that landed and recorded the folder its job resolved."""
     download_id = str(client.post("/api/downloads", json={"url": url}).json()["id"])
     _write_row(
         client,
@@ -223,7 +173,6 @@ def _landed_in(client: TestClient, url: str, folder_id: str) -> str:
 
 
 def _ledger_rows(client: TestClient) -> int:
-    """How many rows the ledger holds, hidden ones included, through the kernel's own handle."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> int:
@@ -239,7 +188,6 @@ def _ledger_rows(client: TestClient) -> int:
 
 
 def _write_row(client: TestClient, statement: str, values: tuple[object, ...]) -> None:
-    """One write to the ledger, through the kernel's own handle, for a state no request can make."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> None:

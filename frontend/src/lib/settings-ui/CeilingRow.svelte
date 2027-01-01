@@ -11,8 +11,6 @@
 </script>
 
 <script lang="ts">
-	/* A ceiling: stored as 0 it is Automatic, its control greyed over the number Automatic uses;
-	 * Manual starts from that number. */
 	import { Select } from '$lib/components/common';
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import { AUTOMATIC, CEILING } from './ceiling';
@@ -20,12 +18,9 @@
 
 	interface Props {
 		entry: SettingEntry;
-		/** What is stored: 0 is Automatic. Held by the pane, like every row's. */
 		value: unknown;
 		onchange: (value: number) => void;
-		/** Whether Automatic holds, where the row above has the choice; then none is drawn here. */
 		automatic?: boolean;
-		/** What greys the control, where the choice is on another row. */
 		why?: string;
 		showHelp?: boolean;
 	}
@@ -34,7 +29,6 @@
 
 	const stored = $derived(typeof value === 'number' ? value : AUTOMATIC);
 	const onAutomatic = $derived(automatic ?? stored === AUTOMATIC);
-	/* The control's own range: 0 is the choice beside it, never a number to land on. */
 	const own = $derived<SettingEntry>({
 		...entry,
 		automatic_label: undefined,

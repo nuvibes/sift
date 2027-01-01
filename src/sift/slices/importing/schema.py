@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one folder answers differently from the rest of the library, and which work was called off.
-
-An absent folder answer follows the library's setting, keyed by the same setting key.
-"""
 
 from __future__ import annotations
 
@@ -11,7 +7,6 @@ from sift.kernel.db import Connection, register_schema_initializer
 COMPONENT = "importing"
 VERSION = 2
 
-# Cascades from the root, so a later folder with the same id inherits no old answer.
 _CREATE_ROOT_PREFS = """
 CREATE TABLE IF NOT EXISTS root_import_prefs (
   root_id    TEXT NOT NULL REFERENCES library_roots(id) ON DELETE CASCADE,
@@ -22,8 +17,6 @@ CREATE TABLE IF NOT EXISTS root_import_prefs (
 )
 """
 
-# Whether a product's older files are left alone: called off by a person since `since`, or asked
-# for again then. No row: never called off.
 _CREATE_CALLED_OFF = """
 CREATE TABLE IF NOT EXISTS older_work_called_off (
   product    TEXT PRIMARY KEY,

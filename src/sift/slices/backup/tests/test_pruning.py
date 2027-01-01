@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting older backups by a person's press: what the screen lists is what goes, and nothing goes
-while other work holds the library or the folder cannot be read whole.
-
-Every file here is written under the test's own temporary folder.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +44,6 @@ def no_real_bin(monkeypatch: pytest.MonkeyPatch) -> None:
 async def _five_days(
     backup: BackupService, fake_clock: FakeClock, elsewhere: Path
 ) -> tuple[list[Path], Path]:
-    """Five automatic backups a day apart and one saved by hand, written as files of known sizes."""
     mine = await backup.library_mark()
     automatic = []
     for back in range(5, 0, -1):
@@ -85,7 +79,6 @@ async def test_what_the_preview_lists_is_exactly_what_the_press_deletes(
         (automatic[-1].name, Reason.DAY),
         (by_hand.name, Reason.BY_HAND),
     ]
-    # Asking deleted nothing and saved nothing.
     assert all(entry.is_file() for entry in automatic)
     assert await preferences.get_app(DAILY_KEY) == 7
 
@@ -110,7 +103,6 @@ async def test_a_press_on_a_list_that_has_changed_deletes_nothing(
 ) -> None:
     automatic, _ = await _five_days(backup, fake_clock, folder)
     shown = [one.name for one in (await backup.keeping(ONE_DAY_ONLY)).going]
-    # A backup saved since the list was drawn makes yesterday's one go too.
     mine = await backup.library_mark()
     (folder / filename_for(fake_clock.now(), library=mine)).write_bytes(b"new")
 
@@ -184,7 +176,6 @@ async def test_a_backup_folder_that_has_gone_keeps_and_deletes_nothing(
 async def test_only_files_still_there_are_counted_as_backups(
     backup: BackupService, fake_clock: FakeClock, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder by a backup's name is not one, and neither is a file taken away mid-listing."""
     automatic, by_hand = await _five_days(backup, fake_clock, folder)
     mine = await backup.library_mark()
     (folder / filename_for(fake_clock.now(), library=mine)).mkdir()
@@ -214,7 +205,6 @@ async def test_a_backup_already_gone_when_its_turn_comes_frees_nothing_and_stops
     actors: Actors,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Somebody deletes the oldest one while the new backup is being written."""
     await preferences.apply(actors.admin, {DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0})
     automatic, by_hand = await _five_days(backup, fake_clock, folder)
     uncached_log(monkeypatch, service_module)
@@ -255,8 +245,6 @@ async def test_the_schedules_rotation_logs_the_count_and_the_bytes(
 async def test_the_retired_age_rule_reads_and_writes_the_days_kept(
     preferences: SettingsService, actors: Actors
 ) -> None:
-    """An older screen or script that still names the age rule moves the days kept; its "never"
-    changes nothing, since the days kept cannot be none."""
     await preferences.apply(actors.admin, {"backup.keep_days": 14})
     assert await preferences.get_app(DAILY_KEY) == 14
     assert await preferences.get_app("backup.keep_days") == 14

@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The guest's side of a swap, and its own files going to the host in a swap both ways.
-
-## The streams
-
-Throughput through a tunnel is bound per CONNECTION: each stream by its own send window across the
-tunnel's round trip, and the line only by the sum. So the guest opens eight, and every window adds
-one more while the trend of the last few windows holds up, to thirty-two (`Ladder`). The rate of
-each window is written to the row; the screen's estimate reads the session's pace over its last
-minute (`pace_bps`), never an assumption about the line.
-"""
 
 from __future__ import annotations
 
@@ -56,9 +46,6 @@ log = get_logger(__name__)
 
 
 class GuestSession(_Receiving, _Live):
-    """The guest's side: the dial through its own tunnel, the hello, the diff, the receiving, and
-    in a swap that sends and receives, this side's files sent (`other_way`)."""
-
     role = "guest"
 
     def __init__(
@@ -73,34 +60,22 @@ class GuestSession(_Receiving, _Live):
         super().__init__(owner, session_id, token.secret)
         self._start_receiving(dest_folder_id)
         self.token = token
-        #: Where the next connection dials: the token's, until the host says its port moved.
         self.address = token.address
         self.port = token.port
         self.route = route
         self.proxy: str | None = None
-        #: The host only receives (`Peer.receive`): this side only sends, and takes no offer.
         self.sends_only = False
         self.host_session: str | None = None
         self.ladder = Ladder()
         self.streams: dict[int, asyncio.Task[Any]] = {}
-        #: In a swap that sends and receives, the streams carrying this side's files to the host,
-        #: and their own ladder: they go up this side's upload, not down its download.
         self.back_ladder = Ladder()
         self.back_streams: dict[int, asyncio.Task[Any]] = {}
-        #: Set by a Join with this session's token while it is cut off: dial again now.
         self.nudged = asyncio.Event()
-        #: A token pasted while cut off and not dialled yet, and whether the last one pasted
-        #: reached nothing, which the screen says until the next dial.
         self._pasted = False
         self.token_missed = False
-        #: The cut History was last told is waiting for a token.
         self._asked_at: int | None = None
-        #: Whether joining turned this side's tunnel on, to be turned off again at the end, and
-        #: whether the drive has started (it holds the tunnel, so it turns it off once let go).
         self.switched_on = False
         self._drove = False
-        #: The two TLS contexts this session dials with: the joining one, made once here, and
-        #: the session's, made once the joining exchange gives its key.
         self._joining_tls = lock.client_context(token.secret, lock.JOIN)
         self._session_tls: ssl.SSLContext | None = None
 
@@ -112,8 +87,6 @@ class GuestSession(_Receiving, _Live):
 
     async def on_message(self, frame: Mapping[str, Any]) -> None:
         if "moved" in frame and isinstance(frame["moved"], dict):
-            # The host's provider moved its public port, on the address the token names: a
-            # peer cannot use this to send the guest's dials anywhere else.
             moved = frame["moved"]
             try:
                 checked = mint(
@@ -138,16 +111,12 @@ class GuestSession(_Receiving, _Live):
         return self.token.expires
 
     def try_now(self) -> bool:
-        """Try now: dial again immediately, while cut off, given up included. False when it is
-        not cut off."""
         if self.cut_at is None or self.ended.is_set():
             return False
         self.nudged.set()
         return True
 
     def join_again(self, token: Token) -> None:
-        """A Join with this session's own token: where the host is now (a token remade after
-        its port moved names the new one), and a dial immediately if the session is cut off."""
         self.token = token
         self.address, self.port = token.address, token.port
         self._pasted = self.cut_at is not None
@@ -160,12 +129,6 @@ class GuestSession(_Receiving, _Live):
         self.spawn(self.dial_again(), "redial")
 
     async def dial_again(self) -> None:
-        """Dial the host again while cut off, for as long as the session waits: after
-        `RETRY_SECONDS`, then twice as long after each failure up to `REDIAL_GAP_MOST`, and
-        immediately on a Join or Try now. `REJOIN_AFTER_SECONDS` after the cut `retry_at` goes to
-        None, which the screen reads as asking for the host's new token, and the dials go on. A
-        pasted token that did not lock is the one thing that stops them, until the next Join.
-        The pace runs from each dial's start, so a dial that waits out its limit costs no extra."""
         loop = asyncio.get_running_loop()
         failed = 0
         asking = False
@@ -173,7 +136,6 @@ class GuestSession(_Receiving, _Live):
             self.nudged.clear()
             pasted, self._pasted = self._pasted, False
             self.token_missed = False
-            # Asking for a token already: a dial under way does not take the question back.
             self.retry_at = None if asking else self.owner.now()
             began = loop.time()
             try:
@@ -189,7 +151,6 @@ class GuestSession(_Receiving, _Live):
                 lock.LockFailed,
             ) as error:
                 failed += 1
-                # Any other failure came after the lock: the token did reach the other Sift.
                 self.token_missed = pasted and isinstance(error, lock.LockFailed)
                 log.info(
                     "swap.rejoin_failed",
@@ -214,8 +175,6 @@ class GuestSession(_Receiving, _Live):
             gap = redial_gap(failed, self.owner.retry_seconds, self.owner.redial_gap_most)
             left = max(0.0, began + gap - loop.time())
             if not asking:
-                # A dial when the wait for the host is over, so the question is asked then and
-                # not a whole gap later.
                 waited = self.owner.clock() - self.cut_clock
                 left = min(left, max(0.0, self.owner.rejoin_after - waited))
             self.retry_at = None if asking else self.owner.now() + math.ceil(left)
@@ -223,12 +182,9 @@ class GuestSession(_Receiving, _Live):
                 await asyncio.wait_for(self.nudged.wait(), left)
             except TimeoutError:
                 continue
-            # A person asked: the gaps start again.
             failed = 0
 
     async def _rejoin(self) -> None:
-        """One dial back into the same session, returning once it is settled either way: joined
-        again, or the host no longer has it. A dial that fails raises, to be tried again."""
         conn = await self._dial()
         try:
             said: dict[str, str | int | None] = {"control": self.host_session}
@@ -243,31 +199,26 @@ class GuestSession(_Receiving, _Live):
             conn.close()
             raise ProtocolError("a chunk for a hello")
         if frame.get("joined") != self.host_session:
-            # The host has let the session go (it ended there, or restarted), or the code was not
-            # compared on both sides before the cut: nothing to join.
             conn.close()
             log.info("swap.rejoin_refused", swap=self.short_id)
             await self.end(LOST, tell=False)
             return
         await self.resume(conn)
         self.spawn(self.listen(conn), "listen")
-        # The answer may never have reached the host; it takes the first it hears. So with this
-        # side's offer and its done, in a swap that sends and receives.
         await self.say_again(conn)
         self._reopen_streams()
 
     def _reopen_streams(self) -> None:
-        """Dial again every stream a cut stopped, in each direction still carrying files."""
         if self.transferring and not self.received_all:
             for number in range(self.ladder.streams):
                 running = self.streams.get(number)
-                if running is None or running.done():  # pragma: no branch (a cut stopped them all)
+                if running is None or running.done():  # pragma: no branch
                     self._open_stream(number)
         sending = self.sending_half()
         if sending is not None and sending.transferring and not sending.resolved:
             for number in range(self.back_ladder.streams):
                 running = self.back_streams.get(number)
-                if running is None or running.done():  # pragma: no branch (a cut stopped them all)
+                if running is None or running.done():  # pragma: no branch
                     self._open_stream(number, back=True)
 
     async def drive(self) -> None:
@@ -275,8 +226,6 @@ class GuestSession(_Receiving, _Live):
         try:
             async with self.owner.egress.through(self.route) as proxy:
                 if proxy is None:
-                    # Direct is refused for a swap: the guest's own address would be the one
-                    # dialling.
                     log.info("swap.no_tunnel", swap=self.short_id)
                     await self.end(TUNNEL_DOWN, tell=False)
                     return
@@ -284,7 +233,6 @@ class GuestSession(_Receiving, _Live):
                 await self._drive()
                 await self.words.over.wait()
         finally:
-            # Only once the tunnel is let go: turning it off waits for whatever holds it.
             await asyncio.shield(self._switch_off())
 
     async def _switch_off(self) -> None:
@@ -292,16 +240,13 @@ class GuestSession(_Receiving, _Live):
         await self.owner.switch_off(self.route, switched_on)
 
     async def _dial(self, *, joining: bool = False) -> Conn:
-        """A connection to the host: the joining one under the token's secret, any other under the
-        session's key. Small until this side has said the code matches."""
         context = self._joining_tls if joining else self._session_tls
-        if context is None:  # pragma: no cover (made by the joining exchange before any other)
+        if context is None:  # pragma: no cover
             raise lock.LockFailed("the session has no key yet")
         reader, writer = await lock.dial(self.address, self.port, self.proxy, context)
         return Conn(reader, writer, small=joining or not self.code_matched.done())
 
     async def _says(self) -> dict[str, str | int]:
-        """What this side says of itself: everything this Sift can take, and its face model."""
         model = await self.owner.face_model()
         return {
             "striped": 1,
@@ -313,22 +258,16 @@ class GuestSession(_Receiving, _Live):
         }
 
     async def _join(self) -> Joined | None:
-        """The joining exchange (`handshake.py`) on a connection of its own, then closed. None
-        once the session has ended for a reason it found."""
         device = self.device
-        if device is None:  # pragma: no cover (attached before drive)
+        if device is None:  # pragma: no cover
             return None
         try:
             conn = await self._dial(joining=True)
         except lock.KeyRefused:
-            # The host answered and turned the token's key down: the token of a swap it has
-            # ended, or of another one. Read from the failed lock alone.
             log.info("swap.token_not_taken", swap=self.short_id)
             await self.end(NOT_TAKEN, tell=False)
             return None
         except lock.LockFailed as error:
-            # The reason is the whole of what a person can act on: a port nobody could reach, a
-            # tunnel that would not carry the connection, or a lock that failed on the way in.
             log.info("swap.could_not_reach", swap=self.short_id, why=str(error))
             mine = isinstance(error, lock.ProxyFailed)
             await self.end(TUNNEL_DOWN if mine else NOT_REACHED, tell=False)
@@ -345,7 +284,6 @@ class GuestSession(_Receiving, _Live):
                 return None
             reveal = joining.reveal(answer)
             if joining.host_device != self.token.host_device:
-                # The token named one device and another answered with its key. Nothing is said.
                 log.info("swap.lie", swap=self.short_id, what="host device")
                 await self.end(WRONG_DEVICE, tell=False)
                 return None
@@ -364,11 +302,9 @@ class GuestSession(_Receiving, _Live):
     async def _finished(
         self, joining: GuestJoining, final: Chunk | dict[str, Any]
     ) -> Joined | None:
-        """The host's last frame of the joining exchange. Raises `ProtocolError`."""
         if isinstance(final, Chunk):
             raise ProtocolError("a chunk in the joining exchange")
         if final.get("refused") == NOT_TAKEN:
-            # A swap for another device: the token is not this one's to take.
             log.info("swap.token_not_taken", swap=self.short_id)
             await self.end(NOT_TAKEN, tell=False)
             return None
@@ -400,8 +336,6 @@ class GuestSession(_Receiving, _Live):
             return
         self.control = conn
         if peer.both or peer.receive:
-            # The host started a swap that sends and receives, or one that only receives: this
-            # side offers, once its own They match says what (`SwapSessions.answer_code`).
             back = _BackSending(self)
             back.peer_striped = peer.striped
             back.peer_model = peer.model
@@ -417,14 +351,12 @@ class GuestSession(_Receiving, _Live):
         await self._carry_files()
 
     async def _carry_files(self) -> None:
-        """Receive, and send too in a swap both ways, ending the session once all is done."""
         sending = self.sending_half()
         if sending is None:
             if await self.take_and_receive():
                 await self.words.finish()
             return
         if self.sends_only:
-            # The host only receives: it offers nothing, so nothing is waited for from it.
             if await sending.match_then_send():
                 await self.words.finish()
             return
@@ -442,8 +374,6 @@ class GuestSession(_Receiving, _Live):
             self.streams[number] = self.spawn(self.stream(number), f"stream{number}")
 
     async def on_window(self) -> None:
-        # Each direction's ladder is judged on its own direction's rate, and only while its files
-        # move: the two go up two different uploads (see "Both ways").
         if self.transferring:
             wanted = self.ladder.window(self.rate_bps or 0)
             for number in range(len(self.streams), wanted):
@@ -456,12 +386,7 @@ class GuestSession(_Receiving, _Live):
                 if not sending.resolved:
                     self._open_stream(number, back=True)
 
-    # --- the streams ---------------------------------------------------------------------------
-
     async def stream(self, number: int, *, back: bool = False) -> None:
-        """One stream: dial, name the session, and receive files until the host has none left;
-        or, with `back`, say so in the first frame and send this side's files until none are
-        left to send."""
         sending = self.sending_half() if back else None
         failures = 0
         while not self.ended.is_set() and self._carrying(sending) and self.cut_at is None:
@@ -479,11 +404,6 @@ class GuestSession(_Receiving, _Live):
             task = self._counted_task(sending)
 
             def delivered() -> None:
-                # A connection that moved something worked: the count is of connections that failed
-                # IN A ROW, so it starts again here and not only when a stream ends cleanly, which
-                # the end's cancel means it never does. Without it, a stream dropping once per file
-                # over a long swap would end the whole swap as lost at the fifth drop. A frame alone
-                # is not enough: a connection whose first chunk fails would reset it every time.
                 nonlocal failures
                 failures = 0
 
@@ -517,7 +437,6 @@ class GuestSession(_Receiving, _Live):
         return not self.received_all
 
     def _counted_task(self, sending: _BackSending | None) -> asyncio.Task[Any] | None:
-        """This stream's task, counted among the sending half's while it sends."""
         task = asyncio.current_task()
         if sending is not None and task is not None:
             sending.stream_tasks.add(task)
@@ -530,10 +449,8 @@ class GuestSession(_Receiving, _Live):
         sending: _BackSending | None,
         delivered: Callable[[], None],
     ) -> bool:
-        """Name the session on this connection and carry files; True once the stream is done."""
         if sending is not None:
             await conn.send({"stream": number, "session": self.host_session, "send": 1})
-            # It returns only once it has told the host there is nothing left to send.
             await sending.serve(conn, delivered=delivered)
             return True
         else:
@@ -558,19 +475,14 @@ class GuestSession(_Receiving, _Live):
 
 
 def redial_gap(failures: int, first: float, most: float) -> float:
-    """How long a cut-off guest waits between dials, after `failures` in a row."""
     return min(most, first * (1 << min(max(0, failures - 1), 16)))
 
 
 def redial_pause(failures: int) -> float:
-    """How long a stream waits before it dials again, after `failures` in a row."""
     return min(REDIAL_PAUSE_MOST, REDIAL_PAUSE_FIRST * (1 << max(0, failures - 1)))
 
 
 class _BackSending(_Sending):
-    """The guest's files going to the host, in a swap that sends and receives: offered once this
-    side's own They match has said what (`choose`), carried up streams this side dials."""
-
     back = True
 
     def __init__(self, live: GuestSession) -> None:
@@ -578,11 +490,9 @@ class _BackSending(_Sending):
         self.guest = live
         self._start_figures()
         self._start_sending(viewer=None, chosen=(), share_boxes=True)
-        #: Settled by this side's They match, with what it offers.
         self.code_matched: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
     def choose(self, viewer: Viewer, chosen: Sequence[Chosen], share_boxes: bool) -> None:
-        """What this side offers, read as `viewer` with Hidden open, and its release."""
         if self.code_matched.done():
             return
         self.viewer = viewer
@@ -591,7 +501,6 @@ class _BackSending(_Sending):
         self.live.settle(self.code_matched, None)
 
     async def match_then_send(self) -> bool:
-        """THE CODE RELEASES THE OFFER, as the host's: this side's They match, and theirs."""
         live = self.live
         if not await live.until(self.code_matched) or not await live.until(live.peer_matched):
             return False

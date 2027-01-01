@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What is kept of what Hidden's files hold back (`history_held_presses`, `history_held_things`)
-against the record summed again, for tests and checks."""
 
 from __future__ import annotations
 
@@ -12,8 +10,6 @@ from sift.kernel.access.history_held_things import stands, untold
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
-#: What is kept that is not the files counted in and the record summed again, either way round, and
-#: a file counted in or not that Hidden says otherwise of. Empty is the only right answer.
 DIFFERENCES: Final = splice(
     """
 WITH many AS (
@@ -93,6 +89,4 @@ UNION ALL SELECT 'owed', file_id FROM workbench_held_owed
 
 
 async def held_differences(database: Database) -> list[tuple[str, str]]:
-    """Every row kept here that the record summed again does not give, by part and thing. A walk of
-    the whole record, for tests and checks."""
     return [(str(row["part"]), str(row["thing"])) for row in await database.fetch_all(DIFFERENCES)]

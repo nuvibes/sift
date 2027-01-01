@@ -1,8 +1,3 @@
-/*
- * The lists under Add to, past the pick itself: which of them the files are already on, taking the
- * files back off, and creating a new one from the typed name. Driven through the doors the host
- * hands its children, as `FileVerbs.add-to` does.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -89,7 +84,6 @@ const memberships = (over: Record<string, { all: string[]; some: string[] }> = {
 	...over
 });
 
-/** Every toast's text, a link's words joined in. */
 function said(): string[] {
 	return vi
 		.mocked(toasts.show)
@@ -223,7 +217,6 @@ describe('taking the files back off a list', () => {
 
 	for (const place of OFF) {
 		it(`takes the file off and says so, for ${place.id}`, async () => {
-			// No face in the file carries the name, so a person comes off with no question.
 			vi.mocked(api.post).mockResolvedValueOnce({ faces: 0, files: [] });
 			const store = place.wrote();
 			const pick = list(place.id);
@@ -268,7 +261,6 @@ describe('taking the files back off a list', () => {
 		await list('tag').unpick?.([ONE, 'f-heron'], CHOICE);
 		expect(said()[1]).toBe('f-heron.mp4 is no longer tagged Marram');
 
-		// Of two sent, one was tagged: an answer that names none is still counted as it was.
 		await list('tag').unpick?.([ONE, 'f-heron'], CHOICE);
 		expect(said()[2]).toBe('One file is no longer tagged Marram');
 	});
@@ -325,7 +317,6 @@ describe('creating a list from the typed name', () => {
 		expect(await list(which).pick(['a'], row!)).toBe('landed');
 
 		expect(write).toHaveBeenCalledWith(['a'], [], true, 'sedge');
-		// The picker remembers the pick by the id the write answered.
 		expect(row).toEqual({ id: 'x-new', name: 'Sedge' });
 	});
 

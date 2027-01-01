@@ -1,4 +1,3 @@
-/* A selection bar's buttons: the rating on it, and a phone's columns, where a group opens a sheet. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

@@ -2,38 +2,27 @@ import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 import type { IconName } from '$lib/design/icons';
 import type { SortChoice } from '$lib/components/shell/screen-bar.svelte';
 
-/* Which order the grid is in, kept in the browser so it is known before the first paint. */
-
 const KEY = 'sift.grid.sort';
 
 export const SORT_OPTIONS = [
 	{ value: 'relevance', label: 'Closest match' },
-	/* To a Smart Search's words or one file (`similarityChoice`); undescribed files sort last. */
 	{ value: 'similarity', label: 'Similarity' },
 	{ value: 'newest', label: 'Newest first' },
 	{ value: 'oldest', label: 'Oldest first' },
-	/*
-	 * The last change to what the thing IS, by anyone; never-edited follows
-	 * (`kernel/access/edited.py`).
-	 */
 	{ value: 'edited', label: 'Recently edited' },
 	{ value: 'name_az', label: 'Name A-Z' },
 	{ value: 'name_za', label: 'Name Z-A' },
 	{ value: 'longest', label: 'Longest' },
 	{ value: 'shortest', label: 'Shortest' },
-	/* Bytes, said exactly; walls that count say so in their own words (`COUNTED_INSTEAD`). */
 	{ value: 'largest', label: 'Largest file' },
 	{ value: 'smallest', label: 'Smallest file' },
-	/* Per viewer, answering only for the person asking. */
 	{ value: 'viewed', label: 'Recently viewed' },
 	{ value: 'most_viewed', label: 'Most viewed' },
 	{ value: 'o_count', label: 'Highest O count' },
 	{ value: 'favorite', label: 'Favorites first' },
 	{ value: 'rating', label: 'Highest rated' },
-	/* Offered only by Favorites (`WALL_ONLY_ORDERS`), listed so a stored order can be checked. */
 	{ value: 'favorited', label: 'Recently favorited' },
 	{ value: 'favorited_oldest', label: 'Oldest favorited' },
-	/* A shuffle that HOLDS while you page, from a seed written into the address (`mintSeed`). */
 	{ value: 'random', label: 'Random' }
 ] as const;
 
@@ -42,7 +31,6 @@ export const WALL_ONLY_ORDERS: ReadonlySet<string> = new Set(FAVORITED_ORDERS);
 
 export const RANDOM = 'random';
 
-/* A PRESS, not an order: the same shuffle asked again, an `action` row never remembered. */
 export const RESHUFFLE = 'reshuffle';
 
 export const RESHUFFLE_OPTION: SortChoice = {
@@ -51,15 +39,12 @@ export const RESHUFFLE_OPTION: SortChoice = {
 	action: true
 };
 
-/* 2^31-1, the prime the server's permutation folds onto. */
 export const SHUFFLE_SEED_LIMIT = 2147483647;
 
-/** `Math.random` is enough: nothing is protected, the seed is in the address. */
 export function mintSeed(): number {
 	return Math.floor(Math.random() * SHUFFLE_SEED_LIMIT);
 }
 
-/* One glyph for every key above. */
 const SORT_ICONS: Record<string, IconName> = {
 	relevance: 'search',
 	similarity: 'image_search',
@@ -104,7 +89,6 @@ const UNIVERSAL_KEYS = [
 	'smallest'
 ] as const;
 
-/* Away from the file wall `largest` counts files under a thing. */
 const COUNTED_INSTEAD: Record<string, string> = {
 	largest: 'Most files',
 	smallest: 'Fewest files'
@@ -112,7 +96,6 @@ const COUNTED_INSTEAD: Record<string, string> = {
 
 function counted(key: string): { value: string; label: string } {
 	const found = SORT_OPTIONS.find((option) => option.value === key);
-	// Fires when a key above is renamed and this is missed.
 	if (!found) throw new Error(`no sort option is spelled ${key}`);
 	return { value: found.value, label: COUNTED_INSTEAD[found.value] ?? found.label };
 }
@@ -134,14 +117,10 @@ export const ENTITY_OPINION_SORTS: readonly { value: string; label: string }[] =
 	'rating'
 ].map(counted);
 
-/* Only the download queue orders by Site; "Site A-Z" because a bare noun is not an order. */
 export const SITE_ORDER = { value: 'site', label: 'Site A-Z' } as const;
 
-/* Only the Music wall; nobody credited sorts last (`SONG_SORT_ARTIST`). */
 export const ARTIST_ORDER = { value: 'artist', label: 'Artist A-Z' } as const;
 
-/* A wall of FOLDERS: the universal six. Size and time come from a second request, an admin's, so
-   a guest is offered the names alone. */
 const FOLDER_NAME_KEYS = ['name_az', 'name_za'] as const;
 const FOLDER_KEYS = ['newest', 'oldest', ...FOLDER_NAME_KEYS, 'largest', 'smallest'] as const;
 
@@ -157,19 +136,16 @@ export const RELEVANCE = 'relevance';
 
 export const SIMILARITY = 'similarity';
 
-/** The older spelling of search by meaning, kept for links already sent. */
 export const RELEVANCE_BY_MEANING = SIMILARITY;
 
 export type SimilarTo = 'words' | 'file' | null;
 
-/** ONE LINE EACH at the menu's width (`NOTE_FITS`). */
 export const SIMILAR_TO_WORDS = 'to the words';
 export const SIMILAR_TO_FILE = 'to the file';
 export const SIMILARITY_NEEDS = 'needs a Smart Search or a file';
 
 export const NOTE_FITS = 32;
 
-/** One function, so no two walls word the Similarity row differently. */
 export function similarityChoice(
 	to: SimilarTo,
 	label = 'Similarity'
@@ -179,7 +155,6 @@ export function similarityChoice(
 	return { value: SIMILARITY, label, note: SIMILARITY_NEEDS, disabled: true };
 }
 
-/* A `like:` names a file and any other term is words; words win, as on the server. */
 const TERM = /\(*-?[a-z_]+:(?:"[^"]*"|\S+)|"[^"]*"|\S+/gi;
 const FIELD_TERM = /^-?[a-z_]+:/i;
 const JOINER = /^(?:OR|AND|NOT|-)$/;
@@ -203,7 +178,6 @@ class SortState {
 	set(next: string): void {
 		if (!KNOWN.has(next)) return;
 		this.value = next;
-		// Storage may refuse; the grid still sorts.
 		writeStored(KEY, next);
 	}
 }

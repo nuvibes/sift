@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A small file written whole or not at all."""
 
 from __future__ import annotations
 
@@ -30,7 +29,6 @@ def test_it_replaces_an_existing_file_whole(tmp_path: Path) -> None:
 
 
 def test_a_value_that_cannot_be_written_leaves_the_old_file_untouched(tmp_path: Path) -> None:
-    """The reader sees the old note or the new one, never a torn or an empty one."""
     target = tmp_path / "note.json"
     target.write_text('{"old": true}', encoding="utf-8")
 

@@ -1,4 +1,3 @@
-/* A folder setting is chosen by pointing at it in the one folder sheet, never typed. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

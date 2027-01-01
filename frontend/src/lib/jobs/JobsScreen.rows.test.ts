@@ -1,5 +1,3 @@
-/* Clearing the failed pile and trying it again, and a single task's own Try again and Cancel on
- * its row, each with what is said when the server refuses. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';
@@ -285,7 +283,6 @@ describe("a task's own row", () => {
 
 	it('asks before canceling a task, then cancels it', async () => {
 		await open();
-		// The task's own row, not the Identify pass above the list, which has a Cancel of its own.
 		const cancel = rowButton('Cancel: heron-pier.mp4')!;
 		expect(cancel, 'no Cancel on the row').not.toBeNull();
 

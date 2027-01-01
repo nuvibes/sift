@@ -2,31 +2,19 @@ import { createServer, request, type IncomingMessage, type ServerResponse } from
 import type { AddressInfo } from 'node:net';
 import { HOST, PORT } from './own';
 
-/*
- * The application behind a door that keeps every picture waiting until it is told to let them go.
- *
- * A route handler cannot stand for a slow picture: the browser hands it the request before a
- * connection is taken, so nothing queues. This is a real server on a port of its own, so the
- * browser's few connections to one address fill up as they do against a busy install.
- */
+// quirk: Playwright's route takes a request before the browser takes a connection, so nothing queues
 
 const APP = { host: HOST, port: PORT };
 const PICTURE = /\/(crop|cover|thumb)$/;
-/** One grey pixel: what a picture let go is answered with. */
 const PIXEL = Buffer.from('R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
-/** What a read of the made-up library is answered with; nothing passes it on to the application. */
 export type Answer = (url: URL) => unknown | Promise<unknown>;
 
 export interface Door {
-	/** Where the page is opened, in place of the application's own address. */
 	at: string;
-	/** The pictures holding a connection now, by path. */
 	held: () => string[];
-	/** The reads that reached the server since the last `forget`, by address. */
 	reads: () => URL[];
 	forget: () => void;
-	/** Answer every picture, those held and those still to come. */
 	letGo: () => void;
 	close: () => Promise<void>;
 }
@@ -43,7 +31,6 @@ export async function holdPictures(answer: Answer): Promise<Door> {
 
 	function passOn(asked: IncomingMessage, response: ServerResponse): void {
 		const headers = { ...asked.headers, host: `${APP.host}:${APP.port}` };
-		// The application refuses a write from an address that is not its own.
 		if (headers.origin) headers.origin = `http://${APP.host}:${APP.port}`;
 		delete headers.referer;
 		const on = request(
@@ -76,7 +63,6 @@ export async function holdPictures(answer: Answer): Promise<Door> {
 		}
 		passOn(asked, response);
 	});
-	// The live connection is not part of this: refused, the page reads without it.
 	server.on('upgrade', (_asked, socket) => socket.destroy());
 	await new Promise<void>((ready) => server.listen(0, APP.host, ready));
 

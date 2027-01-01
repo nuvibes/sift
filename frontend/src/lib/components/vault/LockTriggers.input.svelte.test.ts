@@ -1,5 +1,3 @@
-/* A key, a press or a scroll puts the quiet spell back to its start; nothing else does. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LockTriggers from './LockTriggers.svelte';

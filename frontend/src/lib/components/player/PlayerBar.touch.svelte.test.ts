@@ -1,11 +1,4 @@
-/*
- * The bar under a finger.
- *
- * A finger is "over" something only while it touches, and the browser says it left the moment it
- * lifts, before the click that finishes the tap. Read as a pointer leaving, every tap on an icon in
- * the drawer would shut it under the finger, and the click would go to the picture behind. And a
- * press refused on the way down is, to WebKit, a tap that never happened: no click at all.
- */
+// quirk: A touch browser says the finger left as it lifts, before the click that ends the tap
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -35,7 +28,6 @@ const drawerOpen = () => host.querySelector('.tray .bridge') !== null;
 const moreControls = () =>
 	(host.querySelector('[aria-label="More controls"]') as HTMLElement).closest('button')!;
 
-/** The finger's own events around a tap, in the order a phone's browser raises them. */
 function fingerOn(target: HTMLElement): void {
 	tray().dispatchEvent(new PointerEvent('pointerenter', { bubbles: false, pointerType: 'touch' }));
 	target.dispatchEvent(

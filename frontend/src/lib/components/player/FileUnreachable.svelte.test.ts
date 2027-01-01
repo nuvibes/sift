@@ -1,4 +1,3 @@
-/* The small panel names the file it can't reach, and only one it may name. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { api } from '$lib/api/client';

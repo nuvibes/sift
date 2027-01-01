@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One clock for a run: each stage's deadline, and a stage ended at it whatever it does."""
 
 from __future__ import annotations
 
@@ -51,7 +50,7 @@ def test_each_stage_gets_its_share_of_what_is_left_and_unused_time_passes_on() -
     encoding = budget.stage(ENCODING)
     share = WHOLE_SHARES[ENCODING]
     assert encoding.at == pytest.approx(clock.now + (end - clock.now) * share / total)
-    clock.now += 10  # done well inside its share
+    clock.now += 10
     decoder = budget.stage(DECODER)
     assert decoder.at - clock.now > (end - 1000.0) * WHOLE_SHARES[DECODER] / total, (
         "what encoding left is shared on"
@@ -84,14 +83,13 @@ async def test_a_stage_that_never_returns_is_ended_at_its_deadline() -> None:
             ended.set()
         return 1
 
-    # Only the deadline can end a step that never returns.
     assert await asyncio.wait_for(deadline.within(forever()), EVENTUALLY_SECONDS) is None
     assert ended.is_set() and deadline.cut
 
     late = forever()
     assert await deadline.within(late) is None, "past its deadline nothing starts"
     with pytest.raises(RuntimeError, match="cannot reuse already awaited coroutine"):
-        await late  # closed, never left unawaited
+        await late
 
     waiting: asyncio.Future[int] = asyncio.get_running_loop().create_future()
     assert await deadline.within(waiting) is None, "a step that is no coroutine is left as it is"
@@ -120,9 +118,6 @@ def test_a_part_shares_what_is_left_of_its_stage() -> None:
     assert stage.part(3).at == clock.now + 10
     clock.now += 40
     assert stage.part(2).at == clock.now and stage.part(0).at == clock.now
-
-
-# --- each ladder, and the run, past its deadline -----------------------------------------------
 
 
 def _past(name: str) -> Deadline:
@@ -219,8 +214,6 @@ def test_what_was_cut_short_is_said_in_plain_words() -> None:
 
 
 def test_the_run_s_end_is_fixed_at_its_start_and_every_stage_ends_before_it() -> None:
-    """However long a stage takes, the end does not move: the time left only falls, every stage's
-    deadline is inside the 600 seconds, and a stage begun after the end gets none."""
     clock = Clock()
     budget = Budget(WHOLE_SECONDS, WHOLE_SHARES, clock=clock)
     end = clock.now + WHOLE_SECONDS
@@ -229,7 +222,7 @@ def test_the_run_s_end_is_fixed_at_its_start_and_every_stage_ends_before_it() ->
         deadline = budget.stage(name)
         assert deadline.at <= end - GRACE_SECONDS
         lefts.append(budget.left())
-        clock.now = max(clock.now, deadline.at) + 30  # each overruns its share
+        clock.now = max(clock.now, deadline.at) + 30
         assert budget.end() == end
     assert lefts == sorted(lefts, reverse=True) and len(set(lefts)) == len(lefts)
     clock.now = end + 50

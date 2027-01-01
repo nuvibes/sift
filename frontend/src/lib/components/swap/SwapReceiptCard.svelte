@@ -1,17 +1,4 @@
 <script lang="ts">
-	/*
-	 * A swap's receipt: the manifest signed. The same card is the Done screen and what History opens
-	 * for the swap later, read from what this side kept when the swap ended.
-	 *
-	 * From the top: the heavy number and its context ("1,065 files landed, 30 GB, in 21 min"),
-	 * from whom and how; a row per group in the order Sift files things, with how each was filed and
-	 * its state at the end; what was not taken and why; where it landed; and at the foot Open the
-	 * folder and Undo this swap. After an Undo the card says what was removed, what it kept and
-	 * why, and the rows read as taken back; files another program held open keep the Undo.
-	 *
-	 * One clock: the time beside the number runs from the first byte to the last, less the time
-	 * cut off, and the average is over it; the wait before the first file is its own line.
-	 */
 	import {
 		Badge,
 		Button,
@@ -59,19 +46,14 @@
 
 	interface Props {
 		receipt: SwapReceipt;
-		/** Undo this swap, asked first by the caller; absent, no Undo. */
 		onundo?: () => void;
-		/** Open the folder it landed in; absent, no press. */
 		onopen?: () => void;
-		/** Waiting on the Undo. */
 		undoing?: boolean;
-		/** Where the Undo was refused, said under its press. */
 		problem?: string | null;
 	}
 
 	let { receipt, onundo, onopen, undoing = false, problem = null }: Props = $props();
 
-	/* The order Sift files things in, which the rows keep. */
 	const ORDER: readonly ReceiptKind[] = [
 		'person',
 		'site',
@@ -81,7 +63,6 @@
 		'loose'
 	];
 
-	/* The kinds with a page of their own, by the entity they are. */
 	const ENTITY: Partial<Record<ReceiptKind, EntityKind>> = {
 		person: 'person',
 		site: 'site',
@@ -111,7 +92,6 @@
 	const back = $derived(backWords(receipt));
 	const wait = $derived(waitWords(receipt));
 	const added = $derived(addedWords(receipt));
-	/* Again after an Undo that met files in use: the server says when (`can_undo`). */
 	const canUndo = $derived(receipt.can_undo && onundo !== undefined);
 
 	const COLUMNS: readonly Column[] = [
@@ -125,7 +105,6 @@
 	];
 </script>
 
-<!-- What a count opens. Read anew when another Undo has changed what it stands for. -->
 {#snippet lists(opens: readonly ReceiptListed[])}
 	{#each opens as one (`${one.which}-${one.count}-${receipt.undo?.at}`)}
 		<ShowWhich
@@ -253,7 +232,6 @@
 </div>
 
 <style>
-	/* A page of reading at most: a wide window gets margin, not a longer row. */
 	.receipt-card {
 		max-inline-size: var(--page-measure);
 	}
@@ -275,7 +253,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* The heavy number and its context on one baseline, the context wrapping under on a phone. */
 	.number {
 		display: flex;
 		flex-wrap: wrap;
@@ -342,7 +319,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Taken back is still something that happened: quieter, never struck through. */
 	.group.taken-back .name {
 		color: var(--sift-ink-3);
 	}

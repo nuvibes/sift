@@ -1,10 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this library's own record of what each guest was sent. */
-	/*
-	 * For an admin, under Requests: each guest who was sent files in a swap opened for a request of
-	 * theirs, with how many files and when last, and the files themselves under Show each. A swap
-	 * an admin started by hand names no guest, so it is not here.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Fold, Panel, Problem, SectionHeading, ShowMore } from '$lib/components/common';
@@ -40,7 +35,6 @@
 		}
 	}
 	onMount(() => void read());
-	/* A swap that ends writes down what it sent, and ends with its task. */
 	whenChanged(jobChanges, () => void read());
 </script>
 

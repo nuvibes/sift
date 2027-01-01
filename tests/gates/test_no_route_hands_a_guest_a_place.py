@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No route a guest may call answers with bytes that say where a file was made.
-
-Every file the seeded library holds, and every picture and clip Sift made of it, is replaced with
-one carrying a place (a GPS directory in a JPEG, a location atom in an MP4). A guest the folder is
-shared with then asks every AUTHENTICATED GET in the route matrix, and nothing that comes back may
-hold a place. A new route is in the matrix the day it exists, so it is asked here without anybody
-remembering to add it.
-"""
 
 from __future__ import annotations
 
@@ -43,7 +35,6 @@ _PLACED = {
 
 
 def _place_everywhere(*folders: Path) -> int:
-    """Every picture and clip under these folders made to carry a place. How many were."""
     planted = 0
     for folder in folders:
         for path in folder.rglob("*"):
@@ -89,6 +80,5 @@ def test_no_authenticated_route_hands_a_guest_a_place(
                     media.append(path)
 
     assert not placed, f"these hand a guest a file that says where it was made: {placed}"
-    # The control: the walk reached the routes that send a file's bytes and its pictures.
     for route in ("/api/assets/{asset_id}/stream", "/api/assets/{asset_id}/thumb"):
         assert route in media, f"{route} sent no picture, so the walk proved nothing about it"

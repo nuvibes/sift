@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A default cover whose file loses its last copy is picked again from what is still there, and the
-boot's repair gives back every such pick a build before this one left behind."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ async def _cover(database: Database, person_id: str) -> str | None:
 
 
 async def _filed(database: Database, world: World) -> str:
-    """`loose` then `solo`, both pictures, under one person: `loose` is the pick."""
     for asset_id in (world.loose, world.solo):
         await database.execute("UPDATE assets SET media_type = 'image' WHERE id = ?", (asset_id,))
     person = await _person(database)

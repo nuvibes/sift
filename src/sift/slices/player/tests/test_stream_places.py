@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the stream, the rendition and a segment send somebody who is not an admin: never a place.
-
-An admin is sent the file as it is. Anybody else is sent it with every place blanked where it lies
-(same length, so a range still means what it meant), or the door's copy where a blank would change
-the length, or a 422 where nobody can say the file carries none. A long send asks again who is
-asking, and stops when the answer changes.
-"""
 
 from __future__ import annotations
 
@@ -111,7 +104,6 @@ def test_a_place_that_changes_the_length_is_streamed_as_the_doors_copy(
 def test_asking_again_and_again_keeps_one_copy_of_the_file(
     client: TestClient, library: Library
 ) -> None:
-    """However often it is asked for, a bad range included, a version of a file costs one copy."""
     asset_id, path = _the_file(library)
     _placed(path, _png(_text("GPSPosition", b"48.8577 2.2945")))
     _as_guest(client, asset_id)
@@ -154,7 +146,6 @@ def test_a_doors_copy_removed_before_it_opens_is_not_found_and_made_again_when_n
 def test_a_doors_copy_whose_drive_stops_answering_is_given_up(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The copy is asked of its drive as a stream's reads are: refused, never waited for."""
     asset_id, path = _the_file(library)
     _placed(path, _png(_text("GPSPosition", b"48.8577 2.2945")))
     _as_guest(client, asset_id)
@@ -299,8 +290,6 @@ def test_a_segment_holding_a_place_is_sent_without_it(tmp_path: Path) -> None:
 
 
 class _OneSegment:
-    """The player, answering every segment with one file made for this request alone."""
-
     def __init__(self, path: Path) -> None:
         self.path = path
 

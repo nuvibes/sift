@@ -1,4 +1,3 @@
-/* Where you're signed in: this device named, every other one with a Sign out. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -73,7 +72,6 @@ describe('where you are signed in', () => {
 
 	it('says which devices signed in from outside your network, and only those', async () => {
 		await draw();
-		// Once: the phone alone signed in from outside.
 		expect(host.textContent?.split(DEVICES.outside)).toHaveLength(2);
 	});
 
@@ -98,7 +96,6 @@ describe('a long list', () => {
 			last_seen: NOW - n * 60,
 			current: false
 		}));
-		// The server's order is not the screen's: this device comes last here.
 		const answer = [...many, { ...DEVICES_NOW[0], last_seen: NOW - 9999 }];
 		vi.mocked(api.get).mockResolvedValue(answer);
 		host = document.createElement('div');
@@ -111,7 +108,6 @@ describe('a long list', () => {
 
 		const signOuts = () =>
 			[...host.querySelectorAll('button')].filter((one) => one.textContent?.includes('Sign out'));
-		// This device (no Sign out) and the four used last; the press says what it adds.
 		expect(signOuts()).toHaveLength(4);
 		const text = host.textContent ?? '';
 		expect(text.indexOf(DEVICES.here)).toBeLessThan(text.indexOf('Phone 0'));

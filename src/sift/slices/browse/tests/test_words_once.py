@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's words are matched once per address and kept for that User alone, until anything they
-stand on moves: what the User may see, the word index, or the change mark."""
 
 from __future__ import annotations
 
@@ -30,8 +28,6 @@ def _asked(text: str) -> AssetFilter:
 
 
 class _Access:
-    """The reads the service makes, answering nothing and counting each match."""
-
     def __init__(self) -> None:
         self.matched: list[str] = []
         self.handed: list[WordMatches | None] = []
@@ -70,7 +66,6 @@ def _guest(stamp: int = 0) -> Viewer:
 
 
 async def _address(service: BrowseService, viewer: Viewer, text: str = "zqxv") -> None:
-    """The wall and the Filter panel's five columns, asked at the same time as the client asks them."""
     asked = _asked(text)
     await asyncio.gather(
         service.page(viewer, limit=50, offset=0, asset_filter=asked),
@@ -166,11 +161,7 @@ async def test_a_list_is_dropped_when_what_it_stands_on_moves(
     assert len(access.matched) == (2 if moved in ("mark", "index", "stamp") else 3)
 
 
-# --- over HTTP, against the real reads and the real writes -----------------------------------
-
-
 def _index(path: Path, *asset_ids: str) -> None:
-    """Write the word index on a connection of its own, with nothing announced."""
 
     async def run() -> None:
         database = Database(path, readers=1)
@@ -197,7 +188,6 @@ def _found(client: TestClient, words: str) -> set[str]:
 
 @pytest.fixture
 def matched(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every match a guest's words cost, through the real read."""
     seen: list[str] = []
     real = Repository.word_matches
 
@@ -220,7 +210,6 @@ def _titled(client: TestClient, asset_id: str, title: str) -> tuple[str, tuple[o
 def test_every_write_a_kept_list_stands_on_drops_it(
     client: TestClient, library: Library, matched: list[str], change: str
 ) -> None:
-    """Each write is made straight into the database, so no announcement drops the list for it."""
     path = db_path(client)
     write(
         path,
@@ -232,7 +221,6 @@ def test_every_write_a_kept_list_stands_on_drops_it(
     assert _found(client, "zqxv") == {library.shared}
     assert _found(client, "zqxv") == {library.shared}
     assert set(matched) == {guest}, "who was told, not how many times a loaded box told them"
-    # Any announcement moves the mark a list is kept under, so only the change's own match counts.
     before = len(matched)
     if change == "grant taken away":
         write(path, [("DELETE FROM acl_grants WHERE subject_user_id = ?", (guest,))])

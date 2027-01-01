@@ -1,5 +1,3 @@
-/* Activity's Options over whole piles of tasks: cancel what is queued, resume or clear what was
- * canceled, try the failed again or clear them, each with the count it acted on said after. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';
@@ -76,7 +74,6 @@ function family(paused: boolean): Family {
 	});
 }
 
-/* How many tasks are canceled, which the dialogs word as one or as several. */
 let canceled = 12717;
 
 function page(paused: boolean): JobsPage {

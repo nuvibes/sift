@@ -1,12 +1,3 @@
-/* The walls somebody kept, and the one place this deliberately differs from a saved search.
- *
- * Saving under a name already used is REFUSED here rather than replacing. A search is one line of
- * text and overwriting it costs a retype; a wall is four sources, four sets of behaviour and a
- * shape, and overwriting one because the name happened to match is a loss somebody only notices
- * later. So a 409 becomes its own error carrying the server's own sentence, which names the
- * wall, where the flat one-liner every other screen gets does not.
- */
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() }));
@@ -78,8 +69,6 @@ it('saves the wall whole and reads the list back', async () => {
 });
 
 it('refuses a name already used rather than overwriting the wall under it', async () => {
-	// The whole difference from a saved search. A wall is four sources, four sets of behaviour and
-	// a shape, and losing one because the name matched is noticed much later than it happened.
 	mocks.post.mockRejectedValue(
 		new ApiError(
 			409,

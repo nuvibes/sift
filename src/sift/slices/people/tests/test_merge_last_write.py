@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What grows with the files and the acts of the one going moves in pages before a large merge's
-last write, which costs the same whatever it had; a merge stopped after any page ends as one never
-stopped; and no act of one held in Hidden is told on the way."""
 
 from __future__ import annotations
 
@@ -35,7 +32,6 @@ CREATED = {
     SITE: "INSERT INTO sites (id, name) VALUES (?, ?)",
 }
 GONE = {PERSON: "DELETE FROM people WHERE id = ?", SITE: "DELETE FROM sites WHERE id = ?"}
-#: The rows of one table that name a thing, and what tells two such rows apart but the thing.
 ROWS = {
     PERSON: {
         "asset_people": "SELECT asset_id AS one FROM asset_people WHERE person_id = ?",
@@ -56,9 +52,7 @@ ROWS = {
         "downloads": "SELECT url_hash AS one FROM downloads WHERE site_id = ?",
     },
 }
-#: More runs, each a write longer than the last, than any merge here takes to end.
 MANY_RUNS = 100
-#: More statements than a connection keeps prepared.
 MORE_THAN_PREPARED = 300
 DONE_WITH = "SELECT id FROM workbench_decisions WHERE object_id = ?"
 ABOUT = "SELECT decision_id AS id FROM workbench_decision_subjects WHERE subject_id = ?"
@@ -66,8 +60,6 @@ LINES = "SELECT decision_id AS id FROM merged_lines WHERE thing_id = ?"
 
 
 class Pair:
-    """Two of a kind: the one going on every file, with acts about it, done with it and about both."""
-
     def __init__(self, db: Database, kind: str, admin: Viewer) -> None:
         self.db, self.kind, self.admin = db, kind, admin
         self.going, self.kept = new_id(), new_id()
@@ -138,7 +130,6 @@ class Pair:
                 (
                     "INSERT INTO face_references (id, crop_digest, person_id, embedding, quality,"
                     " origin, recognizer, created_at) VALUES (?, ?, ?, x'00', 1, 'added', 'r', 0)",
-                    # The one kept has the first of them already.
                     [*keyed, (new_id(), files[0], self.kept)],
                 ),
                 (
@@ -148,7 +139,6 @@ class Pair:
                 ),
             ]
         else:
-            # A Username of each Site by one name, and one only the Site going has.
             twin, its_twin, alone = new_id(), new_id(), new_id()
             named = [(twin, self.going, "bryn"), (its_twin, self.kept, "bryn")]
             named.append((alone, self.going, "calloway"))
@@ -196,7 +186,6 @@ class Pair:
         return {str(row["id"]) for row in await self.db.fetch_all(statement, (thing,))}
 
     async def ended(self) -> dict[str, list[str]]:
-        """What the one kept has at the end; nothing of it names the one that went."""
         found: dict[str, list[str]] = {}
         for table, statement in ROWS[self.kind].items():
             rows = await self.db.fetch_all(statement, (self.kept,))
@@ -226,10 +215,8 @@ async def _last_write_steps(
 
     async def counted(*args: Any, **kwargs: Any) -> None:
         writer: Any = db._require_writer()
-        # A statement being prepared is counted too, and a merge of many pages finds none of its
-        # last write's still prepared: every one is measured that way.
         for at in range(MORE_THAN_PREPARED):
-            # nosemgrep: sift-no-string-built-sql (the loop's own number, so each text differs)
+            # nosemgrep: sift-no-string-built-sql
             await writer.execute_fetchall(f"SELECT {at}")
         await writer.set_progress_handler(step, 1)
         try:
@@ -258,7 +245,6 @@ async def test_the_last_write_costs_the_same_whatever_the_one_going_had(
 
     steps = [await _last_write_steps(temp_db, access, pair, monkeypatch) for pair in pairs]
 
-    # Eighty times the acts and forty times the files, within 2 per cent.
     assert max(steps) < min(steps) * 1.02, f"{steps} steps with 5, 20 and 400 acts"
 
 
@@ -311,7 +297,6 @@ async def test_the_last_write_costs_the_same_however_many_usernames_two_sites_sh
 async def test_a_username_both_sites_have_is_folded_once_no_move_waits(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Username going reads every file a move left waiting, all in the write that folds it."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     admin = await create_user(temp_db, Role.ADMIN)
     pair = await Pair(temp_db, SITE, admin).build(5, await some_files(temp_db, 5), NAMES[SITE])
@@ -357,7 +342,6 @@ async def test_a_merge_stopped_after_any_page_ends_as_one_never_stopped(
     kind: str,
 ) -> None:
     admin = await create_user(temp_db, Role.ADMIN)
-    # A file has one watermark reading, so each merge has files of its own.
     paged = await Pair(temp_db, kind, admin).build(24, await some_files(temp_db, 7), NAMES[kind])
     whole = await Pair(temp_db, kind, admin).build(
         24, await some_files(temp_db, 7), ("Ada", "Neve")
@@ -365,7 +349,6 @@ async def test_a_merge_stopped_after_any_page_ends_as_one_never_stopped(
     await paged.begin()
 
     writes, stops = Writes(temp_db, monkeypatch), 0
-    # Each run is let make one write more than the last, so every write is a run's last once.
     for most in range(1, MANY_RUNS):
         writes.opened, writes.fail_at = 0, most + 1
         try:
@@ -388,7 +371,6 @@ async def test_a_merge_stopped_after_any_page_ends_as_one_never_stopped(
         assert one.done_with <= await one.acts(DONE_WITH, one.kept)
         assert await one.acts(DONE_WITH, one.going) == set()
         assert await one.acts(ABOUT, one.kept) == {*one.about, one.about_both, one.own}
-        # The merge's own act, and one about both, still name the one that went.
         named = await one.acts(ABOUT, one.going)
         assert one.about_both in named and len(named) == 2
         assert {*one.about, *one.done_with, one.about_both} <= await one.acts(LINES, one.going)

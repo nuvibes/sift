@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Sites screen: the wall, its facets, and one Site read, made, changed, hidden or deleted."""
 
 from __future__ import annotations
 
@@ -76,23 +75,18 @@ router = APIRouter(tags=["people"])
 
 
 class SitesNarrowing:
-    """What the SITES on the wall are: the network they are part of, and their own tags."""
-
     def __init__(
         self,
         parent: Annotated[list[str] | None, Query()] = None,
         tags: Annotated[list[str] | None, Query()] = None,
         linked: Annotated[list[str] | None, Query()] = None,
-        # See `PeopleNarrowing` above: which boxes wrote, beside the older yes-or-no.
         enriched: Annotated[list[str] | None, Query()] = None,
         enrichment: Annotated[list[str] | None, Query()] = None,
         usernames: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
-        # See `PeopleNarrowing` above: the one key here that is not a column of the table.
         disagrees: Annotated[list[str] | None, Query()] = None,
-        # This viewer's own stars and heart, as on the file wall.
         rating: Annotated[list[str] | None, Query()] = None,
         fav: Annotated[list[str] | None, Query()] = None,
         added: Annotated[list[str] | None, Query()] = None,
@@ -120,8 +114,6 @@ class SitesNarrowing:
         *,
         counting: str = "",
     ) -> EntityNarrowing:
-        """The picks as the one conjunct the statement takes. See `PeopleNarrowing.of` above, which
-        carries the whole of the reasoning about the one facet that is not a column."""
         disagreeing = (
             await waiting.subjects_with_disagreements(viewer, "site")
             if asks_disagreements(self.picks, counting)
@@ -158,8 +150,6 @@ async def list_sites(
     narrowing = related_filter(
         person=person, tag=tag, collection=collection, photo_set=photo_set, song=song
     )
-    # Read once and handed to both, because the position and the page have to be taken in the same
-    # list, and this one costs a query of its own.
     rows = await narrowed.of(viewer, waiting)
     if start is not None:
         at = await access.position_of_site(
@@ -185,7 +175,6 @@ async def list_sites(
         count_narrowed=count == "narrowed",
     )
     marks = await access.visible_marks(viewer, ObjectType.SITE, [site.id for site in page.items])
-    # What each card draws beside its name, read for this page only. See `Repository.card_counts`.
     counts = await access.card_counts(viewer, "site", [site.id for site in page.items])
     return SiteList(
         items=[
@@ -257,9 +246,6 @@ async def read_site(
     view = _site_from_suggestion(
         found, cells.get(found.id, {}), marks.get(found.id), art=face_version(viewer.cache_stamp)
     )
-    # Read separately, for the reason a person's is: whether this site may be SHOWN is answered
-    # above by the same statement the wall uses, and what it holds is asked of the slice that owns
-    # those rows, which keeps a record off every row of the wall that shares that statement.
     return view.model_copy(
         update={
             "record": await service.site_record(site_id, viewer),
@@ -283,13 +269,7 @@ async def history_of_a_site(
     """What happened to this site, oldest first."""
     if await access.visible_site(viewer, site_id) is None:
         raise _missing()
-    # The registry is asked which kinds of decision can never be taken back, and the answer is
-    # handed to the read so it offers no Undo on those: the same question the file's history and
-    # a person's ask, from the same place, because an affordance the server would refuse is worse
-    # than none. Asked of the REVERSERS rather than of the queues: a decision written by a queue
-    # that has since been retired is still one somebody can take back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # A search is of the words, so it needs every line worded.
     page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_site(
         database, viewer, site_id, final_queues=final, bench=workbench, page=page
@@ -328,10 +308,6 @@ async def create_site(
     **A name that lands on a site this caller may not be shown is the 404 an unknown id gets**
     """
     created = await service.create_site(viewer, body.name)
-    # The details ride on the same request, so an address that is not one or a parent that makes
-    # a loop is refused by the body before any Site is made, and the New page is one write rather
-    # than a create followed by a write that could leave a bare Site behind. Absent details are
-    # left alone: a name on its own still hands back the Site already carrying it, untouched.
     sent = body.model_fields_set - {"name"}
     if sent:
         await _write_site_details(service, viewer, created.id, body, sent)
@@ -360,32 +336,21 @@ async def update_site(
             await service.refuse_a_site_loop(site_id, body.parent)
         except SiteLoop:
             raise _site_loop() from None
-    # One save, several writes: whoever is shown the Site is told once, with what it took from them.
     with told_whole(await service.who_sees_site(site_id)):
         updated = await service.update_site(viewer, site_id, body.name)
         if updated.name != body.name:
             raise _site_name_taken(body.name)
         await _write_site_details(service, viewer, site_id, body, sent)
-    # A site's name and its other names are indexed on every file attributed to a username on it,
-    # and this route can walk to those files through the usernames. Neither write moves one of
-    # them, so reading afterwards gives the same answer.
     await reindexer.touched_many(await service.assets_of_site(site_id))
-    # The wall's own row, cover fields and `art` included: the screen puts this reply in place of
-    # the card it was holding, and a reply without them would draw that card's cover on a
-    # re-checked address until the next listing. With the record, because the parent is a
-    # reference whose id only the server knows (saving a network nobody has typed before creates
-    # it).
     written = await _site_written(access, viewer, updated)
     return written.model_copy(update={"record": await service.site_record(site_id, viewer)})
 
 
 def _site_name_taken(name: str) -> HTTPException:
-    """Another Site already carries this name (names are unique without regard to case)."""
     return HTTPException(status.HTTP_409_CONFLICT, f"there's already a Site called '{name}'")
 
 
 def _one_site_name(name: str) -> str:
-    """A Site name as the table compares it: cleaned as the upsert cleans it, A to Z folded."""
     cleaned = clean_token_text(name).strip()
     return "".join(one.lower() if "A" <= one <= "Z" else one for one in cleaned)
 
@@ -397,12 +362,9 @@ async def _write_site_details(
     body: SiteDetailsWrite,
     sent: set[str],
 ) -> None:
-    """Write the details the caller sent, each left alone when absent. Refusals are asked first."""
     actor = Actor.user(viewer.id)
     if "notes" in sent and not await service.update_site_details(site_id, body.notes, actor=actor):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-    # The whole list, when the caller sent one. Its first is the site's address: there is no
-    # second copy of it to keep in step (`sites.SITE_ADDRESS`).
     if "links" in sent:
         await service.set_site_links(site_id, body.links or [], actor=actor)
     if "aliases" in sent or "parent" in sent:
@@ -410,7 +372,7 @@ async def _write_site_details(
             await service.set_site_record(
                 site_id, aliases=body.aliases or [], parent=body.parent, actor=actor, by=viewer
             )
-        except SiteLoop:  # pragma: no cover (refused above; only a race between the two reaches)
+        except SiteLoop:  # pragma: no cover
             raise _site_loop() from None
 
 
@@ -430,11 +392,6 @@ async def set_site_vault(
     """Hide a site, or bring it back, for this user."""
     if body.vault:
         await require_vault_pin(request, viewer)
-    # One id, one answer, through the scoped read every site write uses. A concealed site is not a
-    # site this caller may write to, in either direction, and it gets the 404 an unknown id gets:
-    # answering differently is the reveal. Reading the table and the hidden flag would answer 204
-    # to a guest hiding a site the guest could not be shown at all: a way to ask whether a site by
-    # that id exists.
     await _visible_site_or_404(access, viewer, site_id)
     await service.set_site_vault(viewer, site_id, vault=body.vault)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -459,17 +416,12 @@ async def delete_site(
     **No file is touched and no person goes.**
     """
     site = await _visible_site_or_404(access, viewer, site_id)
-    # BEFORE the delete, for the reason deleting a person reads first: this takes the site's
-    # usernames with it, and the walk from a site to its files goes THROUGH those usernames, so after
-    # the write there is no path left to the files that just stopped carrying its name.
     was_under = await service.assets_of_site(site_id)
     if not await service.delete_site(viewer, site_id):
         raise _missing()
     if await service.still_deleting(SITE, site_id):
         await deleting_task.start(queue, SITE, by=viewer.id)
     else:
-        # The site's name and its other names were indexed on each of those files, and the usernames
-        # that carried them have gone.
         await reindexer.touched_many(was_under)
     await forgets.forget_gone("site", site_id, name=site.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

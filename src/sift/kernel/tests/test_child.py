@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The runtime in a process of its own, proved against a real model, once.
-
-Every other test of a model stands the runtime in; this one starts the worker the application
-starts and runs the small model the runtime ships as its own example. What is proved is the part
-that belongs to no feature: the child answers what the in-process runtime answers, a child that
-dies is replaced on the next ask, and letting go of the models ends the process.
-"""
 
 from __future__ import annotations
 
@@ -37,10 +30,8 @@ CPU = "CPUExecutionProvider"
 
 @pytest.fixture(autouse=True)
 def runtime_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Models load here too, as they do in the model process; no other test's child is asked."""
     monkeypatch.setattr(runtime, "loader", session)
     monkeypatch.setattr(ml_child, "_RUNNING", weakref.WeakSet())
-    # A stand-in child has no process to hold in a job; a real one is held as ever.
     from sift.kernel.long_lived import let_go
     from sift.kernel.long_lived import started_contained as contained
 
@@ -68,7 +59,6 @@ def machine() -> HardwareReport:
 
 
 async def _example_model(store: WeightStore) -> Weight:
-    """The runtime's own example, installed as a weight the way a real one is."""
     from onnxruntime.datasets import get_example
 
     path = Path(get_example("mul_1.onnx"))
@@ -114,25 +104,18 @@ async def test_the_child_answers_what_the_runtime_in_this_process_answers(
         answered = child.run(loaded, blob)
         assert len(answered) == len(expected)
         np.testing.assert_array_equal(answered[0], expected[0])
-        # Asking for the outputs by name goes through as well.
         named = child.run(loaded, blob, outputs=list(loaded.outputs))
         np.testing.assert_array_equal(named[0], expected[0])
-        # The same handle again is the same handle: loaded once, not once per ask.
         assert child.load(weight) is loaded
-        # A fault in the ask itself comes back as the runtime's own error, and the child stays.
         with pytest.raises(RuntimeError, match="INVALID_ARGUMENT"):
             child.run(loaded, np.ones((1, 2), dtype=np.float32))
         assert child._child is not None
     finally:
         child.unload()
-    # Letting go twice is nothing.
     child.unload()
 
 
 async def test_a_child_that_dies_is_replaced_on_the_next_ask(store: WeightStore) -> None:
-    """A lost context is dead for its process, and the process is the thing that is disposable:
-    the ask that found it dead fails once, and the next one starts a fresh child and loads the
-    model again."""
     weight = await _example_model(store)
     child = ChildRunner(store, machine(), device="cpu", feature="Probe")
     try:
@@ -167,8 +150,6 @@ async def test_letting_go_of_the_models_ends_the_child(store: WeightStore) -> No
 
 
 async def test_a_model_that_is_not_installed_is_refused_by_name(store: WeightStore) -> None:
-    """The child's refusal arrives as the same error the runtime raises here, not as a dead
-    process: a missing file is the caller's fact to act on."""
     weight = await _example_model(store)
     missing = Weight(
         id="example.absent",
@@ -185,7 +166,6 @@ async def test_a_model_that_is_not_installed_is_refused_by_name(store: WeightSto
     try:
         with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
             child.load(missing)
-        # And the child is still there to answer for the model that is.
         assert child.run(child.load(weight), np.ones((3, 2), dtype=np.float32))
     finally:
         child.unload()
@@ -194,9 +174,6 @@ async def test_a_model_that_is_not_installed_is_refused_by_name(store: WeightSto
 def test_a_lost_device_is_held_against_for_a_while_and_then_tried_again(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What the worker says when its device dies is read here as a hold rather than as a
-    verdict for the life of the process. Driven without a card: the answer is written onto the
-    pipe by a stand-in child."""
     from sift.kernel.ml import child as module
 
     class DeadChild:
@@ -234,16 +211,13 @@ def test_a_lost_device_is_held_against_for_a_while_and_then_tried_again(
     with pytest.raises(DeviceUnavailable, match=r". Sift tries the GPU again in a minute."):
         runner.load(weight)
     assert runner.broken is not None and "tries the GPU again in a minute" in runner.broken
-    # Held: the next ask is refused immediately, with the same sentence, and starts nothing.
     with pytest.raises(DeviceUnavailable, match="tries the GPU again"):
         runner.load(weight)
-    # And after the hold the sentence is gone, and the next ask would start a fresh child.
     clock[0] += module.LOST_DEVICE_HOLD_SECONDS
     assert runner.broken is None
 
 
 def test_an_array_goes_down_the_pipe_as_its_own_bytes_not_a_copy() -> None:
-    """A copy is made under the interpreter lock, beside every request being answered."""
     import io
 
     written: list[Any] = []
@@ -267,7 +241,6 @@ def test_the_frames_carry_an_array_and_end_cleanly() -> None:
     )  # fmt: skip
     pipe = io.BytesIO()
     send(pipe, {"op": "run", "blob": np.arange(4, dtype=np.float32), "outputs": None})
-    # Two arrays, one of them a strided view, and both records the frames know.
     picture = np.arange(24, dtype=np.uint8).reshape(2, 3, 4)
     send(pipe, {"outputs": [picture[:, ::2], np.zeros((0, 3))], "who": [weight, machine()]})
     send(pipe, {"op": "stop"})
@@ -283,13 +256,11 @@ def test_the_frames_carry_an_array_and_end_cleanly() -> None:
     assert isinstance(second["who"][1].warnings, tuple)
     assert receive(pipe) == {"op": "stop"}
     assert receive(pipe) is None, "the end of the pipe is None, not an exception"
-    # A frame cut off in its header, in its JSON, or in an array's bytes is the end as well.
     assert receive(io.BytesIO(b"\x00\x00")) is None
     assert receive(io.BytesIO(b"\x00\x00\x00\x09abc")) is None
     whole = io.BytesIO()
     send(whole, {"blob": np.ones(8)})
     assert receive(io.BytesIO(whole.getvalue()[:-1])) is None
-    # A frame that is not a record is not a frame.
     bare = io.BytesIO()
     body = b'{"frame": [1, 2], "arrays": []}'
     bare.write(len(body).to_bytes(4, "big") + body)
@@ -301,10 +272,6 @@ def test_the_frames_carry_an_array_and_end_cleanly() -> None:
 def test_a_child_that_never_answers_is_stopped_at_the_deadline(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch, greets: bool
 ) -> None:
-    """A model that hangs is the one thing the parent cannot tell from one that is slow, so a
-    deadline stands in: past it the child is ended and the ask fails, rather than a job thread
-    that never comes back. Driven by a stand-in whose pipe is never written: at all, or after
-    the greeting."""
     import os
 
     from sift.kernel.ml import child as module
@@ -318,13 +285,12 @@ def test_a_child_that_never_answers_is_stopped_at_the_deadline(
         pid = 1
 
         def __init__(self) -> None:
-            self.stdin = open(os.pipe()[1], "wb")  # noqa: SIM115 (closed by `_end`)
-            self.stdout = open(read_end, "rb")  # noqa: SIM115 (closed by `_end`)
+            self.stdin = open(os.pipe()[1], "wb")  # noqa: SIM115
+            self.stdout = open(read_end, "rb")  # noqa: SIM115
 
         dead = False
 
         def wait(self, timeout: float | None = None) -> int:
-            # A process that hangs does not stop for being waited on.
             if not self.dead:
                 raise subprocess.TimeoutExpired("silent", timeout or 0)
             return 1
@@ -357,9 +323,6 @@ def test_a_child_that_never_answers_is_stopped_at_the_deadline(
 def test_a_child_that_cannot_start_or_answer_says_so(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each way a child can fail short of a lost device, as the sentence the ask raises: it
-    could not be started, it exited before greeting, it greeted with an error, its pipe broke
-    under an ask, and it answered an ask with a fault of its own."""
     import io
 
     weight = Weight(
@@ -368,8 +331,6 @@ def test_a_child_that_cannot_start_or_answer_says_so(
     )  # fmt: skip
 
     class Gone(io.BytesIO):
-        """A pipe that breaks once what was written is read."""
-
         def read(self, size: int | None = -1) -> bytes:
             if self.tell() == len(self.getvalue()):
                 raise ValueError("gone")
@@ -419,7 +380,7 @@ def test_a_child_that_cannot_start_or_answer_says_so(
         DeviceUnavailable, match=r"\. Sift starts it again the next time a task needs it\."
     ):
         runner.load(weight)
-    starts({"ok": True})  # the pipe ends where the answer should be
+    starts({"ok": True})
     with pytest.raises(
         DeviceUnavailable,
         match=r"unexpectedly while Probe was using it \(it stopped with code 1\)\. Sift starts it again",
@@ -443,8 +404,6 @@ def test_a_child_that_cannot_start_or_answer_says_so(
 async def test_the_worker_serves_frames_in_this_process(
     store: WeightStore, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The worker's loop, driven without a process: every kind of frame and every kind of
-    answer, including the one that ends it."""
     import io
 
     weight = await _example_model(store)
@@ -467,7 +426,6 @@ async def test_the_worker_serves_frames_in_this_process(
             "redact_personal": False,
         }
 
-    # No greeting, or the wrong one: the worker declines to start.
     assert worker.serve(io.BytesIO(), io.BytesIO(), configure=configured.append) == 2
     wrong = io.BytesIO()
     send(wrong, {"op": "run"})
@@ -498,7 +456,6 @@ async def test_the_worker_serves_frames_in_this_process(
     assert answers[6] == {"ok": True}
     assert receive(stdout) is None
 
-    # A lost device ends the worker with the exit code that names it.
     def lost(self: Runner, *a: Any, **k: Any) -> Any:
         raise DeviceUnavailable("CUDA failure 999")
 
@@ -514,7 +471,6 @@ async def test_the_worker_serves_frames_in_this_process(
     receive(stdout), receive(stdout)
     assert receive(stdout) == {"error": "CUDA failure 999", "kind": "device"}
 
-    # A group refused for memory is said so, and the worker goes on.
     def no_room(self: Runner, *a: Any, **k: Any) -> Any:
         raise OutOfMemory("no memory for 3 rows")
 
@@ -532,8 +488,6 @@ async def test_the_worker_serves_frames_in_this_process(
 
 
 def test_the_worker_keeps_its_pipe_for_frames(monkeypatch: pytest.MonkeyPatch) -> None:
-    """What `main` does before anything can print: the pipe is taken for frames and standard
-    output is standard error, so a log line cannot be read as the length of a frame."""
     import io
     import sys
     from types import SimpleNamespace
@@ -603,9 +557,6 @@ def test_a_running_worker_answers_the_device_question(settings: Settings) -> Non
     assert answer is not None and CPU in answer["devices"]
 
 
-# --- the device question, asked of real children ----------------------------------------------
-
-
 async def test_a_running_child_answers_the_device_question_and_a_busy_one_is_passed_over(
     store: WeightStore, settings: Settings
 ) -> None:
@@ -627,19 +578,16 @@ async def test_a_running_child_answers_the_device_question_and_a_busy_one_is_pas
 
 
 def a_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
-    """An `onnxruntime` that does `body` as it loads, found first by every child started now."""
     a_library(tmp_path, monkeypatch, "onnxruntime", body)
 
 
 def a_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, body: str) -> None:
-    """A library `name` that does `body` as it loads, found first by every child started now."""
     package = tmp_path / "standin" / name
     package.mkdir(parents=True)
     (package / "__init__.py").write_text(body, encoding="utf-8")
     already = os.environ.get("PYTHONPATH")
     found = str(package.parent) + (os.pathsep + already if already else "")
     monkeypatch.setenv("PYTHONPATH", found)
-    # A real child is isolated from `PYTHONPATH` and given no such variable; these are not.
     from sift.kernel.ml import steps
 
     def loose(*arguments: str) -> list[str]:
@@ -653,7 +601,6 @@ def a_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, body: 
         monkeypatch.setattr(module, "worker_environment", with_the_library)
 
 
-#: What a runtime does when it dies in native code, without the Windows crash dialog.
 CRASH = """
 import ctypes, faulthandler, sys
 if sys.platform == "win32":
@@ -665,7 +612,6 @@ faulthandler._read_null()
 async def test_a_child_reads_text_with_a_real_vocabulary(
     store: WeightStore, tmp_path: Path
 ) -> None:
-    """Typed words are read in the model process: the server never loads the vocabulary."""
     import sentencepiece
 
     corpus = tmp_path / "corpus.txt"
@@ -725,8 +671,6 @@ def test_a_runtime_that_kills_its_process_costs_one_child_and_leaves_a_record(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The way an access violation ends a process: no handler runs, and only the crash recorder
-    says where it was, into this process's log."""
     heard = _Heard()
     monkeypatch.setattr(ml_child, "_CHILD_LOG", heard)
     a_runtime(tmp_path, monkeypatch, CRASH)
@@ -758,8 +702,6 @@ def test_a_child_that_never_answers_is_ended(
     really = subprocess.Popen.communicate
 
     def once_it_runs(child: Any, *given: Any, **named: Any) -> Any:
-        # Its time is counted from here. It runs behind all other work, so a busy machine may
-        # not start it within the ordinary wait.
         until_here(
             lambda: pid_file.exists() and pid_file.read_text(encoding="utf-8"),
             "the child running",
@@ -776,12 +718,11 @@ def test_a_child_that_never_answers_is_ended(
 
 
 def _alive(pid: int) -> bool:
-    """Whether this test's own child never ends: ending takes a moment."""
     if os.name == "nt":
         import ctypes
 
-        kernel32 = getattr(ctypes, "windll").kernel32  # noqa: B009 (Windows only)
-        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        kernel32 = getattr(ctypes, "windll").kernel32  # noqa: B009
+        handle = kernel32.OpenProcess(0x00100000, False, pid)
         if not handle:
             return False
         try:
@@ -826,11 +767,7 @@ def test_the_worker_is_configured_the_way_the_parent_is(monkeypatch: pytest.Monk
     )
     worker.configure_from({"log_level": "DEBUG", "redact_personal": False})
     worker.configure_from({})
-    # Its lines land in the parent's log, which has already said whether names are hidden.
     assert seen == [("DEBUG", False, False), ("INFO", True, False)]
-
-
-# --- the child's own lines, in this process's log ---------------------------------------------
 
 
 class _Heard:
@@ -879,22 +816,18 @@ def test_a_child_s_record_is_relayed_as_it_was_written_and_anything_else_as_what
 async def test_a_running_child_s_lines_reach_this_process_s_log(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The page of log lines reads this process's log, never the shell's copy of the child's
-    errors."""
     import asyncio
 
     from sift.kernel.log import JobCost, costing
 
     heard = _Heard()
     monkeypatch.setattr(ml_child, "_CHILD_LOG", heard)
-    # The child logs at this process's level, which a test run leaves at warnings.
     monkeypatch.setattr(ml_child, "level_name", lambda: "INFO")
     weight = await _example_model(store)
     child = ChildRunner(store, machine(), device="cpu", feature="Probe")
     cost = JobCost()
     try:
         loaded = child.load(weight)
-        # A model call is a stage of the job it is for, its wait for the child included.
         with costing(cost):
             child.run(loaded, np.arange(6, dtype=np.float32).reshape(3, 2))
         deadline = time.monotonic() + EVENTUALLY_SECONDS
@@ -926,10 +859,6 @@ def test_a_model_process_is_given_sifts_settings_but_no_secret_and_starts_isolat
 def test_a_card_that_fails_under_automatic_leaves_the_work_to_the_processor(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A card that stops answering under Automatic (or runs out of memory, which the worker
-    reports the same way) costs one child: the ask is made again on the processor, which is then
-    used until Sift restarts, and `FELL_BACK` says so for the screen. A card chosen by hand is
-    held against and retried instead, as before."""
     import io
 
     from sift.kernel.ml import child as module
@@ -991,7 +920,6 @@ def test_a_card_that_fails_under_automatic_leaves_the_work_to_the_processor(
 
     runner.load(weight)
     assert runner.runs_on == "nvidia"
-    # A later ask fails on the card: the model already loaded is loaded again on the processor.
     assert runner._ask({"op": "ping"}) == {"answered": "on the processor"}
 
     assert hello == ["nvidia", "cpu"]
@@ -1017,7 +945,6 @@ def test_automatic_where_the_runtime_cannot_say_what_it_offers_is_the_processor(
         transcode_encoders=(), warnings=(),
     )  # fmt: skip
     assert ChildRunner(store, card, device="auto", feature="Probe")._settled() == "cpu"
-    # Nothing was kept, so a screen asking what is known starts nothing and learns nothing.
     assert question.known() is None
     assert ChildRunner(store, card, device="nvidia", feature="Probe")._settled() == "nvidia"
 
@@ -1026,8 +953,6 @@ CUDA_PROVIDER = "CUDAExecutionProvider"
 
 
 class _StandIn:
-    """A runner that doubles what it is given and spells text by its length."""
-
     def __init__(self, *_a: Any, **_k: Any) -> None:
         pass
 
@@ -1103,8 +1028,6 @@ def test_a_word_to_a_child_that_has_ended_is_refused(store: WeightStore) -> None
 def test_automatic_on_a_machine_with_no_card_of_its_own_is_the_processor(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The runtime offers a card's provider, but the probe found no card: no measurement is
-    consulted, the processor is the answer."""
     from sift.kernel.ml import child as module
 
     def never(*_a: Any) -> str:
@@ -1119,9 +1042,6 @@ def test_automatic_on_a_machine_with_no_card_of_its_own_is_the_processor(
 def test_a_model_loaded_again_when_the_card_fails_is_loaded_once_on_the_processor(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Automatic was measured quicker on the processor, so the first child ran there and ended
-    with its models; measured again, the card is chosen, and it fails loading the model back.
-    The processor's child is asked for that model once, not once for the list and once more."""
     import io
 
     from sift.kernel.ml import child as module
@@ -1197,7 +1117,6 @@ def test_a_model_loaded_again_when_the_card_fails_is_loaded_once_on_the_processo
 def test_the_memory_read_is_that_of_the_process_there_is_now(
     store: WeightStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The job is Windows' own, so its reading is stood in; which process it is read of is not."""
     import io
 
     class ScriptedChild:

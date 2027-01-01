@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The runner and the rates it keeps, per hardware profile: a whole run, one storage, the GPU's
-previews and the models, and what a restart reads back."""
 
 from __future__ import annotations
 
@@ -78,7 +76,7 @@ async def test_a_run_says_its_stage_and_time_left_and_keeps_each_stage_length_fo
     assert runner.step() is None and runner.left() is None
     kept = await runner.rates()
     assert kept is not None and {"whole.encoding", "whole.decoder"} <= set(kept.lengths)
-    await runner.keep_length("whole", 700.0)  # as the job keeps it, here past the limit
+    await runner.keep_length("whole", 700.0)
     assert await runner.whole_length() == (WHOLE_SECONDS, True), "said, never past the limit"
     await runner.keep_length("whole", 412.0)
     assert await runner.whole_length() == (412.0, True)
@@ -128,10 +126,7 @@ def a_measurement() -> Measurement:
 async def test_the_rates_are_read_once_per_profile_until_a_measurement_replaces_them(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The runner asks per task (once per file of a Build), and each ask would otherwise be a
-    read of the rates table and a thread hop. The answer moves only when a measurement is saved."""
     store = await a_store(tmp_path)
-    # The fills behind start-up read too: done before anything is counted.
     await store._db.after_boot_settled()
     reads = 0
     real = cast(Any, store._db.fetch_one)
@@ -158,7 +153,6 @@ async def test_the_rates_are_read_once_per_profile_until_a_measurement_replaces_
 
 
 async def test_the_rates_table_is_made_once_and_kept_across_boots(tmp_path: Path) -> None:
-    """A saved measurement survives the next start: the schema step leaves the table be."""
     from sift.slices.performance import rates
 
     store = await a_store(tmp_path)
@@ -177,8 +171,6 @@ async def test_the_rates_table_is_made_once_and_kept_across_boots(tmp_path: Path
 async def test_the_storages_to_measure_are_grouped_by_what_serves_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Nine folders on one share are one share: it is the share that has a number of readers it
-    can serve, and the folders on it ride together under one label."""
     import importlib
     from types import SimpleNamespace
 
@@ -208,9 +200,6 @@ async def test_the_storages_to_measure_are_grouped_by_what_serves_them(
     ]
 
 
-#: Every database `a_store` opened, closed after each test by the package's conftest. An open one
-#: holds a thread that keeps the interpreter alive, and a failing test keeps its store reachable
-#: through the traceback, so a red run would otherwise never exit.
 OPENED: list[Database] = []
 
 
@@ -262,9 +251,6 @@ def a_runner(
     )
 
 
-# --- the rates ------------------------------------------------------------------------------------
-
-
 def test_the_rates_are_read_off_the_best_level_of_each_share() -> None:
     rates = MachineRates.from_measurement("abc", a_measurement(), now=1000)
 
@@ -309,9 +295,6 @@ async def test_a_later_run_replaces_the_profiles_rates(tmp_path: Path) -> None:
     await store.save(first)
     await store.save(second)
     assert await store.load("abc") == second
-
-
-# --- the runner -----------------------------------------------------------------------------------
 
 
 async def test_a_finished_run_files_the_rates_under_this_hardware(
@@ -378,7 +361,6 @@ async def test_the_stalls_a_run_causes_are_counted_apart_from_the_rest(
 async def test_a_run_that_could_not_measure_files_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A machine whose encoder couldn't run isn't measured: the next Build asks again."""
 
     async def refused(**_kwargs: object) -> Measurement:
         return Measurement(cores=8, failed="the video encoder could not be run")
@@ -396,7 +378,6 @@ async def test_a_run_that_could_not_measure_files_nothing(
 async def test_a_second_ask_joins_the_run_in_flight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The screen's press and a Build's first step are one run, not two measuring each other."""
     started = 0
     release = asyncio.Event()
 
@@ -424,7 +405,6 @@ async def test_a_second_ask_joins_the_run_in_flight(
 async def test_the_rates_are_per_hardware_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run on one shape of machine does not make another shape measured."""
 
     async def instant(**_kwargs: object) -> Measurement:
         return a_measurement()
@@ -434,9 +414,6 @@ async def test_the_rates_are_per_hardware_profile(
     await a_runner(tmp_path, store, machine=a_machine(cores=8)).run()
 
     assert await a_runner(tmp_path, store, machine=a_machine(cores=4)).measured() is False
-
-
-# --- the rates as the kernel's read rule takes them ----------------------------------------------
 
 
 def test_the_rates_for_reading_carry_the_files_share_when_it_was_measured() -> None:
@@ -478,11 +455,7 @@ async def test_the_runner_answers_read_rates_for_a_local_path(
     assert read is not None and read.decode_fps == 300.0 and read.storage is None
 
 
-# --- the reading kept across a restart ------------------------------------------------------------
-
-
 async def test_the_whole_measurement_round_trips_through_the_store(tmp_path: Path) -> None:
-    """What the share advice is worked out from is kept, not only held in memory."""
     store = await a_store(tmp_path)
     kept = MachineRates.from_measurement("abc", a_measurement(), now=1234)
 
@@ -496,7 +469,6 @@ async def test_the_whole_measurement_round_trips_through_the_store(tmp_path: Pat
 async def test_a_restarted_screen_gives_the_share_advice_from_the_kept_reading(
     tmp_path: Path,
 ) -> None:
-    """The share advice draws after a restart, not only once the test has run in THIS process."""
     store = await a_store(tmp_path)
     await store.save(MachineRates.from_measurement(a_machine().profile, a_measurement(), now=1))
     runner = a_runner(tmp_path, store)
@@ -512,7 +484,6 @@ async def test_a_restarted_screen_gives_the_share_advice_from_the_kept_reading(
 
 
 async def test_a_different_machine_recalls_nothing(tmp_path: Path) -> None:
-    """A row belongs to one hardware profile; a changed machine is a different machine."""
     store = await a_store(tmp_path)
     await store.save(MachineRates.from_measurement("another-machine", a_measurement(), now=1))
     runner = a_runner(tmp_path, store)
@@ -540,9 +511,6 @@ def test_a_kept_reading_this_version_cannot_read_is_none_not_an_error() -> None:
 
     assert measurement_from_json('{"cores": 8, "levels": [{"at_once": "x"}]}') is None
     assert measurement_from_json("not json") is None
-
-
-# --- asked, and one storage alone -----------------------------------------------------------------
 
 
 async def test_a_build_s_measure_only_asks_for_the_queued_run(tmp_path: Path) -> None:
@@ -618,7 +586,6 @@ async def test_one_storage_measured_alone_is_kept_beside_the_rest(
 async def test_a_storage_measured_on_a_device_never_measured_keeps_no_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A row holding only a share would make the device read as measured, so none is written."""
     levels = (StorageLevel(at_once=1, seconds=2.0, bytes_read=20 << 20, seeks=12),)
     monkeypatch.setattr(selftest, "measure_storage", _measured_share(levels))
     share = _new_share(tmp_path)
@@ -627,9 +594,6 @@ async def test_a_storage_measured_on_a_device_never_measured_keeps_no_row(
     assert await runner.measure_storage(share.storage) is not None
     assert await runner.measured() is False
     assert await runner.measure_storage("\\\\elsewhere\\") is None, "no folder is on it"
-
-
-# --- the GPU's previews and the models --------------------------------------------------------------
 
 
 def a_card() -> CardCurve:
@@ -890,9 +854,6 @@ def test_the_combined_run_round_trips_and_an_unreadable_one_is_none() -> None:
 async def test_every_run_is_the_whole_one_and_replaces_a_first_part_kept_from_before(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run is never a quick part: it reads every width on the run's one clock. An install whose
-    kept result is only an earlier version's first part has the whole due, at a quiet moment,
-    until a run replaces it; a stop holds it, and it outlives a restart."""
     asked: list[dict[str, Any]] = []
     more: list[bool] = []
 
@@ -935,8 +896,6 @@ async def test_every_run_is_the_whole_one_and_replaces_a_first_part_kept_from_be
 async def test_a_whole_run_that_could_not_measure_is_not_asked_for_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A first part kept from before, the whole run fails (no encoder): the whole is
-    held, so the quiet-moment look stops asking, and the person's own Run now still runs it."""
     calls: list[int] = []
 
     async def measure(**_kwargs: object) -> Measurement:
@@ -991,9 +950,6 @@ def test_an_unreadable_or_missing_flag_reads_as_not_set(text: str) -> None:
     assert flag_from_json(text, "first_part") is False
 
 
-# --- measured again, carried on, and mixes ------------------------------------------------------
-
-
 def _new_way(**given: Any) -> Measurement:
     return replace(a_measurement(), **{"chosen": 2, "why": choosing.CLEAR, "rounds": 3, **given})
 
@@ -1037,8 +993,6 @@ def test_the_new_way_s_choices_outlive_a_restart_with_what_was_carried_on() -> N
 
 
 def test_only_a_kept_first_part_is_measured_again_by_itself() -> None:
-    """Every whole result stays, sure or not, earlier way or not; only an earlier version's quick
-    first part has the whole run due."""
 
     def kept(measurement: Measurement) -> MachineRates:
         return MachineRates.from_measurement(a_machine().profile, measurement, now=0)

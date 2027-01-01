@@ -1,10 +1,7 @@
-/* People and Sites as one wall of cards, and a collection laid out like Browse but in its own
- * order. Layout claims, so a real browser. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/** The session's CSRF token, read per call because `signInAsAdmin` creates the session. */
 async function csrf(page: Page): Promise<string> {
 	const me = await page.request.get('/api/auth/me');
 	return (await me.json()).csrf_token as string;
@@ -37,16 +34,13 @@ test('people are drawn as a wall of cards rather than a row of words', async ({ 
 	const card = page.locator('.card', { hasText: name });
 	await expect(card).toBeVisible();
 
-	// A card taller than wide: the picture is the point.
 	const box = (await card.boundingBox())!;
 	expect(box.height, `the card is ${box.width}x${box.height}`).toBeGreaterThan(box.width);
 
-	// A monogram, never a blank box that reads as a failed picture.
 	await expect(card.locator('.monogram')).toHaveText(name.charAt(0).toUpperCase());
 });
 
 test('a heart on a person survives a reload', async ({ page }) => {
-	// The write is optimistic; what matters is that the server kept it.
 	const name = `e2e-heart-${Date.now()}`;
 	await person(page, name);
 	await page.goto('/people');
@@ -61,7 +55,6 @@ test('a heart on a person survives a reload', async ({ page }) => {
 });
 
 test('a site is the same shape as a person', async ({ page }) => {
-	// One card component for both screens, so they cannot drift.
 	const name = `e2e-site-${Date.now()}`;
 	await site(page, name);
 
@@ -81,7 +74,6 @@ test("a person's page carries the picture, the opinions and the way to their fil
 	const name = `e2e-detail-${Date.now()}`;
 	const id = await person(page, name);
 
-	// Armed before navigating: the grid asks the moment it mounts.
 	const asking = page.waitForRequest((request) => request.url().includes('/api/assets?'));
 	await page.goto(`/people/${id}`);
 
@@ -89,7 +81,6 @@ test("a person's page carries the picture, the opinions and the way to their fil
 	await expect(page.locator('.hero .cover')).toBeVisible();
 	await expect(page.locator('.hero .opinions')).toBeVisible();
 
-	// The same `AssetGrid` as Browse, under an `h2` beside the page's one `h1`.
 	await expect(page.getByRole('heading', { name: 'Files', level: 2 })).toBeVisible();
 	expect(new URL((await asking).url()).searchParams.get('people')).toBe(id);
 });
@@ -97,7 +88,6 @@ test("a person's page carries the picture, the opinions and the way to their fil
 test('the embedded grid gets the height it needs, and the page does not scroll as a whole', async ({
 	page
 }) => {
-	// The grid needs its own scrolling box with a real height, or the outer scroll takes the hero.
 	const name = `e2e-inline-${Date.now()}`;
 	const id = await person(page, name);
 	await page.goto(`/people/${id}`);
@@ -128,7 +118,6 @@ test('a site shows what came from it, inline', async ({ page }) => {
 });
 
 test("a site's address is only stored when a browser could safely follow it", async ({ page }) => {
-	// `javascript:` and `data:` links are refused where written, in `links`, not where drawn.
 	const id = await site(page, `e2e-url-${Date.now()}`);
 
 	const refused = await page.request.put(`/api/sites/${id}/details`, {
@@ -140,7 +129,6 @@ test("a site's address is only stored when a browser could safely follow it", as
 });
 
 test('a collection is laid out like Browse and keeps its own order', async ({ page }) => {
-	// The order is the collection's, never re-sorted by the client.
 	const id = await created(page, '/api/collections', { name: `e2e-order-${Date.now()}` });
 
 	await page.goto(`/collections/${id}`);
@@ -152,7 +140,6 @@ test('a collection is laid out like Browse and keeps its own order', async ({ pa
 test('a name too long for its card is cut off inside it, and readable in full', async ({
 	page
 }) => {
-	// A truncated name keeps its ellipsis and shows in full in the app's tooltip; both are checked.
 	const long = `e2e-${'verylongname'.repeat(4)}-${Date.now()}`;
 	await person(page, long);
 
@@ -167,7 +154,6 @@ test('a name too long for its card is cut off inside it, and readable in full', 
 		inside.x + inside.width + 1
 	);
 
-	// Card first, then name, repeated until it lands: the card lifts and reflows under the pointer.
 	await expect(name).not.toHaveAttribute('title', /./);
 	await expect(async () => {
 		await card.hover();
@@ -179,7 +165,6 @@ test('a name too long for its card is cut off inside it, and readable in full', 
 test('a collection tile carries no chrome, and its actions are on the right button', async ({
 	page
 }) => {
-	// No chrome on a collection tile, which is too narrow; its actions are on the right-click menu.
 	const name = `e2e-chrome-${Date.now()}`;
 	const id = await created(page, '/api/collections', { name });
 
@@ -191,7 +176,6 @@ test('a collection tile carries no chrome, and its actions are on the right butt
 });
 
 test('and the actions that were on it really do open on the right button', async ({ page }) => {
-	// The menu opens and holds its actions: an absence alone passes a menu that throws.
 	const name = `e2e-menu-${Date.now()}`;
 	const id = await created(page, '/api/collections', { name });
 
@@ -227,7 +211,6 @@ test('and the actions that were on it really do open on the right button', async
 	await expect(page.locator('.tile').first()).toBeVisible();
 	await page.locator('.tile').first().click({ button: 'right' });
 
-	/* "Remove from this collection" is this wall's own verb, added to the shared ones. */
 	await expect(page.getByRole('menuitem', { name: 'Remove from this Collection' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Choose as the cover' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Move earlier' })).toHaveCount(0);
@@ -246,7 +229,6 @@ test('Next twice and Previous twice on a collection come back to the page that w
 		const limit = Number(asked.get('limit') ?? '50');
 		const after = asked.get('after');
 		const offset = after === null ? Number(asked.get('offset') ?? '0') : Number(after.slice(1)) + 1;
-		// Uneven widths, so a page filled backwards from its end would start on another file.
 		const items = Array.from({ length: Math.max(0, Math.min(limit, many - offset)) }, (_, at) => ({
 			id: `c${offset + at}`,
 			media_type: 'image',
@@ -277,7 +259,6 @@ test('Next twice and Previous twice on a collection come back to the page that w
 		left.push({ file: (await first.getAttribute('data-tile-id'))!, range: was });
 		await pager.getByRole('button', { name: 'Next page' }).click();
 		await expect(range).not.toHaveText(was);
-		// The file the range begins on, so the page is whole before it is left.
 		const begins = Number((await range.innerText()).split('-')[0].replace(/\D/g, '')) - 1;
 		await expect(first).toHaveAttribute('data-tile-id', `c${begins}`);
 	}

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every program Sift starts is started by `kernel.subprocess`, where its arguments are guarded.
-
-A decoder reads files anybody can supply. The launch point tells ffmpeg and ffprobe which protocols
-they may open, strips the variables a tool inherits, and on Windows starts a decoder confined; a
-program started anywhere else gets none of that. This gate finds the standard library's process
-starts outside the few files allowed one, and checks that each launch in the runner plans first.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +12,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: Files allowed to start a process themselves, with the reason.
 ALLOWED = {
     "kernel/subprocess.py": "the tool runner: every launch here goes through `prepare`",
     "kernel/subprocess_confine.py": "asks a tool to list its own decoders: no file is opened",
@@ -34,7 +26,6 @@ _LOOP_STARTS = {"create_subprocess_exec", "create_subprocess_shell"}
 
 
 def _starts(path: Path) -> list[int]:
-    """The lines in `path` that start a process through the standard library."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     std_names: set[str] = set()
     direct: set[str] = set()
@@ -82,7 +73,6 @@ def test_no_program_is_started_outside_the_runner() -> None:
 
 
 def test_every_launch_in_the_runner_plans_first() -> None:
-    """The two launches in the runner each take their command from `prepare`."""
     text = (SRC / "kernel" / "subprocess.py").read_text(encoding="utf-8")
     tree = ast.parse(text)
     launches = 0
@@ -102,7 +92,6 @@ def test_every_launch_in_the_runner_plans_first() -> None:
 
 
 def test_the_allowed_files_still_start_something() -> None:
-    """An allowance for a file that no longer starts anything is a gate watching nothing."""
     found = _all_starts()
     gone = sorted(rel for rel in ALLOWED if rel not in found)
     assert not gone, f"allowed but starting nothing, so take them off the list: {gone}"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A finished recording read into its verdict and the evidence under it."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ SETTLE_AGAIN = "Record again, and make sure you do what was slow after you click
 
 
 def nothing_slow(requests: list[Request]) -> Finding:
-    """Said only when nothing passed a bar, with the slowest thing seen and never a cause."""
     quickest_bar = took(SCREEN_BAR_MS)
     timed = [one for one in requests if not one.streamed]
     figure = (
@@ -47,7 +45,6 @@ def _notes(document: dict[str, Any]) -> list[str]:
 
 
 def judge(document: dict[str, Any]) -> dict[str, Any]:
-    """The findings that hold, ranked by how much of the wait each explains."""
     requests = joined(document)
     wait = waited(document, requests)
     facts = Facts(document, requests, wait, {id(one): one.rest_ms for one in requests if one.slow})

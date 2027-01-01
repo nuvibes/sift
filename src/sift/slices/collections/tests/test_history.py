@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A collection's history and its maker, over HTTP.
-
-Thin, and deliberately: `collection_items` records no moment for a file going in, so the thread is
-the shelf being made plus whatever sharing an admin has done. What is proved here is what only the
-route decides: a shelf this user may not be shown answers the same 404 an id that was never
-minted gets, and the reply is the shape a client was promised.
-"""
 
 from __future__ import annotations
 
@@ -62,9 +55,6 @@ def test_a_limit_outside_the_bound_is_refused_rather_than_clamped(
 
 
 def test_a_shelf_says_who_made_it_and_never_names_another_account(client: TestClient) -> None:
-    """The line the header draws. A shelf is always somebody's: there is no pass that makes one
-    and no answer from a stash-box that could, so the two answers here are "you" and "a
-    user", and the second carries no name."""
     sign_in(client, "admin")
     shelf = make_collection(client, "Best of")
 
@@ -98,7 +88,6 @@ def test_a_shelf_says_who_made_it_and_never_names_another_account(client: TestCl
 def test_a_shelf_whose_row_never_said_answers_nothing_rather_than_guessing(
     client: TestClient,
 ) -> None:
-    """Every shelf made before the catalog recorded this. Null, and not an error."""
     sign_in(client, "admin")
     shelf = make_collection(client, "Best of")
     write(

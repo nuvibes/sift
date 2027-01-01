@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put on a song and taken off again: one task each way, and one
-line in History however many pages it took."""
 
 from __future__ import annotations
 

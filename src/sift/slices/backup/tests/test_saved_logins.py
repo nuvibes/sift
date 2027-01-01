@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The saved site logins, either side of a backup.
-
-The master key is wrapped by a key derived from the password and travels in the backup; the
-password travels nowhere. So a restore plus the password brings the logins back, and the file alone
-opens nothing. The real auth service and secret store are driven.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +22,6 @@ A_SAVED_LOGIN = b"the-stored-credential-for-a-site-which-is-effectively-a-passwo
 
 
 def build_auth(database: Database, keys: MasterKeyStore) -> AuthService:
-    """The real service, at the floor hashing cost so a suite is not paced by Argon2id."""
     return AuthService(
         database,
         hasher=Hasher(resolve_argon2_params(None)),
@@ -42,7 +35,6 @@ def build_auth(database: Database, keys: MasterKeyStore) -> AuthService:
 async def test_a_saved_site_login_comes_back_after_a_restore_on_a_fresh_install(
     backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """A saved login decrypts again after a restore on a fresh install with an empty key store."""
     original_keys = MasterKeyStore()
     admin = await build_auth(prepared_db, original_keys).create_first_admin("keeper", PASSWORD)
     original_key = original_keys.get(admin.user_id)
@@ -53,14 +45,12 @@ async def test_a_saved_site_login_comes_back_after_a_restore_on_a_fresh_install(
     exported = tmp_path / "before-the-machine-died.sqlite3"
     await backup.export_to(exported)
 
-    # The disaster. Every record gone, including the user and the sealed login.
     await prepared_db.execute("DELETE FROM secrets")
     await prepared_db.execute("DELETE FROM users")
     assert await secrets.open(secret_id, original_key) is None
 
     await backup.restore(exported)
 
-    # A process that has never seen this key: no store, no session, nothing but the password.
     fresh_keys = MasterKeyStore()
     signed_in = await build_auth(prepared_db, fresh_keys).login("keeper", PASSWORD)
 
@@ -72,7 +62,6 @@ async def test_a_saved_site_login_comes_back_after_a_restore_on_a_fresh_install(
 async def test_the_backup_file_alone_does_not_give_up_the_saved_logins(
     backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """The backup file read as plain SQLite yields no plaintext and no password."""
     keys = MasterKeyStore()
     admin = await build_auth(prepared_db, keys).create_first_admin("keeper", PASSWORD)
     master_key = keys.get(admin.user_id)
@@ -93,18 +82,15 @@ async def test_the_backup_file_alone_does_not_give_up_the_saved_logins(
     finally:
         thief.close()
 
-    # Both halves are in the file, and that is the design: a locked box and a locked key.
     assert len(ciphertext) == 1
     assert len(wrapped) == 1
     assert ciphertext[0][0] != A_SAVED_LOGIN
-    # The key as stored is not the key that opens the box. Holding the file gets you neither.
     assert wrapped[0][0] != master_key
 
 
 async def test_the_backup_carries_no_key_or_recovery_file_beside_it(
     backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """The backup is one file, with no key or recovery file beside it."""
     folder = tmp_path / "destination"
     folder.mkdir()
 

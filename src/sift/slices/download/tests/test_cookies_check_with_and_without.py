@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The cookies Check against a stand-in Site with a wall: the front page asked with the cookies
-and without them, signed in only when the first is let in and the second is not.
-
-The Site answers on 127.0.0.2, which these tests alone count as public; the guard is unchanged."""
 
 from __future__ import annotations
 
@@ -23,7 +19,6 @@ from sift.slices.download.tests.api_support import _Direct, download_api
 
 GOOD = "sessionid=kept-secret"
 STALE = "sessionid=stale"
-#: Only on the signed-in page, so a log that carried the page would carry it.
 PAGE = "Welcome back, Someone Somewhere"
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
@@ -46,8 +41,6 @@ def stand_in_names(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class Site:
-    """A stand-in Site on 127.0.0.2: keeps what each request carried."""
-
     def __init__(self) -> None:
         self.heard: list[tuple[str, str, str]] = []
         self.port = 0
@@ -94,7 +87,6 @@ async def _ask(site: Site, header: str = GOOD, router_: Any = None) -> str | Non
 
 
 def _walled(site_box: list[Site], refuse: Callable[[Site], web.StreamResponse]) -> Handler:
-    """A front page shown only to the good cookies; `refuse` answers everybody else."""
 
     async def handle(request: web.Request) -> web.StreamResponse:
         site = site_box[0]
@@ -140,8 +132,6 @@ async def test_let_in_with_the_cookies_and_kept_out_without_them_is_signed_in(
 async def test_what_the_site_sets_on_the_first_visit_is_not_carried_into_the_second(
     standing: Callable[[Handler], Awaitable[Site]],
 ) -> None:
-    """A Site that renews its sign-in on every visit: carried over, the visit without the cookies
-    would be signed in too, and real cookies would read as proving nothing."""
 
     async def renews(request: web.Request) -> web.StreamResponse:
         cookie = site.record(request)
@@ -159,7 +149,6 @@ async def test_what_the_site_sets_on_the_first_visit_is_not_carried_into_the_sec
 async def test_a_page_open_to_everyone_cannot_tell(
     standing: Callable[[Handler], Awaitable[Site]],
 ) -> None:
-    """A Site whose wall is on a post, not its front page: both visits are let in."""
 
     async def open_to_all(request: web.Request) -> web.StreamResponse:
         site.record(request)
@@ -180,7 +169,6 @@ async def test_cookies_that_do_not_let_sift_in_are_refused(
 async def test_both_sent_to_one_other_page_cannot_tell(
     standing: Callable[[Handler], Awaitable[Site]],
 ) -> None:
-    """A wall that redirects and a page that moved for everyone look alike: no verdict."""
     site = await _stand_walled(standing, _to_sign_in)
     assert await _ask(site, STALE) == "same"
 
@@ -240,7 +228,6 @@ async def test_nothing_of_the_cookies_or_the_page_is_written_to_the_log(
 async def test_a_check_through_a_tunnel_that_is_down_is_refused_by_the_tunnels_name(
     standing: Callable[[Handler], Awaitable[Site]],
 ) -> None:
-    """Asking the Site directly instead would be the leak the route exists to prevent."""
 
     class _DownTunnel(_Direct):
         async def __aenter__(self) -> str | None:

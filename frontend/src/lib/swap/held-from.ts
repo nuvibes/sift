@@ -3,13 +3,8 @@ import type { HeldFrom } from '$lib/components/swap/swap';
 import type { ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 
-/** The devices the line has room to name. */
 const MOST_NAMED = 3;
 
-/**
- * Where held faces came from, after the count: up to three devices by name, any more counted and
- * named by a press, and "from a swap" when no device is known (faces from a swap History no longer has).
- */
 export function fromWords(devices: readonly HeldFrom[]): ToastPiece[] {
 	if (devices.length === 0) return [{ text: 'from a Swap' }];
 	const names = devices.map((one) => deviceWords(one.name, one.device) ?? one.device);

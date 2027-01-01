@@ -1,4 +1,3 @@
-/* A folded part of a pane says what is behind it, counted, in the one fold shape. */
 import { readFileSync } from 'node:fs';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import foldSource from './Fold.svelte?raw';
@@ -33,7 +32,6 @@ it('is the browser disclosure, shut, with the words it was given', () => {
 	expect(fold.textContent).toContain('inside');
 });
 
-/* The section shape: a band heading with the arrow beside its words, open until shut. */
 function section(props: Record<string, unknown> = {}): HTMLElement {
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -61,8 +59,6 @@ it('heads a section, open, with the words and the arrow one press naming what it
 	const host = section();
 	expect(host.querySelector('details')).toBeNull();
 	expect(host.querySelector('.section-heading h3')?.textContent).toContain('Who is in this');
-	// ONE press: the words are inside the button, as the Collapse control under the picture is,
-	// so pointing at the words or the arrow lights both and a press on either folds.
 	expect(host.querySelector('.section-heading h3 button[aria-expanded]')).toBe(arrow(host));
 	expect(arrow(host).textContent).toContain('Who is in this');
 	expect(arrow(host).getAttribute('aria-expanded')).toBe('true');
@@ -101,7 +97,6 @@ it("draws the heading's own controls only while the section is open, and keeps a
 		actions: createRawSnippet(() => ({ render: () => '<button class="edit">Edit</button>' }))
 	});
 	expect(host.querySelector('.section-heading a')?.getAttribute('href')).toBe('/browse?like=a-1');
-	// A heading that leads onwards keeps its arrow a separate press, named by the section.
 	expect(arrow(host).getAttribute('aria-label')).toBe('Who is in this');
 	expect(host.querySelector('.section-heading a button')).toBeNull();
 	expect(host.querySelector('.edit')).not.toBeNull();
@@ -112,7 +107,6 @@ it("draws the heading's own controls only while the section is open, and keeps a
 });
 
 it('starts shut when its caller says so and nothing is remembered', () => {
-	// The gallery draws the shut state beside the open one; a real screen leaves it to the browser.
 	const host = section({ open: false });
 	expect(arrow(host).getAttribute('aria-expanded')).toBe('false');
 	expect(host.querySelector('.inside')).toBeNull();
@@ -141,8 +135,6 @@ it('keeps the words shape a disclosure the press turns and remembers', () => {
 });
 
 it('centres a section heading across its row, with its controls at the end, as Collapse stands', async () => {
-	// Layout is not measured here (the browser specs do that): what is held is the one
-	// rule that places it. Two equal outer columns around the heading put its middle on the row's.
 	const rules = foldSource.slice(foldSource.indexOf('<style>'));
 	expect(rules).toMatch(
 		/\.section :global\(\.heading-line\) \{[^}]*grid-template-columns: 1fr auto auto 1fr;/
@@ -151,7 +143,6 @@ it('centres a section heading across its row, with its controls at the end, as C
 	expect(rules).toMatch(
 		/\.section :global\(\.heading-line > \.actions\) \{[^}]*grid-column: 4;[^}]*justify-self: end;/
 	);
-	// A heading leading onwards keeps its arrow beside the words, centred with them as one.
 	expect(rules).toMatch(
 		/\.section\.onwards :global\(\.heading-line > \.actions\) \{[^}]*grid-column: 3;/
 	);
@@ -164,11 +155,6 @@ it('centres a section heading across its row, with its controls at the end, as C
 	expect(section().querySelector('.fold.section.onwards')).toBeNull();
 });
 
-/*
- * THE HEADING'S WEIGHT: 600 everywhere, 450 only where a caller says so, and only the popout
- * player's sections under the picture say so. Read off the heading with both
- * stylesheets in the document, since the 600 is the band heading's and the 450 is this file's.
- */
 it('draws a section heading at 600, and at 450 only where the caller asks', async () => {
 	const weightOf = (host: HTMLElement): string => {
 		applyStyles(sectionHeadingSource, host.querySelector('.section-heading'));
@@ -192,8 +178,6 @@ it('draws a section heading at 600, and at 450 only where the caller asks', asyn
 	}
 });
 
-/* Every section under the picture, whatever their number: Same music is one of them, and must not
-   stand at 600 beside four at 450. */
 it('is at 450 on every popout section under the picture and on no other fold', () => {
 	const sources = import.meta.glob(['/src/lib/**/*.svelte'], {
 		query: '?raw',
@@ -216,15 +200,7 @@ it('is at 450 on every popout section under the picture and on no other fold', (
 	]);
 });
 
-/*
- * THE 450 IS THE EXPAND CONTROL'S TEXT, and stays it. That control is a small ghost `Button`: set
- * in `--text-body-sm` in the ghost ink. The band heading already wears the same token and ink, so
- * the weight is the one difference, and it is written out in `Fold` because the band's 600
- * overrides the token's own. Held here to the token, so a change to the control's text moves the
- * heading's with it or fails.
- */
 it("sets the popout's headings in exactly the Expand control's text", async () => {
-	// Read off the disk: a stylesheet imported by the test runner arrives processed, not as written.
 	const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
 	const weight = foldSource.match(
@@ -233,10 +209,8 @@ it("sets the popout's headings in exactly the Expand control's text", async () =
 	const token = tokens.match(/--text-body-sm: (\d+) /)?.[1];
 	expect(weight).toBe('450');
 	expect(weight).toBe(token);
-	// The control's face and size, and its ink.
 	expect(buttonSource).toMatch(/\.small \{[^}]*font: var\(--text-body-sm\);/);
 	expect(buttonSource).toMatch(/\.ghost \{[^}]*color: var\(--sift-ink-2\);/);
-	// The band heading's, the same pair.
 	expect(sectionHeadingSource).toMatch(
 		/\.band h3 \{[^}]*font: var\(--text-body-sm\);[^}]*color: var\(--sift-ink-2\);/
 	);

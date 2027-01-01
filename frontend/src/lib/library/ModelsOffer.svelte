@@ -1,7 +1,5 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (only its own download changes it, and it is read again when that ends) */
-	/* Every model in one press: suggested on Browse to the admin of a new install, kept in
-	   Settings > Performance under Models. Nothing downloads until the press. */
 	import { onMount, untrack } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { Button, Drawer, Hint, Panel, Problem, ProgressBar } from '$lib/components/common';
@@ -15,7 +13,6 @@
 	import type { ModelsOfferView as Offer } from './models-offer';
 	import { momentary } from '$lib/tips/greyed';
 
-	/** The server's key for the answer to the suggestion. */
 	const SUGGEST_KEY = 'performance.suggest_models';
 
 	let {
@@ -23,11 +20,8 @@
 		fresh = true,
 		settled = $bindable(false)
 	}: {
-		/** Browse draws the suggestion; Settings draws the same press as a part of its pane. */
 		placed: 'browse' | 'settings';
-		/** On Browse, whether this is a new library (no folders yet): only there is it suggested. */
 		fresh?: boolean;
-		/** Written here: the offer has been read, and nothing of it is on the screen. */
 		settled?: boolean;
 	} = $props();
 
@@ -35,7 +29,6 @@
 	let asked = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
-	/* On a phone, the sheet the line opens. */
 	let open = $state(false);
 
 	async function read(): Promise<void> {
@@ -46,17 +39,14 @@
 		try {
 			offer = await api.get<Offer>('/performance/models');
 		} catch {
-			// Not known, so not suggested: a press over an unknown state is a guess.
 			offer = null;
 		} finally {
 			asked = true;
 		}
 	}
 
-	/* On Browse, only a new library or a running press can draw anything of the answer. */
 	const wanted = $derived(placed === 'settings' || fresh || modelsWatch.running);
 
-	/* Read as it opens and again as a press ends: what is here and what is on changed. */
 	$effect(() => {
 		void modelsWatch.outcome;
 		if (wanted) untrack(() => void read());
@@ -64,19 +54,15 @@
 	});
 
 	onMount(() => {
-		// A press made on another screen, or before a reload or a restart, runs on. The queue is
-		// an admin's to see: a guest's Browse asks it nothing.
 		if (session.isAdmin) void modelsWatch.resume();
 	});
 
-	/* Whether the GPU needs support is still being checked: the press waits for the whole offer. */
 	const checking = $derived(offer?.device_checking === true);
 	askAgainWhile(
 		() => checking && shown && !busy,
 		async () => {
 			const drawn = offer;
 			const read = await api.get<Offer>('/performance/models');
-			// A press meanwhile has its own, newer answer.
 			if (offer === drawn && !busy) offer = read;
 		}
 	);
@@ -90,7 +76,6 @@
 			: null
 	);
 
-	/** On Browse, only where it is suggested; in Settings, whenever there is anything to take. */
 	const shown = $derived(
 		offer !== null &&
 			session.isAdmin &&
@@ -103,22 +88,18 @@
 		settled = asked && !shown;
 	});
 
-	/** The bytes a line's size stands for once it is rounded as `size` rounds it. */
 	function asSaid(bytes: number): number {
 		const unit = 1000 ** Math.floor(Math.log10(Math.max(1, bytes)) / 3);
 		const step = bytes / unit < 10 ? unit / 10 : unit;
 		return Math.round(bytes / step) * step;
 	}
 
-	/* Each line's bytes still to download, and the total as the sum of the lines as each is said,
-	   so the figures on screen add up. */
 	const lines = $derived([
 		...missing.map((one) => one.download_bytes),
 		...(gpu ? [gpu.download_bytes] : [])
 	]);
 	const total = $derived(size(lines.reduce((sum, bytes) => sum + asSaid(bytes), 0)));
 
-	/* No total while a piece may still join it: it would be the size of no download. */
 	const still = $derived(checking ? '' : `, ${total} still to download`);
 
 	async function press(): Promise<void> {
@@ -138,7 +119,6 @@
 		}
 	}
 
-	/* Put off for good: the same press stays in Settings > Performance. */
 	async function later(): Promise<void> {
 		if (busy) return;
 		busy = true;
@@ -156,7 +136,6 @@
 
 {#if shown && offer}
 	{#if placed === 'browse' && phoneWidth.yes}
-		<!-- A line over a phone's wall, which the whole offer would fill; the same offer is its sheet. -->
 		<div class="line">
 			<Button tone="secondary" trailing="chevron_right" full onclick={() => (open = true)}>
 				{running ? 'Show the model download' : 'Turn on Faces and Smart Search'}
@@ -195,7 +174,6 @@
 	{#each missing.filter((one) => one.note) as piece (piece.key)}
 		<p class="note">{piece.note}</p>
 	{/each}
-	<!-- In Settings the GPU block over this says it. -->
 	{#if checking && !running && placed === 'browse'}<p class="note">{STILL_CHECKING}</p>{/if}
 	{#if offer.gpu && !offer.gpu.available}
 		<p class="note">
@@ -248,8 +226,6 @@
 	.note {
 		margin: 0;
 		font: var(--text-body-sm);
-		/* A whole pixel, so the panel is too and the wall under it starts on one. A browser
-		   without `round()` drops this line and keeps the face's own. */
 		line-height: var(--line-whole);
 		color: var(--sift-ink-2);
 	}
@@ -266,7 +242,6 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: var(--space-2);
-		/* Clear of the panel's own corner, so each button keeps its own. */
 		padding-block-end: var(--space-1);
 	}
 </style>

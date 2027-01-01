@@ -1,6 +1,3 @@
-/* Stopping and restarting the backend, with `node:child_process` mocked: `child.kill()` on Windows
- * is TerminateProcess, so closing stdin is how a stop is asked for. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const spawned = {
@@ -17,7 +14,6 @@ vi.mock('node:child_process', () => ({
 	spawn: vi.fn(() => spawned)
 }));
 
-/* Which addresses another program holds: no test touches the real port. */
 const ports = vi.hoisted(() => ({ held: [] as string[], tried: [] as unknown[] }));
 vi.mock('node:net', async () => {
 	const { EventEmitter } = await import('node:events');
@@ -33,7 +29,6 @@ vi.mock('node:net', async () => {
 	return { createServer: () => new Server() };
 });
 
-/* Whether the bundled interpreter is "there". */
 const interpreter = vi.hoisted(() => ({ present: true }));
 
 vi.mock('node:fs', async (original) => {
@@ -47,7 +42,6 @@ vi.mock('node:fs', async (original) => {
 	};
 });
 
-/* What the shell's own log was told, level and event and fields, in order. */
 const said = vi.hoisted(() => [] as [string, string, Record<string, unknown>][]);
 vi.mock('./log', () => ({
 	log: Object.fromEntries(
@@ -79,12 +73,10 @@ const path = await import('node:path');
 
 function started(): InstanceType<typeof Backend> {
 	const backend = new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});
-	// The private field is filled by `start`, which also waits for health.
 	(backend as unknown as { child: unknown }).child = spawned;
 	return backend;
 }
 
-/* Whether the fake child answers a stop by exiting, or sits there. */
 let goesWhenAsked = false;
 
 beforeEach(() => {
@@ -116,15 +108,11 @@ describe('stopping', () => {
 		expect(spawned.kill).not.toHaveBeenCalled();
 	});
 
-	/* The fallback, and the only case a hard stop is right: a backend that has stopped answering.
-	 * A shell that hung on quit would be a worse outcome than a log that replays on the next start. */
 	it('takes it after the timeout when it will not go on its own', async () => {
 		vi.useFakeTimers();
 		const backend = started();
 
 		const stopping = backend.stop();
-		/* Not before the backend's own grace for a running job has passed: taken sooner, the wait
-		 * that lets a job finish is the wait that gets cut. */
 		await vi.advanceTimersByTimeAsync(31_000);
 		expect(spawned.kill).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(10_000);
@@ -141,7 +129,6 @@ describe('stopping', () => {
 	});
 });
 
-/* Changing whether other computers can reach this library while it is running. */
 describe('changing the listening address while running', () => {
 	function backendListeningOn(share: boolean): InstanceType<typeof Backend> {
 		const backend = started();
@@ -149,7 +136,6 @@ describe('changing the listening address while running', () => {
 		return backend;
 	}
 
-	// Every test here stops the backend at least once, and one of them stops it twice.
 	beforeEach(() => {
 		goesWhenAsked = true;
 	});
@@ -176,7 +162,6 @@ describe('changing the listening address while running', () => {
 	});
 
 	it('LEAVES THE OLD ADDRESS RUNNING when the new one will not come up', async () => {
-		/* The window must not be left with no backend behind it. */
 		const backend = backendListeningOn(false);
 		const start = vi
 			.spyOn(backend, 'start')
@@ -202,8 +187,6 @@ describe('changing the listening address while running', () => {
 	});
 
 	it('leaves a LATER death still counting as a crash', async () => {
-		/* `stop` sets the flag that tells the exit handler a death was deliberate, and it is
-		   never cleared anywhere else. */
 		const backend = backendListeningOn(false);
 		vi.spyOn(backend, 'start').mockResolvedValue(undefined);
 
@@ -213,7 +196,6 @@ describe('changing the listening address while running', () => {
 	});
 });
 
-/* The exit code that says the stop was ASKED FOR. */
 describe('an exit the backend asked for', () => {
 	function spawnedOnce(gaveUp: (why: string) => void = () => {}) {
 		vi.mocked(spawn).mockClear();
@@ -226,22 +208,18 @@ describe('an exit the backend asked for', () => {
 		const gaveUp = vi.fn();
 		spawnedOnce(gaveUp);
 
-		// Four in a row, which is one more than the crash budget allows.
 		for (let each = 0; each < 4; each += 1) spawned.exited?.(ASKED_TO_RESTART);
 
 		expect(vi.mocked(spawn)).toHaveBeenCalledTimes(5);
 		expect(gaveUp).not.toHaveBeenCalled();
 	});
 
-	/* And the budget still applies to everything else, or a backend failing at startup would be
-	   restarted for ever. */
 	it('leaves a crash counted as a crash', async () => {
 		vi.useFakeTimers();
 		const gaveUp = vi.fn();
 		spawnedOnce(gaveUp);
 
 		for (let each = 0; each < 4; each += 1) spawned.exited?.(3221225477);
-		/* The give-up waits for the dead backend's last output first. */
 		await vi.advanceTimersByTimeAsync(DRAIN_MS - 1);
 		expect(gaveUp).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
@@ -254,8 +232,6 @@ describe('an exit the backend asked for', () => {
 		expect(gaveUp.mock.calls[0]?.[2]).toBe(3221225477);
 	});
 
-	/* The shell's own log says the backend went away and came back, and why, or a bug report
-	   about a Sift that paused carries nothing of it. */
 	it('writes each going away and coming back to the shell log', () => {
 		said.length = 0;
 		spawnedOnce();
@@ -276,8 +252,6 @@ describe('an exit the backend asked for', () => {
 		expect(said[6]?.[2]).toEqual({ why: 'stopped' });
 	});
 
-	/* A death that `stop` asked for is the end of it: started again, it would be a backend
-	   nobody wanted holding the port the next one needs. */
 	it('is not started again when the stop was this side asking', () => {
 		const backend = spawnedOnce();
 		(backend as unknown as { stopping: boolean }).stopping = true;
@@ -287,8 +261,6 @@ describe('an exit the backend asked for', () => {
 		expect(vi.mocked(spawn)).toHaveBeenCalledTimes(1);
 	});
 
-	/* A library switch: the server asked to restart, and the shell will start a DIFFERENT
-	   library. */
 	it('is left to the caller when the caller takes the restart over', () => {
 		const gaveUp = vi.fn();
 		vi.mocked(spawn).mockClear();
@@ -306,8 +278,6 @@ describe('an exit the backend asked for', () => {
 		expect(gaveUp).not.toHaveBeenCalled();
 	});
 
-	/* The restart runs the same checks a launch does, and one that fails is given up on out loud
-	   rather than thrown into an exit handler nothing is listening to. */
 	it('gives up out loud when the restart finds the interpreter gone', () => {
 		const gaveUp = vi.fn();
 		spawnedOnce(gaveUp);
@@ -320,7 +290,6 @@ describe('an exit the backend asked for', () => {
 		expect(vi.mocked(spawn)).toHaveBeenCalledTimes(1);
 	});
 
-	/* Zero is an ordinary shutdown and means the opposite: do not start me again. */
 	it('does not treat an ordinary exit as a request to come back', () => {
 		const gaveUp = vi.fn();
 		spawnedOnce(gaveUp);
@@ -328,14 +297,11 @@ describe('an exit the backend asked for', () => {
 
 		spawned.exited?.(0);
 
-		// Restarted once, as a fault, rather than silently as an asked-for restart.
 		expect(vi.mocked(spawn)).toHaveBeenCalledTimes(1);
 		expect(gaveUp).not.toHaveBeenCalled();
 	});
 });
 
-/* ONE release feed. The backend's update check reads the address the shell installs from, handed
-   over at start, rather than keeping a copy of its own that could disagree. */
 describe('the release feed', () => {
 	function variablesOfOneStart(feed?: string | null): Record<string, string | undefined> {
 		vi.mocked(spawn).mockClear();
@@ -368,8 +334,6 @@ describe('the release feed', () => {
 	});
 });
 
-/* The shell link: where the backend asks this shell for what only it can do, and this launch's
-   secret for asking. */
 describe('the shell link', () => {
 	function variablesWith(
 		link: { url: string; token: string } | null
@@ -403,7 +367,6 @@ describe('the shell link', () => {
 	});
 });
 
-/* Held only for a launch the crash dialog asked for. */
 describe('the optional features held off', () => {
 	function variablesOf(held?: boolean): Record<string, string | undefined> {
 		vi.mocked(spawn).mockClear();
@@ -433,7 +396,6 @@ describe('the optional features held off', () => {
 	});
 });
 
-/* The backend's output goes through this side into the start's own file, both streams. */
 describe('the output of a start', () => {
 	it('is written to its start log, which is closed when the streams are', async () => {
 		starts.written.length = 0;
@@ -460,9 +422,6 @@ describe('the output of a start', () => {
 	});
 });
 
-/* Ready is the backend's own line on stdout, said once its socket listens, rather than the next
-   poll of /health: a line split across two reads still counts, and a line that only contains the
-   words does not. */
 describe('the backend saying it is listening', () => {
 	function heard(...chunks: string[]): boolean {
 		const backend = new Backend({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' }, () => {});
@@ -520,8 +479,6 @@ describe('the backend saying it is listening', () => {
 	});
 });
 
-/* Where the shell's own logs are, so the backend's Download log carries them by the folder the
-   shell writes to, never by a guess at the name it is installed under. */
 describe('the shell log folder', () => {
 	it('is the folder beside the backend log, handed to the backend it starts', () => {
 		vi.mocked(spawn).mockClear();

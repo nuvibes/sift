@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An accent colour of one's own, chosen somewhere else. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ACCENT_HEX_KEY, ACCENT_KEY, CUSTOM_ACCENT, read, theme } from './theme.svelte';
 
@@ -9,7 +8,6 @@ vi.mock('$lib/settings-ui/settings', () => ({
 	onSettingsSaved: vi.fn()
 }));
 
-/** A colour from its channels. */
 const colour = (...channels: number[]) =>
 	'#' + channels.map((one) => one.toString(16).padStart(2, '0')).join('');
 

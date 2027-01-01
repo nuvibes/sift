@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The threads kept for work somebody is waiting on: background work cannot take them. The test
-that matters fills the ordinary pool and shows a serving read going through anyway."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 @pytest.fixture(autouse=True)
 def no_pool_left_open() -> Iterator[None]:
-    """No test leaves a pool open for the next."""
     threads.close_serving_pool()
     threads.close_shared_pool()
     yield
@@ -32,17 +29,12 @@ def no_pool_left_open() -> Iterator[None]:
     threads.close_shared_pool()
 
 
-# --- the pool everything else shares
-
-
 def test_the_shared_pool_is_bigger_than_the_workers_that_fill_it() -> None:
-    """The shared pool is bigger than the workers, or everything else queues behind jobs."""
     assert threads.shared_threads(8) > 8
     assert threads.shared_threads(64) > 64
 
 
 def test_a_small_worker_count_still_gets_a_floor() -> None:
-    """A one-worker machine still gets more than one thread to step off the loop with."""
     assert threads.shared_threads(1) == threads.MIN_SHARED_THREADS
 
 
@@ -50,7 +42,6 @@ async def test_sizing_the_shared_pool_takes_effect_and_says_when_it_changed() ->
     assert threads.size_shared_pool(8) is True
     assert threads._shared_size == threads.shared_threads(8)
 
-    # The same number again: no new pool, since replacing one costs every thread.
     assert threads.size_shared_pool(8) is False
 
     assert threads.size_shared_pool(40) is True
@@ -58,7 +49,6 @@ async def test_sizing_the_shared_pool_takes_effect_and_says_when_it_changed() ->
 
 
 async def test_work_already_handed_to_the_old_pool_still_finishes() -> None:
-    """Work queued in the replaced pool still finishes: a resize must not error real requests."""
     threads.size_shared_pool(4)
     running = threads._shared
     assert running is not None
@@ -70,14 +60,12 @@ async def test_work_already_handed_to_the_old_pool_still_finishes() -> None:
 
 
 async def test_the_loop_uses_the_pool_that_was_sized() -> None:
-    """`asyncio.to_thread` lands in the sized pool."""
     threads.size_shared_pool(8)
 
     assert (await asyncio.to_thread(threading.current_thread)).name.startswith("sift-shared")
 
 
 def test_a_small_machine_still_gets_enough_to_serve_with() -> None:
-    """Below the floor the serving count stops falling, or a third request waits on two."""
     assert threads.serving_threads(1) == threads.MIN_SERVING_THREADS
     assert threads.serving_threads(2) == threads.MIN_SERVING_THREADS
 
@@ -88,13 +76,10 @@ def test_a_bigger_machine_gets_more_up_to_a_ceiling() -> None:
 
 
 def test_the_size_does_not_come_from_the_job_workers() -> None:
-    """The serving size takes cores and nothing else: grown with the worker setting, the sweep it
-    is kept from would take it."""
     assert threads.serving_threads.__code__.co_varnames[:1] == ("cores",)
 
 
 async def test_work_runs_and_answers_when_no_pool_is_open() -> None:
-    """With no pool open (a test, a script) work runs on the ordinary pool."""
     assert await threads.on_serving_thread(len, "abcd") == 4
 
 
@@ -105,7 +90,6 @@ async def test_work_runs_and_answers_with_the_pool_open() -> None:
 
 
 async def test_keyword_arguments_reach_the_work() -> None:
-    """Both paths through `on_serving_thread` pass keyword arguments."""
     threads.open_serving_pool()
 
     def add(first: int, *, second: int) -> int:
@@ -115,7 +99,6 @@ async def test_keyword_arguments_reach_the_work() -> None:
 
 
 async def test_the_work_really_leaves_the_event_loop() -> None:
-    """The work runs on a thread, not inline on the loop."""
     threads.open_serving_pool()
     here = threading.get_ident()
 
@@ -123,7 +106,6 @@ async def test_the_work_really_leaves_the_event_loop() -> None:
 
 
 def test_opening_twice_does_not_strand_a_pool() -> None:
-    """Opening twice does not strand the first pool's threads."""
     threads.open_serving_pool()
     first = threads._serving
     threads.open_serving_pool()
@@ -137,18 +119,14 @@ def test_closing_when_nothing_is_open_is_not_an_error() -> None:
 
 
 async def test_a_serving_read_goes_through_while_the_ordinary_pool_is_full() -> None:
-    """With the ordinary pool's one thread taken, a serving read goes through and the same read on
-    the ordinary pool does not, so the pool really was full."""
     loop = asyncio.get_running_loop()
     occupied = asyncio.Event()
     release = threading.Event()
 
-    # Left for the loop's own teardown, which may still hand work to its default pool.
     only_one = ThreadPoolExecutor(max_workers=1)
     loop.set_default_executor(only_one)
 
     def hold() -> None:
-        # Signalled through the loop, which is where the flag is read.
         loop.call_soon_threadsafe(occupied.set)
         release.wait(timeout=HELD_SECONDS)
 
@@ -164,15 +142,11 @@ async def test_a_serving_read_goes_through_while_the_ordinary_pool_is_full() -> 
             == 3
         )
 
-        # The control: the ordinary pool is really full.
         with pytest.raises(TimeoutError):
             await asyncio.wait_for(asyncio.to_thread(len, "abc"), timeout=0.2)
     finally:
         release.set()
         await holding
-
-
-# --- turns at computing ------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -183,8 +157,6 @@ def one_turn() -> Iterator[None]:
 
 
 class Held:
-    """A long piece of work on a thread, let go by hand."""
-
     def __init__(self) -> None:
         self.began = threading.Event()
         self.let_go = threading.Event()
@@ -197,7 +169,6 @@ class Held:
 
 @contextlib.asynccontextmanager
 async def _held() -> AsyncIterator[Held]:
-    """One turn held by a background piece until the end."""
     piece = Held()
     holding = asyncio.create_task(threads.in_turn(piece))
     await until(piece.began.is_set, "the piece holding a turn began")
@@ -213,7 +184,6 @@ async def _soon[T](work: asyncio.Task[T] | Coroutine[Any, Any, T]) -> T:
 
 
 async def _waits(work: asyncio.Task[Any]) -> None:
-    """Every step it could take without a turn is taken, and it is still waiting."""
     for _ in range(5):
         await asyncio.sleep(0)
     line = threads._LINES[asyncio.get_running_loop()]
@@ -250,7 +220,6 @@ async def test_a_request_passes_a_held_turn(one_turn: None) -> None:
 
 
 async def test_playback_passes_a_held_turn(one_turn: None) -> None:
-    """A stream is read on the threads kept for requests, outlasting the request that began it."""
     threads.open_serving_pool()
     async with _held():
         assert await _soon(threads.on_serving_thread(len, "abc")) == 3
@@ -325,8 +294,6 @@ async def test_a_piece_cancelled_as_its_turn_comes_hands_the_turn_on(one_turn: N
 
 
 class _Late(ThreadPoolExecutor):
-    """A pool whose thread has the work and has not begun it."""
-
     def __init__(self) -> None:
         super().__init__(1)
         self.has_it, self.let_go = threading.Event(), threading.Event()
@@ -382,8 +349,6 @@ async def test_a_piece_that_fails_gives_its_turn_back(one_turn: None) -> None:
 async def test_while_a_long_piece_holds_the_turn_the_workers_go_on(
     one_turn: None, job_queue: JobQueue
 ) -> None:
-    """A job somebody pressed for or is watching computes at once, other jobs are claimed, one that
-    waits is cancelled, and the pool stops."""
 
     async def computes(context: JobContext) -> None:
         await threads.in_turn(len, "abc")

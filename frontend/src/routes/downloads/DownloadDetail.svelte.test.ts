@@ -1,5 +1,3 @@
-/* What the detail under a download row says. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -27,20 +25,15 @@ afterEach(takeDown);
 
 function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 	return {
-		// Where in the line a waiting row stands; null for every other state.
 		position: null,
-		// The job that runs it, for the Activity screen's link; null once nothing does.
 		job_id: null,
-		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
-		// Why a held download waits; null unless one is held.
 		waiting: null,
 		username: null,
 		asset_id: null,
 		created_at: 0,
 		creator_scope: null,
 		dest_folder_id: null,
-		// The folder it goes into, as the server names it; null is a download with nowhere to go.
 		folder: null,
 		error: null,
 		error_code: null,
@@ -80,12 +73,10 @@ function render(one: DownloadItem, more: Record<string, unknown> = {}) {
 	flushSync();
 }
 
-/** Every term in the facts list, in the order they are drawn. */
 function terms(): string[] {
 	return [...host.querySelectorAll('dt')].map((one) => words(one));
 }
 
-/** What is under one of them. */
 function valueOf(term: string): string {
 	const all = [...host.querySelectorAll('dt')];
 	const at = all.findIndex((one) => words(one) === term);
@@ -96,7 +87,6 @@ describe('the facts', () => {
 	it('names only what the wire actually carries', () => {
 		render(item('done', { asset_id: 'a1' }));
 		expect(terms()).toEqual(['Link', 'Site', 'IP used', 'Saved to', 'Added', 'File']);
-		// The two in the design that the server does not send.
 		expect(terms()).not.toContain('Tried');
 		expect(terms()).not.toContain('Fetcher');
 	});
@@ -110,30 +100,24 @@ describe('the facts', () => {
 		expect(terms()).not.toContain('IP used');
 	});
 
-	/* The address beside the tunnel's name, covered as Settings covers it. */
 	it('puts the server the download went out through beside the tunnel, most of it covered', () => {
 		render(item('failed', { via: 'Iceland', via_address: '192.0.2.44' }));
 		expect(valueOf('Tunnel')).toBe('Iceland');
-		// Under its own label: the address is the SERVER's, not necessarily the one the site saw.
 		expect(terms()).toContain('Tunnel server');
 		expect(terms()).not.toContain('IP used');
 		const shown = host.querySelector('.via');
 		expect(shown).not.toBeNull();
-		// The first part plain, the rest painted over by the shared control, never left bare.
 		const covered = shown?.querySelector('.covered');
 		expect(covered?.textContent).toBe('0.2.44');
 		expect(shown?.querySelector('button')?.getAttribute('aria-label')).toBe(
 			'Show the whole of the address of the VPN server Iceland was connected to'
 		);
-		// No address recorded: the name alone, and no control or label pretending there is one.
 		render(item('failed', { via: 'Iceland', via_address: null }));
 		expect(valueOf('Tunnel')).toBe('Iceland');
 		expect(terms()).not.toContain('Tunnel server');
 		expect(host.querySelector('.covered')).toBeNull();
 	});
 
-	/* "Your own" is wrong for a row with no route recorded at all: a download not sent yet,
-	   refused before anything was sent, or older than the record. */
 	it('says the route was not recorded rather than claiming your own IP', () => {
 		render(item('queued', { via: null }));
 		expect(valueOf('IP used')).toBe('Not recorded');
@@ -147,7 +131,6 @@ describe('the facts', () => {
 		expect(terms()).not.toContain('Saved to');
 	});
 
-	/* Only a running download is "Saving to"; every other state names the folder it would use. */
 	it.each(['failed', 'queued', 'blocked', 'paused', 'canceled'])(
 		'says Save to on a %s download, never Saving to',
 		(status) => {
@@ -159,8 +142,6 @@ describe('the facts', () => {
 	);
 
 	it('names the actual folder and where it is, never "the default folder"', () => {
-		// Nothing chosen is not nothing: the download went to the folder the settings give it, and
-		// the server sends that folder by name and path.
 		render(
 			item('done', {
 				asset_id: 'a1',
@@ -187,8 +168,6 @@ describe('the facts', () => {
 	});
 
 	it('opens the file through the page rather than through the address', () => {
-		/* `/asset/{id}` as a bare anchor runs the route written for somebody arriving cold: the
-		   screen underneath is torn down, and closing goes to the library instead of back. */
 		const onopen = vi.fn();
 		render(item('done', { asset_id: 'a1' }), { onopen });
 		const button = [...host.querySelectorAll('button')].find(
@@ -212,8 +191,6 @@ describe('a file that has since been deleted', () => {
 	});
 
 	it('will not offer the address either', () => {
-		// The address is what it WAS fetched from, and offering to open it reads as offering the
-		// file back.
 		render(deleted(), { gone: true });
 		expect(host.querySelector('a.address')).toBeNull();
 		expect(valueOf('Link')).toBe('example.test/clip');
@@ -221,15 +198,12 @@ describe('a file that has since been deleted', () => {
 });
 
 describe('the held card', () => {
-	/* A pause raises exactly one question (are the bytes still there?), and the card answers it
-	   before anything else on the screen. */
 	it('says what a pause means, and offers the way out of it', () => {
 		const onresume = vi.fn();
 		render(item('paused'), { onresume });
 		expect(words(host.querySelector('.held .consequence'))).toBe(
 			'Paused. Resume continues from where the download stopped.'
 		);
-		// Not the app's failure line: that is red, and red is for things that are actually wrong.
 		expect(host.querySelector('.problem')).toBeNull();
 		const button = host.querySelector('.held button') as HTMLButtonElement;
 		expect(words(button)).toBe('Resume');

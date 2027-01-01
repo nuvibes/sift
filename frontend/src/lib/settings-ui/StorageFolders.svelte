@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Where Sift keeps its own two folders, and moving them somewhere else. */
 	import { onMount } from 'svelte';
 	import { Problem, ProgressBar, Spinner } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
@@ -19,10 +18,8 @@
 	let problem = $state<string | null>(null);
 
 	const offered = bridge.canMoveStorage();
-	/* The computer running Sift, where this window is not on it and the app there answers. */
 	let desk = $state<ServerDesktop | null>(null);
 
-	/* Both blocks are the app's to draw: from a browser a search or a link naming one is told so. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			const absent =
@@ -38,7 +35,6 @@
 			return;
 		}
 		void read();
-		/* Returned from `onMount`, so the listener goes when the pane does. */
 		return bridge.onStorageProgress((next) => (progress = next));
 	});
 
@@ -46,7 +42,6 @@
 		report = await bridge.storage();
 	}
 
-	/* No size before the first walk ends: the word and the working mark, never a 0 B. */
 	const unmeasured = $derived(report !== null && report.measuredAt === null);
 	const REREAD_MS = 1_000;
 	$effect(() => {
@@ -65,8 +60,6 @@
 				await read();
 				toasts.show(COPY.moved, { tone: 'success' });
 			} else if (outcome.reason !== null) {
-				/* Kept on the screen rather than thrown as a toast: it says what is wrong with
-				   the folder somebody picked, and it is read while they pick another one. */
 				problem = outcome.reason;
 			}
 		} finally {
@@ -108,8 +101,6 @@
 	{/if}
 
 	{#if moving}
-		<!-- `null` while the total is still being measured, which is a sweep rather than a bar that
-		     has not moved. On the same drive nothing is copied at all and this simply passes. -->
 		<ProgressBar
 			value={progress ? progress.copied : null}
 			max={progress?.total || 1}
@@ -117,14 +108,9 @@
 		/>
 	{/if}
 
-	<!-- The shared one. -->
 	<Problem message={problem} />
 {:else if offersServer(desk)}
 	<ServerStorageFolders machine={desk.machine} />
 {/if}
 
-<!--
-	Where a file SAVED OUT of Sift lands: the other folder on this device that Sift writes to and never
-	imports from, so it sits under the two it keeps for itself.
--->
 <SaveFolderSection />

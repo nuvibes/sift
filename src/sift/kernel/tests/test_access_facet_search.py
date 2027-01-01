@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A column searched by name answers what its own column answers, kept to the names holding the
-text: every searched column, for every way a vault can stand, under every way the column is read
-(stored, per kind, under one thing, from the files), so a count equals choosing the value and a
-name the column leaves out is never found."""
 
 from __future__ import annotations
 
@@ -20,7 +16,6 @@ from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import carry_the_song
 from sift.testing.fixtures import Actors, World, hide
 
-#: True of every file, and no stored count answers it.
 _ALWAYS = Where("added_from", (0,))
 
 
@@ -52,7 +47,6 @@ def _name(one: FacetCount) -> str:
 
 
 async def _more_names(temp_db: Database, world: World) -> None:
-    """A second person, two photo sets of one name, a network over the world's Site."""
     person, first, second, network = new_id(), new_id(), new_id(), new_id()
     statements: list[tuple[str, tuple[object, ...]]] = [
         ("INSERT INTO people (id, name, created_at) VALUES (?, 'Elina Sorrel', 0)", (person,)),
@@ -77,8 +71,6 @@ async def _more_names(temp_db: Database, world: World) -> None:
 
 
 async def _searches_agree(access: Repository, actors: Actors, world: World) -> int:
-    """Each searched column's answer to every piece of every name it shows, and to a name nobody
-    holds, against its own column; how many answers were compared."""
     compared = 0
     for viewer in _ways(actors):
         for hidden_only in (False, True):
@@ -133,7 +125,6 @@ async def test_every_searched_column_answers_what_its_own_column_answers(
 async def test_a_search_cuts_to_the_limit_after_matching(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A value past the limit of the column is found by typing its name."""
     await _more_names(temp_db, world)
     for facet in ("people", "photo_sets"):
         every = await access.facet_counts(actors.admin, facet, limit=200)
@@ -145,7 +136,6 @@ async def test_a_search_cuts_to_the_limit_after_matching(
 
 
 async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Repository) -> None:
-    """Each name is tested once and its files are sought by it, not every file's name tested."""
     for facet in SEARCHED_NAMES:
         plan = [
             str(row[3])
@@ -154,7 +144,6 @@ async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Rep
                 "EXPLAIN QUERY PLAN SELECT fxm.asset_id FROM " + SEARCHED_NAMES[facet][1],  # noqa: S608
             )
         ]
-        # A network's names are walked down from each root under the inner alias.
         led = "SCAN fxr" if facet == "network" else "SCAN fxn"
         names = next(at for at, step in enumerate(plan) if step.startswith(led))
         files = next(at for at, step in enumerate(plan) if " fxm " in step)
@@ -162,13 +151,11 @@ async def test_a_names_list_starts_from_the_names(temp_db: Database, access: Rep
 
 
 def test_every_searched_column_says_what_its_names_hold() -> None:
-    """Off the kept counts alone, never the rows that tie a thing to each of its files."""
     assert set(NAMES_FILES) == set(SEARCHED_NAMES)
     for facet, counted in NAMES_FILES.items():
         assert " fxm " not in counted, facet
 
 
-#: A thing of each searched column called 'reef' holding one file; `:id` the thing's.
 _REEF = {
     "photo_sets": (
         "INSERT INTO photo_sets (id, name, created_at) VALUES (:id, 'reef', 0)",
@@ -214,14 +201,10 @@ async def test_under_a_filter_the_walk_starts_from_whichever_side_holds_fewer_fi
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A name holding fewer files than the kind kept is walked from its files, each asked its kind
-    rather than the kind's every file listed; a kind holding none, or fewer than the name, is
-    walked from the kind. The answer is the same either way (above)."""
     bound = {"id": new_id(), "other": new_id(), "file": world.solo, "site": world.site}
     for made in _REEF[facet]:
         names = {name: value for name, value in bound.items() if f":{name}" in made}
         await temp_db.execute(made, names)
-    # Tags and collections are kept per kind too, and walked until those counts are whole.
     await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     asked: list[str] = []
     fetch_all = temp_db.fetch_all

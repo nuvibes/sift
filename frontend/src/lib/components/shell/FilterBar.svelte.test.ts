@@ -3,24 +3,6 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
-/*
- * The bar over every wall, and the seam that decides what its panel is editing.
- *
- * The bar reads the address, the navigation module and three stores, and its panel reads and writes
- * either the address or a kept filter's draft (`Narrowing`): every column, every tick and every
- * chip goes through that one choice, and this file tests it.
- *
- * What is pinned is which filter each thing writes to: the bar's own chips write the address
- * whatever else is happening, and the panel writes the draft while an edit is open. Both directions
- * are asserted, because either backwards is invisible on screen until somebody loses their filters.
- * Layout, hover and the drawer's animation cannot be tested here: jsdom has none of them.
- *
- * The mocks: `$app/state` hands the component a real `URL`, so the address is a value this file
- * sets rather than a router it drives. `goto` is a spy, and what it was called with is the
- * assertion, because a navigation is how this component says "the screen should now be filtered by
- * that".
- */
-
 const held = vi.hoisted(() => ({ url: new URL('http://x/browse'), gone: [] as string[] }));
 
 vi.mock('$app/state', () => ({
@@ -34,19 +16,9 @@ vi.mock('$app/navigation', () => ({
 		return Promise.resolve();
 	})
 }));
-/*
- * The facet counts answer with a real value, because the panel's own write path is reachable only
- * through a row somebody can tick, and that path is the seam this file exists for. A mock returning
- * `[]` would draw nothing to click and leave the whole of it unexercised.
- */
 vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
-			/* Any noun's facet route, not the file one alone: the panel asks `/people/facets` on a
-			   wall of people now, and a mock that answered only files would leave every column on
-			   that wall empty, and an empty column draws nothing to click, which is the half of
-			   this file that matters. */
-			/* A wall of files asks its columns together, one answer per column asked. */
 			if (path === '/assets/facets/columns') {
 				const columns = [options?.query?.facet ?? ''].flat().map(String);
 				return {
@@ -54,12 +26,6 @@ vi.mock('$lib/api/client', () => ({
 				};
 			}
 			if (path.endsWith('/facets')) {
-				/*
-				 * One column answers with the word under test and every other with its own: the row
-				 * helper below finds the first column holding a word, so a single word for all
-				 * would make every assertion about a hair colour land on the Gender column beside
-				 * it.
-				 */
 				const facet = String(options?.query?.facet ?? '');
 				const word =
 					path === '/assets/facets'
@@ -69,7 +35,6 @@ vi.mock('$lib/api/client', () => ({
 							: `only-${facet}`;
 				return { facet, values: [{ value: word, count: 3 }] };
 			}
-			/* A Site or a tag read by id, which is where a chip asks a name nobody counted. */
 			if (/^\/(sites|tags)\/[0-9A-Z]{26}$/.test(path)) return { name: 'Harbour Network' };
 			return { items: [], text: '', clauses: [], terms: {}, problems: [] };
 		}),
@@ -93,7 +58,6 @@ let host: HTMLElement | undefined;
 let drawn: Record<string, unknown> | undefined;
 const owner = Symbol('a screen');
 
-/** The bar, on a screen that offers filters, filtered by whatever `at` says. */
 function draw(at = '') {
 	held.url = new URL(`http://x/browse${at}`);
 	held.gone.length = 0;
@@ -104,7 +68,6 @@ function draw(at = '') {
 	flushSync();
 }
 
-/** The same bar over a wall of PEOPLE, which filters its own rows rather than the files on them. */
 function drawOverPeople(at = '') {
 	held.url = new URL(`http://x/people${at}`);
 	held.gone.length = 0;
@@ -115,8 +78,6 @@ function drawOverPeople(at = '') {
 	flushSync();
 }
 
-/** The bar over a card tab of an entity page: the wall is not files, but the address may carry
- *  the filters a picked tile wrote for the Files tab. */
 function drawOverACardTab(at = '') {
 	held.url = new URL(`http://x/people/p1${at}`);
 	held.gone.length = 0;
@@ -127,9 +88,6 @@ function drawOverACardTab(at = '') {
 	flushSync();
 }
 
-/** The chips on the ROW, which describe the screen. Never the ones in the panel.
- *  Anything outside plain ASCII goes first: a chip's text carries the cross's own ligature, which is
- *  not a space and does not trim. */
 function barChips(): string[] {
 	return [...(host?.querySelectorAll('.filters .chip') ?? [])].map((one) =>
 		(one.textContent ?? '')
@@ -139,8 +97,6 @@ function barChips(): string[] {
 	);
 }
 
-/** Open the panel, which is where the columns, the kept filters and any edit are drawn.
- *  The counts arrive over a promise, so the columns need a turn of the loop before they have rows. */
 async function openPanel() {
 	screenBar.show(FILTERS_PANEL);
 	flushSync();
@@ -148,7 +104,6 @@ async function openPanel() {
 	flushSync();
 }
 
-/** One value in a column, by the word on it. The whole row is the target. See `FacetPanel`. */
 function columnRow(word: string): HTMLElement | undefined {
 	return [...(host?.querySelectorAll<HTMLElement>('.column .value') ?? [])].find((one) =>
 		one.textContent?.includes(word)
@@ -156,20 +111,14 @@ function columnRow(word: string): HTMLElement | undefined {
 }
 
 beforeEach(() => {
-	/* The chips and what acts on them are what this file reads, so the bar is pinned. */
 	localStorage.setItem('sift.filters.bar.pinned', 'yes');
 	savedSearches.items = [
 		{ id: 'kept', name: 'Runway clips', query: 'tags=runway&people=Anna', kind: 'asset' },
 		{ id: 'other', name: 'PMV', query: 'tags=PMV', kind: 'asset' },
-		/* Kept on the People wall. It is in the same list and belongs to a different screen, which
-		   is what the two tests at the foot of this file are about. */
 		{ id: 'theirs', name: 'Redheads', query: 'hair_color=RED', kind: 'person' }
 	];
 	savedSearches.loaded = true;
 	savedSearches.editing = null;
-	/* What was asked for is a per-test fact. Left to accumulate, a test searching the calls for one
-	   column finds the one an EARLIER test made, which is how an assertion about the question this
-	   bar asks comes to be made against a question a different screen asked. */
 	vi.mocked(api.get).mockClear();
 });
 
@@ -194,15 +143,11 @@ describe('what the row says', () => {
 	});
 
 	it('draws no row at all when nothing is narrowing the screen', () => {
-		/* An empty row that keeps its ground is a slab above every unfiltered screen, which is most of
-		   them. It is `display: none`, so what is asserted is the class the rule keys on. */
 		draw();
 
 		expect(host?.querySelector('.bar')?.className).toContain('nothing');
 	});
 
-	/* Filter and Sort by stay on the top bar at every width; only a filled window, which draws no top
-	   bar, hands them to this row. */
 	it('draws the row for the menus only while the window is filled', () => {
 		draw();
 		expect(
@@ -223,8 +168,6 @@ describe('what the row says', () => {
 	});
 
 	it('names the screen after a kept filter when it is exactly one of them', () => {
-		/* Compared rather than remembered from the press. See `sameFilters`. The order the address
-		   happens to be written in must not matter. */
 		draw('?people=Anna&tags=runway');
 
 		expect(barChips()[0]).toContain('Runway clips');
@@ -291,7 +234,6 @@ describe('the bar while it is not pinned', () => {
 		await openPanel();
 		const pin = named('Pin the filters bar')!;
 		expect(pin.getAttribute('aria-pressed')).toBe('false');
-		// Over the press that saves, in the one column the two share.
 		expect(
 			[...pin.closest('.keeping')!.querySelectorAll('button')].map((one) =>
 				one.getAttribute('aria-label')
@@ -386,10 +328,6 @@ describe('the saved filter in force', () => {
 });
 
 describe('which narrowing a chip writes to', () => {
-	/*
-	 * The seam, and the reason this file was written. Getting either direction backwards is invisible
-	 * until somebody loses the filters they were looking at.
-	 */
 	it("the row's own cross navigates, because the row describes the SCREEN", () => {
 		draw('?tags=beach&media=video');
 
@@ -402,10 +340,6 @@ describe('which narrowing a chip writes to', () => {
 	});
 
 	it('the row goes on describing the screen while a kept filter is being edited', async () => {
-		/*
-		 * The screen's chips are shown during an edit: those under "Editing" are the filter's and
-		 * these are the screen's, and an edit does not change the screen.
-		 */
 		draw('?tags=beach&media=video');
 		await openPanel();
 		savedSearches.editing = {
@@ -420,13 +354,6 @@ describe('which narrowing a chip writes to', () => {
 	});
 
 	it("the row's cross still navigates WHILE an edit is open", async () => {
-		/*
-		 * The chips on this row are handed `address` explicitly rather than the seam, and this says
-		 * so. Pointed at the seam they would edit the draft while an edit was open, so taking a
-		 * filter off the screen would silently rewrite the filter being edited and leave the screen
-		 * as it was. With only chip-in-the-edit and column presses, that change would be invisible
-		 * to every other test.
-		 */
 		draw('?tags=beach&media=video');
 		await openPanel();
 		savedSearches.editing = {
@@ -446,8 +373,6 @@ describe('which narrowing a chip writes to', () => {
 	});
 
 	it('an edit writes the DRAFT and never the address', async () => {
-		/* The whole change. Ticking a column, or taking a chip off the edit, has to leave the screen
-		   exactly where it was, so `goto` must not be called at all. */
 		draw('?tags=beach');
 		await openPanel();
 		savedSearches.editing = {
@@ -492,11 +417,6 @@ describe('which narrowing a chip writes to', () => {
 });
 
 describe('one chip per value', () => {
-	/*
-	 * Two tags ticked in one column are one parameter, `tags=runway|Edited`, and one chip for it,
-	 * "runway or Edited", could only refuse both, so nothing could keep one tag and refuse the
-	 * other, on the bar or in a kept filter's editor. A chip per value is what a press refuses alone.
-	 */
 	function tagsIn(address: string): string[] {
 		return new URL(address, 'http://x').searchParams.getAll('tags');
 	}
@@ -570,8 +490,6 @@ describe('the panel the row drops open', () => {
 	});
 
 	it("holds the chips' row open while it is open, so the first pick moves nothing", async () => {
-		/* jsdom lays nothing out, so what is asserted is the fold the row's height keys on: the
-		   same before the first pick and once its chip is drawn. */
 		const row = () => [
 			host?.querySelector('.bar-fold')?.className,
 			host?.querySelector('.bar')?.className
@@ -604,16 +522,11 @@ describe('the panel the row drops open', () => {
 	});
 });
 
-/*
- * At a phone's width Filter and Sort are one control on the top bar, and it opens THIS: a sheet
- * from the bottom edge holding the orders and the facets, the same panel the desktop's drawer holds.
- */
 describe("the phone's sheet", () => {
 	afterEach(() => {
 		phoneWidth.yes = false;
 	});
 
-	/** The bar at a phone's width over a wall offering what `tools` says, with the sheet open. */
 	async function openSheet(tools: Record<string, unknown>, at = '?tags=beach') {
 		phoneWidth.yes = true;
 		held.url = new URL(`http://x/browse${at}`);
@@ -738,11 +651,6 @@ describe("the phone's sheet", () => {
 });
 
 describe('the columns, which are the half that writes through the seam', () => {
-	/*
-	 * Every tick in a column goes through `narrowing`, while a chip in the edit does not (the host
-	 * hands those the draft directly), so a test pressing only chips would leave the seam
-	 * untouched.
-	 */
 	it('ticking a column NAVIGATES while nothing is being edited', async () => {
 		draw('?tags=beach');
 		await openPanel();
@@ -778,8 +686,6 @@ describe('the columns, which are the half that writes through the seam', () => {
 	});
 
 	it('a column reads its three states from the DRAFT while one is being edited', async () => {
-		/* The read half of the same seam. Read from the address, a column would show the screen's
-		   choices while somebody was editing a filter that does not hold them. */
 		draw('?tags=beach');
 		await openPanel();
 		savedSearches.editing = {
@@ -794,15 +700,6 @@ describe('the columns, which are the half that writes through the seam', () => {
 	});
 });
 
-/*
- * THE SAME BAR OVER A WALL THAT IS NOT FILES.
- *
- * The panel's columns belong to the noun now, and so do two things this file owns: which parameters
- * in the address are FILTERS, and how a pick is spelled. The second is the one that cannot be seen
- * on screen and is the reason these are here: the entity routes read a repeated key as "either of
- * these" and know nothing about the pipe the file route uses for the same thing, so a pick written
- * in the file's grammar would produce an address that quietly matches nothing at all.
- */
 describe('a wall of people, which narrows its own rows', () => {
 	it('writes each picked value as its OWN parameter', async () => {
 		drawOverPeople();
@@ -818,9 +715,6 @@ describe('a wall of people, which narrows its own rows', () => {
 	});
 
 	it('a second value WIDENS the column rather than replacing the first', async () => {
-		/* Repeated keys are "either of these" to these routes. Written the file wall's way (one
-		   parameter holding `BLONDE|RED`), the server would look for a hair colour spelled with a
-		   pipe in it and the wall would empty itself the moment somebody used the column twice. */
 		drawOverPeople('?hair_color=RED');
 		await openPanel();
 
@@ -834,7 +728,6 @@ describe('a wall of people, which narrows its own rows', () => {
 	});
 
 	it('gives a row TWO states here too, off and on', async () => {
-		/* Off, on, off: the one click model every wall shares. Refusing is the chip's verb. */
 		drawOverPeople('?hair_color=BLONDE');
 		await openPanel();
 
@@ -846,19 +739,12 @@ describe('a wall of people, which narrows its own rows', () => {
 	});
 
 	it('draws a chip for a facet of the noun, and none for how the wall is PAGED', () => {
-		/* The order, the anchor and the page size are in that address too. A chip for one of those
-		   would offer a cross that changes where the wall starts rather than what is on it. */
 		drawOverPeople('?hair_color=BLONDE&sort=largest&from=01ABC&offset=60');
 
 		expect(barChips()).toEqual(['Hair color: Blonde']);
 	});
 
 	it("offers the filters kept HERE, and none of the library's", () => {
-		/*
-		 * A wall of people draws its own kept filters, because a filter records which wall it was
-		 * kept on. The negative half still holds: a file filter offered here would be a pill that
-		 * changes the link and moves nothing.
-		 */
 		drawOverPeople();
 		screenBar.show(FILTERS_PANEL);
 		flushSync();
@@ -872,8 +758,6 @@ describe('a wall of people, which narrows its own rows', () => {
 	});
 
 	it('still offers them over a wall of FILES, which is where they began', async () => {
-		/* The other side of the same key: the library draws the filters kept on the library, and the
-		   People one is not among them. */
 		draw('?tags=beach');
 		await openPanel();
 
@@ -885,15 +769,7 @@ describe('a wall of people, which narrows its own rows', () => {
 	});
 });
 
-/*
- * ONE CLICK MODEL ON EVERY WALL.
- *
- * The same panel sits over the library and over each entity wall, so a row has to answer a click
- * the same way on all of them: the first click picks it, the second takes it off. A second click
- * that turned the row into a refusal on some walls and not on others made one control two.
- */
 describe('a second click on a row, on every wall', () => {
-	/** The bar over `path`, showing `subject`, at the address `at`. */
 	function drawAt(path: string, subject: 'asset' | 'person' | 'site' | 'tag', at = '') {
 		if (drawn) unmount(drawn);
 		host?.remove();
@@ -906,7 +782,6 @@ describe('a second click on a row, on every wall', () => {
 		flushSync();
 	}
 
-	/** The first value in the first column that has one. */
 	function firstRow(): HTMLElement | undefined {
 		return host?.querySelector<HTMLElement>('.column .value') ?? undefined;
 	}
@@ -931,7 +806,6 @@ describe('a second click on a row, on every wall', () => {
 			expect(picked, 'the first click picked nothing').toHaveLength(1);
 			expect(picked[0][1].startsWith('-'), 'the first click refused the value').toBe(false);
 
-			/* The screen now carries the pick, as it would after the navigation. */
 			drawAt(path, subject, once.search);
 			await openPanel();
 			expect(firstRow()?.className, 'the pick did not read as chosen').toContain('on');
@@ -945,7 +819,6 @@ describe('a second click on a row, on every wall', () => {
 	}
 
 	it('takes a refused value off with one click, rather than cycling it back on', async () => {
-		/* A refusal is made on the chip; clicking the red row is somebody taking it back. */
 		drawAt('/browse', 'asset', '?media=-runway');
 		await openPanel();
 		expect(firstRow()?.className, 'the refusal did not read as refused').toContain('out');
@@ -958,13 +831,6 @@ describe('a second click on a row, on every wall', () => {
 
 describe('what the columns are counted against', () => {
 	it('carries EVERY value of another column, not just the last one written', async () => {
-		/*
-		 * A parameter may appear more than once (`?people=anna&people=-beth` is "Anna, and not
-		 * Beth"), and a question built with `Object.fromEntries` keeps the last entry of a repeated
-		 * name. Every other column would then be counted against the refusal alone: numbers that look
-		 * plausible in every screenshot and are wrong in all of them. The entity walls write every
-		 * multi-value pick as repeats, so this is the ordinary case there rather than a corner of it.
-		 */
 		draw('?people=anna&people=-beth');
 		await openPanel();
 
@@ -984,19 +850,12 @@ describe('what the columns are counted against', () => {
 });
 
 it('draws the chips a picked tile wrote, on a card tab whose wall is not files', () => {
-	/*
-	 * The bar shows the picks as chips over Seen with: the picks are in the address, and the chips
-	 * say they are in force.
-	 */
 	drawOverACardTab('?show=people&people=Jane+Else');
 
 	expect(barChips()).toEqual(['people: Jane Else']);
 });
 
 describe('the username a wall is narrowed to', () => {
-	/* `?username=` is not a word of the query language (the address carries the username's id) so
-	   it is not one of the named chips, and without its own it would be a filter in force that nothing
-	   on the row said. The words are the server's page answer, published by the wall. */
 	const esmewrenfield = { id: 'ac1', username: 'esmewrenfield', site: 'SomeSite', person_id: null };
 
 	function drawNarrowed(at: string, username: typeof esmewrenfield | { person_id: string } | null) {
@@ -1016,7 +875,6 @@ describe('the username a wall is narrowed to', () => {
 		drawNarrowed('?username=ac1', esmewrenfield);
 
 		expect(barChips()).toEqual(['username: @esmewrenfield on SomeSite']);
-		// Nobody is behind it, so the chip goes nowhere: a plain label with a cross.
 		expect(host?.querySelector('.filters a')).toBeNull();
 	});
 
@@ -1041,9 +899,6 @@ describe('the username a wall is narrowed to', () => {
 	});
 
 	it('is still drawn, as "a username", before the page has named it', () => {
-		/* The filter is in force whether or not it can be named: a username this viewer may not be
-		   shown is named nowhere, and a page still answering for the last username must not name this
-		   one. The cross is the way out in both cases. */
 		drawNarrowed('?username=ac2', esmewrenfield);
 
 		expect(barChips()).toEqual(['username: a username']);
@@ -1052,9 +907,6 @@ describe('the username a wall is narrowed to', () => {
 });
 
 describe('the folder a wall is narrowed to by its id', () => {
-	/* A History line's folder link writes `?in=<folder id>`, and the chip names the folder rather
-	   than drawing the id. The name is asked of the folder's own scoped read; one this viewer may
-	   not see is "a folder". */
 	const FOLDER = '01J5T6R7S8FGH1JKMNPQRSTVW2';
 
 	function answeringFolders(names: Record<string, string>) {
@@ -1121,9 +973,6 @@ describe('the folder a wall is narrowed to by its id', () => {
 });
 
 describe('the files of one History line', () => {
-	/* A History line's count opens `?filed=<site>~<source>~<day>`: exactly the files it counted.
-	   Not a word of the query language, so it has its own chip, in words, with the Site's name asked
-	   of the Site's own scoped read. */
 	function answeringSites(names: Record<string, string>) {
 		const usual = vi.mocked(api.get).getMockImplementation()!;
 		vi.mocked(api.get).mockImplementation(async (path, options) => {
@@ -1155,8 +1004,6 @@ describe('the files of one History line', () => {
 	});
 
 	it('says "a Site" where the Site cannot be named, and still draws the filter', async () => {
-		/* A Site this viewer may not be shown answers the same miss as one nobody made; the wall is
-		   empty for the same reason, and the cross is the way out. */
 		const restore = answeringSites({});
 		draw('?filed=s9~~');
 		await settle();
@@ -1189,9 +1036,6 @@ describe('the files of one History line', () => {
 });
 
 describe('a kept filter saved on a username wall', () => {
-	/* `username` is saveable like the named filters. The wall of one username's files can be kept (the row
-	   counts the username there), and a kept filter holding a username is not recognised on the same
-	   filters WITHOUT it, as if the username were not part of it. */
 	const esmewrenfield = { id: 'ac1', username: 'esmewrenfield', site: 'SomeSite', person_id: null };
 
 	function drawOnAUsername(at: string) {
@@ -1212,7 +1056,6 @@ describe('a kept filter saved on a username wall', () => {
 		expect(add, 'nothing offered to keep a wall narrowed to a username').not.toBeNull();
 		add?.click();
 		flushSync();
-		// The sheet is portalled out of the bar, so it is asked of the document.
 		const named = document.querySelector<HTMLInputElement>('form#keep-filter input');
 		named!.value = 'Her uploads';
 		named!.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1258,9 +1101,6 @@ describe('a kept filter saved on a username wall', () => {
 	});
 
 	it('lists what it keeps as the bar draws it, and nothing on the list acts', () => {
-		/* The sheet shows the filters being named as the chips they are on the row: the same
-		   component, so the same colours and the same words, and none of them can be taken off or
-		   followed from inside a sheet whose question is only the name. */
 		drawOnAUsername('?username=ac1');
 		host?.querySelector<HTMLElement>('[aria-label="Add to saved filters"]')?.click();
 		flushSync();
@@ -1274,10 +1114,6 @@ describe('a kept filter saved on a username wall', () => {
 	});
 
 	it('wears the funnel with a plus, not the floppy disk', () => {
-		/* Keeping the filtering is drawn with the filtering's own mark plus an add. A floppy disk
-		   says "write a file down", and is what a copy saved to the device wears in History,
-		   so the same glyph on both would be one picture for two acts. Read from the generated map
-		   because that is what `Icon` draws: a name missing from the font renders nothing at all. */
 		expect(
 			codepoints,
 			'the generated icon map predates this glyph: run `npm run fonts` (the build does)'
@@ -1333,11 +1169,6 @@ describe('a kept filter saved on a username wall', () => {
 });
 
 describe('a kept filter goes on the screen it was pressed on', () => {
-	/*
-	 * A kept filter applies to the screen it is pressed on: sending it to `/browse` from a person's
-	 * Files tab would leave the person for the whole library, and from the People wall would write
-	 * a people filter onto the file grid.
-	 */
 	function drawAt(path: string, published: Record<string, unknown>) {
 		held.url = new URL(`http://x${path}`);
 		held.gone.length = 0;
@@ -1369,7 +1200,6 @@ describe('a kept filter goes on the screen it was pressed on', () => {
 		expect(went.searchParams.get('show')).toBe('files');
 		expect(went.searchParams.getAll('tags')).toEqual(['runway']);
 		expect(went.searchParams.get('people')).toBe('Anna');
-		// A place in the previous answer is not a place in the new one.
 		expect(went.searchParams.has('from')).toBe(false);
 	});
 
@@ -1407,12 +1237,6 @@ describe('a kept filter goes on the screen it was pressed on', () => {
 	});
 });
 
-/*
- * Pointing at what filters, on a screen that filters something else. Theater hands the bar a
- * filtering with `pointing` on it, and the bar spreads it over the two things that narrow the
- * cells: the chips on the row and the columns in the panel. Not the columns while a kept filter is
- * being edited, because then they filter a draft that is not on screen.
- */
 describe('pointing at what narrows', () => {
 	function drawOverACell() {
 		held.url = new URL('http://x/theater');
@@ -1455,7 +1279,6 @@ describe('pointing at what narrows', () => {
 			) as HTMLButtonElement | null
 		)?.click();
 		if (choose.mock.calls.length === 0) {
-			// The panel draws the kept filters under their own heading; press the first one by its name.
 			const press = [...host.querySelectorAll('button')].find((one) =>
 				one.textContent?.includes('Runway clips')
 			);
@@ -1532,7 +1355,6 @@ describe('a wall of things reads a refusal and the words as the wall of files do
 		flushSync();
 	}
 
-	/** The query the panel sent with its count of one column, alone or with the others. */
 	function countedWith(path: string): Record<string, unknown> | undefined {
 		const asked = vi
 			.mocked(api.get)
@@ -1543,7 +1365,6 @@ describe('a wall of things reads a refusal and the words as the wall of files do
 
 	it('refuses one value from its chip and leaves the other values of that facet', () => {
 		drawOverPeople('?hair_color=BLONDE&hair_color=RED');
-		/* The chips are drawn in the address's order, so the second is RED. */
 		const chip = host?.querySelectorAll<HTMLElement>('.filters .chip')[1];
 		const press = chip?.querySelector<HTMLElement>('button.body');
 		expect(press, 'the chip on a wall of people offered no refusal').toBeTruthy();
@@ -1578,8 +1399,6 @@ describe('a wall of things reads a refusal and the words as the wall of files do
 		chip?.querySelector<HTMLElement>('button.body')?.click();
 		flushSync();
 
-		/* Both refused, as one refusal: the panel's own writer keeps a column's refused values
-		   together, and "not video or image" is the same set as the two written apart. */
 		const gone = new URL(held.gone[0] ?? '', 'http://x');
 		expect(gone.searchParams.getAll('media')).toEqual(['-video|image']);
 	});
@@ -1682,8 +1501,6 @@ describe('a chip on a wall of files naming a thing by its id', () => {
 });
 
 describe('a chip naming one file by its id', () => {
-	/* `like` and `same_music` take a file's ID. A chip arrived at by the file menu or a pasted link
-	   asks the file's own read for its name; one this viewer may not have stays the ID. */
 	const SEEN = '01ARZ3NDEKTSV4RRFFQ69G5FB0';
 	const UNSEEN = '01ARZ3NDEKTSV4RRFFQ69G5FB1';
 
@@ -1723,8 +1540,6 @@ describe('a chip naming one file by its id', () => {
 });
 
 describe('a chip naming one person by their id', () => {
-	/* `unnamed_face` takes a person's ID: the line under the faces on their page writes it. The
-	   chip asks the person's own read for the name, so it never reads as an ID. */
 	const PERSON = '01ARZ3NDEKTSV4RRFFQ69G5FC0';
 
 	it('draws the folder files with a face still unnamed as the person they are filed under', async () => {

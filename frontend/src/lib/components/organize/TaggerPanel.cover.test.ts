@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The pile's two states and their pages, and what is said when an answer is refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Snippet } from 'svelte';
 
@@ -29,7 +28,6 @@ import { PAGE, type Match, type MatchState } from '$lib/entity/tagger.svelte';
 import { noServerAt } from '../../../test-setup';
 import TaggerPanel from './TaggerPanel.svelte';
 
-/* What fields are called, and the account's settings, are other files' business. */
 noServerAt('/api/records/fields', '/api/settings');
 
 let host: HTMLElement;

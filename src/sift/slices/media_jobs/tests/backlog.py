@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run pressed over a backlog far larger than a page, played on a fake clock through the ledger and
-Activity's rows: the library's count of what lacks the product, the run's tasks handed out a page at
-a time, each task finished at a fixed cost on the run's share of the pool. Every minute's time left
-is set beside the truth: the files truly left at the run's own wall pace."""
 
 from __future__ import annotations
 
@@ -29,40 +25,26 @@ from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import TICK, Clock, _nothing, _Pool
 
 PAGE = 1000
-#: Seconds a task takes that ends with a verdict and no work.
 VERDICT = 0.05
 
 
 @dataclass
 class Backlog:
-    """One run over the library for one product: its page and file job types, and the counted type
-    the library's count of what lacks it is kept under."""
-
     family: Family
     page: str
     task: str
     counted: str
     product: str
     left: int
-    #: Worker seconds one file costs, and the pool's workers this run gets.
     cost: float
     workers: float
-    #: When the library's count of what lacks it is first kept, in seconds of the run.
     kept_after: float = 0.0
-    #: A run over some folders, and whether it was pressed before its count was kept: then its
-    #: weight is only what its pages have handed out.
     folders: bool = False
     weighing: bool = False
-    #: A second product the same task makes, its counted type and the share of the files that
-    #: lack it too: a file lacking both is still one task.
     also: tuple[str, str, float] | None = None
-    #: The share of its tasks that end in `VERDICT` seconds with a verdict (a file away or
-    #: unreadable), spread evenly through the run; the rest cost `cost`.
     verdicts: float = 0.0
-    #: The run's files are videos first and this many pictures after them, each at `picture_cost`.
     pictures: int = 0
     picture_cost: float = 0.0
-    #: Files the read has waiting with none of them queued: away, so never taken in.
     unread: int = 0
     total: int = 0
     live: int = 0
@@ -75,16 +57,13 @@ class Backlog:
 
     @property
     def pace(self) -> float:
-        """Wall seconds a file, the run's own: its share of the pool at its mean cost."""
         return ((1 - self.verdicts) * self.cost + self.verdicts * VERDICT) / self.workers
 
     @property
     def kind(self) -> str:
-        """What the next file is."""
         return "video" if self.left > self.pictures and self.pictures else "image"
 
     def by_kind(self, files: int, left: int | None = None) -> dict[str, float]:
-        """The next `files` of those left, by kind."""
         videos = max(0, (self.left if left is None else left) - self.pictures)
         if not self.pictures:
             return {"image": float(files)}
@@ -92,7 +71,6 @@ class Backlog:
         return {kind: n for kind, n in found.items() if n}
 
     def seconds_left(self) -> float:
-        """What the files left really take, at what each costs over the run's workers."""
         kinds = self.by_kind(self.left)
         if not self.pictures:
             return self.left * self.pace
@@ -100,7 +78,6 @@ class Backlog:
         return (videos + kinds.get("image", 0.0) * self.picture_cost) / self.workers
 
     def next_cost(self) -> float:
-        """What the next task costs: a verdict's seconds for its share of the tasks."""
         n = self.total - self.left
         quick = int((n + 1) * self.verdicts) > int(n * self.verdicts)
         return VERDICT if quick else self.cost
@@ -126,7 +103,6 @@ def register(runs: list[Backlog]) -> None:
 
 
 def _hand_out(run: Backlog) -> bool:
-    """A page hands out the next thousand once the tasks before it are all taken."""
     if run.live == 0 and run.left > 0:
         run.live = min(PAGE, run.left)
         run.handed += run.live
@@ -143,7 +119,6 @@ async def play(
     before: tuple[tuple[str, float, int], ...] = (),
     old: bool = False,
 ) -> list[Backlog]:
-    """Each run through `minutes` of its work on the fake clock, its row read once a minute."""
     register(runs)
     clock = Clock()
     clock.now = 0.0
@@ -202,7 +177,6 @@ async def play(
 
 
 def _work_mixed(run: Backlog, book: ledger_module.Ledger) -> None:
-    """A tick of a run whose tasks cost unlike amounts: its workers' seconds spent task by task."""
     run.owed += TICK * run.workers
     while run.live > 0 and run.owed >= (cost := run.next_cost()):
         run.owed -= cost
@@ -213,7 +187,6 @@ def _work_mixed(run: Backlog, book: ledger_module.Ledger) -> None:
 
 
 def _work_by_kind(run: Backlog, book: ledger_module.Ledger) -> None:
-    """A tick of a run of videos, then pictures: its workers' seconds spent file by file."""
     run.owed += TICK * run.workers
     while run.live > 0:
         kind = run.kind

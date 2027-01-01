@@ -1,26 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every statement Sift gives its library compiles on this SQLite, with room to spare.
-
-SQLite 3.54 refuses a table named in a WITH once the statement holds `SQLITE_LIMIT_EXPR_DEPTH`
-cursors ("VIEWs and/or subqueries nested too deep"), a limit no higher than 1,000 at run time.
-What a WITH names is written in again at every use, whatever it is marked, and a view wherever it is
-read, so a short text can hold hundreds, and a page past the limit answers 500. Each statement is
-compiled here under `MOST`, on an empty library.
-
-Found, so that none is missed:
-
-- a statement a module holds, whole or in a table of them: read off every module;
-- a statement a function puts together: by the syntax of the source, any function whose answer is
-  handed to the database (`handed`), and any named `*_query` or `*_position`. Each is asked with
-  `GIVEN`, by the names of its parameters. A new one fails until `GIVEN` says what it is asked with,
-  or `NOT_ASKED` why it is not.
-
-Not measured: a statement put together inside a method, not by a function; one over a table only
-its feature makes as it runs; and a trigger's body, which its own test compiles.
-
-Where a kept count is read by two texts, both are compiled. A held read is compiled as the two
-statements it runs as, over its table.
-"""
 
 from __future__ import annotations
 
@@ -57,21 +35,16 @@ from sift.slices.browse.router import MAX_FACET_COLUMNS
 
 pytestmark = pytest.mark.gate
 
-#: What the engine is built with, and the most of it any one statement may need.
 CEILING = 1_000
 MOST = 850
-#: Measured closely only from here: nearly every statement needs less.
 CLOSELY_FROM = 200
 
 SOURCE = Path(sift.__file__).parent
-#: The calls that hand the database a statement.
 _RUNS = {"fetch_all", "fetch_held", "fetch_one", "sweep_all", "execute", "execute_fetchall"}
 _BUILDS = re.compile(r"_(query|position)$")
-#: What a builder's answer is annotated as.
 _GIVES = {"str", "HeldRead", "str | HeldRead"}
 
 _WHOLE = re.compile(r"\s*(SELECT|WITH|INSERT|REPLACE|UPDATE|DELETE)\b")
-#: A template another text fills.
 _UNFILLED = re.compile(r"<<\w+>>|\{\{\w+\}\}|\{\w*\}")
 
 
@@ -81,11 +54,8 @@ def _filter(*conditions: str) -> str:
     )
 
 
-#: A filter naming one of everything a file is filed under.
 FILTER = _filter("tags", "people", "sites", "usernames", "collections", "photo_sets", "songs")
-#: The condition a panel's columns are asked under, as many columns as one request names.
 ONE_CONDITION = _filter("tags")
-#: The panel's columns read off the kept counts, each also turned round for a guest.
 _KEPT_COLUMN = re.compile(r"facets\w*\.\w*(COLUMNS|MATCHED|BY_NAME)\b")
 _LISTS = ("SELECT asset_id AS id FROM asset_tags",)
 
@@ -94,7 +64,6 @@ _DERIVATIVES = cast(Lack, identity_counts.lacks_derivative(tuple(DerivativeKind)
 _NO_MORE: dict[str, object] = {}
 _WITHIN = Within("a.size_bytes > ?")
 
-#: What each parameter of a builder is given, the first beside each of the others in turn.
 GIVEN: dict[str, Sequence[object]] = {
     "where": ("1", FILTER),
     "rows": ("1", "1 = 1 AND 2 = 2"),
@@ -125,7 +94,6 @@ GIVEN: dict[str, Sequence[object]] = {
     "user": (None, ":user"),
     "params": ({}, {"job_type": "scan"}, {"job_type": "scan", "state": "queued"}),
 }
-#: The builders whose parameters go together, or mean something of their own.
 TOGETHER: dict[str, Callable[[], Iterator[Mapping[str, object]]]] = {
     "facet_query": lambda: (
         {"where": where, "joins": joins, "value": value, "theirs": theirs}
@@ -188,7 +156,6 @@ TOGETHER: dict[str, Callable[[], Iterator[Mapping[str, object]]]] = {
         {"term": Term(identity_counts._term(one))} for one in (_FINGERPRINT, _DERIVATIVES)
     ),
 }
-#: The builders not asked here, each with why.
 NOT_ASKED: dict[str, str] = {
     "their_sort": "gives the name of an order, not a statement",
     "_tag_files": "gives one of the statements its module holds",
@@ -207,7 +174,6 @@ NOT_ASKED: dict[str, str] = {
 
 
 def _together() -> Iterator[list[tuple[str, str, str, str]]]:
-    """A panel's columns as many as one request names, in their order."""
     every = [(joins, value, "", "") for joins, value in FACETS.values()]
     for at in range(0, len(every), MAX_FACET_COLUMNS):
         yield every[at : at + MAX_FACET_COLUMNS]
@@ -240,7 +206,6 @@ def _texts_of(module: Any) -> list[str]:
 
 
 def held(modules: Mapping[str, Any]) -> dict[str, str]:
-    """Every whole statement a module holds, once, by where it is."""
     found: dict[str, str] = {}
     for name, module in modules.items():
         for held_as, value in vars(module).items():
@@ -251,8 +216,6 @@ def held(modules: Mapping[str, Any]) -> dict[str, str]:
 
 
 def handed(source: str) -> set[str]:
-    """The names of the functions a module's own hand to the database the answer of, wherever the
-    answer waits in a name first."""
     found: set[str] = set()
     for one in ast.walk(ast.parse(source)):
         if not isinstance(one, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -296,7 +259,6 @@ def _answers(
 
 
 def builders(modules: Mapping[str, Any]) -> dict[str, Callable[..., str | HeldRead]]:
-    """Every function that puts a statement together, by its name."""
     given: set[str] = set()
     for path in SOURCE.rglob("*.py"):
         if "tests" not in path.parts and "testing" not in path.parts:
@@ -316,7 +278,6 @@ def builders(modules: Mapping[str, Any]) -> dict[str, Callable[..., str | HeldRe
 
 
 def asked(name: str, build: Callable[..., str | HeldRead]) -> Iterator[Mapping[str, object]]:
-    """What a builder is asked with: the first of each parameter, then each other in turn."""
     if name in TOGETHER:
         yield from TOGETHER[name]()
         return
@@ -329,8 +290,6 @@ def asked(name: str, build: Callable[..., str | HeldRead]) -> Iterator[Mapping[s
 
 
 def built(modules: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, HeldRead]]:
-    """Every statement those functions give, by what they were asked; and one held read of each
-    table such a statement needs."""
     found: dict[str, str] = {}
     tables: dict[str, HeldRead] = {}
     for name, build in builders(modules).items():
@@ -340,7 +299,6 @@ def built(modules: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, HeldRea
             try:
                 gives = build(**given)
             except (ValueError, KeyError):
-                # An order or a drive it has no form for.
                 continue
             said = {one: value for one, value in given.items() if value not in (None, "1")}
             told = ", ".join(
@@ -352,12 +310,10 @@ def built(modules: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, HeldRea
                 found.setdefault(gives.read, f"{name}({told}) read")
             else:
                 found.setdefault(gives, f"{name}({told})")
-    # Two of one label: what tells them apart is past where it is cut.
     return {f"{at} #{n}": sql for n, (sql, at) in enumerate(found.items(), 1)}, tables
 
 
 def forms(sql: str) -> list[str]:
-    """The texts the engine is given for a statement: two where a kept count is read by two."""
     if importlib.util.find_spec("sift.kernel.db_two_texts") is None:
         return [sql]
     two_texts = importlib.import_module("sift.kernel.db_two_texts")
@@ -373,10 +329,8 @@ def _bound(sql: str) -> object:
 
 
 def refusal(connection: sqlite3.Connection, sql: str, room: int) -> str | None:
-    """What the engine says to a statement given this much room; None where it compiles."""
     connection.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, room)
     try:
-        # Sift's own text: compiled, never run.
         # nosemgrep: sift-no-string-built-sql
         connection.execute("EXPLAIN " + sql, _bound(sql))  # type: ignore[arg-type]
     except sqlite3.Error as error:
@@ -384,14 +338,11 @@ def refusal(connection: sqlite3.Connection, sql: str, room: int) -> str | None:
     return None
 
 
-#: Its words past the limit, by cursors and by how deep one expression goes.
 _TOO_DEEP = re.compile("nested too deep|Expression tree is too large")
-#: Past the limit it can also call a table the statement's own WITH names missing.
 _MISSING = re.compile(r"no such table: (\w+)")
 
 
 def too_deep(said: str | None, sql: str) -> bool:
-    """Whether the engine's answer is a refusal for size, in either wording."""
     if said is None:
         return False
     if _TOO_DEEP.search(said):
@@ -404,8 +355,6 @@ def too_deep(said: str | None, sql: str) -> bool:
 
 
 def needs(connection: sqlite3.Connection, sql: str) -> int:
-    """The least room a statement compiles in, at least `CLOSELY_FROM`; one past the ceiling where
-    the engine refuses it outright."""
     said = refusal(connection, sql, CLOSELY_FROM)
     if not too_deep(said, sql):
         return CLOSELY_FROM
@@ -519,6 +468,5 @@ def test_a_refusal_is_known_in_both_wordings() -> None:
     assert too_deep("VIEWs and/or subqueries nested too deep", held)
     assert too_deep("no such table: relevance", held)
     assert too_deep("no such table: kept", held)
-    # A table the statement never names in its WITH is missing, not too deep.
     assert not too_deep("no such table: assets_gone", held)
     assert not too_deep(None, held)

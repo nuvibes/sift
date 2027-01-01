@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a sitting keeps beyond its time: what it was opened from, what happened inside it, the
-client it happened on, and who and what the file carried then. And the User's own say over it.
-
-Each of these is a fact that cannot be worked out afterwards, so each is asserted as it lands in the
-row, and each NULL is asserted where it means "not recorded" rather than "none".
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import sift.main  # noqa: F401 (every component registers its schema and its history clearing)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.client import CLIENT_HEADER, DEVICE_COOKIE_NAME
 from sift.kernel.db import Database
@@ -73,15 +67,10 @@ async def _piece(
     )
 
 
-# --- inside a sitting ----------------------------------------------------------------------------
-
-
 @pytest.mark.unit
 async def test_what_happened_inside_a_sitting_adds_up_across_its_pieces(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The start is the first piece's; the seeks follow each other; the time at each speed, the
-    time full screen and the passes through the end add; magnified stays once it was."""
     await _piece(
         temp_db,
         actors,
@@ -127,8 +116,6 @@ async def test_what_happened_inside_a_sitting_adds_up_across_its_pieces(
 async def test_seeks_past_the_cap_are_counted_and_not_kept(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A sitting scrubbed for an hour is still one row: the pairs stop at the cap, the count goes
-    on, so a reader can tell how many were let go."""
     many = tuple((n * 1_000, n * 1_000 + 500) for n in range(MOST_SEEKS - 2))
     await _piece(
         temp_db,
@@ -160,8 +147,6 @@ async def test_seeks_past_the_cap_are_counted_and_not_kept(
 async def test_speeds_past_the_cap_are_let_go_and_those_kept_go_on_adding(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A browser that sends a new speed every piece cannot grow the row: once the cap is reached a
-    speed already kept still adds its time and a new one is not kept."""
     first = {1.0 + n / 10: 1_000 for n in range(MOST_SPEEDS)}
     await _piece(temp_db, actors, world, watch_ms=1_000, already=None, inside=Inside(speeds=first))
     await _piece(
@@ -182,8 +167,6 @@ async def test_speeds_past_the_cap_are_let_go_and_those_kept_go_on_adding(
 async def test_an_unreadable_seek_list_or_speed_map_is_started_again_from_the_next_piece(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A stored value the reader cannot parse is not carried forward and does not refuse the
-    piece: the next piece's own seeks and speeds are what the sitting keeps."""
     await _piece(
         temp_db,
         actors,
@@ -211,9 +194,6 @@ async def test_an_unreadable_seek_list_or_speed_map_is_started_again_from_the_ne
 async def test_a_piece_that_measured_nothing_inside_leaves_it_unrecorded(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """NULL is "not recorded", which is what every sitting before this reads as and what an older
-    client sends; a later piece that does measure counts from itself, never from an invented zero
-    for the piece before it."""
     await _piece(temp_db, actors, world, watch_ms=1_000, already=None, inside=Inside())
     row = await _row(temp_db)
     for column in (
@@ -235,9 +215,6 @@ async def test_a_piece_that_measured_nothing_inside_leaves_it_unrecorded(
     )
     row = await _row(temp_db)
     assert row["completions"] == 1 and row["fullscreen_ms"] is None
-
-
-# --- where, on what, about what -----------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -274,8 +251,6 @@ async def test_the_thing_opened_from_and_the_client_are_written_by_the_first_pie
 async def test_a_sitting_keeps_what_its_file_carried_and_a_rename_does_not_rewrite_it(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Ids in the row, names kept once per name: a second sitting under the same names writes no
-    name, a rename writes one more, and the first sitting's ids are untouched by an unlink."""
     about = await about_of(temp_db, access, actors.admin, world.solo)
     assert [one.id for one in about.people] == [world.person]
     assert [one.id for one in about.tags] == [world.tag]
@@ -357,13 +332,8 @@ async def test_a_song_is_kept_with_its_name(
     assert ("song", song, "A Quiet Harbour") in await _names(temp_db)
 
 
-# --- the User's own say -------------------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_a_second_clearing_under_one_name_is_refused_and_the_first_stays() -> None:
-    """Two features clearing under one name would leave one part of a User's history kept after
-    Clear, so the second is refused at import rather than quietly replacing the first."""
 
     async def another(_connection: object, _user_id: str) -> int:
         return 0
@@ -405,9 +375,6 @@ async def test_clear_takes_the_sittings_the_names_and_the_theater_sessions_of_on
         assert [str(row["user_id"]) for row in rows] == [actors.guest.id], table
 
 
-# --- through the route ----------------------------------------------------------------------------
-
-
 @pytest.mark.integration
 def test_the_route_stamps_the_client_and_keeps_a_folder_it_was_opened_from(
     client: TestClient, library: Library
@@ -439,7 +406,6 @@ def test_the_route_stamps_the_client_and_keeps_a_folder_it_was_opened_from(
     assert (row["opened_from"], row["opened_from_id"]) == ("folder", folder)
     assert (row["device_id"], row["client_kind"]) == ("a-device-0123456789", "tablet")
     assert row["start_ms"] == 2_000 and json.loads(row["seek_log"]) == [[2_500, 9_000]]
-    # A speed nobody can play at is dropped, not refused: the report arrives from a closing page.
     assert json.loads(row["speeds"]) == {"1": 600, "2": 400}
     assert (row["fullscreen_ms"], row["completions"], row["magnified"]) == (300, 0, None)
 
@@ -485,8 +451,6 @@ def test_a_sitting_opened_from_a_search_keeps_the_record_of_that_search(
 
 @pytest.mark.integration
 def test_a_search_with_no_words_is_tied_to_no_record(client: TestClient, library: Library) -> None:
-    """Blank words name no search, so the sitting keeps no link even where some record's subject
-    is blank too: a sitting is tied to the search a person typed, never to a guess."""
     user_id = sign_in(client)
     write(
         db_path(client),
@@ -525,8 +489,6 @@ def test_insights_is_a_screen_a_file_is_opened_from(client: TestClient, library:
 def test_a_paused_history_writes_no_sitting_and_still_counts_the_view(
     client: TestClient, library: Library
 ) -> None:
-    """The pause is the User's: no sitting while it is on. The view count and the resume point are
-    not the record and go on working, or nothing could be picked up where it was left."""
     user_id = sign_in(client)
     asset_id = library.id_of("h264")
     assert client.put("/api/settings", json={"values": {"history.keep": False}}).status_code == 204

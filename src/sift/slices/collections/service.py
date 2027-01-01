@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The writes behind a manual collection; nothing on disk moves, and scoped reads live elsewhere."""
 
 from __future__ import annotations
 
@@ -44,20 +43,16 @@ from sift.kernel.wiring import Part
 
 log = get_logger(__name__)
 
-#: Items the first write of an add or a removal carries; later writes are sized by `PagePacer`.
 PAGE_FIRST = PRESS_FIRST_PAGE
 PAGE_MOST = PRESS_MOST_PAGE
 
 
 def _and_the_actor(told: Audience, actor: Actor) -> Audience:
-    """The audience of a membership write, plus whoever made it, who is otherwise never told."""
     if actor.kind == ACTOR_USER and actor.id:
         return told | Audience.of_user(actor.id)
     return told
 
 
-# The same `tags` table every other kind of thing uses: one vocabulary.
-#: `added_at` is bound, never defaulted: a NULL would read as a row from before the column.
 _TAG = "INSERT OR IGNORE INTO collection_tags (collection_id, tag_id, added_at) VALUES (?, ?, ?)"
 _UNTAG = "DELETE FROM collection_tags WHERE collection_id = ? AND tag_id = ?"
 
@@ -74,8 +69,6 @@ SELECT t.* FROM tags t
 
 @dataclass(frozen=True, slots=True)
 class Collection:
-    """A collection as the row holds it, unscoped, for a write to check itself; never sent out."""
-
     id: str
     name: str
     cover_asset_id: str | None
@@ -93,7 +86,6 @@ def collection_from_row(row: Row) -> Collection:
     )
 
 
-#: `owner_id` is whose shelf it is, `created_by_user_id` who made it: equal today, not for ever.
 _INSERT_COLLECTION = """
 INSERT INTO collections
   (id, name, name_sort, cover_asset_id, owner_id, created_at, created_by_kind,
@@ -102,10 +94,8 @@ VALUES (?, ?, ?, NULL, ?, ?, 'user', ?)
 RETURNING *
 """
 
-# Names are not unique: two shortlists can both be "best of".
 _RENAME_COLLECTION = "UPDATE collections SET name = ?, name_sort = ? WHERE id = ? RETURNING *"
 
-# An upsert: nothing writes a state row until somebody hides the collection.
 _SET_VAULT = """
 INSERT INTO collection_user_state (collection_id, user_id, hidden, hidden_at, updated_at)
 VALUES (?, ?, ?, ?, ?)
@@ -115,7 +105,6 @@ ON CONFLICT(collection_id, user_id) DO UPDATE SET
     updated_at = excluded.updated_at
 """
 
-# Upserts, as the vault write is: most of these rows do not exist yet.
 _SET_FAVORITE = """
 INSERT INTO collection_user_state (collection_id, user_id, favorite, updated_at)
 VALUES (?, ?, ?, ?)
@@ -134,13 +123,10 @@ ON CONFLICT(collection_id, user_id) DO UPDATE SET
 RETURNING favorite, rating
 """
 
-# The moment is written with the file, always: one write, both columns, or neither.
-#: The file a cover names and which moment of it; visibility is settled either side of this.
 _CHOSEN_COVER = (
     "SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM collections WHERE id = ?"
 )
 
-#: One statement writes every cover pointer, so an entity can only ever have one cover.
 _SET_COVER = (
     "UPDATE collections SET cover_asset_id = ?, cover_at_ms = ?, cover_upload_id = ?, cover_frame = ?,"
     " cover_cleared_at = ?, cover_by_default = NULL WHERE id = ? RETURNING *"
@@ -148,16 +134,13 @@ _SET_COVER = (
 
 _DELETE_COLLECTION = "DELETE FROM collections WHERE id = ? RETURNING id"
 
-#: What one collection is called, for the snapshot an event carries.
 _COLLECTION_NAME = "SELECT name FROM collections WHERE id = ?"
 
 
 def _opinion_of(row: Row) -> tuple[bool, int | None]:
-    """The heart and the stars off a row the two writes above hand back."""
     return bool(row["favorite"]), (None if row["rating"] is None else int(row["rating"]))
 
 
-# `DO NOTHING` rather than a lookup first: the insert is the check.
 _ADD_ITEM = """
 INSERT INTO collection_items (collection_id, asset_id, added_at) VALUES (?, ?, ?)
 ON CONFLICT DO NOTHING
@@ -165,7 +148,6 @@ ON CONFLICT DO NOTHING
 
 _REMOVE_ITEM = "DELETE FROM collection_items WHERE collection_id = ? AND asset_id = ?"
 
-# The cover cannot outlive its item: cleared whenever it is no longer held.
 _DROP_STALE_COVER = """
 UPDATE collections SET cover_asset_id = NULL
  WHERE id = ?
@@ -177,9 +159,6 @@ _ITEMS = "SELECT asset_id FROM collection_items WHERE collection_id = ? ORDER BY
 
 _HOLDS_ITEM = "SELECT 1 FROM collection_items WHERE collection_id = ? AND asset_id = ?"
 
-#: Everybody but an admin who is shown one collection: its maker, and anybody with a file in it they
-#: may see, unless it is a guest's own, which nobody else is told of. A seek per user, of whom there
-#: are few.
 _SHOWN_TO = splice(
     """
 SELECT u.id FROM users u
@@ -198,7 +177,6 @@ SELECT u.id FROM users u
 
 
 def shown_to(collection_id: str) -> Callable[[Connection], Awaitable[Audience]]:
-    """Who a change to one collection is told to: every admin and whoever is shown it."""
 
     async def resolve(connection: Connection) -> Audience:
         rows = await connection.execute_fetchall(_SHOWN_TO, {"collection": collection_id})
@@ -208,8 +186,6 @@ def shown_to(collection_id: str) -> Callable[[Connection], Awaitable[Audience]]:
 
 
 class CollectionService:
-    """Collection writes, and the unscoped reads they check themselves against."""
-
     def __init__(
         self,
         database: Database,
@@ -225,7 +201,6 @@ class CollectionService:
         return int(self._clock())
 
     async def create(self, name: str, *, owner_id: str, actor: Actor) -> Collection:
-        """A new, empty collection: flat, with no cover, and out of the vault."""
         async with telling(
             self._db, Audience.of_user(owner_id).widened_to_admins(), About.LIBRARY
         ) as connection:
@@ -244,7 +219,6 @@ class CollectionService:
         return collection_from_row(rows[0])
 
     async def rename(self, collection_id: str, name: str, *, actor: Actor) -> Collection | None:
-        """Rename, recording the old name; None when there is no such collection."""
         was_called = await self._name_of(collection_id)
         async with telling(self._db, shown_to(collection_id), About.LIBRARY) as connection:
             rows = list(
@@ -265,10 +239,8 @@ class CollectionService:
     async def set_favorite(
         self, viewer: Viewer, collection_id: str, *, favorite: bool
     ) -> tuple[bool, int | None]:
-        """Heart a collection, or take the heart off, for this viewer; the route resolves it."""
         now = self._now()
         async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
-            # Read before the upsert, which is the statement that destroys it.
             before = await opinion_before(
                 connection,
                 subject_kind="collection",
@@ -296,7 +268,6 @@ class CollectionService:
     async def set_rating(
         self, viewer: Viewer, collection_id: str, *, rating: int | None
     ) -> tuple[bool, int | None]:
-        """Set the stars, or clear them with None."""
         now = self._now()
         async with telling(self._db, Audience.of_user(viewer.id), About.MINE) as connection:
             before = await opinion_before(
@@ -324,9 +295,7 @@ class CollectionService:
         return _opinion_of(rows[0])
 
     async def set_vault(self, viewer: Viewer, collection_id: str, *, vault: bool) -> None:
-        """Hide a collection, or bring it back, for this user; the caller resolves it."""
         now = self._now()
-        # The hide and the note that makes cached pictures unreachable go together.
         async with visibility_hiding.pressed(
             self._db, viewer.id, "collection", collection_id, hidden=vault
         ) as connection:
@@ -340,7 +309,6 @@ class CollectionService:
             await connection.execute(
                 _SET_VAULT, (collection_id, viewer.id, int(vault), now if vault else None, now)
             )
-            # `hidden_at` is cleared on bringing back; this is what remembers it was ever hidden.
             await record_opinion(
                 connection,
                 user_id=viewer.id,
@@ -353,10 +321,7 @@ class CollectionService:
             )
             announce(await bump_cache_stamp(connection, viewer.id), About.LIBRARY)
 
-    # --- tags on a collection ------------------------------------------------------------
-
     async def tags_of(self, collection_id: str, viewer: Viewer | None = None) -> list[Row]:
-        """The tags on one collection this viewer is shown, by name."""
         return await self._db.fetch_all(
             _TAGS_OF_COLLECTION, {"subject": collection_id} | tag_seen_binds(viewer)
         )
@@ -369,13 +334,11 @@ class CollectionService:
                 await connection.execute(_UNTAG, (collection_id, tag_id))
 
     async def holds(self, collection_id: str, asset_id: str) -> bool:
-        """Whether the collection holds this item. Unscoped: the caller resolves the asset first."""
         return await self._db.fetch_one(_HOLDS_ITEM, (collection_id, asset_id)) is not None
 
     async def chosen_cover(self, collection_id: str) -> ChosenCover:
-        """What this collection is drawn as: an uploaded picture, or a file and a moment of it."""
         row = await self._db.fetch_one(_CHOSEN_COVER, (collection_id,))
-        if row is None:  # pragma: no cover (the route resolved the collection a line ago)
+        if row is None:  # pragma: no cover
             return ChosenCover()
         return chosen_from_row(row)
 
@@ -389,9 +352,7 @@ class CollectionService:
         actor: Actor,
         frame: CoverFrame | None = None,
     ) -> Collection | None:
-        """Set or clear the cover; the caller checks the asset. None when there is no such one."""
         async with telling(self._db, shown_to(collection_id), About.LIBRARY) as connection:
-            # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (collection_id,)))
             change = cover_change(
                 chosen_from_row(was[0]) if was else ChosenCover(),
@@ -408,7 +369,6 @@ class CollectionService:
                 )
             )
             if rows:
-                # The still is the object, so a chosen cover shows on the file's own pane too.
                 await record_event(
                     connection,
                     actor=actor,
@@ -420,9 +380,7 @@ class CollectionService:
         return collection_from_row(rows[0]) if rows else None
 
     async def delete(self, collection_id: str, *, actor: Actor) -> list[str] | None:
-        """Delete a collection, its rows and its grants (grants first); returns its assets."""
         await self._access.forget_object(ObjectType.COLLECTION, collection_id)
-        # Read before the cascade: afterwards there is nothing left to name.
         was_called = await self._name_of(collection_id)
         async with self._db.write() as connection:
             told = await shown_to(collection_id)(connection)
@@ -441,17 +399,14 @@ class CollectionService:
                 announce(told, About.LIBRARY)
         if not rows:
             return None
-        # No name in the log: what somebody collects says a great deal about a library.
         log.info("collections.deleted", collection_id=collection_id)
         return held
 
     async def _name_of(self, collection_id: str) -> str | None:
-        """What this collection is called, or None when there is no such collection."""
         row = await self._db.fetch_one(_COLLECTION_NAME, (collection_id,))
         return None if row is None else str(row["name"])
 
     async def members(self, collection_id: str) -> list[str]:
-        """The assets a collection holds: what a rename reindexes."""
         rows = await self._db.fetch_all(_ITEMS, (collection_id,))
         return [str(row["asset_id"]) for row in rows]
 
@@ -464,14 +419,8 @@ class CollectionService:
         landed: list[str] | None = None,
         acts: dict[str, str] | None = None,
     ) -> int:
-        """Put items in, and touch no file on disk; the caller resolves every asset first. A paced
-        page per write: a dropped link or a Stash migration can bring thousands. `landed` is given
-        each file that was not in already; `acts`, the one act of the drop, is kept by a caller
-        whose drop is several calls."""
         named = await self._name_of(collection_id)
-        # One moment for the whole drop.
         now = int(time.time())
-        # One act for the whole drop, each page adding the files it wrote.
         acts = {} if acts is None else acts
         written = 0
         wanted = list(asset_ids)
@@ -498,8 +447,6 @@ class CollectionService:
         named: str | None,
         acts: dict[str, str],
     ) -> tuple[list[str], float]:
-        """One write of `add`: the rows, the files that landed added to the drop's one act, the
-        stamps. Answers which landed and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             landed, told = await self._add_rows(
@@ -522,20 +469,16 @@ class CollectionService:
         named: str | None,
         acts: dict[str, str],
     ) -> tuple[list[str], Audience]:
-        """The rows of one page, the files that landed added to the drop's one act (`acts`), the
-        stamps; which landed and who to tell."""
         landed: list[str] = []
         for asset_id in asset_ids:
             cursor = await connection.execute(_ADD_ITEM, (collection_id, asset_id, now))
             if cursor.rowcount > 0:
-                # Only a row that landed is an act; this event is the only record of when.
                 landed.append(asset_id)
         if not landed:
             return [], NOBODY
         acts[collection_id] = await _pressed(
             connection, actor, "linked", landed, collection_id, named, acts
         )
-        # What it holds decides what somebody may see, so a change rings visibility.
         moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
         return landed, _and_the_actor(moved, actor)
 
@@ -548,8 +491,6 @@ class CollectionService:
         gone: list[str] | None = None,
         acts: dict[str, str] | None = None,
     ) -> int:
-        """Take items out, and drop the cover if it went with them; a paced page per write. `gone`
-        is given each file that was in; `acts` as `add` takes it."""
         named = await self._name_of(collection_id)
         acts = {} if acts is None else acts
         removed = 0
@@ -576,8 +517,6 @@ class CollectionService:
         named: str | None,
         acts: dict[str, str],
     ) -> tuple[list[str], float]:
-        """One write of `remove`: the rows, the files that went added to the press's one act, the
-        cover, the stamps. Answers which went and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             gone, told = await self._remove_rows(
@@ -595,8 +534,6 @@ class CollectionService:
         named: str | None,
         acts: dict[str, str],
     ) -> tuple[list[str], Audience]:
-        """The rows of one page, the files that went added to the press's one act (`acts`), the
-        cover, the stamps; which went and who to tell."""
         gone: list[str] = []
         for asset_id in asset_ids:
             cursor = await connection.execute(_REMOVE_ITEM, (collection_id, asset_id))
@@ -604,12 +541,10 @@ class CollectionService:
                 gone.append(asset_id)
         if not gone:
             return [], NOBODY
-        # The membership rows are deleted, so this act is what remembers they were there.
         acts[collection_id] = await _pressed(
             connection, actor, "unlinked", gone, collection_id, named, acts
         )
         await connection.execute(_DROP_STALE_COVER, (collection_id, collection_id))
-        # Taking a file out of a shared collection ends a user's access to it.
         moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
         return gone, _and_the_actor(moved, actor)
 
@@ -623,7 +558,6 @@ async def _pressed(
     named: str | None,
     acts: Mapping[str, str],
 ) -> str:
-    """The press's one act with this page's files on it, by its id."""
     return await record_press(
         connection,
         actor=actor,

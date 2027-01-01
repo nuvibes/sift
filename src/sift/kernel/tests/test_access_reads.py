@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The repository's entry points: what takes a viewer and what does not, a non-id never read as a
-wildcard, the tag and people suggesters, reading one file, and no existence oracle.
-"""
 
 from __future__ import annotations
 
@@ -14,8 +11,6 @@ from typing import Any
 
 import pytest
 
-# Imported for their tables: the unnamed-face condition, `same_music`, the `enriched:` predicates
-# and the ledger every concealment writes all read one, and the application always has them.
 import sift.slices.faces.schema
 import sift.slices.music.schema
 import sift.slices.stash_boxes.schema
@@ -58,16 +53,6 @@ from sift.kernel.tests.access_helpers import (
 from sift.testing.fixtures import Actors, World, hide
 from sift.testing.library import HIDE_STATEMENTS
 
-# --- entry points nobody outside the tests calls
-#
-# `Repository` is the one door onto the permission-carrying tables, and every public method on it
-# is one more a feature must read past to pick the right one. The allowlist below holds only the
-# fresh reads a kept answer is checked against: the next name that appears has to be argued for in
-# writing.
-
-
-#: Public methods on `Repository` reached only from the tests, each with why it is still here. A
-#: bare name is not an entry: wire it up or delete it.
 UNCALLED_ENTRY_POINTS: dict[str, str] = {
     "waiting_piles": "the fresh read the kept faces walls are checked against, page for page",
     "waiting_pile_count": "the fresh count the kept faces walls are checked against",
@@ -78,7 +63,6 @@ UNCALLED_ENTRY_POINTS: dict[str, str] = {
 
 
 def _public_methods() -> dict[str, set[str]]:
-    """Every public method of `Repository` with its parameter names, read off the class."""
     return {
         name: set(inspect.signature(member).parameters)
         for name, member in inspect.getmembers(Repository, inspect.isfunction)
@@ -87,15 +71,12 @@ def _public_methods() -> dict[str, set[str]]:
 
 
 def test_every_public_entry_point_is_called_by_something_that_is_not_a_test() -> None:
-    """Every public entry point is used outside the tests. Counted loosely by attribute (any
-    receiver, called there or handed over), which can only err towards "used", the safe direction."""
     source_root = Path(repository.__file__).parents[3]
     public = list(_public_methods())
 
     production = [
         path.read_text(encoding="utf-8")
         for path in source_root.rglob("*.py")
-        # `as_posix()`: a Windows path prints backslashes, and `/tests/` would match nothing.
         if "/tests/" not in path.as_posix()
         and "/testing/" not in path.as_posix()
         and "/repository/" not in path.as_posix()
@@ -115,15 +96,6 @@ def test_every_public_entry_point_is_called_by_something_that_is_not_a_test() ->
     )
 
 
-# --- public methods that do not take a viewer
-#
-# A method with no viewer cannot apply the rules, so it answers whoever asks: `visible_marks`
-# refuses non-admins but hands off to viewerless reads, which must not be public beside it. A public
-# method without a viewer is never accidental: it is listed, with why it is safe.
-
-
-#: Public methods that deliberately take no `viewer`, each with why it is safe; a method that has
-#: no reason gets a leading underscore instead.
 VIEWERLESS_ENTRY_POINTS = {
     "load_viewer": "builds the viewer from a user id; there is none to be handed yet",
     "viewer_read": "builds the viewer from the user row a session's own read just joined; there is"
@@ -151,7 +123,6 @@ VIEWERLESS_ENTRY_POINTS = {
     "keep_what_folders_held": "writes down whose Hidden held the files of folders about to go, for"
     " every user at once; it answers nothing",
     "grants_on": "what was written on one object, read by the controls that change it",
-    # Groups of guests: every route that reaches these is admin-only, and a grant is not personal.
     "guest_groups": "every group with its counts, read by the admin's Users pane",
     "group_members": "who is in one group, read by the same pane",
     "groups_on": "which groups one object was given to, read by the controls that change it",
@@ -180,8 +151,6 @@ VIEWERLESS_ENTRY_POINTS = {
 
 
 def test_every_public_method_either_takes_a_viewer_or_says_why_not() -> None:
-    """Every public method takes a viewer or is listed: read off the signature, since a method with
-    no viewer cannot be made to scope itself. A method that gains one must come off the list."""
     viewerless: set[str] = set()
     scoped: set[str] = set()
     for name, taken in _public_methods().items():
@@ -208,8 +177,6 @@ async def test_every_site_reveals_the_same_files_when_the_vault_is_open(
     world: World,
     temp_db: Database,
 ) -> None:
-    """Each site counts again what it was hiding once the vault is unlocked, so the counts above are
-    of files withheld rather than never counted: `:reveal` does the work."""
     await conceal(temp_db, world, case, actors)
     unlocked = replace(actors.admin, show_hidden=True)
 
@@ -227,11 +194,9 @@ async def test_every_site_reveals_the_same_files_when_the_vault_is_open(
     people_counts = {p.id: p.asset_count for p in (await access.suggest_people(unlocked)).items}
     assert people_counts[world.person] == 1, "the Person count was withheld rather than absent"
 
-    # The rows themselves come back too.
     assert world.tag in {tag.id for tag in await access.suggest_tags(unlocked)}
     assert world.site in {site.id for site in await access.suggest_sites(unlocked)}
 
-    # And the named set gives back what it withheld.
     named = await access.visible_assets(
         unlocked,
         limit=50,
@@ -243,9 +208,6 @@ async def test_every_site_reveals_the_same_files_when_the_vault_is_open(
 async def test_a_site_counts_a_concealed_person_exactly_when_its_tab_lists_them(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A Site card's people count and its People tab read one flag: shut, neither says anything of
-    a concealed person; open, both do. Placeholder mode, which sets the FILE count's `:reveal`,
-    counts the file and not the person, as the tab does."""
     await hide(temp_db, "person", world.person, actors.admin.id)
     peeking = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     unlocked = replace(actors.admin, show_hidden=True)
@@ -253,7 +215,6 @@ async def test_a_site_counts_a_concealed_person_exactly_when_its_tab_lists_them(
     for viewer, people, files in ((actors.admin, 0, 0), (peeking, 0, 1), (unlocked, 1, 1)):
         sites = {site.id: site for site in await access.suggest_sites(viewer)}
         listed = await access.suggest_people(viewer, site_id=world.site)
-        # The card's people number is its People cell, sent as `people_count`.
         cells = await access.card_counts(viewer, "site", [world.site])
         assert cells[world.site]["people"] == people
         assert sites[world.site].asset_count == files
@@ -261,9 +222,6 @@ async def test_a_site_counts_a_concealed_person_exactly_when_its_tab_lists_them(
 
 
 def test_a_wall_is_a_site_s_people_only_when_the_site_is_all_it_is_narrowed_to() -> None:
-    """A Site's People are bound off the file filter only when one bare `sites` condition is all it
-    is narrowed to; anything more is the people on its matching files, which a username has none
-    of."""
     site = new_id()
     assert username_sites_of(related_filter(site=site)) == json.dumps([site])
     assert username_sites_of(AssetFilter(where=Where("sites", (site,)))) == json.dumps([site])
@@ -277,7 +235,6 @@ def test_a_wall_is_a_site_s_people_only_when_the_site_is_all_it_is_narrowed_to()
 async def _somebody_with_a_username_on(
     db: Database, site_id: str, name: str, *, carrying: str | None = None
 ) -> str:
-    """A person with one username on a Site, filing `carrying` if given."""
     person_id, username_id = new_id(), new_id()
     await db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
@@ -299,11 +256,6 @@ async def _somebody_with_a_username_on(
 async def test_a_site_s_people_are_the_people_with_a_file_or_a_username_there(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A Site's People tab and People cell: a file shared with it, OR a username on it.
-
-    A username is held to the usernames wall's rule (an admin sees all, anybody else only one
-    carrying a file they may see, of a person they are shown); a label under the Site counts as it.
-    """
     label = new_id()
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, parent_id, created_at) VALUES (?, ?, ?, ?, 0)",
@@ -336,7 +288,6 @@ async def test_a_site_s_people_are_the_people_with_a_file_or_a_username_there(
     everyone = {world.person, bare, unseen, shown, labelled}
     assert await people(actors.admin) == everyone
     assert await people(actors.guest) == {world.person, shown}
-    # Filtered by a tag, the wall is the Site's files carrying it.
     assert await people(actors.admin, tag=world.tag) == {world.person}
 
     await hide(temp_db, "person", bare, actors.admin.id)
@@ -348,7 +299,6 @@ async def test_a_site_s_people_are_the_people_with_a_file_or_a_username_there(
 
 
 def test_a_wall_is_a_tag_s_people_only_when_the_tag_is_all_it_is_narrowed_to() -> None:
-    """The twin of the Site's binding: one bare `tags` condition, or nothing."""
     tag = new_id()
     assert own_tags_of(related_filter(tag=tag)) == json.dumps([tag])
     assert own_tags_of(NO_FILTER) is None
@@ -361,12 +311,6 @@ def test_a_wall_is_a_tag_s_people_only_when_the_tag_is_all_it_is_narrowed_to() -
 async def test_a_tag_s_people_are_the_people_on_its_files_or_carrying_it_themselves(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A tag's People tab and People cell: a file carrying it, OR the tag on the person itself.
-
-    Held to the People wall's own rule: an admin is shown a tagged person with no files, anybody
-    else only one with a file they may see, so a tag never names a person a guest is not shown.
-    A person reached both ways is one person.
-    """
     own = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
@@ -394,7 +338,6 @@ async def test_a_tag_s_people_are_the_people_on_its_files_or_carrying_it_themsel
         assert cell == len(listed), "the card and the tab disagreed"
         return listed
 
-    # A guest with no share is shown nobody through a tag, by list or by count.
     assert await people(actors.guest, own) == set()
     assert await people(actors.admin, own) == {bare, seen}
     assert await people(actors.admin, world.tag) == {world.person}
@@ -413,9 +356,6 @@ async def test_a_tag_s_people_are_the_people_on_its_files_or_carrying_it_themsel
 async def test_a_tag_s_sites_collections_and_photo_sets_count_the_ones_carrying_it(
     kind: str, cell: str, access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The same two halves for every other kind a tag can be put on: an empty one carrying the tag
-    reaches an admin only, one with a file reaches a guest who may see that file, and one reached
-    both ways is one row, on the tab and on the card alike."""
     own = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
@@ -467,8 +407,6 @@ async def test_whatever_conceals_a_file_can_be_named(
     world: World,
     temp_db: Database,
 ) -> None:
-    """A concealed file can say what conceals it, and an ordinary one has nothing to say; held to
-    what the grid withholds, so a way of hiding the explanation misses shows up as unexplained."""
     await conceal(temp_db, world, case, actors)
     page = await access.visible_assets(actors.admin, limit=50)
     visible = {item.asset.id for item in page.items}
@@ -484,15 +422,12 @@ async def test_whatever_conceals_a_file_can_be_named(
         assert any(source.source_id == flagged for source in sources), (
             "the file is concealed and the flag that did it is not among the reasons given"
         )
-        # `here` is exactly the file's own flag. `ConcealerType`: what can HIDE a thing and what a
-        # grant can NAME are two lists (a photo set is in one only).
         assert all(source.here == (source.source_type is ConcealerType.ITEM) for source in sources)
 
 
 async def test_nothing_conceals_a_file_in_an_ordinary_library(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """An ordinary file has no concealers: a list never empty would agree with everything."""
     for asset in (world.solo, world.twin, world.loose):
         assert await access.vault_sources(actors.admin, ObjectType.ITEM, asset) == []
 
@@ -500,7 +435,6 @@ async def test_nothing_conceals_a_file_in_an_ordinary_library(
 async def test_a_folder_names_the_folder_above_it_that_is_concealing_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A folder is concealed by itself (`here`, drawn solid), a folder above or its library."""
     await hide(temp_db, "folder", world.mid, actors.admin.id)
 
     from_mid = await access.vault_sources(actors.admin, ObjectType.FOLDER, world.mid)
@@ -513,18 +447,15 @@ async def test_a_folder_names_the_folder_above_it_that_is_concealing_it(
 async def test_an_entity_names_only_its_own_mark(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A person, a collection and a library carry their own and have nothing above them."""
     await hide(temp_db, "person", world.person, actors.admin.id)
 
     named = await access.vault_sources(actors.admin, ObjectType.PERSON, world.person)
     assert [(source.source_type, source.here) for source in named] == [(ConcealerType.PERSON, True)]
 
-    # The type is compared in the statement, or a collection would answer with a person's mark.
     assert await access.vault_sources(actors.admin, ObjectType.COLLECTION, world.person) == []
     assert await access.vault_sources(actors.admin, ObjectType.TAG, world.person) == []
 
 
-#: Tables with a `hidden` column that is not a way of hiding anything.
 HIDDEN_BUT_NOT_A_WAY_TO_HIDE: dict[str, str] = {
     "insight_days": "how much of a day's tally is about hidden things, not a flag",
     "page_visits": "whether the page visited was about a hidden thing then, not a flag",
@@ -534,15 +465,11 @@ HIDDEN_BUT_NOT_A_WAY_TO_HIDE: dict[str, str] = {
 async def test_the_vault_cases_cover_every_way_of_hiding_something(
     temp_db: Database, access: Repository
 ) -> None:
-    """Every per-user table with a `hidden` column, read off the schema, is a vault case or is named
-    in `HIDDEN_BUT_NOT_A_WAY_TO_HIDE` with its reason."""
     rows = await temp_db.fetch_all(
         "SELECT m.name AS name FROM sqlite_master m JOIN pragma_table_info(m.name) c "
         "WHERE m.type = 'table' AND c.name = 'hidden'"
     )
-    # Which tables exist depends on the slices this run imported.
     carrying = {str(row["name"]) for row in rows}
-    # From the statements the scaffolding writes through, not a second list.
     written_to = {
         statement.split("INSERT INTO ", 1)[1].split(" ", 1)[0]
         for statement in HIDE_STATEMENTS.values()
@@ -554,9 +481,6 @@ async def test_the_vault_cases_cover_every_way_of_hiding_something(
 async def test_what_a_folder_holds_is_the_same_pass_as_the_count_a_move_reads_out(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The properties panel's numbers and the count before a move are ONE query
-    (`folder_contents`), so they cannot come from two worlds. Sizes and times are written here,
-    since a sum over nulls and a max over one value pass without reading a row."""
     await temp_db.execute(
         "UPDATE assets SET size_bytes = ?, added_at = ? WHERE id = ?", (100, 10, world.solo)
     )
@@ -583,7 +507,6 @@ async def test_what_a_folder_holds_is_the_same_pass_as_the_count_a_move_reads_ou
 async def test_an_empty_folder_holds_no_bytes_and_has_no_newest_file(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """An empty folder is nought bytes and NO date: an invented date would sort it."""
     nothing_in_it = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
@@ -605,7 +528,6 @@ async def test_an_empty_folder_holds_no_bytes_and_has_no_newest_file(
 async def test_a_guest_is_never_told_what_a_folder_holds(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A guest gets no folder sizes: they are physical facts, and would say how much is hidden."""
     await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
 
     folder = await access.get_folder(actors.guest, world.leaf)
@@ -616,7 +538,6 @@ async def test_a_guest_is_never_told_what_a_folder_holds(
 async def test_a_guest_is_told_only_how_many_files_of_a_folder_they_may_see(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Never how many it holds: one restricted from them is not in the number."""
     await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.RESTRICT)
 
@@ -626,15 +547,9 @@ async def test_a_guest_is_told_only_how_many_files_of_a_folder_they_may_see(
     assert await access.folder_file_count(actors.admin, folder) == 2
 
 
-# --- a non-id is never a wildcard
-
-
 async def test_a_none_id_is_not_a_wildcard(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A single-object read handed None or a malformed id returns nothing, never the grid's first
-    visible row: its statement reads NULL as "everything". Asked as an admin, who would leak
-    most."""
     for bad in (None, "", "not-an-id", "../etc/passwd", 12345):
         assert await access.get_asset(actors.admin, bad) is None  # type: ignore[arg-type]
         assert await access.open_asset(actors.admin, bad) is None  # type: ignore[arg-type]
@@ -643,8 +558,6 @@ async def test_a_none_id_is_not_a_wildcard(
         assert await access.get_folder(actors.admin, bad) is None  # type: ignore[arg-type]
         assert await access.can_view_folder(actors.admin, bad) is False  # type: ignore[arg-type]
 
-    # The folder filters are OPTIONAL: None means "do not narrow", which the tree relies on, and at
-    # worst shows the viewer's own whole tree. Every malformed value still fails closed.
     for bad in ("", "not-an-id", "../etc/passwd", 12345):
         assert await access.visible_folders(actors.admin, parent_id=bad) == []  # type: ignore[arg-type]
         assert await access.visible_folders(actors.admin, root_id=bad) == []  # type: ignore[arg-type]
@@ -656,12 +569,8 @@ async def test_a_none_id_is_not_a_wildcard(
 async def test_a_well_formed_but_unknown_id_is_simply_absent(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A well-formed id for no row resolves to nothing, indistinguishable from a malformed one."""
     assert await access.get_asset(actors.admin, new_id()) is None
     assert await access.get_folder(actors.admin, new_id()) is None
-
-
-# --- filtering by tag, and the tag list
 
 
 async def test_filtering_by_tag_narrows_to_the_tagged_files(
@@ -676,8 +585,6 @@ async def test_filtering_by_tag_narrows_to_the_tagged_files(
 async def test_the_total_beside_a_tag_counts_only_what_the_viewer_may_see(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Both files carry the tag and one is shared: a total of two would tell a guest how many they
-    are not shown."""
     await temp_db.execute(
         "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)", (world.twin, world.tag)
     )
@@ -692,8 +599,6 @@ async def test_the_total_beside_a_tag_counts_only_what_the_viewer_may_see(
 async def test_a_tag_id_that_is_not_an_id_matches_nothing(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """An id naming no tag filters to nothing: only NULL means "every tag", and a malformed id is
-    a string, which this asserts in case the predicate becomes a join."""
     for bad in ("", "not-an-id", "../etc/passwd", "'; DROP TABLE assets;--"):
         page = await access.visible_assets(actors.admin, tag_id=bad)
         assert page.items == []
@@ -707,7 +612,6 @@ async def test_a_tag_id_that_is_not_an_id_matches_nothing(
 async def test_a_page_past_the_end_of_a_tag_still_reports_the_tag_total(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """The empty-page re-query for the total carries the tag too."""
     page = await access.visible_assets(actors.admin, tag_id=world.tag, limit=5, offset=50)
 
     assert page.items == []
@@ -717,7 +621,6 @@ async def test_a_page_past_the_end_of_a_tag_still_reports_the_tag_total(
 async def test_the_suggester_lists_every_tag_for_an_admin_with_scoped_counts(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The tag list includes one nothing carries, which the editor must rename."""
     empty_tag = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES (?, 'unused', 0)", (empty_tag,)
@@ -732,8 +635,6 @@ async def test_the_suggester_lists_every_tag_for_an_admin_with_scoped_counts(
 async def test_the_suggester_hides_a_tag_a_guest_can_reach_nothing_through(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A tag reaching nothing a guest may see is absent, not shown at zero: its name is what they
-    would get."""
     empty_tag = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES (?, 'unused', 0)", (empty_tag,)
@@ -751,7 +652,6 @@ async def test_the_suggester_hides_a_tag_a_guest_can_reach_nothing_through(
 async def test_the_suggester_matches_a_prefix_without_regard_to_case(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Matching is case-blind."""
     assert [tag.id for tag in await access.suggest_tags(actors.admin, "ta")] == [world.tag]
     assert [tag.id for tag in await access.suggest_tags(actors.admin, "TA")] == [world.tag]
     assert await access.suggest_tags(actors.admin, "zz") == []
@@ -760,7 +660,6 @@ async def test_the_suggester_matches_a_prefix_without_regard_to_case(
 async def test_a_wildcard_typed_into_the_suggester_is_a_character(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """`%` and `_` are escaped, or typing either would match every tag."""
     assert await access.suggest_tags(actors.admin, "_") == []
     assert await access.suggest_tags(actors.admin, "%") == []
     assert await access.suggest_tags(actors.admin, "t%g") == []
@@ -776,7 +675,6 @@ async def test_the_suggester_refuses_a_list_with_no_rows_in_it(
 async def test_asking_which_of_these_are_visible_is_not_capped_at_a_page(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """`visible_of` is not capped: past a page's cap reads like "you may not see this"."""
     ids = []
     for index in range(MAX_PAGE_SIZE + 26):
         asset_id = new_id()
@@ -798,14 +696,12 @@ async def test_asking_which_of_these_are_visible_is_not_capped_at_a_page(
 async def test_asking_about_no_files_asks_the_database_nothing(
     access: Repository, actors: Actors
 ) -> None:
-    """An empty list asks nothing."""
     assert await access.visible_of(actors.admin, []) == set()
 
 
 async def test_which_of_these_are_visible_still_answers_only_for_what_may_be_seen(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Lifting the cap keeps the rules."""
     assert await access.visible_of(actors.guest, [world.solo]) == set()
     assert await access.visible_of(actors.admin, [world.solo]) == {world.solo}
 
@@ -813,7 +709,6 @@ async def test_which_of_these_are_visible_still_answers_only_for_what_may_be_see
 async def test_the_rows_behind_that_answer_are_scoped_the_same_way(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """`assets_of` reads facts about a list of ids through the same scoped read."""
     assert await access.assets_of(actors.guest, [world.solo]) == {}
     found = await access.assets_of(actors.admin, [world.solo])
     assert set(found) == {world.solo}
@@ -829,7 +724,6 @@ async def test_asking_for_no_rows_asks_the_database_nothing(
 async def test_the_suggester_will_not_build_an_unbounded_list(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The tag list's limit is clamped where it is served, as the grid's is."""
     for index in range(MAX_PAGE_SIZE + 5):
         await temp_db.execute(
             "INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)", (new_id(), f"t{index:04d}")
@@ -852,7 +746,6 @@ def _unlocked(viewer: Viewer) -> Viewer:
 async def test_the_people_suggester_counts_only_what_the_asker_may_see(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """The count is scoped, as a tag's is."""
     assert [(p.id, p.asset_count) for p in (await access.suggest_people(actors.admin)).items] == [
         (world.person, 1)
     ]
@@ -868,7 +761,6 @@ async def test_the_people_suggester_counts_only_what_the_asker_may_see(
 async def test_the_people_suggester_completes_a_name_from_its_start(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """By default a suggester finishes what is being typed: a prefix."""
     await _person(temp_db, "Neve Arbogast")
 
     found = [p.name for p in (await access.suggest_people(actors.admin, "Neve")).items]
@@ -880,7 +772,6 @@ async def test_the_people_suggester_completes_a_name_from_its_start(
 async def test_the_people_suggester_can_match_anywhere_in_a_name(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """The People wall's filter box matches anywhere in a name, so a surname finds the person."""
     await _person(temp_db, "Neve Arbogast")
 
     found = [
@@ -893,7 +784,6 @@ async def test_the_people_suggester_can_match_anywhere_in_a_name(
 async def test_a_wildcard_typed_into_the_people_filter_is_text_and_not_a_pattern(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """`%` is escaped, or typing one would return the whole library."""
     await _person(temp_db, "Neve Arbogast")
 
     assert (await access.suggest_people(actors.admin, "%", anywhere=True)).items == []
@@ -903,7 +793,6 @@ async def test_a_wildcard_typed_into_the_people_filter_is_text_and_not_a_pattern
 async def test_a_vaulted_person_is_absent_from_the_people_suggester(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A vaulted person is absent from the list and the count, admin included, until unlocked."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
 
     assert hidden not in [p.id for p in (await access.suggest_people(actors.admin)).items]
@@ -916,7 +805,6 @@ async def test_a_vaulted_person_is_absent_from_the_people_suggester(
 async def test_placeholder_mode_does_not_bring_back_a_vaulted_persons_name(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Placeholder mode leaves a gap for a person: their row is nothing but the name."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
     peeking = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
 
@@ -926,7 +814,6 @@ async def test_placeholder_mode_does_not_bring_back_a_vaulted_persons_name(
 async def _rate(
     temp_db: Database, person_id: str, viewer: Viewer, *, favorite: bool = False, rating: int = 0
 ) -> None:
-    """One user's heart and stars on one person, written straight into the table."""
     await temp_db.execute(
         "INSERT INTO person_user_state (person_id, user_id, favorite, rating, updated_at) "
         "VALUES (?, ?, ?, ?, 0) "
@@ -939,8 +826,6 @@ async def _rate(
 async def test_a_favourited_person_sorts_above_an_unfavourited_one(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The heart order puts the hearted first, and no order falls back to names, so the CASE falls
-    through rather than always firing."""
     zed = await _person(temp_db, "zed")
     amy = await _person(temp_db, "amy")
     await _rate(temp_db, zed, actors.admin, favorite=True)
@@ -963,14 +848,12 @@ async def test_the_wall_can_be_ordered_by_stars_and_unrated_sorts_last(
     by_stars = [p.id for p in (await access.suggest_people(actors.admin, sort="rating")).items]
 
     assert by_stars.index(high) < by_stars.index(low)
-    # Unrated sorts behind both, not first as a NULL would.
     assert by_stars.index(low) < by_stars.index(world.person)
 
 
 async def test_one_users_heart_does_not_order_anothers_wall(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A heart is per user, not a property of the person."""
     zed = await _person(temp_db, "zed")
     await _person(temp_db, "amy")
     await _rate(temp_db, zed, actors.admin, favorite=True)
@@ -984,7 +867,6 @@ async def test_one_users_heart_does_not_order_anothers_wall(
 async def test_the_new_order_shows_a_guest_nobody_they_were_not_shown(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """No order becomes a way in: under every order a guest sees only who they are shown."""
     unseen = await _person(temp_db, "never shown")
     await _rate(temp_db, unseen, actors.admin, favorite=True, rating=5)
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
@@ -998,7 +880,6 @@ async def test_the_new_order_shows_a_guest_nobody_they_were_not_shown(
 async def test_a_vaulted_person_stays_out_of_every_order(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Hearted and five-starred, a concealed person is still absent under every order."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
     await _rate(temp_db, hidden, actors.admin, favorite=True, rating=5)
 
@@ -1006,7 +887,6 @@ async def test_a_vaulted_person_stays_out_of_every_order(
         listed = [p.id for p in (await access.suggest_people(actors.admin, sort=order)).items]
         assert hidden not in listed, f"the {order} order revealed a vaulted person"
 
-    # Unlocking brings them back.
     revealed = [p.id for p in (await access.suggest_people(_unlocked(actors.admin))).items]
     assert hidden in revealed
 
@@ -1014,8 +894,6 @@ async def test_a_vaulted_person_stays_out_of_every_order(
 async def test_an_order_the_wall_does_not_know_is_the_ordinary_one(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """An unknown sort shows the ordinary order; the normaliser is asserted directly too, since the
-    wall alone cannot tell it was used."""
     await _person(temp_db, "amy")
 
     assert _entity_sort("nonsense") == ENTITY_SORT_SEEN
@@ -1030,7 +908,6 @@ async def test_an_order_the_wall_does_not_know_is_the_ordinary_one(
 async def test_the_site_wall_takes_the_same_orders(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Written out in its own statement, so asserted separately."""
     await temp_db.execute(
         "INSERT INTO site_user_state (site_id, user_id, favorite, rating, updated_at) "
         "VALUES (?, ?, 1, 5, 0)",
@@ -1074,7 +951,6 @@ async def test_the_people_suggester_is_bounded_and_refuses_an_empty_list(
 async def test_the_people_suggester_reports_the_vault_flag_it_is_asked_to_draw(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The screen offering the toggle knows which way it is set."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
 
     flags = {p.id: p.vault for p in (await access.suggest_people(_unlocked(actors.admin))).items}
@@ -1086,7 +962,6 @@ async def test_the_people_suggester_reports_the_vault_flag_it_is_asked_to_draw(
 async def test_one_person_by_id_is_scoped_the_way_the_list_is(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The by-id lookup and the list are the same query, so they cannot answer differently."""
     assert (await access.visible_person(actors.admin, world.person)) is not None
     assert (await access.visible_person(actors.guest, world.person)) is None
 
@@ -1101,7 +976,6 @@ async def test_one_person_by_id_is_scoped_the_way_the_list_is(
 async def test_one_person_by_id_conceals_a_vaulted_person_and_an_unknown_id(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """From outside, "no such person" and "not for you" are one answer."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
 
     assert (await access.visible_person(actors.admin, hidden)) is None
@@ -1112,7 +986,6 @@ async def test_one_person_by_id_conceals_a_vaulted_person_and_an_unknown_id(
 async def test_the_resolver_names_nobody_the_asker_could_not_already_see(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A term is a probe: an answer says somebody by that name is here."""
     await _alias(temp_db, world.person, "stage name")
 
     assert (await access.resolve_alias_targets(actors.guest, "stage name")).person_ids == ()
@@ -1127,7 +1000,6 @@ async def test_the_resolver_names_nobody_the_asker_could_not_already_see(
 async def test_the_resolver_is_bounded_and_refuses_an_empty_list(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Bounded: two people may share a name."""
     with pytest.raises(ValueError, match="at least one row"):
         await access.resolve_alias_targets(actors.admin, "person", limit=0)
 
@@ -1142,8 +1014,6 @@ async def test_the_resolver_is_bounded_and_refuses_an_empty_list(
 async def test_one_username_on_two_sites_resolves_to_both_people_wearing_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The same name on two sites is two usernames, so the resolver returns two PEOPLE for a
-    username worn by two of them."""
     other = await _person(temp_db, "the other one")
     _, twin_username = await seed_site_username(
         temp_db, site="elsewhere", name="handle", made=MADE_BY_A_PERSON
@@ -1165,8 +1035,6 @@ async def test_one_username_on_two_sites_resolves_to_both_people_wearing_it(
 async def test_one_resolver_finds_a_person_by_name_by_alias_and_by_a_linked_username(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The resolver answers a name, an alias and a linked username, the last with no re-indexing:
-    search uses this one function."""
     await _alias(temp_db, world.person, "stage name")
     await temp_db.execute(
         "UPDATE usernames SET person_id = ? WHERE id = ?", (world.person, world.username)
@@ -1200,7 +1068,6 @@ async def test_the_resolver_matches_without_regard_to_case_and_ignores_an_empty_
 async def test_the_resolver_returns_everyone_a_term_names(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Two people really can share a name."""
     twin = await _person(temp_db, "person")
 
     match = await access.resolve_alias_targets(actors.admin, "person")
@@ -1211,8 +1078,6 @@ async def test_the_resolver_returns_everyone_a_term_names(
 async def test_the_resolver_never_names_a_vaulted_person(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Hidden people are absent through a name, an alias or a linked username, admin included; no
-    viewer at all gets the locked answer."""
     hidden = await _person(temp_db, "hidden one", hidden_by=actors.admin)
     await _alias(temp_db, hidden, "her other name")
     _, username_id = await seed_site_username(
@@ -1233,17 +1098,12 @@ async def test_the_resolver_never_names_a_vaulted_person(
 async def test_an_unlinked_username_names_nobody(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A username becomes an alias only once linked."""
     assert (await access.resolve_alias_targets(actors.admin, "handle")).person_ids == ()
-
-
-# --- reading a file
 
 
 async def test_locations_come_back_only_for_someone_allowed_to_open_it(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A viewer who may not have the bytes gets no paths."""
     assert await access.locations(actors.guest, world.solo) == []
 
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
@@ -1254,13 +1114,11 @@ async def test_locations_come_back_only_for_someone_allowed_to_open_it(
 async def test_locate_returns_a_path_only_for_someone_allowed_to_open_it(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """`locate` is the scoped way from an asset to a file: None when denied, else its path."""
     assert await access.locate(actors.guest, world.solo) is None
 
     path = await access.locate(actors.admin, world.solo)
     assert path is not None
     assert path.name == "solo.mp4"
-    # By parts: a separator is the operating system's.
     assert path.parts[-4:] == ("top", "mid", "leaf", "solo.mp4")
     assert str(world.root) in str(path)
 
@@ -1268,7 +1126,6 @@ async def test_locate_returns_a_path_only_for_someone_allowed_to_open_it(
 async def test_locate_skips_a_missing_copy_and_serves_a_present_one(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """With one of `twin`'s copies missing, `locate` serves the other."""
     locations = await access.locations(actors.admin, world.twin)
     first = min(locations, key=lambda location: (location.first_seen_at, location.id))
     await temp_db.execute("UPDATE asset_locations SET status = 'missing' WHERE id = ?", (first.id,))
@@ -1291,7 +1148,6 @@ async def test_locate_returns_none_when_every_copy_is_missing(
 async def test_locate_finds_nowhere_to_read_a_picture_whose_archive_is_gone(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """An archive no longer on disk is "nowhere to read it", not an error out of the route."""
     await temp_db.execute(
         "UPDATE asset_locations SET archive_rel_path = 'top/gone.zip', member_path = 'a.jpg'"
         " WHERE asset_id = ?",
@@ -1318,7 +1174,6 @@ async def test_locate_passes_an_unreadable_archive_to_the_next_copy(
 async def test_locate_conceals_a_vaulted_asset(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """No path for concealed bytes, admin included, until unlocked."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     assert await access.locate(actors.admin, world.solo) is None
 
@@ -1329,7 +1184,6 @@ async def test_locate_conceals_a_vaulted_asset(
 async def a_thumbnail(
     content_store: ContentStore, settings: Settings, asset_id: str, *, body: bytes = b"thumb-bytes"
 ) -> Path:
-    """Register a thumbnail and put real bytes where it says they are."""
     derivative = await content_store.add_derivative(
         asset_id, DerivativeKind.THUMB, extension="jpg", size_bytes=len(body)
     )
@@ -1346,7 +1200,6 @@ async def test_a_derivative_is_scoped_the_same_way_the_original_is(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """A thumbnail tells what a file is, so it is refused with the file."""
     await a_thumbnail(content_store, settings, world.solo)
 
     assert await access.locate_derivative(actors.guest, world.solo, DerivativeKind.THUMB) is None
@@ -1365,7 +1218,6 @@ async def test_a_vaulted_asset_has_no_thumbnail_either(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """Concealed means no bytes of any size."""
     await a_thumbnail(content_store, settings, world.solo)
     await hide(temp_db, "asset", world.solo, actors.admin.id)
 
@@ -1383,7 +1235,6 @@ async def test_a_placeholder_tile_still_gets_no_art(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """Placeholder mode's locked tile gets no thumbnail."""
     await a_thumbnail(content_store, settings, world.solo)
     await hide(temp_db, "asset", world.solo, actors.admin.id)
 
@@ -1397,7 +1248,6 @@ async def test_a_placeholder_tile_still_gets_no_art(
 async def test_a_derivative_that_was_never_built_is_the_same_answer_as_a_denied_one(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A thumbnail not built yet and one not allowed are the same None."""
     assert await access.locate_derivative(actors.admin, world.solo, DerivativeKind.THUMB) is None
 
 
@@ -1408,7 +1258,6 @@ async def test_a_derivative_swept_from_the_cache_is_not_served(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """A cache row pointing at a deleted file is ordinary."""
     path = await a_thumbnail(content_store, settings, world.solo)
     path.unlink()
 
@@ -1422,7 +1271,6 @@ async def test_derivatives_are_told_apart_by_their_settings(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """A sprite sheet is per layout."""
     sheet = await content_store.add_derivative(
         world.solo, DerivativeKind.SPRITE, extension="jpg", params={"columns": 6}
     )
@@ -1445,9 +1293,6 @@ async def test_derivatives_are_told_apart_by_their_settings(
     assert await access.locate_derivative(actors.admin, world.solo, DerivativeKind.SPRITE) is None
 
 
-# --- the newest hover clip, whatever recipe built it, until its replacement lands
-
-
 async def _a_clip(
     content_store: ContentStore,
     settings: Settings,
@@ -1455,7 +1300,6 @@ async def _a_clip(
     params: dict[str, int],
     body: bytes,
 ) -> Path:
-    """Register a hover clip cut to one recipe, with real bytes."""
     derivative = await content_store.add_derivative(
         asset_id, DerivativeKind.PREVIEW, extension="mp4", params=params, size_bytes=len(body)
     )
@@ -1472,8 +1316,6 @@ async def test_a_clip_cut_to_a_recipe_nobody_uses_any_more_is_still_served(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """Asking by today's recipe finds nothing; asking for the newest finds the clip that is
-    there."""
     await _a_clip(content_store, settings, world.solo, {"pieces": 5, "each_ms": 2000}, b"old-clip")
 
     today = {"pieces": 6, "each_ms": 1500}
@@ -1496,7 +1338,6 @@ async def test_the_newest_of_two_clips_is_the_one_served(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """A rebuild writes the new row after the old, so the newest is current immediately."""
     await _a_clip(content_store, settings, world.solo, {"pieces": 5, "each_ms": 2000}, b"old-clip")
     await _a_clip(content_store, settings, world.solo, {"pieces": 6, "each_ms": 1500}, b"new-clip")
 
@@ -1512,7 +1353,6 @@ async def test_the_newest_clip_is_scoped_the_same_way_every_other_picture_is(
     content_store: ContentStore,
     settings: Settings,
 ) -> None:
-    """The newest clip is refused to a guest as the file is."""
     await _a_clip(content_store, settings, world.solo, {"pieces": 5, "each_ms": 2000}, b"old-clip")
 
     assert (
@@ -1529,20 +1369,15 @@ async def test_the_newest_clip_is_scoped_the_same_way_every_other_picture_is(
 async def test_a_kind_that_was_never_built_has_no_newest(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A missing clip gets the same None as a denied one."""
     assert (
         await access.serve_newest_derivative(actors.admin, world.solo, DerivativeKind.PREVIEW)
         is None
     )
 
 
-# --- no existence oracle
-
-
 async def test_a_denied_asset_is_indistinguishable_from_a_missing_one(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """Denied and missing are both None, the same 404: a 403 would say the file exists."""
     denied = await access.get_asset(actors.guest, world.solo)
     missing = await access.get_asset(actors.guest, new_id())
     assert denied is None
@@ -1550,8 +1385,6 @@ async def test_a_denied_asset_is_indistinguishable_from_a_missing_one(
 
 
 async def test_a_valid_id_is_not_a_key(access: Repository, actors: Actors, world: World) -> None:
-    """Every real id handed to a guest still gets nothing: ids are unguessable only as a
-    backstop."""
     for object_id in (world.solo, world.twin, world.loose):
         assert await access.can_view(actors.guest, object_id) is False
         assert await access.get_asset(actors.guest, object_id) is None

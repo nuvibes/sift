@@ -1,6 +1,3 @@
-/* A period's recap is found by the key the server files it under, and the ISO week is the one
- * Python's `isocalendar` gives, at both ends of a year. */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import { periodKey, recapShelf } from './recaps.svelte';

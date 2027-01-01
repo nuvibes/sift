@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What keeps a folder's files from moving once they are finished: a task under way does, and its row
-says so; one that waits for a person does not."""
 
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ from sift.slices.organize import moving
 from sift.slices.organize.moving import Mover
 from sift.slices.organize.rules import Timing
 from sift.slices.organize.tests.conftest import Library
-from sift.slices.organize.tests.test_moving import (  # noqa: F401 (fixtures)
+from sift.slices.organize.tests.test_moving import (  # noqa: F401
     _files,
     _Owed,
     _rule,
@@ -81,7 +79,6 @@ async def test_a_rule_says_how_many_files_it_waits_for(
 
 
 async def _seen(database: Database, at: int, asset_id: str | None = None) -> None:
-    """When Sift first saw the files, by the mover's clock: this one, or every one."""
     await database.execute(
         "UPDATE asset_locations SET first_seen_at = ? WHERE ? IS NULL OR asset_id = ?",
         (at, asset_id, asset_id),
@@ -104,7 +101,6 @@ async def test_a_rule_that_waits_looks_again_once_the_last_task_ends(
     add_file: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Its next look came up to five minutes after the work had ended."""
     monkeypatch.setattr(moving, "HEARD_EVERY", 0.0)
     rule = await _rule(mover, library_store, managed, second_managed)
     waits = (await add_file(managed, "one.mp4")).asset.id
@@ -139,7 +135,6 @@ async def test_a_press_that_leaves_files_waiting_is_heard_by_a_look_long_under_w
     add_file: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Nothing waited as the look ended, and it listened to nothing for five minutes."""
     monkeypatch.setattr(moving, "HEARD_EVERY", 0.0)
     rule = await _rule(mover, library_store, managed, second_managed, timing=Timing.PRESSED)
     waits = (await add_file(managed, "one.mp4")).asset.id
@@ -184,8 +179,6 @@ async def test_a_press_moves_the_files_it_waited_for_and_none_that_came_later(
     add_file: Any,
     restarted: bool,
 ) -> None:
-    """Move now, on a folder with tasks still running, moved nothing more until it was pressed
-    again, and went on saying the files weren't finished."""
     rule = await _rule(mover, library_store, managed, second_managed, timing=Timing.PRESSED)
     for name, source in (("one.mp4", "accepted.mp4"), ("two.mkv", "accepted.mkv")):
         stored = await add_file(managed, name, source=source)
@@ -256,7 +249,6 @@ async def test_a_file_whose_task_waits_for_a_person_is_moved(
     second_managed: Library,
     add_file: Any,
 ) -> None:
-    """The recognition models were never downloaded: the folder moved nothing and said nothing."""
     rule = await _rule(mover, library_store, managed, second_managed)
     waits = (await add_file(managed, "one.mp4")).asset.id
     await _with_a_task(queue, temp_db, waits, "blocked")

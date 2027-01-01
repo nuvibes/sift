@@ -1,4 +1,3 @@
-/* A tick's whole line, read where the pointer rests on it. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ToCheckItem } from '$lib/people/faces.svelte';

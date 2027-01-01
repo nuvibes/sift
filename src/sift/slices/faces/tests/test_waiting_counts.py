@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces waiting in each group are a counted kind this slice registers with the kernel, and
-the count is exact after every change a face can undergo."""
 
 from __future__ import annotations
 
@@ -24,8 +22,6 @@ async def _nothing_differs(temp_db: Database) -> None:
 
 
 def test_the_slice_registered_its_kind() -> None:
-    """The kind the kernel's groups wall reads is the one this slice counts, and the kernel
-    brings its triggers up after this slice's tables."""
     from sift.kernel.db import registered_components
 
     assert any(one.kind == visibility.WAITING_FACES_KIND for one in visibility.counted())
@@ -35,8 +31,6 @@ def test_the_slice_registered_its_kind() -> None:
 async def test_faces_waiting_in_a_group_are_counted_exactly(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """The waiting faces of a group, per user: a group made, a face named out of it, a face
-    moved to another group, a face's file concealed, and the group set aside and deleted."""
     now = 0
     for pile in ("G-one", "G-two"):
         await temp_db.execute(
@@ -81,8 +75,6 @@ async def test_faces_waiting_in_a_group_are_counted_exactly(
 async def test_an_ignored_duplicate_track_write_changes_nothing(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """A track written twice under one id is ignored by the engine after the BEFORE trigger has
-    fired; the guard on the track's key keeps that half from running at all."""
     now = 0
     await temp_db.execute(
         "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at)"
@@ -124,9 +116,6 @@ async def test_an_ignored_duplicate_track_write_changes_nothing(
 async def test_a_persons_faces_are_counted_by_how_each_was_named(
     temp_db: Database, world: World, actors: Actors, tmp_path: Path
 ) -> None:
-    """The People Sift can recognize wall's figures, per user: faces attached by Sift, one confirmed,
-    one refused, one moved to another file's person-less state, a file concealed: the count by
-    band after each, and the vault's two readings of it (shut, and revealed)."""
     assert any(one.kind == FACE_BAND_KIND for one in visibility.counted())
     store = Store(temp_db, data_dir=tmp_path)
     for track, asset in (("T-1", world.solo), ("T-2", world.twin), ("T-3", world.twin)):
@@ -138,13 +127,11 @@ async def test_a_persons_faces_are_counted_by_how_each_was_named(
     await _nothing_differs(temp_db)
     admin = actors.admin.id
     assert await store.face_bands(admin, revealed=False) == {world.person: {"matched": 3}}
-    # Confirmed alone: the attribution moves and the person does not.
     await temp_db.execute("UPDATE face_tracks SET attribution = 'confirmed' WHERE id = 'T-1'")
     await _nothing_differs(temp_db)
     assert await store.face_bands(admin, revealed=False) == {
         world.person: {"matched": 2, "confirmed": 1}
     }
-    # Refused: the person comes off.
     await temp_db.execute(
         "UPDATE face_tracks SET person_id = NULL, attribution = NULL WHERE id = 'T-3'"
     )
@@ -152,14 +139,12 @@ async def test_a_persons_faces_are_counted_by_how_each_was_named(
     assert await store.face_bands(admin, revealed=False) == {
         world.person: {"matched": 1, "confirmed": 1}
     }
-    # The vault: shut, the concealed file's face is not counted; revealed, it is.
     await hide(temp_db, "asset", world.twin, admin)
     await _nothing_differs(temp_db)
     assert await store.face_bands(admin, revealed=False) == {world.person: {"confirmed": 1}}
     assert await store.face_bands(admin, revealed=True) == {
         world.person: {"matched": 1, "confirmed": 1}
     }
-    # Every face gone: nobody is on the wall.
     await temp_db.execute("DELETE FROM face_tracks")
     await _nothing_differs(temp_db)
     assert await store.face_bands(admin, revealed=True) == {}

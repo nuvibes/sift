@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Sift will not learn from its own names: a face turned away, a picture that has gone, a
-picture she already holds, and a second face of hers in a file it already learned from."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.access.sentences import learning_run
 from sift.kernel.content import Ingested
@@ -22,8 +20,8 @@ from sift.slices.faces.receipts import LEARNED_FROM
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import PassRecord, Store
 from sift.slices.faces.tests.conftest import person_vector
-from sift.slices.faces.tests.test_groups_may_be import admin  # noqa: F401 (fixture)
-from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401 (fixtures)
+from sift.slices.faces.tests.test_groups_may_be import admin  # noqa: F401
+from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401
     _described_face,
     library,
     picture,
@@ -32,12 +30,10 @@ from sift.slices.workbench.store import Store as WorkbenchStore
 
 pytestmark = pytest.mark.integration
 
-#: Enough faces people confirmed of her for Sift to learn from its own names.
 WELL_KNOWN = 1000
 
 
 async def _appearances(store: Store, asset_id: str, faces: list[list[Vector]]) -> list[str]:
-    """One appearance per list, each face of it with a picture of its own."""
     return await store.replace_pass(
         asset_id,
         [
@@ -71,7 +67,6 @@ async def _named(store: Store, track_id: str, person: str, sure: float = 0.9) ->
 
 
 async def _learn(service: FaceService, person: str, *, run: str | None = None) -> int:
-    # Confirmed pictures of her, so Sift's own picks have room under the cap.
     for index in range(3):
         await service._store.add_reference(
             person,
@@ -101,7 +96,6 @@ async def test_a_face_turned_away_is_passed_over_for_the_next_clearest(
     picture: Ingested,  # noqa: F811
     temp_db: Database,
 ) -> None:
-    """With nothing recording, as well: the reference is filed all the same."""
     turned, square = person_vector(0, 1), person_vector(0, 2)
     (track,) = await _appearances(store, picture.asset.id, [[turned, square]])
     clearest = await temp_db.fetch_one(
@@ -171,7 +165,6 @@ async def test_what_sift_learns_is_filed_a_page_a_turn_sized_by_the_turn_before(
     person: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Five faces to learn go to the writer in the pacer's pages, with its pause before each."""
     from types import SimpleNamespace
 
     from sift.kernel import db_writer
@@ -267,7 +260,6 @@ async def test_the_undo_of_what_sift_learned_takes_the_pictures_out_and_leaves_t
     assert await _learn(service, person, run="this-pass") == 1
     (receipt,), _total = await WorkbenchStore(temp_db).recent(limit=1, offset=0)
     held = json.loads(receipt.payload)
-    # The pass is still named, on a run History keeps apart from what the pass recognized.
     assert (held["act"], held["run"]) == (LEARNED_FROM, learning_run("this-pass"))
     assert held["run"].startswith("this-pass")
     assert "Undo removes the face from the reference pictures and clears no name." in receipt.detail

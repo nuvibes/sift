@@ -1,5 +1,3 @@
-/* A file moved away before or while a cell plays it: never attached or converted, on any path. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -22,7 +20,6 @@ const file = (id: string, media_type = 'video') => ({
 type Ask = { id: string; fallback: boolean };
 
 let files: ReturnType<typeof file>[] = [];
-/** The files no copy of which can be read now. */
 let moved = new Set<string>();
 let route = 'direct';
 let asks: Ask[] = [];
@@ -42,7 +39,6 @@ beforeEach(() => {
 		const id = path.split('/')[2];
 		const fallback = Boolean((options as { query?: { fallback?: boolean } })?.query?.fallback);
 		asks.push({ id, fallback });
-		// The server decides how it would play the file, and says beside it that no copy can be read.
 		return {
 			route: fallback ? 'transcode' : route,
 			streamable: true,

@@ -1,7 +1,3 @@
-/*
- * The file panel's frame around the view: stepping to the next and previous file, playing on to
- * the next in a run, a file deleted while open, its name as the dialog's, and Tab kept inside.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

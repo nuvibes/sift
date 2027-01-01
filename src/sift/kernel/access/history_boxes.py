@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stash-box's History lines: what a box recognized and filled in, an answer kept over a box's,
-and where the number on a counted filing goes.
-"""
 
 from __future__ import annotations
 
@@ -29,9 +26,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def kept_line(row: Row, own: Piece) -> Line:
-    """A stash-box's answer refused for what was here, from one `stash_box_kept` row read with its
-    `box`, `field`, `mine` and `theirs`: the field's own word and both values as the record draws
-    them. The one reading every page's kept line goes through."""
     field_key, subject = str(row["field"]), own.kind or ""
     return say.kept_mine(
         None,
@@ -43,9 +37,6 @@ def kept_line(row: Row, own: Piece) -> Line:
     )
 
 
-#: A STASH-BOX DISAGREED ABOUT A FIELD AND THE ANSWER WAS TO KEEP WHAT WAS HERE: the half of the
-#: enrichment story that says somebody made a judgement. One statement for every kind of page, the
-#: subject word bound. `PRIMARY KEY (subject, local_id, box_id, key)` is the seek.
 _KEPT = point_read(
     "history.kept_mine",
     """
@@ -60,17 +51,10 @@ SELECT b.name AS box, k.key AS field, k.mine AS mine, k.theirs AS theirs, k.deci
 
 
 async def kept_events(database: Database, own: Piece) -> list[Event]:
-    """Which of a box's answers about one thing were refused, in favour of what was there already.
-
-    The one read every page's thread draws these from: a file's, a person's, a Site's and a tag's.
-    Asked only where `stash_box_kept` and `stash_boxes` are both installed.
-    """
     subject, local_id = own.kind or "", own.id or ""
     return [
         Event(
             at=int(row["at"]),
-            # SOMEBODY: the table records that the disagreement was answered and nothing at all
-            # about which user answered it.
             actor=Actor.SOMEBODY,
             actor_name=None,
             kind="kept_mine",
@@ -82,33 +66,15 @@ async def kept_events(database: Database, own: Piece) -> list[Event]:
 
 
 def field_word(subject: str, key: str) -> str:
-    """One field of a record, in the words its own row on the record wears, never its key.
-
-    Not "StashDB disagreed about breast_type": the record calls that row "Breast type". The field
-    registry is the one place a field's words live, and
-    `said_plainly` is how a label reads mid-sentence; a key nothing declares keeps its own spelling
-    with the underscores opened out, and a subject the registry has never heard of does the same.
-    """
     try:
         whose = Subject(subject)
     except ValueError:
         return key.replace("_", " ")
-    # `said_plainly` answers for every key it is handed, declared or not.
     return said_plainly(whose, (key,))[0]
 
 
-# --- what a box filled in, NAMED --------------------------------------------------------------------
-#
-# A run records which fields a box filled (`enrichment_runs.applied`), never the values. The values
-# are the box's answer kept on the link (`*_stash_box_links.payload`), and a list's are the rows
-# added in the run's own moment that the answer lists, as many as the run counted.
-
-#: How far from a run's moment the rows it wrote can carry their time. The run is written after
-#: the rows, in the same press, a second or less after them.
 RUN_SPAN = 60
 
-#: The box's kept answer about one subject, per kind: a fixed statement each, never a table name
-#: spliced into text (`sift-no-string-built-sql`).
 _KEPT_ANSWER: Mapping[str, str] = {
     "person": "SELECT payload FROM person_stash_box_links WHERE person_id = ? AND box_id = ?",
     "site": "SELECT payload FROM site_stash_box_links WHERE site_id = ? AND box_id = ?",
@@ -142,8 +108,6 @@ _TAGS_HELD: Mapping[str, str] = {
     "site": "SELECT t.id AS id, t.name AS name, j.added_at AS at"
     " FROM site_tags j JOIN tags t ON t.id = j.tag_id WHERE j.site_id = :of",
 }
-#: The usernames a box's run joined to a person: the ledger's `linked` events with the person as
-#: the object, written in the same press (`PersonWriter._attach`), and the Site each is on.
 _USERNAMES_JOINED = """
 SELECT s.subject_id AS id, COALESCE(u.name, s.name) AS name, u.person_id AS person_id,
        u.id IS NULL AS gone, st.id AS site_id, st.name AS site
@@ -157,8 +121,6 @@ SELECT s.subject_id AS id, COALESCE(u.name, s.name) AS name, u.person_id AS pers
  ORDER BY d.decided_at, s.name
 """
 _SITE_NAMED = "SELECT id, name FROM sites WHERE name = ? COLLATE NOCASE"
-#: The same among the Sites this viewer may be shown, walked from theirs: the name is tied to
-#: the row, so no index finds one they may not be shown first.
 _SHOWN_SITE_NAMED = splice(
     "SELECT s.id, s.name FROM {{KEPT}} nm CROSS JOIN sites s ON s.id = nm.object_id"
     " WHERE nm.user_id = ? AND nm.kind = 'site' AND nm.permitted > 0"
@@ -167,15 +129,12 @@ _SHOWN_SITE_NAMED = splice(
 )
 
 
-#: The record's column for a field key where the two differ; every other key is its own column.
 _COLUMN: Mapping[str, str] = {"details": "notes", "parent": "parent_id"}
 
-#: Fields whose value is a paragraph: said by their word alone, never read out into a line.
 _WORD_ONLY = frozenset({"details", "description"})
 
 
 def _kept_fields(payload: object) -> Mapping[str, object]:
-    """The fields of the box's kept answer, or nothing where it will not read."""
     try:
         records = json.loads(str(payload))
     except ValueError:
@@ -186,7 +145,6 @@ def _kept_fields(payload: object) -> Mapping[str, object]:
 
 
 def _folded(value: object) -> set[str]:
-    """A value as the set of words it holds, for comparing a box's answer with the record's."""
     if isinstance(value, str):
         with suppress(ValueError):
             value = json.loads(value) if value[:1] in "[{" else value
@@ -195,14 +153,11 @@ def _folded(value: object) -> set[str]:
 
 
 def _host(url: str) -> str:
-    """A link as its site's address, which is what tells two of them apart in a sentence."""
     host = urlparse(url).netloc or url
     return host.removeprefix("www.")
 
 
 class _Held:
-    """What one record holds now, read once for every field a line names."""
-
     def __init__(
         self, database: Database, subject: str, local_id: str, viewer: Viewer | None = None
     ) -> None:
@@ -237,7 +192,6 @@ class _Held:
 async def _single(
     held: _Held, subject: Subject, key: str, theirs: object, *, agreeing: bool
 ) -> FilledField | None:
-    """One single-value field with the box's value, and whether the record still holds it."""
     label = said_plainly(subject, (key,))[0]
     if key in _WORD_ONLY:
         return None if agreeing else FilledField(label)
@@ -273,8 +227,6 @@ async def _single(
 
 
 def _added_rows(rows: Sequence[Row], offered: set[str], at: int | None) -> list[Row]:
-    """The rows of one list the box's answer lists, added in the run's own moment where there is
-    one (`at`), or every such row the record holds where there is not."""
     return [
         one
         for one in rows
@@ -287,15 +239,12 @@ def _added_rows(rows: Sequence[Row], offered: set[str], at: int | None) -> list[
 
 
 async def _joined_usernames(held: _Held, at: int, box_id: str) -> tuple[list[Line], int]:
-    """The usernames a box's run joined to a person, and how many it joined."""
     rows = await held.database.fetch_all(
         _USERNAMES_JOINED, (held.local_id, at - RUN_SPAN, at + RUN_SPAN, box_id)
     )
     seen = await shown_of(held.database, held.viewer, "username", [str(one["id"]) for one in rows])
     values: list[Line] = []
     for one in rows:
-        # A username removed since has no Site to say it on: counted, and said as "N since
-        # removed" (`filled_field`), as every list says a removed row.
         if one["gone"]:
             continue
         if str(one["id"]) not in seen:
@@ -318,7 +267,6 @@ async def _joined_usernames(held: _Held, at: int, box_id: str) -> tuple[list[Lin
 
 
 async def _tags_said(held: _Held, added: Sequence[Row]) -> list[Line]:
-    """A record's tags a box's run added, each by name only where the viewer may be shown it."""
     seen = await shown_of(held.database, held.viewer, "tag", [str(one["id"]) for one in added])
     return [
         say.said(say.thing("tag", str(one["id"]), str(one["name"])))
@@ -337,7 +285,6 @@ async def _listed_field(
     at: int | None,
     box_id: str,
 ) -> FilledField | None:
-    """One list field (aliases, links, tags, usernames) with the rows the box added to it."""
     label = said_plainly(subject, (key,))[0]
     values: list[Line] = []
     joined = 0
@@ -356,7 +303,6 @@ async def _listed_field(
         ]
     elif key in ("aliases", "tags"):
         offered = _folded(theirs.get(key))
-        # A tag's aliases are written whole, so a tag's run has no moment of its own to read by.
         moment = None if subject is Subject.TAG else at
         added = _added_rows(held.lists.get(key, []), offered, moment)
         values = (
@@ -375,7 +321,6 @@ async def _listed_field(
     return FilledField(label, count=max(count, len(values)), values=tuple(values))
 
 
-#: The list fields, read from their own tables rather than the record's row.
 _LISTS = frozenset({"aliases", "links", "tags", "accounts"})
 
 
@@ -389,13 +334,6 @@ async def filled_named(
     stored: object,
     viewer: Viewer | None = None,
 ) -> tuple[FilledField, ...] | None:
-    """What one box's run filled in on this record, every field with the values it put there.
-
-    `stored` is the run's `applied` (or its event's payload): which fields, and how many rows each
-    list gained. None where it says nothing (a link made before runs were recorded): the caller
-    says that, with `agreeing_with_box` for what the record holds today. In the record's own order,
-    one `FilledField` per field; a field this cannot read a value for is its word alone.
-    """
     kind = next((one for one in Subject if one.value == subject), None)
     if kind is None or subject not in _KEPT_ANSWER or not isinstance(stored, str) or not stored:
         return None
@@ -434,12 +372,6 @@ async def filled_named(
 async def agreeing_with_box(
     database: Database, subject: str, local_id: str, box_id: str, viewer: Viewer | None = None
 ) -> tuple[FilledField, ...]:
-    """What the record holds today that is the box's own answer: for a link made before Sift
-    recorded what a box fills in, the most that can truthfully be said about what it gave.
-
-    Agreement, not authorship: a value typed by hand that happens to match is listed too, and the
-    line says "agrees with it" for exactly that reason (`sentences.linked_before_recorded`).
-    """
     kind = next((one for one in Subject if one.value == subject), None)
     if kind is None or subject not in _KEPT_ANSWER:
         return ()
@@ -467,7 +399,6 @@ async def agreeing_with_box(
 
 
 def _in_record_order(kind: Subject, keys: Mapping[str, object]) -> list[str]:
-    """These keys in the order the record draws them, any it does not declare after them."""
     declared = [one.key for one in fields_of(kind) if one.key in keys]
     return declared + [one for one in keys if one not in declared]
 
@@ -484,29 +415,6 @@ def box_filled_in(
     named: Sequence[FilledField] | None = None,
     presser: tuple[Actor, str | None] | None = None,
 ) -> Event:
-    """A stash-box that knows this thing, and what its last ask filled in, as ONE line that opens.
-
-    The one builder of that line for every thread that draws it (a person's, a site's and a
-    tag's), so the three cannot come to say one press three ways.
-
-    WHAT IT FILLED IN IS NAMED, ALL OF IT. Up to three fields the sentence names them; past that it
-    counts ("FansDB filled in 10 details") and the fields are listed under it, in the record's own
-    words and order, in the row's "Show each" fold: the mechanism the file's line already uses for
-    the people and tags a box wrote. The heading over the list is `filled_folded`'s phrase, the same
-    string the sentence carries.
-
-    THIS LINE IS THE PRESS, and the ledger's `enriched` event written by the same write is not
-    drawn beside it (see `_drawn_elsewhere`). The event knows neither the box nor the fields; this
-    line knows both.
-
-    `box_id` is the box's row, carried so `runs_not_drawn` can match a table line to the ledger's
-    presses by WHICH box rather than by what it is called. `again` is whether this box had been
-    asked about this thing before this press; see `sentences.box_line`.
-
-    `named` is every field WITH WHAT IT HOLDS (`filled_named`): the line names the values where it
-    names the fields, and the fold under a counted line lists each field with its values.
-    `presser` is who pressed, named as `history_actors` names them to this viewer.
-    """
     folded = say.filled_folded(filled)
     by = None if presser is None else say.by_word(presser[0].value, presser[1])
     who, line = say.box_line(box, pressed, filled, again, whom=whom, named=named, by=by)
@@ -543,7 +451,6 @@ def box_filled_in(
         detail=detail,
         by_hand=pressed,
         box_id=box_id,
-        # A stash-box has no page, so it is named in words; `via` draws its mark on the row.
         via="stash",
     )
 
@@ -556,16 +463,6 @@ def enriched_by_box(
     named: Sequence[FilledField] | None = None,
     presser: tuple[Actor, str | None] | None = None,
 ) -> Event:
-    """One `enriched` event that names its box, as that box's line for this one press.
-
-    Written by `StashBoxService.record_enrichment` in the same transaction as the run, with the box
-    as the OBJECT and what landed as the PAYLOAD: the run column's own shape, so `fields_filled`
-    reads it exactly as it reads the column: nothing for a bare link, `{}` for a plan that filled
-    nothing, else each field against how many rows it gained. By hand where a USER is the
-    actor, which is how the writer records a press; the box is the actor of a run nobody pressed.
-
-    `own` is the thing whose thread this is: its kind for the field words, its name for the line.
-    """
     box = event.object
     subject = next((one for one in Subject if one.value == own.kind), None)
     return box_filled_in(
@@ -588,7 +485,6 @@ async def named_of_event(
     subject_id: str,
     viewer: Viewer | None = None,
 ) -> tuple[FilledField, ...] | None:
-    """What one `enriched` event's press filled in, each field with its values (`filled_named`)."""
     box = event.object
     if box is None or not box.id:
         return None
@@ -600,9 +496,6 @@ async def named_of_event(
 async def named_of_events(
     database: Database, events: Sequence[LedgerEvent]
 ) -> dict[str, tuple[FilledField, ...]]:
-    """What each `enriched` event on a page filled in, named (`filled_named`), by the event's id:
-    the feed's reading of the same fact a thing's own History says. Only events that name a box
-    and one person, Site or tag; every other event is left out, and costs nothing."""
     out: dict[str, tuple[FilledField, ...]] = {}
     for event in events:
         if event.verb != "enriched" or event.object is None or event.object.kind != "box":
@@ -622,13 +515,6 @@ async def linked_line(
     row: Row,
     viewer: Viewer | None = None,
 ) -> Event:
-    """A link table's line for one box: its latest run, every field named with its values.
-
-    `row` is one of the threads' link reads (`box`, `box_id`, `at`, `automatic`, `applied` and
-    `run_at`, the latest run's own moment). A link with NO run at all was made before Sift recorded
-    what a box fills in, and says exactly that, with what the record agrees with it on today
-    (`sentences.linked_before_recorded`); never that Sift has no record of it.
-    """
     subject, local_id = Subject(own.kind or ""), own.id or ""
     box_id = str(row["box_id"])
     box = str(row["box"])
@@ -658,14 +544,6 @@ async def linked_line(
     return replace(event, pieces=say.linked_before_recorded(box, matching, own))
 
 
-#: `enrichment_runs` carries the two halves the link row cannot: who set it going, and which fields
-#: the ask actually filled in (version 52 of the catalog; see `_ADD_ENRICHMENT_APPLIED`). A link
-#: written by Auto-enrich and one somebody made in the chooser leave identical rows, so the answer
-#: is stored beside them. NULL for every link made before that was written down.
-#:
-#: !! BOTH WERE A LEFT JOIN until v51 of the catalog, and neither can be one now: every ask is kept,
-#: so a tag enriched against one box three times would join three rows and the thread would draw the
-#: same line three times. The LAST run is one row off `ix_enrichment_runs_subject`.
 _TAG_LINKED = """
 SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
        (SELECT r.automatic FROM enrichment_runs r
@@ -698,89 +576,36 @@ SELECT b.name AS box, l.box_id AS box_id, l.fetched_at AS at,
  WHERE l.site_id = ?
 """
 
-#: The link read of each kind a thing's thread names its boxes from.
 _LINKED: Mapping[Subject, str] = {Subject.TAG: _TAG_LINKED, Subject.SITE: _SITE_LINKED}
 
 
 async def thing_linked(database: Database, own: Piece, viewer: Viewer | None = None) -> list[Event]:
-    """Each stash-box that knows a tag or a Site, and what it filled in. Named in words: a box has
-    no page."""
     rows = await database.fetch_all(_LINKED[Subject(own.kind or "")], (own.id,))
     return [await linked_line(database, own, row, viewer) for row in rows]
 
 
 def runs_not_drawn(linked: Sequence[Event], drawn: Sequence[Event]) -> list[Event]:
-    """The link table's box lines that no event of the thread already says, and only those.
-
-    A link table's line is the box's LATEST run, read off the run table, and it stands for every
-    run written before the run's writer recorded an event. Where the ledger
-    has drawn a press of that box, the latest run IS one of those presses, so the table's line
-    would be the same press twice.
-
-    MATCHED ON THE BOX'S ROW, NOT ITS NAME: two configured boxes of one name would hide each other's
-    line. Both builders carry `box_id` (`box_filled_in`), and a line with
-    no id (an event whose object was never written) matches nothing and hides nothing.
-    """
     said = {one.box_id for one in drawn if one.kind == "enriched" and one.box_id}
     return [one for one in linked if one.box_id is None or one.box_id not in said]
 
 
 def _by_hand(row: Row) -> bool | None:
-    """Whether somebody pressed this link, or None where the row does not say.
-
-    Read off `enrichment_runs.automatic` and turned round, because the question a person asks of
-    their own library is "did I do this", not "was this automatic", and a column stored one way
-    round and read the other is one negation, here, rather than one in every reader.
-
-    Here rather than in either reader, because BOTH of them read it (a person's thread and a
-    site's or tag's), and a second copy of one negation is exactly the shape that drifts.
-    """
     automatic = row["automatic"]
     return None if automatic is None else not bool(automatic)
 
 
-#: THE THREE A FILE'S OWN ROWS CAN ACCOUNT FOR, which is why they are left out of the stored list.
-#:
-#: The fold counts these off `asset_people`, `asset_tags` and `asset_usernames`, where each row
-#: wears the word for the pass that wrote it, so the count is taken at the moment somebody reads,
-#: and a person taken off the file afterwards is not still claimed. The stored list says what was
-#: written at the time and cannot know that. Both are true and they answer different questions;
-#: counting the same act twice, from two sources free to disagree, is the one thing that would be
-#: wrong.
 _ROW_FIELDS = frozenset({"people", "tags", "site", "creator"})
 
 
 def _filled_said(stored: object) -> list[str] | None:
-    """What a box's run recorded filling on the file, each with its article. None where the run
-    recorded nothing, which the line says in words rather than guessing."""
     filled = fields_filled(Subject.ASSET, stored)
     return None if filled is None else [f"the {one}" for one in filled]
 
 
 def _wrote(stored: object) -> tuple[str, ...]:
-    """What a box filled in that the file's own rows cannot say, in the words somebody reads.
-
-    Empty where the run recorded no list (every match applied before version 52 of the catalog),
-    which keeps those lines exactly as they were. There is no third answer to distinguish here the
-    way there is on an entity: a file's line always has the rows to fall back on, so "a plan ran and
-    filled nothing" and "nobody wrote it down" both leave the sentence to be made of rows alone.
-    """
-    # "the title", to match "the site" beside it in `_BOX_WROTE`. This line is a list of THINGS the
-    # box wrote and every other item in it carries its article; a bare "title" among them reads as a
-    # column name rather than as the thing on the file. The entity threads say the same labels with
-    # no article at all, because there the possessive is doing that work: "their birthdate".
     return tuple(f"the {one}" for one in fields_filled(Subject.ASSET, stored, _ROW_FIELDS) or ())
 
 
-#: WHICH BOX WROTE A ROW, where a stored column can say it, as a SQL expression over a link row
-#: aliased `link` (asset_people, asset_tags or asset_usernames).
-#:
-#: The row's own `box_id` names the box whose answer made it (the note over `asset_people`), and a
-#: box removed since names nobody. A row that names no box falls back to the file's APPLIED MATCH in
-#: `asset_stash_box_matches`, and only where the file has exactly ONE, which is the same rule the
-#: file thread's fold keeps (see `history_folds`) and the rule the column was first filled by: with
-#: two applied boxes and nothing on the row, a name picked between them would be a guess dressed
-#: as a fact. A NULL is drawn as "A stash-box". One seek on a primary key per row.
 BOX_OF_A_ROW = """
 CASE WHEN link.source = 'stash_box' THEN (
   CASE WHEN link.box_id IS NOT NULL THEN (
@@ -795,18 +620,6 @@ CASE WHEN link.source = 'stash_box' THEN (
 
 
 def files_of_filing(parameter: str, subject: str, row: Mapping[str, Any]) -> str:
-    """Where a counted line's number goes: exactly the files that line counted.
-
-    `row` is one group of a counting read (`source`, `box` and `day`, the three columns every one
-    of them groups by: `_SITE_FILES`, `_TAG_FILES`, the person's `_NAMED`), and the address is the
-    Files wall filtered to that group and nothing wider (`filing_address.Filing`). One builder for the
-    three threads, so a line on a Site, a tag and a person cannot come to spell the same group three
-    ways.
-
-    NOT THE WHOLE SITE, TAG OR PERSON: "Sift filed 4 files under it" opening every file on a site
-    would be a number that does not open what it counts. The Files wall can say "by this source, on
-    this day", so the number opens its own.
-    """
     source = None if row["source"] is None else str(row["source"])
     box = None if row["box"] is None else str(row["box"])
     filing = Filing(
@@ -819,7 +632,6 @@ def files_of_filing(parameter: str, subject: str, row: Mapping[str, Any]) -> str
     return f"/browse?{parameter}={quote(filing.value, safe='')}"
 
 
-#: Which boxes put one person on these files, by the box each filing names, the most files first.
 _BOXES_THAT_NAMED = splice(
     """
 SELECT {{BOX}} AS box, COUNT(*) AS files
@@ -833,19 +645,12 @@ _BOX_TABLES = (
     "SELECT name FROM sqlite_master WHERE type = 'table'"
     " AND name IN ('asset_stash_box_matches', 'stash_boxes')"
 )
-#: How many files one read of `_BOXES_THAT_NAMED` asks about, well under any bound on parameters.
 _FILES_PER_READ = 500
 
 
 async def boxes_that_named(
     database: Database, person_id: str, asset_ids: Sequence[str]
 ) -> list[str]:
-    """The stash-boxes that put this person on these files, by name, the most files first.
-
-    A filing no box can be named for (the box removed since, or two boxes on a file and nothing on
-    the row) is left out, so an empty answer is "a stash-box" said honestly rather than a guess.
-    Unscoped: the caller has already chosen the files.
-    """
     present = {str(row["name"]) for row in await database.fetch_all(_BOX_TABLES)}
     if not stash_box_tables_in(present):
         return []
@@ -861,12 +666,4 @@ async def boxes_that_named(
 
 
 def stash_box_tables_in(present: set[str]) -> bool:
-    """Whether the tables `BOX_OF_A_ROW` reads are in this database.
-
-    The threads keep two fixed statements each, one with that expression and one with NULL in its
-    place, and pick by this, never a statement built from the fragment, which is the rule query
-    text lives under here (semgrep's `sift-no-string-built-sql`). `BOX_OF_A_ROW` above is the one
-    copy the four statements are checked against by `tests/gates/test_one_ordering`'s sibling,
-    `test_the_box_expression_is_the_same_in_every_thread` (kernel/tests/test_history_ledger).
-    """
     return {"asset_stash_box_matches", "stash_boxes"} <= present

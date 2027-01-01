@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Where Sift keeps its two folders on the computer running it, and moving them, from another
-	 * computer. */
 	import { onMount } from 'svelte';
 	import { Button, Note, Problem, Spinner } from '$lib/components/common';
 	import FolderSheet from '$lib/library/FolderSheet.svelte';
@@ -16,12 +14,10 @@
 	import { formatBytes } from './maintenance-state.svelte';
 	import { COPY } from './StorageFolders.search';
 
-	/** Half an hour: a copy across drives of a large library is minutes, not seconds. */
 	const MOVE_WAIT_MS = 30 * 60_000;
 
 	interface Props {
 		machine: string | null;
-		/** How long to wait for Sift to come back, and how the page is loaded then; for the tests. */
 		wait?: Wait;
 	}
 
@@ -39,7 +35,6 @@
 		void readServerStorage().then((answer) => (report = answer));
 	});
 
-	/* No size before the first walk there ends: the word and the working mark, never a 0 B. */
 	const unmeasured = $derived(report !== null && report.measured_at === null);
 	const REREAD_MS = 1_000;
 	$effect(() => {
@@ -51,7 +46,6 @@
 		return () => clearTimeout(again);
 	});
 
-	/* A move that was taken on and then failed: said once Sift is back, from the app's record. */
 	const lastFailed = $derived(
 		report?.last_move && !report.last_move.ok ? WORDS.lastFailed(report.last_move.refusal) : null
 	);
@@ -65,7 +59,6 @@
 		moving = true;
 		problem = null;
 		const outcome = await actThere(() => moveServerStorage(path), WORDS.cannot, WORDS.slow, wait);
-		/* On ok the page is already loading again from the new run; nothing here is put back. */
 		if (outcome.ok) return;
 		moving = false;
 		problem = outcome.problem;
@@ -107,8 +100,6 @@
 {/if}
 <Problem message={problem ?? lastFailed} />
 
-<!-- That computer's drives, from the top each time: the folders Sift was given are where the
-     media is, and the empty folder a library moves into is usually somewhere else. -->
 <FolderSheet
 	bind:this={sheet}
 	bind:open={choosing}

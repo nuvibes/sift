@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The one sentence that says whom a move shows files to, wherever a rule or a Move is drawn. */
 	import Note from '$lib/components/common/Note.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 	import { anybody, type IntoSight } from './into-sight';

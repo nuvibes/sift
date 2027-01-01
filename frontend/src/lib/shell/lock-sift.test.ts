@@ -1,10 +1,3 @@
-/* Ctrl+L: the session shuts on the server, and nothing then asks it for something it refuses.
- *
- * A locked session refuses every vault request, and the server shuts Hidden along with the
- * session, so a launch lock or a trigger still due after the press would only be answered 423. The
- * real vault store is used here, so the press and the later lock meet as they do in the shell.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

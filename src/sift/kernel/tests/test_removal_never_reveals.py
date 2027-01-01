@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removal never reveals: whichever row goes, by whatever statement, a file that stays on record
-stays out of the sight a folder or a library folder kept it from.
-
-Each case deletes with a bare statement, as a writer that calls nothing would."""
 
 from __future__ import annotations
 
@@ -29,9 +25,7 @@ _PLACED = (
     "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
     " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)"
 )
-#: What holds the file: a folder above its copy, the copy's own folder, or its library folder.
 HOLDERS = ("above", "inner", "root")
-#: What goes: the copy's row, its folder's, the folder above's, or the library folder's.
 REMOVALS = {
     "the copy": "DELETE FROM asset_locations WHERE id = :copy",
     "its folder": "DELETE FROM folders WHERE id = :inner",
@@ -45,7 +39,6 @@ class Library(NamedTuple):
     access: Repository
     admin: Viewer
     guest: Viewer
-    #: The file, with one copy in the held place and one in an open library folder.
     file: str
     places: dict[str, str]
 
@@ -61,8 +54,6 @@ class Library(NamedTuple):
 
 @pytest.fixture
 async def library(temp_db: Database, access: Repository) -> Library:
-    """Two library folders shared whole with a guest: the file has a copy two folders deep in the
-    first and a copy at the top of the second."""
     admin = await create_user(temp_db, Role.ADMIN)
     guest = await create_user(temp_db, Role.GUEST)
     (file,) = await some_files(temp_db, 1)
@@ -110,7 +101,6 @@ async def test_a_file_that_stays_is_not_shown_by_a_row_going(
 
     assert not await library.shown(kept_from), "removal never reveals"
     assert await library.shown(still_shown), "and hides from nobody else"
-    # What was given to the file is written down as given, unless its library folder holds it still.
     carried = await library.db.fetch_all("SELECT user_id, held, through FROM held_carried")
     if holder == "root" and removal != "the library folder" and removal != "the copy":
         assert not carried
@@ -127,7 +117,6 @@ async def test_a_file_nothing_held_is_shown_as_before(library: Library, removal:
 
 
 async def test_a_file_deleted_whole_goes_without_a_row_left(library: Library) -> None:
-    """The copies go with the file: nothing is written for a file that is not staying."""
     await hide(library.db, "folder", library.places["above"], library.admin.id)
     await library.db.execute("DELETE FROM assets WHERE id = ?", (library.file,))
     left = await library.db.fetch_all(
@@ -138,7 +127,6 @@ async def test_a_file_deleted_whole_goes_without_a_row_left(library: Library) ->
 
 @pytest.mark.parametrize("held", ["hidden", "restricted"])
 async def test_what_sift_kept_names_the_folder_the_file_left(library: Library, held: str) -> None:
-    """By the folder's row while that is on record, and by the path kept for the folder after."""
     above = library.places["above"]
     if held == "hidden":
         await hide(library.db, "folder", above, library.admin.id)
@@ -169,7 +157,6 @@ async def test_what_sift_kept_names_a_library_folder_that_is_gone(library: Libra
 async def test_history_says_sift_kept_the_file_held_and_not_that_somebody_did(
     library: Library,
 ) -> None:
-    """The hide and the restrict given to the file are nobody's act, and are told as that."""
     await hide(library.db, "folder", library.places["above"], library.admin.id)
     await library.db.execute(
         _GRANT, (new_id(), "folder", library.places["above"], library.guest.id, "restrict")

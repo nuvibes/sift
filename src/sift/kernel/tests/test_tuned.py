@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a model was measured to do best on this machine, and when that stops holding."""
 
 from __future__ import annotations
 

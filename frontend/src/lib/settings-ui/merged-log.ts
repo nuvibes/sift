@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Logs page's one list: the library's lines and the app's own, in the order they were
- * written. */
 import type { components } from '$lib/api/schema';
 
 type LogRecord = components['schemas']['LogLine'];
@@ -17,7 +15,6 @@ export interface LogRead {
 	cut: boolean;
 }
 
-/** When a line was written, in unix seconds, or null where it carries no readable stamp. */
 export function momentOf(line: LogRecord): number | null {
 	if (!line.at) return null;
 	const moment = Date.parse(line.at);
@@ -33,14 +30,12 @@ function carried(lines: readonly LogRecord[]): number[] {
 	});
 }
 
-/* The earliest moment a cut read holds: a job's own lines come with its summary first. */
 function floorOf(read: LogRead | null): number {
 	if (!read || !read.cut) return -Infinity;
 	const known = read.lines.map(momentOf).filter((one): one is number => one !== null);
 	return known.length > 0 ? Math.min(...known) : -Infinity;
 }
 
-/** The two logs as one list, in the order the lines were written. `app` is null where there is none. */
 export function mergeLogs(library: LogRead, app: LogRead | null): MarkedLine[] {
 	const floor = Math.max(floorOf(library), floorOf(app));
 	const ours = carried(library.lines);
@@ -62,8 +57,6 @@ export function mergeLogs(library: LogRead, app: LogRead | null): MarkedLine[] {
 	return merged;
 }
 
-/** That list as the page draws it: the newest line first. A line with no time stays under the line
- * it followed in its own log, so a failure's own lines still read downwards. */
 export function newestFirst(merged: readonly MarkedLine[]): MarkedLine[] {
 	const groups: { at: number; lines: MarkedLine[] }[] = [];
 	const latest: Partial<Record<LogSource, MarkedLine[]>> = {};
@@ -78,8 +71,6 @@ export function newestFirst(merged: readonly MarkedLine[]): MarkedLine[] {
 		groups.push({ at: at ?? 0, lines });
 		latest[one.from] = lines;
 	}
-	// Turned over first, so of two lines at one moment the later written is on top. By time rather
-	// than turned over alone: a job's own lines come with its summary first.
 	return groups
 		.reverse()
 		.sort((a, b) => b.at - a.at)

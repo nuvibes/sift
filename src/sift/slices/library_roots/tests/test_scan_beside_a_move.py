@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A scan between two steps of a move to another disk finds neither a second copy nor a missing one.
-
-The move's row and its two copies are laid down here as the move leaves them (`organize.transfer`
-makes them for real): the copy at the target before the location is repointed, and the first copy
-after it."""
 
 from __future__ import annotations
 

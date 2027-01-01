@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A page's tabs where their numbers cannot be read, and a tab's search box as it is typed in. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 

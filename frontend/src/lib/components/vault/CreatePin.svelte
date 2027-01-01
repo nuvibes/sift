@@ -1,23 +1,6 @@
 <script lang="ts">
-	/*
-	 * NOT ON THE GALLERY: one of these exists, drawn by the shell's one PIN prompt, for the reason
-	 * that prompt gives. What it is made of (the dialog, the field, the PIN cells) is on the gallery.
-	 */
+	/* NOT ON THE GALLERY: one of these exists, drawn by the shell's one PIN prompt, for the reason that prompt gives. */
 
-	/*
-	 * Creating a PIN, over whatever screen somebody is on.
-	 *
-	 * Hidden is opened with the PIN and nothing else, so the first press on anything that shows or
-	 * hides things, for somebody without one, has to end in a PIN. Asked here, in a dialog, rather
-	 * than by sending them to a settings pane to find the form: the press was about Hidden, and the
-	 * answer should arrive where they pressed.
-	 *
-	 * The same dialog asks for a six-digit PIN from somebody who has just opened Hidden with a
-	 * shorter one kept from before the rule. That PIN goes on working, so this one can be put off.
-	 *
-	 * Their password as well as the PIN, because the server asks for it: a screen left signed in must
-	 * not be enough to plant a PIN and take Hidden over.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { Button, Field, PinBox, TextInput, Hint } from '$lib/components/common';
 	import { PIN_DIGITS } from '$lib/components/common/PinBox.svelte';
@@ -33,7 +16,6 @@
 
 	const why = $derived(vaultPrompt.creating);
 
-	// Cleared on the way in: a password or a PIN left in a closed dialog is sitting in the page.
 	$effect(() => {
 		if (why !== null) {
 			password = '';
@@ -73,7 +55,6 @@
 	}
 </script>
 
-<!-- Closing it by any route (Cancel, Escape, the veil) clears the reason it was open for. -->
 <Modal
 	open={why !== null}
 	onOpenChange={(next) => {
@@ -114,7 +95,6 @@
 			{/if}
 
 			<div class="buttons">
-				<!-- `type="button"`: the first button in a form with no type is what Enter presses. -->
 				<Cancel type="button" class="cancel">{why === 'longer' ? 'Not now' : 'Cancel'}</Cancel>
 				<Hint
 					onlyWhy

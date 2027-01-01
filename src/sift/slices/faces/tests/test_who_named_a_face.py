@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who gave each name: Sift, or a person, whichever door the name came through."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ import json
 
 import pytest
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
@@ -111,7 +109,6 @@ async def test_a_group_somebody_named_is_theirs_whole_and_an_undo_gives_a_face_i
     pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
     await known(store, service, ada)
 
-    # The may-be card's Yes: one face pressed, the rest of the group with it.
     assert (await service.confirm_groups(admin, ada, [pile], faces[:1])).changed == 3
     assert await _stands(store, faces[0]) == (CONFIRMED, PERSON)
     assert [await _stands(store, one) for one in faces[1:]] == [(MATCHED, PERSON)] * 2
@@ -186,7 +183,6 @@ async def test_a_folders_answer_is_a_persons(
 async def test_a_name_taken_off_a_file_comes_back_with_its_giver(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested, settings: Settings
 ) -> None:
-    """A record from before the giver was kept says a match was Sift's and a confirmation theirs."""
     ada = await make_person(temp_db, "Ada Lovelace")
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
     await service.name_with_their_group(faces[:1], ada)
@@ -239,8 +235,6 @@ def test_a_receipt_from_before_the_giver_was_kept_still_reads() -> None:
     assert givers == {"c": PERSON}
 
 
-# --- a library from before the word was kept -----------------------------------------------------
-
 _RECORD = (
     "CREATE TABLE workbench_decisions (id TEXT PRIMARY KEY, queue TEXT, user_id TEXT,"
     " payload TEXT, reversed_at INTEGER)",
@@ -285,8 +279,6 @@ def _group_named(*faces: str) -> str:
 
 
 async def test_a_library_before_54_says_who_gave_the_names_it_holds(temp_db: Database) -> None:
-    """A confirmation is a person's. A match is a person's where a standing receipt says somebody
-    named its group or placed its fingerprint, and Sift's otherwise."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await _the_two(connection)

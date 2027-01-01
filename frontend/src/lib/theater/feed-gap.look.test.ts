@@ -1,5 +1,3 @@
-/* The gap between feeds is one number: the sum reads the token the stylesheet draws it with. */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

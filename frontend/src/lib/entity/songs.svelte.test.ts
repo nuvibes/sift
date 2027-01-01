@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The song store: what a picker is offered, and the writes that put files on a song. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

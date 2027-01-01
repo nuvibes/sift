@@ -1,5 +1,3 @@
-/* The sharing panel when a read or a write is refused, when it is closed without Apply, and what a
- * group's choice not yet applied does to a guest's row. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import ShareDialog from './ShareDialog.svelte';
@@ -140,7 +138,6 @@ describe('the Sites within a Site', () => {
 });
 
 describe('a group whose choice is not applied yet', () => {
-	/** The guest holds the file by a share of their own and by the group's. */
 	const BOTH: Grant = {
 		subject_user_id: 'u2',
 		username: 'quillmoss',

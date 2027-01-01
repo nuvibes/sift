@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A share's file copied into a cache whose disk is full: the walk waits for room, says so, and
-leaves nothing half-written; any other failed copy is still left for the next pass."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ Context = Callable[..., Awaitable[JobContext]]
 
 @pytest.fixture
 def share(root_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """The library folder as a share, so the take-in copies each picture into the cache."""
 
     def storage_for(path: Path) -> Storage:
         remote = root_path in (path, *path.parents)

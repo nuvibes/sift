@@ -1,5 +1,3 @@
-/* The words the Stash summary is read in: every count a person reads is grouped the same way. */
-
 import { expect, it } from 'vitest';
 import { COPY } from './Backup.search';
 
@@ -34,8 +32,6 @@ it('says one gallery, one marker in the singular, and one matching folder by its
 	);
 });
 
-/* The paragraph over the pane says what a person needs before pressing, and leaves to each row
-   what that row says beside its switch. */
 it('keeps the backup paragraph to what is in it, what is not, how it comes back and the password', () => {
 	const said = [COPY.lede.join(''), COPY.holds, COPY.comesBack].join(' ');
 	for (const fact of [
@@ -49,7 +45,6 @@ it('keeps the backup paragraph to what is in it, what is not, how it comes back 
 		expect(said).toContain(fact);
 	expect(said).not.toContain('Include detected face pictures');
 	expect(said.split(/\s+/).length).toBeLessThan(90);
-	// One sentence is always shown, and it is the one about the media files.
 	const lede = COPY.lede.join('');
 	expect(lede.match(/[.!?](\s|$)/g)!.length).toBeLessThanOrEqual(2);
 	expect(lede.split(/\s+/).length).toBeLessThanOrEqual(20);

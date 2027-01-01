@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every pass over a file says so on the file's History, its empty answer as plainly as a full one.
-
-A music fingerprint, AcoustID's answer, a pass that gave up, the details read again and a stash-box
-match nobody has checked each leave a row, and a History that read none of them would make a file
-put through Run task look exactly like a file nobody touched. One test per line, each pinning the
-sentence word for word, then the two rules that keep them honest: one act is one line (AcoustID's
-named song is the song's own line, never a second), and the number on the History tab is the
-length of the list it opens to.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +7,6 @@ from collections.abc import Sequence
 
 import pytest
 
-# The feature tables these lines read, registered so a kernel database has them.
 import sift.slices.music.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
@@ -32,11 +22,9 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.anyio
 
-#: The fixture library's arrival moment (`testing.fixtures._EPOCH`); every line here is an hour on.
 ARRIVED = 1_700_000_000
 LATER = ARRIVED + 3_600
 BOX = "01HX0000000000000000000951"
-#: The kinds the lines under test are drawn as, and the folded sitting they can become.
 _KINDS = frozenset({"scanned", "asked", "left_out", "ready", "song_named"})
 
 
@@ -47,8 +35,6 @@ def _words(event: Event) -> str:
 async def _lines(
     database: Database, access: Repository, actors: Actors, asset_id: str
 ) -> list[Event]:
-    """The file's History as the admin reads it, only the kinds these lines are drawn as: the
-    fixture library names people and tags on its files, and those lines are not these."""
     drawn = await history_of_asset(database, access, actors.admin, asset_id)
     return [one for one in drawn if one.kind in _KINDS]
 
@@ -96,7 +82,6 @@ async def test_a_music_fingerprint_made_is_a_line_and_an_empty_one_is_said_plain
 async def test_a_music_fingerprint_beside_the_pictures_is_one_sitting_of_housekeeping(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Routine, as the pictures Sift generates are: one sitting is one line that opens to each."""
     await temp_db.execute(
         "INSERT INTO derivatives (id, asset_id, kind, params, rel_cache_path, created_at)"
         " VALUES ('d1', ?, 'thumb', '{}', 'x.jpg', ?)",
@@ -127,8 +112,6 @@ async def test_a_music_fingerprint_beside_the_pictures_is_one_sitting_of_houseke
 async def test_what_acoustid_answered_is_a_line_of_its_own(
     temp_db: Database, access: Repository, world: World, actors: Actors, status: str, said: str
 ) -> None:
-    """Never folded into a sitting: asking AcoustID sends something about the file to a service
-    somebody else runs, so it stands on its own line even beside the fingerprint it sent."""
     await _music_print(temp_db, world.solo, b"\x01", LATER - 2)
     await _asked(temp_db, world.solo, status)
 
@@ -151,7 +134,6 @@ async def test_what_acoustid_answered_is_a_line_of_its_own(
 async def test_a_song_acoustid_named_on_the_file_is_one_line_not_two(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The answer that named the song the file was given is the song's own line."""
     await _asked(temp_db, world.solo, "named", "Blue")
     async with temp_db.write() as connection:
         await record_event(
@@ -170,7 +152,6 @@ async def test_a_song_acoustid_named_on_the_file_is_one_line_not_two(
 async def test_a_song_acoustid_named_that_the_file_was_not_given_is_still_said(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The file kept the song it had, or somebody took this one off it: the ask still happened."""
     await _asked(temp_db, world.solo, "named", "Blue")
     [asked] = await _lines(temp_db, access, actors, world.solo)
     assert _words(asked) == "Sift asked AcoustID about solo.mp4 and AcoustID named the Song Blue"
@@ -188,7 +169,6 @@ async def test_a_pass_that_gave_up_says_what_it_could_not_do(
         "Sift couldn't look for faces in solo.mp4 yet",
     ]
     assert {one.kind for one in lines} == {"left_out"}
-    # The tool's own text never reaches the line.
     assert all("the tool said" not in _words(one) for one in lines)
 
 
@@ -197,7 +177,6 @@ async def test_details_read_are_said_again_only_after_an_earlier_read_and_never_
     temp_db: Database, access: Repository, world: World, actors: Actors, read_before: bool
 ) -> None:
     if read_before:
-        # A picture is made only of a file that has been read.
         await temp_db.execute(
             "INSERT INTO derivatives (id, asset_id, kind, params, rel_cache_path, created_at)"
             " VALUES ('d1', ?, 'thumb', '{}', 'x.jpg', ?)",
@@ -237,8 +216,6 @@ async def test_a_stash_box_match_nobody_has_checked_says_the_box_was_asked(
 async def test_nobody_is_named_who_the_tables_do_not_record(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A press names its presser on the job, and none of these tables keeps it: Sift, not a guess
-    at whoever happens to be reading."""
     await _music_print(temp_db, world.solo, b"\x01", LATER)
     await _asked(temp_db, world.solo, "nothing")
     await _left_out(temp_db, world.solo, "meaning", "no_frame_decoded", transient=False)
@@ -261,7 +238,6 @@ async def test_the_number_on_the_history_tab_is_the_length_of_the_list(
     )
 
     before = len(await history_of_asset(temp_db, access, actors.admin, world.loose))
-    # The fingerprint and the read again are one sitting, so the four rows are three lines.
     kinds: Sequence[str] = [one.kind for one in await _lines(temp_db, access, actors, world.solo)]
     assert sorted(kinds) == ["asked", "left_out", "ready"]
     assert before == len(await history_of_asset(temp_db, access, actors.admin, world.loose))
@@ -270,8 +246,6 @@ async def test_the_number_on_the_history_tab_is_the_length_of_the_list(
 async def test_acoustid_s_answer_is_said_where_the_music_fingerprints_table_is_not(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Each pass's line is guarded on its own table, so a library without the fingerprints table
-    still says what AcoustID answered rather than losing the line or failing the page."""
     await _asked(temp_db, world.solo, "nothing")
     await temp_db.execute("DROP TABLE audio_fingerprints")
 

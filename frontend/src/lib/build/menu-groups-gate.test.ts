@@ -1,10 +1,3 @@
-/** What the menu-groups gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_menu_groups.js` holds every menu to its groups: the line between two parts is
- * drawn by `ContextMenuGroup` and by nothing else, and a menu of two kinds of row, however short,
- * says which part each row is in.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { menuFaultsIn } from '../../../scripts/lib/menu-groups.js';

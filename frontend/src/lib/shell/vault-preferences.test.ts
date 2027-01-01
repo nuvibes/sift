@@ -1,18 +1,9 @@
-/* The vault's preferences, and the one of them that must never be guessed.
- *
- * `vault.lock_after_idle_minutes` is the only setting here where a wrong reading is a privacy
- * change rather than an annoyance: 0 means "never lock on its own". So an empty box (somebody
- * midway through typing a new number) must not be read as 0, and that is what this pins.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { MAX_IDLE_MINUTES, idleMinutesFrom } from '$lib/shell/vault-preferences';
 
 describe('reading a typed idle timeout', () => {
 	it('leaves an empty box alone rather than reading it as never-lock', () => {
-		// `valueAsNumber` is NaN for an empty number input, and `NaN || 0` is 0, which is the least
-		// private setting there is, arrived at by somebody who was about to type 5.
 		expect(idleMinutesFrom(Number.NaN)).toBeNull();
 	});
 

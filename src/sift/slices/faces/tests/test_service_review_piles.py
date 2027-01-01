@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The review's pile pages: a pile that shows nothing is passed over, and a page every window of
-which shows nothing stops after a few reads."""
 
 from __future__ import annotations
 
@@ -27,7 +25,7 @@ from sift.slices.faces.tests.test_service import (
     Scripted,
     _two_files_of_one_stranger,
     install_reader,
-    third_clip,  # noqa: F401 (a fixture, by name)
+    third_clip,  # noqa: F401
 )
 from sift.testing.fixtures import create_user
 
@@ -35,8 +33,6 @@ from sift.testing.fixtures import create_user
 async def test_a_page_of_piles_that_show_no_face_stops_after_a_few_reads(
     service: FaceService, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every window comes back with nothing this viewer may see: the page is cut short after a
-    few reads, with the total still the whole count, rather than read to the end of the library."""
     admin = await create_user(temp_db, Role.ADMIN)
     reads: list[int] = []
 
@@ -64,21 +60,12 @@ async def test_a_pile_emptied_between_the_two_reads_is_skipped_rather_than_drawn
     recognizer: FakeRecognizer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The one race the wall can lose, forced rather than waited for.
-
-    The page is built in two reads: which piles this viewer may see any of, then the faces of each.
-    Somebody naming the last face of a pile between them leaves a row with nothing to draw, and a
-    card with no faces in it is worse than one fewer card. There is no way to make that happen by
-    timing, so the second read is made to answer as it would have.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     assert await store.piles(PileStatus.OPEN), "needs a pile to lose"
 
     async def _emptied(pile_ids: Any, *_args: object, **_kwargs: object) -> dict[str, list[Any]]:
-        # Every pile asked about holding nothing, as the batched reads answer when the faces were
-        # all named between the count and the read; keyed off the argument, as the real answer is.
         return {one: [] for one in pile_ids}
 
     for read in ("pile_heads", "tracks_in_piles"):
@@ -101,8 +88,6 @@ async def test_a_page_reads_on_past_a_pile_that_shows_none_of_its_faces(
     recognizer: FakeRecognizer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A pile the counts rank but whose faces show nothing is replaced by the next pile, so a page
-    of one is still one card rather than a blank page under a pager that says one."""
     admin = await create_user(temp_db, Role.ADMIN)
     frame = noisy_frame(400, 300, seed=4)
     box = draw_face(frame, x=60, y=40, size=180)

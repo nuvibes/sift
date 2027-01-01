@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing extra copies by themselves, against a real library, real files and the real remover.
-
-Every file here is under `tmp_path`; what a test asserts about the disk is the disk itself."""
 
 from __future__ import annotations
 
@@ -47,8 +44,6 @@ pytestmark = pytest.mark.unit
 
 @dataclass
 class Receipts:
-    """The recorder, keeping each receipt's queue, title and payload."""
-
     written: list[dict[str, Any]] = field(default_factory=list)
 
     async def record_on(self, connection: Connection, **said: Any) -> str:
@@ -81,7 +76,6 @@ async def _second_library(library_store: LibraryStore, tmp_path: Path) -> Librar
 async def _two_copies(
     add_file: Callable[..., Any], managed: Library, temp_db: Database
 ) -> tuple[str, str, str]:
-    """The same bytes at two paths of one library, the first seen ten seconds before the second."""
     first = await add_file(managed, "a/old.mp4")
     second = await add_file(managed, "b/new.mp4")
     assert first.asset.id == second.asset.id
@@ -148,7 +142,6 @@ async def test_a_copy_whose_bytes_changed_is_never_deleted_from_disk(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Same size and same age, different bytes: only reading both end to end tells them apart."""
     service, _ = copies
     asset_id, _, _ = await _two_copies(add_file, managed, temp_db)
     target = managed.path / "b" / "new.mp4"
@@ -195,7 +188,6 @@ async def test_nothing_goes_when_the_kept_copy_cannot_be_read(
     asset_id, _, _ = await _two_copies(add_file, managed, temp_db)
     (managed.path / "a" / "old.mp4").unlink()
     tally = Tally()
-    # Removing from Sift reads no bytes, so only the look at the kept copy can stop it.
     await service.run(mode="sift", actor=admin, since=None, tally=tally)
 
     assert (managed.path / "b" / "new.mp4").exists()
@@ -272,7 +264,6 @@ async def test_a_copy_shared_differently_from_the_kept_copy_stays(
     admin: Viewer,
     tmp_path: Path,
 ) -> None:
-    """Removing it would take the file out of what a guest is shown in the second library."""
     service, _ = copies
     second = await _second_library(library_store, tmp_path)
     first = await add_file(managed, "old.mp4")
@@ -298,7 +289,6 @@ async def test_two_different_files_of_one_name_and_size_are_never_candidates(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """A near-copy is two files, not two copies of one."""
     service, _ = copies
     one = await add_file(managed, "a/clip.mp4")
     target = managed.path / "b" / "clip.mp4"
@@ -413,7 +403,6 @@ async def test_a_copy_a_link_puts_on_another_disk_stays(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Judged by its folder it shares a disk with the kept copy; followed, it does not."""
     service, _ = copies
     asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
     away = managed.path / "away"
@@ -512,7 +501,6 @@ async def test_a_pass_told_to_stop_ends_after_its_page_and_goes_on_from_there(
     assert not await service.run(mode="sift", actor=admin, since=None, tally=tally, progress=stop)
     assert (judged, tally.removed) == ([1], 1)
 
-    # What a restart carries is the same tally, and the file already judged is not judged again.
     carried = Tally.from_carried(json.loads(json.dumps(tally.carried())))
     assert carried == tally
     assert await service.run(mode="sift", actor=admin, since=None, tally=carried)
@@ -521,8 +509,6 @@ async def test_a_pass_told_to_stop_ends_after_its_page_and_goes_on_from_there(
 
 @dataclass
 class Told:
-    """The viewers and the settings the task asks: this admin, and removing from Sift on."""
-
     admin: Viewer
 
     async def load_viewer(self, user_id: str, *, show_hidden: bool = False) -> Viewer:
@@ -545,7 +531,6 @@ async def test_a_pass_cut_by_a_restart_can_still_be_undone_whatever_its_folders_
     monkeypatch: pytest.MonkeyPatch,
     clean_handlers: None,
 ) -> None:
-    """A folder named with a `~` reads as a path to the queue, which refuses one in a payload."""
     service, receipts = copies
     for name in ("accepted.mp4", "accepted.png"):
         first = await add_file(managed, f"a/{name}", name)
@@ -622,7 +607,6 @@ async def test_the_mode_turned_on_is_kept_with_who_and_the_mark_moves(
     armed = await service.armed()
     assert armed is not None
     assert (armed.mode, armed.by_user, armed.since) == ("disk", admin.id, since + 60)
-    # On, and nothing has run yet.
     assert await service.last() is None
 
 
@@ -765,7 +749,6 @@ async def test_a_copy_whose_file_cannot_be_checked_stays_in_sift(
     admin: Viewer,
     how: str,
 ) -> None:
-    """With no age on record, or nothing at its path, nobody can say it is the file Sift knew."""
     service, _ = copies
     asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
     if how == "no_age":
@@ -829,7 +812,6 @@ async def test_a_copy_whose_place_cannot_be_followed_stays(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Its library folder was removed after the copy was judged."""
     service, _ = copies
     asset_id, _, newer = await _two_copies(add_file, managed, temp_db)
     real = content_store.container_path_of

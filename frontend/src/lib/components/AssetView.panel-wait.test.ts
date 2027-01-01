@@ -1,11 +1,3 @@
-/*
- * The panel under the picture waits for the picture, and no longer than a picture can come.
- *
- * Its dozen reads are held until the first frame (`FileBand.pictured`) so they never queue in front
- * of the stream, capped at `PANEL_WAIT_MS` for a clip held paused. Where no frame is coming at all
- * (the record is not found, the file is hidden, the player cannot play it) the panel reads at
- * once rather than sitting out the cap. A clip that will play still waits for its first frame.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,7 +49,6 @@ vi.mock('$lib/api/client', () => {
 	};
 });
 
-/* The plan as each case needs it; the attach stood in for, since no stream plays here. */
 vi.mock('$lib/player/playback', async () => {
 	const real = await vi.importActual<typeof import('$lib/player/playback')>('$lib/player/playback');
 	const { ApiError } = await import('$lib/api/client');
@@ -146,12 +137,10 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** Whether the band's first list, the people in the file, has been asked for. */
 function panelRead(): boolean {
 	return vi.mocked(api.get).mock.calls.some(([path]) => String(path) === '/assets/v-1/people');
 }
 
-/** Mount, then let `ms` of the clock pass in small steps, every answer landing between them. */
 async function openFor(ms: number): Promise<void> {
 	instance = mount(AssetView, { target: host, props: { id: 'v-1' } });
 	for (let passed = 0; passed < ms; passed += 10) {
@@ -160,7 +149,6 @@ async function openFor(ms: number): Promise<void> {
 	}
 }
 
-/* Well short of the cap: a read seen by now was not the timer's. */
 const EARLY = 200;
 
 describe('the panel when no frame is coming', () => {

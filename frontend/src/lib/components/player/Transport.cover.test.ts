@@ -1,4 +1,3 @@
-/* What the shuffle press on a bar says of itself where the pointer rests. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

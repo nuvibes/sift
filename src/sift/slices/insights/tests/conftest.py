@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real database with every table the application has, and a few rows written by hand.
-
-Every component registered, because the statements under test read a dozen tables owned by other
-slices (`plays`, `theater_sessions`, `opinions`, the ledger, the vault's stored verdict) and
-the point is that they parse and answer against the real shapes, not against a copy of them.
-
-The vault's verdict (`viewer_assets`) is written directly: it is kept by triggers from folders and
-grants, and what is under test here is how Insights reads it, not how it is worked out.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +9,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.db import Database
 from sift.slices.insights.store import day_bounds
 
@@ -27,18 +18,14 @@ START, END = day_bounds(DAY)
 
 
 def at(hour: int, minute: int = 0, day: date = DAY) -> int:
-    """A moment of a day, on this device's clock, as the tables store it (seconds)."""
     return int(datetime(day.year, day.month, day.day, hour, minute).timestamp())
 
 
 @dataclass
 class World:
-    """The database, and the writes the tests make to it."""
-
     db: Database
     user: str = "u-viewer"
     _n: int = 0
-    #: Each file's kind and length, which a sitting of it writes down the way the player does.
     _files: dict[str, tuple[str, int | None]] = field(default_factory=dict)
 
     def _id(self, prefix: str) -> str:
@@ -90,8 +77,6 @@ class World:
         kind: str | None = None,
     ) -> str:
         play_id = self._id("p")
-        # What the sitting wrote down about its file: the player records both from the file at
-        # the moment the sitting began, and a reader of sittings reads them from the sitting.
         file_kind, length_ms = self._files.get(asset_id, ("video", None))
         await self.run(
             "INSERT INTO plays (id, user_id, asset_id, started_at, duration_ms, made_at,"

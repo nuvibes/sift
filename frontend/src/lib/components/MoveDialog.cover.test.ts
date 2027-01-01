@@ -1,4 +1,3 @@
-/* The folders a file can be moved to, two of one name told apart by where they are. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

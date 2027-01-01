@@ -1,32 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* THE RECORD OF EVERYTHING THIS LIBRARY HAS DONE: reading it, and the two filters over it. */
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
-/** One event, exactly as the server describes it: its line as pieces, and the facts it was built
- * from. */
 export type LedgerEvent = components['schemas']['LedgerEventView'];
 
-/** A page of the record. */
 export type LedgerPage = components['schemas']['LedgerPage'];
 
-/** How many events one page holds. The server's own default, said here because the pane pages. */
 export const PAGE = 50;
 
-/* What the feed was filtered to, or nothing at all. */
 interface LedgerAsk {
 	limit?: number;
 	offset?: number;
-	/** A subject kind. See `KINDS`. */
 	kind?: string;
-	/** One act. See `VERBS`. */
 	verb?: string;
-	/** Only the decisions: what a queue can take back, Organize's answers and Sift's own filings,
-	 * each with its Undo. */
 	decisions?: boolean;
 }
 
-/** Read a page of the record. Admin-only on the server; nothing here is the control. */
 export async function readLedger(ask: LedgerAsk = {}): Promise<LedgerPage> {
 	return await api.get<LedgerPage>('/ledger', {
 		query: {
@@ -39,11 +28,8 @@ export async function readLedger(ask: LedgerAsk = {}): Promise<LedgerPage> {
 	});
 }
 
-/** What an Undo all did: how many decisions moved back, out of how many the line stood for. */
 type UndoneAll = components['schemas']['UndoneFoldView'];
 
-/** UNDO ALL on a folded line: every decision the press it stands for took, each through its own
- * undo. */
 export async function undoAll(
 	eventId: string,
 	narrowing: { kind?: string; verb?: string; decisions?: boolean } = {}
@@ -57,10 +43,6 @@ export async function undoAll(
 	});
 }
 
-/* --- the two filters --------------------------------------------------------------------------- */
-
-/** WHAT A FILTER OVER EACH KIND OF THING IS CALLED, in the plural, as the walls already name
- * them. */
 export const KINDS: Record<string, { many: string }> = {
 	asset: { many: 'Files' },
 	person: { many: 'People' },
@@ -74,7 +56,6 @@ export const KINDS: Record<string, { many: string }> = {
 	collection: { many: 'Collections' },
 	photo_set: { many: 'Photo Sets' },
 	song: { many: 'Songs' },
-	/* Retired: old History lines about a proposed shoot carry it. */
 	shoot: { many: 'Shoots' },
 	box: { many: 'Stash-boxes' },
 	grant: { many: 'Shares' },
@@ -89,8 +70,6 @@ export const KINDS: Record<string, { many: string }> = {
 	recap: { many: 'Recaps' }
 };
 
-/** WHAT A FILTER OVER EACH ACT IS CALLED. Every verb the kernel can record has a row, and nothing
- * else does (`test_the_feed_says_every_word.py`); the LINE for each act is the server's. */
 export const VERBS: Record<string, { label: string }> = {
 	added: { label: 'Added' },
 	removed: { label: 'Removed' },
@@ -157,12 +136,8 @@ export const VERBS: Record<string, { label: string }> = {
 	wall_sent: { label: 'Sent a Theater wall' }
 };
 
-/* --- the filter row ---------------------------------------------------------------------------- */
-
-/** What "no filter" is called on the wire and in the two choosers. */
 export const ANY = 'all';
 
-/** THE TWO FILTERS, BUILT FROM THE TABLES THEMSELVES rather than from a list beside them. */
 export function kindChoices(): { value: string; label: string }[] {
 	return [
 		{ value: ANY, label: 'Every type' },
@@ -170,7 +145,6 @@ export function kindChoices(): { value: string; label: string }[] {
 	];
 }
 
-/** Every act, in the order the table declares them, "Every action" first, as Type has its own. */
 export function verbChoices(): { value: string; label: string }[] {
 	return [
 		{ value: ANY, label: 'Every action' },

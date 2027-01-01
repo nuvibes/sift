@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading the ledger back, each read filtered through the stored visibility verdict."""
 
 from __future__ import annotations
 
@@ -27,14 +26,11 @@ from sift.kernel.vocabulary import LEDGER_QUEUE, SubjectKind
 
 DEFAULT_LIMIT = 200
 
-#: A cap, because this is the one table that grows with every press anybody makes.
 MAX_LIMIT = 1000
 
 
 @dataclass(frozen=True, slots=True)
 class Thing:
-    """A row an event names, by its name now, or the one stored with the event once it has gone."""
-
     kind: str
     id: str
     name: str | None = None
@@ -42,36 +38,22 @@ class Thing:
 
 @dataclass(frozen=True, slots=True)
 class LedgerEvent:
-    """One row of the ledger, as it was stored."""
-
     id: str
     at: int
     verb: str | None
     actor_kind: str | None
     actor_id: str | None
-    #: NULL once that user is deleted, which is why `actor_id` is stored beside it.
     user_id: str | None
     object: Thing | None
-    #: None on an ordinary event; a pass over a single file writes the file.
     count: int | None
     queue: str
-    #: The writer's own notes on its act; read on the server to build a sentence, never sent.
     payload: str
     title: str
     detail: str
-    #: A reversed event keeps its place, so a history never hides its reversals.
     reversed_at: int | None
     subjects: tuple[Thing, ...] = ()
 
 
-#: The vault's answer, spliced into every read: no file the event names is one the viewer may not
-#: see, and nothing it names is in the viewer's Hidden, a folder by `held_places`, one known only
-#: by its path too, which is asked first as the cheapest. A file no longer there is cleared for an
-#: admin whose Hidden did not hold it as it went (`held_places.gone_file_said`), and any other thing
-#: no longer there by the same record (`gone_held`), one merged away included (`MERGED_HELD`). A press on many
-#: files (`touched` counted, `ledger.record_press`) is shown where any file it names may be seen,
-#: and lists only those (`press_files`); every other act carrying a count names at most one
-#: subject, so the two rules answer alike for it.
 NOTHING_HIDDEN = splice(
     """
    AND (:reveal = 1 OR NOT {{UNPLACED_HELD}})
@@ -99,7 +81,6 @@ NOTHING_HIDDEN = splice(
                     WHERE vo.user_id = :viewer AND vo.asset_id = d.object_id
                       AND (:reveal = 1 OR vo.concealed = 0))
         OR {{GONE_OBJECT}})
-   -- A guest's own collection is named in nobody else's history but an admin's.
    AND (:admin = 1 OR d.object_kind IS NULL OR d.object_kind <> 'collection'
         OR NOT {{FOREIGN_OBJECT}})
    AND (:admin = 1 OR NOT EXISTS (
@@ -110,7 +91,6 @@ NOTHING_HIDDEN = splice(
          SELECT 1
            FROM workbench_decision_subjects named
           WHERE named.decision_id = d.id
-            -- The files are asked of above, and are most of what acts name.
             AND named.kind <> 'asset'
             AND ((named.kind = 'person' AND EXISTS (SELECT 1 FROM person_user_state hs
                           WHERE hs.person_id = named.subject_id AND hs.user_id = :viewer AND hs.hidden = 1))
@@ -174,8 +154,7 @@ SELECT d.id AS id, d.decided_at AS at, d.verb AS verb,
        d.detail AS detail, d.reversed_at AS reversed_at
 """
 
-# Everything that happened to one file, as subject or object. A UNION of two seeks, because an OR
-# here gives SQLite nothing to seek.
+# quirk: SQLite has nothing to seek by in an OR over two tables, and seeks each half of a UNION
 _OF_ASSET = splice(
     """
 {{COLUMNS}}
@@ -195,7 +174,6 @@ UNION
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-# How one file arrived: its own seek, since the capped page would lose the oldest events.
 _ARRIVAL = splice(
     """
 {{COLUMNS}}
@@ -211,7 +189,6 @@ _ARRIVAL = splice(
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-# Every press of a pass over one file; its own seek for the same reason.
 _PRESSES_OF_ASSET = splice(
     """
 {{COLUMNS}}
@@ -227,7 +204,6 @@ _PRESSES_OF_ASSET = splice(
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-# The same question about any entity, its kind bound so one statement serves every page.
 _OF_ENTITY = splice(
     """
 {{COLUMNS}}
@@ -271,8 +247,6 @@ UNION
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-#: "Not given OR matches", so one statement answers the filtered and unfiltered question without SQL
-#: built at run time.
 _FILTERED = """
    AND (:verb IS NULL OR d.verb = :verb)
    AND (:decisions = 0 OR d.queue <> :ledger)
@@ -281,7 +255,6 @@ _FILTERED = """
                     WHERE narrowed.decision_id = d.id AND narrowed.kind = :kind))
 """
 
-# The whole install, newest first; it resolves no subject, so the filter above is the only gate.
 _RECENT = splice(
     """
 {{COLUMNS}}
@@ -305,7 +278,6 @@ _SUBJECTS_OF = (
 
 
 def verdict_of(viewer: Viewer) -> dict[str, object]:
-    """The three values the vault's answer binds, from the session asking."""
     return {
         "viewer": viewer.id,
         "reveal": 1 if viewer.show_hidden else 0,
@@ -346,7 +318,6 @@ def _kept(limit: int) -> int:
 async def events_of_asset(
     database: Database, viewer: Viewer, asset_id: str, *, limit: int = DEFAULT_LIMIT
 ) -> list[LedgerEvent]:
-    """Every event that named one file, newest first; scoped since an event can name others."""
     rows = await database.fetch_all(
         _OF_ASSET, {**verdict_of(viewer), "subject": asset_id, "limit": _kept(limit)}
     )
@@ -354,7 +325,6 @@ async def events_of_asset(
 
 
 async def arrival_of(database: Database, viewer: Viewer, asset_id: str) -> LedgerEvent | None:
-    """How one file arrived, where Sift recorded it, as this user may be told; else None."""
     row = await database.fetch_one(
         _ARRIVAL, {**verdict_of(viewer), "subject": asset_id, "ledger": LEDGER_QUEUE}
     )
@@ -364,7 +334,6 @@ async def arrival_of(database: Database, viewer: Viewer, asset_id: str) -> Ledge
 async def presses_of_asset(
     database: Database, viewer: Viewer, asset_id: str, *, limit: int = MAX_LIMIT
 ) -> list[LedgerEvent]:
-    """Every press of a pass over one file, newest first, as this user may be told about it."""
     rows = await database.fetch_all(
         _PRESSES_OF_ASSET, {**verdict_of(viewer), "subject": asset_id, "limit": _kept(limit)}
     )
@@ -379,7 +348,6 @@ async def events_of_entity(
     *,
     limit: int = DEFAULT_LIMIT,
 ) -> list[LedgerEvent]:
-    """Every event that named one person, site, tag, collection, Photo Set or folder."""
     rows = await database.fetch_all(
         _OF_ENTITY,
         {**verdict_of(viewer), "kind": kind, "subject": entity_id, "limit": _kept(limit)},
@@ -390,7 +358,6 @@ async def events_of_entity(
 async def latest_events_of_entities(
     database: Database, viewer: Viewer, kind: SubjectKind, entity_ids: Sequence[str]
 ) -> dict[str, LedgerEvent]:
-    """The newest event naming each of these things, by id; one with none is absent."""
     if not entity_ids:
         return {}
     rows = await database.fetch_all(
@@ -411,7 +378,6 @@ async def events_recent(
     verb: str | None = None,
     decisions: bool = False,
 ) -> list[LedgerEvent]:
-    """What this installation has been doing, newest first, with what each event was about."""
     rows = await database.fetch_all(
         _RECENT,
         {
@@ -425,7 +391,6 @@ async def events_recent(
         },
     )
     events = await objects_named(database, [_event(row) for row in rows])
-    # A press names its first page of files this viewer may see, and counts them, never every one.
     pressed: dict[str, tuple[list[Thing], int]] = {}
     for one in events:
         if is_press(one):
@@ -440,13 +405,10 @@ async def events_recent(
 
 
 async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str, list[Thing]]:
-    """What each of these events was about, asked once for the whole page. A press on many files
-    is read a page at a time instead (`press_files`)."""
     if not event_ids:
         return {}
     statement, values = in_clause(_SUBJECTS_OF, sorted(set(event_ids)))
     rows = [dict(row) for row in await database.fetch_all(statement, values)]
-    # Named now, here, so every reader says the same act alike.
     over = await came_over(database, event_ids)
 
     def keeps(mapping: dict[str, Any]) -> bool:
@@ -475,8 +437,6 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
     return named
 
 
-# The files of one press this viewer may see, a page at a time in the key's own order, with the
-# count beside it: a walk of the act's own subjects on its key, so a page costs its press.
 _SEEN_OF = """
 FROM workbench_decision_subjects s
 WHERE {{ACTS}} AND s.kind = 'asset'
@@ -493,10 +453,8 @@ _PRESS_FILES = splice(
 )
 _PRESS_FILES_COUNTED = splice("SELECT COUNT(*) AS n {{SEEN}}", SEEN=_PRESS_SEEN)
 
-#: The most files one page of a press's list holds.
 PRESS_FILES_PAGE: Final = 100
 
-#: The verbs a press on many files is recorded under (`ledger.record_press`).
 PRESS_VERBS: Final = frozenset(
     {
         "linked",
@@ -515,7 +473,6 @@ PRESS_VERBS: Final = frozenset(
 
 
 def is_press(event: LedgerEvent) -> bool:
-    """Whether this act is one press on many files: its files counted, done with one thing."""
     return event.count is not None and event.object is not None and event.verb in PRESS_VERBS
 
 
@@ -527,7 +484,6 @@ async def press_files(
     offset: int = 0,
     limit: int = PRESS_FILES_PAGE,
 ) -> tuple[list[Thing], int]:
-    """One page of the files a press named that this viewer may see, and how many there are."""
     values = {**verdict_of(viewer), "event": event_id}
     counted = await database.fetch_one(_PRESS_FILES_COUNTED, values)
     total = int(counted["n"]) if counted is not None else 0
@@ -549,7 +505,6 @@ async def press_files(
     ], total
 
 
-# The same for a line folding several acts: each file once, however many of its acts named it.
 _FOLD_SEEN = splice(
     _SEEN_OF,
     ACTS="s.decision_id IN (SELECT value FROM json_each(:events))",
@@ -566,8 +521,6 @@ _FOLD_FILES_COUNTED = splice("SELECT COUNT(DISTINCT s.subject_id) AS n {{SEEN}}"
 async def fold_files(
     database: Database, viewer: Viewer, event_ids: Sequence[str], *, offset: int = 0
 ) -> tuple[list[Thing], int]:
-    """`press_files` for a line folding these acts: one page of the files any of them named that
-    this viewer may see, each once, and how many there are."""
     values = {**verdict_of(viewer), "events": json.dumps(list(event_ids))}
     counted = await database.fetch_one(_FOLD_FILES_COUNTED, values)
     total = int(counted["n"]) if counted is not None else 0
@@ -600,8 +553,6 @@ async def press_files_on(
     object_id: str,
     offset: int = 0,
 ) -> tuple[list[tuple[Thing, bool]], int]:
-    """`press_files` for a press done with this one thing only, so a page a viewer may open pages
-    no press but its own, each file with whether it has gone; nothing for any other act."""
     if await database.fetch_one(_PRESS_ON, (event_id, object_kind, object_id)) is None:
         return [], 0
     things, total = await press_files(database, viewer, event_id, offset=offset)
@@ -620,7 +571,6 @@ _OWN_FILTERS = (
 async def own_filters(
     database: Database, viewer: Viewer, ids: Sequence[str]
 ) -> dict[tuple[str, str], str]:
-    """The names of the saved filters among these that were the viewer's."""
     if not ids:
         return {}
     statement, values = in_clause(_OWN_FILTERS, sorted(set(ids)))
@@ -628,7 +578,6 @@ async def own_filters(
     return {("saved_filter", str(row["id"])): str(row["name"]) for row in rows}
 
 
-#: The id breaks ties only: the backfill minted newer ids for older runs.
 _PRESSES_OLDEST_FIRST = """
 SELECT d.object_id AS box_id, d.id AS id
   FROM workbench_decision_subjects s
@@ -640,7 +589,6 @@ SELECT d.object_id AS box_id, d.id AS id
 
 
 async def first_presses(database: Database, kind: str, subject_id: str) -> dict[str, str]:
-    """Each box's first `enriched` event about this thing: box id -> event id."""
     first: dict[str, str] = {}
     for row in await database.fetch_all(_PRESSES_OLDEST_FIRST, (kind, subject_id)):
         if row["box_id"] is not None:
@@ -648,23 +596,14 @@ async def first_presses(database: Database, kind: str, subject_id: str) -> dict[
     return first
 
 
-# The feed's fold: one line per press. A press is a run of acts sharing a key with no gap over
-# `FEED_FOLD_GAP`; triggers keep it at the door (`history_presses.PRESS_TRIGGERS`). The acts
-# written under a receipt (`ledger.record_event`) are a press apart, which the feed lists under
-# the receipt's line and never as lines of their own.
-
-#: A minute, so a pass on a slow disk is still one press but a person repeating is not.
 FEED_FOLD_GAP: Final = 60
 
-#: The gap for a setting: a sitting, so a dragged slider is one change.
 FEED_SITTING_GAP: Final = 600
 
-#: No gap parts the acts written under one receipt: a press filled behind itself is one press.
 FEED_UNDER_GAP: Final = 1 << 40
 
 FEED_FOLD_SHOWN: Final = 100
 
-# `json_valid` first: `json_extract` on text that is not JSON is an error.
 _SETTING_KEY = (
     "(CASE WHEN verb = 'edited' AND object_kind IS NULL AND json_valid(payload)"
     " THEN json_extract(payload, '$.key') END)"
@@ -685,7 +624,6 @@ _SWAP_SESSION = (
 
 _PRESSED_PASSES = "(CASE WHEN verb = 'pressed' AND json_valid(payload) THEN json_extract(payload, '$.passes') END)"
 
-# One pass over the library's faces, as its receipts name it: two passes a moment apart are two lines.
 _FACES_RUN = (
     "(CASE WHEN verb = 'linked' AND actor_kind = 'sift' AND json_valid(payload)"
     " THEN json_extract(payload, '$.run') END)"
@@ -725,7 +663,6 @@ END""",
 
 
 def _there(table: str, kind: str) -> str:
-    """Those of these ids that are there. One being deleted is gone already."""
     return splice(
         "SELECT t.id AS id, t.id AS address FROM {{TABLE}} t"
         " WHERE t.id IN (SELECT value FROM json_each(?)) AND {{STAYS}}",
@@ -734,10 +671,7 @@ def _there(table: str, kind: str) -> str:
     )
 
 
-#: Where each kind of subject with a screen lives, and what it is addressed by. The ids go in as one
-#: JSON value: a page may name more than a statement can bind.
 _STILL_THERE: Final[Mapping[str, str]] = {
-    # One with no place left has no page.
     "asset": (
         "SELECT id AS id, id AS address FROM assets WHERE id IN (SELECT value FROM json_each(?))"
         " AND NOT EXISTS (SELECT 1 FROM placeless_assets p WHERE p.asset_id = assets.id)"
@@ -749,14 +683,10 @@ _STILL_THERE: Final[Mapping[str, str]] = {
     "photo_set": "SELECT id AS id, id AS address FROM photo_sets WHERE id IN (SELECT value FROM json_each(?))",
     "song": "SELECT id AS id, id AS address FROM songs WHERE id IN (SELECT value FROM json_each(?))",
     "username": _there("usernames", "username"),
-    # Probed only for whether it is still there; a user has no page.
     "login": "SELECT id AS id, id AS address FROM users WHERE id IN (SELECT value FROM json_each(?))",
-    # The same: a group has no page.
     "guest_group": "SELECT id AS id, id AS address FROM acl_groups WHERE id IN (SELECT value FROM json_each(?))",
     "pile": "SELECT id AS id, id AS address FROM face_piles WHERE id IN (SELECT value FROM json_each(?))",
     "folder": "SELECT id AS id, id AS address FROM folders WHERE id IN (SELECT value FROM json_each(?))",
-    # Safe without the download slice: no such events without its table. A hidden row counts as
-    # gone, since the queue cannot show it.
     "download": (
         "SELECT id AS id, id AS address FROM downloads"
         " WHERE id IN (SELECT value FROM json_each(?)) AND hidden_at IS NULL"
@@ -767,7 +697,6 @@ _STILL_THERE: Final[Mapping[str, str]] = {
 async def subjects_present(
     database: Database, wanted: Mapping[str, Sequence[str]]
 ) -> dict[tuple[str, str], str]:
-    """Which of these things still exist, keyed by kind and id, and what each is addressed by."""
     found: dict[tuple[str, str], str] = {}
     for kind, ids in wanted.items():
         statement = _STILL_THERE.get(kind)
@@ -785,7 +714,6 @@ _GONE_TOLD = splice(
 
 
 async def gone_files_told(database: Database, viewer: Viewer, ids: Sequence[str]) -> list[str]:
-    """Which of these files are no longer there and may still be named to this viewer."""
     rows = await database.fetch_all(
         _GONE_TOLD, {**verdict_of(viewer), "files": json.dumps(sorted(set(ids)))}
     )
@@ -801,7 +729,6 @@ _GONE_THING_TOLD = splice(
 async def gone_things_told(
     database: Database, viewer: Viewer, kind: str, ids: Sequence[str]
 ) -> list[str]:
-    """Which of these things no longer there, a file aside, may still be named to this viewer."""
     rows = await database.fetch_all(
         _GONE_THING_TOLD, {**verdict_of(viewer), "kind": kind, "things": json.dumps(list(ids))}
     )
@@ -809,11 +736,9 @@ async def gone_things_told(
 
 
 def can_be_found(kind: str) -> bool:
-    """Whether Sift has a way of asking whether a thing of this kind is still there."""
     return kind in _STILL_THERE
 
 
-#: What an actor is called, read when the feed is drawn so a renamed user reads by today's name.
 _CALLED: Final[Mapping[str, str]] = {
     "user": "SELECT id AS id, username AS name FROM users WHERE id IN (?*)",
     "box": "SELECT id AS id, name AS name FROM stash_boxes WHERE id IN (?*)",
@@ -823,7 +748,6 @@ _CALLED: Final[Mapping[str, str]] = {
 async def actor_names(
     database: Database, wanted: Mapping[str, Sequence[str]]
 ) -> dict[tuple[str, str], str]:
-    """What each actor on a page of events is called, keyed by kind and id."""
     named: dict[tuple[str, str], str] = {}
     for kind, ids in wanted.items():
         statement = _CALLED.get(kind)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test past its limit is ended and named, with its stack, once; the others go on."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-#: A limit short enough to wait for, and a file allowed longer than it.
 _SETTINGS = """
 [pytest]
 time_limit = 4
@@ -47,7 +45,6 @@ def test_allowed_longer():
     time.sleep(6)
 """
 
-#: Long enough for a cold interpreter on a loaded machine to start workers twice over.
 _PATIENCE_SECONDS = 170
 
 
@@ -82,7 +79,6 @@ def test_a_hang_under_workers_is_named_with_its_stack_and_run_once(tmp_path: Pat
     run = _run(tmp_path, "-n", "2", "--reruns", "2", "-rR")
     said = run.stdout
     assert run.returncode == 1, said[-3000:] + run.stderr[-3000:]
-    # Once each: a hang run again is three limits long, and a rerun is counted in this line.
     counted = said.strip().splitlines()[-1]
     assert "2 failed, 3 passed" in counted and "rerun" not in counted, said[-3000:]
     for hung in ("test_sleeps", "test_inside_one_statement"):
@@ -91,7 +87,6 @@ def test_a_hang_under_workers_is_named_with_its_stack_and_run_once(tmp_path: Pat
         assert f"timed out: {name} after 4 s" in said
         assert f"in {hung}" in said, "the stack does not reach the test"
     assert said.count("Timeout (0:00:04)!") == 2
-    # What an ended worker left is gone with the run.
     assert said.count("left by a worker that was ended") == 1
     for line in said.splitlines():
         if "left by a worker that was ended" in line:

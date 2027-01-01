@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What receiving a file costs: the writes that record its chunks, and the reads for its digest."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from typing import Any
 import pytest
 from blake3 import blake3
 
-import sift.slices.swap.schema  # noqa: F401 (the manifests table)
+import sift.slices.swap.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.slices.swap import pieces, transfer
 from sift.slices.swap.frames import Chunk
@@ -33,8 +32,6 @@ pytestmark = pytest.mark.integration
 
 
 class _Conn:
-    """The sender's side, scripted: its frames in order, then a dropped connection."""
-
     def __init__(self, frames: list[Any]) -> None:
         self.frames = deque(frames)
         self.said: list[dict[str, Any]] = []
@@ -49,8 +46,6 @@ class _Conn:
 
 
 class _Side(_Receiving):
-    """The receiving half alone, wanting the one file offered."""
-
     def __init__(self, sessions: SwapSessions, size: int) -> None:
         self._start_figures()
         self.live = SimpleNamespace(  # type: ignore[assignment]
@@ -77,7 +72,6 @@ class _Side(_Receiving):
         return task
 
     async def settled(self) -> None:
-        """What the stream left running beside it, the record in flight among it, finished."""
         await asyncio.gather(*self.spawned, return_exceptions=True)
 
 
@@ -88,7 +82,6 @@ def _frames(count: int, size: int, digest: str, data: bytes) -> list[Any]:
 
 
 def _counting_records(database: Database) -> list[str]:
-    """Every statement that writes a manifest's chunks, as it runs."""
     seen: list[str] = []
     real = database.execute
 
@@ -102,7 +95,6 @@ def _counting_records(database: Database) -> list[str]:
 
 
 def _empty_writes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every chunk written as nothing, so a gigabyte's worth costs only its opens and syncs."""
     real = transfer.write_chunk
 
     def write(path: Path, index: int, data: bytes, *rest: Any) -> None:
@@ -143,8 +135,6 @@ async def test_a_file_of_256_chunks_is_written_down_in_four_records_not_one_per_
             await side.receive(conn)  # type: ignore[arg-type]
 
         assert conn.said[-1] == {"file_done": 0}
-        # Every `RECORD_EVERY` chunks and at the end, so four; a record still running when the
-        # next falls due covers both, which a loaded machine does, so never one per chunk.
         assert 2 <= len(records) <= 4 and len(synced) == len(records), (len(records), len(synced))
     finally:
         await database.close()
@@ -153,8 +143,6 @@ async def test_a_file_of_256_chunks_is_written_down_in_four_records_not_one_per_
 async def test_a_file_cut_part_way_resumes_from_its_last_record_and_no_further_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Stopped with no chance to say anything (as a process is), a file has lost at most the
-    chunks since its last record: the next session asks only for those again."""
     count, digest = 256, "d" * 64
     size = count * CHUNK_SIZE
     database = await _database(tmp_path / "r.sqlite3")
@@ -167,7 +155,6 @@ async def test_a_file_cut_part_way_resumes_from_its_last_record_and_no_further_b
         side = _Side(sessions, size)
         with pytest.raises(asyncio.IncompleteReadError):
             await side.receive(_Conn(frames))  # type: ignore[arg-type]
-        # The record runs beside the stream: a cut ends the stream, not the write in flight.
         await side.settled()
 
         kept = await sessions.store.manifest(_SESSION, "a")
@@ -211,9 +198,6 @@ async def test_a_slow_file_is_written_down_every_few_seconds_and_at_its_end(
         with pytest.raises(asyncio.IncompleteReadError):
             await _Side(sessions, size).receive(conn)  # type: ignore[arg-type]
 
-        # The record runs beside the stream and writes down what is done when it runs: the first
-        # at the first due chunk, the whole file at the end, each covering more than the one
-        # before. How many fall in between is the clock's, not this test's to fix.
         assert recorded[0] == 3 and recorded[-1] == 10, recorded
         assert recorded == sorted(set(recorded)), recorded
     finally:
@@ -224,8 +208,6 @@ async def test_a_slow_file_is_written_down_every_few_seconds_and_at_its_end(
 async def test_a_received_file_is_read_once_for_its_digest_and_landed_without_another(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, once: bool
 ) -> None:
-    """The stream that finds the file whole reads it for its digest; the landing is told the
-    digest was read from these bytes and does not read them again."""
     data = os.urandom(CHUNK_SIZE + 5)
     database = await _database(tmp_path / "r.sqlite3")
     try:

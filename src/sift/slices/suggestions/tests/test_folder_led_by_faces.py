@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder filed under somebody for her faces alone gives a file with other people no name.
-
-A folder named for her, or one somebody answered as hers, still does.
-"""
 
 from __future__ import annotations
 
@@ -36,7 +32,6 @@ async def folder_of_hers(
     faces: FakeFaces,
     name_folders: Callable[[], Any],
 ) -> Callable[[str], Any]:
-    """Files a folder under Nadia Vance by the faces in it, and says who she is."""
 
     async def file(name: str) -> str:
         nadia = await create_person(temp_db, "Nadia Vance")
@@ -99,7 +94,6 @@ async def test_a_folder_named_for_her_gives_her_name_to_a_file_with_other_people
     folder_of_hers: Callable[[str], Any],
     name: str,
 ) -> None:
-    """By her name, on the folder or one above it, or by an alias."""
     nadia = await folder_of_hers(name)
     talia = await create_person(temp_db, "Talia Brandt")
     bryn = await create_person(temp_db, "Bryn Calloway")

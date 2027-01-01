@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Get to know Sift as it crosses the wire: the learning paths and their goals.
-
-Every sentence is pieces (`HistoryPiece`), built on the server and drawn by the client's
-`HistorySentence`, which composes nothing. A title is a short label and crosses as a string.
-"""
 
 from __future__ import annotations
 
@@ -15,12 +10,9 @@ class Goal(Wire):
 
     id: str
     title: str
-    #: One sentence of help, in Sift's words.
     help: list[HistoryPiece]
     done: bool
-    #: When the record says it was first done (seconds), or null when it has not been.
     done_at: int | None = None
-    #: Where it is done: a screen in the client.
     href: str
 
 

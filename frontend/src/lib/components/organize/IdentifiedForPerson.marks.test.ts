@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * What a face on a person's screen says of itself. A question wears the one mark. A named face
- * wears none, whoever gave the name, and says how the name came in when it is pointed at or read
- * out. Both old addresses open the one wall. The server's answers are faked.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -28,7 +23,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 }));
 const asked = vi.hoisted(() => [] as unknown[]);
 
-/* A face Sift named, one a person confirmed that Sift learns from, and one named with its group. */
 function face(id: string, over: Record<string, unknown>) {
 	return {
 		track_id: id,
@@ -96,7 +90,6 @@ afterEach(() => {
 const glyph = (name: keyof typeof codepoints) =>
 	String.fromCodePoint(parseInt(codepoints[name], 16));
 
-/** Each crop's marks on a tab, as the glyphs drawn. */
 async function marksOn(show: string): Promise<string[][]> {
 	at.url = new URL(`http://localhost/organize/known-people/person-1?show=${show}`);
 	host = document.createElement('div');
@@ -113,7 +106,6 @@ async function marksOn(show: string): Promise<string[][]> {
 	);
 }
 
-/** What a named crop says when its foot is pointed at. */
 async function saysOn(crop: number): Promise<string> {
 	document.querySelectorAll('[role="tooltip"]').forEach((bubble) => bubble.remove());
 	const foot = host.querySelectorAll('ul.faces > li')[crop].querySelector('.when');

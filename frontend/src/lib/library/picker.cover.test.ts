@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A folder ticked and then unticked. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

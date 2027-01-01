@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading what the review list keeps (`schema_kept`), and a group's first faces."""
 
 from __future__ import annotations
 
@@ -19,38 +18,26 @@ from sift.slices.faces.store_tracks import TracksStore
 
 @dataclass(frozen=True, slots=True)
 class Refusals:
-    """How many of a group's unnamed faces were refused as one person."""
-
     all: int = 0
-    #: Those on files the asking viewer may be shown: the only count a screen may draw from.
     seen: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class Near:
-    """One kept likeness of a group to a person (`schema_kept._CREATE_NEAR`)."""
-
     pile_id: str
     person_id: str
     likeness: float
-    #: Over the ask line, so the group may be offered for its likeness alone.
     near: bool
-    #: The person is known by a stash-box's starter pictures alone.
     starters: bool
 
 
 @dataclass(frozen=True, slots=True)
 class NearState:
-    """Whether the kept likenesses are current: `kept` equals `moved` for the `recognizer`."""
-
     moved: int
     kept: int | None
     recognizer: str | None
 
 
-#: How many of each person's questions each asker put, on files this viewer may be shown
-#: (`:reveal` is whether a concealed file is told of). The index is named, or every face of a person is read. A question from
-#: before the asker was written down is told by its number, as `Store.asked` tells it.
 _ASKED_BY = """
 SELECT t.person_id AS person_id,
        COALESCE(t.asked_by, CASE WHEN t.confidence IS NULL THEN 'group' ELSE 'match' END) AS asker,
@@ -63,8 +50,6 @@ SELECT t.person_id AS person_id,
  GROUP BY t.person_id, asker
 """
 
-#: The first `?` unnamed faces of each group, in the group's own order: one short range of
-#: `ix_face_tracks_pile_heads` per group.
 _PILE_HEADS = """
 SELECT t.* FROM json_each(?) AS p
   JOIN face_tracks AS t ON t.id IN (
@@ -73,8 +58,6 @@ SELECT t.* FROM json_each(?) AS p
         ORDER BY x.quality DESC, x.id LIMIT ?)
 """
 
-#: `_PILE_HEADS` for groups asked about as somebody, each `:pairs` item a `[group, person]`: the
-#: faces refused as that person are passed over. A negative `:each` is every face.
 _PILE_ASKED = """
 SELECT t.*, p.key AS pair FROM json_each(:pairs) AS p
   JOIN face_tracks AS t ON t.id IN (
@@ -85,10 +68,7 @@ SELECT t.*, p.key AS pair FROM json_each(:pairs) AS p
         ORDER BY x.quality DESC, x.id LIMIT :each)
 """
 
-#: How many of some groups' unnamed faces were refused as each person, and how many of those are
-#: on files this viewer may be shown (`:reveal` as above), from the refusals' side: there are far
-#: fewer refusals than faces in groups. CROSS JOIN keeps the refusals driving, however many the
-#: planner's statistics guess there are; only the asked groups' rows come back.
+# quirk: SQLite honours CROSS JOIN as an order to walk the left table first
 _REFUSALS_BY_PILE = """
 SELECT t.pile_id AS pile_id, r.person_id AS person_id, COUNT(*) AS refused,
        COUNT(CASE WHEN :reveal = 1 OR va.concealed = 0 THEN va.asset_id END) AS seen
@@ -102,8 +82,6 @@ SELECT t.pile_id AS pile_id, r.person_id AS person_id, COUNT(*) AS refused,
 _NEAR_STATE = "SELECT moved, kept, recognizer FROM face_near_state WHERE id = 1"
 _NEAR_ROWS = "SELECT pile_id, person_id, likeness, near, starters FROM face_pile_near"
 
-#: Some people's proposals, each person's surest first from the `:skip`th, at most `:each` a
-#: person, read by `ix_face_tracks_person_suggested`: what a page of the proposals tier draws.
 _PROPOSED_OF = """
 SELECT t.* FROM json_each(:people) AS p
   JOIN face_tracks AS t ON t.id IN (
@@ -113,13 +91,11 @@ SELECT t.* FROM json_each(:people) AS p
         LIMIT :each OFFSET :skip)
 """
 
-#: The files each of some groups' unnamed faces are in, once each.
 _UNNAMED_FILES = (
     "SELECT DISTINCT t.pile_id AS pile_id, t.asset_id AS asset_id FROM json_each(?) AS p"
     " JOIN face_tracks AS t ON t.pile_id = p.value AND t.person_id IS NULL"
 )
 
-#: How many unnamed faces each of some groups holds, as their writers keep it.
 _UNNAMED_OF = (
     "SELECT k.pile_id AS pile_id, k.unnamed AS unnamed FROM json_each(?) AS p"
     " JOIN face_pile_unnamed AS k ON k.pile_id = p.value"
@@ -127,19 +103,15 @@ _UNNAMED_OF = (
 
 
 def proposed_order(track: StoredTrack) -> tuple[bool, float, tuple[int, ...]]:
-    """The proposals' order as a key: surest first, no confidence last, the larger id first."""
     sure = track.confidence
-    # The id descending, as a key that sorts ascending: each character's code turned round.
     return (sure is None, -(sure or 0.0), tuple(-ord(one) for one in track.id))
 
 
 def _by_pair(rows: Sequence[Row]) -> list[tuple[int, StoredTrack]]:
-    """Each face with its pair's place in the asked list, clearest first."""
     tracks = [(int(row["pair"]), _track(row)) for row in rows]
     return sorted(tracks, key=lambda one: (-one[1].quality, one[1].id))
 
 
-#: Every face an Undo took one person's name off, where the name came with its group.
 _TAKEN_BACK = """
 SELECT DISTINCT f.value AS track_id
   FROM workbench_decision_subjects AS s
@@ -152,13 +124,9 @@ SELECT DISTINCT f.value AS track_id
 
 
 class KeptStore(TracksStore):
-    """The kept likenesses, and a few faces of each group."""
-
     async def pile_heads(
         self, pile_ids: Sequence[str], *, each: int
     ) -> dict[str, list[StoredTrack]]:
-        """The first `each` unnamed faces of each group, in `tracks_in_piles`' order. Every
-        asked-for group is present, empty when it has none."""
         found: dict[str, list[StoredTrack]] = {one: [] for one in dict.fromkeys(pile_ids)}
         if not found or each <= 0:
             return found
@@ -172,9 +140,6 @@ class KeptStore(TracksStore):
     async def faces_asked(
         self, pairs: Sequence[tuple[str, str]], *, each: int | None = None
     ) -> dict[tuple[str, str], list[StoredTrack]]:
-        """The first `each` faces, or every one, of each `(group, person)` that a question about
-        that person still asks: unnamed, and not refused as them. In `pile_heads`' order, every
-        asked-for pair present."""
         found: dict[tuple[str, str], list[StoredTrack]] = {one: [] for one in pairs}
         if not found:
             return found
@@ -182,7 +147,6 @@ class KeptStore(TracksStore):
         rows = await self._db.fetch_all(
             _PILE_ASKED, {"pairs": json.dumps(asked), "each": -1 if each is None else each}
         )
-        # On a worker thread, as `tracks_in_piles`: a group can hold thousands of faces.
         for pair, track in await in_turn(_by_pair, rows):
             found[asked[pair]].append(track)
         return found
@@ -190,9 +154,6 @@ class KeptStore(TracksStore):
     async def refusals_by_pile(
         self, pile_ids: Sequence[str], viewer_id: str, *, reveal: bool
     ) -> dict[tuple[str, str], Refusals]:
-        """How many of each group's unnamed faces have been refused as each person, keyed
-        `(pile, person)`; a pair with none is absent. A refusal is kept per face, so it still
-        says so after the group is rebuilt under a new id."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}
@@ -208,7 +169,6 @@ class KeptStore(TracksStore):
         }
 
     async def unnamed_files_of_piles(self, pile_ids: Sequence[str]) -> dict[str, list[str]]:
-        """The files each group's unnamed faces are in, in one read; a group with none is absent."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}
@@ -219,7 +179,6 @@ class KeptStore(TracksStore):
         return found
 
     async def group_names_taken_back(self, person_id: str) -> set[str]:
-        """The faces an Undo took this person's name off, where the name came with its group."""
         present = await self._db.fetch_all(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN "
             "('workbench_decisions', 'workbench_decision_subjects')",
@@ -234,9 +193,8 @@ class KeptStore(TracksStore):
         return set((await self.live_ids(faces)).values())
 
     async def near_state(self) -> NearState:
-        """Where the kept likenesses stand against their writers."""
         row = await self._db.fetch_one(_NEAR_STATE, ())
-        if row is None:  # pragma: no cover (the schema step writes the row)
+        if row is None:  # pragma: no cover
             return NearState(moved=1, kept=None, recognizer=None)
         return NearState(
             moved=int(row["moved"]),
@@ -245,7 +203,6 @@ class KeptStore(TracksStore):
         )
 
     async def near_rows(self) -> list[Near]:
-        """Every kept likeness."""
         rows = await self._db.fetch_all(_NEAR_ROWS, ())
         return [
             Near(
@@ -261,8 +218,6 @@ class KeptStore(TracksStore):
     async def keep_near(
         self, rows: Sequence[Near], *, at: int, recognizer: str, tell: bool = False
     ) -> None:
-        """Replace the kept likenesses with `rows`, worked out when `moved` was `at`; `tell`
-        rings the bell on the commit."""
         async with self._db.write() as connection:
             if tell:
                 announce(EVERY_ADMIN, About.LIBRARY)
@@ -283,8 +238,6 @@ class KeptStore(TracksStore):
     async def proposed_of(
         self, person_ids: Sequence[str], *, each: int, skip: int = 0
     ) -> dict[str, list[StoredTrack]]:
-        """Each of these people's proposals in `proposed_order`, from the `skip`th, at most
-        `each` a person; a person with none past `skip` is absent."""
         wanted = list(dict.fromkeys(person_ids))
         if not wanted:
             return {}
@@ -299,7 +252,6 @@ class KeptStore(TracksStore):
     async def askers_of(
         self, person_ids: Sequence[str], viewer_id: str, *, reveal: bool
     ) -> dict[str, dict[AskedBy, int]]:
-        """Who put each of these people's questions, counted; a person with none is absent."""
         wanted = list(dict.fromkeys(person_ids))
         if not wanted:
             return {}
@@ -313,7 +265,6 @@ class KeptStore(TracksStore):
         return found
 
     async def unnamed_of(self, pile_ids: Sequence[str]) -> dict[str, int]:
-        """How many unnamed faces each of these groups holds; a group with none is absent."""
         wanted = list(dict.fromkeys(pile_ids))
         if not wanted:
             return {}

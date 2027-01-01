@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Entries for files gone from disk: what is counted, and what the task may remove.
-
-The task removes tags and ratings for good, so most of this is about what it must NOT take: a file
-that is there after all, a folder that does not answer, a drive that is not mounted.
-"""
 
 from __future__ import annotations
 
@@ -51,7 +46,6 @@ def clear(
     admin: Viewer,
     clean_handlers: None,
 ) -> Run:
-    """Run the task as that admin's press does; answers with the note it left."""
     gone.register_handlers(
         deleter=deleter, content=content_store, library=library_store, access=access
     )
@@ -81,7 +75,6 @@ async def _missing(content: ContentStore, asset_id: str) -> None:
 
 
 async def _deleted(content: ContentStore, library: Library, rel_path: str, asset_id: str) -> None:
-    """Somebody deleted the file, and a scan has been past since."""
     (library.path / rel_path).unlink()
     await _missing(content, asset_id)
 
@@ -114,7 +107,6 @@ async def test_the_count_names_each_library_folder(
 
     found = await GoneFiles(resources).survey()
 
-    # The file recorded in both folders is one entry, and stands in each folder's figure.
     assert found.count == 2
     tops = [await library_store.folder_at(one.root.id, "") for one in (second, managed)]
     pictures, videos = [one.id if one else None for one in tops]
@@ -156,7 +148,6 @@ async def test_an_entry_goes_once_its_file_is_proved_gone(
     assert await clear() == "Deleted 1 entry."
     assert await content_store.get(going.asset.id) is None
     assert await content_store.get(staying.asset.id) is not None
-    # A file that comes back is imported again, so nothing is remembered against it.
     kept_out = await temp_db.fetch_all("SELECT * FROM scan_rejections")
     assert list(kept_out) == []
 
@@ -238,7 +229,6 @@ async def test_the_pictures_of_a_deleted_archive_go_and_the_archive_is_asked_onc
         return still_there.gone(path, root_abs)
 
     monkeypatch.setattr(gone, "gone", looked)
-    # Asked one at a time here, as two looks at one archive may start before either has answered.
     monkeypatch.setattr(gone, "LOOKS", 1)
 
     assert await clear() == "Deleted 2 entries."
@@ -270,7 +260,6 @@ async def test_a_copy_back_since_it_was_looked_for_is_left(
     access: Repository,
     admin: Viewer,
 ) -> None:
-    """A scan may mark a file present between the look and the removal."""
     one = await add_file(managed, "a.mp4")
     viewer = await access.load_viewer(admin.id, show_hidden=True)
     assert viewer is not None
@@ -344,7 +333,6 @@ async def test_a_file_sift_may_not_look_at_keeps_its_entry(
     clear: Run,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Being refused an answer is not the answer "no"."""
     one = await add_file(managed, "a.mp4")
     await _missing(content_store, one.asset.id)
     real = os.stat
@@ -389,7 +377,6 @@ async def test_an_entry_this_user_may_not_delete_is_kept_and_said(
     await _deleted(content_store, managed, "a.mp4", one.asset.id)
     guest = await create_user(temp_db, role=Role.GUEST)
 
-    # A guest sees nothing nobody shared with them, so the file is refused before the role is.
     with pytest.raises(NotAllowed):
         await clear(requested_by=guest.id)
     assert await content_store.get(one.asset.id) is not None
@@ -421,8 +408,6 @@ async def test_the_count_it_has_looked_at_is_said_while_it_runs(
     clear: Run,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Maintenance draws the count beside its bar from the task's note until the last note
-    replaces it with what was done."""
     going = await add_file(managed, "a.mp4")
     await add_file(managed, "b.jpg", "accepted.jpg")
     await _deleted(content_store, managed, "a.mp4", going.asset.id)

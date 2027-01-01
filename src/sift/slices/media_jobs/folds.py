@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of families folded: each top's steps counted, one state, its file and its newest
-failure named once."""
 
 from __future__ import annotations
 
@@ -24,10 +22,7 @@ async def fold_tops(
     shown: Callable[[Sequence[str]], Awaitable[set[str]]],
     named: Callable[[str], str],
 ) -> dict[str, StepSummary]:
-    """Each top row's family folded (steps counted, one state, its file named once), in three
-    statements for the page."""
     counts = await queue.step_counts([job.id for job in tops])
-    # Named from the steps only where the top has no subject and its family was counted whole.
     unnamed = [
         job.id
         for job in tops
@@ -36,7 +31,6 @@ async def fold_tops(
     files = await queue.family_files(unnamed)
     failures = await failures_of(queue, tops, counts)
     on_files = {one.asset_id for one in failures.values() if one.asset_id is not None}
-    # `names_for_assets` answers an empty list with nothing and asks no question.
     wanted = sorted(await shown(sorted({*files.values(), *on_files})))
     names = await names_for_assets(database, wanted) if database is not None else {}
     folded: dict[str, StepSummary] = {}
@@ -67,5 +61,4 @@ async def fold_tops(
     return folded
 
 
-#: A top that started nothing. The same answer `step_counts` gives one, for a top it was not asked.
 _NO_STEPS = StepCounts(by_state={}, at_least=False)

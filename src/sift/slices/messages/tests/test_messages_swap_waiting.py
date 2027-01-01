@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap waiting for a new token in the message center: every admin is told, the row leads to the
-swap, and the message is shown only while the swap is still cut off.
-"""
 
 from __future__ import annotations
 
@@ -9,7 +6,7 @@ from functools import partial
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import messages
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
@@ -63,7 +60,6 @@ async def test_admins_are_told_while_the_swap_is_cut_off_and_no_longer(
     waiting = [f"The Swap with device {DEVICE} lost the connection and needs a new token"]
     assert await _words(temp_db, actors.admin) == waiting
     assert await _words(temp_db, actors.guest) == [], "a swap is an admin's"
-    # Said again for the same swap, it is one message.
     await store.said(SWAP, "swap_waiting")
     assert await _words(temp_db, actors.admin) == waiting
 

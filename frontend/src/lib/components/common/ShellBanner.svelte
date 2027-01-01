@@ -11,21 +11,14 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: a line of text with something to press at the end of it. There is no
-	behaviour here, and what it announces comes from the status role. */
+	/* WHY NOT BITS-UI: a line of text with something to press at the end of it. */
 
-	/* The quiet line across the top of the app: one sentence and one act, for a fact somebody can
-	 * act on now; not a toast, which goes away. One shape for every notice, `role="status"`. */
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		/** The sentence. Markup is allowed in it: most of these carry a link. */
 		children: Snippet;
-		/** What sits at the line's end: a Button, or the one field a notice asks for. */
 		action?: Snippet;
-		/** For a test that has to find this particular banner among the others. */
 		testId?: string;
-		/** The act moves under the sentence when both will not fit. */
 		wraps?: boolean;
 	}
 
@@ -62,7 +55,6 @@
 		flex: 1 1 auto;
 	}
 
-	/* The caller's link; global, bounded by `.banner`. */
 	.banner :global(a) {
 		color: var(--sift-ink);
 	}

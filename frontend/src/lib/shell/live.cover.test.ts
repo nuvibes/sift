@@ -1,5 +1,3 @@
-/* The bells a message rings, one subject at a time, and a feed that starts without knowing where
- * this account stands. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	arrivals,

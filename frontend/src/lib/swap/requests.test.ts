@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A guest's Ask for a swap: offered to a guest who can ask, never to an admin (who starts one), and
- * its question says what happens in two sentences at most. Every state has its words.
- */
 
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '$lib/api/client';
@@ -105,7 +101,6 @@ describe('Ask for a Swap', () => {
 		] as const) {
 			expect(mineWords(state)).toBeTruthy();
 			expect(everyWords({ state })).toBeTruthy();
-			/* Beside the file's name, "it" and "their" name nothing. */
 			expect(`${mineWords(state)} ${everyWords({ state })}`).not.toMatch(/\b(it|their|them)\b/i);
 		}
 		expect(everyWords({ state: 'emptied' })).toContain(

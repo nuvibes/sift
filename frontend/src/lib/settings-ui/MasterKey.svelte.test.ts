@@ -1,4 +1,3 @@
-/* The key for saved cookies, keys and tunnels, changed for a new one with the password. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

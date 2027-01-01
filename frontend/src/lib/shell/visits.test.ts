@@ -12,9 +12,6 @@ import {
 	VISIT_GAP_MS
 } from './visits';
 
-/* The record of pages somebody had in front of them: which pages are visits, how long each was in
- * front, and that a visit is only ever sent as the person it began with. */
-
 const AN_ID = '01HX0000000000000000000841';
 
 function where(route: string | null, search = '', params: Record<string, string> = {}): Where {
@@ -98,9 +95,7 @@ describe('Visits', () => {
 		h.visits.show(person, 'u-one');
 		await h.visits.flush();
 		const all = h.sent.flatMap((one) => one.reports);
-		// Hiding the tab sent the visit as it stood; the last report of it is the whole of it.
 		const last = all.filter((one) => one.place === 'wall').at(-1);
-		// In front 0-10 s, 40-45 s and 90-100 s: twenty-five seconds of a hundred.
 		expect(last).toMatchObject({ opened_ago_ms: 100_000, front_ms: 25_000, last_ago_ms: 0 });
 		expect(all.find((one) => one.place === 'person')).toMatchObject({ front_ms: 0 });
 	});
@@ -118,8 +113,6 @@ describe('Visits', () => {
 	});
 
 	it('stays one visit when the tab comes back as a new document on the same page', async () => {
-		// One tab's storage and one wall clock, shared by two records as a reload or a tab the
-		// browser put to sleep would share them; each record has its own page clock from zero.
 		let kept: Kept | null = null;
 		let clock = 1_000_000;
 		const sent: VisitReport[] = [];
@@ -139,7 +132,6 @@ describe('Visits', () => {
 		before.tab(false);
 		await before.flush(true);
 
-		// Five minutes out of sight, then a fresh document showing the same page.
 		clock += 300_000;
 		let second = 0;
 		const after = record(() => second);
@@ -152,7 +144,6 @@ describe('Visits', () => {
 		expect(sent.at(-1)?.front_ms).toBe(30_000);
 		expect(sent.at(-1)?.opened_ago_ms).toBe(330_000);
 
-		// Another page, or another person, is a visit of its own.
 		after.show(wall, 'u-one');
 		await after.flush();
 		const third = record(() => 0);
@@ -227,15 +218,12 @@ describe('one request a visit', () => {
 		now = 3_000;
 		visits.show({ place: 'wall', ref: 'people' }, 'u-one');
 		now = 6_000;
-		// Closing a tab: hidden first, then the page leaves.
 		visits.tab(false);
 		await Promise.resolve();
 		now = 7_500;
 		await visits.flush(true);
 		expect(sent).toHaveLength(1);
 		expect(sent[0].map((one) => one.ref)).toEqual(['favorites', 'people']);
-		// Back in front, the minute's re-send carries the page because it moved; a second tick at
-		// once has nothing new to say.
 		visits.tab(true);
 		now = 67_500;
 		await visits.flush();
@@ -256,7 +244,6 @@ describe('one request a visit', () => {
 		try {
 			visits.show({ place: 'wall', ref: 'favorites' }, 'u-leaving');
 			await new Promise((done) => setTimeout(done, 5));
-			// A browser leaving a page: the leaving first, then the hiding.
 			window.dispatchEvent(new Event('pagehide'));
 			await new Promise((done) => setTimeout(done, 5));
 			Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -286,7 +273,6 @@ describe('a visit out of sight past the gap', () => {
 	const MIN = 60_000;
 	const wall = { place: 'wall' as const, ref: 'library' };
 
-	/** Each report with the moment it says the visit was last in front. */
 	function harness(keep?: { read: () => Kept | null; wall: () => number }) {
 		let now = 0;
 		const ends: { id: string; front: number; last: number }[] = [];
@@ -385,7 +371,6 @@ describe('a visit out of sight past the gap', () => {
 		before.show(wall, 'u-one');
 		first = clock = 10_000;
 		before.tab(false);
-		// Saved again while out of sight, twenty minutes on, then the document goes.
 		first = clock = 10_000 + 20 * MIN;
 		before.cover(true);
 		before.cover(false);

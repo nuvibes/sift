@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Importing screen sends and receives."""
 
 from __future__ import annotations
 
@@ -48,13 +47,9 @@ class BuildRow(Wire):
     key: str
     label: str
     help: str
-    #: Whether the library's switches want it for arriving files; the sheet ticks to match.
     switched_on: bool
-    #: How many files in the library lack it, counted now.
     files: int
-    #: Worker-seconds per file on this machine's last Build, or null before one: not wall time.
     seconds_per_file: float | None = None
-    #: Files this product gave up on, counted as the `left_out:<key>` wall counts them.
     cannot: int = 0
 
 
@@ -62,19 +57,12 @@ class BuildSheet(Wire):
     """What a Build would do, laid out before anybody presses it."""
 
     rows: list[BuildRow]
-    #: Files lacking at least one wanted product, each once: what the run is weighed by.
     files: int
-    #: Files still to be brought forward to the sampled identity.
     identifying: int = 0
-    #: Whether a Build is already going or waiting.
     running: bool = False
-    #: Files never read: nothing can be built for them until a scan of their folder reads them.
     unread: int = 0
-    #: When quiet hours begin, "HH:MM" on this device's clock.
     night_start: str = "23:00"
-    #: Whether this machine was never measured, so the run measures it first.
     measure_first: bool = False
-    #: Whether a benchmark is waiting or running now.
     measuring: bool = False
 
 
@@ -83,7 +71,6 @@ class BuildRequest(Wire):
 
     products: list[str]
     at: Literal["now", "quiet"] = "now"
-    #: An older spelling of `at: "quiet"`, still read for older clients.
     tonight: bool = False
 
 
@@ -103,16 +90,12 @@ class BuildStarted(Wire):
     """A Build has been asked for. It runs in the background like every other long pass."""
 
     queued: bool
-    #: How many files it will touch, counted before it started; zero is a real answer.
     files: int
-    #: The first run queued; `job_ids` holds every one.
     job_id: str | None = None
     job_ids: list[str] = Field(default=[])
     starts_at: int | None = None
 
 
-#: How many files one "Run task" press may name: a selection by hand holds no more, so one press is
-#: one request and one answer.
 MAX_RUN_FILES = 1_000
 
 

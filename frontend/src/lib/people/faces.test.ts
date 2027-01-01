@@ -14,9 +14,6 @@ import {
 	rejectNamed
 } from '$lib/people/faces.svelte';
 
-/* The client side of recognizing faces. Two things are worth testing here and neither is about
- * drawing anything. */
-
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/client', async () => {
@@ -44,8 +41,6 @@ describe('when the feature is not there to answer', () => {
 	});
 
 	it('lets a refusal that is not about faces through', async () => {
-		// A session that ended has to reach the client's own handler, or somebody sits looking at
-		// an app that has quietly stopped working.
 		get.mockRejectedValue(new ApiError(401, 'Please sign in.'));
 
 		await expect(facesOf('a1')).rejects.toBeInstanceOf(ApiError);
@@ -106,7 +101,6 @@ describe('what comes back', () => {
 	});
 
 	it('reports the total the server gave rather than counting the rows', async () => {
-		// The two differ whenever a page is smaller than the set.
 		get.mockResolvedValue({ items: [{ track_id: 't1' }], total: 9 });
 
 		await expect(identifiedForPerson('p1')).resolves.toMatchObject({ total: 9 });
@@ -119,18 +113,14 @@ describe('a face crop address', () => {
 	});
 
 	it('carries the token the server sent, so the picture can be kept without asking', () => {
-		/* Without it the address never moves, so a face already in the browser would go on being
-		   shown after the person in it was hidden: no request, and so no check. */
 		expect(cropUrl({ track_id: 'abc', art: 'f3a1b2c4' })).toBe('/api/faces/abc/crop?v=f3a1b2c4');
 	});
 
 	it('is left bare when the server sent no token', () => {
-		/* A bare address is a picture that is re-checked on every use. Slower, never wrong. */
 		expect(cropUrl({ track_id: 'abc', art: null })).toBe('/api/faces/abc/crop');
 	});
 
 	it('is the hidden mark, and not an address at all, for a face the vault is holding', () => {
-		/* Decided here rather than at each of the nine screens that draw one. */
 		const drawn = cropUrl({ track_id: 'abc', art: 'f3a1b2c4', locked: true });
 
 		expect(drawn.startsWith('data:image/svg+xml')).toBe(true);
@@ -168,8 +158,6 @@ describe('fetching the models', () => {
 	});
 
 	it('does not swallow a refusal, because starting a download either happened or did not', async () => {
-		// Unlike every read above: a screen that reported "nothing to show" here would leave
-		// somebody pressing a button that silently does nothing.
 		post.mockRejectedValue(new ApiError(409, 'That is already done.'));
 
 		await expect(fetchModels()).rejects.toBeInstanceOf(ApiError);
@@ -181,7 +169,6 @@ describe('saying the faces named as one person are not them', () => {
 		post.mockResolvedValue({ changed: 344, decision_id: 'd1' });
 
 		await expect(rejectNamed('p 1')).resolves.toEqual({ changed: 344, decision_id: 'd1' });
-		// The whole tab is named as a scope, not spelt out as faces: the server holds the list.
 		expect(post).toHaveBeenCalledWith('/faces/people/p%201/reject-named', {
 			body: { scope: 'all' }
 		});
@@ -197,7 +184,6 @@ describe('saying the faces named as one person are not them', () => {
 	});
 
 	it('does not swallow a refusal, because this writes', async () => {
-		// The reads above answer "nothing to show" on a refusal.
 		post.mockRejectedValue(new ApiError(409, 'That is already done.'));
 
 		await expect(rejectNamed('p1')).rejects.toBeInstanceOf(ApiError);
@@ -206,9 +192,6 @@ describe('saying the faces named as one person are not them', () => {
 
 describe('a face on a file in the vault', () => {
 	it('is drawn as the hidden mark instead of asking for a crop the server refuses', () => {
-		// Decided in one place because nine screens draw a crop, and the server answers 404 for
-		// this one: a screen that asked anyway would draw the browser's torn-page glyph, which
-		// reads as Sift being broken rather than as something being kept back.
 		const drawn = cropUrl({ track_id: 't1', art: 'v1', locked: true });
 
 		expect(drawn.startsWith('data:image/svg+xml')).toBe(true);

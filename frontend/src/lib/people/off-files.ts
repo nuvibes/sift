@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What taking a person off files says, wherever it was pressed: one message, and one Undo that puts
- * back the files and the names on their faces. */
 import { api } from '$lib/api/client';
 import type { HistoryLink } from '$lib/components/common/history';
 import { place, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
@@ -13,24 +11,20 @@ import { decided } from '$lib/organize/organize.svelte';
 import { settingsPath } from '$lib/settings-ui/sections';
 import type { PeopleAssigned } from './people.svelte';
 
-/** After a count: where History lists each one, under Show each. */
 export const SEE_WHICH = [
 	'. See which in ',
 	place('History', settingsPath({ section: 'tasks', key: 'activity.decisions' })),
 	'.'
 ] as const;
 
-/** A file's name short enough for a message; a count is left as it is. */
 function shorter(piece: ToastPiece): ToastPiece {
 	return piece.kind === 'asset' ? { ...piece, text: shortName(piece.text) } : piece;
 }
 
-/** "1 face of Ada", or "3 faces of Ada". */
 function facesNaming(count: number, name: string): string {
 	return `${counted(count)} ${count === 1 ? 'face' : 'faces'} of ${name}`;
 }
 
-/** What a removal clears besides the files: `files` of the `asked` hold a face with the name. */
 export function clearsNames(faces: number, name: string, files = 1, asked = 1): string {
 	const where =
 		asked === 1
@@ -41,13 +35,10 @@ export function clearsNames(faces: number, name: string, files = 1, asked = 1): 
 	return `This also clears the name from ${facesNaming(faces, name)} in ${where}.`;
 }
 
-/** The faces that carry one person's name in some files, and the files holding them. */
 export type NamingFaces = { faces: number; files: HistoryLink[] };
 
-/** The most files one question may name: the server's cap. */
 const MOST_PER_ASK = 500;
 
-/** Asked once for the selection, in the server's largest batch where it is larger. */
 export async function facesNamingIn(
 	ids: readonly string[],
 	personId: string
@@ -63,7 +54,6 @@ export async function facesNamingIn(
 	return found;
 }
 
-/** Say what came off with its Undo, then what was refused. `undone` follows the Undo. */
 export function saidOff(
 	person: { id: string; name: string },
 	done: PeopleAssigned,

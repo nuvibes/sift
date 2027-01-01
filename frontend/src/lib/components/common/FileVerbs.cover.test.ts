@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The verbs carried through to what they send: each sheet answered, each refusal said, and what
-   the surface under them is asked to do afterwards. */
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pressWithMouse } from '../../../test-setup';
@@ -30,7 +28,6 @@ import FileVerbs from './FileVerbs.svelte';
 import { Selection } from './selection.svelte';
 import { flatVerbs, type Verb } from './verbs';
 
-/* jsdom has no pointer capture, and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -65,7 +62,6 @@ let selection: Selection;
 let reads: Record<string, unknown>;
 let writes: Record<string, unknown>;
 
-/** An answer by path; an `Error` is a refusal, and a path nobody named answers empty. */
 function answering(from: () => Record<string, unknown>) {
 	return async (path: string): Promise<never> => {
 		const found = from()[path] ?? {};
@@ -136,7 +132,6 @@ function said(): string[] {
 
 const sheet = () => document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
 
-/** A button in the open sheet, once it can be pressed. */
 async function button(label: string): Promise<HTMLButtonElement> {
 	return vi.waitFor(() => {
 		flushSync();
@@ -461,7 +456,6 @@ describe('Enrich', () => {
 		it(`says a file has lookups turned off rather than sending it, for ${id}`, async () => {
 			reads[`/stash-boxes/enrichment/asset/${ONE}`] = { kept_local: true, refused: true, runs: [] };
 			draw();
-			/* A menu over both files reads the rows' names, and asks nothing of either file. */
 			doors.menu(TWO);
 			await settle();
 			const early = row(id, [ONE]);
@@ -479,7 +473,6 @@ describe('Enrich', () => {
 describe('the song lookup and the tasks', () => {
 	beforeEach(async () => {
 		draw();
-		/* The rows are offered once their one read has landed. */
 		doors.menu(TWO);
 		await settle();
 	});

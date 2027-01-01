@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Finding the files that look like one, by meaning where indexed, else by near fingerprints."""
 
 from __future__ import annotations
 
@@ -23,24 +22,17 @@ CANDIDATES = 200
 
 
 class Tier(StrEnum):
-    """Which of the two answered, so a screen can say so rather than implying they are the same."""
-
     LOOKS = "looks"
     MATCHES = "matches"
 
 
 @dataclass(frozen=True, slots=True)
 class Similar:
-    """What was found, and which tier found it."""
-
     tier: Tier
-    #: Ordering only: the read that follows decides who may see any of them.
     neighbours: tuple[tuple[str, float], ...]
 
 
 class SimilarFinder:
-    """Answers "what else looks like this", by whichever tier can."""
-
     def __init__(self, reads: DuplicateReads, database: Database | None) -> None:
         self._reads = reads
         self._database = database
@@ -48,11 +40,6 @@ class SimilarFinder:
     async def perceptual(
         self, asset_id: str, *, limit: int = CANDIDATES, asker: Viewer | None = None
     ) -> Similar:
-        """The cheap tier: the visible files whose stored fingerprints sit nearest this one's.
-
-        Measured against the copy in memory, else the mirror's block indexes, else every
-        fingerprint read whole; the same files in the same order whichever answers."""
-        # Lazy: a start never asks for a file's Similar.
         from sift.slices.semantic import prints
 
         binds = await self._binds(asker)
@@ -76,8 +63,6 @@ class SimilarFinder:
     async def _theirs(
         self, database: Database, asset_id: str, limit: int, binds: Mapping[str, object]
     ) -> Similar:
-        """Anybody but an admin: ranked among their own files from the start, so a file they may
-        not see costs nothing, however near it sits."""
         theirs = await files_of_viewer(database, binds)
         if asset_id not in theirs:
             return Similar(tier=Tier.MATCHES, neighbours=())
@@ -91,7 +76,6 @@ class SimilarFinder:
         return Similar(tier=Tier.MATCHES, neighbours=tuple(prints.nearest_first(near)[:limit]))
 
     async def _near(self, asset_id: str) -> dict[str, float] | None:
-        """Every file within the near edge by share, or None where only the whole read can say."""
         from sift.slices.semantic import prints
 
         if self._database is None:
@@ -102,7 +86,6 @@ class SimilarFinder:
         return found
 
     async def _binds(self, asker: Viewer | None) -> Mapping[str, object] | Literal[False] | None:
-        """What the viewer's files bind; None ranks every file, False ranks none."""
         if asker is None:
             return None
         if self._database is None:
@@ -116,7 +99,6 @@ def _nearest(
     limit: int,
     among: frozenset[str] | None,
 ) -> tuple[tuple[str, float], ...]:
-    """The files nearest this one among `among`, closest first and at most `limit`."""
     mine = next((one for one in fingerprints if one.asset_id == asset_id), None)
     if mine is None:
         return ()
@@ -133,7 +115,6 @@ def _nearest(
 
 
 def _apart(mine: object, other: object) -> float | None:
-    """How far apart two fingerprints are as a share of their bits, or None if not comparable."""
     shares = []
     for field in ("videohash", "phash"):
         first = getattr(mine, field, None)

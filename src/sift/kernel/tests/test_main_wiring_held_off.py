@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A start with the optional features held off reads them as off and stores nothing."""
 
 from __future__ import annotations
 
@@ -18,8 +17,6 @@ from sift.wiring.built import Storage
 
 
 class _Stored:
-    """Every app setting stored as on."""
-
     async def fetch_one(self, _sql: str, _params: tuple[Any, ...]) -> dict[str, str]:
         return {"value": "true"}
 

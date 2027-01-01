@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-box endpoints, over HTTP, against a real application: configuring the boxes and asking them by hand.
-
-Nothing here reaches a network: the adapter on the running application is replaced, so what is
-asserted is which questions the routes would ask and what they hand back.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +24,6 @@ pytestmark = pytest.mark.integration
 
 
 def test_a_configured_box_reports_that_it_has_a_key_and_never_the_key(client: TestClient) -> None:
-    """A key is write-only in this interface: typed in, sealed, and never rendered back."""
     sign_in(client, "admin")
     add_a_box(client, api_key="the-real-key")
 
@@ -40,8 +34,6 @@ def test_a_configured_box_reports_that_it_has_a_key_and_never_the_key(client: Te
 
 
 def test_a_guest_is_refused_every_stash_box_endpoint(client: TestClient) -> None:
-    """Reads included. These are the routes that make Sift send a request to somebody else's
-    service with a stored key."""
     sign_in(client, "admin")
     box_id = add_a_box(client)
     sign_in(client, "guest")
@@ -61,8 +53,6 @@ def test_a_box_that_is_not_there_is_a_404_rather_than_a_quiet_success(client: Te
 
 
 def test_mentioning_one_field_does_not_blank_the_others(client: TestClient) -> None:
-    """The trap this route is written against: a model of optional fields read attribute by
-    attribute is a full-row writer, and would switch a box off for mentioning its pace."""
     sign_in(client, "admin")
     box_id = add_a_box(client)
     client.put(f"/api/stash-boxes/{box_id}", json={"route": "a-tunnel"})
@@ -100,8 +90,6 @@ def test_the_look_up_shows_what_came_back_and_says_which_box_said_it(client: Tes
 
 
 def test_a_box_that_cannot_be_reached_is_a_sentence_beside_the_others(client: TestClient) -> None:
-    """A third-party service being down is a fact to show, not a failure of this request. A 502
-    here would read as Sift being broken."""
     sign_in(client, "admin")
     add_a_box(client)
     stand_in(client).refuse = "StashDB did not answer in time."
@@ -128,7 +116,6 @@ def test_the_check_answers_200_whether_or_not_the_box_did(client: TestClient) ->
 def test_with_nothing_configured_a_look_up_asks_nobody_and_answers_empty(
     client: TestClient,
 ) -> None:
-    """Sift works with no network and with nothing set up. This is not an error state."""
     sign_in(client, "admin")
 
     answer = client.get("/api/stash-boxes/look-up?term=anybody")
@@ -140,8 +127,6 @@ def test_with_nothing_configured_a_look_up_asks_nobody_and_answers_empty(
 def test_recognising_a_file_nobody_may_see_is_a_404_before_anything_is_sent(
     client: TestClient,
 ) -> None:
-    """The scoped read comes first, so a file this user may not be shown does not have its
-    fingerprints sent to three third-party services."""
     sign_in(client, "admin")
     add_a_box(client)
     adapter = stand_in(client)
@@ -166,8 +151,6 @@ def test_a_picture_from_a_box_nobody_configured_is_a_404(client: TestClient) -> 
 def test_a_picture_that_will_not_come_is_a_404_rather_than_an_error(
     client: TestClient, looked_up: list[str]
 ) -> None:
-    """A missing thumbnail is a missing thumbnail, not an error on a screen somebody is reading.
-    The box's address is found nowhere."""
     sign_in(client, "admin")
     box = add_a_box(client)
 
@@ -179,14 +162,9 @@ def test_a_picture_that_will_not_come_is_a_404_rather_than_an_error(
     assert looked_up == ["stashdb.example"]
 
 
-# --- managing a box -------------------------------------------------------------------------------
-
-
 def test_a_box_is_switched_off_and_paced_and_routed_without_touching_its_key(
     client: TestClient,
 ) -> None:
-    """Three fields, each optional. A write that says nothing about one leaves it as it was, which
-    is what lets a screen edit one control without carrying the whole row."""
     sign_in(client, "admin")
     box = add_a_box(client, api_key="the-real-key")
 
@@ -204,8 +182,6 @@ def test_a_box_is_switched_off_and_paced_and_routed_without_touching_its_key(
 
 
 def test_replacing_a_key_throws_away_what_the_old_one_was_told(client: TestClient) -> None:
-    """A new key can mean a different account, and an answer given to the old one is not evidence
-    about the new."""
     sign_in(client, "admin")
     box = add_a_box(client)
     adapter = stand_in(client)
@@ -227,7 +203,6 @@ def test_replacing_a_key_throws_away_what_the_old_one_was_told(client: TestClien
 def test_throwing_away_what_a_box_said_makes_the_next_question_a_real_one(
     client: TestClient,
 ) -> None:
-    """The refresh control."""
     sign_in(client, "admin")
     box = add_a_box(client)
     adapter = stand_in(client)
@@ -243,7 +218,6 @@ def test_throwing_away_what_a_box_said_makes_the_next_question_a_real_one(
 
 
 def test_removing_a_box_takes_what_it_said_with_it(client: TestClient) -> None:
-    """A cached answer outliving its source is a fact with no provenance."""
     sign_in(client, "admin")
     box = add_a_box(client)
 
@@ -256,8 +230,6 @@ def test_removing_a_box_takes_what_it_said_with_it(client: TestClient) -> None:
 def test_every_route_that_takes_a_box_answers_404_for_one_nobody_configured(
     client: TestClient,
 ) -> None:
-    """The same answer to "there is no such box" and "not for you", so none of these becomes a way
-    to ask which boxes an install has."""
     sign_in(client, "admin")
     gone = "01HX0000000000000000000009"
 
@@ -268,14 +240,9 @@ def test_every_route_that_takes_a_box_answers_404_for_one_nobody_configured(
     assert client.post(f"/api/stash-boxes/{gone}/check").status_code == 404
 
 
-# --- recognising one file --------------------------------------------------------------------------
-
-
 def test_a_file_with_no_fingerprint_asks_nobody_and_answers_empty(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A photograph has no video fingerprint and a clip that has not been through the catch-up pass
-    has none yet. Nothing to ask means nothing was asked."""
     sign_in(client, "admin")
     add_a_box(client)
     adapter = stand_in(client)
@@ -307,9 +274,6 @@ def test_a_file_with_a_fingerprint_is_asked_about(client: TestClient, tmp_path: 
 def test_a_write_that_needs_a_key_is_refused_while_the_keys_are_sealed(
     client: TestClient,
 ) -> None:
-    """A key is sealed under the master key, which exists only while somebody is signed in with
-    their password. A session resumed from a cookie after a restart has none yet, and 409 with a
-    sentence saying what to do is the honest answer, where a 500 is not."""
     user_id = sign_in(client, "admin")
     client.app.state.master_keys.forget(user_id)  # type: ignore[attr-defined]
 
@@ -325,9 +289,6 @@ def test_a_write_that_needs_a_key_is_refused_while_the_keys_are_sealed(
 def test_a_picture_a_box_does_hand_over_is_served_from_sifts_own_address(
     client: TestClient,
 ) -> None:
-    """Sift's pages run under `img-src 'self'`, which allows no remote host: that is what makes
-    injected CSS harmless, because there is nowhere for it to send anything. Widening it for
-    somebody else's domain would give that away, so the bytes come through here."""
     sign_in(client, "admin")
     box = add_a_box(client)
     adapter = stand_in(client)
@@ -348,8 +309,6 @@ def test_a_picture_a_box_does_hand_over_is_served_from_sifts_own_address(
 
 
 def test_editing_the_second_of_two_boxes_answers_about_that_one(client: TestClient) -> None:
-    """The edited row is found among the others rather than assumed to be the first. A list of one
-    is the shape that hides this, and every install starts as one."""
     sign_in(client, "admin")
     first = add_a_box(client)
     second = client.post(
@@ -368,7 +327,6 @@ def test_editing_the_second_of_two_boxes_answers_about_that_one(client: TestClie
 def test_recognising_a_file_kept_local_is_a_409_in_the_doors_words_kept_local(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Not a 500 "Something went wrong": a refusal that worked must not be reported as a crash."""
     from sift.slices.stash_boxes.service import KEPT_LOCAL
 
     sign_in(client, "admin")

@@ -1,22 +1,3 @@
-/*
- * A tile with no picture must not claim work is happening when none is.
- *
- * "Importing..." and the shimmer are a promise, and `Tile.placeholder` exists to avoid making it: a
- * pulsing placeholder that never resolves is a lie. Files are taken into the library first and read
- * afterwards, so a job queue stopped part-way through an import leaves most of them with no
- * dimensions, no picture and nothing coming for them. Drawn as importing, every one of those would
- * shimmer for ever.
- *
- * ## What is asserted
- *
- * The word on the tile against the one fact that decides it: whether picture work is in flight
- * (`imports.busy`), a file's first pictures or ones made again. The header's "Importing N files"
- * counts only files arriving (`imports.arriving`), which is a narrower question.
- *
- * The two quiet answers are kept apart on purpose, because a person can act on the difference: a
- * file with no width has never been read and only a scan of its folder will fix it, while one that
- * has been read is only missing its picture and the catch-up in Importing builds that.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -63,8 +44,6 @@ vi.mock('$app/state', () => ({
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 
-/** A file with no picture. `width` absent is a file nobody has read; present is one only missing
- *  its still. */
 function file(id: string, read: boolean) {
 	return {
 		id,
@@ -80,7 +59,6 @@ function file(id: string, read: boolean) {
 }
 
 beforeEach(() => {
-	// jsdom reports every element as zero wide, and a wall of no width lays out no rows at all.
 	Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
 		configurable: true,
 		get: () => 1200
@@ -147,8 +125,6 @@ describe('the header while files arrive', () => {
 
 describe('a tile with no picture', () => {
 	it('says it is importing while work really is arriving', async () => {
-		// The known positive. Without it every assertion below is satisfied by a grid that never says
-		// anything at all, which is exactly what a wall of no width would produce.
 		appearance.importingTiles = true;
 		imports.busy = 3;
 		page.items = [file('a', false)];
@@ -176,18 +152,12 @@ describe('a tile with no picture', () => {
 		await wall();
 
 		expect(host.querySelector('[aria-label="Not processed yet"]')).not.toBeNull();
-		// DRAWN, not only announced. An empty grey box says no more than a shimmer that lies: the
-		// words have to be on the screen, and they have to be the same words the accessible name
-		// gives, or the two come to disagree about what the tile is.
 		expect(host.textContent, 'the tile said nothing a person could read').toContain(
 			'Not processed yet'
 		);
 	});
 
 	it('says a file that HAS been read is only missing its picture', async () => {
-		/* The half that keeps the two apart. Both are quiet tiles and they have different answers:
-		 * one needs a scan of its folder, the other needs the catch-up, so a single word for both
-		 * would send somebody to the wrong button. */
 		imports.busy = 0;
 		page.items = [file('a', true)];
 
@@ -225,11 +195,6 @@ describe('Importing tiles, turned off', () => {
 });
 
 describe('a tile whose file Sift cannot reach', () => {
-	/*
-	 * Every copy missing and no still ever built: the tile that looks most like an ordinary one.
-	 * Its gone mark must be drawn, and it must not read "Importing..." for a file nothing can bring
-	 * in. Driven through the wall, which passes `importing`, rather than through `Tile` alone.
-	 */
 	function gone(id: string) {
 		return { ...file(id, true), unreachable: true };
 	}
@@ -274,7 +239,6 @@ describe('a tile whose file Sift cannot reach', () => {
 	});
 
 	it('leaves a reachable file with no picture exactly as it was', async () => {
-		// The known negative: the change is about the missing copy, not about every blank tile.
 		appearance.importingTiles = true;
 		imports.busy = 3;
 		page.items = [file('a', true)];

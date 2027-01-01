@@ -1,11 +1,8 @@
-/* When the row offers its way out, measured, with the two widths supplied on the prototype
- * (jsdom lays nothing out); a real overflow is checked on the gallery. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
 import Probe from './EntityRowProbe.test.svelte';
 
-/** What the clipping box and the run of chips inside it will measure, this test. */
 let boxWidth = 0;
 let runWidth = 0;
 
@@ -13,10 +10,8 @@ const realRect = Element.prototype.getBoundingClientRect;
 const realClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
 const realObserver = globalThis.ResizeObserver;
 
-/** Every callback the row handed to a `ResizeObserver` while this fake is installed. */
 let reporters: ResizeObserverCallback[] = [];
 
-/** Tell the row its boxes moved, which is what a browser does when a row wraps. */
 function reported() {
 	for (const report of reporters) {
 		report([] as unknown as ResizeObserverEntry[], null as unknown as ResizeObserver);
@@ -31,7 +26,6 @@ beforeEach(() => {
 	boxWidth = 0;
 	runWidth = 0;
 	reporters = [];
-	/* Only the two measured elements; an open line wraps, so the run no longer overflows. */
 
 	Object.defineProperty(Element.prototype, 'clientWidth', {
 		configurable: true,
@@ -45,7 +39,6 @@ beforeEach(() => {
 			return { width: wrapped ? boxWidth : runWidth } as DOMRect;
 		}
 		if (this.classList.contains('line')) return { right: boxWidth } as DOMRect;
-		/* Each chip 100 wide, one after another along the line. */
 		if (this.classList.contains('probe-chip')) {
 			const at = [...(this.parentElement?.children ?? [])].indexOf(this);
 			return { right: (at + 1) * 100 } as DOMRect;
@@ -78,7 +71,6 @@ function draw(props: ComponentProps<typeof Probe>) {
 	flushSync();
 }
 
-/** The way out, whatever it currently says. Null when the row is not offering one. */
 function wayOut(): HTMLButtonElement | null {
 	return host.querySelector('.entity-row button.btn');
 }
@@ -87,10 +79,8 @@ describe('EntityRow', () => {
 	it('draws the kind as a named glyph in front of the chips it was given', () => {
 		draw({ icon: 'shoppingmode', label: 'Tags', words: ['rooftop', 'rainy'] });
 
-		// The glyph is the heading, named to a screen reader and in the tooltip.
 		const glyph = host.querySelector('[role="img"]');
 		expect(glyph?.getAttribute('aria-label')).toBe('Tags');
-		/* At 20, the size beside a chip. */
 		expect(glyph?.querySelector('.icon')?.classList.contains('size-20')).toBe(true);
 		expect([...host.querySelectorAll('.probe-chip')].map((one) => one.textContent)).toEqual([
 			'rooftop',
@@ -99,7 +89,6 @@ describe('EntityRow', () => {
 	});
 
 	it('offers no way out when nothing is hidden', () => {
-		// No word offering what is already on screen.
 		boxWidth = 500;
 		runWidth = 120;
 		draw({ words: ['Marla Quist'] });
@@ -129,7 +118,6 @@ describe('EntityRow', () => {
 	});
 
 	it('keeps the way back while the row is open, though an open row measures as fitting', () => {
-		/* Measured only while closed, or the word would vanish when pressed. */
 		boxWidth = 120;
 		runWidth = 500;
 		draw({ words: ['Marla Quist', 'Ines Dray', 'Tobias Renn'] });
@@ -139,7 +127,6 @@ describe('EntityRow', () => {
 		reported();
 		expect(wayOut()?.textContent?.trim()).toBe('Show fewer');
 
-		// Measured again once put back.
 		wayOut()?.click();
 		flushSync();
 		reported();
@@ -147,7 +134,6 @@ describe('EntityRow', () => {
 	});
 
 	it('keeps the adder OUT of the line that clips', () => {
-		/* The adder stays outside the clipped chips. */
 		boxWidth = 120;
 		runWidth = 500;
 		draw({ words: ['Marla Quist', 'Ines Dray'], adding: true });
@@ -158,7 +144,6 @@ describe('EntityRow', () => {
 	});
 
 	it('draws no adder at all where the caller handed none', () => {
-		// A guest may not tag anything, so the row must not draw an empty box where the button goes.
 		draw({ words: ['Marla Quist'] });
 
 		expect(host.querySelector('.adder')).toBeNull();

@@ -4,7 +4,6 @@
 
 	type Chart = components['schemas']['Chart'];
 
-	/** A chart's figures in the server's words: every bar's whole and every part. */
 	export function chartWords(chart: Chart): (value: number) => string {
 		return wordsOf(
 			[
@@ -20,17 +19,6 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * A BLOCK'S ONE CHART, as the server sent it, handed to the chart primitive that draws it.
-	 *
-	 * Bars over time (a day's hours, a week's days, a month's, a year's months, the library's
-	 * growth) are `BarChart`; one whole split into its shares (By kind) is `ShareBar`. Each part is
-	 * a kind, drawn in the kind's own series (`series.ts`), so a colour means one kind everywhere.
-	 * The sentence under the chart is the server's, built as pieces like every sentence here.
-	 *
-	 * Every figure a bar says (its tooltip, the top of the scale) is in the server's words (`said`
-	 * on each bar and part, through `wordsOf`), never worded here.
-	 */
 	import BarChart from '$lib/components/charts/BarChart.svelte';
 	import ShareBar from '$lib/components/charts/ShareBar.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
@@ -40,7 +28,6 @@
 
 	interface Props {
 		chart: Chart;
-		/** What the chart is of, its name to assistive technology: the block's title. */
 		label: string;
 	}
 

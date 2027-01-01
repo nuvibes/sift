@@ -1,5 +1,3 @@
-/* The lists on the Faces pane when something is refused, and what they read again afterwards. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -9,7 +7,6 @@ type Listed = { read: number; onchanged: () => void };
 
 const mocks = vi.hoisted(() => {
 	const held: Record<string, Listed> = {};
-	/** Stands in for a list with its own test file, keeping what the pane hands it. */
 	const child = (name: string) => ({
 		default: (_anchor: Comment, props: Listed) => {
 			held[name] = props;
@@ -66,7 +63,6 @@ function person(over: Record<string, unknown> = {}) {
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 const save = vi.fn(async (_key: string, _value: unknown) => {});
-/** The library list, as the export asks for it. */
 let libraries: () => Promise<unknown>;
 
 beforeEach(() => {
@@ -251,7 +247,6 @@ it('says it is importing on the press itself while a chosen folder is being read
 	press('faces.folder-import')?.click();
 	await settle();
 
-	// The device's dialog closing gives the window focus back, before the browser has the files.
 	document.body.querySelector<HTMLInputElement>('input[webkitdirectory]')?.click();
 	window.dispatchEvent(new Event('focus'));
 	await settle();

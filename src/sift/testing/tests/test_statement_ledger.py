@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The statement ledger's rules: a rise, a new statement, a library walk and growth are caught."""
 
 from __future__ import annotations
 
@@ -64,7 +63,6 @@ def _recorded(small: int, large: int, **more: object) -> dict[str, object]:
 
 def test_a_statement_costlier_than_its_record_is_caught() -> None:
     assert ledger.rises(_recorded(1000, 1000), _walks(1000, 1301)) != []
-    # The noise allowance: a tenth and two hundred steps.
     assert ledger.rises(_recorded(1000, 1000), _walks(1000, 1300)) == []
 
 
@@ -78,21 +76,16 @@ def test_a_statement_growing_with_the_library_is_caught_unless_priced() -> None:
     assert ledger.growth(_recorded(1000, 4000, per="person"), _walks(1000, 4000)) == []
     assert ledger.growth({}, _walks(1000, 1600)) == []
     assert ledger.growth({}, _walks(1000, 9000, stage=ledger.SWEEP)) == []
-    # A priced statement may grow as its record does, and no faster.
     assert ledger.growth(_recorded(1000, 16000, per="file"), _walks(1000, 16000)) == []
     assert ledger.growth(_recorded(1000, 4000, per="file"), _walks(1000, 16000)) != []
 
 
 def test_a_statement_priced_by_the_viewers_rows_is_held_to_them() -> None:
-    """Grown on the larger library as much as on the smaller one given as many of the viewer's
-    rows: those rows. Grown further: the library, refused."""
     priced = _recorded(1000, 4000, per="viewer")
     rowed = {"select:a#1": _seen(3900)}
     assert ledger.viewer_priced(priced, _walks(1000, 4000), rowed) == []
     assert ledger.viewer_priced(priced, _walks(1000, 4000), {"select:a#1": _seen(1100)}) != []
-    # Not run by the third walk: nothing proves it.
     assert ledger.viewer_priced(priced, _walks(1000, 4000), {}) != []
-    # Any other pricing is not this check's.
     assert ledger.viewer_priced(_recorded(1000, 4000, per="library"), _walks(1000, 4000), {}) == []
 
 
@@ -125,8 +118,6 @@ def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
 
 
 def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
-    """One alias for a table-valued function in one scope and a library table in another: the
-    function's walk is not the table's, and the table's own walk is still caught."""
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
     connection.execute(
@@ -144,20 +135,16 @@ def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
         " (SELECT 1 FROM viewer_assets v WHERE v.seen > 1)"
     )
     assert _scanned(path, walked, ("[1]",)) == ["viewer_assets"]
-    # The newest of a table is read from its end with no walk; the walk is the function's.
     newest = "SELECT v.value, (SELECT MAX(v.user_id) FROM viewer_assets v) FROM json_each(?) AS v"
     assert _scanned(path, newest, ("[1]",)) == []
     comma = "SELECT g.key, v.value FROM json_each(?) g, json_each(g.value) v"
     assert _scanned(path, comma, ("[[1]]",)) == []
-    # One alias for two tables: either may be the one walked.
     both = "SELECT 1 FROM viewer_assets x UNION ALL SELECT 1 FROM folders x"
     either = {"folders", "viewer_assets"}
     assert statement_plans.scanned(["SCAN x"], both, either) == sorted(either)
 
 
 def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path: Path) -> None:
-    """A walk of a kept list under an alias a library table has elsewhere is the list's; the
-    table's own walk is caught beside it, and so is a walk that builds an automatic index."""
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
     connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
@@ -176,7 +163,6 @@ def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path:
     indexed = "SELECT 1 FROM notes n CROSS JOIN assets a ON a.size = n.size"
     assert any("AUTOMATIC" in step for step in statement_plans.plan_of(path, indexed, ()))
     assert _scanned(path, indexed, ()) == ["assets"]
-    # A small table too, where a walk planned it: it may hold a row for every file by then.
     other = "SELECT 1 FROM assets a CROSS JOIN notes n ON n.size = a.size"
     assert _scanned(path, other, ()) == ["assets"]
     assert statement_plans.walked_by(path, [(other, ())]) == [["assets", "notes"]]
@@ -185,7 +171,6 @@ def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path:
 def test_a_walks_statements_are_planned_on_one_connection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each connection parses the whole schema, which cost a walk more than its requests did."""
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
     connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
@@ -209,8 +194,6 @@ def test_a_walks_statements_are_planned_on_one_connection(
 def test_a_statement_with_no_plan_is_refused_and_not_read_as_walking_nothing(
     tmp_path: Path,
 ) -> None:
-    """Heard with no values (run over many rows), with Sift's own functions, or over the
-    connection's own table, a statement is planned like any other."""
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
     connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
@@ -227,8 +210,6 @@ def test_a_statement_with_no_plan_is_refused_and_not_read_as_walking_nothing(
 
 
 def test_a_delete_is_planned_with_the_tables_that_point_at_its_rows(tmp_path: Path) -> None:
-    """The application's connections keep foreign keys, so a delete reads a table that points at
-    its rows, whole where no index leads by it; and a pragma the walk ran changes no other plan."""
     path = tmp_path / "plan.sqlite3"
     connection = sqlite3.connect(path)
     connection.executescript(
@@ -243,7 +224,6 @@ def test_a_delete_is_planned_with_the_tables_that_point_at_its_rows(tmp_path: Pa
 
 @pytest.fixture(scope="module")
 def temp(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Where the walk makes its folder, as the ledger's script has it make one."""
     return tmp_path_factory.mktemp("temp")
 
 
@@ -251,14 +231,12 @@ def temp(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def walked(temp: Path) -> ledger.Walk:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(tempfile, "tempdir", str(temp))
-        # By day, and asked at every claim: the walk may not depend on the hour it is run at.
         patch.setattr(tasks_service, "is_open", lambda start, end, at: False)
         patch.setattr(queue_switchboard, "READINESS_FRESH_FOR_SECONDS", 0)
         return ledger.walk(300)
 
 
 def test_a_walk_leaves_no_folder_behind(walked: ledger.Walk, temp: Path) -> None:
-    """A file still open keeps its folder on Windows, and nothing says so."""
     assert walked.seen and not walked.library.path.exists()
     assert list(temp.iterdir()) == []
 
@@ -269,14 +247,12 @@ def _left_running(during: str | None) -> asyncio.Task[None]:
 
     token = ledger._DURING.set(during)
     try:
-        # As a request starts it: with no name.
         return asyncio.create_task(work())
     finally:
         ledger._DURING.reset(token)
 
 
 async def test_the_walk_waits_for_whatever_a_request_left_running() -> None:
-    """Named or not, by the request it was started for; what the start began runs on for good."""
     by_a_request, by_the_start = _left_running("admin GET /x"), _left_running(ledger.BOOT)
     joined = _left_running(None)
     assert not ledger._is_behind(joined)
@@ -302,7 +278,6 @@ async def test_work_that_never_ends_behind_an_answer_fails_the_walk_by_name(
 
 
 def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:
-    """The pool never runs in the walk, so a step's weight write is priced by the walk's own."""
     weighed = walked.seen.get(statement_name(_ADD_TO_WEIGHT))
     assert weighed is not None and weighed.requests == {statement_steps.STEP} and weighed.steps > 0
 
@@ -313,7 +288,6 @@ def test_what_no_request_asks_is_priced(walked: ledger.Walk) -> None:
 
 
 def test_the_last_seen_stamp_is_priced_however_fast_the_walk_is(walked: ledger.Walk) -> None:
-    """Written once an interval, so by each user's first request and not by the clock."""
     stamped = walked.seen.get(statement_name(_TOUCH_SESSION))
     first = {
         next(label for label in walked.statuses if label.startswith(who))
@@ -348,7 +322,6 @@ def test_the_record_only_falls_on_its_own() -> None:
 
 
 def test_the_record_keeps_nothing_a_slower_machine_would_change() -> None:
-    """The same walk seen twice, its paced work run in more pages the second time: one record."""
     quick, slow = _walks(1000, 1000), _walks(1000, 1000)
     for seen in slow.values():
         seen["select:a#1"].count = 43
@@ -371,7 +344,6 @@ def test_a_walk_before_ready_is_caught_unless_its_reason_is_recorded() -> None:
     assert refused == [] and exempt["select:a#1"]["boot_why"] == "why"
     assert ledger.boot_scans(exempt, walked) == []
     assert ledger.boot_scans(_recorded(10, 10), _walks(10, 10, scans=["folders"])) == []
-    # The boot's own housekeeping is judged by its walks alone.
     booting = _walks(10, 9000)
     for seen in booting.values():
         seen["select:a#1"].requests = {ledger.BOOT}
@@ -390,15 +362,12 @@ def test_the_first_record_marks_what_already_grows_or_walks() -> None:
 
 
 async def test_a_dropped_index_shows_as_a_rise(tmp_path: Path) -> None:
-    """The ledger end to end on a small library: the same question, priced before and after the
-    index it seeks by is dropped, is a rise the gate refuses."""
     lib = await fixture_library(2_000, 3, tmp_path / "small.sqlite3")
     heard: list[StatementRun] = []
     statement_budget().heard = heard
     try:
         before = await _newest_page(tmp_path, lib)
         connection = sqlite3.connect(lib.path)
-        # Both indexes the newest page can seek a file's copies by: either alone stands in.
         connection.execute("DROP INDEX ix_loc_present")
         connection.execute("DROP INDEX ix_loc_asset")
         connection.close()
@@ -429,7 +398,6 @@ async def _newest_page(tmp_path: Path, lib: object) -> StatementRun:
 
 
 def test_a_walk_runs_every_pass_whole_and_prices_it_apart(walked: ledger.Walk) -> None:
-    """A job nobody ran is a job nobody priced; `run` refuses one that does not end done."""
     ran = {during for one in walked.seen.values() for during in one.requests}
     kinds = {kind for kind, _ in statement_passes.passes(walked.library, "")}
     assert {f"pass {kind}" for kind in kinds} <= ran
@@ -480,7 +448,6 @@ def test_the_walks_pages_do_not_follow_the_machines_speed(monkeypatch: pytest.Mo
 
 
 def test_every_run_of_pages_is_sized_by_the_one_setting() -> None:
-    """The walk sets `visibility_refill.PACED`; a run that makes its own sizes follows the clock."""
     source = Path(visibility_refill.__file__).parents[2]
     own = [
         path.relative_to(source).as_posix()
@@ -491,7 +458,6 @@ def test_every_run_of_pages_is_sized_by_the_one_setting() -> None:
 
 
 def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:
-    """A refusal runs no statement worth a price, so a route that turns its ask away says so."""
     names: defaultdict[str, str] = defaultdict(lambda: "typed")
     asked = statement_asks.reads(walked.library, names) + statement_asks.faces(
         walked.library, names

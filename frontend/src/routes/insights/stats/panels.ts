@@ -1,11 +1,3 @@
-/*
- * The Stats view's panels: every table of a period's answer, each in the family the board puts it
- * in, with the address a board tile opens it at.
- *
- * A panel is one table (a block's figures, its chart's bars, its calendar's days, or one of its
- * lists) or, for a block under its floor, the block's one line. Its family is its block's, except
- * that a list of People or of Sites among the viewing figures is that family's own, as on the board.
- */
 import type { TableRow } from '$lib/components/charts/table';
 import { CHART_WORDS } from '$lib/components/charts/words';
 import { figureWords, saidOf, wordsOf, type Figure } from '$lib/components/insights/figures';
@@ -17,7 +9,6 @@ import { calendarDay } from '$lib/shell/when';
 
 export type Family = keyof typeof STATS_WORDS.families;
 
-/** The families in the board's order, which is the index's and the page's. */
 export const FAMILIES = Object.keys(STATS_WORDS.families) as Family[];
 
 const BLOCK_FAMILY: Record<string, Family> = {
@@ -29,28 +20,22 @@ const BLOCK_FAMILY: Record<string, Family> = {
 	alongside: 'alongside'
 };
 
-/* A list that is its own family's: the People and the Sites viewed, and the People opened first. */
 const LIST_FAMILY: Record<string, Family> = {
 	'most_viewed:person': 'people',
 	'most_viewed:site': 'sites',
 	'sittings:person': 'people'
 };
 
-/* Drawn from other answers on Insights, and not figures of the period. */
 const DRAWN_ELSEWHERE = new Set(['recaps', 'path']);
 
-/** One table as the page draws it and as Copy puts it on the clipboard. */
 export interface Table {
 	caption: string;
 	head: string;
 	columns: string[];
 	rows: TableRow[];
 	ranked?: boolean;
-	/** The figures a figures table is of, for the trend drawn in its cell. */
 	figures?: Figure[];
-	/** What each bar of a trend is: the period's own bars. */
 	labels?: string[];
-	/** Each row's figure, for the bar behind its name. */
 	shares?: number[];
 }
 
@@ -62,25 +47,19 @@ export type Part =
 	| { kind: 'words' };
 
 export interface Panel {
-	/** Its address on the page: `<block>-<part>`. A tile asks for the block, or for one of these. */
 	id: string;
 	block: Block;
 	part: Part;
 	family: Family;
 	table: Table | null;
-	/** The whole row of the page: a long chart, or a calendar. */
 	wide: boolean;
-	/** Two rows of the page, beside two short panels: a chart over its table. */
 	tall: boolean;
-	/** The block's first sentence, on its first panel. A chart says its own under its bars. */
 	sentence: Block['statements'][number] | null;
-	/** What its figures count, each with its label. */
 	defines: { label: string; pieces: Figure['defines'] }[];
 }
 
 const hasDefinition = (figure: Figure) => figure.defines.length > 0;
 
-/* More marks than a year's months draw too close in one column: a month's days, a day's hours. */
 const LONG = 12;
 
 function figuresOf(block: Block, labels: string[]): Table | null {
@@ -121,7 +100,6 @@ function barsOf(block: Block): Table | null {
 	if (!chart || chart.bars.length === 0) return null;
 	const series = seriesOf(chart.bars.flatMap((bar) => bar.parts.map((part) => part.kind)));
 	const words = chartWords(chart);
-	/* One whole split by kind is not a row of bars over time. */
 	const share = chart.kind === 'share';
 	return {
 		caption: share ? STATS_WORDS.kinds : STATS_WORDS.bars,
@@ -160,12 +138,10 @@ function listOf(list: Block['lists'][number]): Table {
 	};
 }
 
-/** A list's part of the address: what its rows are, or its place where they are nothing named. */
 function listName(list: Block['lists'][number], index: number): string {
 	return list.rows[0]?.piece.kind ?? `list-${index + 1}`;
 }
 
-/** Every panel of one block, in the order it is read. */
 function panelsOf(block: Block, labels: string[]): Panel[] {
 	const family = BLOCK_FAMILY[block.id] ?? 'viewing';
 	const panel = (part: Part, name: string, table: Table | null, wide = false, tall = false) => ({
@@ -221,15 +197,12 @@ function panelsOf(block: Block, labels: string[]): Panel[] {
 			family: LIST_FAMILY[`${block.id}:${name}`] ?? family
 		});
 	});
-	/* Past its floor with no table, a block is still its sentences. */
 	if (drawn.length === 0) return block.statements.length > 0 ? words : [];
 	if (block.statements[0]) drawn[0].sentence = block.statements[0];
 	return drawn;
 }
 
-/** Every panel of an answer, grouped by family in the board's order; a family with none is left out. */
 export function familiesOf(blocks: readonly Block[]): { family: Family; panels: Panel[] }[] {
-	/* A trend has a bar for each of the period's own bars, which Overview's chart names. */
 	const labels = (blocks.find((block) => block.id === 'overview')?.chart?.bars ?? []).map(
 		(bar) => bar.label
 	);
@@ -242,7 +215,6 @@ export function familiesOf(blocks: readonly Block[]): { family: Family; panels: 
 	})).filter((one) => one.panels.length > 0);
 }
 
-/** Whether a panel answers an address: its block's id lights every panel of the block. */
 export function answers(panel: Panel, hash: string): boolean {
 	return hash !== '' && (panel.id === hash || panel.block.id === hash);
 }

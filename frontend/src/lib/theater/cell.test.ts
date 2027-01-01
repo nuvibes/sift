@@ -1,15 +1,3 @@
-/* A cell finding itself something to play, and stopping honestly when there is nothing left.
- *
- * The interesting part of a cell is not the picture. It is the run: filling it from a query,
- * moving through it, going back, and what happens at the end of a file. None of that needs a DOM,
- * and all of it is the half that fails quietly.
- *
- * The server is stood in for, deliberately. What is under test is what the cell DOES with an answer:
- * that it plays what it is given in the order given, that it prefers files this browser can play without the one
- * transcoder the install has, that it says which of the two empty states it is in, and that letting
- * go really lets go.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +8,6 @@ import { Cell, PLAN_UNASKED } from './cell.svelte';
 import { asFile, handedFiles } from './plays';
 import { loudness } from '$lib/player/loudness.svelte';
 
-/** One tile, as `/assets` sends it. The size is on the row, which is where a cell reads it from. */
 function file(id: string) {
 	return {
 		id,
@@ -37,12 +24,10 @@ function file(id: string) {
 	};
 }
 
-/** A page of them, as the route answers. */
 function page(ids: string[], total = ids.length) {
 	return { items: ids.map(file), total };
 }
 
-/** What the playback route says about a file. `direct` unless a route is asked for. */
 function plan(route = 'direct', streamable = true) {
 	return { route, streamable, url: '/stream', reason: '', scale_height: null, resume_ms: null };
 }
@@ -57,8 +42,6 @@ beforeEach(() => {
 	asked = [];
 
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
-		// The run is filled from the ordinary asset page, and the detail is only ever asked for the
-		// file that has actually reached the screen.
 		if (path === '/assets') return served.page ?? page([]);
 		return { sprite: null };
 	});
@@ -79,7 +62,6 @@ describe('a file somebody pressed', () => {
 
 		expect(cell.state).toBe('failed');
 		expect(cell.problem).toBe(PLAN_UNASKED);
-		// Asked twice before giving up: once is a blip, twice is an answer.
 		expect(vi.mocked(api.post)).toHaveBeenCalledTimes(2);
 		expect(cell.playing, 'nothing else was put in its place').toBeNull();
 	});
@@ -97,17 +79,6 @@ describe('a file somebody pressed', () => {
 });
 
 describe('filling a run', () => {
-	/*
-	 * A PAGE THAT NEVER ANSWERS MUST NOT STOP THE CELL.
-	 *
-	 * An advance waits on a lookahead still out, the lookahead waits on its page, and a page with
-	 * no deadline, queued behind the browser's six connections to one origin (which a wall of
-	 * live streams is exactly the case for) would hold the cell on the last frame of the
-	 * file that had just ended, for as long as the wall was open. The plan has a deadline for that
-	 * reason; the page is the same ask. A timeout's clock is the runtime's own rather than one a
-	 * fake timer moves, so the wiring is what is held: the ask carries a signal, and a page that is
-	 * abandoned leaves the cell saying so rather than waiting.
-	 */
 	it('gives the page a deadline, and moves on when it is abandoned', async () => {
 		let signal: AbortSignal | undefined;
 		vi.spyOn(api, 'get').mockImplementation(
@@ -156,14 +127,6 @@ describe('filling a run', () => {
 		expect(cell.query.q).toBe('people:Jane');
 	});
 
-	/*
-	 * ASKING A CELL TO BE SHUFFLED, which is an order plus the one thing an order does not normally
-	 * carry: WHICH shuffle.
-	 *
-	 * A cell holds a seed for the life of the run, which is all a seed has to survive. See
-	 * `orders.ts`. What is held here is the pair a reader could not check: that one shuffle holds
-	 * across the pages of one run, and that asking again is a different one.
-	 */
 	describe('being put in a shuffled order', () => {
 		it('mints a shuffle with the order, and sends both', () => {
 			const cell = new Cell();
@@ -192,8 +155,6 @@ describe('filling a run', () => {
 		});
 
 		it('retires the shuffle with the order', () => {
-			/* A seed beside any other order describes an arrangement nobody is looking at. The server
-			   ignores it, so sending one puts a number in the request that says nothing at all. */
 			const cell = new Cell();
 			cell.orderBy('random');
 			cell.orderBy('newest');
@@ -203,8 +164,6 @@ describe('filling a run', () => {
 		});
 
 		it('mints afresh for a wall taken back out of a saved preset', () => {
-			/* The order is saved and the seed is not, which is the right way round: a wall put away
-			   shuffled is asking to be shuffled, not to be given back last week's arrangement. */
 			const cell = new Cell();
 			const before = cell.seed;
 			cell.adopt({
@@ -225,13 +184,6 @@ describe('filling a run', () => {
 		});
 	});
 
-	/*
-	 * SHUFFLE IS RANDOM OVER THE WHOLE SOURCE, with a seed of its own per cell.
-	 *
-	 * Jumbling each page of sixty newest files among themselves, with every fresh cell asking the
-	 * same question, would have four cells playing the same sixty files. A page is the next page of
-	 * the cell's own seeded shuffle, continued after the last row it was given.
-	 */
 	describe('shuffling the whole source', () => {
 		function recording(pages: ReturnType<typeof page>[]) {
 			const queries: Record<string, string>[] = [];
@@ -269,8 +221,6 @@ describe('filling a run', () => {
 		});
 
 		it('continues an order the server can seek after its last row too, never from an offset', async () => {
-			/* An offset walks every row before it: a deep page of a large library costs seconds where
-			   a page continued from a row costs one seek. */
 			const queries = recording([page(['c', 'a', 'b'], 200), page(['d', 'e'], 200)]);
 			const cell = new Cell();
 			cell.orderBy('newest');
@@ -313,11 +263,6 @@ describe('filling a run', () => {
 			);
 		});
 
-		/*
-		 * A SMALL SOURCE COMES ROUND IN A DIFFERENT ORDER. The server here deals the same order
-		 * every time, which is what a fresh seed over two files does half the time: the case where a
-		 * wall would play the first round again.
-		 */
 		it('a two-file cell alternates: the clip that just ended never plays twice running', async () => {
 			recording([page(['a', 'b'])]);
 			const cell = new Cell();
@@ -350,11 +295,6 @@ describe('filling a run', () => {
 			expect(played[3], 'the file that had just ended played twice running').not.toBe('c');
 		});
 
-		/*
-		 * A SOURCE HOLDING FILES WITH NOTHING TO PLAY: say a tag holding three playable videos among
-		 * six. The page comes back in a different order and the cell steps over the gone files, so
-		 * judged on the deal, what is SHOWN can be the same round again, or the file that just ended.
-		 */
 		it('judges the next round on the files it plays, stepping over the gone ones', async () => {
 			recording([page(['x', 'a', 'y', 'b', 'c'])]);
 			vi.spyOn(api, 'post').mockImplementation(async (path: string) => {
@@ -382,15 +322,9 @@ describe('filling a run', () => {
 			expect([...played.slice(3)].sort(), 'a gone file was shown').toEqual(['a', 'b', 'c']);
 		});
 
-		/*
-		 * AND WHERE THE BROWSER CANNOT PLAY THEM ALL AS THEY ARE: a preference for direct play that
-		 * dropped the files it passed over would never show one of the three and bring the other two
-		 * round in one order for ever. Every mix of the two routes is held to the same three rules.
-		 */
 		it.each([
 			['none of them plays as it is', ['a', 'b', 'c'], ['x', 'a', 'y', 'b', 'z', 'c']],
 			['one of them has to be converted', ['a'], ['x', 'a', 'y', 'b', 'z', 'c']],
-			/* Dealt b a c, shown b c a: judged on the deal, b a c again would be "a new order". */
 			['the converted one is dealt second', ['a'], ['x', 'b', 'y', 'a', 'z', 'c']],
 			['only one of them plays as it is', ['b', 'c'], ['x', 'a', 'y', 'b', 'z', 'c']]
 		])(
@@ -427,10 +361,6 @@ describe('filling a run', () => {
 			}
 		);
 
-		/*
-		 * A round dealt with the clip on screen first. Two orders over the same files cannot both
-		 * avoid it when only one of them plays as it is, and a next page can simply open on it.
-		 */
 		it('never opens what comes next on the clip that has just ended, where there is anything else', async () => {
 			recording([page(['a', 'b']), page(['b', 'c'])]);
 			const cell = new Cell();
@@ -487,15 +417,6 @@ describe('what happens at the end of a file', () => {
 		expect(cell.playing?.id, 'the file it stopped on was let go').toBe('a');
 	});
 
-	/*
-	 * "Repeat one" has to DO something.
-	 *
-	 * The element's own `loop` is deliberately off (only the cell knows whether "again" means
-	 * this file or the next), so a cell that answered `loop_one` by returning without doing
-	 * anything would leave the file frozen on its last frame, indistinguishable from "Stop at the
-	 * end". Checking that the same file is still in place is true of a cell that has done nothing
-	 * at all, so this checks that it plays again.
-	 */
 	it('plays the same file again when it is set to repeat', async () => {
 		served.page = page(['a', 'b']);
 		const cell = new Cell();
@@ -539,12 +460,6 @@ describe('what happens at the end of a file', () => {
 		expect(cell.playing?.id).toBe('b');
 	});
 
-	/*
-	 * Repeat all at the end of the source goes round again. Stopping is one way to avoid a black
-	 * rectangle, but it would make "Repeat all" and "Stop at the end" the same thing, and a wall
-	 * left running a wall of still frames. The guard that matters (a cell never goes quiet with
-	 * nothing on screen saying why) is the case below it.
-	 */
 	it('starts the run again once the source is exhausted, when it plays through', async () => {
 		served.page = page(['a']);
 		const cell = new Cell();
@@ -570,9 +485,6 @@ describe('what happens at the end of a file', () => {
 		expect(cell.state).toBe('stopped');
 	});
 
-	/* The rewind is guarded on something having played, or a cell pointed at a query matching
-	   nothing would ask the same empty question for ever, and the sentence it owes somebody is
-	   about the filter rather than about the end of a run. */
 	it('says the filter matches nothing rather than rewinding an empty run', async () => {
 		served.page = page([]);
 		const cell = new Cell();
@@ -604,13 +516,9 @@ describe('what shape a cell is', () => {
 	});
 
 	it('has no shape at all when it is Dynamic with nothing playing', () => {
-		// The caller assumes the commonest shape until there is an answer, which costs one reflow
-		// rather than a wrong layout. It cannot do that if this invents a number.
 		expect(new Cell().shape).toBeNull();
 	});
 
-	/* A file with no stored size, or with non-square pixels, is drawn at what the player measured,
-	   and the wall's rows read the same answer. */
 	it('is the size the player measured, over the stored one', async () => {
 		served.page = page(['a']);
 		const cell = new Cell();
@@ -684,7 +592,6 @@ describe('taking a cell up by its file id', () => {
 		const cell = new Cell();
 
 		const going = cell.resumeOn({ ...new Cell().saved, source: 'tag:cars' }, K, 12);
-		// Before any answer, so the wall's opening draw passes this cell by.
 		expect(cell.state).toBe('loading');
 		await going;
 
@@ -791,7 +698,6 @@ describe('a file this browser cannot play', () => {
 		cell.endBehaviour = 'loop_all';
 		await cell.restart();
 
-		// Every file fails, one after another, with nothing playing in between.
 		await cell.failed();
 		await cell.failed();
 		await cell.failed();
@@ -818,7 +724,6 @@ describe('a file this browser cannot play', () => {
 });
 
 describe('a file the element refuses', () => {
-	/** The plan route answering a fallback with a conversion, and anything else as `plans` say. */
 	function converting() {
 		vi.spyOn(api, 'post').mockImplementation(async (path: string, options?: unknown) => {
 			const id = path.split('/')[2];
@@ -1140,8 +1045,6 @@ describe('letting go', () => {
 	});
 
 	it('does not play what it was holding when it fills again', async () => {
-		/* The vault case. A relock has to drop the ids the run is carrying, not only the picture:
-		 * otherwise the very next advance plays one of them. */
 		served.page = page(['secret-one', 'secret-two']);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1213,12 +1116,6 @@ describe('changing what a cell draws from', () => {
 
 describe('changing the source while a request is still out', () => {
 	it('does not report the new one as empty because the old one was still asking', async () => {
-		/* The flag that stops a drain and a refill both asking is per era, not a plain boolean: a
-		 * fill left in flight by a source somebody had already changed would otherwise keep it
-		 * set, and the NEW source's first fill would return without asking for anything. The cell
-		 * would then find an empty run and say the filter matches nothing this account may see:
-		 * a sentence about permissions for what was a race.
-		 */
 		let release: (value: unknown) => void = () => {};
 		const held = new Promise((resolve) => (release = resolve));
 		let first = true;
@@ -1251,10 +1148,6 @@ describe('changing the source while a request is still out', () => {
 
 describe("a cell's sitting with a file", () => {
 	it('is one sitting however many times the file repeats or the cell is drawn again', () => {
-		/* The element says it is playing every time round, and the wall is drawn afresh when it
-		 * is handed to the corner panel. Both are the same sitting carrying on, and the redraw
-		 * is the case that would otherwise stop the file being timed at all.
-		 */
 		const cell = new Cell();
 		const first = cell.sittingWith('a');
 		first.reported = 4_000;
@@ -1288,13 +1181,6 @@ describe("a cell's sitting with a file", () => {
 });
 
 describe('changing the order', () => {
-	/*
-	 * SHUFFLE MUST NOT CUT OFF WHAT IS PLAYING.
-	 *
-	 * Through `restart`, which throws the current file away and picks another, Shuffle would do
-	 * exactly what the `casino` control two places along the same drawer does, and the thing people
-	 * want ("carry on, but wander from here") could not be asked for at all.
-	 */
 	it('leaves the file on screen alone', async () => {
 		served.page = page(['a', 'b', 'c']);
 		const cell = new Cell();
@@ -1310,7 +1196,6 @@ describe('changing the order', () => {
 		expect(cell.state).toBe('ready');
 	});
 
-	/* And it does line the run up again, or the change would mean nothing until the run ran out. */
 	it('lines the run up again from the start of the source', async () => {
 		served.page = page(['a', 'b', 'c']);
 		const cell = new Cell();
@@ -1322,24 +1207,10 @@ describe('changing the order', () => {
 		await cell.reorder();
 		await cell.advance();
 
-		// The queue was rebuilt from the top of the source, so the next file is its first again,
-		// rather than `c`, which is what was left of the run the reorder replaced.
 		expect(cell.playing?.id).toBe('a');
 	});
 
-	/*
-	 * A DRAW ASKED FOR IS A DRAW LANDED ON, which is the one thing `reorder` cannot do for it.
-	 *
-	 * Rebuilding the run under the file on screen is right for every order that says something
-	 * about what comes next. A shuffle says nothing about what comes next that anybody can check:
-	 * asking for Shuffle again does not change the order at all, only WHICH draw, so a cell that
-	 * went on showing the file the old draw had put it on would be a control that provably did
-	 * nothing: a request under a fresh seed and a picture that never moves. See
-	 * `$lib/theater/orders`, where the screen's half of this is decided.
-	 */
 	it('shows the front of the fresh draw when it is shuffled again', async () => {
-		/* The stood-in server answers a DIFFERENT arrangement for each seed, because that is what a
-		   seed is for: an unseeded shuffle re-draws per request and would prove nothing here. */
 		const arrangements = [page(['a', 'b']), page(['b', 'a'])];
 		const seeds: string[] = [];
 		vi.spyOn(api, 'get').mockImplementation(
@@ -1367,15 +1238,6 @@ describe('changing the order', () => {
 });
 
 describe('playing something else', () => {
-	/*
-	 * THE CASINO CONTROL'S PROMISE, which a bare restart cannot keep.
-	 *
-	 * A cell in Random order, asked six times for something else, must not send `sort=random` with
-	 * the SAME seed and `offset=0` every time: that re-cuts the first sixty rows of one
-	 * permutation for ever, and the first press puts back the file that was already on screen. The
-	 * two halves are tested apart because they fail apart: a fresh draw that happens to begin on
-	 * the same file is still a press that did nothing.
-	 */
 	it('draws a fresh shuffle, rather than the top of the one it was already in', async () => {
 		const seeds: string[] = [];
 		vi.spyOn(api, 'get').mockImplementation(
@@ -1412,9 +1274,6 @@ describe('playing something else', () => {
 	});
 
 	it('keeps it where the fresh run holds nothing else', async () => {
-		/* A preference rather than a rule, and the same reading `/assets/random` gives the word: a
-		   set with one file in it has nowhere else to go, and showing it again is a better answer
-		   than an empty cell. */
 		served.page = page(['only']);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1439,19 +1298,6 @@ describe('playing something else', () => {
 });
 
 describe('an advance that is already in flight when the order changes', () => {
-	/*
-	 * WHAT THE ERA IS FOR.
-	 *
-	 * `reorder` keeps what is on screen and rebuilds the run underneath it, so an `advance` that
-	 * was already choosing from the OLD run must not land afterwards. It would put a file from the
-	 * order somebody has just replaced onto the screen, one step after the change, which reads as
-	 * the new order being ignored exactly once.
-	 *
-	 * The bump is the guard, and every `await` inside `advance` is followed by a re-read of it. The
-	 * two tests below suspend the advance in the two places it can be suspended.
-	 */
-
-	/** A promise this test decides when to settle, so an await can be held open. */
 	function held<T>() {
 		let release!: (value: T) => void;
 		const promise = new Promise<T>((resolve) => (release = resolve));
@@ -1465,7 +1311,6 @@ describe('an advance that is already in flight when the order changes', () => {
 		await cell.restart();
 		expect(cell.playing?.id, 'nothing was playing to begin with').toBe('a');
 
-		// The plan for the next file is asked for over the wire, which is where an advance waits.
 		const stuck = held<Record<string, unknown>>();
 		vi.spyOn(api, 'post').mockImplementation(() => stuck.promise);
 
@@ -1481,13 +1326,6 @@ describe('an advance that is already in flight when the order changes', () => {
 	});
 
 	it('does not land after a refill it started has been overtaken either', async () => {
-		/* The other await, and the earlier one: `advance` fills the run first when it is running
-		   low, and the reorder can arrive while that page is still on the wire. Both re-reads
-		   are needed: one of them alone leaves a window.
-
-		   Only the FIRST page is held. The reorder does a fill of its own and would deadlock
-		   against a stub that never answers, which is the test hanging rather than the code,
-		   and reads exactly like a mutation that survived. */
 		served.page = page(['a', 'b'], 20);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1511,11 +1349,6 @@ describe('an advance that is already in flight when the order changes', () => {
 });
 
 describe('what the shared filter panel narrows, when it is narrowing a cell', () => {
-	/* The seam Theater is a consumer of. `FilterBar` reads and writes a `Narrowing`, and the
-	   others behind it are the address and a kept filter's draft. A cell is the one that shows
-	   why the shape is right: a wall has four queries at the same time, so it cannot be the address.
-	   This is the cell's own half of it. */
-
 	it('gives back what the panel wrote, in the spelling the panel uses', async () => {
 		served.page = page(['a']);
 		const cell = new Cell();
@@ -1530,11 +1363,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('drops the named spelling when the source moved by another route', async () => {
-		/* TWO FIELDS HOLDING ONE FACT, which is a shape that drifts. The named form is kept
-		   beside the typed one so the facet columns can tick; it is believed only while folding
-		   it gives back the current source. A wall loaded from a saved layout, or a cell whose
-		   source was set any other way, has to fall back to the typed query rather than answer
-		   with a filter the cell is not on any more. */
 		served.page = page(['a']);
 		const cell = new Cell();
 		await cell.restart();
@@ -1547,8 +1375,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('carries the search mode with the filter rather than beside it', async () => {
-		/* A smart search is a different set of files, not a different order over the same ones, so
-		   a panel that dropped it would silently widen what the cell draws from. */
 		served.page = page(['a']);
 		const cell = new Cell();
 		await cell.restart();
@@ -1567,8 +1393,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('keeps its own order through a filter that names none', async () => {
-		/* A kept filter, or a cleared panel, writes the question and no order. Taking that as "in
-		   order" would take a shuffled cell off Shuffle every time somebody filtered it. */
 		served.page = page(['a']);
 		const cell = new Cell();
 		await cell.restart();
@@ -1579,9 +1403,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('hands the wall the same filter its own run is fetched with', () => {
-		/* The draw and the run have to be filtered identically or the cell opens on something it
-		   would then never reach again, so this is `query` itself, less the order and the seed:
-		   the draw is a shuffle with a seed of its own. */
 		const cell = new Cell();
 		cell.source = 'tags:beach';
 		const { q, screen_media } = cell.query;
@@ -1591,9 +1412,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('asks for no draw at all when the cell is searching by MEANING', () => {
-		/* A smart search filters to the closest few hundred as well as ordering them, and how far
-		   down to reach is sized against a page, which a draw of one has nothing to supply. The
-		   cell says so rather than being handed something out of a different set. */
 		const cell = new Cell();
 		cell.narrowTo(new URLSearchParams({ q: 'beach', sort: 'similarity' }));
 
@@ -1605,9 +1423,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('starts the run again from the top, rather than carrying on where it was', async () => {
-		/* The whole point of filtering a cell: what it is playing has to come from the new source.
-		   Left running, the cell would go on through a list drawn from the filter that was replaced,
-		   which reads as the panel having done nothing. */
 		served.page = page(['a', 'b', 'c']);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1620,13 +1435,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 		await vi.waitFor(() => expect(cell.playing?.id).toBe('x'));
 	});
 
-	/*
-	 * A FILTER CHOSEN OVER A PLAYING CELL WAITS FOR THE FILE TO END.
-	 *
-	 * The reason is the panel's own shape: a filter is built one facet at a time, and a tick that
-	 * threw the run away would make filtering a wall by three columns interrupt three files, the
-	 * first of them the one somebody was actually watching.
-	 */
 	it('holds a narrowing over a playing cell, and shows it as chosen meanwhile', async () => {
 		served.page = page(['a', 'b'], 20);
 		const cell = new Cell();
@@ -1647,9 +1455,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('takes the held filter up at the end of the file, whatever the end-behaviour says', async () => {
-		/* Even "repeat this", and that is the point of applying it in `ended` rather than in the
-		   advance below it: the file nobody wanted interrupted has finished, so a run that has been
-		   replaced is not one to repeat. */
 		served.page = page(['a', 'b'], 20);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1679,8 +1484,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 
 	it('narrows a cell with nothing on screen where it stands', async () => {
-		/* There is no end to wait for, so waiting would be a filter that never took effect, which
-		   is what an empty cell and a stopped wall both are. */
 		served.page = page(['x'], 20);
 		const cell = new Cell();
 
@@ -1691,12 +1494,6 @@ describe('what the shared filter panel narrows, when it is narrowing a cell', ()
 	});
 });
 
-/*
- * THE GAP BETWEEN ONE FILE AND THE NEXT, which is the whole of what a cell does at an `ended`.
- *
- * Nearly all of it is requests: a page of files where the run needs one, and a plan for each
- * candidate. None of that needs the file to have ended, so it is done while it plays.
- */
 describe('finding the next file before it is needed', () => {
 	it('asks while this one is playing, and spends nothing at the end of it', async () => {
 		served.page = page(['a', 'b', 'c']);
@@ -1706,12 +1503,8 @@ describe('finding the next file before it is needed', () => {
 		expect(cell.playing?.id).toBe('a');
 
 		asked.length = 0;
-		// What the view says when the element actually starts. Only a picture that is running has a
-		// file's length to spare. See `Cell.started`.
 		cell.started();
 		await vi.waitFor(() => expect(asked, 'the next file was not looked up early').toEqual(['b']));
-		/* And then let the ANSWER land. The ask going out is one microtask and the plan coming back
-		   is several more, so an end timed between the two would be measuring the fallback path. */
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		await cell.ended();
@@ -1721,8 +1514,6 @@ describe('finding the next file before it is needed', () => {
 	});
 
 	it('does not hand over an answer chosen out of a run that has been replaced', async () => {
-		/* The same era check `#fill` carries, and for the same reason: a source changed while the
-		   lookahead was out must not have the old source's next file attach itself afterwards. */
 		served.page = page(['a', 'b'], 20);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1738,8 +1529,6 @@ describe('finding the next file before it is needed', () => {
 	});
 
 	it('lines up nothing out of a run that was replaced while its next file was being asked about', async () => {
-		/* The lookahead's own era check: its answer arrives after the run it came from is gone, and
-		   the file it found must not stand lined up as this cell's next. */
 		served.page = page(['a', 'b'], 20);
 		let release!: (value: unknown) => void;
 		const held = new Promise((resolve) => (release = resolve));
@@ -1763,15 +1552,9 @@ describe('finding the next file before it is needed', () => {
 	});
 
 	it('waits for a search that is still out rather than calling the run over', async () => {
-		/* The hole a bare flag would leave. A file can end while the lookahead for it is on the wire (a
-		   long clip seeked to its end, or a slow answer), and the advance would then find an empty
-		   run, be refused a refill because a fill for the same era was already out, and say the
-		   source had nothing left: *Stopped at the end*, in the middle of a library. */
 		served.page = page(['b', 'c'], 20);
 		const cell = new Cell();
 		cell.orderBy(null);
-		// Opened on one particular file, which is how a wall arrives: the run behind it is empty, so
-		// the lookahead's first act is to fetch a page.
 		await cell.startOn(file('opened'));
 		let release!: (value: Record<string, unknown>) => void;
 		const stuck = new Promise<Record<string, unknown>>((resolve) => (release = resolve));
@@ -1789,8 +1572,6 @@ describe('finding the next file before it is needed', () => {
 	});
 
 	it('finds it for itself when nothing was found ahead', async () => {
-		// Nothing arms the lookahead here (the element never said it was playing), so the advance
-		// does the work where it stands. A cell must never depend on having been looked ahead for.
 		served.page = page(['a', 'b']);
 		const cell = new Cell();
 		cell.orderBy(null);
@@ -1802,13 +1583,6 @@ describe('finding the next file before it is needed', () => {
 	});
 });
 
-/*
- * HOW LOUD IS THE APPLICATION'S, not this cell's. See `$lib/player/loudness`.
- *
- * Nine cells, the player and the panel in the corner each keeping a copy of one preference would
- * mean a level set on any of them reached none of the others. What a cell owns is whether it is
- * the one being heard.
- */
 describe('how loud a cell is', () => {
 	it('follows the one level every other picture in the window is following', () => {
 		const one = new Cell();
@@ -1835,19 +1609,6 @@ describe('how loud a cell is', () => {
 });
 
 describe('what a cell keeps of the file it is playing', () => {
-	/*
-	 * A CELL KEEPS ENOUGH FOR A VERB TO WORD ITSELF.
-	 *
-	 * A cell holding only a `Playable` carries neither the heart nor the stars, and fabricating
-	 * them would make the heart a control that LIES: it would read Favorites over a file that is
-	 * already one. But a cell fills its run straight from `GET /assets`, and an `AssetSummary`
-	 * carries all three, so the type has to keep them rather than throw them away.
-	 *
-	 * Read out of the source, because what is under test is a TYPE: there is nothing at run time
-	 * to strip a field off an object, which is exactly why dropping one goes unnoticed. The three
-	 * are `Actionable`'s: the least a row has to be for a verb to act on it
-	 * (`lib/grid/actions.svelte`).
-	 */
 	it('names the heart, the stars and the vault verdict among the fields it picks', () => {
 		const source = readFileSync(resolve('src/lib/theater/cell.svelte.ts'), 'utf8');
 		const picked = source.slice(
@@ -1861,8 +1622,6 @@ describe('what a cell keeps of the file it is playing', () => {
 	});
 
 	it('hands the file it is playing to the verbs rather than an empty list', () => {
-		// Not `[]`, which would make the heart unwordable. The host looks a file up in what the
-		// surface is showing, and for a cell the file on screen IS what it is showing.
 		const menu = readFileSync(resolve('src/lib/components/theater/CellMenu.svelte'), 'utf8');
 
 		expect(menu).toContain('items={showing}');

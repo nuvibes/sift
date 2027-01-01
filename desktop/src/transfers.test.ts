@@ -1,5 +1,3 @@
-/* The main process's half of a transfer, and the one thing about it that is not obvious. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -26,7 +24,6 @@ afterEach(() => {
 	fs.rmSync(temp, { recursive: true, force: true });
 });
 
-/** A utility process, as a test can hold one. Nothing is forked. */
 class FakeChild implements Child {
 	readonly sent: TransferRequest[] = [];
 	private messageListener: ((message: TransferMessage) => void) | null = null;
@@ -52,8 +49,6 @@ class FakeChild implements Child {
 	}
 }
 
-/* One second process for every drag, made on the first, and it is the compiled worker beside this
- * module: named any other way, the process fails to start only in the shipped build. */
 describe('the pool', () => {
 	it('is one, and forks the worker beside this module on the first transfer', async () => {
 		const child = new FakeChild();
@@ -112,8 +107,6 @@ describe('a transfer', () => {
 		expect(reports).toEqual([[6, 12]]);
 	});
 
-	/* One process, not one per drag. Starting a process costs tens of milliseconds and a drag is
-	   meant to feel like a gesture. */
 	it('reuses the one worker for a second transfer', async () => {
 		let forks = 0;
 		const child = new FakeChild();
@@ -131,8 +124,6 @@ describe('a transfer', () => {
 		expect(child.sent).toHaveLength(2);
 	});
 
-	/* Told apart by id, because they share a process and they do not finish in the order they
-	   started: a small file behind a large one is done first. */
 	it('settles the transfer the answer is about, not the one that started first', async () => {
 		const child = new FakeChild();
 		const pool = new TransferPool(() => child);
@@ -162,7 +153,6 @@ describe('a worker that dies', () => {
 		expect(fs.existsSync(markerFiles(at).failed)).toBe(true);
 	});
 
-	/* A transfer that reported its own conclusion has already left the right marker. */
 	it('leaves nothing over a transfer that had already settled', async () => {
 		const child = new FakeChild();
 		const pool = new TransferPool(() => child);
@@ -196,8 +186,6 @@ describe('a worker that dies', () => {
 		expect(forks).toBe(2);
 	});
 
-	/* A worker that cannot start AT ALL is the same answer as one that died: the caller is told
-	   nothing came, and the marker is left so nothing is left waiting on it. */
 	it('answers a fork that throws the same way', async () => {
 		fs.mkdirSync(path.dirname(at.partial), { recursive: true });
 		const pool = new TransferPool(() => {

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete carried out while the request waits leaves its run on Activity, as a task's does."""
 
 from __future__ import annotations
 
@@ -23,14 +22,12 @@ from sift.slices.delete.tests.test_api import (
 from sift.testing.auth import TEST_PIN, give_pin
 from sift.testing.library import hide_for
 
-# The route tests' own app, client and library folder.
 app, client, library = api.app, api.client, api.library
 
 pytestmark = [pytest.mark.integration]
 
 
 def _rows(client: TestClient) -> list[dict[str, Any]]:
-    """Every delete run the queue holds, read from the database file as a reader would."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as connection:
         connection.row_factory = sqlite3.Row
@@ -50,7 +47,6 @@ def _listed(client: TestClient) -> list[dict[str, Any]]:
 
 
 def _linked(row: dict[str, Any]) -> list[tuple[str, str]]:
-    """Which files a row's lines link to, and in which line."""
     return [
         (part, piece["id"])
         for part in ("title", "note", "reason")
@@ -84,7 +80,6 @@ def test_several_files_that_stayed_are_listed_under_the_row(
 def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
     client: TestClient, library: Path
 ) -> None:
-    """One that stayed and went into Hidden since is no number of the row while Hidden is locked."""
     user_id = sign_in(client, "admin")
     _seed_a_subtree(client, library)
     (library / "sets" / "inside.mp4").unlink()
@@ -175,7 +170,6 @@ def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
     assert listed["reason"] == (
         "Nothing was deleted. Sift couldn't find clip.mp4. If you moved it, scan its new location."
     )
-    # Still in Sift, so its name is a way to it, on the title and on the reason.
     assert _linked(listed) == [(part, AN_ASSET) for part in ("title", "note", "reason")]
     assert listed["names"]["which"] == []
     assert client.post(f"/api/jobs/{row['id']}/retry").status_code == 404
@@ -205,7 +199,6 @@ def test_the_one_file_delete_leaves_its_row_too(client: TestClient, library: Pat
 
 
 def _stored_again(client: TestClient, library: Path) -> None:
-    """The one file a second time, beside itself."""
     (library / "again.mp4").write_bytes((library / "clip.mp4").read_bytes())
     path = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(path) as connection:
@@ -268,7 +261,6 @@ def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
 
 
 def test_a_guest_leaves_no_row_and_cannot_read_activity(client: TestClient, library: Path) -> None:
-    """Refused before anything is touched, so nothing ran; and Activity is an admin's."""
     sign_in(client, "guest")
     _share_with_current_guest(client)
 

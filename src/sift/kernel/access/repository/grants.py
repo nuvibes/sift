@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who a viewer is, what has been granted to them, and where a grant came from."""
 
 from __future__ import annotations
 
@@ -18,21 +17,15 @@ from sift.kernel.access.visibility_verdict import (
 from sift.kernel.db import point_read
 from sift.kernel.sql_splice import splice
 
-# Rebuilt on every request, one primary-key seek: a point read.
 _USER_BY_ID = point_read(
     "access.user_by_id",
     "SELECT id, role, cache_stamp FROM users WHERE id = ? AND disabled = 0",
 )
 
-# The user a grant names, their sign-in on or off.
 _GRANTEE = point_read("access.grantee", "SELECT id, role FROM users WHERE id = ?")
 
-# One admin, for a pass that runs as nobody: the oldest enabled, so the answer does not wander
-# between runs.
 _AN_ADMIN = "SELECT id FROM users WHERE role = 'admin' AND disabled = 0 ORDER BY id LIMIT 1"
 
-# Two conflict targets: a global grant's NULL object slips the full UNIQUE and collides on the
-# partial index.
 _INSERT_GRANT = """
 INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -47,7 +40,6 @@ _DELETE_OBJECT_GRANTS = (
 
 _DELETE_ITEM_GRANTS = "DELETE FROM acl_grants WHERE object_type = 'item' AND object_id IN (?*)"
 
-#: Which of some files a grant names, a User's or a group's.
 _ITEMS_GRANTED = """
 SELECT object_id FROM acl_grants
  WHERE object_type = 'item' AND object_id IN (SELECT value FROM json_each(:files))
@@ -56,15 +48,12 @@ SELECT object_id FROM acl_group_grants
  WHERE object_type = 'item' AND object_id IN (SELECT value FROM json_each(:files))
 """
 
-#: Every grant made on one object, whoever it was made to: who this is shared with.
 _GRANTS_ON_OBJECT = """
 SELECT * FROM acl_grants
  WHERE object_type = ? AND object_id IS ?
  ORDER BY id
 """
 
-#: Which of these objects carry a grant at all, one row per object. `signs_in`, here and in the
-#: reads below: whether any guest it is shared with can sign in.
 _GRANT_MARKS = """
 SELECT g.object_id,
        MAX(g.effect = 'share')    AS shared,
@@ -75,12 +64,8 @@ SELECT g.object_id,
  GROUP BY g.object_id
 """
 
-#: Whether anything was ever shared, the cheap answer for an install with no guests.
 _ANY_GRANT_AT_ALL = point_read("access.any_grant", "SELECT 1 FROM acl_grants LIMIT 1")
 
-#: What each file's sharing comes to, counting everything above it: the ladder run per user and then
-#: collapsed, with whether the decision was made on the file itself. Hiding is not a grant; a
-#: location whose root is gone is dropped.
 _EFFECTIVE_ASSET_MARKS = splice(
     """
 WITH
@@ -91,11 +76,6 @@ subjects(subject, signs_in) AS (
   SELECT u.id, u.disabled = 0 FROM users u
    WHERE EXISTS (SELECT 1 FROM acl_grants g WHERE g.subject_user_id = u.id)
 ),
--- Every user with a grant, against every file asked about. The bits are the same three the
--- stored verdict is built from (where the copies sit, what the file belongs to, the item's own
--- grant), spliced from the one place they are written.
--- MATERIALIZED, so each bit is worked out once per user and file: flattened into the ladder below,
--- every mention of a bit ran its subquery again.
 standing(asset_id, user_id, signs_in, ph, lo, it) AS MATERIALIZED (
   SELECT p.asset_id, p.user_id, p.signs_in,
          COALESCE({{PHYSICAL_BITS}}, 0),
@@ -104,8 +84,6 @@ standing(asset_id, user_id, signs_in, ph, lo, it) AS MATERIALIZED (
     FROM (SELECT s.subject AS user_id, s.signs_in, w.asset_id
             FROM subjects s CROSS JOIN wanted w) p
 )
--- The ladder itself, spliced from the one place it is written (`visibility.LADDER_ADMITS`), and
--- whether a restrict is what decided it, never a copy that goes on drawing an old rule.
 SELECT w.asset_id AS object_id,
        COALESCE(MAX({{LADDER_ADMITS}}), 0) AS shared,
        COALESCE(MAX({{LADDER_RESTRICTS}}), 0) AS restricted,
@@ -123,7 +101,6 @@ SELECT w.asset_id AS object_id,
     LADDER_RESTRICTS=ladder_restricts("st"),
 )
 
-#: The same question asked of folders, mirroring `_VISIBLE_FOLDERS`.
 _EFFECTIVE_FOLDER_MARKS = splice(
     """
 WITH
@@ -157,14 +134,11 @@ SELECT w.folder_id AS object_id,
     PLACE_REACHED_JOIN=PLACE_REACHED_JOIN,
 )
 
-#: Everything a grant could be made on that reaches a file, per file, over a JSON array of files.
-#: DISTINCT on the root and site arms, so one reason is not listed twice.
 TOUCHING_ASSETS = splice(
     """
 wanted(asset_id) AS (
   SELECT value FROM json_each(:asset_ids)
 ),
--- Every folder each file sits in, and every folder above those.
 chain(asset_id, folder_id) AS (
   SELECT l.asset_id, l.folder_id FROM asset_locations l
     JOIN wanted w ON w.asset_id = l.asset_id
@@ -193,7 +167,6 @@ touching(asset_id, object_type, object_id, name) AS (
   SELECT ci.asset_id, 'collection', c.id, c.name FROM collections c
     JOIN collection_items ci ON ci.collection_id = c.id
     JOIN wanted w ON w.asset_id = ci.asset_id
-   -- A guest's own collection is no reason a file reaches anybody: no grant can name one.
    WHERE NOT EXISTS (SELECT 1 FROM users cu WHERE cu.id = c.owner_id AND cu.role <> 'admin')
   UNION ALL
   SELECT DISTINCT aa.asset_id, 'site', pl.id, pl.name
@@ -217,7 +190,6 @@ touching(asset_id, object_type, object_id, name) AS (
     SITE_REACH=SITE_REACH,
 )
 
-#: Every grant that reaches one file and what it was made on: every arm `LOGICAL_BITS` reads.
 _GRANT_SOURCES_FOR_ASSET = splice(
     """
 WITH RECURSIVE
@@ -234,8 +206,6 @@ SELECT g.subject_user_id, u.username, g.effect,
     TOUCHING=TOUCHING_ASSETS,
 )
 
-#: The grants that reach something that is not a file: its own, the global one, and for a site the
-#: networks above it. The type is compared, never interpolated.
 _GRANT_SOURCES_FOR_OBJECT = splice(
     """
 SELECT g.subject_user_id, u.username, g.effect,
@@ -288,8 +258,6 @@ SELECT g.subject_user_id, u.username, g.effect,
  ORDER BY u.username, g.effect, t.object_type, t.name
 """
 
-#: Everything whose vault flag is concealing one file, named, over every location's chain: an
-#: explanation, not the rule.
 _VAULT_SOURCES_FOR_ASSET = splice(
     """
 WITH RECURSIVE
@@ -335,15 +303,6 @@ SELECT 'tag', t.id, t.name, 0
   JOIN tag_user_state h ON h.tag_id = t.id
  WHERE h.user_id = :viewer AND h.hidden = 1
 UNION ALL
--- THE SITE, or any site ABOVE it: a network hides what its labels released, so the site whose
--- flag is set is often not the one the file is filed under. Asking only about the file's own site
--- would bring a file concealed by a hidden network back with no reason beside it, on the panel
--- that exists to say "why can I not see this". The walk is the same fragment the rule itself
--- reads.
---
--- DISTINCT on this arm alone: a file filed under two labels of one hidden network reaches that
--- network twice (as two usernames on one site would), and a panel listing the same reason twice
--- reads as two separate reasons.
 SELECT DISTINCT 'site', pl.id, pl.name, 0
   FROM asset_usernames aa
   JOIN usernames ac ON ac.id = aa.username_id
@@ -393,7 +352,6 @@ SELECT 'root', r.id, r.name, 0
  ORDER BY here DESC, source_type, source_name
 """
 
-#: A person, a collection or a library carries its own flag; a site also its networks'.
 _VAULT_SOURCES_FOR_OBJECT = splice(
     """
 SELECT 'person' AS source_type, p.id AS source_id, p.name AS source_name, 1 AS here

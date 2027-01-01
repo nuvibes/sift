@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which download tools this Sift runs, their versions, and whether yt-dlp is behind.
-
-Versions are asked once per set of tool files and kept across restarts; the release feed only
-when a person presses check."""
 
 from __future__ import annotations
 
@@ -35,7 +31,6 @@ log = get_logger(__name__)
 
 router = APIRouter(tags=["download"])
 
-#: Nothing appended, so the check cannot count or recognise an install.
 YTDLP_RELEASE_FEED = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
 
 VERSION_TIME_LIMIT_SECONDS = 30.0
@@ -61,7 +56,6 @@ class DownloadTool(Wire):
 
     key: str
     name: str
-    #: Never guessed: None when it would not answer.
     version: str | None
     shipped: bool
 
@@ -86,21 +80,16 @@ class DownloadToolRelease(Wire):
     key: str
     running: str | None
     latest: str | None
-    #: False whenever either version is unknown.
     newer: bool
-    #: Why the list was not read, where the system's proxy is what failed.
     problem: TroubleReason | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class _Said:
-    """What one launch of a tool printed, both streams, or None when it would not start."""
-
     text: str | None
 
 
 async def _ask(argv: list[str]) -> _Said:
-    """Run a tool for what it prints about itself. Never raises."""
     try:
         done = await run(argv, time_limit=VERSION_TIME_LIMIT_SECONDS)
     except SubprocessError as exc:
@@ -112,21 +101,18 @@ async def _ask(argv: list[str]) -> _Said:
 
 
 def _first_line(said: _Said) -> str | None:
-    """The first line with anything on it, which, for `--version`, is the version."""
     if said.text is None:
         return None
     return next((line.strip() for line in said.text.splitlines() if line.strip()), None)
 
 
 def read_engine(said: str | None) -> tuple[str, str | None]:
-    """The engine yt-dlp found, as (name, version); "none" is a fact, "unknown" is not."""
     if said is None:
         return "unknown", None
     match = _ENGINE_LINE.search(said)
     if match is None:
         return "unknown", None
     found = match["found"].strip().split(",")[0].strip()
-    # Longest first, so `quickjs-ng-0.17.0` is not `quickjs` version `ng-0.17.0`.
     for spelled in sorted(_ENGINE_NAMES, key=len, reverse=True):
         if found.startswith(f"{spelled}-"):
             return _ENGINE_NAMES[spelled], found[len(spelled) + 1 :]
@@ -134,25 +120,20 @@ def read_engine(said: str | None) -> tuple[str, str | None]:
 
 
 def ffmpeg_version(banner: str) -> str | None:
-    """The version out of ffmpeg's first line, or None if that line is not ffmpeg's."""
     match = _FFMPEG_VERSION.match(banner.strip())
     return match["version"] if match else None
 
 
 def _is_shipped(path: str, name: str) -> bool:
-    """Whether `path` is the copy Sift ships. The bare name is the machine's own, by definition."""
     return path != name and path == vendored_tool(name)
 
 
 async def _measure() -> DownloadTools:
-    """Ask every tool what it is: four launches together, once per process."""
     settings = get_settings()
     banner, ytdlp, gallerydl, engine = await asyncio.gather(
-        # The same answer the fingerprinting pass records, not a second launch.
         chromaprint.tool_version(settings),
         _ask([YTDLP_BINARY, "--version"]),
         _ask([GALLERYDL_BINARY, "--version"]),
-        # The debug header is the only place it names its engine; the exit code is a usage error.
         _ask([YTDLP_BINARY, "-v", "--js-runtimes", JS_RUNTIME]),
     )
     engine_name, engine_version = read_engine(engine.text)
@@ -180,22 +161,18 @@ async def _measure() -> DownloadTools:
                 key="js-runtime",
                 name=engine_name,
                 version=engine_version,
-                # Only when the engine found is the one shipped beside yt-dlp.
                 shipped=engine_version is not None and _is_shipped(vendored_tool("qjs"), "qjs"),
             ),
         ]
     )
 
 
-#: The answer kept in the cache folder, with the size and time of each tool file it was read from.
 KEPT_FILE = "download-tools.json"
 
-#: Each tool as (path, size, modified time); a missing one has no size.
 _Signature = list[list[str | int | None]]
 
 
 def _signature(settings: Settings) -> _Signature:
-    """Each tool's file as it is now, so a kept answer is used only for the files that gave it."""
     found: _Signature = []
     for name in (settings.ffmpeg_path, YTDLP_BINARY, GALLERYDL_BINARY, vendored_tool("qjs")):
         path = shutil.which(name) or name
@@ -209,7 +186,6 @@ def _signature(settings: Settings) -> _Signature:
 
 
 def _read_kept(settings: Settings) -> tuple[_Signature, DownloadTools | None]:
-    """The tools' signature now, and the kept answer when it was read from those same files."""
     signature = _signature(settings)
     try:
         kept = json.loads((settings.cache_dir / KEPT_FILE).read_text("utf-8"))
@@ -221,7 +197,6 @@ def _read_kept(settings: Settings) -> tuple[_Signature, DownloadTools | None]:
 
 
 def _keep(settings: Settings, signature: _Signature, answer: DownloadTools) -> None:
-    """Keep an answer every tool gave; one that did not answer is asked again at the next start."""
     if any(tool.version is None for tool in answer.tools):
         return
     target = settings.cache_dir / KEPT_FILE
@@ -230,12 +205,10 @@ def _keep(settings: Settings, signature: _Signature, answer: DownloadTools) -> N
         target.parent.mkdir(parents=True, exist_ok=True)
         part = target.with_suffix(".part")
         part.write_text(json.dumps(written), "utf-8", newline="\n")
-        # Sift's own file in its cache folder, never a file somebody put there.
         os.replace(part, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 async def _kept_or_measured() -> DownloadTools:
-    """The answer kept from the same tool files, else every tool asked and the answer kept."""
     settings = get_settings()
     signature, kept = await asyncio.to_thread(_read_kept, settings)
     if kept is not None:
@@ -246,8 +219,6 @@ async def _kept_or_measured() -> DownloadTools:
 
 
 class _Measured:
-    """The one answer, per process. A lock so two screens opening together launch the tools once."""
-
     def __init__(self) -> None:
         self._answer: DownloadTools | None = None
         self._lock = asyncio.Lock()
@@ -259,7 +230,6 @@ class _Measured:
             return self._answer
 
     def forget(self) -> None:
-        """Drop the kept answer. For a test that changes what the tools say."""
         self._answer = None
 
 
@@ -267,7 +237,7 @@ MEASURED = _Measured()
 
 
 def _calendar(version: str | None) -> tuple[int, ...] | None:
-    """yt-dlp's date version as numbers, or None. `2026.08.19` and `2026.8.19` are one release."""
+    # quirk: yt-dlp may write one release as 2026.08.19 or as 2026.8.19
     if not version:
         return None
     parts = version.strip().lstrip("v").split(".")
@@ -277,17 +247,13 @@ def _calendar(version: str | None) -> tuple[int, ...] | None:
 
 
 def is_newer(latest: str | None, running: str | None) -> bool:
-    """Whether `latest` is a later yt-dlp than `running`. False if either will not read."""
     later, now = _calendar(latest), _calendar(running)
     return later is not None and now is not None and later > now
 
 
 async def fetch_latest_ytdlp() -> str | None:
-    """The newest yt-dlp the publisher lists over the guarded session, or None. Raises
-    ProxyTrouble when the system's proxy is what failed."""
     try:
         async with (
-            # Sift's own feed, not a Site: the machine's own address, or the system's proxy.
             feed_session("tools_feed", YTDLP_RELEASE_FEED) as session,
             session.get(
                 YTDLP_RELEASE_FEED,

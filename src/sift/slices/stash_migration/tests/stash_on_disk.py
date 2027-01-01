@@ -1,14 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Stash library laid out on disk as Stash lays one out: a zip gallery of real pictures beside
-its database, and a tag's picture kept as a file in its blobs folder. For a scan and a run to
-read as they would a person's; the names are this project's invented cast.
-
-`python -m sift.slices.stash_migration.tests.stash_on_disk <folder>` writes it into a folder.
-"""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (builds a foreign database file that is not a Sift library)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import struct
 import sys
 import zipfile
@@ -17,7 +11,6 @@ from pathlib import Path
 
 from sift.slices.stash_migration.tests.stash_fixture import _TABLES
 
-#: The zip gallery, its pictures, and the tag they wear whose picture Stash keeps as a file.
 ZIP_GALLERY = "harbor.zip"
 PICTURES = 12
 TAG = "Seaglass"
@@ -25,7 +18,6 @@ TAG_PICTURE = "5e1a6b2c3d4e5f60718293a4b5c6d7e8"
 
 
 def a_picture(width: int, height: int, shade: int) -> bytes:
-    """A real PNG of a gradient, different for every shade, so no two are one file."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         body = kind + data
@@ -45,8 +37,6 @@ def a_picture(width: int, height: int, shade: int) -> bytes:
 
 
 def lay_out(top: Path) -> Path:
-    """Write the zip, Stash's database (`top/stash/stash-go.sqlite`) and its blobs folder under
-    `top`, Stash's paths spelt as this system spells them. Answers the database's path."""
     top.mkdir(parents=True, exist_ok=True)
     names = [f"{number:02d}.png" for number in range(1, PICTURES + 1)]
     with zipfile.ZipFile(top / ZIP_GALLERY, "w") as writing:
@@ -84,7 +74,6 @@ def lay_out(top: Path) -> Path:
         for statement in _TABLES:
             connection.execute(statement)
         for sql, params in rows:
-            # Every statement is a literal from the list above, its values bound as `?`.
             # nosemgrep: sift-no-string-built-sql
             connection.execute(sql, params)
         connection.commit()

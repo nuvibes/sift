@@ -1,17 +1,3 @@
-/*
- * The popout never flashes while a clip plays.
- *
- * A view is counted a quarter of the way into a clip, and the next bell after it reads the file's
- * record again: the count moved, so the record is a new object. Anything under the picture handed
- * the file as `asset.id` read through that object would take the new record for a new file and
- * empty itself (the faces, the lookalikes, the songs, the organize answer), and the page would
- * close up under the player and fill out again a few seconds into the clip and on every repeat.
- *
- * So the case drives exactly that: a clip playing, its record changing under a bell, the element
- * receiving the events it receives while playing. Then it asks the two things a flash is made of:
- * whether anything under the picture was asked for again (an emptied strip is always followed by
- * its fetch), and whether the stage, the element or its source moved.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,9 +38,6 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
-/* The plan and the attaching, stood in for: what is under test is whether the player is ever told
-   to let go of what it is playing, and the attach is where it would be. The stand-in sets the
-   source the way the real one does, so a second attach would show as a second source. */
 vi.mock('$lib/player/playback', async () => {
 	const real = await vi.importActual<typeof import('$lib/player/playback')>('$lib/player/playback');
 	return {
@@ -90,7 +73,6 @@ vi.mock('$lib/settings-ui/settings', () => ({
 	onSettingsSaved: vi.fn()
 }));
 
-/** The record of a clip that has faces in it, cut down to what this view reads. */
 function clip(over: Record<string, unknown> = {}) {
 	return {
 		id: 'v-1',
@@ -139,7 +121,6 @@ afterEach(() => {
 	host.remove();
 });
 
-/** How many times anything under the picture asked about the file again. */
 function underReads(): Record<string, number> {
 	const counted: Record<string, number> = {};
 	for (const [path] of vi.mocked(api.get).mock.calls) {
@@ -172,7 +153,6 @@ describe('a clip playing in the popout while its record changes', () => {
 			if (!host.querySelector('.stage video')?.getAttribute('src')) throw new Error('not playing');
 		});
 		pictureUp(host);
-		// Every first read has landed before the count is taken.
 		await vi.waitFor(() => {
 			flushSync();
 			if (!underReads().similar || !underReads().faces) throw new Error('not asked yet');
@@ -190,7 +170,6 @@ describe('a clip playing in the popout while its record changes', () => {
 		watcher.observe(stage, { childList: true });
 		watcher.observe(video, { attributes: true, attributeFilter: ['src', 'poster'] });
 
-		// The clip plays past the moment its view is counted; the record then says so.
 		for (const name of ['play', 'playing', 'timeupdate', 'timeupdate', 'timeupdate']) {
 			video.dispatchEvent(new Event(name));
 		}
@@ -201,7 +180,6 @@ describe('a clip playing in the popout while its record changes', () => {
 			flushSync();
 			if (recordReads() === reads) throw new Error('the record was not read again');
 		});
-		// Past the settle and the read, so anything that was going to ask has asked.
 		await new Promise((done) => setTimeout(done, 50));
 		flushSync();
 		for (const name of ['timeupdate', 'timeupdate', 'pause', 'play', 'timeupdate']) {
@@ -211,7 +189,6 @@ describe('a clip playing in the popout while its record changes', () => {
 		watcher.disconnect();
 
 		expect(underReads(), 'a strip under the picture emptied and asked again').toEqual(before);
-		// A strip drawn again from the answer already held asks nothing, and still goes and comes back.
 		expect(host.querySelector('section.similar'), 'the lookalikes were drawn again').toBe(
 			lookalikes
 		);

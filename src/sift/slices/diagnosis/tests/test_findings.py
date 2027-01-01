@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each finding is said on a recording that has its cause, and stays silent on one that does not."""
 
 from __future__ import annotations
 
@@ -21,9 +20,6 @@ def slow_request(scene: Scene, n: int = 1, *, browser_ms: float = 1500.0) -> Non
     scene.request(n, at_ms=0.0, server_ms=1400.0, browser_ms=browser_ms)
 
 
-# --- the network -------------------------------------------------------------------------------
-
-
 def test_the_network_is_named_when_the_browser_waited_far_longer_than_the_server_took() -> None:
     scene = Scene()
     scene.request(1, at_ms=0.0, server_ms=100.0, browser_ms=1500.0, network_ms=1300.0)
@@ -43,7 +39,6 @@ def test_the_network_stays_silent_when_the_server_took_the_time() -> None:
 
 def test_a_browser_request_is_joined_by_its_id_never_by_the_time() -> None:
     scene = Scene()
-    # The server's quick line at the very moment the browser's slow request began, another id.
     scene.request(1, at_ms=0.0, server_ms=100.0)
     scene.browser["requests"].append(
         {
@@ -63,9 +58,6 @@ def test_a_browser_request_is_joined_by_its_id_never_by_the_time() -> None:
     assert unjoined[0]["server_ms"] is None
 
 
-# --- a slow statement --------------------------------------------------------------------------
-
-
 def test_a_slow_statement_is_named_by_its_shape_when_it_ran_inside_the_slow_request() -> None:
     scene = Scene()
     slow_request(scene)
@@ -80,13 +72,9 @@ def test_a_slow_statement_of_other_work_is_not_blamed_for_a_request() -> None:
     scene = Scene()
     slow_request(scene)
     scene.statement(None, at_ms=200.0, name=SLOW_READ, ran_ms=1200.0)
-    # Another request's own slow statement, at the same moment, is that request's.
     scene.request(2, at_ms=100.0, server_ms=900.0, browser_ms=900.0)
     scene.statement(2, at_ms=300.0, name=SLOW_READ, ran_ms=800.0)
     assert "slow_statement" not in names(scene)
-
-
-# --- the writer held by background work ----------------------------------------------------------
 
 
 def test_a_write_that_waited_names_the_task_that_held_the_writer() -> None:
@@ -115,9 +103,6 @@ def test_a_wait_under_the_writers_budget_is_not_a_finding() -> None:
     scene.write_block(50.0, 50.0 + short, 60.0 + short, n=1)
     scene.write_block(0.0, 10.0, 50.0 + short, task="probe")
     assert "writer_held" not in names(scene)
-
-
-# --- the loop, the device, other programs --------------------------------------------------------
 
 
 def test_a_held_loop_during_the_request_is_said_at_the_same_time() -> None:
@@ -203,9 +188,6 @@ def test_busy_programs_with_little_memory_are_said_once() -> None:
     assert "memory_low" not in names(scene)
 
 
-# --- the browser -------------------------------------------------------------------------------
-
-
 def test_a_busy_browser_with_quick_answers_is_this_device() -> None:
     scene = Scene()
     scene.request(1, at_ms=0.0, server_ms=20.0, browser_ms=40.0)
@@ -222,9 +204,6 @@ def test_a_busy_browser_is_not_blamed_while_the_answers_themselves_were_slow() -
     slow_request(scene)
     scene.browser["long_tasks"] = [{"started_ms": 100.0, "duration_ms": 900.0}]
     assert "browser_busy" not in names(scene)
-
-
-# --- video -------------------------------------------------------------------------------------
 
 
 def video(stalls: int, stalled_ms: float, dropped: int, total: int) -> dict[str, object]:
@@ -275,9 +254,6 @@ def test_dropped_frames_while_the_video_stalled_are_not_called_decoding() -> Non
     assert "video_decoding" not in names(scene)
 
 
-# --- storage -----------------------------------------------------------------------------------
-
-
 def test_a_slow_requests_own_wait_for_its_storage_is_said() -> None:
     scene = Scene()
     slow_request(scene)
@@ -307,9 +283,6 @@ def test_a_storage_that_answered_again_before_the_request_is_not_blamed() -> Non
     scene.event(20.0, "lanes.storage_answers_again", storage="//nas/first")
     scene.request(1, at_ms=5000.0, server_ms=1500.0, browser_ms=1500.0)
     assert "storage_stopped" not in names(scene)
-
-
-# --- the verdict as a whole --------------------------------------------------------------------
 
 
 def test_nothing_slow_says_so_with_the_slowest_and_never_a_cause() -> None:
@@ -404,7 +377,6 @@ def device_line(device: dict[str, object], probe: dict[str, object] | None = Non
             {"cores": 24, "memory_gb": None, "runs_sift": True},
             "This device is the computer running Sift, with 24 CPU threads.",
         ),
-        # A recording kept from when the browser's own word for its connection was kept too.
         (
             {"cores": 24, "memory_gb": 32.0, "connection": "4g"},
             "This device's browser reports at least 24 CPU threads and at least 32 GB of memory.",

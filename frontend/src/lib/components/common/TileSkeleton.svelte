@@ -10,7 +10,6 @@
 		states: ['a wall', 'with a line under each tile']
 	} satisfies DesignEntry;
 
-	/** Widths over heights a library mixes; fixed, so a second look is the same wall. */
 	const SHAPES = [16 / 9, 2 / 3, 4 / 3, 16 / 9, 2 / 3, 16 / 9, 2 / 3, 4 / 3, 1, 16 / 9, 3 / 4];
 
 	function shapes(count: number): Layable[] {
@@ -25,8 +24,6 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: there is no skeleton in it, and nothing here is pressed. */
 
-	/* Laid out by the wall's own `justify`, so rows, gaps and both edges are where the files' are;
-	 * each row's exact height is its files', known only once they are here. */
 	import { GRID_GUTTER, itemsToFill, justify, targetRowHeight } from '$lib/grid/justify';
 	import { gridSize } from '$lib/grid/grid.svelte';
 
@@ -34,10 +31,8 @@
 	import { rowsToFill } from './to-fill';
 
 	interface Props {
-		/** The wall's row height; the size control's own where the wall is not here yet. */
 		rowHeight?: number;
 		gutter?: number;
-		/** The line kept under every tile, on a wall whose rows carry a name. */
 		caption?: number;
 	}
 
@@ -72,7 +67,6 @@
 </div>
 
 <style>
-	/* The room over a wall's first row, where a tile rises under the pointer. */
 	.tiles {
 		padding-block-start: var(--space-2);
 	}

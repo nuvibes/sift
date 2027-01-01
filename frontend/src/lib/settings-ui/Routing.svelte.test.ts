@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Which tunnel each Site uses: what is offered, what a choice sends, and a tunnel deleted under a
- * Site that still names it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -65,7 +63,6 @@ async function draw(): Promise<void> {
 	await settle();
 }
 
-/* The Sites' own rows, under the default's. */
 const rows = () => [...host.querySelectorAll('.name')].map(words).slice(1);
 const box = (label: string) => host.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 

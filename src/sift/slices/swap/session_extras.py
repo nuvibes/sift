@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the manifest screens draw of a running session from memory: its facts and extras."""
 
 from __future__ import annotations
 
@@ -81,55 +80,33 @@ from sift.slices.swap.sending import _Sending
 
 @dataclass(frozen=True, slots=True)
 class LiveFacts:
-    """What only memory knows about a running session: for the screen, never for a row."""
-
     code: str | None
     token: str | None
     wanted_bytes: int
     moved_bytes: int
-    #: The session's pace (`_Live.pace_bps`), the rate its estimate reads.
     rate_bps: int | None
-    #: The offer screen of what the other side offered, once its offer has arrived and been read:
-    #: the guest's, and the host's too in a swap that sends and receives.
     screen: OfferScreen | None
     unwanted: int
-    #: Whether files go both ways, and whether this side has answered the other's offer.
     two_way: bool = False
     answered: bool = False
-    #: The direction from the guest to the host, in a swap that sends and receives: what was
-    #: wanted, what has moved, its pace, and whether its files are moving yet.
     back_wanted_bytes: int = 0
     back_moved_bytes: int = 0
     back_rate_bps: int | None = None
     back_moving: bool = False
-    #: Whether the files from the host to the guest are moving yet.
     moving: bool = False
-    #: The files RECEIVED so far, each counted when its last piece is in and the whole file's digest
-    #: matches (`_Receiving.verified`): on the guest, from the host; with `back_`, on the host of a
-    #: swap that sends and receives, from the guest. Landing (the strip, the gate, the import, the
-    #: filing) comes after, one file at a time, and the row counts a file only once it is filed, so
-    #: the receiver's screen says both and the two meet at the end.
     received_files: int = 0
     back_received_files: int = 0
-    #: The streams carrying each direction: host to guest, and with `back_`, guest to host. A
-    #: stream carries one direction only.
     streams: int | None = None
     back_streams: int | None = None
-    #: Of the files sent from the host to the guest, how many the guest says it has added, and
-    #: whether it said all of them are (`_Sending.peer_added`, `finished`); with `back_`, the same
-    #: of the guest's files on the host. None where the other side has said no count.
     added_files: int | None = None
     back_added_files: int | None = None
     finished: bool = False
     back_finished: bool = False
-    #: The session was ended and is still adding what it received whole.
     ending: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class LiveExtras:
-    """What the manifest screens draw of a running session beyond its counts, from memory."""
-
     manifest: list[ManifestGroup] | None = None
     now: CrossingNow | None = None
     streams: int | None = None
@@ -159,7 +136,6 @@ def receiving_extras(
     rows = {} if screen is None else {row.index: row for row in (screen.everyone or screen.rows)}
     held = held_as({} if screen is None else {one.key: one.reason for one in screen.held})
     settled = receiving.done_files | receiving.failed_files
-    # Verified and waiting to be filed is still on its way: it has not landed yet.
     crossing = set(receiving.incoming) | (receiving.verified - settled)
     rows_now = manifest_of(
         offer,
@@ -199,5 +175,4 @@ def sending_extras(
 
 
 def running(tasks: Iterable[asyncio.Task[Any]]) -> int:
-    """How many of a direction's streams are carrying now."""
     return sum(1 for task in tasks if not task.done())

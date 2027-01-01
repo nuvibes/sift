@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The lock: TLS 1.3 keyed by the token's secret, on loopback, and every way in it refuses.
-
-The certificate hazard is a test here twice over: behaviourally (a client with no key, and one with
-only a certificate, are turned away, which a server context holding a certificate would let in),
-and statically: nothing in this slice's source loads a certificate at all, which is read in
-`test_what_a_swap_never_says.py` so that it runs on an interpreter where these skip.
-"""
 
 from __future__ import annotations
 
@@ -35,7 +28,6 @@ _KEY = b"\x11" * 32
 
 @asynccontextmanager
 async def _host(seconds: float = EVENTUALLY_SECONDS) -> AsyncIterator[tuple[int, list[str]]]:
-    """A loopback listener that locks each connection and echoes four bytes back."""
     said: list[str] = []
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -67,7 +59,6 @@ async def test_the_right_key_locks_with_tls_1_3() -> None:
     async with _host() as (port, said):
         reader, writer = await lock.dial("127.0.0.1", port, None, lock.client_context(_KEY))
         assert lock.negotiated(writer) == "TLSv1.3"
-        # No certificate came from the host: there is none to come.
         assert writer.get_extra_info("ssl_object").getpeercert(binary_form=True) is None
         writer.write(b"ping")
         await writer.drain()
@@ -79,7 +70,6 @@ async def test_the_right_key_locks_with_tls_1_3() -> None:
 
 async def test_a_wrong_key_is_refused() -> None:
     async with _host() as (port, said):
-        # Told apart from no answer: the host answered and turned the key down.
         with pytest.raises(lock.KeyRefused):
             await lock.dial("127.0.0.1", port, None, lock.client_context(b"\x12" * 32))
         await _settled(said)
@@ -87,7 +77,6 @@ async def test_a_wrong_key_is_refused() -> None:
 
 
 async def test_a_listener_that_never_answers_the_lock_is_not_a_refused_key() -> None:
-    """No answer is not a key turned down: a join that times out may still be waited for."""
     held: list[asyncio.StreamWriter] = []
 
     async def silent(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -151,7 +140,6 @@ async def _try(port: int, context: ssl.SSLContext) -> bool:
 
 
 async def test_no_key_and_a_certificate_alone_are_refused(tmp_path: Path) -> None:
-    """THE CERTIFICATE HAZARD: with a certificate on the host, both of these get in."""
     cert, key = _certificate(tmp_path)
     with_certificate = _keyless()
     with_certificate.load_cert_chain(cert, key)
@@ -165,8 +153,6 @@ async def test_no_key_and_a_certificate_alone_are_refused(tmp_path: Path) -> Non
 async def test_a_host_answering_with_a_certificate_instead_of_the_key_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """TLS 1.3 lets a server ignore the offered key and show a certificate: a host without the key
-    must not be taken for one with it. The certificate check alone refuses it."""
     monkeypatch.setattr(lock, "by_key", lambda _writer: True)
     cert, key = _certificate(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -183,8 +169,6 @@ async def test_a_host_answering_with_a_certificate_instead_of_the_key_is_refused
 async def test_a_lock_that_did_not_use_the_key_is_not_taken(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The second line: even were a certificate checked and passed, a handshake that was not a
-    session resumed from the key is refused."""
     cert, key = _certificate(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert, key)
@@ -233,12 +217,10 @@ async def test_a_handshake_not_done_in_time_is_a_failed_connection() -> None:
         _reader, writer = await asyncio.open_connection("127.0.0.1", port)
         await _settled(said)
         writer.close()
-        # Refused before the client let go: the host's own limit ended it.
         assert said == ["refused"]
 
 
 async def test_a_dial_whose_handshake_is_never_answered_fails_in_its_own_time() -> None:
-    """The guest's limit, not the host's: a listener that takes the connection and says nothing."""
     held: list[asyncio.StreamWriter] = []
 
     async def silent(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -265,7 +247,6 @@ def test_a_key_that_is_not_thirty_two_bytes_is_refused() -> None:
 
 @asynccontextmanager
 async def _proxy(answer: bytes | None) -> AsyncIterator[str]:
-    """A CONNECT proxy on loopback that answers with `answer`, or hangs up with none."""
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         await reader.readuntil(b"\r\n\r\n")
@@ -288,8 +269,6 @@ async def test_a_tunnel_that_is_not_an_http_proxy_is_refused_before_anything_is_
 
 
 async def test_a_tunnel_that_will_not_carry_the_connection_is_a_failed_lock() -> None:
-    """Refused, or hung up on with no answer: either way the host was never reached, and the
-    guest hears so rather than waiting on a connection that goes nowhere."""
     for answer in (b"HTTP/1.1 403 Forbidden\r\n\r\n", b"HTTP/1.1\r\n\r\n", None):
         async with _proxy(answer) as proxy:
             with pytest.raises(lock.LockFailed, match="didn't carry the connection"):

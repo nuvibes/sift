@@ -1,15 +1,10 @@
-/* The Tasks pane: quiet hours as one row at the top, Import tasks, every other task folded under
- * them, Activity under that, and every setting filed here drawn. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import type { SettingEntry, SettingSection } from '$lib/settings-ui/settings';
 import type { TaskView, TasksView } from '$lib/jobs/tasks.svelte';
 
-/* Svelte itself is imported AFTER each test resets the module registry, beside the component:
-   the store is the app's one copy, so every test needs a fresh one, and a component compiled
-   against one copy of the runtime cannot be mounted by another (`effect_orphan`). */
+// quirk: Svelte cannot mount a component compiled against another copy of its runtime
 let svelte: typeof import('svelte');
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), fetchSettings: vi.fn() }));
@@ -19,7 +14,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, post: mocks.post }
 }));
 
-/* Import tasks' counts and folders are proved beside `Importing`; here they answer nothing. */
 vi.mock('$lib/library/importing', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/importing')>()),
 	fetchBuildSheet: vi.fn(() => new Promise(() => {})),
@@ -91,8 +85,6 @@ function entry(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key, value: true, default: true, label: `Label of ${key}`, ...over };
 }
 
-/* The first import of the component compiles its whole graph, which can cost more than one
-   test's time limit. */
 beforeAll(async () => {
 	await import('./ScheduledTasks.svelte');
 }, 60_000);
@@ -148,20 +140,16 @@ it('draws the table it is handed, then quiet hours as one row saying the range',
 
 	const quiet = host.querySelector<HTMLElement>('[id="tasks.quiet-hours"]');
 	const table = host.querySelector('[data-probe="table"]');
-	// The words every "During quiet hours" on a task row carries after it.
 	expect(quiet?.textContent).toContain('11 PM to 7 AM');
 	expect(quiet!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 	expect(quiet?.textContent).toContain('Quiet hours are on now');
 	expect(quiet?.textContent).toContain(
 		'Sift is keeping the computer running it awake for tasks during quiet hours'
 	);
-	// The two times are the row's page, not rows on the pane.
 	expect(host.querySelector('[id="tasks.quiet_from"]')).toBeNull();
 });
 
 it("opens the two times and the keep-awake switch on the row's page, for a link to either", async () => {
-	/* A link naming `tasks.quiet_from` (a search result, an old bookmark, the budget page on
-	   Importing) has to land: the row's page claims both times, so the hunt opens it first. */
 	await draw(tasks(task('scan')), [{ name: SECTION, settings: QUIET }]);
 	const { drilldown } = await import('./drilldown.svelte');
 	const { default: DrilldownPage } = await import('./DrilldownPage.svelte');
@@ -199,12 +187,10 @@ it('leaves the settings of a task another pane schedules to that pane', async ()
 
 	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
 	expect(host.querySelector('[id="backup.at"]')).toBeNull();
-	// Claimed by the task all the same: neither falls through to "Other settings".
 	expect(host.textContent).not.toContain('Other settings');
 });
 
 it('still draws a setting filed here that no task claims', async () => {
-	/* Registered, stored, acted on, and on no screen anybody can open, unless this draws it. */
 	await draw(tasks(task('scan')), [
 		{ name: SECTION, settings: [entry('tasks.something_new', { label: 'Something new' })] }
 	]);
@@ -223,8 +209,6 @@ it('says it could not read the tasks rather than that nothing runs', async () =>
 });
 
 it("never draws a task's When as a plain row, for upkeep the list leaves out", async () => {
-	/* The server leaves the prunes and the update check out of the list and keeps their Whens
-	   filed here. */
 	await draw(tasks(task('scan')), [
 		{
 			name: SECTION,
@@ -251,7 +235,6 @@ it('draws nothing under Other settings until the list of tasks has come back', a
 	await svelte.tick();
 	svelte.flushSync();
 
-	// The backup task claims it once the list is here; until then it is nobody's to draw.
 	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
 	expect(host.textContent).not.toContain('Other settings');
 });

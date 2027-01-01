@@ -1,13 +1,4 @@
 <script lang="ts">
-	/*
-	 * STATS: every figure of a period, family by family, each table a panel.
-	 *
-	 * The same answer Insights draws (`GET /api/insights`), in the board's families: the index down
-	 * the side, and for each family its panels, each one table with its chart drawn small, its
-	 * sentence and its Copy (`StatsPanel`). A board tile opens the view at `#<block>`, or at one
-	 * panel's own id: the panels answering are scrolled to and ringed. Back returns to Insights at
-	 * the period on screen; the tabs and arrows keep the address on this screen.
-	 */
 	import { tick } from 'svelte';
 
 	import { page } from '$app/state';
@@ -61,7 +52,6 @@
 		})
 	);
 
-	/* Where the address sends the reader: a block, a panel or a family. */
 	const hash = $derived(decodeURIComponent(page.url.hash.slice(1)));
 	const current = $derived(
 		families.find(
@@ -70,7 +60,6 @@
 		)?.family ?? null
 	);
 
-	/* Once the panels the address names are drawn, bring the first into view and hand it focus. */
 	$effect(() => {
 		const to = hash;
 		if (to === '' || families.length === 0) return;
@@ -91,7 +80,6 @@
 <PageFrame {crumbs}>
 	{#snippet header()}
 		<div class="head">
-			<!-- On a phone the trail right above is the way back. -->
 			{#if !phoneWidth.yes}<BackButton to={back} label={INSIGHTS_WORDS.title} />{/if}
 			<PageHeader title={STATS_WORDS.title} icon="insights">
 				{#snippet lede()}{STATS_WORDS.headLine}{/snippet}
@@ -143,7 +131,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The index down the side, the families taking the rest of the width. */
 	.stats {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
@@ -166,11 +153,6 @@
 		scroll-margin-block-start: var(--space-4);
 	}
 
-	/*
-	 * Panels side by side as the width allows, every row's panels one height. A long chart or a
-	 * calendar takes the whole row; a chart over its table two rows beside two
-	 * short panels.
-	 */
 	.panels {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

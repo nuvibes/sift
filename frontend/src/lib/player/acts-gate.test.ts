@@ -1,22 +1,3 @@
-/*
- * One act, one tooltip, on every player (`acts.ts` says why).
- *
- * Three rules, read from the source because the words are the thing held:
- *
- * 1. Inside a player, a string equal to an act's words is refused: it is read from `ACTS`, so the
- *    words exist once and a change to them is a change on every player.
- * 2. Inside a player, a button wearing an act's glyph takes its tooltip and its name from `ACTS`
- *    (directly, or through the one `const` it is worked out in). A button that is dimmed for good
- *    (a bare `disabled`) keeps its reason instead.
- * 3. Anywhere in the client, a retired second name for an act (`RETIRED`) is refused.
- * 4. Inside a player, a tooltip's key is read from the act table (`keyOf`, over `ACT_KEYS`), never
- *    written by hand, and a tooltip naming an act that has a key carries one: keys each button
- *    wrote for itself would go uneven (I on one "Open mini player" and none on another). A player that does not answer the key on some
- *    screen still reads it from the table, and passes nothing there.
- *
- * Each rule is also driven with markup written for the purpose, so a rule that stopped reading
- * would fail here rather than pass on everything.
- */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +7,6 @@ import { ACT_GLYPHS, ACT_KEYS, ACTS, keyOf, RETIRED } from './acts';
 
 const SRC = join(process.cwd(), 'src');
 
-/** The players: every file that draws a player's controls or declares their words. */
 const PLAYER_DIRS = ['lib/components/player', 'lib/components/theater'];
 const PLAYER_FILES = [
 	'lib/components/AssetView.svelte',
@@ -37,14 +17,12 @@ const PLAYER_FILES = [
 	'lib/player/loop-modes.ts'
 ];
 
-/* A player whose words come from a copy table of its own, whose entries read `ACTS` in turn. */
 const COPY_TABLES: Readonly<Record<string, string>> = {
 	'lib/remote/RemoteScreen.svelte': 'lib/remote/copy.ts'
 };
 
 const WORDS = new Set<string>(Object.values(ACTS));
 
-/** A file less its comments, lengths kept so a line number still points at the line. */
 function uncommented(code: string): string {
 	const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 	return code
@@ -53,7 +31,6 @@ function uncommented(code: string): string {
 		.replace(/(^|[^:'"`\\])\/\/[^\n]*/g, (all, lead: string) => lead + blank(all.slice(1)));
 }
 
-/** Every quoted string in a file's code, with its line. */
 function quoted(code: string): { line: number; text: string }[] {
 	const found: { line: number; text: string }[] = [];
 	for (const match of uncommented(code).matchAll(/'([^'\n\\]*)'|"([^"\n\\]*)"|`([^`$\\]*)`/g)) {
@@ -63,14 +40,12 @@ function quoted(code: string): { line: number; text: string }[] {
 	return found;
 }
 
-/** Rule 1: an act's words written out inside a player, rather than read from `ACTS`. */
 function wordsWrittenOut(code: string): string[] {
 	return quoted(code)
 		.filter(({ text }) => WORDS.has(text))
 		.map(({ line, text }) => `line ${line}: "${text}" is an act's words; read it from ACTS`);
 }
 
-/** Rule 3: a retired second name for an act, anywhere. */
 function retiredNames(code: string): string[] {
 	return quoted(code)
 		.filter(({ text }) => text in RETIRED)
@@ -80,7 +55,6 @@ function retiredNames(code: string): string[] {
 		);
 }
 
-/* One attribute's value: a quoted string or a braced expression, one level of nesting. */
 const VALUE = String.raw`("[^"]*"|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})`;
 const TAG = /<(Button|Tooltip)\b((?:[^>{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)>/g;
 
@@ -88,10 +62,6 @@ function attribute(attrs: string, name: string): string | null {
 	return new RegExp(String.raw`(?:^|\s)${name}=${VALUE}`).exec(attrs)?.[1] ?? null;
 }
 
-/**
- * Whether a label's value reads its words from `ACTS`: directly, through a `const` in the file, or
- * through the file's copy table (`COPY.previous`, where the table says `previous: ACTS.previous`).
- */
 function readsActs(value: string, code: string, table = ''): boolean {
 	if (value.includes('ACTS.')) return true;
 	const entries = [...value.matchAll(/\bCOPY\.(\w+)/g)].map((m) => m[1]);
@@ -111,7 +81,6 @@ function readsActs(value: string, code: string, table = ''): boolean {
 	return (end < 0 ? body : body.slice(0, end + 1)).includes('ACTS.');
 }
 
-/** Rule 2: a button wearing an act's glyph whose tooltip or name does not come from `ACTS`. */
 function glyphsNamedElsewhere(code: string, table = ''): string[] {
 	const plain = uncommented(code);
 	const faults: string[] = [];
@@ -146,7 +115,6 @@ function glyphsNamedElsewhere(code: string, table = ''): string[] {
 	return faults;
 }
 
-/** Whether an attribute's value reads `needle`: directly, or through the one `const` it names. */
 function readsThrough(value: string, code: string, needle: string): boolean {
 	if (value.includes(needle)) return true;
 	const named = /^\{\s*([A-Za-z_$][\w$]*)\s*\}$/.exec(value)?.[1];
@@ -158,15 +126,12 @@ function readsThrough(value: string, code: string, needle: string): boolean {
 	return (end < 0 ? body : body.slice(0, end + 1)).includes(needle);
 }
 
-/* Players whose keys are never answered where they are drawn, so a key in a tooltip would lie:
-   the Audio player beside Theater's bar, where the wall owns every key. */
 const KEYLESS = ['lib/components/player/AudioBeside.svelte'];
 
 function isKeyless(path: string): boolean {
 	return KEYLESS.includes(path.replaceAll('\\', '/'));
 }
 
-/** Rule 4: a tooltip's key written by hand, or missing where the act it names has one. */
 function keysByHand(code: string): string[] {
 	const plain = uncommented(code);
 	const faults: string[] = [];
@@ -240,7 +205,6 @@ describe('the players', () => {
 		const joined = Object.values(ACT_KEYS).flatMap((keys) => Object.values(keys ?? {}));
 		expect(joined.length).toBeGreaterThan(20);
 		expect(joined.filter((id) => id === undefined || keysFor(id) === null)).toEqual([]);
-		// F on every Full screen, I on Theater's mini player, as on the Player's.
 		expect(keysFor(keyOf('fullScreen', 'theater') ?? '')).toBe('F');
 		expect(keysFor(keyOf('fullScreen', 'player') ?? '')).toBe('F');
 		expect(keysFor(keyOf('miniPlayer', 'theater') ?? '')).toBe('I');
@@ -253,7 +217,6 @@ describe('the players', () => {
 				.map((f) => `${path} ${f}`)
 		);
 		expect(faults).toEqual([]);
-		// A file excused from showing keys still exists and still names an act with a key.
 		for (const path of KEYLESS) {
 			expect(
 				keysByHand(read(path)).some((f) => f.includes('shows no key')),
@@ -263,10 +226,8 @@ describe('the players', () => {
 	});
 });
 
-/* It reads every client file: a minute under a loaded machine, seconds alone. */
 describe('the whole client', { timeout: 60_000 }, () => {
 	it('says no retired second name for an act', () => {
-		// Only a file naming a retired word at all is read closely: the close read is the slow part.
 		const retired = Object.keys(RETIRED);
 		const faults = everything.flatMap((path) => {
 			const code = read(path);
@@ -281,7 +242,6 @@ describe('the rules, on markup written for the purpose', () => {
 	it("refuse an act's words written out, and pass them read from ACTS", () => {
 		expect(wordsWrittenOut(`<Tooltip label={playing ? 'Pause' : 'Play'}>`)).toHaveLength(2);
 		expect(wordsWrittenOut('<Tooltip label={playing ? ACTS.pause : ACTS.play}>')).toEqual([]);
-		// A comment may say the words.
 		expect(wordsWrittenOut("<!-- the 'Play' press -->\n// 'Pause'")).toEqual([]);
 	});
 
@@ -321,7 +281,6 @@ describe('the rules, on markup written for the purpose', () => {
 		expect(keysByHand(read)).toEqual([]);
 		const unanswered = `<Tooltip label={ACTS.fullSize} shortcut={docked ? keyOf('fullSize', 'player') : undefined}>`;
 		expect(keysByHand(unanswered)).toEqual([]);
-		// An act with no key anywhere carries none.
 		expect(keysByHand('<Tooltip label={ACTS.close}>')).toEqual([]);
 	});
 

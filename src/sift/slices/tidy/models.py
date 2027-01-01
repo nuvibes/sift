@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the tidy-up section of Maintenance is sent."""
 
 from __future__ import annotations
 

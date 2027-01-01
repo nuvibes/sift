@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Enrichment as a menu asks about it: Kept local, the stash-boxes and the song lookup offered,
- * and where each row of a wall stands. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 

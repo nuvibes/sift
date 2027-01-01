@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A class name that dresses a pop-up menu app-wide must not be a word anyone would reach for.
-
-A global `.menu` would dress a settings row's chooser wrapper as a pop-up too, and the padding
-between the two boxes swallows clicks. So the global name is namespaced, and the bare word is
-refused.
-"""
 
 from __future__ import annotations
 
@@ -20,15 +14,12 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "frontend" / "src"
 
-#: Global names general enough that a component would innocently pick the same word.
 _TEMPTING = ("menu",)
 
 _BARE = re.compile(r"""class=["'](?P<value>[^"']*)["']""")
 
 
 def _wears_a_tempting_name(value: str) -> bool:
-    """Whether this class attribute puts one of the global names on the element, read as a LIST
-    (`class="menu compact"` matches too); a word holding an interpolation is skipped."""
     return any(
         word == token
         for token in value.split()

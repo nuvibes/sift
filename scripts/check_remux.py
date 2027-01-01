@@ -1,24 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Repair a badly interleaved file with the ffmpeg that ships, and check what came out.
-
-The repair is a stream copy: every packet is carried across untouched and only its position in the
-container changes. That makes it look like the safest thing in the codebase, and it is the reason
-this check exists anyway: a stream copy that goes wrong goes wrong quietly. ffmpeg reports
-success for an output it wrote nothing into, so the failure is an empty file and an exit code of
-zero, and the first anybody hears of it is a video that will not play.
-
-It has to run with the ffmpeg that ships, the build in vendor/bin, which Sift's own settings find in
-a checkout as they do in an installed copy. Two ffmpeg versions can disagree in exactly this way: an
-argument that is a no-op on one silently discards the only frame on the next, writes nothing, and
-exits 0. An ffmpeg behaviour confirmed on any other build is not confirmed.
-
-The source is built here rather than checked in, because what has to be exercised is a file with
-more than one audio track. `-map 0` is what carries them all across; without it ffmpeg keeps one
-stream per type and drops the rest, and the output plays perfectly while a track nobody looked for
-is gone. A fixture with a single video stream cannot tell those two apart.
-
-    python scripts/check_remux.py
-"""
 
 from __future__ import annotations
 
@@ -31,8 +11,6 @@ from pathlib import Path
 from sift.kernel.config import Settings, vendored_tool
 from sift.slices.media_jobs import ffmpeg
 
-# One picture and two soundtracks, five seconds. Short enough to be quick, long enough that the
-# muxer has to interleave rather than write one packet of each.
 SOURCE_ARGS = [
     "-nostdin",
     "-hide_banner",
@@ -76,12 +54,6 @@ async def run(args: list[str]) -> None:
 
 
 def first_boxes(path: Path, how_many: int = 3) -> list[str]:
-    """The names of the first few top-level boxes, in the order they sit in the file.
-
-    An MP4 is a sequence of length-prefixed boxes, and `+faststart` is the request to put the index
-    (`moov`) in front of the media (`mdat`) rather than after it. Whether that happened is a fact
-    about byte positions, which is why it is read here rather than asked of a probe.
-    """
     names: list[str] = []
     with path.open("rb") as handle:
         while len(names) < how_many:
@@ -90,10 +62,10 @@ def first_boxes(path: Path, how_many: int = 3) -> list[str]:
                 break
             size = struct.unpack(">I", header[:4])[0]
             names.append(header[4:8].decode("ascii", "replace"))
-            if size == 1:  # a 64-bit size follows the name
+            if size == 1:
                 size = struct.unpack(">Q", handle.read(8))[0]
                 handle.seek(size - 16, 1)
-            elif size == 0:  # runs to the end of the file
+            elif size == 0:
                 break
             else:
                 handle.seek(size - 8, 1)
@@ -111,7 +83,6 @@ async def check(work: Path, settings: Settings) -> list[str]:
     destination = work / "repaired.mp4"
     await run(ffmpeg.remux_args(source, destination, settings=settings))
 
-    # The failure this check exists for: ffmpeg says it succeeded and there is nothing in the file.
     if not destination.is_file() or destination.stat().st_size == 0:
         failures.append("the repair exited 0 and wrote nothing")
         return failures
@@ -134,7 +105,6 @@ async def check(work: Path, settings: Settings) -> list[str]:
         f"ok   same picture    {after.width}x{after.height} {after.vcodec}, {after.duration_ms} ms"
     )
 
-    # What `-map 0` buys. A repair that quietly drops the second soundtrack plays correctly.
     tracks = await ffmpeg.run_json(
         [
             settings.ffprobe_path,
@@ -153,7 +123,6 @@ async def check(work: Path, settings: Settings) -> list[str]:
         failures.append(
             f"the copy carries {', '.join(kinds)}; the source carried video, audio, audio"
         )
-    # "ok" only where it is ok. A line that says so beside a failure is how a log stops being read.
     print(f"{'FAIL' if wrong else 'ok  '} every stream    {len(kinds)} streams: {', '.join(kinds)}")
 
     boxes = first_boxes(destination)
@@ -168,7 +137,6 @@ async def check(work: Path, settings: Settings) -> list[str]:
 
 async def main() -> None:
     ffmpeg = vendored_tool("ffmpeg")
-    # The build Sift's own settings pick: vendor/bin's, in a checkout as in an installed copy.
     if not shutil.which(ffmpeg):
         raise SystemExit(
             f"no ffmpeg at {ffmpeg}: fetch the shipped tools with scripts/fetch_vendor.py"

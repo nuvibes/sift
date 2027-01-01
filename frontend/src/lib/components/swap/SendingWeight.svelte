@@ -1,11 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it asks the server to weigh real picks. The gallery draws the steps a session hands over instead (`a-swap-step-by-step`). */
-	/*
-	 * What the picks add up to above the press that sends them, weighed by the server
-	 * (`weighPicks`) 300 ms after the last change. Where the weigh groups the picks, they are the
-	 * Manifest, with the time at the tunnel's last measured rate and what the other side learns;
-	 * otherwise what is left out and why (`leftOutWords`). A stale or refused answer shows nothing.
-	 */
+	/* NOT ON THE GALLERY: it asks the server to weigh real picks. */
 	import { kindsWords, LEARNS_SENTENCE, learnsCounts, joined, throughWords } from './manifest';
 	import SwapManifest from './SwapManifest.svelte';
 	import { HistorySentence } from '$lib/components/common';
@@ -26,7 +20,6 @@
 		chosen: Chosen[];
 		both?: boolean;
 		weight?: Weight | null;
-		/** The tunnel chosen, and the rate it last measured, for how long the files take. */
 		tunnel?: { name: string; rate_bps?: number | null } | null;
 	}
 
@@ -67,8 +60,6 @@
 				)
 			: ''
 	);
-	/* With the Manifest, a kept-out row says its own reason; only the files under nothing listed are
-	   said here. */
 	const leftOut = $derived(
 		shown
 			? leftOutWords(groups ? [] : shown.left_out, shown.left_out_other, shown.left_out_file)

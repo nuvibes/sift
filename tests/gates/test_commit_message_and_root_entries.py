@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The commit-message check and the root-entries check, each made to refuse.
-
-`scripts/check_commit_message.sh` (the commit-msg hook) and `scripts/check_root_entries.sh` (at each
-commit), run against a throwaway repository under `tmp_path`. Every refused shape is built at run
-time, so this file holds none of them and no gate has to excuse it.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +16,6 @@ pytestmark = pytest.mark.gate
 
 REPO = Path(__file__).resolve().parents[2]
 
-#: The commit types the hook takes, as CONTRIBUTING.md lists them.
 _TYPES = ("feat", "fix", "chore", "docs", "test", "refactor", "perf", "build", "ci")
 
 
@@ -53,7 +46,6 @@ def _write(repo: Path, where: str, text: str) -> None:
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    """A repository holding the scripts, the data they read and one ordinary source file."""
     root = tmp_path / "repo"
     root.mkdir()
     _git(root, "init", "-b", "main")
@@ -74,9 +66,6 @@ def repo(tmp_path: Path) -> Path:
 def _message(repo: Path, text: str) -> str:
     _write(repo, "msg/COMMIT_EDITMSG", text)
     return "msg/COMMIT_EDITMSG"
-
-
-# --- the commit message -------------------------------------------------------------------------
 
 
 def test_a_plain_message_passes(repo: Path) -> None:
@@ -137,8 +126,6 @@ def test_every_type_on_the_list_passes_with_or_without_an_area(repo: Path, subje
 @pytest.mark.parametrize(
     ("git", "complaint"),
     [
-        # What a machine with no room left to start a program does to the check: git gives
-        # nothing back, or the shell itself is ended.
         ("return 1", "git could not say where this tree is"),
         ("kill -TERM $$; sleep 5", "the check stopped before it had read the whole message"),
     ],
@@ -184,9 +171,6 @@ def test_what_git_drops_from_a_message_is_not_read(repo: Path) -> None:
     )
     result = _run(repo, "scripts/check_commit_message.sh", said)
     assert result.returncode == 0, result.stderr
-
-
-# --- the root -----------------------------------------------------------------------------------
 
 
 def test_a_root_of_declared_entries_passes(repo: Path) -> None:

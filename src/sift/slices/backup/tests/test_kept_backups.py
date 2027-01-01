@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What is kept: the newest of each of the last few days, weeks and months, the floor of newest,
-and the backups no rule ever takes.
-
-After each automatic backup the rule (`retention`) deletes this library's automatic backups it does
-not keep. It never takes a backup saved by hand, another library's, or one whose name carries no
-library's mark. Those last are listed for the Backup pane and deleted only by a person's own press,
-by the name the list showed.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +29,6 @@ _THEIRS = "ba9876543210"
 
 @pytest.fixture(autouse=True)
 def no_real_bin(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Never this machine's own Recycle Bin: a drive without one, and a move that records."""
     moved: list[Path] = []
     monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
     monkeypatch.setattr(recycle, "to_recycle_bin", moved.append)
@@ -59,7 +50,6 @@ async def test_a_new_library_keeps_the_newest_of_each_of_seven_days(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """Ten daily backups, with the weeks and months off: the newest seven days stay."""
     await preferences.apply(
         actors.admin, {FOLDER_KEY: str(elsewhere), WEEKLY_KEY: 0, MONTHLY_KEY: 0}
     )
@@ -80,7 +70,6 @@ async def test_the_floor_keeps_the_newest_few_whatever_their_day(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """One day kept and a floor of three: the three newest stay though two are a day older."""
     await preferences.apply(
         actors.admin,
         {FOLDER_KEY: str(elsewhere), DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0, KEEP_KEY: 3},
@@ -98,8 +87,6 @@ async def test_no_rule_takes_a_saved_one_another_librarys_or_an_unmarked_one(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """A year old, every one of them, and both rules at their tightest: only this library's own
-    automatic backups are ever deleted."""
     await preferences.apply(
         actors.admin,
         {FOLDER_KEY: str(elsewhere), KEEP_KEY: 1, DAILY_KEY: 1, WEEKLY_KEY: 0, MONTHLY_KEY: 0},

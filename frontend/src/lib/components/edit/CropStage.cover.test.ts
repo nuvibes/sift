@@ -1,4 +1,3 @@
-/* The rectangle moved whole by its middle, anywhere inside it and never off the picture. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -22,7 +21,6 @@ const props = reactiveProps({
 	}))
 });
 
-/* Drawn at half its size, so a pixel of pointer is two of the picture. */
 beforeEach(() => {
 	props.box = START;
 	drawn = mount(CropStage, { target: document.body, props }) as Record<string, unknown>;

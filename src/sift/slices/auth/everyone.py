@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Signing everybody out, and what a restored library keeps of the admin who restored it.
-
-A backup holds the sessions, invites, passwords and codes of its day. Put back as they were, they
-would undo every sign-out and every change made since, so a restore ends all of them but the
-restoring admin's own session, and carries that admin's present password, PIN, master key and
-sign-in code into the library that came back. The master key is the same key under any password
-(a change of password wraps it again), so the restored saved logins still open with it.
-"""
 
 from __future__ import annotations
 
@@ -53,8 +45,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 @dataclass(frozen=True, slots=True)
 class KeptSignIn:
-    """The restoring admin's sign-in as it is now, read before the library is swapped."""
-
     user_id: str
     token_hash: str
     credentials: Row | None
@@ -64,7 +54,6 @@ class KeptSignIn:
 
 
 async def end_everyone_else(connection: Connection, token_hash: str) -> None:
-    """Every session but this one, and every invite, gone in the caller's write."""
     await connection.execute(_END_OTHERS, (token_hash,))
     await connection.execute(_FORGET_INVITES)
 
@@ -83,7 +72,6 @@ async def read_kept(database: Database, user_id: str, token_hash: str) -> KeptSi
 
 
 async def put_back(connection: Connection, kept: KeptSignIn) -> None:
-    """Write the kept sign-in into the restored library, where that user is in it."""
     here = list(await connection.execute_fetchall(_IS_HERE, (kept.user_id,)))
     if not here or kept.credentials is None:
         return

@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { sayDuration as theOneSet } from '$lib/shell/duration';
 import { canCancel, canRetry, offeredWhileViewing, sayDuration, startsIn } from './labels';
 
-/* The three small answers every row on the queue screen is drawn from. */
-
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 
@@ -34,8 +32,6 @@ describe('what can still be done to a job', () => {
 	it('offers a cancel while there is still something to call off', () => {
 		expect(canCancel('queued')).toBe(true);
 		expect(canCancel('running')).toBe(true);
-		// Blocked is work that has not happened YET: it is waiting on something, and waiting is
-		// exactly when somebody wants to stop it.
 		expect(canCancel('blocked')).toBe(true);
 
 		expect(canCancel('failed')).toBe(false);
@@ -43,14 +39,12 @@ describe('what can still be done to a job', () => {
 		expect(canCancel('succeeded')).toBe(false);
 	});
 
-	/* A held job, and the reason this screen offers it nothing at all. */
 	it('offers a held job neither, because the queue cannot honour either here', () => {
 		expect(canRetry('paused')).toBe(false);
 		expect(canCancel('paused')).toBe(false);
 	});
 
 	it('offers neither on a state it has never heard of', () => {
-		// A row left by a later version. Offering an action on it would offer one that cannot work.
 		expect(canRetry('something_new')).toBe(false);
 		expect(canCancel('something_new')).toBe(false);
 	});
@@ -70,8 +64,6 @@ describe('startsIn', () => {
 	});
 
 	it('says how long a nightly job has to wait', () => {
-		// The case it is for: a backup queued now and due tomorrow must not read as "queued, 5h
-		// ago" beside work that really is stuck.
 		expect(startsIn(NOW + 20 * 60 * 60, NOW)).toBe('starts in 20 hours');
 		expect(startsIn(NOW + 60 * 60, NOW)).toBe('starts in an hour');
 		expect(startsIn(NOW + 90, NOW)).toBe('starts in 2 minutes');
@@ -81,8 +73,6 @@ describe('startsIn', () => {
 });
 
 describe('which bulk actions belong on screen', () => {
-	/* The rule. 100,000 stopped jobs and one failure: filtered to the stopped ones, "Clear them"
-	   would mean the failure. */
 	it('offers everything while looking at everything', () => {
 		expect(offeredWhileViewing(null, 'failed')).toBe(true);
 		expect(offeredWhileViewing(null, 'canceled')).toBe(true);
@@ -92,7 +82,6 @@ describe('which bulk actions belong on screen', () => {
 	it('offers a pile its own actions', () => {
 		expect(offeredWhileViewing('canceled', 'canceled')).toBe(true);
 		expect(offeredWhileViewing('failed', 'failed')).toBe(true);
-		// A stop acts on three states together, and looking at any of them is looking at it.
 		expect(offeredWhileViewing('running', 'queued', 'running', 'blocked')).toBe(true);
 	});
 
@@ -105,7 +94,6 @@ describe('which bulk actions belong on screen', () => {
 
 describe('sayDuration', () => {
 	it('is the one set of duration words, handed on rather than written again', () => {
-		/* How long a finished run took, beside it on Activity. */
 		expect(sayDuration).toBe(theOneSet);
 		expect(sayDuration(30)).toBe('under a minute');
 		expect(sayDuration(45 * 60)).toBe('45 min');

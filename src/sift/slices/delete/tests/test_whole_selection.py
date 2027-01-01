@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, deleted: the large delete's own task, handed a kept selection in
-place of ids, with the same checks, the same stop and the same words."""
 
 from __future__ import annotations
 
@@ -29,7 +27,7 @@ from sift.kernel.selections.store import GONE
 from sift.slices.delete import gone, task, whole_selection
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import PARTLY, Library
-from sift.slices.delete.tests.test_api import (  # noqa: F401 (fixtures)
+from sift.slices.delete.tests.test_api import (  # noqa: F401
     AN_ASSET,
     app,
     client,
@@ -139,7 +137,6 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
 ) -> None:
     ids = await _many(content_store, managed, 40)
     kept = await _selected(selections, admin, 40)
-    # Not where Sift saw it: it stays, and is counted once whatever the stretches.
     (managed.path / "many39.mp4").unlink()
     await whole_selection.start(
         job_queue, selections, SelectionAsked(id=kept.id), mode="disk", actor=admin
@@ -158,11 +155,9 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
 
     half = await job_queue.get(context.job.id)
     assert half is not None and "asset_ids" not in half.payload
-    # Named while the rest waits, and not by how this stretch ended, which the next one says anew.
     assert half.payload["title"] == "Delete 40 files from disk"
     assert set(half.payload["said"]) == {"title", "counting"}
     assert len(await deleter.gone_of(ids)) == half.payload["removed"] == PAGE_FILES - 1
-    # The row alone carries what stayed, as the task's own folder may be cleared with the cache.
     elsewhere = replace(capabilities, workspaces=Workspaces(tmp_path / "elsewhere"))
     again = JobContext(job=half, worker_id="worker", queue=job_queue, capabilities=elsewhere)
     ended = await task.delete_files(again, deleter=deleter, access=access, whole=lambda: selections)
@@ -203,8 +198,8 @@ async def test_a_selection_that_is_gone_is_said_and_nothing_goes(
 
 
 def test_the_routes_take_a_selection_and_answer_with_its_task(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
 ) -> None:
     sign_in(client, "admin")
     selected = client.post("/api/selections").json()
@@ -230,10 +225,9 @@ def test_the_routes_take_a_selection_and_answer_with_its_task(
 
 
 def test_a_delete_a_pause_holds_is_followed_as_paused(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
 ) -> None:
-    """Its row only waits while everything is paused, so the wall went on saying it was deleting."""
     sign_in(client, "admin")
     selected = client.post("/api/selections").json()
     asked = {"selection": {"id": selected["id"]}}
@@ -251,7 +245,7 @@ def test_a_delete_a_pause_holds_is_followed_as_paused(
 
 
 def test_a_guest_deletes_no_selection(
-    client: TestClient,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
 ) -> None:
     sign_in(client, "guest")
     asked = {"selection": {"id": AN_ASSET}}

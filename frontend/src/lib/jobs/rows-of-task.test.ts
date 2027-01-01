@@ -1,4 +1,3 @@
-/* A task's card is its rows on Activity: the same record, and of a pass it shares its own part. */
 import { expect, it } from 'vitest';
 import { recordOf, standingOf } from './rows-of-task';
 import { choreOf, held, pageOf, passOf, range, record } from './testing-records';

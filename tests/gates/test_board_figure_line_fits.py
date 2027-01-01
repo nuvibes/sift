@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The figure line of every card on Organize stands on one line: the count and what it counts.
-
-The card draws the count in the display face and the words beside it on one baseline, and the
-narrowest card (four to a row at 1600, three at 1280) has room for about 296 px. Measured in that
-face, 30 characters of words beside a count of up to four digits is the most that fits, so a
-queue's plural words stay within that budget; a longer phrase wraps the words under the number.
-A queue inside a group card is left out: that card lists its parts and draws no one figure.
-"""
 
 from __future__ import annotations
 
@@ -20,12 +12,10 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 ROOT = Path(__file__).resolve().parents[2]
 SLICES = ROOT / "src" / "sift" / "slices"
 
-#: The longest plural words a card can carry beside its count on one line.
 FIGURE_WORDS = 30
 
 
 def _in_a_group(cls: ast.ClassDef) -> bool:
-    """Whether a queue is part of a group card, which lists its parts instead of one figure."""
     for statement in cls.body:
         if isinstance(statement, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "group" for target in statement.targets
@@ -35,7 +25,6 @@ def _in_a_group(cls: ast.ClassDef) -> bool:
 
 
 def card_words(tree: ast.AST) -> list[tuple[int, str]]:
-    """The literal `verb=` words of every `Summary(...)` a module builds for a card of its own."""
     grouped: set[int] = set()
     for cls in ast.walk(tree):
         if isinstance(cls, ast.ClassDef) and _in_a_group(cls):

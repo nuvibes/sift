@@ -13,23 +13,16 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: there is no skeleton in it, and nothing here is pressed. */
 
-	/* `EntityHeader`'s own boxes with nothing in them, then the strip of tabs under it. */
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 
 	import Skeleton from './Skeleton.svelte';
 
 	interface Props {
-		/** The kind's glyph, known before the name is. */
 		icon?: IconName;
-		/** `small` is a phone's: the picture beside the name. `away` leaves the title and the tabs,
-		 * and `tabs` leaves only them, for a page that knows the rest. */
 		look?: 'whole' | 'small' | 'away' | 'tabs';
-		/** How many tabs stand under it. */
 		tabs?: number;
-		/** The box that narrows what is under the tabs, on their line or on a phone's next. */
 		box?: boolean;
-		/** The page keeps something under the picture, which holds a gap even when empty. */
 		under?: boolean;
 	}
 
@@ -95,7 +88,6 @@
 		font: var(--text-display);
 	}
 
-	/* The name gives way before a press is cut at a narrow window's edge. */
 	.name {
 		flex: 0 1 auto;
 		min-inline-size: var(--space-12);
@@ -195,7 +187,6 @@
 		block-size: var(--control-height);
 	}
 
-	/* As tall as the words of a strip, inside a row that has a height of its own. */
 	.alone {
 		flex: 1 0 auto;
 		margin-block-start: 0;
@@ -225,7 +216,6 @@
 		inline-size: calc(1.5 * var(--space-12));
 	}
 
-	/* On a phone the box has the line under the tabs. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.strip {
 			flex-direction: column;
@@ -238,7 +228,6 @@
 			block-size: calc(var(--control-height) - var(--space-5));
 		}
 
-		/* The marks' press reaches past the line, as the page's own does. */
 		.small .facts {
 			block-size: var(--control-height);
 			margin-block-end: calc(-1 * var(--space-3));

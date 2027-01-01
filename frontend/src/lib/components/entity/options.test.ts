@@ -1,5 +1,3 @@
-/* The one row no entity page declares for itself, and when it is left out. */
-
 import { describe, expect, it, vi } from 'vitest';
 
 import { withDelete } from './options';
@@ -27,8 +25,6 @@ describe('withDelete', () => {
 	});
 
 	it('leaves the rest alone when it leaves Delete out', () => {
-		// The others stay while the form is up: taking them away would change the row's width and
-		// make the remaining control jump.
 		expect(withDelete([SHARE], false, () => {})).toHaveLength(1);
 	});
 

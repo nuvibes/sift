@@ -1,23 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file with a refused stash-box answer and none applied carries no row the box filed.
-
-A take-back that looks each row up by the name the answer gave leaves usernames and people on
-files whose answers were refused: a Site's People wall then lists creators with nothing of theirs
-on it, and a clip stays filed under a store it was never from. Nothing errors. The only way to
-notice is to count rows, which is what this does.
-
-Over a library built from every component this build registers:
-
-- every column that points at a person, a username, a Site or a tag is placed
-  (`catalog.POINTING_AT`), so a take-back never lets go of something that holds one by omission;
-- every row an Undo writes back points only at tables it can check (`catalog._PARENTS`);
-- an answer applied and then refused leaves nothing behind (`taken_back.LEFT_BY_A_REFUSAL`), and
-  the repair leaves nothing on a library seeded that way.
-
-A schema invariant cannot hold this: what a refused answer filed is told apart by the
-names its standing neighbours give, which no trigger can read, and a trigger that refused a box's
-row on a file with no applied answer would refuse the Undo that puts such rows back on purpose.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every component registers its schema)
+import sift.main  # noqa: F401
 from sift.kernel.access.catalog import _PARENTS, _PUT_BACK_INTO, POINTERS_AT, POINTING_AT
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
@@ -89,7 +70,6 @@ def _answer(box_id: str, **fields: object) -> str:
 
 
 async def _seed(library: Database, state: str) -> None:
-    """One file, one box, one answer in `state`, and a person and a username it filed."""
     async with library.write() as connection:
         await connection.execute(
             "INSERT INTO stash_boxes (id, name, endpoint, created_at)"

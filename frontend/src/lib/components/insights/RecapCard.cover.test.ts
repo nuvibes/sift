@@ -1,5 +1,3 @@
-/* The card of a year's recap drawing the picture its kind has of its own, with what it carries,
- * and a list of one led by its picture. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -47,7 +45,6 @@ const chart = (...bars: ReturnType<typeof bar>[]): NonNullable<Card['chart']> =>
 	bars
 });
 
-/** Every day of the first months of a year, the last of them the busiest. */
 function days(count: number): NonNullable<Card['calendar']> {
 	return {
 		unit: 'ms',
@@ -63,7 +60,6 @@ let drawn: Record<string, unknown> | null = null;
 
 const preference = motion.preference;
 
-/* A figure counts up to its number otherwise. */
 beforeEach(() => {
 	motion.preference = 'reduce';
 });

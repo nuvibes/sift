@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a tile carries on a new install: a quiet tile, with the word GIF and a video's length
-always drawn and every other mark waiting for the pointer."""
 
 from __future__ import annotations
 

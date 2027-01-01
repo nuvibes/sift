@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the photo-set screens send and receive: ids and names, never a path."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ from sift.kernel.wire import AdminNote, Wire
 
 MAX_PHOTO_SET_NAME = 120
 
-#: Bounded: the write loop holds the one write lock while it runs.
 MAX_BULK_ITEMS = 500
 
 
@@ -40,7 +38,6 @@ class PhotoSetSummary(Wire):
     item_count: int = 0
     size_bytes: int | None = None
     o_count: int = 0
-    #: How this set came to exist: `manual`, `download` or `folder`, shown on the card.
     origin: str = "manual"
     origin_url: str | None = None
     notes: AdminNote = None
@@ -49,13 +46,10 @@ class PhotoSetSummary(Wire):
     rating: int | None = None
     pinned: bool = False
     counts: dict[str, int] = Field(default_factory=dict)
-    #: Admin only: a grant is a decision about a user, told only to whoever makes them.
     shared: bool = False
     restricted: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
     locked: bool = False
-    #: Admin only, like the press: a set still being filled, so it never reads as finished.
     filling: PhotoSetFilling | None = None
 
 
@@ -112,9 +106,7 @@ class SetFromFolder(Wire):
     id: str
     name: str
     folder_id: str
-    #: The ZIP file's name in that folder, where the set was created from one.
     zip: str | None = None
-    #: The photos it takes in, and whether they are still being put in behind the press.
     pictures: int = 0
     filling: bool = False
 
@@ -126,7 +118,6 @@ class FolderLeft(Wire):
     folder_id: str
     name: str
     why: Literal["already", "no_photos", "not_found"]
-    #: Set where it was a ZIP file in that folder; `name` is then the file's name.
     zip: str | None = None
 
 
@@ -155,7 +146,6 @@ class CoverWrite(Wire):
 
     asset_id: str | None = None
     at_ms: int | None = Field(default=None, ge=0)
-    #: Only the upload that is already the cover, to reframe it; never beside `asset_id`.
     upload_id: str | None = None
     frame: CoverFrame | None = None
 

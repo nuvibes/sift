@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Settings > Music > Name songs: whether Sift may ask AcoustID which song a file uses. */
 	import { onMount, type Snippet } from 'svelte';
 	import {
 		Badge,
@@ -29,11 +28,8 @@
 	import { COPY, LOOKUP_KEY, LOOKUP_ROUTE_KEY, MusicLookup } from './music-lookup.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* Handed in rather than made here, so the Unlock panel at the top of the section can re-read
-	   it: unlocking is what turns Key locked back into Key saved. */
 	let { lookup = new MusicLookup(), when }: { lookup?: MusicLookup; when?: Snippet } = $props();
 
-	/* Only to name the ways out. A failure leaves the list at Direct, which is honest. */
 	const tunnels = new Tunnels();
 	tunnels.follow();
 	const ways = $derived([
@@ -47,8 +43,6 @@
 	const switchEntry = $derived(lookup.entries[LOOKUP_KEY]);
 	const routeEntry = $derived(lookup.entries[LOOKUP_ROUTE_KEY]);
 
-	/* Where the switch stands, said under it. A key that is missing or locked is named here too,
-	   because it is what stands between "On" and anything being sent. */
 	const status = $derived(
 		!current?.on
 			? COPY.status.off
@@ -64,12 +58,7 @@
 		void tunnels.load();
 	});
 
-	/* The switch and the route are settings: moved in another window, or by another admin, this
-	   block follows. */
 	whenChanged(settingChanges, () => void lookup.load());
-	/* And the counts beside the lookup task follow the work as it happens: every answer kept
-	   rings the work's bell (a lookup settling, a walk ending) and a song named on a file rings
-	   the library's. */
 	whenChanged(jobChanges, () => void lookup.load());
 	whenChanged(libraryChanges, () => void lookup.load());
 
@@ -77,8 +66,6 @@
 		event.preventDefault();
 		const key = typed.trim();
 		if (!key) return;
-		// Cleared whatever the answer: a refused key is typed again, and a box still holding one is
-		// the key sitting on the screen.
 		typed = '';
 		await lookup.setKey(key);
 	}
@@ -91,8 +78,6 @@
 {:else if !current || !switchEntry}
 	<Loading scope="part"><RowSkeleton look="setting" rows={2} /></Loading>
 {:else}
-	<!-- The switch first, and where it stands in the shaded box under it, as every Recognition
-	     feature's is. What it sends off this device is the box's second line, never folded away. -->
 	<SettingGroup id="music.acoustid">
 		<SettingRow
 			entry={switchEntry}
@@ -130,8 +115,6 @@
 				<Problem message={COPY.key.lockedSays} />
 			{/if}
 		{:else}
-			<!-- The same row, at the same address, as the key once it is saved: its name and what
-			     happens to it on the left, the box and its Save on the right. -->
 			<FormCard onsubmit={save}>
 				<FieldRow id="music.acoustid-key" label={COPY.key.label} help={COPY.key.help}>
 					{#snippet control({ id, describedBy })}
@@ -170,7 +153,6 @@
 				<Problem message={lookup.tested.said} />
 			{/if}
 		{/if}
-		<!-- Which way the lookup goes out: set once, if ever, so it is the group's last row. -->
 		{#if routeEntry}
 			<LabelledRow id="music.lookup_route" label={routeEntry.label} help={routeEntry.help}>
 				<Select
@@ -184,8 +166,6 @@
 	</SettingGroup>
 {/if}
 
-<!-- When the songs are looked up and when the fingerprints are made: the pane's two task rows,
-     after how the lookup behaves. -->
 {@render when?.()}
 
 <style>
@@ -197,7 +177,6 @@
 		gap: var(--space-2);
 	}
 
-	/* What the test came back with, when it worked. Quiet: it is a reading, not something to act on. */
 	.said {
 		display: flex;
 		flex-wrap: wrap;

@@ -1,12 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is the inside of an `EntityCard` a phone's wall draws as a row; the
-	   card owns the gestures, the menu and the drop, so it means nothing outside one. */
+	/* NOT ON THE GALLERY: it is the inside of an `EntityCard` a phone's wall draws as a row; the card owns the gestures, the menu and the drop, so it means nothing outside one. */
 
-	/*
-	 * One thing as a row: its picture (or its glyph), the whole name, a quiet line and a chevron.
-	 * The link covers the row, so nothing else in it is pressed: the heart and the marks are said,
-	 * and are changed from the thing's page or by picking the row.
-	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import { Avatar, Pressable, SharingMark } from '$lib/components/common';
 	import PickMark, { type PickPurpose } from '$lib/components/common/PickMark.svelte';
@@ -17,12 +11,9 @@
 		name: string;
 		src?: string | null;
 		instead?: string | null;
-		/** A logo, shown whole. See `Avatar.mark`. */
 		mark?: boolean;
 		glyph?: IconName;
-		/** The quiet line under the name. */
 		said: string;
-		/** What it is, in the sharing mark's words. */
 		what?: string;
 		shared?: boolean;
 		restricted?: boolean;
@@ -34,7 +25,6 @@
 		favorite?: boolean;
 		pmvCreator?: boolean;
 		selected?: boolean;
-		/** What a press does in place of opening it, and what that is called. */
 		press?: { called: string; run: () => void; on?: boolean };
 		purpose?: PickPurpose | null;
 	}
@@ -114,12 +104,10 @@
 		overflow: hidden;
 	}
 
-	/* A logo is drawn to its own edges, which a round would cut. */
 	.round.logo {
 		border-radius: var(--radius-md);
 	}
 
-	/* The letter and the glyph are a share of a card's picture, too small in a round this size. */
 	.round :global(.monogram),
 	.round :global(.monogram .icon) {
 		font-size: 45cqi;
@@ -133,7 +121,6 @@
 		align-items: flex-start;
 	}
 
-	/* The whole name: a long one takes a second line before it is cut. */
 	.words :global(.name) {
 		position: static;
 		display: -webkit-box;
@@ -149,7 +136,6 @@
 		text-decoration: none;
 	}
 
-	/* The press is the row, so the row wears the ring. */
 	.words :global(.name:focus-visible) {
 		outline: none;
 		box-shadow: none;

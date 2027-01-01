@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A swap with another Sift, as its screens ask and read. Every state is the server's; whether the
- * code was compared is never stored, so a guest who reloads is shown it again.
- */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -22,48 +18,33 @@ import type {
 	TokenRead
 } from './wire';
 
-/* `added_files`: of the files sent, how many the side receiving them has added; null where it
-   has said no count (an older Sift). `done` only once every one is added. */
 export type SwapDirection = components['schemas']['SwapDirection'];
 
-/* `two_way` swaps say whether this side answered; a one-way swap leaves both directions null. */
-/* `only`: in a swap one way from the guest to the host, 'receive' on the host and 'send' on the
-   guest. */
-/* `added_files` and `finished`: on the side that sends, what the other side says it has added,
-   and whether all of it is; `ending`, ended and still adding what was received. */
 export type SwapSession = components['schemas']['SwapSession'];
 
-/** What Start starts: Send offers, Receive only takes theirs, Exchange does both. */
 export type SwapWay = 'send' | 'receive' | 'exchange';
 
-/** Whether the session sends and receives: an exchange, never a swap one way from the guest. */
 export function isExchange(session: Pick<SwapSession, 'two_way' | 'only'>): boolean {
 	return session.two_way === true && !session.only;
 }
 export type SwapStarted = components['schemas']['SwapStarted'];
 
-/** What Swap again starts from: the way and the offer of the last swap with that device, never a
- *  file picked one by one. */
 export type SwapAgain = components['schemas']['SwapAgain'];
 
 export function swapAgainOf(device: string): Promise<SwapAgain> {
 	return api.get<SwapAgain>(`/swap/partners/${encodeURIComponent(device)}/again`);
 }
 
-/** Whether Swap again can start at once: something to offer where it offers, a folder where it
- *  takes, and the tunnel it went through. Otherwise the Start form opens on that way. */
 export function againReady(again: SwapAgain): again is SwapAgain & { tunnel_id: string } {
 	if (!again.tunnel_id) return false;
 	if (again.way !== 'receive' && again.chosen.length === 0) return false;
 	return again.way === 'send' || !!again.dest_folder_id;
 }
 
-/** The line beside a token for one device. */
 export function forWords(device: string, name: string | null | undefined): string {
 	return `Only ${name || device} can use this token.`;
 }
 
-/** Why Swap again still makes a token. */
 export const TOKEN_STILL_NEEDED =
 	'You still need to send a new token, because each one only works once.';
 export type SwapJoined = components['schemas']['SwapJoined'];
@@ -74,11 +55,8 @@ export type PersonRow = components['schemas']['PersonRow'];
 export type HeldFile = components['schemas']['HeldFile'];
 export type Chosen = components['schemas']['Chosen'];
 
-// The POST paths are written in full: the reachability gate cannot follow a template.
 const at = (id: string) => `/swap/sessions/${encodeURIComponent(id)}` as const;
 
-/** With `receiveInto`, an exchange, or with `way` 'receive' a swap that only takes theirs; what
- *  is taken lands there. */
 export function startSwap(
 	chosen: Chosen[],
 	tunnelId: string,
@@ -96,10 +74,8 @@ export function startSwap(
 	});
 }
 
-/** The default tunnel for a swap: starting, joining and approving a request. */
 export const DEFAULT_TUNNEL_KEY = 'swap.default_tunnel';
 
-/** Said beside the chooser where the default cannot host and another tunnel is offered. */
 export function defaultCannotHost(name: string, instead: string): string {
 	return `Your default tunnel, ${name}, can't start a Swap, so ${instead} is selected.`;
 }
@@ -112,7 +88,6 @@ export function joinSwap(token: string, folderId: string, tunnelId: string): Pro
 
 export type SwapWeight = components['schemas']['SwapWeight'];
 
-/** The server's read of the picks, as whoever pressed, with Hidden shut. */
 export function weighPicks(chosen: Chosen[]): Promise<SwapWeight> {
 	return api.post<SwapWeight>('/swap/weigh', { body: { chosen } });
 }
@@ -129,8 +104,6 @@ export function weighAnswer(
 	});
 }
 
-/* `skipped_groups` goes only when a group other than a person is skipped, and `ticked` (files
-   that only look like one here, taken anyway) only when one is. */
 function answerBody(
 	skipped: readonly number[],
 	unticked: readonly string[],
@@ -142,7 +115,6 @@ function answerBody(
 	return { skipped: [...skipped], unticked: [...unticked], ...groups, ...looks };
 }
 
-/** One group of the manifest, a page of its files at a time. */
 export function groupFiles(
 	id: string,
 	key: string,
@@ -155,31 +127,26 @@ export function groupFiles(
 	);
 }
 
-/** How many files a group's page asks for. */
 export const GROUP_PAGE = 100;
 
-/** A page of the offered files under more than one of the people offered. */
 export function sharedFiles(id: string, offset = 0): Promise<SharedFiles> {
 	return api.get<SharedFiles>(`/swap/sessions/${encodeURIComponent(id)}/shared-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
-/** A page of the files that couldn't be imported, past the ones the session itself names. */
 export function refusedFiles(id: string, offset = 0): Promise<RefusedFiles> {
 	return api.get<RefusedFiles>(`/swap/sessions/${encodeURIComponent(id)}/refused-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
-/** A page of the files a running swap has added to this library so far. */
 export function addedFiles(id: string, offset = 0): Promise<AddedFiles> {
 	return api.get<AddedFiles>(`/swap/sessions/${encodeURIComponent(id)}/added-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }
 
-/** A page of the files the picks leave out by a mark on something else (`left_out_other`). */
 export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles> {
 	return api.post<KeptOutFiles>('/swap/weigh/left-out', {
 		body: { chosen },
@@ -187,15 +154,12 @@ export function leftOutFiles(chosen: Chosen[], offset = 0): Promise<KeptOutFiles
 	});
 }
 
-/** A page of a count's files that could not be read. */
 export const LIST_UNREAD = "Sift couldn't load the list. Try again.";
 
-/** Who a pasted token is from and how long it is good for, read without dialling. */
 export function readToken(token: string): Promise<TokenRead> {
 	return api.post<TokenRead>('/swap/token/read', { body: { token: tokenFrom(token) } });
 }
 
-/** A guest cut off dials again now rather than at its next try. */
 export function retrySwap(id: string): Promise<SwapSession> {
 	return api.post<SwapSession>(`/swap/sessions/${encodeURIComponent(id)}/retry`);
 }
@@ -204,7 +168,6 @@ export function readSession(id: string): Promise<SwapSession> {
 	return api.get<SwapSession>(at(id));
 }
 
-/* A two-way guest's They match says what it sends (`offering`). */
 export function answerCode(
 	id: string,
 	match: boolean,
@@ -228,11 +191,9 @@ export function takeOffer(
 	});
 }
 
-/** One swap that has ended, as the list of past swaps draws it. */
 export type RunningSwap = components['schemas']['RunningSwap'];
 export type RunningSwaps = components['schemas']['RunningSwaps'];
 
-/** A page of the swaps started and not ended, whichever admin or browser opened them, newest first. */
 export function runningSwaps(offset: number, limit: number): Promise<RunningSwaps> {
 	return api.get<RunningSwaps>('/swap/running', { query: { offset, limit } });
 }
@@ -240,7 +201,6 @@ export function runningSwaps(offset: number, limit: number): Promise<RunningSwap
 export type PastSwap = components['schemas']['PastSwap'];
 export type PastSwaps = components['schemas']['PastSwaps'];
 
-/** A page of the swaps that have ended, newest first. */
 export function pastSwaps(offset: number, limit: number): Promise<PastSwaps> {
 	return api.get<PastSwaps>('/swap/past', {
 		query: { offset, limit }
@@ -255,7 +215,6 @@ export type SwapRefusal = components['schemas']['SwapRefusal'];
 
 export type RefusalSubject = 'asset' | 'person' | 'site' | 'tag' | 'folder';
 
-/** Where one thing stands with swaps, without changing it: what a menu row reads first. */
 export function keptFromSwaps(subject: RefusalSubject, id: string): Promise<SwapRefusal> {
 	return api.get<SwapRefusal>(
 		`/swap/keep-out/${encodeURIComponent(subject)}/${encodeURIComponent(id)}`
@@ -273,19 +232,15 @@ export function setKeptFromSwaps(
 	);
 }
 
-/* As the server's `HeldFrom`, `HeldFaces` and `SwapPartner` (swap/models.py), typed here until
-   the generated schema carries `devices` and the partners. */
 export type HeldFrom = components['schemas']['HeldFrom'];
 export type HeldFaces = components['schemas']['HeldFaces'];
 
-/** A device met in a swap whose code both people said matches; `name` is the one given here. */
 export type SwapPartner = components['schemas']['SwapPartner'];
 
 export function swapPartners(): Promise<SwapPartner[]> {
 	return api.get<SwapPartner[]>('/swap/partners');
 }
 
-/** Give a met device a name; null or blank takes its name away. */
 export function namePartner(device: string, name: string | null): Promise<SwapPartner> {
 	return api.put<SwapPartner>(`/swap/partners/${encodeURIComponent(device)}`, {
 		body: { name }
@@ -296,7 +251,6 @@ export function forgetPartner(device: string): Promise<void> {
 	return api.del<void>(`/swap/partners/${encodeURIComponent(device)}`);
 }
 
-/** How often and when: "3 swaps, the last 2 days ago". */
 export function partnerWords(partner: SwapPartner, said: (at: number) => string): string {
 	const swaps = partner.swaps === 1 ? '1 swap' : `${partner.swaps.toLocaleString()} Swaps`;
 	return partner.swaps === 1
@@ -324,8 +278,6 @@ export function resetDevice(): Promise<SwapDevice> {
 	return api.post<SwapDevice>('/swap/device/reset');
 }
 
-/* The host a guest joined, as its token named it, for "Reaching ..." before the hello names it.
-   Kept for the tab's life only. */
 const hostsJoined = new Map<string, string>();
 
 export function rememberHost(sessionId: string, device: string | null): void {
@@ -336,7 +288,6 @@ export function hostJoined(sessionId: string): string | null {
 	return hostsJoined.get(sessionId) ?? null;
 }
 
-/** A pasted token as ONE string: every run of white space removed. */
 export function tokenFrom(pasted: string): string {
 	return pasted.replace(/\s+/g, '');
 }
@@ -347,10 +298,6 @@ export function canHostWords(canHost: boolean | null | undefined): string {
 	return SITES.tunnels.hosting.untried;
 }
 
-/**
- * From the session's own measured rate, else `NOT_ENOUGH_TO_SAY` through `sayWindow`, as every
- * estimate.
- */
 export function timeLeft(
 	session: Pick<SwapSession, 'rate_bps' | 'wanted_bytes' | 'sent_bytes'>
 ): string {
@@ -372,7 +319,6 @@ function leftWords(seconds: number | null): string {
 	return `${said.charAt(0).toUpperCase()}${said.slice(1)} left`;
 }
 
-/** Both ways: as long as the slower direction moving. */
 export function timeLeftBothWays(session: Pick<SwapSession, 'sending' | 'receiving'>): string {
 	const moving = [session.sending, session.receiving].filter((one): one is SwapDirection =>
 		Boolean(one?.moving && !one.done)
@@ -383,7 +329,6 @@ export function timeLeftBothWays(session: Pick<SwapSession, 'sending' | 'receivi
 	return leftWords(Math.max(...(lefts as number[])));
 }
 
-/* `compared` is the one fact the server lacks. THE CODE COMES BEFORE THE OFFER on both sides. */
 export type Stage =
 	| 'token'
 	| 'connecting'
@@ -425,15 +370,12 @@ export function isLive(session: SwapSession | null): boolean {
 	return session !== null && !['done', 'ended', 'failed'].includes(session.state);
 }
 
-/** A guest cut off that asks for a new token. Its dials go on, unless a pasted token missed. */
 export function gaveUp(
 	session: Partial<Pick<SwapSession, 'role' | 'state' | 'retry_at'>>
 ): boolean {
 	return session.role === 'guest' && session.state === 'cut_off' && !session.retry_at;
 }
 
-/** A tunnel cut off: not ended, what the guest's Sift does about it, and what to do when it can't.
- * No time is said: the waits are the server's, and a dial can take longer than another. */
 export function cutOffWords(
 	session: Pick<SwapSession, 'role'> &
 		Partial<Pick<SwapSession, 'state' | 'retry_at' | 'token' | 'token_missed'>>
@@ -452,9 +394,6 @@ export function cutOffWords(
 	return 'The connection was lost. Sift keeps trying to reconnect, and asks you for a new token if this takes more than a few minutes.';
 }
 
-/** What a cut-off swap leaves in place, each side's files in that side's own library. The host's
- *  `kept_files` counts files it sent, so its words read what each side says it has added. `count` is
- *  how many are here, which `addedFiles` lists. */
 export function keptFiles(
 	session: Pick<
 		SwapSession,
@@ -481,40 +420,32 @@ export function keptFiles(
 	};
 }
 
-/** In the reason's own words; an unknown reason is said as it came. */
 const bothSides = (words: string) => ({ host: words, guest: words });
 
-/* Ends before anything could move, the same whichever way the swap went, by who reads them. */
 const ENDED_BEFORE: Record<string, { host: string; guest: string }> = {
 	older: bothSides(
 		"The other person's version of Sift can't exchange files. Ask them to update Sift, or start a Swap that only sends."
 	),
-	/* The two Sifts speak different versions of a swap: which side needs updating. */
 	'theirs older': bothSides(
 		"The other person's version of Sift is too old. Ask them to update Sift, then swap again."
 	),
 	'mine older': bothSides('Your version of Sift is too old. Update Sift, then swap again.'),
-	/* Their Sift turned the token down: a token of a swap it has ended, or of another one. */
 	'not taken': {
 		host: "The other person's Sift didn't accept that token.",
 		guest:
 			"The other person's Sift didn't accept that token. It may be from a Swap that ended, so ask for a new one."
 	},
-	/* The joining dial never got through, so no connection was ever made. */
 	'not reached': bothSides(
 		"Sift couldn't connect to the other person's Sift. Join again with the token on the other person's screen."
 	),
 	'tunnel down': bothSides(
 		"Your tunnel couldn't connect. Check it in Settings > Sites and Tunnels, then join again."
 	),
-	/* Swap again: another device than the one it was for tried its token. */
 	'other guest': {
 		host: 'A different device tried to join this Swap, so Sift blocked it. Swap again to get a new token.',
 		guest: "The other person's Sift didn't accept that token."
 	},
-	/* The key was there at the press and could not be opened when the task came to sign with it. */
 	'device key': bothSides("Sift couldn't open the key for your device ID. Try again."),
-	/* Each joining is a guess at the code, so a token tried too often ends the swap. */
 	tried: {
 		host: 'There were too many attempts to use this token. Start a new Swap.',
 		guest:
@@ -556,9 +487,6 @@ export function endedWords(session: SwapSession): string {
 	}
 }
 
-/** What the sender says: the files sent, and beside them the files the other side says it has
- *  accepted, which is added to its library and nothing less. A side that says no count (an older
- *  Sift) leaves it out rather than claim it. */
 export function sentWords(sent: number, added: number | null | undefined, wanted: number): string {
 	const said = `${sent.toLocaleString()} of ${wanted.toLocaleString()} files sent`;
 	return added === null || added === undefined
@@ -566,8 +494,6 @@ export function sentWords(sent: number, added: number | null | undefined, wanted
 		: `${said}, ${added.toLocaleString()} added to the other person's library`;
 }
 
-/** Every file sent, and the other side still adding them: what the sender waits for, in place of
- *  a time left. Null while files are still going, or once they are all added. */
 export function addingWords(
 	session: Pick<SwapSession, 'sent_files' | 'wanted_files'> & { finished?: boolean }
 ): string | null {
@@ -577,8 +503,6 @@ export function addingWords(
 		: null;
 }
 
-/** End pressed, and what the receipt still waits for: files received whole are added first, and a
- *  side that sent hears how many of its files the other side kept. */
 export function endingWords(session: Pick<SwapSession, 'role' | 'two_way' | 'only'>): string {
 	if (isExchange(session)) {
 		return 'Both of you are adding the files you received before the exchange ends.';
@@ -589,7 +513,6 @@ export function endingWords(session: Pick<SwapSession, 'role' | 'two_way' | 'onl
 		: 'Adding the files you received to your library before the Swap ends.';
 }
 
-/** Received counts a whole checked file, filed counts one landed; `received` is null once ended. */
 export function receivedWords(
 	received: number | null | undefined,
 	filed: number,
@@ -605,7 +528,6 @@ function sentAndReceived(sent: number, received: number): string {
 	return `${files} sent and ${received.toLocaleString()} received`;
 }
 
-/* One way from the guest to the host: the one way's words, with its files and its verb. */
 function endedOneWayBack(session: SwapSession): string {
 	const sends = session.only === 'send';
 	return endedWords({
@@ -633,10 +555,6 @@ function endedBothWays(session: SwapSession): string {
 	}
 }
 
-/**
- * One Swap folder in the chosen folder, by People and Sites; with the session's short id once there
- * is one.
- */
 export function landingWords(
 	folder: string,
 	shortId?: string,
@@ -648,8 +566,6 @@ export function landingWords(
 
 export type LeftOut = components['schemas']['LeftOut'];
 
-/** One sentence a line, each thing in it by name; many files are counted, and `leftOutFiles` lists
- *  them. `one` is the only other file, as the server names it. */
 export function leftOutWords(
 	named: readonly LeftOut[],
 	other: number,
@@ -677,7 +593,6 @@ export function leftOutWords(
 	return lines;
 }
 
-/** Why a saved filter picked offers no files, one line each. */
 export function tooLongWords(filters: SwapWeight['too_long'] | undefined): string[] {
 	return (filters ?? []).map(({ name, past, most }) => {
 		const cap = most.toLocaleString();
@@ -687,10 +602,6 @@ export function tooLongWords(filters: SwapWeight['too_long'] | undefined): strin
 	});
 }
 
-/**
- * Why Start is off, the screen's own rule: a send-only swap of no files has nothing to send; an
- * exchange still receives; fingerprints go without files; before the weigh, as it was.
- */
 export function startBlocked(
 	weight: Pick<SwapWeight, 'files'> | null,
 	chosen: readonly Chosen[],
@@ -701,7 +612,6 @@ export function startBlocked(
 	return "You can't send anything you selected.";
 }
 
-/** The figure above Start, or what a swap of no files means for this kind. */
 export function sendingWords(
 	weight: Pick<SwapWeight, 'files' | 'bytes'>,
 	chosen: readonly Chosen[],
@@ -718,8 +628,6 @@ export function sendingWords(
 
 export type SwapRoom = components['schemas']['SwapRoom'];
 
-/** Whether what Take would bring fits, on the drive with the least to spare: the same drive and
- *  the same words the server refuses Take with when it does not. */
 export function roomWords(room: SwapRoom): string {
 	const where = room.folder
 		? `the disk the folder "${room.folder}" is on`
@@ -737,7 +645,6 @@ export function filesAndSize(files: number, bytes: number): string {
 	return weight ? `${counted}, ${weight}` : counted;
 }
 
-/** Grouped here too, so a copied id and a read-aloud one agree. */
 export function inFours(id: string): string {
 	const bare = id.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 	return (bare.match(/.{1,4}/g) ?? []).join('-');

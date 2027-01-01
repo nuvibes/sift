@@ -1,40 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The server's copy, held to the screen's words as a ratchet: per file, a count may only fall.
-
-## What this reads and why it is a ratchet
-
-`server_copy.py` finds every string the server writes for a person: History sentences, Organize
-cards, task names, tidy titles, download failures, refusals, record labels and the settings
-registry's words. `vocabulary.py` supplies the words they are judged against, from the one file
-every copy gate reads. Four checks counted per file, and two held at zero:
-
-- `wrong_words`: the one-word-per-thing map (fetch, account, handle ...). Zero on every client
-  screen the hard gate reads; on the server it is a count.
-- `retired_words`: the words the agreed vocabulary replaced (this machine, processor, job, pass,
-  Tonight, no. ...).
-- `insider_phrases`: words from inside the machinery rather than from the reader's side (we, the
-  user, walked past, workbench, pile, settle ...) and the hedges that add nothing.
-- `contractions`: the uncontracted forms a person would not say ("cannot", "does not", "it is"
-  ...), each naming its contraction. What remains is allowed on purpose: "cannot" in a legal or
-  security statement of impossibility, a warning that opens "It is". A History line is not read by
-  this check (`NOT_ON_HISTORY_LINES`).
-- `spelling`: British spellings, where the interface is spelled the American way. NOT a ratchet:
-  it is zero on both sides, so it is held at zero with no baseline
-  (`vocabulary.HELD_AT_ZERO`), over this copy, and over the desktop shell's strings, which no
-  other copy reader reaches.
-- `typography`: three full stops where the ellipsis character belongs. Held at zero over this
-  copy, the same list the client's reader holds.
-
-A ratchet rather than a ban because the rewrite that brings each count to zero is several pieces of
-work and words come back while a rewrite is in progress: a retired name written once is copied
-into hundreds of places. So today's count per file is recorded in
-`data/copy_vocabulary_baseline.json`, a rise fails, and a fall ALSO fails until it is recorded, so
-the recorded number is always the true one and progress cannot be given back:
-
-    python -m tests.gates.test_copy_vocabulary --record
-
-records every fall and refuses to record a rise. A file with no entry is held at zero.
-"""
 
 from __future__ import annotations
 
@@ -54,35 +18,26 @@ from tests.gates import server_copy, vocabulary
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 REPO = Path(__file__).resolve().parents[2]
-#: The dash the dash check refuses, planted into the specimens below.
 DASH = " -- "
 BASELINE = Path(__file__).resolve().parent / "data" / "copy_vocabulary_baseline.json"
 DESKTOP = REPO / "desktop" / "src"
 
-#: What the baseline file says about itself, rewritten on every record so it cannot go stale.
 _NOTE = (
     "Server copy, counted per check per file against tests/gates/data/vocabulary.json. Each number "
     "may only FALL. Record a fall with: python -m tests.gates.test_copy_vocabulary --record"
 )
 
 
-#: The checks a History line is not judged by. A History line's words follow the History word
-#: table (`test_history_says_the_word_table.py`), which writes a recorded act the way a record reads
-#: ("Sift cannot download from ..."), so the screen's contractions rule does not reach them.
-#: Captions only: an Insights statement is read by the History word table too, and is a sentence
-#: somebody reads as one, so it keeps this rule (`server_copy.STATEMENT_MODULES`).
 NOT_ON_HISTORY_LINES = frozenset({"contractions"})
 
 
 def judged(check: str, one: server_copy.Copy) -> list[tuple[str, str]]:
-    """`vocabulary.offences` for one piece of copy, less a check its module is not judged by."""
     if check in NOT_ON_HISTORY_LINES and server_copy.says_captions(one.path):
         return []
     return vocabulary.offences(check, one.text)
 
 
 def counts(copy: list[server_copy.Copy]) -> dict[str, dict[str, int]]:
-    """`{check: {file: occurrences}}`, files with none left out."""
     found: dict[str, Counter[str]] = {check: Counter() for check in vocabulary.CHECKS}
     for one in copy:
         for check in vocabulary.CHECKS:
@@ -93,7 +48,6 @@ def counts(copy: list[server_copy.Copy]) -> dict[str, dict[str, int]]:
 
 
 def compare(now: dict[str, int], recorded: dict[str, int]) -> tuple[list[str], list[str]]:
-    """`(rises, falls)` between a check's counts today and its recorded ones, as printable lines."""
     rises, falls = [], []
     for path in sorted(set(now) | set(recorded)):
         today, allowed = now.get(path, 0), recorded.get(path, 0)
@@ -105,7 +59,6 @@ def compare(now: dict[str, int], recorded: dict[str, int]) -> tuple[list[str], l
 
 
 def held_at_zero(copy: list[server_copy.Copy]) -> list[str]:
-    """One printable line per occurrence of a check held at zero: there is no allowance to read."""
     return [
         f"    {one.path}:{one.line}  {found!r} -> {instead}\n        {one.text.strip()[:100]}"
         for check in vocabulary.HELD_AT_ZERO
@@ -114,16 +67,10 @@ def held_at_zero(copy: list[server_copy.Copy]) -> list[str]:
     ]
 
 
-#: A template literal's substitution is code: `${normalised}` is a variable, not a word on screen.
 _SUBSTITUTION = re.compile(r"\$\{[^}]*\}")
 
 
 def desktop_spelling(text: str) -> list[tuple[int, str, str]]:
-    """`(line, found, instead)` for every British spelling in one desktop shell module's strings.
-
-    The shell's dialogs, tray menu and first-run words are read by neither copy reader, so they are
-    read here through the dash check's extractor: every quoted string, less comments and log calls.
-    """
     return [
         (line, found, instead)
         for line, said in _dash_script().desktop_strings(text)
@@ -145,7 +92,6 @@ def today() -> tuple[list[server_copy.Copy], dict[str, dict[str, int]]]:
 def test_the_reader_finds_the_server_copy(
     today: tuple[list[server_copy.Copy], dict[str, dict[str, int]]],
 ) -> None:
-    """A reader that found nothing would hold every count at zero and pass forever."""
     copy, _ = today
     assert len(copy) > 1500, f"only {len(copy)} server strings found, which cannot be right"
     assert len({one.path for one in copy}) > 150
@@ -192,7 +138,6 @@ def test_no_server_copy_says_what_is_held_at_zero(
 
 
 def test_nothing_held_at_zero_is_recorded() -> None:
-    """A number written beside a held check would read as an allowance."""
     recorded = json.loads(BASELINE.read_text(encoding="utf-8"))
     assert not set(recorded) & set(vocabulary.HELD_AT_ZERO), (
         f"{BASELINE.name} records a check held at zero; delete its entry"
@@ -209,11 +154,7 @@ def test_the_desktop_shell_is_spelled_the_american_way() -> None:
     assert not found, "British spelling in the desktop shell's strings:\n" + "\n".join(found)
 
 
-# --- the checks can fail ---------------------------------------------------------------------------
-
-
 def test_british_spelling_is_held_at_zero_not_counted() -> None:
-    """A known positive through the whole path, and spelling kept out of the ratcheted checks."""
     copy = server_copy.copy_in(
         'register_setting(key="a", label="Accent colour")\n', "src/sift/x.py"
     )
@@ -222,8 +163,6 @@ def test_british_spelling_is_held_at_zero_not_counted() -> None:
 
 
 def test_three_full_stops_are_held_at_zero_not_counted() -> None:
-    """The ellipsis list through the whole path: read out of server source, held at zero, and kept
-    out of the ratcheted checks: the same list the client's reader holds."""
     copy = server_copy.copy_in('register_setting(key="a", label="Loading...")\n', "src/sift/x.py")
     assert len(held_at_zero(copy)) == 1
     written = server_copy.copy_in(
@@ -244,8 +183,6 @@ def test_the_desktop_spelling_check_reads_words_but_not_code() -> None:
 
 
 def test_every_vocabulary_pattern_matches_its_own_example() -> None:
-    """The file's own known positives. The client proves the same examples with its own regex
-    engine, so a pattern the two sides read differently fails on one of them."""
     missed = [
         where
         for where, pattern, example in vocabulary.every_example()
@@ -255,7 +192,6 @@ def test_every_vocabulary_pattern_matches_its_own_example() -> None:
 
 
 def test_the_reader_finds_copy_by_every_rule() -> None:
-    """One known positive per rule, and the three things it must never read."""
     source = '''
 """A module docstring about the job queue."""
 register_handler("thumb", make, name="Making what one file lacks")
@@ -285,8 +221,6 @@ other(name="thumbnail")
 
 
 def test_the_reader_finds_a_running_task_s_note_in_every_shape_it_is_handed() -> None:
-    """A task's progress note is drawn on Activity, so it is copy: three shapes, one known
-    positive each, and the helper's own docstring still left alone."""
     source = """
 def _swept(*, done):
     \"\"\"A docstring about the sweep.\"\"\"
@@ -306,15 +240,11 @@ async def sweep(context):
     assert ("note", "Nothing was selected, so nothing was queued.") in found
     assert ("note:said", "A newer version is out.") in found
     assert not any("docstring" in text for _via, text in found)
-    # And the planted three full stops reach the check that holds them at zero.
     held = held_at_zero(server_copy.copy_in(source, "src/sift/x.py"))
     assert len(held) == 1 and "still going through the library" in held[0]
 
 
 def test_a_wrong_word_is_caught_in_every_kind_of_place_a_narrower_reader_passed_by() -> None:
-    """A word the vocabulary refuses, planted in each place the reader once passed by: a word
-    substituted into an f-string, a one-word title, a helper handed to a copy argument and to a
-    note, a task's press, and a decision's line put together outside a History module."""
     source = """
 class Queue:
     title = "Performer"
@@ -352,8 +282,6 @@ def worded(recorded):
         ("press", "Performer"),
         ("title+sub", "performers"),
     ]
-    # A decision's line is History wherever it is worded, and so are the words a saved title
-    # substitutes; a kind, an id and a key are not words.
     history = {one.text for one in server_copy.history_copy_in(source, "src/sift/x.py")}
     assert history == {
         *(" moved a performer ", " to ", "harbor walk"),
@@ -370,7 +298,7 @@ def said(code):
         return f"Sift could not fetch {code} today"
 """
     texts = {one.text for one in server_copy.copy_in(source, server_copy.COPY_MODULES[0])}
-    assert "Sift fetched nothing from {site}" in texts  # a placeholder is a gap, not code
+    assert "Sift fetched nothing from {site}" in texts
     assert "Sift could not fetch   today" in texts
     assert "http-404" not in texts
     assert "Not a sentence at all" not in texts
@@ -391,7 +319,6 @@ QUERY = "SELECT a FROM b; DELETE FROM c"
     texts = {one.text for one in found}
     assert "The download was incomplete. Try again; it usually works the second time." in texts
     assert "Open Settings > Folders and add the folder again." in texts
-    # Each under the rule for where it stands, which the checks of refusals and names read by.
     read_as = {(one.via, one.text) for one in found}
     assert ("refusal:HTTPException", "The folder is gone; add it again.") in read_as
     assert ("assign:WHERE", "in Settings > Folders") in read_as
@@ -407,16 +334,12 @@ def test_each_check_counts_a_known_positive() -> None:
     assert vocabulary.offences("typography", "still going through the library\u2026") == []
     assert vocabulary.offences("typography", "Tasks at the same time 12 -> 16")
     assert vocabulary.offences("typography", "Tasks at the same time 12 \u2192 16") == []
-    # And the agreed words pass.
     for check in (*vocabulary.CHECKS, *vocabulary.HELD_AT_ZERO):
         assert vocabulary.offences(check, "Share of this device to use. Accent color.") == [], check
-    # A sentence argued for is never an offence.
     assert vocabulary.offences("wrong_words", "lists creators as studios") == []
 
 
 def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> None:
-    """A known positive per shape, the contraction named, and the three places it must not fire:
-    SQL's IS NOT, an "it is" that ends a sentence (it's cannot stand there), and a History line."""
     assert "contractions" in vocabulary.HELD_AT_ZERO, "the check left the hold: nothing reads it"
     assert vocabulary.offences("contractions", "Sift cannot reach the folder") == [
         ("cannot", "can't")
@@ -427,7 +350,6 @@ def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> 
     assert vocabulary.offences("contractions", "It is already in the library") == [
         ("It is", "it's")
     ]
-    # "It is not" is one offence, the "is not", not two.
     assert [found for found, _ in vocabulary.offences("contractions", "It is not saved")] == [
         "is not"
     ]
@@ -438,10 +360,7 @@ def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> 
     screen = server_copy.Copy("src/sift/x.py", 1, "Sift cannot download it", "detail")
     assert judged("contractions", history) == []
     assert judged("contractions", screen) == [("cannot", "can't")]
-    # Only this check stands aside for a History line; the others still read it.
     assert judged("retired_words", server_copy.Copy(history.path, 1, "a job", "line"))
-    # And it stands aside for a CAPTION only. An Insights statement is read by the History word
-    # table and is still a sentence: "That is 12 hours fewer than July." is an offence there.
     statement = server_copy.Copy(
         server_copy.STATEMENT_MODULES[0], 1, "That is 12 hours fewer than July.", "line"
     )
@@ -450,14 +369,9 @@ def test_the_contractions_check_reads_words_a_person_says_and_nothing_else() -> 
 
 
 def test_a_wrong_word_ending_in_punctuation_is_found_where_it_is_written() -> None:
-    """ "no. " is a wrong word for a username's ID on its Site. What follows it on screen is the
-    number (an interpolation, which the readers replace with a space or drop),
-    so a boundary AFTER the entry never exists and the entry would hold nothing. The edge that is
-    punctuation is its own boundary (`vocabulary.word_pattern`)."""
     assert vocabulary.offences("wrong_words", "3 files - no.  ")
     assert vocabulary.offences("wrong_words", "3 files - no. 31415926")
     assert vocabulary.offences("wrong_words", "The Site's own number: ")
-    # A word inside another word is still not the word.
     assert vocabulary.offences("wrong_words", "Casino. Then") == []
     assert vocabulary.offences("wrong_words", "3 files - ID 31415926") == []
 
@@ -469,12 +383,8 @@ def test_the_ratchet_sees_a_rise_and_a_fall() -> None:
     assert compare({"a.py": 2}, {"a.py": 2}) == ([], [])
 
 
-# --- the dash check over server copy ------------------------------------------------------------
-
-
 @cache
 def _dash_script() -> Any:
-    """`scripts/check_display_dashes.py`, loaded by path: it is a hook script, not a package."""
     path = REPO / "scripts" / "check_display_dashes.py"
     spec = importlib.util.spec_from_file_location("_display_dashes_widened", path)
     assert spec is not None and spec.loader is not None
@@ -484,7 +394,6 @@ def _dash_script() -> Any:
 
 
 def test_the_dash_check_reads_server_copy_the_ten_names_never_reached() -> None:
-    """A download failure's sentence reaching the screen through a constant is read for the dash."""
     dashes = _dash_script()
     source = (
         f'_FAILED = "The download could not be completed. This is often temporary{DASH}try it again."\n'
@@ -507,11 +416,7 @@ def test_the_dash_check_reads_the_desktop_shell_but_not_its_logs_or_comments() -
     assert [line for line, _text in dashes.desktop_dashes(shell)] == [4, 3]
 
 
-# --- recording -------------------------------------------------------------------------------------
-
-
 def _record() -> int:
-    """Write every fall; refuse (exit 1) while anything has risen."""
     now = counts(server_copy.server_copy())
     recorded = _recorded() if BASELINE.exists() else {check: {} for check in vocabulary.CHECKS}
     rose = [
@@ -520,7 +425,7 @@ def _record() -> int:
         for line in compare(now[check], recorded[check])[0]
     ]
     if rose and BASELINE.exists():
-        print(  # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+        print(  # nosemgrep: sift-no-print-or-raw-logger
             "Not recorded: these ROSE, and a rise is fixed, not recorded:\n  " + "\n  ".join(rose)
         )
         return 1

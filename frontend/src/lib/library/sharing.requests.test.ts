@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the sharing and hiding panels say about a thing, and what each of their controls sends. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -94,7 +93,6 @@ describe('the words', () => {
 		expect(hiddenLabel({ ...hidden('item'), here: true, carried: unnamed }).lead).toBe(
 			'on the file itself, from a folder it was in before a hidden folder'
 		);
-		// A restrict somebody made on the file is theirs, and is told as before.
 		expect(sourceLabel(source({ here: true, carried: null })).lead).toBe('on this file itself');
 	});
 
@@ -127,7 +125,6 @@ describe('the words', () => {
 		['song', '/songs/x1'],
 		['tag', '/browse?tag=x1'],
 		['folder', '/browse?folders=x1'],
-		// Named by the library's id, and Browse opens a folder by the folder's own.
 		['root', null]
 	] as const)('leads to a %s at %s', (type, href) => {
 		expect(sourceHref(type, 'x1')).toBe(href);

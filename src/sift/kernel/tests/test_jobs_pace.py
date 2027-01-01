@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The division by measured pace, at the shapes one busy hour of a large import measured."""
 
 from __future__ import annotations
 
@@ -24,8 +23,6 @@ MANY = 1000
 IDENTIFY, SCAN, THUMBNAIL, PROBE = "identify_file", "scan", "thumbnail", "probe"
 BESIDE, SPRITE = "semantic_describe_beside", "sprite"
 
-#: The hour, by kind: the jobs finished, the seconds its jobs took in all, and those they waited
-#: for the writer, a storage's lane and a preparation process.
 HOUR = {
     IDENTIFY: (509, 2914, 790, 270, 0),
     BESIDE: (9600, 7182, 2585, 0, 0),
@@ -41,7 +38,6 @@ ORDINARY = {kind: MANY for kind in HOUR if kind != BESIDE}
 
 
 def _minute(at: int, hour: Mapping[str, tuple[int, ...]] = HOUR, *, peak: int = 18) -> SoFar:
-    """A sixtieth of the hour, as the minute stands when it ends."""
     return SoFar(
         began=at * 60.0,
         seconds=60.0,
@@ -61,7 +57,6 @@ def _minute(at: int, hour: Mapping[str, tuple[int, ...]] = HOUR, *, peak: int = 
 
 
 def _settled(hour: Mapping[str, tuple[int, ...]] = HOUR, *, reads: int = 400) -> dict[str, Pace]:
-    """The figures in use once they have followed `hour` for long enough."""
     paces = pace.Paces()
     for at in range(4):
         paces.heard(_minute(at, hour), WORKERS)
@@ -91,10 +86,8 @@ def test_at_the_measured_hour_the_storage_bound_scan_gives_way_to_the_rest() -> 
     assert after[SCAN].reason == STORAGE
     assert after[SCAN].places <= before[SCAN].places
     assert after[BESIDE].taken == 1
-    # Of the file's kinds the slow ones gain, each held by its own waiting.
     assert after[IDENTIFY].places > 2 and after[SPRITE].places > before[SPRITE].places
     assert sum(one.taken for one in after.values()) == WORKERS
-    # With only one other kind waiting, the scan's room goes to it.
     two = {"fingerprint_file": MANY, SCAN: MANY}
     held, freed = _divided({}, busy=two), _divided(_settled(), busy=two)
     assert freed["fingerprint_file"].taken > held["fingerprint_file"].taken
@@ -111,25 +104,19 @@ def test_a_kind_bound_by_a_full_lane_is_given_no_more_workers(bound: str) -> Non
 
 
 def _asked_by(places: int, *, alone: float, each_process: float) -> tuple[int, int]:
-    """A kind whose every job needs one of a few preparation processes, `places` running for a
-    minute: its jobs' time and their wait, in milliseconds. A place more past what the processes
-    serve is only a longer queue."""
     served = alone / each_process
     wait = max(0.0, places / served - 1) * alone
     return places * 60_000, round(places * 60_000 * wait / (alone + wait))
 
 
 def test_identify_gains_places_until_its_wait_for_the_model_says_stop() -> None:
-    """The loop closed: the places given are what runs in the next minute."""
     paces = pace.Paces()
     both = {IDENTIFY: MANY, PROBE: MANY}
-    # Few processes serve six jobs together; the other kind only waits for its storage.
     history: list[int] = []
     identify, probe = 2, 16
     for at in range(60):
         wall, step = _asked_by(identify, alone=3.0, each_process=0.5)
         kinds = {
-            # A tenth of its time in a storage's lane however many of it run: other kinds' doing.
             IDENTIFY: KindSoFar(20 * identify, wall, identify, 0, wall // 10, step, 0),
             PROBE: KindSoFar(20 * probe, probe * 60_000, probe, 0, probe * 45_000, 0, 0),
         }
@@ -141,14 +128,11 @@ def test_identify_gains_places_until_its_wait_for_the_model_says_stop() -> None:
 
     assert history[0] == 9, "nothing measured: half each"
     assert max(history) > 9
-    # Then its own queue at the processes holds it, and it stays put.
     assert len(set(history[-20:])) == 1 and 9 < history[-1] < 18
     assert placed[IDENTIFY].reason == MODEL
 
 
 def _beside_one_that_waits_for_nothing(reading: float, *, filed: bool = True) -> list[Placed]:
-    """The loop closed: Identify's jobs take three seconds with one model read for `reading` of
-    them, in turn, and the other kind's take one. Identify's place at the end of each minute."""
     paces = pace.Paces()
     other = "fingerprint_file"
     both = {IDENTIFY: MANY, other: MANY}
@@ -172,7 +156,6 @@ def _beside_one_that_waits_for_nothing(reading: float, *, filed: bool = True) ->
 
 
 def test_a_kind_that_waits_for_the_model_stops_gaining_places() -> None:
-    """Three jobs keep the model busy, so every place past them only waits."""
     seen = _beside_one_that_waits_for_nothing(1.0)
     unseen = _beside_one_that_waits_for_nothing(1.0, filed=False)
 
@@ -247,7 +230,6 @@ def _noisy(at: int, rng: random.Random) -> SoFar:
 
 @pytest.mark.parametrize("seed", range(5))
 def test_noise_about_a_steady_pace_leaves_the_division_still(seed: int) -> None:
-    """Three hours after the first: a rare extreme may move one place, once, never to and fro."""
     rng = random.Random(seed)
     paces = pace.Paces()
     seen: list[dict[str, int]] = []
@@ -305,22 +287,18 @@ def test_figures_inside_the_margin_are_left_where_they_are() -> None:
 
 
 def test_of_the_writer_s_wait_only_a_kind_s_own_part_is_its_own() -> None:
-    """Two kinds, one running nine and one running one, each waiting half its time."""
     kinds = {
         SPRITE: KindSoFar(9, 540_000, 9, 270_000, 0, 0, 0),
         PROBE: KindSoFar(1, 60_000, 1, 30_000, 0, 0, 0),
     }
     measured = pace._measured([SoFar(at * 60.0, 60.0, kinds) for at in range(3)])
 
-    # Nine tenths of a half is 0.45 of its time, over the 0.55 it takes alone, over nine running.
     assert measured[SPRITE].each == pytest.approx(0.45 / 0.55 / 9)
     assert measured[PROBE].each == pytest.approx(0.05 / 0.95)
     assert {one.on for one in measured.values()} == {WRITER}
 
 
 def test_a_kind_s_cost_is_its_own_time_in_a_finished_job_over_the_middle_kind_s() -> None:
-    """Waiting is left out, or the kind that waits the most would be sent the most workers. Kinds
-    far from the middle count no further than the spread, and one with nothing finished is at it."""
     kinds = {
         PROBE: KindSoFar(10, 60_000, 1, 0, 30_000, 0, 0),
         THUMBNAIL: KindSoFar(10, 60_000, 1, 0, 0, 0, 0),
@@ -331,7 +309,6 @@ def test_a_kind_s_cost_is_its_own_time_in_a_finished_job_over_the_middle_kind_s(
     }
     measured = pace._measured([SoFar(at * 60.0, 60.0, kinds) for at in range(3)])
 
-    # Half of the read's six seconds is waiting; the thumbnail's six are the middle.
     costs = {kind: round(one.cost, 2) for kind, one in measured.items()}
     assert costs == {PROBE: 0.5, THUMBNAIL: 1, SPRITE: 1.5, SCAN: 4, BESIDE: 0.25, IDENTIFY: 1}
 

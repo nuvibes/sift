@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receiver's two figures: files received, and files filed.
-
-A file is RECEIVED when its last piece is in and the whole file's digest matches; it is FILED when
-the landing (the strip, the gate, the import, the filing) has put it in the library, one file at a
-time after that. The row counts a file only once it is filed, so on its own the receiver's screen
-lagged the sender's for the length of the landing queue. The session's answer says both, and at the
-end the two meet.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +23,6 @@ async def test_a_file_is_received_before_it_is_filed_and_the_two_meet_at_the_end
     seen_at_filing: list[int] = []
 
     async def slow_landing(session: Any, received: Any, *, ctx: Any) -> None:
-        # The landing waits, as a slow import does, while the pieces keep arriving.
         await let_land.wait()
         facts = rig.sessions.facts(rig.id)
         assert facts is not None
@@ -46,19 +37,14 @@ async def test_a_file_is_received_before_it_is_filed_and_the_two_meet_at_the_end
             await _send_whole(stream, 0, files["a"])
             await _send_whole(stream, 1, files["b"])
 
-            # Both received, neither filed: the answer says both figures.
             view = await _session_view(rig.sessions, rig.id)
             assert (view.received_files, view.sent_files) == (2, 0)
             facts = rig.sessions.facts(rig.id)
             assert facts is not None and facts.back_received_files == 0
         finally:
-            # Never left waiting: a failure above still lets the landing and the rig's end go.
             let_land.set()
         row = await rig.ended()
         assert row.state == "done"
-        # The two meet: each file received was filed, and each filing saw both already received.
-        # (The landing counts a filed file on the row itself, `store.count_landed_on`; this rig's
-        # landing is a stand-in, so the filings are counted here.)
         assert seen_at_filing == [2, 2]
 
 
@@ -110,10 +96,8 @@ _FACTS = LiveFacts(None, None, 0, 0, None, None, 0, received_files=2, back_recei
 @pytest.mark.parametrize(
     ("role", "two_way", "said", "sending", "receiving"),
     [
-        # One way: only the guest receives, and only the guest says a received figure.
         ("guest", False, 2, None, None),
         ("host", False, None, None, None),
-        # Both ways: each side says it on the direction it receives, and never on the one it sends.
         ("guest", True, 2, None, 2),
         ("host", True, None, None, 5),
     ],

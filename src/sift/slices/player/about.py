@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a file carried when somebody sat down with it: its people, tags, Sites and song.
-
-Read once per sitting and only as this viewer may be shown it, since none of it can be read later.
-"""
 
 from __future__ import annotations
 
@@ -13,10 +9,8 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Database
 from sift.slices.player.plays import About, Named
 
-#: The most of each kind one sitting keeps, the first by id.
 MOST_EACH: Final = 64
 
-#: Every person, tag, Site and song on one file; `UNION` names a Site once.
 _LINKS = """
 SELECT 'person' AS kind, person_id AS id FROM asset_people WHERE asset_id = :asset
 UNION
@@ -32,7 +26,6 @@ SELECT 'song', song_id FROM song_files WHERE asset_id = :asset
 
 
 async def about_of(database: Database, access: Repository, viewer: Viewer, asset_id: str) -> About:
-    """What this file carries now, as this viewer may be shown it; the caller opened the file."""
     linked: dict[str, list[str]] = {"person": [], "tag": [], "site": [], "song": []}
     for row in await database.fetch_all(_LINKS, {"asset": asset_id}):
         linked[str(row["kind"])].append(str(row["id"]))
@@ -52,5 +45,4 @@ async def about_of(database: Database, access: Repository, viewer: Viewer, asset
 
 
 def _kept(found: Iterable[tuple[str, str]]) -> tuple[Named, ...]:
-    """One kind's things, by id and at most `MOST_EACH`."""
     return tuple(Named(id_, name) for id_, name in sorted(found)[:MOST_EACH])

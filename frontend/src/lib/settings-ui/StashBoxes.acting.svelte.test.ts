@@ -1,6 +1,3 @@
-/* Acting on the stash-box list: adding one, testing it, replacing its key, deleting it, and the
- * search by name with what it draws of each answer. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { api } from '$lib/api/client';
@@ -43,7 +40,6 @@ async function shown(boxes: unknown[] = [A_BOX]): Promise<HTMLElement> {
 	return host;
 }
 
-/** The form under this title. */
 function form(title: string): HTMLFormElement {
 	const found = [...document.querySelectorAll('form')].find(
 		(one) => one.querySelector('h3')?.textContent?.trim() === title

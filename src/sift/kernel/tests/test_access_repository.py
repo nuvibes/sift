@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The walls' own questions asked of a small library: where a card sits on a filtered wall, the
-newest file under a username, and what a card counts.
-
-Each answer is read through the same statement the wall pages with, so a filter that reached the
-wall and not the position would put a deep link on the wrong page with nothing failing.
-"""
 
 from __future__ import annotations
 
@@ -50,18 +44,14 @@ async def test_a_card_counts_only_the_cells_its_kind_carries(
     with pytest.raises(ValueError, match="no card counts"):
         await access.card_counts(actors.admin, "asset", [world.solo])
     counts = await access.card_counts(actors.admin, "photo_set", [world.photo_set])
-    # The set's file is in a Collection too, and a Photo Set's card has no Collections cell.
     assert set(counts[world.photo_set]) == {"people", "tags", "sites"}
     assert counts[world.photo_set]["people"] == 1
-    # A page of nothing that can be bound as an id draws no card: an empty one would read as
-    # "every row" in the scoped statement.
     assert await access.card_counts(actors.admin, "photo_set", [""]) == {}
 
 
 async def test_a_partner_the_card_has_no_cell_for_is_not_counted_into_one(
     access: Repository, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A card draws the cells its kind declares and no others, whatever else it reaches."""
     monkeypatch.setitem(CARD_TABS, "photo_set", ("tags", "sites"))
     counts = await access.card_counts(actors.admin, "photo_set", [world.photo_set])
     assert set(counts[world.photo_set]) == {"tags", "sites"}
@@ -74,8 +64,6 @@ async def test_a_site_mark_for_nothing_that_is_an_id_is_no_mark(
 
 
 def test_every_live_facet_statement_has_one_filter_seam() -> None:
-    """A narrowed facet panel splices its file filter in at the one seam: none would count the
-    whole library, two would filter one half twice and the other not at all."""
     live = [
         *entities._FACET_STATEMENTS.values(),
         *(one for (stored, *_), one in entities._MATCHED_STATEMENTS.items() if not stored),

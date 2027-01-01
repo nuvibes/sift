@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A User's messages read through the one statement that leaves out what they may not be shown now.
-
-Driven through the real share and take-back writes, so what is proved is what a guest's envelope
-says: a share names its thing, taking it back takes the message and the count with it, a thing
-hidden some other way drops out of the page and the count alike, and the words are built from the
-thing's name now.
-"""
 
 from __future__ import annotations
 
@@ -13,7 +6,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import messages
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.audience import Audience
@@ -43,7 +36,6 @@ def reader(viewer: Viewer, *, hidden_open: bool = False) -> Reader:
 
 
 async def words(database: Database, viewer: Viewer, *, hidden_open: bool = False) -> list[str]:
-    """The reader's list as the sentences they read, newest first."""
     found = await messages.shown(database, reader(viewer, hidden_open=hidden_open), limit=50)
     page = await placed(database, reader(viewer, hidden_open=hidden_open), found.messages)
     names = await names_of(database, page)
@@ -55,7 +47,6 @@ async def unread(database: Database, viewer: Viewer, *, hidden_open: bool = Fals
 
 
 async def settled(sharing: SharingService) -> None:
-    """A wide share's files are filed after the press: until then its message is not shown."""
     if sharing._folding is not None:
         await sharing._folding
 
@@ -77,7 +68,6 @@ async def test_a_share_names_its_thing_and_taking_it_back_takes_the_message(
 
     assert await words(temp_db, actors.guest) == []
     assert await unread(temp_db, actors.guest) == 0
-    # Deleted, not only hidden: sharing it again is a new message, never the old one back.
     rows = await temp_db.fetch_all("SELECT id FROM messages WHERE user_id = ?", (actors.guest.id,))
     assert rows == []
 
@@ -100,8 +90,6 @@ async def test_a_restrict_takes_the_share_message_back(
 async def test_a_thing_hidden_some_other_way_drops_out_of_the_page_and_the_count(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """Taken away by a restrict on the folder its only file is in: no write here knew about the
-    message, so only the read can leave it out."""
     await sharing.share(actors.admin, ObjectType.TAG, world.tag, actors.guest.id, Effect.SHARE)
     await messages.tell(temp_db, actors.guest.id, Kind.OUTSIDE_SIGN_IN)
     assert await unread(temp_db, actors.guest) == 2
@@ -110,7 +98,6 @@ async def test_a_thing_hidden_some_other_way_drops_out_of_the_page_and_the_count
         actors.admin, ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.RESTRICT
     )
 
-    # Counted over the same rows the page is: the one still shown, never the one taken away.
     assert await words(temp_db, actors.guest) == [OUTSIDE]
     assert await unread(temp_db, actors.guest) == 1
     stored = await temp_db.fetch_all(
@@ -122,7 +109,6 @@ async def test_a_thing_hidden_some_other_way_drops_out_of_the_page_and_the_count
 async def test_a_shared_library_folder_is_named_and_linked_only_while_it_may_be_seen(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    # The folder a scan keeps for the library folder itself, above the ones the world starts from.
     folder = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, '', ?)",
@@ -140,7 +126,6 @@ async def test_a_shared_library_folder_is_named_and_linked_only_while_it_may_be_
     (one,) = await placed(temp_db, reader(actors.guest), found.messages)
     assert one.about == Thing("folder", folder)
 
-    # The guest hides that folder themselves, and Hidden is locked: its name is not said.
     await hide(temp_db, "folder", folder, actors.guest.id)
     assert await library_folders(temp_db, reader(actors.guest), [world.root]) == {}
     opened = reader(actors.guest, hidden_open=True)
@@ -217,9 +202,6 @@ async def test_sharing_twice_is_one_message(
     assert await words(temp_db, actors.guest) == ["You were given access to tag"]
 
 
-# --- things shared together are one message ------------------------------------------------------
-
-
 async def _folders_shared(sharing: SharingService, actors: Actors, *folders: str) -> None:
     for folder in folders:
         await sharing.share(actors.admin, ObjectType.FOLDER, folder, actors.guest.id, Effect.SHARE)
@@ -239,7 +221,6 @@ async def test_many_folders_shared_together_are_one_message(
     page = await messages.shown(temp_db, reader(actors.guest), limit=1, offset=1)
     assert (page.total, page.unread) == (2, 2)
 
-    # Taking one back leaves the rest, and the last one left is said by its name again.
     for folder, left in ((world.mid, "2 folders"), (world.leaf, "top")):
         await sharing.revoke(actors.admin, ObjectType.FOLDER, folder, actors.guest.id, Effect.SHARE)
         assert f"You were given access to {left}" in await words(temp_db, actors.guest)
@@ -271,7 +252,6 @@ async def test_a_message_of_many_is_read_and_removed_whole_by_any_of_its_ids(
 
     assert await messages.mark_read(temp_db, guest, one.others[-1].id) is not None
     assert await unread(temp_db, actors.guest) == 0
-    # A share after it was read is a message of its own, unread.
     await _folders_shared(sharing, actors, world.other)
     assert await unread(temp_db, actors.guest) == 1
     assert len(await words(temp_db, actors.guest)) == 2
@@ -293,9 +273,6 @@ async def test_shares_further_apart_are_messages_of_their_own(
         "You were given access to leaf",
         "You were given access to 2 folders",
     ]
-
-
-# --- one User's list is theirs alone -------------------------------------------------------------
 
 
 async def test_nobody_reads_marks_or_removes_another_users_message(
@@ -320,11 +297,7 @@ async def test_a_user_removed_takes_their_messages(
     assert await temp_db.fetch_all("SELECT id FROM messages") == []
 
 
-# --- the time a guest's read takes does not follow what is hidden from them ----------------------
-
-
 async def _steps(path: Any, params: dict[str, object]) -> int:
-    """How many steps of SQLite's machine the one read takes, which grows with the rows it reads."""
     counted = Counted(path)
     try:
         await counted.fetch_all(messages._SHOWN, params)
@@ -336,7 +309,6 @@ async def _steps(path: Any, params: dict[str, object]) -> int:
 async def _taken_back_many(
     temp_db: Database, sharing: SharingService, actors: Actors, count: int
 ) -> None:
-    """`count` tags shared with the guest and taken back again, each through the real writes."""
     for n in range(count):
         tag = new_id()
         await temp_db.execute(
@@ -364,16 +336,12 @@ async def test_a_guests_read_costs_the_same_however_much_was_taken_back(
     assert await _steps(temp_db.path, params) == before
 
 
-# --- what a write refuses, and what the table keeps ----------------------------------------------
-
-
 async def test_a_message_about_an_unknown_kind_of_thing_is_refused(temp_db: Database) -> None:
     async with temp_db.write() as connection:
         with pytest.raises(ValueError, match="cannot be about"):
             await messages.post_message(connection, "u", Kind.SHARED, Thing("password", "x"))
         with pytest.raises(ValueError, match="not a kind"):
             await messages.post_message(connection, "u", "a word", None)  # type: ignore[arg-type]
-        # Nobody to tell: a write Sift began itself.
         await messages.post_message(connection, None, Kind.SHARED, None)
 
 
@@ -436,11 +404,7 @@ async def test_a_prune_tells_the_user_whose_list_lost_a_row_and_nobody_else(
     assert rung == []
 
 
-# --- the files of one press are one message --------------------------------------------------------
-
-
 async def _on_a_disk(database: Database, world: World, how_many: int) -> list[str]:
-    """That many files in the library: one with no place is shown to nobody."""
     files = await some_files(database, how_many)
     async with database.write() as connection:
         await connection.executemany(
@@ -461,7 +425,6 @@ async def _pressed(
 
 
 async def _held(database: Database, viewer: Viewer) -> list[str]:
-    """The reader's sentences, with what each message holds read as the page reads it."""
     asked = reader(viewer)
     found = await messages.shown(database, asked, limit=50)
     page = await messages.with_members(
@@ -474,7 +437,6 @@ async def _held(database: Database, viewer: Viewer) -> list[str]:
 async def test_a_share_past_the_most_unread_is_one_message_and_keeps_the_others(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """The most a User may have unread counts messages, not the files each is about."""
     files = await _on_a_disk(temp_db, world, messages.MOST_UNREAD + 20)
     await sharing.share(actors.admin, ObjectType.TAG, world.tag, actors.guest.id, Effect.SHARE)
     carried: dict[str, Any] = {}
@@ -493,7 +455,6 @@ async def test_a_share_past_the_most_unread_is_one_message_and_keeps_the_others(
     assert len(listed) == messages.MOST_LISTED
     assert listed_of(page[0], listed) == f"{messages.MOST_LISTED} of {len(files)} files"
 
-    # What is taken back or hidden leaves the count, and the last one takes the message.
     await hide(temp_db, "asset", files[0], actors.guest.id)
     await _pressed(sharing, actors, files[1:3], {}, back=True)
     assert f"You were given access to {len(files) - 3} files" in await _held(temp_db, actors.guest)

@@ -1,7 +1,3 @@
-/*
- * A phone's wall of cards as one scroll: rows join after and before what is held as an end comes
- * near, the card on screen stays where it is, and the wall says where it stands.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, tick, untrack } from 'svelte';
 import type { PageAsk } from './anchor';
@@ -10,8 +6,6 @@ import { BETWEEN_CARDS } from './joined-cards.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { pageScroll, scrollingBody } from '$lib/components/shell/page-scroll';
 
-/* A screen 400 by 400 and two cards of 200 by 100 to a row, under a header 50 tall: a page is four
-   rows, four times over. */
 const [SCREEN, TALL, ACROSS, HEADER, PAGE] = [400, 100, 2, 50, 32];
 
 let stop: () => void;
@@ -46,7 +40,6 @@ async function settled() {
 	}
 }
 
-/** Draw the rows as a keyed each would: an element per row, kept while the row is. */
 function draw(rows: readonly string[]) {
 	const had = new Map(
 		[...wall.querySelectorAll<HTMLElement>('.card')].map((one) => [one.textContent, one])
@@ -192,7 +185,6 @@ describe('a joined wall of cards', () => {
 		asks = [];
 		paging.goTo(61);
 		await settled();
-		/* The first card of its row, at the top of the screen, whatever joined over it. */
 		expect(asks[0]).toEqual({ limit: PAGE, offset: 60 });
 		expect(yOf('row-60')).toBe(0);
 		expect(paging.offset).toBeLessThan(60);

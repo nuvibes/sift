@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Acting on one group of faces: deleting, discarding and moving the faces picked or aimed at, the
- * way back for a discarded group, the facial fingerprints question, the picking keys, opening a
- * face's file, and what the page says when the group cannot be read. The server's answers are
- * faked.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -337,7 +331,6 @@ describe('a discarded group', () => {
 		await settle();
 
 		expect(paths()).toEqual(['/faces/groups/pile-1/restore']);
-		// The tabs it moved between are counted again.
 		expect(recount).toHaveBeenCalledWith('faces-to-name');
 		expect(said).toContain('The group of 3 faces is restored');
 		expect(left).toEqual(['/organize/faces-to-name']);

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run that finds a file's only copy gone marks it missing, so the file is owed work once and no
-later run starts a task for it."""
 
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration
 
 @pytest.fixture
 def products(content_store: ContentStore, settings: Settings) -> ProductRegistry:
-    """The fingerprints as Generate counts them, each task reading its file as a real one does."""
 
     async def on() -> bool:
         return True
@@ -80,7 +77,6 @@ def products(content_store: ContentStore, settings: Settings) -> ProductRegistry
 async def _run_now(
     queue: JobQueue, database: Database, capabilities: SystemCapabilities
 ) -> Counter[str]:
-    """One press run to its end: how its file tasks ended, by state."""
     before = {str(row["id"]) for row in await database.fetch_all("SELECT id FROM jobs")}
     await queue.enqueue(GENERATE, {"products": ["fingerprints"]})
     pool = WorkerPool(queue, concurrency=2, capabilities=capabilities)
@@ -144,8 +140,6 @@ async def test_a_drive_that_is_away_marks_no_file_missing(
     monkeypatch: pytest.MonkeyPatch,
     away: str,
 ) -> None:
-    """A drive taken off leaves no folder, or the empty one it was mounted on, and one put back
-    while a task asks has the folder answer after the file did not."""
     asset_id = await a_probed_file(library_root, content_store, settings, "clip.mp4")
     aside = library_root.path.with_name("aside")
     library_root.path.rename(aside)
@@ -179,7 +173,6 @@ async def test_a_drive_that_is_away_marks_no_file_missing(
 
 
 async def _tried(queue: JobQueue, job_id: str) -> None:
-    """Wait until the task has said why it could not read its file."""
 
     async def said() -> bool:
         job = await queue.get(job_id)
@@ -191,7 +184,6 @@ async def _tried(queue: JobQueue, job_id: str) -> None:
 async def test_a_file_given_a_new_place_meanwhile_is_not_marked(
     content_store: ContentStore, library_root: LibraryRoot, settings: Settings
 ) -> None:
-    """A scan can place the moved file between the task's look and its mark: the row is the same."""
     asset_id = await a_probed_file(library_root, content_store, settings, "before.mp4")
     await a_probed_file(library_root, content_store, settings, "other.mp4")
     (looked_for,) = await content_store.locations(asset_id)

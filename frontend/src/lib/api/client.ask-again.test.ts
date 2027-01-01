@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api, onPasswordAsked } from './client';
 
-/* A change refused until the password is given again goes through once it is, as one request. */
-
 const originalFetch = globalThis.fetch;
 
 const ASKS = { 'Sift-Asks': 'password' };
@@ -14,7 +12,6 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 	});
 }
 
-/* Answers in turn, the last one for every request after. */
 function answers(...replies: (() => Response)[]) {
 	const mock = vi.fn(async () => (replies.length > 1 ? replies.shift()! : replies[0])());
 	globalThis.fetch = mock as unknown as typeof fetch;

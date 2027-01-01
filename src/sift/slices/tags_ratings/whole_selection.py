@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tags, stars, hearts and pins over everything a wall matches: what the task does with each page.
-
-A rating, a heart and a pin are one person's own, and the task's row is on a page every admin
-reads, so its words never say which opinion it was."""
 
 from __future__ import annotations
 
@@ -35,13 +31,10 @@ def _tag_words(asked: Mapping[str, Any], put: str, took: str, stop: str) -> Word
 
 
 def _own(title: tuple[str, str], done: tuple[str, str]) -> dict[str, Any]:
-    """The words of something that is only the asker's."""
     return {"title": lambda _asked: Words(*title), "done": lambda _asked: Words(*done)}
 
 
 async def _tag(service: TagService, press: Press) -> Sequence[str]:
-    """One page of a whole selection's tags put on or taken off."""
-    # A tag deleted since the press is left out, and the task ends where every one was.
     tags = [
         one for one in press.asked["tag_ids"] if await service.get(press.viewer, one) is not None
     ]
@@ -75,7 +68,6 @@ async def _tag(service: TagService, press: Press) -> Sequence[str]:
 def register_actions(
     actions: Actions, *, service: TagService, user_state: UserStateStore, reindexer: ReindexSeam
 ) -> None:
-    """Declare what may be done to a whole selection here. Called once, at start."""
 
     async def tag(press: Press) -> Sequence[str]:
         return await _tag(service, press)

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The manifest: an offer as Sift's groups, each with its totals, and a state that moves as the
-swap goes. Pure: an offer in, rows out."""
 
 from __future__ import annotations
 
@@ -67,7 +65,6 @@ def _offer() -> Offer:
             _file("s3", site="Northlight Media", username="nl.extras"),
             _file("m1", song=OfferedSong(name="Summer song")),
             _file("l1", kind="video", duration_ms=5000, size=30),
-            # A Site the offer does not list is a lie, and the file is loose.
             _file("l2", site="Nowhere"),
         ],
     )
@@ -75,7 +72,6 @@ def _offer() -> Offer:
 
 def test_a_file_sits_under_every_person_on_it_else_under_one_other_group() -> None:
     groups = grouping(_offer())
-    # Every person, even one offered for faces alone; then the Sites, Songs and loose that hold any.
     assert groups.keys == ("person:0", "person:1", "person:2", "site:0", SONGS, LOOSE)
     assert groups.members["person:0"] == (0, 1)
     assert groups.members["person:1"] == (1, 2)
@@ -144,7 +140,6 @@ def test_the_state_moves_from_offered_to_landed_on_the_receiver() -> None:
     def states(progress: Progress) -> dict[str, str]:
         return {row.key: row.state for row in manifest_of(offer, groups, progress, held=held)}
 
-    # Taken: Ava's two and the loose two; Northlight skipped.
     wanted = (0, 1, 7, 8)
     assert states(Progress(answered=True, wanted=wanted))["site:0"] == "skipped"
     assert states(Progress(answered=True, wanted=wanted))["person:0"] == "waiting"
@@ -155,7 +150,6 @@ def test_the_state_moves_from_offered_to_landed_on_the_receiver() -> None:
         1,
         1,
     )
-    # A done file outside what was wanted, or past the offer, is not counted anywhere.
     landed = Progress(answered=True, wanted=wanted, done=(0, 1, 7, 3, 99), failed=(8,))
     drawn = {row.key: row for row in manifest_of(offer, groups, landed, held=held)}
     assert drawn["person:0"].state == "landed" and drawn[LOOSE].failed == 1

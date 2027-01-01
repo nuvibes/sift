@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A group's own page, when the group looks like somebody a facial fingerprints file holds and
- * making people from fingerprints is off: the page asks the card's question above the group's row,
- * one press makes the person, and then it says who was made as a link to them. Naming the group as
- * somebody else stays on the row below, second to the question. The server's answers are faked.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

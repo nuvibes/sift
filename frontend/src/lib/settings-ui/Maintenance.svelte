@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Maintenance: the dials, the one-off jobs, and the ways in to the piles they govern. */
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { onMount } from 'svelte';
 	import { jobChanges, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -31,19 +30,15 @@
 
 	const tidy = new Tidy();
 
-	/* How many rows the Cleanup list had, kept for the room its placeholder takes next time. */
 	const CLEANUP_ROWS = 'maintenance.cleanup';
 	$effect(() => {
 		if (tidy.loaded) rememberRows(CLEANUP_ROWS, tidy.worthDoing.length);
 	});
 
-	/* How long quarantined files are kept: the one registered setting on this pane. */
 	const KEEP_DAYS_KEY = 'quarantine.keep_days';
 	const panel = new SettingsPanel();
 	onMount(() => void panel.load());
 
-	/* How alike two files must be and which copy stays are Organize's Near duplicates controls,
-	   drawn beside the groups they decide; removing extra copies is on Exact duplicates. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			const label = key.startsWith('dedup.') ? panel.entry(key)?.label : undefined;
@@ -54,13 +49,11 @@
 		})
 	);
 
-	/* The log: what it records and how much disk it may use. */
 	let tidying = $state<Leftovers | null>(null);
 	let tidyOpen = $state(false);
 
 	async function askToTidy(one: Leftovers) {
 		const listing = tidy.list(one);
-		// One file is asked about by its name, so its name is read first.
 		if (one.count === 1) await listing;
 		tidying = one;
 		tidyOpen = true;
@@ -70,8 +63,6 @@
 		if (tidying) await tidy.run(tidying);
 	}
 
-	/* The two sentences in front of an irreversible button: what is deleted, and what goes with it.
-	   Which folders, and what these are, are folded under More about this. */
 	const tidyConsequence = $derived.by(() => {
 		if (!tidying) return '';
 		const frees = tidying.frees_bytes ? formatBytes(tidying.frees_bytes) : null;
@@ -82,7 +73,6 @@
 		return `${said} ${tidying.lost}`;
 	});
 
-	/* The files under the count: how many can be named, less what is in Hidden. */
 	const tidyFiles = $derived.by(() => {
 		const at = tidy.listing;
 		if (!tidying || !at || at.name !== tidying.name || at.first.length === 0) return null;
@@ -93,20 +83,13 @@
 
 	let problem = $state<string | undefined>(undefined);
 
-	/* Loaded on arrival, and again whenever the library's shape changes underneath. */
 	$effect(() => {
 		void libraryChanges.generation;
-		/* No duplicate read here: loading BOTH duplicate lists for two counts beside two buttons
-		   means, on a large library, clustering every pending pair every time somebody opens
-		   Maintenance to change something else entirely. */
 		void tidy.load();
 	});
 
-	/* And the tidy list again whenever the queue moves: the counts that read the disk are taken
-	   by a job, and the moment it finishes is the moment the numbers change. */
 	whenChanged(jobChanges, () => void tidy.load());
 
-	/* While a Cleanup task runs, its bar is asked about every few seconds, whatever rings. */
 	const FOLLOW_EVERY_MS = 2000;
 	$effect(() => {
 		if (!tidy.following) return;
@@ -118,28 +101,22 @@
 		await tidy.survey();
 	}
 
-	/* Under the survey row's help: when the counts that read the disk were last taken, or that
-	   they are being taken, or that they never have been. */
 	const surveyStanding = $derived.by(() => {
 		if (tidy.surveying) return COPY.survey.counting;
 		if (tidy.lastSurveyed === null) return COPY.survey.never;
 		return COPY.survey.counted(describeLastChecked(tidy.lastSurveyed));
 	});
 
-	/* What a row's figure says. A count that has never been taken says so, rather than reading
-	   as nothing to remove. */
 	function standing(one: Leftovers): string {
 		if (one.count === null) return COPY.survey.never;
 		if (one.count === 0) return COPY.none;
 		const said = COPY.howMany(one.count, one.noun, one.nouns);
 		const figure = one.frees_bytes ? COPY.toFree(said, formatBytes(one.frees_bytes)) : said;
-		// The confirm quotes this count, so an old one is counted again before it is deleted from.
 		return one.stale && one.surveyed_at
 			? COPY.survey.old(figure, describeLastChecked(one.surveyed_at))
 			: figure;
 	}
 
-	/* Why a row's Delete is greyed. */
 	function whyNoDelete(one: Leftovers): string {
 		if (one.running) return GREYED.deleteRunning;
 		if (one.count === 0) return GREYED.nothingToDelete;
@@ -161,7 +138,6 @@
 		problem = await tidy.rebuildPreviews();
 	}
 
-	/* Beside the button: how many files it is about, or what the last press did. */
 	const rebuildStanding = $derived.by(() => {
 		if (tidy.rebuilding !== null) return COPY.rebuild.queued(tidy.rebuilding);
 		if (tidy.rebuildable === null)
@@ -169,7 +145,6 @@
 		return COPY.files(tidy.rebuildable);
 	});
 
-	/* Beside the preview button. */
 	const restyleStanding = $derived.by(() => {
 		if (tidy.restyling) return COPY.restyle.generating;
 		if (tidy.restyleable === null)
@@ -182,14 +157,8 @@
 <section>
 	<PaneLede text={COPY.lede} />
 
-	<!-- One line, and assertive: these are failures, and `status` is the polite register that a
-	     screen reader may hold until it is finished with whatever else it was saying. -->
 	<Problem message={problem} />
 
-	<!-- ------------------------------------------------------------------ upkeep -->
-	<!-- Three acts that remove no data, as the page's first group under a heading of its own, so
-	     the pane reads as three groups and only Cleanup deletes. Each is minutes of the machine on
-	     a large library, so each says how much it is about before it is pressed. -->
 	<SettingGroup heading={COPY.upkeep.name}>
 		<ActionRow
 			label={COPY.optimize.name}
@@ -229,12 +198,7 @@
 		/>
 	</SettingGroup>
 
-	<!-- ------------------------------------------------------------------ tidy up -->
-	<!-- One group: the count row first, then the list of tidyings the counts are about, with the
-	     line between rows. -->
 	<SettingGroup id="maintenance.tidy" heading={COPY.cleanup.name} help={COPY.cleanup.help}>
-		<!-- The counts that read the disk are taken on request, as a job, and kept: reading every
-		     picture Sift has made takes seconds on a fast disk and much longer on a share. -->
 		<ActionRow
 			id="maintenance.survey"
 			label={COPY.survey.name}
@@ -272,15 +236,9 @@
 						{withinSentence(tidy.lastRun.title)}.
 					</p>
 				{/if}
-				<!-- Every kind is listed, including the ones with nothing to remove. -->
 				{#each tidy.worthDoing as one (one.name)}
-					<!-- The count is the row's value and Delete its verb, disabled at none: the row says
-				     what the control is FOR even when there is nothing for it to do. The server's
-				     description is one sentence of help and the rest under More about this. -->
 					{@const said = splitHelp(one.detail, 1)}
 					{@const run = tidy.runs[one.name]}
-					<!-- The count stays beside Delete; what the last run did and which folders the
-				     count is in are read when wanted, so they are folded with the rest. -->
 					{@const lastNote = run && isFinished(run.state) ? run.note : null}
 					{#snippet more()}
 						{#if said.more}<p>{said.more}</p>{/if}
@@ -303,7 +261,6 @@
 						onclick={() => void askToTidy(one)}
 					>
 						{#if run && !isFinished(run.state)}
-							<!-- The task's own count over its total, and Time left once there is a pace. -->
 							<ProgressBar
 								value={run.state === 'running' ? run.fraction * 100 : null}
 								label={one.title}
@@ -322,16 +279,12 @@
 		</HeldRoom>
 	</SettingGroup>
 
-	<!-- ------------------------------------------------------------------- quarantine -->
-	<!-- How long they are kept. The sweep runs by itself once a day in quiet hours and shows in
-	     Activity; nobody decides when, so no When is drawn for it. -->
 	<SettingGroup
 		id="maintenance.quarantine"
 		heading={COPY.quarantine.name}
 		help={COPY.quarantine.help}
 	>
 		{#each panel.pick(KEEP_DAYS_KEY) as entry (entry.key)}
-			<!-- What the sweep does closes the row's own fold: a second one stood right over it. -->
 			<SettingRow
 				entry={{
 					...entry,
@@ -373,7 +326,6 @@
 	onconfirm={doTidy}
 />
 
-<!-- What the count is made of, read before it goes: the library folders, and the files by name. -->
 {#snippet tidyOpens()}
 	{#if tidying?.places?.length}
 		<p class="opens"><HistorySentence pieces={COPY.tidy.places(tidying.places).map(pieceOf)} /></p>
@@ -397,8 +349,6 @@
 		/>{/if}
 {/snippet}
 
-<!-- The log is Activity's Log tab. See `Logs.svelte`. -->
-
 <style>
 	.total {
 		margin: 0 0 var(--space-4);
@@ -412,7 +362,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* Machine facts line up in a column, so a stack of sizes can be read down rather than across. */
 	.data {
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;

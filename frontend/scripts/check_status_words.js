@@ -1,7 +1,3 @@
-// Work's state is said in the decided words on every screen: the Badge's own and Up to date.
-// A string whose first clause is a retired status word, once its count is taken off, is counted
-// (`lib/status-words.js`, the lists in `tests/gates/data/vocabulary.json`). A ratchet held at zero.
-
 import { readFile } from 'node:fs/promises';
 
 import { copyIn } from './lib/copy.js';
@@ -27,7 +23,6 @@ for (const path of await everyFile(SOURCE, ['.svelte', '.ts'])) {
 	}
 }
 
-// A reader that found nothing would hold the count at zero and pass forever.
 if (strings < 3000) {
 	console.error(`status words: read only ${strings} strings, which cannot be right.`);
 	process.exit(1);

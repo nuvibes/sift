@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one path bytes take to become an asset: verify, copy into a folder, record, queue its work.
-Every origin comes through `import_file`, so the ingress gate has exactly one caller."""
 
 from __future__ import annotations
 
@@ -41,43 +39,30 @@ from sift.kernel.storage_waits import Abandoned, Waited, between, copy_bytes
 
 log = get_logger(__name__)
 
-#: Queued once a file is in; probing starts the thumbnail and the rest itself.
 PROBE = "probe"
 
-#: Staged bytes wait here, inside the data directory, which no library root may overlap.
 STAGING_DIR_NAME = "imports"
 
 
 class ImportOutcome(NamedTuple):
-    """What an import turned out to be: a new asset, a duplicate, or bytes already in a visible
-    folder."""
-
     asset_id: str
     location_id: str
     was_duplicate: bool
     already_at: str | None = None
 
 
-#: Origins whose bytes land once: a second copy of a dropped file is a twin to clean up.
 _LANDS_ONCE = frozenset({Origin.UPLOAD, Origin.DROP, Origin.PASTE})
 
 
-# --- where a captured item goes -----------------------------------------------------------------
-
-
 class Route(StrEnum):
-    """What to do with a captured item: fetch its source, or take its bytes."""
-
     DOWNLOAD = "download"
     IMPORT = "import"
 
 
-# Schemes that Sift cannot fetch: in-page bytes, a path on another machine, or never media.
 _UNFETCHABLE_SCHEMES = frozenset({"blob", "data", "file", "javascript", "about"})
 
 
 def usable_source_url(candidate: str) -> bool:
-    """Whether a string is a source Sift can fetch, rather than local bytes in a URL's shape."""
     text = candidate.strip()
     if not text:
         return False
@@ -89,16 +74,11 @@ def usable_source_url(candidate: str) -> bool:
 
 
 def route_capture(*, url: str | None, has_bytes: bool) -> Route | None:
-    """Decide where a captured item goes, preferring a fetchable URL to the thumbnail bytes a drag
-    carries."""
     if url is not None and usable_source_url(url):
         return Route.DOWNLOAD
     if has_bytes:
         return Route.IMPORT
     return None
-
-
-# --- taking a file in ---------------------------------------------------------------------------
 
 
 async def import_file(
@@ -111,16 +91,11 @@ async def import_file(
     reindexer: ReindexSeam,
     probe_priority: int = DEFAULT_PRIORITY,
 ) -> ImportOutcome:
-    """Take one untrusted file in: verify it, copy it into a folder, record it, and queue its work.
-
-    `probe_priority` is the urgency of the file's read, which its later work inherits."""
     destination = await resolve_destination(ctx.library, dest_folder_id)
 
     checked = await asyncio.to_thread(verify_ingress, path, origin=origin, settings=settings)
     await verify_format(checked, settings=settings)
 
-    # Every way in passes here, so this is where the copy loses where it was made. After the gate,
-    # before hashing.
     unplaced = await asyncio.to_thread(places.remove_places, checked.path, checked.path.parent)
     if unplaced is not None:
         try:
@@ -136,7 +111,6 @@ async def import_file(
         finally:
             await asyncio.to_thread(places.discard, unplaced)
 
-    # Checked before the copy, so a file handed over twice lands once.
     if origin in _LANDS_ONCE and (known := await _already_here(checked, ctx)) is not None:
         log.info("capture.already_here", asset_id=known.asset_id, origin=str(origin))
         return known
@@ -153,17 +127,13 @@ async def import_file(
     )
 
     if ingested.asset_is_new:
-        # While the bytes are still local: the one affordable chance to read the whole file. Only
-        # for new bytes.
         await landing.landed(
             path, ingested.asset.identity, settings=settings, root_id=destination.root.id
         )
         await _kept_for_the_passes(ctx, path, copied, ingested.asset, settings)
-        # Counted new by its probe, which counts it as a file.
         await ctx.enqueue_child(
             PROBE, {"asset_id": ingested.asset.id, "new": True}, priority=probe_priority
         )
-        # So a new file can be found by its name before anything rebuilds the index.
         await reindexer.touched(ingested.asset.id)
 
     log.info(
@@ -180,15 +150,12 @@ async def import_file(
     )
 
 
-#: A video up to this size landed on a share is kept local too, as the take-in keeps one.
 KEEP_VIDEOS_UP_TO = 64 * 1024**2
 
 
 async def _kept_for_the_passes(
     ctx: JobContext, source: Path, landed_at: Path, asset: Asset, settings: Settings
 ) -> None:
-    """Bytes landed on a share stay readable here: the probe and the passes read the cache's copy,
-    never the share. Best effort: without it they read the share, as they always could."""
     if not lanes.storage_for(landed_at).remote:
         return
     if asset.media_type != Kind.IMAGE and (asset.size_bytes or 0) > KEEP_VIDEOS_UP_TO:
@@ -210,7 +177,6 @@ async def _kept_for_the_passes(
 
 
 async def _already_here(checked: IngressResult, ctx: JobContext) -> ImportOutcome | None:
-    """The present place these bytes already sit in the library, by identity, or None to land them."""
     known = await ctx.content.resolve_by_identity(await identity_file(checked))
     if known is None:
         return None
@@ -229,14 +195,12 @@ async def _already_here(checked: IngressResult, ctx: JobContext) -> ImportOutcom
     )
 
 
-# Untrusted names are rebuilt from safe characters: no separators, no control bytes.
 _UNSAFE_IN_NAME = re.compile(r"[^A-Za-z0-9._ ()\-]")
 _MAX_NAME = 128
 _LONGEST_EXTENSION = 10
 
 
 def safe_name(name: str) -> str:
-    """A filename with no path in it; a long name is cut in its stem so the extension survives."""
     cleaned = _UNSAFE_IN_NAME.sub("_", name).strip().lstrip(".")
     if len(cleaned) > _MAX_NAME:
         stem, dot, extension = cleaned.rpartition(".")
@@ -251,14 +215,12 @@ SCREENSHOT_MARK = "-ss"
 
 
 def screenshot_name(of: str, taken: str) -> str:
-    """A screenshot's name: `<stem>-ss.<extension>`, the extension being the picture's own."""
     stem = of.rpartition(".")[0] or of
     extension = taken.rpartition(".")[2] if "." in taken else "png"
     return safe_name(f"{stem}{SCREENSHOT_MARK}.{extension}")
 
 
 async def _copied_in(source: Path, destination: Destination) -> tuple[str, os.stat_result]:
-    """`_copy_into_folder`, once the write door allows the folder; refused with its sentence."""
     root_path = Path(destination.root.abs_path)
     nearest = partial(_nearest_folder, root_path, destination.rel_dir)
     try:
@@ -273,9 +235,6 @@ async def _copied_in(source: Path, destination: Destination) -> tuple[str, os.st
 def _landed_in_time(
     copy: Callable[[tuple[Waited, Waited]], str], root_path: Path, here: Waited, there: Waited
 ) -> tuple[str, os.stat_result]:
-    """The copy, and its stamp: read from it, or the first rescan would gate and digest every
-    import again. One finished after it was given up on is removed, so the retry's is the only
-    copy. Blocking."""
     rel_path = copy((here, there))
     landed = root_path / rel_path
     try:
@@ -289,7 +248,6 @@ def _landed_in_time(
 
 
 def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
-    """The destination folder, or the nearest folder above it that is there. Blocking."""
     here = root_path / rel_dir if rel_dir else root_path
     while here != root_path and not os.path.isdir(system_path(here)):
         here = here.parent
@@ -299,8 +257,6 @@ def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
 def _copy_into_folder(
     source: Path, root: Root, rel_dir: str, sides: tuple[Waited, Waited] | None = None
 ) -> str:
-    """Copy verified bytes into a root's folder without overwriting anything; return the relative
-    path. `sides` is what the copy asks the staged file's disk and the library's."""
     here, there = sides or (Waited(), Waited())
     root_path = Path(root.abs_path)
     with here:
@@ -309,11 +265,10 @@ def _copy_into_folder(
         base = _made_folder(root, root_path, rel_dir, size)
         target = _claim_unique_path(base, safe_name(source.name))
     try:
-        # The bytes alone: a network share can refuse the chmod after the bytes are written.
+        # quirk: A network share can refuse a chmod after the bytes of a file are written
         with _both_open(source, target, here, there) as (reading, writing):
             copy_bytes(reading, writing, here, there)
     except (OSError, Abandoned) as error:
-        # This path was created by O_EXCL above, so it holds only our half-written bytes.
         with suppress(FileNotFoundError):
             os.unlink(system_path(target))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         if is_disk_full(error):
@@ -323,8 +278,6 @@ def _copy_into_folder(
 
 
 def _made_folder(root: Root, root_path: Path, rel_dir: str, size: int) -> Path:
-    """The destination folder, made, on a disk with room for `size` bytes. Blocking."""
-    # Checked first: mkdir(parents=True) on a vanished root would try to recreate the library.
     if not os.path.isdir(system_path(root_path)):
         raise NoDestination(
             f'Sift can\'t find the folder "{root.name}". Check that its drive is connected,'
@@ -337,7 +290,6 @@ def _made_folder(root: Root, root_path: Path, rel_dir: str, size: int) -> Path:
     base = root_path / rel_dir if rel_dir else root_path
     os.makedirs(system_path(base), exist_ok=True)
 
-    # A symlinked subfolder could point outside the root; the lexical check below cannot see that.
     try:
         confine(root_path, base)
     except PathEscape as exc:
@@ -357,10 +309,9 @@ def _both_open(
         with writing:
             yield reading, writing
             with there:
-                writing.close()  # a share writes out here what it was still holding
+                writing.close()
 
 
-#: Room left on a library's disk after a file lands, so the disk is never filled to the last byte.
 ROOM_TO_SPARE = 256 * 1024**2
 
 
@@ -372,7 +323,6 @@ def _no_room(folder: str) -> str:
 
 
 def _claim_unique_path(directory: Path, name: str) -> Path:
-    """Reserve a free path for `name` atomically (O_EXCL), numbering to avoid a clash."""
     candidate = directory / name
     stem, suffix = candidate.stem, candidate.suffix
     attempt = 0

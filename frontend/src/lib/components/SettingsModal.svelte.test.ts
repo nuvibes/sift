@@ -1,7 +1,3 @@
-/* Settings as somebody opens it: the panel over the app, its way out, and each section's pane
- * drawn whole inside it with the section's own title. The server is out of reach, so every pane
- * shows what it shows before (or without) an answer. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -24,7 +20,6 @@ const SettingsModal = (await import('./SettingsModal.svelte')).default;
 
 let host: HTMLElement | undefined;
 let drawn: Record<string, unknown> | undefined;
-/** What the server answers, by path; anything else is out of reach. */
 let answers: Record<string, unknown> = {};
 
 beforeEach(() => {
@@ -57,7 +52,6 @@ async function open(section: string, onclose = () => {}): Promise<HTMLElement> {
 }
 
 function title(where: HTMLElement): string {
-	/* The heading's text after its icon. */
 	const heading = where.querySelector('.section-body h1, .section-body h2')?.textContent ?? '';
 	return heading.replace(/^[^A-Za-z]+/, '').trim();
 }
@@ -82,11 +76,9 @@ describe('the panel', () => {
 		phoneWidth.yes = true;
 		const where = await open('get-to-know');
 		const panel = where.querySelector<HTMLElement>('[role="dialog"]') as HTMLElement;
-		// No veil to lie over the bar, and the bar is not shut out of what a reader can reach.
 		expect(where.querySelector('.veil')).toBeNull();
 		expect(panel.hasAttribute('aria-modal')).toBe(false);
 
-		// Tab goes on from the last control, to the bar.
 		const focusable = panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
 		focusable[focusable.length - 1].focus();
 		const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });

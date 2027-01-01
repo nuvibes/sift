@@ -1,11 +1,6 @@
 <script lang="ts">
-	/* DRESSED BY: .player-bar. MediaStage positions and fades the bar it renders. Where the bar SITS
-	   on the picture, and whether it is visible, are the stage's business rather than the bar's. */
+	/* DRESSED BY: .player-bar. MediaStage positions and fades the bar it renders. Where the bar SITS */
 
-	/*
-	 * The bar along the bottom of a picture, for the player and every cell: scrub line on top, then
-	 * the row; every press always drawn, dimmed when it cannot act.
-	 */
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { MORE_CONTROLS, sentenceOf } from '$lib/tips/hints';
 	import type { Snippet } from 'svelte';
@@ -24,7 +19,6 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	interface Props {
-		/* --- the scrubber */
 		position: number;
 		duration: number;
 		sheet?: SpriteSheet | null;
@@ -35,52 +29,34 @@
 		onseek: (seconds: number) => void;
 		onmark?: (which: 'a' | 'b', seconds: number) => void;
 		scrubberLabel?: string;
-		/**
-		 * False for a picture; DIMMED, never removed, so the bar keeps its shape whatever is
-		 * playing.
-		 */
 		seekable?: boolean;
-		/** Why the timeline is dimmed, one sentence; a picture's by default. */
 		seekWhy?: string;
 		sound?: boolean;
 		soundWhy?: string;
 
-		/* --- the transport */
 		playing: boolean;
 		onplay: () => void;
 		playable?: boolean;
 		playWhy?: string;
-		/**
-		 * False for a photograph; apart from `seekable` and `playable`, which a cell's still and a
-		 * held GIF split.
-		 */
 		timed?: boolean;
 		onback?: () => void;
 		onforward?: () => void;
 		backLabel?: string;
 		forwardLabel?: string;
-		/** Absent on Theater's bar, whose drawer holds them. */
 		shuffle?: ShuffleControl;
 		repeat?: RepeatControl;
-		/** For each tooltip's key (`keyOf`). */
 		keyboard?: Keyboard;
-		/** The theater's keeps the clocks' room, so the bar never changes width. */
 		variant?: 'player' | 'theater';
-		/** The transport is being POINTED AT; the caller draws what that means (a wall's wash). */
 		onaim?: (aiming: boolean) => void;
 
-		/* --- the sound */
 		muted: boolean;
 		volume: number;
 		onmute: () => void;
 		onvolume: (level: number) => void;
 
 		compact?: boolean;
-		/** A phone's still: the presses on one row, without a track or a sound it can never have. */
 		oneRow?: boolean;
 
-		/* --- what this caller has that the other does not */
-		/** Drawn at the start of the transport row, told what the rest of it takes, so it folds first. */
 		lead?: Snippet<[number]>;
 		tray?: Snippet;
 		trayLabel?: string;
@@ -88,7 +64,6 @@
 		trailing?: Snippet;
 		below?: Snippet;
 
-		/** The frame must be told, or it fades from under the hand. */
 		onhold?: (event?: PointerEvent) => void;
 		onrelease?: () => void;
 	}
@@ -138,10 +113,6 @@
 		onrelease
 	}: Props = $props();
 
-	/*
-	 * The drawer opens under the pointer and on a press; a press shuts only what a press opened. A
-	 * finger only presses.
-	 */
 	let trayOpen = $state(false);
 	let trayPressed = false;
 	let trayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -169,9 +140,7 @@
 		trayOpen = true;
 	}
 
-	/* A transparent strip reaches down to the button, so the path never leaves the drawer. */
 	function releaseTray() {
-		// Not while a menu opened from inside it is up (`menuOpenIn`), asked of the page.
 		if (menuOpenIn(root)) return;
 		if (trayTimer) clearTimeout(trayTimer);
 		trayTimer = null;
@@ -179,7 +148,6 @@
 		trayPressed = false;
 	}
 
-	/* Every menu trigger says `aria-expanded`, so any menu in the drawer holds it. */
 	function menuOpenIn(bar: HTMLElement | null): boolean {
 		return bar?.querySelector('[aria-expanded="true"]:not([data-drawer-toggle])') != null;
 	}
@@ -205,7 +173,6 @@
 		return () => watcher.disconnect();
 	});
 
-	/* Not released once the bar has gone, or the stage wakes it again. */
 	let heldByMenu = false;
 	$effect(() => {
 		if (menuUp === heldByMenu) return;
@@ -215,7 +182,6 @@
 		else if (stage?.showing !== false) onrelease?.();
 	});
 
-	/* The pointer on a menu the bar opened is the pointer on the bar. */
 	$effect(() => {
 		if (!menuUp) return;
 		let onMenu = false;
@@ -237,12 +203,10 @@
 		return () => document.removeEventListener('pointermove', follow);
 	});
 
-	/* No focus on a mouse press, so no ring; Tab still shows it. Buttons only, never a finger's. */
 	function keepFocusOff(event: PointerEvent) {
 		if ((event.target as HTMLElement | null)?.closest('button')) keepFocusOnPress(event);
 	}
 
-	/* One object for the aim handlers, empty when the caller wants none. */
 	const aims = $derived(
 		onaim
 			? {
@@ -254,7 +218,6 @@
 			: {}
 	);
 
-	/* Escape shuts the drawer ONLY while it is open, on the window; one a menu answered is the menu's. */
 	function shutOnEscape(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || !trayOpen || !keystrokeIsUnanswered(event)) return;
 		event.preventDefault();
@@ -298,7 +261,6 @@
 	});
 </script>
 
-<!-- `player-bar` is how the stage finds it; held up under the pointer. -->
 <div
 	bind:this={root}
 	class="bar player-bar"
@@ -310,10 +272,6 @@
 	onpointerleave={() => onrelease?.()}
 	onpointerdown={keepFocusOff}
 >
-	<!--
-	The scrub line on its own row, the whole width, with the clock on it except on a narrow bar or a
-	photograph.
-	-->
 	{#if !oneRow}
 		<ScrubLine
 			{position}
@@ -346,7 +304,6 @@
 			</div>
 		{/if}
 
-		<!-- Each control's key comes from the act table (`Transport`). -->
 		<div class="middle">
 			<Transport
 				{playing}
@@ -372,12 +329,7 @@
 		{/if}
 
 		<div class="side end">
-			<!--
-			Mute and level, one control: the level pops out of the speaker; dropped in a small
-			panel.
-			-->
 			{#if !compact && !oneRow}
-				<!-- `off` with no sound, every control refused. -->
 				<div
 					class="volume"
 					class:off={!sound}
@@ -386,7 +338,6 @@
 					onpointerenter={(event) => onhold?.(event)}
 					onpointermove={(event) => onhold?.(event)}
 				>
-					<!-- The key only while the control can act. -->
 					<Hint
 						heading={muted ? ACTS.unmute : ACTS.mute}
 						sentence={sound ? '' : sentenceOf(soundWhy)}
@@ -400,7 +351,6 @@
 							onclick={onmute}
 						/>
 					</Hint>
-					<!-- Hover and focus both. -->
 					<div class="level-pop">
 						<span class="reading" aria-hidden="true">{volume}%</span>
 						<Hint onlyWhy heading="Volume" sentence={sound ? '' : sentenceOf(soundWhy)}>
@@ -443,7 +393,6 @@
 					/>
 
 					{#if trayOpen}
-						<!-- The bridge reaches down to the button. -->
 						<div class="bridge" class:wide={variant === 'theater'}>
 							<Panel inset="sm" corner="lg" elevated>{@render tray()}</Panel>
 						</div>
@@ -467,9 +416,7 @@
 		display: grid;
 		gap: var(--space-1);
 		padding: var(--space-2) var(--space-3);
-		/* The one place backdrop-blur is allowed. */
 		backdrop-filter: blur(var(--blur-glass));
-		/* Faded in at the top: a hard scrim edge is a line across the picture. */
 		background: linear-gradient(
 			to top,
 			var(--sift-scrim-strong) 55%,
@@ -498,7 +445,6 @@
 		min-inline-size: max-content;
 	}
 
-	/* `minmax(0, 1fr)` lets the row shrink; a caller may set the columns. */
 	.row {
 		position: relative;
 		display: grid;
@@ -581,19 +527,14 @@
 			visibility var(--dur-fast) var(--ease);
 	}
 
-	/* `:has(:focus-visible)`: `:focus-within` matches a click and pins the level open. */
 	.volume:hover .level-pop,
 	.volume:has(:focus-visible) .level-pop {
 		opacity: 1;
 		visibility: visible;
 	}
 
-	/* DRESSED BY: .level (`Slider` draws the track and the thumb; this file only says how tall the
-	   column is, which is a fact about the popup it stands in). */
+	/* DRESSED BY: .level (`Slider` draws the track and the thumb; this file only says how tall the */
 	.level-pop :global(.level) {
-		/*
-		 * Physical: a vertical writing mode swaps the axes, and `inline-size` would be the height.
-		 */
 		width: 22px;
 		height: 104px;
 	}
@@ -611,7 +552,6 @@
 		flex: none;
 	}
 
-	/* On the button's TRAILING edge, or a cell's frame clips the last icon. */
 	.bridge {
 		position: absolute;
 		inset-block-end: 100%;
@@ -620,7 +560,6 @@
 		padding-block-end: var(--space-2);
 	}
 
-	/* Three columns; a direct child of `.bridge`, so it reaches only this drawer. */
 	.bridge > :global(.panel) {
 		grid-template-columns: repeat(3, auto);
 		gap: var(--space-1);

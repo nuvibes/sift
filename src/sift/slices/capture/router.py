@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The front door for bytes: drop, paste, upload, and a dragged-in link.
-
-Three ways in, one rule shared between them. A file's bytes are staged and queued for import; a
-usable link is handed to the downloader, which fetches the original and then feeds it through the
-same import. Where both a link and bytes arrive together, which is what dragging an image out of
-a browser tab gives, the link wins, because it fetches the full-resolution original rather than
-the thumbnail the drag carried.
-
-All of it is admin-only. Adding content decides what sits in the library, and the link path reaches
-the downloader, which fetches from the internet on the server's behalf: neither is a guest's to
-do. What a route may not do is import a file itself: reading and writing the content tables happens
-with no permission check, which belongs to a job, so a route stages and queues and no more.
-"""
 
 from __future__ import annotations
 
@@ -50,7 +37,6 @@ def _service(request: Request) -> CaptureService:
 
 
 def _downloader(request: Request) -> UrlImporter | None:
-    """The downloader, if it is wired. It is a separate feature and may not be present yet."""
     return part_or_none(request, URL_IMPORTER)
 
 
@@ -133,8 +119,6 @@ async def import_clipboard(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Add a link or a file first.")
 
     if decision is Route.DOWNLOAD:
-        # route_capture returns DOWNLOAD only for a usable url, and IMPORT only when bytes are here;
-        # the casts state that guarantee to the type checker rather than re-checking it at runtime.
         download_id = await _submit_download(
             request, url=cast(str, url), dest_folder_id=dest_folder_id, requested_by=viewer.id
         )
@@ -152,10 +136,6 @@ async def import_clipboard(
 async def _submit_download(
     request: Request, *, url: str, dest_folder_id: str | None, requested_by: str
 ) -> str:
-    """Resolve the destination and hand the link to the downloader, or refuse if it is not wired.
-
-    `requested_by` is the user who captured the link, so its landing is recorded as theirs.
-    """
     downloader = _downloader(request)
     if downloader is None:
         raise HTTPException(

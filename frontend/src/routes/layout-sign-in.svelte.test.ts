@@ -1,4 +1,3 @@
-/* After a sign-in, the shell asks each of its own questions once. */
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -16,7 +15,6 @@ vi.mock('$app/state', () => {
 });
 
 vi.mock('$app/navigation', async () => {
-	/* The stand-in above, which carries plain strings rather than the generated route names. */
 	const { page } = (await import('$app/state')) as unknown as {
 		page: { url: URL; route: { id: string | null } };
 	};
@@ -107,7 +105,6 @@ async function settle(rounds = 40) {
 }
 
 it('asks the settings, the benchmark and the live mark once each after a sign-in', async () => {
-	/* The screen in front reads the settings for itself, as Browse does. */
 	const children = createRawSnippet(() => ({
 		render: () => '<div></div>',
 		setup: () => {
@@ -116,7 +113,6 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	}));
 	const shell = mount(Layout, { target: document.body, props: { children } });
 	flushSync();
-	/* The sign-in screen's question goes out beside who this is, not after its answer. */
 	expect(asked).toEqual(expect.arrayContaining(['/api/auth/me', '/api/auth/status']));
 	await settle();
 	asked = [];
@@ -125,7 +121,6 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	session.adopt(VIEWER);
 	await goto('/browse');
 	await settle(40);
-	/* The window coming back to the front asks who this is again. */
 	window.dispatchEvent(new Event('focus'));
 	const once = ['/api/settings', '/api/performance/benchmark', '/api/live', '/api/jobs/glance'];
 	await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(once)));
@@ -136,7 +131,6 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	for (const path of once) {
 		expect(counts.get(path), path).toBe(1);
 	}
-	/* Nothing at all is asked twice, the focus's own question included. */
 	expect([...counts].filter(([, times]) => times > 1)).toEqual([]);
 	unmount(shell);
 });

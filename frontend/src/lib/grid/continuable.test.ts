@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { continuable } from './grid.svelte';
 
-/*
- * Whether a wall may be continued from its last row is the CLIENT's copy of a rule the server
- * enforces with a 422. The grid writes its pin flag as '1' and a typed address may say 'true';
- * a copy reading only one spelling would have every entity wall's first top-up ask to continue a
- * pinned order and be refused: "Some of those details were not valid" under an empty wall.
- */
 describe('continuable', () => {
 	it('continues a plain wall on a seekable order', () => {
 		expect(continuable({ sort: 'newest' })).toBe(true);

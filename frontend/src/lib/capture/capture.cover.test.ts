@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A typed link that could not be added. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, Unreachable } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';

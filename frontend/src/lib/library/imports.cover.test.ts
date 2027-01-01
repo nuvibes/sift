@@ -1,4 +1,3 @@
-/* The queue for an account that may not read it, and the one read made once the queue is quiet. */
 import { glanceOf, passOf, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
@@ -19,7 +18,6 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-/** A page with one pass that still has work waiting and nothing outstanding. */
 const quiet = {
 	jobs: [{ id: 'j1', parent_id: null, type: 'import', state: 'running', run_after: null }],
 	importing: { files: 1, asset_id: null, name: null },

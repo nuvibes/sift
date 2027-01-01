@@ -1,7 +1,3 @@
-/*
- * The editor's turns and mirrors carrying a crop with them, what saving says and tells, and what is
- * said when the server cannot answer.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component, type ComponentProps } from 'svelte';
 
@@ -86,7 +82,6 @@ const press = (label: string) => {
 	flushSync();
 };
 
-/** Drag the crop's far corner to the middle, keeping the top left quarter. */
 function cropToTheQuarter() {
 	const stage = document.querySelector<HTMLElement>('figure')!;
 	stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;

@@ -7,8 +7,6 @@ import stageBarSource from './StageBar.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { reactiveProps } from '$lib/design/testing.svelte';
 
-/* The bar a filled screen rises from: shut draws nothing, and quiet is mounted but unreachable. */
-
 const words = (text: string) => createRawSnippet(() => ({ render: () => `<span>${text}</span>` }));
 
 let host: HTMLDivElement;
@@ -39,8 +37,6 @@ afterEach(() => {
 });
 
 it('is a region rather than a dialog, so nothing behind it is blocked', () => {
-	// What is on the screen is still playing. A bar that took the keyboard to announce itself would
-	// be in the way of exactly the thing somebody is watching.
 	draw({});
 
 	const bar = host.querySelector('.stage-bar');
@@ -55,17 +51,11 @@ it('draws nothing at all when it is shut, rather than an empty strip', () => {
 });
 
 it('is unreachable while it is quiet, not merely invisible', () => {
-	/* Faded rather than unmounted, because unmounting would replay its arrival every time a pointer
-	   moved. That leaves it in the document, so it has to be taken out of the tab order and out of
-	   the accessibility tree at the same moment, or a screen whose chrome has gone quiet still has a
-	   row of buttons across it that both the keyboard and a screen reader can reach. */
 	draw({ quiet: true });
 
 	const bar = host.querySelector('.stage-bar');
 	expect(bar, 'quiet is not the same as shut: it stays mounted').not.toBeNull();
-	// Read as a PROPERTY. Svelte sets `inert` on the element rather than as an attribute, and jsdom
-	// reports a missing feature as `undefined`, so an attribute check here answers false whether
-	// the rule is there or not, which is the shape of a test that cannot fail.
+	// quirk: Svelte sets inert as a property, and jsdom has no inert, so an attribute check always says false
 	expect((bar as HTMLElement).inert).toBe(true);
 	expect(bar?.getAttribute('aria-hidden')).toBe('true');
 });
@@ -74,7 +64,6 @@ it('is reachable again the moment it is not quiet', () => {
 	draw({});
 
 	const bar = host.querySelector('.stage-bar');
-	// Falsy: jsdom has no `inert`, so an unset one reads `undefined`.
 	expect((bar as HTMLElement).inert).toBeFalsy();
 	expect(bar?.getAttribute('aria-hidden')).toBe('false');
 });
@@ -90,7 +79,6 @@ it('is visible immediately on the way up, so the Tab that raises it can enter it
 it('puts the picker before the controls, because they are read in that order', () => {
 	draw({ lead: words('cell two') });
 
-	// The scope hash rides on every class here, so the names are read off the front of each.
 	const inside = [...(host.querySelector('.stage-bar')?.children ?? [])].map(
 		(one) => one.className.toString().split(' ')[0]
 	);
@@ -104,14 +92,6 @@ it('leaves the picker out entirely when there is nothing to pick between', () =>
 	expect(host.querySelector('.controls')).not.toBeNull();
 });
 
-/*
- * What it reports as its height is its border box.
- *
- * Read off the source, because jsdom lays nothing out and every box is zero, so no mounted test can
- * tell the two bindings apart. The number goes to whatever must not be under the bar, and this bar
- * has a hairline on each edge: a content height leaves both out, and a wall meeting the bar's top
- * edge exactly would meet it two pixels late.
- */
 it('reports the room it takes including its own hairlines', () => {
 	const source = readFileSync(resolve('src/lib/components/theater/StageBar.svelte'), 'utf8');
 	expect(source).toContain('bind:offsetHeight={tall}');
@@ -120,8 +100,6 @@ it('reports the room it takes including its own hairlines', () => {
 	);
 });
 
-/* The picker at the leading edge stands in the row named for the transport, which the controls
-   share through a subgrid, so it stays level with Play when a row opens under the transport. */
 it('stands the picker in the transport row, which the controls share', () => {
 	draw({ lead: words('picker') });
 	const bar = host.querySelector('.stage-bar') as HTMLElement;
@@ -135,8 +113,6 @@ it('stands the picker in the transport row, which the controls share', () => {
 	removeStyles();
 });
 
-/* Content-width columns, so the space either side of the transport is the one gap whatever the
-   picker holds; a phone's row is the shared bar's own. */
 it('gives the transport the same gap on both sides', () => {
 	const row = createRawSnippet(() => ({
 		render: () =>
@@ -153,7 +129,6 @@ it('gives the transport the same gap on both sides', () => {
 	removeStyles();
 });
 
-/* The bar sizes to what it holds, so the most it can hold is read from where its widest edges fall. */
 it('tells its caller the widest its contents can grow, inside its own padding and edge', () => {
 	const real = window.getComputedStyle.bind(window);
 	const edges: Record<string, string> = {
@@ -188,9 +163,6 @@ it('tells its caller the widest its contents can grow, inside its own padding an
 	}
 });
 
-/* Something standing at one end (the Audio player on Theater): the bar keeps it that room plus the
-   gap, off its own widest, and stands that far toward the other end, so the two are centred as one
-   and never overlap. */
 it('keeps the room something standing at one end takes, and moves over by half of it', () => {
 	draw({ aside: 300, asideAt: 'start' });
 	const bar = host.querySelector('.stage-bar') as HTMLElement;
@@ -213,8 +185,6 @@ it('keeps no room and stays centred when nothing stands beside it', () => {
 	expect(bar.className).not.toMatch(/aside-/);
 });
 
-/* Shut, it is no width at all, whatever it measured while it was drawn: something standing at its
-   end goes back to its own place rather than keeping a gap for a bar that is not there. */
 it('says it is no width once it is shut', () => {
 	const props = reactiveProps({
 		open: false,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boxWords } from './wall-box';
 
-/* Eight pixels a letter, near enough the box's face for the arithmetic. */
 const width = (text: string) => text.length * 8;
 
 describe('the words in a wall search box', () => {

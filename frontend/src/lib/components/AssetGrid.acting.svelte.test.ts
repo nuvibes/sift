@@ -1,8 +1,3 @@
-/*
- * A wall of files as somebody uses it: pressing a tile opens its file among its neighbours, the
- * pager's first and last, a hidden file's mark, and what the wall says when the server stops early,
- * cannot read a filter or fails.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -144,7 +139,6 @@ describe('pressing a tile', () => {
 		expect(opened).toHaveLength(1);
 		const [file, among] = opened[0] as [string, { id: string }[]];
 		expect(file).toBe('a2');
-		// Every row loaded, which is more than the rows drawn on screen, in wall order.
 		expect(among.map((one) => one.id).slice(0, tiles().length)).toEqual(tiles());
 	});
 
@@ -167,7 +161,6 @@ describe('the pager', () => {
 		expect(tiles()[0]).toBe('a0');
 
 		await press('Go to the last page');
-		// The page that ends at the library's end; only the rows on screen are drawn.
 		expect(Number(tiles()[0]?.slice(1))).toBeGreaterThan(200);
 		expect(tiles()).not.toContain('a0');
 

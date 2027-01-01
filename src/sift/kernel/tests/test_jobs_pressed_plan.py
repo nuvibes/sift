@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Activity's poll counts pressed work by a seek on the runs since its id, never the finished rows."""
 
 from __future__ import annotations
 

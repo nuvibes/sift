@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder put in Hidden and then deleted is named nowhere while Hidden is locked, and Hidden lists
-no folder that is not there."""
 
 from __future__ import annotations
 

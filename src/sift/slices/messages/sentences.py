@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each kind of message in words, built as it is read, from its thing as the reader sees it now.
-
-Nothing here reads who may see what: the list statement already left out every message whose thing
-the reader may not be shown. A thing with no name is said in History's stranger's words. What a
-thing holds (a request's files and things) is said by the feature that owns it, for the reader.
-"""
 
 from __future__ import annotations
 
@@ -29,26 +23,20 @@ from sift.kernel.messages import (
     library_folders,
 )
 
-#: Where a thing that is not a page of its own is opened.
 EVERYTHING = "/browse"
 USERS = "/settings/users"
 PROFILE = "/settings/profile"
 SIGN_IN_ROW = "/settings/profile#profile.password"
-#: A guest's requests for a swap and the Swaps page's list of them: one page, by who reads it.
 REQUESTS = "/swap/requests"
-#: The Swaps page; `?session=` opens one swap.
 SWAPS = "/swap"
 
 
 @dataclass(frozen=True, slots=True)
 class Action:
-    """A press a kind of message offers on its row: its id on the wire and its words."""
-
     id: str
     label: str
 
 
-#: The page each kind that can be added is listed on.
 WALLS: dict[str, str] = {
     "person": "/people",
     "tag": "/tags",
@@ -58,21 +46,16 @@ WALLS: dict[str, str] = {
     "song": "/songs",
 }
 
-#: A message, the name of its thing now, or None where it has none, and what its thing holds.
 Builder = Callable[[Stored, str | None, Line], Line]
 
-#: What things of one kind hold, in words for one reader, by id: bound where it is wired.
 Holds = Callable[[Viewer, Sequence[str]], Awaitable[Mapping[str, Line]]]
 HOLDS: dict[str, Holds] = {}
 
-#: What things of one kind are called where no table of names has them, by id: bound where it
-#: is wired.
 Names = Callable[[Sequence[str]], Awaitable[Mapping[str, str]]]
 NAMES: dict[str, Names] = {}
 
 
 def _thing(message: Stored, name: str | None) -> Piece:
-    """The message's thing as a way to it, in a stranger's words when it has no name."""
     about = message.about
     if about is None:
         return Piece("something")
@@ -83,15 +66,12 @@ def _thing(message: Stored, name: str | None) -> Piece:
 
 
 def things_counted(message: Stored) -> int:
-    """How many things a message stands for with those that came together with it. One about
-    several is never of none: the last of them can go between the list's two reads."""
     if message.kind not in (Kind.SHARED, Kind.ADDED):
         return 1
     return sum(max(one.holds, len(one.members), 1) for one in (message, *message.others))
 
 
 def _shared(message: Stored, name: str | None, _held: Line) -> Line:
-    """The one thing by its name, or how many came together, each under the message."""
     count = things_counted(message)
     if count > 1 and message.about is not None:
         return said("You were given access to ", counted(message.about.kind, count))
@@ -99,7 +79,6 @@ def _shared(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _added(message: Stored, name: str | None, _held: Line) -> Line:
-    """The one thing by its name, or how many there are now, as a way to their page."""
     about = message.about
     kind = "" if about is None else about.kind
     if len(message.members) == 1:
@@ -124,13 +103,11 @@ def _outside_sign_in(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _request(message: Stored, words: str) -> Piece:
-    """A request as a way to the page of requests; a kind keeps the run its own link."""
     about = message.about
     return Piece(words, kind="swap_request", id=None if about is None else about.id, href=REQUESTS)
 
 
 def _swap_asked(message: Stored, name: str | None, held: Line) -> Line:
-    """Who asked, and for what: the one thing by its kind and name, or how many of each."""
     return said(
         _request(message, name or "A guest"), " asked for a Swap", " of " if held else None, held
     )
@@ -145,8 +122,6 @@ def _swap_declined(message: Stored, name: str | None, _held: Line) -> Line:
 
 
 def _swap_waiting(message: Stored, name: str | None, _held: Line) -> Line:
-    """The swap, by the other device as History says it, as a way to its page; a kind keeps the
-    link."""
     about = message.about
     words = f"The Swap with device {name}" if name else "A Swap"
     swap = (
@@ -157,7 +132,6 @@ def _swap_waiting(message: Stored, name: str | None, _held: Line) -> Line:
     return said(swap, " lost the connection and needs a new token")
 
 
-#: Every kind's sentence; a kind without one is refused by the feature's own test.
 SENTENCES: dict[str, Builder] = {
     Kind.SHARED: _shared,
     Kind.ADDED: _added,
@@ -169,7 +143,6 @@ SENTENCES: dict[str, Builder] = {
     Kind.SWAP_WAITING: _swap_waiting,
 }
 
-#: The presses a kind offers on its row: a request's Approve and Decline.
 ACTIONS: dict[str, tuple[Action, ...]] = {
     Kind.SWAP_ASKED: (Action("approve", "Approve"), Action("decline", "Decline")),
 }
@@ -178,7 +151,6 @@ ACTIONS: dict[str, tuple[Action, ...]] = {
 async def placed(
     database: Database, reader: Reader, messages: tuple[Stored, ...]
 ) -> tuple[Stored, ...]:
-    """The messages with a library folder said as the folder it is, where the reader may see it."""
     every = [each for one in messages for each in (one, *one.others)]
     roots = [one.about.id for one in every if one.about and one.about.kind == "library"]
     folders = await library_folders(database, reader, roots)
@@ -192,8 +164,6 @@ async def placed(
 
 
 async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[str, str]:
-    """The name of each message's thing now, by message id, read once per kind; the ones that came
-    together with it are named too."""
     messages = tuple(_named(each) for one in messages for each in (one, *one.others))
     wanted: dict[str, list[str]] = {}
     for one in messages:
@@ -216,7 +186,6 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
 
 
 def _named(message: Stored) -> Stored:
-    """The message as its name is looked up: one about several is named by the one it holds."""
     if not message.together or message.about is None:
         return message
     if len(message.members) != 1:
@@ -225,7 +194,6 @@ def _named(message: Stored) -> Stored:
 
 
 async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, Line]:
-    """What each message's thing holds, in words for this reader, by message id."""
     wanted: dict[str, list[str]] = {}
     for one in messages:
         if one.about is not None and one.about.kind in HOLDS:
@@ -244,7 +212,6 @@ async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, 
 async def members_named(
     database: Database, messages: tuple[Stored, ...]
 ) -> Mapping[tuple[str, str], str]:
-    """The name now of each thing the messages of several hold, by kind and id."""
     wanted: dict[str, list[str]] = {}
     for one in (each for message in messages for each in (message, *message.others)):
         if one.about is not None and one.members:
@@ -255,8 +222,6 @@ async def members_named(
 def things_of(
     message: Stored, names: Mapping[str, str], members: Mapping[tuple[str, str], str] | None = None
 ) -> Line:
-    """Each thing a message of several stands for, as a way to it, `MOST_LISTED` at the most;
-    nothing for a message of one."""
     if things_counted(message) == 1:
         return ()
     pieces: list[Piece] = []
@@ -277,7 +242,6 @@ def things_of(
 
 
 def listed_of(message: Stored, things: Line) -> str:
-    """The heading over a list that holds some of what the message counts; none over a whole one."""
     count = things_counted(message)
     if message.about is None or not things or count == len(things):
         return ""
@@ -285,7 +249,6 @@ def listed_of(message: Stored, things: Line) -> str:
 
 
 def sentence_of(message: Stored, name: str | None, held: Line = ()) -> Line:
-    """The message in words; a kind this build has no words for says so plainly."""
     build = SENTENCES.get(message.kind)
     return (
         said("This version of Sift can't show this message")

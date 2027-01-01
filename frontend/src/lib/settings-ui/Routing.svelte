@@ -9,8 +9,6 @@
 
 	const COPY = PANE.routing;
 
-	/* Which way out each site takes. */
-
 	const tunnels = new Tunnels();
 	tunnels.follow();
 
@@ -18,8 +16,6 @@
 
 	const FOLLOWS_DEFAULT = '';
 
-	/** Direct, plus every tunnel by name. The value stored is the tunnel's id, so renaming one does
-	 *  not move any site off it. */
 	const ways = $derived([
 		{ value: DIRECT, label: COPY.direct },
 		...tunnels.items.map((tunnel) => ({ value: tunnel.id, label: tunnel.name }))
@@ -27,7 +23,6 @@
 
 	const perSite = $derived([{ value: FOLLOWS_DEFAULT, label: COPY.useDefault }, ...ways]);
 
-	/* What a site pointed at a DELETED tunnel offers. */
 	function choicesFor(key: string) {
 		if (!tunnels.isOrphaned(key)) return perSite;
 		return [{ value: tunnels.siteRoutes[key], label: COPY.deleted }, ...perSite];
@@ -42,30 +37,21 @@
 		await report(chosen === FOLLOWS_DEFAULT ? tunnels.clearRoute(key) : tunnels.route(key, chosen));
 	}
 
-	/* The tunnel a site is going out through, and whether it is carrying. */
-
-	/* By name, because the catalog's order is the order records were added to it, which is a
-	   fact about the source file and about nothing a reader can see. */
 	const byName = $derived(
 		[...tunnels.sites].sort((first, second) => first.name.localeCompare(second.name))
 	);
 	const steps = new FirstFew(() => byName.length);
-	/* With no tunnel every Site can only use the default, unless one still names a deleted
-	   tunnel: then its row is how it is put right. */
 	const choosable = $derived(
 		tunnels.items.length > 0 || byName.some((site) => tunnels.isOrphaned(site.key))
 	);
 </script>
 
-<!-- Rows in the pane's own column, not a hand-drawn list. -->
 <SettingGroup
 	id="sites.routing"
 	heading={COPY.name}
 	help={tunnels.items.length === 0 ? COPY.nothingYet : COPY.ownIp}
 >
 	<LabelledRow label={COPY.defaultLabel} help={COPY.defaultHelp}>
-		<!-- The default can be orphaned exactly as a Site can, and then every Site that
-		     follows it is going nowhere. Named for the same reason. -->
 		<Select
 			label={COPY.defaultLabel}
 			value={tunnels.defaultRoute}
@@ -77,12 +63,10 @@
 	</LabelledRow>
 
 	{#if choosable}
-		<!-- A first few Sites, as the supported Sites under it: one shape for one kind of thing. -->
 		{#each steps.of(byName) as site (site.key)}
 			{#snippet named()}
 				<span class="name">
 					{site.name}
-					<!-- Three states, not two. -->
 					{#if tunnels.isOrphaned(site.key)}
 						<Badge state="blocked" label={COPY.itsDeleted} />
 					{:else if tunnels.tunnelFor(site.key)?.up}
@@ -106,9 +90,7 @@
 </SettingGroup>
 
 <style>
-	/* The Site's name and whichever badge says what its tunnel is doing, on one line. */
 	.name {
-		/* A GRID, not a flex row. */
 		display: grid;
 		grid-template-columns: minmax(0, 9rem) auto;
 		align-items: center;

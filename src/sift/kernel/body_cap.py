@@ -1,11 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How large a request's body may be and how long it may take, counted as it arrives.
-
-Every body is a small JSON document unless its route is one of `UPLOADS`, and even then only once
-the request carries the open session of somebody the route is for. The form is read before the
-route can refuse its caller, so anybody else's body is read no further than 1 MB.
-An upload's form is parsed to temporary files as it arrives, so a large cap costs disk, not memory.
-"""
+# quirk: FastAPI reads a whole form before the route it is for can refuse the caller
 
 from __future__ import annotations
 
@@ -24,47 +18,35 @@ from sift.kernel.access import Viewer
 from sift.kernel.covers import COVER_PICTURE_MAX_BYTES
 from sift.kernel.wiring import Part, part_or_none
 
-#: Everything but an upload is a small JSON document.
 MAX_BODY_BYTES = 1024 * 1024
 
-#: A form's own boundaries and headers around the file it carries.
 FORM_ROOM = 64 * 1024
 
 _GIB = 1024 * 1024 * 1024
 _MIB = 1024 * 1024
 
-#: A cover picture, as the cover reader takes it.
 COVER = COVER_PICTURE_MAX_BYTES + FORM_ROOM
-#: A recap's frames, as the recap film reads them.
 RECAP_FRAMES = 400 * _MIB + FORM_ROOM
-#: A facial fingerprints file, read whole: vectors and names, far below this for any real library.
 FACE_PACK = 256 * _MIB
-#: A folder of reference pictures: the folder import's own byte cap, and each file's form headers.
 FACE_FOLDER = 8 * _GIB + 32 * _MIB
-#: One file imported from a device, or a backup: a long video or a whole library's archive.
 LARGE_FILE = 256 * _GIB
 
 
 @dataclass(frozen=True, slots=True)
 class Upload:
-    """A route that takes more than a JSON document, and the most it takes."""
-
     method: str
     path: str
     most: int
-    #: Whether a guest may send one too; the rest are an admin's.
     guests: bool = False
     _shape: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        # The router's own pattern, so a path it hands this route has this route's cap.
         object.__setattr__(self, "_shape", compile_path(self.path)[0])
 
     def answers(self, method: str, path: str) -> bool:
         return method == self.method and self._shape.match(path) is not None
 
 
-#: Every route allowed a body past `MAX_BODY_BYTES`. A gate holds this to the routes that read a form.
 UPLOADS: tuple[Upload, ...] = (
     Upload("POST", "/api/backup/restore", LARGE_FILE),
     Upload("POST", "/api/libraries/import", LARGE_FILE),
@@ -81,11 +63,8 @@ UPLOADS: tuple[Upload, ...] = (
     Upload("POST", "/api/tags/{tag_id}/cover-picture", COVER),
 )
 
-#: Who a request's open session belongs to, or None. Provided by sign-in.
 SIGNED_IN: Part[Callable[[HTTPConnection], Awaitable[Viewer | None]]] = Part("signed_in")
 
-#: A body may pause this long between pieces, and must average this rate after it: a phone on a
-#: poor connection sends faster, a caller holding the request open does not.
 STALL_SECONDS = 60.0
 LEAST_BYTES_PER_SECOND = 1024
 
@@ -95,7 +74,6 @@ def upload_of(method: str, path: str) -> Upload | None:
 
 
 async def _cap_for(connection: HTTPConnection, method: str, path: str) -> tuple[int, Viewer | None]:
-    """The most this request may send, and whose upload it is when that is more than JSON's."""
     upload = upload_of(method, path)
     if upload is None:
         return MAX_BODY_BYTES, None
@@ -107,12 +85,10 @@ async def _cap_for(connection: HTTPConnection, method: str, path: str) -> tuple[
 
 
 class _Stopped(Exception):
-    """Raised out of `receive`, so the route stops reading where the body was stopped."""
+    pass
 
 
 class _Counted:
-    """One request's two ends: its body counted and timed, its answer held back once stopped."""
-
     def __init__(self, receive: Receive, send: Send, cap: int, clock: Callable[[], float]) -> None:
         self._receive, self._send, self._cap, self._clock = receive, send, cap, clock
         self._arrived = 0
@@ -126,7 +102,6 @@ class _Counted:
 
     async def receive(self) -> Message:
         if self._whole:
-            # Past the body, a read only waits for the caller to leave, as a stream's does.
             return await self._receive()
         left = self._time_left()
         try:
@@ -149,7 +124,6 @@ class _Counted:
         return self.over or self.late
 
     async def send(self, message: Message) -> None:
-        # A route that turned the stop into an answer of its own is not let give it.
         if self.stopped and not self.answering:
             return
         self.answering = True
@@ -168,13 +142,9 @@ def _refusal(status: int, words: str) -> JSONResponse:
 
 
 class BodyCap:
-    """The middleware: refuses a body past its cap, whether or not its length was given, and one
-    that stops arriving."""
-
     def __init__(self, app: ASGIApp, *, clock: Callable[[], float] = time.monotonic) -> None:
         self.app = app
         self._clock = clock
-        #: Guests with an upload on its way: each is a file on disk until its request ends.
         self._uploading: set[str] = set()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

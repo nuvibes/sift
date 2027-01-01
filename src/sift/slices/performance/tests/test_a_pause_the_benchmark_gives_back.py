@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job still running when the benchmark ends is not left paused by a pause it hears too late."""
 
 from __future__ import annotations
 

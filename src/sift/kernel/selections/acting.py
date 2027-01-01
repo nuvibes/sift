@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An action over a whole kept selection, carried out as a task a page of files at a time.
-
-The feature that owns an action says what it does with a page of files (`Action`) by calling its
-own service, the one a press on a few files calls. Everything else is here once: whose selection it
-is and what they may act on now, the size of a write, the place a stop left it at, and the words on
-its row. Each page's place is written down as it ends, so Sift stopping between two pages loses
-none: the next run begins at the page after the last one finished.
-"""
 
 from __future__ import annotations
 
@@ -49,10 +41,8 @@ from sift.kernel.selections.store import Kept as KeptSelection
 
 log = get_logger(__name__)
 
-#: The task, whatever the action is.
 ACT_ON_SELECTION: Final = "act_on_selection"
 
-#: Its row's title for a reader whose Hidden held every file of it.
 NAME: Final = "Working on selected files"
 
 NOT_THEIRS_NOW: Final = (
@@ -62,9 +52,6 @@ NOT_THEIRS_NOW: Final = (
 
 @dataclass(frozen=True, slots=True)
 class Words:
-    """What an action is called: words before the count, then words that count its files, for one
-    and for more, with `{n}` where the number goes."""
-
     one: str
     many: str
     before: Sequence[Run] = ()
@@ -74,8 +61,6 @@ class Words:
 
 
 def words_of_one_thing(thing: Run, asked: Mapping[str, Any], *, done: bool) -> Words:
-    """What putting files on one thing, or taking them off it, is called: `asked["add"]` says
-    which. "Add to the Photo Set dunes: 12 files"."""
     put, took = ("Added to ", "Removed from ") if done else ("Add to ", "Remove from ")
     stop = "." if done else ""
     before = (put if asked["add"] else took, thing)
@@ -84,47 +69,30 @@ def words_of_one_thing(thing: Run, asked: Mapping[str, Any], *, done: bool) -> W
 
 @dataclass(frozen=True, slots=True)
 class Press:
-    """Some files of a page, checked for this viewer a moment ago, and what to do with them."""
-
     viewer: Viewer
     files: Sequence[str]
-    #: What was asked for, as the route put it (`Actions.start`).
     asked: Mapping[str, Any]
-    #: What the action keeps from one page to the next, as ids and numbers: the one History line
-    #: its pages add to.
     carried: dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
 class Action:
-    """One thing that can be done to a whole selection."""
-
     name: str
     admins_only: bool
-    #: The row's title, and what it says was done, for what was asked.
     title: Callable[[Mapping[str, Any]], Words]
     done: Callable[[Mapping[str, Any]], Words]
-    #: Do it to these files, through the service a press on a few calls; the files it changed.
     carry_out: Callable[[Press], Awaitable[Sequence[str]]]
-    #: What follows from it once for the files a run did, however many pages they were: the word
-    #: index is written in a few large writes, as each small one makes a later one merge them.
     settle: Callable[[Sequence[str]], Awaitable[None]] | None = None
-    #: The History line's own Undo of it, as an `UndoPoint`'s kind and id, from `Press.carried`;
-    #: None for what History takes back nowhere.
     undo: Callable[[Mapping[str, Any]], tuple[str, str] | None] | None = None
 
 
 @dataclass(slots=True)
 class _SoFar:
-    """What an action has come to, as the task's payload carries it from one page to the next."""
-
-    #: The next page to do, and the first page `Action.settle` has not had.
     page: int = 0
     settled: int = 0
     changed: int = 0
     unchanged: int = 0
     left_out: int = 0
-    #: How many of the changed files each person's Hidden holds, by their id.
     changed_held: dict[str, int] = field(default_factory=dict)
     carried: dict[str, Any] = field(default_factory=dict)
 
@@ -134,7 +102,6 @@ class _SoFar:
 
     @property
     def ending(self) -> Ending | None:
-        """What a finished run's note says of it, in the row's one word; None is done."""
         if self.left_out:
             return Ending.PARTLY
         return None if self.changed else Ending.NOTHING_TO_DO
@@ -142,8 +109,6 @@ class _SoFar:
 
 @dataclass(frozen=True, slots=True)
 class _Ended:
-    """How a run ended: its row's words, and whether files are left to do."""
-
     note: list[Run]
     names: Mapping[str, Any] = field(default_factory=dict)
     ending: Ending | None = None
@@ -152,8 +117,6 @@ class _Ended:
 
 
 class Actions:
-    """What can be done to a whole selection, and the task that does it."""
-
     def __init__(
         self, database: Database, access: Repository, queue: JobQueue, selections: Selections
     ) -> None:
@@ -165,7 +128,6 @@ class Actions:
         selections.titled_by(self._title_before)
 
     def register(self, action: Action) -> None:
-        """Declare an action. Called at start, by the feature whose service it calls."""
         if action.name in self._actions:
             raise ValueError(f"an action named {action.name!r} is already registered")
         self._actions[action.name] = action
@@ -173,10 +135,8 @@ class Actions:
     async def start(
         self, viewer: Viewer, selection: SelectionAsked, name: str, asked: Mapping[str, Any]
     ) -> str:
-        """Hand a selection to the task that does this to every file of it; the task's id."""
 
         async def queued(found: KeptSelection, with_task: WithTask) -> str:
-            # No count yet: how many of the files are in somebody's Hidden is read by the task.
             return await self._queue.enqueue(
                 ACT_ON_SELECTION,
                 {
@@ -194,7 +154,6 @@ class Actions:
         return await self._selections.hand_over(viewer, selection, queued)
 
     def _title_before(self, payload: Mapping[str, Any], files: int) -> dict[str, Any]:
-        """What an action's row will be titled once it begins, for the one who asked for it."""
         action = self._actions.get(str(payload.get("action")))
         if action is None:
             return {}
@@ -203,7 +162,6 @@ class Actions:
         return kept(title=action.title(payload["asked"]).counting(total, {}), counting=NAME)
 
     async def run(self, context: JobContext) -> Ended:
-        """Carry out the task: the page in hand is always finished, whoever asks it to stop."""
         called_off = asyncio.Event()
         stretch = asyncio.create_task(self._stretch(context, called_off))
         try:
@@ -224,7 +182,6 @@ class Actions:
         return Ended(ended.ending)
 
     async def _stretch(self, context: JobContext, called_off: asyncio.Event) -> _Ended:
-        """One run at the selection, as far as a stop or its end."""
         payload = context.payload
         action = self._actions[str(payload["action"])]
         selection = SelectionAsked.model_validate(payload["selection"])
@@ -255,7 +212,6 @@ class Actions:
         return _Ended(note, {**run.names(note), **run.undo()}, run.so_far.ending, more=more)
 
     async def _pages(self, run: _Run, called_off: asyncio.Event) -> bool:
-        """The pages from where the run begins; whether a stop left some of them."""
         while (
             page := await self._selections.page(run.viewer, run.selection, run.so_far.page)
         ) is not None:
@@ -265,14 +221,12 @@ class Actions:
         return False
 
     async def files_between(self, selection: SelectionAsked, start: int, stop: int) -> list[str]:
-        """The files of some of a selection's pages."""
         files: list[str] = []
         for page in range(start, stop):
             files += await self._selections.ids_on(selection, page) or []
         return files
 
     async def held_in(self, selection: SelectionAsked) -> dict[str, int]:
-        """How many of a selection's files each person's Hidden holds."""
         held: Counter[str] = Counter()
         page = 0
         while (files := await self._selections.ids_on(selection, page)) is not None:
@@ -286,8 +240,6 @@ class Actions:
 
 @dataclass
 class _Run:
-    """One run of the task: what it is doing, and what it has come to."""
-
     actions: Actions
     context: JobContext
     action: Action
@@ -295,7 +247,6 @@ class _Run:
     selection: SelectionAsked
     total: int
     so_far: _SoFar
-    #: How many of the selection's files each person's Hidden holds.
     held: dict[str, int] = field(default_factory=dict)
     pacer: PagePacer = field(
         default_factory=lambda: PagePacer(
@@ -309,13 +260,10 @@ class _Run:
         return asked
 
     async def titled(self) -> None:
-        """The row's title, with its count: said once it is known whose Hidden the files are in."""
         self.held = await self.actions.held_in(self.selection)
         await self.context.keep(self.names())
 
     async def do(self, files: Sequence[str], *, left_out: int) -> None:
-        """One page: its files a few at a time, each write sized by what the last one held the
-        writer for, then the place written down."""
         so_far = self.so_far
         changed: list[str] = []
         at = 0
@@ -336,13 +284,10 @@ class _Run:
             among = await self.actions.held_of(changed)
             so_far.changed_held = dict(Counter(so_far.changed_held) + Counter(among))
         await self.context.keep(self.names())
-        # The same line for every reader, so no count where somebody's Hidden holds a file of it.
         said = None if self.held else f"{so_far.reached:,} of {files_said(self.total)}"
         await self.context.report_progress(min(0.99, so_far.reached / max(self.total, 1)), said)
 
     async def settle(self) -> None:
-        """What follows from the pages done since it last followed, a stretch cut short between
-        two of them included."""
         so_far = self.so_far
         if self.action.settle is None or so_far.settled == so_far.page:
             return
@@ -352,14 +297,12 @@ class _Run:
         so_far.settled = so_far.page
 
     def note(self, *, more: bool) -> list[Run]:
-        """What it did, in a sentence or a few."""
         so_far = self.so_far
         words = self.action.done(self.asked)
         said = words.counting(so_far.changed, so_far.changed_held)
         if not so_far.changed:
             said = ["No files changed."]
         if self.held:
-            # The rest are counted over files a reader's Hidden may hold, so they go uncounted.
             if so_far.left_out:
                 said.append(" Sift couldn't open some files, so it didn't change them.")
             return said
@@ -382,15 +325,12 @@ class _Run:
         return said
 
     def undo(self) -> dict[str, Any]:
-        """How what it did is taken back, for the row to keep; nothing where it is not."""
         if self.action.undo is None or not self.so_far.changed:
             return {}
         point = self.action.undo(self.so_far.carried)
         return {} if point is None else {UNDO: {"kind": point[0], "id": point[1]}}
 
     def names(self, note: Sequence[Run] = ()) -> dict[str, Any]:
-        """What the row keeps: its lines by id, and where the next run begins. No note until a run
-        ends: until then the row says how far it is."""
         title = self.action.title(self.asked).counting(self.total, self.held)
         so_far = self.so_far
         return {

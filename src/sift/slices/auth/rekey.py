@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A new master key: every stored secret sealed again under it, and the old key left opening
-nothing. For after a key may have been read by somebody else."""
 
 from __future__ import annotations
 
@@ -22,21 +20,16 @@ from sift.slices.auth.keys import MasterKeyStore
 
 _REWRAP = "UPDATE users SET mk_wrapped = ?, mk_nonce = ?, mk_kdf_salt = ? WHERE id = ?"
 
-# A second holder's copy is locked by a password not given here, so it could not follow the key.
 _OTHER_HOLDERS = "SELECT COUNT(*) AS n FROM users WHERE mk_wrapped IS NOT NULL AND id != ?"
 
 
 @dataclass(frozen=True, slots=True)
 class Rekeyed:
-    """What a change of key did: the secrets sealed again, and those the old key did not open."""
-
     sealed: int
     unreadable: int
 
 
 class MasterKeyChange:
-    """Changes the master key for a new one, in one write."""
-
     def __init__(
         self,
         database: Database,
@@ -51,11 +44,6 @@ class MasterKeyChange:
         self._now = now
 
     async def change(self, row: Row, password: str) -> Rekeyed:
-        """Seal every stored secret under a new key and lock that key with this password.
-
-        `row` is the user's, read where the password was checked. The old key is unwrapped from it
-        and never taken from memory, so a key somebody put there cannot be made the lasting one.
-        """
         user_id = str(row["id"])
         if row["mk_wrapped"] is None:
             raise NoMasterKey("this user holds no key")
@@ -75,7 +63,6 @@ class MasterKeyChange:
             )
         replaced(old, new)
         self._master_keys.store(user_id, new)
-        # A secret saved while the write waited was sealed under the old key: it follows here.
         async with self._db.write() as connection:
             late, _ = await reseal_all(connection, old, new, now=self._now())
         security_event(

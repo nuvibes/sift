@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder taken away while it is scanned: one finding for the folder, its files left as they were."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ pytestmark = pytest.mark.usefixtures("handlers")
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
-#: 8,614 files with 770 read before the folder went, scaled down.
 FILES, READ_FIRST = 100, 9
 
 
@@ -49,7 +47,6 @@ def _gate_that_moves(
     after: int,
     once_passed: bool = False,
 ) -> Counter[str]:
-    """The real gate, with `folder` moved away on read `after + 1`: before it, or once it passed."""
     real = verify_ingress
     seen: Counter[str] = Counter()
 
@@ -305,7 +302,7 @@ async def test_a_folder_gone_before_its_own_listing_keeps_its_row_and_its_files(
             shutil.move(root_path / "sub", tmp_path / "moved")
         return real(directory)
 
-    monkeypatch.setattr(walking, "_LISTER", walking._scanned)  # the stub below is os.scandir
+    monkeypatch.setattr(walking, "_LISTER", walking._scanned)
     monkeypatch.setattr(os, "scandir", scandir)
     await _scan(context_for, root, settings, service, reindexer)
 

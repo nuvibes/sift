@@ -1,5 +1,3 @@
-/* A Collection's Files tab is the wall every wall of files is: what somebody is doing on it holds
- * its tiles still, a pick can reach past the page, and a drop anywhere on it adds the files. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { ASSIGN_TYPE } from '$lib/components/common/drag-assign.svelte';
@@ -24,7 +22,6 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 			server.reads.push(query);
 			const offset = Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 50);
-			// What a pick leaves, so its number is told from the whole's.
 			const all = query.people ? server.files.slice(0, 7) : server.files;
 			const kept = [
 				...all.filter((id) => server.pinned.has(id)),
@@ -147,7 +144,6 @@ async function pick(...ids: string[]) {
 	await settle();
 }
 
-/** The rows of the menu a right-click on this tile opens. */
 async function menuOf(id: string): Promise<HTMLElement[]> {
 	tile(id)!
 		.querySelector('[data-context-menu-trigger]')!

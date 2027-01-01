@@ -3,10 +3,6 @@ import { expect, test } from './test';
 import { signIn, signInAsAdmin } from './admin';
 import { csrfOf } from './seed';
 
-/* A fault in Sift itself is said with the reference its log line carries: an admin gets a press
- * that opens Logs already searched for it, a guest the reference alone. The failing read is
- * answered here, and so is the log: the server these tests run writes no such line. */
-
 const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 const PERSON = '/people/fault-1';
@@ -60,21 +56,17 @@ test('an admin goes from the problem line to its line in the log', async ({ page
 	await expect(log.locator('.line')).toBeInViewport();
 	expect(new Set(searched)).toEqual(new Set([`error ${REFERENCE}`]));
 
-	// The address alone lands there too: a refresh, or a link sent to another admin.
 	await page.reload();
 	await expect(page.getByRole('searchbox', { name: 'Filter the log' })).toHaveValue(REFERENCE);
 	await expect(log.locator('.line')).toBeInViewport();
 });
 
-/* A log longer than its box: one line a minute, the newest `count - 1`. */
 const FIRST = Date.UTC(2026, 0, 2, 3, 0);
 const lineAt = (at: number, level = 'info') => {
 	const raw = JSON.stringify({ n: `n${at}`, note: 'made up for this test' });
 	return { raw, at: new Date(FIRST + at * 60_000).toISOString(), level, event: `made.up.${at}` };
 };
 
-/** Answers the log with `count()` lines, or with only the fault's own among them when searched, each
- *  read once `ready` settles. */
 async function serveTheLog(
 	page: Page,
 	count: () => number,
@@ -100,7 +92,6 @@ async function serveTheLog(
 	});
 }
 
-/** The log's answer held back until the page has gone to the log, which then fills in. */
 function heldBack(page: Page): { ready: Promise<void>; arrive: () => Promise<void> } {
 	let release = () => {};
 	const ready = new Promise<void>((resolve) => (release = resolve));
@@ -122,14 +113,12 @@ const lineOf = (page: Page, at: number) =>
 		.locator('.line')
 		.filter({ has: page.getByText(`made.up.${at}`, { exact: true }) });
 
-/** How far a line stands below the top of the list's own box, in pixels. */
 async function below(page: Page, at: number): Promise<number> {
 	const line = await lineOf(page, at).boundingBox();
 	const box = await theLines(page).boundingBox();
 	return Math.round((line?.y ?? NaN) - (box?.y ?? NaN));
 }
 
-/** The Sift app on the computer running Sift answers with a log of its own, so there are two. */
 async function serveTheAppsLog(page: Page): Promise<void> {
 	await page.route('**/api/desktop', (route) =>
 		route.fulfill({
@@ -161,16 +150,11 @@ for (const viewport of [
 				.or(page.getByRole('button', { name: 'Tasks and Activity' }))
 				.first()
 				.click();
-			// A phone slides the section in from the side. A press made while its tabs are still off
-			// the screen is one no finger can make, and the scroll that brings them into reach is
-			// then the test's own, not the page's.
 			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 1 });
 			await page.getByRole('tab', { name: 'Logs' }).click();
 
 			await expect(theLines(page).locator('.line')).toHaveCount(logs === 'one log' ? 120 : 121);
 			await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
-			// The page itself stayed where it opened: its tabs are still over the log.
-			// Not to the last fraction of a pixel, which the edge of a scrolling area can round away.
 			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 0.95 });
 		});
 	}
@@ -204,7 +188,6 @@ for (const viewport of [
 		await expect(theLines(page).locator('.line')).toContainText(REFERENCE);
 		await expect(theLines(page).locator('.line')).toBeInViewport({ ratio: 1 });
 
-		// The search cleared: the newest line is there without a scroll.
 		await page.getByRole('searchbox', { name: 'Filter the log' }).fill('');
 		await expect(theLines(page).locator('.line')).toHaveCount(120);
 		await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
@@ -226,7 +209,6 @@ test('Refresh shows the new lines at the newest end and keeps the place further 
 	await refresh.click();
 	await expect(lineOf(page, 194)).toBeInViewport({ ratio: 1 });
 
-	// The list alone is scrolled: `scrollIntoView` would move the page under it as well.
 	await lineOf(page, 100).evaluate((line) => {
 		const list = line.closest('[data-scroll-area-viewport]')!;
 		list.scrollTop += line.getBoundingClientRect().top - list.getBoundingClientRect().top - 100;
@@ -234,13 +216,11 @@ test('Refresh shows the new lines at the newest end and keeps the place further 
 	await expect(lineOf(page, 100)).toBeInViewport({ ratio: 1 });
 	const before = await below(page, 100);
 
-	// Past the 200 lines one read holds, so the oldest also leave the list.
 	written = 230;
 	await refresh.click();
 	await expect(lineOf(page, 229)).toBeAttached();
 	await expect(lineOf(page, 0)).toHaveCount(0);
 	await expect(lineOf(page, 229)).not.toBeInViewport();
-	// Within a pixel: a line's height is not a whole number of them, and a scroll is rounded.
 	await expect.poll(async () => Math.abs((await below(page, 100)) - before)).toBeLessThanOrEqual(1);
 });
 
@@ -248,7 +228,6 @@ test('a wall says the reference in place of its own sentence, inside the window 
 	page
 }) => {
 	await signInAsAdmin(page);
-	// The wall's own read, not one row's or the filter panel's.
 	await fail(page, /\/api\/people(\?|$)/);
 
 	for (const viewport of [

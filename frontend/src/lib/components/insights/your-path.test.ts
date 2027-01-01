@@ -1,6 +1,3 @@
-/* The small celebration: one line for a goal found reached since the last read this session, and
- * nothing on the first read (or every goal reached a month ago would be announced). */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { celebrate, forgetPathSession, pathProgress } from './your-path';

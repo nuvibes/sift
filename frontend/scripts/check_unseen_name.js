@@ -1,9 +1,3 @@
-// `.unseen` hides, everywhere, and only `app.css` says how.
-//
-// A component with a rule of its own for that name adds to the hiding rule and never replaces it:
-// what it meant to draw is one clipped pixel, still found by name and by every unit test. The rule
-// is in `lib/unseen-name.js`. Not a ratchet: the count is zero and one is a failure.
-
 import { readFile } from 'node:fs/promises';
 
 import { everySvelteFile, fromSource, SOURCE } from './lib/tree.js';
@@ -17,7 +11,6 @@ for (const path of files) {
 	}
 }
 
-/* A scan that found nothing would pass forever. */
 if (files.length < 80) {
 	console.error(
 		`unseen-name: only ${files.length} components found under src/. Too few to be right.`

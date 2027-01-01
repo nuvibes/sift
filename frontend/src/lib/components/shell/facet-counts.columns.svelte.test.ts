@@ -1,6 +1,3 @@
-/* The columns of a wall of files asked together: one request per set of columns that share their
- * own question, mapped back by name, and stopped when a newer question supersedes it. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface Call {
@@ -11,11 +8,8 @@ interface Call {
 
 const sent = vi.hoisted(() => ({
 	calls: [] as Call[],
-	/* Holds every answer back until the test lets them go. */
 	gate: null as Promise<void> | null,
-	/* The columns whose request is refused. */
 	refused: [] as string[],
-	/* The name a column is answered under, where the server spells it otherwise. */
 	answeredAs: {} as Record<string, string>
 }));
 
@@ -25,7 +19,6 @@ vi.mock('$lib/api/client', () => ({
 			async (path: string, options?: { query?: Record<string, unknown>; signal?: AbortSignal }) => {
 				const query = options?.query ?? {};
 				sent.calls.push({ path, query, signal: options?.signal });
-				/* Stopped as `fetch` is: immediately, without waiting for the answer. */
 				const stopped = new Promise<never>((_, refuse) =>
 					options?.signal?.addEventListener('abort', () =>
 						refuse(new DOMException('stopped', 'AbortError'))
@@ -154,7 +147,6 @@ describe('superseded', () => {
 		expect(sent.calls).toHaveLength(1);
 		store.ask(question({ media: 'video' }));
 		expect(sent.calls[0].signal?.aborted).toBe(true);
-		/* The newer question is asked immediately, not once the older answer lands. */
 		await settle();
 		expect(sent.calls).toHaveLength(3);
 		open();

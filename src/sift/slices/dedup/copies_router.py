@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing extra copies by themselves, from the exact duplicates panel; admin-only.
-
-Turning it on is one press here: the mode is stored, and the pass over every file stored twice is
-started, after the panel's confirm has named the count from `/reclaim/automatic/count`."""
 
 from __future__ import annotations
 
@@ -31,10 +27,8 @@ from sift.slices.dedup.models import ChoiceView
 
 copies_router = APIRouter(tags=["dedup"])
 
-#: Removing extra copies, one per application.
 COPIES: Part[ExtraCopies] = Part("dedup_copies")
 
-#: The copies left a page shows before "Show more" asks for the next.
 LEFT_PAGE = 20
 
 
@@ -45,8 +39,6 @@ class SettingsWriter(Protocol):
 
 
 def locked(view: AssetView, viewer: Viewer) -> bool:
-    """Whether a file in this viewer's Hidden is to be kept off these pages: not once they have
-    unlocked it, as on every wall. `concealed` alone says only that it is in there."""
     return view.concealed and not viewer.show_hidden
 
 
@@ -55,12 +47,10 @@ def _copies(request: Request) -> ExtraCopies:
 
 
 def _writer(request: Request) -> SettingsWriter:
-    # The hub reads and writes; the seam other readers get names only the read.
     return cast("SettingsWriter", wiring.settings_hub(request))
 
 
 async def _mode_now(copies: ExtraCopies, settings: SettingsWriter) -> ModeWord:
-    """On only where the setting is the mode turned on from this panel; anything else is off."""
     armed = await copies.armed()
     if armed is None or await settings.get_app(KEY) != armed.mode:
         return "off"
@@ -88,7 +78,6 @@ async def extra_copies_now(
     copies = _copies(request)
     last = await copies.last()
     left, total = await copies.left_page(offset=offset, limit=limit)
-    # Nothing about a file hidden from this admin is printed, as on the list of copies.
     views = await wiring.access(request).assets_of(admin, sorted({one.asset_id for one in left}))
     said = await wiring.whereabouts(request, admin)
     return ExtraCopiesView(

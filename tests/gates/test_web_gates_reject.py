@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Browser-client gates, each watched rejecting the thing it exists to catch.
-
-A check that has never failed is indistinguishable from one that cannot. Two of the browser gates
-have a test of this shape (the dead-CSS one and the native-chrome one), and without one here the
-other four's only evidence would be that they print a number. The one-server-type gate has its
-three.
-
-Every plant is written into this worker's own copy of the client (`client_copy.py`), never the tree.
-Nothing here asserts that the clean tree passes: `ci-local.sh` runs every gate against it.
-
-The plants that need a stylesheet live under `routes/`, where the shared-component gate does not
-look. A bare `.svelte` file there is not a route (only `+page.svelte` is), so nothing else finds
-them either.
-"""
 
 from __future__ import annotations
 
@@ -26,18 +12,10 @@ from tests.gates.client_copy import ClientCopy
 
 pytestmark = [pytest.mark.gate]
 
-#: From the client's folder.
 SOURCE = Path("src")
 
 
 def test_a_class_handed_to_a_component_with_a_scoped_rule_is_caught(client: ClientCopy) -> None:
-    """The third case: a rule and an element that cannot see each other.
-
-    The class lands on an element compiled in the component's file and carries that file's scope
-    hash, so a scoped selector here matches it never. Neither of the two gates either side can see
-    it: the dead-CSS one finds the class in the markup and believes the rule is live, and the
-    styled one finds a rule and believes the class is dressed.
-    """
     plant = SOURCE / "routes" / "GateFixtureHandedClass.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -59,16 +37,6 @@ def test_a_class_handed_to_a_component_with_a_scoped_rule_is_caught(client: Clie
 
 
 def test_the_same_class_on_a_plain_element_too_is_not_reported(client: ClientCopy) -> None:
-    """The one thing that gate must not do.
-
-    A class can legitimately be on BOTH a component and a plain element in one file (the search
-    box hands `.token` to a chip and also writes it on a suggestion row), and there the scoped
-    rule is correct, because it reaches the plain element. One implementation of the rule holds
-    the exemption; a second copy elsewhere would be two implementations of one rule.
-
-    Asserted on the CLASS NAME rather than on the exit code: this is a statement about this fixture
-    only.
-    """
     plant = SOURCE / "routes" / "GateFixtureBothForms.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -92,11 +60,6 @@ def test_the_same_class_on_a_plain_element_too_is_not_reported(client: ClientCop
 
 
 def test_a_class_in_the_markup_with_no_rule_is_caught(client: ClientCopy) -> None:
-    """The other direction from the dead-CSS gate: an element that reaches no rule.
-
-    It ships as a bare box with no gap and no alignment, and nothing about either half of the file
-    looks wrong: the markup names a class and the stylesheet is full of other rules.
-    """
     plant = SOURCE / "routes" / "GateFixtureUnstyled.svelte"
     body = (
         '<div class="dressed"><span class="never-dressed-anywhere">x</span></div>\n\n'
@@ -117,8 +80,6 @@ def test_a_class_in_the_markup_with_no_rule_is_caught(client: ClientCopy) -> Non
 def test_a_control_labelled_with_a_word_from_inside_the_machinery_is_caught(
     client: ClientCopy,
 ) -> None:
-    """The vocabulary gate: a button whose label opens with a verb the table does not allow, and a
-    word from inside the machinery, are both refused."""
     plant = SOURCE / "routes" / "GateFixtureVocab.svelte"
     body = (
         '<script lang="ts">\n'
@@ -135,8 +96,6 @@ def test_a_control_labelled_with_a_word_from_inside_the_machinery_is_caught(
 
 
 def test_a_sentence_a_person_would_contract_is_caught(client: ClientCopy) -> None:
-    """The vocabulary gate's contractions ratchet: a file with no entry is held at zero, so one
-    planted "cannot" in a sentence on screen is refused and the contraction is named."""
     plant = SOURCE / "routes" / "GateFixtureContraction.svelte"
     body = "<p>Sift cannot reach that folder.</p>\n"
 
@@ -149,8 +108,6 @@ def test_a_sentence_a_person_would_contract_is_caught(client: ClientCopy) -> Non
 
 
 def test_a_date_written_by_hand_is_caught(client: ClientCopy) -> None:
-    """One time format: a date built anywhere but `lib/shell/when.ts` is refused, whether by a locale
-    method or by a second ladder of relative words."""
     plant = SOURCE / "routes" / "GateFixtureOwnDate.svelte"
     body = (
         '<script lang="ts">\n'
@@ -168,12 +125,6 @@ def test_a_date_written_by_hand_is_caught(client: ClientCopy) -> None:
 
 
 def test_a_screen_that_scrolls_itself_is_caught(client: ClientCopy) -> None:
-    """A declaration, not a mention, and not anchored to the start of a line.
-
-    A pattern anchored as `^\\s*overflow` misses a declaration written inline. The plant here is
-    written the way prettier writes one, and a second one inline, so the ratchet moves by two
-    however the pattern is later tightened.
-    """
     plant = SOURCE / "routes" / "GateFixtureOwnScroll.svelte"
     body = (
         '<div class="own-scroll">x</div>\n\n'
@@ -195,12 +146,6 @@ def test_a_screen_that_scrolls_itself_is_caught(client: ClientCopy) -> None:
 def test_a_shared_component_with_no_reason_and_no_gallery_entry_is_caught(
     client: ClientCopy,
 ) -> None:
-    """The half that is not a ratchet: one line, in the file, or the library.
-
-    Planted in the primitives folder, because that is the population the written-reason half asks
-    about. It draws no button and declares no styles, so it is invisible to every other gate while
-    it is there.
-    """
     plant = SOURCE / "lib" / "components" / "common" / "GateFixtureBitsFirst.svelte"
     body = "<div>a primitive that says nothing about why it is not from the library</div>\n"
 
@@ -213,18 +158,6 @@ def test_a_shared_component_with_no_reason_and_no_gallery_entry_is_caught(
 
 
 def test_a_global_rule_with_nothing_of_its_own_in_front_is_caught(client: ClientCopy) -> None:
-    """The fourth case, and the one that reaches furthest.
-
-    A rule that STARTS with `:global(...)` is not a rule about the component that wrote it. It is a
-    rule about every screen in the application, in force from the moment that stylesheet loads,
-    and SvelteKit loads a route's stylesheet when the pointer touches a link to it, not when
-    somebody opens it. A panel capping `:global(.scroll-root)` at 60vh for its own list takes the
-    height off the bottom of the library, of Settings and of every other screen, for the rest of
-    the browser session, after a hover.
-
-    None of the three gates beside this one can see it: the selector matches plenty, the class has a
-    rule, and the rule is already global.
-    """
     plant = SOURCE / "routes" / "GateFixtureLooseGlobal.svelte"
     body = (
         "<div class='mine'>a panel of my own</div>\n\n"
@@ -243,17 +176,8 @@ def test_a_global_rule_with_nothing_of_its_own_in_front_is_caught(client: Client
 
 
 def test_a_global_rule_anchored_by_this_file_is_not_reported(client: ClientCopy) -> None:
-    """The thing that gate must not do.
-
-    Reaching into an element somebody else rendered is ordinary and correct: every class this app
-    hands to bits-ui is dressed that way, and the fix for the fault above is not to stop doing it
-    but to put something of your own in front. A rule bounded by a class this file writes, or one
-    whose tail is scoped here, is a sentence about this component and must pass.
-    """
     plant = SOURCE / "routes" / "GateFixtureAnchoredGlobal.svelte"
     body = (
-        # The scroll area inside is rendered by the shared scroller, never written here: a file
-        # writing a class the scroller owns would be a second writer of it, a fault of its own.
         "<div class='capped'>bounded</div>\n"
         "<button class='gate-fixture-own'>and a button of my own</button>\n\n"
         "<style>\n"
@@ -278,17 +202,6 @@ def test_a_global_rule_anchored_by_this_file_is_not_reported(client: ClientCopy)
 
 
 def test_a_second_copy_of_a_file_s_facts_is_caught(client: ClientCopy) -> None:
-    """The fifth case: a second copy of a file's facts.
-
-    Several surfaces draw a file's size, length, rate, shape, encoder and bit depth. Each with its
-    own copy of the arithmetic, one divides by 1024 and another by 1000, or one spells the encoder
-    `H.264` where the record beside it spells it `h264`, and one file reads `5.6 GB` in one panel
-    and `6.0 GB` on its own record two inches below.
-
-    Nothing else catches it. Every copy is right about itself, every copy has a passing test, and no
-    check in the repository compares two surfaces to each other. The gate refuses the two things a
-    second copy cannot be written without, anywhere but the one file that holds them.
-    """
     plant = SOURCE / "routes" / "GateFixtureSecondFacts.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -313,12 +226,6 @@ def test_a_second_copy_of_a_file_s_facts_is_caught(client: ClientCopy) -> None:
 
 
 def test_a_test_naming_what_a_panel_should_read_is_not_reported(client: ClientCopy) -> None:
-    """The thing that gate must not do.
-
-    A test asserting a panel reads `H.264` is the evidence the one definition works. Refusing it
-    would leave the gate satisfiable only by having no test of the thing it protects, which is the
-    shape of a check that makes a codebase worse.
-    """
     plant = SOURCE / "lib" / "GateFixtureFactsExpectation.test.ts"
     body = (
         "import { expect, it } from 'vitest';\n"
@@ -336,13 +243,6 @@ def test_a_test_naming_what_a_panel_should_read_is_not_reported(client: ClientCo
 
 
 def test_a_second_copy_of_a_schema_the_server_already_has_is_caught(client: ClientCopy) -> None:
-    """A shape written out beside the generated one.
-
-    `CollectionSummary` is real and the client reads it from the schema. A file that describes it
-    again by hand is outside every piece of machinery that keeps the two in step (the regenerate-
-    and-diff step in CI has nothing to say about a type it did not generate), so the day the
-    server changes, this copy keeps compiling and starts being wrong.
-    """
     plant = SOURCE / "routes" / "GateFixtureSecondSchema.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -366,13 +266,6 @@ def test_a_second_copy_of_a_schema_the_server_already_has_is_caught(client: Clie
 
 
 def test_a_reply_described_where_it_is_asked_for_is_caught(client: ClientCopy) -> None:
-    """The second rule, which does not care how many fields there are.
-
-    A two-field reply is too small for the subset rule above (`{ id, name }` is half the document
-    and every dropdown row anybody has written), so the small ones are caught by WHERE they are
-    written instead. An inline shape at the call is a description of the server in the one place
-    nothing checks it.
-    """
     plant = SOURCE / "routes" / "GateFixtureInlineReply.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -393,13 +286,6 @@ def test_a_reply_described_where_it_is_asked_for_is_caught(client: ClientCopy) -
 
 
 def test_a_narrower_slice_taken_from_the_schema_is_not_reported(client: ClientCopy) -> None:
-    """The thing that gate must not do, and the reason the rule is not "no local types".
-
-    A screen that wants four fields of a forty-field record should say so: drawing a whole
-    `AssetDetail` where a tile needs an id and a size is not an improvement. `Pick<>` is how that is
-    written, and it stays correct by construction: the day the server drops one of the four, this
-    fails to compile instead of quietly filling in nothing.
-    """
     plant = SOURCE / "routes" / "GateFixtureNarrowSlice.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -422,13 +308,6 @@ def test_a_narrower_slice_taken_from_the_schema_is_not_reported(client: ClientCo
 
 
 def test_a_hover_state_with_nothing_animating_it_is_caught(client: ClientCopy) -> None:
-    """The SNAP half of the hover ratchet, watched refusing.
-
-    The fault it is for: a shared button whose every tone has a hover and none a transition, so
-    every button in the application changes between one frame and the next. No test, no
-    screenshot and no amount of reading says so, and without this the gate's only evidence would
-    be that it prints a number.
-    """
     plant = SOURCE / "routes" / "GateFixtureHoverSnap.svelte"
     body = (
         '<button class="gate-fixture-snap">Press</button>\n\n'
@@ -447,12 +326,6 @@ def test_a_hover_state_with_nothing_animating_it_is_caught(client: ClientCopy) -
 
 
 def test_a_hover_that_changes_the_ink_alone_is_caught(client: ClientCopy) -> None:
-    """The INK half, and the plant carries a transition so it cannot pass by tripping SNAP instead.
-
-    A colour change on text alone is invisible to anybody not looking straight at it and fails
-    altogether at the low-contrast end, which is why it is counted separately from a file that was
-    never animated at all.
-    """
     plant = SOURCE / "routes" / "GateFixtureHoverInk.svelte"
     body = (
         '<button class="gate-fixture-ink">Press</button>\n\n'
@@ -474,12 +347,6 @@ def test_a_hover_that_changes_the_ink_alone_is_caught(client: ClientCopy) -> Non
 
 
 def test_a_screen_dressing_a_text_field_of_its_own_is_caught(client: ClientCopy) -> None:
-    """The one-field ratchet, watched refusing.
-
-    Three of the six properties `app.css` already gives every field is what that gate calls a copy
-    rather than an adjustment, and three is what this restates. The fault it is for: sibling
-    walls each drawing a search box of their own.
-    """
     plant = SOURCE / "routes" / "GateFixtureOwnField.svelte"
     body = (
         '<input class="gate-fixture-field" />\n\n'
@@ -500,16 +367,6 @@ def test_a_screen_dressing_a_text_field_of_its_own_is_caught(client: ClientCopy)
 
 
 def test_a_control_inside_a_tooltip_detail_is_caught(client: ClientCopy) -> None:
-    """The tooltip gate's second rule, watched refusing.
-
-    `Tooltip` has a `detail` snippet so a kept filter can show what it holds as chips before it is
-    pressed. The prop's documentation says description only, and a tooltip which takes markup is
-    a tooltip somebody eventually puts a control in; a comment saying so cannot go red.
-
-    The reason it must: a tooltip is portalled, is not focusable, and vanishes the moment the
-    pointer leaves the control it belongs to. A button inside one cannot be reached by keyboard at
-    all, and would look entirely correct in the markup, in review and in a screenshot.
-    """
     plant = SOURCE / "routes" / "GateFixtureTooltipDetail.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -531,12 +388,6 @@ def test_a_control_inside_a_tooltip_detail_is_caught(client: ClientCopy) -> None
 
 
 def test_a_tooltip_detail_that_only_describes_is_not_reported(client: ClientCopy) -> None:
-    """The other half, and the half a one-sided test cannot supply.
-
-    A rule that refused every `detail` snippet would pass the test above and take the feature away:
-    the one real detail in the tree draws chips, which is exactly what it is for. So a plant that
-    describes and does not operate has to come back clean.
-    """
     plant = SOURCE / "routes" / "GateFixtureTooltipPlainDetail.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -559,12 +410,6 @@ def test_a_tooltip_detail_that_only_describes_is_not_reported(client: ClientCopy
 
 
 def test_a_primitive_that_does_not_declare_itself_is_caught(client: ClientCopy) -> None:
-    """Every primitive says what it is, in its own module script, or the gate refuses it.
-
-    Planted in the primitives folder, which is the population the declaration rule covers. It
-    carries a `WHY NOT BITS-UI:` line so the OTHER gate over that folder is content, and the only
-    thing wrong with it is the missing declaration.
-    """
     plant = SOURCE / "lib" / "components" / "common" / "GateFixtureUndeclared.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -582,12 +427,6 @@ def test_a_primitive_that_does_not_declare_itself_is_caught(client: ClientCopy) 
 
 
 def test_two_primitives_claiming_one_role_are_caught(client: ClientCopy) -> None:
-    """The duplicate detector: a second component with the first one's purpose is the first one
-    written twice, and this is the only gate that can say so before the copy has callers.
-
-    The plant declares itself perfectly (name, category, basis, states) and claims Chip's role
-    word for word, differently capitalised, so the comparison is proved to be on meaning rather
-    than on bytes."""
     plant = SOURCE / "lib" / "components" / "common" / "GateFixtureSecondChip.svelte"
     body = (
         "<script lang='ts' module>\n"
@@ -617,8 +456,6 @@ def test_two_primitives_claiming_one_role_are_caught(client: ClientCopy) -> None
 def test_a_basis_naming_a_library_part_the_file_does_not_import_is_caught(
     client: ClientCopy,
 ) -> None:
-    """The declaration has to describe the file as it is, not as it was: `bits-ui:Select` on a
-    file that imports nothing from the library is refused."""
     plant = SOURCE / "lib" / "components" / "common" / "GateFixtureFalseBasis.svelte"
     body = (
         "<script lang='ts' module>\n"
@@ -641,7 +478,6 @@ def test_a_basis_naming_a_library_part_the_file_does_not_import_is_caught(
 
 
 def test_a_second_mechanism_beside_a_primitive_is_caught(client: ClientCopy) -> None:
-    """The fence's first ban: a `<dialog>` where Modal is every dialog."""
     plant = SOURCE / "routes" / "GateFixtureDialog.svelte"
     body = "<dialog open><p>a dialog that is not Modal</p></dialog>\n"
 
@@ -654,7 +490,6 @@ def test_a_second_mechanism_beside_a_primitive_is_caught(client: ClientCopy) -> 
 
 
 def test_the_library_imported_outside_the_primitives_is_caught(client: ClientCopy) -> None:
-    """The fence's second ban: bits-ui reached for by a screen rather than by a primitive."""
     plant = SOURCE / "routes" / "GateFixtureLibrary.svelte"
     body = "<script lang='ts'>\n\timport { Popover } from 'bits-ui';\n\tvoid Popover;\n</script>\n<span>a screen with its own popover</span>\n"
 
@@ -667,8 +502,6 @@ def test_the_library_imported_outside_the_primitives_is_caught(client: ClientCop
 
 
 def test_a_box_drawn_by_hand_is_counted(client: ClientCopy) -> None:
-    """A ratchet of the fence: one rule with a radius, a ground and an inset is a panel written
-    again, and the count may only fall."""
     plant = SOURCE / "routes" / "GateFixtureBox.svelte"
     body = (
         "<div class='gate-fixture-box'>a box</div>\n"
@@ -679,10 +512,6 @@ def test_a_box_drawn_by_hand_is_counted(client: ClientCopy) -> None:
     import re
 
     def boxes(answer: subprocess.CompletedProcess[str]) -> int:
-        """The box count the gate read, from whichever line it printed it on: the summary when it
-        is at the recorded number, the rise or the fall line when it is not."""
-        # The fall line named for the box alone: another of the fence's counts falling (the
-        # literal sizes, say) prints its own "down to", which is not this count.
         found = re.search(
             r"design-fence\.box: (?:(\d+) of|down to (\d+) from)|\bbox (\d+)",
             answer.stderr + answer.stdout,
@@ -694,17 +523,10 @@ def test_a_box_drawn_by_hand_is_counted(client: ClientCopy) -> None:
     with client.planted(plant, body):
         answer = client.run("check_design_fence.js")
 
-    # The count rose by exactly the plant. The offender list is the ten heaviest files, which a
-    # one-rule plant is not on, so it is the NUMBER that proves the plant was read, against the
-    # count the same gate gave a moment earlier, so a tree mid-conversion cannot make this flaky.
     assert boxes(answer) == before + 1, "the fence did not count the box drawn by hand"
 
 
 def test_a_route_that_never_reaches_the_frame_is_counted(client: ClientCopy) -> None:
-    """Every route wears PageFrame or DoorCard, or says why not.
-
-    The plant is named `GateFixtureUnframed+page.svelte`: it ends the way a route file does, which
-    is what the fence keys on."""
     plant = SOURCE / "routes" / "GateFixtureUnframed+page.svelte"
     body = "<h1>a page with no frame</h1>\n"
 
@@ -717,7 +539,6 @@ def test_a_route_that_never_reaches_the_frame_is_counted(client: ClientCopy) -> 
 
 
 def test_a_dependency_with_no_reason_is_caught(client: ClientCopy) -> None:
-    """A runtime dependency package.json names and the allowlist does not."""
 
     package = Path("package.json")
     manifest = json.loads((client.at / package).read_text(encoding="utf-8"))
@@ -730,7 +551,6 @@ def test_a_dependency_with_no_reason_is_caught(client: ClientCopy) -> None:
 
 
 def test_a_hand_rolled_button_is_counted(client: ClientCopy) -> None:
-    """The oldest ratchet: a bare <button> outside the primitives."""
     plant = SOURCE / "routes" / "GateFixtureButton.svelte"
     body = "<button type='button'>a button drawn by hand</button>\n"
 
@@ -892,11 +712,6 @@ def test_a_private_copy_of_the_step_is_caught(client: ClientCopy) -> None:
 
 
 def test_a_bare_field_on_a_settings_pane_is_caught(client: ClientCopy) -> None:
-    """A settings pane is a column of ROWS, and a stacked form field dropped into it is not one.
-
-    The plant goes under `settings-ui/` because that is the only place this gate looks: every
-    other fixture here lives under `routes/`, where it is invisible to it.
-    """
     plant = SOURCE / "lib" / "settings-ui" / "GateFixtureBareField.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -917,14 +732,6 @@ def test_a_bare_field_on_a_settings_pane_is_caught(client: ClientCopy) -> None:
 
 
 def test_a_field_inside_a_form_card_is_not_counted(client: ClientCopy) -> None:
-    """The distinction the gate was taught, and the one thing it must not get wrong.
-
-    A short form on a pane genuinely is a stack of labelled boxes, and `FormCard` is how a file
-    says so. Counting those anyway would force the baseline UP whenever a correct form was added,
-    which is a ratchet that does not ratchet.
-
-    Asserted on the fixture's own name rather than on the exit code, as the both-forms test is.
-    """
     plant = SOURCE / "lib" / "settings-ui" / "GateFixtureFormField.svelte"
     body = (
         "<script lang='ts'>\n"
@@ -949,8 +756,6 @@ def test_a_field_inside_a_form_card_is_not_counted(client: ClientCopy) -> None:
 
 
 def test_an_exemption_for_one_rule_does_not_excuse_another(client: ClientCopy) -> None:
-    """A `WHY NOT SHARED:` line naming `button` excuses the raw button beside it and nothing else: a
-    raw input in the same file is still counted, which a whole-file exemption would not do."""
     plant = SOURCE / "routes" / "GateFixtureScoped.svelte"
     body = (
         "<script lang='ts'>\n\t/* WHY NOT SHARED: button: a fixture whose surface is the control. */\n</script>\n"

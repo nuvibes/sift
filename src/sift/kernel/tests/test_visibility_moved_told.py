@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move of many files that a grant or a hide tells a User of is recorded too: in its write that
-User's rows of the files are taken and what their counts are owed is recorded, and the files are
-filed again for them in pages. Nobody else's rows move, no count of theirs is ever above a fresh one, no row is
-ever one a fresh answer lacks, and after the last page the stored answers are whole."""
 
 from __future__ import annotations
 
@@ -34,7 +30,6 @@ from sift.testing.library import hidden_row
 
 __all__ = ["library"]
 
-#: Files a page: a move of 400 takes two of each kind.
 _PAGE = 200
 
 _ADD_GUEST = (
@@ -44,7 +39,6 @@ _ADD_GUEST = (
 
 
 async def _guest(database: Database, kind: str, thing: str) -> str:
-    """A guest shown the files of one thing and nothing else."""
     guest = new_id()
     await database.execute(_ADD_GUEST, (guest,))
     await database.execute(_GRANT, (new_id(), kind, thing, guest))
@@ -65,8 +59,6 @@ async def _others(database: Database, user: str) -> set[tuple[str, str, int]]:
 
 
 async def _taken(database: Database, user: str, files: set[str], *, had_them: bool = True) -> None:
-    """The write recorded the move, took the User's rows of its files, and left them the files to
-    file again: their counts kept, and read as their rows are."""
     owed = frozenset((user, one) for one in files) if had_them else frozenset()
     await _recorded(database, files, owed=owed)
     assert not files & set(await _rows(database, user))
@@ -76,15 +68,12 @@ async def _taken(database: Database, user: str, files: set[str], *, had_them: bo
 
 
 async def _to_file(database: Database) -> set[str]:
-    """The files the one filing waiting has yet to decide."""
     (filing,) = await database.fetch_all(NEXT_FILING)
     rows = await database.fetch_all(*filing_page(filing, 10_000))
     return {str(row["asset_id"]) for row in rows}
 
 
 async def _paged(database: Database, user: str, others: set[tuple[str, str, int]]) -> int:
-    """Every page, one write each: after each no row is one a fresh answer lacks, nobody else's
-    rows moved and no count of the User is above a fresh one; whole after the last."""
     paced, pages, fresh = _small(_PAGE), 0, Fresh()
     while True:
         assert "extra" not in await _rows_wrong(database)
@@ -114,7 +103,6 @@ async def test_a_username_leaving_a_shared_site_takes_the_guests_files_at_once_a
     assert await _to_file(database) == files, "its own files alone, not the library's"
     assert await _paged(database, guest, others) > 1
     assert not files & set(await _rows(database, guest))
-    # And back: seen again only as the pages file them, whole at the end.
     await database.execute(_MOVE_USERNAME, (here, username))
     await _taken(database, guest, files, had_them=False)
     assert await _paged(database, guest, others) > 1
@@ -184,11 +172,9 @@ async def test_a_told_move_put_back_between_pages_takes_what_the_pages_filed(
     for _page in range(3):
         assert await visibility_refill.next_page(database, paced)
     assert files & set(await _rows(database, guest))
-    # Put back: what the pages had filed is taken in the write, and nothing is left to file.
     await database.execute(_MOVE_USERNAME, (here, username))
     assert not files & set(await _rows(database, guest))
     assert await _over(database, guest) == []
-    # And there again before a page: the filing the first move left part done starts over.
     await database.execute(_MOVE_USERNAME, (there, username))
     assert not files & set(await _rows(database, guest))
     await _paged(database, guest, others)
@@ -198,8 +184,6 @@ async def test_a_told_move_put_back_between_pages_takes_what_the_pages_filed(
 async def test_a_second_username_given_a_site_part_filed_is_filed_from_its_first_file(
     library: Library,
 ) -> None:
-    """The guest's filing of the Site stands past every file of the second Username when that one
-    is given the Site too: it starts over, or the guest is never shown those files."""
     _lib, database = library
     older, _here, there, older_files = await _username(database)
     newer, elsewhere = new_id(), await _site(database, "moved-from-too")

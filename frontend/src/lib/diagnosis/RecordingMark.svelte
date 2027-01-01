@@ -1,6 +1,5 @@
 <script lang="ts">
-	/* "Recording — Stop" in the top bar while a recording runs, so it can be stopped from any page.
-	 * NOT ON THE GALLERY: a singleton the top bar draws only while a recording runs. */
+	/* NOT ON THE GALLERY: a singleton the top bar draws only while a recording runs. */
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/common';
 	import { COPY, SEARCHABLE, VERDICT_KEY } from '$lib/settings-ui/Recorder.search';
@@ -11,7 +10,6 @@
 
 	onMount(() => void recorder.resume());
 
-	/* Stop is pressed to read the verdict, so the press ends on it, whatever page it was made on. */
 	async function stop() {
 		await recorder.stop();
 		if (recorder.failed)

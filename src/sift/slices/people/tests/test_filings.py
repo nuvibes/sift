@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading and undoing which sites a file is filed under, asked from the file's end. Taking off the
-unattributed filing must keep the username that posted the file."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ def file_under(client: TestClient, asset_ids: list[str], site_ids: list[str]):  
 
 
 def unfile_from(client: TestClient, asset_ids: list[str], site_ids: list[str]):  # type: ignore[no-untyped-def]
-    """The same route, told to take them off. See `SiteAssignment.add`."""
     return client.post(
         "/api/assets/sites",
         json={"asset_ids": asset_ids, "site_ids": site_ids, "add": False},
@@ -47,7 +44,6 @@ def unfile_from(client: TestClient, asset_ids: list[str], site_ids: list[str]): 
 
 
 def seed_site(client: TestClient, name: str) -> str:
-    """A site made as a download makes one."""
     import asyncio
 
     async def run() -> str:
@@ -71,13 +67,11 @@ def filings(client: TestClient, asset_id: str) -> list[dict[str, object]]:
 
 
 def _files_on(client: TestClient, site_id: str) -> int:
-    """How many files the Sites wall says this site reaches, from the join."""
     listed = client.get("/api/sites").json()["items"]
     return int(next(row["asset_count"] for row in listed if row["id"] == site_id))
 
 
 def _link(client: TestClient, asset_id: str, username_id: str) -> None:
-    """Put one file under one existing username, the way a download does."""
     write(
         db_path(client),
         [
@@ -90,11 +84,6 @@ def _link(client: TestClient, asset_id: str, username_id: str) -> None:
 
 
 def test_a_file_filed_under_a_site_says_so_on_itself(client: TestClient, library: Library) -> None:
-    """The whole of the visibility half: drop a file on a site, and the file now says which.
-
-    `username` is null rather than the empty string the column holds. A drop names nobody, and a
-    chip reading "@ on Vimeo" would be the storage detail leaking onto the screen.
-    """
     sign_in(client)
     site = make_site(client, "Vimeo")
 
@@ -107,10 +96,7 @@ def test_a_file_filed_under_a_site_says_so_on_itself(client: TestClient, library
 
 
 def test_a_filing_a_stash_box_made_names_the_box(client: TestClient, library: Library) -> None:
-    """A filing a stash-box made names the box, read off the file's applied match; a hand filing
-    on the same file names none."""
     sign_in(client)
-    # Seeded through the tables, as `make_username` is.
     by_box = make_username(client, "Vimeo", "")
     by_hand = make_username(client, "Dailymotion", "")
     _link(client, library.shared, by_box)
@@ -146,15 +132,12 @@ def test_a_filing_a_stash_box_made_names_the_box(client: TestClient, library: Li
 
 
 def test_a_file_nobody_filed_is_filed_under_nothing(client: TestClient, library: Library) -> None:
-    """Most of a scanned library. An empty list, not a 404: the file exists and came from nowhere
-    Sift knows about, which is a fact rather than a missing answer."""
     sign_in(client)
 
     assert filings(client, library.shared) == []
 
 
 def test_the_filing_can_be_taken_off_again(client: TestClient, library: Library) -> None:
-    """The undo of a filing: from the file's end, the way a chip takes it off."""
     sign_in(client)
     site = make_site(client, "Vimeo")
     file_under(client, [library.shared], [site])
@@ -169,7 +152,6 @@ def test_the_filing_can_be_taken_off_again(client: TestClient, library: Library)
 def test_taking_a_filing_off_takes_the_file_off_the_site(
     client: TestClient, library: Library
 ) -> None:
-    """Taking a filing off takes the file off the site, through `asset_usernames`."""
     sign_in(client)
     site = make_site(client, "Vimeo")
     file_under(client, [library.shared], [site])
@@ -184,8 +166,6 @@ def test_taking_a_filing_off_takes_the_file_off_the_site(
 def test_taking_off_the_unattributed_filing_keeps_the_username_that_posted_it(
     client: TestClient, library: Library
 ) -> None:
-    """Taking off the unattributed filing keeps the username that posted the file: removal names a
-    username, not a site."""
     sign_in(client)
     posted_by = make_username(client, "Vimeo", "alice")
     _link(client, library.shared, posted_by)
@@ -206,11 +186,6 @@ def test_taking_off_the_unattributed_filing_keeps_the_username_that_posted_it(
 def test_taking_off_a_filing_that_is_already_gone_is_quiet(
     client: TestClient, library: Library
 ) -> None:
-    """204, not 404.
-
-    Two people pressing the same chip is a race, and answering the second one with "not found" tells
-    them something is wrong when what they asked for is true. There is nothing to undo about an undo.
-    """
     sign_in(client)
 
     removed = client.delete(f"/api/assets/{library.shared}/filings/{NEVER_EXISTED}")
@@ -221,8 +196,6 @@ def test_taking_off_a_filing_that_is_already_gone_is_quiet(
 def test_a_file_this_user_cannot_see_is_a_404_either_way(
     client: TestClient, library: Library
 ) -> None:
-    """Read and removal both resolve the asset first, so an id out of reach answers as it does
-    everywhere else, and the same answer whether the file is absent or simply not theirs."""
     sign_in(client)
 
     assert client.get(f"/api/assets/{NEVER_EXISTED}/filings").status_code == 404
@@ -232,8 +205,6 @@ def test_a_file_this_user_cannot_see_is_a_404_either_way(
 def test_a_site_in_the_vault_conceals_the_FILE_rather_than_hiding_the_chip(
     client: TestClient, library: Library
 ) -> None:
-    """A site in the vault conceals the file (`_HIDDEN_BY_MEMBERSHIP`), so the screen is refused
-    with 423 before any chip; `filings_of_asset` needs no per-site check."""
     sign_in(client)
     site = make_site(client, "Vimeo")
     file_under(client, [library.shared], [site])
@@ -247,8 +218,6 @@ def test_a_site_in_the_vault_conceals_the_FILE_rather_than_hiding_the_chip(
 def test_a_guest_may_read_where_a_file_came_from_and_may_not_change_it(
     client: TestClient, library: Library
 ) -> None:
-    """Where a file came from is part of what the file IS: the same split the people on a file
-    have. Reading is everybody's; the write is admin-only."""
     sign_in(client)
     site = make_site(client, "Vimeo")
     file_under(client, [library.shared], [site])
@@ -261,11 +230,6 @@ def test_a_guest_may_read_where_a_file_came_from_and_may_not_change_it(
 
 
 def test_a_filing_carries_what_names_its_sites_cover(client: TestClient, library: Library) -> None:
-    """The file's page draws each filing as the site's chip, and a chip's address is kept by the
-    browser only when it names WHICH cover it is (`kernel/covers.py names_its_cover`). The row
-    carries the site's cover fields, the user's token and the logo's token, off the Sites
-    wall's own batched read, so the chip and the wall cannot disagree about the picture.
-    """
     sign_in(client)
     site = make_site(client, "Marrowvale Studios")
     assert file_under(client, [library.shared], [site]).status_code == 200
@@ -282,7 +246,6 @@ def test_a_filing_carries_what_names_its_sites_cover(client: TestClient, library
     )
     assert row["art"]
     assert row["icon"] == site_icons.icon_token(None, "Marrowvale Studios")
-    # The same fields the Sites wall hands the same site, so the chip names what the card names.
     wall = next(one for one in client.get("/api/sites").json()["items"] if one["id"] == site)
     assert {key: row[key] for key in _COVER} == {key: wall[key] for key in _COVER}
 
@@ -293,9 +256,6 @@ _COVER = ("art", "cover_asset_id", "cover_upload_id", "cover_at_ms", "icon")
 def test_a_filing_whose_site_was_deleted_is_still_listed(
     client: TestClient, library: Library
 ) -> None:
-    """`usernames.site_id` is `ON DELETE SET NULL`, so a username outlives its site while still
-    holding files. An inner join would drop exactly these rows: the ones nothing else in the
-    application shows either, which makes them the ones most in need of a way off."""
     sign_in(client)
     posted_by = make_username(client, "Vimeo", "alice")
     _link(client, library.shared, posted_by)
@@ -304,7 +264,6 @@ def test_a_filing_whose_site_was_deleted_is_still_listed(
     assert [(row["site"], row["username"]) for row in filings(client, library.shared)] == [
         (None, "alice")
     ]
-    # A site that is gone has no cover address, so nothing names one.
     (row,) = filings(client, library.shared)
     assert all(row[key] is None for key in _COVER)
 
@@ -312,8 +271,6 @@ def test_a_filing_whose_site_was_deleted_is_still_listed(
 def test_reading_the_filings_of_a_file_is_the_same_list_the_download_wrote(
     client: TestClient, library: Library
 ) -> None:
-    """The kernel's own two calls, which is what a download makes. Imported from where the download
-    service imports them, so a change to either is a change to both."""
     import asyncio
 
     async def run() -> str:
@@ -339,12 +296,6 @@ def test_reading_the_filings_of_a_file_is_the_same_list_the_download_wrote(
 
 
 def test_a_selection_comes_off_a_site_in_one_request(client: TestClient, library: Library) -> None:
-    """The bulk undo.
-
-    The per-FILE one (`DELETE /assets/{id}/filings/{username}`) cannot answer a tick cleared
-    over a selection without one request per file, each of which has to discover the username id
-    first. This is the other direction of the write that put them there.
-    """
     sign_in(client)
     site = seed_site(client, "Harbour")
     assert file_under(client, [library.shared, library.private], [site]).status_code == 200
@@ -361,12 +312,6 @@ def test_a_selection_comes_off_a_site_in_one_request(client: TestClient, library
 def test_taking_a_file_off_a_site_leaves_the_site_and_its_other_files(
     client: TestClient, library: Library
 ) -> None:
-    """Rows in a join table go and nothing else does.
-
-    The same promise the filing makes in the other direction, and worth asserting rather than
-    reasoning about: a removal by site that reached the site itself, or the files nobody named,
-    would be the undo destroying more than it undid.
-    """
     sign_in(client)
     site = seed_site(client, "Harbour")
     file_under(client, [library.shared, library.private], [site])
@@ -382,9 +327,6 @@ def test_taking_a_file_off_a_site_leaves_the_site_and_its_other_files(
 def test_taking_a_file_off_a_site_it_was_never_on_changes_nothing(
     client: TestClient, library: Library
 ) -> None:
-    """Quiet, for the reason the per-file removal above is: two people clearing one tick is a race
-    with a loser, and telling the second that something is wrong when the thing they asked for is
-    already true is the wrong answer."""
     sign_in(client)
     site = seed_site(client, "Harbour")
 

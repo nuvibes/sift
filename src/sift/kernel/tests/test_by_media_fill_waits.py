@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The counts filled after start wait while a share's counts are owed past its press, so no page
-is counted against a grant still being decided; a fill that fails stops where its last write put
-it, and a stop of the server is not swallowed."""
 
 from __future__ import annotations
 
@@ -35,7 +32,6 @@ async def test_a_library_with_no_marker_owes_no_fill(temp_db: Database) -> None:
 async def test_a_write_to_a_library_with_no_such_set_lands_and_asks_no_fill(
     temp_db: Database, access: Repository
 ) -> None:
-    """A library from before a set was kept: the question a write asks of it has no table to ask."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE visibility_by_column")
         await connection.execute("CREATE TABLE landed (one INTEGER)")
@@ -80,7 +76,6 @@ async def test_the_background_fill_waits_for_the_owed_counts_then_finishes(
     ) -> bool | None:
         assert len(answers) < 5, "the fill never stopped waiting"
         if not answers:
-            # A share pressed just before: its counts owed, folded when this write ends.
             await connection.execute(_OWED, (world.solo, actors.guest.id))
         more = await fill_page(connection, limit, fill)
         answers.append(more)

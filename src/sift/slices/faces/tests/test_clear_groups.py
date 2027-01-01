@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A group clearly somebody's is named without asking, by a pass, with an Undo that lasts."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from typing import Any
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
@@ -24,7 +22,7 @@ from sift.slices.faces.queue import IdentifiedRecords
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person, unit
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     axis,
     cards,
@@ -49,7 +47,6 @@ async def known(
     many: int = tuning.STRONG_REFERENCES,
     origin: FaceOrigin = FaceOrigin.CONFIRMED,
 ) -> None:
-    """Give somebody `many` pictures on one axis."""
     for at in range(many):
         await store.add_reference(
             person_id,
@@ -68,7 +65,6 @@ async def _receipts(temp_db: Database) -> list[Decision]:
 
 
 async def _undo(service: FaceService, temp_db: Database, admin: Viewer, one: Decision) -> bool:  # noqa: F811
-    """As the record takes a decision back: claimed first, then put back."""
     assert await WorkbenchStore(temp_db).mark_reversed(one.id)
     return bool(await IdentifiedRecords(service).reverse(admin, one.id, one.payload))
 
@@ -344,7 +340,6 @@ async def test_the_rematch_task_names_clear_groups_and_asks_for_the_grouping(
     async def progress(_share: float) -> None:
         return None
 
-    # One face at a time finds nobody here: what is left is the groups.
     monkeypatch.setattr(service, "rematch", matched_nobody)
     monkeypatch.setattr(jobs, "ask_for_grouping", grouping)
     service._recorder = WorkbenchStore(temp_db)

@@ -1,7 +1,5 @@
-/* The picture a chip, a pick row and the hover card draw an entity by. */
 import { describe, expect, it, vi } from 'vitest';
 
-/* The names Sift holds a creator picture for, which the store asks the server once for. */
 vi.mock('$lib/entity/creator-art.svelte', () => ({
 	creatorArt: { has: (name: string) => name === 'Esme Wrenfield' }
 }));
@@ -33,20 +31,15 @@ describe('the address an entity is drawn by', () => {
 	});
 
 	it("draws a song nobody covered as the music glyph, at the song's own address", () => {
-		/* Every chip and hover card that names a song reads this, so none of them can fall back
-		   to the song's letter by forgetting. */
 		const drawn = entityPicture('song', 's1', 'Lantern Hum');
 		expect(drawn.src).toBe('/api/songs/s1/cover');
 		expect(drawn.glyph).toBe('music_note_2');
 		expect(glyphOf('song')).toBe('music_note_2');
-		// Every other kind keeps its letter.
 		expect(entityPicture('photo_set', 'p1', 'Beach').glyph).toBeUndefined();
 		expect(glyphOf('person')).toBeUndefined();
 	});
 });
 
-/* THE PICTURE A THING IS DRAWN BY in a picker: the rule its card and its page apply, branch by
- * branch, so a row in "Who is this?" */
 describe('the picture a picker draws a thing by', () => {
 	it('draws an upload first, framed as chosen', () => {
 		expect(
@@ -91,7 +84,6 @@ describe('the picture a picker draws a thing by', () => {
 		expect(drawnBy('person', { id: 'p2', name: 'Esme Wrenfield' })).toEqual({
 			src: '/api/creator-art/Esme%20Wrenfield'
 		});
-		// Only a person: a tag of the same name is not the creator.
 		expect(drawnBy('tag', { id: 't2', name: 'Esme Wrenfield' })).toBeUndefined();
 	});
 
@@ -113,7 +105,6 @@ describe('the picture a picker draws a thing by', () => {
 	});
 });
 
-/* EVERY PICTURE THAT MAY STAND FOR ONE LINK, best first, read by both link surfaces. */
 describe('the pictures a link may be drawn with', () => {
 	it("asks the pack by the link's host, and a filed site adds no second address", () => {
 		expect(linkMarks('https://www.example.test/jane?x=1', 'FiledSite')).toEqual([

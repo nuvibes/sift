@@ -1,8 +1,3 @@
-/* The cards picked on an entity page's tabs, as the filter on that page's files. Picks live in
- * the address as filter parameters (one per card, by name, AND-ed on the server) carried by every
- * tab, so the card tabs and the Files tab cannot disagree. A value with a minus, pipe or comma is
- * a typed filter, carried untouched and never shown as picked. */
-
 import type { ReadonlyURL, ReadonlyURLSearchParams } from '$app/state';
 import type { components } from '$lib/api/schema';
 import { api } from '$lib/api/client';
@@ -10,10 +5,8 @@ import { bothNarrowings } from '$lib/components/shell/facet-labels';
 import { fieldOf } from '$lib/components/shell/facet-labels';
 import { kindOf, type RelatedKind } from '$lib/entity/related.svelte';
 
-/** The query-language fields a card on an entity tab can stand for. */
 type PickField = 'people' | 'tags' | 'sites' | 'collections' | 'photo_sets' | 'songs';
 
-/* In tab order, so picks read back stably; `songs` is a Music tab's card. */
 const PICK_FIELDS: readonly PickField[] = [
 	'people',
 	'tags',
@@ -28,7 +21,6 @@ export interface Pick {
 	name: string;
 }
 
-/** The field a card on this tab stands for; null for media walls and `sites_within`. */
 export function pickFieldOf(showing: RelatedKind): PickField | null {
 	if (showing === 'sites_within' || showing === 'tags_within') return null;
 	const kind = kindOf(showing);
@@ -37,13 +29,11 @@ export function pickFieldOf(showing: RelatedKind): PickField | null {
 	return (PICK_FIELDS as readonly string[]).includes(field) ? (field as PickField) : null;
 }
 
-/** One name as a filter value the parser reads back: quoted around commas, pipes and a minus. */
 export function asFilterValue(name: string): string {
 	const bare = name.replaceAll('"', '').trim();
 	return /[,|]/.test(bare) || bare.startsWith('-') ? `"${bare}"` : bare;
 }
 
-/** The one name a filter value picks, or null for a typed filter. */
 function pickedName(value: string): string | null {
 	const held = value.trim();
 	if (held.length >= 2 && held.startsWith('"') && held.endsWith('"')) {
@@ -54,7 +44,6 @@ function pickedName(value: string): string | null {
 	return held;
 }
 
-/** Every pick an address carries, field by field in tab order, each once. */
 export function picksOf(url: ReadonlyURL): Pick[] {
 	const picks: Pick[] = [];
 	for (const field of PICK_FIELDS) {
@@ -69,7 +58,6 @@ export function picksOf(url: ReadonlyURL): Pick[] {
 	return picks;
 }
 
-/** The address's filter on these fields, typed values included, as a listing takes it. */
 export function narrowingOf(url: ReadonlyURL): Record<string, string[]> {
 	const asked: Record<string, string[]> = {};
 	for (const field of PICK_FIELDS) {
@@ -88,7 +76,6 @@ function spelled(url: ReadonlyURL, params: ReadonlyURLSearchParams): string {
 	return `${url.pathname}${search ? `?${search}` : ''}`;
 }
 
-/** The parameters with the named picks removed; typed values stay. */
 function without(
 	params: ReadonlyURLSearchParams,
 	drop: (field: PickField, name: string) => boolean
@@ -102,7 +89,6 @@ function without(
 	);
 }
 
-/** This address with one card picked, or un-picked if it already was. */
 export function togglePick(url: ReadonlyURL, pick: Pick): string {
 	const name = pick.name.trim();
 	if (isPicked(picksOf(url), pick.field, name)) {
@@ -114,7 +100,6 @@ export function togglePick(url: ReadonlyURL, pick: Pick): string {
 	return spelled(url, params);
 }
 
-/** This address with nothing picked. Typed filters on the same fields stay. */
 export function clearPicks(url: ReadonlyURL): string {
 	return spelled(
 		url,
@@ -122,7 +107,6 @@ export function clearPicks(url: ReadonlyURL): string {
 	);
 }
 
-/** A tab's address carrying the picks (and typed values on those fields) to every tab. */
 export function carryPicks(href: string, url: ReadonlyURL): string {
 	const carried = PICK_FIELDS.flatMap((field) =>
 		url.searchParams.getAll(field).map((value) => [field, value] as const)
@@ -134,7 +118,6 @@ export function carryPicks(href: string, url: ReadonlyURL): string {
 	return spelled(target, target.searchParams);
 }
 
-/** A page's whole tab strip, each tab carrying the picks. See `carryPicks`. */
 export function tabsCarryingPicks<Tab extends { href: string }>(
 	tabs: readonly Tab[],
 	url: ReadonlyURL
@@ -142,7 +125,6 @@ export function tabsCarryingPicks<Tab extends { href: string }>(
 	return tabs.map((tab) => ({ ...tab, href: carryPicks(tab.href, url) }));
 }
 
-/** The Files tab's count while picks filter it, from the same listing; null with no picks. */
 export async function narrowedFilesTotal(
 	url: ReadonlyURL,
 	own: Record<string, string>

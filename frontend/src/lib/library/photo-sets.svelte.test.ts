@@ -1,5 +1,3 @@
-/* The photo-set list the FILE side reads, and the two writes a file's verbs make against it. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -41,8 +39,6 @@ beforeEach(() => {
 
 describe('the list the verbs choose from', () => {
 	it('comes back in name order whatever order the server sent', async () => {
-		/* The pick sheet filters what is already loaded rather than re-asking as somebody types,
-		   so the order it is drawn in is the order this puts it in and nothing else. */
 		mocked.get.mockResolvedValue(
 			page([aSet({ id: 's2', name: 'Zoetrope' }), aSet({ id: 's1', name: 'Ada' })])
 		);
@@ -75,7 +71,6 @@ describe('the list the verbs choose from', () => {
 	});
 
 	it('lets a slow answer be overtaken rather than letting it overwrite a newer one', async () => {
-		/* The rising counter every list store in this client carries. */
 		let settleFirst: (value: unknown) => void = () => {};
 		mocked.get.mockImplementationOnce(
 			() =>
@@ -105,7 +100,6 @@ describe('the list the verbs choose from', () => {
 	});
 
 	it('a page already in the air is discarded by a forget', async () => {
-		/* What `forget` is FOR: the vault. */
 		let settle: (value: unknown) => void = () => {};
 		mocked.get.mockImplementation(
 			() =>
@@ -137,9 +131,6 @@ describe('the two writes', () => {
 	});
 
 	it('hands back the WHOLE answer, not just the count off the front of it', async () => {
-		/* A picture already in the set is not written twice, so `changed` and "how many I asked
-		   about" differ whenever a selection overlaps what is there, and the sentence on screen
-		   is built from the first. */
 		mocked.post.mockResolvedValue({
 			changed: 2,
 			skipped: 1,
@@ -158,8 +149,6 @@ describe('the two writes', () => {
 	});
 
 	it('escapes the id it puts in the address', async () => {
-		/* WITH SOMETHING TO SEND. `overChunks` slices the ids into batches, so an EMPTY list
-		   means no batches and no call. */
 		mocked.post.mockResolvedValue({ changed: 1, skipped: 0, reason: null, vault_locked: false });
 
 		await photoSets.add('a/b c', ['a1']);
@@ -170,8 +159,6 @@ describe('the two writes', () => {
 	});
 
 	it('asks for nothing at all when there is nothing to add', async () => {
-		/* The empty case, pinned on its own: an empty selection is not a write, and a request
-		   that changes nothing is still a round trip. */
 		await photoSets.add('s1', []);
 
 		expect(mocked.post).not.toHaveBeenCalled();

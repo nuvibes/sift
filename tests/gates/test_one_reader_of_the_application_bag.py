@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two rules about which direction the code is allowed to depend in.
-
-`app.state` is an untyped bag, and each read of it is an unchecked promise about its type.
-`kernel/wiring.py` is the only module that touches it: a part is declared once beside its type and
-read through the lookup there. Tests are exempt.
-
-The kernel never imports a feature: a feature's part is declared by that feature, and the parts
-several features share are typed by an interface in `kernel/seams`.
-"""
 
 from __future__ import annotations
 
@@ -21,14 +12,10 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: The one module allowed to read the bag.
 THE_ONE_READER = ("kernel", "wiring.py")
 
 
 def reads_of_the_bag(source: str) -> list[int]:
-    """The lines where this source reaches the application object: the bag ITSELF, so
-    `getattr(request.app.state, "x", None)` counts as `request.app.state.x` does. A parsed walk, so
-    prose naming `app.state.database` does not."""
     found: list[int] = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Attribute) or node.attr != "state":
@@ -63,24 +50,20 @@ def test_only_the_wiring_module_reads_the_application_bag() -> None:
 
 
 def test_the_reader_check_catches_a_direct_read() -> None:
-    """A planted direct read is caught."""
     assert reads_of_the_bag("service = request.app.state.browse\n") == [1]
     assert reads_of_the_bag("queue = app.state.queue\n") == [1]
 
 
 def test_the_reader_check_catches_the_read_spelled_as_a_lookup() -> None:
-    """The read spelled as a `getattr` is caught too."""
     assert reads_of_the_bag('found = getattr(request.app.state, "database", None)\n') == [1]
 
 
 def test_the_reader_check_is_not_fooled_by_prose() -> None:
-    """A docstring naming `app.state` is not a read."""
     prose = '"""The removal seam. One per application, reached at `app.state.deleter`."""\n'
     assert reads_of_the_bag(prose) == []
 
 
 def imported_by(source: str) -> set[str]:
-    """Every module this source imports, as dotted names."""
     names: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -91,7 +74,6 @@ def imported_by(source: str) -> set[str]:
 
 
 def foreign_imports_from_the_kernel(source: str) -> list[str]:
-    """The features this kernel source imports; empty is the only correct answer."""
     return sorted(name for name in imported_by(source) if name.startswith("sift.slices"))
 
 

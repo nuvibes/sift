@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one filter engine: two front-ends, one language, one compiler.
-
-**An unknown field is not a token.**
-
-**Anything that cannot mean an asset means NO asset.**
-"""
 
 from __future__ import annotations
 

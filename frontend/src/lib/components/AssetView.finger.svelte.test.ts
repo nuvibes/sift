@@ -1,7 +1,3 @@
-/*
- * A finger on a phone's viewer: the file goes with it, the page beside comes in and stands over the
- * stage until the next file has its picture, and a magnified picture is moved rather than stepped.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -107,7 +103,6 @@ const pages = () =>
 	);
 const thumb = (id: string) => `/api/assets/${id}/thumb`;
 
-/** The file asked for is drawn and its picture is up. */
 async function up(): Promise<void> {
 	await vi.waitFor(() => {
 		flushSync();
@@ -131,7 +126,6 @@ function touch(type: string, clientX: number, clientY = 400) {
 	flushSync();
 }
 
-/** From 500, 400 by so much. */
 function drag(x: number, y: number) {
 	touch('pointerdown', 500);
 	touch('pointermove', 500 + x, 400 + y);

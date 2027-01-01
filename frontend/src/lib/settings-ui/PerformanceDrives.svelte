@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Your drives and shares: one row per storage the benchmark read, its top speed, how many
-	 * library folders are on it and how many reads Sift uses there; the ladder and the other rates folded under Details. */
 	import type { components } from '$lib/api/schema';
 	import { Fold, LabelledRow, MoreAbout, SectionHeading } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
@@ -10,32 +8,26 @@
 
 	type Storage = components['schemas']['StorageCurveView'];
 
-	/** `shareReads`: files read per share as set, 0 where each share reads at its own number. */
 	let { storages, shareReads }: { storages: Storage[]; shareReads: number } = $props();
 
 	const M = COPY.measure;
 
-	/* The server names a storage for a sentence ("drive C:"); a row's name starts a line. */
 	function named(label: string): string {
 		return label.charAt(0).toUpperCase() + label.slice(1);
 	}
 
-	/* The most any level gave, or the quickest level where the server sent no ceiling. */
 	function top(one: Storage): number | null {
 		if (one.ceiling_mb_per_second) return one.ceiling_mb_per_second;
 		const rates = one.levels.map((level) => level.megabytes_per_second);
 		return rates.length > 0 ? Math.max(...rates) : null;
 	}
 
-	/* A share is read at the number set for every share, else its own. A local drive has a limit
-	   only where more reads slow it down; without one it says where it was quickest instead. */
 	function width(one: Storage): string | null {
 		if (one.remote && shareReads > 0) return M.readsAt(shareReads);
 		if (one.reads_at_once) return M.readsAt(one.reads_at_once);
 		return one.best_at_once ? M.quickestAt(one.best_at_once) : null;
 	}
 
-	/* Whether Sift reads wider here than the line in bold, by the storage's own number. */
 	function wider(one: Storage): boolean {
 		if (one.remote && shareReads > 0) return false;
 		return (one.reads_at_once ?? 0) > (one.best_at_once ?? 0);
@@ -137,7 +129,6 @@
 		max-inline-size: var(--reading-measure);
 	}
 
-	/* Two short lines against the column's end, figures in tabular digits. */
 	.figures {
 		display: flex;
 		flex-direction: column;

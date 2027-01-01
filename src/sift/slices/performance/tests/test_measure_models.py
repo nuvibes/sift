@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each installed model, timed through its own process: the ladder, what is not measured, the
-memory, the share it advises and the price it gives a fresh library."""
 
 from __future__ import annotations
 
@@ -50,8 +48,6 @@ def a_weight(name: str = "finder", role: str | None = None) -> Weight:
 
 
 class Stand:
-    """A model process that counts what it was asked."""
-
     def __init__(self) -> None:
         self.runs: list[tuple[str, tuple[int, ...]]] = []
         self.outputs: list[tuple[str, ...] | None] = []
@@ -154,8 +150,6 @@ async def test_each_width_is_timed_through_one_process_and_the_process_is_ended(
 async def test_a_widths_memory_is_the_peak_its_own_runs_set_and_none_where_they_set_none(
     tmp_path: Path,
 ) -> None:
-    """The process's peak only ever rises, so a width is given it only where its own run raised
-    it; a later reading that raised nothing keeps what an earlier one found."""
     stand = Stand()
     running = widest = 0
 
@@ -607,8 +601,6 @@ async def test_a_width_canceled_mid_run_stops_its_memory_watch(tmp_path: Path) -
 async def test_a_file_is_timed_as_its_model_runs_and_its_decode_is_priced_from_a_seek(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The test clip's seeks were nine tenths of a timed file, so a file is its model's runs and
-    the decode is the decoder's seek for each frame."""
 
     async def no_decode(*_args: Any, **_kwargs: Any) -> list[bytes]:
         raise AssertionError("a model file decodes nothing")
@@ -644,8 +636,6 @@ async def test_a_model_file_whose_runs_fail_did_not_finish(tmp_path: Path) -> No
 async def test_a_files_runs_are_timed_grouped_as_its_feature_groups_them_on_a_card(
     tmp_path: Path,
 ) -> None:
-    """A price stands for the runs a file makes: grouped at the size the model process read
-    at its load, never one run a picture where the feature reads them together."""
 
     class OnACard(Stand):
         def group_size(self, weight: Weight) -> int:
@@ -660,7 +650,6 @@ async def test_a_files_runs_are_timed_grouped_as_its_feature_groups_them_on_a_ca
         ready, one, source=tmp_path, seconds=30, settings=a_settings(tmp_path)
     )
 
-    # Three frames read two and one; the reader's two strips are one run as before.
     assert stand.runs == [
         ("finder", (2, 3, 8, 8)),
         ("finder", (1, 3, 8, 8)),
@@ -669,8 +658,6 @@ async def test_a_files_runs_are_timed_grouped_as_its_feature_groups_them_on_a_ca
 
 
 def test_a_model_that_takes_one_picture_is_never_handed_several() -> None:
-    """The face detector takes one picture a run, whatever size the model process keeps for it:
-    handed a group it refuses every file, and the pass is never measured."""
 
     class OnACard(Stand):
         def group_size(self, weight: Weight) -> int:
@@ -719,10 +706,7 @@ def test_a_pass_read_too_scattered_is_never_priced_from_it() -> None:
 async def test_the_widths_are_chosen_by_the_measuring_core_and_a_failing_one_is_unfit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two files side by side are twice as quick as one; at four, files fail. The core reads
-    the widths in turns, two is chosen and four, with its failures, is never the answer."""
     active = [0]
-    # A played clock: files begun together end together, with no timer's step in the reading.
     gone = [0.0]
     monkeypatch.setattr(mm, "time", SimpleNamespace(monotonic=lambda: gone[0]))
 
@@ -752,8 +736,6 @@ def test_the_width_priced_is_the_one_the_core_chose_not_the_nearest_best() -> No
 
 
 class StepStand(Stand):
-    """A model process the feature hands decoded frames to through a step."""
-
     def __init__(self, group: int) -> None:
         super().__init__()
         self.group = group
@@ -770,8 +752,6 @@ class StepStand(Stand):
 
 
 def test_a_feature_that_hands_frames_to_a_step_is_timed_through_that_step() -> None:
-    """Five pictures a file, read four together: a step of four frames and the one left alone
-    to its own step, the frames as decoded bytes; the model is never run directly."""
     from sift.kernel.ml.steps import Step
 
     many, alone = Step("sift.probe", "describe_many"), Step("sift.probe", "describe")

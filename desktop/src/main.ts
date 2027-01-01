@@ -1,6 +1,3 @@
-/* The Sift desktop shell: standalone starts the Python backend on 127.0.0.1:5171 and loads it;
-   client loads a server somebody else is running. */
-
 import { app, dialog, net, session, shell, type BrowserWindow, type Tray } from 'electron';
 import * as fs from 'node:fs';
 
@@ -71,11 +68,9 @@ import {
 import { wayBack } from './wayback';
 import { createWindow } from './window';
 
-/* The Vite dev server, which forwards /api and /health to the backend; only behind a flag. */
 const DEV_ORIGIN = 'http://localhost:5173';
 const isDevShell = process.argv.includes('--dev');
 
-/* First: a privileged scheme cannot be declared once the app is ready. */
 declareShellScheme();
 
 let settings: DesktopSettings = load();
@@ -84,10 +79,8 @@ function keepSettings(changed: Partial<DesktopSettings>): void {
 	save(settings);
 }
 let backend: Backend | null = null;
-/* Where the backend asks this shell for acts only it can do (`shelllink.ts`). */
 let shellLink: ShellLink | null = null;
 let mainWindow: BrowserWindow | null = null;
-/* The player's own window, one at a time (`popout.ts`); the same session as the main window. */
 const popout = new Popout({
 	places: () => settings.popoutPlaces,
 	keep: (places) => keepSettings({ popoutPlaces: places }),
@@ -95,19 +88,14 @@ const popout = new Popout({
 	main: () => mainWindow
 });
 
-/* The icon in the notification area, while there is one: it follows the close-to-tray setting. */
 let tray: Tray | null = null;
 
-/* WHETHER SIFT IS ON ITS WAY OUT, or a window that hides on close would hide on the tray's Quit. */
 let quitting = false;
 
-/* WHETHER WINDOWS STARTED SIFT AT SIGN-IN, spent by the first window shown. */
 let signInStart = startedAtSignIn(process.argv);
 
-/* Whether the running backend listens to the network, which can differ from the setting. */
 let liveSharing = false;
 
-/* The dialog after Sift has stopped, and the start with the optional features held off. */
 const crashDialog = wayBack({
 	settings: () => settings,
 	save: (next) => {
@@ -117,14 +105,11 @@ const crashDialog = wayBack({
 	startAgain: () => void advanceFirstRun()
 });
 
-/* When this copy started, and whether its window has been shown, for the first-show time in the log. */
 const startedAt = Date.now();
 let shownOnce = false;
 
-/* Sift's own frame over the window while the first page loads (`opening.ts`). */
 const frame = new StartFrame(startedAt);
 
-/* THE SMOKE RUN COMES FIRST, BEFORE THE LOCK: after it, a smoke run would pass on a held lock. */
 if (
 	answerSmokeRun(
 		process.argv,
@@ -135,7 +120,6 @@ if (
 } else if (!app.requestSingleInstanceLock()) {
 	app.quit();
 } else {
-	/* `show` as well as `focus`: a window hidden in the tray would otherwise not appear. */
 	app.on('second-instance', () => {
 		showMainWindow();
 	});
@@ -144,7 +128,6 @@ if (
 
 async function main(): Promise<void> {
 	await app.whenReady();
-	/* The first line of every run in the shell's own log: which Sift, and set up which way. */
 	log.info('shell.started', {
 		version: app.getVersion(),
 		packaged: app.isPackaged,
@@ -152,12 +135,9 @@ async function main(): Promise<void> {
 		uptime_ms: Math.round(process.uptime() * 1000)
 	});
 
-	/* A previous run's fetched drags are thrown away at STARTUP, since a crash skips the sweep. */
 	clearFetchedFiles();
 	serveShellPages();
 
-	/* The shell's connect screen is this machine's too; the dev server stands in for the
-	   backend. */
 	const trust: ReachCheck = (url) => {
 		if (url.startsWith(SHELL_ORIGIN)) return 'local';
 		if (isDevShell) return url.startsWith(DEV_ORIGIN) ? 'local' : null;
@@ -184,24 +164,20 @@ async function main(): Promise<void> {
 		sharing: {
 			read: (): Sharing => ({
 				enabled: settings.shareOnNetwork,
-				/* What is TRUE RIGHT NOW, which differs from `enabled` only after a failed restart. */
 				live: liveSharing,
 				mode: settings.mode,
 				address: shareAddress(networkAddress(), PORT),
-				/* One declaration, in the file that opens the socket and makes the firewall rule. */
 				port: PORT
 			}),
 			write: writeSharing
 		},
 		links: {
 			chosen: () => settings.browser,
-			/* Written straight through: nothing to restart, nothing that can fail. */
 			choose: (id: string | null) => {
 				keepSettings({ browser: id });
 			}
 		},
 		downloads: {
-			/* Always a real path; the machine's own Downloads is resolved here, so it can move. */
 			folder: () => settings.downloadDir ?? app.getPath('downloads'),
 			chosen: () => settings.downloadDir,
 			choose: (dir: string | null) => {
@@ -210,15 +186,12 @@ async function main(): Promise<void> {
 		},
 		storage: {
 			read: async () => storageSizes.read(locations(settings)),
-			/* THE ORDER IS THE WHOLE OF THE SAFETY (stop, move, write, start): the supervisor's
-			   to keep. */
 			move: moveFolders,
 			forget: forgetMode
 		},
 		port: PORT,
 		titleBarHeight: TITLE_BAR_HEIGHT,
 		setup: {
-			/* What each first-run ANSWER does: only the supervising process can write and start. */
 			mode: async (chosen) => {
 				keepSettings({ mode: chosen });
 				await advanceFirstRun();
@@ -232,9 +205,7 @@ async function main(): Promise<void> {
 				};
 			},
 			library: async (pick, told) => {
-				/* Without picking: the folder the screen showed (an earlier library, or the default). */
 				const chosen = pick ? await pickDataLocation() : (await offeredDataLocation()).locations;
-				/* Closing the picker is neither failure nor answer: the screen stays as it was. */
 				if (chosen === null) return { ok: false, refusal: null };
 				told('checking');
 				const problem = await refuseLocation(chosen);
@@ -245,23 +216,16 @@ async function main(): Promise<void> {
 				return { ok: true, refusal: null };
 			},
 			back: async () => {
-				/* Stopped first, cleanly: a backend left holding 5171 would refuse the next
-				   start. */
 				await backend?.stop();
 				backend = null;
-				/* The settings screen's "set this up again" write, which leaves the library
-				   folder. */
 				forgetMode();
 				await advanceFirstRun();
 				return { ok: true, refusal: null };
 			}
 		},
-		/* The installer runs only once the backend has stopped, as a quit does. Null in client
-		   mode. */
 		stopForUpdate: async () => {
 			await backend?.stop();
 		},
-		/* "Restart Sift": only the backend's owner can stop it cleanly and relaunch. */
 		restart: restartApp,
 		signing: {
 			read: () => settings,
@@ -271,11 +235,9 @@ async function main(): Promise<void> {
 			keepRunning: () => settings.keepRunningWhenClosed,
 			keep: (on: boolean) => {
 				keepSettings({ keepRunningWhenClosed: on });
-				/* Applied NOW: it decides what the next press of close means. */
 				dressTheTray();
 			}
 		},
-		/* The executable is this process's own, and nothing a page sends can change it. */
 		startup: startWithWindows(app, process.execPath),
 		libraries: {
 			list: libraryList,
@@ -292,13 +254,10 @@ async function main(): Promise<void> {
 		}
 	});
 
-	/* After the verbs and before the window, so the icon is there for the whole run. */
 	dressTheTray();
 
-	/* Downloads land in that folder without a dialog. Registered once, on the window's session. */
 	saveWithoutAsking(() => settings.downloadDir ?? app.getPath('downloads'));
 
-	/* The window comes first: the first-run questions are Sift's own screens. */
 	mainWindow = createWindow({
 		canvas: frame.look.canvas,
 		titleBarHeight: TITLE_BAR_HEIGHT,
@@ -310,7 +269,6 @@ async function main(): Promise<void> {
 		}
 	});
 	popout.follow(mainWindow);
-	/* On screen immediately in Sift's own frame, unless Windows started Sift at sign-in (`reveal`). */
 	const window = mainWindow;
 	if (!signInStart) {
 		const { dataDir } = openingAtStart(locations(settings).dataDir) ?? locations(settings);
@@ -331,13 +289,11 @@ async function main(): Promise<void> {
 	await advanceFirstRun();
 }
 
-/** Load the window's page under the frame. */
 async function loadPage(window: BrowserWindow, address: string): Promise<void> {
 	await window.loadURL(address);
 	frame.loaded(address, SHELL_ORIGIN);
 }
 
-/* Put the icon in the notification area, or take it away, to match the setting. */
 function dressTheTray(): void {
 	if (settings.keepRunningWhenClosed && tray === null) {
 		tray = showInTray(trayIconFile(), {
@@ -345,7 +301,6 @@ function dressTheTray(): void {
 				showMainWindow();
 			},
 			quit: () => {
-				/* `before-quit` sets `quitting`, which lets the window's close through. */
 				app.quit();
 			}
 		});
@@ -357,7 +312,6 @@ function dressTheTray(): void {
 	}
 }
 
-/** Show the window a start has just loaded, unless Windows started Sift at sign-in. */
 function reveal(window: BrowserWindow, needsSomebody: boolean): void {
 	const how = needsSomebody ? 'show' : howToAppear(signInStart, tray !== null);
 	signInStart = false;
@@ -367,12 +321,10 @@ function reveal(window: BrowserWindow, needsSomebody: boolean): void {
 		log.info('window.first_shown', { how, after_ms: Date.now() - startedAt, ...frameShown });
 	} else if (frame.takeShown() && how === 'show') return;
 	if (how === 'tray') return;
-	/* A never-shown window minimised appears minimised on the taskbar, which is what is wanted. */
 	if (how === 'taskbar') window.minimize();
 	else window.show();
 }
 
-/** Bring the window back from the notification area, wherever it was left. */
 function showMainWindow(): void {
 	const window = mainWindow;
 	if (window === null) return;
@@ -381,34 +333,27 @@ function showMainWindow(): void {
 	window.focus();
 }
 
-/** Unsay which way this copy is set up, so first run asks again. */
 function forgetMode(): void {
 	settings = withoutMode(settings);
 	save(settings);
 }
 
-/** Offer this copy's library to the network or stop, restarting the backend on the address. */
 async function writeSharing(on: boolean): Promise<void> {
-	/* Refused for a client (see `mayShare`) and cleared by `forgetMode`. */
 	if (!mayShare(settings.mode)) {
 		log.warning('sharing.refused', { mode: settings.mode });
 		return;
 	}
-	/* The setting first, so a crash before the restart still leaves the next launch as asked. */
 	keepSettings({ shareOnNetwork: on });
 
-	/* In client mode there is no backend of ours to re-address; the screen does not offer it either. */
 	if (backend === null) {
 		liveSharing = on;
 		return;
 	}
 
 	const took = await backend.listenOnNetwork(on);
-	/* The setting is not put back when the restart fails: the screen says it applies next open. */
 	liveSharing = took ? on : !on;
 }
 
-/** Move both storage folders under `target`; see the order note where the verbs are wired. */
 async function moveFolders(
 	target: string,
 	report: (copied: number, total: number) => void
@@ -430,26 +375,18 @@ async function moveFolders(
 			cacheDir: outcome.locations.cacheDir
 		};
 		save(settings);
-		/* The uninstaller must know where the library is now, or it would offer the wrong folder. */
 		recordForUninstaller(locations(settings));
 	}
-	/* `startBackend`, the one place that knows what to do when the backend gives up. */
 	await startBackend();
 	return outcome;
 }
-
-/* --- Asked by the backend, for an admin on another computer (see `shelllink.ts`) ------------ */
-
-/* Each act stops the backend asking, so it is answered FIRST and runs after the answer leaves. */
 
 const NOT_RUNNING_HERE: Settled = {
 	ok: false,
 	refusal: "The Sift app on the computer running Sift doesn't have a library open."
 };
 
-/** What the last move asked from another computer came to; this launch only. */
 let lastMove: Settled | null = null;
-/* The two folders' sizes, from one shared and kept walk: the door answers without waiting on it. */
 const storageSizes = new StorageSizes();
 
 async function sharingFromAfar(on: boolean): Promise<Deferred<Settled>> {
@@ -457,7 +394,6 @@ async function sharingFromAfar(on: boolean): Promise<Deferred<Settled>> {
 	return { answer: { ok: true, refusal: null }, after: () => writeSharing(on) };
 }
 
-/** A move into `folder`: `refuse` runs before the backend stops, so a bad folder costs nothing. */
 async function moveFromAfar(folder: string): Promise<Deferred<Settled>> {
 	if (backend === null) return { answer: NOT_RUNNING_HERE };
 	const refusal = await refuseStorageFolder(locations(settings), folder);
@@ -472,8 +408,6 @@ async function moveFromAfar(folder: string): Promise<Deferred<Settled>> {
 	};
 }
 
-/** An update asked from another computer: the same check as the page's Install, and an installer
- *  that runs with no window, since nobody is at this screen to press through it. */
 function updateFromAfar(): Promise<Deferred<UpdateOutcome>> {
 	return new Promise((settle) => {
 		let stopped = false;
@@ -488,13 +422,11 @@ function updateFromAfar(): Promise<Deferred<UpdateOutcome>> {
 			.catch((): UpdateOutcome => ({ ok: false, reason: 'failed' }))
 			.then(async (outcome) => {
 				settle({ answer: outcome });
-				/* The installer did not open after the backend stopped: the library goes back up. */
 				if (!outcome.ok && stopped) await startBackend().catch((err) => showStartFailure(err));
 			});
 	});
 }
 
-/** A library asked for from another computer: `openLibrary`'s checks, an older one refused. */
 async function openLibraryFromAfar(dataDir: string): Promise<Deferred<Settled>> {
 	const known = findLibrary(settings.libraries, dataDir);
 	if (known === null) {
@@ -516,14 +448,12 @@ async function openLibraryFromAfar(dataDir: string): Promise<Deferred<Settled>> 
 	};
 }
 
-/** Close Sift and open it again, so a setup asked for again is reached now. */
 async function restartApp(): Promise<void> {
 	await backend?.stop();
 	app.relaunch();
 	app.quit();
 }
 
-/** Move first run along: draw the next question, or finish and open the library. */
 async function advanceFirstRun(): Promise<void> {
 	const window = mainWindow;
 	if (window === null) return;
@@ -531,12 +461,10 @@ async function advanceFirstRun(): Promise<void> {
 	const asking = firstRunRoute(settings);
 	if (asking !== null) {
 		await loadPage(window, `${SHELL_ORIGIN}${asking}`);
-		/* Shown after the page loads, so no empty frame is seen; idempotent across answers. */
 		reveal(window, true);
 		return;
 	}
 
-	/* After first run, when there is something settled to record; client mode clears it. */
 	recordForUninstaller(settings.mode === 'standalone' ? locations(settings) : null);
 
 	try {
@@ -546,7 +474,6 @@ async function advanceFirstRun(): Promise<void> {
 		await loadPage(window, target);
 		reveal(window, false);
 	} catch (err) {
-		/* In client mode a failed load is a server that stopped answering: the connect screen. */
 		if (settings.mode === 'client' && !(err instanceof BackendStartError)) {
 			connectProblem = `Sift couldn't connect to ${settings.lastServer ?? 'the saved address'}. ${
 				err instanceof Error ? err.message : String(err)
@@ -555,25 +482,20 @@ async function advanceFirstRun(): Promise<void> {
 			reveal(window, true);
 			return;
 		}
-		/* No `app.quit()`: the offer decides, and may be "set it up again". */
 		frame.failed();
 		showStartFailure(err);
 	}
 }
 
-/* Send a link out of the window, to the browser somebody chose, or the one Windows would use. */
 function openOutside(url: string): void {
-	// Silently: no legitimate Sift link is anything else, and a dialog would only teach dismissal.
 	if (!isWebAddress(url)) return;
 	const chosen = settings.browser;
 	if (chosen !== null && openIn(chosen, url)) return;
 	void shell.openExternal(url);
 }
 
-/** Work out which origin to load, starting whatever has to be started to make it real. */
 async function prepareTarget(): Promise<string> {
 	if (isDevShell) {
-		/* Development still runs the real backend; Vite only serves the page and forwards the API. */
 		await startBackend();
 		await requireSignIn(LOCAL_ORIGIN);
 		return DEV_ORIGIN;
@@ -582,16 +504,13 @@ async function prepareTarget(): Promise<string> {
 	if (settings.mode === 'client') {
 		const origin = settings.lastServer ?? settings.servers[0]?.origin ?? null;
 		const normalised = origin === null ? null : normaliseOrigin(origin);
-		/* No address yet: the connect screen, a real Sift route out of this bundle. */
 		if (normalised === null) return `${SHELL_ORIGIN}/connect`;
 		keepSettings({ lastServer: normalised });
-		/* A plain-http address outside the local network: said on the connect screen. */
 		const insecure = plainHttpRefusal(normalised);
 		if (insecure !== null) {
 			connectProblem = insecure;
 			return `${SHELL_ORIGIN}/connect`;
 		}
-		/* Asked before it is loaded, as a typed address is; a server gone shows the connect screen. */
 		const refusal = await answersAsSift(normalised);
 		if (refusal !== null) {
 			connectProblem = `Sift couldn't connect to ${normalised}. ${refusal}`;
@@ -606,7 +525,6 @@ async function prepareTarget(): Promise<string> {
 	return LOCAL_ORIGIN;
 }
 
-/** Start the backend on the library chosen to open at start (`openingAtStart`), or the last. */
 async function startOnTheOpeningLibrary(): Promise<void> {
 	const last = settings;
 	const opening = openingAtStart(locations(last).dataDir);
@@ -628,13 +546,11 @@ async function startOnTheOpeningLibrary(): Promise<void> {
 	}
 }
 
-/** Try an address, and go there if it answers. A sentence back when it does not. */
 async function rememberServer(typed: string): Promise<string | null> {
 	const normalised = normaliseOrigin(typed);
 	if (normalised === null) {
 		return "That isn't a valid address. Enter one like http://192.168.1.20:5171.";
 	}
-	/* Before anything is sent: an insecure address is not even asked whether it is a Sift. */
 	const insecure = plainHttpRefusal(normalised);
 	if (insecure !== null) return insecure;
 	const reachable = await answersAsSift(normalised);
@@ -650,15 +566,12 @@ async function rememberServer(typed: string): Promise<string | null> {
 	};
 	save(settings);
 	connectProblem = null;
-	/* Loaded from here: the window exists, and now becomes the library. */
 	await mainWindow?.loadURL(normalised);
 	return null;
 }
 
-/** Why the saved address did not answer, for the connect screen to say, or null. */
 let connectProblem: string | null = null;
 
-/** Take one address off the saved list. The last address goes with it when it is the same one. */
 function forgetServer(origin: string): { label: string; origin: string }[] {
 	const normalised = normaliseOrigin(origin) ?? origin;
 	settings = {
@@ -671,13 +584,11 @@ function forgetServer(origin: string): { label: string; origin: string }[] {
 	return settings.servers;
 }
 
-/** Null when the address is a Sift; a sentence naming what went wrong when it is not. */
 async function answersAsSift(origin: string): Promise<string | null> {
 	try {
 		const response = await net.fetch(`${origin}/health`, {
 			signal: AbortSignal.timeout(10_000)
 		});
-		/* A 401 is a good answer, but only from a Sift (`looksLikeSift`). */
 		const body = await response.text();
 		return looksLikeSift(response.status, response.headers, body);
 	} catch {
@@ -685,12 +596,8 @@ async function answersAsSift(origin: string): Promise<string | null> {
 	}
 }
 
-/* --- Switching to another library ---------------------------------------------------------- */
-
-/** Every library this copy has opened, newest first, and which of them this window is looking at. */
 function libraryList(): LibraryList {
 	return {
-		/* Null in client mode, where there is nothing here to switch between. */
 		current: backend === null ? null : locations(settings).dataDir,
 		libraries: settings.libraries.map((one) => ({
 			dataDir: one.dataDir,
@@ -701,30 +608,24 @@ function libraryList(): LibraryList {
 	};
 }
 
-/** Open a library this copy has opened before: anything off the list is refused. */
 async function openLibrary(dataDir: string): Promise<Settled> {
 	const known = findLibrary(settings.libraries, dataDir);
 	if (known === null)
 		return { ok: false, refusal: "You haven't opened that library in Sift before." };
-	/* `mustBeThere`: a missing database means the library has gone, not that it is new. */
 	return switchTo({ dataDir: known.dataDir, cacheDir: known.cacheDir }, { mustBeThere: true });
 }
 
-/** Open a library from a database file chosen in the machine's own picker. */
 async function addLibrary(): Promise<Settled> {
 	const chosen = await pickDatabaseFile();
-	/* Closing the picker is neither a failure nor an answer, exactly as it is on first run. */
 	if (chosen === null) return { ok: false, refusal: null };
 	const plan = planForDatabase(chosen, settings.libraries);
 	if (plan.kind === 'refused') return { ok: false, refusal: plan.refusal };
 	if (plan.kind === 'adopt') return adoptAndOpen(plan);
 	const problem = await refuseLocation(plan.locations);
 	if (problem !== null) return { ok: false, refusal: problem };
-	/* The file was just chosen, so `empty` is an interrupted first migration, which the start finishes. */
 	return switchTo(plan.locations);
 }
 
-/** Make a library from a database file that is not one's own, and open it. */
 async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Promise<Settled> {
 	if (backend === null) {
 		return {
@@ -736,7 +637,6 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	const refusal = refusalForFile(report);
 	if (refusal !== undefined) return { ok: false, refusal };
 
-	/* NEVER INTO A FOLDER THAT IS THERE: it most likely holds this file's library from last time. */
 	if (fs.existsSync(plan.root)) {
 		return {
 			ok: false,
@@ -764,7 +664,6 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	});
 	if (chosen.response !== MAKE) return { ok: false, refusal: null };
 
-	/* The first-run folder checks, which also make the two folders. */
 	const problem = await refuseLocation(plan.locations);
 	if (problem !== null) {
 		unmakeEmpty(plan.root, plan.locations);
@@ -782,7 +681,6 @@ async function adoptAndOpen(plan: Extract<DatabasePlan, { kind: 'adopt' }>): Pro
 	return switchTo(plan.locations, { mustBeThere: true, agreed: true });
 }
 
-/** Stop the backend, point it at another library, and start it again. */
 async function switchTo(
 	target: DataLocations,
 	{ mustBeThere = false, agreed = false }: { mustBeThere?: boolean; agreed?: boolean } = {}
@@ -801,7 +699,6 @@ async function switchTo(
 	return restartOn(target);
 }
 
-/** Stop the backend, start one on `target` and load it, or put the old one back. */
 async function restartOn(target: DataLocations): Promise<Settled> {
 	if (backend === null) {
 		return {
@@ -823,7 +720,6 @@ async function restartOn(target: DataLocations): Promise<Settled> {
 			library: target.dataDir,
 			reason: err instanceof Error ? err.message : String(err)
 		});
-		/* Back to the library that was open, untouched, so a genuine return. */
 		settings = before;
 		await startBackend().catch(() => showStartFailure(err));
 		return {
@@ -832,17 +728,14 @@ async function restartOn(target: DataLocations): Promise<Settled> {
 		};
 	}
 
-	/* `startBackend` already wrote them; said again here where the decision is made. */
 	save(settings);
 	recordForUninstaller(locations(settings));
 	log.info('library.switched', { from: before.dataDir ?? '', library: target.dataDir });
-	/* The new backend starts with every secret sealed, so the stale sign-in goes too. */
 	await requireSignIn(LOCAL_ORIGIN);
 	await mainWindow?.loadURL(LOCAL_ORIGIN);
 	return { ok: true, refusal: null };
 }
 
-/** Whether a stopped backend asked for ANOTHER LIBRARY; true when this took the restart over. */
 function takeOverRestart(): boolean {
 	const target = takeSwitchNote(locations(settings).dataDir);
 	if (target === null) return false;
@@ -850,14 +743,12 @@ function takeOverRestart(): boolean {
 	return true;
 }
 
-/** Start on the library the server asked for: only this machine's checks run. */
 async function switchTheServerAsked(target: DataLocations): Promise<void> {
 	log.info('library.switch_asked_by_server', {});
 	const problem = await refuseLocation(target);
 	const outcome = problem === null ? await restartOn(target) : { ok: false, refusal: problem };
 	if (outcome.ok) return;
 	log.warning('library.switch_refused', { refusal: outcome.refusal ?? '' });
-	/* A refusal before `restartOn` ran leaves no backend, so the old library is started here. */
 	if (problem !== null) {
 		await startBackend().catch((err) => showStartFailure(err));
 		await requireSignIn(LOCAL_ORIGIN);
@@ -866,12 +757,10 @@ async function switchTheServerAsked(target: DataLocations): Promise<void> {
 }
 
 async function startBackend(): Promise<void> {
-	/* Read HERE, once: this is when the listening address is decided for this launch. */
 	liveSharing = settings.shareOnNetwork;
 	shellLink ??= await openShellLink({
 		machine: () => machineName(),
 		startup: startWithWindows(app, process.execPath),
-		/* The same four facts the page's own sharing verb reads, from the same variables. */
 		sharing: () => ({
 			enabled: settings.shareOnNetwork,
 			live: liveSharing,
@@ -895,11 +784,9 @@ async function startBackend(): Promise<void> {
 		},
 		liveSharing,
 		takeOverRestart,
-		/* The one release feed, so the backend's update check reads this shell's own address. */
 		feedAddress(settings.feedUrl),
 		shellLink,
 		crashDialog.holding(),
-		/* The start door says the library is being checked for as long as the beats do. */
 		(check) => tellStart(frame.page, check)
 	);
 	const began = Date.now();
@@ -912,7 +799,6 @@ async function startBackend(): Promise<void> {
 		});
 		throw err;
 	}
-	/* What a slow or wrong start is read back from. */
 	log.info('backend.started', {
 		library: locations(settings).dataDir,
 		port: PORT,
@@ -920,7 +806,6 @@ async function startBackend(): Promise<void> {
 		took_ms: Date.now() - began
 	});
 	crashDialog.started();
-	/* RECORDED HERE, where a library is OPENED: a refused folder must not become an entry. */
 	settings = {
 		...settings,
 		libraries: remembered(settings.libraries, locations(settings), Date.now())
@@ -928,15 +813,12 @@ async function startBackend(): Promise<void> {
 	save(settings);
 }
 
-/* The session cookie's two names: the second is the one a server sets over https. */
 const SESSION_COOKIES = ['sift_session', '__Host-sift_session'] as const;
 
-/* The one that looks like deleted keys. */
 async function requireSignIn(origin: string): Promise<void> {
 	for (const name of SESSION_COOKIES) await session.defaultSession.cookies.remove(origin, name);
 }
 
-/* How tall the strip holding the caption buttons is: `WindowBar`'s height. */
 const TITLE_BAR_HEIGHT = 36;
 
 function showStartFailure(err: unknown): void {
@@ -951,7 +833,6 @@ function showStartFailure(err: unknown): void {
 	);
 }
 
-/* Stopping the backend before quitting keeps the database's write-ahead log folded. */
 app.on('window-all-closed', () => {
 	void (async () => {
 		await backend?.stop();
@@ -959,7 +840,6 @@ app.on('window-all-closed', () => {
 	})();
 });
 
-/* THE ONE PLACE `quitting` IS SET: every route out passes through here, so none can be missed. */
 app.on('before-quit', () => {
 	if (!quitting) log.info('shell.quitting', {});
 	quitting = true;

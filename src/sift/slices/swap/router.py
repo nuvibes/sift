@@ -1,26 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The swap's routes.
-
-## The session's routes (at the top)
-
-Start, Join, the session read, the code answered, End the swap, and the device id with its
-reset.
-
-## The screens' routes (at the foot)
-
-The guest's answer to the offer screen (Take / Skip per person, and the files it unticked), without
-which a guest waits at the offer until the session ends; the tunnels a swap can go through,
-each with whether it can host one. Every one is admin-only: a swap decides what of the library leaves this device, and a
-guest session holds no master key to seal a device key with anyway. Every write is CSRF-checked.
-
-## The manifest's and the receipt's routes (at the very foot)
-
-A page of one group's files, a token read before Join (who it is from, until when; nothing is
-dialled), Try now for a guest a tunnel cut off, the receipt of a swap that has ended, and its Undo.
-
-A refusal a person can act on (a tunnel that cannot host, a token that has run out, no tunnel on
-the guest's side, keys locked since a restart) answers 409 with the sentence to show, as it is.
-"""
 
 from __future__ import annotations
 
@@ -105,17 +83,12 @@ router = APIRouter(tags=["swap"])
 router.include_router(router_probe.router)
 router.include_router(router_requests.router)
 
-# ================================================================================================
-# THE SESSION'S ROUTES
-# ================================================================================================
-
 
 def _sessions(request: Request) -> SwapSessions:
     return part_of(request, SESSIONS)
 
 
 def _refused(error: SwapRefused) -> HTTPException:
-    # The part of the form it is about, so the form says it there (the `Sift-Field` header).
     return HTTPException(
         status.HTTP_409_CONFLICT,
         str(error),
@@ -126,8 +99,6 @@ def _refused(error: SwapRefused) -> HTTPException:
 def _directions(
     row: SessionRow, facts: LiveFacts | None
 ) -> tuple[SwapDirection | None, SwapDirection | None]:
-    """A swap that sends and receives, as this side's sending and receiving: the row's first
-    figures are the host's to the guest, its `back_` figures the guest's to the host."""
     if not row.two_way:
         return None, None
     first = SwapDirection(
@@ -154,8 +125,6 @@ def _directions(
         received_files=None if facts is None or row.role != "host" else facts.back_received_files,
         streams=None if facts is None else facts.back_streams,
         added_files=None if facts is None else facts.back_added_files,
-        # Done once the side receiving has added every file it wanted, never at the last file
-        # sent: the adding comes after (`LiveFacts.finished`).
         done=row.state == "done" if facts is None else facts.back_finished,
     )
     if row.only == "receive":
@@ -170,7 +139,6 @@ def _rate(
     facts: LiveFacts | None,
     ways: tuple[SwapDirection | None, SwapDirection | None],
 ) -> int | None:
-    """The session's rate: one way's, or in an exchange the sum of the directions still moving."""
     if not row.two_way:
         return row.rate_bps if facts is None or facts.rate_bps is None else facts.rate_bps
     moving = [one.rate_bps for one in ways if one is not None and one.moving and not one.done]
@@ -180,7 +148,6 @@ def _rate(
 def _rejoin_until(
     state: str, started_at: int, cut_off_at: int | None, token_expires: int | None
 ) -> int | None:
-    """Until when a row cut off can be joined again, as its session waits (`waits_until`)."""
     if cut_off_at is None or token_expires is None:
         return None
     return rejoin_until(
@@ -192,7 +159,6 @@ def _rejoin_until(
 
 
 async def _tunnel_name(request: Request | None, tunnel_id: str | None) -> str | None:
-    """A tunnel's name as Sites and Tunnels says it, or None for one that is gone."""
     if tunnel_id is None or request is None:
         return None
     return next(
@@ -201,8 +167,6 @@ async def _tunnel_name(request: Request | None, tunnel_id: str | None) -> str | 
 
 
 async def _name_of(sessions: SwapSessions, device: str | None) -> str | None:
-    """The name this side gave a met device. Read every time, never kept with the session: a
-    rename shows on the next read."""
     if device is None:
         return None
     return (await sessions.store.partner_names([device])).get(device)
@@ -211,8 +175,6 @@ async def _name_of(sessions: SwapSessions, device: str | None) -> str | None:
 async def _said_of_peer(
     request: Request | None, sessions: SwapSessions, row: SessionRow
 ) -> tuple[int | None, str | None]:
-    """Earlier swaps with this device and the tunnel's name, read once a session and kept: they do
-    not change while it runs, and the screen reads the session every second."""
     known = sessions.said.get(row.id)
     if known is not None:
         return known
@@ -237,14 +199,11 @@ async def _session_view(
     peer_name = await _name_of(sessions, row.peer_device)
     for_device = getattr(sessions.live(session_id), "for_device", None)
     sending, receiving = _directions(row, facts)
-    # What this side sent is never what it kept.
     landed_here = row.sent_files if row.role == "guest" else row.back_files
     return SwapSession(
         id=row.id,
         short_id=row.short_id,
         role="host" if row.role == "host" else "guest",
-        # The table's CHECK is the same list, so a row cannot hold another state. A live row a
-        # tunnel cut off is drawn as that, its step kept for when it is joined again.
         state="cut_off"
         if row.live and row.cut_off_at is not None
         else cast(SessionState, row.state),
@@ -318,7 +277,6 @@ async def start_swap(
         )
     partner = None if body.for_device is None else await sessions.store.partner(body.for_device)
     if body.for_device is not None and partner is None:
-        # Forgotten, or never met: Swap again is only for a device in the list.
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
     try:
         started = await sessions.start(
@@ -361,7 +319,6 @@ async def join_swap(
             "Choose a folder for the files you receive.",
             headers={"Sift-Field": "dest_folder_id"},
         )
-    # A tunnel removed since the chooser was drawn: said as a missing one is, beside the chooser.
     if body.tunnel_id is not None and body.tunnel_id not in {
         view.id for view in await _tunnels(request).list()
     }:
@@ -464,11 +421,6 @@ async def reset_swap_device(
         raise _refused(error) from None
 
 
-# ================================================================================================
-# THE SCREENS' ROUTES
-# ================================================================================================
-
-
 def _tunnels(request: Request) -> TunnelStore:
     return part_of(request, TUNNELS)
 
@@ -496,8 +448,6 @@ async def take_offer(
 
 
 def _taken(sessions: SwapSessions, session_id: str, body: TakeOffer) -> Taken:
-    """The answer as the session takes it, whole groups skipped included; 422 for a group the
-    offer does not have."""
     taken = Taken(
         skipped=frozenset(body.skipped),
         unticked=frozenset(body.unticked),
@@ -590,8 +540,6 @@ async def swap_tunnels(
             id=view.id,
             name=view.name,
             can_host=view.can_host,
-            # Only while it is up, as Sites and Tunnels says it: the server a tunnel that is not
-            # connected was last on is not where a swap would go.
             endpoint=view.endpoint if view.up else None,
             rate_bps=await sessions.store.last_rate(view.id),
         )
@@ -624,7 +572,6 @@ async def swap_again(
         device=device,
         name=None if partner["name"] is None else str(partner["name"]),
         way=_way_again(row),
-        # What goes along, never a file picked one by one: those are picked again.
         chosen=[one for one in chosen_list(row.chosen) if one.kind != "asset"]
         if row.role == "host"
         else [],
@@ -634,7 +581,6 @@ async def swap_again(
 
 
 def _way_again(row: SessionRow) -> Literal["send", "receive", "exchange"]:
-    """This side's way in a swap like the last one: a guest's way turned round to the host's."""
     if row.role == "host":
         return "receive" if row.only == "receive" else "exchange" if row.two_way else "send"
     return "send" if row.only == "send" else "exchange" if row.two_way else "receive"
@@ -651,7 +597,7 @@ async def name_swap_partner(
     if not await sessions.store.name_partner(device, body.name):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
     row = await sessions.store.partner(device)
-    if row is None:  # pragma: no cover (forgotten between the two reads)
+    if row is None:  # pragma: no cover
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_PARTNER)
     return _partner(row)
 
@@ -687,11 +633,6 @@ def _partner(row: Row) -> SwapPartner:
 router.include_router(router_held_faces.router)
 
 
-# ================================================================================================
-# THE MANIFEST'S AND THE RECEIPT'S ROUTES
-# ================================================================================================
-
-#: The most files one page of a group holds.
 GROUP_PAGE_MOST = 200
 
 
@@ -888,7 +829,6 @@ async def running_swaps(
     page at a time. Each opens its own screen."""
     rows, total = await sessions.store.running(limit=limit, offset=offset)
     ids = [str(row["id"]) for row in rows]
-    # Before it joins, the one device a Swap again is for is known to the running session alone.
     devices = {
         str(row["id"]): row["peer_device"]
         or getattr(sessions.live(str(row["id"])), "for_device", None)
@@ -981,7 +921,7 @@ async def undo_swap(
             "This Swap didn't add any files to your library, so there's nothing to undo.",
         )
     row = await sessions.row(session_id)
-    if row is None:  # pragma: no cover (read just above)
+    if row is None:  # pragma: no cover
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that Swap.")
     if not await receipt.begin(sessions.store.database, row, actor_id=viewer.id, content=content):
         raise HTTPException(status.HTTP_409_CONFLICT, BEING_UNDONE)
@@ -989,5 +929,4 @@ async def undo_swap(
     return await _receipt_view(request, sessions, library, viewer, session_id)
 
 
-#: Said to a second Undo of a swap whose Undo is under way.
 BEING_UNDONE = "Sift is still undoing this Swap."

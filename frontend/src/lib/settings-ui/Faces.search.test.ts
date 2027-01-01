@@ -1,5 +1,3 @@
-/* The Faces status line: the read files left, then the files not read yet, in one sentence. */
-
 import { expect, it } from 'vitest';
 import { facesStatus } from './Faces.search';
 

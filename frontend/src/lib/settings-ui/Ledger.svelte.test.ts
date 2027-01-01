@@ -1,4 +1,3 @@
-/* Settings > History: the pane over the whole-install record. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -37,7 +36,6 @@ import Ledger from './Ledger.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 const DAY = 86_400;
-/* A fixed moment so "Today" and "Yesterday" mean the same thing every run. */
 const NOW = new Date(2026, 8, 17, 14, 0, 0);
 
 function at(daysAgo: number, hour: number): number {
@@ -58,7 +56,6 @@ function event(id: string, over: Partial<LedgerEvent> = {}): LedgerEvent {
 		object: null,
 		count: null,
 		receipt: null,
-		// The line is the server's, as pieces; the pane draws them and builds nothing.
 		pieces: [words(`Sift added ${id}.mp4 to the library`)],
 		detail: [],
 		more: '',
@@ -73,12 +70,10 @@ function event(id: string, over: Partial<LedgerEvent> = {}): LedgerEvent {
 	};
 }
 
-/** One run of plain words, as the server sends it. */
 function words(text: string) {
 	return { text, kind: null, id: null, href: null, gone: false, rest: [], lead: '' };
 }
 
-/** A receipt on a line, which is what says the act was a decision and can be taken back. */
 function receipt(over: Partial<NonNullable<LedgerEvent['receipt']>> = {}) {
 	return {
 		queue: 'folder-claims',
@@ -91,7 +86,6 @@ function receipt(over: Partial<NonNullable<LedgerEvent['receipt']>> = {}) {
 	};
 }
 
-/** Answer the question Undo all asks first, by its own button inside the dialog. */
 async function agree(): Promise<string> {
 	await tick();
 	flushSync();
@@ -105,7 +99,6 @@ async function agree(): Promise<string> {
 	return asked;
 }
 
-/** A press by its words: the label, since a glyph's ligature is part of the button's text. */
 const says = (one: Element) => (one.querySelector('.label') ?? one).textContent?.trim();
 
 function undoButton(): HTMLButtonElement | null {
@@ -139,31 +132,25 @@ afterEach(() => {
 async function draw(props: { decisions?: boolean } = {}): Promise<void> {
 	drawn = mount(Ledger, { target: host, props }) as Record<string, unknown>;
 	flushSync();
-	// One tick for the read in `onMount` and one for the render that follows it.
 	await tick();
 	await tick();
 	flushSync();
 }
 
 function lines(): string[] {
-	/* Collapsed as a browser draws it: the shared Button in the middle of a sentence carries a
-	   space either side of its label in the markup, which the screen never shows. */
 	return [...host.querySelectorAll('.what')].map((one) =>
 		(one.textContent ?? '').replace(/\s+/g, ' ').trim()
 	);
 }
 
-/* Each line's own moment, in the one form every record takes. */
 function times(): string[] {
 	return [...host.querySelectorAll('.at')].map((one) => one.textContent?.trim() ?? '');
 }
 
-/* A press of the pager under the list, by its name for a screen reader. */
 function pagerPress(label: string): HTMLButtonElement | null {
 	return host.querySelector<HTMLButtonElement>(`nav[aria-label="Pages"] [aria-label="${label}"]`);
 }
 
-/** Lines `from` to `from + count`, named by a letter so two pages never share an id. */
 function lineRun(letter: string, count: number): LedgerEvent[] {
 	return Array.from({ length: count }, (_unused, index) => event(`${letter}${index}`));
 }
@@ -174,15 +161,12 @@ async function settle(): Promise<void> {
 	flushSync();
 }
 
-/* The page a pane is left on outlives it (that is the point of it), so a test that turns pages
-   turns back before it ends, or the next pane drawn in this file would open on its page. */
 async function backToTheFirstPage(): Promise<void> {
 	mocks.readLedger.mockResolvedValue(page(lineRun('a', PAGE), 120));
 	pagerPress('Go to the first page')?.click();
 	await settle();
 }
 
-/* Filters alone over nothing, for the seconds a read takes, say nothing about a list coming. */
 it('draws the loading state until its first read answers, then the list', async () => {
 	let answer: (value: LedgerPage) => void = () => {};
 	mocks.readLedger.mockReturnValue(new Promise<LedgerPage>((resolve) => (answer = resolve)));
@@ -216,7 +200,6 @@ it("says each line in the server's words and its moment in the one form every re
 
 	await draw();
 
-	// No day headings: the time beside each line is the day and the time (one form, everywhere).
 	expect(host.querySelectorAll('.section-heading h3')).toHaveLength(0);
 	expect(times()).toEqual([at(0, 9), at(1, 11), at(4, 11)].map((one) => onRecord(one)));
 	expect(times()[0]).toMatch(/^Today /);
@@ -229,8 +212,6 @@ it("says each line in the server's words and its moment in the one form every re
 });
 
 it('puts every time in one column at the end, whether or not its line has a press', async () => {
-	/* Declared tracks, so a line with a Report beside it and one without end their times at the
-	   same edge, and a line that wraps keeps its time in its own cell rather than under it. */
 	mocks.readLedger.mockResolvedValue(page([event('one'), event('two', { at: at(1, 11) })]));
 	await draw();
 
@@ -244,8 +225,6 @@ it('puts every time in one column at the end, whether or not its line has a pres
 });
 
 it('stands the presses and the time under the line at a phone width, so the line keeps the row', async () => {
-	/* The two fixed tracks are 20rem and a phone line is about 24rem, so beside them the
-	   sentence would be left a word's width and read one word to a line. */
 	phoneWidth.yes = true;
 	try {
 		mocks.readLedger.mockResolvedValue(page([event('one')]));
@@ -305,13 +284,11 @@ it('draws all three narrowings, asking for everything until somebody says otherw
 	mocks.readLedger.mockResolvedValue(page([event('one')], 1));
 	await draw();
 
-	/* The two triggers, by the words on them. */
 	const triggers = [...host.querySelectorAll('button[aria-haspopup="listbox"]')].map(
 		(one) => one.textContent?.trim() ?? ''
 	);
 
 	expect(triggers).toHaveLength(3);
-	/* Each first choice names its chooser, so three on one line never read as one word thrice. */
 	expect(triggers[0]).toContain('Every type');
 	expect(triggers[1]).toContain('Every action');
 	expect(triggers[2]).toContain('Everything');
@@ -320,8 +297,6 @@ it('draws all three narrowings, asking for everything until somebody says otherw
 	);
 });
 
-/* DECISIONS: what was decided on Organize and what Sift filed by itself, as a choice of this one
- * list and not a screen of its own. */
 it('opens on Decisions where it was sent there, and takes one back through the same door', async () => {
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
 	mocks.undoAt.mockResolvedValue('Undone: Sift added one.mp4 to the library');
@@ -345,13 +320,10 @@ it('opens on Decisions where it was sent there, and takes one back through the s
 	expect(toasts.items.map((one) => one.message)).toContain(
 		'Undone: Sift added one.mp4 to the library'
 	);
-	// And the page is read again under the same choice, so the line redraws as taken back there.
 	expect(mocks.readLedger).toHaveBeenLastCalledWith(expect.objectContaining({ decisions: true }));
 });
 
 it("leads a decision's line with the picture the server handed for it, and only that line", async () => {
-	/* A decision has to be CHECKED, not only read: each row carries a still of what it was
-	   about. */
 	mocks.readLedger.mockResolvedValue(
 		page(
 			[
@@ -455,8 +427,6 @@ it('reads the page it is on again when something happens, never the first page',
 	await backToTheFirstPage();
 });
 
-/* ONE LINE PER PRESS: a task still running hands its line back with a newer id and a larger
- * count. */
 it('replaces a folded line that grew, rather than holding the press twice', async () => {
 	mocks.readLedger.mockResolvedValue(
 		page([event('press-3', { folded: 3, first: 'press-1' }), event('older')], 2)
@@ -475,8 +445,6 @@ it('replaces a folded line that grew, rather than holding the press twice', asyn
 	expect(lines()[0]).toContain('press-5.mp4');
 });
 
-/* UNDO ALL on a folded line: every decision of the press, through the server's own reading of it
- * under the same narrowing. */
 it('offers Undo all on a folded line of decisions, and asks for that press', async () => {
 	mocks.readLedger.mockResolvedValue(
 		page([event('press', { folded: 12, first: 'first', standing: 12, receipt: receipt() })], 1)
@@ -491,14 +459,12 @@ it('offers Undo all on a folded line of decisions, and asks for that press', asy
 	all?.click();
 	await tick();
 	flushSync();
-	// It asks first, with the count, and nothing is taken back until it is answered.
 	expect(mocks.undoAll).not.toHaveBeenCalled();
 	expect(await agree()).toContain('Undo 12 decisions?');
 
 	expect(mocks.undoAll).toHaveBeenCalledWith('press', { kind: undefined, verb: undefined });
 });
 
-/* TAKING ONE BACK, from this list rather than from a band above the work on a queue screen. */
 it('offers an Undo on a decision that has not been taken back, and presses the same door', async () => {
 	mocks.readLedger.mockResolvedValue(page([event('one', { receipt: receipt() })], 1));
 	mocks.undoAt.mockResolvedValue('Undone: Sift added one.mp4 to the library');
@@ -573,7 +539,6 @@ it('offers no Undo on one already taken back, nor on a queue that can reverse no
 	expect(undoButton()).toBeNull();
 });
 
-/* LAST IN THIS FILE ON PURPOSE. */
 it('opens again on the page it was left on, rather than at the first page', async () => {
 	mocks.readLedger.mockResolvedValue(page(lineRun('a', PAGE), 300));
 	await draw();
@@ -581,8 +546,6 @@ it('opens again on the page it was left on, rather than at the first page', asyn
 	pagerPress('Next page')?.click();
 	await settle();
 
-	/* Pressing a name in a line RUNS a route, so the pane is torn down and built again, which is
-	   the whole of what this memory exists for. */
 	unmount(drawn as Record<string, unknown>);
 	drawn = null;
 	mocks.readLedger.mockClear();
@@ -595,15 +558,12 @@ it('opens again on the page it was left on, rather than at the first page', asyn
 	expect(lines()[0]).toContain('b0.mp4');
 });
 
-/* WHERE IN THE LIST, on the box that is actually doing the scrolling. */
 it('puts back where the list was being read, on the box that really scrolls', async () => {
 	const all = Array.from({ length: 600 }, (_unused, index) => event(`d${index}`));
 	mocks.readLedger.mockImplementation(({ limit, offset }: { limit: number; offset: number }) =>
 		Promise.resolve(page(all.slice(offset, offset + limit), all.length, offset))
 	);
 
-	/* A stand-in for that area: jsdom has no layout, so the box is given a position that can be
-	   written and read back. */
 	const area = document.createElement('div');
 	let top = 0;
 	Object.defineProperty(area, 'scrollTop', {
@@ -617,19 +577,13 @@ it('puts back where the list was being read, on the box that really scrolls', as
 	area.append(host);
 
 	await draw();
-	/* AND IT BECOMES A SCROLLING BOX ONLY NOW: the area around this pane sets its own overflow
-	   once it has measured itself, so anything that asked which box scrolls while the pane was
-	   mounting would be told `<html>`. */
 	area.style.overflowY = 'auto';
 	area.scrollTop = 1200;
 
-	// Somebody presses a name in a line. The position is taken here, before anything is taken apart.
 	const leaving = vi.mocked(beforeNavigate).mock.calls.at(-1)?.[0];
 	expect(leaving).toBeTypeOf('function');
 	leaving?.({} as never);
 
-	/* AND THEN THE SCREEN IS TIDIED ON ITS WAY OUT, which is the other half: a reset arrives as
-	   an ordinary scroll, and following it put people back at the top. */
 	area.scrollTop = 320;
 	area.dispatchEvent(new Event('scroll'));
 
@@ -645,7 +599,6 @@ it('puts back where the list was being read, on the box that really scrolls', as
 	area.remove();
 });
 
-/* AND THE LEAVING THAT ANNOUNCES NOTHING, which is the other way out of this pane. */
 it('takes the position at the press, for the leaving that announces nothing', async () => {
 	const all = Array.from({ length: 600 }, (_unused, index) => event(`e${index}`));
 	mocks.readLedger.mockImplementation(({ limit, offset }: { limit: number; offset: number }) =>
@@ -664,17 +617,12 @@ it('takes the position at the press, for the leaving that announces nothing', as
 	document.body.append(area);
 	area.append(host);
 
-	/* Scrolling before the pane is drawn, unlike the case above: the rule that the area declares
-	   itself late is that case's, and what this one is about is the door, not the finding. */
 	area.style.overflowY = 'auto';
 	await draw();
 	area.scrollTop = 980;
 
-	/* Somebody puts a finger on a file's name. Nothing has moved yet, and this is the reading. */
 	area.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
-	/* And THEN the panel is taken away with no navigation announced at all, and the screen on
-	   its way out is tidied. */
 	area.scrollTop = 320;
 	area.dispatchEvent(new Event('scroll'));
 	unmount(drawn as Record<string, unknown>);
@@ -692,7 +640,6 @@ it('takes the position at the press, for the leaving that announces nothing', as
 });
 
 it('folds a line naming many things and opens the rest in place, the line wrapping to hold it', async () => {
-	/* Nineteen file names would run off the end of the row. */
 	const file = (at: number) => ({
 		text: `${String(at + 2).padStart(2, '0')}.jpg`,
 		kind: 'asset',
@@ -702,7 +649,6 @@ it('folds a line naming many things and opens the rest in place, the line wrappi
 		rest: [],
 		lead: ''
 	});
-	/* A list's own separators: ", " between names, " and " before the last where `last` says so. */
 	const listed = (from: number, to: number, last: string) =>
 		Array.from({ length: to - from }, (_, at) => [
 			words(at === to - from - 1 ? last : ', '),
@@ -732,8 +678,6 @@ it('folds a line naming many things and opens the rest in place, the line wrappi
 });
 
 it("offers a run's Report only where the server says the line has one", async () => {
-	/* A task's own run line (a backup) names the task under the same subject kind as a pass, and
-	   a Report on it would answer "Couldn't load that report". */
 	const run = (id: string, subject: string, report: string | null) =>
 		event(id, {
 			verb: 'ran',

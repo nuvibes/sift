@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The people on a file and the Sites it is filed under, as a file's pane draws and changes them."""
 
 from __future__ import annotations
 
@@ -63,14 +62,10 @@ from sift.slices.people.whole_selection import PEOPLE, SITES
 
 router = APIRouter(tags=["people"])
 
-# --- assigning people to assets ---------------------------------------------------------------
 
-
-#: The word the enrichment pass writes onto a pairing or a filing a stash-box decided.
 STASH_BOX = "stash_box"
 
 
-#: What a folder-read attribution is called out loud.
 BY_FOLDER = "its folder"
 
 
@@ -83,7 +78,6 @@ def _off_sites(request: Request) -> OffSites:
 
 
 async def _box_that_recognised(access: Repository, asset_id: str) -> str | None:
-    """The stash-box whose applied match on this file is the most recently decided, if any."""
     return next(
         (one.name for one in await access.enriched_by(asset_id) if one.via == "stash" and one.name),
         None,
@@ -91,15 +85,12 @@ async def _box_that_recognised(access: Repository, asset_id: str) -> str | None:
 
 
 def _named_by(held: Attribution, box: str | None) -> str | None:
-    """What to call the thing that put a name on a file, given what did it."""
     if held.source == STASH_BOX:
         return box
     if held.source == "username":
         return held.username
     if held.source == "folder":
         return BY_FOLDER
-    # A pass this version has never heard of. The word still travels; the name does not, because
-    # there is nothing honest to put in it.
     return None
 
 
@@ -114,14 +105,9 @@ async def people_of_asset(
     resolved = await require_reachable(access, viewer, asset_id, _missing)
     faces = await off_files.named_faces(resolved) if viewer.is_admin else {}
     automatic = await service.automatic_on(resolved)
-    # Asked once for the whole file rather than once per person: a box recognised the FILE, so
-    # every name it put there was put there by the same box.
     box = await _box_that_recognised(access, resolved)
     cards: list[PersonView] = []
     for person in await service.people_of(viewer, resolved):
-        # The cover is a picture of one of their files, and it is shown only when this viewer may
-        # see that file, since otherwise its id would say a hidden asset exists. Gated here, per person,
-        # the same way the People list gates it in SQL. Absent, it falls back to a monogram.
         cover = person.cover_asset_id
         face = person.cover_track_id
         moment = person.cover_at_ms
@@ -131,19 +117,11 @@ async def people_of_asset(
             person,
             cover_asset_id=cover,
             cover_track_id=face,
-            # Passed straight through, unlike the two above. An uploaded cover is not a file, so
-            # there is nothing to be granted on and nothing to withhold: anybody who may be shown
-            # the person may see the picture chosen for them.
             cover_upload_id=person.cover_upload_id,
             cover_at_ms=moment,
-            # The window goes where its picture goes: kept with an upload, withheld with a file
-            # this viewer may not open. `person.cover_frame` is already bound to the row's picture.
             cover_frame=person.cover_frame if (person.cover_upload_id or cover) else None,
             art=face_version(viewer.cache_stamp),
         )
-        # All three, and they are not the same fact. The flag says a pass put the name here; the
-        # word says which pass, and a screen that has only the flag has to send somebody looking.
-        # The NAME is what stops the word doing the same thing one level down (see `_named_by`).
         held = automatic.get(person.id)
         card.source = None if held is None else held.source
         card.source_name = None if held is None else _named_by(held, box)
@@ -178,8 +156,6 @@ async def assign_people(
         return PeopleAssigned(job_id=await actions.start(viewer, body.selection, PEOPLE, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
-    # The names come off the resolutions just made, so the record keeps what each person was
-    # CALLED at this moment rather than a name read back later.
     named = {
         person_id: person.name
         for person_id in body.person_ids
@@ -189,7 +165,6 @@ async def assign_people(
         return await _taken_off(off_files, database, viewer, actionable, named)
     who, made = None, False
     if body.new_name is not None:
-        # Nobody is created for files out of reach.
         who, made = await service.person_for_a_press(
             viewer, body.new_name, make=bool(actionable.allowed)
         )
@@ -217,9 +192,6 @@ async def assign_people(
     )
     if who is not None and made and not await _made_stands(recognition, database, who, press):
         who = None
-    # Known by id, so these are rewritten now rather than queued, as one call, because this
-    # list runs to five hundred and each single-asset refresh is its own write transaction. Only
-    # what changed: refreshing what the write skipped is a transaction bought for nothing.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
@@ -234,12 +206,9 @@ async def assign_people(
 async def _made_stands(
     recognition: RecognitionSeam, database: Database, who: Person, press: PutOn
 ) -> bool:
-    """Whether the person a press created was put on a file; let go of where none took them."""
     if who.id in press.receipts:
-        # A pack may hold faces under the name, as when a person is added on their own page.
         await recognition.claim_for(who.id, who.name)
         return True
-    # The files went as the press ran.
     await let_go_of_made(database, who.id, who.name)
     return False
 
@@ -251,7 +220,6 @@ async def _taken_off(
     actionable: Actionable,
     named: Mapping[str, str],
 ) -> PeopleAssigned:
-    """The people off the files, a receipt each, with the faces that named them there."""
     done = [
         await off_files.take_off(
             viewer, person_id, name, actionable.allowed, unnamed=actionable.hidden
@@ -265,9 +233,6 @@ async def _taken_off(
         decision_ids=[each.decision_id for each in done if each.decision_id],
         faces=sum(len(each.faces) for each in done),
     )
-
-
-# --- sites ------------------------------------------------------------------------------
 
 
 @router.post("/assets/sites", dependencies=[Depends(csrf_protect)])
@@ -312,8 +277,6 @@ async def file_under_sites(
         ]
         changed = list(dict.fromkeys(one for each in done_on for one in each.files))
         receipts = [each.decision_id for each in done_on if each.decision_id]
-    # Known by id, so these are rewritten now rather than queued, as one call, for the reason the
-    # people assignment above gives, and over only what changed for the reason it gives too.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, len(changed))
@@ -332,9 +295,6 @@ async def filings_of_asset(
     resolved = await require_reachable(access, viewer, asset_id, _missing)
     box = await _box_that_recognised(access, resolved)
     filings = await service.filings_of(resolved)
-    # Each site's cover, off the Sites wall's own batched read: one statement for every filing,
-    # never one per chip. A site the read does not return keeps a bare address: the careful answer,
-    # and never a filter (the paragraph above says why no filing is dropped for its site).
     sites = await access.visible_sites(
         viewer, list(dict.fromkeys(one.site_id for one in filings if one.site_id is not None))
     )
@@ -348,26 +308,19 @@ async def filings_of_asset(
 def _filed_under(
     filing: Filing, site: SiteSuggestion | None, *, box: str | None, art: str
 ) -> FiledUnder:
-    """One filing as the wire spells it, carrying its site's cover as the Sites wall does."""
     return FiledUnder(
         username_id=filing.username_id,
         site_id=filing.site_id,
         site=filing.site_name,
-        # The empty username is the library's way of writing "from here, poster unknown", and it
-        # stops being a string here. See `FiledUnder`.
         username=filing.username or None,
         person_id=filing.person_id,
         source=filing.source,
-        # Only a stash-box files anything without a person doing it, so there is one name to
-        # give and it belongs to the FILE rather than to the filing: the match is what was
-        # applied, and every row it wrote came from the same box.
         source_name=box if filing.source == STASH_BOX else None,
         art=art if site is not None else None,
         cover_asset_id=site.cover_asset_id if site is not None else None,
         cover_upload_id=site.cover_upload_id if site is not None else None,
         cover_at_ms=site.cover_at_ms if site is not None else None,
         cover_frame=site.cover_frame if site is not None else None,
-        # The same key, in the same order, as the Sites wall and the cover route ask the pack by.
         icon=site_icon_token(site.site_url, site.name) if site is not None else None,
     )
 

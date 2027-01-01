@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting a folder in a library Sift may not write in is refused before a file goes."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ async def test_a_folder_on_a_read_only_root_is_refused_and_keeps_every_file(
 async def test_an_empty_folder_on_a_read_only_root_is_refused_and_stays(
     deleter: Deleter, read_only: Library, admin: Viewer
 ) -> None:
-    """No file under it to refuse, so the folder's own check is the only one that can."""
     (read_only.path / "empty").mkdir()
     folder = await deleter._library.upsert_folder(read_only.root.id, "empty")
 

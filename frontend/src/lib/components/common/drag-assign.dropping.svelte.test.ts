@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A card things are dropped on: which drags it lights for, and what a drop files where. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {

@@ -1,11 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE YEAR AT A GLANCE, closing its deck: the year's top file as a band of picture with the top
-	 * person's face over its corner, then its six figures as tiles (the time viewed, the files
-	 * imported, the top person and Site, the busiest day, the visits), each its label, its figure
-	 * counting up as the card arrives and the thing it names as a way to it. The card's own foot
-	 * signs it.
-	 */
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import { Avatar, HistorySentence, Panel } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
@@ -16,13 +9,11 @@
 
 	interface Props {
 		figures: readonly Figure[];
-		/** The year's top file's picture, where the reader may be shown it. */
 		cover?: string | null;
 	}
 
 	let { figures, cover = null }: Props = $props();
 
-	/* The top person's face: the person a figure's caption names. */
 	const top = $derived(
 		figures.flatMap((figure) => figure.caption).find((piece) => piece.kind === 'person') ?? null
 	);
@@ -77,8 +68,6 @@
 		overflow: hidden;
 	}
 
-	/* The top file across the card, the top face over its foot at the start, hanging under it
-	   into a row of its own so the tiles start below it. */
 	.pictures {
 		display: grid;
 		grid-template-columns: var(--story-face-small) minmax(0, 1fr);
@@ -137,7 +126,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The tile's panel fills its cell, its figure in the middle of it. */
 	.tile > :global(.panel) {
 		display: grid;
 		align-content: center;

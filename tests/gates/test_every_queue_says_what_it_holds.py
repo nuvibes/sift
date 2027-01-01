@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every queue on the Organize board says what its number counts.
-
-A figure over a title is two facts to join (the Duplicates card counts GROUPS), so each queue
-declares a phrase that follows its count ("4 folders to name") and one for a count of one
-(`Summary.verb_one`). The types refuse a survey omitting either; this checks the phrases read as
-phrases and the singular differs from the plural, as `kernel/tests/test_reach.py` does for
-`OUT_OF_REACH`. Read statically from every slice's `queue.py`, so it needs no running board and
-cannot fall silent when a feature is switched off.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +15,6 @@ pytestmark = pytest.mark.unit
 _REPO = Path(__file__).resolve().parents[2]
 _SOURCE = _REPO / "src" / "sift" / "slices"
 
-#: A verb continues a number, so it ends with no stop.
 _ENDINGS = ".!?"
 
 
@@ -58,7 +48,6 @@ def _declared_word(cls: ast.ClassDef, name: str) -> str | None:
 
 
 def _title_of(path: Path, call: ast.Call) -> str | None:
-    """The title a survey's card is drawn under: the queue's declared `title`, or the survey's."""
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.ClassDef) and any(
             isinstance(one, ast.Call) and one.lineno == call.lineno for one in ast.walk(node)
@@ -68,14 +57,11 @@ def _title_of(path: Path, call: ast.Call) -> str | None:
 
 
 def test_the_gate_can_see_the_queues() -> None:
-    """A floor for the reader: a glob finding nothing would pass every rule."""
     assert len(_surveys()) >= 10
 
 
 @pytest.mark.parametrize("path, call", _surveys(), ids=lambda one: getattr(one, "name", ""))
 def test_every_queue_declares_a_verb_that_reads_as_one(path: Path, call: ast.Call) -> None:
-    """The phrase after the count: present, lowercase (it continues the number), not a sentence,
-    and not the title over again."""
     where = f"{path.parent.name}/{path.name}"
     verb = _word(call, "verb")
     assert verb, f"{where}: a queue must declare what its count counts"
@@ -89,8 +75,6 @@ def test_every_queue_declares_a_verb_that_reads_as_one(path: Path, call: ast.Cal
 
 @pytest.mark.parametrize("path, call", _surveys(), ids=lambda one: getattr(one, "name", ""))
 def test_every_queue_declares_the_phrase_for_one_of_them_too(path: Path, call: ast.Call) -> None:
-    """The singular is present, held to the same spelling, and not the plural over again, or a
-    card picking correctly draws "1 folders to name". None of the nouns counted is invariant."""
     where = f"{path.parent.name}/{path.name}"
     verb = _word(call, "verb")
     one = _word(call, "verb_one")
@@ -106,10 +90,6 @@ def test_every_queue_declares_the_phrase_for_one_of_them_too(path: Path, call: a
     assert one.lower() != title.lower(), f"{where}: {one!r} only repeats the card's title"
 
 
-# --- what each card is for
-
-#: The longest a card's purpose may run: two lines of body text at the narrowest board column
-#: (`--board-column-min`), so every card keeps one shape.
 _PURPOSE_MOST = 72
 
 
@@ -138,7 +118,6 @@ def _a_record(cls: ast.ClassDef) -> bool:
 
 
 def test_the_gate_can_see_the_queue_classes() -> None:
-    """A floor: a reader that found nothing passes."""
     classes = _classes()
     assert len(classes) >= 15
     assert any(_a_record(cls) for _, cls in classes)
@@ -148,8 +127,6 @@ def test_the_gate_can_see_the_queue_classes() -> None:
 def test_every_card_says_what_it_is_for_in_one_short_sentence(
     where: str, cls: ast.ClassDef
 ) -> None:
-    """The sentence under a card's name says what the pile is FOR: declared on the class, no
-    question, no number (that is the card's figure), one short sentence. A record declares None."""
     value = _declared(cls, "purpose")
     assert value is not None, f"{where}: {cls.name} must declare `purpose` (None on a record)"
     assert isinstance(value, ast.Constant), f"{where}: {cls.name}'s purpose is a plain string"
@@ -171,7 +148,6 @@ def test_every_card_says_what_it_is_for_in_one_short_sentence(
 
 
 def test_the_purpose_rule_refuses_a_question_built_from_a_count() -> None:
-    """A question built from a count is refused."""
     tree = ast.parse(
         "class Q:\n    band = Band.DECISION\n"
         "    purpose = 'Do these 2,000 faces look like Wren Halloway?'\n"
@@ -181,11 +157,7 @@ def test_the_purpose_rule_refuses_a_question_built_from_a_count() -> None:
         test_every_card_says_what_it_is_for_in_one_short_sentence("planted/queue.py", cls)
 
 
-# --- the words on the cards
-
-
 def _titles() -> list[tuple[str, str]]:
-    """`(where, title)` for every tab `title` and card `group_title` a queue declares."""
     found: list[tuple[str, str]] = []
     for path in sorted(_SOURCE.glob("*/queue.py")):
         where = f"{path.parent.name}/{path.name}"
@@ -198,14 +170,12 @@ def _titles() -> list[tuple[str, str]]:
 
 
 def test_the_gate_can_see_the_card_titles() -> None:
-    """A floor: a reader that found nothing passes."""
     titles = _titles()
     assert len(titles) >= 12
     assert any(where == "library_roots/queue.py" for where, _ in titles)
 
 
 def test_every_card_and_tab_title_is_sentence_case() -> None:
-    """Every card and tab title is sentence case, capitalising only `proper_names`."""
     shouting = [
         f"{where}: {title!r} ({', '.join(words)})"
         for where, title in _titles()
@@ -224,8 +194,6 @@ def test_sentence_case_is_judged_by_the_vocabulary_names() -> None:
     assert vocabulary.not_sentence_case("Create Photo Set") == []
 
 
-#: The words the Organize screens retired (`organize_screens` rows of `scoped_wrong_words`), held at
-#: zero over the strings only a `queue.py` writes, which the client gates cannot see.
 _ORGANIZE_WORDS: tuple[tuple[str, str], ...] = tuple(
     (wrong, right)
     for wrong, right, where in vocabulary.scoped_wrong_words()
@@ -242,14 +210,11 @@ def _retired_in(text: str) -> list[tuple[str, str]]:
 
 
 def test_the_organize_words_are_read_from_the_vocabulary() -> None:
-    """The list loads, or every queue would pass at zero."""
     words = {wrong for wrong, _ in _ORGANIZE_WORDS}
     assert {"settled", "put back", "taken back", "lands"} <= words
 
 
 def test_no_queue_card_says_a_word_the_organize_screens_retired() -> None:
-    """No queue card says a retired Organize word (Settle, land, take off, take back, put back,
-    made, walked, filed under); the verb table names their replacements."""
     found = [
         f"  {one.path}:{one.line}  {wrong!r} -> {right}\n      {one.text.strip()[:100]}"
         for path in sorted(_SOURCE.glob("*/queue.py"))
@@ -266,7 +231,6 @@ def test_no_queue_card_says_a_word_the_organize_screens_retired() -> None:
 
 
 def test_the_retired_word_check_catches_a_card_that_says_one() -> None:
-    """A planted survey saying a retired word is refused."""
     planted = server_copy.copy_in(
         'Summary(name="x", title="X", verb="piles", verb_one="pile", '
         'decision="One answer settles every face in it.", icon="x", count=0)\n',

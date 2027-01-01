@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Sift generates carries none of the camera's notes. Originals keep theirs untouched; a
-thumbnail is re-encoded from the picture alone, asserted on a real file through the real encoder.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +16,6 @@ pytestmark = [pytest.mark.integration]
 
 FIXTURES = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
-# A position near nobody, searched for in the output.
 LATITUDE = (51, 30, 0)
 LONGITUDE = (0, 7, 0)
 
@@ -31,19 +27,16 @@ def _rational(numerator: int, denominator: int = 1) -> bytes:
 
 
 def _exif_with_gps() -> bytes:
-    """A minimal real APP1 segment carrying a GPS IFD and a camera serial, built by hand."""
-    # GPS IFD: version, latitude ref, latitude, longitude ref, longitude.
     gps_entries = [
-        (0x0001, 2, 2, b"N\x00"),  # GPSLatitudeRef
-        (0x0002, 5, 3, None),  # GPSLatitude -> offset
-        (0x0003, 2, 2, b"E\x00"),  # GPSLongitudeRef
-        (0x0004, 5, 3, None),  # GPSLongitude -> offset
+        (0x0001, 2, 2, b"N\x00"),
+        (0x0002, 5, 3, None),
+        (0x0003, 2, 2, b"E\x00"),
+        (0x0004, 5, 3, None),
     ]
 
     lat = b"".join(_rational(value) for value in LATITUDE)
     lon = b"".join(_rational(value) for value in LONGITUDE)
 
-    # TIFF header is at offset 0 of our little block; values live after the IFD.
     ifd_size = 2 + len(gps_entries) * 12 + 4
     values_at = 8 + ifd_size
     lat_at, lon_at = values_at, values_at + len(lat)
@@ -57,13 +50,12 @@ def _exif_with_gps() -> bytes:
         ifd += struct.pack(">HHI", tag, kind, count) + payload
     ifd += struct.pack(">I", 0)
 
-    # Root IFD points at the GPS IFD and carries the serial as a maker-ish string.
     gps_block_at = 8 + (2 + 2 * 12 + 4)
     root = struct.pack(">H", 2)
-    root += struct.pack(">HHI", 0x8825, 4, 1) + struct.pack(">I", gps_block_at)  # GPSInfo
+    root += struct.pack(">HHI", 0x8825, 4, 1) + struct.pack(">I", gps_block_at)
     serial_at = gps_block_at + ifd_size + len(lat) + len(lon)
     root += struct.pack(">HHI", 0xA431, 2, len(CAMERA_SERIAL) + 1)
-    root += struct.pack(">I", serial_at)  # BodySerialNumber
+    root += struct.pack(">I", serial_at)
     root += struct.pack(">I", 0)
 
     tiff = b"MM\x00\x2a" + struct.pack(">I", 8) + root + ifd + lat + lon + CAMERA_SERIAL + b"\x00"
@@ -72,11 +64,9 @@ def _exif_with_gps() -> bytes:
 
 
 def _tagged_jpeg(destination: Path) -> Path:
-    """A real JPEG with a real EXIF block spliced in after the SOI marker."""
     original = (FIXTURES / "accepted.jpg").read_bytes()
     assert original[:2] == b"\xff\xd8", "the fixture is not a JPEG any more"
 
-    # Skip the existing APP0 so the file has one metadata segment and it is ours.
     app0_length = struct.unpack(">H", original[4:6])[0]
     rest = original[4 + app0_length :]
     destination.write_bytes(b"\xff\xd8" + _exif_with_gps() + rest)
@@ -84,7 +74,6 @@ def _tagged_jpeg(destination: Path) -> Path:
 
 
 def test_the_fixture_really_carries_what_we_are_looking_for(tmp_path: Path) -> None:
-    """The fixture really carries the metadata, so the test above is not a false pass."""
     tagged = _tagged_jpeg(tmp_path / "tagged.jpg")
     raw = tagged.read_bytes()
 
@@ -93,7 +82,6 @@ def test_the_fixture_really_carries_what_we_are_looking_for(tmp_path: Path) -> N
 
     probed = subprocess.run(
         [
-            # The vendored tool Sift uses, not a fixed path.
             Settings(data_dir=tmp_path / "d", cache_dir=tmp_path / "c").ffprobe_path,
             "-hide_banner",
             "-show_entries",
@@ -111,8 +99,7 @@ def test_the_fixture_really_carries_what_we_are_looking_for(tmp_path: Path) -> N
 async def test_a_generated_thumbnail_carries_no_location_or_serial(
     tmp_path: Path, settings: object
 ) -> None:
-    """A generated thumbnail carries no GPS or serial, searched for in the bytes themselves."""
-    if shutil.which("ffmpeg") is None:  # pragma: no cover - ffmpeg is installed in CI
+    if shutil.which("ffmpeg") is None:  # pragma: no cover
         pytest.skip("ffmpeg is not installed")
 
     tagged = _tagged_jpeg(tmp_path / "tagged.jpg")

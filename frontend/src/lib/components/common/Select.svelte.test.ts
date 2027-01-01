@@ -4,8 +4,6 @@ import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Select from './Select.svelte';
 import { fromBar } from '$lib/shell/motion.svelte';
 
-/* The bar's motion, watched rather than replaced, so a list from the top bar can be seen asking
-   for it. */
 vi.mock('$lib/shell/motion.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/shell/motion.svelte')>();
 	return { ...real, fromBar: vi.fn(real.fromBar) };
@@ -16,16 +14,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SelectOption } from './Select.svelte';
-
-/* An option that means "no answer".
- *
- * Written as the empty string by every caller that has one ("Any sharing", "Default",
- * "Default download folder") because that is the natural way to say it. The underlying Select
- * reads "" as NOTHING CHOSEN rather than as a choice, so left alone the control would come up blank
- * and could not be moved back onto that option once something else was in it. Both halves are
- * asserted here: what
- * the control says, and what the caller is told when the option is picked.
- */
 
 let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
@@ -45,13 +33,10 @@ function show(props: Record<string, unknown>) {
 	flushSync();
 }
 
-/** The whole document, because the open list is portalled out of the host. */
 function everything(): string {
 	return document.body.textContent ?? '';
 }
 
-/* jsdom has no pointer capture, and the primitive releases it on the way down. Absent here it
-   throws mid-handler and the menu never opens: a gap in the test environment, not in the app. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -59,7 +44,6 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 }
 
 function open() {
-	// A whole mouse press: the primitive opens on the pointer, and a bare click() shuts it again.
 	const trigger = host.querySelector<HTMLElement>('.ui-select');
 	pressWithMouse(trigger);
 	flushSync();
@@ -97,8 +81,6 @@ describe('the option meaning no answer', () => {
 	});
 
 	it('tells the caller the empty string, never the stand-in it uses inside', () => {
-		// The stand-in exists only to get past the primitive. A caller seeing it would store it, and
-		// a stored stand-in is a route, a filter or a folder that nothing on the server knows.
 		let told: string | null = null;
 		show({ value: 't1', onValueChange: (next: string) => (told = next) });
 		open();
@@ -118,11 +100,6 @@ describe('the option meaning no answer', () => {
 });
 
 describe('an empty value with no option answering to it', () => {
-	/*
-	 * The other reading of "". A caller whose list holds no empty-valued option and who passes ""
-	 * means "nothing picked yet", so the trigger must draw the placeholder rather than an unmatched
-	 * value (the stand-in is a sentence, which would otherwise reach the screen).
-	 */
 	const REAL_ONLY = [
 		{ value: 't1', label: 'Sweden' },
 		{ value: 't2', label: 'Norway' }
@@ -156,8 +133,6 @@ describe('an ordinary option', () => {
 });
 
 describe('a list hanging from the top bar', () => {
-	/* Sort by and a screen's own menus come out from under the bar as the Filter panel does, and
-	   go back up under it, rather than rising as a small surface and vanishing. */
 	it('comes out from under the bar, and still chooses', () => {
 		vi.mocked(fromBar).mockClear();
 		let told: string | null = null;
@@ -182,11 +157,6 @@ describe('a list hanging from the top bar', () => {
 });
 
 describe('the box that narrows a long list', () => {
-	/*
-	 * Not opt-in: how long the list is is a fact about the OPTIONS, and a caller handing over
-	 * twenty download folders has no reason to think about it. The list decides, and a caller may
-	 * only say NO. See the box's own note in `Select.svelte`.
-	 */
 	function many(count: number) {
 		return Array.from({ length: count }, (_, index) => ({
 			value: `f${index}`,
@@ -212,11 +182,6 @@ describe('the box that narrows a long list', () => {
 		expect(narrower()).toBeNull();
 	});
 
-	/*
-	 * `searchable` cannot force the box on: whether reading is slower than typing is a fact about
-	 * how many rows there are, which the component knows. So a short list gets no box even when a
-	 * caller asks for one.
-	 */
 	it('is NOT drawn on a short list even where the caller asks for it', () => {
 		show({ options: many(3), value: 'f0', searchable: true });
 		open();
@@ -249,10 +214,6 @@ describe('the box that narrows a long list', () => {
 		expect(rows).toEqual(['Folder 7']);
 	});
 
-	/*
-	 * Escape, twice, in this order. The first press takes the words away and the list stays up with
-	 * every row back; the second finds the box empty and closes the list.
-	 */
 	it('empties the box on the first Escape and closes the list on the second', () => {
 		show({ options: many(11), value: 'f0' });
 		open();
@@ -285,17 +246,6 @@ describe('the box that narrows a long list', () => {
 	});
 });
 
-/*
- * A list longer than the box has to scroll, and has to say that it can.
- *
- * The open list is a flex column (the library writes that inline), and the scrolling region inside
- * must not be sized by a percentage of an indefinite height, or it grows to the whole list, the
- * library mounts no scrollbar, and the wheel moves nothing.
- *
- * There is no layout in this harness, so what is asserted is the two structural facts: the rows are
- * inside the shared scrolling region, and the region grows an arrow at whichever end it can still
- * travel to.
- */
 describe('a list longer than the box', () => {
 	function many(count: number) {
 		return Array.from({ length: count }, (_, index) => ({
@@ -304,7 +254,6 @@ describe('a list longer than the box', () => {
 		}));
 	}
 
-	/** The element that actually scrolls, and the numbers a box with more list than room reports. */
 	function theScrollingBox(): HTMLElement {
 		const box = document.querySelector<HTMLElement>(
 			'.ui-select-content [data-scroll-area-viewport]'
@@ -325,8 +274,6 @@ describe('a list longer than the box', () => {
 		flushSync();
 	}
 
-	/* Which end each arrow is at, by its place in the region rather than by its glyph: an icon is a
-	   ligature, so the element's text is a private-use codepoint and not the name of the arrow. */
 	function arrows(): string[] {
 		const root = document.querySelector('.ui-select-content .scroll-root');
 		const children = [...(root?.children ?? [])];
@@ -386,7 +333,6 @@ describe('a list whose names repeat', () => {
 			one.textContent?.trim()
 		);
 		expect(details).toEqual(['Juniper/2025', 'Kestrel']);
-		// The label is still the label: the phrase is beside the name, never part of it.
 		const labels = [...document.querySelectorAll('.ui-select-item-label')].map((one) =>
 			one.textContent?.trim()
 		);
@@ -414,7 +360,6 @@ describe('a row with a second line', () => {
 		const notes = [...document.querySelectorAll('.ui-select-item-note')];
 		expect(notes.map((one) => one.textContent?.trim())).toEqual(['needs a file to compare with']);
 		const text = notes[0]?.parentElement;
-		// Stacked: the name first, the note after it, in a column of their own.
 		expect(text?.classList.contains('noted')).toBe(true);
 		expect(text?.firstElementChild?.textContent?.trim()).toBe('Similarity');
 		expect(text?.lastElementChild).toBe(notes[0]);
@@ -422,8 +367,6 @@ describe('a row with a second line', () => {
 	});
 
 	it('takes the row width and adds none, so the list is one width whichever rows carry a note', () => {
-		/* Drawn to its own width the note would widen the Sort menu by half again on the wall where
-		   Similarity is dimmed. jsdom lays nothing out, so the rule that prevents it is read. */
 		const rule = /\.ui-select-item-note\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		expect(rule).toMatch(/inline-size:\s*0;/);
 		expect(rule).toMatch(/min-inline-size:\s*100%;/);
@@ -431,8 +374,6 @@ describe('a row with a second line', () => {
 	});
 
 	it('hangs from the top bar at the bar width, so a note keeps to one line on every wall', () => {
-		/* Sized by its widest name the Sort list would be so narrow that Similarity's reason wraps
-		   to two lines and Random goes under the scroll. The floor is the token, not the names. */
 		const rule = /:global\(\.ui-select-content\.from-bar\)\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
 		expect(rule).toMatch(/min-inline-size:\s*max\([^;]*var\(--menu-bar-width\)\);/);
 		const tokens = readFileSync(
@@ -494,10 +435,6 @@ describe('a row that says more when pointed at', () => {
 });
 
 describe('a list whose words have to be looked at rather than read', () => {
-	/* The appearance pane's two font menus. A list of typeface names set in one face tells you
-	   what they are called, which the reader already had; what the choice is about is what each one
-	   looks like. The caller draws the words, and the TRIGGER has to draw them the same way or the
-	   closed control and the open row say different things about one answer. */
 	const optionLabel = createRawSnippet((option: () => SelectOption) => ({
 		render: () => `<span class="dressed">${option().label}</span>`
 	}));
@@ -519,7 +456,6 @@ describe('a list whose words have to be looked at rather than read', () => {
 	});
 
 	it('leaves the trigger to the primitive while nothing is chosen', () => {
-		// There is no chosen option to hand a snippet, and the placeholder is the primitive's answer.
 		show({ optionLabel, value: undefined, placeholder: 'Pick one' });
 
 		expect(host.querySelector('.ui-select-value .dressed')).toBeNull();
@@ -527,13 +463,6 @@ describe('a list whose words have to be looked at rather than read', () => {
 	});
 });
 
-/*
- * A row that is a press rather than an answer: "Shuffle again" on the sort menu. As an ordinary
- * option the first press would make it the chosen value, and the primitive will not deliver a row
- * that is already the value, so every later press would be swallowed.
- *
- * Asserted three presses deep, because two could pass on a control that merely alternates.
- */
 describe('a row that is a press rather than an answer', () => {
 	const WITH_A_PRESS: SelectOption[] = [
 		{ value: 'newest', label: 'Newest first' },
@@ -563,7 +492,6 @@ describe('a row that is a press rather than an answer', () => {
 		open();
 		pick('Shuffle again');
 
-		// A press is not a value: a caller told it there would store it, and nothing may store it.
 		expect(chosen).toEqual([]);
 		expect(host.textContent).toContain('Random');
 		expect(host.textContent).not.toContain('Shuffle again');
@@ -611,19 +539,15 @@ describe('the width of the closed control', () => {
 			placeholder: 'Pick one'
 		});
 
-		// A press never becomes the value, so it never decides the width.
 		expect(sizers()).toEqual([
 			{ words: 'Fast', hidden: 'true' },
 			{ words: 'Thorough', hidden: 'true' },
 			{ words: 'Pick one', hidden: 'true' }
 		]);
 		expect(host.querySelector('.ui-select-value')?.textContent?.trim()).toBe('Fast');
-		// Drawn, not written: the trigger's text is still only the answer it shows.
 		expect(host.querySelector('.ui-select')?.textContent).not.toContain('Thorough');
 	});
 
-	/* A column of choosers is one width, the widest answer any of them has, or the widest pushes
-	   the press beside it (Run now) onto a second line. */
 	it('is as wide as the words a column of choosers hands it, as well as its own', () => {
 		show({
 			options: [
@@ -678,8 +602,6 @@ describe('the width of the closed control', () => {
 });
 
 describe('a chooser a form refuses', () => {
-	/* The red border is keyed on `data-invalid`, so a trigger saying only `aria-invalid` would
-	   never redden when its Field refused it: the sentence under it would be the only sign. */
 	const RULE =
 		/:global\((\.ui-select\[data-invalid\])\)\s*\{[^}]*border-color:\s*var\(--sift-bad-text\)/;
 
@@ -701,7 +623,6 @@ describe('a chooser a form refuses', () => {
 });
 
 describe("the closed control's name", () => {
-	/* The name a reader computes from `aria-labelledby`: each named element's words, in order. */
 	function nameOf(control: Element | null): string {
 		const ids = control?.getAttribute('aria-labelledby')?.split(' ') ?? [];
 		return ids
@@ -731,8 +652,6 @@ it('opens a list whose choices carry notes no narrower than a menu, however shor
 	);
 });
 
-/* The library places the list from the boxes it measures, all zero in this document: these are the
-   window, a panel in it, a short control near the panel's right edge, and a list wider than it. */
 describe('where the list opens', () => {
 	const WINDOW = { width: 2000, height: 1200 };
 	const PANEL = { x: 300, y: 50, width: 1200, height: 1000 };
@@ -754,7 +673,6 @@ describe('where the list opens', () => {
 		for (const one of undo.splice(0).reverse()) one();
 	});
 
-	/** The open list's box, its control's top left at `x`, `y`, inside a panel or on the page. */
 	async function placed(panel: 'panel' | 'page', x: number, y: number) {
 		sized(document.documentElement, { clientWidth: WINDOW.width, clientHeight: WINDOW.height });
 		show({ value: 't1' });
@@ -771,7 +689,6 @@ describe('where the list opens', () => {
 		}
 		const control = host.querySelector('.ui-select')!;
 		control.getBoundingClientRect = () => new DOMRect(x, y, 100, 32);
-		// A control with no boxes is one that is not drawn, and the library places nothing by it.
 		control.getClientRects = () => [new DOMRect(x, y, 100, 32)] as unknown as DOMRectList;
 		sized(HTMLElement.prototype, { offsetWidth: LIST.width, offsetHeight: LIST.height });
 		open();

@@ -1,7 +1,3 @@
-/* The verbs about this copy's own settings and files: where a saved file lands, the backup,
- * setting the copy up, the shell's own log, the browser a link opens in, the two folders,
- * closing and starting with Windows, the libraries opened, client mode, and applying an update. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -164,7 +160,6 @@ afterEach(() => {
 	fs.rmSync(temp, { recursive: true, force: true });
 });
 
-/* Where a saved file lands. */
 describe('where a saved file lands', () => {
 	let chosen: string | null;
 
@@ -186,8 +181,6 @@ describe('where a saved file lands', () => {
 	beforeEach(armed);
 
 	it('says both where files land and whether that was chosen', async () => {
-		/* "Downloads" and "the folder I chose that happens to be Downloads" are different states
-		   and only one of them follows the machine if it is ever moved. */
 		expect(await ipcRenderer.invoke(GET_DOWNLOAD_DIR)).toEqual({
 			path: 'C:\\Users\\somebody\\Downloads',
 			chosen: false
@@ -195,8 +188,6 @@ describe('where a saved file lands', () => {
 	});
 
 	it('takes a folder only from the operating system-s own picker', async () => {
-		/* The security property, and the reason there is no verb that takes a path: a page
-		   naming a folder to write into would be a page choosing where this application writes. */
 		folderAnswers.push(['D:\\Saved']);
 
 		expect(await ipcRenderer.invoke(SET_DOWNLOAD_DIR, true)).toEqual({
@@ -225,7 +216,6 @@ describe('where a saved file lands', () => {
 			path: 'C:\\Users\\somebody\\Downloads',
 			chosen: false
 		});
-		// And no dialog was opened to do it: clearing a choice is not choosing one.
 		expect(folderAnswers.length).toBe(0);
 	});
 
@@ -235,13 +225,10 @@ describe('where a saved file lands', () => {
 
 		expect(await ipcRenderer.invoke(GET_DOWNLOAD_DIR)).toBeNull();
 		expect(await ipcRenderer.invoke(SET_DOWNLOAD_DIR, true)).toBeNull();
-		// And the picker was never opened, so nothing was shown to the person.
 		expect(folderAnswers.length).toBe(1);
 	});
 
 	it('answers nothing at all on a shell that has no folder to give', async () => {
-		/* Null where there is no shell to ask (the tests of everything else here, and any build
-		   where the setting is not wired). */
 		resetElectronStub();
 		registerVerbs(localAt(TRUSTED));
 
@@ -250,9 +237,6 @@ describe('where a saved file lands', () => {
 	});
 });
 
-/* The two questions asked before a backend exists. */
-/* The Backup pane's Show in folder: a backup Sift saved on this computer, shown in its folder in
- * the system's own file manager. */
 describe('showing a saved backup in its folder', () => {
 	const NAME = 'sift-backup-0123456789ab-20260720-141500-0400-1.2.3-saved.zip';
 
@@ -281,7 +265,6 @@ describe('showing a saved backup in its folder', () => {
 		expect(revealed).toEqual([backup]);
 	});
 
-	/* Looking at a share sends this computer's sign-in to its host: only on the Show press. */
 	it('looks at a path on another computer only just after a press', async () => {
 		const backup = path.join(temp, NAME);
 		fs.writeFileSync(backup, 'PK');
@@ -339,8 +322,6 @@ describe('setting this copy up', () => {
 		expect(mode).toHaveBeenCalledWith('client');
 	});
 
-	/* The argument decides whether a backend is started on this machine at all, and it arrives
-	 * from a page. */
 	it('and refuses anything that is not one of the two modes', async () => {
 		const { mode } = withSetup();
 
@@ -364,8 +345,6 @@ describe('setting this copy up', () => {
 		});
 	});
 
-	/* `pick` is what decides whether the machine's own folder dialog opens, so it has to arrive
-	   as a real boolean rather than as anything truthy a page happened to send. */
 	it('opens the machine own dialog only when asked to, and never on a stray value', async () => {
 		const { library } = withSetup();
 
@@ -376,8 +355,6 @@ describe('setting this copy up', () => {
 		expect(library).toHaveBeenLastCalledWith(false, expect.any(Function));
 	});
 
-	/* The first start sets up the database, and one sentence for that long reads as stuck: each
-	   step is sent as it starts, and a window that has closed is told nothing. */
 	it('tells the page each step of taking the folder as it starts', async () => {
 		const { library } = withSetup();
 		library.mockImplementation(async (_pick: boolean, told: (step: string) => void) => {
@@ -410,9 +387,6 @@ describe('setting this copy up', () => {
 		expect(library).not.toHaveBeenCalled();
 	});
 
-	/* Registered on every shell, not only a fresh one: the window can be sent back to these
-	   screens by forgetting the mode, and a handler that appeared only on a first run would be
-	   one nothing ever exercises. */
 	it('and answers rather than throwing on a shell with no setup wired', async () => {
 		resetElectronStub();
 		registerVerbs(localAt(TRUSTED));
@@ -429,9 +403,6 @@ describe('setting this copy up', () => {
 	});
 });
 
-/* The end of the shell's own log. A count in and nothing else (no path, no offset, no filter),
- * so the whole of what a page can influence is how many lines it is given. */
-/* The library's Detail setting, handed to the shell's own log. */
 describe('the detail the shell own log writes', () => {
 	beforeEach(() => {
 		resetElectronStub();
@@ -489,7 +460,6 @@ describe('the end of the shell own log', () => {
 		await ipcRenderer.invoke(SHELL_LOG, 'lots');
 		expect(vi.mocked(tailShellLog)).toHaveBeenLastCalledWith(200);
 
-		// Infinity is a number and would otherwise pass the type check into the clamp as itself.
 		await ipcRenderer.invoke(SHELL_LOG, Number.POSITIVE_INFINITY);
 		expect(vi.mocked(tailShellLog)).toHaveBeenLastCalledWith(200);
 	});
@@ -518,7 +488,6 @@ describe('the end of the shell own log', () => {
 	});
 });
 
-/* Which browser a link opens in. */
 describe('which browser a link opens in', () => {
 	let chosen: string | null;
 
@@ -552,8 +521,6 @@ describe('which browser a link opens in', () => {
 		expect(chosen).toBe(BROWSERS[1]?.id);
 	});
 
-	/* The one that matters. A verb that took any string would be a verb for "run this
-	   executable", reachable by anything that got code onto the page. */
 	it('refuses a path that is not one of the machine own browsers', async () => {
 		await ipcRenderer.invoke(SET_BROWSER, BROWSERS[0]?.id);
 
@@ -561,13 +528,11 @@ describe('which browser a link opens in', () => {
 			chosen: BROWSERS[0]?.id,
 			browsers: BROWSERS
 		});
-		// And a shape that is not even a path leaves the choice exactly as it was.
 		expect(await ipcRenderer.invoke(SET_BROWSER, { id: 'anything' })).toMatchObject({
 			chosen: BROWSERS[0]?.id
 		});
 	});
 
-	/* Null is the one value that is not an id, and it means "whatever Windows would have used". */
 	it('goes back to the machine own default when the page sends nothing', async () => {
 		await ipcRenderer.invoke(SET_BROWSER, BROWSERS[0]?.id);
 
@@ -606,7 +571,6 @@ describe('which browser a link opens in', () => {
 	});
 });
 
-/* Sift's own two folders, and moving them somewhere else. */
 describe('where Sift keeps its own two folders', () => {
 	const report = {
 		dataDir: 'C:\\Sift\\data',
@@ -662,8 +626,6 @@ describe('where Sift keeps its own two folders', () => {
 		expect(openCalls[0]?.title).toBe("Choose an empty folder for Sift's files");
 	});
 
-	/* A copy across drives takes minutes, and a screen with nothing on it for minutes is a
-	   screen that looks stuck. */
 	it('tells the page how far along the copy is, as it goes', async () => {
 		folderAnswers.push(['E:\\Sift']);
 
@@ -675,8 +637,6 @@ describe('where Sift keeps its own two folders', () => {
 		]);
 	});
 
-	/* A move outlives the window that started it (somebody can close it half way through a copy
-	   of ninety gigabytes), and sending to a gone WebContents throws. */
 	it('says nothing to a window that has closed', async () => {
 		folderAnswers.push(['E:\\Sift']);
 		senderIsDestroyed.value = true;
@@ -686,8 +646,6 @@ describe('where Sift keeps its own two folders', () => {
 		expect(sentToPage).toEqual([]);
 	});
 
-	/* Closing the picker is not a failure and must not be reported as one: `reason` null leaves
-	   the screen exactly as it was, where a sentence would put an error on it. */
 	it('treats a closed picker as no answer rather than as a failure', async () => {
 		folderAnswers.push(null);
 
@@ -710,7 +668,6 @@ describe('where Sift keeps its own two folders', () => {
 		expect(folderAnswers.length).toBe(1);
 	});
 
-	/* Restart answers before it restarts: the page that asked goes down with the application. */
 	it('restarts for a local page, once, and says it will', async () => {
 		const restart = vi.fn(async () => {});
 		resetElectronStub();
@@ -733,7 +690,6 @@ describe('where Sift keeps its own two folders', () => {
 		expect(restart).not.toHaveBeenCalled();
 	});
 
-	/* Forgetting is a write and nothing else: no backend to stop, nothing to move. */
 	it('forgets which way this copy was set up, and says it did', async () => {
 		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(true);
 		expect(forget).toHaveBeenCalledOnce();
@@ -759,7 +715,6 @@ describe('where Sift keeps its own two folders', () => {
 	});
 });
 
-/* Whether closing the window leaves Sift running. */
 describe('whether closing the window leaves Sift running', () => {
 	let keeping: boolean;
 
@@ -788,8 +743,6 @@ describe('whether closing the window leaves Sift running', () => {
 		expect(keeping).toBe(true);
 	});
 
-	/* Checked against `true` rather than cast. It decides whether a window somebody closed keeps
-	   this machine doing work, and it arrives from a page, so anything else is off. */
 	it('reads anything that is not yes as no', async () => {
 		await ipcRenderer.invoke(SET_KEEP_RUNNING, true);
 
@@ -815,7 +768,6 @@ describe('whether closing the window leaves Sift running', () => {
 	});
 });
 
-/* Whether Sift starts when this person signs in to Windows. */
 describe('whether Sift starts with Windows', () => {
 	let windowsSays: boolean | null;
 	let asked: boolean[];
@@ -828,7 +780,6 @@ describe('whether Sift starts with Windows', () => {
 			port: 5171,
 			startup: {
 				read: () => windowsSays,
-				/* Windows keeps only what it keeps (here, nothing), and the verb must say so. */
 				write: (on: boolean) => {
 					asked.push(on);
 					return windowsSays;
@@ -846,8 +797,6 @@ describe('whether Sift starts with Windows', () => {
 		expect(asked).toEqual([true]);
 	});
 
-	/* Checked against `true` rather than cast: it adds a program to every sign-in, and it
-	   arrives from a page. */
 	it('adds nothing to sign-in for anything that is not yes', async () => {
 		await ipcRenderer.invoke(SET_START_WITH_WINDOWS, 'yes');
 		await ipcRenderer.invoke(SET_START_WITH_WINDOWS, 1);
@@ -879,7 +828,6 @@ describe('whether Sift starts with Windows', () => {
 	});
 });
 
-/* The libraries this copy has opened, and switching between them. */
 describe('the libraries this copy has opened', () => {
 	const list = {
 		current: 'C:\\Sift\\data',
@@ -934,8 +882,6 @@ describe('the libraries this copy has opened', () => {
 		expect(book.open).toHaveBeenCalledWith('E:\\Spare\\data');
 	});
 
-	/* The shape is checked here; whether the folder is one this copy has opened is checked
-	   behind the door, where the list lives. */
 	it('refuses anything that is not a folder name, and asks the book nothing', async () => {
 		expect(await ipcRenderer.invoke(OPEN_LIBRARY, '')).toEqual({
 			ok: false,
@@ -948,8 +894,6 @@ describe('the libraries this copy has opened', () => {
 		expect(book.open).not.toHaveBeenCalled();
 	});
 
-	/* Adding one takes no argument at all: the picker is the grant, so there is no path for a
-	   page to name. */
 	it('adds one through the machine own picker, with nothing from the page', async () => {
 		expect(await ipcRenderer.invoke(ADD_LIBRARY, 'C:\\Windows')).toEqual({
 			ok: true,
@@ -1006,7 +950,6 @@ describe('the libraries this copy has opened', () => {
 	});
 });
 
-/* The address client mode was told, and the sentence that comes back when it does not answer. */
 describe('the address client mode was told', () => {
 	const book = {
 		remember: vi.fn(async () => null),
@@ -1063,7 +1006,6 @@ describe('the address client mode was told', () => {
 	});
 });
 
-/* Applying an update. NO ARGUMENTS, and that is the whole design of the verb. */
 describe('applying an update', () => {
 	const stopForUpdate = vi.fn(async () => {});
 
@@ -1106,8 +1048,6 @@ describe('applying an update', () => {
 		expect(vi.mocked(applyUpdate).mock.calls[0]?.[0]).toBe(DEFAULT_FEED_URL);
 	});
 
-	/* The backend has the library open, and an installer cannot replace files a running process
-	   is holding. */
 	it('stops the backend before the installer is launched', async () => {
 		armed(null);
 
@@ -1154,7 +1094,6 @@ describe('applying an update', () => {
 	});
 });
 
-/* The way back through the first-run questions. */
 describe('the way back through the first-run questions', () => {
 	const back = vi.fn(async () => ({ ok: true, refusal: null }));
 

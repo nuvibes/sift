@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The names a stash-box gives a network or a creator's studio, read in time linear in their length."""
 
 from __future__ import annotations
 

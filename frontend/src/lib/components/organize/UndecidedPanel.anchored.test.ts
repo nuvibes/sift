@@ -1,14 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * AN ORGANIZE LIST KEEPS ITS PAGE IN ITS ADDRESS.
- *
- * Seven lists under Organize (Duplicates, Copies, Filenames, Linked, the tagger, Undecided and the
- * record of decisions) are left for a person, a file or a chain and come back to the page they
- * were on, because they page through the shared anchor (`$lib/grid/anchor`): the first row of the
- * page on screen goes into the address as `from`, with the place it was at as `near`, and an
- * arrival asks for the page BY that row. This is the mechanism, held once on the plainest of the
- * seven; each list's own route resolves the row the way `resume_at` says.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -39,8 +29,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 
 import UndecidedPanel from './UndecidedPanel.svelte';
 
-/* The list as the server answers it: each row named after its place, so the stand-in resolves a
-   `from` the way the route does: the row's place when it is on the list, else `near`, else 0. */
 function answering(gone: string | null = null): void {
 	mocks.get.mockImplementation(
 		async (_path: string, options: { query: Record<string, string> }) => {
@@ -114,10 +102,8 @@ it('writes the first row of the page it turned to into the address, and opens th
 	(pager as unknown as PagerProps).onnext();
 	await settle();
 
-	// The first row of page two, and where it was, on the address it is standing on.
 	expect(written()).toBe('/organize/undecided?from=n050&near=50');
 
-	// Back to it: the page is asked for BY that row, and drawn.
 	unmount(drawn as Record<string, unknown>);
 	drawn = null;
 	mocks.get.mockClear();
@@ -132,8 +118,6 @@ it('writes the first row of the page it turned to into the address, and opens th
 });
 
 it('opens where the page was when the row the address names has been decided since', async () => {
-	/* Choosing for the page's first name is what takes it off the list: the ordinary way the row
-	   goes. The rows after it close up, so the same place is the same page with the gap filled. */
 	answering('n050');
 	mocks.at.url = new URL('http://localhost/organize/undecided?from=n050&near=50');
 	await draw();

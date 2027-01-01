@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The look of the app (background, accent, lettering) and the sidebar. */
 	import { onMount, tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import {
@@ -42,12 +41,6 @@
 		type MotionPreference
 	} from '$lib/shell/motion.svelte';
 
-	/* The three answers, and "Same as this device" first because it is the right one for almost
-	   everybody: the operating system already carries an accessibility preference and honouring
-	   it is not optional. */
-	/* Animating FIRST, because it is the default. */
-	/* In the words of movement rather than "animation", a word that reads as a kind of file (a
-	   GIF, as every screen calls it). */
 	const MOTION_OPTIONS = [
 		{ value: 'full', label: 'Full motion', note: 'Panels and menus slide and fade' },
 		{
@@ -61,10 +54,7 @@
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* The custom accent's colour has no row of its own: Custom, among the accents, opens its
-	   picker. */
 	const CUSTOM_ACCENT_IS = 'Use Custom to choose your own accent color.';
-	/* The saved colors are listed only once there is one. */
 	const NONE_SAVED = 'Your custom colors appear here after you save one.';
 	$effect(() =>
 		explainAbsentRows((key) =>
@@ -76,8 +66,6 @@
 		)
 	);
 
-	/* Every destination, in the order the sidebar is in, with the ones this account is not shown
-	   left out, and the rule among them, because it is a position in that order. */
 	const rows = $derived(
 		rail.order
 			.map((id) => (id === RAIL_DIVIDER ? RAIL_DIVIDER : navItem(id)))
@@ -87,27 +75,17 @@
 
 	const isItem = (entry: NavItem | typeof RAIL_DIVIDER): entry is NavItem => entry !== RAIL_DIVIDER;
 
-	/* The declarations for the two ordinary settings on this pane. */
 	const declarations = new SettingsPanel();
 
-	/* Read once here rather than with `{@const}` in the markup: a const tag has to be the
-	   immediate child of a block, and these sit inside ordinary sections. */
-	/* How many stars a rating is drawn as. On this pane because that is what it is: nothing
-	 * about it reaches the server, which stores every rating out of ten whichever is chosen
-	 * here. */
 	const scaleEntry = $derived(declarations.entry(RATING_SCALE_KEY));
 
-	/* It decides how much of a RECORD is drawn and changes nothing that is stored, so it is a
-	   choice about what is on screen like every other one on this pane. */
 	const RECORD_FIELDS_KEY = 'records.show_every_field';
 	const recordFieldsEntry = $derived(declarations.entry(RECORD_FIELDS_KEY));
 
-	/* Which system a measurement is READ in. */
 	const unitsEntry = $derived(declarations.entry(UNITS_KEY));
 
 	const importingTilesEntry = $derived(declarations.entry(IMPORTING_TILES_KEY));
 
-	/* Which clock every time in the app is written on. */
 	const clockEntry = $derived(declarations.entry(CLOCK_KEY));
 
 	onMount(() => {
@@ -117,8 +95,6 @@
 		void declarations.load();
 	});
 
-	/* Through the store: the store holds it, the store writes it, and a refusal puts the control
-	   back where it was. */
 	async function changeUnits(next: unknown): Promise<void> {
 		try {
 			await appearance.setUnits(unitSystem(next));
@@ -127,7 +103,6 @@
 		}
 	}
 
-	/* Rearranging from here as well as from the sidebar itself. */
 	let listEl = $state<HTMLElement | null>(null);
 	let carrying = $state<string | null>(null);
 	let landed = $state<string | null>(null);
@@ -143,8 +118,6 @@
 		if (!event.dataTransfer) return;
 		carrying = id;
 		event.dataTransfer.effectAllowed = 'move';
-		// Nothing is carried in it: the row being moved is already known, and putting an id on the
-		// clipboard would offer it to every other page that accepts a drop.
 		event.dataTransfer.setData('text/plain', '');
 	}
 
@@ -153,18 +126,13 @@
 		landed = null;
 	}
 
-	/* On the whole list, and on `dragenter` as well as `dragover`: the rows slide under a still
-	   hand, so letting go can find another row or the gap between two, and is refused there unless
-	   the last event was cancelled. It only accepts; which place is chosen is `onDragOver`'s. */
+	// quirk: A browser refuses a drop unless the last dragenter or dragover where it lands was prevented
 	function allowDrop(event: DragEvent): void {
 		if (carrying === null) return;
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 	}
 
-	/* The rows follow the pointer rather than waiting for the drop, and `landed` is what makes
-	   that affordable: `dragover` fires many times a second over the same row, and each one
-	   would otherwise re-run the move and start another animation over the top of the last. */
 	function onDragOver(event: DragEvent, id: string): void {
 		if (carrying === null || carrying === id) return;
 
@@ -178,8 +146,6 @@
 		void rearrange(() => rail.placeBy(moving, id, side));
 	}
 
-	/* The row is already where it is going. This ends the drag, and prevents the browser's own
-	   answer to dropped content, which is to navigate. */
 	function onDrop(event: DragEvent): void {
 		if (carrying === null) return;
 		event.preventDefault();
@@ -187,7 +153,6 @@
 		landed = null;
 	}
 
-	/** The same thing without a pointer. Held with Alt so the arrows still scroll the page. */
 	function onRowKeydown(event: KeyboardEvent, id: string): void {
 		const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
 		if (direction === 0 || !(event.altKey || event.metaKey)) return;
@@ -197,7 +162,6 @@
 		});
 	}
 
-	/** Whether there is anything for a reset to undo. */
 	const arranged = $derived(
 		rail.hidden.length > 0 || rail.order.join(',') !== DEFAULT_RAIL_ORDER.join(',')
 	);
@@ -206,11 +170,8 @@
 <PaneLede text={COPY.lede} />
 
 <section>
-	<!-- The three pickers, drawn by the component the first run draws too, so a second screen
-	     wanting them reuses one component rather than copying its markup and style. -->
 	<div class="themes"><ThemeChoices /></div>
 
-	<!-- How many stars a rating is drawn as. -->
 	<section class="block">
 		<SectionHeading>Ratings</SectionHeading>
 
@@ -223,7 +184,6 @@
 		{/if}
 	</section>
 
-	<!-- Every time Sift shows carries its seconds; this chooses the clock they are written on. -->
 	<section class="block">
 		<SectionHeading>Time</SectionHeading>
 
@@ -236,12 +196,10 @@
 		{/if}
 	</section>
 
-	<!-- Motion. -->
 	<section class="block">
 		<SectionHeading>Motion</SectionHeading>
 		<p class="note">Choose how much Sift animates. This only applies to this browser.</p>
 
-		<!-- A settings row like every other control on this pane, not a stacked form field. -->
 		<LabelledRow
 			label="Movement"
 			help={motion.reduced ? 'Panels and menus slide and fade.' : 'Panels and menus only fade.'}
@@ -255,8 +213,7 @@
 		</LabelledRow>
 	</section>
 
-	<!-- A group of choices: its two rows separate by space, with no line between them.
-	     DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
+	<!-- DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
 	<section class="block choices">
 		<SectionHeading>People details</SectionHeading>
 		<p class="note">Choose which details show on a Person's page, and the units for height.</p>
@@ -278,10 +235,6 @@
 		{/if}
 	</section>
 
-	<!--
-		WHAT A TILE HAS ON IT, drawn as a tile. Seven marks, each answerable: the badges along the top,
-		the heart and the score, the clock, the sharing badge.
-	-->
 	<section class="block">
 		<SectionHeading id="appearance.tile_marks">{TILE_MARKS.name}</SectionHeading>
 		<p class="note">
@@ -291,11 +244,6 @@
 
 		<TileMarksPicture {declarations} />
 
-		<!--
-			Admin-only, and a courtesy rather than a control: the server fills the sharing marks for an
-			admin and for nobody else, so this explains glyphs a guest never sees. The tile-size note
-			is said once: in the legend's fold, or on its own where there is no legend.
-		-->
 		{#if session.isAdmin}
 			<SharingLegend />
 		{:else}
@@ -339,7 +287,6 @@
 						class:carrying={carrying === entry.id}
 						ondragover={(event) => onDragOver(event, entry.id)}
 					>
-						<!-- The handle is what is draggable, not the whole row. -->
 						<Tooltip label="Move {entry.label}">
 							<Button
 								tone="ghost"
@@ -358,8 +305,6 @@
 							<Icon name={entry.icon} size={18} />
 							{entry.label}
 						</span>
-						<!-- Settings has no switch. It is where a hidden row is put back, so hiding it would
-						     remove the way to undo hiding it. -->
 						{#if entry.fixed}
 							<span class="always">Always shown</span>
 						{:else}
@@ -371,9 +316,6 @@
 						{/if}
 					</li>
 				{:else}
-					<!-- The rule, as a row. It cannot be moved and has nothing to switch: it marks where the
-					     bottom of the sidebar begins, so what it needs is to be a place a row can be dropped
-					     on either side of. -->
 					<li class="rule section-label" ondragover={(event) => onDragOver(event, RAIL_DIVIDER)}>
 						<span>Bottom of the sidebar</span>
 					</li>
@@ -392,14 +334,9 @@
 			onclick={() => rail.reset()}
 		/>
 	</section>
-
-	<!-- "Open links in" and "Closing the window" are on General: what the application does on
-	     this device when you press something is not how it looks. -->
 </section>
 
 <style>
-	/* No width of its own. A pane carrying a pixel cap of its own would end its rows somewhere
-	   different from every other section's. */
 	.themes {
 		display: flex;
 		flex-direction: column;
@@ -432,7 +369,6 @@
 		list-style: none;
 	}
 
-	/* A hairline between rows and nothing around them: the list is a list, not a boxed table. */
 	.rows li {
 		display: flex;
 		align-items: center;
@@ -445,7 +381,6 @@
 		border-block-end: 0;
 	}
 
-	/* On a phone the whole row is its switch's press, under the grip (see `LabelledRow`). */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.rows li {
 			position: relative;
@@ -466,13 +401,10 @@
 		}
 	}
 
-	/* The row being carried. Dimmed rather than taken out: the space it will come back to is
-	   what makes the rest of the list readable while it moves. */
 	.rows li.carrying {
 		opacity: 0.4;
 	}
 
-	/* The grip on a sidebar row. */
 	.rows :global(.handle) {
 		flex: none;
 		margin-inline-start: calc(var(--space-2) * -1);
@@ -480,9 +412,6 @@
 		cursor: grab;
 	}
 
-	/* The rule, as a row. A line with a word on it rather than a row with a control, because it
-	 * is not a destination: it is the position that says which half of the sidebar everything
-	 * after it is in. */
 	.rows li.rule {
 		min-block-size: var(--control-height);
 		border-block-end: 1px solid var(--sift-line-strong);

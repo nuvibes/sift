@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each task a person presses and waits for is the next one claimed while an import has thousands
-of files waiting, whether it is new or joins a row already waiting."""
 
 from __future__ import annotations
 
@@ -10,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-import sift.main  # noqa: F401 (every slice registers its tables)
+import sift.main  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobContext, JobQueue, register_handler
 from sift.slices.delete import task as deleting_files

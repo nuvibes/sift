@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page's limit counts lines: a day of downloads is one line with the count of what happened on
-it, however many acts that was, and an act another source says takes no line's place."""
 
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ pytestmark = pytest.mark.anyio
 SITE = "01HX0000000000000000000701"
 TAG = "01HX0000000000000000000702"
 SITE_NAME = "Sunsetter"
-#: Noon, so a few hours either side are the same day on any machine's clock.
 NOON = 1_700_049_600
 A_DAY = 86_400
 
@@ -49,7 +46,6 @@ async def _sees(database: Database, user: str, files: list[str], concealed: int 
 
 
 async def _downloaded(database: Database, by: Actor, files: list[str], at: int) -> list[str]:
-    """Each file downloaded from the Site as the queue records it, a second apart from `at`."""
     acts = []
     async with database.write() as connection:
         for after, one in enumerate(files):
@@ -90,7 +86,6 @@ def _days(events: list[Event]) -> list[Event]:
 
 
 async def _every_page(database: Database, viewer: Viewer, line: Event) -> list[str]:
-    """The files of one line: the page it holds, then each page asked for after it."""
     assert line.press is not None
     (group,) = line.detail
     listed = [one.id for one in group.links]
@@ -132,10 +127,8 @@ async def test_a_day_counts_every_download_and_show_each_reaches_every_one(
         assert (newest.since, newest.at) == (NOON, NOON + len(day) - 1)
         assert newest.detail[0].words == f"{PRESS_FILES_PAGE} of {len(day)} files"
         assert older.detail[0].words == "3 files"
-    # Newest first, each once.
     assert await _every_page(temp_db, viewer, newest) == day[::-1]
 
-    # What lands after the page was read moves none of the pages behind it, in the same second too.
     late = await some_files(temp_db, 2)
     await _sees(temp_db, admin.id, late)
     await _downloaded(temp_db, Actor.user(admin.id), late[:1], NOON + len(day) - 1)
@@ -174,9 +167,6 @@ async def test_the_limit_keeps_the_newest_lines_with_each_days_whole_count(
 async def test_acts_said_elsewhere_take_no_lines_place(
     temp_db: Database, access: Repository
 ) -> None:
-    """A tag's count says the files it was put on, so the acts of putting it on are no lines: an
-    older edit stays on the page under more of them than the page holds, as it does under the
-    hides of another user, which only that user is told of."""
     admin = await create_user(temp_db, Role.ADMIN)
     other = await create_user(temp_db, Role.ADMIN)
     viewer = Viewer(id=admin.id, role=Role.ADMIN)
@@ -210,8 +200,6 @@ async def test_acts_said_elsewhere_take_no_lines_place(
 async def test_a_day_counts_only_the_files_its_reader_may_see(
     temp_db: Database, access: Repository
 ) -> None:
-    """A guest's count and every page of the list are of the files they may see, whoever asked for
-    them; Hidden takes its files out of an admin's until it is unlocked."""
     admin = await create_user(temp_db, Role.ADMIN)
     other = await create_user(temp_db, Role.ADMIN)
     guest = await create_user(temp_db, Role.GUEST)
@@ -222,7 +210,6 @@ async def test_a_day_counts_only_the_files_its_reader_may_see(
     await _sees(temp_db, guest.id, theirs)
     acts = await _downloaded(temp_db, Actor.user(admin.id), theirs[:60] + kept_from_them, NOON)
     await _downloaded(temp_db, Actor.user(other.id), theirs[60:], NOON + 600)
-    # A day with nothing of theirs is no line, and takes no line's place.
     await _downloaded(temp_db, Actor.user(admin.id), kept_from_them, NOON + A_DAY)
 
     as_guest = Viewer(id=guest.id, role=Role.GUEST)
@@ -230,7 +217,6 @@ async def test_a_day_counts_only_the_files_its_reader_may_see(
     assert line.press is not None and line.press[1] == len(theirs)
     assert line.actor_name is None and f"{len(theirs)} files" in line.what
     assert set(await _every_page(temp_db, as_guest, line)) == set(theirs)
-    # An act they are not told of pages nothing.
     assert (
         await press_files_page(
             temp_db, as_guest, acts[-1], object_kind="site", object_id=SITE, offset=0
@@ -266,7 +252,6 @@ async def test_a_file_downloaded_twice_in_a_day_is_one_of_its_files(
     assert (line.since, line.at) == (NOON, NOON + 2)
     assert await _every_page(temp_db, viewer, line) == [one, two]
 
-    # An act that kept no name for its file is told by the name the file has now.
     await temp_db.execute("UPDATE workbench_decision_subjects SET name = NULL")
     await temp_db.execute("UPDATE assets SET title = 'poolside' WHERE id = ?", (one,))
     (line,) = _days(await history_of_site(temp_db, viewer, SITE))
@@ -284,8 +269,6 @@ async def _steps_of_a_page(database: Database, viewer: Viewer) -> int:
 async def test_a_page_does_not_weigh_the_downloads_older_than_it(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The vault is asked of the days on the page and of no older act, so ten times the older
-    downloads cost far less than the ones the page counts."""
     admin = await create_user(temp_db, Role.ADMIN)
     viewer = Viewer(id=admin.id, role=Role.ADMIN)
     await _site(temp_db)
@@ -295,7 +278,6 @@ async def test_a_page_does_not_weigh_the_downloads_older_than_it(
     await _downloaded(temp_db, by, files[:20], NOON - 2 * A_DAY)
     await _downloaded(temp_db, by, files[20:], NOON - A_DAY)
     small = await _steps_of_a_page(temp_db, viewer)
-    # Minted when they happened, as an act's id is.
     minted = iter(range(200))
     monkeypatch.setattr(ledger, "new_id", lambda: f"01H0{next(minted):022d}")
     older = await _downloaded(temp_db, by, files * 5, NOON - 40 * A_DAY)

@@ -19,7 +19,6 @@ let pane: Record<string, unknown>;
 beforeEach(async () => {
 	wire.fetchSettings.mockReset().mockResolvedValue([{ name: 'Playback', settings: [RESUME] }]);
 	wire.saveSettings.mockReset();
-	/* Built while a pane is being drawn, as every pane builds its own. */
 	pane = mount(Fold, {
 		target: document.body,
 		props: {

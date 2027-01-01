@@ -1,5 +1,3 @@
-/* Who Sift can recognize, while the list is on its way and once it could not be read. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';

@@ -1,16 +1,3 @@
-/*
- * The panel behind the crossed-out eye: why this is hidden, and the way back out.
- *
- * Somebody pressing that glyph is asking what keeps this off their own screen, not who else may see
- * it, so the first claim is a negative one: no account, no grant and no sharing word appears in
- * this panel.
- *
- * The second is the empty list. The names in it are the concealed things, so the server withholds
- * them while Hidden is shut, and an empty answer carries two different facts only the vault can
- * tell apart. Drawing "nothing is" over "not telling you" would assert the library is clear when
- * the panel has not been allowed to look.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -22,11 +9,6 @@ const mocks = vi.hoisted(() => ({
 	unhide: vi.fn(),
 	changed: vi.fn(),
 	show: vi.fn(),
-	/* The vault's own store, stood in for so the two readings of an empty list can both be produced.
-	   Hoisted with the rest: a `vi.mock` factory runs before anything at the top level of this file,
-	   so a plain `const` declared below is still in its temporal dead zone when the factory reads it.
-	   `generation` is a plain number rather than a rune: the panel only reads it to know when to
-	   ask again, and nothing here moves it. */
 	vaultState: { unlocked: false, generation: 0 },
 	loadCounts: vi.fn(async (): Promise<Record<string, number>> => ({}))
 }));
@@ -37,9 +19,6 @@ vi.mock('$lib/library/sharing', async () => {
 	return { ...actual, fetchVaultSources: mocks.fetchVaultSources, unhide: mocks.unhide };
 });
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
-/* Only the signal this file drives is stood in for; the rest of the module comes through as it
-   really is. A total stand-in goes stale the moment the module gains an export something under
-   test imports, and the failure is this file refusing to load rather than anything it asserts. */
 vi.mock('$lib/library/changes.svelte', async () => ({
 	...(await vi.importActual<typeof import('$lib/library/changes.svelte')>(
 		'$lib/library/changes.svelte'
@@ -83,7 +62,6 @@ async function open(sources: VaultSource[], target: ShareTarget | null = TARGET)
 	flushSync();
 }
 
-/* Portalled to the end of the document, so it is not inside the host it was mounted into. */
 function panel(): HTMLElement | null {
 	return document.querySelector('.hidden-sheet');
 }
@@ -115,9 +93,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	/* Unmounted rather than removed. `host.remove()` hides the markup and leaves every listener and
-	 * effect the component registered, so the next test in this file is answered by the last one's
-	 * copy as well as its own. */
 	if (panelInstance) void unmount(panelInstance, { outro: false });
 	panelInstance = null;
 	host?.remove();
@@ -139,8 +114,6 @@ describe('what the panel is about', () => {
 	});
 
 	it('carries no sharing vocabulary at all', async () => {
-		/* The whole reason this panel exists rather than the sharing one. A word from the other
-		 * panel appearing here means the split has been undone. */
 		await open([source()]);
 
 		for (const word of ['Shared', 'Restricted', 'Not shared', 'Apply']) {
@@ -171,9 +144,6 @@ describe('what the panel is about', () => {
 
 describe('an empty answer', () => {
 	it('reads as "not telling you" while Hidden is shut', async () => {
-		/* The server withholds these names with the vault shut, because the names ARE the concealed
-		 * things. Reporting that as "nothing is" would be the panel asserting the library is clear
-		 * when it was never allowed to look. */
 		vaultState.unlocked = false;
 		await open([]);
 
@@ -204,18 +174,12 @@ describe('the list of what is doing it', () => {
 	});
 
 	it('draws the glyph solid only where the switch is on the thing itself', async () => {
-		// The same fill rule the marks on a tile use: solid means change it HERE, hollow means the
-		// switch is on something above and this is where to go.
 		await open([
 			source({ source_id: 'p1', here: false }),
 			source({ source_type: 'item', source_id: 'a1', source_name: null, here: true })
 		]);
 
-		/*
-		 * Read as the class rather than the computed fill axis: the axis is set by a scoped rule
-		 * and jsdom applies no stylesheet, so `getComputedStyle` answers the same empty string for
-		 * a solid glyph and a hollow one. The browser suite measures the axis itself.
-		 */
+		// quirk: jsdom applies no scoped stylesheet, so getComputedStyle answers an empty string
 		const filled = [...(panel()?.querySelectorAll('.by li > .icon') ?? [])].map((glyph) =>
 			glyph.classList.contains('filled')
 		);
@@ -281,8 +245,6 @@ describe('taking one back out', () => {
 	});
 
 	it('tells the rest of the app the library moved', async () => {
-		// Whatever came back out is on a screen again, and so is the thing this panel is about if
-		// that was the last thing hiding it.
 		await open([source(), source({ source_type: 'tag', source_id: 't1', source_name: 'p' })]);
 
 		button('Unhide')?.click();
@@ -307,10 +269,6 @@ describe('taking one back out', () => {
 	});
 });
 
-/*
- * Hiding a network hides every Site within it, and the heading names only the network. The counts
- * are the route's own shape for a Site: the Sites within it under `sites_within`, `sites` null.
- */
 describe('a network', () => {
 	it('says how far hiding it reaches, in the words its card says', async () => {
 		mocks.loadCounts.mockResolvedValueOnce({ files: 0, sites_within: 2 });

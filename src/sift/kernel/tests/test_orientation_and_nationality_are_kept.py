@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Orientation and Nationality columns read counts kept per User, held to a recount by every
-write that moves them and by a check at start; a guest's are over their files and the people on
-them, and their read costs the same whatever hidden files hold."""
 
 from __future__ import annotations
 
@@ -31,7 +28,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _file(db: Database, width: int | None = None, height: int | None = None) -> str:
-    """A file with one copy, in a folder every file here shares."""
     asset = new_id()
     await db.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at, width, height)"
@@ -88,7 +84,6 @@ async def test_the_orientation_column_is_a_recount_after_files_come_turn_and_go(
         "portrait": 2,
         "square": 1,
     }
-    # A file measured again on its side changes its word.
     await temp_db.execute("UPDATE assets SET width = 1080, height = 1920 WHERE id = ?", (wide[0],))
     await temp_db.execute("DELETE FROM assets WHERE id = ?", (tall[0],))
     assert await _column(access, actors.admin, "orientation") == {
@@ -137,8 +132,6 @@ async def test_the_orientation_column_reads_its_kept_counts_not_the_files(
 
 
 async def _countries(db: Database, access: Repository, actors: Actors) -> dict[str, Any]:
-    """250 nationalities over 250 people, one file each and more for the first; a guest shared the
-    files of every person but the last, whose nationality nobody else holds."""
     files = [await _file(db) for _ in range(260)]
     people = []
     for n in range(250):
@@ -157,10 +150,8 @@ async def test_a_nationality_past_the_first_200_is_found_by_its_code(
     assert len(column) == 200 and "Q248" not in column
     found = await access.facet_values_among(actors.admin, "nationality", ["q248", "Q000"])
     assert [(one.value, one.count) for one in found] == [("Q000", 11), ("Q248", 1)]
-    # The guest is never told the nationality only a person they are not shown holds.
     theirs = await access.facet_values_among(actors.guest, "nationality", ["Q249", "Q248"])
     assert [(one.value, one.count) for one in theirs] == [("Q248", 1)]
-    # Under another filter the files it keeps are walked, kept to the codes asked.
     walked = await access.facet_values_among(
         actors.guest, "nationality", ["Q249", "Q001"], asset_filter=_IMAGES
     )
@@ -179,7 +170,6 @@ async def test_a_guests_nationality_search_costs_the_same_whatever_hidden_people
         await _steps(temp_db, actors.guest, "nationality", codes, _IMAGES),
         await _steps(temp_db, actors.guest, "nationality"),
     ]
-    # The same people, now holding the nationalities asked: the same rows, other values.
     await temp_db.execute("UPDATE people SET country = 'Q249' WHERE id = ?", (first,))
     await temp_db.execute("UPDATE people SET country = 'Q001' WHERE id = ?", (second,))
     assert [
@@ -198,7 +188,6 @@ async def test_the_nationality_counts_follow_a_person_changed_merged_and_removed
     people, files = library["people"], library["files"]
     await temp_db.execute("UPDATE people SET country = 'Q001' WHERE id = ?", (people[2],))
     await temp_db.execute("UPDATE people SET country = NULL WHERE id = ?", (people[3],))
-    # Merged: the files moved to the one kept, the other removed.
     await temp_db.execute(
         "UPDATE OR IGNORE asset_people SET person_id = ? WHERE person_id = ?",
         (people[4], people[5]),
@@ -222,7 +211,6 @@ async def test_a_kept_count_out_of_step_at_start_is_made_again(
     await temp_db.execute(
         "UPDATE viewer_entity_counts SET permitted = permitted + 1 WHERE kind = 'orientation'"
     )
-    # Told by what is kept, not by the log: another test's logging setup outlives it in a worker.
     await visibility_by_media.check_columns(temp_db)
     await visibility_by_media.check_columns(temp_db)
     assert await visibility_by_media.columns_whole(temp_db)
@@ -252,8 +240,6 @@ async def test_a_set_dropped_to_be_filled_again_is_not_read_as_whole_meanwhile(
 async def test_random_writes_leave_every_kept_count_a_recount(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Imports, moves, deletes, a folder moved under another and a library folder removed, in a
-    seeded order: nothing kept is out of step after any of them."""
     rng = random.Random(1221)
     roots = [new_id(), new_id()]
     folders: list[tuple[str, str]] = []
@@ -306,7 +292,6 @@ async def test_random_writes_leave_every_kept_count_a_recount(
                 (rng.choice(("AA", "CC")), rng.choice(files)),
             )
     await _in_step(temp_db)
-    # A top folder moved under another tree's leaf, then the second library removed.
     await temp_db.execute(
         "UPDATE folders SET parent_id = ? WHERE id = ?", (folders[2][1], folders[3][1])
     )

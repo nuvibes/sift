@@ -1,14 +1,11 @@
 <script lang="ts">
-	/* WHY NOT BITS-UI: it is a list of names and the site's own Show more.
-	 * What a question counts, by name, inside its dialog. Words and no links: a link would leave
-	 * the question unanswered.
-	 * NOT ON THE GALLERY: it is drawn only inside a ConfirmDialog. */
+	/* WHY NOT BITS-UI: it is a list of names and the site's own Show more. */
+	/* NOT ON THE GALLERY: it is drawn only inside a ConfirmDialog. */
 	import { ShowMore } from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 
 	interface Props {
 		names: readonly string[];
-		/** What they are, plural ("files"), for the list's name and its count. */
 		noun: string;
 	}
 

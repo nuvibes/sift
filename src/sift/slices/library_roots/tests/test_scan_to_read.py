@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A scan says what it has still to read, by media kind, and its progress is files read."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ async def test_a_count_writes_the_kinds_to_read_and_the_folder_is_counted(
 
     await _run_count(job_queue, capabilities, service)
 
-    # A `.webp` is a still until it is read, and an archive's members are stills.
     assert await _to_read(job_queue, scan_id) == {"image": 3, "video": 1, "gif": 1, "bytes": 95}
     unread = await job_queue.files_to_read([jobs.SCAN])
     assert unread.uncounted == 0
@@ -78,8 +76,6 @@ async def test_a_scans_progress_is_files_read_and_a_finished_read_leaves_nothing
     root: Root,
     root_path: Path,
 ) -> None:
-    """Before, three files already read and one new reported 0.225, 0.45, 0.675 and 0.9: a rescan
-    looked most of the way done with its one file unread, and ended with a tenth left over."""
     for n in range(3):
         draw(root_path / f"still-{n}.png", f"testsrc2=size={32 + 8 * n}x32:rate=1")
     first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)

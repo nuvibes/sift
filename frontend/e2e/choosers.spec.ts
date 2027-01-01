@@ -6,13 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/* One chooser for a place on the server, in a browser: Add a folder's and Migrate from Stash's.
- * Its top level is every folder Sift has, the rest of the device is one press away, and the Stash
- * chooser ends on a database FILE, never a folder. */
-
 test.describe.configure({ mode: 'serial' });
 
-/** Beside the media area, so a library folder here is no grant: added by its typed path. */
 const TYPED = fileURLToPath(new URL('./.chooser-typed', import.meta.url));
 const STASH = fileURLToPath(new URL('./.chooser-stash', import.meta.url));
 
@@ -41,7 +36,6 @@ test('Add a folder lists every folder Sift has, and the rest of the device a pre
 		const dialog = page.getByRole('dialog', { name: 'Add a folder' });
 
 		await expect(dialog.getByText('Folders already in Sift')).toBeVisible();
-		// Added by its path, never through a folder dialog: still one of the folders Sift has.
 		await dialog.getByRole('button', { name: '.chooser-typed', exact: true }).click();
 		await expect(dialog.getByRole('button', { name: 'inside', exact: true })).toBeVisible();
 
@@ -62,7 +56,6 @@ test('Migrate from Stash chooses the database file, and reads that file, never i
 	mkdirSync(STASH, { recursive: true });
 	for (const name of ['stash-go.sqlite', 'stash-go.sqlite.20260101_120000', 'notes.txt'])
 		writeFileSync(join(STASH, name), 'not a database');
-	// A library folder of its own, added by its path, so it heads the chooser whatever else is given.
 	const added = await write(page, '/api/library/roots', { abs_path: STASH, scan: false });
 	expect(added.ok(), await added.text()).toBeTruthy();
 	const rootId = String((await added.json()).id);
@@ -83,7 +76,6 @@ test('Migrate from Stash chooses the database file, and reads that file, never i
 			'stash-go.sqlite.20260101_120000'
 		]);
 
-		// The folder alone is not an answer.
 		await dialog.getByRole('button', { name: 'Use this file' }).click();
 		await expect(dialog.getByText('Open the folder that contains the file')).toBeVisible();
 

@@ -2,9 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* A mouse wheel turns up and down, yet a sideways strip ("Who is in this", `FacesInThis`)
- * must still move under it; only a browser measures overflow and applies a wheel. */
-
 const CLIP = {
 	id: 'm1',
 	media_type: 'photo',
@@ -87,13 +84,11 @@ async function openTheSheet(page: Page) {
 	await expect
 		.poll(() => strip.evaluate((el) => el.scrollWidth - el.clientWidth))
 		.toBeGreaterThan(0);
-	// On screen: a wheel goes to whatever is under the pointer.
 	await strip.scrollIntoViewIfNeeded();
 	await expect(strip).toBeVisible();
 	return strip;
 }
 
-// The sheet's own scroller, the strip's ancestor.
 const sheet = (page: Page) =>
 	page.locator('.sheet > .scroll-root [data-scroll-area-viewport]').first();
 
@@ -105,7 +100,6 @@ test.beforeEach(async ({ page }) => {
 test('an ordinary wheel moves a sideways strip sideways', async ({ page }) => {
 	const strip = await openTheSheet(page);
 
-	// Turned again until the turn lands.
 	await expect(async () => {
 		await strip.hover();
 		await page.mouse.wheel(0, 300);
@@ -116,8 +110,6 @@ test('an ordinary wheel moves a sideways strip sideways', async ({ page }) => {
 test('a strip already at its end hands the wheel back rather than swallowing it', async ({
 	page
 }) => {
-	/* Once spent, the strip hands the wheel back to the page, so it can be scrolled past. Pushed
-	 * up from its start, where the sheet above has room to take the turn. */
 	const strip = await openTheSheet(page);
 	await strip.evaluate((el) => el.scrollIntoView({ block: 'start' }));
 
@@ -132,7 +124,6 @@ test('a strip already at its end hands the wheel back rather than swallowing it'
 
 	await page.mouse.wheel(0, -400);
 
-	// The sheet took the turn, and the strip none of it.
 	await expect
 		.poll(() => sheet(page).evaluate((el) => el.scrollTop), 'the sheet never took the turn')
 		.toBeLessThan(sheetBefore);

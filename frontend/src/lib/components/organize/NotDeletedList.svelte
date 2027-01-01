@@ -1,9 +1,5 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: a sentence, a press and a list of links, each Sift's own already. */
-	/*
-	 * What a page delete could not delete: one file by name, more by their count, which opens onto
-	 * each of them. Every name opens its file.
-	 */
 	import { AssetLink, Button, Problem, ShowMore } from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import PathText from '$lib/components/PathText.svelte';
@@ -12,9 +8,7 @@
 
 	interface Props {
 		files: readonly Stayed[];
-		/** What they are, more than one of them: "files", or "copies" of one. */
 		noun: 'files' | 'copies';
-		/** Why, where that can be said of all of them. */
 		why?: string;
 	}
 
@@ -23,7 +17,6 @@
 	const only = $derived(files.length === 1 ? files[0] : null);
 	const because = $derived(why ? ` ${why}` : '');
 
-	/* Shut again for the next press's files. */
 	let openedFor = $state.raw<readonly Stayed[] | null>(null);
 	const open = $derived(openedFor === files);
 	const steps = $derived.by(() => {

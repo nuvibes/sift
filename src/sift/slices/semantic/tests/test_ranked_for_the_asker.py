@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Smart Search and the lookalike strip rank only what the asker may see.
-
-A guest whose 300 nearest files are hidden from them is owed a full page of their own, in
-nearest order, asked for the same number of times as if those files were not there.
-"""
 
 from __future__ import annotations
 
@@ -44,8 +39,6 @@ def unit(*leading: float) -> list[float]:
 
 
 class Service:
-    """The service's two answers over the real store; no model."""
-
     def __init__(self, store: VectorStore) -> None:
         self.store = store
         self.asked: list[int] = []
@@ -81,8 +74,6 @@ class Library:
 
 @pytest.fixture
 async def library(temp_db: Database) -> Library:
-    """Visible files further from the words in order; hidden ones all nearer. The keeper is an
-    admin whose own vault holds the nearer ones."""
     await temp_db.initialize_schema()
     guest = await create_user(temp_db, Role.GUEST)
     admin = await create_user(temp_db, Role.ADMIN)
@@ -152,7 +143,6 @@ async def test_a_guest_gets_a_full_page_of_their_own_files_in_nearest_order(
 
 
 async def test_the_asks_are_the_same_whatever_is_hidden(library: Library) -> None:
-    """How many times the index is asked can tell nobody how many hidden files lie near."""
     _, _, near = await _search(library, library.guest, "words", by_meaning=True)
     await library.store.prune(library.hidden)
     _, _, none = await _search(library, library.guest, "words", by_meaning=True)
@@ -195,9 +185,7 @@ async def test_an_admins_answer_and_statement_are_unchanged(
     unscoped = await library.store.nearest(unit(1.0), revision=REVISION, limit=400)
 
     assert found == unscoped
-    # The frames' copy is read in the background after the first ask; until it is whole, the table.
     reading_the_copy = (kept._COUNTED, kept_files.KeptFrames.batch)
-    # The second ask may find it whole already; either way no scoped statement is run.
     rest = [one for one in asked if one not in reading_the_copy]
     assert rest[0] == store_module._NEAREST and set(rest) == {store_module._NEAREST}
 
@@ -249,7 +237,6 @@ async def test_an_admin_ranks_files_by_the_plain_statement(
     )
 
     assert len(found) == 1 + VISIBLE + HIDDEN_NEARER
-    # The copy kept in memory is read in the background after the first ask.
     reading_the_copy = (kept._COUNTED, kept_files.KeptFiles.batch)
     assert [one for one in asked if one not in reading_the_copy] == [store_module._NEAREST_FILES]
 
@@ -308,9 +295,6 @@ async def test_the_frames_copy_ranks_among_the_askers_files_as_the_table_does(
     assert [one.asset_id for one in by_copy[0]] == [library.subject, *library.visible[:9]]
 
 
-# --- the guard: a guest's look search asks visibility once, by key, at any size ------------------
-
-
 @pytest.fixture
 def hearing() -> Iterator[list[StatementRun]]:
     heard: list[StatementRun] = []
@@ -324,7 +308,6 @@ def hearing() -> Iterator[list[StatementRun]]:
 async def _guest_search_at(
     size: int, tmp_path: Path, heard: list[StatementRun], *, far: bool = False
 ) -> list[StatementRun]:
-    """A guest shown every other file of `size`, or with `far` the furthest eighth."""
     first = size - size // 8 if far else 0
     shown = [index >= first if far else index % 2 == 0 for index in range(size)]
     database = Database(tmp_path / f"guest{size}{far}.sqlite3")
@@ -383,6 +366,5 @@ async def test_a_guests_look_search_reads_their_own_files_once_wherever_they_sit
     def asked(runs: list[StatementRun]) -> list[str]:
         return [run.sql for run in runs if "viewer_assets" in run.sql]
 
-    # Their own files, ranked by themselves: one ask, never a second for files nearer than theirs.
     assert asked(near) == asked(far) == asked(large) == [_FILES_AT_ONCE]
     assert [run.name for run in near] == [run.name for run in far] == [run.name for run in large]

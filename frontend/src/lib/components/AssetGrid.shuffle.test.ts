@@ -1,15 +1,3 @@
-/*
- * PRESSING RANDOM, which is the one order that means something even when it is already chosen.
- *
- * A shuffle is a draw, so asking for one is asking for a NEW one, and the arrangement has to
- * survive being paged, being come back to, and being sent to somebody else. Neither half is free:
- * the seed has to be minted on the press and it has to live in the address, because nothing the
- * browser remembers travels with a link and nothing in a link survives a fresh draw per request.
- *
- * Asserted on what is SENT and on what is written into the address, which is the whole of this
- * behaviour and the only part a test without a browser can see. That the same seed is the same
- * order is a property of the statement and is pinned where the statement lives.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -38,9 +26,6 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
-/* `goto` is where the address change lands, so it is recorded rather than merely swallowed, and
-   the grid writes the tile it is on with `replaceState` as tiles arrive, which has to exist or every
-   scroll rejects. */
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn((url: URL) => {
 		went.to.push(url);
@@ -62,8 +47,6 @@ let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
 afterEach(() => {
-	/* Torn down, not merely taken out of the page: a grid left mounted keeps reacting to the
-	   shared order store, and asks for pages under the next test's seeds. */
 	if (drawn) unmount(drawn);
 	drawn = null;
 	host?.remove();
@@ -73,7 +56,6 @@ afterEach(() => {
 	gridSort.set('newest');
 });
 
-/** Draw the grid the way Browse does, and let its start-up settle. */
 async function grid() {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -87,8 +69,6 @@ async function grid() {
 	flushSync();
 }
 
-/** The order menu, as the bar above draws it, and the press it delivers. A press lands the
-    address first and writes the remembered order after it, so it settles over a few ticks. */
 async function press(order: string) {
 	screenBar.tools.onSort?.(order);
 	flushSync();
@@ -125,16 +105,10 @@ describe('pressing Random', () => {
 
 		expect(went.to.length).toBe(2);
 		expect(went.to[1].searchParams.get('sort')).toBe('random');
-		/* The whole point of the second row. The chooser refuses to deliver a press of the order
-		   already showing, so without it the only way to be shuffled again would be to leave Random
-		   and come back. */
 		expect(seedIn(went.to[1])).not.toBe(seedIn(went.to[0]));
 	});
 
 	it('goes on minting, press after press', async () => {
-		/* Three deep, because two can pass on a control that merely alternates, and working once
-		   and then not at all is what a row read as an order rather than a press would do (see
-		   `action` in `common/Select.svelte`). */
 		await grid();
 
 		await press('random');
@@ -149,9 +123,6 @@ describe('pressing Random', () => {
 
 	it('asks for no page without the seed while the address is still on its way', async () => {
 		await grid();
-		/* The real `goto` lands the address a moment later, which is a gap a press can fall into:
-		   the remembered order changes immediately, and the grid must not ask for a page under
-		   Random with no seed before the seeded one. */
 		vi.mocked(goto).mockImplementationOnce(async (url: string | URL) => {
 			await Promise.resolve();
 			went.to.push(new URL(url));
@@ -191,7 +162,6 @@ describe('pressing Random', () => {
 
 		const offered = ordersOffered(screenBar.tools.sorts).map((one) => one.value);
 		expect(offered).toContain('reshuffle');
-		// It is not an order and nothing may remember it as one.
 		expect(gridSort.value).toBe('random');
 	});
 
@@ -205,8 +175,6 @@ describe('pressing Random', () => {
 		expect(last.searchParams.has('sort'), 'the address still outranks the remembered order').toBe(
 			false
 		);
-		/* A seed left behind describes an arrangement nobody is looking at, in something people copy
-		   and send. The server ignores it, so this is about the address rather than the page. */
 		expect(last.searchParams.has('seed')).toBe(false);
 		expect(gridSort.value).toBe('oldest');
 	});

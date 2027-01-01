@@ -1,4 +1,3 @@
-/* What a collection's row says, why a file was not added, and what a landed row opens. */
 import { expect, it } from 'vitest';
 import { groupContext, landedHref, refusedWords } from './manifest';
 import type { ManifestGroup } from './wire';

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Tags column of a wall of things leads with Has tags and No tags, each the wall it opens."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from typing import Any
 
 import pytest
 
-# Imported for their tables, which the walls read.
 import sift.slices.faces.schema
 import sift.slices.music.schema
 import sift.slices.stash_boxes.schema
@@ -38,7 +36,6 @@ def _counted(access: Repository, subject: str) -> Callable[..., Awaitable[list[A
 
 
 async def _wall(access: Repository, viewer: Viewer, subject: str, *picked: str) -> int:
-    """How many things the wall holds under these Tags picks, read off a column every row is in."""
     narrowing = EntityNarrowing.of(subject, {"tags": list(picked)})
     rows = await _counted(access, subject)(viewer, "cover", narrowing=narrowing)
     return sum(one.count for one in rows)
@@ -62,7 +59,6 @@ async def test_has_and_no_tags_count_the_wall_each_opens(
     assert await _wall(access, actors.admin, subject, "any") == 1
     assert await _wall(access, actors.admin, subject, "none") == heads.get("none", 0)
     assert heads["any"] + heads.get("none", 0) == await _wall(access, actors.admin, subject)
-    # Refusing Has tags is No tags, and a tag still narrows by its id.
     assert await _wall(access, actors.admin, subject, "-any") == heads.get("none", 0)
     assert await _wall(access, actors.admin, subject, "-none") == 1
     assert await _wall(access, actors.admin, subject, world.tag) == 1

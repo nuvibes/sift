@@ -1,4 +1,3 @@
-/* What each guest was sent: more guests by a press, the way to a guest, and a record not read. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

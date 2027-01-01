@@ -1,5 +1,3 @@
-/* What a stash-box is allowed to write, field by field. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -8,8 +6,6 @@ import type { SettingEntry } from '$lib/settings-ui/settings';
 
 const mocks = vi.hoisted(() => ({ fetchSettings: vi.fn(), saveSettings: vi.fn() }));
 
-/* The enrichment task's When row reads the tasks store; no row answers here, so it is drawn by
-   its address alone. */
 vi.mock('$lib/jobs/tasks.svelte', () => ({
 	taskList: {
 		row: () => undefined,
@@ -34,9 +30,7 @@ import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
 import { noServerAt, pressWithMouse } from '../../test-setup';
 
-/* Left unanswered on purpose: the settings values, read on the way past. */
 noServerAt('/api/settings');
-// How the task stands is read with its When, and is no part of these tests.
 noServerAt('/api/jobs');
 
 function entry(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
@@ -62,12 +56,9 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = null;
 	host?.remove();
-	/* The open sub-page is MODULE state, so it outlives the host it was drawn in, and the next
-	   test would start with the last one's page already up. */
 	drilldown.close();
 });
 
-/* The sub-page is mounted beside the pane, exactly as the settings shell mounts it. */
 async function draw(props: Record<string, unknown> = {}): Promise<void> {
 	drawn = mount(Enrichment, { target: host, props }) as Record<string, unknown>;
 	mount(DrilldownPage, { target: host, props: { behind: 'Stash-boxes' } });
@@ -77,7 +68,6 @@ async function draw(props: Record<string, unknown> = {}): Promise<void> {
 	flushSync();
 }
 
-/** Press the row that opens the sub-page holding every rule. */
 async function openEach(): Promise<void> {
 	const edit = [...host.querySelectorAll('button')].find((one) => wordsOn(one) === 'Edit');
 	edit?.click();
@@ -86,7 +76,6 @@ async function openEach(): Promise<void> {
 	flushSync();
 }
 
-/** Open the More settings page, where every switch but the feature's own is. */
 async function openMore(): Promise<void> {
 	host.querySelector<HTMLButtonElement>('[id="stash-boxes.more"] button')?.click();
 	flushSync();
@@ -94,7 +83,6 @@ async function openMore(): Promise<void> {
 	flushSync();
 }
 
-/** The labels on screen, in the order they are drawn. */
 function labels(): string[] {
 	return [...host.querySelectorAll('label, dt, h2, [data-setting]')]
 		.map((one) => one.textContent?.trim() ?? '')
@@ -102,9 +90,6 @@ function labels(): string[] {
 }
 
 it('puts the switch that is the feature first, and the rest in the order somebody needs them', async () => {
-	// Alphabetically, "apply an exact match without asking" comes before the switch that decides
-	// whether anything is matched at all: a control acting on a feature above the switch that turns
-	// the feature on.
 	mocks.fetchSettings.mockResolvedValue(
 		connections([
 			entry('stash_boxes.apply_certain', { label: 'Apply an exact match' }),
@@ -116,7 +101,6 @@ it('puts the switch that is the feature first, and the rest in the order somebod
 
 	await draw();
 
-	// On the page: the switch, and none of the switches that depend on it.
 	expect(host.textContent).toContain('Match files against the stash-boxes');
 	expect(host.textContent).not.toContain('Apply an exact match');
 
@@ -131,7 +115,6 @@ it('puts the switch that is the feature first, and the rest in the order somebod
 });
 
 it('draws a switch it has never heard of rather than dropping it', async () => {
-	// A switch added in a later version arrives here with no place in the named order.
 	mocks.fetchSettings.mockResolvedValue(
 		connections([
 			entry('stash_boxes.scan', { label: 'Match files', value: true }),
@@ -146,8 +129,6 @@ it('draws a switch it has never heard of rather than dropping it', async () => {
 });
 
 it("looking up the library is the enrichment task's When row, and only while it is on", async () => {
-	/* Starting enrichment over the library is the enrichment task's row, the same row Tasks
-	   draws, not a button on the list of boxes. */
 	mocks.fetchSettings.mockResolvedValue(
 		connections([entry('stash_boxes.scan', { label: 'Match files', value: true })])
 	);
@@ -191,7 +172,6 @@ it('says where lookups stand from the stash-boxes the section holds', async () =
 	drawn = null;
 	host.replaceChildren();
 	await draw({ boxes: { items: [box({ key_ready: false })] } });
-	// A key that cannot be opened is not a box that works, whatever its switch says.
 	expect(host.textContent).toContain('On, but none of your stash-boxes have a working key.');
 });
 
@@ -206,7 +186,6 @@ it('groups the rules by what they are about, under a name for each subject', asy
 	await draw();
 	await openEach();
 
-	/* Plural nouns, the way every settings heading is written. */
 	expect(host.textContent).toContain('People');
 	expect(host.textContent).toContain('Files');
 });
@@ -224,7 +203,6 @@ it('names a subject it has no word for by the subject itself, rather than droppi
 });
 
 it('says it could not read them when the section is absent, and not that there are none', async () => {
-	// Absent means the request did not answer for it.
 	mocks.fetchSettings.mockResolvedValue([{ name: 'Playback', settings: [] }]);
 
 	await draw();
@@ -253,8 +231,6 @@ it('is quiet about an empty section, because empty is a real answer', async () =
 });
 
 it('puts a control back where it was when the write is refused', async () => {
-	// A control that stays where it was pushed after a failed write is a screen telling somebody a
-	// thing is true when it is not.
 	mocks.fetchSettings.mockResolvedValue(
 		connections([entry('stash_boxes.scan', { label: 'Match files', value: false })])
 	);
@@ -273,9 +249,6 @@ it('puts a control back where it was when the write is refused', async () => {
 });
 
 it('draws a heading and a sentence that say what the whole block decides', async () => {
-	/* A RULE has to exist for the block to be drawn, and that is the behaviour rather than a
-	   fixture detail: with nothing to answer, a heading and a paragraph about answering it are a
-	   promise of controls that are not there. */
 	mocks.fetchSettings.mockResolvedValue(
 		connections([
 			entry('enrich.person.name', {
@@ -289,8 +262,6 @@ it('draws a heading and a sentence that say what the whole block decides', async
 	);
 	await draw();
 
-	/* A group's heading: the block is a `SettingGroup`, drawn by `SharedQuestion`, with no title
-	   or lede of its own to say the same words again. */
 	expect(host.querySelector('h2')?.textContent).toContain('Stash-box fields');
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
 		'Choose what Sift does with each detail from a stash-box.'
@@ -314,13 +285,11 @@ it('answers every rule in one go from the one control, in a single request', asy
 	);
 	await draw();
 
-	/* ONE request carrying all three, not three requests. */
 	const master = host.querySelector<HTMLElement>('.ui-select');
 	expect(master).not.toBeNull();
 	expect(host.textContent).toContain('Choose for each field');
 });
 
-/* The pane follows the bus. */
 it('re-reads when a setting moves somewhere else', async () => {
 	mocks.fetchSettings.mockResolvedValue(
 		connections([entry('stash_boxes.scan', { label: 'Match files against the stash-boxes' })])
@@ -340,7 +309,6 @@ it('re-reads when a setting moves somewhere else', async () => {
 	expect(host.textContent).toContain('Moved somewhere else');
 });
 
-/* A re-read keeps the pane on screen. */
 it('keeps the pane drawn while a re-read is on its way', async () => {
 	mocks.fetchSettings.mockResolvedValue(
 		connections([entry('stash_boxes.scan', { label: 'Match files against the stash-boxes' })])
@@ -430,7 +398,6 @@ it('says why a save was refused, and puts the switch back', async () => {
 	expect(toggle.getAttribute('aria-checked')).toBe('false');
 });
 
-/* The select primitive captures the pointer, which jsdom does not implement. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });

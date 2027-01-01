@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shelf of collections: its order, its pages, and whose heart is on it."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ def _names(client: TestClient, sort: str, **params: object) -> list[str]:
 
 
 def _three_collections(client: TestClient, library: Library) -> dict[str, str]:
-    """Three shelves where no two of the six orders agree; `largest` differs from the name order."""
     ids = {name: make_collection(client, name) for name in ("Dorothy", "Ada", "Carol")}
     assert edit_items(client, ids["Dorothy"], [library.first]).status_code == 200
     assert edit_items(client, ids["Carol"], library.all_ids).status_code == 200
@@ -33,7 +31,6 @@ def _three_collections(client: TestClient, library: Library) -> dict[str, str]:
 
 
 def test_an_order_the_collection_wall_does_not_know_is_refused(client: TestClient) -> None:
-    """Refused out loud rather than quietly served in some other order."""
     sign_in(client)
 
     assert client.get("/api/collections", params={"sort": "sideways"}).status_code == 422
@@ -41,7 +38,6 @@ def test_an_order_the_collection_wall_does_not_know_is_refused(client: TestClien
 
 
 def test_the_collection_wall_takes_every_order_it_offers(client: TestClient) -> None:
-    """Read off the set rather than written out, so an order added and forgotten here fails."""
     sign_in(client)
 
     for order in sorted(ENTITY_SORT_KEYS):
@@ -52,19 +48,15 @@ def test_the_universal_orders_actually_order_a_shelf(
     client: TestClient,
     library: Library,
 ) -> None:
-    """Accepted is not ordered. A key with no arm in the statement leaves every row tied."""
     sign_in(client)
     _three_collections(client, library)
 
     assert _names(client, "name_az") == ["Ada", "Carol", "Dorothy"]
     assert _names(client, "name_za") == ["Dorothy", "Carol", "Ada"]
 
-    # The id is a ULID whose leading bits are the millisecond it was minted, so this is creation
-    # order with no `created_at` selected anywhere.
     assert _names(client, "newest") == ["Carol", "Ada", "Dorothy"]
     assert _names(client, "oldest") == ["Dorothy", "Ada", "Carol"]
 
-    # How many files each holds: Carol three, Dorothy one, Ada none.
     assert _names(client, "largest") == ["Carol", "Dorothy", "Ada"]
     assert _names(client, "smallest") == ["Ada", "Dorothy", "Carol"]
 
@@ -73,7 +65,6 @@ def test_the_opinion_orders_actually_order_a_shelf(
     client: TestClient,
     library: Library,
 ) -> None:
-    """A heart and a rating each lift a row the name order would not."""
     sign_in(client)
     ids = _three_collections(client, library)
 
@@ -93,7 +84,6 @@ def test_the_count_beside_a_page_of_the_shelf_is_the_whole_shelf(
     client: TestClient,
     library: Library,
 ) -> None:
-    """The count beside a page is the whole shelf, asked with an offset too."""
     sign_in(client)
     _three_collections(client, library)
 
@@ -110,11 +100,6 @@ def test_a_heart_on_a_collection_is_one_accounts_and_not_the_collections(
     client: TestClient,
     library: Library,
 ) -> None:
-    """Two users sharing an install hold their own opinion of one shelf.
-
-    Both are admins, so neither is being shown a different LIST: the only thing that differs is
-    whose row was joined.
-    """
     sign_in(client, who="one")
     collection_id = make_collection(client, "Summer")
     assert edit_items(client, collection_id, [library.first]).status_code == 200
@@ -134,7 +119,6 @@ def test_a_heart_on_a_collection_is_one_accounts_and_not_the_collections(
 def test_the_stars_on_a_collection_survive_a_heart_and_the_heart_survives_the_stars(
     client: TestClient,
 ) -> None:
-    """The stars survive a heart and the heart survives the stars."""
     sign_in(client)
     collection_id = make_collection(client, "Opinionated")
 
@@ -146,19 +130,14 @@ def test_the_stars_on_a_collection_survive_a_heart_and_the_heart_survives_the_st
     assert put("rating", {"rating": 4}) == {"favorite": False, "rating": 4}
     assert put("favorite", {"favorite": True}) == {"favorite": True, "rating": 4}
     assert put("rating", {"rating": 2}) == {"favorite": True, "rating": 2}
-    # Clearing the stars is a null, and it leaves the heart where it is.
     assert put("rating", {"rating": None}) == {"favorite": True, "rating": None}
 
 
-# Eleven rather than six: a rating is STORED out of ten whichever scale is drawn, so six is an
-# ordinary rating: three stars on a five-star screen.
 @pytest.mark.parametrize("rating", [0, 11, -1])
 def test_a_star_count_off_the_scale_is_refused_on_a_collection(
     client: TestClient,
     rating: int,
 ) -> None:
-    """One to ten and nothing else. Zero is what a caller reaches for to mean unrated, and stored it
-    would sort and filter as a real rating ever after: clearing is a null."""
     sign_in(client)
     collection_id = make_collection(client, "Rated")
 
@@ -170,7 +149,6 @@ def test_a_star_count_off_the_scale_is_refused_on_a_collection(
 def test_an_opinion_about_a_collection_that_is_not_there_reads_like_any_other_miss(
     client: TestClient,
 ) -> None:
-    """404 for an id that was never minted, so trying ids teaches nothing about what exists."""
     sign_in(client)
 
     assert (
@@ -191,7 +169,6 @@ def test_a_pinned_shelf_comes_first_whatever_the_order_is(
     client: TestClient,
     library: Library,
 ) -> None:
-    """A pinned shelf comes first under every order."""
     sign_in(client)
     ids = _three_collections(client, library)
     _pin(client, ids["Dorothy"], True)
@@ -206,7 +183,6 @@ def test_pinned_shelves_keep_the_order_they_were_asked_for_among_themselves(
     client: TestClient,
     library: Library,
 ) -> None:
-    """Pinned shelves keep the asked order among themselves."""
     sign_in(client)
     ids = _three_collections(client, library)
     _pin(client, ids["Dorothy"], True)
@@ -217,7 +193,6 @@ def test_pinned_shelves_keep_the_order_they_were_asked_for_among_themselves(
 
 
 def test_a_pin_comes_off_and_the_wall_goes_back(client: TestClient, library: Library) -> None:
-    """The other half of the write, which a test that only ever pins would never reach."""
     sign_in(client)
     ids = _three_collections(client, library)
     _pin(client, ids["Dorothy"], True)
@@ -228,16 +203,10 @@ def test_a_pin_comes_off_and_the_wall_goes_back(client: TestClient, library: Lib
 
 
 def test_a_pin_is_refused_for_a_shelf_that_is_not_there(client: TestClient) -> None:
-    """The same 404 an unknown id gets everywhere else, so aiming at ids teaches nothing."""
     sign_in(client)
 
     answer = client.put(f"/api/collections/{NEVER_EXISTED}/pin", json={"pinned": True})
     assert answer.status_code == 404
-
-
-# --- filtering by what is being typed ---------------------------------------------------------
-#
-# A picker draws a page of this wall, so filtering by typed text happens here.
 
 
 def test_a_prefix_narrows_the_shelf(client: TestClient, library: Library) -> None:
@@ -250,7 +219,6 @@ def test_a_prefix_narrows_the_shelf(client: TestClient, library: Library) -> Non
 
 
 def test_a_prefix_matches_without_regard_to_case(client: TestClient, library: Library) -> None:
-    """Somebody typing looks for the name, not for the capital it happens to carry."""
     sign_in(client)
     _three_collections(client, library)
 
@@ -261,7 +229,6 @@ def test_a_prefix_matches_without_regard_to_case(client: TestClient, library: Li
 def test_the_box_above_the_shelf_matches_anywhere_in_a_name(
     client: TestClient, library: Library
 ) -> None:
-    """The wall's box sends `anywhere`, as the People wall's does: part of a name finds it."""
     sign_in(client)
     _three_collections(client, library)
 
@@ -275,8 +242,6 @@ def test_the_box_above_the_shelf_matches_anywhere_in_a_name(
 
 
 def test_a_wildcard_typed_into_the_box_is_a_character(client: TestClient, library: Library) -> None:
-    """`%` and `_` are wildcards to LIKE and ordinary things to type. Unescaped, an underscore
-    matches every row, which reads as a broken box rather than as a pattern being interpreted."""
     sign_in(client)
     _three_collections(client, library)
 
@@ -285,8 +250,6 @@ def test_a_wildcard_typed_into_the_box_is_a_character(client: TestClient, librar
 
 
 def test_the_total_is_the_narrowed_one(client: TestClient, library: Library) -> None:
-    """The picker draws its last row from this: how many matched and did not fit. Counted over the
-    whole filtered list rather than over the page, or the number describes nothing."""
     sign_in(client)
     _three_collections(client, library)
 
@@ -295,11 +258,7 @@ def test_the_total_is_the_narrowed_one(client: TestClient, library: Library) -> 
     assert answer.json()["total"] == 1
 
 
-# --- opening the wall where it was left ------------------------------------------------------
-
-
 def test_the_collections_wall_can_be_opened_where_it_was_left(client: TestClient) -> None:
-    """`from=` opens the collections wall at a collection, read in `name_za`."""
     sign_in(client)
     for name in ("alpha", "beta", "gamma", "delta"):
         make_collection(client, name)
@@ -320,7 +279,6 @@ def test_the_collections_wall_can_be_opened_where_it_was_left(client: TestClient
 def test_a_collection_anchor_that_resolves_to_nothing_serves_the_first_page(
     client: TestClient,
 ) -> None:
-    """A collection anchor resolving to nothing serves the first page."""
     sign_in(client)
     for name in ("alpha", "beta"):
         make_collection(client, name)

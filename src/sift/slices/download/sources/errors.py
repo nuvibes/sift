@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a download can fail with, in words a person can act on; never the URL or a path."""
 
 from __future__ import annotations
 
 
 class DownloadError(Exception):
-    """A download did not complete; the type alone decides retry or wait, never the wording."""
-
     def __init__(
         self,
         message: str,
@@ -28,31 +25,31 @@ PRIVATE_NETWORK_REFUSED = (
 
 
 class PrivateNetworkRefused(DownloadError):
-    """The proxy refused a connection into this device or the private network; never retried."""
+    pass
 
 
 class UnsupportedURL(DownloadError):
-    """Nothing here knows how to fetch this address. Not retryable."""
+    pass
 
 
 class LoginRequired(DownloadError):
-    """The site needs a login and there is no usable saved one."""
+    pass
 
 
 class CookiesNeeded(LoginRequired):
-    """The site refused and no Cookies are saved: a wait, so catch it before LoginRequired."""
+    pass
 
 
 class NothingFound(DownloadError):
-    """The address was reachable, but no media came back from it. Not retryable."""
+    pass
 
 
 class FetchFailed(DownloadError):
-    """A direct fetch of a media address did not complete; often transient, so retryable."""
+    pass
 
 
 class NoAnswer(FetchFailed):
-    """The Site went quiet past Give up after no response for; final, since a retry waits the same."""
+    pass
 
 
 NO_ANSWER_MESSAGE = "The Site stopped responding. Try again later."

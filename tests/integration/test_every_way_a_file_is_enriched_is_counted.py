@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The running application counts how a file came to be enriched off every table the column reads,
-the slices' among them, and refuses to start where one of those was declared by nobody."""
 
 from __future__ import annotations
 
@@ -28,8 +26,6 @@ def _reads(sql: str) -> set[str]:
 
 
 def test_every_table_the_column_reads_is_declared_and_watched() -> None:
-    """Declared by the tables' own slices as they are imported, which is before any library opens:
-    so the counts come up after both, and every write to one of them is followed."""
     joined, _value = FACETS["enriched"]
     read = {table for table in _reads(joined) if table != "stash_boxes"}
     assert set(visibility_by_link.WAYS) == read
@@ -63,7 +59,6 @@ async def test_a_started_application_holds_the_slices_triggers(
         get_settings.cache_clear()
     for table in (*visibility_by_link.SLICE_TABLES, "stash_boxes"):
         assert any(table == name for name, _sql in held), table
-    # The counts one write moves are asked of every table the column reads.
     fold = [sql for _name, sql in held if "'enriched'" in sql]
     assert any(all(way in sql for way in visibility_by_link.WAYS) for sql in fold)
 

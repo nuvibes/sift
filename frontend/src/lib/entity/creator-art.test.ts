@@ -1,4 +1,3 @@
-/* The address a username's picture is asked at: by its Site, and only where a picture is kept. */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/api/client', () => ({

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, selected at one press and kept by Sift.
-
-A page of a wall is a few hundred files and a library is hundreds of thousands, so a selection of
-all of them is kept here and the browser holds its id, its count and what was unticked. A route
-that takes `asset_ids` takes `selection` in its place (`FilesAsked`), and hands it to a task.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +23,6 @@ ACTIONS: Part[Actions] = Part("selection_actions")
 
 
 def actions_of(request: Request) -> Actions:
-    """What a route hands a whole selection to."""
     return part_of(request, ACTIONS)
 
 

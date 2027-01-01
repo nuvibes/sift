@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Scan pressed while a library folder is still being scanned: files added to it since are found by
-one more scan of that folder, which starts once the running one has ended."""
 
 from __future__ import annotations
 
@@ -39,8 +37,6 @@ WAITING = "Waiting for an earlier scan of this library folder to finish."
 
 
 class Walks:
-    """The walks of the disk: each is counted once it has listed, and none ends before `go`."""
-
     def __init__(self) -> None:
         self.listed = 0
         self.now = 0
@@ -80,7 +76,6 @@ def scan(settings: Settings, service: LibraryService, reindexer: RecordingReinde
 async def _scanning(
     context_for: Context, scan: Scan, walks: Walks, payload: dict[str, object]
 ) -> AsyncIterator[JobContext]:
-    """A scan that has listed its folder and is still reading it."""
     context = await context_for(jobs.SCAN, payload)
     before = walks.listed
     running = asyncio.ensure_future(scan(context))
@@ -131,7 +126,6 @@ async def test_a_press_while_a_folder_is_scanned_asks_for_one_more_scan_of_it(
         said = await job_queue.get(press.job.id)
         assert said is not None
         assert said.payload["said"]["note"][2] == ["folder", top.id, "1 folder"]
-        # Its files are the running scan's: none is counted a second time, or as still to count.
         assert (await job_queue.list(job_type=jobs.SCAN_COUNT)).total == 0
         left = await job_queue.files_to_read([jobs.SCAN])
         assert left.uncounted == 1, "only the running one has yet to say how many it reads"
@@ -142,7 +136,6 @@ async def test_a_second_press_while_it_is_scanned_adds_no_second_one(
 ) -> None:
     async with _scanning(context_for, scan, walks, {"root_id": root.id}):
         await _press(context_for)
-        # Claimed to find the folder being scanned, it is running for a moment and still waits.
         claimed = await job_queue.claim("another worker")
         assert claimed is not None and claimed.type == jobs.SCAN
         during = await _press(context_for)
@@ -208,7 +201,6 @@ async def test_a_press_starts_a_scan_that_was_held_to_quiet_hours(
     assert (count.payload, count.timing) == ({"scan_id": waiting}, AT_NOW)
     assert await _note(job_queue, press) == "Started scanning 1 of 1 folders."
 
-    # Starting already, a press after that leaves it as it is.
     await jobs.scan_everything(press)
 
     assert [one.id for one in await _scans(job_queue, JobState.QUEUED)] == [waiting]
@@ -225,7 +217,6 @@ async def test_the_scan_that_follows_waits_and_then_imports_what_was_added(
     handlers: None,
     walks: Walks,
 ) -> None:
-    # Longer than the test may take: it starts because the running one ended.
     monkeypatch.setattr(walking, "ANOTHER_SCAN_WAIT", 3600.0)
     draw(root_path / "a.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
     pool = WorkerPool(job_queue, capabilities=capabilities, concurrency=4, poll_interval=0.05)
@@ -282,7 +273,6 @@ async def test_the_scan_that_follows_is_the_one_the_press_asked_for(
     scan: Scan,
     walks: Walks,
 ) -> None:
-    """Reading only and reading and building are two asks, whichever is under way."""
     async with _scanning(context_for, scan, walks, {"root_id": root.id, "scan_only": True}):
         await _press(context_for, pressed)
 
@@ -301,7 +291,6 @@ async def test_only_a_scan_of_the_whole_folder_waits_for_another(
         async with _scanning(context_for, scan, walks, named):
             assert walks.now == 2, "a few named files waited for the whole folder"
 
-    # Ended, the first holds nothing back.
     await scan(whole)
 
 
@@ -330,7 +319,6 @@ async def test_a_press_counts_the_folders_another_scan_follows_in(
     )
     job = await job_queue.get(press.job.id)
     tops = [await library_store.root_folder(one.id) for one in (root, more[0])]
-    # Nothing in the note is named, so the row lists the folders instead.
     assert job is not None
     which = job.payload["said"]["which"]
     assert set(which["ids"]) == {one.id for one in tops if one is not None}

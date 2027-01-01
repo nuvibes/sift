@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An edit whose library folder stops answering: given up, and its next run makes the one copy."""
 
 from __future__ import annotations
 

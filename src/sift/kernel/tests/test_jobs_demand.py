@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the pool divides its workers on: the rows a claim would take now and those running, so work
-that cannot run takes no room, with the background's rows counted apart."""
 
 from __future__ import annotations
 
@@ -18,7 +16,6 @@ pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration
 KINDS = ("a", "b", "c")
 EVERY_ROW = 100_000
 
-#: Every kind, timing, storage, wait, urgency and set of products together, each waiting once.
 _EVERY_WAIT = """
 WITH kinds(k) AS (VALUES ('a'), ('b'), ('c')),
      timings(m) AS (VALUES (NULL), ('now'), ('quiet')),
@@ -83,7 +80,6 @@ async def test_the_rows_counted_are_the_rows_the_claim_takes(
     monkeypatch.setattr(queue_claim, "full_storages", lambda: full)
     monkeypatch.setattr(queue_switchboard, "full_storages", lambda: full)
     monkeypatch.setattr(job_queue, "_clock", time.time)
-    # One kind reads its file and the other does not: only the first waits for a full storage.
     job_queue.reads_its_file = {"a"}
     async with job_queue._db.write() as connection:
         await connection.execute(_EVERY_WAIT)
@@ -98,7 +94,6 @@ async def test_the_rows_counted_are_the_rows_the_claim_takes(
     assert taken[0] and taken[1]
     assert counted == taken
 
-    # Running now, the same rows still count.
     assert await job_queue.demand_by_type(KINDS, most=EVERY_ROW, pause=pause) == taken
 
 
@@ -137,7 +132,6 @@ async def test_a_long_queue_is_counted_no_further_than_the_workers_need(
     await _add(job_queue, "b", 3000, priority=200)
     await _add(job_queue, "b", 5, priority=200, state="running")
 
-    # Eight unmarked and eight on the storage; eight waiting and the five that run.
     assert await job_queue.demand_by_type(KINDS, most=8, pause=Pause()) == ({"a": 16}, {"b": 13})
 
 

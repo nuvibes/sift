@@ -3,7 +3,6 @@ import { addedToFilter } from './add-to-filter';
 import { taken } from './query-parts';
 import { quoted, valuesIn } from './quoting';
 
-/* The query string of an address the function answered. */
 function paramsOf(address: string): URLSearchParams {
 	expect(address.startsWith('/browse')).toBe(true);
 	return new URLSearchParams(address.slice('/browse'.length));

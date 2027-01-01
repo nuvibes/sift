@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Carrying an attribution onto the copies of a file.
-
-An EXACT copy (the same bytes) cannot be sitting in the library unattributed while its twin
-carries a person and a site: `assets.identity` is unique, so the same bytes are one asset with
-several locations and every copy of them already carries whatever is on it.
-
-What is real is the file that merely LOOKS the same. These tests are about that: a group whose
-files are bit-for-bit identical on the fingerprint, where one of them knows something the others
-do not.
-
-The one that matters most is `test_a_group_that_disagrees_is_left_alone`. A tight group whose
-files are all attributed can name people who do not overlap at all, so a carry that resolved a disagreement by copying one answer over the other would be writing
-somebody's name onto a file that another decision says is not theirs.
-"""
 
 from __future__ import annotations
 
@@ -59,21 +45,17 @@ async def reviewed(
     clock: FakeClock,
     recorded: Store,
 ) -> DedupService:
-    """The service wired to a real record, and to a remover that removes nothing."""
     await temp_db.initialize_schema()
     return DedupService(temp_db, reads, recorder, clock=clock.now, recorder=recorded)
 
 
-#: The same fingerprint on both files, which is the only setting this feature reads at.
 _SAME = "0f0f0f0f0f0f0f0f"
-#: One bit out, which is a near copy at the reader's dial and NOT a copy at the tightest one.
 _NEAR = "0f0f0f0f0f0f0f0e"
 
 
 async def _twins(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any, second: str = _SAME
 ) -> Group:
-    """Two files the scan reads as bit-for-bit identical on the fingerprint, as their group."""
     one = await add_file(managed, "one.jpg", "accepted.jpg")
     two = await add_file(managed, "two.png", "accepted.png")
     await set_fingerprint(temp_db, one.asset.id, _SAME)
@@ -85,12 +67,6 @@ async def _twins(
 
 
 async def _offer_on(service: DedupService, group: Group) -> CarryOffer | None:
-    """The offer covering this group, or None where there is none.
-
-    Read through `carry_offers`, which is what the screen reads: there is no per-group form and
-    must not be one, because a group on the queue is clustered at the READER's dial while an offer
-    is read bit-for-bit, so the two are regularly not the same set of files.
-    """
     wanted = set(group.ids)
     return next(
         (one for one in await service.carry_offers(dials()) if set(one.ids) <= wanted), None
@@ -98,7 +74,6 @@ async def _offer_on(service: DedupService, group: Group) -> CarryOffer | None:
 
 
 async def _name_somebody(db: Database, asset_id: str, name: str = "Ada Lumen") -> str:
-    """Put a person on one file, the way a folder read does. Returns the person."""
     async with db.write() as connection:
         person_id = await create_person_on(connection, name, made=MADE_BY_A_PERSON)
         assert person_id is not None
@@ -109,7 +84,6 @@ async def _name_somebody(db: Database, asset_id: str, name: str = "Ada Lumen") -
 
 
 async def _file_under_a_site(db: Database, asset_id: str, site: str = "Hollowgrain") -> None:
-    """File one file under a site with nobody named, the way the filename pass does."""
     async with db.write() as connection:
         await file_assets_under_site_on(
             connection,
@@ -123,8 +97,6 @@ async def _file_under_a_site(db: Database, asset_id: str, site: str = "Hollowgra
 async def test_the_offer_says_what_it_would_write_before_anything_is_written(
     temp_db: Database, reviewed: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """The count comes first. An admin pressing this is entitled to know how many files it lands
-    on, and the number they are shown is the same computation that then does the writing."""
     group = await _twins(temp_db, reviewed, managed, add_file)
     await _name_somebody(temp_db, group.ids[0])
 
@@ -141,8 +113,6 @@ async def test_the_offer_says_what_it_would_write_before_anything_is_written(
 async def test_nothing_is_offered_where_there_is_nothing_to_carry(
     temp_db: Database, reviewed: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """Two files that both know nothing, and two that both know the same thing, are both nothing
-    to offer: the first has nothing to carry and the second has nowhere to carry it."""
     group = await _twins(temp_db, reviewed, managed, add_file)
     assert await _offer_on(reviewed, group) is None
 
@@ -157,12 +127,6 @@ async def test_nothing_is_offered_where_there_is_nothing_to_carry(
 async def test_a_group_that_disagrees_is_left_alone(
     temp_db: Database, reviewed: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """Three copies, two of them naming different people. Nothing is offered.
-
-    A fingerprint match at distance nought is not proof of the same content (that is the whole
-    reason the review queue exists), so a disagreement between two copies is not Sift's to settle
-    by copying one of the answers over the other.
-    """
     third = await add_file(managed, "three.webp", "accepted.webp")
     group = await _twins(temp_db, reviewed, managed, add_file)
     await set_fingerprint(temp_db, third.asset.id, _SAME)
@@ -184,7 +148,6 @@ async def test_a_carry_writes_the_rows_and_says_where_they_came_from(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The person and the site both travel, marked as copies, with a receipt per file."""
     group = await _twins(temp_db, reviewed, managed, add_file)
     await _name_somebody(temp_db, group.ids[0])
     await _file_under_a_site(temp_db, group.ids[0])
@@ -217,13 +180,6 @@ async def test_the_file_s_history_says_it_in_ONE_line_with_the_undo_on_it(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The whole point of writing the receipt in the pane's own words.
-
-    `history._one_line_per_act` drops a naming line into any decision whose title CONTAINS it, so
-    the file gets one line (the fuller sentence, with the person still linked and this receipt's
-    Undo on it), rather than two lines saying nearly the same thing. If the two ever drift apart,
-    this is where it shows: the count goes to two.
-    """
     group = await _twins(temp_db, reviewed, managed, add_file)
     await _name_somebody(temp_db, group.ids[0])
     offer = await _offer_on(reviewed, group)
@@ -246,17 +202,11 @@ async def test_a_carry_never_overwrites_what_a_file_already_says(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """A row the file already carried stays its own decision, and is not counted as carried.
-
-    The insert keeps the first answer, so an undo built from what the carry was ASKED to write
-    would detach a row somebody else put there. It is built from what LANDED instead.
-    """
     group = await _twins(temp_db, reviewed, managed, add_file)
     person_id = await _name_somebody(temp_db, group.ids[0])
     await _file_under_a_site(temp_db, group.ids[0])
     offer = await _offer_on(reviewed, group)
     assert offer is not None
-    # And now somebody names the same person on the copy themselves, before the press lands.
     async with temp_db.write() as connection:
         await attribute_assets_on(
             connection, asset_ids=[group.ids[1]], person_id=person_id, source=None
@@ -279,11 +229,6 @@ async def test_taking_one_carry_back_leaves_the_others_standing(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Undo is per file, because each copy is a separate claim.
-
-    Somebody who decides one of three copies is not hers takes that one back; the other two are
-    decisions they have not disagreed with, and a single receipt over all three could not say so.
-    """
     third = await add_file(managed, "three.webp", "accepted.webp")
     group = await _twins(temp_db, reviewed, managed, add_file)
     await set_fingerprint(temp_db, third.asset.id, _SAME)
@@ -314,11 +259,6 @@ async def test_an_undo_leaves_a_row_that_was_not_this_carry_s(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The delete is guarded on the source word, so a row somebody wrote by hand survives it.
-
-    Without that guard an undo would remove an attribution a person made, on the strength of a
-    record saying a carry once named the same person.
-    """
     group = await _twins(temp_db, reviewed, managed, add_file)
     person_id = await _name_somebody(temp_db, group.ids[0])
     async with temp_db.write() as connection:
@@ -345,11 +285,6 @@ async def test_an_undo_leaves_a_row_that_was_not_this_carry_s(
 async def test_the_sweep_counts_only_the_groups_that_are_copies(
     temp_db: Database, reviewed: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """The backfill's count, and the one thing it must not do: read at the reader's dial.
-
-    The pair here is one bit apart, which the queue's default setting shows as a near duplicate,
-    and a carry reads only at the tightest setting there is, so this counts nothing.
-    """
     group = await _twins(temp_db, reviewed, managed, add_file, second=_NEAR)
     await _name_somebody(temp_db, group.ids[0])
 
@@ -368,8 +303,6 @@ async def test_the_sweep_counts_only_the_groups_that_are_copies(
 async def test_a_carry_with_no_record_to_write_to_still_carries(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """The record is how somebody sees what was decided, not what makes the deciding work: a
-    service handed no recorder writes the attribution and no receipt."""
     group = await _twins(temp_db, service, managed, add_file)
     await _name_somebody(temp_db, group.ids[0])
     offer = await _offer_on(service, group)

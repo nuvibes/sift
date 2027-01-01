@@ -1,7 +1,3 @@
-/*
- * Ctrl and an arrow is the file either side on every kind of file the view shows, and a press
- * steps exactly once: on a clip its player answers, on a picture or a GIF this view does.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +31,6 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
-// The clip's plan and source, stood in for: what is under test is who answers the key.
 vi.mock('$lib/player/playback', async () => {
 	const real = await vi.importActual<typeof import('$lib/player/playback')>('$lib/player/playback');
 	return {

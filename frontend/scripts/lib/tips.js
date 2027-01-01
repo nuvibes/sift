@@ -1,6 +1,3 @@
-// The readings behind `check_tips.js`: which greyed controls say why, which controls wear a Label and
-// a Hint at once, and which bare `title` attributes reach an element through a component.
-
 /** @param {string} code whose opening tags are given, each its name and the index of its `<` */
 function* tagsIn(code) {
 	for (const match of code.matchAll(/<([A-Za-z][\w.:-]*)(?=[\s/>])/g)) {
@@ -8,9 +5,7 @@ function* tagsIn(code) {
 	}
 }
 
-/**
- * The text of the tag opening at `at`, up to its own `>`, skipping braces so `() => x` is inside.
- * @param {string} code
+/** @param {string} code
  * @param {number} at
  */
 export function tagText(code, at) {
@@ -37,11 +32,7 @@ function pastBraces(text, from) {
 	return text.length;
 }
 
-/**
- * The tag's own attributes by name, each with the expression in its braces: `{name}` is
- * `name`, a bare word is `true`. Another attribute's value is never read as one, so
- * `inert={disabled}` holds no `disabled`.
- * @param {string} tag
+/** @param {string} tag
  */
 export function attributesOf(tag) {
 	const found = new Map();
@@ -109,7 +100,6 @@ export function greys(tag) {
 	return value !== undefined && value !== 'false';
 }
 
-/** What a person has not done yet, or a thing there is none of: never a press in flight. */
 const LASTING = /(?:^|[(|&\s])!(?!=)|\.length\b|\.trim\(|(?<!!)=== ''/;
 
 /** @param {string} one the whole of it one `momentary(...)` call, about a press in flight */
@@ -132,27 +122,20 @@ function owed(tag) {
 	);
 }
 
-/**
- * A control that only hands its own `disabled` prop on: the Hint is its caller's to give.
- * @param {string} tag
+/** @param {string} tag
  */
 export function handsOn(tag) {
 	const left = owed(tag);
 	return left.length > 0 && left.every((one) => one === 'disabled');
 }
 
-/**
- * Greyed only while a press is being answered: its own spinner turns, which already says why
- * (`{busy} disabled={busy}`), or the code names it (`disabled={momentary(saving)}`).
- * @param {string} tag
+/** @param {string} tag
  */
 export function greyedOnlyInFlight(tag) {
 	return greys(tag) && owed(tag).length === 0;
 }
 
-/**
- * The components that draw the `why` they take in a Hint, or hand it to one that does.
- * @param {Map<string, string>} files
+/** @param {Map<string, string>} files
  */
 export function sayTheirWhy(files) {
 	const takes = [...files].filter(([, code]) =>
@@ -179,9 +162,7 @@ export function sayTheirWhy(files) {
 	return said;
 }
 
-/**
- * How deep inside `name` elements the index is, counting opens and closes before it.
- * @param {string} code
+/** @param {string} code
  * @param {number} at
  * @param {string} name
  */
@@ -202,9 +183,7 @@ export function insideAHint(code, at) {
 	return depthIn(code, at, 'Hint') > 0;
 }
 
-/**
- * Whether a MenuButton's trigger, greyed by the same expression, sits in a Hint inside it.
- * @param {string} markup
+/** @param {string} markup
  * @param {string} name
  * @param {number} at
  */
@@ -222,11 +201,7 @@ function triggerSaysWhy(markup, name, at) {
 	);
 }
 
-/**
- * Every greyed control in a component's markup without a Hint around it, as 1-based line numbers.
- * Script and style blocks are skipped; a component's comments must already be blanked. `saying` is
- * the names `sayTheirWhy` found.
- * @param {string} code
+/** @param {string} code
  * @param {Set<string>} [saying]
  */
 export function greyedWithoutAHint(code, saying = new Set()) {
@@ -280,10 +255,7 @@ function markupOf(code) {
 		.replace(/<style[^>]*>[\s\S]*?<\/style>/g, (block) => block.replace(/[^\n]/g, ' '));
 }
 
-/**
- * Whether a component hands what it is not given by name straight to an element, `title`
- * included: it spreads its rest onto an element and does not take `title` as its own prop.
- * @param {string} code
+/** @param {string} code
  */
 export function passesTitleOn(code) {
 	const own = /let\s*\{([\s\S]*?)\}\s*(?::\s*[\w<>]+\s*)?=\s*\$props\(\)/.exec(code);
@@ -296,17 +268,13 @@ export function passesTitleOn(code) {
 	return false;
 }
 
-/**
- * A bare `title` the other gate cannot see: `{title}` on an element, or `title` given to a
- * component that passes it on to one (`leaky`, the names `passesTitleOn` found).
- * @param {string} code
+/** @param {string} code
  * @param {Set<string>} leaky
  */
 export function titleThroughAComponent(code, leaky) {
 	const markup = markupOf(code);
 	const lines = [];
 	for (const { name, at } of tagsIn(markup)) {
-		// Quoted values blanked: `aria-label="Cancel: {title}"` names no attribute.
 		const tag = tagText(markup, at).replace(/"[^"]*"/g, '""');
 		const element = name[0] === name[0].toLowerCase();
 		const shorthand = /\s\{title\}(?=[\s/>])/.test(tag);

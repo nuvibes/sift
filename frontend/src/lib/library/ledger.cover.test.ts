@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Undoing every decision a folded line stands for. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { undoAll } from './ledger';
 

@@ -1,9 +1,3 @@
-/*
- * The row a wall is opened at. Each guard exists for a quiet failure: a write from a screen no
- * longer on top, a write that is a navigation, an absolute address a proxy makes external, an
- * anchor and an offset together.
- */
-
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -83,17 +77,12 @@ describe('writing where the page landed', () => {
 	});
 
 	it('goes as a path, never as an absolute address', () => {
-		/* Sift is reached through proxies and tunnels, so a rebuilt origin is a real failure. */
 		rememberAnchor(at('/people'), '/people', 'p7', 24);
 
 		expect(String(went.mock.calls[0][0])).toBe('/people?from=p7&near=24');
 	});
 
 	it('carries the page state, so a panel opened over the wall is not thrown away', () => {
-		/*
-		 * THE FOURTH EDGE: a correction landing later must keep the page state a panel is drawn
-		 * from.
-		 */
 		showing.state = { settings: 'library' };
 
 		rememberAnchor(at('/people'), '/people', 'p7', 24);
@@ -102,14 +91,12 @@ describe('writing where the page landed', () => {
 	});
 
 	it('says nothing when the screen it belongs to is no longer the one on top', () => {
-		/* Opening a file pushes an address over a wall still refreshing underneath. */
 		rememberAnchor(at('/assets/a1'), '/people', 'p7', 24);
 
 		expect(went).not.toHaveBeenCalled();
 	});
 
 	it('says nothing for a row with no id', () => {
-		// A card that exists to have no name is not one an address should name.
 		rememberAnchor(at('/organize/identified'), '/organize/identified', null, 24);
 		rememberAnchor(at('/organize/identified'), '/organize/identified', undefined, 24);
 		rememberAnchor(at('/organize/identified'), '/organize/identified', '', 24);
@@ -142,17 +129,12 @@ describe('writing where the page landed', () => {
 	});
 
 	it('moves `near` with the row even when only the offset changed', () => {
-		/* Something above was removed: the row is the fact, its offset what the way back needs. */
 		rememberAnchor(at('/people?from=p7&near=24'), '/people', 'p7', 23);
 
 		expect(String(went.mock.calls[0][0])).toBe('/people?from=p7&near=23');
 	});
 
 	it('says nothing while somebody is already on their way somewhere else', () => {
-		/*
-		 * During a navigation the path check still passes, and the write would land on top of the
-		 * move.
-		 */
 		partway();
 
 		rememberAnchor(at('/people'), '/people', 'p7', 24);
@@ -161,15 +143,11 @@ describe('writing where the page landed', () => {
 	});
 
 	it('tells what remembers the address, because a replaceState is invisible to it', () => {
-		/*
-		 * THE FIFTH EDGE: `replaceState` never moves `page.url`, so the wall tells the recorder
-		 * itself.
-		 */
 		sessionStorage.clear();
 		const wall = `${window.location.origin}/people`;
-		noteAddress(new URL(wall)); // arrived at the wall
-		rememberAnchor(new URL(wall), '/people', 'p7', 24); // turned a page
-		noteAddress(new URL(`${wall}/p7`)); // opened somebody on it
+		noteAddress(new URL(wall));
+		rememberAnchor(new URL(wall), '/people', 'p7', 24);
+		noteAddress(new URL(`${wall}/p7`));
 
 		expect(cameFrom.addressOf('/people')).toBe('/people?from=p7&near=24');
 	});
@@ -227,14 +205,9 @@ describe('what a wall asks the server for', () => {
 	});
 });
 
-/*
- * WHAT BACK RETURNS TO: the history entry's own record, which `replaceState` stamps with the stale
- * address once its promise settles.
- */
 describe("the history entry's own record of the address it is for", () => {
 	const ROUTERS_RECORD = 'sveltekit:metadata';
 	const STALE = `${window.location.origin}/people`;
-	/** What the router stamps: `page.url` as it was on arrival. */
 	let arrival = STALE;
 
 	function record(): Record<string, unknown> {
@@ -244,7 +217,6 @@ describe("the history entry's own record of the address it is for", () => {
 	beforeEach(() => {
 		arrival = STALE;
 		history.replaceState({ [ROUTERS_RECORD]: { historyIndex: 1, pageUrl: STALE } }, '', '/people');
-		// As the router does it: a moment later, with `page.url` as it was on arrival.
 		went.mockImplementation(async (where) => {
 			await Promise.resolve();
 			history.replaceState(
@@ -300,9 +272,7 @@ describe("the history entry's own record of the address it is for", () => {
 		expect(record()).toEqual({ historyIndex: 2 });
 	});
 
-	/* Held against the router's own files, so a rename is caught. */
 	it('is named the way the router names it', () => {
-		// From the project root: `import.meta.url` is an http address under the dev server.
 		const client = resolve(process.cwd(), 'node_modules/@sveltejs/kit/src/runtime/client');
 		const constants = readFileSync(resolve(client, 'constants.js'), 'utf8');
 		const router = readFileSync(resolve(client, 'client.js'), 'utf8');

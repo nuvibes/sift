@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap session, on loopback: the frames, the hello and the code, one use, the watchdog, the
-stream ladder, and a whole session with a dropped stream and a bad chunk.
-
-Nothing leaves this machine. The host's "tunnel" is a fake that hands back a public-looking
-address nobody dials; the guest's tunnel is a CONNECT proxy on loopback that sends every
-connection to the host's listener whatever address the token names.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +20,7 @@ from blake3 import blake3
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import sift.slices.swap.schema
-import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.secret_store import SecretStore
@@ -64,7 +57,6 @@ def _device() -> Device:
 async def _joined_by_hand(
     port: int, secret: bytes, me: Device | None = None, **says: int
 ) -> Joined:
-    """The joining exchange written by hand, a guest's side, on a connection of its own."""
     joining = GuestJoining(me or _device(), secret, says)
     conn = Conn(*await lock.dial("127.0.0.1", port, None, lock.client_context(secret)))
     try:
@@ -80,7 +72,6 @@ async def _joined_by_hand(
 
 
 async def _session_conn(port: int, joined: Joined) -> Conn:
-    """A connection locked by the session's key, as every one after the joining is."""
     context = lock.client_context(joined.key, lock.SESSION)
     return Conn(*await lock.dial("127.0.0.1", port, None, context))
 
@@ -88,7 +79,6 @@ async def _session_conn(port: int, joined: Joined) -> Conn:
 async def _join_host(
     port: int, secret: bytes, me: Device | None = None, **says: int
 ) -> tuple[Conn, Joined]:
-    """A guest written by hand joined to a real host: the joining exchange, then the control."""
     joined = await _joined_by_hand(port, secret, me, **says)
     control = await _session_conn(port, joined)
     await control.send({"control": joined.peer.session})
@@ -96,12 +86,7 @@ async def _join_host(
     return control, joined
 
 
-# --- frames, the hello, the code ---------------------------------------------------------------
-
-
 class _Pipe:
-    """A reader fed with whatever frames a test hands it."""
-
     def __init__(self, *frames: bytes) -> None:
         self.reader = asyncio.StreamReader()
         for frame in frames:
@@ -152,8 +137,6 @@ def test_the_watchdog_bites_at_ten_seconds() -> None:
 
 @pytest.mark.unit
 def test_a_side_landing_keeps_the_session_alive_only_up_to_its_own_ceiling() -> None:
-    """Pings are no work; `busy` is, up to `busy_most` past the last frame that moved something;
-    a frame that moves something starts the count again. Busy says nothing of silence."""
     now = [0.0]
     dog = Watchdog(clock=lambda: now[0], busy_most=100.0)
     now[0] = 50.0
@@ -166,7 +149,6 @@ def test_a_side_landing_keeps_the_session_alive_only_up_to_its_own_ceiling() -> 
     for at in (90.0, 140.0):
         now[0] = at
         dog.busy()
-    # Busy at 140 counts only up to 100 past the last that moved (0): idle since 100.
     assert dog.idle(40.0) and not dog.idle(40.1)
     assert dog.silent(), "busy alone is not heard"
     dog.heard()
@@ -177,8 +159,6 @@ def test_a_side_landing_keeps_the_session_alive_only_up_to_its_own_ceiling() -> 
 
 @pytest.mark.unit
 async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None:
-    """The ping says busy while this side has every file and is landing them; heard, a busy
-    is a ping that counts as work."""
     from sift.slices.swap.live import _Live
 
     receiving = SimpleNamespace(all_resolved=asyncio.get_running_loop().create_future())
@@ -237,8 +217,6 @@ async def test_a_side_says_busy_while_it_lands_and_the_other_counts_it() -> None
 
 @pytest.mark.unit
 async def test_a_receiving_side_says_how_many_it_has_added_and_the_sender_keeps_it() -> None:
-    """Every ping from a side that receives carries its count of files added; the sending side
-    keeps the highest count it heard within what was wanted, and passes over anything else."""
     from sift.slices.swap.live import _Live
 
     receiving = SimpleNamespace(diff=object(), done_files={0, 1, 2})
@@ -264,8 +242,6 @@ async def test_a_receiving_side_says_how_many_it_has_added_and_the_sender_keeps_
 
 @pytest.mark.unit
 async def test_this_sides_own_landing_is_work_and_never_its_idle() -> None:
-    """A side landing a large swap waits on nobody's frames: its own landing counts as work, so
-    its idle limit is not spent while it lands."""
     from sift.slices.swap.live import _Live
 
     now = [0.0]
@@ -301,22 +277,18 @@ def test_a_swap_cut_off_waits_a_day_from_the_cut_under_a_ceiling_from_its_start(
     day, start = handshake.REJOIN_SECONDS, 1_800_000_000
     until = handshake.rejoin_until
     token_end = start + token_module.LIFETIME_SECONDS
-    # Nobody joined yet: the token still opens the joining, and its end is never moved.
     assert (
         until(joined=False, started_at=start, cut_at=start + 9, token_expires=token_end)
         == token_end
     )
-    # Joined and cut in its twenty-third hour: a day from the cut, not an hour.
     late = start + 23 * 3600
     assert until(joined=True, started_at=start, cut_at=late, token_expires=token_end) == late + day
-    # Cut on its seventh day: the ceiling, which no cut moves.
     last = start + 7 * day - 60
     assert (
         until(joined=True, started_at=start, cut_at=last, token_expires=token_end)
         == start + 7 * day
     )
     assert day == token_module.LIFETIME_SECONDS
-    # The Swaps page reads the same from a row: nobody joined while it is `waiting`.
     from sift.slices.swap.router import _rejoin_until
 
     assert _rejoin_until("waiting", start, start + 9, token_end) == token_end
@@ -328,8 +300,6 @@ def test_a_swap_cut_off_waits_a_day_from_the_cut_under_a_ceiling_from_its_start(
 
 @pytest.mark.unit
 async def test_a_cut_off_swap_waits_for_its_token_and_never_for_the_idle_limit() -> None:
-    """Nothing moves while a swap is cut off, so the idle limit would end it an hour in, while the
-    screen says the other person can rejoin until the token runs out."""
     from sift.slices.swap.live import _Live
 
     now = [0.0]
@@ -354,7 +324,6 @@ async def test_a_cut_off_swap_waits_for_its_token_and_never_for_the_idle_limit()
         now[0] += 30.0
         await asyncio.sleep(0.12)
     assert ended == [], "two minutes cut off, idle limit five seconds"
-    # Joined again: the limit counts from there, as `resume` hears the other side.
     dog.heard()
     side.cut_at = None
     now[0] += 4.0
@@ -369,7 +338,7 @@ async def test_a_cut_off_swap_waits_for_its_token_and_never_for_the_idle_limit()
 def test_the_streams_start_at_eight_climb_while_the_rate_holds_and_stop_at_sixteen() -> None:
     ladder = Ladder()
     assert ladder.streams == 8
-    assert ladder.window(10.0) == 8  # the first window has nothing to compare with
+    assert ladder.window(10.0) == 8
     rising = [ladder.window(rate) for rate in range(20, 20 + 10 * 26, 10)]
     assert rising[:3] == [9, 10, 11] and rising[7:] == [16] * 19
     assert not ladder.climbing
@@ -377,14 +346,10 @@ def test_the_streams_start_at_eight_climb_while_the_rate_holds_and_stop_at_sixte
 
 @pytest.mark.unit
 def test_a_rise_at_sixteen_streams_adds_none_and_the_climb_stops_again() -> None:
-    """A line that gives more after the climb ended starts it again, but never past the cap."""
     ladder = Ladder(streams=16, climbing=False, best=100.0)
     assert ladder.window(200.0) == 16
     assert not ladder.climbing
     assert ladder.best == 200.0
-
-
-# --- fakes for a session on loopback -------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -399,7 +364,6 @@ class _Hoster:
         self.stopped: list[str] = []
         self.on_moved: Any = None
         self.on_lost: Any = None
-        #: The public port each hosting asked the provider for; 0 is any.
         self.preferred: list[int] = []
 
     async def host_on(
@@ -423,8 +387,6 @@ class _Hoster:
 
 
 class _Proxy:
-    """The guest's tunnel, on loopback: every CONNECT goes to the host's listener."""
-
     def __init__(self, hoster: _Hoster) -> None:
         self.hoster = hoster
         self.targets: list[bytes] = []
@@ -439,8 +401,6 @@ class _Proxy:
         try:
             head = await reader.readuntil(b"\r\n\r\n")
         except asyncio.IncompleteReadError:
-            # A dial dropped before it named its target (a cut, or a session ending while one of
-            # its streams was still being opened): a tunnel closes it and carries nothing.
             writer.close()
             return
         self.targets.append(head.split(b"\r\n", 1)[0])
@@ -479,8 +439,6 @@ class _Jobs:
 
 
 class _Context:
-    """The part of a job's context a session reads."""
-
     def __init__(self, session_id: str, workspace: Path) -> None:
         self.payload = {"session_id": session_id}
         self._workspace = workspace
@@ -509,7 +467,6 @@ class _Context:
 
 
 async def _copy_prepare(source: Path, workdir: Path) -> Prepared:
-    """The strip stands aside here (it is proven in test_transfer.py), so the bytes are known."""
 
     def run() -> Prepared:
         workdir.mkdir(parents=True, exist_ok=True)
@@ -524,8 +481,6 @@ async def _read_route() -> str:
     return "tunnel-guest"
 
 
-#: The two people the tests press as. Real rows, because the session's start and end go on the
-#: ledger under the user who pressed, and that column is a foreign key the database enforces.
 VIEWER = "viewer"
 ADMIN = "admin"
 
@@ -558,7 +513,6 @@ def _sessions(database: Database, root: Path, **kwargs: Any) -> SwapSessions:
     }
     defaults.update(kwargs)
     if "retry_seconds" in defaults:
-        # A rig that shortens the retry shortens the waits counted from a cut with it.
         retry = defaults["retry_seconds"]
         defaults.setdefault("rehost_after", 6 * retry)
         defaults.setdefault("rejoin_after", 8 * retry)
@@ -566,7 +520,6 @@ def _sessions(database: Database, root: Path, **kwargs: Any) -> SwapSessions:
     return SwapSessions(SessionStore(database), SecretStore(database), **defaults)
 
 
-#: How long a rig waits for one frame: milliseconds here, and a loaded runner's share.
 WITHIN = 15.0
 
 
@@ -597,9 +550,6 @@ async def _read_until(conn: Conn, key: str) -> dict[str, Any]:
             return frame
 
 
-# --- the host against a guest written by hand --------------------------------------------------
-
-
 @pytest.mark.integration
 @pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
 async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) -> None:
@@ -609,8 +559,6 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
     try:
         started = await _start_host(host)
         assert started.token.address == _ADDRESS and started.token.port == _PORT
-        # The provider moves the port before anybody joins: the token is made again for it, with
-        # the same secret and the same expiry, and the screen answers the new one.
         await hoster.on_moved(_Hosted(_ADDRESS, _PORT + 1))
         remade = host.facts(started.session_id)
         assert remade is not None and remade.token is not None
@@ -641,7 +589,6 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
         row = await host.row(started.session_id)
         assert row is not None and (row.state, row.peer_device) == ("connected", me.id)
 
-        # ONE USE: the token's secret opens nothing once the two have joined, for anybody.
         with pytest.raises(lock.LockFailed):
             await lock.dial("127.0.0.1", hoster.target, None, lock.client_context(secret))
 
@@ -662,8 +609,6 @@ async def test_one_hello_one_code_and_they_dont_match_ends_it(tmp_path: Path) ->
 async def test_a_silent_guest_cuts_the_session_off_for_a_day_from_the_cut(
     tmp_path: Path,
 ) -> None:
-    """Silence is a tunnel dropping, not anybody's End: the session is cut off, keeps its step,
-    its listener and its hosting, and ends as lost only a day after the cut."""
     database = await _database(tmp_path / "host.sqlite3")
     hoster = _Hoster()
     clock = [time.time()]
@@ -684,16 +629,11 @@ async def test_a_silent_guest_cuts_the_session_off_for_a_day_from_the_cut(
         assert hoster.target is not None
         secret = started.token.secret
         conn, _joined = await _join_host(hoster.target, secret)
-        # Its twenty-third hour, so a day from the cut is well past the token.
         clock[0] += 23 * 3600
         loop = asyncio.get_running_loop()
         began = loop.time()
-        # And now nothing: no ping, no answer, the connection left open.
         await _until(lambda: (live := host.live(started.session_id)) and live.cut_at)
-        # Not before the watchdog's silence; nothing else can cut it, so no later bound.
         assert loop.time() - began >= 0.5
-        # The cut is decided in memory first and written after, and the note is said once the row
-        # holds it: the row is read after the note, never between the two.
         await _until(lambda: swap.CUT_OFF_NOTE in context.notes)
         row = await host.row(started.session_id)
         assert row is not None and row.live and row.state == "connected"
@@ -702,7 +642,6 @@ async def test_a_silent_guest_cuts_the_session_off_for_a_day_from_the_cut(
         assert hoster.stopped == [], "the listener and the hosting stay for them to come back"
         assert context.notes[-1] == swap.CUT_OFF_NOTE
 
-        # Joined, it waits a day from the cut, whatever is left of the token.
         clock[0] = started.token.expires + 1
         await asyncio.sleep(0.4)
         assert not task.done()
@@ -713,8 +652,6 @@ async def test_a_silent_guest_cuts_the_session_off_for_a_day_from_the_cut(
         assert hoster.stopped == ["tunnel-host"]
         conn.close()
     finally:
-        # A session still running when an assertion above fails ends by writing its row, so it is
-        # ended here while the database is still open.
         if task is not None and not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
@@ -740,9 +677,6 @@ async def test_a_restart_ends_what_it_interrupted(tmp_path: Path) -> None:
         assert done is not None and done.state == "done"
     finally:
         await database.close()
-
-
-# --- a whole session -------------------------------------------------------------------------------
 
 
 @pytest.mark.integration
@@ -797,8 +731,6 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
     async def face_model() -> str:
         return "model-b"
 
-    # THE FAULTS. The first chunk 1 of the first file is never written (the stream carrying it
-    # drops), and the first chunk 0 of the second arrives with a byte changed under its digest.
     sent: Counter[tuple[int, int]] = Counter()
     original = frames.encode_chunk
 
@@ -855,13 +787,9 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
         await asyncio.wait_for(asyncio.gather(host_task, guest_task), 30)
 
         assert landed == {"key-a": first, "key-b": second}
-        # The guest's hello named its face model and the host's offer was made knowing it; the
-        # people offered for their facial fingerprints alone were landed once, before the files.
         assert models_heard == ["model-b"]
         assert [(one[0], set(one[1]["skipped"])) for one in fingerprints_landed] == [(offer, set())]
-        # Resumed from the manifest: chunk 0 of the first file went once, the dropped chunk twice.
         assert sent[(0, 0)] == 1 and sent[(0, 1)] == 2 and sent[(0, 2)] == 1
-        # The bad chunk was asked for again, once.
         assert sent[(1, 0)] == 2 and sent[(1, 1)] == 1
         host_row, guest_row = await host.row(started.session_id), await guest.row(joined)
         assert host_row is not None and guest_row is not None
@@ -870,13 +798,11 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
         assert (host_row.offered_files, host_row.wanted_files, host_row.sent_files) == (2, 2, 2)
         assert host_row.sent_bytes == guest_row.sent_bytes == len(first) + len(second)
         assert guest_row.peer_device == started.token.host_device
-        # Waiting for them until the other side is there, then who it is with.
         assert guest_context.notes == [
             swap.WAITING_NOTE,
             f"Swap with device {started.token.host_device}",
         ]
         assert hoster.stopped == ["tunnel-host"]
-        # Every CONNECT named the token's address; no manifest is left behind a finished file.
         assert set(proxy.targets) == {f"CONNECT {_ADDRESS}:{_PORT} HTTP/1.1".encode()}
         assert await guest.store.manifest(joined, "key-a") is None
     finally:
@@ -888,9 +814,6 @@ async def test_a_whole_swap_with_a_dropped_stream_and_a_bad_chunk(
 
 @pytest.mark.unit
 def test_every_reason_a_session_ends_with_has_a_state_and_words() -> None:
-    """A reason the session writes is a word History has a sentence for, and a state the row can
-    end in: the stranger answering a token included, which is not a refusal (no code was ever
-    compared) and says so."""
     from sift.kernel.access.sentences import SWAP_ENDED
     from sift.slices.swap.session import _STATE_OF, REASONS, WRONG_DEVICE
 
@@ -898,9 +821,6 @@ def test_every_reason_a_session_ends_with_has_a_state_and_words() -> None:
     assert set(REASONS) <= set(SWAP_ENDED)
     assert WRONG_DEVICE in REASONS and _STATE_OF[WRONG_DEVICE] == "ended"
     assert "different device" in SWAP_ENDED[WRONG_DEVICE]
-
-
-# --- the frames a peer may not send ------------------------------------------------------------
 
 
 def _frame(body: bytes) -> bytes:
@@ -958,8 +878,6 @@ def test_this_side_refuses_to_send_what_it_could_not_read_back(
             ),
             "isn't an object",
         ),
-        # A part short of full but the last, or a last part longer than one, is refused: so a
-        # message comes in as few parts as it can, and many tiny parts cost nothing to refuse.
         (
             (
                 _json_frame({"part": 0, "of": 3, "text": "{a"}),
@@ -974,7 +892,6 @@ def test_this_side_refuses_to_send_what_it_could_not_read_back(
             ),
             "last part of the wrong length",
         ),
-        # Nested past what Python reads is a lie, never a crash.
         (
             (
                 _json_frame({"part": 0, "of": 2, "text": "[[[["}),
@@ -1000,8 +917,6 @@ async def test_a_message_in_parts_past_the_cap_is_refused_before_it_is_joined(
     monkeypatch.setattr(frames, "MESSAGE_CAP", 10_000)
     monkeypatch.setattr(frames, "PART_TEXT", 4_000)
     part = "x" * 4_000
-    # Three full parts are more than the cap can hold: refused on the first, before any other
-    # is read.
     conn = Conn(
         _Pipe(_json_frame({"part": 0, "of": 4, "text": part})).reader,
         None,  # type: ignore[arg-type]
@@ -1021,8 +936,6 @@ async def test_a_message_in_parts_past_the_cap_is_refused_before_it_is_joined(
 
 @pytest.mark.unit
 async def test_many_small_parts_are_refused_on_the_first(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The cost a peer can make: forty thousand tiny parts were sixteen seconds of joining once.
-    Every part but the last is full now, so the first short one ends it."""
     pieces = [_json_frame({"part": n, "of": 40_000, "text": "x"}) for n in range(40_000)]
     pipe = _Pipe(*pieces)
     conn = Conn(pipe.reader, None)  # type: ignore[arg-type]
@@ -1046,9 +959,6 @@ async def test_before_the_code_a_connection_takes_one_small_message_at_a_time() 
     opened = Conn(_Pipe(_json_frame({"text": "x" * small})).reader, None, small=True)  # type: ignore[arg-type]
     opened.open_up()
     assert await opened.read() == {"text": "x" * small}
-
-
-# --- the presses and the task, with nobody on the other end -------------------------------------
 
 
 class _NoQueue(_Jobs):
@@ -1219,9 +1129,7 @@ async def test_a_task_for_a_session_that_is_over_or_was_lost_to_a_restart_ends_i
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:
-        # No such row: nothing to do.
         await sessions.run(_Context("01HNOSUCHSESSION000000001", tmp_path / "ws"))  # type: ignore[arg-type]
-        # A live row with nothing in memory: the token's secret went with the restart.
         await sessions.store.create(
             "01HRESTARTEDTASK000000001", role="host", started_at=1, started_by=VIEWER
         )
@@ -1239,8 +1147,6 @@ async def test_a_task_for_a_session_that_is_over_or_was_lost_to_a_restart_ends_i
 async def test_a_session_whose_drive_fails_or_stops_without_an_end_is_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:
-    """The task never leaves a live row behind it: a drive that raised, or one that returned
-    without ending the session, is written down as lost."""
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:
@@ -1358,8 +1264,6 @@ async def test_a_task_cancelled_on_activity_ends_the_session_as_this_sides_doing
 @pytest.mark.integration
 @pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
 async def test_a_task_that_settled_without_running_takes_its_hosting_down(tmp_path: Path) -> None:
-    """Cancelled while it waited for a worker: the listener and the hosting tunnel are still up,
-    and the task settling is what ends them."""
     database = await _database(tmp_path / "s.sqlite3")
     hoster = _Hoster()
     jobs = _Jobs()
@@ -1400,8 +1304,6 @@ async def test_a_restart_leaves_alone_a_session_this_process_is_holding(tmp_path
 async def test_a_week_old_unfinished_file_is_forgotten_and_only_staging_is_removed(
     tmp_path: Path,
 ) -> None:
-    """Its staged chunks go when they are under this device's staging folder, and never a path
-    anywhere else a row might name; a file of a session still running is not touched."""
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:
@@ -1469,8 +1371,6 @@ async def test_a_hosts_stripped_copies_go_where_it_was_told_or_under_staging(
 def test_a_staged_path_that_cannot_be_resolved_is_not_ours(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share that went away under the staging folder: the path cannot be followed, so nothing
-    under it is removed on the strength of a row."""
     sessions: Any = SimpleNamespace(staging=tmp_path / "staging")
 
     def unreachable(self: Path, strict: bool = False) -> Path:
@@ -1497,8 +1397,6 @@ def test_the_session_task_is_registered_under_its_name() -> None:
     assert own_estimate(swap.SWAP_SESSION) == OwnEstimate(seconds=7), "Activity asks the swaps"
 
 
-# --- the host against a guest written to say the wrong thing -------------------------------------
-
 _needs_psk = pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
 
 
@@ -1514,7 +1412,6 @@ def _offer_of(files: dict[str, bytes]) -> Offer:
 
 
 def _header(index: int, data: bytes, digest: str | None = None) -> dict[str, Any]:
-    """A file's header as a host sends it."""
     return {
         "file": index,
         "size": len(data),
@@ -1524,7 +1421,6 @@ def _header(index: int, data: bytes, digest: str | None = None) -> dict[str, Any
 
 
 async def _keep_pinging(conn: Conn) -> None:
-    """The hand-written side's pings, so the other side's watchdog hears it while a test runs."""
     with suppress(Exception):
         while True:
             await asyncio.sleep(0.2)
@@ -1532,14 +1428,11 @@ async def _keep_pinging(conn: Conn) -> None:
 
 
 async def _dropped(conn: Conn) -> None:
-    """The other side closed this connection: the next read finds its end."""
     with pytest.raises((asyncio.IncompleteReadError, OSError)):
         await conn.read(WITHIN)
 
 
 async def _cut_row(sessions: SwapSessions, session_id: str) -> SessionRow:
-    """The row once the cut is written: `cut` marks itself in memory first and writes the row after
-    closing the connections, so a read right after `cut_at` lands can be a step early."""
     loop = asyncio.get_running_loop()
     began = loop.time()
     while True:
@@ -1552,7 +1445,6 @@ async def _cut_row(sessions: SwapSessions, session_id: str) -> SessionRow:
 
 
 async def _ended_row(sessions: SwapSessions, session_id: str) -> SessionRow:
-    """The row once the session is over and forgotten."""
     loop = asyncio.get_running_loop()
     began = loop.time()
     while True:
@@ -1567,8 +1459,6 @@ async def _ended_row(sessions: SwapSessions, session_id: str) -> SessionRow:
 
 @dataclass
 class _HostRig:
-    """A real host session, and the hand-written guest's side of it."""
-
     sessions: SwapSessions
     started: swap.Started
     hoster: _Hoster
@@ -1599,7 +1489,6 @@ class _HostRig:
         return sorted(self.workspace.glob("*.strip")) if self.workspace.exists() else []
 
     async def dial(self, key: bytes | None = None) -> Conn:
-        """A connection locked by the session's key (or `key`), as every one after joining is."""
         assert self.hoster.target is not None and self.joined is not None
         context = lock.client_context(key or self.joined.key, lock.SESSION)
         conn = Conn(*await lock.dial("127.0.0.1", self.hoster.target, None, context))
@@ -1607,7 +1496,6 @@ class _HostRig:
         return conn
 
     async def dial_joining(self, secret: bytes | None = None) -> Conn:
-        """A connection locked by the token's secret (or `secret`): the joining one."""
         assert self.hoster.target is not None
         context = lock.client_context(secret or self.started.token.secret)
         conn = Conn(*await lock.dial("127.0.0.1", self.hoster.target, None, context))
@@ -1615,7 +1503,6 @@ class _HostRig:
         return conn
 
     async def join(self, me: Device | None = None, **says: int) -> Conn:
-        """The joining exchange, the control, and the code on the host's screen."""
         assert self.hoster.target is not None
         conn, self.joined = await _join_host(
             self.hoster.target, self.started.token.secret, me, **says
@@ -1628,8 +1515,6 @@ class _HostRig:
         return conn
 
     async def rejoin(self) -> Conn:
-        """The same guest joining again after a cut, under the session's key, having said the
-        code matched."""
         conn = await self.dial()
         await conn.send({"control": self.session, "matched": 1})
         assert await conn.read(WITHIN) == {"joined": self.id}
@@ -1638,7 +1523,6 @@ class _HostRig:
         return conn
 
     async def offer(self) -> dict[str, Any]:
-        """They match on both sides, and the offer it releases."""
         assert self.control is not None
         await self.control.send({"matched": 1})
         await self.sessions.answer_code(self.id, True)
@@ -1660,7 +1544,6 @@ class _HostRig:
         return conn
 
     async def finish(self) -> SessionRow:
-        """The guest's done, and the row the host writes for it."""
         assert self.control is not None and self.task is not None
         await self.control.send({"done": {"received": 0}})
         await asyncio.wait_for(self.task, EVENTUALLY_SECONDS)
@@ -1682,8 +1565,6 @@ async def _host_rig(
     hoster: _Hoster | None = None,
     **kwargs: Any,
 ) -> AsyncIterator[_HostRig]:
-    """A host session offering `files`, its task running unless `run` is False. A key in `gone` is
-    offered, and is no longer on the host's disk when a stream asks for it."""
     files = {"a": b"a small file"} if files is None else files
     library = tmp_path / "library"
     library.mkdir()
@@ -1728,14 +1609,10 @@ async def _host_rig(
         await database.close()
 
 
-# --- the guest against a host written to say the wrong thing -------------------------------------
-
-#: The session id the hand-written host names in its hello, and each stream names back.
 _HOST_SESSION = "01HHANDWRITTENHOST0000001"
 
 
 async def _send_whole(stream: Conn, index: int, data: bytes) -> None:
-    """A file as a host sends it: the header, every chunk acknowledged, then the guest's word."""
     await stream.send(_header(index, data))
     assert await stream.read(WITHIN) == {"have": []}
     for number in range(transfer.chunk_count(len(data))):
@@ -1747,15 +1624,12 @@ async def _send_whole(stream: Conn, index: int, data: bytes) -> None:
 
 
 def _bad_chunk(file_index: int, chunk_index: int, data: bytes) -> bytes:
-    """A chunk frame whose digest is not its bytes'."""
     body = frames.CHUNK_PREFIX.pack(file_index, chunk_index, bytes(32)) + data
     return len(body).to_bytes(4, "big") + body
 
 
 @dataclass
 class _GuestRig:
-    """A real guest session, and the hand-written host's side of it."""
-
     sessions: SwapSessions
     id: str
     secret: bytes
@@ -1764,9 +1638,7 @@ class _GuestRig:
     proxy: _Proxy
     accepted: asyncio.Queue[Conn]
     context: _Context
-    #: The secret the host's listener locks with. Changed, it refuses every dial after.
     lock_with: list[bytes]
-    #: The session's key, once the joining exchange gives it.
     session_key: list[bytes]
     landed: dict[str, bytes] = field(default_factory=dict)
     task: asyncio.Task[None] | None = None
@@ -1788,7 +1660,6 @@ class _GuestRig:
     async def answer_joining(
         self, conn: Conn, *, device: Device | None = None, **says: int
     ) -> Joined:
-        """The host's half of the joining exchange, on the connection it came on."""
         joining = HostJoining(device or self.host, self.secret, says, _HOST_SESSION)
         opening = await conn.read(WITHIN)
         assert isinstance(opening, dict)
@@ -1801,15 +1672,12 @@ class _GuestRig:
         return joined
 
     async def control_from(self, conn: Conn) -> dict[str, Any]:
-        """A control connection's first frame, answered as joined."""
         first = await conn.read(WITHIN)
         assert isinstance(first, dict) and first.get("control") == _HOST_SESSION, first
         await conn.send({"joined": _HOST_SESSION})
         return first
 
     async def connected(self, **says: Any) -> Conn:
-        """The joining exchange answered, the control taken, the host's They match said, and the
-        code on the guest's screen."""
         await self.answer_joining(await self.conn(), **says)
         conn = await self.conn()
         await self.control_from(conn)
@@ -1819,7 +1687,6 @@ class _GuestRig:
         return conn
 
     async def matched(self) -> None:
-        """The guest's own They match, in a swap only to it."""
         live = self.sessions.live(self.id)
         if live is not None and not live.code_matched.done():
             await self.sessions.answer_code(self.id, True)
@@ -1830,14 +1697,11 @@ class _GuestRig:
         await _until(lambda: (facts := self.sessions.facts(self.id)) is not None and facts.screen)
 
     async def take(self, control: Conn, taken: Taken | None = None) -> dict[str, Any]:
-        """The guest's answer, and the diff it sends."""
         await self.sessions.take(self.id, taken or Taken())
         diff: dict[str, Any] = (await _read_until(control, "diff"))["diff"]
         return diff
 
     async def stream(self, number: int | None = None) -> tuple[Conn, int]:
-        """The next stream the guest opens (the one numbered `number`, when given), past its
-        first frame. The others are held open, unanswered."""
         while True:
             conn = await self.conn()
             intro = await conn.read(WITHIN)
@@ -1853,7 +1717,6 @@ class _GuestRig:
 
 
 async def _refusing_proxy() -> asyncio.Server:
-    """A tunnel whose proxy carries nothing: every CONNECT is answered 502."""
 
     async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         await reader.readuntil(b"\r\n\r\n")
@@ -1875,8 +1738,6 @@ async def _guest_rig(
     egress: _Egress | None = None,
     **kwargs: Any,
 ) -> AsyncIterator[_GuestRig]:
-    """A guest session joined to a hand-written host offering `files`, its task running unless
-    `run` is False. The guest wants every file unless `answer` says otherwise."""
     files = {"a": b"a small file"} if files is None else files
     offer = _offer_of(files)
     host, secret = _device(), os.urandom(32)
@@ -1890,7 +1751,6 @@ async def _guest_rig(
         if identity == lock.JOIN:
             return lock_with[0]
         if identity == lock.SESSION and session_key:
-            # A listener told to lock with another secret refuses the session's key too.
             return session_key[0] if lock_with[0] == secret else lock_with[0]
         return None
 
@@ -1952,8 +1812,6 @@ async def _guest_rig(
         if run:
             rig.task = asyncio.create_task(sessions.run(rig.context))  # type: ignore[arg-type]
         else:
-            # Never driven, so never joined: given the tunnel and a session's key as if it had,
-            # for any dial a test has it make.
             rig.live.proxy = proxy.url
             key = os.urandom(32)
             session_key[:] = [key]

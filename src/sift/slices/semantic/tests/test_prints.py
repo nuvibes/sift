@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's Similar from the kept copy and from the mirror's indexes is the whole read's answer.
-
-The whole read (every fingerprint, `similar._nearest`) is the reference: the copy in memory, the
-block indexes it falls back to, and the copy caught up after every kind of write must name the
-same files at the same shares, whichever hashes they hold and whatever shape those are in."""
 
 from __future__ import annotations
 
@@ -36,7 +31,6 @@ def _flipped(value: int, bits: int, pick: random.Random, width: int = 64) -> int
 
 
 def _library(pick: random.Random) -> list[tuple[str, str, str | None, str | None, str | None]]:
-    """Clusters of near pictures and videos, and every odd shape a stored hash can take."""
     files: list[tuple[str, str, str | None, str | None, str | None]] = []
     for _ in range(6):
         base = pick.getrandbits(64)
@@ -50,19 +44,19 @@ def _library(pick: random.Random) -> list[tuple[str, str, str | None, str | None
             near = f"{_flipped(base, pick.randint(0, 40), pick, 192):048x}"
             files.append((new_id(), "video", f"{pick.getrandbits(64):016x}", near, "ab"))
     odd = [
-        "7FFFFFFFFFFFFFF0",  # upper case: read as the same number
+        "7FFFFFFFFFFFFFF0",
         "7ffffffffffffff1",
-        "7fffffffffffffzz",  # not hex: never comparable
-        "0x7ffffffffffff1",  # read as a number that fits
-        "-x7fffffffffffff",  # read as no number
-        "-7fffffffffffff1",  # read as one that does not fit
-        "abc",  # another length
+        "7fffffffffffffzz",
+        "0x7ffffffffffff1",
+        "-x7fffffffffffff",
+        "-7fffffffffffff1",
+        "abc",
         "abd",
         "",
     ]
     files += [(new_id(), "image", value, None, None) for value in odd]
-    files.append((new_id(), "video", None, "00" * 24, "cd"))  # a video_phash alone joins
-    files.append((new_id(), "video", None, "00" * 24, None))  # nothing at all does not
+    files.append((new_id(), "video", None, "00" * 24, "cd"))
+    files.append((new_id(), "video", None, "00" * 24, None))
     files.append((new_id(), "gif", "0" * 16, "0" * 48, None))
     return files
 
@@ -138,7 +132,6 @@ async def test_the_copy_follows_every_kind_of_write(database: Database) -> None:
         await connection.execute("UPDATE assets SET videohash = '1' || substr(videohash, 2)")
         await connection.execute("UPDATE assets SET phash = 'zz' WHERE id = ?", (ids[60],))
         await connection.execute("DELETE FROM assets WHERE id IN (?, ?)", (ids[70], ids[71]))
-        # Unrelated columns move no mark.
         await connection.execute("UPDATE assets SET added_at = 5")
     await _add(database, [(new_id(), "image", files[0][2], None, None)])
     async with database.write() as connection:
@@ -288,7 +281,6 @@ async def test_with_no_copy_held_a_guest_is_answered_from_their_own_files_alone(
     files = _library(random.Random(13))
     await _add(database, files)
     guest = await create_user(database, Role.GUEST)
-    # Every other file, so each cluster of near ones holds some the guest may not see.
     mine = {one for one, *_ in files[::2]}
     async with database.write() as connection:
         await connection.executemany(
@@ -354,7 +346,6 @@ async def test_the_viewers_files_are_read_a_batch_at_a_time_until_the_page_is_fu
 
     found = await prints.seen_among(database, {"viewer": guest.id, "open": 0}, ids[0], ranked, 3)
 
-    # The hidden fourth is passed over, and the last batch is never read.
     assert found == (ranked[0], ranked[1], ranked[3])
     assert len(asked) == 2
 

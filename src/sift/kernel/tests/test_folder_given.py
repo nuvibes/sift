@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The unscoped reads behind taking back folder-given names: where the names sit, the archives a
-file is in, the archives holding a face of somebody, and each library's own folder name."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.main  # noqa: F401  every table registered, the faces one included
+import sift.main  # noqa: F401
 from sift.kernel.content import folder_given
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id

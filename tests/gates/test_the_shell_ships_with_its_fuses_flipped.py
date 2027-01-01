@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The fuses the release checks for and the fuses the packer sets are the same five Electron fuses:
-three close a door (script mode, a debugger, a preloaded module) and two decide the start (load only
-from the archive, and check it against a compiled-in hash). The packer sets them and the release
-checks the built executable against an independent list, so this keeps the pair agreeing.
-"""
 
 from __future__ import annotations
 
@@ -19,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 RELEASE = ROOT / "scripts" / "release.py"
 PACKER = ROOT / "desktop" / "electron-builder.yml"
 
-#: What this application has decided, written out once more: read from either file, the comparison
-#: could only say they agree.
 DECIDED = {
     "RunAsNode": False,
     "EnableNodeOptionsEnvironmentVariable": False,
@@ -31,7 +24,6 @@ DECIDED = {
 
 
 def _declared_in_the_release() -> dict[str, bool]:
-    """`INTENDED_FUSES` in scripts/release.py, by fuse name."""
     tree = ast.parse(RELEASE.read_text(encoding="utf-8"))
     for node in tree.body:
         target = getattr(node, "target", None)
@@ -46,8 +38,6 @@ def _declared_in_the_release() -> dict[str, bool]:
 
 
 def _declared_in_the_packer() -> dict[str, bool]:
-    """The `electronFuses` block in desktop/electron-builder.yml, by fuse name, read with a regex
-    whose shape the test below pins."""
     text = PACKER.read_text(encoding="utf-8")
     block = re.search(r"^electronFuses:\n((?:[ \t]+\S+:.*\n)+)", text, re.MULTILINE)
     if block is None:
@@ -66,13 +56,10 @@ def test_the_release_checks_every_fuse_this_application_has_decided() -> None:
 
 
 def test_the_packer_sets_every_fuse_the_release_checks() -> None:
-    """The packer sets every fuse the release checks."""
     assert _declared_in_the_packer() == _declared_in_the_release()
 
 
 def test_the_two_archive_fuses_are_on_together() -> None:
-    """The two archive fuses are on together: `OnlyLoadAppFromAsar` without integrity checking lets
-    the archive be edited; integrity without it loads an unhashed `app` folder."""
     declared = _declared_in_the_release()
 
     assert declared["OnlyLoadAppFromAsar"] is True

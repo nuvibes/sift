@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The organize endpoints, driven against the real application.
-
-The rules themselves are proven where the service is tested. What is proven here is the part only a
-real request can show: that the refusals arrive as the right status with their own sentence intact,
-that a guest is turned away by the server rather than by a hidden button, and that the answers a
-guest gets do not tell them whether the file exists.
-"""
 
 from __future__ import annotations
 
@@ -72,7 +65,6 @@ def library(tmp_path: Path) -> Path:
 def disk(
     client: TestClient, library: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[SilentDisk]:
-    """The library folder's own storage, which can be made to stop answering a question."""
     silent = SilentDisk(monkeypatch, media=library)
     yield silent
     silent.release()
@@ -96,12 +88,6 @@ def seed(
     rel_path: str = "clip.mp4",
     folder_id: str = TOP_FOLDER,
 ) -> None:
-    """A library, a folder and a real file, written straight into the running database.
-
-    Synchronous, and that is not incidental. The test client runs the application on a loop of its
-    own; seeding through the application's own stores from a test would touch the same database
-    handle from a second loop, and the lock guarding the single writer belongs to the first one.
-    """
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     seed_root(db_path, ROOT_ID, folder_id=TOP_FOLDER, path=library)
     if folder_id != TOP_FOLDER:
@@ -145,9 +131,6 @@ def test_an_archive_members_copy_is_named_with_its_archive(
     assert "..." not in copy["path"]
 
 
-# --- renaming -------------------------------------------------------------------------------
-
-
 def test_an_admin_can_rename_a_file(client: TestClient, library: Path, tmp_path: Path) -> None:
     seed(client, library, tmp_path)
     sign_in(client, "admin")
@@ -163,7 +146,6 @@ def test_an_admin_can_rename_a_file(client: TestClient, library: Path, tmp_path:
 def test_renaming_in_a_read_only_library_is_a_409_with_a_sentence(
     client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """409, not 500 and not a stack trace: the request was fine, the state of the disk says no."""
     seed(client, library, tmp_path)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
     sign_in(client, "admin")
@@ -187,15 +169,12 @@ def test_a_name_that_is_taken_is_a_409(client: TestClient, library: Path, tmp_pa
 
     assert response.status_code == 409
     assert (library / "taken.mp4").read_bytes() == b"already here"
-    # And the file that was being renamed is still where it was. A rename that destroyed its source
-    # while failing to take the new name would satisfy the assertion above on its own.
     assert (library / "clip.mp4").exists()
 
 
 def test_a_guest_renaming_what_they_can_see_is_a_403(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """Hiding the button is not the control. The server refuses the request itself."""
     seed(client, library, tmp_path)
     user_id = sign_in(client, "guest")
     share_folder(
@@ -214,8 +193,6 @@ def test_a_guest_renaming_what_they_can_see_is_a_403(
 def test_a_guest_moving_a_selection_is_refused_at_the_door(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """The bulk route counts a per-file refusal instead of raising it, so without a door a
-    guest would be answered 200 with everything skipped: a success that did nothing."""
     seed(client, library, tmp_path)
     user_id = sign_in(client, "guest")
     share_folder(
@@ -236,7 +213,6 @@ def test_a_guest_moving_a_selection_is_refused_at_the_door(
 def test_a_guest_renaming_what_they_cannot_see_is_a_404(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """Not 403, which would confirm the file is there."""
     seed(client, library, tmp_path)
     sign_in(client, "guest")
 
@@ -249,26 +225,14 @@ def test_a_guest_renaming_what_they_cannot_see_is_a_404(
 def test_a_guest_learns_nothing_from_a_malformed_request(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """The same answer whether or not the body was valid.
-
-    A route that validated the body first would answer "your JSON is wrong" for a well-formed
-    request and "you may not" for a broken one: two different answers from a route this caller is
-    not allowed to use at all.
-    """
     seed(client, library, tmp_path)
     sign_in(client, "guest")
 
     with_body = client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "holiday.mp4"})
     without = client.post(f"/api/assets/{ASSET_ID}/rename")
 
-    # The same answer, and the answer is the one that says nothing: this guest cannot see the file,
-    # so both are "there is no such file". Asserting only that the two agree would be satisfied by
-    # both being a 500.
     assert with_body.status_code == 404
     assert without.status_code == 404
-
-
-# --- moving ---------------------------------------------------------------------------------
 
 
 def test_an_admin_can_move_a_file_to_another_folder(
@@ -352,8 +316,6 @@ def test_the_undo_of_a_rules_move_says_the_file_stays_put_back(
 def test_moving_to_a_folder_that_is_not_there_is_skipped_and_says_so(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """A bulk write reports rather than refuses: the file stays, the count says so, and the
-    reason is the service's own sentence."""
     seed(client, library, tmp_path)
     sign_in(client, "admin")
 
@@ -370,9 +332,6 @@ def test_moving_to_a_folder_that_is_not_there_is_skipped_and_says_so(
     assert (library / "clip.mp4").exists()
 
 
-# --- what the menu is allowed to show ---------------------------------------------------------
-
-
 def test_a_writable_library_says_the_actions_belong_on_screen(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
@@ -384,7 +343,6 @@ def test_a_writable_library_says_the_actions_belong_on_screen(
     assert body["can_organize"] is True
     assert body["reason"] is None
     assert body["undo_move_id"] is None
-    # Every place the file is stored, by the whole path, for the editor's question of which copy.
     [copy] = body["copies"]
     assert copy["path"] == str(library / "clip.mp4")
     assert copy["location_id"]
@@ -393,7 +351,6 @@ def test_a_writable_library_says_the_actions_belong_on_screen(
 def test_a_read_only_library_says_they_do_not_and_why(
     client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The reason is a sentence, because the one place it is shown is where somebody asked why."""
     seed(client, library, tmp_path)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
     sign_in(client, "admin")
@@ -407,8 +364,6 @@ def test_a_read_only_library_says_they_do_not_and_why(
 def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """An archive no longer on disk leaves the actions off with a reason, never a server error:
-    the file is inside an archive, which is refused before the disk is looked at."""
     seed(client, library, tmp_path)
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
@@ -433,7 +388,6 @@ def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
 def test_a_guest_is_told_the_actions_are_not_theirs(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """A guest who can see the file is told no, with a reason. They are not offered the actions."""
     seed(client, library, tmp_path)
     user_id = sign_in(client, "guest")
     share_folder(
@@ -453,7 +407,6 @@ def test_a_guest_is_told_the_actions_are_not_theirs(
 def test_a_guest_asking_about_a_file_they_cannot_see_is_told_it_is_not_there(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """Not "you may not", which would confirm the file exists."""
     seed(client, library, tmp_path)
     sign_in(client, "guest")
 
@@ -479,19 +432,16 @@ def test_after_a_rename_the_undo_is_offered(
 
     offered = client.get(f"/api/assets/{ASSET_ID}/organize").json()
     assert offered["undo_move_id"] == move_id
-    # The one undo takes back the last act, and says it is a rename.
     assert offered["undo_kind"] == "rename"
 
     assert client.post(f"/api/moves/{move_id}/undo").status_code == 200
     assert (library / "clip.mp4").exists()
-    # Moved back, not copied back.
     assert not (library / "holiday.mp4").exists()
 
 
 def test_an_undo_that_cannot_be_carried_out_is_a_409(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """Something has taken the old name back. The refusal arrives as the state-of-the-disk answer."""
     seed(client, library, tmp_path)
     sign_in(client, "admin")
     move_id = client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "holiday.mp4"}).json()[
@@ -519,11 +469,7 @@ def test_a_guest_cannot_undo_over_the_wire(
     assert (library / "holiday.mp4").exists()
 
 
-# --- moving a folder ---------------------------------------------------------------------------
-
-
 def _with_two_folders(client: TestClient, library: Path, tmp_path: Path) -> None:
-    """A library holding `left/a.mp4` and an empty `right`, both known to Sift."""
     seed(
         client,
         library,
@@ -544,9 +490,6 @@ def _with_two_folders(client: TestClient, library: Path, tmp_path: Path) -> None
 def test_the_vault_wins_over_an_ordinary_refusal_in_one_selection(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """The only one of the two the person can act on. Told a folder or a file refused, they have
-    learned nothing to do; told the vault is shut, they have a PIN. The ordinary refusal comes
-    FIRST here, so that replacing it is what has to happen rather than merely arriving first."""
     _with_two_folders(client, library, tmp_path)
     user_id = sign_in(client, "admin")
     hide_for(client.app.state.database.path, "asset", ASSET_ID, user_id)  # type: ignore[attr-defined]
@@ -568,9 +511,6 @@ def test_the_vault_wins_over_an_ordinary_refusal_in_one_selection(
 def test_a_second_ordinary_refusal_does_not_overwrite_the_first_sentence(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """The reason is said once. Two refused files with the same cause are one thing to tell
-    somebody, and a sentence that kept being replaced would report whichever file happened to be
-    last in the selection."""
     _with_two_folders(client, library, tmp_path)
     sign_in(client, "admin")
 
@@ -618,9 +558,6 @@ def test_a_selection_on_a_disk_that_stops_answering_stays_and_says_so_once(
     assert (done["changed"], done["queued"], done["skipped"]) == (0, 0, len(before_it) + 1)
     assert done["reason"] == reason
     assert (library / "left" / "a.mp4").exists()
-
-
-# --- renaming a batch -----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("path", ["/api/organize/rename/preview", "/api/organize/rename"])
@@ -674,13 +611,10 @@ def test_a_guest_is_refused_a_batch_rename_at_the_door(
     assert (library / "clip.mp4").exists()
 
 
-# --- a file stored in two places --------------------------------------------------------------
-
 SECOND_COPY = "01HX0000000000000000000107"
 
 
 def seed_a_second_copy(client: TestClient, library: Path, tmp_path: Path) -> None:
-    """The seeded file, and the same asset again in a folder of its own."""
     seed(client, library, tmp_path)
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     (library / "kept").mkdir()
@@ -790,13 +724,10 @@ def test_a_copy_is_named_for_one_file_at_a_time(
     assert response.status_code == 422
 
 
-# --- App History ----------------------------------------------------------------------------
-
 OTHER_FILE = "01HX0000000000000000000113"
 
 
 def app_history(client: TestClient) -> list[dict[str, Any]]:
-    """App History's lines about a rename or a move, newest first."""
     items: list[dict[str, Any]] = client.get("/api/ledger").json()["items"]
     return [one for one in items if one["verb"] in ("renamed", "moved")]
 
@@ -810,7 +741,6 @@ def links(line: dict[str, Any]) -> list[tuple[str, str, str]]:
 
 
 def file_history(client: TestClient, about: str) -> list[dict[str, Any]]:
-    """The lines of the file's own History that say `about`."""
     events = client.get(f"/api/assets/{ASSET_ID}/history").json()["items"]
     return [one for one in events if about in words(one).lower()]
 
@@ -926,7 +856,6 @@ def test_an_undo_from_either_history_reads_as_undone_on_both(
     acted()
     move_id = client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"]
     assert client.post(f"/api/moves/{move_id}/undo").status_code == 200
-    # A move made again within the minute joins the first one's line, so the lines are not counted.
     assert {one["standing"] for one in app_history(client)} == {0}
 
 

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap's Undo as a task: what it made is written down at the press, struck off a page per
-write, and a stop takes up from what is left; History says the Undo once. The paged let-go leaves
-exactly what letting go of one row at a time in one write left."""
 
 from __future__ import annotations
 
@@ -17,7 +14,7 @@ from typing import Any, cast
 import pytest
 from structlog.testing import capture_logs
 
-import sift.main  # noqa: F401 (imported for its side effect: every component registers its schema)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.catalog import POINTING_AT, SHELL_TABLES, remove_shell_on, tables_here
 from sift.kernel.db import Connection, Database
@@ -70,8 +67,6 @@ class _Stop(Exception):
 
 
 class _Gone:
-    """The swap's folder, removed by an earlier stretch of the Undo."""
-
     async def get_folder(self, folder_id: str) -> None:
         return None
 
@@ -102,7 +97,6 @@ async def test_a_stop_after_the_first_page_is_taken_up_from_the_plan_and_said_on
             "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 1)",
             [(one, one, one) for one in people],
         )
-    # The press: the mark and History, then what the swap made written down beside it.
     assert await receipt.begin(library, row, actor_id=ADMIN)
     assert not await receipt.begin(library, row, actor_id=ADMIN), "one Undo at a time"
     await library.execute(
@@ -118,7 +112,6 @@ async def test_a_stop_after_the_first_page_is_taken_up_from_the_plan_and_said_on
     with pytest.raises(_Stop):
         await _undo(library, row, between=stop)
 
-    # Stopped between two writes: what went is off the plan and counted, the rest still on it.
     mark = await undo_plan.mark_of(library, SWAP)
     assert mark is not None and mark.people == 5
     assert sum(len(ids) for ids in (await undo_plan.planned(library, SWAP)).values()) == 25
@@ -134,8 +127,6 @@ async def test_a_stop_after_the_first_page_is_taken_up_from_the_plan_and_said_on
     assert await _n(library, said) == 1, "History says the Undo once, at its press"
 
 
-# --- the task itself, on the queue --------------------------------------------------------------
-
 PEOPLE = 7
 PAGE = 2
 _LEFT = "SELECT COUNT(*) FROM people WHERE id LIKE 'p-%'"
@@ -143,8 +134,6 @@ _LEFT = "SELECT COUNT(*) FROM people WHERE id LIKE 'p-%'"
 
 @dataclass
 class _Begun:
-    """A swap that made some People, its Undo pressed, and the task registered for it."""
-
     db: Database
     queue: JobQueue
     sessions: SwapSessions
@@ -166,7 +155,6 @@ async def begun(
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> _Begun:
-    # Pages of two, whatever a write takes on a busy machine: no hold is over this target.
     monkeypatch.setattr(receipt, "PagePacer", partial(PagePacer, target_ms=math.inf))
     monkeypatch.setattr(receipt, "LET_GO_FIRST", PAGE)
     monkeypatch.setattr(receipt, "LET_GO_MOST", PAGE)
@@ -203,7 +191,6 @@ async def test_an_undo_under_way_is_handed_to_one_task_which_finishes_it(begun: 
     kept = await receipt.read(begun.db, SWAP)
     assert kept is not None and kept.undo is not None and kept.undo.people == PEOPLE
     assert context.noted == "Undone: 0 files removed from the library."
-    # Over: no start finds it again, and a task that runs late has nothing to do.
     await begun.queue.complete(context.job.id, "worker")
     with capture_logs() as written:
         assert await undo_task.resume(begun.queue, begun.sessions) == 0
@@ -243,7 +230,6 @@ async def test_sift_stopping_hands_the_undo_back_between_two_pages(begun: _Begun
     with pytest.raises(JobCanceled):
         await begun.run(context)
 
-    # One page went, the mark stands, and the same task is back in the line to finish it.
     assert await _n(begun.db, _LEFT) == PEOPLE - PAGE
     mark = await undo_plan.mark_of(begun.db, SWAP)
     assert mark is not None and mark.people == PAGE
@@ -252,9 +238,6 @@ async def test_sift_stopping_hands_the_undo_back_between_two_pages(begun: _Begun
     assert kept is not None and kept.undo is None, "the receipt does not say it is over"
 
 
-# --- the paged let-go against one row at a time, in one write ----------------------------------
-
-#: The let-go as it was: per row, per pointing table but the faces the swap held, then the ledger.
 _SKIPPED = frozenset({("people", "pack_entries"), ("people", "face_references")})
 _ONE_BY_ONE = {
     table: [
@@ -295,7 +278,6 @@ async def _one_by_one(db: Database, made: receipt._Made) -> None:
 
 
 async def _seed(db: Database, seed: int) -> receipt._Made:
-    """People, Sites and usernames a swap made, some held by something else before the Undo."""
     rng = random.Random(seed)
     people = [f"p-{at}" for at in range(rng.randint(20, 60))]
     sites = [f"s-{at}" for at in range(rng.randint(3, 10))]
@@ -364,12 +346,10 @@ async def _rows(db: Database) -> Mapping[str, list[tuple[object, ...]]]:
     out: dict[str, list[tuple[object, ...]]] = {}
     for table in ("people", "people_aliases", "sites", "usernames"):
         rows = await db.fetch_all(splice("SELECT * FROM {{TABLE}} ORDER BY 1", TABLE=table), ())
-        # A trigger stamps `edited_at` with the second it ran in, and the two libraries are
-        # filled one after the other: only whether a row was edited is theirs to agree on.
         out[table] = [
             tuple(
                 row[column] is not None if column == "edited_at" else row[column]
-                for column in row.keys()  # noqa: SIM118 (a row iterates its values)
+                for column in row.keys()  # noqa: SIM118
             )
             for row in rows
         ]

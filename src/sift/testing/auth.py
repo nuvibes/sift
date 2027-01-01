@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sign a test client in by seeding the user and session directly, as the service would."""
 
 from __future__ import annotations
 
@@ -40,7 +39,6 @@ VALUES (?, ?, ?, ?, ?, ?)
 
 
 def _hasher() -> Hasher:
-    # The floor parameters: the fastest hash that still verifies.
     return Hasher(resolve_argon2_params(None))
 
 
@@ -62,7 +60,6 @@ async def _ensure_user(database: Database, role: str, username: str, password: s
 
 
 async def _open_session(database: Database, user_id: str, token: str) -> None:
-    # The service compares expires_at with time.time().
     now = int(time.time())
     await database.execute(
         _INSERT_SESSION,
@@ -76,7 +73,6 @@ _SET_PIN = "UPDATE users SET pin_hash = ? WHERE id = ?"
 
 
 def give_pin(db_path: Path, user_id: str, pin: str = TEST_PIN) -> str:
-    """Give a seeded user a PIN, which concealing anything needs first. Returns the PIN."""
 
     async def run() -> None:
         database = Database(db_path, readers=1)
@@ -93,7 +89,6 @@ def give_pin(db_path: Path, user_id: str, pin: str = TEST_PIN) -> str:
 def establish_session(
     db_path: Path, *, role: str, username: str, password: str
 ) -> tuple[str, str, str]:
-    """Seed a user (if absent) and a session: (user_id, session_token, csrf_token)."""
     token = new_token()
 
     async def run() -> str:
@@ -111,18 +106,15 @@ def establish_session(
 
 
 def signed_in_id(client: object) -> str:
-    """The id the server believes the client is signed in as."""
     return str(client.get("/api/auth/me").json()["id"])  # type: ignore[attr-defined]
 
 
 def hide_for_caller(client: object, kind: str, object_id: str, *, hidden: bool = True) -> None:
-    """Hide one thing from the signed-in user, in the row itself: the route needs a PIN."""
     app: FastAPI = client.app  # type: ignore[attr-defined]
     database = part_of_app(app, DATABASE)
     hide_for(Path(database.path), kind, object_id, signed_in_id(client), hidden=hidden)
 
 
 async def user_of_session(service: object, token: str) -> str | None:
-    """The user behind a session token, or None; here, since only tests want it alone."""
     resolved = await service.resolve_session_state(token)  # type: ignore[attr-defined]
     return None if resolved is None else str(resolved.user_id)

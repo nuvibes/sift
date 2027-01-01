@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Offering again the files a Build gave up on. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { retryBuild } from './importing';
 

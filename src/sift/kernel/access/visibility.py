@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who may see which file, stored one row per user and file and kept true by triggers."""
 
 from __future__ import annotations
 
@@ -146,7 +145,6 @@ def _agree_on_keys(new: Watched) -> None:
 
 
 def register_enriched(way: EnrichedWay, *, component: str) -> None:
-    """A slice declares how a file comes to be enriched, off a table its `component` owns."""
     if way.on.table in WAYS:
         raise ValueError(f"a file is already known to be enriched off {way.on.table!r}")
     if not way.on.keys:
@@ -161,12 +159,10 @@ def register_enriched(way: EnrichedWay, *, component: str) -> None:
 
 
 def register_counted(new: Counted, *, component: str) -> None:
-    """A slice declares a kind of thing to count, over a table its `component` owns."""
     if any(one.kind == new.kind for one in _counted):
         raise ValueError(f"a counted kind named {new.kind!r} is already known")
     if not new.keys:
         raise ValueError(f"a counted kind on {new.table!r} must declare the table's keys")
-    # A second kind over a watched table shares its triggers (`_watching`), so the keys must agree.
     for on in new.watched():
         _agree_on_keys(on)
     _counted.append(new)
@@ -182,9 +178,6 @@ _INSERT_STAGED = _filled(_INSERT_ROWS, ROWS=_filled(_VERDICT_ROWS, PAIRS=_STAGED
 
 @dataclass(frozen=True)
 class _Recompute:
-    """The two halves of a recompute around a change, which every trigger calls rather than
-    carries."""
-
     taken: tuple[str, ...]
     given: tuple[str, ...]
     fill_entity_counts: str
@@ -194,18 +187,14 @@ class _Recompute:
     version_13: bool = False
 
     def take(self) -> list[str]:
-        """Record the staged pairs and what their files hold, before a change lands."""
         return list(self.taken) if self.version_13 else [visibility_settled.TOUCH_CALL]
 
     def give(self) -> list[str]:
-        """Re-decide the staged pairs' rows; their counts move when the write ends."""
         return list(self.given) if self.version_13 else [visibility_settled.ROWS_CALL]
 
     def split(
         self, pairs: str, *, table: str = "", plain: bool = False
     ) -> tuple[list[str], list[str]]:
-        """Stage `pairs` (a module constant) around a change; a table the verdict does not read,
-        or a `plain` change of one it reads only through its thing, moves counts only."""
         stage = [_CLEAR_PENDING, _filled(_STAGE_PAIRS, PAIRS=pairs)]
         decided = table in visibility_settled.decided_by() and not plain
         if self.version_13 or decided or not table:
@@ -214,7 +203,6 @@ class _Recompute:
         return [*stage, touch, _CLEAR_PENDING], [_CLEAR_PENDING]
 
     def whole(self, pairs: str) -> list[str]:
-        """Stage, decide and settle the rows for a change that moves no membership."""
         before, after = self.split(pairs)
         if self.version_13:
             return before + after
@@ -238,11 +226,9 @@ class _Recompute:
         return visibility_settled.going(self, pairs)
 
     def user(self, user: str) -> list[str]:
-        """Every file for one user re-decided from nothing (see `rebuilt`), by a call."""
         return self.rebuilt(user) if self.version_13 else [_filled(_RUN_USER, USER=user)]
 
     def rebuilt(self, user: str) -> list[str]:
-        """Every file for one user from nothing: rows, places and counts dropped and rebuilt."""
         return [
             _filled(_DROP_USER_STATS, USER=user),
             _filled(_DROP_USER_COUNTS, USER=user),
@@ -254,8 +240,6 @@ class _Recompute:
             _CLEAR_PLACES,
             _filled(_USER_STATS, USER=user),
             _filled(_filled(self.fill_entity_counts, SCOPE=_USER_SCOPE), USER=user),
-            # The counts read apart in statements of their own: by calls from the user step, so
-            # each is one program (`visibility_settled.split_kinds`).
             *(
                 _filled(fill if self.version_13 else _RUN_USER_PART, USER=user, PART=part)
                 for part, fill in self.user_parts().items()
@@ -265,7 +249,6 @@ class _Recompute:
         ]
 
     def user_parts(self) -> dict[str, str]:
-        """The counts read apart for one user `<<USER>>`, filled from nothing, by part."""
         return {part: _filled(fill, SCOPE=_USER_SCOPE) for part, fill in self.fill_apart}
 
 
@@ -310,8 +293,6 @@ _INSERT_USER_ROWS = _filled(_INSERT_ROWS, ROWS=_filled(_VERDICT_ROWS, PAIRS=_ONE
 
 @dataclass(frozen=True)
 class _Built:
-    """Everything that depends on the list of counted kinds, built once from it."""
-
     recompute: _Recompute
     fill_every_entity_count: str
     entity_count_differences: str
@@ -334,7 +315,6 @@ def _built() -> _Built:
         (part, _filled(_FILL_ENTITY_COUNTS, ROWS=_every_kind_joined(_ENTITY_COUNT_ROWS_ONE, kept)))
         for part, kept in apart.items()
     )
-    # The pairs name kernel kinds only, so a slice cannot remove one from under them.
     by_kind = {one.kind: one for one in kinds}
     pairs = tuple((by_kind[a], by_kind[b]) for a, b in PAIRED)
     pair_rows = " UNION ALL ".join(_each_pair(_PAIR_COUNT_ROWS_ONE, pairs))
@@ -347,7 +327,6 @@ def _built() -> _Built:
     version_13_triggers = tuple(
         visibility_triggers.build(replace(recompute, version_13=True), kinds)
     )
-    # The v6 and v8 steps' fills, from the same row templates as the whole fill.
     loop = by_kind[_LOOP_KIND]
     loop_pairs = tuple(pair for pair in pairs if loop in pair)
     fill_loop_counts = (
@@ -391,23 +370,16 @@ def _built() -> _Built:
 
 
 def triggers() -> tuple[tuple[str, str, str], ...]:
-    """Every trigger this build keeps, as (name, table, DDL)."""
     return _built().triggers
 
 
 def triggered_tables() -> frozenset[str]:
-    """The tables that carry triggers."""
     return frozenset(table for _name, table, _ddl in triggers())
 
 
-#: Names earlier builds used, dropped wherever this build's are made: a name is the only handle a
-#: trigger has.
 RETIRED_TRIGGERS = (
-    # A rename recounted its subtree in the write, in two halves: now one trigger marks the set.
     "vis_folders_name_before",
-    # Its reads are the steps `fold_before_things` and `fold_before_links`.
     "vis_recompute_fold_before",
-    # The kinds it moved are in the numbered steps `fold_answers_1` on.
     "vis_recompute_fold_answers_things",
     "vis_recompute_take",
     "vis_recompute_give",
@@ -445,7 +417,7 @@ _FILL_ROWS = _filled(_INSERT_ROWS, ROWS=_filled(_VERDICT_ROWS, PAIRS=_EVERY_USER
 
 
 def _body_of(ddl: str) -> str:
-    """A trigger's text from its timing word on, past the IF NOT EXISTS the engine drops."""
+    # quirk: SQLite keeps the text of a CREATE without its IF NOT EXISTS
     return " ".join(re.split(r"\s(?:BEFORE|AFTER|INSTEAD OF)\s", ddl, maxsplit=1)[1].split())
 
 
@@ -464,11 +436,8 @@ async def _drop_triggers(connection: Connection) -> None:
 
 
 async def _create_triggers(connection: Connection) -> None:
-    # The steps read the refill's marker, and a filing is recorded in a table of its own, so
-    # both are there before any trigger can fire.
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_owing.CREATE)
-    # A table from before a User's way of reading was kept beside them: the triggers write it.
     await _add_columns(connection, "visibility_owing", visibility_owing.COLUMNS)
     for table in visibility_sums.TABLES:
         await connection.execute(table)
@@ -495,13 +464,11 @@ async def _drop_retired_step_views(connection: Connection) -> None:
 
 
 async def refresh_everything(connection: Connection) -> None:
-    """Rebuild every stored answer from the facts, without the triggers in the way."""
     await _drop_triggers(connection)
     await connection.execute(visibility_walls.CREATE)
     await visibility_settled.start_empty(connection)
     await connection.execute(visibility_refill.CREATE)
     await connection.execute(visibility_refill.CLEAR)
-    # Every count below is made from the rows, so the counts by kind of file hold every file.
     await visibility_by_media.make_whole(connection)
     await connection.execute(_CLEAR_ANCESTRY)
     await connection.execute(_FILL_ANCESTRY)
@@ -524,8 +491,6 @@ async def refresh_everything(connection: Connection) -> None:
     await _create_triggers(connection)
 
 
-# The expected rows go into a temporary table: as a CTE read twice it is re-run per row. It stays,
-# emptied: making or dropping one has every statement compiled again.
 _EXPECTED_ROWS = _filled(
     "INSERT INTO visibility_expected (user_id, asset_id, concealed) <<ROWS>>",
     ROWS=_filled(_VERDICT_ROWS, PAIRS=_EVERY_USER_EVERY_FILE),
@@ -536,7 +501,6 @@ Difference = tuple[str, str, str | None, int | None]
 
 
 async def _compared(connection: Connection, statements: Sequence[str]) -> list[Difference]:
-    """What each comparison finds against the rows the facts give, worked out here once."""
     found: list[Difference] = []
     for statement in (*_EMPTY_EXPECTED_ROWS, _CLEAR_PLACES, _FILL_EVERY_PLACE):
         await connection.execute(statement)
@@ -557,13 +521,10 @@ async def _compared(connection: Connection, statements: Sequence[str]) -> list[D
 
 
 async def row_differences(connection: Connection) -> list[Difference]:
-    """The stored rows that disagree with the facts, each `missing` or `extra`. No count is read:
-    a caller that must know the counts are true asks `differences`."""
     return await _compared(connection, (_DIFFERENCES,))
 
 
 async def differences(connection: Connection) -> list[Difference]:
-    """Every way the stored answers disagree with the facts; a whole-library check."""
     return await _compared(
         connection,
         (
@@ -577,9 +538,6 @@ async def differences(connection: Connection) -> list[Difference]:
             visibility_newest.DIFFERENCES,
         ),
     )
-
-
-# --- the component -------------------------------------------------------------------------------
 
 
 async def initialize(connection: Connection, on_disk: int) -> None:
@@ -626,14 +584,6 @@ async def _timed_columns(connection: Connection, _on_disk: int) -> None:
 
 
 def _steps() -> tuple[tuple[int, int, _Step], ...]:
-    """(from, before, step), in order: a step runs for a library at a version from `from` up to
-    and not including `before`. The counts by kind of file are marked unfilled before any step
-    that fills counts, unless a rebuild below makes them whole.
-
-    A version whose only change was the triggers' text has no step of its own (21, 24, 26, 30):
-    every step that ends below 28 writes the triggers as they are now, so the last of them leaves
-    each library with the same triggers. The last step writes them with the table they record
-    a filing in."""
     by = visibility_by_media
     return (
         (1, 21, _alone(by.mark_unfilled)),
@@ -689,132 +639,91 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
 
 
 async def call_what_every_hide_does(connection: Connection) -> None:
-    """The version 56 step, safe to run again: the triggers of a grant and of a hide rewritten to
-    call what they did in place. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.hides_called")
 
 
 async def list_no_file_for_a_show(connection: Connection) -> None:
-    """The version 55 step, safe to run again: the triggers rewritten so a thing shown again reads
-    none of its files for what only a hide does. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.shows_list_nothing")
 
 
 async def pass_over_copies_nobody_has(connection: Connection) -> None:
-    """The version 54 step, safe to run again: the triggers rewritten so a copy going decides
-    nothing where nobody has its file. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.copies_passed_over")
 
 
 async def keep_the_total_whole(connection: Connection) -> None:
-    """The version 53 step, safe to run again: the triggers rewritten so the library total of a User
-    owed a large loss moves with their rows, and the total of each User owed one now made from
-    their rows. No other count is read or moved, and what is owed to them stays owed."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     for statement in visibility_owing.NEVER_OWED:
-        # nosemgrep: sift-no-string-built-sql (module constants)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(statement)
     log.info("visibility.total_kept_whole")
 
 
 async def page_large_narrowings(connection: Connection) -> None:
-    """The version 50 step, safe to run again: a filing says whether it takes, and the triggers
-    are rewritten to leave a large narrowing's files to the pages of its press. Nothing stored is
-    read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.narrowings_paged")
 
 
 async def add_up_large_losses(connection: Connection) -> None:
-    """The version 52 step, safe to run again: the tables of what a large loss owes added up by
-    thing, and the triggers and views rewritten to them. A file owed now stays owed until the
-    pages behind the start add it up; nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.losses_added_up")
 
 
 async def lead_with_the_folders_above(connection: Connection) -> None:
-    """The version 51 step, safe to run again: the triggers rewritten so a place is decided from
-    the folders above it and not from every folder a User is given or hides, and a file from its
-    Sites and not from every Site they hide. The rules are the same, so nothing stored is read or
-    moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.places_led_by_folders")
 
 
 async def read_only_what_a_thing_going_is_under(connection: Connection) -> None:
-    """The version 49 step, safe to run again: the triggers rewritten so a Site or folder going
-    reads the waiting files only where one can read through it. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.going_reads_its_own")
 
 
 async def page_large_hides(connection: Connection) -> None:
-    """The version 48 step, safe to run again: the table of the hides under way, and the triggers
-    rewritten to leave a hide of many files to the pages of its press. Nothing stored is read or
-    moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.hides_paged")
 
 
 async def number_the_moves(connection: Connection) -> None:
-    """The version 47 step, safe to run again: the moves that wait are numbered and each waiting
-    file keeps the first it waits on, so several wait together, and the triggers and the views of
-    what is owed are rewritten to it. A move waiting now goes on waiting; no answer is read or
-    moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.moves_numbered")
 
 
 async def record_what_arrives(connection: Connection) -> None:
-    """The version 46 step, safe to run again: the tables of what newly reached a guest and of who
-    is being decided, and the triggers rewritten to keep them. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.arrivals_recorded")
 
 
 async def band_sizes_in_thousands(connection: Connection) -> None:
-    """The version 45 step, safe to run again: a file's size band is cut in thousands, as sizes are
-    said on screen. The triggers and the views are rewritten to the new cuts, and the counts of
-    the files' measures are dropped and filled again after start-up. A library from before those
-    counts were kept has none to drop."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
-    # With the triggers there, as a wall's totals follow its counts by one.
     for statement in visibility_by_media.MEASURES_STARTED_OVER:
-        # nosemgrep: sift-no-string-built-sql (module constants filled with module constants)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(statement)
     await visibility_due.write_views(connection, _due_views())
     log.info("visibility.sizes_in_thousands")
 
 
 async def hide_without_staging(connection: Connection) -> None:
-    """The version 44 step, safe to run again: the triggers rewritten so a hide of many files writes
-    each file's row and what is owed of it, and no list of them first. A hide leaves the same rows,
-    so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.hides_unstaged")
 
 
 async def read_what_is_still_theirs(connection: Connection) -> None:
-    """The version 43 step, safe to run again: how each owing User is read is kept beside them,
-    the triggers rewritten to decide it as they owe, and the views of what is owed to read it. A
-    User owing from before is read from what is owed, as before. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     await visibility_due.write_views(connection, _due_views())
@@ -822,28 +731,18 @@ async def read_what_is_still_theirs(connection: Connection) -> None:
 
 
 async def leave_what_is_taken(connection: Connection) -> None:
-    """The version 42 step, safe to run again: the table a move lists the files it takes from a User
-    in, and the triggers rewritten so their order keys and words follow in pages. The rules are the
-    same, so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.taken_files_left")
 
 
 async def owe_large_losses(connection: Connection) -> None:
-    """The version 41 step, safe to run again: the triggers rewritten so a write that takes many
-    files from a User owes them to the counts it leaves, and the views every read of the counts
-    takes them off by; and to keep how each file came to be enriched, filled after start-up. The
-    rules are the same, so nothing stored is read or moved; a refill under way goes on."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.large_losses_owed")
 
 
 async def keep_the_newest(connection: Connection) -> None:
-    """The version 40 step, safe to run again: the triggers rewritten to keep each folder's newest
-    file and the panel's columns in `visibility_by_link`, both filled in pages after start-up.
-    Nothing stored is read whole here."""
     await _drop_triggers(connection)
     await visibility_newest.mark_to_find(connection)
     await _create_triggers(connection)
@@ -851,55 +750,36 @@ async def keep_the_newest(connection: Connection) -> None:
 
 
 async def refill_who_lost_many(connection: Connection) -> None:
-    """The version 39 step, safe to run again: the triggers rewritten so a grant leaves its counts
-    to the rule every write ends with. The rules are the same, so nothing stored is read or
-    moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.lost_files_refilled")
 
 
 async def record_told_moves(connection: Connection) -> None:
-    """The version 38 step, safe to run again: the triggers rewritten so a move of many files a
-    grant or a hide tells a User of is recorded too, and a person's nationality changing is one.
-    The rules are the same, so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.told_moves_recorded")
 
 
 async def record_quiet_moves(connection: Connection) -> None:
-    """The version 37 step, safe to run again: the tables a move of many files that changes no
-    answer records its fact and its files in, and the triggers rewritten so its write records
-    them and its counts follow in pages. The rules are the same, so nothing stored is read or
-    moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.quiet_moves_recorded")
 
 
 async def fold_on_the_key(connection: Connection) -> None:
-    """The version 36 step, safe to run again: the triggers rewritten so every fold reads its
-    files' members on the key. The rules are the same, so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.fold_on_the_key")
 
 
 async def owe_large_moves(connection: Connection) -> None:
-    """The version 35 step, safe to run again: the triggers rewritten so a page of owed files is
-    folded from its files, as a write of many pairs now owes its counts past it. The rules are the
-    same, so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.large_moves_owed")
 
 
 async def count_the_columns(connection: Connection) -> None:
-    """The version 34 step, safe to run again: the triggers rewritten to keep the folder column by
-    subtree every way it is kept, each file's orientation and its people's nationalities, which
-    the fill after start-up makes; the folder counts kept by a folder's own files dropped. Nothing
-    stored is read whole here."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     await visibility_by_media.restart_columns(connection)
@@ -907,28 +787,18 @@ async def count_the_columns(connection: Connection) -> None:
 
 
 async def decide_a_filing_once(connection: Connection) -> None:
-    """The version 32 step, safe to run again: the table a filing under a thing granted or hidden
-    is recorded in, and the triggers rewritten so its answers are decided once, when its write
-    ends, and its row reads the counts over its own table alone. The rules are the same, so
-    nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.filings_decided_once")
 
 
 async def list_read_files_once(connection: Connection) -> None:
-    """The version 33 step, safe to run again: the table a fold lists in the files whose members
-    it reads again, and the triggers rewritten to read that list. Nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.read_files_listed_once")
 
 
 async def count_files_under_folders(connection: Connection) -> None:
-    """The version 29 step, safe to run again: a folder's count is its files, each once, with a
-    copy anywhere under it whatever that copy's status, as `in:` reads the folder. The triggers
-    rewritten, and the count made again one User at a time, so each statement reads one User's
-    rows; the walls' totals then made from the counts."""
     folder = next(one for one in counted() if one.kind == _FOLDER_KIND)
     fill = _one_user_kind_fill(folder)
     await _drop_triggers(connection)
@@ -948,39 +818,24 @@ async def count_files_under_folders(connection: Connection) -> None:
 
 
 async def refill_by_user(connection: Connection) -> None:
-    """The version 28 step, safe to run again: the table a User's refill is marked in, and the
-    triggers rewritten so a large narrowing, a large hide, a role taken away and a whole-library
-    grant drop the User's counts in their press and refill them after it (`visibility_refill`);
-    a large show, a role given and a new admin file their rows after it. The rules are the same,
-    so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.refilled_by_user")
 
 
 async def withdraw_large_narrowings(connection: Connection) -> None:
-    """The version 27 step, safe to run again: the triggers rewritten so the verdict probes the
-    grants on each thing a file belongs to (`LOGICAL_BITS`), and a large narrowing takes its rows
-    away in its press and is filed after it (`visibility_deferred.NARROWING`). The rules are the
-    same, so nothing stored is read or moved."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.narrowings_withdrawn")
 
 
 async def count_by_thing(connection: Connection) -> None:
-    """The version 25 step, safe to run again: the triggers rewritten to keep the panel's columns
-    under each Site and person, which the fill after start-up makes (`visibility_by_thing`).
-    Nothing stored is read whole here, so a library of any size starts immediately."""
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.by_thing_kept")
 
 
 async def count_by_file(connection: Connection) -> None:
-    """The version 23 step, safe to run again: the triggers rewritten to keep each file's type and
-    Sites, whole and per kind of file, which the fill after start-up makes; and the same of what
-    each user viewed, made from the views, so its cost follows them and not the library."""
     by_kind = {one.kind: one for one in counted()}
     viewed = [by_kind[kind] for kind in visibility_by_viewed.VIEWED_FILE_KINDS]
     rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, viewed)
@@ -994,9 +849,6 @@ async def count_by_file(connection: Connection) -> None:
 
 
 async def count_the_views(connection: Connection) -> None:
-    """The version 22 step, safe to run again: the counts of what each user viewed, made from the
-    stored rows, and the triggers rewritten to keep them. Read from the views, so its cost follows
-    how many files were viewed, not the library."""
     by_kind = {one.kind: one for one in counted()}
     viewed = [by_kind[kind] for kind in visibility_by_viewed.VIEWED_KINDS]
     rows = _every_kind_joined(_ENTITY_COUNT_ROWS_ONE, viewed)
@@ -1004,7 +856,6 @@ async def count_the_views(connection: Connection) -> None:
     for one in viewed:
         await connection.execute(_filled(_DROP_KIND_COUNTS, KIND=one.kind))
     await connection.execute(_filled(_filled(_FILL_ENTITY_COUNTS, ROWS=rows), SCOPE=""))
-    # The walls' totals, which the triggers on the counts keep, made from the counts as filled.
     await visibility_walls.fill(connection)
     await _create_triggers(connection)
     log.info("visibility.views_counted")
@@ -1018,16 +869,13 @@ async def _size_the_counts(connection: Connection) -> None:
 
 
 async def _add_columns(connection: Connection, table: str, columns: Sequence[str]) -> None:
-    """Each count column where it is missing, so a step stopped half way can run again."""
     for column in columns:
         if not await column_exists(connection, table, column):
-            # Module constants filled with module constants: nothing from run time.
             # nosemgrep: sift-no-string-built-sql
             await connection.execute(_ADD_COLUMN.format(table=table, column=column))
 
 
 async def time_the_counts(connection: Connection) -> None:
-    """The version 15 step, safe to run again."""
     await _drop_triggers(connection)
     await connection.execute(_CLEAR_ENTITY_COUNTS)
     await connection.execute(_built().fill_every_entity_count)
@@ -1037,8 +885,6 @@ async def time_the_counts(connection: Connection) -> None:
 
 
 async def share_the_steps(connection: Connection) -> None:
-    """The version 14 step: rewrite in place only where every trigger is version 13's, else
-    rebuild."""
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT)
     present = {str(row[0]): _body_of(str(row[1])) for row in rows}
     shared = {name: _body_of(ddl) for name, _table, ddl in _built().triggers}
@@ -1056,7 +902,6 @@ async def share_the_steps(connection: Connection) -> None:
 
 
 async def _create_pair_counts(connection: Connection) -> None:
-    """The pair table, its indexes and the partner totals; idempotent."""
     await connection.execute(_CREATE_PAIR_COUNTS)
     await connection.execute(_CREATE_PAIR_COUNTS_B_INDEX)
     await connection.execute(_CREATE_PAIR_COUNTS_EMPTY_INDEX)
@@ -1064,7 +909,6 @@ async def _create_pair_counts(connection: Connection) -> None:
 
 
 async def _every_way_declared(connection: Connection) -> None:
-    """Refuse the start where a table files are enriched off was not declared before it."""
     for table in SLICE_TABLES:
         if table not in WAYS and await column_exists(connection, table, "asset_id"):
             raise DatabaseError(
@@ -1074,14 +918,12 @@ async def _every_way_declared(connection: Connection) -> None:
 
 
 async def keep_true(connection: Connection) -> None:
-    """Every boot: the triggers and the ancestry match this build, or every answer is rebuilt."""
     await _every_way_declared(connection)
     await visibility_arrivals.ask_again(connection)
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT)
     present = {str(row[0]): _body_of(str(row[1])) for row in rows}
     wanted = {name: _body_of(ddl) for name, _table, ddl in _built().triggers}
     missing = [name for name, body in wanted.items() if present.get(name) != body]
-    # A trigger no build named is reported, and rebuilds every boot until it is retired.
     stale = sorted(name for name in present if name not in wanted)
     unknown = [name for name in stale if name not in RETIRED_TRIGGERS]
     if missing or stale:
@@ -1091,7 +933,6 @@ async def keep_true(connection: Connection) -> None:
         if not await visibility_made.by_a_build(connection):
             await refresh_everything(connection)
             return
-        # A set a build wrote kept the counts true: rewritten, nothing rebuilt.
         await visibility_made.drop(connection, stale)
         await _drop_triggers(connection)
         await _create_triggers(connection)
@@ -1103,7 +944,6 @@ async def keep_true(connection: Connection) -> None:
         await refresh_everything(connection)
         return
     await visibility_hiding.finish_at_start(connection)
-    # A commit that went round the hook left its filings undecided.
     if await visibility_settled.decide_once(connection):
         log.warning("visibility.undecided_settled")
     await visibility_settled.fold_what_is_owed(connection)

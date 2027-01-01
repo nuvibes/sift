@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A download being followed when the session it was started in ends. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/api/client', async (importOriginal) => ({

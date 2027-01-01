@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The day's first and last file, new favourites and files come back to, the sittings with Sift
-and the downloads: the statements and the access layer's readers, registered in
-`metrics.STATEMENTS`.
-"""
 
 from __future__ import annotations
 
@@ -13,11 +9,6 @@ from sift.kernel.access import arrivals
 from sift.kernel.access.arrivals import Fetch
 from sift.kernel.db import Row
 
-# The first file viewed outside Theater that day and the last, each as the MOMENT (seconds, the
-# tables' own clock) its sitting began or stopped accruing, so a sitting at 00:00 is never a zero
-# read as hidden. At most two rows each: the first (or last) of all, and, when that file is
-# hidden, the first (or last) that is not, so a locked reader still has one to draw. A hidden
-# file's row is wholly hidden.
 FIRST_FILE = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -73,8 +64,6 @@ SELECT asset_id AS key, ended_at AS whole, CASE WHEN hid THEN ended_at ELSE 0 EN
 """
 
 
-# A file never sat with before this day (outside Theater) and viewed three times or more in it:
-# the value is its views that day.
 NEW_FAVOURITES_FILE = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -102,8 +91,6 @@ HAVING COUNT(*) >= 3
 """
 
 
-# A file viewed this day whose previous sitting (outside Theater) was 180 days or more before:
-# the value is the days between.
 REDISCOVERED_FILE = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -132,13 +119,6 @@ SELECT asset_id AS key, unixepoch(first, 'unixepoch', 'localtime') / 86400 - uni
 """
 
 
-# A visit to Sift on one device (`app_sessions`) as its time in Sift: its pages' time in front,
-# filed on the day each page opened as `front_ms:screen` files it, and its views over a page (the
-# panel), cut at midnight as `viewed_ms` cuts them. A view is the visit's whose User and device it
-# shares and which it began in, or within the visit gap after (`capture.SESSION_GAP_MS`), since a
-# page's last report stops where a file covered it. A view in the corner or in Theater plays while
-# a page is in front and is in that page's time already; one with no device is no visit's. Nothing
-# in it names a thing, so none of it is hidden.
 SESSION_MS_SESSION = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -176,7 +156,6 @@ SELECT session AS key, SUM(ms) AS whole, 0 AS hidden
 """
 
 
-# The pages opened in each session this day; a page about something hidden is the hidden part.
 SESSION_PAGES_SESSION = """
 SELECT g.app_session_id AS key, COUNT(*) AS whole, SUM(g.hidden) AS hidden
   FROM page_visits g
@@ -185,8 +164,6 @@ SELECT g.app_session_id AS key, COUNT(*) AS whole, SUM(g.hidden) AS hidden
 """
 
 
-# Downloads that finished this day, and their files' bytes: the access layer's, for the reason the
-# arrivals are (a downloaded file's size is on the permission-carrying row).
 async def downloads(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
     return await arrivals.downloads_finished(
         fetch, user_id=str(params["user"]), start=int(params["start"]), end=int(params["end"])

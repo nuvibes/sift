@@ -1,5 +1,3 @@
-/* A file view closed for good lets go of the list it walked; one handed to the corner keeps it. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ pushState: vi.fn(), replaceState: vi.fn() }));

@@ -1,5 +1,3 @@
-/* The door the backend on THIS machine asks its own shell through. */
-
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -12,7 +10,6 @@ import type { StorageReport } from './storage';
 import type { UpdateOutcome } from './update';
 import type { ShellLog } from './verbs';
 
-/** Whether the library is offered to the network, as this shell knows it. */
 export interface LinkSharing {
 	enabled: boolean;
 	live: boolean;
@@ -20,63 +17,44 @@ export interface LinkSharing {
 	port: number;
 }
 
-/** What the backend may ask this shell to read or do. Handed in by `main`, which owns each one. */
 export interface ShellActs {
-	/** What this computer is called on its network, for "Sift is restarting on <name>". */
 	machine(): string | null;
-	/** The login item. Null where this copy cannot register one (a checkout). */
 	startup: StartWithWindows | null;
-	/** Whether the library is offered to the network. */
 	sharing(): LinkSharing;
-	/** Whether Windows lets other computers reach the port. A plain read, no rights needed. */
 	firewall(): Promise<FirewallReport>;
-	/** Windows' own prompt is raised on this screen, and what is true afterwards is answered. */
 	openFirewall(scope: FirewallScope): Promise<FirewallReport>;
-	/** Offer the library to the network or stop. Restarts the backend, so it is answered first. */
 	setSharing(on: boolean): Promise<Deferred<Settled>>;
-	/** Where the two storage folders are, and what the last move asked over this link came to. */
 	storage(): Promise<LinkStorage>;
-	/** Move both folders into `folder`: refused in words before anything stops, or answered first. */
 	moveStorage(folder: string): Promise<Deferred<Settled>>;
-	/** Read the feed, check the signature, and open the installer of a NEWER release on this screen. */
 	update(): Promise<Deferred<UpdateOutcome>>;
-	/** The end of this shell's own log. */
 	log(lines: number): ShellLog;
-	/** Every library this copy has opened, and which one is open. */
 	libraries(): LibraryList;
-	/** Open a library this copy has opened before: refused in words, or answered first. */
 	openLibrary(dataDir: string): Promise<Deferred<Settled>>;
 }
 
-/** An act that stops the backend asking for it. */
 export interface Deferred<T> {
 	answer: T;
 	after?: () => Promise<void>;
 }
 
-/** The storage folders, and what the last move asked over this link came to (null: none asked). */
 export interface LinkStorage extends StorageReport {
 	lastMove: Settled | null;
 }
 
-/** Where the backend reaches the link, handed to it in its environment. */
 export interface ShellLink {
 	url: string;
 	token: string;
 	close(): Promise<void>;
 }
 
-/** The facts the backend reads in one ask. */
 export interface ShellFacts {
 	machine: string | null;
 	startsWithWindows: boolean | null;
 	sharing: LinkSharing;
 }
 
-/** A body larger than this is refused unread: every act takes one word. */
 const MAX_BODY = 1024;
 
-/** Whether the secret the request carries is this launch's. Constant time, so a guess learns nothing. */
 export function carriesToken(header: string | undefined, token: string): boolean {
 	if (typeof header !== 'string' || !header.startsWith('Bearer ')) return false;
 	const given = Buffer.from(header.slice('Bearer '.length));
@@ -93,7 +71,6 @@ function answer(response: http.ServerResponse, status: number, body: unknown): v
 	response.end(text);
 }
 
-/** What a body too large to be one word reads as: refused, and never parsed. */
 const TOO_BIG = Symbol('too-big');
 
 function readBody(request: http.IncomingMessage): Promise<unknown> {
@@ -119,14 +96,12 @@ function readBody(request: http.IncomingMessage): Promise<unknown> {
 	});
 }
 
-/** The field `name` of a parsed body, or undefined when the body is not an object. */
 function field(body: unknown, name: string): unknown {
 	return typeof body === 'object' && body !== null
 		? (body as Record<string, unknown>)[name]
 		: undefined;
 }
 
-/** What one ask comes to: the answer, and what runs once it has left. */
 export interface Done {
 	status: number;
 	body: unknown;
@@ -139,12 +114,10 @@ function deferred<T>(taken: Deferred<T>): Done {
 	return done;
 }
 
-/** A string that is not empty, or null: the one shape a folder named over the link can have. */
 function named(value: unknown): string | null {
 	return typeof value === 'string' && value !== '' ? value : null;
 }
 
-/** Everything the backend may ask, by method and path. */
 export async function act(
 	acts: ShellActs,
 	method: string,
@@ -160,7 +133,6 @@ export async function act(
 	);
 }
 
-/** The asks about this machine: its facts, sign-in start, firewall and sharing. */
 async function machineAct(
 	acts: ShellActs,
 	method: string,
@@ -176,8 +148,6 @@ async function machineAct(
 		return { status: 200, body: facts };
 	}
 	if (method === 'PUT' && path === '/start-with-windows') {
-		/* Checked against `true` rather than cast, as the page's own verb is: it adds a program
-		   to what this machine runs at every sign-in. */
 		const on = field(body, 'on') === true;
 		const now = acts.startup?.write(on) ?? null;
 		log.info('shell_link.start_with_windows', { on, now });
@@ -192,7 +162,6 @@ async function machineAct(
 		return { status: 200, body: await acts.openFirewall(scope) };
 	}
 	if (method === 'PUT' && path === '/sharing') {
-		/* Against `true`, as the page's own switch is: on opens the library to the network. */
 		const on = field(body, 'on') === true;
 		log.info('shell_link.sharing', { on });
 		return deferred(await acts.setSharing(on));
@@ -200,7 +169,6 @@ async function machineAct(
 	return null;
 }
 
-/** The asks about the library: its folders, an update, the log and the libraries. */
 async function storageAct(
 	acts: ShellActs,
 	method: string,
@@ -217,8 +185,6 @@ async function storageAct(
 		return deferred(await acts.moveStorage(folder));
 	}
 	if (method === 'POST' && path === '/update') {
-		/* Whatever the body says is not read: the feed, the key and the version this copy is are
-		   the shell's own, so no ask can name what gets installed. */
 		log.info('shell_link.update', {});
 		return deferred(await acts.update());
 	}
@@ -237,8 +203,6 @@ async function storageAct(
 	return null;
 }
 
-/** Open the link for this launch. One per shell, before the backend starts, so every start of the
- * backend (a restart, a library switch) is handed the same address and secret. */
 export function openShellLink(
 	acts: ShellActs,
 	token: string = randomBytes(32).toString('hex')
@@ -262,8 +226,6 @@ export function openShellLink(
 				const done = await act(acts, request.method ?? '', path, body);
 				const after = done.after;
 				if (after !== undefined) {
-					/* Once the answer has left, and not before: the request waiting on it
-					   belongs to the backend this is about to stop. */
 					response.once('finish', () => {
 						void after().catch((error: unknown) => {
 							log.warning('shell_link.after_failed', {
@@ -285,8 +247,6 @@ export function openShellLink(
 	});
 	return new Promise((resolve, reject) => {
 		server.once('error', reject);
-		/* Port 0: the operating system picks a free one, so there is no second fixed number to
-		   collide with another program, and nothing outside this machine can reach it. */
 		server.listen(0, '127.0.0.1', () => {
 			const { port } = server.address() as AddressInfo;
 			resolve({

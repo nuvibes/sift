@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each person's reference counts, kept by the writes to `face_references`: equal to a count of
-the references after every kind of write; and the boot putting back a kept trigger a table
-rebuild dropped, with what it keeps worked out again."""
 
 from __future__ import annotations
 
@@ -51,14 +48,12 @@ async def test_the_kept_counts_follow_every_write(temp_db: Database) -> None:
         await _reference(connection, "r4", "p2", "added")
         assert await _agree(connection) == [("p1", 1, 1), ("p2", 1, 0)]
 
-        # A starter retired, one put back in use, an origin changed, a reference moved.
         await connection.execute("UPDATE face_references SET retired_at = 9 WHERE id = 'r2'")
         await connection.execute("UPDATE face_references SET retired_at = NULL WHERE id = 'r3'")
         await connection.execute("UPDATE face_references SET origin = 'pack' WHERE id = 'r3'")
         await connection.execute("UPDATE face_references SET person_id = 'p3' WHERE id = 'r4'")
         assert await _agree(connection) == [("p1", 1, 0), ("p2", 1, 0), ("p3", 1, 0)]
 
-        # Removed, and a person gone with hers: no row is left at nought.
         await connection.execute("DELETE FROM face_references WHERE id = 'r1'")
         await connection.execute("DELETE FROM people WHERE id = 'p3'")
         assert await _agree(connection) == [("p2", 1, 0)]
@@ -84,7 +79,6 @@ async def test_the_roster_reads_the_kept_counts(temp_db: Database, tmp_path: Pat
         await connection.execute("UPDATE people SET name = 'Ada' WHERE id = 'p1'")
         await _reference(connection, "r1", "p1", "confirmed")
         await _reference(connection, "r2", "p1", "seed")
-        # The count says what the roster answers, not the references themselves.
         await connection.execute("UPDATE face_reference_counts SET faces = 7")
 
     assert await Store(temp_db, data_dir=tmp_path).roster() == [("p1", "Ada", 7, 1)]
@@ -95,7 +89,6 @@ async def test_the_boot_puts_back_a_kept_trigger_a_rebuild_dropped(temp_db: Data
         await _library(connection)
         for name in ("face_reference_counted", "face_pile_unnamed_added"):
             await connection.execute(f"DROP TRIGGER {name}")  # nosemgrep: sift-no-string-built-sql
-        # Written while they were gone: neither count moved.
         await _reference(connection, "r1", "p1", "confirmed")
         await _face(connection, "t1", "g1", None)
         await faces_schema.keep_the_kept_triggers(connection)
@@ -121,9 +114,6 @@ async def test_the_boot_writes_nothing_while_every_kept_trigger_stands(temp_db: 
 async def test_a_persons_page_is_a_seek_with_no_sort_and_no_throwaway_index(
     temp_db: Database,
 ) -> None:
-    """Seeded with the skew of a real library (one person holding most faces, many references),
-    then analysed: the page reads her faces in order by an index, and which faces gave a
-    reference is a seek per crop, never an index SQLite builds over every reference."""
     async with temp_db.write() as connection:
         await _library(connection)
         for number in range(400):

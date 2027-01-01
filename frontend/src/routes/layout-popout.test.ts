@@ -1,4 +1,3 @@
-/* The player's own window: the session's page, the player alone, and never a launch. */
 import { expect, it } from 'vitest';
 
 import source from './+layout.svelte?raw';

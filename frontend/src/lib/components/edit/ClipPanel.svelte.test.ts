@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ClipPanel from './ClipPanel.svelte';
 
-/* A ten-minute video on a track 1000 px wide: one pixel is 600 ms. */
 const DURATION_MS = 600_000;
 
 let shown: ReturnType<typeof mount> | null = null;

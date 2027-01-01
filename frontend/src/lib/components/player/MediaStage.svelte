@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The box an asset is shown in, whatever it is: a fixed shape, so the window never jumps; one
-	 * element, so fullscreen survives Next onto a photograph; and Next and Previous live here, so a
-	 * still has them too. The media and controls come in as snippets.
-	 */
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/common';
@@ -15,14 +10,7 @@
 
 	interface Props {
 		media: Snippet;
-		/**
-		 * On the bar's wake, resting longer: a sentence takes longer to read than a bar to aim at.
-		 */
 		notice?: Snippet;
-		/**
-		 * What can be dragged out to another application. Here, not on a tile, whose drag
-		 * organises; absent means no drag-out.
-		 */
 		asset?: { id: string; filename: string };
 	}
 
@@ -35,26 +23,16 @@
 
 	let stage = $state<HTMLElement | null>(null);
 	let isFullscreen = $state(false);
-	/** Fills the WINDOW where the browser lets only a video fill the screen (an iPhone). */
 	let filling = $state(false);
-	/** False once the pointer has gone idle; see `wake`. */
 	let controlsUp = $state(true);
-	/** Put away by a tap: the viewer round the stage reads the mark and goes with it. */
 	let alone = $state(false);
 	let idleTimer: ReturnType<typeof setTimeout> | null = null;
 	let noticeUp = $state(true);
 	let noticeTimer: ReturnType<typeof setTimeout> | null = null;
-	/* A touch screen has no pointer to rest, so its bar hides only on a phone, over a clip that is
-	   playing, where a tap brings it back. Read once on mount. */
 	let hoverCapable = false;
 	let playing = false;
-	/* A menu the controls opened is up. The page shield under it reads to the stage as the pointer
-	   leaving, so neither clock may run until the menu has gone. */
 	let kept = false;
 
-	/*
-	 * Put the controls back and restart the idle clock; except on touch, where the bar stays put.
-	 */
 	function wake() {
 		if (leftTimer) clearTimeout(leftTimer);
 		leftTimer = null;
@@ -70,7 +48,6 @@
 		noticeTimer = setTimeout(() => (noticeUp = false), NOTICE_IDLE_MS);
 	}
 
-	/* On a phone a finger on the picture is a stroke, a pinch or a tap, and only the tap wakes it. */
 	function moved(event: PointerEvent) {
 		if (!(phoneWidth.yes && event.pointerType === 'touch')) wake();
 	}
@@ -89,19 +66,13 @@
 		if (phoneWidth.yes) wake();
 	}
 
-	/*
-	 * The pointer has left the picture: the controls go a second later rather than on the idle
-	 * clock.
-	 */
 	const LEFT_MS = 1000;
 
 	let leftTimer: ReturnType<typeof setTimeout> | null = null;
 
-	/* A class rather than `:hover`, so it can stay true for a second after leaving. */
 	let pointed = $state(false);
 
 	function left(event?: PointerEvent) {
-		/* A finger lifting is not looking away: on a phone the bar stays. */
 		if (event?.pointerType === 'touch' && (phoneWidth.yes || !(isFullscreen || filling))) return;
 		if (kept) return;
 		if (idleTimer) clearTimeout(idleTimer);
@@ -114,7 +85,6 @@
 	}
 
 	function hold(event?: PointerEvent) {
-		/* Stopped here, or a move over the bar would restart the clock meant to stop. */
 		event?.stopPropagation();
 		if (leftTimer) clearTimeout(leftTimer);
 		leftTimer = null;
@@ -131,10 +101,6 @@
 		else if (controlsUp) wake();
 	}
 
-	/*
-	 * `document.fullscreenElement` is asked: Escape, F11 and the browser leave without passing
-	 * here.
-	 */
 	function toggleFullscreen() {
 		if (filling) {
 			filling = false;
@@ -145,7 +111,6 @@
 			void document.exitFullscreen?.();
 			return;
 		}
-		// The stage, its video (an iPhone), or the window where neither may (`fullscreen.ts`).
 		if (stage && !enterFullscreen(stage)) {
 			filling = true;
 			wake();
@@ -177,7 +142,6 @@
 		hoverCapable = window.matchMedia?.('(hover: hover)')?.matches ?? false;
 		const onFullscreen = () => {
 			isFullscreen = document.fullscreenElement === stage;
-			// Leaving puts the bar back, so it never stays faded with no way to bring it back.
 			wake();
 		};
 		document.addEventListener('fullscreenchange', onFullscreen);
@@ -188,10 +152,6 @@
 	});
 </script>
 
-<!--
-`onpointermove` here so moving over the controls counts as activity. The stage is not itself
-draggable, so `ondragstart` only runs for a drag that began on the media, never the scrub bar.
--->
 <div
 	class="stage"
 	class:fullscreen={isFullscreen || filling}
@@ -213,9 +173,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 	{@render media()}
 
 	{#if notice}
-		<!--
-		Held up while the pointer is on it, so it cannot fade from under somebody reading it.
-		-->
 		<div
 			class="notice"
 			class:up={noticeUp}
@@ -230,21 +187,14 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 </div>
 
 <style>
-	/* A fixed height: a tall clip letterboxes rather than resizing the window. */
 	.stage {
 		position: relative;
 		block-size: var(--stage-height, min(60vh, 520px));
 		background: var(--sift-bg);
-		/*
-		 * The frame's corner, published for the rounding and the progress line (`Player.svelte`).
-		 */
 		--frame-corner: var(--stage-radius, var(--radius-xl));
 		border-radius: var(--frame-corner);
 		overflow: hidden;
-		/*
-		 * One clip for the picture and the frost: Chromium lets a backdrop filter escape `overflow:
-		 * hidden`.
-		 */
+		/* quirk: Chromium lets a backdrop filter escape overflow: hidden */
 		clip-path: inset(0 round var(--frame-corner));
 	}
 
@@ -257,11 +207,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		clip-path: none;
 	}
 
-	/*
-	 * Everything a stage holds fits the box, `contain`, never cropped: a video, an image, and a GIF
-	 * drawn on a `<canvas>` (`$lib/player/animation`) at its own pixel size. `MiniPlayer` names the
-	 * same three.
-	 */
 	.stage :global(:is(video, img, canvas)) {
 		inline-size: 100%;
 		block-size: 100%;
@@ -269,25 +214,16 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		background: var(--sift-bg);
 	}
 
-	/*
-	 * A global class: the stage does not know its media, only where a bar goes and when it fades.
-	 */
 	.stage :global(.player-bar) {
 		position: absolute;
 		inset: auto 0 0 0;
 		z-index: 3;
 	}
 
-	/* Chrome for the WHOLE picture rather than the strip along its bottom. */
 	.stage :global(.player-edge) {
 		position: absolute;
 		inset: 0;
 		z-index: 3;
-		/*
-		 * NEVER interactive: this layer covers the whole picture above the bar, and the moment it
-		 * takes a pointer the bar stops answering. The fades below move the CHILDREN's pointers,
-		 * never this one's.
-		 */
 		pointer-events: none;
 	}
 
@@ -295,10 +231,8 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		pointer-events: auto;
 	}
 
-	/* Drawn whenever the bar is not, never both; under it, so the two cross cleanly. */
 	.stage :global(.player-progress) {
 		position: absolute;
-		/* On the bottom edge, stopping where it meets each curve (`Player.svelte`). */
 		inset-block-end: 0;
 		z-index: 2;
 		opacity: 1;
@@ -323,10 +257,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		}
 	}
 
-	/*
-	 * A still's one control, in the corner: a full-width strip over every image would be a
-	 * permanent band.
-	 */
 	.stage :global(.still-control) {
 		position: absolute;
 		inset: auto var(--space-3) var(--space-3) auto;
@@ -335,7 +265,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		transition: opacity var(--dur-fast) var(--ease);
 	}
 
-	/* Inset past the corner radius, or the clip makes it unhoverable. */
 	.notice {
 		position: absolute;
 		inset-block-start: var(--space-5);
@@ -346,30 +275,22 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		transition: opacity var(--dur-fast) var(--ease);
 	}
 
-	/* Interactive only while up. */
 	.notice.up {
 		opacity: 1;
 		pointer-events: auto;
 	}
 
-	/* Focus as well as hover; `:has(:focus-visible)`, since `:focus-within` matches a click. */
 	.stage.pointed :global(.still-control),
 	.stage:has(:focus-visible) :global(.still-control) {
 		opacity: 1;
 	}
 
-	/*
-	 * The bar in a window: up while somebody looks, down on the idle clock (`:not(.resting)` lets
-	 * the clock win over `:hover`; keyboard focus is not clocked). `pointer-events` goes with the
-	 * opacity, or the invisible bar swallows the double-click. Only where hovering is possible.
-	 */
 	@media (hover: hover) {
 		.stage:not(.fullscreen) :global(.player-bar) {
 			opacity: 0;
 			pointer-events: none;
 		}
 
-		/* The layer fades; only the CHILDREN give up their pointers. */
 		.stage:not(.fullscreen) :global(.player-edge) {
 			opacity: 0;
 		}
@@ -378,9 +299,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 			pointer-events: none;
 		}
 
-		/*
-		 * `:has(:focus-visible)`: `:focus-within` matches a mouse click and would pin the bar up.
-		 */
 		.stage:not(.fullscreen):not(.resting).pointed :global(.player-bar),
 		.stage:not(.fullscreen):has(:focus-visible) :global(.player-bar) {
 			opacity: 1;
@@ -406,9 +324,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		clip-path: none;
 	}
 
-	/*
-	 * After the hover rule: in fullscreen `:hover` is always true, so resting wins by source order.
-	 */
 	.stage.resting :global(.player-bar),
 	.stage.resting :global(.still-control) {
 		opacity: 0;
@@ -427,7 +342,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		cursor: none;
 	}
 
-	/* The picture's own `cursor: pointer` is more specific, so it is hidden here too. */
 	.stage.resting :global(:is(video, img, canvas)) {
 		cursor: none;
 	}

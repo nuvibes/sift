@@ -1,6 +1,3 @@
-/* Import tasks: the switches on each stage's Edit page, and trying again the files a product gave up
- * on. */
-
 import { pageOf, passOf, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -36,13 +33,11 @@ vi.mock('$lib/library/importing', async (original) => ({
 	fetchFolderAnswers: async () => ({ folders: [] }),
 	foldersOutOfReach: async () => []
 }));
-/* The task list the stages' rows are drawn from. */
 vi.mock('$lib/api/client', async (original) => ({
 	...(await original<typeof import('$lib/api/client')>()),
 	api: { get: mocks.get, post: vi.fn() }
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
-/* Its own reads and its own test file; stood in for here. */
 vi.mock('./RecognitionSection.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -64,14 +59,12 @@ const ENTRIES: SettingEntry[] = [
 	}
 ];
 
-/* Each stage's rows on Activity, as the server names them. */
 const ROWS: Record<string, TaskView['rows']> = {
 	scan: [{ key: 'scan', parts: [] }],
 	generate: [{ key: 'generate', parts: [] }],
 	identify: [{ key: 'identify', parts: [] }]
 };
 
-/** Activity's page, with this many files Generate gave up on. */
 const page = (cannot = 0) =>
 	pageOf({
 		scan: passOf('Scan', record()),
@@ -116,12 +109,10 @@ const TASKS = {
 	tasks: ['scan', 'generate', 'identify'].map(taskRow)
 };
 
-/** What the two reads of the pane's rows answer: the tasks, and Activity's page. */
 function answers(activity: ReturnType<typeof page>): void {
 	mocks.get.mockImplementation(async (url: string) => (url === '/jobs' ? activity : TASKS));
 }
 
-/** The sheet with this many thumbnails waiting, and this many given up on. */
 function sheet(files: number, cannot = 0): BuildSheet {
 	const thumbnails: BuildRow = {
 		key: 'thumbnails',
@@ -152,7 +143,6 @@ async function settle() {
 	flushSync();
 }
 
-/** The pane, with the place the shell draws a stage's Edit page in. */
 async function draw() {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -192,7 +182,6 @@ beforeEach(() => {
 afterEach(() => {
 	for (const one of drawn) unmount(one);
 	drawn = [];
-	/* The open page is held by the module, so the next test would start with it up. */
 	drilldown.close();
 	vi.resetAllMocks();
 	document.body.innerHTML = '';

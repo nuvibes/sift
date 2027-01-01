@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Downloading a large file: resuming it, reporting it, and stopping it.
-
-Two things in Sift fetch hundreds of megabytes onto somebody's machine (the face models and the
-graphics-card runtime), and both go through this. Neither of their own suites is the right place
-for these: what is asserted here is true whatever is being downloaded, and a rule tested only
-through one caller is a rule the other caller can lose without anything saying so.
-
-Nothing here reaches the network. The transfer is handed a session that answers from memory, which
-is the seam the module documents and the only one either caller uses in a test.
-"""
 
 from __future__ import annotations
 
@@ -29,8 +19,6 @@ from sift.kernel import fetch
 
 
 class FakeResponse:
-    """One HTTP answer, served from memory."""
-
     def __init__(self, status: int, body: bytes, *, length: str | None = "") -> None:
         self.status = status
         self._body = body
@@ -54,8 +42,6 @@ class FakeResponse:
 
 
 class FakeSession:
-    """Answers one request, and remembers what was asked for."""
-
     def __init__(self, response: FakeResponse) -> None:
         self.response = response
         self.asked_for: dict[str, str] = {}
@@ -74,12 +60,6 @@ class FakeSession:
 
 
 def watching(seen: list[tuple[int, int]]) -> fetch.Progress:
-    """A progress callback that records and never stops the transfer.
-
-    A function rather than a lambda: `lambda w, t: (seen.append((w, t)), True)[1]` reads as clever
-    and is a type error: `append` returns None, so the tuple is being built around a value that
-    does not exist.
-    """
 
     def watch(written: int, total: int) -> bool:
         seen.append((written, total))
@@ -88,11 +68,7 @@ def watching(seen: list[tuple[int, int]]) -> fetch.Progress:
     return watch
 
 
-# --- how much is already there -------------------------------------------------------------------
-
-
 def test_a_file_that_is_not_there_counts_as_nothing_downloaded(tmp_path: Path) -> None:
-    """The first attempt and a resumed one ask the same question, so the answer cannot raise."""
     assert fetch.size_of(tmp_path / "never-started.part") == 0
 
 
@@ -104,22 +80,13 @@ def test_what_is_already_there_is_measured(tmp_path: Path) -> None:
 
 
 def test_a_directory_in_the_way_counts_as_nothing_rather_than_raising(tmp_path: Path) -> None:
-    """`stat` answers for a directory, so the guard has to be the OSError and not the absence.
-
-    This is the shape that would have made an interrupted download unresumable: anything the file
-    system refuses to size has to read as "start again", never as a crash on the way in.
-    """
     blocked = tmp_path / "blocked.part"
     blocked.mkdir()
 
     assert fetch.size_of(blocked) >= 0
 
 
-# --- a first attempt -----------------------------------------------------------------------------
-
-
 async def test_a_first_attempt_asks_for_the_whole_file(tmp_path: Path) -> None:
-    """No range header, because there is nothing to continue from."""
     payload = b"the whole thing" * 100
     partial = tmp_path / "new" / "file.part"
     session = FakeSession(FakeResponse(200, payload))
@@ -134,7 +101,6 @@ async def test_a_first_attempt_asks_for_the_whole_file(tmp_path: Path) -> None:
 
 
 async def test_the_folder_it_writes_into_is_made(tmp_path: Path) -> None:
-    """The caller names a destination, not a directory it has already prepared."""
     partial = tmp_path / "not" / "yet" / "there" / "file.part"
     session = FakeSession(FakeResponse(200, b"bytes"))
 
@@ -145,11 +111,7 @@ async def test_the_folder_it_writes_into_is_made(tmp_path: Path) -> None:
     assert partial.is_file()
 
 
-# --- resuming ------------------------------------------------------------------------------------
-
-
 async def test_a_second_attempt_asks_only_for_the_rest(tmp_path: Path) -> None:
-    """The whole point of the module: a connection dropping at 90% must not cost the 90%."""
     partial = tmp_path / "file.part"
     partial.write_bytes(b"already here")
     session = FakeSession(FakeResponse(206, b" and the rest"))
@@ -164,12 +126,6 @@ async def test_a_second_attempt_asks_only_for_the_rest(tmp_path: Path) -> None:
 
 
 async def test_a_server_that_ignores_the_range_starts_the_file_again(tmp_path: Path) -> None:
-    """A 200 to a ranged request means the whole file is arriving, not the remainder.
-
-    Appending it to what was already there would produce a file that is longer than the real one
-    and wrong in the middle, and the digest check the caller runs afterwards would be the only
-    thing that noticed, on a download that had just been paid for twice.
-    """
     partial = tmp_path / "file.part"
     partial.write_bytes(b"stale prefix")
     session = FakeSession(FakeResponse(200, b"the whole file"))
@@ -184,10 +140,6 @@ async def test_a_server_that_ignores_the_range_starts_the_file_again(tmp_path: P
 async def test_a_server_with_nothing_past_where_we_stopped_means_it_is_all_here(
     tmp_path: Path,
 ) -> None:
-    """416 is the answer to a range starting at or past the end, and it is a success here.
-
-    Whether the bytes are the RIGHT bytes is the caller's question and is answered by its digest.
-    """
     partial = tmp_path / "file.part"
     partial.write_bytes(b"everything")
     session = FakeSession(FakeResponse(416, b""))
@@ -201,11 +153,7 @@ async def test_a_server_with_nothing_past_where_we_stopped_means_it_is_all_here(
     assert partial.read_bytes() == b"everything"
 
 
-# --- refusals ------------------------------------------------------------------------------------
-
-
 async def test_a_status_that_is_not_a_download_is_refused_in_a_sentence(tmp_path: Path) -> None:
-    """The message reaches a person, so it names what failed rather than a number alone."""
     session = FakeSession(FakeResponse(404, b""))
 
     with pytest.raises(fetch.FetchFailed) as refused:
@@ -234,11 +182,7 @@ async def test_nothing_is_written_when_the_server_refuses(tmp_path: Path) -> Non
     assert not partial.exists()
 
 
-# --- being watched, and being stopped ------------------------------------------------------------
-
-
 async def test_progress_is_reported_against_what_is_expected(tmp_path: Path) -> None:
-    """A transfer nobody can see the progress of is one people assume has hung."""
     seen: list[tuple[int, int]] = []
     payload = b"x" * (fetch.CHUNK * 2 + 5)
     session = FakeSession(FakeResponse(200, payload))
@@ -255,7 +199,6 @@ async def test_progress_is_reported_against_what_is_expected(tmp_path: Path) -> 
 
 
 async def test_progress_counts_from_what_was_already_there(tmp_path: Path) -> None:
-    """Resuming at 90% must not report 0%, or the bar goes backwards on every retry."""
     partial = tmp_path / "file.part"
     partial.write_bytes(b"y" * 1000)
     seen: list[tuple[int, int]] = []
@@ -274,7 +217,6 @@ async def test_progress_counts_from_what_was_already_there(tmp_path: Path) -> No
 async def test_a_server_that_says_nothing_about_the_length_reports_what_it_has(
     tmp_path: Path,
 ) -> None:
-    """A missing Content-Length is a total of zero rather than a crash on the way past."""
     seen: list[tuple[int, int]] = []
     session = FakeSession(FakeResponse(200, b"abc", length=None))
 
@@ -289,11 +231,6 @@ async def test_a_server_that_says_nothing_about_the_length_reports_what_it_has(
 
 
 async def test_saying_stop_leaves_what_arrived_where_it_is(tmp_path: Path) -> None:
-    """Cancelling is a False from the progress callback, and it must not throw the bytes away.
-
-    There is nothing to interrupt and nothing to clean up: the reader stops asking, the partial
-    file stays, and the next attempt continues from it.
-    """
     partial = tmp_path / "file.part"
     payload = b"q" * (fetch.CHUNK * 3)
     session = FakeSession(FakeResponse(200, payload))
@@ -309,18 +246,9 @@ async def test_saying_stop_leaves_what_arrived_where_it_is(tmp_path: Path) -> No
     assert partial.stat().st_size == fetch.CHUNK * 2
 
 
-# --- the session it makes when nobody hands it one -----------------------------------------------
-
-
 async def test_it_makes_its_own_session_when_none_is_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The arm every caller in production uses, and the one no other test here reaches.
-
-    Left uncovered, the timeouts could be dropped from the real session and every test would go on
-    passing, and what they protect against is a dead socket, which is exactly the failure nobody
-    reproduces by hand.
-    """
     import aiohttp
 
     made: list[object] = []
@@ -342,24 +270,18 @@ async def test_it_makes_its_own_session_when_none_is_given(
     timeout = made[0]
     assert getattr(timeout, "connect", None) == fetch.CONNECT_TIMEOUT
     assert getattr(timeout, "sock_read", None) == fetch.READ_TIMEOUT
-    # The environment's and the system's proxy settings, which the client ignores by default.
     assert trusted == [True]
-    # Checked against roots read for this download, never the client's own import-time context.
     context = connectors[0]._ssl
     assert isinstance(context, ssl.SSLContext)
     assert context is not aiohttp.connector._SSL_CONTEXT_VERIFIED
     await connectors[0].close()
 
 
-# --- a connection that fails, in words -----------------------------------------------------------
-
 _KEY = ConnectionKey("models.example.test", 443, True, True, None, None, None)
 _HOST = "models.example.test"
 
 
 class Unreached:
-    """A session whose request raises what the real client raises when it cannot get through."""
-
     def __init__(self, error: BaseException) -> None:
         self.error = error
 
@@ -408,7 +330,6 @@ async def test_a_connection_that_fails_is_a_sentence_that_says_what_to_check(
 
     said = f"Sift couldn't download the detector model. {_said(why)}"
     assert failed.value.sentence == said, "and nothing claims that anything arrived"
-    # The client's own words follow the sentence, where whoever chases the fault reads them.
     assert str(failed.value) == f"{said} {type(error).__name__}: {error}"
     assert failed.value.__cause__ is error
 
@@ -432,8 +353,6 @@ async def test_what_arrived_is_said_to_be_kept_only_when_something_did(tmp_path:
 
 
 class DropsPartway(FakeResponse):
-    """Sends one chunk, then the connection goes."""
-
     async def iter_chunked(self, size: int) -> AsyncIterator[bytes]:
         yield b"first"
         raise aiohttp.ClientPayloadError("connection lost")
@@ -460,9 +379,6 @@ async def test_an_address_with_no_host_is_named_whole(tmp_path: Path) -> None:
         await fetch.fetch_resumable(
             "models", tmp_path / "file.part", session_factory=lambda: Unreached(error)
         )
-
-
-# --- what a certificate refusal says, and where it goes ------------------------------------------
 
 
 def _refused_by(code: int) -> aiohttp.ClientConnectorCertificateError:
@@ -496,8 +412,6 @@ async def test_a_refused_certificate_says_what_the_check_said(
 
 
 def test_only_a_wrong_clock_is_told_to_check_the_clock() -> None:
-    """The advice that sent a person looking at the clock and at security software is said only
-    where the check named the date."""
     for said in (fetch.UNKNOWN_ISSUER, fetch.WRONG_NAME, fetch.WITHDRAWN, fetch.SAYS_NO_MORE):
         assert "clock" not in said and "date" not in said and "security software" not in said
     assert "clock" in fetch.OUT_OF_DATE
@@ -528,11 +442,7 @@ async def test_a_failure_is_logged_once_with_the_clients_words_and_the_host_that
     ]
 
 
-# --- against stand-in servers: the roots Sift trusts, and a redirect ---------------------------
-
-
 def _authority(folder: Path) -> tuple[Path, ssl.SSLContext]:
-    """A root no machine trusts, and a server context for `localhost` signed by it."""
     import datetime
 
     from cryptography import x509
@@ -602,7 +512,6 @@ async def _serve(app: Any, context: ssl.SSLContext | None = None) -> tuple[Any, 
 
 @pytest.fixture
 def stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, ssl.SSLContext]:
-    # Straight to the stand-ins, whatever proxy this machine names.
     monkeypatch.setenv("NO_PROXY", "*")
     return _authority(tmp_path)
 
@@ -610,9 +519,6 @@ def stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, ssl
 async def test_a_root_only_the_bundled_set_holds_is_trusted_and_read_afresh_each_download(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stand_in: tuple[Path, ssl.SSLContext]
 ) -> None:
-    """The machine's own store refuses the stand-in's root; the bundled set holds it. The first
-    download runs before the bundle has it, the second after, in one process: a context kept from
-    the first (the client's own is made once, at import) would refuse the second too."""
     import certifi
     from aiohttp import web
 
@@ -689,10 +595,6 @@ async def test_a_refused_answer_names_the_host_the_redirect_led_to(tmp_path: Pat
     )
 
 
-# --- every outbound session is opened by the one factory -----------------------------------------
-
-#: The sessions that never leave this machine, and so check no certificate: the desktop app's own
-#: door and a tunnel's status page, both plain HTTP on loopback.
 _LOOPBACK = {"slices/desktop/shell.py", "kernel/tunnels/process.py"}
 
 

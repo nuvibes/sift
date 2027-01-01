@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What organizing asks a library folder outside a copy, each question given up as a read is.
-
-One given up raises `lanes.StoppedAnswering`: a task goes back in the line until the storage answers,
-and a request is refused with `NOT_ANSWERING`."""
 
 from __future__ import annotations
 
@@ -17,12 +13,10 @@ from sift.kernel.storage_waits import or_undone
 
 
 async def ask[T](folder: Path, question: Callable[[], T]) -> T:
-    """One blocking question of the storage holding `folder`, on a thread."""
     return await lanes.ask(folder / "any", question)
 
 
 async def answered[T](folder: Path, start: Callable[[], Awaitable[T]]) -> T:
-    """`ask`, for a question that is a coroutine with a thread of its own inside."""
     return await lanes.answer(folder / "any", start)
 
 
@@ -32,15 +26,11 @@ Rename = Callable[[Path, Path], None]
 async def rename(
     move: Rename, source: Path, destination: Path, *, undo: Callable[[], None] | None = None
 ) -> None:
-    """`move` within one disk. One that finishes after it was given up on is undone (moved back,
-    or by `undo`), since whoever asked was told nothing changed."""
     back = undo or partial(move, destination, source)
     await or_undone(destination, partial(move, source, destination), back)
 
 
 async def clear(scratch: Path, remove: Callable[[Path], None]) -> None:
-    """Remove a scratch file, however late its storage answers: waited for as a question is, asked
-    even of one that is stuck, and never a failure."""
     removing = asyncio.ensure_future(asyncio.to_thread(remove, scratch))
     with contextlib.suppress(TimeoutError):
         await asyncio.wait_for(asyncio.shield(removing), lanes.FIRST_ANSWER_SECONDS)

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The first start of a release says on History which defaults its update changed.
-
-One line per setting whose default changed since this library last started and that nobody chose,
-named by the update and its release, with no Undo. A new library is told nothing, since no default
-changed under anybody there, and a second start of the same release is told nothing again.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +6,6 @@ import json
 
 import pytest
 
-# The lines are written into the ledger, whose table registers itself on this import.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.access import sentences as say
@@ -25,7 +18,6 @@ from sift.testing.fixtures import create_user
 
 pytestmark = [pytest.mark.integration]
 
-#: Written out: the releases a library in the world started as.
 EARLIER = "0.1.218"
 NOW = "0.1.219"
 
@@ -38,8 +30,6 @@ LATER = "test.later_switch"
 
 @pytest.fixture
 def changed(clean_settings_registry: None) -> None:
-    """Two defaults changed in the release being started, one of each scope; one in the release
-    before it; one changed long ago; one changed in a release not started yet."""
     for key, scope, since in (
         (SHARED, "app", NOW),
         (OWN, "user", NOW),
@@ -59,7 +49,6 @@ def changed(clean_settings_registry: None) -> None:
 
 
 async def _library_from(database: Database, release: str | None) -> None:
-    """A library as a start of `release` left it; None is one from before the record began."""
     await database.initialize_schema()
     await create_user(database, Role.ADMIN)
     await database.execute("DELETE FROM version_booted")
@@ -75,7 +64,6 @@ async def _told(database: Database) -> list[tuple[str, dict[str, object]]]:
     )
     for row in rows:
         assert (row["actor_kind"], row["actor_id"]) == ("sift", "update")
-        # Not a receipt: a default is not a decision, so its line has no Undo.
         assert row["queue"] == LEDGER_QUEUE
     return [(str(row["subject_id"]), json.loads(str(row["payload"]))) for row in rows]
 
@@ -140,8 +128,6 @@ async def test_an_unreadable_release_writes_nothing(temp_db: Database, changed: 
 
 
 def test_the_defaults_the_update_to_0_1_218_changed_say_so() -> None:
-    """Show every field on a record and Create people from these fingerprints went from off to on,
-    and the log, which hid personal details always, has a switch for it that is off."""
     import sift.kernel.log_settings
     import sift.slices.faces.settings
     import sift.slices.stash_boxes.settings  # noqa: F401

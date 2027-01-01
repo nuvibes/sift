@@ -1,5 +1,4 @@
 import type { components } from '$lib/api/schema';
-/* Which frame of the scrub strip belongs to a moment, and where it sits on the sheet. */
 
 export type SpriteSheet = components['schemas']['SpriteSheet'];
 
@@ -20,7 +19,6 @@ export function usable(sheet: SpriteSheet | null | undefined): sheet is SpriteSh
 	);
 }
 
-/** Clamped, so dragging to the very end shows the last frame. */
 export function frameAt(sheet: SpriteSheet, seconds: number, duration: number): number {
 	if (!Number.isFinite(seconds) || !Number.isFinite(duration) || duration <= 0) return 0;
 	const fraction = Math.min(Math.max(seconds / duration, 0), 1);
@@ -32,7 +30,6 @@ export function cellOf(sheet: SpriteSheet, index: number): { column: number; row
 	return { column: at % sheet.columns, row: Math.floor(at / sheet.columns) };
 }
 
-/** `natural` gives the tile's height, which only the loaded image knows. */
 export function frameBox(
 	sheet: SpriteSheet,
 	index: number,

@@ -1,5 +1,3 @@
-/* Each act over everything a wall matches: what it sends in place of ids, and what its task's end
- * says. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerbPick } from '$lib/components/common/verbs';
 import { FOLLOWED_EVERY_MS } from '$lib/library/kept-selection.svelte';
@@ -134,7 +132,6 @@ describe('what each act sends', () => {
 			['/songs/one/files', { query: { remove: true }, body: { selection } }]
 		]);
 		expect(picks.count).toBe(4999);
-		// Written to since, so asked again; and after an answer that never came.
 		vi.mocked(api.post).mockRejectedValueOnce(new Error('down'));
 		await expect(tag.already!([])).rejects.toThrow('down');
 		expect(await tag.already!([])).toEqual({ one: 'all' });
@@ -183,7 +180,6 @@ describe('hiding everything', () => {
 		]);
 		expect(picks.count).toBe(0);
 		expect(said()?.message).toBe('Working on the files you selected');
-		// With Hidden locked, the note leaves the files out of its count.
 		server.task = done(null);
 		await passes();
 		expect(said()?.message).toBe('Hid the files you selected. Unlock Hidden to see what you hid.');

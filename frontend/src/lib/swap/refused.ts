@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * What will not go in a swap (Kept local or "Don't swap", on the thing or above a file): the mark
- * it wears, and the sentence a press says with the way to change it. A file's inherited mark links
- * to the thing that carries it, whose page decides for every file.
- */
 
 import { setKeptLocal } from '$lib/entity/enrichment.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -12,10 +7,8 @@ import { keptFromSwaps, setKeptFromSwaps, type RefusalSubject } from '$lib/compo
 import { leftOutPieces } from '$lib/components/swap/left-out';
 import type { PickChoice } from '$lib/components/common/verbs';
 
-/** Which mark keeps a thing back: Kept local, or "Don't swap". */
 export type RefusedMark = 'local' | 'swap';
 
-/** The mark a wall row wears, or null; Kept local first, as it keeps back more. */
 export function refusedMark(row: {
 	keep_local?: boolean | null;
 	keep_from_swaps?: boolean | null;
@@ -27,12 +20,10 @@ export function refusedMark(row: {
 
 const REFUSED_ICON = 'do_not_disturb_on';
 
-/** Why a chooser's row cannot be chosen, in the walls' words, without the name it shows. */
 function refusedReason(mark: RefusedMark): string {
 	return mark === 'local' ? 'Not included because lookups are off' : "You can't add this to a Swap";
 }
 
-/** A chooser's row refused as its card would be: one rule. */
 export function refusedChoice<T extends PickChoice>(
 	choice: T,
 	row: { keep_local?: boolean | null; keep_from_swaps?: boolean | null }
@@ -41,7 +32,6 @@ export function refusedChoice<T extends PickChoice>(
 	return mark ? { ...choice, refused: refusedReason(mark) } : choice;
 }
 
-/** The sentence a press on a refused person, Site or tag says, and the switch that changes it. */
 export function refusedWords(
 	name: string | ToastPiece,
 	mark: RefusedMark
@@ -56,7 +46,6 @@ export function refusedWords(
 	};
 }
 
-/** Take the mark off through its own switch; the wall reads its rows again on the change. */
 async function letGo(
 	kind: RefusalSubject,
 	id: string,
@@ -75,7 +64,6 @@ async function letGo(
 	}
 }
 
-/** A press on a refused person, Site or tag: why, and the switch that lets it go. */
 export function sayRefused(
 	kind: RefusalSubject,
 	id: string,
@@ -90,8 +78,6 @@ export function sayRefused(
 	});
 }
 
-/** A press on a refused file: its own mark, or a link to what above it keeps it out. `name` is null
- *  where the file is a locked tile, which has no name here. */
 export async function sayFileRefused(id: string, name: string | null): Promise<void> {
 	const file = name ? thing('asset', id, name) : 'This file';
 	let state: Awaited<ReturnType<typeof keptFromSwaps>>;
@@ -104,7 +90,6 @@ export async function sayFileRefused(id: string, name: string | null): Promise<v
 	const local = state.kept_local_here;
 	const own: RefusedMark | null = local ? 'local' : state.kept_out_here ? 'swap' : null;
 	const words = leftOutPieces(file, { mark: own, by: state.by });
-	// A mark above the file is taken off on the page the sentence links to, not from here.
 	const change = local ? 'Allow enrichment' : 'Allow swapping';
 	toasts.show(words, {
 		icon: REFUSED_ICON,

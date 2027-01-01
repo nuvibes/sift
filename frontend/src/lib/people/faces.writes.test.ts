@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What each answer about faces sends, and what the screens get while recognition is off. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -48,7 +47,6 @@ afterEach(() => {
 
 const RUN = { scope: 'picked', track_ids: ['t1'] } as never;
 
-/* The answer given, the address it goes to, and what it carries. */
 const ANSWERS: [string, () => Promise<unknown>, string, unknown][] = [
 	[
 		'Yes to every look-alike',
@@ -189,7 +187,6 @@ describe('the reads', () => {
 });
 
 describe('what a run could not read', () => {
-	/* A run of two pages, each with rows of its own; `s1` holds `first` of the failed files. */
 	function run(first: number, second: number) {
 		const files = (page: string, many: number) =>
 			Array.from({ length: many }, (_one, at) => ({

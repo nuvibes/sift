@@ -1,4 +1,3 @@
-/* The end of a list is never a page of its own when it is one row or less. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

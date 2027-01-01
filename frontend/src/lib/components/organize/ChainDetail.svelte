@@ -1,21 +1,5 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	/*
-	 * One chain of look-alike files, on a screen of its own.
-	 *
-	 * A chain is a group past the cap: every pair inside it is under the closeness dial and its two
-	 * ends may look nothing alike, so no rule marks a keeper and the queue offers nothing on it.
-	 * Here every file can be looked at: pressing one opens the player with the chain as what it
-	 * steps through.
-	 *
-	 * Reached by the only name a group has, its method and its smallest file (the key the queue
-	 * pages by), so the address survives a reload and a dial that has moved answers with a plain
-	 * sentence rather than a stale page.
-	 *
-	 * Every file carries the one decision a chain has: keep this one, and the rest go, through the
-	 * same delete dialog every file list uses, with its two tiers, and the same delete path
-	 * (`AssetActions.remove`). Nothing is chosen for you; what is offered is the press.
-	 */
 	import { page } from '$app/state';
 	import { isMissing } from '$lib/api/client';
 	import { openAsset } from '$lib/player/asset-view';
@@ -24,7 +8,6 @@
 	import { whenNear } from '$lib/grid/near';
 	import { picture } from '$lib/grid/pictures.svelte';
 
-	/* The pictures asked for: those that have come near the screen. */
 	const near = new SvelteSet<string>();
 	import {
 		Button,
@@ -55,7 +38,6 @@
 	} from '$lib/settings-ui/maintenance-state.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/** The address carries `method:first`, which is `keyOf` on the queue. */
 	const key = $derived(page.params.id ?? '');
 	const method = $derived(key.split(':')[0] ?? '');
 	const first = $derived(key.split(':')[1] ?? '');
@@ -66,7 +48,6 @@
 	let failed = $state(false);
 	let failure: unknown = $state(null);
 
-	/* Raised by each read, so a slower one for a chain since left is dropped. */
 	let asked = 0;
 
 	async function load() {
@@ -109,12 +90,6 @@
 		group ? `${counted(group.files.length)} files chained together` : 'A chain of similar files'
 	);
 
-	/*
-	 * Deleting goes through the file list's own action, not a request written here. It needs
-	 * only each file's name from this screen (there is no heart to move and no row to forget):
-	 * the surroundings are the smallest they can be, and re-read the chain when it is done, which
-	 * answers "gone" once the chain has fewer than two files, and the queue is where that leads.
-	 */
 	const actions = new AssetActions<Actionable>({
 		lookup: (id) => {
 			const held = group?.files.find((one) => one.id === id);
@@ -127,7 +102,6 @@
 	let deleting = $state<string[]>([]);
 	let deletingName = $state<string | null>(null);
 
-	/** Keep this one: everything else in the chain is what goes. */
 	function keepOnly(chain: Group, file: GroupFile) {
 		const going = chain.files.filter((one) => one.id !== file.id && !one.concealed);
 		deleting = going.map((one) => one.id);
@@ -210,10 +184,6 @@
 	{/if}
 </PageFrame>
 
-<!-- `canDeleteFromDisk` is the half only an admin has and nothing else, because nothing else can
-     be known here (`DeleteDialog`'s head says why). Defence in depth: the Delete verb is only pushed for an admin
-     (`grid/verbs.ts`, held by `verbs.test.ts`), so the reason below appears only if that stops
-     being true. -->
 <DeleteDialog
 	bind:open={deleteOpen}
 	count={deleting.length}
@@ -231,8 +201,6 @@
 		font: var(--text-body);
 	}
 
-	/* The same tile the queue draws, at the same size, so a chain opened up reads as the queue's
-	   card unfolded rather than as a different screen. */
 	.files {
 		list-style: none;
 		margin: 0;
@@ -249,7 +217,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The tile's width inside its Hint. */
 	.file :global(.preview) {
 		inline-size: 100%;
 	}

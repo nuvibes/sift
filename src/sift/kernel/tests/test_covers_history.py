@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A History line goes out with its "Show each" people carrying the covers this viewer may see."""
 
 from __future__ import annotations
 
@@ -73,7 +72,6 @@ async def test_a_page_of_tags_alone_reads_only_the_tags_covers() -> None:
         ),
     )
 
-    # A stub with no people read: asking for one would raise.
     (line,) = await history_covered(_Tags(), ME, [tagged])  # type: ignore[arg-type]
 
     (dusk,) = line.detail[0].entries

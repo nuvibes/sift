@@ -1,5 +1,3 @@
-/* Asking the stash-boxes about a selection, and the three questions that are not one question. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ post: vi.fn(), shown: vi.fn() }));
@@ -14,14 +12,12 @@ import { ApiError } from '$lib/api/client';
 import { enrichFiles, enrichFolder, enrichMany, lookUpSongs } from './enrich-many.svelte';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 
-/** What the toast said, with the tone it said it in. */
 function said(): [string, { tone: string }] {
 	const call = mocks.shown.mock.calls.at(-1);
 	if (!call) throw new Error('nothing was said');
 	return [wordsOf(call[0]), call[1]];
 }
 
-/** A refusal the server wrote a sentence for. */
 function refused(detail: string): ApiError {
 	return new ApiError(409, 'That request was not valid.', detail);
 }
@@ -36,7 +32,6 @@ afterEach(() => {
 });
 
 it('asks about nothing rather than posting an empty selection', async () => {
-	// A wall with nothing ticked still has the verb on it.
 	await enrichMany('person', []);
 
 	expect(mocks.post).not.toHaveBeenCalled();
@@ -54,7 +49,6 @@ it('sends the subject and the ids together, because the server names all three',
 });
 
 it('says the number the SERVER asked about, not the number that were sent', async () => {
-	// Two of the fourteen had gone since the wall drew them.
 	mocks.post.mockResolvedValue({ asked: 12 });
 
 	await enrichMany(
@@ -67,7 +61,6 @@ it('says the number the SERVER asked about, not the number that were sent', asyn
 });
 
 it('falls back to the number sent when the server does not say', async () => {
-	// An older server, or one that answers without the count.
 	mocks.post.mockResolvedValue({});
 
 	await enrichMany('site', ['s-1', 's-2', 's-3']);
@@ -92,7 +85,6 @@ it('names the one thing asked about, linked to its page, where the caller knows 
 });
 
 it('repeats the refusal the server gave rather than a sentence nobody can act on', async () => {
-	// The one refusal that really happens: enriching is turned off under Stash-boxes.
 	mocks.post.mockRejectedValue(
 		refused('Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.')
 	);
@@ -115,10 +107,8 @@ it('has something to say when the failure carries no sentence of its own', async
 });
 
 it('asks about a folder through the sweep, not through the by-name route', async () => {
-	// A different question: that one asks what a NAME is, this asks what each FILE is.
 	await enrichFolder('f-1', 'Holiday');
 
-	// Auto-enrich, so the press carries its yes to an exact match.
 	expect(mocks.post).toHaveBeenCalledWith('/stash-boxes/scan', {
 		body: { folder: 'f-1', auto: true }
 	});
@@ -175,7 +165,6 @@ it('names the one file it asks about, and the one it could not ask about', async
 });
 
 it('stays quiet when asked to, and still answers with what went wrong', async () => {
-	// The sheet on one file has a whole panel to say this in.
 	mocks.post.mockRejectedValue(
 		refused('Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes.')
 	);
@@ -212,7 +201,6 @@ it('carries the Auto-enrich press and the box it named, so the server applies wh
 });
 
 it('says a kept-local file was held back as a decision honoured, not as a file Sift lost', async () => {
-	// The server's own sentence and flag; the toast reads the FLAG for its tone, never the words.
 	mocks.post.mockResolvedValue({
 		asked: 1,
 		skipped: 1,
@@ -232,7 +220,6 @@ it('says a kept-local file was held back as a decision honoured, not as a file S
 });
 
 it('writes a thousand as the selection bar does, never as a bare 1000', async () => {
-	// A press of Select all is 1,000 files, and the bar over the wall says "1,000 files selected".
 	const thousand = Array.from({ length: 1000 }, (_, index) => `a-${index}`);
 	mocks.post.mockResolvedValue({
 		asked: 996,
@@ -255,7 +242,6 @@ it('writes a thousand as the selection bar does, never as a bare 1000', async ()
 	);
 });
 
-/* The route takes a thousand names at a time; a hand-made selection over it would be refused whole. */
 it('asks about a selection over a thousand in parts, and says the whole of it once', async () => {
 	const many = Array.from({ length: 2500 }, (_, index) => `a-${index}`);
 	mocks.post.mockImplementation(
@@ -320,8 +306,6 @@ it('asks again about files AcoustID did not know, when the file menu says so', a
 });
 
 it("repeats the server's refusal while the lookup is off or has no key", async () => {
-	/* The sentence names the setting to change. A generic failure over it would make a switch in
-	   `Settings > Music` look like a broken press. */
 	mocks.post.mockRejectedValue(refused('Song lookup is off. Turn it on under Settings > Music.'));
 	await lookUpSongs(['a1']);
 	expect(said()).toEqual([

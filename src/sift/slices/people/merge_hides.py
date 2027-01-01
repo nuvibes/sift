@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether a merge puts the one kept into Hidden for whoever presses it.
-
-A User's own marks move to the one kept where it has none of theirs, and a hide is one of them. The
-one going first gives it, as the merge folds them (`merge._TABLES`, `site_merge._TABLES`).
-"""
 
 from __future__ import annotations
 
@@ -50,7 +45,6 @@ SELECT 1 FROM json_each(:going) g
 
 
 async def name_held(database: Database, viewer: Viewer, kind: str, *, going: Sequence[str]) -> bool:
-    """Whether a name going is one this User's Hidden holds, so not found while Hidden is locked."""
     held = await database.fetch_one(
         _ANY_HIDDEN[kind], {"going": json.dumps(list(going)), "viewer": viewer.id}
     )
@@ -60,7 +54,6 @@ async def name_held(database: Database, viewer: Viewer, kind: str, *, going: Seq
 async def hidden_by(
     database: Database, viewer: Viewer, kind: str, *, going: Sequence[str], keeping: str
 ) -> str | None:
-    """The name of the one going whose hide the one kept would take, or None where it takes none."""
     marked = await database.fetch_one(
         _FIRST_MARKED[kind],
         {"going": json.dumps(list(going)), "keeping": keeping, "viewer": viewer.id},

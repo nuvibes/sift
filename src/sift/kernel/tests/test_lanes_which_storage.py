@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking which storage a folder is on has a deadline too: a drive that never says is held."""
 
 from __future__ import annotations
 
@@ -22,8 +21,6 @@ ASKED = Path("//nas/photos/day/one.png")
 
 
 class _Silent(threading.Event):
-    """Set when the share answers; `questions` are the folders asked about meanwhile."""
-
     def __init__(self) -> None:
         super().__init__()
         self.questions: list[str] = []
@@ -31,7 +28,6 @@ class _Silent(threading.Event):
 
 @pytest.fixture
 def silent(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Silent]:
-    """A share that says nothing about itself until the event is set."""
     answers = _Silent()
     learned: set[str] = set()
 
@@ -74,7 +70,6 @@ async def test_a_share_that_never_says_what_it_is_holds_its_reads_until_it_does(
     assert held.removeprefix("asked:") in lanes.full_storages(), "and what was queued before"
     assert lanes.stopped_answering(ASKED.parent)
 
-    # Another folder of the same share: refused before a second question goes out.
     with pytest.raises(lanes.StoppedAnswering):
         await lanes.read(Path("//nas/photos/night/two.png"), lambda: asked.append("second"))
     assert asked == []
@@ -95,7 +90,6 @@ async def test_a_stream_from_a_share_that_never_says_is_not_kept_waiting(
     async with lanes.watching(ASKED):
         pass
     assert lanes.stopped_answering(ASKED.parent)
-    # A second stream asks nothing more of it: one question out, not one per viewer.
     async with lanes.watching(ASKED):
         pass
     assert silent.questions == [str(ASKED.parent)]

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the record holds of one thing's own acts, for its page's History: the newest of them, and a
-Site's downloads a day at a time, each day with its true count and the first of its files."""
 
 from __future__ import annotations
 
@@ -26,12 +24,8 @@ from sift.kernel.ids import floor_at
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE, SubjectKind
 
-#: The one kind of thing a download is done with.
 DOWNLOADED_FROM: Final = "site"
 
-# The acts done with the thing come off `ix_workbench_object` newest first, so the read ends at its
-# limit; the acts about it have no order to come in, so an id minted before `:since` is passed over
-# before its act is read. Both ask the vault last, and only of an act that would be a line.
 _ACTS = splice(
     """
 SELECT * FROM (
@@ -73,8 +67,6 @@ async def acts_of_thing(
     since: int,
     limit: int,
 ) -> list[LedgerEvent]:
-    """The newest `limit` acts on one thing since a moment, newest first. An act done with it under
-    a verb of `elsewhere` is one its page says from another source."""
     rows = await database.fetch_all(
         _ACTS,
         {
@@ -84,7 +76,6 @@ async def acts_of_thing(
             "ledger": LEDGER_QUEUE,
             "elsewhere": json.dumps(sorted(elsewhere)),
             "since": since,
-            # An act's id is minted before its moment is read off the clock.
             "since_id": floor_at((since - 1) * 1000),
             "limit": limit,
         },
@@ -92,7 +83,6 @@ async def acts_of_thing(
     return await objects_named(database, [_event(row) for row in rows])
 
 
-#: Which of a file's links are still there; a site is two hops, through the username.
 STILL_LINKED = point_read(
     "history.still_linked",
     splice(
@@ -115,20 +105,15 @@ SELECT 'site' AS kind, ac.site_id AS id
 
 @dataclass(frozen=True, slots=True)
 class DownloadDay:
-    """The files one user, or Sift, downloaded from a Site on one day, as this viewer is told."""
-
-    #: The newest act of the day, which names the day where its next page is asked for.
     id: str
     first: int
     last: int
     actor_kind: str | None
     actor_id: str | None
     files: int
-    #: The page of the files, newest first.
     things: tuple[Thing, ...]
 
 
-# `when.LOCAL_DAY_SQL`, written out.
 _DAY = "unixepoch(d.decided_at, 'unixepoch', 'localtime') / 86400"
 _THAT_DAY = "unixepoch(days.at, 'unixepoch', 'localtime') / 86400"
 
@@ -137,8 +122,6 @@ _DOWNLOADS = (
     " AND d.queue = :ledger"
 )
 
-# The newest `:days` days holding a download this viewer is told of, each by its last moment: a
-# seek a day, never a walk of the Site's downloads.
 _NEWEST_DAYS = splice(
     """days(at) AS (
   SELECT (SELECT d.decided_at FROM workbench_decisions d INDEXED BY ix_workbench_object
@@ -165,9 +148,6 @@ _DAY_OF_ONE = splice(
 )
 
 
-# Each file once a day however often it was fetched, so the count is the list's. Another user is
-# nobody in particular to a guest, so every other user's files are one line's. 90,000 seconds is
-# the longest a day can be, on the one the clocks go back.
 def _days_read(days: str, only: str) -> str:
     return splice(
         """
@@ -191,7 +171,6 @@ lines AS (
          COUNT(DISTINCT file) AS files
     FROM acts {{ONLY}} GROUP BY day, actor_kind, told_as
 ),
--- The one MAX makes each bare column its own newest act's.
 fetched AS (
   SELECT day, actor_kind, told_as, file, MAX(at) AS at, id, actor_id, name
     FROM acts {{ONLY}} GROUP BY day, actor_kind, told_as, file
@@ -218,8 +197,6 @@ SELECT f.day AS day, f.actor_kind AS actor_kind, f.told_as AS told_as, f.actor_i
 
 
 _DOWNLOAD_DAYS = _days_read(_NEWEST_DAYS, "")
-# A later page of the one line `:event` closed as its first page was read: what has landed since
-# would move every page after the first.
 _DOWNLOAD_DAY = _days_read(
     _DAY_OF_ONE,
     "WHERE (actor_kind, told_as) IS (SELECT o.actor_kind, o.told_as FROM acts o WHERE o.id = :event)"
@@ -230,8 +207,6 @@ _DOWNLOAD_DAY = _days_read(
 async def download_days(
     database: Database, viewer: Viewer, site_id: str, *, days: int
 ) -> list[DownloadDay]:
-    """The newest `days` days this viewer is told a file was downloaded from this Site on, one
-    entry per day and per user who asked, newest first."""
     rows = await database.fetch_all(
         _DOWNLOAD_DAYS, {**_asked(viewer, site_id), "days": days, "offset": 0}
     )
@@ -241,8 +216,6 @@ async def download_days(
 async def download_day_files(
     database: Database, viewer: Viewer, site_id: str, event_id: str, *, offset: int
 ) -> tuple[list[Thing], int]:
-    """One page of the files of the day this download closed, those this viewer may see, and how
-    many there are; nothing for any other act, or one they are not told of."""
     asked = {**_asked(viewer, site_id), "event": event_id, "offset": max(0, offset)}
     days = await _days_of(database, await database.fetch_all(_DOWNLOAD_DAY, asked))
     return (list(days[0].things), days[0].files) if days else ([], 0)

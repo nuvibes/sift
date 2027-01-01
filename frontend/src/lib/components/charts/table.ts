@@ -1,13 +1,8 @@
-/*
- * A table of figures as text a spreadsheet reads: a line to a row, a tab between cells. What the
- * Stats view's Copy puts on the clipboard, from the same rows the table draws.
- */
 export interface TableRow {
 	label: string;
 	cells: readonly string[];
 }
 
-/** Tabs and line breaks inside a cell would split it, so they become spaces. */
 const flat = (cell: string) => cell.replace(/[\t\r\n]+/g, ' ');
 
 export function tableText(

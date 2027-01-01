@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each storage the library sits on that has no number yet, measured again once nothing else reads
-it: the run of that storage alone, with the queue to itself (`benchmark.OneStorage`), so what is
-in flight pauses for it and resumes after.
-
-A device never measured has none of this: its first folder's whole run measures every storage. A
-folder added on a new storage is held for a run of it alone (`benchmark.FirstFolder`); where that
-could not measure, this tries again, each try waiting longer than the one before
-(`RETRY_SECONDS`), never beside a whole run. After the last, the benchmark a person runs is the
-way. One whose files cannot be measured at all (`StorageCurve.lasting`) is not tried again until a
-folder is added there. Settings > Performance says which, and why (`runner.unmeasured`).
-
-The tries after the one that said why are silent: the toasts hear of a storage again only for another
-reason, a folder added there, or the try that measured it (`runner.reasons_told`)."""
 
 from __future__ import annotations
 
@@ -48,28 +35,20 @@ from sift.slices.performance.selftest_figures import CANT_TELL
 
 log = get_logger(__name__)
 
-#: How long after each try that could not measure the next one waits; after the last, none.
 RETRY_SECONDS: Final = (120.0, 900.0, 3600.0)
 
-#: A run of one storage that measured it and had nothing to change, as on a local disk.
 STORAGE_KEPT: Final = (
     "Sift measured your new folder's drive. It didn't need to change any settings."
 )
 
-#: A run of one storage that could not measure it; after it, why. What comes next is on the task's
-#: row and on Settings > Performance, so the toast stays one sentence.
 NOT_MEASURED: Final = "Sift couldn't measure your new folder's drive:"
-#: Said after it where a folder waited: its files are read now, on the usual settings.
 READ_NOW: Final = "Sift uses the default settings for this folder."
 
 
-#: Why a storage has no number yet, after "Not measured" on Settings > Performance, and in the
-#: sentence a run of it alone ends with.
 WAITING: Final = "Sift measures this drive automatically when nothing else is using it"
 READ_BY_OTHERS: Final = "something else was using this drive"
 TRIES_AGAIN: Final = "Sift tries again automatically when nothing else is using this drive"
 RUN_IT: Final = "Run the benchmark to measure this drive"
-#: After a reason that stands until a folder is added there (`StorageCurve.lasting`).
 NOT_AGAIN: Final = (
     "Sift uses the default settings for these files, and tries again when you add a"
     " folder there or run the benchmark"
@@ -85,7 +64,6 @@ def lasting_said(failed: str) -> str:
 
 
 def reason_of(curve: selftest.StorageCurve) -> str:
-    """Why a run of one storage could not measure it, without what comes next."""
     told = curve.why
     return curve.failed or (
         READ_BY_OTHERS if told is None or told == choosing.BUSY else CANT_TELL.get(told, told)
@@ -93,17 +71,12 @@ def reason_of(curve: selftest.StorageCurve) -> str:
 
 
 def why_said(curve: selftest.StorageCurve, *, again: bool) -> str:
-    """Why a run of one storage could not measure it, and what comes next."""
     if curve.lasting and curve.failed:
         return lasting_said(curve.failed)
     return f"{reason_of(curve)}. {TRIES_AGAIN if again else RUN_IT}"
 
 
 class OneStorage:
-    """A run of one storage with the queue to itself: what is in flight pauses, the storage is
-    measured, what that moved behind Automatic is said, and everything resumes. A
-    folder whose add queued it is read after it either way (`ThenScan`)."""
-
     def __init__(
         self,
         context: JobContext,
@@ -116,7 +89,6 @@ class OneStorage:
         self._first = first
         self._missed = missed
         self._holds = bool(context.payload.get("root_id"))
-        #: The reasons somebody was told already; a run for a folder just added answers its add.
         self._told: frozenset[str] = frozenset()
 
     def _now(self, state: State, said: str, **more: Any) -> None:
@@ -165,7 +137,6 @@ class OneStorage:
     async def _not_measured(
         self, storage: str, curve: selftest.StorageCurve, drained: Drain
     ) -> None:
-        """Say why, and hand the storage to the next try (`missed`); a waiting folder is read."""
         said = f"{NOT_MEASURED} {self._missed(storage, curve)}."
         if self._holds and not curve.lasting:
             said = f"{said} {READ_NOW}"
@@ -179,7 +150,6 @@ class OneStorage:
 
 
 def _others_only(storage: str) -> Callable[[], bool]:
-    """Whether anything besides Sift reads `storage`: Sift's readers pause for the run."""
     return StorageQuiet(storage, count_ours=False)
 
 
@@ -190,9 +160,6 @@ class _Tries:
 
 
 class StorageWatch:
-    """Looks on `WhenQuiet`'s clock (`look`); hears of each try that could not measure (`missed`).
-    Quiet here is nothing but Sift reading the storage: Sift's own readers pause for the run."""
-
     def __init__(
         self,
         *,
@@ -211,12 +178,10 @@ class StorageWatch:
         self._judges: dict[str, Callable[[], bool]] = {}
 
     async def look(self) -> None:
-        """Queue the run of the first storage with no number that is due and quiet, if any."""
         one = await self._due()
         if one is None:
             return
         tries = self._tries.setdefault(one.storage, _Tries())
-        # Never asked again at the next look, even where the run ends without a word (`missed`).
         tries.after = self._clock() + RETRY_SECONDS[min(tries.count, len(RETRY_SECONDS) - 1)]
         job_id = await self._queue.enqueue(
             BENCHMARK,
@@ -232,7 +197,6 @@ class StorageWatch:
     async def _due(self) -> StorageToMeasure | None:
         runner = self._runner
         rates = await runner.rates()
-        # Never beside a whole run, or a run of a storage, waiting or going.
         if rates is None or runner.state.running:
             return None
         if (await self._queue.unfinished_by_type()).get(BENCHMARK, 0):
@@ -254,7 +218,6 @@ class StorageWatch:
                 runner.unmeasured[one.storage] = WAITING
             judge = self._judges.get(one.storage)
             if judge is None:
-                # Its first look starts the span the next look judges.
                 self._judges[one.storage] = self._quiet(one.storage)
                 continue
             quiet = not judge()
@@ -278,12 +241,10 @@ class StorageWatch:
         *,
         in_force: InForce,
     ) -> None:
-        """The run of `storage` alone (`OneStorage`); a try that could not measure is `missed`."""
         one = OneStorage(context, self._runner, self._first, self.missed)
         await one.run(storage, in_force=in_force)
 
     def left_out(self) -> str | None:
-        """What a whole run says of a storage it could not measure and nothing asks for again."""
         measured = self._runner.state.measurement
         for one in () if measured is None else measured.storages:
             if one.lasting:
@@ -292,9 +253,6 @@ class StorageWatch:
         return None
 
     def missed(self, storage: str, curve: StorageCurve) -> str:
-        """A run of `storage` alone could not measure it: the try is counted, the next one waits
-        longer, and why, with what comes next, is kept for Settings > Performance and said. A
-        lasting failure is no try: a folder added there starts them over."""
         if curve.lasting:
             self._tries.pop(storage, None)
             why = why_said(curve, again=False)

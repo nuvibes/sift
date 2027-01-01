@@ -1,7 +1,4 @@
 <script lang="ts">
-	/*
-	 * A Saved Layout drawn: the shape with its places numbered, then what each cell plays. The hover bubble and the save dialog both draw this, so they cannot disagree.
-	 */
 	import {
 		area,
 		layout as layoutNamed,
@@ -24,13 +21,11 @@
 
 	interface Props {
 		wall: { layout: string; shape: unknown; cells: SavedCell[] };
-		/** Each cell's settings as well as its source, for the save dialog. */
 		detailed?: boolean;
 	}
 
 	let { wall, detailed = false }: Props = $props();
 
-	// The fall-back the wall itself takes when it loads one, so the picture and the result agree.
 	const shape = $derived<Shape>(readShape(wall.shape) ?? layoutNamed(wall.layout).shape);
 	const shapeName = $derived.by(() => {
 		const id = named(shape);
@@ -44,7 +39,6 @@
 		return value === RANDOM ? `${label}, in a new random order each time` : label;
 	}
 
-	// The same fall-backs `Cell` takes on load, so a row never promises what loading will not give.
 	function settings(cell: SavedCell, from: string): string {
 		const kind = MEDIA_KIND_LABELS[cell.media_kind as MediaKind] ?? MEDIA_KIND_LABELS.video_gif;
 		const end = isLoopMode(cell.end_behaviour) ? cell.end_behaviour : 'loop_all';
@@ -62,8 +56,6 @@
 		return parts.join(', ');
 	}
 
-	// Typed words have no chips, so they are said as typed; nothing set is the whole library.
-	// One per place: the wall draws no more than its shape holds.
 	const cells = $derived(
 		wall.cells.slice(0, shape.slots.length).map((cell, at) => {
 			const from = cell.source.trim() || 'Everything';
@@ -81,7 +73,6 @@
 	{#if detailed}
 		<p class="named">{shapeName}</p>
 	{/if}
-	<!-- The property through the CSSOM: the app's policy refuses style attributes. -->
 	<div class="preview" style:--wall={grid}>
 		{#each cells as one, at (one.at)}
 			<div class="stall" style:grid-area={area(shape.slots[at])}>
@@ -123,12 +114,10 @@
 </div>
 
 <style>
-	/* Absolute sizes: a tooltip is as wide as its content, so shares of it would be a loop. */
 	.snapshot {
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-		/* No wider than the bubble, however long a name in it is. */
 		min-inline-size: 0;
 		max-inline-size: 100%;
 	}
@@ -158,7 +147,6 @@
 		background: var(--sift-surface-4);
 	}
 
-	/* `check_handrolled.js` reads a `.chip` rule as a hand-made chip, so the row is `.parts`. */
 	.sources {
 		display: flex;
 		flex-direction: column;
@@ -195,7 +183,6 @@
 		min-inline-size: 0;
 	}
 
-	/* A long name wraps whole: nothing in a tooltip can be pointed at to read the rest. */
 	.parts :global(.chip.md) {
 		block-size: auto;
 		min-block-size: var(--chip-height);

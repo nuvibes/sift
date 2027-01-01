@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a sitting has counted, thrown away whole. */
 import { expect, it } from 'vitest';
 import { MOST_SEEKS, SeekLog, SpeedTimes } from './inside';
 

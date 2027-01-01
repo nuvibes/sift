@@ -4,36 +4,25 @@ import { allNamed, place, thing, type ToastPiece } from '$lib/components/common/
 import { counted } from '$lib/entity/entity-counts';
 import { setFolderVault, type StillHidden } from '$lib/library/hiding';
 
-/* Sharing, from the client's side. Nothing here decides anything. */
-
-/** Everything a grant can be attached to: the server's list, taken from the server. */
 export type ShareableType = components['schemas']['ObjectType'];
 
-/** Share, or restrict. Likewise the server's, and likewise closed. */
 export type Effect = components['schemas']['Effect'];
 
 export type Grant = components['schemas']['GrantResponse'];
 
-/** Who a thing is shared with once a press is made, and the task a large one is finished by. */
 export type GrantsNow = components['schemas']['GrantsNow'];
 
 export type ShareableUser = components['schemas']['ShareableUserResponse'];
 
-/** What the panel is open on: one thing, named the way the server names it. */
 export interface ShareTarget {
 	type: ShareableType;
 	id: string | null;
-	/** What to call it on screen. The panel says what it is acting on; ids are not names. */
 	label: string;
 }
 
-/** The three words, and the fourth answer that only exists when the panel holds several things. */
 export type Standing = 'shared' | 'restricted' | 'private';
 export type Reading = Standing | 'mixed';
 
-/** What each kind of thing is called, so a panel open on several can name them. */
-/* Exported so the hidden panel can say "this file" and "this tag" in its own sentences, the same
-   words the sharing panel uses. */
 export const NOUNS: Record<ShareableType, readonly [string, string]> = {
 	global: ['everything', 'everything'],
 	root: ['folder', 'folders'],
@@ -47,25 +36,19 @@ export const NOUNS: Record<ShareableType, readonly [string, string]> = {
 	song: ['Song', 'Songs']
 };
 
-/** What the panel says it is acting on. One thing is called by its name, because that is the only
- * way to be sure it is the thing you meant. */
 export function subjectOf(targets: ShareTarget[]): string {
 	if (targets.length === 1) return targets[0].label;
 	const [one, many] = NOUNS[targets[0]?.type ?? 'item'];
 	return `${counted(targets.length)} ${targets.length === 1 ? one : many}`;
 }
 
-/** Who a change was made for, as a toast names them: the lists that hold them in Settings. */
 interface SharedWith {
 	guests: readonly { id: string; username: string }[];
 	groups: readonly { id: string; name: string }[];
 }
 
-/** The most names the press after the first one opens onto in a toast. */
 const MOST_NAMED = 20;
 
-/** What Apply says: the thing by its link, each group and guest the change was made for, and where a
- * large change is followed. */
 export function sharingSaid(targets: ShareTarget[], who: SharedWith, task = false): ToastPiece[] {
 	return [
 		{ text: 'Sharing of ' },
@@ -94,7 +77,6 @@ export function sharingSaid(targets: ShareTarget[], who: SharedWith, task = fals
 	];
 }
 
-/** One target as a link, where its kind has a page; a library folder's id is not a folder's. */
 function pieceFor(target: ShareTarget): ToastPiece {
 	if (target.id === null || target.type === 'root' || target.type === 'global')
 		return { text: target.label };
@@ -105,7 +87,6 @@ export async function fetchUsers(): Promise<ShareableUser[]> {
 	return api.get<ShareableUser[]>('/sharing/users');
 }
 
-/** One line under a guest: something that reaches the thing for them, and whether it decides. */
 export interface SharingReason {
 	effect: Effect;
 	verb: string;
@@ -113,20 +94,16 @@ export interface SharingReason {
 	name: string | null;
 	type: ShareableType;
 	id: string | null;
-	/** Set on the thing itself. */
 	here: boolean;
 	decides: boolean;
-	/** What outranks it, where it does not decide. */
 	why: string;
 }
 
-/** One grant that reaches a thing, and what it was actually made on. */
 type Carried = components['schemas']['CarriedResponse'];
 export type GrantSource = Omit<components['schemas']['GrantSourceResponse'], 'carried'> & {
 	carried?: Carried | null;
 };
 
-/** What each kind of source is called in a sentence, so a line reads as English. */
 const SOURCE_NOUNS: Record<ShareableType, string> = {
 	global: 'the rule for everything in Sift',
 	root: 'the library folder',
@@ -140,15 +117,12 @@ const SOURCE_NOUNS: Record<ShareableType, string> = {
 	song: 'the Song'
 };
 
-/** The rest of the line after the word Shared or Restricted, in two pieces. */
 interface SourceWords {
 	lead: string;
 	name: string | null;
-	/** What the name opens, where that is not the source itself. */
 	place?: { type: ShareableType; id: string | null };
 }
 
-/** Nobody restricted or hid the file: Sift did, as the file left a place that was. */
 function keptWhen(carried: Carried, held: 'restricted' | 'hidden'): SourceWords {
 	const kept = 'on the file itself, from a folder it was in before';
 	if (carried.kind === null || carried.name === null)
@@ -163,7 +137,6 @@ function keptWhen(carried: Carried, held: 'restricted' | 'hidden'): SourceWords 
 	};
 }
 
-/** What a line's name opens: the place a file left, or the source itself. */
 export function opens(
 	words: SourceWords,
 	source: { source_type: ShareableType; source_id: string | null }
@@ -177,8 +150,6 @@ export function sourceLabel(source: GrantSource, subject: ShareableType = 'item'
 	return { lead: `by ${SOURCE_NOUNS[source.source_type]}`, name: source.source_name };
 }
 
-/** Why a grant is not the answer, for the ones that lost. */
-/** How narrow a decision is, smallest first. */
 const BREADTH: Record<ShareableType, number> = {
 	item: 0,
 	folder: 1,
@@ -187,15 +158,11 @@ const BREADTH: Record<ShareableType, number> = {
 	person: 3,
 	collection: 3,
 	site: 3,
-	/* A logical membership like the four above it, and at the same breadth: a set reaches its files
-	   through one join, exactly as a collection does, so neither is narrower than the other. */
 	photo_set: 3,
-	/* And a song: one join from its files (`song_files`), the same reach as a Photo Set. */
 	song: 3,
 	global: 4
 };
 
-/** Where a named thing lives, so a line about it can be a way to it. */
 export function sourceHref(type: ShareableType, id: string | null): string | null {
 	if (id === null) return null;
 	if (type === 'person') return `/people/${id}`;
@@ -213,39 +180,31 @@ export function breadthOf(source: GrantSource): number {
 	return BREADTH[source.source_type];
 }
 
-/** How much MORE than the named thing a decision about a site covers, or nothing at all. */
 export function includesSitesWithin(count: number): string | null {
 	if (count < 1) return null;
 	return `Includes the ${counted(count)} ${count === 1 ? 'Site' : 'Sites'} within it`;
 }
 
-/* A restrict is absolute: it beats every share, made nearer or broader, so a share that is not
- * in force lost to a restrict. */
 export function beatenBy(source: GrantSource): string {
 	return source.effect === 'share'
 		? 'Has no effect, because Restricted always overrides Shared'
 		: "This doesn't apply, because the guest can still see files outside this restriction";
 }
 
-/** One thing YOU have hidden that is concealing this, and where you did it. */
 export type VaultSource = Omit<components['schemas']['VaultSourceResponse'], 'carried'> & {
 	carried?: Carried | null;
 };
 
-/** The rest of the line after the word Hidden, split the same way the sharing lines are. */
 export function hiddenLabel(source: VaultSource, subject: ShareableType = 'item'): SourceWords {
 	if (source.here && source.carried) return keptWhen(source.carried, 'hidden');
 	if (source.here) return { lead: `on this ${NOUNS[subject][0]} itself`, name: null };
 	return { lead: `by ${SOURCE_NOUNS[source.source_type]}`, name: source.source_name };
 }
 
-/** Whether the line names something to bring back. */
 export function canUnhide(source: VaultSource): boolean {
 	return source.source_id != null;
 }
 
-/** Bring one of the things named above back onto your own screens. A folder answers how many of the
- *  files that left it stay hidden. */
 export async function unhide(source: VaultSource): Promise<StillHidden | void> {
 	const id = source.source_id;
 	if (id == null) throw new Error("there's no such thing to unhide");
@@ -288,7 +247,6 @@ export async function fetchSources(target: ShareTarget): Promise<GrantSource[]> 
 	});
 }
 
-/** The most things one request may name, as the server holds it. */
 const MOST_AT_ONCE = 500;
 
 type SharePanel = components['schemas']['SharePanel'];
@@ -299,8 +257,6 @@ interface Asked {
 }
 let asked: Asked[] = [];
 
-/** Who one thing is shared with or kept from, guests and groups. Every thing asked for in one turn
- * goes in one request: a sheet open on many things asks once, not twice a thing. */
 export function panelOf(target: ShareTarget): Promise<SharePanel> {
 	return new Promise((done, failed) => {
 		if (asked.length === 0) queueMicrotask(() => void readAsked());
@@ -309,7 +265,6 @@ export function panelOf(target: ShareTarget): Promise<SharePanel> {
 }
 
 async function readAsked(): Promise<void> {
-	// A thing asked about twice in the turn (its guests, its groups) is read once.
 	const by = new Map<string, Asked[]>();
 	for (const one of asked) {
 		const key = `${one.target.type}:${one.target.id ?? ''}`;
@@ -333,7 +288,6 @@ export async function fetchGrants(target: ShareTarget): Promise<Grant[]> {
 	return (await panelOf(target)).grants;
 }
 
-/** Make a grant. Answers the whole panel afterwards, not the row just written. */
 export async function grant(
 	target: ShareTarget,
 	subjectUserId: string,
@@ -364,27 +318,22 @@ export async function revoke(
 	});
 }
 
-/** What one user currently holds on this thing, as one of the three words the interface uses. */
 export function standingOf(grants: Grant[], subjectUserId: string): Standing {
 	if (holds(grants, subjectUserId, 'restrict')) return 'restricted';
 	if (holds(grants, subjectUserId, 'share')) return 'shared';
 	return 'private';
 }
 
-/** One answer about one user across everything the panel is open on. */
 export function readingOf(perTarget: Grant[][], subjectUserId: string): Reading {
 	const words = perTarget.map((grants) => standingOf(grants, subjectUserId));
 	const first = words[0] ?? 'private';
 	return words.every((word) => word === first) ? first : 'mixed';
 }
 
-/** Whether a press was handed to a task, which goes on taking files once it has answered. */
 export function hasTask(answer: { job_id?: string | null } | null | undefined): boolean {
 	return Boolean(answer?.job_id);
 }
 
-/** Make one user's standing on one thing what somebody asked for, and nothing else; whether a task
- * finishes it. */
 export async function put(
 	target: ShareTarget,
 	subjectUserId: string,
@@ -406,7 +355,6 @@ export async function put(
 
 type SelectionAnswer = components['schemas']['SelectionGrantStarted'];
 
-/** One request for a selection, or as many as its size needs; whether a task finishes any. */
 export async function together(
 	targets: ShareTarget[],
 	send: (things: components['schemas']['SharedThing'][]) => Promise<SelectionAnswer>
@@ -419,7 +367,6 @@ export async function together(
 	return task;
 }
 
-/** `put` for a selection, sent together. `current` is what each target holds, in the same order. */
 export async function putAll(
 	targets: ShareTarget[],
 	subjectUserId: string,
@@ -447,7 +394,6 @@ export async function putAll(
 	return task;
 }
 
-/** Whether one specific row exists, which is a different question from the one above. */
 export function holds(grants: Grant[], subjectUserId: string, effect: Effect): boolean {
 	return grants.some((entry) => entry.subject_user_id === subjectUserId && entry.effect === effect);
 }

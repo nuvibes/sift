@@ -14,7 +14,6 @@ afterEach(() => {
 	Reflect.deleteProperty(page, 'route');
 });
 
-/** The width the bar lays out for on its first screen, with this kept from an earlier sitting. */
 async function startsAt(kept: string): Promise<number> {
 	localStorage.setItem(KEY, kept);
 	const { screenBar } = await import('./screen-bar.svelte');

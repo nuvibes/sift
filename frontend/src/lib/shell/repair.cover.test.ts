@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Asking for a repair of the library, and how one stands. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, Unreachable } from '$lib/api/client';
 import { askRepair, IDLE, repairState } from './repair';

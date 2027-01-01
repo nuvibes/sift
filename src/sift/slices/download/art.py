@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The picture a creator is shown with: fetched once per creator, ever, and kept in the cache.
-
-Every picture goes through the cover door (`CoverPictures.receive`); a site's bytes never are."""
 
 from __future__ import annotations
 
@@ -22,12 +19,10 @@ from sift.slices.download.sources.page_tags import tags
 
 log = get_logger(__name__)
 
-#: A site's artwork changes about as often as its logo.
 KEEP_FOR_SECONDS = 90 * 24 * 60 * 60
 
 MAX_BYTES = 2 * 1024 * 1024
 
-#: No fallback: the page's other icon is the site's logo, the same face for everybody.
 _SHARING_IMAGE = "og:image"
 
 _HEAD_BYTES = 64 * 1024
@@ -35,7 +30,6 @@ _HEAD_BYTES = 64 * 1024
 _READ = "SELECT scope, stored_at, path FROM site_art WHERE scope = ?"
 
 
-#: Kept by username id, so a rename does not orphan the picture.
 _LINK_USERNAME = """
 UPDATE site_art SET username_id = (
   SELECT u.id FROM usernames u JOIN download_sites k ON k.site_id = u.site_id
@@ -74,19 +68,14 @@ _DROP = "DELETE FROM site_art WHERE scope = ?"
 
 @dataclass(frozen=True, slots=True)
 class Art:
-    """A picture Sift has, and when it was taken."""
-
     path: Path
     stored_at: int
 
 
-#: Where pictures were kept as the site sent them; such rows are re-encoded on read.
 _FOLDER = "site-art"
 
 
 class ArtStore:
-    """What picture each creator has, and the one place one is ever fetched; all under the cache."""
-
     def __init__(self, database: Database, cache_dir: Path, pictures: CoverPictures) -> None:
         self._db = database
         self._cache = cache_dir
@@ -94,12 +83,10 @@ class ArtStore:
         self._bringing = asyncio.Lock()
 
     def _at(self, stored: str) -> Path:
-        """Where a stored path is now: relative to the cache, or absolute from an older database."""
         as_path = Path(stored)
         return as_path if as_path.is_absolute() else self._cache / as_path
 
     async def known(self, scope: str) -> Art | None:
-        """The picture kept under one scope, or that of the username called that now on the site."""
         row = await self._db.fetch_one(_READ, (scope,))
         if row is None and ":" in scope:
             key, name = scope.split(":", 1)
@@ -107,7 +94,6 @@ class ArtStore:
         return None if row is None else await self._art_of(row)
 
     async def _art_of(self, row: Row) -> Art | None:
-        """What one stored row gives a screen: the door's picture, or None when its file is gone."""
         stored = str(row["path"])
         if _kept_the_old_way(stored):
             return await self._through_the_door(str(row["scope"]), stored, int(row["stored_at"]))
@@ -117,9 +103,7 @@ class ArtStore:
         return Art(path=path, stored_at=int(row["stored_at"]))
 
     async def _through_the_door(self, scope: str, stored: str, stored_at: int) -> Art | None:
-        """Re-encode one row kept the old way through the door on first read; drop it if refused."""
         async with self._bringing:
-            # Asked again inside the lock: the holder may have brought this row through.
             row = await self._db.fetch_one(_READ, (scope,))
             if row is None:
                 return None
@@ -136,22 +120,18 @@ class ArtStore:
         return None if again is None else await self._art_of(again)
 
     async def creators_with_art(self) -> list[str]:
-        """Every username a creator picture is filed under, for a screen of many People."""
         rows = await self._db.fetch_all(_CREATOR_SCOPES)
         return [str(row["name"]) for row in rows if row["name"]]
 
     async def for_creator(self, username: str) -> Art | None:
-        """A creator's picture found by username alone, the newest when several sites have one."""
         row = await self._db.fetch_one(_READ_BY_USERNAME, {"name": username})
         return None if row is None else await self._art_of(row)
 
     async def already_held(self, scope: str) -> bool:
-        """Whether this scope already has a picture recent enough to leave alone."""
         existing = await self.known(scope)
         return existing is not None and existing.stored_at > int(time.time()) - KEEP_FOR_SECONDS
 
     async def fill_if_empty(self, scope: str, page_url: str, *, proxy: str | None = None) -> None:
-        """Fetch a creator's picture if they have none; never fails the download it follows."""
         if await self.already_held(scope):
             return
         try:
@@ -160,7 +140,6 @@ class ArtStore:
             log.info("download.art_not_fetched", scope=scope, detail=str(exc))
 
     async def _fetch(self, scope: str, page_url: str, *, proxy: str | None) -> None:
-        """Read a creator's profile page for its sharing image, over the site's own route."""
         async with guarded_session(proxy=proxy) as session:
             async with session.get(page_url) as response:
                 if response.status != 200:
@@ -182,13 +161,11 @@ class ArtStore:
         await self._write(scope, blob)
 
     async def keep_bytes(self, scope: str, blob: bytes) -> bool:
-        """Keep a picture that arrived some other way than `_fetch`. True if it was kept."""
         if await self.already_held(scope):
             return False
         return await self._write(scope, blob)
 
     async def _write(self, scope: str, blob: bytes, *, stored_at: int | None = None) -> bool:
-        """Hand the bytes to the door and keep what it makes under this scope. True if kept."""
         if not blob or len(blob) > MAX_BYTES:
             log.info("download.art_wrong_size", scope=scope, size=len(blob))
             return False
@@ -198,7 +175,7 @@ class ArtStore:
             log.info("download.art_not_a_picture", scope=scope)
             return False
         kept_as = await self._pictures.kept_as(made)
-        if kept_as is None:  # pragma: no cover (the door answers only after writing its row)
+        if kept_as is None:  # pragma: no cover
             return False
         before = await self._db.fetch_one(_READ, (scope,))
         when = int(time.time()) if stored_at is None else stored_at
@@ -213,7 +190,6 @@ class ArtStore:
 
 
 def _kept_the_old_way(stored: str) -> bool:
-    """Whether a stored path names the site's own bytes rather than the door's picture."""
     as_path = Path(stored)
     return as_path.is_absolute() or as_path.parts[:1] == (_FOLDER,)
 
@@ -226,7 +202,6 @@ def _is_there(path: Path) -> bool:
 
 
 def _read_quietly(path: Path) -> bytes | None:
-    """An old row's file, capped one byte past the limit; None for one that is gone."""
     try:
         with path.open("rb") as handle:
             return handle.read(MAX_BYTES + 1)
@@ -235,7 +210,6 @@ def _read_quietly(path: Path) -> bytes | None:
 
 
 def _first_picture(head: str, page_url: str) -> str | None:
-    """The picture the page declares, as an absolute address, or None if it declares none."""
     for tag in tags(head, frozenset({"meta"}), naming=(_SHARING_IMAGE,)):
         content = tag.attributes.get("content", "").strip()
         if tag.attributes.get("property", "").lower() == _SHARING_IMAGE and content:
@@ -256,12 +230,10 @@ __all__ = [
 
 
 def creator_scope(site_key: str, username: str) -> str:
-    """What a creator's picture is filed under. One place, because two would drift."""
     return f"{site_key}:{username.lower()}"
 
 
 def creator_scope_for(*, site: str, username: str, address: str | None) -> str | None:
-    """The scope for a creator's picture from their Site, name and page; None over a guess."""
     from sift.kernel.site_icons import slug_for, slug_for_name
     from sift.slices.download.sources.registry import match_site
 
@@ -277,8 +249,6 @@ def creator_scope_for(*, site: str, username: str, address: str | None) -> str |
 
 
 class CreatorPictures:
-    """`kernel.seams.CreatorPicturesSeam`: a creator's picture handed in by another feature."""
-
     def __init__(self, store: ArtStore) -> None:
         self._store = store
 
@@ -304,7 +274,6 @@ class CreatorPictures:
 
 
 def keeper(store: ArtStore) -> Callable[[str, str | None, str | None], Awaitable[None]]:
-    """The download job's hook: fetch the creator's picture from their page on a known site."""
     from sift.slices.download.sources.registry import match_site
 
     async def keep(url: str, proxy: str | None, username: str | None = None) -> None:

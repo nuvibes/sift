@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The defaults an update changed, said once on History at the first start of the release.
-
-A changed default reaches everybody who never chose a value, silently, so the first start of a
-newer release writes one line per setting whose `default_since` is newer and that somebody has not
-chosen: "The update to 0.1.218 changed Show every field on a record to on". No Undo: a default is
-not a decision, and the setting's own control changes it back.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,6 @@ from sift.kernel.vocabulary import UPDATE_TO, VIA_UPDATE, Subject
 
 log = get_logger(__name__)
 
-#: What a library with no recorded start read as: the release before the first one to record it.
 BEFORE_THE_RECORD = "0.1.217"
 
 _BOOTED = "SELECT version FROM version_booted WHERE id = 1"
@@ -31,7 +23,6 @@ _KEEP_BOOTED = (
     "ON CONFLICT(id) DO UPDATE SET version = excluded.version"
 )
 _APP_CHOSEN = "SELECT 1 FROM app_settings WHERE key = ?"
-#: Somebody who has not chosen: a person with no row for the key.
 _SOMEBODY_UNCHOSEN = (
     "SELECT 1 FROM users u WHERE NOT EXISTS "
     "(SELECT 1 FROM user_settings s WHERE s.user_id = u.id AND s.key = ?) LIMIT 1"
@@ -39,8 +30,6 @@ _SOMEBODY_UNCHOSEN = (
 
 
 async def tell_changed_defaults(database: Database, running: str) -> int:
-    """One History line per default changed since this library last started, then `running`
-    kept as its start; answers how many. Safe twice. An unreadable version writes nothing."""
     now = release_of(running)
     if now is None:
         return 0
@@ -75,7 +64,6 @@ async def tell_changed_defaults(database: Database, running: str) -> int:
 
 
 def _changed_between(before: tuple[int, int, int], now: tuple[int, int, int]) -> list[Setting]:
-    """The settings whose default changed after `before`, up to `now`, oldest change first."""
     found: list[tuple[tuple[int, int, int], str, Setting]] = []
     for setting in registered_settings().values():
         since = release_of(setting.default_since) if setting.default_since else None
@@ -85,7 +73,6 @@ def _changed_between(before: tuple[int, int, int], now: tuple[int, int, int]) ->
 
 
 async def _chosen_by_all(connection: Connection, setting: Setting) -> bool:
-    """Whether the default reaches nobody: a shared value stored, or a value stored by everyone."""
     query = _APP_CHOSEN if setting.scope is Scope.APP else _SOMEBODY_UNCHOSEN
     cursor = await connection.execute(query, (setting.key,))
     found = await cursor.fetchone()

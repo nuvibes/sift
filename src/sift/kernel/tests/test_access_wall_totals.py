@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A plain wall reads its total off the stored totals and says what its own statement counts, for
-every wall, every way a vault can stand and every way a thing can be hidden; the totals are kept
-by the triggers, and a library at version 16 is given them."""
 
 from __future__ import annotations
 
@@ -66,7 +63,6 @@ async def _share_the_root(temp_db: Database, world: World, actors: Actors) -> No
 
 
 async def _a_second_of_each(temp_db: Database, world: World) -> None:
-    """One more of each thing, on `twin`, so a wall with one thing hidden still has a row."""
     for made, linked in (
         ("INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, 'b', 'b', 0)",
          "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"),
@@ -123,7 +119,6 @@ async def test_a_plain_walls_total_is_what_its_statement_counts(
     await _a_second_of_each(temp_db, world)
     await _share_the_root(temp_db, world, actors)
     await _agree(_walls(access), actors, monkeypatch)
-    # Each thing hidden in turn by each user, and a network above the Site hidden.
     network = new_id()
     await temp_db.execute(
         "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, 'Nightjar Media', 'nightjar media', 0)",
@@ -153,7 +148,6 @@ async def test_every_order_of_a_plain_wall_is_the_walls_own(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each order reads only its own terms, and the rows come back as the whole order puts them."""
     await carry_the_song(temp_db, world)
     await _a_second_of_each(temp_db, world)
     await _share_the_root(temp_db, world, actors)
@@ -209,8 +203,6 @@ async def test_a_network_shared_or_hidden_reaches_a_file_filed_under_its_label(
 async def test_a_library_at_version_sixteen_is_given_the_walls_totals(
     temp_db: Database, world: World, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The version 17 step: the totals made from the stored counts, the triggers rewritten,
-    nothing rebuilt, and run again it changes nothing."""
     await _share_the_root(temp_db, world, actors)
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)

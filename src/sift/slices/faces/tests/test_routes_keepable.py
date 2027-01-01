@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A face picture asked for by its tokened address: kept a week only when nothing makes it careful."""
 
 from __future__ import annotations
 

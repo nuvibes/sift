@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What keeps a file out of a swap, said by name: the file's own mark, or the mark on what the file
- * is filed under. The figure above Start, the list it opens and the walls' toast all say it here. */
 import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import type { KeptOutFile } from './wire';
 
 type Mark = 'local' | 'swap';
 type Keeper = KeptOutFile['by'][number];
-/* The file's own mark, and what above the file carries one. */
 type Reasons = Pick<KeptOutFile, 'by'> & { mark?: Mark | null };
 
 const MARKED: Record<Mark, string> = { local: 'kept local', swap: 'kept out of Swaps' };
-/* What stands before each kind's name, and what one is called where its name can't be shown. */
 const KEEPERS: Record<Keeper['kind'], [before: string, unnamed: string]> = {
 	person: ['', 'a Person'],
 	tag: ['the Tag ', 'a Tag'],
@@ -28,8 +24,6 @@ function keeperWords(one: Keeper): ToastPiece[] {
 		: [{ text: under + unnamed + which }];
 }
 
-/** Every reason, each to be read after "the file is": two are both said, of more the first is and
- *  a press opens the others. Empty where nothing here says why. */
 function reasonPieces(file: Reasons): ToastPiece[] {
 	const reasons = [
 		...(file.mark ? [[{ text: MARKED[file.mark] }]] : []),
@@ -47,7 +41,6 @@ function reasonPieces(file: Reasons): ToastPiece[] {
 	return [...first, { text: `${counted(others.length)} more reasons`, lead, rest }];
 }
 
-/** "a.mp4 isn't offered, because the file is filed under Ada Byron, who is kept local". */
 export function leftOutPieces(named: string | ToastPiece, file: Reasons): (string | ToastPiece)[] {
 	const reasons = reasonPieces(file);
 	return reasons.length > 0
@@ -55,7 +48,6 @@ export function leftOutPieces(named: string | ToastPiece, file: Reasons): (strin
 		: [named, " isn't offered in a Swap"];
 }
 
-/** A left-out file by name, as a link, or `unnamed` where its name can't be shown. */
 export function namedFile(file: KeptOutFile, unnamed = 'A file'): string | ToastPiece {
 	return file.id && file.name ? thing('asset', file.id, file.name) : unnamed;
 }

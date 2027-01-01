@@ -1,4 +1,3 @@
-/* The line under the paste box: which way the pasted Site goes out. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -83,18 +82,13 @@ async function draw(props: { pastedSites?: { key: string; name: string }[] } = {
 	document.body.append(host);
 	drawn = mount(DownloadChoices, { target: host, props });
 	flushSync();
-	// The tunnels: the line reads "your own connection" until their read lands, so a test that
-	// looked before then would be reading the empty state rather than the one it set up.
 	await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/download-routes'));
 	await new Promise((settle) => setTimeout(settle, 0));
 	flushSync();
 }
 
-/** The connection lines, as their words. */
 const lines = () => [...host.querySelectorAll('.lines li')].map((one) => words(one));
 
-/* With a link in the box, ONE line for the Site it is from: a table of every routed Site would
-   be Settings, Sites drawn a second time above the queue. */
 it('says which way the pasted Site goes, in one line', async () => {
 	await draw({ pastedSites: [{ key: 'sunhollow', name: 'Sunhollow' }] });
 	expect(lines()).toEqual([expect.stringMatching(/^Sunhollow uses Harborline .*Connected$/)]);
@@ -114,8 +108,6 @@ it('says a pasted Site with no tunnel uses your own IP address, and one whose tu
 	]);
 });
 
-/* With nothing pasted, the glance at what is being tunnelled: each tunnel carrying Sites, whether
-   it is up, and who is on it, and the Sites stranded on a deleted one, which refuse to download. */
 it('glances at every tunnel in use when nothing is pasted', async () => {
 	await draw();
 	expect(lines()).toEqual([
@@ -147,13 +139,9 @@ it('says the tunnels are locked rather than drawing lines that cannot be true', 
 	expect(host.querySelector('.lines')).toBeNull();
 });
 
-/* The partial, covered IP next to the tunnel name: the value Settings shows, by the one rule
-   Settings uses (only while the tunnel is up) in the same control, which paints over everything
-   after the first part rather than blurring it. */
 it('puts the address a connected tunnel is on beside its name, covered as Settings covers it', async () => {
 	const withAddresses = [
 		{ ...TUNNELS[0], endpoint: '198.51.100.23' },
-		// Not connected: the server it was last on is not where anything is going, so none is shown.
 		{ ...TUNNELS[1], endpoint: '203.0.113.9' }
 	];
 	mocks.get.mockImplementation((path: string) => {
@@ -175,7 +163,6 @@ it('puts the address a connected tunnel is on beside its name, covered as Settin
 	const stillwater = items.find((one) => words(one).includes('Stillwater')) as Element;
 	expect(stillwater.querySelector('.covered')).toBeNull();
 	expect(words(stillwater)).not.toContain('203');
-	// The number is the SERVER's address, and says so. Only where there is an address to label.
 	expect(words(harborline.querySelector('.server') as Element)).toMatch(/^Tunnel server 198\./);
 	expect(words(stillwater)).not.toContain('Tunnel server');
 });

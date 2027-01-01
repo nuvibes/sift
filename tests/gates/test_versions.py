@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A version is pinned in exactly one place, and the lockfile is honest.
-
-A tool named in several files gets bumped in one, and CI and a contributor's machine stop agreeing
-without anything failing. So everything installable from Python is pinned once, in uv.lock, and
-installed from it. gitleaks, a Go binary, is named in two files that are held equal here; semgrep
-is pinned once in a locked script of its own and reached through `scripts/venv_tool.py`.
-"""
 
 from __future__ import annotations
 
@@ -29,12 +22,10 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def test_a_lockfile_exists() -> None:
-    """A lockfile exists, so a vulnerability report has a shipped version to point at."""
     assert (REPO / "uv.lock").is_file(), "no uv.lock: run uv lock"
 
 
 def test_the_lockfile_matches_pyproject() -> None:
-    """A stale lockfile is worse than none: it looks authoritative and is not."""
     lock = (REPO / "uv.lock").read_text()
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text())
 
@@ -47,8 +38,6 @@ def test_the_lockfile_matches_pyproject() -> None:
 
 
 def test_the_lockfile_records_the_version_this_repository_declares() -> None:
-    """The lockfile carries the version `pyproject.toml` declares, read from HEAD: any `uv` command
-    re-locks the working tree, so only the committed file shows a bump that missed it."""
     committed = subprocess.run(
         ["git", "show", "HEAD:uv.lock"],
         cwd=REPO,
@@ -70,7 +59,6 @@ SEMGREP_SCRIPT = REPO / "scripts" / "tools" / "semgrep_pinned.py"
 
 
 def _script_metadata(path: Path) -> dict[str, object]:
-    """The inline `# /// script` block of a Python file, read as uv reads it."""
     block = re.search(
         r"^# /// script$\s(?P<content>(^#(| .*)$\s)+)^# ///$",
         path.read_text(encoding="utf-8"),
@@ -85,7 +73,6 @@ def _script_metadata(path: Path) -> dict[str, object]:
 
 
 def _semgrep_version() -> str:
-    """The one version of semgrep this repository scans with."""
     dependencies = _script_metadata(SEMGREP_SCRIPT)["dependencies"]
     assert isinstance(dependencies, list)
     pins = [one for one in dependencies if re.match(r"semgrep\s*==", one)]
@@ -94,8 +81,6 @@ def _semgrep_version() -> str:
 
 
 def test_semgrep_stays_out_of_the_project_lockfile() -> None:
-    """Semgrep is in neither pyproject nor uv.lock: its dependencies (an old PyJWT among them) do
-    not belong on the surface Sift ships and the audit reads."""
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     declared = pyproject["project"]["dependencies"]
     for extra in pyproject["project"].get("optional-dependencies", {}).values():
@@ -110,7 +95,6 @@ def test_semgrep_stays_out_of_the_project_lockfile() -> None:
 
 
 def test_semgrep_is_pinned_once_and_its_lock_agrees() -> None:
-    """Semgrep's version is named once, in the script's metadata, and the script's lock agrees."""
     version = _semgrep_version()
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), (
         f"semgrep is pinned to {version!r}, not a release"
@@ -139,8 +123,6 @@ def test_semgrep_is_pinned_once_and_its_lock_agrees() -> None:
 def test_venv_tool_runs_semgrep_from_the_locked_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`venv_tool` runs semgrep through uv from the machine's copy of its locked script, `--locked`,
-    never from the project's environment."""
     spec = importlib.util.spec_from_file_location("venv_tool", REPO / "scripts" / "venv_tool.py")
     assert spec is not None and spec.loader is not None
     venv_tool = importlib.util.module_from_spec(spec)
@@ -163,7 +145,6 @@ def test_venv_tool_runs_semgrep_from_the_locked_script(
     assert Path(f"{script}.lock").read_bytes() == Path(f"{SEMGREP_SCRIPT}.lock").read_bytes()
 
 
-#: How each runner reaches semgrep: the hook's entry, a script line, a workflow step.
 SEMGREP_RUNNERS = (
     REPO / ".pre-commit-config.yaml",
     REPO / "scripts" / "ci-local.sh",
@@ -172,12 +153,10 @@ SEMGREP_RUNNERS = (
 
 
 def _semgrep_calls(text: str) -> list[tuple[str, str]]:
-    """Every command word that runs semgrep in a runner's text, with the word before it."""
     return re.findall(r"(\S+)\s+(\S*semgrep(?:\.exe)?)\s+(?:scan|--test)\b", text)
 
 
 def test_the_semgrep_reader_finds_a_bypass() -> None:
-    """A runner calling semgrep from the project environment is named; the one route is not."""
     assert _semgrep_calls("run: uv run semgrep scan --config semgrep/") == [("run", "semgrep")]
     assert _semgrep_calls("entry: .venv/bin/semgrep scan") == [("entry:", ".venv/bin/semgrep")]
     assert _semgrep_calls("python scripts/venv_tool.py semgrep --test x") == [
@@ -186,8 +165,6 @@ def test_the_semgrep_reader_finds_a_bypass() -> None:
 
 
 def test_every_runner_of_semgrep_goes_through_the_one_route() -> None:
-    """Every runner reaches semgrep through the one route, or the pin describes nothing that
-    runs."""
     seen = 0
     for path in SEMGREP_RUNNERS:
         for before, word in _semgrep_calls(path.read_text(encoding="utf-8")):
@@ -196,7 +173,6 @@ def test_every_runner_of_semgrep_goes_through_the_one_route() -> None:
                 f"{path.relative_to(REPO)} runs semgrep as {before} {word}. Run it as "
                 "`python scripts/venv_tool.py semgrep ...`, the pinned tool"
             )
-    # The hook, two ci-local steps and two workflow steps.
     assert seen >= 5, f"only {seen} semgrep runs found: the reader has stopped reading"
 
 
@@ -212,8 +188,6 @@ def _workflows() -> str:
 
 
 def test_gitleaks_is_the_same_version_in_ci_and_pre_commit() -> None:
-    """gitleaks is the same version in CI and pre-commit, or a secret the local hook misses lands in
-    the history before CI catches it. CI's pin is the installer action's default."""
     inputs = yaml.safe_load(GITLEAKS_ACTION.read_text(encoding="utf-8"))["inputs"]
     pre_commit = (REPO / ".pre-commit-config.yaml").read_text()
 
@@ -229,8 +203,6 @@ def test_gitleaks_is_the_same_version_in_ci_and_pre_commit() -> None:
 
 
 def test_the_gitleaks_pin_is_the_one_ci_actually_runs() -> None:
-    """The workflows install gitleaks through the action, pin left alone, which verifies the
-    download against its declared checksums."""
     ci = _workflows()
     installer = GITLEAKS_ACTION.read_text(encoding="utf-8")
 
@@ -250,8 +222,6 @@ def test_the_gitleaks_pin_is_the_one_ci_actually_runs() -> None:
 
 
 def test_ci_installs_from_the_lockfile() -> None:
-    """CI installs from the lockfile, never `pip install tool==x`."""
-    # Every workflow and composite action: the sync lives in .github/actions/python.
     sources = sorted((REPO / ".github").rglob("*.yml"))
     assert sources, "no workflow or action files found"
     ci = "\n".join(path.read_text() for path in sources)
@@ -263,7 +233,6 @@ def test_ci_installs_from_the_lockfile() -> None:
 
 
 def test_the_installer_installs_what_the_lockfile_records() -> None:
-    """The installer installs what the lockfile records, not what the index resolves that day."""
     source = (REPO / "scripts" / "release.py").read_text(encoding="utf-8")
     assert '"export", "--frozen"' in source, "the release must export the lockfile"
     assert '"--require-hashes"' in source, "the release must install the export hash-checked"
@@ -273,8 +242,6 @@ def test_the_installer_installs_what_the_lockfile_records() -> None:
 
 
 def test_every_tool_ci_runs_is_declared() -> None:
-    """Every tool CI runs is declared, or a CI job installing from the lock fails on its first
-    run."""
     ci = _workflows()
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text())
 
@@ -296,8 +263,6 @@ def test_every_tool_ci_runs_is_declared() -> None:
 
 
 def test_python_floor_is_consistent() -> None:
-    """Python's floor is 3.13 in all three places: a device swap's pre-shared-key TLS callbacks
-    arrived in 3.13 (`slices/swap/lock.py`), and higher would narrow who can run from source."""
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text())
     assert pyproject["project"]["requires-python"] == ">=3.13"
     assert pyproject["tool"]["ruff"]["target-version"] == "py313"
@@ -305,7 +270,6 @@ def test_python_floor_is_consistent() -> None:
 
 
 def test_the_sqlite_here_can_do_what_sift_needs() -> None:
-    """The SQLite here has FTS5, a build option no version reports, and extension loading."""
     capabilities = probe_sqlite()
 
     assert capabilities.fts5, (
@@ -315,9 +279,7 @@ def test_the_sqlite_here_can_do_what_sift_needs() -> None:
 
 
 def test_nothing_builds_sqlite_any_more() -> None:
-    """Nothing builds SQLite: Sift runs on the system's."""
     searched = ("scripts", ".github", "frontend/e2e")
-    # By suffix: a browser run leaves media under frontend/e2e.
     text = {"", ".sh", ".yml", ".yaml", ".py", ".ts", ".json", ".toml", ".txt", ".md"}
     offenders = [
         str(path.relative_to(REPO))
@@ -332,11 +294,6 @@ def test_nothing_builds_sqlite_any_more() -> None:
 
 
 def _action_refs(document: object) -> Iterator[str]:
-    """Every `uses:` VALUE in a parsed workflow, wherever its key sits.
-
-    The document, never the text: a regex over the file reads a comment ending "uses:" as a step,
-    and a gate that constrains comments is one people work around.
-    """
     if isinstance(document, dict):
         for key, value in document.items():
             if key == "uses" and isinstance(value, str):
@@ -349,7 +306,6 @@ def _action_refs(document: object) -> Iterator[str]:
 
 
 def test_the_pinning_rule_reads_keys_and_not_prose() -> None:
-    """A comment about a step is not read as one, and the real step beside it is found."""
     pinned = f"actions/checkout@{'a' * 40}"
     planted = yaml.safe_load(
         "jobs:\n"
@@ -363,8 +319,6 @@ def test_the_pinning_rule_reads_keys_and_not_prose() -> None:
 
 
 def test_every_github_action_is_pinned_to_a_sha() -> None:
-    """Every action under `.github`, composite actions included, is pinned to a SHA: a tag is
-    mutable and the action runs with the workflow's token. A `./` reference is this commit."""
     seen = 0
     for source in sorted((REPO / ".github").rglob("*.yml")):
         for ref in _action_refs(yaml.safe_load(source.read_text(encoding="utf-8"))):
@@ -380,8 +334,6 @@ def test_every_github_action_is_pinned_to_a_sha() -> None:
 
 
 def test_sift_declares_its_own_version_exactly_once() -> None:
-    """Sift's version is one field in pyproject.toml, and nothing else declares one: two copies
-    drift, and the release script hands this one to the packer that names the installer."""
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     declared = pyproject["project"]["version"]
 
@@ -395,7 +347,6 @@ def test_sift_declares_its_own_version_exactly_once() -> None:
         "fact, and two copies drift apart. The release script supplies it instead"
     )
 
-    # The desktop lockfile records the package's version too, so the field is absent from both.
     lock = json.loads((REPO / "desktop" / "package-lock.json").read_text(encoding="utf-8"))
     assert "version" not in lock, "desktop/package-lock.json still records a version of its own"
     assert "version" not in lock["packages"][""], (
@@ -403,7 +354,6 @@ def test_sift_declares_its_own_version_exactly_once() -> None:
         "`npm install --package-lock-only` in desktop/ after removing it from package.json"
     )
 
-    # uv.lock's copy is generated, so it must agree: `uv sync --locked` refuses a disagreeing one.
     locked = re.search(
         r'name = "sift"\nversion = "([^"]+)"\nsource = \{ editable',
         (REPO / "uv.lock").read_text(encoding="utf-8"),
@@ -416,7 +366,6 @@ def test_sift_declares_its_own_version_exactly_once() -> None:
 
 
 def test_the_installer_is_stamped_from_that_one_declaration() -> None:
-    """The release script reads pyproject's version and passes it to the packer, writing none."""
     release = (REPO / "scripts" / "release.py").read_text(encoding="utf-8")
 
     assert 'declared["project"]["version"]' in release, (
@@ -429,8 +378,6 @@ def test_the_installer_is_stamped_from_that_one_declaration() -> None:
 
 
 def test_a_release_is_published_where_the_update_check_reads() -> None:
-    """A release goes to the repository the shell's update check reads, tagged with the version
-    read from pyproject."""
     release = (REPO / "scripts" / "release.py").read_text(encoding="utf-8")
     feed = re.search(
         r"export const DEFAULT_FEED_URL = 'https://api\.github\.com/repos/([^/]+/[^/]+)/",
@@ -448,9 +395,6 @@ def test_a_release_is_published_where_the_update_check_reads() -> None:
 
 
 def test_the_running_package_reports_the_declared_version() -> None:
-    """The installed package reports the declared version: the number the application shows.
-    On a development machine a mismatch means re-install (`uv sync`).
-    """
     pyproject = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert app_version() == pyproject["project"]["version"], (

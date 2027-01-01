@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an export is, what it is not, and what rotation is allowed to delete.
-
-The first test in this file is the one worth reading. It is the difference between a backup and a
-file that looks like one, it fails if `VACUUM INTO` is ever swapped for a copy, and the bug it
-guards against is invisible for as long as nobody needs the backup.
-"""
 
 from __future__ import annotations
 
@@ -51,13 +45,10 @@ from sift.testing.tools import POSIX_ONLY
 
 pytestmark = pytest.mark.anyio
 
-#: Only the newest count decides: one day, no week and no month kept, so a test of the count is
-#: not answered by the periods.
 NO_PERIODS = {"backup.keep_daily": 1, "backup.keep_weekly": 0, "backup.keep_monthly": 0}
 
 
 def rows_in(path: Path, sql: str) -> list[tuple[object, ...]]:
-    """Read a file directly, as a stranger with a SQLite client would. No Sift involved."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         return list(connection.execute(sql))
@@ -66,12 +57,6 @@ def rows_in(path: Path, sql: str) -> list[tuple[object, ...]]:
 
 
 def saw_nothing(path: Path, sql: str) -> bool:
-    """Whether a file holds none of what the query asks for.
-
-    A database behind its write-ahead log can be short of the row or short of the whole table,
-    depending on what has been checkpointed, and both mean the same thing here: the copy did not
-    see the write.
-    """
     try:
         return rows_in(path, sql) == []
     except sqlite3.OperationalError:
@@ -81,22 +66,7 @@ def saw_nothing(path: Path, sql: str) -> bool:
 async def test_an_export_taken_from_a_wal_database_holds_the_newest_writes(
     backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """The test that says why this feature does not copy a file.
-
-    In WAL mode a committed write lives in the side file until a checkpoint moves it into the main
-    one, and a checkpoint has not necessarily happened. So the `.sqlite3` file on its own is behind,
-    and often, for a small database, empty. Copying it produces a backup that opens without
-    complaint, restores without complaint, and is missing everything recent.
-
-    Both halves are asserted, and the second is what makes the first mean anything: the export is
-    complete, AND a plain copy of the same database taken at the same moment is not. Without the
-    second half this passes just as happily against a copy on any machine that happened to
-    checkpoint.
-
-    The control copy is taken *before* the export, not after, and that ordering is load-bearing:
-    `VACUUM INTO` checkpoints the database it read, so a copy taken afterwards has caught up and
-    the control silently stops being one.
-    """
+    # quirk: SQLite's VACUUM INTO checkpoints the database it reads, so a plain copy taken after it has caught up
     await prepared_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES ('01T', 'written-just-now', 1)"
     )
@@ -120,8 +90,6 @@ async def test_a_copy_is_one_moment_and_never_holds_the_writer(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Writes go on while the library is copied, and the copy holds each one wholly or not at
-    all: ten rows a write, so a part of one would show as a count that is not ten."""
     await prepared_db.execute(
         "CREATE TABLE burst (id INTEGER PRIMARY KEY, batch INTEGER, pad BLOB)"
     )
@@ -130,14 +98,12 @@ async def test_a_copy_is_one_moment_and_never_holds_the_writer(
             "INSERT INTO burst (batch, pad) VALUES (-1, ?)", [(os.urandom(1024),)] * 20_000
         )
     copying = asyncio.Event()
-    # Set from the copy's own thread: a write that ends while the copy is under way.
     in_copy = threading.Event()
     wrote_in_copy = threading.Event()
     real = db_library.vacuum_into
 
     def copied(database: Path, target: Path) -> None:
         in_copy.set()
-        # A writer held for the copy never writes here, and the wait runs out.
         wrote_in_copy.wait(EVENTUALLY_SECONDS)
         try:
             real(database, target)
@@ -180,7 +146,6 @@ async def test_a_copy_is_one_moment_and_never_holds_the_writer(
 async def test_a_copy_that_fails_its_check_is_never_kept(
     backup: BackupService, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A backup is what a damaged library is restored from: one that is damaged is no backup."""
     monkeypatch.setattr(
         "sift.kernel.db_damage.QuickCheck.run", lambda _check: ["row 7 missing from index"]
     )
@@ -194,7 +159,6 @@ async def test_a_copy_that_fails_its_check_is_never_kept(
 async def test_an_export_refuses_to_write_over_a_file_that_is_already_there(
     backup: BackupService, tmp_path: Path
 ) -> None:
-    """Rotation keeps the last few backups. Silently overwriting one would make that a lie."""
     destination = tmp_path / "export.zip"
     await backup.export_to(destination)
 
@@ -205,12 +169,6 @@ async def test_an_export_refuses_to_write_over_a_file_that_is_already_there(
 async def test_the_export_carries_no_media_bytes(
     backup: BackupService, prepared_db: Database, tmp_path: Path
 ) -> None:
-    """A backup holds the library's records and not the library.
-
-    Asserted two ways because either alone is weak. The distinctive bytes of a real file on disk
-    are nowhere in the export, and the export is metadata-scale rather than media-scale: a
-    megabyte of video and an export smaller than it cannot both be true if the video went in.
-    """
     marker = b"THIS-IS-MEDIA-CONTENT-NOT-METADATA"
     media = tmp_path / "clip.mp4"
     media.write_bytes(marker + b"\x00" * (4 * 1024 * 1024))
@@ -233,14 +191,10 @@ async def test_the_export_carries_no_media_bytes(
 
     assert marker not in exported.read_bytes()
     assert exported.stat().st_size < media.stat().st_size
-    # The record of the file is there. It is the bytes that are not, which is the whole point:
-    # re-scan the folder and this row finds its file again.
     assert rows_in(database_in(exported), "SELECT filename FROM asset_locations") == [("clip.mp4",)]
 
 
 async def test_the_export_says_what_wrote_it(backup: BackupService, tmp_path: Path) -> None:
-    """A backup that cannot say what it is has to be guessed at by whatever restores it. Both
-    the archive and the database inside it say so, so the database on its own is still Sift's."""
     exported = tmp_path / "export.zip"
     await backup.export_to(exported)
 
@@ -264,8 +218,6 @@ async def test_the_export_carries_the_folders_nothing_can_rebuild(
     preferences: SettingsService,
     actors: Actors,
 ) -> None:
-    """The reference faces somebody enrolled and the covers somebody uploaded go in every
-    backup; the detected faces, which a Build finds again, go in only when asked for."""
     reference = settings.data_dir / "faces" / "references" / "01P" / "01R.jpg"
     reference.parent.mkdir(parents=True)
     reference.write_bytes(b"REFERENCE-FACE")
@@ -302,8 +254,6 @@ async def test_the_export_carries_the_folders_nothing_can_rebuild(
 async def test_a_picture_taken_away_while_the_screen_measures_is_left_out_not_a_failure(
     backup: BackupService, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The faces pass rewrites the detected pictures while `Settings > Backup` measures them, so a
-    file listed a moment ago can be gone by the time its size is read."""
     detected = settings.data_dir / "faces" / "detected" / "01P"
     detected.mkdir(parents=True)
     (detected / "01K.jpg").write_bytes(b"KEPT-FACE")
@@ -324,13 +274,9 @@ async def test_a_picture_taken_away_while_the_screen_measures_is_left_out_not_a_
     assert told["faces/detected"] == (1, len(b"KEPT-FACE"))
 
 
-# --- where it goes --------------------------------------------------------------------------
-
-
 async def test_the_default_destination_is_a_folder_sift_owns(
     backup: BackupService, settings: Settings
 ) -> None:
-    """It works everywhere with nothing configured, and the screen says why that is not enough."""
     assert await backup.destination() == settings.data_dir / "backups"
     assert (settings.data_dir / "backups").is_dir()
 
@@ -350,12 +296,6 @@ async def test_a_chosen_folder_is_granted_on_its_first_use(
     tmp_path: Path,
     actors: Actors,
 ) -> None:
-    """A backup folder is a use of a granted folder, like a library: choosing one hands it over.
-
-    The boundary that stays is the library one (below), and writability. A rule that the folder
-    be on a second list of given folders first would make every chosen folder a two-step chore and
-    the list a screen of its own.
-    """
     outside = tmp_path / "not-media"
     outside.mkdir()
     await preferences.apply(actors.admin, {FOLDER_KEY: str(outside)})
@@ -368,7 +308,6 @@ async def test_a_chosen_folder_is_granted_on_its_first_use(
 async def test_the_check_on_a_folder_makes_no_grant(
     backup: BackupService, prepared_db: Database, settings: Settings, tmp_path: Path
 ) -> None:
-    """The settings door checks a folder without handing it over: a check makes nothing."""
     chosen = tmp_path / "drive-d" / "sift-backups"
     chosen.mkdir(parents=True)
     store = LibraryStore(prepared_db, settings)
@@ -383,7 +322,6 @@ async def test_the_check_on_a_folder_makes_no_grant(
 async def test_a_folder_inside_a_library_is_refused(
     backup: BackupService, prepared_db: Database, settings: Settings, tmp_path: Path
 ) -> None:
-    """A backup is a `.zip`, and a zip in a watched library is indexed in place as a gallery."""
     given = tmp_path / "drive-d"
     library = given / "videos"
     (library / "sift-backups").mkdir(parents=True)
@@ -393,7 +331,6 @@ async def test_a_folder_inside_a_library_is_refused(
 
     with pytest.raises(DestinationRefused, match="part of your library"):
         await backup.resolve_folder(str(library / "sift-backups"))
-    # Beside the library, in the same granted folder, is fine.
     beside = given / "sift-backups"
     beside.mkdir()
     assert await backup.resolve_folder(str(beside)) == beside.resolve()
@@ -402,7 +339,6 @@ async def test_a_folder_inside_a_library_is_refused(
 async def test_a_folder_reached_by_climbing_out_of_the_media_area_is_refused(
     backup: BackupService, settings: Settings
 ) -> None:
-    """A relative climb is refused by the same resolve-and-compare, not by looking at the string."""
     with pytest.raises(DestinationRefused):
         await backup.resolve_folder(str(settings.data_dir.parent / "media" / ".." / "data"))
 
@@ -418,16 +354,12 @@ async def test_a_folder_that_is_not_there_is_refused(
 async def test_a_folder_that_cannot_be_written_to_is_refused(
     backup: BackupService, elsewhere: Path
 ) -> None:
-    """Caught here, in a sentence, rather than as a failed write in tonight's job log."""
     elsewhere.chmod(0o500)
     try:
         with pytest.raises(DestinationRefused):
             await backup.resolve_folder(str(elsewhere))
     finally:
         elsewhere.chmod(0o700)
-
-
-# --- rotation -------------------------------------------------------------------------------
 
 
 async def test_rotation_keeps_exactly_the_last_n(
@@ -437,12 +369,6 @@ async def test_rotation_keeps_exactly_the_last_n(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """The whole of the "keep last N" promise, asserted on the names that survive.
-
-    Five backups a day apart, keeping three: the two oldest go and the three newest stay, and
-    which three is checked rather than merely how many. A rotation that kept the wrong end would
-    pass a count.
-    """
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 3, **NO_PERIODS})
 
     written = []
@@ -461,8 +387,6 @@ async def test_the_plan_names_what_the_run_writes_and_deletes_and_does_neither(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """A dry run reads `plan` and the run carries the same plan out, so the file it names is the
-    file written and the old ones it names are the ones deleted. Planning writes nothing."""
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2, **NO_PERIODS})
     written = [await backup.run_scheduled()]
     fake_clock.advance(24 * 3600)
@@ -483,7 +407,6 @@ async def test_the_plan_names_what_the_run_writes_and_deletes_and_does_neither(
 async def test_the_plan_of_the_default_folder_makes_no_folder(
     backup: BackupService, settings: Settings
 ) -> None:
-    """The folder Sift owns is made by a backup, never by asking what one would do."""
     planned = await backup.plan()
     assert planned.drop == ()
     assert not (settings.data_dir / "backups").exists()
@@ -496,12 +419,6 @@ async def test_rotation_never_touches_a_file_this_feature_did_not_write(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """The destination belongs to whoever chose it, and may hold anything.
-
-    "Keep the last few backups" must never become "delete the oldest file in a folder". The
-    stranger's file below is older than every backup and is the first thing a rotation working on
-    ages rather than on names would take.
-    """
     stranger = elsewhere / "holiday-photos.zip"
     stranger.write_bytes(b"not a backup")
     lookalike = elsewhere / "sift-backup-notes.txt"
@@ -523,12 +440,9 @@ _THEIRS = "ba9876543210"
 
 
 def test_only_a_name_this_library_produces_is_ever_deletable() -> None:
-    """The predicate rotation is built on, put to the names that are and are not this library's."""
     assert is_backup_filename(filename_for(1_700_000_000.0, library=_MINE), library=_MINE)
     assert filename_for(1_700_000_000.0, library=_MINE).endswith(".zip")
-    # Another library's backup in the same folder is never this one's to rotate.
     assert not is_backup_filename(filename_for(1_700_000_000.0, library=_THEIRS), library=_MINE)
-    # A name with no library's mark says nothing about whose it is, so nobody's rotation takes it.
     assert not is_backup_filename("sift-backup-20260720-141500-1.0.0.zip", library=_MINE)
     assert not is_backup_filename("sift-backup-20260720-141500-1.0.0.sqlite3", library=_MINE)
     assert not is_backup_filename("sift-backup.sqlite3", library=_MINE)
@@ -539,10 +453,8 @@ def test_only_a_name_this_library_produces_is_ever_deletable() -> None:
 def test_a_backup_is_named_on_the_machines_clock_with_its_offset(
     machine_zone: Callable[[str], None],
 ) -> None:
-    """The name reads the clock on the wall where the backup was taken, and still says the exact
-    moment: a name written in UTC before names carried an offset is read back as the same moment."""
     machine_zone("EST5EDT")
-    evening = 1_789_529_400  # 23:30 on 15 September 2026 in New York, 03:30 on the 16th in UTC
+    evening = 1_789_529_400
     name = filename_for(evening, library=_MINE)
     assert f"sift-backup-{_MINE}-20260915-233000-0400-" in name
     assert is_backup_filename(name, library=_MINE)
@@ -558,8 +470,6 @@ def test_a_backup_is_named_on_the_machines_clock_with_its_offset(
 def test_rotation_orders_by_the_moment_not_the_spelling(
     machine_zone: Callable[[str], None],
 ) -> None:
-    """The hour the clocks go back is spelled twice: 01:30 daylight time comes before 01:10
-    standard time, though it sorts after it as text. Rotation keeps the newest by the moment."""
     machine_zone("EST5EDT")
     first = Path(f"sift-backup-{_MINE}-20261101-013000-0400-0.1.211.zip")
     second = Path(f"sift-backup-{_MINE}-20261101-011000-0500-0.1.211.zip")
@@ -568,7 +478,6 @@ def test_rotation_orders_by_the_moment_not_the_spelling(
 
 
 def test_the_name_sorts_by_age() -> None:
-    """Rotation sorts names rather than asking the filesystem for dates, so the names must sort."""
     early = filename_for(1_700_000_000.0, library=_MINE)
     later = filename_for(1_700_086_400.0, library=_MINE)
     assert early < later
@@ -577,13 +486,6 @@ def test_the_name_sorts_by_age() -> None:
 async def test_saving_while_only_a_press_runs_it_does_not_ask_where_the_backups_would_go(
     backup: BackupService, preferences: SettingsService, actors: Actors
 ) -> None:
-    """Saving has to work even when the folder it was pointing at has gone, while nothing starts
-    a backup on its own (the When is Only when you press Run now, which is how a failing schedule is
-    stopped).
-
-    Otherwise the one action that stops a failing schedule is refused by the same thing that is
-    making it fail, and there is no way out of it from the screen.
-    """
     gone = a_full_path("somewhere", "unmounted")
     await backup.set_schedule(actors.admin, figures={"backup.keep": 3}, folder=gone, every_days=2)
 
@@ -598,15 +500,6 @@ async def test_a_folder_the_filesystem_will_not_take_a_write_into_is_refused(
     actors: Actors,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The refusal itself, on a site whose permission bits cannot produce it.
-
-    The test above arranges the situation with `chmod`, which Windows accepts and ignores. What is
-    checked here is what happens when the answer is no, whatever produced it: a sentence naming the
-    two reasons somebody can act on (read-only, or somebody else's) rather than a backup that
-    starts and fails partway.
-    """
-    # A folder Sift can reach, so the refusal under test is the one about the WRITE rather than
-    # the boundary check one line above it.
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
     monkeypatch.setattr(backup_service, "is_writable", lambda _folder: False)
 
@@ -628,9 +521,6 @@ async def test_each_backup_the_rotation_deletes_is_on_history(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """A backup is the way back to a day, and one the rotation deleted went with nothing saying
-    so. Each deletion is a `deleted` line naming the backup by its day, Sift's backup task the
-    actor."""
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere), KEEP_KEY: 2, **NO_PERIODS})
     for _ in range(3):
         await backup.run_scheduled()
@@ -649,8 +539,6 @@ async def test_each_backup_the_rotation_deletes_is_on_history(
 def test_a_backup_being_packed_is_not_listed_until_it_is_whole(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A backup still being written is not listed: Delete pressed on it would be refused by
-    Windows, and the list would offer it at a fraction of its size."""
     folder = tmp_path / "backups"
     folder.mkdir()
     snapshot = tmp_path / "database.snapshot"
@@ -673,7 +561,6 @@ def test_a_backup_being_packed_is_not_listed_until_it_is_whole(
 
     backup_packing._pack(destination, snapshot, carried, {})
 
-    # Asked as each member goes in: the database, then the cover.
     assert listed_while_packing == [[], []]
     assert [one.name for one in naming._unmarked_in(folder, mark)] == [destination.name]
     assert sorted(entry.name for entry in folder.iterdir()) == [destination.name]
@@ -682,8 +569,6 @@ def test_a_backup_being_packed_is_not_listed_until_it_is_whole(
 def test_a_carried_file_taken_away_while_packing_is_left_out_and_the_backup_is_made(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The faces pass deletes a detected picture between the listing and its packing: the backup
-    is still made, of every file that is there."""
     snapshot = tmp_path / "database.snapshot"
     snapshot.write_bytes(b"database")
     detected = tmp_path / "detected"

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The client's files are served by the build's own table of kinds, so a start never reads the
-machine's: one that calls a script text/plain would break the app, and reading it costs a start."""
 
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ def test_a_kind_the_table_does_not_name_is_asked_of_the_machine_or_is_octet_stre
 
 
 def test_starting_reads_no_table_of_kinds_from_the_machine() -> None:
-    """Asked of a fresh process, where nothing else has looked anything up yet."""
     said = subprocess.run(
         [sys.executable, "-c", "import sift.main, mimetypes; print(mimetypes.inited)"],
         capture_output=True,

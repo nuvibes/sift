@@ -1,7 +1,3 @@
-/*
- * Play over picked files: the selection bar's press opens the first in the player with the picks
- * as its list, in the order handed, each marked whether it runs, a locked tile left out.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

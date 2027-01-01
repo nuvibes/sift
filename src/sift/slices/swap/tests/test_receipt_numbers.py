@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receipt's numbers agree with each other, and the progress screen's rate is each direction's.
-
-One clock: the time on the card runs from the first byte to the last, less the time cut off, and
-the average is over that time. One size: the headline's is the files', the same as its rows'. The
-cases are the shapes swaps have ended in: a long wait at the code, a run cut off at its end, an
-exchange whose two directions moved for very different lengths, an exchange ended with files
-received and not yet filed, and an Undo that met files in use or already in the library.
-"""
 
 from __future__ import annotations
 
@@ -56,7 +48,6 @@ def _group(way: str, files: int, size: int) -> dict[str, Any]:
 
 
 def test_the_time_and_the_average_count_from_the_first_byte_and_the_wait_is_said_apart() -> None:
-    # 42 files landed after three minutes at the code, then 45 seconds of moving.
     row = _row(sent_files=42, sent_bytes=543 * MB, ended_at=1000 + 180 + 240)
     body = {
         "groups": [_group("landed", 42, 543 * MB)],
@@ -70,7 +61,6 @@ def test_the_time_and_the_average_count_from_the_first_byte_and_the_wait_is_said
 
 
 def test_a_run_cut_off_at_its_end_says_one_size_and_averages_only_the_minutes_it_moved() -> None:
-    # 199 files, 7.2 GB of them, 8.8 GB on the wire; 7 minutes moving, 12 more cut off.
     row = _row(sent_files=199, sent_bytes=8_800 * MB, ended_at=2200, cut_off_at=1480)
     body = {
         "groups": [_group("landed", 120, 4_000 * MB), _group("landed", 79, 3_200 * MB)],
@@ -82,12 +72,10 @@ def test_a_run_cut_off_at_its_end_says_one_size_and_averages_only_the_minutes_it
     drawn = receipt.view(row, receipt.Kept(body=body), folder=None, tunnel=None)
     assert drawn.bytes == sum(one.bytes for one in drawn.groups) == 7_200 * MB
     assert drawn.rate == round(8_800 * MB / 420, 1)
-    # Ended while cut off: the store's mark counts the cut the body missed.
     assert (drawn.cut_offs, drawn.cut_seconds) == (1, 720)
 
 
 def test_an_exchange_gives_each_direction_its_own_average() -> None:
-    # 13 files (60 MB) landed in a minute; 971 (8.7 GB) went the other way over nine.
     row = _row(
         two_way=True,
         sent_files=13,
@@ -146,7 +134,6 @@ def test_each_direction_moves_from_its_first_byte_to_its_last_less_the_cuts_insi
     large = _flow(True, 8_700 * MB, 1000, 1900)
     live = _live(small, large, cut_spans=[(1200, 1500)])
     body = receipt.body_of(live)  # type: ignore[arg-type]
-    # The cut came after the small direction was done: only the large one loses it.
     assert (body["moving_seconds"], body["back_moving_seconds"]) == (60, 600)
     assert body["cut_seconds"] == 300
 
@@ -154,7 +141,6 @@ def test_each_direction_moves_from_its_first_byte_to_its_last_less_the_cuts_insi
 def test_a_session_ended_while_cut_off_stopped_moving_when_it_was_cut() -> None:
     flow = _flow(False, 7 * GB, None, None)
     body = receipt.body_of(_live(flow, cut_at=1420))  # type: ignore[arg-type]
-    # No marks on the direction: from the first byte to the cut, and the cut to the end said.
     assert (body["moving_seconds"], body["cut_seconds"]) == (420, 580)
 
 
@@ -186,7 +172,6 @@ def test_an_undo_that_met_files_in_use_counts_them_and_the_next_one_adds_up() ->
     assert (first.files, first.in_use, first.kept, first.people) == (30, 11, 1, 1)
     again = receipt.undone_of(row, first, receipt.Undone(11, 0, 1, 0), 9)
     assert (again.files, again.in_use, again.kept, again.sites, again.at) == (41, 0, 1, 1, 9)
-    # A host's landing is the other way's.
     host = _row(role="host", sent_files=0, back_files=3)
     assert receipt.undone_of(host, None, receipt.Undone(3, 0, 0, 0), 1).kept == 0
 
@@ -223,9 +208,6 @@ async def test_a_second_undo_is_written_only_over_one_that_left_files_in_use(
         await database.close()
 
 
-# --- the progress screen: each direction its own rate ------------------------------------------
-
-
 def _facts(**changes: Any) -> LiveFacts:
     base = LiveFacts(
         code=None,
@@ -249,9 +231,7 @@ def _facts(**changes: Any) -> LiveFacts:
 
 
 def test_a_finished_direction_is_done_and_the_session_rate_is_the_moving_ones() -> None:
-    # The host's 13 files have all landed; the other way still moves.
     row = _row(two_way=True, wanted_files=13, sent_files=13, back_wanted=3261, back_files=900)
-    # Every file received is not yet done: only the side receiving them saying all are added.
     received = _directions(row, _facts())[1]
     assert received is not None and not received.done
     facts = _facts(finished=True, added_files=13)
@@ -260,11 +240,9 @@ def test_a_finished_direction_is_done_and_the_session_rate_is_the_moving_ones() 
     assert receiving.done and receiving.streams == 0 and receiving.added_files == 13
     assert not sending.done and sending.streams == 14
     assert _rate(row, facts, (sending, receiving)) == 139_000_000
-    # Both moving: the sum.
     early = dataclasses.replace(facts, received_files=4, finished=False)
     ways = _directions(row, early)
     assert _rate(row, early, ways) == 139_000_000 + 8_024_820
-    # Neither moving: no rate.
     idle = dataclasses.replace(facts, moving=False, back_moving=False)
     assert _rate(row, idle, _directions(row, idle)) is None
 

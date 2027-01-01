@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder search reads a name of several folders from those folders' copies, not from a list
-of their files walked back to their copies again: the same counts the walk of the files gave, and
-what choosing the name returns, for every viewer, over nested folders shared and not."""
 
 from __future__ import annotations
 
@@ -34,8 +31,6 @@ from sift.testing.fixtures import Actors, World, hide
 
 pytestmark = pytest.mark.integration
 
-#: The walk this replaced: every file, its copies, the folder groups, and the files under the
-#: searched folders as a list it started from.
 _WALKED_JOINS = (
     "\n  CROSS JOIN asset_locations fxl ON fxl.asset_id = a.id"
     "\n  CROSS JOIN in_scope fxs ON fxs.folder_id = fxl.folder_id"
@@ -49,7 +44,6 @@ _WALKED_FILES = (
 
 
 def _walked(where: str, *, joins: str, value: str, start: str = "", **rest: Any) -> str:
-    # An admin's walk starts from the folders, anybody else's from their own files.
     assert (start, joins) in ((FOLDER_TREE_START, ""), ("", FOLDER_TREE_JOINS))
     return facet_query(where, joins=_WALKED_JOINS, value=value, extra=_WALKED_FILES, **rest)
 
@@ -87,7 +81,6 @@ async def test_a_name_of_several_folders_counts_as_the_walk_of_its_files(
     await _copy(temp_db, world.twin, world.root_two, second, "other/leaf/twin.mp4")
     await _copy(temp_db, world.solo, world.root, inner, "top/top/solo.mp4")
     await _copy(temp_db, world.twin, world.root, world.mid, "top/mid/twin.mp4")
-    # The guest is shared one file, through its copy in the second folder of a name.
     await access.grant(ObjectType.FOLDER, second, actors.guest.id, Effect.SHARE)
     await hide(temp_db, "folder", world.leaf, actors.admin.id)
     names = {"leaf": [second, world.leaf], "top": [world.top, inner], "mid": [world.mid]}
@@ -123,7 +116,6 @@ async def test_a_name_one_of_whose_folders_is_hidden_counts_what_choosing_it_sho
     )
     await _copy(temp_db, world.twin, world.root_two, second, "other/leaf/twin.mp4")
     await hide(temp_db, "folder", world.leaf, actors.admin.id)
-    # Hidden shut, its tiles drawn locked: the one viewer whose kept count holds a hidden file.
     locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     names = folders_named(await access.visible_folders(locked), "leaf", locked)
     assert names == {"leaf": [second]}

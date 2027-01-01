@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the one writer says while it is held, how long a background page may hold it, and when
-the write-ahead log is offered a fold."""
 
 from __future__ import annotations
 
@@ -22,45 +20,30 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: How often the write-ahead log is offered a fold: rarely, since a landed one is a burst of copying.
 CHECKPOINT_INTERVAL_SECONDS = 300.0
 
-#: How often the keeper looks at the log's size, and the size at which it copies the log back in
-#: a turn of the writer's own (commits never copy it, `Database._open`): about 256 pages, so each
-#: turn's flush to disk is short. A turn at that size is taken only between writes; one past
-#: `MUST_COPY_AT_BYTES`, which only sustained writing reaches, waits its turn among them.
 LOG_LOOK_SECONDS = 0.25
 COPY_BACK_AT_BYTES = 1024 * 1024
 MUST_COPY_AT_BYTES = 8 * 1024 * 1024
 
 
-#: Below this much reclaimed, folding the log is not worth a line in anybody's log.
 RECLAIM_WORTH_SAYING_BYTES = 8 * 1024 * 1024
 
 
 def _log_bytes(database_path: Path) -> int:
-    """How big the write-ahead log is right now. Zero when there is not one."""
     try:
         return (database_path.parent / (database_path.name + "-wal")).stat().st_size
     except OSError:
         return 0
 
 
-#: A write block over this is said at Detailed when it ends: the budget of a press's own writes,
-#: which queue behind it. One still held after `WRITER_HELD_SECONDS` is said every so many seconds
-#: while it runs, with the statement it is on.
 WRITE_HELD_BUDGET_MS = 250
 WRITER_HELD_SECONDS = 5.0
-#: Under load many writes run over budget; one line this often carries the count of the rest.
 WRITE_HELD_SAY_SECONDS = 5.0
-#: How often the blocks held over budget are said together, each one counted.
 HOLDS_MINUTE_SECONDS = 60.0
 
 
 class _WaitsSaid:
-    """Waits for the writer over the budget, said as one line per `WRITE_HELD_SAY_SECONDS` that
-    carries the count and the worst of the rest."""
-
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._said = 0.0
@@ -85,11 +68,6 @@ class _WaitsSaid:
 
 
 class _HeldSaid:
-    """Write blocks held over the budget, said as one line per `every` seconds that carries the
-    count of the rest. The hold is told in its parts: the statements together, the commit, the
-    rollback, and `other_ms`, held with none of them running (the block's own work, or a wait for
-    a turn of the loop). `waited_ms` is the wait for the writer before the hold began."""
-
     def __init__(self) -> None:
         self._said = 0.0
         self._quietly = 0
@@ -118,9 +96,6 @@ class _HeldSaid:
 
 
 class _HoldsMinute:
-    """Every write block held over the budget, counted: one line a minute while there are any,
-    with how many there were and how long, which `db.write_held` says of one block in several."""
-
     def __init__(self, *, every: float = HOLDS_MINUTE_SECONDS) -> None:
         self._every = every
         self._blocks = 0
@@ -134,13 +109,11 @@ class _HoldsMinute:
         if held_ms > self._longest[0]:
             self._longest = (held_ms, block.costliest()[0])
         if self._next is None:
-            # In a context of its own: the line is about many blocks, not the first one's request.
             self._next = asyncio.get_running_loop().call_later(
                 self._every, self.say, context=Context()
             )
 
     def say(self) -> None:
-        """What has been counted since the last line, if anything; called at a close as well."""
         if self._next is not None:
             self._next.cancel()
             self._next = None
@@ -157,29 +130,17 @@ class _HoldsMinute:
         self._blocks, self._total_ms, self._longest = 0, 0.0, (0.0, None)
 
 
-#: What one page of background work aims to hold the writer for: a press queued behind it waits
-#: at most about twice this, since a page's cost moves with the files in it.
 PAGE_HOLD_TARGET_MS = 25.0
 
-#: A press's page: aimed at two fifths of the budget a held write is reported over, since a page
-#: grown twofold after a light one can hold the writer for about twice its aim. The first page is
-#: unmeasured, so small: a row cost up to 5 ms on a library's heaviest files.
 PRESS_HOLD_TARGET_MS = WRITE_HELD_BUDGET_MS * 0.4
 PRESS_FIRST_PAGE = 25
 PRESS_MOST_PAGE = 5000
 
-#: The pause after a page, as a share of its own hold: the background work takes at most four
-#: fifths of the writer, however its pages are sized.
 PAGE_PAUSE_SHARE = 0.25
-#: A page of the least size still over the target is tried at twice that once in this many: only a
-#: second size shows whether its items are what it costs, and one stalled try would say they are.
 TRY_LARGER_EVERY = 16
 
 
 class WriterTime:
-    """How long the write blocks inside one `timed_writes` held the writer, in all. A task started
-    inside it is given its context and not its count: its writes are not the page's."""
-
     __slots__ = ("_of", "ms")
 
     def __init__(self) -> None:
@@ -191,31 +152,18 @@ class WriterTime:
             self.ms += held_ms
 
 
-#: The longest a job's write is passed over for requests' writes before it goes first.
 JOB_PASSED_OVER_SECONDS = 2.0
 
 
-#: How long the turn is kept for a request after a request's write, where only jobs wait. A press
-#: writes several times with a moment between; a job that took each moment made the press wait out
-#: a write of the job's at every one of its own. Nought keeps it for nobody.
 REQUEST_NEXT_SECONDS = 0.01
 
 
 class WriteTurn:
-    """The writer's one turn. A request's write is taken before the jobs' writes already waiting,
-    so a press waits out the write running now and not the line behind it; a job passed over for
-    `JOB_PASSED_OVER_SECONDS` goes first, so jobs are slowed and never stopped. One such job at
-    most between two requests: jobs writing back to back have all waited that long. The turn is
-    handed straight to the next waiter, but after a request's write it is kept from the jobs for
-    `REQUEST_NEXT_SECONDS`, for that press's next write."""
-
     def __init__(self) -> None:
         self._held = False
         self._requests: deque[asyncio.Future[None]] = deque()
         self._jobs: deque[tuple[asyncio.Future[None], float]] = deque()
-        #: Whether the turn last given went to a job ahead of a request waiting then.
         self._job_went_first = False
-        #: Whether a request holds the turn, and the turn kept for the next one until this fires.
         self._by_request = False
         self._kept: asyncio.TimerHandle | None = None
 
@@ -241,7 +189,6 @@ class WriteTurn:
         try:
             await waiting
         except asyncio.CancelledError:
-            # Handed the turn in the moment it was cancelled: pass it on, or nobody writes again.
             if waiting.done() and not waiting.cancelled():
                 self._pass_on()
             raise
@@ -292,15 +239,11 @@ class WriteTurn:
             self._held = False
 
 
-#: What `Database.write` tells each block's hold to, or None where nobody asked.
 TIMED_WRITES: ContextVar[WriterTime | None] = ContextVar("db_timed_writes", default=None)
 
 
 @contextmanager
 def timed_writes() -> Iterator[WriterTime]:
-    """What the writes inside held the writer for, for a `PagePacer` whose page writes in a call of
-    its own: a clock around the call would count the wait behind other writes, and shrink the page
-    for it."""
     held = WriterTime()
     token = TIMED_WRITES.set(held)
     try:
@@ -310,13 +253,6 @@ def timed_writes() -> Iterator[WriterTime]:
 
 
 class PagePacer:
-    """The size of a background fill's next page, steered by what the last page held the writer
-    for: cut in proportion after a page over `target_ms`, grown at most twofold after one under it,
-    and kept between `least` and `most`. A page's cost per item differs by library and by machine,
-    so no fixed size holds it under the target everywhere. With `apart`, a page whose cost apart
-    from its items is over the target by itself is sized by its items alone: no size would meet the
-    target, and a small one would only pay that cost more often."""
-
     def __init__(
         self,
         first: int,
@@ -332,15 +268,11 @@ class PagePacer:
         self._most = most
         self._target_ms = target_ms
         self._apart = apart
-        # The latest page, and the latest of another size: `(size, held_ms)`.
         self._latest: tuple[int, float] | None = None
         self._other: tuple[int, float] | None = None
         self._stuck = 0
 
     def held(self, held_ms: float, *, carried: int | None = None) -> None:
-        """The page just written held the writer `held_ms`: the next one sized and paused by it.
-        `carried` is what a page found to carry: one short of `size` is measured by that, and
-        never grows the next, as no page of that size was timed."""
         self.pause = held_ms * PAGE_PAUSE_SHARE / 1000
         size = self.size if carried is None else min(carried, self.size)
         if size <= 0:
@@ -356,8 +288,6 @@ class PagePacer:
         self.size = int(max(self._least, min(self._most, grown, wanted)))
 
     def _uncut(self, page: int, held_ms: float) -> float:
-        """The size whose items alone take the target, where two sizes show a cost apart from them
-        over it; 0 where a smaller page still costs less."""
         if self._latest is not None and self._latest[0] != page:
             self._other = self._latest
         self._latest = (page, held_ms)
@@ -373,10 +303,6 @@ class PagePacer:
 def _writer_still_held(
     connection: _JudgedWriter, began: float, every: float, next_one: list[asyncio.TimerHandle]
 ) -> None:
-    """Said once, then again every `every` seconds until the block's end cancels `next_one`, which
-    always holds the next: a line cancelled at its first would go on for ever, every few seconds.
-    It names the block's longest statement so far, the one running counted at its time so far,
-    and what its ended statements and its commit have taken."""
     statement, statement_ms = connection.costliest()
     committing = connection.committing
     running_ms = 0.0 if committing is None else (time.monotonic() - committing) * 1000
@@ -405,13 +331,7 @@ async def keep_the_log_folded(
     copy_at: int = COPY_BACK_AT_BYTES,
     must_copy_at: int = MUST_COPY_AT_BYTES,
 ) -> None:
-    """Keep the write-ahead log small until told to stop: copied back in a turn of the writer's
-    once it reaches `copy_at`, and offered a fold on a timer. Offered, never forced: a fold is
-    skipped while the writer is held and taken at a later tick, and without this the moment the log
-    needs never arrives under continuous background work. Nothing is copied into a damaged file."""
     step = min(look, interval)
-    # Counted in looks rather than read off a clock, so a fold falls on a look whatever the timer's
-    # resolution.
     looks_per_fold = max(1, round(interval / step))
     looks = 0
     while not stop.is_set():
@@ -423,25 +343,21 @@ async def keep_the_log_folded(
         if database.damage.writing_stopped:
             continue
         try:
-            # Sized either side, because the pragma cannot say how much it reclaimed.
             before = await asyncio.to_thread(_log_bytes, database.path)
             if looks < looks_per_fold or database.writer_is_held():
                 await _copy_back_past(database, before, copy_at, must_copy_at)
                 continue
             folded, remaining = await database.fold_the_log_back(between_writes=True)
             if remaining < 0:
-                # A write came first: offered again at the next look.
                 continue
             looks = 0
             after = await asyncio.to_thread(_log_bytes, database.path)
             _say_folded(folded, before, after, remaining)
         except Exception:
-            # Housekeeping does not get to take the application down with it.
             log.exception("db.log_fold_failed")
 
 
 async def _copy_back_past(database: Database, size: int, copy_at: int, must_copy_at: int) -> None:
-    """Copy the log back once it stands at `copy_at`, between writes; at `must_copy_at`, now."""
     if size >= must_copy_at:
         await database.copy_the_log_back()
     elif size >= copy_at:
@@ -456,5 +372,4 @@ def _say_folded(folded: bool, before: int, after: int, remaining: int) -> None:
             log_mb=round(after / 1_000_000, 1),
         )
     elif not folded:
-        # Not a failure; a quiet line so a log that never shrinks has an explanation.
         log.debug("db.log_busy", log_mb=round(after / 1_000_000, 1), pages=remaining)

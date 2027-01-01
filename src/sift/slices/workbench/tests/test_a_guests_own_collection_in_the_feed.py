@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An admin's App History counts a guest's own Collection in its line, never named or linked."""
 
 from __future__ import annotations
 

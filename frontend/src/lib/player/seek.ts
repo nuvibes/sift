@@ -1,8 +1,4 @@
-/*
- * One seek in flight per video, the latest place kept until it lands: a drag fires `input` every
- * frame, and each new `currentTime` abandons the seek before it, so nothing would paint. A seek
- * with nothing running goes straight through; a new file drops what was waiting.
- */
+// quirk: A browser drops the seek under way each time currentTime is set, so a steady drag paints nothing
 
 const waiting = new WeakMap<HTMLMediaElement, number>();
 const watched = new WeakSet<HTMLMediaElement>();
@@ -30,7 +26,6 @@ export function seekTo(video: HTMLMediaElement, seconds: number): void {
 	video.currentTime = seconds;
 }
 
-/** For a seek made some other way that must win. */
 export function dropWaitingSeek(video: HTMLMediaElement): void {
 	waiting.delete(video);
 }

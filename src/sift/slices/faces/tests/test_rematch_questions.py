@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A question standing is judged again by the arithmetic a face arriving today meets.
-
-A re-match that read only the faces nobody is on would never look again at a face Sift once asked
-about: a question at 57% would go on waiting after the line its person had earned dropped to 55, a
-question offered from a named group would never be scored, and moving either line would re-judge
-nothing. Each test below is the one a mutation of its rule turns red.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
@@ -49,8 +42,6 @@ pytestmark = pytest.mark.integration
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
-#: Against a person described by `person_vector(0)` this scores 0.5705: over the line for asking
-#: (45), under the ordinary line for attaching (60), over it once that line is 55.
 AT_57 = person_vector(0, variant=12)
 
 
@@ -70,13 +61,11 @@ async def picture(content_store: ContentStore, library: Root, settings: Settings
 
 
 async def _one_face(store: Store, asset_id: str, vector: Vector) -> str:
-    """One appearance on the file, described by `vector`, with nobody on it yet."""
     (track_id,) = await _faces(store, asset_id, [vector])
     return track_id
 
 
 async def _faces(store: Store, asset_id: str, vectors: list[Vector]) -> list[str]:
-    """One appearance per vector on the file, in order, with nobody on any of them yet."""
     return await store.replace_pass(
         asset_id,
         [
@@ -127,7 +116,6 @@ async def _described(store: Store, person_id: str, vector: Vector, pictures: int
 async def _a_question(
     service: FaceService, store: Store, person: str, picture: Ingested, vector: Vector = AT_57
 ) -> str:
-    """A face the arithmetic asked about: over the line for asking, under the one for attaching."""
     await _described(store, person, person_vector(0))
     track_id = await _one_face(store, picture.asset.id, vector)
     assert await service.rematch() == 1
@@ -146,7 +134,6 @@ async def test_the_read_of_questions_carries_the_person_and_the_confidence(
     assert (asked.track_id, asked.person_id) == (track_id, person)
     assert asked.confidence == pytest.approx(0.5705, abs=1e-3)
     assert asked.asked_by is AskedBy.MATCH
-    # Written down by the re-match that asked, never left to be read off the number.
     assert await _asked_by(temp_db, track_id) == "match"
     assert await store.asked("another-recognizer") == []
 
@@ -160,7 +147,6 @@ async def test_a_question_that_now_clears_the_line_is_recognized_and_undo_asks_i
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The same bar a face arriving today meets. Undo puts it back as a question, not unnamed."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     track_id = await _a_question(service, store, person, picture)
@@ -183,8 +169,6 @@ async def test_a_question_that_now_clears_the_line_is_recognized_and_undo_asks_i
     assert back is not None
     assert (back.person_id, back.attribution) == (person, Attribution.SUGGESTED)
     assert back.confidence == pytest.approx(0.5705, abs=1e-3)
-    # And it STAYS asked. The next re-match meets the same face at the same score against the same
-    # line, and without the Undo written down on the face it would recognize it again immediately.
     assert await _asked_by(temp_db, track_id) == "undone"
     assert await service.rematch() == 0
     kept = await store.track(track_id)
@@ -200,9 +184,6 @@ async def test_undoing_a_name_sift_added_to_a_face_nobody_was_on_asks_instead_an
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A face an Undo left unnamed would be named again at the same score by the next re-match. Undo
-    asks about the face instead, and a re-match never recognizes a face somebody took a name like
-    that back from."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     await _described(store, person, person_vector(0))
@@ -260,7 +241,6 @@ async def test_a_question_under_the_line_for_asking_goes_and_undo_puts_it_back(
 
 
 async def _asked_by(database: Database, track_id: str) -> str | None:
-    """The stored word itself, which the reads never hand back for a face that is not a question."""
     row = await database.fetch_one("SELECT asked_by FROM face_tracks WHERE id = ?", (track_id,))
     assert row is not None
     return None if row["asked_by"] is None else str(row["asked_by"])
@@ -275,10 +255,6 @@ async def test_a_question_a_group_asked_is_scored_and_stays_a_question(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """For somebody known from fewer confirmed faces than `GROUP_NAMING_REFERENCES`, a group's
-    question is never named on a number: however well it scores, the re-match writes its score and
-    leaves it a question. The SECOND pass is the one that matters: once scored it has a confidence
-    like any other question, and without who asked stored on it that pass would recognize it."""
     await _described(store, person, person_vector(0))
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(
@@ -306,8 +282,6 @@ async def test_naming_a_face_names_the_rest_of_its_group_and_a_rematch_leaves_th
     picture: Ingested,
     preferences: FakePreferences,
 ) -> None:
-    """The real press: name one face, and the other face of its group is named with it, with no
-    score of its own, files no reference, and stands through the re-matches that follow."""
     await _described(store, person, person_vector(0))
     named, other = await _faces(store, picture.asset.id, [person_vector(0), AT_57])
     await store.add_piles([(person_vector(0), [named, other])])
@@ -331,9 +305,6 @@ async def test_naming_a_group_is_one_write_however_large_the_group(
     picture: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The rest of the group is one guarded write, so no face of the group goes through the one-face
-    write: a turn at the single writer per face would take over a minute for a group of hundreds
-    while other work is writing."""
     await _described(store, person, person_vector(0))
     named, *others = await _faces(store, picture.asset.id, [person_vector(0), AT_57, AT_57, AT_57])
     await store.add_piles([(person_vector(0), [named, *others])])
@@ -359,8 +330,6 @@ async def test_a_question_a_group_asked_goes_under_the_line_and_undo_asks_it_as_
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Under the line for asking it goes, like any question. Undo puts it back with its score,
-    and still as the group's, so the next pass at a lower line does not recognize it."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     await _described(store, person, person_vector(0))
@@ -393,8 +362,6 @@ async def test_a_question_a_group_asked_goes_under_the_line_and_undo_asks_it_as_
 async def test_a_face_put_back_keeps_who_asked_and_a_face_asked_again_says_who(
     store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """The word outlives the question: taking the person off leaves it, putting the question back
-    with no word keeps it, and a writer that asks writes its own over it."""
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(
         track_id, person, confidence=None, attribution=Attribution.SUGGESTED, asked_by=AskedBy.GROUP
@@ -421,9 +388,6 @@ async def test_a_group_question_from_before_the_word_keeps_its_kind_once_scored(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An offer with no word (put back by an Undo from before the step) is read as the group's by
-    its missing number, and the pass that gives it a number writes the word, or the pass after
-    would read the number and recognize it."""
     await _described(store, person, person_vector(0))
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(track_id, person, confidence=None, attribution=Attribution.SUGGESTED)
@@ -440,9 +404,6 @@ async def test_a_group_question_from_before_the_word_keeps_its_kind_once_scored(
 async def test_a_question_from_before_the_word_is_read_by_the_rule_the_step_used(
     store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """No word on a question (an Undo of an answer given before the step): no number means the
-    group asked, a number means the arithmetic did: the rule every standing question was marked
-    by."""
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(track_id, person, confidence=None, attribution=Attribution.SUGGESTED)
     (asked,) = await store.asked("test-recognizer")
@@ -460,7 +421,6 @@ async def test_a_question_is_never_moved_to_somebody_else(
     picture: Ingested,
     temp_db: Database,
 ) -> None:
-    """It was put as "is this her?"; answering "no, him" on somebody's behalf is not a re-score."""
     other = await make_person(temp_db, "Marit Halvorsen")
     await _described(store, person, person_vector(0))
     await _described(store, other, person_vector(4), pictures=10)
@@ -485,7 +445,6 @@ async def test_raising_the_line_takes_no_name_off(
     preferences: FakePreferences,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A face Sift recognized stays recognized: only questions are judged again."""
     await _described(store, person, person_vector(0))
     track_id = await _one_face(store, picture.asset.id, AT_57)
     monkeypatch.setattr(tuning, "AUTO_APPLY_CONFIDENCE", 0.55)
@@ -501,7 +460,6 @@ async def test_raising_the_line_takes_no_name_off(
 async def test_a_face_answered_while_the_pass_ran_keeps_the_answer(
     store: Store, person: str, picture: Ingested
 ) -> None:
-    """A pass reads, works, then writes; the write lands only where the face still stands as read."""
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(track_id, person, confidence=0.57, attribution=Attribution.SUGGESTED)
     await store.attribute(track_id, person, confidence=1.0, attribution=Attribution.CONFIRMED)
@@ -524,15 +482,9 @@ async def test_a_face_answered_while_the_pass_ran_keeps_the_answer(
     assert answered is not None and answered.attribution is Attribution.CONFIRMED
 
 
-# --- an Undo of a naming takes back what rested on it ------------------------------------------
-
-
 async def _named_then_recognized(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> tuple[WorkbenchStore, Any, str, str, list[str]]:
-    """One face named by hand, then a re-match that recognizes two more from its picture alone.
-
-    The record, the one who pressed, the naming's receipt, the re-match's, and the two faces."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     named, *others = await _faces(store, picture.asset.id, [person_vector(0)] * 3)
@@ -548,8 +500,6 @@ async def _named_then_recognized(
 async def test_undoing_a_naming_takes_back_the_recognitions_that_rested_on_it(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """Naming one face let recognition attach two more; the naming's Undo takes both back in the
-    same press, and the recognition's own line reads as taken back."""
     written, admin, naming, run, others = await _named_then_recognized(
         service, store, person, picture, temp_db
     )
@@ -569,7 +519,6 @@ async def test_undoing_a_naming_takes_back_the_recognitions_that_rested_on_it(
 async def test_a_recognition_that_also_rested_on_a_picture_that_stays_is_left(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """A run compared with a picture the Undo did not take away still has something to rest on."""
     await _described(store, person, person_vector(0), pictures=1)
     written, admin, naming, _run, others = await _named_then_recognized(
         service, store, person, picture, temp_db
@@ -588,7 +537,6 @@ async def test_a_recognition_that_also_rested_on_a_picture_that_stays_is_left(
 
 
 async def _rewrite(temp_db: Database, receipt_id: str, **fields: object) -> None:
-    """The run's receipt as another build wrote it: `None` drops a field."""
     row = await temp_db.fetch_one(
         "SELECT payload FROM workbench_decisions WHERE id = ?", (receipt_id,)
     )
@@ -623,7 +571,6 @@ async def test_a_receipt_that_is_not_a_run_of_sifts_is_never_taken_back_with_a_n
     temp_db: Database,
     rewritten: dict[str, object],
 ) -> None:
-    """Only a pass's own run, read whole, is a recognition that can rest on a picture."""
     written, admin, naming, run, others = await _named_then_recognized(
         service, store, person, picture, temp_db
     )
@@ -647,8 +594,6 @@ async def test_a_run_that_does_not_say_what_it_rested_on_goes_only_with_her_last
     temp_db: Database,
     a_picture_stays: bool,
 ) -> None:
-    """A receipt kept from before runs named their pictures says only how many: whatever it
-    rested on has gone once she has no picture of her own, and may still stand while one stays."""
     if a_picture_stays:
         await _described(store, person, person_vector(0), pictures=1)
     written, admin, naming, run, others = await _named_then_recognized(
@@ -667,8 +612,6 @@ async def test_a_run_that_does_not_say_what_it_rested_on_goes_only_with_her_last
 async def test_two_runs_that_do_not_say_what_they_rested_on_both_go_with_her_last_picture(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """Each kept receipt from before runs named their pictures is judged by one count of what she
-    has left, asked once for the whole Undo."""
     written, admin, naming, run, others = await _named_then_recognized(
         service, store, person, picture, temp_db
     )
@@ -680,7 +623,6 @@ async def test_two_runs_that_do_not_say_what_they_rested_on_both_go_with_her_las
     await temp_db.execute(
         "CREATE TEMP TABLE kept AS SELECT * FROM workbench_decisions WHERE id = ?", (run,)
     )
-    # The press marks are generated from the row, so the copy carries only what is stored.
     await temp_db.execute("ALTER TABLE kept DROP COLUMN fold_key")
     await temp_db.execute("ALTER TABLE kept DROP COLUMN fold_gap")
     await temp_db.execute(
@@ -713,8 +655,6 @@ async def test_a_face_answered_since_the_run_keeps_its_answer_when_the_run_is_ta
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One face named as somebody else since, one agreed to as her: neither is the run's to take
-    back, so nothing comes off and nothing is placed into a group again."""
     written, _admin, naming, run, others = await _named_then_recognized(
         service, store, person, picture, temp_db
     )
@@ -744,16 +684,9 @@ async def test_a_face_answered_since_the_run_keeps_its_answer_when_the_run_is_ta
     assert regrouped == []
 
 
-# --- an Undo that leaves her no picture returns Sift's questions about her to nobody ---------------
-
-
 async def _named_recognized_and_asked(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> tuple[WorkbenchStore, Any, str, str, str]:
-    """One face named by hand, then a re-match that recognizes one more and asks about a third.
-
-    The record, the one who pressed, the naming's receipt, the face Sift asked about, and a face a
-    GROUP asked about, put on her after the re-match so its arithmetic leaves it as it is."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     named, _recognized, asked, offered = await _faces(
@@ -776,9 +709,6 @@ async def _named_recognized_and_asked(
 async def test_an_undo_that_leaves_her_no_picture_returns_her_questions_to_nobody(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """The naming was her only picture: the question Sift asked from it rests on nothing, goes back
-    to nobody in the same press, and says so in History with an Undo that asks it again. The
-    question a group asked is somebody's naming of that group, and stays."""
     written, admin, naming, asked, offered = await _named_recognized_and_asked(
         service, store, person, picture, temp_db
     )
@@ -805,7 +735,6 @@ async def test_an_undo_that_leaves_her_no_picture_returns_her_questions_to_nobod
     payload = json.loads(line.payload)
     assert (payload["act"], payload["track_ids"]) == (STOPPED_ASKING, [asked])
 
-    # Its own Undo asks the question again, at the confidence it had been put at.
     await WorkbenchService(store=written, workbench=bench).undo(admin, line.id)
     back = await store.track(asked)
     assert back is not None and (back.person_id, back.attribution) == (
@@ -818,7 +747,6 @@ async def test_an_undo_that_leaves_her_no_picture_returns_her_questions_to_nobod
 async def test_an_undo_that_leaves_her_a_picture_leaves_her_questions_asked(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """A picture of her that the Undo did not take is something a question still rests on."""
     await _described(store, person, person_vector(0), pictures=1)
     written, admin, naming, asked, _offered = await _named_recognized_and_asked(
         service, store, person, picture, temp_db
@@ -840,8 +768,6 @@ async def test_an_undo_that_leaves_her_a_picture_leaves_her_questions_asked(
 async def test_with_nothing_recording_the_questions_still_go_back(
     service: FaceService, store: Store, person: str, picture: Ingested, temp_db: Database
 ) -> None:
-    """A tool or a test with no record still returns them: the line is the record's, the move is
-    the faces'."""
     track_id = await _one_face(store, picture.asset.id, AT_57)
     await store.attribute(
         track_id, person, confidence=0.57, attribution=Attribution.SUGGESTED, asked_by=AskedBy.MATCH
@@ -853,11 +779,7 @@ async def test_with_nothing_recording_the_questions_still_go_back(
     assert went is not None and went.person_id is None
 
 
-# --- a group's questions named for somebody well known, and Sift learning from its own names -------
-
-
 async def _confirmed(store: Store, person_id: str, vector: Vector, pictures: int = 2) -> None:
-    """Pictures of her people confirmed (`Origin.CONFIRMED`)."""
     for index in range(pictures):
         await store.add_reference(
             person_id,
@@ -889,8 +811,6 @@ async def test_a_groups_questions_about_somebody_well_known_are_named_in_one_lin
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Over her bar, for somebody with enough confirmed faces: named, written down once for the
-    run in the group's own words, and one Undo asks about every one of them again, for good."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     monkeypatch.setattr(tuning, "GROUP_NAMING_REFERENCES", 2)
@@ -934,7 +854,6 @@ async def test_a_groups_question_stays_one_while_people_gave_too_few_pictures_of
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sift's own picks do not count towards the pictures a group's name needs."""
     monkeypatch.setattr(tuning, "GROUP_NAMING_REFERENCES", 3)
     monkeypatch.setattr(tuning, "LEARNING_REFERENCES", 1000)
     monkeypatch.setattr(tuning, "AUTO_APPLY_CONFIDENCE", 0.55)
@@ -958,7 +877,6 @@ async def test_a_groups_question_stays_one_while_people_gave_too_few_pictures_of
 
 
 async def _recognized(database: Database, person_id: str) -> list[str]:
-    """The faces her references Sift learned from were cut from."""
     rows = await database.fetch_all(
         "SELECT track_id FROM face_references WHERE person_id = ? AND origin = 'recognized' "
         "ORDER BY track_id",
@@ -976,9 +894,6 @@ async def test_sift_learns_from_its_surest_name_and_the_undo_of_it_unlearns_for_
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A face named at 60% or more, of somebody with enough confirmed faces, becomes one of her
-    references with a line of its own; the Undo takes the reference out and leaves the name, and
-    the next re-match does not learn from it again."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     monkeypatch.setattr(tuning, "LEARNING_REFERENCES", 2)
@@ -1014,7 +929,6 @@ async def test_a_question_a_name_under_sixty_and_a_thinly_known_person_teach_not
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Never a question, never a name under 60%, never for somebody with too few confirmed faces."""
     monkeypatch.setattr(tuning, "LEARNING_REFERENCES", 2)
     await _confirmed(store, person, person_vector(0))
     asked = await _one_face(store, picture.asset.id, AT_57)
@@ -1045,7 +959,6 @@ async def test_undo_asks_again_at_the_confidence_the_question_had_not_the_matchs
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A picture added since moved the score: the question goes back where it stood in the list."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     track_id = await _a_question(service, store, person, picture)

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stash-box answer taken back leaves nothing behind.
-
-Held here over a library on disk: the repair takes off every row a refused answer filed on a file no
-answer still stands on, and the usernames and people that leaves holding nothing, with one History
-line and an Undo that puts every row back, and is safe to run twice; a row somebody filed by hand,
-a folder filed, or a standing answer still names stays; refusing an answer already applied takes
-off what it wrote, and its Undo puts the rows and the answer back.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +33,6 @@ pytestmark = pytest.mark.anyio
 CREATORS = "box-creators"
 SCENES = "box-scenes"
 
-#: Everything a take-back touches, read whole, so "put back whole" is a comparison of two of these.
 TABLES = (
     "SELECT * FROM people ORDER BY id",
     "SELECT * FROM people_aliases ORDER BY id",
@@ -96,7 +87,6 @@ async def _run(db: Database, sql: str, *rows: tuple[Any, ...]) -> None:
 
 @pytest.fixture
 async def db(temp_db: Database) -> Database:
-    """A library with two boxes, one Site, and the people and usernames the cases file."""
     await temp_db.initialize_schema()
     await _run(
         temp_db,
@@ -113,13 +103,9 @@ async def db(temp_db: Database) -> Database:
         temp_db,
         "INSERT INTO people (id, name, name_sort, created_at, created_by_kind, created_by_box_id,"
         " edited_at) VALUES (?, ?, ?, 1, ?, ?, ?)",
-        # A person the creators' box made from its answer, nothing else of hers here.
         ("p-wren", "Wren Halloway", "wren halloway", "box", CREATORS, 77),
-        # A person somebody made, filed by the box on one file and by hand on another.
         ("p-ilsa", "Ilsa Marrow", "ilsa marrow", "user", None, None),
-        # A person a folder put on the file.
         ("p-orla", "Orla Venn", "orla venn", "sift", None, None),
-        # A person the scenes box made, whose answer still stands on its file.
         ("p-pell", "Pell Arden", "pell arden", "box", SCENES, None),
     )
     await _run(
@@ -132,9 +118,7 @@ async def db(temp_db: Database) -> Database:
         temp_db,
         "INSERT INTO usernames (id, site_id, name, name_sort, person_id, created_at)"
         " VALUES (?, 'site-store', ?, ?, ?, 3)",
-        # Her store, made by the answer that filed the file under it.
         ("u-wren", "wrenclips", "wrenclips", "p-wren"),
-        # A store the box filed one file under and a folder filed another.
         ("u-orla", "orlavenn", "orlavenn", None),
     )
     for asset_id in ("file-1", "file-2", "file-3", "file-5"):
@@ -148,15 +132,10 @@ async def db(temp_db: Database) -> Database:
 
 @pytest.fixture
 async def admin(db: Database) -> Viewer:
-    """The admin who presses: a real user, because a receipt names one."""
     return await create_user(db, Role.ADMIN)
 
 
 async def _refused_file(db: Database) -> None:
-    """file-1: an answer refused, which filed her store, her, Ilsa and Orla's store, two Sites the
-    box made by their nameless rows and two tags the box made; a folder filed Orla on it. file-2:
-    Ilsa by hand. file-3: Orla's store, and a username on the second box Site, by a folder. Ilsa
-    carries the second tag."""
     await _run(
         db,
         "INSERT INTO sites (id, name, name_sort, created_at, created_by_kind, created_by_box_id)"
@@ -279,22 +258,17 @@ async def test_the_repair_takes_back_what_a_refused_answer_filed_and_the_shells_
         "sites_removed": 1,
         "tags_removed": 1,
     }
-    # The log line prints these counts as they are: none sits under a key the log blanks as a name.
     printed = {key: redact(value, key, always_personal=True) for key, value in counts.items()}
     assert printed == counts
     assert await left_by_a_refusal(db) == 0
-    # What a folder and a person filed stays, on this file and on the others.
     assert await _people(db, "file-1") == {"p-orla"}
     assert await _usernames(db, "file-1") == set()
     assert await _people(db, "file-2") == {"p-ilsa"}
     assert await _usernames(db, "file-3") == {"u-orla", "u-held"}
-    # Her store and she held nothing else; Orla's store and Ilsa do.
     assert not await _there(db, "usernames", "u-wren")
     assert not await _there(db, "people", "p-wren")
     assert await _there(db, "usernames", "u-orla")
     assert await _there(db, "people", "p-ilsa")
-    # The box's Site with nothing on it goes with its nameless row; the one a username stays on
-    # keeps it. The box's tag on nothing goes; the one on Ilsa stays.
     assert not await _there(db, "sites", "site-made")
     assert not await _there(db, "usernames", "u-made-nameless")
     assert await _there(db, "sites", "site-held")
@@ -315,14 +289,11 @@ async def test_the_repair_takes_back_what_a_refused_answer_filed_and_the_shells_
 async def test_whose_hidden_held_what_a_take_back_removes_is_kept_before_its_rows_go(
     db: Database, admin: Viewer
 ) -> None:
-    """Every file of each is in the admin's Hidden, which nothing says once the rows are off. The
-    person and the tag that stay hold nothing back."""
     await _refused_file(db)
     await every_file_hidden(db, admin.id)
     await _repaired(db)
     rows = await db.fetch_all("SELECT thing_id FROM gone_from_hidden WHERE held = 1")
     assert {str(row["thing_id"]) for row in rows} == {"p-wren", "site-made", "t-made"}
-    # The Undo puts each back under its own id, and it is there again.
     (line,) = await _receipts(db)
     service = StashBoxService(db, SecretStore(db), _Adapter())  # type: ignore[arg-type]
     queue = TaggerQueue(service, _Access())  # type: ignore[arg-type]
@@ -333,8 +304,6 @@ async def test_whose_hidden_held_what_a_take_back_removes_is_kept_before_its_row
 async def test_the_repair_takes_the_network_above_a_site_it_removed_and_a_username_of_nobody(
     db: Database,
 ) -> None:
-    """A Site the box made goes with the network above it where that holds nothing else either;
-    a username the box filed that names no person goes as any shell does."""
     await _refused_file(db)
     await _run(
         db,
@@ -439,7 +408,6 @@ async def test_refusing_an_applied_answer_takes_back_what_it_wrote_and_keeps_wha
     )
 
     assert taken is not None
-    # The scenes box still says Pell Arden, so she stays; the rest of what FansDB wrote goes.
     assert await _people(db, "file-5") == {"p-pell"}
     assert await _usernames(db, "file-5") == set()
     assert not await _there(db, "people", "p-wren")
@@ -450,7 +418,6 @@ async def test_refusing_an_applied_answer_takes_back_what_it_wrote_and_keeps_wha
     assert state is not None and state["state"] == "refused"
     [line] = await _receipts(db)
     assert (line["actor_kind"], json.loads(str(line["payload"]))[TOOK_BACK]) == ("user", BY_HAND)
-    # A second refusal of the same answer is nothing: it is not applied any more.
     assert (
         await service.take_back(
             "file-5", CREATORS, actor=Actor.user(admin.id), reopen=False, writer=None
@@ -494,8 +461,6 @@ async def test_undoing_an_apply_takes_off_what_it_wrote_and_asks_again(
 
 
 async def test_every_table_that_points_at_a_person_or_a_username_is_placed(db: Database) -> None:
-    """A table a feature adds that points at a person holds her until it is placed, so nothing is
-    let go with a shell by omission. Read off this library's own foreign keys."""
     for table, placed in POINTING_AT.items():
         rows = await db.fetch_all(POINTERS_AT, (table,))
         found = {(str(row["tbl"]), str(row["col"])) for row in rows}
@@ -544,8 +509,6 @@ async def test_what_a_receipt_kept_goes_when_the_ledger_forgets_the_receipt(db: 
 
 
 def test_what_the_standing_answers_say_is_read_as_the_writer_reads_it() -> None:
-    """A Site's name and every username an answer gives, folded; an entry that is not a username,
-    or names no Site or no handle, says nothing."""
     from sift.slices.stash_boxes.taken_back import still_said
 
     said = still_said(
@@ -572,8 +535,6 @@ def test_what_the_standing_answers_say_is_read_as_the_writer_reads_it() -> None:
 
 
 async def test_an_undo_reads_past_an_answer_it_cannot_read_back(db: Database) -> None:
-    """A receipt from another version may hold an answer in a shape this one does not write: it
-    is passed over, and the answers it can read are put back."""
     from sift.slices.stash_boxes.taken_back import ANSWERS, put_back_answers_on
 
     await _run(
@@ -597,8 +558,6 @@ async def test_an_undo_reads_past_an_answer_it_cannot_read_back(db: Database) ->
 async def test_an_answer_settled_by_another_press_while_its_fields_came_off_is_left_as_it_is(
     db: Database, admin: Viewer
 ) -> None:
-    """The fields come off through the file's writer before the take-back's own write opens; an
-    answer somebody settled in that moment is theirs, and nothing more is taken or recorded."""
     await _run(
         db,
         "INSERT INTO asset_stash_box_matches"
@@ -643,20 +602,16 @@ async def test_an_answer_settled_by_another_press_while_its_fields_came_off_is_l
 async def test_a_person_and_a_tag_that_stay_without_the_file_have_the_line_on_their_page(
     db: Database, admin: Viewer
 ) -> None:
-    """Ilsa keeps file-2 by hand and the harbor tag keeps Ilsa, so both stay: each page still
-    says what came off it."""
     from sift.kernel.access.history_entity import history_of_tag
     from sift.kernel.access.history_person import history_of_person
 
     await _refused_file(db)
     await _repaired(db)
-    # The admin may see the file the line is about.
     await _run(
         db, "INSERT INTO viewer_assets (user_id, asset_id) VALUES (?, ?)", (admin.id, "file-1")
     )
     assert await _there(db, "people", "p-ilsa") and await _there(db, "tags", "t-held")
 
-    # With Hidden open: a tag left on no file the admin sees is held back from a closed read.
     opened = replace(admin, show_hidden=True)
     for read in (
         history_of_person(db, opened, "p-ilsa"),

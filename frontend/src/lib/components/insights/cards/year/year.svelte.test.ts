@@ -1,7 +1,3 @@
-/* The year's own cards, each drawn on its own: the five files large, the first and last as a
- * strip, the first month against the last as two columns of pictures, how one session went with
- * its pages' pictures, the top five as a podium a month, the year's days with the busiest named,
- * and the closing card with the top face and the top file. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 
@@ -257,7 +253,6 @@ describe("the year's days", () => {
 		expect(drawn.querySelector('.best .day')?.textContent).toMatch(/14/);
 		expect(drawn.querySelector('.best .time')?.textContent).toMatch(/7/);
 		expect(drawn.querySelector('.heat-map')).not.toBeNull();
-		// A few days fill less than the card: the name stands at the start.
 		expect(drawn.querySelector<HTMLElement>('.best')?.style.getPropertyValue('--at')).toBe('0');
 	});
 
@@ -269,7 +264,6 @@ describe("the year's days", () => {
 		}));
 		const drawn = draw(Heatmap, { calendar: { unit: 'ms' as const, days }, label: 'Viewed' });
 		const best = drawn.querySelector<HTMLElement>('.best');
-		// The best day is in the 44th week of 53, past the middle: the name reads back to its mark.
 		expect(Number(best?.style.getPropertyValue('--at'))).toBeCloseTo(43.5 / 53, 5);
 		expect(best?.classList.contains('flip')).toBe(true);
 		expect(weekOf(days, '2025-01-01')).toEqual({ week: 0, weeks: 53, share: 0.5 / 53 });

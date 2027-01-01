@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""On a History only the newest standing act of each sort can be taken back, and only by an admin:
-an older rename drawn after a newer one is never offered, nor one already taken back."""
 
 from __future__ import annotations
 
@@ -31,8 +29,6 @@ def _renamed(event_id: str, at: int, *, reversed_at: int | None = None) -> Ledge
     )
 
 
-# A tie in the second goes to the larger id; a rename already taken back is never offered, however
-# new it is.
 _DRAWN = (
     _renamed("tie-a", 300),
     _renamed("tie-b", 300),

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test that passes only on another try is named, and only the hosted suite and the browser run it
-calls give it one.
-
-The suite runs a failed test again so that one slow moment on a shared machine does not fail a
-run, and that is safe only while every test that needed it is listed where somebody reads it. So
-the pieces are pinned together: what `--outcomes` records, how the lists combine, that the suite
-asks for both in every job that runs tests, and that nothing else asks for a second try.
-"""
 
 from __future__ import annotations
 
@@ -28,11 +20,9 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO / ".github" / "workflows"
 SUITE = WORKFLOWS / "suite.yml"
-#: The browser run, which the suite calls and every night starts.
 BROWSER = WORKFLOWS / "browser.yml"
 HUNT = WORKFLOWS / "hunt.yml"
 
-#: What asks for a failed test to be run again: pytest's flag, and the browser run's variable.
 SECOND_TRY = re.compile(r"--reruns|E2E_RETRIES")
 
 
@@ -60,9 +50,6 @@ def scripts(job: dict[str, Any]) -> str:
 
 def uses(job: dict[str, Any], action: str) -> bool:
     return any(step.get("uses") == action for step in job["steps"])
-
-
-# ------------------------------------------------------------------------------ what is recorded
 
 
 def session(folder: Path | None, *, worker: bool = False) -> Any:
@@ -240,7 +227,6 @@ def test_a_browser_report_keeps_what_a_flaky_test_first_said(
 def test_a_hunt_counts_the_copies_a_test_failed_in(outcomes: ModuleType, tmp_path: Path) -> None:
     lists(tmp_path, "outcomes-1-tests-3", failed="t.py::often\nt.py::once\n")
     lists(tmp_path, "outcomes-2-tests-3", failed="t.py::often\n")
-    # The same test in two jobs of one copy is one copy.
     lists(tmp_path, "outcomes-2-authz", failed="t.py::often\n", flaky="t.py::never\n")
     lists(tmp_path, "outcomes-3-e2e")
     said = outcomes.hunt(tmp_path, 3)
@@ -248,9 +234,6 @@ def test_a_hunt_counts_the_copies_a_test_failed_in(outcomes: ModuleType, tmp_pat
         "2 of 3  t.py::often\n1 of 3  t.py::once\n"
     )
     assert "Failed in at least one of 3 copies: 2" in said
-
-
-# -------------------------------------------------------------------------- who asks for another try
 
 
 @pytest.mark.parametrize(
@@ -274,7 +257,6 @@ def test_the_suite_combines_every_jobs_lists() -> None:
 
 
 def test_nothing_but_the_suite_and_its_browser_run_runs_a_failed_test_again() -> None:
-    """A second try anywhere else hides a failure from whoever is looking at it."""
     quiet = [*sorted(WORKFLOWS.glob("*.yml")), REPO / "scripts" / "ci-local.sh"]
     assert len(quiet) > 5, "the reader has stopped finding the workflows"
     asking = [
@@ -291,14 +273,11 @@ def test_nothing_but_the_suite_and_its_browser_run_runs_a_failed_test_again() ->
 
 
 def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
-    # The hunt deals every file into shards of its own, with no coverage measured, so what it copies
-    # is the command of the suite's one job that measures none.
     suite, hunt = {**jobs(SUITE), "e2e": jobs(BROWSER)["e2e"]}, jobs(HUNT)
     suite["tests"] = suite["ungated"]
     for name in ("tests", "authz", "e2e"):
         assert hunt[name]["runs-on"] == suite[name]["runs-on"], name
         assert uses(hunt[name], "./.github/actions/prepare-suite"), name
-    # The same pytest command once the suite's second try is taken out of it.
     for name in ("tests", "authz"):
         strict = re.search(r"uv run pytest .*", scripts(hunt[name]))
         retried = re.search(r"uv run pytest .*", scripts(suite[name]))

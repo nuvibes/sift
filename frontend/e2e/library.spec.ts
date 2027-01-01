@@ -7,17 +7,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/* The library against the real server: the folders are real, since a fixture proves nothing. */
-
-// Serial: every test adds a real folder to the one library, so run together they collide.
 test.describe.configure({ mode: 'serial' });
 
-//: A real, decodable video, borrowed from the ingress gate's corpus.
 const CLIP = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.mp4', import.meta.url)
 );
 
-/** Hand the media area over, as the desktop's folder dialog does; the picker walks only those. */
 async function handOverTheMediaArea(page: Page): Promise<void> {
 	const { grants } = (await (await page.request.get('/api/library/grants')).json()) as {
 		grants: { path: string }[];
@@ -30,7 +25,6 @@ async function handOverTheMediaArea(page: Page): Promise<void> {
 	expect(granted.ok(), `could not hand over the media area: ${await granted.text()}`).toBeTruthy();
 }
 
-// This file's own folders: the media area is shared with other spec files running beside it.
 const OWN = [
 	'Added',
 	'clicked',
@@ -46,21 +40,17 @@ const OWN = [
 ] as const;
 
 function aFolderWith(files: string[], as: (typeof OWN)[number]): string {
-	// Named exactly, not suffixed: the name is what every assertion below looks for.
 	const directory = join(MEDIA, as);
 	mkdirSync(directory, { recursive: true });
 	for (const name of files) {
 		const target = join(directory, name);
 		mkdirSync(join(target, '..'), { recursive: true });
-		// A tail per copy and per try, so each copy is a file of its own: a file Sift has met, even
-		// in a folder since removed, is placed without being read, and its scan has no steps.
 		const tail = Buffer.from(`${as}/${name}/${Date.now()}`);
 		writeFileSync(target, Buffer.concat([readFileSync(CLIP), tail]));
 	}
 	return directory;
 }
 
-/** Every dialog on the page: its heading, the dialog it sits inside, and what its lists hold. */
 async function dialogsOn(page: Page): Promise<string> {
 	const found = await page.locator('dialog, [role="dialog"]').evaluateAll((dialogs) =>
 		dialogs.map((dialog) => ({
@@ -81,17 +71,13 @@ async function dialogsOn(page: Page): Promise<string> {
 	return JSON.stringify(found, null, 2);
 }
 
-/** Ask for a folder by opening it in the picker and pressing Add; what the server answered. */
 async function askToAdd(page: Page, path: string): Promise<Response> {
 	await handOverTheMediaArea(page);
-	// The request, not the first answer: the screen's own listing, asked before the hand-over,
-	// can still be on its way.
 	const asked = page.waitForRequest(
 		(request) => new URL(request.url()).pathname === '/api/library/browse'
 	);
 	await page.getByRole('button', { name: 'Add a folder' }).click();
 
-	// Read before the press below: an empty picker is told apart from one that never heard back.
 	const listing = (await (await (await asked).response())?.text()) ?? '{}';
 	const { entries } = JSON.parse(listing) as { entries?: { name: string }[] };
 	expect(
@@ -103,7 +89,6 @@ async function askToAdd(page: Page, path: string): Promise<Response> {
 	try {
 		await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
 	} catch (failure) {
-		// Which dialog was up, and what was in it: the page's picture cannot say.
 		await test.info().attach('dialogs', { body: await dialogsOn(page), contentType: 'text/plain' });
 		throw failure;
 	}
@@ -119,8 +104,6 @@ async function askToAdd(page: Page, path: string): Promise<Response> {
 	return await answered;
 }
 
-/** Add the folder the picker stands in, without a rule where the sheet offers one: it does once the
- * library has a folder. */
 async function pressAdd(page: Page): Promise<void> {
 	const { roots } = (await (await page.request.get('/api/library/roots')).json()) as {
 		roots: unknown[];
@@ -129,12 +112,9 @@ async function pressAdd(page: Page): Promise<void> {
 	if (roots.length > 0) await page.getByRole('button', { name: 'Add without a rule' }).click();
 }
 
-/** Add a folder; the folder must exist before the screen opens. */
 async function addFolder(page: Page, path: string): Promise<void> {
 	const added = await askToAdd(page, path);
-	// A refusal leaves the picker up with its sentence, over whatever the test presses next.
 	expect(added.status(), `the folder was not added: ${await added.text()}`).toBe(201);
-	// The picker goes only once the list has been read again: a press before that meets its veil.
 	try {
 		await expect(page.getByRole('dialog', { name: 'Add a folder' })).toBeHidden();
 	} catch (failure) {
@@ -144,7 +124,6 @@ async function addFolder(page: Page, path: string): Promise<void> {
 	await skipTheFirstFolderBenchmark(page);
 }
 
-/** Take this file's folders out of the library: a retry starts the file again on the same Sift. */
 async function forgetOwnFolders(page: Page): Promise<void> {
 	const own = new Set(OWN.map((name) => join(MEDIA, name).toLowerCase()));
 	const { roots } = (await (await page.request.get('/api/library/roots')).json()) as {
@@ -159,14 +138,12 @@ async function forgetOwnFolders(page: Page): Promise<void> {
 }
 
 test('a fresh install, with nothing handed to Sift yet, explains what to do', async ({ page }) => {
-	// First, and it has to be: it clears this file's leftovers, from the library and from disk.
 	await signInAsAdmin(page);
 	await forgetOwnFolders(page);
 	for (const leftover of OWN) {
 		await removeFolder(join(MEDIA, leftover));
 	}
 
-	// A fresh install's roots, answered here: other files seed the shared server meanwhile.
 	await page.route('**/api/library/roots', (route) =>
 		route.request().method() === 'GET'
 			? route.fulfill({ status: 200, contentType: 'application/json', body: '{"roots":[]}' })
@@ -177,14 +154,11 @@ test('a fresh install, with nothing handed to Sift yet, explains what to do', as
 	await expect(page.locator('.veil')).toHaveCount(0);
 
 	const pane = page.locator('.settings .pane');
-	// A region, not a heading: the screen's title already says "Folders".
 	await expect(pane.getByRole('region', { name: 'Your folders' })).toBeVisible();
 	await expect(pane.getByText('Add a folder to import its photos and videos.')).toBeVisible();
 
-	// A regex: the icon font puts its ligature inside the button's text.
 	await expect(pane.getByRole('button', { name: /Add a folder/ })).toBeVisible();
 
-	// No install instructions: the browser cannot tell which install this is.
 	for (const wrong of ['docker compose', 'container', 'volumes', 'MEDIA_DIR', 'compose file']) {
 		await expect(pane.getByText(wrong)).toHaveCount(0);
 	}
@@ -207,7 +181,6 @@ test('adding a folder shows it, watched, and says what is inside it', async ({ p
 
 	await reachRoot(page, 'Added');
 
-	// A folder of files with no subfolders says so, rather than an empty panel.
 	await rootRow(page, 'Added')
 		.getByRole('button', { name: /what is inside Added/ })
 		.click();
@@ -217,7 +190,6 @@ test('adding a folder shows it, watched, and says what is inside it', async ({ p
 test('a folder is added by clicking, and there is nothing left to type a path into', async ({
 	page
 }) => {
-	// The picker replaces the path box: a container user cannot know the path inside it.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'clicked');
 	await handOverTheMediaArea(page);
@@ -225,16 +197,13 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await page.goto('/settings/library');
 	const folder = relative(MEDIA, directory);
 
-	// Counted across the form: a locator that finds nothing would pass for the wrong reason.
 	await page.getByRole('button', { name: 'Add a folder' }).click();
 
 	const form = page.locator('form.add');
 	await expect(form.getByRole('textbox')).toHaveCount(0);
 	await expect(page.getByPlaceholder('/media/videos')).toHaveCount(0);
 
-	// One press goes inside a folder, and the folder the picker stands in is the one added.
 	await form.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
-	// The keyboard stays in the list, on its first row, and never lands on the sheet around it.
 	await expect(form.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
 	await form.locator('ul.entries').getByRole('button', { name: folder, exact: true }).click();
 	const trail = form.getByRole('navigation', { name: 'Folder location' });
@@ -245,7 +214,6 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 });
 
 test('the media area is named as Sift names it', async ({ page }) => {
-	// A temporary folder handed out by its short name would be shown by its long one.
 	await signInAsAdmin(page);
 	await handOverTheMediaArea(page);
 
@@ -256,7 +224,6 @@ test('the media area is named as Sift names it', async ({ page }) => {
 });
 
 test('a folder the picker will not show cannot be reached by asking for it', async ({ page }) => {
-	// The endpoint refuses anywhere outside the media area, however it is asked.
 	await signInAsAdmin(page);
 	await page.goto('/settings/library');
 
@@ -265,7 +232,6 @@ test('a folder the picker will not show cannot be reached by asking for it', asy
 		expect(refused.status(), `browsing ${path} should be refused`).toBe(400);
 	}
 
-	// The top level is the handed-over folders and has no path of its own.
 	const allowed = await (await page.request.get('/api/library/browse')).json();
 	expect(allowed.path).toBe('');
 	expect(allowed.entries.length).toBeGreaterThan(0);
@@ -275,7 +241,6 @@ test('a folder the picker will not show cannot be reached by asking for it', asy
 });
 
 test('the path is on the row, and only an admin can ask for it', async ({ page }) => {
-	// A root's path reaches the admin, the only account allowed to list folders.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'Private');
 
@@ -283,7 +248,6 @@ test('the path is on the row, and only an admin can ask for it', async ({ page }
 	await addFolder(page, directory);
 	await reachRoot(page, 'Private');
 
-	// Compared as a field: JSON doubles the backslashes of a Windows path.
 	const roots = await (await page.request.get('/api/library/roots')).json();
 	expect(roots.roots.map((root: { path: string }) => root.path)).toContain(directory);
 	await expect(rootRow(page, 'Private')).toContainText(directory);
@@ -305,13 +269,10 @@ test('a folder inside a folder Sift already reads is refused, in words', async (
 });
 
 test('the jobs dashboard updates live while a folder is being read', async ({ page }) => {
-	// Only a scan enqueues a probe, so this is where the dashboard is watched doing real work.
 	await signInAsAdmin(page);
 	const clips = Array.from({ length: 24 }, (_, at) => `clips/${at}.mp4`);
 	const directory = aFolderWith(clips, 'Scanned');
 
-	// Opened before the folder is added: what it shows of the scan it was told, whatever the
-	// scan's speed. A running step is not looked for: it may be finished before it is drawn.
 	const watcher = await page.context().newPage();
 	await watcher.goto('/settings/tasks?show=now');
 	await expect(watcher.getByRole('heading', { name: 'Tasks and Activity' })).toBeVisible();
@@ -322,14 +283,12 @@ test('the jobs dashboard updates live while a folder is being read', async ({ pa
 	await addFolder(page, directory);
 
 	await expect(opener).toBeVisible({ timeout: 20_000 });
-	// The row counts its steps as they finish; it is the nearest thing around the opener to say so.
 	const done = async (): Promise<number> => {
 		const line = await opener.locator('xpath=ancestor::*[@role="row"][1]').textContent();
 		return Number(/([\d,]+)(?: of [\d,]+)? steps/.exec(line ?? '')?.[1]?.replace(/,/g, '') ?? 0);
 	};
 	await expect.poll(done, { timeout: 30_000 }).toBeGreaterThan(0);
 
-	// A file's steps are inside the row, each under the file's name.
 	await opener.click();
 	await expect(watcher.getByText(/^\d+\.mp4$/).first()).toBeVisible();
 });
@@ -347,7 +306,6 @@ test('a guest is not shown the folders, and cannot ask for them either', async (
 	expect(refused.ok()).toBeFalsy();
 });
 
-/** The row for a library folder, by its whole name: another test's folder may carry it inside its own. */
 function rootRow(page: Page, name: string) {
 	return page
 		.getByRole('list', { name: 'Library folders' })
@@ -355,14 +313,11 @@ function rootRow(page: Page, name: string) {
 		.filter({ has: page.getByRole('button', { name: new RegExp(`what is inside ${name}$`) }) });
 }
 
-/** A folder's row, on screen: the list draws every library folder. */
 async function reachRoot(page: Page, name: string): Promise<void> {
 	await expect(rootRow(page, name)).toBeVisible();
 }
 
-/** One of a folder row's actions, behind its menu. */
 async function rowAction(page: Page, root: string, action: string | RegExp) {
-	// Retry the opening: a rescan can rebuild the menu under the pointer, detaching the item.
 	for (let go = 1; ; go += 1) {
 		await takingClicksAgain(page);
 		try {
@@ -378,7 +333,6 @@ async function rowAction(page: Page, root: string, action: string | RegExp) {
 	}
 }
 
-/** Wait until the folder list takes clicks again: a closing dialog leaves it inert ~200ms. */
 async function takingClicksAgain(page: Page) {
 	await expect
 		.poll(
@@ -393,19 +347,13 @@ async function takingClicksAgain(page: Page) {
 		.toBe(true);
 }
 
-/** The toast's own four seconds, and a loaded runner's share on top. */
 const A_TOAST_LEAVES_WITHIN_MS = 20_000;
 
 test('a toast says the folder was taken, and then takes itself away', async ({ page }) => {
-	// That the strip renders, and that a non-error leaves on the real four-second clock. The
-	// benchmark's own toasts say "benchmark" too: its running one stays while it runs and its
-	// stopped one is an error, so only the folder's success toast is the one read.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'Announced');
 
 	await page.goto('/settings/library');
-	/* Written down by the page as it is drawn: a runner that looks after its four seconds would
-	   find it gone. */
 	await page.evaluate(() => {
 		const said: string[] = [];
 		(window as unknown as { __said: string[] }).__said = said;
@@ -417,7 +365,6 @@ test('a toast says the folder was taken, and then takes itself away', async ({ p
 	});
 	await addFolder(page, directory);
 
-	// The first folder on a device never benchmarked says what it waits for instead.
 	const words = /Sift is reading Announced|benchmark/;
 	await expect
 		.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join('|')))
@@ -428,11 +375,9 @@ test('a toast says the folder was taken, and then takes itself away', async ({ p
 });
 
 test('a toast about a failure stays until it is dismissed', async ({ page }) => {
-	// An error stays until dismissed; driven by a real refusal on a stale row.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'Doomed');
 
-	// The live feed is held silent: it would remove the stale row, and refused it would reconnect.
 	await page.routeWebSocket('**/api/live/stream*', () => {});
 
 	await page.goto('/settings/library');
@@ -452,7 +397,6 @@ test('a toast about a failure stays until it is dismissed', async ({ page }) => 
 	const failed = page.locator('.toast.error');
 	await expect(failed).toBeVisible();
 
-	// Real wall-clock: the timer must not fire for an error.
 	await page.waitForTimeout(5000);
 	await expect(failed).toBeVisible();
 
@@ -461,7 +405,6 @@ test('a toast about a failure stays until it is dismissed', async ({ page }) => 
 });
 
 test('a destructive confirm keeps focus, and both ways out decline', async ({ page }) => {
-	// Focus moves into the alert, and Escape or a click beside it declines.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['holiday.mp4'], 'Kept');
 
@@ -488,7 +431,6 @@ test('a destructive confirm keeps focus, and both ways out decline', async ({ pa
 	await expect(dialog).toBeHidden();
 	await expect(rootRow(page, 'Kept')).toBeVisible();
 
-	// Waited for: the outside-click layer is armed just after the dialog opens.
 	await rowAction(page, 'Kept', 'Remove');
 	await expect(dialog).toBeVisible();
 	await dialog.evaluate(async (el) => {
@@ -522,7 +464,6 @@ test('removing a folder asks first: Cancel keeps it, Remove takes it', async ({ 
 });
 
 test('a library folder opens out to show the folders inside it', async ({ page }) => {
-	// The folders inside a library folder open from its row; moving files is the grid's job.
 	await signInAsAdmin(page);
 	const directory = aFolderWith(['left/a.mp4', 'right/b.mp4'], 'Shelf');
 
@@ -530,7 +471,6 @@ test('a library folder opens out to show the folders inside it', async ({ page }
 	await addFolder(page, directory);
 	await reachRoot(page, 'Shelf');
 
-	// The scan turns the subdirectories into folders; the screen does not poll, so reload.
 	await rowAction(page, 'Shelf', 'Scan now');
 	await expect
 		.poll(
@@ -544,7 +484,6 @@ test('a library folder opens out to show the folders inside it', async ({ page }
 
 	await page.goto('/settings/library');
 
-	// By text: the row's accessible name includes its Actions button's label.
 	const folderRow = (name: string) =>
 		page.getByRole('treeitem').filter({ has: page.getByText(name, { exact: true }) });
 

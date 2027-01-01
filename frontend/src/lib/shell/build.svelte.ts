@@ -1,9 +1,3 @@
-/*
- * Whether the page on screen is still the one this server would serve: a desktop window never
- * reloads by itself. Asked again whenever the live connection comes back; the shell offers a reload
- * and never takes one.
- */
-
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
@@ -20,16 +14,11 @@ export class BuildWatch {
 		return this.#loaded;
 	}
 
-	/**
-	 * The first answer is the baseline. An empty build is a source checkout with no client built
-	 * in, so it is ignored.
-	 */
 	async check(): Promise<void> {
 		let report: VersionReport;
 		try {
 			report = await api.get<VersionReport>('/update/version');
 		} catch {
-			// The next reconnect asks again; a banner for a network blip would be wrong.
 			return;
 		}
 		const build = report.build ?? '';

@@ -1,5 +1,3 @@
-/* Settings > Swaps > Your device id: what a refused press says, and one tooltip on its dots. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

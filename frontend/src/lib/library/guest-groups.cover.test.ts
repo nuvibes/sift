@@ -1,5 +1,3 @@
-/* What each press about a group of guests asks the server, and which of a thing's grants it reads
- * and writes. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	addToGroup,

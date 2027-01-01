@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel under what a viewer opened, read off the counts of what each user viewed: the
-same columns the files give, after every kind of write, for every viewer."""
 
 from __future__ import annotations
 
@@ -28,15 +26,11 @@ from sift.kernel.tests.test_columns_of_kinds import (
 )
 from sift.testing.fixtures import Actors, World, hide
 
-#: The resume setting the reads bind, and a file long enough to be resumed part-way under it.
 _MINIMUM = 60_000
 _LONG = 3_600_000
 
-#: The arm of the panel's walk that counts the wall's total (`facet_columns_query`).
 _COUNTED_TOTAL = "COUNT(*) AS files, NULL AS facet_label FROM kept"
 
-#: A column no count keeps under `opened`, so the panel walks it beside the kept ones; it has
-#: no No row, so the walk counts no total but for a column that needs one.
 _WALKED = ("vcodec",)
 
 _VIEW = (
@@ -56,7 +50,6 @@ def _opened(*more: Any) -> AssetFilter:
 
 
 async def views_agree(access: Repository, actors: Actors) -> None:
-    """Every column under `opened` read its own way equals the one the files give."""
     for viewer in _ways(actors):
         for hidden_only in (False, True):
             for facet in BY_VIEWED_COLUMNS:
@@ -70,7 +63,6 @@ async def views_agree(access: Repository, actors: Actors) -> None:
 
 
 async def _sent(temp_db: Database, viewer: Viewer, facet: str) -> list[str]:
-    """What one column sends, and what the panel sends with it beside the rest."""
     heard = _Heard(temp_db.path)
     try:
         reads = FileReads(cast(Any, heard), cast(Any, None))
@@ -92,8 +84,6 @@ async def test_a_column_of_views_reads_the_viewers_counts_and_walks_no_view(
             sent = await _sent(temp_db, viewer, facet)
             theirs = not viewer.is_admin
             assert stored_for(BY_VIEWED_COLUMNS[facet], theirs=theirs) in sent
-            # Every statement that reads a user's file state is a kept read, or the walk of the
-            # columns kept by no count, which carries no column of views nor their total.
             kept = {stored_for(one, theirs=theirs) for one in BY_VIEWED_COLUMNS.values()}
             kept |= {*BY_VIEWED_PRESENCE.values(), BY_VIEWED_TOTAL}
             walked = [one for one in sent if "asset_user_state" in one and one not in kept]
@@ -106,8 +96,6 @@ async def test_a_column_of_views_reads_the_viewers_counts_and_walks_no_view(
 async def test_the_counts_of_views_are_the_facts_after_every_kind_of_write(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Views by two users, a resume point on a file never viewed, a view taken back and a state
-    row going, a file going, hiding and showing, a person joining a viewed file."""
     files = await library(temp_db, access, world, actors)
     await temp_db.execute("UPDATE assets SET duration_ms = ?", (_LONG,))
     admin, guest = actors.admin.id, actors.guest.id
@@ -118,13 +106,11 @@ async def test_the_counts_of_views_are_the_facts_after_every_kind_of_write(
         (_VIEW, (files[0], admin, 7)),
         (_VIEW, (files[6], guest, 8)),
         (_VIEW, (files[3], admin, 9)),
-        # A state row written again with nothing the counts read changed.
         (
             "INSERT INTO asset_user_state (asset_id, user_id, rating, updated_at) VALUES (?, ?, 5, 0)"
             " ON CONFLICT (asset_id, user_id) DO UPDATE SET rating = excluded.rating",
             (files[3], admin),
         ),
-        # Part-way, never viewed: opened by its resume point, not counted.
         (_WATCHED, (files[7], admin, 120_000)),
         (_WATCHED, (files[10], guest, 120_000)),
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (files[6], late)),
@@ -153,8 +139,6 @@ async def test_the_counts_of_views_are_the_facts_after_every_kind_of_write(
 async def test_a_column_of_views_reads_no_more_rows_in_a_larger_library(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Files nobody opened, and files another user viewed or holds a resume point on, add no row
-    to what a viewer's column reads; only their own views and resume points do."""
     files = await library(temp_db, access, world, actors)
     await temp_db.execute("UPDATE assets SET duration_ms = ?", (_LONG,))
     for asset_id in files[:4]:
@@ -191,7 +175,6 @@ async def test_a_column_of_views_reads_no_more_rows_in_a_larger_library(
             await temp_db.execute(_VIEW, (f"zz{index:04d}", actors.guest.id, 5))
         else:
             await temp_db.execute(_WATCHED, (f"zz{index:04d}", actors.guest.id, 120_000))
-    # A seek into an index that grew can take a step more; a row read takes several per file.
     after = await counted()
     assert all(0 <= now - was <= 2 for was, now in zip(before, after, strict=True)), (before, after)
 

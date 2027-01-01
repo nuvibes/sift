@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The users some files, or one thing, are shown to, for a write to say whose view it moved.
-
-Read from the stored verdict, admins aside: every admin is told a library change anyway."""
 
 from __future__ import annotations
 
@@ -14,7 +11,6 @@ from sift.kernel.audience import Audience
 from sift.kernel.db import Connection
 from sift.kernel.sql_splice import splice
 
-# Led by the users, few, each ending at its first file: a guest shown them all costs one probe.
 _OF_FILES = """
 SELECT u.id FROM users u
  WHERE u.role != 'admin'
@@ -33,8 +29,6 @@ SELECT u.id FROM users u
     KEPT=with_any_file_now(":things", reader="u.id", kind=":kind"),
 )
 
-#: The users whose own files the write in progress touched: a pair the verdict held before it,
-#: or holds now. Read before the counts fold, which lets the touched pairs go.
 MOVED = """
 SELECT DISTINCT o.user_id FROM visibility_owed o
  WHERE o.owed = 0
@@ -45,7 +39,6 @@ SELECT DISTINCT o.user_id FROM visibility_owed o
 
 
 async def files_shown_to(connection: Connection, files: Sequence[str]) -> Audience:
-    """The users, admins aside, shown any of these files as the write in progress stands."""
     if not files:
         return Audience(frozenset())
     rows = await connection.execute_fetchall(_OF_FILES, {"files": json.dumps(list(files))})
@@ -55,9 +48,6 @@ async def files_shown_to(connection: Connection, files: Sequence[str]) -> Audien
 async def things_shown_to(
     connection: Connection, kind: str, things: Sequence[str]
 ) -> Audience | None:
-    """The users, admins aside, shown any of these things: `kind` as the stored counts name it,
-    None for a kind they do not count."""
-    # Imported here: the kinds are built from the modules the settling of a write imports.
     from sift.kernel.access.visibility_kinds import counted
 
     if kind not in {one.kind for one in counted()}:
@@ -71,7 +61,6 @@ async def things_shown_to(
 
 
 async def moved_so_far(connection: Connection) -> Audience:
-    """The users whose own files the write in progress has touched up to now."""
     return Audience.of(await connection.execute_fetchall(MOVED))
 
 

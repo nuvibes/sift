@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Why each of a person's questions is asked: every asker counted, over the faces this viewer may
-be shown, adding up to the number the card asks about."""
 
 from __future__ import annotations
 
@@ -38,12 +36,10 @@ async def test_every_asker_is_counted_and_the_counts_are_the_cards_number(
         ("T-3", world.twin, "box", None),
         ("T-4", world.solo, "undone", 0.5),
         ("T-5", world.solo, "group", None),
-        # From before the asker was written down: its number says which.
         ("T-6", world.solo, None, None),
         ("T-7", world.solo, None, 0.5),
     ):
         await _question(temp_db, track, asset, world.person, by, confidence)
-    # A settled face is no question, whoever once asked.
     await _question(temp_db, "T-8", world.solo, world.person, "match", 0.5)
     await temp_db.execute("UPDATE face_tracks SET attribution = 'confirmed' WHERE id = 'T-8'")
 

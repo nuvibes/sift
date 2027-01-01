@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library on a real disk, and a stand-in for the faces behind the seam that matches the
-protocol structurally."""
 
 from __future__ import annotations
 
@@ -11,7 +9,7 @@ from typing import Any
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (a decision on a question is recorded)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.attribution import FolderFaces, FolderStamp, OddFilesOut
 from sift.kernel.config import Settings
@@ -23,12 +21,9 @@ from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.store import Store
 from sift.testing.fixtures import create_user
 
-#: Files the ingress gate accepts. A file has to pass the gate to become an asset at all, and none
-#: of these tests are about the gate.
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
 
-#: Ids for the people a test seeds, shaped like Sift's: a scoped read refuses a malformed id.
 SOMEBODY_KNOWN = "01HX0000000000000000000K01"
 NADIA = "01HX0000000000000000000K02"
 ONE_JANE = "01HX0000000000000000000J01"
@@ -43,13 +38,6 @@ class Library:
 
 @dataclass
 class FakeFaces:
-    """The face feature as this one asks about it, answered from values a test set.
-
-    `named_here` and `piles_here` are keyed by the folder's own name rather than by its id, because
-    a test writes the tree and does not know the ids, and reading a fixture that says
-    `piles_here={"Nadia Vance": {"pile-1": 5}}` is the point.
-    """
-
     on: bool = True
     looked: dict[str, tuple[int, int]] = field(default_factory=dict)
     piles_here: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -57,25 +45,16 @@ class FakeFaces:
     dissenting: dict[str, tuple[str, ...]] = field(default_factory=dict)
     stamp: str = "0"
     named_groups: list[tuple[str, str]] = field(default_factory=list)
-    #: Appearances an undo put back to unnamed.
     unnamed: list[str] = field(default_factory=list)
     names_by: Callable[[str], str] | None = None
-    #: Which of some files a viewer is shown, once `name_folders` has said.
     shown_to: Callable[[Viewer, Sequence[str]], Awaitable[set[str]]] | None = None
-    #: Files whose faces are somebody else's, per person id. What the silent path is vetoed by.
     contradicts: dict[str, set[str]] = field(default_factory=dict)
-    #: Files with a face named as somebody, per person id.
     shows: dict[str, set[str]] = field(default_factory=dict)
-    #: What a folder answer taught from and took back: (faces, person) per call.
     taught: list[tuple[tuple[str, ...], str]] = field(default_factory=list)
     untaught: list[tuple[tuple[str, ...], str]] = field(default_factory=list)
-    #: Groups proposed as somebody: (group, person, folder, files, of) per call.
     proposed: list[tuple[str, str, str, int, int]] = field(default_factory=list)
-    #: (folder, person) per withdrawal.
     withdrawn: list[tuple[str, str]] = field(default_factory=list)
-    #: Files filed for somebody that show only other people, as the faces would list them.
     others: list[FiledShowingOthers] = field(default_factory=list)
-    #: (answer, person, files) per Yes or No over them.
     answered: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
     started: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
 
@@ -83,7 +62,6 @@ class FakeFaces:
         return self.on
 
     async def stamps(self) -> dict[str, FolderStamp]:
-        # One value for every folder, moved by a test that wants the pass to look again.
         return {}
 
     async def faces_in(self, folder_id: str) -> FolderFaces:
@@ -188,12 +166,6 @@ async def library(library_store: LibraryStore, tmp_path: Path) -> Library:
 def add_file(
     content_store: ContentStore, library_store: LibraryStore, settings: Settings
 ) -> Callable[..., Any]:
-    """Put a real, gate-passing file into a library at a path, and index it as a scan would.
-
-    The folder row is upserted here, exactly as the scan job does it, because indexing a file does
-    not make its folder: the walk does, one directory at a time, and a test that skipped it would
-    leave every file sitting in the library's root and a folder reader with no folders to read.
-    """
 
     async def add(library: Library, rel_path: str, source: str = "accepted.mp4") -> Ingested:
         parent = str(PurePosixPath(rel_path).parent)
@@ -205,11 +177,6 @@ def add_file(
             folder_id = None if top is None else top.id
         target = library.path / rel_path
         target.parent.mkdir(parents=True, exist_ok=True)
-        # A distinct tail per path, so each file is its own asset. Sift identifies files by their
-        # content, so writing the same fixture bytes five times produces ONE asset with five
-        # locations, which is correct behaviour and the opposite of what a folder of five
-        # different files needs to look like. The tail rides after the media, where nothing reads
-        # it, so the file still passes the ingress gate as what it says it is.
         body = (CORPUS / source).read_bytes() + rel_path.encode("utf-8")
         target.write_bytes(body)
         checked = verify_ingress(target, origin=Origin.SCAN, settings=settings)
@@ -232,20 +199,13 @@ async def store(temp_db: Database) -> Store:
 
 
 class FakePreferences:
-    """The settings hub, as much of it as this pass reads.
-
-    A dictionary with a default of ON, because every switch over this pass is on out of the box and
-    a stand-in that answered "off" would quietly turn half of every test off. A test that cares
-    about a switch names it.
-    """
-
     def __init__(self, **values: bool) -> None:
         self.values = values
 
     async def get_app(self, key: str) -> Any:
         return self.values.get(key, True)
 
-    async def get_user(self, user_id: str, key: str) -> Any:  # pragma: no cover - never asked here
+    async def get_user(self, user_id: str, key: str) -> Any:  # pragma: no cover
         raise AssertionError("this pass runs for nobody and has no account to read for")
 
 
@@ -275,7 +235,6 @@ async def guest(temp_db: Database) -> Viewer:
 async def name_folders(
     temp_db: Database, faces: FakeFaces, access: Repository
 ) -> Callable[[], Any]:
-    """Teach the stand-in which folder id is which name, once the tree exists."""
 
     async def wire() -> None:
         rows = await temp_db.fetch_all("SELECT id, name FROM folders")

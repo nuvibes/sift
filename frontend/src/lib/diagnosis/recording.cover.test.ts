@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A recording's list that cannot be read, and a mark in the tab's storage that is not one. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

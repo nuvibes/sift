@@ -1,17 +1,11 @@
 <script lang="ts">
-	/*
-	 * Where a stash-box disagrees with this record, on the record itself, where somebody can answer
-	 * it. Nothing at all when there is nothing. The panel is the Stash-boxes pane's own.
-	 */
 	import ReconcilePanel from '$lib/components/organize/ReconcilePanel.svelte';
 	import { waitingText } from '$lib/entity/reconcile.svelte';
 
 	interface Props {
 		subject: string;
 		localId: string;
-		/** How many are waiting; it overwrites the strip's count, being the fresher of the two. */
 		onchange?: (waiting: number, boxes: string[]) => void;
-		/** The page holds its own copy of the record, so it reads it again. */
 		onwritten?: () => void;
 	}
 
@@ -46,7 +40,6 @@
 		gap: var(--space-2);
 	}
 
-	/* `display: contents`: the panel inside still asks, but this is not a box while empty. */
 	.none {
 		display: contents;
 	}

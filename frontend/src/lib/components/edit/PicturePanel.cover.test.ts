@@ -1,4 +1,3 @@
-/* A shape chosen for a crop, and the four turns asked for. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

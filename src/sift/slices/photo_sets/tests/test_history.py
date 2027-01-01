@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Photo Set's history and its maker, over HTTP.
-
-Thin for the reason a collection's is (`photo_set_items` records no moment), with one thing it has
-not got: `origin` says HOW the set came to be, and the first line says which. What is proved here is
-what only the route decides.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +32,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def test_a_set_made_by_hand_says_so_and_names_itself(client: TestClient) -> None:
-    """A set made through this route has `origin = 'manual'`, which is somebody assembling it."""
     sign_in(client, "admin")
     shoot = make_set(client, "Pool shoot")
 
@@ -76,13 +69,6 @@ def test_a_limit_outside_the_bound_is_refused_rather_than_clamped(
 
 
 def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
-    """The line the header draws: the word and the pass, and "another user" where the maker's row is gone.
-
-    A set made through the route is `origin = 'manual'`, which the insert reads as somebody typing
-    a name, so the user who made it is told "you". The
-    folder case is written onto the row rather than derived here, because what is being proved is
-    that the read carries the pass across, not that the derivation picks one.
-    """
     mine = sign_in(client, "admin")
     shoot = make_set(client, "Pool shoot")
 
@@ -112,7 +98,6 @@ def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
     made = client.get(f"/api/photo-sets/{shoot}/made-by").json()
     assert (made["kind"], made["via"]) == ("sift", "folder")
 
-    # Another user's, since removed, so there is no Username to say.
     write(
         db_path(client),
         [
@@ -139,7 +124,6 @@ def test_a_set_says_who_made_it_and_which_pass_did(client: TestClient) -> None:
 def test_a_set_whose_row_never_said_answers_nothing_rather_than_guessing(
     client: TestClient,
 ) -> None:
-    """Every set made before the catalog recorded this. Null is the honest answer and not an error."""
     sign_in(client, "admin")
     shoot = make_set(client, "Pool shoot")
     write(
@@ -154,7 +138,6 @@ def test_a_set_whose_row_never_said_answers_nothing_rather_than_guessing(
 
 
 def test_a_maker_is_refused_for_a_set_that_was_never_minted(client: TestClient) -> None:
-    """Resolved first, so a set this viewer may not be shown answers what a missing id answers."""
     sign_in(client, "admin")
 
     assert client.get(f"/api/photo-sets/{NEVER_EXISTED}/made-by").status_code == 404
@@ -171,7 +154,6 @@ def test_a_rename_is_undone_from_the_sets_history(client: TestClient) -> None:
     events = client.get(f"/api/photo-sets/{shoot}/history").json()["items"]
     (renamed,) = [one for one in events if one["kind"] == "renamed"]
     assert renamed["undo"]["kind"] == "photo_set_change"
-    # Only the rename: a set made by hand has nothing else to take back.
     assert [one["undo"] for one in events if one["kind"] != "renamed"] == [None]
 
     undo = renamed["undo"]["id"]
@@ -187,7 +169,6 @@ def test_a_rename_is_undone_from_the_sets_history(client: TestClient) -> None:
 
 
 def _undoable(client: TestClient, set_id: str) -> list[dict[str, Any]]:
-    """The set's History lines that offer Undo, oldest first."""
     events: list[dict[str, Any]] = client.get(f"/api/photo-sets/{set_id}/history").json()["items"]
     return [one for one in events if one["undo"] is not None]
 
@@ -217,7 +198,6 @@ def test_files_taken_out_go_back_to_their_places(client: TestClient, shoot: Shoo
     placed = _items(client, set_id)
     _items_write(client, set_id, [shoot.first, shoot.clip], remove=True)
 
-    # The newest act on the files is the one offered; the add under it waits its turn.
     (out,) = _undoable(client, set_id)
     assert out["undo"]["kind"] == "photo_set_change"
     answer = client.post(f"/api/photo-sets/changes/{out['undo']['id']}/undo").json()
@@ -257,7 +237,6 @@ def test_undoing_an_add_takes_out_only_what_that_add_put_in(
     _items_write(client, set_id, [shoot.second, shoot.first])
 
     (added,) = _undoable(client, set_id)
-    # The older add is not the newest of its sort, so it is refused while this one stands.
     older = [
         str(row["id"])
         for row in read(
@@ -269,10 +248,8 @@ def test_undoing_an_add_takes_out_only_what_that_add_put_in(
     assert client.post(f"/api/photo-sets/changes/{older[0]}/undo").status_code == 404
     answer = client.post(f"/api/photo-sets/changes/{added['undo']['id']}/undo").json()
 
-    # The first file was in already, so the second add never put it in.
     assert answer == {"put_back": 1, "of": 1, "said": None}
     assert list(_items(client, set_id)) == [shoot.first]
-    # Then the first add is the newest standing one, and is offered in its turn.
     (first,) = _undoable(client, set_id)
     assert first["undo"]["id"] != added["undo"]["id"]
 
@@ -290,7 +267,6 @@ def test_the_cover_before_comes_back_while_that_file_is_in_the_set(
     assert len(newest) == 1
     undo = newest[0]["undo"]["id"]
 
-    # Taken out since: the cover stays, said, and the line stays offered.
     _items_write(client, set_id, [shoot.first], remove=True)
     refused = client.post(f"/api/photo-sets/changes/{undo}/undo").json()
     assert refused == {
@@ -317,7 +293,6 @@ def test_details_come_back_and_are_never_in_a_line(client: TestClient) -> None:
     assert client.post(f"/api/photo-sets/changes/{edited['undo']['id']}/undo").is_success
     assert client.get(f"/api/photo-sets/{set_id}").json()["notes"] == "Shot at dusk"
 
-    # An edit from before the text was kept offers no Undo.
     (older,) = _undoable(client, set_id)
     write(
         db_path(client),
@@ -327,7 +302,6 @@ def test_details_come_back_and_are_never_in_a_line(client: TestClient) -> None:
 
 
 def test_the_undo_step_adds_its_tables_once(client: TestClient) -> None:
-    """On a library from before Undo kept anything: the tables appear, and a second run is a no-op."""
     path = db_path(client)
     write(path, [("DROP TABLE photo_set_places", ()), ("DROP TABLE photo_set_before", ())])
 
@@ -352,7 +326,6 @@ def test_the_undo_step_adds_its_tables_once(client: TestClient) -> None:
 def test_undoing_an_add_says_how_many_had_left_the_set_already(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A page at a time: one page finds its file gone, the next takes its own back out."""
     monkeypatch.setattr(service, "_UNDO_PAGE", 1)
     sign_in(client, "admin")
     set_id = make_set(client, "Pool shoot")
@@ -396,7 +369,6 @@ def test_a_clip_moment_put_back_as_the_cover_asks_for_its_still(
 
 
 def test_a_cover_chosen_over_an_uploaded_picture_offers_no_undo(client: TestClient) -> None:
-    """An uploaded picture is dropped once replaced, so there is nothing to put back."""
     sign_in(client, "admin")
     set_id = make_set(client, "Pool shoot")
     sent = client.post(
@@ -414,7 +386,6 @@ def test_a_cover_chosen_over_an_uploaded_picture_offers_no_undo(client: TestClie
 
 
 def _with_service(client: TestClient, act: Callable[[PhotoSetService], Awaitable[Any]]) -> Any:
-    """The service on its own connection, as a second press arriving at once would reach it."""
     settings = client.app.state.settings  # type: ignore[attr-defined]
 
     async def go() -> Any:
@@ -439,7 +410,6 @@ def test_files_put_back_twice_at_once_are_put_back_once(client: TestClient, shoo
     event_id = out["undo"]["id"]
     assert client.post(f"/api/photo-sets/changes/{event_id}/undo").json()["put_back"] == 2
 
-    # Past the check that it stands, as the second of two presses is, and refused at its claim.
     again = _with_service(client, lambda one: one._files_back(event_id, set_id, "unlinked"))
 
     assert again is None

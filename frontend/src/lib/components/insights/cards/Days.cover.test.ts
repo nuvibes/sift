@@ -1,4 +1,3 @@
-/* A month's days as squares: each says its day and figure under the pointer and the keyboard. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -7,7 +6,6 @@ import Days from './Days.svelte';
 
 let drawn: Record<string, unknown> | null = null;
 
-/* Wednesday the 1st, so two empty squares stand before it. */
 const DAYS = Array.from({ length: 9 }, (_, at) => ({
 	day: `2025-01-0${at + 1}`,
 	value: at === 4 ? 90 : at

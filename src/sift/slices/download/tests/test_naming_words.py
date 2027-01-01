@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four naming words about the POST rather than the download: `{id}`, `{n}`, `{title}` and
-`{posted}`: what each fills with, where each fact is read, and what an empty one leaves behind.
-
-The rule running through all of them is the one every naming fact follows: a site that does not say
-leaves the word empty, and an empty word leaves a clean name. `{posted}` has a second rule of its
-own, which is that it is never the download moment: `{date}` already means that, and a posting
-date that quietly fell back to it would be a wrong fact that looks exactly like a right one.
-"""
 
 from __future__ import annotations
 
@@ -49,9 +41,6 @@ _POST = naming.Facts(
 _BARE = naming.Facts(site="TikTok", username="someone", original="6699ebfacbba", when=_WHEN)
 
 
-# --- the words ------------------------------------------------------------------------------------
-
-
 def test_each_new_word_fills_from_its_fact() -> None:
     assert naming.fill("{id}", _POST) == "7401234567890123456"
     assert naming.fill("{n}", _POST) == "2"
@@ -65,7 +54,6 @@ def test_the_screen_offers_the_four_words_with_a_sentence_each() -> None:
 
 
 def test_a_tiktok_name_reads_creator_posted_and_id() -> None:
-    """The name Sift ships for TikTok, filled the way a download fills it."""
     assert (
         naming.fill("{creator} - {posted} - {id}", _POST)
         == "someone - 2026-09-12 - 7401234567890123456"
@@ -73,8 +61,6 @@ def test_a_tiktok_name_reads_creator_posted_and_id() -> None:
 
 
 def test_posted_is_empty_where_the_site_does_not_say_and_never_the_download_date() -> None:
-    """The download moment is `{date}`. A `{posted}` that fell back to it would put the download
-    date in the name looking exactly like a posting date."""
     assert naming.fill("{posted}", _BARE) == ""
     assert naming.fill("{date}", _BARE) == "2026-09-20"
 
@@ -96,21 +82,17 @@ def test_an_empty_word_leaves_no_separator_at_either_end(template: str) -> None:
 
 
 def test_a_posting_moment_is_written_on_this_devices_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Posted at 01:30 UTC on the 13th is the evening of the 12th four hours west of Greenwich,
-    and the name is read by the person whose clock that is."""
     monkeypatch.setattr(kernel_naming, "_DEVICE_ZONE", timezone(timedelta(hours=-4)))
     moment = naming.Facts(posted=datetime(2026, 9, 13, 1, 30, tzinfo=UTC))
     assert naming.fill("{posted}", moment) == "2026-09-12"
 
 
 def test_a_posting_day_is_written_as_the_site_gave_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A bare day is already a calendar day; converting it would move it."""
     monkeypatch.setattr(kernel_naming, "_DEVICE_ZONE", timezone(timedelta(hours=-4)))
     assert naming.fill("{posted}", naming.Facts(posted=date(2026, 9, 13))) == "2026-09-13"
 
 
 def test_the_tools_id_is_kept_as_a_fact_where_the_name_drops_it() -> None:
-    """RedGIFs' slug and Imgur's ID are the only unique part of their names."""
     assert naming.without_tool_id("Big_tags_here [calmbrightfox]") == "Big_tags_here"
     assert naming.tool_id("Big_tags_here [calmbrightfox]") == "calmbrightfox"
 
@@ -118,16 +100,13 @@ def test_the_tools_id_is_kept_as_a_fact_where_the_name_drops_it() -> None:
 @pytest.mark.parametrize(
     "stem",
     [
-        "image0 [image0]",  # a plain file: the tool repeated the name, which is not an ID
-        "Holiday photo [2019]",  # a space in the name: not the tool's shape
+        "image0 [image0]",
+        "Holiday photo [2019]",
         "no_bracket_at_all",
     ],
 )
 def test_a_stem_that_carries_no_tool_id_gives_none(stem: str) -> None:
     assert naming.tool_id(stem) is None
-
-
-# --- which file of a post, and the post's facts ---------------------------------------------------
 
 
 def _media(
@@ -140,8 +119,6 @@ def _media(
 ) -> ResolvedMedia:
     return ResolvedMedia(
         site=site,
-        # A neutral address: the fetch asks the catalog about it, and a real Site's cookie rules
-        # are not what these tests are about.
         source_url="https://site.example/a",
         source_host="site.example",
         items=items,
@@ -178,8 +155,6 @@ def test_a_file_with_its_own_id_is_named_by_it_rather_than_the_posts() -> None:
 
 
 def test_a_files_own_id_comes_before_the_posts_and_the_posts_title_before_the_clips() -> None:
-    """A Reddit post embedding a clip: the clip's ID tells two clips apart, and the post's title
-    and moment are what the Site's names are made of."""
     media = _media([], post_id="1abc23", title="The post", posted=date(2026, 1, 2))
     said = NameFacts(id="calmbrightfox", title="The clip", posted=date(2026, 1, 1))
     facts = tool_file_name_facts(media, Path("x [calmbrightfox].mp4"), said, one_of=1)
@@ -198,7 +173,6 @@ def test_without_the_tools_record_the_staged_id_and_then_the_post_stand() -> Non
 
 
 def test_an_x_pictures_number_is_read_from_the_name_the_tool_gave_it() -> None:
-    """gallery-dl names an X post's pictures `<post number>_<picture number>`."""
     media = _media([], site="X", post_id="1700000000000000123")
     first = tool_file_name_facts(media, Path("1700000000000000123_1.jpg"), None, one_of=2)
     second = tool_file_name_facts(media, Path("1700000000000000123_2.jpg"), None, one_of=2)
@@ -215,9 +189,6 @@ def test_a_lone_x_picture_has_no_number() -> None:
     media = _media([], site="X", post_id="1700000000000000123")
     only = tool_file_name_facts(media, Path("1700000000000000123_1.jpg"), None, one_of=1)
     assert only.n is None
-
-
-# --- what yt-dlp says about each file -------------------------------------------------------------
 
 
 def _facts_file(directory: Path, *lines: object) -> None:
@@ -258,7 +229,6 @@ def test_a_day_stands_where_the_tool_knew_no_moment(tmp_path: Path) -> None:
 
 
 def test_a_plain_file_address_says_nothing_about_a_post(tmp_path: Path) -> None:
-    """Its ID and title are the file's own stem, and its date is the server's Last-Modified."""
     _facts_file(
         tmp_path,
         {
@@ -289,9 +259,6 @@ def test_ytdlp_is_asked_to_write_the_record_inside_its_own_directory(tmp_path: P
     at = built.index("--print-to-file")
     assert built[at + 1] == argv.TOOL_FACTS_TEMPLATE
     assert built[at + 2] == str(tmp_path / argv.TOOL_FACTS_FILE)
-
-
-# --- the handover: the fetch hands each file's facts to the namer ---------------------------------
 
 
 def _returns(result: SubprocessResult) -> Callable[..., Awaitable[SubprocessResult]]:
@@ -367,8 +334,6 @@ async def test_a_file_fetched_directly_carries_its_posts_facts(
 async def test_two_tool_runs_do_not_list_the_first_runs_file_twice(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every run reads back the whole directory, so the second run's listing holds the first's
-    file as well. Each file is handed over once."""
     runs = iter(["one [a1].mp4", "two [b2].mp4"])
 
     async def fake_run(_argv: list[str], **_kwargs: object) -> SubprocessResult:
@@ -396,12 +361,7 @@ async def test_two_tool_runs_do_not_list_the_first_runs_file_twice(
     assert [fetched.names[one].id for one in fetched.files] == ["a1", "b2"]
 
 
-# --- Discord: the posting time is in the attachment's own address ---------------------------------
-
-
 def test_a_discord_attachment_says_when_it_was_posted() -> None:
-    """The attachment ID is a Discord ID, whose top bits are the moment. This one is the worked
-    example Discord's own reference gives for the format."""
     from sift.slices.download.sources import discord
 
     url = "https://cdn.discordapp.com/attachments/1/175928847299117063/image0.jpg?ex=1&hm=2"
@@ -412,8 +372,8 @@ def test_a_discord_attachment_says_when_it_was_posted() -> None:
 @pytest.mark.parametrize(
     "url",
     [
-        "https://cdn.example/attachments/1/175928847299117063/image0.jpg",  # not Discord
-        "https://cdn.discordapp.com/emojis/175928847299117063.png",  # not an attachment
+        "https://cdn.example/attachments/1/175928847299117063/image0.jpg",
+        "https://cdn.discordapp.com/emojis/175928847299117063.png",
         "https://cdn.discordapp.com/attachments/1/notanumber/image0.jpg",
     ],
 )
@@ -425,9 +385,6 @@ def test_an_address_that_is_not_a_discord_attachment_says_nothing(url: str) -> N
 
 @pytest.mark.parametrize("digits", [40, 400, 5000])
 def test_an_attachment_id_too_large_to_be_a_moment_says_nothing(digits: int) -> None:
-    """The address is pasted by a person and is not Discord's to vouch for. An ID past any moment
-    a clock can hold (or past what a float, or `int` itself, will take) is no posting time, and
-    never a failed download: the name is a convenience."""
     from sift.slices.download.sources import discord
 
     url = f"https://cdn.discordapp.com/attachments/1/{'9' * digits}/image0.jpg"
@@ -435,8 +392,6 @@ def test_an_attachment_id_too_large_to_be_a_moment_says_nothing(digits: int) -> 
 
 
 def test_a_posting_moment_past_what_the_clock_holds_falls_back_to_the_day() -> None:
-    """The tool's `timestamp` is a number off the wire; one no clock can hold is not the moment,
-    and the day beside it still is. A day that is not a calendar day is no day at all."""
     assert argv._posted(10**20, "20240131") == date(2024, 1, 31)
     assert argv._posted(10**20, None) is None
     assert argv._posted(None, "20241399") is None
@@ -445,7 +400,6 @@ def test_a_posting_moment_past_what_the_clock_holds_falls_back_to_the_day() -> N
 async def test_a_discord_file_is_handed_over_with_its_posting_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Through the whole fetch: the tool says nothing about a plain file, and the address does."""
     staged = tmp_path / "image0 [image0].jpg"
     staged.write_bytes(b"x")
     _facts_file(tmp_path, {"id": "image0", "extractor_key": "Generic", "filepath": str(staged)})

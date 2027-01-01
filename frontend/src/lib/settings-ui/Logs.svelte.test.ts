@@ -1,6 +1,3 @@
-/* Tasks and Activity > Logs hands the desktop shell's own log the library's Detail and Hide
- * personal details in the log: once when the pane reads them, again whenever either is saved or
- * read back changed, and never twice for one pair of answers. */
 import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -53,7 +50,6 @@ import { COPY as RECORDER } from './Recorder.search';
 import { session } from '$lib/shell/session.svelte';
 import { forgetToldShellLogDetail } from '$lib/desktop/shell-log-detail';
 
-/* jsdom has no pointer capture, and the select primitive releases it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -123,7 +119,6 @@ it('draws the log first under the Logs heading, then the recorder, then the sett
 	session.viewer = { role: 'admin' } as typeof session.viewer;
 	await draw('normal');
 
-	/* The headings in the order they are read, each with the block it opens. */
 	const headings = [...host.querySelectorAll('section.group h2, section.group h3')];
 	expect(headings.map((one) => one.textContent?.trim())).toEqual([
 		COPY.heading,
@@ -144,7 +139,6 @@ it('tells the shell the Detail it reads, once, and again when it is read back ch
 	await vi.waitFor(() => expect(shell.detail).toHaveBeenCalledWith(true, false));
 	expect(shell.detail).toHaveBeenCalledTimes(1);
 
-	// Read again unchanged (a setting moved somewhere else): the shell already knows.
 	settingChanges.changed();
 	await vi.waitFor(() => expect(fetchSettings).toHaveBeenCalledTimes(2));
 	await tick();

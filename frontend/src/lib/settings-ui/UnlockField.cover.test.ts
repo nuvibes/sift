@@ -1,6 +1,3 @@
-/* The password field that unlocks the saved keys, as a settings row and on one line: what it sends,
- * what a wrong password leaves, and when it can be pressed. */
-
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { REFUSED, unlock } from '$lib/shell/unlock.svelte';

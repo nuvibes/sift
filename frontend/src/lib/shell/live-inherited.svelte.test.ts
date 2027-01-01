@@ -10,8 +10,6 @@ vi.mock('$lib/api/client', async (original) => ({
 
 type LiveState = components['schemas']['LiveState'];
 
-/* A subject is one of the feed's own: a name every object inherits is not one, and calling what
-   it names would take the connection down as surely as an unknown name would. */
 describe('a subject named like something every object has', () => {
 	it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
 		'is passed over: %s',

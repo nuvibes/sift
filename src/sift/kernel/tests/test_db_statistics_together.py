@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tables one statement joins row for row are analysed together, by the boot's form and by the
-timer's, so the planner never weighs a fresh count of one against a stale count of the other."""
 
 from __future__ import annotations
 
@@ -68,7 +66,6 @@ def test_the_pair_the_page_joins_is_analysed_together() -> None:
 
 
 async def test_the_boot_analyses_a_partner_of_a_stale_table(database: Database) -> None:
-    # `assets` grows past the stale factor; its partner only half again, not stale on its own.
     await _grow(database, "assets", 100, 300)
     await _grow(database, "viewer_assets", 100, 50)
     await _grow(database, "other", 100, 50)
@@ -81,7 +78,6 @@ async def test_the_timer_analyses_the_partner_of_a_table_it_analysed(
 ) -> None:
     await _grow(database, "assets", 100, 300)
     await _grow(database, "viewer_assets", 100, 50)
-    # What `PRAGMA optimize` may do: analyse one table of the pair and leave the other.
     monkeypatch.setattr(db_boot, "_ANALYZE_WHAT_MOVED", 'ANALYZE "assets"')
     await database.refresh_statistics(reason="test", force=True)
     assert await _counted(database) == {"assets": 400, "viewer_assets": 150, "other": 100}

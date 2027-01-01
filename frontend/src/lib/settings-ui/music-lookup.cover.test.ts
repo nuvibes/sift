@@ -1,5 +1,3 @@
-/* What the song lookup says when the server refuses it or cannot be reached. */
-
 import { expect, it, vi } from 'vitest';
 
 import { ApiError } from '$lib/api/client';

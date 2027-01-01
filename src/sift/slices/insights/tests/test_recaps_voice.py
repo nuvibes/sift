@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap card's voice: every phrasing short and in Sift's words, every phrasing reachable from
-some figures, a story chosen before a phrasing that fits anything, no phrasing twice in a deck, and
-the reader's usual read with the hidden part taken out."""
 
 from __future__ import annotations
 
@@ -30,8 +27,6 @@ HOUR = 60 * MINUTE
 TODAY = date(2026, 10, 1)
 WEDNESDAY = date(2026, 9, 9)
 
-#: Words no phrasing says: what the screen calls something else, a judgement, a comparison with
-#: anybody but the reader.
 BANNED = re.compile(
     r"\b(?:journey|sitting|sittings|making|at once|watch|watched|watching|"
     r"arrive|arrived|arrives|arrival|arriving|percentile|top \d+%|other users|everyone|"
@@ -46,9 +41,6 @@ def words_of(text: str) -> int:
 
 def sentences(text: str) -> list[str]:
     return [one for one in re.split(r"(?<=[.?!])\s+", text.strip()) if one]
-
-
-# --- every phrasing ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("kind", "one"), recaps_voice.every_phrasing(), ids=lambda x: str(x))
@@ -78,13 +70,9 @@ def test_every_kind_has_five_phrasings_and_none_is_said_twice() -> None:
 
 
 def test_the_banned_words_are_refused() -> None:
-    """The check reads what it is meant to: a phrasing that says one is caught."""
     for line in ("Your viewing sitting ran late.", "5 files arrived.", "You watched it twice."):
         assert BANNED.search(line), line
     assert not BANNED.search("5 files imported. A quiet day for your library.")
-
-
-# --- the numbers as a person says them ---------------------------------------------------------
 
 
 def test_lengths_counts_and_hours_are_said_as_people_say_them() -> None:
@@ -100,7 +88,6 @@ def test_lengths_counts_and_hours_are_said_as_people_say_them() -> None:
         "2 hours",
         "3 hours",
     ]
-    # Under a minute is said as the card's figure says it, never rounded up to one.
     assert [spoken(ms) for ms in (59_999, MINUTE, 89_999)] == [
         "under a minute",
         "1 minute",
@@ -154,8 +141,6 @@ def test_a_name_sits_in_a_line_only_where_it_reads_as_words() -> None:
     assert stem(".hidden") == ".hidden"
 
 
-# --- every phrasing is reached by some figures ------------------------------------------------
-
 DAYS = [date(2026, 9, 1) + timedelta(days=n) for n in range(28)]
 WEEKS = [date(2026, 7, 6) + timedelta(weeks=n) for n in range(10)]
 MONTHS = [date(2026, month, 1) for month in range(1, 10)]
@@ -179,7 +164,6 @@ LONG_NAMED = NamedThing(
 FILE = NamedThing(kind="asset", id="a1", name="harbor_lights_04.mp4")
 OTHER = NamedThing(kind="asset", id="a2", name="quiet_cove.jpg")
 
-#: (the figures, the things named, whether it compares) for a period.
 Scenario = Callable[[Period], tuple[dict[str, int], list[NamedThing], bool]]
 
 
@@ -201,7 +185,6 @@ def said_by(
 
 
 def said_words(line: tuple[Piece, ...]) -> int:
-    """Words as said, a name counted as one."""
     return sum(
         1 if one.kind else sum(1 for word in one.text.split() if re.search(r"\w", word))
         for one in line
@@ -209,7 +192,6 @@ def said_words(line: tuple[Piece, ...]) -> int:
 
 
 def said_sentences(line: tuple[Piece, ...]) -> list[int]:
-    """Each sentence's words, a name counted as one."""
     counts, words = [], 0
     for one in line:
         if one.kind:
@@ -242,7 +224,6 @@ def kinds_viewed(total: int, **parts: int) -> dict[str, int]:
 
 
 def same_weekdays(metric: str, key: str, values: Iterable[int]) -> Scenario:
-    """A day with its same weekday over the weeks before it, for the reader's usual."""
 
     def build(period: Period) -> tuple[dict[str, int], list[NamedThing], bool]:
         out = {
@@ -316,7 +297,6 @@ def by_year(build: Callable[[int], tuple[dict[str, int], list[NamedThing]]]) -> 
 
 
 def days_viewed(days: Iterable[tuple[int, int]], value: int = HOUR) -> Scenario:
-    """A year with something viewed on these (month, day)s."""
 
     def build(period: Period) -> tuple[dict[str, int], list[NamedThing], bool]:
         out = {}
@@ -329,7 +309,6 @@ def days_viewed(days: Iterable[tuple[int, int]], value: int = HOUR) -> Scenario:
 
 
 def race(leads: tuple[int, ...]) -> Callable[[int], tuple[dict[str, int], list[NamedThing]]]:
-    """A year whose months were led by these of three people."""
     people = [
         NamedThing(kind="person", id=f"p{n}", name=name)
         for n, name in enumerate(("Mara Vell", "Juno Pike", "Cassia Lynn"))
@@ -346,7 +325,6 @@ def race(leads: tuple[int, ...]) -> Callable[[int], tuple[dict[str, int], list[N
 
 
 def every_week(weeks: int) -> Scenario:
-    """A year viewed on the same weekday every week, and once more."""
 
     def build(period: Period) -> tuple[dict[str, int], list[NamedThing], bool]:
         days = [period.first + timedelta(weeks=n) for n in range(weeks)] + [
@@ -652,9 +630,6 @@ def test_every_phrasing_of_a_kind_is_reached_across_periods(kind: str) -> None:
     assert reached(kind, CASES[kind]) == {one.id for one in LINES[kind]}
 
 
-# --- the choice ----------------------------------------------------------------------------
-
-
 def test_a_story_its_figures_tell_comes_before_a_phrasing_that_fits_anything() -> None:
     for day in DAYS:
         facts = Facts(
@@ -680,7 +655,6 @@ def test_a_story_its_figures_tell_comes_before_a_phrasing_that_fits_anything() -
     )
     chosen = recaps_voice.choose("theater", facts, period)
     assert chosen is not None and chosen.id == "theater.films"
-    # The same figures always read the same way.
     assert recaps_voice.choose("theater", facts, period) == chosen
     assert recaps_voice.choose("theater", Facts({}), period) is None
     assert recaps_voice.spoken_by("theater", None, period) is None
@@ -688,7 +662,6 @@ def test_a_story_its_figures_tell_comes_before_a_phrasing_that_fits_anything() -
 
 
 def test_a_usual_story_comes_first() -> None:
-    """Five files on a Wednesday that usually brings 40 is told as that, not as a small batch."""
     slots = {"n": "5", "usual": "40", "weekday": "Wednesday", "when": "yesterday"}
     for day in DAYS:
         facts = Facts(slots, frozenset({"day_quiet", "small"}))
@@ -747,9 +720,6 @@ def recaps_cards_said(*, calendar: bool = False) -> Said:
     return Said((), calendar=drawn)
 
 
-# --- a deck, made and drawn ---------------------------------------------------------------------
-
-
 async def row(world: World, day: date, metric: str, key: str, whole: int, hidden: int = 0) -> None:
     await world.run(
         "INSERT OR REPLACE INTO insight_days (user_id, day, metric, key, whole, hidden, split_at)"
@@ -763,7 +733,6 @@ def text(pieces: list[HistoryPiece]) -> str:
 
 
 async def a_wednesday(world: World, *, hidden: int = 0) -> None:
-    """Four weeks of days with 40 files imported each Wednesday, then a Wednesday of 5."""
     for back in range(1, 29):
         day = WEDNESDAY - timedelta(days=back)
         await row(world, day, "viewed_ms", "", HOUR)
@@ -807,7 +776,6 @@ async def test_a_day_is_told_against_its_own_usual_wednesday(world: World) -> No
     )
     assert cards["when"] == ("10 PM was your hour", "Your evenings are usually busiest around 9.")
     assert cards["headline"][0] == "A Theater Wednesday"
-    # No two cards of the deck share a phrasing.
     assert len({head for head, _ in cards.values()}) == len(cards)
     assert len({context for _, context in cards.values()}) == len(cards)
 
@@ -822,8 +790,6 @@ async def test_a_locked_reader_s_usual_leaves_out_what_is_hidden(world: World) -
 
 
 def test_a_headline_never_gives_a_length_to_what_was_not_viewed() -> None:
-    """A part with nothing in it is not "under a minute" of anything: the story that would name
-    it gives way to the one about the whole."""
     only = (
         kinds_viewed(2 * HOUR, video=2 * HOUR),
         kinds_viewed(2 * HOUR, image=2 * HOUR),

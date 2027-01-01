@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three endpoints: start the self-test, read what it found, and describe the machine.
-
-Admin-only. It works the machine hard for minutes and it decides what instance-wide settings on
-Automatic use; neither is a guest's business, and hiding the panel in the client is a
-courtesy rather than the control.
-
-Starting is separate from reading because the test takes far longer than a request should: a start
-queues the benchmark job, which has the queue to itself. The last run is kept per hardware profile
-(`rates`), so a changed machine is offered nothing stale.
-
-Nothing here writes a setting. A setting on Automatic uses what was measured the moment a run
-finishes; one a person set stays, and going back to Automatic is the ordinary settings route's.
-"""
 
 from __future__ import annotations
 
@@ -82,7 +69,6 @@ log = get_logger(__name__)
 router = APIRouter(tags=["performance"])
 
 
-#: Each storage the library sits on now, by its key, with the library folders on it.
 _On = dict[str, selftest.StorageToMeasure]
 
 
@@ -145,9 +131,6 @@ def _view(
     stood: int | None = None,
     unsure: frozenset[str] = frozenset(),
 ) -> SelfTestView:
-    """The run, built field by field so a field reaches the wire only when added here. `current`
-    is read now, so a setting put back on Automatic is no longer offered; `waiting` is a queued run.
-    `unmeasured` are the storages with no number yet, each with why, in place of their curves."""
     measurement = state.measurement
     if measurement is not None and unmeasured:
         named = {one.storage for one in unmeasured}
@@ -220,17 +203,14 @@ def _measurement_view(measurement: selftest.Measurement, folders: _On) -> Measur
 
 
 async def _current_settings(request: Request) -> dict[str, int]:
-    """What the settings say now. See `runner.current_settings` for why the hub and not a resolver."""
     return await current_settings(part_of(request, SETTINGS_HUB))
 
 
 def _rounds(request: Request) -> int:
-    """How many rounds a run on THIS machine can reach. See `planned_rounds`."""
     return selftest_time.planned_rounds(part_of(request, HARDWARE).cpu_count)
 
 
 async def _read(request: Request) -> SelfTestView:
-    """The run as the screen reads it, a queued run counted as going."""
     runner = part_of(request, SELF_TEST_RUNNER)
     newest = await part_of(request, QUEUE).newest_of(BENCHMARK, limit=3)
     live = [job for job in newest if job.state in (JobState.QUEUED, JobState.RUNNING)]
@@ -258,7 +238,6 @@ async def _read(request: Request) -> SelfTestView:
 
 
 def _unmeasured(runner: SelfTestRunner, on: _On) -> tuple[selftest.StorageCurve, ...]:
-    """Each storage the library sits on with no number yet, as a curve that says why."""
     return tuple(
         selftest.StorageCurve(
             one.storage, one.label, one.remote, failed=runner.unmeasured[one.storage]
@@ -307,7 +286,6 @@ async def first_benchmark(
     """
     run = part_of(request, FIRST_BENCHMARK).run
     runner = part_of(request, SELF_TEST_RUNNER)
-    # Not measured while the full run is still to come, so a window keeps asking for it.
     measured = await runner.measured() and not await runner.whole_to_come()
     if run is None:
         return FirstBenchmarkView(state="none", measured=measured)
@@ -371,12 +349,7 @@ async def hardware(
     )
 
 
-# --- the graphics card ---------------------------------------------------------------------------
-
-
 def _capable(settings: Settings, hardware: HardwareReport) -> tuple[bool, bool]:
-    """Whether the runtime here already drives the NVIDIA card, and whether that is still being
-    checked. Asked only where there is a card and no GPU support Sift fetched; never a wait."""
     if not hardware.cuda or accel.installed(settings):
         return False, False
     known = accel.capable_known()
@@ -391,7 +364,6 @@ def _accelerator(request: Request, job_id: str | None = None) -> AcceleratorView
     report = part_of(request, HARDWARE)
     settings = part_of(request, SETTINGS)
     if not report.cuda and report.dml_device is not None:
-        # An AMD card of its own: the DirectML build, a far smaller download.
         return AcceleratorView(
             card=report.dml_card,
             installed=dml.installed(settings),
@@ -462,9 +434,6 @@ async def install_accelerator(
             "The computer running Sift already has GPU support that you installed yourself,"
             " so there's nothing to download.",
         )
-    # The room it needs, checked before a byte comes down. The wheels and what they unpack to
-    # are both on the disk while the last one is unpacked; a download that fills the disk three
-    # quarters of the way through is the worst of the outcomes, and the cheapest to prevent.
     free = (await asyncio.to_thread(shutil.disk_usage, settings.data_dir)).free
     if free < accel.PEAK_BYTES:
         raise HTTPException(
@@ -480,7 +449,6 @@ async def install_accelerator(
 
 
 async def _install_dml(request: Request, admin: Viewer) -> AcceleratorView:
-    """The AMD card's support: refused while this version has no checked digest for it."""
     settings = part_of(request, SETTINGS)
     if dml.installed(settings):
         return _accelerator(request)
@@ -528,9 +496,6 @@ async def remove_accelerator(
     await asyncio.to_thread(accel.remove, settings)
     await asyncio.to_thread(dml.remove, settings)
     return _accelerator(request)
-
-
-# --- every model in one press -----------------------------------------------------------------
 
 
 async def _models_offer(request: Request) -> ModelsOfferView:
@@ -647,6 +612,5 @@ async def restart_server(
             "Sift can't restart itself here. Close Sift and open it again.",
         )
     log.info("performance.restart_asked")
-    # Written while this request is still being served, which the restart waits for.
     await record_act(part_of(request, DATABASE), admin, "restarted", device)
     return RestartView(restarting=True)

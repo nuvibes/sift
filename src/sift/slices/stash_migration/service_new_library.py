@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Stash library brought into a new library beside this one: the library made and given the
-matched folders, and the run held until that library's first scan has finished."""
 
 from __future__ import annotations
 
@@ -36,28 +34,15 @@ from sift.slices.stash_migration.service_read import ReadMixin
 
 log = get_logger("sift.slices.stash_migration.service")
 
-#: How long the task waits between two looks at a new library's first scan.
 SCAN_WAIT_SECONDS = 30.0
 
-#: The Tasks screen's Scan task: the whole-library walk a new library's first scan is.
 SCAN_TASK = "scan"
 
-#: What the task says while a new library's first scan runs.
 WAITING_FOR_SCAN = "Waiting for this library's first scan to finish."
 
 
 class NewLibraryMixin(ReadMixin):
-    """A run into a library made for it (`StashMigration`)."""
-
-    # --- a new library ---------------------------------------------------------------------------
-
     async def _wait_for_first_scan(self, context: JobContext, user_id: str) -> None:
-        """In a library made for this run, hold the run until its first scan has finished.
-
-        The task is queued in the new library before it is ever opened, so it can be claimed before
-        that library holds a single file. Held rather than failed: the wait passes on its own, and a
-        hold hands back its attempt. The scan is asked for once, here, since nothing else knows the
-        folders are new; it is the Tasks screen's own Scan task."""
         plan_path = self.folder / PLAN_NAME
         plan = json.loads(await asyncio.to_thread(plan_path.read_text, encoding="utf-8"))
         if not plan.get("after_first_scan"):
@@ -82,11 +67,6 @@ class NewLibraryMixin(ReadMixin):
     async def bring_into_new(
         self, name: str, actor: Viewer, *, pictures: bool = False, blobs: str | None = None
     ) -> str:
-        """Make a library beside this one for the last read, and switch to it. Answers its id.
-
-        Refused before anything is made: nothing read, no folder matched (a new library would have
-        nothing to scan), or nothing here that makes libraries. The choice about pictures is kept
-        with the read before the read goes with the new library (`choose`)."""
         read = await self.last_read()
         if read is None:
             raise StashRefused("Read a Stash database first.")
@@ -116,10 +96,6 @@ class NewLibraryMixin(ReadMixin):
         grants: Sequence[Path],
         user_id: str,
     ) -> None:
-        """Give a library just made the matched folders, this read, and the queued run.
-
-        The grants that hold those folders go with them, so its folder picker sees what this one's
-        did. The report of any earlier run stays behind: it is about this library."""
         target = data_dir / FOLDER
         plan = json.loads(
             await asyncio.to_thread((self.folder / PLAN_NAME).read_text, encoding="utf-8")

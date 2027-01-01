@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The feature object itself: which models it holds, what it fetches, and one file read end to end.
-
-No model is run. The reader is stood in for with one that answers lines a test chose, and the file
-is stood in for at the one seam that opens it, so what is checked is everything the service decides
-around those two: when the models are rebuilt, what is fetched, what a file that cannot be opened
-leaves behind, and what one reading writes.
-"""
 
 from __future__ import annotations
 
@@ -15,8 +8,6 @@ from typing import Any, cast
 
 import pytest
 
-# Imported for its side effect: the workbench slice registers the ledger's table, which a username
-# arriving is written to. `initialize_schema()` creates only what is registered.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import media
 from sift.kernel.access.viewer import Role
@@ -45,8 +36,6 @@ class Preferences:
 
 
 class Models:
-    """The loaded models as the service holds them. Answers the lines a test hands it."""
-
     def __init__(self, lines: list[Line] | None = None) -> None:
         self.lines = lines or []
         self.broken: str | None = None
@@ -65,8 +54,6 @@ class Models:
 
 
 class Visibility:
-    """The read that decides what a user may be shown, answering from a set a test chose."""
-
     def __init__(self, visible: set[str]) -> None:
         self.visible = visible
 
@@ -123,9 +110,6 @@ async def _library(tmp_path: Path) -> Database:
     return database
 
 
-# --- which models are held ----------------------------------------------------------------
-
-
 async def test_the_same_models_are_kept_while_the_device_stays_the_same() -> None:
     stand_in = Models()
     held: Any = stand_in
@@ -138,8 +122,6 @@ async def test_the_same_models_are_kept_while_the_device_stays_the_same() -> Non
 async def test_changing_the_device_rebuilds_the_models_rather_than_keeping_the_old_ones(
     settings: Settings,
 ) -> None:
-    """The device is baked into a prepared session, so keeping the old one would make the change
-    take effect for everything except the thing already running."""
     held = Models()
     service = _service(models=held, settings=settings)
     await service.models()
@@ -158,7 +140,6 @@ async def test_switching_off_gives_the_memory_back_once(settings: Settings) -> N
     service.release()
     service.release()
     assert held.unloaded == 1
-    # And the next use builds afresh rather than handing back what was released.
     assert isinstance(await service.models(), Reader)
 
 
@@ -166,12 +147,7 @@ async def test_a_pass_is_ready_with_the_models_on_disk_and_the_device_answering(
     assert await _service(models=Models()).ready() == (True, None)
 
 
-# --- fetching the models ------------------------------------------------------------------
-
-
 class WeightFiles:
-    """The feature's model store: which files are on disk, and what was fetched."""
-
     def __init__(self, present: set[str]) -> None:
         self.present = present
         self.fetched: list[tuple[str, Any]] = []
@@ -191,7 +167,6 @@ class WeightFiles:
 async def test_only_the_missing_model_is_fetched_unless_asked_again(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Installed means the file exists; a damaged one is replaced by asking again."""
     files = WeightFiles({"finder"})
     monkeypatch.setattr(weights, "store", lambda _settings: files)
     service = _service(settings=settings)
@@ -205,22 +180,14 @@ async def test_only_the_missing_model_is_fetched_unless_asked_again(
     assert files.afresh == [False, True, True], "asked again, nothing left from before is resumed"
 
 
-# --- what a user may be shown -------------------------------------------------------------
-
-
 async def test_only_the_files_this_user_may_see_are_answered() -> None:
     service = _service(repository=Visibility({A_STILL}))
     assert await service.visible_of(cast(Any, None), [A_STILL, A_CLIP]) == {A_STILL}
 
 
-# --- one file, end to end -----------------------------------------------------------------
-
-
 def _open_as(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, media_type: str, duration_ms: int | None
 ) -> list[dict[str, Any]]:
-    """Stand in for opening the file and for cutting its crops. Hands back what the crops were
-    asked for with, so a test can say which frame was read."""
     asked: list[dict[str, Any]] = []
 
     async def resolve(_content: object, asset_id: str, **_: object) -> object:
@@ -246,8 +213,6 @@ def _open_as(
 async def test_a_file_read_end_to_end_is_filed_under_the_site_its_mark_names(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The confidence kept is that of the line the mark was in, not of the best line on the frame:
-    a caption read perfectly beside a mark read badly would otherwise flatter it."""
     database = await _library(tmp_path)
     _open_as(monkeypatch, tmp_path, media_type="image", duration_ms=None)
     models = Models(
@@ -291,8 +256,6 @@ async def test_a_clip_is_read_a_quarter_of_the_way_in_and_says_so(
 async def test_a_file_with_no_mark_is_written_down_as_looked_at_and_answers_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pass costs the same on an unmarked file, and much of a library is unmarked: without
-    the record every sweep would open them all again."""
     database = await _library(tmp_path)
     _open_as(monkeypatch, tmp_path, media_type="image", duration_ms=None)
     service = _service(database=database, models=Models([]))
@@ -307,8 +270,6 @@ async def test_a_file_with_no_mark_is_written_down_as_looked_at_and_answers_noth
 async def test_a_damaged_picture_is_one_verdict_in_the_decoders_words_and_no_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The decoder saying the bytes are broken is a verdict with its words, never a failure the
-    queue would try again; any other refusal is still raised, and nothing is read for either."""
     _open_as(monkeypatch, tmp_path, media_type="image", duration_ms=None)
     filed: list[tuple[str, str, str, str]] = []
 
@@ -348,8 +309,6 @@ async def test_a_damaged_picture_is_one_verdict_in_the_decoders_words_and_no_ret
 async def test_a_file_whose_copies_are_all_out_of_reach_is_left_unread(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An offline share is not a file with no mark. Writing it down as read is how a library comes
-    to be marked done by a pass that never ran."""
     database = await _library(tmp_path)
 
     async def unreachable(_content: object, asset_id: str, **_: object) -> object:

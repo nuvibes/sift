@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each press holds, kept as the record changes: per thing it was done with, its acts, those
-that recorded no task and those still standing; per thing it was about, its acts and the newest.
-
-Raw, with no vault and no narrowing, so it is a folded line's things exactly when the vault is open.
-An act takes its share with it wherever its label moves (an arrival labelled, the smaller press of a
-join relabelled), so a join adds two presses' rows. What it leaves behind may have lost its newest
-act, so that is owed, and summed again once as the write ends (`sum_what_is_owed`).
-"""
 
 from __future__ import annotations
 
@@ -25,8 +17,6 @@ from sift.kernel.vocabulary import LEDGER_QUEUE
 
 log = get_logger(__name__)
 
-# `object_kind` and `object_id` may be NULL (a setting's act), so the objects' key is matched with
-# IS and has no unique index: NULLs are distinct to one.
 TOTALS_TABLES: Final = (
     """CREATE TABLE IF NOT EXISTS workbench_totals_owed (
   press_id TEXT NOT NULL,
@@ -55,9 +45,6 @@ TOTALS_TABLES: Final = (
   latest     TEXT NOT NULL,
   PRIMARY KEY (press_id, kind, subject_id)
 ) WITHOUT ROWID""",
-    # A press's own totals, summed from the two tables above, so a folded line reads one row and
-    # a page of each kind of thing, never every thing it names. `kinds` is a JSON object of how
-    # many things of each kind the press was about. `whole` 0: not summed yet (`fill_owed`).
     """CREATE TABLE IF NOT EXISTS workbench_press_totals (
   press_id TEXT PRIMARY KEY,
   acts     INTEGER NOT NULL DEFAULT 0,
@@ -75,13 +62,11 @@ TOTALS_TABLES: Final = (
     " ON workbench_press_subjects(press_id, kind, at, latest, subject_id)",
 )
 
-#: Whether the act `{{R}}` still stands: a press's own act not undone.
 _STANDS = "({{R}}.queue <> {{LEDGER}} AND {{R}}.reversed_at IS NULL)"
 _LEDGER = f"'{LEDGER_QUEUE}'"
 
 
 def _put(template: str, **parts: str) -> str:
-    """`template` with the parts named, leaving any other marker for the statement that uses it."""
     for name, part in parts.items():
         template = template.replace("{{" + name + "}}", part)
     return template
@@ -91,10 +76,8 @@ def _of(row: str) -> str:
     return _put(_STANDS, R=row, LEDGER=_LEDGER)
 
 
-# The larger of two names where either may be NULL, as MAX over rows reads them.
 _LARGER_NAME = "COALESCE(MAX({{A}}, {{B}}), {{A}}, {{B}})"
 
-# A press's things summed from its acts, under `{{WHERE}}`.
 _SUM_OBJECTS = _put(
     """INSERT INTO workbench_press_objects
        (press_id, object_kind, object_id, name, acts, untold, standing)
@@ -111,7 +94,6 @@ SELECT d.press_id, s.kind, s.subject_id, MAX(s.name), COUNT(*), MAX(d.decided_at
  WHERE {{WHERE}}
  GROUP BY d.press_id, s.kind, s.subject_id"""
 
-#: The press `{{L}}` summed again from its acts: the one a deleted act was in.
 RESUM = _put(
     """DELETE FROM workbench_press_objects WHERE press_id = {{L}};
 {{OBJECTS}};
@@ -121,13 +103,11 @@ DELETE FROM workbench_press_subjects WHERE press_id = {{L}};
     SUBJECTS=_put(_SUM_SUBJECTS, WHERE="d.press_id = {{L}}"),
 )
 
-#: Every press's own totals owed, read off its closing: summed by `fill_owed`, a page per write.
 OWE_EVERY_PRESS: Final = (
     "INSERT OR IGNORE INTO workbench_press_totals (press_id, whole)"
     " SELECT press_id, 0 FROM workbench_decisions WHERE closes = 1 AND press_id IS NOT NULL"
 )
 
-#: Every press summed from the record, for a record whose totals are missing or were not kept.
 TOTAL_ALL: Final = (
     "DELETE FROM workbench_press_totals",
     "DELETE FROM workbench_totals_owed",
@@ -138,23 +118,17 @@ TOTAL_ALL: Final = (
     OWE_EVERY_PRESS,
 )
 
-# A thing of a press whose newest act or largest name may have left it: kept here as the write runs
-# and summed again once, when it ends (`sum_what_is_owed`), so a merge costs each thing once.
 _OWE = (
     "INSERT INTO workbench_totals_owed (press_id, part, kind, thing)"
     " SELECT {{L}}, {{PART}}, {{K}}, {{I}} WHERE {{L}} IS NOT NULL"
 )
 
-# Parts 2 and 3: a thing whose counts the triggers moved exactly, and only its newest act (2, what a
-# press was about) or its name (3, what it was done with) may have left. A few seeks tell that they
-# stand, so a page of a merge never walks the press; the rest become parts 1 and 0, summed again.
 _NAME_STANDS = """EXISTS (SELECT 1 FROM workbench_decisions d
         WHERE d.object_kind = p.object_kind AND d.object_id = p.object_id
           AND d.decided_at BETWEEN
               (SELECT MIN(b.decided_at) FROM workbench_decisions b WHERE b.press_id = p.press_id)
               AND (SELECT MAX(b.decided_at) FROM workbench_decisions b WHERE b.press_id = p.press_id)
           AND d.press_id = p.press_id AND d.object_name = p.name)"""
-# The newest id and the newest time may be two acts'.
 _ABOUT_IT = """EXISTS (SELECT 1 FROM workbench_decisions d CROSS JOIN workbench_decision_subjects s
         WHERE {{WHICH}}
           AND s.decision_id = d.id AND s.kind = p.kind AND s.subject_id = p.subject_id)"""
@@ -182,19 +156,13 @@ SELECT 1 FROM workbench_press_objects p
     ),
     "UPDATE workbench_totals_owed SET part = 3 - part WHERE part > 1",
 )
-#: A page moves many acts of one thing: its doubt is settled once.
 ONE_DOUBT_EACH: Final = (
     "DELETE FROM workbench_totals_owed WHERE part > 1 AND rowid NOT IN (SELECT MIN(rowid)"
     " FROM workbench_totals_owed WHERE part > 1 GROUP BY press_id, part, kind, thing)"
 )
 _ANY_DOUBT = "SELECT 1 FROM workbench_totals_owed WHERE part > 1 LIMIT 1"
 
-# The presses owed anything: each is walked once, by a seek on its label, however many of its things
-# are owed and however many other presses those are in.
 _OWED = "SELECT DISTINCT press_id FROM workbench_totals_owed WHERE part = {{PART}}"
-# The rows summed again are found from the owed rows, never by a walk of the totals. `quote`: a
-# setting's act has no object, and NULL is in no list. The `+`: an act's few subjects are read and
-# looked up, never each owed thing sought under each act.
 SUM_OWED: Final = (
     "DELETE FROM workbench_press_objects WHERE rowid IN (SELECT p.rowid"
     " FROM workbench_totals_owed o JOIN workbench_press_objects p ON p.press_id = o.press_id"
@@ -231,12 +199,11 @@ ANY_OWED: Final = "SELECT 1 FROM workbench_totals_owed LIMIT 1"
 
 
 async def sum_what_is_owed(connection: Connection) -> None:
-    """Before a write commits: every thing it left owed summed again once. One read when none."""
     if not await tables_held.holds(connection, "workbench_totals_owed"):
         return
     try:
         owed = await connection.execute_fetchall(ANY_OWED, ())
-    except OperationalError:  # the table dropped since, as an older record's step does
+    except OperationalError:
         tables_held.forget(connection)
         return
     if owed and await connection.execute_fetchall(_ANY_DOUBT, ()):
@@ -251,7 +218,6 @@ async def sum_what_is_owed(connection: Connection) -> None:
 before_commit(sum_what_is_owed)
 
 
-# An act that changes in place, its press and its place kept: what a move does not cover.
 _STAYS = (
     "NEW.press_id IS NOT NULL AND OLD.press_id IS NEW.press_id AND OLD.fold_key IS NEW.fold_key"
     " AND OLD.decided_at IS NEW.decided_at AND OLD.id IS NEW.id"
@@ -262,7 +228,6 @@ _SAME_THING = (
 )
 _LABEL_OF = "(SELECT q.press_id FROM workbench_decisions q WHERE q.id = {{ACT}})"
 
-# The act's share leaving its old press: a row emptied goes.
 _LEAVES = splice(
     """UPDATE workbench_press_objects
    SET acts = acts - 1, untold = untold - (OLD.actor_id IS NULL), standing = standing - {{STANDS}}
@@ -278,7 +243,6 @@ DELETE FROM workbench_press_subjects
     ITS="(SELECT s.kind, s.subject_id FROM workbench_decision_subjects s WHERE s.decision_id = NEW.id)",
 )
 
-# ...and arriving in its new one.
 _ARRIVES = splice(
     """UPDATE workbench_press_objects
    SET acts = acts + 1, untold = untold + (NEW.actor_id IS NULL), standing = standing + {{STANDS}},
@@ -301,7 +265,6 @@ SELECT NEW.press_id, s.kind, s.subject_id, s.name, 1, NEW.decided_at, NEW.id
     SUBJECT_NAME=_put(_LARGER_NAME, A="name", B="excluded.name"),
 )
 
-# What is left in the old press of the things the act was with, which it may have been the newest of.
 _LEFT_BEHIND = """INSERT INTO workbench_totals_owed (press_id, part, kind, thing)
 SELECT press_id, 0, object_kind, object_id FROM workbench_press_objects
  WHERE press_id = OLD.press_id AND object_kind IS OLD.object_kind AND object_id IS OLD.object_id;
@@ -311,8 +274,6 @@ SELECT o.press_id, 1, o.kind, o.subject_id
     ON o.press_id = OLD.press_id AND o.kind = s.kind AND o.subject_id = s.subject_id
  WHERE s.decision_id = NEW.id"""
 
-#: What an act whose key, time or id changed owes the press it was in: its thing then and now, since
-#: its label moves with the new one, and what it is about where a new time may be the newest.
 OWE_WHERE_IT_WAS: Final = "; ".join(
     (
         splice(_OWE, L="OLD.press_id", PART="0", K="OLD.object_kind", I="OLD.object_id"),
@@ -324,11 +285,9 @@ SELECT OLD.press_id, 1, s.kind, s.subject_id FROM workbench_decision_subjects s
     )
 )
 
-# An act's first label: its object only, since its subjects are written after it.
 _ARRIVES_ALONE = _ARRIVES.split(";\nINSERT INTO workbench_press_subjects")[0]
 _OBJECT_LEAVES = _LEAVES.split(";\nUPDATE workbench_press_subjects")[0]
 
-# One thing an act was about leaving its press's rows, and one arriving.
 _SUBJECT_LEAVES = _put(
     """UPDATE workbench_press_subjects SET acts = acts - 1
  WHERE press_id = {{L}} AND kind = OLD.kind AND subject_id = OLD.subject_id;
@@ -346,9 +305,6 @@ SELECT d.press_id, NEW.kind, NEW.subject_id, NEW.name, 1, d.decided_at, d.id
     NAME=_put(_LARGER_NAME, A="name", B="excluded.name"),
 )
 
-# A press's own totals row is made whole by the first act of a label no other act carries (a new
-# press: an arrival, a parting's later part) and let go once no act carries it (merged away, gone).
-# Every other label keeps its row, so a press still owed stays owed and is never made up in part.
 _BORN = (
     "INSERT INTO workbench_press_totals (press_id, whole) SELECT NEW.press_id, 1"
     " WHERE NOT EXISTS (SELECT 1 FROM workbench_press_totals WHERE press_id = NEW.press_id)"
@@ -362,7 +318,6 @@ _GONE = (
 
 
 def _object_moved(row: str, sign: str) -> str:
-    """A thing's row of a press, `row`, added to (`sign` +) or taken from its press's totals."""
     return _put(
         "UPDATE workbench_press_totals SET acts = acts {{S}} {{R}}.acts,"
         " untold = untold {{S}} {{R}}.untold, standing = standing {{S}} {{R}}.standing,"
@@ -374,7 +329,6 @@ def _object_moved(row: str, sign: str) -> str:
 
 
 def _kind_moved(row: str, sign: str) -> str:
-    """A thing a press was about, `row`, counted in (+) or out of its press's kinds."""
     kinds = (
         "json_set(kinds, {{PATH}}, {{COUNT}} + 1)"
         if sign == "+"
@@ -393,8 +347,6 @@ def _kind_moved(row: str, sign: str) -> str:
     )
 
 
-#: The totals' own triggers: an act's label moving, a subject arriving, changing or going, and an
-#: act undone, redone or renamed where it stands.
 TOTALS_TRIGGERS: Final = (
     (
         "workbench_totals_act_labelled",
@@ -452,10 +404,6 @@ TOTALS_TRIGGERS: Final = (
     ),
 )
 
-#: Each press's own totals kept from its two tables: a thing's row in or out, a thing's row
-#: changed, a thing it was about in or out (that row is never moved: it goes and comes again).
-#: Kept apart from the triggers above, so making these again owes the presses their own totals
-#: and never sums the record whole in one write.
 ROLLUP_TRIGGERS: Final = tuple(
     (name, f"CREATE TRIGGER IF NOT EXISTS {name} {when} BEGIN {body}; END")
     for name, when, body in (
@@ -487,12 +435,10 @@ ROLLUP_TRIGGERS: Final = tuple(
     )
 )
 
-#: The same triggers dropped, for a test that rebuilds them.
 TOTALS_DROPS: Final = tuple(
     f"DROP TRIGGER {name}" for name, _ddl in (*TOTALS_TRIGGERS, *ROLLUP_TRIGGERS)
 )
 
-#: Totals that differ from the record summed again, either way round. Empty is the only right answer.
 TOTALS_DIFFERENCES = splice(
     """
 WITH objects AS (
@@ -522,8 +468,6 @@ SELECT 'subject', press_id FROM (SELECT * FROM kept_subjects EXCEPT SELECT * FRO
     STANDS=_of("workbench_decisions"),
 )
 
-#: A press's own totals that differ from its two tables summed again, either way round, and a label
-#: with no totals row or a row with no label. A press still owed is checked for its row only.
 PRESS_TOTALS_DIFFERENCES = """
 WITH whole AS (
   SELECT press_id, acts, untold, standing, objects FROM workbench_press_totals WHERE whole = 1
@@ -558,8 +502,6 @@ SELECT 'untotalled', press_id FROM labels
 
 
 async def totals_differences(database: Database) -> list[tuple[str, str]]:
-    """Every stored total that is not the record summed again, by part and press: empty when the
-    totals are right. A whole-record walk, for tests and checks, never for a press."""
     found: list[tuple[str, str]] = []
     for statement in (TOTALS_DIFFERENCES, PRESS_TOTALS_DIFFERENCES):
         found += [
@@ -567,8 +509,6 @@ async def totals_differences(database: Database) -> list[tuple[str, str]]:
         ]
     return found
 
-
-# --- the presses owed their own totals, summed a page per write behind the start ---
 
 _OWED_PAGE = "SELECT press_id FROM workbench_press_totals WHERE whole = 0 ORDER BY press_id LIMIT ?"
 _PAGE_OBJECTS = """
@@ -589,13 +529,11 @@ _FILLED = (
 _ANY_OWED = "SELECT 1 FROM workbench_press_totals WHERE whole = 0 LIMIT 1"
 _KEPT = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_press_totals'"
 
-#: The most presses one page sums, and the first page of a run: grown from there by what it held.
 FILL_PAGE = 500
 FIRST_FILL = 20
 
 
 async def fill_page(connection: Connection, limit: int) -> int:
-    """The next `limit` owed presses summed from their two tables, in this write: how many."""
     presses = [
         str(row["press_id"]) for row in await connection.execute_fetchall(_OWED_PAGE, (limit,))
     ]
@@ -616,14 +554,12 @@ async def fill_page(connection: Connection, limit: int) -> int:
 
 
 async def presses_owed(database: Database) -> bool:
-    """Asked by the start: whether any press is owed its own totals."""
     if not await database.fetch_all(_KEPT):
         return False
     return bool(await database.fetch_all(_ANY_OWED))
 
 
 async def fill_owed(database: Database) -> None:
-    """Behind the start: every owed press summed, a page per write sized by what the last held."""
     pacer = PagePacer(FIRST_FILL, most=FILL_PAGE)
     try:
         while True:
@@ -636,7 +572,6 @@ async def fill_owed(database: Database) -> None:
                 return
             await asyncio.sleep(pacer.pause)
     except Exception as failure:
-        # Taken up again at the next start; a read meanwhile walks an owed press's acts.
         log.warning("history.press_totals_stopped", error=repr(failure))
 
 

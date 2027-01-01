@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every page draws of the queue counts the whole of it: what works for the gear, what brings
-files for a wall, and the kinds followed apart, with nothing put off to later in any."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ from sift.testing.library import write_rows
 
 pytestmark = [pytest.mark.integration]
 
-#: More than one page of the list holds.
 _QUEUED = 60
 
 
@@ -68,8 +65,6 @@ def test_the_figure_is_the_whole_queue_not_the_page(client: TestClient) -> None:
 
 
 def test_running_work_nobody_pressed_draws_no_leaf(client: TestClient) -> None:
-    """A scan Sift began by itself is on no list, so it is not counted as running: a pressed one
-    is. Both are scans on their way."""
     database = client.app.state.database.path  # type: ignore[attr-defined]
     sign_in(client, "admin")
     seed_job(database, "01HX0000000000000000099101", state="running", job_type="scan")

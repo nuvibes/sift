@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which files are shared with a guest, and which are withheld from one, by any route: the two
-halves of a tile's sharing mark (`GrantMark.shared`, `GrantMark.restricted`) as lists of files."""
 
 from __future__ import annotations
 
@@ -14,8 +12,6 @@ from sift.kernel.sql_splice import splice
 if TYPE_CHECKING:
     from sift.kernel.db import Database, Row
 
-#: The files any guest can see, off the verdicts kept for each. A guest whose sign-in is off is
-#: counted, as the mark counts them.
 SHARED_FILES = (
     "SELECT gv.asset_id FROM users gu CROSS JOIN viewer_assets gv ON gv.user_id = gu.id"
     " WHERE gu.role <> 'admin'"
@@ -32,15 +28,12 @@ _WITHHELD = (
 
 
 def _reached(kind: str, pairs: str, at: str) -> str:
-    """The files under everything of one kind withheld from a guest, by the reach a grant on it
-    has (`pairs`), its one object `at` widened to all of them."""
-    if pairs.count("= " + at) != 1:  # pragma: no cover (an edit that broke the seam)
+    if pairs.count("= " + at) != 1:  # pragma: no cover
         raise RuntimeError(f"the files a {kind} reaches must name it in exactly one place")
     every = pairs.replace("= " + at, "IN (" + splice(_WITHHELD, KIND=kind) + ")")
     return "SELECT asset_id FROM (" + every.format(user="NULL") + ")"  # noqa: S608
 
 
-#: The files a restrict reaches: a restrict always wins, so each is withheld from whoever it names.
 RESTRICTED_FILES = " UNION ALL ".join(
     (
         "SELECT object_id AS asset_id FROM acl_grants"
@@ -53,7 +46,6 @@ RESTRICTED_FILES = " UNION ALL ".join(
     )
 )
 
-#: A file in either list once, with both facts: 1 shared, 2 restricted, 3 both.
 _WAYS = """
 SELECT asset_id, MAX(way = 1) + 2 * MAX(way = 2) AS ways
   FROM (SELECT asset_id, 1 AS way FROM ({{SHARED}})
@@ -62,21 +54,15 @@ SELECT asset_id, MAX(way = 1) + 2 * MAX(way = 2) AS ways
 
 SHARING_OF_FILES = splice(_WAYS, SHARED=SHARED_FILES, RESTRICTED=RESTRICTED_FILES)
 
-#: The word for a file in both lists, which the Sharing status column counts under each.
 BOTH_WAYS = "both"
 
-#: The word for each of `SHARING_OF_FILES`, joined as `fx`; a file in neither list is `none`.
 SHARING_WORD = (
     "CASE fx.ways WHEN 1 THEN 'shared' WHEN 2 THEN 'restricted' WHEN 3 THEN '"
     + BOTH_WAYS
     + "' ELSE 'none' END"
 )
 
-#: The guests whose files are stepped through beside the viewer's own; any more are asked about
-#: each file still left.
 _ABREAST: Final = 16
-#: The viewer's files a guest's must be one in, together, before the lists are stepped through:
-#: fewer are cheaper listed.
 _ONE_IN: Final = 2
 
 _GUESTS = splice(
@@ -90,15 +76,12 @@ SELECT u.id, COALESCE(k.permitted, 0) AS files,
     KEPT=kept_counts(CountsOf.LIBRARY, "permitted", reader=None),
 )
 
-# Each list is read in the order of its files, so EXCEPT steps through them side by side: no file
-# is looked up and none is sorted.
 _NOT_THEIRS = " ".join(
-    "EXCEPT SELECT asset_id FROM viewer_assets"  # noqa: S608 (a number of this module's own)
+    "EXCEPT SELECT asset_id FROM viewer_assets"  # noqa: S608
     f" WHERE user_id = json_extract(:guests, '$[{at}]')"
     for at in range(_ABREAST)
 )
 
-#: The viewer's files no guest sees.
 _UNSHARED = splice(
     """
   SELECT asset_id FROM (
@@ -113,7 +96,6 @@ _UNSHARED = splice(
     NOT_THEIRS=_NOT_THEIRS,
 )
 
-# Few where guests see much, so a wall of the shared files is counted by what it leaves out.
 _UNSHARED_TOTAL = splice(
     """
 SELECT COUNT(*) AS files,
@@ -152,8 +134,6 @@ UNION ALL SELECT '{{BOTH}}', shared FROM restricted
 
 
 async def _lists_asked(database: Database, viewer_id: str, reveal: int) -> dict[str, object] | None:
-    """What the lists stepped through bind; None where guests see too few files for that to be the
-    cheaper read."""
     guests = await database.fetch_all(_GUESTS, {"viewer": viewer_id})
     theirs = sum(int(row["files"]) for row in guests)
     if not guests or theirs * _ONE_IN < int(guests[0]["mine"]):
@@ -171,21 +151,18 @@ async def _lists_asked(database: Database, viewer_id: str, reveal: int) -> dict[
 async def unshared_total(
     database: Database, viewer_id: str, *, reveal: int, named: int
 ) -> tuple[int, int] | None:
-    """`(files, bytes)` an admin's wall of shared files leaves out; None as `sharing_counts`."""
     asked = await _lists_asked(database, viewer_id, reveal)
     if asked is None:
         return None
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     [row] = await database.fetch_all(_UNSHARED_TOTAL, asked | {"named": named})
     return int(row["files"]), int(row["bytes"])
 
 
 async def sharing_counts(database: Database, viewer_id: str, reveal: int) -> list[Row] | None:
-    """How many of an admin's files are shared, restricted and both, as the Sharing status column
-    counts them; None where guests see too few files for this to be the cheaper read."""
     asked = await _lists_asked(database, viewer_id, reveal)
     if asked is None:
         return None
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     rows = await database.fetch_all(_SHARING_COUNTS, asked)
     return [row for row in rows if row["files"]]

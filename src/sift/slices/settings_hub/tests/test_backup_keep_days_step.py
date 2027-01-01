@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v16 step: a library that already existed keeps its automatic backups however old they are.
-
-A new library deletes automatic backups older than seven days. A library made before that rule kept
-the newest few and nothing else, and an upgrade must not start deleting its files: it gets "never"
-(zero) written, which the Backup pane shows and anybody can change. A new library has no row.
-Version 20 then carries the age rule into the days kept (`test_backup_kept_by_period_step`), so a
-library stepped from here ends with what that step makes of "never".
-"""
 
 from __future__ import annotations
 
@@ -17,10 +9,8 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 15
 
-#: Written out, never imported: the step must not move with the code.
 KEY = "backup.keep_days"
 
 

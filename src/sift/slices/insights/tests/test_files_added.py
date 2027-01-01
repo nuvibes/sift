@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files that arrived on a day, as one User may see them now: the ones still on record, and the
-ones since gone, from what was kept as each went."""
 
 from __future__ import annotations
 
@@ -15,7 +13,6 @@ SITE, SITE_TWO = "site-1", "site-2"
 
 
 async def _file(world: World, added_at: int, *, hidden: bool | None) -> str:
-    """A file; `hidden=None` leaves no verdict, which is a file the User may not see."""
     file = await world.add_file(hidden=bool(hidden))
     await world.run("UPDATE assets SET added_at = ? WHERE id = ?", (added_at, file))
     if hidden is None:
@@ -65,7 +62,6 @@ async def test_nothing_arrived_is_no_row_rather_than_a_zero(world: World) -> Non
 async def test_by_site_a_file_counts_once_and_a_hidden_site_hides_it_all(world: World) -> None:
     one, two, three = [await _file(world, START + n, hidden=False) for n in range(3)]
     await _file(world, START + 3, hidden=False)
-    # Two usernames of one Site on one file: one file under that Site.
     await _under(world, one, SITE, "name-a")
     await _under(world, one, SITE, "name-b")
     await _under(world, two, SITE_TWO, "name-c")
@@ -74,7 +70,6 @@ async def test_by_site_a_file_counts_once_and_a_hidden_site_hides_it_all(world: 
         "INSERT INTO site_user_state (site_id, user_id, hidden, updated_at) VALUES (?, ?, 1, 1)",
         (SITE, world.user),
     )
-    # Last: a link recomputes a file's verdict, and one with no folder recomputes to none.
     for file, hidden in ((one, False), (two, False), (three, True)):
         await world.set_hidden(file, hidden)
 

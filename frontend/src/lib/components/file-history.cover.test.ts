@@ -1,5 +1,3 @@
-/* Taking one event of a file's history back: what is asked, what is said, and that one press is
- * one undo. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileHistory } from './file-history.svelte';
 

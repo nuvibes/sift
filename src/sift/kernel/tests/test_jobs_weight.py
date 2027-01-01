@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run's weight per product, on its top row, raised by what a running step of it hands out."""
 
 from __future__ import annotations
 

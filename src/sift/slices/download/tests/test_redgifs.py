@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The RedGIFs username resolver: a pure gif-id read plus a best-effort token-then-lookup for the
-uploader. The network calls are faked."""
 
 from __future__ import annotations
 
@@ -22,14 +20,14 @@ def test_handles_redgifs_hosts() -> None:
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("https://www.redgifs.com/watch/SqueakyFawn", "squeakyfawn"),  # lowercased
+        ("https://www.redgifs.com/watch/SqueakyFawn", "squeakyfawn"),
         ("https://redgifs.com/ifr/SqueakyFawn", "squeakyfawn"),
         ("https://redgifs.com/?gif=FromQuery", "fromquery"),
-        ("https://redgifs.com/SqueakyFawn", "squeakyfawn"),  # a bare id
-        ("https://media.redgifs.com/SqueakyFawn-mobile.mp4", "squeakyfawn"),  # a CDN filename
-        ("https://redgifs.com/users/someone", None),  # a profile, not a gif
-        ("https://redgifs.com/browse", None),  # a reserved route word
-        ("https://redgifs.com/ab", None),  # too short for an id
+        ("https://redgifs.com/SqueakyFawn", "squeakyfawn"),
+        ("https://media.redgifs.com/SqueakyFawn-mobile.mp4", "squeakyfawn"),
+        ("https://redgifs.com/users/someone", None),
+        ("https://redgifs.com/browse", None),
+        ("https://redgifs.com/ab", None),
     ],
 )
 def test_extract_gif_id(url: str, expected: str | None) -> None:
@@ -81,7 +79,7 @@ async def test_resolve_username_gives_up_at_each_dead_end(monkeypatch: pytest.Mo
     monkeypatch.setattr(curl_mod, "guarded_get", no_auth)
     assert await resolve_username("https://redgifs.com/watch/abcdef") is None
 
-    no_token = _router({"auth/temporary": Fetched(200, {}, "{}")})  # 200 but no token
+    no_token = _router({"auth/temporary": Fetched(200, {}, "{}")})
     monkeypatch.setattr(curl_mod, "guarded_get", no_token)
     assert await resolve_username("https://redgifs.com/watch/abcdef") is None
 

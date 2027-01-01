@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's cards as drawn: the cover card's shares, what a reader took out before sharing, and
-the hue a card takes from its top file's still."""
 
 from __future__ import annotations
 
@@ -37,7 +35,6 @@ from sift.slices.insights.tests.test_recaps import (
 
 
 def still(*colours: tuple[int, int, int]) -> bytes:
-    """A small JPEG in bands of the given colours."""
     image = Image.new("RGB", (30, 30 * len(colours)))
     for band, colour in enumerate(colours):
         image.paste(colour, (0, 30 * band, 30, 30 * (band + 1)))
@@ -56,7 +53,6 @@ def test_a_still_gives_the_hue_it_mostly_is() -> None:
     blue = recaps_draw.accent_hue(still((40, 90, 220)))
     assert red is not None and apart(red, 28) <= 6
     assert blue is not None and apart(blue, 262) <= 6
-    # Mostly blue with a band of grey: still blue.
     mixed = recaps_draw.accent_hue(still((40, 90, 220), (40, 90, 220), (128, 128, 128)))
     assert mixed is not None and apart(mixed, 262) <= 6
 
@@ -78,7 +74,6 @@ async def test_the_cover_card_carries_its_time_by_kind_as_shares(world: World) -
         ("gif", 3 * HOUR),
         ("theater", 0),
     ]
-    # Locked, the hidden part is out of the shares as it is out of the figure.
     locked = await open_as(world, opened.id, reader(world, unlocked=False))
     (cover,) = [one for one in locked.cards if one.kind == "headline"]
     assert cover.chart is not None and cover.chart.bars[0].parts[0].value == 23 * HOUR
@@ -102,19 +97,12 @@ async def test_what_a_reader_took_out_is_absent_and_said_around(world: World) ->
     whole = drawn(frozenset())
     assert {"top_person", "top_five", "top_site"} <= whole.keys()
     without = drawn(frozenset({HER, SITE}))
-    # A card naming what was taken out is gone, with no locked tile in its place.
     assert {"top_person", "top_five", "top_site"}.isdisjoint(without.keys())
     assert all(not card.hidden for card in without.values())
-    # The cards that name nothing are as they were.
     assert without["headline"].figure == whole["headline"].figure
 
 
-# --- the colour, read once as the recap is made --------------------------------------------------
-
-
 class _Cache:
-    """A content store holding one thumbnail, of one file, at one place."""
-
     def __init__(self, asset_id: str, path: Path) -> None:
         self.asset_id, self.path = asset_id, path
 
@@ -151,12 +139,10 @@ async def test_every_card_takes_the_hue_of_the_most_viewed_file(
     assert len(hues) == 1
     (hue,) = hues
     assert hue is not None and apart(hue, 28) <= 6
-    # A file the reader took out of the recap gives it no colour either.
     assert await store.leave_out(world.db, world.user, one.id, [asset])
     taken = await open_as(world, one.id, reader(world, unlocked=True))
     assert {card.accent_hue for card in taken.cards} == {None}
     assert await store.leave_out(world.db, world.user, one.id, [])
-    # Locked, a hidden most-viewed file gives nothing, not even its colour.
     await world.set_hidden(asset, True)
     locked = await open_as(world, one.id, reader(world, unlocked=False))
     assert {card.accent_hue for card in locked.cards} == {None}
@@ -169,7 +155,6 @@ async def test_no_still_or_no_cache_is_no_colour(world: World, tmp_path: Path) -
     gone = cast(ContentStore, _Cache(asset, tmp_path / "never.jpg"))
     for content in (gone, None):
         assert await recaps_draw.still_hue(gone, "another") is None
-        # A place that is not a file reads as no still.
         assert (
             await recaps_draw.still_hue(cast(ContentStore, _Cache(asset, tmp_path)), asset) is None
         )
@@ -177,9 +162,6 @@ async def test_no_still_or_no_cache_is_no_colour(world: World, tmp_path: Path) -
         for one in made_now:
             opened = await open_as(world, one.id, reader(world, unlocked=True))
             assert {card.accent_hue for card in opened.cards} == {None}
-
-
-# --- the Theater wall in miniature -----------------------------------------------------------------
 
 
 SHAPE = (
@@ -220,7 +202,6 @@ async def test_the_theater_card_draws_the_most_used_wall_with_a_file_in_each_cel
         f"/api/assets/{first}/thumb",
         f"/api/assets/{second}/thumb",
     ]
-    # Locked, a file whose every sitting is hidden leaves its cell empty: the wall is said around it.
     await world.set_hidden(first, True)
     await row(world, SEPTEMBER_DAY, "sittings:file", f"video:{first}", 3, hidden=3)
     locked = await open_as(world, recap_id, reader(world, unlocked=False))
@@ -240,9 +221,6 @@ def test_a_wall_with_no_shape_is_an_even_grid_of_its_cells() -> None:
     three = wall_of(too_many, 3)
     assert three is not None and len(three.slots) == 3
     assert wall_of('{"rows": 0}', 2) is not None
-
-
-# --- what a reader took out, kept --------------------------------------------------------------
 
 
 @pytest.mark.integration
@@ -265,7 +243,6 @@ _TWO = NamedThing(kind="person", id="P2", name="Marlo Venn")
 
 
 def test_a_card_with_nothing_true_to_say_is_not_said() -> None:
-    """Each card that needs two of something, or a figure above nought, says nothing without."""
     today = date(2026, 10, 1)
     one_file = source("sittings:file", "video:F1")
     by_kind = {source("viewed_ms:kind", within("video", *half)): 0 for half in _HALVES}
@@ -304,7 +281,6 @@ def _unlocked() -> Viewer:
 
 
 def test_an_unlocked_reader_is_given_no_tile_for_a_card_with_nothing_to_say() -> None:
-    """A locked tile stands for what is hidden; with nothing hidden, the empty card is absent."""
     kept = [KeptCard(id="heatmap", kind="heatmap", statement=[], recipe=Recipe())]
 
     drawn = recaps_draw._draw(kept, _SEPT, _unlocked(), {}, date(2026, 10, 1))

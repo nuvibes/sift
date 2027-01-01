@@ -1,6 +1,3 @@
-/* A list that could not be read is said once: the four screens whose store is read by both the line
- * at the top and the list's own place drew one failure twice. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 
@@ -40,7 +37,6 @@ const SCREENS: [string, unknown, string, string, unknown][] = [
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
-/** What the screen's own list answers; every other read is an empty one that works. */
 let list: () => unknown;
 
 async function settle(): Promise<void> {

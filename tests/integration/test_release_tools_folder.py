@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a release looks for a tool that is not on PATH: the folder RELEASE_TOOLS_DIR names, and
-a plain refusal when the tool is in neither place."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ _SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "release.py"
 
 
 def _load() -> ModuleType:
-    """The script, imported by path and fresh, so the folder is read as it is set now."""
     spec = importlib.util.spec_from_file_location("sift_release_tools_script", _SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -43,8 +40,6 @@ def test_a_tool_is_found_in_the_folder_the_environment_names(
 def test_a_signed_build_moves_the_gallery_aside_and_always_puts_it_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The client of a signed release is built without the optional gallery; an unsigned build
-    keeps it; a build that fails, or one that stopped half-way before, leaves it in place."""
     release = _load()
     gallery, aside, client = tmp_path / "routes" / "design", tmp_path / "aside", tmp_path / "web"
     for name, value in (("GALLERY", gallery), ("GALLERY_ASIDE", aside), ("CLIENT", client)):
@@ -78,8 +73,6 @@ def test_a_signed_build_moves_the_gallery_aside_and_always_puts_it_back(
 def test_a_gallery_another_program_holds_is_refused_in_a_sentence_and_nothing_is_built(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder somebody has open cannot be renamed on Windows. Said as what to do about it, with
-    the client not built: a release with the gallery in it is not the release that was asked for."""
     release = _load()
     gallery = tmp_path / "routes" / "design"
     for name, value in (("GALLERY", gallery), ("GALLERY_ASIDE", tmp_path / "aside")):
@@ -98,7 +91,6 @@ def test_a_gallery_another_program_holds_is_refused_in_a_sentence_and_nothing_is
 
 
 def test_no_folder_is_searched_that_nobody_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No machine's layout is a default: with nothing named, PATH is the only place looked."""
     monkeypatch.delenv("RELEASE_TOOLS_DIR", raising=False)
     release = _load()
     monkeypatch.setattr(release.shutil, "which", lambda _name: None)

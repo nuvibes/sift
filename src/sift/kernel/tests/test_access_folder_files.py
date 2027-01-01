@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's files are read from the folder's own rows for a viewer who sees every file, so the
-read costs the folder and not the library; a guest's read stays tied to their own files."""
 
 from __future__ import annotations
 
@@ -34,7 +32,6 @@ async def _files(db: Database, root: str, folder: str | None, n: int) -> list[st
 
 
 async def _read(db: Database, viewer: Viewer, folder: str) -> tuple[int, int, list[str]]:
-    """The folder's page and its total, as one count of steps and the answer."""
     counted = Counted(db.path)
     try:
         asked = AssetFilter(where=AllOf((Where("folder", (0,)),)), folder_scope=((folder,),))
@@ -66,6 +63,4 @@ async def test_a_folders_files_cost_the_admin_the_folder_not_the_library(
     await temp_db.execute("ANALYZE")
     after = await _read(temp_db, actors.admin, folder)
     assert before[1:] == after[1:] == (3, sorted(inside))
-    # Under the larger library's statistics the page seeks its files by id and sorts them, a step
-    # for each file of the folder; the 400 files outside it add none.
     assert 0 <= after[0] - before[0] <= len(inside), (before[0], after[0])

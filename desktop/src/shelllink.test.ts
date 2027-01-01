@@ -1,5 +1,3 @@
-/* The link the backend asks this shell through: who may ask, and what each act does with a word. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FirewallReport } from './firewall';
@@ -18,7 +16,6 @@ const OPEN: FirewallReport = {
 	scope: 'private'
 };
 
-/** Every act the fake was asked, in order, with what it was handed; and what ran after an answer. */
 interface Heard {
 	written: boolean[];
 	scopes: string[];
@@ -26,7 +23,6 @@ interface Heard {
 	ran: string[];
 }
 
-/** An act that is answered first and runs after, recording both. */
 function later<T>(ran: string[], name: string, answer: T): Promise<Deferred<T>> {
 	return Promise.resolve({
 		answer,
@@ -248,7 +244,6 @@ describe('the acts that stop the backend asking', () => {
 			['sharing', true]
 		]);
 		expect(off.body).toEqual({ ok: true, refusal: null });
-		/* Answered, and nothing run yet: the act waits for the answer to leave. */
 		expect(acts.ran).toEqual([]);
 		await off.after?.();
 		expect(acts.ran).toEqual(['sharing']);
@@ -321,8 +316,6 @@ describe('an act answered first, over the listening link', () => {
 		const order: string[] = [];
 		const acts = {
 			...fakeActs(),
-			/* An act that never finishes, as a backend being stopped never answers: the answer
-			   must already be on its way. */
 			setSharing: async (): Promise<Deferred<{ ok: boolean; refusal: null }>> => ({
 				answer: { ok: true, refusal: null },
 				after: () => {

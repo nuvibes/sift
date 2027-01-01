@@ -1,17 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The derived accent, measured rather than described.
- *
- * `accent.ts` claims that every family it returns clears the design system's floors on every base.
- * That claim is the whole reason a person is allowed to choose any colour at all, so it is put to a
- * grid of colours covering the sRGB cube against every base and the numbers are taken.
- *
- * NOTHING HERE NAMES A COLOUR. The bases' grounds are read out of `app.css`, which is the one
- * file allowed to know what colour anything is, so this measures the real palette rather than a
- * copy of it, and the repository's colour gate has nothing to forgive. The chosen colours are built
- * from numbers, which is honest as well as convenient: a grid is a better witness than six colours
- * somebody liked.
- */
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -23,10 +10,8 @@ import { accentFamily, contrast, isHex, wornDifferently, type Ground } from './a
 
 const APP_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app.css');
 
-/** The stylesheet with its comments taken out, so a hex inside prose cannot be read as a value. */
 const css = readFileSync(APP_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
 
-/** One custom property, as the block for `selector` sets it. */
 function declared(selector: string, property: string): string {
 	const block = new RegExp(`${selector}\\s*\\{([^}]*)\\}`).exec(css);
 	expect(block, `no block for ${selector}`).not.toBeNull();
@@ -35,7 +20,6 @@ function declared(selector: string, property: string): string {
 	return found![1].trim();
 }
 
-/** The three grounds a base paints, exactly as the page would resolve them. */
 function groundOf(base: string): Ground {
 	const selector =
 		base === 'midnight' ? ':root,\\s*\\[data-base=.midnight.\\]' : `\\[data-base='${base}'\\]`;
@@ -59,8 +43,6 @@ const rgb = (value: string): [number, number, number] => {
 
 const WHITE: [number, number, number] = [1, 1, 1];
 
-/** A grid over the sRGB cube: five steps per channel, every combination. 125 colours, which reaches
- *  every hue, both ends of the lightness range and everything from grey to fully saturated. */
 function grid(): string[] {
 	const steps = [0, 63, 127, 191, 255];
 	const colours: string[] = [];
@@ -76,7 +58,6 @@ function grid(): string[] {
 
 describe('a derived accent', () => {
 	it('reads every base out of the stylesheet', () => {
-		// A gate that read nothing would measure nothing and pass. Every ground has to be a colour.
 		for (const base of BASES) {
 			const ground = groundOf(base);
 			for (const value of [ground.canvas, ground.surface3, ground.surface4]) {
@@ -113,10 +94,6 @@ describe('a derived accent', () => {
 	}
 
 	it('gives the shipped blue back when the shipped blue is chosen', () => {
-		/* THE KNOWN POSITIVE, and the strongest one available: the six named accents came out of the
-		 * five rules written in `app.css`, so running the same rules on one of them has to land back
-		 * where it started. Within a step of an 8-bit channel, because the two were solved by
-		 * different searches: what is being checked is the rule, not the arithmetic of rounding. */
 		const ground = groundOf('midnight');
 		const shipped = {
 			accent: declared(':root,\\s*\\[data-accent=.blue.\\]', '--p-accent'),
@@ -137,7 +114,6 @@ describe('a derived accent', () => {
 	});
 
 	it('darkens a colour white cannot sit on, and lifts one the canvas swallows', () => {
-		// The two ends, named: the fill is the one role pulled from both sides.
 		const ground = groundOf('midnight');
 		const white = accentFamily('#ffffff', ground);
 		const black = accentFamily('#000000', ground);
@@ -146,8 +122,6 @@ describe('a derived accent', () => {
 	});
 
 	it('keeps a muted colour muted', () => {
-		/* A pale teal must not come back as the loudest teal the screen can make. Compared against
-		 * the same hue chosen at full strength, which is the only honest way to say "muted". */
 		const ground = groundOf('midnight');
 		const muted = accentFamily('#6f9a99', ground);
 		const loud = accentFamily('#00a3a0', ground);
@@ -170,8 +144,6 @@ describe('a derived accent', () => {
 });
 
 describe('how a kept colour is worn differently', () => {
-	/* A kept colour's dot is the fill it will be worn as, and its label says when that is not the
-	   colour kept. Said only where the eye can tell the two apart, and in the direction it moved. */
 	it('says darker for a pale colour that has to carry white words', () => {
 		const pale = '#faf096';
 		const worn = accentFamily(pale, groundOf('midnight')).accent;
@@ -192,7 +164,6 @@ describe('how a kept colour is worn differently', () => {
 	});
 
 	it('says softer when only the colour in it went', () => {
-		// The same lightness with the chroma taken out: a grey of the blue's lightness.
 		const blue = '#2563eb';
 		const grey = '#707070';
 		expect(wornDifferently(blue, grey)).toBe('softer');

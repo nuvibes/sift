@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's video that can't be made, over the whole application, whose log is what is asked."""
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 def test_a_video_that_cannot_be_made_leaves_an_error_line(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The route answers 500 itself: its reference finds one line at Error, which says why."""
     app = client.app
     assert isinstance(app, FastAPI)
     database = app.state.database

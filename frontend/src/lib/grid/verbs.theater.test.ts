@@ -1,7 +1,3 @@
-/*
- * Open in Theater, beside Play: offered over a pick wherever Play is, at a width the Theater draws,
- * whatever the picks are.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { fileVerbs, theaterOffered } from './verbs';

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a recording reads each second: the figures the watches and the pool hold anyway.
-
-Nothing is measured anew: the device's load is the reading the worker pool last took, so a second
-reader never disturbs the pool's own."""
 
 from __future__ import annotations
 

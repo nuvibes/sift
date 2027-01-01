@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the capture endpoints send and receive: a destination by folder id, never a path."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ from pydantic import Field
 
 from sift.kernel.wire import Wire
 
-#: The same bound the download slice puts on a submitted link.
 MAX_URL = 4096
 
 
@@ -15,7 +13,6 @@ class UrlImport(Wire):
     """A link to fetch, and where to put what comes back."""
 
     url: str = Field(min_length=1, max_length=MAX_URL)
-    #: The drop target. None means the default download folder.
     dest_folder_id: str | None = None
 
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page's walk is chosen from how many files the viewer sees; while their kept counts refill
-(`visibility_refill`) those read low, so the walk is chosen as for a viewer who sees everything."""
 
 from __future__ import annotations
 
@@ -36,7 +34,6 @@ _KEEP_STATS = (
 
 @pytest.fixture
 async def db(temp_db: Database, monkeypatch: pytest.MonkeyPatch) -> Database:
-    # The refill row stays owed: no page runs behind the test to clear it.
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
@@ -67,7 +64,6 @@ async def test_a_total_that_reads_low_while_it_refills_walks_the_library(db: Dat
     await db.execute(_KEEP_STATS, ("u", 3, 3))
     assert await _drives(db) == (DRIVE_LIBRARY, DRIVE_LIBRARY, DRIVE_LIBRARY)
 
-    # Before the refill has written their total again, they still have a row, of nothing.
     await db.execute("DELETE FROM viewer_stats WHERE user_id = 'u'")
     stats = await db.fetch_one(_VIEWER_STATS, ("u",))
     assert stats is not None
@@ -83,8 +79,6 @@ async def test_a_viewer_with_no_counts_and_no_refill_has_no_row(db: Database) ->
 async def test_a_wall_of_shared_files_is_counted_the_long_way_while_the_kept_total_refills(
     access: Repository, actors: Actors
 ) -> None:
-    """The kept total only stands while it is whole: read off while a refill is under way, it would
-    be short, so the count falls back to asking the files themselves."""
     refilling = cast("Row", {"refilling": True})
     asked = _Asked(
         sort="added",

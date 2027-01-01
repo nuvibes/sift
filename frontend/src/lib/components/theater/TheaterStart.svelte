@@ -1,10 +1,8 @@
 <script lang="ts" module>
 	import { counted } from '$lib/entity/entity-counts';
 
-	/** The one sentence the wall says while nothing is chosen. */
 	export const START_WORDS = 'Choose what to play in Theater.';
 
-	/** The selected files' start, counted; one Loop is named as what it is. */
 	export function selectedWords(count: number, loops = false): string {
 		if (count !== 1) return `Play the ${counted(count)} files you selected`;
 		return loops ? 'Play the Loop you selected' : 'Play the file you selected';
@@ -12,14 +10,8 @@
 </script>
 
 <script lang="ts">
-	/* NOT ON THE GALLERY: this reads Theater's wall and starts it. What it is made of (`Button`) is
-	   on the gallery. */
+	/* NOT ON THE GALLERY: this reads Theater's wall and starts it. */
 
-	/*
-	 * A wall opened with nothing chosen: one sentence and its starts, centred where the cells will
-	 * be. Not a dialog, so the bar and the filter panel stay in reach; a start that has nothing to
-	 * offer is absent, never greyed.
-	 */
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/common';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -35,12 +27,10 @@
 
 	let { wall }: Props = $props();
 
-	/* What was last handed over this visit (Open in Theater), offered again once the wall is empty. */
 	const handed = $derived(showing.handed ?? []);
 
 	onMount(() => {
 		void presets.ensure();
-		// The tour is for the moment the wall is new to somebody, and an admin's.
 		if (session.isAdmin) void guide.offer('tour.theater');
 	});
 </script>
@@ -65,7 +55,6 @@
 </div>
 
 <style>
-	/* Over the wall's whole area and centred in it, taking the pointer only where it draws. */
 	.start {
 		position: absolute;
 		inset: 0;

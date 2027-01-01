@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a task stands is said once, on Activity's row: its card on Tasks names the rows it is."""
 
 from __future__ import annotations
 
@@ -20,14 +19,12 @@ __all__ = ["app", "client"]
 
 
 def _records(client: TestClient) -> dict[str, Any]:
-    """Each row's record, as Activity has it."""
     page = client.get("/api/jobs").json()
     rows = {key: one["record"] for key, one in page["families"].items()}
     return rows | {one["task"]: one["record"] for one in page["housekeeping"]}
 
 
 def _seed(client: TestClient, n: int, job_type: str, **more: Any) -> str:
-    """A task of this type, blocked, which no worker of the app takes."""
     job_id = f"01HY00000000000000000000B{n}"
     path = client.app.state.database.path  # type: ignore[attr-defined]
     seed_job(path, job_id, state="blocked", job_type=job_type, payload=more)
@@ -35,8 +32,6 @@ def _seed(client: TestClient, n: int, job_type: str, **more: Any) -> str:
 
 
 def test_a_card_names_its_rows_and_says_nothing_of_its_own(client: TestClient) -> None:
-    """Two answers read at two moments are two records however alike they are made: over an
-    import of 60 files the card and the row disagreed on In progress in 29 of 135 readings."""
     sign_in(client, "admin")
     tasks = {one["id"]: one for one in client.get("/api/tasks").json()["tasks"]}
     page = counted_page(client)
@@ -46,7 +41,6 @@ def test_a_card_names_its_rows_and_says_nothing_of_its_own(client: TestClient) -
     assert rows["scan"] == [("scan", [])]
     assert rows["smart-search"] == [("semantic", [])]
     assert rows["identify"] == [("identify", []), ("semantic", [])]
-    # The fingerprints of Generate's own run, and not the music's beside them on that row.
     assert rows["generate"] == [("generate", []), ("fingerprint", ["fingerprint_file"])]
     assert rows["music"] == [("fingerprint", ["audio_fingerprint"])]
     assert rows["faces"] == [("identify", ["face_scan"])]
@@ -104,11 +98,9 @@ def test_a_run_that_left_some_of_its_files_is_not_done(client: TestClient) -> No
 
 
 def test_work_held_for_quiet_hours_says_when_they_begin(client: TestClient) -> None:
-    """A backup put off to them said Waiting for quiet hours, with no hour."""
     sign_in(client, "admin")
     tasks = client.get("/api/tasks").json()
     job = _seed(client, 1, "backup_run")
-    # Open now or not is the clock's: the range is moved to begin an hour from now.
     begins = time.strftime("%H:00", time.localtime(time.time() + 7200))
     ends = time.strftime("%H:00", time.localtime(time.time() + 10800))
     values = {"tasks.quiet_from": begins, "tasks.quiet_until": ends}
@@ -122,7 +114,6 @@ def test_work_held_for_quiet_hours_says_when_they_begin(client: TestClient) -> N
 def test_nothing_starts_while_the_database_is_checked_and_every_row_says_so(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A merge pressed just after a start waits for the check of the file, as every task does."""
     from sift.kernel.jobs.queue_reads import Reads
 
     sign_in(client, "admin")

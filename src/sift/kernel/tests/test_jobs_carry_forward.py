@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job handed back at a stop with the work it has left: one row, back in the line with its
-attempt given back, its next run starting where the last one stopped."""
 
 from __future__ import annotations
 
@@ -34,7 +32,7 @@ async def test_a_job_handed_back_carries_its_work_left_and_its_attempt_back(
 
     async def handler(context: JobContext) -> None:
         running.set()
-        while True:  # polls on purpose: a handler hears the stop by reading `stopping()`
+        while True:
             if context.stopping() == STOP_TO_HAND_BACK:
                 break
             await asyncio.sleep(0.01)
@@ -165,7 +163,6 @@ async def test_a_cancel_drops_the_note_of_the_moment_and_keeps_what_the_job_says
 async def test_a_job_run_again_drops_what_the_run_before_it_said(
     everything: bool, job_queue: JobQueue
 ) -> None:
-    """The row draws the lines kept with its work, so they go with the note; its title stays."""
     noop_handler("probe")
     job_id = await job_queue.enqueue("probe", {"left": ["a", "b"]})
     claimed = await job_queue.claim("worker")
@@ -188,7 +185,6 @@ async def test_a_job_run_again_drops_what_the_run_before_it_said(
 
 @pytest.fixture
 def told() -> Iterator[Callable[[], bool]]:
-    """Whether Activity was told since the last ask that a task ended."""
     bus = ChangeBus()
     changes.listens(bus)
     watching = bus.subscribe("admin")
@@ -242,11 +238,9 @@ async def test_a_tasks_end_is_told_apart_from_its_progress(
 async def test_a_run_of_many_jobs_ends_once_with_its_last(
     job_queue: JobQueue, told: Callable[[], bool]
 ) -> None:
-    """An import's thousands of files are not thousands of ends."""
     noop_handler("probe")
     noop_handler("step")
     heard: list[bool] = []
-    # Told before the page is, which reads as soon as it hears.
     job_queue.listen_for_run_ends(lambda: heard.append(told()))
     top = await job_queue.enqueue("probe", {})
     walked = await job_queue.claim("worker")
@@ -267,7 +261,6 @@ async def test_a_run_of_many_jobs_ends_once_with_its_last(
 async def test_a_count_and_its_bar_are_written_together_and_no_more_often_than_a_bar(
     job_queue: JobQueue,
 ) -> None:
-    """The words beside a bar say the bar's own number, so a step too soon for one writes neither."""
     noop_handler("probe")
     await job_queue.enqueue("probe", {})
     job = await job_queue.claim("worker")

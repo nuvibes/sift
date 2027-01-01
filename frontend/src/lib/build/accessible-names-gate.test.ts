@@ -1,8 +1,3 @@
-/** What the accessible-names gate refuses, driven with markup written for the purpose.
- *
- * `scripts/check_accessible_names.js` holds every press to a name and every focus to a role.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { accessibleNameFaultsIn } from '../../../scripts/lib/accessible-names.js';

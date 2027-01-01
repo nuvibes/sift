@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The browser's, the video's and the storage's findings, and the verdict put together."""
 
 from __future__ import annotations
 
@@ -25,13 +24,11 @@ from sift.slices.diagnosis.findings import (
     writer_held,
 )
 
-#: How many of the slowest requests the evidence keeps.
 REQUESTS_SHOWN = 200
 STATEMENTS_SHOWN = 100
 
 
 def storage_waits(facts: Facts) -> Finding | None:
-    """Reads by a slow request that waited for their storage: tied by the request's own id."""
     slow = {one.correlation_id: one for one in facts.slow if one.correlation_id}
     claimed, longest, count = 0.0, 0.0, 0
     for wait in facts.events("lanes.waited"):
@@ -90,8 +87,7 @@ def storage_stopped(facts: Facts) -> Finding | None:
     )
 
 
-#: The most a browser says of its memory, whatever the device has: 32 in Chromium on a computer, 8
-#: on Android and in every older Chromium. At either, the figure is only a floor.
+# quirk: Chromium says at most 32 GB of memory on a computer, and 8 on Android or in an older version
 _MEMORY_CEILINGS_GB = (8, 32)
 
 
@@ -105,7 +101,6 @@ def _memory_said(gigabytes: float) -> str:
 
 
 def _device_said(device: dict[str, Any]) -> str | None:
-    """The device in one sentence; a browser may count fewer threads than there are, never more."""
     threads, memory = device.get("cores"), device.get("memory_gb")
     if device.get("runs_sift"):
         lead = "This device is the computer running Sift, with"
@@ -147,7 +142,6 @@ def browser_busy(facts: Facts) -> Finding | None:
 
 
 def _storage_short(facts: Facts, needs: float | None) -> bool:
-    """A read of a storage waited past its bar, or one read slower than the video needs."""
     if any(one.get("seconds", 0.0) >= WAIT_WARN_SECONDS for one in facts.events("lanes.waited")):
         return True
     if facts.events("lanes.read_stopped_answering"):
@@ -208,7 +202,6 @@ def video_decoding(facts: Facts) -> Finding | None:
     )
 
 
-#: Tied by an id or an explicit wait first, then by time, so the first take what they can show.
 RULES: tuple[Rule, ...] = (
     network,
     slow_statement,

@@ -1,5 +1,3 @@
-/* The player's drawer: a size chosen, a clip cut from where the video stands, the presses that
- * change what plays, and each control that cannot act saying why. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
@@ -14,7 +12,6 @@ const mocks = vi.hoisted(() => ({ keep: vi.fn(), take: vi.fn() }));
 vi.mock('$lib/player/snapshot', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/player/snapshot')>()),
 	keepTheLast: mocks.keep,
-	// The desktop app's three, which open as a menu.
 	shotsOffered: () => ['frame', 'player', 'window'],
 	takeShot: mocks.take
 }));

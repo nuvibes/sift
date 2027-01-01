@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking a VPN provider for a public port through the tunnel itself (NAT-PMP, RFC 6886).
-
-Asked of `127.0.0.1`, relayed by the client; eleven tries for a new port, three for a renewal.
-Each request is one `tunnel.port` line: when, how long, and the answer's lifetime or the hop where
-it died; never the address or the port, which say where a swap's host is reached."""
 
 from __future__ import annotations
 
@@ -22,34 +17,22 @@ log = get_logger(__name__)
 _VERSION = 0
 _OP_PUBLIC_ADDRESS = 0
 _OP_MAP_TCP = 2
-#: A reply's opcode is its question's plus this.
 _REPLY = 128
 _PUBLIC_REPLY_SIZE = 12
 _MAP_REPLY_SIZE = 16
 
-#: The first try's wait, doubling on each later try up to `LONGEST_WAIT` times it.
 FIRST_WAIT_SECONDS = 0.5
 LONGEST_WAIT = 4
-#: Tries before the provider is taken not to be answering a renewal, which has a lease to beat.
 TRIES = 3
-#: The same for a new port, about 20 s: a tunnel that has been idle is not answered for its first
-#: 3.5 s and then immediately.
 WAKING_TRIES = 11
 LEASE_SECONDS = 60
-#: Half the lease, so a renewal that fails can be asked again before the port lapses.
 RENEW_EVERY_SECONDS = 30.0
-#: The pause before a failed renewal is asked again. A judgement, not a measurement.
 RENEW_AGAIN_SECONDS = 5.0
-#: Asked again this many times past the lease: a provider may still give the same asker
-#: its port back. A judgement, not a measurement.
 RENEW_AGAIN_PAST_LEASE = 3
-#: How often a failed renewal is asked again before the port is given up: as often as the
-#: lease has room for, and those past it.
 RENEW_ASKS_AGAIN = (
     int((LEASE_SECONDS - RENEW_EVERY_SECONDS) // RENEW_AGAIN_SECONDS) + RENEW_AGAIN_PAST_LEASE
 )
 
-#: The protocol's result codes in words for the log; none carries an address.
 _RESULTS = {
     1: "unsupported version",
     2: "not authorized",
@@ -58,35 +41,26 @@ _RESULTS = {
     5: "unsupported opcode",
 }
 
-#: Where a question died, nearest first: Sift's own socket, the client's loopback relay, the
-#: provider's gateway inside the tunnel, or the answer that came back.
 SOCKET = "socket"
 PROXY = "proxy"
 GATEWAY = "gateway"
 ANSWER = "answer"
 
-#: Windows' code for "port unreachable", which a loopback port with nothing on it answers with.
 _PORT_UNREACHABLE = 1234
 
 
 def _nobody_there(exc: Exception) -> bool:
-    """Whether the system says nothing listens where the datagram went."""
     if isinstance(exc, ConnectionRefusedError | ConnectionResetError):
         return True
     return getattr(exc, "winerror", None) == _PORT_UNREACHABLE
 
 
 def _named(exc: Exception) -> str:
-    """An error as the log line names it: its class, and Windows' own code where it has one."""
     code = getattr(exc, "winerror", None)
     return type(exc).__name__ if code is None else f"{type(exc).__name__} {code}"
 
 
 class NatPmpError(Exception):
-    """The provider did not give a port: no reply, a refusal, or a reply that was not an answer.
-
-    `kind` and `hop` say how and where, for the log; `result` is the provider's code, if any."""
-
     def __init__(
         self,
         message: str,
@@ -103,9 +77,6 @@ class NatPmpError(Exception):
 
 @dataclass(slots=True)
 class _Trace:
-    """What one request met on its way, for its log line."""
-
-    #: How many tries each of its questions gets.
     allowed: int
     step: str = "address"
     tries: int = 0
@@ -115,24 +86,18 @@ class _Trace:
 
 @dataclass(frozen=True, slots=True)
 class Mapped:
-    """What the provider gave: its public address, the public port and the seconds it keeps it."""
-
     public: str
     external_port: int
     lifetime: int
 
     def same_place(self, other: Mapped) -> bool:
-        """Whether a guest would dial the same address and port for both; lifetime aside."""
         return (self.public, self.external_port) == (other.public, other.external_port)
 
 
 class _Replies(asyncio.DatagramProtocol):
-    """Every datagram that comes back, in order, for the one question being asked."""
-
     def __init__(self) -> None:
         self.received: asyncio.Queue[bytes] = asyncio.Queue()
         self.stray = 0
-        #: The last error the system reported on the socket, named for the log.
         self.heard: str | None = None
         self.unreachable = False
 
@@ -140,14 +105,12 @@ class _Replies(asyncio.DatagramProtocol):
         self.received.put_nowait(data)
 
     def error_received(self, exc: Exception) -> None:
-        # Windows reports an empty port on the next receive: silence for the try, but remembered.
+        # quirk: Windows reports a UDP port with nothing on it at the next receive, not at the send
         self.heard = _named(exc)
         self.unreachable = self.unreachable or _nobody_there(exc)
 
 
 class NatPmp:
-    """The questions Sift asks one tunnel's provider, through its client's loopback relay."""
-
     def __init__(
         self,
         port: int,
@@ -162,11 +125,9 @@ class NatPmp:
         self._first_wait = first_wait
         self._tries = tries
         self._waking_tries = waking_tries
-        #: The tunnel's name, for the log line; never its configuration.
         self._tunnel = tunnel
 
     async def public_address(self) -> str:
-        """The provider's public IPv4 address: its server's, which is what a guest dials."""
         return await self._public_address(_Trace(allowed=self._waking_tries))
 
     async def _public_address(self, trace: _Trace) -> str:
@@ -186,9 +147,6 @@ class NatPmp:
         *,
         renewing: bool = False,
     ) -> Mapped:
-        """Ask for a public TCP port reaching `internal_port`; refusing a reply mapping nothing.
-
-        Logged as one `tunnel.port` line, answered or refused."""
         asked_at = time.time()
         started = time.monotonic()
         trace = _Trace(allowed=self._tries if renewing else self._waking_tries)
@@ -250,8 +208,7 @@ class NatPmp:
             wait = self._first_wait
             for attempt in range(trace.allowed):
                 if attempt:
-                    # From a fresh socket: a Windows one that has heard "unreachable" never reads
-                    # again, and an idle tunnel may never answer the one it was first asked from.
+                    # quirk: A Windows UDP socket that has heard port unreachable never reads again
                     _close(transport, replies, trace)
                     transport, replies = await self._open(trace)
                 transport.sendto(question)
@@ -263,7 +220,6 @@ class NatPmp:
         finally:
             _close(transport, replies, trace)
         if replies.unreachable:
-            # The relay is on this device, so the system can say nothing listens there.
             raise NatPmpError(
                 "no answer from the provider, because nothing listens on the tunnel's relay",
                 kind="relay_closed",
@@ -287,7 +243,6 @@ class NatPmp:
 
     @staticmethod
     async def _answer(replies: _Replies, opcode: int, size: int, wait: float) -> bytes | None:
-        """The reply within `wait`, or None; a non-answer is skipped, a refusal is final."""
         try:
             async with asyncio.timeout(wait):
                 while True:
@@ -309,7 +264,6 @@ class NatPmp:
 
 
 def _close(transport: asyncio.DatagramTransport, replies: _Replies, trace: _Trace) -> None:
-    """Close one socket, keeping what it met for the request's line; twice is once."""
     trace.stray += replies.stray
     replies.stray = 0
     trace.heard = replies.heard or trace.heard
@@ -320,16 +274,11 @@ def _since(started: float) -> int:
     return round((time.monotonic() - started) * 1000)
 
 
-#: Told the new answer when a renewal returns another address or port.
 Moved = Callable[[Mapped], Awaitable[None]]
-#: Told why a renewal failed, after it has stopped.
 Failed = Callable[[NatPmpError], Awaitable[None]]
 
 
 class Renewal:
-    """Keeps one mapping alive while a swap is hosted, passing on moves. A renewal that fails is
-    asked again (`RENEW_ASKS_AGAIN`); one still failing then ends it."""
-
     def __init__(
         self,
         client: NatPmp,
@@ -357,7 +306,6 @@ class Renewal:
         self._task: asyncio.Task[None] | None = None
 
     async def _renewed(self) -> Mapped:
-        """One renewal, asking for the port held; asked again after a failure."""
         failed = 0
         while True:
             try:
@@ -375,7 +323,6 @@ class Renewal:
 
     @property
     def current(self) -> Mapped:
-        """What the provider gave most recently."""
         return self._current
 
     def start(self) -> None:
@@ -383,7 +330,6 @@ class Renewal:
             self._task = asyncio.create_task(self._run(), name="natpmp-renewal")
 
     async def stop(self) -> None:
-        """Stop renewing and let the lease lapse; never cancels the task it is called from."""
         task, self._task = self._task, None
         if task is None or task is asyncio.current_task():
             return

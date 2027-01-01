@@ -1,17 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each step of a run, and of the pass that lands what waits, on its own.
-
-The features a step writes through (the lookups, the writers, the doors, the waiting store) are
-stood in for by small recorders, so each test says what one step asks of them and what it counts.
-The run over a real application is `test_run`; this is the detail it cannot reach cheaply: a
-lookup that refuses a name, a Cancel between two rows, a door that is not there.
-"""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (writes a foreign database file that is not a Sift library)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -58,8 +51,6 @@ def _run[T](step: Coroutine[Any, Any, T]) -> T:
 
 
 class _Context:
-    """What a step reads of its task: whether Cancel was pressed, and where it reports to."""
-
     def __init__(self, stopping: str | None = None, *, key: bool = True) -> None:
         self._stopping = stopping
         self._key = key
@@ -89,8 +80,6 @@ class _Context:
 
 
 class _Doors:
-    """The other features' doors, each recording what it was asked and answering yes."""
-
     def __init__(self, *, collection: str | None = "01COLLECTION") -> None:
         self.asked: list[tuple[Any, ...]] = []
         self._collection = collection
@@ -121,8 +110,6 @@ class _Doors:
 
 
 class _Kept:
-    """The waiting store: galleries and groups remembered, entities by kind and name."""
-
     def __init__(self, **entities: dict[str, Any]) -> None:
         self.galleries: dict[int, KeptGallery] = {}
         self.groups: dict[int, KeptGroup] = {}
@@ -152,7 +139,6 @@ class _Kept:
 
 
 def _migration(tmp_path: Path | None = None, **parts: Any) -> StashMigration:
-    """The service with only the parts a step reads; no door unless one is handed in."""
     migration = StashMigration.__new__(StashMigration)
     migration.doors = parts.pop("doors", None)
     if tmp_path is not None:
@@ -170,27 +156,19 @@ def _entity(stash_id: int, name: str, **more: Any) -> Entity:
     return Entity(stash_id=stash_id, name=name, fields=more.pop("fields", {}), **more)
 
 
-# --- matching ------------------------------------------------------------------------------------
-
-
 def test_a_path_is_placed_under_whichever_library_folder_holds_it() -> None:
-    """Every library folder is tried, so a file in the second is placed there, and a file in
-    none of them is placed nowhere rather than under the first."""
     roots = [("ONE", Path("/library/one")), ("TWO", Path("/library/two"))]
     assert _place(roots, Path("/library/two/pool/first.mp4")) == ("TWO", "pool/first.mp4")
     assert _place(roots, Path("/elsewhere/first.mp4")) is None
 
 
 def test_a_file_whose_place_holds_nothing_here_is_still_found_by_its_hash() -> None:
-    """A place is the first thing trusted, not the only one: where nothing sits at the place a
-    Stash path maps to, the file's OSHash still finds it."""
     finder = Finder([("ONE", Path("/library"))], {}, {"00ffee": "01HASHED"}, {})
     found = finder.find_here(StashFile("/stash/first.mp4", oshash="00FFEE"), Path("/library/x.mp4"))
     assert found == ("01HASHED", "oshash")
 
 
 def test_a_parent_already_chosen_is_followed_only_once() -> None:
-    """A tag and its parent both chosen give the same two, not the parent twice over."""
     stashed = SimpleNamespace(
         studios=[], tags=[_entity(2, "Evening", parent="Time of day"), _entity(1, "Time of day")]
     )
@@ -199,16 +177,12 @@ def test_a_parent_already_chosen_is_followed_only_once() -> None:
 
 
 def test_a_config_that_names_no_database_leaves_stashs_own_name(tmp_path: Path) -> None:
-    """Stash writes `database:` only when told to use another file, so a config without that
-    line means the database has Stash's own name."""
     make_stash(tmp_path / "stash-go.sqlite")
     (tmp_path / "config.yml").write_text("port: 9999\n", encoding="utf-8")
     assert _database_in(tmp_path) == (tmp_path / "stash-go.sqlite").resolve()
 
 
 def test_a_stash_folder_is_matched_to_the_library_folder_of_its_own_name() -> None:
-    """Each of Stash's top folders is offered the library folder called what it is called; one
-    called anything else here is passed over, and a Stash folder with no namesake is left out."""
     roots = [
         SimpleNamespace(name="Holiday", abs_path="/media/Holiday"),
         SimpleNamespace(name="Clips", abs_path="/media/Clips"),
@@ -225,14 +199,9 @@ def test_a_stash_folder_is_matched_to_the_library_folder_of_its_own_name() -> No
     assert _run(migration._proposed(folders)) == {"/media/stash/Clips": "/media/Clips"}
 
 
-# --- the run's own refusals ------------------------------------------------------------------------
-
-
 def test_a_run_nobody_asked_for_or_over_a_copy_that_has_gone_stops_for_good(
     tmp_path: Path,
 ) -> None:
-    """A run writes ratings and hearts as somebody's, so one with no requester cannot run, and
-    one whose no longer has its copy has nothing to read: both stop rather than retry for ever."""
     migration = _migration(tmp_path)
     unasked = SimpleNamespace(job=SimpleNamespace(requested_by=None))
     with pytest.raises(
@@ -245,9 +214,6 @@ def test_a_run_nobody_asked_for_or_over_a_copy_that_has_gone_stops_for_good(
         match=r"Sift doesn't have its copy of the Stash database anymore\. Read the database again\.",
     ):
         _run(migration.run(asked))  # type: ignore[arg-type]
-
-
-# --- People, Sites and Tags ---------------------------------------------------------------------
 
 
 def _stashed_names() -> SimpleNamespace:
@@ -267,8 +233,6 @@ def _every_name(stashed: SimpleNamespace) -> Decided:
 
 
 def test_a_name_the_lookups_refuse_is_left_out_of_every_kind() -> None:
-    """A tag, a Site or a person whose name the lookup will not make is not counted and not
-    remembered, so nothing later in the run writes onto a row that does not exist."""
     refused = {"Evening", "Moe Studio", "Jane Roe"}
 
     async def made(subject: Subject, name: str, *, via: str) -> str | None:
@@ -290,8 +254,6 @@ def test_a_name_the_lookups_refuse_is_left_out_of_every_kind() -> None:
 
 @pytest.mark.parametrize("word", ["cancel", "hand back"])
 def test_cancel_stops_the_run_between_two_people(word: str) -> None:
-    """People are the longest list a Stash library holds, so Cancel is looked for after each, and
-    so is Sift stopping."""
 
     async def made(subject: Subject, name: str, *, via: str) -> str:
         return f"01-{name}"
@@ -311,8 +273,6 @@ def test_cancel_stops_the_run_between_two_people(word: str) -> None:
 def test_rows_a_merge_invents_are_named_as_made_from_the_stash_library(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A scene's write can make the People, Sites and Tags it names. Each one that exists after
-    the write is marked as made from this Stash library; one the lookup cannot find is left."""
     marked: list[tuple[str, str, str]] = []
 
     async def mark(db: Any, kind: str, local: str, via: str) -> None:
@@ -341,7 +301,6 @@ def test_rows_a_merge_invents_are_named_as_made_from_the_stash_library(
 
 
 def test_a_name_the_lookup_will_not_make_is_not_marked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only a row that was made carries the mark of a Stash library; a refused name is none."""
     marked: list[Any] = []
 
     async def mark(*args: Any) -> None:
@@ -357,12 +316,8 @@ def test_a_name_the_lookup_will_not_make_is_not_marked(monkeypatch: pytest.Monke
 
 
 def test_a_kind_with_no_lookup_asks_none() -> None:
-    """People, Sites and Tags alone are looked up by name; any other kind is no row here."""
     migration = _migration(naming=SimpleNamespace())
     assert _run(migration._named("asset", "first.mp4", creating=True)) is None
-
-
-# --- files ---------------------------------------------------------------------------------------
 
 
 def _scene(stash_id: int) -> Item:
@@ -372,8 +327,6 @@ def _scene(stash_id: int) -> Item:
 def test_a_long_run_reports_its_progress_and_looks_for_cancel_each_batch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Between two batches the run says how far it is and stops if Cancel was pressed, so a
-    library of thousands of scenes is neither silent nor unstoppable."""
     monkeypatch.setattr(service, "BATCH", 1)
     written: list[str] = []
 
@@ -395,12 +348,7 @@ def test_a_long_run_reports_its_progress_and_looks_for_cancel_each_batch(
     assert written == ["01A"]
 
 
-# --- galleries and groups ----------------------------------------------------------------------
-
-
 def test_a_gallery_s_set_is_remembered_with_its_new_pictures_without_the_set_door() -> None:
-    """Where the set a gallery became cannot be added to here, its new pictures are still
-    remembered as the gallery's, and where no set can be made the gallery waits for none."""
     kept = _Kept()
     kept.galleries[2] = KeptGallery("Poolside", "01SET", ("01A",))
     migration = _migration(waiting=kept, photo_sets=None)
@@ -413,8 +361,6 @@ def test_a_gallery_s_set_is_remembered_with_its_new_pictures_without_the_set_doo
 
 
 def test_a_gallery_s_new_pictures_are_added_to_the_set_it_became() -> None:
-    """A second run adds the pictures that arrived since to the set the first one made, and
-    only those, rather than making a second set."""
     added: list[tuple[str, list[str]]] = []
 
     async def add_to_photo_set(photo_set_id: str, assets: Any, *, actor: Actor) -> None:
@@ -443,9 +389,6 @@ def test_a_group_with_none_of_its_scenes_here_is_left_for_later() -> None:
 
 
 def test_a_group_becomes_a_collection_only_for_somebody_and_only_once() -> None:
-    """A Collection is somebody's, so without a User none is made and nothing is remembered.
-    Where the Collections writer makes none, the group is remembered without one, so a later
-    run does not ask again, and nothing is counted."""
     kept = _Kept()
     _run(
         _migration(waiting=kept)._grow_group(
@@ -474,12 +417,7 @@ def test_a_group_becomes_a_collection_only_for_somebody_and_only_once() -> None:
     assert tally.collections == 0
 
 
-# --- pictures ------------------------------------------------------------------------------------
-
-
 def test_no_picture_is_read_without_the_cover_door_or_with_none_wanted(tmp_path: Path) -> None:
-    """The copy is opened only when there is a door to hand pictures to and a row with one: the
-    folder here holds no copy, so opening it would fail the step."""
     known = Known(person={1: ("01JANE", _entity(1, "Jane Doe"))})
     tally = Tally()
     _run(_migration(tmp_path)._pictures(tally, known, None, _ACTOR))
@@ -488,15 +426,12 @@ def test_no_picture_is_read_without_the_cover_door_or_with_none_wanted(tmp_path:
 
 
 def _copy(tmp_path: Path) -> Path:
-    """A read's copy where the service looks for it, with the pictures of `extras`."""
     copy = tmp_path / FOLDER / COPY_NAME
     reader.copy_in(make_stash(tmp_path / "stash.sqlite", extras=True), copy)
     return copy
 
 
 def test_a_picture_stash_does_not_hold_is_counted_as_not_found(tmp_path: Path) -> None:
-    """A checksum whose bytes are in neither the database nor a named blobs folder is said in
-    the report, never handed on as an empty picture."""
     connection = reader.open_copy(_copy(tmp_path))
     try:
         tally = Tally()
@@ -517,8 +452,6 @@ def test_a_picture_stash_does_not_hold_is_counted_as_not_found(tmp_path: Path) -
 def test_a_picture_for_a_row_that_landed_later_is_read_from_the_copy_if_it_is_still_here(
     tmp_path: Path,
 ) -> None:
-    """A person who arrives with a later file has their picture read from the read's copy. With
-    the copy gone, or replaced by a file that is not Stash's, it is counted as not found."""
     doors = _Doors()
     migration = _migration(tmp_path, doors=doors)
     tally = Tally()
@@ -541,12 +474,7 @@ def test_a_picture_for_a_row_that_landed_later_is_read_from_the_copy_if_it_is_st
     assert doors.asked[0][:3] == ("picture", "person", "01JANE")
 
 
-# --- ids, markers and filters without the doors ------------------------------------------------
-
-
 def test_without_the_doors_nothing_is_linked_marked_or_kept_and_nothing_is_counted() -> None:
-    """Each step that writes through another feature does nothing when that feature's door is
-    not there: the run's report names those parts as not done instead (`test_refused`)."""
     migration = _migration()
     box = BoxId(1, "https://stash-box.example/graphql", "remote-scene")
     stashed = SimpleNamespace(
@@ -575,7 +503,6 @@ def test_without_the_doors_nothing_is_linked_marked_or_kept_and_nothing_is_count
 
 
 def test_cancel_stops_the_linking_between_two_ids() -> None:
-    """Each id is a question to a stash-box over the network, so Cancel is looked for after each."""
     doors = _Doors()
     migration = _migration(doors=doors)
     endpoint = "https://stash-box.example/graphql"
@@ -600,8 +527,6 @@ def test_cancel_stops_the_linking_between_two_ids() -> None:
 def test_a_run_stopped_partway_asks_the_boxes_again_only_for_what_it_had_not(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The links are paced requests to somebody else's service: a restart resumes them, and a
-    new read starts from nothing."""
     from sift.slices.stash_migration import service_base as checkpoint
 
     monkeypatch.setattr(checkpoint, "EVERY", 1)
@@ -690,8 +615,6 @@ def test_a_checkpoint_of_this_read_whose_answers_are_not_a_mapping_is_ignored(
 
 
 def test_a_moment_becomes_a_loop_of_its_own_length_even_where_its_tag_cannot_be_made() -> None:
-    """A marker with no end is a Loop of the set length; the tag that says so is added where it
-    can be made, and the Loop is made without it where it cannot."""
 
     async def refuse(subject: Subject, name: str) -> None:
         return None
@@ -704,9 +627,6 @@ def test_a_moment_becomes_a_loop_of_its_own_length_even_where_its_tag_cannot_be_
     _run(migration._mark("01A", moment, {"Evening": "01EVENING"}, "01USER", tally))
     assert doors.asked == [("mark", "01A", 12_000, 12_000 + MOMENT_MS, "Evening", ["01EVENING"])]
     assert (tally.marks, tally.marks_from_moments) == (1, 1)
-
-
-# --- the pass that lands what waits -------------------------------------------------------------
 
 
 def _row(waiting_id: str, user_id: str | None = None, **package: Any) -> Waiting:
@@ -724,9 +644,6 @@ def _row(waiting_id: str, user_id: str | None = None, **package: Any) -> Waiting
 def test_a_pass_with_nothing_arrived_says_nothing_and_cancel_stops_it_between_rows(
     tmp_path: Path,
 ) -> None:
-    """With rows waiting and none of their files here, the pass ends with no work counted and no
-    note. With nothing waiting it reads no file at all. With files here, each row is forgotten
-    once landed, and Cancel stops it after that."""
 
     async def some() -> bool:
         return True
@@ -781,9 +698,6 @@ def test_how_much_the_pass_has_ahead_is_none_without_reading_keys_when_nothing_w
 
 
 def test_a_waiting_row_is_found_by_its_place_its_oshash_or_its_fingerprint(tmp_path: Path) -> None:
-    """The pass asks the library once for the files that carry any waiting row's keys, then
-    matches each row the way the run does. A place asked twice is asked once, a row with two
-    files is found by the first that is here, and a carrier with no key carries nothing."""
     root = tmp_path / "Clips"
     here = str(root / "first.mp4")
     keys = [
@@ -838,9 +752,6 @@ def test_a_plan_that_cannot_be_read_means_no_pictures_were_asked_for(tmp_path: P
 
 
 def test_a_landing_row_whose_user_has_gone_lands_as_nobodys_into_its_gallery_and_group() -> None:
-    """A rating and a heart are somebody's: when the User who pressed Run has gone, the file's
-    record still lands but no opinion is written for anyone. A picture joins the set its gallery
-    became and a scene the Collection its group became."""
     calls: list[tuple[Any, ...]] = []
 
     async def gone(user_id: str) -> bool:
@@ -875,13 +786,9 @@ def test_a_landing_row_whose_user_has_gone_lands_as_nobodys_into_its_gallery_and
     ]
 
 
-# --- what waited as a record ---------------------------------------------------------------------
-
-
 def _ensuring(
     kept: _Kept, refused: frozenset[str] = frozenset()
 ) -> tuple[StashMigration, list[str]]:
-    """The service with lookups that make every name but `refused`, recording the order made."""
     made: list[str] = []
 
     async def make(subject: Subject, name: str) -> str | None:
@@ -902,8 +809,6 @@ def _ensuring(
 
 
 def test_a_waiting_site_is_made_after_its_waiting_parent() -> None:
-    """A Site's parent that waited too is made first, from its own record, so the Site's write
-    finds it rather than inventing it from a name."""
     kept = _Kept(
         **{"site:Another Studio": {"parent": "Jane Doe Videos"}, "site:Jane Doe Videos": {}}
     )
@@ -934,7 +839,6 @@ def test_a_waiting_tag_is_filed_under_its_parent(monkeypatch: pytest.MonkeyPatch
     migration._db = SimpleNamespace(write=write)  # type: ignore[assignment]
     tally = Tally()
     _run(migration._ensure("tag", "Evening", _ACTOR, None, None, tally))
-    # A tag somebody has filed here already stays where they put it, and is not counted.
     _run(migration._ensure("tag", "Beach", _ACTOR, None, None, tally))
     assert filed == [("01-Evening", "01-Time of day"), ("01-Beach", "01-Outdoors")]
     assert tally.tags_filed_under_a_parent == 1
@@ -948,7 +852,6 @@ def test_the_tags_a_waiting_person_wears_are_found_before_she_is_made() -> None:
 
 
 def test_a_waiting_record_whose_name_is_refused_is_kept_waiting() -> None:
-    """A name the lookup will not make lands nothing, and its record is not forgotten."""
     kept = _Kept(**{"person:Jane Doe": {}})
     migration, _made = _ensuring(kept, frozenset({"Jane Doe"}))
     assert _run(migration._ensure("person", "Jane Doe", _ACTOR, None, None, Tally())) is None
@@ -972,14 +875,9 @@ def test_a_waiting_person_s_picture_is_brought_when_pictures_were_asked_for() ->
     assert asked == [("person", "01-Jane Doe", IN_DATABASE)]
 
 
-# --- a new library, records and the key --------------------------------------------------------
-
-
 def test_with_no_scan_task_to_ask_for_the_run_still_waits_once_and_then_goes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Where no Scan task is scheduled, nothing is asked of the queue, and the wait is still
-    recorded as asked, so the next look lets the run go instead of waiting for ever."""
     (tmp_path / FOLDER).mkdir()
     plan_path = tmp_path / FOLDER / PLAN_NAME
     plan_path.write_text(json.dumps({"after_first_scan": True}), encoding="utf-8")
@@ -1013,7 +911,5 @@ def test_a_waiting_name_stash_holds_no_record_of_keeps_none() -> None:
 
 
 def test_a_locked_key_links_without_one() -> None:
-    """The stash-box keys are read with the library's key; while it is locked the run links
-    with none rather than failing, and the box answers what it can without a key."""
     assert _run(_master_key(_Context(key=False))) is None  # type: ignore[arg-type]
     assert _run(_master_key(_Context())) == b"key"  # type: ignore[arg-type]

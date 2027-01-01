@@ -1,7 +1,3 @@
-/*
- * One tab's wall on an entity page past its first page: turning it, searching it, reading it again,
- * and what a card's menu does to the thing it draws.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	createRawSnippet,
@@ -62,9 +58,7 @@ type Props = ComponentProps<typeof RelatedWall>;
 
 const load = vi.mocked(loadRelated);
 const address = page as unknown as { url: URL };
-/** Everything the tab lists, a page of it answered at a time. */
 let every: RelatedRow[] = [];
-/** The most cards one answer draws, so a long list costs a test only its first few. */
 let drawnOf = Infinity;
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -146,7 +140,6 @@ function pick(name: string) {
 	flushSync();
 }
 
-/** Type in the tab's own box and press Enter. */
 function search(typed: string) {
 	const box = host.querySelector<HTMLInputElement>('input[placeholder^="Search"]')!;
 	box.value = typed;
@@ -356,7 +349,6 @@ describe("a card's menu", () => {
 		};
 		draw('people');
 		await eventually(() => expect(cards()).toHaveLength(1));
-		// The first opening asks where the person stands; the next one knows.
 		await menuOn('Nadia Vance');
 		await eventually(() =>
 			expect(server.reads.map((one) => one.path)).toEqual(
@@ -391,7 +383,6 @@ describe("a card's menu", () => {
 			{ id: 's2', name: 'Pier Nine Media' }
 		];
 		for (const one of every) server.answers[`/sites/${one.id}`] = { ...one, asset_count: 3 };
-		// Counting what would move is the sheet's own business, tested with it.
 		vi.mocked(api.post).mockReturnValueOnce(new Promise(() => {}));
 		draw('sites', { title: 'Sites' });
 		await eventually(() => expect(cards()).toHaveLength(2));

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Swap mode where the tab's storage cannot be read, or holds something else. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { KEPT_AS, swapMode } from './mode.svelte';
 

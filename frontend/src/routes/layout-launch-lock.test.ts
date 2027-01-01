@@ -1,4 +1,3 @@
-/* The launch lock lands before a screen is drawn. */
 import { expect, it } from 'vitest';
 
 import source from './+layout.svelte?raw';
@@ -18,19 +17,14 @@ it('draws a screen for somebody signed in nowhere but the framed shell', () => {
 	const markup = source.slice(source.indexOf('{#if onShellScreen}'));
 	const renders = (text: string) => text.split('{@render children()}').length - 1;
 	const before = markup.slice(0, markup.indexOf('{:else if framed}'));
-	// Before the framed shell: the screen before the server (`/connect`), the player's own window
-	// (signed in, `layout-popout.test.ts`) and the sign-in screens.
 	expect(renders(before)).toBe(3);
 	expect(before).toMatch(/\{#if onShellScreen\}[\s\S]*\{:else if ready && onAuthScreen\}/);
-	// Inside it: a full-bleed screen and every other one.
 	expect(renders(markup)).toBe(5);
 });
 
 it('asks nothing of Hidden on a session the server reports locked', () => {
 	const from = script.indexOf('let launching = false;');
 	const effect = script.slice(from, script.indexOf('lockOnLaunch(', from));
-	// The lock screen is a fresh page load on a locked session: its preferences read is refused,
-	// the strict defaults lock, and the vault request would be refused in turn.
 	expect(effect).toMatch(
 		/if \(session\.viewer\?\.locked === true\) \{\s*vault\.sessionLocked\(\);\s*return;\s*\}\s*launching = true;/
 	);

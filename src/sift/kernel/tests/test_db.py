@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tests for the database kernel, against a real SQLite file in WAL mode: a mock reproduces none of its bugs."""
 
 from __future__ import annotations
 
@@ -46,16 +45,12 @@ pytestmark = pytest.mark.usefixtures("clean_registry")
 
 @dataclass
 class Recorded:
-    """What the check logged, by event name and fields."""
-
     info: list[tuple[str, dict[str, object]]] = field(default_factory=list)
     warnings: list[tuple[str, dict[str, object]]] = field(default_factory=list)
 
 
 @pytest.fixture
 def said(monkeypatch: pytest.MonkeyPatch) -> Recorded:
-    """The lines the check wrote: the logger is recorded rather than the output read, which writes
-    structured lines straight to the stream, never `caplog`, and fails under a parallel run."""
     from sift.kernel import db_capabilities, db_writer
 
     recorded = Recorded()
@@ -71,17 +66,14 @@ def said(monkeypatch: pytest.MonkeyPatch) -> Recorded:
 
 @pytest.mark.unit
 def test_the_real_library_is_probed_not_assumed() -> None:
-    """The probe asks the library itself, so it reports this machine's version and options."""
     found = probe_sqlite()
 
     assert found.version == sqlite3.sqlite_version
-    assert found.fts5 is True  # the suite refuses to run without it
+    assert found.fts5 is True
 
 
 @pytest.mark.unit
 def test_a_library_that_refuses_fts5_is_reported_as_not_having_it() -> None:
-    """The probe has to be an answer from the library rather than a constant. A closed connection
-    is the cheapest way to have a real one refuse a real statement."""
     closed = sqlite3.connect(":memory:")
     closed.close()
 
@@ -90,7 +82,6 @@ def test_a_library_that_refuses_fts5_is_reported_as_not_having_it() -> None:
 
 @pytest.mark.unit
 def test_a_library_that_refuses_the_extension_switch_is_reported_as_lacking_it() -> None:
-    """One of the two ways it can be missing: the library refuses the call."""
     closed = sqlite3.connect(":memory:")
     closed.close()
 
@@ -99,8 +90,6 @@ def test_a_library_that_refuses_the_extension_switch_is_reported_as_lacking_it()
 
 @pytest.mark.unit
 def test_a_python_with_no_such_method_is_reported_as_lacking_it() -> None:
-    """The other way, and it is a different exception: some Python builds have no such method at
-    all, and that has to come back as an answer rather than as a crash during boot."""
     no_method = cast(sqlite3.Connection, object())
 
     assert db_module._extension_loading_available(no_method) is False
@@ -108,8 +97,6 @@ def test_a_python_with_no_such_method_is_reported_as_lacking_it() -> None:
 
 @pytest.mark.unit
 def test_a_site_library_that_can_do_the_job_is_not_blocked() -> None:
-    """A version floor would refuse a perfectly good library for being older than a number.
-    Nothing about the version is allowed to stop a boot."""
     ancient = SqliteCapabilities(version="3.31.0", fts5=True, load_extension=True)
 
     assert check_sqlite_capabilities(ancient) is ancient
@@ -125,16 +112,12 @@ def test_a_sqlite_without_fts5_refuses_to_boot() -> None:
     message = str(caught.value)
     assert "3.46.1" in message
     assert "FTS5" in message
-    # A missing feature and a traceback tell someone nothing they can act on. The message has to
-    # say why it matters and what would fix it.
     assert "search" in message
     assert "build option" in message
 
 
 @pytest.mark.unit
 def test_a_sqlite_that_cannot_load_extensions_still_boots() -> None:
-    """Nothing here loads an extension, so refusing to start over it would block an install that
-    works. It is recorded rather than fatal."""
     without = SqliteCapabilities(version="3.46.1", fts5=True, load_extension=False)
 
     assert check_sqlite_capabilities(without) is without
@@ -144,8 +127,6 @@ def test_a_sqlite_that_cannot_load_extensions_still_boots() -> None:
 def test_the_missing_extension_support_is_said_out_loud(
     said: Recorded,
 ) -> None:
-    """Recorded is only useful if it is findable later. The line is what a feature built on an
-    extension has to point at when it turns out not to work here."""
     check_sqlite_capabilities(SqliteCapabilities(version="3.46.1", fts5=True, load_extension=False))
 
     assert "sqlite.no_extension_loading" in [event for event, _ in said.warnings]
@@ -153,8 +134,6 @@ def test_the_missing_extension_support_is_said_out_loud(
 
 @pytest.mark.unit
 def test_a_working_library_is_not_warned_about(said: Recorded) -> None:
-    """The warning has to mean something when it appears, which it stops doing if it appears on
-    every boot."""
     check_sqlite_capabilities(SqliteCapabilities(version="3.46.1", fts5=True, load_extension=True))
 
     assert said.warnings == []
@@ -162,8 +141,6 @@ def test_a_working_library_is_not_warned_about(said: Recorded) -> None:
 
 @pytest.mark.unit
 def test_the_version_and_the_capabilities_are_logged(said: Recorded) -> None:
-    """Which library a machine turned out to have is the first question asked of a database
-    problem, and it is not answerable after the fact unless boot wrote it down."""
     check_sqlite_capabilities(SqliteCapabilities(version="3.46.1", fts5=True, load_extension=True))
 
     assert said.info == [
@@ -183,10 +160,6 @@ def test_the_version_and_the_capabilities_are_logged(said: Recorded) -> None:
 def test_the_callers_that_run_before_logging_can_check_without_saying_anything(
     said: Recorded,
 ) -> None:
-    """The command-line entry point checks before logging is configured, and the console
-    password-reset tool is not a place for a line about the database. Both run the same check.
-    A line written from either would come out in a different format, or in the middle of a
-    prompt."""
     check_sqlite_capabilities(
         SqliteCapabilities(version="3.46.1", fts5=True, load_extension=False), announce=False
     )
@@ -209,11 +182,6 @@ def test_the_pragma_set_is_exactly_what_the_schema_assumes() -> None:
 
 @pytest.mark.integration
 async def test_pragmas_are_live_on_a_pooled_read_connection(temp_db: Database) -> None:
-    """Not on the writer, where they are easy to get right: on a connection out of the pool.
-
-    `foreign_keys` is per-connection. Set it on the writer only and every read connection quietly
-    ignores every cascade in the schema, which looks like nothing at all until data goes missing.
-    """
     async with temp_db.read() as connection:
         cursor = await connection.execute("PRAGMA foreign_keys")
         row = await cursor.fetchone()
@@ -230,7 +198,6 @@ async def test_pragmas_are_live_on_a_pooled_read_connection(temp_db: Database) -
 
 @pytest.mark.integration
 async def test_a_bad_foreign_key_is_rejected(temp_db: Database) -> None:
-    """Proves the pragma above is doing something, rather than merely reporting itself as on."""
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE parent (id TEXT PRIMARY KEY)")
         await connection.execute(
@@ -245,7 +212,6 @@ async def test_a_bad_foreign_key_is_rejected(temp_db: Database) -> None:
             "INSERT INTO child (id, parent_id) VALUES (?, ?)", ("c1", "no-such-parent")
         )
 
-    # And the cascade it exists to enable actually cascades.
     await temp_db.execute("INSERT INTO parent (id) VALUES (?)", ("p1",))
     await temp_db.execute("INSERT INTO child (id, parent_id) VALUES (?, ?)", ("c1", "p1"))
     await temp_db.execute("DELETE FROM parent WHERE id = ?", ("p1",))
@@ -255,12 +221,6 @@ async def test_a_bad_foreign_key_is_rejected(temp_db: Database) -> None:
 
 @pytest.mark.integration
 async def test_a_write_storm_never_hits_a_locked_database(temp_db: Database) -> None:
-    """Eight workers, two hundred writes each, no `database is locked`.
-
-    Necessary but not sufficient, and worth being honest about: this passes even with the lock
-    taken out, because a single statement on one connection is already serialized by the driver's
-    own thread queue. What the lock is actually for is the two tests below.
-    """
     await temp_db.execute("CREATE TABLE counter (id TEXT PRIMARY KEY, worker INTEGER)")
 
     async def writer(worker: int) -> None:
@@ -277,12 +237,6 @@ async def test_a_write_storm_never_hits_a_locked_database(temp_db: Database) -> 
 
 @pytest.mark.integration
 async def test_write_transactions_never_interleave(temp_db: Database) -> None:
-    """The property the lock actually provides.
-
-    Every transaction runs on the same connection, so if two are open together their statements
-    land in the same SQLite transaction: one's commit publishes the other's half-finished work,
-    and one's rollback throws it away. Whoever holds the writer holds it alone, start to finish.
-    """
     await temp_db.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
     events: list[str] = []
 
@@ -290,7 +244,7 @@ async def test_write_transactions_never_interleave(temp_db: Database) -> None:
         async with temp_db.write() as connection:
             events.append(f"enter {name}")
             await connection.execute("INSERT INTO t (id) VALUES (?)", (f"{name}-1",))
-            await asyncio.sleep(0)  # hand the event loop a chance to interleave, if it can
+            await asyncio.sleep(0)
             await connection.execute("INSERT INTO t (id) VALUES (?)", (f"{name}-2",))
             events.append(f"exit {name}")
 
@@ -304,11 +258,6 @@ async def test_write_transactions_never_interleave(temp_db: Database) -> None:
 
 @pytest.mark.integration
 async def test_one_transaction_rolling_back_cannot_discard_another(temp_db: Database) -> None:
-    """The consequence of the above, and the reason it is not a stylistic preference.
-
-    Without the lock these two share a transaction: the failing one's rollback destroys the
-    committed work of the one that succeeded, and nothing anywhere reports an error.
-    """
     await temp_db.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
 
     async def succeeds() -> None:
@@ -330,22 +279,18 @@ async def test_one_transaction_rolling_back_cannot_discard_another(temp_db: Data
 
 @pytest.mark.integration
 async def test_a_failed_write_leaves_nothing_behind(temp_db: Database) -> None:
-    """A transaction that raises halfway must roll the first half back, or a crash mid-migration
-    leaves a schema that is neither the old one nor the new one."""
     await temp_db.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
 
     with pytest.raises(sqlite3.IntegrityError):
         async with temp_db.write() as connection:
             await connection.execute("INSERT INTO t (id) VALUES (?)", ("first",))
-            await connection.execute("INSERT INTO t (id) VALUES (?)", ("first",))  # duplicate PK
+            await connection.execute("INSERT INTO t (id) VALUES (?)", ("first",))
 
     assert await temp_db.fetch_all("SELECT id FROM t") == []
 
 
 @pytest.mark.integration
 async def test_reads_are_not_serialized_behind_each_other(temp_db: Database) -> None:
-    """Readers come from a pool and run concurrently. If they were serialized, the second could
-    not start until the first let go, and this would deadlock rather than pass."""
     await temp_db.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
 
     async with temp_db.read() as first, temp_db.read() as second:
@@ -353,16 +298,11 @@ async def test_reads_are_not_serialized_behind_each_other(temp_db: Database) -> 
 
 
 def test_the_read_pool_is_bigger_than_the_worker_pool() -> None:
-    """The pool hands out a fixed number of connections and borrowing waits when none is free, so
-    a pool no bigger than the job workers means every browser request queues behind background
-    work: with fewer connections than workers, a single-row lookup waits behind an import."""
     for workers in (1, 2, 4, 8, 16):
         assert readers_for(workers) > workers, f"{workers} workers can starve the web server"
 
 
 def test_a_tiny_worker_pool_still_gets_a_usable_number_of_readers() -> None:
-    """One worker on a two-core box must not mean two connections: a single page of the grid
-    issues several reads, and they would then queue behind each other."""
     assert readers_for(1) >= DEFAULT_READERS
 
 
@@ -370,8 +310,6 @@ def test_a_tiny_worker_pool_still_gets_a_usable_number_of_readers() -> None:
 async def test_a_read_is_not_blocked_by_the_job_workers_holding_connections(
     tmp_path: Path,
 ) -> None:
-    """The fault itself, in miniature: hold as many connections as there are workers and check that
-    one more read still goes through. With a pool sized to the workers this blocks forever."""
     workers = 8
     database = Database(tmp_path / "busy.sqlite3", readers=readers_for(workers))
     await database.connect()
@@ -380,8 +318,6 @@ async def test_a_read_is_not_blocked_by_the_job_workers_holding_connections(
         async with contextlib.AsyncExitStack() as busy:
             for _ in range(workers):
                 await busy.enter_async_context(database.read())
-            # The web server's reads, with every worker holding one. Two, since one spare
-            # connection would still serialize the whole interface.
             async with asyncio.timeout(EVENTUALLY_SECONDS):
                 async with database.read() as spare:
                     assert spare is not None
@@ -400,12 +336,6 @@ async def test_using_a_closed_database_says_so(tmp_path: Path) -> None:
 
 
 def _initializer(order: list[str], name: str) -> Initializer:
-    """A stand-in for a feature's schema: record that it ran, create a table.
-
-    The DDL is a literal rather than a name interpolated into a CREATE TABLE. Building it with an
-    f-string would trip the no-string-built-SQL rule, and rightly: a test that has to be exempted
-    from the project's own rule is a test written the way the project forbids.
-    """
     ddl = _TEST_TABLES[name]
 
     async def initialize(connection: aiosqlite.Connection, from_version: int) -> None:
@@ -429,7 +359,6 @@ _TEST_TABLES = {
 @pytest.mark.integration
 async def test_initializers_run_in_dependency_order(temp_db: Database) -> None:
     order: list[str] = []
-    # Registered in the wrong order on purpose: import order must not be what decides this.
     register_schema_initializer("child", 1, _initializer(order, "child"), depends_on=["parent"])
     register_schema_initializer("parent", 1, _initializer(order, "parent"))
 
@@ -468,8 +397,6 @@ def test_a_component_cannot_be_registered_twice() -> None:
 @pytest.mark.unit
 @pytest.mark.parametrize("baseline", [0, 3])
 def test_a_baseline_outside_the_versions_is_refused(baseline: int) -> None:
-    """The baseline is the first version a library may be at and still be opened: below one there
-    is no such version, and above the pin there is no step that reaches it."""
     order: list[str] = []
     with pytest.raises(ValueError, match="between 1 and its version"):
         register_schema_initializer("floored", 2, _initializer(order, "thing"), baseline=baseline)
@@ -489,8 +416,6 @@ async def test_a_second_boot_changes_nothing(temp_db: Database) -> None:
 
 @pytest.mark.integration
 async def test_a_migration_applies_once_and_only_once(tmp_path: Path) -> None:
-    """The whole point of recording a version: an ALTER TABLE that runs twice is an error, and a
-    migration that never runs is a missing column."""
     path = tmp_path / "migrate.sqlite3"
     applied: list[int] = []
 
@@ -505,7 +430,6 @@ async def test_a_migration_applies_once_and_only_once(tmp_path: Path) -> None:
         if from_version < 2:
             await connection.execute("ALTER TABLE notes ADD COLUMN body TEXT")
 
-    # First boot, at version 1.
     first = Database(path)
     await first.connect()
     register_schema_initializer("notes", 1, v1)
@@ -513,7 +437,6 @@ async def test_a_migration_applies_once_and_only_once(tmp_path: Path) -> None:
     await first.execute("INSERT INTO notes (id) VALUES (?)", ("n1",))
     await first.close()
 
-    # A new build of Sift ships version 2 of the same tables.
     import sift.kernel.db as db
 
     db._REGISTRY.clear()
@@ -527,12 +450,10 @@ async def test_a_migration_applies_once_and_only_once(tmp_path: Path) -> None:
     assert await second.schema_version("notes") == 2
     assert applied == [0, 1], "the migration did not see the version it was upgrading from"
 
-    # The column landed, and the row that was already there survived.
     await second.execute("UPDATE notes SET body = ? WHERE id = ?", ("hello", "n1"))
     row = await second.fetch_one("SELECT id, body FROM notes WHERE id = ?", ("n1",))
     assert row is not None and row["body"] == "hello"
 
-    # Booting the same build again re-runs nothing.
     third = Database(path)
     await third.connect()
     await third.initialize_schema()
@@ -543,8 +464,6 @@ async def test_a_migration_applies_once_and_only_once(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_a_dependency_may_be_declared_after_both_are_registered() -> None:
-    """For a component that keeps something over another component's table: it says so once both
-    exist, and the order is resolved when a database is opened rather than at import."""
     order: list[str] = []
     register_schema_initializer("parent", 1, _initializer(order, "parent"))
     register_schema_initializer("child", 1, _initializer(order, "child"))
@@ -573,7 +492,6 @@ def test_a_dependency_for_a_component_nobody_registered_is_refused() -> None:
 
 @pytest.mark.unit
 def test_an_invariant_cannot_be_registered_twice() -> None:
-    """Two under one name means whichever imported last runs on every boot, silently."""
 
     async def hold(_connection: Connection) -> None:
         return None
@@ -601,7 +519,6 @@ def test_the_invariants_cannot_be_edited_through_the_reader() -> None:
 async def test_invariants_that_wait_on_each_other_fail_at_boot_with_none_run(
     temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Neither order is right, so the start names the ring instead of picking one."""
     monkeypatch.setattr(db_schema, "_RUNS_AFTER", {})
     ran: list[str] = []
 
@@ -619,12 +536,6 @@ async def test_invariants_that_wait_on_each_other_fail_at_boot_with_none_run(
 
 
 async def _boot(path: Path, name: str, version: int, initialize: Initializer) -> Database:
-    """A fresh handle onto `path` carrying one registered component, booted. The caller closes it.
-
-    The registry is process-global and every component in it is applied at boot, so a test that
-    stands up a second build of the same component has to clear it first: otherwise the first
-    build's version is still registered and the second registration is refused as a duplicate.
-    """
     import sift.kernel.db as db
 
     db._REGISTRY.clear()
@@ -639,17 +550,6 @@ async def _boot(path: Path, name: str, version: int, initialize: Initializer) ->
 
 @pytest.mark.integration
 async def test_a_database_two_versions_behind_gets_every_step_it_missed(tmp_path: Path) -> None:
-    """The guarantee the whole chained-`if` rule exists for, on a database that really is old.
-
-    Somebody who skips a release upgrades across two steps in one go, and both have to land in the
-    one boot. They cannot be retried afterwards: this records the component as fully up to date the
-    moment the initializer returns, whatever it actually did, so a step passed over here is passed
-    over for the life of that database. The failure is silent: the boot succeeds, the version
-    reads as current, and the missing column surfaces much later as a query error with nothing to
-    connect it back to the upgrade.
-
-    So the assertion is on the columns, not on the version number. The version number is what lies.
-    """
     path = tmp_path / "two-behind.sqlite3"
 
     async def v1(connection: aiosqlite.Connection, from_version: int) -> None:
@@ -667,7 +567,6 @@ async def test_a_database_two_versions_behind_gets_every_step_it_missed(tmp_path
     await first.execute("INSERT INTO notes (id) VALUES (?)", ("n1",))
     await first.close()
 
-    # A build two releases later, meeting the database that skipped the one in between.
     upgraded = await _boot(path, "notes", 3, v3)
     try:
         assert await upgraded.schema_version("notes") == 3
@@ -679,7 +578,6 @@ async def test_a_database_two_versions_behind_gets_every_step_it_missed(tmp_path
             "a step was skipped, and the version was stamped as current anyway, which is exactly "
             f"the failure that leaves no trace. The table has: {sorted(columns)}"
         )
-        # What was already there came through untouched.
         row = await upgraded.fetch_one("SELECT id FROM notes WHERE id = ?", ("n1",))
         assert row is not None
     finally:
@@ -688,12 +586,6 @@ async def test_a_database_two_versions_behind_gets_every_step_it_missed(tmp_path
 
 @pytest.mark.regression
 async def test_chaining_the_steps_is_what_loses_one(tmp_path: Path) -> None:
-    """The same upgrade written as a chain, to show the test above can tell the two apart.
-
-    This is not a guarantee Sift offers: it is the bug, pinned down, so that the assertion above
-    is known to be measuring something rather than passing by construction. Nothing raises here:
-    the boot is a success and the version reads as current. That is the whole problem.
-    """
     path = tmp_path / "chained.sqlite3"
 
     async def v1(connection: aiosqlite.Connection, from_version: int) -> None:
@@ -728,8 +620,6 @@ async def test_chaining_the_steps_is_what_loses_one(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 async def test_a_database_from_a_newer_sift_is_refused(tmp_path: Path) -> None:
-    """Otherwise an older build runs an older initializer over a newer schema, which is how an
-    accidental downgrade turns into data loss."""
     path = tmp_path / "newer.sqlite3"
 
     async def initialize(connection: aiosqlite.Connection, from_version: int) -> None:
@@ -746,7 +636,7 @@ async def test_a_database_from_a_newer_sift_is_refused(tmp_path: Path) -> None:
     db._REGISTRY.clear()
 
     db._INVARIANTS.clear()
-    register_schema_initializer("t", 2, initialize)  # an older build
+    register_schema_initializer("t", 2, initialize)
 
     older = Database(path)
     await older.connect()
@@ -783,11 +673,6 @@ async def test_a_fresh_boot_records_what_it_applied(temp_db: Database) -> None:
 async def test_an_injection_payload_is_stored_as_text_and_executes_nothing(
     temp_db: Database, payload: str
 ) -> None:
-    """There is no ORM here. Binding is the entire defence, so it gets tested as one.
-
-    Every payload goes in as a *value* (a title someone typed, a filename off a website) and
-    has to come back out byte for byte, with the table it tries to drop still standing.
-    """
     await temp_db.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, title TEXT)")
     await temp_db.execute("INSERT INTO assets (id, title) VALUES (?, ?)", ("a1", payload))
 
@@ -795,25 +680,20 @@ async def test_an_injection_payload_is_stored_as_text_and_executes_nothing(
     assert row is not None
     assert row["title"] == payload, "the value was mangled: it went somewhere other than a bind"
 
-    # The table the payload tried to drop is still there, with its row in it.
     rows = await temp_db.fetch_all("SELECT id FROM assets")
     assert [r["id"] for r in rows] == ["a1"]
 
-    # And it is inert as a search term, too.
     found = await temp_db.fetch_all("SELECT id FROM assets WHERE title = ?", (payload,))
     assert [r["id"] for r in found] == ["a1"]
 
 
 @pytest.mark.regression
 async def test_an_injection_payload_is_inert_in_full_text_search(temp_db: Database) -> None:
-    """The MATCH path has its own parser, so it gets its own test. A payload here is a search
-    query, not SQL: worst case it is nonsense syntax, never a statement."""
     async with temp_db.write() as connection:
         await connection.execute("CREATE VIRTUAL TABLE assets_fts USING fts5(title)")
         await connection.execute("INSERT INTO assets_fts (title) VALUES (?)", ("a holiday video",))
 
     payload = '"; DROP TABLE assets_fts;--'
-    # Malformed *search syntax* is fine and expected here. An executed statement is not.
     with contextlib.suppress(sqlite3.OperationalError):
         await temp_db.fetch_all("SELECT title FROM assets_fts WHERE assets_fts MATCH ?", (payload,))
 
@@ -830,7 +710,6 @@ def test_in_clause_only_ever_adds_placeholders() -> None:
 
 @pytest.mark.unit
 def test_in_clause_cannot_be_used_to_smuggle_sql() -> None:
-    """The values never touch the query text, whatever they contain."""
     query, params = in_clause(
         "SELECT * FROM assets WHERE id IN (?*)", ["'; DROP TABLE assets;--", "x"]
     )
@@ -857,7 +736,6 @@ def test_in_clause_refuses_what_it_cannot_do_safely(
 
 @pytest.mark.unit
 def test_in_clause_binds_a_long_list_as_one_value() -> None:
-    """Past the marks it writes out, the list is one bound value: the statement has no ceiling."""
     wanted = [f"id-{n}" for n in range(IN_MARKS_MOST + 1)]
 
     query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", wanted)
@@ -891,8 +769,6 @@ def test_in_clause_writes_out_a_list_of_the_most_marks() -> None:
 def test_in_clause_writes_out_a_long_list_it_could_compare_differently(
     values: list[object],
 ) -> None:
-    """One value compares by its own kind where a written-out mark takes the column's: a number
-    in the one value matches nothing in a text column. So only a list of text is bound as one."""
     query, params = in_clause("SELECT * FROM assets WHERE id IN (?*)", values)
 
     assert query.count("?") == len(values)
@@ -901,7 +777,6 @@ def test_in_clause_writes_out_a_long_list_it_could_compare_differently(
 
 @pytest.mark.integration
 async def test_in_clause_folds_case_the_same_way_past_the_marks(temp_db: Database) -> None:
-    """A column compared without case stays so when the list is one value."""
     await temp_db.execute("CREATE TABLE named (name TEXT)")
     await temp_db.execute("INSERT INTO named (name) VALUES ('Nadia Vance'), ('nadia vance')")
     absent = [f"nobody-{n}" for n in range(IN_MARKS_MOST)]
@@ -938,7 +813,6 @@ async def test_in_clause_finds_the_same_rows_past_what_one_statement_binds(
 async def test_a_long_list_of_text_matches_what_its_marks_match_in_every_kind_of_column(
     temp_db: Database,
 ) -> None:
-    """The one-value form must answer as the written-out marks do, whatever the column holds."""
     await temp_db.execute(
         "CREATE TABLE kinds (whole INTEGER, words TEXT, bare, part REAL, bytes BLOB, sum NUMERIC)"
     )
@@ -993,13 +867,6 @@ async def test_in_clause_round_trips_through_a_real_query(temp_db: Database) -> 
     ],
 )
 def test_a_write_cannot_go_through_a_read_connection(sql: str) -> None:
-    """The read pool cannot protect anyone from a write that went through the reading door.
-
-    A write on a borrowed reader collides with whoever holds the writer, and SQLite answers
-    "database is locked", from inside a request, on the connection whose whole purpose is that it
-    never blocks. A DELETE ... RETURNING is the easy way in, because it reads like a query: it
-    returns rows.
-    """
     with pytest.raises(DatabaseError, match="read connection"):
         _refuse_writes(sql)
 
@@ -1013,12 +880,6 @@ def test_ordinary_reads_are_not_refused(sql: str) -> None:
 
 
 async def test_the_lane_lets_one_pass_through_at_a_time(tmp_path: Path) -> None:
-    """The whole promise, observed rather than inferred.
-
-    Each pass records the number of passes inside the lane while it is inside it. Ungated, several
-    of those readings are above one; that is the failure, and it is one that makes the
-    application unusable.
-    """
     database = Database(tmp_path / "lane.sqlite3", readers=4)
     await database.connect()
     try:
@@ -1030,9 +891,6 @@ async def test_the_lane_lets_one_pass_through_at_a_time(tmp_path: Path) -> None:
             async with database.sweep("counting"):
                 inside += 1
                 seen.append(inside)
-                # A real pass reads rows here, and reading rows yields to the loop. Without a
-                # yield of some kind nothing else ever gets a chance to be wrong, and the test
-                # would pass against no lane at all.
                 await asyncio.sleep(0)
                 inside -= 1
 
@@ -1044,44 +902,28 @@ async def test_the_lane_lets_one_pass_through_at_a_time(tmp_path: Path) -> None:
 
 
 async def test_a_sweep_inside_a_sweep_is_refused_rather_than_hanging(tmp_path: Path) -> None:
-    """The one thing a lock like this must never do quietly.
-
-    A second lane opened inside the first waits for a lock the same task is holding, so it never
-    wakes, nothing is logged and the whole application stops. That is the least diagnosable failure
-    there is, and it is why this raises instead.
-    """
     database = Database(tmp_path / "nested.sqlite3", readers=2)
     await database.connect()
     try:
         with pytest.raises(DatabaseError, match="inside another sweep"):
             async with database.sweep("outer"), database.sweep("inner"):
-                pass  # pragma: no cover (the refusal above is the point)
+                pass  # pragma: no cover
     finally:
         await database.close()
 
 
 async def test_a_write_inside_a_write_is_refused_rather_than_hanging(tmp_path: Path) -> None:
-    """The same fault on the write guard, the busier of the two.
-
-    A sentence in a docstring cannot be observed while an application is frozen. This can.
-    """
     database = Database(tmp_path / "nested-write.sqlite3", readers=2)
     await database.connect()
     try:
         with pytest.raises(DatabaseError, match="inside another write"):
             async with database.write(), database.write():
-                pass  # pragma: no cover (the refusal above is the point)
+                pass  # pragma: no cover
     finally:
         await database.close()
 
 
 async def test_two_tasks_may_both_want_the_same_guard(tmp_path: Path) -> None:
-    """The case the refusal must NOT catch, and the reason it is per task rather than per database.
-
-    One task waiting its turn for the writer is doing exactly the right thing. A plain flag on the
-    database could not tell that apart from a task opening a second guard inside its own, and would
-    refuse ordinary concurrent writes.
-    """
     database = Database(tmp_path / "two-tasks.sqlite3", readers=2)
     await database.connect()
     try:
@@ -1100,19 +942,11 @@ async def test_two_tasks_may_both_want_the_same_guard(tmp_path: Path) -> None:
 
 
 async def test_the_lane_does_not_borrow_from_the_pool(tmp_path: Path) -> None:
-    """The half of the design that a limit on the pool could not have given.
-
-    A sweep holding a pooled connection is a sweep the browser is queued behind, whatever the limit
-    is. The lane has a connection of its own, so an ordinary read is answered while a whole-library
-    pass is running, which is the difference between "slower" and "nothing answers at all".
-    """
     database = Database(tmp_path / "own-connection.sqlite3", readers=1)
     await database.connect()
     try:
         await database.execute("CREATE TABLE marks (id INTEGER PRIMARY KEY)")
         async with database.sweep("holding"):
-            # One reader in the pool, and the lane is holding a connection. If the lane took the
-            # pool's, this waits for ever.
             answered = await asyncio.wait_for(
                 database.fetch_all("SELECT id FROM marks"), timeout=EVENTUALLY_SECONDS
             )
@@ -1122,13 +956,9 @@ async def test_the_lane_does_not_borrow_from_the_pool(tmp_path: Path) -> None:
 
 
 async def test_the_lane_says_what_is_holding_it(tmp_path: Path) -> None:
-    """What the health screen reads. "The wait is eight seconds" is another question; "a duplicate
-    scan holds the lane" is an answer."""
     database = Database(tmp_path / "named.sqlite3", readers=2)
     await database.connect()
     try:
-        # Read into a name each time rather than asserted on the property: the property is what
-        # the health screen reads, and reading it repeatedly is exactly what that screen does.
         before = database.sweeping
         async with database.sweep("duplicate fingerprints"):
             during = database.sweeping
@@ -1142,8 +972,6 @@ async def test_the_lane_says_what_is_holding_it(tmp_path: Path) -> None:
 
 
 async def test_a_write_through_the_lane_is_refused(tmp_path: Path) -> None:
-    """The lane is a reading door and the same rule applies to it: a write through it collides with
-    whoever holds the writer and reports a locked database."""
     database = Database(tmp_path / "lane-write.sqlite3", readers=2)
     await database.connect()
     try:
@@ -1156,12 +984,10 @@ async def test_a_write_through_the_lane_is_refused(tmp_path: Path) -> None:
 async def test_raising_the_worker_count_raises_the_pool(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The pool follows the worker count; a reader that cannot be opened is not counted."""
     database = Database(tmp_path / "grow.sqlite3", readers=readers_for(4))
     await database.connect()
     try:
         assert database.readers == readers_for(4)
-        # Boot opens a handful; the rest cost nothing until a read finds every open one out.
         assert database._read_pool.qsize() == DEFAULT_READERS < readers_for(4)
         assert await database.resize_readers(readers_for(12)) is True
         assert database.readers == readers_for(12)
@@ -1183,7 +1009,6 @@ async def test_raising_the_worker_count_raises_the_pool(
 
 
 async def test_a_resize_to_the_size_it_already_is_does_nothing(tmp_path: Path) -> None:
-    """On a timer, the ordinary case changes nothing, and must not open and close connections."""
     database = Database(tmp_path / "same.sqlite3", readers=6)
     await database.connect()
     try:
@@ -1194,14 +1019,11 @@ async def test_a_resize_to_the_size_it_already_is_does_nothing(tmp_path: Path) -
 
 
 async def test_lowering_it_gives_the_connections_back(tmp_path: Path) -> None:
-    """Turning the number down has to actually return the memory, or the setting only works one
-    way and an admin who over-committed a small machine cannot undo it."""
     database = Database(tmp_path / "shrink.sqlite3", readers=10)
     await database.connect()
     try:
         assert await database.resize_readers(4) is True
         assert database.readers == 4
-        # Still a working pool afterwards, which is the thing a botched shrink breaks.
         rows = await database.fetch_all("SELECT 1 AS one")
         assert [row["one"] for row in rows] == [1]
     finally:
@@ -1211,7 +1033,6 @@ async def test_lowering_it_gives_the_connections_back(tmp_path: Path) -> None:
 async def test_a_shrink_waits_for_a_borrowed_connection_rather_than_closing_it(
     tmp_path: Path,
 ) -> None:
-    """Never cancel what is in flight: a connection closed under a query is an error on screen."""
     database = Database(tmp_path / "inflight.sqlite3", readers=2)
     await database.connect()
     try:
@@ -1226,7 +1047,6 @@ async def test_a_shrink_waits_for_a_borrowed_connection_rather_than_closing_it(
 
 
 async def test_the_pool_never_goes_to_nothing(tmp_path: Path) -> None:
-    """A pool of zero is a Sift that cannot read at all, reached by arithmetic, not a decision."""
     database = Database(tmp_path / "floor.sqlite3", readers=4)
     await database.connect()
     try:
@@ -1238,21 +1058,12 @@ async def test_the_pool_never_goes_to_nothing(tmp_path: Path) -> None:
 
 
 async def test_a_later_pass_sees_what_was_written_since_the_last_one(tmp_path: Path) -> None:
-    """The lane must not carry a read snapshot from one pass into the next.
-
-    The connection is reused by every pass, and in WAL mode a transaction fixes what it can see at
-    the moment it opens. A pass that starts one and does not end it leaves the NEXT pass reading the
-    library as it stood earlier, with no error, no lock and no line in the log, just an older
-    answer. A temporary table is enough to start one: a folder's face count would read zero on the
-    second pass with nothing anywhere to say why.
-    """
     database = Database(tmp_path / "snapshot.sqlite3", readers=2)
     await database.connect()
     try:
         await database.execute("CREATE TABLE marks (id INTEGER PRIMARY KEY)")
         await database.execute("INSERT INTO marks (id) VALUES (1)")
 
-        # A pass that writes something of its own, which is what a fold does with its scratch table.
         async with database.sweep("first") as connection:
             await connection.execute("CREATE TEMP TABLE scratch (n INTEGER)")
             await connection.execute("INSERT INTO scratch (n) VALUES (1)")
@@ -1270,7 +1081,6 @@ async def test_a_later_pass_sees_what_was_written_since_the_last_one(tmp_path: P
 
 
 async def test_a_pass_that_fails_does_not_leave_a_transaction_open(tmp_path: Path) -> None:
-    """The same guarantee on the unhappy path, which is the one that gets forgotten."""
     database = Database(tmp_path / "failed.sqlite3", readers=2)
     await database.connect()
     try:
@@ -1291,12 +1101,6 @@ async def test_a_pass_that_fails_does_not_leave_a_transaction_open(tmp_path: Pat
 
 @pytest.fixture
 def clean_extensions() -> Iterator[None]:
-    """The registry, emptied for the test and put back afterwards.
-
-    Emptied as well as restored: it is process-global by design (a feature registers its
-    extension at import time), so a test asserting exactly which extensions loaded would otherwise
-    be asserting which slices happen to have been imported by whatever ran before it.
-    """
     saved = dict(db_module._EXTENSIONS)
     db_module._EXTENSIONS.clear()
     try:
@@ -1308,7 +1112,6 @@ def clean_extensions() -> Iterator[None]:
 
 @pytest.mark.unit
 def test_an_extension_cannot_be_registered_twice(clean_extensions: None) -> None:
-    """Two loaders under one name means whichever imported last decides, silently."""
     register_connection_extension("one", _nothing_to_load)
 
     with pytest.raises(ValueError, match="registered twice"):
@@ -1321,8 +1124,6 @@ async def _nothing_to_load(_connection: Connection) -> None:
 
 @pytest.mark.unit
 async def test_nothing_is_loaded_before_the_database_is_open(tmp_path: Path) -> None:
-    """A feature that reads this on a closed database must be told nothing is there rather than
-    getting an answer that is about to change."""
     assert Database(tmp_path / "test.sqlite3").extensions == frozenset()
 
 
@@ -1330,8 +1131,6 @@ async def test_nothing_is_loaded_before_the_database_is_open(tmp_path: Path) -> 
 async def test_an_extension_that_loads_is_named_afterwards(
     tmp_path: Path, clean_extensions: None
 ) -> None:
-    """The feature built on it asks this rather than discovering the answer as a syntax error from
-    a query somebody has just run."""
     loaded: list[str] = []
 
     async def load(connection: Connection) -> None:
@@ -1352,8 +1151,6 @@ async def test_an_extension_that_loads_is_named_afterwards(
 async def test_one_extension_failing_costs_that_one_and_not_the_boot(
     tmp_path: Path, clean_extensions: None, said: Recorded
 ) -> None:
-    """The whole reason loading is attempted rather than required: a machine missing one file
-    loses the feature built on it, and the application still starts."""
 
     async def angry(_connection: Connection) -> None:
         raise RuntimeError("no such file")
@@ -1364,7 +1161,6 @@ async def test_one_extension_failing_costs_that_one_and_not_the_boot(
     await database.connect()
     try:
         assert database.extensions == frozenset({"present"})
-        # One per connection: the writer and every reader each load their own.
         assert {event for event, _ in said.warnings} == {"db.extension_failed"}
     finally:
         await database.close()
@@ -1374,8 +1170,6 @@ async def test_one_extension_failing_costs_that_one_and_not_the_boot(
 async def test_a_sqlite_that_cannot_load_extensions_at_all_loses_all_of_them(
     tmp_path: Path, clean_extensions: None, said: Recorded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Either half can be missing: a Python compiled without the method, or a SQLite compiled
-    without the capability, and one answer covers both."""
     register_connection_extension("counter", _nothing_to_load)
 
     async def refuses(self: object, _enabled: bool) -> None:
@@ -1398,12 +1192,8 @@ async def test_a_sqlite_that_cannot_load_extensions_at_all_loses_all_of_them(
         "SELECT id FROM assets",
         "SELECT a.id FROM assets a JOIN asset_locations l ON l.asset_id = a.id",
         "WITH visible AS (SELECT id FROM assets) SELECT id FROM visible",
-        # A WHERE with nothing bound is not a filter: this exact shape filters nothing at all on
-        # a real library, and a read of that shape makes the application unusable.
         "SELECT id FROM asset_locations WHERE folder_id IS NOT NULL",
-        # One row per group is still one row per file.
         "SELECT folder_id, COUNT(*) FROM asset_locations GROUP BY folder_id",
-        # The word LIMIT in a comment says nothing about the statement.
         "-- LIMIT is what this needs one day\nSELECT id FROM assets",
     ],
 )
@@ -1415,17 +1205,12 @@ def test_a_read_of_the_whole_library_is_recognised(sql: str) -> None:
 @pytest.mark.parametrize(
     "sql",
     [
-        # Bound: a question about a subject.
         "SELECT id FROM assets WHERE id = ?",
         "SELECT id FROM assets WHERE id = :asset_id",
-        # A page is bounded by definition.
         "SELECT id FROM assets ORDER BY id LIMIT 50",
-        # One row back, whatever the table holds.
         "SELECT COUNT(*) FROM assets",
         "SELECT MAX(added_at) FROM assets",
-        # Not a read at all.
         "INSERT INTO assets (id) VALUES ('x')",
-        # A table that grows with how many settings exist rather than with the media.
         "SELECT key, value FROM app_settings",
     ],
 )
@@ -1435,8 +1220,6 @@ def test_a_read_that_is_not_the_whole_library_is_left_alone(sql: str) -> None:
 
 @pytest.mark.unit
 def test_a_database_with_no_readers_is_refused(tmp_path: Path) -> None:
-    """Zero readers is a database that answers no question at all, and it would present as the
-    first read hanging for ever rather than as a configuration mistake."""
     with pytest.raises(ValueError, match="at least one read connection"):
         Database(tmp_path / "test.sqlite3", readers=0)
 
@@ -1448,8 +1231,6 @@ def test_a_data_directory_names_the_file_inside_it(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 async def test_opening_an_open_database_again_changes_nothing(tmp_path: Path) -> None:
-    """Idempotent within a process: a second `connect` that opened a second writer would leave the
-    first one holding the lock with nothing able to reach it."""
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()
     try:
@@ -1464,7 +1245,6 @@ async def test_opening_an_open_database_again_changes_nothing(tmp_path: Path) ->
 
 @pytest.mark.unit
 async def test_a_closed_database_refuses_every_way_in(tmp_path: Path) -> None:
-    """One sentence, from every door, rather than an AttributeError from inside the driver."""
     database = Database(tmp_path / "test.sqlite3", readers=1)
 
     with pytest.raises(DatabaseError, match="not open"):
@@ -1479,8 +1259,6 @@ async def test_a_closed_database_refuses_every_way_in(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 async def test_a_resize_to_nothing_is_refused(tmp_path: Path) -> None:
-    """The pool is what the browser reads through. Sized to zero it answers nothing, and the
-    screen simply stops rather than saying so."""
     database = Database(tmp_path / "test.sqlite3", readers=2)
     await database.connect()
     try:
@@ -1492,8 +1270,6 @@ async def test_a_resize_to_nothing_is_refused(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 async def test_a_whole_read_through_the_lane_comes_back_with_its_rows(tmp_path: Path) -> None:
-    """The single-statement form, which is what most passes say. A write through it is refused for
-    the same reason a write through a read connection is."""
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()
     try:
@@ -1511,8 +1287,6 @@ async def test_a_whole_read_through_the_lane_comes_back_with_its_rows(tmp_path: 
 
 @pytest.mark.unit
 def test_a_component_at_version_zero_is_refused() -> None:
-    """Zero is the version a fresh database reports, so a component claiming it would be migrated
-    on every boot for ever."""
     with pytest.raises(ValueError, match="must be 1 or greater"):
         register_schema_initializer("nothing", 0, _no_migration)
 
@@ -1523,8 +1297,6 @@ async def _no_migration(_connection: Connection, _on_disk: int) -> None:
 
 @pytest.mark.unit
 def test_the_probe_answers_in_a_shape_a_log_line_can_carry() -> None:
-    """It is written into the boot log and into the image check, so the field names are the
-    interface rather than an implementation detail."""
     probed = probe_sqlite()
 
     assert probed.as_dict() == {
@@ -1545,8 +1317,6 @@ def test_declaring_a_statement_a_point_read_hands_it_back_and_records_it() -> No
 
 @pytest.mark.unit
 def test_the_same_point_read_name_twice_is_refused() -> None:
-    """Two statements under one name means the gate proves one of them and the application runs
-    the other."""
     point_read("test.by_id", "SELECT v FROM t WHERE id = ?")
 
     with pytest.raises(ValueError, match="registered twice"):
@@ -1555,8 +1325,6 @@ def test_the_same_point_read_name_twice_is_refused() -> None:
 
 @pytest.mark.unit
 def test_a_statement_that_binds_nothing_over_the_library_cannot_be_a_point_read() -> None:
-    """It asks about no particular subject, so over a table that grows with the library it walks
-    the whole of it."""
     with pytest.raises(ValueError, match="binds no value"):
         point_read("test.everything", "SELECT id FROM assets")
     with pytest.raises(ValueError, match="binds no value"):
@@ -1565,15 +1333,12 @@ def test_a_statement_that_binds_nothing_over_the_library_cannot_be_a_point_read(
 
 @pytest.mark.unit
 def test_a_small_table_read_whole_can_be_a_point_read(clean_registry: None) -> None:
-    """A table that does not grow with the library costs what a seek does, read whole."""
     declared = point_read("test.small", "SELECT v FROM t")
     assert registered_point_reads()["test.small"] is declared
 
 
 @pytest.mark.unit
 def test_a_comment_holding_a_placeholder_does_not_make_a_statement_a_question() -> None:
-    """`?` inside a comment binds nothing, and reading it as a binding would let a whole-table
-    read in through the one check that is made without a database."""
     with pytest.raises(ValueError, match="binds no value"):
         point_read("test.commented", "SELECT id FROM assets -- takes no ? at all")
 
@@ -1589,7 +1354,6 @@ def test_the_registry_is_copied_rather_than_handed_out(clean_registry: None) -> 
 
 @pytest.mark.unit
 async def test_a_point_read_runs_on_the_loop_when_the_disk_is_fast_enough(tmp_path: Path) -> None:
-    """End to end: a fast disk opens the inline connection and a point read goes through it."""
     declared = point_read("test.by_id", "SELECT v FROM t WHERE id = ?")
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()
@@ -1599,7 +1363,6 @@ async def test_a_point_read_runs_on_the_loop_when_the_disk_is_fast_enough(tmp_pa
             await connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY, v INTEGER)")
             await connection.execute("INSERT INTO t VALUES ('a', 1)")
 
-        # The write moved the schema, so the inline connection parses it again on a thread first.
         await until(
             lambda: database._inline(declared) is not None, "the inline connection caught up"
         )
@@ -1617,7 +1380,6 @@ async def test_a_point_read_runs_on_the_loop_when_the_disk_is_fast_enough(tmp_pa
 async def test_a_read_from_another_thread_takes_the_driver_rather_than_the_connection(
     tmp_path: Path,
 ) -> None:
-    """A connection belongs to its thread; from another, the driver answers instead of an error."""
     declared = point_read("test.by_id", "SELECT v FROM t WHERE id = ?")
     database = Database(tmp_path / "test.sqlite3", readers=1)
     await database.connect()
@@ -1640,10 +1402,6 @@ async def test_a_read_from_another_thread_takes_the_driver_rather_than_the_conne
 def test_the_probe_measures_a_real_read_of_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A constant expression never opens a read transaction, so it measures the same on a local
-    disk and on a network share, which would certify every machine. This is what says the probe
-    is not that: a finite, positive reading of the probe statement, run on a read-only connection
-    to this file for every warm-up and every timed read. Counted, never held to a time."""
     database_path = tmp_path / "probe.sqlite3"
     connection = sqlite3.connect(database_path)
     connection.execute("CREATE TABLE t (id TEXT PRIMARY KEY)")
@@ -1670,15 +1428,6 @@ def test_the_probe_measures_a_real_read_of_the_file(
 
 @pytest.mark.unit
 def test_the_probe_statement_reads_the_database_rather_than_a_constant() -> None:
-    """A constant expression measures the same wherever the database is.
-
-    `SELECT 1` takes the same fraction of a microsecond with the file on a local disk as with it
-    on a share hundreds of times slower, because it never opens a read transaction at all.
-    A probe made of one certifies every machine, including the only machine this check exists to
-    refuse, and it does it while returning a perfectly plausible reading, which is why the test
-    above cannot see it. SQLite's own authorizer is asked instead: it reports what a statement
-    actually reads.
-    """
     read_from: list[str] = []
 
     def authorizer(action: int, first: str | None, *_rest: object) -> int:
@@ -1707,7 +1456,6 @@ async def test_work_registered_in_a_write_runs_once_it_has_committed(tmp_path: P
         async with database.write() as connection:
             await connection.execute("CREATE TABLE note (id TEXT)")
             after_commit(lambda: done.append("ran"))
-            # Still open, so nothing has landed and nothing has run.
             assert done == []
         assert done == ["ran"]
     finally:
@@ -1715,11 +1463,6 @@ async def test_work_registered_in_a_write_runs_once_it_has_committed(tmp_path: P
 
 
 async def test_work_registered_in_a_write_that_failed_never_runs(tmp_path: Path) -> None:
-    """The whole point of registering it here rather than at the call site.
-
-    Anything run before the commit describes a change that may still roll back; anything left to
-    the caller to run afterwards is a promise every caller has to remember to keep.
-    """
     done: list[str] = []
     database = Database(tmp_path / "after.sqlite3")
     await database.connect()
@@ -1735,18 +1478,11 @@ async def test_work_registered_in_a_write_that_failed_never_runs(tmp_path: Path)
 
 
 async def test_registering_work_outside_a_write_is_refused(tmp_path: Path) -> None:
-    """A caller here with no transaction open believes it has one. Silence would mean work that
-    never runs, or runs at a moment nobody chose, and both look like nothing happening."""
     with pytest.raises(DatabaseError, match="outside a write"):
         after_commit(lambda: None)
 
 
 async def test_the_writer_is_free_before_the_work_runs(tmp_path: Path) -> None:
-    """A slow piece of work must not hold the single writer.
-
-    The lock is what everything else waiting to write is queued behind, so work that ran inside it
-    would make every announcement a pause for the whole application.
-    """
     database = Database(tmp_path / "after.sqlite3")
     await database.connect()
     try:
@@ -1762,8 +1498,6 @@ async def test_the_writer_is_free_before_the_work_runs(tmp_path: Path) -> None:
 
 
 async def test_one_failing_piece_of_work_does_not_stop_the_rest(tmp_path: Path) -> None:
-    """By the time these run the change is stored and cannot be taken back, so a failure here is
-    reported and everything else still happens."""
     done: list[str] = []
 
     def explode() -> None:
@@ -1782,8 +1516,6 @@ async def test_one_failing_piece_of_work_does_not_stop_the_rest(tmp_path: Path) 
 
 
 async def test_two_writes_do_not_see_each_other_s_work(tmp_path: Path) -> None:
-    """The list belongs to one transaction. A second write starting with the first one's work still
-    pending would run it again."""
     done: list[str] = []
     database = Database(tmp_path / "after.sqlite3")
     await database.connect()
@@ -1802,7 +1534,6 @@ async def test_two_writes_do_not_see_each_other_s_work(tmp_path: Path) -> None:
 async def test_a_database_with_no_extensions_registered_opens_with_none(
     tmp_path: Path, clean_extensions: None
 ) -> None:
-    """Nothing to load is not a failure to load: the boot carries on and says there are none."""
     database = Database(tmp_path / "plain.sqlite3")
     await database.connect()
     try:

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a person and a Site are read and written when a stash-box answers about them.
-
-The kernel decides what to write; this only reaches the rows. Columns are read and written in one
-transaction, since the statement names every column; aliases, links and tags only ever add; a
-username is joined only where a file is already filed under it (`PersonWriter._attach`).
-"""
 
 from __future__ import annotations
 
@@ -28,18 +22,12 @@ from sift.slices.people.service import PROMOTED, PeopleService, SiteLoop
 
 log = get_logger(__name__)
 
-#: The record columns a person carries, by field key, from the service's own pairing.
 _PERSON_COLUMNS = frozenset(key for key, _column in PROMOTED)
 
-#: How a stash-box's username entry arrives: its site, its name there, and its address. A blank
-#: `site` is a host the icon pack does not know (`_site_of_entry`).
 USERNAME_KEYS = ("site", "handle", "url")
 
 
 def _usernames(value: object) -> list[dict[str, str]]:
-    """The username entries in a value, ignoring anything that is not one, so one bad entry loses
-    nothing else.
-    """
     out: list[dict[str, str]] = []
     for one in value if isinstance(value, (list, tuple)) else ():
         if not isinstance(one, Mapping):
@@ -47,7 +35,6 @@ def _usernames(value: object) -> list[dict[str, str]]:
         site = str(one.get("site") or "").strip()
         name = str(one.get("handle") or "").strip()
         url = str(one.get("url") or "").strip()
-        # A blank site is kept only with an address, which then says where it belongs.
         if not name or not (site or url):
             continue
         out.append({"site": site, "handle": name, "url": url})
@@ -55,15 +42,12 @@ def _usernames(value: object) -> list[dict[str, str]]:
 
 
 def _names(value: object) -> list[str]:
-    """A list field's entries as clean strings, blanks dropped."""
     if not isinstance(value, (list, tuple)):
         return []
     return [str(one).strip() for one in value if str(one).strip()]
 
 
 class PersonWriter:
-    """Reads and writes one person, for whoever is applying a stash-box's answer."""
-
     subject = Subject.PERSON
 
     def __init__(self, service: PeopleService, naming: Naming) -> None:
@@ -71,32 +55,24 @@ class PersonWriter:
         self._naming = naming
 
     async def current(self, local_id: str) -> Mapping[str, object]:
-        """Everything a stash-box could offer about this person, as Sift holds it now, lists included."""
         held = (await self.current_many([local_id])).get(local_id)
-        # A person no longer there holds nothing, their four lists included.
         return (
             held if held is not None else {"aliases": [], "links": [], "tags": [], "accounts": []}
         )
 
     async def current_many(self, local_ids: Sequence[str]) -> dict[str, Mapping[str, object]]:
-        """The same for many people, in five reads whatever their number. See `ReadsMany`."""
         return dict(await self._service.enrichment_view_of_people(local_ids))
 
     async def missing(self, values: Mapping[str, object]) -> tuple[Missing, ...]:
-        """The tags and sites in these values that this library has never heard of; never a person."""
         unknown: list[Missing] = []
         for name in _names(values.get("tags")):
             if await self._naming.tag_named(name, creating=False) is None:
                 unknown.append(Missing(name=name, kind=Subject.TAG.value))
-        # A person's usernames make nothing, so no Site is ever missing on their account.
         return tuple(dict.fromkeys(unknown))
 
     async def write(
         self, local_id: str, values: Mapping[str, object], *, creating: Creating, actor: Actor
     ) -> Mapping[str, int]:
-        """Write the fields a plan decided on, and nothing else. Answers with what landed, not what was
-        asked for, and how many rows each field gained.
-        """
         written: dict[str, int] = {}
         columns = {key: value for key, value in values.items() if key in _PERSON_COLUMNS}
         name = stripped_or_none(values.get("name"))
@@ -111,8 +87,6 @@ class PersonWriter:
             if details is not None:
                 written["details"] = 1
 
-        # `ensure_alias`, not `add_alias`: a spelling already held must not raise out of a batch.
-        # Counted from what came back, which is None for a row already there.
         aliases = 0
         for alias in _names(values.get("aliases")):
             aliases += await self._service.ensure_alias(local_id, alias) is not None
@@ -135,7 +109,6 @@ class PersonWriter:
         *,
         creating: Creating,
     ) -> None:
-        """The tags of `write`, counted into `written` as they land."""
         tags = 0
         for name in _names(values.get("tags")):
             tag_id = await self._naming.tag_named(
@@ -156,12 +129,10 @@ class PersonWriter:
         creating: Creating,
         actor: Actor,
     ) -> None:
-        """The usernames of `write`, counted into `written`; an address on no site is a link."""
         usernames = 0
         for entry in _usernames(values.get("accounts")):
             site = await self._site_of_entry(entry)
             if site is None:
-                # On no site Sift knows: kept as a link on the person, and counted with the links.
                 if await self._service.add_link(local_id, entry["url"]) is not None:
                     written["links"] = written.get("links", 0) + 1
                 continue
@@ -175,9 +146,6 @@ class PersonWriter:
             written["accounts"] = usernames
 
     async def _site_of_entry(self, entry: Mapping[str, str]) -> str | None:
-        """The Site a username entry goes under: the adapter's, else the library's
-        (`catalog.site_for`), else None.
-        """
         if entry["site"]:
             return entry["site"]
         return await site_for(self._service.database, entry["url"]) if entry["url"] else None
@@ -185,11 +153,6 @@ class PersonWriter:
     async def _attach(
         self, person_id: str, entry: Mapping[str, str], *, creating: Creating, actor: Actor
     ) -> str | None:
-        """One username joined to this person where a file is filed under it, else their link.
-
-        Answers "username", "link" or None. An address alone makes no username
-        (`catalog.filed_username`), so this never makes a row.
-        """
         del creating
         site = entry["site"]
         found = await filed_username(self._service.database, site=site, name=entry["handle"])
@@ -199,7 +162,6 @@ class PersonWriter:
             added = await self._service.add_link(person_id, entry["url"], site_id=found.site_id)
             return None if added is None else "link"
         if entry["url"]:
-            # The row exists: this only fills a missing address (`seed_site_username`).
             await seed_site_username(
                 self._service.database,
                 site=found.site,
@@ -213,8 +175,6 @@ class PersonWriter:
 
 
 class SiteWriter:
-    """Reads and writes one site: a person's shapes, minus the usernames."""
-
     subject = Subject.SITE
 
     def __init__(self, service: PeopleService, naming: Naming) -> None:
@@ -229,7 +189,6 @@ class SiteWriter:
         return held
 
     async def missing(self, values: Mapping[str, object]) -> tuple[Missing, ...]:
-        """The tags and the parent Site this answer names that this library does not have yet."""
         unknown = [
             Missing(name=name, kind=Subject.TAG.value)
             for name in _names(values.get("tags"))
@@ -243,9 +202,6 @@ class SiteWriter:
     async def _parent(
         self, local_id: str, parent: str | None, *, creating: Creating, actor: Actor
     ) -> str | None:
-        """The id of the Site this one belongs to, made where it is new and that is allowed
-        (`record_who_invented`).
-        """
         if not parent:
             return None
         parent_id: str | None
@@ -255,7 +211,6 @@ class SiteWriter:
             parent_id = await self._naming.site_named(
                 parent, creating=may_create(creating, Subject.SITE.value, parent)
             )
-        # Never a loop of parents: the form's own rule; a box's loop is dropped, not raised.
         if parent_id == local_id:
             return None
         try:
@@ -267,9 +222,7 @@ class SiteWriter:
     async def write(
         self, local_id: str, values: Mapping[str, object], *, creating: Creating, actor: Actor
     ) -> Mapping[str, int]:
-        """Write what a plan decided; answer with the fields that landed, and how many rows."""
         written: dict[str, int] = {}
-        # Named one at a time, so each of the three keys is visibly handled.
         name = stripped_or_none(values.get("name"))
         details = stripped_or_none(values.get("details"))
         parent_id = await self._parent(

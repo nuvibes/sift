@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the watcher does when a library folder is added, removed or moved while Sift runs."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ async def watcher(
 
 @pytest.fixture
 def caught_up(watcher: LibraryWatcher, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The roots the watcher asks a catch-up for, in order."""
     asked: list[str] = []
 
     async def catch_up(root_id: str) -> None:
@@ -54,8 +52,6 @@ async def test_a_folder_added_while_another_is_read_is_scanned_once_and_each_fil
     context_for: Context,
     tmp_path: Path,
 ) -> None:
-    """A free worker can take the new folder's catch-up before the add queues its walk: each file
-    named there is read again by the walk."""
     await watcher.refresh()
     folder = tmp_path / "added"
     folder.mkdir()

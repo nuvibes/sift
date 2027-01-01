@@ -1,5 +1,3 @@
-/* The calendar's two step buttons are named for what they do, over the library's bare words. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

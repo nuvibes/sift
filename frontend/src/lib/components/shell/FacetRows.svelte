@@ -1,11 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: the phone's drawing of the one filter panel, which owns what it shows; the
-	   rows, boxes and presses in it are the gallery's own. */
+	/* NOT ON THE GALLERY: the phone's drawing of the one filter panel, which owns what it shows; the rows, boxes and presses in it are the gallery's own. */
 
-	/*
-	 * The filters on a phone: a row for each saying what is chosen, and one filter's values in place
-	 * of the rows when its row is pressed.
-	 */
 	import { tick, type Snippet } from 'svelte';
 	import { Button, Pressable, SectionHeading } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -15,7 +10,6 @@
 	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { answerEscape } from '$lib/shell/layers';
 
-	/** One filter's row: its name, its mark, and each value chosen in it. */
 	interface FacetLine {
 		key: string;
 		label: string;
@@ -25,15 +19,10 @@
 
 	interface Props {
 		rows: readonly FacetLine[];
-		/** Which filters stand first, and the press that says so. */
 		pins: { pinned: (key: string) => boolean; toggle: (key: string) => void };
-		/** Filters this wall does not offer, each with why. */
 		greyed: readonly { type: string; label: string; icon: IconName; why: string }[];
-		/** The filter whose values are drawn, `SAVED` for the saved filters, or null for the rows. */
 		opened: string | null;
-		/** How many saved filters this wall has. */
 		saved: number;
-		/** A saved filter is being edited, so it is drawn under the rows that edit it. */
 		editing: boolean;
 		values: Snippet<[string]>;
 		foot?: Snippet;
@@ -60,7 +49,6 @@
 		box?.querySelector<HTMLElement>('.back button')?.focus({ preventScroll: true });
 	}
 
-	/** Back to the rows, where they were left. */
 	async function back(): Promise<void> {
 		opened = null;
 		await tick();
@@ -69,10 +57,8 @@
 		rows.find((one) => one.dataset.facet === left.key)?.focus({ preventScroll: true });
 	}
 
-	/* Over the sheet's own, so Back leaves one filter first and the sheet next. */
 	closesOnBack({ open: () => opened !== null, close: () => void back() });
 
-	/** Pinned or not, its row moves; the focus goes with it. */
 	async function pin(key: string): Promise<void> {
 		pins.toggle(key);
 		await tick();
@@ -86,7 +72,6 @@
 		return answerEscape(() => void back());
 	});
 
-	/* The rows are what a draft is edited with. */
 	$effect(() => {
 		if (editing && opened === SAVED) opened = null;
 	});
@@ -189,7 +174,6 @@
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/* Two presses to a row: the filter, and its pin at the end. */
 	.line {
 		display: flex;
 		align-items: center;
@@ -204,7 +188,6 @@
 		flex: none;
 	}
 
-	/* A finger's height and a little more: the rows are the whole of the sheet. */
 	.facet-rows :global(.facet-row),
 	.greyed {
 		display: flex;
@@ -229,7 +212,6 @@
 		flex: none;
 	}
 
-	/* The end of the line is what is chosen, cut before the filter's own name is. */
 	.says {
 		flex: 1;
 		min-inline-size: 0;

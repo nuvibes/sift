@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Sift learns from a face is a FACIAL FINGERPRINT, said in full wherever a person reads it.
-
-"Fingerprint" already names a file's identity and a song's, so a face's is said in full, and the
-code's words ("face description", "face pack") are never the screen's. The wrong phrasings are
-`wrong_words` in `tests/gates/data/vocabulary.json`, proved on planted sentences; on the face and
-sharing screens every "fingerprint" must be the facial one.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ pytestmark = [pytest.mark.regression, pytest.mark.unit]
 
 CLIENT = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
-#: The screens about faces and about sharing them, where a fingerprint can only be a face's.
 FACE_SHARING_SCREENS = (
     "lib/settings-ui/Faces.svelte",
     "lib/settings-ui/FacesLists.svelte",
@@ -30,12 +22,10 @@ FACE_SHARING_SCREENS = (
     "lib/swap/HeldFaces.svelte",
 )
 
-#: A fingerprint not said as a facial one.
 _BARE = re.compile(r"(?<!facial )\bfingerprints?\b", re.IGNORECASE)
 
 
 def _bare_on(source: str, where: str) -> list[str]:
-    """Every readable sentence on a face-sharing screen with a fingerprint not said in full."""
     return [
         phrase.strip()
         for phrase in _phrases(source, has_markup=not where.endswith(".ts"))
@@ -50,7 +40,6 @@ def test_the_wrong_names_for_a_facial_fingerprint_are_refused_on_any_screen() ->
         ('label="Import a face pack"', "lib/settings-ui/Faces.svelte"),
     ):
         assert offences(source, where), f"{where}: {source}"
-    # And the right one passes.
     assert not offences("<p>Sift sends their facial fingerprints.</p>", "lib/swap/X.svelte")
 
 

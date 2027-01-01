@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Photo Set being deleted is read as though it were gone, whoever asks and however, while its
-row and its pictures are still there."""
 
 from __future__ import annotations
 
@@ -65,7 +63,6 @@ async def _a_set(database: Database, name: str, *assets: str, tag: str | None = 
 
 
 async def _reads(access: Repository, viewer: Viewer, world: World, going: str) -> dict[str, object]:
-    """Every read of Photo Sets there is, asked about the one going."""
     added = EntityNarrowing.of("photo_set", {"added": ["..2100-01-01"]})
     reads: dict[str, object] = {
         f"the wall by {sort}": await access.list_photo_sets(viewer, limit=50, sort=sort)
@@ -95,13 +92,11 @@ async def test_a_set_being_deleted_is_read_as_one_that_is_gone(
     await _shared(temp_db, world, actors)
     await _a_set(temp_db, "stays", world.twin)
     await _a_set(temp_db, "stays empty")
-    # Hidden, it keeps its pictures from the other sets' counts until each is let go.
     shared = () if hidden else (world.solo, world.twin)
     going = await _a_set(temp_db, "going", world.loose, *shared, tag=world.tag)
     if hidden:
         for one in (actors.admin, actors.guest):
             await hide(temp_db, "photo_set", going, one.id)
-    # The control: somebody is shown it everywhere before its delete begins.
     open_eyes = replace(actors.admin, show_hidden=True)
     before = await _reads(access, open_eyes, world, going)
     assert all(going in repr(one) or name in ("its place", "one card a page") or "by " in name
@@ -129,19 +124,16 @@ async def test_an_empty_set_being_deleted_is_off_an_admins_total(
     await temp_db.execute(_BEGIN, (going,))
     page = await access.list_photo_sets(actors.admin)
     assert ([one.id for one in page.items], page.total) == ([world.photo_set], 1)
-    # A guest was never shown it, so nothing comes off theirs.
     assert (await access.list_photo_sets(actors.guest)).total == 1
 
 
 async def test_a_plain_wall_asks_a_few_steps_a_set_about_deletes(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """With nothing being deleted, against the same statement without the rule."""
     many = 200
     async with temp_db.write() as connection:
         for at in range(many):
             await connection.execute(_SET, (new_id(), f"set {at:03}", f"set {at:03}"))
-    # The statement and its binds as the wall itself asks them.
     asked: list[tuple[str, dict[str, object]]] = []
     fetch = temp_db.fetch_all
 
@@ -158,7 +150,7 @@ async def test_a_plain_wall_asks_a_few_steps_a_set_about_deletes(
     counted = Counted(temp_db.path)
     try:
         await counted.fetch_all(sql, params)
-        # nosemgrep: sift-no-string-built-sql (the same constant text with its one rule taken out)
+        # nosemgrep: sift-no-string-built-sql
         await counted.fetch_all(sql.replace(rule, "1"), params)
     finally:
         counted.connection.close()

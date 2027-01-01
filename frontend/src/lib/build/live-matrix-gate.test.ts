@@ -1,10 +1,3 @@
-/** What the live-matrix gate refuses.
- *
- * `scripts/check_live_matrix.js` holds every screen's row in `lib/library/live-matrix.ts` to hearing
- * the bells for what it draws. Each case is a row and a screen written for the purpose, run through
- * exactly the judgement the build runs.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { bellsOf, judgeRow, rereadsOnOpinion } from '../../../scripts/check_live_matrix.js';
@@ -16,7 +9,6 @@ const THINGS = {
 	counts: ['libraryChanges', 'settled']
 };
 
-/** A screen made of the given files, read as `bellsOf` reads them. */
 function screen(files: Record<string, string>) {
 	const read = (path: string) => files[path] ?? '';
 	return {

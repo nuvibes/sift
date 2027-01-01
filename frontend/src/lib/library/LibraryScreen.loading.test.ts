@@ -1,4 +1,3 @@
-/* The Folders pane while its folders are read: its own headings, and only the rows as blocks. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

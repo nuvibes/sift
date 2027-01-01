@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""`GET /api/insights`: the page for one period, as the server says it."""
 
 from __future__ import annotations
 
@@ -53,15 +52,12 @@ __all__ = [
 router = APIRouter(tags=["insights"])
 
 
-#: The spans the tabs offer, as the address spells them.
 Span = Literal["day", "week", "month", "year", "all"]
 
 
-#: How many recaps the page's recaps block lists; every one is on the recaps screen.
 RECAPS_LISTED = 12
 
 
-#: The metrics the page reads for anybody, and the ones it reads for an admin as well.
 PAGE_METRICS = frozenset(
     {
         "viewed_ms",
@@ -100,9 +96,6 @@ PAGE_METRICS = frozenset(
 )
 
 
-#: Which clock the reader writes a time of day on: the key the appearance settings register it
-#: under, read here through the preference seam because a slice does not import the slice that
-#: registers it. `test_api` holds the two spellings together.
 CLOCK_KEY = "appearance.clock"
 
 
@@ -117,9 +110,6 @@ async def _ever_sat(database: Database, user_id: str) -> bool:
 async def _first_sentences(
     access: Repository, page: Page, blocks: Sequence[InsightsBlock], ever: bool
 ) -> list[list[HistoryPiece]]:
-    """Up to three statements, by the fixed order of interest (viewing, then organizing, then the
-    library), each only past its floor. A guest nothing is shared with, and a User who has viewed
-    nothing yet, are told so instead."""
     viewer, book = page.viewer, page.book
     if not viewer.is_admin and not ever:
         permitted, _concealed = await access.visible_counts(viewer)
@@ -139,8 +129,6 @@ async def _first_sentences(
 
 
 async def clock_of(settings: SettingsSeam, viewer: Viewer) -> st.Clock:
-    """The clock this reader writes a time of day on. Anything but "24" is the default, which is
-    what an unset or retired value means, the same reading the browser's own store makes."""
     return "24" if await settings.get_user(viewer.id, CLOCK_KEY) == "24" else "12"
 
 

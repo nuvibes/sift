@@ -20,7 +20,6 @@ beforeEach(() => {
 	writeText.mockReset();
 	Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 	vi.spyOn(toasts, 'show').mockReturnValue(1);
-	/* The button is drawn only where a page gives it a place, so it is pressed on one. */
 	drilldown.open(
 		'scan settings',
 		createRawSnippet(() => ({ render: () => '<p>rows</p>' })),

@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Take back folder-given names that a folder named for somebody else gave, from the console.
-
-Run with Sift closed (it refuses a library open in a running Sift), on one library's data folder:
-
-    python -m sift.wiring.folder_names --data-dir <folder>            (says what it would do)
-    python -m sift.wiring.folder_names --data-dir <folder> --apply    (does it)
-
-`--apply` needs a backup of the library finished in the last hour, or `--i-have-a-backup`.
-Each folder taken back gets one line on History, with an Undo, under the admin running it.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +19,6 @@ from sift.slices.backup import BACKUP_RUN
 from sift.slices.suggestions.misfiled import FolderToPutRight, MisfiledNames
 from sift.slices.suggestions.store import Store
 
-#: How recent a finished backup must be for `--apply` to go ahead without the flag.
 BACKUP_WITHIN_SECONDS = 3600
 
 _ADMINS = "SELECT id, username FROM users WHERE role = 'admin' ORDER BY id"
@@ -37,11 +26,10 @@ _VERSIONS = "SELECT component, version FROM schema_version"
 
 
 class Refused(Exception):
-    """Something the operator can put right before running again."""
+    pass
 
 
 async def admin_running(database: Database, username: str | None) -> str:
-    """The admin the History lines are written under: the only one, or the one named."""
     admins = [(str(row["id"]), str(row["username"])) for row in await database.fetch_all(_ADMINS)]
     if username is not None:
         for user_id, name in admins:
@@ -55,7 +43,6 @@ async def admin_running(database: Database, username: str | None) -> str:
 
 
 async def schema_current(database: Database) -> None:
-    """Refuse a library this version of Sift has not opened yet: its tables may differ."""
     on_disk = {
         str(row["component"]): int(row["version"]) for row in await database.fetch_all(_VERSIONS)
     }
@@ -67,7 +54,6 @@ async def schema_current(database: Database) -> None:
 
 
 async def backed_up(database: Database, *, now: float) -> bool:
-    """Whether a backup of this library finished in the last hour."""
     runs = await JobQueue(database).newest_of(BACKUP_RUN, limit=10)
     return any(
         run.state is JobState.DONE and now - run.updated_at <= BACKUP_WITHIN_SECONDS for run in runs
@@ -75,8 +61,6 @@ async def backed_up(database: Database, *, now: float) -> bool:
 
 
 def said(planned: Sequence[FolderToPutRight]) -> list[str]:
-    """The plan as lines: each folder with something to do, its totals, then the folders where
-    every such name is kept."""
     acting = [one for one in planned if one.acts]
     quiet = [one for one in planned if not one.acts]
     lines = ["remove  face-on-file  face-in-zip  right-copy  answer  folder -> person"]
@@ -114,7 +98,6 @@ async def run(
     data_dir: Path,
     clock: Callable[[], float] = time.time,
 ) -> int:
-    """Plan, say it, and with `apply` do it; how many names were removed."""
     await schema_current(database)
     user_id = await admin_running(database, username)
     proposals = faces.Store(database, data_dir=data_dir)
@@ -144,8 +127,6 @@ async def run(
 
 
 class _Proposals:
-    """The face side's may-be cards for a folder, as `MisfiledNames` takes them back."""
-
     def __init__(self, store: faces.Store) -> None:
         self._store = store
 

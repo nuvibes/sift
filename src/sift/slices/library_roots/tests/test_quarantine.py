@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The quarantine directory, read and aged out. `resolve` decides which file a delete may touch,
-from a name taken out of a URL, so it must refuse every way out of the directory."""
 
 from __future__ import annotations
 
@@ -30,15 +28,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
 
 
 def put(settings: Settings, name: str, *, note: dict[str, object] | None = None) -> Path:
-    """A quarantined file, with the note the ingress gate would have written beside it."""
     target = settings.quarantine_dir / name
     target.write_bytes(b"refused bytes")
     if note is not None:
         target.with_name(target.name + NOTE_SUFFIX).write_text(json.dumps(note), encoding="utf-8")
     return target
-
-
-# --- what the screen is shown -------------------------------------------------------------
 
 
 def test_a_file_is_listed_with_the_reason_written_beside_it(settings: Settings) -> None:
@@ -66,19 +60,12 @@ def test_a_file_is_listed_with_the_reason_written_beside_it(settings: Settings) 
 
 
 def test_the_note_is_not_listed_as_a_file_of_its_own(settings: Settings) -> None:
-    """It describes the file beside it. Listed separately it would double every row and offer a
-    Delete button pointed at an explanation."""
     put(settings, "abc-payload.mp4", note={"reason": "not_decodable"})
 
     assert [one.id for one in quarantine.listing(settings)] == ["abc-payload.mp4"]
 
 
 def test_a_file_with_no_note_is_still_listed_and_says_so(settings: Settings) -> None:
-    """Quarantined before notes existed, or one whose note could not be written.
-
-    Left out, the screen would show an empty quarantine over a directory with a file in it, which
-    is the exact failure the screen exists to fix, reintroduced by the fix.
-    """
     put(settings, "older-file.bin")
 
     (one,) = quarantine.listing(settings)
@@ -89,13 +76,9 @@ def test_a_file_with_no_note_is_still_listed_and_says_so(settings: Settings) -> 
 
 
 def test_a_directory_that_does_not_exist_is_an_empty_list_not_a_failure(tmp_path: Path) -> None:
-    """A fresh install has no quarantine folder until the first file needs one."""
     settings = Settings(SIFT_QUARANTINE_DIR=tmp_path / "never-made")
 
     assert quarantine.listing(settings) == []
-
-
-# --- which file a request may name --------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -113,11 +96,6 @@ def test_a_directory_that_does_not_exist_is_an_empty_list_not_a_failure(tmp_path
 def test_a_name_that_is_not_a_bare_filename_resolves_to_nothing(
     settings: Settings, name: str
 ) -> None:
-    """The whole of the defence on the delete route.
-
-    The name arrives in a URL. Every one of these would reach outside the directory if the path were
-    simply joined, and the route deletes what it is given.
-    """
     (settings.quarantine_dir.parent / "outside.txt").write_bytes(b"not yours")
 
     assert quarantine.resolve(settings, name) is None
@@ -125,11 +103,6 @@ def test_a_name_that_is_not_a_bare_filename_resolves_to_nothing(
 
 @POSIX_ONLY
 def test_a_symlink_pointing_out_of_the_directory_resolves_to_nothing(settings: Settings) -> None:
-    """A bare filename that is not a bare file.
-
-    The name passes every check on the string, so the resolved path is checked too: a link is the
-    one way the two answers differ.
-    """
     outside = settings.quarantine_dir.parent / "outside.txt"
     outside.write_bytes(b"not yours")
     (settings.quarantine_dir / "innocent.txt").symlink_to(outside)
@@ -140,7 +113,6 @@ def test_a_symlink_pointing_out_of_the_directory_resolves_to_nothing(settings: S
 
 @WINDOWS_ONLY
 def test_a_junction_pointing_out_of_the_directory_resolves_to_nothing(settings: Settings) -> None:
-    """A junction out of the directory resolves to nothing: only the resolved path shows it."""
     outside = settings.quarantine_dir.parent / "outside"
     outside.mkdir()
     (outside / "not-yours.txt").write_bytes(b"not yours")
@@ -153,20 +125,15 @@ def test_a_junction_pointing_out_of_the_directory_resolves_to_nothing(settings: 
 def test_a_name_dressed_up_as_a_path_is_refused_before_the_disk_is_touched(
     settings: Settings,
 ) -> None:
-    """`./abc.mp4` is refused though it resolves correctly: the contract is a bare filename."""
     put(settings, "abc-payload.mp4")
 
     assert quarantine.resolve(settings, "./abc-payload.mp4") is None
 
 
 def test_a_real_file_in_the_directory_resolves(settings: Settings) -> None:
-    """The known positive. Without it every refusal above could be this returning None always."""
     put(settings, "abc-payload.mp4")
 
     assert quarantine.resolve(settings, "abc-payload.mp4") is not None
-
-
-# --- removing, and ageing out --------------------------------------------------------------
 
 
 def test_removing_takes_the_note_with_the_file(settings: Settings) -> None:
@@ -194,8 +161,6 @@ def test_ageing_out_removes_only_what_is_older_than_the_rule(settings: Settings)
 
 
 class _Context:
-    """The two things the sweep tells a job's row: how far it got, and what it did."""
-
     def __init__(self) -> None:
         self.note = ""
 
@@ -222,8 +187,6 @@ class _Preferences:
 async def test_the_sweep_ages_files_out_by_the_days_maintenance_keeps_them(
     settings: Settings, keep_days: int, left: list[str]
 ) -> None:
-    """The task reads `Settings > Maintenance` when it runs: thirty days takes the forty-day file,
-    and zero, which keeps everything, takes nothing."""
     import time
     from typing import Any, cast
 
@@ -246,11 +209,6 @@ async def test_the_sweep_ages_files_out_by_the_days_maintenance_keeps_them(
 def test_zero_days_keeps_everything_rather_than_emptying_the_directory(
     settings: Settings,
 ) -> None:
-    """The off switch.
-
-    Read literally, "keep for zero days" means delete everything now, which is nobody's intention
-    when they type it into a box labelled how long to keep things, and is unrecoverable.
-    """
     put(settings, "old.mp4", note={"quarantined_at": 1})
 
     assert quarantine.prune(settings, keep_days=0, now=1_700_000_000.0) == 0
@@ -258,8 +216,6 @@ def test_zero_days_keeps_everything_rather_than_emptying_the_directory(
 
 
 def test_a_file_with_no_note_still_ages_out(settings: Settings) -> None:
-    """Otherwise the files that predate notes are the ones that stay for ever, which is backwards:
-    they are the oldest things in the directory."""
     old = put(settings, "older-file.bin")
     import os
 
@@ -269,18 +225,9 @@ def test_a_file_with_no_note_still_ages_out(settings: Settings) -> None:
     assert quarantine.listing(settings) == []
 
 
-# --- what the directory can hold besides files ------------------------------------------------
-
-
 def test_a_note_that_cannot_be_read_leaves_the_file_listed_and_unexplained(
     settings: Settings,
 ) -> None:
-    """A note truncated by a full disk, or written by a version that wrote something else.
-
-    The file is still listed and still says the reason is not known, which is the whole promise of
-    this screen: dropping it because its note is unreadable would hide the file with the worst
-    provenance in the directory.
-    """
     target = put(settings, "abc-payload.mp4")
     target.with_name(target.name + NOTE_SUFFIX).write_text("{not json", encoding="utf-8")
 
@@ -302,8 +249,6 @@ def test_a_note_that_is_json_but_not_a_record_is_read_as_no_note(settings: Setti
 
 @POSIX_ONLY
 def test_a_link_pointing_at_nothing_is_not_listed(settings: Settings) -> None:
-    """The directory is on disk and Sift is not the only thing that can write to it. A link with
-    nothing behind it has no size and no age, so there is nothing to draw and nothing to say."""
     (settings.quarantine_dir / "dangling.mp4").symlink_to(settings.quarantine_dir / "gone.mp4")
     put(settings, "real.mp4")
 
@@ -321,10 +266,6 @@ def test_a_folder_in_the_directory_is_not_listed_as_a_file(settings: Settings) -
 def test_a_link_that_points_at_itself_resolves_to_nothing_rather_than_failing(
     settings: Settings,
 ) -> None:
-    """`Path.resolve` reports a symlink loop by raising, and not with the error type everything
-    else here raises. Uncaught it would turn a bad filename into a failed request; what it means
-    is that the name leads nowhere, which is the same answer as any other unusable name.
-    """
     (settings.quarantine_dir / "a").symlink_to(settings.quarantine_dir / "b")
     (settings.quarantine_dir / "b").symlink_to(settings.quarantine_dir / "a")
 
@@ -333,15 +274,10 @@ def test_a_link_that_points_at_itself_resolves_to_nothing_rather_than_failing(
 
 
 @pytest.mark.skipif(
-    # `os.geteuid` does not exist on Windows, and this decorator runs at IMPORT time:
-    # reaching for it there fails the whole module before a test is collected.
     sys.platform == "win32" or os.geteuid() == 0,
     reason="root ignores the permission bits this relies on, and the permission bits this relies on are accepted and then ignored by Windows, so the folder stays readable and the refusal being tested never happens on Windows",
 )
 def test_a_file_that_cannot_be_deleted_is_reported_as_not_deleted(settings: Settings) -> None:
-    """A read-only quarantine directory, which is what a restored backup or a tightened mount
-    produces. Saying the file was removed when it is still there is the one answer that would send
-    somebody away believing a suspicious file is gone."""
     target = put(settings, "abc-payload.mp4", note={"reason": "not_decodable"})
     os.chmod(settings.quarantine_dir, 0o500)
     try:
@@ -353,8 +289,6 @@ def test_a_file_that_cannot_be_deleted_is_reported_as_not_deleted(settings: Sett
 
 
 def test_a_prune_that_ages_nothing_out_still_answers_zero(settings: Settings) -> None:
-    """The ordinary day. The job runs on a timer whether or not there is anything to do, so this
-    is the path it takes almost every time it runs."""
     put(settings, "recent.mp4", note={"quarantined_at": 1_699_999_000})
 
     assert quarantine.prune(settings, keep_days=30, now=1_700_000_000.0) == 0
@@ -362,8 +296,6 @@ def test_a_prune_that_ages_nothing_out_still_answers_zero(settings: Settings) ->
 
 
 def test_the_retention_rule_falls_back_where_nothing_usable_is_stored() -> None:
-    """One reader for both the screen that draws the rule and the job that acts on it, so the two
-    cannot disagree about how long files are kept."""
     assert quarantine.keep_days_from(7) == 7
     assert quarantine.keep_days_from("7") == 7
     assert quarantine.keep_days_from(None) == quarantine.DEFAULT_KEEP_DAYS
@@ -371,18 +303,11 @@ def test_the_retention_rule_falls_back_where_nothing_usable_is_stored() -> None:
 
 
 def test_a_negative_retention_rule_is_off_rather_than_the_default(settings: Settings) -> None:
-    """Somebody who typed one was turning the rule off. Quietly restoring thirty days would delete
-    the files they had just asked to keep, which is the one outcome that cannot be undone."""
     put(settings, "old.mp4", note={"quarantined_at": 1})
 
     assert quarantine.keep_days_from(-1) == 0
     assert quarantine.prune(settings, keep_days=quarantine.keep_days_from(-1)) == 0
     assert len(quarantine.listing(settings)) == 1
-
-
-# --- when the machine refuses --------------------------------------------------------------------
-#
-# The call is made to fail, since links and permission bits cannot be arranged on Windows.
 
 
 def _refuses(*_args: object, **_kwargs: object) -> object:
@@ -392,8 +317,6 @@ def _refuses(*_args: object, **_kwargs: object) -> object:
 def test_a_file_that_will_not_answer_when_asked_about_is_not_listed(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """There is nothing to draw: no size, no age, and no way to know whether it is even a file.
-    Leaving it off the list is the whole answer, and it must not take the screen down with it."""
     unreadable = put(settings, "unanswerable.mp4")
     put(settings, "real.mp4")
     real_stat = Path.stat
@@ -411,9 +334,6 @@ def test_a_file_that_will_not_answer_when_asked_about_is_not_listed(
 def test_a_name_the_machine_will_not_resolve_leads_nowhere_rather_than_failing(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Uncaught this would turn a bad filename into a failed request. What it means is that the
-    name leads nowhere, which is the same answer as any other unusable name, and the route in
-    front of it has to be able to say "there is no such file" without raising."""
     put(settings, "a.mp4")
     monkeypatch.setattr(Path, "resolve", _refuses)
 
@@ -424,8 +344,6 @@ def test_a_name_the_machine_will_not_resolve_leads_nowhere_rather_than_failing(
 def test_a_file_that_cannot_be_deleted_is_reported_as_not_deleted_on_any_platform(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Saying the file was removed while it is still there is the one answer that would send
-    somebody away believing a suspicious file is gone."""
     target = put(settings, "abc-payload.mp4", note={"reason": "not_decodable"})
     monkeypatch.setattr(Path, "unlink", _refuses)
 

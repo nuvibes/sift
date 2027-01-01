@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel's Sites and type columns read off stored counts: whole, per kind of file and
-per viewer's views, the same columns the files give after every kind of write, for every viewer;
-filled after start-up from where a stop left them; reading as many rows at two library sizes."""
 
 from __future__ import annotations
 
@@ -42,7 +39,6 @@ pytestmark = pytest.mark.anyio
 
 _FACETS = ("sites", "filetype")
 
-#: The resume setting the reads bind.
 _MINIMUM = 60_000
 
 _VIEW = (
@@ -79,16 +75,11 @@ async def _filed(db: Database, asset_id: str, *usernames: str) -> None:
 
 
 class _Shelf:
-    """What `files_of` made: the files, the Sites and the usernames."""
-
     def __init__(self, files: list[str], sites: dict[str, str], names: dict[str, str]) -> None:
         self.files, self.sites, self.names = files, sites, names
 
 
 async def files_of(db: Database, access: Repository, world: World, actors: Actors) -> _Shelf:
-    """`library`'s files given types and Sites: a network over two Sites, a Site hidden by the
-    admin and one under a hidden network for the guest, a file filed twice under one Site, a
-    username on no Site, an empty and a mixed-case type."""
     files = await library(db, access, world, actors)
     network = await _site(db, "Net")
     sites = {
@@ -130,8 +121,6 @@ def _opened(*more: Any) -> AssetFilter:
 
 
 async def columns_agree(access: Repository, actors: Actors) -> None:
-    """Each column of Sites and of types read its own way equals the one the counted statement gives:
-    unfiltered, under each set of kinds and under what the viewer opened."""
     asked: list[tuple[AssetFilter, AssetFilter]] = [
         (AssetFilter(), AssetFilter(where=_ALWAYS)),
         (_opened(), _opened(_ALWAYS)),
@@ -175,10 +164,8 @@ async def test_the_columns_are_the_counted_columns_for_every_viewer(
 ) -> None:
     shelf = await files_of(temp_db, access, world, actors)
     got = await access.facet_counts(actors.admin, "sites")
-    # Shut, the admin's hidden Site is left out, and the vaulted file filed twice under one Site.
     assert ("Near", 3) in [(one.value, one.count) for one in got]
     assert "Lone" not in [one.value for one in got]
-    # Open, a file filed twice under one Site counts once.
     shown = await access.facet_counts(replace(actors.admin, show_hidden=True), "sites")
     assert ("Near", 4) in [(one.value, one.count) for one in shown]
     types = await access.facet_counts(actors.admin, "filetype")
@@ -254,7 +241,6 @@ async def test_the_counts_are_the_facts_after_every_kind_of_write(
 
 
 async def _refill(temp_db: Database) -> None:
-    """The counts of the second set as an upgraded library has them: none, the fill not begun."""
     async with temp_db.write() as connection:
         for kind in bm.BY_FILE_KINDS:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
@@ -294,8 +280,6 @@ async def test_a_library_at_version_twenty_two_keeps_its_counts_and_fills_after_
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The version 23 step: the triggers rewritten, nothing rebuilt, the views counted, the marker
-    at nothing held, and run again it changes nothing; the fill makes the counts whole."""
     await files_of(temp_db, access, world, actors)
     async with temp_db.write() as connection:
         for kind in (*bm.BY_FILE_KINDS, *VIEWED_FILE_KINDS):

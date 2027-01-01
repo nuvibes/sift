@@ -1,4 +1,3 @@
-/* A PIN that was not saved: why it was not, what is kept in the boxes, and closing without one. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rules for where a folder's finished files go, and a Move to another disk, driven against the
-real application: an admin sets them and sees both folders' paths; a guest is turned away at the
-door and learns no path."""
 
 from __future__ import annotations
 
@@ -32,7 +29,6 @@ from .test_api import (
 
 pytestmark = [pytest.mark.integration]
 
-#: A folder inside the library folder, for Change location.
 TRIPS = "01HX0000000000000000000190"
 
 
@@ -97,7 +93,6 @@ def test_a_guest_is_refused_every_rule_route_and_learns_no_path(
 def test_a_rule_whose_folders_left_the_library_names_neither(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
-    """An empty path is the one way a rule says its folder is gone: a folder kept is never ''."""
     other = _two_libraries(client, library, tmp_path)
     sign_in(client, "admin")
     paths = {"folder_path": str(library), "target_path": str(other)}
@@ -162,7 +157,6 @@ def test_a_rule_that_would_move_files_twice_is_refused_in_a_sentence(
     assert "sift-field" not in inside_itself.headers
     assert outside.status_code == 409
     assert "isn't in your library" in outside.json()["detail"]
-    # Named, so the sheet can offer to add it as a library folder.
     assert outside.headers["sift-field"] == "target_path"
     unknown_source = client.put(
         "/api/organize/rules", json={"folder_path": str(tmp_path), "target_path": str(library)}

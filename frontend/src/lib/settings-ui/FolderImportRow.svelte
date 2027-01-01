@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The one row that imports a folder of people, from the press to the task's end. */
 	import { onMount } from 'svelte';
 	import { ChooseFile, FirstFewEach, Problem, ProgressBar, ShowMore } from '$lib/components/common';
 	import FolderSheet, { type ChosenFolder } from '$lib/library/FolderSheet.svelte';
@@ -15,17 +14,12 @@
 	import ActionRow from './ActionRow.svelte';
 
 	interface Props {
-		/** The row's address. */
 		id: string;
 		label: string;
 		help: string;
-		/** What the help leaves out, under "More about this". */
 		more?: string;
-		/** The press while nothing runs. */
 		action: string;
-		/** The press while the folder is being handed to Sift. */
 		busy: string;
-		/** Told once a task has been queued, so the screen can read what changes when it ends. */
 		onstarted?: () => void;
 	}
 
@@ -50,11 +44,8 @@
 
 	let open = $state(false);
 	let sheet = $state<FolderSheet>();
-	/* Under each count of the report, a first few of its files or folders and the next few a press. */
 	const fileSteps = new FirstFewEach();
-	/** The folder is being handed over: a path a moment, an upload as long as its photos take. */
 	let sending = $state<'path' | 'upload' | null>(null);
-	/** The device's own dialog has closed and the browser is reading the folder it was given. */
 	let reading = $state(false);
 	let stopping = $state(false);
 	let problem = $state<string | null>(null);
@@ -87,13 +78,11 @@
 	}
 
 	async function useChosen({ path, outside }: ChosenFolder): Promise<void> {
-		// Chosen outside the folders Sift has: the choice is the consent, as a library folder's is.
 		if (outside) await grants.ensure(path);
 		void start('path', () => importFolderByPath(path));
 	}
 
-	/* A browser hands over nothing until it has listed every file in the folder, which for a
-	 * gallery on a network share is half a minute with no event at all. */
+	// quirk: A browser fires no event while it lists the files of a chosen folder
 	function armReading(): void {
 		const settle = () => {
 			window.removeEventListener('focus', onFocus);
@@ -209,7 +198,6 @@
 </FolderSheet>
 
 <style>
-	/* The row's lines under its help, as the other rows of Settings > Faces draw theirs. */
 	.small {
 		margin: 0;
 		font: var(--text-body-sm);
@@ -224,8 +212,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* The files or folders under one count of the report, one to a line, a first few at a time:
-	   each list a gap from the one before and set in under its own heading. */
 	.files {
 		margin-block-start: var(--space-3);
 	}

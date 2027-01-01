@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A cross under a file that the server refuses: the row comes back in its place and the reason is
- * said once. And nothing the last file belonged to is left under the next picture. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

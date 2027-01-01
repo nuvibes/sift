@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files under a folder, as SQL a feature reads its own rows over, hold only what the viewer is
-shown, each file once a folder."""
 
 from __future__ import annotations
 
@@ -8,7 +6,6 @@ from dataclasses import replace
 
 import pytest
 
-# Imported for its tables: hiding a file writes the ledger, which the application always has.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.files_under import FILES_UNDER_FOLDERS, under_folders
@@ -19,7 +16,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _library(db: Database) -> None:
-    """`top` holds `deep`. `twice` has a copy in each, `inner` is in `deep`, `aside` in neither."""
     async with db.write() as c:
         await c.execute(
             "INSERT INTO library_roots (id, name, abs_path, created_at)"

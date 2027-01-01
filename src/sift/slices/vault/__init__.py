@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The vault: it conceals from the screen and does not encrypt; the access layer applies it."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ from sift.slices.vault.tuning import (
 )
 from sift.slices.vault.whole_selection import register_actions
 
-# Drawn in Privacy though auth owns the key. App-wide, so a guest cannot choose their own security.
 register_setting(
     key=SESSION_DAYS_KEY,
     scope="app",
@@ -35,7 +33,6 @@ register_setting(
     help="Choose how long you stay signed in to a browser.",
 )
 
-# Show nothing is the safer default: a gap on a screen still says something is hidden.
 register_setting(
     key=VAULT_CONCEALMENT_KEY,
     scope="user",
@@ -47,7 +44,6 @@ register_setting(
         "placeholder": "Shows that a hidden file is there, but not what it is",
     },
     section="Privacy and Security",
-    # It changes what a scoped read returns, so placeholders already drawn must be read again.
     changes_visibility=True,
     label="How Hidden hides files",
     disclosure=(
@@ -57,7 +53,6 @@ register_setting(
     help="Choose what you see while Hidden is locked.",
 )
 
-# The triggers default to soon and often. They run in the browser, the only place that sees them.
 register_setting(
     key=LOCK_AFTER_IDLE_KEY,
     read_by=ReadBy.CLIENT,
@@ -107,7 +102,6 @@ register_setting(
     ),
 )
 
-# Off by default: a PIN in place of the password is a trade nobody should get unasked.
 register_setting(
     key=APP_LOCK_ENABLED_KEY,
     scope="user",
@@ -139,7 +133,6 @@ register_setting(
 )
 
 __all__ = [
-    # For the composition root: auth owns the lock and does not import this slice.
     "APP_LOCK_ENABLED_KEY",
     "register_actions",
     "router",

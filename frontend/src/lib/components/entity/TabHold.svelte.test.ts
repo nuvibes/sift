@@ -1,9 +1,3 @@
-/*
- * An entity page's tabs across a change of wall: the wall being left stays over the new one, out
- * of reach, until the new one has its answer, so a press never shows an empty screen between two
- * full ones; and the new wall is drawn from the first moment, so it asks immediately.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import TabHoldHarness from './TabHoldHarness.svelte';
@@ -33,7 +27,6 @@ function draw(first: string) {
 	return { props, arrivals };
 }
 
-/** What is on screen: each wall's tab, and whether it is the one held over the chosen one. */
 function layers(): string[] {
 	return [...host.querySelectorAll('.layer')].map((layer) => {
 		const tab = layer.querySelector('.wall')?.getAttribute('data-tab') ?? 'nothing';
@@ -58,13 +51,11 @@ describe('a tab on another wall', () => {
 
 		props.tab = 'people';
 		flushSync();
-		// Both walls are drawn: the new one asks immediately, under the old one, which is out of reach.
 		expect(layers()).toEqual(['files held', 'people']);
 		const held = host.querySelector<HTMLElement>('.layer.held');
 		expect(held?.inert || held?.hasAttribute('inert')).toBe(true);
 
 		arrivals.get('people')?.();
-		// The entrance is looked for two frames after the answer.
 		await vi.waitFor(() => {
 			flushSync();
 			expect(layers()).toEqual(['people']);
@@ -73,7 +64,6 @@ describe('a tab on another wall', () => {
 		watcher.disconnect();
 
 		expect(layers()).toEqual(['people']);
-		// Never a moment with no wall on screen.
 		expect(seen.every((one) => one.length > 0)).toBe(true);
 	});
 
@@ -119,7 +109,6 @@ describe('a tab on another wall', () => {
 });
 
 describe('the top bar while a wall is held', () => {
-	/** Each wall's tab, and whether it is told it is the one being left. */
 	function told(): string[] {
 		return [...host.querySelectorAll('.wall')].map(
 			(wall) =>
@@ -151,7 +140,6 @@ describe('the top bar while a wall is held', () => {
 });
 
 describe('a wall that publishes to the top bar', () => {
-	/* A held wall that published again would take the bar back, and then empty it when it goes. */
 	const guarded =
 		/if \(leaving\(\)\) return;\s*(const chosen = order;\s*)?(const kind = kindOf\(showing\);\s*)?screenBar\.publish\(mine/;
 

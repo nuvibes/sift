@@ -1,18 +1,3 @@
-/*
- * What the compression sheet promises before anything is encoded.
- *
- * Three claims are load-bearing and none of them can be read off the source:
- *
- * 1. It asks the server, and asks again when the target changes. A panel answering from a first
- *    reply would describe a target nobody chose.
- * 2. A file that cannot meet the target is named, with its own reason, and the button does not
- *    offer to compress it. A single banner over forty files says nothing anybody can act on.
- * 3. "Go ahead anyway" starts unticked every time it opens, so forcing one file never forces forty.
- *
- * Rendered rather than read: matching an expression out of the component is a second copy of the
- * component, not a check.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -45,10 +30,6 @@ vi.mock('$lib/library/compress.svelte', async (importOriginal) => ({
 	waitForSample: answers.waitForSample
 }));
 
-/* The chooser is a listbox that positions itself against its trigger, which needs a layout jsdom
-   does not have: the trigger clicks and no options ever appear. Replaced by the smallest thing
-   with the same effect on this component: something that hands a value back the way choosing one
-   does. What it looks like is tested where that component lives. */
 const picker = vi.hoisted(() => ({
 	props: null as { value: string; onValueChange?: (value: string) => void } | null
 }));
@@ -113,7 +94,6 @@ async function render(assetIds = ['a1']) {
 	const props = reactiveProps({ open: true, assetIds });
 	mount(CompressDialog, { target: host, props });
 	flushSync();
-	// The sheet asks the moment it opens, and the answer lands a microtask later.
 	await Promise.resolve();
 	await Promise.resolve();
 	flushSync();
@@ -121,12 +101,6 @@ async function render(assetIds = ['a1']) {
 }
 
 function button(): HTMLButtonElement | undefined {
-	// Case-insensitive because the label says what it will do, and when it will do nothing it says
-	// that instead of offering to compress no files.
-	//
-	// `:not(.tick)` because the insist row is a button too (the whole row is the control, so the
-	// box inside it is only a picture of the state) and it says "Compress them anyway", which
-	// would match this before the confirm does.
 	return [...document.querySelectorAll('button:not(.tick)')].find((one) =>
 		/compress/i.test(one.textContent ?? '')
 	) as HTMLButtonElement | undefined;
@@ -233,7 +207,6 @@ describe('the compression sheet', () => {
 
 		expect(document.body.textContent).toContain('clip.mp4 is 2h 14m of 3840x2160 video.');
 		expect(document.body.textContent).toContain('other.mp4 is 9m of 3840x2160 video.');
-		// And it ends in an alternative rather than a dead end.
 		expect(document.body.textContent).toContain('700 MB');
 	});
 
@@ -260,10 +233,7 @@ describe('the compression sheet', () => {
 		);
 		await render();
 
-		/* The whole ROW is the control and the box inside it is a picture of the state, so what
-		   is pressed and what is read are the row's: `aria-pressed`, on the `Pressable`. */
 		const insist = [...document.querySelectorAll('.tick')].at(-1) as HTMLButtonElement | undefined;
-		// Unticked when it opens. The person insisting is the whole point of it being here.
 		expect(insist?.getAttribute('aria-pressed')).toBe('false');
 
 		insist!.click();
@@ -310,8 +280,6 @@ describe('the compression sheet', () => {
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
 			"clip.mp4 is already 8.0 MB or smaller, so there's nothing to compress."
 		);
-		// And does not offer to compress it. The server skips a file that already fits, so a button
-		// counting it promises work that the message afterwards says did not happen.
 		expect(button()?.disabled).toBe(true);
 		expect(button()?.textContent).toContain('Nothing to compress');
 	});
@@ -351,15 +319,12 @@ describe('the compression sheet', () => {
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
 			"2 files are already 8.0 MB or smaller, so there's nothing to compress."
 		);
-		// And which two.
 		expect([...document.querySelectorAll('.capped-list li')].map((one) => one.textContent)).toEqual(
 			['clip.mp4', 'other.mp4']
 		);
 	});
 
 	it('counts only the files it is actually going to encode', async () => {
-		// Four selected: one already fits, one cannot be made that small, two will be encoded. The
-		// button has to say two: eligible is four and neither of the first two is going to happen.
 		answers.preflight.mockResolvedValue(
 			reply({
 				files: [
@@ -377,7 +342,6 @@ describe('the compression sheet', () => {
 
 		expect(button()?.textContent).toContain('Compress 2 files');
 
-		// Insisting brings back the one that cannot be met, and not the one there is nothing to do to.
 		const insist = [...document.querySelectorAll('.tick')].at(-1) as HTMLButtonElement | undefined;
 		insist!.click();
 		flushSync();
@@ -395,8 +359,6 @@ describe('the compression sheet', () => {
 	});
 
 	it('promises in words that nothing already there is replaced', async () => {
-		// The one thing about this verb somebody could be wrong about, and the reason there is no
-		// overwrite. It is stated on the sheet rather than left to be inferred from its absence.
 		await render();
 		expect(document.body.textContent).toMatch(/in the same folder/);
 		expect(document.body.textContent).toMatch(/originals?, which doesn't change/);
@@ -493,8 +455,6 @@ describe('the sample', () => {
 	});
 
 	it('is not offered over a selection', async () => {
-		// A sample of forty is a sample of one of them, presented as if it said something about the
-		// other thirty-nine.
 		answers.preflight.mockResolvedValue(
 			reply({ files: [verdict(), verdict({ asset_id: 'a2' })], eligible_count: 2 })
 		);
@@ -544,8 +504,6 @@ describe('the tick rows', () => {
 		applyStyles(pressable, tick);
 		applyStyles(source, tick.closest('.panel'));
 
-		/* A chart's label under its bar writes `.tick` too, and is centred as text: laid out as a
-		   flex row, its words sit at the start instead. */
 		const chart = document.createElement('div');
 		document.body.append(chart);
 		mount(KindBars, {
@@ -557,7 +515,6 @@ describe('the tick rows', () => {
 		});
 		flushSync();
 		const axis = chart.querySelector('.tick') as HTMLElement;
-		// KindBars draws through BarChart, whose stylesheet is where `.tick` is laid out.
 		applyStyles(barChart, axis);
 
 		expect(getComputedStyle(tick).display).toBe('flex');

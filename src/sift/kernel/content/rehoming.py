@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder of one library folder registered as a library folder of its own, in one write.
-
-The folder rows keep their ids, so whatever names them (a share, a concealment, People given to the
-folder, a Site's download folder, a rule) stays with them. What reached the folder from above it (a
-share or restriction of a folder holding it, or of its library folder, and Hidden) is given to the
-folder itself, for exactly the users it reached, so nobody sees more or less of it than before,
-whichever library folder each file's row names while the files move."""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ from sift.kernel.content.transfers import FolderChange
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 
-#: More to write in the same transaction, given the change: what a feature keeps per library folder.
 Inherit = Callable[[Connection, FolderChange], Awaitable[None]]
 
 _ROOTS = "SELECT id, name, abs_path FROM library_roots"
@@ -28,7 +20,6 @@ _INSERT_ROOT = (
     "INSERT INTO library_roots (id, name, abs_path, kind, created_at) VALUES (?, ?, ?, ?, ?)"
 )
 
-# Who a grant of one effect reached the folder through, from a folder holding it or its library.
 _REACHED_FROM_ABOVE = """
 SELECT DISTINCT g.subject_user_id AS user_id FROM acl_grants g
  WHERE g.effect = ?
@@ -45,7 +36,6 @@ ON CONFLICT (object_type, object_id, subject_user_id, effect) DO NOTHING
 RETURNING id
 """
 
-# A grant given here stands as a group's alone where every grant it came down from did.
 _AS_THE_GROUPS = """
 INSERT INTO acl_grants_by_group (grant_id)
 SELECT :made WHERE NOT EXISTS (
@@ -57,7 +47,6 @@ SELECT :made WHERE NOT EXISTS (
           OR (g.object_type = 'root' AND g.object_id = :root))
      AND NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id))
 """
-# And each group that reached the folder from above is given the folder itself.
 _GIVE_THE_GROUPS = """
 INSERT OR IGNORE INTO acl_group_grants
        (group_id, object_type, object_id, effect, created_at, made)
@@ -85,7 +74,6 @@ ON CONFLICT (folder_id, user_id) DO UPDATE SET
     updated_at = excluded.updated_at
 """
 
-# Parents before children, row by row, so each folder joins a tree already in the new library.
 _BELOW = """
 SELECT id, rel_path FROM folders
  WHERE root_id = ? AND substr(rel_path, 1, ?) = ?
@@ -96,7 +84,6 @@ _REHOME = "UPDATE folders SET root_id = ?, rel_path = ? WHERE id = ?"
 
 
 def overlap_refusal(target: Path, roots: Sequence[tuple[str, str]]) -> str | None:
-    """Why a library folder can't be at `target`, given every library folder as (name, path)."""
     for name, abs_path in roots:
         if overlaps(target, Path(abs_path)):
             return (
@@ -116,8 +103,6 @@ async def register(
     inherit: Sequence[Inherit] = (),
     then: tuple[str, tuple[Any, ...]],
 ) -> None:
-    """Make the folder of `change` the library folder it becomes, with `then` in the same write.
-    Refused with `RootOverlap`, nothing written, where another library folder took the place."""
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         roots = [
             (str(row["name"]), str(row["abs_path"]))
@@ -129,7 +114,6 @@ async def register(
         await connection.execute(
             _INSERT_ROOT, (change.to_root_id, name, change.to_abs_path, kind.value, now)
         )
-        # Read while the folder still hangs under the library folder it leaves.
         await _give_what_reached_it(connection, change, now=now)
         await _rehome_folders(connection, change, name=name)
         for one in inherit:

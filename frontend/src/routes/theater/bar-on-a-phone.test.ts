@@ -1,4 +1,3 @@
-/* Theater on a phone says it needs a wider window and puts nothing of the wall's on the bar. */
 import { expect, it } from 'vitest';
 
 import source from './+page.svelte?raw';

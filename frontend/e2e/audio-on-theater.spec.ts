@@ -1,6 +1,3 @@
-/* The Audio player on Theater: beside the wall's bar at the end it was left at, never over it, and
- * back in its own place on the way out. Only a browser lays the two out; the library is intercepted
- * and the clip's stream refused, so no real media is needed. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
@@ -29,7 +26,6 @@ const json = (body: unknown) => ({
 	body: JSON.stringify(body)
 });
 
-/** The account's interface answers, kept per test: every browser test shares one admin. */
 async function serve(page: Page): Promise<Record<string, string>> {
 	const state = await tipsSeen(page);
 	await page.route('**/api/assets?*', (route) =>
@@ -72,8 +68,6 @@ async function serve(page: Page): Promise<Record<string, string>> {
 const player = (page: Page) => page.locator('section.mini.bar');
 const theBar = (page: Page) => page.locator('.stage-bar');
 
-/** The clip to the Audio player from the library, then to Theater through the rail, so the same
- *  player carries on rather than a reload starting the app again. */
 async function toTheater(page: Page) {
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
@@ -85,8 +79,6 @@ async function toTheater(page: Page) {
 	await wake(page);
 }
 
-/* The bar answers the band at the wall's foot; two moves, as a pointer put back where it is
-   reports nothing. Retried as a whole, since an idle clock can hide the bar again. */
 async function wake(page: Page) {
 	await expect(async () => {
 		const wall = (await page.locator('.wall').boundingBox())!;
@@ -96,7 +88,6 @@ async function wake(page: Page) {
 	}).toPass({ timeout: 20_000 });
 }
 
-/** Both boxes once they have stopped moving: two readings that agree. */
 async function boxes(page: Page) {
 	let last = '';
 	for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -155,7 +146,6 @@ test('is back in its own place on the way out of Theater', async ({ page }) => {
 	await expect(player(page).getByRole('button', { name: 'Open mini player' })).toBeVisible();
 });
 
-/** The clip to the mini player from the library, then to Theater with it still playing. */
 async function theMiniPlayerOnTheater(page: Page) {
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
@@ -177,8 +167,6 @@ for (const size of [
 		await page.setViewportSize(size);
 		await serve(page);
 		await theMiniPlayerOnTheater(page);
-		/* The wall travels back from the full screen to its place; the player stands by the place. */
-		/* Asked of the box itself, so a browser that refuses says why. */
 		await page.locator('.screen-box').evaluate((box) => box.requestFullscreen());
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 		await page.evaluate(() => document.exitFullscreen());

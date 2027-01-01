@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file whose storage stopped answering while it was read again is not judged: no verdict says
-its bytes are broken, and the pass stops for the storage rather than stepping over the file."""
 
 from __future__ import annotations
 

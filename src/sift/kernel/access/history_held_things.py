@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many acts naming each thing of a press a User's Hidden holds back by a file, kept beside the
-press's own sums (`history_held_presses`), so a line is told apart by its things, never its acts.
-
-A file in that Hidden has no row here: it is off every line whatever its acts, and the press's row
-counts it. No name and no moment is kept: those of the things a line shows are sought when it is
-read (`history_held_lines`).
-"""
 
 from __future__ import annotations
 
@@ -15,7 +8,6 @@ from sift.kernel.access.history_held_by import put
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 
-# `about`: 1 for a thing the acts were about, 0 for one they were done with.
 THINGS_TABLE: Final = """CREATE TABLE IF NOT EXISTS workbench_held_things (
   press_id TEXT NOT NULL,
   user_id  TEXT NOT NULL,
@@ -30,16 +22,13 @@ THINGS_TABLE: Final = """CREATE TABLE IF NOT EXISTS workbench_held_things (
 
 
 def untold(row: str) -> str:
-    """Whether the act `row` was no User's nor any task's."""
     return f"({row}.actor_id IS NULL)"
 
 
 def stands(row: str) -> str:
-    """Whether the act `row` is a receipt nobody has taken back."""
     return f"({row}.queue <> '{LEDGER_QUEUE}' AND {row}.reversed_at IS NULL)"
 
 
-# Whether the thing is anything but a file in the Hidden of the User `{{U}}`.
 _KEPT = """NOT ({{KIND}} = 'asset' AND EXISTS (SELECT 1 FROM workbench_held_files hf
                  WHERE hf.user_id = {{U}} AND hf.file_id = {{THING}}))"""
 _INTO = "INSERT INTO workbench_held_things (press_id, user_id, about, kind, thing, acts)"
@@ -48,7 +37,6 @@ _THERE = """EXISTS (SELECT 1 FROM workbench_held_things t
                 WHERE t.press_id = g.press_id AND t.user_id = {{U}} AND t.about = g.about
                   AND t.kind = g.kind AND t.thing = g.thing)"""
 
-# A row for each thing of the act `{{ACT}}` and each User `{{USERS}}` selects, under `{{PRESS}}`.
 _OF_ACT = put(
     """SELECT {{PRESS}} AS press_id, u.user_id AS user_id, 0 AS about, d.object_kind AS kind,
        d.object_id AS thing
@@ -65,7 +53,6 @@ SELECT {{PRESS}}, u.user_id, 1, s.kind, s.subject_id
 
 
 def act_in(users: str, act: str, press: str) -> str:
-    """The act newly held back from the Users `users` selects: one act more of each of its things."""
     of_act = put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
     return (
         f"{_INTO} SELECT press_id, user_id, about, kind, thing, 1"  # noqa: S608
@@ -74,8 +61,6 @@ def act_in(users: str, act: str, press: str) -> str:
 
 
 def act_out(users: str, act: str, press: str) -> str:
-    """The act held back from them no more: each of its things sought by its own key, which an IN
-    over them would walk the table for."""
     of_act = put(_OF_ACT, USERS=users, ACT=act, PRESS=press)
     there = put(_THERE, U="g.user_id")
     return (
@@ -85,7 +70,6 @@ def act_out(users: str, act: str, press: str) -> str:
 
 
 def thing_in(users: str, press: str, about: int, kind: str, thing: str) -> str:
-    """One thing more named by an act held back from the Users `users` selects."""
     return (
         f"{_INTO} SELECT {press}, u.user_id, {about}, {kind}, {thing}, 1 FROM {users} u"  # noqa: S608
         f" WHERE {press} IS NOT NULL AND {kind} IS NOT NULL AND {thing} IS NOT NULL"
@@ -101,7 +85,6 @@ def thing_out(users: str, press: str, about: int, kind: str, thing: str) -> str:
     )
 
 
-#: A thing no act held back names any more.
 SPENT: Final = (
     "workbench_held_thing_spent",
     "AFTER UPDATE OF acts ON workbench_held_things WHEN NEW.acts <= 0",
@@ -109,8 +92,6 @@ SPENT: Final = (
     " AND about = NEW.about AND kind = NEW.kind AND thing = NEW.thing",
 )
 
-# --- a page of files counted in or out: `:acts` are the acts on one file or a few they alone hold,
-# each its press, and `:objects` what those were done with, each `press, kind, thing, acts` ---
 
 _OF_ACTS = put(
     """SELECT o.press_id AS press_id, 0 AS about, o.kind AS kind, o.thing AS thing, o.acts AS acts
@@ -144,7 +125,6 @@ SELECT g.press_id, :user, g.about, g.kind, g.thing, -SUM(g.acts) FROM ({{OF_ACTS
     ADDED=_ADDED,
 )
 
-# The acts naming each of `:files`, about it or done with it.
 NAMING: Final = """SELECT d.press_id AS press_id, 1 AS about, f.value AS file{{WHAT}}
   FROM json_each(:files) f
  CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = f.value
@@ -156,7 +136,6 @@ SELECT d.press_id, 0, f.value{{WHAT}}
  CROSS JOIN workbench_decisions d INDEXED BY ix_workbench_object
     ON d.object_kind = 'asset' AND d.object_id = f.value
  WHERE d.press_id IS NOT NULL{{AND}}"""
-#: Files now in Hidden themselves: no thing of a press any more.
 OWN_ROWS_OUT: Final = splice(
     """DELETE FROM workbench_held_things
  WHERE (press_id, user_id, about, kind, thing) IN (
@@ -166,8 +145,6 @@ OWN_ROWS_OUT: Final = splice(
 
 
 def own_rows_in(counted: str) -> str:
-    """Files out of Hidden: each a thing again of the acts naming it that `counted` finds another
-    file holding still."""
     return splice(
         """{{INTO}}
 SELECT press_id, :user, about, 'asset', file, COUNT(*) FROM ({{NAMING}})
@@ -179,7 +156,6 @@ SELECT press_id, :user, about, 'asset', file, COUNT(*) FROM ({{NAMING}})
 
 
 def things_of(held: str) -> str:
-    """The things of the acts `held` selects, each with its User and press, all counted at once."""
     return splice(
         """{{INTO}}
 SELECT press_id, user_id, about, kind, thing, COUNT(*) FROM (

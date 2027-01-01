@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An Undo that History already says is carried out though the account that pressed it is gone."""
 
 from __future__ import annotations
 

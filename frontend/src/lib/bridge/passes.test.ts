@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Every question the page asks the Sift app: answered from the app where it has the method, and
- * with an honest "no" in a browser or an older app. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bridge, canvasHex } from './index';
 
@@ -18,7 +16,6 @@ const ONLY_IN_THE_APP = { ok: false, refusal: 'This only works in the Sift app.'
 const NO_BROWSERS = { chosen: null, browsers: [] };
 const HAND = { asset: 'f1', at: 3, paused: false, shape: null };
 
-/* What is asked, the app's method for it, what it is handed, and the answer where there is no app. */
 const PASSES: [string, Asked, keyof Injected, unknown[], unknown][] = [
 	['suggestedLibrary', (on) => on.suggestedLibrary(), 'suggestedLibrary', [], null],
 	['chooseMode', (on) => on.chooseMode('client'), 'chooseMode', ['client'], ONLY_IN_THE_APP],
@@ -91,7 +88,6 @@ describe.each(PASSES)('%s', (_name, ask, method, handed, without) => {
 	});
 });
 
-/* What a control asks before it is drawn, and the one method it then calls. */
 const OFFERED: [keyof typeof bridge, keyof Injected][] = [
 	['canWriteClipboard', 'writeClipboard'],
 	['canSetUp', 'chooseMode'],

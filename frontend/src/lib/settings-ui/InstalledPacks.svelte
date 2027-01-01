@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Settings > Faces: the facial fingerprints files taken in, each with a Remove that takes out
-	 * only what that file brought, and an Undo on its toast. */
 	import { Button, ConfirmDialog } from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { onRecord } from '$lib/shell/when';
@@ -10,9 +8,7 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
-		/** Bumped by the pane after an import, so the list is read again. */
 		read: number;
-		/** A file went or came back, so the pane's other lists changed. */
 		onchanged: () => void;
 	}
 
@@ -113,7 +109,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* The name and its line on the left, the Remove on the right. */
 	.files {
 		margin: 0;
 		padding: var(--space-1) 0;

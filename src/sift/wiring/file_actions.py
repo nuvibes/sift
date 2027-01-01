@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything that removes, moves or produces a file."""
 
 from __future__ import annotations
 
@@ -47,7 +46,6 @@ def _build_media_edit(
     organizer: organize.Organizer,
     duplicates: dedup.DedupService,
 ) -> None:
-    # Producing a file: written only through the organizer seam, which never overwrites.
     compressor = media_edit.CompressService(
         store.database,
         store.access,
@@ -56,13 +54,11 @@ def _build_media_edit(
         hub.get_app,
         clock=time.time,
     )
-    # Cropping, resizing, rotating and cutting, through the same three seams.
     editor = media_edit.EditService(
         store.database,
         store.access,
         queue,
         organizer,
-        # The content store, for the camera's orientation note on the file itself.
         store.content,
         settings,
         hub.get_app,
@@ -79,27 +75,22 @@ def _build_media_edit(
         duplicates=duplicates,
         reindexer=wiring.part_of_app(app, wiring.REINDEXER),
         database=store.database,
-        # What a newly produced file is worth starting: the probe, another feature's job type.
         follow_on=(media_jobs.PROBE,),
-        # What "Save as Loop" means, named here so neither slice imports the other.
         also_if_asked=(loops.LOOP_WHOLE,),
     )
 
 
 def _register_deletes(app: FastAPI, store: Storage, deleter: delete.Deleter) -> None:
-    """The tasks a large delete is handed to: of files, and of a folder."""
     delete.register_handlers(
         deleter=deleter,
         content=store.content,
         library=store.library,
         access=store.access,
-        # Asked for as a delete runs: the kept selections are built after this.
         whole=lambda: wiring.part_of_app(app, SELECTIONS),
     )
     delete.register_folder_task(
         deleter=deleter,
         access=store.access,
-        # Asked for as a delete ends: the saved filters are built after this.
         forgets=lambda: wiring.part_of_app(app, wiring.FORGET_GONE),
     )
 
@@ -112,8 +103,6 @@ def build_file_actions(
     hub: settings_hub.SettingsService,
     recorder: workbench.Store,
 ) -> None:
-    """Everything that removes, moves or produces a file, each ability handed to who needs it."""
-    # The one thing in Sift that removes a file; nothing else may unlink.
     deleter = delete.Deleter(
         store.database,
         store.content,
@@ -126,8 +115,6 @@ def build_file_actions(
     provide(app, delete.DELETER, deleter)
     _register_deletes(app, store, deleter)
 
-    # The one thing in Sift that renames or moves a file somebody else put there.
-    # A moved archive takes what the scanner remembers of it along.
     organizer = organize.Organizer(
         store.database,
         store.content,
@@ -143,8 +130,6 @@ def build_file_actions(
         access=store.access,
         touched=wiring.part_of_app(app, wiring.REINDEXER).touched_many,
     )
-    # Moves to another disk and folders' rules, on the queue; what counts as finished is handed
-    # in once the products are built (`lifespan`).
     mover = organize.Mover(
         organizer,
         organize.RuleStore(store.database, store.library),
@@ -157,7 +142,6 @@ def build_file_actions(
     )
     provide(app, organize.MOVER, mover)
     organize.register_mover(mover)
-    # A folder becoming a library folder of its own elsewhere, run by the same task.
     mover.changer = organize.FolderChanger(
         store.database,
         organizer,
@@ -183,13 +167,10 @@ def _build_dedup(
     recorder: workbench.Store,
     deleter: delete.Deleter,
 ) -> dedup.DedupService:
-    """Duplicate-finding, handed the deleter so it can remove a copy no other way, and removing
-    extra copies by themselves through the same remover as a press."""
     duplicates = dedup.DedupService(
         store.database,
         DuplicateReads(store.database),
         _RemovalSeam(deleter),
-        # Written inside the transaction that settles the pair, so it can be taken back.
         recorder=recorder,
     )
     provide(app, dedup.SERVICE, duplicates)
@@ -202,19 +183,15 @@ def _build_dedup(
     return duplicates
 
 
-#: Places let back in per write: 591 in one held the writer 284 ms.
 BROUGHT_BACK_PER_WRITE = 200
 
 
 class Returning:
-    """Copies removed from Sift let back in and their places scanned, for an Undo."""
-
     def __init__(self, app: FastAPI) -> None:
         self._app = app
 
     async def bring_back(self, places: Sequence[tuple[str, str]], *, by: str) -> int:
         service = wiring.part_of_app(self._app, library_roots.SERVICE)
-        # Asked when somebody presses Undo: the queue is published after the reversers are.
         queue = wiring.part_of_app(self._app, wiring.QUEUE)
         reasons: list[str | None] = []
         for start in range(0, len(places), BROUGHT_BACK_PER_WRITE):
@@ -228,14 +205,12 @@ class Returning:
                 await library_roots.queue_scan(
                     queue,
                     naming({"root_id": root_id}, paths[start : start + MOST_NAMED_PATHS]),
-                    # The Undo is a press: a scan nobody asked for is refused with Scan turned off.
                     requested_by=by,
                 )
         return sum(1 for reason in reasons if reason is not None)
 
 
 async def _import_answers(connection: Connection, change: FolderChange) -> None:
-    """A folder made a library folder of its own answers the import questions as before."""
     await importing.copy_answers(connection, change.from_root_id, change.to_root_id)
 
 
@@ -247,8 +222,6 @@ async def _scanning(app: FastAPI, root_id: str) -> bool:
 async def _folder_arrived(
     app: FastAPI, queue: JobQueue, root_id: str, finished: bool, asked_by: str | None
 ) -> None:
-    """The watcher follows a new library folder; once every file is there, a scan reads it, asked
-    for by whoever moved the folder, so it goes ahead of what Sift started by itself."""
     watcher = wiring.part_of_app_or_none(app, library_roots.WATCHER)
     if watcher is not None:
         await watcher.refresh_if_watching()
@@ -257,8 +230,6 @@ async def _folder_arrived(
 
 
 class _RemovalSeam:
-    """The deleter in the shape duplicate-finding asked for, translating its refusals to HTTP."""
-
     def __init__(self, deleter: delete.Deleter) -> None:
         self._deleter = deleter
 
@@ -285,7 +256,6 @@ class _RemovalSeam:
         except delete.DeleteRefused as refused:
             raise dedup.RemovalRefused(str(refused)) from refused
         except OSError as kept:
-            # The disk itself said no; the delete flow has logged which program holds it.
             if held_open(kept):
                 raise dedup.HeldOpen(IN_USE) from kept
             raise dedup.RemovalRefused(NOT_DELETED) from kept

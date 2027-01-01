@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The table of tasks: each once, its state in a word, its figures from its own record. */
 import { describe, expect, it } from 'vitest';
 
 import type { JobsPage } from './family';
@@ -13,7 +12,6 @@ const every = (page: JobsPage | null = queuePage(), tasks = TASKS) =>
 const row = (id: string, page?: JobsPage | null, tasks = TASKS): TaskRow =>
 	every(page, tasks).find((one) => one.id === id)!;
 
-/** The page with one pass's record changed. */
 const withPass = (key: string, standing: TaskRecord): JobsPage =>
 	queuePage({ families: { ...FAMILIES, [key]: { ...FAMILIES[key], record: standing } } });
 const scan = (standing: TaskRecord) => row('scan', withPass('scan', standing));
@@ -143,7 +141,6 @@ describe('the state of a row', () => {
 				[false, {}]
 			]
 		]);
-		// Some are left all the same: the state says how many, and Run now takes them.
 		const left = { ...made, total: 53, left: { queued: 0, coming: 0, on_request: 3 } };
 		expect(row('generate', withPass('generate', left))).toMatchObject({
 			...{ chip: { word: '3 files left' }, unmade: true, ready: true }
@@ -158,7 +155,6 @@ describe('the state of a row', () => {
 		});
 		const runs = chore(record({ failed: { runs: 2, why: 'No room', retry_helps: true } }));
 		expect(runs).toMatchObject({ chip: { word: 'Failed' }, failedRuns: 2, reasons: ['No room.'] });
-		// Under way again, it says so: what failed is in the opened row.
 		expect(scan(record({ state: 'working', refused: { thumbnails: 12 } })).chip?.word).toBe(
 			'In progress'
 		);
@@ -170,7 +166,6 @@ describe('the state of a row', () => {
 		expect(row('music-lookup')).toMatchObject({
 			...{ chip: { word: 'Turned off' }, run: null, opens: false }
 		});
-		// Only a press starts it, which is not off: it has its files left, and its press.
 		expect(row('music')).toMatchObject({
 			chip: { word: '12 files left' },
 			count: { said: '0 of 12 files' },
@@ -422,7 +417,6 @@ describe('what the presses reach', () => {
 		]);
 		const upToDate = withPass('generate', record({ done: 5, total: 5 }));
 		expect(row('generate', upToDate).ready).toBe(false);
-		// A scan always has folders to look at.
 		expect(scan(record({ done: 5, total: 5 })).ready).toBe(true);
 	});
 

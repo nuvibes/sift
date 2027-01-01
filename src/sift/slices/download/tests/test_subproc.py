@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The arm's-length subprocess runner: it runs a tool, times it out, and reads what it left."""
 
 from __future__ import annotations
 
@@ -52,7 +51,7 @@ def test_output_files_reads_media_and_skips_sidecars(tmp_path: Path) -> None:
 
 async def test_a_cancelled_run_kills_the_tool() -> None:
     task = asyncio.create_task(subproc.run([sys.executable, "-c", "import time; time.sleep(30)"]))
-    await asyncio.sleep(0.1)  # let it spawn and reach the wait on the process
+    await asyncio.sleep(0.1)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
@@ -61,9 +60,6 @@ async def test_a_cancelled_run_kills_the_tool() -> None:
 async def test_a_tools_temporary_files_go_inside_the_download_and_are_never_read_as_media(
     tmp_path: Path,
 ) -> None:
-    """A one-file build unpacks a 24 MB runtime into the temporary directory and a
-    killed one never removes it; pointed into the download's own directory, it goes with the
-    workspace. And what lands there is a runtime, not media, so it is never read back."""
     shown = await subproc.run(
         [
             sys.executable,

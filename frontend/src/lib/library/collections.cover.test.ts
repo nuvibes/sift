@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Where a new collection lands among the ones on the page. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { collections, type Collection } from './collections.svelte';
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Windows job object a tool is held in: its limits, its memory watch, its rate and its time."""
 
 from __future__ import annotations
 
@@ -12,29 +11,18 @@ from collections.abc import Callable, Iterator
 from functools import cache
 from typing import Any
 
-#: `JOBOBJECT_EXTENDED_LIMIT_INFORMATION.BasicLimitInformation.LimitFlags`: end every process in
-#: the job when the last handle to it closes.
 _KILL_ON_JOB_CLOSE = 0x2000
-#: The same flags: hold everything in the job, together, to `JobMemoryLimit` bytes of commit.
 _JOB_MEMORY = 0x200
-#: The same flags: no more than `ActiveProcessLimit` processes in the job, so a decoder that
-#: starts nothing of its own cannot start anything.
 _ACTIVE_PROCESS = 0x8
-#: The information class `SetInformationJobObject` is told it is being handed.
 _EXTENDED_LIMIT_INFORMATION = 9
-#: The information class that ties a job to a completion port, which is how a breach is heard.
 _ASSOCIATE_COMPLETION_PORT = 7
-#: The message a job posts when something in it asked for more than the job's memory limit.
 _MESSAGE_JOB_MEMORY_LIMIT = 10
-#: The message a job posts when it refused a process because it already held its most.
 _MESSAGE_PROCESS_LIMIT = 3
-#: The exit status a tool stopped for memory is given: Windows' own "not enough memory".
 _NO_MEMORY_STATUS = 0xC0000017
 
 
 @cache
 def _extended_limits() -> Any:
-    """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION`: a job's limits, set, and its peaks, read back."""
     import ctypes
     from ctypes import wintypes
 
@@ -78,8 +66,6 @@ def _extended_limits() -> Any:
 
 
 def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None = None) -> Any:
-    """`JOBOBJECT_EXTENDED_LIMIT_INFORMATION` with `KILL_ON_JOB_CLOSE` set, and the memory limit
-    and the most processes the job may hold together with it when there are such."""
     limits = _extended_limits()()
     limits.BasicLimitInformation.LimitFlags = _KILL_ON_JOB_CLOSE
     if memory_limit is not None:
@@ -91,7 +77,6 @@ def _kill_on_close_limits(memory_limit: int | None = None, processes: int | None
     return limits
 
 
-#: The tools a job ended for asking past their memory limit. Read once the tool has been reaped.
 _OVER_MEMORY: weakref.WeakSet[subprocess.Popen[bytes]] = weakref.WeakSet()
 
 
@@ -101,7 +86,6 @@ def _over_memory(argv: list[str]) -> str:
 
 @cache
 def _port_tie() -> Any:
-    """`JOBOBJECT_ASSOCIATE_COMPLETION_PORT`."""
     import ctypes
 
     class Associate(ctypes.Structure):
@@ -111,13 +95,6 @@ def _port_tie() -> Any:
 
 
 class _MemoryWatch:
-    """One completion port every memory-limited job reports to, and one thread reading it.
-
-    A job is known by a number for as long as its handle is open, and forgotten under the same
-    lock before the handle is closed, so a late message about a job that has gone finds nothing
-    to end, and never a handle Windows has since given to something else.
-    """
-
     def __init__(self, api: Any) -> None:
         self._api = api
         self._lock = threading.Lock()
@@ -126,7 +103,6 @@ class _MemoryWatch:
         self._port: int | None = None
 
     def watch(self, job: int, process: subprocess.Popen[bytes]) -> int | None:
-        """Have the job report a breach here. The number to forget it by, or None if it cannot."""
         import ctypes
 
         with self._lock:
@@ -167,7 +143,6 @@ class _MemoryWatch:
                 0xFFFFFFFF,
             ):
                 if detail.value is None:
-                    # Nothing was taken off the port: it is gone, and waiting again would spin.
                     return
                 continue
             if message.value != _MESSAGE_JOB_MEMORY_LIMIT:
@@ -177,7 +152,6 @@ class _MemoryWatch:
                 if held is None:
                     continue
                 job, tool = held
-                # Marked before it is ended, so whoever reaps it already knows why it stopped.
                 process = tool()
                 if process is not None:
                     _OVER_MEMORY.add(process)
@@ -185,7 +159,6 @@ class _MemoryWatch:
 
 
 def _refused_another(api: Any, port: int) -> bool:
-    """Whether a job reporting to `port` has refused a process, of the messages there now."""
     import ctypes
     from ctypes import wintypes
 
@@ -199,9 +172,6 @@ def _refused_another(api: Any, port: int) -> bool:
 
 @contextlib.contextmanager
 def _held_to(handle: int, processes: int | None) -> Iterator[Callable[[], bool]]:
-    """The paused process behind `handle` held in a job of at most `processes`, ended with the
-    block; yields whether the job has refused it another. A job Windows will not make holds
-    nothing, as for a tool's own."""
     import ctypes
 
     api = _job_api()
@@ -228,15 +198,12 @@ def _held_to(handle: int, processes: int | None) -> Iterator[Callable[[], bool]]
                 api.CloseHandle(one)
 
 
-#: The information class for a job's processor rate.
 _CPU_RATE_INFORMATION = 15
-#: Its flags: the rate is on, and it is a ceiling rather than a weight among jobs.
 _CPU_RATE_ON = 0x1
 _CPU_RATE_HARD_CAP = 0x4
 
 
 def _set_rate(api: Any, job: int, rate: int | None) -> bool:
-    """Hold one job to `rate` hundredths of a percent of the machine, or lift its rate (None)."""
     import ctypes
 
     class Rate(ctypes.Structure):
@@ -250,16 +217,13 @@ def _set_rate(api: Any, job: int, rate: int | None) -> bool:
     )
 
 
-#: `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION` and `JOBOBJECT_BASIC_PROCESS_ID_LIST`.
 _ACCOUNTING = 1
 _PROCESS_IDS = 3
-#: How many process ids one tool's job is asked for: a tool and a helper or two.
 _IDS_ASKED = 32
 
 
 @cache
 def _job_records() -> tuple[Any, Any]:
-    """The two job records read back: basic accounting, and the process id list."""
     import ctypes
     from ctypes import wintypes
 
@@ -286,7 +250,6 @@ def _job_records() -> tuple[Any, Any]:
 
 
 def _job_time(api: Any, job: int) -> int:
-    """Every process's processor time in the job, ended ones included; 0 when unreadable."""
     import ctypes
 
     info = _job_records()[0]()
@@ -298,7 +261,6 @@ def _job_time(api: Any, job: int) -> int:
 
 
 def _job_peak(api: Any, job: int) -> int | None:
-    """The most memory the job's processes committed together, in bytes; None when unreadable."""
     import ctypes
 
     info = _extended_limits()()
@@ -310,23 +272,19 @@ def _job_peak(api: Any, job: int) -> int | None:
 
 
 def _job_ids(api: Any, job: int) -> list[int]:
-    """The ids of the processes in the job now, up to `_IDS_ASKED`."""
     import ctypes
 
     held = _job_records()[1]()
-    # A job with more processes than asked for fails the call but still fills the list it was given.
     api.QueryInformationJobObject(job, _PROCESS_IDS, ctypes.byref(held), ctypes.sizeof(held), None)
     listed = min(_IDS_ASKED, int(held.NumberOfProcessIdsInList))
     return [int(one) for one in held.ProcessIdList[:listed]]
 
 
-#: `JobObjectBasicAndIoAccountingInformation`: the job's processor time and its I/O counters.
 _IO_ACCOUNTING = 8
 
 
 @cache
 def _io_accounting() -> Any:
-    """`JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION`, flattened."""
     import ctypes
     from ctypes import wintypes
 
@@ -352,7 +310,7 @@ def _io_accounting() -> Any:
 
 @cache
 def _job_api() -> Any:
-    """kernel32 with the job calls typed (an untyped handle is truncated), or None off Windows."""
+    # quirk: ctypes truncates a Windows handle passed to a call whose types are not declared
     if sys.platform != "win32":
         return None
     import ctypes

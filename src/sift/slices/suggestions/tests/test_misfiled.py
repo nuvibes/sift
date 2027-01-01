@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking back the names a folder pass gave files under a folder named for somebody else.
-
-A name goes only where that person has no face on the file and none elsewhere in its archive, and
-no copy of the file sits where the name is right. A folder that names the same person in another
-spelling is left alone. Each folder taken back is one History line with an Undo, its standing
-answer is dropped and refused, and a second run finds nothing.
-"""
 
 from __future__ import annotations
 
@@ -63,8 +56,6 @@ class TestTheRule:
         assert not misfiled(claim("Media", "2019"), HERS, ("Nadia Vance",))
 
     def test_the_folders_left_alone_as_the_same_person_written_differently(self) -> None:
-        """A pair filed under one member's folder (a family name in hers), a shorter form of her
-        name, and her name written inside the folder's."""
         pair = claim("Media", "Linnea Kastellan", names=("Linnea Kastellan",))
         assert not misfiled(pair, HERS, ("Wren Kastellan",))
         shorter = claim("Media", "Orla", "Extras", names=("Extras",))
@@ -73,10 +64,8 @@ class TestTheRule:
         assert not misfiled(inside, HERS, ("Ada Example", "quillmoss"))
 
     def test_a_shared_given_name_is_somebody_else(self) -> None:
-        """The folder's family name is her given name: two people, not one."""
         given = claim("Media", "Juno Pell", names=("Juno Pell",))
         assert misfiled(given, HERS, ("Pell Arden",))
-        # Nor is a shared particle, or a folder that only begins like her.
         assert misfiled(claim("Media", "Ava Lin", names=("Ava Lin",)), HERS, ("Al Lin",))
         assert misfiled(
             claim("Media", "Orla Fennimore", names=("Orla Fennimore",)), HERS, ("Orla",)
@@ -91,7 +80,6 @@ class TestTheRule:
         assert not written_inside("nadia", ("Nadia Vance", "Nadia"))
 
     def test_a_name_is_kept_for_the_first_reason_in_order(self) -> None:
-        """Her face on the file, then her face in its archive, then a copy where it is right."""
         weighed = weigh(
             ["a", "b", "c", "d", "e"],
             with_face={"a"},
@@ -102,8 +90,6 @@ class TestTheRule:
         assert weighed.remove == ("c", "e")
         assert (weighed.face_on_file, weighed.face_in_archive, weighed.right_copy) == (1, 1, 1)
 
-
-# --- a library ------------------------------------------------------------------------------------
 
 _ON = "SELECT person_id FROM asset_people WHERE asset_id = ?"
 
@@ -136,8 +122,6 @@ async def filed_by_folder(db: Database, asset_ids: list[str], person_id: str) ->
 
 
 class World:
-    """One folder named for somebody else filed under Nadia Vance, and the cases around it."""
-
     def __init__(self) -> None:
         self.files: dict[str, str] = {}
         self.nadia = self.pair = self.folder = ""
@@ -159,13 +143,11 @@ async def world(
         "pair": "Linnea Kastellan/pair.jpg",
     }.items():
         made.files[key] = (await add_file(library, rel_path)).asset.id
-    # Two members of one archive, sitting in the folder that holds it, as a scan records them.
     for key, member in (("zip_face", "01.jpg"), ("zip_plain", "02.jpg")):
         await temp_db.execute(
             "UPDATE asset_locations SET rel_path = ?, archive_rel_path = ? WHERE asset_id = ?",
             (f"Orla Fennimore/set.zip/{member}", "Orla Fennimore/set.zip", made.files[key]),
         )
-    # A second copy of one file in her own folder, where the name is right.
     folder = await temp_db.fetch_one("SELECT id FROM folders WHERE rel_path = 'Orla Fennimore'")
     assert folder is not None
     made.folder = str(folder["id"])
@@ -282,7 +264,6 @@ class TestTakingThemBack:
     ) -> None:
         await misfiled_names.put_right(await misfiled_names.plan(), said=_noted([]))
         await name_folders()
-        # Her recognized faces are still most of the folder: only the refusal holds it.
         faces.looked = {"Orla Fennimore": (5, 5)}
         faces.named_here = {"Orla Fennimore": {world.nadia: 5}}
         service = SuggestionService(
@@ -338,7 +319,6 @@ class TestCutShort:
         files = [(await add_file(library, f"Orla Fennimore/{n}.jpg")).asset.id for n in range(3)]
         await filed_by_folder(temp_db, files, nadia)
         writes = Writes(temp_db, monkeypatch)
-        # The line and its answer, one page, then the cut.
         writes.fail_at = 3
         with pytest.raises(RuntimeError):
             await misfiled_names.put_right(await misfiled_names.plan(), said=_noted([]))
@@ -406,9 +386,7 @@ class TestReadingPlaces:
             root_names={ROOT: "Media"},
             spellings={HERS: ("Nadia Vance", "nadiav")},
         )
-        # A library with no folder of its own has no path to read.
         assert await places.claim_at(("elsewhere", "Orla Fennimore")) is None
-        # The name's folder is gone, so the folder that is there stands for it.
         kept = await places.claim_at((ROOT, "Orla Fennimore/2019"))
         assert kept is not None and kept.place == (ROOT, "Orla Fennimore/2019")
         assert kept.names == ("Orla Fennimore",)
@@ -470,7 +448,6 @@ async def test_a_file_in_two_such_folders_is_taken_back_under_the_one_that_filed
     )
     await filed_by_folder(temp_db, [one], nadia)
     [planned] = await misfiled_names.plan()
-    # With no filing record, the first of the two by name.
     assert planned.place == "Juno Pell"
     await temp_db.execute(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at)"

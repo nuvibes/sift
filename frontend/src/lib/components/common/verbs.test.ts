@@ -1,11 +1,3 @@
-/*
- * What a pick LANDED as, read off the server's own answer, which is what the picker puts its tick
- * back from (`PickLanded`, `landedOf`).
- *
- * The one reading that matters and is easy to get wrong: `changed` does not answer this. Putting a
- * tag on files that already carry it changes nothing and is a pick that landed; what the server did
- * NOT act on is `skipped`, counted in the items it was asked about.
- */
 import { describe, expect, it } from 'vitest';
 
 import { landedOf } from './verbs';

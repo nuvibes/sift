@@ -1,12 +1,4 @@
 <script lang="ts">
-	/*
-	 * One learning path's goals, as a list: each one a way to where it is done.
-	 *
-	 * A goal reached is ticked and carries the DAY the record says it was first done (or the day a
-	 * milestone was reached), so a goal reached before this screen existed reads as done on its
-	 * first visit, with its real date. A goal not reached carries its one sentence of help instead,
-	 * in the server's words and drawn from its pieces: nothing is composed here.
-	 */
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { followSettingsLink } from '$lib/settings-ui/settings-link';
@@ -27,8 +19,6 @@
 				<Icon name={step.done ? 'check_circle' : 'chevron_right'} size={20} />
 			</span>
 			<div class="what">
-				<!-- A step whose place is in Settings opens the panel there: this list is drawn inside the panel
-				     on Get to know Sift, where a page load to another settings address would leave it empty. -->
 				<a href={step.href} onclick={(event) => followSettingsLink(event, step.href)}>
 					{step.title}
 				</a>
@@ -53,7 +43,6 @@
 		list-style: none;
 	}
 
-	/* The mark, the words, and the day at the far end: actions and dates right, content left. */
 	li {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
@@ -94,8 +83,6 @@
 		white-space: nowrap;
 	}
 
-	/* A list of places on a phone is rows a finger's height apart: each step's link reaches the
-	   touch target by its own padding, and the rows give up the gap that padding now holds. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.steps {
 			gap: 0;

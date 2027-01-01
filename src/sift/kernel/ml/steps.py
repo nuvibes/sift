@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Named preparation steps, run in a process of their own rather than in the backend.
-
-Cropping, fitting and aligning a picture for a model is processor work done in Python and numpy,
-and in the backend's own process it shares the interpreter's lock with every request being
-answered. A step moves that work out: a feature names a function by its module and name
-(`Step`), and the function runs in a child, which imports the module itself, so the foundation
-never imports the feature. The picture travels once: a file as its path, which the child reads
-itself, or a decoded frame as a shared-memory block the child maps without a copy.
-
-Two places run a step. A feature's model process (`ChildRunner.step`) runs it beside the models,
-so a step can prepare and then infer in one ask and the prepared array never comes back. The
-pool here (`POOL`) runs steps that need no model in a few plain workers below normal priority,
-started when first asked and ended with the backend; a worker that dies is replaced and the
-step is tried once more.
-"""
 
 from __future__ import annotations
 
@@ -86,20 +71,14 @@ __all__ = [
     "share",
 ]
 
-#: How long one step is given before its process is ended. A step prepares one picture or one
-#: frame; past this it has hung, and a job thread waiting for ever is the worse failure.
 STEP_TIMEOUT_SECONDS = 120.0
 
-#: How long an ask waits for a free worker before it is refused, beyond its own timeout.
 WAIT_FOR_A_WORKER_SECONDS = STEP_TIMEOUT_SECONDS
 
-#: How often the pool looks whether a request is being answered (`StepPool._pace`).
 PACE_SECONDS = 0.02
 
-#: The priority a worker is started at, and held to while a request is being answered.
 WORKER_PRIORITY = Priority.BACKGROUND
 
-#: The worker program and the flag that starts it without a model.
 WORKER_MODULE = "sift.kernel.ml.worker"
 STEPS_FLAG = "--steps"
 
@@ -109,13 +88,10 @@ _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Step:
-    """A preparation step: the module a child imports and the function in it that it calls."""
-
     module: str
     function: str
 
     def __post_init__(self) -> None:
-        # Only this application's own modules can be named; the child imports what it is told.
         if not _DOTTED.fullmatch(self.module) or not _NAME.fullmatch(self.function):
             raise ValueError(f"not a step: {self.module!r}, {self.function!r}")
 
@@ -130,8 +106,6 @@ class Step:
 
 
 class Infer(Protocol):
-    """One model run inside the process the step runs in."""
-
     def __call__(
         self, weight: Weight, blob: np.ndarray, outputs: Sequence[str] | None = None
     ) -> list[np.ndarray]: ...
@@ -139,15 +113,11 @@ class Infer(Protocol):
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class PictureFile:
-    """A picture the child reads from disk itself."""
-
     path: Path
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class PictureFrame:
-    """A decoded frame, handed to the child in a shared-memory block."""
-
     array: np.ndarray
 
 
@@ -164,10 +134,6 @@ def picture_frame(array: np.ndarray) -> PictureFrame:
 
 @contextlib.contextmanager
 def placed(picture: Picture) -> Iterator[dict[str, Any] | None]:
-    """The picture as a frame field, held until the ask is answered.
-
-    A frame is copied once into a block of shared memory, released here when the ask is over;
-    a block the caller placed (`shared.place`) is only named, and stays the caller's."""
     if picture is None:
         yield None
         return
@@ -189,7 +155,6 @@ _FUNCTIONS: dict[str, Callable[..., Any]] = {}
 
 
 def _function(name: str) -> Callable[..., Any]:
-    """The step's function, imported on its first use in this process."""
     found = _FUNCTIONS.get(name)
     if found is None:
         step = Step.named(name)
@@ -205,7 +170,6 @@ def _no_model(weight: Weight, blob: np.ndarray, outputs: Sequence[str] | None = 
 
 
 def _detached(value: Any, views: list[np.ndarray]) -> Any:
-    """The answer with every array that still points into a mapped block copied out of it."""
     if isinstance(value, np.ndarray):
         if any(np.may_share_memory(value, view) for view in views):
             return value.copy()
@@ -218,15 +182,12 @@ def _detached(value: Any, views: list[np.ndarray]) -> Any:
 
 
 def warm(name: str | None) -> None:
-    """Import a step's module now, so its first ask does not pay for it. A failure is said by
-    that ask."""
     if name:
         with contextlib.suppress(Exception):
             _function(name)
 
 
 def _mapped(value: Any, held: list[SharedBlock]) -> Any:
-    """A value with every `SharedArray` in it mapped here as a read-only array."""
     if isinstance(value, SharedArray):
         block = SharedBlock.open(value)
         held.append(block)
@@ -246,9 +207,6 @@ def perform(
     *,
     passes: tuple[type[BaseException], ...] = (),
 ) -> dict[str, Any]:
-    """Run one asked step here: the child's half. An error the step raised comes back as an
-    answer saying so; one of `passes` (the runtime's own failures) is raised to the caller.
-    Blocks the step shared for an answer that is not sent are removed."""
     wire = frame.get("picture")
     held: list[SharedBlock] = []
     views: list[np.ndarray] = []
@@ -284,7 +242,6 @@ def perform(
 
 
 def let_go(frame: Mapping[str, Any]) -> None:
-    """The asker's word on blocks this process shared: opened (kept there) or not wanted."""
     names = [str(one) for one in frame.get("names") or ()]
     if frame.get("claimed"):
         shared.claimed(names)
@@ -293,7 +250,6 @@ def let_go(frame: Mapping[str, Any]) -> None:
 
 
 def answered(answer: Mapping[str, Any]) -> dict[str, Any]:
-    """The step's own answer out of a reply, or the failure it carries raised."""
     if "error" in answer:
         raise StepFailed(str(answer.get("type") or "Error"), str(answer["error"]))
     result = answer["answer"]
@@ -301,9 +257,6 @@ def answered(answer: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def claim[T](answer: T, tell: Callable[[dict[str, Any]], None]) -> T:
-    """An answer's shared blocks opened here and owned by the caller, and the process that made
-    them told so (`tell` sends without waiting). On a failure that process is told to remove
-    them, and nothing is left open here."""
     names = [one.name for one in shared.blocks_in(answer) if isinstance(one, SharedArray)]
     if not names:
         return answer
@@ -315,7 +268,6 @@ def claim[T](answer: T, tell: Callable[[dict[str, Any]], None]) -> T:
         raise StepFailed(
             type(error).__name__, f"a shared answer couldn't be opened ({error})"
         ) from error
-    # A process that is gone took its handles with it; the blocks are ours either way.
     with contextlib.suppress(OSError, ValueError):
         tell({"op": "let_go", "names": names, "claimed": True})
     return mine
@@ -328,8 +280,6 @@ def run_here(
     *,
     infer: Infer | None = None,
 ) -> dict[str, Any]:
-    """The step in this process, through the same codec and the same shared block: for tests,
-    and for the in-process runner."""
     with placed(picture) as wire:
         sent = io.BytesIO()
         send(sent, {"op": "step", "step": step.name, "picture": wire, "params": dict(params)})
@@ -341,30 +291,21 @@ def run_here(
     return claim(answered(receive(reply) or {}), let_go)
 
 
-# --- the pool ---------------------------------------------------------------------------------
-
-
 def pool_size(cpu_count: int | None) -> int:
-    """How many workers: half the cores, at least one and at most six. Each prepares one picture
-    at a time below normal priority, so more than the jobs that ask together would only wait."""
     return max(1, min(6, (cpu_count or 2) // 2))
 
 
 class _Worker:
-    """One worker process and its pipes."""
-
     def __init__(self, process: subprocess.Popen[bytes]) -> None:
         self.process = process
-        #: The worker's own priority, by the id it reports (`start_worker`); none until then.
         self.priority = PriorityHandle(0)
 
     def pipes(self) -> tuple[IO[bytes], IO[bytes]]:
         stdin, stdout = self.process.stdin, self.process.stdout
-        assert stdin is not None and stdout is not None  # noqa: S101 (pipes were asked for)
+        assert stdin is not None and stdout is not None  # noqa: S101
         return stdin, stdout
 
     def tell(self, frame: dict[str, Any]) -> None:
-        """A frame the worker answers nothing to."""
         send(self.pipes()[0], frame)
 
     def ask(self, frame: dict[str, Any], timeout: float) -> dict[str, Any] | None:
@@ -391,16 +332,11 @@ class _Worker:
 
 
 def start_worker(warm: Step | None = None) -> _Worker:
-    """A fresh worker, at `WORKER_PRIORITY`, told how to log.
-
-    It imports the step it is started for before it is put behind everything else on the disk:
-    a feature's modules are hundreds of small reads, and at the lowest disk priority on a busy
-    machine they take tens of seconds rather than one or two."""
     priority = WORKER_PRIORITY
     argv = [*launch_prefix(priority), *worker_command(STEPS_FLAG)]
 
     def start(paused: int) -> subprocess.Popen[bytes]:
-        return subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
+        return subprocess.Popen(  # noqa: S603
             argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -446,8 +382,6 @@ def start_worker(warm: Step | None = None) -> _Worker:
 
 
 class StepPool:
-    """A few workers, each preparing one picture at a time, started as asks need them."""
-
     def __init__(
         self, size: int | None = None, *, start: Callable[[Step], _Worker] = start_worker
     ) -> None:
@@ -456,21 +390,13 @@ class StepPool:
         self._ready = threading.Condition()
         self._idle: list[_Worker] = []
         self._busy: set[_Worker] = set()
-        #: Workers being started, which count against the size before they exist.
         self._starting = 0
         self._stopped = False
-        #: Whether the workers are at background priority now (`_pace`).
         self._behind = True
         self._pacer: threading.Thread | None = None
         self._pacing = threading.Event()
 
     def _pace(self) -> None:
-        """Normal priority while no request is being answered, below normal while one is, and
-        while background work is held to a share of the processor.
-
-        A worker below normal on a busy machine loses the processor to everything, which costs
-        the jobs a tenth of their pace when nobody is waiting; at normal priority while a person
-        waits, it would take the processor from the request. Looked at every `PACE_SECONDS`."""
         while not self._pacing.wait(PACE_SECONDS):
             behind = GROUP.holding or foreground.answering() > 0
             if behind != self._behind:
@@ -500,9 +426,6 @@ class StepPool:
         *,
         timeout: float = STEP_TIMEOUT_SECONDS,
     ) -> dict[str, Any]:
-        """The step's answer from a worker. A worker that dies is replaced and the step tried once
-        more; a worker that does not answer within `timeout` is ended and the step refused."""
-        # What a person waits on is held to no share.
         with GROUP.let_through(foreground.serving()), placed(picture) as wire:
             frame = {"op": "step", "step": step.name, "picture": wire, "params": dict(params)}
             for attempt in (1, 2):
@@ -547,13 +470,11 @@ class StepPool:
                     return worker
                 if len(self._busy) + self._starting < self._size:
                     break
-                # As long as the busy ones may take by the clock while the group is held.
                 times = max(times, GROUP.among)
                 left = began + WAIT_FOR_A_WORKER_SECONDS * times - time.monotonic()
                 if left <= 0:
                     raise DeviceUnavailable("Sift was too busy to prepare the file.")
                 self._ready.wait(left)
-            # Counted before the start, so two asks never start more than the size.
             self._starting += 1
         try:
             worker = self._start(step)
@@ -590,7 +511,6 @@ class StepPool:
         worker.end(patience=patience)
 
     def stop(self) -> None:
-        """End every idle worker now and every busy one as its step returns."""
         with self._ready:
             self._stopped = True
             idle, self._idle = self._idle, []
@@ -603,12 +523,10 @@ class StepPool:
             worker.end()
 
     def reopen(self) -> None:
-        """Take asks again after `stop`."""
         with self._ready:
             self._stopped = False
             self._pacing.clear()
 
 
-#: The one pool, for every feature.
 POOL = StepPool()
 atexit.register(POOL.stop)

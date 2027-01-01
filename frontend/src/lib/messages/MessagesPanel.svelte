@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * On the DESIGN GALLERY in every state, beside the envelope.
-	 *
-	 * The envelope's panel: its heading and Mark all as read, then the messages newest first, a
-	 * first few and "Show N more" in steps. Reading, failed and empty each say so in the list's place.
-	 */
 	import {
 		Button,
 		Empty,
@@ -20,15 +14,12 @@
 
 	interface Props {
 		inbox: InboxLike;
-		/** Unix seconds the times are said against. */
 		now: number;
-		/** After a row has taken you to its thing. */
 		onleave?: () => void;
 	}
 
 	let { inbox, now, onleave }: Props = $props();
 
-	/* The inbox reads each next few from the server itself; the presses only ask it to. */
 	const steps: Stepping = {
 		get shown() {
 			return inbox.messages.length;
@@ -49,7 +40,6 @@
 			</Button>
 		{/if}
 	{/snippet}
-	<!-- A phone's sheet heads itself with the same word, so only the act stands there. -->
 	{#if phoneWidth.yes}
 		{#if inbox.unread > 0}<div class="head">{@render readAll()}</div>{/if}
 	{:else}

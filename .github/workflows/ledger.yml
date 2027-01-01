@@ -1,16 +1,10 @@
 name: ledger
 
-# The statement ledger's record for the runner's own SQLite build, which differs from a
-# checkout's: its file is merged into tests/gates/data/statement_ledger.json. Run by hand, never
-# on a push, and in a workflow of its own so that starting it stops no run of the suite.
-
 on:
   workflow_dispatch:
 
-# Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
 
-# Bash on every runner, Windows included, so one script reads the same everywhere.
 defaults:
   run:
     shell: bash

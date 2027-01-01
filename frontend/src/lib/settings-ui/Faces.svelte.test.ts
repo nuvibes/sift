@@ -1,5 +1,3 @@
-/* The Faces pane, on the one Recognition layout. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
@@ -8,11 +6,8 @@ import type { PackImported } from '$lib/people/fingerprint-packs';
 import faces from './Faces.svelte?raw';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered on purpose: the card art a person's picture in the share list is read beside. */
 noServerAt('/api/creator-art');
-/* And the folder import's task, looked for as the pane opens: its row has its own file. */
 noServerAt('/api/jobs');
-/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
 noServerAt('/api/performance/models');
 
 const mocks = vi.hoisted(() => ({
@@ -31,7 +26,6 @@ const mocks = vi.hoisted(() => ({
 	rememberExportWay: vi.fn()
 }));
 
-/* How the export's sheet opens, remembered for the account; the module is tested beside it. */
 vi.mock('$lib/shell/interface-state.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/shell/interface-state.svelte')>()),
 	recallInterfaceState: async () => undefined,
@@ -39,14 +33,12 @@ vi.mock('$lib/shell/interface-state.svelte', async (importOriginal) => ({
 	rememberExportWay: mocks.rememberExportWay
 }));
 
-/* The people a file or a folder holds for whom no face matches yet, and the two presses on them. */
 vi.mock('$lib/people/fingerprint-offers', () => ({
 	waitingFingerprints: mocks.waitingFingerprints,
 	removeWaitingFingerprints: mocks.removeWaitingFingerprints,
 	makePersonFromFingerprints: mocks.makePersonFromFingerprints
 }));
 
-/* No subscriptions here: the section has its own test file. */
 vi.mock('$lib/people/fingerprint-subscriptions', () => ({
 	subscriptions: vi.fn(async () => []),
 	subscribe: vi.fn(),
@@ -55,7 +47,6 @@ vi.mock('$lib/people/fingerprint-subscriptions', () => ({
 	unsubscribe: vi.fn()
 }));
 
-/* The library's name, which the exported file is named after; every other read goes through. */
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/api/client')>();
 	return {
@@ -68,7 +59,6 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 	};
 });
 
-/* The two deletions are jobs followed by `$lib/jobs/watch-removal`, tested beside it. */
 vi.mock('$lib/jobs/watch-removal.svelte', () => {
 	const watch = {
 		running: false,
@@ -92,7 +82,6 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	fetchModels: mocks.fetchModels,
 	forgetFaces: vi.fn(),
 	regroupFaces: vi.fn(),
-	/* The server's answer to one page: the mock names everyone matching, as a test writes them. */
 	knownPeople: async (
 		query: string,
 		signal?: AbortSignal,
@@ -130,7 +119,6 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	}
 }));
 
-/* A file of facial fingerprints, in and out: what the presses send is read off these. */
 vi.mock('$lib/people/fingerprint-packs', () => ({ importPack: vi.fn(), exportPack: vi.fn() }));
 
 vi.mock('$lib/people/faces-runs.svelte', () => ({
@@ -159,7 +147,6 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 
 import Faces from './Faces.svelte';
 
-/** The list of People Sift can recognize, by the name it is read out by. */
 const CASS = 'Cass Ivory';
 const KNOWN = 'ul.rows[aria-label="People Sift can recognize"]';
 import DrilldownPage from './DrilldownPage.svelte';
@@ -258,7 +245,6 @@ it('says the figure once the library is counted, with no task and no setting cha
 	await draw(true, { counted: false });
 	expect(line()).toContain('Estimating: counting the files in your library.');
 
-	// A read that fails on the way is not the end of asking.
 	mocks.faceSettings.mockRejectedValueOnce(new Error('gone'));
 	mocks.faceSettings.mockResolvedValue(feature({ counted: true, never_scanned: 7 }));
 	await vi.waitFor(() => expect(line()).toContain('7 files not scanned for faces yet.'), {
@@ -291,7 +277,6 @@ it('reads a finished last scan as when it ended', async () => {
 });
 
 it('says the day in lower case in the middle of the sentence', async () => {
-	// A second ago is today however close to midnight the run is.
 	await draw(true, { last_run_at: Date.now() - 1000, last_run_canceled: false });
 
 	expect(line()).toMatch(/Last scan ended today \d/);
@@ -304,7 +289,6 @@ it('says it is off as its status, and offers no When row while it is', async () 
 	expect(line()).toBe('Off. Sift keeps the faces it already found.');
 	expect(host.querySelector('[id="tasks.faces.when"]')).toBeNull();
 	expect(host.querySelector('[id="faces.more"]')).toBeNull();
-	// Who Sift knows is reachable with recognition off: pausing it is no reason to lose the list.
 	expect(host.querySelector('[id="faces.people"]')).not.toBeNull();
 });
 
@@ -313,7 +297,6 @@ it("draws the Identify task's own When row, and How thorough on the page itself"
 
 	expect(host.querySelector('[id="tasks.faces.when"]')).not.toBeNull();
 	expect(host.textContent).toContain('How thorough');
-	// The device is for somebody tuning it: one page in, not on the page.
 	expect(host.textContent).not.toContain('Run recognition on');
 });
 
@@ -360,8 +343,6 @@ it('calls the press that looks at every file again Identify, the word of the sta
 });
 
 it('draws no match-again row, even from a server that still sends one', async () => {
-	/* No switch decides whether a match runs again: every change to the People Sift knows
-	   re-matches, once. */
 	const sent = settings(true);
 	sent[0].settings.push(
 		entry('faces.rematch_on_change', { label: 'Match again when People change', value: true })
@@ -384,8 +365,6 @@ it('draws no match-again row, even from a server that still sends one', async ()
 });
 
 it('draws no Naming faces rows, even from a server that still sends them, and keeps Group faces again', async () => {
-	/* How sure Sift must be and how many samples describe a person are fixed in the code: nobody
-	   could tune them without knowing how the matching is measured. */
 	const sent = settings(true);
 	sent[0].settings.push(
 		entry('faces.match_confidence', { label: 'Ask about a match above', value: 45 }),
@@ -414,9 +393,6 @@ it('draws no Naming faces rows, even from a server that still sends them, and ke
 });
 
 it('offers stash-box starters with the count first, and the one press queues them', async () => {
-	/* The one explicit press that shows the count first: the number is in the row's own label
-	   before anything is pressed, because the press reaches out to the stash-boxes for every one
-	   of those People. */
 	mocks.startersOffer.mockResolvedValue({ people: 500 });
 	mocks.useStarters.mockResolvedValue({ job_id: 'job', people: 500 });
 	await draw(true, {});
@@ -430,8 +406,6 @@ it('offers stash-box starters with the count first, and the one press queues the
 });
 
 it('names the People the starters count, each opening that person, folded under the row', async () => {
-	/* A count alone says which people nowhere: the count is checked as names before a press that
-	   reaches out to a stash-box for every one of them. */
 	mocks.startersOffer.mockResolvedValue({
 		people: 2,
 		who: [
@@ -486,7 +460,6 @@ it('puts where it stands in the shaded box under the switch, and the download in
 	expect(host.querySelector('.recognition-note .status')?.textContent).toBe(
 		"On, but you haven't downloaded the models yet."
 	);
-	// A row with its button in the control column, never a button under a paragraph.
 	const press = host.querySelector('[id="faces.download"] .control button');
 	expect(wordsOn(press)).toBe('Download the models');
 });
@@ -494,12 +467,10 @@ it('puts where it stands in the shaded box under the switch, and the download in
 it('draws the People lists on the pane as rows, and the way out last under its own heading', async () => {
 	await draw(true, {});
 
-	// No page one level in for them: the lists a section owns are part of its page.
 	expect(host.textContent).not.toContain('Import People');
 	for (const id of ['faces.people', 'faces.packs', 'faces.folder']) {
 		expect(host.querySelector(`[id="${id}"]`), id).not.toBeNull();
 	}
-	// Every press on the lists is in a row's control column.
 	for (const id of ['faces.pack-import', 'faces.pack-export', 'faces.folder-import']) {
 		expect(host.querySelector(`[id="${id}"] .control button`), id).not.toBeNull();
 	}
@@ -512,8 +483,6 @@ it('draws the People lists on the pane as rows, and the way out last under its o
 });
 
 it('offers to download the models AGAIN once they are here, and asks for a forced fetch', async () => {
-	/* "Download the models" over models on the disk is an instruction to somebody who has already
-	   followed it; the press says what it does, and without `again` it would fetch nothing. */
 	await draw(true, { ready: true });
 
 	expect(drilldown.reveal('faces.device')).toBe(true);
@@ -524,7 +493,6 @@ it('offers to download the models AGAIN once they are here, and asks for a force
 	const row = host.querySelector('[id="faces.models"]');
 	expect(row?.textContent).toContain('Only do this if a file is damaged');
 	const press = row?.querySelector<HTMLButtonElement>('.control button');
-	/* The row names what is downloaded, so the press is the verb alone; its accessible name keeps both. */
 	expect(wordsOn(press)).toBe('Download');
 	expect(press?.getAttribute('aria-label')).toBe('Download the models again');
 	press?.click();
@@ -575,7 +543,6 @@ it('draws the people it knows as a table: each count in its own column, a zero a
 	const rows = [...list.querySelectorAll('.row.columned')];
 	expect(rows).toHaveLength(2);
 	const cells = (row: Element) => [...row.querySelectorAll(':scope > .cell')];
-	// Every row has one cell per column, so a count can never float into the name's column.
 	for (const row of rows) expect(cells(row)).toHaveLength(3);
 
 	const [ada, bryn] = rows.map(cells);
@@ -585,7 +552,6 @@ it('draws the people it knows as a table: each count in its own column, a zero a
 	expect(ada[2].querySelector('.unseen')?.textContent).toBe('none');
 	expect(bryn[1].querySelector('.none')).not.toBeNull();
 	expect(bryn[2].textContent?.trim()).toBe('3');
-	// No bare zero anywhere: a figure is only drawn where there is something to count.
 	expect(list.textContent).not.toMatch(/(^|\s)0(\s|$)/);
 });
 
@@ -623,7 +589,6 @@ it('says nobody can be recognized and nobody is waiting, with no count, when bot
 	expect(exportPress().disabled).toBe(true);
 });
 
-/* The Export press on its row. */
 function exportPress(): HTMLButtonElement {
 	return [...host.querySelectorAll<HTMLButtonElement>('[id="faces.pack-export"] button')].find(
 		(one) => one.textContent?.includes('Export')
@@ -730,7 +695,6 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 		exportable: 1
 	});
 	await draw(true, {});
-	// Only the person a press of Export carries is counted, and the one entry it carries.
 	await vi.waitFor(
 		() =>
 			expect(host.querySelector('[id="faces.pack-export"]')!.textContent).toContain(
@@ -765,7 +729,6 @@ it('lists the people waiting on the sheet and sends them apart, and refuses who 
 		.find((one) => one.textContent?.trim() === 'Export 2 People')!
 		.click();
 	await vi.waitFor(() => expect(exportPack).toHaveBeenCalledTimes(1), { interval: 1 });
-	// The file's own name is the library's, so another library's file never replaces it.
 	expect(vi.mocked(exportPack).mock.calls[0]).toEqual([
 		'Home Movies',
 		{ personIds: ['p1'], entryIds: ['e1'], includePictures: false }
@@ -806,7 +769,6 @@ it('exports everyone with one press, or everyone but the people left out', async
 		entryIds: [],
 		includePictures: false
 	});
-	// Named for the library and the day, never one name for every export.
 	await vi.waitFor(() => expect(saved).toHaveLength(1), { interval: 1 });
 	expect(saved[0]).toMatch(/^Home Movies facial fingerprints \d{4}-\d{2}-\d{2}\.zip$/);
 
@@ -816,16 +778,13 @@ it('exports everyone with one press, or everyone but the people left out', async
 		{ interval: 1 }
 	);
 	expect(document.body.textContent).toContain('Use facial recognition');
-	// Only somebody with a page and confirmed faces has anything of this library's to export.
 	await vi.waitFor(() => expect(document.body.textContent).toContain('Ada Byron'), { interval: 1 });
 	const sheet = document.body.querySelector('[role="dialog"]')!;
 	expect(sheet.textContent).not.toContain('Bryn Calloway');
-	// Each drawn by their picture, as every people picker draws them, not as a bare name.
 	expect(
 		[...sheet.querySelectorAll('img')].some((one) => one.getAttribute('src')?.includes('p1')),
 		'Ada is drawn without her picture'
 	).toBe(true);
-	// Everyone starts ticked: a press leaves somebody out.
 	const ada = [...sheet.querySelectorAll('button, [role="option"], [role="checkbox"]')].find(
 		(one) => one.textContent?.includes('Ada Byron')
 	) as HTMLElement;
@@ -878,7 +837,6 @@ it('exports only the people picked, the other way round, and remembers the way',
 		interval: 1
 	});
 	expect(mocks.rememberExportWay).toHaveBeenCalledWith('only');
-	// Nobody starts ticked now: a press puts somebody in.
 	expect(sheet.querySelectorAll('.rows button[aria-pressed="true"]')).toHaveLength(0);
 	const cass = [...sheet.querySelectorAll<HTMLElement>('.rows button')].find((one) =>
 		one.textContent?.includes('Cass Ivory')
@@ -1095,8 +1053,6 @@ it('takes a fingerprints file in with recognition off and says nothing is recogn
 	expect(link?.getAttribute('href')).toContain('faces.enabled');
 });
 
-/* A file only holds facial fingerprints: the press sends the file and nothing else, whatever the
- * switch under it says, and the answer names nobody and asks nothing. */
 it.each([true, false])(
 	'sends the fingerprints file alone with the switch %s, and says what it took in and that recognizing started',
 	async (on) => {
@@ -1158,8 +1114,6 @@ it('says a file whose faces were all here already brought nothing, rather than a
 	);
 });
 
-/* A folder is held by its faces, never by its name: no switch makes a person of a folder's
- * name, and the one row is the press, followed by `FolderImportRow`. */
 it('draws the folder import as one press with no switch for making people', async () => {
 	await draw(true, {});
 	expect(host.querySelector('[id="faces.folder-create"]')).toBeNull();
@@ -1201,7 +1155,6 @@ describe('the people Sift can recognize, when there are many', () => {
 		[...host.querySelectorAll(`${KNOWN} .row.columned a.who`)].map((one) => one.textContent);
 
 	it('draws a first five, more by a press, reading the next page when a step needs it', async () => {
-		// The mock answers the page asked for out of everyone named here.
 		mocks.knownPeople.mockResolvedValue({ items: many(120), total: 120 });
 		await draw(true, {});
 
@@ -1216,7 +1169,6 @@ describe('the people Sift can recognize, when there are many', () => {
 			await vi.waitFor(() => expect(names()).toHaveLength(drawn));
 		}
 		expect(names()[79]).toBe('Person 0079');
-		// Each page is asked of the server; the whole list is never.
 		const pages = mocks.knownPeople.mock.calls.map((call) => call[2]);
 		expect(pages).toContainEqual({ limit: 50, offset: 50 });
 		expect(pages.every((one) => one !== undefined)).toBe(true);

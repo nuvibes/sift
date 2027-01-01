@@ -11,13 +11,10 @@
 </script>
 
 <script lang="ts">
-	/* A line between two different kinds of thing, in one spelling; bits-ui writes the role. Where
-	   it sits is the caller's, by a class. */
 	import { Separator } from 'bits-ui';
 
 	interface Props {
 		vertical?: boolean;
-		/** Announced to a screen reader; nearly always drawn only. */
 		meaningful?: boolean;
 		class?: string;
 	}
@@ -32,8 +29,7 @@
 />
 
 <style>
-	/* DRESSED BY: .separator, .vertical, .horizontal (bits-ui renders the element; these are the
-	   classes it is handed, dressed here through :global as every bits-ui class in this app is). */
+	/* DRESSED BY: .separator, .vertical, .horizontal (bits-ui renders the element; these are the */
 	:global(.separator.horizontal) {
 		flex: none;
 		block-size: var(--hairline);

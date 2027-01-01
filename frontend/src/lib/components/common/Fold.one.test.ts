@@ -1,8 +1,3 @@
-/*
- * ONE FOLD. A part of a screen folded under words is `Fold`, so two folds on one pane cannot be
- * drawn two ways. A `<details>` written anywhere else is one of the three disclosures that are not
- * that fold, each named here with why.
- */
 import { expect, it } from 'vitest';
 
 const SOURCES = import.meta.glob(['/src/lib/**/*.svelte', '/src/routes/**/*.svelte'], {

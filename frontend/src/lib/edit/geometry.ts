@@ -1,6 +1,3 @@
-/* The arithmetic behind dragging a picture about, kept out of the component so a test can settle
- * it. Everything is in the pixels of the picture as it is currently seen. */
-
 export interface Box {
 	left: number;
 	top: number;
@@ -13,7 +10,6 @@ export interface Frame {
 	height: number;
 }
 
-/** Which way round: mirror left to right if `mirrored`, then `quarters` turns clockwise. */
 export interface Facing {
 	quarters: number;
 	mirrored: boolean;
@@ -31,8 +27,6 @@ export function framed(frame: Frame, facing: Facing): Frame {
 		: { width: frame.width, height: frame.height };
 }
 
-/* The four buttons as what they do to the state: a mirror after a turn reverses the turns. */
-
 export function turnedRight(facing: Facing): Facing {
 	return { ...facing, quarters: (facing.quarters + 1) % 4 };
 }
@@ -45,7 +39,6 @@ export function mirroredAcross(facing: Facing): Facing {
 	return { quarters: (4 - facing.quarters) % 4, mirrored: !facing.mirrored };
 }
 
-/** Top becomes bottom: a mirror across and a half turn. */
 export function mirroredDown(facing: Facing): Facing {
 	return { quarters: (6 - facing.quarters) % 4, mirrored: !facing.mirrored };
 }
@@ -58,8 +51,6 @@ export function turnSteps(facing: Facing): ('mirror' | 'right' | 'half' | 'left'
 	else if (facing.quarters === 3) steps.push('left');
 	return steps;
 }
-
-/* A crop rectangle travels with the picture: a turn means the same part of it, turned. */
 
 export function boxTurnedRight(box: Box, frame: Frame): Box {
 	return {
@@ -87,7 +78,6 @@ export function boxMirroredDown(box: Box, frame: Frame): Box {
 	return { ...box, top: frame.height - box.top - box.height };
 }
 
-/** The whole picture: what "no crop" means and what a rectangle is reset to. */
 export function wholeOf(frame: Frame): Box {
 	return { left: 0, top: 0, width: frame.width, height: frame.height };
 }
@@ -100,10 +90,8 @@ export function isWhole(box: Box, frame: Frame): boolean {
 
 export type Grip = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'move';
 
-/** Every handle in drawing order; corners first, so they sit above the edges. */
 export const GRIPS: Grip[] = ['nw', 'ne', 'se', 'sw', 'n', 'e', 's', 'w'];
 
-/** The smallest rectangle a drag may leave: an odd size is rounded down by the server. */
 export const SMALLEST = 2;
 
 export function gripAt(grip: Grip): { x: number; y: number } {
@@ -112,14 +100,12 @@ export function gripAt(grip: Grip): { x: number; y: number } {
 	return { x: across, y: down };
 }
 
-/** How far a handle is pulled inside the point it marks, so the frame never clips it. */
 export function gripShift(grip: Grip): { x: string; y: string } {
 	const at = gripAt(grip);
 	const pull = (fraction: number) => (fraction === 0 ? '0' : fraction === 1 ? '-100%' : '-50%');
 	return { x: pull(at.x), y: pull(at.y) };
 }
 
-/** The shapes a rectangle can be locked to: the ones people publish in; Free is none. */
 export const SHAPES = [
 	{ id: 'free', label: 'Free', ratio: null },
 	{ id: 'square', label: 'Square', ratio: 1 },
@@ -143,7 +129,6 @@ export function fitted(frame: Frame, ratio: number | null): Box {
 	);
 }
 
-/** The rectangle held to a shape: the handle decides which side gives way; it shrinks to fit. */
 export function shaped(box: Box, grip: Grip, frame: Frame, ratio: number | null): Box {
 	if (!ratio) return box;
 	const northish = grip.includes('n');
@@ -151,7 +136,6 @@ export function shaped(box: Box, grip: Grip, frame: Frame, ratio: number | null)
 
 	let width = grip === 'n' || grip === 's' ? box.height * ratio : box.width;
 	let height = width / ratio;
-	// Nothing may leave the picture, so whichever way it would have to grow decides the ceiling.
 	const roomAcross = westish ? box.left + box.width : frame.width - box.left;
 	const roomDown = northish ? box.top + box.height : frame.height - box.top;
 	width = Math.min(width, roomAcross, roomDown * ratio);
@@ -202,7 +186,6 @@ export function moved(box: Box, by: { x: number; y: number }, frame: Frame): Box
 	);
 }
 
-/* Whole pixels: a fraction names nothing that can be cropped. Clamped again after rounding. */
 function whole(box: Box, frame: Frame): Box {
 	const left = Math.round(clamp(box.left, 0, Math.max(0, frame.width - SMALLEST)));
 	const top = Math.round(clamp(box.top, 0, Math.max(0, frame.height - SMALLEST)));
@@ -214,7 +197,6 @@ function whole(box: Box, frame: Frame): Box {
 	};
 }
 
-/** A width dragged from a corner with the shape locked, never larger than the picture. */
 export function resizedTo(width: number, frame: Frame): number {
 	return Math.round(clamp(width, SMALLEST, frame.width));
 }

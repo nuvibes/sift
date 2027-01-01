@@ -1,5 +1,3 @@
-/* A Site's saved cookies, and how the screens that show them ask the server. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { readFileSync } from 'node:fs';
@@ -16,7 +14,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 import { ApiError } from '$lib/api/client';
 import { Connections, nameOf } from './connections-state.svelte';
 
-/* A fixed moment, because the description counts DAYS from now. */
 const NOW = Date.UTC(2026, 7, 22, 12, 0, 0);
 const IN_DAYS = (days: number) => (NOW + days * 86400000) / 1000;
 
@@ -31,7 +28,6 @@ const A_ROW = {
 	updated_at: null
 };
 
-/** What `/supported-sites` answers, cut down to what this file reads of it. */
 const A_SITE = {
 	key: 'reddit',
 	name: 'Reddit',
@@ -89,7 +85,6 @@ it('reads the list and says nothing is wrong', async () => {
 });
 
 it('gives every supported Site a row, whether or not anything is saved for it', async () => {
-	// The Site somebody opens the sheet FOR is by definition the one with nothing saved.
 	const store = new Connections();
 	const other = { ...A_SITE, key: 'coomer', name: 'Coomer' };
 	mocks.get.mockImplementation((path: string) =>
@@ -104,8 +99,6 @@ it('gives every supported Site a row, whether or not anything is saved for it', 
 	]);
 });
 
-/* The saved row names its Site as the library files it, with capitals; the supported list keys
-   it in lower case. */
 it('draws a Site whose saved name differs from its key only in case once, as the saved row', async () => {
 	const store = new Connections();
 	const capitals = { ...A_SITE, key: 'tidewater', name: 'TideWater' };
@@ -139,12 +132,10 @@ it('hands back what the server read, and keeps none of it', async () => {
 		body: { site: 'reddit', cookie: 'session=abc' }
 	});
 	expect(read?.cookies).toBe(14);
-	// Nothing was saved, so nothing about the store moved.
 	expect(store.items).toEqual([]);
 });
 
 it('says nothing at all when the read-back could not be taken', async () => {
-	// A read-back that failed is not a refusal of the file.
 	const store = new Connections();
 	mocks.post.mockRejectedValue(new Error('the network went'));
 
@@ -174,7 +165,6 @@ it('turns a check that never reached the server into a sentence rather than a th
 });
 
 it('shows a Site under the name the supported list gives it, and its key when there is none', () => {
-	// Two places deciding what to call one Site is how one Site comes to have two names.
 	expect(nameOf('reddit', [A_SITE])).toBe('Reddit');
 	expect(nameOf('nowhere', [A_SITE])).toBe('nowhere');
 });
@@ -199,9 +189,6 @@ it('repeats what the server said about a refusal it did write', async () => {
 });
 
 it('sends the cookies to the one address, and keeps nothing of what came back', async () => {
-	/* Nothing is kept, and that is the assertion rather than an omission: the answer described a
-	   file somebody had already been shown the read-back of, and holding it invited a second
-	   sentence saying the same thing in different words. */
 	const store = new Connections();
 
 	const problem = await store.save('reddit', 'session=abc');
@@ -214,8 +201,6 @@ it('sends the cookies to the one address, and keeps nothing of what came back', 
 });
 
 it('SETS the refusal as well as answering with it, because the field is drawn from the store', async () => {
-	// The field under the box reads `saveError`, so a refusal only answered would go to a caller
-	// with nowhere to put it, and the screen would do nothing at all.
 	const store = new Connections();
 	mocks.post.mockRejectedValue(
 		new ApiError(409, 'That request was not valid.', 'Sign in with your password first.')
@@ -259,8 +244,6 @@ it('reads the list back after a Site is forgotten', async () => {
 });
 
 it('never uses the vocabulary of accounts, anywhere in the module it is testing', () => {
-	/* Cookies, not accounts, with something behind it: nobody hands Sift an account here, and a
-	   rule that lives only in people's heads is a rule that drifts back. */
 	const source = readFileSync(
 		resolve(dirname(fileURLToPath(import.meta.url)), 'connections-state.svelte.ts'),
 		'utf8'

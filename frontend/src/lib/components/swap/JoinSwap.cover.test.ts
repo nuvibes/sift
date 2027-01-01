@@ -1,4 +1,3 @@
-/* A join pressed before the form is filled in, and a token nothing can be read from. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
@@ -101,7 +100,6 @@ describe('a join pressed too early', () => {
 		await settle();
 		await join();
 		expect(said()).toEqual([`Select a tunnel for the ${noun}.`]);
-		// This library has no tunnel, so its chooser is not drawn: said over Join instead, once.
 		expect(document.querySelector('#swap-tunnel-guest-error')).toBeNull();
 
 		expect(mocks.join).not.toHaveBeenCalled();

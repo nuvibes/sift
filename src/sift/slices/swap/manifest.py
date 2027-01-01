@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The manifest: an offer as the groups Sift files things under, each with its totals and state.
-
-One list, written when the offer is read and filled in as the swap goes: the same rows answer
-what is offered, what is taken, what is crossing and what has landed. A file sits under every
-offered person on it; a file under nobody sits under exactly one other group, its Site if it has
-one, else Songs if it carries a song, else the loose files. So the totals count each file once.
-
-Collections and Photo Sets are not carried by an offer, so the side that receives never draws
-them; the side that offers does, from its own picks (`weight.py`).
-"""
 
 from __future__ import annotations
 
@@ -31,7 +21,6 @@ from sift.slices.swap.models import (
 SONGS = "songs"
 LOOSE = "loose"
 
-#: The screen's word for a held file, by the diff's.
 _HELD_AS: Mapping[HeldReason, HeldAs] = {"same": "same", "near": "look"}
 
 
@@ -45,17 +34,12 @@ def site_key(index: int) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Grouping:
-    """Which groups an offer has, in order, and which of its files sit under each."""
-
     keys: tuple[str, ...]
     members: Mapping[str, tuple[int, ...]]
-    #: Per file, by its place in the offer: the groups it sits under.
     of_file: tuple[tuple[str, ...], ...]
 
 
 def grouping(offer: Offer) -> Grouping:
-    """The offer's groups: every offered person (one offered for faces alone has no files), then
-    each Site, Songs and the loose files that hold any."""
     site_of = {one.name: number for number, one in enumerate(offer.sites)}
     members: dict[str, list[int]] = {person_key(n): [] for n in range(len(offer.people))}
     members.update({site_key(n): [] for n in range(len(offer.sites))})
@@ -86,7 +70,6 @@ def _keys_of(one: OfferedFile, site_of: Mapping[str, int]) -> tuple[str, ...]:
 
 
 def kind_of(key: str) -> GroupKind:
-    """A group's kind, from its key."""
     head = key.split(":", 1)[0]
     if head == "person":
         return "person"
@@ -96,7 +79,6 @@ def kind_of(key: str) -> GroupKind:
 
 
 def name_of(offer: Offer, key: str) -> str | None:
-    """What a group is called on the offer: a person's or a Site's name, else nothing."""
     head, _, place = key.partition(":")
     if head == "person":
         return offer.people[int(place)].name
@@ -106,13 +88,11 @@ def name_of(offer: Offer, key: str) -> str | None:
 
 
 def index_of(key: str) -> int | None:
-    """A person's place in the offer, the one Take and Skip already name them by."""
     head, _, place = key.partition(":")
     return int(place) if head == "person" else None
 
 
 def held_as(held: Mapping[str, HeldReason]) -> dict[str, HeldAs]:
-    """The diff's reasons in the screen's words, by file key."""
     return {key: _HELD_AS[reason] for key, reason in held.items()}
 
 
@@ -138,8 +118,6 @@ def files_of_group(
     offset: int,
     limit: int,
 ) -> tuple[list[ManifestFile], int]:
-    """A page of one group's files, in the offer's order, and how many it holds. KeyError for a
-    group the offer does not have."""
     members = groups.members[key]
     page = members[max(0, offset) : max(0, offset) + max(0, limit)]
     return [file_of(offer.files[n], held) for n in page], len(members)
@@ -148,8 +126,6 @@ def files_of_group(
 def keys_skipped(
     offer: Offer, groups: Grouping, skipped: Iterable[str]
 ) -> tuple[set[int], set[str]]:
-    """Whole groups skipped, as the answer already says them: a person by their place, any other
-    group as its files unticked. ValueError for a group the offer does not have."""
     people: set[int] = set()
     unticked: set[str] = set()
     for key in skipped:
@@ -165,8 +141,6 @@ def keys_skipped(
 
 @dataclass(frozen=True, slots=True)
 class Progress:
-    """Where the files of a direction stand, by their place in the offer."""
-
     answered: bool = False
     wanted: Collection[int] = ()
     done: Collection[int] = ()
@@ -193,8 +167,6 @@ def manifest_of(
     rows: Mapping[int, PersonRow] | None = None,
     local: Mapping[str, str] | None = None,
 ) -> list[ManifestGroup]:
-    """The manifest as it stands. `held` is the receiver's (None on the side that offered), `rows`
-    the offer screen's person rows with their matches, `local` the ids of what landed, by group."""
     wanted = set(progress.wanted)
     taking = _counts(groups, wanted, wanted) if progress.answered else {}
     done = _counts(groups, progress.done, wanted)
@@ -261,7 +233,6 @@ def _state(
     settled: int,
     crossing: int,
 ) -> GroupState:
-    """Where a group stands, from the facts this side has."""
     if not answered:
         return "held" if receiving and files and have == files else "offered"
     if not to_take:

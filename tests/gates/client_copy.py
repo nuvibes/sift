@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A copy of the browser client for the tests that plant a fault and ask a gate about it. Never the
-tree itself: another gate may be reading it, and a run that is stopped would leave the fault there."""
 
 from __future__ import annotations
 
@@ -15,15 +13,12 @@ from pathlib import Path
 from sift.testing.tools import junction
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
-#: What the gates read beside the client: the word lists, and the desktop app's own sentences.
 _BESIDE = ("tests/gates/data", "desktop/src", "desktop/installer")
 _LEFT_OUT = shutil.ignore_patterns("node_modules", ".svelte-kit", "e2e", "*.jpg")
 
 
 @dataclass(frozen=True)
 class ClientCopy:
-    """A gate run from here reads this copy: each finds the client from where its own file lies."""
-
     at: Path
 
     def run(self, gate: str) -> subprocess.CompletedProcess[str]:
@@ -38,13 +33,11 @@ class ClientCopy:
             timeout=600,
             check=False,
         )
-        # A gate that broke leaves with 1 as well, and has said nothing about the plant.
         assert "\nNode.js v" not in answer.stderr, answer.stderr
         return answer
 
     @contextmanager
     def planted(self, where: Path, body: str) -> Iterator[None]:
-        """`body` at `where`, a path from the client's folder, for the block."""
         plant = self.at / where
         before = plant.read_bytes() if plant.exists() else None
         plant.parent.mkdir(parents=True, exist_ok=True)
@@ -60,8 +53,6 @@ class ClientCopy:
 
 @contextmanager
 def copied(into: Path, *, sources: bool = True) -> Iterator[ClientCopy]:
-    """The client in `into`, its packages a link to the real ones; without `sources`, the folders and
-    settings alone."""
     at = into / "frontend"
     if sources:
         shutil.copytree(FRONTEND, at, ignore=_LEFT_OUT)
@@ -81,5 +72,4 @@ def copied(into: Path, *, sources: bool = True) -> Iterator[ClientCopy]:
     try:
         yield ClientCopy(at)
     finally:
-        # The link and not what it points at, before anything removes the folder.
         packages.rmdir() if sys.platform == "win32" else packages.unlink()

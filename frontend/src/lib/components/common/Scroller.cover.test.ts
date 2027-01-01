@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The scrolling region's arrows and its sideways wheel. jsdom lays nothing out, so each test says
-   how large the box and its contents are, and reads where the box was scrolled to. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import Scroller from './Scroller.svelte';
@@ -40,12 +38,10 @@ function draw(
 		}
 	}) as Record<string, unknown>;
 	flushSync();
-	/* The box is measured as it is drawn, before this file could size it, so it is told again. */
 	box.dispatchEvent(new Event('scroll'));
 	flushSync();
 }
 
-/** Give the box its sizes, holding the scroll position within them as a browser does. */
 function resize(sizes: Sizes): void {
 	for (const [name, value] of Object.entries(sizes))
 		Object.defineProperty(box, name, { configurable: true, value });
@@ -57,7 +53,6 @@ function resize(sizes: Sizes): void {
 	});
 }
 
-/** Tell everything watching a size that it changed, as a browser does after laying out. */
 function laidOut(): void {
 	for (const one of watched) {
 		const entries = [...one.on].map((target) => ({ target }));
@@ -67,7 +62,6 @@ function laidOut(): void {
 	flushSync();
 }
 
-/** The arrow at one end, or null while there is nothing further that way. */
 function arrow(end: 'top' | 'bottom'): HTMLElement | null {
 	return (
 		[...document.querySelectorAll<HTMLElement>('.scroll-nudge')].find((one) => {
@@ -243,7 +237,6 @@ describe('the bar', () => {
 describe('the wheel over a sideways strip', () => {
 	const STRIP = { scrollWidth: 500, clientWidth: 200, scrollHeight: 40, clientHeight: 40 };
 
-	/** Turn the wheel at a moment, and say whether the strip kept the turn from the page. */
 	function turn(over: WheelEventInit, at = 1000): boolean {
 		const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...over });
 		Object.defineProperty(event, 'timeStamp', { value: at });

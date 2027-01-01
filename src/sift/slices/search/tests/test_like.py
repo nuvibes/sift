@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""`like:<id>`: the files similar to one file, as a filter every other token composes with.
-
-Three properties. The subject is checked before anything is compared, so the filter is no way to
-ask whether a file exists. The ranking is carried into the read, so a wall of lookalikes can be
-closest first. And a tight filter beside it widens the ask, as it does for the words.
-"""
 
 from __future__ import annotations
 
@@ -30,8 +24,6 @@ VIEWER = Viewer(id="viewer", role=Role.GUEST)
 
 
 class Lookalikes:
-    """The index, answering as much of a long ranking as it is asked for."""
-
     def __init__(self, order: list[str]) -> None:
         self._order = order
         self.asked: list[tuple[str, int]] = []
@@ -44,8 +36,6 @@ class Lookalikes:
 
 
 class Read:
-    """The scoped read: which subjects this viewer may see, and a page filtered to `allowed`."""
-
     def __init__(self, visible: set[str], allowed: set[str] | None = None) -> None:
         self._visible = visible
         self._allowed = allowed
@@ -98,8 +88,6 @@ async def test_a_visible_file_filters_to_its_lookalikes_closest_first() -> None:
 
 
 async def test_a_file_two_likes_both_name_sits_at_the_nearer_of_its_two_distances() -> None:
-    """`like:` twice is the files near either one; a file both name is as close as it is to the
-    nearer of the two, and is listed once."""
     other = "01HX0000000000000000000003"
 
     class TwoRankings:
@@ -120,8 +108,6 @@ async def test_a_file_two_likes_both_name_sits_at_the_nearer_of_its_two_distance
 
 
 async def test_a_file_the_viewer_cannot_see_answers_as_an_invented_id_does() -> None:
-    """Checked BEFORE the comparison: asked afterwards, a concealed file would come back with a
-    populated list and an invented id with an empty one, and the two replies would differ."""
     seam = Lookalikes(["a", "b"])
     compiler = FilterCompiler(Read({SUBJECT}), semantic=seam)  # type: ignore[arg-type]
 

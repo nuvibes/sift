@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-#
-# Portions of this package (the per-site extractors and the crypto/cookie helpers they use) are
-# DERIVED from cyberdrop-dl (https://github.com/jbsparrow/CyberDropDownloader), which is licensed
-# under the GNU General Public License v3.0. Its endpoints, page selectors, signing flow and the
-# JPG5/Bunkr crypto were followed to read these file-host sites. Sift ships under AGPL-3.0, which is
-# compatible with GPL-3.0 (AGPLv3 section 13 <-> GPLv3 section 13); see NOTICE.
-"""The file-host site extractors: read a page or an API, return direct media addresses."""
 
 from __future__ import annotations
 
@@ -32,18 +25,15 @@ _TOO_MANY_REQUESTS = 429
 
 
 def match_site(url: str) -> SiteRecord | None:
-    """The catalog record owning this URL, but only when it carries an extractor of its own."""
     record = match_catalog(url)
     return record if record is not None and record.extract is not None else None
 
 
 def is_site(url: str) -> bool:
-    """Whether a dedicated extractor handles this URL's host."""
     return match_site(url) is not None
 
 
 def site_site(url: str) -> str | None:
-    """The display site for a handled site, or None."""
     record = match_site(url)
     return record.site if record is not None else None
 
@@ -56,9 +46,8 @@ async def resolve_site(
     report: Report = nowhere,
     policy: RunPolicy | None = None,
 ) -> ResolvedMedia:
-    """Resolve a file-host URL over the guarded session, after any rate-limit hold is waited out."""
     record = match_site(url)
-    if record is None or record.extract is None:  # pragma: no cover (callers gate on is_site)
+    if record is None or record.extract is None:  # pragma: no cover
         raise DownloadError("Sift doesn't support downloads from this Site.")
     ctx = ExtractContext(
         user_agent=DEFAULT_USER_AGENT,
@@ -85,12 +74,9 @@ async def resolve_site(
 
 
 class Answers:
-    """What the site answered while a reader asked, so an empty result can say why."""
-
     def __init__(self) -> None:
         self.asked = 0
         self.refused: int | None = None
-        #: Any 429 holds the Site for the next download, even if this one found something.
         self.limited = False
 
     def trace(self) -> aiohttp.TraceConfig:
@@ -111,7 +97,6 @@ class Answers:
             self.limited = True
 
     def why_nothing(self, url: str, site: str) -> DownloadError:
-        """The failure an empty result is: final for a 404 or an unread address, else retryable."""
         if self.asked == 0:
             return NothingFound(
                 f"Sift only downloads single posts and videos from {site}. Paste a link to one"

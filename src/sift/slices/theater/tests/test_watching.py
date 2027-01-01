@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An open wall's beat: the clip clock eco mode reads, marked from any device, never written down."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from sift.kernel import attention
 from sift.kernel.http import CSRF_HEADER_NAME
 from sift.slices.theater.tests.conftest import sign_in
 
-# The module, not the package's `router`, which is the APIRouter of the same name.
 routes = importlib.import_module("sift.slices.theater.router")
 
 pytestmark = pytest.mark.unit

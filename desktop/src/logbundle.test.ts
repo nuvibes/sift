@@ -1,6 +1,3 @@
-/* Download log with no backend: the scrubber started exactly as its one interface line says, here
- * stood in for by a fake process. */
-
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -67,7 +64,6 @@ afterEach(() => {
 
 describe('downloading the log with no backend', () => {
 	it('says why when the facts file cannot be written, before anything starts', async () => {
-		// The system's temp folder is read from the environment at each call; point it at nothing.
 		const was = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
 		const nowhere = path.join(folder, 'missing', 'deeper');
 		process.env.TEMP = process.env.TMP = process.env.TMPDIR = nowhere;
@@ -178,7 +174,6 @@ describe('downloading the log with no backend', () => {
 		}
 	});
 
-	/* The name is made here: never over a file already there, never into a file's stream. */
 	it('never writes over a file, and takes only a plain zip name from the page', () => {
 		const asked = 'sift-log 2026-10-05 04-03-52.zip';
 		expect(archiveFile(folder, asked, NOW)).toBe(asked);

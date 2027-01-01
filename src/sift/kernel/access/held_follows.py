@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removal never reveals: a copy's row, a folder's or a library folder's goes, and what kept a file
-out of somebody's sight through it is given to the file first, whoever deletes.
-
-A file is in somebody's Hidden, or kept from a guest, by the place of any copy of it. So a copy
-deleted, a folder removed or a library folder removed could leave the file standing only where
-nothing holds it. A trigger on each of the three tables writes the hide and the restrict on the
-file itself before the row goes, for as long as the file stays on record. A share is not carried.
-
-`folders_gone.keep_held` does the same a page a write before a large removal, so these find little
-left to write; they are what holds the rule for a writer that does not call it."""
 
 from __future__ import annotations
 
@@ -36,10 +26,6 @@ log = get_logger(__name__)
 
 _NOW = "CAST(strftime('%s', 'now') AS INTEGER)"
 
-#: What was given to a file because a place that held it went, and when: History says by it that
-#: Sift kept the file hidden, or private from a guest, and not that somebody hid or restricted it.
-#: `through` is the folder or library folder whose hide or restrict it was, so showing that one
-#: again can say how many files stay hidden by themselves.
 CREATE: Final = """
 CREATE TABLE IF NOT EXISTS held_carried (
   user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -51,12 +37,10 @@ CREATE TABLE IF NOT EXISTS held_carried (
 ) WITHOUT ROWID
 """
 
-# What a folder shown again counts, and what a folder made again at its place is given.
 BY_PLACE: Final = (
     "CREATE INDEX IF NOT EXISTS held_carried_through ON held_carried (through, user_id, held)"
 )
 
-# Written before the hide and the restrict themselves, so each is told from one already there.
 MARK: Final = """
 INSERT INTO held_carried (user_id, asset_id, held, at, through)
 SELECT held.user_id, held.asset_id, '{{AS}}', {{NOW}}, held.through FROM ({{HELD}}) held
@@ -77,7 +61,6 @@ SELECT held.asset_id, held.user_id, 1, {{NOW}}, {{NOW}} FROM ({{HELD}}) held
 ON CONFLICT(asset_id, user_id) DO UPDATE SET
   hidden = 1, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
  WHERE asset_user_state.hidden = 0"""
-# An id shaped as Sift's own are: 26 characters of its alphabet.
 _KEEP_FROM = """
 INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)
 SELECT upper(hex(randomblob(13))), 'item', held.asset_id, held.user_id, 'restrict', {{NOW}}
@@ -88,9 +71,6 @@ ON CONFLICT(object_type, object_id, subject_user_id, effect) DO NOTHING"""
 
 @dataclass(frozen=True, slots=True)
 class _Held:
-    """A hide or a restrict as a join: who it names, on a folder `{{FOLDER}}`, and the same of a
-    library folder `{{ROOT}}` for the file `{{FILE}}` of the copies `{{FILES}}`."""
-
     who: str
     on_folder: str
     of_root: str
@@ -112,15 +92,12 @@ _RESTRICTS = _Held(
     " WHERE s.object_type = 'root' AND s.object_id = {{ROOT}} AND s.effect = 'restrict'",
 )
 
-# Who holds the copy `OLD` through a folder above it, or through its library folder.
 _OF_COPY = """
 SELECT OLD.asset_id AS asset_id, {{WHO}} AS user_id, an.ancestor_id AS through
   FROM folder_ancestry an
   CROSS JOIN {{ABOVE}}
  WHERE an.folder_id = OLD.folder_id
 UNION {{OF_ROOT}}"""
-# Who holds each file with a copy under the folder `OLD`: through a folder above it or itself, or
-# through one under it that the copy is in.
 _OF_FOLDER = """
 SELECT l.asset_id AS asset_id, {{WHO}} AS user_id, up.ancestor_id AS through
   FROM folder_ancestry up
@@ -134,8 +111,6 @@ SELECT l.asset_id, {{WHO}}, sub.folder_id FROM folder_ancestry sub
   CROSS JOIN folder_ancestry d ON d.ancestor_id = sub.folder_id
   CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
  WHERE sub.ancestor_id = OLD.id AND sub.folder_id <> OLD.id"""
-# Who holds each file with a copy in the library folder `OLD`: through it, or through a folder of
-# it above the copy.
 _OF_ROOT = """
 SELECT l.asset_id AS asset_id, {{WHO}} AS user_id, f.id AS through FROM folders f
   CROSS JOIN {{ABOVE}}
@@ -188,8 +163,6 @@ def _before_delete(name: str, table: str, hides: str, restricts: str) -> str:
     )
 
 
-#: Each trigger by its name, with its table. The verdict's triggers on the same delete take away
-#: what these read, so each is kept the newest on its table, which SQLite runs first.
 TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     "held_copy_departs": (
         "asset_locations",
@@ -217,8 +190,6 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     ),
 }
 
-# A mark stands only while what it marks does: a person showing the file, or lifting the restrict,
-# ends it, so a later hide of their own is theirs.
 ENDED: Final = (
     """
 CREATE TRIGGER IF NOT EXISTS held_hide_shown AFTER UPDATE OF hidden ON asset_user_state
@@ -236,7 +207,6 @@ BEGIN
 END""",
 )
 
-# Read by the place, which most libraries carried nothing through; each file is then a seek.
 _STILL_HIDDEN: Final = """
 SELECT COUNT(*) AS files
   FROM held_carried c
@@ -245,15 +215,12 @@ SELECT COUNT(*) AS files
 
 
 async def still_hidden_through(database: Database, viewer: Viewer, place_id: str) -> int:
-    """How many files are in this User's Hidden by a hide of their own, given as each left this
-    folder or library folder. None with Hidden locked, which says nothing of what is in it."""
     if not viewer.show_hidden:
         return 0
     row = await database.fetch_one(_STILL_HIDDEN, (viewer.id, place_id))
     return 0 if row is None else int(row["files"])
 
 
-# The files a place's hold was carried to that have a copy under that place again.
 _BACK_UNDER = """
 SELECT c.asset_id FROM held_carried c
  WHERE c.user_id = :user AND c.held = :held AND c.through = :place AND EXISTS ({{UNDER}})
@@ -285,9 +252,6 @@ async def follow_again(
     place_id: str,
     held: Literal["hidden", "restricted"],
 ) -> int:
-    """A person showed this place again, or lifted its restrict: the files it was carried to
-    that stand under it again go with it, a paced page a write. How many. One that left the
-    place keeps its own hold."""
     pacer = PagePacer(_FIRST_PAGE, most=_MOST_PAGE, target_ms=_HOLD_MS)
     asked: dict[str, object] = {"user": user_id, "held": held, "place": place_id}
     back = 0
@@ -312,10 +276,6 @@ async def follow_again(
 
 @dataclass(frozen=True, slots=True)
 class Carried:
-    """A hide or a restrict a file was given as it left a place: whose it is, and the folder
-    (`kind` "folder") or library folder ("root") it left. `place_id` is None once that row is
-    gone; `name` is None where nothing on record names it."""
-
     user_id: str
     held: str
     kind: str | None
@@ -340,8 +300,6 @@ def _last(path: str) -> str | None:
 
 
 async def carried(database: Database, asset_id: str) -> list[Carried]:
-    """What this file holds only because Sift gave it as the file left a held place. For the
-    Sharing sheet, which says so beside "on this file itself"; who may be told is the caller's."""
     found: dict[tuple[str, str], Carried] = {}
     for row in await database.fetch_all(_CARRIED, (asset_id,)):
         place: tuple[str | None, str | None, str | None]
@@ -364,7 +322,6 @@ VERSION: Final = 3
 
 
 async def keep_true(connection: Connection) -> None:
-    """Every start: these triggers are newer than the verdict's, or are made again."""
     behind = await gone_from_hidden.not_first(connection, TRIGGERS)
     await gone_from_hidden.make_first(connection, TRIGGERS, behind)
     if behind:
@@ -389,5 +346,4 @@ register_schema_initializer(
     depends_on=["identity", "library", "content", "user_state", "access", "visibility"],
     baseline=1,
 )
-# After the verdict's own start check, which may write its triggers again.
 register_schema_invariant(COMPONENT, keep_true, after=["visibility", gone_from_hidden.COMPONENT])

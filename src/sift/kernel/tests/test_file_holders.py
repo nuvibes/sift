@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which programs hold a file open: asked of Windows, bounded in time, never raising."""
 
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ pytestmark = pytest.mark.unit
 
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="the Restart Manager is Windows'")
 
-#: Holds the file named on its command line open, says its own process id, waits for its input.
 _HOLD = (
     "import os, sys\n"
     "held = open(sys.argv[1], 'rb')\n"
@@ -45,7 +43,6 @@ async def test_a_file_held_by_a_child_names_the_child(tmp_path: Path) -> None:
     )
     try:
         assert child.stdout is not None
-        # The interpreter that holds it, which a launcher may have started in its turn.
         holder_pid = int(await asyncio.to_thread(child.stdout.readline))
         found = await who_holds(held)
     finally:
@@ -87,7 +84,6 @@ async def test_an_answer_slower_than_the_limit_is_unknown(
     try:
         assert await who_holds(tmp_path / "slow.mp4", limit=0.2) is None
         assert not answered.is_set(), "the limit ended the wait, not the answer"
-        # A question still unanswered is not asked again: the second returns on its first step.
         with pytest.raises(StopIteration) as returned:
             again.send(None)
         assert returned.value.value is None
@@ -147,7 +143,6 @@ async def test_a_question_waiting_behind_another_is_unknown_and_marks_nothing(
     file_holders._asking.acquire()
     try:
         assert await who_holds(tmp_path / "a.mp4", limit=0.1) is None
-        # Past the waiting question's own wait for its turn.
         await asyncio.sleep(0.3)
     finally:
         file_holders._asking.release()
@@ -156,8 +151,6 @@ async def test_a_question_waiting_behind_another_is_unknown_and_marks_nothing(
 
 
 class _Calls:
-    """Stand-in Windows calls, each answering what it is given, and the names called in order."""
-
     def __init__(self, **answers: int) -> None:
         self.answers = answers
         self.called: list[str] = []
@@ -238,7 +231,6 @@ def test_a_process_says_when_it_started() -> None:
         started = started_at(child.pid)
     finally:
         child.communicate()
-    # Windows' process clock ticks every sixteenth of a second or so.
     assert started is not None
     assert before - 1 <= started <= time.time() + 1
 

@@ -1,11 +1,3 @@
-/* A path with the profile folder's name hidden draws it covered, where the name was.
- *
- * The server replaces the name with one marker segment; this component is what turns that segment
- * into the filled box a hidden part of a machine's address is drawn with (`Covered`) instead of
- * printing the marker as a word. The address's drawing and not a blur:
- * the same primitive, so the two cannot come to look different.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
@@ -39,16 +31,6 @@ describe('the marker', () => {
 	it('is the one the server writes', () => {
 		const where = readFileSync(resolve('../src/sift/kernel/where.py'), 'utf8');
 		expect(where).toContain(`REDACTED = "${HIDDEN_NAME}"`);
-	});
-
-	it('is described on the server as the page draws it: covered, never blurred', () => {
-		/* The server's note on the marker says how this component draws it, and a reader of that
-		   note goes looking for a blur that is not here. The page never blurs a name. */
-		const where = readFileSync(resolve('../src/sift/kernel/where.py'), 'utf8');
-		const note = /(?:#:.*\n)+REDACTED = /.exec(where)?.[0] ?? '';
-		expect(note).toContain('draws it covered');
-		expect(note).not.toMatch(/blur/i);
-		expect(source).toContain('<Covered>');
 	});
 });
 

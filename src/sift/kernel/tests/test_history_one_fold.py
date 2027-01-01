@@ -1,18 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One fold for every History thread: a link row's line belongs to the receipt on that file whose
-object is the linked thing, matched by id (`history_folds.RECEIPT_OF_A_NAMING`).
-
-Two rules, one per tab, would disagree on real rows: a naming with a source that a receipt
-accounted for would fold on the file tab and be counted again on the person tab, and a sourceless
-naming a receipt named as a subject within a second would fold on the person tab while the file tab
-drew it. Each case below reads both ends and asserts they agree.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: registering the tables a feature owns.
 import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
@@ -73,7 +64,6 @@ async def _receipt(
     reversed_at: int | None = None,
     at: int = AT + 60,
 ) -> None:
-    """One receipt taken in the same press as the rows, with what it was about as its subjects."""
     await database.execute(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at,"
         " reversed_at, verb, object_kind, object_id)"
@@ -96,8 +86,6 @@ def _kinds(events: list[Event]) -> list[str]:
 async def test_a_naming_with_a_source_its_receipt_accounts_for_is_one_line_on_both_tabs(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A row two rules would draw twice: the file tab folding it into the card, the person tab
-    counting it beside the same card."""
     await _file(temp_db, FILE)
     await _named(temp_db, FILE, "filename")
     await _receipt(
@@ -118,9 +106,6 @@ async def test_a_naming_with_a_source_its_receipt_accounts_for_is_one_line_on_bo
 async def test_a_sourceless_naming_a_receipt_names_only_as_a_subject_stands_on_both_tabs(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The other half: within a second and named as subjects, one rule would fold it on the person
-    tab while the file tab drew it. With no object the receipt does not say the naming
-    was its act, so both tabs draw both lines."""
     await _file(temp_db, FILE)
     await _named(temp_db, FILE, None)
     await _receipt(
@@ -137,8 +122,6 @@ async def test_a_sourceless_naming_a_receipt_names_only_as_a_subject_stands_on_b
 async def test_a_receipt_taken_back_absorbs_nothing_on_either_tab(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A receipt that was taken back removed its rows, so a naming there now was made by
-    something else and must not vanish into a card that says it was taken back."""
     await _file(temp_db, FILE)
     await _named(temp_db, FILE, None)
     await _receipt(
@@ -159,8 +142,6 @@ async def test_a_receipt_taken_back_absorbs_nothing_on_either_tab(
 async def test_the_person_tab_counts_only_the_files_no_card_accounts_for(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Two files named the same day by the same source, one by a receipt: the day's line counts
-    the other one and the card says the first."""
     await _file(temp_db, FILE)
     await _file(temp_db, OTHER_FILE)
     await _named(temp_db, FILE, None)
@@ -184,7 +165,6 @@ async def test_the_person_tab_counts_only_the_files_no_card_accounts_for(
 async def test_a_tagging_its_receipt_accounts_for_is_one_line_on_the_tag_and_the_file(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The entity tabs read the same fold: a tag's count leaves out a file its card says."""
     await _file(temp_db, FILE)
     await temp_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES (?, 'beach', ?)", (TAG, AT)
@@ -203,7 +183,6 @@ async def test_a_tagging_its_receipt_accounts_for_is_one_line_on_the_tag_and_the
 
 
 def test_the_groups_no_card_accounts_for_are_added_back_together_by_day() -> None:
-    """Grouped by receipt in SQL, so two receipts not on the pane are one day's line again."""
     day = AT // 86400
     rows = [
         {
@@ -241,8 +220,6 @@ def test_the_groups_no_card_accounts_for_are_added_back_together_by_day() -> Non
 
 
 def test_a_day_added_back_together_is_dated_by_its_newest_row_whichever_comes_first() -> None:
-    """The rows come in receipt order, not time order, and a row with no moment (written before
-    one was kept) is no moment at all: the line is dated by the newest moment any row has."""
     day = AT // 86400
     rows = [
         {

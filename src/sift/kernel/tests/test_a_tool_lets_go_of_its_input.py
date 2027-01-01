@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tool stopped any way at all lets go of the file it was reading at once.
-
-On Windows a file another process has open cannot be renamed (ffmpeg opens its input without
-letting others delete it), so a rename straight after the stop says whether anything still holds
-it."""
 
 from __future__ import annotations
 
@@ -37,7 +32,6 @@ on_windows_with_ffmpeg = pytest.mark.skipif(
 
 
 def _reading_for_ever(source: Path) -> list[str]:
-    """ffmpeg reading `source` at its own pace, over and over, for far longer than a test."""
     return [
         FFMPEG,
         "-hide_banner",
@@ -80,8 +74,6 @@ def source(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[weakref.ref[std.Popen[bytes]]]]:
-    """Every tool started, held weakly so nothing here keeps one alive, and ended here by its own
-    handle where the test left one."""
     seen: list[weakref.ref[std.Popen[bytes]]] = []
     real = subprocess._start
 
@@ -161,8 +153,6 @@ async def test_a_tool_that_fails_to_settle_after_starting_is_ended(
 async def test_a_decode_cancelled_while_it_starts_lets_go_of_its_input(
     source: Path, started: list[weakref.ref[std.Popen[bytes]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Ended by the cancel itself, not by the collector: here something else still holds the
-    tool's object, as a reference cycle or a kept traceback would."""
     reached, let_go = threading.Event(), threading.Event()
     real = subprocess.step_aside
     kept: list[std.Popen[bytes]] = []

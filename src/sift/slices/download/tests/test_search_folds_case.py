@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Downloads search ignores case in every alphabet, not only A to Z: the row's words and the
-words typed are folded by the same function."""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read beside busy Python threads: the interpreter handed over quickly, and one hop per read."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ from sift.kernel.db_readers import READER_SWITCH_SECONDS, keep_readers_in_turn
 
 @pytest.fixture
 def default_switch() -> Iterator[None]:
-    """The interpreter's own interval for the test, and whatever it was put back after."""
     was = sys.getswitchinterval()
     sys.setswitchinterval(0.005)
     yield

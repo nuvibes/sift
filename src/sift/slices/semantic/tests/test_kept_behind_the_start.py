@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Search by look's copies are read behind the start, so the first search after a start ranks
-from memory rather than the vector table; refused before any read where they do not fit."""
 
 from __future__ import annotations
 
@@ -100,8 +98,6 @@ async def test_a_search_while_the_copy_is_read_reads_no_row_twice_once_most_is_h
     copied: int,
     waits: bool,
 ) -> None:
-    """Ten rows, two a batch: with eight copied the search waits for the last two, and with four
-    the table is the quicker answer."""
     monkeypatch.setattr(machinery, "LOAD_BATCH", 2)
     pick = random.Random(9)
     vectors = [unit(pick) for _ in range(10)]
@@ -121,7 +117,6 @@ async def test_a_search_while_the_copy_is_read_reads_no_row_twice_once_most_is_h
     monkeypatch.setattr(kept, "_batch", held_up)
     await store.start_copies(REVISION)
     await reached.wait()
-    # A file described again and one new, while the copy is read: both are in either answer.
     await store.put("late", [(77, vectors[3])], revision=REVISION)
     await store.put("file0003", [(3, vectors[3])], revision=REVISION)
     hearing.clear()
@@ -210,7 +205,6 @@ async def test_copies_that_do_not_fit_are_refused_after_the_first_batch(
 ) -> None:
     monkeypatch.setattr(machinery, "LOAD_BATCH", 2)
     files = await described(store, 6)
-    # Room for two rows of the twelve frames: the batch that says the width is the only read.
     store.keep_within(2 * (DIMENSION * 4 + machinery.ROW_EXTRA) * machinery.MEMORY_SHARE)
     batches: list[int] = []
     real = KeptFrames._batch
@@ -227,7 +221,6 @@ async def test_copies_that_do_not_fit_are_refused_after_the_first_batch(
     frames = frames_kept_for(store._database)
     assert frames._held is None and frames._refused == (frames._generation, REVISION)
     assert len(batches) == 1
-    # The table answers instead.
     found = await store.nearest(files["file0003"][0], revision=REVISION, limit=1)
     assert found[0].asset_id == "file0003"
 
@@ -246,7 +239,6 @@ async def test_a_refusal_reserves_nothing(store: VectorStore, monkeypatch: Any) 
     await store.start_copies(REVISION)
     await _read_through(store)
 
-    # The files' count is not kept in this fixture, so their copy reserves nothing either.
     assert max(reserved, default=0) == 0
 
 

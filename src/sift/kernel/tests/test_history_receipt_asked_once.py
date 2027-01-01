@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A counted thread asks each link row's receipt once, by the index on `taken`.
-
-Grouped on directly, a correlated receipt (and a stash-box's name) is asked a second time for every
-group when the row is written out, and that second time scans `taken` whole: a person named on
-thousands of files by thousands of drawn receipts answered in half a second. Each counting read
-names them in a derived row and groups outside it.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +23,6 @@ _COUNTING = (
     ("filed under a site, no box", history_entity._SITE_FILES_NO_BOX),
 )
 
-#: The parameters each statement names, bound to anything: only the plan is read.
 _PARAMETER = re.compile(r":(\w+)")
 
 
@@ -59,7 +51,6 @@ async def test_each_row_s_receipt_and_box_are_asked_once(
 async def test_a_removal_s_files_are_read_from_its_receipt(
     temp_db: Database, statement: str
 ) -> None:
-    """Sought by kind alone, one page's removals would walk every file on the record."""
     await temp_db.initialize_schema()
     bound = dict.fromkeys(_PARAMETER.findall(statement), "x") | {"drawn": "[]", "reveal": 0}
     plan = [

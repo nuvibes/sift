@@ -1,9 +1,3 @@
-/*
- * Where the pager sits, and what a tile's badges look like: geometry, which a component test
- * would agree with in any arrangement. The pager is a footer track OUTSIDE the scroller and below
- * it. The marks lead with the count, keep one size at every notch, and draw the crossed-out eye
- * solid only where the file itself is hidden.
- */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -11,7 +5,6 @@ import { stillFor } from './settled';
 import { rewrite } from './routes';
 import { tileSizeSlider } from './tile-size';
 
-/** Every screen with a pager on it. */
 const WALLS = ['/browse', '/favorites', '/people', '/sites', '/tags', '/collections'] as const;
 
 function files(count: number) {
@@ -30,10 +23,7 @@ function files(count: number) {
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
-	/* The suggestion of models is drawn above the wall of a library with no folders, and takes
-	 * rows from it: this server's has folders or not as other specs ran before on its worker. */
 	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
-	/* A file wall with nothing on it draws no pager, and this server's library starts empty. */
 	await page.route('**/api/assets?*', (route) =>
 		route.fulfill({
 			status: 200,
@@ -46,7 +36,6 @@ test.beforeEach(async ({ page }) => {
 	);
 });
 
-/** The scrolling body (`.frame-body`, named stable in `PageFrame`) and the footer. */
 async function frame(page: Page) {
 	return page.evaluate(() => {
 		const box = (selector: string) => {
@@ -58,7 +47,6 @@ async function frame(page: Page) {
 		return {
 			body: box('.frame-body'),
 			footer: box('.frame-footer'),
-			/* A pager INSIDE the scroller is the failure. */
 			inside: Boolean(document.querySelector('.frame-body .pager, .frame-body [class*="pager"]'))
 		};
 	});
@@ -74,7 +62,6 @@ test('the pager is below the scrolling body, on every wall', async ({ page }) =>
 		expect(footer, `${wall} has no footer`).not.toBeNull();
 
 		expect(inside, `${wall} draws its pager inside the scroller`).toBe(false);
-		/* Below, not merely present: a collapsed or misplaced track is still "visible". */
 		expect(footer!.top, `${wall} draws its pager above the body`).toBeGreaterThanOrEqual(
 			body!.bottom - 1
 		);
@@ -82,8 +69,6 @@ test('the pager is below the scrolling body, on every wall', async ({ page }) =>
 });
 
 test('the frame reaches the bottom of the window on every wall', async ({ page }) => {
-	/* The frame is `block-size: 100%`, so any sibling after it steals its height from the bottom.
-	 * Asked of where the frame ends, since the shell clips and the document never scrolls. */
 	for (const wall of [...WALLS, '/recent']) {
 		await page.goto(wall);
 		await expect(page.locator('.frame')).toBeVisible();
@@ -100,7 +85,6 @@ test('the frame reaches the bottom of the window on every wall', async ({ page }
 });
 
 test('the pager lands in the same place on every wall, to the pixel', async ({ page }) => {
-	/* One spot on every wall, though the headers above differ in height. */
 	const bottoms = new Map<string, number>();
 	for (const wall of WALLS) {
 		await page.goto(wall);
@@ -117,8 +101,6 @@ test('the pager lands in the same place on every wall, to the pixel', async ({ p
 });
 
 test('the footer band is the pager and nothing else', async ({ page }) => {
-	/* The pager's own height is the gap under the last row; padding the track too would count it
-	 * twice. Compared to each other, not to a figure. */
 	for (const wall of WALLS) {
 		await page.goto(wall);
 		await expect(page.locator('.frame-footer')).toBeVisible();
@@ -137,7 +119,6 @@ test('the footer band is the pager and nothing else', async ({ page }) => {
 });
 
 test('a short page keeps the pager at the bottom, not under the last row', async ({ page }) => {
-	/* A short wall: the pager stays in the bottom quarter rather than climbing to the last row. */
 	await page.goto('/browse');
 	await expect(page.locator('.tile')).toHaveCount(3);
 	await expect(page.locator('.frame-footer')).toBeVisible();
@@ -147,14 +128,11 @@ test('a short page keeps the pager at the bottom, not under the last row', async
 	expect(footer!.top, 'the pager climbed up to the content').toBeGreaterThan(height * 0.75);
 });
 
-/* The marks are mocked: the fixture library has none, and a wall with no `.marks` cannot fail.
- * Under test is the ROW, not where its facts came from. */
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
 );
 
-/** The marks along a tile's top (`TOP_ROW` in `Tile`). */
 const TOP_MARKS = [
 	'appearance.tile.pinned',
 	'appearance.tile.views',
@@ -163,7 +141,6 @@ const TOP_MARKS = [
 	'appearance.tile.hidden'
 ];
 
-/** A wall of files carrying every mark, so the row is at its widest. */
 async function wallOfMarkedTiles(page: Page, count = 24) {
 	const items = Array.from({ length: count }, (_, at) => ({
 		id: `m${at}`,
@@ -175,7 +152,6 @@ async function wallOfMarkedTiles(page: Page, count = 24) {
 		rating: null,
 		concealed: false,
 		thumb: true,
-		/* Every other tile is shared, so the row's length varies tile to tile. */
 		shared: at % 2 === 0,
 		shared_here: at % 2 === 0,
 		hidden: at % 3 === 0,
@@ -195,14 +171,11 @@ async function wallOfMarkedTiles(page: Page, count = 24) {
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 
-	/* A notch up: at the default these tiles fall under 140px, where marks are not drawn. */
 	await (await tileSizeSlider(page)).fill('2');
 	await expect(page.locator('.marks').first()).toBeVisible();
 }
 
 test('the count is the first mark on a tile, whatever else is drawn', async ({ page }) => {
-	/* The count comes first, as ORDER within the row, so it does not move with the marks beside it.
-	 * The account's answers are pinned so every mark waits for the hover alike (`restingFirst`). */
 	await page.route('**/api/settings', async (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();
 		await rewrite<{ sections: { settings?: { key: string; value: unknown }[] }[] }>(
@@ -218,8 +191,6 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 	});
 	await wallOfMarkedTiles(page);
 
-	/* Every tile the window has room for carries a row, however many that is: a tile is drawn
-	 * before its marks are, and how many fit is the window's and the tile size's. */
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -230,7 +201,6 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 		)
 		.toBe(0);
 
-	/* Through the tooltip wrapper that wraps every mark. */
 	const rows = await page.evaluate(() =>
 		[...document.querySelectorAll('.marks')].map((row) =>
 			[...row.children].map((child) => {
@@ -241,7 +211,6 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 	);
 
 	expect(rows.length, 'one tile at most is on this wall').toBeGreaterThan(1);
-	/* Or "the count is first" is true of identical rows. */
 	expect(
 		new Set(rows.map((row) => row.length)).size,
 		'every row is the same shape'
@@ -252,19 +221,15 @@ test('the count is the first mark on a tile, whatever else is drawn', async ({ p
 });
 
 test('the marks are the same size at every notch of the slider', async ({ page }) => {
-	/* One size at every notch that draws the marks (below 140px they are gone, a different
-	 * decision). 1440 wide, where notches 1 and 2 straddle 180px with both drawing a mark. */
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await wallOfMarkedTiles(page);
 	const slider = await tileSizeSlider(page);
 	await expect(slider).toBeEnabled();
 
 	const heights: number[] = [];
-	/* Zero removes the marks rather than resizing them. */
 	for (const notch of [1, 2, 3]) {
 		await slider.fill(String(notch));
 		await stillFor(page.locator('.tile').first(), 300);
-		/* The mark, not its wrapper, which takes its child's height. */
 		const height = await page.evaluate(() => {
 			const mark = document.querySelector('.marks .mark');
 			return mark ? Math.round(mark.getBoundingClientRect().height) : 0;
@@ -279,8 +244,6 @@ test('the marks are the same size at every notch of the slider', async ({ page }
 });
 
 test('the vault mark is solid only where the file itself is the one hidden', async ({ page }) => {
-	/* Solid only from `hidden_here`: the fixture sets `hidden` on more tiles, so reading `hidden`
-	 * alone fails. The window fits all twenty-four tiles the claim rests on. */
 	await page.setViewportSize({ width: 1600, height: 1200 });
 	await wallOfMarkedTiles(page);
 

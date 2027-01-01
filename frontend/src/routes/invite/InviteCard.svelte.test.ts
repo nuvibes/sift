@@ -1,4 +1,3 @@
-/* The invite page: the token read from the fragment and taken off the address, then a password. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

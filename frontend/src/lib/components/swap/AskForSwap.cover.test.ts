@@ -1,4 +1,3 @@
-/* The question before a request for a swap: nothing is sent until it is answered. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { swapAsk } from '$lib/swap/ask.svelte';

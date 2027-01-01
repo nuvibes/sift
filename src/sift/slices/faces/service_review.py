@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The review list under Faces: proposals and groups, ranked and paged as one."""
 
 from __future__ import annotations
 
@@ -28,9 +27,6 @@ _SUGGESTED = Attribution.SUGGESTED.value
 
 @dataclass(slots=True)
 class _ProposalWalk:
-    """How far `look_alikes` has read each person's proposals: the faces this viewer is shown so
-    far, how many of hers were read, and who may still have more."""
-
     gathered: dict[str, list[tuple[StoredTrack, Sighting]]]
     read: dict[str, int]
     open_ended: set[str]
@@ -38,8 +34,6 @@ class _ProposalWalk:
 
 @dataclass(frozen=True, slots=True)
 class GroupView:
-    """A pile of faces as this viewer may see it; `size` is the visible count, not the stored."""
-
     id: str
     status: PileStatus
     size: int
@@ -47,7 +41,6 @@ class GroupView:
 
 
 def _tiers(kind: ToCheckKind | Collection[ToCheckKind] | None) -> frozenset[ToCheckKind] | None:
-    """The tiers a read asks for, or None for all; a `StrEnum` is checked first: it is a string."""
     if kind is None:
         return None
     if isinstance(kind, ToCheckKind):
@@ -58,7 +51,6 @@ def _tiers(kind: ToCheckKind | Collection[ToCheckKind] | None) -> frozenset[ToCh
 def _searched_tiers(
     kind: ToCheckKind | Collection[ToCheckKind] | None, who: frozenset[str] | None
 ) -> frozenset[ToCheckKind] | None:
-    """`_tiers` under a search: a group names nobody, so a searched list reads no group tier."""
     wanted = _tiers(kind)
     if who is None:
         return wanted
@@ -66,7 +58,6 @@ def _searched_tiers(
 
 
 def _as_group(group: GroupView) -> ToCheckView:
-    """One pile as an item of the review list."""
     return ToCheckView(
         kind=ToCheckKind.GROUP,
         id=group.id,
@@ -77,8 +68,6 @@ def _as_group(group: GroupView) -> ToCheckView:
 
 
 class ReviewMixin(ClearGroupsMixin, PairsMixin):
-    """Reading the review list, and the groups waiting for a name."""
-
     async def piles(
         self,
         viewer: Viewer,
@@ -90,14 +79,9 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         floor: int = 1,
         ceiling: int = 0,
     ) -> tuple[list[GroupView], int]:
-        """One page of unidentified groups as this viewer may see them, and their total.
-
-        Scoped before paging, so the page and the total describe one set.
-        """
         wanted = page_size or MAX_PAGE_SIZE
         out: list[GroupView] = []
         start, total, unshown = max(0, offset), 0, 0
-        # A pile showing no face leaves a gap filled from the next window, a few reads at most.
         for read in range(_WINDOWS_AT_MOST):
             window, counted = await self._repository.waiting_pile_page(
                 viewer,
@@ -121,11 +105,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _drawn_piles(
         self, viewer: Viewer, status: PileStatus, window: Sequence[tuple[str, int]], *, limit: int
     ) -> list[GroupView]:
-        """One window's piles as this viewer may see them; a pile showing no face is left out.
-
-        Each pile's size is the kept count of its faces this viewer may see; only its first
-        `limit` faces are read, and a pile whose first faces the vault holds back is read whole.
-        """
         each = max(1, limit)
         held = await self._store.pile_heads([pile_id for pile_id, _visible in window], each=each)
         shown = await self._shown_of(
@@ -173,7 +152,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def position_of_pile(
         self, viewer: Viewer, status: PileStatus, pile_id: str
     ) -> int | None:
-        """Where a pile sits on the groups wall, or None whether hidden or absent."""
         return await self._repository.waiting_pile_place(viewer, status.value, pile_id)
 
     async def pile(
@@ -185,11 +163,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         offset: int = 0,
         asked_as: str | None = None,
     ) -> tuple[GroupView, int] | None:
-        """One pile with its faces a page at a time, or None if absent or wholly hidden.
-
-        `asked_as` is the person a review asks about: the faces refused as them are left out of
-        the page and of its count, which is then 0 when every one has been.
-        """
         await self._require_enabled()
         row = await self._store.pile_of(pile_id)
         if row is None:
@@ -216,14 +189,12 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _not_refused_as(
         self, pile_id: str, faces: list[StoredTrack], person_id: str | None
     ) -> list[StoredTrack]:
-        """These faces of one pile less those refused as this person; with no person, all."""
         if person_id is None:
             return faces
         refused = await self._store.refused_tracks([pile_id], person_id)
         return [track for track in faces if track.id not in refused]
 
     async def pile_track_ids(self, viewer: Viewer, pile_id: str) -> list[str] | None:
-        """Every face in one pile this viewer may see, by id, or None as `pile` answers."""
         await self._require_enabled()
         if await self._store.pile_of(pile_id) is None:
             return None
@@ -235,8 +206,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def position_of_face(
         self, viewer: Viewer, pile_id: str, track_id: str, *, asked_as: str | None = None
     ) -> int | None:
-        """Where one face sits in the pages `pile` serves for `asked_as`, or None if it is in
-        none of them."""
         await self._require_enabled()
         if await self._store.pile_of(pile_id) is None:
             return None
@@ -257,8 +226,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         *,
         each: int,
     ) -> None:
-        """The next `each` of these people's proposals read, and those this viewer is shown kept;
-        a person with fewer than `each` left has no more."""
         tracks: list[StoredTrack] = []
         for skip in sorted({walk.read[one] for one in asking}):
             level = [one for one in asking if walk.read[one] == skip]
@@ -273,11 +240,9 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         for track in sorted(tracks, key=proposed_order):
             if track.asset_id not in shown:
                 continue
-            # The moment is read below for the faces the page draws, not for every proposal.
             sighting = await self._sighting(
                 viewer, track, moments={}, names=names, locked=shown[track.asset_id]
             )
-            # A face behind a shut vault comes back with no id, which leaves it out.
             if sighting.person_id is None:
                 continue
             walk.gathered.setdefault(sighting.person_id, []).append((track, sighting))
@@ -291,21 +256,12 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         faces_per_card: int = 12,
         who: frozenset[str] | None = None,
     ) -> tuple[list[tuple[str, str, int, float | None, list[Sighting]]], int]:
-        """Who Sift proposed somebody for, one row per person, surest person first.
-
-        A withheld person is absent rather than nameless: a card asks to agree to a name. Who is
-        counted, and how many faces each has, is the kept per-user count of proposals
-        (`face_bands`); the proposals are walked surest first only as far as the page needs.
-        """
         if not await self.enabled():
             return [], 0
         people = await self._proposed_people(viewer, who)
         begin = max(0, offset)
         wanted = None if limit is None else begin + max(0, limit)
         names: dict[str, str | None] = {one: name for one, (name, _size) in people.items()}
-        # Each person's proposals read by her own index: her place is where her surest face this
-        # viewer is shown falls in the surest-first order of them all, so her first face is read
-        # for everyone, and a card's worth only for the people the page draws.
         walk = _ProposalWalk(gathered={}, read=dict.fromkeys(people, 0), open_ended=set(people))
         await self._walk_proposals(viewer, walk, names, sorted(people), each=1)
         while unplaced := sorted(walk.open_ended - set(walk.gathered)):
@@ -347,8 +303,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _proposed_people(
         self, viewer: Viewer, who: frozenset[str] | None
     ) -> dict[str, tuple[str, int]]:
-        """Everybody with a proposal this viewer may be shown and may act on, with their name and
-        how many such faces, from the kept per-user counts. Unordered."""
         unlocked = self._repository.reveals_named_rows(viewer)
         bands = await self._store.face_bands(viewer.id, revealed=unlocked)
         counted = {
@@ -371,7 +325,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         who: frozenset[str] | None = None,
         reasons: bool = False,
     ) -> tuple[list[ToCheckView], int, int]:
-        """What is left, paged as one list: `(page, total, small groups)`. `reasons`: who asked."""
         if not await self.enabled():
             return [], 0, 0
         begin = max(0, offset)
@@ -380,7 +333,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
                 viewer, show, limit=limit, offset=begin, faces_per_card=faces_per_card, who=who
             )
 
-        # A tier not asked for is not read and its total stays zero, so the offsets still hold.
         wanted = _searched_tiers(kind, who)
         page: list[ToCheckView] = []
         people_total = 0
@@ -398,7 +350,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
                 reasons=reasons,
             )
             page.extend(people)
-        # A page filled by the tier above still reads the next one: the total adds every tier.
         room = max(0, limit - len(page))
         if wanted is None or ToCheckKind.MAY_BE in wanted:
             cards, may_be_total = await self.groups_that_may_be(
@@ -441,7 +392,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         who: frozenset[str] | None,
         reasons: bool,
     ) -> tuple[list[ToCheckView], int]:
-        """`to_check`'s first tier: a card per person asked about, and how many there are."""
         rows, total = await self.look_alikes(
             viewer, limit=limit, offset=offset, faces_per_card=faces_per_card, who=who
         )
@@ -464,7 +414,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _askers(
         self, viewer: Viewer, rows: Sequence[tuple[str, str, int, float | None, list[Sighting]]]
     ) -> dict[str, dict[AskedBy, int]]:
-        """Who asked about each person on a page, over the faces their number counts."""
         return await self._store.askers_of(
             [row[0] for row in rows],
             viewer.id,
@@ -474,7 +423,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _group_tier(
         self, viewer: Viewer, *, room: int, offset: int, faces_per_card: int
     ) -> tuple[list[ToCheckView], int, int]:
-        """`to_check`'s groups tier: the rows that fit, its total, the groups under the floor."""
         groups, group_total = await self.piles(
             viewer,
             PileStatus.OPEN,
@@ -486,14 +434,12 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         return [_as_group(group) for group in groups[:room]], group_total, await self._small(viewer)
 
     async def _small(self, viewer: Viewer) -> int:
-        """How many groups wait under the floor: the groups tab's count alone."""
         _at_least, small_groups = await self._repository.waiting_pile_sizes(
             viewer, PileStatus.OPEN.value, at_least=tuning.STRANGER_FLOOR
         )
         return small_groups
 
     async def discarded_groups(self, viewer: Viewer) -> int:
-        """How many discarded groups this viewer sees any face of."""
         if not await self.enabled():
             return 0
         shown, _none = await self._repository.waiting_pile_sizes(
@@ -511,7 +457,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         faces_per_card: int,
         who: frozenset[str] | None,
     ) -> tuple[list[ToCheckView], int, int]:
-        """`to_check` for the small or discarded groups; a search finds none of them."""
         if who is not None:
             return [], 0, 0
         small = show is ToCheckShow.SMALL
@@ -521,7 +466,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
             limit=faces_per_card,
             page_size=limit,
             offset=offset,
-            # The list's own bound turned round, so the foot line and what it opens agree.
             ceiling=tuning.STRANGER_FLOOR - 1 if small else 0,
         )
         return [_as_group(group) for group in groups], total, await self._small(viewer)
@@ -529,7 +473,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
     async def _held_back_position(
         self, viewer: Viewer, item_id: str, show: ToCheckShow, *, who: frozenset[str] | None
     ) -> int | None:
-        """`position_in_to_check` on the lists `_held_back` reads, with the same bounds."""
         if who is not None:
             return None
         small = show is ToCheckShow.SMALL
@@ -549,11 +492,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         kind: ToCheckKind | Collection[ToCheckKind] | None = None,
         who: frozenset[str] | None = None,
     ) -> int | None:
-        """Where one row sits in `to_check`'s list, or None.
-
-        Each tier is ranked by reading it whole, so the order is the page's own. None for a row
-        absent, answered, hidden or under the floor alike.
-        """
         if not await self.enabled():
             return None
         if show is not ToCheckShow.WAITING:
@@ -581,8 +519,6 @@ class ReviewMixin(ClearGroupsMixin, PairsMixin):
         *,
         who: frozenset[str] | None,
     ) -> tuple[int | None, int]:
-        """`position_in_to_check` above the groups tier: the position or None, and rows above."""
-        # A PERSON and a MAY_BE card share the person's id; the first tier holding it wins.
         above = 0
         if wanted is None or ToCheckKind.PERSON in wanted:
             proposed, people_total = await self.look_alikes(

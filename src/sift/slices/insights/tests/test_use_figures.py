@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four blocks about using Sift: what each metric counts, whose it is, that no screen is named
-by what it was about, and what each card says on a season of varied use, a single day and none."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ async def _visit(
     user: str | None = None,
     hidden: bool = False,
 ) -> str:
-    """A visit to Sift of `minutes`, on a device of `kind`, with each page `(place, ref, front)`."""
     who = user or world.user
     sitting = world._id("s")
     began_ms, last_ms = started * 1000, started * 1000 + minutes * _MIN
@@ -67,7 +64,6 @@ async def _rows(world: World, first: date, last: date) -> list[DayRow]:
 
 
 def _said(blocks: list[InsightsBlock]) -> dict[str, tuple[str, str, str, str]]:
-    """Each block as the card draws it: headline, heavy number's label and figure, context."""
     out = {}
     for block in blocks:
         data = block.model_dump(by_alias=True)
@@ -87,9 +83,6 @@ def _said(blocks: list[InsightsBlock]) -> dict[str, tuple[str, str, str, str]]:
 
 def _period(span: str, start: date, end: date) -> Period:
     return Period(span=span, start=start, end=end, today=end)
-
-
-# --- each metric ---------------------------------------------------------------------------
 
 
 async def test_each_metric_counts_its_own_kind_of_thing(world: World) -> None:
@@ -188,15 +181,11 @@ async def test_what_is_hidden_is_left_out_while_locked(world: World) -> None:
     assert listed(locked=True) == ["Browse"]
 
 
-# --- the cards on real shapes ---------------------------------------------------------------
-
 SEASON_START = date(2026, 1, 1)
 SEASON_END = SEASON_START + timedelta(days=89)
 
 
 async def _season(world: World) -> None:
-    """Ninety days: gaps, short and long visits on three kinds of device, files opened from five
-    places and time on eight screens. Fixed, so each card's words are known."""
     rng = random.Random(90)
     files = [await world.add_file() for _ in range(6)]
     places = ["library"] * 6 + ["person"] * 3 + ["favorites"] * 2 + ["search", "tag"]
@@ -300,9 +289,6 @@ async def test_a_day_has_no_calendar_and_a_week_has_one_a_day(world: World) -> N
     assert [one.value for one in week[0].calendar.days] == [0, 0, 1, 0, 0, 0, 0]
 
 
-# --- the rules ------------------------------------------------------------------------------
-
-
 def _days(*counts: int) -> dict[date, int]:
     return {DAY + timedelta(days=n): count for n, count in enumerate(counts) if count}
 
@@ -392,9 +378,6 @@ def test_each_screens_rule(time_on: dict[str, int], rule: str, headline: str) ->
     assert use_voice.screens({}) is None
 
 
-# --- the schema step ------------------------------------------------------------------------
-
-
 async def test_version_nine_adds_up_again_from_the_first_recorded_visit(world: World) -> None:
     from sift.slices.insights import schema
 
@@ -410,7 +393,6 @@ async def test_version_nine_adds_up_again_from_the_first_recorded_visit(world: W
 
 
 async def test_version_ten_adds_up_again_so_a_visit_is_its_time_in_sift(world: World) -> None:
-    """A library at version 9 holds days whose visits were counted by their span."""
     from sift.slices.insights import schema
 
     await world.run(

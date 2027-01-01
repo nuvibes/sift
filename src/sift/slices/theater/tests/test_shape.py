@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A wall's shape: what is refused, and what a row that will not parse falls back to.
-
-Both halves are here because they fail in opposite directions. A shape that is REFUSED never
-reaches the database, so the wall that would have drawn wrong is never stored. A shape that will not
-READ has already been stored: the row exists, somebody saved it, and the only useful answer is the
-preset it was filed under, because a wall that refuses to open is worse than one that opens in the
-shape it started as.
-"""
 
 from __future__ import annotations
 
@@ -47,14 +39,11 @@ def _row(*widths: int) -> Shape:
 
 
 class TestReadingOne:
-    """What comes back out of the column, including everything that could be in it and should not."""
-
     def test_a_shape_survives_the_round_trip(self) -> None:
         shape = _row(2, 1)
         assert _read_shape(_write_shape(shape)) == shape
 
     def test_nothing_stored_is_no_shape(self) -> None:
-        """Every wall saved before this column existed. They are drawn from their preset name."""
         assert _read_shape(None) is None
         assert _read_shape("") is None
 
@@ -80,8 +69,6 @@ class TestReadingOne:
 
 
 class TestRefusingOne:
-    """A wall that cannot be drawn, refused before it is stored rather than after it is loaded."""
-
     def test_a_grid_of_nothing(self) -> None:
         with pytest.raises(Unusable, match="at least one row"):
             _checked(CUSTOM, Shape(rows=0, cols=1, slots=()), ())
@@ -123,8 +110,6 @@ class TestRefusingOne:
             _checked(CUSTOM, shape, (_cell(), _cell()))
 
     def test_a_shaped_wall_filed_under_a_name_nothing_knows(self) -> None:
-        """The shape draws, and the name it is filed under still has to mean something. Otherwise
-        a wall stored under a typo would read back as a preset that does not exist."""
         with pytest.raises(Unusable, match="unknown layout"):
             _checked("sideways", _row(1), (_cell(),))
 
@@ -135,16 +120,13 @@ class TestRefusingOne:
         assert len(cells) == 2
 
     def test_more_cells_than_places(self) -> None:
-        """A cell for each place and no more: a cell nothing draws would still stream."""
         with pytest.raises(Unusable, match="1 slots and there are 6 cells"):
             _checked(CUSTOM, _row(1), tuple(_cell() for _ in range(6)))
 
     def test_no_layout_holds_more_cells_than_a_wall_may(self) -> None:
-        """Every name a wall may be filed under holds at most the cells a wall streams."""
         assert max(LAYOUT_CELLS.values()) == MOST_CELLS
 
     def test_a_PRESET_wall_with_more_cells_than_its_layout_is_refused(self) -> None:
-        """A wall with no shape of its own is judged by its NAME: how many cells that layout holds."""
         with pytest.raises(Unusable, match="single holds 1 cells, not 6"):
             _checked("single", None, tuple(_cell() for _ in range(6)))
 
@@ -153,7 +135,6 @@ class TestRefusingOne:
             _checked("center_stage", None, tuple(_cell() for _ in range(6)))
 
     def test_and_a_preset_wall_of_its_own_count_is_taken(self) -> None:
-        """The positive control. Without it a refusal that fired for every preset would pass."""
         layout, shape, cells = _checked("grid", None, tuple(_cell() for _ in range(4)))
 
         assert layout == "grid"

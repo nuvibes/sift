@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The made disk gives up quickly on the hang it plants and on nothing else."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ import pytest
 from sift.kernel import lanes
 from sift.kernel.tests.silent_disk import ALLOWED, Patience, Released, SilentDisk
 
-#: Longer than the made disk waits for a planted hang, and far inside the product's own waits.
 _SLOW = ALLOWED * 3
 
 

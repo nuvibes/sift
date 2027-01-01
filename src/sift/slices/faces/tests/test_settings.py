@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The switches, and the two things about them that are not preferences.
-
-**The first switch is a consent gate.** It starts off, and off means nothing runs, nothing is
-fetched and nothing is written, because what this feature measures is people's faces.
-
-**The named choices mean something.** A preset that no longer maps to numbers, or a section that
-does not exist on the settings screen, is a control that either does nothing or cannot be drawn.
-"""
 
 from __future__ import annotations
 
@@ -42,13 +34,6 @@ EVERY_KEY = [
 
 
 def test_recognizing_faces_starts_switched_off() -> None:
-    """A consent gate, not a default that happens to start off.
-
-    It sits on Identify rather than on Privacy: the switch and the twelve settings it governs are
-    one pane, and a consent gate on a different screen from the thing it consents to is a switch
-    somebody turns on without seeing what it turns on. What makes it a consent gate is the default,
-    which is asserted here and is the half that matters.
-    """
     declared = get_registered(face_settings.ENABLED_KEY)
 
     assert declared is not None
@@ -80,22 +65,18 @@ def test_the_switches_are_global_because_this_is_a_capability_rather_than_a_tast
     ],
 )
 def test_how_sure_a_match_must_be_is_not_a_setting(key: str) -> None:
-    """The lines a match is judged against, and how many samples describe a person, are fixed in
-    the code. Each old key is declared removed, so History still names a change made to it."""
     assert get_registered(key) is None
     removed = get_removed(key)
     assert removed is not None and removed.label.strip()
 
 
 def test_every_named_choice_means_something() -> None:
-    """A preset with no numbers behind it is a control that does nothing."""
     assert set(face_settings.EFFORT_LEVELS) == set(face_settings.EFFORTS)
     assert set(face_settings.QUALITY_BARS) == set(face_settings.QUALITY_LEVELS)
     assert all(sampling > 0 for _, sampling in face_settings.EFFORT_LEVELS.values())
 
 
 def test_each_effort_looks_at_more_than_the_one_before_it() -> None:
-    """The whole of what the control offers, so the order has to be real."""
     moments = [
         sampling * (face_settings.DEEP_FACTOR if depth == "deep" else 1.0)
         for depth, sampling in (face_settings.EFFORT_LEVELS[name] for name in face_settings.EFFORTS)
@@ -106,7 +87,6 @@ def test_each_effort_looks_at_more_than_the_one_before_it() -> None:
 
 
 def test_a_stricter_level_refuses_more_than_a_lenient_one() -> None:
-    """On blur and angle, and on size: strict keeps the recognizer's input size."""
     strict = face_settings.QUALITY_BARS["strict"]
     lenient = face_settings.QUALITY_BARS["lenient"]
 
@@ -116,8 +96,6 @@ def test_a_stricter_level_refuses_more_than_a_lenient_one() -> None:
 
 
 def test_the_size_floor_is_112_on_strict_and_96_on_balanced_and_lenient() -> None:
-    """112 is the recognizer's input size; a sharp, square-on face 96 across is stretched 1.17
-    times onto it, which is as far as any level goes."""
     floors = {name: bar[0] for name, bar in face_settings.QUALITY_BARS.items()}
 
     assert floors == {"strict": 112, "balanced": 96, "lenient": 96}
@@ -126,8 +104,6 @@ def test_the_size_floor_is_112_on_strict_and_96_on_balanced_and_lenient() -> Non
 
 
 def test_the_size_floor_is_not_in_the_fingerprint_a_scan_is_settled_by() -> None:
-    """A lowered floor is looked at by the floor pass over the files it can change; in the
-    fingerprint it would offer the whole library again. A preset's other floors still move it."""
     from sift.slices.faces.models import Depth
     from sift.slices.faces.service_base import Configured
 
@@ -152,9 +128,6 @@ def test_the_size_floor_is_not_in_the_fingerprint_a_scan_is_settled_by() -> None
 
 
 def test_the_two_ways_of_sharing_the_machine_are_all_offered() -> None:
-    """Two, and only two. Waiting for the machine to be quiet is a budget that never starts on a
-    desktop in use, so nothing offers it; and WHEN recognition runs is its task's When ("In quiet
-    hours"), so this answers only how much of the device it uses."""
     declared = get_registered(face_settings.BUDGET_KEY)
 
     assert declared is not None
@@ -177,12 +150,7 @@ def test_the_more_accurate_models_are_the_ones_preselected() -> None:
     assert set(declared.choices or ()) == set(face_settings.MODELS)
 
 
-# --- the budget ----------------------------------------------------------------------------------
-
-
 def test_idle_is_no_longer_offered_and_a_stored_idle_reads_as_the_default() -> None:
-    """ "Idle" is not a choice `scans_at_once` has a branch for, so it is not offered, and a value
-    stored under it reads back as the default through the hub's own repair."""
     from sift.kernel.settings_registry import get_registered
     from sift.slices.faces import settings as face_settings
 
@@ -197,11 +165,6 @@ def test_idle_is_no_longer_offered_and_a_stored_idle_reads_as_the_default() -> N
 
 
 def test_the_match_again_switch_is_removed() -> None:
-    """ "Match again when People change" is removed.
-
-    Every change to the people Sift knows re-matches, once, so the key decides nothing: nothing
-    reads it, and History still names a change made to it by what it was called.
-    """
     removed = get_removed(face_settings.RETIRED_REMATCH_KEY)
 
     assert get_registered(face_settings.RETIRED_REMATCH_KEY) is None
@@ -210,18 +173,10 @@ def test_the_match_again_switch_is_removed() -> None:
 
 
 def test_declaring_the_switches_twice_is_refused(clean_settings_registry: None) -> None:
-    """Two features each believing they own a key is exactly the drift one registry prevents."""
     face_settings.register()
 
     with pytest.raises(SettingError, match="registered twice"):
         face_settings.register()
-
-
-# --- how much of the machine a sweep may take -----------------------------------------------------
-#
-# "What share of the processor to use" is drawn on the Identify screen and stored when somebody
-# moves it, and it has to be READ: otherwise a sweep uses every worker there is, the whole library
-# goes sluggish while it runs, and turning the control down does not help.
 
 
 @pytest.mark.parametrize(
@@ -239,17 +194,10 @@ def test_the_share_decides_how_many_files_are_examined_at_a_time(
 
 
 def test_a_share_that_rounds_to_nothing_still_examines_one() -> None:
-    """Somebody dragging the slider to its floor is asking for it to be slow, not to stop.
-
-    Zero would switch recognition off through a control that does not say it can, and nothing on
-    the screen would explain why a scan never finishes.
-    """
     assert face_settings.scans_at_once(budget="share", core_share=1, threads=0, workers=2) == 1
 
 
 def test_the_share_multiplies_with_the_step_back_and_never_adds() -> None:
-    """While the pool steps back to a quarter of twelve, recognition's quarter is taken of the
-    three that run, not of the twelve: one file at a time, never three."""
     from sift.kernel.budget import STEP_BACK_SHARE, stepped_workers
 
     running = stepped_workers(12, STEP_BACK_SHARE)
@@ -260,7 +208,6 @@ def test_the_share_multiplies_with_the_step_back_and_never_adds() -> None:
 
 
 def test_the_cap_is_never_more_than_the_machine_has() -> None:
-    """A cap above the pool is not a cap."""
     assert face_settings.scans_at_once(budget="threads", core_share=50, threads=99, workers=4) == 4
 
 
@@ -269,8 +216,6 @@ def test_an_exact_thread_count_is_used_exactly() -> None:
 
 
 def test_an_unset_share_falls_back_to_half_rather_than_to_everything() -> None:
-    """The safe direction. A library that stays usable while it scans is worth more than a sweep
-    that finishes sooner and makes everything else unusable while it does."""
     assert face_settings.scans_at_once(budget="share", core_share=0, threads=0, workers=8) == 4
 
 
@@ -288,21 +233,7 @@ def test_automatic_uses_the_share_the_benchmark_measured_and_a_set_share_wins() 
         measured.install({})
 
 
-# --- only overnight ------------------------------------------------------------------------
-#
-# The window's arithmetic (through midnight, inside one day, both ends equal meaning always) is
-# quiet hours', and is held in `kernel/tests/test_job_schedules.py` against the one range every
-# task reads. Recognition's share does not change with the clock: quiet hours hold its unpressed
-# work back at the claim (`kernel/tests/test_task_timing.py`), and a press is never held.
-
-
-# --- when it runs, how closely it looks, and where its share of the device is set ----------------
-
-
 def test_recognition_runs_as_files_arrive_once_somebody_turns_it_on() -> None:
-    """The When a value never written reads as. The switch in front of it is the consent and
-    starts off, so this answer counts only once recognition is on; a When somebody chose is a
-    stored value and stays what they chose."""
     task = registered_schedules()["faces"]
 
     assert task.when({}) == WHEN_WORK
@@ -310,8 +241,6 @@ def test_recognition_runs_as_files_arrive_once_somebody_turns_it_on() -> None:
 
 
 def test_the_switch_stands_beside_the_when_and_is_never_read_through_it() -> None:
-    """Off is a refusal: nothing runs, a press included. Read through the When, "Only when you press
-    it" would read as off and take the feature away from somebody who only wants to press."""
     declared = get_registered(face_settings.ENABLED_KEY)
 
     assert get_retired(face_settings.ENABLED_KEY) is None
@@ -319,8 +248,6 @@ def test_the_switch_stands_beside_the_when_and_is_never_read_through_it() -> Non
 
 
 def test_the_effort_sentence_says_how_often_a_pass_looks() -> None:
-    """Every figure in the sentence is the plan the sampler makes, at the file lengths people have,
-    and the dial's own ratios are the words "half" and "three times"."""
     declared = get_registered(face_settings.EFFORT_KEY)
     assert declared is not None and declared.disclosure is not None
     notes = dict(zip(declared.choices or (), declared.choice_notes or (), strict=True))
@@ -346,7 +273,6 @@ def test_the_effort_sentence_says_how_often_a_pass_looks() -> None:
 
 
 def test_how_much_of_the_device_recognition_uses_is_filed_under_performance() -> None:
-    """On Concurrency's page, beside the other answers about how hard Sift may push this device."""
     for key in (
         face_settings.BUDGET_KEY,
         face_settings.CORE_SHARE_KEY,

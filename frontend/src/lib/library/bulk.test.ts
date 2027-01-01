@@ -15,8 +15,6 @@ import {
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import type { FilesAdded } from './files-added';
 
-/* What a write over a selection left out, said once for the whole application. */
-
 const shown = vi.hoisted(() => vi.fn());
 const ask = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: shown } }));
@@ -90,8 +88,6 @@ describe('saying what a bulk write left out', () => {
 	});
 
 	it('offers NOTHING when unlocking would not change the answer', () => {
-		/* The direction that matters. A file that is simply not there is not a lock, and a
-		   button promising to fix it is a button that fixes nothing. */
 		announceSkipped(
 			done({
 				changed: 2,
@@ -206,8 +202,6 @@ describe('naming what a write left out', () => {
 
 describe('folding several answers about one selection', () => {
 	it('adds up what changed and does NOT add up what was skipped', () => {
-		/* Adding a selection to three collections is three calls about the SAME files, so all
-		   three skip the same one. */
 		const folded = mergeBulk([
 			done({ changed: 2, skipped: 1, reason: 'in Hidden', vault_locked: true }),
 			done({ changed: 2, skipped: 1, reason: 'in Hidden', vault_locked: true }),
@@ -241,9 +235,6 @@ describe('folding several answers about one selection', () => {
 });
 
 describe('a write over more files than one request will take', () => {
-	/* The whole reason this exists: "select all" means the whole query, and every write endpoint
-	 * takes at most five hundred ids. */
-
 	function ids(count: number): string[] {
 		return Array.from({ length: count }, (_, at) => `a${at}`);
 	}
@@ -286,8 +277,6 @@ describe('a write over more files than one request will take', () => {
 	});
 
 	it('ADDS UP what was skipped, which merging answers deliberately does not', async () => {
-		/* The distinction worth holding. `mergeBulk` covers several calls about the SAME files,
-		 * so summing would report one hidden file as three. */
 		const done = await overChunks(ids(1500), async (chunk) => ({
 			changed: chunk.length - 2,
 			skipped: 2,
@@ -298,14 +287,11 @@ describe('a write over more files than one request will take', () => {
 
 		expect(done.skipped).toBe(6);
 		expect(done.changed).toBe(1494);
-		// One reason, not three copies of it: every chunk of one selection is refused for the same
-		// cause, and a screen showing the sentence three times is a screen nobody reads.
 		expect(done.reason).toBe("It's in Hidden.");
 		expect(done.vault_locked).toBe(true);
 	});
 
 	it('reports what LANDED when a chunk fails, rather than throwing it all away', async () => {
-		/* The chunks before a failure have already been written and nothing can put them back. */
 		let calls = 0;
 		const failure = new Error('the server went away');
 		const done = await overChunks(ids(1500), async (chunk) => {
@@ -321,11 +307,9 @@ describe('a write over more files than one request will take', () => {
 		});
 
 		expect(done.changed).toBe(1000);
-		// Everything from the failed chunk onwards, because none of it was attempted.
 		expect(done.skipped).toBe(500);
 		expect(done.reason).toBeTruthy();
 		expect(done.failure).toBe(failure);
-		// And it stopped rather than carrying on into a server that is not answering.
 		expect(calls).toBe(3);
 	});
 
@@ -353,13 +337,11 @@ describe('a write over more files than one request will take', () => {
 		}));
 
 		expect(done.reason).toBe('the first reason');
-		// Both halves come from the same chunk, or the toast is two different refusals in one line.
 		expect(done.reason_many).toBe('the first reasons');
 		expect(done.skipped).toBe(1000);
 	});
 });
 
-/* THE COUNT AND THE SENTENCE ARE DECIDED IN TWO PLACES, and this is where they meet. */
 describe('the reason agrees in number with the count beside it', () => {
 	it('says it about ONE file when one was left out', () => {
 		announceSkipped(
@@ -394,15 +376,12 @@ describe('the reason agrees in number with the count beside it', () => {
 	});
 
 	it('falls back to the one wording it was given rather than explaining nothing', () => {
-		// An older server, or a producer not yet taught the plural.
 		announceSkipped(done({ changed: 0, skipped: 4, reason: 'That folder is read-only.' }));
 
 		expect(lastToast().message).toBe("4 files couldn't be included. That folder is read-only.");
 	});
 
 	it('is picked by the number ASKED about, which is not always `skipped`', () => {
-		// The stash-box scan pairs the same kind of sentence with a count of its own, and answers
-		// in the same two fields without being a `BulkWriteDone` at all.
 		const said = { reason: 'one', reason_many: 'many' };
 
 		expect(reasonFor(said, 1)).toBe('one');

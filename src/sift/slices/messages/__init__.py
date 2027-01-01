@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The message center: what happened that is addressed to one User, in that User's own list.
-
-Anything may write one, through the kernel (`kernel.messages`); this feature reads a User's list
-back in words and keeps the table small. A message is never the state of a task or a download:
-those keep their own screens.
-"""
 
 from __future__ import annotations
 

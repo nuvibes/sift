@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A background child's disk and memory priority: set on Windows, tolerated when refused.
-
-The processor half (the below-normal class) has its tests in `test_subprocess.py`. These are the
-other two halves: the I/O priority and the memory priority, set on the child's handle right after
-it starts. A stand-in for ntdll shows the two calls are made with the right values; a real child
-on Windows reads its own priorities back, which is the only proof the kernel accepted them.
-"""
 
 from __future__ import annotations
 
@@ -22,8 +15,6 @@ from sift.testing.tools import ON_WINDOWS
 
 
 class _Recorder:
-    """ntdll's set call, recording what it was asked and answering with `status`."""
-
     def __init__(self, status: int = 0) -> None:
         self.status = status
         self.calls: list[tuple[int, int, int, int]] = []
@@ -53,10 +44,9 @@ def test_the_io_priority_is_very_low_and_the_memory_priority_is_very_low() -> No
 
 
 def test_a_refusal_is_tolerated_and_written_down_once() -> None:
-    api = _Recorder(status=-1073741790)  # STATUS_ACCESS_DENIED
+    api = _Recorder(status=-1073741790)
     assert sp.lower_disk_and_memory(7, api) is False
     assert tool_priority._STEP_ASIDE_FAILED_LOGGED is True
-    # Both halves were still asked for: one refused never stops the other being tried.
     assert [call[1] for call in api.calls] == [33, 39]
     assert sp.lower_disk_and_memory(7, api) is False
 
@@ -86,7 +76,6 @@ def test_a_normal_priority_child_is_never_stepped_aside(monkeypatch: pytest.Monk
 def test_a_child_with_no_handle_to_name_it_by_is_left_as_it_started(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Windows names a process by its handle; a child without one is not guessed at."""
     lowered: list[int] = []
     monkeypatch.setattr(
         tool_priority, "lower_disk_and_memory", lambda handle, api=None: lowered.append(handle)
@@ -101,8 +90,6 @@ def test_a_child_with_no_handle_to_name_it_by_is_left_as_it_started(
 
 
 class _Asked:
-    """ntdll's query call, answering `values` in turn, or refusing with `status`."""
-
     def __init__(self, values: tuple[int, int], status: int = 0) -> None:
         self.values = list(values)
         self.status = status
@@ -117,8 +104,6 @@ class _Asked:
 
 
 def test_the_priorities_are_read_in_order_and_a_refused_read_is_no_answer() -> None:
-    """A half answer would read as a priority the child does not have, so a refusal of either
-    question is None rather than a pair with a zero in it."""
     assert sp.read_disk_and_memory(7, _Asked((0, 1))) == (0, 1)
     assert sp.read_disk_and_memory(7, _Asked((0, 1), status=-1073741790)) is None
 
@@ -142,8 +127,6 @@ def test_there_is_no_ntdll_off_windows_or_where_it_will_not_load(
         tool_priority._process_api.cache_clear()
 
 
-#: A child that waits a moment (the launcher sets its priorities just after it starts) and then
-#: prints its own I/O and memory priority, asked of the running process itself.
 _READS_ITS_OWN = (
     "import ctypes, sys, time;"
     "time.sleep(1.5);"
@@ -173,7 +156,6 @@ async def test_a_background_child_reads_very_low_disk_and_memory_priority() -> N
 @WINDOWS_ONLY
 @pytest.mark.integration
 async def test_a_normal_child_keeps_normal_disk_and_memory_priority() -> None:
-    """The other half, so the test above cannot pass on a machine that lowers everything."""
     result = await sp.run([sys.executable, "-c", _READS_ITS_OWN], time_limit=30)
     assert result.returncode == 0, result.stderr
     io, page = (int(part) for part in result.stdout.decode().split())
@@ -196,7 +178,6 @@ def test_the_priorities_read_back_through_the_handle() -> None:
 
 
 def test_the_stand_in_reads_the_value_it_was_handed() -> None:
-    """The recorder reads through the pointer the real call is handed, so it sees what was sent."""
     value = ctypes.c_ulong(5)
     api = _Recorder()
     api.NtSetInformationProcess(1, 33, ctypes.byref(value), 4)

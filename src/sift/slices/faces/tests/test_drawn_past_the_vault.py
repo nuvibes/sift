@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A card draws the faces this viewer may see, past the ones a shut vault holds back.
-
-A group's first faces and a person's surest proposal can all sit on a file in the vault. The card
-is then drawn from the faces after them, never from the held-back ones and never left short."""
 
 from __future__ import annotations
 
@@ -21,7 +17,7 @@ from sift.slices.faces.models import Vector
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     library,
@@ -37,7 +33,6 @@ pytestmark = pytest.mark.integration
 async def _faces_on(
     temp_db: Database, service: FaceService, asset_id: str, middle: Vector, quality: float
 ) -> list[str]:
-    """Three unnamed faces on one file, each described by `middle`, all of one clearness."""
     await temp_db.execute(
         "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count, "
         "identified_count, detector, recognizer, settings_digest, scanned_at) "
@@ -109,8 +104,6 @@ async def test_a_surest_proposal_drawn_locked_is_passed_over_for_the_next_one(
     other_clip: Ingested,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """A viewer whose vault shows locked tiles is still not shown who is on one: the card leads
-    with her surest face she may be told about."""
     ada = await make_person(temp_db, "Ada Lovelace")
     behind = await _proposal(temp_db, clip.asset.id, ada, 0.9)
     open_one = await _proposal(temp_db, other_clip.asset.id, ada, 0.6)

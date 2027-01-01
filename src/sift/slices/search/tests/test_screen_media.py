@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kinds of file a screen holds itself to narrow every read, and are no filter of a person's."""
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ def _compiled(**raw: str) -> AssetFilter:
 
 
 def _signed_in(client: TestClient, role: str) -> None:
-    """Somebody who sees the library: a guest once all of it is shared with them."""
     someone = sign_in(client, role)
     if role == "guest":
         share(client, "global", None, someone)
@@ -72,7 +70,6 @@ def test_the_kinds_take_none_of_the_filters_a_search_holds(
 
 
 def test_the_kinds_are_written_as_the_media_filter_is() -> None:
-    """The one condition the engine is given, whatever the screen names."""
     chosen = _compiled(media=KINDS, rating="3").predicate()
     held = _compiled(screen_media=KINDS, rating="3").predicate()
     assert held[0].count("a.media_type") == chosen[0].count("a.media_type") == 1

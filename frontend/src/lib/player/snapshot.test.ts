@@ -80,7 +80,6 @@ describe('a screenshot', () => {
 		document.querySelectorAll('.sift-shutter').forEach((one) => one.remove());
 	});
 
-	/** A page that may write pictures to the clipboard, as a secure one may. */
 	function clipboardAllowed(): void {
 		vi.stubGlobal('isSecureContext', true);
 		vi.stubGlobal(
@@ -124,7 +123,6 @@ describe('a screenshot', () => {
 		expect(mocks.show.mock.calls[0]?.[0]).toMatch(/can't copy pictures here/);
 	});
 
-	/* The shell's own write, which no page rule refuses; the browser's is not even tried. */
 	it('in the app, is copied through the shell and nothing is saved', async () => {
 		clipboardAllowed();
 		const writeClipboard = vi.fn(async () => true);
@@ -318,8 +316,6 @@ describe('a screenshot', () => {
 	});
 
 	it('finds the frame inside its box, between the bars a fitted picture leaves', () => {
-		/* A 16:9 video in a square box is drawn full width with a bar above and below: the frame
-		   the shutter covers is the picture, not the bars. */
 		const video = document.createElement('video');
 		Object.defineProperty(video, 'videoWidth', { value: 1600 });
 		Object.defineProperty(video, 'videoHeight', { value: 900 });

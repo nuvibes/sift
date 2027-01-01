@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Insights captures because nothing else keeps it: the pages opened, the sittings they made,
-the files that left, and a User's own history paused and cleared."""
 
 from __future__ import annotations
 
@@ -33,8 +31,6 @@ NOW = 10_000_000_000
 
 @dataclass
 class _Access:
-    """The access layer, as far as a visit asks it: who may be shown what, Hidden open or shut."""
-
     seen: set[str] = field(default_factory=set)
     hidden: set[str] = field(default_factory=set)
 
@@ -177,9 +173,6 @@ async def test_somebody_elses_visit_id_is_never_written_over(world: World) -> No
     assert row["user_id"] == other
 
 
-# --- a file that leaves -----------------------------------------------------------------------
-
-
 async def _site_on(world: World, asset_id: str, site_id: str) -> None:
     await world.run(
         "INSERT OR IGNORE INTO sites (id, name, created_at) VALUES (?, ?, 1)", (site_id, site_id)
@@ -198,7 +191,6 @@ async def test_a_file_that_leaves_keeps_what_it_was_and_who_could_see_it(world: 
     asset = await world.add_file()
     await world.run("UPDATE assets SET size_bytes = 2048 WHERE id = ?", (asset,))
     await _site_on(world, asset, "site-1")
-    # The verdict last: a link written after it recomputes it, to nothing for a file with no folder.
     await world.set_hidden(asset, True)
     await world.run("DELETE FROM assets WHERE id = ?", (asset,))
     (row,) = await _rows(world, "SELECT * FROM file_departures")
@@ -215,7 +207,6 @@ async def test_a_file_that_leaves_keeps_what_it_was_and_who_could_see_it(world: 
 async def test_a_day_that_lost_its_files_still_counts_what_arrived(world: World) -> None:
     kept = await world.add_file()
     gone = await world.add_file()
-    # Inside the day as the server's clock bounds it, and the verdicts written after.
     await world.run("UPDATE assets SET added_at = ?", (START + 60,))
     await _site_on(world, gone, "site-1")
     await world.set_hidden(kept, False)
@@ -279,7 +270,6 @@ async def test_the_step_keeps_what_history_can_still_say_and_is_safe_twice(world
     async with world.db.write() as connection:
         assert await schema.keep_what_is_still_known(connection) == 1
         assert await schema.keep_what_is_still_known(connection) == 0
-    # One History line for the library, with its count, and none for the run that kept nothing.
     (line,) = await _rows(
         world,
         "SELECT actor_kind, actor_id, touched, payload FROM workbench_decisions WHERE verb = 'added'",
@@ -293,7 +283,6 @@ async def test_the_step_keeps_what_history_can_still_say_and_is_safe_twice(world
     (row,) = await _rows(world, "SELECT * FROM file_departures")
     assert row["asset_id"] == gone and row["ended_at"] == 500 and row["viewers_known"] == 0
     assert row["arrived_at"] == timestamp_ms(gone) // 1000
-    # Who could see it is not known: an admin's figures count it, a guest's do not.
     params = {"user": world.user, "start": 500, "end": 501}
     (counted,) = await metrics.rows_of("files_removed", world.db.fetch_all, params)
     assert (counted["whole"], counted["hidden"]) == (1, 0)
@@ -308,9 +297,6 @@ async def test_the_step_keeps_what_history_can_still_say_and_is_safe_twice(world
 
 
 async def test_the_step_over_a_library_with_no_history_yet_keeps_nothing(temp_db: Database) -> None:
-    """This part's tables do not wait for History's, so on a new library the step can run before
-    History's table exists: nothing was deleted yet, and it keeps nothing rather than failing the
-    boot."""
     async with temp_db.write() as connection:
         assert await schema.keep_what_is_still_known(connection) == 0
 
@@ -327,9 +313,6 @@ async def test_the_step_brings_an_older_library_forward_and_adds_every_day_up_ag
     assert await _rows(world, "SELECT * FROM insight_progress") == []
 
 
-# --- clearing ---------------------------------------------------------------------------------
-
-
 async def test_clearing_takes_the_visits_sittings_and_figures_and_nobody_elses(
     world: World,
 ) -> None:
@@ -341,7 +324,6 @@ async def test_clearing_takes_the_visits_sittings_and_figures_and_nobody_elses(
         (world.user,),
     )
     cleared = await clear_history_of(world.db, world.user)
-    # One visit, its sitting, and how far the figures were added up.
     assert cleared["insights"] == 3
     left = await _rows(world, "SELECT user_id FROM page_visits")
     assert left == [{"user_id": other}]
@@ -365,9 +347,7 @@ def test_every_place_a_client_can_name_is_one_the_server_knows() -> None:
 
 
 def test_the_history_switch_says_the_record_stays_where_sift_runs() -> None:
-    """Read on a phone, "this device" is the phone, and the record is never there: it is kept by
-    the Sift the phone is talking to. The detail names that computer instead."""
-    import sift.slices.insights  # noqa: F401  registers the switch
+    import sift.slices.insights  # noqa: F401
     from sift.kernel.settings_registry import get_registered
 
     switch = get_registered(RECORD_KEY)
@@ -380,7 +360,6 @@ def test_the_history_switch_says_the_record_stays_where_sift_runs() -> None:
 async def test_one_person_can_write_only_so_many_visits(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each visit is a row kept for good, so a client asking without pause fills nothing."""
     written: list[int] = []
 
     async def counted(*args: Any, now_ms: int) -> int:

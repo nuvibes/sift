@@ -1,4 +1,3 @@
-/* The offer of where downloads go, on the Folders screen in Settings. */
 import { expect, it } from 'vitest';
 
 import source from './LibraryScreen.svelte?raw';

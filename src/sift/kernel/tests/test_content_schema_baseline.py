@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Steps that change an index: a library made before each ends with what a new one is made with.
-
-`ix_assets_undepthed` held the files whose colour depth a finished sweep still had to read. The
-probe records the depth itself, so nothing reads the index, and every row written pays for it.
-"""
 
 from __future__ import annotations
 
@@ -41,12 +36,6 @@ async def test_a_new_library_never_has_it(temp_db: Database) -> None:
 async def test_a_library_at_the_baseline_loses_it(
     temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """From the baseline itself, so every step after it runs as it would on a real library. Asked
-    from the version before today's, this would skip the one step it is about and run another that
-    adds a column the table already has."""
-    # The baseline's assets table: today's, less the columns the later steps add (the first of
-    # them is "Do not swap", and the moment the still was cut at follows it), and so less the index
-    # on the first. Module constants cut short, not values from anywhere.
     today = content_schema._CREATE_ASSETS
     cut = today.rfind(",\n", 0, today.index("Do not swap:"))
     monkeypatch.setattr(content_schema, "_CREATE_ASSETS", today[:cut] + "\n)")

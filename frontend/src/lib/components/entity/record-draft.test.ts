@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-/* The registry is the real question's input, so it is stood in for with a short list of keys: what
-   is under test is which of them reach the entity's own row, not what the server's registry holds
-   today. */
 const registry = vi.hoisted(() => ({
 	keys: {
 		person: ['name', 'details', 'aliases', 'birthdate', 'nationality', 'age', 'tags'],
@@ -26,8 +23,6 @@ describe("a record form's draft, split for the entity's own row", () => {
 			tags: ['t1']
 		});
 
-		// The name and details go as named arguments, the aliases and tags as rows of their own, and
-		// the age is computed: none of them is a column the record write may carry.
 		expect(record).toEqual({ birthdate: '1990-01-01', nationality: null });
 	});
 

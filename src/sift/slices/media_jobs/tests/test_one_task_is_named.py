@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a count is one, the jobs routes name the task and hand over the way to what it was on."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ PILES = [
 
 
 def _one_about(client: TestClient, state: str, payload: dict[str, object]) -> None:
-    """One task of this state about a file or a folder, over an otherwise empty queue."""
     client.post("/api/jobs/cancel-all")
     client.post("/api/jobs/clear-canceled")
     seed_job(
@@ -71,7 +69,6 @@ def test_a_press_that_took_one_task_names_it(
 def test_a_cancel_of_every_run_counts_them_as_the_page_does_and_names_the_one(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """One import with three tasks left, beside work Sift started by itself, which no list shows."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
     seed_root(path, ROOT_ID, folder_id=FOLDER_ID, path=tmp_path / "Films", name="Films")
     sign_in(client, "admin")
@@ -135,7 +132,6 @@ def test_a_pass_waiting_for_a_folder_names_it_and_hands_over_the_way_to_it(
         payload={"root_id": ROOT_ID},
         error="Waiting to reconnect to the library folder.",
     )
-    # Beside a task that could run now: a run is counted from its oldest task that is due.
     seed(client, "01HX0000000000000000000064", state="blocked", job_type="thumbnail")
     write_rows(
         db_path,

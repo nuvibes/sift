@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every way a file leaves keeps who could see it then and whose Hidden held it, read while it still
-had a location to be hidden by, and History names it no more than it did."""
 
 from __future__ import annotations
 
@@ -13,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.access.sentences import feed_line, mention, text_of
@@ -35,7 +33,6 @@ WAYS = ("one, sift", "one, disk", "many, sift", "many, disk", "folder")
 
 
 async def _went(deleter: Deleter, way: str, asset_id: str, folder_id: str, viewer: Viewer) -> None:
-    """The file leaves by `way`, by an admin with Hidden open."""
     actor = replace(viewer, show_hidden=True)
     if way == "folder":
         await deleter.remove_folder(folder_id, actor=actor)
@@ -100,10 +97,8 @@ async def test_whose_hidden_held_a_file_is_kept_as_it_goes(
 
     await _went(deleter, way, asset_id, folder.id, admin)
 
-    # Where it stays on the disk, Skipped knows which file it was.
     left = await temp_db.fetch_all("SELECT asset_id FROM scan_rejections")
     assert [row["asset_id"] for row in left] == ([asset_id] * copies if "sift" in way else [])
-    # The guest was shown the file and hid nothing; the User it was never shared with has no row.
     assert await _kept(temp_db, asset_id) == (1, {admin.id: int(held is not None), guest.id: 0})
     opened = replace(admin, show_hidden=True)
     assert "sandbar" in repr(await presses_recent(temp_db, opened))
@@ -121,7 +116,6 @@ async def test_a_file_cleared_after_its_library_folder_went_is_held_from_whose_h
     temp_db: Database,
     hidden: str | None,
 ) -> None:
-    """It leaves everybody's sight as it loses its last place, and its record goes much later."""
     folder = await library_store.upsert_folder(managed.root.id, FOLDER)
     added = await add_file(managed, f"{FOLDER}/sandbar.mp4", folder_id=folder.id)
     await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
@@ -139,7 +133,6 @@ async def test_a_file_cleared_after_its_library_folder_went_is_held_from_whose_h
     await library_store.delete_root(managed.root.id, actor=Actor.user(admin.id))
     assert await content_store.remove_asset_if_unplaced(added.asset.id)
 
-    # Who else was shown it is not known.
     assert await _kept(temp_db, added.asset.id) == (0, {admin.id: 1} if hidden else {})
     lines, total = await presses_recent(temp_db, admin)
     assert ("sandbar" in repr(lines), len(lines)) == (not hidden, total)
@@ -184,7 +177,6 @@ async def test_an_empty_folder_deleted_is_a_line_of_its_own(
         f"You deleted the folder Coast/{FOLDER} from the disk"
     ]
     assert total == 1
-    # Vault locked, a folder that was in Hidden is not named, as a file that was is not.
     locked, _ = await presses_recent(temp_db, admin, verb="deleted")
     assert (FOLDER in repr(locked)) is not hidden
 
@@ -207,7 +199,6 @@ async def test_a_folder_that_stayed_has_no_line_saying_it_went(
 
 
 def _refuses(monkeypatch: pytest.MonkeyPatch, called: str, name: str) -> None:
-    """The disk refuses to delete the file called `name`, through the service's `called`."""
     real = getattr(service, called)
 
     def delete(target: Path) -> None:

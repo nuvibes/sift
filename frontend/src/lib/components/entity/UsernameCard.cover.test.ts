@@ -1,4 +1,3 @@
-/* A username said to be somebody: told to the screen once it is so, and said where it is not. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';

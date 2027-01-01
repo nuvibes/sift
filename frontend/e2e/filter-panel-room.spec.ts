@@ -4,9 +4,6 @@ import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
-/* The Filter panel and the bar's chips at small sizes, and what the panel says over the wall it
- * covers, measured from the drawn boxes. Every count is a made-up one. */
-
 type Problem = { field: string; value: string; reason: string; kind: string };
 
 const DOWN = Array.from({ length: 12 }, (_, at) => ({ value: `word ${at + 1}`, count: 20 - at }));
@@ -31,7 +28,6 @@ async function counts(page: Page, problems: (asked: URL) => Problem[] = () => []
 async function openPanel(page: Page): Promise<void> {
 	const press = filterButton(page);
 	await expect(press).toBeVisible();
-	// A panel the last page left open opens by itself, and a press would shut it.
 	const left = await page.evaluate(() => localStorage.getItem('sift.filters.panel'));
 	if (left !== 'open') await press.click();
 	await expect(page.locator('.panel-slot .column').first()).toBeVisible();
@@ -82,7 +78,6 @@ test('how many are chosen is centred over the heading, and saying it moves nothi
 	await expect(said).toHaveText('1 chosen');
 	expect(await tops()).toEqual(before);
 
-	/* The words, not their box: a box as wide as the column is centred whatever its text does. */
 	const [words, column] = await first.evaluate((one) => {
 		const range = document.createRange();
 		range.selectNodeContents(one.querySelector('.picked')!);
@@ -90,7 +85,6 @@ test('how many are chosen is centred over the heading, and saying it moves nothi
 		return [middle(range.getBoundingClientRect()), middle(one.getBoundingClientRect())];
 	});
 	expect(Math.abs(words - column)).toBeLessThanOrEqual(1);
-	/* Over the column's heading, not between the box and the rows. */
 	const heading = (await first.getByLabel('What this column shows').boundingBox())!;
 	const line = (await said.boundingBox())!;
 	expect(line.y + line.height).toBeLessThanOrEqual(heading.y);
@@ -104,7 +98,6 @@ test('every column starts its rows on one line, with a box over them or without'
 		const asked = new URL(route.request().url()).searchParams.getAll('facet');
 		const columns = asked.map((facet) => ({
 			facet,
-			// Too short a list to be given a box, beside the long ones that are.
 			values: facet === 'media' ? [{ value: 'video', count: 4 }] : DOWN,
 			problems: []
 		}));
@@ -154,7 +147,6 @@ test('the chips show with the panel or the pin, and the lit control stands for t
 
 	await page.goto('/browse?tags=beach%7Csunset');
 	await expect(control).toHaveAccessibleName('Filter, 2 filters on');
-	/* The token's own colour, since the ink fades to it and a reading on the way is neither. */
 	const lit = await page.evaluate(() => {
 		const probe = document.body.appendChild(document.createElement('i'));
 		probe.style.color = 'var(--sift-accent-text)';

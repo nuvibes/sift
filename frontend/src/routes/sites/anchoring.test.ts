@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The wall keeps the page it was left on. The position is the half that is written into the
- * address; a wall that writes nothing there loses its place on the way back from a row. */
 import { readFileSync } from 'node:fs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,9 +6,6 @@ import Wall from './+page.svelte';
 import { SITES_PER_PAGE, sites } from '$lib/people/people.svelte';
 import { LAST_PAGE, MEASURED, SHORT, arrival, wallHarness } from '$lib/design/testing-walls';
 
-/* The fewest cards that show it, the arithmetic the round trip rests on (8 to a page, a list of
- * 17, Last landing on row 16) and why the arrival carries `near`: all in
- * `$lib/design/testing-walls`, once. */
 const NAMED = LAST_PAGE;
 const ARRIVAL = arrival('/sites', 'place', NAMED);
 
@@ -24,7 +19,6 @@ vi.mock('$lib/api/client', () => ({
 			const query = options?.query ?? {};
 			if (path !== '/sites') return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
-			// The server resolves a row into its position in the scoped, ordered list.
 			const named = String(query.from ?? '');
 			const offset = named ? Number(named.replace('place', '')) : Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 24);
@@ -71,7 +65,6 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	replaceState: vi.fn((url: string) => {
 		router.replaced.push(url);
-		// The half that matters: the bar moves, and `page.url` does not.
 		window.history.replaceState({}, '', url);
 	})
 }));
@@ -103,11 +96,8 @@ describe('the Sites wall and the row in its address', () => {
 	it('leaves the address naming the page it is on, even the one it opened at', async () => {
 		await measuredWall(ARRIVAL);
 		await press('first');
-		// The top of a wall is no place: the address names none, so the way back opens at the top.
 		expect(window.location.search).toBe('');
 		await press('last');
-		// Back where it started, and the address has to say so: the way back reads the address the
-		// wall was LEFT at, so an address still naming the front page opens the wall there.
 		expect(window.location.search).toBe(`?from=place${NAMED}&near=${NAMED}`);
 	});
 
@@ -120,8 +110,6 @@ describe('the Sites wall and the row in its address', () => {
 	});
 });
 
-/* THE WORDS IN THE ADDRESS ARE THE WALL'S SEARCH: what the search band's See all opens, and what
-   Back comes to. */
 describe('the Sites wall and the words in its address', () => {
 	it('asks for the Sites the words name, with the words in the box', async () => {
 		const host = await wall('/sites?q=outlet');
@@ -131,20 +119,14 @@ describe('the Sites wall and the words in its address', () => {
 	});
 });
 
-/* NO MARK IN THE CORNER OF A SITE'S OWN TILE. Read out of the wall's source rather than out of a
- * rendered card, and deliberately: what has to hold is that this wall passes `EntityCard` NO
- * marks at all. */
 it('passes no marks to the cards, because a Site tile already says which site it is', () => {
 	const source = readFileSync('src/routes/sites/+page.svelte', 'utf8');
 
 	expect(source).not.toContain('sites={');
 	expect(source).not.toContain('markFor');
-	// And nothing is left importing the two addresses a mark was built from.
 	expect(source).not.toContain('site-art.svelte');
 });
 
-/* EACH FIGURE ONCE. A Site's card says its files in words under the name, as every wall's card
- * does, and its people as the People figure in the row under them, which opens that tab. */
 it('says each figure on a Site card once: the files in words, the people as a figure', async () => {
 	const host = await wall('/sites');
 	const card = host.querySelector('.card');
@@ -153,7 +135,6 @@ it('says each figure on a Site card once: the files in words, the people as a fi
 	expect(card?.querySelector('[data-cell="people"] .figure')?.textContent?.trim()).toBe('7');
 });
 
-/* ONE FIRST PAGE. */
 describe('the Sites wall asks for its first page once', () => {
 	it('trims the page it holds when the first card is measured, and asks nothing more', async () => {
 		server.whole = SHORT;
@@ -166,7 +147,6 @@ describe('the Sites wall asks for its first page once', () => {
 	it('asks at the measured size on the next visit, and only once', async () => {
 		server.whole = SHORT;
 		await measuredWall('/sites');
-		// The rows go with the wall (`leave`), or the next visit measures a held card immediately.
 		leave();
 		await wall('/sites');
 		expect(server.asks.map((ask) => Number(ask.limit))).toEqual([MEASURED]);
@@ -179,7 +159,6 @@ describe('the Sites wall asks for its first page once', () => {
 	});
 });
 
-/* THE CARD'S COVER ADDRESS CARRIES THE ROW'S MOMENT AND TOKEN. */
 describe('the Sites wall hands each card its cover moment', () => {
 	it("puts the row's moment and token on the cover's address", async () => {
 		const host = await wall('/sites');
@@ -188,8 +167,6 @@ describe('the Sites wall hands each card its cover moment', () => {
 	});
 });
 
-/* A COLD LINK KEEPS ITS PLACE. A fresh load of `?from=` must not re-ask for offset 0 after the
- * first card measures and before the wall has moved to the offset the anchor resolved to. */
 describe('the Sites wall opened cold at a row', () => {
 	it('keeps the place the link names when the first card measures, and asks once', async () => {
 		await measuredWall(`/sites?from=place${NAMED}`);

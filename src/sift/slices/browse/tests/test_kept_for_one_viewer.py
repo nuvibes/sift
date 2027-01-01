@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's kept answers are let go by a change to what they may see, and by nothing else: the
-work of their next read is the same whatever anybody did to files they may not see."""
 
 from __future__ import annotations
 
@@ -70,8 +68,6 @@ async def root(access: Repository, temp_db: Database) -> str:
 
 
 class _Reader:
-    """One guest's reads through the service, with what each cost."""
-
     def __init__(self, db: Database, access: Repository, actors: Actors) -> None:
         self.counted = Counted(db.path)
         self.reads = Repository(cast(Any, self.counted), cast(Any, None))
@@ -89,7 +85,6 @@ class _Reader:
         self.reads.word_matches = counting  # type: ignore[method-assign, assignment]
 
     async def read(self) -> tuple[int, int, int]:
-        """The steps one page took, how many word matches ran for it, and its total."""
         steps, matched = self.counted.steps, self.matched
         page = await self.service.page(self.guest, limit=50, offset=0, asset_filter=_ASKED)
         return self.counted.steps - steps, self.matched - matched, page.total
@@ -143,8 +138,6 @@ async def _many_kept_files(db: Database, root: str) -> None:
 async def test_a_guests_next_read_costs_the_same_whatever_changed_out_of_their_sight(
     reader: _Reader, temp_db: Database, root: str, change: Any
 ) -> None:
-    """After no change, an admin's change, one kept file imported and a thousand: no word match
-    run again, the same answer, and the same steps."""
     first = await reader.read()
     kept = await reader.read()
     assert first[1] == 1 and kept[1] == 0 and first[2] == kept[2] == 5
@@ -153,14 +146,12 @@ async def test_a_guests_next_read_costs_the_same_whatever_changed_out_of_their_s
 
     after = await reader.read()
     assert after[1:] == kept[1:]
-    # A thousand files also lengthen the page's own walk, which is no kept answer.
     assert after[0] == kept[0] or change is _many_kept_files
 
 
 async def test_a_guest_is_read_again_once_a_file_of_theirs_changes(
     reader: _Reader, access: Repository, actors: Actors, temp_db: Database, root: str
 ) -> None:
-    """The other half: a file shared with them, and a field of one of theirs, each read again."""
     await reader.read()
     shared = await _file(temp_db, root, "zqxv")
     await index_new_assets(temp_db)

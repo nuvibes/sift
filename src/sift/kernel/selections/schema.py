@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two tables: a selection a User keeps, and the files in it a page a row.
-
-A page of ids is one row, not a row a file: a whole library is hundreds of rows rather than
-hundreds of thousands, and no delete of a file has to look for itself in every selection. An id
-whose file has gone since is harmless, because every read of a page asks which of its files the
-User may act on now.
-"""
 
 from __future__ import annotations
 

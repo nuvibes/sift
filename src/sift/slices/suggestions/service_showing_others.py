@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files a pass filed for somebody that show only other people, gathered by person and by the
-folder each sits in, with the two answers over a folder's files or a person's.
-
-A folder nobody answered and no name on its path points at the person was filed by faces alone:
-those rows lead, and the person's own answer covers them. Under a folder named for the person the
-person may simply be out of the frame, so each such row is its own press."""
 
 from __future__ import annotations
 
@@ -17,11 +11,9 @@ from sift.kernel.filed_showing_others import FiledShowingOthers, FilesAnswered
 from sift.kernel.serving import face_version
 from sift.slices.suggestions.service_folders import FolderRuleMixin
 
-#: Files by the person and the folder they are listed under.
 _Placed = dict[tuple[str, str], set[str]]
 
 
-#: The most files one answer reaches inside the request; more is a task.
 IN_REQUEST_AT_MOST = 200
 
 
@@ -32,22 +24,15 @@ class OthersFolder:
     folder_id: str
     folder: str
     path: str
-    #: The files asked about: every face on them carries a name.
     files: int
-    #: The files left out of the question until their last face is named.
     waiting: int
-    #: A folder on the path is named for the person, or somebody answered the folder as them.
     named_for: bool
 
 
 @dataclass(frozen=True, slots=True)
 class OthersPerson:
-    """One person's such files: the folders faces alone led to, then the ones named for them."""
-
     person_id: str
     person: str
-    #: What the person's own answer covers: the files under the folders not named for them, each
-    #: counted once, and how many folders that is.
     files: int
     folders: int
     waiting: int
@@ -61,10 +46,7 @@ class OthersPerson:
 
 
 class ShowingOthersMixin(FolderRuleMixin):
-    """The list, and a Yes or a No over one of its folders or over a person."""
-
     async def showing_others(self, viewer: Viewer) -> list[OthersPerson]:
-        """Everybody with such files, the most files faces alone led to first."""
         found = await self._faces.showing_others(viewer)
         if not found:
             return []
@@ -120,15 +102,11 @@ class ShowingOthersMixin(FolderRuleMixin):
         return listed
 
     async def showing_others_total(self, viewer: Viewer) -> int:
-        """How many rows the list holds for this viewer: each folder of each person."""
         return sum(len(one.rows) for one in await self.showing_others(viewer))
 
     async def _placed(
         self, found: Sequence[FiledShowingOthers]
     ) -> tuple[_Placed, _Placed, dict[tuple[str, str], bool]]:
-        """The files asked about and the files waiting, by person and the folder each is listed
-        under, and which of those folders are named for the person. A file with a copy in a
-        folder named for the person is listed there alone, so no other press reaches it."""
         where = await self._store.folders_holding([one.asset_id for one in found])
         named = await self._named_for(
             {(one.person_id, folder) for one in found for folder in where.get(one.asset_id, ())}
@@ -144,16 +122,12 @@ class ShowingOthersMixin(FolderRuleMixin):
         return asked, waiting, named
 
     async def _named_for(self, pairs: Iterable[tuple[str, str]]) -> dict[tuple[str, str], bool]:
-        """Whether each (person, folder) is a folder named or answered for the person, by the
-        pass's own reading (`_led_by_faces`)."""
         return {
             (person_id, folder_id): await self._is_named_for(folder_id, person_id)
             for person_id, folder_id in pairs
         }
 
     async def _is_named_for(self, folder_id: str, person_id: str) -> bool:
-        """A folder answered as somebody else is not named for this person: it is where a face
-        alone can have filed them."""
         claims = await self._store.claims_for(folder_id)
         return any(
             one.kind == "person" and one.state == "confirmed" and one.person_id == person_id
@@ -163,9 +137,6 @@ class ShowingOthersMixin(FolderRuleMixin):
     async def answer_showing_others(
         self, viewer: Viewer, person_id: str, *, folder_id: str | None, keep: bool
     ) -> FilesAnswered:
-        """Yes (`keep` False) takes the person off the files and keeps them off; No keeps them
-        there by this viewer's word. Over one folder's files, or with no folder over every folder
-        faces alone led to. The files are read again here, never taken from the press."""
         found = [
             one
             for one in await self._faces.showing_others(viewer)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The run ledger's tables, its statements, and the prices kept from finished runs."""
 
 from __future__ import annotations
 
@@ -14,9 +13,6 @@ from sift.kernel.migrations import column_exists
 COMPONENT = "ledger"
 VERSION = 8
 
-# `files` and `stages` are JSON: a run is read whole, and nothing asks for one stage across runs.
-#
-# `machine` is the hardware report's label, `profile` its digest (runs compare within one digest), `settings` the numbers that decided the pace.
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS work_runs (
   id           TEXT PRIMARY KEY,
@@ -58,7 +54,6 @@ CREATE TABLE IF NOT EXISTS work_runs (
 )
 """
 
-#: What a live run's row said each minute, until the run ends and is scored.
 _CREATE_SAID = """
 CREATE TABLE IF NOT EXISTS said_times (
   run_id  TEXT NOT NULL,
@@ -73,12 +68,6 @@ CREATE TABLE IF NOT EXISTS said_times (
 """
 _SAID_INDEX = "CREATE INDEX IF NOT EXISTS ix_said_times_run ON said_times(run_id, at)"
 
-#: Each long pass's price on this machine, kept when one of its runs closes, so a screen reads a
-#: few rows rather than the runs. `kind` is a media kind (with `runs`, its `_timed_runs`), `''` the
-#: family's pace over its runs (with `runs`, the recent runs' [files, worker ms, seconds] for how
-#: busy they kept the pool) and
-#: `'*'` its pace over its timed items, `'*'` and a job type that type's alone. A NULL pace is a
-#: sample too small to quote.
 _CREATE_PRICES = """
 CREATE TABLE IF NOT EXISTS work_prices (
   family     TEXT NOT NULL,
@@ -101,7 +90,6 @@ _KEEP_PRICE = (
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 _PRICED_PAIRS = "SELECT DISTINCT family, profile FROM work_runs WHERE finished_at IS NOT NULL"
-#: The kinds a family's runs did since the settings moved: the ones it has a price for.
 _KINDS_OF_FAMILY = """
 SELECT DISTINCT one.key AS kind FROM work_runs w, json_each(w.files) one
  WHERE w.family = ? AND w.profile = ? AND w.finished_at IS NOT NULL AND w.started_at >= ?
@@ -109,7 +97,6 @@ SELECT DISTINCT one.key AS kind FROM work_runs w, json_each(w.files) one
 """
 
 _INDEXES = (
-    # The screen reads the newest runs of every family; the estimate reads the newest of one.
     "CREATE INDEX IF NOT EXISTS ix_work_runs_recent ON work_runs(started_at DESC)",
     "CREATE INDEX IF NOT EXISTS ix_work_runs_family ON work_runs(family, started_at DESC)",
 )
@@ -128,7 +115,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     await connection.execute(_SAID_INDEX)
     await connection.execute(_CREATE_PRICES)
     if 0 < on_disk < 8:
-        # A library from before prices were kept is priced immediately, from the runs it already has.
         passes = {family.value for family in LONG_PASSES}
         for row in await connection.execute_fetchall(_PRICED_PAIRS):
             if str(row[0]) in passes:
@@ -144,7 +130,6 @@ Fetch = Callable[[str, Sequence[object]], Awaitable[Iterable[Row]]]
 async def _prices_from_runs(
     fetch: Fetch, family: str, profile: str, since: int
 ) -> list[tuple[object, ...]]:
-    """A family's kept prices from its runs since `since`: one row per kind it did, and `''`."""
     recent = [
         one
         for one in map(
@@ -196,24 +181,17 @@ ON CONFLICT(id) DO UPDATE SET
   ended_with = excluded.ended_with
 """
 
-#: A run's `stopped`: somebody canceled it, or Sift stopped with its work unfinished.
 BY_HAND, INTERRUPTED = 1, 2
 
-#: Which of these runs over products, by the id of the press at their top, still have work left.
-#: Bound: the ids as one JSON list; a seek of `ix_jobs_family` apiece.
 PRESSES_GOING = """
 SELECT DISTINCT root_id FROM jobs
  WHERE root_id IN (SELECT value FROM json_each(?))
    AND state IN ('queued', 'running', 'blocked', 'paused')
 """
 
-#: The runs a process that stopped left open, each closed at the moment it was last written.
 _LEFT_OPEN = "SELECT * FROM work_runs WHERE finished_at IS NULL ORDER BY started_at, id"
 _CLOSE_LEFT_OPEN = "UPDATE work_runs SET finished_at = updated_at, stopped = ? WHERE id = ?"
 
-#: WHAT ONE ITEM OF THIS KIND OF WORK COST, over the last few hundred finished jobs (kept a week):
-#: only job rows hold each item's cost, where a run holds one mean. Divided by `units`, as a walk
-#: carries thousands of files; in whole seconds, so `Ledger.pace` refuses what it cannot resolve.
 _PER_ITEM_SECONDS = """
 SELECT (updated_at - started_at) * 1.0 / MAX(units, 1) AS each, MAX(units, 1) AS weight
   FROM jobs
@@ -230,7 +208,6 @@ SELECT (updated_at - started_at) * 1.0 / MAX(units, 1) AS each, MAX(units, 1) AS
  LIMIT ?
 """
 
-#: The last few finished runs of a family, for the pace of work whose items cost under a second.
 _LAST_RUNS_OF_FAMILY = """
 SELECT * FROM work_runs
  WHERE family = ? AND profile = ? AND finished_at IS NOT NULL AND stopped = 0 AND jobs_done > 0
@@ -240,8 +217,6 @@ SELECT * FROM work_runs
  LIMIT ?
 """
 
-#: The newest runs of a family on this machine, for the price of each kind of file. A stopped run
-#: is in it: only the jobs it finished are counted, and those cost what they cost.
 _RUNS_FOR_KINDS = """
 SELECT * FROM work_runs
  WHERE family = ? AND profile = ? AND finished_at IS NOT NULL AND jobs_done > 0
@@ -250,8 +225,6 @@ SELECT * FROM work_runs
  ORDER BY started_at DESC, id DESC
  LIMIT ?
 """
-#: The same, of the runs that did one kind since the settings last moved: other kinds' runs never
-#: push a kind's price out.
 _RUNS_FOR_KIND = """
 SELECT * FROM work_runs
  WHERE family = ? AND profile = ? AND finished_at IS NOT NULL AND jobs_done > 0
@@ -264,49 +237,23 @@ SELECT * FROM work_runs
  LIMIT ?
 """
 
-#: Whether the user a run names is still there. See `_finish`.
 _USER_STILL_THERE = "SELECT 1 FROM users WHERE id = ?"
 _SAY = "INSERT INTO said_times VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 _SAID = "SELECT at, low, high, left, stalled FROM said_times WHERE run_id = ? ORDER BY at"
 _SCORED = "UPDATE work_runs SET time_left = ? WHERE id = ?"
-#: RUNS ARE KEPT FOR EVER: the first import may be what is compared years later, and a row is a
-#: family's whole stretch of work, so a library scanned daily writes a few hundred a year.
 
-#: A Build task times each product it makes under this prefix: `build.pictures`,
-#: `build.faces`, and the ledger files those against the run's products. See `stage`.
 BUILD_STAGE_PREFIX = "build."
 
-#: How often an open run is written through, in seconds. What a crash costs.
 FLUSH_EVERY_SECONDS = 60.0
 
-#: How many minutes of a run's finished work its pace may be read over: two days.
 MINUTES_KEPT = 2880
 
-#: How many finished items a family's pace is measured over, and the fewest it needs before the
-#: pace is worth quoting.
-#:
-#: NOT THE SINGLE NEWEST FINISHED RUN OF THE FAMILY. A run is one family's stretch of work, so a
-#: single arriving file is a run of ONE file, and that one file's wall clock would become the price
-#: of the whole library: an unchanging backlog estimated at anything from hours to weeks,
-#: depending on which small run finished last.
-#:
-#: Twenty items, because that is where the spread of a per-item cost stops being the story of one
-#: file. Two hundred sampled, because the cost of a pass moves with the files it is reading: a
-#: sample longer than that is history rather than pace.
 PACE_OVER_ITEMS = 200
 
-#: A run stepped back for more of its time than this is not priced from: its pace was a share's.
 STEPPED_BACK_PRICED = 0.05
-#: The key a run's stepped-back seconds are kept under, beside its settings; absent means none.
 STEPPED_BACK = "seconds stepped back"
-#: How many stepped-back stretches of this process are kept, to leave their jobs out of a price.
 STEPPED_SPANS_KEPT = 256
 
-#: How many finished runs of a family stand in when the per-item clock cannot price it. Each one
-#: contributes its own mean, so several runs are a spread and one run is a single figure.
 PACE_OVER_RUNS = 5
 
-#: How many of the newest runs that did a kind its price is looked for in, per kind. A kind is
-#: priced from those, up to `PACE_OVER_ITEMS` of its files; one that none did has no price, and the
-#: estimate says so rather than borrowing another kind's.
 KIND_OVER_RUNS = 50

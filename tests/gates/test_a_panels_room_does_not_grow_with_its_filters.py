@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The filter panel's columns are read under as many filters as a query may carry.
-
-SQLite refuses a statement once it holds `SQLITE_LIMIT_EXPR_DEPTH` cursors, at most 1,000, when it
-meets a table named in a WITH, and writes such a table in again at every use. The panel's columns
-each read the files the filter keeps, so a filter written among them is spent once a column. Read
-from a table those files are held in, the columns take the room they take, whatever is filtered by,
-and the filter is spent once, where the files are held.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +9,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every feature's tables, which a column may read)
+import sift.main  # noqa: F401
 from sift.kernel.access import AllOf, AssetFilter, Not, Repository, Viewer, Where
 from sift.kernel.access.repository.asset_facets import ADMIN_FACETS, FACETS
 from sift.kernel.db import Database, HeldRead
@@ -31,10 +23,8 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = [pytest.mark.gate, pytest.mark.anyio]
 
-#: What the engine is built with, and the most the files' own part may need of it.
 CEILING, MOST = 1_000, 500
 
-#: The five columns the panel shows, the ones that read the most, and as many as one request names.
 FIVE = ("tags", "people", "sites", "collections", "photo_sets")
 SIXTEEN = (
     *FIVE,
@@ -44,8 +34,6 @@ SIXTEEN = (
 
 
 def _filter(count: int, world: World) -> AssetFilter:
-    """`count` conditions of every shape a filter takes, a word and a folder among them, no two
-    answered from a stored count, that keep most of the library."""
     kinds: list[Any] = [
         Not(Where("orientation", ("portrait",))),
         Not(Where("tags", (new_id(),))),
@@ -71,7 +59,6 @@ async def _held(
     asked: AssetFilter,
     monkeypatch: pytest.MonkeyPatch,
 ) -> list[tuple[HeldRead, Any, list[Any]]]:
-    """The held reads one panel makes, with their binds and rows."""
     heard: list[tuple[HeldRead, Any, list[Any]]] = []
     fetch_held = database.fetch_held
 
@@ -89,7 +76,7 @@ async def _held(
 def _fits(connection: sqlite3.Connection, sql: str, limit: int) -> bool:
     connection.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, limit)
     try:
-        # nosemgrep: sift-no-string-built-sql (compiled, never run)
+        # nosemgrep: sift-no-string-built-sql
         connection.execute("EXPLAIN " + sql, dict.fromkeys(re.findall(r":(\w+)", sql)))
     except sqlite3.OperationalError as error:
         assert "too deep" in str(error) or "too large" in str(error), error
@@ -100,7 +87,6 @@ def _fits(connection: sqlite3.Connection, sql: str, limit: int) -> bool:
 
 
 def room(connection: sqlite3.Connection, sql: str) -> int:
-    """The least limit this statement compiles under, or one past the ceiling."""
     low, high = 1, CEILING + 1
     while low < high:
         middle = (low + high) // 2
@@ -135,8 +121,6 @@ async def test_the_columns_take_the_same_room_under_any_number_of_filters(
                     reads[count] = room(connection, held.read)
                     spent.setdefault(count, {})[len(columns)] = room(connection, held.fill)
                 assert len(set(reads.values())) == 1, (viewer.role, len(columns), reads)
-            # The filter is spent once, whatever columns read it, and as many filters as a query
-            # may carry fit.
             assert all(len(set(by.values())) == 1 for by in spent.values()), (viewer.role, spent)
             assert spent[MAX_TERMS][len(FIVE)] <= MOST, (viewer.role, spent)
     finally:
@@ -150,9 +134,6 @@ async def test_every_column_answers_as_the_one_statement_did(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each column over the held files, for every viewer, against the statement that kept them in
-    a WITH of its own, under filters few enough for that one to compile. A guest's are the guest's:
-    the files are held by their own verdicts."""
     await library(temp_db, access, world, actors)
     connection = sqlite3.connect(temp_db.path)
     register(connection)

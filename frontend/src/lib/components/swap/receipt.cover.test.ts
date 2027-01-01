@@ -1,4 +1,3 @@
-/* A swap's receipt: the pages it is read by, its Undo, and how it says the swap ended. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

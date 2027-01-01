@@ -1,5 +1,3 @@
-/* A long list opens on five, each press adds as many as are drawn and says how many, and it folds
- * back to five with the keyboard on a press that is still there. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -99,7 +97,6 @@ describe('FirstFew, a list read from the server a page at a time', () => {
 		expect(steps.shown).toBe(FIRST_FEW * 4);
 	});
 
-	/** A list of `total`, `page` rows a read, the reads counted. */
 	function paged(total: number, page: number) {
 		const list = { held: Math.min(FIRST_FEW, total), reads: 0, serves: true };
 		const fetch = async () => {

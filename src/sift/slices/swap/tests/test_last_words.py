@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What two Sifts still say once a swap is over: after an End, the side that sent hears which files
-the other kept, so both receipts say the same; and a side that finished holds its tunnel until the
-other has heard so."""
 
 from __future__ import annotations
 
@@ -28,7 +25,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 pytestmark = pytest.mark.integration
 
 _FILES = 12
-#: Files whose `file_done` never reaches the side that sent them.
 _UNSAID = {3, 7}
 
 
@@ -43,7 +39,6 @@ def _files(folder: Path, letter: str, count: int) -> dict[str, Path]:
 
 
 def _held_after(side: _Side, most: int, let_on: asyncio.Event) -> None:
-    """The side adds `most` files, and the rest only once let on."""
     real = side.sessions.land
 
     async def land(session: Any, received: Any, *, ctx: Any) -> Any:
@@ -95,7 +90,6 @@ async def test_after_an_end_the_receipt_counts_what_the_other_side_kept(
         await _moving(rig)
         await _until(lambda: len(_live(rig.guest).verified) == _FILES)
         await _until(lambda: len(rig.host.landed) == 2)
-        # Far less is added than was received when either person presses End.
         assert len(rig.guest.landed) < _FILES
         side = rig.host if ender == "host" else rig.guest
         ending = asyncio.create_task(side.sessions.end(side.id))
@@ -130,14 +124,12 @@ async def test_a_done_lost_with_the_connection_is_said_again_before_the_guest_en
 
         async def send(self: swap.Conn, message: Any) -> None:
             if "done" in message and self is _live(rig.guest).control and not lost:
-                # Written, and the tunnel gone before it was carried.
                 lost.append("done")
                 proxy.cut()
                 return
             await real(self, message)
 
         monkeypatch.setattr(swap.Conn, "send", send)
-        # The host has finished with the guest's files, so the guest's word is the last one owed.
         _held_after(rig.guest, 0, let_on)
         await _moving(rig)
         await _until(lambda: _live(rig.guest).other_way.done_in.done())
@@ -179,8 +171,6 @@ async def test_the_guest_holds_its_tunnel_until_the_host_has_heard_that_it_finis
 
 
 class _LosingProxy(_CuttingProxy):
-    """The guest's tunnel, which once lost refuses every dial."""
-
     lost = False
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -220,7 +210,6 @@ async def test_a_finished_guest_that_never_reaches_the_host_again_ends_as_done(
         await _until(lambda: guest.words.finishing)
         cast(_LosingProxy, rig.proxy).lose()
         assert rig.guest.task is not None
-        # Neither a new token nor the host's `bye` is waited for.
         await asyncio.wait_for(asyncio.shield(rig.guest.task), EVENTUALLY_SECONDS)
         row = await rig.guest.row()
         assert guest.cut_offs == 1 and not guest.words.bye_in.is_set()
@@ -230,13 +219,11 @@ async def test_a_finished_guest_that_never_reaches_the_host_again_ends_as_done(
 
 
 def _hears_no_ping_word(live: Any, monkeypatch: pytest.MonkeyPatch, *, known: bool) -> None:
-    """Whether the side has heard that the other knows the words, whatever its pings say."""
     monkeypatch.setattr(live, "_heard_ping", lambda _frame: live.watchdog.pinged())
     live.words.known = known
 
 
 async def _finished_soon(rig: _Rig, within: float) -> None:
-    """Both sides done, the second `within` seconds of the first, and neither ever cut off."""
     lives = [_live(side) for side in (rig.host, rig.guest)]
     tasks = {side.task for side in (rig.host, rig.guest) if side.task is not None}
     with capture_logs() as written:
@@ -294,7 +281,6 @@ async def test_a_swap_with_an_older_sift_ends_as_done_and_waits_for_no_bye(
         tmp_path, _files(tmp_path / "h-files", "h", 1), _files(tmp_path / "g-files", "g", 1)
     ) as rig:
         await rig.connected()
-        # The older side: no `last` in its pings, no word said, and any heard is passed over.
         old, new = _live(rig.host), _live(rig.guest)
         if older == "guest":
             old, new = new, old
@@ -358,7 +344,6 @@ async def test_only_a_number_in_a_last_word_names_a_file(tmp_path: Path) -> None
         for index in (0, 1):
             live.outgoing[index] = _Outgoing(index, cast(Any, None), 1, set())
             live.put[index] = {0: 5}
-        # True equals 1, and is not the second file; a list cannot be looked up at all.
         live.words.hear({"last": {"added": 1, "files": [True, "1", [1], 0]}})
         assert (live.peer_added, live.done_files, live.moved_bytes) == (1, {0}, 5)
         assert set(live.outgoing) == {1}, "the second file is still unsaid"
@@ -375,8 +360,6 @@ async def test_a_last_word_to_a_side_that_sent_nothing_is_heard_and_counts_nothi
 
 
 class _Words:
-    """A session's part in the last words, with nobody at the other end."""
-
     def __init__(self, listener: Callable[[], bool]) -> None:
         self.said: list[Any] = []
         self.live: Any = SimpleNamespace(
@@ -420,8 +403,6 @@ async def test_a_side_with_no_files_sent_says_what_it_kept_and_waits_for_no_last
 
 
 class _Finishing(_Words):
-    """A side with everything landed, and the reasons it ended with."""
-
     def __init__(self) -> None:
         super().__init__(lambda: False)
         self.reasons: list[str] = []

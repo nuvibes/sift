@@ -12,12 +12,8 @@
 <script lang="ts">
 	import { counted as grouped } from '$lib/entity/entity-counts';
 	import type { components } from '$lib/api/schema';
-	/* NOT ON THE GALLERY: this draws no element of its own. It owns the actions and the sheets that
-	ask before they write; VerbButtons and VerbMenuItems, which it feeds, are there. */
-	/* WHY NOT BITS-UI: not a control. This is the wiring behind the verbs (the actions and the sheets that ask
-	before they write) and it renders no interface of its own. */
-	/* Everything that can be done to a file, wired once: the list is `$lib/grid/verbs`'s, the actions,
-	 * sheets and handlers are here, and children get the finished verbs. */
+	/* NOT ON THE GALLERY: this draws no element of its own. */
+	/* WHY NOT BITS-UI: not a control. */
 	import { goto } from '$app/navigation';
 	import { likeWall } from '$lib/search/like';
 	import { openAsset } from '$lib/player/asset-view';
@@ -102,23 +98,13 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props<Item extends Actionable> {
-		/** Everything this surface is showing, so a verb can look one up without asking the server. */
 		items: readonly Item[];
-		/** How this surface holds a file, and what it can do about one. See `Surroundings`. */
 		around: Omit<Surroundings<Item>, 'lookup'> & { lookup?: (id: string) => Item | undefined };
-		/** Whether this surface is the one that shows hidden files. Flips what Hide means. */
 		showingHidden?: boolean;
-		/** Whether files can be pinned here: only on a curated wall. */
 		pinnable?: boolean;
-		/** The media type of a picked file this surface holds but does not draw (a whole-query
-		 * pick), so Play knows which ones run. */
 		mediaOf?: (id: string) => string | undefined;
-		/** Whether the one file can be renamed or moved, where this surface has asked already. */
 		organizing?: OrganizeAsk;
-		/** Everything the wall matches, for a surface that can select it. */
 		picks?: WallPicks;
-		/** Drawn with the verbs: `bar` and `menu` (which words the heart for the file it was opened on),
-		 * and `named` for a surface drawing one verb as its own control. */
 		children: Snippet<
 			[
 				{
@@ -142,15 +128,11 @@
 		children
 	}: Props<Actionable> = $props();
 
-	/* Play: the files in the order given, opened on the first in the player over this screen, and
-	 * the pick let go as every verb lets it go. Held in memory, never in the address, which a pick
-	 * of a whole query would not fit. A locked tile is left out: it plays nothing. */
 	function playInTurn(ids: string[]): void {
 		const among = ids.flatMap((id) => {
 			const held = lookup(id);
 			if (held?.concealed) return [];
 			const media = held?.media_type ?? mediaOf?.(id);
-			// A still has no end, so a run steps over it, as on every wall (`asNeighbour`).
 			return [{ id, runs: media === 'video' || media === 'gif' }];
 		});
 		if (among.length === 0) return;
@@ -158,7 +140,6 @@
 		around.selection.clear();
 	}
 
-	/* Across the Theater's cells in the order picked, carried in memory, never in the address. */
 	function openInTheater(ids: string[]): void {
 		const among = around.selection.asPicked(ids).filter((id) => !lookup(id)?.concealed);
 		if (among.length === 0) return;
@@ -167,14 +148,12 @@
 		void goto('/theater');
 	}
 
-	/** The one file a question is about, by name; none for several, or for a locked tile. */
 	function nameOfOne(ids: readonly string[]): string | null {
 		const held = ids.length === 1 ? lookup(ids[0]) : undefined;
 		return held && !held.concealed ? held.original_filename || null : null;
 	}
 
 	const lookup = (id: string) => around.lookup?.(id) ?? items.find((one) => one.id === id);
-	/* Built once, every member read through a function so it follows the surface. */
 	const actions = new AssetActions<Actionable>({
 		lookup,
 		get selection() {
@@ -191,13 +170,10 @@
 
 	const overAll = $derived(picks && new EverythingActions(picks));
 
-	/* Whether Move can be offered (somewhere to move to), asked once, by an admin. */
 	$effect(() => {
 		if (session.isAdmin) void movable.ensure();
 	});
 
-	/* Whether Sift may rename or move the menu's one file, asked per file as enrichment is and again
-	 * after the library changes. Offered until the answer says no. */
 	let unorganizable = $state<Record<string, boolean>>({});
 	const organizeAsked = new Set<string>();
 	whenChanged(libraryChanges, new WalkingPace(() => organizeAsked.clear()));
@@ -211,22 +187,16 @@
 		});
 	}
 
-	/* Move and Compress, each answered in a sheet first. */
 	let acting = $state<string[]>([]);
-	/* In their place, everything the wall matches. */
 	let actingWhole = $state.raw<Everything | null>(null);
-	/* Read at the press: the tile may leave while the question is still closing. */
 	let actingName = $state<string | null>(null);
 	let moveOpen = $state(false);
 	let renameOpen = $state(false);
 	let renaming = $state<string[]>([]);
 	let compressOpen = $state(false);
 	let editOpen = $state(false);
-	/* What a person taken off a selection clears, asked first. */
 	let personOff = $state<PersonOffFiles>();
-	/* Which way the editor opens: Trim or a GIF. */
 	let editMode = $state<'trim' | 'gif'>('trim');
-	/* The file the editor is open on, fetched, since a tile lacks what the editor needs. */
 	let editing = $state<EditableAsset | null>(null);
 	let deleting = $state<string[]>([]);
 	let deletingWhole = $state.raw<Everything | null>(null);
@@ -234,20 +204,14 @@
 	let deleteOpen = $state(false);
 	let sharing = $state<ShareTarget[]>([]);
 	let shareOpen = $state(false);
-	/* Every list's rows by `pickRow`, so a row wears its card's picture. */
 	const tagRow = (tag: Drawable) => pickRow('tag', tag);
 	const collectionRow = (one: Drawable) => pickRow('collection', one);
 	const photoSetRow = (set: Drawable) => pickRow('photo_set', set);
 	const songRow = (one: Drawable) => pickRow('song', one);
 
-	/* The five lists a file can be put on, each a row under Add to on every door, typed by the
-	 * handler list. What the files are already on is asked once for all five
-	 * (`/assets/memberships`),
-	 * held per id set and dropped on any write. */
 	type MembershipsAnswer = components['schemas']['Memberships'];
 	type MembershipList = components['schemas']['Membership'];
 
-	/** The most ids one question may name: the server's cap, so a big selection is split. */
 	const MOST_PER_ASK = 500;
 
 	const NOTHING_ON: MembershipsAnswer = {
@@ -260,7 +224,6 @@
 		favorite: 'none'
 	};
 
-	/** The ids the held answer is about, and the answer. */
 	let askedAbout = '';
 	let asked: Promise<MembershipsAnswer> | null = null;
 
@@ -272,7 +235,6 @@
 		return asked;
 	}
 
-	/** Forget it, because something was just written that would make it wrong. */
 	function membershipsMoved(): void {
 		asked = null;
 		askedAbout = '';
@@ -291,15 +253,12 @@
 			}
 			return pages.length === 1 ? pages[0] : joinAnswers(pages);
 		} catch {
-			// No marks rather than wrong ones.
 			return NOTHING_ON;
 		}
 	}
 
-	/* A guest is told only the lists they can add to: the rest are absent, never empty. */
 	const NONE: MembershipList = { all: [], some: [] };
 
-	/* Chunks of one selection joined: `all` only where every chunk said all, else `some`. */
 	function joinAnswers(pages: MembershipsAnswer[]): MembershipsAnswer {
 		const join = (
 			kind: (page: MembershipsAnswer) => MembershipList | null | undefined
@@ -323,12 +282,10 @@
 			photo_sets: join((page) => page.photo_sets),
 			tags: join((page) => page.tags),
 			songs: join((page) => page.songs),
-			// One word for the whole selection: every chunk has to agree, or it is some of them.
 			favorite: hearts.size === 1 ? [...hearts][0] : 'some'
 		};
 	}
 
-	/** One kind's two lists, as a picker reads them: id to how much of the set carries it. */
 	function onAlready(asked: MembershipList | null | undefined): Record<string, OnAlready> {
 		const list = asked ?? NONE;
 		const marks: Record<string, OnAlready> = {};
@@ -337,7 +294,6 @@
 		return marks;
 	}
 
-	/* Taking files back off, in the same shape as `AssetActions`' adds, through the same routes. */
 	const TAKEN_OFF: Record<
 		string,
 		{ wall: string; lead: (files: string, single: boolean) => string }
@@ -364,7 +320,6 @@
 		}
 	};
 
-	/** Say what came off, as `AssetActions.#landed` does, with an Undo where it left `receipts`. */
 	function cameOff(
 		ids: string[],
 		choice: PickChoice,
@@ -378,7 +333,6 @@
 		if (off > 0) {
 			const one = TAKEN_OFF[kind];
 			const href = `${one.wall}/${encodeURIComponent(choice.id)}`;
-			/* With more than one picked, which of them it was is the server's to say. */
 			const alone = ids.length === 1;
 			const name = alone ? lookup(ids[0])?.original_filename : done.only?.name;
 			const which = name ? [thing('asset', alone ? ids[0] : done.only!.id, name)] : [];
@@ -401,7 +355,6 @@
 		announceSkipped(done, kind === 'photo_set' ? 'picture' : 'file');
 	}
 
-	/** One removal with its one failure message, answering what landed. */
 	async function takeOff<Done extends BulkWriteDone>(
 		ids: string[],
 		choice: PickChoice,
@@ -412,7 +365,6 @@
 		if (ids.length === 0) return 'refused';
 		try {
 			const done = await write();
-			// The question before it was answered no, so nothing was tried and nothing is said.
 			if (done === null) return 'refused';
 			say(done);
 			return landedOf(done, ids.length);
@@ -423,8 +375,6 @@
 		}
 	}
 
-	/** Put files on from the picker and say what landed; the held answer is forgotten either side of
-	 * the write, and the selection kept for the next pick. */
 	async function wentOn(
 		ids: string[],
 		run: (how: PutOnHow) => Promise<BulkWriteDone | null>
@@ -435,12 +385,10 @@
 		return landedOf(done, ids.length);
 	}
 
-	/** One page of a kind, as the picker draws it: the rows, and how many did not fit. */
 	function pageOf<T>(asked: { items: T[]; total: number }, row: (one: T) => PickChoice): PickPage {
 		return { choices: asked.items.map(row), more: Math.max(0, asked.total - asked.items.length) };
 	}
 
-	/* The selection stands while a pick is being made and lets go once its menu closes. */
 	const places: Pick<
 		FileVerbHandlers,
 		'tag' | 'assign' | 'site' | 'collect' | 'photoSet' | 'song'
@@ -484,7 +432,6 @@
 				ask: async (typed) => pageOf(await siteStore.choices(typed), siteRow),
 				already: async (ids) => onAlready((await membershipsOf(ids)).sites),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.site(ids, [choice], how)),
-				/* Bulk removal of a Site filing, by `add`, as the tag and person writes. */
 				unpick: (ids, choice) =>
 					takeOff(
 						ids,
@@ -515,7 +462,6 @@
 					takeOff(ids, choice, 'photo_set', () => photoSetStore.remove(choice.id, ids)),
 				create: (name: string) => photoSetStore.create(name)
 			},
-			/* A file carries one song: picking another moves it. */
 			song: {
 				kind: 'song',
 				plural: 'Songs',
@@ -533,7 +479,6 @@
 		() => around.selection.clear()
 	);
 
-	/** A tag created before it is put on everything: a task is handed the tag, never a name. */
 	async function tagFirst(name: string): Promise<PickChoice> {
 		const made = await tagStore.create(name);
 		return { id: made.id, name: made.name };
@@ -551,7 +496,6 @@
 		}
 		if (!movable.possible) return nowhereToMove();
 		moveOpen = true;
-		// Every share has answered, and none of the folders offered may be written in.
 		await movable.heard;
 		if (moveOpen && !movable.possible) {
 			moveOpen = false;
@@ -559,7 +503,6 @@
 		}
 	}
 
-	/** Said, since the reason is a setting somebody can change. */
 	function nowhereToMove(): void {
 		toasts.show(
 			"Sift can't move files because all of your library folders are read-only. Allow Sift to change files in at least one of them first.",
@@ -570,18 +513,15 @@
 	function askToCompress(ids: string[]) {
 		if (ids.length === 0) return;
 		acting = ids;
-		// No preflight here: the panel asks each time the target changes.
 		compressOpen = true;
 	}
 
-	/* The record a file's own sheet already holds, which carries everything the dialog draws. */
 	function heldForEditing(id: string): EditableAsset | null {
 		const held: object | undefined = lookup(id);
 		const needs = ['media_type', 'width', 'height', 'duration_ms', 'filename', 'art', 'sprite'];
 		return held && needs.every((field) => field in held) ? (held as EditableAsset) : null;
 	}
 
-	/* Opened on the press from the held record where there is one, then read fresh in place. */
 	async function askToEdit(ids: string[], mode: 'trim' | 'gif' = 'trim') {
 		const id = ids[0];
 		if (!id) return;
@@ -616,13 +556,9 @@
 		deleteOpen = true;
 	}
 
-	/* Which file the chooser is about, and whether it is up. */
 	let matching = $state('');
 	let matchesOpen = $state(false);
 
-	/* Where the menu's one file stands with enrichment, asked per file, never for a selection; keyed
-	 * by file and written only on the answer, as a template may call this
-	 * (`state_unsafe_mutation`). */
 	let enrichment = $state<
 		Record<
 			string,
@@ -644,18 +580,14 @@
 				note: lastEnriched(state) ?? undefined
 			};
 		});
-		/* And with swaps, for the admin's Don't swap row, on its own key. */
 		if (session.isAdmin)
 			void keptFromSwaps('asset', id)
 				.then((state) => {
 					enrichment[id] = { ...enrichment[id], keptOut: state.kept_out_here };
 				})
-				.catch(() => {
-					// Unknown reads as not kept out: the row offers Don't swap, which is the safe word.
-				});
+				.catch(() => {});
 	}
 
-	/* An act that answers whether it worked lets the selection go on success (`lettingGoOn`). */
 	const done = (worked: Promise<boolean>) => lettingGoOn(worked, () => around.selection.clear());
 
 	const handlers = {
@@ -670,13 +602,11 @@
 		compress: (ids: string[]) => askToCompress(ids),
 		edit: (ids: string[]) => void askToEdit(ids),
 		gif: (ids: string[]) => void askToEdit(ids, 'gif'),
-		/* The similar-files wall (`likeWall`). */
 		similar: (ids: string[]) => void goto(likeWall(ids[0])),
 		play: (ids: string[]) => playInTurn(ids),
 		theater: (ids: string[]) => openInTheater(ids),
 		share: (ids: string[]) => askToShare(ids),
 		ask: (ids: string[]) => {
-			/* A guest's request, asked once by the app's one question (`swapAsk`). */
 			swapAsk.files(
 				ids,
 				(id) => nameOfOne([id]),
@@ -689,14 +619,7 @@
 		save: (ids: string[]) => void actions.save(ids),
 		link: (ids: string[]) => void actions.copyLink(ids[0]),
 		explorer: (ids: string[]) => void showFile(ids[0]),
-		/*
-		 * Auto-enrich: the press is the consent; exact matches land, the rest wait under Organize.
-		 */
 		autoEnrich: (ids: string[], box?: string) => {
-			/*
-			 * Refused before sending where the menu knows the answer; over a selection the server
-			 * says.
-			 */
 			if (ids.length === 1 && enrichment[ids[0]]?.refused) {
 				sayKeptLocal();
 				return;
@@ -706,9 +629,7 @@
 				enrichFiles(ids, { box: box ?? '', auto: true, name }).then((refused) => refused === null)
 			);
 		},
-		/* Enrich: one file opens the chooser, several queue to the pile under Organize. */
 		enrich: (ids: string[]) => {
-			/* Refused before the sheet opens, so it never gives two answers. */
 			if (ids.length === 1 && enrichment[ids[0]]?.refused) {
 				sayKeptLocal();
 				return;
@@ -720,20 +641,15 @@
 			}
 			done(enrichFiles(ids).then((refused) => refused === null));
 		},
-		/* AcoustID, by the sound; the server refuses kept-local or shut Hidden files. */
 		lookUpSongs: (ids: string[]) => done(lookUpSongs(ids)),
-		/* And again, for a file AcoustID did not know: the server says when it knew it. */
 		lookUpSongsAgain: (ids: string[]) => done(lookUpSongs(ids, true)),
-		/* Kept local, for the whole selection; the answer reverses the row in place. */
 		keepLocal: (ids: string[], kept: boolean) => {
-			/* A refusal is said by `setKeptLocal` and answered as null. */
 			const local = Promise.all(ids.map((id) => setKeptLocal('asset', id, kept))).then((states) => {
 				for (const id of ids) enrichment[id] = { ...enrichment[id], keptLocal: kept };
 				return states.every((state) => state !== null);
 			});
 			done(local);
 		},
-		/* Kept out of swaps, as `keepLocal`. */
 		keepFromSwaps: (ids: string[], kept: boolean) => {
 			const out = Promise.all(ids.map((id) => setKeptFromSwaps('asset', id, kept))).then(
 				(answers) => {
@@ -752,20 +668,16 @@
 			);
 			done(out);
 		},
-		/* Run the named pass on these files; the server's sentence is the toast. */
 		runNow: (ids: string[], run: string) => done(runNow(ids, run)),
 		remove: (ids: string[]) => askToDelete(ids)
 	};
 
-	/* Spread in only where this surface pins, so no uncallable key exists. */
 	const pinHandler = $derived(
 		pinnable ? { pin: (ids: string[], pinned: boolean) => void actions.pin(ids, pinned) } : {}
 	);
 
-	/* Whether this wall shows favorites alone, which is all that is known of files not read. */
 	const onlyFavorites = $derived(around.stillBelongs?.({ favorite: false }) === false);
 
-	/* The same handlers over everything, where a verb takes it (`overEverything`). */
 	function wholeHandlers(whole: Everything): Partial<FileVerbHandlers> {
 		if (!overAll) return {};
 		return {
@@ -784,43 +696,35 @@
 
 	const saving = { label: saveActionLabel, icon: saveActionIcon };
 
-	/** Whether Hide would unhide these, read off the files, not the screen. */
 	function unhides(ids: string[]): boolean {
 		return showingHidden || (ids.length > 0 && ids.every((id) => lookup(id)?.hidden));
 	}
 
-	/** The same of everything the wall matches, whose files are not here to be read. */
 	function allInHidden(whole: Everything): boolean {
 		return showingHidden || whole.inHidden === 'all';
 	}
 
-	/** Whether every one of these is a locked tile: hidden, with the vault shut. See `allLocked`. */
 	function allLocked(ids: string[]): boolean {
 		return ids.length > 0 && ids.every((id) => lookup(id)?.concealed === true);
 	}
 
-	/** Whether every file in a set is already a favorite, which is what lets the bar say so. */
 	function allFavorited(ids: string[]): boolean {
 		return ids.length > 0 && ids.every((id) => lookup(id)?.favorite);
 	}
 
-	/** The same question for the pin. Mixed reads as NOT pinned. See `allPinned` in the verbs. */
 	function allArePinned(ids: string[]): boolean {
 		return ids.length > 0 && ids.every((id) => lookup(id)?.pinned === true);
 	}
 
-	/** The rating every file in a set shares, or null when they do not share one. */
 	function sharedRating(ids: string[]): number | null {
 		const first = lookup(ids[0])?.rating ?? null;
 		return ids.every((id) => (lookup(id)?.rating ?? null) === first) ? first : null;
 	}
 
-	/* What the verbs are told of a pick beside its files. */
 	const factsOf = (ids: string[]) => ({
 		count: ids.length,
 		allFavorite: allFavorited(ids),
 		allHidden: unhides(ids),
-		// A locked tile is not one: the PIN comes before Unhide.
 		someHidden: ids.some((id) => lookup(id)?.hidden && !lookup(id)?.concealed),
 		handlers: { ...handlers, ...pinHandler } as FileVerbHandlers
 	});
@@ -845,13 +749,9 @@
 		askAboutEnrichment(ids.length === 1 ? ids[0] : undefined);
 		askAboutOrganizing(ids.length === 1 ? ids[0] : undefined);
 		const known = ids.length === 1 ? enrichment[ids[0]] : undefined;
-		// The boxes, once, for an admin only.
 		if (session.isAdmin) loadEnrichBoxes();
-		// And the song lookup's name and state, for its row beside the boxes: an admin's route too.
 		if (session.isAdmin) loadSongLookup();
-		// The same for Run task's passes: an admin's list, loaded by the first menu that wants it.
 		if (session.isAdmin) loadRunNowGroups();
-		// One file whose folder Sift may not write in: no door that writes beside it opens either.
 		const writable = movable.possible && !(ids.length === 1 && unorganizable[ids[0]]);
 		return fileVerbs(
 			{
@@ -887,15 +787,6 @@
 </script>
 
 {@render children({
-	/*
-	 * The bar reads the declaration in its declared shape: the same list the menu reads, with
-	 * the same five lists under Add to.
-	 *
-	 * "Add to" is one door in the bar, opening onto the same rows the right-click menu and a
-	 * file's own Add to show under it, flyouts included, so a child's words and its list are
-	 * written once. Flattening and pruning are the caller's, through `barShape`, because a wall
-	 * appends its own verbs to this list first.
-	 */
 	bar: (ids: string[], whole?: Everything | null) => (whole ? builtOver(whole) : built(ids)),
 	menu: (ids: string[], subjectId?: string, whole?: Everything | null) =>
 		menuVerbs(whole ? builtOver(whole) : built(ids, subjectId)),
@@ -904,7 +795,6 @@
 	actions
 })}
 
-<!-- The one that moves files, which asks where to before it writes. -->
 <MoveDialog
 	bind:open={moveOpen}
 	count={actingWhole?.count ?? acting.length}
@@ -927,14 +817,12 @@
 
 <BatchRename bind:open={renameOpen} assetIds={renaming} />
 
-<!-- Compress asks the server first: the browser cannot do that arithmetic. -->
 <CompressDialog
 	bind:open={compressOpen}
 	assetIds={acting}
 	onqueued={() => around.selection.clear()}
 />
 
-<!-- The editor, mounted once there is a file. -->
 {#if editing}
 	<EditDialog
 		bind:open={editOpen}
@@ -944,7 +832,6 @@
 	/>
 {/if}
 
-<!-- `canDeleteFromDisk` is the admin's half; the verb is admin only (verbs.test.ts). -->
 <DeleteDialog
 	bind:open={deleteOpen}
 	count={deletingWhole?.count ?? deleting.length}
@@ -959,7 +846,6 @@
 
 <ShareDialog bind:open={shareOpen} targets={sharing} onapplied={() => around.selection.clear()} />
 
-<!-- What the stash-boxes make of one file, mounted once chosen. -->
 {#if matching}
 	<FileMatches
 		bind:open={matchesOpen}

@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's own hide and restrict outlive its row: kept by its path, and put back on the folder
-that is next on record at that path.
-
-A hide or a restrict names a folder's row. When the row goes (the folder is gone from the disk, or
-its library folder is removed) the files it held keep theirs (`held_follows`), but the folder
-itself would come back open: a library folder added again has new rows, and a file put in such a
-folder afterwards would be in everybody's sight. So what a folder or a library folder held is kept
-here under the library folder's place on the disk and the folder's path in it, and a row made at
-the same place takes it back. The files that left it are counted by the row that held them
-(`held_carried.through`), so the row that went is kept too and the new row is given its files."""
 
 from __future__ import annotations
 
@@ -41,7 +31,6 @@ SELECT kept.abs_path, '{{KIND}}', kept.rel_path, kept.user_id, '{{HELD}}', {{NOW
 ON CONFLICT(abs_path, kind, rel_path, user_id, held) DO UPDATE SET
   at = excluded.at, was = excluded.was"""
 
-# Who a folder `gone` of the library folder `r` is hidden for, and who is kept from it.
 _FOLDER = {
     "hidden": "SELECT r.abs_path AS abs_path, gone.rel_path AS rel_path, gone.id AS was,"
     " s.user_id AS user_id"
@@ -50,7 +39,6 @@ _FOLDER = {
     " s.subject_user_id AS user_id FROM {{GONE}} CROSS JOIN acl_grants s"
     " ON s.object_type = 'folder' AND s.object_id = gone.id AND s.effect = 'restrict'",
 }
-# The same of the library folder `r` itself.
 _ROOT = {
     "hidden": "SELECT r.abs_path AS abs_path, '' AS rel_path, r.id AS was, s.user_id AS user_id"
     " FROM {{ROOT}} CROSS JOIN root_user_state s ON s.root_id = r.id AND s.hidden = 1",
@@ -59,16 +47,13 @@ _ROOT = {
     " ON s.object_type = 'root' AND s.object_id = r.id AND s.effect = 'restrict'",
 }
 
-# The folder `OLD` and every folder under it, with their library folder: before a folder's delete.
 _UNDER_OLD = (
     "folder_ancestry sub CROSS JOIN folders gone ON gone.id = sub.folder_id"
     " CROSS JOIN library_roots r ON r.id = gone.root_id WHERE sub.ancestor_id = OLD.id"
 )
-# Every folder of the library folder `OLD`, which is not on record under its own id by then.
 _OF_OLD_ROOT = (
     "folders gone CROSS JOIN (SELECT OLD.abs_path AS abs_path) r WHERE gone.root_id = OLD.id"
 )
-# The folders and the library folder a removal names, before their grants are forgotten.
 _LISTED = (
     "json_each(:folders) one CROSS JOIN folders gone ON gone.id = one.value"
     " CROSS JOIN library_roots r ON r.id = gone.root_id WHERE true"
@@ -76,7 +61,6 @@ _LISTED = (
 
 
 def _kept(source: dict[str, str], kind: str, **names: str) -> list[str]:
-    """Both kinds of hold of one source, as statements."""
     return [
         splice(_KEEP, KIND=kind, HELD=held, NOW=names["NOW"], KEPT=_placed(reads, names))
         for held, reads in source.items()
@@ -84,7 +68,6 @@ def _kept(source: dict[str, str], kind: str, **names: str) -> list[str]:
 
 
 def _placed(reads: str, names: dict[str, str]) -> str:
-    """A read with its source put in: the join's `WHERE` goes after the hold's own join."""
     source, _, where = names.get("GONE", names.get("ROOT", "")).partition(" WHERE ")
     filled = reads.replace("{{GONE}}", source).replace("{{ROOT}}", source)
     return splice("{{READ}} WHERE {{WHERE}}", READ=filled, WHERE=where) if where else filled
@@ -98,7 +81,6 @@ _ON_ROOT_DELETE = [
 _LISTED_FOLDERS = _kept(_FOLDER, "folder", NOW=":now", GONE=_LISTED)
 _LISTED_ROOT = _kept(_ROOT, "root", NOW=":now", ROOT="library_roots r WHERE r.id = :root")
 
-# A row made at a place that held something takes it back, and the kept rows go.
 _BACK_ON_FOLDER = (
     """
 INSERT INTO folder_user_state (folder_id, user_id, hidden, hidden_at, updated_at)
@@ -164,15 +146,13 @@ TRIGGERS: Final = (
 
 
 async def keep(connection: Connection, folders: str, root_id: str | None) -> None:
-    """What these folders (a JSON list of ids), and the library folder if one goes, hold themselves:
-    written before their grants are forgotten, which the triggers come too late for."""
     asked = {"folders": folders, "now": int(time.time())}
     for statement in _LISTED_FOLDERS:
-        # nosemgrep: sift-no-string-built-sql (module constants)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(statement, asked)
     if root_id is not None:
         for statement in _LISTED_ROOT:
-            # nosemgrep: sift-no-string-built-sql (module constants)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(statement, {"root": root_id, "now": asked["now"]})
 
 
@@ -193,10 +173,8 @@ _AFTER: Final = (
 
 
 async def _keep_the_row_that_went(connection: Connection) -> None:
-    """The version 2 step, of a library that has the table: made again with the id of the row that
-    went, its rows kept. A new library is made in that shape."""
     for statement in (*_BEFORE, CREATE, *_AFTER):
-        # nosemgrep: sift-no-string-built-sql (module constants)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(statement)
 
 

@@ -44,16 +44,14 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "scripts" / "vendor_manifest.json"
 VENDOR = ROOT / "vendor"
 
-#: How long either question may take before it counts as unanswered.
 ASK_SECONDS = 120
 
 
 class Unanswered(Exception):
-    """A question could not be asked. The message says which, and why."""
+    pass
 
 
 def built_entry(manifest: dict[str, Any], name: str = "wireproxy") -> dict[str, Any]:
-    """The manifest's entry for a program built here."""
     for entry in manifest.get("built", []):
         if isinstance(entry, dict) and entry.get("name") == name:
             return entry
@@ -61,7 +59,6 @@ def built_entry(manifest: dict[str, Any], name: str = "wireproxy") -> dict[str, 
 
 
 def documents(text: str) -> Iterator[dict[str, Any]]:
-    """Every JSON object in govulncheck's output, which is objects one after another, not a list."""
     decoder = json.JSONDecoder()
     at = 0
     while at < len(text):
@@ -75,7 +72,6 @@ def documents(text: str) -> Iterator[dict[str, Any]]:
 
 
 def findings_in(text: str) -> set[str]:
-    """The advisory ids govulncheck reports as findings against the file."""
     ids: set[str] = set()
     for one in documents(text):
         finding = one.get("finding")
@@ -85,12 +81,10 @@ def findings_in(text: str) -> set[str]:
 
 
 def judged(reported: set[str], known: set[str]) -> tuple[list[str], list[str]]:
-    """The advisories that are new, and the known ones no longer reported."""
     return sorted(reported - known), sorted(known - reported)
 
 
 def release_tag(document: dict[str, Any]) -> str:
-    """The tag of a release as the repository's release list gives it."""
     tag = document.get("tag_name")
     if not isinstance(tag, str) or not tag:
         raise Unanswered("the release list answered without a tag")
@@ -98,7 +92,6 @@ def release_tag(document: dict[str, Any]) -> str:
 
 
 def releases_address(repository: str) -> str:
-    """Where the newest release of a GitHub repository is read."""
     prefix = "https://github.com/"
     if not repository.startswith(prefix):
         raise Unanswered(f"the source is not a GitHub repository: {repository}")
@@ -131,7 +124,6 @@ def _scan(tool: str, program: Path) -> str:
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise Unanswered(f"govulncheck could not be run: {error}") from error
-    # It exits 3 when it has findings, which is an answer; anything else with no output is not.
     said = done.stdout or ""
     if done.returncode not in (0, 3) or not said.strip():
         raise Unanswered(
@@ -147,11 +139,6 @@ def check(
     fetch: Callable[[str], dict[str, Any]] | None,
     vendor: Path = VENDOR,
 ) -> list[str]:
-    """Every reason a move is due, as sentences. Empty when there is none.
-
-    `scan` reads the built file and hands back govulncheck's output; `fetch` reads one address.
-    Either left out skips its question.
-    """
     entry = built_entry(manifest)
     due: list[str] = []
     if scan is not None:

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A decision's line on History's Decisions, worded when it is shown from what it recorded.
-
-The rules this holds, each against the fault it closes: the doer is "You" to the person who did it;
-a thing is said by the name it has NOW (a stored title kept "Ada Byron" for good about a person called
-something else); one merged away is said as merged into the one kept, linked; one deleted keeps its
-name as plain words and says so; and an area that cannot word its decisions (or fails to) keeps
-the stored title, because an old row that recorded nothing else has nothing better.
-"""
 
 from __future__ import annotations
 
@@ -33,8 +25,6 @@ from sift.testing.fixtures import create_user
 
 @dataclass
 class WordingQueue(FakeQueue):
-    """A queue that words its decisions with whatever a test hands it."""
-
     words: Callable[[Recorded], Worded | None] | None = None
     seen: list[Recorded] | None = None
 
@@ -47,18 +37,13 @@ class WordingQueue(FakeQueue):
 
 @dataclass(frozen=True)
 class _Row:
-    """One receipt and the line it is worded with."""
-
     receipt: Decision
     line: Line | None
 
 
 async def _rows(store: Store, workbench: Workbench, admin: Viewer) -> list[_Row]:
-    """Every receipt, each worded through the reader History's Decisions asks
-    (`kernel.access.worded.worded_or_stored`): one decision, one sentence, on every screen."""
     found, _ = await store.recent(limit=50, offset=0)
     lines = await worded_or_stored(store.database, workbench, admin, [(one, 1) for one in found])
-    # The stored title in today's words, as every screen says a saved title (`today_words`).
     return [
         _Row(receipt=replace(one, title=today_words(one.title)), line=lines.get(one.id))
         for one in found
@@ -81,7 +66,6 @@ async def _decide(store: Store, user_id: str | None, *, title: str = "Kept your 
             connection,
             queue="things",
             user_id=user_id,
-            # Sift says which pass acted; a person needs no word for it.
             via=None if user_id else VIA_FACES,
             title=title,
             detail="A detail stored at the press.",
@@ -206,9 +190,6 @@ def _created(photo_set_id: str, *, recorded: str | None = None) -> Worded:
 async def test_the_kind_is_said_before_a_name_and_never_before_the_words_for_a_kind(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Never "Sift created the Photo Set a Photo Set that was deleted from 3 photos": an area writing
-    "the Photo Set " before a thing the reader then says by its kind doubles it. The reader says the
-    kind, before a name only."""
     workbench.register(WordingQueue(words=lambda _r: _created(new_id(), recorded="Cassia Lynn")))
     await _decide(store, admin.id)
     workbench.register(WordingQueue(name="others", words=lambda _r: _created(new_id())))
@@ -253,10 +234,6 @@ async def test_an_area_that_cannot_word_keeps_the_stored_title(
     row = (await _rows(store, workbench, admin))[0]
 
     assert row.line is None
-    # The stored title, in TODAY'S words: "set aside" is a word the History word table retired
-    # (`vocabulary.json`, `history_screens`), and `sentences.STALE_IN_A_TITLE` swaps a retired
-    # phrase wherever a stored title is shown: here, the feed and a page alike. The title is kept;
-    # only the word that is no longer said changes.
     assert row.receipt.title == "A group discarded"
 
 
@@ -272,8 +249,6 @@ async def test_an_old_row_that_recorded_nothing_else_keeps_the_stored_title(
 async def test_an_area_whose_words_fail_costs_only_its_own_rows(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """One area failing to word a row leaves that row in its stored words, and every other area's
-    rows worded, which is what tells this apart from the page giving up on words altogether."""
 
     def broken(_recorded: Recorded) -> Worded | None:
         raise ValueError("a payload this build cannot read")
@@ -307,7 +282,6 @@ async def test_the_area_is_handed_what_the_row_recorded_and_how_many_it_stands_f
     for _ in range(3):
         await _decide(store, admin.id, title="the same sentence")
 
-    # Through History's Decisions, which folds the three into one line and says so to the area.
     await ledger(
         database=store.database,
         bench=workbench,
@@ -324,9 +298,6 @@ async def test_the_area_is_handed_what_the_row_recorded_and_how_many_it_stands_f
 async def test_a_worded_line_is_history_pieces_each_thing_placed_where_it_sits(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """The decision record draws the one shape every History screen draws: the doer and the words
-    plain, the person a piece of its own with its kind and id, placed where it sits: nothing for
-    the client to search for in a sentence."""
     person_id = await _person(store.database, "Esme Wrenfield")
     workbench.register(WordingQueue(words=lambda _r: _about(person_id, recorded="Old Name")))
     await _decide(store, admin.id)
@@ -344,8 +315,6 @@ async def test_a_worded_line_is_history_pieces_each_thing_placed_where_it_sits(
 async def test_a_name_that_is_the_fact_places_the_name_now_as_the_thing(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """ "Ada Byron (now Esme Wrenfield)": the recorded name is words, and only the name it has now
-    is the piece that goes somewhere."""
     person_id = await _person(store.database, "Esme Wrenfield")
     workbench.register(
         WordingQueue(words=lambda _r: _about(person_id, recorded="Ada Byron", as_recorded=True))
@@ -365,9 +334,6 @@ async def test_a_name_that_is_the_fact_places_the_name_now_as_the_thing(
 async def test_a_face_match_receipt_says_the_one_face_match_sentence(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """A face match reads one sentence on the file, the person's page, the feed and here: "Sift
-    recognized <person> in <file>" (`sentences.recognized_face`), with the person and the file as
-    pieces, never the words its receipt was stored with."""
     person_id = await _person(store.database, "Esme Wrenfield")
     file_id = new_id()
     workbench.register(WordingQueue(words=lambda _r: None))
@@ -395,10 +361,6 @@ async def test_a_face_match_receipt_says_the_one_face_match_sentence(
 async def test_a_history_page_says_a_decision_in_the_card_s_words_with_its_own_vantage(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """A person's page and the decision record word a decision from what it recorded, never one from
-    its STORED title ("Took FansDB's answer for Ada Byron") beside the other. One reader for both,
-    the page's own thing said by its vantage word, and a name that IS the fact keeps its name even
-    there."""
     person_id = await _person(store.database, "Esme Wrenfield")
     chose = Worded(said=(DOER, " chose the box's height for ", Named(kind="person", id=person_id)))
     workbench.register(WordingQueue(words=lambda _r: chose))
@@ -420,7 +382,6 @@ async def test_a_history_page_says_a_decision_in_the_card_s_words_with_its_own_v
     assert card is not None and card.said == "You chose the box's height for Esme Wrenfield"
     said = [say.text_of(one.pieces) for one in page if one.kind == "decided"]
     assert said == ["You chose the box's height for Esme Wrenfield"]
-    # Drawn with no registry to ask, a page keeps the stored title: nothing is worded on a guess.
     kept = [say.text_of(one.pieces) for one in without if one.kind == "decided"]
     assert kept == ["Took the box's answer for Esme Wrenfield"]
 
@@ -428,11 +389,6 @@ async def test_a_history_page_says_a_decision_in_the_card_s_words_with_its_own_v
 async def test_a_history_page_hands_the_area_the_detail_the_receipt_stored(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """A settled disagreement from before its payload carried both values kept them only in its
-    detail, and a statement reading every column but that one would have the decision record say "You
-    chose FansDB's height for Ada Byron, 157 cm, over your 177 cm" while her own page said the
-    stored "Took FansDB's answer for Ada Byron". A person's page and a tag's hand the area the same
-    row the card does."""
     person_id = await _person(store.database, "Esme Wrenfield")
     tag_id = new_id()
     async with store.database.write() as connection:

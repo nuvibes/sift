@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file past Windows' limit is judged, probed, unpacked and imported as any other."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ with_vendored = pytest.mark.skipif(not VENDORED, reason="needs the shipped tools
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Iterator[Path]:
-    """A real folder past the limit, in a process Windows refuses long paths."""
     made = tmp_path.resolve() / DEEP / DEEP
     os.makedirs(system_tree(made))
     with long_paths_really_off():
@@ -66,7 +64,6 @@ async def test_each_program_opens_it(folder: Path, tmp_path: Path, settings: Set
         ffmpeg.probe_args(clip, settings=settings),
         orientation_args(clip, settings=settings),
     ):
-        # Told whole: a program opens it by itself only where the PC has long paths on.
         assert system_tree(clip) in argv
         done = await sp.run(argv, time_limit=60, capture_stdout=True)
         assert done.returncode == 0, done.stderr
@@ -83,7 +80,6 @@ async def test_each_program_opens_it(folder: Path, tmp_path: Path, settings: Set
 
 
 def test_a_model_is_told_a_path_its_own_process_can_open(folder: Path) -> None:
-    """Sift's Python child has long paths as the machine has them, so it is told the whole form."""
     picture = folder / "a.jpg"
     with steps.placed(steps.picture_file(picture)) as told:
         assert told == {"file": system_tree(picture)}

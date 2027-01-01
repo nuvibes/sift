@@ -1,8 +1,3 @@
-/*
- * Order or Shuffle for this sitting: Shuffle is one fixed order of the list (`Walk`), so Back
- * returns to the file just watched.
- */
-
 import { mintSeed } from '$lib/grid/sort-state.svelte';
 import { shuffled } from '$lib/player/shuffle';
 import type { LoopMode } from './loop-modes';
@@ -12,33 +7,19 @@ export interface Step {
 	runs: boolean;
 }
 
-/** `more` is null when what is held IS the whole list; otherwise the server shuffles it. */
 export interface WalkSource {
 	held: readonly Step[];
 	more: {
 		total: number;
-		/**
-		 * A block of the server's seeded shuffle (Browse's Random); null where it has none (Loops).
-		 */
 		shuffled: ((offset: number, limit: number, seed: number) => Promise<Step[]>) | null;
 		inOrder: (offset: number, limit: number) => Promise<Step[]>;
 	} | null;
 }
 
-/** About a page of the wall, so crossing one costs one request. */
 const BLOCK = 60;
 
-/**
- * One shuffled pass and where the run stands; Back means the file last landed on, never a skipped
- * still.
- */
 export class Walk {
-	/** -1 on the start file, otherwise a position in the order. */
 	cursor = $state(-1);
-	/**
-	 * A file reached by Randomize or "Similar to this": Next carries on the walk, Back returns
-	 * here.
-	 */
 	detour = $state<string | null>(null);
 
 	readonly start: Step;
@@ -50,9 +31,7 @@ export class Walk {
 	#read = 0;
 	#complete: boolean;
 	#seen = new Set<number>([-1]);
-	/** Stepped over, never removed, so no position moves. */
 	#gone = new Set<string>();
-	/** One step at a time, or two presses land on one file. */
 	#queue: Promise<unknown> = Promise.resolve();
 
 	constructor(start: Step, source: WalkSource, seed: number = mintSeed()) {
@@ -85,7 +64,6 @@ export class Walk {
 		return this.#before(this.#positionOf(id) ?? this.cursor) !== null;
 	}
 
-	/** From a detour, the file it was taken from; null at the start. */
 	previous(id: string): string | null {
 		if (this.detour !== null && this.detour === id) {
 			this.detour = null;
@@ -98,10 +76,6 @@ export class Walk {
 		return this.current;
 	}
 
-	/**
-	 * The next file, reading more when needed; at the true end a new pass of the SAME order, or
-	 * null under `wraps: false`. `pictures` says whether a still is somewhere to land.
-	 */
 	next(
 		id: string,
 		{ pictures, wraps = true }: { pictures: boolean; wraps?: boolean }
@@ -145,7 +119,6 @@ export class Walk {
 		return this.current;
 	}
 
-	/* Never onto the file just finished while anything else qualifies. Moves nothing. */
 	async #after(
 		from: number,
 		pictures: boolean,
@@ -191,7 +164,6 @@ export class Walk {
 		return at < 0 ? null : at;
 	}
 
-	/* The corner player handed a file that is in the walk but not where it stood. */
 	#standOn(id: string): void {
 		if (this.detour === id) return;
 		const at = this.#positionOf(id);
@@ -216,7 +188,6 @@ export class Walk {
 		try {
 			block = await more.shuffled(this.#read, BLOCK, this.seed);
 		} catch {
-			// A run goes on with what it has.
 			block = [];
 		}
 		this.#read += block.length;
@@ -225,10 +196,6 @@ export class Walk {
 		return block.length > 0;
 	}
 
-	/*
-	 * Only the wall of Loops, read whole and shuffled here: a block at a time would not be a
-	 * shuffle.
-	 */
 	async #readWhole(
 		total: number,
 		inOrder: (offset: number, limit: number) => Promise<Step[]>
@@ -255,12 +222,8 @@ export class Walk {
 class Run {
 	shuffle = $state(false);
 
-	/** `$state.raw`: replaced, never edited from outside. */
 	walk = $state.raw<Walk | null>(null);
 
-	/**
-	 * Stop at the end under Shuffle stops at the end of the SHUFFLED LIST (`Walk.next`'s `wraps`).
-	 */
 	movesOnAfter(mode: LoopMode): boolean {
 		return mode === 'loop_all' || (mode === 'once' && this.shuffle);
 	}
@@ -270,7 +233,6 @@ class Run {
 		this.walk = null;
 	}
 
-	/** The pulse of a list that is not itself reactive, so Next and Back are asked again. */
 	relisted = $state(0);
 
 	moved(): void {

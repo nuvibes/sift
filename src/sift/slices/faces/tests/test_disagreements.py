@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No over files a pass filed for somebody, with the receipt that puts every file back as it was,
-the Undo of a naming that took another name off, and the People known from starter pictures alone."""
 
 from __future__ import annotations
 
@@ -17,7 +15,7 @@ from fastapi.testclient import TestClient
 
 import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
-import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the No's receipt)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer, refused_for
 from sift.kernel.db import IN_MARKS_MOST, Connection, Database
 from sift.kernel.db_writer import PagePacer
@@ -64,8 +62,6 @@ async def admin(temp_db: Database, access: Repository) -> Viewer:
 
 @pytest.fixture
 async def library(temp_db: Database, service: FaceService) -> Database:
-    """One folder everybody's files sit in, and the two people the rows are about, each with one
-    picture of her own the recognizer can compare with."""
     recognizer = (await service.configuration()).recognizer
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'Media', ?, 0)",
@@ -97,10 +93,6 @@ async def _filed(
     *,
     source: str = "folder",
 ) -> tuple[str, str]:
-    """A file a pass filed under her, with one face described by `vector`. For one of this file's
-    two people the face is Sift's name for the other one, since a disagreement is a face named as
-    somebody else; for anybody else (another file's fixture borrowing this helper) the face is
-    nobody's, which is what a stash-box's question is about."""
     other = {WREN: RASHA, RASHA: WREN}.get(person_id)
     recognizer = (await service.configuration()).recognizer
     asset, track = new_id(), new_id()
@@ -143,7 +135,6 @@ async def _filed(
 async def _named_instead(
     library: Database, service: FaceService, store: Store, viewer: Viewer, track: str
 ) -> tuple[str, dict[str, Any]]:
-    """The face named Wren over the name it had, and the receipt that holds the name before."""
     service._recorder = WorkbenchStore(library)
     was = (await store.tracks([track]))[track]
     assert was.person_id is not None and was.attribution is not None
@@ -160,8 +151,6 @@ async def _named_instead(
 async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
-    """The No writes its own receipt, and the queue's Undo restores the filing whole: the same
-    word for where it came from, the same moment, and no refusal left behind."""
     written = WorkbenchStore(library)
     service._recorder = written
     first, _ = await _filed(library, service, WREN, None)
@@ -206,8 +195,6 @@ async def test_a_no_takes_her_off_and_its_undo_puts_each_row_back_as_it_was(
 async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
     library: Database, service: FaceService, admin: Viewer
 ) -> None:
-    """The box a filing names is part of the row the Undo puts back, so the file's History
-    still says which box added her once the No is taken back."""
     service._recorder = WorkbenchStore(library)
     asset, _ = await _filed(library, service, WREN, None, source="stash_box")
     await library.execute(
@@ -233,8 +220,6 @@ async def test_a_no_and_its_undo_leave_the_stash_box_on_the_filing(
 async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
-    """A Yes takes the other name off the face, refused, to give it hers; its Undo takes hers off
-    and puts the other name back as it was, the refusal forgotten."""
     _asset, track = await _filed(library, service, WREN, None)
     async with library.write() as connection:
         await connection.execute("UPDATE face_tracks SET attributed_at = 1000, named_by = 'person'")
@@ -257,8 +242,6 @@ async def test_the_undo_of_a_yes_names_the_face_as_who_it_was_named_before(
 async def test_an_undo_puts_back_the_names_it_can_read_and_passes_over_the_rest(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
-    """A receipt whose list of earlier names holds one this build cannot read still names the face
-    it can as who it was."""
     _asset, track = await _filed(library, service, WREN, None)
     decision, payload = await _named_instead(library, service, store, admin, track)
     payload["named_before"]["t-unread"] = [RASHA, "matched"]
@@ -272,7 +255,6 @@ async def test_an_undo_puts_back_the_names_it_can_read_and_passes_over_the_rest(
 async def test_the_undo_of_a_receipt_from_before_times_were_kept_still_names_the_face(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
-    """Such a receipt holds who, how and how surely, and no time."""
     _asset, track = await _filed(library, service, WREN, None)
     decision, payload = await _named_instead(library, service, store, admin, track)
     payload["named_before"] = {one: was[:3] for one, was in payload["named_before"].items()}
@@ -285,8 +267,6 @@ async def test_the_undo_of_a_receipt_from_before_times_were_kept_still_names_the
 
 
 class Receipts:
-    """A caller's receipt: the files it held after each write that took any off."""
-
     def __init__(self) -> None:
         self.held: list[list[str]] = []
 
@@ -297,7 +277,6 @@ class Receipts:
 
 
 async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store) -> None:
-    """A name somebody put on by hand is not what a No about a pass's filing is about."""
     await library.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a1', 'd1', 'image', 0)"
     )
@@ -318,7 +297,6 @@ async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store)
 async def test_a_page_of_more_files_than_are_written_out_as_marks_is_taken_off(
     library: Database, store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A fast disk grows the page past the marks one statement writes out."""
     files = await some_files(library, IN_MARKS_MOST + 1)
     async with library.write() as connection:
         await connection.executemany(
@@ -341,8 +319,6 @@ async def test_a_page_of_more_files_than_are_written_out_as_marks_is_taken_off(
 async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_loses_nothing(
     library: Database, store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each page is taken off, and remembered as refused, in its own write; a stop between two
-    leaves the rest filed, and her own files never half taken off."""
     files = await some_files(library, 5)
     async with library.write() as connection:
         await connection.executemany(
@@ -350,7 +326,6 @@ async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_los
             "VALUES (?, ?, 'folder', 3)",
             [(one, WREN) for one in files],
         )
-    # The same pages however slow the disk: a slow write would shrink the next one.
     monkeypatch.setattr(
         store_removals, "PagePacer", lambda _first, **_more: PagePacer(2, most=2, least=2)
     )
@@ -370,7 +345,6 @@ async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_los
     taken = await store.take_filed_off(WREN, files, receipt=receipts.on_page)
     assert len(taken) == 3
     assert receipts.held[-1] == files[2:]
-    # All five are gone through again, two to a write.
     assert writes.opened == 2 + pages(5, 2)
     before = writes.opened
     assert len(await store.put_filed_back(WREN, taken)) == 3
@@ -385,8 +359,6 @@ async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A No that stops between two pages has still taken her off the first: those files get
-    their receipt, so its Undo is there, and the search index is told of them."""
     service._recorder = WorkbenchStore(library)
     files = [(await _filed(library, service, WREN, None))[0] for _ in range(3)]
     monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
@@ -404,7 +376,6 @@ async def test_a_no_cut_short_keeps_a_receipt_for_the_files_it_reached(
         "SELECT id, payload FROM workbench_decisions WHERE queue = ?", (DISAGREEMENTS_QUEUE,)
     )
     assert len(receipts) == 1
-    # The receipt holds the moment on its refusal rows: History matches the two by it.
     moments = await library.fetch_all(
         "SELECT refused_at FROM asset_person_refusals WHERE person_id = ?", (WREN,)
     )
@@ -424,9 +395,6 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sift killed between two pages runs nothing after: every file taken off is on the receipt
-    as the library stands, written in the very write that took it off, and a later page adds to
-    the same receipt."""
     service._recorder = WorkbenchStore(library)
     files = [(await _filed(library, service, WREN, None))[0] for _ in range(3)]
     monkeypatch.setattr(store_removals, "FILED_FIRST", 1)
@@ -439,7 +407,6 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
 
     @contextlib.asynccontextmanager
     async def once(*args: Any, **kwargs: Any) -> Any:
-        # The first write lands; Sift is gone before the next one, its own receipt included.
         monkeypatch.setattr(library, "write", dead)
         async with first(*args, **kwargs) as connection:
             yield connection
@@ -460,7 +427,6 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
     assert said is not None
     assert [row.asset_id for row in said[1]] == [refused[0]["asset_id"]]
 
-    # Answered again whole: the two left are a receipt of their own, grown a page at a time.
     await service.take_off_showing_others(admin, WREN, files)
     receipts = await library.fetch_all(
         "SELECT title, payload FROM workbench_decisions WHERE queue = ? ORDER BY id",
@@ -474,8 +440,6 @@ async def test_a_no_stopped_dead_after_its_first_page_has_its_receipt_already(
 async def test_an_undo_that_puts_nothing_back_tells_the_search_index_nothing(
     library: Database, service: FaceService, reindexer: RecordingReindexer
 ) -> None:
-    """Every file the No took off has gone since: nothing changed, so the index is not asked to
-    read anything again, and the queue's Undo says nothing moved."""
     assert await service.put_filed_back(WREN, [FiledOff("gone", "folder", 1)]) == 0
     assert reindexer.bulk_calls == []
 
@@ -493,13 +457,9 @@ def test_a_receipt_this_build_cannot_read_is_not_put_back() -> None:
     assert filed_rows('{"person_id": "p", "files": [["a"]]}') is None
 
 
-# --- People Sift can recognize from starter pictures alone, set apart --------------------------------
-
-
 async def test_the_people_known_from_starter_pictures_alone_are_set_apart(
     library: Database, service: FaceService, store: Store, admin: Viewer
 ) -> None:
-    """Only them, or everybody else, narrowed before the page is taken, with both counts."""
     await library.execute(
         "UPDATE face_references SET origin = 'seed' WHERE person_id = ?", (RASHA,)
     )
@@ -527,8 +487,6 @@ async def test_a_page_of_cards_reads_its_faces_marks_and_best_once_for_the_page(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each card's moments, reference marks and best percentage: one read for the page, not one
-    per card."""
     for person_id in (WREN, RASHA):
         _asset, track = await _filed(library, service, person_id, None)
         await store.attribute(track, person_id, confidence=0.9, attribution=Attribution.MATCHED)
@@ -556,8 +514,6 @@ async def test_a_cards_best_reads_on_past_a_first_page_kept_from_this_viewer(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A card whose surest faces are all on files kept from this viewer reads on to the first match
-    it may see, never a face somebody confirmed, and says nothing where it may see none."""
     monkeypatch.setattr(service_identified, "_SUREST_STEP", 1)
     hidden, track = await _filed(library, service, WREN, None)
     await store.attribute(track, WREN, confidence=0.9, attribution=Attribution.MATCHED)
@@ -576,11 +532,7 @@ async def test_a_cards_best_reads_on_past_a_first_page_kept_from_this_viewer(
     assert await service._surest(admin, RASHA) is None
 
 
-# --- the routes ----------------------------------------------------------------------------------
-
-
 async def _filed_as(path: Path) -> list[tuple[str, str, str | None]]:
-    """Who is on which file and by what word, off the running application's database."""
     database = Database(path, readers=1)
     await database.connect()
     try:
@@ -622,7 +574,6 @@ def test_a_receipt_of_a_no_is_undone_on_history_and_its_queue_is_no_card(
 def test_the_wall_sets_the_starter_pictures_apart_and_counts_both(
     client: TestClient, scene: Scene
 ) -> None:
-    """`starters` narrows the People Sift can recognize wall; the page counts both halves either way."""
     turn_on(client)
     sign_in(client, "admin")
     scene.attribute(client, how="matched")

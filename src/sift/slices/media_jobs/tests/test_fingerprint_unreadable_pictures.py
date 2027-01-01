@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture no decoder can read: its fingerprint job fails for good and says why, and the file
-carries the verdict the rest of the tree reads."""
 
 from __future__ import annotations
 
@@ -112,7 +110,6 @@ def _said(words: str) -> tools.ToolFailed:
     return tools.ToolFailed(f"'ffmpeg' failed: {words}", returncode=1, said=words)
 
 
-#: Every way a read fails that is not the decoder refusing the bytes, and what the file then says.
 FAILED_READS = [
     pytest.param(tools.TookTooLong("'ffmpeg' took too long"), "timed_out", id="timeout"),
     pytest.param(_said("Error opening input: I/O error"), "unreadable", id="read-error"),

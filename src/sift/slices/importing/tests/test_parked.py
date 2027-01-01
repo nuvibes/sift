@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Models copied in while Sift was stopped: at the next start, the files' tasks parked for lack of
-them run again, whichever kind came, and a start with nothing new starts none."""
 
 from __future__ import annotations
 
@@ -46,8 +44,6 @@ KINDS = ("faces", "meaning", "watermarks")
 
 
 class Policy:
-    """The import switches: the work wanted for a file that lands."""
-
     def __init__(self, *wanted: str) -> None:
         self.wanted = wanted
 
@@ -56,8 +52,6 @@ class Policy:
 
 
 class Library:
-    """One read file with its parked task, and which kinds of model are on the disk."""
-
     def __init__(self, queue: JobQueue, content: ContentStore, file: str) -> None:
         self.queue, self.content, self.file = queue, content, file
         self.here: set[str] = set()
@@ -77,7 +71,6 @@ class Library:
             registry.register(
                 replace(made.product(), cannot_run=why(key), governed_by=key)  # type: ignore[arg-type]
             )
-        # A product with no models is never what a parked task waits for.
         registry.register(Made("pictures", {self.file}).product())
         return registry
 
@@ -152,7 +145,6 @@ async def test_models_copied_in_while_stopped_start_the_task_parked_without_them
 async def test_a_start_with_nothing_new_starts_nothing(
     library: Library, tmp_path: Path, payload: dict[str, object]
 ) -> None:
-    """No models at all; then those already tried on the file, whose task waits for the faces'."""
     parked = await library.park(payload)
     await library.start(tmp_path)
     assert await library.state(parked) is JobState.BLOCKED
@@ -168,7 +160,6 @@ async def test_a_start_with_nothing_new_starts_nothing(
 async def test_models_the_parked_task_was_never_to_use_start_nothing(
     library: Library, tmp_path: Path
 ) -> None:
-    """A press for faces alone, and a file that landed where the switches leave Smart Search off."""
     library.here = {"meaning"}
     pressed = await library.park({"products": ["faces"]})
     await library.start(tmp_path)
@@ -189,7 +180,6 @@ async def test_a_task_past_the_first_page_of_the_parked_is_reached(
     monkeypatch.setattr(parked_files, "MAX_PAGE_SIZE", 1)
     library.here = {"meaning"}
     wants = await library.park({"products": ["faces", "meaning"]})
-    # Newer, so read first, and lacking nothing that has come.
     await library.park({"products": ["faces"], "again": True})
 
     await library.start(tmp_path)
@@ -200,7 +190,6 @@ async def test_a_task_past_the_first_page_of_the_parked_is_reached(
 async def test_a_task_0_2_8_parked_for_the_models_starts_once_they_are_here(
     library: Library, tmp_path: Path
 ) -> None:
-    """0.2.8 released a task by its type, so an update can find it waiting in words since changed."""
     parked = await library.park(
         {"products": list(KINDS)},
         "The recognition models haven't been downloaded yet. This will run as soon as they are"

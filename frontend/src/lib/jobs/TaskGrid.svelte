@@ -1,14 +1,9 @@
 <script lang="ts">
-	/* The columns of Tasks and Activity: every list on the tab is one of these, so a state stands at
-	 * one x in all of them. In a narrow window the bar, the last run and the When fold into the
-	 * opened row; on a phone each row is stacked (`GridRow`). */
 	import type { Snippet } from 'svelte';
 	import { COPY } from './JobsScreen.search';
 
 	interface Props {
-		/** Names the table for a screen reader. */
 		label: string;
-		/** Whether the headings are drawn; they are read out either way. */
 		heads?: boolean;
 		id?: string;
 		children: Snippet;
@@ -39,7 +34,6 @@
 		container: tasks / inline-size;
 	}
 
-	/* Fixed tracks but the name's, so lists of one width line up whatever they hold. */
 	.task-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 11.5rem 12rem 7.5rem 5.75rem 10.75rem 13rem;

@@ -1,19 +1,8 @@
-/*
- * Why a control is greyed. A reason goes in the Hint around the control, and the same reason is
- * the same sentence on every screen; a press in flight has no reason, and is `momentary`.
- */
-
-/**
- * Greyed only while a press on this screen is being answered, so there is nothing to explain:
- * `disabled={momentary(saving)}`. Read by name in `scripts/lib/tips.js`.
- */
 export function momentary(inFlight: boolean): boolean {
 	return inFlight;
 }
 
-/** The reasons, one sentence each. */
 export const GREYED = {
-	/* Nothing to act on yet. */
 	nothingSelected: 'Select at least one first.',
 	nothingTicked: 'Select at least one item first.',
 	taskAtRest: "This task isn't running or waiting.",
@@ -42,7 +31,6 @@ export const GREYED = {
 	noPlaces: 'Choose the old location and the new location first.',
 	noKeeper: 'Choose which one to keep first.',
 
-	/* Nothing here for the press to do. */
 	noFaces: 'There are no faces here.',
 	noGroups: "There aren't any groups to confirm on this page.",
 	noExtraCopies: 'None of the files on this page have extra copies.',
@@ -58,7 +46,6 @@ export const GREYED = {
 	noCardsToSave: "You can't save these cards as pictures.",
 	noNewNames: 'None of the files would get a new name.',
 
-	/* Already so, or at an end. */
 	chosenPicture: 'Choose another file to change the picture.',
 	isOpenLibrary: 'This library is already open.',
 	alwaysInTheApp: 'This is always on in the Sift app.',
@@ -83,7 +70,6 @@ export const GREYED = {
 	mixedAnswers: 'These tasks have different schedules.',
 	noSavedLayouts: 'Save a wall in Theater to choose it here.',
 
-	/* A task is at work. */
 	backupRunning: 'A backup is already being saved.',
 	restoreRunning: 'A backup is already being restored.',
 	duplicateRunning: 'Sift is already duplicating the library.',
@@ -95,7 +81,6 @@ export const GREYED = {
 	deleteRunning: 'Sift is already deleting these.',
 	librariesBusy: 'Sift is already working on your libraries.',
 
-	/* Something else comes first. */
 	checkFirst: 'Check the new location first.',
 	agreeToMissing: 'Select Continue without the missing files first.',
 	folderRefused: "This folder can't change to the new location.",
@@ -109,7 +94,6 @@ export const GREYED = {
 	startedByHand: "You can't open another library because you started Sift manually.",
 	pictureStands: "You can't skip through a picture.",
 
-	/* Why Smart Search can't be used (`search/why-greyed.ts`); a guest's where a guest can't act. */
 	smartSearchOff: 'Turn on Smart Search in Settings first.',
 	smartSearchOffForGuests: 'Smart Search is off, and only admins can turn it on.',
 	smartSearchHeld: 'Smart Search is off until you restart Sift.',
@@ -124,7 +108,6 @@ export const GREYED = {
 	smartSearchNoAnswer: "Sift couldn't check Smart Search, so reload the page."
 } as const;
 
-/** A setting that means something only while another is on, by that setting's name. */
 export function needsSetting(label: string): string {
 	return `Turn on ${label} first.`;
 }

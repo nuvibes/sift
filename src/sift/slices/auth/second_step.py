@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each user's sign-in code: set up, checked at a sign-in from outside, and turned off.
-
-An admin must have one to sign in from outside; a guest may. At home it is asked of nobody, so a
-lost phone is put right by signing in at home.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +32,6 @@ ON CONFLICT(user_id) DO UPDATE SET secret = excluded.secret, nonce = excluded.no
 
 _CONFIRM = "UPDATE sign_in_codes SET confirmed_at = ?, last_step = ? WHERE user_id = ?"
 
-#: Spent only where nothing has spent it first, so two sign-ins racing on one code admit one.
 _SPEND = "UPDATE sign_in_codes SET last_step = ? WHERE user_id = ? AND last_step < ?"
 
 _RESEAL = "UPDATE sign_in_codes SET secret = ?, nonce = ?, salt = ? WHERE user_id = ?"
@@ -48,15 +42,12 @@ _KEEP_BACKUP = "INSERT INTO backup_codes (user_id, code_hash) VALUES (?, ?)"
 _SPEND_BACKUP = "DELETE FROM backup_codes WHERE user_id = ? AND code_hash = ?"
 _COUNT_BACKUP = "SELECT COUNT(*) AS n FROM backup_codes WHERE user_id = ?"
 
-#: Every session but the one that turned the code on was begun without one.
 _KEEP_OTHERS_HOME = "UPDATE sessions SET home_only = 1 WHERE user_id = ? AND token_hash != ?"
 _LET_OUT = "UPDATE sessions SET home_only = 0 WHERE user_id = ?"
 _KEEP_HOME = "UPDATE sessions SET home_only = 1 WHERE user_id = ?"
 
 
 class Hashed(Protocol):
-    """Runs one slow derivation off the event loop, under the sign-in service's cap."""
-
     async def __call__(self, fn: Any, *args: object) -> Any: ...
 
 
@@ -66,29 +57,22 @@ class Now(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Offered:
-    """A secret not yet proved: what the app scans, and the same typed by hand."""
-
     address: str
     typed: str
 
 
 @dataclass(frozen=True, slots=True)
 class CodesState:
-    """Whether a user has a code turned on, and how many backup codes are left."""
-
     on: bool
     backup_codes_left: int
 
 
 async def forget_codes(connection: Connection, user_id: str) -> None:
-    """Drop a user's code and backup codes, where their password was given by somebody else."""
     await connection.execute(_FORGET, (user_id,))
     await connection.execute(_FORGET_BACKUP, (user_id,))
 
 
 class SecondStep:
-    """The codes, over the database. The caller has checked the password in every call."""
-
     def __init__(
         self, database: Database, *, hashed: Hashed, now: Now, throttle: Throttle | None = None
     ) -> None:
@@ -107,8 +91,6 @@ class SecondStep:
         return CodesState(on=True, backup_codes_left=0 if left is None else int(left["n"]))
 
     async def offer(self, user_id: str, username: str, password: str) -> Offered:
-        """Make a secret, sealed under the password. It is asked of nobody until a code from it
-        has been given back (`confirm`)."""
         if (await self.state(user_id)).on:
             raise CodeAlreadyOn("turn sign-in codes off before creating a new one")
         secret = codes.new_secret()
@@ -119,8 +101,6 @@ class SecondStep:
     async def confirm(
         self, user_id: str, password: str, code: str, *, session: str
     ) -> list[str] | None:
-        """Turn it on with the first code the app shows; the backup codes, said this once. Other
-        sessions, begun without a code, are kept to the local network from now."""
         if (await self.state(user_id)).on:
             raise CodeAlreadyOn("the sign-in code is already on")
         secret, _spent = await self._secret(user_id, password)
@@ -138,15 +118,12 @@ class SecondStep:
         return backup
 
     async def turn_off(self, user_id: str, *, admin: bool) -> None:
-        """Forget it. A guest's sessions then open from outside again; every one of an admin's,
-        those begun outside with a code too, is kept to the local network."""
         async with self._db.write() as connection:
             await forget_codes(connection, user_id)
             await connection.execute(_KEEP_HOME if admin else _LET_OUT, (user_id,))
         security_event("codes.off", user_id=user_id)
 
     async def resealed(self, user_id: str, old: str, new: str) -> tuple[object, ...] | None:
-        """What `keep_resealed` writes so the code works under a new password; None without one."""
         secret, _spent = await self._secret(user_id, old)
         if secret is None:
             return None
@@ -158,14 +135,11 @@ class SecondStep:
         await connection.execute(_RESEAL, values)
 
     async def owes(self, user_id: str, *, admin: bool) -> bool:
-        """Whether a session begun now without a code must stay at home."""
         return admin or (await self.state(user_id)).on
 
     async def check(
         self, user_id: str, password: str, code: str | None, *, admin: bool
     ) -> str | None:
-        """Pass a sign-in from outside, its password already right, or raise what it lacks. Says
-        what was spent: "code", "backup code", or None where none is asked."""
         if not (await self.state(user_id)).on:
             if admin:
                 security_event("login.only_from_home", user_id=user_id)
@@ -176,7 +150,6 @@ class SecondStep:
         if self._throttle.locked(user_id):
             security_event("login.codes_locked", user_id=user_id)
             raise LockedOut("too many attempts")
-        # Counted before it is judged, so codes sent together are not all judged first.
         self._throttle.record_failure(user_id)
         if not await self._spend(user_id, password, code):
             security_event("login.wrong_code", user_id=user_id)

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The People with reference faces one viewer may be shown, paged in one statement
-(`known_people_page`): the same people, numbers and pictures as the roster held to the People
-wall, for an admin, a guest shown one folder and a guest shown none; and its cost growing with the
-people known, never with their square."""
 
 from __future__ import annotations
 
@@ -34,8 +30,6 @@ _NAMES = (
 
 
 async def _known(database: Database, people: int, *, seed: int = 0) -> list[str]:
-    """`people` people, each on one file of one of two folders, with reference faces: one has
-    starters only, one is kept on this machine, one has no file at all."""
     root, folders = new_id(), [new_id(), new_id()]
     ids = [new_id() for _ in range(people)]
     async with database.write() as connection:
@@ -79,7 +73,6 @@ async def _known(database: Database, people: int, *, seed: int = 0) -> list[str]
 async def _as_before(
     access: Repository, store: Store, viewer: Viewer, name: str, offset: int, limit: int | None
 ) -> KnownPeoplePage:
-    """The roster held to the People wall, paged in Python: what the route answered before."""
     listed = await store.roster(name)
     shown = await access.visible_people(viewer, [one[0] for one in listed])
     matching = [one for one in listed if one[0] in shown]
@@ -119,7 +112,6 @@ async def test_the_page_answers_as_the_roster_held_to_the_wall_did(
                 old = await _as_before(access, store, viewer, name, offset, limit)
                 assert new == old, (viewer.role, name, offset, limit)
                 asked += bool(new.people)
-    # The answers are not all empty: each viewer and name above lists somebody somewhere.
     assert asked > 12
 
 
@@ -145,5 +137,4 @@ async def _steps_of_a_page(tmp_path: Path, people: int) -> int:
 async def test_a_page_costs_steps_in_step_with_the_people_known(tmp_path: Path) -> None:
     few = await _steps_of_a_page(tmp_path, 150)
     twice = await _steps_of_a_page(tmp_path, 300)
-    # Twice the people, about twice the steps; per pair of people, it would be four times.
     assert twice < few * 2.6, (few, twice)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Selections of everything a wall matches, and what may be done to a whole one."""
 
 from __future__ import annotations
 
@@ -23,8 +22,6 @@ from sift.wiring.built import Storage
 
 
 def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
-    """The kept selections, listed by the wall they are made on, and each feature's own actions
-    over a whole one. After the filter engine, which reads what a wall was asked."""
     kept = selections.Selections(store.database, store.access, queue)
     kept.listed_by(
         browse.lister(
@@ -32,7 +29,6 @@ def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
         )
     )
     provide(app, selections.SELECTIONS, kept)
-    # A Move of a whole selection is the task every pressed Move already has.
     wiring.part_of_app(app, organize.MOVER).selections = kept
     actions = selections.Actions(store.database, store.access, queue, kept)
     provide(app, selections.ACTIONS, actions)

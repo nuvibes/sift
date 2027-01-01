@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning one aligned face into numbers, and comparing two of them; each family's pixel
-arrangement is part of its description, as the wrong one quietly matches nothing."""
 
 from __future__ import annotations
 
@@ -26,8 +24,6 @@ pytestmark = pytest.mark.unit
 
 
 class InProcess:
-    """Runs the describing step here, its model call answered by the test's own `run`."""
-
     def group_size(self, weight: Weight) -> int:
         return 8
 
@@ -70,13 +66,11 @@ def a_chip(value: int = 200) -> np.ndarray:
 
 
 def test_a_description_comes_back_at_unit_length() -> None:
-    """Unit length makes comparing one multiply-and-add, from -1 to 1."""
     runner = Canned(np.array([3.0, 4.0], dtype=np.float32))
 
     described = Recognizer(runner, loaded_for("accurate")).embed(a_chip())  # type: ignore[arg-type]
 
     assert described.vector == pytest.approx((0.6, 0.8))
-    # And the length scaling threw away comes back beside it. 3-4-5.
     assert described.strength == pytest.approx(5.0)
 
 
@@ -92,7 +86,6 @@ def test_a_model_that_describes_a_face_as_nothing_is_left_alone_rather_than_divi
 
 
 def test_how_firmly_a_model_answered_becomes_a_nought_to_one_term() -> None:
-    """A ramp between two measured ends, flat outside them."""
     ramp = (14.0, 21.0)
 
     assert recognisability(10.0, ramp) == 0.0
@@ -103,7 +96,6 @@ def test_how_firmly_a_model_answered_becomes_a_nought_to_one_term() -> None:
 
 
 def test_a_family_nobody_has_calibrated_gets_no_term_at_all() -> None:
-    """Another model's ends would be a threshold about a different quantity."""
     assert recognisability(3.0, None) == 1.0
     assert recognisability(300.0, None) == 1.0
     runner = Canned(np.array([3.0, 4.0], dtype=np.float32))
@@ -113,7 +105,6 @@ def test_a_family_nobody_has_calibrated_gets_no_term_at_all() -> None:
 
 
 def test_a_model_that_answered_nothing_at_all_is_not_ranked_last_for_it() -> None:
-    """Zero is "nothing measured it", not the worst evidence."""
     assert recognisability(0.0, (14.0, 21.0)) == 1.0
     assert recognisability(-1.0, (14.0, 21.0)) == 1.0
 
@@ -130,8 +121,6 @@ def test_each_family_is_handed_its_picture_the_way_it_was_trained() -> None:
 
 
 class Batched(InProcess):
-    """A model that reads a batch: one row of its own out for each row in."""
-
     def __init__(self, rows: np.ndarray) -> None:
         self.rows = rows
         self.blobs: list[np.ndarray] = []
@@ -142,7 +131,6 @@ class Batched(InProcess):
 
 
 def test_a_files_faces_are_described_in_one_run_of_the_model() -> None:
-    """The point is the count: one ask, not one per face."""
     runner = Batched(np.array([[3.0, 4.0], [0.0, 5.0], [5.0, 0.0]], dtype=np.float32))
 
     described = Recognizer(runner, loaded_for("accurate")).embed_many(  # type: ignore[arg-type]
@@ -159,7 +147,6 @@ def test_a_files_faces_are_described_in_one_run_of_the_model() -> None:
 
 
 def test_each_face_gets_its_own_answer_and_they_stay_in_order() -> None:
-    """A batch that handed every face the first answer would look like a working one."""
     runner = Batched(np.array([[1.0, 0.0], [0.0, 1.0]], dtype=np.float32))
     recognizer = Recognizer(runner, loaded_for("accurate"))  # type: ignore[arg-type]
 
@@ -177,7 +164,6 @@ def test_each_face_gets_its_own_answer_and_they_stay_in_order() -> None:
 
 
 def test_a_model_that_will_not_read_a_batch_is_refused_rather_than_repeated() -> None:
-    """A model exported at batch one would describe every face as the first: refused loudly."""
     runner = Canned(np.array([3.0, 4.0], dtype=np.float32))
 
     with pytest.raises(ValueError, match="does not read a batch"):
@@ -220,9 +206,6 @@ def test_a_recognizer_says_which_model_it_is_and_how_many_numbers_it_produces() 
     assert recognizer.dimension == CATALOG["accurate.recognizer"].dimension
 
 
-# --- comparing ------------------------------------------------------------------------------------
-
-
 def test_a_face_compared_with_itself_is_a_perfect_match() -> None:
     assert recognize.similarity((0.6, 0.8), (0.6, 0.8)) == pytest.approx(1.0)
 
@@ -232,12 +215,8 @@ def test_two_faces_pointing_in_different_directions_are_not_alike() -> None:
 
 
 def test_two_faces_described_by_different_models_cannot_be_compared_at_all() -> None:
-    """Not a worse answer: a meaningless one. Refused rather than returned."""
     with pytest.raises(ValueError, match="different numbers of values"):
         recognize.similarity((1.0, 0.0), (1.0, 0.0, 0.0))
-
-
-# --- storing --------------------------------------------------------------------------------------
 
 
 def test_a_description_survives_being_stored_and_read_back() -> None:
@@ -251,9 +230,6 @@ def test_a_stored_description_is_four_bytes_a_number() -> None:
 
 
 class ByShade(InProcess):
-    """A model whose answer for each face is its own shade, so a face given another's is seen;
-    the first run is held until released, so the faces asked meanwhile queue."""
-
     def __init__(self) -> None:
         self.blobs: list[np.ndarray] = []
         self.release = threading.Event()

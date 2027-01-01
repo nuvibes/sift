@@ -19,7 +19,6 @@ const folder = (id: string) => ({
 
 let mounted: Record<string, unknown> | null = null;
 
-/* The new place is pointed at in the folder sheet: the drives, then the copy's folder in one. */
 const COPIED = '\\\\other\\Stash';
 function listing(path?: string) {
 	return {
@@ -34,7 +33,6 @@ function listing(path?: string) {
 	};
 }
 
-/* The select primitive captures the pointer, which jsdom does not implement. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -71,7 +69,6 @@ it('names the press that chooses the new place by its own word and its field', (
 	expect(button(COPY.choose).getAttribute('aria-label')).toBe(`${COPY.choose} ${COPY.newPlace}`);
 });
 
-/** Choose the new place in the folder sheet: go into the copy on the list, then use it. */
 async function chooseNewPlace(): Promise<void> {
 	button(COPY.choose).click();
 	await vi.waitFor(() => {
@@ -90,7 +87,6 @@ async function chooseNewPlace(): Promise<void> {
 	});
 }
 
-/** Choose a place above the folders as the old place: one of the places the select offers. */
 function chooseOldPlace(place: string): void {
 	pressWithMouse(document.querySelector('.places .ui-select'));
 	flushSync();
@@ -102,7 +98,6 @@ function chooseOldPlace(place: string): void {
 	flushSync();
 }
 
-/** Open the sheet on `PLACE`, choose the places, press Find: which folders are ticked. */
 async function ticked(
 	picked: string[] | undefined,
 	oldPlace = PLACE,

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, shared with a guest, restricted, or taken back: one task each way,
-a grant a file, and one line in History however many pages it took."""
 
 from __future__ import annotations
 
@@ -27,7 +25,6 @@ pytestmark = [pytest.mark.integration]
 
 SELECTION = "/api/sharing/selection"
 
-#: Each press's one act: what it did, and to how many files.
 _ACTS = (
     "SELECT verb, touched FROM workbench_decisions"
     " WHERE verb IN ('shared', 'unshared', 'restricted', 'unrestricted') ORDER BY id"
@@ -48,7 +45,6 @@ def _press(
     back: bool = False,
     without: tuple[str, ...] = (),
 ) -> dict[str, Any]:
-    """The task of one press on a whole selection, once it has ended."""
     method, path = ("POST", f"{SELECTION}/revoke") if back else ("PUT", SELECTION)
     body = {
         "selection": {"id": selection_id, "except_ids": list(without)},
@@ -129,7 +125,6 @@ def test_a_share_is_restricted_and_each_taken_back_less_what_was_unticked(
 def test_a_file_shared_already_is_not_shared_or_told_again(
     client: TestClient, library: Library
 ) -> None:
-    """What a stop left done is found done, and a guest is told of a file once."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     selected = select_everything(client)
@@ -193,7 +188,6 @@ def test_a_press_that_cannot_be_is_refused_before_anything_is_queued(
         assert client.put(SELECTION, json={**body, "effect": "share"}).status_code == status
     assert client.get(f"/api/selections/{selected}").json()["task"] is None
 
-    # A second admin's own press on the first one's selection.
     sign_in(client, "admin", username="kip")
     theirs = {"selection": whole, "subject_user_id": guest, "effect": "share"}
     answer = client.put(SELECTION, json=theirs)
@@ -237,7 +231,6 @@ def test_a_list_of_things_is_done_before_it_answers(client: TestClient, library:
 
 @pytest.fixture
 def an_hour_between_acts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The record's own clock moved on at every read, as a task paused between its pages finds it."""
     began, reads = int(time.time()), count(1)
     clock = SimpleNamespace(time=lambda: began + 3600 * next(reads))
     monkeypatch.setattr(ledger, "time", clock)
@@ -269,8 +262,6 @@ def test_a_share_is_one_line_however_long_its_pages_take(
 def test_a_shared_file_says_it_to_an_admin_and_never_to_a_guest(
     client: TestClient, library: Library
 ) -> None:
-    """The act names every file and the guest it was for; a guest who may see a file of it is told
-    neither on that file's page."""
     others = sign_in(client, "guest", username="ines")
     mine = sign_in(client, "guest")
     sign_in(client, "admin")

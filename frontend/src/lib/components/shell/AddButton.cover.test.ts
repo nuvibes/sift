@@ -1,4 +1,3 @@
-/* A link held over Add and let go on it, and what the panel says to somebody who cannot add. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -49,7 +48,6 @@ function hover(): void {
 	flushSync();
 }
 
-/** A drag carrying these kinds of thing, as the browser tells it. */
 function drag(type: string, kinds: string[] | null): DragEvent {
 	const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
 	const dataTransfer =

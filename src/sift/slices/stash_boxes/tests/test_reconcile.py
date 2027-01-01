@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a kept stash-box record and this library disagree, and what settling one does.
-
-A list of FIELDS and not of subjects, which is the whole screen: "StashDB has something to say
-about Jane" is not a question anybody can answer; "StashDB says 1991 and you have 1990" is.
-
-Nothing is stored. A disagreement is the state of two values and either can change under it, so the
-list is worked out on every read and is true when it is drawn, rather than being a table
-describing a disagreement that ended a week ago.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +8,6 @@ from typing import Any
 
 import pytest
 
-# The ledger's tables: taking a box's answer writes a run and its `enriched` event.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
@@ -53,16 +43,8 @@ class _Settings:
 
 
 class _Access:
-    """Visibility, stood in for. `hidden` is what this user may not be shown.
-
-    It counts the one-at-a-time reads as well as answering them, because how many there are is
-    what the batched form exists to prevent: the People wall costs the same whether it is narrowed
-    to one person or to all of them.
-    """
-
     def __init__(self, hidden: set[str] | None = None) -> None:
         self.hidden = hidden or set()
-        #: How many times each by-id form was asked. Read by the test that proves the batching.
         self.one_at_a_time = 0
         self.batched = 0
 
@@ -72,8 +54,6 @@ class _Access:
         return None if local_id in self.hidden else object()
 
     async def visible_people(self, viewer: Viewer, local_ids: list[str]) -> dict[str, object]:
-        """The batched form. Absent means "not allowed" and "not there" together, as the real one's
-        does, so a caller cannot tell those apart from the answer."""
         _ = viewer
         self.batched += 1
         return {one: object() for one in local_ids if one not in self.hidden}
@@ -93,8 +73,6 @@ class _Access:
 
 
 class _Writer:
-    """A person, as far as this file is concerned: what is held, and what was written."""
-
     subject = Subject.PERSON
 
     def __init__(self, held: Mapping[str, object] | None = None) -> None:
@@ -112,8 +90,6 @@ class _Writer:
     async def write(
         self, local_id: str, values: Mapping[str, object], *, creating: Creating, actor: Actor
     ) -> Mapping[str, int]:
-        """Takes every field and says so. A writer answers with what it actually wrote, and a
-        settle reports "settled" only for a field that landed."""
         _ = creating, actor
         self.written.append((local_id, dict(values)))
         return dict.fromkeys(values, 1)
@@ -136,8 +112,6 @@ async def _a_box(service: StashBoxService, name: str = "StashDB") -> str:
 async def _a_person_link(
     temp_db: Database, person_id: str, box_id: str, fields: Mapping[str, object], name: str = "Jane"
 ) -> None:
-    """A kept record, written straight to the table. The route that makes one FETCHES, and what is
-    under test here is what is done with what was kept rather than how it was got."""
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (person_id, name)
     )
@@ -164,15 +138,9 @@ def _reconciler(
     return Reconciler(service, enricher, _Settings(), access or _Access())  # type: ignore[arg-type]
 
 
-# --- what disagrees ---------------------------------------------------------------------------
-
-
 async def test_the_disagreements_are_kept_until_the_library_moves(
     temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Planning an enrichment per linked subject to COUNT disagreements would be the Organize
-    board's long pole, for a number that moves only when something in the library does. Under one mark the
-    answer is the same object; a moved mark computes it again."""
     from sift.slices.stash_boxes import reconcile as module
 
     service = await _service(temp_db)
@@ -191,8 +159,6 @@ async def test_the_disagreements_are_kept_until_the_library_moves(
 
 
 class _ManyWriter(_Writer):
-    """A person writer that reads many people in one go, and counts how it was asked."""
-
     def __init__(self, held: Mapping[str, object] | None = None) -> None:
         super().__init__(held)
         self.one_at_a_time = 0
@@ -208,9 +174,6 @@ class _ManyWriter(_Writer):
 
 
 async def test_the_survey_reads_every_linked_person_in_one_ask(temp_db: Database) -> None:
-    """The wall filtered to disagreements waits on this survey. Read one person at a time it would
-    be five round trips per link, seconds on a thousand links; read per kind it is the same answer
-    from one ask."""
     service = await _service(temp_db)
     box = await _a_box(service)
     for n in range(3):
@@ -242,8 +205,6 @@ async def test_a_field_two_answers_differ_about_is_a_row(temp_db: Database) -> N
 async def test_two_people_are_compared_against_one_reading_of_the_rules(
     temp_db: Database,
 ) -> None:
-    """The rules are read per KIND of subject rather than per subject. A library with two hundred
-    linked people would otherwise read thirty-six settings two hundred times over."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"}, name="Jane")
@@ -257,8 +218,6 @@ async def test_two_people_are_compared_against_one_reading_of_the_rules(
 async def test_a_box_is_named_from_the_one_it_is_rather_than_the_first_one_configured(
     temp_db: Database,
 ) -> None:
-    """Two boxes and one row. A name taken from the head of the list would be right exactly as
-    often as there is one box."""
     service = await _service(temp_db)
     await _a_box(service, name="StashDB")
     second = await _a_box(service, name="FansDB")
@@ -270,8 +229,6 @@ async def test_a_box_is_named_from_the_one_it_is_rather_than_the_first_one_confi
 
 
 async def test_a_field_nobody_has_filled_in_is_not_a_disagreement(temp_db: Database) -> None:
-    """It is a gap, and filling one in loses nothing, so it is written under the ordinary rules
-    rather than made into a question."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -294,8 +251,6 @@ async def test_two_answers_that_agree_are_not_a_disagreement(temp_db: Database) 
 async def test_a_subject_this_account_may_not_be_shown_produces_no_row(
     temp_db: Database,
 ) -> None:
-    """It matters more here than on most screens: a row carries a person's NAME and their birth
-    date side by side, which is the most identifying pair in the database."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -309,12 +264,6 @@ async def test_a_subject_this_account_may_not_be_shown_produces_no_row(
 async def test_every_linked_person_is_resolved_in_one_read_rather_than_one_each(
     temp_db: Database,
 ) -> None:
-    """The cost of this screen, and the reason it is worth a test of its own.
-
-    Narrowing the People wall to one id does not make it cheaper (the by-id condition sits after
-    the counts), so one read per linked person would resolve the whole wall once per person. So
-    this asserts the shape of the asking and not a duration: one batched read, and no by-id read.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     for local_id, name in (("p1", "Ada"), ("p2", "Bea"), ("p3", "Cyd")):
@@ -327,14 +276,12 @@ async def test_every_linked_person_is_resolved_in_one_read_rather_than_one_each(
 
     assert access.batched == 1
     assert access.one_at_a_time == 0
-    # And the scoping still holds through the batched form: the hidden person has no row.
     assert sorted(one.local_id for one in found) == ["p1", "p3"]
 
 
 async def test_every_linked_site_is_resolved_in_one_read_rather_than_one_each(
     temp_db: Database,
 ) -> None:
-    """A Site's by-id read is the Sites wall asked for one row, so the survey asks once per kind."""
     service = await _service(temp_db)
     box = await _a_box(service)
     for local_id in ("s1", "s2", "s3"):
@@ -370,8 +317,6 @@ async def test_every_linked_site_is_resolved_in_one_read_rather_than_one_each(
 async def test_every_kind_of_subject_is_put_to_the_same_visibility_rule(
     temp_db: Database,
 ) -> None:
-    """A site and a tag are scoped exactly as a person is. Three subjects and one rule, and each
-    reads a different lister, so a copy that stopped agreeing would say so here."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await temp_db.execute("INSERT INTO sites (id, name) VALUES ('s1', 'A Studio')")
@@ -404,8 +349,6 @@ async def test_every_kind_of_subject_is_put_to_the_same_visibility_rule(
 async def test_a_subject_nothing_can_write_produces_no_row_rather_than_failing(
     temp_db: Database,
 ) -> None:
-    """An older build meeting a newer one. A kind of subject this version cannot write has nothing
-    to compare against, which is not the same as a disagreement."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await temp_db.execute("INSERT INTO tags (id, name, created_at) VALUES ('t1', 'beach', 0)")
@@ -431,16 +374,11 @@ async def test_a_subject_nothing_can_write_produces_no_row_rather_than_failing(
 async def test_a_box_that_has_gone_between_the_two_reads_is_named_by_its_id(
     temp_db: Database,
 ) -> None:
-    """The links and the names are two reads, and a box can be removed between them. A row with no
-    name on it says nothing about which of two answers it is, so the id is used rather than a blank.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
 
     class _Forgotten:
-        """The service, with the box removed after the links were read."""
-
         def __init__(self, real: StashBoxService) -> None:
             self._real = real
 
@@ -463,11 +401,7 @@ async def test_a_box_that_has_gone_between_the_two_reads_is_named_by_its_id(
     assert [one.box_name for one in found] == [box]
 
 
-# --- settling one -----------------------------------------------------------------------------
-
-
 def _a_disagreement(box_id: str) -> Disagreement:
-    """One row as the panel hands it back, about a person the `_Writer` above holds."""
     return Disagreement(
         subject=Subject.PERSON,
         local_id="p1",
@@ -483,13 +417,10 @@ def _a_disagreement(box_id: str) -> Disagreement:
 async def test_taking_their_answer_writes_it_through_the_subjects_own_writer(
     temp_db: Database,
 ) -> None:
-    """One place a person's birth date is ever written, whether it was typed or agreed to."""
     service = await _service(temp_db)
-    # A real person: the event names the person it was about, by the name their row holds.
     await temp_db.execute("INSERT INTO people (id, name, created_at) VALUES ('p1', 'Jane', 0)")
     writer = _Writer({"birth_date": "1990-01-01"})
     reconciler = _reconciler(service, writer)
-    # A real user: the event names who pressed it, and that is a key into `users`.
     pressed = Viewer(id=(await create_user(temp_db, Role.ADMIN)).id, role=Role.ADMIN)
     one = Disagreement(
         subject=Subject.PERSON,
@@ -504,8 +435,6 @@ async def test_taking_their_answer_writes_it_through_the_subjects_own_writer(
 
     assert await reconciler.settle(pressed, one, take_theirs=True) is True
     assert writer.written == [("p1", {"birth_date": "1991-02-02"})]
-    # And it is a run of that box, pressed by this user, which filled in the one field, written by
-    # the run's own writer with the box.
     runs = await temp_db.fetch_all(
         "SELECT box_id, automatic, applied FROM enrichment_runs WHERE local_id = 'p1'"
     )
@@ -522,12 +451,6 @@ async def test_taking_their_answer_writes_it_through_the_subjects_own_writer(
 async def test_keeping_your_own_answer_writes_no_field_and_remembers_the_answer(
     temp_db: Database,
 ) -> None:
-    """The commonest answer, and both halves of what it must do.
-
-    The field is not written: a field re-written with the value it already holds is a change in
-    every log that watches for one. The answer is written, or the next read would work the same
-    conflict out again and the row would come straight back.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     writer = _Writer({"birth_date": "1990-01-01"})
@@ -545,8 +468,6 @@ async def test_keeping_your_own_answer_writes_no_field_and_remembers_the_answer(
 async def test_a_kept_answer_is_forgotten_when_the_decision_is_taken_back(
     temp_db: Database,
 ) -> None:
-    """The undo. Nothing was written to the record, so what there is to put back is the QUESTION,
-    and forgetting the answer is what puts it back on the panel."""
     service = await _service(temp_db)
     box = await _a_box(service)
     reconciler = _reconciler(service, _Writer({"birth_date": "1990-01-01"}))
@@ -560,9 +481,6 @@ async def test_a_kept_answer_is_forgotten_when_the_decision_is_taken_back(
 async def test_an_undo_of_a_record_this_account_may_not_see_is_refused(
     temp_db: Database,
 ) -> None:
-    """An undo is a write, and a write about a record this user may not be shown is one they may
-    not make. False rather than a raise: it is what the reverser reports as "could not be undone".
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     reconciler = _reconciler(service, _Writer(), _Access(hidden={"p1"}))
@@ -573,12 +491,6 @@ async def test_an_undo_of_a_record_this_account_may_not_see_is_refused(
 async def test_an_answer_about_a_value_that_cannot_be_written_down_is_not_remembered_wrongly(
     temp_db: Database,
 ) -> None:
-    """A value JSON cannot carry is remembered by its `repr` rather than dropped or guessed at.
-
-    Nothing here has ever produced one (a conflict only happens on a field holding ONE value and
-    every one of those comes off a stash-box's JSON), so this is the branch that must not lose the
-    row. It is better for the question to come back than for it to be matched by accident.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     reconciler = _reconciler(service, _Writer())
@@ -623,8 +535,6 @@ async def test_settling_something_this_account_may_not_see_is_refused(temp_db: D
 async def test_settling_a_site_or_a_tag_this_account_may_not_see_is_refused(
     temp_db: Database, subject: Subject
 ) -> None:
-    """A Site and a tag are scoped as a person is: settling one this account may not be shown is
-    refused, and nothing is written."""
     service = await _service(temp_db)
     one = Disagreement(
         subject=subject,
@@ -643,19 +553,11 @@ async def test_settling_a_site_or_a_tag_this_account_may_not_see_is_refused(
     assert writer.written == []
 
 
-# --- what is left of it once the card is gone ---------------------------------------------------
-
-
 async def test_a_settled_field_is_drawn_as_no_picture_at_all(temp_db: Database) -> None:
-    """A field is not a picture, and a row of stills under "1990 or 1991" would be decoration
-    standing in for the thing the decision was actually about."""
     service = await _service(temp_db)
     receipts = ReconcileReceipts(_reconciler(service, _Writer()))
 
     assert await receipts.pictures_of(ADMIN, "{}") == ()
-
-
-# --- taking one back ----------------------------------------------------------------------------
 
 
 def _receipt(**over: Any) -> str:
@@ -665,8 +567,6 @@ def _receipt(**over: Any) -> str:
 
 
 async def test_an_undo_puts_back_exactly_the_value_that_was_there(temp_db: Database) -> None:
-    """Reversible where the merge next door is not, and the difference is what was written: this
-    wrote ONE field and wrote down what it replaced, so putting it back is exact."""
     service = await _service(temp_db)
     writer = _Writer({"birth_date": "1991-02-02"})
     receipts = ReconcileReceipts(_reconciler(service, writer))
@@ -678,8 +578,6 @@ async def test_an_undo_puts_back_exactly_the_value_that_was_there(temp_db: Datab
 async def test_an_undo_of_a_record_that_cannot_be_read_puts_nothing_back(
     temp_db: Database,
 ) -> None:
-    """A record can outlive the version that wrote it. Answering "nothing was put back" is the
-    honest reading, where reaching straight in would fail the request and read as a broken undo."""
     service = await _service(temp_db)
     writer = _Writer({"birth_date": "1991-02-02"})
     receipts = ReconcileReceipts(_reconciler(service, writer))
@@ -700,13 +598,6 @@ async def test_an_undo_of_a_record_that_cannot_be_read_puts_nothing_back(
 async def test_an_undo_of_a_kept_answer_puts_the_question_back_rather_than_a_value(
     temp_db: Database,
 ) -> None:
-    """The second kind of decision that reaches the reverser, and it has nothing to write.
-
-    Taking the box's value replaced a field, so its undo writes the old one back. Keeping your own
-    wrote no field at all (what it wrote is the ANSWER), so its undo is forgetting that answer,
-    and the row is waiting again the next time the panel is drawn. A payload says which by carrying
-    `box_id`, which only this kind has.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     writer = _Writer({"birth_date": "1990-01-01"})
@@ -724,16 +615,7 @@ async def test_an_undo_of_a_kept_answer_puts_the_question_back_rather_than_a_val
     assert writer.written == [], "forgetting an answer must not write to the record"
 
 
-# --- one record's own, which is what its page asks ---------------------------------------------
-
-
 async def test_one_record_is_asked_about_on_its_own(temp_db: Database) -> None:
-    """The narrow question, and the whole reason it exists.
-
-    The wide one surveys everything ever linked, which grows with the library, for a page that
-    draws at most three rows. Both come out of `_conflicts`, so what is asserted here is that the
-    narrow one finds the same field.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -750,9 +632,6 @@ async def test_one_record_is_asked_about_on_its_own(temp_db: Database) -> None:
 
 
 async def test_the_mark_names_each_box_that_disagrees_once(temp_db: Database) -> None:
-    """The mark beside the tab says which box it means, so it never reads "a stash-box" where the
-    links name one. Two fields from one box name it once, and the boxes come in the panel's order,
-    the newest link first."""
     service = await _service(temp_db)
     first = await _a_box(service)
     second = await _a_box(service, "BoxOfQuinces")
@@ -790,8 +669,6 @@ async def test_the_mark_names_each_box_that_disagrees_once(temp_db: Database) ->
 
 
 async def test_a_record_nothing_is_linked_to_has_nothing_waiting(temp_db: Database) -> None:
-    """Nought, not None. It was asked about and nothing disagrees, which is the ordinary answer for
-    almost every record in a library."""
     service = await _service(temp_db)
     await temp_db.execute("INSERT INTO people (id, name, created_at) VALUES ('p9', 'Nobody', 0)")
     reconciler = _reconciler(service, _Writer())
@@ -801,13 +678,6 @@ async def test_a_record_nothing_is_linked_to_has_nothing_waiting(temp_db: Databa
 
 
 async def test_a_field_already_settled_is_not_counted_again(temp_db: Database) -> None:
-    """The same rule the wide list keeps, asked the narrow way.
-
-    "Keep yours" writes the ANSWER and not the field, so the two values are unchanged and the
-    conflict is worked out afresh on every read. What stops the row coming straight back is the
-    answer, remembered against the pair it was an answer TO, and the mark on the tab has to obey
-    that as exactly as the panel under it does, or it stands over an empty panel.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -821,14 +691,6 @@ async def test_a_field_already_settled_is_not_counted_again(temp_db: Database) -
 
 
 async def test_a_whole_wall_can_be_asked_which_of_its_records_disagree(temp_db: Database) -> None:
-    """The facet on the People wall, and the filter a row of it writes.
-
-    A record disagreeing about two fields is ONE row of a wall, so the ids are deduplicated, and
-    the one whose kept record says exactly what the library says is not on the list at all, which is
-    the ordinary case and the whole reason the column is worth having.
-
-    Asked of the kind, so a wall of tags is not narrowed by what a person disagrees about.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(
@@ -846,13 +708,6 @@ async def test_a_whole_wall_can_be_asked_which_of_its_records_disagree(temp_db: 
 async def test_a_wall_has_no_such_question_where_a_record_would_not_either(
     temp_db: Database,
 ) -> None:
-    """None rather than an empty list, and it is the same two cases the narrow read answers None on.
-
-    An empty list is "somebody looked and nothing in the library disagrees", which would narrow a
-    wall to nothing and count every row under the second value. None is "there is no such question",
-    and the facet is not offered at all: a user that is not an admin cannot settle one of
-    these, and no stash-box has ever heard of a Photo Set.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -864,12 +719,6 @@ async def test_a_wall_has_no_such_question_where_a_record_would_not_either(
 
 
 async def test_there_is_no_question_to_ask_about_some_things(temp_db: Database) -> None:
-    """None rather than nought, three times over, and the strip draws no mark for any of them.
-
-    A kind no stash-box has ever heard of; a record this user may not be shown, which must answer
-    the same way an id that was never minted does; and a user that is not an admin, because
-    every control that settles one of these is behind that door.
-    """
     service = await _service(temp_db)
     box = await _a_box(service)
     await _a_person_link(temp_db, "p1", box, {"birth_date": "1991-02-02"})
@@ -883,12 +732,7 @@ async def test_there_is_no_question_to_ask_about_some_things(temp_db: Database) 
     assert await _reconciler(service, writer).disagreement_count(guest, "person", "p1") is None
 
 
-# --- a FILE, whose link is the answer it was agreed to -----------------------------------------------
-
-
 class _FileWriter(_Writer):
-    """A file, as far as this file is concerned."""
-
     subject = Subject.ASSET
 
 
@@ -897,8 +741,6 @@ class _Where:
 
 
 class _FileAccess(_Access):
-    """Adds the two reads a file is put to: whether it may be OPENED, and where it sits."""
-
     async def open_asset(self, viewer: Viewer, local_id: str) -> object | None:
         _ = viewer
         return None if local_id in self.hidden else object()
@@ -931,17 +773,11 @@ async def _an_agreed_file_answer(
 
 
 async def test_a_file_disagrees_through_the_answer_it_was_agreed_to(temp_db: Database) -> None:
-    """The same rule a person's page reads, over the file's agreed answer, named by the file's own
-    filename, not by the box's title, which is the value in dispute. A file that may not be OPENED
-    (a placeholder is not something to act on) has no question, and the library-wide survey does
-    not cover files: that is one plan per matched file, for a kind no wall has a facet for."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _an_agreed_file_answer(
         temp_db, box, {"title": "What They Call It", "site": "Northlight Media"}
     )
-    # A SITE the box disagrees about is not offered: taking it is a filing decision the writer
-    # cannot honour with a plain write. See `Reconciler.for_subject`.
     writer = _FileWriter({"title": "What I Called It", "site": "Northlight Group"})
 
     (row,) = (
@@ -964,10 +800,6 @@ async def test_a_file_disagrees_through_the_answer_it_was_agreed_to(temp_db: Dat
 async def test_taking_a_boxs_title_for_a_file_writes_it_and_no_enrichment_run(
     temp_db: Database,
 ) -> None:
-    """A file's History draws the box's line off its LATEST run, at the moment the answer was
-    agreed, so a run written for one field taken by hand would rewrite that line to say the box
-    filled in only the title. The receipt the route writes is the one line; this writes the field
-    and no run."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _an_agreed_file_answer(temp_db, box, {"title": "What They Call It"})
@@ -979,9 +811,6 @@ async def test_taking_a_boxs_title_for_a_file_writes_it_and_no_enrichment_run(
 
     assert writer.written == [("a1", {"title": "What They Call It"})]
     assert await temp_db.fetch_all("SELECT 1 FROM enrichment_runs WHERE subject = 'asset'") == []
-
-
-# --- refusals the undo and the survey owe --------------------------------------------------------
 
 
 async def test_putting_back_an_answer_about_a_record_this_account_may_not_see_is_refused(
@@ -1003,8 +832,6 @@ async def test_putting_back_an_answer_about_a_record_this_account_may_not_see_is
 async def test_an_undo_its_own_field_cannot_be_put_back_for_leaves_the_boxes_it_set_aside(
     temp_db: Database,
 ) -> None:
-    """One press, one undo: where the field cannot be put back (here the record is one this
-    account may not be shown), the boxes the same press set aside are not touched either."""
     service = await _service(temp_db)
     box = await _a_box(service)
     writer = _Writer({"birth_date": "1991-02-02"})
@@ -1022,8 +849,6 @@ async def test_an_undo_its_own_field_cannot_be_put_back_for_leaves_the_boxes_it_
 async def test_a_record_kept_local_has_nothing_to_settle_whatever_its_links_say(
     temp_db: Database,
 ) -> None:
-    """Asked about and nothing to settle: no box answer may land on a record kept local, so it has
-    no disagreement either: an empty list, not the no-question None."""
     from sift.kernel.access.catalog import set_kept_local_on
 
     service = await _service(temp_db)

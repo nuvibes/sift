@@ -1,8 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is the head of the phone's Library screen, a row of `DestinationList` over
-	   the shared `Tile`s, and both are drawn there. */
+	/* NOT ON THE GALLERY: it is the head of the phone's Library screen, a row of `DestinationList` over the shared `Tile`s, and both are drawn there. */
 
-	/* The last few files this account opened, over Library's rows; its head opens the whole list. */
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
@@ -36,18 +34,14 @@
 				query: { viewed: 'yes', sort: 'viewed', limit: HOW_MANY, counted: 'false' }
 			});
 			if (mine === round) files = answer.items;
-		} catch {
-			// The head still opens the list, which says what went wrong.
-		}
+		} catch {}
 	}
 
 	untrack(() => void load());
 	reloadOnLibraryChange(() => load());
-	/* A file opened over this screen is now the newest. */
 	onAssetStateChange(() => void load());
 	onFilesGone((ids) => (files = files.filter((file) => !ids.includes(file.id))));
 
-	/* As wide as its picture, within a strip that still shows the next one. */
 	function widthOf(item: GridItem): number {
 		if (!item.width || !item.height) return HEIGHT;
 		return Math.round(Math.min(2, Math.max(0.5, item.width / item.height)) * HEIGHT);

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person or a Site marked "Don't swap" says so on every row a screen is handed.
-
-The argument of `test_kept_local_on_the_wire.py`, for the refusal's other mark: swap mode draws a
-mark on every card that will not go in a swap, with nobody pressing anything, so the mark rides on
-the row rather than on a request per card. The wall, the by-id read and the write reply are three
-statements and a screen reads all three.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +30,6 @@ def test_a_person_marked_dont_swap_says_so_on_the_wall_and_on_their_page(
     rows = {row["id"]: row for row in client.get("/api/people").json()["items"]}
 
     assert (rows[marked]["keep_from_swaps"], rows[other]["keep_from_swaps"]) == (True, False)
-    # The two marks are two fields: "Don't swap" is not Kept local.
     assert rows[marked]["keep_local"] is False
     assert client.get(f"/api/people/{marked}").json()["keep_from_swaps"] is True
 

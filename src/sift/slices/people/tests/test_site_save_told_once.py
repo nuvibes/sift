@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site saved out of a shared one is several writes: a guest losing its files is told once, by
-the write that takes the last of them, so an open wall shows them all and then none."""
 
 from __future__ import annotations
 
@@ -39,8 +37,6 @@ class _NothingIndexed:
 def _heard(
     moving: Moving, bus: changes.ChangeBus, patched: pytest.MonkeyPatch
 ) -> tuple[Subscription, list[tuple[int, tuple[About, ...]]]]:
-    """What a guest is told of the work after each of its writes, beside how many of the Site's
-    files are theirs."""
     guest = moving.guests[0]
     socket = bus.subscribe(guest.id)
     heard: list[tuple[int, tuple[About, ...]]] = []
@@ -48,7 +44,6 @@ def _heard(
     async def look() -> None:
         left = len(await _rows(moving.database, guest) & moving.files)
         heard.append((left, socket.take(as_admin=False).about))
-        # Another request's change meanwhile is told immediately, whatever the work keeps back.
         Context().run(changes.announce_now, Audience.of_user(guest.id), About.ARRIVALS)
         assert socket.take(as_admin=False).about == (About.ARRIVALS,)
 
@@ -76,7 +71,6 @@ async def test_a_guest_is_told_once_of_a_save_that_takes_a_sites_files(
     told = [(left, about) for left, about in heard if about]
     assert told == [(0, (About.LIBRARY, About.TAKEN))]
     assert heard[0] == (len(moving.files), ())
-    # The save rings no more for a user it has taken the Site from: nothing is left over.
     assert socket.take(as_admin=False).about == ()
 
 

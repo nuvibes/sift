@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The record of searches: kept, stamped with the window it came from, forgotten with the box, and
-what was opened from the wall a search narrowed."""
 
 from __future__ import annotations
 
@@ -16,7 +14,6 @@ pytestmark = pytest.mark.integration
 
 DEVICE = "a-search-device-16"
 
-#: Every row a User's search history holds: the box's memory, the record, and what was opened.
 _EVERY_ROW = (
     "SELECT id FROM search_history",
     "SELECT id FROM search_events",
@@ -67,7 +64,6 @@ def test_an_open_with_no_search_behind_it_keeps_its_words(client: TestClient, wo
 
 
 def test_a_file_the_user_may_not_open_is_never_written(client: TestClient, world: World) -> None:
-    # The vaulted file is in this admin's own Hidden, which is shut.
     _opened(client, "secret", world.vaulted)
     _opened(client, "secret", "not-a-file-at-all")
     assert read(db_path(client), "SELECT id FROM search_opens") == []

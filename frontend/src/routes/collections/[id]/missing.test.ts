@@ -1,4 +1,3 @@
-/* A collection the server says is not there draws the page saying so, and nothing to act on. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

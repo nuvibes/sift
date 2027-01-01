@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Where Sift keeps its own files, and where a file saved out of Sift lands: the words, and what
- * somebody can type to find them. */
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -17,13 +15,10 @@ export const COPY = {
 			`Thumbnails, hover previews and transcoded copies. If you delete this folder, Sift generates them again. ${folder}`
 	},
 	move: 'Move both folders',
-	/* In place of a size not measured yet. */
 	measuring: 'Measuring',
 	moving: 'Moving Sift data',
 	moved: 'Sift is using the new folder',
-	/* Said when a search or a link lands on either block from a browser, which draws neither. */
 	inTheApp: 'Use the Sift app to choose where Sift keeps its data and saves files to.',
-	/* The two folders of the computer running Sift, from another computer. */
 	server: {
 		help: (machine: string | null) =>
 			`Move Sift's own data, not your media, to another drive on ${machine ?? 'the computer running Sift'}. Sift becomes unavailable during the move.`,
@@ -66,7 +61,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.saveFolder.help,
 		keywords: 'save to device ctrl+s saved files folder location keep a copy export'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.library.label,
 		section: 'library',

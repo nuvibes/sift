@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* What the editor produces, and how big a smaller copy is made. */
 	import { onMount } from 'svelte';
 	import { Problem, Loading, RowSkeleton } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
@@ -21,8 +20,6 @@
 	const gifs = $derived(panel.pick(...GIF_KEYS));
 	const sizes = $derived(panel.pick(...SIZE_KEYS));
 
-	/* One sentence for the group, saying what the four sizes are for; each size's own help says
-	   whose upload limit it starts at, so the rows keep theirs. */
 	const lede = COPY.compressionHelp;
 
 	onMount(() => {

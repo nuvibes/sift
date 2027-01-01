@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A statement of two texts runs the one its table calls for, in one snapshot of the library."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ from sift.kernel.db_two_texts import Choosing, read_before, texts_of, two_texts,
 from sift.kernel.sql_splice import splice
 from sift.testing.eventually import until
 
-#: The count kept beside what is owed of it: 10 less nothing, or less every owed row.
 _READ = splice(
     "SELECT n FROM {{KEPT}} c",
     KEPT=two_texts("owing", "kept", "(SELECT n - (SELECT SUM(m) FROM owed) AS n FROM kept)"),
@@ -29,7 +27,6 @@ _MADE = (
     "CREATE TABLE owed (m INTEGER)",
     "CREATE TABLE owing (user_id TEXT)",
 )
-#: A loss of three files, and the pages that pay it.
 _LOST = "INSERT INTO owed VALUES (3); INSERT INTO owing VALUES ('one');"
 _PAID = "UPDATE kept SET n = n - 3; DELETE FROM owed; DELETE FROM owing;"
 
@@ -55,7 +52,6 @@ def _in_memory() -> Choosing:
 
 
 async def _read_every_way(database: Database) -> set[int]:
-    """What each way into the library answers: the readers, one row and all, the sweep, a write."""
     one = await database.fetch_one(_READ)
     assert one is not None
     found = {int(one["n"])}
@@ -75,7 +71,6 @@ async def test_every_way_into_the_library_reads_what_is_owed(library: Database) 
     async with library.write() as connection:
         await connection.execute("INSERT INTO owed VALUES (3)")
         await connection.execute("INSERT INTO owing VALUES ('one')")
-        # Not committed: the write reads its own.
         [row] = await connection.execute_fetchall(_READ)
         assert row[0] == 7
     assert await _read_every_way(library) == {7}
@@ -100,8 +95,6 @@ def _committed(path: Path, script: str) -> None:
 async def test_a_write_between_the_choice_and_the_read_is_seen_by_neither(
     library: Database, monkeypatch: pytest.MonkeyPatch, begins_owing: bool
 ) -> None:
-    """The text is chosen, another connection commits a loss (or pays one) and only then the chosen
-    text runs: both read the library as it was."""
     held = sqlite3.connect(library.path, factory=Choosing)
     truth = 10
     try:
@@ -165,7 +158,6 @@ def test_a_statement_is_chosen_by_one_table() -> None:
     assert with_it_empty("SELECT 1") == "SELECT 1"
 
 
-#: What is owed read before the statement, for one reader.
 _LOSSES = read_before("lost", "SELECT json_group_array(m) FROM owed WHERE :who = 'one'")
 _LESS = splice(
     "(SELECT n - (SELECT SUM(value) FROM json_each({{LOSSES}})) AS n FROM kept)", LOSSES=_LOSSES
@@ -193,7 +185,6 @@ def test_a_reader_is_asked_for_by_name_or_by_number() -> None:
     text = splice("SELECT {{N}} WHERE ?1 = ?1 AND ?2 = ?2", N=two_texts("owing", "10", "7", "?2"))
     assert held.execute(text, ("two", "one")).fetchall() == [(7,)]
     assert held.execute(text, ("one", "two")).fetchall() == [(10,)]
-    # A reader named by a column, or two of them: anyone who is owed.
     for text in (
         splice("SELECT {{N}}", N=two_texts("owing", "10", "7", "c.user_id")),
         splice(

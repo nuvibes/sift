@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the faces in a folder say, for the folder reader, as counts only, across a seam.
-
-Which folder holds which file is asked of the kernel, never of these tables, and groups set aside
-count for nothing here.
-"""
 
 from __future__ import annotations
 
@@ -27,24 +22,16 @@ from sift.slices.faces.store_showing_others import ShowingOthers
 
 log = get_logger(__name__)
 
-#: `store.NAMES_THE_FILE` as the statements below bind it.
 _NAMES_THE_FILE = tuple(one.value for one in NAMES_THE_FILE)
-if len(_NAMES_THE_FILE) != 2:  # pragma: no cover (an edit to the rule without this statement)
+if len(_NAMES_THE_FILE) != 2:  # pragma: no cover
     raise RuntimeError("statements here bind one placeholder per attribution that names a file")
 
-#: Why a group is proposed as somebody, as `face_pile_proposals.reason` spells it.
 FOLDER_REASON = "folder"
 
-#: File ids one statement binds: SQLite caps placeholders, and a folder can hold many files.
 _CHUNK = 500
 
-# How far a pass got with each file: `no_faces` (looked, nobody) is the opposite of no row.
 _LOOKED_AT = "SELECT asset_id, status FROM face_scans WHERE asset_id IN (?*)"
 
-# Every face of these files, once, for what a folder reader counts of them: the open groups by
-# FILE, so one long clip does not outweigh many photographs; and the people named, only by a face
-# that names its file (`NAMES_THE_FILE`). The left join keeps the faces first, by file, which is
-# the whole cost.
 _FACES_OVER = """
 SELECT t.asset_id AS asset_id, t.id AS id, t.pile_id AS pile_id, t.person_id AS person_id,
        t.attribution IN (?, ?) AS names_file, p.status = 'open' AS open
@@ -53,8 +40,6 @@ SELECT t.asset_id AS asset_id, t.id AS id, t.pile_id AS pile_id, t.person_id AS 
  WHERE t.asset_id IN (?*)
 """
 
-# Files with a face naming somebody else, or refused as this person, and none of hers. A file with
-# no face, or only unnamed or asked faces, contradicts nothing.
 _CONTRADICTS = """
 SELECT DISTINCT t.asset_id AS asset_id
   FROM face_tracks t
@@ -66,7 +51,6 @@ SELECT DISTINCT t.asset_id AS asset_id
                     WHERE o.asset_id = t.asset_id AND o.person_id IS ?)
 """
 
-# Files with a face that names them as one person.
 _NAMED_AS = """
 SELECT DISTINCT asset_id
   FROM face_tracks
@@ -74,8 +58,6 @@ SELECT DISTINCT asset_id
 """
 
 
-# The whole-library read per file; the newest moment counts each face's group's birth too, so a
-# rebuilt group moves its folders' stamps.
 _STAMPS_BY_ASSET = """
 SELECT t.asset_id AS asset_id, COUNT(*) AS tracks,
        COALESCE(MAX(MAX(COALESCE(t.attributed_at, t.created_at), COALESCE(p.created_at, 0))), 0)
@@ -87,17 +69,14 @@ SELECT t.asset_id AS asset_id, COUNT(*) AS tracks,
 
 _SCANNED_ASSETS = "SELECT asset_id FROM face_scans"
 
-# Naming every unclaimed face in a group, on a caller's connection.
 _NAME_GROUP = """
 UPDATE face_tracks
    SET person_id = ?, confidence = 1.0, attribution = ?, named_by = ?, attributed_at = ?
  WHERE pile_id = ? AND person_id IS NULL
 """
 
-# Which faces the statement above is about to change, read just before; makes naming reversible.
 _UNCLAIMED_IN_GROUP = "SELECT id FROM face_tracks WHERE pile_id = ? AND person_id IS NULL"
 
-# Putting one back by id; `attributed_at` goes with the name.
 _UNNAME_FACE = """
 UPDATE face_tracks
    SET person_id = NULL, confidence = 0.0, attribution = NULL, attributed_at = NULL,
@@ -107,7 +86,6 @@ UPDATE face_tracks
 
 
 async def _found_now(connection: Connection, track_ids: Sequence[str]) -> list[str]:
-    """These faces by the ids they go by now (`Store.live_ids`), on the caller's connection."""
     wanted = list(dict.fromkeys(track_ids))
     live = {one: one for one in wanted}
     for start in range(0, len(wanted), MAX_PAGE_SIZE):
@@ -121,8 +99,6 @@ async def _found_now(connection: Connection, track_ids: Sequence[str]) -> list[s
 
 
 class Teacher(Protocol):
-    """The two halves of turning named faces into references, as the face service offers them."""
-
     async def teach(self, track_ids: Sequence[str], person_id: str) -> int: ...
     async def unteach(self, track_ids: Sequence[str], person_id: str) -> int: ...
     async def showing_others(self, viewer: Viewer) -> list[ShowingOthers]: ...
@@ -135,9 +111,6 @@ class Teacher(Protocol):
 
 
 class FaceEvidence:
-    """The face feature as a folder reader asks about it: reads, naming a group on the caller's
-    connection, teaching afterwards, and keeping proposals."""
-
     def __init__(
         self,
         database: Database,
@@ -151,15 +124,13 @@ class FaceEvidence:
         self._tree = TreeReads(database)
         self._preferences = preferences
         self._store = store
-        self._teacher = teacher  # the FaceService, behind a seam so evidence imports none of it
+        self._teacher = teacher
         self._queue = queue
 
     async def looking(self) -> bool:
-        """Whether recognition is switched on; nothing found yet is not nothing ever found."""
         return bool(await self._preferences.get_app(ENABLED_KEY))  # type: ignore[attr-defined]
 
     async def stamps(self) -> dict[str, FolderStamp]:
-        """A number per folder that moves when its faces do, folded where the folder map is."""
         per_asset = {
             str(row["asset_id"]): (int(row["tracks"]), int(row["latest"]))
             for row in await self._db.sweep_all(_STAMPS_BY_ASSET, what="faces per file")
@@ -177,7 +148,6 @@ class FaceEvidence:
         }
 
     async def faces_in(self, folder_id: str) -> FolderFaces:
-        """What the faces of every file under one folder say, as counts."""
         assets = await self._tree.assets_under(folder_id)
         status: dict[str, str] = {}
         piles_of: dict[str, dict[str, str]] = {}
@@ -200,17 +170,11 @@ class FaceEvidence:
     async def odd_files_out(
         self, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
     ) -> dict[str, OddFilesOut]:
-        """One page of each folder's files whose faces hold none of its leading group."""
-        # Read by the folder queue alone, so it isn't loaded at start.
         from sift.slices.faces.odd_files import odd_files_out
 
         return await odd_files_out(self._db, viewer, folder_ids, limit=limit, offset=offset)
 
     async def contradicting(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
-        """Of these files, the ones whose faces say they are not this person's (`_CONTRADICTS`).
-
-        A silent attribution must be narrower than an approved one.
-        """
         if not asset_ids:
             return set()
         found: set[str] = set()
@@ -223,7 +187,6 @@ class FaceEvidence:
         return found
 
     async def named_as(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
-        """Of these files, the ones with a face named as this person; an asked face names nobody."""
         found: set[str] = set()
         for batch in _batched(asset_ids):
             query, bound = in_clause(_NAMED_AS, batch)
@@ -232,20 +195,17 @@ class FaceEvidence:
         return found
 
     async def name_group(self, connection: Connection, group_id: str, person_id: str) -> int:
-        """Say who a whole group is. Returns how many appearances took the name."""
         return len(await self.name_group_recording(connection, group_id, person_id))
 
     async def name_group_recording(
         self, connection: Connection, group_id: str, person_id: str
     ) -> list[str]:
-        """The same write, saying which appearances took the name; only unclaimed faces do."""
         found = await (await connection.execute(_UNCLAIMED_IN_GROUP, (group_id,))).fetchall()
         named = [str(row["id"]) for row in found]
         if not named:
             return []
         await connection.execute(
             _NAME_GROUP,
-            # Milliseconds, as every other writer of the column uses.
             (
                 person_id,
                 Attribution.CONFIRMED.value,
@@ -258,7 +218,6 @@ class FaceEvidence:
         return named
 
     async def unname_faces(self, connection: Connection, track_ids: Sequence[str]) -> int:
-        """Put these appearances back to unnamed, by id. Returns how many moved."""
         moved = 0
         for track_id in await _found_now(connection, track_ids):
             cursor = await connection.execute(_UNNAME_FACE, (track_id,))
@@ -268,10 +227,6 @@ class FaceEvidence:
         return moved
 
     async def teach(self, track_ids: Sequence[str], person_id: str) -> int:
-        """Let faces a folder's answer named teach Sift who this person is. Returns how many did.
-
-        Through the service's `confirm`, after the naming has landed, then a re-match.
-        """
         if not track_ids:
             return 0
         taught = await self._teacher.teach(track_ids, person_id)
@@ -281,7 +236,6 @@ class FaceEvidence:
         return taught
 
     async def unteach(self, track_ids: Sequence[str], person_id: str) -> int:
-        """Take back what `teach` filed for these faces. Returns how many lost something."""
         if not track_ids:
             return 0
         taken = await self._teacher.unteach(track_ids, person_id)
@@ -299,7 +253,6 @@ class FaceEvidence:
         files: int,
         of: int,
     ) -> bool:
-        """Keep "this group may be this person" for the review list. True when it is standing."""
         return await self._store.propose_pile(
             group_id,
             person_id,
@@ -310,8 +263,6 @@ class FaceEvidence:
         )
 
     async def showing_others(self, viewer: Viewer) -> list[FiledShowingOthers]:
-        """The files a pass filed for somebody while their faces say otherwise, as this viewer
-        may be told them."""
         return [
             FiledShowingOthers(asset_id=one.asset_id, person_id=one.person_id, waits=one.waits)
             for one in await self._teacher.showing_others(viewer)
@@ -332,7 +283,6 @@ class FaceEvidence:
     async def start_showing_others(
         self, viewer: Viewer, person_id: str, asset_ids: Sequence[str], *, keep: bool
     ) -> None:
-        """The same answer over many files, as a task the Task Queue shows."""
         await self._queue.enqueue(
             FACE_FILED_ANSWER,
             {"person_id": person_id, "keep": keep, "asset_ids": list(asset_ids)},
@@ -340,7 +290,6 @@ class FaceEvidence:
         )
 
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int:
-        """This folder no longer has a main group for this person: take back what is pending."""
         return await self._store.withdraw_pile_proposals(folder_id, person_id)
 
 
@@ -350,7 +299,6 @@ def _folder_faces(
     piles_of: dict[str, dict[str, str]],
     named_of: dict[str, set[str]],
 ) -> FolderFaces:
-    """One folder's counts out of what was read of its files."""
     if not assets:
         return FolderFaces()
     looked_at = with_faces = 0

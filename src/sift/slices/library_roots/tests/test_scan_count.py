@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder is counted while its scan waits, whatever else is reading, and the scan agrees."""
 
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.usefixtures("handlers")
 
-#: No place for a scan, so one waits however it was asked for.
 SHARE_TAKEN = {jobs.SCAN: 0}
 
 
@@ -51,8 +49,6 @@ async def _run_count(
     *,
     limits: dict[str, int] | None = None,
 ) -> JobContext:
-    """Claim the next job, which must be a count, and run it to the end. A pressed scan is claimed
-    before its own count unless `limits` say its share is taken."""
     worker = new_id()
     job = await job_queue.claim(worker, limits={jobs.SCAN: 0, **(limits or {})})
     assert job is not None and job.type == jobs.SCAN_COUNT, job
@@ -82,7 +78,6 @@ async def test_a_count_writes_the_files_to_read_onto_the_waiting_scan(
     assert scan is not None and scan.state is JobState.QUEUED and scan.units == 3
     done = await job_queue.get(context.job.id)
     assert done is not None and done.units == 0, "a count is not a file of the Scan run"
-    # The listing's own sizes, three files of 19 bytes: known before a byte is read.
     assert done.note == "3 files, 57 B to import."
     counted = [one for one in logs if one["event"] == "library.scan_counted"]
     assert counted and counted[0]["ahead"] is True and counted[0]["waited_seconds"] >= 0
@@ -97,7 +92,6 @@ async def test_the_count_ahead_is_the_count_the_scan_then_makes(
     root: Root,
     root_path: Path,
 ) -> None:
-    """Counted as the scan decides: a file read before is not counted, a new path to it is."""
     draw(root_path / "kept.png", "testsrc2=size=32x32:rate=1")
     draw(root_path / "album/one.png", "testsrc2=size=48x32:rate=1")
     first = await jobs.queue_scan(job_queue, jobs.scan_shape(root.id), requested_by=None)
@@ -138,8 +132,6 @@ async def test_three_folders_are_counted_while_another_folders_read_holds_the_sc
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """The scans' share is one worker and a long read holds it, with its probes queued: before,
-    no added folder is counted until that read ends; now each is counted on the next claim."""
     long_read = await _root(library_store, tmp_path, "first")
     await job_queue.enqueue(jobs.SCAN, jobs.scan_shape(long_read.id))
     assert await job_queue.claim("holding the read") is not None
@@ -191,7 +183,6 @@ async def test_a_pressed_scan_is_claimed_before_its_count_and_says_its_total_bef
         unread = await job_queue.files_to_read([jobs.SCAN])
         assert scan is not None
         said.append((scan.units, unread.uncounted, sum(unread.by_kind.values())))
-        # The count beside it finds the scan running and lists nothing.
         context = await _run_count(job_queue, capabilities, service)
         counted = await job_queue.get(context.job.id)
         assert counted is not None and counted.note is None
@@ -210,7 +201,6 @@ async def test_a_pressed_scan_waiting_behind_another_is_counted_ahead(
     library_store: LibraryStore,
     tmp_path: Path,
 ) -> None:
-    """One scan at a time: the second folder's total is on its row while the first is read."""
     share = {jobs.SCAN: 1}
     scans = []
     for n, name in enumerate(("one", "two"), start=1):
@@ -233,7 +223,6 @@ async def test_a_pressed_scan_waiting_behind_another_is_counted_ahead(
 async def test_one_folder_is_counted_at_a_time(
     job_queue: JobQueue, library_store: LibraryStore, tmp_path: Path
 ) -> None:
-    """A walk holds a place on its share while it lists, so two counts never list together."""
     for name in ("one", "two"):
         one = await _root(library_store, tmp_path, name)
         await jobs.queue_scan(job_queue, jobs.scan_shape(one.id), requested_by=None)

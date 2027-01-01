@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Shared test fixtures."""
 
 from __future__ import annotations
 
@@ -40,15 +39,11 @@ if TYPE_CHECKING:
 
 _Named = logging.Logger | logging.PlaceHolder
 
-#: The lock every writer of the logger registry holds (`logging.getLogger` takes it).
 _LOGGING_LOCK: AbstractContextManager[bool] = logging._lock  # type: ignore[attr-defined]
 
 
 class _LoggerRegistry(dict[str, _Named]):
-    """The logging module's registry of named loggers, walked as a copy made under its lock."""
-
     def _copy(self) -> dict[str, _Named]:
-        # The base view reads the storage; `dict(self)` would come back through `keys()` below.
         with _LOGGING_LOCK:
             return dict(dict.items(self))
 
@@ -66,8 +61,6 @@ class _LoggerRegistry(dict[str, _Named]):
 
 
 def pytest_configure() -> None:
-    """Give the test process a logger registry that can be walked while it grows, and loggers a
-    capture always hears."""
     no_logger_is_cached()
     with _LOGGING_LOCK:
         manager = logging.Logger.manager
@@ -77,11 +70,10 @@ def pytest_configure() -> None:
 
 @pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """Fail a run that leaves a thread its exit would wait on for ever, naming each one."""
     held = threads_holding_the_exit()
     if not held:
         return
-    # nosemgrep: sift-no-print-or-raw-logger (the run's own answer, after its log is closed)
+    # nosemgrep: sift-no-print-or-raw-logger
     sys.stderr.write(
         f"\n{len(held)} thread(s) outlived the tests and would keep this process from exiting:\n"
     )
@@ -93,7 +85,6 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def sqlite_can_do_what_sift_needs() -> None:
-    """Fail the whole run, loudly, on a SQLite that Sift refuses to start on."""
     capabilities = probe_sqlite()
     if not capabilities.fts5:
         pytest.fail(
@@ -103,13 +94,10 @@ def sqlite_can_do_what_sift_needs() -> None:
         )
 
 
-#: The zone the suite's machine clock is held to: UTC, in the spelling both the Universal C Runtime
-#: and the C library read. See `the_machine_keeps_utc`.
 SUITE_ZONE = "UTC0"
 
 
 def _hold_zone(zone: str | None) -> None:
-    """Set the process's zone (None clears it back to the machine's) and have the clock read it."""
     if zone is None:
         os.environ.pop("TZ", None)
     else:
@@ -122,7 +110,7 @@ _NAMES_DAYLIGHT = re.compile(r"[A-Za-z]{3,}[-+]?\d[\d:]*[A-Za-z]{3,}")
 
 
 def _give_a_daylight_rule_its_hour(zone: str | None) -> None:
-    """Give a daylight rule its hour on Windows, whose runtime keeps the shift it last read."""
+    # quirk: Windows' C runtime keeps the daylight shift it last read
     if os.name != "nt" or zone is None or not _NAMES_DAYLIGHT.fullmatch(zone):
         return
     import ctypes
@@ -134,7 +122,6 @@ def _give_a_daylight_rule_its_hour(zone: str | None) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def the_machine_keeps_utc() -> Iterator[None]:
-    """Hold the machine's clock to UTC for the whole run, so every run reads the days CI reads."""
     before = os.environ.get("TZ")
     _hold_zone(SUITE_ZONE)
     try:
@@ -145,7 +132,6 @@ def the_machine_keeps_utc() -> Iterator[None]:
 
 @pytest.fixture(scope="session", autouse=True)
 def the_queue_is_read_each_time() -> Iterator[None]:
-    """The queue keeps a count whose read is slow, which on a busy computer any read is."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(queue_core, "KEPT_FROM_SECONDS", math.inf)
         yield
@@ -153,14 +139,12 @@ def the_queue_is_read_each_time() -> Iterator[None]:
 
 @pytest.fixture
 def machine_zone() -> Iterator[Callable[[str], None]]:
-    """Put the machine's clock in a POSIX-rule zone for one test: `machine_zone("EST5EDT")`."""
     yield _hold_zone
     _hold_zone(SUITE_ZONE)
 
 
 @pytest.fixture
 def clean_registry() -> Iterator[None]:
-    """Restore the database kernel's registries around a test."""
     import sift.kernel.db as db
 
     saved = registered_components()
@@ -179,20 +163,15 @@ def clean_registry() -> Iterator[None]:
 
 @pytest.fixture
 def clean_settings_registry() -> Iterator[None]:
-    """Restore the preference registry around a test."""
     import sift.kernel.jobs.schedules as schedules
     import sift.kernel.settings_registry as registry
 
     saved = registry.registered_settings()
     registry._REGISTRY.clear()
-    # `register()` declares a setting and its task together, so both are restored.
     saved_tasks = dict(schedules._REGISTRY)
     schedules._REGISTRY.clear()
-    # And the retirements, for the same reason: a `register()` that retires an old key beside the
-    # setting that answers it now would be refused as "retired twice" on a test's second call.
     saved_retired = registry.retired_settings()
     registry._RETIRED.clear()
-    # And the removals, for the same reason.
     saved_removed = dict(registry._REMOVED)
     registry._REMOVED.clear()
     try:
@@ -209,8 +188,6 @@ def clean_settings_registry() -> Iterator[None]:
 
 
 def historys_tables_are_whole() -> None:
-    """Beside the tables History is kept in, those its filter reads: which files left, and from
-    whose Hidden. A task's lines read the second too, with no History loaded."""
     if "sift.kernel.access.held_places" in sys.modules:
         for slice_name in ("player", "theater", "insights"):
             import_module(f"sift.slices.{slice_name}.schema")
@@ -218,7 +195,6 @@ def historys_tables_are_whole() -> None:
 
 @pytest.fixture
 async def temp_db(tmp_path: Path) -> AsyncIterator[Database]:
-    """A real SQLite database in WAL mode, on disk."""
     historys_tables_are_whole()
     database = Database(tmp_path / "test.sqlite3")
     await database.connect()
@@ -229,23 +205,17 @@ async def temp_db(tmp_path: Path) -> AsyncIterator[Database]:
 
 
 def let_closed_databases_go() -> None:
-    """Drop what Smart Search keeps in memory of every closed database."""
-    # Read from what is loaded: a kernel test has no reason to import a slice.
     kept = getattr(sys.modules.get("sift.slices.semantic.kept_files"), "_KEPT", None) or {}
-    # A test's stand-in has no writer at all: it is let go like a closed one.
     for database in [one for one in kept if getattr(one, "_writer", None) is None]:
         del kept[database]
 
 
 @pytest.fixture(autouse=True)
 def a_closed_database_is_let_go() -> Iterator[None]:
-    """Free each test's application: a copy whose read was stopped before it began still leads
-    back to all of it."""
     yield
     let_closed_databases_go()
 
 
-#: One left behind changes a later test's enqueue, claim or page, in another file.
 JOB_REGISTRIES = (
     "_HANDLERS",
     "_NAMES",
@@ -270,7 +240,6 @@ JOB_REGISTRIES = (
 
 @contextmanager
 def job_registries_kept() -> Iterator[None]:
-    """The job registries handed back on the way out exactly as they were on the way in."""
     held = {name: getattr(worker_pool, name).copy() for name in JOB_REGISTRIES}
     try:
         yield
@@ -283,59 +252,50 @@ def job_registries_kept() -> Iterator[None]:
 
 @pytest.fixture(scope="module", autouse=True)
 def module_keeps_the_job_registries() -> Iterator[None]:
-    """Hand the job registries back after every module, for a wider fixture that booted the app."""
     with job_registries_kept():
         yield
 
 
 @pytest.fixture(autouse=True)
 def clean_handlers() -> Iterator[None]:
-    """Restore the job-handler registry around a test."""
     with job_registries_kept():
         yield
 
 
 @pytest.fixture(scope="module", autouse=True)
 def module_hands_back_the_log() -> Iterator[None]:
-    """Hand the log back after every module, for a wider fixture that booted the app."""
     with log_handed_back():
         yield
 
 
 @pytest.fixture(autouse=True)
 def each_test_hands_back_the_log() -> Iterator[None]:
-    """Hand the log back after a test that configured it."""
     with log_handed_back():
         yield
 
 
 @pytest.fixture
 def tmp_path(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Path]:
-    """The test's own folder, removed only after the test's stubs are undone."""
     yield tmp_path
-    # A passed test's folder is removed with `os` calls, which a test may have stubbed.
     if "monkeypatch" in request.fixturenames:
         request.getfixturevalue("monkeypatch").undo()
 
 
 @pytest.fixture(autouse=True)
 def nobody_at_the_keyboard(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Read the computer as left alone, so a booted pool runs its full count in every test."""
     monkeypatch.setattr(attention, "ATTENTION", attention.Attention(lambda: None))
     monkeypatch.setattr(media_share, "_share", None)
     monkeypatch.setattr(tools, "_background_rate", None)
 
 
 @pytest.fixture
-def first_folder_benchmarks() -> None:
-    """Asked for by a test about the benchmark a first library folder queues: keeps it real."""
+def first_folder_benchmarks() -> None: ...
 
 
 @pytest.fixture(autouse=True)
 def no_benchmark_on_a_first_folder(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A first library folder is read immediately, unless the test asks for the benchmark."""
     if "first_folder_benchmarks" in request.fixturenames:
         return
     from sift.slices.performance import benchmark
@@ -348,7 +308,6 @@ def no_benchmark_on_a_first_folder(
 
 @pytest.fixture(autouse=True)
 def quiet_search_refresh(request: pytest.FixtureRequest) -> Iterator[None]:
-    """Stop the search index refreshing itself, unless a test is about that."""
     if request.node.get_closest_marker("indexes_itself"):
         yield
         return
@@ -368,14 +327,12 @@ def quiet_search_refresh(request: pytest.FixtureRequest) -> Iterator[None]:
 
 @pytest.fixture
 async def job_queue(temp_db: Database) -> JobQueue:
-    """A queue on a real database, with the `jobs` table created."""
     await temp_db.initialize_schema()
     return JobQueue(temp_db)
 
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    """Settings whose directories are all under `tmp_path`, so nothing escapes the test."""
     return Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
 
 
@@ -393,8 +350,6 @@ async def library_store(temp_db: Database, settings: Settings) -> LibraryStore:
 
 @dataclass(frozen=True, slots=True)
 class LibraryRoot:
-    """A root row, and the real directory it points at."""
-
     id: str
     path: Path
 
@@ -403,7 +358,6 @@ class LibraryRoot:
 async def library_root(
     temp_db: Database, content_store: ContentStore, tmp_path: Path
 ) -> LibraryRoot:
-    """A library root: a directory on disk, and the row that says Sift is watching it."""
     directory = tmp_path / "library"
     await asyncio.to_thread(directory.mkdir, exist_ok=True)
 
@@ -414,8 +368,6 @@ async def library_root(
     )
     return LibraryRoot(id=root_id, path=directory)
 
-
-# Raw inserts: the kernel's own tests must not depend on the features built on it.
 
 _EPOCH = 1_700_000_000
 
@@ -428,8 +380,6 @@ class Actors:
 
 @dataclass(frozen=True, slots=True)
 class World:
-    """A library with enough shape to ask every question the resolver can be asked."""
-
     root: str
     root_two: str
     top: str
@@ -448,7 +398,6 @@ class World:
     song: str
 
     def object_id(self, name: str) -> str | None:
-        """Resolve a name from the truth table to the id it was given."""
         if name == "global":
             return None
         return str(getattr(self, name))
@@ -479,7 +428,6 @@ async def actors(temp_db: Database, access: Repository) -> Actors:
 
 
 async def build_world(database: Database, world: World) -> None:
-    """Write the library described by `World` into an already-migrated database."""
 
     async def folder(folder_id: str, root: str, parent: str | None, path: str) -> None:
         await database.execute(
@@ -525,7 +473,6 @@ async def build_world(database: Database, world: World) -> None:
 
 
 async def _build_groups(database: Database, world: World) -> None:
-    """The tag, person, collection, photo set, Site and Username that hold `solo`."""
     await database.execute(
         "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
         (world.tag, "tag", sort_key("tag"), _EPOCH),
@@ -541,7 +488,6 @@ async def _build_groups(database: Database, world: World) -> None:
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
         (world.solo, world.person),
     )
-    # `solo` is the cover too: a cover leaks its item as surely as a count does.
     await database.execute(
         "INSERT INTO collections (id, name, name_sort, cover_asset_id, created_at)"
         " VALUES (?, ?, ?, ?, ?)",
@@ -585,13 +531,11 @@ async def world(temp_db: Database, access: Repository) -> World:
 async def hide(
     database: Database, kind: str, object_id: str, user_id: str, *, hidden: bool = True
 ) -> None:
-    """Hide one thing from one user, straight into the table the resolver reads."""
     statement, params = hidden_row(kind, object_id, user_id, hidden=hidden)
     await database.execute(statement, params)
 
 
 async def grants_of(access: Repository, user_id: str) -> list[Grant]:
-    """Every grant made to one user, as stored: what a test reads after a share or a delete."""
     rows = await access._db.fetch_all(
         "SELECT * FROM acl_grants WHERE subject_user_id = ? ORDER BY id", (user_id,)
     )
@@ -600,7 +544,6 @@ async def grants_of(access: Repository, user_id: str) -> list[Grant]:
 
 @pytest.fixture(scope="session")
 def repo_root() -> Path:
-    """Repository root, resolved via git rather than by counting parent directories."""
     out = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
         capture_output=True,
@@ -612,8 +555,6 @@ def repo_root() -> Path:
 
 
 class FakeClock:
-    """Controllable time source."""
-
     def __init__(self, start: float = 1_700_000_000.0) -> None:
         self._now = start
 
@@ -632,13 +573,6 @@ def fake_clock() -> Iterator[FakeClock]:
 
 @pytest.fixture
 def modify_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A folder made the ordinary way (not `mkdtemp`, which grants Full control) whose rights
-    are Modify alone, as a new folder on another drive gives, and which every user may read.
-
-    An account that may relabel anything (an elevated administrator, as on a hosted test machine)
-    labels such a folder all the same, and no right of the folder's can take that away. There,
-    labels are refused in it as they are for an ordinary account, except in a staging folder,
-    whose rights are its own."""
     from sift.kernel import subprocess_confine as confine
 
     folder = tmp_path / "ordinary"
@@ -673,7 +607,6 @@ def modify_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pat
 
 
 def png_bytes(pixel: bytes = b"\x00\xff\x00\x00") -> bytes:
-    """A minimal but genuine 1x1 PNG: the signature the gate reads, and the IEND it checks for."""
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         body = kind + data
@@ -689,14 +622,11 @@ def png_bytes(pixel: bytes = b"\x00\xff\x00\x00") -> bytes:
 
 
 async def counts_caught_up(database: Database) -> None:
-    """The counts a large write left owed added up, as the app does behind it, in pages."""
     while await visibility_refill.next_page(database, visibility_refill.Paced.largest()):
         pass
 
 
 async def plain_files(database: Database, folder_id: str, count: int) -> None:
-    """`count` more videos and images in a folder that is there, with nothing on them: a library
-    grown by its files alone."""
     async with database.write() as c:
         for index in range(count):
             asset_id = new_id()
@@ -721,7 +651,6 @@ async def plain_files(database: Database, folder_id: str, count: int) -> None:
 
 
 async def alias_from_hidden(db: Database, person_id: str, alias: str, *, hider: str) -> None:
-    """An alias a merge left on this person, of somebody `hider` had in Hidden."""
     gone = new_id()
     await db.execute(
         "INSERT INTO gone_from_hidden (user_id, kind, thing_id, held) VALUES (?, 'person', ?, 1)",

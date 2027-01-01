@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press on part of a task is checked against what the task declares, and a dry run's report
-says what the run would do in plain sentences."""
 
 from __future__ import annotations
 

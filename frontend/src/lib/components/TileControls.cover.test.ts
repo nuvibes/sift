@@ -1,4 +1,3 @@
-/* A heart or stars set elsewhere, told to the wall that holds the row. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { assetState } from '$lib/library/changes.svelte';

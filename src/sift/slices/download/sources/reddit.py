@@ -1,22 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Resolving a Reddit link, which can carry very different media each best fetched a different way.
-
-A Reddit post might embed a RedGIFs clip, be a still-image gallery, or be a video. So this branches at
-resolve time:
-
-1. Embedded RedGIFs (scraped from the post HTML) -> one yt-dlp subprocess item per link.
-2. Still images / galleries (read from the post's public JSON) -> direct items the fetcher streams,
-   each carrying a Reddit referer and the right Accept header (Reddit's media CDN serves an HTML
-   consent page instead of bytes unless a request advertises a media type).
-3. Otherwise -> one subprocess item: yt-dlp for a v.redd.it/redgifs video, else gallery-dl with a
-   yt-dlp fallback.
-
-The scrape and the JSON read go through the guarded browser client with the saved Reddit login (its
-`.json` 403s to an anonymous client), and their outcome feeds the cookie-health killswitch: a run of
-auth failures stops the dead cookie being sent. The subreddit is the username tracked for
-attribution, read from the URL. Every network step is best-effort (any failure just falls through
-to the next path), so a Reddit link always resolves to something.
-"""
 
 from __future__ import annotations
 
@@ -38,19 +20,15 @@ from sift.slices.download.sources.tuning import RunPolicy
 
 _REDDIT_HOSTS = hosts_of("reddit")
 _REDDIT_REFERER = "https://www.reddit.com/"
-# Reddit's media CDN serves an HTML consent page unless a request advertises a matching media type.
+# quirk: Reddit's media CDN serves an HTML consent page unless the request names a matching media type
 _ACCEPT_VIDEO = "video/*,*/*;q=0.8"
 _ACCEPT_GIF = "image/gif,image/*,*/*;q=0.8"
 
 _REDGIFS_EMBED_RE = re.compile(
     r"https?://(?:www\.)?redgifs\.com/(?:watch|ifr|embed)/([A-Za-z0-9]+)", re.IGNORECASE
 )
-# The subreddit (Reddit's tracked username) from a `/r/<sub>/` path segment.
 _SUBREDDIT_RE = re.compile(r"/r/([A-Za-z0-9_]{2,21})(?:[/?#]|$)")
-# The post's own ID, from a `/comments/<id>/` path. Reddit's IDs are short base-36 codes.
 _POST_ID_RE = re.compile(r"/comments/([a-z0-9]{1,12})(?:[/?#]|$)", re.IGNORECASE)
-# A post Reddit hosts a video for is not a still-image post: its `is_video` flag or these hints mark
-# it, and its media is fetched by the yt-dlp route, not by grabbing its preview thumbnail.
 _VIDEO_POST_HINTS = frozenset({"hosted:video", "rich:video"})
 
 RedditMediaKind = Literal["video", "gif", "image"]
@@ -62,15 +40,12 @@ class RedditMedia(NamedTuple):
 
 
 class RedditPost(NamedTuple):
-    """What a post's JSON says about the post itself, for naming its files. Each may be None."""
-
     title: str | None = None
     post_id: str | None = None
     posted: datetime | None = None
 
 
 def handles(url: str) -> bool:
-    """Whether this is a Reddit link this resolver owns (suffix/exact host match)."""
     return host_matches(source_host(url), _REDDIT_HOSTS)
 
 
@@ -80,14 +55,10 @@ def _subreddit_from_url(url: str) -> str | None:
 
 
 def _unescape(url: str) -> str:
-    """Reddit's JSON encodes `&` as `&amp;` in media URLs."""
     return html.unescape(url)
 
 
 def _kind_from_url(url: str) -> RedditMediaKind | None:
-    """The media kind a URL's extension names, or None when it names no media kind (a permalink, a
-    link to another site). Read through the kernel's allowlist, so no second extension list lives
-    here, and a URL the allowlist does not recognize is NOT quietly treated as an image."""
     media_type, _ext = guess_type_and_ext(url, None)
     if media_type in ("video", "gif", "image"):
         return media_type
@@ -95,9 +66,6 @@ def _kind_from_url(url: str) -> RedditMediaKind | None:
 
 
 def _gallery_media(entry: Any) -> RedditMedia | None:
-    """The best media for one gallery item, typed by which source key it came from. A GIF item
-    exposes `s.mp4`/`s.gif` and no `s.u`; the mp4 is preferred so a gif is delivered as playable video
-    (its path still ends `.gif`, so the key it came from is what types it, not the extension)."""
     if not isinstance(entry, dict):
         return None
     source = entry.get("s") or {}
@@ -119,8 +87,6 @@ def _gallery_media(entry: Any) -> RedditMedia | None:
 
 
 def collect_reddit_images(post: Any, out: list[RedditMedia]) -> None:
-    """Append the media found on a Reddit post object (gallery, then a single direct image, then the
-    largest preview), each carrying its kind so the resolver types it correctly."""
     if not isinstance(post, dict):
         return
     if "gallery_data" in post and "media_metadata" in post:
@@ -138,8 +104,6 @@ def collect_reddit_images(post: Any, out: list[RedditMedia]) -> None:
             out.append(RedditMedia(_unescape(direct), kind))
             return
     if post.get("is_video") or post.get("post_hint") in _VIDEO_POST_HINTS:
-        # A video post: leave it for the subprocess (yt-dlp) route rather than delivering its
-        # preview still as "the media": the thumbnail is not what was asked for.
         return
     images = (post.get("preview") or {}).get("images", [])
     if images:
@@ -149,8 +113,6 @@ def collect_reddit_images(post: Any, out: list[RedditMedia]) -> None:
 
 
 def parse_reddit_post(text: str) -> RedditPost:
-    """The post's title, ID and posting time from its `.json` body. Nothing on a shape that is not
-    the expected post listing: a name is a convenience, and it never fails a download."""
     try:
         post = json.loads(text)[0]["data"]["children"][0]["data"]
     except (ValueError, TypeError, KeyError, IndexError):
@@ -174,8 +136,6 @@ def parse_reddit_post(text: str) -> RedditPost:
 
 
 def parse_reddit_json(text: str) -> list[RedditMedia]:
-    """Read a post's `.json` body into its media (crossposts first), deduped by URL with order
-    kept. A shape that is not the expected post listing yields nothing."""
     media: list[RedditMedia] = []
     try:
         data = json.loads(text)
@@ -195,8 +155,7 @@ def parse_reddit_json(text: str) -> list[RedditMedia]:
 
 
 def _media_item(index: int, media: RedditMedia) -> ResolvedItem:
-    """A direct Reddit media item typed by the KIND the collector picked, not the URL extension (a
-    gallery mp4's path lies, ending `.gif`)."""
+    # quirk: Reddit gives a gallery's mp4 an address that ends in .gif
     url, kind = media
     if kind == "video":
         return ResolvedItem(
@@ -216,10 +175,6 @@ def _media_item(index: int, media: RedditMedia) -> ResolvedItem:
             referer=_REDDIT_REFERER,
             accept=_ACCEPT_GIF,
         )
-    # The extension goes through the kernel's allowlist rather than being taken raw from the URL: a
-    # remote host must not get to choose an arbitrary trailing suffix on the staged filename. An
-    # unrecognized or absent one becomes `.jpg`: the ingress gate settles what the bytes really are
-    # regardless.
     _, ext = guess_type_and_ext(url, None)
     return ResolvedItem(
         index=index, url=url, media_type="image", ext=ext or ".jpg", referer=_REDDIT_REFERER
@@ -227,10 +182,6 @@ def _media_item(index: int, media: RedditMedia) -> ResolvedItem:
 
 
 def _reddit_www(url: str) -> str:
-    """Point a reddit.com URL at `www`, its canonical API host, so the reads below resolve without a
-    redirect: the guarded client never follows one. A non-reddit.com host (a `redd.it`/`v.redd.it`
-    short link) is left unchanged; it will simply fail the read and fall through to the subprocess
-    route, which follows the redirect itself."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     if host_matches(host, ("reddit.com",)):
@@ -246,7 +197,6 @@ def _json_url(url: str) -> str:
 async def _scrape_redgifs(
     url: str, cookies: dict[str, str], proxy: str | None, policy: RunPolicy | None
 ) -> list[str]:
-    """Embedded RedGIFs watch URLs from the post HTML, deduped. Best-effort: empty on any failure."""
     with contextlib.suppress(Exception):
         fetched = await curl.guarded_get(
             _reddit_www(url), cookies=cookies or None, proxy=proxy, policy=policy
@@ -260,10 +210,6 @@ async def _scrape_redgifs(
 async def _read_images(
     url: str, cookies: dict[str, str], proxy: str | None, policy: RunPolicy | None
 ) -> tuple[list[RedditMedia], RedditPost]:
-    """The post's media from its public JSON, and what the same body says about the post: one
-    read, so naming a file costs Reddit no second request. A 401/403/429 on a read that CARRIED a
-    login feeds the cookie-health killswitch (a cookieless read's 403 is Reddit's anti-bot wall, not
-    a dead login); a success with a login clears the streak. Best-effort: empty on any failure."""
     with contextlib.suppress(Exception):
         fetched = await curl.guarded_get(
             _json_url(_reddit_www(url)), cookies=cookies or None, proxy=proxy, policy=policy
@@ -287,7 +233,6 @@ async def resolve_reddit(
     proxy: str | None = None,
     policy: RunPolicy | None = None,
 ) -> ResolvedMedia:
-    """Resolve a Reddit URL to its media via the branching above."""
     cookies = (
         load_cookie_jar(cookies_file, "reddit.com")
         if cookie_health.should_use_cookies("reddit.com")
@@ -300,8 +245,6 @@ async def resolve_reddit(
             ResolvedItem.subprocess(source_url=link, backend="ytdlp", index=index)
             for index, link in enumerate(redgifs)
         ]
-        # One request more than the clips need, so a clip is named by the post's title as every
-        # other file from Reddit is, rather than by the clip's own tags.
         _clips, post = await _read_images(url, cookies, proxy, policy)
     else:
         images, post = await _read_images(url, cookies, proxy, policy)
@@ -330,7 +273,6 @@ async def resolve_reddit(
 
 
 def _post_id_from_url(url: str) -> str | None:
-    """The post's ID from a `/comments/<id>/` link, or None for a link shape that carries none."""
     match = _POST_ID_RE.search(urlsplit(url).path)
     return match.group(1) if match else None
 

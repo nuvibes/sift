@@ -1,12 +1,3 @@
-// A rule that colours a glyph names it by a child combinator, so it cannot reach into a button.
-//
-// A glyph inside a button wears the button's ink. A row that tints its own mark with
-// `.list :global(.icon)` tints the glyph of every button in the row as well, and the button
-// cannot win that back: the two selectors weigh the same and load order decides. The rule and
-// the tolerated list are in `lib/glyph-reach.js`.
-//
-// Run: node scripts/check_glyph_reach.js
-
 import { readFile } from 'node:fs/promises';
 
 import { againstKnownGlyphs, glyphReaches } from './lib/glyph-reach.js';

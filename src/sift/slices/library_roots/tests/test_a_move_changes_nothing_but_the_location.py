@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move changes nothing but the location: every table of the library is read before and after,
-and only the rows and columns that say where a file is, or record the move itself, may differ.
-
-The file is given a row in EVERY table that names a file (an `asset_id`, a duplicate pair's
-`asset_a`, a cover, a song's or a product's source), whatever that table is, filled with plain
-values: People, faces, tags, rating, Loop, Collections, Photo Sets, Sites, Usernames, notes, Hidden,
-view history, fingerprints, near-duplicate pairs, products, Smart Search rows, watermarks, songs,
-download and swap provenance, and any table added later. Then four moves run through the real
-engine: a single file by a rule, an archive by a rule, a Move between disks, and Change location
-for its folder.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +9,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Role
 from sift.kernel.content import LibraryStore, Root
 from sift.kernel.content.transfers import Step
@@ -43,11 +32,8 @@ from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.anyio
 
-#: The columns that name a file: a row with any of them is a row about the file.
 NAMES_A_FILE = ("asset_id", "asset_a", "cover_asset_id", "source_asset_id", "from_asset_id")
 
-#: What a move is meant to change, each with why. A whole table is named alone; a column as
-#: "table.column".
 MOVES_THIS = {
     "asset_locations.root_id": "where the file is",
     "asset_locations.rel_path": "where the file is",
@@ -74,7 +60,6 @@ MOVES_THIS = {
     "visibility_moved": "visibility worked out again for the new place",
 }
 
-#: What Change location also changes, and only it: the folder becomes a library folder of its own.
 CHANGE_ALSO = {
     "library_roots": "a library folder is added",
     "root_user_state": "a library folder is added",
@@ -91,7 +76,6 @@ CHANGE_ALSO = {
     "move_rules": "the rule that reached it from above is its own",
 }
 
-#: What a move of a file also writes: its line on App History.
 TOLD_ALSO = {
     "workbench_decisions": "the move's line on App History, which Undo reads",
     "workbench_decision_subjects": "the file that line names",
@@ -100,9 +84,6 @@ TOLD_ALSO = {
     "workbench_press_objects": "the lines of one press, counted",
 }
 
-#: What a guest's App History keeps from the record of acts, built and emptied by its own pages
-#: whenever they run, whatever was pressed: the seeded act of this test is taken in by them
-#: during any of the four moves. A row here follows that record, never a file's place.
 PAGES_EMPTY = {
     "workbench_seen_presses": "the presses in a guest's sight, kept from the record",
     "workbench_seen_owed": "the files whose presses are to be looked at again",
@@ -110,7 +91,6 @@ PAGES_EMPTY = {
     "workbench_seen_build": "how far the first building has come",
 }
 
-#: Empty between two writes, so a row seeded there means nothing.
 SCRATCH = (
     "default_cover_owed",
     "visibility_decided",
@@ -119,20 +99,15 @@ SCRATCH = (
     "visibility_was_list",
 )
 
-#: Columns read back as one of a few words the table does not list, each given one of them: a move
-#: left part way by a stop, whose disks are not here, stays as it is while other files move.
 ONE_OF_A_FEW = {"file_transfers.step": Step.INTENT.value}
 
 
-#: A table's columns and its foreign keys, the table named as a parameter.
 _COLUMNS = "SELECT * FROM pragma_table_info(?)"
 _KEYS = "SELECT * FROM pragma_foreign_key_list(?)"
 _IDENTIFIER = re.compile(r"[a-z_][a-z0-9_]*")
 
 
 def _quoted(*names: str) -> str:
-    """Table or column names read from the library's own `sqlite_master`, each checked to be a
-    plain identifier, quoted and joined."""
     for name in names:
         if not _IDENTIFIER.fullmatch(name):
             raise ValueError(f"not a plain identifier: {name!r}")
@@ -140,22 +115,17 @@ def _quoted(*names: str) -> str:
 
 
 def _marks(count: int) -> str:
-    """As many `?` marks as values."""
     return ", ".join("?" * count)
 
 
 def _sql(template: str, *parts: str) -> str:
-    """The one place a statement here is put together: from `_quoted` names and `?` marks only,
-    since the test reads every table whatever it is called."""
-    return template.format(*parts)  # nosemgrep: sift-no-string-built-sql (names via _quoted)
+    return template.format(*parts)  # nosemgrep: sift-no-string-built-sql
 
 
 REFUSED: dict[str, str] = {}
 
 
 def _seed(path: Path, asset_id: str) -> list[str]:
-    """A row about the file in every table that names one, in plain values, and a row for
-    everything those rows point at; the tables seeded."""
     connection = sqlite3.connect(path)
     seeded: list[str] = []
     try:
@@ -197,7 +167,6 @@ def _insert(
 
 
 def _point_somewhere(connection: sqlite3.Connection, asset_id: str) -> None:
-    """Every row seeded points at a row that is there: a person, a tag, a collection."""
     made: set[tuple[str, str, object]] = set()
     for _round in range(6):
         missing = connection.execute("PRAGMA foreign_key_check").fetchall()
@@ -223,8 +192,6 @@ def _point_somewhere(connection: sqlite3.Connection, asset_id: str) -> None:
 
 
 def _value(table: str, column: tuple[Any, ...], sql: str, asset_id: str) -> object:
-    """A plain value a column takes: the file's id where it names one, the first value a CHECK
-    lists, a number rising with the column's place (an end after its start), or words."""
     position, name, kind, not_null, _default, primary = column
     if name in NAMES_A_FILE:
         return asset_id
@@ -244,7 +211,6 @@ def _value(table: str, column: tuple[Any, ...], sql: str, asset_id: str) -> obje
 
 
 def _snapshot(path: Path, left_out: dict[str, str]) -> dict[str, list[tuple[object, ...]]]:
-    """Every table, its rows sorted, with what a move is meant to change left out."""
     connection = sqlite3.connect(path)
     try:
         out: dict[str, list[tuple[object, ...]]] = {}
@@ -272,7 +238,6 @@ def _snapshot(path: Path, left_out: dict[str, str]) -> dict[str, list[tuple[obje
 
 
 def _changed(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
-    """Each table that differs, as the rows gone and the rows come."""
     out: dict[str, Any] = {}
     for name in sorted(set(before) | set(after)):
         was, now = before.get(name) or [], after.get(name) or []
@@ -303,14 +268,12 @@ async def library(
     temp_db: Database,
     scan: Any,  # noqa: F811
 ) -> Any:
-    """One film and an archive of two pictures in `set/`, scanned and read."""
     (root_path / "set").mkdir(parents=True, exist_ok=True)
     (root_path / "set" / "a.mp4").write_bytes((CORPUS / "accepted.mp4").read_bytes())
     gallery(root_path / "set" / "shoot.zip", ["01.png", "02.png"], tmp_path)
     await scan(root)
     await temp_db.execute("UPDATE assets SET probed_at = 1")
     await temp_db.execute("DELETE FROM jobs WHERE type = ?", (taking_in.PROBE,))
-    # The folder's own marks, which a change of its location keeps.
     await temp_db.execute(
         "UPDATE folders SET keep_local = 1, keep_from_swaps = 1, seen_mtime = 7 WHERE rel_path = 'set'"
     )

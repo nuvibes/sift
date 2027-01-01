@@ -9,18 +9,6 @@ import {
 	type SeededFolder
 } from './seed';
 
-/*
- * A file's History pane: newest first, and a line the moment something is done to the file.
- *
- * The journey: open a real file, open History, put the file in a collection through "Add to", and
- * the pane gains the line at the BOTTOM without being reopened, then a second, which lands under
- * the first. Two, because with one new line "at the bottom" and "at the top" can both be true of a
- * short pane.
- *
- * A real file (`seedPhotos`), because a history is the server's record of what happened to one and
- * a mocked one would only prove the client draws what it is handed.
- */
-
 test.describe.configure({ mode: 'serial' });
 
 const STAMP = Date.now();
@@ -47,15 +35,11 @@ test.afterAll(async ({ browser }) => {
 
 const rows = (page: Page) => page.locator('.history-row');
 
-/** "Add to", then Collection, then the named row: the file's own menu, as a person reaches it. */
 async function addToCollection(page: Page, name: string): Promise<void> {
 	await page.getByRole('button', { name: 'Add to', exact: true }).click();
 	await page.getByRole('menuitem', { name: 'Collection', exact: true }).hover();
 	await expect(page.getByLabel('Filter the Collections list')).toBeVisible();
 	await page.locator('.pick .list .item').filter({ hasText: name }).first().click();
-	/* The pick closes the flyout by itself. NO Escape is pressed on top of that: while the menu
-	   animates out it still counts as open, and an Escape sent then lands on the popout and
-	   closes the very pane this journey reads. */
 	await expect(page.getByRole('menu'), 'the pick did not close the flyout').toHaveCount(0);
 	await expect(page.getByRole('dialog')).toBeVisible();
 }
@@ -73,7 +57,6 @@ test('the History pane reads newest first and gains a line immediately after Add
 		.getByRole('tablist', { name: 'File details' })
 		.getByRole('tab', { name: /^History/ })
 		.click();
-	/* A file that was only scanned may have nothing recorded yet; either answer is a loaded pane. */
 	await expect(
 		sheet
 			.getByRole('tabpanel')
@@ -81,8 +64,6 @@ test('the History pane reads newest first and gains a line immediately after Add
 			.or(sheet.getByText(/^No history for/))
 			.first()
 	).toBeVisible();
-	/* By what each line says, never by how many there are: a file read a moment ago is still
-	   gaining lines from the passes that follow a scan, and they arrive when they arrive. */
 	const line = (name: string) => rows(page).filter({ hasText: name });
 	const placeOf = async (name: string) =>
 		(await rows(page).allInnerTexts()).findIndex((text) => text.includes(name));
@@ -98,7 +79,6 @@ test('the History pane reads newest first and gains a line immediately after Add
 		await placeOf(FIRST)
 	);
 
-	/* The server answers oldest first; the pane turns it round. */
 	const events = (
 		(await (await page.request.get(`/api/assets/${id}/history`)).json()) as {
 			items: { at: string | number | null }[];

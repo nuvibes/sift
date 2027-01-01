@@ -1,4 +1,3 @@
-/* The curve of what is replayed: there while somebody is at the timeline, by pointer or keyboard. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Scrubber from './Scrubber.svelte';

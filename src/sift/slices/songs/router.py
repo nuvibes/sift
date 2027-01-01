@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for songs.
-
-The Photo Sets endpoints' four rules, for the same reasons (see `slices/photo_sets/router.py`):
-
-**A song is shared, so editing one is admin-only.** One `songs` table for the install; renaming,
-merging, deleting and putting files on one change what every user's files say. Reading is open to
-any signed-in user, scoped to what they may see; the heart, the stars and the pin are each
-viewer's own.
-
-**Every read is scoped, including the numbers.** A song is seen through its files: one with no file
-this viewer may see does not exist for them, and its count is of the files they may see.
-
-**Denied and missing are the same answer.** Every refusal is the 404 an unknown id would get.
-
-**Nothing on disk moves.** A file put on a song is one row, and its Music field follows.
-"""
 
 from __future__ import annotations
 
@@ -143,11 +127,6 @@ def _view(song: SongView, *, art: str) -> SongSummary:
 
 
 async def _require_song(access: Repository, viewer: Viewer, song_id: str) -> SongView:
-    """The song, if this viewer may be shown it. 404 otherwise, either way.
-
-    Resolved through the access layer even on admin-only writes, for the reason `_require_set` gives
-    on Photo Sets: a write that could reach a song this viewer is not shown would say it is there.
-    """
     song = await access.visible_song(viewer, song_id)
     if song is None:
         raise _missing()
@@ -155,28 +134,19 @@ async def _require_song(access: Repository, viewer: Viewer, song_id: str) -> Son
 
 
 async def _song_now(access: Repository, viewer: Viewer, song_id: str) -> SongSummary:
-    """The song's own row as a write hands it back."""
     visible = await access.visible_song(viewer, song_id)
     if visible is None:
-        raise _missing()  # pragma: no cover (a write to a song cannot conceal it)
+        raise _missing()  # pragma: no cover
     return _view(visible, art=face_version(viewer.cache_stamp))
 
 
 class SongsNarrowing:
-    """What the SONGS on the wall are: the artists they credit, whether they have a cover, who
-    made them, and (an admin's) what has been shared and held back.
-
-    A song has no owner and no tags of its own, so the wall has neither facet. See
-    `PeopleNarrowing` in the people slice for the repeated-key rule.
-    """
-
     def __init__(
         self,
         artists: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
-        # This viewer's own stars and heart, as on the file wall.
         rating: Annotated[list[str] | None, Query()] = None,
         fav: Annotated[list[str] | None, Query()] = None,
         added: Annotated[list[str] | None, Query()] = None,
@@ -192,7 +162,6 @@ class SongsNarrowing:
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
-        """The picks as the one conjunct the statement takes. See `EntityNarrowing`."""
         return EntityNarrowing.of("song", self.picks, is_admin=viewer.is_admin)
 
 
@@ -252,7 +221,6 @@ async def list_songs(
         narrowing=rows,
         count_narrowed=count == "narrowed",
     )
-    # What each card draws beside its name, read for this page only. See `Repository.card_counts`.
     counts = await access.card_counts(viewer, "song", [song.id for song in page.items])
     art = face_version(viewer.cache_stamp)
     return SongList(
@@ -356,7 +324,6 @@ async def history_of_a_song(
     beside it for why the registry is asked which decisions can never be taken back."""
     await _require_song(access, viewer, song_id)
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # A search is of the words, so it needs every line worded.
     page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_song(
         database, viewer, song_id, final_queues=final, bench=workbench, page=page
@@ -414,7 +381,7 @@ async def rename_song(
     await _require_song(access, viewer, song_id)
     changed = await service.rename(song_id, body.name, actor=Actor.user(viewer.id))
     if not changed.done:
-        raise _missing()  # pragma: no cover (resolved above, so the row is there)
+        raise _missing()  # pragma: no cover
     if changed.files:
         await reindexer.touched_many(changed.files)
     return await _song_now(access, viewer, song_id)
@@ -446,8 +413,6 @@ async def delete_song(
     """Delete the song. Its files stay where they are, keep their music fingerprints and lose the
     name; the index is told which files they were."""
     song = await _require_song(access, viewer, song_id)
-    # Every grant naming it first, so a failure between the two leaves grants naming a song that
-    # is still there rather than grants naming nothing (`CollectionService.delete` says why).
     await access.forget_object(ObjectType.SONG, song_id)
     changed = await service.delete(song_id, actor=Actor.user(viewer.id))
     if changed.files:
@@ -457,7 +422,6 @@ async def delete_song(
 
 
 def _songs_going(body: MergeSongs) -> list[str]:
-    """The set, with the survivor dropped rather than refused. See `_sites_going`."""
     going = [one for one in dict.fromkeys(body.songs) if one != body.into]
     if not going:
         raise HTTPException(
@@ -491,7 +455,7 @@ async def weigh_merging_songs(
     for one in going:
         await _require_song(access, viewer, one)
     weighed = await service.weigh_merge(body.into, going)
-    if weighed is None:  # pragma: no cover (every id was resolved a line ago)
+    if weighed is None:  # pragma: no cover
         raise _missing()
     return _merged(weighed)
 
@@ -520,18 +484,17 @@ async def merge_songs(
         await merge_task.resume(queue, database)
         raise HTTPException(status.HTTP_409_CONFLICT, merging.STILL_MERGING)
     for one in going:
-        # The songs going take their grants with them, as a deleted song's do.
         await access.forget_object(ObjectType.SONG, one)
     actor = Actor.user(viewer.id)
     files = sum([await merge_task.rows_of(database, one) for one in going])
     if files > merge_task.MOST_WHILE_WAITING:
         begun = await merge_task.begin(database, service, into=body.into, going=going, actor=actor)
-        if begun is None:  # pragma: no cover (every id was resolved a line ago)
+        if begun is None:  # pragma: no cover
             raise _missing()
         job_id = await merge_task.start(queue, body.into, actor_id=viewer.id)
         return _merged(begun, job_id=job_id)
     merged = await service.merge(body.into, going, actor=actor)
-    if merged is None:  # pragma: no cover (every id was resolved a line ago)
+    if merged is None:  # pragma: no cover
         raise _missing()
     if merged.files:
         await reindexer.touched_many(merged.files)
@@ -709,7 +672,7 @@ async def rename_artist(
     if reached.total == 0:
         raise _missing()
     if not await service.rename_artist(artist_id, body.name, actor=Actor.user(viewer.id)):
-        raise _missing()  # pragma: no cover (resolved through a song that credits it)
+        raise _missing()  # pragma: no cover
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

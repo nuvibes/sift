@@ -6,13 +6,6 @@ import layoutSource from '../../routes/+layout.svelte?raw';
 import SwapModeKeeper from './SwapModeKeeper.svelte';
 import { KEPT_AS, swapMode } from './mode.svelte';
 
-/*
- * Who swap mode belongs to, and when it ends. Locking Hidden away leaves it: a pick may name a
- * Hidden thing, and the picks are kept in this tab's session storage so a full page load keeps the
- * mode. Signing out throws it away, and the rules sit outside the signed-in shell so the moment
- * the shell comes down is still seen.
- */
-
 let host: HTMLDivElement;
 let drawn: ReturnType<typeof mount> | undefined;
 

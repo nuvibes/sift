@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Removing extra copies by themselves: off until somebody turns it on here, and a confirm
-	 * naming the count before every change into a mode, since each starts a pass. */
 	import { ConfirmDialog, FirstFew, Hint, Problem, Select, ShowMore } from '$lib/components/common';
 	import PathText from '$lib/components/PathText.svelte';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -18,10 +16,8 @@
 
 	const copies = new ExtraCopies();
 	void copies.load();
-	/* A task removing copies changes the library: what it did is read again then. */
 	whenChanged(libraryChanges, () => void copies.load());
 
-	/* What the control shows: the saved mode, or the one being asked about. */
 	let shown = $state<Mode>('off');
 	$effect(() => {
 		shown = copies.view?.mode ?? 'off';
@@ -58,7 +54,6 @@
 		if (asking) await copies.choose(asking);
 	}
 
-	/* Closed without the press: the control goes back to what is saved. */
 	$effect(() => {
 		if (!askOpen && asking) {
 			asking = null;
@@ -66,7 +61,6 @@
 		}
 	});
 
-	/* The copies left, a few at a time, the next page read from the server when a step needs it. */
 	const total = $derived(copies.view?.left_total ?? 0);
 	const steps = new FirstFew(() => total, {
 		held: () => copies.left.length,
@@ -101,7 +95,6 @@
 			<ul class="left">
 				{#each steps.of(copies.left) as one (one.location_id)}
 					<li>
-						<!-- No path where its library is gone: the reason still says why it stayed. -->
 						<PathText path={one.path ?? 'A library folder you removed'} />
 						<span class="why">{stayedFor(one.reason)}</span>
 					</li>

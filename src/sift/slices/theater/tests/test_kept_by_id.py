@@ -1,17 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A saved wall keeps each thing its cells name by id, and reads back under today's names.
-
-A cell's source is typed filter text, and kept as typed it would name a tag by NAME: rename the
-tag and the wall would go on asking for a name nothing has, so the cell would draw nothing and
-still read the old name. These hold both halves through the routes: what is stored, and what is
-read back after a rename.
-"""
 
 from __future__ import annotations
 
-# The stored row is the subject: what the cell KEEPS, read past the route that renames it on the
-# way out, and a tag row seeded without the tag routes. A scratch test library, no application
-# write to race.
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 
 import pytest
@@ -53,7 +43,6 @@ def test_a_cell_is_kept_by_id_and_reads_under_the_name_it_has_today(client: Test
     stored = _stored_sources(client)
     assert harbour in stored[0]
     assert "Harbour" not in stored[0]
-    # A name that names nothing is kept as it was typed: there is no id to keep.
     assert stored[1] == "people:nobody-by-that-name"
 
     with sqlite3.connect(
@@ -78,7 +67,6 @@ def test_changing_a_wall_keeps_its_cells_by_id_too(client: TestClient) -> None:
 
 
 def test_the_answer_to_a_save_is_the_wall_as_the_list_reads_it(client: TestClient) -> None:
-    """What was sent may be an old spelling the save repairs, so it is never handed back."""
     sign_in(client)
     _tag(client, "Harbour")
     sent = wall(cells=[cell('tags:"-Harbour" media:video'), cell("tags:Harbour dusk")])
@@ -92,7 +80,6 @@ def test_the_answer_to_a_save_is_the_wall_as_the_list_reads_it(client: TestClien
 
 
 def test_a_deleted_thing_stays_an_id_and_matches_nothing(client: TestClient) -> None:
-    """The id is what the text has to say about a thing that is gone; no name is invented."""
     sign_in(client)
     harbour = _tag(client, "Harbour")
     assert client.post(ARRANGEMENTS, json=wall(cells=[cell("tags:Harbour"), cell()])).status_code
@@ -122,5 +109,4 @@ def test_an_old_refusal_sent_by_a_page_opened_before_an_update_is_kept_on_the_to
     stored = _stored_sources(client)
     assert stored[0] == f"-tags:{harbour} media:video"
     assert sorted(stored[1].split()) == sorted([f"-tags:{harbour}", f"-tags:{dusk}"])
-    # A name that begins with a minus names its own thing, and one naming nothing is left.
     assert stored[2:] == [f"tags:{dashed}", 'tags:"-nowhere"']

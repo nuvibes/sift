@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The header's Add as Person, over the whole page and over the whole group. The naming field lives
- * on the bar, which rises over a selection, and a header row arrives with nothing picked: each item
- * has to raise the bar with its faces counted and the picker open. The server's answers are faked.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -107,7 +102,6 @@ it('opens the picker over every face on this page', async () => {
 	await choose(/All 3 on this page/);
 	await vi.waitFor(() => expect(count()).toBe('3 faces selected'), { interval: 1 });
 	expect(document.querySelector('input[aria-label="Filter the people list"]')).not.toBeNull();
-	// What will be named wears the ring.
 	expect(host.querySelectorAll('.face[aria-pressed="true"]')).toHaveLength(3);
 });
 

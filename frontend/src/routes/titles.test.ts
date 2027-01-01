@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A tab says which page it holds, by the name the rail and the page's heading use. */
 import { existsSync, readFileSync } from 'node:fs';
 
 import { expect, it } from 'vitest';
 
 import { RAIL_NAV } from '$lib/components/shell/nav';
 
-/** Pages of their own that a phone or another window reaches, and no row of the rail. */
 const ELSEWHERE = [
 	{ href: '/library', label: 'Library' },
 	{ href: '/more', label: 'More' },

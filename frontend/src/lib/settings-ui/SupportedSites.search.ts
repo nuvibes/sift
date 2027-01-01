@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a pasted link will do, per Site: the words, and what somebody can type to find them. */
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -16,7 +15,6 @@ export const COPY = {
 	partialSays: 'You can download public files without cookies, but other files need them.',
 	notNeededSays: 'You can download everything without cookies.',
 	unreachable: "Sift isn't responding. Check that it's still running.",
-	/* What Show N more counts under the table. */
 	noun: 'Sites',
 	columns: {
 		site: 'Site',

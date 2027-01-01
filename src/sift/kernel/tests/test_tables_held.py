@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The work before a commit asks the schema which of its tables a connection holds: once for all
-of them, again while one is missing, and again after one went."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ Library = tuple[FixtureLibrary, Database]
 
 @pytest.fixture
 async def library(tmp_path: Path) -> AsyncIterator[Library]:
-    """A library no write of this connection has settled yet."""
     lib = await fixture_library(60, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
@@ -33,7 +30,6 @@ async def library(tmp_path: Path) -> AsyncIterator[Library]:
 
 @pytest.fixture
 def heard(library: Library, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every statement any connection is asked, in order."""
     asked: list[str] = []
     for name in ("execute", "execute_fetchall"):
         inner = getattr(aiosqlite.Connection, name)
@@ -78,7 +74,7 @@ async def test_a_table_missing_is_asked_for_until_a_step_adds_it(
             assert await tables_held.holds(connection, "visibility_owed")
             assert _of_the_schema(heard) == 0
             for table in ("visibility_move", "visibility_owed"):
-                # nosemgrep: sift-no-string-built-sql (the test's own table names)
+                # nosemgrep: sift-no-string-built-sql
                 await connection.execute(f"DROP TABLE {table}")
             tables_held.forget(connection)
             assert not await tables_held.holds(connection, "visibility_move")
@@ -87,7 +83,6 @@ async def test_a_table_missing_is_asked_for_until_a_step_adds_it(
 
 
 async def test_a_table_dropped_since_stops_no_write(library: Library) -> None:
-    """An older record's step drops the owed totals and makes them anew."""
     lib, database = library
     await database.execute(*hidden_row("asset", lib.asset, lib.admin))
     await database.execute("DROP TABLE workbench_totals_owed")

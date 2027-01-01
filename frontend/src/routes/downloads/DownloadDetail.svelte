@@ -1,14 +1,12 @@
 <script lang="ts" module>
 	import type { DownloadItem as Item } from './queue.svelte';
 
-	/** What the detail can reach: which of the page's handlers it was handed. */
 	export interface DetailCan {
 		cookies?: boolean;
 		retry?: boolean;
 		resume?: boolean;
 	}
 
-	/** The fixes the opened detail offers for a download, by the ids the row's verbs use. */
 	export function detailOffers(
 		item: Item,
 		sentence: string | null | undefined,
@@ -28,7 +26,6 @@
 </script>
 
 <script lang="ts">
-	/* Everything about one download that is not worth a column. */
 	import { AssetLink, Button, FirstFew, Problem, ShowMore } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import { whenText } from '$lib/components/common';
@@ -43,30 +40,22 @@
 	interface Props {
 		item: DownloadItem;
 		now: number;
-		/** Why it failed, in words, chosen from the error code on the server. */
 		sentence?: string | null;
-		/** The same failure as the machine said it, for a bug report and for a search. */
 		raw?: string | null;
 		oncookies?: (site: string) => void;
 		onretry?: (id: string) => void;
-		/** Let a held download go again, from where it stopped. */
 		onresume?: (id: string) => void;
 		onopen?: (assetId: string) => void;
-		/** The file this produced has since been deleted. Nothing here may lead anywhere. */
 		gone?: boolean;
 	}
 
 	let { item, sentence, raw, oncookies, onretry, onresume, onopen, gone = false }: Props = $props();
 
-	/* Everything one paste put in the library, for a download that produced more than one file:
-	   a gallery, a playlist. */
 	type DownloadFiles = components['schemas']['DownloadFiles'];
 	type DownloadFile = DownloadFiles['files'][number];
 	type LeftOut = DownloadFiles['left_out'][number];
 	const manyFiles = $derived(item.status === 'done' && (item.progress?.total_files ?? 0) > 1);
 	let files = $state<DownloadFile[] | null>(null);
-	/* The files the link offered and the download left out, each with why. A row from before Sift
-	   kept which they were has only their count. */
 	const lost = $derived(
 		['done', 'duplicate'].includes(item.status) ? (item.files_left_out ?? 0) : 0
 	);
@@ -101,15 +90,12 @@
 		})
 	);
 
-	/** Held by somebody, with what was fetched still on disk. */
 	const held = $derived(item.status === 'paused');
 
-	/* Why a row still to run is held, such as a disk too full. */
 	const waiting = $derived(
 		item.status === 'queued' || item.status === 'running' ? (item.waiting ?? '') : ''
 	);
 
-	/* What the failure COST, which the sentence does not say. */
 	const consequence = $derived(
 		item.status === 'blocked'
 			? 'You need to add cookies for this Site before you can download from it.'
@@ -118,16 +104,12 @@
 
 	const shownUrl = $derived(item.shown_url ?? item.url ?? '');
 
-	/* WHOSE IP IT USED: your own, or a tunnel's. One label and its value. */
 	const tunnel = $derived(item.via && item.via.toLowerCase() !== 'direct' ? item.via : null);
 
-	/* The download folder, by name and by path: the server's answer, `folder` on the row. */
 	const folder = $derived(item.folder ?? null);
 
 	const named = $derived(item.filename ?? item.remembered_filename ?? '');
 
-	/* What the folder line is called: "Saving to" while it is saving, "Saved to" once it landed,
-	   "Save to" otherwise. */
 	const toFolder = $derived(destinationWord(item.status));
 
 	function copyDetails() {
@@ -140,7 +122,6 @@
 
 <div class="detail">
 	{#if held}
-		<!-- A held download, and the one question it raises answered before anything else. -->
 		<div class="held">
 			<p class="consequence">Paused. Resume continues from where the download stopped.</p>
 			<div class="fixes">
@@ -154,7 +135,6 @@
 	{/if}
 
 	{#if waiting}
-		<!-- Held for room on a full disk: why, before anything else. -->
 		<div class="waits">
 			<p class="consequence">{waiting}</p>
 		</div>
@@ -162,13 +142,9 @@
 
 	{#if failing && sentence}
 		<div class="failure">
-			<!-- The app's own failure line, so a download that failed looks like every other thing
-			     in Sift that failed rather than like this screen's idea of one. -->
 			<Problem message={sentence} />
 			<p class="consequence">{consequence}</p>
 			{#if raw}
-				<!-- Shown, not hidden: it is what a bug report needs and what a search matches on
-				     when the wording of the sentence above changes. -->
 				<p class="raw">{raw}</p>
 			{/if}
 			<div class="fixes">
@@ -194,13 +170,8 @@
 			<dt>Link</dt>
 			<dd>
 				{#if gone || !item.url}
-					<!--
-						Not a link once the file is gone: the address is what it WAS fetched from, and
-						offering to open it reads as offering the file back.
-					-->
 					<span class="address gone">{shownUrl}</span>
 				{:else}
-					<!-- The address, as it was pasted, and it opens. -->
 					<a
 						class="address"
 						href={item.url}
@@ -224,9 +195,6 @@
 		</dd>
 
 		{#if tunnel}
-			<!-- Two facts, each under its own true label: the tunnel by name, and the address of the
-			     SERVER it went out through. Under the tunnel's name alone that address would read as
-			     the address the site saw, which a provider may send out of a different machine. -->
 			<dt>Tunnel</dt>
 			<dd>{tunnel}</dd>
 			{#if item.via_address}
@@ -242,14 +210,9 @@
 			<dd>{item.via ? 'Your own' : 'Not recorded'}</dd>
 		{/if}
 
-		<!-- Past tense once there is a file there, present tense only while bytes are moving, and
-		     the folder it WOULD use for everything else: a failed or waiting download is not
-		     saving anything. -->
 		<dt>{toFolder}</dt>
 		<dd>
 			{#if folder}
-				<!-- The name, then where it is on disk: two folders can share a name, and the path is
-				     what somebody types into their own file manager to go and look. -->
 				<span class="folder">{folder.name}</span>
 				{#if folder.path}<span class="where">{folder.path}</span>{/if}
 			{:else}
@@ -316,7 +279,6 @@
 			<dt>File</dt>
 			<dd>
 				{#if item.asset_id && !gone}
-					<!-- Over THIS page, through `AssetLink`. -->
 					{#if onopen}
 						<Button tone="link" onclick={() => onopen?.(item.asset_id ?? '')}>{named}</Button>
 					{:else}
@@ -331,15 +293,12 @@
 </div>
 
 <style>
-	/* Indented past the mark so it reads as belonging to the row above it rather than as a row
-	   of its own. */
 	.detail {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
 		margin-block-end: var(--space-2);
 		padding: var(--space-3) var(--space-4);
-		/* The card's light (see `--sift-card`). It has no border, so the fill is the whole of it. */
 		background: var(--sift-card);
 		border-radius: var(--radius-md);
 		color: var(--sift-ink-2);
@@ -364,7 +323,6 @@
 		font: var(--text-data);
 	}
 
-	/* Buttons on the right of what they are about, which is this card. */
 	.fixes {
 		display: flex;
 		justify-content: flex-end;
@@ -372,13 +330,9 @@
 		gap: var(--space-2);
 	}
 
-	/* Term and value in two columns, so every value starts in the same place and the pairs read
-	   as pairs rather than as a run of sentences. */
 	.facts {
 		display: grid;
 		grid-template-columns: max-content 1fr;
-		/* On one line of print: the term is the smaller type, so aligned by its top it would sit
-		   above the value it names. */
 		align-items: baseline;
 		gap: var(--space-1) var(--space-3);
 		margin: 0;
@@ -395,8 +349,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The tunnel's name and the server it went out through, side by side and wrapping as a pair:
-	   the address never splits, it is one control. */
 	.via {
 		display: inline-flex;
 		flex-wrap: wrap;
@@ -404,8 +356,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The folder's name on its own line and its path under it, quieter: the name is what is
-	   read, the path is what tells two of one name apart. */
 	.folder,
 	.where {
 		display: block;
@@ -416,13 +366,11 @@
 		font: var(--text-body-sm);
 	}
 
-	/* A file that is gone: struck through and never a link. There is nothing at the end of it. */
 	.gone {
 		text-decoration: line-through;
 		color: var(--sift-ink-3);
 	}
 
-	/* The ink steps over --dur-instant rather than snapping. */
 	.address {
 		color: var(--sift-ink-3);
 		text-decoration: none;
@@ -452,7 +400,6 @@
 		text-decoration: underline;
 	}
 
-	/* Why each file was left out, under its name and quieter. */
 	.reason {
 		display: block;
 		margin: 0;
@@ -468,15 +415,11 @@
 		gap: var(--space-1);
 	}
 
-	/* A downloaded name is often one unbroken token (a site's id and an extension), and at a
-	   phone's width it would run past the detail's edge; it breaks anywhere to stay in the box. */
 	.files :global(:is(.btn.link, a)) {
 		overflow-wrap: anywhere;
 		text-align: start;
 	}
 
-	/* On a phone the album's files are a list of rows a finger tall: packed close, each name's
-	   reach would run into the next name and a press between two would open the lower one. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.files li {
 			display: flex;
@@ -484,7 +427,6 @@
 			min-block-size: var(--touch-target);
 		}
 
-		/* And the list stands clear of the File link under it, whose reach is a ring too. */
 		.files {
 			margin-block-end: var(--space-3);
 		}

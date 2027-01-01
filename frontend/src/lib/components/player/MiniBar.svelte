@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * The Audio player's strip, in every player bar's shape: the scrub line on top; under it the
-	 * transport at the start, the panel's own small picture centred, the sound and the ways out at
-	 * the end. Docked on a phone: the picture, the name, Play, back to full size and close.
-	 */
 	import { untrack } from 'svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Separator from '$lib/components/common/Separator.svelte';
@@ -28,11 +23,9 @@
 	interface Props {
 		asset: NonNullable<typeof mini.asset>;
 		docked: boolean;
-		/** Whether the transport has anything in it; an empty one is not drawn. */
 		transportHolds: boolean;
 		concealed: boolean;
 		showsPicture: boolean;
-		/** The word the panel's strip uses for what it holds, said for a Hidden file. */
 		holding: string;
 		playing: boolean;
 		player: ReturnType<typeof Player> | null;
@@ -61,10 +54,8 @@
 
 	const HIDDEN_REASON = 'This file is hidden';
 
-	/* Where the clip is, on the scrub line: a clip whose length is known. */
 	const timed = $derived(!concealed && !showsPicture && length > 0);
 
-	/* The docked strip's name, asked for by id; never for a Hidden file, which is named as hidden. */
 	let named = $state('');
 	$effect(() => {
 		const id = concealed || !docked ? null : asset.id;
@@ -80,7 +71,6 @@
 		});
 	});
 
-	/* A change elsewhere: the docked name is asked again. A file gone leaves through the panel. */
 	whenChanged(libraryChanges, () => {
 		const id = asset.id;
 		if (concealed || !docked) return;
@@ -93,9 +83,6 @@
 	});
 </script>
 
-<!-- The scrub line along the top, as every player bar draws it: the time so far at its start, the
-     length at its end. Dimmed, never removed, where there is no playhead. First in the markup, so
-     Tab reaches it before the presses, as it does on the other bars. -->
 <div class="bar-timeline">
 	<ScrubLine
 		position={playedTo}
@@ -115,7 +102,6 @@
 	</span>
 {/if}
 {#if transportHolds}
-	<!-- The transport every player bar draws; Play alone on the docked strip. -->
 	<div class="transport" class:docked>
 		<Transport
 			{playing}
@@ -143,8 +129,6 @@
 {/if}
 <div class="ends" class:docked>
 	{#if !docked}
-		<!-- How loud, as the player's own bar says it; dimmed on a Hidden clip, so the strip keeps
-		     its shape. -->
 		{@const muted = player?.isMuted() ?? false}
 		{@const muteWords = concealed ? HIDDEN_REASON : muted ? ACTS.unmute : ACTS.mute}
 		<div class="volume" role="group" aria-label="Volume">
@@ -184,8 +168,6 @@
 			/>
 		</Tooltip>
 	{/if}
-	<!-- I takes the docked strip to full size and the floating strip to the mini player, so the key
-	     is shown only where it does what the button does. -->
 	<Tooltip label={ACTS.fullSize} shortcut={docked ? keyOf('fullSize', 'mini') : undefined}>
 		<Button tone="ghost" icon="open_in_full" aria-label={ACTS.fullSize} onclick={onexpand} />
 	</Tooltip>
@@ -195,8 +177,6 @@
 </div>
 
 <style>
-	/* Each part stands in a named area of MiniPlayer's grid ('line' on top; 'transport', 'start' and
-	   'ends' under it; docked, 'picture' and 'title' at the start). */
 	.volume {
 		display: flex;
 		align-items: center;
@@ -226,7 +206,6 @@
 		gap: var(--space-1);
 	}
 
-	/* The docked strip's name, after the picture: the one part that gives way. */
 	.named {
 		grid-area: title;
 		display: flex;
@@ -242,15 +221,12 @@
 		color: var(--sift-ink);
 	}
 
-	/* The scrub line, the strip's whole width inside its padding. */
 	.bar-timeline {
 		grid-area: line;
 		align-self: center;
 		min-inline-size: 0;
 	}
 
-	/* The Audio player: the scrub line shares the bar's columns (a clock, the picture, the
-	   transport, the ends, a clock), so the row under it starts and ends where the timeline does. */
 	:global(.mini.bar:not(.docked)) > .bar-timeline {
 		display: grid;
 		grid-template-columns: subgrid;
@@ -272,7 +248,6 @@
 		grid-column: 5;
 	}
 
-	/* No clock: the timeline starts where the picture does, one gap in. */
 	:global(.mini.bar:not(.docked)) > .bar-timeline > :global(.scrub-line:not(.clocked)) {
 		padding-inline: var(--space-3);
 	}

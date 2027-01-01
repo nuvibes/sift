@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One face: its picture and cover, a Yes or a No on it, and one group's faces set aside or
-brought back."""
 
 from __future__ import annotations
 
@@ -62,8 +60,6 @@ async def face_crop(
     path = await service.stored_picture(crop_path)
     if path is None:
         raise _missing()
-    # A crop is never rewritten, so its address can be kept without asking; concealed, it is
-    # refused regardless, so shutting the vault takes effect on the next use.
     return await serve_file(
         request,
         path,
@@ -104,9 +100,6 @@ async def face_cover(
             concealed=seen.concealed,
         ),
     )
-
-
-# --- deciding ------------------------------------------------------------------------------------
 
 
 @router.post("/faces/{track_id}/confirm", dependencies=[Depends(csrf_protect)])
@@ -159,9 +152,6 @@ async def reject_face(
     return FacesRefused(changed=done.changed, decision_id=done.decision_id or None)
 
 
-# ADMIN, like every way of reading the review queue (a comment, since a route's docstring is its
-# published OpenAPI description): a pile's membership is the grouping itself, a fact about the
-# review queue. The viewer scope in the service is the second half for an admin with Hidden shut.
 @router.get("/faces/groups/{pile_id}/tracks")
 async def pile_tracks(
     pile_id: str,

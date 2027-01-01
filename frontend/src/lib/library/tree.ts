@@ -1,5 +1,4 @@
 import type { components } from '$lib/api/schema';
-/* Turning the flat list of folders the server sends into the tree the browser draws. */
 
 export type Folder = components['schemas']['FolderView'];
 
@@ -12,12 +11,10 @@ export interface FolderNode {
 	restricted_here?: boolean;
 	guests_off?: boolean;
 	hidden?: boolean;
-	/** The folder's own "Don't enrich" (`local`) or "Don't swap", reaching every file inside. */
 	refused?: 'local' | 'swap';
 	children?: FolderNode[];
 }
 
-/** The tree, from the flat list. */
 export function buildTree(folders: readonly Folder[]): FolderNode[] {
 	const nodes = new Map<string, FolderNode>();
 	for (const folder of folders) {
@@ -45,7 +42,6 @@ export function buildTree(folders: readonly Folder[]): FolderNode[] {
 
 		const parent = folder.parent_id === null ? undefined : nodes.get(folder.parent_id);
 		if (!parent) {
-			// No parent at all, or a parent this viewer cannot see. Both belong at the top.
 			roots.push(node);
 			continue;
 		}

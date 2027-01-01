@@ -1,5 +1,3 @@
-/* What the Backup pane holds when the server refuses, or stops answering part way. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), show: vi.fn() }));
@@ -47,7 +45,6 @@ it('ends quietly when the result of a finished backup cannot be read, but lists 
 			return { backups: [listed], recycle_bin: false, folder: 'D:/backups' };
 		}
 		if (path === '/backup/kept') return keeping();
-		// The follow asks for a page of tasks; the look at how it ended asks for one.
 		if (options?.query?.limit === 1) throw new Error('offline');
 		return { jobs: [{ id: 'j1', state: 'done', progress: 1 }], total: 1 };
 	});

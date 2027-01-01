@@ -1,12 +1,3 @@
-/*
- * The ledger: every person, site and tag a stash-box has been agreed to know. A record rather than
- * a decision.
- *
- * What is held is what a reader could not check for themselves. The two numbers on this screen
- * count different things (the Browse link counts files carrying what a box said, the rows below
- * count subjects), and they would read as a disagreement unless the screen says which is which.
- * That sentence is why the panel has a bar at all.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -34,7 +25,6 @@ function link(over: Record<string, unknown> = {}) {
 	};
 }
 
-/** One run of a line as the wire sends it: every field present, as the server writes them. */
 function piece(text: string, over: Record<string, unknown> = {}) {
 	return { text, kind: null, id: null, href: null, gone: false, rest: [], lead: '', ...over };
 }
@@ -76,11 +66,6 @@ it('draws a row per link, with which box said it', async () => {
 });
 
 it('names the kind of thing each row is, for anybody who cannot see the glyph', async () => {
-	/*
-	 * The row's only statement of its kind is an icon, labelled by the app's tooltip rather than a
-	 * `title` attribute, which the operating system draws in its own typeface and a keyboard cannot
-	 * reach. `gate:chrome` refuses `title`; this is the half a gate cannot see.
-	 */
 	mocks.get.mockResolvedValue(ledger({ items: [link({ subject: 'site' })] }));
 
 	await draw();
@@ -99,19 +84,14 @@ it('says the other name a box goes by, and never twice', async () => {
 	document.body.append(host);
 	mocks.get.mockResolvedValue(ledger({ items: [link({ known_as: 'Nadia Vance' })] }));
 	await draw();
-	// The same name twice is a row saying "Nadia Vance as Nadia Vance".
 	expect(words(host)).not.toContain('as Nadia Vance');
 });
 
 it('says which number counts files and which counts subjects', async () => {
-	/* The Browse column counts FILES and these rows count SUBJECTS. Two numbers on one screen that
-	   do not match, with nothing saying why, read as one of them being wrong. */
 	mocks.get.mockResolvedValue(ledger({ files: 595 }));
 
 	await draw();
 
-	// `words` collapses the whitespace: what is asserted is the sentence, not where prettier
-	// chose to wrap it.
 	expect(words(host)).toContain('595 files have details from a stash-box');
 	expect(words(host)).toContain('People, Sites and Tags linked to a stash-box');
 });
@@ -133,8 +113,6 @@ it('says nothing has been enriched rather than drawing an empty list', async () 
 });
 
 it('says so when the ledger could not be read, rather than looking empty', async () => {
-	/* An empty wall and a failed read look identical, and the difference is whether there is
-	   anything to do about it. */
 	mocks.get.mockRejectedValue(new Error('nope'));
 
 	await draw();
@@ -143,9 +121,6 @@ it('says so when the ledger could not be read, rather than looking empty', async
 });
 
 it('reads which kind it shows from the address, so the way back keeps it', async () => {
-	/* The kind decides which list the row in `from` is a place in. Held in memory it would be
-	   lost on the way back, and the anchor looked for in the other list. A word that is not a kind is
-	   no kind at all: `toString` included, which `in` would have taken off the prototype. */
 	const { page } = await import('$app/state');
 	const was = page.url;
 	try {
@@ -164,8 +139,6 @@ it('reads which kind it shows from the address, so the way back keeps it', async
 });
 
 it('publishes a pager to the frame and takes it back down', async () => {
-	/* The band is drawn by the frame's foot, not here, so a panel that published one and never
-	   withdrew it would leave it under the next screen, counting a list that is not on it. */
 	const onpaging = vi.fn();
 	mocks.get.mockResolvedValue(ledger({ total: 120 }));
 
@@ -180,12 +153,6 @@ it('publishes a pager to the frame and takes it back down', async () => {
 	expect(onpaging).toHaveBeenLastCalledWith(null);
 });
 
-/** The caret on a row, found by what it is FOR.
- *
- * Not `button[aria-expanded]` alone: the kind picker above the list is a `Select`, and its trigger
- * carries the same attribute, so a bare query would answer the bar's control and every press would
- * go to the wrong thing while reading perfectly plausibly.
- */
 function caret(): HTMLButtonElement | null {
 	return [...host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((one) =>
 		one.getAttribute('aria-label')?.includes('what StashDB wrote')
@@ -193,12 +160,6 @@ function caret(): HTMLButtonElement | null {
 }
 
 it('says what the enrichment filled in, value by value, behind the caret', async () => {
-	/*
-	 * Each row can say what came of the link, behind a press rather than on the row: this is a
-	 * record of hundreds, and a list of fields on every line would be a wall of text where the
-	 * point is the column of names. What it says is the SERVER'S line, drawn and never built here:
-	 * every field with the value it took, a username as a way to its person.
-	 */
 	mocks.get.mockResolvedValue(
 		ledger({
 			items: [
@@ -231,8 +192,6 @@ it('says what the enrichment filled in, value by value, behind the caret', async
 });
 
 it('draws the line the server sent, and builds none of its own', async () => {
-	/* The words are the server's; a row builds no sentence of its own from a null list and says
-	   only what `said` says. */
 	mocks.get.mockResolvedValue(
 		ledger({
 			items: [

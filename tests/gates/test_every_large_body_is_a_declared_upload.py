@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every route allowed a body past the JSON cap is one that reads a form, and every route that reads
-a form is listed with the most it takes, so a large body is never let in by a header's say-so."""
 
 from __future__ import annotations
 
@@ -25,8 +23,6 @@ from sift.testing.routes import leaf_routes
 
 pytestmark = pytest.mark.unit
 
-#: Every route allowed more than `MAX_BODY_BYTES`, and the most each takes. A change here is a
-#: change to what a signed-in caller may make Sift read.
 ALLOWED_MORE = {
     ("POST", "/api/backup/restore"): body_cap.LARGE_FILE,
     ("POST", "/api/libraries/import"): body_cap.LARGE_FILE,
@@ -46,7 +42,6 @@ ALLOWED_MORE = {
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The real application, for its route table only."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
@@ -86,7 +81,6 @@ def test_every_route_allowed_a_large_body_reads_a_form_and_every_form_is_allowed
 
 
 def test_a_large_body_is_a_guests_only_where_the_route_is(app: FastAPI) -> None:
-    """The body is on disk before a route refuses its caller, so the cap has to know who it is for."""
 
     def admins_only(dependant: Dependant) -> bool:
         return dependant.call is require_admin or any(map(admins_only, dependant.dependencies))

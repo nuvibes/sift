@@ -7,7 +7,6 @@
 		none: 'No Swaps in progress.',
 		cannotLoad: "Sift couldn't load your Swaps.",
 		again: 'Try again',
-		/* A host's swap before anyone has joined: there is no device to name yet. */
 		started: 'Waiting for someone to join',
 		joined: 'You joined',
 		send: 'You send files.',
@@ -28,10 +27,6 @@
 
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this install's real swaps. */
-	/*
-	 * Every swap started and not ended, as the server lists them. A swap is held by the server, so
-	 * any admin's browser can go back to any of them.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -53,13 +48,11 @@
 	import { deviceWords } from './manifest';
 	import { gaveUp, runningSwaps, type RunningSwap } from './swap';
 
-	/** The fewest one read asks for. */
 	const PAGE = 25;
 
 	let running = $state<RunningSwap[] | null>(null);
 	let total = $state(0);
 	let problem = $state<string | null>(null);
-	/* Read with the list: when each started, said against it. */
 	let now = $state(Date.now() / 1000);
 	const listed = new FirstFew(() => total, {
 		held: () => running?.length ?? 0,
@@ -79,7 +72,6 @@
 	}
 
 	onMount(() => void read());
-	/* A swap moving on or ending is a task changing. */
 	whenChanged(jobChanges, new WalkingPace(() => read()));
 
 	function nameOf(one: RunningSwap): string {
@@ -90,7 +82,6 @@
 		);
 	}
 
-	/* Which way the files go. The side that joined learns it only once it is connected. */
 	function wayOf(one: RunningSwap): string | null {
 		if (one.role === 'guest' && one.state === 'waiting') return null;
 		if (one.two_way && !one.only) return RUNNING_WORDS.both;

@@ -1,5 +1,3 @@
-/* The pile of fields two answers differ about, and what taking one of them does. */
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -49,18 +47,13 @@ beforeEach(() => {
 });
 
 it('reads the pile out of the answer rather than handing the answer back', async () => {
-	// Every other screen here takes a list. A caller that had to reach through a wrapper is a
-	// caller that has to know the wrapper is there, and the next one will forget.
 	mocked.get.mockResolvedValue({ disagreements: [row()] });
 
 	expect(await disagreements()).toEqual([row()]);
-	// The signal travels even when there is none: the store's one call site is the panel's, which
-	// hands its abort signal down, and a second spelling for the signal-less case is a second call.
 	expect(mocked.get).toHaveBeenCalledWith('/stash-boxes/disagreements', { signal: undefined });
 });
 
 it('sends the whole of what identifies one row, and no more', async () => {
-	// Four parts, because a disagreement is a FIELD on a subject as one box sees it.
 	mocked.post.mockResolvedValue({ files: 0, fields: 1, created: 0, decision_id: 'd-1' });
 
 	await settle(row(), true);
@@ -77,8 +70,6 @@ it('sends the whole of what identifies one row, and no more', async () => {
 });
 
 it('still sends the decision when the answer is to keep what is already there', async () => {
-	// The one that looks like it could be skipped. Nothing is written either way, but the row only
-	// leaves the pile because the server was told: the list is worked out on every read.
 	mocked.post.mockResolvedValue({ files: 0, fields: 0, created: 0, decision_id: 'd-2' });
 
 	await settle(row(), false);

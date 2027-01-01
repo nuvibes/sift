@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kernel's writes that a screen draws tell whoever is drawing it.
-
-One test per writer that says so itself. Each subscribes a window that did not make the change,
-makes it, and reads what that window was told: a Site, a Username or a person made, a file put
-under one, a folder given or taken back, a library added or moved, a folder moved or forgotten, a
-file's record written, a run closing, a tidying done, a tunnel measured for hosting. Where a write
-changes nothing, the window hears nothing, because a re-read for a change that never happened is
-the noise the change bus exists to avoid.
-"""
 
 from __future__ import annotations
 
@@ -16,8 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# Imported for their side effect: registering the tables the stash-boxes keep, so a kernel
-# database has them.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.composition import LibraryFiling, LibraryNaming
@@ -42,7 +31,6 @@ from sift.testing.fixtures import World
 
 pytestmark = pytest.mark.anyio
 
-#: Any id at all. What these writes reach is every admin, settled at the moment of sending.
 ANOTHER_WINDOW = "01HX00000000000000000WIN2"
 BOX = "01HX0000000000000000000503"
 AT = 1_700_000_000
@@ -50,18 +38,11 @@ AT = 1_700_000_000
 
 @pytest.fixture
 async def told(temp_db: Database) -> AsyncIterator[ChangeBus]:
-    """A bus the writes below are heard on, put back afterwards so no later test collects them.
-
-    The database is brought to its schema first, so a write reached without the world's own
-    building has its tables."""
     await temp_db.initialize_schema()
     bus = ChangeBus()
     changes.listens(bus)
     yield bus
     changes.listens(None)
-
-
-# --- the catalog -----------------------------------------------------------------------------
 
 
 async def test_a_site_made_tells_every_admin_and_a_site_found_tells_nobody(
@@ -163,7 +144,6 @@ async def test_the_marks_on_a_person_tell_every_admin(
         "INSERT INTO stash_boxes (id, name, endpoint, created_at, slug) VALUES (?, ?, ?, 0, ?)",
         (BOX, "Lanternbox", "https://lanternbox.example/graphql", "lanternbox"),
     )
-    # A person a stash-box's answer made, which is the only kind a pass's word is written onto.
     await temp_db.execute(
         "UPDATE people SET created_by_kind = 'sift', created_by_via = 'stash' WHERE id = ?",
         (world.person,),
@@ -188,9 +168,6 @@ async def test_the_marks_on_a_person_tell_every_admin(
     assert enriched == (About.LIBRARY,), "a box's run on a person landed and nobody was told"
 
 
-# --- the composition root --------------------------------------------------------------------
-
-
 async def test_a_person_a_stash_box_names_is_made_and_told(
     temp_db: Database, access: Repository, told: ChangeBus
 ) -> None:
@@ -209,9 +186,6 @@ async def test_a_person_a_stash_box_puts_on_a_file_is_told(
     await filing.attribute(world.twin, world.person, source="stash_box")
 
     assert window.take(as_admin=True).about == (About.LIBRARY,)
-
-
-# --- the folders given to Sift, the libraries and their folders -------------------------------
 
 
 async def test_a_folder_given_and_taken_back_tells_every_admin(
@@ -269,9 +243,6 @@ async def test_a_folder_moved_and_forgotten_is_told_as_files_moving(
     assert forgotten == (About.ARRIVALS,), "a folder went and the files under it were not told"
 
 
-# --- a file's record ---------------------------------------------------------------------------
-
-
 async def test_a_files_record_written_tells_whoever_draws_it(
     content_store: ContentStore, world: World, told: ChangeBus
 ) -> None:
@@ -293,9 +264,6 @@ async def test_a_files_record_written_tells_whoever_draws_it(
     assert seeded == (About.LIBRARY,), "where the file came from was written and nobody was told"
     assert seeded_again == (), "a seed that met a filled column was announced"
     assert sung == (About.LIBRARY,), "a song was named on the file and nobody was told"
-
-
-# --- runs, tidying, tunnels --------------------------------------------------------------------
 
 
 async def test_a_run_closing_rings_the_jobs_bell(

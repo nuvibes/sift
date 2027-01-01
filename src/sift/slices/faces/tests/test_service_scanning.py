@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Getting the models onto the machine, the sweep's work list, and a setting changed halfway
-through a run."""
 
 from __future__ import annotations
 
@@ -62,25 +60,12 @@ from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
 
-#: The fixtures this file shares with the files they are defined in, found here by name.
 clip = test_service.clip
 library = test_service.library
 other_clip = test_service.other_clip
 
 
-# --- getting the models onto the machine ----------------------------------------------------
-
-
 class OneShotSession:
-    """A network that answers from memory, and says what it was asked for.
-
-    **Nothing in this file reaches the internet, and that is the point rather than a convenience.**
-    A gate whose result depends on whether the machine running it has a working connection to
-    github is not a gate: it goes red on a train and green in an office, and after the second time
-    that happens nobody reads it. The transfer takes its session from a parameter precisely so this
-    can be true.
-    """
-
     def __init__(self, bodies: dict[str, bytes]) -> None:
         self.bodies = bodies
         self.asked: list[str] = []
@@ -116,12 +101,6 @@ class _Body:
 
 @pytest.fixture
 def listed(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
-    """The configured pair, replaced by two small files nobody has to download.
-
-    The real catalog names two files of 2.5 MB and 175 MB on somebody else's servers. What is
-    being tested is which of them this asks for and what it does with the answers, and neither
-    question needs the real bytes.
-    """
     from sift.slices.faces import weights
     from sift.slices.faces.crop import digest as digest_of
 
@@ -157,12 +136,6 @@ def listed(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
 async def test_a_pass_says_the_models_are_not_here_before_it_opens_a_file(
     service: FaceService, listed: dict[str, bytes]
 ) -> None:
-    """Knowable from two names and two files, so it is answered before anything is read.
-
-    Asked late, a family changed while a sweep is running leaves every scan the sweep had queued
-    failing with "the detector model hasn't been installed yet", most of them dead after three
-    attempts, for as long as the download takes, with nothing wrong with any of those files.
-    """
     assert await service.weights_problem() is not None
 
     await service.install_models(session_factory=lambda: OneShotSession(listed))
@@ -173,12 +146,6 @@ async def test_a_pass_says_the_models_are_not_here_before_it_opens_a_file(
 async def test_a_scan_belonging_to_a_run_asks_about_THAT_runs_models(
     service: FaceService, preferences: FakePreferences, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The run's family is the one the scan is about to load, so it is the one that must be here.
-
-    A sweep pins its tuning so that a setting changed halfway does not change the rest of it, and
-    the family is part of what it pins. Asked about today's setting instead, a run that is perfectly
-    able to carry on would be parked, and a run that cannot run would not be.
-    """
     monkeypatch.setattr(weights, "installed", lambda _settings, weight: weight.family == "accurate")
     preferences.set(face_settings.MODEL_KEY, "accurate")
     await service.start_run("the-run")
@@ -191,8 +158,6 @@ async def test_a_scan_belonging_to_a_run_asks_about_THAT_runs_models(
 async def test_a_family_nothing_can_download_is_left_to_fail_rather_than_parked(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """A wait has to be for something that can arrive. No download makes a name that is not in the
-    catalog resolve, so parking a job on one would park it for ever."""
     preferences.set(face_settings.MODEL_KEY, "no-such-family")
 
     with pytest.raises(weights.WeightError):
@@ -200,32 +165,21 @@ async def test_a_family_nothing_can_download_is_left_to_fail_rather_than_parked(
 
 
 def test_a_page_that_took_minutes_sizes_the_next_one_down() -> None:
-    """One page of 100 items can take eleven minutes, 6.6 s an item.
-
-    A page taking minutes is a job that cannot report where it is, so the next page is sized down.
-    Shrinking is unbounded on purpose: being too small costs one extra turn through the queue,
-    being too large costs a page nobody can watch.
-    """
     measured = 660.0
     smaller = service_module.next_remeasure_page(size=100, seconds=measured)
 
     assert smaller < 100
     assert smaller == service_module.REMEASURE_PAGE_MIN, "the floor is what stops it here"
-    # And the floor is only worth having if it lands near the target at a slow rate like this
-    # one. At 6.6 seconds an item a page of five is 33 seconds, which is the point of the
-    # number: shrinking further would buy a few seconds and cost a turn through the queue each time.
     assert smaller * (measured / 100) <= service_module.REMEASURE_TARGET_SECONDS * 1.5
 
 
 def test_a_page_that_was_quick_grows_but_only_by_the_bound() -> None:
-    """One noisy measurement must not be able to put the whole library in a single page."""
     grown = service_module.next_remeasure_page(size=20, seconds=0.01)
 
     assert grown == 20 * service_module.REMEASURE_GROWTH
 
 
 def test_a_page_that_took_no_measurable_time_grows_rather_than_dividing_by_it() -> None:
-    """The ordinary case on an idle machine with a short opening page."""
     assert service_module.next_remeasure_page(size=20, seconds=0.0) == (
         20 * service_module.REMEASURE_GROWTH
     )
@@ -244,7 +198,6 @@ def test_the_page_never_climbs_past_its_ceiling_or_falls_below_its_floor() -> No
 async def test_fetching_the_models_gets_both_and_records_what_it_installed(
     service: FaceService, store: Store, listed: dict[str, bytes]
 ) -> None:
-    """Sift ships no models, so this is what makes a fresh install able to recognize anything."""
     session = OneShotSession(listed)
 
     installed = await service.install_models(session_factory=lambda: session)
@@ -257,8 +210,6 @@ async def test_fetching_the_models_gets_both_and_records_what_it_installed(
 async def test_a_model_already_on_the_machine_is_not_fetched_again(
     service: FaceService, listed: dict[str, bytes]
 ) -> None:
-    """One already on disk was either downloaded and checked, or put there by hand by somebody who
-    could not reach the internet, and fetching it again would undo the second case for nothing."""
     first = OneShotSession(listed)
     await service.install_models(session_factory=lambda: first)
 
@@ -272,8 +223,6 @@ async def test_a_model_already_on_the_machine_is_not_fetched_again(
 async def test_a_forced_fetch_gets_both_again_even_when_they_are_here(
     service: FaceService, listed: dict[str, bytes]
 ) -> None:
-    """ "Already here" only means the file exists, and a damaged model refuses to load. Forced, the
-    fetch asks for both files again and records both; unforced, it still asks for nothing."""
     first = OneShotSession(listed)
     await service.install_models(session_factory=lambda: first)
 
@@ -288,7 +237,6 @@ async def test_a_forced_fetch_gets_both_again_even_when_they_are_here(
 async def test_a_forced_fetch_starts_each_file_afresh(
     service: FaceService, listed: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A partial left from before is thrown away, so a wrong one cannot be resumed."""
     from sift.slices.faces import weights
 
     real = weights.fetch
@@ -308,12 +256,6 @@ async def test_a_forced_fetch_starts_each_file_afresh(
 async def test_progress_is_reported_across_the_whole_set_not_per_file(
     service: FaceService, listed: dict[str, bytes]
 ) -> None:
-    """What somebody is watching is one download of two things.
-
-    Reported per file, the bar would run to the end and jump back to the start when the second
-    began, which reads as the download restarting, on the screen of somebody who has been waiting
-    several minutes.
-    """
     seen: list[tuple[int, int]] = []
     session = OneShotSession(listed)
 
@@ -331,12 +273,6 @@ async def test_progress_is_reported_across_the_whole_set_not_per_file(
 async def test_stopping_the_transfer_leaves_what_arrived_so_the_next_attempt_resumes(
     service: FaceService, listed: dict[str, bytes]
 ) -> None:
-    """Cancelling is a pause, not a failure.
-
-    The reader stops asking for the next chunk and the partial file stays, so pressing it again
-    costs the remainder rather than the whole thing. Reported as "nothing installed" rather than
-    raising, because nothing went wrong.
-    """
     session = OneShotSession(listed)
 
     installed = await service.install_models(
@@ -352,11 +288,6 @@ async def test_stopping_the_transfer_leaves_what_arrived_so_the_next_attempt_res
 async def test_nothing_is_fetched_while_the_feature_is_switched_off(
     service: FaceService, preferences: FakePreferences, listed: dict[str, bytes]
 ) -> None:
-    """The consent gate, at the one route that can make this machine reach the internet.
-
-    Downloading a model for a feature nobody has consented to is exactly the network call the gate
-    exists to prevent, and this is where it would happen.
-    """
     preferences.set("faces.enabled", False)
     session = OneShotSession(listed)
 
@@ -366,20 +297,11 @@ async def test_nothing_is_fetched_while_the_feature_is_switched_off(
     assert session.asked == []
 
 
-# --- the sweep's work list ---------------------------------------------------------------------
-
-
 async def test_the_sweep_list_comes_from_what_that_account_may_see(
     service: FaceService,
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """Through the access layer, not the assets table.
-
-    A slice reading that table writes a second copy of the scoping rule, and this one runs in a
-    background job where nobody would notice the two disagreeing. So the sweep asks the layer that
-    already knows, and covers what the user who asked for it can see.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
 
     waiting, total, _ = await service.needs_scanning_page(admin, offset=0, limit=50)
@@ -393,9 +315,6 @@ async def test_a_file_already_looked_at_is_not_swept_again(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """A scan row is written for every file examined, including one with no faces in it, and it
-    records the tuning it was produced under, so a file looked at under the settings in force
-    right now is not offered again, and a sweep run twice does not do the library twice."""
     admin = await create_user(temp_db, Role.ADMIN)
     await service.scan(clip.asset.id)
 
@@ -407,17 +326,6 @@ async def test_a_file_already_looked_at_is_not_swept_again(
 async def test_every_floor_a_face_was_judged_against_is_in_the_tag_that_marks_a_scan_stale(
     service: FaceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A floor left out of the tag is a floor nothing re-scans for.
-
-    The tag is what a sweep compares a stored scan against to decide whether it is still current.
-    The fourth floor (how much of the square came from inside the frame) is a constant rather
-    than a preset. Left out of the tag, raising it would make no file stale: the sweep would find
-    the whole library settled and the squares the floor exists to reject would stay exactly where
-    they were.
-
-    Checked by moving the floor and watching the tag move, rather than by reading the string it is
-    built from, because the string is the thing that would be wrong.
-    """
     before = (await service.configuration()).digest
     monkeypatch.setattr(tuning, "MIN_CONTAINMENT", tuning.MIN_CONTAINMENT + 0.1)
 
@@ -427,10 +335,6 @@ async def test_every_floor_a_face_was_judged_against_is_in_the_tag_that_marks_a_
 async def test_changing_the_model_family_marks_nothing_stale_and_changes_what_faces_are_compared_by(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """The family is not in the tuning shape: in it, changing it would make every scan stale and
-    the next sweep read the whole library, the opposite of what the setting's own words promise.
-    Which model described a file is on its scan row, and a file described by another model
-    is measured again from its stored pictures instead."""
     before = await service.configuration()
     preferences.set(face_settings.MODEL_KEY, "permissive")
     after = await service.configuration()
@@ -443,13 +347,6 @@ async def test_changing_the_model_family_marks_nothing_stale_and_changes_what_fa
 async def test_changing_how_a_face_is_judged_marks_the_library_stale(
     service: FaceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The floors are in the tag, and so is a version for the MEASURE underneath them.
-
-    Reading the size floor off the long side of the box rather than the short one changes what is
-    accepted while every number in the tag stays exactly where it was, so without a version the
-    whole library would go on reading as settled and nothing would ever be looked at again under
-    the better measure. A fix nothing re-scans is not a fix.
-    """
     before = (await service.configuration()).shape
     monkeypatch.setattr(tuning, "QUALITY_VERSION", tuning.QUALITY_VERSION + 1)
 
@@ -459,16 +356,6 @@ async def test_changing_how_a_face_is_judged_marks_the_library_stale(
 async def test_changing_which_moments_a_pass_looks_at_marks_the_library_stale(
     service: FaceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same hole one step further out, and the one nothing else would catch.
-
-    What is recorded against a scan is the density it was ASKED for: a multiplier. How many
-    moments that turns into is the sampler's, so improving the sampler changes what a pass finds
-    while every stored scan still reads as produced under identical settings. The library would
-    then never be looked at with the better sampler at all.
-
-    In the shape rather than beside the density on purpose: depth has an order to it and this does
-    not, so a file sampled by an older sampler is not "less thorough", it is incomparable.
-    """
     before = (await service.configuration()).shape
     monkeypatch.setattr(service_base, "FACE_SAMPLING_VERSION", FACE_SAMPLING_VERSION + 1)
 
@@ -483,12 +370,6 @@ async def _a_pass_that_gave_up(
     reached_ms: int,
     cut_short: bool | None = None,
 ) -> str:
-    """One appearance recorded under the current tuning, from a pass that did not finish.
-
-    Written directly rather than by cutting a real pass short, because what is being tested is
-    what happens to a file in that state, not the arithmetic that puts it there, which is the
-    pipeline's own and tested there.
-    """
     configured = await service.configuration()
     track_ids = await store.replace_pass(
         asset_id,
@@ -522,7 +403,6 @@ async def test_a_resumed_pass_with_nothing_stored_starts_every_appearance_afresh
     store: Store,
     clip: Ingested,
 ) -> None:
-    """The tail of a file whose head found nobody. Everything in it is new by definition."""
     appearance = Appearance(
         started_ms=0,
         ended_ms=0,
@@ -540,11 +420,6 @@ async def test_a_resumed_pass_joins_the_appearance_it_is_a_continuation_of(
     store: Store,
     clip: Ingested,
 ) -> None:
-    """Somebody on screen either side of the point the last pass stopped is one appearance.
-
-    And two people alike enough to clear the bar do not both fold into the same stored one: the
-    file would lose one of them, silently, which is the failure this pairing exists to avoid.
-    """
     first = await _a_pass_that_gave_up(service, store, clip.asset.id, reached_ms=1)
     same_person = Appearance(
         started_ms=2,
@@ -566,8 +441,6 @@ async def test_a_resumed_pass_joins_the_appearance_it_is_a_continuation_of(
     assert joined[0] == first
     assert joined[1] is None
 
-    # And the same face twice: the first takes the stored appearance, the second finds it spoken
-    # for and becomes its own. Two people alike enough to clear the bar must not both fold into one.
     twice = await service._rejoin(clip.asset.id, [same_person, same_person])
     assert twice[0] == first
     assert twice[1] is None
@@ -576,9 +449,6 @@ async def test_a_resumed_pass_joins_the_appearance_it_is_a_continuation_of(
 async def test_a_card_that_died_underneath_a_session_is_named_on_the_screen_until_a_restart(
     service: FaceService, settings: Settings, hardware: Any
 ) -> None:
-    """The runtime would happily say the card can be opened again. The runner knows it is dead
-    for the life of the process, and the settings screen (the one place somebody is looking)
-    says so and says what to do, instead of "Ready" over a sweep that fails every file."""
     from sift.slices.faces.runner import Runner
 
     assert await service.device_problem() is None
@@ -601,22 +471,14 @@ async def test_a_file_none_of_whose_moments_decoded_is_a_verdict_and_keeps_what_
     recognizer: FakeRecognizer,
     content_store: ContentStore,
 ) -> None:
-    """A pass with moments to look at that gets nothing back from any of them is a verdict on the
-    file, not "no faces" at full coverage replacing what an earlier pass found: a share stalled
-    past its timeout and a corrupt file both produce it. Nothing is replaced, the sweep leaves the
-    file out, and a retry is one press away."""
     from sift.slices.faces import pipeline as pipeline_module
 
-    # `install_reader` wraps whatever `Pipeline.run` is, and the helper below installs one: a
-    # second install would wrap the first and read ITS frames. Put the real one back between.
     unwrapped = pipeline_module.Pipeline.run
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     before = await store.tracks_of(clip.asset.id)
     assert before, "the earlier pass found a face to keep"
     pipeline_module.Pipeline.run = unwrapped  # type: ignore[method-assign]
 
-    # A file with a length plans moments to look at; a reader that hands none of them back is the
-    # decoder returning nothing, which is the case. A file with no length plans nothing at all.
     await content_store.record_probe(clip.asset.id, width=400, height=300, duration_ms=10_000)
     await install_reader(service, Scripted([]))
     await service.scan(clip.asset.id)
@@ -636,8 +498,6 @@ async def test_a_damaged_file_is_one_verdict_in_the_decoders_words_and_no_retry(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The decoder saying the bytes are broken is a verdict carrying its words, never a failure
-    the queue would try again; a refusal of any other kind is still raised."""
     from sift.kernel import media
     from sift.slices.faces import pipeline as pipeline_module
 
@@ -668,7 +528,6 @@ async def test_a_file_read_and_found_to_have_no_picture_is_a_verdict_not_no_face
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Read, and with no size: looked at, it would be a two pixel square filed as nobody in it."""
     from sift.slices.faces import pipeline as pipeline_module
 
     await content_store.record_probe(clip.asset.id, duration_ms=10_000)
@@ -688,11 +547,6 @@ async def test_a_file_whose_pass_did_not_finish_is_offered_again(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """The other half of the settings-digest rule, and the same shape.
-
-    A pass cut short by the time limit recorded under the current tuning like any other would never
-    be offered again, and the part nobody had looked at would never be looked at.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     await _a_pass_that_gave_up(service, store, clip.asset.id, reached_ms=1000)
 
@@ -708,15 +562,7 @@ async def test_carrying_on_from_where_a_pass_gave_up_keeps_what_it_had_found(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A resumed pass adds; it does not replace.
-
-    Replacing would throw away every face found in the part of the file this pass did not re-read,
-    which would make resuming worse than starting again: the file would end up holding only
-    whatever its last fragment contained.
-    """
     first = await _a_pass_that_gave_up(service, store, clip.asset.id, reached_ms=1)
-    # A tail with somebody NEW in it. Without this the pass finds nothing, and the assertion below
-    # would hold for a resume that never happened, proving nothing at all.
     frame, boxes = three_people_frame()
     detector.placed = {0: [(boxes[0], 0.9)]}
     recognizer.rule = by_shade({210: 6})
@@ -734,8 +580,6 @@ async def test_a_finished_pass_leaves_nothing_for_a_later_one_to_carry_on_from(
     store: Store,
     clip: Ingested,
 ) -> None:
-    """Otherwise a file that has been looked at end to end keeps a stale position, and the next
-    pass over it under the same settings reads only its tail."""
     await service.scan(clip.asset.id)
 
     scan = await store.scan_of(clip.asset.id)
@@ -748,13 +592,9 @@ async def test_a_finished_pass_leaves_nothing_for_a_later_one_to_carry_on_from(
 @pytest.mark.parametrize(
     ("cut_short", "pressed", "carries_on"),
     [
-        # A press on a pass that read every moment it could: looks again from the first.
         (False, True, False),
-        # A press on a row older than the record of why it stopped: looking again is the press.
         (None, True, False),
-        # A press on a pass the time limit stopped: reads on, or a long file is never read through.
         (True, True, True),
-        # Nobody pressed (a sweep, an arriving file): carries on from any position, as before.
         (False, False, True),
     ],
 )
@@ -766,10 +606,6 @@ async def test_a_press_looks_again_unless_the_last_pass_was_cut_short(
     pressed: bool,
     carries_on: bool,
 ) -> None:
-    """A press of "Look for faces again" on a deep pass that had read 58 of a video's 60 moments
-    must not carry on from the last of them, read one frame and keep the old appearances. Coverage
-    below one and a stored position are both true of a pass that read everything it could; only
-    WHY it stopped tells a finished pass from one the limit cut short."""
     first = await _a_pass_that_gave_up(
         service, store, clip.asset.id, reached_ms=1, cut_short=cut_short
     )
@@ -787,9 +623,6 @@ async def test_a_resumed_pass_adds_its_moments_to_the_count_rather_than_replacin
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The count is added to, not replaced like the columns describing the pass, or 58 moments
-    would become 1 after the resume that read the last one while the coverage beside it summed.
-    The earlier stretch's faces stay on the file, so its moments stay in the count."""
     await _a_pass_that_gave_up(service, store, clip.asset.id, reached_ms=1)
     frame, boxes = three_people_frame()
     detector.placed = {0: [(boxes[0], 0.9)]}
@@ -813,7 +646,6 @@ async def test_a_pass_records_whether_the_time_limit_cut_it_short(
     stopped_early: bool,
     cut_short: bool,
 ) -> None:
-    """The time limit is the one stop that leaves work in the file, and the only early stop."""
     from sift.slices.faces import pipeline as pipeline_module
 
     original = pipeline_module.Pipeline.run
@@ -833,9 +665,6 @@ async def test_a_pass_records_whether_the_time_limit_cut_it_short(
 async def test_a_press_is_refused_naming_the_chosen_models_when_they_are_not_downloaded(
     service: FaceService, preferences: FakePreferences, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Faces screen says not ready, so a press must not start a library pass whose every
-    file would then wait on models nobody was fetching. The press asks the models as well as the
-    device, and answers in words that do not promise a run nobody started."""
     preferences.set(face_settings.MODEL_KEY, "permissive")
     monkeypatch.setattr(weights, "installed", lambda _settings, weight: False)
 
@@ -856,8 +685,6 @@ async def test_a_pass_under_different_settings_starts_again_rather_than_carrying
     preferences: FakePreferences,
     clip: Ingested,
 ) -> None:
-    """There is nothing to carry on from: the moments would not be the same moments, and the faces
-    already stored were measured against a different rule."""
     first = await _a_pass_that_gave_up(service, store, clip.asset.id, reached_ms=1)
     preferences.set(face_settings.EFFORT_KEY, "deep")
 
@@ -872,13 +699,6 @@ async def test_a_hidden_file_is_swept_like_any_other(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """A job has no session, and whether the vault is open is a fact about a session.
-
-    So a sweep rebuilt from a user id alone would run with the vault shut, every time, and a hidden
-    file would never be scanned: unlocking before pressing the button could not help, because by
-    the time the job runs the session is gone. Recognition is machinery rather than a view: what
-    it finds is still settled against whoever is asking on every screen that shows it.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     unlocked = replace(admin, show_hidden=True)
     assert await access.set_asset_vault(unlocked, clip.asset.id, vault=True)
@@ -898,12 +718,6 @@ async def test_a_hidden_file_is_still_hidden_from_whoever_is_looking(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The half that must not change. Scanning a hidden file must not make it visible anywhere.
-
-    The vault-open case is asserted first and asserted to be non-empty, because an absence check
-    over a screen that drew nothing proves nothing: the faces have to be there for the shut case
-    to be evidence of anything.
-    """
     frame, boxes = three_people_frame()
     detector.placed = {0: [(box, 0.9) for box in boxes]}
     recognizer.rule = by_shade({210: 0, 170: 2, 130: 4})
@@ -930,13 +744,6 @@ async def test_a_placeholder_tile_marks_its_faces_locked_rather_than_showing_the
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The mode that keeps a locked tile keeps a locked FACE: it does not hand the picture over.
-
-    Placeholder mode is "show me a gap where something is", and this screen has to say the same
-    thing the grid says. The crop behind a face is a piece of the file and is refused exactly as
-    the file is, so a card that asked for one would draw a broken picture; a card that dropped
-    it would disagree with every other screen the same viewer was looking at. It is marked instead.
-    """
     frame, boxes = three_people_frame()
     detector.placed = {0: [(box, 0.9) for box in boxes]}
     recognizer.rule = by_shade({210: 0, 170: 2, 130: 4})
@@ -952,12 +759,9 @@ async def test_a_placeholder_tile_marks_its_faces_locked_rather_than_showing_the
     open_piles, _ = await service.piles(unlocked, PileStatus.OPEN)
     piles, total = await service.piles(keeps_the_tile, PileStatus.OPEN)
 
-    # An unlocked vault marks nothing: the pictures are theirs to see, and the flag says so.
     assert open_piles != []
     assert all(not face.locked for pile in open_piles for face in pile.faces)
 
-    # Shut, the same faces are still counted (that is what the placeholder is), and every one of
-    # them is marked, so no screen asks for a crop the route is going to refuse.
     assert total > 0
     assert piles != []
     assert all(face.locked for pile in piles for face in pile.faces)
@@ -973,12 +777,6 @@ async def test_a_locked_face_is_not_named_where_somebody_is_asked_who_this_is(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A padlock beside a name says a hidden file exists and that person is in it.
-
-    With "Show a locked tile" on and the vault shut, a person whose every face is on a locked file
-    is gathered under the nameless card on the wall of people Sift knows, and the locked face
-    carries no name, while her own page, which is about her, keeps it. Unlocked, she is named.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     unlocked = replace(admin, show_hidden=True)
     keeps_the_tile = replace(admin, concealment=Concealment.PLACEHOLDER)
@@ -996,12 +794,9 @@ async def test_a_locked_face_is_not_named_where_somebody_is_asked_who_this_is(
     assert [card.person_id for card in locked] == [None]
     assert all(face.person_name is None and face.locked for card in locked for face in card.faces)
 
-    # Her own page keeps the name on the same locked face.
     own = await service.identified_for(keeps_the_tile, person_id)
     assert [(face.person_name, face.locked) for face in own.items] == [("Anouk Vestergaard", True)]
 
-    # A face of hers on an open file makes her nameable again, and the locked chip under her own
-    # card still carries no name, which is the rule living in the one place every screen reads it.
     opened = (await store.tracks_of(other_clip.asset.id))[0]
     await store.attribute(opened.id, person_id, confidence=1.0, attribution=Attribution.CONFIRMED)
     mixed, _ = await service.identified_people(keeps_the_tile)
@@ -1020,12 +815,6 @@ async def test_a_locked_face_cannot_be_acted_on(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Seeing the padlock is not the same as being able to answer for what is behind it.
-
-    The placeholder says there is something here; the decision needs the picture, which is exactly
-    what is being withheld. So the gate on acting stays strict while the drawing goes soft, and
-    these are two different questions asked of the same viewer.
-    """
     frame, boxes = three_people_frame()
     detector.placed = {0: [(box, 0.9) for box in boxes]}
     recognizer.rule = by_shade({210: 0, 170: 2, 130: 4})
@@ -1045,19 +834,10 @@ async def test_a_locked_face_cannot_be_acted_on(
     assert await service.touchable_faces(unlocked, tracks) == Actionable(
         allowed=tuple(tracks), concealed=(), refused=()
     )
-    # Placeholder mode keeps the TILE and withholds the picture, so these are concealed rather than
-    # refused: the user can reach every one of them by unlocking, and the reply says so
-    # instead of failing the whole call.
     assert await service.touchable_faces(keeps_the_tile, tracks) == Actionable(
         allowed=(), concealed=tuple(tracks), refused=()
     )
 
-    # SOMEBODY ELSE GETS THE THIRD ANSWER, and it is a different answer rather than a shade of the
-    # second. A guest the file was never shared with cannot see it for a reason no PIN would fix, so
-    # these are REFUSED: "concealed" carries an offer to unlock, and made to a user with no
-    # vault of their own that offer would both fail and confirm that the ids name real faces.
-    # Every case above is this user's own vault, which lands in `concealed` whichever concealment
-    # mode it is in, so only a guest reaches this branch.
     guest = await create_user(temp_db, Role.GUEST)
     assert await service.touchable_faces(guest, tracks) == Actionable(
         allowed=(), concealed=(), refused=tuple(tracks)
@@ -1070,8 +850,6 @@ async def test_the_sweep_list_is_empty_while_recognition_is_off(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """Off means off. A sweep that quietly built a list of the whole library would be doing the one
-    thing the consent gate exists to prevent, just without having written it down yet."""
     admin = await create_user(temp_db, Role.ADMIN)
     preferences.set("faces.enabled", False)
 
@@ -1097,12 +875,6 @@ async def test_a_file_scanned_under_different_settings_is_offered_again(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """A change of depth or quality bar reaches files already in the library.
-
-    The sweep asks whether a file's scan was made under the tuning now in force, not merely whether
-    a scan row exists: the tuning that produced each result is stored beside it for exactly this
-    comparison.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     await service.scan(clip.asset.id)
     assert clip.asset.id not in (await service.needs_scanning_page(admin, offset=0, limit=50))[0]
@@ -1124,19 +896,6 @@ async def test_a_file_is_offered_again_only_when_more_of_it_would_be_looked_at(
     scanned_under: str,
     now_set_to: str,
 ) -> None:
-    """Every pair of efforts, in both directions, against the one rule that governs all of them.
-
-    Turning the effort DOWN must leave what was already looked at more closely alone: it says "do
-    not spend that much from now on", not "go back and un-look at everything", and re-reading a
-    file at a shallower setting can only lose what the fuller pass found. Turning it UP must offer
-    the file again, because that is the whole point of asking.
-
-    Driven off the list of efforts rather than written out pair by pair, so a fourth step cannot be
-    added without being covered here. Fast against the others is the pair that matters, because
-    those differ in the sampling as well as the depth: an ordering applied to the depth alone would
-    make going from deep to fast re-queue an entire library, and look exactly like a sweep
-    working.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     preferences.set(face_settings.EFFORT_KEY, scanned_under)
     await service.scan(clip.asset.id)
@@ -1158,13 +917,6 @@ async def test_a_different_quality_bar_restages_however_deep_the_old_pass_was(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """Depth is the only axis with an order to it.
-
-    Everything else changes what a pass would ACCEPT rather than how much of the file it sees, so a
-    deep result under one quality bar says nothing about what a pass under another would find. It
-    restages even though the stored pass was the deeper of the two, which is the case that would be
-    silently wrong if "deep beats fast" were applied without checking the rest of the tuning first.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     preferences.set(face_settings.EFFORT_KEY, "deep")
     await service.scan(clip.asset.id)
@@ -1181,8 +933,6 @@ async def test_a_forced_sweep_offers_a_file_that_the_current_settings_already_co
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """For everything the comparison cannot see: a model swapped underneath, bad crops, or a scan
-    that failed so often it was given up on. Nothing else re-queues those."""
     admin = await create_user(temp_db, Role.ADMIN)
     await service.scan(clip.asset.id)
 
@@ -1195,7 +945,6 @@ async def test_the_account_a_queued_sweep_names_is_resolved_or_reported_gone(
     service: FaceService,
     temp_db: Database,
 ) -> None:
-    """A job outlives the request that started it, so the user may have been deleted since."""
     admin = await create_user(temp_db, Role.ADMIN)
 
     assert (await service.viewer_for(admin.id)) is not None
@@ -1205,26 +954,14 @@ async def test_the_account_a_queued_sweep_names_is_resolved_or_reported_gone(
 async def test_the_roster_is_empty_while_recognition_is_off(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """Off means off, even for a read. The reference gallery is what the feature collected, so
-    answering from it while nobody has consented is answering from the thing being consented to."""
     preferences.set("faces.enabled", False)
 
     assert await service.roster() == []
 
 
-# --- a setting changed halfway through a run ------------------------------------------------------
-
-
 async def test_a_run_scans_under_the_settings_it_started_with(
     service: FaceService, preferences: FakePreferences, clip: Ingested, store: Store
 ) -> None:
-    """Changing a setting mid-sweep does not change the rest of that sweep, file by file.
-
-    Were every scan to read the settings for itself, a run started deep and turned down would finish
-    as a library part deep and part not, and the list of files the sweep decided to queue, decided
-    under the settings at the moment it started, would be the wrong list. Nothing would be corrupted
-    by it; the run would simply stop meaning one thing.
-    """
     preferences.set(face_settings.EFFORT_KEY, "deep")
     await service.start_run("run-1")
 
@@ -1239,7 +976,6 @@ async def test_a_run_scans_under_the_settings_it_started_with(
 async def test_a_file_scanned_on_its_own_uses_the_settings_as_they_are_now(
     service: FaceService, preferences: FakePreferences, clip: Ingested, store: Store
 ) -> None:
-    """Only a run is pinned. Somebody asking for one file now means now."""
     preferences.set(face_settings.EFFORT_KEY, "deep")
     await service.start_run("run-1")
     preferences.set(face_settings.EFFORT_KEY, "fast")
@@ -1254,8 +990,6 @@ async def test_a_file_scanned_on_its_own_uses_the_settings_as_they_are_now(
 async def test_a_run_whose_tuning_was_never_kept_falls_back_to_the_settings(
     service: FaceService, preferences: FakePreferences, clip: Ingested, store: Store
 ) -> None:
-    """A snapshot older than a week is dropped, and a run written by an older Sift has none.
-    Neither is a reason to refuse to scan: the live settings are read instead."""
     preferences.set(face_settings.EFFORT_KEY, "deep")
 
     await service.scan(clip.asset.id, run="a-run-nobody-wrote-down")
@@ -1268,12 +1002,6 @@ async def test_a_run_whose_tuning_was_never_kept_falls_back_to_the_settings(
 async def test_the_machine_limits_are_not_pinned_and_take_effect_immediately(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """ "Stop taking my whole processor" is not a request about some future run.
-
-    The tuning is frozen for the length of a run; the limits on how hard the machine may be worked
-    are deliberately left out of the snapshot, and the pool re-reads them on its own timer for the
-    same reason.
-    """
     preferences.set(face_settings.FILE_BUDGET_KEY, 30)
     await service.start_run("run-1")
 
@@ -1285,8 +1013,6 @@ async def test_the_machine_limits_are_not_pinned_and_take_effect_immediately(
 
 
 class _Clock:
-    """The pass's own clock, moved only by the frames it reads."""
-
     def __init__(self) -> None:
         self.now = 0.0
 
@@ -1295,8 +1021,6 @@ class _Clock:
 
 
 class _TenSecondsAFrame(Scripted):
-    """Frames that each take ten seconds to arrive, by the clock the pass reads."""
-
     def __init__(self, frames: list[Frame], clock: _Clock) -> None:
         super().__init__(frames)
         self.clock = clock
@@ -1320,8 +1044,6 @@ async def test_the_longest_time_stored_for_one_file_is_where_a_scan_stops(
     stored: int,
     read: int,
 ) -> None:
-    """The stored number of seconds, not a number handed in: the time limit the pass is built
-    with is read from the settings as the scan starts, and Automatic is no limit at all."""
     from sift.slices.faces import pipeline as pipeline_module
 
     clock = _Clock()
@@ -1351,8 +1073,6 @@ async def test_the_lowest_quality_stored_is_the_floor_a_fresh_scan_judges_each_f
     stored: str,
     refused: int,
 ) -> None:
-    """A face between the two size floors, on a file never scanned before: Strict refuses it at
-    every moment and the other two keep it, as the setting's own words say."""
     frames = []
     placed = {}
     for index in range(5):
@@ -1376,8 +1096,6 @@ async def test_the_lowest_quality_stored_is_the_floor_a_fresh_scan_judges_each_f
 async def test_when_the_library_was_last_looked_through(
     service: FaceService, store: Store, temp_db: Database
 ) -> None:
-    """When the last Identify pass ENDED, and whether it was stopped, never when one started
-    (or the pane would say "Last looked through" over a pass cancelled seconds in)."""
     assert await service.last_run_at() is None
 
     await service.start_run("run-1")
@@ -1399,9 +1117,6 @@ async def test_when_the_library_was_last_looked_through(
 async def test_the_last_look_through_is_a_run_for_faces_not_any_identify_run(
     store: Store, temp_db: Database
 ) -> None:
-    """Smart Search and the watermarks are Identify too. Read by family, a run of the watermarks
-    alone would be this screen's "Last scan", while the Tasks row beside it reads a different
-    moment. The runs for faces, by the statement that row reads."""
     write = (
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, stopped, made_for)"
         " VALUES (?, 'identify', ?, ?, ?, ?, ?)"
@@ -1424,20 +1139,6 @@ async def test_agreeing_to_one_appearance_files_only_a_couple_of_references(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """Filing every frame of the appearance is fine for an appearance a few seconds long, and that
-    is not what an appearance always is.
-
-    Somebody on screen through a four-minute video is tracked as many short runs and merged back
-    into ONE appearance carrying a frame from each, so a single press would file dozens of
-    references, most of somebody's, all from one video, one outfit, one light. References are
-    blended into a single description per person, so what was held would describe that video
-    rather than that person.
-
-    The appearance is written directly with eight distinct faces, because that is the state under
-    test: a real pass reaching it needs a video long enough to be tracked in pieces, which is the
-    arithmetic of the tracker rather than of this. Every face is a different description, so none
-    is skipped as a near-duplicate: what stops at two is the cap and nothing else.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     configured = await service.configuration()
     faces = tuple(
@@ -1473,16 +1174,6 @@ async def test_a_poor_crop_is_filed_anyway_when_somebody_confirms_it(
     temp_db: Database,
     clip: Ingested,
 ) -> None:
-    """A crop below the quality floor is filed as evidence all the same: a trade, not a fix.
-
-    Every reference is blended into one averaged description, and a poor one pulls that average
-    towards a phone or a blur; that cost is accepted. What it buys is that a press does what it
-    appears to: declining silently would let agreeing to a group raise the reference count by less
-    than the number agreed to, with nowhere on the screen to find out which had been declined, and
-    filtering before naming a group is the person's job rather than Sift's. `teachable` still says
-    which crops are poor, and a face that became a reference is marked, so the judgement is offered
-    rather than applied.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     configured = await service.configuration()
     poor = tuning.REFERENCE_QUALITY / 2
@@ -1508,23 +1199,15 @@ async def test_a_poor_crop_is_filed_anyway_when_somebody_confirms_it(
 
     await service.confirm(track_ids[0], person_id)
 
-    # The name stuck.
     named = await store.track(track_ids[0])
     assert named is not None
     assert named.person_id == person_id
-    # And so did the picture, poor as it is. The per-appearance cap still bounds how many of one
-    # appearance's frames are kept, which is why this is not simply "all three".
     assert await store.reference_count(person_id) == tuning.REFERENCES_PER_APPEARANCE
 
 
 async def test_a_run_whose_tuning_cannot_be_read_falls_back_to_the_live_settings(
     service: FaceService, store: Store
 ) -> None:
-    """A snapshot that will not parse is not a reason to refuse to scan.
-
-    It means the row was written by an older Sift or has been damaged, and the answer is to read
-    the settings as they are now.
-    """
     run = new_id()
     await store.remember_run(run, "{ this is not the json it was")
     configured = await service.configuration()
@@ -1535,13 +1218,6 @@ async def test_a_run_whose_tuning_cannot_be_read_falls_back_to_the_live_settings
 async def test_the_work_left_counts_a_queued_file_it_cannot_see_as_no_moments(
     service: FaceService, temp_db: Database
 ) -> None:
-    """The count is exact and the estimate is not, and they come from different places.
-
-    Files left is read off the queue. Moments are read through the access layer, so a queued file
-    this user may not see (or one that has since gone) contributes nothing to the estimate
-    while still being counted as work. Zero is the honest answer there, rather than an estimate
-    built on no sample at all.
-    """
     await temp_db.execute(
         "INSERT INTO jobs (id, type, state, priority, payload, max_attempts, attempts, progress, "
         "created_at, updated_at) VALUES ('unseen-1', 'face_scan', 'queued', 0, ?, 3, 0, 0, 0, 0)",
@@ -1553,12 +1229,6 @@ async def test_the_work_left_counts_a_queued_file_it_cannot_see_as_no_moments(
 
 
 async def test_a_queued_job_naming_no_file_is_still_counted_as_work(store: Store) -> None:
-    """A payload with no asset id in it.
-
-    The count is read off the queue and the sample is read off the payloads, so the two can
-    disagree, and the count is the one a bar counts down. Dropping the row from the count because
-    its payload said nothing would leave a bar that never reaches zero.
-    """
     await store._db.execute(
         "INSERT INTO jobs (id, type, state, priority, payload, max_attempts, attempts, progress, "
         "created_at, updated_at) VALUES ('empty-1', 'face_scan', 'queued', 0, '{}', 3, 0, 0, 0, 0)",
@@ -1571,12 +1241,6 @@ async def test_a_queued_job_naming_no_file_is_still_counted_as_work(store: Store
 async def test_releasing_when_nobody_was_deleted_does_no_work(
     service: FaceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Grouping the whole library again is expensive, and this runs whenever a person is deleted.
-
-    With nothing stranded there is nothing to put back, so the rebuild has to be skipped rather
-    than run over an unchanged library, which is the part worth asserting, since returning zero
-    while having rebuilt anyway looks identical from the outside.
-    """
     rebuilt = []
     monkeypatch.setattr(service, "regroup", lambda *a, **k: rebuilt.append(True))
 
@@ -1587,14 +1251,8 @@ async def test_releasing_when_nobody_was_deleted_does_no_work(
 async def test_a_person_deleted_on_an_install_with_recognition_off_is_simply_deleted(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """The observer the People slice calls, which must not know whether recognition exists.
-
-    An install that never switched the feature on still deletes people, and a refusal here would
-    surface as a delete that failed for a reason the person deleting cannot act on.
-    """
     preferences.set("faces.enabled", False)
 
-    # The service itself refuses, which is what makes the observer's silence the thing under test.
     with pytest.raises(FacesDisabled):
         await service.release_deleted()
 
@@ -1604,7 +1262,6 @@ async def test_a_person_deleted_on_an_install_with_recognition_off_is_simply_del
 async def test_a_delete_that_left_no_faces_opens_no_write(
     service: FaceService, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Everything else that saves waits for a write, so there is none where nothing is left over."""
 
     def refuse() -> None:
         raise AssertionError("a write was opened for no faces")
@@ -1616,7 +1273,6 @@ async def test_a_delete_that_left_no_faces_opens_no_write(
 async def test_more_faces_than_a_page_are_all_let_go(
     service: FaceService, clip: Ingested, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A page a write, until none is left: somebody in thousands of files is let go of whole."""
     monkeypatch.setattr(store_tracks, "MAX_PAGE_SIZE", 2)
     for _ in range(5):
         await temp_db.execute(

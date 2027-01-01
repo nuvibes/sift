@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One worker beyond the count takes a scan of named files and the count of a folder, so neither waits
-out the long work every other worker is on."""
 
 from __future__ import annotations
 
@@ -29,8 +27,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")
 
 
 class Work:
-    """The walks and the long work of a pool; the long work and whole walks end when let go."""
-
     def __init__(self) -> None:
         self.began: list[str] = []
         self.go = asyncio.Event()
@@ -85,7 +81,6 @@ async def test_a_second_folder_is_counted_while_the_one_worker_reads_the_first(
 async def test_a_scan_of_named_files_waits_out_no_long_work(
     job_queue: JobQueue, work: Work, running: Callable[..., object]
 ) -> None:
-    """A whole walk waits for an ordinary worker."""
     async with running(walk=1):  # type: ignore[attr-defined]
         tool = await job_queue.enqueue("tool", {})
         await wait_until(lambda: work.began == [tool])
@@ -137,7 +132,6 @@ async def test_a_pause_holds_the_kept_worker_too(
 async def test_the_kept_worker_never_reads_through_a_kind_of_file_tasks(
     job_queue: JobQueue, work: Work
 ) -> None:
-    """The reads of files are of the same family as the walks, and may be a whole library's."""
     register_handler("read", work.long, name="Reading", family=Family.SCAN)
     await job_queue.enqueue_many("read", [{"asset_id": f"a{n}"} for n in range(20)])
 
@@ -150,7 +144,6 @@ async def test_the_kept_worker_never_reads_through_a_kind_of_file_tasks(
 
 
 async def test_a_pressed_scan_of_every_folder_is_known_by_its_type(job_queue: JobQueue) -> None:
-    """Without `scan_only` as well: it hands the walks out, so it goes before older pressed work."""
 
     async def nothing(_context: object) -> None:
         return None

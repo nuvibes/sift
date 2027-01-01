@@ -1,29 +1,3 @@
-// A store or screen that reads a server subject, holds the answer, and is never told it moved.
-//
-// ## The failure this is for
-//
-// Almost everything Sift draws is read once and kept. The server says when what a screen drew has
-// moved, on the one live connection (`lib/shell/live.svelte.ts`), and rings one of a handful of bells
-// (`lib/library/changes.svelte.ts`): the library, arrivals, jobs, downloads, settings, this
-// account's own lists, screens. A screen that listens re-reads; a screen that does not goes on
-// showing the answer from before, in this tab and every other one, until somebody reloads the
-// page. Nothing fails and nothing looks wrong: the read was right when it was made. The only tell
-// is two windows disagreeing, which only a person comparing them by hand would notice.
-//
-// `check_settings_followed.js` holds the settings half of this. This holds the rest: a file that
-// asks the server (`api.get`) and keeps the answer in state (`$state`) must name a bell, or say in
-// its own text who follows for it, or why nothing on the server can move what it read.
-//
-// ## The marker, and what it is checked against
-//
-//     /* LIVE: followed by <path under src/> (<what that file re-reads, on which bell>) */
-//     /* LIVE: nothing moves it (<why>) */
-//
-// A `followed by` names a file, and the file has to exist and has to name a bell itself: a marker
-// pointing at a screen that listens to nothing is the same fault moved one file along. A
-// `nothing moves it` is printed on every run, so the reasons stay in sight rather than becoming
-// furniture.
-
 import { readdir, readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -32,13 +6,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = join(HERE, '..', 'src');
 
-/** A read of a server subject. */
 const READS = /\bapi\s*\.\s*get\s*[<(]/;
 
-/** Holding the answer, so it can go stale. A plain helper that hands a read back holds nothing. */
 const HOLDS = /\$state\s*[<(]/;
 
-/** The bells, and the two ways a file is told about settings. Any one of these is listening. */
 const BELLS =
 	/\b(libraryChanges|arrivals|jobChanges|downloadChanges|settingChanges|mine|screenChanges|onAssetStateChange|reloadOnLibraryChange|rereadOnHistoryChange|recorded|onSettingsSaved)\b/;
 
@@ -56,9 +27,7 @@ async function* walk(dir) {
 	}
 }
 
-/**
- * Whether a source names a bell, reading code only: a comment about a bell is not listening.
- * @param {string} text
+/** @param {string} text
  * @returns {boolean}
  */
 export function listens(text) {
@@ -66,9 +35,7 @@ export function listens(text) {
 	return BELLS.test(code);
 }
 
-/**
- * What a file owes, or null. Factored out so a planted fault runs through exactly this check.
- * @param {string} text
+/** @param {string} text
  * @param {(path: string) => boolean} [exists]
  * @param {(path: string) => string} [read]
  * @returns {string | null}

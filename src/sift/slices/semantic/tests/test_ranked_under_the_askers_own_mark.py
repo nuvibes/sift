@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A ranking kept for somebody who is not an admin is ranked again when a file they are shown is
-described, and stands whatever is described among the files they are not shown."""
 
 from __future__ import annotations
 
@@ -23,8 +21,6 @@ pytestmark = [pytest.mark.integration]
 
 
 class _Ranking:
-    """The feature as the search surface asks it, counting each ranking the index is asked for."""
-
     def __init__(self) -> None:
         self.ranked = 0
 

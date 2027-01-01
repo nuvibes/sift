@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/*
- * EVERY ANIMATION NAMES A MOTION THAT EXISTS.
- *
- * The motions a screen may run are declared once, in `app.css`, and a component names them. The
- * design fence holds a component's own `@keyframes` at zero, so a component can no longer bring a
- * motion with it: everything it animates comes from that one list.
- *
- * That makes a misspelling silent. An `animation` naming a keyframes rule that does not exist is not
- * an error in CSS: the declaration is kept, nothing moves, and every test is green. So this reads
- * every `animation` and `animation-name` in every stylesheet and refuses a name no `@keyframes`
- * declares, in `app.css` or in the same file.
- *
- * What it cannot read: a name built at runtime (`var(--x)` in the name position) is skipped, since
- * only the page knows what it resolves to.
- */
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -22,7 +7,6 @@ import { everySvelteFile, fromSource, SOURCE, withoutComments } from './lib/tree
 
 const GLOBAL_CSS = join(SOURCE, 'app.css');
 
-/** Words the `animation` shorthand accepts that are not a name. */
 const KEYWORDS = new Set([
 	'none',
 	'initial',
@@ -50,10 +34,7 @@ const KEYWORDS = new Set([
 	'auto'
 ]);
 
-/**
- * Every stylesheet in a file: all of a component's `<style>` blocks, or the whole of a CSS file.
- *
- * @param {string} path
+/** @param {string} path
  * @param {string} code
  */
 export function stylesOf(path, code) {
@@ -61,21 +42,13 @@ export function stylesOf(path, code) {
 	return [...code.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((found) => found[1]).join('\n');
 }
 
-/**
- * The names a stylesheet declares with `@keyframes`.
- *
- * @param {string} styles
+/** @param {string} styles
  */
 export function declared(styles) {
 	return new Set([...styles.matchAll(/@keyframes\s+([\w-]+)/g)].map((found) => found[1]));
 }
 
-/**
- * The names a stylesheet runs: from `animation-name`, and from each comma-separated animation in the
- * `animation` shorthand. A function (`var()`, `calc()`, `cubic-bezier()`, `steps()`) is taken out
- * first, then numbers and times, then keywords; what is left is the name.
- *
- * @param {string} styles
+/** @param {string} styles
  * @returns {string[]}
  */
 export function named(styles) {
@@ -92,10 +65,7 @@ export function named(styles) {
 	return names;
 }
 
-/**
- * Each animation that names a motion neither `global` nor its own file declares.
- *
- * @param {{ where: string, styles: string }[]} sheets every stylesheet, comments already blanked
+/** @param {{ where: string, styles: string }[]} sheets every stylesheet, comments already blanked
  * @param {string} global the stylesheet whose motions every file may name
  * @returns {string[]}
  */
@@ -125,7 +95,6 @@ async function main() {
 	}
 	const motions = declared(global).size;
 
-	/* A scan that found nothing would pass, silently, forever. */
 	if (motions < 3 || sheets.length < 200) {
 		console.error(
 			`\nnamed-motions: read ${motions} motions in app.css across ${sheets.length} files. That is too few to be right.\n`

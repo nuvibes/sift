@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test run that is cut leaves no program behind, one started and not yet running included."""
 
 from __future__ import annotations
 

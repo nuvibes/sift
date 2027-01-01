@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The `dedup_candidates` table: near-duplicate pairs to look at. Never deleted, so a dismissal
-outlives every scan; ids are stored sorted so the UNIQUE key catches a pair found again.
-
-`dedup_fingerprint_marks` counts the writes to what a scan compares, kept by triggers on `assets` in
-the same transaction as the write, so "nothing changed since the last scan" is one row read. The
-same triggers list each such file in `dedup_changed`, which a scan compares against the kept block
-index (`dedup_files`, `dedup_blocks`; see `index`) and takes off the list."""
 
 from __future__ import annotations
 
@@ -38,13 +31,11 @@ CREATE TABLE IF NOT EXISTS dedup_candidates (
 """
 
 _INDEXES = (
-    # Status leads so settled rows are skipped as a reviewed library grows.
     "CREATE INDEX IF NOT EXISTS ix_dedup_status ON dedup_candidates(status, distance)",
     "CREATE INDEX IF NOT EXISTS ix_dedup_asset_a ON dedup_candidates(asset_a)",
     "CREATE INDEX IF NOT EXISTS ix_dedup_asset_b ON dedup_candidates(asset_b)",
 )
 
-#: The pending pairs a set of dials shows, read from the index alone.
 _SHOWN = (
     "CREATE INDEX IF NOT EXISTS ix_dedup_shown"
     " ON dedup_candidates(status, method, distance, duration_gap_ms, id)"
@@ -60,8 +51,6 @@ CREATE TABLE IF NOT EXISTS dedup_fingerprint_marks (
 
 _FIRST_MARK = "INSERT OR IGNORE INTO dedup_fingerprint_marks (id, changes) VALUES (1, 0)"
 
-#: The triggers that count and list each change, by name: a scan trusts the list only while all
-#: of them are on `assets`, which a rebuild of that table would drop.
 MARK_TRIGGERS = ("dedup_fingerprint_added", "dedup_fingerprint_removed", "dedup_fingerprint_moved")
 
 _DROP_MARK_TRIGGERS = (
@@ -70,10 +59,6 @@ _DROP_MARK_TRIGGERS = (
     "DROP TRIGGER IF EXISTS dedup_fingerprint_moved",
 )
 
-#: Counted and listed when a fingerprinted file arrives, goes, or has any column the scan's read of
-#: a fingerprint returns (`kernel.content.duplicates`) moved; a write that moves none is not. The
-#: listed mark is the count after this write, so a scan can tell a file that moved again after it
-#: read the list.
 _MARK_TRIGGERS = (
     """
 CREATE TRIGGER IF NOT EXISTS dedup_fingerprint_added AFTER INSERT ON assets
@@ -112,10 +97,8 @@ END
 """,
 )
 
-#: Each mark trigger's statement, by name, so one gone can be made again.
 _MARK_TRIGGER_OF = dict(zip(MARK_TRIGGERS, _MARK_TRIGGERS, strict=True))
 
-#: The mark triggers on `assets`, as a JSON list of names: read with the count, one row.
 PRESENT_TRIGGERS = """
 SELECT json_group_array(name) FROM sqlite_master
  WHERE type = 'trigger' AND tbl_name = 'assets' AND name IN (SELECT value FROM json_each(?))
@@ -123,16 +106,11 @@ SELECT json_group_array(name) FROM sqlite_master
 
 
 def missing_triggers(present: str | None) -> tuple[str, ...]:
-    """The mark triggers not in `present`, the JSON list `PRESENT_TRIGGERS` reads."""
     there = set(json.loads(present or "[]"))
     return tuple(name for name in MARK_TRIGGERS if name not in there)
 
 
 def restoring(missing: Sequence[str]) -> tuple[str, ...]:
-    """The statements that put these mark triggers back. The writes made while they were gone were
-    neither counted nor listed, so the index is no longer trusted (the next scan compares the
-    whole library) and the count moves (a scan held at the old count does not skip). Asked only
-    with a trigger missing (`missing_triggers`)."""
     return (
         *(_MARK_TRIGGER_OF[name] for name in missing),
         "UPDATE dedup_index SET version = 0 WHERE id = 1",
@@ -141,8 +119,7 @@ def restoring(missing: Sequence[str]) -> tuple[str, ...]:
 
 
 async def keep_the_mark_triggers(connection: Connection) -> None:
-    """On every boot: a rebuild of `assets` drops its triggers, and without them no fingerprint
-    write is counted, so every settle would find nothing changed."""
+    # quirk: SQLite drops a table's triggers with the table, so a rebuild of a table loses them
     rows = list(await connection.execute_fetchall(PRESENT_TRIGGERS, (json.dumps(MARK_TRIGGERS),)))
     missing = missing_triggers(str(rows[0][0]) if rows else None)
     if missing:
@@ -151,8 +128,6 @@ async def keep_the_mark_triggers(connection: Connection) -> None:
             await connection.execute(statement)
 
 
-#: The files whose fingerprint moved since a scan last took them; no key to `assets`, since a
-#: file that went is listed too.
 _CREATE_CHANGED = """
 CREATE TABLE IF NOT EXISTS dedup_changed (
   asset_id TEXT PRIMARY KEY,
@@ -160,7 +135,6 @@ CREATE TABLE IF NOT EXISTS dedup_changed (
 ) WITHOUT ROWID
 """
 
-#: Each indexed file under a small number, with the words it is indexed under (8 bytes each).
 _CREATE_FILES = """
 CREATE TABLE IF NOT EXISTS dedup_files (
   slot     INTEGER PRIMARY KEY,
@@ -170,7 +144,6 @@ CREATE TABLE IF NOT EXISTS dedup_files (
 )
 """
 
-#: One bucket per method, block and block value: its members packed as (word, slot), by slot.
 _CREATE_BLOCKS = """
 CREATE TABLE IF NOT EXISTS dedup_blocks (
   method  TEXT NOT NULL,
@@ -181,7 +154,6 @@ CREATE TABLE IF NOT EXISTS dedup_blocks (
 ) WITHOUT ROWID
 """
 
-#: Which version of the index is whole, 0 for none: a scan compares the whole library until then.
 _CREATE_INDEX_STATE = """
 CREATE TABLE IF NOT EXISTS dedup_index (
   id      INTEGER PRIMARY KEY CHECK (id = 1),
@@ -191,8 +163,6 @@ CREATE TABLE IF NOT EXISTS dedup_index (
 
 _FIRST_INDEX_STATE = "INSERT OR IGNORE INTO dedup_index (id, version) VALUES (1, 0)"
 
-#: How many pairs wait for an answer, whatever the dials, kept by the triggers below in the
-#: write's own transaction: the review queue's count is one row, not a count of every pair.
 _CREATE_PENDING = """
 CREATE TABLE IF NOT EXISTS dedup_pending (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -215,10 +185,6 @@ _PENDING_TRIGGERS = (
     " SET n = n + (NEW.status = 'pending') - (OLD.status = 'pending') WHERE id = 1; END",
 )
 
-#: Each change to a pair, in order, kept by the triggers below in the write's own transaction: a
-#: kept grouping reads what changed since it was made rather than every pair (`duplicate_groups`).
-#: `kind` 2 is a pair changed while it stayed waiting, which only grouping again can place; any
-#: other change is placed by the pair as it is now. AUTOINCREMENT, so a mark is never given twice.
 _CREATE_PAIR_CHANGES = """
 CREATE TABLE IF NOT EXISTS dedup_pair_changes (
   mark INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -227,7 +193,6 @@ CREATE TABLE IF NOT EXISTS dedup_pair_changes (
 )
 """
 
-#: Below this mark the list was let go of: a grouping kept before it groups again.
 _CREATE_PAIR_FLOOR = """
 CREATE TABLE IF NOT EXISTS dedup_pair_floor (
   id    INTEGER PRIMARY KEY CHECK (id = 1),
@@ -253,10 +218,8 @@ _PAIR_TRIGGERS = (
     " THEN 2 ELSE 0 END); END",
 )
 
-#: A change no grouping can place, so every grouping kept before it groups again.
 _REGROUP_EVERY_DIAL = "INSERT INTO dedup_pair_changes (pair, kind) VALUES ('', 2)"
 
-#: The count taken afresh: when the table is made, and when a trigger was found missing.
 _RECOUNT_PENDING = (
     "INSERT OR REPLACE INTO dedup_pending (id, n)"
     " VALUES (1, (SELECT COUNT(*) FROM dedup_candidates WHERE status = 'pending'))"
@@ -270,8 +233,6 @@ SELECT json_group_array(name) FROM sqlite_master
 
 
 async def keep_the_pending_count(connection: Connection) -> None:
-    """On every boot: a trigger gone leaves the kept count behind, so it is put back and the count
-    taken afresh."""
     rows = list(
         await connection.execute_fetchall(
             _PRESENT_PENDING_TRIGGERS, (json.dumps(PENDING_TRIGGERS),)
@@ -286,8 +247,6 @@ async def keep_the_pending_count(connection: Connection) -> None:
 
 
 async def keep_the_pair_changes(connection: Connection) -> None:
-    """On every boot: a trigger gone leaves changes off the list, so it is put back and every kept
-    grouping groups again."""
     rows = list(
         await connection.execute_fetchall(_PRESENT_PENDING_TRIGGERS, (json.dumps(PAIR_TRIGGERS),))
     )
@@ -312,7 +271,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             await connection.execute(table)
         await connection.execute(_FIRST_INDEX_STATE)
         await connection.execute(_SHOWN)
-        # The triggers before this version counted and listed nothing; their bodies are replaced.
         for statement in (*_DROP_MARK_TRIGGERS, *_MARK_TRIGGERS):
             await connection.execute(statement)
     for version, statements in _LATER_STEPS:
@@ -321,8 +279,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
                 await connection.execute(statement)
 
 
-#: Removing extra copies by itself: what a person turned on from the panel, where new copies
-#: start, and what the last pass did. One row.
 _CREATE_EXTRA_COPIES = """
 CREATE TABLE IF NOT EXISTS dedup_extra_copies (
   id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -338,7 +294,6 @@ CREATE TABLE IF NOT EXISTS dedup_extra_copies (
 )
 """
 
-#: The copies the last pass left, with why. No foreign key: a copy gone since is not shown.
 _CREATE_EXTRA_COPIES_LEFT = """
 CREATE TABLE IF NOT EXISTS dedup_extra_copies_left (
   location_id      TEXT PRIMARY KEY,
@@ -351,8 +306,6 @@ CREATE TABLE IF NOT EXISTS dedup_extra_copies_left (
 """
 
 
-#: Each later step, its statements in order. At 8 a grouping kept before the list has no mark,
-#: and groups again on its first read.
 _LATER_STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (7, (_CREATE_PENDING, *_PENDING_TRIGGERS, _RECOUNT_PENDING)),
     (8, (_CREATE_PAIR_CHANGES, _CREATE_PAIR_FLOOR, _FIRST_PAIR_FLOOR, *_PAIR_TRIGGERS)),
@@ -360,7 +313,6 @@ _LATER_STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
 )
 
 
-# SQLite resolves a foreign key's parent when a row is written; the triggers read `assets`.
 register_schema_initializer(COMPONENT, VERSION, initialize, depends_on=["content"], baseline=4)
 register_schema_invariant("dedup_mark_triggers", keep_the_mark_triggers)
 register_schema_invariant("dedup_pending_triggers", keep_the_pending_count)

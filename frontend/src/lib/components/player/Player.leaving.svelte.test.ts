@@ -1,16 +1,3 @@
-/*
- * Leaving the popout for another page, with the clip still going.
- *
- * Pressing a person's chip inside the popout goes to that person's page, and the popout, a panel
- * over what was behind it, goes too. For a press that means "take me there" the clip carries on in
- * the corner instead, as a setting.
- *
- * The three ways it can be wrong are tested: it must not fire when the account has turned it off,
- * nor when the panel is being dismissed rather than left (which a navigation's own type cannot tell
- * apart; see `takeDismissal`), and the corner panel is filled only after the navigation lands, or
- * two players would run one file during the move.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { beforeNavigate } from '$app/navigation';
@@ -47,7 +34,6 @@ vi.mock('$lib/settings-ui/settings', () => ({
 	onSettingsSaved: vi.fn()
 }));
 
-/** The account's answer, so a test can set it without going near the server. */
 let keepsPlaying = true;
 
 vi.mock('$lib/shell/interface-state.svelte', () => ({
@@ -62,7 +48,6 @@ import { dismissingAsset, takeDismissal } from '$lib/player/asset-view';
 let host: HTMLElement;
 let mounted: ReturnType<typeof mount> | null = null;
 
-/** The callback the player registered, and the only way in to what it decides. */
 function departing(): (navigation: { complete: Promise<void> }) => void {
 	const calls = vi.mocked(beforeNavigate).mock.calls;
 	const last = calls[calls.length - 1];
@@ -70,7 +55,6 @@ function departing(): (navigation: { complete: Promise<void> }) => void {
 	return last[0] as (navigation: { complete: Promise<void> }) => void;
 }
 
-/** A clip that is running, at four seconds in. */
 function playing(): HTMLVideoElement {
 	const video = host.querySelector('video') as HTMLVideoElement;
 	Object.defineProperty(video, 'paused', { value: false, configurable: true });
@@ -91,8 +75,6 @@ async function render(compact = false) {
 beforeEach(() => {
 	keepsPlaying = true;
 	mini.close();
-	// The panel's own state is a module singleton, so a dismissal left standing by one test would
-	// be read by the next, which is exactly the fault the read-once rule exists to stop.
 	takeDismissal();
 	page.state.asset = 'asset-1';
 	vi.mocked(beforeNavigate).mockClear();
@@ -112,8 +94,6 @@ describe('leaving the popout while something is playing', () => {
 		playing();
 
 		departing()({ complete: Promise.resolve() });
-		// Nothing yet: the popout is still on screen, and filling the panel now would be two
-		// players on one file for as long as the navigation takes.
 		expect(mini.asset).toBeNull();
 
 		await Promise.resolve();
@@ -122,8 +102,6 @@ describe('leaving the popout while something is playing', () => {
 		expect(mini.asset?.id).toBe('asset-1');
 		expect(mini.asset?.at).toBe(4);
 		expect(mini.asset?.paused).toBe(false);
-		// NOT a handover: the view is already leaving, and saying otherwise would send the browser
-		// back out of the page somebody just asked for.
 		expect(mini.handover).toBe(false);
 	});
 
@@ -142,9 +120,6 @@ describe('leaving the popout while something is playing', () => {
 	it('leaves it alone when the panel is being dismissed rather than left', async () => {
 		await render();
 		playing();
-		// What Escape and the veil say on their way out. The navigation that follows is a `popstate`
-		// and a chip's is a `link`, but a panel opened cold closes with a `goto`, which is the same
-		// shape as the departure, so the act says which it is rather than being guessed at.
 		dismissingAsset();
 
 		departing()({ complete: Promise.resolve() });

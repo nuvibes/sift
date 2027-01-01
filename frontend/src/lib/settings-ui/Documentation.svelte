@@ -1,8 +1,5 @@
 <script lang="ts">
-	/*
-	 * The docs site's pages for this version, offline, from the data `scripts/docs_pages.js` wrote.
-	 * WHY NOT SHARED: heading: a docs page's own levels, a step under the title, in the page's look.
-	 */
+	/* WHY NOT SHARED: heading: a docs page's own levels, a step under the title, in the page's look. */
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
@@ -30,7 +27,6 @@
 		);
 	});
 
-	/* The section pressed again, or a search result, rewrites the address: follow it. */
 	$effect(() => {
 		void page.state;
 		shown = new URLSearchParams(location.search).get('show') ?? '';
@@ -41,14 +37,11 @@
 	const addressOf = (slug: string) =>
 		settingsPath({ section: 'documentation', show: slug === '' ? undefined : slug });
 
-	/** Show a page in place, keeping its address in the bar, then bring its anchor into view. */
 	async function choose(slug: string, anchor?: string) {
 		shown = slug;
 		try {
 			replaceState(addressOf(slug), page.state);
-		} catch {
-			// No router yet, or a test without one: the page still changes.
-		}
+		} catch {}
 		await tick();
 		const target =
 			anchor === undefined
@@ -57,7 +50,6 @@
 		target?.scrollIntoView({ block: 'start' });
 	}
 
-	/** A plain click opens the page here; a modified one is left to the browser. */
 	function follow(event: MouseEvent, slug: string, anchor?: string) {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
 			return;
@@ -66,7 +58,6 @@
 		void choose(slug, anchor);
 	}
 
-	/** The menu's loose pages gathered into one list, between the groups around them. */
 	function parts(menu: DocMenuItem[]): { label?: string; items: DocMenuItem[] }[] {
 		const out: { label?: string; items: DocMenuItem[] }[] = [];
 		for (const item of menu) {
@@ -247,7 +238,6 @@
 		margin: var(--space-6) 0 var(--space-2);
 	}
 
-	/* A zero-height box, so the press never makes the heading's line taller. */
 	.copy {
 		display: inline-flex;
 		align-items: center;
@@ -293,7 +283,6 @@
 		padding-inline-start: var(--space-4);
 	}
 
-	/* The menu is a list of places: on a phone each is a row a finger tall. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.doc-menu li + li {
 			margin-block-start: 0;

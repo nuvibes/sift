@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of one large folder walks its order's index and tests each file as it passes, so its
-first rows cost a page and not the folder; a small one is read from its members, and several are
-one list. Every side shows the same rows for every viewer."""
 
 from __future__ import annotations
 
@@ -26,7 +23,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _folders(temp_db: Database) -> dict[str, str]:
-    """A root with a large folder, a folder inside it, and a small folder beside them."""
     ids = {name: new_id() for name in ("root", "big", "inner", "small")}
     async with temp_db.write() as c:
         await c.execute(
@@ -47,8 +43,6 @@ async def _folders(temp_db: Database) -> dict[str, str]:
 
 
 async def _add(temp_db: Database, ids: dict[str, str], count: int, start: int) -> list[str]:
-    """`count` files, most in the large folder or the one inside it, every seventh in the small
-    one, every fifth with a second copy in the other place; `added_at` ties so ids break them."""
     added: list[str] = []
     async with temp_db.write() as c:
         for index in range(start, start + count):
@@ -112,7 +106,6 @@ async def _shown(access: Repository, viewer: Viewer, asked: AssetFilter) -> list
 
 @pytest.fixture
 async def folders(access: Repository, actors: Actors, temp_db: Database) -> dict[str, str]:
-    """`_folders` with sixty files, all shown to the guest, some hidden by the admin."""
     ids = await _folders(temp_db)
     added = await _add(temp_db, ids, 60, 0)
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
@@ -124,7 +117,6 @@ async def folders(access: Repository, actors: Actors, temp_db: Database) -> dict
 async def _shown_by_every_side(
     access: Repository, viewer: Viewer, asked: AssetFilter, monkeypatch: pytest.MonkeyPatch
 ) -> list[Any]:
-    """What a wall shows read from its members, listed and walked, and walked file by file."""
     found = []
     for copies in (0, 1, 10_000):
 
@@ -141,8 +133,6 @@ async def _shown_by_every_side(
 async def test_every_side_of_a_folder_shows_the_same_rows_for_every_viewer(
     access: Repository, actors: Actors, folders: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The large folder and the small one, for the admin with the vault shut, open and as locked
-    tiles, and a guest shown the root."""
     for name in ("big", "small"):
         for viewer in _ways(actors):
             shown = await _shown(access, viewer, _in(folders[name]))
@@ -153,7 +143,6 @@ async def test_every_side_of_a_folder_shows_the_same_rows_for_every_viewer(
 async def test_the_side_is_picked_by_the_copies_under_the_folders(
     access: Repository, actors: Actors, folders: dict[str, str]
 ) -> None:
-    """Any of several folders is sized as each is; anything asked beside them is not sized."""
     inner, small, both = [
         await access._copies_of(actors.guest, asked)
         for asked in (_in(folders["inner"]), _in(folders["small"]), _any(folders, "inner", "small"))
@@ -170,8 +159,6 @@ async def test_the_side_is_picked_by_the_copies_under_the_folders(
 async def test_any_of_several_folders_is_every_file_in_one_of_them(
     access: Repository, actors: Actors, folders: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The union of what each folder shows alone, each file once, on every side; a condition
-    beside the folders in the same OR keeps its own files."""
     names = ("inner", "small", "inner")
     for viewer in _ways(actors):
         alone = set()
@@ -184,7 +171,6 @@ async def test_any_of_several_folders_is_every_file_in_one_of_them(
         assert (sorted(listed), page.total) == (sorted(alone), len(alone))
         shown = await _shown(access, viewer, asked)
         assert await _shown_by_every_side(access, viewer, asked, monkeypatch) == [shown] * 3
-        # A kind beside the folders: every file here is a video.
         wide = replace(asked, where=AnyOf((asked.where, Where("media_type", ("video",)))))
         every = await access.visible_assets(viewer, limit=1)
         assert (
@@ -205,8 +191,6 @@ async def _steps(path: Path, viewer: Viewer, asked: AssetFilter, sort: str) -> i
 async def test_many_folders_cost_as_one_folder_of_as_many_files(
     actors: Actors, folders: dict[str, str], temp_db: Database, tmp_path: Path
 ) -> None:
-    """Eighty folders, one of them holding files: a list each was refused as nested too deep, and
-    every file was tested against each."""
     async with temp_db.write() as c:
         for n in range(79):
             await c.execute(
@@ -240,14 +224,12 @@ def _cover_steps(path: Path, viewer: Viewer, folder_id: str) -> int:
 async def test_a_large_folders_first_file_costs_a_page_not_the_folder(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Four times the files under the folder cost its cover almost nothing more."""
     ids = await _folders(temp_db)
     await _add(temp_db, ids, 200, 0)
     await temp_db.execute("ANALYZE")
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_cover_steps, path, actors.admin, ids["big"])
     await _add(temp_db, ids, 600, 200)
-    # A write this large owes its counts to the pages; the read is measured once they are in.
     while await visibility_refill.next_page(temp_db):
         pass
     await temp_db.execute("ANALYZE")

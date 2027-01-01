@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The page's blocks, each built from one period's figures as the reader may see them: the
-figures, the charts, the lists and the sentences under them (`statements`)."""
 
 from __future__ import annotations
 
@@ -41,19 +39,15 @@ from sift.slices.insights.models import (
 from sift.slices.insights.naming import LIST_LENGTH, known, named_list, top
 from sift.slices.insights.statements import Moment, Period
 
-#: What the viewing blocks need of the period before, for a comparison.
 COMPARED_METRICS = frozenset({"viewed_ms", "sittings"})
 
 
-#: A day's usual: the statements' rule, which a day's recap compares by too.
 USUAL_DAYS = st.USUAL_DAYS
 
 
 USUAL_FLOOR_DAYS = st.USUAL_FLOOR_DAYS
 
 
-#: THE BLOCKS, in the order the page draws them, with the words at the head of each. American
-#: spelling on screen ("Organizing"); the id is the contract's and never shown.
 TITLES: Mapping[str, str] = {
     "overview": "Overview",
     "most_viewed": "Most viewed",
@@ -62,7 +56,6 @@ TITLES: Mapping[str, str] = {
     "sittings": "Opens",
     "when": "When",
     "opinions": "Opinions",
-    # Over a week or longer only: a day has no closed periods inside it to compare.
     "alongside": "Alongside",
     "organizing": "Organizing",
     "arrived": "What was imported",
@@ -70,25 +63,16 @@ TITLES: Mapping[str, str] = {
 }
 
 
-#: The blocks about VIEWING, which say nothing below `SITTINGS_FLOOR` sittings.
 VIEWING_BLOCKS = ("overview", "most_viewed", "by_kind", "theater", "sittings", "when", "opinions")
 
 
 @dataclass
 class Book:
-    """One period's rows read for one reader: summed over the days, and kept per day for the
-    charts and the minutes of the day. Every figure in here is already what the reader may see."""
-
     locked: bool
-    #: (metric, key) -> the figure over the period, as this reader may see it.
     shown: dict[tuple[str, str], int] = field(default_factory=dict)
-    #: (metric, key) -> the part of it that came from hidden things. Only kept while unlocked.
     hidden: dict[tuple[str, str], int] = field(default_factory=dict)
-    #: day -> (metric, key) -> figure, for the bars and the minutes of the day.
     daily: dict[str, dict[tuple[str, str], int]] = field(default_factory=dict)
-    #: Whether anything this period counted came from hidden things.
     any_hidden: bool = False
-    #: The metrics some of which came from hidden things.
     part_hidden: set[str] = field(default_factory=set)
 
     @classmethod
@@ -115,17 +99,12 @@ class Book:
         return self.hidden.get((metric, key), 0)
 
     def keyed(self, metric: str) -> dict[str, int]:
-        """Every key of a metric with something in it for this reader, largest first. A key that
-        comes to nothing while locked is a hidden thing, and is left out here, once, for every
-        list and every statement that ranks."""
         found = {
             key: value for (name, key), value in self.shown.items() if name == metric and value > 0
         }
         return dict(sorted(found.items(), key=lambda one: (-one[1], one[0])))
 
     def files(self, metric: str) -> tuple[int, int]:
-        """How many FILES a per-file metric names over the period, and how many of them are
-        hidden things (0 while locked): each file once, however many days it appears on."""
         whole = hidden = 0
         for (name, key), value in self.shown.items():
             if name != metric or value <= 0:
@@ -136,7 +115,6 @@ class Book:
         return whole, hidden
 
     def files_figure(self, label: str, metric: str) -> Figure:
-        """A count of the files a per-file metric names (`files`), as a figure."""
         whole, hidden = self.files(metric)
         return Figure(label=label, value=whole, unit="count", hidden_part=hidden)
 
@@ -147,7 +125,6 @@ class Book:
             label=label,
             value=self.shown.get((metric, key), 0),
             unit=unit,
-            # Of `WORK`, the part is also what is not known to be shown, so it is never said.
             hidden_part=0 if self.locked or metric in WORK else self.hidden_of(metric, key),
             caption=pieces_of(caption) if caption else [],
         )
@@ -156,8 +133,6 @@ class Book:
         return self.daily.get(day.isoformat(), {}).get((metric, ""), 0)
 
     def moments(self, metric: str) -> list[Moment]:
-        """A minute of the day per day that had a sitting this reader may see. A day whose every
-        sitting was hidden reads 0 while locked, and is not a moment (`metrics.MINUTES`)."""
         found: list[Moment] = []
         for day, figures in sorted(self.daily.items()):
             if figures.get(("sittings", ""), 0) <= 0 or (metric, "") not in figures:
@@ -167,7 +142,6 @@ class Book:
 
 
 async def _kinds_of(access: Repository, viewer: Viewer, ids: Sequence[str]) -> dict[str, str]:
-    """Each of these files' kind, for the ones this reader may be shown."""
     if not ids:
         return {}
     return {
@@ -178,8 +152,6 @@ async def _kinds_of(access: Repository, viewer: Viewer, ids: Sequence[str]) -> d
 async def _files_of_person(
     access: Repository, viewer: Viewer, ids: Sequence[str], person_id: str
 ) -> set[str]:
-    """Which of these files this person is on, as this reader may see them: the walls' own read,
-    filtered by the same two leaves a search for her among these files would use."""
     wanted = sorted(set(ids))
     found: set[str] = set()
     for start in range(0, len(wanted), MAX_PAGE_SIZE):
@@ -198,7 +170,6 @@ async def _files_of_person(
 async def _files_seen(
     access: Repository, viewer: Viewer, keyed: Mapping[str, int]
 ) -> tuple[dict[str, int], dict[str, str]]:
-    """The period's files with their views, largest first, and each one's kind."""
     views: dict[str, int] = defaultdict(int)
     kinds: dict[str, str] = {}
     for key, value in keyed.items():
@@ -232,8 +203,6 @@ def _block(
     calendar: Calendar | None = None,
     notes: Sequence[Line | None] = (),
 ) -> InsightsBlock:
-    """One block. Below its floor it says the one line and nothing else: no figure a person could
-    read a claim into."""
     if not floor_reached:
         return InsightsBlock(
             id=block_id,
@@ -262,11 +231,6 @@ def _kind_parts(figures: Mapping[tuple[str, str], int]) -> list[BarPart]:
 
 
 def _overview_chart(period: Period, book: Book, hours: st.Clock) -> Chart | None:
-    """A day's hours; bars per day split by kind over a week or a month; per month over a year or
-    more. The bar holding today is marked while the period does, and the tallest bar is said.
-
-    **Every bar of the period, the days still to come at nothing.**
-    """
     if period.span == "day":
         return _hours_chart(book, hours)
     last = period.end
@@ -299,9 +263,6 @@ def _overview_chart(period: Period, book: Book, hours: st.Clock) -> Chart | None
 
 
 def _trend(period: Period, book: Book, metric: str) -> list[int]:
-    """One figure bar by bar of the Overview's chart: the days of a week or a month, the months of
-    a year or of everything, and, for time viewed only, the hours of a day. The same bars the
-    chart draws, so a tile's little run of bars and the chart below it agree bar for bar."""
     if period.span == "day":
         if metric != "viewed_ms":
             return []
@@ -323,7 +284,6 @@ def _trend(period: Period, book: Book, metric: str) -> list[int]:
 
 
 def _said_chart(period: Period, bars: list[Bar], starts: Sequence[date]) -> Chart:
-    """Bars with today's marked and the tallest said. `starts` is the first day of each bar."""
     totals = [sum(part.value for part in bar.parts) for bar in bars]
     caption: Line | None = None
     if totals and max(totals) > 0:
@@ -336,8 +296,6 @@ def _said_chart(period: Period, bars: list[Bar], starts: Sequence[date]) -> Char
 
 
 def _hours_chart(book: Book, hours: st.Clock) -> Chart:
-    """The hours of the day you view in, midnight to midnight, each marked on the reader's clock.
-    Not split by kind: the time is laid into the clock hours it fell in, kinds together."""
     viewed = [book.shown.get(("viewed_ms:hour", f"{hour:02d}"), 0) for hour in range(24)]
     busiest = max(range(24), key=lambda hour: (viewed[hour], -hour))
     caption = st.busiest_hour(busiest, viewed[busiest], hours)
@@ -352,7 +310,6 @@ def _hours_chart(book: Book, hours: st.Clock) -> Chart:
 
 
 def _calendar(period: Period, book: Book) -> Calendar | None:
-    """Every day of a month or a year so far with the time viewed on it, for the heat-map."""
     if period.span not in ("month", "year"):
         return None
     days: list[DayValue] = []
@@ -364,7 +321,6 @@ def _calendar(period: Period, book: Book) -> Calendar | None:
 
 
 def _growth(period: Period, book: Book) -> Chart | None:
-    """The files that arrived each month, over the whole record: how the library grew."""
     if period.span != "all":
         return None
     months: dict[str, int] = {}
@@ -386,8 +342,6 @@ def _growth(period: Period, book: Book) -> Chart | None:
 
 @dataclass
 class Page:
-    """What one request is working with: who, when, the figures, and the reader's clock."""
-
     viewer: Viewer
     period: Period
     book: Book
@@ -396,8 +350,6 @@ class Page:
 
 
 async def _compared(database: Database, page: Page, first: date | None) -> Line | None:
-    """A comparison with the period before, only between two CLOSED periods and only where the
-    earlier one was recorded whole, reached by the helper, and past the floor itself."""
     period, book = page.period, page.book
     before = period.previous()
     if before is None or period.is_open or first is None or first > before.start:
@@ -412,9 +364,6 @@ async def _compared(database: Database, page: Page, first: date | None) -> Line 
 
 
 async def _usual(database: Database, page: Page, first: date | None) -> Line | None:
-    """A closed day compared with the average day over the `USUAL_DAYS` before it: only days
-    since the record began, at least `USUAL_FLOOR_DAYS` of them, recorded whole and past the
-    floor. Today is never compared: it is still happening."""
     period, book = page.period, page.book
     if period.span != "day" or period.is_open or first is None:
         return None
@@ -462,9 +411,7 @@ async def _viewing_blocks(
 async def _overview_block(
     database: Database, page: Page, first: date | None, kinds_ms: dict[str, int], viewed_ms: int
 ) -> tuple[InsightsBlock, Line | None]:
-    """Overview, and the busiest weekday the When block repeats."""
     viewer, period, book = page.viewer, page.period, page.book
-    # Overview. A day is compared with your average day; a longer period with the one before.
     compared = (
         await _usual(database, page, first)
         if period.span == "day"
@@ -499,7 +446,6 @@ async def _overview_block(
         "overview",
         [st.viewed(period, viewed_ms, kinds_ms), compared, *notes],
         figures=[
-            # One caption a card: the comparison where there is one, else the busiest weekday.
             book.figure("Viewed", "viewed_ms", "ms", caption=compared or busiest_day).model_copy(
                 update={"trend": _trend(period, book, "viewed_ms")}
             ),
@@ -518,9 +464,7 @@ async def _overview_block(
 async def _most_viewed_block(
     access: Repository, database: Database, page: Page
 ) -> tuple[InsightsBlock, dict[str, int], dict[str, str]]:
-    """The most viewed people, Sites, tags, Collections, Photo Sets, songs and files."""
     viewer, period, book = page.viewer, page.period, page.book
-    # Most viewed: the people, Sites, tags, Collections, Photo Sets, songs and files.
     files_seen, all_kinds = await _files_seen(access, viewer, book.keyed("sittings:file"))
     people = await top(access, database, viewer, "person", book.keyed("viewed_ms:person"))
     person_line: Line | None = None
@@ -555,8 +499,6 @@ async def _most_viewed_block(
                 await top(access, database, viewer, "photo_set", book.keyed("viewed_ms:photo_set")),
                 "ms",
             ),
-            # The songs on the files watched longest: the time of every file carrying each. Titled
-            # with the page's name, as every list here is (People, Sites, Tags): the page is Music.
             named_list(
                 "Music",
                 await top(access, database, viewer, "song", book.keyed("viewed_ms:song")),
@@ -575,9 +517,7 @@ async def _by_kind_block(
     files_seen: dict[str, int],
     all_kinds: dict[str, str],
 ) -> InsightsBlock:
-    """The files by kind, the files come back to, and the Photo Sets looked through."""
     viewer, book = page.viewer, page.book
-    # By kind: the files, the files you came back to, the Photo Sets looked through.
     came_back = sum(1 for value in files_seen.values() if value >= st.CAME_BACK)
     files_line = st.files_by_kind(_by_kind(all_kinds, files_seen), book.total("sittings"))
     by_kind = _block(
@@ -586,8 +526,6 @@ async def _by_kind_block(
             files_line,
             st.came_back(came_back),
             st.photo_sets(len(book.keyed("viewed_ms:photo_set"))),
-            # Counted over the songs this reader may still be shown: a song they hid since, or one
-            # whose files the vault holds back, is no line of theirs (the access layer's answer).
             st.songs(
                 len(
                     await known(
@@ -615,7 +553,6 @@ async def _by_kind_block(
                 unit="count",
             ),
         ],
-        # The time by kind as one whole, split into its shares: the Overview's bars, summed.
         chart=Chart(
             kind="share",
             unit="ms",
@@ -626,9 +563,7 @@ async def _by_kind_block(
 
 
 async def _theater_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
-    """Time in Theater and the Saved Layouts it was spent on."""
     viewer, book = page.viewer, page.book
-    # Theater.
     walls = book.keyed("theater_ms:wall")
     named_walls = await top(access, database, viewer, "wall", walls)
     top_wall = named_walls[0] if named_walls else None
@@ -656,9 +591,7 @@ async def _theater_block(access: Repository, database: Database, page: Page) -> 
 
 
 async def _sittings_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
-    """How often Sift was opened, and what was opened first."""
     viewer, period, book = page.viewer, page.period, page.book
-    # Opens: how often you sat down, and what you opened first.
     pickups = book.total("pickups")
     firsts = await top(access, database, viewer, "person", book.keyed("first_opened:person"))
     sittings = _block(
@@ -678,10 +611,7 @@ async def _sittings_block(access: Repository, database: Database, page: Page) ->
 
 
 async def _when_block(page: Page, busiest_day: Line | None) -> InsightsBlock:
-    """The earliest start, the latest finish, the busiest weekday and the hours."""
     period, book = page.period, page.book
-    # When: the earliest start, the latest finish, the busiest weekday, the hours. A day's hours
-    # are the Overview's chart, so its When is the two times alone.
     starts = book.moments("earliest_start")
     finishes = book.moments("latest_finish")
     when_lines: list[Line | None] = []
@@ -711,9 +641,7 @@ async def _when_block(page: Page, busiest_day: Line | None) -> InsightsBlock:
 
 
 async def _opinions_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
-    """Files rated and starred, and the O presses."""
     viewer, period, book = page.viewer, page.period, page.book
-    # Opinions. Files rated and starred are counted by FILE over the period (`Book.files`).
     rated, _ = book.files("rated:file")
     starred, _ = book.files("starred:file")
     o_files = await top(access, database, viewer, "asset", book.keyed("o:file"))
@@ -738,8 +666,6 @@ async def _opinions_block(access: Repository, database: Database, page: Page) ->
 
 
 async def _alongside_block(access: Repository, database: Database, page: Page) -> InsightsBlock:
-    """Two measures that rose and fell together over the span's closed periods, said with their
-    sample; nothing below the floor, and nothing caused."""
     book = page.book
     unit, spans = together.closed_spans(page.period)
     people = await top(access, database, page.viewer, "person", book.keyed("viewed_ms:person"), 1)
@@ -748,8 +674,6 @@ async def _alongside_block(access: Repository, database: Database, page: Page) -
     pairs = together.together_pairs(series)
     if not pairs:
         return _block("alongside", floor_reached=False)
-    # Two figures a sentence, the first measure's then the second's, summed over the same closed
-    # spans the coefficient was read over: the client draws them beside the sentence.
     figures = [
         _measure_figure(measure, series) for pair in pairs for measure in (pair.first, pair.second)
     ]
@@ -758,7 +682,6 @@ async def _alongside_block(access: Repository, database: Database, page: Page) -
     )
 
 
-#: Each Alongside measure's figure label, one the definitions know.
 _MEASURE_LABELS: Mapping[str, str] = {
     "theater": "In Theater",
     "starred": "Added to favorites",
@@ -772,29 +695,21 @@ _MEASURE_LABELS: Mapping[str, str] = {
 
 
 def _measure_figure(measure: str, series: Mapping[str, Sequence[int]]) -> Figure:
-    """One measure of an Alongside pair over the spans it was read over, as a figure."""
     metric, _key = together.MEASURES[measure]
     unit: Unit = "ms" if metric.startswith("viewed_ms") else "count"
     return Figure(label=_MEASURE_LABELS[measure], value=sum(series.get(measure, ())), unit=unit)
 
 
 def _days_counted(period: Period, first: date | None) -> int:
-    """The days a daily average divides by: the period's days so far, from the day the record
-    began where it began inside the period. Before that day Sift was not counting, and dividing by
-    days nobody counted would make a month begun on the 22nd read a quarter of what was viewed a
-    day."""
     start = max(period.start, first) if first is not None else period.start
     last = min(period.end, period.today)
     return max((last - start).days + 1, 1)
 
 
-#: The kind of a piece that names a place on a screen (an Organize card) by its address alone.
 PLACE = "place"
 
 
 def _by_card(board: Workbench, decided: Mapping[str, int]) -> NamedList | None:
-    """The questions answered, by the Organize card each was answered on, most first. A decision
-    recorded under a name no card answers is in the total and in no row."""
     counts: dict[Card, int] = defaultdict(int)
     for name, value in decided.items():
         card = board.card_of(name)
@@ -803,8 +718,6 @@ def _by_card(board: Workbench, decided: Mapping[str, int]) -> NamedList | None:
     ranked = sorted(counts.items(), key=lambda one: (-one[1], one[0].title))[:LIST_LENGTH]
     rows = [
         NamedRow(
-            # A place on a screen rather than a thing with a page: an address carries its kind, so
-            # the client's one rule for a piece draws it as a link.
             piece=HistoryPiece(text=card.title, kind=PLACE, href=f"/organize/{card.name}"),
             value=value,
             unit="count",
@@ -834,8 +747,6 @@ def _organizing(page: Page, board: Workbench) -> InsightsBlock:
 
 
 async def _the_one_imported(access: Repository, database: Database, page: Page) -> st.Named | None:
-    """The one file the period's count is of, or None where it has gone since. A file in a locked
-    Hidden is not in that count, so it is not looked for either."""
     if page.book.total("files_added") != 1:
         return None
     viewer = page.viewer
@@ -877,10 +788,7 @@ async def _arrived(access: Repository, database: Database, page: Page) -> Insigh
 
 
 def _machine(page: Page) -> InsightsBlock:
-    """What Sift did. Only ever built for an admin: see the module docstring."""
     book = page.book
-    # By the words Activity names a family with: two families it names alike (each read as Other)
-    # are one row of their added time, never two rows both called Other.
     families: dict[str, int] = defaultdict(int)
     for family, value in book.keyed("work_ms:family").items():
         families[_family_words(family)] += value
@@ -894,7 +802,6 @@ def _machine(page: Page) -> InsightsBlock:
         for words, value in sorted(families.items(), key=lambda one: (-one[1], one[0]))
     ]
     fingerprinted = book.figure("Files fingerprinted", "fingerprints_made", "count")
-    # Locked, nothing says how many of a run's files are in Hidden, and 0 would be untrue.
     unsaid = fingerprinted.value == 0 and "fingerprints_made" in book.part_hidden
     return _block(
         "machine",
@@ -912,7 +819,6 @@ def _machine(page: Page) -> InsightsBlock:
 
 
 def _family_words(family: str) -> str:
-    """A task family as the Activity screen names it."""
     try:
         return FAMILY_LABELS[Family(family)]
     except ValueError:

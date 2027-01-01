@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which of the device's resources were full while work ran: the processor, the card's engines and
-its memory. Read on a thread every half second between `start` and `stop`."""
 
 from __future__ import annotations
 
@@ -11,7 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-#: A resource at or above this share of itself was full: more work could not use more of it.
 FULL = 90.0
 
 PROCESSOR = "the CPU"
@@ -22,8 +19,6 @@ CARD_MEMORY = "the GPU's memory"
 
 @dataclass(frozen=True)
 class Use:
-    """The peak share of each resource in percent while work ran; None where it can't be read."""
-
     processor: float | None = None
     card: float | None = None
     encoder: float | None = None
@@ -51,13 +46,11 @@ Reading = Callable[[], Use]
 
 
 class _Processor:
-    """The whole device's processor busy share between two calls, every core added."""
-
     def __init__(self) -> None:
         self._last: tuple[int, int] | None = None
 
     def __call__(self) -> float | None:
-        if sys.platform != "win32":  # pragma: no cover (the other system's branch)
+        if sys.platform != "win32":  # pragma: no cover
             return None
         idle, kernel, user = ctypes.c_uint64(), ctypes.c_uint64(), ctypes.c_uint64()
         if not ctypes.windll.kernel32.GetSystemTimes(
@@ -73,8 +66,7 @@ class _Processor:
 
 
 def _card() -> tuple[float | None, float | None, float | None]:
-    """The first card's engine, encoder and memory shares from NVML; None where unread."""
-    if sys.platform != "win32":  # pragma: no cover (the other system's branch)
+    if sys.platform != "win32":  # pragma: no cover
         return None, None, None
     try:
         nvml: Any = ctypes.CDLL("nvml.dll")
@@ -129,9 +121,6 @@ def _peak(a: float | None, b: float | None) -> float | None:
 
 
 class UseWatch:
-    """The peak use of each resource between `start` and `stop`, the processor's as its mean over
-    each half second."""
-
     EVERY_SECONDS = 0.5
 
     def __init__(

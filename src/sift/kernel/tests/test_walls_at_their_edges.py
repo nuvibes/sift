@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Walls of files read at their edges, each held to the viewer: a shuffled place for a file that is
-not there, a page made only of pins under a sort the viewer's own key leads, a page read while the
-viewer's counts refill, and facet columns answered off the stored counts less a complement."""
 
 from __future__ import annotations
 
@@ -61,8 +58,6 @@ async def test_a_shuffled_place_is_none_for_a_file_absent_or_not_shared(
 async def test_a_page_wholly_of_pins_under_a_keyed_sort_is_the_viewers_own_pins(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """`rating` leads with the viewer's own rated files; a page wholly inside the pins walks none
-    of them, and a pin is the pinner's: the admin's floats nothing on a guest's wall."""
     await _share(access, actors.guest, world.solo, world.twin)
     await _pin(temp_db, world.twin, actors.admin)
     await _pin(temp_db, world.solo, actors.guest)
@@ -83,8 +78,6 @@ async def test_a_page_read_while_the_guests_counts_refill_shows_only_what_is_sha
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """While the counts refill they read low, so the walk's side is chosen by the whole library;
-    what the page holds is the guest's all the same."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     await _share(access, actors.guest, world.solo)
     await temp_db.execute(
@@ -99,8 +92,6 @@ async def test_a_page_read_while_the_guests_counts_refill_shows_only_what_is_sha
 async def test_a_page_for_a_viewer_with_no_kept_counts_walks_as_one_who_sees_nothing(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A guest with no kept counts and no refill owed is read as seeing none of the library: a
-    share is still shown, and nothing else."""
     await _share(access, actors.guest, world.solo)
     await temp_db.execute("DELETE FROM viewer_stats WHERE user_id = ?", (actors.guest.id,))
     await temp_db.execute("DELETE FROM visibility_refill WHERE user_id = ?", (actors.guest.id,))
@@ -113,8 +104,6 @@ async def test_a_page_for_a_viewer_with_no_kept_counts_walks_as_one_who_sees_not
 async def test_a_column_under_the_absence_of_a_named_thing_counts_the_files_without_it(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """`-person:X` is not a question of a dimension's absence, so no presence column is taken
-    away; the files without the person are counted as they are."""
     await _share(access, actors.guest, world.solo, world.twin)
     without = AssetFilter(where=Not(Where("people", (world.person,))))
 
@@ -129,9 +118,6 @@ async def test_a_column_under_the_absence_of_a_named_thing_counts_the_files_with
 async def test_a_column_asked_of_every_kind_is_the_stored_column_whole(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """While the counts kept per kind are still filling, a question of kinds is the stored column
-    less the kinds it leaves out; every kind leaves none out, so the answer is the unfiltered one,
-    for each viewer by what they are shown."""
     await temp_db.execute("UPDATE visibility_by_media SET done = 0 WHERE id = 1")
     every_kind = AssetFilter(where=Where("media_type", ("gif", "image", "video")))
 
@@ -152,8 +138,6 @@ async def test_a_column_asked_of_every_kind_is_the_stored_column_whole(
 async def test_the_folder_column_keeps_its_largest_name_counted_with_everything_below_it(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """`leaf` holds the most files directly, `top` the most with everything below it: one row of
-    the column is `top`, counted whole, which is what choosing it filters to."""
     in_top = new_id()
     await temp_db.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"

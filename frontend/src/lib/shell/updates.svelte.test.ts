@@ -10,10 +10,6 @@ import {
 	type UpdateState
 } from './updates.svelte';
 
-/* What the client does with the server's answer, including the answer that says nothing is known,
- * which is the one an installation with no outbound network gets every time.
- */
-
 const fetchMock = vi.fn();
 
 function answer(body: unknown, ok = true, status = 200) {
@@ -96,7 +92,6 @@ describe('reading the update state', () => {
 		await updates.load();
 
 		expect(updates.shouldNotify).toBe(false);
-		// Still available, though. Dismissed hides the banner, not the fact.
 		expect(updates.state?.update_available).toBe(true);
 	});
 
@@ -112,8 +107,6 @@ describe('reading the update state', () => {
 });
 
 describe('a copy behind its library', () => {
-	/* The server's verdict is its own computer against the feed: a client copy two releases behind
-	   a current library reads nothing from it, so the copy's lag is carried beside it. */
 	it('is waiting for an update the server does not need', async () => {
 		fetchMock.mockResolvedValueOnce(
 			answer({ ...AVAILABLE, current_version: '1.5.0', update_available: false })
@@ -170,7 +163,6 @@ describe('dismissing', () => {
 		fetchMock.mockRejectedValueOnce(new TypeError('network down'));
 		await updates.dismiss();
 
-		// The safe direction: a notice that comes back beats one silently lost.
 		expect(updates.shouldNotify).toBe(true);
 	});
 });
@@ -196,8 +188,6 @@ describe('when the check last ran', () => {
 	});
 });
 
-/* The notes are published as Markdown and drawn from a small subset of it, as plain strings: nothing
-   in a release body can become markup, and the only links kept are to the release's own page and to What's new. */
 describe('the release notes', () => {
 	const PAGE = 'https://releases.example/sift/tag/v1.5.0';
 
@@ -277,8 +267,6 @@ describe('the release notes', () => {
 		]);
 	});
 
-	/* HTML is text. The blocks are strings the screen puts into text nodes, so a tag in the notes
-	   is shown as the characters it is. */
 	it('keeps HTML as the characters it is', () => {
 		expect(notesBlocks('<img src=x onerror=steal(1)> <script>x</script>', PAGE)).toEqual([
 			{
@@ -294,8 +282,6 @@ describe('the release notes', () => {
 		]);
 	});
 
-	/* A release body is not signed. Text built to make a naive reader search the rest of the line
-	   for every marker stays a single pass: twice the text walks about twice the characters. */
 	it.each(['** [x]( ` ', '[', 'a ** '])('reads a body full of %s in one pass', (marker) => {
 		const walkedBy = (hostile: string): number => {
 			let walked = 0;
@@ -325,7 +311,6 @@ describe('the release notes', () => {
 			}
 			return walked;
 		};
-		// Both far past the bounded window a link is read in, so neither is short for that reason.
 		const times = Math.ceil(20_000 / marker.length);
 		expect(walkedBy(marker.repeat(times * 2))).toBeLessThan(walkedBy(marker.repeat(times)) * 2.3);
 	});

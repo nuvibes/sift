@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What changed while Sift was off is read ahead of the passes' waiting per-file work, and behind
-anything a person waits on; what changed just now goes ahead of a press's per-file work too."""
 
 from __future__ import annotations
 

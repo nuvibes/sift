@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One run of `kernel.subprocess.capture`: the tool started on a thread, read to the end, reaped.
-
-The runner's own parts are asked for at the call, so a stand-in for one is the one used.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +21,6 @@ if TYPE_CHECKING:
 
 
 def _more(patience: Patience, process: subprocess.Popen[bytes], time_limit: float) -> float:
-    """How many seconds more a tool past its time is given; `TimeoutExpired` where none."""
     more = patience.longer()
     if more is None:
         raise subprocess.TimeoutExpired(process.args, time_limit)
@@ -35,8 +30,6 @@ def _more(patience: Patience, process: subprocess.Popen[bytes], time_limit: floa
 def _read_into(
     process: subprocess.Popen[bytes], wanted: int, time_limit: float
 ) -> tuple[Pixels, bytes]:
-    """What the tool wrote, `wanted` bytes of it (0: none) read into a buffer used before, and its
-    messages; `TimeoutExpired` past `time_limit`. Blocking, for a thread."""
     from sift.kernel import subprocess as tools
 
     patience = tools.patience_with(process, time_limit)
@@ -47,7 +40,7 @@ def _read_into(
         except subprocess.TimeoutExpired:
             given = _more(patience, process, time_limit)
     output, words = process.stdout, process.stderr
-    if output is None or words is None:  # pragma: no cover (both are always pipes here)
+    if output is None or words is None:  # pragma: no cover
         raise ValueError("a captured tool is started with its pipes")
     read: list[Pixels] = []
     said: list[bytes] = []
@@ -85,7 +78,6 @@ async def capture_once(
     writes: Sequence[Path] = (),
     wanted: int = 0,
 ) -> Pixels:
-    """`kernel.subprocess.capture`, run once."""
     from sift.kernel import lanes
     from sift.kernel import subprocess as tools
 
@@ -109,7 +101,6 @@ async def capture_once(
         try:
             return _read_into(process, wanted, time_limit)
         except subprocess.TimeoutExpired as exc:
-            # Reaped on the loop's side, bounded: a tool blocked in a read may outlive its kill.
             process.kill()
             raise tools.TookTooLong(f"{argv[0]!r} took too long and was stopped") from exc
 
@@ -119,8 +110,6 @@ async def capture_once(
     try:
         output, errors = await asyncio.shield(talking)
     except asyncio.CancelledError:
-        # The thread cannot be cancelled: ending the tool and all it started closes its pipes,
-        # which ends the thread. Filed first: a closed job has no counters left to ask.
         with contextlib.suppress(OSError):
             process.kill()
         tools._ran(process, started)
@@ -141,7 +130,6 @@ async def capture_once(
 def captured(
     process: subprocess.Popen[bytes], argv: list[str], output: Pixels | None, errors: bytes | None
 ) -> Pixels:
-    """What `capture` hands back, or the failure its tool's exit says."""
     from sift.kernel import subprocess as tools
 
     if process in _OVER_MEMORY:

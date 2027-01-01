@@ -1,4 +1,3 @@
-/* The code to compare, who is at the other end, and the two answers to it. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

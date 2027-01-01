@@ -1,6 +1,3 @@
-/* The Nationality box on the file wall sends the codes whose names were typed, never the text,
-   so a country past the 200 values held is found by the server. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn(async () => ({ facet: 'nationality', values: [] })));

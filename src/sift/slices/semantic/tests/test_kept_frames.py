@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Search by look ranks every frame from a copy in memory, exactly as the vector table does.
-
-The plain table of frame numbers is written with the vector table in one transaction and never
-differs from it; an index made before it is copied in the background, a batch a write. Once the
-copy is whole a search reads no stored vector, and what it asks of the database is the same at any
-size of index.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +38,6 @@ async def store(temp_db: Database) -> VectorStore:
 
 
 async def whole(store: VectorStore) -> KeptFrames:
-    """The frames' copy, once the read it started is over."""
     kept = frames_kept_for(store._database)
     if kept._loading is not None:
         await kept._loading
@@ -53,7 +45,6 @@ async def whole(store: VectorStore) -> KeptFrames:
 
 
 async def described(store: VectorStore, count: int, seed: int = 7) -> dict[str, list[list[float]]]:
-    """`count` files of one to three frames each."""
     pick = random.Random(seed)
     files = {f"file{n:04d}": [unit(pick) for _ in range(1 + n % 3)] for n in range(count)}
     for asset_id, frames in files.items():
@@ -64,7 +55,6 @@ async def described(store: VectorStore, count: int, seed: int = 7) -> dict[str, 
 
 
 async def by_table(store: VectorStore, vector: list[float], limit: int) -> list[Neighbour]:
-    """The vector table's answer, the copy set aside and refused for the while."""
     kept = frames_kept_for(store._database)
     held, refused = kept._held, kept._refused
     kept._held, kept._refused = None, (kept._generation, REVISION)
@@ -75,8 +65,6 @@ async def by_table(store: VectorStore, vector: list[float], limit: int) -> list[
 
 
 def tied(found: list[Neighbour]) -> list[tuple[float, str, int]]:
-    """An answer in order, files at exactly one distance in either order (the table's own order
-    among exact ties is not the key's)."""
     return sorted((round(one.distance, 5), one.asset_id, one.at_ms) for one in found)
 
 
@@ -90,15 +78,11 @@ _INDEXED = (
 
 
 async def assert_in_step(database: Database) -> None:
-    """The plain table holds exactly the vector table's frames, key for key, number for number."""
     plain = [tuple(row) for row in await database.fetch_all(_PLAIN)]
     keyed = await database.fetch_one("SELECT COUNT(*) AS n FROM semantic_frame_keys")
     indexed = [tuple(row) for row in await database.fetch_all(_INDEXED)]
     assert keyed is not None and int(keyed["n"]) == len(indexed)
     assert plain == indexed
-
-
-# --- the same answer ---------------------------------------------------------------------------
 
 
 async def test_the_copy_ranks_frames_as_the_table_does(
@@ -136,7 +120,6 @@ async def test_every_write_is_ranked_and_the_plain_table_never_differs(
     await store.prune(["file0005", "file0006"])
     await store.put("blank", [], revision=REVISION)
     with pytest.raises(ValueError):
-        # Refused on its second frame: the whole write rolls back, the first frame with it.
         await store.put("broken", [(0, files["file0007"][0]), (1, [0.0])], revision=REVISION)
     await assert_in_step(store._database)
 
@@ -191,7 +174,6 @@ async def test_a_viewer_is_ranked_among_the_frames_of_their_own_files(store: Vec
 
     assert found is not None and everything is not None
     assert found == [one for one in everything if one[0] in allowed][:6]
-    # Widened a few times, never once per frame.
     assert len(asks) <= 4
 
 
@@ -241,9 +223,6 @@ async def test_a_file_described_by_another_model_leaves_this_models_frames(
     assert len(await store.describes("file0001", revision=REVISION)) == len(other)
 
 
-# --- the allowance, shared with the files' copy --------------------------------------------------
-
-
 def test_the_frames_are_given_room_first_and_the_files_take_what_is_left() -> None:
     allowance = Allowance()
     allowance.budget = 1000
@@ -251,7 +230,6 @@ def test_the_frames_are_given_room_first_and_the_files_take_what_is_left() -> No
 
     assert allowance.room("frames", counted, 100) == 1000
     assert allowance.room("files", counted, 100) == 400
-    # Frames that do not fit leave the whole allowance to the files.
     assert allowance.room("files", {"files": 3, "frames": 11}, 100) == 1000
 
 
@@ -259,7 +237,6 @@ async def test_both_copies_share_one_allowance(store: VectorStore) -> None:
     files = await described(store, 6)
     frames = sum(len(one) for one in files.values())
     row = DIMENSION * 4 + machinery.ROW_EXTRA
-    # Room for the frames and not for the files beside them.
     store.keep_within((frames * row + row) * machinery.MEMORY_SHARE)
     asked = files["file0003"][0]
 
@@ -291,9 +268,6 @@ async def test_a_frames_copy_over_its_allowance_leaves_the_table_answering(
     assert again == first
 
 
-# --- an index made before the plain table ------------------------------------------------------
-
-
 async def _made_before_the_plain_table(database: Database) -> None:
     async with database.write() as connection:
         await connection.execute("DROP TABLE semantic_frame_vectors")
@@ -314,7 +288,6 @@ async def test_an_index_made_before_the_plain_table_is_copied_in_the_background(
 
     assert await database.schema_version(COMPONENT) == VERSION
     assert await database.fetch_all(_PLAIN) == []
-    # Written meanwhile: the new frame goes straight in, and a forgotten one is never copied back.
     await store.put("late", [(2, files["file0001"][0])], revision=REVISION)
     await store.forget("file0003")
 
@@ -350,9 +323,6 @@ async def test_an_empty_index_owes_nothing(store: VectorStore) -> None:
 
     assert await database.fetch_all("SELECT * FROM semantic_frame_vectors_owed") == []
     assert await frame_vectors_filled(database)
-
-
-# --- the guard: a search from the copy costs the database the same at any size ------------------
 
 
 @pytest.fixture
@@ -404,7 +374,6 @@ def test_nothing_is_noted_while_no_frames_copy_is_held_or_read() -> None:
 
 
 async def test_a_frames_copy_told_of_no_fill_is_never_read(store: VectorStore) -> None:
-    """Without the store's fill to wait on, nothing says the plain table is whole."""
     await described(store, 3)
     kept = KeptFrames(Allowance())
 
@@ -418,8 +387,6 @@ async def test_a_frames_copy_told_of_no_fill_is_never_read(store: VectorStore) -
 async def test_a_copy_dropped_while_a_viewers_files_are_gathered_answers_once_read_again(
     store: VectorStore,
 ) -> None:
-    """A viewer who sees few files is ranked among them alone; a copy dropped while those are
-    gathered answers nothing, and the next ask, once it is read again, answers whole."""
     files = await described(store, 50)
     asked = files["file0000"][0]
     await store.nearest(asked, revision=REVISION, limit=1)

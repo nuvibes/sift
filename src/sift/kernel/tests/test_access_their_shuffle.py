@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A shuffled wall is ordered, for anybody but an admin, by the ids of the files they are shown:
-no other file moves its order, its work or what it says, however many there are or were added
-between two of theirs."""
 
 from __future__ import annotations
 
@@ -74,8 +71,6 @@ async def _file(db: Database, root: str, n: int) -> str:
 
 @pytest.fixture
 async def shown(access: Repository, actors: Actors, temp_db: Database) -> list[str]:
-    """Sixty files shared with the guest, three of them pinned by the guest and five in a Photo
-    Set, beside six kept ones: the highest row number is then 66."""
     root = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'root', '/l', ?)",
@@ -106,8 +101,6 @@ async def shown(access: Repository, actors: Actors, temp_db: Database) -> list[s
 
 
 def _read_by(patched: pytest.MonkeyPatch, *, walked: bool) -> None:
-    """Every page of an un-narrowed wall read off the index, or with every file keyed: a wall this
-    small would always be keyed."""
     patched.setattr(read_their_shuffles, "walks_their_index", lambda *_: walked)
 
 
@@ -117,7 +110,6 @@ def either_read(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch)
 
 
 async def _more_kept(db: Database, how_many: int = 90) -> None:
-    """Kept files enough to pass the powers of two at 64 and 128."""
     row = await db.fetch_one("SELECT id FROM library_roots")
     assert row is not None
     for n in range(how_many):
@@ -127,7 +119,6 @@ async def _more_kept(db: Database, how_many: int = 90) -> None:
 async def _walls(
     db: Database, viewer: Viewer, asked: AssetFilter, places: list[str]
 ) -> dict[str, tuple[int, object]]:
-    """The steps and answer of each shuffled read of a wall."""
     found: dict[str, tuple[int, object]] = {}
     counted = Counted(db.path)
     reads = FileReads(cast(Any, counted), cast(Any, None))
@@ -180,14 +171,12 @@ async def test_a_shuffle_says_and_costs_a_guest_the_same_whatever_is_kept_from_t
     assert {
         name: (before[name], after[name]) for name in before if before[name] != after[name]
     } == {}
-    # The admin is shown the kept files, and their shuffle passed a power of two.
     assert await _walls(temp_db, actors.admin, _FILTERS[asked], places) != admin
 
 
 async def test_a_guests_shuffle_does_not_follow_the_librarys_row_numbers(
     actors: Actors, shown: list[str], temp_db: Database
 ) -> None:
-    """Files added between two of theirs move the row numbers, and those move nothing."""
     before = await _walls(temp_db, actors.guest, AssetFilter(), shown[:2])
     admin = await _walls(temp_db, actors.admin, AssetFilter(), shown[:2])
     await temp_db.execute("UPDATE assets SET rowid = rowid * 7 + 1000 WHERE rowid % 2 = 0")
@@ -248,7 +237,6 @@ async def _pages(
     by_row: bool = False,
     pinned_first: bool = False,
 ) -> list[str]:
-    """A whole shuffle page by page, each read the way `walks` says for its number."""
     reads = FileReads(cast(Any, db), cast(Any, None))
     got: list[str] = []
     width: int | None = None
@@ -278,8 +266,6 @@ async def test_a_walk_that_changes_how_it_is_read_shows_every_file_once(
     monkeypatch: pytest.MonkeyPatch,
     how: dict[str, bool],
 ) -> None:
-    """Near the front off the index and deep with every file keyed, the other way round, and by
-    turns: one order."""
     guest = actors.guest
     keyed = await _pages(temp_db, guest, monkeypatch, lambda _: False, **how)
     assert sorted(keyed) == sorted(shown)
@@ -293,7 +279,6 @@ async def test_a_walk_that_changes_how_it_is_read_shows_every_file_once(
 
 
 async def _leave(db: Database, viewer: Viewer, count: int) -> None:
-    """Keys of files taken from a viewer many at a time, which pages have still to clear."""
     kept = await db.fetch_all(
         "SELECT a.id FROM assets a WHERE NOT EXISTS (SELECT 1 FROM viewer_order_keys k"
         " WHERE k.user_id = ? AND k.asset_id = a.id) ORDER BY a.id LIMIT ?",
@@ -322,7 +307,6 @@ async def test_a_walk_goes_on_while_the_keys_of_files_taken_are_cleared(
     monkeypatch: pytest.MonkeyPatch,
     by_row: bool,
 ) -> None:
-    """Keys are left as a walk begins and gone after its fourth page, and the other way round."""
     guest = actors.guest
     whole = await _pages(temp_db, guest, monkeypatch, lambda _: True, by_row=by_row)
     assert sorted(whole) == sorted(shown)
@@ -349,8 +333,6 @@ async def test_a_walk_goes_on_while_the_keys_of_files_taken_are_cleared(
 async def test_files_taken_from_a_guest_do_not_show_in_a_shuffles_work(
     actors: Actors, shown: list[str], temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """While one key is left the wall is read as it would be with a hundred, and off the index
-    again once none is."""
     _read_by(monkeypatch, walked=True)
     walked = await _walls(temp_db, actors.guest, AssetFilter(), shown[:1])
     await _more_kept(temp_db, 110)
@@ -371,8 +353,6 @@ async def test_files_taken_from_a_guest_do_not_show_in_a_shuffles_work(
 async def test_files_shared_between_two_pages_do_not_shuffle_a_walk_anew(
     access: Repository, actors: Actors, shown: list[str], temp_db: Database
 ) -> None:
-    """The guest is shown more files than a power of two between two pages; the width the first
-    page said keeps each file it had to one page."""
     more: dict[str, Any] = {"sort": "random", "seed": _SEED, "limit": _PAGE}
     page = await access.visible_assets(actors.guest, **more)
     more["shuffle_width"] = page.shuffle_width
@@ -394,7 +374,7 @@ async def test_the_index_spreads_an_id_as_the_shuffle_does(temp_db: Database) ->
     ids += [new_id() for _ in range(20)]
     asked = SPREAD.replace("asset_id", "value")
     rows = await temp_db.fetch_all(
-        # nosemgrep: sift-no-string-built-sql (a module constant)
+        # nosemgrep: sift-no-string-built-sql
         f"SELECT ({asked}) AS spread FROM json_each(?)",  # noqa: S608
         (json.dumps(ids),),
     )
@@ -413,14 +393,12 @@ def test_a_shuffle_is_walked_near_its_front_and_keyed_deep_in_it() -> None:
     assert not walks_their_index(240_000, 240_000, 6_000, 18)
     assert walks_their_index(25_092, 25_092, 60, 15)
     assert not walks_their_index(25_092, 25_092, 660, 15)
-    # Nearly every file held is in their own Hidden, and a width no page of theirs ever said.
     assert not walks_their_index(25_000, 100, 60, 7)
     assert not walks_their_index(25_092, 25_092, 60, 31)
     assert not walks_their_index(25_000, 0, 60, 2)
 
 
 def test_few_neighbours_stay_neighbours_under_another_seed() -> None:
-    """Files of one group stay together, about one in twenty; nothing else of the order does."""
     ids = np.array([new_id().encode() for _ in range(20_000)])
     pairs, orders = [], []
     for seed in (1, 2):
@@ -476,7 +454,6 @@ async def test_a_file_in_a_guests_hidden_leaves_their_shuffle_until_it_is_open(
 async def test_a_walk_goes_on_from_a_row_that_left_the_wall(
     access: Repository, actors: Actors, shown: list[str], temp_db: Database
 ) -> None:
-    """A file whose kind is read anew between two pages leaves the wall, and no other is missed."""
     asked: dict[str, Any] = {
         "asset_filter": AssetFilter(where=Where("media_type", ("video",))),
         "sort": "random",
@@ -492,13 +469,10 @@ async def test_a_walk_goes_on_from_a_row_that_left_the_wall(
 
 
 def test_the_keys_put_neighbours_apart_and_a_seed_apart_from_the_next() -> None:
-    """Ids alike but for their last letters, as files imported together are, stand anywhere: the
-    share of neighbours that stay neighbours is what chance leaves."""
     ids = np.array([f"01KZ{n:022d}".encode() for n in range(20_000)])
     places = [np.argsort(np.argsort(id_keys(ids, seed))) for seed in (1, 2, 2147483646)]
     for one in places:
         assert np.count_nonzero(np.abs(np.diff(one.astype(np.int64))) == 1) < 12
-        # A quarter of the files, taken as they were imported, falls evenly over the wall.
         quarters = np.bincount(one[:5_000] // 5_000, minlength=4)
         assert np.all(np.abs(quarters - 1_250) < 160), quarters
     for before, after in pairwise(places):

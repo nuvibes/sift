@@ -1,15 +1,3 @@
-/* WHAT THE BAR IS ABOUT TO ACT ON, SAID ON THE WALL.
- *
- * One bar drives whichever cell is chosen, out of up to four on screen, and nothing on the bar
- * itself can say which one: the answer is a rectangle somewhere else entirely. The filter button
- * washes its target; everything else here that acts on a cell must too, or the same press could
- * land on a different picture from the one somebody had in mind.
- *
- * These are about the REPORT rather than about the wash: `Wall.aiming` is what the cells read, and
- * `CellView` draws it. What is pinned here is that pointing at a verb writes it, that leaving
- * clears it, and that the All chip makes it every cell rather than one.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -25,14 +13,8 @@ import { Wall } from '$lib/theater/wall.svelte';
 
 let host: HTMLElement;
 let running: Record<string, unknown>;
-/* Whether every cell has a file before the one it shows, so Previous has somewhere to go. */
 let behind = true;
 
-/*
- * The bar as `StallBar` draws it: `index` is the CHOSEN cell, which is what that caller always
- * hands in. Passing one number and choosing another would be testing an arrangement the app never
- * makes.
- */
 function draw(at = 0, everyCell = false, real = false) {
 	const wall = new Wall();
 	if (!real)
@@ -58,7 +40,6 @@ function draw(at = 0, everyCell = false, real = false) {
 	return wall;
 }
 
-/** A control on the bar, found by the name a person hears rather than by where it sits. */
 function control(name: string): HTMLElement {
 	const found = host.querySelector(`button[aria-label="${name}"]`);
 	if (!found) throw new Error(`no control called ${name}`);
@@ -87,7 +68,6 @@ afterEach(() => {
 });
 
 describe('pointing at a verb on the wall bar', () => {
-	// The outer pair names the cell it lands on, so the label follows the cell being drawn.
 	it.each(['Play', 'Previous in cell 3', 'Next in cell 3'])(
 		'%s marks the cell it would act on, and clears it on the way out',
 		(name) => {
@@ -105,7 +85,6 @@ describe('pointing at a verb on the wall bar', () => {
 	it('marks the cell from the drawer too, not only from the row', () => {
 		const wall = draw(1);
 
-		// The drawer is a grid that opens under the pointer; nothing in it exists until it does.
 		control('More controls').click();
 		flushSync();
 
@@ -118,8 +97,6 @@ describe('pointing at a verb on the wall bar', () => {
 	});
 
 	it('marks EVERY cell while the All chip is on', () => {
-		// A verb that lands on all nine must not wash one of them: a mark that is wrong about what is
-		// about to happen is worse than no mark, because it is read.
 		const wall = draw();
 		wall.focusEvery();
 
@@ -128,8 +105,6 @@ describe('pointing at a verb on the wall bar', () => {
 	});
 
 	it('reads the selection when the pointer ARRIVES rather than when the bar was drawn', () => {
-		// The two are the same until somebody presses All with the pointer already on the bar, which
-		// is the case a value captured at draw time gets wrong.
 		const wall = draw(1);
 		const button = control('Play');
 
@@ -143,25 +118,7 @@ describe('pointing at a verb on the wall bar', () => {
 	});
 });
 
-/*
- * WHAT "EVERY CELL" ACTUALLY REACHES, which is a judgement, pinned here.
- *
- * The backtick and the All chip put every verb on the whole wall: the transport, the sound, the
- * volume, the two steps and five seconds either way. Deliberately NOT reached: the scrubber, the
- * A-B marks, Save as Loop, Quality and Hear only this cell.
- *
- * The line between them is the difference between a RELATIVE move and an ABSOLUTE position. "Five
- * seconds back" is true of nine clips at the same time; "four minutes and eleven seconds in" is
- * true of exactly the one whose timeline is drawn. A selection that reached the wrong half of the
- * bar is worse than no selection at all, so which half is which is checked here.
- */
 describe('what a verb lands on while every cell is selected', () => {
-	/* Every CELL stopped over a wall that is not.
-	 *
-	 * The wall's own hold wins over a cell's: pressing play while everything is stopped means
-	 * start, and starting one cell out of a stopped wall is not a thing to guess at. And a wall
-	 * opens held. So a fixture that only pauses the cells is testing the wall's hold instead, and
-	 * every cell comes back however the bar is aimed. */
 	function stopEveryCell(wall: Wall) {
 		wall.paused = false;
 		wall.cells.forEach((one) => (one.paused = true));
@@ -182,7 +139,6 @@ describe('what a verb lands on while every cell is selected', () => {
 	});
 
 	it('and only the chosen cell while one cell is chosen', () => {
-		// The positive control. Without it, a transport that always reached everything would pass.
 		const wall = draw(0);
 		stopEveryCell(wall);
 
@@ -196,9 +152,6 @@ describe('what a verb lands on while every cell is selected', () => {
 		).toBe(true);
 	});
 
-	/* The names, which are the whole of what a screen reader and a speech command have. An icon-only
-	   button saying "cell 2" while it is about to act on nine is the one kind of wrong label that
-	   cannot be recovered from by looking at the screen. */
 	it('every verb that reaches the wall says so in its name', () => {
 		draw(0, true);
 
@@ -222,9 +175,6 @@ describe('what a verb lands on while every cell is selected', () => {
 		);
 	});
 
-	/* THE OTHER HALF, and the one that makes the rest worth having. The scrubber is an absolute
-	   position on ONE clip's timeline, so it stays with the cell the bar draws however the wall is
-	   selected: there is no honest way to apply "four minutes in" to nine different clips. */
 	it('the scrubber stays with the cell the bar is drawing, even then', () => {
 		draw(0, true);
 
@@ -238,13 +188,6 @@ describe('what a verb lands on while every cell is selected', () => {
 });
 
 describe('the control that plays something else', () => {
-	/*
-	 * Its verb is "else", and the bar has to ask for that one. `restart` means "start again from
-	 * the top of what this cell draws from", which from the top of a shuffle already in hand is the
-	 * file on screen. `Cell.somethingElse` is the verb meaning not this one; what the press is
-	 * wired to is the whole difference, so it is pinned here rather than left to the cell's own
-	 * tests.
-	 */
 	it('asks the addressed cell for something else, not for the top of its own run', () => {
 		const wall = draw(1);
 		const cell = wall.all[1];
@@ -260,29 +203,10 @@ describe('the control that plays something else', () => {
 	});
 });
 
-/*
- * A HELD WALL THAT STILL HAS SOMETHING MOVING IN IT SAYS SO.
- *
- * Where the browser will not decode a GIF frame by frame (which is any page not on https
- * and not on the machine Sift runs on), a cell draws the ordinary `<img>`, and that animates
- * whatever the wall has been told. The hold is right for every clip beside it, so the control
- * stays and the bar says what it could not reach. jsdom has no `ImageDecoder`, which is exactly
- * the browser this is about; the opposite case is made by putting one there.
- */
-
-/*
- * THE DRAWER IS ONE SHAPE.
- *
- * Save as Loop and Quality each apply only some of the time. Drawn only then,
- * the drawer would grow and shrink between a video and a GIF and every icon after them would move. They are
- * always drawn and dimmed with the reason as their label instead.
- */
 describe('the clock on a cell', () => {
-	/** The scrub line's two times, start and end, where they are drawn. */
 	const clock = () =>
 		[...host.querySelectorAll('.scrub-line .time .reading')].map((one) => one.textContent);
 
-	/* A photograph has no playhead and no length, so a clock under one reads 0:00 / 0:00. */
 	it('is not drawn under a picture, and is under a clip, at the scrub line-s two ends', () => {
 		const wall = draw();
 		wall.all[0].playing = { id: 'v1', media_type: 'video' } as unknown as NonNullable<
@@ -298,13 +222,11 @@ describe('the clock on a cell', () => {
 		expect(clock()).toEqual([]);
 	});
 
-	/* A cell with nothing in it has nothing to time, and 0:00 / 0:00 there reads as a stuck clip. */
 	it('is not drawn under a cell with no file', () => {
 		draw();
 		expect(clock()).toEqual([]);
 	});
 
-	/* One bar drives every cell, so the clock's room stays when the chosen cell has no clock. */
 	it('keeps the room of the clock when there is none to show', () => {
 		const wall = draw();
 		const room = host.querySelector('.time');
@@ -322,8 +244,6 @@ describe('the clock on a cell', () => {
 });
 
 describe('the timer row', () => {
-	/* The field says a few seconds; stretched across the bar it would be a long empty box with its
-	   words at the far end. */
 	it('is as wide as its glyph and its field, at the start of the bar', () => {
 		const wall = draw();
 		wall.all[0].timing = true;
@@ -347,7 +267,6 @@ describe('the drawer keeps one shape', () => {
 		) as HTMLButtonElement[];
 	}
 
-	/* Repeat and Shuffle are the drawer's on a wall; the row keeps Previous, Play and Next. */
 	it('holds Repeat and Shuffle in the drawer, beside Randomize, and not on the row', () => {
 		const wall = draw(0, true);
 		const row = [...host.querySelectorAll('.row .middle button')].map((one) =>
@@ -376,8 +295,6 @@ describe('the drawer keeps one shape', () => {
 		draw();
 		const all = drawer();
 		expect(all).toHaveLength(13);
-		// Where the player's drawer keeps them, and through the same two controls. Nothing is
-		// playing in this cell, so Clip says so rather than going.
 		expect(all[0].getAttribute('aria-label')).toBe('Nothing is playing');
 		expect(all[1].getAttribute('aria-label')).toBe('Screenshot');
 
@@ -426,8 +343,6 @@ describe('the drawer keeps one shape', () => {
 });
 
 describe("the drawer's Clip", () => {
-	/* The player's Clip on a cell: the same menu of lengths, cutting this cell's file at this
-	   cell's moment, through the same door (`keepTheLast`). */
 	it('cuts the last seconds of the cell file that end where the cell is, and is dimmed on a picture', async () => {
 		const { api } = await import('$lib/api/client');
 		const post = vi.mocked(api.post);
@@ -483,7 +398,6 @@ describe("the drawer's Clip", () => {
 });
 
 describe("the cell's timer", () => {
-	/* Zero is a word, as the same setting reads under Playback, and needs no line explaining it. */
 	it('calls zero No timer, with no hint under the box', async () => {
 		expect(cellControlsSource).toMatch(/unit="sec"\s+automatic="No timer"/);
 		expect(cellControlsSource).not.toMatch(/zero waits for the file to end/);

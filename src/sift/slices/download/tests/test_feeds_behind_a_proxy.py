@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sift's own two feeds, the update check and the download tools' release list, behind the
-system's proxy: they go through it, the guard trusts that one proxy and no other address, the
-address behind it is still held to public, and every other caller still refuses the proxy.
-
-Everything answers on loopback: a stand-in proxy, and `feed.example` standing for a public host."""
 
 from __future__ import annotations
 
@@ -31,7 +26,6 @@ from sift.slices.update_notify.service import UNREAD, UpdateService, fetch_relea
 FEED = "http://feed.example/latest"
 PUBLISHED = json.dumps({"tag_name": "2026.12.01", "body": "Notes."}).encode()
 
-#: Names as this machine's resolver answers them in these tests.
 _NAMES = {
     "proxy.example": "127.0.0.1",
     "feed.example": "127.0.0.2",
@@ -50,8 +44,6 @@ def _answer(status: str, body: bytes = b"", extra: str = "") -> bytes:
 
 @dataclass
 class StandIn:
-    """A proxy on loopback: keeps every request line and header, answers what it is told."""
-
     port: int = 0
     seen: list[str] = field(default_factory=list)
     headers: list[dict[str, str]] = field(default_factory=list)
@@ -85,7 +77,6 @@ class FakeWindows:
 
 @pytest.fixture
 def names(monkeypatch: pytest.MonkeyPatch) -> None:
-    """This machine's resolver, for the names above; 127.0.0.2 stands for a public address."""
 
     def is_public(address: str) -> bool:
         return address == "127.0.0.2" or address_is_public(address)
@@ -121,7 +112,6 @@ async def proxy(names: None) -> AsyncIterator[StandIn]:
 
 
 def _configure(monkeypatch: pytest.MonkeyPatch, source: str, address: str) -> None:
-    """Set the system's proxy in one of the three places it can be set."""
     if source == "environment":
         monkeypatch.setenv("HTTP_PROXY", f"http://{address}")
     elif source == "script":
@@ -142,9 +132,6 @@ async def _tools_feed(monkeypatch: pytest.MonkeyPatch, url: str = FEED) -> str |
 SOURCES = ["environment", "script", "windows"]
 
 
-# --- (a) through the proxy, for each place it can be set ---------------------------------------
-
-
 @pytest.mark.parametrize("source", SOURCES)
 async def test_the_update_check_goes_through_the_systems_proxy(
     monkeypatch: pytest.MonkeyPatch, proxy: StandIn, source: str
@@ -162,9 +149,6 @@ async def test_the_tools_feed_goes_through_the_systems_proxy(
     _configure(monkeypatch, source, f"proxy.example:{proxy.port}")
     assert await _tools_feed(monkeypatch) == "2026.12.01"
     assert proxy.seen == [f"GET {FEED} HTTP/1.1"]
-
-
-# --- (b) the one proxy is trusted, no other private address -------------------------------------
 
 
 @pytest.mark.parametrize("source", SOURCES)
@@ -191,9 +175,6 @@ async def test_the_trusted_proxy_is_the_only_private_host_the_resolver_lets_thro
         await GuardedResolver().resolve("proxy.example", 80)
 
 
-# --- (c) every other caller of the guard refuses the configured proxy ----------------------------
-
-
 async def _plain_session(target: str) -> int:
     async with guarded_session() as session, session.get(target) as answer:
         return answer.status
@@ -204,7 +185,6 @@ async def _tunnel_session(target: str, tunnel: str) -> None:
         pass
 
 
-#: Every caller of the guard but the two feeds, by what it calls (see each module).
 OTHER_CALLERS = [
     "site download (attempt.py)",
     "the downloader's own fetch (sources/downloader.py)",
@@ -221,12 +201,10 @@ OTHER_CALLERS = [
 async def test_every_session_but_the_feeds_still_refuses_the_systems_proxy(
     monkeypatch: pytest.MonkeyPatch, proxy: StandIn, source: str, caller: str
 ) -> None:
-    """Each of these opens `guarded_session` with no route or a tunnel's: never the system's."""
     _configure(monkeypatch, source, f"proxy.example:{proxy.port}")
     for target in (f"http://proxy.example:{proxy.port}/", f"http://127.0.0.1:{proxy.port}/"):
         with pytest.raises(UrlRejected):
             await _plain_session(target)
-    # Not routed through it either: a public address goes direct, and the proxy hears nothing.
     direct = StandIn()
     server = await asyncio.start_server(direct.serve, "127.0.0.2", 0)
     try:
@@ -284,9 +262,6 @@ async def test_the_download_tools_proxy_refuses_the_systems_proxy(
     assert proxy.seen == []
 
 
-# --- (d) the proxy's answer cannot send the feed somewhere private ------------------------------
-
-
 @pytest.mark.parametrize(
     "location",
     ["http://127.0.0.1:{port}/latest", "http://10.0.0.5/latest", "http://inner.example/x"],
@@ -310,9 +285,6 @@ async def test_a_redirect_with_nowhere_to_go_is_no_answer(
     assert proxy.seen == [f"GET {FEED} HTTP/1.1"]
 
 
-# --- (e) a proxy that needs a sign-in ------------------------------------------------------------
-
-
 async def test_a_proxy_that_wants_a_sign_in_is_named_and_the_password_is_never_logged(
     monkeypatch: pytest.MonkeyPatch, proxy: StandIn
 ) -> None:
@@ -328,7 +300,6 @@ async def test_a_proxy_that_wants_a_sign_in_is_named_and_the_password_is_never_l
         await tools.fetch_latest_ytdlp()
     assert raised.value.reason == "proxy_sign_in"
 
-    # With the name and password in the address, as for the model downloads, they are sent.
     proxy.answer = StandIn.answer
     monkeypatch.setenv("HTTP_PROXY", f"http://{'someone:hidden-word'}@proxy.example:{proxy.port}")
     with capture_logs() as written:
@@ -366,9 +337,6 @@ async def test_a_secure_feed_the_proxy_will_not_tunnel_to_is_named(
     assert proxy.seen == ["CONNECT feed.example:443 HTTP/1.1"]
 
 
-# --- (f) with no proxy set, exactly as before ----------------------------------------------------
-
-
 async def test_with_no_proxy_set_the_feeds_open_exactly_the_guarded_session(
     monkeypatch: pytest.MonkeyPatch, names: None
 ) -> None:
@@ -396,9 +364,6 @@ class _NoSettings:
         return None
 
 
-# --- who may ask for the system's proxy ----------------------------------------------------------
-
-
 async def test_the_update_check_is_wired_to_its_feed_session(
     monkeypatch: pytest.MonkeyPatch, proxy: StandIn
 ) -> None:
@@ -421,7 +386,6 @@ async def test_the_update_check_is_wired_to_its_feed_session(
 
 
 def test_only_the_two_feeds_ask_for_the_systems_proxy() -> None:
-    """The trust is granted in one place and reached from exactly two callers."""
     from pathlib import Path
 
     import sift

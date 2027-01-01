@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Behind a shut vault's placeholders, with the viewer hiding things of the dimension asked
-absent and of the columns', the panel under its absence is still read as the stored column less
-the carrying files, its Has rows corrected by the concealed files whose every name is hidden: the
-same answers the files' own count gives, at a cost that follows the carrying files."""
 
 from __future__ import annotations
 
@@ -27,13 +23,10 @@ pytestmark = pytest.mark.integration
 
 _FACETS = ["media", "tags", "people", "in", "collections", "sites"]
 
-#: Each thing a file may carry: its kind as hidden, and how a file is put under it.
 _THINGS = ("tag_a", "tag_b", "person_a", "person_b", "coll_a", "coll_b", "site_a", "site_b")
 
 
 async def _library(temp_db: Database, plain: int, tag: str = "") -> dict[str, str]:
-    """`plain` files with nothing on them, and twelve that carry two of each kind of name or one,
-    so a hidden name leaves some files with every name of its kind hidden and some with another."""
     ids = {name: new_id() for name in ("root", "f1", *_THINGS, "user_a", "user_b")}
     async with temp_db.write() as c:
         await c.execute(
@@ -92,8 +85,6 @@ async def _library(temp_db: Database, plain: int, tag: str = "") -> dict[str, st
             if index >= 12:
                 continue
             for kind, (statement, prefix) in links.items():
-                # Index 0 to 3: the first name alone; 4 to 7: both; 8 to 11: the second alone,
-                # and each kind leaves a different few out, so the kinds cross.
                 if (index + len(kind)) % 5 == 0:
                     continue
                 names = ("_a",) if index < 4 else ("_a", "_b") if index < 8 else ("_b",)
@@ -174,7 +165,6 @@ def _panel_steps(path: Path, viewer: Viewer, dimension: str) -> int:
 async def test_the_locked_panel_with_a_name_hidden_costs_the_carrying_files(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path, dimension: str
 ) -> None:
-    """Flat: five times the files that lack the dimension cost the panel nothing more."""
     ids = await _library(temp_db, plain=100)
     await hide(temp_db, "tag", ids["tag_a"], actors.admin.id)
     await hide(temp_db, "site", ids["site_b"], actors.admin.id)

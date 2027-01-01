@@ -2,13 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * Recently viewed is the grid with one filter, so its tiles must BEHAVE like grid tiles: selection,
- * a plain click that opens, the sharing marks and their switch. The width checks live in
- * `browse.spec.ts`. The library is intercepted.
- */
-
-/** One transparent pixel, as PNG. */
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
@@ -56,12 +49,10 @@ const WATCHED = [
 	}
 ];
 
-/** Every request this screen makes, by what it was narrowed by. */
 const asked: string[] = [];
 
 async function serve(page: Page, { marks = true } = {}) {
 	asked.length = 0;
-	/* The grid pointed at `viewed=yes`, with no endpoint of its own, which lets it page. */
 	await page.route('**/api/assets?*', (route) => {
 		asked.push(route.request().url());
 		return route.fulfill({
@@ -76,13 +67,11 @@ async function serve(page: Page, { marks = true } = {}) {
 			})
 		});
 	});
-	/* A still that fails to load draws only the missing-image glyph: no clock, no mark. */
 	await page.route('**/api/assets/*/thumb', (route) =>
 		route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
 	);
 	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
 
-	// Without touching the real account's settings.
 	await page.route('**/api/settings', (route) => {
 		if (route.request().method() !== 'GET') return route.continue();
 		return route.fulfill({
@@ -92,10 +81,7 @@ async function serve(page: Page, { marks = true } = {}) {
 				sections: [
 					{
 						name: 'Appearance',
-						settings: [
-							/* Three answers, not a switch: always / hover / never. */
-							{ key: 'appearance.tile.sharing', value: marks ? 'always' : 'never' }
-						]
+						settings: [{ key: 'appearance.tile.sharing', value: marks ? 'always' : 'never' }]
 					}
 				]
 			})
@@ -111,7 +97,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('it asks the library for what this account has opened, and nothing else', async ({ page }) => {
-	/* `viewed=yes` is what the Filters panel sends and `viewed:` parses to: one definition. */
 	await serve(page);
 	await page.goto('/recent');
 	await expect(tiles(page)).toHaveCount(WATCHED.length);
@@ -121,7 +106,6 @@ test('it asks the library for what this account has opened, and nothing else', a
 });
 
 test('it draws one tile per thing watched, starting where its title does', async ({ page }) => {
-	/* The row's inset lines up with the screen's title. */
 	await serve(page);
 	await page.goto('/recent');
 
@@ -138,7 +122,6 @@ test('it draws one tile per thing watched, starting where its title does', async
 });
 
 test('its tiles can be picked, one at a time and in a run', async ({ page }) => {
-	/* The gesture is shared with the grid, so this guards against drift. */
 	await serve(page);
 	await page.goto('/recent');
 	await expect(tiles(page)).toHaveCount(WATCHED.length);
@@ -155,7 +138,6 @@ test('its tiles can be picked, one at a time and in a run', async ({ page }) => 
 });
 
 test('a plain click on one opens it rather than picking it', async ({ page }) => {
-	// With nothing selected, a click is still "open this".
 	await serve(page);
 	await page.goto('/recent');
 	await expect(tiles(page)).toHaveCount(WATCHED.length);
@@ -169,8 +151,6 @@ test('what has been shared wears a mark, and the setting takes it off', async ({
 	await serve(page);
 	await page.goto('/recent');
 
-	/* One shared and one restricted, of three: `.mark`, a badge with its own press, counted so a
-	   rename goes red rather than quiet. */
 	await expect(wall(page).locator('.marks .mark')).toHaveCount(2);
 	await expect(wall(page).locator('.mark.restricted')).toHaveCount(1);
 

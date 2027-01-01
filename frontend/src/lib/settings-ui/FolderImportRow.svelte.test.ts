@@ -1,5 +1,3 @@
-/* The folder of people is imported as a task: the press hands Sift the folder and answers
- * immediately, and the row follows the task to its report. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -73,7 +71,6 @@ function pressOf(host: HTMLElement): HTMLButtonElement {
 	return button;
 }
 
-/** In the app: the row's press opens the one folder sheet, and its Explorer press the dialog. */
 async function chooseInTheApp(host: HTMLElement): Promise<void> {
 	pressOf(host).click();
 	await settle();
@@ -85,7 +82,6 @@ async function chooseInTheApp(host: HTMLElement): Promise<void> {
 	await settle();
 }
 
-/** Every status line in the open sheet, from the top. */
 function sheetSays(): (string | undefined)[] {
 	return [...document.body.querySelectorAll('form.folder-sheet [role="status"]')].map((one) =>
 		one.textContent?.trim()
@@ -326,7 +322,6 @@ it('says a failed task in its own words and a cap in the words the server chose'
 	);
 });
 
-/** The folder sheet's form, opened from the row in a browser. */
 async function openTheSheet(host: HTMLElement): Promise<HTMLFormElement> {
 	pressOf(host).click();
 	await settle();
@@ -393,16 +388,12 @@ it("says it is reading the folder once the device's dialog gives focus back, and
 	await openTheSheet(host);
 	const input = document.body.querySelector<HTMLInputElement>('input[webkitdirectory]')!;
 
-	// The click that opens the device's dialog arms the listener; focus coming back is its close.
 	input.click();
 	window.dispatchEvent(new Event('focus'));
 	await settle();
 	expect(host.querySelector('p.status')?.textContent).toBe('Loading the folder\u2026');
-	// The list's own line, that Sift has no folders, stays with the list; the reading is said by
-	// the press that began it.
 	expect(sheetSays()).toEqual([NO_FOLDERS_YET, 'Loading the folder\u2026']);
 
-	// A dialog closed with Cancel says so with a cancel event: nothing is being read any more.
 	input.click();
 	window.dispatchEvent(new Event('cancel'));
 	await settle();

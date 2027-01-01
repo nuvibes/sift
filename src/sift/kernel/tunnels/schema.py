@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnels' two tables, the kernel's as two features read them.
-
-The configuration is sealed in `secrets`; running is never stored, as a process can stop."""
 
 from __future__ import annotations
 
@@ -31,7 +28,6 @@ CREATE TABLE IF NOT EXISTS tunnel_routes (
 )
 """
 
-#: Two tunnels with one name are one row a screen cannot tell apart from the other.
 _INDEXES = ("CREATE UNIQUE INDEX IF NOT EXISTS ux_tunnels_name ON tunnels(name COLLATE NOCASE)",)
 
 

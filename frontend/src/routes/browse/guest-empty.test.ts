@@ -1,4 +1,3 @@
-/* An empty Browse says what the person reading it can do about it. */
 import { expect, it } from 'vitest';
 
 import { nothingYet } from '$lib/shell/nothing-yet';

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Start, Stop, the kept recordings and their export, and the network probe; admin only."""
 
 from __future__ import annotations
 
@@ -39,10 +38,8 @@ from sift.slices.diagnosis.sources import reader
 router = APIRouter(tags=["diagnosis"])
 log = get_logger(__name__)
 
-#: The fixed size of the throughput probe's body.
 PROBE_BYTES = 1024 * 1024
 
-#: What a browser names a request by when it is none of the server's own routes.
 OTHER_ROUTE = "other"
 
 RecordingId = Annotated[str, InPath(pattern=r"^[0-9A-HJKMNP-TV-Z]{26}$")]
@@ -53,7 +50,6 @@ _NOT_FOUND = "That recording was deleted."
 
 def _leaves(routes: list[BaseRoute]) -> Iterator[str]:
     for one in routes:
-        # An included router is a wrapper here, its routes held underneath.
         included = getattr(one, "original_router", None)
         if included is not None:
             yield from _leaves(included.routes)
@@ -64,12 +60,10 @@ def _leaves(routes: list[BaseRoute]) -> Iterator[str]:
 
 
 def route_templates(routes: list[BaseRoute]) -> list[str]:
-    """Every route by the name its log line gives it: the template, without the mount's prefix."""
     return sorted(set(_leaves(routes)))
 
 
 def by_template(browser: BrowserHalf, known: set[str]) -> dict[str, Any]:
-    """The browser's half, each request named only by a route template the server declares."""
     kept_half = browser.model_dump()
     for one in kept_half["requests"]:
         if one["route"] not in known:
@@ -78,7 +72,6 @@ def by_template(browser: BrowserHalf, known: set[str]) -> dict[str, Any]:
 
 
 def sifts_own_device(report: HardwareReport) -> RecordedDevice:
-    """The device running Sift, its memory as Settings > Performance says it."""
     memory = report.installed_ram_bytes or report.total_ram_bytes
     return RecordedDevice(
         cores=report.cpu_count,

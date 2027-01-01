@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One row per Theater session, the wall itself, which its cells' sittings cannot say.
-
-Reported on open and close by one upsert; a session whose close never arrives keeps a NULL end.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +11,6 @@ from sift.kernel.ids import new_id
 
 _MS_PER_SECOND = 1000
 
-#: `started_at` only from the first write; `ended_at` never unset and `files` never lowered.
 _REPORT = (
     "INSERT INTO theater_sessions"
     " (id, user_id, session, started_at, ended_at, layout, cells, arrangement_id, sources, files,"
@@ -45,7 +40,6 @@ async def record_session(
     sources: Sequence[str] | None,
     files: int,
 ) -> None:
-    """Write down one report of a Theater session: its opening, or its end."""
     made_at = int(time.time())
     async with database.write() as connection:
         await connection.execute(

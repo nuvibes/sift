@@ -9,9 +9,6 @@ import { signIn, signInAsAdmin } from './admin';
 import { reread } from './routes';
 import { csrfOf, MEDIA, removePhotos, watchFolder, type SeededFolder } from './seed';
 
-/* Organize > Duplicates, from two real files to one: a clip and a RE-ENCODE of it, never a byte
- * copy, which the library would hold as one file in two places and never ask about here. */
-
 const BUNDLED = fileURLToPath(
 	new URL(`../../vendor/bin/ffmpeg${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url)
 );
@@ -21,8 +18,6 @@ function ffmpeg(...args: string[]): void {
 	execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
 }
 
-/** The clip and its smaller re-encodes, made in a folder of their own. `seed` draws the picture, so
- *  no two runs on one server make files that look alike. */
 function makeTheClips(directory: string, clip: string, again: string[], seed: number): void {
 	mkdirSync(directory, { recursive: true });
 	const video = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p'];
@@ -32,8 +27,6 @@ function makeTheClips(directory: string, clip: string, again: string[], seed: nu
 		ffmpeg('-i', join(directory, clip), ...video, '-crf', `${30 - 4 * at}`, join(directory, name));
 }
 
-/** The queue as the server has it, less the groups made of other specs' files: a press over the
- *  page must reach only this spec's own. */
 async function onlyOurs(page: Page, ids: string[]): Promise<void> {
 	await page.route(
 		(url) => url.pathname === '/api/dedup/groups',
@@ -53,10 +46,6 @@ async function onlyOurs(page: Page, ids: string[]): Promise<void> {
 	);
 }
 
-/** Wait for `count` groups holding `files` between them. A comparison takes the files fingerprinted
- *  by then, so the fingerprints are waited for first. Sift makes them as the files land, and they
- *  are not asked for: on a computer never benchmarked, Generate runs the benchmark first, and that
- *  holds every task for minutes. */
 async function waitForGroups(page: Page, count: number, files: number): Promise<Locator> {
 	const headers = { 'x-csrf-token': await csrfOf(page) };
 	await expect
@@ -79,7 +68,6 @@ async function waitForGroups(page: Page, count: number, files: number): Promise<
 	return groups;
 }
 
-/** The names the library still holds, of these files. */
 async function stillThere(page: Page, ids: string[]): Promise<string[]> {
 	const names: string[] = [];
 	for (const id of ids) {
@@ -124,7 +112,6 @@ test('Delete other copies on this page keeps the marked file and deletes its re-
 		await expect(asked).toContainText(
 			`For 1 group, Sift keeps the marked file and permanently deletes the other 1 from your disk. This frees up ${freed}.`
 		);
-		// The question alone deletes nothing.
 		expect(readdirSync(directory).sort()).toEqual([again, clip].sort());
 
 		await asked.getByRole('button', { name: 'Delete other copies', exact: true }).click();
@@ -133,7 +120,6 @@ test('Delete other copies on this page keeps the marked file and deletes its re-
 		);
 		await expect(group).toHaveCount(0);
 
-		// On the disk, and in the library.
 		expect(readdirSync(directory)).toEqual([clip]);
 		expect(await stillThere(page, seeded.assetIds)).toEqual([clip]);
 
@@ -181,7 +167,6 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		await expect(mine.locator('.file')).toHaveCount(3);
 		await expect(theirs.locator('.file')).toHaveCount(2);
 
-		// A guest has neither the page's list nor the request behind the press.
 		const username = `e2e-copies-${stamp}`;
 		const password = 'A-Guest-Passphrase-9';
 		const made = await page.request.post('/api/auth/users', {
@@ -201,7 +186,6 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		});
 		expect(asGuest.status()).toBe(403);
 
-		// Not the copy the rule keeps: the one marked by hand.
 		await expect(mine.locator('.file.keeping .name')).toHaveText(clip);
 		await mine.getByRole('button', { name: `Keep ${small} instead` }).click();
 		const press = mine.getByRole('button', { name: `Delete other copies and keep ${small}` });
@@ -232,7 +216,6 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		expect(readdirSync(directory).sort()).toEqual(left);
 		expect(await stillThere(page, seeded.assetIds)).toEqual(left);
 
-		// A group of two names the file that goes.
 		await theirs
 			.getByRole('button', { name: `Delete other copies and keep ${other}`, exact: true })
 			.click();

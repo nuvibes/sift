@@ -1,4 +1,3 @@
-/* The line under the menu row, which is the whole of what somebody reads before deciding. */
 import { describe, expect, it } from 'vitest';
 import { KEPT_LOCAL_SAID, lastEnriched, refusedOutside } from '$lib/entity/enrichment.svelte';
 import type { EnrichmentState } from '$lib/entity/enrichment.svelte';
@@ -22,7 +21,6 @@ describe('the last-enrichment line', () => {
 	});
 
 	it('gives the time alone where the box has since been removed', () => {
-		/* An id nobody recognises is worse than no name. The row still says a box did this. */
 		const said = lastEnriched(
 			state([{ box_id: 'b-1', box_name: null, box_slug: null, at: 0, automatic: false }])
 		);
@@ -42,8 +40,6 @@ describe('the last-enrichment line', () => {
 	});
 });
 
-/* WHETHER THE ENRICH ROWS ARE DRAWN REFUSED, which is a different question from the switch
- * itself. */
 describe('what refuses a subject', () => {
 	it('refuses nothing where nothing has been asked yet', () => {
 		expect(refusedOutside(null)).toEqual({ refused: false, why: undefined });
@@ -59,15 +55,12 @@ describe('what refuses a subject', () => {
 	});
 
 	it('is true of a file its own switch says nothing about', () => {
-		/* The inheritance, from the menu's side: `kept_local` is off and it is refused anyway. */
 		const inherited = { ...state([]), kept_local: false, refused: true, why: 'Kept local by ...' };
 		expect(inherited.kept_local).toBe(false);
 		expect(refusedOutside(inherited).refused).toBe(true);
 	});
 
 	it('says what to do about it, not only what happened', () => {
-		/* A refusal that stops at "kept local" leaves somebody pressing the same button again,
-		   so the message says plainly what to do. */
 		expect(KEPT_LOCAL_SAID).toContain('Lookups are turned off for this.');
 		expect(KEPT_LOCAL_SAID).toContain('Choose Allow enrichment first');
 	});

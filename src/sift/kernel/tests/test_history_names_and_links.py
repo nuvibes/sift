@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A thing's own page names the thing, and each line links the rest: who did it, and from where."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from collections.abc import Iterator
 
 import pytest
 
-# Imported for their side effect: registering the tables each feature owns.
 import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
@@ -39,7 +37,6 @@ PUT_AT = 1_700_000_000
 
 
 async def _named_on(database: Database, files: tuple[str, ...]) -> None:
-    """`NAME` on these files by a person's hand, as the link rows say it: no User on any."""
     await database.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (PERSON, NAME)
     )
@@ -52,7 +49,6 @@ async def _named_on(database: Database, files: tuple[str, ...]) -> None:
 
 
 async def _press(database: Database, user: str, files: tuple[str, ...]) -> None:
-    """The act the press records beside its link rows, moved to the rows' moment."""
     async with database.write() as connection:
         act = await record_event(
             connection,
@@ -168,14 +164,12 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
         ("Sift won't suggest the files as duplicates again"),
     )
     yield "The file is still here", "The file is still in your library"
-    # A rename and a move of one file.
     yield "Undo gives the file its old name back.", "Undo changes the filename back."
     yield "Undo gives every file its old name back.", "Undo changes every filename back."
     yield (
         "Undo moves the file back to its old folder.",
         "Undo moves the file back to the old folder.",
     )
-    # A duplicate the disk kept, and a skipped file brought back.
     yield (
         "Sift couldn't delete clip.mp4, which is still here.",
         "Sift couldn't delete clip.mp4, which is still in your library.",
@@ -185,7 +179,6 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
         "The next scan reads the file again, and skips the file again if nothing has changed.",
     )
     yield "The next scan looks at them again.", "The next scan looks at the files again."
-    # A username joined to a person.
     yield (
         (
             "The files under this username now belong to this person. Undo removes the "
@@ -196,7 +189,6 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
             "The username's files now belong to the Person. Undo removes the username, the username's files and the extra name from the Person, but keeps the Person in your library."
         ),
     )
-    # Faces a person or Sift named, and what Undo of each does.
     yield (
         "Sift learns from them. Taking this back takes the name off them, and removes the pictures.",
         "Sift learns from the faces. Undo clears the name from the faces, and removes the pictures.",
@@ -230,7 +222,6 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
         "offer it there in future.",
         "The face was Confirmed. Undo puts the name back and lets Sift suggest the name again.",
     )
-    # Details copied between copies, a song's name, a batch of renames, and a Site made a username.
     yield (
         "Carried from pier.mp4, which is identical to it on the fingerprint. Undo puts this file "
         "back as it was and leaves the other copies alone. 2 more were carried with it.",
@@ -255,7 +246,6 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
         "All 3 files were kept, and these will not be raised again.",
         "All 3 files were kept, and Sift won't suggest the files as duplicates again.",
     )
-    # A task's run, and the settings a benchmark chose.
     yield "Saved library-2026.zip on its schedule.", "Saved library-2026.zip on schedule."
     yield (
         "Sift set scan threads to 8 (it was 4) and face batch to 16 (it was 8)",
@@ -284,12 +274,10 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
 @pytest.mark.parametrize(("old", "now"), list(_old_and_now()))
 def test_a_saved_receipt_reads_in_the_words_sift_says_now(old: str, now: str) -> None:
     assert retired_words(old) == now
-    # Reading twice is reading once: a receipt written today passes through untouched.
     assert retired_words(now) == now
 
 
 def test_a_run_s_stored_note_is_said_in_today_s_words() -> None:
-    """A task's note is kept in its run's payload, and its line says the note as it is said now."""
     kept = {"outcome": "done", "seconds": 5, "said": "Saved library-2026.zip on its schedule."}
 
     line = _ran_line("Sift", said("Automatic backup"), kept)
@@ -307,7 +295,6 @@ def test_no_two_retired_phrases_undo_each_other() -> None:
 async def test_created_by_a_user_the_row_does_not_name_is_nobody_s_to_claim(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """An older row says a user made it and not which: neither reader is told it was them."""
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at, created_by_kind) VALUES (?, ?, 0, 'user')",
         (PERSON, NAME),
@@ -322,7 +309,6 @@ async def test_created_by_a_user_the_row_does_not_name_is_nobody_s_to_claim(
 async def test_created_by_names_another_user_to_an_admin_alone(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """A header's "Created by" says the Username, and a guest reads no User's name."""
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at, created_by_kind, created_by_user_id)"
         " VALUES (?, ?, 0, 'user', ?)",
@@ -343,7 +329,6 @@ async def test_created_by_names_another_user_to_an_admin_alone(
 async def test_a_file_with_no_title_or_original_name_is_said_by_its_name_on_disk(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """A shelf's addition line said a blank for a file whose original name was never recorded."""
     await temp_db.execute(
         "UPDATE assets SET title = NULL, original_filename = '' WHERE id = ?", (world.solo,)
     )
@@ -356,7 +341,6 @@ async def test_a_file_with_no_title_or_original_name_is_said_by_its_name_on_disk
 
 
 def test_a_file_s_strip_has_one_name() -> None:
-    """The Tasks screen's name for it, in the line of the pass, of a failure and of a press."""
     said = (MADE_READY["sprite"], COULD_NOT["sprites"], PRESSED_ACTS["sprites"][1])
 
     assert all("scrubber strip" in one for one in said), said

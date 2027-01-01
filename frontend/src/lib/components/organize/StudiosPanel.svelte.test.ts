@@ -1,7 +1,3 @@
-/*
- * The studios a stash-box made Sites of that may be one person's own store: one card each, the
- * numbers the question rests on, and its two answers, each told with the Undo its receipt carries.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

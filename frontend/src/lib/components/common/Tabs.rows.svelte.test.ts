@@ -1,20 +1,3 @@
-/* The tab row as addresses and as a filter: the row of words beside an entity heading, and the
- * same row where there is no address to go to.
- *
- * Three things here are load-bearing and none of them is visible in a screenshot.
- *
- * Every tab is a real ADDRESS, not a button with a handler: that is what makes the back button step
- * between tabs and a link somebody sends open on the tab they were looking at. A row of buttons
- * would look identical and lose all of it.
- *
- * The current tab says so to a reader who cannot see that it is brighter, and it is marked a second
- * way beside the colour (a rule under the word) because a difference carried by colour alone is
- * no difference to a good share of people.
- *
- * And a count that is not yet known draws NOTHING rather than a zero. A zero that becomes an eight
- * a moment later reports a fault that is not there, on the screen somebody reads most carefully.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -64,8 +47,6 @@ describe('the tab strip', () => {
 	});
 
 	it('keeps the current tab IN the row rather than leaving it out', () => {
-		// Left out, the row reshuffles as you move along it and the tab you are on has nowhere to
-		// go back to.
 		draw('tags');
 
 		expect([...host.querySelectorAll('a')].map((link) => words(link))).toHaveLength(3);
@@ -88,8 +69,6 @@ describe('the tab strip', () => {
 	});
 
 	it("keeps the current tab's rule and ink under the pointer", () => {
-		/* jsdom holds no hover state, so every compiled rule that answers the pointer is read with
-		   its `:hover` taken out and asked whether it could reach the current tab. */
 		draw('tags');
 		const css = compile(source, { filename: 'Tabs.svelte', css: 'external' }).css?.code ?? '';
 		const hovers = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -124,8 +103,6 @@ describe('the tab strip', () => {
 	});
 
 	it('draws no number at all where a wall has not answered yet', () => {
-		// `undefined` is a different fact from `0`, and this is the whole reason the count is
-		// optional rather than defaulted.
 		draw('files', [{ id: 'loops', label: 'Loops', href: '/x?show=loops' }]);
 
 		expect(host.querySelector('.count')).toBeNull();
@@ -133,8 +110,6 @@ describe('the tab strip', () => {
 	});
 
 	it('draws no zero where a wall answered and found nothing, and keeps the tab', () => {
-		// "Loops 0" on every person with no loops is a number nobody needs to read; the word
-		// alone says there is a tab, and opening it says what is in it.
 		draw('files', [{ id: 'loops', label: 'Loops', href: '/x?show=loops', count: 0 }]);
 
 		expect(host.querySelector('.count')).toBeNull();
@@ -142,8 +117,6 @@ describe('the tab strip', () => {
 	});
 
 	it('wears a mark on a tab something is waiting on, and says what in words', () => {
-		// The whole point of the mark: a question waiting on a record is on the History tab, and
-		// somebody has to be able to see that without opening it.
 		draw('files', [
 			{ id: 'files', label: 'Files', href: '/people/p1', count: 4 },
 			{
@@ -157,18 +130,13 @@ describe('the tab strip', () => {
 
 		const marks = host.querySelectorAll('.attention');
 		expect(marks).toHaveLength(1);
-		// Inside the History link and nowhere else, so it is obvious which word it belongs to.
 		expect(words(marks[0].closest('a'))).toContain('History');
-		// Not carried by colour alone: the sentence is on the glyph, for anything reading the page
-		// out and for anybody who cannot separate the yellow from the ink.
 		expect(marks[0].querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
 			'One field a stash-box disagrees with'
 		);
 	});
 
 	it('wears no mark when nothing is waiting, which is every ordinary record', () => {
-		// The page draws the mark from a number and leaves `attention` off at nought. A mark that
-		// appeared on every tab would say nothing at all.
 		draw('files', [{ id: 'history', label: 'History', href: '/x?show=history', count: 12 }]);
 
 		expect(host.querySelector('.attention')).toBeNull();
@@ -181,17 +149,6 @@ describe('the tab strip', () => {
 	});
 });
 
-/*
- * The same row where there is no address to go to.
- *
- * The Activity pane is inside the Settings sheet, which opens over a page without leaving it, so a
- * link there would navigate and tear that page down. Handed `onselect`, the row draws the same
- * words, counts and mark as a tablist that says which was pressed. What is under test is what a
- * screenshot cannot show: that it is ONE control rather than four tab stops, that the caller's
- * `current` is the only answer to which tab is lit, and that arrowing along it chooses nothing.
- */
-/** A tab's words without its mark: the label and the count, as a sighted reader takes them in. The
- *  mark is a glyph whose text is its ligature, which is not a word anybody reads. */
 function plain(node: Element | null): string {
 	const copy = node?.cloneNode(true) as Element | undefined;
 	copy?.querySelectorAll('.attention').forEach((mark) => mark.remove());
@@ -270,7 +227,6 @@ describe('the tab strip where there is no address', () => {
 			row.tabFor('Blocked').querySelector('.attention [aria-label]')?.getAttribute('aria-label')
 		).toBe('Waiting on you');
 		expect(host.querySelectorAll('.attention')).toHaveLength(1);
-		// The same look as a page's row: the words wear `.tab`, and the one lit wears `.here`.
 		expect(host.querySelectorAll('.tab')).toHaveLength(4);
 		expect(plain(host.querySelector('.here'))).toBe('All24');
 	});
@@ -303,8 +259,6 @@ describe('the tab strip where there is no address', () => {
 	});
 
 	it('stays where it was when the caller does not take the press', () => {
-		// `onselect` is a request. A row that lit what was pressed on its own would say one state
-		// while the list underneath showed another.
 		const row = choose();
 
 		row.press('Running');
@@ -328,7 +282,6 @@ describe('the tab strip where there is no address', () => {
 	});
 
 	it('keeps a tab stop when the tab showing is not in the row', () => {
-		// A row nobody can Tab into is a row a keyboard cannot use at all.
 		const row = choose({ current: 'gone' });
 
 		const stops = row.tabs().filter((one) => one.tabIndex === 0);

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a passed test printed and logged is let go when the test ends.
-
-The run keeps every report to its last line, and each phase's report repeats the text of the
-phases before it. No summary shows a passed test's text unless `-rP` or `-rA` asks for it.
-"""
 
 from __future__ import annotations
 
@@ -11,7 +6,6 @@ from collections.abc import Generator
 
 import pytest
 
-#: Set once a phase of the test did not pass: what its later phases said is then shown too.
 _SPOKE = pytest.StashKey[bool]()
 
 

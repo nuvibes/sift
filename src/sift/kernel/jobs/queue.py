@@ -1,23 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The durable queue: enqueue, claim, and every state change a job can undergo.
-
-The whole design rests on one statement. A worker takes a job with a single
-`UPDATE ... RETURNING` that both selects the row and marks it taken, so two workers racing for
-the same job cannot both win: one of them updates it, the other's subquery no longer matches
-and it comes back empty-handed. Nothing is held in memory between the two halves, because there
-is no gap between them to hold anything in.
-
-That is also what makes a crash safe, and it is worth being precise about why. If the process
-dies mid-job the row is simply still `running` with nobody running it, and boot recovery puts it
-back. If it dies mid-*claim*, SQLite rolls the transaction back and the row was never claimed at
-all. Neither case needs bookkeeping, a lease table, or a reconciliation pass. Do not add one.
-
-The other half of the design is the fence. A claim stamps `claimed_by`, and every subsequent
-write about that job carries it: `WHERE id = ? AND state = 'running' AND claimed_by = ?`. So a
-worker that hung, had its job requeued by the watchdog, and then woke up cannot report `done` on
-work another worker has since redone. It finds its update matched nothing, which is how it learns
-it lost the job.
-"""
 
 from __future__ import annotations
 
@@ -233,7 +214,6 @@ from sift.kernel.jobs.queue_switchboard import (
     READINESS_FRESH_FOR_SECONDS,
 )
 
-#: Every name the queue's modules define, so callers and the statement gates read one door.
 __all__ = [
     "ANYONE",
     "CANCELABLE_STATES",
@@ -420,9 +400,4 @@ __all__ = [
 
 
 class JobQueue(Enqueuing, Claiming, Settling, Controls, Reads, Pages, TaskRuns, Plans):
-    """The queue. One per database, held on the application rather than in a module global.
-
-    Each concern is a part of its own module, and this class is all of them together: putting
-    work in, taking it out, finishing it, the operator's controls, the reads, the pages and the
-    task runs, over one database, one clock and one door for writes (`QueueCore`).
-    """
+    pass

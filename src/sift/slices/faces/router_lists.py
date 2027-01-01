@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The lists the Faces screens draw: a file's faces, the groups, Identified and To check."""
 
 from __future__ import annotations
 
@@ -58,12 +57,7 @@ async def _searched(
     viewer: Annotated[Viewer, Depends(require_admin)],
     q: Annotated[str, Query(max_length=120)] = "",
 ) -> frozenset[str] | None:
-    """The People a tab's search box found: whose name or an alias holds the words, or None for
-    no words. A list narrows to them on the server, so the count and the pages follow it."""
     return await service.people_called(viewer, q)
-
-
-# --- reading ----------------------------------------------------------------------------------
 
 
 @router.get("/assets/{asset_id}/faces")
@@ -178,7 +172,6 @@ async def identified_people(
 
 
 def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
-    """One row of the review list, as it travels."""
     return ToCheckCard(
         kind=item.kind,
         id=item.id,
@@ -189,8 +182,6 @@ def _to_check_card(item: ToCheckView, art: str) -> ToCheckCard:
         person_id=item.person_id,
         asked=[AskedCount(by=by, faces=item.asked[by]) for by in AskedBy if by in item.asked],
         faces=[_card(sighting, art) for sighting in item.faces],
-        # The groups a may-be card asks about, closest first, with the faces a Yes
-        # confirms and why each is offered. Empty on the other kinds.
         groups=[
             MayBeGroup(
                 pile_id=group.pile_id,

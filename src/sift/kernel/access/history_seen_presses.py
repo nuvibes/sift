@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which presses hold an act each guest may be told of by its files, kept as the record and what a
-guest may see change, so App History's page for a guest reads them and never asks of every press.
-
-A press is kept by its newest such act. That act is asked again when it or a file it names changes,
-and only then are older ones looked through, so nothing here is counted and nothing can drift. What
-changed is owed: settled by the write that changed it, or, where that was much, behind it a page per
-write. A reader with anything owed asks the vault as if nothing were kept, so these are never late.
-
-What a guest's own Hidden and other guests' collections hold back by name is few, and read as it is.
-"""
 
 from __future__ import annotations
 
@@ -25,12 +15,8 @@ from sift.kernel.db import Connection, Database, after_boot, after_commit, befor
 from sift.kernel.db_base import OperationalError
 from sift.kernel.sql_splice import splice
 
-#: The `user_id` of a press with an act that names no file: every guest's, and kept once.
 EVERY_GUEST: Final = ""
 
-# `act_id`, of the moment `at`: the newest act in sight (`sure` 1), or the one every newer act of the
-# press was found out of sight down to, the rest still to be looked through (0).
-# A press's `verb`, `queue` and `under` are one act's, and say of every act what the feed narrows on.
 TABLES: Final = (
     """CREATE TABLE IF NOT EXISTS workbench_seen_presses (
   user_id  TEXT NOT NULL,
@@ -53,11 +39,9 @@ TABLES: Final = (
   PRIMARY KEY (user_id, file_id)
 ) WITHOUT ROWID""",
     "CREATE TABLE IF NOT EXISTS workbench_seen_acts (act_id TEXT PRIMARY KEY) WITHOUT ROWID",
-    # How far down the record a first count has come, while one runs.
     "CREATE TABLE IF NOT EXISTS workbench_seen_build (at INTEGER NOT NULL, act_id TEXT NOT NULL)",
 )
 
-#: Whether what is kept answers for the guest `:viewer`.
 SEEN_ANSWERS: Final = splice(
     """(NOT EXISTS (SELECT 1 FROM workbench_seen_owed WHERE user_id = :viewer)
      AND NOT EXISTS (SELECT 1 FROM workbench_seen_acts)
@@ -68,8 +52,6 @@ SEEN_ANSWERS: Final = splice(
     EVERY=EVERY_GUEST,
 )
 
-# Whether the act `d` names no file the guest `{{U}}` may not see, or, of an act on many files, one
-# they may: what `history_events.NOTHING_HIDDEN` asks of files for a guest with Hidden shut.
 _IN_SIGHT = """(CASE WHEN d.touched IS NULL THEN NOT EXISTS (
         SELECT 1 FROM workbench_decision_subjects f
          WHERE f.decision_id = d.id AND f.kind = 'asset'
@@ -146,7 +128,6 @@ TRIGGERS: Final[dict[str, str]] = {
             "AFTER DELETE ON workbench_decision_subjects WHEN OLD.kind = 'asset'",
             _owe_act("OLD.decision_id"),
         ),
-        # A row put in place of another says nothing of the one it took: asked again whatever it is.
         ("workbench_seen_row_in", "AFTER INSERT ON viewer_assets", _owe_file("NEW")),
         (
             "workbench_seen_row_out",
@@ -167,10 +148,8 @@ TRIGGERS: Final[dict[str, str]] = {
     )
 }
 
-# --- acts asked again ---
 
 _GUESTS = "SELECT id FROM users WHERE role <> 'admin'"
-# The presses kept by one of the acts `:acts` that is no longer in sight: to be looked through.
 _OUT_OF_SIGHT = splice(
     """UPDATE workbench_seen_presses SET sure = 0
  WHERE (press_id, user_id) IN (
@@ -182,7 +161,6 @@ _OUT_OF_SIGHT = splice(
         WHERE r.sure = 1 AND NOT {{IN_SIGHT}})""",
     IN_SIGHT=splice(_IN_SIGHT, U="u.value"),
 )
-# The presses one of them keeps from here on: the newest in sight, where none newer keeps it.
 _INTO_SIGHT = splice(
     """INSERT INTO workbench_seen_presses (user_id, press_id, act_id, at, sure, verb, queue, under)
 SELECT u.value, d.press_id, d.id, d.decided_at, 1, d.verb, d.queue, d.under
@@ -203,7 +181,6 @@ SELECT u.value, d.press_id, d.id, d.decided_at, 1, d.verb, d.queue, d.under
     EVERY=EVERY_GUEST,
     IN_SIGHT=splice(_IN_SIGHT, U="u.value"),
 )
-# A press every guest is told of is kept once.
 _KEPT_ONCE = splice(
     """DELETE FROM workbench_seen_presses
  WHERE user_id <> '{{EVERY}}' AND press_id IN (
@@ -229,10 +206,7 @@ _FILES_PAID = (
 _ACTS = "SELECT act_id FROM workbench_seen_acts ORDER BY act_id LIMIT ?"
 _ACTS_PAID = "DELETE FROM workbench_seen_acts WHERE act_id IN (SELECT value FROM json_each(?))"
 
-# --- presses looked through ---
 
-# The next presses to look through, each with its newest act in sight among the next `:acts` of it,
-# and the act to go on from where there is none and there are more.
 _LOOKED = splice(
     """WITH unsure AS MATERIALIZED (
   SELECT r.user_id AS user_id, r.press_id AS press_id, r.at AS at, r.act_id AS act_id,
@@ -268,7 +242,6 @@ _NONE_IN_SIGHT = """
 DELETE FROM workbench_seen_presses WHERE (press_id, user_id) IN (
        SELECT json_extract(value, '$[1]'), json_extract(value, '$[0]') FROM json_each(?))
 """
-# Of the presses every guest was told of and is no more: looked through for each, from the top.
 _EACH_ASKED = """
 INSERT INTO workbench_seen_presses (user_id, press_id, act_id, at, sure, verb, queue, under)
 SELECT g.id, d.press_id, d.id, d.decided_at, 0, d.verb, d.queue, d.under
@@ -279,10 +252,8 @@ SELECT g.id, d.press_id, d.id, d.decided_at, 0, d.verb, d.queue, d.under
  CROSS JOIN users g ON g.role <> 'admin'
  WHERE 1 ON CONFLICT DO NOTHING
 """
-#: The acts looked through for each press a page is sized at.
 ACTS_A_PRESS = 20
 
-# --- the first count ---
 
 _BUILDING = "SELECT at, act_id FROM workbench_seen_build"
 _BUILD_PAGE = """
@@ -308,7 +279,6 @@ SELECT 1 WHERE EXISTS (SELECT 1 FROM workbench_seen_acts)
 
 
 async def _asked_again(connection: Connection, users: Sequence[str], acts: Sequence[str]) -> None:
-    """What is kept of these users' presses made right by these acts, whichever way they changed."""
     bound = {"users": json.dumps(list(users)), "acts": json.dumps(list(acts))}
     await connection.execute(_OUT_OF_SIGHT, bound)
     await connection.execute(_INTO_SIGHT, bound)
@@ -344,7 +314,6 @@ async def _settle_files(connection: Connection, limit: int) -> bool:
 
 
 async def _look_through(connection: Connection, limit: int) -> bool:
-    """The next presses looked through: as many acts in all whether the presses are many or one."""
     presses = len(list(await connection.execute_fetchall(_UNSURE, (limit,))))
     if not presses:
         return False
@@ -369,7 +338,6 @@ async def _look_through(connection: Connection, limit: int) -> bool:
 
 
 async def _build(connection: Connection, limit: int) -> bool:
-    """The next acts of a first count, newest first, so a press is kept by the first it finds."""
     building = list(await connection.execute_fetchall(_BUILDING, ()))
     if not building:
         return False
@@ -385,7 +353,6 @@ async def _build(connection: Connection, limit: int) -> bool:
 
 
 async def settle_page(connection: Connection, limit: int) -> bool:
-    """One page of what is owed, in this write; False when nothing was."""
     return (
         await _settle_acts(connection, limit)
         or await _settle_files(connection, limit)
@@ -394,12 +361,10 @@ async def settle_page(connection: Connection, limit: int) -> bool:
     )
 
 
-#: The most acts, files and presses a write settles itself: more are left to the pages behind it.
 ACTS_NOW = 500
 FILES_NOW = 50
 PRESSES_NOW = 100
 
-#: Off in a test that drives the pages itself, and where Hidden's own are.
 RUN_PAGES = True
 _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
 
@@ -409,7 +374,6 @@ def _pages_run() -> bool:
 
 
 async def settle(connection: Connection) -> None:
-    """Before a write commits: what little it owed settled, or the pages for much of it started."""
     if not await tables_held.holds(connection, "workbench_seen_owed"):
         return
     try:
@@ -419,13 +383,12 @@ async def settle(connection: Connection) -> None:
         if owed["acts"] <= ACTS_NOW and owed["files"] <= FILES_NOW:
             await _settle_acts(connection, ACTS_NOW)
             await _settle_files(connection, FILES_NOW)
-            # Twice: a press every guest is told of no longer is then looked through for each.
             if await _look_through(connection, PRESSES_NOW):
                 await _look_through(connection, PRESSES_NOW)
             (owed,) = await connection.execute_fetchall(_OWED, (1, 1))
             if not (owed["acts"] or owed["files"] or owed["unsure"]):
                 return
-    except OperationalError:  # the table dropped since, as an older record's step does
+    except OperationalError:
         tables_held.forget(connection)
         return
     database = visibility_refill.database_of(connection)
@@ -446,17 +409,13 @@ def _start(database: Database) -> None:
 
 
 async def _behind(database: Database) -> None:
-    # Started by whichever write left it owed: a request's context would make every page its.
     foreground.in_the_background()
     await fill_owed(database)
 
 
 async def fill_owed(database: Database) -> None:
-    """Everything owed settled, a page per write in turn with Hidden's own."""
     await in_pages(database, ANY_OWED, settle_page)
 
-
-# --- every start ---
 
 _EMPTIED = (
     "DELETE FROM workbench_seen_presses",
@@ -473,13 +432,10 @@ _TRIGGERS_THERE = (
     " AND name IN (SELECT value FROM json_each(?))"
 )
 _NO_TRIGGER = "DROP TRIGGER IF EXISTS {{NAME}}"
-#: The triggers dropped, for a test that takes the record back to an older shape.
 SEEN_DROPS: Final = tuple(splice(_NO_TRIGGER, NAME=name) for name in TRIGGERS)
 
 
 async def keep_true(connection: Connection) -> None:
-    """The step and every start: the tables and triggers there. Where a trigger was missing or
-    older the whole record is asked of again, behind the start; else a start reads nothing of it."""
     for statement in TABLES:
         await connection.execute(statement)
     there = {
@@ -490,7 +446,7 @@ async def keep_true(connection: Connection) -> None:
     if not behind:
         return
     for name in behind:
-        # nosemgrep: sift-no-string-built-sql (this module's own triggers)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(splice(_NO_TRIGGER, NAME=name))
     for statement in _EMPTIED:
         await connection.execute(statement)
@@ -500,7 +456,6 @@ async def keep_true(connection: Connection) -> None:
 
 
 async def any_owed(database: Database) -> bool:
-    """Asked by the start: whether anything is still to be settled."""
     there = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_seen_build'"
     return (
         _pages_run()
@@ -511,8 +466,6 @@ async def any_owed(database: Database) -> bool:
 
 after_boot(fill_owed, any_owed)
 
-#: Each press kept otherwise than the record asked whole gives it, and anything owed. Empty is the
-#: only right answer.
 DIFFERENCES: Final = splice(
     """
 WITH who AS (SELECT '{{EVERY}}' AS id UNION ALL SELECT id FROM users WHERE role <> 'admin'),
@@ -544,6 +497,4 @@ UNION ALL SELECT 'build', act_id FROM workbench_seen_build
 
 
 async def seen_differences(database: Database) -> list[tuple[str, str]]:
-    """Every row kept here that the record asked whole does not give, by part and thing. A walk of
-    the whole record, for tests and checks."""
     return [(str(row["part"]), str(row["thing"])) for row in await database.fetch_all(DIFFERENCES)]

@@ -1,5 +1,3 @@
-/* The watermark status line: the page still to read, and the files not read yet. */
-
 import { expect, it } from 'vitest';
 import { watermarksStatusLine } from './Watermarks.search';
 

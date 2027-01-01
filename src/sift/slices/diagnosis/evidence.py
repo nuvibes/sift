@@ -1,26 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two halves of a recording joined: each browser request matched to its server line by the
-correlation id the server sent with the answer, never by the time on either clock."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
 
-#: A screen answers within a second: the bar each request of a recording is judged by.
 SCREEN_BAR_MS = 1000.0
 
-#: Routes whose answer is a stream: its time follows the player's own pace, not the server's.
 STREAMED = ("/stream", "/hls/", "/local-file", "/diagnosis/probe")
 
-#: A frame at 60 frames a second, which a dropped one costs.
 FRAME_MS = 1000 / 60
 
 
 @dataclass
 class Request:
-    """One request's time, split by where it went."""
-
     route: str
     correlation_id: str | None
     at_ms: float | None
@@ -32,9 +25,7 @@ class Request:
     read_wait_ms: float = 0.0
     database_ms: float = 0.0
     status: int | None = None
-    #: What is left of the server's time once the database's share is taken.
     rest_ms: float = 0.0
-    #: Over-budget statements of this request, by name, and their time.
     slow_statements: dict[str, float] = field(default_factory=dict)
 
     @property
@@ -55,7 +46,6 @@ class Request:
 
 
 def _server_parts(one: Request, cid: str, server: dict[str, Any]) -> None:
-    """The server's time split: the wait for the writer, the database's work, the rest."""
     for block in server.get("writes", []):
         if block.get("correlation_id") == cid:
             one.writer_wait_ms += max(0.0, block["got_ms"] - block["asked_ms"])
@@ -71,7 +61,6 @@ def _server_parts(one: Request, cid: str, server: dict[str, Any]) -> None:
 
 
 def joined(document: dict[str, Any]) -> list[Request]:
-    """Every request of the recording, either half or both, the slowest first."""
     server = document.get("server") or {}
     on_server: dict[str, dict[str, Any]] = server.get("requests", {})
     browser = document.get("browser") or {}
@@ -90,7 +79,6 @@ def joined(document: dict[str, Any]) -> list[Request]:
         if line is not None and cid is not None:
             matched.add(cid)
             one.server_ms, one.status, one.at_ms = line["server_ms"], line["status"], line["at_ms"]
-            # The wait for the first byte, less the server's own time, and the download.
             one.network_ms = max(0.0, seen["waiting_ms"] - line["server_ms"]) + seen["download_ms"]
             _server_parts(one, cid, server)
         out.append(one)
@@ -112,8 +100,6 @@ def joined(document: dict[str, Any]) -> list[Request]:
 
 @dataclass
 class Waited:
-    """The time a person waited, by kind: what every finding's share is a share of."""
-
     requests_ms: float
     long_tasks_ms: float
     frames_ms: float
@@ -145,7 +131,6 @@ def waited(document: dict[str, Any], requests: list[Request]) -> Waited:
 
 
 def overlaps(one: Request, began_ms: float, ended_ms: float) -> float:
-    """How long a request's server time and a span of the server's clock had in common."""
     if one.at_ms is None or one.server_ms is None:
         return 0.0
     return max(0.0, min(one.at_ms + one.server_ms, ended_ms) - max(one.at_ms, began_ms))

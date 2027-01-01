@@ -1,6 +1,3 @@
-/* The tags on one person, or one site. Its own tiny store rather than a field on the People
- * store, because it is fetched per detail page and thrown away with it. */
-
 import { api } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { tags as tagStore } from '$lib/entity/tags.svelte';
@@ -9,7 +6,6 @@ import type { VerbPick } from '$lib/components/common/verbs';
 import type { components } from '$lib/api/schema';
 import { counted } from '$lib/entity/entity-counts';
 
-/* A tag as any of the four kinds of thing carries one. */
 type EntityTag =
 	| components['schemas']['TagOnEntity']
 	| components['schemas']['TagOnCollection']
@@ -18,10 +14,8 @@ type EntityTag =
 export type EntityKind = 'people' | 'sites' | 'collections' | 'photo-sets';
 
 class EntityTags {
-	/** The tags on whatever was last asked for. */
 	items = $state<EntityTag[]>([]);
 
-	/* Which request the rows belong to. */
 	#generation = 0;
 
 	async load(kind: EntityKind, id: string): Promise<void> {
@@ -31,15 +25,10 @@ class EntityTags {
 			if (mine !== this.#generation) return;
 			this.items = found;
 		} catch {
-			// An empty list rather than an error: the page is still readable without them, and a
-			// screen that refuses to draw because a secondary fetch failed is worse than one
-			// missing a row of chips.
 			if (mine === this.#generation) this.items = [];
 		}
 	}
 
-	/** Put a tag on, or take it off. The server answers with the whole set, which is what is kept:
-	 * a client that patched its own copy would drift from what was really stored. */
 	async set(kind: EntityKind, id: string, tagId: string, add: boolean): Promise<void> {
 		const mine = ++this.#generation;
 		const held = await api.post<EntityTag[]>(`/${kind}/${id}/tags`, {
@@ -49,7 +38,6 @@ class EntityTags {
 		this.items = held;
 	}
 
-	/** Between two detail pages, so the next one does not draw the last one's chips while it waits. */
 	forget(): void {
 		this.#generation += 1;
 		this.items = [];
@@ -58,7 +46,6 @@ class EntityTags {
 
 export const entityTags = new EntityTags();
 
-/** Put one tag on several things in one go, from a wall rather than from a detail page. */
 export async function tagMany(
 	kind: EntityKind,
 	ids: readonly string[],
@@ -72,12 +59,10 @@ export async function tagMany(
 	}
 }
 
-/** The tag picker every wall of entities offers, written once. */
 export function tagPickerFor(kind: EntityKind, many: string, done: () => void): VerbPick {
 	return {
 		kind: 'tag',
 		plural: 'Tags',
-		/* A page of tags from the server, alphabetical, filtered by what is typed. */
 		ask: async (typed: string) => {
 			const asked = await tagStore.choices(typed);
 			return {
@@ -85,8 +70,6 @@ export function tagPickerFor(kind: EntityKind, many: string, done: () => void): 
 				more: Math.max(0, asked.total - asked.items.length)
 			};
 		},
-		/* Answers with what LANDED (`PickLanded`), so the picker puts its mark back on a
-		   refusal. */
 		pick: async (ids, choice) => {
 			let went = 0;
 			try {

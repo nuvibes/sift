@@ -1,8 +1,3 @@
-/*
- * Keeping a filter records which wall it was kept on: a wall draws back only the filters kept on
- * it, so a filter saved without its wall would come back over the library and nowhere else.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 

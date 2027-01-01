@@ -1,15 +1,3 @@
-/*
- * The trail, and the one thing about it that is not markup.
- *
- * A crumb names a bare address, and a wall writes its position into the address it is left at, so
- * following "People" as a link would restart the wall at the top. The claim under test: a plain
- * click returns to where the wall was left, where back is the same place, and every other press
- * follows the link.
- *
- * Not a bare `history.back()`: a screen whose tabs are real links pushes an entry per tab at one
- * pathname, so one step back would land on the previous tab.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -20,8 +8,6 @@ import { noteAddress } from '$lib/shell/navigation.svelte';
 
 const gone = vi.mocked(goto);
 
-/* "We were there, and then we came here." Two notes, because that is what a person does and
-   what the module reads: the address it holds as PREVIOUS is the one noted before the current. */
 function cameFrom_wasAt(href: string) {
 	noteAddress(new URL(href));
 	noteAddress(new URL(`${window.location.origin}/people/ada`));
@@ -67,8 +53,6 @@ it('goes to the address the wall was left at when the step above is where we cam
 });
 
 it('matches on the path and keeps the query, which is the very thing being preserved', () => {
-	/* `/people?from=abc` IS `/people`. Comparing whole addresses would refuse to go back to exactly
-	   the addresses worth going back to, and the query is what is carried there. */
 	cameFrom_wasAt(`${window.location.origin}/people?from=abc&prefix=k`);
 
 	pressPeople();
@@ -77,7 +61,6 @@ it('matches on the path and keeps the query, which is the very thing being prese
 });
 
 it('follows the link for somebody who opened this page directly', () => {
-	/* Nothing behind them. Stepping back leaves Sift, which is worse than losing a page number. */
 	pressPeople();
 
 	expect(gone).not.toHaveBeenCalled();
@@ -108,11 +91,6 @@ it('still draws the last crumb as the page rather than a link', () => {
 });
 
 it('steps back instead, where the browser can say the wall is the screen before this one', () => {
-	/*
-	 * A step back returns to the entry the wall was left in, so the scroll comes back with the
-	 * page; going to the address would make a new entry starting at the top. The rule is
-	 * `returnTo`; this holds that the crumb is wired to it.
-	 */
 	const go = vi.fn();
 	const entries = [
 		`${window.location.origin}/people?from=abc`,
@@ -128,11 +106,6 @@ it('steps back instead, where the browser can say the wall is the screen before 
 	vi.unstubAllGlobals();
 });
 
-/*
- * A LONG TRAIL FOLDS ITS MIDDLE: from four steps on, the steps between the first and the last two
- * go behind one press, which lists them as links. Where the trail is told to fit a box (the top
- * bar), it keeps to one line that ends in an ellipsis, with the whole path in its tooltip.
- */
 describe('folding', () => {
 	const DEEP = [
 		{ label: 'Your folders', href: '/browse?folders=1' },
@@ -186,7 +159,6 @@ describe('folding', () => {
 		expect(here?.textContent?.trim()).toBe('Boats');
 		expect(here?.closest('a')).toBeNull();
 
-		/* The library opens on the way down. The folded steps are links, outermost first. */
 		press!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 		flushSync();
 		await tick();
@@ -205,7 +177,6 @@ describe('folding', () => {
 	it('keeps to one line in the top bar, ending in an ellipsis rather than folding further', () => {
 		drawDeep({ crumbs: DEEP, fit: true });
 		const nav = deep.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"]')!;
-		/* The same steps as a trail with all the room it wants: room never folds it. */
 		expect(nav.querySelectorAll('a')).toHaveLength(2);
 		expect(nav.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Boats');
 		applyStyles(source, nav);

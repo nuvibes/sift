@@ -1,12 +1,3 @@
-/*
- * A Theater wall answering the phone's presses that no key makes, and saying where its drawer
- * stands.
- *
- * What would be silent if it broke: a press the Remote draws for a wall that the wall does not
- * answer (the phone would say the screen never acted), a choice landing on a different layout or
- * preset from the one the phone named, a press reaching the wrong cells, and the drawer or the
- * lists reported as something other than what the desk shows.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { commanded } from '$lib/shell/shortcuts';
@@ -31,7 +22,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 const { wallPresses, wallState } = await import('./wall-remote');
 
-/** A cell with just what the wall's presses read and write. */
 function aCell(id: string | null) {
 	return {
 		playing: id === null ? null : { id },
@@ -109,7 +99,6 @@ describe("a wall's presses from the phone", () => {
 		expect(wall.setLayout).toHaveBeenCalledWith(LAYOUTS[1].id);
 		expect(commanded(presses(), 'theater.preset', 1)).toBe(true);
 		expect(wall.adopt).toHaveBeenCalledWith(kept[1]);
-		// Past either list is nobody's: refused, so the phone hears nothing happened.
 		expect(commanded(presses(), 'theater.layout', LAYOUTS.length)).toBe(false);
 		expect(commanded(presses(), 'theater.preset', 2)).toBe(false);
 	});

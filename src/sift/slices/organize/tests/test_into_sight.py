@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A rule, or a Move, that would bring files into sight answers for whom before it is confirmed, and
-the move then does what the answer said."""
 
 from __future__ import annotations
 
@@ -12,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.tests.silent_disk import SilentDisk
-from sift.slices.organize.tests.test_api import (  # noqa: F401 (fixtures)
+from sift.slices.organize.tests.test_api import (  # noqa: F401
     ASSET_ID,
     LEFT_FOLDER,
     OTHER_ROOT,
@@ -53,7 +51,6 @@ def _restrict(client: TestClient, folder_id: str, guest: str) -> None:  # noqa: 
 
 @pytest.fixture
 def guest(client: TestClient, library: Path, tmp_path: Path) -> str:  # noqa: F811
-    """`left` holds a file and `right` nothing; the guest is shared the whole library folder."""
     _with_two_folders(client, library, tmp_path)
     guest = sign_in(client, "guest")
     share_folder(_path(client), TOP_FOLDER, guest, grant_id=SHARE)
@@ -63,7 +60,6 @@ def guest(client: TestClient, library: Path, tmp_path: Path) -> str:  # noqa: F8
 
 @pytest.fixture
 def shelf(client: TestClient, tmp_path: Path, guest: str) -> Path:  # noqa: F811
-    """A second library folder, shared with the guest."""
     folder = tmp_path / "shelf"
     folder.mkdir()
     seed_root(_path(client), OTHER_ROOT, folder_id=SHELF_TOP, path=folder, name="Shelf")
@@ -169,7 +165,6 @@ def test_a_rule_answers_for_a_hidden_folder_inside_the_one_it_empties(
     library: Path,  # noqa: F811
     shelf: Path,
 ) -> None:
-    """`left` lands in `shelf/left`, which stands as the shelf does until it is there itself."""
     hide_for(_path(client), "folder", LEFT_FOLDER, guest)
     assert _rule(client, library, shelf) == SOMEONES
 
@@ -197,7 +192,6 @@ def test_a_folder_outside_the_library_holds_nothing_and_writes_nothing(
     library: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
-    """The folder to move to can be added as a library folder from the same sheet."""
     outside = tmp_path / "outside"
     outside.mkdir()
     (library / "new").mkdir()

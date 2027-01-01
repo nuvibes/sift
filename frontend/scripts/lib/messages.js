@@ -1,11 +1,3 @@
-// What `check_message_length.js` reads: the words a confirm, a dialog's lead, an empty state and a
-// notice show before "More about this" is opened, joined the way the screen joins them.
-//
-// A message is often several strings: a copy module's sentence, a ternary's two arms, a template
-// around a count. So a value is followed to where its words are written and every way it can read
-// is handed back. A substitution it cannot follow is a gap, one word of data; a sentence made only
-// of gaps cannot be counted, and the message is reported as assembled at run time.
-
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'svelte/compiler';
@@ -14,14 +6,12 @@ import ts from 'typescript';
 import { loadVocabulary } from './vocabulary.js';
 import { SOURCE } from './tree.js';
 
-/** What each component shows, by which prop or which children, and under what kind. */
 export const MESSAGES = {
 	ConfirmDialog: { kind: 'confirm', props: ['consequence'], snippet: 'extra' },
 	Modal: { kind: 'dialog', props: ['description'] },
 	Empty: { kind: 'empty', children: true },
 	Note: { kind: 'notice', children: true },
 	ShellBanner: { kind: 'notice', children: true },
-	// A failure's sentence is mostly the server's refusal, which the server's own test holds.
 	Problem: {
 		kind: 'notice',
 		props: ['message'],
@@ -29,17 +19,12 @@ export const MESSAGES = {
 	}
 };
 
-/** A substitution nobody can read from the source: data, counted as one word. */
 export const GAP = '\u2060';
-/** Where one block of markup ends and the next starts: a sentence ends there. */
 const BLOCK = '\u2029';
-/** Readings kept per message, so nested ternaries cannot explode. */
 const MOST_READINGS = 32;
-/** How far a value is followed through names and calls. */
 const DEEPEST = 8;
 
 const BLOCK_ELEMENTS = /^(?:p|div|li|ul|ol|section|h\d|br)$/;
-/** Components whose text is part of the message they sit in. Any other is a control. */
 const TEXT_COMPONENTS = new Set(['Note']);
 const CHILDREN = [
 	'fragment',
@@ -64,7 +49,7 @@ const either = (lists) => [...new Set(lists.flat())].slice(0, MOST_READINGS);
 /** @param {string[]} inner */
 const asBlock = (inner) => join2(join2([BLOCK], inner), [BLOCK]);
 
-/** A module's source by its import specifier, from the file `from`, or null. @type {(specifier: string, from: string) => { path: string, source: string } | null} */
+/** @type {(specifier: string, from: string) => { path: string, source: string } | null} */
 function moduleAt(specifier, from) {
 	const base = specifier.startsWith('$lib/')
 		? join(SOURCE, 'lib', specifier.slice(5))
@@ -75,9 +60,7 @@ function moduleAt(specifier, from) {
 	for (const tail of ['', '.ts', '.js', '.svelte.ts', '/index.ts', '/index.js']) {
 		try {
 			return { path: base + tail, source: readFileSync(base + tail, 'utf8') };
-		} catch {
-			/* the next spelling */
-		}
+		} catch {}
 	}
 	return null;
 }
@@ -98,16 +81,12 @@ function sourceFile(path, source) {
 /** @typedef {{ path: string, files: ts.SourceFile[] }} Scope */
 /** @typedef {{ node: ts.Node, scope: Scope }} Found */
 
-/** A name that is a parameter of the function it is used in: a value only the caller knows. */
 const UNKNOWN = Object.freeze({
 	node: /** @type {ts.Node} */ (/** @type {unknown} */ (null)),
 	scope: /** @type {Scope} */ (/** @type {unknown} */ (null))
 });
 
-/**
- * The first node under `root` that `pick` answers for, not looking inside nested functions.
- *
- * @template T
+/** @template T
  * @param {ts.Node} root
  * @param {(node: ts.Node) => T | null | undefined} pick
  * @returns {T | null}
@@ -126,7 +105,7 @@ function firstIn(root, pick) {
 	return found;
 }
 
-/** Where a name is declared in the function using it: a parameter (`UNKNOWN`) or a local `const`. @type {(used: ts.Identifier, scope: Scope) => Found | null} */
+/** @type {(used: ts.Identifier, scope: Scope) => Found | null} */
 function local(used, scope) {
 	for (let at = used.parent; at && !ts.isSourceFile(at); at = at.parent) {
 		if (!ts.isFunctionLike(at)) continue;
@@ -146,7 +125,7 @@ function local(used, scope) {
 	return null;
 }
 
-/** Where `name` is declared in a scope: a value, a function, or an import followed to its module. @type {(name: string, scope: Scope, depth: number) => Found | null} */
+/** @type {(name: string, scope: Scope, depth: number) => Found | null} */
 function declared(name, scope, depth) {
 	if (depth > DEEPEST) return null;
 	for (const file of scope.files) {
@@ -179,7 +158,7 @@ function imported(node, name, scope, depth) {
 		: null;
 }
 
-/** What a module exports under `name`, through `export ... from` too. @type {(name: string, specifier: string, from: Scope, depth: number) => Found | null} */
+/** @type {(name: string, specifier: string, from: Scope, depth: number) => Found | null} */
 function exported(name, specifier, from, depth) {
 	const module = moduleAt(specifier, from.path);
 	if (!module) return null;
@@ -199,7 +178,7 @@ function exported(name, specifier, from, depth) {
 	return null;
 }
 
-/** What a function returns, every way. @type {(fn: ts.Node, scope: Scope, depth: number) => string[] | null} */
+/** @type {(fn: ts.Node, scope: Scope, depth: number) => string[] | null} */
 function returns(fn, scope, depth) {
 	if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return readValue(fn.body, scope, depth + 1);
 	/** @type {string[][]} */
@@ -237,7 +216,7 @@ const isPath = (node) =>
 	ts.isPropertyAccessExpression(node) ||
 	ts.isElementAccessExpression(node);
 
-/** The object or function a name or a property path stands for, or null. @type {(node: ts.Expression, scope: Scope, depth: number) => Found | null} */
+/** @type {(node: ts.Expression, scope: Scope, depth: number) => Found | null} */
 function target(node, scope, depth) {
 	if (depth > DEEPEST) return null;
 	node = /** @type {ts.Expression} */ (bare(node));
@@ -245,7 +224,6 @@ function target(node, scope, depth) {
 		const found = local(node, scope) ?? declared(node.text, scope, depth);
 		if (!found || found === UNKNOWN) return null;
 		const value = bare(found.node);
-		// `const COPY = PANE.partners`: the name stands for what that path holds.
 		if (isPath(value)) return target(/** @type {ts.Expression} */ (value), found.scope, depth + 1);
 		return { node: value, scope: found.scope };
 	}
@@ -276,7 +254,7 @@ function propertyOf(holder, key) {
 	return null;
 }
 
-/** The object literal a value is, through `$derived(...)`, a ternary and a call that returns one. @type {(found: Found | null, depth: number) => { node: ts.ObjectLiteralExpression, scope: Scope } | null} */
+/** @type {(found: Found | null, depth: number) => { node: ts.ObjectLiteralExpression, scope: Scope } | null} */
 function objectOf(found, depth) {
 	if (!found || depth > DEEPEST) return null;
 	const { node, scope } = found;
@@ -299,7 +277,7 @@ function objectOf(found, depth) {
 	return returned ? objectOf({ node: returned, scope: fn.scope }, depth + 1) : null;
 }
 
-/** Every way an expression can read, or null when none of it can be read from the source. @type {(node: ts.Node, scope: Scope, depth?: number) => string[] | null} */
+/** @type {(node: ts.Node, scope: Scope, depth?: number) => string[] | null} */
 export function readValue(node, scope, depth = 0) {
 	if (depth > DEEPEST) return null;
 	node = bare(node);
@@ -338,10 +316,7 @@ function readBinary(node, deeper) {
 	return joined ? join2(a ?? [GAP], b ?? [GAP]) : either([a ?? [GAP], b ?? [GAP]]);
 }
 
-/**
- * `$derived(x)` is x; `$derived.by(fn)` and any function the source can find, its returns.
- *
- * @param {ts.CallExpression} node
+/** @param {ts.CallExpression} node
  * @param {Scope} scope
  * @param {number} depth
  */
@@ -367,12 +342,11 @@ function readPath(node, scope, depth) {
 		found && !ts.isFunctionLike(found.node) && !ts.isObjectLiteralExpression(found.node)
 			? readValue(found.node, found.scope, depth + 1)
 			: null;
-	// A variable the script sets as it goes (`problem = COPY.cannotLoad`) reads each way it is set.
 	const set = ts.isIdentifier(node) ? assignments(node.text, scope, depth) : [];
 	return held || set.length ? either([held ?? [], ...set]) : null;
 }
 
-/** Every value the scripts assign a variable (`name = value`), each read. @type {(name: string, scope: Scope, depth: number) => string[][]} */
+/** @type {(name: string, scope: Scope, depth: number) => string[][]} */
 function assignments(name, scope, depth) {
 	/** @type {string[][]} */
 	const found = [];
@@ -394,7 +368,7 @@ function assignments(name, scope, depth) {
 	return found;
 }
 
-/** Every way markup can read, a block's end ending a sentence; `steady` skips what one state of a confirm's controls draws. @type {(node: any, source: string, scope: Scope, steady?: boolean) => string[]} */
+/** @type {(node: any, source: string, scope: Scope, steady?: boolean) => string[]} */
 function readMarkup(node, source, scope, steady = false) {
 	if (!node || typeof node !== 'object') return [''];
 	const inner = (/** @type {any} */ one) => readMarkup(one, source, scope, steady);
@@ -437,7 +411,7 @@ function readExpression(node, source, scope) {
 	return readValue(statement.expression, scope) ?? [GAP];
 }
 
-/** The sentences of one reading, each with its word count; a block's end ends a sentence. @type {(text: string) => { words: number, gapsOnly: boolean, text: string }[]} */
+/** @type {(text: string) => { words: number, gapsOnly: boolean, text: string }[]} */
 export function sentencesOf(text) {
 	const shape = loadVocabulary().row_shape;
 	const word = new RegExp(`${shape.word}|${GAP}`, 'g');
@@ -458,7 +432,7 @@ export function sentencesOf(text) {
 /** @param {string} one */
 const allGaps = (one) => sentencesOf(one).every((s) => s.gapsOnly);
 
-/** One message component as the screen joins it. @type {(node: any, said: any, source: string, scope: Scope) => Omit<Message, 'line'> | null} */
+/** @type {(node: any, said: any, source: string, scope: Scope) => Omit<Message, 'line'> | null} */
 function messageOf(node, said, source, scope) {
 	/** @type {string[][]} */
 	const parts = [];
@@ -484,7 +458,6 @@ function messageOf(node, said, source, scope) {
 		parts.push(readMarkup(node.fragment, source, scope));
 	}
 	if (!parts.length) return null;
-	// A reading that is one sentence handed in whole is the other gate's, when one holds it.
 	const readings = said.handedIn ? joinAll(parts).filter((one) => !allGaps(one)) : joinAll(parts);
 	return {
 		component: node.name,
@@ -495,7 +468,7 @@ function messageOf(node, said, source, scope) {
 	};
 }
 
-/** Every message one component's markup shows. @type {(source: string, path: string) => Message[]} */
+/** @type {(source: string, path: string) => Message[]} */
 export function messagesIn(source, path) {
 	const root = parse(source, { modern: true });
 	const files = [root.instance, root.module].filter(Boolean).map((script, at) => {
@@ -519,11 +492,7 @@ export function messagesIn(source, path) {
 	return found;
 }
 
-/**
- * What a message's longest reading shows: its sentences, its longest sentence, and whether a
- * whole sentence of it is a gap nobody can read.
- *
- * @param {string[]} readings
+/** @param {string[]} readings
  */
 export function measure(readings) {
 	let sentences = 0;
@@ -546,11 +515,7 @@ export function measure(readings) {
 	};
 }
 
-/**
- * What the gate makes of one message: `allowed` (named in `assembled`), `handed-in` (a failure
- * line held by the server's gate), `unread`, `over` the limits, or `ok`.
- *
- * @param {Message} message
+/** @param {Message} message
  * @param {string} key `file  where`, as `assembled` names it
  * @param {Record<string, string>} assembled
  * @param {{ sentences: number, sentence_words: number }} limits

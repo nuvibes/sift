@@ -1,15 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rules that live in the composition root, and nowhere else.
-
-The small closures `sift.wiring` defines because they alone may know that two slices exist: the
-folder and archive groupers, which derivatives a scan builds (read per file), and what happens the
-moment a setting changes, where a feature switched off gives its memory and disk back immediately.
-"""
 
 from __future__ import annotations
 
-# The NAME only: `sqlite3.Error` is what the settings converger catches, raised below to prove that
-# arm; nothing here opens a database.
 import errno
 import os
 import sys
@@ -75,8 +67,6 @@ pytestmark = pytest.mark.unit
 
 
 class _Hub:
-    """The settings service, reduced to the one question these closures ask it."""
-
     def __init__(self, **answers: Any) -> None:
         self.answers = answers
         self.asked: list[str] = []
@@ -87,8 +77,6 @@ class _Hub:
 
 
 class _QueueWithABoard:
-    """The queue as the import wiring uses it: only the board the off switches are declared on."""
-
     def __init__(self) -> None:
         self.switchboard = Switchboard()
 
@@ -99,27 +87,23 @@ class _Queue:
         self.settled: list[tuple[str, int | None]] = []
 
     async def enqueue_when_settled(self, job_type: str, *, delay: Any = None, **_: Any) -> str:
-        """Whole-library work, asked for once the queue is quiet, or immediately, with `delay=0`."""
         self.settled.append((job_type, delay))
         return "job-2"
 
     async def enqueue(
         self, job_type: str, payload: dict[str, Any] | None = None, **_kw: Any
     ) -> str:
-        # Optional: a recurring job, like the quarantine sweep's next run, has no payload.
         self.enqueued.append((job_type, payload or {}))
         return "job-1"
 
     async def enqueue_many(
         self, job_type: str, payloads: list[dict[str, Any]], **_kw: Any
     ) -> list[str]:
-        """One batch, one write: recorded payload by payload, and as a batch."""
         self.batches = [*getattr(self, "batches", []), len(payloads)]
         self.enqueued.extend((job_type, payload) for payload in payloads)
         return [f"job-{n}" for n in range(len(payloads))]
 
     async def list(self, **_kw: Any) -> Any:
-        """Nothing is already queued, as for a fresh reaction."""
         return type("Page", (), {"total": 0})()
 
     def forget_quiet_hours(self) -> None:
@@ -127,8 +111,6 @@ class _Queue:
 
 
 class _TaskClock:
-    """The one scheduler, recording what a settings change asked of it."""
-
     def __init__(self) -> None:
         self.reading: list[set[str]] = []
         self.everything = 0
@@ -141,11 +123,7 @@ class _TaskClock:
 
 
 def _storage(content: Any = None, library: Any = None) -> Any:
-    """`Storage` with only the three fields read here."""
     return type("Storage", (), {"content": content, "database": None, "library": library})()
-
-
-# --- the groupers: whichever way pictures arrive, whether they become a set is asked in one place
 
 
 async def test_an_archive_becomes_a_set_when_the_preference_says_to(
@@ -182,8 +160,6 @@ async def test_an_archive_makes_no_set_when_the_preference_is_off(
 
 
 class _Model:
-    """A loaded model that can give its memory back, and whether its weights are here."""
-
     def __init__(self, *, ready: bool = False) -> None:
         self.released = 0
         self.is_ready = ready
@@ -217,8 +193,6 @@ class _Watcher:
 def _capture_import_handlers(
     monkeypatch: pytest.MonkeyPatch, hub: _Hub, content: Any = None
 ) -> dict[str, Any]:
-    """Build the import handlers and keep everything they were handed: the rules given to the media
-    slice are reachable no other way. `content` answers where a file lives, for a file's own ask."""
     caught: dict[str, Any] = {}
 
     def register(**kwargs: Any) -> None:
@@ -228,16 +202,12 @@ def _capture_import_handlers(
     for slice_module in (library_roots, capture, search, faces):
         monkeypatch.setattr(slice_module, "register_handlers", lambda **_kw: None)
     monkeypatch.setattr(wiring, "part_of_app", lambda app, part: None)
-    # The rig's store has no database for an arrival's asking to be kept against.
     monkeypatch.setattr(visibility_arrivals, "when_waiting", lambda *_a: None)
-    # The gate is a PART of the application, read by the screen and the catch-up pass; caught here.
     monkeypatch.setattr(
         imports, "provide", lambda _app, _part, value: caught.setdefault("policy", value)
     )
     monkeypatch.setattr(imports, "_archive_grouper", lambda *a: None)
 
-    # The job registry, restored as found: registering a type twice raises, and a test that wants
-    # the closure for two settings builds the handlers twice.
     saved = dict(worker_pool._HANDLERS)
     try:
         imports.build_imports(
@@ -247,8 +217,6 @@ def _capture_import_handlers(
             _storage(content),
             None,  # type: ignore[arg-type]
             hub,  # type: ignore[arg-type]
-            # The queue: the quarantine sweep queues its next run, and the off switches are declared
-            # on its board.
             caught.setdefault("queue", _QueueWithABoard()),
             media.Accelerator(
                 HardwareReport(
@@ -269,12 +237,10 @@ def _capture_import_handlers(
 
 
 def _capture_should_generate(monkeypatch: pytest.MonkeyPatch, hub: _Hub) -> Any:
-    """Whether a derivative of this kind is made at all."""
     return _capture_import_handlers(monkeypatch, hub)["should_generate"]
 
 
 def _capture_chosen_shape(monkeypatch: pytest.MonkeyPatch, hub: _Hub) -> Any:
-    """Which hover-clip recipe is in force."""
     return _capture_import_handlers(monkeypatch, hub)["chosen_shape"]
 
 
@@ -284,7 +250,6 @@ def _capture_settings_reaction(
     *,
     faces_ready: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
-    """Build the settings reaction; return it and the things it may touch."""
     caught: dict[str, Any] = {}
 
     def provide(_app: Any, part: Any, value: Any) -> None:
@@ -308,28 +273,18 @@ def _capture_settings_reaction(
     return caught["reaction"], parts
 
 
-# --- which derivatives a scan builds
-
-
 async def test_a_job_type_with_no_switch_over_it_is_always_built(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Anything not in the map of switchable things defaults to yes, so a renamed job type is not
-    silently stopped."""
     decide = _capture_should_generate(monkeypatch, _Hub())
 
     assert await decide("a-job-nobody-put-a-switch-over") is True
 
 
-#: Every job the probe can start, and EVERY switch that must be on for it, since a handler that
-#: asks and returns is still written, claimed and recorded per file.
 _GOVERNED = [
-    # Not the thumbnail: it asks no switch, since it is how a file is drawn at all
-    # (`test_every_file_gets_its_thumbnail_whatever_the_switches_say`).
     (media_jobs.PREVIEW, (importing.GENERATE_KEY, performance.GENERATE_PREVIEWS_KEY)),
     (media_jobs.SPRITE, (importing.GENERATE_KEY, performance.GENERATE_SPRITES_KEY)),
     (media_jobs.REMUX, (importing.GENERATE_KEY, performance.REPAIR_PLAYBACK_KEY)),
-    # An arriving file's fingerprints, handed out by the read as a job of their own.
     (media_jobs.FINGERPRINT_FILE, (importing.GENERATE_KEY, performance.GENERATE_FINGERPRINTS_KEY)),
     (
         faces.FACE_SCAN,
@@ -339,7 +294,6 @@ _GOVERNED = [
         semantic.SEMANTIC_DESCRIBE,
         (importing.IDENTIFY_KEY, semantic.ENABLED_KEY, semantic.DESCRIBE_ON_IMPORT_KEY),
     ),
-    # A file arriving is read for a mark too, not only on Read now.
     (
         watermarks.WATERMARK_READ,
         (importing.IDENTIFY_KEY, watermarks.ENABLED_KEY, watermarks.READ_ON_IMPORT_KEY),
@@ -347,7 +301,6 @@ _GOVERNED = [
 ]
 
 
-#: Every whole-library pass that can be switched off, and the setting that switches it.
 _SWITCHED = [
     (library_roots.SCAN, importing.SCAN_KEY),
     (library_roots.LIBRARY_SCAN, importing.SCAN_KEY),
@@ -363,7 +316,6 @@ _SWITCHED = [
 async def test_each_whole_library_pass_declares_the_setting_that_switches_it_off(
     monkeypatch: pytest.MonkeyPatch, job_type: str, key: str
 ) -> None:
-    """Declared at the composition root, the only place that knows both halves."""
     board = _capture_import_handlers(monkeypatch, _Hub())["queue"].switchboard
 
     switch = board.switch_of(job_type)
@@ -376,8 +328,6 @@ async def test_each_whole_library_pass_declares_the_setting_that_switches_it_off
 async def test_the_read_of_one_file_is_left_alone_by_the_scan_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Stopping scans does not stop probing a file already taken in: the probe and the import are in
-    the SCAN family too, and a file with no probe cannot be laid out."""
     board = _capture_import_handlers(monkeypatch, _Hub())["queue"].switchboard
 
     assert board.switch_of(media_jobs.PROBE) is None, "switching Scan off would stop the probe"
@@ -387,7 +337,6 @@ async def test_the_read_of_one_file_is_left_alone_by_the_scan_switch(
 async def test_a_switch_reads_its_setting_rather_than_holding_the_boot_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Read per request: a change takes effect on the next job."""
     hub = _Hub(**{importing.SCAN_KEY: True})
     board = _capture_import_handlers(monkeypatch, hub)["queue"].switchboard
 
@@ -399,8 +348,6 @@ async def test_a_switch_reads_its_setting_rather_than_holding_the_boot_value(
 async def test_the_stash_box_lookups_set_to_a_press_are_never_queued_on_their_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the lookup task set to Only when you press Run now, a settling fingerprint's ask is refused;
-    a press never is, and moving the When back lets the next ask through."""
     hub = _Hub(**{stash_boxes.ASK_NEW_FILES_KEY: False})
     board = _capture_import_handlers(monkeypatch, hub)["queue"].switchboard
 
@@ -410,13 +357,10 @@ async def test_the_stash_box_lookups_set_to_a_press_are_never_queued_on_their_ow
     assert await board.refusal(stash_boxes.STASH_SWEEP) is None
 
 
-#: The three passes a landing file is read for, by the one task that reads it once.
 _IDENTIFIED = (faces.FACE_SCAN, semantic.SEMANTIC_DESCRIBE, watermarks.WATERMARK_READ)
 
 
 class _Nowhere:
-    """The content store, asked where a file lives: in no folder, so the library's answer holds."""
-
     async def locations(self, _asset_id: str) -> list[Any]:
         return []
 
@@ -424,8 +368,6 @@ class _Nowhere:
 async def test_the_three_passes_ride_the_import_as_one_task_per_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Faces, meaning and the watermark read are handed out as one task that reads the file once,
-    marked as a landing file's so it asks the import switches when it runs."""
     handed = _capture_import_handlers(monkeypatch, _Hub())
 
     assert importing.IDENTIFY_FILE in handed["follow_on"]
@@ -437,8 +379,6 @@ async def test_the_three_passes_ride_the_import_as_one_task_per_file(
 async def test_an_arriving_files_one_read_is_priced_from_the_self_tests_rates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The media slice is handed the Build's own answer, asked of the self-test's runner when a
-    file lands rather than when the wiring is built."""
     handed = _capture_import_handlers(monkeypatch, _Hub())
     asked: list[Path] = []
 
@@ -455,8 +395,6 @@ async def test_an_arriving_files_one_read_is_priced_from_the_self_tests_rates(
 async def test_the_one_task_is_handed_out_while_any_of_its_passes_is_wanted(
     monkeypatch: pytest.MonkeyPatch, job_type: str
 ) -> None:
-    """One pass switched on is enough to hand the task out, and that pass is what it makes; with
-    all three off no idle task is queued."""
     keys = dict(_GOVERNED)[job_type]
     hub = _Hub(**dict.fromkeys(keys, True))
     handed = _capture_import_handlers(monkeypatch, hub, content=_Nowhere())
@@ -471,8 +409,6 @@ async def test_the_one_task_is_handed_out_while_any_of_its_passes_is_wanted(
 
 
 async def test_the_music_follow_on_only_claims(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The scan's music follow-on only files a fingerprint taken at staging, never reading a file:
-    a press, the Build and the card send no such key."""
     from sift.slices import music
 
     handed = _capture_import_handlers(monkeypatch, _Hub())
@@ -485,18 +421,12 @@ async def test_the_music_follow_on_only_claims(monkeypatch: pytest.MonkeyPatch) 
 async def test_each_switch_governs_the_stage_it_names(
     monkeypatch: pytest.MonkeyPatch, job_type: str, keys: tuple[str, ...]
 ) -> None:
-    """Read per file, so turning one off takes effect on the next file; the job types and settings
-    belong to two slices, and only this closure knows both."""
     every = dict.fromkeys(keys, True)
     assert await _capture_should_generate(monkeypatch, _Hub(**every))(job_type) is True
 
-    # One at a time: a job gated on the wrong key passes a test that turns everything off together.
     for missing in keys:
         decide = _capture_should_generate(monkeypatch, _Hub(**{**every, missing: False}))
         assert await decide(job_type) is False, f"{missing} was off and {job_type} ran anyway"
-
-
-# --- what happens the moment a setting is saved
 
 
 @pytest.mark.parametrize(("when", "watches"), [("work", True), ("quiet", True), ("press", False)])
@@ -526,8 +456,6 @@ async def test_a_setting_nothing_reacts_to_moves_nothing(
 async def test_saving_a_timed_tasks_setting_hands_it_to_the_one_scheduler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A timed task whose settings changed has its waiting run taken back and placed again; the
-    placing is the scheduler's (`test_task_timing.py`)."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{library_roots.quarantine.KEEP_DAYS_KEY: 30})
     )
@@ -552,7 +480,6 @@ async def test_moving_quiet_hours_moves_every_timed_task(
 async def test_an_old_switch_saved_reaches_the_when_it_became(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A screen still writing the retired key reaches the task through its When."""
     react, parts = _capture_settings_reaction(monkeypatch, _Hub())
 
     await react({importing.GENERATE_KEY})
@@ -563,7 +490,6 @@ async def test_an_old_switch_saved_reaches_the_when_it_became(
 async def test_turning_face_recognition_off_gives_the_memory_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Switching faces off drops the models held for the life of the process, immediately."""
     react, parts = _capture_settings_reaction(monkeypatch, _Hub(**{faces.ENABLED_KEY: False}))
 
     await react({faces.ENABLED_KEY})
@@ -574,8 +500,6 @@ async def test_turning_face_recognition_off_gives_the_memory_back(
 async def test_changing_the_face_model_family_measures_every_face_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A new face family measures every face again from the kept pictures, immediately, but only once
-    its weights are present: the fetch asks for it itself."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{faces.ENABLED_KEY: True}), faces_ready=True
     )
@@ -588,8 +512,6 @@ async def test_changing_the_face_model_family_measures_every_face_again(
 async def test_turning_people_from_files_on_makes_the_held_names_people_immediately(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Turning on making people from facial fingerprints, or recognition, runs the pass immediately; off
-    asks for nothing, since a person made stays."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{faces.PEOPLE_FROM_FILES_KEY: True})
     )
@@ -620,7 +542,6 @@ async def test_a_model_family_whose_weights_are_not_here_measures_nothing(
 async def test_turning_face_recognition_on_does_not_drop_the_models(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Only on the way off; turning on loads them when first needed."""
     react, parts = _capture_settings_reaction(monkeypatch, _Hub(**{faces.ENABLED_KEY: True}))
 
     await react({faces.ENABLED_KEY})
@@ -631,7 +552,6 @@ async def test_turning_face_recognition_on_does_not_drop_the_models(
 async def test_turning_searching_by_meaning_off_gives_its_memory_back_and_keeps_the_index(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The models are dropped when Smart Search is switched off; the index is kept."""
     react, parts = _capture_settings_reaction(monkeypatch, _Hub(**{semantic.ENABLED_KEY: False}))
 
     await react({semantic.ENABLED_KEY})
@@ -642,8 +562,6 @@ async def test_turning_searching_by_meaning_off_gives_its_memory_back_and_keeps_
 async def test_turning_the_playback_repair_off_keeps_every_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The switch stops Sift creating copies and deletes none: the reaction holds no store, and
-    `Settings > Maintenance` deletes them (`kernel.tidy.RepackagedCopies`)."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{performance.REPAIR_PLAYBACK_KEY: False})
     )
@@ -656,7 +574,6 @@ async def test_turning_the_playback_repair_off_keeps_every_copy(
 async def test_turning_the_playback_repair_on_asks_for_no_copy_ahead(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A repaired copy is created when its file is played, so turning the repair on asks for none."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{performance.REPAIR_PLAYBACK_KEY: True})
     )
@@ -669,7 +586,6 @@ async def test_turning_the_playback_repair_on_asks_for_no_copy_ahead(
 async def test_turning_photo_details_on_asks_for_the_pass_over_the_waiting_files(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Switching username numbers on reads the files already waiting, not at the next import."""
     react, parts = _capture_settings_reaction(
         monkeypatch, _Hub(**{suggestions.READ_METADATA_KEY: True})
     )
@@ -689,9 +605,6 @@ async def test_turning_photo_details_off_asks_for_nothing(
     await react({suggestions.READ_METADATA_KEY})
 
     assert parts["queue"].settled == []
-
-
-# --- work an older library needs and a new one does not
 
 
 class _CatchUpContent:
@@ -715,9 +628,6 @@ class _CatchUpContent:
 
 
 class _Recognition:
-    """The faces service at boot: whether anything is owed for an older model, a size floor, a
-    tiled HEIF read, or a stash-box filing."""
-
     def __init__(
         self,
         owed: bool = False,
@@ -749,8 +659,6 @@ class _Recognition:
 
 
 class _Tiles:
-    """Smart Search at boot: whether any HEIF photo was described from one tile."""
-
     def __init__(self, owed: bool = False) -> None:
         self.owed = owed
 
@@ -759,8 +667,6 @@ class _Tiles:
 
 
 class _Segments:
-    """The player's segment cache at boot, re-read from the disk."""
-
     def __init__(self) -> None:
         self.reloaded = 0
 
@@ -777,8 +683,6 @@ class _Marks:
 
 
 class _ChosenShape:
-    """A settings hub that answers with one preference: which shape a preview has."""
-
     def __init__(self, shape: str = sampling.DEFAULT_PREVIEW_SHAPE) -> None:
         self.shape = shape
 
@@ -806,7 +710,6 @@ class _SettledQueue:
 
 
 async def test_a_library_with_nothing_owing_queues_nothing_at_boot(tmp_path: Path) -> None:
-    """A library with nothing owing queues nothing at boot, so the dashboard stays honest."""
     queue = _SettledQueue()
 
     await catch_up.catch_up(
@@ -826,8 +729,6 @@ async def test_a_library_with_nothing_owing_queues_nothing_at_boot(tmp_path: Pat
 
 
 class _Sets:
-    """The photo-set service at boot: which of Sift's own sets are short."""
-
     def __init__(self, short: int = 0) -> None:
         self.short = short
 
@@ -839,8 +740,6 @@ class _Sets:
 
 
 class _Fetches:
-    """The download ledger's orphan sweep, counted: always asked, being one indexed read."""
-
     def __init__(self, stuck: int = 0) -> None:
         self.stuck = stuck
         self.asked = 0
@@ -851,8 +750,6 @@ class _Fetches:
 
 
 async def test_a_download_left_running_by_a_restart_is_settled_at_boot(tmp_path: Path) -> None:
-    """A download left `running` by a restart is settled at boot: a killed worker runs no code, and
-    every row found at boot was left by a stopped process."""
     fetches = _Fetches(stuck=2)
 
     await catch_up.catch_up(
@@ -874,7 +771,6 @@ async def test_a_download_left_running_by_a_restart_is_settled_at_boot(tmp_path:
 async def test_staged_files_no_job_can_ask_for_are_swept_at_boot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed drop's bytes go at boot once the queue no longer holds the job, off the loop."""
     swept: list[Path] = []
 
     def sweep(data_dir: Path) -> int:
@@ -922,7 +818,6 @@ async def test_work_waiting_for_the_models_goes_at_boot_only_once_they_are_here(
 
 
 async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: Path) -> None:
-    """Every catching-up is asked for at boot when owed: a scan skips unchanged files."""
     queue = _SettledQueue()
 
     await catch_up.catch_up(
@@ -957,13 +852,10 @@ async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: 
         media_jobs.REBUILD_PREVIEWS,
         loops.LOOP_STILLS,
     ]
-    # All queue behind a press.
     assert queue.priorities == [BACKGROUND_PRIORITY] * len(queue.asked)
 
 
 class _ScanOnPress(_ChosenShape):
-    """A settings hub where Scan runs only when pressed and everything else is as it came."""
-
     async def get_app(self, key: str) -> str:
         return "press" if key == "tasks.scan.when" else self.shape
 
@@ -1014,9 +906,6 @@ async def test_folders_are_watched_only_while_scan_starts_on_its_own(
     assert wiring.part_of_app(app, library_roots.WATCHER) is watcher
 
 
-# --- one feature's refusals, said in the words of the feature that asked
-
-
 class _Deleter:
     def __init__(self, raising: Exception | None = None) -> None:
         self.raising = raising
@@ -1059,7 +948,6 @@ async def test_a_removal_asked_for_by_the_duplicate_finder_reaches_the_deleter()
 async def test_a_refusal_arrives_as_something_the_asking_feature_understands(
     raised: Exception, expected: type[Exception]
 ) -> None:
-    """The delete feature's refusals are translated, or a read-only folder answers 500, not 403."""
     seam = file_actions._RemovalSeam(_Deleter(raised))  # type: ignore[arg-type]
 
     with pytest.raises(expected, match=str(raised)):
@@ -1085,14 +973,9 @@ async def test_a_disk_that_refuses_a_removal_says_whether_a_program_holds_the_fi
     assert str(refused.value) == said
 
 
-# --- a Loop asks for its own still
-
-
 async def test_a_new_mark_asks_for_the_picture_that_stands_for_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Deduped, so the sweep and a fresh save asking for the same moment queue one job; the picture
-    is keyed so a second would only rewrite the row."""
     queue = _Queue()
     caught: dict[str, Any] = {}
 
@@ -1142,20 +1025,10 @@ async def test_a_delete_and_a_merge_of_people_that_end_are_told_to_recognition(
     assert asked == ["released", "somebody"]
 
 
-# --- starting the process
-#
-# What a self-hoster can fix (a mistyped path, an unwritable directory, a SQLite without the search
-# extension) arrives as a sentence before the server starts, not buried in its startup traceback.
-
-
 class _Uvicorn:
-    """Enough of uvicorn to see its configuration and whether it started; `Config` and `Server`,
-    since a server built by hand can be asked to stop by the shell."""
-
     def __init__(self) -> None:
         self.ran: dict[str, Any] = {}
         self.started = 0
-        # The codes the exit was bounded with, armed once the server has ended.
         self.exits: list[tuple[int, int]] = []
 
     def Config(self, target: str, **kwargs: Any) -> dict[str, Any]:
@@ -1167,19 +1040,16 @@ class _Uvicorn:
         return self
 
     async def startup(self, sockets: Any = None) -> None:
-        """uvicorn's own: the lifespan, then the socket; `started` says the socket is open."""
         self.started += 1
 
     def run(self) -> None:
         self.started += 1
 
     def handle_exit(self, sig: int, frame: Any) -> None:
-        """uvicorn's own signal handler: asks the server to stop."""
         self.should_exit = True
 
 
 def _stub_start(monkeypatch: pytest.MonkeyPatch, settings: Any, **over: Any) -> _Uvicorn:
-    """Everything `main` touches before handing over to the server."""
     uvicorn = _Uvicorn()
     monkeypatch.setitem(sys.modules, "uvicorn", uvicorn)
     monkeypatch.setattr(main, "get_settings", over.get("get_settings", lambda: settings))
@@ -1190,7 +1060,6 @@ def _stub_start(monkeypatch: pytest.MonkeyPatch, settings: Any, **over: Any) -> 
         over.get("check_sqlite_capabilities", lambda announce: None),
     )
     monkeypatch.setattr(main, "configure_logging", lambda *_a, **_kw: None)
-    # The server's own loop is uvicorn's business; the exit's bound would end the test process.
     monkeypatch.setattr(main, "serve_to_the_end", lambda server: server.run())
     monkeypatch.setattr(
         main, "exit_within", lambda _s, code: uvicorn.exits.append((code, uvicorn.started))
@@ -1207,12 +1076,9 @@ def test_the_server_is_handed_the_host_and_port_that_were_configured(
 
     main.main()
 
-    # THE APP OBJECT: named "sift.main:app", uvicorn would import the module a second time under
-    # `python -m sift.main`.
     assert uvicorn.ran["target"] is main.app
     assert uvicorn.ran["host"] == settings.host
     assert uvicorn.ran["port"] == settings.port
-    # And started: a server built and never run boots, says nothing and exits.
     assert uvicorn.started == 1
 
 
@@ -1224,7 +1090,7 @@ def test_the_same_server_is_given_a_second_listener_for_what_comes_from_outside(
     settings = Settings(
         data_dir=tmp_path / "data",
         cache_dir=tmp_path / "cache",
-        host="0.0.0.0",  # noqa: S104 (handed to a stub, never bound)
+        host="0.0.0.0",  # noqa: S104
         port=5180,
     )
     uvicorn = _stub_start(monkeypatch, settings)
@@ -1233,8 +1099,6 @@ def test_the_same_server_is_given_a_second_listener_for_what_comes_from_outside(
 
     main.main()
 
-    # This computer only, whatever the first listens on. The one server, so the one protocol:
-    # the second listener is bounded as the first is.
     assert also == [(uvicorn, "127.0.0.1", 5181)]
     assert uvicorn.ran["http"] is BoundedProtocol
 
@@ -1262,8 +1126,6 @@ def test_every_start_says_which_version_of_sift_it_is(
 def test_the_servers_own_access_log_is_off_and_its_logging_left_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No access log (it writes the raw request line) and no server log handlers (they would replace
-    the redacting ones)."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     uvicorn = _stub_start(monkeypatch, settings)
 
@@ -1276,7 +1138,6 @@ def test_the_servers_own_access_log_is_off_and_its_logging_left_alone(
 def test_a_setting_that_is_wrong_stops_the_process_with_a_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A mistyped path is a sentence, with no traceback and no server."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
 
     def refuse(_settings: Any) -> None:
@@ -1298,7 +1159,6 @@ def test_a_setting_that_is_wrong_stops_the_process_with_a_sentence(
 def test_a_database_that_cannot_do_what_sift_needs_stops_the_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Checked before the server starts."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
 
     def refuse(announce: bool) -> None:
@@ -1316,7 +1176,6 @@ def test_a_database_that_cannot_do_what_sift_needs_stops_the_process(
 def test_asking_for_debug_gets_the_whole_technical_detail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The detail behind the plain sentence is one variable away."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
 
     def refuse(_settings: Any) -> None:
@@ -1333,19 +1192,12 @@ def test_asking_for_debug_gets_the_whole_technical_detail(
     assert "ConfigError" in said
 
 
-# --- the numbers the worker pool converges on
-
-
 class _Database:
-    """What the pool's configuration asks the database."""
-
     def __init__(self, *, resizes: bool) -> None:
         self.resizes = resizes
-        # Beside it a stop writes down what was in hand.
         self.path = Path(os.environ["SIFT_DATA_DIR"]) / "sift.sqlite3"
         self.readers = 12
         self.asked: list[int] = []
-        # A sound library: the ledger starts.
         self.damage = DamageWatch()
 
     async def resize_readers(self, wanted: int) -> bool:
@@ -1353,14 +1205,12 @@ class _Database:
         return self.resizes
 
     async def execute(self, _sql: str, _params: object = ()) -> None:
-        # No interrupted runs to settle.
         return None
 
     async def fetch_all(self, _sql: str, _params: object = ()) -> list[object]:
         return []
 
     def write(self) -> _Writing:
-        # The ledger keeps the long passes' prices on the first tick; nothing reads them here.
         return _Writing()
 
 
@@ -1383,7 +1233,6 @@ class _PoolQueue:
         return {}
 
     async def due_by_type(self) -> dict[str, int]:
-        # No work waiting for a later moment.
         return await self.unfinished_by_type()
 
     async def passes_due(self, _due: dict[str, int]) -> dict[str, set[Family]]:
@@ -1395,14 +1244,12 @@ class _PoolQueue:
     async def demand_by_type(
         self, _kinds: object, *, most: int, pause: Pause
     ) -> tuple[dict[str, int], dict[str, int]]:
-        # No background work.
         return await self.unfinished_by_type(), {}
 
 
 def _capture_pool_config(
     monkeypatch: pytest.MonkeyPatch, hub: _Hub, *, resizes: bool = False
 ) -> tuple[Any, _Database]:
-    """Build the workers and keep what the pool is handed, without waiting on the timer."""
     caught: dict[str, Any] = {"now": 0.0}
     database = _Database(resizes=resizes)
 
@@ -1466,7 +1313,6 @@ async def _pool_config(
         "Storage",
         (),
         {
-            # Read only when a file's storage is asked for, which nothing here does.
             "content": SimpleNamespace(locations_of=None, with_a_local_copy=None),
             "library": SimpleNamespace(roots=None),
             "access": None,
@@ -1475,7 +1321,6 @@ async def _pool_config(
     )()
     accelerator = media.Accelerator(hardware)
     caught["accelerator"] = accelerator
-    # Which product each maker's job is for; none here.
     parts = {
         importing.PRODUCTS.name: [],
         performance.SELF_TEST_RUNNER.name: _Runner(prices or {}),
@@ -1494,8 +1339,6 @@ async def _pool_config(
 
 
 class _Importing(_PoolQueue):
-    """A queue mid first import: files to read, and thumbnails of those read."""
-
     def __init__(self, demand: dict[str, int]) -> None:
         self.demand = demand
 
@@ -1506,8 +1349,6 @@ class _Importing(_PoolQueue):
 async def test_the_read_makes_room_for_the_thumbnails_it_hands_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A thumbnail waiting counts as waited-on work, halving the read's share and never capped, so
-    a first import's thumbnails do not wait behind every read."""
     alone, _ = await _pool_config(monkeypatch, _Hub(), queue=_Importing({media_jobs.PROBE: 200}))
     waiting, _ = await _pool_config(
         monkeypatch, _Hub(), queue=_Importing({media_jobs.PROBE: 200, media_jobs.THUMBNAIL: 3})
@@ -1518,7 +1359,6 @@ async def test_the_read_makes_room_for_the_thumbnails_it_hands_out(
     assert waiting["initial_limits"][media_jobs.PROBE] == workers // 2
     assert media_jobs.THUMBNAIL not in waiting["initial_limits"]
 
-    # The fingerprints a read hands out, likewise cut to their share by a waiting thumbnail.
     hashing, _ = await _pool_config(
         monkeypatch, _Hub(), queue=_Importing({media_jobs.FINGERPRINT_FILE: 190})
     )
@@ -1534,8 +1374,6 @@ async def test_the_read_makes_room_for_the_thumbnails_it_hands_out(
 async def test_the_pool_divides_on_what_the_queue_can_run_and_whose_rows_are_background(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pause and the running count reach the queue's read, and background rows leave the
-    better work its room."""
     asked: list[tuple[set[str], int, Pause]] = []
     paused = Pause(types=frozenset({media_jobs.PROBE}))
 
@@ -1562,7 +1400,6 @@ async def test_the_pool_divides_on_what_the_queue_can_run_and_whose_rows_are_bac
 async def test_the_read_pool_size_follows_the_worker_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Raising the worker count raises the read connections, or they leave the browser nothing."""
     caught, database = await _pool_config(monkeypatch, _Hub(), resizes=True)
 
     assert database.asked, "the read pool was never asked to follow the worker count"
@@ -1572,7 +1409,6 @@ async def test_the_read_pool_size_follows_the_worker_count(
 async def test_a_fresh_library_is_priced_from_the_benchmark_as_a_floor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no run in the history, the time left is the benchmark's price, as the least it takes."""
     caught, _database = await _pool_config(monkeypatch, _Hub(), prices={"identify": 15.8})
 
     found = await caught["ledger"].estimate(Family.IDENTIFY, ["face_scan"], left=100, at_once=4)
@@ -1584,15 +1420,12 @@ async def test_a_fresh_library_is_priced_from_the_benchmark_as_a_floor(
 async def test_a_read_pool_already_the_right_size_is_left_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A no-op unless the number moved."""
     _caught, database = await _pool_config(monkeypatch, _Hub(), resizes=False)
 
     assert len(database.asked) == 1
 
 
 class _Lanes:
-    """The installed storage lanes, reduced to the one setting the pool pushes."""
-
     def __init__(self, *, changes: bool) -> None:
         self.changes = changes
         self.asked: list[int] = []
@@ -1611,8 +1444,6 @@ class _Lanes:
 async def test_the_share_read_cap_reaches_the_installed_lanes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A network share's read cap is pushed on the pool's own timer, since it can change while Sift
-    runs."""
     installed = _Lanes(changes=True)
     monkeypatch.setattr(lanes, "installed", lambda: installed)
 
@@ -1624,7 +1455,6 @@ async def test_the_share_read_cap_reaches_the_installed_lanes(
 async def test_a_cap_on_downloads_at_the_same_time_reaches_the_pool(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Downloads are outside the processor budget: they wait on somebody else's server."""
     caught, _database = await _pool_config(
         monkeypatch, _Hub(**{download.AT_ONCE_KEY: 3, download.PAUSED_KEY: False})
     )
@@ -1635,7 +1465,6 @@ async def test_a_cap_on_downloads_at_the_same_time_reaches_the_pool(
 async def test_downloads_left_automatic_add_no_cap_at_all(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no entry, downloads share the worker count."""
     caught, _database = await _pool_config(
         monkeypatch, _Hub(**{download.AT_ONCE_KEY: 0, download.PAUSED_KEY: False})
     )
@@ -1646,8 +1475,6 @@ async def test_downloads_left_automatic_add_no_cap_at_all(
 async def test_the_segment_cap_follows_the_card_being_given_up_on(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Three segments together on a card, one on a processor, asked of the accelerator on the pool's
-    timer, so a card given up mid-session lowers the cap within a tick."""
     caught, _database = await _pool_config(monkeypatch, _Hub(), encoders=("h264_nvenc",))
     accelerator = caught["accelerator"]
     assert caught["initial_limits"][player_service.TRANSCODE] > 1, (
@@ -1662,13 +1489,9 @@ async def test_the_segment_cap_follows_the_card_being_given_up_on(
     for _ in range(media.GIVE_UP_AFTER):
         await accelerator.run(refuse)
 
-    # Asked of what the POOL polls, so the call site reading the accelerator is what is tested.
     _concurrency, limits = await caught["read_config"]()
 
     assert limits[player_service.TRANSCODE] == 1
-
-
-# --- two features that must not import each other, asked one question here
 
 
 class _UserHub:
@@ -1682,8 +1505,6 @@ class _UserHub:
 
 
 async def _capture_pin_question(monkeypatch: pytest.MonkeyPatch, hub: Any) -> Any:
-    """Build auth and keep the vault question it is handed, assembled here where both are in
-    scope."""
     caught: dict[str, Any] = {}
 
     def service(_database: Any, **kwargs: Any) -> Any:
@@ -1736,7 +1557,6 @@ async def test_whether_a_short_pin_may_reopen_a_session_is_the_users_own_setting
 async def test_a_setting_that_has_never_been_saved_reads_as_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unset preference is a no, not a None."""
     question = await _capture_pin_question(monkeypatch, _UserHub(None))
 
     assert await question("user-1") is False
@@ -1745,8 +1565,6 @@ async def test_a_setting_that_has_never_been_saved_reads_as_off(
 async def test_the_hover_clip_recipe_is_read_per_file_rather_than_bound_at_boot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The preview shape is read when a clip is cut, not at boot, or a rebuild would use the old
-    recipe."""
     hub = _Hub(**{performance.PREVIEW_SHAPE_KEY: "full"})
 
     shape = _capture_chosen_shape(monkeypatch, hub)
@@ -1758,8 +1576,6 @@ async def test_the_hover_clip_recipe_is_read_per_file_rather_than_bound_at_boot(
 def test_a_backend_that_was_asked_to_restart_ends_with_a_code_a_supervisor_can_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A requested restart ends with the code the shell reads as "start me again", neither 0 nor a
-    crash, which repeated would stop the backend restarting."""
     settings = Settings(
         data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", stop_on_stdin_eof=True
     )
@@ -1768,7 +1584,6 @@ def test_a_backend_that_was_asked_to_restart_ends_with_a_code_a_supervisor_can_r
 
     def _serve_then_be_asked() -> None:
         uvicorn.started += 1
-        # As the route does: while still serving, before the process goes.
         assert lifecycle.ask_to_restart(), "nothing was holding the backend to ask"
 
     monkeypatch.setattr(uvicorn, "run", _serve_then_be_asked)
@@ -1782,16 +1597,13 @@ def test_a_backend_that_was_asked_to_restart_ends_with_a_code_a_supervisor_can_r
 
     assert ended.value.code == lifecycle.RESTART_EXIT_CODE
     assert uvicorn.started == 1
-    # The bound on the exit carries the same code, so a cut-short exit still restarts.
     assert uvicorn.exits == [(lifecycle.RESTART_EXIT_CODE, 1)]
-    # And the work behind ready heard the stop the restart asked for.
-    assert getattr(main, "STOP_ASKED").is_set()  # noqa: B009 (the stub's event, set on the module)
+    assert getattr(main, "STOP_ASKED").is_set()  # noqa: B009
 
 
 def test_a_backend_that_stopped_on_its_own_ends_the_ordinary_way(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An ordinary shutdown does NOT carry the restart code."""
     settings = Settings(
         data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", stop_on_stdin_eof=True
     )
@@ -1805,15 +1617,12 @@ def test_a_backend_that_stopped_on_its_own_ends_the_ordinary_way(
         lifecycle.forget()
 
     assert uvicorn.started == 1
-    # Bounded only once the server has ended, with the ordinary code.
     assert uvicorn.exits == [(0, 1)]
 
 
 def test_a_backend_told_to_watch_its_stdin_starts_the_watch_before_serving(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Closing stdin asks for a clean stop (Windows has no polite signal), and the watch is armed
-    BEFORE the server runs, since `run` returns only when stopping."""
     settings = Settings(
         data_dir=tmp_path / "data", cache_dir=tmp_path / "cache", stop_on_stdin_eof=True
     )
@@ -1834,7 +1643,6 @@ def test_a_backend_told_to_watch_its_stdin_starts_the_watch_before_serving(
 def test_a_backend_nobody_is_holding_does_not_watch_anything(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The stdin watch is off by default: a container without a terminal starts at EOF."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     uvicorn = _stub_start(monkeypatch, settings)
     watched: list[object] = []
@@ -1847,11 +1655,7 @@ def test_a_backend_nobody_is_holding_does_not_watch_anything(
     assert uvicorn.started == 1
 
 
-# --- where a file with no target lands
-
-
 def _capture_default_destination(monkeypatch: pytest.MonkeyPatch, app: Any) -> Any:
-    """The closure handed to the importer for "nobody said where"."""
     caught: dict[str, Any] = {}
 
     class _Capture:
@@ -1875,8 +1679,6 @@ def _capture_default_destination(monkeypatch: pytest.MonkeyPatch, app: Any) -> A
 async def test_nowhere_to_put_it_is_an_answer_before_the_download_feature_is_built(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The default destination survives the download part not existing yet, being a closure over the
-    application read when asked."""
     app = SimpleNamespace(state=SimpleNamespace())
 
     assert await _capture_default_destination(monkeypatch, app)() is None
@@ -1885,7 +1687,6 @@ async def test_nowhere_to_put_it_is_an_answer_before_the_download_feature_is_bui
 async def test_where_a_dropped_file_lands_is_read_at_the_moment_of_the_drop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A folder chosen while something is queued reaches the next drop."""
     app = SimpleNamespace(state=SimpleNamespace())
     destination = _capture_default_destination(monkeypatch, app)
 
@@ -1905,8 +1706,6 @@ async def test_where_a_dropped_file_lands_is_read_at_the_moment_of_the_drop(
 
 def test_the_processs_age_is_read_from_proc_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     class _Proc:
-        """The kernel's two files, as a Path reads them."""
-
         def __init__(self, path: object) -> None:
             self.path = str(path)
 

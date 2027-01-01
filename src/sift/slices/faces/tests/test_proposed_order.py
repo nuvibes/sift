@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The index over every proposed face, surest first, on a library made before it."""
 
 from __future__ import annotations
 

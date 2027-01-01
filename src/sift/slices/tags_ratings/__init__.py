@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tags and their tree, the heart, and the star rating."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from sift.slices.tags_ratings.whole_selection import register_actions
 
 RATING_SCALE_KEY = "ratings.scale"
 
-# Only how many stars to draw: a rating is always stored out of ten, so switching is free.
 register_setting(
     key=RATING_SCALE_KEY,
     read_by=ReadBy.CLIENT,
@@ -27,7 +25,6 @@ register_setting(
         " three out of five stars becomes six out of 10."
     ),
     help="Choose whether you rate files out of five or ten stars.",
-    # Not asked at first run: switching is free, so nothing is saved by settling it early.
 )
 
 __all__ = [

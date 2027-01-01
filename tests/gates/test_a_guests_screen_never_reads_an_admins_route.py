@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A module a guest's screen shares with an admin's never reads an admin's route unasked.
-
-Each refusal is a security warning nobody attempted. A module that names `isAdmin` is drawn for
-both; there, every read of a route `MATRIX` gives an admin alone sits in a function that asks
-`isAdmin` first, or is named in `ASKED_ELSEWHERE` with what asks it.
-
-Not seen: a module that never names `isAdmin`, a write, an address held in a variable, and which
-way the question is answered.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +20,6 @@ from tests.gates.test_every_route_is_reachable import (
 
 pytestmark = [pytest.mark.gate]
 
-#: A read whose own function does not ask, and what does.
 ASKED_ELSEWHERE: dict[tuple[str, str], str] = {
     ("lib/desktop/server-shell.ts", "/api/desktop/log"): "the Logs tab, an admin's, reads it",
     ("lib/library/ModelsOffer.svelte", "/api/performance/models"): (
@@ -53,7 +43,6 @@ ASKED_ELSEWHERE: dict[tuple[str, str], str] = {
 
 _ASKS = re.compile(r"\bisAdmin\b")
 _COMMENT = re.compile(r"/\*.*?\*/|<!--.*?-->|(?<![:'\"`/])//[^\n]*", re.S)
-#: What stands before the brace that opens a function's body.
 _FUNCTION = re.compile(r"(?:=>|\)(?:\s*:\s*[^;{}]+)?)\s*$")
 _BLOCK = re.compile(r"\b(?:if|for|while|switch|catch)\s*(?:await\s*)?\([^{}]*\)\s*$")
 
@@ -61,7 +50,6 @@ _READS = {_shape(path): case.policy for (verb, path), case in MATRIX.items() if 
 
 
 def _policy_of(path: str) -> Policy | None:
-    """Who may read this address, an exact route before one it could be; None where they differ."""
     if path in _READS:
         return _READS[path]
     could = {who for shape, who in _READS.items() if _reached_by("GET", shape, {("GET", path)})}
@@ -69,7 +57,6 @@ def _policy_of(path: str) -> Policy | None:
 
 
 def _asks_first(source: str, at: int) -> bool:
-    """Whether a function around `at` names `isAdmin` between its opening brace and there."""
     depth = 0
     for index in range(at - 1, -1, -1):
         if source[index] == "}":
@@ -89,8 +76,6 @@ def _asks_first(source: str, at: int) -> bool:
 
 
 def _unasked(source: str) -> list[str]:
-    """The admin's addresses this module reads from a function that does not ask who is looking."""
-    # Blanked, not cut: a comment about an admin asks nothing.
     code = _COMMENT.sub(lambda said: " " * len(said.group()), source)
     if not _ASKS.search(code):
         return []
@@ -136,7 +121,6 @@ def test_every_reason_is_for_a_read_still_there() -> None:
     ids=["unasked", "only a comment", "asked"],
 )
 def test_the_check_reads_the_function_the_call_is_in(asks: str, found: list[str]) -> None:
-    """Another function of the module asking is no answer for this one."""
     source = (
         "function menu() { return session.isAdmin; }\n"
         f"async function tally(id: string): Promise<void> {{ {asks}"

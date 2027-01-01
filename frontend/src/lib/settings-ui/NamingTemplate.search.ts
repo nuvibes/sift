@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a downloaded file is named and where it lands: the words, and what somebody can type to
- * find them. */
 import type { Searchable } from './search';
 import { NO_DOWNLOAD_FOLDER } from '$lib/library/destinations.svelte';
 
-/** Said beside the row and again in the sheet, before the press that does it. */
 const OUTSIDE =
 	'If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.';
 
@@ -19,7 +16,6 @@ export const COPY = {
 	folderHelp: 'Choose where downloads are saved to by default.',
 	folderMore: OUTSIDE,
 	choose: 'Choose a folder',
-	/** The one folder sheet, as every chooser of a folder opens it. */
 	picker: {
 		title: 'Choose the download folder',
 		help: OUTSIDE,
@@ -27,8 +23,6 @@ export const COPY = {
 	},
 	siteFolder: 'Download folder',
 	defaultFolder: 'Download folder',
-	/** The folder row with nothing set. Shared with every chooser that offers the default, so
-	 *  Settings and the Downloads screen never describe the unset state differently. */
 	notSet: NO_DOWNLOAD_FOLDER,
 	perSite: {
 		name: 'Per-Site settings',
@@ -36,10 +30,6 @@ export const COPY = {
 	},
 	noneYet: 'No Sites have their own settings yet.',
 	addSite: 'Give a Site its own settings',
-	/* A Site card's three answers each follow something different when the Site has none of its
-	   own: the folder follows the row above, the name is the one Sift ships for that Site, and
-	   the downloader is Sift's choice (the server's word for it, "Sift"). */
-	/* Short enough for the row's control column, where a longer phrase would be cut short. */
 	followFolder: 'Default',
 	reset: "Remove this Site's settings",
 	resetSite: (site: string) => `Remove the settings for ${site}`,
@@ -48,7 +38,6 @@ export const COPY = {
 	folderFor: (site: string) => `Download folder for ${site}`,
 	downloader: 'Downloader',
 	downloaderFor: (site: string) => `Downloader for ${site}`,
-	/** The box for the rule every address Sift has no Site for follows. */
 	otherAddresses: "Filename template for Sites that aren't officially supported by Sift",
 	otherAddressesHelp: "Choose how Sift names files from Sites that aren't in the list.",
 	selectSite: 'Select a Site',
@@ -59,13 +48,11 @@ export const COPY = {
 		ownRule: 'Your own template',
 		keep: 'The original filename',
 		siftsName: "Sift's default template",
-		/** The fold the words are kept under, counted. */
 		tokensFold: (count: number) =>
 			count === 1 ? 'Show the word you can add' : `Show the ${count} words you can add`,
 		tokens: 'Choose a word to add it to the filename.',
 		tokensFor: (site: string) =>
 			`Choose a word to add it to the filename. All of these work with ${site}.`,
-		/* Which of the three states a Site's row is in. */
 		shippedRule: (site: string, rule: string) => `Sift names ${site} files ${rule} by default.`,
 		shippedKeep: (site: string) => `Sift keeps the original filename from ${site} by default.`,
 		chosenKeep: (site: string) => `Keeps the original filename from ${site}.`,
@@ -94,7 +81,6 @@ export const SEARCHABLE: Searchable[] = [
 		keywords:
 			'filename pattern rename folder subfolder organize organise per site title date download location'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.field.presets,
 		section: 'downloads',

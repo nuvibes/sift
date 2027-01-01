@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* One folder answering differently from the rest of the library: its words, and what somebody
- * can type to find it. */
 import type { Searchable } from './search';
 import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 
@@ -16,14 +14,11 @@ export const COPY = {
 	off: 'Off',
 	follows: 'Default',
 	none: 'No library folders yet.',
-	/** The settings a folder answers for itself: "On: Hover previews. Off: Read songs." */
 	own: (on: readonly string[], off: readonly string[]) =>
 		[on.length ? `On: ${on.join(', ')}.` : '', off.length ? `Off: ${off.join(', ')}.` : '']
 			.filter(Boolean)
 			.join(' '),
-	/** The folder menu's entry on Folders, which opens that folder's page. */
 	menu: 'Edit import settings',
-	/** Where the group used to be, on Tasks: which folders answer for themselves, and a link. */
 	pointer: {
 		help: (n: number | null) =>
 			n === 0
@@ -35,10 +30,8 @@ export const COPY = {
 		],
 		link: 'Open'
 	},
-	/** What Show N more counts under the folders. */
 	noun: 'library folders',
 	edit: 'Edit',
-	/** The Edit button's accessible name: one per folder, so a screen reader can tell them apart. */
 	editNamed: (folder: string) => `Edit ${folder}`
 } as const;
 

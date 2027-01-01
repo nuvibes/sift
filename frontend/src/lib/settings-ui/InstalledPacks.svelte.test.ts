@@ -1,5 +1,3 @@
-/* Settings > Faces: the facial fingerprints files taken in, and removing one with what it
- * brought, its confirm naming what goes and its toast carrying the Undo. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

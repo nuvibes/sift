@@ -1,4 +1,3 @@
-/* A stand-in for the browser's `CloseWatcher`, which jsdom has none of. */
 import { vi } from 'vitest';
 
 const live: StandIn[] = [];
@@ -20,7 +19,6 @@ class StandIn {
 	}
 }
 
-/** Give the browser one. `vi.unstubAllGlobals()` takes it away again. */
 export function hasCloseWatcher(): void {
 	live.length = 0;
 	vi.stubGlobal('CloseWatcher', StandIn);
@@ -28,7 +26,6 @@ export function hasCloseWatcher(): void {
 
 export const watching = () => live.length;
 
-/** Android's Back: true where a layer took it, false where the page would have gone back. */
 export function pressBack(): boolean {
 	const newest = live.at(-1);
 	if (!newest) return false;

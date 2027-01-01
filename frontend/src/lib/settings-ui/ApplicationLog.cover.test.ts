@@ -1,6 +1,3 @@
-/* The Logs tab in the desktop app: filtering both logs, copying what is shown, and what is said
- * when part of a log was left out or could not be read. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -31,7 +28,6 @@ vi.mock('$lib/bridge', async (original) => {
 });
 vi.mock('$lib/shell/clipboard', () => ({ copyText: mocks.copyText }));
 
-/** One record as a log file holds it, `second` seconds into the same minute. */
 const raw = (event: string, level: string, second: number, more: Record<string, string> = {}) => {
 	const timestamp = new Date(Date.UTC(2026, 9, 3, 6, 0, second)).toISOString();
 	return JSON.stringify({ event, level, timestamp, ...more });
@@ -279,7 +275,6 @@ describe('reading', () => {
 	});
 });
 
-/* jsdom lays nothing out, so every line is given a height here and stands where the scroll puts it. */
 describe('where the list stands', () => {
 	const TALL = 20;
 	const box = () => host.querySelector<HTMLElement>('.lines [data-scroll-area-viewport]')!;

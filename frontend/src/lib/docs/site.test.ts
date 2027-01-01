@@ -1,4 +1,3 @@
-/* The docs site read for the build: where links go, the menu, and the real site as it is now. */
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 

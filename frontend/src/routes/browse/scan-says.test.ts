@@ -1,4 +1,3 @@
-/* An empty library with a scan on its way says so, and never offers another. */
 import { describe, expect, it } from 'vitest';
 import type { TaskRecord } from '$lib/jobs/standing';
 import { held, later, record } from '$lib/jobs/testing-records';

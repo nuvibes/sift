@@ -1,6 +1,3 @@
-/* Download log from the crash dialog: the bundled Python's one-shot scrubber, which needs no
- * backend and loads no native library, writes every log redacted into one archive. */
-
 import { ipcMain } from 'electron';
 import { spawn as spawnReal } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -14,12 +11,10 @@ import { log, type Fields } from './log';
 import { uniqueIn } from './saving';
 import { askingFrame, type ReachCheck } from './verbs';
 
-/** Long enough for a few megabytes of logs; a scrubber that hangs is ended and said. */
 export const BUNDLE_TIMEOUT_MS = 60_000;
 
 export type Bundled = { ok: true; file: string } | { ok: false; reason: string };
 
-/** What the page is told: the file's path, or why there is none. */
 export type LogArchiveOutcome = { file: string } | { reason: string };
 
 export interface BundleAsk {
@@ -28,22 +23,17 @@ export interface BundleAsk {
 	libraryLogs: string | null;
 	facts: Fields;
 	into: string;
-	/** The archive's file name; the time it was made where none is given. */
 	name?: string;
 	now?: Date;
 	spawn?: typeof spawnReal;
 }
 
-/** The archive's name, as the page names it: this device's own time, so a second press never
- * overwrites the first. */
 export function archiveName(now: Date): string {
 	const two = (part: number): string => String(part).padStart(2, '0');
 	const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 	return `sift-log ${day} ${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}.zip`;
 }
 
-/** The archive's name as asked when it is a plain `.zip` name, else the time's; never a name
- *  already in `into`, and never one that writes into a file's stream (`name:stream`). */
 export function archiveFile(into: string, asked: string | undefined, now: Date): string {
 	const plain =
 		asked !== undefined &&
@@ -115,8 +105,6 @@ export function bundleLogs(ask: BundleAsk): Promise<Bundled> {
 	});
 }
 
-/** The page's Download log. A page from another computer only just after a press, as a capture is;
- *  only the name's last part is taken, so the archive lands in the save folder whatever was sent. */
 export function registerLogArchive(
 	reachOf: ReachCheck,
 	archive: (name: string) => Promise<Bundled>

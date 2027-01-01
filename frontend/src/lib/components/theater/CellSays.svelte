@@ -1,18 +1,12 @@
 <script lang="ts" module>
-	/** What an empty cell says. */
 	export const CHOOSE_WORDS = 'Choose what plays here';
 </script>
 
 <script lang="ts">
-	/* NOT ON THE GALLERY: this reads one Theater cell and its wall. What it is made of (`Pressable`)
-	   is on the gallery. */
+	/* NOT ON THE GALLERY: this reads one Theater cell and its wall. */
 
 	/* DRESSED BY: .say-press (CellView styles the press over the whole cell) */
 
-	/*
-	 * What a cell says while it has nothing on screen to play, over the whole cell, which is the press:
-	 * an empty cell opens the filter panel on itself; any other state chooses the cell.
-	 */
 	import { Pressable } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { GONE_SAYS } from '$lib/grid/tile-marks.svelte';
@@ -24,9 +18,7 @@
 	interface Props {
 		wall: Wall;
 		cell: Cell;
-		/** Which cell this is, from one. */
 		number: number;
-		/** Open the filter panel on this cell. */
 		onchoose: () => void;
 		onpress: () => void;
 		onpressTwice: () => void;
@@ -34,8 +26,6 @@
 
 	let { wall, cell, number, onchoose, onpress, onpressTwice }: Props = $props();
 
-	/* An empty cell while the wall opens is busy, not unchosen (`Wall.opening`); on a wall waiting
-	   for a start the opening state speaks for every cell. */
 	const empty = $derived(cell.state === 'empty' && !wall.opening);
 </script>
 
@@ -66,7 +56,6 @@
 			{:else if cell.state === 'waiting'}
 				Waiting to transcode this file. Sift transcodes one file at a time.
 			{:else if cell.state === 'failed' && cell.unreachable}
-				<!-- The mark a tile wears for a file out of reach, in the tile's words. -->
 				<span class="out-of-reach"><Icon name="unknown_document" size={16} />{GONE_SAYS}</span>
 			{:else if cell.unreachable}
 				Sift can't find this cell's files. They may have been moved, or their drive may not be
@@ -74,7 +63,6 @@
 			{:else if cell.state === 'stopped'}
 				Stopped at the end.
 			{:else if cell.state === 'nothing_here' && !cell.source.trim()}
-				<!-- Set to everything: the cell's setting is not what left it empty. -->
 				{nothingYet(session.isAdmin)}
 			{:else if cell.state === 'nothing_here' && cell.refusal}
 				{cell.refusal}
@@ -88,12 +76,9 @@
 {/if}
 
 <style>
-	/* The press is placed over the whole cell by the cell (`CellView`); the sentence keeps the type
-	   and the fade. */
 	.say {
 		animation: appear var(--dur-fast) var(--ease);
 		margin: 0;
-		/* Over the cell's ground, which can have a bright picture under it. */
 		color: var(--sift-ink);
 		font: var(--text-body);
 		text-align: center;

@@ -1,4 +1,3 @@
-/* The PIN box when Sift does not answer. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

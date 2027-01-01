@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a file's audio fingerprint, against the real tool.
-
-The launch is checked as a string of arguments AND run for real on a tone this test generates.
-Both, because they answer different questions: the arguments are where the whole-track rule lives
-and a mutation of them is invisible to anything that only looks at the numbers, while the run is
-the only thing that says the arguments are ones ffmpeg accepts at all.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def _tone(settings: Settings, into: Path, *, seconds: int = 12) -> Path:
-    """A file of pure tone, made by the same ffmpeg that will read it."""
     made = into / "tone.m4a"
     subprocess.run(
         [
@@ -46,7 +38,6 @@ def _tone(settings: Settings, into: Path, *, seconds: int = 12) -> Path:
 
 
 def _silent_picture(settings: Settings, into: Path) -> Path:
-    """A picture, which has no audio stream at all for `-map 0:a:0` to find."""
     made = into / "still.png"
     subprocess.run(
         [
@@ -70,13 +61,6 @@ def _silent_picture(settings: Settings, into: Path) -> Path:
 
 
 def test_the_launch_is_the_whole_track(tmp_path: Path) -> None:
-    """No `-t` and no `-ss`: the whole-track rule.
-
-    Thirty seconds from five minutes into a track match a whole-track fingerprint and score as
-    random against a fingerprint of that track's first two minutes, so a window is a different
-    answer rather than a cheaper one. A `-t` added here would be invisible in every other test:
-    the fingerprint would still parse, still store and still compare, against the wrong thing.
-    """
     settings = Settings()
     argv = chromaprint.args(Path("in.mp4"), Path("out.raw"), settings=settings)
     assert "-t" not in argv
@@ -95,25 +79,17 @@ def test_the_values_are_little_endian_32_bit_integers() -> None:
 
 
 def test_a_truncated_read_is_refused_rather_than_rounded_down() -> None:
-    """Three and a half values is a read that went wrong, and dropping the remainder would hand
-    back a fingerprint one value short, which compares against anything perfectly happily."""
     with pytest.raises(ValueError, match="whole number"):
         chromaprint.parse(struct.pack("<3I", 1, 2, 3) + b"\x00")
 
 
 def test_how_much_audio_the_values_cover() -> None:
-    """Chromaprint answers eight times a second, so the coverage is the length divided by that."""
     assert chromaprint.covers_ms(0) == 0
     assert 7_900 <= chromaprint.covers_ms(64) <= 8_000
 
 
 @pytest.mark.asyncio
 async def test_a_real_file_is_read_whole(tmp_path: Path) -> None:
-    """The launch runs, the numbers come back, and they cover the tone less its lead-in.
-
-    Chromaprint says nothing about the first two and a half seconds of any file (it needs that
-    much sound before it can answer), so twelve seconds of tone comes back as about nine.
-    """
     settings = Settings()
     chromaprint.forget_tool_version()
     made = _tone(settings, tmp_path)
@@ -129,9 +105,6 @@ async def test_a_real_file_is_read_whole(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_a_file_with_no_audio_comes_back_empty_rather_than_raising(tmp_path: Path) -> None:
-    """ffmpeg refuses `-map 0:a:0` outright on a file with no audio stream. That is an ANSWER:
-    there is nothing to record, and the empty row it becomes is what stops the file being offered
-    again for the rest of the library's life."""
     settings = Settings()
     fingerprint = await chromaprint.read_whole_track(
         _silent_picture(settings, tmp_path), settings=settings
@@ -150,7 +123,6 @@ async def test_a_file_that_is_not_there_comes_back_empty(tmp_path: Path) -> None
 
 @pytest.mark.asyncio
 async def test_the_version_line_is_read_once(tmp_path: Path) -> None:
-    """It costs a launch and cannot change while Sift is running, so it is read once and kept."""
     settings = Settings()
     chromaprint.forget_tool_version()
     first = await chromaprint.tool_version(settings)
@@ -169,11 +141,7 @@ async def test_a_tool_that_will_not_answer_its_version_is_still_a_tool(tmp_path:
 
 @pytest.mark.asyncio
 async def test_unreadable_bytes_come_back_empty(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """A fingerprint file of a length that is not a whole number of values is a read that went
-    wrong, and the honest answer is the empty one rather than a fingerprint with a hole in it."""
     settings = Settings()
-    # Warmed first: the patched runner below writes to the last argument, and `-version` is not a
-    # path anybody wants a file at.
     await chromaprint.tool_version(settings)
 
     async def ran(argv: list[str], **kwargs: object) -> bytes:

@@ -1,8 +1,3 @@
-/*
- * Format the shell files a commit is touching, from the shell's own directory, where prettier
- * and its configuration live. Prettier's own entry point is run by node: on Windows `npx` is a
- * `.cmd`, which node will not start without a shell, and a shell would split a name with a space.
- */
 import { spawnSync } from 'node:child_process';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press that shows a User less across many files settles their rows immediately and refills their
-counts after it, a page at a time: after every page each count kept for them is at most a fresh
-count and counts nothing they may not see, and after the last the stored answers equal fresh ones.
-A press that shows them more files its rows after it the same way, seeing less until done."""
 
 from __future__ import annotations
 
@@ -48,9 +44,7 @@ Library = tuple[FixtureLibrary, Database]
 async def library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Library]:
-    """A library past the size from which a press of many files defers, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    # About 4,250 files in one folder: added up in batches, and some left for the fold.
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.6)
     database = Database(lib.path, readers=1)
     await database.connect()
@@ -69,7 +63,6 @@ def _fresh_rows() -> str:
 
 
 async def _kept(database: Database, user: str) -> list[Row]:
-    """Each count of a thing as this User is told it: the table's own while nobody is owed."""
     if await database.fetch_one("SELECT 1 FROM visibility_owing") is None:
         return await database.fetch_all(
             "SELECT kind, object_id, permitted, concealed FROM viewer_entity_counts"
@@ -93,9 +86,6 @@ async def _kept(database: Database, user: str) -> list[Row]:
 
 
 class Fresh:
-    """A user's counts, counted again only once their rows have changed. For a run of pages, which
-    write nothing else a count is made from; a test's own write starts another."""
-
     def __init__(self) -> None:
         self._rows: dict[str, int] | None = None
         self._counts: dict[tuple[str, str], tuple[int, int]] = {}
@@ -112,8 +102,6 @@ class Fresh:
 
 
 async def _over(database: Database, user: str, kept: Fresh | None = None) -> list[str]:
-    """Each count kept for `user` above a fresh count of their rows, files or shown, or kept where
-    a fresh count has none, and their total likewise."""
     fresh = await (kept or Fresh()).of(database, user)
     over = []
     for row in await _kept(database, user):
@@ -141,13 +129,11 @@ async def _wrong(database: Database) -> list[tuple[str, str, str | None, int | N
 
 
 async def _rows_wrong(database: Database) -> set[str]:
-    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
     async with database.write() as connection:
         return {what for what, *_ in await visibility.row_differences(connection)}
 
 
 async def _paged(database: Database, user: str) -> int:
-    """Every page owed, one write each, the User's counts checked after every one."""
     pages, fresh = 0, Fresh()
     while await visibility_refill.next_page(database):
         pages += 1
@@ -185,14 +171,12 @@ async def test_a_large_hide_holds_back_at_once_and_keeps_the_counts(
     files = await _root_files(database, str(root["id"]))
     assert len(files) >= visibility_deferred.DEFER_FROM
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin))
-    # Immediately: every row of the root's files held back, and every count of the admin's kept.
     rows = await _rows(database, lib.admin)
     assert {rows[one] for one in files if one in rows} == {1}
     assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
     assert not {"missing", "extra"} & await _rows_wrong(database)
     assert await _paged(database, lib.admin) >= 2
     assert await _wrong(database) == []
-    # Shown again: filed after the press, held back until each page decides it.
     await database.execute(*hidden_row("root", str(root["id"]), lib.admin, hidden=False))
     assert await database.fetch_one(visibility_deferred.NEXT_FILING) is not None
     assert await _paged(database, lib.admin) >= 2
@@ -202,8 +186,6 @@ async def test_a_large_hide_holds_back_at_once_and_keeps_the_counts(
 async def test_pages_sized_by_their_hold_refill_and_file_to_exact(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run's pages start at one file and are sized by what each held the writer for, never past
-    the largest of their kind; a hide and a show still end exact."""
     monkeypatch.setattr(visibility_refill, "FIRST_PAGE", 1)
     lib, database = library
     root = await database.fetch_one(_LARGEST_ROOT)
@@ -254,12 +236,10 @@ async def test_a_role_given_and_taken_ends_exact_and_never_more(library: Library
     guest = lib.guests[0]
     before = await _rows(database, guest)
     await database.execute("UPDATE users SET role = 'admin' WHERE id = ?", (guest,))
-    # Given: nothing more immediately, every file filed after the press.
     assert await _rows(database, guest) == before
     assert await _paged(database, guest) >= 2
     assert await _wrong(database) == []
     await database.execute("UPDATE users SET role = 'guest' WHERE id = ?", (guest,))
-    # Taken: no row and no count immediately; what the grants show filed back.
     assert await _rows(database, guest) == {}
     assert (
         await database.fetch_all("SELECT 1 FROM viewer_entity_counts WHERE user_id = ?", (guest,))
@@ -274,7 +254,6 @@ async def test_a_user_added_and_removed_is_exact_at_once(library: Library) -> No
     lib, database = library
     guest, admin = new_id(), new_id()
     await database.execute(_ADD_USER, (guest, "late-guest", "guest"))
-    # A new guest holds no grant, so sees nothing: exact in the press.
     assert await _rows(database, guest) == {}
     assert await _wrong(database) == []
     await database.execute(_ADD_USER, (admin, "late-admin", "admin"))
@@ -305,10 +284,7 @@ async def test_a_whole_library_grant_files_and_refills(library: Library) -> None
 
 
 async def test_a_write_during_a_refill_moves_no_count_past_it(library: Library) -> None:
-    """A tag given to files on both sides of the refill's marker: the counted side moves immediately,
-    the side past it is counted by the pages, and nothing ends counted twice."""
     lib, database = library
-    # An admin made a guest and an admin again is filed, then counted, from nothing.
     for role in ("guest", "admin"):
         await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
     marker = None
@@ -346,8 +322,6 @@ async def test_a_write_during_a_refill_moves_no_count_past_it(library: Library) 
 async def test_the_filter_panels_counts_wait_for_a_user_still_being_counted(
     library: Library, monkeypatch: pytest.MonkeyPatch, work: str
 ) -> None:
-    """A folder renamed while a User's files are counted for the first time had the ones past the
-    page reached counted twice; the start's check took that User's counts so far for a fault."""
     lib, database = library
     await database.after_boot_settled()
     monkeypatch.setattr(visibility_by_media, "OWED_PAUSE_SECONDS", 0.01)
@@ -377,16 +351,12 @@ async def test_the_filter_panels_counts_wait_for_a_user_still_being_counted(
 
 
 async def _press_steps(tmp_path: Path, files: int) -> list[int]:
-    """The steps of three presses that show a User more of a library of `files` files: a role
-    given, an admin added, a whole-library grant. Each is its filing, never its files."""
     lib = await fixture_library(files, 5, tmp_path / f"steps-{files}.sqlite3")
     database = Database(lib.path, readers=1)
     heard: list[StatementRun] = []
-    # Steps are counted on a connection opened while the budget hears.
     statement_budget().heard = heard
     await database.connect()
     await database.initialize_schema()
-    # What runs behind the start is no part of a press.
     await database.after_boot_settled()
     presses = (
         [("UPDATE users SET role = 'admin' WHERE id = ?", (lib.guests[0],))],
@@ -403,7 +373,6 @@ async def _press_steps(tmp_path: Path, files: int) -> list[int]:
             before = len(heard)
             async with database.write() as connection:
                 for statement, values in statements:
-                    # Module constants with their values bound: nothing from run time in the text.
                     # nosemgrep: sift-no-string-built-sql
                     await connection.execute(statement, values)
             steps.append(sum(run.steps for run in heard[before:]))
@@ -420,7 +389,6 @@ async def test_a_press_that_shows_more_costs_the_same_in_a_larger_library(
     small = await _press_steps(tmp_path, 6_000)
     large = await _press_steps(tmp_path, 12_000)
     assert all(steps > 0 for steps in small)
-    # Twice the library, the same press: within a quarter, where its files would double it.
     for few, more in zip(small, large, strict=True):
         assert more / few < 1.25, (small, large)
 
@@ -432,7 +400,6 @@ async def test_a_library_at_version_twenty_seven_gains_the_refill_without_a_rebu
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
         await connection.execute("DROP TABLE visibility_refill")
-        # A stored answer a rebuild would put right: the step leaves it as it is.
         await connection.execute(
             "INSERT INTO viewer_stats (user_id, permitted) SELECT id, 7 FROM users LIMIT 1"
         )

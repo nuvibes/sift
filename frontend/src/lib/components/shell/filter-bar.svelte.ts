@@ -1,8 +1,3 @@
-/**
- * What the filter bar works out without drawing anything. It never parses the query language: a
- * value goes through `query-parts`, and a typed query is the server's.
- */
-
 import { api, type ApiPath } from '$lib/api/client';
 import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
@@ -32,12 +27,10 @@ import type { Narrowing } from './screen-bar.svelte';
 import { OWN, ownFilter } from './filter-limit';
 import { WORDS } from './wall-words';
 
-/** The filtering a change starts from: what was asked last, though the screen may not hold it yet. */
 export function latest(where: Narrowing): URLSearchParams {
 	return (where.written ?? where.read)();
 }
 
-/** The address as what a wall is filtered by: a change starts from the address on its way. */
 export function addressNarrowing(
 	at: () => Pick<URL, 'pathname' | 'search'>,
 	go: (to: string) => unknown
@@ -47,7 +40,6 @@ export function addressNarrowing(
 		read: () => new URLSearchParams(at().search),
 		written: () => new URLSearchParams(onItsWay ?? at().search),
 		write: (next) => {
-			// A different question has its own results; page three of the old one is not where to land.
 			next.delete('offset');
 			onItsWay = next;
 			const landed = () => {
@@ -58,7 +50,6 @@ export function addressNarrowing(
 	};
 }
 
-/** Every parameter, a repeat kept as a repeat: a column of two values writes the name twice. */
 export function asQuery(params: URLSearchParams): Record<string, string | string[]> {
 	const out: Record<string, string | string[]> = {};
 	for (const name of new Set(params.keys())) {
@@ -68,7 +59,6 @@ export function asQuery(params: URLSearchParams): Record<string, string | string
 	return out;
 }
 
-/** What was chosen and the page's own as one search to keep, a repeated filter kept as a repeat. */
 export function withItsOwn(
 	chosen: Record<string, string | string[]>,
 	its: Record<string, string>
@@ -79,10 +69,6 @@ export function withItsOwn(
 	).toString();
 }
 
-/**
- * The question as the counts route reads it: a wall of things is searched by its box's words, which
- * its routes take as a name matched anywhere (`prefix` with `anywhere`), not as `q`.
- */
 export function asCounted(
 	subject: Subject,
 	held: Record<string, string | string[]>
@@ -95,10 +81,6 @@ export function asCounted(
 	return said ? { ...rest, prefix: said, anywhere: 'true' } : rest;
 }
 
-/**
- * What one facet holds, split by sign: `?person=ada&person=-grace` is "Ada, and not Grace", merged
- * rather than last-wins, since a hand-written link may spell one sign across several parameters.
- */
 export function sides(
 	facet: string,
 	where: Narrowing,
@@ -109,14 +91,12 @@ export function sides(
 	for (const raw of held.getAll(facet)) {
 		const said = taken(raw);
 		const into = said.excluded ? excluded : included;
-		// The joiner belongs to the included list: an excluded one is "none of these" either way.
 		if (!said.excluded && said.all) into.all = true;
 		for (const one of said.values) if (!into.values.includes(one)) into.values.push(one);
 	}
 	return { included, excluded };
 }
 
-/** Which of the three a single value is in. */
 export function stanceOf(
 	facet: string,
 	value: string,
@@ -129,18 +109,10 @@ export function stanceOf(
 	return 'off';
 }
 
-/**
- * A press on a row picks it and a second press takes it off, on every wall. Refusing a value is the
- * chip's own verb; a row already refused is taken off by a press.
- */
 function cycle(now: CheckState): CheckState {
 	return now === 'off' ? 'on' : 'off';
 }
 
-/**
- * Move one value of one facet between the three states, leaving the rest of the facet alone. The
- * joiner survives (an all-of column stays all-of), and the sign is the value's own.
- */
 export function pick(
 	subject: Subject,
 	facet: string,
@@ -160,7 +132,6 @@ export function pick(
 	where.write(placed(from, facet, spelled(subject, included, excluded)));
 }
 
-/** What the panel is on as a row is pressed; `full`, the search holds all the filters it can. */
 interface PicksNow {
 	subject: Subject;
 	narrowing: Narrowing;
@@ -168,10 +139,6 @@ interface PicksNow {
 	full?: boolean;
 }
 
-/**
- * A pick drawn on the press, until the address it wrote says the same, keyed by facet and value.
- * Another screen is another address: nothing pressed on the last one stands there.
- */
 export class PendingPicks {
 	#held = $state<Record<string, CheckState>>({});
 	#on = '';
@@ -191,7 +158,6 @@ export class PendingPicks {
 		const going = next ?? cycle(stanceOf(facet, value, where, latest(where)));
 		const now = this.#now();
 		if (where === now.narrowing) {
-			// One more than fits: a press can come before the row it is on is drawn greyed.
 			if (now.full && going !== 'off' && this.stance(facet, value, where) === 'off') return;
 			this.#on = now.path;
 			this.#held = { ...this.#held, [`${facet}\n${value}`]: going };
@@ -199,7 +165,6 @@ export class PendingPicks {
 		pick(now.subject, facet, value, going, where);
 	}
 
-	/* Let go of every pick the address now agrees with. */
 	#settle(): void {
 		const held = this.#held;
 		const keys = Object.keys(held);
@@ -221,21 +186,14 @@ export class PendingPicks {
 	}
 }
 
-/** One facet's parameters as the noun spells them. */
 function spelled(subject: Subject, included: Named, excluded: Named): string[] {
 	if (picksAreRepeated(subject)) {
-		/* One parameter per value, the grammar the entity routes read: a repeat is "either of
-		   these", and a refused value is its own parameter with the minus in front. */
 		const refused = excluded.values.map((one) => `-${parameterValue(one)}`);
 		return [...included.values.map(parameterValue), ...refused];
 	}
 	return [included, excluded].filter((one) => one.values.length > 0).map(written);
 }
 
-/**
- * The address with one facet's parameters replaced where its first one stood, so a chip keeps its
- * place; a facet not there yet goes at the end.
- */
 export function placed(
 	params: URLSearchParams,
 	facet: string,
@@ -252,7 +210,6 @@ export function placed(
 	return next;
 }
 
-/** The named-thing columns whose "Has" and "No" rows the server counts at the head. */
 export const PRESENCE_COLUMNS: readonly string[] = [
 	'tags',
 	'people',
@@ -262,20 +219,16 @@ export const PRESENCE_COLUMNS: readonly string[] = [
 	'songs'
 ];
 
-/** The facets whose `any` and `none` ask whether a file has one at all. */
 const PRESENCE: readonly string[] = [...PRESENCE_COLUMNS, 'loops'];
 
 const OPPOSITE: Record<string, string> = { any: 'none', none: 'any' };
 
-/** A presence value's swap ("Has tags" for "No tags"), or undefined. */
 export function opposite(subject: Subject, facet: string, value: string): string | undefined {
-	// A wall of things asks presence of its Tags column alone.
 	return (subject === 'asset' ? PRESENCE.includes(facet) : facet === 'tags')
 		? OPPOSITE[value]
 		: undefined;
 }
 
-/** A press on a chip: a presence value swaps; any other is refused or taken back. */
 export function flip(subject: Subject, facet: string, value: string, where: Narrowing): void {
 	const other = opposite(subject, facet, value);
 	if (other === undefined) {
@@ -290,7 +243,6 @@ export function flip(subject: Subject, facet: string, value: string, where: Narr
 	where.write(placed(from, facet, spelled(subject, included, excluded)));
 }
 
-/** One chip: a value of a facet, the parameter it came from, and a key that outlives a flip. */
 export interface Placed<T> {
 	field: string;
 	value: string;
@@ -298,10 +250,6 @@ export interface Placed<T> {
 	from: T;
 }
 
-/**
- * Each facet's chips in the order the bar first saw them, so a refused value (a parameter of its
- * own) or a swapped one (`same`) is drawn where it stood, under its key.
- */
 export class ChipOrder {
 	private seen = new Map<string, string[]>();
 
@@ -338,17 +286,10 @@ export class ChipOrder {
 	}
 }
 
-/** The parameters that ask the question beside a wall's filters, and how they are read. */
 const ASKED_WITH: readonly string[] = ['q', 'depth', 'meaning', OWN];
 const ORDER: readonly string[] = ['sort', 'seed'];
-/** A place in the previous answer, which is a place in a different question. */
 const PLACE: readonly string[] = ['from', 'offset'];
 
-/**
- * How the question a kept filter asks sits on the screen it was pressed on. Its filters and words
- * replace the screen's outright (two merged would be a third nobody chose); its order wins where it
- * has one; everything else is the screen's, above all which tab of a person's page is open.
- */
 export function keptOnThisScreen(
 	screen: URLSearchParams,
 	kept: URLSearchParams,
@@ -368,10 +309,6 @@ export function keptOnThisScreen(
 	return next;
 }
 
-/**
- * Which kept filter a screen is showing exactly, its words included, or null. `kept` is this wall's
- * own (two walls may hold one name); of two alike, the one the wall opens with.
- */
 export function keptOnNow(
 	kept: readonly SavedSearch[],
 	screen: URLSearchParams,
@@ -392,16 +329,12 @@ export function keptOnNow(
 	);
 }
 
-/** An id as the server mints them, which is what a chip asks a name for. */
 const AN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-/** The parameters that take one file's id. */
 const FILE_FIELDS: readonly string[] = [LIKE_FIELD, SAME_MUSIC_FIELD];
 
-/** The parameters that take one person's id. */
 const PERSON_FIELDS: readonly string[] = ['unnamed_face'];
 
-/** Where a wall of files reads the name of a thing its address keeps by id. */
 const FILE_WALL_READS: Record<string, string> = {
 	people: '/people/',
 	tags: '/tags/',
@@ -421,7 +354,6 @@ type NamedThing =
 
 const GONE_AS: Record<'site' | 'tag', string> = { site: 'sites', tag: 'tags' };
 
-/** The page one History line's thing is read from, scoped to the viewer like the wall. */
 function filingPage(parameter: FilingParameter, id: string): ApiPath {
 	const at = encodeURIComponent(id);
 	if (parameter === 'filed') return `/sites/${at}`;
@@ -429,35 +361,24 @@ function filingPage(parameter: FilingParameter, id: string): ApiPath {
 	return `/people/${at}`;
 }
 
-/** What the three reads answer with; the name is all a chip takes from them. */
 type FilingThing =
 	| components['schemas']['SiteView']
 	| components['schemas']['TagView']
 	| components['schemas']['PersonView'];
 
-/** What the bar reads to name the ids its chips carry. */
 interface ChipSources {
 	subject(): Subject;
-	/** What the chips describe. */
 	describing(): Narrowing;
-	/** The named filters in force, as pairs. */
 	named(): [string, string][];
-	/** The typed query's clauses, as the server parsed them. */
 	clauses(): ParsedClause[];
 }
 
-/**
- * The names a chip shows for the ids an address carries, each asked of the thing's own scoped
- * read once per id, so an id this viewer may not see stays an id. Built during component init, for
- * its effects.
- */
 export class ChipNames {
 	private from: ChipSources;
 	folders = $state<Record<string, string | null>>({});
 	private filingNames = $state<Record<string, string | null>>({});
 	private asked = new Set<string>();
 
-	/** One History line per value, with what its parameter reads as. */
 	readonly filings = $derived.by(() => {
 		if (this.from.subject() !== 'asset') return [];
 		const held = this.from.describing().read();
@@ -469,7 +390,6 @@ export class ChipNames {
 		);
 	});
 
-	/** What each line's chip says, and where its body goes: the thing's own page. */
 	readonly filingChips = $derived(
 		this.filings.map(({ parameter, value, filing }) => {
 			const key = filing ? `${parameter} ${filing.subject}` : '';
@@ -484,7 +404,6 @@ export class ChipNames {
 		})
 	);
 
-	/* Moved by the library bell, so every name is asked again: a rename elsewhere reaches the chips. */
 	private round = $state(0);
 
 	constructor(from: ChipSources) {
@@ -500,7 +419,6 @@ export class ChipNames {
 		$effect(() => this.askFilings());
 	}
 
-	/** Whether this key is asked for the first time, and so to be asked now. */
 	private first(key: string): boolean {
 		void this.round;
 		if (this.asked.has(key)) return false;
@@ -508,7 +426,6 @@ export class ChipNames {
 		return true;
 	}
 
-	/** A folder by id (a History line's link writes the id, which names a library's top folder too). */
 	private askFolders(): void {
 		for (const value of this.from.describing().read().getAll('in')) {
 			for (const one of taken(value).values) {
@@ -521,7 +438,6 @@ export class ChipNames {
 		}
 	}
 
-	/** A thing kept by id on any wall, into the one memory the panel's counts fill. */
 	private askFacetNames(): void {
 		const subject = this.from.subject();
 		for (const [name, value] of this.from.named()) {
@@ -546,7 +462,6 @@ export class ChipNames {
 		}
 	}
 
-	/** One file a filter is about, whether the address or the typed query names it. */
 	private askFileNames(): void {
 		for (const [name, one] of this.idsOf(FILE_FIELDS)) {
 			if (!AN_ID.test(one) || facetNameKnown(name, one)) continue;
@@ -561,7 +476,6 @@ export class ChipNames {
 		}
 	}
 
-	/** One person a filter is about, whether the address or the typed query names them. */
 	private askPersonNames(): void {
 		for (const [name, one] of this.idsOf(PERSON_FIELDS)) {
 			if (!AN_ID.test(one) || facetNameKnown(name, one)) continue;
@@ -573,7 +487,6 @@ export class ChipNames {
 		}
 	}
 
-	/** Every (field, id) pair the address or the typed query gives one of these fields. */
 	private idsOf(fields: readonly string[]): [string, string][] {
 		return [
 			...this.from
@@ -592,7 +505,6 @@ export class ChipNames {
 		];
 	}
 
-	/** The thing behind each History line. */
 	private askFilings(): void {
 		for (const { parameter, filing } of this.filings) {
 			if (!filing) continue;
@@ -605,7 +517,6 @@ export class ChipNames {
 		}
 	}
 
-	/** What an `in` value reads as on its chip: a folder's name for its id, a path as written. */
 	folderSaid(value: string): string {
 		if (!AN_ID.test(value)) return value;
 		return this.folders[value] ?? 'a folder';

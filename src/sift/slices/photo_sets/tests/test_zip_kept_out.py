@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A ZIP file whose Photo Set somebody took away, by Undo or Delete, is not made into one again by
-the next scan, wherever its folder moves; creating one from it by hand lets it in."""
 
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ BEACH = "shoot/beach.zip"
 def _scan(
     client: TestClient, shoot: Shoot, pictures: list[str], rel_path: str = BEACH
 ) -> str | None:
-    """The ZIP file offered as every scan offers one it meets."""
     return derive_archive(client, pictures, root_id=shoot.root, rel_path=rel_path, name="beach")
 
 
@@ -74,7 +71,6 @@ def test_a_deleted_zip_set_stays_deleted_and_another_zip_of_that_name_does_not(
     assert client.delete(f"/api/photo-sets/{made}").status_code == 204
 
     assert _scan(client, shoot, pictures) is None
-    # The same file name in a folder of its own is another ZIP file.
     write(
         db_path(client),
         [
@@ -128,7 +124,6 @@ def test_a_zip_kept_out_stays_out_when_its_folder_moves(client: TestClient, shoo
 
 
 def test_a_scan_that_meets_a_zip_kept_out_writes_nothing(client: TestClient, shoot: Shoot) -> None:
-    """Every scan offers it again, so each scan would hold the one writer for every such ZIP file."""
     sign_in(client, "admin")
     pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)
     pressed = _by_hand(client, shoot)
@@ -159,7 +154,6 @@ def test_a_scan_that_meets_a_zip_kept_out_writes_nothing(client: TestClient, sho
 def test_a_zip_with_no_file_in_the_library_is_not_kept_out(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """One of the same name was; this one lies where the library holds nothing."""
     sign_in(client, "admin")
     _zip(client, shoot, "beach.zip", MIN_PICTURES)
     pressed = _by_hand(client, shoot)
@@ -188,7 +182,6 @@ def test_a_set_sift_dissolves_keeps_no_zip_out(client: TestClient, shoot: Shoot)
 
 
 async def test_the_step_comes_to_a_library_from_before_it(temp_db: Database) -> None:
-    """Twice is once."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE photo_set_kept_out")
@@ -200,7 +193,6 @@ async def test_the_step_comes_to_a_library_from_before_it(temp_db: Database) -> 
 
 
 async def test_a_zip_kept_out_before_its_place_was_stored_stays_out(temp_db: Database) -> None:
-    """The step makes the table again, without the tie that took a row away with its folder."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE photo_set_kept_out")
@@ -252,7 +244,6 @@ def test_a_scan_never_ties_a_zip_to_a_set_being_deleted(client: TestClient, shoo
 def test_an_undo_after_the_scan_asked_still_keeps_the_zip_out(
     client: TestClient, shoot: Shoot, orphan: bool
 ) -> None:
-    """The scan has asked and been told yes when the Undo lands; its write asks again."""
     sign_in(client, "admin")
     pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)
     if orphan:
@@ -289,8 +280,6 @@ def test_an_undo_after_the_scan_asked_still_keeps_the_zip_out(
 def test_a_zip_kept_out_stays_out_when_its_library_folder_is_removed_and_added_again(
     client: TestClient, shoot: Shoot, back: bool
 ) -> None:
-    """Added again it is a new library folder, known by its place: a ZIP file of that name in
-    another place is offered as any is."""
     me = sign_in(client, "admin")
     _zip(client, shoot, "beach.zip", MIN_PICTURES)
     pressed = _by_hand(client, shoot)
@@ -347,7 +336,6 @@ def test_a_zip_whose_folder_left_the_library_has_its_set_deleted_and_nothing_kep
         assert await library.remove_folder(shoot.folder)
 
     client.portal.call(forgotten)  # type: ignore[union-attr]
-    # The pictures are still recorded in the ZIP file, in no folder.
     held = read(
         db_path(client),
         "SELECT DISTINCT folder_id FROM asset_locations WHERE archive_rel_path = ?",

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The staging folder swept at boot: what no manifest names goes.
-
-Staging is this slice's own folder, never a library. A restart ends every session, so a file
-there that no manifest names (a strip left mid-landing, chunks written after their manifest was
-dropped, a copy stripped for sending) belongs to a session that cannot carry on.
-"""
 
 from __future__ import annotations
 
@@ -18,20 +12,15 @@ log = get_logger(__name__)
 def _resolved(path: Path) -> Path:
     try:
         return path.resolve()
-    except OSError:  # pragma: no cover (a path this system cannot read)
+    except OSError:  # pragma: no cover
         return path
 
 
 def sweep_named(staging: Path, named: set[str]) -> int:
-    """`sweep`, keeping the files these paths name. Blocking: resolving a path reads the disk."""
     return sweep(staging, {_resolved(Path(one)) for one in named})
 
 
 def sweep(staging: Path, kept: set[Path]) -> int:
-    """Remove every file under `staging` not in `kept`, then the folders left empty. Blocking.
-
-    Staging is this slice's own folder, never a library: nothing under it is anybody's file, and
-    a link is removed as a link (the walk does not follow one), never what it points at."""
     if not staging.is_dir():
         return 0
     removed = 0

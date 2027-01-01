@@ -1,16 +1,3 @@
-/*
- * Exact copies, as the workbench draws them: which copy is kept, and how that can be changed.
- *
- * A copy in a group can be pressed to mark it as the one kept, as on the near-duplicate tab. What
- * is asserted is the mark: which tile is lit, that a press moves it, and that the page press then
- * keeps what is lit rather than what the rule would have chosen. These are one fact seen from three
- * places, so the screen and the press must not each keep their own copy of it.
- *
- * The store underneath is the real one with its network reads replaced: `copyKeeperOf` is the rule
- * being tested, and a stand-in for it would make the mark a fact about this file rather than about
- * the screen.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import copiesPanelSource from './CopiesPanel.svelte?raw';
@@ -33,9 +20,6 @@ const shared = vi.hoisted(() => ({
 
 vi.mock('$lib/settings-ui/maintenance-state.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/settings-ui/maintenance-state.svelte')>();
-	/* Extended rather than replaced: everything this test is about (`copyKeeperOf`, `chooseCopy`,
-	   and the state they read) stays the real implementation, and only the three methods that
-	   would reach the network are stood in for. */
 	class Fake extends real.Maintenance {
 		constructor() {
 			super();
@@ -50,7 +34,6 @@ vi.mock('$lib/settings-ui/maintenance-state.svelte', async (importOriginal) => {
 });
 
 vi.mock('$lib/organize/organize.svelte', () => ({ answered: { changed: vi.fn() } }));
-/* Removing extra copies has its own test (`ExtraCopiesBar.svelte.test.ts`); here it reads nothing. */
 vi.mock('$lib/organize/extra-copies.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/organize/extra-copies.svelte')>();
 	class Quiet extends real.ExtraCopies {
@@ -104,7 +87,6 @@ function draw(arrange: (one: Store) => void): HTMLElement {
 	return host;
 }
 
-/** The buttons of one tile, by the words on them. */
 function pressed(words: string, at = 0): void {
 	const found = [...host.querySelectorAll<HTMLButtonElement>('.file button')].filter((one) =>
 		one.textContent?.includes(words)
@@ -113,7 +95,6 @@ function pressed(words: string, at = 0): void {
 	flushSync();
 }
 
-/** Which tile is lit, by the copy it is a tile of. */
 function lit(): string[] {
 	return [...host.querySelectorAll('.file.keeping .name')].map((one) => one.textContent ?? '');
 }
@@ -130,9 +111,6 @@ afterEach(() => {
 });
 
 it('lights the largest copy when nobody has said otherwise', () => {
-	/* The copy kept by doing nothing, and it is the one `reclaimable_bytes` counts everything else
-	   against, so a screen that says how much removing the extras frees has already chosen one and
-	   must say which. */
 	draw((one) => {
 		one.redundancies = [asset()];
 		one.totalRedundant = 1;
@@ -143,10 +121,6 @@ it('lights the largest copy when nobody has said otherwise', () => {
 });
 
 it('moves the mark when a different copy is chosen, and writes nothing', () => {
-	/*
-	 * Pressing a copy moves which one is kept. It still writes nothing: the page press is what
-	 * writes, as on the near-duplicate tab.
-	 */
 	draw((one) => {
 		one.redundancies = [asset()];
 		one.totalRedundant = 1;
@@ -161,9 +135,6 @@ it('moves the mark when a different copy is chosen, and writes nothing', () => {
 });
 
 it('and the page press then keeps what is lit rather than what the rule chose', async () => {
-	/* The half that makes the mark mean anything. If the screen and the press each worked the
-	   keeper out for themselves, a mark that moved on screen and a press that did not follow it
-	   would be two answers to one question. */
 	draw((one) => {
 		one.redundancies = [asset()];
 		one.totalRedundant = 1;
@@ -175,7 +146,6 @@ it('and the page press then keeps what is lit rather than what the rule chose', 
 		.find((one) => one.textContent?.includes('Delete the 1 extra'))
 		?.click();
 	flushSync();
-	// The dialog is portalled, so its confirm is looked for in the document rather than in the host.
 	[...document.querySelectorAll<HTMLButtonElement>('button')]
 		.find((one) => one.textContent?.trim() === 'Delete 1 copy')
 		?.click();
@@ -186,9 +156,6 @@ it('and the page press then keeps what is lit rather than what the rule chose', 
 });
 
 it('names each group so a still on the board can point at it', () => {
-	/* A row here has no address of its own (it is one asset in several places on a paged list)
-	   so the board's still carries the page and this name. `_copy_anchor` writes the other half, and
-	   the two have to spell it the same way or the link lands at the top of the page. */
 	draw((one) => {
 		one.redundancies = [asset()];
 		one.totalRedundant = 1;
@@ -200,8 +167,6 @@ it('names each group so a still on the board can point at it', () => {
 });
 
 it('asks for the still by the address that names it, so a second visit asks nothing', () => {
-	/* A bare `/thumb` is answered the careful way: one conditional request per tile on every
-	   visit. With the token the browser keeps it. */
 	const shown = draw((one) => {
 		one.redundancies = [asset({ art: 'tok1' })];
 		one.totalRedundant = 1;
@@ -225,8 +190,6 @@ it('leaves the ground where a still cannot be drawn, and groups a long count', (
 });
 
 it('draws where each copy is as the server says it, never the path inside the library', () => {
-	/* The server says a folder Hidden hides as "..."; the path inside the library still names it,
-	   so drawing that in its place, or when the server sent none, would print the folder. */
 	const hidden: Copy = { ...copy('here', 2000), rel_path: 'Secret/here.mp4', path: null };
 	draw((one) => {
 		one.redundancies = [asset({ copies: [hidden, copy('there', 1000)] })];
@@ -239,8 +202,6 @@ it('draws where each copy is as the server says it, never the path inside the li
 	expect(host.textContent).not.toContain('Secret');
 });
 
-/* The presses stand at the tile's foot, so the copies of one file keep them on one line whatever
-   their names took above. */
 it("puts a copy's presses at the foot of its tile, with its name free to wrap between words", async () => {
 	draw((one) => {
 		one.redundancies = [asset()];
@@ -251,7 +212,6 @@ it("puts a copy's presses at the foot of its tile, with its name free to wrap be
 	const acts = host.querySelector('.file .acts') as HTMLElement;
 	applyStyles(copiesPanelSource, acts);
 	expect(getComputedStyle(acts).marginBlockStart).toBe('auto');
-	// The keeping mark is a control's height, so its words share the keep press's line.
 	const kept = host.querySelector('.file .kept') as HTMLElement;
 	expect(getComputedStyle(kept).getPropertyValue('min-block-size')).toBe('var(--control-height)');
 	removeStyles();

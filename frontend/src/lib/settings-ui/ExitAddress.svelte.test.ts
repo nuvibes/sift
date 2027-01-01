@@ -1,6 +1,3 @@
-/* An address shown a little at a time. Two callers (a tunnel's exit server and the address Sift
- * shares its library on), and they hand it two different SHAPES of address. */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ExitAddress from './ExitAddress.svelte';
@@ -35,8 +32,6 @@ describe('what is covered', () => {
 	});
 
 	it('covers the machine and not the port, on an address that has both', () => {
-		// The whole reason the dot is preferred. Splitting on the colon here would leave
-		// `192.168.1.44` on the screen and cover `5171`, which is exactly backwards.
 		const { shown, covered } = render('192.168.1.44:5171');
 
 		expect(shown()).toBe('192.');
@@ -58,8 +53,6 @@ describe('what is covered', () => {
 	});
 
 	it('draws a plain span, not a control, when there is nothing to cover', () => {
-		// One part and no separator: pressing would reveal nothing, and a control that does nothing
-		// is worse than no control.
 		const { control } = render('localhost');
 
 		expect(control).toBe(null);
@@ -90,8 +83,6 @@ describe('the control', () => {
 	});
 
 	it('has the whole address in it either way, which is what makes this a screen measure', () => {
-		// Said out loud because it is the limit of what this is for: the address is in the page
-		// whether it is covered or not.
 		const { control } = render('192.168.1.44');
 
 		expect(control?.textContent).toBe('192.168.1.44');

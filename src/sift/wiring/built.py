@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each build step hands to the steps after it, in small frozen groups."""
 
 from __future__ import annotations
 
@@ -23,8 +22,6 @@ from sift.slices import download, faces, semantic, watermarks
 
 @dataclass(frozen=True, slots=True)
 class Storage:
-    """The database and the four ways into it. Everything else is built on these."""
-
     database: Database
     content: ContentStore
     access: Repository
@@ -34,8 +31,6 @@ class Storage:
 
 @dataclass(frozen=True, slots=True)
 class Downloads:
-    """The downloader, and the two things that decide how a fetch leaves this machine."""
-
     secrets: download.SecretStore
     service: download.DownloadService
     tunnels: TunnelStore
@@ -44,8 +39,6 @@ class Downloads:
 
 @dataclass(frozen=True, slots=True)
 class Understanding:
-    """The long passes that read a whole library, and the board they report to."""
-
     faces: faces.FaceService
     semantic: semantic.SemanticService
     watermarks: watermarks.WatermarkService
@@ -54,8 +47,6 @@ class Understanding:
 
 @dataclass(frozen=True, slots=True)
 class Diagnostics:
-    """Every way the application can stop being usable, each with something watching it."""
-
     watchdog: LoopWatchdog
     threads: ThreadPoolWatch
     reads: ReadPoolWatch

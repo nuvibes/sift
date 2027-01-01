@@ -2,8 +2,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
 
-/* The save dialog: what it says it keeps is the wall on screen, and Save sends exactly that. */
-
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(async () => ({ items: [] })),
 	post: vi.fn(async (_path: string, options?: { body?: { name?: string } }) => ({
@@ -50,7 +48,6 @@ function type(name: string) {
 	flushSync();
 }
 
-/* The wall also posts its session, so only the Saved Layouts route is read. */
 function kept(mock: { mock: { calls: unknown[][] } }) {
 	return mock.mock.calls.filter((call) => String(call[0]).startsWith('/theater/arrangements'));
 }
@@ -157,7 +154,6 @@ it('updates the one it was opened over, starting from its name', async () => {
 });
 
 it('is drawn inside the filled box while the screen is filled', () => {
-	// A dialog at the end of the document is not painted while the browser fills the screen.
 	const source = readFileSync('src/lib/components/theater/SaveLayout.svelte', 'utf8');
 
 	expect(source).toContain('portalTo={stage.whatFillsTheWindow}');

@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * What the corner panel draws over its picture: the mark saying why a clip takes the path it
-	 * takes, play in the middle, the timeline along the bottom edge, and the way through the list at
-	 * the picture's edges. All of it comes and goes on the panel's wake, kept in the tree and faded,
-	 * since on a panel this small a control appearing between frames reads as a flicker.
-	 */
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { Button } from '$lib/components/common';
 	import { keepFocusOnPress } from '$lib/components/common/menu-touch';
@@ -19,20 +13,15 @@
 
 	interface Props {
 		asset: NonNullable<typeof mini.asset> | null;
-		/** Whether the panel holds a clip, which is what has a transport. */
 		clip: boolean;
-		/** Whether the panel is the Audio player's strip, which draws none of this. */
 		bar: boolean;
-		/** Whether the panel's chrome is up. */
 		showing: boolean;
 		plan: PlaybackPlan | null;
 		playing: boolean;
 		player: ReturnType<typeof Player> | null;
 		playedTo: number;
 		length: number;
-		/** Whether there is a file before and after, in the run the panel was opened from. */
 		around: { back: boolean; forward: boolean };
-		/** Whether the way through the list is drawn at all: not for a wall. */
 		edges: boolean;
 		onwalk: (forward: boolean) => void;
 	}
@@ -54,15 +43,12 @@
 </script>
 
 {#if clip && asset}
-	<!-- Why the file takes the path it takes, as the file page and a Theater cell mark it. -->
 	{#if noticeWords(plan, null)}
 		<div class="notice" class:bar class:showing>
 			<StageNotice label={noticeLabel(plan, null)}>{noticeWords(plan, null)}</StageNotice>
 		</div>
 	{/if}
 
-	<!-- One control in the middle rather than a bar across the bottom, which at this size is most of
-	     the picture. -->
 	<div class="tapped" class:bar class:showing aria-hidden={!showing}>
 		<Tooltip
 			label={playing ? ACTS.pause : ACTS.play}
@@ -81,8 +67,6 @@
 		</Tooltip>
 	</div>
 
-	<!-- At rest the player's hairline along the bottom edge (`player-progress`), under the pointer the
-	     real timeline, the two crossing over. The strip draws its own: one timeline at a time. -->
 	{#if !bar}
 		<div class="timeline-slot" class:showing aria-hidden={!showing}>
 			<Scrubber
@@ -95,11 +79,8 @@
 		</div>
 	{/if}
 {/if}
-<!-- The way through the list at the picture's edges, only where the run has somewhere to step. -->
 {#if edges && (around.back || around.forward)}
 	<div class="tapped" class:bar class:showing aria-hidden={!showing}>
-		<!-- The place is on a span of this file's own, so the tooltip's wrapper is not what the edge is
-		     measured from. -->
 		{#if around.back}
 			<span class="edge back">
 				<Tooltip label={ACTS.previous} shortcut={keyOf('previous', 'mini')}>
@@ -136,8 +117,6 @@
 {/if}
 
 <style>
-	/* `--frame-corner` and `--grip-band` are set by MiniPlayer; each fallback is its default there. */
-	/* In the picture's top corner, below the header strip, cleared by the strip's measured height. */
 	.notice {
 		position: absolute;
 		inset-block-start: calc(var(--grip-band, 28px) + var(--space-2));
@@ -153,8 +132,6 @@
 		pointer-events: auto;
 	}
 
-	/* The whole picture, so the jumps sit against its edges; only the buttons take the pointer, and
-	   `visibility` goes with the opacity so nothing invisible can be pressed. */
 	.tapped {
 		position: absolute;
 		inset: 0;
@@ -165,7 +142,6 @@
 		pointer-events: none;
 		opacity: 0;
 		visibility: hidden;
-		/* Hidden once the fade has ended, shown immediately on the way in. */
 		transition:
 			opacity var(--dur-base) var(--ease),
 			visibility var(--dur-base) linear;
@@ -177,8 +153,6 @@
 		transition: opacity var(--dur-fast) var(--ease);
 	}
 
-	/* A disc with its own translucent ground, because over video there is no container to blur.
-	   `:global` because the classes are handed to `Button`. */
 	.tapped :global(.tap) {
 		pointer-events: auto;
 		border-radius: 50%;
@@ -205,8 +179,6 @@
 		inset-inline-end: var(--space-2);
 	}
 
-	/* In a box of the frame's own: how a timeline looks is the component's, where it sits is the
-	   frame's. Clear of the bottom curves, because it has a thumb the hairline does not. */
 	.timeline-slot {
 		position: absolute;
 		inset-block-end: 2px;
@@ -230,7 +202,6 @@
 		transition: none;
 	}
 
-	/* The Audio player's strip carries its own controls. */
 	.tapped.bar,
 	.notice.bar {
 		display: none;

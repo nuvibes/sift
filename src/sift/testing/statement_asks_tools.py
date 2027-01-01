@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""More areas of the statement ledger's walk (`statement_asks`): the Usernames, Downloads and Sift
-Swap pages, with a row of each for every so many files.
-
-Not asked: a swap under way, which needs another computer, and a creator's picture, a file.
-"""
 
 from __future__ import annotations
 
@@ -16,13 +11,10 @@ from sift.slices.download.service_listing import DOWNLOAD_SHOWS, DOWNLOAD_SORTS
 from sift.slices.swap.requests import KEPT
 from sift.testing.fixture_library import FixtureLibrary
 
-#: Who asks, what the ask is called, and its path.
 Read = tuple[str, str, str]
 
 _PAGE = "limit=50&offset=0"
-#: A row for each so many files, so each list grows with the library.
 _EVERY = 50
-#: Later than the walk's own clock, so a request waits and none is let go as too old.
 _FAR = 4_000_000_000
 
 _DOWNLOADED = """
@@ -74,25 +66,20 @@ SELECT ?, a.identity, 'W' || substr(a.id, 2), a.rowid
    AND (a.rowid % ? = 0 OR a.id IN (SELECT asset_id FROM swap_request_files))
 """
 
-#: Three files with no place left, each out of a group of duplicates that goes on without it.
 _LEFT = """
 DELETE FROM asset_locations WHERE asset_id IN (
   SELECT p.asset_a FROM dedup_candidates p JOIN dedup_candidates q ON q.asset_a = p.asset_b
    WHERE p.asset_a NOT IN (SELECT value FROM json_each(?)) ORDER BY p.id LIMIT 3)
 """
 
-#: This module's part of `statement_asks.OWED`.
 OWED: Mapping[str, str] = {}
 
 
 def _row(letter: str, lib: FixtureLibrary) -> str:
-    """The row of one kind made for the walk's own file."""
     return letter + lib.asset[1:]
 
 
 def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
-    """Downloads that ended, swaps that are over with what a guest asked for and was sent, and files
-    whose library folder was removed."""
     chosen = (_EVERY, lib.asset)
     guest = lib.guests[0]
     connection.execute(_DOWNLOADED, chosen)
@@ -108,7 +95,6 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
 
 
 def usernames(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """The Usernames page in each order, narrowed, typed into, and opened at one of them."""
     narrowed = {
         "typed": "q=handle_1",
         "of a Site": f"site_id={lib.site}",
@@ -125,7 +111,6 @@ def usernames(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def downloads(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """The Downloads page past its opening one, and one download's row."""
     one = _row("D", lib)
     asked = {f"by {sort}": f"sort={sort}" for sort in DOWNLOAD_SORTS}
     asked |= {f"that are {show}": f"show={show}" for show in DOWNLOAD_SHOWS}
@@ -151,7 +136,6 @@ def downloads(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def swaps(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """Sift Swap: its past swaps, its partners, and what guests asked for and were sent."""
     page = "limit=20&offset=0"
     one, request = _row("W", lib), _row("Q", lib)
     return [

@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * Parts of a whole as one stack, the proportions themselves the drawing: each part a block as
-	 * tall as its share, its name and its share written on it, the largest in the family's ink.
-	 * Every block also says its figure under the pointer.
-	 */
 	import { shares } from '$lib/components/charts/series';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { KIND_WORDS } from '$lib/components/insights/words';
@@ -50,7 +45,6 @@
 		list-style: none;
 	}
 
-	/* A part keeps a line's height however small its share, so its name is always read. */
 	li {
 		display: flex;
 		flex-basis: 0;

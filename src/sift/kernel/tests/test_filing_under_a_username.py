@@ -1,16 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Filing a file under a NAMED username (`catalog.file_asset_under_username`).
-
-What is pinned here: the filing lands on a named row and never on the Site's nameless one; a name
-that differs only in case finds the username already held; a name that cleans away to nothing is
-refused; and the username is said to be a person only where it names nobody yet.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# The ledger's table: a username a pass makes records its arrival there.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.catalog import (
     MADE_BY_A_PERSON,
@@ -105,7 +98,6 @@ async def test_a_name_in_another_case_finds_the_username_already_held(temp_db: D
         person_id=esme,
     )
 
-    # One row, its spelling kept, and the person somebody already named left alone.
     assert await _filed(temp_db, asset_id) == [("OnlyFans", "QuillMoss", jane)]
 
 

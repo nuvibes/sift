@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Naming and forgetting a device a swap met, and what is said when that does not work. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -14,7 +13,6 @@ import { COPY as PANE } from '$lib/settings-ui/Swaps.search';
 
 const COPY = PANE.partners;
 const DEVICE = { device: 'abcd1234', name: 'Hollis', first_at: 1, last_at: 2, swaps: 3 };
-/* The device as its row names it. */
 const NAMED = deviceWords(DEVICE.name, DEVICE.device) ?? '';
 
 let host: HTMLElement;

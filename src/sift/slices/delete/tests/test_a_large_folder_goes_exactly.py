@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The task deletes the files that were in the folder at the press, counts every one of them, and
-leaves no file half deleted, whatever stops it."""
 
 from __future__ import annotations
 
@@ -18,7 +16,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.job_lines import lines_for
 from sift.kernel.access.sentences_pieces import text_of
@@ -51,7 +49,6 @@ from sift.testing.eventually import HELD_SECONDS, until
 from sift.testing.fixtures import hide
 from sift.testing.writes import count_of
 
-# The press, the queue's own claim of the task, and what the saved filters were told.
 claimed, forgets, press = handed.claimed, handed.forgets, handed.press
 Forgets = handed.Forgets
 
@@ -95,7 +92,6 @@ async def _row(queue: JobQueue, job_id: str | None) -> Job:
 
 
 async def _again(context: JobContext, queue: JobQueue) -> JobContext:
-    """The same task on its next run, as the queue holds it now."""
     return JobContext(
         job=await _row(queue, context.job.id),
         worker_id=context.worker_id,
@@ -125,7 +121,6 @@ async def test_only_the_files_in_the_folder_go(
     assert beside and within and other
     neighbour = await add_file(managed, "harbor2/clip00.mp4", folder_id=beside.id)
     inner = await add_file(managed, "harbor/inner/deep.jpg", "accepted.jpg", folder_id=within.id)
-    # The bytes of one file of the folder, in another folder as well.
     (managed.path / "other").mkdir()
     shutil.copy2(managed.path / "harbor" / "clip07.mp4", managed.path / "other" / "copy.mp4")
     [here] = await content_store.locations(ids[7])
@@ -198,7 +193,6 @@ async def test_a_copy_moved_into_the_folder_after_the_press_stays(
     admin: Viewer,
     deleter: Deleter,
 ) -> None:
-    """The file is one of those asked about, and this copy of it is not."""
     folder, ids = filed
     await press(folder, admin)
     shutil.copy2(managed.path / "harbor" / "clip00.mp4", managed.path / "harbor" / "again.mp4")
@@ -225,8 +219,6 @@ async def test_a_folder_made_again_under_the_same_names_is_not_deleted(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sift stops part way; meanwhile the folder is deleted and made again with other files, which
-    the task meets before any scan does."""
     folder, _ = filed
     said = await press(folder, admin)
     context = await claimed()
@@ -310,7 +302,6 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Pressed while files are going from the disk, before Sift has forgotten any of them."""
     at_one_moment(monkeypatch)
     folder, _ = filed
     said = await press(folder, admin)
@@ -323,7 +314,6 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
             assert go.wait(HELD_SECONDS)
         real(path)
 
-    # The files go in an order of their own, so any first one is as good.
     monkeypatch.setattr(service, "_unlink", held)
     pool = WorkerPool(
         job_queue,
@@ -341,7 +331,6 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
         [running] = pool._running.values()
         await job_queue.cancel(running.job.id)
         await until(lambda: running.stopping() == STOP_TO_CANCEL, "the task told of the cancel")
-        # The pool has let go of the task once it is on no list of its own.
         await until(lambda: not pool._running, "the pool ending the task")
         go.set()
         row = await until(lambda: _noted(job_queue, said.job_id), "what the task had done")
@@ -449,7 +438,6 @@ async def test_a_person_no_longer_an_admin_part_way_is_told_what_went_before_it_
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sift stops after a page, and the person is a guest by the time the task goes on."""
     folder, _ = filed
     said = await press(folder, admin)
     context = await claimed()
@@ -482,7 +470,6 @@ async def test_a_stop_before_a_page_was_forgotten_loses_no_count(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The process ends with files off the disk and still listed: the next run forgets them."""
     folder, _ = filed
     said = await press(folder, admin)
     context = await claimed()
@@ -549,7 +536,6 @@ async def test_a_press_that_finds_newer_files_is_a_task_of_its_own(
     managed: Library,
     claimed: Any,
 ) -> None:
-    """The one waiting was not given the file, so it would leave it."""
     folder, _ = filed
     first = await press(folder, admin)
     await add_file(managed, "harbor/late.jpg", "accepted.jpg", folder_id=folder.id)
@@ -679,7 +665,6 @@ async def test_a_drive_that_goes_away_part_way_loses_no_file_from_sift(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every file on it reads as not there, which is not the same as deleted."""
     folder, _ = filed
     said = await press(folder, admin)
     context = await claimed()
@@ -688,7 +673,7 @@ async def test_a_drive_that_goes_away_part_way_loses_no_file_from_sift(
     alone = threading.Lock()
 
     def gone(path: Path) -> None:
-        # One file at a time: Windows renames no folder while another thread reads inside it.
+        # quirk: Windows renames no folder while another thread reads inside it
         with alone:
             if managed.path.exists() and len(_names(managed.path / "harbor")) <= 5:
                 managed.path.rename(away)
@@ -824,8 +809,6 @@ async def test_a_folder_that_was_in_hidden_is_not_named_while_hidden_is_locked(
 
 @pytest.fixture
 def notes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every note a task writes on its row, in order, each count written as soon as it moves and
-    with the bar at the same number."""
     said: list[str] = []
     note_only, with_bar = JobContext.set_note, JobQueue.set_progress
 
@@ -883,7 +866,6 @@ async def test_the_count_is_written_at_most_once_in_a_while(
 
     assert notes == [
         f"Deleted {PAGE_FILES} of {FILES} files from disk.",
-        # The last step is always written.
         f"Deleted {FILES} of {FILES} files from disk.",
         f"Deleted {FILES} files from disk.",
     ]
@@ -898,7 +880,6 @@ async def test_no_count_is_written_where_a_hidden_holds_a_file_of_the_folder(
     temp_db: Database,
     notes: list[str],
 ) -> None:
-    """The line while it runs is one for every reader, and would count what theirs leaves out."""
     await hide(temp_db, "asset", filed[1][0], admin.id)
     await press(filed[0], replace(admin, show_hidden=True))
 

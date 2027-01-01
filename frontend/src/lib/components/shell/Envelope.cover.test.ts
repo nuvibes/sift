@@ -1,4 +1,3 @@
-/* The envelope: its count, and the list read when it opens and let go of when it shuts. */
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -41,7 +40,6 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(NOON);
 	for (const call of Object.values(calls)) call.mockClear();
-	/* jsdom has nowhere to go to. */
 	window.addEventListener('click', stay);
 });
 

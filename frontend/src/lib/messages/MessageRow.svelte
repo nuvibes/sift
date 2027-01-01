@@ -1,14 +1,4 @@
 <script lang="ts">
-	/*
-	 * On the DESIGN GALLERY inside the envelope's panel, in every state.
-	 *
-	 * One message: its kind's glyph, the sentence, how long ago, and a dot while it is unread. The
-	 * whole row is ONE way to its thing, so the names in the sentence are drawn in weight, not as
-	 * links of their own inside it; Remove and a kind's answers sit beside it, never inside it.
-	 *
-	 * Things shared together are one message that counts them, and "Show each" under it opens to a way
-	 * to each, a first few at a time; opening it reads the message.
-	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import { Button, Fold, ShowMore, Tooltip } from '$lib/components/common';
 	import { hrefOfPiece } from '$lib/components/common/history';
@@ -20,10 +10,8 @@
 
 	interface Props {
 		message: Message;
-		/** Unix seconds the times are said against. */
 		now: number;
 		onpress: (message: Message) => void;
-		/** What the message counts was opened under it, which leaves nothing. */
 		onshow: (message: Message) => void;
 		onremove: (message: Message) => void;
 		onanswer: (message: Message, action: string) => void;
@@ -31,7 +19,6 @@
 
 	let { message, now, onpress, onshow, onremove, onanswer }: Props = $props();
 
-	/* The request a message is about, else the first thing the sentence names that has a page. */
 	const request = $derived(requestOf(message));
 	const href = $derived(
 		request
@@ -46,7 +33,6 @@
 
 	const steps = new FirstFew(() => message.things.length);
 
-	/** A name in the sentence: drawn in weight, as the row itself is the way to it. */
 	const isNamed = (piece: { kind: string | null; href: string | null }) =>
 		piece.kind !== null || piece.href !== null;
 </script>
@@ -57,7 +43,6 @@
 		<span class="sentence">
 			{#each pieces as piece, n (n)}<span class:named={isNamed(piece)}>{piece.text}</span>{/each}
 		</span>
-		<!-- How long ago, and the whole moment on the hover (`$lib/shell/when`). -->
 		<Tooltip label={exactly(message.at)} placement="bottom">
 			<time class="when" datetime={new Date(message.at * 1000).toISOString()}>
 				{sayAgo(message.at, now)}
@@ -74,7 +59,6 @@
 	{#if href}
 		<a class="open" {href} onclick={() => onpress(message)}>{@render body()}</a>
 	{:else}
-		<!-- A kind with nothing to open: read by Mark all as read, or removed. -->
 		<div class="open">{@render body()}</div>
 	{/if}
 	{#if message.things.length > 0}
@@ -119,7 +103,6 @@
 </li>
 
 <style>
-	/* The sentence has the row's width; its answers stand under it. */
 	.message {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -139,7 +122,6 @@
 		}
 	}
 
-	/* The row's way in: everything but its answers, a target as tall as a finger needs. */
 	.open {
 		grid-area: 1 / 1;
 		min-inline-size: 0;
@@ -184,7 +166,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* Unread twice over: the sentence in the ink's full weight, and the dot. */
 	.unread .sentence {
 		color: var(--sift-ink);
 		font-weight: 600;
@@ -214,7 +195,6 @@
 		padding-inline-end: var(--space-1);
 	}
 
-	/* From the sentence's own edge: past the row's padding, the glyph and the gap after it. */
 	.answers,
 	.each {
 		grid-area: 2 / 1 / auto / -1;
@@ -232,7 +212,6 @@
 		font: var(--text-label);
 	}
 
-	/* Close under its message: the row's own padding is the space around it. */
 	.each :global(.fold) {
 		margin-block: 0;
 	}

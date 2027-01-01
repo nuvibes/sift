@@ -1,15 +1,4 @@
 <script lang="ts">
-	/*
-	 * The studios a stash-box made Sites of that may be one person's own store.
-	 *
-	 * A box keeps many creators as a studio of their own, named after them. The server reads each
-	 * Site a box made by two signs: whether the studio's name is credited on its files, and whether
-	 * one of its links is a store page of hers (`kernel/access/creator_studios.py`). Both settle it
-	 * and neither settles it; the Sites where they disagree, or are too few to say, are asked here,
-	 * one card each, with the numbers the question rests on. Yes moves its files to the username;
-	 * No keeps the Site and is remembered. Either is a line in History with an Undo, and the toast
-	 * that says it carries the same Undo.
-	 */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { Empty, Problem } from '$lib/components/common';
@@ -25,7 +14,6 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	type StudioQuestion = components['schemas']['StudioQuestionView'];
-	/* One page holds every question there is, so where it starts is not read. */
 	type StudioQuestions = components['schemas']['StudioQuestions'];
 	type StudioAnswered = components['schemas']['StudioAnswered'];
 
@@ -34,7 +22,6 @@
 	let loading = $state(true);
 	let failed = $state(false);
 	let failure: unknown = $state(null);
-	/** The card whose answer is on its way, so nothing else on it can be pressed. */
 	let busy = $state<string | null>(null);
 
 	async function load(): Promise<void> {
@@ -53,13 +40,11 @@
 	void load();
 	whenChanged(libraryChanges, () => void load());
 
-	/** The line under the question: how many files, and how many of them credit the name. */
 	function studioDetail(one: StudioQuestion): string {
 		const files = one.files === 1 ? '1 file' : `${counted(one.files)} files`;
 		return `${files}. ${one.name} is listed as a person in ${counted(one.credited)} of its ${counted(one.scenes)} files.`;
 	}
 
-	/** What Yes does, said before it is pressed. */
 	function where(one: StudioQuestion): string {
 		return one.store
 			? `This Site's store is ${one.handle} on ${one.site}.`
@@ -143,7 +128,6 @@
 </section>
 
 <style>
-	/* The queue's size over its wall, drawn as the other Organize walls draw theirs. */
 	.count {
 		margin: 0 0 var(--space-3);
 		color: var(--sift-ink-3);

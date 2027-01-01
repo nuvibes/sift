@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task parked on models that are not here waits for them, never for its turn."""
 
 from __future__ import annotations
 
@@ -27,7 +26,6 @@ MISSING = "The recognition models haven't been downloaded yet."
 
 @pytest.fixture(autouse=True)
 def _registered(client: TestClient) -> TestClient:
-    """The app's own types: one task makes a file's faces and its description."""
     return client
 
 
@@ -54,8 +52,6 @@ class _Queue:
 async def _rows(
     count: int, parked: int, *, undescribed: int = 0, **of: Any
 ) -> dict[str, TaskRecord]:
-    """The rows of three files with `count` Identify tasks, `parked` of them: Smart Search is
-    here and recognition is not, so no file has its faces and all but some are described."""
 
     async def lacking() -> Readiness:
         return Readiness(ready=False, problem=MISSING, lacks=ModelsOf.FACES)
@@ -87,8 +83,6 @@ async def _rows(
 
 @pytest.mark.parametrize("of", [{}, {"pressed": True}, {"folders": True}])
 async def test_a_file_described_before_its_task_was_parked_is_done(of: dict[str, bool]) -> None:
-    """The task describes the file and waits for its faces alone: Smart Search said Queued, and
-    of three files somebody pressed it said none was done."""
     rows = await _rows(3, 3, **of)
     said = rows["semantic"]
     assert (said.state, said.done, said.total, said.left.total) == ("idle", 3, 3, 0)

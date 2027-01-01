@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass paused beside another whose files the same tasks carry: a task is held by what it makes, not
-by the pass it was queued under."""
 
 from __future__ import annotations
 
@@ -16,7 +14,6 @@ from sift.kernel.tests.test_jobs_pool import wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")]
 
-#: Generate paused, as its press names it: its types, the task that carries files, and its products.
 GENERATE = Pause(
     types=frozenset({"generate_file", "thumbnail"}), products=frozenset({"thumbnails", "previews"})
 )
@@ -53,7 +50,6 @@ async def _taken(queue: JobQueue, pause: Pause) -> list[str]:
 
 
 async def test_another_pass_s_files_run_while_this_one_is_paused(job_queue: JobQueue) -> None:
-    """Through the workers and the pause itself, as a press on Generate asks for it."""
     made: list[object] = []
 
     async def make(context: JobContext) -> None:
@@ -87,7 +83,6 @@ async def test_a_free_task_is_found_behind_a_library_of_held_ones(job_queue: Job
     demand, _ = await job_queue.demand_by_type(["generate_file"], most=8, pause=GENERATE)
     assert demand == {"generate_file": 2}
     assert await _taken(job_queue, GENERATE) == [urgent, last]
-    # One queued once none was left is found by the next claim.
     later = await _add(job_queue, "fingerprints")
     assert await _taken(job_queue, GENERATE) == [later]
 
@@ -106,8 +101,6 @@ async def test_a_task_naming_no_product_is_held_by_what_it_would_make(
 
 
 async def test_parts_paused_one_by_one_hold_a_task_naming_none(job_queue: JobQueue) -> None:
-    """The task's own type is not paused: every product it would make is, so it waits and is not
-    handed out only to be put back."""
     _carrier("thumbnails")
     await _add(job_queue)
     parts = Pause(types=frozenset({"thumbnail"}), products=frozenset({"thumbnails"}))

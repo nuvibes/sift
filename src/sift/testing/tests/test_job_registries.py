@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test module's handlers never reach the next module, however wide the fixture that claimed them.
-
-The per-test restore only hands back what changed inside a test. A module-scoped fixture that
-boots the application claims its handlers before any test begins, so without a restore at the
-module's own edge they stay claimed, and every later boot in that process refuses its first
-handler as already registered, in a module that did nothing wrong.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,6 @@ from pathlib import Path
 from sift.kernel.jobs import worker_pool
 from sift.testing.fixtures import JOB_REGISTRIES, job_registries_kept
 
-#: A module whose module-scoped fixture claims a job type, as a booted application does.
 _CLAIMS = """
 import pytest
 from sift.kernel.jobs import worker_pool
@@ -33,7 +25,6 @@ def test_claims(claimed):
     assert "kept_apart" in worker_pool._HANDLERS
 """
 
-#: The module run after it, which claims the same type as its own boot would.
 _CLAIMS_AGAIN = """
 from sift.kernel.jobs import worker_pool
 
@@ -45,7 +36,6 @@ def test_claims_again():
     worker_pool.register_handler("kept_apart", _nothing, name="Kept apart")
 """
 
-#: Long enough for a cold interpreter importing the kernel on a loaded machine.
 _PATIENCE_SECONDS = 120
 
 
@@ -78,13 +68,11 @@ def test_a_module_scoped_claim_is_handed_back_before_the_next_module(tmp_path: P
 
 
 def test_every_registry_the_pool_keeps_is_handed_back() -> None:
-    """A registry added to the pool and not to the list would leak past both restores."""
     kept = {
         name
         for name, value in vars(worker_pool).items()
         if name.startswith("_") and name.isupper() and isinstance(value, dict | set)
     }
-    # A hold is declared by key and declared again by every boot, so a second boot never refuses it.
     kept.discard("_HOLDS")
     assert kept == set(JOB_REGISTRIES)
 

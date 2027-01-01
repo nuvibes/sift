@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dry runs as the composition root wires them: what each task's row says it would do.
-
-Each feature hands over a plan worked out and written nowhere; these hold what the row makes of
-it. Stand-ins answer for the features and for the access layer, because what is under test is the
-wording, the counting and above all the naming: a file or a folder the person who pressed may not
-see is passed over, never named.
-"""
 
 from __future__ import annotations
 
@@ -36,8 +29,6 @@ EVERYTHING = tasks.Selection()
 
 
 class _Access:
-    """What the person who pressed may see: files by id, folders by id with whether concealed."""
-
     def __init__(
         self, *, files: set[str] | None = None, folders: dict[str, tuple[str, bool]] | None = None
     ) -> None:
@@ -111,7 +102,6 @@ class _Hub:
 
 
 def _planners(store: Storage, *, hub: _Hub | None = None, **parts: object) -> dict[str, Any]:
-    """The planners over an application holding these parts and no others."""
     state = SimpleNamespace(**{part.name: value for part, value in _named_parts(parts).items()})
     app = cast("FastAPI", SimpleNamespace(state=state))
     return dry_runs.dry_run_planners(app, store, hub or _Hub())  # type: ignore[arg-type]
@@ -132,16 +122,11 @@ def _named_parts(parts: dict[str, object]) -> dict[Any, object]:
 
 
 class _Plans:
-    """A feature whose plan is the one handed in."""
-
     def __init__(self, planned: object) -> None:
         self._planned = planned
 
     async def plan(self) -> object:
         return self._planned
-
-
-# --- a feature not running in this process --------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -155,9 +140,6 @@ async def test_a_task_whose_feature_is_not_running_here_says_so_and_plans_nothin
 
     assert planned.files == 0
     assert planned.refusals == (dry_runs.NOT_HERE,)
-
-
-# --- Scan -----------------------------------------------------------------------------------------
 
 
 def _scanned(**fields: Any) -> Any:
@@ -179,9 +161,6 @@ def _scanned(**fields: Any) -> Any:
 async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_viewer_may_see(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A library that did not answer is said by name and planned for nothing; under the rest,
-    a file in a folder the viewer cannot see, in a concealed folder, or recorded as a file they
-    cannot see, is read and counted, never named."""
     roots = [SimpleNamespace(id=one, name=one.title()) for one in ("home", "away", "other")]
     reads = [
         PlannedRead(rel_path="Clips/one.mp4", recorded_at="Clips/one.mp4", folder="Clips"),
@@ -238,7 +217,6 @@ async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_vie
 async def test_a_scan_that_reads_nothing_names_the_files_it_would_mark_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Named a batch at a time and no further than the first ten the viewer may see."""
     going = [f"a{index:02d}" for index in range(60)]
 
     async def plan_scan(*_args: object, **_kwargs: object) -> Any:
@@ -270,9 +248,6 @@ async def test_a_scan_with_fewer_files_than_a_page_names_them_all() -> None:
     runs = dry_runs._DryRuns(cast("FastAPI", None), store, cast("Any", None))
 
     assert await runs.files_named(VIEWER, ["a", "b", "a"]) == ("a.mp4",)
-
-
-# --- the other passes -----------------------------------------------------------------------------
 
 
 async def test_duplicates_counts_the_new_pairs_and_names_their_files() -> None:

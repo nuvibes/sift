@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The last few recordings, as files beside the log, and the copy of one that may leave."""
 
 from __future__ import annotations
 
@@ -13,7 +12,6 @@ from sift.slices.diagnosis.judge import judge
 
 FOLDER = "diagnosis"
 
-#: The recordings kept: the newest few, none older than a month.
 KEEP_MOST = 10
 KEEP_SECONDS = 30 * 24 * 3600
 
@@ -25,7 +23,6 @@ def folder_of(data_dir: Path) -> Path:
 
 
 def detail(document: dict[str, Any]) -> dict[str, Any]:
-    """A recording as the screen and the export show it: its verdict over its evidence."""
     browser = document.get("browser") or {}
     samples = [
         {key: value for key, value in one.items() if key != "storages"}
@@ -44,7 +41,6 @@ def detail(document: dict[str, Any]) -> dict[str, Any]:
 
 
 def save(data_dir: Path, document: dict[str, Any], *, now: float | None = None) -> None:
-    """Kept as one file, then the folder trimmed to its bounds."""
     where = folder_of(data_dir)
     where.mkdir(parents=True, exist_ok=True)
     (where / f"{document['id']}.json").write_text(
@@ -74,7 +70,6 @@ def load(data_dir: Path, recording_id: str) -> dict[str, Any] | None:
 
 
 def listed(data_dir: Path) -> list[dict[str, Any]]:
-    """The kept recordings, newest first, each with its verdict's first headline."""
     where = folder_of(data_dir)
     out = []
     for one in sorted(where.glob(f"{_ID}.json"), key=lambda one: one.name, reverse=True):
@@ -94,5 +89,4 @@ def listed(data_dir: Path) -> list[dict[str, Any]]:
 
 
 def exported(document: dict[str, Any]) -> str:
-    """The copy that leaves the machine: names always hidden, whatever the log's own setting."""
     return json.dumps(redact(detail(document), personal=True), indent=2)

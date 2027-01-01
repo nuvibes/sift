@@ -22,20 +22,10 @@ import {
 
 const ROUTES = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'routes');
 
-/** Whether an address has a screen of its own in the client. */
 function hasScreen(href: string): boolean {
 	return existsSync(join(ROUTES, ...href.split('/').filter(Boolean), '+page.svelte'));
 }
 
-/*
- * The two lists that have to agree.
- *
- * `RAIL_NAV` says what a destination IS; `DEFAULT_RAIL_ORDER` says where it sits. They are separate
- * because the second is rearrangeable and the first is not, and the cost of that is that adding a
- * destination to one and not the other fails in silence: the rail is drawn from the stored order,
- * and the repair that puts a missing id back only knows the ids the default order names. Nothing
- * about writing the first list makes anybody think of the second.
- */
 describe('the rail lists', () => {
 	it('names the same destinations in both lists', () => {
 		const declared = RAIL_NAV.map((item) => item.id).sort();
@@ -51,9 +41,6 @@ describe('the rail lists', () => {
 		expect(new Set(DEFAULT_RAIL_ORDER).size).toBe(DEFAULT_RAIL_ORDER.length);
 	});
 
-	/* The order the app ships with, written out rather than derived, so changing it is a decision
-	   somebody makes here rather than a side effect of editing the list above. The ways of looking
-	   above the rule; the places you go to below it. */
 	it('ships in the order a library is organised in', () => {
 		expect(DEFAULT_RAIL_ORDER).toEqual([
 			'browse',
@@ -77,8 +64,6 @@ describe('the rail lists', () => {
 		]);
 	});
 
-	/* The declarations are written in the order they ship in, so the list reads the way the rail
-	   does; a destination added to one place in each list would otherwise drift apart unseen. */
 	it('declares the destinations in the order they ship in', () => {
 		expect(RAIL_NAV.map((item) => item.id)).toEqual(
 			DEFAULT_RAIL_ORDER.filter((id) => id !== RAIL_DIVIDER)
@@ -109,21 +94,12 @@ describe('Organize', () => {
 });
 
 describe('the phone tab bar', () => {
-	/* A second list, not the one above: it is deliberately not rearrangeable and does not share the
-	   rail's stored order. Searching is the box at the top of every screen, so a tab leading to it
-	   would be a destination standing in for a control already on screen. */
 	it('offers no destination for searching', () => {
 		expect(MOBILE_TABS.map((tab) => tab.id)).not.toContain('search');
 		expect(MOBILE_TABS.map((tab) => tab.href)).not.toContain('/search');
 	});
 });
 
-/*
- * Every place the rail goes has a way in on a phone, which has no rail.
- *
- * Unchecked, a destination could be reached on a phone only by typing its address. Each
- * destination says where a phone finds it, and these hold every answer true.
- */
 describe('a way in on a phone', () => {
 	it('is declared for every destination the rail has', () => {
 		for (const item of RAIL_NAV) {
@@ -147,8 +123,6 @@ describe('a way in on a phone', () => {
 	});
 
 	it('cuts Theater alone, and puts the Remote in its place', () => {
-		/* A phone's own full screen holds one video, so a wall cannot fill it: the phone drives the
-		   desk's walls from the Remote instead. */
 		expect(THEATER_ON_A_PHONE).toBe(false);
 		expect(RAIL_NAV.filter((item) => item.phone === 'cut').map((item) => item.id)).toEqual([
 			'theater'
@@ -179,7 +153,6 @@ describe('a way in on a phone', () => {
 	});
 
 	it('is five tabs at most, each a screen that exists', () => {
-		/* A tab to an address with no screen behind it is a door into a wall. */
 		expect(MOBILE_TABS.length).toBeLessThanOrEqual(5);
 		for (const tab of MOBILE_TABS) expect(hasScreen(tab.href), tab.href).toBe(true);
 	});
@@ -190,7 +163,6 @@ describe('a way in on a phone', () => {
 	});
 
 	it('names Browse and Library as two different screens', () => {
-		/* Browse means the wall of files on every device; Library is the list of every kind. */
 		expect(MOBILE_TABS.map((tab) => tab.href).slice(0, 2)).toEqual(['/browse', '/library']);
 	});
 
@@ -206,12 +178,6 @@ describe('a way in on a phone', () => {
 	});
 });
 
-/*
- * The Remote is its own tab and its own screen while Theater has no phone screen, which is today;
- * with one, the third tab would open Theater and the Remote's address would send a phone to
- * Theater's second mode. Both states are held here, so the one switch cannot leave a tab pointing
- * at a refusal or an address pointing nowhere.
- */
 describe("the Remote's place", () => {
 	it('opens the Remote from the Theater tab until Theater has a phone screen', () => {
 		expect(theaterTabHref(false)).toBe('/remote');

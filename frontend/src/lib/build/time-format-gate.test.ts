@@ -1,11 +1,3 @@
-/** What the one-time-format gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_one_time_format.js` holds every date on screen to `$lib/shell/when`. The reading of a
- * file is `scripts/lib/time-format.js`, so it can be handed a line and watched refusing it here:
- * a gate that has never failed is indistinguishable from one that cannot. Each shape below is one
- * a screen could write by hand.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { datesWrittenIn } from '../../../scripts/lib/time-format.js';

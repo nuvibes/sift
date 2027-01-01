@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One decision, one receipt, and putting it back without touching anything else.
-
-The two things this file is really about are the two the whole workbench rests on.
-
-**A group is one decision.** A card covering forty-seven files issues one decision, never
-forty-seven. The regression is silent (the screen looks the same, the files end up attributed
-either way), and it only shows itself in the record, where somebody trying to undo a mistake finds
-forty-seven rows to undo one at a time.
-
-**An undo puts back what the decision wrote and nothing else.** Which means the assertions that
-matter are about the rows it did NOT write: the file that already carried the person, the person who
-already existed, the alias somebody had already added, the username already pointing somewhere.
-Those are the ones a reversal built from the folder rather than from the record would take with it.
-"""
 
 from __future__ import annotations
 
@@ -71,7 +57,6 @@ async def recording(
     preferences: FakePreferences,
     decisions: DecisionStore,
 ) -> SuggestionService:
-    """The service as the application builds it, writing a receipt for every decision."""
     return SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
     )
@@ -101,12 +86,6 @@ class TestOneDecisionForTheWholeGroup:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """The single choice that decides whether this screen is usable at this library's size.
-
-        Forty-seven files, one press, one row in the record. Degraded into a decision per file it
-        would still attribute everything correctly and still look right, and the record would be
-        forty-seven rows nobody can undo in one go.
-        """
         for index in range(47):
             await add_file(library, f"Reya Solberg/clip{index}.mp4")
         await name_folders()
@@ -132,8 +111,6 @@ class TestOneDecisionForTheWholeGroup:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """The count is on the receipt because that is what makes it one decision rather than a
-        row that happens to be alone."""
         for index in range(47):
             await add_file(library, f"Reya Solberg/clip{index}.mp4")
         await name_folders()
@@ -188,10 +165,6 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Yes to a Site folder files every file under the Site, so its undo takes the files off the
-        Site as well as the people: left filed, the Site would go on counting the whole folder
-        after the decision that put it there was taken back. The Site itself stays, as it is
-        written."""
         added = [
             await add_file(library, "QMTV/QMTV - Jane Doe - Show 34.mp4"),
             await add_file(library, "QMTV/QMTV - Mary Roe - Show 35.mp4"),
@@ -225,21 +198,12 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """The fault this whole record exists to prevent: testing only what the decision wrote and
-        never what it left alone.
-
-        One file was attributed by hand, before the folder was ever confirmed. The confirmation
-        found it already done and wrote nothing for it. Undoing the confirmation must not take that
-        earlier decision with it.
-        """
         added = [await add_file(library, f"Reya Solberg/clip{index}.mp4") for index in range(4)]
         await name_folders()
         faces.on = False
         await recording.rebuild()
         claim = (await recording.pending(admin)).items[0]
 
-        # Somebody said so by hand, first. This is not the confirmation's row, and the
-        # confirmation will find it already done and write nothing for that file.
         person_id = await _make_person(temp_db, claim.proposed)
         async with temp_db.write() as connection:
             await attribute_assets_on(
@@ -265,17 +229,12 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """A person the decision found rather than made. Removing them on an undo would take their
-        whole history with them: every file, tag and note attached anywhere else."""
         await add_file(library, "Reya Solberg/clip.mp4")
         await name_folders()
         faces.on = False
         await recording.rebuild()
         claim = (await recording.pending(admin)).items[0]
 
-        # Made after the question was raised, so the confirmation FINDS them rather than inventing
-        # them. A folder whose name already names somebody is attributed silently and never asked
-        # about at all, which is correct and is not the case this is for.
         person_id = await _make_person(temp_db, claim.proposed)
 
         applied = await recording.confirm(admin, claim.id)
@@ -298,16 +257,12 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Somebody wrote the spelling down first. The confirmation found it there and added
-        nothing, so there is nothing for the undo to take back, and taking it back anyway would
-        lose a name they typed, which no later pass would ever put back."""
         await add_file(library, "Reya Solberg/clip.mp4")
         await name_folders()
         faces.on = False
         await recording.rebuild()
         claim = (await recording.pending(admin)).items[0]
 
-        # Written down after the question was raised, for the reason above.
         person_id = await _make_person(temp_db, claim.proposed)
         async with temp_db.write() as connection:
             await connection.execute(
@@ -333,8 +288,6 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Undoing a wrong answer has to leave the question outstanding. Left settled, the folder
-        would be silently unattributed for ever with nothing anywhere offering to fix it."""
         await add_file(library, "Reya Solberg/clip.mp4")
         await name_folders()
         faces.on = False
@@ -360,19 +313,12 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Load-bearing rather than tidy. The standing answer is what re-applies the person to files
-        that land in the folder later, so leaving it behind has the very next pass put back
-        exactly what the undo removed, with nothing on any screen saying why."""
         await add_file(library, "Reya Solberg/clip.mp4")
         await name_folders()
         faces.on = False
         await recording.rebuild()
         claim = (await recording.pending(admin)).items[0]
 
-        # The person has to SURVIVE the undo for this to test anything. One the decision invented
-        # is removed, and removing a person takes their standing answers with them, so the
-        # explicit forget would look unnecessary in exactly the case where it is not needed, and
-        # the case where it IS needed would go unwatched.
         person_id = await _make_person(temp_db, claim.proposed)
 
         await recording.confirm(admin, claim.id)
@@ -396,8 +342,6 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Otherwise an undo leaves a person nobody made a decision about, on the People wall,
-        with nothing on them and no sign of where they came from."""
         await add_file(library, "Reya Solberg/clip.mp4")
         await name_folders()
         faces.on = False
@@ -423,16 +367,7 @@ class TestUndoPutsBackOnlyWhatItWrote:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Created by the decision is not enough on its own.
-
-        Between a bulk confirmation and somebody noticing it was wrong, files can have been put on
-        that person by hand, and removing the person then takes all of that with it, which is a
-        far larger thing than the decision being undone. So it is emptiness that decides, not
-        authorship.
-        """
         await add_file(library, "Reya Solberg/clip.mp4")
-        # A file outside the folder, so putting the person on it later is plainly not something
-        # the confirmation did. Its own folder is named for no one, so it raises no question.
         elsewhere = await add_file(library, "beach.mp4")
         await name_folders()
         faces.on = False
@@ -442,7 +377,6 @@ class TestUndoPutsBackOnlyWhatItWrote:
         )
         applied = await recording.confirm(admin, claim.id)
 
-        # Somebody put another file on them afterwards, by hand.
         async with temp_db.write() as connection:
             await attribute_assets_on(
                 connection, asset_ids=[elsewhere.asset.id], person_id=applied.person_id
@@ -489,8 +423,6 @@ class TestSettingAFolderAside:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Permanent means no pass ever raises it again. It does not mean a mis-click cannot be
-        corrected, and those are different promises."""
         await add_file(library, "Sandbar Runways/clip.mp4")
         await name_folders()
         faces.on = False
@@ -516,8 +448,6 @@ class TestSettingAFolderAside:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """Both halves, or the feature lies. The claim back without the no forgotten is a question
-        the next pass settles again on its own, seconds later."""
         await add_file(library, "Sandbar Runways/clip.mp4")
         await name_folders()
         faces.on = False
@@ -533,8 +463,6 @@ class TestSettingAFolderAside:
 
 
 async def _standing_answers(db: Database) -> int:
-    """How many folders carry a standing answer: the memory that re-applies a person to files
-    landing in the folder later."""
     rows = await db.fetch_all("SELECT folder_id FROM folder_people", ())
     return len(rows)
 
@@ -564,10 +492,6 @@ class TestAHandleFolder:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """A folder named after a username on a site is the one moment somebody has actually said
-        the username and the person are the same. Taking the decision back has to let that go again,
-        and scoped to the person it named, so a link made afterwards to somebody else survives.
-        """
         await add_file(library, "Instagram/harlowquin/clip.mp4")
         await name_folders()
         faces.on = False
@@ -586,8 +510,6 @@ class TestAHandleFolder:
         found, _ = await decisions.recent(limit=10, offset=0)
         await undoing.undo(admin, found[0].id)
 
-        # The username itself stays: it is a row about a site, not about this decision. What goes
-        # is the claim that it is this person.
         after = await temp_db.fetch_one(
             "SELECT person_id FROM usernames WHERE name = ?", ("harlowquin",)
         )
@@ -596,13 +518,6 @@ class TestAHandleFolder:
 
 
 class TestWhatTheDecisionSaysItWasAbout:
-    """The link that puts a folder confirmation into each of its files' histories.
-
-    Read out of `Written`, which is already the list of rows the decision created and is the same
-    list undo works from, so a confirmation of two hundred files records what it touched without
-    a single extra query.
-    """
-
     async def test_a_confirmation_names_the_folder_its_files_and_the_person(
         self,
         recording: SuggestionService,
@@ -640,9 +555,6 @@ class TestWhatTheDecisionSaysItWasAbout:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """A no writes nothing onto any file, so there is nothing else it touched, and the
-        folder's files are deliberately NOT read for it, which would put a page read on a request
-        that costs two small writes."""
         await add_file(library, "Sandbar Runways/clip.mp4")
         await name_folders()
         faces.on = False

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The passes' counts kept as rows say what a walk of the library says, after every kind of write,
-and a read after a write evaluates the files that moved, not the library."""
 
 from __future__ import annotations
 
@@ -42,8 +40,6 @@ _EPOCH = 1_700_000_000
 
 
 class _Walks:
-    """Kept counts that are never there, so every count walks the library as it always did."""
-
     async def totals(self, terms: list[Term], *, snapshot: object = None) -> list[Totals] | None:
         return None
 
@@ -108,7 +104,6 @@ def walker(temp_db: Database, settings: Settings, content_store: ContentStore) -
 
 
 async def _agree(kept: ContentStore, walks: ContentStore, root: LibraryRoot) -> None:
-    """The kept counts, once any term new to them is built, against the walk."""
     await _every_count(kept, root)
     await kept._kept.settled()
     assert await _every_count(kept, root) == await _every_count(walks, root)
@@ -124,7 +119,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
     monkeypatch: pytest.MonkeyPatch,
     folded: bool,
 ) -> None:
-    """Unfolded, every read adds in the files marked since the last fold itself, and is as exact."""
     first = await _file(temp_db, library_root)
     photo = await _file(temp_db, library_root, "image")
     await _file(temp_db, library_root, read=False)
@@ -132,10 +126,8 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
     assert await temp_db.fetch_all("SELECT bit FROM backlog_terms"), "nothing was kept"
 
     writes: list[tuple[str, Callable[[], Awaitable[object]]]] = [
-        # A product landing, and going.
         ("INSERT", lambda: _picture(temp_db, first, DerivativeKind.THUMB)),
         ("DELETE", lambda: temp_db.execute("DELETE FROM derivatives WHERE asset_id = ?", (first,))),
-        # A pass giving up on a file, and the verdict cleared.
         (
             "verdict",
             lambda: temp_db.execute(
@@ -148,7 +140,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
             "cleared",
             lambda: temp_db.execute("DELETE FROM file_verdicts WHERE asset_id = ?", (first,)),
         ),
-        # Its only copy going missing, and coming back.
         (
             "missing",
             lambda: temp_db.execute(
@@ -161,7 +152,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
                 "UPDATE asset_locations SET status = 'present' WHERE asset_id = ?", (first,)
             ),
         ),
-        # Read, fingerprinted, its kind read again.
         (
             "read",
             lambda: temp_db.execute("UPDATE assets SET probed_at = 1 WHERE probed_at IS NULL"),
@@ -176,7 +166,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
             "kind",
             lambda: temp_db.execute("UPDATE assets SET media_type = 'gif' WHERE id = ?", (photo,)),
         ),
-        # A file arriving and a file leaving.
         ("arrives", lambda: _file(temp_db, library_root, "image")),
         ("leaves", lambda: temp_db.execute("DELETE FROM assets WHERE id = ?", (photo,))),
     ]
@@ -187,7 +176,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
         await _agree(content_store, walker, library_root)
         moved = await temp_db.fetch_all("SELECT asset_id FROM backlog_moved")
         assert bool(moved) is not folded, what
-    # A restart: a new process reads the same rows and marks.
     restarted = ContentStore(temp_db, settings)
     assert await _every_count(restarted, library_root) == await _every_count(walker, library_root)
 
@@ -195,7 +183,6 @@ async def test_every_kind_of_write_leaves_the_kept_counts_as_the_walk_counts(
 async def test_a_kept_count_is_read_while_a_write_holds_the_writer(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
 ) -> None:
-    """A screen's count never queues behind an import's writes."""
     files = [await _file(temp_db, library_root) for _ in range(3)]
     terms = _terms(library_root)
     await content_store.count_lacking(terms)
@@ -247,8 +234,6 @@ async def test_terms_folded_to_different_moves_carry_a_file_that_changed_kind_on
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two terms read together, one folded later than the other: a file that changed kind after
-    both is moved once for each, not once per group of terms it is evaluated in."""
     asset_id = await _file(temp_db, library_root)
     kept = content_store._kept
     every, long_ones = Term("1"), Term("a.duration_ms > 0")
@@ -270,8 +255,6 @@ async def test_a_file_one_group_drops_is_no_row_to_the_group_evaluated_after_it(
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two terms folded to different moves: a file that changes kind and leaves the first term's
-    count, its row dropped, is evaluated for the second from no row, not the row it had."""
     asset_id = await _file(temp_db, library_root)
     kept = content_store._kept
     short, long_ones = Term("a.duration_ms < 9000"), Term("a.duration_ms >= 9000")
@@ -318,8 +301,6 @@ async def test_a_read_the_snapshot_cannot_answer_never_waits_on_the_writer(
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A term the snapshot cannot answer is claimed behind the answer: the read takes no write,
-    and the next read once it is claimed reads it as kept."""
     await _file(temp_db, library_root)
     kept = content_store._kept
     term = Term("1")
@@ -359,8 +340,6 @@ async def test_a_fold_of_many_marks_is_a_page_per_write(
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A bulk write marks every file; the fold behind the next read takes them a page per write,
-    never the whole backlog in one, and the counts come out as the walk's."""
     files = [await _file(temp_db, library_root) for _ in range(7)]
     terms = _terms(library_root)
     await content_store.count_lacking(terms)
@@ -460,7 +439,6 @@ async def test_a_count_that_disagrees_with_the_walk_is_built_again(
     await temp_db.execute("UPDATE backlog_counts SET n = n + 5")
     await temp_db.execute("UPDATE backlog_terms SET checked_at = 0")
 
-    # The read that finds the checks due answers from the rows; the checks run behind it.
     await _every_count(content_store, library_root)
     await content_store._kept.settled()
     walked = await temp_db.fetch_all(
@@ -541,7 +519,6 @@ async def test_a_count_nobody_asks_for_a_week_no_longer_keeps_the_marks(
         await kept.settled()
         return len(await temp_db.fetch_all("SELECT 1 FROM backlog_moved"))
 
-    # One left yesterday keeps them: it is folded from where it was.
     assert await marks() == 5
     await temp_db.execute(
         "UPDATE backlog_terms SET asked_at = asked_at - ?", (backlog.SET_ASIDE_SECONDS + 1,)
@@ -553,7 +530,6 @@ async def test_a_count_nobody_asks_for_a_week_no_longer_keeps_the_marks(
     assert seen[-1] == 0, f"the marks were kept for a count nobody asks: {seen}"
     assert max(seen) <= 5
 
-    # Asked again, it is built again and counts what a walk counts.
     await temp_db.execute("UPDATE assets SET probed_at = NULL WHERE id = ?", (files[0],))
     assert await kept.totals([left]) is None
     await kept.settled()
@@ -566,7 +542,6 @@ async def test_a_count_nobody_asks_for_a_week_no_longer_keeps_the_marks(
 async def test_a_poll_answers_none_while_a_term_is_built_and_the_count_once_it_is(
     temp_db: Database, content_store: ContentStore, walker: ContentStore, library_root: LibraryRoot
 ) -> None:
-    """Never a walk: the first ask starts the build and says so, the next reads the kept rows."""
     await _file(temp_db, library_root)
     await _file(temp_db, library_root, read=False)
     terms = _terms(library_root)
@@ -717,8 +692,6 @@ async def test_a_term_given_up_to_another_reader_before_its_fold_is_walked(
     async def refused(*_args: object) -> None:
         return None
 
-    # A read the snapshot cannot answer goes to the writer behind it, where the term can be given
-    # up; its fold then folds nothing.
     monkeypatch.setattr(backlog, "_read_counts", refused)
     assert await kept.totals([term]) is None
     await kept.settled()
@@ -770,8 +743,6 @@ async def test_a_shutdown_stops_the_builds_before_the_database_closes(
 
 
 class _Told:
-    """A read connection that writes down each statement it runs, with its values."""
-
     def __init__(self, connection: Any, told: list[tuple[str, Any]]) -> None:
         self._connection = connection
         self._told = told
@@ -785,7 +756,6 @@ class _Told:
 
 
 async def _steps(path: Path, told: Sequence[tuple[str, Any]]) -> int:
-    """SQLite's own count of the work these statements do, run again on the file."""
     counted = Counted(path)
     try:
         for sql, params in told:
@@ -796,8 +766,6 @@ async def _steps(path: Path, told: Sequence[tuple[str, Any]]) -> int:
 
 
 async def _due_read(size: int, tmp_path: Path, holds: list[str]) -> tuple[list[str], int]:
-    """The statements one read runs on a library of `size` files once its check is due, and
-    their steps; `holds` hears every time the writer is taken."""
     path = tmp_path / f"due{size}.sqlite3"
     database = Database(path)
     await database.connect()
@@ -845,8 +813,6 @@ async def _due_read(size: int, tmp_path: Path, holds: list[str]) -> tuple[list[s
 async def test_a_read_with_its_check_due_costs_the_same_on_a_library_four_times_the_size(
     tmp_path: Path,
 ) -> None:
-    """A check walks every file; the read that finds it due answers from the rows and leaves the
-    walk to run behind it, so a screen that polls never pays for the library."""
     holds: list[str] = []
     small = await _due_read(30, tmp_path, holds)
     large = await _due_read(120, tmp_path, holds)
@@ -915,8 +881,6 @@ async def test_a_check_leaves_a_bit_that_changed_hands_during_its_walk(
 
 
 def test_the_lifespan_stops_the_builds_after_the_work_and_before_the_database_closes() -> None:
-    """Handed to the teardown right after the database: undone in reverse, so after everything
-    built later (the workers, the screens' reads) and before the close the database handed first."""
     import inspect
 
     from sift.wiring import lifespan
@@ -944,7 +908,6 @@ async def test_a_split_asked_off_the_kept_counts_never_walks_the_library(
 async def test_the_videos_a_term_holds_are_counted_by_length_and_follow_a_change_of_it(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
 ) -> None:
-    """In the steps a sampler's frames change at, so the count alone says how many it will read."""
     lengths = {1: 1, 11_000: 11, 20_000: 20, 20_001: 21, 60_000: 60, 60_001: 70, 9_000_000: 301}
     files = [await _file(temp_db, library_root) for _ in lengths]
     await _file(temp_db, library_root, "image")

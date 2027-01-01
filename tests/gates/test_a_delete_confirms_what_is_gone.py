@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete and the scan's sweep forget nothing on the disk's first "not there".
-
-Windows says it of a file that is there and whose path it will not take, and the entry went with
-its marks. `unlinking.or_confirmed` looks a second time and raises `ConfirmedGone`; the sweep asks
-`still_there.gone`. No other code here may take a "not there" for itself.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +13,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 SLICES = Path(__file__).resolve().parents[2] / "src" / "sift" / "slices"
 FILES = (*sorted((SLICES / "delete").glob("*.py")), SLICES / "library_roots" / "sweeping.py")
 
-#: The one place that hears the disk's own "not there".
 THE_RULE = "or_confirmed"
 
 _ABSENT = frozenset({"FileNotFoundError", "ENOENT", "is_absence"})
@@ -35,7 +28,6 @@ def _names(node: ast.AST) -> set[str]:
 
 
 def _believed(tree: ast.AST, *, inside: str = "") -> Iterator[int]:
-    """The lines that catch, compare or ask for a "not there" outside the rule."""
     for node in ast.iter_child_nodes(tree):
         here = node.name if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else inside
         if isinstance(node, ast.ExceptHandler) and node.type is not None:

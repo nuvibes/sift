@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A re-match asks about a name Sift gave once its rule no longer gives it, and only once."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ import json
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
@@ -23,7 +21,7 @@ from sift.slices.faces.service_rechecking import under_her_line
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person
 from sift.slices.faces.tests.test_clear_groups import known
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -36,14 +34,11 @@ from sift.testing.no_record import without_the_record
 
 pytestmark = pytest.mark.integration
 
-#: Likenesses to her: over her line of 0.50, under it but within the gap a name holds in, and
-#: under the gap twice.
 CLEAR, WITHIN, UNDER, NOTHING = 0.55, 0.47, 0.43, 0.30
 
 
 @pytest.fixture
 async def ada(service: FaceService, store: Store, temp_db: Database) -> str:
-    """Somebody well known, whom nobody looks like: her line is 0.50."""
     service._recorder = WorkbenchStore(temp_db)
     person = await make_person(temp_db, "Ada Lovelace")
     await known(store, service, person)
@@ -67,7 +62,6 @@ async def _unsure(temp_db: Database) -> list[Decision]:
 
 
 async def _standing(temp_db: Database, faces: list[str]) -> set[tuple[object, ...]]:
-    """Who each face is with, its state, who asked and who named, as stored."""
     rows = await temp_db.fetch_all(
         "SELECT id, person_id, attribution, asked_by, named_by FROM face_tracks", ()
     )
@@ -210,8 +204,6 @@ async def test_a_face_named_with_its_group_stands_while_the_group_is_clearly_her
     middle: float | None,
     asked: int,
 ) -> None:
-    """Each face alone is nothing like her: it is the group's middle that named it. A face whose
-    group is gone stands, since nothing says otherwise."""
     pile, faces = await group(
         temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 3, settings
     )
@@ -253,7 +245,6 @@ async def test_nobody_is_asked_where_a_match_may_only_ask(
     settings: Settings,
     ada: str,
 ) -> None:
-    """With the naming line at always-ask there is no number a name could fail."""
     _pile, faces = await group(
         temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 2, settings
     )
@@ -274,7 +265,6 @@ async def test_the_step_marks_no_name_a_library_holds_and_runs_twice_as_once(
     settings: Settings,
     ada: str,
 ) -> None:
-    """A name of Sift's with no confidence in an older library was not given with a group."""
     _pile, faces = await group(
         temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 2, settings
     )

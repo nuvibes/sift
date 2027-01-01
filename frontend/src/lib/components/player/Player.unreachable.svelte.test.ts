@@ -1,9 +1,3 @@
-/*
- * A video whose bytes Sift cannot reach says what a picture in the same state says.
- *
- * The playback plan answers 404 when no copy of the file can be read. The row is still in the
- * library, so the player draws the same page the picture viewer does, never a bare "Not found."
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

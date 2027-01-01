@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files with no place left, kept as rows by the writes that leave them so.
-
-Maintenance offers the files every folder of which has gone, and asking "which files have no
-place" of the library is a walk of every file. So the answer is kept: a trigger on every write
-that can give a file its first place or take its last one moves it in or out of this table, in the
-write's own transaction, and the count is as long as what it counts.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,7 @@ _CREATE = (
     " (asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE) WITHOUT ROWID"
 )
 
-# No conflict clause in a trigger body: the statement that fired it would override it.
+# quirk: SQLite overrides a conflict clause inside a trigger with that of the statement that fired it
 _TRIGGERS = (
     """
 CREATE TRIGGER IF NOT EXISTS placeless_file_added AFTER INSERT ON assets BEGIN
@@ -63,9 +56,6 @@ _FILL = (
     " WHERE NOT EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = a.id)"
 )
 
-#: The placeless files stranded at or before a moment, or at an unknown one. The place is asked
-#: again of each, so a row the triggers kept wrongly can only be too many, never offered. CROSS
-#: JOIN keeps the kept rows outermost, as the planner has no statistics for them.
 STRANDED = """
 SELECT a.id FROM placeless_assets p
 CROSS JOIN assets a ON a.id = p.asset_id

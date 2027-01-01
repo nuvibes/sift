@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A merge of people or of Sites reindexes the files whose text it changed, and only those.
-
-Each test presses the merge, runs the jobs it queued and nothing else, then holds every file's row
-to a fresh whole build: a file the merge changed and did not name would differ there.
-"""
 
 from __future__ import annotations
 
@@ -62,7 +57,6 @@ def _whole_library_jobs(client: TestClient) -> list[dict[str, object]]:
 
 
 def _run_named(client: TestClient) -> list[str]:
-    """Run every queued named reindex, as its job would, and say which files it named."""
     named: list[str] = []
     for row in read(
         db_path(client),
@@ -85,9 +79,6 @@ def _equals_a_fresh_build(client: TestClient) -> list[dict[str, object]]:
 def test_a_people_merge_reindexes_exactly_the_files_whose_names_changed(
     client: TestClient, world: World
 ) -> None:
-    """The person going is on the beach clip, which the survivor is on too, and alone on the
-    private one; the survivor alone is on the walk. The vaulted file carries somebody unrelated
-    and must not be named."""
     sign_in(client)
     keeper, other = new_id(), new_id()
     write(
@@ -118,9 +109,6 @@ def test_a_people_merge_reindexes_exactly_the_files_whose_names_changed(
 def test_a_site_merge_reindexes_exactly_the_files_whose_site_text_changed(
     client: TestClient, world: World
 ) -> None:
-    """TikTok goes into ShortClips. Its `janed` has a twin there, so the twin's own file gains the
-    going username's display name; the beach clip is under both Sites; `solo` moves without a twin.
-    The vaulted file is under a third Site and must not be named."""
     sign_in(client)
     keeper, far = new_id(), new_id()
     twin, other, solo, elsewhere = new_id(), new_id(), new_id(), new_id()
@@ -156,7 +144,6 @@ def test_a_site_merge_reindexes_exactly_the_files_whose_site_text_changed(
 
 
 def _read_steps(path: Path, client: TestClient, *, person: str, site: str) -> int:
-    """The steps the two merges' own reads of their file sets take, on a counting connection."""
 
     async def run() -> int:
         heard: list[StatementRun] = []
@@ -186,8 +173,6 @@ def _read_steps(path: Path, client: TestClient, *, person: str, site: str) -> in
 def test_the_merges_read_of_their_files_costs_the_same_in_a_larger_library(
     client: TestClient, world: World
 ) -> None:
-    """Four hundred files more, each on a person and a username of their own, add nothing to what
-    the merges read to name their files: the reads go by key, sized by the merge."""
     path = db_path(client)
     at_small = _read_steps(path, client, person=world.person, site=world.site)
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's faces screen reaches every face the person has, however many: the total is exact and
-the last page is the oldest faces."""
 
 from __future__ import annotations
 
@@ -14,7 +12,7 @@ from sift.slices.faces.models import Attribution
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import NAMES_THE_FILE, Store
 from sift.slices.faces.tests.conftest import make_person
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -35,7 +33,6 @@ async def crowded(
     clip: Ingested,  # noqa: F811
     settings: Settings,
 ) -> tuple[str, str]:
-    """Somebody with one confirmed face and `MANY` older ones Sift recognized; the oldest's id."""
     person = await make_person(temp_db, "Ada Lovelace")
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 1, settings)
     await service.confirm(faces[0], person)

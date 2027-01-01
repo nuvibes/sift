@@ -1,5 +1,3 @@
-/* One destructive treatment on every settings pane: a row with the name and its sentence on the
- * left and a quiet danger button on the right, which is `ActionRow` with `destructive`. */
 import { words } from '$lib/design/testing.svelte';
 import { readdirSync, readFileSync } from 'node:fs';
 import { flushSync, mount, unmount } from 'svelte';
@@ -9,7 +7,6 @@ import ActionRow from './ActionRow.svelte';
 
 const HERE = 'src/lib/settings-ui';
 
-/** The markup of a pane, comments out, so a note about the rule is not read as a breach of it. */
 function markupOf(file: string): string {
 	const source = readFileSync(`${HERE}/${file}`, 'utf8');
 	return source

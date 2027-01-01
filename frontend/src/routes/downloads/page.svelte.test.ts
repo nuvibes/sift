@@ -1,5 +1,3 @@
-/* The Downloads screen re-reads its list whenever a download moves. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -12,7 +10,6 @@ import { DownloadQueue } from './queue.svelte';
 import { downloadChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../test-setup';
 
-// What the screen reads beside its list, which this file is not about.
 noServerAt(
 	'/api/settings',
 	'/api/settings/interface',
@@ -75,7 +72,6 @@ describe('the list before it has answered', () => {
 		open();
 		expect(host!.textContent).not.toContain(NOTHING);
 		expect(waiting()).not.toBeNull();
-		// Rows on the list's own columns, under the tabs that will stand over them.
 		expect(waiting()!.querySelectorAll('li.line').length).toBeGreaterThan(5);
 		expect(waiting()!.querySelector('li.line')!.querySelectorAll('.cell').length).toBeGreaterThan(
 			2
@@ -93,7 +89,6 @@ describe('the list before it has answered', () => {
 	});
 
 	it('keeps the tabs and the search as tall as they last stood while the list is read', () => {
-		// On a phone the tabs take a second line once their counts are in.
 		localStorage.setItem('sift.room.downloads.narrowing', `136,${window.innerWidth}`);
 		const real = api.get.bind(api);
 		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>

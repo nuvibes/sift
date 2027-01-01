@@ -1,12 +1,3 @@
-/*
- * A sheet is centred on, and capped by, the window BELOW the desktop app's title strip.
- *
- * The strip (`--window-chrome`, zero in a browser) is drawn over the page above every layer, so a
- * sheet centred on the whole window and capped at its whole height would slide under it: a tall
- * sheet (the cookies list, a long cover chooser) would lose its top edge and corners beneath the
- * strip and read as cut off. It happens only in the desktop app, so a browser never shows it.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount } from 'svelte';
 import { readFileSync } from 'node:fs';
@@ -14,7 +5,6 @@ import { resolve } from 'node:path';
 
 import Modal from './Modal.svelte';
 
-/** The shared `.sheet` rule, as the app's stylesheet declares it. */
 function sheetRule(): string {
 	const css = readFileSync(resolve('src/app.css'), 'utf8');
 	const found = /(?:^|\n)\.sheet \{([^}]*)\}/.exec(css);

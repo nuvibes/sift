@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The duplicate screens' other presses: which copy of a file is kept, letting copies go in one
- * press, comparing the library now, and telling files what their copies know. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';

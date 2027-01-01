@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Work from a fast storage goes on while a slow one's lane is full: a job whose first read would
-wait in a full lane gives way (back in the line, marked with the storage), the claim passes such
-rows over while that lane is full and takes them, oldest first, once it has a place; the place
-wakes an idle worker, so nothing polls."""
 
 from __future__ import annotations
 
@@ -37,7 +33,6 @@ DISK = Storage(key="D:\\", remote=False)
 
 @pytest.fixture
 def two_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[StorageLanes]:
-    """A share that reads one file at a time, and a drive with no cap."""
     monkeypatch.setattr(
         lanes_module, "storage_for", lambda path: NAS if "nas" in path.parts else DISK
     )
@@ -51,10 +46,6 @@ def two_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[StorageLanes]:
 async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """Ten jobs on the share queued first, then six on the drive, four workers. Without giving
-    way, three workers wait in the share's lane and the drive's jobs wait behind every share job
-    but the last three; with it, the drive's finish while the share's first is still read. The
-    share's then run oldest first after whichever of the first four won the place, each woken by the place the last one left, with no poll."""
     finished: list[tuple[str, str]] = []
     drive_is_done = asyncio.Event()
 
@@ -81,7 +72,6 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
         return await claim(*args, **kwargs)  # type: ignore[arg-type]
 
     job_queue.claim = counted  # type: ignore[method-assign,assignment]
-    # A minute between polls: only a wake can move the share's work on inside the test.
     pool = WorkerPool(job_queue, concurrency=4, poll_interval=60.0, watchdog=False)
     await pool.start()
     try:
@@ -95,8 +85,6 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
     finally:
         await pool.stop()
     order = [job_id for kind, job_id in finished if kind == "slow"]
-    # The four oldest are claimed together, one by each worker, and which of them reaches the
-    # one place first is theirs to race; every job after that one is taken in the queue's order.
     assert order[0] in slow_ids[:4], "the first into the lane was one of the four claimed together"
     rest = [job_id for job_id in slow_ids if job_id != order[0]]
     assert order[1:] == rest, "the share's jobs, passed over meanwhile, ran oldest first"
@@ -109,8 +97,6 @@ async def test_a_fast_drive_s_work_finishes_while_a_slow_share_s_lane_is_full(
 async def test_a_place_freed_by_a_reader_that_is_no_job_wakes_an_idle_worker(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """Somebody viewing holds the share's one place; the job gives way and its worker goes idle
-    for a minute. The viewer's place coming back wakes it: no poll, no wait for the minute."""
     started = asyncio.Event()
 
     async def slow(context: JobContext) -> None:
@@ -170,7 +156,6 @@ async def test_the_claim_passes_over_a_full_storage_s_rows_and_takes_them_once_i
 async def test_a_storage_with_room_keeps_the_line_s_order(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A row that gave way competes as any other: by urgency, then age."""
     kind = noop_handler("probe")
     first = await job_queue.enqueue(kind, {"n": 1}, priority=50)
     urgent = await job_queue.enqueue(kind, {"n": 2}, priority=10)
@@ -199,8 +184,6 @@ async def test_a_pause_asked_meanwhile_wins(job_queue: JobQueue) -> None:
 async def _family(
     job_queue: JobQueue, files: list[bool], reads: list[str], *, seconds: float = 0.0
 ) -> tuple[str, list[str], list[str]]:
-    """One parent over a share and a drive: a child per file, True for the share's, in this
-    order. Each child records its file once read."""
 
     async def child(context: JobContext) -> None:
         slow = bool(context.payload["slow"])
@@ -221,7 +204,6 @@ async def _family(
 
 
 async def by_name(asset_ids: Sequence[str]) -> dict[str, str]:
-    """The share's files start S, the drive's F; any other is not known."""
     keys = {"S": NAS.key, "F": DISK.key}
     return {one: keys[one[0]] for one in asset_ids if one[0] in keys}
 
@@ -230,12 +212,9 @@ async def by_name(asset_ids: Sequence[str]) -> dict[str, str]:
 async def test_one_family_over_a_share_and_a_drive_finishes_the_drive_s_files_meanwhile(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """A whole-library pass over both, the share's lane held full by somebody viewing: every file
-    on the drive is read while every file on the share waits."""
     reads: list[str] = []
     files = [n % 3 == 0 for n in range(60)]
     top, slow, fast = await _family(job_queue, files, reads)
-    # On the drive, but where it is is not known: it is claimed and read.
     await job_queue.enqueue("probe", {"asset_id": "U1", "slow": False}, parent_id=top)
     fast.append("U1")
     viewing = two_storages.reading(Path("/nas/slow/viewed"))
@@ -260,7 +239,6 @@ async def test_one_family_over_a_share_and_a_drive_finishes_the_drive_s_files_me
 
 
 async def test_the_claim_stays_a_few_seeks_with_rows_given_way(job_queue: JobQueue) -> None:
-    """The rows that gave way are read through their own index, never the table."""
     asked = claim_parameters(WORKER, 0, [], (True, "[]"), None, full=[NAS.key])
     explained = "EXPLAIN QUERY PLAN " + _CLAIM  # nosemgrep: sift-no-string-built-sql
     plan = await job_queue._db.fetch_all(explained, asked)  # nosemgrep: sift-no-string-built-sql
@@ -273,8 +251,6 @@ async def test_the_claim_stays_a_few_seeks_with_rows_given_way(job_queue: JobQue
 async def test_versions_23_and_24_add_the_storage_to_a_library_and_run_twice_unchanged(
     tmp_path: Path,
 ) -> None:
-    """A library at version 22: the column and the indexes come, a second run changes nothing, and
-    version 24 drops the index nothing reads and leaves the rows put off to later out of the other."""
     from sift.kernel.db import Database
 
     database = Database(tmp_path / "jobs.sqlite3")
@@ -314,7 +290,6 @@ async def test_versions_23_and_24_add_the_storage_to_a_library_and_run_twice_unc
 
 
 def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
-    """A task it started waits as today, and once a read began the job reads on."""
 
     async def run() -> list[str]:
         lanes = StorageLanes(network_reads_at_once=1, seek_penalty=lambda _storage: False)
@@ -345,7 +320,6 @@ def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
                 await waiting
 
         async def reads_on() -> None:
-            """A job past its first read waits in the lane for its second, as today."""
             again = asyncio.Event()
             with lanes_module.may_give_way():
                 async with lanes.reading(Path("/nas/first")):
@@ -387,7 +361,6 @@ def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
 async def test_a_give_way_the_fence_refuses_is_lost_and_writes_nothing(
     job_queue: JobQueue, error: Exception
 ) -> None:
-    """The job stopped being this worker's while it gave way: the row stays as its holder left it."""
     noop_handler("probe")
     first = await job_queue.enqueue("probe", {"asset_id": "S00001"})
     claimed = await job_queue.claim(WORKER)

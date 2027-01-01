@@ -1,18 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A catalog at its baseline (version 70) is brought to this build's by the steps written since.
-
-Each step adds what an older catalog lacks: a tag's one parent, the mark that keeps a thing out of
-swaps, the two cover columns, the logo pack's mark on a Site and the act that made a tag. A catalog
-this build makes has every one, so the test takes them off again, with the triggers and indexes
-that name them, and replays every step from the baseline: the columns come back, and the triggers
-the steps and the boot's own checks write are this build's.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: the ledger and the stash-boxes' tables the later steps read.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import default_covers, edited, schema
@@ -24,7 +15,6 @@ pytestmark = pytest.mark.anyio
 
 BASELINE = 70
 
-#: What a catalog at the baseline does not have, by the step that adds it.
 LATER_COLUMNS = (
     ("tags", "parent_id"),
     ("people", "keep_from_swaps"),
@@ -49,12 +39,9 @@ LATER_INDEXES = (
 
 
 async def _as_at_the_baseline(connection: Connection) -> None:
-    """Every later column off, after what names it: SQLite drops no column a trigger or an index
-    still reads. The file-editing feature's table goes too, since a library may never have had it."""
     for statement in default_covers.drop_triggers():
         await connection.execute(statement)
     for name in edited.TRIGGERS:
-        # Names from this build's own list: nothing from outside reaches the text.
         # nosemgrep: sift-no-string-built-sql
         await connection.execute(f"DROP TRIGGER IF EXISTS {name}")
     for name in LATER_INDEXES:
@@ -98,8 +85,6 @@ async def test_a_catalog_at_its_baseline_is_brought_up_by_every_step_since(
 
 
 async def test_a_catalog_at_89_lets_go_of_a_row_whose_parent_is_gone(temp_db: Database) -> None:
-    """Step 90: a filing whose tag is gone goes, as its key's cascade says; a cover whose file is
-    gone is emptied, as its key's SET NULL says; nothing else moves."""
     await temp_db.initialize_schema()
     kept, gone, tag, person = new_id(), new_id(), new_id(), new_id()
     async with temp_db.write() as connection:

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Choosing what to offer: each sheet's own list, what is picked and taken back, what is bound out
- * for a guest's offer, and the way a swap goes. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

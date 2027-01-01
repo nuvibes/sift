@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Activity screen's routes answer with: a page of work, its rows, and its passes."""
 
 from __future__ import annotations
 
@@ -124,49 +123,25 @@ class JobView(Wire):
     id: str
     parent_id: str | None
     type: str
-    #: What this job is called on screen, from the declaration beside its handler.
     name: str
-    #: The file or folder it is about, or null for whole-library work that is about no one thing.
     subject: str | None
-    #: The file that name belongs to, when it is a file. What it is for is the link on a finished
-    #: row: work that has ended is work whose result somebody wants to look at, and the name is the
-    #: thing on the row they would reach for. Null for a folder, and null while the file is gone.
     subject_id: str | None = None
     state: JobState
     progress: float
     attempts: int
     max_attempts: int
     error: MayQuoteAPath | None
-    #: What the job did, when it has something to say a progress bar cannot. Mostly absent.
     note: MayQuoteAPath | None
-    #: When a job becomes eligible to be taken, as unix SECONDS, or null for one eligible now.
     run_after: int | None
-    #: WHERE IT IS IN THE LINE: 1 is the next job a free worker takes. Null for anything not
-    #: waiting in the line (running, finished, blocked, or waiting for its moment), because
-    #: those are not positions and a nought would read as "next".
-    #: Counted in the order the queue is claimed in, so it can go UP as well as down.
     position: int | None = None
     created_at: int
     updated_at: int
-    #: The family folded under this row, on a folded page only (`?fold=true`); null on every other
-    #: read. See `StepSummary`.
     steps: StepSummary | None = None
-    #: Parked until somebody gives the password (`WaitingForPassword`): `error` is the sentence that
-    #: says what is sealed, and the row offers the password field beside it. False for every other
-    #: wait, which keeps its own words and its own door.
     waits_for_password: bool = False
-    #: Why it failed, in one line (see `FailureLine.reason`); null for a row that did not fail.
     reason: MayQuoteAPath | None = None
-    #: How a done row ended, or null where it did what it was asked: it left some of its work
-    #: (`partly`), had none (`nothing_to_do`), or was about what has left the library
-    #: (`no_longer_applies`). `note` says which files and why.
     ending: Ending | None = None
-    #: When it starts and what it waits for, on a queued row whose moment is still ahead (its own, or
-    #: the start of the quiet hours it waits for); null on every other.
     later: Later | None = None
-    #: The files and folders its lines name, for the row to link; null on most.
     names: RowNames | None = None
-    #: Whether it runs on only to finish what it has in hand, with a pause waiting for it.
     pausing: bool = False
 
 
@@ -208,9 +183,6 @@ class KindOfWork(Wire):
         "where nothing can count it: the folder walk, which has no record of a file nobody has "
         "seen yet.",
     )
-    # No rate of finished jobs is sent: a client dividing "files left" by it would be a second
-    # estimate of time remaining beside the one a pass's record carries from the ledger
-    # (`TaskRecord.ends`). A family with no pace yet says nothing about time.
 
 
 class PartOfWork(Wire):
@@ -320,9 +292,6 @@ class RunsLeft(Wire):
 class JobsPage(Wire):
     jobs: list[JobView]
     total: int
-    #: Every ROW the list could draw, by its own state: a step of a run counted on its own. What
-    #: the bulk actions act on and say ("Clear the 1,200 canceled"), which is rows. Not the
-    #: tallies above the list, which are `tallies`.
     counts: dict[str, int]
     tallies: dict[str, int] = Field(
         default={},
@@ -343,27 +312,11 @@ class JobsPage(Wire):
         description="The one failed run, where `tallies` counts exactly one, whichever page or "
         "state is asked for.",
     )
-    #: The same tally split by kind of work, for the summary bars above the table.
-    #:
-    #: The whole queue, not the page: with fifty rows on screen and the queue holding tens of
-    #: thousands, a count of the page is a number nobody asked for (see `counts` below).
     by_type: dict[str, dict[str, int]]
-    #: What each kind in `by_type` is called on screen, from the declaration beside its handler: the
-    #: choices of the list's Type narrowing, which has no row to read a name off for a kind that is
-    #: not on the page in hand.
     names: dict[str, str] = Field(default={})
-    #: The kinds in `by_type` this version of Sift has no handler for: rows older releases left
-    #: in the table. The Type choice offers them as ONE entry, "Runs from older versions" (`?older=true`),
-    #: never by their stored ids, and `names` does not name them.
     older: list[str] = Field(default=[])
-    #: What each kind of job has to do IN THE CURRENT RUN, and how fast it is going.
-    #:
-    #: The batch, not every row the table remembers (`by_type`): everything created since the
-    #: oldest unfinished, due job, so the queue draining completely starts a new one.
     work: dict[str, KindOfWork]
-    #: The long passes, each with the kinds it is made of and its estimate of time left.
     families: dict[str, PassView] = Field(default={})
-    #: The housekeeping beside them, in the order the screen draws it. See `Chore`.
     housekeeping: list[Chore] = Field(default=[])
     importing: Importing = Field(
         default_factory=lambda: Importing(), description="What the line over a wall says."

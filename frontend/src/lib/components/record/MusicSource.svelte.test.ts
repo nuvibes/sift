@@ -1,10 +1,3 @@
-/* The line under a file's Music field that says where the song's name came from.
- *
- * One case per source, because each is its own sentence and each is somebody's reading of where a
- * fact came from: a Site's page (named, or "the download page" where no one Site can be named),
- * AcoustID, another file (a link, or "another file" where this account may not see it). A typed
- * name draws nothing, and only a shared name offers Undo.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import MusicSource from './MusicSource.svelte';
@@ -65,7 +58,6 @@ it('offers Undo on a shared name, through the door it is handed', () => {
 	const onundo = vi.fn();
 	drawn({ source: 'shared', from: { id: 'asset-7', name: 'Golden hour' }, onundo });
 
-	// The button wears the undo glyph beside its word; `words` reads the word alone.
 	const undo = [...host.querySelectorAll('button')].find((one) => words(one) === 'Undo');
 	expect(undo).toBeDefined();
 	undo?.click();

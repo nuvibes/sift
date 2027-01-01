@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Importing a folder of reference pictures, one folder per person."""
 
 from __future__ import annotations
 
@@ -48,12 +47,10 @@ router = APIRouter(tags=["faces"])
 
 
 def _stage(destination: Path, body: bytes) -> None:
-    """Put one uploaded file into the scratch tree, making the folders above it."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(body)
 
 
-#: The folder import's body, described by hand because the route reads it itself.
 _FOLDER_BODY = {
     "required": True,
     "content": {
@@ -72,20 +69,11 @@ _FOLDER_BODY = {
 
 @dataclass(frozen=True, slots=True)
 class FolderUpload:
-    """What a folder import sent: every file with the path it had."""
-
     files: list[StarletteUpload]
 
 
 async def _read_folder_form(request: Request) -> AsyncIterator[FolderUpload]:
-    """The files of a folder import, read under this route's own caps.
-
-    Read here rather than declared as parameters: the framework parses a declared form with the
-    parser's default of a thousand files, which refuses any real gallery before the route runs, and
-    it has no way to be told otherwise. One file over the cap is let through the parser so that the
-    route's own check answers it, in words that say to import in parts. The form is closed once the
-    answer has gone, which removes the spooled copies of every file.
-    """
+    # quirk: FastAPI parses a declared form with the default cap of a thousand files, and cannot be told another
     try:
         form = await request.form(max_files=folder_import.MAX_FOLDER_FILES + 1, max_fields=8)
     except StarletteHTTPException as error:
@@ -105,21 +93,6 @@ async def _read_folder_form(request: Request) -> AsyncIterator[FolderUpload]:
 
 
 def _safe_relative(name: str) -> PurePosixPath | None:
-    """The path inside the chosen folder that this upload claims, or None if it claims nothing safe.
-
-    A browser sends the path a file had on the machine it came from, and that string arrives from
-    the client, so it is a request, not a fact. Absolute paths, `..` in any position and drive
-    letters are refused outright rather than sanitized, because a name that had to be repaired is a
-    name whose author was not describing a file inside the folder they chose.
-
-    Backslashes become separators first: the same folder chosen on Windows arrives with them, and
-    treating one as an ordinary character would turn a nested path into a single very odd filename.
-
-    Worth being precise about what the path type does before any of this runs, so the checks are not
-    read as doing more than they do: it absorbs a doubled separator and a leading `./` on its own,
-    and both name the same file inside the folder anyway. What is left for the checks below is the
-    part that would actually escape.
-    """
     cleaned = PurePosixPath(name.replace("\\", "/"))
     if cleaned.is_absolute() or not cleaned.parts:
         return None
@@ -131,15 +104,7 @@ def _safe_relative(name: str) -> PurePosixPath | None:
 
 
 def _drop_the_chosen_folder(paths: Sequence[PurePosixPath]) -> list[PurePosixPath]:
-    """Strip the wrapper directory a browser puts in front of everything, when there is exactly one.
-
-    Choosing a folder called `Gallery` sends every file as `Gallery/Ada/one.jpg`, so what arrives is
-    one folder containing the people rather than a folder of people. Removing it is what makes the
-    thing somebody picked mean what they thought it meant.
-
-    Only when every path shares the same first part AND has something after it. Two top-level names
-    means they picked several folders, and stripping one of them would silently merge two people.
-    """
+    # quirk: A browser puts the chosen folder's own name in front of every path it sends
     if not paths:
         return []
     first = {path.parts[0] for path in paths}
@@ -156,15 +121,11 @@ def _too_many_files() -> str:
 
 
 def _unstage(folder: Path) -> None:
-    """Remove a staged upload that never became a task."""
-    # A folder this route made under Sift's own cache a moment ago.
     # nosemgrep: sift-no-file-removal-outside-delete-trash
     shutil.rmtree(folder, ignore_errors=True)
 
 
 async def _queue_import(queue: JobQueue, viewer: Viewer, payload: dict[str, object]) -> str:
-    """The task that reads the folder. One attempt: a run that stopped part way says so, rather
-    than reading an hour of pictures again on its own."""
     return await queue.enqueue(FACE_FOLDER_IMPORT, payload, requested_by=viewer.id, max_attempts=1)
 
 
@@ -220,9 +181,7 @@ async def import_reference_folder_by_path(
     openapi_extra={"requestBody": _FOLDER_BODY},
 )
 async def import_reference_folder(
-    # FIRST, before the form: dependencies run in the order they are declared, and a body read
-    # ahead of the door answers a locked session or a guest about the body (422) instead of
-    # refusing them, and spools their upload to disk before saying no.
+    # quirk: FastAPI runs a route's dependencies in the order its parameters are declared
     viewer: Annotated[Viewer, Depends(require_admin)],
     upload: Annotated[FolderUpload, Depends(_read_folder_form)],
     service: Annotated[FaceService, Depends(_service)],
@@ -240,7 +199,6 @@ async def import_reference_folder(
     files = upload.files
     claimed = [(_safe_relative(one.filename or ""), one) for one in files]
     if any(path is None for path, _ in claimed):
-        # Refused whole: a run that dropped files would report a person as thin for Sift's reason.
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "One of those files isn't inside the folder you chose."
         )
@@ -249,8 +207,6 @@ async def import_reference_folder(
 
     sent_paths = [path for path, _ in claimed if path is not None]
     paths = _drop_the_chosen_folder(sent_paths)
-    # The chosen folder's own name, where the browser put one in front of everything: what the
-    # people it holds say they came from. None where several were chosen together.
     named = sent_paths[0].parts[0] if sent_paths and paths != sent_paths else None
     root = Path(
         await asyncio.to_thread(
@@ -261,7 +217,6 @@ async def import_reference_folder(
         written = 0
         for path, sent in zip(paths, [one for _, one in claimed], strict=True):
             if len(path.parts) < 2:
-                # A loose file at the top level belongs to nobody, skipped (a Mac's `.DS_Store`).
                 continue
             body = await sent.read()
             written += len(body)
@@ -270,8 +225,6 @@ async def import_reference_folder(
                     status.HTTP_413_CONTENT_TOO_LARGE,
                     "That folder is too large. Import it in smaller parts.",
                 )
-            # Off the loop: a request that writes a gallery from the loop stops every other
-            # request and every stream for the lot.
             await asyncio.to_thread(_stage, root / Path(*path.parts), body)
         job_id = await _queue_import(
             queue, viewer, {"staged": root.name, **({"named": named} if named else {})}
@@ -288,7 +241,6 @@ class LeftOutFiles(Wire):
     folders to check."""
 
     reason: str
-    #: What they are, to follow their count ("photos facing away").
     words: str
     files: list[str]
 

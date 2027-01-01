@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The groups clearly somebody's, named by a pass without a question."""
 
 from __future__ import annotations
 
@@ -23,22 +22,12 @@ from sift.slices.faces.store_kept import Near, Refusals
 
 log = get_logger(__name__)
 
-#: The first and the most faces named per turn at the writer.
 _NAMED_FIRST_PAGE = 50
 _NAMED_PER_WRITE = 500
 
 
 class ClearGroupsMixin(MayBeMixin):
-    """Naming a group with nobody asked, where its likeness leaves no question."""
-
     async def name_clear_groups(self, *, run: str | None = None) -> int:
-        """Name every group clearly somebody's without asking, one receipt a person. How many faces.
-
-        Only for the group's closest person, one with enough pictures of their own whom nobody
-        else looks like. A
-        group with a face whose name an Undo took off is never named here again. `run` names the
-        pass on each receipt, as `rematch` does.
-        """
         await self._require_enabled()
         await self.refresh_near()
         named = 0
@@ -54,12 +43,9 @@ class ClearGroupsMixin(MayBeMixin):
         return named
 
     async def _clear_groups(self) -> dict[str, list[str]]:
-        """The groups over the naming line, by their closest person."""
         configured = await self.configuration()
-        # Their own pictures alone, so somebody known by starters has none.
         held = await self._references_for(configured.groups, configured.recognizer)
         known, alike = held.counts, held.gallery.look_alikes
-        # Their refusals are still moving, and the merge asks for a re-match when it is done.
         merging = set(held.going.values())
         closest: dict[str, Near] = {}
         for one in await self._store.near_rows():
@@ -76,7 +62,6 @@ class ClearGroupsMixin(MayBeMixin):
         ]
         piles = [one.pile_id for one in clear]
         unnamed = await self._store.unnamed_of(piles)
-        # No viewer: `all` counts every refusal, whoever may be shown the file.
         refused = await self._store.refusals_by_pile(piles, "", reveal=True)
         found: dict[str, list[str]] = {}
         for one in clear:
@@ -86,7 +71,6 @@ class ClearGroupsMixin(MayBeMixin):
         return found
 
     async def _faces_to_name(self, piles: Sequence[str], person_id: str) -> list[StoredTrack]:
-        """The faces of these groups that take the name: none refused as her."""
         taken_back = await self._store.group_names_taken_back(person_id)
         refused = await self._store.refused_tracks(piles, person_id)
         return [
@@ -100,7 +84,6 @@ class ClearGroupsMixin(MayBeMixin):
     async def _name_clearly(
         self, person_id: str, faces: Sequence[StoredTrack]
     ) -> list[StoredTrack]:
-        """Put the name on these faces a page at a time. The faces it landed on."""
         landed: set[str] = set()
         pacer = PagePacer(_NAMED_FIRST_PAGE, most=_NAMED_PER_WRITE)
         start = 0
@@ -132,7 +115,6 @@ class ClearGroupsMixin(MayBeMixin):
     async def _record_clear_groups(
         self, person_id: str, named: Sequence[StoredTrack], *, run: str | None
     ) -> None:
-        """The receipt for one person's groups named by a pass."""
         name = await self._store.person_name(person_id)
         if self._recorder is None or name is None:
             return
@@ -162,7 +144,6 @@ class ClearGroupsMixin(MayBeMixin):
                         "person_id": person_id,
                         "track_ids": [track.id for track in named],
                         "reference_pictures": len(pictures),
-                        # Which pictures: see `take_back_recognitions`.
                         "rested_on": pictures,
                         **({"run": run} if run else {}),
                         "link": {

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces that put somebody on a file, un-named and named again inside another feature's write.
-
-A name left on a face goes on saying she is in the file, and the next pass over it puts her back,
-so taking her off the file takes these names too. Works with recognition switched off, since the
-names it found stand either way.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +36,6 @@ _REFUSE = (
     " SELECT value, ?, ? FROM json_each(?) WHERE true"
     " ON CONFLICT(track_id, person_id) DO NOTHING RETURNING track_id"
 )
-#: Each face's clearest description, which a name and a refusal are both remembered by.
 _CLEAREST = (
     "SELECT t.id AS id, t.asset_id AS asset_id, d.embedding AS embedding,"
     " (SELECT s.recognizer FROM face_scans AS s WHERE s.asset_id = t.asset_id) AS recognizer"
@@ -54,14 +47,12 @@ _REMEMBER_REFUSED = (
     "INSERT INTO face_rejected (id, asset_id, person_id, embedding, recognizer, created_at)"
     " VALUES (?, ?, ?, ?, ?, ?)"
 )
-#: `store_records._RETIRE_STARTERS`, naming the ones it retired.
 _RETIRE = (
     "UPDATE face_references SET retired_at = ?"
     " WHERE person_id = ? AND origin = 'seed' AND retired_at IS NULL RETURNING id"
 )
 
 _CONFIRMATION_COLUMNS = ("id", "embedding", "recognizer", "created_at")
-#: `+person_id` keeps the search on the files, not on every face she has ever been confirmed on.
 _FORGET_CONFIRMED = (
     "DELETE FROM face_confirmations WHERE +person_id = ?"
     " AND asset_id IN (SELECT value FROM json_each(?)) RETURNING *"
@@ -88,7 +79,6 @@ _FOUND_AS = (
     "SELECT track_id, successor_id FROM face_successors"
     " WHERE track_id IN (SELECT value FROM json_each(?))"
 )
-#: Only a face nobody has named since: a newer answer stands.
 _NAME_AGAIN = (
     "UPDATE face_tracks SET person_id = ?, confidence = ?, attribution = ?, attributed_at = ?,"
     " asked_by = ?, named_by = ? WHERE id = ? AND person_id IS NULL RETURNING id"
@@ -113,22 +103,17 @@ _CLAIM_AGAIN = (
 
 
 class NamesOnFiles:
-    """`kernel.seams.FileFacesSeam`, over the face tables."""
-
     def __init__(self, store: Store, *, queue: JobQueue) -> None:
         self._store = store
         self._queue = queue
 
     async def named_in(self, asset_id: str) -> dict[str, int]:
-        """How many faces in this file name each person."""
         rows = await self._store.database.fetch_all(_NAMED_IN, (asset_id, *_NAMES_THE_FILE))
         return {str(row["person_id"]): int(row["faces"]) for row in rows}
 
     async def unname_on(
         self, connection: Connection, person_id: str, asset_ids: Sequence[str]
     ) -> FacesUnnamed:
-        """Refuse every face naming this person in these files, as a No on each face would, and
-        answer what went, whole, for `name_again_on`."""
         out = FacesUnnamed()
         files = json.dumps(list(asset_ids))
         hers = list(await connection.execute_fetchall(_HERS, (files, person_id, *_NAMES_THE_FILE)))
@@ -141,14 +126,12 @@ class NamesOnFiles:
             out.files.append(str(row["asset_id"]))
             out.keep(_kept("face_tracks", row, _TRACK_COLUMNS), row["asset_id"], row["id"])
         out.starters.extend(await self._refuse_on(connection, person_id, faces, clearest))
-        # Every name remembered for her in these files, or the next scan puts one back.
         face_of = {
             (str(row["asset_id"]), bytes(row["embedding"])): face for face, row in clearest.items()
         }
         for row in await connection.execute_fetchall(_FORGET_CONFIRMED, (person_id, files)):
             face = face_of.get((str(row["asset_id"]), bytes(row["embedding"])))
             out.keep(_kept("face_confirmations", row, _CONFIRMATION_COLUMNS), row["asset_id"], face)
-        # A picture is hers by its digest, so one filed by hand from the same picture goes too.
         shown: dict[str, str] = {}
         for row in await connection.execute_fetchall(_PICTURES_OF, (faces,)):
             shown.setdefault(str(row["crop_digest"]), str(row["track_id"]))
@@ -165,7 +148,6 @@ class NamesOnFiles:
     async def _refuse_on(
         self, connection: Connection, person_id: str, faces: str, clearest: Mapping[str, Row]
     ) -> list[str]:
-        """The refusals and their memory by description. The starters a No retires."""
         when = now_ms()
         rows = await connection.execute_fetchall(_REFUSE, (person_id, when, faces))
         written = [clearest[one] for row in rows if (one := str(row["track_id"])) in clearest]
@@ -189,9 +171,6 @@ class NamesOnFiles:
         *,
         claiming: Collection[str],
     ) -> tuple[int, int]:
-        """Put back what `unname_on` kept, on every face nobody has named since: how many faces
-        and names remembered with no face, and how many of her pictures. `kept` is of
-        files still in the library, and `claiming` those whose filing goes back too."""
         tracks = {str(one["face"]): one for one in kept if one["table"] == "face_tracks"}
         now_as = {one: one for one in tracks}
         for row in await connection.execute_fetchall(_FOUND_AS, (json.dumps(list(tracks)),)):
@@ -225,7 +204,6 @@ class NamesOnFiles:
             if one["table"] != "face_confirmations" or (was is not None and was not in back):
                 continue
             if was is not None and back[str(was)] != was:
-                # A rescan described the face anew, so the name is remembered by that.
                 found_again.append(back[str(was)])
                 continue
             put = await connection.execute(
@@ -249,20 +227,16 @@ class NamesOnFiles:
         return len(back) + lone, pictures
 
     async def settled(self, asset_ids: Sequence[str]) -> None:
-        """After either write: where each file stands, and its People beside its faces."""
         held = await self._store.tracks_in_files(asset_ids)
         await self._store.set_statuses({one: _standing(tracks) for one, tracks in held.items()})
         await self._store.reconcile_people_of(asset_ids)
 
     async def pictures_back(self, person_id: str, starters: Sequence[str]) -> None:
-        """After an Undo that put faces back: her starters where they are all Sift has of her, and
-        the re-match a gallery that gained pictures asks for."""
         await self._store.bring_back_starters(person_id, starters)
         await ask_for_rematching(self._queue)
         log.info("faces.names_on_files.put_back", person_id=person_id)
 
 
 def _row_of(one: Mapping[str, object]) -> dict[str, object]:
-    """One kept row's columns, its bytes as bytes."""
     held = one["row"]
     return {name: _value(value) for name, value in held.items()} if isinstance(held, dict) else {}

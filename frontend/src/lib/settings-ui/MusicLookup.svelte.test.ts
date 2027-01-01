@@ -1,5 +1,3 @@
-/* Song names on the Music section: the one switch that sends a file's sound to AcoustID. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -21,7 +19,6 @@ import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
 import { COPY, MusicLookup as Lookup } from './music-lookup.svelte';
 
-/* The server's declarations, word for word as `slices/music/settings.py` registers them. */
 const DISCLOSURE =
 	"Sends a fingerprint of the file's sound and its length to AcoustID, never the file. Off unless you turn it on.";
 
@@ -42,20 +39,17 @@ const ROUTE: SettingEntry = {
 	help: 'Choose a tunnel you added under Sites, or Direct to connect without one.'
 };
 
-/* The whole wire shape: a fixture without `key_ready` is a key that cannot be opened. */
 const OFF = { on: false, key_set: false, key_ready: false, route: null };
 const KEYED = { on: false, key_set: true, key_ready: true, route: null };
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-/* The reader the block was handed, so a test can read what it holds. */
 let current: Lookup | null = null;
 
 function drawnLookup(): Lookup {
 	expect(current).not.toBeNull();
 	return current as Lookup;
 }
-/* The sub-page the pane draws over itself: the route lives on it. */
 let page: Record<string, unknown> | null = null;
 
 async function settle(): Promise<void> {
@@ -68,8 +62,6 @@ async function settle(): Promise<void> {
 }
 
 async function shown(state: Record<string, unknown> = OFF): Promise<HTMLElement> {
-	/* Answered per route: the block reads the tunnels too, to name the ways out, and a catch-all
-	   shape handed to that read puts an object where a list goes. */
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
 		if (path.startsWith('/tunnels')) return [] as never;
 		if (path.startsWith('/download-routes'))
@@ -125,19 +117,14 @@ it("is off out of the box, under the server's own sentence saying what it sends"
 	expect(toggle, 'the switch is not drawn').not.toBeNull();
 	expect(toggle?.getAttribute('aria-checked')).toBe('false');
 
-	// The disclosure, word for word, in the shaded status box under the switch rather than behind
-	// "More about": it is what this switch sends off the device, and the reason it is off.
 	const box = host.querySelector('.recognition-note');
 	expect(box, 'the status is not in the Recognition box').not.toBeNull();
 	expect(box?.textContent).toContain(COPY.status.off);
 	expect(box?.querySelector('.more p')?.textContent?.trim()).toBe(DISCLOSURE);
-	// The switch opens the block: no heading or paragraph stands before it.
 	const block = host.querySelector('[id="music.acoustid"]')?.closest('section');
 	expect(block?.querySelector('.lede')).toBeNull();
 });
 
-/* Where the switch stands is said under it, and what stands between On and anything being sent
-   (no key, or a key locked by a restart) is named there rather than left to be worked out. */
 it('says where the switch stands in the Note under it', async () => {
 	for (const [state, said] of [
 		[OFF, COPY.status.off],
@@ -240,7 +227,6 @@ it('offers no test until there is a key to test', async () => {
 
 it('draws the route on the pane, the last row under the switch, starting from your own connection', async () => {
 	await shown();
-	// No page one level in for one row: the route is on the pane, in the switch's group.
 	expect([...host.querySelectorAll('button')].map((one) => one.textContent?.trim())).not.toContain(
 		'Edit'
 	);
@@ -276,7 +262,6 @@ it('puts the switch back when the server refuses it', async () => {
 });
 
 it('asks AcoustID about nothing itself: the lookup is a task, pressed on Tasks', async () => {
-	/* Turning the switch on says what MAY be sent. */
 	const OWED = { on: true, key_set: true, key_ready: true, route: null, owed: 12 };
 	const post = vi.spyOn(api, 'post');
 	await shown(OWED);
@@ -289,8 +274,6 @@ it('asks AcoustID about nothing itself: the lookup is a task, pressed on Tasks',
 });
 
 it('reads its counts again as the work moves, on the work bell and the library bell', async () => {
-	/* A block that re-read only when a setting moved would leave the count beside the lookup
-	 * task standing still through a whole run. */
 	let owed = 63;
 	await shown({ on: true, key_set: true, key_ready: true, route: null, owed });
 	const lookups = () =>

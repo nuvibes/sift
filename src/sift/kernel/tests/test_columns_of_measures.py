@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel's video codec, resolution and file size columns read off stored counts, whole
-and per kind of file: the same columns the files give after every kind of write, for every viewer,
-and filled after start-up from where a stop left them."""
 
 from __future__ import annotations
 
@@ -30,8 +27,6 @@ pytestmark = pytest.mark.anyio
 
 _FACETS = ("vcodec", "resolution", "size")
 
-#: (vcodec, width, height, size_bytes), one per file in turn: each band, a mixed-case codec, an
-#: empty one and none, and a file never measured.
 _MEASURES: tuple[tuple[Any, ...], ...] = (
     ("H264", 1920, 1080, 52_428_800),
     ("hevc", 3840, 2160, 6_442_450_944),
@@ -55,8 +50,6 @@ async def measured(db: Database, access: Repository, world: World, actors: Actor
 
 
 async def columns_agree(access: Repository, actors: Actors) -> None:
-    """Each column read its own way equals the one the counted statement gives, unfiltered and
-    under each set of kinds."""
     asked = [(AssetFilter(), AssetFilter(where=_ALWAYS))]
     for kinds in _KIND_SETS:
         kind = Where("media_type", kinds)
@@ -137,7 +130,6 @@ async def test_the_counts_are_the_facts_after_every_kind_of_write(
 
 
 async def _unfilled(temp_db: Database) -> None:
-    """The counts as an upgraded library has them: none, the fill not begun."""
     async with temp_db.write() as connection:
         for kind in bm.BY_MEASURE_KINDS:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
@@ -170,8 +162,6 @@ async def test_a_library_at_version_thirty_keeps_its_counts_and_fills_after_star
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The version 31 step: the marker at nothing held, nothing rebuilt, and run again it changes
-    nothing; the triggers made again at the start and the fill make the counts whole."""
     await measured(temp_db, access, world, actors)
     async with temp_db.write() as connection:
         for kind in bm.BY_MEASURE_KINDS:
@@ -202,10 +192,7 @@ async def test_a_library_at_version_thirty_keeps_its_counts_and_fills_after_star
 async def test_a_library_at_version_forty_four_counts_its_sizes_again_in_thousands(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """The version 45 step: a size counted under the band it was in before is dropped and counted
-    again after start-up, and meanwhile the column is read from the files."""
     files = await measured(temp_db, access, world, actors)
-    # A gigabyte as it is said on screen, which 1,024s put under the band below.
     await temp_db.execute("UPDATE assets SET size_bytes = 1000000000 WHERE id = ?", (files[3],))
     async with temp_db.write() as connection:
         await connection.execute(

@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every store that holds an asset id has a way of letting go of it.
-
-A column holding an asset id is cleared when the asset ends by one of: a foreign key to `assets`
-(`foreign_keys` is on for every connection); a registration in `kernel/forgetting.py`, for a store
-no key can reach (a virtual table takes none); a place on `KEEPS_ITS_IDS`, for a row still true
-after the file has gone; or a place on `SCRATCH`, for a table emptied inside the write that fills
-it. Otherwise a removed file stays findable in an index while every total looks right.
-
-Out of scope: `acl_grants.object_id`, polymorphic and cleared by `forget_object`; and files on a
-disk, which a database gate cannot see.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every store registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import viewer_words
 from sift.kernel.db import Database
 from sift.kernel.forgetting import declared_tables
@@ -28,8 +17,6 @@ pytestmark = pytest.mark.gate
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: Tables that hold an asset id on purpose and are not cleared when the asset ends: each entry says
-#: why a row about a file is still TRUE after the file has gone. It stays short.
 KEEPS_ITS_IDS: dict[str, str] = {
     "file_transfers": (
         "A move between disks in flight: finished or taken back at the next start, then removed. A "
@@ -108,8 +95,6 @@ KEEPS_ITS_IDS: dict[str, str] = {
     ),
 }
 
-#: Tables a trigger empties of a file in the write that removes it: a row of its own, deleted by an
-#: `AFTER DELETE` trigger on `assets` or on a table that `assets` cascades into.
 CLEARED_BY_TRIGGERS: dict[str, str] = {
     "asset_title_rows": (
         "The title index's row for a file, deleted with the file (`asset_titles_removed`)."
@@ -141,8 +126,6 @@ CLEARED_BY_TRIGGERS |= {
     )
 }
 
-#: Tables that hold an asset id only inside one write: staged and emptied before it commits. The
-#: module that creates one must also hold an unconditional `DELETE FROM` it.
 SCRATCH: dict[str, str] = {
     "visibility_pending": (
         "The pairs a visibility recompute is working on. Staged at the start of the write, read "
@@ -177,14 +160,10 @@ _CREATES = "CREATE TABLE IF NOT EXISTS {table}"
 
 
 def emptied_in(source: str, table: str) -> bool:
-    """Whether this source empties the whole table: a `DELETE FROM` it that ends the statement (a
-    quote or a semicolon), since a `WHERE` on the next line is not an emptying."""
     return re.search(rf"DELETE\s+FROM\s+{re.escape(table)}\s*[\"';]", source) is not None
 
 
 def _emptied_where_created(table: str) -> bool:
-    """The module that creates the table is the one that empties it: elsewhere it would be a wipe,
-    not the scratch discipline."""
     creates = _CREATES.format(table=table)
     for path in SOURCE.rglob("*.py"):
         if "tests" in path.parts:
@@ -196,7 +175,6 @@ def _emptied_where_created(table: str) -> bool:
 
 
 def _holds_an_asset_id(column: str) -> bool:
-    """Whether a column name says it holds an asset id: `asset_id`, or ending `_asset_id`."""
     return column == "asset_id" or column.endswith("_asset_id")
 
 
@@ -204,15 +182,11 @@ _TABLES = (
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
 )
 
-# The pragma FUNCTION, which takes `?`: the `PRAGMA table_info(x)` statement takes no bound
-# parameter, and no SQL in Sift pastes a name into a string.
 _KEYS_OF = 'SELECT "from", "table" FROM pragma_foreign_key_list(?)'
 _COLUMNS_OF = "SELECT name FROM pragma_table_info(?)"
 
 
 async def keyless_columns(database: Database) -> dict[str, list[str]]:
-    """Every table in this database holding an asset id no foreign key reaches, read off a real
-    database: a table rebuilt by a later migration can lose a key its `CREATE TABLE` shows."""
     found: dict[str, list[str]] = {}
     tables = await database.fetch_all(_TABLES)
     for row in tables:
@@ -236,9 +210,6 @@ _DELETE_TRIGGERS = (
 
 
 async def cleared_by_a_trigger(database: Database) -> set[str]:
-    """Tables an `AFTER DELETE` trigger in this database deletes from by the asset id of the row
-    it saw go (`old.id` on `assets`, `old.asset_id` on a table keyed to it), or by the word
-    index's row for the file (`old.fts_rowid` on `assets_fts_rows`, which goes with the file)."""
     bodies = [str(row["sql"]) for row in await database.fetch_all(_DELETE_TRIGGERS)]
     return {
         table
@@ -252,8 +223,6 @@ async def cleared_by_a_trigger(database: Database) -> set[str]:
     }
 
 
-#: A virtual table's definition in the source: `semantic_frames` is made on first need, not at boot
-#: (its extension may be absent), so a fresh database does not hold it.
 _VIRTUAL_TABLE = re.compile(
     r"CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)\s+USING\s+\w+\((.*?)\)",
     re.IGNORECASE | re.DOTALL,
@@ -261,8 +230,6 @@ _VIRTUAL_TABLE = re.compile(
 
 
 def virtual_tables_in(source: str) -> dict[str, list[str]]:
-    """Virtual tables declared in this source and their asset-id columns: a virtual table can carry
-    no foreign key, so each is in scope by construction."""
     found: dict[str, list[str]] = {}
     for name, body in _VIRTUAL_TABLE.findall(source):
         columns = [part.strip().split()[0] for part in body.split(",") if part.strip()]
@@ -289,7 +256,6 @@ async def _fresh(tmp_path: Path) -> Database:
 
 
 async def test_every_keyless_asset_id_is_somebody_s_job(tmp_path: Path) -> None:
-    """The rule itself, over a database Sift really built."""
     database = await _fresh(tmp_path)
     try:
         found = await keyless_columns(database)
@@ -297,7 +263,6 @@ async def test_every_keyless_asset_id_is_somebody_s_job(tmp_path: Path) -> None:
     finally:
         await database.close()
 
-    # Known positive: these three are keyless, `file_moves` on purpose, so the finder finds.
     assert set(found) >= {"assets_fts", "assets_fts_rows", "file_moves"}, (
         f"the check found {sorted(found)}, which is fewer than the columns known to be keyless,"
         " so it is no longer looking at what it claims to look at"
@@ -346,8 +311,6 @@ def test_a_virtual_table_holding_an_asset_id_is_somebody_s_job() -> None:
 
 
 async def test_nothing_is_declared_that_does_not_exist(tmp_path: Path) -> None:
-    """Every declaration names a table that exists, or a renamed one leaves a claim about
-    nothing."""
     database = await _fresh(tmp_path)
     try:
         real = {
@@ -377,7 +340,6 @@ async def test_nothing_is_declared_that_does_not_exist(tmp_path: Path) -> None:
 
 
 def test_the_check_catches_a_table_nobody_clears() -> None:
-    """A virtual table nobody clears is caught."""
     planted = virtual_tables_in(
         "CREATE VIRTUAL TABLE IF NOT EXISTS lookalikes USING vec0(\n"
         "  asset_id TEXT,\n  embedding float[8]\n)"
@@ -387,21 +349,17 @@ def test_the_check_catches_a_table_nobody_clears() -> None:
 
 
 def test_the_scratch_proof_needs_a_clear_all() -> None:
-    """A conditional delete is not an emptying."""
     assert emptied_in('_CLEAR = "DELETE FROM visibility_pending"', "visibility_pending")
     assert emptied_in("DELETE FROM visibility_pending;", "visibility_pending")
     assert not emptied_in("DELETE FROM visibility_pending WHERE asset_id = ?", "visibility_pending")
     assert not emptied_in("DELETE FROM visibility_pending_rows", "visibility_pending")
     assert not emptied_in("INSERT INTO visibility_pending", "visibility_pending")
-    # A statement continued on the next line is not a clear-all.
     assert not emptied_in("DELETE FROM assets\nWHERE id = ?", "assets")
-    # The one scratch table is emptied where it is made; a real store is not.
     assert _emptied_where_created("visibility_pending")
     assert not _emptied_where_created("assets")
 
 
 def test_a_column_that_does_not_hold_an_asset_id_is_left_alone() -> None:
-    """The rule is not simply "any column"."""
     assert _holds_an_asset_id("asset_id")
     assert _holds_an_asset_id("cover_asset_id")
     assert not _holds_an_asset_id("asset_ids")
@@ -410,7 +368,6 @@ def test_a_column_that_does_not_hold_an_asset_id_is_left_alone() -> None:
 
 
 def test_two_stores_cannot_claim_one_table() -> None:
-    """A table registered twice is refused: two owners and neither can be relied on."""
     from sift.kernel.forgetting import register_forgetting
 
     with pytest.raises(ValueError, match="already cleared by"):
@@ -418,7 +375,6 @@ def test_two_stores_cannot_claim_one_table() -> None:
 
 
 def test_a_forgetting_that_names_no_table_is_refused() -> None:
-    """A registration naming no table is refused."""
     from sift.kernel.forgetting import register_forgetting
 
     with pytest.raises(ValueError, match="names no table"):

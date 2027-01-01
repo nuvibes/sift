@@ -1,7 +1,3 @@
-/* Every country, by its two-letter code. A nationality is STORED as its code and READ as a name:
- * `US` is what every source of one sends, and `US` on a record is a code somebody has to know. */
-
-/** The code every country is held under, in the language the app is written in. */
 export const COUNTRIES: Readonly<Record<string, string>> = Object.freeze({
 	AD: 'Andorra',
 	AE: 'United Arab Emirates',
@@ -254,12 +250,10 @@ export const COUNTRIES: Readonly<Record<string, string>> = Object.freeze({
 	ZW: 'Zimbabwe'
 });
 
-/** Every code, ordered by the name it is shown as, which is the order a chooser reads in. */
 export const COUNTRY_CODES: readonly string[] = Object.freeze(
 	Object.keys(COUNTRIES).sort((a, b) => COUNTRIES[a].localeCompare(COUNTRIES[b]))
 );
 
-/** A country's name, or the code itself when nothing here claims it. */
 export function countryName(code: unknown): string {
 	const held = String(code ?? '')
 		.trim()
@@ -267,7 +261,6 @@ export function countryName(code: unknown): string {
 	return COUNTRIES[held] ?? held;
 }
 
-/** Every code whose name holds `text`, or which is `text`, ignoring case: what a box sends. */
 export function countriesMatching(text: string): string[] {
 	const needle = text.trim().toLocaleLowerCase();
 	if (needle === '') return [];

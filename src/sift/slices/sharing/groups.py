@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Groups of guests: creating one, who is in it, and sharing a thing with all of them at once."""
 
 from __future__ import annotations
 
@@ -41,58 +40,47 @@ __all__ = [
     "NotAGuest",
 ]
 
-#: The record's word for a group of guests.
 GROUP: Final = "guest_group"
 
 _ROLES = "SELECT id, username, role FROM users WHERE id IN (SELECT value FROM json_each(?))"
 
-#: What a group shares, for the messages a guest joining it is sent.
 _SHARED_BY = splice(
     "SELECT object_type, object_id FROM acl_group_grants"
     " WHERE group_id = ? AND effect = 'share' AND {{STAYS}}",
     STAYS=staying("object_type", "object_id"),
 )
 
-#: Messages a write, when a guest joins a group that shares many things.
 TOLD_PER_WRITE = 100
 
 
 def given(effect: Effect) -> str:
-    """The act of making a grant: sharing a thing, or keeping it private."""
     return "shared" if effect is Effect.SHARE else "restricted"
 
 
 def taken_back(effect: Effect) -> str:
-    """The act of taking a grant back."""
     return "unshared" if effect is Effect.SHARE else "unrestricted"
 
 
 class NoSuchGroup(Exception):
-    """There is no group with that id."""
+    pass
 
 
 class CannotBeGranted(Exception):
-    """The object named cannot carry a grant of that shape."""
+    pass
 
 
 class NotAGuest(Exception):
-    """A user named for a group is an admin, or is not there."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class GroupDetail:
-    """One group, who is in it, and what removing it would take away."""
-
     group: GuestGroup
     members: list[GroupMember]
     lost: Lost
 
 
 class GroupSharing:
-    """The group half of the sharing service. `checked` proves a thing is there and may be shared,
-    `about` names it for a message and `named` for History, `fold_soon` files what a large press left owed: the sharing
-    service's own, so a group is held to what a guest is."""
-
     def __init__(
         self,
         database: Database,
@@ -135,7 +123,6 @@ class GroupSharing:
         return await self.detail(group_id)
 
     async def remove(self, viewer: Viewer, group_id: str) -> None:
-        """Remove a group. Every guest in it loses, in this write, what only it gave them."""
         group = (await self.detail(group_id)).group
 
         def said(reached: list[str]) -> Recording:
@@ -150,8 +137,6 @@ class GroupSharing:
         await self._fold_soon()
 
     async def add(self, viewer: Viewer, group_id: str, user_ids: list[str]) -> GroupDetail:
-        """Put guests in a group, one line of History for the press. Refused whole where one of
-        them is an admin or is not there."""
         group = (await self.detail(group_id)).group
         wanted = list(dict.fromkeys(user_ids))
         rows = await self._db.fetch_all(_ROLES, (json.dumps(wanted),))
@@ -178,7 +163,6 @@ class GroupSharing:
         return await self.detail(group_id)
 
     async def take_out(self, viewer: Viewer, group_id: str, user_id: str) -> GroupDetail:
-        """Take one guest out. What only the group gave them is gone when this answers."""
         group = (await self.detail(group_id)).group
         rows = await self._db.fetch_all(_ROLES, (json.dumps([user_id]),))
         name = str(rows[0]["username"]) if rows else None
@@ -201,7 +185,6 @@ class GroupSharing:
         return await self.detail(group_id)
 
     async def on(self, object_type: ObjectType, object_id: str | None) -> list[GroupGrant]:
-        """The groups this thing was given to or kept from."""
         return await self._access.groups_on(object_type, object_id)
 
     async def share(
@@ -212,7 +195,6 @@ class GroupSharing:
         object_id: str | None,
         effect: Effect,
     ) -> None:
-        """Share a thing with a group or keep it from one, replacing the opposite, as one line."""
         group = (await self.detail(group_id)).group
         await self._checked(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
@@ -249,7 +231,6 @@ class GroupSharing:
         object_id: str | None,
         effect: Effect,
     ) -> None:
-        """Take a thing back from a group, effective on each guest's very next request."""
         group = (await self.detail(group_id)).group
         taken = await self._recording(viewer, taken_back(effect), object_type, object_id, group)
         await self._deferring(
@@ -267,12 +248,9 @@ class GroupSharing:
         await self._fold_soon()
 
     async def give_the_rest(self, group_id: str) -> None:
-        """What earlier writes left the group's guests owed, a page a write."""
         await self._deferring(lambda: self._access.give_the_rest(group_id))
 
     async def _deferring[T](self, press: Callable[[], Awaitable[T]]) -> T:
-        """Run one press as the sharing press runs: a widening too large to decide in it is filed
-        after it, a narrowing never is."""
         await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
             return await press()
@@ -289,7 +267,6 @@ class GroupSharing:
         object_id: str | None,
         group: GuestGroup,
     ) -> Recording:
-        """One line for the press, whoever is in the group: the thing, and the group by name."""
         return Recording(
             user_id=viewer.id,
             verb=verb,
@@ -298,8 +275,6 @@ class GroupSharing:
         )
 
     async def _tell_what_is_shared(self, group_id: str, users: list[str]) -> None:
-        """What the group shares, to each guest who just joined it: one message a kind of thing,
-        so a group that shares many pushes none of their other unread messages out."""
         if not users:
             return
         of_kind: dict[str, list[str]] = {}

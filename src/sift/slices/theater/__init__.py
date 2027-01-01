@@ -1,23 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Theater: several videos at the same time, each cell drawing from a query of its own.
-
-A wall of one to four cells, in one of the named shapes. Each cell holds a
-query, fills a run from it, plays through that run and moves on, on its own clock, with its own
-sound, and with a timeline of its own so a cell can be scrubbed and looped like an ordinary video.
-
-Almost none of that is here. A cell is the search route deciding what it may draw, the playback
-route deciding how this browser should play a file, and the player's own stage drawing it: all of
-which existed. What this slice owns is the one thing none of them could: a wall, saved under a name,
-so that setting four cells up is done once rather than every time.
-
-Desktop only, and that is a product decision rather than a limit of the code: several audible videos
-together is the point of the surface, and one of the two engines refuses it outright on a phone.
-"""
 
 from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting, remove_setting
-from sift.slices.theater import schema  # noqa: F401 (imported so the tables register themselves)
+from sift.slices.theater import schema  # noqa: F401
 from sift.slices.theater.router import router
 from sift.slices.theater.service import (
     END_BEHAVIOURS,
@@ -38,12 +24,8 @@ AUTOPLAY_KEY = "theater.autoplay"
 TIMER_KEY = "theater.timer_seconds"
 RESUME_KEY = "theater.resume"
 
-#: A wall's previews under its grid, and when one came up into it. Its stored value is dropped by
-#: the settings schema.
 PREVIEWS_REMOVED_KEY = "theater.center_stage"
 
-#: What each layout is called on screen, in the order the picker offers them, and in the picker's
-#: own words (`layouts.ts`), so a layout has one name on the wall and in Settings.
 _OFFERED: tuple[str, ...] = (
     "single",
     "side_by_side",
@@ -62,18 +44,13 @@ _LAYOUT_LABELS: tuple[str, ...] = (
 
 register_setting(
     key=LAYOUT_KEY,
-    # The wall is drawn in the browser and every one of these is read there. The server stores them
-    # and has no use for any of them.
     read_by=ReadBy.CLIENT,
     scope="user",
-    # Three across: the wall Theater is for, several videos at the same time, from the first open.
     default="side_by_side_by_side",
     section="Theater",
     label="Default layout when Theater opens",
     help="Choose the default layout for Theater.",
     disclosure="You can change the layout at any time in Theater.",
-    # What the picker OFFERS, which is a shorter list than what the server accepts. See
-    # `LAYOUT_CELLS`, which still answers to the names retired walls are filed under.
     choices=_OFFERED,
     choice_labels=_LAYOUT_LABELS,
 )
@@ -114,7 +91,6 @@ register_setting(
 
 register_setting(
     key=RESUME_KEY,
-    # The server stores the switch only; the wall is kept in the browser tab, files by id.
     read_by=ReadBy.CLIENT,
     scope="user",
     default=False,

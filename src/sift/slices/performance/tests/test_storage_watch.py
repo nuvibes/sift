@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A storage measured by its own contention, given up on quickly when something else reads it, and\ntried again with the queue to itself once nothing else does."""
 
 from __future__ import annotations
 
@@ -39,7 +38,6 @@ NEW_SHARE = selftest.StorageToMeasure(
     storage="\\\\nas\\c\\", label="Clips", remote=True, roots=(Path("."),)
 )
 
-#: What the new share reads at, sure: two readers serve it best.
 LEVELS = (
     StorageLevel(at_once=1, seconds=2.0, bytes_read=20 << 20, seeks=12),
     StorageLevel(at_once=2, seconds=2.0, bytes_read=60 << 20, seeks=24),
@@ -48,8 +46,6 @@ LEVELS = (
 
 
 class Loaded:
-    """Other programs keep the CPU over its line the whole time: test runs, a game, an encode."""
-
     def busy(self) -> list[str]:
         return ["processor"]
 
@@ -58,13 +54,9 @@ def a_disk(storage: str = "s") -> selftest.StorageToMeasure:
     return selftest.StorageToMeasure(storage=storage, label="Clips", remote=False, roots=())
 
 
-# --- the storage's own contention ----------------------------------------------------------------
-
-
 async def test_a_storage_is_measured_while_other_programs_keep_the_cpu_busy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The CPU is not the storage: a drive nothing else reads is measured however busy the CPU."""
     monkeypatch.setattr(device_load.READER, "latest", Loaded())
     monkeypatch.setattr(device_load.READER, "busy", True)
     reader = Reader({1: 40.0, 2: 75.0, 4: 30.0, 8: 10.0, 16: 5.0})
@@ -81,7 +73,6 @@ async def test_a_storage_is_measured_while_other_programs_keep_the_cpu_busy(
 async def test_a_drive_s_own_counters_never_count_the_measurement_against_itself(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every byte a reading takes moves the drive's counters: those are the measurement's own."""
     moved = [0]
     reader = Reader({1: 40.0, 2: 75.0, 4: 30.0, 8: 10.0, 16: 5.0})
 
@@ -100,8 +91,6 @@ async def test_a_drive_s_own_counters_never_count_the_measurement_against_itself
 
 
 class Disk:
-    """A drive's counters and Sift's own lane on it, moved by hand."""
-
     def __init__(self, *, counted: bool = True) -> None:
         self.moved = 0
         self.counted = counted
@@ -172,7 +161,6 @@ def test_sift_s_own_readers_are_read_off_its_lanes(monkeypatch: pytest.MonkeyPat
 
 
 def test_a_drive_s_counters_are_read_and_a_share_has_none(tmp_path: Path) -> None:
-    """The real counters of the drive the test's folder is on, read twice: no file is read."""
     drive = tmp_path.drive + "\\"
     first = uncached.moved(drive)
     assert first is not None and first >= 0
@@ -182,11 +170,7 @@ def test_a_drive_s_counters_are_read_and_a_share_has_none(tmp_path: Path) -> Non
     assert uncached.moved("1:\\") is None
 
 
-# --- Sift's own readers paused, and a bound on anything else ------------------------------------
-
-
 def test_with_sift_s_readers_paused_they_never_make_a_storage_busy() -> None:
-    """A run of one storage pauses Sift's own work: what is left of it is not somebody else."""
     disk = Disk()
     quiet = StorageQuiet(
         "E:\\", moved=disk.counters, ours=disk.lane, count_ours=False, clock=lambda: disk.now
@@ -221,7 +205,6 @@ def test_a_storage_read_by_something_else_gives_up_after_its_bound_and_not_befor
 
 
 async def test_a_measurement_read_by_something_else_ends_at_the_bound() -> None:
-    """No two-minute hold: the readings stop once it has been read by others for the bound."""
     ticks = [0.0]
     counter = [0]
 
@@ -269,12 +252,7 @@ async def test_the_runner_ends_a_storage_read_by_something_else_unmeasured_and_k
     assert not runner.state.running
 
 
-# --- tried again with the queue to itself --------------------------------------------------------
-
-
 class Quiet:
-    """Each storage's judge, answered by hand."""
-
     def __init__(self) -> None:
         self.busy: set[str] = set()
 

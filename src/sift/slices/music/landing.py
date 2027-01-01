@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fingerprint a file's music from its staged local copy, where its destination folder says yes."""
 
 from __future__ import annotations
 
@@ -20,13 +19,10 @@ log = get_logger(__name__)
 
 LANDING = "music"
 
-#: The import policy's `allows_for_root(job type, root id)`.
 RootAllowed = Callable[[str, str], Awaitable[bool]]
 
-#: Installed at boot; None does nothing, so a build missing the wiring reads no file.
 _GATE: RootAllowed | None = None
 
-#: The product's own switch, so the landing and the pass answer to one setting.
 _JOB_TYPE = "audio_fingerprint"
 
 
@@ -48,7 +44,6 @@ class MusicLanding:
         if _GATE is None:
             return
         if root_id is None:
-            # Nowhere to ask, so off.
             log.info("music.landing_skipped", identity=identity, because="no destination")
             return
         if not await _GATE(_JOB_TYPE, root_id):
@@ -68,7 +63,6 @@ class MusicLanding:
         )
 
     async def _known_silent(self, identity: str, settings: Settings) -> str | None:
-        """Why these bytes certainly carry no sound, so ffmpeg is not started; None when unknown."""
         shape = await known_shape(self._db, identity, settings)
         if shape is None:
             return None

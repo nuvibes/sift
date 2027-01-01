@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The names a removal from a file takes off its faces, and every row the way back needs."""
 
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ from sift.slices.faces.names_on_files import NamesOnFiles
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person, unit
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     axis,
     clip,
     group,
@@ -53,8 +52,6 @@ async def _standing(temp_db: Database) -> dict[str, list[dict[str, object]]]:
 
 
 class _Asked:
-    """The queue, writing down what it was asked for."""
-
     def __init__(self) -> None:
         self.kinds: list[str] = []
 
@@ -80,7 +77,6 @@ async def faces(
     clip: Ingested,  # noqa: F811
     settings: Settings,
 ) -> list[str]:
-    """Three faces in one file, each described on its own so a memory names one of them."""
     out: list[str] = []
     for one in range(3):
         _pile, [track] = await group(
@@ -99,7 +95,6 @@ async def _say(
     *,
     picture: bool,
 ) -> None:
-    """Name a face as a confirmation or a match does, its picture hers under the face's digest."""
     await temp_db.execute(
         "UPDATE face_tracks SET person_id = ?, confidence = 0.7, attribution = ?,"
         " named_by = ?, attributed_at = 5, asked_by = NULL WHERE id = ?",
@@ -153,7 +148,6 @@ async def test_every_face_naming_her_goes_and_comes_back_whole(
     names: NamesOnFiles,
     faces: list[str],
 ) -> None:
-    """Confirmed and matched both put her on the file; a question and another person do not."""
     ada, bryn = await make_person(temp_db, "Ada Lovelace"), await make_person(temp_db, "Bryn")
     sure, matched, asked = faces
     await _say(service, temp_db, ada, sure, "confirmed", picture=True)
@@ -175,11 +169,9 @@ async def test_every_face_naming_her_goes_and_comes_back_whole(
     [still] = [row for row in after["face_tracks"] if row["person_id"] is not None]
     assert (still["id"], still["attribution"]) == (asked, "suggested")
 
-    # Somebody else's faces are nothing to do with her.
     assert (await _unnamed(temp_db, names, bryn, [clip.asset.id])).kept == []
 
     assert await _again(temp_db, names, ada, gone, [clip.asset.id]) == (2, 1)
-    # The settle files her from her faces again, stamped now.
     now = await _standing(temp_db)
     for held in (before, now):
         for row in held["asset_people"]:
@@ -233,7 +225,6 @@ async def test_a_face_found_again_by_a_rescan_is_named_again(
     after = await _standing(temp_db)
     [named] = [row for row in after["face_tracks"] if row["person_id"] == ada]
     assert named["id"] == found
-    # Remembered by the new description, and her picture is that face's now.
     [remembered] = after["face_confirmations"]
     assert remembered["embedding"] == recognize.pack(toward(a0=0.6))
     assert [row["track_id"] for row in after["face_references"]] == [found]
@@ -265,7 +256,6 @@ async def test_a_name_remembered_for_no_face_here_goes_with_the_rest(
     names: NamesOnFiles,
     faces: list[str],
 ) -> None:
-    """One a rescan found no face for: left behind, the next scan could name one by it."""
     ada = await make_person(temp_db, "Ada Lovelace")
     await temp_db.execute(
         "INSERT INTO face_confirmations (id, asset_id, person_id, embedding, recognizer,"
@@ -278,7 +268,6 @@ async def test_a_name_remembered_for_no_face_here_goes_with_the_rest(
 
     assert gone.files == []
     assert (await _standing(temp_db))["face_confirmations"] == []
-    # Counted, so the Undo of a press that took nothing else says it put something back.
     assert await _again(temp_db, names, ada, gone) == (1, 0)
     assert (await _standing(temp_db))["face_confirmations"] == before
 

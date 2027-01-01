@@ -1,7 +1,6 @@
 import type { IconName } from '$lib/design/icons';
 import type { IconUse } from './icon-uses';
 
-/* The second half of `ICON_USES`, apart only for length. */
 export const MORE_ICON_USES = {
 	autostop: {
 		what: 'Stop previewing',

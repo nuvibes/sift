@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The addresses asked for a newer facial fingerprints file, and what each check found.
-
-How many people a subscription holds is read from the file it brought, never kept beside it, so
-removing that file by hand or deleting face data leaves no stale count behind.
-"""
 
 from __future__ import annotations
 
@@ -35,24 +30,18 @@ _ADD = (
 )
 _PAUSE = "UPDATE face_subscriptions SET paused = ? WHERE id = ? RETURNING id"
 _DROP = "DELETE FROM face_subscriptions WHERE id = ? RETURNING secret_id, pack_id"
-#: A check that read a file: the file it is now, and what to send back next time.
 _READ = (
     "UPDATE face_subscriptions SET pack_id = ?, etag = ?, modified = ?, checked_at = ?,"
     " outcome = ?, said = NULL, fresh = ? WHERE id = ?"
 )
-#: A check that changed nothing: the file and what it last brought stay as they were.
 _CHECKED = "UPDATE face_subscriptions SET checked_at = ?, outcome = ?, said = ? WHERE id = ?"
 
 
-#: What a check did: took a file in, found the same one, or took nothing in and said why.
 Outcome = Literal["unchanged", "updated", "refused"]
 
 
 @dataclass(frozen=True, slots=True)
 class Subscription:
-    """One address, as the row on screen and a check both read it. The address itself is sealed
-    under `secret_id` and is never in this shape."""
-
     id: str
     name: str
     host: str
@@ -89,8 +78,6 @@ def _of(row: Row) -> Subscription:
 
 
 class SubscriptionsStore:
-    """The `face_subscriptions` table."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
@@ -99,7 +86,6 @@ class SubscriptionsStore:
         return [_of(row) for row in await self._db.fetch_all(_ALL, ())]
 
     async def due(self) -> list[Subscription]:
-        """Every subscription a scheduled check asks: all but the paused."""
         return [_of(row) for row in await self._db.fetch_all(_DUE, ())]
 
     async def one(self, subscription_id: str) -> Subscription | None:
@@ -113,14 +99,12 @@ class SubscriptionsStore:
         return subscription_id
 
     async def pause(self, subscription_id: str, *, paused: bool) -> bool:
-        """Pause or resume one; False where there is no such subscription."""
         async with self._db.write() as connection:
             rows = await connection.execute_fetchall(_PAUSE, (int(paused), subscription_id))
         announce_now(EVERY_ADMIN, About.SETTINGS)
         return bool(list(rows))
 
     async def drop(self, subscription_id: str) -> tuple[str, str | None] | None:
-        """Forget one, answering its sealed address and the file it brought, or None."""
         async with self._db.write() as connection:
             rows = list(await connection.execute_fetchall(_DROP, (subscription_id,)))
         if not rows:
@@ -139,7 +123,6 @@ class SubscriptionsStore:
         fresh: int,
         updated: bool,
     ) -> None:
-        """A file was read: taken in (`updated`), or the same one again."""
         outcome = "updated" if updated else "unchanged"
         await self._db.execute(
             _READ, (pack_id, etag, modified, now_ms(), outcome, fresh, subscription_id)

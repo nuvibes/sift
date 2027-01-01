@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three commit hooks read only the files a commit names, and a push still reads the whole tree.
-
-`check_display_dashes.py`, `check_code_shape.py` and `check_semgrep.py` judge each file alone. Each
-is run here on a small tree of its own with a violation in a file that is named and in one that is
-not: the second is read only when nothing is named, or when a file the check is made of is. The
-real scan is in `test_gates.py`, with the other tests that start the scanner.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +19,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO / ".pre-commit-config.yaml"
 
-#: Assembled, so this file carries no dash of its own.
 DASH = " " + "--" + " "
 
 SCRIPTS = {
@@ -41,7 +33,7 @@ def _load(folder: Path, script: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, folder / "scripts" / f"{script}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # a dataclass looks its module up while it is made
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -53,7 +45,6 @@ def _own_files(script: str) -> list[str]:
 
 @pytest.fixture
 def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A repository holding the three checks and what they are made of, and nothing else."""
     monkeypatch.setattr(sys, "path", list(sys.path))
     for script in SCRIPTS.values():
         for own in _own_files(script):
@@ -74,9 +65,6 @@ def _write(tree: Path, files: dict[str, str]) -> None:
         (tree / path).write_text(text, encoding="utf-8", newline="\n")
 
 
-# --- which files --------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("script", SCRIPTS.values())
 def test_naming_one_of_a_checks_own_files_reads_the_whole_tree(script: str) -> None:
     own = tuple(_load(REPO, script).OWN_FILES)
@@ -89,15 +77,11 @@ def test_naming_one_of_a_checks_own_files_reads_the_whole_tree(script: str) -> N
 
 
 def test_an_own_file_that_is_gone_reads_the_whole_tree(tree: Path) -> None:
-    """A commit names no file it deletes, so a deleted record is known by its absence."""
     shape = _load(tree, "check_code_shape")
     named = sys.modules["named_files"].named
     assert named(["src/a.py"], shape.OWN_FILES, tree) == {"src/a.py"}
     shape.RECORD.unlink()
     assert named(["src/a.py"], shape.OWN_FILES, tree) is None
-
-
-# --- the dash -----------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -144,9 +128,6 @@ def test_a_file_not_named_keeps_its_recorded_dashes(tree: Path) -> None:
     recorded = json.loads(dashes.BASELINE.read_text(encoding="utf-8"))
     recorded.pop("_note")
     assert recorded == {kept: 1}
-
-
-# --- the code's shape ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -197,8 +178,6 @@ def test_recording_a_named_fall_leaves_every_other_entry(tree: Path, shape: Any)
 def test_a_function_moved_within_a_commit_keeps_its_number(
     tree: Path, shape: Any, origin: str
 ) -> None:
-    """The one join between files: a move is judged from both ends, and a commit that deletes the
-    module it came from never names it."""
     old, new = "src/sift/old.py", "src/sift/new.py"
     _write(tree, {old: _function(90)})
     shape.write(shape.measure([old]), {})
@@ -208,9 +187,6 @@ def test_a_function_moved_within_a_commit_keeps_its_number(
     assert shape.main(["--record", new, *([old] if origin == "edited" else [])]) == 0
     record = json.loads(shape.RECORD.read_text(encoding="utf-8"))
     assert record["function_lines"] == {f"{new}::run": 90}
-
-
-# --- semgrep ------------------------------------------------------------------------------------
 
 
 def test_the_scan_is_the_whole_tree_unless_files_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,11 +205,7 @@ def test_the_scan_is_the_whole_tree_unless_files_are_named(monkeypatch: pytest.M
     ]
 
 
-# --- the hooks ----------------------------------------------------------------------------------
-
-
 def _hooks(hook_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """One hook's two halves: `(at a commit, at a push)`."""
     config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     halves: dict[str, list[dict[str, Any]]] = {"pre-commit": [], "pre-push": []}
     for repo in config["repos"]:
@@ -249,7 +221,6 @@ def _hooks(hook_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
 def test_a_check_that_reads_only_a_commits_files_reads_the_whole_tree_before_a_push(
     hook_id: str,
 ) -> None:
-    """A file deleted, or committed with its hooks skipped, is read by nothing else before a push."""
     commit, push = _hooks(hook_id)
     script = f"scripts/{SCRIPTS[hook_id]}.py"
     assert commit.get("pass_filenames", True) and script in commit["entry"]
@@ -262,7 +233,6 @@ def test_a_check_that_reads_only_a_commits_files_reads_the_whole_tree_before_a_p
 
 @pytest.mark.parametrize("hook_id", SCRIPTS)
 def test_a_commit_hands_a_check_every_file_it_is_made_of(hook_id: str) -> None:
-    """A hook whose `files` leaves out the check's own record never hears that it changed."""
     commit, _ = _hooks(hook_id)
     kept = [one for one in _own_files(SCRIPTS[hook_id]) if not one.endswith("/")]
     assert [one for one in kept if not re.search(commit.get("files", ""), one)] == []

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One act of many steps asks for each whole-library pass once, at its end."""
 
 from __future__ import annotations
 

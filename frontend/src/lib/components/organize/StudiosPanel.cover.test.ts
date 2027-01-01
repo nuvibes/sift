@@ -1,5 +1,3 @@
-/* A studio kept as a Site, an answer taken back from its toast, one refused, and the questions
- * that could not be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { wordsOf } from '$lib/components/common/toast-pieces';
@@ -29,7 +27,6 @@ const question = (id: string, name: string) => ({
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-/** The questions the server holds now, and how many times it was asked for them. */
 let waiting: ReturnType<typeof question>[];
 let reads: number;
 
@@ -78,7 +75,6 @@ async function no(card: HTMLElement) {
 	await settle();
 }
 
-/** What each toast read, and what its button does. */
 const toasts = () => mocks.show.mock.calls.map(([said]) => wordsOf(said));
 const undo = () => mocks.show.mock.calls[0][1].action.run() as void;
 

@@ -1,11 +1,3 @@
-/*
- * The band of things a word names, above the wall of files that mention it.
- *
- * What is asserted is the shape: a word matching a lot of things must not fill the window and push
- * every file off the bottom. A row is the same chip the player's popout draws, so it is asserted as
- * one: the cover it asks for and the page it leads to.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -24,7 +16,6 @@ function json(body: unknown): Response {
 	});
 }
 
-/** `named` rows for one field. Names invented; nothing here is anybody's. */
 function people(howMany: number) {
 	return Array.from({ length: howMany }, (_, at) => ({
 		field: 'people',
@@ -41,9 +32,6 @@ function serving(items: unknown[]) {
 		const path = new URL(String(url), 'http://sift.test').pathname;
 		if (path.endsWith('/search/named')) return json({ items });
 		if (path.endsWith('/assets')) return json({ items: [], total: 0 });
-		// What a hovered chip's card asks for. Answered by ADDRESS rather than with one canned
-		// object, because the card asks three different routes and a single reply makes two of them
-		// look as though they answered when they were merely handed the first one's.
 		if (path.includes('/related/')) return json({ files: 4, tags: 2 });
 		if (path.includes('/stash-boxes/links/')) return json({ links: [] });
 		if (path.startsWith('/api/people/')) return json({ pmv_creator: false });
@@ -110,8 +98,6 @@ describe('the band of things called something', () => {
 		const more = [...host.querySelectorAll('button')].find(
 			(one) => one.textContent?.trim() === 'Open in People'
 		);
-		// `tone="quiet"` is what the filter bar's "Clear all" wears. It is a word that acts, not a
-		// thing to aim at beside four buttons.
 		expect(more?.className).toContain('quiet');
 	});
 
@@ -127,9 +113,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('draws each thing as the chip the player draws it as, cover and all', async () => {
-		/* A result IS a thing, so it is the same object here as it is under the player: a quiet chip
-		   with the thing's own cover in it. The address is `entityPicture`'s rule and is proved where
-		   that rule lives; what matters here is that a row asks for it at all. */
 		serving(people(2));
 		drawn = mount(EntityBand, { target: host, props: { word: 'juniper' } });
 		await settle();
@@ -151,10 +134,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('draws a tag the same way', async () => {
-		/*
-		 * A tag with no cover wears the tinted letter, as the tag chip under the player does: one
-		 * tag, drawn one way. The letter is not offered as a photograph.
-		 */
 		serving([{ field: 'tags', value: 'beach', count: 4, detail: null, opens: null, id: 't1' }]);
 		drawn = mount(EntityBand, { target: host, props: { word: 'beach' } });
 		await settle();
@@ -171,10 +150,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('names the cover in the address, so the browser may keep the picture', async () => {
-		/* The band's rows carry what the entity walls' rows carry (the account's token and which
-		   cover the thing wears) and the chip's address has to name it. A bare address is the one
-		   the server answers the careful way, so without these fields every chip in the band would
-		   be re-checked on every search (`kernel/covers.py names_its_cover`). */
 		serving([
 			{
 				field: 'people',
@@ -199,8 +174,6 @@ describe('the band of things called something', () => {
 	});
 
 	it("names a Site's shipped logo while nobody has chosen it a picture", async () => {
-		/* A Site with no chosen cover is answered with the pack's logo, and the server keeps that
-		   reply only under an address carrying the logo's own token (`names_the_shipped`). */
 		serving([
 			{
 				field: 'sites',
@@ -225,9 +198,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('goes to the thing itself, not to the library narrowed to it', async () => {
-		/* Not a button that filters the wall. A chip is a noun with a shape round it,
-		   and a noun goes to its page, which is also what gives it middle-click, the address in
-		   the status bar, and a back button that means something. */
 		serving(people(1));
 		drawn = mount(EntityBand, { target: host, props: { word: 'juniper' } });
 		await settle();
@@ -236,11 +206,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('opens the same card on a hovered chip that the popout player draws', async () => {
-		/*
-		 * A result is a thing, and under the player a thing's chip opens a `LinkPreview`. These are
-		 * the same chips, so hovering one here mounts the same card. The card's contents are proved
-		 * in its own suite; this proves the band opens it.
-		 */
 		serving(people(1));
 		drawn = mount(EntityBand, { target: host, props: { word: 'juniper' } });
 		await settle();
@@ -253,8 +218,6 @@ describe('the band of things called something', () => {
 			if (!document.querySelector('.preview')) throw new Error('no card yet');
 		});
 
-		// The card's name is a real link to the same page the chip itself goes to, which is what
-		// keeps it an extra rather than the only way through.
 		const inside = [...document.querySelectorAll('.preview a')].map((one) =>
 			one.getAttribute('href')
 		);
@@ -262,8 +225,6 @@ describe('the band of things called something', () => {
 	});
 
 	it('opens no card on a folder, which has no page to preview', async () => {
-		/* Not an omission. A folder is a filtered view of the library rather than a thing with a
-		   record, so there is no cover to draw and no strip of tabs to count. */
 		serving([{ field: 'in', value: 'beach trip', count: 4, detail: null, opens: null, id: null }]);
 		drawn = mount(EntityBand, { target: host, props: { word: 'beach' } });
 		await settle();
@@ -272,15 +233,12 @@ describe('the band of things called something', () => {
 	});
 
 	it('sends a folder to the library narrowed to it, because a folder has no page', async () => {
-		/* `in:` is a filter and a folder is what it selects, so the filtered view IS the thing:
-		   this is the one section where that address is the right one rather than a fallback. */
 		serving([{ field: 'in', value: 'beach trip', count: 4, detail: null, opens: null, id: null }]);
 		drawn = mount(EntityBand, { target: host, props: { word: 'beach' } });
 		await settle();
 
 		const link = host.querySelector('li a');
 		expect(link?.getAttribute('href')).toBe('/browse?q=in%3A%22beach%20trip%22');
-		// Nothing to picture: there is no folder to fetch a cover from.
 		expect(link?.querySelector('img')).toBeNull();
 	});
 

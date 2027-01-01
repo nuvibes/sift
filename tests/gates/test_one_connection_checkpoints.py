@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One connection checkpoints the write-ahead log: the writer, under its lock.
-
-SQLite releases before 3.51.3 can lose part of a committed transaction when two connections on one
-log checkpoint while a third commits. So the checkpoint statement is run in exactly one function,
-on the writer, and every other connection Sift opens is read-only at the file, which cannot
-checkpoint at all, not even when it is the last to close.
-"""
 
 from __future__ import annotations
 
@@ -19,13 +12,10 @@ pytestmark = pytest.mark.unit
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: The one function that runs a checkpoint, and the one that turns the commit-time one off.
 CHECKPOINTER = ("kernel/db_upkeep.py", "LogUpkeep._checkpoint")
 AUTOCHECKPOINT = ("kernel/db.py", "Database._set_up")
-#: The writer's own opening.
 WRITER = ("kernel/db.py", "Database._open")
 
-#: Read-write connections to a file no open library is using, with the reason.
 OTHER_FILES = {
     ("kernel/db_library.py", "execute_blocking"): "a library being made, before any start opens it",
     (
@@ -58,7 +48,6 @@ def _modules() -> dict[str, ast.Module]:
 
 
 def _enclosing(tree: ast.Module) -> dict[int, str]:
-    """Each node's id mapped to the dotted name of the function it sits in."""
     names: dict[int, str] = {}
 
     def visit(node: ast.AST, where: list[str]) -> None:
@@ -89,7 +78,6 @@ def _strings_with(word: str) -> list[tuple[str, str]]:
 
 
 def _read_only(call: ast.Call) -> bool:
-    """Opened read-only: through `_read_only_uri`, a literal `mode=ro`, or in memory."""
     if not call.args:
         return False
     first = call.args[0]
@@ -132,8 +120,6 @@ def test_every_connection_but_the_writer_is_read_only() -> None:
     writable: list[tuple[str, str]] = []
     for module, tree in _modules().items():
         where = _enclosing(tree)
-        # The writer's own connect is the one handed to `_JudgedWriter`; any other in its
-        # function is a second writer.
         the_writers = {
             id(inner)
             for node in ast.walk(tree)
@@ -165,7 +151,6 @@ def test_every_connection_but_the_writer_is_read_only() -> None:
 
 
 def test_every_listed_exception_is_still_there() -> None:
-    """A listed place that no longer opens anything is a hole kept open for the next one."""
     modules = _modules()
     for module, name in OTHER_FILES:
         where = _enclosing(modules[module])

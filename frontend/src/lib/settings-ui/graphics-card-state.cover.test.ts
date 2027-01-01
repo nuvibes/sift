@@ -1,5 +1,3 @@
-/* Asking for GPU support and deleting it: what is held afterwards, and when either is refused. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

@@ -11,9 +11,6 @@
 	} from '$lib/components/common';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
-	/* The Updates section: what you are running, what exists, what changed in it, and the button
-	 * that installs it: in the desktop app on the device running this library, the one place
-	 * that can. */
 	import { onMount } from 'svelte';
 	import { ApiError, api } from '$lib/api/client';
 	import { serverBootId } from '$lib/shell/health';
@@ -41,31 +38,23 @@
 	} from '$lib/shell/updates.svelte';
 	import { COPY } from './Updates.search';
 	import { explainAbsentRows } from '$lib/settings-ui/settings-anchor.svelte';
-	/* The versions of the programs Sift downloads with, and the yt-dlp check. */
 	import DownloadTools from './DownloadTools.svelte';
 	import Copyable from '$lib/components/record/Copyable.svelte';
 	import { pressTask } from '$lib/jobs/tasks.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
-	/* WHEN Sift reads the public release page is the update check task's When, a background task
-	   nobody needs to set, so it is drawn on no pane. */
 	const DISMISSED_KEY = 'updates.dismissed_version';
 
 	const SOURCE_URL = 'https://github.com/nuvibes/sift';
 	const LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
-	/* The notices for the tools Sift bundles and the code it derives from, kept beside the
-	   source. */
 	const NOTICES_URL = `${SOURCE_URL}/blob/HEAD/NOTICE`;
 
-	/* The installed version, from the public endpoint: null until it answers, empty from source. */
 	let version = $state<string | null>(null);
 
 	const declarations = new SettingsPanel();
-	/** The version whose notice was hidden, or empty. Empty is the ordinary case. */
 	const hidden = $derived(String(declarations.value(DISMISSED_KEY) ?? ''));
 
-	/* The hidden notice's row, and the group it stands in, are drawn only while a notice is hidden. */
 	$effect(() =>
 		explainAbsentRows((key) =>
 			(key === DISMISSED_KEY || key === 'updates.notice') &&
@@ -77,7 +66,6 @@
 		)
 	);
 
-	/* Said when a link names the release notes while there are none. */
 	const NO_NOTES = 'No release notes yet. Click Check now to get them.';
 	$effect(() =>
 		explainAbsentRows((key) =>
@@ -87,15 +75,11 @@
 		)
 	);
 
-	/* Clearing the stored version is what un-hides the notice: the server compares the newest
-	   release against this, so an empty string matches nothing and the notice comes back. */
 	async function showItAgain() {
 		await declarations.save(DISMISSED_KEY, '');
 		await updates.load();
 	}
 
-	/* What the application in front of you is, which is a different question from what the
-	 * library is running. */
 	const here = $derived(updates.here);
 
 	onMount(() => {
@@ -109,20 +93,14 @@
 			try {
 				const report = await api.get<components['schemas']['VersionReport']>('/update/version');
 				version = report.version;
-			} catch {
-				// Left null. The foot still says everything else it has to say.
-			}
+			} catch {}
 		})();
 	});
 
 	const current = $derived(updates.state);
 	const lastChecked = $derived(current ? describeLastChecked(current.last_checked) : '');
-	/* The verdict for THIS copy: the state's own is the library's machine against the feed, which
-	 * says nothing about a client two releases behind it. */
 	const behindHere = $derived(updates.behindHere);
 
-	/* WHETHER SIFT LOOKS FOR A NEW VERSION ON ITS OWN: the one request it makes to the internet
-	 * without being asked. */
 	const CHECK_SWITCH = 'updates.check_for_new_versions';
 	const CHECK_WHEN = 'tasks.update-check.when';
 	const checkWhen = $derived(declarations.value(CHECK_WHEN));
@@ -133,7 +111,6 @@
 		await declarations.load();
 	}
 
-	/* Check now: the update check's own run, through the one press every task has. */
 	let checking = $state(false);
 	async function checkNow(): Promise<void> {
 		checking = await pressTask('update-check', 'now');
@@ -141,10 +118,6 @@
 	whenChanged(jobChanges, () => {
 		if (checking) void updates.load();
 	});
-	/* The run is over when the check's time MOVES, not when the answer is merely read again: the
-	   bell rings as the run is queued too, and that re-read carries the old time in a new
-	   object; ending the wait there would leave Last checked where it was until a reload. Where
-	   there is no list to check no time ever moves, and any answer ends the wait. */
 	let checkedAt: number | null | undefined;
 	$effect(() => {
 		const at = current?.last_checked;
@@ -154,30 +127,23 @@
 		checking = false;
 	});
 
-	/* Two computers, said whenever there are two, not only when the numbers differ. */
 	const split = $derived(here !== null && current !== null);
 
-	/* Whether THIS window can install: only the desktop app, a browser has no installer to run. */
 	const canInstall = bridge.canApplyUpdate();
 	const installsHere = $derived(canInstall && (here === null || behindHere));
 
-	/* A newer version's notes, or those of the version that runs. */
 	const blocks = $derived(
 		current ? notesBlocks(current.notes || current.installed_notes, current.release_page ?? '') : []
 	);
 
 	let installing = $state(false);
 
-	/** Every refusal in its own words. "It did not work" is the one message worth never showing. */
 	const REFUSALS: Record<string, string> = COPY.refusals;
 
-	/* The computer running Sift, where this window cannot install and the Sift app there answers
-	 * through the server (`server-shell.ts`). */
 	let desk = $state<ServerDesktop | null>(null);
 	let installingThere = $state<'checking' | 'updating' | null>(null);
 	let askingThere = $state(false);
 
-	/** Half an hour: the install, then the first start after it, which checks a large library. */
 	const INSTALL_WAIT_MS = 30 * 60_000;
 
 	async function installThere() {
@@ -222,7 +188,6 @@
 	}
 </script>
 
-<!-- The version, copied by pressing it: the one copy helper the file name uses. -->
 {#snippet sayVersion(number: string | null | undefined)}
 	{#if number}
 		<Copyable text={number} what="The version"><strong>Sift {number}</strong></Copyable>
@@ -250,8 +215,6 @@
 <PaneLede text={session.isAdmin ? COPY.lede : COPY.ledeGuest} />
 
 {#if !session.isAdmin || (updates.loaded && !current)}
-	<!-- What is running, for whoever the check's answer is not drawn for: a guest, or an admin whose
-	     check could not answer. Said the way the answer says it, and on a client both copies. -->
 	<section class="versions" id="updates.version">
 		{#if here !== null}
 			<p class="running">{COPY.thisCopy} <strong>{here}</strong>.</p>
@@ -264,13 +227,12 @@
 {/if}
 
 {#if !session.isAdmin}
-	<!-- Nothing more above the foot: the check is an admin's, and the foot is everybody's. -->
+
 {:else if !updates.loaded}
 	<Loading scope="part"><RowSkeleton look="setting" rows={3} /></Loading>
 {:else if current}
 	<section class="versions" id="updates.version">
 		{#if split}
-			<!-- TWO COMPUTERS, AND THE SCREEN HAS TO SAY WHICH IS WHICH. -->
 			<p class="running">
 				{COPY.thisCopy} <strong>{here}</strong>.
 			</p>
@@ -290,13 +252,8 @@
 		{:else if current.update_available}
 			<p class="available">{COPY.available(current.latest_version ?? '')}</p>
 		{:else if current.last_check}
-			<!-- What the last check found, in the server's own sentence: a check that could not read the
-			     feed never reads as one that found nothing newer. -->
 			<p class="quiet">{current.last_check}</p>
 		{:else if !lastChecked}
-			<!-- Not an error. Sift works with no outbound network at all, and a check that could not
-			     happen is an ordinary thing rather than something to alarm anybody about. Drawn only
-			     with no last check to show: under "Last checked" it would contradict the line below it. -->
 			<p class="quiet">{COPY.unchecked}</p>
 		{/if}
 		{#if lastChecked}
@@ -340,8 +297,6 @@
 					<div class="notes-body">
 						{#each blocks as block, index (index)}
 							{#if block.kind === 'heading'}
-								<!-- A release's own headings are content, not the pane's: drawn as bold lines so
-								     the pane keeps one heading style, the frame's. -->
 								<p class="note-heading" data-level={Math.min(block.level, 3)}>
 									{@render runs(block.inline)}
 								</p>
@@ -373,8 +328,6 @@
 		<section class="apply" aria-labelledby="apply-heading">
 			<SectionHeading id="apply-heading">{COPY.install.name}</SectionHeading>
 			{#if installsHere}
-				<!-- The application form. One button, and it still does not update itself: it downloads,
-				     checks the download really is Sift's, and opens the installer for you to agree to. -->
 				<LabelledRow help={COPY.app} wide>
 					{#snippet foot()}
 						{COPY.windowsWarns.before} <strong>{COPY.windowsWarns.moreInfo}</strong>
@@ -386,7 +339,6 @@
 					</Button>
 				</LabelledRow>
 			{:else if offersServer(desk)}
-				<!-- Installed on the computer running Sift, from here: its installer opens there. -->
 				<LabelledRow help={COPY.there.says(desk.machine)} wide>
 					<Button
 						icon="download"
@@ -430,8 +382,6 @@
 				{/if}
 			</div>
 			{#if current.dismissed}
-				<!-- Says where to undo it. There is a button for that further down this same pane, and
-				     a sentence reporting a state with no way out of it is a dead end. -->
 				<p class="quiet small">{COPY.hidden}</p>
 			{/if}
 		</section>
@@ -441,10 +391,6 @@
 {/if}
 
 {#if session.isAdmin && hidden}
-	<!--
-		A BUTTON, not a box. A text field to type a version number into (the version you hid) is not a
-		preference anybody can hold an opinion about and not a string anybody can type correctly.
-	-->
 	<SettingGroup id="updates.notice" heading={COPY.notice}>
 		<LabelledRow
 			id={DISMISSED_KEY}
@@ -457,12 +403,9 @@
 {/if}
 
 {#if session.isAdmin}
-	<!-- The programs Sift downloads with, and whether a newer yt-dlp is out: facts about what is
-	     running, under the update they arrive with. -->
 	<DownloadTools />
 {/if}
 
-<!-- THE FOOT: the licence and the source, for everybody. -->
 <SettingGroup id="updates.license" heading={COPY.license.heading} help={COPY.license.help}>
 	<FactRow label={COPY.license.label}>
 		<a class="word-link" href={LICENSE_URL} target="_blank" rel="noreferrer">{COPY.license.name}</a>
@@ -491,12 +434,10 @@
 		color: var(--sift-ink);
 	}
 
-	/* A version is a press in a sentence: its wash adds no height to the line. */
 	.running :global(.copyable) {
 		margin-block: calc(-1 * var(--space-1));
 	}
 
-	/* The two sections this pane is: what you are running, and what to do about it. */
 	.versions {
 		margin-block-end: var(--space-6);
 	}
@@ -505,7 +446,6 @@
 		margin-block-start: var(--space-6);
 	}
 
-	/* What was released, and at the edge every control ends on, the press that hides the notice. */
 	.about-notice {
 		display: flex;
 		flex-wrap: wrap;
@@ -555,8 +495,6 @@
 		margin: 0 0 var(--space-2);
 	}
 
-	/* The cap moves onto the box that SCROLLS, and the rule is `:global` because that box is
-	 * rendered by the shared region rather than written here. */
 	.notes :global(.scroll-root) {
 		max-block-size: 20rem;
 	}

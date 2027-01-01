@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The switches, declared once at import so the settings screen can draw itself from them.
-
-Every one of these is global to the install rather than per-user. Recognizing faces is a
-capability the whole instance either has or does not, not a personal preference, and it is
-admin-only for the same reason the curation screens are.
-
-The first switch is different from the rest and is written that way on purpose. Nothing in this
-feature runs, fetches, or writes anything until somebody turns it on: no model is loaded, no file
-is downloaded, no row is written, on any path. It is a consent gate rather than a default that
-happens to start off, because the thing it gates is a measurement of people's faces.
-"""
 
 from __future__ import annotations
 
@@ -36,57 +25,30 @@ MODEL_KEY = "faces.model"
 DEVICE_KEY = "faces.device"
 EFFORT_KEY = "faces.effort"
 QUALITY_KEY = "faces.minimum_quality"
-#: Three removed settings: how sure a match must be to ask, how sure to add the name without
-#: asking, and how many samples describe a person. They are `tuning.SUGGEST_CONFIDENCE`,
-#: `tuning.AUTO_APPLY_CONFIDENCE` and `tuning.MATCH_GROUPS` now, fixed where they were measured. A
-#: stored row for any of them is inert; each is declared removed so History still names it.
 REMOVED_SUGGEST_KEY = "faces.match_confidence"
 REMOVED_ATTACH_KEY = "faces.attach_confidence"
 REMOVED_REFERENCE_GROUPS_KEY = "faces.reference_groups"
 FILE_BUDGET_KEY = "faces.file_budget_seconds"
-#: A removed setting, "Match again when People change" (`faces.rematch_on_change`): a re-match opens
-#: no file and costs a fraction of a second, so every change to the people Sift knows re-matches
-#: once. Declared removed so History still names a change made to it.
 RETIRED_REMATCH_KEY = "faces.rematch_on_change"
 BUDGET_KEY = "faces.machine_budget"
 CORE_SHARE_KEY = "faces.core_share"
 THREAD_COUNT_KEY = "faces.thread_count"
-#: Whether a held entry of facial fingerprints that faces in the library match, and whose faces
-#: are nobody's here, becomes a person on its own; off, the group is asked instead. Stored rather
-#: than held by the pane, because turning it on also runs the pass for the entries already held
-#: (`FACE_PEOPLE_FROM_FILES`, asked by `wiring/reactions.py`). The key is the one the earlier
-#: "a person for each name" switch was stored under: on meant "make people from a file" then and
-#: means it now, so a stored answer keeps its meaning and no step moves it.
 PEOPLE_FROM_FILES_KEY = "faces.people_from_files"
 
-#: Which pair of models to use. `accurate` is measurably better and is licensed for non-commercial
-#: research by whoever publishes it; `permissive` is licensed so that anybody may use it for
-#: anything. Sift ships neither: both are fetched by the person running it, on their terms.
 MODELS = ("accurate", "permissive")
 
-#: What the default family's models cost to download: the archives that come down, not the files
-#: kept out of them. See `weights.download_bytes`.
 _DEFAULT_DOWNLOAD = size_said(download_bytes(pairing("accurate")))
 
-#: Named rather than numeric, because the numbers behind them are meaningless without the
-#: measurements that produced them.
 EFFORTS = ("fast", "balanced", "deep")
 QUALITY_LEVELS = ("strict", "balanced", "lenient")
-#: No "idle": "while you are not using Sift" would need the browser to define using it. A stored
-#: "idle" reads back as the default, and the hub logs it. No overnight budget either: when
-#: recognition runs is its task's When (`tasks.faces.when`, quiet hours).
 BUDGETS = ("share", "threads")
 
-#: 0 = let Sift decide, everywhere it appears. The same convention the rest of the app's
-#: performance settings use.
 AUTOMATIC = 0
 
-#: Recognition's share on Automatic where no benchmark has measured it, in percent.
 UNMEASURED_SHARE = 50
 
 
 def resolve_core_share(raw: int) -> int:
-    """Recognition's share in percent; for 0, the benchmark's, or half where none was measured."""
     return raw if raw > 0 else measured.number(CORE_SHARE_KEY) or UNMEASURED_SHARE
 
 
@@ -97,21 +59,12 @@ def scans_at_once(
     threads: int,
     workers: int,
 ) -> int:
-    """How many files may be examined for faces at the same time. Zero means not at present.
-
-    **This is what "what share of the processor to use" actually does.** A share of the workers,
-    since one scan is single-threaded; rounded down and never below one, since a small share asks
-    for slow, not stopped. When it runs is the task's When. Never more than `workers`, the pool
-    running NOW, so this share multiplies with the pool's step back.
-    """
     if budget == "threads" and threads > 0:
         return max(1, min(threads, workers))
     return max(1, min(workers, (workers * resolve_core_share(core_share)) // 100))
 
 
 def register() -> None:
-    """Declare the face preferences. Called once, at import, by the slice package. The order is
-    the order the screens draw them in."""
     _register_the_switch()
     _register_how_to_look()
     _register_removed_tuning()
@@ -136,15 +89,12 @@ def register() -> None:
 
 
 def _register_the_switch() -> None:
-    """The consent switch and the models it downloads."""
     register_setting(
         key=ENABLED_KEY,
         scope="app",
         default=False,
         section="Identify",
         label="Use facial recognition",
-        # Long on purpose: the one switch that starts measuring faces names what it downloads
-        # and how much, the figure computed from the catalog (the archives that come down).
         disclosure=(
             "Sift doesn't include any facial recognition models. Click Download the models to"
             " download the default ones, InsightFace buffalo, from the insightface project on"
@@ -152,12 +102,10 @@ def _register_the_switch() -> None:
             " If the task runs as files are imported,"
             " turning this on also scans the files already in your library."
         ),
-        # The promise stays in the help, which is always drawn: it is what decides the switch.
         help=(
             "Find the People in your files. Facial recognition runs on the computer running"
             " Sift, and your files never leave it."
         ),
-        # Off until somebody says yes, here on the Identify pane: never being asked decides nothing.
     )
     register_setting(
         key=MODEL_KEY,
@@ -182,7 +130,6 @@ def _register_the_switch() -> None:
 
 
 def _register_how_to_look() -> None:
-    """Where recognition runs, how thoroughly it looks, and the faces it accepts."""
     register_setting(
         key=DEVICE_KEY,
         scope="app",
@@ -193,8 +140,6 @@ def _register_how_to_look() -> None:
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         choice_notes=DEVICE_NOTES,
-        # Refused in front of whoever picks it; a `refuse`, not a `validator`, which would also
-        # rewrite the stored value on reading it back. See `device_refusal`.
         refuse=device_refusal(FEATURE),
         help=DEVICE_HELP,
         disclosure=DEVICE_DISCLOSURE,
@@ -207,8 +152,6 @@ def _register_how_to_look() -> None:
         label="How thorough",
         choices=EFFORTS,
         choice_labels=("Fast", "Balanced", "Deep"),
-        # Every figure is the sampler's own. "Half" and "three times" are `EFFORT_LEVELS` and
-        # `DEEP_FACTOR` below; a test holds both.
         choice_notes={
             "fast": "Checks half as many frames as Balanced, and finishes sooner",
             "balanced": f"Checks up to {sampling.MAX_FRAMES} frames in each video",
@@ -237,7 +180,6 @@ def _register_how_to_look() -> None:
         label="Minimum face quality",
         choices=QUALITY_LEVELS,
         choice_labels=("Strict", "Balanced", "Lenient"),
-        # The bars are `QUALITY_BARS` below.
         choice_notes={
             "strict": f"Only sharp faces that look at the camera, at least {tuning.MIN_PIXELS}"
             " pixels wide",
@@ -256,7 +198,6 @@ def _register_how_to_look() -> None:
 
 
 def _register_removed_tuning() -> None:
-    """The three match settings fixed in `tuning`, declared removed so History names them."""
     remove_setting(
         REMOVED_SUGGEST_KEY,
         label="Ask about a match above",
@@ -275,7 +216,6 @@ def _register_removed_tuning() -> None:
 
 
 def _register_limits_and_names() -> None:
-    """The time one file may take, and whether names from files become People."""
     register_setting(
         key=FILE_BUDGET_KEY,
         scope="app",
@@ -318,8 +258,6 @@ def _register_limits_and_names() -> None:
 
 
 def _register_device_use() -> None:
-    """How much of the device recognition uses, filed under Performance on Concurrency's page,
-    beside the other answers about how hard Sift may push this device."""
     register_setting(
         key=BUDGET_KEY,
         scope="app",
@@ -376,32 +314,14 @@ def _register_device_use() -> None:
     )
 
 
-# --- Turning the named choices into the numbers the pipeline uses --------------------------------
-#
-# One place, so a preset means the same thing to the sampler, the quality bar and the tests.
-
-
-#: What each effort means: the depth a pass runs at, and the multiplier on the moment count. Depth
-#: is kept underneath because it has an order: a deeper look at ONE file changes it, and a file
-#: scanned deeply is left alone by a lesser sweep. The effort `fast` and the depth `fast` differ:
-#: `balanced` also runs at depth `fast`, on all the moments.
 EFFORT_LEVELS: dict[str, tuple[str, float]] = {
     "fast": ("fast", 0.5),
     "balanced": ("fast", 1.0),
     "deep": ("deep", 1.0),
 }
 
-#: What a deep pass multiplies the moment count by: three, because the moment cap swallows two on
-#: the longest files and anything past three on every clip over twenty seconds.
 DEEP_FACTOR = 3.0
 
-#: What each quality level does to the three measurements a face is judged on: the fewest pixels
-#: across, the least sharpness, and how square-on it has to be (`frontality`).
-#:
-#: **The pixel floor is 112 on strict and 96 on balanced and lenient**: 112 is the recognizer's own
-#: input square, and a sharp, square-on face 96 across survives the stretch (see `tuning`). The real
-#: trade is blur and angle: strict keeps only what is sharp and square-on, lenient finds more people
-#: and makes more mistakes. A floor costs nothing at scan time, being a rejection taken first.
 QUALITY_BARS: dict[str, tuple[int, float, float]] = {
     "strict": (tuning.MIN_PIXELS, 80.0, 0.45),
     "balanced": (tuning.MIN_PIXELS_ACCEPTED, 40.0, 0.30),

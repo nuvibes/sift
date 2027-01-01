@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the collections screens send and receive: ids and names, never a path."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from sift.kernel.wire import FilterProblem, Wire
 
 MAX_COLLECTION_NAME = 120
 
-#: Bounded: the write loop holds the one write lock while it runs.
 MAX_BULK_ITEMS = 500
 
 
@@ -38,13 +36,9 @@ class CollectionSummary(Wire):
     counts: dict[str, int] = Field(default_factory=dict)
     shared: bool = False
     restricted: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
     locked: bool = False
-    #: Whether this viewer may rename it, fill it or empty it: an admin the library's own, a guest
-    #: only their own.
     editable: bool = False
-    #: The Username of the guest whose own it is, sent only to an admin who asked for those.
     guest_owner: str | None = None
 
 
@@ -72,7 +66,6 @@ class CollectionItem(Wire):
     pinned: bool = False
     favorite: bool = False
     rating: int | None = None
-    #: No copy of the file is anywhere Sift can read now.
     unreachable: bool = False
 
 
@@ -94,7 +87,6 @@ class CollectionWrite(Wire):
     @field_validator("name")
     @classmethod
     def _tidy(cls, value: str) -> str:
-        """Trim the name and refuse one that could never be typed as a filter token."""
         return clean_name(value, what="a Collection's name")
 
 
@@ -128,7 +120,6 @@ class CoverWrite(Wire):
 
     asset_id: str | None = None
     at_ms: int | None = Field(default=None, ge=0)
-    #: Only the upload that is already the cover, to reframe it; never beside `asset_id`.
     upload_id: str | None = None
     frame: CoverFrame | None = None
 

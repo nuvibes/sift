@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library whose storage is really measured: real files on a real disk, the runner, the storage
-watch and the benchmark job on a queue, with the encodes stood in for and the clock moved by hand."""
 
 from __future__ import annotations
 
@@ -36,8 +34,6 @@ class Folder:
 
 
 class Said(FirstBenchmark):
-    """Every start and every end the toasts would be handed, in order."""
-
     def __init__(self) -> None:
         super().__init__()
         self.starts: list[str] = []
@@ -52,8 +48,6 @@ class Said(FirstBenchmark):
 
 
 class Library:
-    """Library folders on this disk, and what Sift's measuring of them came to."""
-
     def __init__(self, tmp_path: Path, queue: JobQueue) -> None:
         self.tmp_path = tmp_path
         self.queue = queue
@@ -67,7 +61,6 @@ class Library:
         return self.folders
 
     async def started(self) -> Library:
-        """The runner and the watch as a start of Sift makes them, on the rates kept so far."""
         store = await a_store(self.tmp_path)
         self.runner = a_runner(self.tmp_path, store)
         self.runner._storages = partial(running.storages_to_measure, self)
@@ -95,7 +88,6 @@ class Library:
         return next((one for one in await self.runner.storages() if path in one.roots), None)
 
     def folder(self, name: str, *, files: int = 3, size: int = 100_000) -> Path:
-        """A folder of `files` files on this disk."""
         made = self.tmp_path / name
         made.mkdir()
         for index in range(files):
@@ -103,7 +95,6 @@ class Library:
         return made
 
     async def add(self, path: Path) -> None:
-        """Add a library folder, and let what that queues run."""
         self.folders.append(Folder(path.name, str(path)))
         await self.trigger(path.name, "admin-1", True)
         await self.run_queued()
@@ -113,7 +104,6 @@ class Library:
         await self.run_queued()
 
     async def hours_pass(self, hours: int = 3) -> None:
-        """The watch looks each minute, and whatever it queues runs."""
         for _ in range(hours * 60):
             self.clock += 60.0
             await self.watch.look()
@@ -141,8 +131,6 @@ async def _nothing(_context: object) -> None:
 
 
 async def a_library(tmp_path: Path, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -> Library:
-    """An empty library on a device never measured. Only the video tools are stood in for: each
-    storage is walked and read by the real `measure_storage`."""
     library = Library(tmp_path, queue)
 
     async def build(into: Path, _settings: object) -> Path:

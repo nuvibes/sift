@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The delete endpoints; visibility is settled first, so a refusal never confirms a file exists."""
 
 from __future__ import annotations
 
@@ -52,7 +51,6 @@ log = get_logger(__name__)
 
 router = APIRouter(tags=["delete"])
 
-#: Each bulk slice keeps its own copy of the number.
 MAX_BULK_ASSETS = 500
 
 
@@ -65,7 +63,6 @@ def _selections(request: Request) -> Selections:
 
 
 def _refusal(error: DeleteRefused) -> HTTPException:
-    """Turn a refusal into its status: 423 for the vault, 404, 403 or 409, with its own sentence."""
     if isinstance(error, ConcealedByVault):
         return vault_locked()
     if isinstance(error, NotFound):
@@ -87,7 +84,6 @@ async def delete_asset(
 ) -> None:
     """Forget a file, or, on a folder Sift may write to, delete it from disk. Admin-only."""
     started_at = queue.now()
-    # Asked before it goes: nothing says afterwards whether it was in Hidden.
     named = (asset_id,) if await deleter.named_on_a_row(asset_id, actor=viewer) else ()
     whole = mode == "disk" and location_id is None
     extra_of = await deleter.extra_copies_of([asset_id]) if whole else {}
@@ -101,8 +97,6 @@ async def delete_asset(
     try:
         await deleter.remove(asset_id, mode=mode, actor=viewer, location_id=location_id)
     except DeleteRefused as refused:
-        # A file this admin can see and could not remove is a run that failed; an unseen one or
-        # a refused person is nothing on Activity.
         if viewer.is_admin and not isinstance(refused, (NotFound, NotAllowed)):
             moved = isinstance(refused, Moved)
             kept = Removal(0, 1, str(refused), str(refused), False, moved=int(moved), stayed=named)
@@ -110,8 +104,6 @@ async def delete_asset(
             await write_down(kept)
         raise _refusal(refused) from refused
     except OSError as error:
-        # The disk refused: a file another program holds, or one Sift could not remove. The run
-        # failed, and the person is told in words rather than answered with a fault.
         held = held_open(error)
         said, _ = why_kept([error])
         kept = Removal(0, 1, said, said, False, in_use=int(held), stayed=named)
@@ -124,7 +116,6 @@ async def delete_asset(
     await write_down(replace(went, extra=extra, extra_of=extra_of))
 
 
-#: The most files one press deletes, as one delete: a whole selection, within the size of a request.
 MOST_IN_ONE_PRESS = 20_000
 
 
@@ -144,20 +135,13 @@ class FileKept(FileLeft):
 class DeleteDone(BulkWriteDone):
     """What a delete over a selection did, or the task it was handed to."""
 
-    #: Of `skipped`, the files not where Sift last saw them: moved or gone, kept for the next scan.
     moved: int = 0
-    #: Of `skipped`, the files a program had open.
     in_use: int = 0
-    #: Whether that program is Sift itself, or a tool it started, as far as is known.
     in_use_by_sift: bool = False
-    #: Why the rest of `skipped` stayed: the first such reason, for one file and for more than one.
     other_reason: str | None = None
     other_reason_many: str | None = None
-    #: Copies deleted from the disk beyond the first of each file of `changed`.
     extra_copies: int = 0
-    #: The files of `skipped` this admin may be shown, by name.
     left: list[FileKept] = Field(default_factory=list)
-    #: The task carrying out a large selection, with nothing done yet; None when done here.
     job_id: str | None = None
 
 
@@ -182,7 +166,6 @@ async def delete_several(
         job_id = await start_task(queue, wanted, mode=body.mode, actor=viewer, held=held)
         log.info("delete.handed_to_task", files=len(wanted), mode=body.mode)
         return DeleteDone(job_id=job_id)
-    # Checked at the door: a guest's `NotAllowed` would otherwise be counted into a 200.
     started_at = queue.now()
     done = await deleter.remove_many(wanted, mode=body.mode, actor=viewer)
     await record(
@@ -231,14 +214,10 @@ def _pool(request: Request) -> WorkerPool | None:
 class DeleteProgress(Wire):
     """How far a delete handed to a task has got, and which of the files asked about are gone."""
 
-    #: The task's state, "paused" while a pause holds it; "done" for one the queue no longer lists.
     state: str
     progress: float
-    #: What it did, once it has ended: what went, and why anything stayed.
     note: str | None = None
-    #: Of the files asked about, those no longer in Sift.
     gone: list[str]
-    #: Once it has ended: the rest of them, by name, where this admin may be shown the file.
     left: list[FileLeft] = Field(default_factory=list)
 
 
@@ -280,14 +259,10 @@ class DeleteCheck(FilesAsked):
 
 
 class DeleteReach(Wire):
-    #: Delete from disk refuses a picture inside an archive; only visible files are counted.
     inside_archives: int
-    #: The refusal in the server's words, or None.
     why: str | None = None
-    #: How many are in a folder Sift may not write in, and what the delete would say of it.
     unwritable: int = 0
     unwritable_why: str | None = None
-    #: Copies on the disk beyond the first of each file a delete takes: every one goes with its file.
     extra_copies: int = 0
 
 
@@ -318,14 +293,10 @@ class FolderDeleted(Wire):
     """What deleting a folder did, or the task it was handed to; `left_behind` when files Sift never
     indexed keep it on disk."""
 
-    #: The files whose copies in the folder went, one also in another folder among them, and how many
-    #: copies that was.
     files: int
     copies: int
     directories: int
     left_behind: bool
-    #: The task deleting a large folder, with nothing done yet and `files` still to go; None when
-    #: done here.
     job_id: str | None = None
 
 

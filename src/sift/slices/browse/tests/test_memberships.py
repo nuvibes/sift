@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a selection is already on, as the pickers ask it.
-
-The route exists so a menu row can draw a tick, and the whole of what makes a tick honest is the
-difference between "every one of these" and "some of these". So that is what is asserted here: one
-tag on both files and one tag on one of them, over the same request, coming back in two different
-lists.
-"""
 
 from __future__ import annotations
 
@@ -92,11 +85,6 @@ def test_a_whole_selection_is_told_what_every_file_of_it_is_on(
 def test_a_collection_holding_neither_file_is_named_in_neither_list(
     client: TestClient, library: Library
 ) -> None:
-    """Absence is the answer for most of a library, and it has to stay absence.
-
-    A route that listed every collection with a zero beside it would answer with the whole wall on
-    every menu open, which is the page the pickers deliberately do not fetch.
-    """
     sign_in(client, "admin")
     empty, holding = new_id(), new_id()
     write(
@@ -130,14 +118,6 @@ def test_the_heart_answers_in_one_word(client: TestClient, library: Library) -> 
 def test_a_selection_of_nothing_reachable_answers_empty_rather_than_failing(
     client: TestClient, library: Library
 ) -> None:
-    """A file this user cannot act on is left out of the question rather than failing it, and a
-    selection where that leaves nothing at all is the same rule carried to its end.
-
-    Empty and not an error, because the caller is a menu opening over a selection that has just
-    changed underneath it: every tile deleted or vaulted by another screen between the click and
-    the request. What the pickers must not be given is a tick drawn from a set they cannot write
-    to, so the answer is no ticks: every kind empty and the heart at "none".
-    """
     sign_in(client, "admin")
 
     answer = _ask(client, [new_id(), new_id()])
@@ -152,9 +132,6 @@ def test_a_selection_of_nothing_reachable_answers_empty_rather_than_failing(
 def test_a_guest_is_told_of_their_own_collections_and_nothing_else(
     client: TestClient, library: Library
 ) -> None:
-    """A guest adds to their own collections and hearts their own files, and to nothing else: so
-    they are told the ticks of those two, the admin's collection the file is in is not named, and
-    every list only an admin adds to is absent rather than empty under its name."""
     guest = sign_in(client, "guest")
     share(client, library.shared, guest)
     theirs, admins, tag = new_id(), new_id(), new_id()
@@ -179,7 +156,6 @@ def test_a_guest_is_told_of_their_own_collections_and_nothing_else(
 def test_a_guest_asking_of_nothing_reachable_is_told_only_of_their_own_two_lists(
     client: TestClient, library: Library
 ) -> None:
-    """Nothing reachable answers no ticks, in the guest's shape: no admin list named, even empty."""
     sign_in(client, "guest")
 
     answer = _ask(client, [new_id(), library.shared])

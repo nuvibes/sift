@@ -1,5 +1,3 @@
-/* Matches for one file when something does not go: the boxes that could not be asked, an answer
- * that could not be taken off the file, and an Undo that did not take. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -71,7 +69,6 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
-/** Past every look the sheet takes for what a box answers. */
 async function settle() {
 	await vi.advanceTimersByTimeAsync(20_000);
 	flushSync();

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The release's runtime stage: what the bundled interpreter must prove before it is packed."""
 
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ from release_common import (
 
 
 def _interpreter_behind(environment: Path) -> Path:
-    """Which interpreter a virtual environment was built on, read from its own `pyvenv.cfg`."""
     config = environment / "pyvenv.cfg"
     for line in config.read_text(encoding="utf-8").splitlines():
         name, _, value = line.partition("=")
@@ -37,7 +35,6 @@ def _interpreter_behind(environment: Path) -> Path:
 
 
 def prove_the_interpreter_is_the_pinned_build(base: Path) -> None:
-    """Refuse an interpreter that is not the build `.python-build` pins (uv writes it in `BUILD`)."""
     marker = base / "BUILD"
     found = marker.read_text(encoding="utf-8").strip() if marker.is_file() else "no build"
     if found != PYTHON_BUILD:
@@ -50,7 +47,6 @@ def prove_the_interpreter_is_the_pinned_build(base: Path) -> None:
 def prove_the_runtime_ships_the_tested_sqlite(
     python: Path = RUNTIME / "python.exe", tested: str = sqlite3.sqlite_version
 ) -> str:
-    """The SQLite the runtime carries, refused unless it is the one this machine's suite ran on."""
     said = subprocess.run(
         [str(python), "-I", "-c", "import sqlite3; print(sqlite3.sqlite_version)"],
         capture_output=True,
@@ -68,7 +64,6 @@ def prove_the_runtime_ships_the_tested_sqlite(
 
 
 def prove_runtime_is_self_contained() -> None:
-    """Run the bundled interpreter and make it say where its own standard library came from."""
     python = RUNTIME / "python.exe"
     if not python.is_file():
         raise ReleaseFailed(f"the runtime has no interpreter at {python}.")
@@ -96,7 +91,6 @@ def prove_runtime_is_self_contained() -> None:
 
 
 def shell_interpreter_args() -> list[str]:
-    """The flags the desktop shell starts the backend with, read from desktop/src/backend.ts."""
     source = DESKTOP / "src" / "backend.ts"
     text = source.read_text(encoding="utf-8")
     found = re.search(r"export const INTERPRETER_ARGS = \[([^\]]*)\]", text)
@@ -113,13 +107,10 @@ def shell_interpreter_args() -> list[str]:
 
 
 def prove_the_runtime_ignores_other_pythons() -> None:
-    """Require the runtime's own packages to win over a per-user folder and PYTHONPATH."""
     python = RUNTIME / "python.exe"
     staged = ROOT / "build" / "foreign-python"
     if staged.exists():
         shutil.rmtree(staged)
-    # The name and the layout are both the real ones: `<userbase>\PythonXY\site-packages` is where
-    # a per-user install puts things, and typing_extensions is the module that actually broke.
     version = "".join(PYTHON_VERSION.split(".")[:2])
     packages = staged / f"Python{version}" / "site-packages"
     packages.mkdir(parents=True)
@@ -131,9 +122,7 @@ def prove_the_runtime_ignores_other_pythons() -> None:
     )
 
     hostile = {
-        # Windows cannot start a process without this one; it is where the system DLLs are. Read
-        # by its canonical upper-case name because that is how Python stores it on Windows, and
-        # handed on in the spelling everything else uses: the site ignores the difference.
+        # quirk: Windows cannot start a process whose environment lacks SYSTEMROOT
         "SystemRoot": os.getenv("SYSTEMROOT", r"C:\Windows"),
         "PATH": os.getenv("PATH", ""),
         "PYTHONUSERBASE": str(staged),
@@ -168,7 +157,6 @@ def prove_the_runtime_ignores_other_pythons() -> None:
 
 
 def prove_the_runtime_ships_no_tests() -> None:
-    """Refuse a packed runtime carrying the tests kept beside the code (the wheel's `exclude`)."""
     packages = RUNTIME / "Lib" / "site-packages" / "sift"
     shipped = [
         one.relative_to(packages).as_posix()
@@ -185,7 +173,6 @@ def prove_the_runtime_ships_no_tests() -> None:
 
 
 def prove_the_runtime_ships_the_site_icons() -> None:
-    """Refuse a packed runtime without the site logos: nothing in the packaging names them."""
     pack = RUNTIME / "Lib" / "site-packages" / "sift" / "kernel" / "site_icons"
     icons = sorted(pack.glob("icons/*.png"))
     if not (pack / "manifest.json").is_file() or not icons:
@@ -198,14 +185,12 @@ def prove_the_runtime_ships_the_site_icons() -> None:
 
 
 def _pinned_wheels() -> list[dict[str, object]]:
-    """The wheels scripts/vendor_manifest.json says the runtime gets in place of the published ones."""
     declared = json.loads(MANIFEST.read_text(encoding="utf-8"))
     wheels = declared.get("wheels", []) if isinstance(declared, dict) else []
     return [one for one in wheels if isinstance(one, dict)] if isinstance(wheels, list) else []
 
 
 def _built_programs() -> list[dict[str, object]]:
-    """The programs the manifest says this repository builds, each pinned by its file's digest."""
     declared = json.loads(MANIFEST.read_text(encoding="utf-8"))
     built = declared.get("built", []) if isinstance(declared, dict) else []
     return [one for one in built if isinstance(one, dict)] if isinstance(built, list) else []
@@ -214,7 +199,6 @@ def _built_programs() -> list[dict[str, object]]:
 def prove_the_built_programs_are_pinned(
     folder: Path, what: str, programs: list[dict[str, object]] | None = None
 ) -> None:
-    """Refuse a built program that is not its recipe's file: every install would refuse it."""
     for program in _built_programs() if programs is None else programs:
         path = folder / Path(str(program.get("file", ""))).name
         if not path.is_file():
@@ -235,7 +219,6 @@ def _listed(entry: dict[str, object], key: str) -> list[str]:
 
 
 def wheel_dlls_refused(dlls: list[str], wheel: dict[str, object]) -> list[str]:
-    """What a wheel carries that its entry refuses, and what it lacks, by DLL name prefix."""
     wrong = [
         dll for dll in dlls if any(dll.lower().startswith(no) for no in _listed(wheel, "refuses"))
     ]
@@ -250,7 +233,6 @@ def wheel_dlls_refused(dlls: list[str], wheel: dict[str, object]) -> list[str]:
 def prove_the_runtime_carries_the_pinned_wheels(
     packages: Path, wheels: list[dict[str, object]] | None = None
 ) -> None:
-    """Refuse a runtime carrying the published wheel, read from its RECORD, not a listing."""
     for wheel in _pinned_wheels() if wheels is None else wheels:
         name = str(wheel.get("package", "")).replace("-", "_")
         records = sorted(packages.glob(f"{name}-*.dist-info/RECORD"))

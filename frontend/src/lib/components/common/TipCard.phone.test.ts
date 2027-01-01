@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* On a phone a tip keeps under the top bar's foot, whichever side of its control it takes. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -7,7 +6,6 @@ import { phoneWidth } from './phone-width.svelte';
 import TipCard from './TipCard.svelte';
 
 const BAR = 56;
-/* Room above the control for the card only if it may stand over the bar, and none below. */
 const CONTROL = new DOMRect(20, 230, 48, 500);
 const CARD = new DOMRect(0, 0, 300, 200);
 

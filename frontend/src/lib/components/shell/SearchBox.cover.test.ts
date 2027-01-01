@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The box's words and chips through the less usual turns: an exclusion, a joining word, an answer
-   out of date, and where the caret is left after each. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ParsedClause, Suggestion, Suggestions } from '$lib/search/search.svelte';
@@ -60,7 +58,6 @@ const NO_BEACH: ParsedClause = { ...BEACH, negated: true, query: '-tags:beach' }
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
-/** The server reads this one clause wherever the query holds it, and the rest as words. */
 function reads(clause: ParsedClause): void {
 	held.parse = (q) => {
 		const found = q.includes(clause.query);
@@ -117,7 +114,6 @@ function match(value: string): Suggestion {
 
 const TAGS = { field: 'tags', label: 'Tags', detail: '' } as unknown as Suggestions['filters'][0];
 
-/** Press the row of the list holding these words, on the way down as a pointer does. */
 async function pick(said: string): Promise<void> {
 	const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) =>
 		words(one).toLowerCase().includes(said)

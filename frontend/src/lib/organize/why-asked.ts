@@ -1,5 +1,3 @@
-/* Why a person's faces are asked about: one short sentence, each reason with its count. Only the
- * first reason names the person, so a card with all four keeps to its two lines. */
 import type { components } from '$lib/api/schema';
 
 type Asked = components['schemas']['AskedCount'];
@@ -14,8 +12,6 @@ const REASONS: Record<Asked['by'], (one: boolean, name: string, first: boolean) 
 		`${one ? 'is in a file' : 'are in files'} a stash-box filed${first ? ` as ${name}` : ''}`
 };
 
-/** "12 look like Wren and 3 had a match undone.", or nothing where no reason came or the
- * likeness is the only one: the card's heading already asks that. */
 export function whyAsked(name: string, asked: readonly Asked[] | undefined): string {
 	if (asked?.length === 1 && asked[0].by === 'match') return '';
 	const said = (asked ?? []).map(

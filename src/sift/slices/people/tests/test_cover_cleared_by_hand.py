@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A cover a person clears stays empty; every other empty cover is the first file's picture.
-
-The cover route is the one door a clear comes through, and its statement writes the mark beside the
-pointers (`kernel/covers.py cleared_mark`), so Sift's own rule (`kernel/access/default_covers.py`)
-leaves the entity empty until somebody chooses a picture again. A merge moves filings rather than
-writing them, so it asks the rule for its survivor itself. A Site is left out of the rule: it is its
-letter or its icon until somebody chooses a picture, and a clear still writes the mark.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +31,6 @@ def test_a_person_cleared_by_hand_stays_empty_until_a_cover_is_chosen(
     client: TestClient, library: Library
 ) -> None:
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -75,7 +66,6 @@ def test_a_site_cleared_by_hand_stays_empty_too(client: TestClient, library: Lib
             )
         ],
     )
-    # Filed, and no frame of the file: the rule does not reach a Site.
     assert _cover(client, "sites", site) == (None, None)
 
     client.put(f"/api/sites/{site}/cover", json={"asset_id": None})
@@ -100,9 +90,7 @@ def test_a_site_cleared_by_hand_stays_empty_too(client: TestClient, library: Lib
 def test_a_merge_gives_a_survivor_with_no_cover_its_first_file(
     client: TestClient, library: Library
 ) -> None:
-    """A merge MOVES filings rather than writing new ones, so the rule is asked after it."""
     sign_in(client)
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [
@@ -113,7 +101,6 @@ def test_a_merge_gives_a_survivor_with_no_cover_its_first_file(
     keeping = make_person(client, "Wrenna Sable")
     losing = make_person(client, "Pell Quorley")
     assign(client, [library.shared], [losing])
-    # The person going has files and no picture, so there is nothing of theirs to carry across.
     client.put(f"/api/people/{losing}/cover", json={"asset_id": None})
     assert _cover(client, "people", keeping) == (None, None)
 

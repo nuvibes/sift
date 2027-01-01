@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A route is never declared after one whose pattern already takes its address.
-
-The first match answers, so `/people/merge` under `/people/{person_id}` is a 404 about a person called "merge".
-"""
 
 from __future__ import annotations
 
@@ -17,7 +13,6 @@ pytestmark = pytest.mark.gate
 
 
 def takes(earlier: str, later: str) -> bool:
-    """Whether every address of the later path is answered by the earlier one."""
     theirs, mine = earlier.split("/"), later.split("/")
     if theirs[-1].endswith(":path}"):
         theirs, mine = theirs[:-1], mine[: len(theirs) - 1]
@@ -27,7 +22,6 @@ def takes(earlier: str, later: str) -> bool:
 
 
 def hidden(routes: Iterable[tuple[str, frozenset[str]]]) -> list[str]:
-    """Every route an earlier one answers for, with the earlier one's path."""
     found: list[str] = []
     before: list[tuple[str, frozenset[str]]] = []
     for path, methods in routes:

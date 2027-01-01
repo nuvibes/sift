@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large un-share or show is filed after its press, its files read through the thing. A file that
-leaves the thing before its page, or a thing deleted with it, is decided all the same: what another
-share shows comes back, and no page ever shows a file no share grants. The files are read ahead of
-the pages, and the default covers they move are picked once, when the filing ends."""
 
 from __future__ import annotations
 
@@ -35,7 +31,6 @@ _GRANT = (
     "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
     " VALUES (?, ?, ?, ?, 'share', 0)"
 )
-#: More than a press decides in its write.
 _FILES = visibility_deferred.DEFER_FROM + 600
 
 
@@ -43,7 +38,6 @@ _FILES = visibility_deferred.DEFER_FROM + 600
 async def library(
     built_library: Built, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
-    """A library, a guest shown none of it, and more of its files than a press decides."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -64,7 +58,6 @@ async def library(
 
 @pytest.fixture
 def heard() -> Iterator[list[StatementRun]]:
-    """Every statement run, on a database opened after this: ask for it before the library."""
     runs: list[StatementRun] = []
     statement_budget().heard = runs
     try:
@@ -130,8 +123,6 @@ async def _wrong(database: Database) -> set[str]:
 async def _paged(
     database: Database, user: str = "", most: set[str] | None = None, *, by: int = 0
 ) -> None:
-    """Every page, `by` files each where given; after each the user sees no file outside `most`,
-    and the stored answers are whole after the last."""
     while await visibility_refill.next_page(database, _in_pages_of(by) if by else None):
         if most is not None:
             extra = await _seen(database, user, shown=True) - most
@@ -146,8 +137,6 @@ def _in_pages_of(size: int) -> visibility_refill.Paced:
 
 
 async def _shared_twice(library: Library) -> tuple[str, str, set[str], set[str]]:
-    """A tag of many files shared with the guest, and a Collection of half of them shared too: the
-    tag, its grant, the files the Collection shows, and those the tag alone does."""
     lib, database, guest, files = library
     both, alone = set(files[::2]), set(files[1::2])
     tag = await _tag_of(database, files)
@@ -207,7 +196,6 @@ async def _filing(database: Database) -> list[tuple[str, str]]:
 async def test_a_file_taken_off_the_tag_is_decided_by_the_write_that_takes_it(
     heard: list[StatementRun], library: Library
 ) -> None:
-    """The share is gone, so the tag names nobody: the filing alone would have read the file."""
     _lib, database, guest, _files = library
     tag, grant, both, alone = await _shared_twice(library)
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
@@ -231,8 +219,6 @@ _COUNTED = (
 async def test_a_share_beside_steady_writes_takes_the_pages_it_takes_alone(
     library: Library,
 ) -> None:
-    """A write to one file between every two pages: the share still reads its own files alone, and
-    no count is ever above the files the guest is shown."""
     _lib, database, guest, files = library
     tag = await _tag_of(database, files)
     await _pressed(database, _GRANT, (new_id(), "tag", tag, guest))
@@ -256,7 +242,6 @@ async def test_a_share_beside_steady_writes_takes_the_pages_it_takes_alone(
 async def test_a_file_taken_off_the_tag_with_every_user_refilling_is_decided(
     library: Library,
 ) -> None:
-    """A User past their refill has no pair recorded, so the write cannot name its files."""
     _lib, database, guest, _files = library
     tag, grant, both, _alone = await _shared_twice(library)
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
@@ -272,7 +257,6 @@ async def test_a_file_taken_off_the_tag_with_every_user_refilling_is_decided(
 
 
 async def _few(database: Database) -> int:
-    """The most files a write decides for every User beside a filing."""
     users = await database.fetch_one("SELECT COUNT(*) AS n FROM users")
     assert users is not None and users["n"] > 1
     return (visibility_deferred.DEFER_FROM - 1) // int(users["n"])
@@ -284,7 +268,6 @@ _TAKEN = "DELETE FROM asset_tags WHERE tag_id = ? AND asset_id IN (SELECT value 
 async def test_only_as_many_files_as_a_press_decides_are_decided_by_the_write_that_takes_them(
     library: Library,
 ) -> None:
-    """As many pairs as are filed after a press, every User's counted, file the library instead."""
     _lib, database, guest, _files = library
     tag, grant, both, _alone = await _shared_twice(library)
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
@@ -302,7 +285,6 @@ async def test_only_as_many_files_as_a_press_decides_are_decided_by_the_write_th
 async def test_files_no_write_took_leave_the_filing_as_it_is_however_many(
     library: Library,
 ) -> None:
-    """The members an earlier write left owed are not this write's, and a hide takes no file."""
     lib, database, _guest, files = library
     tag, grant, _both, _alone = await _shared_twice(library)
     hidden = await _tag_of(database, files[:3_000], "hidden")
@@ -326,8 +308,6 @@ async def test_files_no_write_took_leave_the_filing_as_it_is_however_many(
 async def test_a_person_deleted_before_a_show_is_paged_leaves_none_held_back(
     library: Library, shown_first: bool
 ) -> None:
-    """A show is filed the same way, and so is the end of a hide with its person: a file left
-    behind would stay in Hidden for good."""
     lib, database, _guest, files = library
     person = new_id()
     async with database.write() as connection:
@@ -352,7 +332,6 @@ async def test_a_person_deleted_before_a_show_is_paged_leaves_none_held_back(
 async def test_a_username_moved_off_an_unshared_site_before_its_pages_is_decided(
     library: Library,
 ) -> None:
-    """Nobody is told of the move, since the share is gone: the filing alone knew the files."""
     lib, database, guest, files = library
     half = files[::2]
     here, there, username = new_id(), new_id(), new_id()
@@ -394,8 +373,6 @@ async def test_a_write_that_takes_no_file_from_anything_leaves_the_filing_as_it_
 
 
 async def _shown_again(library: Library) -> list[str]:
-    """A hidden tag of many files shown again, before its first page: and three people whose cover
-    is a file hidden by itself too, with another of the tag's files to pick once it is back."""
     lib, database, _guest, files = library
     tag, people = await _tag_of(database, files), [new_id() for _ in range(3)]
     await database.execute(*hidden_row("tag", tag, lib.admin))
@@ -430,7 +407,6 @@ async def _pictures(database: Database, files: Sequence[str]) -> list[str]:
 async def test_a_filing_reads_its_files_twice_however_many_pages_it_takes(
     heard: list[StatementRun], library: Library
 ) -> None:
-    """The first page by itself, then every other file ahead of the pages."""
     _lib, database, _guest, _files = library
     await _shown_again(library)
     paced, pages = _in_pages_of(200), 0
@@ -454,7 +430,6 @@ async def test_files_read_ahead_in_parts_file_every_one(
 async def test_a_filing_started_again_reads_its_files_again(
     heard: list[StatementRun], library: Library
 ) -> None:
-    """What was read ahead for the first press is let go by the next one."""
     _lib, database, guest, _files = library
     tag, grant, _both, _alone = await _shared_twice(library)
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
@@ -491,7 +466,6 @@ async def test_a_file_put_under_a_tag_hidden_and_shown_part_way_is_shown(
 async def test_a_show_picks_covers_once_when_its_filing_ends(
     heard: list[StatementRun], library: Library
 ) -> None:
-    """No page walks a person's files for a cover; the end does, and leaves nothing to pick."""
     _lib, database, _guest, _files = library
     await _shown_again(library)
     paced, picked = _in_pages_of(200), list[int]()
@@ -521,7 +495,6 @@ async def test_covers_are_picked_a_few_a_write_also_after_a_start(
     if start:
         async with database.write() as connection:
             await visibility.keep_true(connection)
-        # Left to the pages, as they stood.
         assert await default_covers.due(database) == due
     for left in range(len(due) - 1, -1, -1):
         assert await visibility_refill.next_page(database, paced)
@@ -564,7 +537,6 @@ async def test_a_cover_a_write_puts_in_hidden_beside_a_filing_is_picked_again_by
 async def test_a_cover_a_page_puts_in_hidden_is_picked_again_by_that_page(
     library: Library,
 ) -> None:
-    """A guest's own Hidden comes back with their files: a cover on one of them never waits."""
     lib, database, guest, files = library
     pictures = await _pictures(database, files)
     person, first, second = new_id(), pictures[0], pictures[1]
@@ -593,9 +565,6 @@ async def test_a_cover_a_page_puts_in_hidden_is_picked_again_by_that_page(
 async def test_a_cover_is_picked_beside_a_filing_before_the_step_that_adds_the_move_table(
     temp_db: Database, actors: Actors, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The catalog's step runs first and picks covers, which decides what a filing under way may
-    have lost: a library from before the table of moves has none to read, and the filing goes on."""
-    # Or the pages this write starts may finish the filing before it is read.
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     await temp_db.execute("UPDATE assets SET media_type = 'image'")
     async with temp_db.write() as connection:
@@ -623,8 +592,6 @@ async def test_a_cover_is_picked_beside_a_filing_before_the_step_that_adds_the_m
 async def test_what_a_stop_left_part_taken_is_taken_to_its_end_before_anything_is_served(
     temp_db: Database, actors: Actors, world: World
 ) -> None:
-    """A narrowing with a stop left halfway through: taken the rest of the way at the next start,
-    so nobody is shown files its press already took from them."""
     async with temp_db.write() as connection:
         await connection.execute(
             "INSERT INTO visibility_filing (user_id, object_type, object_id, takes)"

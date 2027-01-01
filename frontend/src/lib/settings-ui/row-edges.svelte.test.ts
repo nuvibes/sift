@@ -1,5 +1,3 @@
-/* The two edges every row on a settings pane stands on: the names start on one line and the
- * controls end on another. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -24,7 +22,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 const TOKENS = readFileSync(resolve('src/app.css'), 'utf8');
 
-/** A length as the stylesheet writes it, in pixels: spacing tokens, and `calc(-1 * x)`. */
 function pixels(value: string): number {
 	let text = value.trim();
 	for (let found = /var\((--[\w-]+)\)/.exec(text); found; found = /var\((--[\w-]+)\)/.exec(text)) {
@@ -40,7 +37,6 @@ function pixels(value: string): number {
 	return Number(plain[1]);
 }
 
-/** One side of a logical box. */
 function side(element: Element, box: 'margin' | 'padding', end: 'start' | 'end'): number {
 	const style = getComputedStyle(element);
 	const longhand = style.getPropertyValue(`${box}-inline-${end}`).trim();
@@ -61,8 +57,6 @@ afterEach(() => {
 
 describe('the guests on Users', () => {
 	it('start their names and end their three dots on the edges every other row stands on', async () => {
-		// Users for the Users read and no group for the groups read: one answer for both drew each
-		// User as a group with no guest count.
 		mocks.get.mockImplementation((path: string) =>
 			Promise.resolve(
 				path === '/auth/users'
@@ -79,7 +73,6 @@ describe('the guests on Users', () => {
 		await tick();
 		flushSync();
 
-		/* The list's own option, not a rule of this pane's: every list on a pane stands the same. */
 		const list = document.querySelector('ul[aria-label="Guests"]');
 		const row = list?.querySelector('.line .row');
 		expect(row, 'no guest row drawn').toBeTruthy();
@@ -89,18 +82,14 @@ describe('the guests on Users', () => {
 
 		const guestList = list as Element;
 		const guestRow = row as Element;
-		/* Where the words start and the last control ends, against the list's own box. */
 		expect(side(guestList, 'margin', 'start') + side(guestRow, 'padding', 'start')).toBe(0);
 		expect(side(guestList, 'margin', 'end') + side(guestRow, 'padding', 'end')).toBe(0);
-		/* And the ground under the pointer still reaches past the words, on both sides. */
 		expect(side(guestRow, 'padding', 'start')).toBeGreaterThan(0);
 		expect(side(guestRow, 'padding', 'end')).toBeGreaterThan(0);
 	});
 });
 
 describe('every list of data rows on a settings pane', () => {
-	/* Read from the panes' sources: a list mounted without the option sits 12 px inside every
-	   other row on its pane, which nobody sees until two lists stand one above the other. */
 	const PANES = resolve('src/lib/settings-ui');
 	const mounts = readdirSync(PANES)
 		.filter((name) => name.endsWith('.svelte'))

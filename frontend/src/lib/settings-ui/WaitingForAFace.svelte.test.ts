@@ -1,6 +1,3 @@
-/* Settings > Faces, Waiting for a face: the people a fingerprints file or a folder brought whom
- * no face matches yet, and what the list says when reading it, creating one or removing one
- * fails. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -205,7 +202,6 @@ it('draws a first five on the pane and more by a press, never scrolling it insid
 	await settle();
 	expect(host.querySelectorAll('.held li')).toHaveLength(10);
 	expect(host.textContent).toContain('People');
-	// A search starts again at the first few.
 	const box = host.querySelector<HTMLInputElement>('input')!;
 	box.value = 'Wren';
 	box.dispatchEvent(new Event('input', { bubbles: true }));

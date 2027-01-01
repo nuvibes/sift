@@ -1,7 +1,3 @@
-/*
- * Choosing a picture from the sheet: a photograph straight to the framing step, a clip through its
- * moment, a picture from the disk, and what is said when any of them cannot be had.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -26,7 +22,6 @@ let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
 function refusal(status: number, detail?: string): Error {
-	/* The stand-in above takes no arguments; the real class is what the types describe. */
 	const Refused = ApiError as unknown as new () => Error;
 	return Object.assign(new Refused(), { status, detail });
 }

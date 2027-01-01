@@ -1,5 +1,3 @@
-/* A folder's who-sees-it rows: one declaration, drawn by every folder menu. */
-
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { menuGroups } from '$lib/components/common/verbs';

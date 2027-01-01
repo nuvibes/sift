@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The no-such-user hash is made off the event loop, and a sign-in that arrives before it exists
-waits for it whether the name is known or not: the first sign-in after a start is timed alike."""
 
 from __future__ import annotations
 
@@ -20,8 +18,6 @@ pytestmark = pytest.mark.integration
 
 
 class _HeldHasher(Hasher):
-    """A real hasher whose dummy hash is held until the test lets it go."""
-
     def __init__(self) -> None:
         super().__init__(resolve_argon2_params(None))
         self.release = threading.Event()
@@ -54,7 +50,6 @@ async def test_a_sign_in_waits_for_the_dummy_hash_known_name_or_not(
     make_service: Callable[..., AuthService],
 ) -> None:
     held = _HeldHasher()
-    # Built while the dummy hash is held: building never waits for it.
     service = make_service(service_hasher=held)
     await service.create_first_admin("kate", PASSWORD)
 
@@ -70,7 +65,6 @@ async def test_a_sign_in_waits_for_the_dummy_hash_known_name_or_not(
         await unknown
     signed_in = await known
     assert signed_in.username == "kate"
-    # The unknown name was judged against the dummy, never skipped.
     assert held.made is not None
     assert held.made in held.verified_with
     assert len(held.verified_with) == 2

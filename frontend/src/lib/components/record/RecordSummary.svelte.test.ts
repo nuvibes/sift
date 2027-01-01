@@ -1,18 +1,3 @@
-/* The facts under the name: the other names somebody goes by, and where they can be found.
- *
- * Two claims are worth holding here and neither is about layout.
- *
- * The first is the split, from the other side: this draws what the server marked as belonging on
- * the record, and only that. Together with the panel's own test that is the whole registry, once,
- * with nothing in both places, which is the property that lets a field move between the two by
- * changing one word on the server.
- *
- * The second is what the links carry. They are the only thing on an entity page that leaves this
- * install, and they are drawn as a site's own mark with no words on them, so what a screen reader
- * is given, and what the browser is told not to send, are the whole of what makes them usable and
- * safe. Neither is visible on the screen, so neither is noticed if it goes.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { FieldDescription } from '$lib/entity/records.svelte';
 import { flushSync, mount, unmount } from 'svelte';
@@ -21,10 +6,6 @@ const mocks = vi.hoisted(() => ({
 	all: [] as FieldDescription[]
 }));
 
-/* A real registry with its one request replaced, rather than an object shaped like one. Which
-   fields a record draws, and which sit behind the switch, are then answered by the class under
-   test's own rules: an object retyping them here is a second copy that drifts, and a filter added
-   to the registry would leave such a double answering that it did not exist. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -35,8 +16,6 @@ vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	return { ...real, fields: new Standing() };
 });
 
-/* The clipboard, answered: pressing an other name copies it through the one helper every copy in
-   the app goes through. */
 const copied = vi.hoisted(() => ({ text: [] as string[] }));
 vi.mock('$lib/shell/clipboard', () => ({
 	copyText: (text: string) => {
@@ -99,7 +78,6 @@ it('draws only what the server marked as belonging on the record', () => {
 	draw({ aliases: ['Janet'], details: 'a note' });
 
 	expect(host.textContent).toContain('Janet');
-	// The panel beside the name draws this one. Here as well it is on screen twice.
 	expect(host.textContent).not.toContain('a note');
 });
 
@@ -109,8 +87,6 @@ it('names the row of other names without printing a word over it', () => {
 	draw({ aliases: ['Janet', 'Jan'] });
 
 	const row = host.querySelector('ul') as HTMLElement;
-	// The label is on the row for a screen reader and nowhere on the screen: two chips under a
-	// heading already read as other names, and "Aliases" over them is furniture.
 	expect(row.getAttribute('aria-label')).toBe('Aliases');
 	expect(host.querySelectorAll('li')).toHaveLength(2);
 	expect(host.textContent).not.toContain('Aliases');
@@ -140,7 +116,6 @@ it('draws nothing for a list nobody has filled in', () => {
 
 	draw({ aliases: [] });
 
-	// Not an empty row and not a dash: under a heading, a row with nothing in it is furniture.
 	expect(host.querySelector('ul')).toBeNull();
 });
 
@@ -160,7 +135,6 @@ it('opens a link in a new page without handing over where it came from', () => {
 	const link = host.querySelector('a') as HTMLAnchorElement;
 	expect(link.getAttribute('target')).toBe('_blank');
 	expect(link.getAttribute('rel')).toContain('noopener');
-	// This install's address is not sent to the site it links out to.
 	expect(link.getAttribute('rel')).toContain('noreferrer');
 });
 
@@ -175,16 +149,9 @@ it('gives a wordless link a name to be read out', () => {
 	});
 
 	const links = [...host.querySelectorAll('a')].map((one) => one.getAttribute('aria-label'));
-	// The site when it is known; otherwise the host, without the www and without the tracking
-	// parameter: a screen reader reading out a query string is worse than one reading nothing.
 	expect(links).toEqual(['example.test', 'Other']);
 });
 
-/*
- * The site's mark on every link the pack knows: the row reads `linkMarks`, the one answer the
- * record panel reads too (the pack's logo by host, then the plain glyph), so links with no site
- * filed behind them still show whose they are.
- */
 it("draws each link with the pack's mark for its host, the glyph where the pack has none", () => {
 	mocks.all = [field({ key: 'links', label: 'Links', kind: 'links' })];
 
@@ -200,8 +167,6 @@ it("draws each link with the pack's mark for its host, the glyph where the pack 
 	expect(first()?.getAttribute('src')).toBe('/api/sites/icons/for?host=other.test');
 	expect(second()?.getAttribute('src')).toBe('/api/sites/icons/for?host=third.test');
 
-	// The pack knows neither host: both have nothing left, so each is the plain link glyph, and
-	// still a link.
 	first()?.dispatchEvent(new Event('error'));
 	second()?.dispatchEvent(new Event('error'));
 	flushSync();
@@ -213,9 +178,6 @@ it("draws each link with the pack's mark for its host, the glyph where the pack 
 });
 
 it('leaves a fact that needs its label to the facts beside the name', () => {
-	// The two above are unlabelled because their shapes say what they are. A bare value under a
-	// heading is a fact nobody can name, so a labelled fact is drawn by RecordFacts, beside the
-	// name, and never here.
 	mocks.all = [field({ key: 'born', label: 'Born', kind: 'date' })];
 
 	draw({ born: '2021-01-01T12:00:00Z' });

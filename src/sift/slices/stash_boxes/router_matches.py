@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pile of answers about files: paging it, applying answers, and refusing them."""
 
 from __future__ import annotations
 
@@ -49,12 +48,10 @@ from sift.slices.stash_boxes.settings import box_for
 
 router = APIRouter(tags=["stash-boxes"])
 
-#: The name the Tagger queue registers under, shared with the panel that draws it.
 TAGGER = "tagger"
 
 
 def _subjects_named(fields: Mapping[str, object]) -> set[tuple[Subject, str]]:
-    """The people, the site and the tags one answer names, as (kind, name)."""
     named: set[tuple[Subject, str]] = set()
     for name in _listed(fields.get("people")):
         named.add((Subject.PERSON, name))
@@ -125,9 +122,6 @@ async def waiting_matches(
     else:
         found, total = await service.waiting(limit=limit, offset=offset, asset_id=asset)
     kept = [one for one in found if await access.get_asset(viewer, one.asset_id) is not None]
-    # The stills, asked ONCE for the page rather than per row. Without the token every picture on
-    # this pile would be addressed bare, which the server answers the careful way, so a screen of
-    # twenty-four rows would re-ask about twenty-four thumbnails it already had, on every visit.
     art = await service.art_of([one.asset_id for one in kept], stamp=viewer.cache_stamp)
     rows = [
         await _match_view(one, enricher=enricher, strategies=strategies, art=art.get(one.asset_id))
@@ -160,17 +154,13 @@ async def apply_matches(
     enricher = wiring.part_of(request, wiring.ENRICHER)
     recorder = wiring.part_of(request, wiring.RECORDER)
     strategies = await strategies_for(settings, Subject.ASSET)
-    # The permission, once, as the shape every writer asks per name. Empty is a real answer and
-    # means invent nothing: it is not the absence of one.
     tally = _Tally(allowed=frozenset((one.kind, one.name) for one in body.create))
     for ref in body.matches[:MATCH_PAGE]:
         await _apply_one(request, ref, body, viewer, access, service, enricher, strategies, tally)
     decision = await _record_decision(request, recorder, viewer, tally)
-    # Resolved AFTER the writes, so a row invented a moment ago is found.
     unlinked = await _unlinked_subjects(request, service, tally.named, tally.known)
     if unlinked:
         queue = wiring.part_of(request, wiring.QUEUE)
-        # Nobody named a box for this follow-up, so it asks what is set up.
         await queue.enqueue(
             STASH_ENRICH,
             {
@@ -180,7 +170,6 @@ async def apply_matches(
             requested_by=viewer.id,
         )
     if tally.kept_local and not tally.files:
-        # Every answer on the page was about something kept local: only the refusal to report.
         raise _kept_local()
     return Applied(
         files=tally.files,
@@ -193,23 +182,15 @@ async def apply_matches(
 
 @dataclass
 class _Tally:
-    """What one page of confirmations has done so far, for its receipt and its follow-up."""
-
     allowed: frozenset[tuple[str, str]]
     files: int = 0
     fields: int = 0
-    # Kind AND name, so two rows of different kinds that share a word are counted as two.
     made: set[tuple[str, str]] = field(default_factory=set)
     settled: list[dict[str, str]] = field(default_factory=list)
-    # Whose answers were applied, by name in the order first met, and every field they wrote.
     boxes: dict[str, str] = field(default_factory=dict)
     wrote: dict[str, int] = field(default_factory=dict)
-    # Every subject the confirmed answers name, whether invented now or already here.
     named: set[tuple[Subject, str]] = field(default_factory=set)
-    # The rows this page INVENTED that the inventing box gave its own id for: (kind, id) -> (box,
-    # its id). A row that was already here is somebody's, so it is never linked by a credit.
     known: dict[tuple[Subject, str], tuple[str, str]] = field(default_factory=dict)
-    # Answers held back because the file is kept local NOW.
     kept_local: int = 0
 
 
@@ -224,14 +205,11 @@ async def _apply_one(
     strategies: dict[str, Strategy],
     tally: _Tally,
 ) -> None:
-    """Apply one waiting answer, settle it, and count what it wrote into `tally`."""
     if await access.get_asset(viewer, ref.asset_id) is None:
         return
     held = await service.match(ref.asset_id, ref.box_id)
     if held is None or held.state != "waiting":
         return
-    # Kept local since the answer came back: applying a stored answer is the enrichment refused.
-    # Left waiting, not refused, so allowing enrichment again brings it back as a question.
     try:
         await service.nothing_applied(Subject.ASSET, ref.asset_id)
     except KeptLocal:
@@ -247,8 +225,6 @@ async def _apply_one(
     if plan is None:
         return
     written = await _write_plan(request, enricher, plan, held, ref.box_id, tally)
-    # Then the disagreements somebody answered by hand: a person overriding the plan, so THE USER
-    # and not the box is the actor (`Enricher.write_one`).
     tally.fields += await _answered(
         enricher,
         plan,
@@ -260,8 +236,6 @@ async def _apply_one(
         Actor.user(viewer.id),
     )
     await service.settle(ref.asset_id, ref.box_id, applied=True)
-    # BY HAND, and `written` only: the fields a person chose between two answers for are their own
-    # acts, not what the BOX filled in.
     await service.record_enrichment(
         Subject.ASSET,
         ref.asset_id,
@@ -270,7 +244,6 @@ async def _apply_one(
         applied=written,
         pressed_by=viewer.id,
     )
-    # A creator's username that landed brings the box's picture of them, queued.
     await ask_for_creator_pictures(
         wiring.part_of(request, wiring.QUEUE),
         held.record,
@@ -294,8 +267,6 @@ async def _write_plan(
     box_id: str,
     tally: _Tally,
 ) -> Mapping[str, int]:
-    """Write one answer's plan, inventing only the ticked names it needs, and note what it named."""
-    # Counted from what this plan would ACTUALLY have to invent, narrowed to what was ticked.
     invented: set[tuple[str, str]] = set()
     if tally.allowed:
         invented = {
@@ -305,8 +276,6 @@ async def _write_plan(
         }
         tally.made |= invented
     written = await enricher.apply(plan, creating=tally.allowed)
-    # Which rows THIS box invented, and the box's own id for each, so the follow-up LINKS them by
-    # it. First box wins where two on one page invented the same row.
     made_here = await record_who_invented(
         wiring.part_of(request, wiring.NAMING), invented=invented, box_id=box_id
     )
@@ -319,7 +288,6 @@ async def _write_plan(
 async def _record_decision(
     request: Request, recorder: Recorder, viewer: Viewer, tally: _Tally
 ) -> str:
-    """The page's one receipt, filed against the files it wrote to; "" when nothing settled."""
     if not tally.settled:
         return ""
     async with wiring.part_of(request, wiring.DATABASE).write() as connection:
@@ -330,7 +298,6 @@ async def _record_decision(
             title=_confirmed(len(tally.settled), list(tally.boxes.values()), tally.wrote),
             detail=_did(files=tally.files, fields=tally.fields, created=len(tally.made)),
             payload=json.dumps({"matches": tally.settled}),
-            # The files this page wrote to, never the people it named inside them.
             subjects=[
                 DecisionSubject(kind="asset", id=str(one["asset_id"])) for one in tally.settled
             ],
@@ -343,11 +310,6 @@ async def _unlinked_subjects(
     named: set[tuple[Subject, str]],
     known: Mapping[tuple[Subject, str], tuple[str, str]] | None = None,
 ) -> list[dict[str, str]]:
-    """The rows behind these names that no box is linked to, as the enrichment job takes them.
-
-    A row in `known` carries the box and that box's id for it, and the job links it by that id
-    instead of searching the name. See `jobs.enrich_entities`.
-    """
     naming = wiring.part_of(request, wiring.NAMING)
     wanted: list[dict[str, str]] = []
     for subject, name in sorted(named, key=lambda one: (one[0].value, one[1])):
@@ -397,9 +359,6 @@ async def refuse_matches(
         )
         if taken is not None:
             refused += 1
-            # A take-back of one answer always writes its line, so it always has a receipt.
             if taken.receipt_id:  # pragma: no branch
                 receipts.append(taken.receipt_id)
-    # The take-back's own receipt where the press took exactly one back, so the screen can offer
-    # its Undo where it was pressed. Several each keep theirs on the file's History.
     return Applied(files=refused, decision_id=receipts[0] if len(receipts) == 1 else "")

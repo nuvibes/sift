@@ -42,7 +42,6 @@ describe('the filter a wall opens with', () => {
 		const apply = vi.fn();
 		const opening = new OpeningFilter(apply);
 		opening.seen(arrive());
-		// Before the address it wrote has landed, and after the person clears it.
 		opening.seen(arrive());
 		opening.seen(arrive({ filtered: true }));
 		opening.seen(arrive());
@@ -87,7 +86,6 @@ describe('the filter a wall opens with', () => {
 
 	it("names a wall by its page, never a thing's page, a Theater cell or the page just left", () => {
 		expect(wallOf('/people', { filterable: true, subject: 'person' })).toBe('person');
-		// A wall of files publishes what it is as a question of its own: still a wall.
 		expect(wallOf('/favorites', { filterable: true })).toBe('favorites');
 		expect(wallOf('/browse', { filterable: true })).toBe('browse');
 		expect(
@@ -98,7 +96,6 @@ describe('the filter a wall opens with', () => {
 		expect(wallOf('/people/p1', { filterable: true })).toBeNull();
 		expect(wallOf('/theater', { filterable: true, narrowing: {} })).toBeNull();
 		expect(wallOf('/favorites', { filterable: true, narrowing: {} })).toBeNull();
-		// The address has moved on to Favorites while People still describes the screen.
 		expect(wallOf('/favorites', { filterable: true, subject: 'person' })).toBeNull();
 	});
 });

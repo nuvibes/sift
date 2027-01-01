@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Random order is random: over many seeds every file's place is uniform, no two files keep
-company more often than chance allows, and two shuffles are unrelated. Each bound is a binomial or
-normal tail at a family-wise error of one in a thousand, so a seeded run that passes today passes
-every time, and a change to the shuffle that leaves a pattern fails.
-
-The places are worked out by the engine from the order's own SQL (`asset_orders._shuffle_key`), so
-the statement every page reads is the one measured."""
 
 from __future__ import annotations
 
@@ -25,16 +18,12 @@ from sift.kernel.access.repository.asset_orders import (
     shuffle_keys,
 )
 
-#: A library of some thousands of files, row numbers 1 to FILES, and the seeds it is shuffled by.
 FILES = 3_000
 SEEDS = 200
-#: The family-wise chance that any bound below fails on a truly random shuffle.
 ALPHA = 1e-3
-#: Two files this close or closer keep company.
 NEAR = 32
 BINS = 8
 
-# The module's own fragments: nothing from run time reaches these statements.
 _COUNTED = "WITH RECURSIVE n(r) AS (SELECT <<FROM>> UNION ALL SELECT r + 1 FROM n WHERE r < :top)"
 _PLACES = (
     _COUNTED.replace("<<FROM>>", "1")  # noqa: S608
@@ -47,7 +36,6 @@ _ROWS_AT = _COUNTED.replace("<<FROM>>", "0") + " SELECT r, " + _shuffled_row("r"
 
 
 def _places(connection: sqlite3.Connection, seed: int, files: int = 0) -> list[int]:
-    """Each row number's place, from zero, in the shuffle of `seed` over `files` (`FILES`)."""
     files = files or FILES
     bound = {**shuffle_binds(seed, files), "top": files}
     rows = connection.execute(_PLACES, bound)  # nosemgrep: sift-no-string-built-sql
@@ -59,7 +47,6 @@ def _places(connection: sqlite3.Connection, seed: int, files: int = 0) -> list[i
 
 @cache
 def _shuffles(first: int, count: int, spread: bool) -> tuple[tuple[int, ...], ...]:
-    """The places under `count` seeds: consecutive from `first`, or drawn from every seed."""
     picked = random.Random(first)
     seeds = [picked.randrange(SHUFFLE_MODULUS) if spread else first + n for n in range(count)]
     with sqlite3.connect(":memory:") as connection:
@@ -67,7 +54,6 @@ def _shuffles(first: int, count: int, spread: bool) -> tuple[tuple[int, ...], ..
 
 
 def _chance_of(trials: int, p: float, j: int) -> float:
-    """The binomial chance of exactly `j` of `trials`, through logarithms so no term overflows."""
     ways = math.lgamma(trials + 1) - math.lgamma(j + 1) - math.lgamma(trials - j + 1)
     return math.exp(ways + j * math.log(p) + (trials - j) * math.log1p(-p))
 
@@ -81,7 +67,6 @@ def _lower_tail(trials: int, p: float, k: int) -> float:
 
 
 def _most(trials: int, p: float, chance: float) -> int:
-    """The least count whose upper tail is under `chance`: a count at it or over fails."""
     k = round(trials * p)
     while _upper_tail(trials, p, k) > chance:
         k += 1
@@ -89,7 +74,6 @@ def _most(trials: int, p: float, chance: float) -> int:
 
 
 def _fewest(trials: int, p: float, chance: float) -> int:
-    """The greatest count whose lower tail is under `chance`: a count at it or under fails."""
     k = round(trials * p)
     while k >= 0 and _lower_tail(trials, p, k) > chance:
         k -= 1
@@ -97,7 +81,6 @@ def _fewest(trials: int, p: float, chance: float) -> int:
 
 
 def _z(chance: float) -> float:
-    """The normal deviate whose two-sided tail is `chance`."""
     low, high = 0.0, 40.0
     while high - low > 1e-9:
         mid = (low + high) / 2
@@ -109,13 +92,11 @@ def _z(chance: float) -> float:
 
 
 def _near_chance() -> float:
-    """The chance two distinct uniform places are within `NEAR` of each other."""
     pairs = 2 * sum(FILES - k for k in range(1, NEAR + 1))
     return pairs / (FILES * (FILES - 1))
 
 
 def _sampled_pairs() -> list[tuple[int, int]]:
-    """Neighbours in row number, rows a power of two apart, and pairs drawn at random: indexes."""
     drawn = random.Random(5)
     pairs = [(row, row + 1) for row in range(FILES - 1)]
     pairs += [(row, row + (1 << j)) for j in range(1, 11) for row in range(0, FILES - (1 << j), 7)]
@@ -149,8 +130,6 @@ def test_no_two_files_keep_company_more_than_chance_allows() -> None:
         apart = [abs(shuffle[a] - shuffle[b]) for shuffle in shuffles]
         together = sum(1 for d in apart if d <= NEAR)
         assert together < most, (a, b, together, most)
-    # Pairs sharing no file, their distances pooled over the seeds, against the distance between
-    # two independent uniform places (the Dvoretzky-Kiefer-Wolfowitz bound).
     files = list(range(FILES))
     random.Random(23).shuffle(files)
     disjoint = list(zip(files[0::2], files[1::2], strict=True))
@@ -166,7 +145,6 @@ def test_no_two_files_keep_company_more_than_chance_allows() -> None:
 
 
 def _ranked_together(one: tuple[int, ...], other: tuple[int, ...]) -> float:
-    """Spearman's rank correlation of two shuffles: places are already ranks."""
     squares = sum((a - b) ** 2 for a, b in zip(one, other, strict=True))
     return 1 - 6 * squares / (FILES * (FILES * FILES - 1))
 
@@ -183,8 +161,6 @@ def test_two_shuffles_are_unrelated() -> None:
 
 
 def test_no_two_shuffles_are_related_in_the_tail() -> None:
-    # Many seed pairs on a smaller library: correlations past three and four deviations come no
-    # more often than for independent shuffles, so no family of seeds shares an order.
     pairs, files = 1_500, 1_000
     drawn = random.Random(29)
     seeds = [drawn.randrange(SHUFFLE_MODULUS) for _ in range(pairs + 1)]
@@ -220,6 +196,5 @@ def test_the_order_is_a_permutation_and_a_position_names_its_row() -> None:
                 read = connection.execute(_ROWS_AT, bound)  # nosemgrep: sift-no-string-built-sql
                 back = read.fetchall()
                 assert all(keys[row] == position for position, row in back)
-                # The keys a place is counted from in memory are the engine's, row for row.
                 counted = shuffle_keys(np.arange(span, dtype=np.int64), binds)
                 assert counted.tolist() == keys

@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A User's kept counts refilled after their press, a page of their files at a time.
-
-A press that takes every file a User has (an admin made a guest) drops every count kept for them
-and marks them here at `after` ''; one that takes many leaves the counts and owes them the files
-(`visibility_owing`); once the filings leave such a User no file at all, their counts are dropped
-the same way. A marked User's counts hold exactly their files up to `after`: no write records a pair
-past it (`visibility_settled._RECORD`), and each page owes the next of their files as counted
-nowhere, so the fold of that write counts them. Until the last page their counts show less, never
-more.
-
-The pages owed after a press (a filing, a refill, a fold of owed files, a folder's newest file found
-again) run in the background, one write each, started by any write that leaves one owed.
-"""
 
 from __future__ import annotations
 
@@ -52,11 +39,8 @@ CREATE TABLE IF NOT EXISTS visibility_refill (
 """
 CLEAR = "DELETE FROM visibility_refill"
 
-#: The step a press calls, by `call`.
 STEP = "refill"
 
-#: Their refill started over, every count kept for the User dropped and nothing owed for them. The
-#: marker comes first: a count dropped at `after` '' moves no wall total, dropped whole after it.
 STEP_BODY = (
     "INSERT INTO visibility_refill (user_id, after) VALUES (NEW.user_id, '')"
     " ON CONFLICT (user_id) DO UPDATE SET after = ''",
@@ -71,7 +55,6 @@ STEP_BODY = (
 
 
 def call(user: str, when: str = "1") -> str:
-    """The step called for the User `user` where `when` holds, both trigger expressions."""
     return "INSERT INTO visibility_step_refill (user_id) SELECT " + user + " WHERE " + when
 
 
@@ -80,7 +63,6 @@ _PAGE = (
     "SELECT asset_id FROM viewer_assets WHERE user_id = ? AND asset_id > ?"
     " ORDER BY asset_id LIMIT ?"
 )
-# Members a fold left behind for a file nothing is owed on, read as the counts hold it otherwise.
 _UNREAD = (
     "DELETE FROM visibility_members WHERE asset_id IN (SELECT value FROM json_each(?))"
     " AND NOT EXISTS (SELECT 1 FROM visibility_owed o WHERE o.asset_id = visibility_members.asset_id)"
@@ -90,7 +72,6 @@ _OWED_NOWHERE = (
     " SELECT value, ?, NULL, 0 FROM json_each(?) WHERE true"
     " ON CONFLICT (asset_id, user_id) DO UPDATE SET concealed = NULL, owed = 0"
 )
-# A fold takes a file whole, so what other Users are owed on these files is folded with them.
 _DUE = (
     "UPDATE visibility_owed SET owed = 0"
     " WHERE owed = 1 AND asset_id IN (SELECT value FROM json_each(?))"
@@ -101,8 +82,6 @@ _DONE = "DELETE FROM visibility_refill WHERE user_id = ?"
 
 
 async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) -> str | None:
-    """The next `limit` files of the first User being refilled, counted by this write's fold; the
-    User, or None when nobody is."""
     marker = next(iter(await connection.execute_fetchall(_NEXT)), None)
     if marker is None:
         return None
@@ -123,7 +102,6 @@ async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) ->
 
 
 _NOTHING_THEIRS = "NOT EXISTS (SELECT 1 FROM viewer_assets v WHERE v.user_id = <<WHO>>)"
-# Counts past the most are folded a page at a time until few enough are left.
 _EMPTIED = (
     "SELECT g.user_id FROM visibility_owing g WHERE "  # noqa: S608
     + _NOTHING_THEIRS.replace("<<WHO>>", "g.user_id")
@@ -131,23 +109,20 @@ _EMPTIED = (
     " WHERE c.user_id = g.user_id LIMIT ?)) < ? LIMIT 1"
 )
 _DROP_THEIRS = call(":user", _NOTHING_THEIRS.replace("<<WHO>>", ":user"))
-#: A total of none, as a fold of their last file leaves it: a read with no row has no answer.
 _TOTAL_OF_NONE = "INSERT INTO viewer_stats (user_id) VALUES (:user) ON CONFLICT DO NOTHING"
 
 
 async def _drop_emptied(database: Database, paced: Paced) -> bool:
-    """The counts of a User left with no file dropped in one write, and what they were owed with
-    them: folding it takes each file from every count it was in, to end at none. Whether any was."""
     from sift.kernel.changes import About, announce
 
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     emptied = await database.fetch_one(_EMPTIED, (vo.COUNTS_DROPPED + 1, vo.COUNTS_DROPPED + 1))
     if emptied is None:
         return False
     user = str(emptied["user_id"])
     async with database.write() as connection:
         began = time.monotonic()
-        # nosemgrep: sift-no-string-built-sql (module constants)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(_DROP_THEIRS, {"user": user})
         await connection.execute(_TOTAL_OF_NONE, {"user": user})
         announce(Audience.of_user(user), About.LIBRARY)
@@ -155,19 +130,12 @@ async def _drop_emptied(database: Database, paced: Paced) -> bool:
     return True
 
 
-#: The first page of each kind in a run of pages: grown from there by what each one held.
 FIRST_PAGE = 50
-#: Things whose default cover the first page after a filing picks again: each pick reads down the
-#: thing's files to the first nobody hides.
 FIRST_COVERS = 5
-#: Folders whose newest file the first page finds again: each reads the files directly in it.
 FIRST_FOLDERS = 5
 
 
 class Paced:
-    """The pages of one run, each kind sized by what its last page held the writer for
-    (`db_writer.PagePacer`), and the pause after the latest."""
-
     def __init__(self) -> None:
         self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE, apart=True)
         self.covers = PagePacer(FIRST_COVERS, most=vd.FILING_PAGE, apart=True)
@@ -179,14 +147,12 @@ class Paced:
         self.sums = PagePacer(vsum.FIRST_BATCH, most=vsum.BATCH, target_ms=vsum.HOLD_MS)
         self.moved = PagePacer(FIRST_PAGE, most=vsum.MOVE_PAGE, apart=True)
         self.gained = PagePacer(vsum.FIRST_BATCH, most=vsum.BATCH, target_ms=vsum.GAINED_HOLD_MS)
-        #: Batches thrown away in a row, and the pages of files to fold before another is read.
         self.thrown, self.folds_first = 0, 0
         self.newest_within_ms = PAGE_HOLD_TARGET_MS
         self.pause = 0.0
 
     @classmethod
     def largest(cls) -> Paced:
-        """Every page the largest of its kind, whatever it held: the same pages on any machine."""
         paced = cls()
         filing, owed, left = vd.FILING_PAGE, vs.OWED_FOLD_PAGE, viewer_leftover.PAGE
         paced.filing = PagePacer(filing, most=filing, least=filing)
@@ -206,15 +172,11 @@ class Paced:
         self.pause = pacer.pause
 
 
-#: The files a filing reads ahead of its pages: a page read by itself sorts every file of a library
-#: folder to find its own few.
 READ_AHEAD = 50_000
 
 
 @dataclass(frozen=True)
 class _Ahead:
-    """A filing's files past `after`, in order; `whole` where they are the rest of them."""
-
     of: tuple[str, str, str]
     after: str
     files: list[str]
@@ -230,8 +192,6 @@ async def _files_past(database: Database, filing: Row, limit: int) -> list[str]:
 
 
 async def _page_of(database: Database, filing: Row, limit: int) -> list[str]:
-    """The filing's next `limit` files, off the files read ahead. A filing at its start, which a
-    press may have started again, is read by itself, and what was read ahead let go."""
     after = str(filing["after"])
     if after == "":
         _AHEAD.pop(database, None)
@@ -249,7 +209,6 @@ async def _page_of(database: Database, filing: Row, limit: int) -> list[str]:
 
 
 async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
-    """One page of a filing: its next files decided, or, past the last, the covers they moved."""
     from sift.kernel.access import default_covers
     from sift.kernel.changes import About, announce
 
@@ -265,7 +224,6 @@ async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
         paced.held(paced.covers, began)
         return
     limit = paced.filing.size
-    # Somebody is waiting to see these files: the page's read and write go before the jobs'.
     with foreground.for_a_person():
         files = await _page_of(database, filing, limit)
         async with database.write() as connection:
@@ -279,17 +237,10 @@ _ONE_PAGE_AT_A_TIME: weakref.WeakKeyDictionary[Database, asyncio.Lock] = weakref
 
 
 def no_page_runs(database: Database) -> asyncio.Lock:
-    """Held, no page of this database runs. Never asked for inside a write: a page writes."""
     return _ONE_PAGE_AT_A_TIME.setdefault(database, asyncio.Lock())
 
 
 async def next_page(database: Database, paced: Paced | None = None) -> bool:
-    """One page of what a press left owed, in its own write: a filing first, so a refill reads
-    rows already decided, then the counts of a User left with no file, then the keys and words of
-    files taken, then a refill, then many files owed added up, then a fold, then their sums moved,
-    then the folders whose newest file went.
-    False when nothing is owed. Without `paced` each page is the largest of its kind. A press's
-    own run and the background's take turns, so the files read ahead are one filing's."""
     paced = paced or Paced.largest()
     if await _adds_up(database, paced) and await _add_up(database, paced):
         return True
@@ -304,20 +255,16 @@ _BEFORE_THE_SUMS = (
 
 
 async def _adds_up(database: Database, paced: Paced) -> bool:
-    """Whether enough files are owed to add up, and nothing that goes before them is."""
     if paced.folds_first:
         paced.folds_first -= 1
         return False
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     many = await database.fetch_one(vsum.MANY_OWED, {"from": vsum.SUMMED_FROM})
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     return many is not None and await database.fetch_one(_BEFORE_THE_SUMS) is None
 
 
 async def _add_up(database: Database, paced: Paced, *, alone: bool = False) -> bool:
-    """One batch of owed files read and added up, then its sums kept in one write. Read while no
-    page is kept waiting: a file taken meanwhile throws it away. False where the fold takes them.
-    `alone` where the caller holds `no_page_runs`."""
     from sift.kernel.changes import About, announce
 
     with vsum.reading() as folded:
@@ -335,15 +282,12 @@ async def _add_up(database: Database, paced: Paced, *, alone: bool = False) -> b
     pacer, aim = (paced.gained, vsum.GAINED_HOLD_MS) if batch.gained else (paced.sums, vsum.HOLD_MS)
     if kept:
         paced.thrown = 0
-        # Of a loss nobody is told: what is read is the same.
         pacer.held(max(held_ms, batch.ms * aim / vsum.LOOK_MS))
     else:
         paced.thrown += 1
-        # Half as many: the shorter it is read, the less is written meanwhile.
         pacer.held(2 * aim)
         if paced.thrown >= vsum.THROWN_AWAY:
             paced.thrown, paced.folds_first = 0, vsum.FOLDS_BETWEEN
-    # What it held the writer for, not what it read beside it.
     paced.pause = held_ms * PAGE_PAUSE_SHARE / 1000
     return True
 
@@ -352,12 +296,10 @@ _REFILLED = "SELECT 1 FROM visibility_refill LIMIT 1"
 
 
 async def settle_what_is_owed(database: Database) -> None:
-    """The pages run here, past every filing, until no file is owed to a count: for work that
-    holds `no_page_runs` and gives the files' own filing back only if it stops."""
     from sift.kernel.changes import About, announce
 
     paced = PACED()
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     while await database.fetch_one(vs.ANY_FILE_OWED) is not None:
         if await _drop_emptied(database, paced):
             await asyncio.sleep(paced.pause)
@@ -393,8 +335,6 @@ async def _next_page(database: Database, paced: Paced) -> bool:
     if await _drop_emptied(database, paced):
         return True
     if await database.fetch_one(viewer_leftover.ANY) is not None:
-        # After the filings, which give some of the files back. Nobody is told: a reader joins the
-        # verdict, so no answer moves.
         async with database.write() as connection:
             began = time.monotonic()
             await viewer_leftover.clear_page(connection, paced.leftover.size)
@@ -413,7 +353,6 @@ async def _next_page(database: Database, paced: Paced) -> bool:
             pacer = paced.moved
             announce(moved, About.LIBRARY)
         else:
-            # Nobody is told: a reader walks a folder still to be found, so no answer moves.
             pacer = paced.newest
             more = bool(await vn.find_page(connection, paced.newest.size, paced.newest_within_ms))
     paced.held(pacer, began)
@@ -423,13 +362,9 @@ async def _next_page(database: Database, paced: Paced) -> bool:
 async def until_no_move_waits(
     database: Database, settled: Callable[[int], Awaitable[None]] | None = None
 ) -> None:
-    """The pages run here until no move waits. For a task of many writes whose next one would
-    read every waiting file in its own write: a move past the most kept, or the Site or folder a
-    move left going. `settled` is told of the files each page read out."""
     paced = PACED()
     waited = 0 if settled is None else await _waiting(database)
     while await database.fetch_one(vm.ANY_WAITING) is not None:
-        # A move with no file left is let go by its page, so this ends.
         await next_page(database, paced)
         if settled is not None:
             left = await _waiting(database)
@@ -444,10 +379,8 @@ async def _waiting(database: Database) -> int:
     return int(row["n"])
 
 
-#: Off in a test that drives the pages itself, one at a time.
 RUN_PAGES = True
 
-#: How a run of background pages is sized: `Paced.largest` where they must not depend on timing.
 PACED: Callable[[], Paced] = Paced
 
 ANY_PAGE = (
@@ -459,43 +392,33 @@ ANY_PAGE = (
 )
 _HOLDS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'visibility_refill'"
 
-#: Each writer's database, held weakly too: a connection's own thread holds the connection a moment
-#: past its close, and would hold the closed database with it.
 _DATABASES: weakref.WeakKeyDictionary[Connection, weakref.ref[Database]] = (
     weakref.WeakKeyDictionary()
 )
 _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
 _ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
-#: Where a request's write left a page owed: somebody is waiting to see what the pages settle, so
-#: they run as a request's work until none is owed.
 _PRESSED: weakref.WeakSet[Database] = weakref.WeakSet()
 
 
 async def holds_pages(database: Database) -> bool:
-    """Asked by the start: whether this library keeps pages at all, so `remember` behind it never
-    reads the schema."""
     return bool(await database.fetch_all(_HOLDS))
 
 
 def database_of(connection: Connection) -> Database | None:
-    """The database a write is on, once the start has finished; None before."""
     known = _DATABASES.get(connection)
     return None if known is None else known()
 
 
 async def remember(database: Database) -> None:
-    """After start-up: the writer known, so a write that leaves a page owed starts the pages, and
-    what a stop left owed is taken up by this write's own check."""
     async with database.write() as connection:
         _DATABASES[connection] = weakref.ref(database)
 
 
 async def wake(connection: Connection) -> None:
-    """Before a write commits: the pages started once it has, when it left one owed."""
     database = database_of(connection)
     if database is None or not RUN_PAGES:
         return
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     if not await connection.execute_fetchall(ANY_PAGE):
         return
     _ASKED.add(database)
@@ -506,12 +429,10 @@ async def wake(connection: Connection) -> None:
         after_commit(lambda: _start(database))
 
 
-#: How often a run measures how far it is, in seconds.
 MEASURED_EVERY = 1.0
 
 
 async def _measure(database: Database, last: float) -> float:
-    """How far a large press's pages are, measured again once a moment for Activity; when it was."""
     from sift.kernel.audience import EVERY_ADMIN
     from sift.kernel.changes import About, announce_now
 
@@ -531,18 +452,14 @@ def _measured(database: Database) -> None:
         announce_now(EVERY_ADMIN, About.JOBS)
 
 
-#: The name of the task that runs the pages.
 PAGES_TASK = "visibility.pages"
 
 
 def as_the_press(database: Database) -> AbstractContextManager[None]:
-    """A request's work while pages a press left owed run or wait: around each page, and around any
-    write that keeps them waiting (`no_page_runs`)."""
     return foreground.for_a_person() if database in _PRESSED else nullcontext()
 
 
 async def _a_page(database: Database, paced: Paced) -> bool:
-    """The next page, as a request's work where a press left it owed."""
     with as_the_press(database):
         return await next_page(database, paced)
 
@@ -552,7 +469,6 @@ def _start(database: Database) -> None:
 
 
 async def _run(database: Database) -> None:
-    # Started by whichever write left a page owed: a request's context would make every page its.
     foreground.in_the_background()
     paced = PACED()
     measured = -math.inf
@@ -567,8 +483,6 @@ async def _run(database: Database) -> None:
                 more = await _a_page(database, paced)
         _PRESSED.discard(database)
     except Exception as failure:
-        # Taken up again by the next write that leaves a page owed, or the next start; a database
-        # closed under the pages ends them the same way.
         log.warning("visibility.pages_stopped", error=repr(failure))
     finally:
         _measured(database)

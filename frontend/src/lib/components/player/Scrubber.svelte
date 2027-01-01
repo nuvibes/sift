@@ -1,15 +1,6 @@
 <script lang="ts">
-	/* WHY NOT SHARED: button: the two elements below are loop-point HANDLES on a timeline: a thumb you drag along
-	   a track, positioned by a custom property and moved by the arrow keys. They have no label and
-	   no glyph, which is the shape the shared button cannot take: it requires either words or an
-	   icon with a name, precisely so an icon-only control can never ship unlabelled. A handle is
-	   labelled by where it IS. It stays a `<button>` because that is what makes it focusable and
-	   gives it Enter and Space for free. */
+	/* WHY NOT SHARED: button: the two elements below are loop-point HANDLES on a timeline: a thumb you drag along a track, positioned by a custom property and moved by the arrow keys. */
 
-	/*
-	 * The timeline, ONE for the player and every cell of a wall. It never seeks and never places a
-	 * loop mark itself: it reports, and whoever owns the file acts.
-	 */
 	import ScrubPreview from './ScrubPreview.svelte';
 	import ReplayCurve from './ReplayCurve.svelte';
 	import { Hint, Slider } from '$lib/components/common';
@@ -26,14 +17,10 @@
 		pointA?: number | null;
 		pointB?: number | null;
 		onseek: (seconds: number) => void;
-		/** Absent where the marks cannot be moved. */
 		onmark?: (which: 'a' | 'b', seconds: number) => void;
 		label?: string;
-		/** A picture has no playhead: the timeline is kept, dimmed, so the row keeps its shape. */
 		disabled?: boolean;
-		/** Why it is dimmed, one sentence; empty while it is not. */
 		why?: string;
-		/** Handed in, not fetched: one request per cell would be wasted on a wall. */
 		replays?: readonly number[] | null;
 	}
 
@@ -56,33 +43,21 @@
 	let previewAt = $state<number | null>(null);
 	let previewX = $state(0);
 	let dragging = $state<'a' | 'b' | null>(null);
-	/** The pointer on it, or the keyboard in it: what shows the replay curve. */
 	let attended = $state(false);
 
 	const strip = $derived(sheet && sheetUrl ? sheet : null);
 
-	/* Known here too: only this end knows how much room there is. */
 	const PREVIEW_WIDTH = 160;
 
-	/**
-	 * A FRACTION, placed by `--slider-at` in `app.css`, so a bracket sits under the handle at every
-	 * point.
-	 */
 	function alongBy(seconds: number): number {
 		if (duration <= 0) return 0;
 		return seconds >= duration ? 1 : seconds / span;
 	}
 
-	/** A tenth of a second for a drag; the arrows use `stepBy`. */
 	const STEP = 0.1;
 
-	/* Whole tenths, so the end is a step the handle can stand on. */
 	const span = $derived(duration > 0 ? Math.ceil(Math.round(duration * 1e6) / 1e5) / 10 : 0);
 
-	/**
-	 * The playhead snapped to the track's steps, since a range input draws its handle at the
-	 * sanitised value and the fill would sit half a step away.
-	 */
 	const onTheTrack = $derived.by(() => {
 		if (duration <= 0) return 0;
 		if (position >= duration) return span;
@@ -90,21 +65,18 @@
 		return Math.min(stepped, span);
 	});
 
-	/* Measured against the box the track, preview and marks share. */
 	function previewFrom(event: PointerEvent) {
 		if (!strip || duration <= 0) return;
 		if (!track) return;
 		const box = track.getBoundingClientRect();
 		if (box.width <= 0) return;
 		const across = Math.min(Math.max(event.clientX - box.left, 0), box.width);
-		// Against the HANDLE's travel, so the frame shown is the moment a press would seek to.
 		previewAt = Math.min(duration, fractionAt(across, box.width, thumbWidth(track)) * span);
 		previewX = Math.min(Math.max(across, PREVIEW_WIDTH / 2), box.width - PREVIEW_WIDTH / 2);
 	}
 
 	function endPreview() {
 		previewAt = null;
-		/* A dragged marker has captured the pointer: the curve stays. */
 		if (dragging === null) attended = false;
 	}
 
@@ -135,10 +107,6 @@
 		dragging = null;
 	}
 
-	/**
-	 * The arrows move by `SKIP_SECONDS`, as the app's shortcut does, which cannot fire inside an
-	 * input. Up and Down too, as on the volume slider.
-	 */
 	function stepBy(event: KeyboardEvent) {
 		if (disabled || duration <= 0) return;
 		const by =
@@ -148,7 +116,6 @@
 					? -SKIP_SECONDS
 					: 0;
 		if (by === 0) return;
-		/* Or the input moves its own tenth as well. */
 		event.preventDefault();
 		onseek(Math.min(duration, Math.max(0, position + by)));
 	}
@@ -167,7 +134,6 @@
 	}
 </script>
 
-<!-- One box for the track, the frame above it and the markers. -->
 <!-- svelte-ignore a11y_no_static_element_interactions: the pointer handlers here only WATCH
      where the pointer is, to draw the frame above; everything that can be operated is the slider
      inside, which carries the whole keyboard on its own. -->
@@ -184,10 +150,6 @@
 	onfocusout={() => (attended = false)}
 	onkeydown={stepBy}
 >
-	<!--
-	Watched on the box; before the slider so nothing operable is underneath; faded, built once per
-	file.
-	-->
 	{#if replays && replays.length > 0}
 		<ReplayCurve heat={replays} showing={attended} />
 	{/if}
@@ -257,13 +219,9 @@
 		--slider-thumb: 0px;
 	}
 
-	/* The track itself is `Slider`'s; this is the box the three share. */
-
-	/* Brackets, not dots, which would be mistaken for the playhead. */
 	.marker {
 		position: absolute;
 		inset-block-start: 50%;
-		/* Where the PLAYHEAD would be (`alongTrack`). */
 		inset-inline-start: var(--at, 0%);
 		translate: -50% -50%;
 		z-index: 3;
@@ -287,7 +245,6 @@
 		border-end-start-radius: 0;
 	}
 
-	/* A finger's reach on a phone, by a ring never drawn (`Pager`'s). */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.marker::after {
 			content: '';

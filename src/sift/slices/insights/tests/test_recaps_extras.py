@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's deck as a video, its longest session's path, and Keep as Collections, over HTTP.
-
-A small application carrying only these routers and the database, with the sign-in and the
-cross-site check stood in for, as in `test_recaps_api`.
-"""
 
 from __future__ import annotations
 
@@ -85,12 +80,8 @@ async def chunks(*parts: bytes) -> AsyncIterator[bytes]:
         yield part
 
 
-# --- the video ------------------------------------------------------------------------------------
-
-
 async def test_the_frames_are_read_with_how_long_each_is_held() -> None:
     body = film((jpeg(10), 3), (jpeg(200), 1))
-    # Split anywhere: a frame's head and its picture may arrive in different pieces.
     frames = await video.frames_of(chunks(body[:3], body[3:40], body[40:]))
     assert [one.held for one in frames] == [3, 1]
     assert video.piped(frames) == [frames[0].picture] * 3 + [frames[1].picture]
@@ -182,7 +173,6 @@ async def test_the_deck_is_encoded_as_an_mp4(
     assert answer.status_code == 200, answer.text
     assert answer.headers["content-type"] == "video/mp4"
     assert 'filename="recap-month-2026-09.mp4"' in answer.headers["content-disposition"]
-    # An MP4 with its index at the front: `ftyp`, then `moov` before the pictures (`mdat`).
     assert answer.content[4:8] == b"ftyp"
     assert answer.content.index(b"moov") < answer.content.index(b"mdat")
 
@@ -204,7 +194,6 @@ async def test_a_refused_encode_is_said_in_words(
 async def test_one_user_films_only_so_often(
     app: FastAPI, client: httpx.AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each film holds the processor for minutes, so one User asks again only after a pause."""
     monkeypatch.setattr(video_router, "FILMS_BURST", 2)
     month = await store.write_recap(world.db, world.user, "month:2026-09", "[]")
     as_(app, reader(world, unlocked=True))
@@ -232,9 +221,6 @@ async def test_a_film_is_encoded_below_what_people_are_waiting_on(
     frames = await video.frames_of(chunks(film((jpeg(1), 1))))
     assert await video.encode(frames, ffmpeg="ffmpeg", accelerator=None, device=None) == b"film"
     assert asked["priority"] is Priority.BACKGROUND
-
-
-# --- how one session went -------------------------------------------------------------------------
 
 
 async def visits(world: World, session: str, pages: list[tuple[str, str, int]]) -> None:
@@ -276,7 +262,6 @@ async def test_the_session_is_drawn_as_its_pages(
     answer = await client.get(f"/api/insights/recaps/{recap_id}/session")
     assert answer.status_code == 200, answer.text
     steps = answer.json()["steps"]
-    # The page repeated is one step; Hidden and the visit written while hidden are left out.
     assert [(one["piece"]["text"], one["piece"]["href"]) for one in steps] == [
         ("Browse", "/browse"),
         ("Elina Sorrel", None),
@@ -325,9 +310,6 @@ async def test_a_recap_with_no_session_has_no_path(
     as_(app, reader(world, unlocked=True))
     answer = await client.get(f"/api/insights/recaps/{await made(world)}/session")
     assert answer.status_code == 404
-
-
-# --- Keep as Collections --------------------------------------------------------------------------
 
 
 async def files(world: World, *, hidden: str | None = None) -> None:
@@ -395,8 +377,6 @@ async def test_only_a_year_is_kept_as_collections(
 async def test_a_film_is_encoded_on_the_graphics_card_where_there_is_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The card's encoder is asked through the accelerator, VAAPI given the render node, and the
-    work folder is gone after."""
     asked: list[list[str]] = []
 
     async def encoded(argv: list[str], **_kwargs: object) -> None:

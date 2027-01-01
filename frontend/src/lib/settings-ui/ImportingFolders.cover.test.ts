@@ -1,6 +1,3 @@
-/* Changing one library folder's own import settings: what each answer sends, and what the folder's
- * row says afterwards. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -31,7 +28,6 @@ async function settle() {
 	flushSync();
 }
 
-/** Draw one folder with these answers, its page open. */
 async function open(answers: Record<string, boolean>) {
 	mocks.fetch.mockResolvedValue({
 		folders: [{ root_id: 'root-1', name: 'Holiday', answers }],

@@ -1,4 +1,3 @@
-/* An invite link opens signed out: the layout draws it as a door, never sends it to sign in. */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 

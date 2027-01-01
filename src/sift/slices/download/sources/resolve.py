@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning a pasted link into the media behind it: the first of the two download stages."""
 
 from __future__ import annotations
 
@@ -30,7 +29,6 @@ from sift.slices.download.sources.resolved import FetchRoute, ResolvedItem, Reso
 from sift.slices.download.sources.sites import catalog
 from sift.slices.download.sources.tuning import RunPolicy
 
-#: Takes the proxy: a lookup off the route would leave by the machine's own address.
 UsernameLookup = Callable[..., Awaitable[str | None]]
 
 _SUBPROCESS_ROUTE: dict[Backend, FetchRoute] = {
@@ -44,7 +42,6 @@ def _host_of(url: str) -> str:
 
 
 def is_mutable(url: str) -> bool:
-    """Whether a link's contents change (a story tray), so it is re-resolved on every paste."""
     return catalog.is_mutable(url)
 
 
@@ -57,7 +54,6 @@ async def resolve(
     report: Report = nowhere,
     policy: RunPolicy | None = None,
 ) -> ResolvedMedia:
-    """Resolve `url` to the media behind it; a hand-chosen `downloader` overrides every reader."""
     if downloader is not None:
         return _subprocess_media(url, forced=downloader)
     if tiktok.handles(url):
@@ -86,20 +82,17 @@ async def resolve(
 async def _labelled(
     url: str, resolve_username: UsernameLookup, proxy: str | None, policy: RunPolicy | None
 ) -> ResolvedMedia:
-    """A subprocess item with a best-effort username from the site's own API."""
     media = _subprocess_media(url)
     username = await resolve_username(url, proxy=proxy, policy=policy)
     return replace(media, username=username) if username else media
 
 
 def _other_tool(url: str, forced: Backend) -> Backend | None:
-    """The catalog's other tool for this site, not the one chosen, or None."""
     named = [backend_for(url), fallback_backend_for(url)]
     return next((one for one in named if one is not None and one is not forced), None)
 
 
 def _subprocess_media(url: str, *, forced: Backend | None = None) -> ResolvedMedia:
-    """One subprocess item on the source URL, `forced` leading and the catalog's fallback kept."""
     attribution = classify(url)
     host = _host_of(url)
     fallback = _other_tool(url, forced) if forced is not None else fallback_backend_for(url)
@@ -114,7 +107,6 @@ def _subprocess_media(url: str, *, forced: Backend | None = None) -> ResolvedMed
         source_host=host,
         items=[item],
         username=attribution.username,
-        # Only a Discord attachment's address says when it was posted.
         posted=discord.posted_from_link(url),
     )
 

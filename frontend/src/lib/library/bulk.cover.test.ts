@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Unlock, offered where Hidden being locked is what stopped a write. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ show: vi.fn(), ask: vi.fn() }));

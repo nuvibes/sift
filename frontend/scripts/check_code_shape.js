@@ -1,17 +1,3 @@
-// How long the client and the desktop shell are, how their functions branch, and how much of them
-// is comment: ratchets that may only fall.
-//
-// Every `.svelte`, `.ts` and JavaScript module over 800 code lines (not blank, not only comment), every function in one whose cyclomatic
-// complexity is over 20, every test file over 2,000, every module or
-// test file of fifty or more non-blank lines whose comments are over a quarter of them, and the count of loose
-// files at the top of `src/lib`, recorded under `code-shape` in `gate-baselines.json`. A number
-// that grew is refused, so is a new entry over the line, and a fall is recorded with `--record`.
-// A component under `src/lib/components` that imports a file at the top of `src/lib` is refused.
-// The measuring and the comparison are in `lib/code-shape.js`, driven by
-// `src/lib/build/code-shape.test.ts`; the Python is held by `scripts/check_code_shape.py`.
-//
-// The gallery under `routes/design/` is a separate repository absent from a clone, so not read.
-
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
@@ -21,7 +7,6 @@ import { BASELINES, everyFile, FRONTEND, RATCHET_FELL, recording, SOURCE } from 
 const REPO = join(FRONTEND, '..');
 const GATE = 'code-shape';
 const A_TEST = /\.(test|spec)\.(ts|svelte|js|mjs|cjs)$/;
-/** Far below the real count: it catches a walk that has stopped finding files. */
 const AT_LEAST = 1000;
 
 const JS = ['.js', '.mjs', '.cjs'];
@@ -74,7 +59,6 @@ if (loose.length > 0) {
 }
 
 const all = JSON.parse(await readFile(BASELINES, 'utf8'));
-/* The first record is today's tree whole; after it, only falls are written. */
 if (!(GATE in all)) {
 	if (!recording()) {
 		console.error('code-shape: nothing recorded. Run: node scripts/check_code_shape.js --record');

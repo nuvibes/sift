@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a thing an older event named is called now; a thing with no name left keeps its kind."""
 
 from __future__ import annotations
 
@@ -15,8 +14,6 @@ pytestmark = pytest.mark.anyio
 async def test_a_thing_with_no_name_to_give_is_left_out_and_a_kind_with_none_is_not_asked(
     temp_db: Database, access: Repository
 ) -> None:
-    """A file with no title, no location left and no name it arrived with has nothing to be called;
-    a kind the ledger names nothing of, and a kind asked about with no ids, are not read at all."""
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a-1', 'd-1', 'video', 0)"
     )
@@ -36,7 +33,7 @@ async def test_an_older_tunnel_setting_line_is_said_by_the_tunnels_name_now(
     import json
     from types import SimpleNamespace
 
-    import sift.kernel.tunnels  # noqa: F401 (its table registers on import)
+    import sift.kernel.tunnels  # noqa: F401
     from sift.kernel import settings_registry
     from sift.kernel.access.history_events import LedgerEvent
     from sift.kernel.access.history_names import objects_named

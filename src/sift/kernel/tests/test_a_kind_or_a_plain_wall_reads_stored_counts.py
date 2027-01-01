@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Several kinds of file, and a wall of things no filter narrows, are answered off the stored
-counts, and the answer is the one the counted statement gives, for every way a vault can stand."""
 
 from __future__ import annotations
 
@@ -26,10 +24,8 @@ from sift.kernel.db_two_texts import Choosing, what_ran
 from sift.kernel.tests.access_helpers import carry_the_song
 from sift.testing.fixtures import Actors, World, hide
 
-#: True of every file, and no stored count answers it: the same question asked the counted way.
 _ALWAYS = Where("added_from", (0,))
 
-#: Several kinds asked every way a filter can ask them.
 _KINDS: tuple[Node, ...] = (
     Where("media_type", ("image", "video")),
     AnyOf((Where("media_type", ("video",)), Where("media_type", ("gif",)))),
@@ -39,7 +35,6 @@ _KINDS: tuple[Node, ...] = (
     AnyOf(()),
 )
 
-#: Each wall of things, by the read that counts its facets.
 _WALL_FACETS = {
     "person": "people_facets",
     "site": "site_facets",
@@ -63,8 +58,6 @@ def _ways(actors: Actors) -> list[Viewer]:
 
 
 class _Heard:
-    """A connection that keeps the text of every statement a read ran."""
-
     def __init__(self, path: Any) -> None:
         self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
@@ -172,7 +165,6 @@ async def test_a_plain_wall_of_things_walks_no_membership_for_its_facets(
     assert [sql for sql in heard.sent[len(plain) :] if "FROM photo_set_items psi" in sql]
 
 
-#: Every condition read off a user's own state row, with what it binds.
 _MINE = (
     Where("rating_min", (1,)),
     Where("rating_max", (10,)),
@@ -189,7 +181,6 @@ _MINE = (
 async def test_a_users_own_conditions_read_only_their_own_row(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Another user's opinion of a file never answers this user's question about it."""
     every = [one.asset.id for one in (await access.visible_assets(actors.admin)).items]
     theirs, mine = every[0], every[1]
     for asset_id, user_id in ((theirs, actors.guest.id), (mine, actors.admin.id)):

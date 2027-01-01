@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Buffers for raw pixels: used again once nobody looks at them, and never before."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ def test_a_buffer_nobody_looks_at_is_used_again_for_a_size_near_its_own() -> Non
     del first
     second = media_buffers.buffer_of(SIZE - 1000)
     assert len(second) == SIZE - 1000 and _where(second) == at
-    # Half the size or less would keep a large buffer for a small picture.
     assert _where(media_buffers.buffer_of(SIZE // 3)) != at
 
 

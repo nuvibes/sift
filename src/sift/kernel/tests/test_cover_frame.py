@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A cover's frame: the window of its picture it is drawn as.
-
-What is checked here, and why each one:
-
-- **The bounds, on the way in.** A frame is four fractions of the picture and nothing else; one that
-  reaches outside it, or is too small to cut, is refused by the model every PUT reads.
-- **The binding.** A stored frame names the picture it was chosen on, and a row whose cover has
-  moved (by any writer, including the ones that know nothing of frames) no longer has one.
-- **The address.** A framed cover is kept by the browser only under an address that names the frame,
-  so moving the window moves the address and the old window is never drawn from the cache.
-- **The cut.** The picture served IS the window: a synthetic picture, half one colour and half
-  another, framed on one half, comes back as that colour and that width.
-- **The act.** Moving the window over the same picture is a reframe and says so; choosing another
-  picture says what it always said.
-"""
 
 from __future__ import annotations
 
@@ -65,11 +50,6 @@ def _request(query: str = "") -> Request:
 
 
 def _two_halves(width: int = 64, height: int = 32) -> bytes:
-    """A PNG whose left half is red and whose right half is blue, built in the open.
-
-    Two flat colours so a cut can be judged by its pixels: the right half framed comes back blue
-    and half as wide, and a cut that ignored the frame comes back with red in it.
-    """
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return (
@@ -87,9 +67,6 @@ def _two_halves(width: int = 64, height: int = 32) -> bytes:
     )
 
 
-# --- the bounds ---------------------------------------------------------------------------------
-
-
 def test_a_frame_inside_the_picture_is_taken_and_rounded() -> None:
     frame = CoverFrame.model_validate({"x": 0.123456, "y": 0.2, "w": 0.5, "h": 0.61234})
     assert (frame.x, frame.y, frame.w, frame.h) == (0.1235, 0.2, 0.5, 0.6123)
@@ -98,12 +75,12 @@ def test_a_frame_inside_the_picture_is_taken_and_rounded() -> None:
 @pytest.mark.parametrize(
     "said",
     [
-        {"x": -0.1, "y": 0.0, "w": 0.5, "h": 0.5},  # before the picture starts
-        {"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.5},  # no width at all
-        {"x": 0.0, "y": 0.0, "w": 0.005, "h": 0.5},  # too small to cut
-        {"x": 0.6, "y": 0.0, "w": 0.5, "h": 0.5},  # runs off the right edge
-        {"x": 0.0, "y": 0.7, "w": 0.5, "h": 0.5},  # runs off the bottom
-        {"x": 0.0, "y": 0.0, "w": 1.2, "h": 0.5},  # wider than the picture
+        {"x": -0.1, "y": 0.0, "w": 0.5, "h": 0.5},
+        {"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.5},
+        {"x": 0.0, "y": 0.0, "w": 0.005, "h": 0.5},
+        {"x": 0.6, "y": 0.0, "w": 0.5, "h": 0.5},
+        {"x": 0.0, "y": 0.7, "w": 0.5, "h": 0.5},
+        {"x": 0.0, "y": 0.0, "w": 1.2, "h": 0.5},
     ],
 )
 def test_a_frame_that_is_not_inside_the_picture_is_refused(said: dict[str, float]) -> None:
@@ -112,13 +89,9 @@ def test_a_frame_that_is_not_inside_the_picture_is_refused(said: dict[str, float
 
 
 def test_a_hair_past_the_edge_is_pulled_in_rather_than_refused() -> None:
-    """Floating point on the client lands a hair outside as often as inside."""
     frame = CoverFrame.model_validate({"x": 0.5, "y": 0.25, "w": 0.5004, "h": 0.7503})
     assert frame.x + frame.w <= 1.0
     assert frame.y + frame.h <= 1.0
-
-
-# --- the binding --------------------------------------------------------------------------------
 
 
 def test_a_stored_frame_reads_back_while_the_row_names_its_picture() -> None:
@@ -129,18 +102,16 @@ def test_a_stored_frame_reads_back_while_the_row_names_its_picture() -> None:
 @pytest.mark.parametrize(
     ("asset_id", "at_ms", "upload_id"),
     [
-        ("a2", 1500, None),  # another file
-        ("a1", 3000, None),  # another moment of the same file
-        ("a1", None, None),  # the file's own still rather than the moment
-        (None, None, "u1"),  # an uploaded picture
-        (None, None, None),  # no cover at all: a deleted file's `ON DELETE SET NULL`
+        ("a2", 1500, None),
+        ("a1", 3000, None),
+        ("a1", None, None),
+        (None, None, "u1"),
+        (None, None, None),
     ],
 )
 def test_a_frame_is_dropped_once_the_cover_names_another_picture(
     asset_id: str | None, at_ms: int | None, upload_id: str | None
 ) -> None:
-    """The writers that move a cover without knowing about frames leave the column alone, and
-    this is why that is safe: the window says which picture it was chosen on."""
     stored = stored_frame(_HALF, asset_id="a1", at_ms=1500, upload_id=None)
     assert frame_of(stored, asset_id=asset_id, at_ms=at_ms, upload_id=upload_id) is None
 
@@ -165,14 +136,10 @@ def test_the_row_shape_every_service_reads() -> None:
     assert chosen_from_row(row) == ChosenCover(upload_id="u1", frame=_HALF)
 
 
-# --- the address --------------------------------------------------------------------------------
-
-
 def test_a_framed_cover_is_kept_only_under_an_address_naming_its_frame() -> None:
     chosen = ChosenCover(asset_id="a1", at_ms=1500, frame=_HALF)
     stamp = face_version(3)
     assert names_its_cover(_request(f"v={stamp}.a1.1500.{_HALF.token}"), chosen, stamp=3)
-    # The address from before the frame: the one a browser may be holding for a week.
     assert not names_its_cover(_request(f"v={stamp}.a1.1500"), chosen, stamp=3)
     moved = CoverFrame(x=0.25, y=0.0, w=0.5, h=1.0)
     assert not names_its_cover(_request(f"v={stamp}.a1.1500.{moved.token}"), chosen, stamp=3)
@@ -194,11 +161,7 @@ def test_the_whole_picture_is_asked_for_by_name_and_names_no_frame() -> None:
 
 
 def test_the_token_is_the_four_numbers_in_ten_thousandths() -> None:
-    """The client composes the same string (`frameToken` in `lib/entity/cover-frame.ts`)."""
     assert CoverFrame(x=0.125, y=0.0, w=0.5, h=0.6667).token == "f1250-0-5000-6667"
-
-
-# --- the cut ------------------------------------------------------------------------------------
 
 
 async def _pixels(path: Path, settings: Settings) -> tuple[int, int, bytes]:
@@ -253,18 +216,14 @@ async def test_the_picture_served_is_the_window_and_only_the_window(tmp_path: Pa
         assert (width, height) == (32, 32)
         reds = raw[0::3]
         blues = raw[2::3]
-        # A JPEG is not exact at a hard edge, so the judgement is the average: a cut that kept
-        # the red half would put it near 128 or above.
         assert sum(reds) / len(reds) < 40
         assert sum(blues) / len(blues) > 200
-        # Kept, and the same file the second time: the cut is made once.
         assert await pictures.framed(source, _HALF) == framed
     finally:
         await database.close()
 
 
 async def test_a_moved_window_is_a_different_cut(tmp_path: Path) -> None:
-    """The name is the source's identity and the frame's, so nothing needs invalidating."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     database = Database(tmp_path / "covers.sqlite3")
     await database.connect()
@@ -285,9 +244,6 @@ async def test_a_moved_window_is_a_different_cut(tmp_path: Path) -> None:
 
 
 async def test_an_uploaded_cover_is_served_as_its_window(tmp_path: Path) -> None:
-    """Through `serve_cover` itself, so what is proved is what a screen is sent: the upload is
-    re-encoded on the way in, framed on the way out, and the whole picture is still there to be
-    asked for by name."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     database = Database(tmp_path / "covers.sqlite3")
     await database.connect()
@@ -313,9 +269,6 @@ async def test_an_uploaded_cover_is_served_as_its_window(tmp_path: Path) -> None
         assert sum(framed_raw[0::3]) / len(framed_raw[0::3]) < 40
     finally:
         await database.close()
-
-
-# --- the act ------------------------------------------------------------------------------------
 
 
 def test_moving_the_window_over_the_same_picture_is_a_reframe() -> None:
@@ -348,9 +301,6 @@ def test_a_put_may_name_only_the_upload_that_is_already_the_cover() -> None:
 
 
 async def test_a_reframe_keeps_the_uploaded_picture_it_reframes(tmp_path: Path) -> None:
-    """An uploaded cover owns its bytes, and a cover change drops the one it replaced. A reframe
-    replaces nothing: forgetting the picture that is still the cover would turn moving a window
-    into losing the picture."""
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     database = Database(tmp_path / "covers.sqlite3")
     await database.connect()

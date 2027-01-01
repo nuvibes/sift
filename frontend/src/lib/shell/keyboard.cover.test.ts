@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The field a keyboard comes up over, and a phone turned on its side. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { keyboard } from './keyboard.svelte';

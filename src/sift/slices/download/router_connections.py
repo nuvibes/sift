@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each Site's saved cookies: read back, sealed, checked against the Site, forgotten."""
 
 from __future__ import annotations
 
@@ -55,7 +54,6 @@ async def list_connections(
             site=connection.site,
             status=connection.status,
             updated_at=connection.updated_at,
-            # `cookie_health` sits below the models, so the wire narrows the plain word here.
             state=connection.state,  # type: ignore[arg-type]
             expires_at=connection.expires_at,
             expires_last=connection.expires_last,
@@ -130,15 +128,12 @@ async def save_connection(
     )
 
 
-#: When each Site was last checked, by Site key: in memory, as a restart costs one request.
 _CHECKED_AT: dict[str, float] = {}
 
-#: A jar of cookies does not recover in under a minute.
 _CHECK_EVERY_SECONDS = 60.0
 
 
 def forget_checks() -> None:
-    """Forget every check's timing, as a fresh process starts: for tests."""
     _CHECKED_AT.clear()
 
 
@@ -188,7 +183,6 @@ async def check_connection(
 async def _header_of(
     service: DownloadService, secret_id: str, key: bytes, site: str, host: str
 ) -> str:
-    """The saved jar unsealed and turned into the Cookie header the site's host is sent."""
     jar = await service.open_cookie(secret_id, key)
     if jar is None:
         raise HTTPException(
@@ -211,7 +205,6 @@ async def _header_of(
 async def _answer(
     service: DownloadService, site: str, called: str, verdict: str | None
 ) -> ConnectionCheck:
-    """What the check says of one verdict, and the health it writes: only a proof moves it."""
     if verdict is None:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
@@ -226,7 +219,6 @@ async def _answer(
             ),
         )
     if verdict == _SIGNED_IN:
-        # Released too, or the killswitch would keep the cookies off however often they work.
         await service.record_login_health(site, cookie_health.SAVED)
         cookie_health.clear_for_site(site)
         return ConnectionCheck(
@@ -267,8 +259,6 @@ _WALLS = frozenset({status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN})
 
 @dataclass(frozen=True, slots=True)
 class _Visit:
-    """How one visit ended: let in, kept out or unclear, and the address it ended at."""
-
     outcome: str
     ended_at: str
 
@@ -276,13 +266,8 @@ class _Visit:
 async def _signed_in(
     router_: EgressRouter, url: str, header: str, hosts: tuple[str, ...]
 ) -> str | None:
-    """Whether these cookies sign Sift in to the Site at `url`; None if it was not reached.
-
-    The page is asked twice on the Site's own route: with the cookies, then without. Signed in only
-    when the first is let in and the second is not; the same either way says nothing."""
     try:
         async with router_.route_for(url) as proxy:
-            # A session each: what the Site set on the first visit would sign in the second.
             async with guarded_session(proxy=proxy) as session:
                 with_them = await _visit(session, url, header, hosts)
             async with guarded_session(proxy=proxy) as session:
@@ -290,17 +275,12 @@ async def _signed_in(
     except TunnelError as exc:
         raise _refused(exc) from exc
     except Exception as exc:
-        # Nothing a network does here says anything about the cookies. The type only: a message
-        # can carry the address, and a hop's address can carry anything.
         log.info("download.cookie_check_unreachable", error=type(exc).__name__)
         return None
     return _verdict(with_them, without, url)
 
 
 async def _visit(session: Any, url: str, header: str, hosts: tuple[str, ...]) -> _Visit:
-    """One visit, redirects followed here so the cookies go to the Site's own hosts and no other.
-    Let in: a 2xx at the address asked. Kept out: 401, 403, or sent on to another address. Nothing
-    of a page is read."""
     current = url
     for _ in range(MAX_REDIRECT_HOPS):
         own = host_matches((urlsplit(current).hostname or "").lower(), hosts)
@@ -317,20 +297,17 @@ async def _visit(session: Any, url: str, header: str, hosts: tuple[str, ...]) ->
 
 
 def _same_page(one: str, other: str) -> bool:
-    """The same address, by host and path: a query or a scheme change is not another page."""
     a, b = urlsplit(one), urlsplit(other)
     return (a.hostname, a.path.rstrip("/")) == (b.hostname, b.path.rstrip("/"))
 
 
 def _verdict(with_them: _Visit, without: _Visit, url: str) -> str:
-    """Signed in only when the cookies are let in and a visitor without them is not."""
     if _UNCLEAR in (with_them.outcome, without.outcome):
         return _UNCLEAR
     if with_them.outcome == _LET_IN:
         return _SIGNED_IN if without.outcome == _KEPT_OUT else _SAME
     sent_alike = _same_page(with_them.ended_at, without.ended_at)
     if without.outcome == _KEPT_OUT and sent_alike and not _same_page(with_them.ended_at, url):
-        # Both sent on to one other page: a wall and a page that moved for everyone look alike.
         return _SAME
     return _REFUSED
 

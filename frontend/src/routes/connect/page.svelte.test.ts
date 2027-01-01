@@ -1,5 +1,3 @@
-/* The connect screen: the one screen in Sift with no server behind it. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -11,8 +9,6 @@ let mounted: Record<string, unknown> | null = null;
 afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
-	/* Removed as well as unmounted: a host left in the document is a screen the NEXT test's query
-	 * finds, and then one test presses the last test's button. */
 	host?.remove();
 	delete window.sift;
 });
@@ -39,8 +35,6 @@ describe('in a browser', () => {
 	});
 
 	it('says it is already running in the note the other door uses, not a paragraph of its own', () => {
-		/* `/start` says this in a note with its mark, so `/connect` does too rather than in a
-		   plain grey paragraph: one fact, one shape, on two screens of the same kind. */
 		const where = render();
 
 		expect(where.querySelector('p.note')?.textContent).toContain('already');
@@ -66,8 +60,6 @@ describe('in the desktop client', () => {
 		return saveServer;
 	}
 
-	/* The saved address stopped answering, so the shell sent the window here instead of putting
-	 * up an error box with a stack trace in it. The screen says why, in the shell's words. */
 	it('says why the saved address did not answer', async () => {
 		inTheApp(vi.fn(), 'http://10.0.0.5:5171', {
 			problem: 'Sift could not reach http://10.0.0.5:5171. Nothing answered at that address.'
@@ -82,7 +74,6 @@ describe('in the desktop client', () => {
 		});
 	});
 
-	/* The way back from a server that has moved or gone: the list it was on, edited here. */
 	it('lists the saved addresses, fills one in, and forgets one', async () => {
 		inTheApp(vi.fn(), null, {
 			servers: [
@@ -108,7 +99,6 @@ describe('in the desktop client', () => {
 		});
 	});
 
-	/* Back to the mode question, which is what makes choosing Client Install undoable. */
 	it('offers a way back to the mode question', async () => {
 		inTheApp();
 		const setupBack = vi.fn().mockResolvedValue({ ok: true, refusal: null });
@@ -153,8 +143,6 @@ describe('in the desktop client', () => {
 		await vi.waitFor(() => expect(saveServer).toHaveBeenCalledWith('http://10.0.0.5:5171'));
 	});
 
-	/* The refusal comes back as WORDS from the shell, because the shell is the side that knows: it
-	 * normalised the address, tried to reach it, and saw the answer. */
 	it('shows the shell own words when the address will not do', async () => {
 		inTheApp(vi.fn().mockResolvedValue("Sift couldn't connect to that address."));
 		const where = render();
@@ -172,7 +160,6 @@ describe('in the desktop client', () => {
 		);
 	});
 
-	/* Somebody who mistyped a port should be correcting four characters, not typing it all again. */
 	it('starts from the address that was tried last', async () => {
 		inTheApp(vi.fn().mockResolvedValue(null), 'http://10.0.0.5:5171');
 		const where = render();
@@ -193,8 +180,6 @@ describe('in the desktop client', () => {
 		expect(saveServer).not.toHaveBeenCalled();
 	});
 
-	/* The rules of a window onto another computer: everything that computer's app can do, acting
-	   there, with the one exception Windows makes. */
 	it('says a client can do everything, except approve Windows own prompt', () => {
 		inTheApp();
 		const where = render();

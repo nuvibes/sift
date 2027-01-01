@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The manifest's and the receipt's routes over HTTP: a page of a group, a token read before Join,
-Try now, the receipt and its Undo, each with its refusals. Who may call them is the authz matrix's;
-here an admitted press is what is asserted (`test_router`'s world)."""
 
 from __future__ import annotations
 
@@ -20,15 +17,13 @@ from sift.slices.swap.device import device_id_of
 from sift.slices.swap.guest import GuestSession
 from sift.slices.swap.models import ReceiptUndo
 from sift.slices.swap.router import BEING_UNDONE
-from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
+from sift.slices.swap.tests.test_router import world  # noqa: F401
 from sift.slices.swap.tests.test_session import VIEWER
 
 pytestmark = [pytest.mark.integration]
 
 
 class _Folders:
-    """A library with the swap's one folder in it, holding nothing any more."""
-
     async def get_folder(self, folder_id: str) -> object | None:
         if folder_id != "f-swap":
             return None
@@ -50,7 +45,7 @@ class _Remover:
     def __init__(self) -> None:
         self.folders: list[str] = []
 
-    async def remove(self, *_args: Any, **_kwargs: Any) -> None:  # pragma: no cover (no files)
+    async def remove(self, *_args: Any, **_kwargs: Any) -> None:  # pragma: no cover
         return None
 
     async def remove_many(self, *_args: Any, **_kwargs: Any) -> Any:  # pragma: no cover
@@ -61,8 +56,6 @@ class _Remover:
 
 
 class _Queue:
-    """The task queue, as far as the Undo's press reaches it."""
-
     def __init__(self) -> None:
         self.queued: list[tuple[str, dict[str, Any]]] = []
         self.live = True
@@ -76,8 +69,6 @@ class _Queue:
 
 
 class _Context:
-    """A task's run, as far as the Undo reads it: its payload, no stop, a note."""
-
     def __init__(self, payload: dict[str, Any]) -> None:
         self.payload = payload
         self.notes: list[str] = []
@@ -142,13 +133,11 @@ async def test_a_page_try_now_and_the_answer_refuse_what_is_not_there(world: Any
     ).status_code == 422
     retry = await client.post(f"/api/swap/sessions/{session_id}/retry")
     assert retry.status_code == 409
-    # A waiting host: the token's expiry, and nothing of a manifest yet.
     view = (await client.get(f"/api/swap/sessions/{session_id}")).json()
     assert view["token_expires"] == started.json()["expires"] and view["manifest"] is None
     for page in ("shared-files", "refused-files", "added-files"):
         nothing = await client.get(f"/api/swap/sessions/{session_id}/{page}?limit=200")
         assert nothing.json() == {"files": [], "total": 0}
-    # A group the offer does not have is said so; an answer with no offer, as before.
     taken = await client.post(
         f"/api/swap/sessions/{session_id}/take", json={"skipped_groups": ["loose"]}
     )
@@ -213,18 +202,15 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
     said = shown.json()
     assert said["can_undo"] and said["tunnel"] == "Tunnel one"
     assert said["folder"] == {"id": "f-swap", "path": "Received/Swap-00000001", "own": True}
-    # The last rate through a tunnel is the one a swap through it measured.
     tunnels = (await client.get("/api/swap/tunnels")).json()
     assert tunnels[0]["rate_bps"] == 8000
 
-    # The press answers at once: the Undo is under way, and its task is queued.
     undoing = await client.post(f"/api/swap/receipts/{session_id}/undo")
     assert undoing.status_code == 200, undoing.text
     body = undoing.json()
     assert body["undoing"] and not body["can_undo"] and body["undo"] is None
     assert queue.queued == [(undo_task.UNDO_SWAP, {"session": session_id})]
     assert remover.folders == []
-    # A second press while it runs is refused; one whose task was lost hands it back to one.
     queue.live = False
     second = await client.post(f"/api/swap/receipts/{session_id}/undo")
     assert second.status_code == 409 and "Sift is still undoing this Swap." in second.text
@@ -254,7 +240,6 @@ async def test_the_receipt_reads_back_and_its_undo_runs_once(world: Any) -> None
 
 
 async def test_two_presses_of_undo_at_once_begin_it_once(world: Any) -> None:  # noqa: F811
-    """The second press lands while the first is still reading what the swap made."""
     client, sessions, _hoster, _route = world
     app = client._transport.app
     swap = "01HRECEIPTROUTES00000003"
@@ -328,8 +313,6 @@ async def test_a_page_and_try_now_answer_with_what_the_session_says(
 
 
 async def test_past_swaps_are_listed_newest_first_a_page_at_a_time(world: Any) -> None:  # noqa: F811
-    """Only swaps that have ended, newest first, each with whom, which way, how much, how it ended
-    and whether it was undone; a live one is not a past swap."""
     client, sessions, _hoster, _route = world
     store = sessions.store
     for n, (role, reason) in enumerate((("guest", "done"), ("host", "lost"), ("guest", "done"))):
@@ -393,13 +376,10 @@ async def test_an_undo_calls_off_sifts_tasks_on_its_files_and_clears_what_it_lef
         )
     assert await sessions.release_files(["a-1", "a-2"]) == 3
     assert [one for one, _ in called_off] == ["j-1", "j-2", "j-5"] and called_off[0][1]
-    # The file stayed (held open, or kept): what was called off on it is queued again, once; what
-    # was kept of a file that went is let go.
     assert await sessions.restore_files(["a-1"], ["a-1", "a-2"]) == 2
     assert queued == [("probe", {"asset_id": "a-1"}, 100)] * 2
     assert sessions.called_off == {}
     assert await sessions.restore_files(["a-1"], ["a-1"]) == 2 - 2, "never twice"
-    # Nothing running on the files: nothing called off. A queue that refuses is not the Undo's end.
     assert await sessions.release_files(["a-3"]) == 0
 
     async def refuses(job_id: str, *, why: str | None = None) -> list[str]:

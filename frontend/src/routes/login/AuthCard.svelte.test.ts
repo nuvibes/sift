@@ -1,5 +1,3 @@
-/* The signed-out card's words, and where the caution about the one admin account sits. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import authCardSource from './AuthCard.svelte?raw';
 import { flushSync, mount, unmount } from 'svelte';
@@ -146,7 +144,6 @@ describe('a sign-in that asks for a code', () => {
 		expect(where.textContent).toContain(
 			'Enter the code from your authenticator app, or a backup code.'
 		);
-		// The first ask is the field appearing, not a refusal.
 		expect(where.querySelector('.problem[role="alert"]')?.textContent ?? '').not.toContain(
 			'Enter the code'
 		);
@@ -175,8 +172,6 @@ describe('a sign-in that asks for a code', () => {
 });
 
 describe('a sign-in the server refuses', () => {
-	/* A sign-in turned away because another for the same name is being checked is not a wrong
-	   password, and must not be told as one to somebody who typed the right one. */
 	it('says a sign-in is already being checked, never that the password is wrong', async () => {
 		const busy = 'Sift is already checking a sign-in for that username. Try again in a moment.';
 		vi.spyOn(api, 'post').mockRejectedValue(new ApiError(429, 'Too many requests.', busy));
@@ -192,8 +187,6 @@ describe('a sign-in the server refuses', () => {
 		expect(where.textContent).not.toContain('Incorrect username or password.');
 	});
 
-	/* One sentence for a wrong username and a wrong password alike, so the screen never says
-	   which half was right. */
 	it('says Incorrect username or password, whichever half was wrong', async () => {
 		vi.spyOn(api, 'post').mockRejectedValue(new ApiError(401, 'Incorrect username or password.'));
 		const where = render('login');
@@ -230,7 +223,6 @@ describe('a refusal on a phone', () => {
 			.querySelector('form')!
 			.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 	};
-	/** The sentence under a box, and that the box is marked and has the focus. */
 	const under = async (where: HTMLElement, name: string, said: string) => {
 		await vi.waitFor(() => {
 			flushSync();

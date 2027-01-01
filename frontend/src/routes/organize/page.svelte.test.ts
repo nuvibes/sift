@@ -1,5 +1,3 @@
-/* The board: what it draws, and the two states that must never share a code path. */
-
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -18,10 +16,8 @@ import { words } from '$lib/design/testing.svelte';
 import codepoints from '$lib/generated/icon-codepoints.json';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered on purpose: the interface settings, read by the frame on the way past. */
 noServerAt('/api/settings/interface');
 
-/* What the tab keeps of the settings, read again on the settings bell. */
 noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
@@ -29,17 +25,11 @@ const mocks = vi.hoisted(() => ({
 	post: vi.fn(),
 	undo: vi.fn(),
 	waiting: { count: 0, check: vi.fn(), forget: vi.fn() },
-	/* Replaced by the factory below, which is the only place state the component can subscribe
-	   to can be declared. */
 	held: { found: null } as { found: unknown }
 }));
 
 vi.mock('$lib/organize/organize.svelte', async (importOriginal) => {
-	/* Built ON the real module rather than instead of it, so an export nobody here thought about
-	   is still the real one instead of being absent. */
 	const real = await importOriginal<Record<string, unknown>>();
-	/* The board is HELD in a store, so this stands in for the store rather than for the request:
-	   `found` is what the screen draws, `refresh` is what fills it. */
 	const { reactiveProps } = await import('$lib/design/testing.svelte');
 	const held = reactiveProps<{ found: unknown }>({ found: null });
 	mocks.held = held;
@@ -59,8 +49,6 @@ vi.mock('$lib/organize/organize.svelte', async (importOriginal) => {
 		waiting: mocks.waiting,
 		undo: mocks.undo,
 		decided: vi.fn(),
-		/* The screen reloads when this moves. A double missing it leaves the component reading
-		   `undefined.stamp`, which is not a wrong answer on screen. */
 		answered: { stamp: 0, changed: vi.fn() }
 	};
 });
@@ -71,8 +59,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-/* The API itself, so the one thing worth asserting about the board's writes can be: that it
-   makes none. */
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const real = await importOriginal<Record<string, unknown>>();
 	return { ...real, api: { ...(real.api as object), post: mocks.post } };
@@ -81,22 +67,18 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 let host: HTMLElement;
 let board: ReturnType<typeof mount> | undefined;
 
-/** The board's cards, one per pile: the list items of the one list the board draws. */
 function cards(): HTMLElement[] {
 	return [...host.querySelectorAll<HTMLElement>('ul[aria-label="Organize"] > li')];
 }
 
-/** The way into a pile: the card's one button, Review. */
 function wayIn(): HTMLButtonElement | null {
 	return host.querySelector<HTMLButtonElement>('.board-card button');
 }
 
-/** The name each card wears, in the board's order. */
 function names(): string[] {
 	return cards().map((one) => words(one.querySelector('.section-heading h3') as HTMLElement));
 }
 
-/** Every way off the board, by where it leads: the cards' and the header's alike. */
 function hrefs(): string[] {
 	return [...host.querySelectorAll<HTMLAnchorElement>('a')].map(
 		(one) => one.getAttribute('href') ?? ''
@@ -108,15 +90,11 @@ function queue(over: Record<string, unknown> = {}) {
 		name: 'folders',
 		title: 'Folders that look like somebody',
 		decision: 'Say whether a folder is the person its name suggests.',
-		/* The phrase after the count. The card leads with the number, so this is the half that
-		   says what was counted: a fixture without one draws a bare figure. */
 		verb: 'folders to name',
 		verb_one: 'folder to name',
 		icon: 'folder',
 		count: 3,
-		/* What the card says the pile is for: one sentence, declared by the queue. */
 		purpose: 'Folders whose names look like a person, for you to confirm.',
-		/* The band, which is what the board sorts by. */
 		band: 'decision',
 		group: null,
 		pending: true,
@@ -130,7 +108,6 @@ function answer(over: Record<string, unknown> = {}) {
 	return { queues: [], waiting: 0, ...over };
 }
 
-/** Draw the screen and let its first load settle. */
 async function render() {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -147,12 +124,7 @@ beforeEach(() => {
 	mocks.post.mockReset();
 	mocks.undo.mockReset();
 	mocks.waiting.count = 0;
-	/* The real store is one object for the life of the tab, so a board left over from the last
-	   test would be on screen before this one's request is answered, which is the behaviour the
-	   store exists for, and useless as a starting point for a test. */
 	mocks.held.found = null;
-	/* The card body's press navigates, and the stand-in is one function for the whole file: left
-	   alone it would carry the last test's call into the next one's assertion. */
 	vi.mocked(goto).mockClear();
 });
 
@@ -165,9 +137,6 @@ afterEach(() => {
 
 describe('before the answer arrives', () => {
 	it('draws the skeleton rather than saying nothing needs you', async () => {
-		/* The failure this is for: an empty board and a board that has not answered yet look the
-		 * same on screen unless they are told apart, and the wrong one of the two is a screen that
-		 * cheerfully reports success while the request is still in flight. */
 		mocks.board.mockReturnValue(new Promise(() => {}));
 
 		host = document.createElement('div');
@@ -175,7 +144,6 @@ describe('before the answer arrives', () => {
 		board = mount(Board, { target: host });
 		flushSync();
 
-		/* Whole cards on the board's own wall, rather than a word the screen writes for itself. */
 		expect(host.querySelectorAll('[aria-busy="true"] .wall.board > li .stills')).toHaveLength(7);
 		expect(host.textContent).not.toContain('Nothing to review');
 	});
@@ -183,8 +151,6 @@ describe('before the answer arrives', () => {
 
 describe('when nothing is waiting', () => {
 	it('says so over the cards, and every pile keeps its card, each saying it has nothing', async () => {
-		/* A pile at nought stays on the wall: a pile that left could not be told from one never
-		   turned on. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -224,8 +190,6 @@ describe('when nothing is waiting', () => {
 	});
 
 	it('and is the whole screen only where there is no pile at all', async () => {
-		/* Every feature that makes a pile turned off: nothing to draw, so the board's own empty
-		   state is the screen. */
 		mocks.board.mockResolvedValue(answer({ queues: [] }));
 		session.viewer = { role: 'admin' } as Viewer;
 
@@ -240,8 +204,6 @@ describe('when nothing is waiting', () => {
 	});
 
 	it('and says it as a sentence over the cards that remain', async () => {
-		/* Files Sift could not read are a report, not work: the board has reached its goal and
-		   says so, and the card for them stays under the sentence. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -340,8 +302,6 @@ describe('a pile the board has not counted yet', () => {
 
 describe('when something is waiting', () => {
 	it('leads with the count and says what it counts', async () => {
-		/* "4 folders to name" rather than "Folders 4": the two facts read as one sentence, and
-		   the join is not always the obvious one: the Duplicates card counts GROUPS. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue()], waiting: 3 }));
 
 		await render();
@@ -353,8 +313,6 @@ describe('when something is waiting', () => {
 	});
 
 	it('and a pile down to its last one reads in the singular', async () => {
-		/* The state every emptying pile passes through, and with one wording the card would read
-		   "1 folders to name" in it ("1 sites to agree", "1 groups that look alike"). */
 		mocks.board.mockResolvedValue(answer({ queues: [queue({ count: 1 })], waiting: 1 }));
 
 		await render();
@@ -364,8 +322,6 @@ describe('when something is waiting', () => {
 	});
 
 	it('and two of them read in the plural, which is what makes the pick a pick', async () => {
-		/* Without this the singular could be drawn at every count and the test above would pass:
-		   the fault would only have swapped ends. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue({ count: 2 })], waiting: 2 }));
 
 		await render();
@@ -374,8 +330,6 @@ describe('when something is waiting', () => {
 	});
 
 	it('and a card whose queue this version cannot open cannot be opened', async () => {
-		/* The way in is a real control at the end of the row, and it is what refuses when this
-		   build has no drawing for the queue. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue({ name: 'from-a-later-version' })] }));
 
 		await render();
@@ -388,7 +342,6 @@ describe('when something is waiting', () => {
 
 describe('the piles that are a record rather than a question', () => {
 	it('are not cards at all: they are reached through their own page', async () => {
-		/* A count that never goes down cannot sit on a screen whose promise is that it empties. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -412,7 +365,6 @@ describe('the piles that are a record rather than a question', () => {
 	});
 
 	it('and do not stop the screen reading as finished', async () => {
-		/* A record queue holds things that have been dealt with. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -434,7 +386,6 @@ describe('the piles that are a record rather than a question', () => {
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
 		expect(words(empty)).toContain('Nothing needs your input right now.');
-		// What would ask next is a question, and never a group of faces to name.
 		expect(words(empty)).toContain('or a face Sift thinks it recognizes.');
 		expect(cards()).toHaveLength(1);
 	});
@@ -442,7 +393,6 @@ describe('the piles that are a record rather than a question', () => {
 
 describe('the bands', () => {
 	it('draws one list in band order and no heading over any band', async () => {
-		/* No headings between bands: the bands ORDER the rows, and nothing sits between them. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -465,7 +415,6 @@ describe('the bands', () => {
 	});
 
 	it('puts a band it has never heard of at the end rather than dropping it', async () => {
-		/* A newer server can send a band this build does not know. */
 		mocks.board.mockResolvedValue(
 			answer({ queues: [queue({ name: 'later', title: 'Something newer', band: 'invented' })] })
 		);
@@ -506,14 +455,10 @@ describe('the piles with nothing waiting', () => {
 		]);
 		expect(host.querySelectorAll('.caught-up')).toHaveLength(3);
 		expect(host.textContent).not.toContain('Nothing waiting');
-		// Something is waiting, so the board does not say it is finished.
 		expect(host.querySelector('.empty')).toBeNull();
 	});
 
 	it('and a pile at nought asks nothing even where a question still comes with it', async () => {
-		/* Nothing on a card decides anything, so a question sent beside a pile at nought (an
-		   older server's card offering to look now) has nowhere to be asked: the card says it
-		   has nothing to review and offers its page. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [queue({ name: 'sites', title: 'Sites', count: 0, first: { id: 'look-now' } })]
@@ -530,8 +475,6 @@ describe('the piles with nothing waiting', () => {
 
 describe('what it will not do', () => {
 	it('offers no way to sort, resize or filter what is on screen', async () => {
-		/* Browse answers "what do I have". This answers "what needs me", and building a place to
-		 * look at files here is the failure this screen is most likely to drift into. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue()] }));
 
 		await render();
@@ -544,9 +487,6 @@ describe('what it will not do', () => {
 
 describe('what was lately decided', () => {
 	it("is History's Decisions, one link away in the header, and not a list here", async () => {
-		/* Every answer given here and every filing Sift made by itself is a line of History,
-		 * each with its Undo, so the record is History narrowed to Decisions rather than a
-		 * screen of its own: one place to look. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue()] }));
 		session.viewer = { role: 'admin' } as Viewer;
 
@@ -560,9 +500,6 @@ describe('what was lately decided', () => {
 		expect(hrefs()).not.toContain('/organize/decisions');
 	});
 	it('tells a guest it is refused rather than that something went wrong', async () => {
-		/* A 403 is not a transient failure, and collapsing it into one would tell a guest to "try
-		 * again in a moment" for a screen that will never open for them, while still describing
-		 * what the feature does, which is the disclosure the hidden rail entry exists to avoid. */
 		mocks.board.mockRejectedValue(new ApiError(403, 'That is not allowed.'));
 
 		await render();
@@ -570,14 +507,12 @@ describe('what was lately decided', () => {
 		expect(host.textContent).toContain('Only an admin of this library');
 		expect(host.textContent).not.toContain('Try again in a moment');
 		expect(host.textContent).not.toContain('could not decide on its own');
-		// Nor a way into a record the guest may not open.
 		expect(host.textContent).not.toContain('Decisions');
 	});
 });
 
 describe('the stand-in for the store', () => {
 	it('answers for everything the real one exports', async () => {
-		/* What holds this is the stand-in being built on the real module. */
 		const real = await vi.importActual<Record<string, unknown>>('$lib/organize/organize.svelte');
 		const stand = await import('$lib/organize/organize.svelte');
 
@@ -587,8 +522,6 @@ describe('the stand-in for the store', () => {
 });
 
 it('draws a strip where two folders share the same picture', async () => {
-	/* One still per folder, and two folders holding the same file have the same still, which is
-	   ordinary enough that a whole feature exists for finding it. */
 	mocks.board.mockResolvedValue(
 		answer({
 			queues: [
@@ -612,8 +545,6 @@ it('draws a strip where two folders share the same picture', async () => {
 });
 
 describe('how a card is laid out', () => {
-	/* Every card the same order: the name, what the pile is for, the count, the stills, then the
-	   one button at the foot. */
 	function blocks(): string[] {
 		return [...(host.querySelector('.board-card .panel')?.children ?? [])].map(
 			(one) => one.classList[0] ?? ''
@@ -637,8 +568,6 @@ describe('how a card is laid out', () => {
 	});
 
 	it('draws two rows of stills, twelve at most, each a picture and never a link', async () => {
-		/* Two rows of six on every card: enough to recognize a pile, and the same on every
-		   queue, because this file knows which queue it is holding only by name. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -662,8 +591,6 @@ describe('how a card is laid out', () => {
 	});
 
 	it('and a still that cannot be drawn leaves the strip for the next one', async () => {
-		/* A picture not made yet, or refused, drawn as a blank square reads as a row of hidden
-		   or broken files. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -704,7 +631,6 @@ describe('how a card is laid out', () => {
 	});
 
 	it('and only as many stills as the queue sent', async () => {
-		/* No room held for stills that are not there. */
 		mocks.board.mockResolvedValue(
 			answer({ queues: [queue({ preview: [{ kind: 'asset', id: 'a1', href: null }] })] })
 		);
@@ -713,12 +639,10 @@ describe('how a card is laid out', () => {
 
 		expect(host.querySelectorAll('.strip img')).toHaveLength(1);
 		expect(host.querySelectorAll('.strip .stand-in')).toHaveLength(0);
-		// No address, so it stays a picture. A card wants stills, not links saying nothing.
 		expect(host.querySelector('.strip a')).toBeNull();
 	});
 
 	it('makes the card itself a press that does what the way in does', async () => {
-		/* Press a card anywhere that is not a control and reach what its name reaches. */
 		mocks.board.mockResolvedValue(answer({ queues: [queue({ name: 'folders', count: 3 })] }));
 
 		await render();
@@ -736,8 +660,6 @@ describe('how a card is laid out', () => {
 	});
 
 	it('and cannot be pressed at all where this version cannot open the queue', async () => {
-		/* The same rule the way in follows. A press that silently did nothing would read as the
-		   card being broken rather than as a screen this build has no drawing for. */
 		mocks.board.mockResolvedValue(
 			answer({ queues: [queue({ name: 'from-a-later-version', title: 'Something newer' })] })
 		);
@@ -750,8 +672,6 @@ describe('how a card is laid out', () => {
 	});
 
 	it('names the way in with the GROUP, because the card is the page and not the lead', async () => {
-		/* The card wears the group's title as its name, the way in, never the first queue's own
-		   name. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -780,7 +700,6 @@ describe('how a card is laid out', () => {
 		wayIn()?.click();
 		expect(goto).toHaveBeenCalledWith('/organize/duplicates');
 		expect(host.querySelector('.n')?.textContent).toBe('52');
-		// The parts count different things, so the sum says what they share: they are waiting.
 		expect(host.querySelector('.verb')?.textContent).toBe('waiting');
 		expect(host.querySelector('.parts, .chip')).toBeNull();
 	});
@@ -788,7 +707,6 @@ describe('how a card is laid out', () => {
 
 describe('nothing on the board decides', () => {
 	it('asks no question and offers no answer, even where the server still sends one', async () => {
-		/* An older server sends the first question of each pile. */
 		mocks.board.mockResolvedValue(
 			answer({
 				queues: [
@@ -823,15 +741,11 @@ describe('nothing on the board decides', () => {
 	});
 });
 
-/* THE BOARD FILLS THE FRAME, as many columns as fit, one on a phone: the wall's rules
- * (`CardWall`, the board's narrower column), read with its stylesheet in place. */
 describe('the wall', () => {
 	const PHONE = '@media (max-width: 767px)';
 	const RULE = 'repeat(auto-fill, minmax(min(var(--wall-column), 100%), 1fr))';
-	/* The frame's content box at each window width, measured (frame 209 to width less 9, inset 24). */
 	const CONTENT = { 1280: 1014, 1600: 1334, 1920: 1654 } as const;
 
-	/* Read from the file: a stylesheet imported `?raw` arrives empty in this environment. */
 	const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
 	function px(token: string): number {
@@ -887,8 +801,6 @@ describe('the wall', () => {
 	});
 });
 
-/* THE CARD'S LEAD: the figure is the sum of the chips that carry a number, and a record riding
- * on a grouped card is named without one. */
 describe('every card one size', () => {
 	it('gives every row the height of the tallest card, the last row of one included', async () => {
 		mocks.board.mockResolvedValue(answer({ queues: [queue()] }));

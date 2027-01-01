@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the review screen is sent, and what it sends back.
-
-Everything here has already been resolved against whoever is reading it. The counts are counts of
-what that user may open, the unticked files are files they may already see, and a folder they
-may not see produced no row at all. Nothing in this file does any of that; the service does, and
-these shapes exist so that a route cannot accidentally hand back something wider.
-"""
 
 from __future__ import annotations
 
@@ -42,9 +35,6 @@ class ProposalView(Wire):
         ),
     )
     folder: str
-    #: The folder itself, so a screen showing this question can also correct it. The claim id
-    #: answers "which question"; this answers "which folder", and saying who a folder really is is
-    #: a statement about the folder rather than about the question.
     folder_id: str
     path: str
     files: int = Field(description="How many files under that folder this user may see.")
@@ -68,8 +58,6 @@ class ProposalView(Wire):
         ),
     )
     site: str | None = None
-    #: Whether `proposed` is a username on `site` (a folder sitting directly under a site folder)
-    #: rather than a display name. `is_` because a bool called `username` would read as the name.
     is_username: bool = False
     dissenting: list[str] = Field(
         default=[],
@@ -109,8 +97,6 @@ class OddFiles(Wire):
 class ProposalList(Wire):
     proposals: list[ProposalView]
     total: int
-    #: Where this page starts, as the server resolved it. See `GroupPage` in the faces slice: a
-    #: request that named a row rather than an offset does not know the answer until it arrives.
     offset: int = 0
 
 
@@ -124,12 +110,6 @@ class NameAFolder(Wire):
     """
 
     name: str = Field(min_length=1, max_length=120)
-    #: Whether this folder is a PERSON or a SITE.
-    #:
-    #: Two different answers rather than one with a flag on it. A folder of one site's downloads
-    #: holds many people, one per file, so naming it as a person would make a person out of the
-    #: site and file everybody's clips under them. Defaulting to `person` keeps a caller that names
-    #: no kind meaning a person.
     kind: Literal["person", "site"] = "person"
 
 
@@ -186,19 +166,9 @@ class FiledView(Wire):
     person_files: int = Field(
         description="This person's files under all their folders here, each counted once."
     )
-    #: Which picture this person's cover is, and the token on the end of its address: the same
-    #: four the People wall's card is handed. Without them the portrait here would be addressed
-    #: bare, which the server answers the careful way, so every visit would re-ask about a picture
-    #: it had.
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None
-    #: WHICH MOMENT of that file, when the cover is a chosen frame of a video; withheld with it.
-    #: Folded into the cover's address, which is what lets the browser keep the picture for a
-    #: week (`kernel/covers.py names_its_cover`) instead of re-asking on every visit.
     cover_at_ms: int | None = None
-    #: The window of that picture it is drawn as, or None for the whole of it, withheld with
-    #: the file. The cover's address names it (`kernel/covers.py names_its_cover`), and the
-    #: editor opens on it. See `kernel/cover_frame.py CoverFrame`.
     cover_frame: CoverFrame | None = None
     cover_track_id: str | None = None
     art: str | None = None

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A scan whose folder has left the library ends as nothing to do, and one still waiting goes with
-the folder."""
 
 from __future__ import annotations
 
@@ -59,8 +57,6 @@ async def test_a_removed_folder_takes_the_scans_waiting_for_it_and_no_other(
     root: Root,
     temp_db: Database,
 ) -> None:
-    """The folders inside it go with it, so their scans do too. One that runs or has ended stays,
-    and so does one that began: its row holds what it took in."""
     going = await library_store.upsert_folder(root.id, "going")
     inside = await library_store.upsert_folder(root.id, "going/inside")
     staying = await library_store.upsert_folder(root.id, "staying")

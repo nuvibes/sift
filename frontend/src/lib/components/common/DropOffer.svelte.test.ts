@@ -1,8 +1,3 @@
-/*
- * The whole-window offer to take a drop. What is held: it draws nothing until shown; shown, it says
- * where the thing goes, lets the pointer through to the page (a drag is in flight), and stays out
- * of the accessibility tree.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

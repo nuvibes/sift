@@ -1,9 +1,3 @@
-/*
- * Creating a PIN where somebody pressed, rather than sending them off to find the form.
- *
- * A PIN is six digits, so the dialog does not offer to save anything shorter, and it closes only
- * once the PIN is really saved.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, unmount } from 'svelte';

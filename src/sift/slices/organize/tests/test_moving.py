@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's rule moves its finished files to another folder, on the queue, and waits for a
-target that is away or full.
-
-The two library folders are two folders of one temporary disk, told apart by answering the "same
-disk?" question no, so every move here is the copy, the check and the repoint of a real move to
-another disk. Free space and a target that is away are faked at the one question each is asked.
-"""
 
 from __future__ import annotations
 
@@ -54,8 +47,6 @@ def two_disks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _Owed:
-    """The files the library still owes something, as the import policy would say."""
-
     def __init__(self) -> None:
         self.owed: set[str] = set()
 
@@ -64,8 +55,6 @@ class _Owed:
 
 
 class _Task:
-    """The job's context as the task reads it."""
-
     def __init__(self, payload: dict[str, Any], *, stop: str | None = None) -> None:
         self.job = SimpleNamespace(requested_by=None)
         self.payload = payload
@@ -190,9 +179,6 @@ async def _where(content_store: ContentStore, asset_id: str) -> list[tuple[str, 
     return [(one.root_id, one.rel_path) for one in await content_store.locations(asset_id)]
 
 
-# --- which rule, and where the file lands ------------------------------------------------------
-
-
 async def test_the_nearest_rule_above_a_file_is_the_one_that_moves_it(
     mover: Mover,
     library_store: LibraryStore,
@@ -224,7 +210,6 @@ async def test_the_folders_below_the_ruled_one_are_kept_at_the_target(
 ) -> None:
     rule = await _rule(mover, library_store, managed, second_managed, at="in", to="kept")
     added = await add_file(managed, "in/a/b/x.mp4")
-    # The target folder is there already; the folders below it are not, until the file needs them.
     (second_managed.path / "kept").mkdir()
     task = _Task({"rule_id": rule.id})
 
@@ -284,7 +269,6 @@ async def test_the_oldest_finished_file_goes_first(
             ("c.webm", "accepted.webm"),
         )
     ]
-    # Arrived in the other order from the one they were made in.
     async with temp_db.write() as connection:
         for added, seen in ((first, 30), (second, 10), (third, 20)):
             await connection.execute(
@@ -301,9 +285,6 @@ async def test_the_oldest_finished_file_goes_first(
         third.asset.id,
         first.asset.id,
     ]
-
-
-# --- when ---------------------------------------------------------------------------------------
 
 
 async def test_a_rule_only_when_pressed_never_moves_by_itself(
@@ -385,9 +366,6 @@ async def test_a_rule_gone_or_whose_folder_went_moves_nothing(
     assert await mover.look() == 0
 
 
-# --- a target away or full ---------------------------------------------------------------------
-
-
 async def test_a_target_that_is_away_holds_the_rule_longer_each_time_and_then_it_moves(
     mover: Mover,
     organizer: Organizer,
@@ -412,7 +390,6 @@ async def test_a_target_that_is_away_holds_the_rule_longer_each_time_and_then_it
         holds.append(held.value.retry_in)
         waiting = await mover.rules.get(rule.id)
         assert waiting is not None and waiting.said == AWAY
-        # Looked at again while it waits: nothing is queued, so nothing loops.
         assert await mover.look() == 0
 
     assert holds == [60, 120, 240]
@@ -464,7 +441,6 @@ async def test_a_target_that_goes_away_part_way_holds_the_rule(
 
     def room_until_the_copy(directory: Path, size: int) -> bool:
         asked.append(size)
-        # Room when asked first; the share is gone once the copy has started.
         if len(asked) > 1:
             shutil.rmtree(second_managed.path)
         return len(asked) == 1
@@ -533,7 +509,6 @@ async def test_files_that_stay_for_different_reasons_are_counted_by_each(
     add_file: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The first reason was said for all of them, and in the system's own words."""
     rule = await _rule(mover, library_store, managed, second_managed)
     names = {"a.mp4": "accepted.mp4", "b.webm": "accepted.webm", "c.mkv": "accepted.mkv"}
     for name, source in names.items():
@@ -570,9 +545,6 @@ async def test_a_pause_between_two_files_loses_no_file(
     with pytest.raises(JobPaused):
         await mover.run(_Task({"rule_id": rule.id}, stop="pause"))  # type: ignore[arg-type]
     assert _files(managed.path) == ["a.mp4"] and _files(second_managed.path) == []
-
-
-# --- the check, and what stays with the file ---------------------------------------------------
 
 
 async def test_the_copy_is_read_back_past_the_cache_before_it_is_named(
@@ -648,9 +620,6 @@ async def test_people_tags_a_rating_and_a_loop_stay_with_a_moved_file(
     assert (await ratings.state_of(asset, admin.id)).rating == 8
 
 
-# --- surviving a restart, and a Move somebody pressed -------------------------------------------
-
-
 async def _run_claimed(queue: JobQueue, mover: Mover) -> None:
     job = await queue.claim("worker-one")
     assert job is not None and job.type == MOVE_FILES
@@ -674,7 +643,6 @@ async def test_a_queued_rule_survives_a_restart_and_runs_after_it(
     await add_file(managed, "a.mp4")
     await mover.press(rule.id, by=admin.id)
 
-    # A new start: a new queue and a new mover over the same database.
     again = JobQueue(temp_db)
     restarted = _mover(organizer, temp_db, content_store, library_store, again, access, owed, [])
     await _run_claimed(again, restarted)
@@ -705,7 +673,6 @@ async def test_a_pressed_move_to_another_disk_runs_as_a_task_and_can_be_undone(
     await _run_claimed(queue, mover)
 
     assert _files(second_managed.path) == ["a.mp4", "b.mkv"]
-    # App History names the person who pressed it, not the task that carried it out.
     receipts = await temp_db.fetch_all(
         "SELECT actor_id, object_id FROM workbench_decisions WHERE queue = 'file-move'"
     )
@@ -762,9 +729,6 @@ async def test_a_pressed_move_for_somebody_gone_or_a_folder_gone_moves_nothing(
     assert _files(managed.path) == ["a.mp4"]
 
 
-# --- the edges -----------------------------------------------------------------------------------
-
-
 async def test_a_mover_with_nobody_to_ask_owes_every_file_nothing(
     organizer: Organizer,
     temp_db: Database,
@@ -798,7 +762,6 @@ async def test_a_picture_whose_archive_is_not_on_the_disk_is_not_ready(
     second_managed: Library,
     add_file: Any,
 ) -> None:
-    """Everything else about it is ready, so only the look at the disk can say no."""
     rule = await _rule(mover, library_store, managed, second_managed)
     added = await add_file(managed, "a.mp4")
     (managed.path / "a.mp4").rename(managed.path / "day.zip")
@@ -898,9 +861,6 @@ async def test_a_library_already_carrying_the_rules_table_is_left_as_it_is(
     assert await temp_db.fetch_all("SELECT id FROM move_rules") == []
 
 
-# --- room on a full disk ------------------------------------------------------------------------
-
-
 async def test_a_full_disk_queues_the_rules_that_take_finished_files_off_it(
     mover: Mover,
     queue: JobQueue,
@@ -912,7 +872,6 @@ async def test_a_full_disk_queues_the_rules_that_take_finished_files_off_it(
 ) -> None:
     rule = await _rule(mover, library_store, managed, second_managed)
     await add_file(managed, "a.mp4")
-    # The full disk holds the ruled folder, and the folder it moves to is on another one.
     monkeypatch.setattr(moving, "same_filesystem", lambda one, other: other == managed.path)
 
     room = await mover.make_room(managed.path, 1)
@@ -955,7 +914,6 @@ async def test_no_room_is_promised_where_moving_frees_nothing_on_that_disk(
     def away(one: Path, other: Path) -> bool:
         return other == managed.path
 
-    # A disk the ruled folder is not on; a target on the same disk; a library folder unread.
     monkeypatch.setattr(moving, "same_filesystem", lambda one, other: False)
     assert await mover.make_room(managed.path, 1) is None
     monkeypatch.setattr(moving, "same_filesystem", lambda one, other: True)
@@ -986,9 +944,6 @@ async def test_a_full_disk_with_nothing_finished_on_it_is_not_helped(
     assert await mover.make_room(managed.path, 1) is None
 
 
-# --- one move at a time, each in its turn ------------------------------------------------------
-
-
 async def test_a_long_move_gives_a_waiting_move_its_turn_and_goes_again_behind_it(
     mover: Mover,
     queue: JobQueue,
@@ -1009,7 +964,6 @@ async def test_a_long_move_gives_a_waiting_move_its_turn_and_goes_again_behind_i
 
     ended = await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
-    # Nothing moved this run: the waiting move goes first, and the rule's own task is behind it.
     assert ended is not None and ended.ending is None
     assert (ended.said or "").endswith(moving.GAVE_WAY)
     waiting = await queue.queued_payloads(MOVE_FILES)
@@ -1054,9 +1008,6 @@ async def test_of_a_file_stored_twice_only_the_copy_under_the_rule_is_ready(
 
 async def test_a_move_to_a_library_folder_removed_meanwhile_goes_one_file_at_a_time() -> None:
     assert (await pace_of(None)).width == 1
-
-
-# --- the line on App History ----------------------------------------------------------------------
 
 
 def test_a_moves_line_names_the_file_and_the_folder_where_it_knows_them() -> None:

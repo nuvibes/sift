@@ -1,13 +1,3 @@
-/* The folder suggestions list, and the two things about it that matter most.
- *
- * Saying yes is ONE request. Anything that turned it into two (name the group, then attribute
- * the files) would be the point of the screen missed, and it is the kind of change that looks
- * harmless in a diff and only shows up as a half-applied answer on somebody's screen.
- *
- * And a suggestion that rests on nothing but a folder name says so on the row. That is a different
- * kind of answer from one a face agrees with, and somebody deciding needs to know which they are
- * looking at without opening anything.
- */
 import { BLANK_PICTURE } from '$lib/people/faces.svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -35,9 +25,6 @@ vi.mock('$lib/search/suggestions.svelte', () => ({
 	sayWhoAFolderIs: (...a: unknown[]) => sayWhoAFolderIs(...a)
 }));
 
-/* The address, held so one test can arrive here pointed at a folder. `test-setup` supplies a fixed
-   URL for every screen that reads one, and this screen reads the FRAGMENT: a still on the board's
-   Folders card names the card it came from. A mock declared here takes precedence over that one. */
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/organize/folders') }));
 vi.mock('$app/state', () => ({
 	page: {
@@ -52,9 +39,6 @@ vi.mock('$app/state', () => ({
 
 const shown = vi.fn();
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: (t: string) => shown(t) } }));
-/* Every decision on this screen goes through `decided`, which says what happened and offers to take
-   it back. Stubbed onto the same reporter as the toast, so what a decision SAYS is asserted the
-   same way here whichever of the two it went through. */
 vi.mock('$lib/organize/organize.svelte', () => ({
 	decided: (message: string) => shown(message),
 	waiting: { count: 0, check: () => {} }
@@ -65,9 +49,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	)),
 	reloadOnLibraryChange: () => {}
 }));
-/* Nothing is stood in for here. The hidden-mark fallback is a rule of ITS own, and so is
-   the crop's address: the address carrying the row's token is what lets the browser keep the
-   picture, so a stand-in for `cropUrl` would leave this file asserting its own double. */
 vi.mock('$lib/people/faces.svelte', async () => ({
 	...(await vi.importActual<typeof import('$lib/people/faces.svelte')>('$lib/people/faces.svelte'))
 }));
@@ -116,8 +97,6 @@ beforeEach(() => {
 		faces: 12,
 		alias: true,
 		username_linked: false,
-		// The record the decision wrote. A double missing a field the component reads would leave
-		// that whole branch undrawn with the test still green.
 		decision_id: 'decision-1'
 	});
 	rejectSuggestion.mockResolvedValue({ settled: true, decision_id: 'decision-2' });
@@ -145,8 +124,6 @@ function button(root: HTMLElement, words: string): HTMLButtonElement | undefined
 	);
 }
 
-/* An answer behind the chevron, as somebody reaches it: the menu opens on POINTERDOWN, not on
-   click, and its rows are portalled to the end of the document. */
 async function behind(root: HTMLElement, words: string): Promise<HTMLElement | undefined> {
 	const door = root.querySelector<HTMLButtonElement>('.split .trail button');
 	door?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
@@ -211,7 +188,6 @@ describe('answering a folder', () => {
 
 		expect(drawn()).toBe(5);
 		expect(root.textContent).toContain('13 files');
-		// What the row carried covers the first press; nothing is asked.
 		button(root, 'Show 5 more')?.click();
 		for (let turn = 0; turn < 4; turn += 1) await tick();
 		flushSync();
@@ -233,16 +209,10 @@ describe('answering a folder', () => {
 		});
 		const root = await render();
 
-		// The odd ones out are behind one line on the card, so every card is the same height as
-		// its neighbours until somebody asks. Opened here, as somebody would.
 		button(root, "don't match")?.click();
 		flushSync();
-		/* The whole ROW is the control and the box inside it is a picture of the state, so what is
-		   pressed and what is read are the row's: `aria-pressed`, on the `Pressable`. */
 		const boxes = [...root.querySelectorAll<HTMLButtonElement>('.ticked')];
 		expect(boxes).toHaveLength(2);
-		// Ticked to start with: a folder named after somebody usually is all of them, and the odd
-		// ones out are offered to be removed rather than added.
 		expect(boxes.every((one) => one.getAttribute('aria-pressed') === 'true')).toBe(true);
 
 		boxes[0].click();
@@ -265,13 +235,7 @@ describe('answering a folder', () => {
 	});
 });
 
-/*
- * The question is asked in words, worded per kind, because the three kinds do different things on
- * a yes: a label promising a person on a row whose yes names nobody would be a lie on the button
- * that does the most.
- */
 describe('the last page, emptied', () => {
-	/* A queue of `size` folders, answered as the server answers: the rows from `offset`, the total. */
 	function queueOf(size: () => number) {
 		return async (query: { limit: number; offset?: number; from?: string }) => {
 			const offset = Number(query.offset ?? 0);
@@ -287,11 +251,8 @@ describe('the last page, emptied', () => {
 	}
 
 	it('steps back to the page the queue now ends on, and the address follows', async () => {
-		/* Fifty-one folders, on the second page, and its one card answered: the page is empty and
-		   the queue is not. The shared rule in `CardPaging` shows the page the queue now ends on. */
 		let size = 51;
 		suggestions.mockImplementation(queueOf(() => size));
-		// The bar really moves here: a place is dropped from the address the bar shows.
 		const was = window.location.href;
 		window.history.replaceState({}, '', '/organize/folders');
 		vi.mocked(replaceState).mockImplementation(async (to) => {
@@ -319,7 +280,6 @@ describe('the last page, emptied', () => {
 		expect(suggestions).toHaveBeenLastCalledWith({ limit: 50, offset: 0 });
 		expect(host.textContent).not.toContain('Nothing to review');
 		expect(host.textContent).toContain('nadia vance n0');
-		// Back on the first page: the address names no place.
 		expect(window.location.pathname + window.location.search).toBe('/organize/folders');
 		window.history.replaceState({}, '', was);
 	});
@@ -334,7 +294,6 @@ describe('what the card asks', () => {
 		const root = await render();
 
 		expect(question(root)).toBe('Is \u2018nadia vance\u2019 a person?');
-		// At the foot, under the evidence, with why Sift asks on the line beneath it.
 		const card = root.querySelector('li');
 		expect(
 			card?.querySelector('.where')?.compareDocumentPosition(card.querySelector('.foot') as Node)
@@ -345,7 +304,6 @@ describe('what the card asks', () => {
 		expect(card?.querySelector('.foot .split .lead button')?.textContent).toContain(
 			'Yes, a Person'
 		);
-		// One button on the card answers the question; the other two are a menu away.
 		expect(button(root, 'No, not a Person')).toBeUndefined();
 		expect(await behind(root, 'No, not a Person')).toBeTruthy();
 		expect(await behind(root, 'Someone else')).toBeTruthy();
@@ -375,7 +333,6 @@ describe('what the card asks', () => {
 		);
 		expect(root.textContent).not.toContain('a person?');
 		expect(button(root, 'Yes, add to that username')).toBeTruthy();
-		// The third answer names the folder as a PERSON, so on a username row it says so.
 		expect(await behind(root, "No, it's one Person")).toBeTruthy();
 
 		await answer(root, 'No, not that username');
@@ -385,11 +342,6 @@ describe('what the card asks', () => {
 	});
 });
 
-/*
- * No bar above the cards: its sentence would repeat the lit tab's count, and the folder pass runs
- * as files settle and as every scan settles, so a re-read press would be a second door to something
- * that already happens.
- */
 describe('no control of its own', () => {
 	it('draws no count sentence and no re-read control', async () => {
 		const root = await render();
@@ -446,8 +398,6 @@ describe('what the row says', () => {
 
 		expect(root.querySelector('.foot .section-heading')?.textContent).toContain('a Site?');
 		expect(root.textContent).not.toContain('a person?');
-		// The names are tick-boxes rather than prose: a Site folder's people come one per file,
-		// so leaving one out is the control the card has to offer, behind its detail line.
 		button(root, 'names found in filenames')?.click();
 		flushSync();
 		const boxes = [...root.querySelectorAll<HTMLButtonElement>('.ticked')];
@@ -460,7 +410,6 @@ describe('what the row says', () => {
 		button(root, 'Yes, a Site')?.click();
 		for (let turn = 0; turn < 4; turn += 1) await tick();
 
-		// And the NAME is what is left out, because that is what the row offered.
 		expect(confirmSuggestion).toHaveBeenCalledWith('claim-1', ['mary roe']);
 	});
 
@@ -483,8 +432,6 @@ describe('what the row says', () => {
 		suggestions.mockResolvedValue({ proposals: [], total: 0 });
 		const root = await render();
 		expect(root.textContent).toContain('Nothing to review');
-		// What fills the list without a press, since there is no re-read control: the folder pass
-		// runs as files settle and again after every scan.
 		expect(root.textContent).toContain('and again after every scan');
 		expect(root.textContent).not.toContain('turning arrows');
 	});
@@ -492,18 +439,12 @@ describe('what the row says', () => {
 
 describe('the face beside a claim', () => {
 	it('is addressed with the token the row carries, so the browser may keep it', async () => {
-		/* Without the token the server answers the crop the careful way, and every visit to the
-		   Folders tab would re-ask about every face on the page: three 304s for three cards. */
 		const root = await render();
 		const picture = root.querySelector<HTMLImageElement>('.face img');
 		expect(picture?.getAttribute('src')).toBe('/api/faces/face-1/crop?v=face-token');
 	});
 
 	it('becomes a blank when the server will not hand the picture over', async () => {
-		/* A claim carries a face id and nothing about the vault, so this screen cannot know why a
-		   crop was refused: the file behind it may be concealed, or the crop may not be there. What
-		   the browser draws for a refused image is its own torn-page glyph, which reads as Sift
-		   being broken; a blank claims nothing, and the Hidden mark is the server's to award. */
 		const root = await render();
 		const picture = root.querySelector<HTMLImageElement>('.face img');
 		expect(picture).not.toBeNull();
@@ -517,7 +458,6 @@ describe('the face beside a claim', () => {
 	});
 
 	it('does not go round again when the mark itself is what failed', async () => {
-		// A handler that reassigns on every failure is a loop rather than a fallback.
 		const root = await render();
 		const picture = root.querySelector<HTMLImageElement>('.face img');
 
@@ -533,9 +473,6 @@ describe('the face beside a claim', () => {
 
 describe('saying who a folder really is', () => {
 	it('offers a third answer beside yes and not-a-person', async () => {
-		// Yes and "not a person" between them record every case the reader got right and every case
-		// it was wrong to ask about. Neither says who it should have been, and that correction is
-		// the only trace a MISS ever leaves.
 		const root = await render();
 		expect(await behind(root, 'Someone else')).toBeTruthy();
 	});
@@ -546,7 +483,6 @@ describe('saying who a folder really is', () => {
 		await answer(root, 'Someone else');
 
 		expect(root.querySelector('.correction input')).toBeTruthy();
-		// Opening the box is not an answer. The answer is the name.
 		expect(sayWhoAFolderIs).not.toHaveBeenCalled();
 	});
 
@@ -562,18 +498,11 @@ describe('saying who a folder really is', () => {
 		button(root, 'Save')?.click();
 		for (let turn = 0; turn < 6; turn += 1) await tick();
 
-		// The FOLDER, not the claim: it is a statement about the folder rather than an answer to the
-		// question, and it has to work for a folder nothing ever asked about.
 		expect(sayWhoAFolderIs).toHaveBeenCalledWith('folder-1', 'Somebody Else');
 	});
 });
 
 describe('arriving from a still on the board', () => {
-	/* A still on the Organize board's Folders card leads to the FOLDER it came from rather than to
-	   the file it is a picture of: what the card is about is the folder waiting for a yes or a no.
-	   A claim has no screen of its own, so the address is this page and a fragment naming the card:
-	   `slices/suggestions/queue._claim_anchor` writes the other half of the name. */
-
 	it('names every card so one of them can be pointed at', async () => {
 		const root = await render();
 
@@ -581,9 +510,6 @@ describe('arriving from a still on the board', () => {
 	});
 
 	it('and puts the one named in the address on screen once the rows have arrived', async () => {
-		/* A fragment is scrolled to when the page is NAVIGATED to, and at that instant this screen
-		   holds nothing, so the browser does nothing at all and the reveal has to happen when the
-		   rows land. jsdom has no `scrollIntoView`, so this supplies one. */
 		const scrolled = vi.fn();
 		const had = Element.prototype.scrollIntoView;
 		Element.prototype.scrollIntoView = scrolled;
@@ -598,9 +524,6 @@ describe('arriving from a still on the board', () => {
 	});
 
 	it('leaves the page where it opened when the fragment names nothing here', async () => {
-		/* A folder settled between the board being drawn and this page opening. The right sub-page,
-		   at the top, which is the honest fallback rather than a hunt through every page for a
-		   question that may no longer exist. */
 		const scrolled = vi.fn();
 		const had = Element.prototype.scrollIntoView;
 		Element.prototype.scrollIntoView = scrolled;
@@ -630,7 +553,6 @@ describe('the rows that leave something out', () => {
 		applyStyles(pressable, row);
 		applyStyles(source, row.closest('.odd'));
 
-		/* The swap screens write `.ticked` on rows of their own. */
 		const elsewhere = document.createElement('li');
 		elsewhere.className = 'ticked';
 		document.body.append(elsewhere);
@@ -642,7 +564,6 @@ describe('the rows that leave something out', () => {
 });
 
 describe('a card at its own height', () => {
-	/* A folder card is a few lines of text; a wall floor would make most of them a band of empty ground. */
 	it('has no floor, and draws the path and the warning whole', async () => {
 		suggestions.mockResolvedValue({
 			proposals: [

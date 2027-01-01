@@ -1,6 +1,3 @@
-/* The Privacy pane mounted: the vault's switches saving and snapping back, clearing your history,
- * signing everyone out, and what an admin sees that a guest does not. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { COPY } from './Privacy.search';
@@ -35,7 +32,6 @@ vi.mock('$lib/api/client', async (original) => ({
 	...(await original<typeof import('$lib/api/client')>()),
 	api: { get: vi.fn(), put: vi.fn(), post: mocks.post, del: mocks.del }
 }));
-/* The rows with their own reads and their own test files, stood in for here. */
 vi.mock('./FailedSignIns.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -226,7 +222,6 @@ describe('signing everyone out', () => {
 	});
 });
 
-/* The server blurs the name for an admin alone: a guest is never sent a full path. */
 describe('File locations', () => {
 	it('is drawn for an admin, and saves', async () => {
 		await show();

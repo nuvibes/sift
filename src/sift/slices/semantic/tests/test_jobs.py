@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The background work, and the three ways it declines to do anything.
-
-**Every job checks the switch first.** One queued before somebody switched the feature off finds it
-off and stops, rather than doing the work its payload describes, which is the difference between
-"I turned that off" and a machine that goes on reading every file for another hour.
-
-**The sweep stops when it cannot run rather than queueing work that will fail.** Switched on with
-no models is an ordinary state, and a sweep that queued ten thousand pieces of work into it would
-put ten thousand identical failures in the job log and bury the one line that says why.
-
-**The sweep steps by what a page WALKED, not by what it asked for.** The access layer caps a page,
-so a sweep advancing by the limit steps over everything between the cap and the request, silently,
-with nothing to see but a sweep that keeps saying it has finished.
-"""
 
 from __future__ import annotations
 
@@ -90,8 +76,6 @@ def ready(**overrides: Any) -> Readiness:
 
 
 class Recording:
-    """A service that records what was asked of it and answers what the test set up."""
-
     def __init__(
         self, *, switched_on: bool = True, readiness: Readiness | None = None, frames: int = 3
     ) -> None:
@@ -124,9 +108,6 @@ class Recording:
         return self.installed
 
 
-# --- describing one file ------------------------------------------------------------------
-
-
 async def test_describing_one_file_runs_it_and_reports_it_finished() -> None:
     service = Recording()
     context = Context(payload={"asset_id": "asset-1"})
@@ -138,8 +119,6 @@ async def test_describing_one_file_runs_it_and_reports_it_finished() -> None:
 
 
 async def test_a_description_written_asks_for_the_passes_that_read_descriptions() -> None:
-    """The shoots pass reads descriptions; a file described after the scan's own settle has run
-    it asks for it again, and a file that wrote nothing asks for nothing."""
     context = Context(payload={"asset_id": "asset-1"})
     await semantic_jobs.describe(context, service=Recording(), settles_into=("shoots_look",))  # type: ignore[arg-type]
     assert context.queue.settled == [("shoots_look",)]
@@ -172,8 +151,6 @@ async def test_fetching_the_models_reports_it_finished() -> None:
 async def test_the_models_arriving_release_the_files_parked_on_another_product(
     monkeypatch: pytest.MonkeyPatch, arrived: list[str]
 ) -> None:
-    """A file's one task parked on the faces' models was tried with no Smart Search models here,
-    so it describes the file only if it runs again."""
     monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"makes_several"})
     service = Recording()
     service.installed = arrived
@@ -185,7 +162,6 @@ async def test_the_models_arriving_release_the_files_parked_on_another_product(
 
 
 async def test_the_models_are_not_fetched_for_a_feature_nobody_switched_on() -> None:
-    """The one network call the switch exists to prevent."""
     service = Recording(switched_on=False)
     context = Context()
 
@@ -194,14 +170,9 @@ async def test_the_models_are_not_fetched_for_a_feature_nobody_switched_on() -> 
     assert context.progress is None
 
 
-# --- the rest of the wiring ------------------------------------------------------------------
-
-
 async def test_a_download_publishes_its_progress_while_it_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The seam between an ordinary callback that cannot wait and a progress row that has to be
-    written. A ticker beside the transfer turns one into the other."""
     import asyncio
 
     monkeypatch.setattr(semantic_jobs, "_PROGRESS_TICK", 0.01)
@@ -225,9 +196,6 @@ async def test_a_download_publishes_its_progress_while_it_runs(
 async def test_cancelling_a_download_stops_it_asking_for_more(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cancelled by setting a flag rather than by tearing the transfer down: the reader stops
-    asking for the next piece and leaves a partial file the next attempt resumes from. Tearing it
-    down mid-write would leave a file whose length nobody can trust."""
     import asyncio
 
     monkeypatch.setattr(semantic_jobs, "_PROGRESS_TICK", 0.01)
@@ -256,8 +224,6 @@ async def test_cancelling_a_download_stops_it_asking_for_more(
 async def test_a_download_that_has_not_started_publishes_no_progress(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A bar drawn from nothing would sit at zero per cent of zero, which reads as stuck rather
-    than as not yet begun."""
     import asyncio
 
     monkeypatch.setattr(semantic_jobs, "_PROGRESS_TICK", 0.01)
@@ -277,21 +243,12 @@ async def test_a_download_that_has_not_started_publishes_no_progress(
 
     await semantic_jobs.fetch_models(Watching(), service=Silent())  # type: ignore[arg-type]
 
-    # Only the one written when it finished.
     assert published == [1.0]
 
 
 async def test_the_bar_says_which_file_of_the_set_is_arriving(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A working set is three separate downloads of very different sizes, so a single fraction runs
-    to one and back to zero three times. Without a note beside it that reads as a download that
-    keeps failing and starting over.
-
-    The fraction is across the WHOLE set rather than within one file, so the bar only ever goes
-    forward, each file counting for an equal share, which is wrong about the bytes and right
-    about what a bar is for. The names beside it are what make the even share visible.
-    """
     import asyncio
 
     monkeypatch.setattr(semantic_jobs, "_PROGRESS_TICK", 0.01)
@@ -321,17 +278,12 @@ async def test_the_bar_says_which_file_of_the_set_is_arriving(
     assert "picture reader, 1 of 3" in notes
     assert "word reader, 2 of 3" in notes
     assert "vocabulary, 3 of 3" in notes
-    # Never backwards: the second file at nothing must still read as further on than the first at
-    # half, which is the whole reason the share is taken across the set.
     fractions = [fraction for fraction, _note in seen]
     assert fractions == sorted(fractions)
     assert max(fractions) <= 1.0
 
 
 async def test_a_repair_asks_for_the_files_to_be_fetched_again() -> None:
-    """A model file that exists but is not the one Sift expects refuses to load and says so.
-    Without this there is no way to act on that from the app: every file is present, every one
-    is skipped, and the job finishes instantly reporting success."""
     service = Recording()
     context = Context(payload={"again": True})
 
@@ -349,7 +301,6 @@ async def test_an_ordinary_fetch_does_not_ask_for_them_again() -> None:
 
 
 async def test_deleting_the_index_is_done_for_whoever_pressed_it() -> None:
-    """The History line says who deleted it; a run nobody pressed says Sift did."""
     cleared: list[object] = []
 
     class Clearing:

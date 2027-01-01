@@ -1,4 +1,3 @@
-/* Filling the window with the shell, leaving it, and the bar that comes and goes while it is full. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stage } from './stage.svelte';
@@ -13,7 +12,6 @@ let unwatch: (() => void) | null = null;
 const enter = vi.fn();
 const leave = vi.fn();
 
-/** What the document says once the browser has filled the window with something, or stopped. */
 function fills(now: Element | null): void {
 	filled = now;
 	document.dispatchEvent(new Event('fullscreenchange'));

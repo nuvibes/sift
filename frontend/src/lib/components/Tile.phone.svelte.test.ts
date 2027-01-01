@@ -1,8 +1,3 @@
-/*
- * A tile on a phone is its picture: no corner marks, no heart and no score. What a mark said is in
- * the viewer. What is not a mark of status stays: a clip's length, where it was left, the tick of
- * a pick, and the one mark that says why a tile has no picture to open.
- */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -25,7 +20,6 @@ let mounted: Record<string, unknown> | null = null;
 
 const TOP = [PINNED_MARK, VIEWS_MARK, O_COUNT_MARK, SHARING_MARK, HIDDEN_MARK];
 
-/* Every mark a tile can draw, on one file. */
 const MARKED = {
 	id: 'asset-1',
 	media_type: 'video',
@@ -64,7 +58,6 @@ function render(props: Partial<TileProps> = {}) {
 }
 
 beforeEach(() => {
-	// The loudest answer: a mark drawn always is still not drawn on a phone.
 	tileMarks.follow(Object.fromEntries(TOP.map((key) => [key, ALWAYS])));
 });
 
@@ -98,7 +91,6 @@ describe('a tile on a phone', () => {
 		expect(host.querySelector('.mark')).toBeNull();
 		expect(host.querySelector('.controls')).toBeNull();
 		expect(host.querySelector('.planted')).toBeNull();
-		// Nothing left in the frame to press but the picture.
 		expect(host.querySelectorAll('button')).toHaveLength(1);
 	});
 

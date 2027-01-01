@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A decision naming no file is an admin's line on every entity thread, and in its count."""
 
 from __future__ import annotations
 

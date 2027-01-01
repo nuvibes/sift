@@ -1,5 +1,3 @@
-/* Editing: what the editor makes, and how big a smaller copy is. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { COPY } from './Editing.search';
@@ -69,7 +67,6 @@ it('heads the format GIFs and draws no confirmations', async () => {
 	const words = await draw();
 
 	expect(words).toContain(COPY.gifs);
-	// The format's own row, found by the key the server stores it under.
 	expect(words).toContain('GIF format');
 	expect(words).not.toContain('Animations');
 	expect(words).not.toContain('Confirmations');

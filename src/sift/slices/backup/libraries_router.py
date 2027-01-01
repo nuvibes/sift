@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The library endpoints. Every one is admin-only, and every one that changes anything is CSRF-guarded.
-
-They act on the install as a whole (which database the server runs on), so a guest is refused
-before anything is read, exactly as the backup routes refuse one. None of them takes a path: a
-library is named by the id the list handed out, and a new one by a name the server checks is one
-folder name. Hiding the section in the client is a courtesy; these checks are the control.
-"""
 
 from __future__ import annotations
 
@@ -52,7 +45,6 @@ from sift.slices.backup.service import BackupError, Busy
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
 
-#: How much of an upload is read at a time, as the backup restore reads one.
 _CHUNK = 1024 * 1024
 
 
@@ -61,8 +53,6 @@ def _service(request: Request) -> LibrariesService:
 
 
 def _refusal(error: LibraryError | BackupError) -> HTTPException:
-    """Each refusal with its own status and its own sentence. A backup refusal is a 422, as there,
-    except work already running on the library, which is a 409: a fact about now, not the file."""
     if isinstance(error, LibraryError):
         code = error.status
     elif isinstance(error, Busy):
@@ -83,7 +73,6 @@ async def list_libraries(
 
 
 async def _the_list(service: LibrariesService) -> LibrariesView:
-    """The list as the page reads it, answered by every write that changes it."""
     return LibrariesView(
         folder=await service.folder_shown(),
         can_switch=service.can_switch(),

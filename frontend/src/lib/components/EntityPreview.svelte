@@ -1,22 +1,11 @@
 <script lang="ts" module>
-	/*
-	 * The picture rule lives in `$lib/entity/entity-picture`, re-exported here, to avoid an import
-	 * cycle through `common`.
-	 */
 	import { entityPicture, type CoverOf } from '$lib/entity/entity-picture';
 
 	export { entityPicture, type CoverOf };
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: the behaviour is the library's, one level down. `LinkPreview` is the
-	primitive (the hover delay, the safe travel into the card, the portal, the escape) and
-	what is written here is which thing it is about and what goes in the card. */
-	/*
-	 * What an entity is, while the pointer rests on it: the cover, the name as a link, and its
-	 * counts, each a way into its page's tab, from `/related/<kind>/<id>` like the page's own.
-	 * Asked when the card OPENS. Every link here is on the page too.
-	 */
+	/* WHY NOT BITS-UI: the behaviour is the library's, one level down. */
 	import { untrack } from 'svelte';
 	import { LinkPreview, Avatar, Skeleton, Tooltip } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
@@ -46,9 +35,7 @@
 		kind: EntityKind;
 		id: string;
 		name: string;
-		/** Names the cover on its address so the picture may be kept (`CoverOf`). */
 		cover?: CoverOf;
-		/** How the name came to be on the file the card is opened from, where a pass put it. */
 		onThisFile?: NameOrigin | null;
 		children: import('svelte').Snippet<[{ props: Record<string, unknown> }]>;
 	}
@@ -58,31 +45,22 @@
 	const href = $derived(pageOf(kind, id));
 	const picture = $derived(entityPicture(kind, id, name, cover));
 
-	/** `{}` is a real answer: it failed, and the links draw with no numbers. */
 	let counts = $state<Partial<Record<RelatedKind, number>> | null>(null);
 
-	/*
-	 * Which stash-boxes know this thing, from `sourcesOf` as its page asks; never on the counts
-	 * route.
-	 */
 	let enrichedBy = $state<readonly { name: string; box: string | null }[]>([]);
 
-	/* Who made it, from `makerOf`, as the page; null means the row does not say. */
 	let madeBy = $state<Maker | null>(null);
 
 	const LINKABLE: readonly EntityKind[] = ['person', 'site', 'tag'];
 
-	/* Asked here rather than handed in, so the mark means the same on every chip. */
 	let pmvCreator = $state(false);
 
 	const tabs = $derived(tabsFor(kind, id, href, counts ?? {}));
 
-	/* One string: a band re-reading its rows makes a new object for the same person. */
 	const about = $derived(`${kind}:${id}`);
 
 	let showing = false;
 
-	/* A different thing under the pointer drops the last answer, and an open card asks again. */
 	$effect(() => {
 		void about;
 		untrack(() => {
@@ -114,21 +92,14 @@
 				.then((person) => {
 					if (wanted === id) pmvCreator = person.pmv_creator;
 				})
-				.catch(() => {
-					// A card is complete without the badge.
-				});
+				.catch(() => {});
 		}
-		/*
-		 * `makerOf` holds the per-kind branch; for a linkable kind it reads the links address a
-		 * second time.
-		 */
 		void makerOf(kind, id).then((held) => {
 			if (wanted === id) madeBy = held;
 		});
 		if (!LINKABLE.includes(kind)) return;
 		void sourcesOf(kind as LinkSubject, id).then((held) => {
 			if (wanted !== id) return;
-			// The name, and the box's word that paints it (`EnrichmentMarks`).
 			enrichedBy = held.links.map((one) => ({ name: one.box_name, box: one.box_slug }));
 		});
 	}
@@ -154,7 +125,6 @@
 			<div class="title">
 				<div class="said">
 					<a class="name" {href}>{name}</a>
-					<!-- The PMV-creator mark, where it sits on their own page. -->
 					{#if pmvCreator}
 						<Tooltip label="PMV creator" placement="top">
 							<span class="verified">
@@ -167,9 +137,6 @@
 					/>
 				</div>
 				{#if madeBy}
-					<!--
-					WHO MADE IT, under the title, apart from the marks: invented is not described.
-					-->
 					<p class="made-by">
 						{#if madeBy.box_name}
 							<EnrichmentMarks
@@ -186,7 +153,6 @@
 					</p>
 				{/if}
 				{#if onThisFile}
-					<!-- Not a face on the file: what put the name there. -->
 					<p class="made-by">
 						<Icon name={onThisFile.icon} size={16} />
 						<span>On this file: {onThisFile.label}</span>
@@ -196,10 +162,8 @@
 		</div>
 
 		{#if counts === null}
-			<!-- Bones, so the card does not change height when the numbers land. -->
 			<div class="bones"><Skeleton lines={2} /></div>
 		{:else}
-			<!-- One pair per tab, `tabsFor`'s, in the cards' `EntityCounts` row. -->
 			<div class="counts-gap">
 				<EntityCounts {name} cells={tabs.filter((cell) => cell.count !== 0)} />
 			</div>
@@ -218,7 +182,6 @@
 		gap: var(--space-3);
 	}
 
-	/* The name is cut with an ellipsis and the marks stay (`min-inline-size: 0`). */
 	.title {
 		display: flex;
 		flex-direction: column;
@@ -261,7 +224,6 @@
 		text-decoration: underline;
 	}
 
-	/* As the entity's own header draws it. */
 	.made-by {
 		display: flex;
 		align-items: center;

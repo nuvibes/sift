@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A History line names a Site, tag or username only to a viewer who may be shown it."""
 
 from __future__ import annotations
 
@@ -42,7 +41,6 @@ UNSEEN = "01HX0000000000000000000886"
 
 @pytest.fixture
 async def library(temp_db: Database, access: Repository, actors: Actors) -> None:
-    """A Site, a person and a file the guest is given; a network, tag and username they are not."""
     await make_site(temp_db)
     await make_username(temp_db)
     await make_file(temp_db, SHARED)

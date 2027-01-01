@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every page statement keeps its plan whatever the planner was told: under statistics fresh for
-both tables a page joins, and under a count of `assets` fresher than that of `viewer_assets`, none
-builds a Bloom filter over the viewer's verdicts, which is a pass over the library per page."""
 
 from __future__ import annotations
 
@@ -42,7 +39,6 @@ _BINDS = {
     **shuffle_binds(3, 4000),
 }
 
-# Each table's own row and every index's first figure, scaled: the library as the planner is told.
 _TOLD = (
     "UPDATE sqlite_stat1 SET stat = CASE WHEN instr(stat, ' ') = 0 THEN ?"
     " ELSE ? || substr(stat, instr(stat, ' ')) END WHERE tbl = ?"

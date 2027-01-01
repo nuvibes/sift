@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning a face in a frame into the aligned square and storing it; alignment fails quietly, so
-its properties are asserted: landmarks land on the template, rotation comes out, no mirroring."""
 
 from __future__ import annotations
 
@@ -21,11 +19,7 @@ pytestmark = pytest.mark.unit
 TEMPLATE = np.array(LANDMARK_TEMPLATE, dtype=np.float64)
 
 
-# --- the transform ---------------------------------------------------------------------------------
-
-
 def test_the_transform_carries_the_landmarks_onto_the_template() -> None:
-    """The property alignment exists for, stated directly."""
     source = TEMPLATE * 2.0 + np.array([40.0, 25.0])
 
     matrix = fitting.similarity_transform(source, TEMPLATE)
@@ -46,8 +40,6 @@ def test_a_rotated_face_comes_out_upright() -> None:
 
 
 def test_a_mirrored_arrangement_is_not_fitted_by_flipping_the_face() -> None:
-    """A reflection fits the points as well as a rotation and produces a mirrored face, which a
-    recognizer reads as a different person."""
     mirrored = TEMPLATE.copy()
     mirrored[:, 0] = 112.0 - mirrored[:, 0]
 
@@ -64,9 +56,6 @@ def test_landmarks_all_in_one_place_cannot_describe_a_face() -> None:
 def test_alignment_needs_exactly_five_landmarks() -> None:
     with pytest.raises(AlignmentError, match="five"):
         fitting.similarity_transform(np.zeros((3, 2)), TEMPLATE)
-
-
-# --- resampling --------------------------------------------------------------------------------------
 
 
 def test_an_aligned_face_is_the_square_the_model_expects() -> None:
@@ -87,7 +76,6 @@ def test_an_aligned_face_is_the_square_the_model_expects() -> None:
 
 
 def test_a_face_at_the_very_edge_gets_the_edge_repeated_rather_than_a_black_band() -> None:
-    """A hard black edge sits exactly where a model looks for a jawline."""
     frame = np.full((80, 80, 3), 190, dtype=np.uint8)
     landmarks = ((2.0, 4.0), (30.0, 4.0), (16.0, 16.0), (6.0, 28.0), (26.0, 28.0))
 
@@ -101,9 +89,6 @@ def test_resampling_can_be_asked_for_a_different_size() -> None:
     landmarks = ((40.0, 60.0), (120.0, 60.0), (80.0, 95.0), (50.0, 130.0), (110.0, 130.0))
 
     assert fitting.align(frame, landmarks, size=64).chip.shape == (64, 64, 3)
-
-
-# --- how much of the square is really the picture ------------------------------------------------
 
 
 def test_a_face_in_the_middle_of_the_frame_is_wholly_real() -> None:
@@ -120,7 +105,6 @@ def test_a_face_in_the_middle_of_the_frame_is_wholly_real() -> None:
 
 
 def test_a_face_running_off_the_side_reports_how_much_of_it_was_invented() -> None:
-    """The number a smeared crop turns on: eyes at the left edge, a third of the square outside."""
     frame = np.full((200, 200, 3), 190, dtype=np.uint8)
     landmarks = ((-30.0, 40.0), (30.0, 40.0), (0.0, 66.0), (-20.0, 92.0), (20.0, 92.0))
 
@@ -137,18 +121,14 @@ def test_a_face_almost_entirely_outside_the_frame_reports_almost_nothing_real() 
 
 
 def test_an_index_past_the_edge_folds_back_without_repeating_the_edge_itself() -> None:
-    """`[a b c d e]` read past either end gives the picture mirrored, and no doubled edge."""
     assert list(fitting._mirror(np.array([-1, -2, -3]), 5)) == [1, 2, 3]
     assert list(fitting._mirror(np.array([5, 6, 7]), 5)) == [3, 2, 1]
     assert list(fitting._mirror(np.array([0, 2, 4]), 5)) == [0, 2, 4]
-    # A picture one pixel wide has nothing to reflect into and must not divide by zero.
     assert list(fitting._mirror(np.array([-3, 0, 7]), 1)) == [0, 0, 0]
 
 
 def test_the_part_of_a_square_that_fell_outside_is_texture_rather_than_a_smear() -> None:
-    """Outside the frame is mirrored, not streaked: a repeated column is constant along its rows."""
     frame = noisy_frame(200, 200, seed=11)
-    # Placed so the square reaches well past the left-hand edge.
     landmarks = ((-40.0, 90.0), (20.0, 90.0), (-10.0, 116.0), (-30.0, 142.0), (10.0, 142.0))
 
     chip = fitting.align(frame, landmarks).chip
@@ -161,7 +141,6 @@ def test_the_part_of_a_square_that_fell_outside_is_texture_rather_than_a_smear()
 def whole_square_containment(
     frame: np.ndarray, landmarks: tuple[tuple[float, float], ...]
 ) -> float:
-    """The measure this replaced, over the whole square, kept so a test shows the difference."""
     matrix = fitting.similarity_transform(np.array(landmarks, dtype=np.float64), TEMPLATE)
     rows, columns = np.mgrid[:CHIP_SIZE, :CHIP_SIZE]
     grid = np.stack([columns.ravel(), rows.ravel(), np.ones(CHIP_SIZE**2)], axis=-1)
@@ -177,8 +156,6 @@ def whole_square_containment(
 
 
 def test_a_head_at_the_top_of_the_picture_is_not_scored_on_its_missing_hair() -> None:
-    """Measured over the face: a selfie's missing hairline is not a missing face, though the
-    square as a whole falls below the floor."""
     frame = noisy_frame(400, 400, seed=7)
     landmarks = ((170.0, 44.0), (230.0, 44.0), (200.0, 70.0), (180.0, 96.0), (220.0, 96.0))
 
@@ -193,16 +170,12 @@ def test_a_head_at_the_top_of_the_picture_is_not_scored_on_its_missing_hair() ->
 
 
 def test_a_face_cut_through_its_features_is_still_caught() -> None:
-    """A face at the side of a shot loses its features and still scores badly."""
     frame = noisy_frame(400, 400, seed=8)
     landmarks = ((-10.0, 120.0), (50.0, 120.0), (20.0, 146.0), (0.0, 172.0), (40.0, 172.0))
 
     aligned = fitting.align(frame, landmarks)
 
     assert aligned.containment < tuning.MIN_CONTAINMENT
-
-
-# --- storing -------------------------------------------------------------------------------------------
 
 
 def test_encoding_arguments_ask_for_one_stored_picture_per_square() -> None:
@@ -239,8 +212,6 @@ async def test_squares_of_different_sizes_cannot_be_stored_together(settings: Se
 async def test_a_partial_answer_is_refused_rather_than_paired_up_wrongly(
     monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:
-    """If the count comes back wrong, which picture belongs to which face is unknown, and storing
-    them anyway would attach the wrong face to a person."""
 
     async def only_one(*_: object, **__: object) -> bytes:
         return b"\xff\xd8\xff" + b"single"
@@ -254,9 +225,6 @@ async def test_a_partial_answer_is_refused_rather_than_paired_up_wrongly(
 async def test_a_stored_picture_reads_back_as_the_square_it_was_made_from(
     settings: Settings,
 ) -> None:
-    """A square round-trips the encoder and decoder close enough to describe the same face, in
-    the same colour order."""
-    # Smooth pictures, each channel running a different way, so swapped colours would show.
     across = np.linspace(20, 235, CHIP_SIZE).astype(np.uint8)
     squares = []
     for down_first in (False, True):
@@ -287,22 +255,13 @@ async def test_a_partial_read_back_is_refused_rather_than_paired_up_wrongly(
         await cropping.decode([b"\xff\xd8\xff one", b"\xff\xd8\xff two"], settings)
 
 
-# --- identity ---------------------------------------------------------------------------------------
-
-
 def test_the_same_picture_has_the_same_identity_and_a_different_one_does_not() -> None:
-    """What makes importing the same pack twice write nothing, and the same face arriving from a
-    folder and from a pack one reference rather than two."""
     assert cropping.digest(b"a picture") == cropping.digest(b"a picture")
     assert cropping.digest(b"a picture") != cropping.digest(b"another picture")
     assert len(cropping.digest(b"a picture")) == 64
 
 
-# --- the picture a person looks at, which is not the one the recognizer reads ---------------------
-
-
 def test_a_cover_is_cut_larger_than_the_square_the_recognizer_reads() -> None:
-    """The whole point. A face 200 pixels across should produce a picture bigger than 112."""
     frame = noisy_frame(1280, 720, seed=11)
     box = Box(x=500, y=200, width=200, height=200)
 
@@ -313,8 +272,6 @@ def test_a_cover_is_cut_larger_than_the_square_the_recognizer_reads() -> None:
 
 
 def test_a_cover_keeps_room_around_the_face_rather_than_cropping_to_it() -> None:
-    """The detector's box is the face and nothing else: no hair, no chin. Cut to it exactly, a
-    cover reads as having had somebody's head cut off."""
     frame = noisy_frame(1280, 720, seed=12)
     box = Box(x=500, y=200, width=200, height=200)
 
@@ -324,8 +281,6 @@ def test_a_cover_keeps_room_around_the_face_rather_than_cropping_to_it() -> None
 
 
 def test_a_cover_at_the_edge_of_a_frame_is_moved_rather_than_shrunk() -> None:
-    """Otherwise a cover's size would depend on where somebody happened to be standing, and a face
-    near an edge would come back smaller than the same face in the middle."""
     frame = noisy_frame(1280, 720, seed=13)
     middle = cropping.portrait(frame, Box(x=540, y=260, width=200, height=200))
     corner = cropping.portrait(frame, Box(x=0, y=0, width=200, height=200))
@@ -334,7 +289,6 @@ def test_a_cover_at_the_edge_of_a_frame_is_moved_rather_than_shrunk() -> None:
 
 
 def test_a_cover_cannot_reach_outside_a_frame_smaller_than_it_wants() -> None:
-    """The one case where it does shrink, because there is nothing else to do."""
     frame = noisy_frame(200, 150, seed=14)
 
     cut = cropping.portrait(frame, Box(x=10, y=10, width=180, height=130))
@@ -344,7 +298,6 @@ def test_a_cover_cannot_reach_outside_a_frame_smaller_than_it_wants() -> None:
 
 
 def test_a_cover_is_reduced_by_the_encoder_and_never_enlarged_by_it() -> None:
-    """A face that was small in the frame is small. Stretching it only makes the blur bigger."""
     argv = cropping.portrait_args(900, 900, 512, Settings())
 
     assert "scale='min(512,iw)':-2" in argv
@@ -352,7 +305,6 @@ def test_a_cover_is_reduced_by_the_encoder_and_never_enlarged_by_it() -> None:
 
 @pytest.mark.integration
 async def test_a_cover_is_stored_as_a_picture(tmp_path: Path) -> None:
-    """The encoder is a real process: the only proof these arguments are accepted."""
     frame = noisy_frame(400, 400, seed=15)
     draw_face(frame, x=100, y=100, size=200)
 

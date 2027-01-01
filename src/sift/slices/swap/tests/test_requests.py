@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's request for a swap, over HTTP: asked for only what they may see, re-read through what
-they may see when an admin reads it and when the swap is opened, never opened with nothing left
-to send, written on History with what was asked for, and readable by nobody else.
-
-The swap it opens is a real one on loopback (`test_session`'s stand-ins): nothing is dialled.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +14,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from structlog.testing import capture_logs
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import changes, messages, wiring
 from sift.kernel.access import Concealment, Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.access import sentences as say
@@ -156,7 +150,6 @@ async def rig(
 
 
 async def _more_files(rig: Rig, count: int) -> list[str]:
-    """`count` more files the guest is shared, in a folder of their own."""
     folder = rig.world.mid
     await plain_files(rig.database, folder, count)
     await rig.sharing.share(
@@ -170,7 +163,6 @@ async def _more_files(rig: Rig, count: int) -> list[str]:
 
 
 async def _said(database: Database, viewer: Viewer) -> list[tuple[str, str, list[str]]]:
-    """The viewer's messages about requests: kind, words and presses."""
     reader = messages.Reader(user_id=viewer.id, is_admin=viewer.is_admin, hidden_open=False)
     found = await messages.shown(database, reader, limit=50)
     names = await names_of(database, found.messages)
@@ -224,7 +216,6 @@ async def test_a_guest_asks_only_for_what_they_may_see(rig: Rig) -> None:
     ]
     assert await _said(rig.database, guest) == [], "nothing is told to the asker yet"
 
-    # Only what they may not see, or what does not exist, is the same answer.
     rig.as_(guest)
     only_hidden = await rig.ask(hidden)
     only_missing = await rig.ask(missing)
@@ -301,7 +292,6 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
         (messages.Kind.SWAP_APPROVED, "Your request for a Swap was approved", [])
     ]
 
-    # Unshared after Approve and before the guest's Sift joined: it does not go.
     picks = [Chosen(kind="asset", id=world.solo)]
     assert await rig.sessions.still_asked(session_id, picks) == (picks, {world.solo})
     assert await rig.sessions.still_asked("another-swap", picks) == (picks, None)
@@ -314,7 +304,6 @@ async def test_approve_opens_a_swap_of_exactly_what_the_guest_may_still_see(rig:
 
 
 async def test_approve_with_nothing_left_is_refused_and_the_request_waits(rig: Rig) -> None:
-    """Nobody declined it, so nothing says so: it waits, and both cards say nothing is shared."""
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(world.twin)).json()
     await rig.unshare(world.twin)
@@ -338,7 +327,6 @@ async def test_approve_with_nothing_left_is_refused_and_the_request_waits(rig: R
     assert (mine["state"], mine["files"]) == ("waiting", {"items": [], "total": 0})
     assert await _said(rig.database, guest) == [], "the guest is told of no decline"
 
-    # Shared again, the same request approves.
     await rig.sharing.share(admin, ObjectType.ITEM, world.twin, guest.id, Effect.SHARE)
     await _settled(rig.sharing)
     rig.as_(admin)
@@ -379,7 +367,6 @@ async def test_another_guest_reaches_nothing_of_a_request(rig: Rig) -> None:
     assert theirs.json()["detail"] == requests.NO_REQUEST
     assert await _said(rig.database, other) == []
 
-    # A guest cannot answer one, their own or anybody's.
     for viewer in (other, guest):
         rig.as_(viewer)
         assert (await rig.client.get("/api/swap/requests")).status_code == 403
@@ -411,7 +398,6 @@ async def test_the_token_is_said_to_the_asker_alone(rig: Rig) -> None:
         "SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE '%VIRTUAL%'"
     )
     for table in (str(row["name"]) for row in tables):
-        # Every table by its name as the database lists it: nothing here comes from a request.
         whole = f'SELECT * FROM "{table}"'  # noqa: S608
         rows = await rig.database.fetch_all(whole)  # nosemgrep: sift-no-string-built-sql
         assert all(token not in json.dumps(dict(row), default=str) for row in rows), table
@@ -451,7 +437,6 @@ def test_a_file_with_no_name_is_said_as_the_one_chosen() -> None:
 async def test_a_burst_of_requests_waits(rig: Rig) -> None:
     assert (await rig.ask(rig.world.solo)).status_code == 200
     for _ in range(router_requests.REQUESTS_BURST - 1):
-        # The same file again is refused in words, and counts toward the pace all the same.
         again = await rig.ask(rig.world.solo)
         assert (again.status_code, again.json()["detail"]) == (
             409,
@@ -463,7 +448,6 @@ async def test_a_burst_of_requests_waits(rig: Rig) -> None:
 
 
 async def test_a_request_names_only_what_its_reader_may_see(rig: Rig) -> None:
-    """Neither reader is told of a file that is hidden from them or deleted, by name or by count."""
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(world.solo, world.twin)).json()
     assert _named(asked) == [(world.solo, "solo.mp4", True), (world.twin, "twin.mp4", True)]
@@ -480,7 +464,6 @@ async def test_a_request_names_only_what_its_reader_may_see(rig: Rig) -> None:
     (listed,) = await rig.listed()
     assert listed["files"]["total"] == 2
 
-    # What a guest put in their own Hidden is not sent, and their card does not list it.
     await hide(rig.database, "asset", world.twin, guest.id)
     rig.as_(replace(guest, show_hidden=True))
     (mine,) = await rig.listed("/mine")
@@ -514,7 +497,6 @@ async def test_a_long_request_is_read_a_page_of_files_at_a_time(
 async def test_an_open_swap_keeps_its_request_however_many_follow(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The swap reads its request to leave out what the guest may no longer see."""
     monkeypatch.setattr(requests, "KEPT", 0)
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(world.solo)).json()["id"]
@@ -577,9 +559,6 @@ async def test_an_expired_or_turned_off_guests_request_waits_no_more(rig: Rig) -
 async def test_approve_from_the_message_opens_on_the_default_tunnel_or_says_why_not(
     rig: Rig, default: str | None, opens: str | None
 ) -> None:
-    """The default for swaps where it can host or has not been tried; with none chosen, or one
-    since deleted, the tunnel Start offers first; a default that cannot host is refused by name
-    and no other tunnel is taken in its place."""
     asked = (await rig.ask(rig.world.solo)).json()["id"]
     tunnels = _Tunnels(
         _View("cannot", False), _View("untried", None), _View("hosts", True), _View("slow", True)
@@ -654,7 +633,6 @@ async def _press(rig: Rig, request_id: str, act: str) -> httpx.Response:
 
 
 async def _acts(rig: Rig) -> list[tuple[str, str | None, set[str]]]:
-    """The requests' acts on the History feed, newest first: the verb, the guest, the files."""
     found: list[tuple[str, str | None, set[str]]] = []
     for verb in ("swap_put_back", "swap_declined"):
         lines, _total = await presses_recent(rig.database, rig.actors.admin, verb=verb)
@@ -682,7 +660,6 @@ async def test_a_decline_is_recorded_and_undo_puts_the_request_back_as_it_was(ri
     (row,) = await rig.listed()
     assert row["declined_by_you"] is False and row["declined_by"] == f"admin-{admin.id}"
 
-    # The guest is told of the decline by no name, and cannot take it back.
     rig.as_(guest)
     assert (await _press(rig, asked["id"], "decline/undo")).status_code == 403
     mine = await rig.client.get("/api/swap/requests/mine")
@@ -746,7 +723,6 @@ async def test_undo_of_a_decline_is_refused_when_the_request_cannot_wait_again(r
     assert left.request.state == "declined"
     assert not [one for one in await _acts(rig) if one[0] == "swap_put_back"]
 
-    # A newer request for other files is no answer to this one.
     await rig.database.execute("UPDATE users SET disabled = 1 WHERE id = ?", (guest.id,))
     with pytest.raises(
         requests.RequestRefused, match=r"can't sign in right now, so you can't undo this\."
@@ -781,7 +757,6 @@ def _heard(window: Subscription) -> tuple[About, ...]:
 async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
     rig: Rig, tmp_path: Path
 ) -> None:
-    """Each bell comes once what it is about can be read, and at nothing else the swap does."""
     guest, admin = rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(rig.world.solo)).json()["id"]
     rig.as_(admin)
@@ -814,14 +789,12 @@ async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
         await _until(lambda: About.MESSAGES in _heard(asker))
         assert await mine() == ("moving", None, joined.code)
 
-        # A step or a count of the swap changes nothing the asker's request says.
         await rig.sessions.store.move(session_id, "transferring")
         await rig.sessions.store.add_sent(session_id, files=1)
         assert _heard(asker) == ()
 
         live = rig.sessions.live(session_id)
         assert live is not None
-        # Cut off, then hosted again on another port: the guest needs the new token to join again.
         await live.cut("silent")
         assert (await mine())[1:] == (None, joined.code), "the old port reaches nothing"
         _heard(asker)
@@ -844,7 +817,6 @@ async def test_the_asker_alone_is_told_when_their_token_code_or_end_comes(
 async def test_as_its_swap_ends_a_request_hands_out_neither_token_nor_code(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read once the end is written and before the running swap is let go."""
     asked = (await rig.ask(rig.world.solo)).json()["id"]
     rig.as_(rig.actors.admin)
     opened = (
@@ -892,7 +864,6 @@ async def test_an_admins_answer_to_a_request_that_is_not_there_is_refused(rig: R
 async def test_approve_with_the_keys_locked_says_so_and_the_request_waits(rig: Rig) -> None:
     admin = rig.actors.admin
     asked = (await rig.ask(rig.world.solo)).json()["id"]
-    # A device made earlier: its id needs no key, so only the refusal stops the swap.
     await ensure_device(rig.sessions.store, rig.sessions.secrets, _MASTER)
     app = cast(Any, rig.client._transport).app
     app.dependency_overrides[master_key] = lambda: None
@@ -918,7 +889,6 @@ async def test_approve_with_the_keys_locked_says_so_and_the_request_waits(rig: R
 async def test_a_guest_turned_off_while_an_admin_approves_is_sent_nothing(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Turned off after what they may see was read, and before the swap's files are."""
     guest, admin = rig.actors.guest, rig.actors.admin
     asked = (await rig.ask(rig.world.solo)).json()["id"]
     load = rig.access.load_viewer
@@ -949,7 +919,6 @@ async def test_with_no_swap_under_way_none_is_listed(rig: Rig) -> None:
 
 
 async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> None:
-    """Live is a session's own states: a swap that ended is not listed, whatever its reason."""
     world, guest, admin = rig.world, rig.actors.guest, rig.actors.admin
     store = rig.sessions.store
     asked = (await rig.ask(world.solo)).json()["id"]
@@ -991,7 +960,6 @@ async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> Non
         "cut_off",
         device,
         "Attic",
-        # Joined: a day from the cut at 22, not the token's end.
         22 + 24 * 60 * 60,
     )
     assert joined["guest_name"] is None
@@ -1013,8 +981,6 @@ async def test_every_swap_under_way_is_listed_to_an_admin_alone(rig: Rig) -> Non
 
 
 async def _feed_said(rig: Rig, verb: str, by: str | None = None) -> list[str]:
-    """The lines App History says for one act, newest first, as the admin reads them: one act as
-    it is, several folded into their press."""
     by = by or guest_name(rig.actors.guest)
     lines, _total = await presses_recent(rig.database, rig.actors.admin, verb=verb)
 
@@ -1079,7 +1045,6 @@ async def test_asking_and_withdrawing_are_on_history_for_the_guest_and_an_admin(
         f"{name} asked for a Swap of solo.mp4",
         f"{name} withdrew a request for a Swap of solo.mp4",
     ]
-    # Another guest who may see the file is told of neither.
     other = await create_user(rig.database, Role.GUEST)
     await rig.sharing.share(admin, ObjectType.ITEM, world.solo, other.id, Effect.SHARE)
     await _settled(rig.sharing)

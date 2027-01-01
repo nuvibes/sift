@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Scanning a file, attributing who is in it, and everything a person can decide about that.
-
-Two of the properties here are the ones the whole review loop rests on and they get named tests:
-**a file with several people in it splits into several faces that are decided independently**, and
-**a decision somebody made is remembered**. Both are easy to get right on the day and easy to break
-later, because neither shows up as an error: they show up as a queue that keeps asking the same
-question, or as one person's rejection quietly changing another person's attribution.
-"""
 
 from __future__ import annotations
 
@@ -73,23 +65,16 @@ async def library(library_store: LibraryStore, tmp_path: Path) -> Root:
 
 @pytest.fixture
 async def clip(content_store: ContentStore, library: Root, settings: Settings) -> Ingested:
-    """A real file in a real library, so nothing here is testing a stub of the content model."""
     return await _ingest(content_store, library, settings, "clip.mp4", "accepted.mp4")
 
 
 @pytest.fixture
 async def other_clip(content_store: ContentStore, library: Root, settings: Settings) -> Ingested:
-    """A second, different file. Two files are what it takes to make a pile: the same face found
-    twice in ONE file is one appearance, by design."""
     return await _ingest(content_store, library, settings, "other.webm", "accepted.webm")
 
 
 @pytest.fixture
 async def third_clip(content_store: ContentStore, library: Root, settings: Settings) -> Ingested:
-    """A third file, so a group can be BIGGER than another one.
-
-    Two files make two groups of one, which cannot tell an order by size from an order by id.
-    """
     return await _ingest(content_store, library, settings, "third.mov", "accepted.mov")
 
 
@@ -103,13 +88,6 @@ async def _ingest(
 
 
 class Scripted:
-    """Frames a test wrote out, and a count of how many times a file was opened.
-
-    The count is the point of it. One of this feature's headline claims is that adding a person
-    re-matches the whole library **without opening anything**, and the only way to check that is to
-    ask whether anything was opened.
-    """
-
     def __init__(self, frames: list[Frame]) -> None:
         self.frames = frames
         self.opens = 0
@@ -131,7 +109,6 @@ def three_people_frame() -> tuple[Frame, list[Box]]:
 
 
 def by_shade(mapping: dict[int, int]) -> Callable[[np.ndarray], list[float]]:
-    """Describe a face by which of the drawn shades it is, so a test can say who is who."""
 
     def rule(chip: np.ndarray) -> list[float]:
         shade = int(round(float(np.percentile(chip, 90)) / 10) * 10)
@@ -142,11 +119,6 @@ def by_shade(mapping: dict[int, int]) -> Callable[[np.ndarray], list[float]]:
 
 
 async def install_reader(service: FaceService, reader: Scripted) -> None:
-    """Give the service frames instead of a decoder.
-
-    Everything about reading a file has its own tests; what these are about is what happens to the
-    faces afterwards.
-    """
     from sift.slices.faces import pipeline as pipeline_module
 
     original = pipeline_module.Pipeline.run
@@ -158,9 +130,6 @@ async def install_reader(service: FaceService, reader: Scripted) -> None:
     pipeline_module.Pipeline.run = run  # type: ignore[method-assign]
 
 
-# --- the switch -----------------------------------------------------------------------------------
-
-
 async def test_with_the_feature_off_nothing_runs_nothing_is_written_and_no_model_is_loaded(
     service: FaceService,
     store: Store,
@@ -170,10 +139,6 @@ async def test_with_the_feature_off_nothing_runs_nothing_is_written_and_no_model
     recognizer: FakeRecognizer,
     temp_db: Database,
 ) -> None:
-    """Off means off, on every path, and it is a consent gate rather than a tidy default.
-
-    Break any one of the guards and one of these raises stops being raised, or a row appears.
-    """
     preferences.set("faces.enabled", False)
 
     assert await service.enabled() is False
@@ -201,16 +166,7 @@ async def test_with_the_feature_off_nothing_runs_nothing_is_written_and_no_model
     assert rows == []
 
 
-# --- the five states, counted by appearance ---------------------------------------------------------
-
-
 def test_the_five_states_are_counted_by_appearance_not_by_face() -> None:
-    """The rule this feature counts by, named.
-
-    Counted the other way (faces seen against distinct people matched), a thirty-frame clip of
-    one person records thirty faces and one person, and reads as partly identified for ever. There
-    is nothing anybody can do about it from a screen, because nothing is actually unfinished.
-    """
     assert status_of(0, 0) is ScanStatus.NO_FACES
     assert status_of(1, 0) is ScanStatus.NONE_IDENTIFIED
     assert status_of(1, 1) is ScanStatus.ALL_IDENTIFIED
@@ -227,11 +183,6 @@ async def test_a_thirty_frame_clip_of_one_person_reads_as_fully_identified(
     temp_db: Database,
     person: str,
 ) -> None:
-    """The same rule, end to end.
-
-    One person, thirty sampled moments, one appearance, one person attributed. Anything that counts
-    faces instead of appearances makes this read as one of thirty.
-    """
     frames = []
     placed = {}
     for index in range(30):
@@ -270,12 +221,6 @@ async def test_a_file_of_faces_too_small_to_read_keeps_the_reason_it_found_nobod
     clip: Ingested,
     detector: FakeDetector,
 ) -> None:
-    """The pass counts what it refused, and the scan row keeps the count.
-
-    Five moments of somebody far from the camera settle as "no faces" (which is right, nothing
-    could be described), and the count of what was refused for size is what lets the file's History
-    say that the people were there and too small, rather than that nobody was.
-    """
     frames = []
     placed = {}
     for index in range(5):
@@ -295,9 +240,6 @@ async def test_a_file_of_faces_too_small_to_read_keeps_the_reason_it_found_nobod
     assert (scan.refused_small, scan.refused_closer) == (5, 0)
 
 
-# --- several people in one file, decided independently -----------------------------------------------
-
-
 async def test_a_file_with_three_people_splits_into_three_faces_decided_separately(
     service: FaceService,
     store: Store,
@@ -306,12 +248,6 @@ async def test_a_file_with_three_people_splits_into_three_faces_decided_separate
     recognizer: FakeRecognizer,
     temp_db: Database,
 ) -> None:
-    """The property the whole review loop rests on.
-
-    Confirm one, set another aside, leave the third alone, and the other two are untouched by
-    either decision. Anything that operates on a file rather than on a face breaks this, and it
-    breaks silently.
-    """
     frame, boxes = three_people_frame()
     detector.placed = {0: [(box, 0.9) for box in boxes]}
     recognizer.rule = by_shade({210: 0, 170: 2, 130: 4})
@@ -327,8 +263,6 @@ async def test_a_file_with_three_people_splits_into_three_faces_decided_separate
     await service.regroup()
 
     piles = await store.piles(PileStatus.OPEN)
-    # The two nobody named are still their own faces; whether they piled together depends on how
-    # alike they are, and here they are deliberately different people.
     assert all(pile["size"] >= tuning.MIN_PILE_SIZE for pile in piles)
 
     after = {track.id: track for track in await store.tracks_of(clip.asset.id)}
@@ -336,9 +270,6 @@ async def test_a_file_with_three_people_splits_into_three_faces_decided_separate
     assert after[first.id].attribution is Attribution.CONFIRMED
     assert after[second.id].person_id is None
     assert after[third.id].person_id is None
-
-
-# --- decisions are remembered -------------------------------------------------------------------------
 
 
 async def test_a_rejected_suggestion_does_not_come_back(
@@ -349,7 +280,6 @@ async def test_a_rejected_suggestion_does_not_come_back(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """A queue that re-asks a question somebody answered is a queue nobody reads."""
     frame = noisy_frame(400, 300, seed=2)
     box = draw_face(frame, x=60, y=40, size=180)
     detector.placed = {0: [(box, 0.9)]}
@@ -386,25 +316,11 @@ async def test_the_batched_pile_read_answers_what_asking_one_at_a_time_answers(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The property the batched read has to have: the same faces, in the same order, per pile.
-
-    It stands in for a read per pile on the page that draws them, so what matters is that it is
-    the SAME answer: a second way of deciding which faces are still in a pile would show a card one size
-    and its own screen another. Asserted against `pile_tracks` rather than against a list written
-    here, so the two cannot both be wrong the same way.
-
-    A pile that was never asked about is absent, and one asked about with nothing left is present
-    and empty. That distinction is the whole reason the answer is a dictionary of every asked-for
-    pile rather than only the ones with something in them.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     piles = [str(row["id"]) for row in await store.piles(PileStatus.OPEN)]
     assert piles, "needs at least one pile"
 
-    # The best face first, and given qualities that DISAGREE with the order of the ids, or the
-    # ordering is proved by the tie-break rather than by the order it claims to be in. The card on
-    # the wall draws `faces[0]`, so which one that is decides what somebody sees.
     inside = sorted(await store.pile_tracks(piles[0]), key=lambda one: one.id)
     assert len(inside) >= 2, "needs two faces to have an order at all"
     for rank, track in enumerate(inside):
@@ -423,10 +339,6 @@ async def test_the_batched_pile_read_answers_what_asking_one_at_a_time_answers(
     )
     assert batched["no-such-pile"] == [], "an empty pile is present and empty, not missing"
 
-    # And a face somebody has been attached to has LEFT the pile, the rule the two reads have to
-    # share, so a pile whose faces have all been claimed empties instead of going on asking a
-    # question that has been answered. Written out because without it this test would pass with
-    # the rule deleted from the batched read.
     person = new_id()
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, 'Someone', 0)", (person,)
@@ -447,7 +359,6 @@ async def _two_files_of_one_stranger(
     first: Ingested,
     second: Ingested,
 ) -> None:
-    """The same unknown person, found in two different files. That is a pile of two."""
     frame = noisy_frame(400, 300, seed=4)
     box = draw_face(frame, x=60, y=40, size=180)
     detector.placed = {0: [(box, 0.9)]}
@@ -460,8 +371,6 @@ async def _two_files_of_one_stranger(
 async def test_a_file_with_no_readable_copy_is_a_transient_verdict(
     service: FaceService, store: Store, content_store: ContentStore, clip: Ingested, library: Root
 ) -> None:
-    """A drive unplugged or a share away is written on the file, transiently, rather than failed
-    three times: the next scan that sees the file clears it."""
     for one in Path(library.abs_path).rglob("*"):
         if one.is_file():
             one.unlink()
@@ -476,7 +385,6 @@ async def test_a_file_with_no_readable_copy_is_a_transient_verdict(
 async def test_a_pass_asks_for_frames_at_the_density_the_settings_say(
     service: FaceService, tmp_path: Path
 ) -> None:
-    """What a Build reads for this feature is what a pass of its own would have read."""
     facts = media.FileFacts(
         asset_id="a",
         path=tmp_path / "clip.mp4",
@@ -498,7 +406,6 @@ async def test_a_pass_asks_for_frames_at_the_density_the_settings_say(
 async def test_the_lines_a_match_is_judged_against_are_the_measured_ones(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """A row an older version stored for a removed line changes nothing: the lines are fixed."""
     preferences.set("faces.match_confidence", 90)
     preferences.set("faces.attach_confidence", 100)
     preferences.set("faces.reference_groups", 4)
@@ -518,7 +425,6 @@ async def test_what_needs_scanning_among_files_is_what_no_pass_has_covered(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """And nothing at all while the feature is off: nothing is going to be looked at."""
     ids = [clip.asset.id, other_clip.asset.id]
     assert await service.needs_scanning_among(ids) == set(ids)
 
@@ -545,9 +451,6 @@ async def test_measuring_again_forgets_the_pictures_that_have_gone(
     recognizer: FakeRecognizer,
     settings: Settings,
 ) -> None:
-    """Measured again from the squares Sift kept, and a square that is no longer on the disk
-    cannot be measured. With nobody named there is no reference to measure; with the pictures
-    gone the faces are dropped and the reference forgotten rather than carried as noise."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     recognizer.revision = "test-recognizer-2"
 
@@ -577,9 +480,6 @@ async def test_a_person_this_viewer_may_not_be_told_about_has_no_page_of_faces(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The page is filtered off the sighting rather than off the stored row: a person whose name
-    is withheld from this viewer comes back with no id at all, and that is what keeps a page from
-    being served for somebody the viewer may not be told exists, even with the files shared."""
     admin = await create_user(temp_db, Role.ADMIN)
     guest = await create_user(temp_db, Role.GUEST)
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
@@ -610,7 +510,6 @@ async def test_a_pile_set_aside_is_listed_and_can_be_brought_back(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Setting a pile aside must not be a trapdoor: it stays visible and it is reversible."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
 
     await service.regroup()
@@ -639,15 +538,10 @@ async def test_the_ordinary_grouping_places_new_faces_into_the_piles_that_exist_
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A batch does not re-cluster the whole library and mint every pile afresh: the pile a screen
-    is showing keeps its identity, a third file of the same stranger joins it, and a new stranger
-    makes a pile of their own beside it."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     (pile,) = [str(row["id"]) for row in await store.piles(PileStatus.OPEN)]
 
-    # Two more files with bytes of their own: a copy of a file already in the library IS that
-    # file to the store, and a scan of it would replace the appearance the pile already holds.
     third = Path(str(library.abs_path)) / "third.mov"
     third.write_bytes((CORPUS / "accepted.mov").read_bytes())
     checked = verify_ingress(third, origin=Origin.SCAN, settings=settings)
@@ -684,14 +578,10 @@ async def test_the_ordinary_grouping_places_a_face_by_the_piles_middle_not_by_gr
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The difference between the two ways, made visible. A face like a pile's middle but not
-    quite like any one face in it joins the pile when placed; grouped from scratch it would be a
-    pile of its own, because from scratch only pairs above the bar are joined."""
     frame = noisy_frame(400, 300, seed=4)
     box = draw_face(frame, x=60, y=40, size=180)
     detector.placed = {0: [(box, 0.9)]}
     await install_reader(service, Scripted([Frame(pixels=frame, timestamp_ms=0)]))
-    # Two faces 0.6 alike, whose middle points straight along the first axis.
     recognizer.rule = lambda chip: unit([1.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
     await service.scan(clip.asset.id)
     recognizer.rule = lambda chip: unit([1.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -703,7 +593,6 @@ async def test_the_ordinary_grouping_places_a_face_by_the_piles_middle_not_by_gr
     third.write_bytes((CORPUS / "accepted.mov").read_bytes())
     checked = verify_ingress(third, origin=Origin.SCAN, settings=settings)
     newcomer = await content_store.ingest(checked, root_id=library.id, rel_path="third.mov")
-    # 0.52 like the middle, 0.47 like either face: above the bar for the one, below for the other.
     recognizer.rule = lambda chip: unit([0.52, 0.0, 0.854, 0.0, 0.0, 0.0, 0.0, 0.0])
     await service.scan(newcomer.asset.id)
 
@@ -740,7 +629,6 @@ async def test_regrouping_leaves_a_pile_somebody_set_aside_alone(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Otherwise every re-group would resurrect what somebody deliberately put away."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
 
     await service.regroup()
@@ -750,13 +638,6 @@ async def test_regrouping_leaves_a_pile_somebody_set_aside_alone(
     await service.regroup()
 
     assert [str(row["id"]) for row in await store.piles(PileStatus.IGNORED)] == [pile_id]
-
-
-# --- answering for part of a pile -----------------------------------------------------------------
-#
-# The grouping is deliberately set to split rather than merge, so a pile is usually one person and
-# occasionally one person plus a stranger. An answer only about all of it would be, for the case
-# the tuning is built around, exactly the wrong shape.
 
 
 async def test_a_piles_own_page_shows_every_face_in_it(
@@ -798,8 +679,6 @@ async def test_naming_part_of_a_pile_leaves_the_rest_of_it_a_pile(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The whole point of the screen. All-or-nothing is the wrong shape for a grouping that is
-    tuned to occasionally put a stranger in."""
     admin = await create_user(temp_db, Role.ADMIN)
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
@@ -825,15 +704,6 @@ async def test_naming_one_face_offers_the_name_to_the_rest_of_its_group(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Naming a face from the file it is in answers the question the whole GROUP was asking.
-
-    A group is already a claim that these faces are one person: the clustering makes it at import
-    and it deliberately over-splits, so a group is high-precision rather than complete. Naming one
-    face out of twenty and leaving nineteen in the pile ignores work that has already been done.
-
-    The two halves are deliberately not the same strength. The face somebody looked at is
-    CONFIRMED and teaches Sift; the rest are MATCHED, named on the group's word, and teach nothing.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -864,11 +734,6 @@ async def test_a_naming_that_writes_nothing_names_no_group(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A face that already carries somebody is skipped, and the group must not follow anyway.
-
-    Naming twenty faces off the back of a call that wrote nothing would attach a person
-    to a whole group on the strength of a press that did nothing at all.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -894,13 +759,6 @@ async def test_a_face_id_that_names_nothing_is_stepped_over_rather_than_followed
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A track id that resolves to nothing contributes no GROUP, and the real ones still do.
-
-    The call gathers the piles of everything it was handed before it names anything, and a screen
-    can hand it an id that has just stopped existing: a face removed in another tab, a pile swept
-    while the bar was open. Stepping over it is what keeps that from being an error; following it
-    would be reading `pile_id` off nothing.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -923,7 +781,6 @@ async def test_a_pile_whose_faces_have_all_been_named_stops_being_a_pile(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A question that has been answered. Left behind, it is a count that never comes down."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -944,8 +801,6 @@ async def test_naming_a_face_that_is_already_somebody_changes_nothing(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """So that pressing it twice, or two screens racing, does not write a second set of references
-    for the same face under a second person."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -970,9 +825,6 @@ async def test_setting_part_of_a_pile_aside_moves_only_that_part(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Split into a pile of its own rather than flagged face by face, so that everything setting a
-    WHOLE pile aside already does (listed, reversible, kept out of regrouping) applies without a
-    second mechanism to keep in step."""
     admin = await create_user(temp_db, Role.ADMIN)
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
@@ -996,8 +848,6 @@ async def test_faces_set_aside_stay_out_of_the_next_regrouping(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Otherwise every regrouping resurrects what somebody deliberately put away, which is the
-    same promise a whole pile set aside already makes, and it has to hold for part of one."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -1018,13 +868,6 @@ async def test_a_piles_count_comes_down_when_one_of_its_faces_goes(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A stored count beside the thing it counts, with nothing keeping the two in step.
-
-    Written only when a pile is made, `size` would still claim five after one face of five is
-    removed. Nothing on the group screens would show it, because they recount per viewer and never
-    read the column, which is exactly how it could drift that far unnoticed, and why the next
-    thing to read it would believe it.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -1045,12 +888,6 @@ async def test_agreeing_with_a_suggestion_settles_it_and_makes_it_a_reference(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Agreeing to a face Sift proposed somebody for.
-
-    Agreeing has to do more than flip the label. A confirmation is what makes the face one of that
-    person's reference photos, and references are what every later match is measured against, so
-    an agreement that only changed a word would leave matching exactly as unsure as it was.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=7)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1083,18 +920,6 @@ async def test_refusing_every_proposal_for_somebody_settles_all_of_them_in_one_p
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The no behind the card's Yes, and it writes rather than opening a screen.
-
-    Both answers on that card are one press: the yes writes against exactly the same faces, from
-    the same press, on a card showing the whole question, so the no needs no screen of its own.
-
-    What a refusal must do is more than take the name off: it is REMEMBERED, so the next scan of
-    that file does not put the same proposal back. That is the property worth pinning here, because
-    the label flipping is the visible half and the memory is the half that makes it stick.
-
-    A face already CONFIRMED is left alone. This refuses proposals, and somebody's own answer is
-    not one.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     person_id = await make_person(temp_db, "Ada Lovelace")
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
@@ -1126,11 +951,6 @@ async def test_refusing_the_proposals_of_a_person_this_account_may_not_be_told_a
     service: FaceService,
     temp_db: Database,
 ) -> None:
-    """Nothing changed, rather than a refusal: the same answer agreeing gives.
-
-    A 404 here would say whether somebody exists, which is precisely what withholding a person is
-    for.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
 
     assert (await reject_look_alikes(service, admin, "01M0NOSUCHPERSON000000000")).changed == 0
@@ -1145,15 +965,6 @@ async def test_the_proposals_for_somebody_are_narrowed_before_the_page_is_taken(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Asking for a page of everything and keeping the proposals reads the WRONG page.
-
-    Somebody with more settled faces than a page holds has their proposals past the end of it, so
-    the screen would draw nothing under a heading counting them: two dozen proposals, none in the
-    first hundred rows, and a page that asked for a hundred. The narrowing
-    has to happen where the page is taken, not after it arrives.
-
-    A page of one, with the settled face ahead of the proposal, is that in miniature.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     person_id = await make_person(temp_db, "Ada Lovelace")
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
@@ -1178,14 +989,11 @@ async def test_the_proposals_for_somebody_are_narrowed_before_the_page_is_taken(
     assert [face.track_id for face in waiting.items] == [tracks[0].id]
     assert all(face.attribution is Attribution.SUGGESTED for face in waiting.items)
 
-    # The other two tabs are counted on the SAME answer, which is what stops the row filling in one
-    # tab at a time as somebody presses them.
     assert (waiting.waiting, waiting.confirmed, waiting.matched) == (1, 1, 0)
 
     everything = await service.identified_for(admin, person_id, limit=10)
     assert everything.total == 2, "unnarrowed, the page is still everything decided about them"
     assert len(everything.items) == 2
-    # Counted over everything, whatever the page narrows to: a page of none still says one waits.
     assert (everything.waiting, everything.confirmed, everything.matched) == (1, 1, 0)
     matched = await service.identified_for(
         admin, person_id, limit=1, attributions=(Attribution.MATCHED,)
@@ -1201,13 +1009,6 @@ async def test_deleting_somebody_puts_their_faces_back_among_the_questions(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Cut loose is not the same as back in the pile, and the key alone only cuts loose.
-
-    The key clears `person_id` when a person is deleted and leaves the two columns beside it
-    describing a decision about nobody. Worse, a named face is in no pile (naming took it out of
-    one), so cutting it loose puts it nowhere: neither identified nor waiting, on no screen at all,
-    until somebody happened to press "Group them again".
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=11)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1219,7 +1020,6 @@ async def test_deleting_somebody_puts_their_faces_back_among_the_questions(
     await service.confirm(track.id, person_id)
     assert (await store.track(track.id)).person_id == person_id  # type: ignore[union-attr]
 
-    # What deleting a person does to the face tables, and nothing more: the key, on its own.
     await temp_db.execute("DELETE FROM people WHERE id = ?", (person_id,))
     stranded = await store.track(track.id)
     assert stranded is not None
@@ -1233,7 +1033,6 @@ async def test_deleting_somebody_puts_their_faces_back_among_the_questions(
     assert settled is not None
     assert settled.attribution is None, "a decision about nobody was left on the face"
     assert settled.confidence is None
-    # And it is a question again rather than sitting in a state no screen shows.
     piles = await store.piles(PileStatus.OPEN)
     assert [t.id for pile in piles for t in await store.pile_tracks(str(pile["id"]))] == [track.id]
 
@@ -1246,11 +1045,6 @@ async def test_agreeing_over_a_selection_skips_what_was_already_settled(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """A selection dragged across a page picks up faces that were already decided.
-
-    Refusing the whole call over one of those would make the obvious gesture on the screen fail for
-    a reason nobody could see. Agreeing with a decision already made is not an error.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=8)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1272,8 +1066,6 @@ async def _one_face_recognized_as(
     recognizer: FakeRecognizer,
     person_id: str,
 ) -> str:
-    """One face in `clip`, recognized as `person_id` by a reference, so that a rescan with no
-    memory of a "no" would put the name straight back. Returns the appearance."""
     frame = noisy_frame(400, 300, seed=2)
     box = draw_face(frame, x=60, y=40, size=180)
     detector.placed = {0: [(box, 0.9)]}
@@ -1302,14 +1094,6 @@ async def test_a_no_stays_a_no_when_its_file_is_scanned_again(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """The fifth decision of the shape the other four have.
-
-    A refusal is keyed by the appearance and a rescan deletes every appearance a file has, so
-    without a memory each "not her" would be wiped the next time the file was looked at, and here,
-    with a reference that recognizes the face, her name would go straight back on. The refusal has to be on the FRESH face,
-    and the moment it carries has to be the moment it was said, or a person's history counts the
-    old "no" again on the day of the rescan.
-    """
     refused = await _one_face_recognized_as(service, store, clip, detector, recognizer, person)
     await service.reject(refused, person)
     said = await temp_db.fetch_one("SELECT created_at FROM face_rejections", ())
@@ -1337,9 +1121,6 @@ async def test_a_face_refused_as_two_people_is_refused_as_both_after_a_rescan(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """Refusals add up, where a name or a pile is one place. Matched across every refusal together,
-    the rule gives each fresh face to the FIRST remembered decision it agrees with, and the
-    other "no" is lost."""
     other = await make_person(temp_db, "Nadia Vance")
     refused = await _one_face_recognized_as(service, store, clip, detector, recognizer, person)
     await service.reject(refused, person)
@@ -1359,8 +1140,6 @@ async def test_a_no_that_was_undone_does_not_come_back_at_the_next_scan(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """Undo takes the memory off with the refusal. Left behind, the "no" an undo removed would be
-    put back by the next scan of the file: the trap a name taken off has, from the other side."""
     refused = await _one_face_recognized_as(service, store, clip, detector, recognizer, person)
     await service.reject(refused, person)
     await store.forget_rejection(refused, person)
@@ -1381,11 +1160,8 @@ async def test_a_remembered_no_moves_with_the_numbers_when_the_model_changes(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """A memory is read only against descriptions the file's current model made. One the swap did
-    not measure again would be passed over at every later scan, the refusal lost, silently."""
     refused = await _one_face_recognized_as(service, store, clip, detector, recognizer, person)
     await service.reject(refused, person)
-    # The stand-in reference has no real picture to measure again, and it is not what this is about.
     await temp_db.execute("DELETE FROM face_references", ())
     recognizer.revision = "test-recognizer-2"
     recognizer.rule = lambda chip: person_vector(1)
@@ -1406,7 +1182,6 @@ async def test_forgetting_every_face_forgets_every_no(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """A library told to forget every face must not refuse somebody at the next scan of a file."""
     refused = await _one_face_recognized_as(service, store, clip, detector, recognizer, person)
     await service.reject(refused, person)
 
@@ -1424,17 +1199,6 @@ async def test_a_name_you_gave_stays_yours_when_its_file_is_scanned_again(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The third decision of the same shape, and the one whose fallback could hide it.
-
-    A rescan deletes every track a file has, so the attribution goes with them. Naming looks
-    survivable because confirming also files the face as a reference photo, and the reference
-    re-attaches the NAME by itself, so nothing appears to be lost. What would be lost is that
-    somebody decided it: every "you said so" would come back as "Sift recognized them", and
-    anything landing between the two confidence thresholds as a question already answered.
-
-    So the assertion is on the attribution, not on the person. Checking only the name would pass
-    with none of this built, because the reference photo would put it back.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=11)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1464,11 +1228,6 @@ async def test_changing_the_model_measures_every_face_again_from_the_pictures_an
     recognizer: FakeRecognizer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The whole of what the setting's disclosure promises. Every face found so far is described
-    again by the new model from the square Sift kept; no media file is opened; a name somebody
-    gave stays and its remembered copy moves with the numbers; a match Sift made by arithmetic
-    is undone for the re-match to make again; the references the name filed are measured again
-    too, so the gallery is the new model's as well."""
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     person_id = await make_person(temp_db, "Ada Lovelace")
     named = (await store.tracks_of(clip.asset.id))[0].id
@@ -1479,7 +1238,6 @@ async def test_changing_the_model_measures_every_face_again_from_the_pictures_an
     async def no_file_is_opened(*_: object, **__: object) -> object:
         raise AssertionError("measuring again read a media file")
 
-    # Both parts that open a media file: the scan and the cover cut.
     for opener in (service_scanning, service_pictures):
         monkeypatch.setattr(opener, "resolve_decodable", no_file_is_opened)
     recognizer.revision = "test-recognizer-2"
@@ -1490,8 +1248,6 @@ async def test_changing_the_model_measures_every_face_again_from_the_pictures_an
     done = await service.remeasure()
 
     assert (done.files, done.remaining) == (2, 0)
-    # ONE RUN OF THE MODEL PER FILE, and one more for the whole page of references, never one
-    # per face: the model reads a batch, with the same answers several times quicker on a card.
     assert recognizer.many_calls == done.files + 1
     assert done.references >= 1
     for asset in (clip, other_clip):
@@ -1518,9 +1274,6 @@ async def test_a_file_the_previous_model_described_is_measured_again_before_it_i
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """Everything a rescan puts back (here, a name somebody gave) is found by comparing
-    descriptions, and this file's remembered ones are the other model's numbers until it is
-    measured again. Measured first, the name comes back; read first, it would not have."""
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=12)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1549,13 +1302,6 @@ async def test_taking_a_name_off_stops_it_coming_back_at_the_next_scan(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The half that would be worse than not remembering at all.
-
-    Remembering a naming by description means taking one off has to forget it. Left behind, the name
-    would come off and then quietly reappear the next time that file was scanned: the person did
-    the one thing the screen offers and it undid itself later, with nothing to say why. The same
-    trap as restoring a pile somebody set aside.
-    """
     person_id = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 300, seed=12)
     box = draw_face(frame, x=60, y=40, size=180)
@@ -1582,16 +1328,6 @@ async def test_a_face_set_aside_stays_set_aside_when_its_file_is_scanned_again(
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The promise the screen makes, against a rescan.
-
-    Regrouping leaves an ignored pile alone. A **rescan** is different in kind: it deletes every
-    track the file has and writes new ones, so a decision living on the track, as the pile it
-    pointed at, would go with them: the pile surviving as a row claiming faces it no longer holds,
-    and the faces themselves coming back among the open piles.
-
-    So the decision is kept against the face's own description, exactly as a removal is, and put
-    back when the file is scanned again.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -1616,13 +1352,6 @@ async def test_bringing_a_pile_back_stops_it_setting_itself_aside_at_the_next_sc
     detector: FakeDetector,
     recognizer: FakeRecognizer,
 ) -> None:
-    """The other half, and the one that would have been worse than not remembering at all.
-
-    Remembering the decision by description means restoring has to forget it. Left behind, the pile
-    would come back when somebody pressed the button and then quietly set itself aside again at the
-    next scan of those files: the person did the one thing the screen offers and it came undone
-    later, with nothing to say why.
-    """
     await _two_files_of_one_stranger(service, detector, recognizer, clip, other_clip)
     await service.regroup()
     pile_id = str((await store.piles(PileStatus.OPEN))[0]["id"])
@@ -1642,7 +1371,6 @@ async def _two_files_of_two_strangers(
     first: Ingested,
     second: Ingested,
 ) -> None:
-    """Two different unknown people, one per file. That is two piles of one."""
     frame = noisy_frame(400, 300, seed=4)
     box = draw_face(frame, x=60, y=40, size=180)
     detector.placed = {0: [(box, 0.9)]}

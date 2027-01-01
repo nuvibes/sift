@@ -1,15 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The tab strip on an entity page stands at one height whichever tab is open.
- *
- * Two placements cannot agree on it: identity in the frame's header and the strip in its tools
- * row sit `--page-gap` (12px) apart, a band above the heading puts them 16px apart, so a tab drawn
- * the first way stands 4px higher than its neighbours; a drop target's transparent border round
- * the band moves it 1px lower again.
- *
- * Layout is not computed here, so the rule is pinned at its source: ONE placement draws the band
- * (`PageAbove`, with `--above-gap` under it), every tab of every entity page goes through it with
- * the strip as the heading row, and nothing else writes the box or the gap.
- */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +13,6 @@ function page(route: string): string {
 	return read(`src/routes/${route}/[id]/+page.svelte`);
 }
 
-/** Every Svelte file under a folder, by path. */
 function svelteFiles(folder: string): string[] {
 	return readdirSync(folder, { recursive: true, withFileTypes: true })
 		.filter((one) => one.isFile() && one.name.endsWith('.svelte'))
@@ -34,9 +22,7 @@ function svelteFiles(folder: string): string[] {
 describe('the band above an entity page heading row', () => {
 	it.each(PAGES)('draws the History tab of %s in the shape every other tab has', (route) => {
 		const text = page(route);
-		// The strip in the frame's tools row would be the 4px-higher shape.
 		expect(text).not.toMatch(/tools=\{tabStrip\}/);
-		// The page hands History its identity and its strip, and draws neither there itself.
 		expect(text).toMatch(/<EntityHistory\s[^>]*\{identity\}\s[^>]*tabs=\{tabStrip\}/);
 	});
 
@@ -64,7 +50,6 @@ describe('the band above an entity page heading row', () => {
 	});
 
 	it("keeps a Collection's drop edge out of the layout", () => {
-		// A border takes a pixel on every side; the drop edge lies over the wall, taking none.
 		const style = page('collections').split('<style>')[1] ?? '';
 		const drop = (style.match(/\.drop\s*\{[^}]*\}/)?.[0] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
 		expect(drop).not.toMatch(/\bborder\s*:/);

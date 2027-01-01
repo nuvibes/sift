@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two people whose pictures are alike are asked about once, among the other questions: only where
-both may be shown, never again once somebody said they are different people, and again on Undo."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
@@ -50,18 +47,14 @@ from sift.testing.fixtures import create_user, hide
 pytestmark = pytest.mark.integration
 
 PAIR = ToCheckKind.PAIR
-#: The model a new library matches with.
 RECOGNIZER = weights.pairing("accurate")[1].revision
 
-#: The route suite's own fixtures, found here by name.
 app = routes.app
 client = routes.client
 scene = routes.scene
 
 
 class Alike:
-    """Ada and Bea look 80% alike, Ada and Cy 60%; Dot looks like nobody."""
-
     def __init__(self) -> None:
         self.ada = self.bea = self.cy = self.dot = ""
 
@@ -142,7 +135,6 @@ async def test_a_pair_less_alike_than_the_asking_line_is_not_asked_about(
     monkeypatch.setattr(tuning, "SAME_PERSON_ASK", 0.7)
 
     assert await _offered(service, admin) == [(pair_key(alike.ada, alike.bea), 80)]
-    # Still somebody she looks like: the line is for the question alone.
     assert alike.cy in (await _gallery(service)).look_alikes
 
 
@@ -170,7 +162,6 @@ async def test_a_pair_shows_the_faces_named_as_each_and_never_one_only_asked_abo
     shown = {one.person.name: [face.track_id for face in one.faces] for one in page[0].alike}
     assert shown == {"Ada": [], "Bea": [confirmed, matched]}
     assert asked not in shown["Bea"]
-    # A reader that draws a card by its first face is given the one who has a face.
     assert page[0].faces[0].track_id == confirmed
 
 
@@ -209,15 +200,12 @@ async def test_different_people_are_never_asked_about_again_until_it_is_undone(
 
     assert done.changed == 1
     assert first not in dict(await _offered(service, admin))
-    # Likelier still, and not asked; and nothing the matching reads has moved.
     assert await _gallery(service) is gallery
     recognizer = (await service.configuration()).recognizer
     await _described(store, alike.bea, [person_vector(0, 1)], "added", recognizer)
     assert first not in dict(await _offered(service, admin))
-    # The second answer to one question writes nothing.
     assert (await service.say_different(admin, alike.ada, alike.bea)).changed == 0
     assert (await service.say_different(admin, alike.ada, alike.ada)).changed == 0
-    # Whom somebody looks like is still said.
     assert (await service.also_alike(admin, {alike.ada}))[alike.ada].id == alike.bea
 
     (receipt,), _total = await written.recent(limit=5, offset=0)
@@ -306,11 +294,7 @@ async def test_a_merge_asks_for_the_library_to_be_matched_again_where_there_are_
     assert queue.asked == [FACE_REMATCH]
 
 
-# --- over the wire
-
-
 def _a_twin(client: TestClient, scene: Scene) -> str:
-    """Somebody else, whose one picture is the same as the scene's person's."""
     twin = new_id()
     vector = pack(person_vector(0))
     write(

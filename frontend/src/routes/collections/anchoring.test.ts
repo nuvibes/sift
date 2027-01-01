@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Collections wall keeps the page it was left on. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Wall from './+page.svelte';
 import { collectionsSort } from './sort.svelte';
 import { COLLECTIONS_PER_PAGE, collections } from '$lib/library/collections.svelte';
 import { LAST_PAGE, MEASURED, SHORT, arrival, wallHarness } from '$lib/design/testing-walls';
 
-/* The fewest cards that show it, the arithmetic the round trip rests on (8 to a page, a list of
- * 17, Last landing on row 16) and why the arrival carries `near`: all in
- * `$lib/design/testing-walls`, once. */
 const NAMED = LAST_PAGE;
 const ARRIVAL = arrival('/collections', 'album', NAMED);
 
@@ -22,7 +18,6 @@ vi.mock('$lib/api/client', () => ({
 			const query = options?.query ?? {};
 			if (path !== '/collections') return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
-			// The server resolves a row into its position in the scoped, ordered list.
 			const named = String(query.from ?? '');
 			const offset = named ? Number(named.replace('album', '')) : Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 24);
@@ -62,7 +57,6 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	replaceState: vi.fn((url: string) => {
 		router.replaced.push(url);
-		// The half that matters: the bar moves, and `page.url` does not.
 		window.history.replaceState({}, '', url);
 	})
 }));
@@ -94,11 +88,8 @@ describe('the Collections wall and the row in its address', () => {
 	it('leaves the address naming the page it is on, even the one it opened at', async () => {
 		await measuredWall(ARRIVAL);
 		await press('first');
-		// The top of a wall is no place: the address names none, so the way back opens at the top.
 		expect(window.location.search).toBe('');
 		await press('last');
-		// Back where it started, and the address has to say so: the way back reads the address the
-		// wall was LEFT at, so an address still naming the front page opens the wall there.
 		expect(window.location.search).toBe(`?from=album${NAMED}&near=${NAMED}`);
 	});
 
@@ -111,7 +102,6 @@ describe('the Collections wall and the row in its address', () => {
 	});
 });
 
-/* ONE FIRST PAGE. */
 describe('the Collections wall asks for its first page once', () => {
 	it('trims the page it holds when the first card is measured, and asks nothing more', async () => {
 		server.whole = SHORT;
@@ -124,7 +114,6 @@ describe('the Collections wall asks for its first page once', () => {
 	it('asks at the measured size on the next visit, and only once', async () => {
 		server.whole = SHORT;
 		await measuredWall('/collections');
-		// The rows go with the wall (`leave`), or the next visit measures a held card immediately.
 		leave();
 		await wall('/collections');
 		expect(server.asks.map((ask) => Number(ask.limit))).toEqual([MEASURED]);
@@ -137,7 +126,6 @@ describe('the Collections wall asks for its first page once', () => {
 	});
 });
 
-/* THE CARD'S COVER ADDRESS CARRIES THE ROW'S MOMENT AND TOKEN. */
 describe('the Collections wall hands each card its cover moment', () => {
 	it("puts the row's moment and token on the cover's address", async () => {
 		const host = await wall('/collections');
@@ -146,7 +134,6 @@ describe('the Collections wall hands each card its cover moment', () => {
 	});
 });
 
-/* A COLD LINK KEEPS ITS PLACE. */
 describe('the Collections wall opened cold at a row', () => {
 	it('keeps the place the link names when the first card measures, and asks once', async () => {
 		await measuredWall(`/collections?from=album${NAMED}`);

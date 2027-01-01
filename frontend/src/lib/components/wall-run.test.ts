@@ -1,5 +1,3 @@
-/* The reader a run keeps past the page: values only, its question copied when it is made. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const asked = vi.hoisted(() => ({
@@ -49,7 +47,6 @@ describe('a run read past the page', () => {
 		const block = await reader.fetch(60, 60);
 
 		expect(asked.calls[0].query).toMatchObject({ sort: 'newest', q: 'beach', offset: 60 });
-		// A moment steps to its video; a still does not run.
 		expect(block).toEqual([
 			{ id: 'v1', runs: true },
 			{ id: 'p1', runs: false }

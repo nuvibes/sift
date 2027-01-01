@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an admin wrote reaches an admin only: a Details text and the admins-only keys of a record
-go out to anybody else as nothing, and outside a request nobody is an admin."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from typing import Any
 
 import pytest
 
-import sift.kernel.records  # noqa: F401  (declares the shipped fields)
+import sift.kernel.records  # noqa: F401
 from sift.kernel.records_registry import admins_only_keys
 from sift.kernel.wire import AdminNote, ReaderRecord, Wire, admin_reads, reading_as_admin
 

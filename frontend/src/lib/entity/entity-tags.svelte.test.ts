@@ -1,5 +1,3 @@
-/* The tags on one person, or one site, and the answer that arrives after you have left the page. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -12,15 +10,11 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 import { entityTags, tagMany } from './entity-tags.svelte';
 import type { components } from '$lib/api/schema';
 
-/* Typed, because the two differ on `color` and the second one is the interesting shape: inferred
-   from the first, `null` is not assignable and the whole file stops type-checking. */
 type Chip = components['schemas']['TagOnEntity'];
 
-/* A colour NAME rather than a hex value. */
 const RED: Chip = { id: 't-1', name: 'Red' };
 const BLUE: Chip = { id: 't-2', name: 'Blue' };
 
-/** A promise this test decides when to settle, so two requests can be answered out of order. */
 function held<T>(): { promise: Promise<T>; settle: (value: T) => void } {
 	let settle!: (value: T) => void;
 	const promise = new Promise<T>((resolve) => (settle = resolve));
@@ -37,8 +31,6 @@ afterEach(() => {
 });
 
 it('asks the endpoint for the kind, because the two are two addresses', async () => {
-	// Not a flag the server reads. `/people/{id}/tags` and `/sites/{id}/tags` share only the shape
-	// of the answer.
 	mocks.get.mockResolvedValue([RED]);
 
 	await entityTags.load('sites', 's-1');
@@ -48,8 +40,6 @@ it('asks the endpoint for the kind, because the two are two addresses', async ()
 });
 
 it('draws nothing rather than refusing the page when the tags cannot be read', async () => {
-	// A screen that will not draw because a secondary fetch failed is worse than one missing a row
-	// of chips.
 	mocks.get.mockResolvedValue([RED]);
 	await entityTags.load('people', 'p-1');
 	mocks.get.mockRejectedValue(new Error('no'));
@@ -60,8 +50,6 @@ it('draws nothing rather than refusing the page when the tags cannot be read', a
 });
 
 it('ignores an answer for a page that has already been left', async () => {
-	// The fault this store exists for. Without the generation, the first person's tags land under
-	// the second person's name and taking one off there edits somebody else.
 	const first = held<Chip[]>();
 	const second = held<Chip[]>();
 	mocks.get.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
@@ -77,8 +65,6 @@ it('ignores an answer for a page that has already been left', async () => {
 });
 
 it('ignores a FAILED answer for a page that has already been left', async () => {
-	// The refusal path needs the same guard as the success path, and it is the one that gets
-	// forgotten: an old request failing would otherwise blank the chips of the page now on screen.
 	const first = held<Chip[]>();
 	let refuse!: (why: unknown) => void;
 	mocks.get
@@ -96,8 +82,6 @@ it('ignores a FAILED answer for a page that has already been left', async () => 
 });
 
 it('keeps the whole set the server answers with rather than patching its own copy', async () => {
-	// A client that added the chip itself would drift from what was really stored, and the drift
-	// only shows up on the next page load.
 	mocks.post.mockResolvedValue([RED, BLUE]);
 
 	await entityTags.set('people', 'p-1', 't-2', true);
@@ -134,8 +118,6 @@ it('forgets what it holds between two pages', async () => {
 });
 
 it('makes an answer already in the air worthless when it forgets', async () => {
-	// Forgetting is what a page does on the way out, and an answer that arrived a moment later
-	// would otherwise put the last page's chips back on an empty screen.
 	const first = held<Chip[]>();
 	mocks.get.mockReturnValueOnce(first.promise);
 
@@ -172,8 +154,6 @@ it('takes a tag off several things when told to', async () => {
 });
 
 it('fails the whole call rather than reporting a partial tagging', async () => {
-	// A partial write that does not say which part worked is worse than a refusal: nothing on
-	// screen is a copy of this, so there is nowhere for a half-answer to be shown.
 	mocks.post.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('no'));
 
 	await expect(tagMany('people', ['p-1', 'p-2'], ['t-1'])).rejects.toThrow();

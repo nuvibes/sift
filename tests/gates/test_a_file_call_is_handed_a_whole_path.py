@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every file call on a library path goes through `long_paths`.
-
-Where the long-path setting of Windows is off, an ordinary path over the limit fails as if the
-file were not there. So in a HELD file a call that names a file is handed `system_path(...)`, or
-`system_tree(...)` for a walk, written in the call itself, on Sift's own files too: a path that
-fits keeps its form. Which are held is in `data/whole_paths.json` with organize's, and there is every other file
-that calls the disk: `own`,
-with why it is never given a library path, or `owed`, which only shrinks.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +20,6 @@ RECORD = json.loads(
     (Path(__file__).parent / "data" / "whole_paths.json").read_text(encoding="utf-8")
 )
 
-#: Where the seam holds. A file joins the list with its calls routed, and never leaves it.
 HELD = (
     *sorted((SOURCE / "slices" / "organize").glob("*.py")),
     *(SOURCE / name for name in RECORD["held"]),
@@ -37,11 +27,8 @@ HELD = (
 
 SEAM = frozenset({"system_path", "system_tree", "tool_path"})
 
-#: More paths than any call is given: `real_path` stands for `os.path.realpath`, whose answer can
-#: come back in the extended form and must not travel on in it.
 NEVER = 99
 
-#: How many leading arguments of each call are paths.
 _OS = {
     **dict.fromkeys(
         (
@@ -69,7 +56,6 @@ _MODULES = {
     **{"zipfile": {"ZipFile": 1}, "sqlite3": {"connect": 1}, "Image": {"open": 1}},
 }
 
-#: Windows' own calls that take a path, which is their first argument.
 _WINDOWS_CALLS = frozenset(
     {
         *("CreateFileW", "FindFirstFileExW", "GetVolumePathNameW", "RtlDosPathNameToNtPathName_U"),
@@ -77,10 +63,8 @@ _WINDOWS_CALLS = frozenset(
     }
 )
 
-#: What makes a scratch file or folder where its `dir` says.
 _SCRATCH = frozenset({"NamedTemporaryFile", "TemporaryDirectory", "mkdtemp", "mkstemp"})
 
-#: What a `Path` asks the disk by itself, which no seam can reach.
 _PATH_METHODS = frozenset(
     {
         *("chmod", "exists", "glob", "hardlink_to", "is_dir", "is_file", "is_junction", "is_mount"),
@@ -90,14 +74,12 @@ _PATH_METHODS = frozenset(
     }
 )
 
-#: Objects that are not a path, whose method has a path method's name.
 _NOT_A_PATH = {
     ("archives.py", "entry.is_dir"),
     ("batch.py", "self._organizer.rename"),
     ("changing.py", "self._changes.open"),
     ("opened.py", "opened.stat"),
     ("opened.py", "self.stat"),
-    # Sift's own source, and files of Linux's own: never a library's.
     ("unpacking.py", "member.is_dir"),
     ("ingress.py", "module.read_text"),
     ("ingress.py", "source_root.rglob"),
@@ -109,16 +91,12 @@ _NOT_A_PATH = {
     ("transfer.py", "self._store.open"),
 }
 
-#: What a file is opened for, which no other `open` is told.
 _MODE = re.compile(r"[rwxa][bt+]*")
 
-#: What calls the function it is given, with the arguments after it.
 _HANDS_ON = frozenset({"partial", "asyncio.to_thread"})
 
-#: What is called to open a file, and also written as a type.
 _ALSO_TYPES = ("FileIO", "FileResponse", "ZipFile")
 
-#: What a call is made whole by, or a path that makes itself whole.
 _WHOLE = SEAM | {"HeardPath", "BytesIO"}
 
 
@@ -131,7 +109,6 @@ def _dotted(node: ast.expr) -> str:
 
 
 def _paths_of(node: ast.expr) -> int | None:
-    """How many paths the function named here is given, or None where it names no file."""
     name = _dotted(node)
     if name == "open":
         return 1
@@ -150,13 +127,11 @@ def _through_the_seam(node: ast.expr) -> bool:
 
 
 def _declares(node: ast.Attribute, parents: dict[ast.AST, ast.AST]) -> bool:
-    """`library.CreateFileW.argtypes = ...`, which calls nothing."""
     parent = parents.get(node)
     return isinstance(parent, ast.Attribute) and parent.attr in {"argtypes", "restype"}
 
 
 def _asks_as_a_path(node: ast.Attribute, parent: ast.AST | None) -> bool:
-    """Whether this is a `Path` asking the disk itself, by the method and what it is given."""
     call = parent if isinstance(parent, ast.Call) and parent.func is node else None
     if node.attr == "open":
         if call is None or (isinstance(node.value, ast.Call) and _through_the_seam(node.value)):
@@ -165,16 +140,13 @@ def _asks_as_a_path(node: ast.Attribute, parent: ast.AST | None) -> bool:
         told = isinstance(first, ast.Constant) and _MODE.fullmatch(str(first.value))
         return bool(told) or not call.args
     if node.attr == "replace":
-        # Of text and of a date it takes two, or names what it changes.
         return call is not None and len(call.args) == 1 and not call.keywords
     if node.attr not in _PATH_METHODS or _dotted(node).startswith("ast."):
         return False
-    # A path is renamed or resolved with one argument; a store's own method takes more.
     return call is None or node.attr not in {"rename", "resolve"} or len(call.args) < 2
 
 
 def _scratch_beside(node: ast.AST) -> Iterator[ast.expr]:
-    """The folder a scratch file is made in, where the call names one."""
     if not isinstance(node, ast.Call):
         return
     makes = node.args[0] if _dotted(node.func) in _HANDS_ON else node.func
@@ -183,7 +155,6 @@ def _scratch_beside(node: ast.AST) -> Iterator[ast.expr]:
 
 
 def _lists(node: ast.AST, bound: set[str]) -> bool:
-    """Whether this goes through a folder's own entries."""
     return any(
         (isinstance(one, ast.Name) and one.id in bound)
         or (isinstance(one, ast.Call) and _dotted(one.func) in {"os.scandir", "listed"})
@@ -192,14 +163,12 @@ def _lists(node: ast.AST, bound: set[str]) -> bool:
 
 
 def _scope(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.AST:
-    """The function this stands in, or the module."""
     while node in parents and not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
         node = parents[node]
     return node
 
 
 def _entries_in(scope: ast.AST) -> set[str]:
-    """The names that are a folder's entries here, which ask of themselves what a listing said."""
     found = {
         one.arg
         for one in ast.walk(scope)
@@ -227,7 +196,6 @@ def _entries_in(scope: ast.AST) -> set[str]:
 
 
 def _bare(node: ast.Attribute | ast.Name, parent: ast.AST | None, name: str) -> bool:
-    """Whether this names a call that is not handed every path whole."""
     count = _paths_of(node)
     if count is None:
         return (
@@ -244,12 +212,11 @@ def _bare(node: ast.Attribute | ast.Name, parent: ast.AST | None, name: str) -> 
     elif _dotted(node).endswith(_ALSO_TYPES) and not (
         isinstance(parent, ast.keyword) and parent.arg != "response_class"
     ):
-        return False  # a type, in an annotation
+        return False
     return len(given) < count or not all(_through_the_seam(one) for one in given)
 
 
 def bare_calls(source: str, name: str) -> Iterator[str]:
-    """Each place in `source` that hands the system a path the seam has not made whole."""
     tree = ast.parse(source)
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     entries = cache(_entries_in)
@@ -261,7 +228,6 @@ def bare_calls(source: str, name: str) -> Iterator[str]:
             if _declares(node, parents):
                 return False
             if isinstance(node.value, ast.Name) and node.value.id in entries(_scope(node, parents)):
-                # An entry's own path has the form its folder was asked in; `listed` answers plain.
                 return node.attr == "path"
         return _bare(node, parents.get(node), name)
 
@@ -310,7 +276,6 @@ def test_every_other_file_that_calls_the_disk_says_why_it_may() -> None:
 
 
 def bare_inputs(source: str) -> Iterator[int]:
-    """The lines where ffmpeg is told to read a path as `str(...)` writes it."""
     for node in ast.walk(ast.parse(source)):
         words = node.args if isinstance(node, ast.Call) else getattr(node, "elts", [])
         for word, told in pairwise(words):

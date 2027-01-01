@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Mixes run together, on simulated devices with one known bottleneck each: the search ends within
-5% of the best mix found by trying them all."""
 
 from __future__ import annotations
 
@@ -17,9 +15,6 @@ from sift.slices.performance.selftest import storage_name
 
 @dataclass
 class Device:
-    """Encodes take two threads, a preview half a thread and the card's encoder, a reader a tenth
-    of a thread; each storage serves `per_reader` MB/s to each reader up to `serves` of them."""
-
     cores: int
     encode_rate: float = 1.0
     card_sessions: int = 4
@@ -188,8 +183,6 @@ async def test_the_search_keeps_to_its_time() -> None:
 
 
 def test_only_a_step_that_could_decide_is_read() -> None:
-    """More of a kind only where what it runs on had room; less only where it was full. The
-    other steps read the same as the mix within the spread, so the search spends no time on them."""
     mix = Mix(6, 2, reads=(("\\\\nas\\a\\", 4),))
     share = storage_name("\\\\nas\\a\\")
     more_tasks, fewer_tasks = Mix(7, 2, reads=mix.reads), Mix(5, 2, reads=mix.reads)
@@ -206,8 +199,6 @@ def test_only_a_step_that_could_decide_is_read() -> None:
 
 
 def test_no_step_where_nothing_can_move() -> None:
-    """One task cannot go lower nor a single preview; a storage at a width never tried and one
-    typed by a person stay as they are."""
     alone = Mix(1, 1, reads=(("s", 3), ("t", 1)))
     room = Room(
         most_tasks=1, most_previews=1, readers={"s": (1, 2, 4), "t": (1, 2)}, typed=frozenset({"t"})

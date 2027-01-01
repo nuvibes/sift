@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-#
-# The repository root holds only the entries tests/gates/data/root_entries.txt declares, read over
-# the index. The root is where a scratch file lands (a saved commit message, a batch file), and a
-# new top-level entry is added to that list on purpose. tests/gates/test_root_closure.py holds the
-# same rule in CI; this is the commit-time half.
 
 set -uo pipefail
 

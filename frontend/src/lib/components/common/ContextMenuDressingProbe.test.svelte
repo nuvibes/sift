@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * A harness for the surface a menu tells its rows: the flyout a row opens must come out as the
-	 * same `ui-menu` the menu is, portalled where the menu said. There is one dressing, so what is
-	 * proved is that the flyout wears it.
-	 */
 	import ContextMenu from './ContextMenu.svelte';
 	import ContextMenuItem from './ContextMenuItem.svelte';
 </script>

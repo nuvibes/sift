@@ -1,4 +1,3 @@
-/* The question about files that change while it is on screen. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
@@ -27,7 +26,6 @@ async function settle() {
 	flushSync();
 }
 
-/** The dialog about one file outside a ZIP, with Delete from disk chosen. */
 async function draw() {
 	mocks.post.mockResolvedValueOnce({ inside_archives: 0, why: null });
 	drawn = mount(DeleteDialog, {

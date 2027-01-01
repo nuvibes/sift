@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A walk's plan: written before the reads, checkpointed a batch at a time, and what a restart or a
-cancel leaves owed."""
 
 from __future__ import annotations
 
@@ -41,7 +39,7 @@ Context = Callable[..., Awaitable[JobContext]]
 
 
 class Halt(Exception):
-    """Stands in for the process going away mid-read."""
+    pass
 
 
 def pictures(root_path: Path, count: int) -> list[str]:
@@ -53,7 +51,6 @@ def pictures(root_path: Path, count: int) -> list[str]:
 
 @pytest.fixture
 def small_plan(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A plan for six files, checkpointed every three, read one at a time in the walk's order."""
     monkeypatch.setattr(scan_pass, "PLAN_FROM", 1)
     monkeypatch.setattr(scan_pass, "PLAN_WRITE_BATCH", 3)
     monkeypatch.setattr(queue_plans, "PLAN_WRITE_BATCH", 2)
@@ -61,7 +58,6 @@ def small_plan(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def taking(monkeypatch: pytest.MonkeyPatch, *, halt_at: int | None = None) -> list[str]:
-    """The paths handed to the take-in, in order; `halt_at` stops the walk at that call."""
     taken: list[str] = []
     real = taking_in._take_in
 
@@ -101,9 +97,6 @@ async def test_a_restart_carries_on_from_the_last_checkpoint_and_owes_nothing(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Three files settled, a fourth taken in, then the process goes: the next claim opens neither
-    the settled three nor decides them, tells the search about the fourth and asks for its probe,
-    and the restart is not charged to the walk."""
     names = pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)
@@ -144,8 +137,6 @@ async def test_a_walk_paused_part_way_carries_on_from_its_checkpoint(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Paused as its fourth file is taken in: no file after it is opened, what it took in has its
-    probe and its index entry, and once resumed it opens none of the settled ones again."""
     names = pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     real = taking_in._take_in
@@ -192,9 +183,6 @@ async def test_a_walk_resumed_onto_a_folder_that_does_not_answer_waits_and_owes_
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The process goes past a checkpoint, and at the restart the library folder is away: the walk
-    is held with its attempt handed back, and the file taken in since the checkpoint has its
-    probe asked for and its index entry, as the checkpoint would have given it."""
     pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)
@@ -230,8 +218,6 @@ async def test_a_cancel_still_landing_in_chunks_leaves_no_probe_unasked(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The walk hears its stop after the cancel's first chunk: its probes still waiting for the
-    later chunks are asked again as surely as the ones already canceled."""
     pictures(root_path, 3)
     monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -311,8 +297,6 @@ async def test_a_resumed_walk_canceled_while_it_decides_owes_nothing_past_the_ma
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A file the cut claim took in past its checkpoint has its probe and its index entry even when
-    the resumed claim is canceled before its decide finds it."""
     pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)
@@ -351,9 +335,6 @@ async def test_a_walk_canceled_while_it_waits_after_a_restart_owes_nothing(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A walk requeued by a restart and canceled before its next claim: no claim runs to clean up,
-    so its row's cancel asks again for every probe it handed out and for what it took in past its
-    checkpoint, and tells the search of those."""
     pictures(root_path, 6)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     taking(monkeypatch, halt_at=5)
@@ -381,7 +362,6 @@ async def test_a_walk_canceled_while_it_waits_after_a_restart_owes_nothing(
 async def test_a_claim_that_settled_nothing_is_charged_for_the_restart(
     job_queue: JobQueue, handlers: None
 ) -> None:
-    """A job that takes the process down before it settles anything still runs out of attempts."""
     job_id = await job_queue.enqueue(jobs.SCAN, {"root_id": "r"})
     first = new_id()
     assert (await job_queue.claim(first)) is not None
@@ -408,8 +388,6 @@ async def test_a_cancel_mid_read_leaves_every_file_with_its_probe_and_its_index_
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The cancel takes the walk's probes with it; the files it took in are asked again outside the
-    stopped family, at the read and the picture, and the search is told."""
     pictures(root_path, 5)
     monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -422,7 +400,6 @@ async def test_a_cancel_mid_read_leaves_every_file_with_its_probe_and_its_index_
         calls.append(options["rel_path"])
         claimed = await real(context, item, **options)
         if len(calls) == 3:
-            # The first file was read meanwhile: it is owed nothing.
             async with temp_db.write() as connection:
                 await connection.execute(
                     "UPDATE assets SET probed_at = 1 WHERE id IN"
@@ -430,7 +407,6 @@ async def test_a_cancel_mid_read_leaves_every_file_with_its_probe_and_its_index_
                 )
             await job_queue.cancel(context.job.id)
             context.told_to_stop(STOP_TO_CANCEL)
-            # Cut off after its rows were written, before the walk heard of it.
             raise JobCanceled(context.job.id)
         return claimed
 
@@ -466,7 +442,6 @@ async def test_a_cancel_in_the_sweep_asks_again_for_every_probe_it_took(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every probe was handed out by then, so every one went with the cancel."""
     pictures(root_path, 2)
     monkeypatch.setattr(scan_pass, "PROBE_HANDOUT_BATCH", 1)
     context = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -506,8 +481,6 @@ async def test_a_settled_archive_keeps_its_pictures_and_a_changed_file_is_decide
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The settled archive is not opened again, yet the sweep still counts its pictures as seen;
-    a file changed since the plan was written is decided afresh."""
     gallery(root_path / "a.zip", ["01.png", "02.png"], tmp_path)
     names = pictures(root_path, 4)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -518,7 +491,6 @@ async def test_a_settled_archive_keeps_its_pictures_and_a_changed_file_is_decide
     await recover(job_queue)
     again = await claim_again(job_queue, capabilities, first.job.id)
     taken = taking(monkeypatch)
-    # Asked of the archive one picture at a time: on a share, an index read over the network each.
     asked: list[str] = []
     real = still_there.member_still_there
 
@@ -550,7 +522,6 @@ async def test_a_walk_too_small_to_plan_writes_no_plan(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Under `PLAN_FROM` files a restart costs less than the plan's writes."""
     pictures(root_path, 2)
     written: list[str] = []
     monkeypatch.setattr(
@@ -576,7 +547,6 @@ async def test_a_restart_decides_again_only_what_the_cut_claim_could_have_opened
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Past the checkpoint's window the plan's own verdict stands: no read of the rows per file."""
     pictures(root_path, 6)
     monkeypatch.setattr(scan_pass, "RECHECKED", 1)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
@@ -599,7 +569,6 @@ async def test_a_restart_decides_again_only_what_the_cut_claim_could_have_opened
 
     assert decided == ["p3.png"]
     assert again.units == 6
-    # The file the first restart found taken in stays a read for the next, not an unchanged file.
     steps, settled = await job_queue.plan_of(again.job.id)
     assert settled == 3
     assert [(step.rel_path, step.verdict) for step in steps[3:]] == [
@@ -610,8 +579,6 @@ async def test_a_restart_decides_again_only_what_the_cut_claim_could_have_opened
 
 
 class _EndedPass:
-    """A walk's pass reduced to what its ending reads: one file started, not finished, read."""
-
     def __init__(self, stopping: str | None, location: Any) -> None:
         async def location_at(_root_id: str, _rel_path: str) -> Any:
             return location

@@ -20,26 +20,21 @@ import aiohttp
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.slices.auth.crypto import derive_csrf_token
 
-# Above the running server's quarter-second warning, as this load is deliberately punishing.
 MAX_HELD_SECONDS = 0.5
 
-# Higher than the held-loop line: a queued thread delays only the work that needed one.
 MAX_THREAD_WAIT_SECONDS = 2.0
 
-# Fast enough to land inside a hold of tens of milliseconds.
 POLL_INTERVAL_SECONDS = 0.05
 
-# Not 5171 (a real install) and not 5399 (the end-to-end run).
 PORT = 5398
 BASE = f"http://127.0.0.1:{PORT}"
 
 
 def _source_media(into: Path, count: int, *, heavy: bool = False) -> None:
-    """Write the files the scan will find, built here so ffmpeg has real frames to decode."""
     import subprocess
 
     ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:  # pragma: no cover - the caller checks this before calling
+    if ffmpeg is None:  # pragma: no cover
         raise SystemExit("ffmpeg is not on PATH")
     for index in range(count):
         target = into / f"clip-{index:03d}.mp4"
@@ -53,7 +48,6 @@ def _source_media(into: Path, count: int, *, heavy: bool = False) -> None:
                 "-f",
                 "lavfi",
                 "-i",
-                # A different length per file, or they would be one asset in several places.
                 f"testsrc=size=1280x720:rate=30:duration={(15 if heavy else 6) + index}",
                 "-f",
                 "lavfi",
@@ -63,7 +57,6 @@ def _source_media(into: Path, count: int, *, heavy: bool = False) -> None:
                 "libx264",
                 "-preset",
                 "veryfast",
-                # A real bitrate, or every size target is already met and no encode would run.
                 *(["-b:v", "4M"] if heavy else []),
                 "-pix_fmt",
                 "yuv420p",
@@ -78,7 +71,6 @@ def _source_media(into: Path, count: int, *, heavy: bool = False) -> None:
 
 
 async def _poll_health(session: aiohttp.ClientSession, stop: asyncio.Event) -> list[float]:
-    """Ask /health until told to stop, and hand back how long each answer took."""
     taken: list[float] = []
     while not stop.is_set():
         started = time.monotonic()
@@ -86,7 +78,6 @@ async def _poll_health(session: aiohttp.ClientSession, stop: asyncio.Event) -> l
             async with session.get(f"{BASE}/health") as response:
                 await response.read()
         except aiohttp.ClientError:
-            # Recorded as a gap, not as a fast answer.
             await asyncio.sleep(POLL_INTERVAL_SECONDS)
             continue
         taken.append(time.monotonic() - started)
@@ -95,7 +86,6 @@ async def _poll_health(session: aiohttp.ClientSession, stop: asyncio.Event) -> l
 
 
 async def _wait_until_up(session: aiohttp.ClientSession, limit: float = 60.0) -> None:
-    """Poll until the server answers or give up, so the boot is never what is measured."""
     try:
         async with asyncio.timeout(limit):
             while True:
@@ -132,23 +122,19 @@ async def _run(seconds: float, files: int, *, compress: bool = False) -> int:
     )  # fmt: skip
 
     stop = asyncio.Event()
-    # Bound first, so a poller that never returned reports "nothing was measured".
     taken: list[float] = []
     threads: dict[str, float] | None = None
     try:
-        # `unsafe=True`: aiohttp drops cookies set by a bare IP address such as 127.0.0.1.
+        # quirk: aiohttp drops cookies set by a bare IP address such as 127.0.0.1 unless its jar is unsafe
         async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as session:
             await _wait_until_up(session)
             print(f"server up; measuring for {seconds:.0f}s under load ...", flush=True)
 
             polling = asyncio.ensure_future(_poll_health(session, stop))
             try:
-                # The load: the ordinary scan of the folder and its derivative jobs.
                 await _drive_load(session, media, seconds, compress=compress)
-                # Read while the server is still up: its own account of the run.
                 threads = await _thread_reading(session)
             finally:
-                # Stopped however this ended, so the poller never uses a closing session.
                 stop.set()
                 with contextlib.suppress(asyncio.CancelledError):
                     taken = await polling
@@ -156,7 +142,6 @@ async def _run(seconds: float, files: int, *, compress: bool = False) -> int:
         server.terminate()
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(server.wait(), timeout=15)
-        # Only the run's own temp directory; suppressed on the line so the rule watches the rest.
         shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash
             scratch, ignore_errors=True
         )
@@ -167,7 +152,6 @@ async def _run(seconds: float, files: int, *, compress: bool = False) -> int:
 async def _drive_load(
     session: aiohttp.ClientSession, media: Path, seconds: float, *, compress: bool = False
 ) -> None:
-    """Start the work and let it run; a load that fails to start is fatal, never a pass."""
     await _sign_in_and_scan(session, media)
     if compress:
         await _start_compressing(session)
@@ -175,7 +159,6 @@ async def _drive_load(
 
 
 async def _start_compressing(session: aiohttp.ClientSession) -> None:
-    """Queue a real compression over what the scan has taken in; nothing indexed is fatal."""
     ids: list[str] = []
     for _ in range(60):
         async with session.get(f"{BASE}/api/assets?limit=100") as response:
@@ -216,19 +199,16 @@ async def _start_compressing(session: aiohttp.ClientSession) -> None:
     print(f"compressing {started} files", flush=True)
 
 
-#: Meets the install's password policy; a throwaway instance, deleted at the end of the run.
-_PASSWORD = "Load-Check-1"  # noqa: S105 (not a credential; a fresh instance is created per run)
+_PASSWORD = "Load-Check-1"  # noqa: S105
 
 
 async def _expect(response: aiohttp.ClientResponse, allowed: tuple[int, ...], doing: str) -> None:
-    """Refuse to carry on past a step that did not work, saying what the server said."""
     if response.status not in allowed:
         detail = (await response.text())[:200]
         raise SystemExit(f"{doing} answered {response.status}: {detail}")
 
 
 def _csrf(session: aiohttp.ClientSession) -> dict[str, str]:
-    """The header every state-changing route wants, derived from the session cookie."""
     for cookie in session.cookie_jar:
         if cookie.key == SESSION_COOKIE_NAME:
             return {CSRF_HEADER_NAME: derive_csrf_token(cookie.value)}
@@ -236,7 +216,6 @@ def _csrf(session: aiohttp.ClientSession) -> dict[str, str]:
 
 
 async def _sign_in_and_scan(session: aiohttp.ClientSession, media: Path) -> None:
-    """First boot: create an admin, add the folder, start the scan."""
     async with session.post(
         f"{BASE}/api/auth/setup", json={"username": "admin", "password": _PASSWORD}
     ) as response:
@@ -244,7 +223,6 @@ async def _sign_in_and_scan(session: aiohttp.ClientSession, media: Path) -> None
 
     async with session.post(
         f"{BASE}/api/library/roots",
-        # Managed, or the compression may not write its copy and the run measures only a scan.
         json={"name": "load", "abs_path": str(media), "watched": False, "managed": True},
         headers=_csrf(session),
     ) as response:
@@ -259,7 +237,6 @@ async def _sign_in_and_scan(session: aiohttp.ClientSession, media: Path) -> None
 
 
 async def _thread_reading(session: aiohttp.ClientSession) -> dict[str, float] | None:
-    """How long work waited for a thread during the run, by the server's own account."""
     async with session.get(f"{BASE}/health") as response:
         if response.status != 200:
             return None
@@ -295,7 +272,6 @@ def _report(taken: list[float], threads: dict[str, float] | None) -> int:
         print(f"FAIL: the loop was held for {worst:.3f}s, over the {MAX_HELD_SECONDS}s threshold")
         return 1
 
-    # A missing reading is a failure, not a pass.
     if threads is None:
         print("FAIL: the server gave no thread-pool reading, so nothing was measured for it")
         return 1

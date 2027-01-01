@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * Screenshot, in a video's or a picture's drawer: one press in a browser, a menu of three in
-	 * the app (`takeShot`).
-	 */
 	import { Button, ContextMenuItem, MenuButton, Tooltip } from '$lib/components/common';
 	import { ACTS } from '$lib/player/acts';
 	import { SHOT_LABELS, shotsOffered, takeShot, type Shot } from '$lib/player/snapshot';

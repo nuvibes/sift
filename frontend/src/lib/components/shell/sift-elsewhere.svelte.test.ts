@@ -1,5 +1,3 @@
-/* Whether this window is the Sift app in client mode, as the desktop shell answers it. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {

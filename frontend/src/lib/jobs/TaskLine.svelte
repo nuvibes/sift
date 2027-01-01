@@ -1,7 +1,6 @@
 <script lang="ts" module>
 	import { capital, type TaskRow } from './task-table';
 
-	/** What a row's presses do; the page answers them. */
 	export interface Acts {
 		run: (row: TaskRow) => void;
 		pause: (row: TaskRow, paused: boolean) => void;
@@ -12,7 +11,6 @@
 </script>
 
 <script lang="ts">
-	/* A task's row, and the parts of it under it. */
 	import { Button, HistorySentence, MenuButton, SettingLink } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
@@ -38,10 +36,8 @@
 		now: number;
 		compact?: boolean;
 		part?: boolean;
-		/** Whether a row is open, where a person said; any other opens as it needs to. */
 		said?: Readonly<Record<string, boolean>>;
 		ontoggle?: (id: string, open: boolean) => void;
-		/** The library folders a scan can't read now, each as the way to it. */
 		outOfReach?: readonly ToastPiece[];
 	}
 
@@ -61,16 +57,13 @@
 	const setOn = $derived(task ? SET_ON[task.id] : undefined);
 	const refused = $derived(Object.keys(row.refused));
 	const files = $derived(leftOut.files(row.refused));
-	/* Beside a state that counts files already, the number and the word alone, on its line. */
 	const failures = $derived.by(() => {
 		if (!row.unmade || !files) return '';
 		return row.chip?.state === 'queued' ? COPY.someFailed(files) : COPY.filesFailed(files);
 	});
-	/* Where the switch that turned this task's feature off is drawn. */
 	const offAt = $derived(
 		task?.off ? { section: REGISTRY_HOME[task.off.section] ?? 'tasks', key: task.off.key } : null
 	);
-	/* A cell opens with a capital; on a phone the words follow "Last run:". */
 	const ago = $derived.by(() => {
 		const said = row.last ? sayAgo(row.last.ended_at, now) : '';
 		return phoneWidth.yes ? said : capital(said);
@@ -78,12 +71,10 @@
 	const pressing = $derived(task !== null && taskList.pressing[task.id] !== undefined);
 	const hasDots = $derived(row.run !== null || row.which.length > 0 || task !== null);
 
-	/* A folder never scanned has no page yet, so it is its name alone. */
 	const waitedFor = $derived(
 		row.waitingFor.map(({ id, name }) => (id ? thing('folder', id, name) : { text: name }))
 	);
 
-	/* When it runs, with quiet hours' range where it waits for them, and its next run. */
 	const whenSaid = $derived.by(() => {
 		if (!task) return '';
 		const next = task.next_run === null ? '' : ` ${WORDS.when.next(sayWhen(task.next_run, now))}.`;
@@ -132,7 +123,6 @@
 
 {#snippet dots()}
 	{#if hasDots}
-		<!-- A link to the task's When opens the menu it is in. -->
 		<span data-setting-door={row.anchor ? '' : undefined}>
 			<MenuButton label={COPY.more(row.title)}>
 				<TaskMenu
@@ -147,7 +137,6 @@
 	{/if}
 {/snippet}
 
-<!-- Why the row stands as it does, then when it runs and how it last ended. -->
 {#snippet detail()}
 	{#if offAt}
 		<p>
@@ -235,7 +224,6 @@
 		color: var(--sift-bad-text);
 	}
 
-	/* The column's heading says it everywhere but on a phone, where the rows are stacked. */
 	.phone-only {
 		display: none;
 	}

@@ -1,11 +1,3 @@
-/* The strip of files that share a song with the one on screen.
- *
- * What can only be checked once it is drawn: that it is ABSENT when the group is empty (most files),
- * that the heading carries the server's count and leads to the Files wall filtered to exactly this
- * group with the chip reading the file's name, and that the tiles are the lookalikes' tiles:
- * pictures at the address that really serves one, moved within the sheet when pressed.
- */
-
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -31,7 +23,6 @@ vi.mock('$lib/player/asset-view', () => ({
 let host: HTMLElement;
 
 beforeEach(() => {
-	// A hovered clip is fetched; "not ok" keeps it out of the blob machinery, as the lookalikes' test.
 	vi.stubGlobal('fetch', () => Promise.resolve({ ok: false } as Response));
 });
 
@@ -128,7 +119,6 @@ it('leads from the heading to the Files wall narrowed to this group, the chip na
 	const link = host.querySelector('h3 a');
 	expect(link?.getAttribute('href')).toBe('/browse?same_music=asset-9');
 
-	// The chip is drawn from the address alone; pressing the heading is what gives it a name.
 	link?.addEventListener('click', (event) => event.preventDefault());
 	(link as HTMLElement).click();
 	expect(facetValueLabel('same_music', 'asset-9')).toBe('Golden hour');

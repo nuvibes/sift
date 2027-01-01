@@ -1,4 +1,3 @@
-/* Add to on a folder: the declared door, every row aimed at the files under the folder. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const get = vi.fn();
@@ -115,8 +114,6 @@ describe('Add to aimed at a folder', () => {
 });
 
 describe('Person and Site on a folder', () => {
-	/* The folder's own act, through the route the folder's own naming questions press: the pick
-	   names the folder, so the reader learns what it missed and a folder of any size is covered. */
 	function places(): { door: Verb; filed: VerbPick } {
 		const filed = place();
 		return {
@@ -144,7 +141,6 @@ describe('Person and Site on a folder', () => {
 		]);
 		expect(files).not.toHaveBeenCalled();
 		expect(filed.pick).not.toHaveBeenCalled();
-		// Nothing per file to take off, and no marks read from a capped list of its files.
 		expect(person.pick?.unpick).toBeUndefined();
 		expect(person.pick?.already).toBeUndefined();
 	});
@@ -167,7 +163,6 @@ describe('Person and Site on a folder', () => {
 
 		expect(named).toHaveBeenCalledWith('f1', 'Evening walks', 'site');
 		expect(wordsOf(show.mock.calls[0][0])).toBe('Added 47 files to Evening walks');
-		// The Site is the way to it, by its id.
 		expect(show.mock.calls[0][0][1]).toMatchObject({ kind: 'site', id: CHOICE.id });
 	});
 

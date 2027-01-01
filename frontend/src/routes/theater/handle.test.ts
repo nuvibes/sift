@@ -1,4 +1,3 @@
-/* The handle at the foot of Theater: the whole mark, in the band under the wall. */
 import { afterEach, expect, it } from 'vitest';
 
 import source from './+page.svelte?raw';

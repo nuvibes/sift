@@ -1,8 +1,3 @@
-/*
- * The everyday rows over files, pressed: the heart, a rating, Hide, the link, the similar-files
- * wall and the sheets that Share, Rename and Delete open. Driven through the doors the host hands
- * its children, as `FileVerbs.add-to` does.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,7 +61,6 @@ function draw() {
 	if (menu === null) throw new Error('the host drew nothing');
 }
 
-/** A row anywhere in the menu over these files, flyouts included. */
 function row(id: string, ids: string[]): Verb {
 	const walk = (verbs: readonly Verb[]): Verb | undefined => {
 		for (const verb of verbs) {
@@ -106,8 +100,6 @@ beforeEach(() => {
 	vi.mocked(api.post).mockReset();
 	vi.mocked(api.put).mockReset();
 	vi.mocked(api.get).mockReset();
-	/* The stash-boxes and the song lookup are read once for the session, so they are answered
-	   the same way in every test: no box, and a lookup that is ready. */
 	vi.mocked(api.get).mockImplementation(async (path: string) => {
 		if (path === '/stash-boxes') return { boxes: [] };
 		if (path.startsWith('/sharing')) return [];

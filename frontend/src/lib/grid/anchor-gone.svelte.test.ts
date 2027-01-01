@@ -1,13 +1,3 @@
-/*
- * The media grid, coming back to a page whose first file is gone.
- *
- * The address names the first file of the page it was left on (`from`) and the offset that file
- * was at (`near`), and the server serves `near` when the file is gone. Two things are the grid's to
- * get right: sending `near` beside the file, and a `near` past the end of a list that shrank:
- * delete the only file on the last page and `near` is the length of the list, so the answer is no
- * files at all. That page steps back to the last page, the same rule the walls of cards apply.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -29,10 +19,6 @@ function measured(): Grid {
 
 type Asked = { limit?: number; offset?: number; from?: string; near?: number };
 
-/**
- * A library of `length` files that has lost the one the address names. `window` counts the way a
- * listing with `COUNT(*) OVER ()` does: nothing on the page, nothing counted.
- */
 function library(length: number, window = false): Asked[] {
 	const asks: Asked[] = [];
 	mocked.get.mockImplementation((async (_path: string, options?: { query?: Asked }) => {

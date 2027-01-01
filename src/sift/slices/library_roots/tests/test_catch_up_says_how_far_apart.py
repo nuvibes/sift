@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The catch-up's log line says how far the changed folders' times were from the recorded ones."""
 
 from __future__ import annotations
 

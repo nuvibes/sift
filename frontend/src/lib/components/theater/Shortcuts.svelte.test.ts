@@ -1,7 +1,3 @@
-/*
- * THE KEYS PANEL lists exactly Theater's and "Anywhere"'s keys, and every key the screen reads is
- * among them.
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +43,6 @@ it('lists every key the Theater screen reads', () => {
 			/(?:matches\(event, |shortcut\()'([a-zA-Z.]+)'|'(theater\.[a-zA-Z]+)':\s*\(/g
 		)
 	].map((one) => one[1] ?? one[2]);
-	// Known positives, so a pattern that stopped matching cannot pass.
 	expect(read).toContain('theater.fill');
 	expect(read).toContain('app.dismiss');
 
@@ -56,7 +51,6 @@ it('lists every key the Theater screen reads', () => {
 	expect(missing, 'the screen reads keys its own key panel never lists').toEqual([]);
 });
 
-/* THE PANEL STAYS UNDER THE BAR: no class on its box may be one the app dresses globally. */
 it('wears no class the app stylesheet dresses globally', () => {
 	const here = dirname(fileURLToPath(import.meta.url));
 	const css = readFileSync(join(here, '../../../app.css'), 'utf8');

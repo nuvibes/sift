@@ -1,24 +1,14 @@
 <script lang="ts">
-	/*
-	 * AN INDEX OF A PAGE'S SECTIONS, down its side: each a link to its section, its colour, and a
-	 * note of what is in it (how many tables). It stays in view while the page scrolls past it, and
-	 * on a phone it is a row of links over the page instead.
-	 */
 	interface Entry {
-		/** The section's id on the page, which the link goes to. */
 		id: string;
 		label: string;
-		/** What the section holds, in words: "3 tables". */
 		note?: string;
-		/** The section's colour, a token. */
 		paint: string;
 	}
 
 	interface Props {
-		/** What the index is, to assistive technology. */
 		label: string;
 		entries: readonly Entry[];
-		/** The section somebody was sent to, marked as where they are. */
 		current?: string | null;
 	}
 
@@ -102,7 +92,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* A phone has no side to spare: the index is a row of links over the page. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.section-index {
 			position: static;

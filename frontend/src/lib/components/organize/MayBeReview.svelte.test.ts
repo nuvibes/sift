@@ -1,9 +1,3 @@
-/* One group that may be somebody, face by face: what each answer on the page sends.
- *
- * The page adds no door of its own. A Yes is the card's own `confirmGroups` with the faces it is
- * about; a No on one face is `rejectFace`; the No for the whole group is the card's `rejectGroups`
- * for this group alone. These pin which door each press uses and with what.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

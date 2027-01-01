@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A number typed in another unit, taken back to the one it is stored in. */
 import { expect, it } from 'vitest';
 import { fromRung, ladderFor, toRung } from './units';
 

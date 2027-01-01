@@ -1,12 +1,3 @@
-/* A player's screen changing: one movement, on one pair of tokens, for every player.
- *
- * The first half is the movement itself: it reads `--dur-stage` and `--ease-stage` (and their
- * leaving pair for a change that makes the box smaller), it starts from the box the stage stood
- * in, and reduced motion makes it instant. The second half is the gate: every player's stage
- * moves through this module, and none of them writes a transition, a duration or a movement of
- * its own for its screen change.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +31,6 @@ function box(left: number, top: number, width: number, height: number): DOMRect 
 	} as DOMRect;
 }
 
-/** A node standing at `at`, which records what it is asked to animate. */
 function stageAt(at: DOMRect) {
 	const node = document.createElement('div');
 	document.body.append(node);
@@ -55,8 +45,6 @@ function stageAt(at: DOMRect) {
 }
 
 beforeAll(() => {
-	/* Set before anything reads them: a token is read once and kept. Numbers nothing else uses, so
-	   a pass cannot come from the fallback. */
 	const root = document.documentElement.style;
 	root.setProperty('--dur-stage', '331ms');
 	root.setProperty('--dur-stage-leave', '211ms');
@@ -80,7 +68,6 @@ describe('the movement', () => {
 		const { node, animate } = stageAt(box(0, 0, 1600, 900));
 		settle(node, box(255, 82, 1081, 609));
 		const [frames, options] = animate.mock.calls[0];
-		// Offset 0: a lone keyframe without one is the END of the movement, played backwards.
 		expect(frames).toEqual([
 			{
 				offset: 0,
@@ -176,9 +163,6 @@ describe('the movement', () => {
 });
 
 describe('every player moves through this module', () => {
-	/* The five players' stages: the Player's (the frame it and the viewer share), the viewer
-	   opening and closing, the mini player and the Audio player, a Theater wall, and the Player
-	   and a Theater wall handing their picture to the corner. */
 	const players: Record<string, RegExp> = {
 		'lib/components/player/MediaStage.svelte': /use:screenChanges=\{\{ key: filling \}\}/,
 		'lib/components/AssetModal.svelte': /stageTransition\(node, \{\s*from: takePlace,/,
@@ -188,8 +172,6 @@ describe('every player moves through this module', () => {
 		'lib/theater/corner.ts': /handPlace\(document\.querySelector\('\[data-theater-wall\]'\)/
 	};
 
-	/* The selectors that ARE a player's stage. A `transition` or an `animation` written on one of
-	   them is a second movement for the screen change, with a duration nobody else reads. */
 	const stages: Record<string, string[]> = {
 		'lib/components/player/MediaStage.svelte': ['.stage', '.stage.filling'],
 		'lib/components/AssetModal.svelte': ['.sheet', '.sheet.fills'],
@@ -203,7 +185,6 @@ describe('every player moves through this module', () => {
 			for (const selector of selectors) {
 				const escaped = selector.replace(/\./g, '\\.');
 				const rules = [...source.matchAll(new RegExp(`\\n\\t${escaped} \\{([^}]*)\\}`, 'g'))];
-				// Found at all, or the gate reads nothing and passes on nothing.
 				expect(rules.length, selector).toBeGreaterThan(0);
 				for (const [, body] of rules) {
 					expect(body, selector).not.toMatch(/(^|\s)(transition|animation)[a-z-]*\s*:/);

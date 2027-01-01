@@ -11,12 +11,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: it is drawn on TipCard, which says why; a bits-ui Dialog traps focus.
-	 *
-	 * A dialog that does not trap: nothing behind it is dimmed or held, and Tab leaves it for the
-	 * page. Next takes focus as it opens, so Enter walks the tour; the arrow keys walk it too and
-	 * Escape, the x and Dismiss end it.
-	 */
+	/* WHY NOT BITS-UI: it is drawn on TipCard, which says why; a bits-ui Dialog traps focus. */
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 
@@ -29,7 +24,6 @@
 		mark: IconName;
 		heading: string;
 		sentence: string;
-		/** Which step this is, from 0, of `count`. */
 		at: number;
 		count: number;
 		anchor: HTMLElement | null;
@@ -61,10 +55,8 @@
 		next?.querySelector('button')?.focus();
 	});
 
-	/* The key that closed what covered the step is not the step's to answer. */
 	const drawnAt = new Event('drawn').timeStamp;
 
-	/* Escape from anywhere; the arrows only from inside the step, so the page keeps its own. */
 	function onkeydown(event: KeyboardEvent) {
 		if (event.timeStamp < drawnAt) return;
 		const inside = !!(event.target as HTMLElement | null)?.closest?.('[data-guide-step]');

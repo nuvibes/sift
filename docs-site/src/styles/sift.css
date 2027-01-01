@@ -1,15 +1,4 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* The docs site in Sift's default theme: the midnight base, the blue accent and the Archivo face.
- *
- * The --p-* values are the app's own primitives under the app's own names, copied from the
- * default blocks of frontend/src/app.css (`:root, [data-base='midnight']` and
- * `:root, [data-accent='blue']`): the docs build runs without the client, so it cannot import that
- * file, and tests/gates/test_docs_site.py refuses a value here that differs from it. Starlight's
- * own properties are then set from them and from nothing else.
- *
- * Dark only, as the app is: ThemeProvider.astro pins the page dark and ThemeSelect.astro draws no
- * picker, so Starlight's light scheme is never used.
- */
 
 :root,
 ::backdrop {
@@ -38,15 +27,12 @@
 	--p-accent-text: #87b0fe;
 	--p-accent-bg: #101e38;
 
-	/* The lockup's grain reads the accent by this name, as it does in the app (SiteTitle.astro). */
 	--sift-accent: var(--p-accent);
 
-	/* The app's corners (app.css, the radius family). */
 	--radius-sm: 6px;
 	--radius-md: 10px;
 	--radius-lg: 14px;
 
-	/* Ink, light to dark: Starlight's "white" is a heading, gray-2 the body, gray-4 decoration. */
 	--sl-color-white: var(--p-ink);
 	--sl-color-gray-1: var(--p-ink);
 	--sl-color-gray-2: var(--p-ink-2);
@@ -56,12 +42,10 @@
 	--sl-color-gray-6: var(--p-surface-2);
 	--sl-color-black: var(--p-bg);
 
-	/* The accent's three roles: its tinted ground, its fill, and its words (links, the current page). */
 	--sl-color-accent-low: var(--p-accent-bg);
 	--sl-color-accent: var(--p-accent);
 	--sl-color-accent-high: var(--p-accent-text);
 
-	/* The page on the canvas; the top bar and the sidebar on the rail's surface, as in the app. */
 	--sl-color-bg: var(--p-bg);
 	--sl-color-bg-nav: var(--p-surface-1);
 	--sl-color-bg-sidebar: var(--p-surface-1);
@@ -71,8 +55,6 @@
 	--sl-color-hairline-shade: var(--p-bg);
 	--sl-color-backdrop-overlay: rgba(var(--p-veil), 0.74);
 
-	/* The asides in the app's status hues: a note is the progress blue, a caution the warning
-	 * yellow, a danger the failure red, a tip the second stop of Smart Search's wave. */
 	--sl-color-blue-low: var(--p-progress-bg);
 	--sl-color-blue: var(--p-progress);
 	--sl-color-blue-high: var(--p-progress);
@@ -89,11 +71,9 @@
 	--sl-color-purple: var(--p-wave-2);
 	--sl-color-purple-high: var(--p-wave-2);
 
-	/* Archivo for every word, headings and body, from the same Fontsource package the app ships. */
 	--sl-font: 'Archivo Variable', system-ui, sans-serif;
 }
 
-/* The app's corners on the few things Starlight rounds. */
 site-search button[data-open-modal],
 .sl-markdown-content img {
 	border-radius: var(--radius-md);
@@ -103,8 +83,6 @@ site-search button[data-open-modal],
 	border-radius: var(--radius-sm);
 }
 
-/* The current page in the sidebar as the app's rail draws its current place: the accent's tinted
- * ground under primary ink. Starlight paints it in the link colour, which is the accent's words. */
 .sidebar-content a[aria-current='page'],
 .sidebar-content a[aria-current='page']:hover,
 .sidebar-content a[aria-current='page']:focus {
@@ -112,7 +90,6 @@ site-search button[data-open-modal],
 	background-color: var(--p-accent-bg);
 }
 
-/* "Link copied", beside the heading link that was clicked (src/components/MarkdownContent.astro). */
 .sl-markdown-content .link-copied {
 	margin-inline-start: 0.5rem;
 	font-size: var(--sl-text-sm);

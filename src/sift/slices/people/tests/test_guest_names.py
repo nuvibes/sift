@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest is told nothing of a person, tag or Site they may not be shown: no name, id or count."""
 
 from __future__ import annotations
 
@@ -107,7 +106,6 @@ def test_a_username_names_no_person_the_guest_may_not_be_shown(
     _open_vault(client)
     assert (_username_row(client, username)["person_name"]) is None
 
-    # The same row once the person is one the guest may be shown.
     sign_in(client)
     share(client, library.private, guest)
     sign_in(client, role="guest", who="two")
@@ -162,7 +160,6 @@ def test_the_tags_wall_names_no_parent_the_guest_may_not_be_shown(
 def test_the_network_above_a_site_a_guest_may_see_is_one_they_may_see(
     client: TestClient, library: Library
 ) -> None:
-    """Why a Site's `parent` is handed over unscoped: a file under a Site counts for its network."""
     sign_in(client)
     network, site = new_id(), new_id()
     write(
@@ -193,6 +190,5 @@ def test_the_network_above_a_site_a_guest_may_see_is_one_they_may_see(
     assert record["record"]["parent_id"] == network
     assert client.get(f"/api/sites/{network}").status_code == 200
 
-    # Hidden by the guest, the network takes the Site under it along while the vault is shut.
     write(db_path(client), [hidden_row("site", network, guest)])
     assert client.get(f"/api/sites/{site}").status_code == 404

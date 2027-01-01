@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A statement of two texts (`db_two_texts`) reaches the library through a connection that chooses
-between them in the read's own snapshot, and no other connection reads what it reads.
-
-Any other connection refuses such a statement: its marks are no SQL. What could still go round it
-is a connection opened without the choice, a mark written by hand, or a choice made apart from the
-read, which `test_db_two_texts` holds to one snapshot with a write between the two."""
 
 from __future__ import annotations
 
@@ -21,10 +15,8 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 THE_DOOR = "kernel/db_two_texts.py"
-#: The one module that writes a statement of two texts.
 WRITES_THEM = "kernel/access/kept_counts.py"
 
-#: How many connections of a module read none of the kept counts, and what they are for.
 OTHERS = {
     "kernel/db_capabilities.py": (1, "what the engine can do, asked in memory"),
     "kernel/db_damage.py": (1, "the check for damage"),
@@ -43,7 +35,6 @@ OTHERS = {
 
 
 def opened_in(source: str) -> Iterator[tuple[int, bool]]:
-    """Each connection a module opens, with its line, and whether it chooses."""
     tree = ast.parse(source)
     from_sqlite = {
         one.asname or one.name
@@ -61,7 +52,6 @@ def opened_in(source: str) -> Iterator[tuple[int, bool]]:
             given = {one.arg: ast.unparse(one.value) for one in node.keywords}
             yield node.lineno, given.get("factory") == "Choosing"
         elif name == "aiosqlite.Connection":
-            # Given what opens it: a `sqlite3.connect`, which is read above.
             opens = [ast.unparse(one) for one in ast.walk(node) if isinstance(one, ast.Call)]
             if not any(one.startswith("sqlite3.connect(") for one in opens):
                 yield node.lineno, False
@@ -112,7 +102,6 @@ def test_what_is_owed_is_read_by_the_module_that_writes_both_texts() -> None:
 
 
 def test_only_a_statement_run_by_the_connection_itself_is_chosen() -> None:
-    """Every other way a connection runs SQL is SQLite's own, and refuses the marks."""
     own = {name for name in vars(Choosing) if not name.startswith("__")}
     assert own == {"execute", "was_not_empty"}
     assert Choosing.__mro__[1] is sqlite3.Connection

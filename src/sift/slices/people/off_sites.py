@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking files off a Site: one decision a Site, and its Undo.
-
-The one door for a press on several files. Each filing goes in the write that keeps it as it stood,
-so a stop between two pages leaves every file on a receipt with its way back.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +40,6 @@ from sift.slices.people.service_files import _in_paced_pages
 
 log = get_logger(__name__)
 
-#: The pictures of files a decision draws.
 PREVIEW = 4
 
 _TAKE_OFF = (
@@ -54,13 +48,11 @@ _TAKE_OFF = (
     " RETURNING asset_id, username_id, source, decided_at, post_id, box_id"
 )
 _KNOWN = "SELECT 1 FROM sites WHERE id = ?"
-#: A receipt nobody has taken back: what it holds, and how many rows it keeps for its Undo.
 _STANDING = (
     "SELECT d.payload AS payload,"
     " (SELECT COUNT(*) FROM undo_rows u WHERE u.receipt_id = d.id) AS kept"
     " FROM workbench_decisions d WHERE d.id = ? AND d.queue = ? AND d.reversed_at IS NULL"
 )
-#: Each filing under the username it was under, while that username is still the Site's.
 _PUT_BACK = (
     "INSERT OR IGNORE INTO asset_usernames"
     " (asset_id, username_id, source, decided_at, post_id, box_id)"
@@ -70,24 +62,17 @@ _PUT_BACK = (
     " FROM json_each(?) AS k JOIN usernames u ON u.id = json_extract(k.value, '$.row[4]')"
     " WHERE u.site_id = ? RETURNING asset_id"
 )
-#: An Undo pressed after the Site was deleted: nothing went wrong, and nothing can go back.
 GONE_SAID = "The Site was deleted after this change, so Sift has no Site to put the files back on."
 
 
 @dataclass(slots=True)
 class OffSite:
-    """What one press did on one Site: the files that came off it, and the receipt that puts them
-    back."""
-
     files: list[str] = field(default_factory=list)
     decision_id: str = ""
 
 
 @dataclass(slots=True)
 class _Press:
-    """One Site's half of a press, and what its receipt holds so far. `longer`: these are some of
-    the press's files, so the title counts none."""
-
     viewer: Viewer
     site_id: str
     name: str
@@ -99,8 +84,6 @@ class _Press:
 
 
 class OffSites:
-    """Takes files off a Site, and is the reverser of the receipts that writes."""
-
     name = OFF_SITES_QUEUE
     reversible = True
 
@@ -128,10 +111,6 @@ class OffSites:
         longer: bool = False,
         receipt: str = "",
     ) -> OffSite:
-        """Take these files off one Site, touching no file on disk; one that was not on it is left
-        alone. `unnamed` is the files in the viewer's own Hidden, which the receipt counts instead.
-        A page of a `longer` press hands back the `receipt` the page before it answered. The caller
-        tells the word index."""
         press = _Press(viewer, site_id, name, unnamed, longer)
         row = await self._db.fetch_one(_STANDING, (receipt, OFF_SITES_QUEUE)) if receipt else None
         if row is not None:
@@ -156,7 +135,6 @@ class OffSites:
     async def _off_on(
         self, connection: Connection, press: _Press, page: Sequence[str]
     ) -> list[str]:
-        """The filings of one page gone, every row as it stood kept for the receipt; the files."""
         kept = [
             {
                 "table": "asset_usernames",
@@ -183,8 +161,6 @@ class OffSites:
         files: Sequence[str],
         kept: Sequence[Mapping[str, object]],
     ) -> None:
-        """The receipt, begun by the first page and extended by each after; one taken back since is
-        left, and another begun."""
         subjects = [Subject(kind="asset", id=one) for one in files]
         shown = [*press.shown, *files][:PREVIEW]
         if press.receipt:
@@ -213,17 +189,14 @@ class OffSites:
         press.kept, press.shown = len(kept), shown
 
     async def _title(self, press: _Press, files: int, only: str) -> str:
-        """A receipt's stored title; its line is worded from what it recorded (`worded`)."""
         where = files_said(files)
         if press.longer:
-            # A title that changes moves the line to another press.
             where = "the selected files"
         elif files == 1 and only not in press.unnamed:
             where = (await names_for_assets(self._db, [only])).get(only) or where
         return f"You removed {where} from the Site {press.name}"
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """The files that came off, the first few this viewer may still be shown."""
         files = [str(one) for one in payload_held(payload).get("files") or []][:PREVIEW]
         seen = await self._access.standing_of(viewer, files)
         return tuple(
@@ -233,11 +206,8 @@ class OffSites:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
-        """Put every filing back as it stood. One made again since is left as it is, and one whose
-        username has gone stays off. True if anything moved."""
         site_id = str(payload_held(payload).get("site_id") or "")
         if await self._access.visible_site(viewer, site_id) is None:
-            # A Site this reader may not see is not told apart from one that is there.
             if await self._db.fetch_one(_KNOWN, (site_id,)) is None:
                 return Reversal(put_back=0, of=1, said=GONE_SAID)
             return False
@@ -268,7 +238,6 @@ class OffSites:
         return True
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The line as it reads now: the one file by its name or how many, and the Site."""
         files = [one for one in recorded.subjects if one.kind == "asset"]
         site = next((one for one in recorded.subjects if one.kind == "site"), None)
         if site is None or not files:
@@ -286,7 +255,6 @@ class OffSites:
 
 
 def _undo_said[Name](name: Name, files: int) -> tuple[Name | str, ...]:
-    """What the Undo of it puts back."""
     file = "the file" if files == 1 else "the files"
     kept = " again. No files are changed or deleted."
     return (f"Undo puts {file} on the Site ", name, kept)

@@ -1,5 +1,3 @@
-/* The desktop window's title strip and the inset it gives back, measured beside the browser.
- * The bridge the shell injects is injected here too: that is what makes this the desktop case. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -26,7 +24,6 @@ test.describe('in a browser', () => {
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 20_000 });
 
 		await expect(page.locator('.window-bar')).toHaveCount(1);
-		// Hidden by the stylesheet, not left out by the layout.
 		await expect(page.locator('.window-bar')).toBeHidden();
 
 		const shell = await box(page, '.shell');
@@ -47,12 +44,10 @@ test.describe('inside the desktop window', () => {
 		const bar = await box(page, '.window-bar');
 		expect(bar.y).toBe(0);
 		expect(Math.round(bar.width)).toBe(1400);
-		// The 36 the shell gives the caption overlay, which centres its buttons in it.
 		expect(Math.round(bar.height)).toBe(36);
 	});
 
 	test('and everything else starts below it rather than under it', async ({ page }) => {
-		// Padding, not a child's margin: a margin would collapse through and add a scrollbar.
 		await page.goto('/browse');
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 20_000 });
 
@@ -88,7 +83,6 @@ test.describe('inside the desktop window', () => {
 		expect(radius).not.toBe('0px');
 	});
 
-	// Every fixed box anchored to the window's top must clear the strip.
 	test('and a dialog over the app lines up with the page, not with the window', async ({
 		page
 	}) => {
@@ -161,7 +155,6 @@ test.describe('inside the desktop window', () => {
 		);
 		const sheetTop = (await sheet.boundingBox())!.y;
 
-		/* The browser test's claim, made with the strip on, where the offset is not zero. */
 		expect(
 			Math.abs(sheetTop - topbarBottom),
 			`the topbar ends at ${topbarBottom} and the dialog starts at ${sheetTop}`
@@ -171,18 +164,15 @@ test.describe('inside the desktop window', () => {
 	test('and the settings panel clears the strip on a window short enough to matter', async ({
 		page
 	}) => {
-		// 5vh of 700 is 35, one pixel under the 36px strip; opened as a panel from the rail.
 		await page.setViewportSize({ width: 1400, height: 700 });
 		await page.goto('/browse');
 
-		// The rail drawn means the router is ready; an earlier click loads `/settings` as a page.
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 20_000 });
 		await page.getByRole('link', { name: 'Settings', exact: true }).click();
 
 		const panel = page.getByRole('dialog', { name: 'Settings' });
 		await expect(panel).toBeVisible();
 
-		// Settled, then read once: polling would accept a frame from the entrance.
 		await panel.evaluate(
 			(element) =>
 				new Promise<void>((done) => {
@@ -201,7 +191,6 @@ test.describe('inside the desktop window', () => {
 		expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(36);
 	});
 
-	/* A signed-out card centres on the room below the strip, read off the card itself. */
 	test('and a signed-out screen starts below the strip too', async ({ page }) => {
 		await page.context().clearCookies();
 		await page.goto('/login');

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photos opened per second on one storage: loose ones and those inside archives, in the library's
-own share, at the readers the storage's measuring chose; and whether that number serves the photos
-inside archives too, which are pulled out of their archive as the passes read them."""
 
 from __future__ import annotations
 
@@ -27,12 +24,8 @@ async def photos_measured(
     one: StorageToMeasure,
     deadline: Deadline,
 ) -> StorageCurve:
-    """The curve with its photos read at `width` and, where there are enough inside archives,
-    half of those kept back to check the width on them alone."""
     photos = walked.small
     archived = [photo for photo in photos if isinstance(photo, InArchive)]
-    # Half the archived photos kept back for the check, so neither reading finds the other's in
-    # the system's cache.
     check = archived[: len(archived) // 2] if width > 1 and len(archived) >= 4 else []
     rest = [photo for photo in photos if photo not in check]
     curve = replace(
@@ -50,7 +43,6 @@ async def small_read(
     one: StorageToMeasure,
     deadline: Deadline,
 ) -> StorageLevel | None:
-    """The small files read whole once at `at_once`; None where there are none or no time."""
     if not files:
         return None
     level = await deadline.within(run_level(list(files), at_once=at_once, salt=0, whole=True))
@@ -65,9 +57,6 @@ async def archives_hold(
     run_level: Callable[..., Awaitable[StorageLevel]],
     deadline: Deadline,
 ) -> tuple[int, float, int, float] | None:
-    """Photos inside archives read at the chosen width and at half of it, half of them each: the
-    photos a second at each, which say whether the chosen readers serve them too. None where
-    there are too few, or no time."""
     if not photos:
         return None
     half = max(1, width // 2)

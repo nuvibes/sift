@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass with work waiting and none of it running: what it says in place of In progress and a
-time, and that the log says it too."""
 
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ UNREACHABLE = Away(
 
 
 def _over(*names: str) -> list[Away]:
-    """One waiting scan over each of these library folders."""
     return [Away(UNREACHABLE.words, NamedFolder(id=f"root-{one}", name=one)) for one in names]
 
 
@@ -85,15 +82,12 @@ def test_a_pass_behind_every_worker_says_what_it_waits_for_and_no_time() -> None
             None,
             None,
         )
-    # The pass that runs keeps its words; a worker free between Generate's tasks changes nothing.
     assert answer["generate"].reason is None and answer["generate"].quick_seconds == 600
     assert not_running(_rows(), _pool(4), {})["identify"].reason == answer["identify"].reason
     assert not_running(_rows(), None, {})["identify"].reason is None
 
 
 def test_a_pass_is_not_said_to_wait_for_others_while_a_worker_finds_nothing_to_take() -> None:
-    """A worker that came back with nothing had this pass's tasks to take and could not: whatever
-    holds them, it is not the passes that are running."""
     answer = not_running(_rows(), _pool(6, found_nothing=True), {})
     assert answer["identify"].reason is None and answer["semantic"].reason is None
     assert answer["identify"].quick_seconds == 600
@@ -105,7 +99,6 @@ def test_a_pass_that_ran_a_task_within_the_minute_is_not_said_to_wait() -> None:
     pooled.LAST_RAN["identify"] = time.monotonic() - pooled.RAN_WITHIN - 1
     assert not_running(_rows(), _pool(3), {})["identify"].reason == "Waiting for Generate."
     assert pooled.LAST_RAN["generate"] >= pooled.LAST_RAN["identify"]
-    # Generate between two of its tasks, none running this poll, still holds the workers.
     rows = _rows()
     rows["generate"] = rows["generate"].model_copy(update={"running": 0})
     rows["scan"] = rows["scan"].model_copy(update={"running": 3})
@@ -120,7 +113,6 @@ def test_a_pass_whose_run_has_begun_keeps_its_words_between_tasks() -> None:
     )
     answer = not_running(_rows(), _pool(3), {}, cast(Ledger, ledger))
     assert answer["identify"].reason is None
-    # A pass whose run goes on holds the workers between its tasks, and is named.
     assert answer["semantic"].reason == WAITING_FOR_PASSES.format(tasks="Generate and Identify")
 
 
@@ -132,7 +124,6 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
     assert answer["scan"].pace is None and answer["scan"].quick_seconds is None
     one = {"scan": _row("Scan", ["scan"], outstanding=1, running=0)}
     assert not_running(one, None, {"scan": [UNREACHABLE]})["scan"].reason == WAITING_FOR_FOLDER
-    # Some due now: it is not all put off. Put off with other words: those words.
     assert not_running(_rows(), None, {"scan": [UNREACHABLE] * 10})["scan"].reason is None
     failed = {"scan": [Away("The folder stopped answering partway through the scan.")] * 11}
     assert not_running(_rows(), None, failed)["scan"].reason == (
@@ -142,8 +133,6 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
 
 
 def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -> None:
-    """The words of what was put off with some, before what waits for changes to finish, before a
-    schedule's next run: each says when the first of its own kind starts."""
     settling = Away("", at=60, why=LaterFor.SETTLING)
     timed = Away("", at=10, why=LaterFor.SCHEDULE)
     alone = {"identify": _rows()["identify"]}
@@ -152,12 +141,10 @@ def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -
     assert row.later == Later(at=60, why=LaterFor.SETTLING, said=LATER_WORDS[LaterFor.SETTLING])
     assert row.quick_seconds is None
 
-    # With no file left there is nothing it waits for: the run finds that out when it starts.
     done = {"identify": _rows()["identify"].model_copy(update={"waiting": 0})}
     rests = not_running(done, _pool(3), {"identify_file": [settling]})["identify"]
     assert (rests.later, rests.reason) == (None, None)
 
-    # Its files are on their way through the read, whose tasks make it for them too.
     importing = not_running(_rows(), _pool(3), {"identify_file": [settling]})["identify"]
     assert importing.later is None
     both = {**alone, "scan": _row("Scan", ["scan"], outstanding=1, running=0)}
@@ -181,7 +168,6 @@ def test_the_folders_that_do_not_answer_are_named_and_handed_over_for_their_link
 
     assert said("Films").reason == "Waiting to connect to Films."
     assert said("Films").waiting_for == [NamedFolder(id="root-Films", name="Films")]
-    # Two scans of one folder are one folder.
     assert said("Films", "Films").reason == "Waiting to connect to Films."
     assert said("Stills", "Films").reason == "Waiting to connect to Films and Stills."
     many = said("Clips", "Films", "Stills", "Trips")

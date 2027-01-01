@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every delete of a person, tag, Collection, Site, Photo Set or song keeps whose Hidden held it.
-
-A trigger writes it down as the row goes (`kernel/access/gone_from_hidden.py`), from the hide itself
-or from the kept counts of its files. A write that takes the files off first leaves the trigger
-nothing to read, and History then names a hidden thing to the reader who hid it. So each statement
-that deletes one is placed here: its row goes with its files still on it, or the function that
-takes them off first asks `gone_from_hidden.keep`, or its caller does. A new one fails until placed.
-
-A folder, a library folder and a file need no place: their triggers read what is there until they go.
-"""
 
 from __future__ import annotations
 
@@ -29,19 +19,16 @@ _DELETES = re.compile(
     r"\bDELETE FROM (" + "|".join(sorted(table for table, _s, _c in THINGS.values())) + r")\b"
 )
 
-#: Deleted with its files still on it, so the trigger reads them.
 WITH_ITS_FILES = {
     ("kernel/access/catalog/people.py", "people"): "its two callers ask first, below",
     ("slices/collections/service.py", "collections"): "one statement, and the cascade after it",
     ("slices/tags_ratings/service.py", "tags"): "one statement, and the cascade after it",
 }
 
-#: Each delete after its files are off, and every function that asks before they come off.
 ASKED_FIRST: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("kernel/access/creator_studios.py", "sites"): (
         ("kernel/access/creator_studios.py", "turn_into_username"),
     ),
-    # A shell, whose rows a take-back or an Undo took off it.
     **{
         ("kernel/access/catalog/take_back.py", table): (
             ("slices/stash_boxes/taken_back.py", "_keep_whose_hidden_on"),
@@ -71,14 +58,11 @@ ASKED_FIRST: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ),
 }
 
-#: The callers of `remove_person_on`, which take the files off her first.
 CALLERS = (
     ("kernel/access/made_person.py", "let_go_of_made_on"),
     ("slices/suggestions/service_undo.py", "take_back"),
 )
 
-#: An Undo that lets a person its press made go through `made_person`: what asks before the Undo
-#: takes the first file off them.
 BEFORE_AN_UNDO = (
     ("kernel/access/made_person.py", "about_to_undo_made_on"),
     ("slices/faces/service_fingerprints.py", "undo_fingerprints"),
@@ -86,7 +70,6 @@ BEFORE_AN_UNDO = (
 
 
 def deletes() -> set[tuple[str, str]]:
-    """Each module that holds a statement deleting one of them, with the table."""
     found: set[tuple[str, str]] = set()
     for path in SOURCE.rglob("*.py"):
         at = path.relative_to(SOURCE).as_posix()
@@ -97,7 +80,6 @@ def deletes() -> set[tuple[str, str]]:
 
 
 def asks(at: str, function: str, call_of: str = "keep") -> bool:
-    """Whether that function calls `gone_from_hidden.keep`, or another of that module."""
     tree = ast.parse((SOURCE / at).read_text(encoding="utf-8"))
     return any(
         isinstance(call, ast.Call) and ast.unparse(call.func) == f"gone_from_hidden.{call_of}"
@@ -141,7 +123,6 @@ def test_every_caller_of_the_shared_person_delete_is_placed() -> None:
 
 
 def test_an_undo_that_puts_one_back_under_its_own_id_and_a_merge_let_go_forget_it() -> None:
-    """Else what was kept as it went holds back the lines of a thing that is there."""
     for at, function in (
         ("kernel/access/creator_studios.py", "put_back"),
         ("kernel/access/catalog/take_back.py", "put_back_on"),

@@ -1,17 +1,3 @@
-// A guest searching Settings is offered only what a guest is drawn.
-//
-// On every pane a guest can open (`sections.ts`), an entry in `SEARCHABLE` whose row or heading the
-// pane draws only inside an admin condition says `admin: true`, and one a guest is drawn does not.
-// The conditions are read from the parsed markup, through every settings component the pane is made
-// of (see `lib/settings-search-viewer.js`). A condition that cannot be read as "an admin" counts as
-// drawn for everybody.
-//
-// An entry the markup does not answer for (its name is handed over in an object, or its condition
-// is an answer that arrives while the screen runs) is named in SAID_HERE with who is drawn it and
-// why, and is held to that. One left unnamed is refused, and so is a line that is not needed.
-//
-// Run: node scripts/check_settings_search_fits_the_viewer.js
-
 import { readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -25,10 +11,9 @@ import { fromSource, SOURCE } from './lib/tree.js';
 
 const PANES = join(SOURCE, 'lib', 'settings-ui');
 
-/** How many must be read before an answer is believed: a moved folder reads as zero. */
 const AT_LEAST = { panes: 5, judged: 30 };
 
-/** Keyed `section: name`. @type {Record<string, { admin: boolean, why: string }>} */
+/** @type {Record<string, { admin: boolean, why: string }>} */
 const SAID_HERE = {
 	'documentation: Documentation': { admin: false, why: 'the pane itself' },
 	'general: The computer running Sift': {

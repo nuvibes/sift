@@ -12,11 +12,6 @@
 		Hint
 	} from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
-	/*
-	 * The folders Sift thinks it can name, one question each, in `DecisionCard`'s shape: yes does
-	 * everything, no is remembered for good, or somebody else. Worded per kind (`asking`). Every
-	 * number is the server's.
-	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { onDestroy } from 'svelte';
@@ -38,7 +33,6 @@
 	import { whenNear } from '$lib/grid/near';
 	import { picture } from '$lib/grid/pictures.svelte';
 
-	/* The pictures asked for, by row or file: those that have come near the screen. */
 	const near = new SvelteSet<string>();
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -66,7 +60,6 @@
 		onpaging?: OnPaging;
 	}
 
-	/* No tab-line control: the folder pass runs as files settle, and Activity can press it. */
 	let { onpaging }: Props = $props();
 	$effect(() => {
 		onpaging?.(paging.asPager(rows.length, total, 'folders'));
@@ -74,10 +67,8 @@
 	onDestroy(() => onpaging?.(null));
 	let total = $state(0);
 
-	/* Past this many drawn, the stills scroll inside the card. */
 	const SHEET = 24;
 
-	/* A row carries its first odd files; the rest are read as "Show more" reaches them. */
 	let further = $state<Record<string, { files: string[]; art: Record<string, string> }>>({});
 	const steps = new Map<string, FirstFew>();
 
@@ -94,7 +85,6 @@
 		};
 	}
 
-	/* By id, so a row read again keeps how far it was open. */
 	function stepping(id: string): FirstFew {
 		let held = steps.get(id);
 		if (!held) {
@@ -120,10 +110,8 @@
 		return row.art?.[assetId] ?? further[row.id]?.art[assetId] ?? null;
 	}
 
-	/* Absent means everything is in. */
 	let leftOut = $state<Record<string, Set<string>>>({});
 
-	/* Closed by default, so cards are one height. */
 	let detailed = $state<Set<string>>(new Set());
 
 	function toggleDetail(id: string): void {
@@ -144,11 +132,9 @@
 		return parts.join(', ');
 	}
 
-	/* Where this wall was left (`$lib/grid/anchor`); `path` is captured once. */
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/** Through `land`, in the same step as the rows (`CardPaging.land`). */
 	function settle(at: number, first: string | null | undefined) {
 		paging.land(at);
 		rememberAnchor(address.url, path, first, at);
@@ -157,7 +143,6 @@
 	async function load() {
 		failed = false;
 		try {
-			// The rows go in as a function, read untracked.
 			const page = await paging.fill(
 				'',
 				() => rows,
@@ -169,7 +154,6 @@
 			);
 			if (page === null) return;
 			rows = page.rows;
-			// Made here: a count made while a row is drawn is not followed by that drawing.
 			for (const row of rows) stepping(row.id);
 			total = page.total;
 			settle(page.offset, rows[0]?.id);
@@ -180,25 +164,18 @@
 		}
 	}
 
-	/* `paging.size` too: a taller window holds more rows. */
 	$effect(() => {
 		void paging.offset;
 		void paging.size;
 		if (arriving) {
 			arriving = false;
-			// UNTRACKED: this effect's own answer writes the address.
 			paging.arrive(untrack(() => anchorIn(address.url)));
 		}
-		/* UNTRACKED: tracked, `land` clearing the anchor would ask again. */
 		untrack(() => void load());
 	});
 
 	reloadOnLibraryChange(() => load());
 
-	/*
-	 * Pointed at one folder from the board (`$lib/organize/anchor`, `_claim_anchor`), once per
-	 * fragment.
-	 */
 	let revealed = '';
 
 	$effect(() => {
@@ -211,7 +188,6 @@
 		return leftOut[row.id] ?? new Set<string>();
 	}
 
-	/* Files for an ordinary folder, names for a Site one. */
 	function toggle(row: Proposal, what: string) {
 		const chosen = new Set(unticked(row));
 		if (chosen.has(what)) chosen.delete(what);
@@ -243,7 +219,6 @@
 		corrected = '';
 	}
 
-	/* Who a folder really is: the only correction a miss leaves a trace of. */
 	async function actually(row: Proposal) {
 		const name = corrected.trim();
 		if (!name) return;
@@ -289,7 +264,6 @@
 	function why(row: Proposal): string {
 		if (row.evidence === 'face_group') return 'The same face appears throughout this folder';
 		if (row.evidence === 'filenames') return 'Every filename in this folder starts with this word';
-		/* A username folder files under that username and names nobody (`_confirm_account`). */
 		if (row.evidence === 'username_folder')
 			return "Yes adds the files to the username in the folder's name, not to a Person";
 		if (row.faces === 'off')
@@ -319,11 +293,6 @@
 		refused: string;
 	}
 
-	/*
-	 * Worded for what each answer DOES to the kind: a person's yes files and names
-	 * (`SuggestionService.confirm`), a Site's makes the site (`_confirm_site`), a username's names
-	 * nobody (`_confirm_account`). No sets the name aside; "Someone else" names a person.
-	 */
 	function asking(row: Proposal): Asking {
 		const quoted = `\u2018${row.proposed}\u2019`;
 		if (row.kind === 'site')
@@ -355,13 +324,11 @@
 </script>
 
 <section class="screen">
-	<!-- No bar: the count is the lit tab's. Only while nothing is on screen. -->
 	{#if loading && rows.length === 0}
 		<PanelLoading of="cards" />
 	{:else if failed}
 		<Problem {failure} message="Sift couldn't load folders. Try again in a moment." />
 	{:else if rows.length === 0}
-		<!-- Empty often because it works: a known person's folder is filed without asking. -->
 		<div class="absence">
 			<Empty scope="block">Nothing to review.</Empty>
 			<p class="quiet">
@@ -374,9 +341,6 @@
 	{:else}
 		<CardWall cards={paging.cards}>
 			{#each rows as row (row.id)}
-				<!--
-				Named so the board can point here (`slices/suggestions/queue._claim_anchor`).
-				-->
 				<li id="claim-{row.id}">
 					<DecisionCard detailLines={2}>
 						{#snippet question()}{asking(row).question}{/snippet}
@@ -384,10 +348,6 @@
 						<div class="who">
 							<div class="face">
 								{#if row.face_id}
-									<!--
-									A blank where the server refuses the face; with its token, so
-									the crop may be kept.
-									-->
 									<img
 										{@attach picture(() =>
 											row.face_id && near.has(row.id)
@@ -416,7 +376,6 @@
 							</div>
 						</div>
 
-						<!-- Opened on demand, so cards keep their neighbours' height. -->
 						{#if detailWords(row)}
 							<div class="toggle">
 								<Button
@@ -433,7 +392,6 @@
 								<fieldset class="odd">
 									<legend>People from the filenames. Deselect any you want to leave out.</legend>
 									{#each row.per_file as name, at (`${at}:${name}`)}
-										<!-- The whole row is the control; the box is a mark. -->
 										<Pressable
 											class="ticked"
 											feedback="wash"
@@ -453,7 +411,6 @@
 										These files don't match the rest of the folder. Deselect any you want to leave
 										out.
 									</legend>
-									<!-- The thumbnails scroll; the legend stays. -->
 									<Scroller>
 										<div class="thumbs">
 											{#each shown(row) as assetId (assetId)}
@@ -466,10 +423,6 @@
 													onclick={() => toggle(row, assetId)}
 												>
 													<Checkbox state={unticked(row).has(assetId) ? 'off' : 'on'} mark />
-													<!--
-													The token rides with the row
-													(`ProposalView.art`).
-													-->
 													<img
 														{@attach picture(() =>
 															near.has(`${row.id}:${assetId}`)
@@ -489,7 +442,6 @@
 							{/if}
 						{/if}
 
-						<!-- The third answer is the only one that says who it should have been. -->
 						{#snippet answers()}
 							<Answers
 								yes={{ label: asking(row).yes, icon: 'check', run: () => void yes(row) }}
@@ -505,10 +457,6 @@
 								<div class="correction">
 									<Field label="Who is this folder?">
 										{#snippet control({ id, describedBy })}
-											<!--
-											The folder sheet's completing box; it never refuses a
-											new name.
-											-->
 											<SuggestInput
 												{id}
 												{describedBy}
@@ -590,7 +538,6 @@
 		gap: var(--space-1);
 	}
 
-	/* Whole, never cut; a path breaks anywhere. */
 	.where,
 	.why {
 		margin: 0;
@@ -614,7 +561,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Many stills scroll, so the answers stay reachable. */
 	.odd.tall :global(.scroll-root) {
 		max-block-size: 360px;
 	}
@@ -636,7 +582,6 @@
 		padding: 0 var(--space-1);
 	}
 
-	/* From `.odd`, to outrank `Pressable`'s `display: block`. */
 	.odd :global(.ticked) {
 		display: flex;
 		align-items: center;
@@ -656,7 +601,6 @@
 		background: var(--sift-surface-3);
 	}
 
-	/* Under the answers: a box in the row would look like a fourth. */
 	.correction {
 		display: flex;
 		gap: var(--space-3);

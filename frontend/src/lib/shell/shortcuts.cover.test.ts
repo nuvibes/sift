@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The one key a control answers to, where a shortcut spans several. */
 import { expect, it } from 'vitest';
 import { keyAt, keysFor } from './shortcuts';
 

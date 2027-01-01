@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Library. On a phone: the last files opened, then every kind of thing the files are grouped into,
-	 * one row each with how many, in the order this account gave its rail. A wide window, which has
-	 * the rail for all of that, keeps the plain list in the shipped order. */
 	import { untrack } from 'svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { hiddenPress, vault } from '$lib/shell/vault.svelte';
@@ -18,7 +15,6 @@
 	import { answered, heldBoard } from '$lib/organize/organize.svelte';
 
 	const counts = new LibraryCounts();
-	/* Organize's board is an admin's, and the server refuses anybody else. */
 	const readBoard = () => {
 		if (phoneWidth.yes && session.isAdmin) void heldBoard.refresh().catch(() => {});
 	};
@@ -36,7 +32,6 @@
 		});
 	});
 
-	/* What needs an answer; nothing is said until every pile of it is counted. */
 	const waiting = $derived.by(() => {
 		const cards = bandsOf(heldBoard.found?.queues ?? [])
 			.filter((band) => band.heading.name === 'decision')
@@ -45,7 +40,6 @@
 		return cards.reduce((sum, card) => sum + card.count, 0);
 	});
 
-	/* The desk's bar opens and shuts Hidden; a phone does it on Hidden's own row. */
 	const hidden = $derived(
 		phoneWidth.yes && vault.loaded
 			? {
@@ -58,7 +52,6 @@
 			: undefined
 	);
 
-	/* A guest is shown the rows a guest can open, for the rail's reason. */
 	const rows = $derived(
 		phoneWidth.yes
 			? libraryRows(rail.order)

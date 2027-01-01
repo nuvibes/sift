@@ -1,4 +1,3 @@
-/* A swap that moves, seen from either side, and the files it could not import. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';

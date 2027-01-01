@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a filing is called, over the four shapes one can arrive in. */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,10 +30,7 @@ function filing(overrides: Partial<Filing> = {}): Filing {
 		username: null,
 		source_name: null,
 		person_id: null,
-		// How the filing was decided. Null is somebody doing it, which is the ordinary case; the
-		// one word the server writes today is `stash_box`.
 		source: null,
-		// What names the site's cover on its chip's address; none chosen and no logo here.
 		art: null,
 		cover_asset_id: null,
 		cover_upload_id: null,
@@ -51,7 +47,6 @@ describe('filingLabel', () => {
 	});
 
 	it('is the site alone where the filing names nobody', () => {
-		// What a drop onto a Site card writes. The empty username never reaches the wire.
 		expect(filingLabel(filing())).toBe('OnlyFans');
 	});
 
@@ -66,7 +61,6 @@ describe('filingLabel', () => {
 	});
 });
 
-/* The chip's own word, which is a different question from the sentence above. */
 describe('filingName', () => {
 	it('is the site alone, even where the filing names a username', () => {
 		expect(filingName(filing({ username: '@harlowquin' }))).toBe('OnlyFans');
@@ -77,8 +71,6 @@ describe('filingName', () => {
 	});
 
 	it('falls back to the whole sentence where there is no site left to name', () => {
-		// Nothing to shorten to: the site is gone, so the username is all that tells one orphaned
-		// filing from another and the sentence is the only thing worth putting on the chip.
 		expect(filingName(filing({ site_id: null, site: null, username: '@harlowquin' }))).toBe(
 			'@harlowquin, on a Site that was deleted'
 		);
@@ -100,7 +92,6 @@ describe('filingRemovalLabel', () => {
 	});
 });
 
-/* The two addresses, asserted. */
 describe('the two addresses', () => {
 	it("reads a file's filings from the file", async () => {
 		mocked.get.mockResolvedValue([]);

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press whose move takes many files from guests takes them a page a write and is recorded in one
-short write after; the guests' sort keys and words follow in pages. From the write that takes a
-file on, nothing shows it, finds it, counts it or opens it, wherever the pages stand; a move put
-back, two moves together, a press that fails and a stop at any point all end exact."""
 
 from __future__ import annotations
 
@@ -67,7 +63,6 @@ from sift.kernel.tests.test_visibility_refill import _over
 
 __all__ = ["library"]
 
-#: Files a page: a move of 400 takes seven of each kind.
 _PAGE = 60
 _FIVE = 5
 _WORD = "zqxw"
@@ -80,8 +75,6 @@ _LEFT = "SELECT user_id, asset_id FROM viewer_leftover"
 
 @dataclass
 class Moving:
-    """A Site of many files under a parent shared with some guests."""
-
     database: Database
     access: Repository
     site: str
@@ -92,7 +85,6 @@ class Moving:
 
 @pytest.fixture(autouse=True)
 def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same pages on any machine, and a move of a few hundred files one that takes several."""
     monkeypatch.setattr(visibility_withdrawing, "TAKEN_IN_PLACE", 100)
     monkeypatch.setattr(
         visibility_withdrawing,
@@ -155,7 +147,6 @@ def _searched() -> AssetFilter:
 
 
 async def _kept(one: Moving, guest: Viewer) -> tuple[int, int]:
-    """How many of the moved files the guest's sort keys and own words still hold."""
     asked = json.dumps(sorted(one.files))
     slot = await one.database.fetch_one(viewer_words.SLOT_OF, (guest.id,))
     assert slot is not None
@@ -165,7 +156,6 @@ async def _kept(one: Moving, guest: Viewer) -> tuple[int, int]:
         (guest.id, asked),
     )
     words = await one.database.fetch_one(
-        # One of a fixed set of tables, named by a slot the module checks.
         # nosemgrep: sift-no-string-built-sql
         "SELECT COUNT(*) AS n FROM "  # noqa: S608
         + viewer_words.table(int(slot["slot"]))
@@ -179,7 +169,6 @@ async def _kept(one: Moving, guest: Viewer) -> tuple[int, int]:
 async def _wall(
     access: Repository, guest: Viewer, sort: str, asset_filter: AssetFilter = NO_FILTER
 ) -> set[str]:
-    """Every file a wall shows, page after page, its total the same number."""
     shown: list[str] = []
     while True:
         page = await access.visible_assets(
@@ -192,7 +181,6 @@ async def _wall(
 
 
 async def _agree(one: Moving, guest: Viewer) -> set[str]:
-    """The files the guest has now, everything a screen reads of them saying the same."""
     theirs = await _rows(one.database, guest)
     moved = theirs & one.files
     assert await _wall(one.access, guest, "relevance", _searched()) == moved
@@ -200,7 +188,6 @@ async def _agree(one: Moving, guest: Viewer) -> set[str]:
     assert kept is not None and kept.count == len(moved)
     for sort in THEIR_ORDERS:
         assert await _wall(one.access, guest, sort) == theirs, sort
-    # A count is never over what they are shown; a file given back is counted by its page.
     assert (await one.access.visible_counts(guest))[0] <= len(theirs)
     columns = await one.access.facet_columns(guest, ("sites",), limit=200)
     offered = {value.value: value.count for value in columns["sites"]}
@@ -213,7 +200,6 @@ async def _agree(one: Moving, guest: Viewer) -> set[str]:
 
 
 async def _whole(one: Moving) -> None:
-    """Nothing left to page, and every stored answer, sort key and word as one made afresh."""
     await _to_the_end(one.database)
     for guest in one.guests:
         columns = await one.access.facet_columns(guest, ("sites",), limit=200)
@@ -261,7 +247,6 @@ async def test_five_guests_lose_a_moves_files_a_page_a_write_and_are_never_shown
     with monkeypatch.context() as patched:
         _after_each_write(moving.database, patched, look)
         await _press(moving, None)
-    # Everything is gone once the press ends, and no write took more than its page.
     assert not any(had.values())
     assert most_taken == _PAGE * _FIVE
     pages = 0
@@ -283,14 +268,13 @@ async def test_guests_a_move_leaves_nothing_have_their_counts_dropped_and_no_fil
     kept = "SELECT COUNT(*) AS n FROM viewer_entity_counts WHERE user_id = ?"
 
     async def held(statement: str) -> list[int]:
-        # nosemgrep: sift-no-string-built-sql (the two texts above)
+        # nosemgrep: sift-no-string-built-sql
         rows = [await moving.database.fetch_one(statement, (one.id,)) for one in moving.guests]
         return [int(row["n"]) for row in rows if row is not None]
 
     assert await held(owed) == [len(moving.files)] * _FIVE and all(await held(kept))
     while await moving.database.fetch_one(visibility_deferred.NEXT_FILING) is not None:
         await visibility_refill.next_page(moving.database)
-    # More counts than one write may drop: left to the pages that fold them.
     with monkeypatch.context() as patched:
         patched.setattr(visibility_owing, "COUNTS_DROPPED", 0)
         assert not await visibility_refill._drop_emptied(
@@ -301,7 +285,6 @@ async def test_guests_a_move_leaves_nothing_have_their_counts_dropped_and_no_fil
         assert (await held(owed)).count(0) == (await held(kept)).count(0) == dropped
         for guest in moving.guests:
             assert await _over(moving.database, guest.id) == []
-    # Given back before the pages end, they are counted as anything shared is.
     await _press(moving, moving.parent)
     await _whole(moving)
 
@@ -335,7 +318,6 @@ async def test_each_guest_is_told_once_by_the_page_that_takes_the_last_file(
     with monkeypatch.context() as patched:
         _after_each_write(moving.database, patched, look)
         await _press(moving, None)
-    # Several pages, then the write that records the move.
     assert left == sorted(left, reverse=True) and left.count(0) == 2 and len(left) > 3
 
 
@@ -401,7 +383,6 @@ async def test_a_take_stopped_between_pages_is_told_by_the_pages_that_give_the_f
 async def test_the_write_that_records_the_move_leaves_the_sort_keys_and_words_to_the_pages(
     moving: Moving,
 ) -> None:
-    """Made without the press's pages, the move still takes every file in its own write."""
     steps = 0
 
     def counted() -> int:
@@ -413,8 +394,6 @@ async def test_the_write_that_records_the_move_leaves_the_sort_keys_and_words_to
         await connection.set_progress_handler(counted, 100)
         await connection.execute(_MOVE_SITE, (None, moving.site))
         await connection.set_progress_handler(lambda: 0, 0)
-    # About 350 steps a pair taken (50 of them the file noted for a guest's App History), and 90
-    # more for its keys alone where they go in the write.
     pairs = len(moving.files) * _FIVE
     assert steps * 100 / pairs < 390, steps * 100 / pairs
     left = {(str(row[0]), str(row[1])) for row in await moving.database.fetch_all(_LEFT)}
@@ -444,7 +423,6 @@ async def test_a_move_put_back_before_the_pages_end_gives_every_file_back_with_i
         await _agree(moving, moving.guests[0])
     for guest in moving.guests:
         assert await _agree(moving, guest) == moving.files
-    # Taken again, and nothing of it is left behind.
     await _press(moving, None)
     await _whole(moving)
     assert await _agree(moving, moving.guests[0]) == set()
@@ -475,7 +453,6 @@ async def test_a_file_given_back_another_way_keeps_its_keys_and_words_when_the_p
 
 
 async def test_a_page_reads_the_verdict_again_before_it_clears_anything(moving: Moving) -> None:
-    """A pair listed while the file is theirs is let off the list with its keys and words kept."""
     guest, (one, *_more) = moving.guests[0], sorted(moving.files)
     async with moving.database.write() as connection:
         await connection.execute(
@@ -537,11 +514,9 @@ async def test_a_stop_before_the_pages_end_is_finished_by_the_next_start(
         with structlog.testing.capture_logs() as said:
             await again.initialize_schema()
         if not recorded:
-            # The start files none of it itself: what is left is the pages', as after the press.
             assert await again.fetch_one(visibility_deferred.NEXT_FILING) is not None
             for guest in moving.guests:
                 assert not await _rows(again, guest) & moving.files
-        # What the pages still owe is no fault: nothing is written again whole.
         assert not [line for line in said if str(line["event"]).endswith(".rebuilt")]
         moving.database, moving.access = again, _access(again, tmp_path)
         for _again in range(2):
@@ -584,7 +559,6 @@ async def test_a_folder_leaving_a_shared_one_is_taken_first_and_a_move_nobody_lo
             async with withdrawn_first(database, FOLDER, folder, to), database.write() as made:
                 await made.execute(_MOVE_FOLDER, (to, folder))
         taken = [line for line in said if line["event"] == "visibility.withdrawn"]
-        # Back under the shared folder the guest only gains, and has none to take.
         assert [line["files"] for line in taken] == ([len(files)] if to == top else [])
         assert not files & await _rows(database, guest)
         await _to_the_end(database)
@@ -625,7 +599,6 @@ async def test_a_move_past_the_most_kept_reads_what_waits_a_page_a_write(
     database = moving.database
     folder, _parent, top, files = await _folder(database)
     await _press(moving, None)
-    # As many moves kept as may be, all but the first of a thing no file reads.
     await database.execute(
         "WITH RECURSIVE more(seq) AS (SELECT 2 UNION ALL SELECT seq + 1 FROM more WHERE seq < ?)"
         " INSERT INTO visibility_move (kind, object_id, seq, after, was, waits)"
@@ -650,11 +623,9 @@ async def test_a_move_past_the_most_kept_reads_what_waits_a_page_a_write(
     if stopped:
         assert waiting[-1] == len(moving.files) - 2 * _PAGE
     else:
-        # Nothing of the first move is left to the write that records the second.
         *read, recorded = waiting
         assert all(was - now <= _PAGE for was, now in pairwise(read)) and read[-1] == 0
         assert recorded == len(files) and _read_first(said) == [7]
-        # Read and no more: what each was counted by is kept for the pages that move the counts.
         kept = await database.fetch_all("SELECT DISTINCT asset_id FROM visibility_members")
         assert moving.files <= {str(row[0]) for row in kept}
         assert await database.fetch_one("SELECT 1 FROM visibility_move WHERE kind = 'folder'")
@@ -679,10 +650,9 @@ async def test_a_move_put_back_and_a_save_that_moves_nothing_read_nothing_first(
 async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_row_again(
     moving: Moving,
 ) -> None:
-    """The steps to visibility 42, viewer_words 3 and viewer_orders 2."""
     async with moving.database.write() as connection:
         for name in ("viewer_words_shown", "viewer_words_unshown", "viewer_orders_unshown"):
-            # nosemgrep: sift-no-string-built-sql (a literal trigger name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute("DROP TRIGGER " + name)
         await visibility._drop_triggers(connection)
         await connection.execute("DROP TABLE viewer_leftover")
@@ -708,8 +678,6 @@ async def test_a_library_from_before_takes_the_new_triggers_without_writing_a_ro
 async def test_a_library_from_a_version_that_kept_other_triggers_counts_as_before(
     moving: Moving, version: int, step: Callable[[Connection], Awaitable[None]], said: str
 ) -> None:
-    """The step alone leaves this build's triggers, a start from its version runs it, and nothing
-    stored is rebuilt."""
     async with moving.database.write() as connection:
         with structlog.testing.capture_logs() as logged:
             await visibility._drop_triggers(connection)
@@ -727,12 +695,10 @@ async def test_a_library_from_a_version_that_kept_other_triggers_counts_as_befor
     await _whole(moving)
 
 
-#: Every kind a write asks about: the ones with a page, and a mark on one file.
 _ASKED = (*FILED, "loop")
 
 
 async def _shown_each(one: Moving) -> dict[tuple[str, str], frozenset[str]]:
-    """Which of the guests each thing is shown to, as a write asks it, where any is."""
     database, guests = one.database, {guest.id for guest in one.guests}
     rows = await database.fetch_all("SELECT DISTINCT kind, object_id FROM viewer_entity_counts")
     told = {}
@@ -745,7 +711,6 @@ async def _shown_each(one: Moving) -> dict[tuple[str, str], frozenset[str]]:
 
 
 async def _filed(database: Database) -> None:
-    """The pages that give back what a User is still shown another way; the counts stay owed."""
     while await database.fetch_one(visibility_deferred.NEXT_FILING) is not None:
         await visibility_refill.next_page(database)
 
@@ -806,7 +771,6 @@ async def test_a_folder_moved_out_of_a_shared_one_is_told_to_who_saw_it_and_nobo
         changes.listens(None)
     assert await database.fetch_all("SELECT 1 FROM visibility_owing")
     assert not await _rows(database, lost[0]) & files and files <= await _rows(database, shown)
-    # The pages tell each who lost it; the move itself, whoever is still shown it.
     assert told == {
         **{one.id: (About.LIBRARY, About.TAKEN) for one in lost},
         shown.id: (About.ARRIVALS,),

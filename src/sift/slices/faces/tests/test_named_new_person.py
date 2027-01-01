@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person made by typing a new name while naming faces is part of that naming: one Undo."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.slices.faces.tests.test_routes import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_routes import (  # noqa: F401
     Scene,
     app,
     client,
@@ -23,7 +22,6 @@ from sift.testing.auth import hide_for_caller
 
 
 def _read(client: TestClient, statement: str, *given: object) -> list[tuple[object, ...]]:  # noqa: F811
-    """Rows on a connection of this helper's own, as `test_routes.write` writes them."""
 
     async def run() -> list[tuple[object, ...]]:
         database = Database(db_path(client), readers=1)
@@ -37,7 +35,6 @@ def _read(client: TestClient, statement: str, *given: object) -> list[tuple[obje
 
 
 def _named_anew(client: TestClient, scene: Scene) -> tuple[str, str]:  # noqa: F811
-    """A face named with a name nobody has, and the receipt of it."""
     turn_on(client)
     sign_in(client)
     answer = client.post(
@@ -199,7 +196,6 @@ def test_a_new_name_is_handed_what_a_pack_held_for_it(client: TestClient, scene:
         " AND d.queue = 'identified'",
         person,
     )
-    # What a pack gave is not lost to an Undo of something else: the person stays.
     assert client.post(f"/api/workbench/decisions/{receipt}/undo").json()["said"] == _PACK
 
 
@@ -207,7 +203,6 @@ def test_a_hidden_persons_name_typed_for_a_face_makes_a_person_of_their_own(
     client: TestClient,  # noqa: F811
     scene: Scene,  # noqa: F811
 ) -> None:
-    """While Hidden is locked the name is free: answered as a new one, the hidden person untouched."""
     turn_on(client)
     sign_in(client)
     held = client.post("/api/people", json={"name": "Odo Venn"})

@@ -4,11 +4,6 @@ import { flushSync, mount, unmount } from 'svelte';
 import PastSwaps from './PastSwaps.svelte';
 import { RE_ASKED_EVERY_MS, asTheFeed, jobChanges } from '$lib/library/changes.svelte';
 
-/*
- * Settings > Swaps > Past swaps: every swap that has ended, newest first, a page at a time, each
- * opening its receipt under its row.
- */
-
 vi.mock('$lib/components/swap/swap', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	pastSwaps: vi.fn()
@@ -85,7 +80,6 @@ describe('past Swaps', () => {
 		await draw();
 		expect(read).toHaveBeenCalledWith(0, 25);
 		const text = said();
-		// The name alone in the cell; the device code is in its tooltip.
 		expect(text).toContain('Hollis');
 		expect(text).not.toContain('Hollis (ABCD-EFGH)');
 		expect(text).toContain('Sent');
@@ -95,7 +89,6 @@ describe('past Swaps', () => {
 		expect(text).toContain('5 files, 4.0 MB');
 		expect(text).toContain('You ended the');
 		expect(text).toContain('Done. Undone');
-		// A page of 25 holds them all: no pager.
 		expect(host.querySelector('nav')).toBeNull();
 	});
 

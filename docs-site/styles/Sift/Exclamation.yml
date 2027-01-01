@@ -1,4 +1,3 @@
-# No exclamation points. The docs are not promotional text.
 extends: existence
 message: "Leave out the exclamation point in '%s'."
 level: error

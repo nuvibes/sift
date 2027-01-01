@@ -12,8 +12,6 @@
 
 <script lang="ts">
 	/* WHY NOT BITS-UI: it has no such primitive; the sheet itself is the library's or Drawer's. */
-	/* The head every sheet from the foot wears. It drags the sheet, and a stroke down it closes it,
-	   as Close does. The presses are out of the Tab order, so a sheet still opens with the focus on what it holds. */
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
 	import PressSize from './PressSize.svelte';
@@ -21,18 +19,12 @@
 	import Tooltip from './Tooltip.svelte';
 
 	interface Props {
-		/** Whose sheet it is. */
 		title: string;
 		onclose: () => void;
-		/** Back to the rows this sheet's own rows were opened from. */
 		onback?: () => void;
-		/** Whether the sheet is open: one on its way out takes no stroke. */
 		live?: boolean;
-		/** It stays up while its work runs, so there is no Close. */
 		held?: boolean;
-		/** It opens at half its height where it is tall, and is pulled up for the rest. */
 		half?: boolean;
-		/** The title as a heading, for a sheet named by one; else the sheet carries its own name. */
 		heading?: Snippet;
 	}
 
@@ -70,7 +62,6 @@
 </div>
 
 <style>
-	/* The head drags the sheet, and leaves the finger to script. */
 	.menu-sheet-head {
 		position: relative;
 		display: flex;
@@ -81,7 +72,6 @@
 		touch-action: none;
 	}
 
-	/* At half its height the whole sheet is dragged, and what it holds scrolls once it is up. */
 	:global([data-sheet-at='half'] *) {
 		touch-action: pan-x;
 	}

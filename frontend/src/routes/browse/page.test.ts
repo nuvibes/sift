@@ -1,4 +1,3 @@
-/* The Files wall's address: the old `?account=` word moved to `?username=`, nothing else touched. */
 import { describe, expect, it } from 'vitest';
 
 import { load } from './+page';

@@ -1,5 +1,3 @@
-/* The lookalikes are asked for when their place comes near the screen, once per file. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LooksLikeThis from './LooksLikeThis.svelte';
@@ -23,7 +21,6 @@ vi.mock(import('$lib/settings-ui/settings'), async (importOriginal) => ({
 }));
 vi.mock('$lib/player/asset-view', () => ({ showStranger: vi.fn() }));
 
-/* One observer stood in for: the test says when the place is near the screen. */
 const watched: { tell: (near: boolean) => void }[] = [];
 class FakeObserver {
 	#callback: IntersectionObserverCallback;
@@ -62,7 +59,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/* The answer's promise settled and drawn. */
 async function settled() {
 	for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
 	flushSync();

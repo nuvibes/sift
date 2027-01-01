@@ -1,5 +1,3 @@
-/* What a change on the Tasks pane sends, and a link to a setting its task's answer hides. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -19,7 +17,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, post: vi.fn() }
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
-/* The import stages' counts and folders are proved beside `Importing`; here they never answer. */
 vi.mock('$lib/library/importing', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/importing')>()),
 	fetchBuildSheet: () => new Promise(() => {}),

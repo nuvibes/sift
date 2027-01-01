@@ -1,10 +1,3 @@
-/*
- * A refused PIN leaves the box open.
- *
- * A prompt that disappears on a wrong PIN reads as the app having taken it and then shown nothing.
- * The message and the shake are worth nothing if the thing carrying them is gone before either can
- * be read.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -32,9 +25,6 @@ function open(reason?: string): void {
 	flushSync();
 }
 
-/* `.pin-box input` rather than `input.pin`: the field is the shared `PinBox`, whose digits are
-   cells over one hidden input. `.pin-box` is that component's own root class; the input inside it is
-   the one everything here types into. */
 function pinBox(): HTMLInputElement {
 	const box = document.querySelector('.pin-box input') as HTMLInputElement | null;
 	if (!box) throw new Error('the prompt is not on screen');
@@ -51,7 +41,6 @@ async function type(value: string): Promise<void> {
 async function press(): Promise<void> {
 	const form = document.querySelector('form') as HTMLFormElement;
 	form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-	// Two turns: the unlock resolves, then the state it set is rendered.
 	await Promise.resolve();
 	await Promise.resolve();
 	flushSync();
@@ -84,15 +73,7 @@ describe('the PIN prompt', () => {
 	});
 
 	it('does not let Enter press Cancel', async () => {
-		/* The refusal above is only worth anything if the box is still there to carry it, by the
-		 * keyboard too. A button in a form with no type is a SUBMIT button, and implicit
-		 * submission (Enter in the field) activates the first one in the form, which is Cancel.
-		 * So Enter would dismiss the box and send the request anyway: a lone 401 in the console and
-		 * nothing on screen. Pressing Show would be fine, which would make it look like the app
-		 * eating a wrong PIN rather than the keyboard taking a different path from the mouse.
-		 *
-		 * Asserted on the type rather than by pressing Enter, because jsdom does not implement
-		 * implicit submission: a test that pressed Enter would pass on the broken version. */
+		// quirk: jsdom does not press a form's first button when Enter is hit in a field
 		open();
 
 		const buttons = [...document.querySelectorAll('form button')];
@@ -112,8 +93,6 @@ describe('the PIN prompt', () => {
 	});
 });
 
-/* Asked so an Undo can put a file back, the prompt says what the PIN is for: "Unlock Hidden"
-   would read wrong over a press that meant "put it back". Its own reason otherwise. */
 describe('what the prompt says it is for', () => {
 	it('says its own reason when nothing is waiting on it', () => {
 		open();

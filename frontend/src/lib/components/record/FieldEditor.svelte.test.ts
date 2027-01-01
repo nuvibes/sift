@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A list whose order is stored can be put in order.
- *
- * A song's artists are credited in the order the recording names them, and that order is what the
- * song's save sends. A list marked `ordered` in the registry offers Move up and Move down on each
- * entry, refused at its ends; a list whose order means nothing (other names) offers neither.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { FieldDescription } from '$lib/entity/records.svelte';

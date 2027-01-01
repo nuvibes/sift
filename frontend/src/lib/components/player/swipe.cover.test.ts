@@ -1,4 +1,3 @@
-/* The click a stroke may leave is swallowed for a moment, and a later one is a click again. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { swipeBetween } from './swipe';
 

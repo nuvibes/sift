@@ -1,5 +1,3 @@
-/* A detail page on its way draws the shape of what its address asks for. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

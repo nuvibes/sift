@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* How many cards are picked, beside an entity page's tab words, and the press that clears them;
-	 * it reads the address itself and draws nothing while nothing is picked. */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Button from '$lib/components/common/Button.svelte';
@@ -11,11 +9,9 @@
 	const picks = $derived(picksOf(page.url));
 	const count = $derived(picks.length);
 
-	/* The names, for the tooltip. */
 	const said = $derived(picks.map((one) => one.name).join(', '));
 
 	function clear() {
-		// In place, like a pick: a pick is not a place to go Back to, and neither is taking them off.
 		void goto(clearPicks(page.url), { replace: true, reset: false });
 	}
 </script>
@@ -31,7 +27,6 @@
 {/if}
 
 <style>
-	/* In the tab row, after the words, with the row's own gap before it. */
 	.picked-filter {
 		display: inline-flex;
 		align-items: center;

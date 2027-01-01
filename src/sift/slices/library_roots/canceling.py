@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an ended walk still owes the files it took in: their probes and their search entries."""
 
 from __future__ import annotations
 
@@ -19,15 +18,10 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: The re-asks a cancel started, held until they end.
 _ASKING: set[asyncio.Task[None]] = set()
 
 
 async def ask_again_after_cancel(one: _ScanPass, error: BaseException) -> None:
-    """What only the running claim knows when it stops: the probes it had not handed out, the read
-    a cancel cut off after its rows were written, the files the search was not told of. What the
-    rows hold is asked again where the walk's row is canceled (`owed_after_a_cancel`). A walk held
-    or failed hands out what it took in since its last checkpoint, as the checkpoint would have."""
     context = one.context
     if context.stopping() != STOP_TO_CANCEL:
         if isinstance(error, Exception):
@@ -49,17 +43,12 @@ async def ask_again_after_cancel(one: _ScanPass, error: BaseException) -> None:
 async def owed_after_a_cancel(
     queue: JobQueue, content: ContentStore, reindexer: ReindexSeam, job_id: str
 ) -> None:
-    """A settle listener for walks: a walk canceled wherever it was (running, or waiting after a
-    restart) has every probe it handed out, and the files a cut claim took in past its mark, asked
-    again from its rows, off the call that canceled it. Reads the cancel took by name are left to
-    the next scan, which asks for every file never read."""
     task = asyncio.ensure_future(_owed_from_the_rows(queue, content, reindexer, job_id))
     _ASKING.add(task)
     task.add_done_callback(_ASKING.discard)
 
 
 async def asked() -> None:
-    """Wait for every re-ask a cancel started."""
     await asyncio.gather(*_ASKING)
 
 
@@ -74,8 +63,6 @@ async def _owed_from_the_rows(
     await reindexer.index_now(past_the_mark)
     owed = set(past_the_mark)
     offset = 0
-    # Every probe the walk handed out, whatever its state: the cancel lands in chunks, so a page of
-    # canceled ones read now would miss the chunks still to come. A read one is let go below.
     while True:
         page = await queue.list(
             parent_id=job_id, job_type=PROBE, limit=MAX_PAGE_SIZE, offset=offset
@@ -95,8 +82,6 @@ async def _owed_from_the_rows(
 async def owed_by_an_earlier_claim(
     context: JobContext, root_id: str, reindexer: ReindexSeam
 ) -> None:
-    """What the claim a restart cut short took in past its last checkpoint, for a walk that ends
-    before it can decide again: their probes asked for and the search told."""
     owed = await _taken_past_the_mark(context.queue, context.content, context.job.id, root_id)
     await reindexer.index_now(owed)
     asked = await _probes_asked_again(context.queue, context.content, sorted(set(owed)))
@@ -106,8 +91,6 @@ async def owed_by_an_earlier_claim(
 async def _taken_past_the_mark(
     queue: JobQueue, content: ContentStore, job_id: str, root_id: str
 ) -> list[str]:
-    """The files a cut claim may have taken in past the plan's mark: its read steps within
-    `RECHECKED` of it, as the resume decides again, those with a place now."""
     from sift.slices.library_roots.scan_pass import RECHECKED
 
     steps, settled = await queue.plan_of(job_id)
@@ -121,7 +104,6 @@ async def _taken_past_the_mark(
 
 
 async def _probes_asked_again(queue: JobQueue, content: ContentStore, owed: list[str]) -> int:
-    """A scan-only probe for each of these never read, a page to a read; how many were asked."""
     payloads: list[dict[str, object]] = []
     for at in range(0, len(owed), PLAN_WRITE_BATCH):
         page_of = owed[at : at + PLAN_WRITE_BATCH]

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The store's reads a pass pages through and a scan asks of places: the files lacking a product,
-page by page and as a kept count, the files whose every copy is gone, the pictures of an archive,
-and the kept counts' refusals (a column no mark watches, a fold too far behind, a build that
-fails)."""
 
 from __future__ import annotations
 
@@ -31,7 +27,6 @@ async def _place(
     status: str = "present",
     asset_id: str | None = None,
 ) -> tuple[str, str]:
-    """A file at this path (a picture of `archive` when named); its id and its place's id."""
     if asset_id is None:
         asset_id = new_id()
         await database.execute(
@@ -64,7 +59,6 @@ async def test_the_lacking_pages_walk_until_kept_and_then_read_the_kept_rows(
 
     first = await content_store.lacking_page(thumbs, limit=5)
     assert (first.ids, first.done) == ([files[0], files[2]], True)
-    # A file given its picture since it was counted is decided again as it is now.
     await _picture(temp_db, files[2], DerivativeKind.THUMB)
     again = await content_store.lacking_page(thumbs, limit=5)
     assert again.ids == [files[0]]
@@ -110,7 +104,6 @@ async def test_an_archive_s_pictures_move_with_it_keeping_their_ids(
     picture, _ = await _place(
         temp_db, library_root, "set/shoot.zip/01.png", archive="set/shoot.zip"
     )
-    # A neighbour whose name only starts the same, and a plain file under the old path's folder.
     await _place(temp_db, library_root, "set/shoot.zip2/01.png", archive="set/shoot.zip2")
     await _place(temp_db, library_root, "set/other.png")
 
@@ -320,8 +313,6 @@ async def test_a_count_not_kept_beside_one_far_behind_is_built_and_both_then_ans
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The fold waits for every count asked together, so the missing one is built first: else a
-    screen asking the two reads "still counting" for as long as it asks."""
     monkeypatch.setattr(backlog, "READ_MOST_MARKS", 1)
     kept = content_store._kept
     old, new = Term("a.probed_at IS NOT NULL"), Term("a.media_type = 'video'")

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Work a person started and is watching is not held by a pause of every task pressed after it:
-the pause holds everything else, a pause naming that work still holds it, and Resume is exact."""
 
 from __future__ import annotations
 
@@ -65,7 +63,6 @@ async def test_a_paused_queue_still_runs_the_watched_work_waiting_and_nothing_el
 
 @pytest.mark.integration
 async def test_watched_work_is_taken_while_every_worker_is_busy(job_queue: JobQueue) -> None:
-    """A place of its own: work a person is watching never waits behind other work."""
     release = asyncio.Event()
     began = asyncio.Event()
 
@@ -81,7 +78,6 @@ async def test_watched_work_is_taken_while_every_worker_is_busy(job_queue: JobQu
     await pool.start()
     try:
         await asyncio.wait_for(began.wait(), EVENTUALLY_SECONDS)
-        # Older than the watched work, and still not what the kept worker takes.
         other = await job_queue.enqueue("plain_kind", {"n": 2})
         waiting = await job_queue.enqueue("watched_kind", {})
         await wait_for_state(job_queue, waiting, JobState.DONE)

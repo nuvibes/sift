@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The client of a request, the act it stamps, and a User's own history paused and cleared."""
 
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel import client, use_history
 from sift.kernel.client import UNKNOWN, Client, client_of, device_from, kind_from, new_device
 from sift.kernel.db import Connection, Database
@@ -26,8 +25,6 @@ USER = "u-stamped"
 
 @dataclass
 class _Asked:
-    """A request as `client_of` reads it: headers and cookies."""
-
     headers: Mapping[str, str] = field(default_factory=dict)
     cookies: Mapping[str, str] = field(default_factory=dict)
 
@@ -62,7 +59,6 @@ async def test_entered_is_the_requests_own_and_none_outside_one() -> None:
         client.enter(Client("phone", "a-device-of-sixteen"))
         return client.current()
 
-    # Each request is served in a task of its own, so what one enters the next never reads.
     assert await asyncio.create_task(served(), context=contextvars.Context()) == Client(
         "phone", "a-device-of-sixteen"
     )
@@ -117,7 +113,6 @@ async def test_an_act_of_sifts_own_is_stamped_with_nothing(database: Database) -
 
 
 async def test_the_workbench_step_adds_the_two_columns_once(temp_db: Database) -> None:
-    # The table before the two columns, with the actor, verb and User the later steps index.
     async with temp_db.write() as connection:
         await connection.execute(
             "CREATE TABLE workbench_decisions (id TEXT PRIMARY KEY, queue TEXT NOT NULL,"

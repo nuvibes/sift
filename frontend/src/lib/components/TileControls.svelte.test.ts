@@ -13,14 +13,6 @@ import {
 	tileMarks
 } from '$lib/grid/tile-marks.svelte';
 
-/* The controls, in the place they actually live: over a tile.
- *
- * Tested here rather than in isolation because the thing worth asserting is an interaction between
- * two components. The tile opens the player when it is clicked, and the controls sit on top of it,
- * so a heart that lets its click through starts playing the clip it was meant to favorite, and
- * neither component can be shown to prevent that on its own.
- */
-
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 
@@ -32,7 +24,6 @@ afterEach(() => {
 
 const ITEM = { id: 'asset-1', media_type: 'video', duration_ms: 5000 };
 
-/** A tile whose overlay holds one real control. */
 function renderTile(control: 'heart' | 'stars', handlers: Record<string, unknown>) {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -47,7 +38,6 @@ function renderTile(control: 'heart' | 'stars', handlers: Record<string, unknown
 	}) as Record<string, unknown>;
 	flushSync();
 
-	// Mounted into the overlay the tile drew, which is where the real one goes.
 	const slot = host.querySelector('.planted') as HTMLElement;
 	const component = control === 'heart' ? Heart : RatingChip;
 	const props = control === 'heart' ? { favorite: false } : { rating: null };
@@ -69,14 +59,6 @@ describe('a control drawn over a tile', () => {
 	});
 
 	it('does not open the player when the rating mark is pressed', () => {
-		/*
-		 * The mark opens `RatingChoices`, where the number is picked (and asserted, in
-		 * `RatingChoices.svelte.test.ts`). What this test holds is that a control drawn on a tile
-		 * is not also a press of the tile.
-		 *
-		 * `.mark` and not `.chip .body`: the rating is the star beside the heart on every surface,
-		 * with no pill.
-		 */
 		const onopen = vi.fn();
 		const onchange = vi.fn();
 		renderTile('stars', { onopen, onchange });
@@ -87,8 +69,6 @@ describe('a control drawn over a tile', () => {
 	});
 
 	it('puts the overlay beside the tile button rather than inside it', () => {
-		// A button inside a button is not valid markup, browsers disagree about what it means, and
-		// the tile's own handler would swallow every press meant for a control.
 		renderTile('heart', {});
 
 		const button = host.querySelector('button.tile') as HTMLElement;
@@ -136,11 +116,6 @@ describe('what the overlay is drawn on', () => {
 });
 
 describe('the rating a tile reports', () => {
-	/*
-	 * A rating is stored out of ten and drawn on the account's scale, and this badge converts like
-	 * `RatingChip` and `RatingChoices` do; drawing the stored value against a fixed "out of 5"
-	 * would show a four-star file as `8 of 5`.
-	 */
 	function badge(rating: number | null): HTMLElement | null {
 		host = document.createElement('div');
 		document.body.append(host);
@@ -169,7 +144,6 @@ describe('the rating a tile reports', () => {
 	});
 
 	it('rounds up, so a stored seven is four stars and not three', () => {
-		// Seven of ten is nearer four than three, and the same rule every other surface uses.
 		ratingScale.stars = 5;
 
 		expect(badge(7)?.textContent).toBe(`4${String.fromCharCode(9733)}`);
@@ -183,17 +157,10 @@ describe('the rating a tile reports', () => {
 	});
 
 	it('draws no badge at all for a file nobody has rated', () => {
-		// Absent rather than a dash: the wall is for skimming, and a mark that means "no opinion"
-		// on every unrated tile is a mark on almost every tile.
 		expect(badge(null)).toBeNull();
 	});
 });
 
-/*
- * The heart and the rating, resting-first: the bottom row's half of the rule the corner marks
- * follow (see `Tile.svelte.test.ts`). A heart waiting for the hover keeps its space, so drawn first
- * it would hold a gap open in front of a rating drawn always.
- */
 describe('the bottom row at rest', () => {
 	afterEach(() => tileMarks.forget());
 

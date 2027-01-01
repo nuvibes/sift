@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Several folders picked on Browse, picked as every wall picks (`TileGesture`) and told one thing
- * together through the same rows and writes as `Settings > Folders` (`pickedFolderVerbs`). */
 
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
@@ -25,14 +23,10 @@ import {
 import type { Folder } from './tree';
 
 interface Around {
-	/** Every folder this screen knows, by id. */
 	folder: (id: string) => Folder | undefined;
-	/** A ZIP file drawn among them, by the key it is picked by (`zipKey`). */
 	zip: (id: string) => Zip | undefined;
-	/** The folders drawn, in their order: what a run and a menu's targets resolve against. */
 	drawn: () => string[];
 	share: (folders: Folder[]) => void;
-	/** Read the folders again after a press that changed them. */
 	reload: () => Promise<void>;
 }
 
@@ -55,13 +49,10 @@ export class BrowseFolderPicks {
 		};
 	}
 
-	/** What a row's menu acts on: everything picked when the row is, that row alone otherwise. */
 	targets(id: string): string[] {
 		return actsOn(this.selection, id, this.#around.drawn());
 	}
 
-	/** The rows for several picked folders, or only the one a ZIP file shares with a folder where
-	 *  one is among them. */
 	verbs(ids: string[]): Verb[] {
 		const zips = ids.flatMap((id) => this.#around.zip(id) ?? []);
 		if (zips.length > 0) {
@@ -98,7 +89,6 @@ export class BrowseFolderPicks {
 		return [create, ...rows, swapVerb(inSwap, () => this.swap(ids))];
 	}
 
-	/* After a press over the picks: they are let go and the folders read again. */
 	#settled(pressed: Promise<unknown>): void {
 		void pressed.then(() => {
 			this.selection.clear();
@@ -106,7 +96,6 @@ export class BrowseFolderPicks {
 		});
 	}
 
-	/** Offer the folders in a swap, opening swap mode, or take them all back out of it. */
 	swap(ids: readonly string[]): void {
 		const inSwap = ids.every((id) => swapMode.has('folder', id));
 		if (!swapMode.on) swapMode.enter();
@@ -127,7 +116,6 @@ export class BrowseFolderPicks {
 		);
 	}
 
-	/* One write a folder, said in one toast that names what stayed (`hideFoldersWith`). */
 	#hide(ids: string[], wanted: boolean): Promise<unknown> {
 		return setHidden(ids, wanted, {
 			noun: 'folder',

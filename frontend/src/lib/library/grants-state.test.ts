@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Grants } from './grants-state.svelte';
 
-/* Handing a folder over, from the page's side. */
-
 const originalFetch = globalThis.fetch;
 
 function serve(handlers: Record<string, () => Response>) {
@@ -31,7 +29,6 @@ afterEach(() => {
 });
 
 describe('in a browser', () => {
-	/* Not a missing feature. */
 	it('cannot add a folder', () => {
 		expect(new Grants().canAdd).toBe(false);
 	});

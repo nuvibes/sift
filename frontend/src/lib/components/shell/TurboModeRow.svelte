@@ -1,12 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it draws only the live queue's state, at the top of More.
-
-	 * The rail's leaf and bolt on a phone, which has no rail: a row at the top of More, the phone's
-	 * list of everything the rail does not put on a tab.
-	 *
-	 * A row rather than the bare glyph, because a finger never sees a tooltip. Drawn in exactly the
-	 * states the rail draws the glyph in (`turbo-mode.ts`), dimmed as the rail dims it.
-	 */
+	/* NOT ON THE GALLERY: it draws only the live queue's state, at the top of More. */
 	import ActionRow from '$lib/settings-ui/ActionRow.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {
@@ -45,7 +38,6 @@
 {/if}
 
 <style>
-	/* The press's glyph as on the rail, the leaf green and the bolt yellow; the words keep their ink. */
 	.turbo-mode-row > :global(.row > .control > .press > .btn > .icon) {
 		color: var(--sift-ok);
 	}

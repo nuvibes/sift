@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* A harness for the selection bar with six named verbs, a group among them and a door for the
-	   rest, split by the shared rule the way every bar splits its list. Snippets cannot be handed to
-	   `mount` from a test file, so the bar is drawn here. */
 	import ActionBar from './ActionBar.svelte';
 	import VerbButtons from './VerbButtons.svelte';
 	import VerbMore from './VerbMore.svelte';

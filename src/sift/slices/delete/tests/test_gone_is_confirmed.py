@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The disk says "not there" of a file that is there: Sift looks again, and forgets nothing."""
 
 from __future__ import annotations
 
@@ -11,7 +10,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.slices.delete import service, unlinking

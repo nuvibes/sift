@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Counts the areas whose decisions still show the words they were stored with. It may only fall.
-
-A decision is worded when SHOWN, by the area that wrote it (`kernel.workbench.Words`, read in
-`kernel/access/worded.py`); an area with no `worded` shows its stored titles for good, stale names
-and retired words included. Every reverser class (answering `pictures_of` and `reverse`) that
-cannot word is counted against `STILL_STORED`; a rise or a fall fails. Read from source, base
-classes in the same module counting for their subclasses.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +12,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SLICES = REPO / "src" / "sift" / "slices"
 
-#: How many reverser classes still show their decisions' stored titles. May only fall.
 STILL_STORED = 11
 
 
@@ -39,7 +30,6 @@ def _methods(node: ast.ClassDef) -> set[str]:
 def _answers(
     classes: dict[str, ast.ClassDef], name: str, seen: frozenset[str] = frozenset()
 ) -> set[str]:
-    """What one class answers, with what every base defined in the same module answers."""
     node = classes.get(name)
     if node is None or name in seen:
         return set()
@@ -51,12 +41,6 @@ def _answers(
 
 
 def reversers(root: Path = SLICES, base: Path = REPO) -> dict[str, bool]:
-    """Every concrete reverser class under the slices, and whether it can word its decisions.
-
-    Keyed `path::Class`. A class is a reverser when it, or a base defined in the same module,
-    answers both `pictures_of` and `reverse`; it words when it or such a base answers `worded`.
-    Protocols and underscored bases are the shape rather than an area, and are not counted.
-    """
     found: dict[str, bool] = {}
     for path in sorted(root.rglob("*.py")):
         if "tests" in path.parts:
@@ -91,8 +75,6 @@ def test_the_areas_showing_stored_titles_only_fall() -> None:
 
 
 def test_the_gate_reads_a_known_positive(tmp_path: Path) -> None:
-    """The counting rule, on a module that holds one of each: a gate that silently matched
-    nothing would pass forever."""
     area = tmp_path / "area"
     area.mkdir()
     (area / "queue.py").write_text(

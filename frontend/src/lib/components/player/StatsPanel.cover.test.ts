@@ -1,4 +1,3 @@
-/* Stats that did not reach the clipboard are never said to be copied. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import StatsPanel from './StatsPanel.svelte';

@@ -1,5 +1,3 @@
-// What `check_status_words.js` refuses, as a function of one string, for the unit suite.
-
 import { loadVocabulary } from './vocabulary.js';
 
 /** @returns {any} `status_words` in the vocabulary file. */
@@ -14,14 +12,10 @@ const CLAUSE = /\s\u2014\s|,\s|:\s/;
 export function stateSaid(text) {
 	const clause = text.trim().replace(/\.$/, '').split(CLAUSE)[0] ?? '';
 	const word = clause.replace(COUNT, '').trim();
-	// A word alone is a state only as a label writes one, with its capital: "sent" alone is a key.
 	return word === clause && !/^[A-Z]/.test(word) ? '' : word.toLowerCase();
 }
 
-/**
- * The retired word `text` says in place of a decided one, or null; `where` is its file under src.
- *
- * @param {string} text
+/** @param {string} text
  * @param {string} where
  * @returns {{ word: string, instead: string } | null}
  */

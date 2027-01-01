@@ -14,9 +14,6 @@ import {
 	type PickedAt
 } from '$lib/library/folders-picked';
 
-/* Several folders told one thing from `Settings > Folders`: what each press reaches, how many
- * writes go at once, and the one sentence a press earns. */
-
 const shown = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: shown } }));
 const post = vi.hoisted(() => vi.fn());
@@ -27,7 +24,6 @@ vi.mock('$lib/api/client', async (actual) => ({
 }));
 vi.mock('$lib/components/swap/swap', () => ({ setKeptFromSwaps: vi.fn() }));
 
-/* Music holds Live; Films stands alone. */
 const PARENTS: Record<string, string | null> = { music: null, live: 'music', films: null };
 const NAMES: Record<string, string> = { music: 'Music', live: 'Live', films: 'Films' };
 const at: PickedAt = {
@@ -60,7 +56,6 @@ describe('a parent picked with its own subfolder', () => {
 			query: { scan_only: true }
 		});
 		expect(lastToast().message).toBe('Checking Music and Films for new files');
-		// Each folder is a link, in the words around it.
 		expect(shown.mock.calls.at(-1)?.[0]).toEqual([
 			'Checking ',
 			thing('folder', 'music', 'Music'),

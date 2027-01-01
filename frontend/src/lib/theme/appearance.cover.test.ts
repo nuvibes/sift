@@ -1,5 +1,3 @@
-/* The units and the clock: read once for an account, never carried over to the next, and a choice
- * put back where it was refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK_KEY, clock } from '$lib/shell/clock.svelte';
 import { appearance, IMPORTING_TILES_KEY, UNITS_KEY } from './appearance.svelte';

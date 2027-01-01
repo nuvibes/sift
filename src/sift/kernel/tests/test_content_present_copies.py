@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The present copies' index: built new, added by the version 33 step, and the one the files stored
-more than once are listed from, so that statement walks the index and never the location rows."""
 
 from __future__ import annotations
 

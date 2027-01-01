@@ -2,11 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* An act applied from the selection bar or from the right-click menu over a selection leaves
- * nothing behind: the whole menu chain closes and the selection lets go, so the bar goes with it.
- * A multi-pick (a right press in a list) keeps both until its menu closes; a refused write keeps
- * the selection for another try. */
-
 const ASSETS = [
 	{ id: 'a1', media_type: 'video', width: 1920, height: 1080, duration_ms: 95_000 },
 	{ id: 'a2', media_type: 'video', width: 1080, height: 1920, duration_ms: 30_000 },
@@ -26,7 +21,6 @@ const COLLECTIONS = [
 	{ id: 'c2', name: 'Winter', item_count: 0 }
 ];
 
-/** The wall and its writes; `refuse` answers the collection write with a server error. */
 async function serve(page: Page, refuse = false): Promise<void> {
 	await page.route('**/api/assets?*', (route) =>
 		route.fulfill({
@@ -67,14 +61,12 @@ async function serve(page: Page, refuse = false): Promise<void> {
 const bar = (page: Page) => page.getByRole('region', { name: 'Selection' });
 const list = (page: Page) => page.locator('.pick');
 
-/** Nothing of any menu left on screen: no menu, no flyout, no clear sheet taking the next press. */
 async function noMenuLeft(page: Page): Promise<void> {
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	await expect(page.getByRole('dialog', { name: 'Rating' })).toHaveCount(0);
 	await expect(page.locator('.page-shield')).toHaveCount(0);
 }
 
-/** The act is over: no menu, and the selection and its bar gone with it. */
 async function letGo(page: Page): Promise<void> {
 	await noMenuLeft(page);
 	await expect(bar(page)).toBeHidden();
@@ -103,8 +95,6 @@ async function barCollection(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
-	/* Another spec's first folder starts a benchmark on the shared server, and its toast can cover
-	   a menu's row here. */
 	await page.route('**/api/performance/benchmark', (route) =>
 		route.request().method() === 'GET'
 			? route.fulfill({
@@ -135,7 +125,6 @@ test('the bar: a right press in the list stays for more, and lets go when closed
 	await barCollection(page);
 	await list(page).getByRole('menuitemcheckbox', { name: 'Summer' }).click({ button: 'right' });
 	await list(page).getByRole('menuitemcheckbox', { name: 'Winter' }).click({ button: 'right' });
-	/* A multi-pick being made: the list and the selection both stand. */
 	await expect(list(page).getByRole('menuitemcheckbox', { name: 'Winter' })).toBeVisible();
 	await expect(bar(page)).toContainText('3 files selected');
 	await page.keyboard.press('Escape');
@@ -150,7 +139,6 @@ test('the bar: a refused pick keeps the selection for another try', async ({ pag
 	await list(page).getByRole('menuitemcheckbox', { name: 'Summer' }).click();
 	await answered;
 	await noMenuLeft(page);
-	/* The refusal is said as a toast, and the picks stand to be tried again. */
 	await expect(page.locator('.toast.error')).toBeVisible();
 	await expect(bar(page)).toContainText('3 files selected');
 });
@@ -191,8 +179,6 @@ test('right-click on the selection: a rating closes the chain and lets go', asyn
 	await letGo(page);
 });
 
-/* The same over a wall of entities, against the real server. */
-
 async function made(page: Page, path: string, data: object): Promise<string> {
 	const me = await page.request.get('/api/auth/me');
 	const token = (await me.json()).csrf_token as string;
@@ -206,7 +192,6 @@ async function pickTwoPeople(page: Page): Promise<string[]> {
 	const names = [`Aaa menu ${stamp} one`, `Aaa menu ${stamp} two`];
 	for (const name of names) await made(page, '/api/people', { name, vault: false });
 	await page.goto('/people');
-	// Narrowed to the two: other runs' People can fill the wall's first page.
 	await page.getByRole('searchbox', { name: 'Search People' }).fill(`Aaa menu ${stamp}`);
 	await expect(page.locator('.card')).toHaveCount(names.length);
 	for (const name of names) {
@@ -237,8 +222,6 @@ test('right-click on picked People: a rating closes the chain and lets go', asyn
 	await noMenuLeft(page);
 	await expect(bar(page)).toBeHidden();
 });
-
-/* An act that answers lets go only once it worked: Run task, then Don't enrich. */
 
 test('the bar: Run task on a selection closes the chain and lets go once started', async ({
 	page

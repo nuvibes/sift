@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an admin wrote in a Details field (a tag's description included) reaches no guest.
-
-A marked word is written into every such column, then every route a guest may GET is called as a
-guest and the word is looked for in each answer; a guest's search for it finds nothing. The text
-goes through one door (`kernel.wire.AdminNote` and `ReaderRecord`), and the last three cases fail
-when a column, a record field or a wire field of that sort appears without going through it.
-"""
 
 from __future__ import annotations
 
@@ -41,10 +34,8 @@ from tests.gates.test_authz_matrix import MATRIX, fill, seed_the_library
 
 pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
-#: Found in no seeded name, path or word, so a hit is the notes and nothing else.
 MARK = "Qzvxnotemark"
 
-#: Every column holding what an admin wrote about a thing: (table, column).
 NOTES_COLUMNS = frozenset(
     {
         ("people", "notes"),
@@ -56,7 +47,6 @@ NOTES_COLUMNS = frozenset(
     }
 )
 
-#: Written out, one per column, so no statement is built from a name.
 _MARKING = (
     "UPDATE people SET notes = ?",
     "UPDATE sites SET notes = ?",
@@ -66,7 +56,6 @@ _MARKING = (
     "UPDATE assets SET details = ?",
 )
 
-#: Every column of every table called one of the three names, read off the schema itself.
 _NAMED_SO = """
 SELECT m.name AS table_name, c.name AS column_name
   FROM sqlite_master m JOIN pragma_table_info(m.name) c
@@ -110,7 +99,6 @@ def test_no_route_a_guest_may_read_carries_an_admins_notes(noted: TestClient) ->
         if MARK.encode() in response.content:
             leaked.append(address)
     assert not leaked, f"a guest is sent an admin's notes by {leaked}"
-    # Not a walk past refusals: most of what a guest may read answered.
     assert answered > 100
 
 
@@ -124,7 +112,6 @@ def test_a_guests_search_never_matches_on_notes(noted: TestClient) -> None:
 
 
 def test_a_guest_is_not_told_of_the_fields_only_an_admin_reads(noted: TestClient) -> None:
-    """So no page draws an empty Details row for a guest, nor an Add for it."""
     _sign_in(noted, "guest")
     subjects = noted.get("/api/records/fields").json()["subjects"]
     keys = {(subject, one["key"]) for subject, listed in subjects.items() for one in listed}
@@ -135,7 +122,6 @@ def test_a_guest_is_not_told_of_the_fields_only_an_admin_reads(noted: TestClient
 
 
 def test_an_admin_is_still_sent_them(noted: TestClient) -> None:
-    """The control: the marked word is there to be found, and the door opens for an admin."""
     _sign_in(noted, "admin")
     for address in (
         f"/api/people/{A_PERSON}/notes",
@@ -147,7 +133,6 @@ def test_an_admin_is_still_sent_them(noted: TestClient) -> None:
 
 
 def test_every_notes_column_is_one_the_door_covers(noted: TestClient) -> None:
-    """A new column called notes, details or description is either covered or said not to be."""
     db_path = noted.app.state.database.path  # type: ignore[attr-defined]
 
     async def named_so() -> set[tuple[str, str]]:
@@ -193,7 +178,6 @@ def _through_the_door(model: type[BaseModel], name: str) -> bool:
 
 
 def test_every_answer_carrying_notes_sends_them_through_the_door(noted: TestClient) -> None:
-    """Every response model, nested ones too, with a text called notes or details, or a record."""
     assert isinstance(noted.app, FastAPI)
     seen: set[type[BaseModel]] = set()
     waiting = [
@@ -202,7 +186,6 @@ def test_every_answer_carrying_notes_sends_them_through_the_door(noted: TestClie
         if isinstance(route, APIRoute)
         for model in _models(route.response_model)
     ]
-    # Not a walk of nothing: every answer model of the app, nested ones too.
     assert len(waiting) > 300
     open_doors: list[str] = []
     while waiting:

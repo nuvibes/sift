@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which merged-away thing an alias came from, and who that keeps the alias from.
-
-A merge leaves the name that goes, and every alias it had, on the one kept. `merged_from` is the ids
-they came from, oldest first, and NULL on an alias somebody wrote. An alias is held while any thing
-it came from is: from a User who had that thing in Hidden, while Hidden is locked, and from a guest
-it was never shown to.
-"""
 
 from __future__ import annotations
 
@@ -22,16 +15,13 @@ from sift.kernel.db import Connection, Database, Row
 from sift.kernel.migrations import column_exists
 from sift.kernel.sql_splice import splice
 
-#: A LIKE pattern's escaped wildcard.
 _BACKSLASHED = re.compile(r"\\(.)")
 
-#: Each kind whose aliases a merge moves: their table, and the column naming the one they are on.
 TABLES: Final = {
     "person": ("people_aliases", "person_id"),
     "site": ("site_aliases", "site_id"),
 }
 
-# `held` 2 is a guest the thing was never shown to, so no unlocking of theirs brings its name back.
 _HELD = """({{ALIAS}}.merged_from IS NOT NULL AND EXISTS (
   SELECT 1 FROM json_each({{ALIAS}}.merged_from) src
     JOIN gone_from_hidden went
@@ -42,14 +32,10 @@ _HELD = """({{ALIAS}}.merged_from IS NOT NULL AND EXISTS (
 
 
 def alias_held(kind: str, alias: str) -> str:
-    """Whether the alias row `alias` is held from the reader, as a clause binding `:viewer` and
-    `:reveal_named`. Both arguments are SQL."""
     return splice(_HELD, KIND=kind, ALIAS=alias)
 
 
 def reader(viewer: Viewer | None) -> dict[str, object]:
-    """What `alias_held` binds for this viewer. With none, which is Sift itself and tells nobody, no
-    alias is held."""
     if viewer is None:
         return {"viewer": "", "reveal_named": 1}
     return {"viewer": viewer.id, "reveal_named": 1 if viewer.show_hidden else 0}
@@ -67,12 +53,10 @@ _CARRY: Final = {
 
 
 async def carry(connection: Connection, kind: str, losing: str) -> None:
-    """The aliases of one being merged away say so, before they move."""
     await connection.execute(_CARRY[kind], {"losing": losing})
 
 
 def came_from(losing: str) -> str:
-    """`merged_from` for the name of the one going."""
     return json.dumps([losing])
 
 
@@ -87,7 +71,6 @@ _SET: Final = {
 
 
 async def start(connection: Connection) -> None:
-    """Catalog step 101: the column, and what an alias came from as far as History says."""
     for kind, (table, _owner) in TABLES.items():
         if not await column_exists(connection, table, "merged_from"):
             await connection.execute(_ADD[kind])
@@ -109,7 +92,6 @@ _HELD_FROM: Final = {
 
 
 async def held_from(database: Database, viewer: Viewer, kind: str, of: str) -> frozenset[str]:
-    """The aliases on this one that are held from this viewer, for an answer read without them."""
     if kind not in TABLES:
         return frozenset()
     rows = await database.fetch_all(_HELD_FROM[kind], {**reader(viewer), "of": of})
@@ -127,11 +109,6 @@ _ALL_HELD = splice(
 
 
 async def not_found_by(database: Database, viewer: Viewer, text: str | None) -> tuple[Where, ...]:
-    """The condition that keeps the words typed from finding a file by an alias held from this
-    viewer, or none where no such alias holds one of them.
-
-    One index row answers every User, so a held alias is in it. A word that could be found in one
-    has to be found on the file somewhere else too."""
     likes, globs = (json.loads(one) if one else [] for one in fts_patterns(text))
     short = json.loads(fts_contains(text) or "[]")
     if not (likes or globs or short):
@@ -140,7 +117,6 @@ async def not_found_by(database: Database, viewer: Viewer, text: str | None) -> 
     if not rows:
         return ()
     held = {str(row["id"]): str(row["alias"]).casefold() for row in rows}
-    # Of a word with a letter outside ASCII, which the two sides fold apart, nothing is ruled out.
     asked = [
         *(f"G{one}" for one in globs),
         *(
@@ -169,8 +145,6 @@ _WRITTEN_AGAIN = splice(
 async def written_again(
     connection: Connection, viewer: Viewer | None, *, on: str, alias: str
 ) -> Row | None:
-    """An alias this viewer cannot be told a person already has, written by them: it is theirs to
-    see from now on, as one somebody wrote. The row, or None where it was not held from them."""
     bound = {**reader(viewer), "on": on, "alias": alias}
     rows = list(await connection.execute_fetchall(_WRITTEN_AGAIN, bound))
     return rows[0] if rows else None

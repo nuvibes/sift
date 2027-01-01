@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A name two things share is counted, for anybody but an admin, once from their own files: the
-same counts an admin's statement gives over those files, at a cost the files they are not shown
-never move, and that does not multiply their files by the names shared."""
 
 from __future__ import annotations
 
@@ -31,8 +28,6 @@ from sift.kernel.tests.test_access_column_scope import _STATISTICS, _file, _file
 from sift.testing.fixtures import Actors, hide
 from sift.testing.steps import Counted
 
-#: The kinds whose names repeat: how one is made on a Site of its own, and how a file is put under
-#: it. A tag's name is unique, so no two share one.
 _MADE = {
     "photo_sets": "INSERT INTO photo_sets (id, name, created_at) VALUES (?1, ?2, 0)",
     "collections": "INSERT INTO collections (id, name, created_at) VALUES (?1, ?2, 0)",
@@ -71,8 +66,6 @@ async def _put(db: Database, column: str, thing: str, files: Sequence[str]) -> N
 class _Files:
     root: str
     shown: list[str]
-    #: Never shared with the guest; `last` sorts after every other file and is under a thing from
-    #: the start, so a read never once ends on the end of a table.
     kept: list[str]
     last: str
 
@@ -81,7 +74,6 @@ class _Files:
 async def files(
     access: Repository, actors: Actors, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> _Files:
-    """The library, its Photo Sets read as they are until their counts by name are whole."""
     monkeypatch.setattr(visibility_by_media, "RUN_FILLS", False)
     await temp_db.execute("UPDATE visibility_by_set_name SET upto = '', done = 0")
     root = new_id()
@@ -104,7 +96,6 @@ async def _share(access: Repository, actors: Actors, shown: Sequence[str]) -> No
 async def _read(
     db: Database, viewer: Viewer, column: str, term: Where | None = None, hidden_only: bool = False
 ) -> tuple[int, list[tuple[str, int]], list[str]]:
-    """The column's steps, its rows and the statements asked for it."""
     counted = Counted(db.path)
     try:
         rows = await FileReads(cast(Any, counted), cast(Any, None)).facet_counts(
@@ -121,14 +112,11 @@ async def _read(
 
 
 async def _as_admins_ask(db: Database, statement: str, viewer: Viewer, **asked: Any) -> list[Any]:
-    """An admin's own statement asked of `viewer`'s rows: what the turned one must answer."""
     bound = {"viewer": viewer.id, "limit": 200, "reveal": 0, "reveal_named": 0, "hidden_only": 0}
     return [tuple(row) for row in await db.fetch_all(statement, bound | asked)]
 
 
 async def _names_shared(db: Database, column: str, files: _Files) -> None:
-    """`Reef` on a thing the guest sees part of, one they see whole and one they see none of, a
-    file under two of them wherever the kind allows; `kelp` spelled two ways; one name alone."""
     shown, kept = files.shown, files.kept
     twice = [] if column == "songs" else shown[2:4]
     await _thing(db, column, "Reef", [*shown[0:4], *kept[0:5]])
@@ -151,7 +139,6 @@ async def test_a_shared_name_counts_a_guests_files_once_as_the_admins_statement_
     _, named, texts = await _read(temp_db, actors.guest, column)
 
     assert counts_first(STORED_COLUMNS[column]) in texts
-    # Seven files under the two they see, one of them hidden; none of the kept nine.
     kelp = {("Kelp", 5)} if column == "usernames" else {("Kelp", 2), ("kelp", 3)}
     assert set(named) == {("Reef", 6), ("Dune", 2)} | kelp
     for viewer in (actors.guest, actors.admin):
@@ -163,7 +150,6 @@ async def test_a_shared_name_counts_a_guests_files_once_as_the_admins_statement_
                     temp_db, counts_first(STORED_COLUMNS[column]), viewer, **asked
                 )
                 assert turned == every, (viewer.role, asked)
-    # Hidden open, the hidden file is counted; asked for alone, it is all there is.
     opened = replace(actors.guest, show_hidden=True)
     assert ("Reef", 7) in (await _read(temp_db, opened, column))[1]
     assert (await _read(temp_db, opened, column, hidden_only=True))[1] == [("Reef", 1)]
@@ -186,14 +172,11 @@ async def test_kept_files_under_a_shared_name_cost_a_guest_nothing_and_are_never
         await _put(temp_db, column, second, more[1::2])
         assert await _read(temp_db, actors.guest, column) == before
 
-    # An admin, shown the kept files, reads and counts them.
     after = await _read(temp_db, actors.admin, column)
     assert after[0] > admin[0] and after[1] == [("Reef", 69)]
 
 
 async def _under(db: Database, thing: str, files: _Files) -> tuple[Where, Any]:
-    """One Site or person over every file shown and the last kept one, and a way to put more
-    files under it: the Site through one within it."""
     top, within = new_id(), new_id()
     if thing == "person":
         await db.execute("INSERT INTO people (id, name, created_at) VALUES (?, 'Juno', 0)", (top,))
@@ -227,7 +210,6 @@ async def test_a_shared_name_under_one_thing_costs_a_guest_nothing_for_the_kept_
     statement = BY_THING_COLUMNS[thing]["collections"]
     before = await _read(temp_db, actors.guest, "collections", term)
     assert counts_first(statement) in before[2]
-    # The first two are not under it, and the fourth is in both.
     assert before[1] == [("Reef", 6)]
     asked = {"thing": term.values[0]}
     assert await _as_admins_ask(temp_db, statement, actors.guest, **asked) == before[1]
@@ -242,7 +224,6 @@ async def test_a_shared_name_under_one_thing_costs_a_guest_nothing_for_the_kept_
 
 
 async def _pairs(db: Database, column: str, names: str, files: Sequence[str]) -> None:
-    """Two things of each name, one file under each."""
     for name, one, other in zip(names, files[::2], files[1::2], strict=True):
         await _thing(db, column, name, [one])
         await _thing(db, column, name, [other])
@@ -258,8 +239,6 @@ async def test_a_guests_cost_never_multiplies_their_files_by_the_names_shared(
     column: str,
     statistics: str,
 ) -> None:
-    """Eleven more shared names cost what they cost whether the guest is shown 24 files or 72,
-    and eleven more after them no more again: their files are walked once, and so are the names."""
     await _told(temp_db, statistics)
 
     async def steps() -> int:
@@ -272,15 +251,13 @@ async def test_a_guests_cost_never_multiplies_their_files_by_the_names_shared(
     bare = await _files(temp_db, files.root, 48)
     await _share(access, actors, bare)
     twelve_over_more = await steps()
-    added = f"DELETE FROM {column} WHERE name > 'a'"  # noqa: S608 (one of the four keys above)
+    added = f"DELETE FROM {column} WHERE name > 'a'"  # noqa: S608
     # nosemgrep: sift-no-string-built-sql
     await temp_db.execute(added)
     one_over_more = await steps()
 
-    # Less than one step a file more, where a walk for each name is several for each of them.
     assert (twelve_over_more - one_over_more) - (twelve_names - one_name) < len(bare)
 
-    # The names alone, over the same files: twice as many added cost at most a little over twice.
     await _pairs(
         temp_db, column, "bcdefghijkl", files.shown[2:] if column != "songs" else bare[:22]
     )
@@ -299,7 +276,6 @@ async def test_a_column_no_two_things_share_a_name_in_reads_no_file(
     column: str,
     seen: int,
 ) -> None:
-    """Whether the guest is shown one thing of the kind or none, more files cost nothing."""
     await _thing(temp_db, column, "Reef", [*files.shown[:seen], files.last])
     before = await _read(temp_db, actors.guest, column)
     assert before[1] == ([("Reef", seen)] if seen else [])
@@ -308,7 +284,6 @@ async def test_a_column_no_two_things_share_a_name_in_reads_no_file(
 
 
 async def test_a_statement_written_another_way_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A changed statement stops at its first read, never reads the files nobody showed them."""
     told = STORED_COLUMNS["photo_sets"]
     turn = counts_first.__wrapped__
     with pytest.raises(ValueError, match="shared name's count"):

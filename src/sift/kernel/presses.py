@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who pressed a pass over one file, kept as a `pressed` act in the ledger.
-
-Written in the transaction that marks a pressed one-file job done, as job rows are pruned."""
 
 from __future__ import annotations
 
@@ -24,7 +21,6 @@ VERB: Final = "pressed"
 PASSES: Final = "passes"
 BEGAN: Final = "began"
 
-#: Whether the file and user still exist, a guard on the write; nothing of the file is read.
 _BOTH_THERE: Final = (
     "SELECT EXISTS (SELECT 1 FROM assets WHERE id = ?)"  # nosemgrep: sift-no-asset-sql-outside-kernel
     " AND EXISTS (SELECT 1 FROM users WHERE id = ?) AS there"
@@ -33,8 +29,6 @@ _BOTH_THERE: Final = (
 
 @dataclass(frozen=True, slots=True)
 class Pressed:
-    """A pressed one-file job: the file, the passes it ran, who pressed, and when it began."""
-
     asset_id: str
     passes: tuple[str, ...]
     user_id: str
@@ -44,7 +38,6 @@ class Pressed:
 def pressed_job(
     job_type: str, payload: Mapping[str, Any], user_id: str | None, started_at: int | None
 ) -> Pressed | None:
-    """What a job records as pressed, or None where nobody pressed it or it is not one file."""
     asset_id = payload.get("asset_id")
     if user_id is None or not isinstance(asset_id, str) or not asset_id:
         return None
@@ -60,7 +53,6 @@ def pressed_job(
 
 
 async def record_pressed(connection: Connection, pressed: Pressed, *, finished_at: int) -> None:
-    """Write one job's press on its file as one act, inside the caller's transaction."""
     rows = list(await connection.execute_fetchall(_BOTH_THERE, (pressed.asset_id, pressed.user_id)))
     if not rows or not rows[0]["there"]:
         return
@@ -74,7 +66,6 @@ async def record_pressed(connection: Connection, pressed: Pressed, *, finished_a
     )
 
 
-#: The old per-pass record, read once by the step that retires it.
 _KEPT_BEFORE: Final = (
     "SELECT p.asset_id AS asset_id, p.pass AS pass, p.user_id AS user_id,"
     " p.started_at AS started_at, p.finished_at AS finished_at,"
@@ -82,7 +73,6 @@ _KEPT_BEFORE: Final = (
     " FROM pass_presses p ORDER BY p.finished_at, p.asset_id, p.user_id, p.pass"
 )
 
-#: Written as `record_event` writes them, keeping each press's own moment.
 _CARRIED: Final = (
     "INSERT INTO workbench_decisions"
     " (id, queue, user_id, title, detail, payload, decided_at, verb, actor_kind, actor_id)"
@@ -95,7 +85,6 @@ _CARRIED_SUBJECT: Final = (
 
 
 async def carry_into_the_ledger(connection: Connection) -> int:
-    """Write each old press as the act it is and drop the old table; safe to run again."""
     if not await table_exists(connection, "pass_presses"):
         return 0
     carried = 0

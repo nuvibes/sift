@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A query parameter no route declares is discarded in silence, and takes its test with it.
-
-FastAPI throws away parameters a handler does not name, so a test asking for a narrowed page gets
-the whole population and can still pass. The names are read from the schema the client is generated
-from. The media grid's routes read their raw query as the search LANGUAGE, so there a name is
-checked against what the parser recognises.
-"""
 
 from __future__ import annotations
 
@@ -27,11 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "sift"
 SCHEMA = ROOT / "frontend" / "openapi.json"
 
-#: The methods a test calls a route with, plus `request`, which takes the verb as its first word.
 _VERBS = {"get", "post", "put", "patch", "delete", "head", "options"}
 
-#: Routes that read the raw query string as a search query: `/api/loops` takes the bar's filters
-#: on its files' facets, and a collection's contents take them over its arrangement.
 _QUERY_LANGUAGE = {
     "/api/assets",
     "/api/assets/facets",
@@ -41,17 +31,14 @@ _QUERY_LANGUAGE = {
     "/api/collections/{collection_id}/items",
 }
 
-#: Keeping a selection reads the same language, to keep what a wall shows.
 _KEEPS_A_SELECTION = ("POST", "/api/selections")
 
 
 def _recognised_filters() -> set[str]:
-    """Every name the query language answers to, read from the parser's enum."""
     return {"q"} | {field.value for field in Field} | set(ALIASES)
 
 
 def declared_parameters(schema: dict[str, object]) -> dict[tuple[str, str], set[str]]:
-    """Every query parameter each route declares, keyed by verb and path template."""
     found: dict[tuple[str, str], set[str]] = {}
     paths = schema["paths"]
     assert isinstance(paths, dict)
@@ -67,8 +54,6 @@ def declared_parameters(schema: dict[str, object]) -> dict[tuple[str, str], set[
 
 
 def template_of(literal: str, templates: list[str]) -> str | None:
-    """The route template a literal path belongs to: a literal segment beats a placeholder, as in
-    the router (`/api/assets/random` is its own route), not ordering by length."""
     literal = literal.split("?", 1)[0].rstrip("/") or "/"
     for template in sorted(templates, key=lambda one: (one.count("{"), -len(one))):
         pattern = (
@@ -85,7 +70,6 @@ def template_of(literal: str, templates: list[str]) -> str | None:
 
 
 def _keys_sent(node: ast.Call, literal: str) -> set[str]:
-    """The query keys one request call sends, from `params={...}` and from the address itself."""
     keys: set[str] = set()
     for keyword in node.keywords:
         if keyword.arg == "params" and isinstance(keyword.value, ast.Dict):
@@ -100,7 +84,6 @@ def _keys_sent(node: ast.Call, literal: str) -> set[str]:
 
 
 def requests_in(text: str) -> list[tuple[int, str, str, set[str]]]:
-    """Every request in one file whose verb, address and query keys are all literal."""
     found: list[tuple[int, str, str, set[str]]] = []
     for node in ast.walk(ast.parse(text)):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
@@ -162,8 +145,6 @@ def test_every_query_parameter_a_test_sends_is_one_its_route_reads() -> None:
 
 
 def test_the_filter_engine_knows_every_parameter_of_the_reads_that_hand_it_their_address() -> None:
-    """It refuses a name it does not know, so a parameter declared here and missing there would
-    empty a wall; one it knows that no route declares would be dropped in silence again."""
     declared = declared_parameters(json.loads(SCHEMA.read_text(encoding="utf-8")))
     own = {"/api/loops": LOOPS_OWN, "/api/selections": {NAMED}}
     reads = [("GET", one) for one in sorted(_QUERY_LANGUAGE)] + [_KEEPS_A_SELECTION]
@@ -174,11 +155,7 @@ def test_the_filter_engine_knows_every_parameter_of_the_reads_that_hand_it_their
     assert beside == BESIDE_FILTERS
 
 
-# --- the check can fail ------------------------------------------------------------------------
-
-
 def test_a_parameter_no_route_declares_is_found() -> None:
-    """A check that has never failed is indistinguishable from one that cannot."""
     planted = 'client.get("/api/jobs", params={"job_type": "probe"})\n'
 
     (found,) = requests_in(planted)
@@ -187,8 +164,6 @@ def test_a_parameter_no_route_declares_is_found() -> None:
 
 
 def test_a_parameter_written_into_the_address_is_read_too() -> None:
-    """Half the suite writes the query into the address rather than passing a dictionary, and a
-    check that only read one of the two spellings would be blind to the other."""
     planted = 'client.get("/api/jobs?job_type=probe&limit=2")\n'
 
     (found,) = requests_in(planted)
@@ -197,8 +172,6 @@ def test_a_parameter_written_into_the_address_is_read_too() -> None:
 
 
 def test_a_request_made_through_request_is_read() -> None:
-    """The authorization sweep calls every route this way, and it is the one place in the suite
-    where the verb is a value rather than the name of the method."""
     planted = 'client.request("DELETE", "/api/jobs", params={"type": "probe"})\n'
 
     (found,) = requests_in(planted)
@@ -221,7 +194,6 @@ def test_a_request_with_no_query_at_all_is_not_reported() -> None:
 
 
 def test_an_address_built_from_a_variable_is_left_alone() -> None:
-    """It cannot be resolved to a route, and guessing would report working tests as broken."""
     assert requests_in('client.get(f"/api/jobs/{job_id}", params={"type": "probe"})\n') == []
 
 
@@ -229,16 +201,12 @@ def test_a_literal_path_is_matched_to_the_route_it_belongs_to() -> None:
     templates = ["/api/assets", "/api/assets/random", "/api/assets/{asset_id}"]
 
     assert template_of("/api/assets", templates) == "/api/assets"
-    # The one that matters: the placeholder spelling is the LONGER string, so a rule that took the
-    # longest match would read a route of its own as somebody else's id.
     assert template_of("/api/assets/random", templates) == "/api/assets/random"
     assert template_of("/api/assets/01HX", templates) == "/api/assets/{asset_id}"
     assert template_of("/api/nothing", templates) is None
 
 
 def test_the_query_language_names_are_read_from_the_parser() -> None:
-    """Written out by hand they would go stale in the direction of calling a working filter a
-    typo, which is the failure a list beside the thing it describes always has."""
     recognised = _recognised_filters()
 
     assert "q" in recognised

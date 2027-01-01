@@ -10,10 +10,6 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * The token is read from the address's fragment, which never reaches a server or its log, and
-	 * is taken off the address bar immediately so it is not left in the history.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
@@ -38,7 +34,6 @@
 
 	let token = '';
 	let username = $state<string | null>(null);
-	/* The link itself refused: used, old, or never whole. */
 	let gone = $state<string | null>(null);
 	let password = $state('');
 	let confirmation = $state('');

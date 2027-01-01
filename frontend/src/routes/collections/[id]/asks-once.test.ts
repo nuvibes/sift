@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * An answer of nothing is asked for once. The pager leaves with it, the body grows, and a page
- * holds more rows: asked again for them, the pager would come back, and so on without end.
- *
- * jsdom lays nothing out, so the body's height is worked out here as the frame does, with and
- * without the pager's band, and the observer is told whenever the page's elements change.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
@@ -46,11 +39,8 @@ vi.mock('$app/state', () => ({
 
 const Page = (await import('./+page.svelte')).default;
 
-/** What the pager's band takes of the window. */
 const BAND = 48;
 
-/* Windows, with what the rows above the body take of each, that hold another number of rows
-   without the pager than with it. */
 const WINDOWS = [
 	[1000, 588],
 	[1150, 538],
@@ -121,7 +111,6 @@ afterEach(() => {
 	session.viewer = undefined;
 });
 
-/** The page opened, and the reads made by the time it settled and as long again after. */
 async function readsOnOpening(): Promise<number[]> {
 	drawn = mount(Page, { target: host });
 	const seen: number[] = [];
@@ -150,7 +139,6 @@ it.each(WINDOWS)('in a window %i high, a search refused whole', async (tall, abo
 	};
 	expect(await readsOnOpening()).toEqual([1, 1]);
 	expect(host.textContent).toContain(REASON);
-	// A refused search is named, never called an empty wall.
 	expect(host.textContent).not.toContain('No files match');
 });
 

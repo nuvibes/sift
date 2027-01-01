@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rename, move and undo endpoints.
-
-Every route here changes a file somebody else put there, so every route here is admin-only and the
-server is what enforces it. None of them use `require_admin`, and that is deliberate: it
-answers before anything has looked at the asset, so a guest naming a file they are not allowed to
-see would be told "admins only", which confirms the file is there. The service settles visibility
-first and turns an invisible asset into a 404, and only then asks whether this user may organize
-it. Somebody who cannot see a file gets the same answer whether or not it exists.
-
-The folder move is the exception and takes `require_admin` directly. A folder id is not
-scoped to what a person can see in the way an asset is, and the route's own 404 covers the rest.
-"""
 
 from __future__ import annotations
 
@@ -91,18 +79,6 @@ def _mover(request: Request) -> Mover:
 
 
 def _refusal(error: OrganizeRefused | StoppedAnswering) -> HTTPException:
-    """Turn a refusal from the service into the right status, keeping its own sentence.
-
-    Three genuinely different answers, which a client acts on differently: 404 means there is
-    nothing there for you, 403 means you may not, and 409 means the request was reasonable but the
-    state of the disk says no: a read-only folder, a name already taken.
-
-    THE VAULT IS ASKED FIRST and answers 423, which is the one place the undifferentiated 404 is
-    deliberately relaxed. `kernel.reach.vault_locked` carries the whole argument for why telling
-    that one user gives nothing away; the short of it is that the vault conceals from onlookers
-    and never claimed to keep a secret from the person who locked it, and answering 404 tells them
-    their file has been deleted, which is a lie, and the more alarming one.
-    """
     if isinstance(error, StoppedAnswering):
         return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
     if isinstance(error, ConcealedByVault):
@@ -154,7 +130,6 @@ async def options(
             for one, why in located
         ]
     if len(located) > 1:
-        # A file in several places is organized one copy at a time: on offer when any copy is.
         free = any(why is None for _one, why in located)
         answer = Organizability(free, None if free else located[0][1])
     latest = await organizer.undoable(asset_id) if answer.can_organize else None
@@ -167,12 +142,7 @@ async def options(
     )
 
 
-# The body on these two is optional at this layer, and that is not laxity: it is what keeps the
-# order of the answers right. A required body is validated before the handler runs, so a caller who
-# may not touch this asset at all would be told their JSON was malformed: a different answer for a
-# well-formed request than for a broken one, from a route they are not allowed to use either way.
-# Absent, it reaches the service, which settles who is asking and what they can see before it looks
-# at what they sent, and an empty name is then refused in the same sentence as any other bad one.
+# quirk: FastAPI checks a required body before the route runs, and so before it can say who may ask
 
 
 @router.post("/assets/{asset_id}/rename", dependencies=[Depends(csrf_protect)])
@@ -192,7 +162,6 @@ async def rename(
                 actor=viewer,
                 location_id=body.location_id if body else None,
             )
-        # The name and the path are both indexed. Known by id, so it is rewritten now.
         await reindexer.touched(asset_id)
         return _done(organized)
     except (OrganizeRefused, StoppedAnswering) as refused:
@@ -201,22 +170,16 @@ async def rename(
 
 @dataclass
 class _Went:
-    """What a Move of several files came to, file by file."""
-
     moved: list[str] = field(default_factory=list)
-    #: The files that go to another disk, which a task moves.
     later: list[str] = field(default_factory=list)
     stayed: list[str] = field(default_factory=list)
-    #: The moves of `moved`, by id.
     moves: list[str] = field(default_factory=list)
     reason: str | None = None
-    #: The same of several files.
     reason_many: str | None = None
     locked: bool = False
 
 
 async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer) -> _Went:
-    """Each file moved now, or left for the task, or counted with the first reason it stayed."""
     went = _Went()
     for asset_id in dict.fromkeys(body.asset_ids):
         try:
@@ -246,7 +209,6 @@ async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer)
 async def _move_whole(
     mover: Mover, selections: Selections, selection: SelectionAsked, folder_id: str, *, by: Viewer
 ) -> str:
-    """A whole selection handed to the task; the task's id."""
     try:
         return await mover.queue_whole(selections, selection, folder_id, by=by)
     except OrganizeRefused as refused:
@@ -288,8 +250,6 @@ async def move_many(
         went = await _move_each(organizer, body, by=viewer)
     moved, later, stayed = went.moved, went.later, went.stayed
     if moved:
-        # The path is indexed as well as the name, so moving a file changes what finds it. Once
-        # for the whole selection rather than once per file.
         await reindexer.touched_many(moved)
     job_id = None
     if later:
@@ -461,16 +421,10 @@ async def undo(
     try:
         with waiting_for_held():
             organized = await organizer.undo(move_id, actor=viewer)
-        # Undo puts the file back at its old name, which is another change to indexed text.
         await reindexer.touched(organized.asset_id)
         return _done(organized)
     except (OrganizeRefused, StoppedAnswering) as refused:
         raise _refusal(refused) from refused
-
-
-# --- where a folder's files go once Sift has finished with them --------------------------------
-#
-# Admin at the door: a rule names two folders on the server's disks, and a guest learns no path.
 
 
 async def _view(
@@ -537,7 +491,7 @@ async def rule_into_sight(
     except RuleRefused as refused:
         raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
     if source is None:
-        return IntoSightView()  # nothing outside the library is held
+        return IntoSightView()
     answer = await sight_of_a_rule(
         database,
         library,
@@ -564,7 +518,6 @@ async def put_rule(
     try:
         target = await mover.rules.folder_at(body.target_path)
     except RuleRefused as refused:
-        # Named, so the sheet can offer to add the folder to the library and save again.
         raise HTTPException(
             status.HTTP_409_CONFLICT, str(refused), headers={"Sift-Field": "target_path"}
         ) from refused
@@ -616,7 +569,7 @@ async def change_folder_location(
 ) -> FolderLocationStarted:
     """Make a folder inside a library folder a library folder of its own at another place, its
     files moved there by a task; refused in one sentence where it can't go."""
-    if mover.changer is None:  # pragma: no cover - built with the mover at boot
+    if mover.changer is None:  # pragma: no cover
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that folder.")
     try:
         job_id = await mover.changer.start(folder_id, body.target, by=viewer.id)

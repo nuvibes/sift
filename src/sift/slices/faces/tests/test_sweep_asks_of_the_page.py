@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sweep asks of each page which of its files still want a look, and a queued scan asks again
-of its one file, so nothing already looked at under the settings is read or scanned twice."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ PAGE = 100
 
 
 async def _looked_at(service: FaceService, store: Store, asset_ids: list[str]) -> None:
-    """Each file looked at to the end under the settings in force, with no face in it."""
     configured = await service.configuration()
     record = PassRecord(
         status=ScanStatus.NO_FACES,
@@ -49,7 +46,6 @@ async def test_a_sweep_over_a_library_already_looked_at_reads_one_row_a_file(
     monkeypatch: pytest.MonkeyPatch,
     record_property: Callable[[str, object], None],
 ) -> None:
-    """Each page reads the scan rows of its own files, never every file looked at."""
     admin = await create_user(temp_db, Role.ADMIN)
     await _looked_at(service, store, await many_files(temp_db, library, FILES))
     read = 0
@@ -80,7 +76,6 @@ async def test_a_sweep_over_a_library_already_looked_at_reads_one_row_a_file(
 async def test_a_file_looked_at_under_the_settings_wants_no_second_look(
     service: FaceService, clip: Ingested
 ) -> None:
-    """Asked as `scan` would run: a deeper look than the one made still wants one."""
     assert await service.wants_a_look(clip.asset.id)
     await service.scan(clip.asset.id)
 

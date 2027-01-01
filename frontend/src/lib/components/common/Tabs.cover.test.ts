@@ -1,4 +1,3 @@
-/* A row of words drawn as one switch, and the rule under a filter's words. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -91,8 +90,6 @@ describe('a switch of words', () => {
 });
 
 describe('the rule under a filter of words', () => {
-	/* jsdom lays nothing out: each word sits 4 across and 2 down in its button, 60 wide and 20 tall,
-	   and the buttons stand 100 apart in the row, 5 down. */
 	beforeEach(() => {
 		const at = (one: HTMLElement) => tabs().findIndex((tab) => tab === one);
 		const laid = (name: string, read: (one: HTMLElement) => unknown) =>

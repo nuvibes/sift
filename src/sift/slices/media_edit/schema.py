@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The `produced_files` table: which file Sift made from which, and how.
-
-Removing the copy removes its row; removing the original leaves the row with no source.
-"""
 
 from __future__ import annotations
 
@@ -37,5 +33,4 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             await connection.execute(index)
 
 
-# SQLite resolves a foreign key's parent when a row is written, so table order does not matter.
 register_schema_initializer(COMPONENT, VERSION, initialize, baseline=1)

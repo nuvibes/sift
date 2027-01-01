@@ -5,14 +5,6 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import WaitingForYou from './WaitingForYou.svelte';
 import source from './WaitingForYou.svelte?raw';
 
-/*
- * The two numbers a person's page opens with: the faces named as them, whoever gave the name, and
- * the ones still waiting for an answer. What a beginner needs is whether Sift is asking anything.
- *
- * Short lines, with the sentences in tooltips. What is pinned is that nothing was dropped (each
- * number still says what kind of face it counts, on hover and on focus) and that both are links.
- */
-
 vi.mock('$lib/people/faces.svelte', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	identifiedForPerson: vi.fn()
@@ -29,11 +21,9 @@ beforeEach(() => {
 
 afterEach(() => {
 	host?.remove();
-	// A tooltip is portalled to the end of the document, so removing the host leaves it behind.
 	document.body.innerHTML = '';
 });
 
-/** The answer the server gives: all three counts on any page, whatever was filtered to. */
 function counts(found: {
 	confirmed: number;
 	matched: number;
@@ -48,7 +38,6 @@ function counts(found: {
 		matched: found.matched,
 		waiting: found.suggested,
 		unnamed_from_folder: found.unnamed ?? 0,
-		// The filtering's own number, which this strip must NOT read. See the ask below.
 		total: attribution === undefined ? 0 : 7
 	}));
 }
@@ -91,8 +80,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('counts the folder files whose face is still unnamed, and opens exactly those in Browse', async () => {
-		/* A folder's name filed them under this person and the face waits in an unnamed group, so
-		   neither number reaches it. The line is the way to them, on its own as well. */
 		counts({ confirmed: 0, matched: 0, suggested: 0, unnamed: 800 });
 
 		await draw();
@@ -105,8 +92,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('says the waiting one in the singular when there is one of it', async () => {
-		/* One press from empty is the state a person's page is most often looked at in, and "1 need
-		   your input" is the fault a plural with a number in front of it always makes. */
 		counts({ confirmed: 0, matched: 0, suggested: 1 });
 
 		await draw();
@@ -116,9 +101,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('keeps the sentence that says what each number is, one hover away', async () => {
-		/* In a tooltip rather than dropped. The block is 200 pixels wide under the cover, so nine
-		   lines of text is not a shape it can take, but "312 recognized" on its own does not say what
-		   kind of face that is, and that is the sentence's job. */
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
 		await draw();
@@ -144,7 +126,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('names the person in the sentences when it is told who they are', async () => {
-		/* The first name on the line, the whole name in the sentence. */
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 		document.body.innerHTML = '';
 		host = document.createElement('div');
@@ -175,9 +156,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('does not tell anybody to press words that could be inside a menu', async () => {
-		/* The card at the other end leads with whichever act has more faces behind it, so a
-		   sentence naming its button could name words that are behind a chevron on this very
-		   person. Where to go is durable; what the control is called is not. */
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
 		await draw();
@@ -214,7 +192,6 @@ describe('what Sift knows of one person', () => {
 		]);
 
 		const row = host.querySelector('.asks .row');
-		// The words are the way in, as the recognized line's are: a link, no button beside them.
 		expect(row?.querySelector('button')).toBeNull();
 		const open = row?.querySelector<HTMLAnchorElement>('a.number');
 		expect(open?.getAttribute('href')).toBe('/organize/known-people/p1?show=suggested');
@@ -239,7 +216,6 @@ describe('what Sift knows of one person', () => {
 		expect(host.querySelector('.asks .help')?.textContent).toBe(
 			'Found using the starter pictures from StashDB.'
 		);
-		/* The row and its help are one stack, the stack's gap between them, not two loose blocks. */
 		const asks = host.querySelector('.asks') as HTMLElement;
 		applyStyles(source, asks);
 		expect(getComputedStyle(asks).display).toBe('flex');
@@ -257,11 +233,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('asks once, for one row, and narrows to nothing', async () => {
-		/*
-		 * One ask for every count: the page carries them all (`AppearancePage`), counted on
-		 * the server, so there is no request per kind. One row, because the counts come with any
-		 * page and none of the rows is drawn.
-		 */
 		counts({ confirmed: 12, matched: 300, suggested: 2400 });
 
 		await draw();
@@ -285,8 +256,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('says nothing at all where recognition was never switched on', async () => {
-		/* Absent entirely rather than three zeroes: most installs never turn faces on, and a strip
-		   of noughts over a feature nobody asked for reports a fault where there is none. */
 		counts({ confirmed: 0, matched: 0, suggested: 0 });
 
 		await draw();
@@ -295,7 +264,6 @@ describe('what Sift knows of one person', () => {
 	});
 
 	it('stays quiet when the numbers could not be read', async () => {
-		/* Three lines on a screen that is about something else. The page is still worth reading. */
 		asked.mockRejectedValue(new Error('nope'));
 
 		await draw();

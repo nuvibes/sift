@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rule that reads a stash-box studio as one creator's username, a Site, or a question.
-
-Two signs: the studio's name (or an alias) credited on its scenes, as a share of them; and a store
-page of hers among its links. Both make a username; neither, or a store with nobody of its name
-credited, keep a Site; anything between is a question. Every case below is one row of that.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +32,6 @@ def test_her_name_in_four_of_five_scenes_is_still_hers_and_three_of_five_is_aske
 
 
 def test_a_studio_selling_on_a_store_with_nobody_of_its_name_credited_stays_a_site() -> None:
-    """A producer with a Clips4Sale page is a producer: the store alone decides nothing."""
     reading = read_studio("Another Studio", [], [SECOND_STORE], _scenes(0, 12))
 
     assert reading.verdict is Verdict.SITE
@@ -75,13 +68,11 @@ def test_a_studio_with_no_scenes_read_is_a_site() -> None:
 
 
 def test_one_scene_crediting_her_from_a_store_is_hers_and_one_without_her_is_a_site() -> None:
-    """How the lookup reads each scene as it arrives."""
     assert read_studio(HER, [], [STORE], [[HER, "Wren Halloway"]]).verdict is Verdict.USERNAME
     assert read_studio(HER, [], [STORE], [["Wren Halloway"]]).verdict is Verdict.SITE
 
 
 def test_the_sites_own_address_and_a_page_about_her_are_never_her_home() -> None:
-    """A Site called ManyVids linking manyvids.com is that Site; a reference page is about her."""
     assert read_studio("ManyVids", [], [STORE], [["ManyVids"]]).verdict is Verdict.SITE
     assert read_studio(HER, [], [ABOUT_HER], _scenes(5, 0)).home is None
 

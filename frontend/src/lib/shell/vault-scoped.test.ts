@@ -1,5 +1,3 @@
-/* Locking the vault empties what the client holds: the rows AND the `loaded` flag. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -44,19 +42,11 @@ describe('forgetting what the vault scopes', () => {
 	});
 
 	it('clears the loaded flag, which is what makes the screens fetch again', () => {
-		// A cache emptied without clearing `loaded` never refills.
 		forgetVaultScopedCaches();
 
 		expect(CACHES.every(({ store }) => store.loaded === false)).toBe(true);
 	});
 });
-
-/*
- * Untested here: every wall must WATCH `loaded` for this to refetch. Only a behavioural test can
- * hold that; none is written rather than one that cannot fail.
- */
-
-/* --- the mini player */
 
 describe('what the vault has just concealed', () => {
 	const asset = { id: 'clip-1' };
@@ -68,7 +58,6 @@ describe('what the vault has just concealed', () => {
 	});
 
 	it('closes the panel when the file it is holding has gone', async () => {
-		/* A concealed clip must not go on playing in the corner. */
 		vi.mocked(api.get).mockRejectedValue({ status: 404 });
 
 		await closeWhatTheVaultNowHides();
@@ -85,7 +74,6 @@ describe('what the vault has just concealed', () => {
 	});
 
 	it('leaves it playing when the question could not be asked at all', async () => {
-		/* No answer about the file: the film is not stopped. */
 		vi.mocked(api.get).mockRejectedValue(new Error('the network went away'));
 
 		await closeWhatTheVaultNowHides();

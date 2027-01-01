@@ -1,5 +1,3 @@
-/* The board's tiles from fixture answers of the contracts' shape: which tiles a period is drawn
- * as, in which order, and what card each one carries. */
 import { describe, expect, it } from 'vitest';
 
 import type { components } from '$lib/api/schema';

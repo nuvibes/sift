@@ -1,17 +1,9 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it stands against the edge of a phone's wall in name order, and is
-	   nothing without one. */
+	/* NOT ON THE GALLERY: it stands against the edge of a phone's wall in name order, and is nothing without one. */
 
-	/*
-	 * WHY NOT BITS-UI: a letter is far shorter than a finger, so the whole edge is one press that a
-	 * finger slides along, which no primitive is. Kept from a screen reader: the wall's search box
-	 * finds a name by its letters.
-	 */
+	/* WHY NOT BITS-UI: a letter is far shorter than a finger, so the whole edge is one press that a finger slides along, which no primitive is. */
 
-	/* A to Z down the right edge of a phone's wall in name order: the letter under the finger is
-	 * named beside it, and letting go goes to the first name that starts with it. */
 	interface Props {
-		/** The names run Z to A, so the letters do. */
 		backwards?: boolean;
 		onjump: (letter: string) => void;
 	}
@@ -69,7 +61,6 @@
 </div>
 
 <style>
-	/* In the room the wall keeps at its edge (`EntityGrid.indexed`), clear of the position line. */
 	.letters {
 		position: absolute;
 		inset-block: var(--space-2) calc(var(--frame-footer, 0px) + var(--space-2));
@@ -89,7 +80,6 @@
 		justify-content: center;
 		color: var(--sift-ink-2);
 		font: var(--text-micro);
-		/* The edge is shared out between them, however short it is. */
 		line-height: 1;
 	}
 

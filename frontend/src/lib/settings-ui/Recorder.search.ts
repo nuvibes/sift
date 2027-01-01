@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The recorder under the log on the Logs tab: its words, and what somebody can type to find it. */
 import { counted } from '$lib/entity/entity-counts';
 import type { Searchable } from './search';
 
@@ -13,7 +12,6 @@ export const COPY = {
 	start: 'Start',
 	stop: 'Stop',
 	recording: 'Recording',
-	/* The mark in the top bar while a recording runs, read as "Recording — Stop". */
 	markLabel: 'Stop the recording',
 	endsByItself: 'The recording stops automatically after 5 minutes.',
 	elsewhere:
@@ -49,7 +47,6 @@ export const COPY = {
 	others: 'Other apps',
 	system: 'The system',
 	kept: 'Earlier recordings',
-	/** One earlier recording's Show, named for a screen reader by when it was taken. */
 	showOne: (when: string) => `Show the recording of ${when}`,
 	save: 'Save as a file',
 	fileName: 'sift-recording.json',
@@ -57,7 +54,6 @@ export const COPY = {
 	cannotSave: "Sift couldn't save the recording. Try again."
 } as const;
 
-/** Where the verdict is drawn: what Stop in the top bar opens. */
 export const VERDICT_KEY = 'activity.recorder.verdict';
 
 export const SEARCHABLE: Searchable[] = [

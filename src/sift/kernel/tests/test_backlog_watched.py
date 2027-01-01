@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A kept count reads only columns a mark watches, and a write that changes none leaves no mark."""
 
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ from sift.slices.music.store import LACKS_AUDIO_FINGERPRINT
 from sift.slices.semantic.records import _LACKS_DESCRIPTION
 from sift.slices.watermarks.store import _LACKS_READING
 
-#: Every condition the passes' kept counts are made of.
 _EVERY_LACK = (
     HAS_A_PRESENT_COPY,
     _IN_ROOTS,
@@ -137,7 +135,6 @@ async def test_a_library_at_content_version_38_gets_the_narrowed_marks(
 ) -> None:
     from sift.kernel.content import schema
 
-    # The old triggers are made here, which would register their tables as watching every column.
     monkeypatch.setattr(backlog, "WATCHED", dict(backlog.WATCHED))
     async with temp_db.write() as connection:
         await schema.initialize_library(connection, on_disk=0)

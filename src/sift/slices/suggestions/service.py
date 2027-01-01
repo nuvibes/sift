@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pass that reads the library, and the one action that answers a question it asked.
-
-The pass runs for nobody: it reads the whole library unscoped and never puts anything on a screen.
-The screen is served to somebody, and everything it says is resolved against that user, so a
-suggestion made from a library holding concealed things never leaks a count of them.
-
-The service is put together from one mixin per rule (`service_base` and its neighbours); this
-module is its door, and every name a caller imports from it is re-exported here.
-"""
 
 from __future__ import annotations
 
@@ -43,7 +34,7 @@ from sift.slices.suggestions.service_undo import UndoMixin
 
 
 class SuggestionService(PassMixin, ConfirmMixin, UndoMixin, ScreenMixin, ShowingOthersMixin):
-    """Reads folders for names, and turns one answer into every write it implies."""
+    pass
 
 
 __all__ = [
@@ -74,5 +65,4 @@ __all__ = [
 ]
 
 
-#: Reading the folder tree somebody already organised.
 SERVICE: Part[SuggestionService] = Part("suggestions")

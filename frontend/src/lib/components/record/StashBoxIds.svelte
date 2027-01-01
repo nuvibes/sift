@@ -1,11 +1,6 @@
 <script lang="ts">
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { webHref } from '$lib/shell/web-href';
-	/*
-	 * WHICH ENTRY in each stash-box this is: the box, the id, and a link to the server's `page_url`
-	 * for it. Read by the page with the header's marks (`sourcesOf`) and handed in; Remove is an
-	 * admin's.
-	 */
 	import { FACT_COLUMNS } from '$lib/components/entity/RecordFacts.svelte';
 	import {
 		Button,
@@ -41,7 +36,6 @@
 	let open = $state(false);
 	let busy = $state('');
 
-	/** The same `gave` the record's hover reads, so the two agree. */
 	function filledIn(one: StashBoxLink): string {
 		const named = (one.gave ?? [])
 			.map((key) => withinSentence(fields.one(subject, key)?.label ?? ''))
@@ -88,7 +82,6 @@
 				{#snippet box()}<span class="box">{one.box_name}</span>{/snippet}
 				{#snippet entry()}
 					{#if one.page_url}
-						<!-- The page it opens is on the hover label. -->
 						<Tooltip label={one.page_url} placement="top" shrinks>
 							<a
 								class="id"
@@ -125,7 +118,6 @@
 	</div>
 {/if}
 
-<!-- Remove asks first: a link taken back is made again only by looking it up. -->
 {#if mayForget}
 	<ConfirmDialog
 		bind:open
@@ -151,7 +143,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The data face; it breaks anywhere. */
 	.id {
 		font: var(--text-data);
 		overflow-wrap: anywhere;

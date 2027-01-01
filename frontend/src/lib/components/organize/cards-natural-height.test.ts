@@ -1,7 +1,3 @@
-/*
- * Every Organize list of cards is the one wall (`CardWall`): one column rule, one row height, and
- * no grid of a wall's own beside it.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -15,7 +11,6 @@ import groups from '../faces/FaceGroups.svelte?raw';
 import folders from '../suggestions/FolderSuggestions.svelte?raw';
 import board from '../../../routes/organize/+page.svelte?raw';
 
-/* Read from the file: a stylesheet imported `?raw` arrives EMPTY in this environment. */
 const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
 it('lays every Organize wall of cards on the one wall, with no grid of its own', () => {
@@ -29,7 +24,6 @@ it('lays every Organize wall of cards on the one wall, with no grid of its own',
 		board
 	})) {
 		expect(source, name).toContain('<CardWall');
-		// The walls' old columns: a card strip inside a card keeps its own grid.
 		expect(source, name).not.toMatch(
 			/minmax\((min\()?(22|16|15\.25)rem|columns: \d|board-column-min/
 		);

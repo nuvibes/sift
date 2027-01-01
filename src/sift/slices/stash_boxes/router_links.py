@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A subject's links: reading, searching, linking, refreshing, taking fields, keeping local."""
 
 from __future__ import annotations
 
@@ -70,19 +69,11 @@ router = APIRouter(tags=["stash-boxes"])
 async def _name_for(
     access: Repository, viewer: Viewer, subject: Subject, local_id: str
 ) -> str | None:
-    """What this thing is called, for the record. None when it has no name to give.
-
-    `name_of` answers for the three entities and this adds the file, which it has no word for: a
-    file's name is the file page's, its title where somebody typed one, then its name on disk now,
-    then the name it arrived under.
-    None is a real answer here and not a refusal: a file with neither has no name, and the
-    caller has already established that the viewer may see it.
-    """
     if subject is not Subject.ASSET:
         return await name_of(access, viewer, subject, local_id)
     asset = await access.open_asset(viewer, local_id)
     if asset is None:
-        return None  # pragma: no cover (the file went between `_may_see`'s read and this one)
+        return None  # pragma: no cover
     on_disk = (await access.names_on_disk(viewer, [local_id])).get(local_id)
     return asset.title or on_disk or asset.original_filename
 
@@ -90,12 +81,6 @@ async def _name_for(
 def _link(
     held: Linked, kind: Subject, boxes: Sequence[BoxView], gave: Sequence[str] = ()
 ) -> LinkView:
-    """One kept record, with the word its box is known by and the box's own page for it.
-
-    The boxes come in rather than being looked up here: the list is read per subject and the boxes
-    are read once for the whole list, which is the same economy `links_of` already makes for names.
-    A link whose box is not among them has no word and no page, and is drawn by its id alone.
-    """
     box = next((one for one in boxes if one.id == held.source_id), None)
     return LinkView(
         box_id=held.source_id,
@@ -110,12 +95,6 @@ def _link(
 
 
 def _still_given(given: Mapping[str, str], held: Mapping[str, object], link: Linked) -> list[str]:
-    """The fields this link's box gave whose value is still the one it gave, in the box's order.
-
-    The runs say which box WROTE a field last; the value decides whether that is still where it
-    came from, since somebody may have typed over it since. A list is never one box's: it is merged
-    from every box that answered (`enrichment.keep_both`), so only a single value is said.
-    """
     theirs = link.record.fields
     return [
         key
@@ -128,8 +107,6 @@ def _still_given(given: Mapping[str, str], held: Mapping[str, object], link: Lin
 
 
 def _same_value(mine: object, theirs: object) -> bool:
-    """Whether a held value is the one a box gave: a number by its value, anything else by its
-    words without case or the space around them, the way a record compares what it is offered."""
     if mine is None or isinstance(mine, list | tuple):
         return False
     numbers = (int, float)
@@ -159,9 +136,6 @@ async def links_of(
     boxes = await service.boxes()
     made = await service.made_by(kind, local_id, viewer)
     links = await service.links_of(kind, local_id)
-    # Which box each field came from, for the record's hover and the band: the runs say who wrote
-    # it, and what the record holds now says whether that is still so.
-    # `part_or_none`: a process that never wired the record writers still draws the links.
     enricher = wiring.part_or_none(request, wiring.ENRICHER)
     writer = enricher.writers.get(kind) if enricher is not None else None
     given = await service.fields_given(kind, local_id) if links and writer else {}
@@ -199,8 +173,6 @@ async def search_boxes(
             term, key, subject=_subject(subject), about=about, only=box or None
         )
     except KeptLocal:
-        # Caught here like every outbound route, so opening the chooser on something kept local
-        # answers with the refusal rather than a 500.
         raise _kept_local() from None
     return LookUpResult(answers=[_answer(one) for one in answers])
 
@@ -233,26 +205,15 @@ async def link_subject(
     except KeptLocal:
         raise _kept_local() from None
     except StashBoxUnreachable as failure:
-        # The box's own sentence ("Sift could not reach PMVStash.", "PMVStash answered 500."),
-        # which the adapter writes for exactly this and which never carries a key or an address.
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(failure)) from None
     if held is None:
-        # Two causes, two answers, because their next moves are opposite: try again later, or pick
-        # another entry. This one is the box answering: it was asked and holds no entry by that id.
-        # 404, because the thing asked for is not there.
         box_name = next((one.name for one in await service.boxes() if one.id == box_id), None)
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             f"{box_name or 'That stash-box'} doesn't have that entry anymore. It may have been"
             " merged or deleted. Search again to find the current one.",
         )
-    # BY HAND. Somebody pressed this, which is the half of the fact nothing else in the database
-    # records: an agreement made here and one Auto-enrich made behind their back leave identical
-    # link rows.
     await service.record_enrichment(kind, local_id, box_id, automatic=False, pressed_by=viewer.id)
-    # A person linked by hand is linked like one Auto-enrich linked: the face feature hears of it
-    # and may take the box's pictures as starters (`EntityEnricher.person_linked`). Read as optional,
-    # because an app built without face recognition simply has nobody listening.
     recognition = wiring.part_or_none(request, wiring.RECOGNITION)
     if kind is Subject.PERSON and recognition is not None:
         await recognition.linked(local_id)
@@ -289,7 +250,6 @@ async def refresh_link(
 
 
 def _writer_for(request: Request, subject: Subject) -> Writer:
-    """The one writer of this kind of subject, or a 404 where this build has none."""
     writer = wiring.part_of(request, wiring.ENRICHER).writers.get(subject)
     if writer is None:
         raise HTTPException(
@@ -325,13 +285,10 @@ async def record_held(
     return RecordHeld(values=values)
 
 
-#: The usernames field, taken address by address rather than by its key (`TakeFields.accounts`).
 _ACCOUNTS = "accounts"
 
 
 def _addresses_taken(offered: object, asked: Sequence[TakenAddress]) -> list[object]:
-    """The kept answer's usernames that were ticked, as the answer holds them: never one from the
-    body."""
     wanted = {(one.site, one.handle) for one in asked}
     return [
         one
@@ -365,8 +322,6 @@ async def take_fields(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This item isn't linked to that stash-box yet."
         )
-    # The kept answer is a STORED one, so nothing is sent, and it is still the enrichment
-    # somebody said they did not want. See `StashBoxService.nothing_applied`.
     try:
         await service.nothing_applied(kind, local_id)
     except KeptLocal:
@@ -453,8 +408,6 @@ async def enrichment_state(
 async def _kept_local_why(
     access: Repository, database: Database, viewer: Viewer, kind: Subject, local_id: str
 ) -> str:
-    """Why a FILE is kept local when its own switch is not the reason: what it is filed under that
-    keeps it, by name, as far as this viewer may see it (`asking.kept_local_by`)."""
     if kind is not Subject.ASSET:
         return KEPT_LOCAL_INHERITED_WHY
     named: list[tuple[str, str]] = []
@@ -478,18 +431,7 @@ async def _enrichment_state(
     kept: bool | None = None,
     inherited: str = KEPT_LOCAL_INHERITED_WHY,
 ) -> EnrichmentState:
-    """Where one thing stands with enrichment, in the shape both routes answer with.
-
-    `kept` is what a write has just SET it to, where a write has just set it. Passed rather than
-    re-read so the reply describes the statement that was made rather than the row as it stands a
-    moment later, which is the only way the two can disagree and the only way that matters.
-    `inherited` is the reason where something it is filed under keeps it (`_kept_local_why`).
-    """
     own = await service.kept_local_here(kind, local_id) if kept is None else kept
-    # THE WHOLE RULE, which for a file takes in everything it is filed under. Asked even where a
-    # write has just set the row's own switch: turning a file's own switch OFF does not let it out
-    # if the Site it is filed under is the thing keeping it in, and a reply that said otherwise
-    # would be read straight into a menu row that offers to send it.
     refused = own or await service.kept_local(kind, local_id)
     return EnrichmentState(
         subject=kind.value,
@@ -546,9 +488,6 @@ async def keep_local(
     if not await _may_see(access, viewer, kind, local_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     service = _service(request)
-    # Read while the scoped read that just allowed this is still the truth of the row, and handed
-    # down rather than looked up again inside the service: the record keeps what a thing was
-    # CALLED when the decision was taken, and a name read afterwards is the name it has now.
     if not await service.set_kept_local(
         viewer,
         kind,

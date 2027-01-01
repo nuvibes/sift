@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking folder-given names back off files under a folder named for somebody else.
-
-Each folder is put right as Take back on its row of Added without asking would: its standing answer
-for that person dropped, the folder refused for them so no pass files it again, and one History line
-with an Undo. Only the names `misfiled_rule` lets go are taken off, a paced page per write, each page
-reindexed for search in its own write. Read again from the library on every run, so a second run
-finds nothing; a run cut short is finished by running it again, and writes no second line for a
-folder it already recorded. A folder whose files are all gone has no row to refuse or answer for;
-its line is kept under the nearest folder still there, so its Undo still puts the names back.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +30,6 @@ from sift.slices.suggestions.store import Store
 _ALIASES = "SELECT person_id, alias FROM people_aliases"
 _WITH_A_FACE = "SELECT DISTINCT asset_id FROM face_tracks WHERE person_id = ? AND asset_id IN (?*)"
 _FILES_PER_READ = 500
-#: The filing records the folder pass wrote, oldest first; a record taken back gave nothing.
 _FILINGS = (
     "SELECT title, payload FROM workbench_decisions WHERE queue = ? AND reversed_at IS NULL"
     " ORDER BY decided_at, id"
@@ -48,32 +37,22 @@ _FILINGS = (
 
 
 class Proposals(Protocol):
-    """The faces side's may-be cards, which a folder no longer filed under somebody takes back."""
-
     async def withdraw_proposals(self, folder_id: str, person_id: str) -> int: ...
 
 
 @dataclass(frozen=True, slots=True)
 class FolderToPutRight:
-    """One folder and one person: what goes, what a face keeps, and the answer that stands."""
-
-    #: The folder, or None when it is gone with its files.
     folder_id: str | None
-    #: Where it is in its library, as a History line says a folder.
     place: str
-    #: The whole path, the library's own folder first.
     shown: str
-    #: Where its History line is kept: the folder, or the nearest one still there.
     held_under: str | None
     person_id: str
     person: str
     remove: tuple[str, ...]
     face_on_file: int
     face_in_archive: int
-    #: Kept because another copy of the file sits where that name is right.
     kept_elsewhere: int
     standing: bool
-    #: Refused already, by a run cut short: its History line is written, the rest is owed.
     resuming: bool
 
     @property
@@ -83,16 +62,12 @@ class FolderToPutRight:
 
 @dataclass
 class PutRight:
-    """What a run did."""
-
     folders: int = 0
     removed: int = 0
     longest_hold_ms: float = 0.0
 
 
 class MisfiledNames:
-    """Finds the misfiled folder-given names of a library and takes them back."""
-
     def __init__(
         self, store: Store, *, proposals: Proposals, recorder: Recorder | None, user_id: str
     ) -> None:
@@ -102,7 +77,6 @@ class MisfiledNames:
         self._user_id = user_id
 
     async def plan(self) -> list[FolderToPutRight]:
-        """Every folder and person with a misfiled name or answer, most removals first."""
         known = fold_known(await self._store.people_names())
         spellings = await self._spellings(known)
         places = await Places.read(self._store, known, spellings)
@@ -123,8 +97,6 @@ class MisfiledNames:
         return await self._planned(places, grouped, standing)
 
     async def _filed_by(self) -> tuple[dict[tuple[str, str], int], list[str]]:
-        """The filing record of a folder pass that gave each name, the earliest where several did,
-        and each record's line."""
         filed: dict[tuple[str, str], int] = {}
         rows = await self._store.database.fetch_all(_FILINGS, (FILED_QUEUE,))
         titles = [str(row["title"]) for row in rows]
@@ -169,7 +141,6 @@ class MisfiledNames:
         return sorted(planned, key=lambda one: (-len(one.remove), one.shown, one.person))
 
     async def _spellings(self, known: Sequence[KnownName]) -> dict[str, tuple[str, ...]]:
-        """Each person's name and aliases."""
         spelled: dict[str, list[str]] = {}
         for one in known:
             spelled.setdefault(one.person_id, []).append(one.name)
@@ -178,7 +149,6 @@ class MisfiledNames:
         return {person_id: tuple(names) for person_id, names in spelled.items()}
 
     async def _weigh(self, person_id: str, files: Sequence[str], right: set[str]) -> Weighed:
-        """Which of these files keep the name, and for which reason (`misfiled_rule.weigh`)."""
         database = self._store.database
         with_face: set[str] = set()
         archives_of: dict[str, set[tuple[str, str]]] = {}
@@ -202,7 +172,6 @@ class MisfiledNames:
     async def put_right(
         self, planned: Sequence[FolderToPutRight], *, said: Callable[[str], None]
     ) -> PutRight:
-        """Take back every planned folder, one at a time, saying each as it finishes."""
         done = PutRight()
         acting = [one for one in planned if one.acts]
         for number, folder in enumerate(acting, 1):
@@ -218,7 +187,6 @@ class MisfiledNames:
         return done
 
     async def _answer(self, folder: FolderToPutRight) -> float:
-        """The standing answer dropped, the folder refused and its History line, in one write."""
         async with self._store.write() as connection:
             began = time.monotonic()
             forgot = refused = False
@@ -241,7 +209,6 @@ class MisfiledNames:
     async def _record(
         self, connection: Connection, folder: FolderToPutRight, *, linked: bool, refused: bool
     ) -> None:
-        """The History line Take back writes, so its Undo puts the folder back the same way."""
         if self._recorder is None or folder.held_under is None:
             return
         name = await self._store.person_name_on(connection, folder.person_id)
@@ -273,7 +240,6 @@ class MisfiledNames:
         )
 
     async def _take_off(self, folder: FolderToPutRight) -> tuple[int, float]:
-        """The names off a paced page per write, each page reindexed; how many, the longest hold."""
         pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         removed = 0
         longest = 0.0
@@ -300,7 +266,6 @@ class MisfiledNames:
 
 
 Located = dict[tuple[str, str], list[FolderClaim | None]]
-#: Each misfiled name by folder and person, and whether a copy of its file sits where it is right.
 Grouped = dict[tuple[tuple[str, str], str], list[tuple[str, bool]]]
 
 
@@ -310,11 +275,6 @@ def _grouped(
     filed_by: dict[tuple[str, str], int],
     titles: Sequence[str],
 ) -> Grouped:
-    """The names with a copy under a folder named for somebody else, by folder and person.
-
-    A file in several such folders is counted under the folder its filing record names, else
-    the one that record holds most of its names in, so each folder answers for what the pass
-    filed from it; a name no record lists goes where that person has most of them."""
     wrong_of: dict[tuple[str, str], list[tuple[str, str]]] = {}
     right: set[tuple[str, str]] = set()
     sizes: Counter[tuple[tuple[str, str], str]] = Counter()

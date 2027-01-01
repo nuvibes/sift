@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A rescan reads a folder's rows once, so an unchanged file costs no statement of its own."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ Context = Callable[..., Awaitable[JobContext]]
 
 
 def _pictures(seed: Path, folder: Path, numbers: range) -> None:
-    """Pictures with bytes of their own: the seed with a text chunk naming each."""
     body = seed.read_bytes()
     head, rest = body[:33], body[33:]
     folder.mkdir(exist_ok=True)
@@ -33,7 +31,6 @@ def _pictures(seed: Path, folder: Path, numbers: range) -> None:
 
 
 async def _scan(context_for: Context, root: Root, **parts: object) -> int:
-    """One whole scan; the statements it read."""
     reads = [0]
 
     def sink(stage: str, _ms: float) -> None:

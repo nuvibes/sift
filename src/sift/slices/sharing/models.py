@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes the sharing panel sends and receives."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from sift.kernel.access import ConcealerType, Effect, ObjectType
 from sift.kernel.selections import SelectionAsked
 from sift.kernel.wire import Wire
 
-# Bounded so nothing absurd reaches a query; absent for the global object, which names nothing.
 _ObjectId = Field(default=None, max_length=64)
 _UserId = Field(min_length=1, max_length=64)
 
@@ -25,7 +23,6 @@ class GrantWrite(Wire):
     effect: Effect
 
 
-#: The most things one share may name; a larger selection is sent a page at a time.
 MAX_SHARED_AT_ONCE = 500
 
 
@@ -61,8 +58,6 @@ class SelectionGrantWrite(Wire):
 class SelectionGrantStarted(Wire):
     """The reply to a share or restrict of many things."""
 
-    #: The task a whole selection was handed to, or the files a large press left to take; None
-    #: where all was done before this answered.
     job_id: str | None = None
 
 
@@ -80,9 +75,7 @@ class GrantResponse(Wire):
     username: str
     effect: Effect
     created_at: int
-    #: Made to the user themselves; false where only a group gives it.
     direct: bool
-    #: Each group the user is in that gives it.
     through: list[GroupName]
 
 
@@ -90,7 +83,6 @@ class GrantsNow(Wire):
     """Who a thing is shared with, or restricted from, once a press on it is made."""
 
     grants: list[GrantResponse]
-    #: The task taking what is left of the guest's files, where the press left many.
     job_id: str | None = None
 
 
@@ -102,7 +94,6 @@ class GroupThingResponse(Wire):
     name: str | None
     place: str | None
     effect: Effect
-    #: The guest who would lose it were the group removed, where that is what was asked.
     guest: str | None = None
 
 
@@ -120,7 +111,6 @@ class GroupResponse(Wire):
     name: str
     members: int
     things: int
-    #: The one thing it was given, where it was given one.
     only: GroupThingResponse | None = None
 
 
@@ -136,7 +126,6 @@ class GroupDetailResponse(Wire):
     name: str
     things: int
     members: list[GroupMemberResponse]
-    #: How many guests would lose a shared thing, and how many things, were the group removed.
     losing_guests: int
     losing_things: int
 
@@ -144,7 +133,6 @@ class GroupDetailResponse(Wire):
 class GroupMembersNow(GroupDetailResponse):
     """One group once a guest was put in it or taken out."""
 
-    #: The task taking what is left of a guest's files, where the press left many.
     job_id: str | None = None
 
 
@@ -198,7 +186,6 @@ class SharePanel(Wire):
 class SharePanelNow(SharePanel):
     """The panel once a press on a group is made."""
 
-    #: The task taking what is left of the guests' files, where the press left many.
     job_id: str | None = None
 
 
@@ -220,7 +207,6 @@ class GrantSourceResponse(Wire):
     source_id: str | None
     source_name: str | None
     here: bool
-    #: A loser (a share beaten by a restrict) is shown but must not read as in force.
     decides: bool
     carried: CarriedResponse | None = None
 
@@ -241,7 +227,6 @@ class ShareableUserResponse(Wire):
     id: str
     username: str
     role: str
-    #: Their sign-in is turned off, so they see nothing whatever is shared with them.
     disabled: bool
 
 
@@ -259,7 +244,6 @@ class GrantedReport(Wire):
     user_id: str
     username: str
     role: str
-    #: Files they can see with their Hidden shut, and the ones their own hides keep back.
     files: int
     hidden_files: int
     kinds: list[GrantedKind]
@@ -278,7 +262,6 @@ class GrantedThingResponse(Wire):
     hidden_files: int
     hidden: bool
     restricted: bool
-    #: Made to the User themselves, and the groups that give it, by name.
     direct: bool
     through: list[str]
 

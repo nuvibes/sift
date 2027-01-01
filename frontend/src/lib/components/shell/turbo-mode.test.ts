@@ -1,5 +1,3 @@
-/* The leaf and the bolt: what a read of the queue draws and says, and what a press sends. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const sent = vi.hoisted(() => ({
@@ -7,12 +5,9 @@ const sent = vi.hoisted(() => ({
 	refuse: false,
 	refreshed: 0,
 	toasts: [] as string[],
-	/* Holds the press's answer back while a test looks at what is drawn meanwhile. */
 	gate: null as Promise<void> | null,
-	/* A queue read that left before the press, landing during the refresh. */
 	stale: null as unknown,
 	reading: null as Promise<void> | null,
-	/* What the client throws for a refusal, as the mocked module hands it out. */
 	Refused: class Refused extends Error {}
 }));
 
@@ -39,7 +34,6 @@ vi.mock('$lib/library/imports.svelte', () => ({
 		})
 	}
 }));
-/* The app's client mode, as the shell answers it; a browser's answer unless a test says. */
 const where = vi.hoisted(() => ({ yes: false }));
 vi.mock('./sift-elsewhere.svelte', () => ({ siftElsewhere: where }));
 vi.mock('$lib/shell/toasts.svelte', () => ({
@@ -263,7 +257,6 @@ describe('the press', () => {
 		const pressing = pressTurboMode(true);
 		open();
 		await pressing;
-		// The stale read has landed inside the refresh; the press stands until the refresh ends.
 		expect(held.queue).toEqual(sent.stale);
 		expect(currentTurboMode(true)).toBe('full');
 		read();

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The grid's endpoints: a page of assets, one asset, its thumbnail, its preview.
-
-**Denied and missing are the same answer.**
-
-**The permission is re-read on every request.**
-"""
 
 from __future__ import annotations
 
@@ -88,10 +82,8 @@ from sift.slices.browse.wall_question import narrowed, searches_by_meaning, to_u
 
 log = get_logger(__name__)
 
-# The paths are written out rather than carried on a router prefix: `/assets` names the thing.
 router = APIRouter(tags=["browse"])
 
-#: Whether Sift keeps corrected copies of files that are hard to seek through.
 REPAIR_PLAYBACK_KEY = "performance.repair_playback"
 
 _NOT_FOUND = "Sift couldn't find this file"
@@ -110,7 +102,6 @@ def _filters(request: Request) -> FilterEngine:
 
 
 async def _repairing(request: Request) -> bool:
-    """Whether Sift is currently making repaired copies at all. Read per request, like the rest."""
     return bool(await part_of(request, SETTINGS_HUB).get_app(REPAIR_PLAYBACK_KEY))
 
 
@@ -119,7 +110,6 @@ def _missing() -> HTTPException:
 
 
 def _covered(viewer: Viewer, view: AssetView) -> bool:
-    """Whether this viewer is told of the file only as the placeholder it leaves in Hidden."""
     return view.concealed and not viewer.show_hidden
 
 
@@ -136,14 +126,8 @@ async def _narrowed(
     username: str | None,
     need: int,
 ) -> tuple[Narrowed, AssetFilter, str]:
-    """What the wall asks for and in what order: the narrowing, its filter, and the ordering.
-    Refuses an unknown sort, and a continuation the order cannot seek."""
-    # An unknown sort is refused rather than quietly ignored: a caller who asked for an order and
-    # silently got another has a page that looks wrong for no visible reason.
     if sort is not None and sort not in SORT_KEYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
-    # `seed` says WHICH shuffle, and it is a parameter of its own for the same reason `sort` is: it
-    # arranges the set rather than describing a member of it.
 
     by_meaning = searches_by_meaning(meaning, sort)
     found, asset_filter = await narrowed(
@@ -155,11 +139,8 @@ async def _narrowed(
         need=need,
     )
 
-    # The order, once it is known whether there are words to be close TO.
     ordering = ordering_for(sort, found.asset_filter, by_meaning=by_meaning)
 
-    # `after` continues the page from the row named, on the sort's own index: one seek rather than a
-    # walk past every row an offset counts.
     if after is not None and (
         ordering not in SEEKABLE_SORTS or pinned_first or photo_set is not None
     ):
@@ -173,7 +154,6 @@ async def _narrowed(
 async def _wall_filter(
     request: Request, engine: FilterEngine, viewer: Viewer, username: str | None
 ) -> AssetFilter:
-    """What a wall's counts and draws narrow by, without a model: the query and `?username=`."""
     return to_username(await engine.constrain(viewer, request.query_params), username)
 
 
@@ -187,8 +167,6 @@ async def _page_response(
     limit: int,
     offset: int,
 ) -> AssetPageResponse:
-    """The page as the wall reads it, with the chip that names a narrowing to one username."""
-    # What the chip for `?username=` says.
     shown = None if not username else await access.visible_username(viewer, username)
     return AssetPageResponse(
         items=items,
@@ -225,27 +203,19 @@ async def _place_of(
     seed: int | None,
     shuffle_width: int | None = None,
 ) -> int | None:
-    """Where the anchor sits in this screen's results, or None when it is not in them."""
     return await service.position_of(
         viewer,
         start,
         hidden_only=hidden,
-        # The same answer the page below gets, or the anchor is a position in a different
-        # ordering and a link lands near the right file instead of at it.
         pinned_first=pinned_first,
-        # The COMBINED filter, so the anchor is a position in the set this page is a page of.
         asset_filter=asset_filter,
-        # And the set's own order where the page is a Photo Set's: an anchor ranked newest
-        # first is a position in a different list, and the page lands one file wide of it.
         photo_set_id=photo_set,
         sort=ordering,
-        # And the same shuffle, as wide as the walk it is a place in.
         seed=seed,
         shuffle_width=shuffle_width,
     )
 
 
-#: How often a page that opens at a file is read while writes keep moving the file off it.
 _ANCHOR_READS = 3
 
 
@@ -255,12 +225,9 @@ async def _anchored(
     start: str,
     near: int | None,
 ) -> tuple[int, AssetPage]:
-    """Where the page that opens at a file begins, and the page. The two are two reads, so a write
-    between them can leave the page without the file: both are then read again."""
     reads = 0
     while True:
         at = await place()
-        # Not found is where the page was (`near`), or the top, not a refusal. See `resume_at`.
         offset = resume_at(at, near)
         page = await read(offset=offset)
         reads += 1
@@ -279,12 +246,9 @@ async def _summaries(
     result: AssetPage,
     left_out: Sequence[str],
 ) -> list[AssetSummary]:
-    """One page's tiles: each file with this viewer's marks, resume point and why it is left out."""
     ids = [view.asset.id for view in result.items]
     states = await service.state_for(viewer, ids)
     marks = await _marks(access, viewer, ids)
-    # WHICH WILL NOT GO IN A SWAP, for swap mode's mark on a tile: an admin's alone (a swap is),
-    # one read for the page, and never about a placeholder, whose file it would describe.
     refused = (
         await refused_for_swaps_among(
             database, [view.asset.id for view in result.items if not view.concealed]
@@ -292,15 +256,11 @@ async def _summaries(
         if viewer.is_admin
         else set()
     )
-    # WHY EACH FILE WAS LEFT OUT, on a wall asked for the files a product gave up on. One read for
-    # the page, and only on such a wall: every other wall asks nothing here.
     why = await _left_out_words(
         content,
         [view.asset.id for view in result.items if not view.concealed or viewer.show_hidden],
         left_out,
     )
-    # Read ONCE for the page, not once per tile: it is two settings reads, and a grid of fifty
-    # tiles asking fifty times is the shape that makes a fast page feel slow.
     resume_minimum = await _resume_minimum(request, viewer)
     items: list[AssetSummary] = []
     for view in result.items:
@@ -343,20 +303,14 @@ async def list_assets(
     after: Annotated[str | None, Query()] = None,
     hidden: Annotated[bool, Query()] = False,
     photo_set: Annotated[str | None, Query()] = None,
-    # Read by `parse_modal`; declared so the declaration gate can see a test send it.
     depth: Annotated[str | None, Query()] = None,
-    # One History line's files, `<id>~<source>~<day>`, read by `parse_modal`.
     filed: Annotated[list[str] | None, Query()] = None,
     tagged: Annotated[list[str] | None, Query()] = None,
     named: Annotated[list[str] | None, Query()] = None,
-    #: Whether the wall asking honours the pin: floating what this user has pinned to the top.
     pinned_first: Annotated[bool, Query()] = False,
     username: Annotated[str | None, Query()] = None,
     sort: Annotated[str | None, Query()] = None,
-    #: WHICH shuffle, for the one order that has more than one of them.
     seed: Annotated[int | None, Query(ge=0, le=SHUFFLE_MODULUS - 1)] = None,
-    #: The shuffle's width as its first page answered it, sent back with `seed` for every later
-    #: page and anchor, so files added meanwhile cannot reshuffle the walk.
     shuffle_width: Annotated[int | None, Query(ge=0, le=64)] = None,
     meaning: Annotated[bool | None, Query()] = None,
     counted: Annotated[bool, Query()] = True,
@@ -376,7 +330,6 @@ async def list_assets(
         need=offset + limit,
     )
 
-    # What the page and the anchor's place are both read by.
     walked: dict[str, Any] = {
         "pinned_first": pinned_first,
         "asset_filter": asset_filter,
@@ -397,7 +350,6 @@ async def list_assets(
     if start is None:
         result = await read(offset=offset)
     else:
-        # Where the anchor sits in THIS screen's results, read as the page is.
         place = partial(
             _place_of, service, viewer, start, hidden=hidden, photo_set=photo_set, ordering=ordering
         )
@@ -424,7 +376,6 @@ async def asset_facets(
 ) -> FacetCounts:
     """What the files this query reaches are made of, along one dimension, with counts."""
     wanted = FACETS_RENAMED.get(facet, facet)
-    # A dimension a guest may not ask about is refused in the words an invented one is, on purpose.
     if not askable(wanted, viewer, match, among):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     facet = wanted
@@ -446,7 +397,6 @@ async def asset_facets(
     )
 
 
-#: The most columns one request names: every column a wall draws, with room to spare.
 MAX_FACET_COLUMNS = 16
 
 
@@ -466,7 +416,6 @@ async def asset_facet_columns(
     columns that group the files it keeps read together. A repeated dimension is asked once."""
     wanted = [FACETS_RENAMED.get(one, one) for one in facet]
     for asked, one in zip(facet, wanted, strict=True):
-        # Refused in the words the one-column form uses, for the reason it gives.
         if one not in FACETS or (one in ADMIN_FACETS and not viewer.is_admin):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {asked!r}")
     asset_filter = await _wall_filter(request, engine, viewer, username)
@@ -506,7 +455,6 @@ async def random_asset(
     for one in engine.problems(request.query_params):
         if one[3] == "too_many":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, one[2])
-    # `constrain` rather than `narrow`: the words are answered by the index, not by a model.
     asset_filter = await _wall_filter(request, engine, viewer, username)
     view = await service.something_else(viewer, avoiding=avoiding, asset_filter=asset_filter)
     if view is None:
@@ -565,12 +513,10 @@ async def memberships_of_assets(
     )
 
 
-#: What only an admin adds files to, so only an admin's picker is told of them.
 _ADMINS_LISTS = ("people", "sites", "photo_sets", "tags", "songs")
 
 
 def _membership(counted: Mapping[str, int], asked: int) -> Membership:
-    """One kind's tally turned into the two lists a picker draws from."""
     return Membership(
         all=sorted(one for one, carried in counted.items() if carried >= asked),
         some=sorted(one for one, carried in counted.items() if 0 < carried < asked),
@@ -578,15 +524,12 @@ def _membership(counted: Mapping[str, int], asked: int) -> Membership:
 
 
 def _how_many(carried: int, asked: int) -> str:
-    """All of them, some of them, or none. The one word the heart answers with."""
     if carried == 0:
         return "none"
     return "all" if carried >= asked else "some"
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
-    """Whoever can say how many fields a stash-box disagrees with about one file. A shape, because
-    the disagreements are the stash-box slice's and a slice may not import another."""
     return wiring.part_of(request, wiring.DISAGREEMENTS)
 
 
@@ -676,7 +619,6 @@ async def get_asset(
 async def _left_out_words(
     content: ContentStore, ids: list[str], products: Sequence[str]
 ) -> dict[str, str]:
-    """Why each of these files was left out by these products, in plain words, by file."""
     if not products or not ids:
         return {}
     found = await content.standing_verdicts_among(ids, products)
@@ -693,22 +635,17 @@ async def _left_out_words(
 
 
 def _standing(verdict: Verdict | None) -> str | None:
-    """A verdict's words, where it is the permanent kind. None otherwise."""
     if verdict is None or verdict.transient:
         return None
-    # The code's own words, never the tool's text: the same rule the left-out wall reads by.
     return why_left_out(verdict.code, verdict.reason)
 
 
-#: Files whose audio sits at least this far from their video are repaired before being served.
 _REPAIR_AT = NEEDS_REPAIR_BYTES
 
 
 async def _repair_state(
     request: Request, access: Repository, viewer: Viewer, asset: Asset
 ) -> str | None:
-    """Whether this file needed repairing, and what is happening about it. The setting is read
-    only for a file that needs it."""
     gap = asset.interleave_gap
     if gap is None or gap < _REPAIR_AT:
         return None
@@ -721,7 +658,6 @@ async def _repair_state(
 async def _where_on_disk(
     request: Request, viewer: Viewer, locations: Sequence[Location]
 ) -> str | None:
-    """The file's full path, for an admin alone (`kernel.where`)."""
     for location in locations if viewer.is_admin else ():
         if location.status is not LocationStatus.PRESENT:
             continue
@@ -741,7 +677,6 @@ async def _serve_derivative(
     media_type: str,
     newest: bool = False,
 ) -> Response:
-    """A generated file, if this viewer may have the asset it was generated from."""
     try:
         served = (
             await access.serve_newest_derivative(viewer, asset_id, kind)
@@ -749,8 +684,6 @@ async def _serve_derivative(
             else await access.serve_derivative(viewer, asset_id, kind)
         )
     except ValueError:
-        # A row naming a path that is not inside the cache any more: a restored backup, or one
-        # written before the check that now refuses it.
         log.warning("browse.derivative_unusable", asset_id=asset_id, kind=kind.value)
         raise _missing() from None
     if served is None:
@@ -791,9 +724,6 @@ async def set_asset_record(
         links=body.links if "links" in sent else UNCHANGED,
     ):
         raise _missing()
-    # Any field the index reads, not the title alone: the index carries the music too (it has a
-    # token of its own and is free text besides), and a write that changed only that must not
-    # leave the old words findable, whatever fields a client happens to send.
     if any(field in sent for field in INDEXED_RECORD_FIELDS):
         await reindexer.touched(asset_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -820,13 +750,11 @@ async def get_history(
         return FileHistoryPage(items=[], total=0)
     resolved = view.asset.id
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # Assembled once and one page kept, so the total and the lines cannot disagree.
     own = Piece("", kind="asset", id=resolved)
     every = await history_of_asset(
         database, access, viewer, resolved, final_queues=final, bench=workbench
     )
     if q.strip():
-        # Searched as this viewer is told it, so a name they are not shown is never found.
         every = found_in(await unshown_said(database, access, viewer, every, own=own), q)
     end = max(0, len(every) - offset)
     page = every[max(0, end - limit) : end]
@@ -870,7 +798,6 @@ async def get_preview(
 
 
 def _sheet_layout(sheet: Derivative | None, duration_ms: int | None) -> SpriteSheet | None:
-    """A sheet's recorded layout, or None when there is not one to report."""
     if sheet is None:
         return None
     try:
@@ -882,8 +809,6 @@ def _sheet_layout(sheet: Derivative | None, duration_ms: int | None) -> SpriteSh
     try:
         columns = int(recorded["columns"])
         rows = int(recorded["rows"])
-        # How many cells actually hold a frame. The sampler is asked rather than the row, because
-        # the count is not part of what a sheet is filed under.
         frames = min(len(sprite_frames(duration_ms or 0)), max(columns * rows, 1))
         return SpriteSheet(
             columns=columns,
@@ -892,7 +817,6 @@ def _sheet_layout(sheet: Derivative | None, duration_ms: int | None) -> SpriteSh
             frames=frames,
         )
     except (KeyError, TypeError, ValueError):
-        # A pydantic refusal is a ValueError, so the bounds on the model land here too.
         return None
 
 
@@ -916,25 +840,16 @@ async def get_sprite(
 
 
 async def _resume_minimum(request: Request, viewer: Viewer) -> int | None:
-    """The shortest video this user keeps a place in, or None when it keeps none at all."""
     return await resume_minimum_ms(part_of(request, SETTINGS_HUB).get_user, viewer.id)
 
 
 async def _marks(access: Repository, viewer: Viewer, asset_ids: list[str]) -> dict[str, GrantMark]:
-    """Which of these have been shared or restricted, for an admin, and for nobody else."""
-    # Through the access layer's own gate, so the "an admin and nobody else" rule is written in one
-    # place rather than repeated on every screen that draws a badge.
     return await access.visible_marks(viewer, ObjectType.ITEM, asset_ids)
 
 
 async def _music_named(
     database: Database, access: Repository, viewer: Viewer, asset_id: str, music: str | None
 ) -> tuple[str | None, MusicFrom | None, UndoPoint | None, str | None]:
-    """Where a file's song came from, the file it was shared from where this viewer may see it,
-    what takes a shared name back, and the song itself. A file the viewer may not see is not
-    named: the source is still said, because it is a fact about THIS file's field, and a name it
-    may not see would be a disclosure. The undo door is an admin's, as every workbench reversal
-    is. The song is the viewer's to open whenever the file is: a song is seen through its files."""
     provenance = await music_provenance(database, asset_id, music)
     if provenance is None:
         return None, None, None, None
@@ -942,7 +857,6 @@ async def _music_named(
     if provenance.source == MUSIC_SHARED and provenance.from_asset_id:
         seen = await access.get_asset(viewer, provenance.from_asset_id)
         if seen is not None:
-            # Named in the file page's order: title, the name on disk now, the imported name.
             on_disk = (await access.names_on_disk(viewer, [seen.asset.id])).get(seen.asset.id)
             shared = MusicFrom(
                 id=seen.asset.id,

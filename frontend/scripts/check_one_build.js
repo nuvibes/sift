@@ -1,11 +1,3 @@
-// The built client is one build: every file the page loads is there, and nothing else is.
-//
-// Two builds writing into `src/sift/web` at once leave a page shell from one and chunks from the
-// other. The server serves it, and the browser draws a black page. This reads the output after the
-// build and refuses: a SvelteKit global named twice, a shell whose version is not `version.json`'s,
-// a file the shell or a chunk imports that is missing, or a file under `_app/immutable` that
-// nothing reaches. The last step of `npm run build`, before the build is marked finished.
-
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';

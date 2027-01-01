@@ -1,12 +1,7 @@
-/*
- * What stands at the foot of the window, bottom first: a phone's swap bar, the Audio player's
- * strip, the selection bar, the toasts. Each sits clear of everything under it, so a later one never draws over an earlier.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FOOT, standsAtTheFoot } from './foot-stack';
 
-/* jsdom lays nothing out and has no ResizeObserver: the height is told, the observer stood in. */
 const watching = new Map<Element, () => void>();
 class Observer {
 	#call: () => void;

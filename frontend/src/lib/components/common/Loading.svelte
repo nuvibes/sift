@@ -9,23 +9,18 @@
 		states: ['a page', 'a part of a page']
 	} satisfies DesignEntry;
 
-	/* Every one drawn now, oldest first. Only the first says it is busy: a page whose parts are read
-	   apart is still one page on its way, and is announced once. */
 	const drawn = $state<symbol[]>([]);
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is nothing to behave. It is a live region and the room it fills. */
+	/* WHY NOT BITS-UI: there is nothing to behave. */
 	import { onDestroy, type Snippet } from 'svelte';
 
 	import { centred } from './centred';
 
 	interface Props {
-		/** The placeholders, at the size of what is coming. */
 		children: Snippet;
-		/** What is being waited for, for a screen reader. */
 		label?: string;
-		/** `page` fills to the foot of what scrolls and cuts the rest; `part` is as tall as its own. */
 		scope?: 'page' | 'part';
 	}
 
@@ -56,7 +51,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The room `centred` measured, and never less than a few rows where a long header takes it. */
 	.page {
 		block-size: var(--empty-room, auto);
 		min-block-size: calc(4 * var(--space-12));

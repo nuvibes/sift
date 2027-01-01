@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an answer going outside the home network says of the computer running Sift."""
 
 from __future__ import annotations
 

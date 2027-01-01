@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job's statements wait a moment for a request's statement, and never anything else."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ def test_a_task_is_serving_only_while_its_request_is_answered() -> None:
 
 @pytest.fixture
 def waits(monkeypatch: pytest.MonkeyPatch) -> RecordedAsyncio:
-    """The bound of every wait a statement enters."""
     entered = RecordedAsyncio()
     monkeypatch.setattr(foreground, "asyncio", entered)
     return entered
@@ -48,7 +46,6 @@ def waits(monkeypatch: pytest.MonkeyPatch) -> RecordedAsyncio:
 async def test_a_jobs_statement_waits_while_a_requests_statement_runs(
     waits: RecordedAsyncio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Longer than any stall, so only the statement's end ends the wait.
     monkeypatch.setattr(foreground, "YIELD_LONGEST_SECONDS", HELD_SECONDS)
     cost = JobCost()
     with foreground.a_requests_statement(), costing(cost):
@@ -78,7 +75,6 @@ async def test_the_wait_is_bounded_and_never_inside_a_write_or_outside_a_job(
 ) -> None:
     with foreground.a_requests_statement():
         with costing(JobCost()):
-            # The writer asks first, while the job's whole wait is still unspent.
             await foreground.screens_first(True)
             assert waits.bounds == [], "the writer"
             began = time.monotonic()
@@ -98,7 +94,6 @@ async def test_answering_counts_the_requests_and_never_goes_below_nought() -> No
     assert foreground.answering() == 0
     with foreground.a_requests_statement():
         assert foreground.statements_answering() == 0, "outside a request, nobody's statement"
-    # It returns on its first step, waiting for nothing.
     with costing(JobCost()), pytest.raises(StopIteration):
         foreground.screens_first(False).send(None)
 
@@ -123,7 +118,6 @@ async def test_a_jobs_reads_and_writes_wait_and_a_requests_do_not(
             waited = time.monotonic() - began
         earned = foreground.YIELD_SHARE * (time.perf_counter() - cost.began)
         assert waited >= foreground.YIELD_LONGEST_SECONDS
-        # The first wait is whole; the second is what the job's share has earned since.
         assert waits.bounds[0] == foreground.YIELD_LONGEST_SECONDS
         assert sum(waits.bounds[1:]) <= earned
     finally:
@@ -139,11 +133,9 @@ async def test_a_job_gives_the_screens_a_share_of_its_time_not_a_wait_per_statem
         for _ in range(20):
             await foreground.screens_first(False)
         took = time.perf_counter() - cost.began
-        # The first wait and the share since: twenty statements, not twenty waits.
         assert sum(waits.bounds) <= foreground.YIELD_LONGEST_SECONDS + foreground.YIELD_SHARE * took
         assert cost.summary()["screens_waits"] == len(waits.bounds)
 
-        # Two parts of one job asking together share one balance: the second finds it spent.
         asked = len(waits.bounds)
         with costing(JobCost()):
             await asyncio.gather(foreground.screens_first(False), foreground.screens_first(False))

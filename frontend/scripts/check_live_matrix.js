@@ -1,16 +1,3 @@
-// Every screen says what it draws, and listens for each bell the server rings when that moves.
-//
-// `check_live_subjects.js` asks one file at a time whether it holds an answer and names a bell.
-// This asks the SCREEN: the matrix in `src/lib/library/live-matrix.ts` names, for every route and
-// every Settings section, the things it draws, and each thing has the bells the server rings when
-// it moves (`THING_BELLS`). A screen that draws people and never hears the library goes on showing
-// a renamed person until somebody reloads the page, while every file in it passes the other check.
-//
-// It fails when a route or a section has no row, when a row names a file that is not there, when a
-// bell a row's things need is heard nowhere in the screen's own code or the modules it imports,
-// and when a row whose membership hangs on opinions (Favorites) re-reads nothing on one. A row may
-// say what it still `owes`: printed on every run, so it stays in sight.
-
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,15 +8,12 @@ import { everyFile, SOURCE, withoutComments } from './lib/tree.js';
 const MATRIX = join(SOURCE, 'lib', 'library', 'live-matrix.ts');
 const SECTIONS = join(SOURCE, 'lib', 'settings-ui', 'sections.ts');
 
-/**
- * A bell heard: a re-read wired to it, never a mention (ringing one, or importing it, is not).
- * @param {string} bell
+/** @param {string} bell
  */
 function hearing(bell) {
 	return `whenChanged\\(\\s*${bell}\\b|\\b${bell}\\.(subscribe\\(|generation\\b)`;
 }
 
-/** How each bell is heard in code. */
 const HEARD = {
 	libraryChanges: new RegExp(
 		`${hearing('libraryChanges')}|\\b(reloadOnLibraryChange|rereadOnHistoryChange)\\(`
@@ -48,12 +32,9 @@ const HEARD = {
 	screenChanges: new RegExp(hearing('screenChanges'))
 };
 
-/** How far a `via` file may sit from the screen's own file, in imports. */
 const DEPTH = 4;
 
-/**
- * An array literal from the matrix file, read as data. The file is TypeScript; the literal is not.
- * @param {string} text
+/** @param {string} text
  * @param {string} name
  * @returns {any}
  */
@@ -65,9 +46,7 @@ export function literal(text, name) {
 	return new Function(`return (${withoutComments(text.slice(open, close))})`)();
 }
 
-/**
- * The code of a source file with comments and every ringing of a bell taken out.
- * @param {string} text
+/** @param {string} text
  */
 export function heardIn(text) {
 	return withoutComments(text).replace(/\b\w+\.changed\(\)/g, '');
@@ -82,14 +61,10 @@ function readOnce(path) {
 	return /** @type {string} */ (cache.get(path));
 }
 
-/** The files a screen reaches through its imports, to `DEPTH`. @param {string} file path under src/ */
+/** @param {string} file path under src/ */
 const reachedFrom = (file, read = readOnce) => reached(file, read, DEPTH);
 
-/**
- * Every bell a screen hears: in its own file and in the `via` files that keep it (a wall's grid,
- * its catch-up), never in anything else it happens to import. A dialog or a store it imports hears
- * for itself, not for the screen.
- * @param {string} file path under src/
+/** @param {string} file path under src/
  * @param {string[]} via
  * @param {(path: string) => string} read
  */
@@ -104,9 +79,7 @@ export function bellsOf(file, via = [], read = readOnce) {
 	return { heard, rereadsOnOpinion: rereads };
 }
 
-/**
- * Whether an opinion arriving re-reads the list, not only restyles a row it already holds.
- * @param {string} code
+/** @param {string} code
  */
 export function rereadsOnOpinion(code) {
 	for (const match of code.matchAll(/onAssetStateChange\(/g)) {
@@ -116,9 +89,7 @@ export function rereadsOnOpinion(code) {
 	return false;
 }
 
-/**
- * What one row owes, or null.
- * @param {{ screen: string, file: string, via?: string[], shows: string[], membership?: string, owes?: string[] }} row
+/** @param {{ screen: string, file: string, via?: string[], shows: string[], membership?: string, owes?: string[] }} row
  * @param {Record<string, string[]>} thingBells
  * @param {(file: string, via: string[]) => { heard: Set<string>, rereadsOnOpinion: boolean }} [bells]
  * @param {(file: string) => Set<string>} [reach]
@@ -146,9 +117,7 @@ export function judgeRow(row, thingBells, bells = bellsOf, reach = reachedFrom) 
 	return null;
 }
 
-/** Every screen that must have a row: each route, and each Settings section. */
 async function screens() {
-	// The design gallery is not in the public tree: its pages draw fixed examples and follow no bell.
 	const routes = (await everyFile(join(SOURCE, 'routes'), ['+page.svelte']))
 		.map((full) => relative(SOURCE, full).split('\\').join('/'))
 		.filter((screen) => !screen.startsWith('routes/design/'));

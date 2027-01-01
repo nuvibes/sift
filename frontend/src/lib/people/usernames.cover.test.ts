@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Saying who a username belongs to. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const post = vi.hoisted(() => vi.fn());

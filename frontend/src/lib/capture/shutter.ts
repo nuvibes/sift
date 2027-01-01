@@ -1,8 +1,5 @@
-/* The flash that says a picture was taken or copied (`sift-shutter` in `app.css`). */
-
 export type Box = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>;
 
-/** Over the area given, or the whole screen for null, inside whatever fills the screen. */
 export function shutter(area: Box | null): void {
 	if (typeof document === 'undefined') return;
 	const veil = document.createElement('div');

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Saying which computer the library is on. The desktop client's first screen in client mode. */
 	import { onMount } from 'svelte';
 
 	import { bridge } from '$lib/bridge';
@@ -21,16 +20,10 @@
 	let busy = $state(false);
 
 	const inTheApp = bridge.canSaveServer();
-	/* Whether there is a question BEFORE this one to go back to, which is the mode question. */
 	const canGoBack = bridge.canSetUp();
 
-	/* Every address the shell has been told, for the case this screen is up because the one it
-	 * tried has moved or gone: the way back is another one on the list, or taking the dead one off
-	 * it. Nothing here is the library's: an address is the one thing this computer keeps. */
 	let servers = $state<SavedServer[]>([]);
 
-	/* Whatever was tried last, so a second attempt starts from the address rather than from
-	 * blank. */
 	onMount(() => {
 		void (async () => {
 			const state = await shell.connectState();
@@ -55,7 +48,6 @@
 		busy = true;
 		error = null;
 		const settled = await bridge.setupBack();
-		/* Nothing is put back on `ok`: the shell is already drawing the mode question. */
 		if (settled.ok) return;
 		error = settled.refusal;
 		busy = false;
@@ -68,8 +60,6 @@
 		busy = true;
 		error = null;
 		try {
-			/* The shell answers what went wrong in its own words, because it is the side that knows:
-			 * it normalised the address, it tried to reach it, and it saw what came back. */
 			const refusal = await bridge.saveServer(typed);
 			if (refusal !== null) error = refusal;
 		} finally {
@@ -103,8 +93,6 @@
 			{/snippet}
 		</Field>
 
-		<!-- `Problem` announces itself, because somebody using a screen reader has no other way to
-		     know the form came back with something to say. -->
 		<Problem message={error} />
 
 		<Button tone="primary" type="submit" disabled={momentary(busy)}>
@@ -112,7 +100,6 @@
 		</Button>
 
 		{#if servers.length > 0}
-			<!-- The addresses this computer has been pointed at. -->
 			<ul class="saved" aria-label="Saved addresses">
 				{#each servers as one (one.origin)}
 					<li>
@@ -131,14 +118,9 @@
 		{/if}
 
 		{#if canGoBack}
-			<!-- Back to the mode question. Reached here by choosing Client Install, and somebody who
-			     picked it by mistake needs a way out of this screen other than closing the window. -->
 			<BackButton label="How Sift runs" onback={() => void goBack()} />
 		{/if}
 
-		<!-- What a window onto another computer can do: everything that computer's own app can,
-		     acting THERE, with the one exception Windows makes (its permission prompt is pressed at
-		     the computer running Sift). -->
 		<p class="quiet">
 			This device only stores the address. Your library stays on the computer running Sift.
 		</p>
@@ -152,8 +134,6 @@
 		heading="This page is for the Sift app"
 		explain="The Sift app uses this page to ask where your library is."
 	>
-		<!-- The same note the other door says its "already running" in (`/start`): one fact, one
-		     shape, whichever of the two a browser lands on. -->
 		<Note>
 			You're already using Sift, so you don't need to enter an address. To open a different library,
 			use the Sift app.

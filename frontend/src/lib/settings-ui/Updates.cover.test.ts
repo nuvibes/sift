@@ -1,6 +1,3 @@
-/* The Updates pane when an install is refused or a notice was hidden, and the release notes'
- * lists and code. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -37,7 +34,6 @@ vi.mock('$lib/shell/health', async (original) => ({
 	serverBootId: async () => 'run-1'
 }));
 vi.mock('$lib/jobs/tasks.svelte', () => ({ pressTask: mocks.pressTask }));
-/* The groups with their own reads and their own test files, stood in for here. */
 vi.mock('./DatabaseEngine.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -60,7 +56,6 @@ const STATE: UpdateState = {
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-/* What the check answers. */
 let check: UpdateState;
 
 async function settle() {

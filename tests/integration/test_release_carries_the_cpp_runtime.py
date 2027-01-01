@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The C++ runtime the release carries beside its interpreter, and the check that refuses less."""
 
 from __future__ import annotations
 
@@ -42,7 +41,6 @@ def _dll(
     version: tuple[int, int, int, int] | None,
     linked: tuple[int, int] | None = None,
 ) -> Path:
-    """A file shaped like a DLL as far as its PE header and version block go."""
     body = b"MZ" + bytes(58) + struct.pack("<I", 0x40 if linked else 0)
     if linked is not None:
         body += b"PE\0\0" + bytes(20) + b"\x0b\x02" + bytes(linked)
@@ -147,7 +145,6 @@ def test_a_carried_companion_of_another_release_is_refused(tmp_path: Path) -> No
         release.prove_the_runtime_carries_the_cpp_runtime(tmp_path)
 
 
-#: Where the runtime sits in Microsoft's package, and a second x64 folder of it that is not carried.
 CRT = "Contents/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT"
 ONECORE = "Contents/VC/Redist/MSVC/14.51.36231/onecore/x64/Microsoft.VC145.CRT"
 
@@ -159,7 +156,6 @@ def _pinned(
     digest: str | None = None,
     url: str | None = "https://example.invalid/vc-crt.zip",
 ) -> tuple[Path, Path]:
-    """A manifest pinning a runtime package, and a cache holding that package."""
     files = tmp_path / "files"
     for name in (*release.CPP_RUNTIME, "vccorlib140.dll"):
         _dll(files / name, built)
@@ -279,7 +275,6 @@ def test_an_archive_of_another_version_than_its_pin_is_refused(tmp_path: Path) -
 
 
 def _repacked(manifest: Path, cache: Path, keep: Callable[[str], bool], *extra: str) -> None:
-    """The package again with only the members `keep` wants, and `extra` ones, pinned as it now is."""
     archive = cache / "vc-crt.zip"
     with zipfile.ZipFile(archive) as bundle:
         held = {name: bundle.read(name) for name in bundle.namelist() if keep(name)}
@@ -297,8 +292,6 @@ def _repacked(manifest: Path, cache: Path, keep: Callable[[str], bool], *extra: 
 def test_a_pinned_package_holding_a_file_of_another_release_is_refused(
     tmp_path: Path, odd: str
 ) -> None:
-    """Each file is where it belongs and the digest is the pin's, so the mix is what refuses it:
-    carried, a release would load two runtimes that were never built to run together."""
     manifest, cache = _pinned(tmp_path)
     _repacked(manifest, cache, lambda name: name != f"{CRT}/{odd}")
     with zipfile.ZipFile(cache / "vc-crt.zip", "a") as bundle:
@@ -360,7 +353,6 @@ def _toolset_check() -> ModuleType:
 
 
 def _installed(tmp_path: Path, name: str, linked: tuple[int, int]) -> object:
-    """One installed distribution carrying one binary linked with `linked`."""
     site = tmp_path / "site"
     info = site / f"{name}-1.0.dist-info"
     info.mkdir(parents=True)

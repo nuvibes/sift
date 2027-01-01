@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a box and this library disagree about a record, and settling one field of it."""
 
 from __future__ import annotations
 
@@ -47,16 +46,6 @@ from sift.slices.stash_boxes.service import (
 
 router = APIRouter(tags=["stash-boxes"])
 
-#: What a reconciled record is, said in the word the decision RECORD uses for the same thing.
-#:
-#: Two vocabularies meet here and they are the same six words. `Subject` is what a field can
-#: belong to; `SubjectKind` is what an event can be about. Every one maps: the record is the ledger
-#: every act is written to, and the whole-install feed draws events that name anything, whether or
-#: not the subject has a History screen of its own.
-#:
-#: The values are tuples so a lookup that finds nothing is an empty answer rather than a None to
-#: test for. What a decision was about is a list, and a subject with no word for it contributes
-#: none: the same shape as one that contributes one, needing no branch.
 _DECISION_SUBJECTS: dict[Subject, tuple[SubjectKind, ...]] = {
     Subject.ASSET: ("asset",),
     Subject.PERSON: ("person",),
@@ -66,18 +55,12 @@ _DECISION_SUBJECTS: dict[Subject, tuple[SubjectKind, ...]] = {
     Subject.PHOTO_SET: ("photo_set",),
 }
 
-# --- where two answers disagree ---------------------------------------------------------------
-
 
 def _reconciler(request: Request) -> Reconciler:
     return part_of(request, RECONCILER)
 
 
 def _value_in_words(subject: Subject, key: str, value: object) -> str | None:
-    """One side of a disagreement as the record's own lines say it: `records.value_said`, the one
-    rule, handed the value as the JSON text it reads (a decoded "null" or "123" is not text it can
-    tell from a number). A list is said item by item, since a line says one value and a table cell
-    may hold several."""
     if isinstance(value, list | tuple):
         return (
             ", ".join(said for one in value if (said := _value_in_words(subject, key, one))) or None
@@ -86,7 +69,6 @@ def _value_in_words(subject: Subject, key: str, value: object) -> str | None:
 
 
 def _disagreement_view(one: Disagreement) -> DisagreementView:
-    """The one wire shape of a disagreement, for the survey and for one record's panel alike."""
     return DisagreementView(
         subject=one.subject,
         local_id=one.local_id,
@@ -154,27 +136,21 @@ async def settle_disagreement(
     either answer and records what it was, so the undo is exact. `fields` counts the fields
     written, nought for a keep.
     """
-    # Kept local first, with its own words: taking a box's value is applying an answer, which
-    # "Do not enrich" refuses. Keeping your own writes nothing a box said.
     if body.take_theirs:
         try:
             await reconciler.may_take(viewer, body.subject, body.local_id)
         except KeptLocal:
             raise _kept_local() from None
     found = await _waiting_row(reconciler, viewer, body)
-    if not await reconciler.settle(  # pragma: no cover (the row was resolved a line ago)
+    if not await reconciler.settle(  # pragma: no cover
         viewer, found, take_theirs=body.take_theirs
     ):
         return Settled()
-    # Every OTHER box offering a different value for this field leaves with the pressed row when
-    # the box's answer is taken, in the same transaction as the receipt whose Undo brings them back.
     aside = await reconciler.set_aside_by(viewer, found) if body.take_theirs else []
     line, detail = _settled_line(found, take_theirs=body.take_theirs, aside=aside)
     title = text_of(line)
     written = _receipt_of(found, take_theirs=body.take_theirs, aside=aside)
     recorder = part_of(request, wiring.RECORDER)
-    # `telling` rather than a bare write: the set-aside answers change what the disagreement panel
-    # lists on every other tab open on this record.
     async with telling(part_of(request, wiring.DATABASE), EVERY_ADMIN, About.LIBRARY) as connection:
         await reconciler.set_aside_on(connection, found, aside)
         decision = await recorder.record_on(
@@ -196,10 +172,6 @@ async def settle_disagreement(
 async def _waiting_row(
     reconciler: Reconciler, viewer: Viewer, body: SettleDisagreement
 ) -> Disagreement:
-    """The row the body names, looked up among this record's rows, or the 404 for one not waiting.
-
-    The box as well as the field: a record two boxes disagree about has two rows under one field.
-    """
     found = next(
         (
             one
@@ -216,11 +188,6 @@ async def _waiting_row(
 def _receipt_of(
     found: Disagreement, *, take_theirs: bool, aside: Sequence[SetAside]
 ) -> dict[str, object]:
-    """What the decision carries so it can be taken back.
-
-    Taking names the value it REPLACED and the box it came from (`from_box_id`); keeping names the
-    BOX whose answer was refused. The kept answers ride under the key the History threads read.
-    """
     recorded: dict[str, object] = (
         {
             "mine": found.mine,

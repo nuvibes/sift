@@ -1,12 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The frame readers read the stream that moves, not the first one.
-
-An animated AVIF written by ffmpeg carries its still cover as video stream 0 and its frames as
-video stream 1, and neither is marked. A filter graph fed `[0:v]` is fed the cover, so a reader
-of the first stream takes an animated AVIF's faces and fingerprints from its one cover frame, and
-every moment after the first reads nothing at all. The hover clip asks which stream moves; the
-readers ask the same.
-"""
+# quirk: An animated AVIF written by ffmpeg has its still cover as video stream 0 and its frames as stream 1
 
 from __future__ import annotations
 
@@ -28,7 +21,6 @@ MOMENTS = [Moment(seek=()), Moment(seek=("-ss", "1.000")), Moment(seek=("-ss", "
 
 @pytest.fixture
 def motion(tmp_path: Path) -> Path:
-    """A real animated AVIF: a still cover first, two seconds of moving frames second."""
     path = tmp_path / "motion.avif"
     argv = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -103,8 +95,6 @@ async def test_the_stream_that_moves_is_asked_of_the_file_once(
 async def test_the_moments_of_an_animated_avif_are_read_from_its_frames_not_its_cover(
     motion: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read from the cover, every moment after the first is past the cover's one frame and comes
-    back as nothing: the fingerprint is the cover held thirty times, the faces are the cover's."""
     monkeypatch.setattr(media, "_PICTURES", {})
 
     frames = await media.raw_moments(
@@ -146,7 +136,6 @@ def _video(**fields: Any) -> dict[str, Any]:
 
 
 def test_cover_art_is_passed_over_for_the_one_stream_that_moves() -> None:
-    """A poster frame stating a longer duration than the film must still not be taken for it."""
     poster = _video(disposition={"attached_pic": 1}, nb_frames="1", duration="9999")
     film = _video(disposition={"attached_pic": 0}, nb_frames="300", duration="10")
     streams: list[dict[str, Any]] = [poster, {"codec_type": "audio"}, film]
@@ -156,8 +145,6 @@ def test_cover_art_is_passed_over_for_the_one_stream_that_moves() -> None:
 
 
 def test_a_count_ffprobe_cannot_state_is_ranked_by_duration_instead() -> None:
-    """`N/A` for a count and for a duration ranks as nothing, never as an error: the stream with a
-    stated duration wins over one that states neither."""
     unstated = _video(nb_frames="N/A", duration="N/A")
     timed = _video(duration="2.5")
     flagged = _video(nb_frames=True, duration=-1)
@@ -167,7 +154,6 @@ def test_a_count_ffprobe_cannot_state_is_ranked_by_duration_instead() -> None:
 
 
 def test_a_stream_that_is_not_among_the_pictures_is_named_as_the_first() -> None:
-    """`v` with no number is what every command named before a second stream was considered."""
     streams = [_video(), _video()]
     assert media.position_among_pictures(streams, None) == 0
     assert media.position_among_pictures(streams, _video()) == 0, "by identity, not by equality"

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tuning's smaller rules: a size beaten without rounds, a file's runs as the feature makes
-them, and a card that answers wrong or fails part way."""
 
 from __future__ import annotations
 

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the docs site reads from the client's own declarations, so no name is typed twice.
-
-The settings panes, their groups and labels (`settings-ui/sections.ts`), where a registry section
-and a moved row are drawn (`REGISTRY_HOME`, `MOVED_TO`, `KEY_MOVED_TO`), and the rail's
-destinations (`components/shell/nav.ts`). Read as text: the docs build runs without a client build.
-"""
 
 from __future__ import annotations
 
@@ -56,7 +50,6 @@ def _block(text: str, name: str) -> str:
 
 
 def panes(path: Path = SECTIONS_TS) -> list[Pane]:
-    """Every settings pane, in the order the screen lists them, with the group it stands in."""
     text = _bare(path.read_text(encoding="utf-8"))
     body = text[text.index("SETTINGS_GROUPS") :]
     body = body[: body.index("];") + 2]
@@ -86,7 +79,6 @@ def _targets(text: str, name: str) -> dict[str, dict[str, str]]:
 def resolver(
     path: Path = SECTIONS_TS,
 ) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
-    """`(MOVED_TO, KEY_MOVED_TO)` as read from the client."""
     text = _bare(path.read_text(encoding="utf-8"))
     return _targets(text, "MOVED_TO"), _targets(text, "KEY_MOVED_TO")
 
@@ -95,7 +87,6 @@ Moves = dict[str, dict[str, str]]
 
 
 def resolve(section: str, key: str | None, moved: Moves, key_moved: Moves) -> Address:
-    """The client's `resolveAddress`: a moved row first, then a moved section."""
     row = key_moved.get(key) if key else None
     if row:
         home = moved.get(row["section"], {})
@@ -107,7 +98,6 @@ def resolve(section: str, key: str | None, moved: Moves, key_moved: Moves) -> Ad
 
 
 def drawn_at(section: str, key: str, path: Path = SECTIONS_TS) -> Address:
-    """The pane and row a registered setting is drawn on, from its registry section."""
     home = registry_home(path)
     moved, key_moved = resolver(path)
     return resolve(home.get(section, section.lower()), key, moved, key_moved)
@@ -121,7 +111,6 @@ class RailItem:
 
 
 def rail(path: Path = NAV_TS) -> list[RailItem]:
-    """The rail's destinations in the order they ship, Settings left out: Settings is its panes."""
     text = _bare(path.read_text(encoding="utf-8"))
     body = text[text.index("export const RAIL_NAV") :]
     body = body[: body.index("\n];") + 3]

@@ -1,8 +1,3 @@
-/*
- * SIMILARITY AS AN ORDER on a wall of files: close to the words of a Smart Search, or to the file a
- * wall is like, and dimmed with its reason where there is neither. Asserted on the menu the bar is
- * handed and on the request a page is asked with; the server's half is pinned beside the route.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -144,9 +139,6 @@ describe('Similarity on a wall of files like one file', () => {
 		expect(last()).toMatchObject({ sort: SIMILARITY, meaning: '0' });
 	});
 
-	/* Similar to this > See all writes the file into the words (`q=like:<id>`). There are no words
-	   to score there, so Closest match would be an order that changes nothing, and a fifteenth row
-	   that would push Random under the list's scroll. */
 	it('offers no Closest match when the words are only the file', async () => {
 		at.url = new URL(`http://localhost/browse?q=like:${ANCHOR}`);
 		await grid();

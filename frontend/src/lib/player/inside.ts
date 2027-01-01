@@ -1,12 +1,5 @@
-/*
- * What happens INSIDE a sitting (seeks, speeds, the screen filled), carried on its report pieces.
- * What a piece carries is taken off (`spend`), and put back where the piece fails, as the time and
- * the replay map are.
- */
-
 import type { components } from '$lib/api/schema';
 
-/** The server keeps the first sixty-four (`plays.MOST_SEEKS`) and counts the rest. */
 export const MOST_SEEKS = 64;
 
 type ViewReport = components['schemas']['ViewReport'];
@@ -18,7 +11,6 @@ export type InsidePiece = Pick<
 	'start_ms' | 'seek_log' | 'speeds' | 'fullscreen_ms' | 'completions' | 'magnified'
 >;
 
-/** From `document.fullscreenElement`, which both the player and a picture's sitting need. */
 export class FilledClock {
 	#since: number | null = null;
 	#banked = 0;
@@ -28,7 +20,6 @@ export class FilledClock {
 	readonly #changed = () => this.#settle();
 
 	constructor(
-		// Truthy: a document with no fullscreen support has no such property.
 		filled: () => boolean = () =>
 			typeof document !== 'undefined' && Boolean(document.fullscreenElement),
 		now: () => number = () => performance.now()
@@ -83,7 +74,6 @@ export class FilledClock {
 	}
 }
 
-/** At most `MOST_SEEKS` waiting; past it a seek is dropped and the `seeks` count still says it. */
 export class SeekLog {
 	#waiting: Seek[] = [];
 
@@ -103,7 +93,6 @@ export class SeekLog {
 		this.#waiting.splice(0, count);
 	}
 
-	/** Moves of a piece that failed, ahead of those made since. */
 	back(moves: readonly Seek[]): void {
 		this.#waiting = [...moves, ...this.#waiting].slice(0, MOST_SEEKS);
 	}
@@ -113,7 +102,6 @@ export class SeekLog {
 	}
 }
 
-/** Keyed as the report keys it ("1", "1.5"). */
 export class SpeedTimes {
 	#spent = new Map<string, number>();
 

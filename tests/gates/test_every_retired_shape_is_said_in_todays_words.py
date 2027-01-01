@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every sentence an older version of Sift stored in a receipt is said in today's words.
-
-A receipt keeps the title and the line under it as they were written, so each shape a released
-version wrote is held here, as it was stored, and read the way History reads it. Two checks: no
-reading keeps a pronoun or a "this file", and no phrase of the table is one no stored shape needs.
-"""
 
 from __future__ import annotations
 
@@ -21,10 +15,7 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 _NO_FILE = " No file is touched and nothing is deleted."
 
-#: The titles and the lines under them, as versions 0.2.0 to 0.2.4 stored them, and the phrases
-#: older ones did.
 STORED: tuple[str, ...] = (
-    # --- faces
     f"Sift learns from it. Taking this back takes the name off it, and removes the pictures.{_NO_FILE}",
     f"Sift learns from them. Taking this back takes the name off them, and removes the pictures.{_NO_FILE}",
     "Sift learns from them. Taking this back leaves them waiting under Needs your input, as before,"
@@ -67,7 +58,6 @@ STORED: tuple[str, ...] = (
     "Undo lets Sift ask about those appearances again.",
     "Sift compared one of that person's faces.",
     "Neve Alder had more of the faces it recognized than of the faces you confirmed.",
-    # --- files, Sites and usernames
     "Undo removes what was recorded about it.",
     "pier.mp4 has the same fingerprint as this file.",
     "Undo removes the tag from this file, and Sift won't add it again.",
@@ -95,13 +85,10 @@ def test_a_stored_shape_names_its_things_today(stored: str) -> None:
 
     assert refused(now) is None, f"{now!r} says {refused(now)!r}"
     assert "Taking this back" not in now
-    # Reading twice is reading once.
     assert today_words(now) == now
 
 
 def test_no_phrase_of_the_table_is_one_no_stored_shape_needs() -> None:
-    """Each phrase met, in the table's own order: one after another that has already said its words
-    is never reached."""
     met: set[re.Pattern[str]] = set()
     for text in (*STORED, *(old for old, _now in _old_and_now())):
         for shape, now in sentences_retired._RETIRED:

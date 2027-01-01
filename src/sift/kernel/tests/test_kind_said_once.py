@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A thing with no name is said by its kind once, on a page and in the feed: never "the tag a tag"."""
 
 from __future__ import annotations
 
@@ -24,8 +23,6 @@ def _nameless(kind: str) -> Subject:
 
 
 def _lines(verb: str, kind: str) -> list[str]:
-    """The act with a nameless thing of this kind in every slot it can stand in; a song named is
-    given its song, which its payload always carries."""
     payload = {"song": "seagrass"}
     file = Subject(kind="asset", id="01HX0000000000000000000902", name="a.mp4")
     person = Subject(kind="person", id="01HX0000000000000000000903", name="Delphine Ostrow")

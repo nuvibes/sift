@@ -1,4 +1,3 @@
-/* Files a guest was already sent, read a page at a time and opened in place. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

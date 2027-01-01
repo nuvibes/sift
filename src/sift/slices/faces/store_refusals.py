@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of faces refused as one person in one write, its receipt in it."""
 
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ from sift.slices.faces.store_references import drop_references_on
 from sift.slices.faces.store_removals import forget_rejection_on, reject_on
 from sift.slices.faces.store_tracks import TracksStore, put_name_back_on
 
-#: What a page's receipt is handed inside its write: the faces refused, and the reference rows
-#: that went with them.
 OnRefused = Callable[[Connection, Sequence[str], Sequence[dict[str, object]]], Awaitable[None]]
 
 _STILL_THERE = "SELECT id FROM face_tracks WHERE id IN (SELECT value FROM json_each(?))"
@@ -30,19 +27,14 @@ _STILL_UNNAMED = (
 
 
 class GoingBack(NamedTuple):
-    """One refused face and the name an Undo puts back on it, as its receipt kept it."""
-
     track_id: str
     attribution: Attribution
     confidence: float | None
     named_by: NamedBy | None
-    #: When the name was given, as the receipt kept it; `Stamp.NOW` where it kept none.
     named_at: int | Stamp | None
 
 
 class RefusalsStore(TracksStore):
-    """The No over a run of one person's faces, a page a write."""
-
     async def refuse_page(
         self,
         person_id: str,
@@ -51,9 +43,6 @@ class RefusalsStore(TracksStore):
         *,
         receipt: OnRefused,
     ) -> list[str]:
-        """Refuse these faces as this person: the name stops being re-applied, the pictures each
-        gave them go, the refusal is remembered. The faces refused; one gone since is left out.
-        `digests` is each face's pictures, read before the write (`picture_digests`)."""
         refused: list[str] = []
         went: list[dict[str, object]] = []
         when = now_ms()
@@ -70,14 +59,11 @@ class RefusalsStore(TracksStore):
                 await reject_on(connection, track_id, person_id, when)
                 refused.append(track_id)
             if refused:
-                # The questions these answered leave Faces on every admin's other tabs.
                 announce(EVERY_ADMIN, About.LIBRARY)
                 await receipt(connection, refused, went)
         return refused
 
     async def unrefuse_page(self, person_id: str, faces: Sequence[GoingBack]) -> list[str]:
-        """Take a page of refusals back in one write: the refusal forgotten, the name on each face
-        as it stood. The files of the faces that went back; one named since is left alone."""
         files: list[str] = []
         now = now_ms()
         async with self._db.write() as connection:
@@ -102,6 +88,5 @@ class RefusalsStore(TracksStore):
                 )
                 files.append(unnamed[face.track_id])
             if files:
-                # The names come back on every admin's other tabs.
                 announce(EVERY_ADMIN, About.LIBRARY)
         return files

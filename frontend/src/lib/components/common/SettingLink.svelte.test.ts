@@ -1,4 +1,3 @@
-/* A link to one setting: a real address for a new tab, and a plain click opens it over the page. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 

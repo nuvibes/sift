@@ -3,12 +3,6 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import DamagedLibraryBanner from './DamagedLibraryBanner.svelte';
 
-/*
- * The banner that says the library is damaged and nothing is being written. Not on the design
- * gallery: the server state it reports cannot be produced on demand, so its two states are looked
- * at here.
- */
-
 let host: HTMLElement;
 let drawn: ReturnType<typeof mount> | null = null;
 
@@ -24,7 +18,6 @@ async function draw(): Promise<HTMLElement> {
 	document.body.append(host);
 	drawn = mount(DamagedLibraryBanner, { target: host });
 	flushSync();
-	// The look is a fetch and a JSON read, then the state lands.
 	for (let turn = 0; turn < 5; turn += 1) await tick();
 	flushSync();
 	return host;
@@ -53,7 +46,6 @@ describe('a library whose database is damaged', () => {
 			"This library's database is damaged, so Sift stopped saving changes to prevent more damage"
 		);
 		expect(said).toContain('An admin can repair the library on this page.');
-		// Signed out, or a guest: nothing to press.
 		expect(banner?.querySelector('button')).toBeNull();
 	});
 

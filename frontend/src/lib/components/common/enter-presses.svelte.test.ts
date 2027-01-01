@@ -1,6 +1,3 @@
-/* Enter in a one-line box finishes the sheet it is in, as it would in a form: every dialog is a
- * `Modal`, so one that takes a name and has one act to finish it answers Enter without asking. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import RenameDialog from '$lib/components/entity/RenameDialog.svelte';

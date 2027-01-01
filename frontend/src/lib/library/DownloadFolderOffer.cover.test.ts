@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The download folder offer where something goes wrong: the default not read, the library folder
- * not found, and the folder refused. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -41,7 +39,6 @@ const create = () =>
 		(one) => words(one) === 'Create this folder'
 	);
 
-/** The library gains its first folder, whose own row in the tree is `folders`. */
 async function firstFolder(folders: Library['folders']): Promise<void> {
 	mounted = mount(DownloadFolderOffer, { target: document.body, props: { library } });
 	flushSync();

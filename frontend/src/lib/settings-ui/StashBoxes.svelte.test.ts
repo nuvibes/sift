@@ -1,5 +1,3 @@
-/* The stash-box block on the Stash-boxes section. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { api } from '$lib/api/client';
@@ -7,7 +5,6 @@ import { compile } from 'svelte/compiler';
 import StashBoxes from './StashBoxes.svelte';
 import source from './StashBoxes.svelte?raw';
 
-/* The whole wire shape, not the half this file happens to read. */
 const A_BOX = {
 	id: 'b1',
 	name: 'StashDB',
@@ -24,7 +21,6 @@ let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
 async function shown(boxes: unknown[] = [A_BOX]): Promise<HTMLElement> {
-	/* Answered per route rather than with one shape for everything. */
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
 		if (path.startsWith('/tunnels')) return [] as never;
 		if (path.startsWith('/download-routes'))
@@ -58,7 +54,6 @@ it('offers the key as a password box, so it is never on screen as it is typed', 
 
 	const key = screen.querySelector('input[type="password"]');
 	expect(key).not.toBeNull();
-	// And it starts empty rather than pre-filled from anything.
 	expect((key as HTMLInputElement).value).toBe('');
 });
 
@@ -70,7 +65,6 @@ it('says a box has a key rather than showing one', async () => {
 });
 
 it('tells a key that cannot be opened from a box that has none', async () => {
-	// Three states, not two.
 	const screen = await shown([{ ...A_BOX, has_key: true, key_ready: false }]);
 
 	expect(screen.textContent).toContain('Key locked');
@@ -87,16 +81,12 @@ it('says so plainly when a box has no key, because an unkeyed box is simply not 
 it('says a switched-off box by its switch, because off is a state and not a failure', async () => {
 	const screen = await shown([{ ...A_BOX, enabled: false }]);
 
-	// The switch is the state and the way back, as on a tunnel's row: no pill beside it saying the
-	// same thing again.
 	const use = screen.querySelector('[role="switch"][aria-label="Use StashDB"]');
 	expect(use?.getAttribute('aria-checked')).toBe('false');
 	expect(screen.textContent).not.toContain('Turned off');
 });
 
 it('draws each record as a row of the pane, never a box of its own', () => {
-	// The record's rule, as compiled: no border around it and no rounded box, and the only line a
-	// hairline between two records, drawn by the lower one.
 	const css = compile(source, { filename: 'StashBoxes.svelte', css: 'external' }).css?.code ?? '';
 	const record = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
 		.filter((found) => /\.boxes\b[^,{]*> li\b/.test(found[1]) && !found[1].includes('+'))
@@ -115,19 +105,14 @@ it('offers the three boxes Sift has been checked against as a starting point', a
 });
 
 it('says nothing is configured rather than drawing an empty list', async () => {
-	// A blank space where a list belongs reads as a screen that failed to load.
 	const screen = await shown([]);
 
 	expect(screen.textContent).toContain('No stash-boxes yet');
 });
 
 it('promises, in its own words, that nothing here is written to a stash-box', async () => {
-	// The copy is the feature. Somebody handing a third-party key to a program has to be able to
-	// read what it will do with it, and "only reads" is the whole of the answer.
 	const screen = await shown();
 
-	// Whitespace flattened first: the copy is wrapped across lines in the markup, so the words are
-	// separated by a newline and two tabs on screen and by one space to a reader.
 	const said = (screen.textContent ?? '').replace(/\s+/g, ' ');
 	expect(said).toContain('only reads from a stash-box');
 	expect(said).toContain("It doesn't save anything to your library");
@@ -140,7 +125,6 @@ it('folds Add a stash-box once there is one, and draws it open while there is no
 	);
 	expect(fold, 'the form is folded under its name').toBeTruthy();
 	expect(fold?.hasAttribute('open')).toBe(false);
-	// The promise about the key stays with the form it is about.
 	expect(fold?.textContent).toContain('Sift encrypts it.');
 
 	screen.remove();

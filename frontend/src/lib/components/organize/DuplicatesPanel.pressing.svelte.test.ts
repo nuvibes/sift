@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Duplicates tab's presses, through its real store: what each sends, what a page confirm says
- * came back, the filter, and the way to a chain's own screen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -58,7 +56,6 @@ let queue: Record<string, unknown>;
 let carry: { groups: number; files: number };
 let answer: object;
 
-/* What the server answers of a group's files that are not on the disk. */
 let gone: () => { missing: string[] };
 
 beforeEach(() => {

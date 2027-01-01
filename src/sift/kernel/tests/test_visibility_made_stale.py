@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A trigger no build of this one names, in a set a build wrote, is dropped by its name at start
-without rebuilding any stored answer; a name that needs quoting is quoted, not run."""
 
 from __future__ import annotations
 

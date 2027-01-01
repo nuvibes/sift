@@ -1,5 +1,3 @@
-/* Where each granted thing opens, and which page of a long list the pager asks for. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
@@ -31,7 +29,6 @@ function listOf(total: number): GrantedList {
 	return new GrantedList('quillmoss', 'folder', 'share', () => total, ['folder', 'folders']);
 }
 
-/** The offset the last request asked for. */
 function asked(): number {
 	return mocks.get.mock.lastCall?.[1].query.offset;
 }

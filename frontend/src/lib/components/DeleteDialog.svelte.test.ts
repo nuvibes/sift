@@ -6,28 +6,15 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import DeleteDialog from './DeleteDialog.svelte';
 import { fileVerbs, type FileVerbHandlers } from '$lib/grid/verbs';
 
-/* The wording is the safety mechanism, so the wording is what is asserted.
- *
- * Not the styling and not the extra click: somebody who wants "get this out of my grid" and gets
- * "your files are gone" is failed by a screen that offers two things without making plain which
- * is which. Every test here is about whether the screen says what will actually happen.
- */
-
-/* The sheet's one question to the server: which of these are pictures inside an archive. Each test
-   that hands the sheet its ids says what the server answers; the rest never ask. */
 const asked = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock('$lib/api/client', () => ({ api: { post: asked.post } }));
 
 let host: HTMLElement;
 
 afterEach(() => {
-	// Whatever a test taught this browser about skipping the second question, forgotten: the flag
-	// outlives a component, so one test's tick would otherwise be the next test's starting state.
 	forgetDeleteConfirmation();
 	phoneWidth.yes = false;
 	host?.remove();
-	// The dialog is portalled to the end of the document, so removing the host leaves it behind,
-	// and the next test's queries would then find the previous test's markup.
 	document.body.innerHTML = '';
 });
 
@@ -48,21 +35,12 @@ function open(props: Record<string, unknown> = {}) {
 	return reactive;
 }
 
-/** Everything the dialog says. Scoped to the dialog, so nothing outside it can satisfy an
- * assertion about the words somebody is being shown. */
-/* Everything on screen in a dialog right now.
- *
- * All of them rather than the first, because this component has two: choosing the destructive tier
- * closes the first and opens a second, and for a moment after the click both are in the document.
- * Reading only the first would report the dialog that is on its way out. */
 function text(): string {
 	return [...document.querySelectorAll('[role="alertdialog"]')]
 		.map((element) => element.textContent ?? '')
 		.join(' ');
 }
 
-/* A tier is a `ChoiceCard` inside a `ChoiceGroup`: the library's radio item, drawn as a button.
- * There is no `<input>` to read, so which one is chosen is what `aria-checked` says. */
 function tier(name: string): HTMLButtonElement {
 	const card = [...document.querySelectorAll('button.card[role="radio"]')].find((element) =>
 		element.textContent?.includes(name)
@@ -71,12 +49,10 @@ function tier(name: string): HTMLButtonElement {
 	return card as HTMLButtonElement;
 }
 
-/** Whether that tier is the current choice. */
 function chosen(name: string): boolean {
 	return tier(name).getAttribute('aria-checked') === 'true';
 }
 
-/* The confirm of the dialog in front. The last one, for the same reason `text` reads them all. */
 function confirmButton(): HTMLButtonElement {
 	const buttons = [...document.querySelectorAll('.confirm')];
 	return buttons[buttons.length - 1] as HTMLButtonElement;
@@ -97,8 +73,6 @@ describe('which tier is the default', () => {
 	});
 
 	it('answers in the verb the row that opened it says', () => {
-		/* One verb from the press to the answer: the file's row and the tier this opens on are the
-		   same word, and the title and the button say it too. */
 		const nothing = () => {};
 		const handlers = new Proxy({}, { get: () => nothing }) as FileVerbHandlers;
 		const row = fileVerbs(
@@ -205,7 +179,6 @@ describe('before the copies are counted, and where they cannot be', () => {
 		asked.post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
 		const onconfirm = vi.fn();
 		open({ ids: ['a', 'b'], count: 2, onconfirm });
-		// Taking the files out of Sift touches no copy, so it waits for nothing.
 		expect(confirmButton().disabled).toBe(false);
 		toDisk();
 		expect(text()).toContain('Sift is counting the copies of the files on your disk.');
@@ -263,10 +236,6 @@ describe('what each tier promises', () => {
 	});
 
 	it('delete-from-disk says it is permanent and names what is missing', () => {
-		/*
-		 * There is no bin, so the dialog must not promise one: a sentence talking about Trash would
-		 * be a promise nothing keeps, at the moment it matters most.
-		 */
 		open();
 
 		tier('Delete from disk').click();
@@ -320,9 +289,6 @@ describe('choosing the destructive tier', () => {
 	});
 
 	it('does NOT delete on the first confirm: it asks again', () => {
-		/* The step that stands where a bin would. With nothing to restore from, one press of the
-		 * mouse would be all the protection there is, and it is not enough for an operation with
-		 * no undo. */
 		const onconfirm = vi.fn();
 		open({ onconfirm });
 
@@ -344,11 +310,8 @@ describe('choosing the destructive tier', () => {
 		confirmButton().click();
 		flushSync();
 
-		// The second dialog names the count too. Somebody who arrived here by mis-clicking a
-		// selection is being told what they are about to lose, not asked "are you sure?".
 		expect(text()).toContain('Permanently delete 3 files?');
 
-		// The first dialog has closed itself by now, so this is the second one's button.
 		confirmButton().click();
 		flushSync();
 
@@ -376,13 +339,6 @@ describe('when deleting from disk is not possible here', () => {
 	});
 });
 
-/*
- * The permanent tier, and the box that stops it asking twice.
- *
- * The guard here is two questions, and this is the one of the two that may be switched off: the
- * cards stay, because that is where the choice between "out of Sift" and "off the disk" is made and
- * it is the one that stops a tidy-up deleting files. What may be agreed away is the restatement.
- */
 describe("on a phone's sheet", () => {
 	const sentences = () =>
 		[...document.querySelectorAll('.consequence')].map((one) => one.textContent?.trim());
@@ -405,7 +361,6 @@ describe("on a phone's sheet", () => {
 });
 
 describe('the second question', () => {
-	/** The tick row on the permanent-delete dialog. */
 	function dontAskAgain(): HTMLElement {
 		const row = [...document.querySelectorAll('[role="alertdialog"] button')].find((element) =>
 			element.textContent?.includes("Don't ask me again")
@@ -414,7 +369,6 @@ describe('the second question', () => {
 		return row as HTMLElement;
 	}
 
-	/** Get as far as the permanent-delete dialog. */
 	function reachIt(props: Record<string, unknown> = {}) {
 		const reactive = open({ count: 6, ...props });
 		tier('Delete from disk').click();
@@ -430,13 +384,7 @@ describe('the second question', () => {
 	});
 
 	it('closes the gap on the sentence, not by pulling the row up under it', () => {
-		/*
-		 * The sheet's scroll region clips anything pulled above it by a negative margin, so the
-		 * sentence gives the space up instead, through the class the confirm forwards to the sheet.
-		 */
 		reachIt();
-		/* The class is what can be asserted here: jsdom carries no component stylesheet, so a
-		   computed margin would read the same whatever the rule says. */
 		const sentences = [...document.querySelectorAll('.consequence')];
 		expect(sentences.map((one) => one.className)).toContain('consequence asked-again');
 	});
@@ -446,10 +394,8 @@ describe('the second question', () => {
 		reachIt({ onconfirm });
 		dontAskAgain().click();
 		flushSync();
-		// No confirm. The dialog is abandoned exactly as somebody closing it would abandon it.
 		document.body.innerHTML = '';
 
-		// A fresh dialog asks again, because a ticked box on a cancelled question agreed to nothing.
 		const second = vi.fn();
 		open({ count: 2, onconfirm: second });
 		tier('Delete from disk').click();
@@ -478,7 +424,6 @@ describe('the second question', () => {
 		confirmButton().click();
 		flushSync();
 
-		// Straight through: one answer, no restatement.
 		expect(again).toHaveBeenCalledWith('disk');
 		expect(text()).not.toContain('Permanently delete');
 	});
@@ -496,7 +441,6 @@ describe('the second question', () => {
 
 		expect(text()).toContain('Remove from Sift');
 		expect(text()).toContain('Delete from disk');
-		// And it opens on the safe one, as it always does.
 		expect(chosen('Remove from Sift')).toBe(true);
 	});
 });
@@ -504,8 +448,6 @@ describe('the second question', () => {
 describe('what each card says and shows', () => {
 	it('says the file goes from the disk AND from Sift', () => {
 		open({ count: 1 });
-		// Both halves. "deleting the file from your disk" alone leaves it open to read the safe
-		// tier as the one that keeps a copy in Sift, which is the opposite of what it does.
 		expect(text()).toContain('Delete the file from your disk and from Sift to free up space.');
 		expect(text()).toContain('This is permanent.');
 	});
@@ -513,9 +455,6 @@ describe('what each card says and shows', () => {
 	it('marks each card with the glyph the app already draws that action with', () => {
 		open({ count: 1 });
 
-		// The glyph is a font ligature drawn by `Icon`, so what is checked is that each card has one
-		// and that the safe one's is the OUTLINED cancel: a filled circle is this app's mark for a
-		// job that failed, and it must not sit beside "Remove from Sift".
 		const safe = tier('Remove from Sift').querySelector('.icon');
 		const gone = tier('Delete from disk').querySelector('.icon');
 		expect(safe).not.toBeNull();

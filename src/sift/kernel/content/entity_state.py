@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one user has kept at the top of a wall: the pin on every kind of named thing.
-
-Here so the slices share one set of statements; picked as literals, never spliced from names."""
 
 from __future__ import annotations
 
@@ -40,8 +37,6 @@ class PinView(Wire):
 
 
 class PinnableKind(StrEnum):
-    """The kinds of named thing that can be pinned; closed, so no caller can name a table."""
-
     PERSON = "person"
     SITE = "site"
     COLLECTION = "collection"
@@ -50,7 +45,6 @@ class PinnableKind(StrEnum):
     SONG = "song"
 
 
-#: The upsert per kind, written out; `RETURNING` so a matched UPDATE still answers.
 _SET_PINNED: dict[PinnableKind, str] = {
     PinnableKind.PERSON: """
 INSERT INTO person_user_state (person_id, user_id, pinned, updated_at)
@@ -103,13 +97,8 @@ RETURNING pinned
 }
 
 
-# The value a write is about to replace, read in its transaction: RETURNING gives only the new
-# row, so it is read here once for every writer. No row is NULL, not zero.
-
-#: What an entity opinion can be about; closed, so no caller names a table by accident.
 OpinionSubject = Literal["person", "site", "folder", "collection", "tag", "photo_set", "song"]
 
-#: The point read per kind; a folder carries only `hidden`, so asking it for more fails loudly.
 _OPINION_BEFORE: dict[str, str] = {
     "person": (
         "SELECT favorite, rating, pinned, hidden FROM person_user_state"
@@ -138,7 +127,6 @@ _OPINION_BEFORE: dict[str, str] = {
     "folder": "SELECT hidden FROM folder_user_state WHERE folder_id = ? AND user_id = ?",
 }
 
-#: Which column each kind is on these tables, which differ from an asset's.
 _OPINION_COLUMN: dict[OpinionKind, str] = {
     OpinionKind.FAVORITE: "favorite",
     OpinionKind.RATING: "rating",
@@ -155,7 +143,6 @@ async def opinion_before(
     user_id: str,
     kind: OpinionKind,
 ) -> int | None:
-    """What this user thought of this thing, read on the caller's own connection."""
     rows = list(
         await connection.execute_fetchall(_OPINION_BEFORE[subject_kind], (subject_id, user_id))
     )
@@ -167,8 +154,6 @@ async def opinion_before(
 
 @dataclass(frozen=True, slots=True)
 class OpinionWrite:
-    """An opinion a helper will read, write and record in one transaction for its caller."""
-
     user_id: str
     subject_kind: OpinionSubject
     subject_id: str
@@ -177,18 +162,14 @@ class OpinionWrite:
 
 
 class EntityStateStore:
-    """Reads and writes the pin on every kind of named thing."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
     async def set_pinned(
         self, kind: PinnableKind, entity_id: str, user_id: str, *, pinned: bool
     ) -> bool:
-        """Pin one thing or unpin it, recording the opinion in one write; returns what it is."""
         now = int(time.time())
         async with telling(self._db, Audience.of_user(user_id), About.MINE) as connection:
-            # The pinnable kinds are spelled as opinion subjects, so the value serves.
             about: OpinionSubject = kind.value
             before = await opinion_before(
                 connection,
@@ -213,5 +194,4 @@ class EntityStateStore:
                 after=int(pinned),
                 at=now,
             )
-        # An empty answer cannot happen; this reports what was asked rather than a false False.
         return bool(rows[0]["pinned"]) if rows else pinned

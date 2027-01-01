@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Stash folder past Windows' path limit is found, copied and read as any other."""
 
 from __future__ import annotations
 
 import json
 import os
 import shutil
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (builds a foreign database file that is not a Sift library)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
@@ -34,8 +33,6 @@ CHECKSUM = "5e1a6b2c3d4e5f60718293a4b5c6d7e8"
 
 @pytest.fixture(autouse=True)
 def really_off() -> Iterator[None]:
-    """The whole test, its set-up included, in a process where Windows itself refuses a plain
-    path past the limit: what a PC with the setting off is."""
     with long_paths_really_off():
         yield
 
@@ -55,7 +52,6 @@ def _written(path: Path, data: bytes) -> Path:
 
 
 def _stash(folder: Path, short: Path, name: str = "stash-go.sqlite") -> Path:
-    """The fixture's database, made in a short folder and put in `folder`."""
     made = make_stash(short / "made" / "made.sqlite")
     shutil.move(made, system_path(folder / name))
     return folder / name
@@ -66,7 +62,6 @@ def _names(folder: Path) -> list[str]:
 
 
 def test_a_plain_call_past_the_limit_fails_here(deep: Path) -> None:
-    """What every other test in this file stands on."""
     assert not deep.exists()
     with pytest.raises(sqlite3.OperationalError, match="unable to open"):
         sqlite3.connect(deep / "a.sqlite")
@@ -155,8 +150,6 @@ def test_a_picture_in_a_deep_blobs_folder_is_found(deep: Path, tmp_path: Path) -
 
 
 class _Reading(ReadMixin):
-    """The read half of the service, over a data folder of its own and one grant."""
-
     def __init__(self, data: Path, given: Path) -> None:
         async def grants() -> list[Any]:
             return [SimpleNamespace(abs_path=str(given))]
@@ -209,7 +202,6 @@ async def test_a_deep_stash_is_chosen_read_and_kept_by_its_ordinary_path(
     ):
         await reading.choose(pictures=True, blobs=str(source))
 
-    # A folder nothing has made yet.
     reader.copy_in(source, given / "new" / "deeper" / "copy.sqlite")
     assert _names(given / "new" / "deeper") == ["copy.sqlite"]
 

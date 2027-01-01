@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Acting on one person's named faces: confirming, deleting, discarding, moving and clearing the
- * name of the faces picked or aimed at, the tab's own No, opening a face's file, and what the page
- * says when the faces cannot be read. The server's answers are faked.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { SEE_WHICH } from '$lib/people/off-files';

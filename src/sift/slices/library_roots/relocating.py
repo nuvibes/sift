@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Change location: library folders whose files were copied to other storage, pointed there
-together, keeping everything Sift knows about every file. Sift copies, moves and deletes nothing.
-
-The check (`relocation_check`) lists the new place first; the change writes down the sizes and
-modified times it found and the switch points the folders there; the times then follow a page per
-write (`relocation_owed`), so the scan after it finds every file unchanged even where the copy did
-not keep the dates, and nothing is read again."""
 
 from __future__ import annotations
 
@@ -40,7 +33,6 @@ from sift.slices.library_roots.relocation_owed import under as under
 
 log = get_logger(__name__)
 
-#: How many finished checks are kept for a change to be made from.
 _CHECKS_KEPT = 4
 
 _SCANS_RUNNING = (
@@ -61,7 +53,7 @@ SELECT m.id, m.root_id, m.from_path, m.to_path, m.from_start, m.to_start, m.move
 
 
 class RelocationRefused(LibraryError):
-    """A change of location that cannot be made, in words for the person asking."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +72,6 @@ class LastChange:
 
 
 def start_of(typed: str) -> Path:
-    """A start typed by a person, as a full path, or a refusal."""
     cleaned = typed.strip()
     path = Path(cleaned)
     if not cleaned or not path.is_absolute():
@@ -92,8 +83,6 @@ def start_of(typed: str) -> Path:
 
 
 def drive_named[P: PurePath](path: P, real: Callable[[str], str], seen: dict[str, P]) -> P:
-    """Where a path on a drive letter is on the share the letter points to, or the path itself.
-    A share is asked once a drive, and only for a letter: a path naming a share is as it says."""
     anchor = path.anchor
     if anchor[1:2] != ":":
         return path
@@ -111,9 +100,6 @@ def plan(
     hidden: set[str],
     real: Callable[[str], str] = os.path.realpath,
 ) -> list[Planned]:
-    """Every library folder under the old start with where it would be under the new one. A
-    folder in `hidden` is not offered. Blocking: a drive letter is asked which share it names, so
-    `Z:\\Stash` finds folders added as `\\\\NAS\\Stash`, and the other way round."""
     old, new = start_of(old_start), start_of(new_start)
     if under(old, new) == Path() and under(new, old) == Path():
         raise RelocationRefused(
@@ -135,8 +121,6 @@ def plan(
 
 
 class Relocations:
-    """The checks in hand, and the change made from one. One per application."""
-
     def __init__(
         self,
         database: Database,
@@ -148,11 +132,9 @@ class Relocations:
         self._library = library
         self._clock = clock
         self._checks: dict[str, Check] = {}
-        #: The times of the last change still being written onto its rows, a page per write.
         self.settling: asyncio.Future[int] | None = None
 
     async def start(self, planned: Sequence[Planned], *, old_start: str, new_start: str) -> Check:
-        """Check the new places in the background; any check still running is stopped."""
         if not planned:
             raise RelocationRefused("There aren't any library folders in the old location.")
         for running in self._checks.values():
@@ -185,8 +167,6 @@ class Relocations:
         return True
 
     async def close(self) -> None:
-        """Stop every check and wait for it, so nothing lists a share after Sift stops. Times
-        still owed stay owed, and the folder's next scan pays them first."""
         for check in self._checks.values():
             check.stop.set()
         if self.settling is not None:
@@ -199,7 +179,6 @@ class Relocations:
         return any(json.loads(row["payload"]).get("root_id") in root_ids for row in rows)
 
     async def _refuse_while_busy(self, chosen: Sequence[FolderCheck]) -> None:
-        """Refused while a scan reads one of the folders, or a folder of one changes location."""
         if await self.scans_running({folder.root_id for folder in chosen}):
             raise RelocationRefused(
                 "Sift is scanning one of these folders. Wait for the scan to finish, or cancel it"
@@ -215,7 +194,6 @@ class Relocations:
     async def apply(
         self, check_id: str, root_ids: Sequence[str], *, go_on: bool, moved_by: str | None
     ) -> list[Root]:
-        """Change the location of the chosen folders of a finished check, together or not at all."""
         check = self._checks.get(check_id)
         if check is None:
             raise RelocationRefused("That check expired. Check the new location again.")
@@ -277,11 +255,8 @@ class Relocations:
         moves: dict[str, tuple[Path, RootKind]],
         record: Callable[[Connection], Awaitable[None]],
     ) -> list[Root]:
-        """What the change owes written down a page per write, then the switch itself, with the
-        folders held against a scan paying what they owe in between."""
         places = [(folder.root_id, folder.old_path, folder.new_path) for folder in chosen]
         async with owed.holding(moves):
-            # What an earlier change still owes is paid first: its times are of its own place.
             for root_id in moves:
                 await owed.settle_held(self._db, self._library, root_id)
             await owed.write_down(
@@ -294,7 +269,6 @@ class Relocations:
             try:
                 return await self._library.relocate_roots(moves, inside=record)
             except LibraryError as refusal:
-                # Owed rows no change claims: dropped, a page per write.
                 for root_id in moves:
                     await owed.settle_held(self._db, self._library, root_id)
                 if isinstance(refusal, FolderNotAnswering):

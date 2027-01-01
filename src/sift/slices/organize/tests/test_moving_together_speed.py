@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How fast a rule's task moves many small files, and one large one, to fake slow targets.
-
-Four targets, each a fixed wait for every file made, flushed, closed, opened again and named, and
-nothing else slowed: a share, where files in flight together wait side by side; a serial disk,
-where each of those steps holds one lock, though Sift's own work for a file still overlaps it; a
-thrashing disk, serial and paying a seek whenever it turns to another file; and a share that starts
-thrashing half way through a move. Each is moved to one file at a time, four at a time, and at the
-pace a move finds, first on a storage new to moves and then again once it has settled.
-
-Run only when asked, as it measures time: `MOVES_BENCH_FILES=400` moves that many small files and
-adds each line to the file named in `MOVES_BENCH_OUT`.
-"""
 
 from __future__ import annotations
 
@@ -44,19 +32,13 @@ pytestmark = [
     pytest.mark.skipif(not os.environ.get("MOVES_BENCH_FILES"), reason="measures time; run on ask"),
 ]
 
-#: The target's wait for each file made, flushed, closed, opened again and named, in seconds.
 LATENCY = 0.01
 
-#: A small file, and the large one.
 SMALL = 256 * 1024
 LARGE = 96 * 1024 * 1024
 
 
 class _Target:
-    """The fake target: its waits side by side; or one at a time once `serial`; or, once
-    `thrashing`, one at a time and a seek of three waits whenever it turns to another file, as a
-    spinning disk does."""
-
     def __init__(
         self, *, serial: bool = False, thrashing: bool = False, thrashes_after: int | None = None
     ) -> None:
@@ -93,8 +75,6 @@ class _Target:
 
 
 class _Widths:
-    """The widths a move stepped to, as it logs them."""
-
     def __init__(self) -> None:
         self.seen: list[int] = []
 
@@ -108,7 +88,6 @@ class _Widths:
 
 def _use(monkeypatch: pytest.MonkeyPatch, target: _Target) -> _Widths:
     monkeypatch.setattr(organize_service, "same_filesystem", lambda one, other: False)
-    # Made, flushed and closed; opened again to read back; named.
     monkeypatch.setattr(transfer, "copy_checked", target.slowed(transfer.copy_checked, 3))
     monkeypatch.setattr(transfer, "read_back", target.slowed(transfer.read_back, 2))
     monkeypatch.setattr(transfer, "place", target.slowed(transfer.place, 1, places=True))

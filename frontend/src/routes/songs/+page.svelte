@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Music: the songs the library's files carry. One card per song, on as many files as carry
-	 * it. */
 	import { untrack } from 'svelte';
 	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
@@ -44,7 +42,6 @@
 		components['schemas']['SongSummary'],
 		'id' | 'name' | 'locked' | 'cover_asset_id' | 'cover_upload_id' | 'item_count'
 	> &
-		// The opinions, the card's count row, its size, and the cover's moment, window and token.
 		Partial<
 			Pick<
 				components['schemas']['SongSummary'],
@@ -61,7 +58,6 @@
 			>
 		>;
 
-	/** What a song with no cover is drawn as: the Music page's own glyph. */
 	const MUSIC = iconOf('song');
 
 	let items = $state<Song[]>([]);
@@ -70,18 +66,12 @@
 	let failed = $state<string | null>(null);
 	let failure: unknown = $state(null);
 
-	/* A page is the rows that fill a screenful, measured off a real card: the same machinery
-	   every other card wall uses. */
 	const paging = new CardPaging(24, 'wall.songs');
 
-	/* The order the wall is in, SENT rather than applied here. */
 	const order = $derived(songsSort.value);
 
-	/* What the bar has filtered this shelf to, out of the address, as a derived string beside it
-	   so the effects below wake only when it really changes. */
 	const narrowedBy = $derived(facetParams('song', address.url.searchParams));
 	const narrowedKey = $derived(JSON.stringify(narrowedBy));
-	/* What is typed in the box, and what the list is asked with once the typing settles. */
 	let term = $state('');
 	const prefix = $derived(wordsIn(address.url));
 	const words = new WallWords();
@@ -95,7 +85,6 @@
 	});
 	const listKey = $derived(`${narrowedKey}\n${prefix}`);
 
-	/* Picking several together, the same gesture and the same bar every other wall of cards has. */
 	const selection = new Selection();
 	const gesture = new TileGesture(selection, () =>
 		items.filter((one) => !one.locked).map((one) => one.id)
@@ -115,8 +104,6 @@
 		untrack(() => selection.retain(here));
 	});
 
-	/* What this wall offers the bar above it: the shared orders, the card size and the filters
-	   from the server. */
 	const mine = Symbol('songs-wall');
 
 	$effect(() => {
@@ -124,8 +111,6 @@
 			filterable: true,
 			subject: 'song',
 			count: loading ? undefined : total,
-			/* A chip for one artist renames that artist on every song, by its right-click: the
-			   same verbs the artist's own press under a song's name opens. */
 			chipVerbs: (field, value, label) =>
 				field === ARTIST_FIELD && !value.startsWith('-')
 					? artistVerbs({ id: value, name: label }, session.isAdmin)
@@ -147,8 +132,6 @@
 
 	const byId = (id: string) => items.find((one) => one.id === id);
 
-	/* The one artist this wall is filtered to, by the name the rows on it credit, or null where
-	   it is filtered to none, to several, or to "not this artist". */
 	const oneArtist = $derived.by(() => {
 		const asked = address.url.searchParams.getAll(ARTIST_FIELD);
 		if (asked.length !== 1 || asked[0].startsWith('-')) return null;
@@ -159,7 +142,6 @@
 		return null;
 	});
 
-	/* The route this wall belongs to, captured once. See `$lib/grid/anchor`. */
 	const path = address.url.pathname;
 	let arriving = true;
 	let askedFor = -1;
@@ -176,7 +158,6 @@
 				() => items,
 				(ask) =>
 					api.get<components['schemas']['SongList']>('/songs', {
-						// The box's words match anywhere in a name, as every wall of things does.
 						query: { ...narrowedBy, prefix, anywhere: 'true', ...asked(ask), sort: order }
 					}),
 				(answer) => ({
@@ -188,8 +169,6 @@
 			if (page === null) return;
 			items = page.rows;
 			total = page.total;
-			/* What each artist id on the bar is called, from the rows that credit them: a chip
-			   for `artists=` arrived at by a link or a reload draws the name, not the id. */
 			rememberFacetNames(
 				'artists',
 				items.flatMap((one) =>
@@ -209,7 +188,6 @@
 		}
 	}
 
-	/* Re-run when the page moves, its size changes, or the order or filtering does. */
 	$effect(() => {
 		const wanted = paging.offset;
 		const size = paging.size;
@@ -235,7 +213,6 @@
 		});
 	});
 
-	/* A different filter is a different list: back to its first page, and the anchor forgotten. */
 	let askedNarrowing = '';
 	$effect(() => {
 		const narrowing = listKey;
@@ -249,11 +226,8 @@
 		});
 	});
 
-	/* A file put on a song or taken off it, a share or a hide on a file changes which songs this
-	   account may see and how many files each is on, and produces no event of its own. */
 	reloadOnLibraryChange(load);
 
-	/* Every verb this wall offers, for the bar AND for each card's menu, from the one registry. */
 	const verbs = new WallVerbs({
 		kind: () => 'song',
 		rows: () =>
@@ -265,12 +239,10 @@
 				rating: one.rating,
 				pinned: one.pinned,
 				hidden: one.vault,
-				/* What the merge sheet reads a row by: the rule every picker draws a thing by. */
 				picture: drawnBy('song', one)
 			})),
 		changed: () => void load(),
 		clear: () => selection.clear(),
-		/* A pin moves the row to the top of this very list, so this wall offers it. */
 		pins: true
 	});
 
@@ -280,8 +252,6 @@
 
 	const pickedIds = $derived(selection.ordered(items.map((one) => one.id)));
 
-	/* The row moves immediately and the server's answer is kept: the same optimistic write the
-	   heart on a tile makes. */
 	function put(id: string, state: components['schemas']['SongStateView']) {
 		items = items.map((one) => (one.id === id ? { ...one, ...state } : one));
 	}
@@ -314,8 +284,6 @@
 		}
 	}
 
-	/* Files dragged from the grid onto a song. The one membership row is all that is written; no
-	   file moves. */
 	async function addDropped(assetIds: string[], songId: string) {
 		const song = byId(songId);
 		const named = song ? thing('song', songId, song.name) : 'that Song';
@@ -370,9 +338,6 @@
 	{/snippet}
 
 	{#snippet controls()}
-		<!-- Filtered to one artist: a door onto that artist's menu, named by the artist, the same
-		     rows their right-click opens (Rename on every song). Nothing while the wall is filtered
-		     to none, to several or to "not this artist". -->
 		{#if oneArtist && artistVerbs(oneArtist, session.isAdmin).length > 0}
 			<RowMenu
 				verbs={artistVerbs(oneArtist, session.isAdmin)}
@@ -381,7 +346,6 @@
 				words={oneArtist.name}
 			/>
 		{/if}
-		<!-- The Add and the search, in the one shape every entity wall wears. -->
 		<WallControls
 			noun="Song"
 			plural="Songs"
@@ -396,8 +360,6 @@
 			kind: 'asset',
 			targetId: song.id,
 			onassign: addDropped,
-			/* A link dropped on a song: what it downloads is put on that song, as a link dropped on
-			   a tag is filed under the tag. */
 			onlink: session.isAdmin ? (url, id) => void fetchOnto(url, 'song', id, song.name) : undefined
 		})}
 		<div
@@ -439,7 +401,6 @@
 					<SongArtists artists={song.artists ?? []} />
 				{/snippet}
 				{#snippet menu()}
-					<!-- The same declared verbs the bar draws, rendered as menu rows. -->
 					<VerbMenuItems
 						ids={targetIds(song.id)}
 						subjectId={song.id}
@@ -474,6 +435,5 @@
 
 <svelte:window onkeydown={letGo} />
 
-<!-- Every sheet a verb opens, drawn once for the wall by the registry. -->
 <EntityWallFlows {verbs} />
 <ArtistRenameDialog />

@@ -1,41 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An undo takes back every table its decision wrote, or says why one is left.
-
-A decision on the Organize board writes a receipt, and pressing Undo on it hands the receipt back to
-the area that wrote it (`Reverser.reverse`). What that reverse puts back is written by hand, one
-area at a time, and nothing else holds it to what the decision did. A username join whose undo
-put back three of its five writes would leave the alias on the person and the search index
-untold, so the search box would go on answering the person for the username after the undo said
-it was done. An undo that leaves part of its decision behind reads as done and is not.
-
-**So this is read from the code, both halves, the way the other write gates read statements.** For
-every reverser that declares itself reversible, the accept path (the functions that take the
-decision and write its receipt) and the reverse path are walked from named roots: every statement
-each one runs, through every call it makes within the modules named for it, down to the SQL. The
-tables the accept writes must all be tables the reverse writes, and the search index counts as a
-table: an accept that tells the index must have a reverse that tells it too.
-
-## What is excused, and how
-
-A write that SHOULD outlive its undo is named in `LEFT_ON_PURPOSE` with the reason: a person the
-decision created (somebody may have edited them since), a site a download may have attached to
-since. Every entry is a decision somebody took; an entry nobody needs any more fails the build, so
-the list cannot quietly cover a new gap later. A gap that is a gap and is not yet put back is named
-in `OWED` instead, which is a debt and not an excuse. A reverser under whose name nothing writes a
-receipt is in `NO_RECEIPT`, with where its decisions are written.
-
-The unit is a TABLE, and that is the honest limit of a static reading: an undo that writes a table
-its decision wrote is credited with it whether or not it puts back the same rows. The rows are the
-tests' business, beside each reverser.
-
-## The limit of it, said plainly
-
-Calls are followed by NAME within the modules a reverser names for itself, so two functions of one
-name in those modules are both followed. That over-reads, and on the reverse side an over-read is a
-table the reverse is credited with and may not write. The roots and the modules are kept narrow for
-that reason, and the known positive below (`test_a_reverse_that_loses_a_table_is_caught`) takes a
-real table out of a real reverse and watches this fail.
-"""
 
 from __future__ import annotations
 
@@ -51,14 +14,9 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: What telling the search index looks like, at whichever level a writer reaches it. Counted as a
-#: table of its own, because a decision that changed what a file is found by has an undo that has to
-#: change it back, and a row put back with the index left answering the old words is half an undo.
 INDEX = "(the search index)"
 _INDEX_CALLS = frozenset({"touched", "touched_many", "_touched", "renamed", "index_assets"})
 
-#: A write to a table, in any of the forms Sift writes: insert (with or without OR), update (never
-#: the `DO UPDATE` of an upsert, whose table is the insert's), delete, and replace.
 _WRITE = re.compile(
     r"\b(?:insert\s+(?:or\s+\w+\s+)?into|(?<!do\s)update(?!\s+set\b)|delete\s+from|replace\s+into)"
     r"\s+([a-z_][a-z0-9_]*)",
@@ -69,19 +27,11 @@ _TABLE = re.compile(r"CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(
 
 @dataclass(frozen=True)
 class Decision:
-    """One kind of decision: where it is taken, where it is taken back, and what to read.
-
-    `accept` and `reverse` are roots, `module:Qualified.name`, relative to `sift.`. `within` is
-    every module whose functions a call may be followed into; the roots' own modules are always in.
-    """
-
     accept: tuple[str, ...]
     reverse: tuple[str, ...]
     within: tuple[str, ...] = ()
 
 
-#: The modules a decision's writes reach through, named once: the kernel's catalog (attributions,
-#: filings, people made on the caller's connection) and the faces feature's store and mixins.
 _CATALOG = tuple(
     f"kernel.access.catalog.{one}"
     for one in (
@@ -99,7 +49,6 @@ _CATALOG = tuple(
         "usernames",
     )
 )
-#: The stash-box service, one module per act (`slices/stash_boxes/service.py` is their door).
 _STASH_SERVICE = tuple(
     f"slices.stash_boxes.{one}"
     for one in ("configured", "asking", "linking", "matches", "scanning", "ledger")
@@ -125,10 +74,6 @@ _FACES = tuple(
     )
 )
 
-#: Every reverser that says `reversible = True`, by `module:Class`, and its decision.
-#:
-#: A reverser missing from here fails `test_every_reversible_reverser_is_read`: a new kind of
-#: decision with an Undo is exactly the kind this is about.
 _PEOPLE = tuple(
     f"slices.people.{one}"
     for one in (
@@ -155,7 +100,6 @@ _SUGGESTIONS = tuple(
     )
 )
 
-#: The content store, one module per part of it.
 _IDENTITY = tuple(
     f"kernel.content.{name}"
     for name in (
@@ -276,8 +220,6 @@ DECISIONS: dict[str, Decision] = {
         reverse=("slices.organize.moving:MoveReceipts.reverse",),
         within=("slices.organize.service", *_IDENTITY),
     ),
-    # The settings the benchmark of a device set, as Sift's own save; taken back as the person's own
-    # save through the same door, value by value, where the value is still what Sift set.
     "slices.performance.benchmark:BenchmarkReceipts": Decision(
         accept=("slices.settings_hub.service:SettingsService.apply_as_sift",),
         reverse=("slices.performance.benchmark:BenchmarkReceipts.reverse",),
@@ -301,7 +243,6 @@ DECISIONS: dict[str, Decision] = {
             "slices.people.service_files:FilesMixin.assign",
         ),
         reverse=("slices.people.on_files:OnFiles.reverse",),
-        # A person the press made goes with its Undo, by the one rule.
         within=(
             *_PEOPLE,
             *_CATALOG,
@@ -330,10 +271,8 @@ DECISIONS: dict[str, Decision] = {
     "slices.people.queue:UsernameQueue": Decision(
         accept=("slices.people.service_usernames:UsernamesMixin.attach_username",),
         reverse=("slices.people.queue:UsernameQueue.reverse",),
-        # A person the join made goes with its Undo, by the one rule.
         within=(*_PEOPLE, "kernel.access.made_person", "kernel.access.catalog.people"),
     ),
-    # Sets a person created from folders; the Undo deletes the ones nobody has changed since.
     "slices.photo_sets.by_hand:SetsByHand": Decision(
         accept=("slices.photo_sets.by_hand:SetsByHand.from_folders",),
         reverse=("slices.photo_sets.by_hand:SetsByHand.reverse",),
@@ -345,8 +284,6 @@ DECISIONS: dict[str, Decision] = {
             *_CATALOG,
         ),
     ),
-    # A Site a stash-box made, filed as a username or kept as a Site: by a person on the stash-box
-    # page, or by the catalog's own repair; every move is put back from its receipt.
     "slices.stash_boxes.queue:StudioQueue": Decision(
         accept=(
             "slices.stash_boxes.studios:CreatorStudios.turn",
@@ -404,8 +341,6 @@ DECISIONS: dict[str, Decision] = {
     ),
 }
 
-#: Reversers that declare Undo and under whose name nothing writes a receipt, so there is no
-#: decision of theirs to read. Each says where its decisions are written instead.
 NO_RECEIPT: dict[str, str] = {
     "slices.faces.queue:SuggestionsQueue": (
         "its answers are written as receipts of `identified`, and that reverser takes them back"
@@ -424,7 +359,6 @@ _SITE_STAYS = (
     " attach to them within minutes, and an empty one is removed on its own page"
 )
 
-#: Tables a decision writes that its undo deliberately leaves, per reverser, with the reason.
 LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
     "slices.dedup.copies_undo:CopiesRemoved": {
         "dedup_extra_copies_left": (
@@ -478,12 +412,6 @@ LEFT_ON_PURPOSE: dict[str, dict[str, str]] = {
     },
 }
 
-#: WHAT AN UNDO CARRIES ALONG that the table rule cannot see, per reverser: the name of each function
-#: its reverse must reach, with the reason. A consequence of an Undo that writes a table the reverse
-#: already writes for its own faces (`face_tracks` here) is credited by the table whether or not it
-#: is reached, so the reach itself is what is held. The Undo of a naming takes back the recognitions
-#: that rested on the pictures it removed, and where it removed her last one, Sift's own questions
-#: about her, which rest on nothing then either.
 CARRIED_ALONG: dict[str, dict[str, str]] = {
     "slices.faces.queue:IdentifiedRecords": {
         "take_back_recognitions": (
@@ -495,16 +423,10 @@ CARRIED_ALONG: dict[str, dict[str, str]] = {
         ),
     },
 }
-#: Gaps that are gaps: tables a decision writes and its undo SHOULD put back and does not yet. An
-#: entry here is not an excuse; it is the list the next change to that reverser takes off.
 OWED: dict[str, dict[str, str]] = {}
 
 
-# --- reading the tree ------------------------------------------------------------------------------
-
-
 def _tables() -> frozenset[str]:
-    """Every table the schema declares. A word after UPDATE that is not one is not a write."""
     found: set[str] = set()
     for path in SOURCE.rglob("*.py"):
         found.update(_TABLE.findall(path.read_text(encoding="utf-8")))
@@ -525,7 +447,6 @@ def _strings_in(node: ast.AST) -> Iterator[str]:
 
 
 def _docstrings(node: ast.AST) -> set[int]:
-    """The ids of the docstring constants under a node, which are prose and never SQL."""
     found: set[int] = set()
     for piece in ast.walk(node):
         if isinstance(piece, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
@@ -536,11 +457,6 @@ def _docstrings(node: ast.AST) -> set[int]:
 
 
 def _defined_statements(tree: ast.Module) -> dict[str, set[str]]:
-    """Every module-level name holding a write, and the tables it writes.
-
-    A bare string, a mapping or a sequence of them, or an f-string or a sum: every string inside the
-    value is read, so a statement held in a dict by kind is seen the way a bare one is.
-    """
     found: dict[str, set[str]] = {}
     for node in tree.body:
         targets: list[str] = []
@@ -563,19 +479,11 @@ def _defined_statements(tree: ast.Module) -> dict[str, set[str]]:
 class Module:
     name: str
     tree: ast.Module
-    #: Module-level names holding a write, and the tables each one writes.
     statements: dict[str, set[str]] = field(default_factory=dict)
-    #: Every function, by qualified name (`Class.method` or `function`).
     functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = field(default_factory=dict)
 
 
 class Tree:
-    """The source, parsed on demand, with a way to stand one file's text in for another's.
-
-    The override is what lets the known positive take a table out of a real reverse without
-    touching the file on disk.
-    """
-
     def __init__(self, overrides: Mapping[str, str] | None = None) -> None:
         self._overrides = dict(overrides or {})
         self._modules: dict[str, Module | None] = {}
@@ -599,7 +507,6 @@ class Tree:
         return None if text is None else self._parse(name, text)
 
     def _local(self, name: str) -> dict[str, set[str]]:
-        """The statements a module DEFINES, without following its imports (which may be a cycle)."""
         if name not in self._defined:
             text = self._text(name)
             self._defined[name] = {} if text is None else _defined_statements(ast.parse(text))
@@ -608,8 +515,6 @@ class Tree:
     def _parse(self, name: str, text: str) -> Module:
         tree = ast.parse(text)
         module = Module(name=name, tree=tree, statements=_defined_statements(tree))
-        # A statement imported from a sibling module is that module's, by the name it is imported
-        # as: the shape `repository.store` writes `repository.folders`' statements in.
         for node in tree.body:
             if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 if not node.module.startswith("sift."):
@@ -628,11 +533,6 @@ class Tree:
         return module
 
 
-#: The methods of Python's own containers and strings. A call by one of these names is almost
-#: always `seen.add(...)` or `found.update(...)`, and following it by name lands on whichever Sift
-#: method shares the word (`StashBoxService.add` makes a stash-box), which would credit a decision
-#: with writing a table it never goes near. Not followed, and that is a blind spot worth naming: a
-#: Sift method with one of these names is not read through.
 _CONTAINER_METHODS = frozenset(
     {
         "add",
@@ -660,7 +560,6 @@ _CONTAINER_METHODS = frozenset(
 
 
 def _called(node: ast.AST) -> Iterator[str]:
-    """The last name of everything a function calls: `a.b.c(...)` is `c`."""
     for piece in ast.walk(node):
         if isinstance(piece, ast.Call):
             if isinstance(piece.func, ast.Name):
@@ -672,7 +571,6 @@ def _called(node: ast.AST) -> Iterator[str]:
 
 
 def writes(tree: Tree, roots: tuple[str, ...], within: tuple[str, ...]) -> set[str]:
-    """Every table these roots write, following calls by name into the modules named."""
     modules = {root.split(":")[0] for root in roots} | set(within)
     by_name: dict[str, list[tuple[Module, ast.AST]]] = {}
     for name in sorted(modules):
@@ -712,7 +610,6 @@ def writes(tree: Tree, roots: tuple[str, ...], within: tuple[str, ...]) -> set[s
 
 
 def reached(tree: Tree, roots: tuple[str, ...], within: tuple[str, ...]) -> set[str]:
-    """The name of every function these roots reach, following calls by name as `writes` does."""
     modules = {root.split(":")[0] for root in roots} | set(within)
     by_name: dict[str, list[ast.AST]] = {}
     for name in sorted(modules):
@@ -741,13 +638,9 @@ def reached(tree: Tree, roots: tuple[str, ...], within: tuple[str, ...]) -> set[
 
 
 def gaps(tree: Tree, key: str, decision: Decision) -> set[str]:
-    """What the accept writes that the reverse neither writes nor is excused from."""
     accepted = writes(tree, decision.accept, decision.within)
     reversed_ = writes(tree, decision.reverse, decision.within)
     return accepted - reversed_ - set(LEFT_ON_PURPOSE.get(key, {})) - set(OWED.get(key, {}))
-
-
-# --- the rule --------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("key", sorted(DECISIONS))
@@ -763,7 +656,6 @@ def test_a_reverse_writes_every_table_its_decision_wrote(key: str) -> None:
 
 
 def test_every_reversible_reverser_is_read() -> None:
-    """A reverser that offers Undo and is missing here is a decision nobody is holding to it."""
     declared: set[str] = set()
     for path in sorted(SOURCE.rglob("*.py")):
         if "/tests/" in path.as_posix():
@@ -801,8 +693,6 @@ def test_every_reversible_reverser_is_read() -> None:
 
 
 def test_nothing_is_left_on_purpose_that_the_reverse_puts_back() -> None:
-    """An excuse for a table the reverse writes after all, or for a reverser that has gone, would
-    quietly cover the next gap of that name."""
     stale: list[str] = []
     for key, left in [*LEFT_ON_PURPOSE.items(), *OWED.items()]:
         decision = DECISIONS.get(key)
@@ -838,11 +728,7 @@ def test_every_reason_is_a_reason() -> None:
         assert len(reason.split()) >= 8, f"{key} writes no receipt, and says nothing about why"
 
 
-# --- the known positives ---------------------------------------------------------------------------
-
-
 def test_the_walk_finds_the_writes_it_is_about() -> None:
-    """The username join, read both ways: a walk that found nothing would pass for ever."""
     decision = DECISIONS["slices.people.queue:UsernameQueue"]
     tree = Tree()
 
@@ -854,7 +740,6 @@ def test_the_walk_finds_the_writes_it_is_about() -> None:
 
 
 def test_a_reverse_that_loses_a_table_is_caught() -> None:
-    """The username undo with its alias removal taken out, the fault this gate was written for."""
     path = SOURCE / "slices" / "people" / "service_usernames.py"
     text = path.read_text(encoding="utf-8")
     call = "await self._remove_alias_on(connection, *alias, alias_holder, actor=actor)"
@@ -866,8 +751,6 @@ def test_a_reverse_that_loses_a_table_is_caught() -> None:
 
 
 def test_an_undo_that_drops_what_it_carries_along_is_caught() -> None:
-    """The naming's Undo with the return of her questions taken out: its table is still written for
-    the faces, so only the reach can see it go."""
     path = SOURCE / "slices" / "faces" / "queue.py"
     text = path.read_text(encoding="utf-8")
     call = "await self._service.return_questions(person_id, leaving=own)"
@@ -881,7 +764,6 @@ def test_an_undo_that_drops_what_it_carries_along_is_caught() -> None:
 
 
 def test_the_forms_of_a_write_are_seen() -> None:
-    """An upsert's table is its insert's, and the `SET` of its update is not a table."""
     assert _written_by(
         "INSERT INTO people_aliases (id) VALUES (?) ON CONFLICT(id) DO UPDATE SET id = excluded.id"
     ) == {"people_aliases"}

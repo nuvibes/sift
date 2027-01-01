@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Making and unmaking the grants the resolver already reads; this slice enforces nothing."""
 
 from __future__ import annotations
 
@@ -36,28 +35,27 @@ log = get_logger(__name__)
 
 
 class SharingError(Exception):
-    """A grant will not be made or removed, and the message says why."""
+    pass
 
 
 class NoSuchSubject(SharingError):
-    """There is no user with that id to share with."""
+    pass
 
 
 class NoSuchObject(SharingError):
-    """The thing to share isn't there: a grant on it would record an act about nothing."""
+    pass
 
 
 class SubjectNotAGuest(SharingError):
-    """The user is an admin, who sees everything: a grant would read as in force and do nothing."""
+    pass
 
 
 class InertGrant(SharingError):
-    """The object named cannot carry a grant of that shape: an inert row would read as in force."""
+    pass
 
 
 _USER_ROLE = "SELECT role FROM users WHERE id = ?"
 
-#: A collection a guest made for themselves: nobody else's to be given, so no grant names one.
 _GUEST_SHELVES = (
     "SELECT c.id FROM collections c JOIN users u ON u.id = c.owner_id"
     " WHERE c.id IN (?*) AND u.role <> 'admin'"
@@ -74,16 +72,13 @@ _WORDS: dict[ObjectType, str] = {
     ObjectType.SONG: "song",
 }
 
-#: The places a hold is carried from, as `held_follows` names them.
 _PLACES: dict[ObjectType, Literal["folder", "root"]] = {
     ObjectType.FOLDER: "folder",
     ObjectType.ROOT: "root",
 }
 
-#: One seek by id, never the whole user list: this runs on every press.
 _USERNAME = "SELECT username FROM users WHERE id = ?"
 
-#: The record's word for a grant's object; the whole library and a library folder: `_named`.
 _SHARED_KINDS: dict[ObjectType, str] = {
     ObjectType.ITEM: "asset",
     ObjectType.FOLDER: "folder",
@@ -95,28 +90,21 @@ _SHARED_KINDS: dict[ObjectType, str] = {
     ObjectType.SONG: "song",
 }
 
-#: Names come from here, not the kernel's grants query: the resolver needs no usernames.
-# By id, as the user list orders: a wall-clock second can go backwards and a ULID cannot.
 _USERNAMES = "SELECT id, username, role, disabled FROM users ORDER BY id"
 
 
 @dataclass(frozen=True, slots=True)
 class GrantView:
-    """One grant, with the name of the user it was made to."""
-
     subject_user_id: str
     username: str
     effect: Effect
     created_at: int
-    #: Made to the user themselves, and each group that gives it, as its id and name.
     direct: bool = True
     through: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class ShareableUser:
-    """A user a grant could name, for the picker beside the share control."""
-
     id: str
     username: str
     role: str
@@ -124,8 +112,6 @@ class ShareableUser:
 
 
 class SharingService:
-    """Grant production. One per application, reached at `app.state.sharing`."""
-
     def __init__(self, database: Database, access: Repository) -> None:
         self._db = database
         self._access = access
@@ -151,7 +137,6 @@ class SharingService:
         )
 
     async def users(self) -> list[ShareableUser]:
-        """Everybody a grant could be made to, admins included and marked, in list order."""
         rows = await self._db.fetch_all(_USERNAMES)
         return [
             ShareableUser(
@@ -164,7 +149,6 @@ class SharingService:
         ]
 
     async def grants_on(self, object_type: ObjectType, object_id: str | None) -> list[GrantView]:
-        """Who this one thing is shared with, and who it is restricted from."""
         try:
             grants = await self._access.grants_on(object_type, object_id)
             reasons = await self._access.reasons_on(object_type, object_id)
@@ -175,7 +159,6 @@ class SharingService:
         return [
             GrantView(
                 subject_user_id=grant.subject_user_id,
-                # A missing name means a deleted user raced the read; kept so it can be revoked.
                 username=names.get(grant.subject_user_id, "(deleted user)"),
                 effect=grant.effect,
                 created_at=grant.created_at,
@@ -194,14 +177,12 @@ class SharingService:
         subject_user_id: str,
         effect: Effect,
     ) -> list[GrantView]:
-        """Make one grant, replacing the opposite effect, and hand back the whole panel."""
         await self.require_guest(subject_user_id)
         await self._require_shareable(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
         made = await self._recording(viewer, given(effect), object_type, object_id, subject_user_id)
         await self._db.execute(visibility_deferred.MAY_DEFER)
         try:
-            # The opposite is cleared with no event: the share's own event says what happened.
             await self._access.revoke(object_type, object_id, subject_user_id, opposite)
             await self._access.grant(object_type, object_id, subject_user_id, effect, event=made)
         except AccessError as exc:
@@ -230,7 +211,6 @@ class SharingService:
         subject_user_id: str,
         effect: Effect,
     ) -> list[GrantView]:
-        """Take one grant back, effective on the subject's very next request."""
         await self._require_object(object_type, object_id)
         taken = await self._recording(
             viewer, taken_back(effect), object_type, object_id, subject_user_id
@@ -258,8 +238,6 @@ class SharingService:
     async def _restrict_lifted(
         self, things: Sequence[Shared], subject_user_id: str, effect: Effect
     ) -> None:
-        """A restrict on a folder or a library folder taken back: the files Sift kept private as
-        they left it, and that stand under it again, are no longer private by themselves."""
         if effect is not Effect.RESTRICT:
             return
         for object_type, object_id in things:
@@ -270,15 +248,12 @@ class SharingService:
     async def share_many(
         self, viewer: Viewer, things: Sequence[Shared], subject_user_id: str, effect: Effect
     ) -> None:
-        """`share` for each of a selection, as one press: nothing is written where one of them
-        cannot be shared."""
         await self.require_guest(subject_user_id)
         await self._press_many(viewer, things, subject_user_id, effect, back=False)
 
     async def revoke_many(
         self, viewer: Viewer, things: Sequence[Shared], subject_user_id: str, effect: Effect
     ) -> None:
-        """`revoke` for each of a selection, as one press."""
         await self._press_many(viewer, things, subject_user_id, effect, back=True)
 
     async def on_files(
@@ -291,9 +266,6 @@ class SharingService:
         back: bool,
         carried: dict[str, Any] | None = None,
     ) -> list[str]:
-        """`share_many`, or `revoke_many` with `back`, for a page of a whole selection of files,
-        already checked; the files it changed. `carried` is what the pages of one press share: its
-        moment, its act in History and the guest's message."""
         if not back:
             await self.require_guest(subject_user_id)
         guest = Named("login", subject_user_id, await self._username(subject_user_id))
@@ -317,18 +289,14 @@ class SharingService:
     async def press_many_on_group(
         self, viewer: Viewer, things: Sequence[Shared], group_id: str, effect: Effect, *, back: bool
     ) -> None:
-        """Share each of a selection with a group, keep it from one or take it back, as one press:
-        nothing is written where one of them cannot be."""
         found = await self.groups.detail(group_id)
         wanted = await self._all_there(things, shareable=not back)
         await self._group_selection.press(viewer, wanted, found, effect, back=back)
 
     async def _all_there(self, things: Sequence[Shared], *, shareable: bool) -> list[Shared]:
-        """The things of a selection, each once, all proved to be there."""
         wanted = list(dict.fromkeys(things))
         for object_type, object_id in wanted:
             if object_id is None or object_type is ObjectType.GLOBAL:
-                # A grant of a shape that can match nothing is refused by the read, as it is alone.
                 await self.grants_on(object_type, object_id)
         missing = await self._missing(wanted, shareable=shareable)
         if missing is not None:
@@ -336,21 +304,15 @@ class SharingService:
         return wanted
 
     async def finish_taking(self, users: Sequence[str]) -> None:
-        """For the task a large press is handed to: every file left to take, taken,
-        and these users told."""
         await visibility_withdrawing.finish_taking(self._db, users)
 
     async def task_name_of(self, object_type: ObjectType, object_id: str | None) -> str | Kept:
-        """What a press is about, as its task's row names it to whoever reads the row."""
         named = await self._named(object_type, object_id)
         if object_id is None or named.id is None:
             return "the whole library"
         return Kept(named.kind, named.id, f"a {_WORDS.get(object_type, 'folder')}")
 
     async def _fold_soon(self) -> None:
-        """What a large press left: a narrowing's files taken before it answers, unless its caller
-        hands them to a task (`visibility_withdrawing.left_to_a_task`), then a widening's
-        filed and the counts folded after it, a page at a time."""
         await visibility_withdrawing.finish_taking(self._db)
         if await self._db.fetch_one(visibility_refill.ANY_PAGE) is None:
             return
@@ -359,8 +321,6 @@ class SharingService:
             self._folding = asyncio.get_running_loop().create_task(self._fold())
 
     async def _fold(self) -> None:
-        """The pages a press left owed, by the one paced loop (`visibility_refill.next_page`); a
-        stop part way leaves the rest owed, taken up by the next press, write or start."""
         paced = visibility_refill.PACED()
         try:
             while self._fold_asked:
@@ -380,17 +340,14 @@ class SharingService:
         object_id: str | None,
         subject_user_id: str,
     ) -> Recording:
-        """What to write down, built before the write so a revoke still names the user."""
         return Recording(
             user_id=viewer.id,
             verb=verb,
             subjects=(await self._named(object_type, object_id),),
-            # `login` (a user who signs in) and not `username`, which is a name on a site.
             object=Named("login", subject_user_id, await self._username(subject_user_id)),
         )
 
     async def _named(self, object_type: ObjectType, object_id: str | None) -> Named:
-        """What a grant is about, as History names it: a library folder is the folder it is."""
         kind = _SHARED_KINDS.get(object_type)
         if object_id is None:
             return Named("grant", object_type.value, "the whole library")
@@ -400,13 +357,10 @@ class SharingService:
         return Named("grant", object_id) if folder is None else Named("folder", *folder)
 
     async def _username(self, subject_user_id: str) -> str | None:
-        """What the user is called, for the snapshot. None when it has gone between the two."""
         row = await self._db.fetch_one(_USERNAME, (subject_user_id,))
         return None if row is None else str(row["username"])
 
     async def _missing(self, things: Sequence[Shared], *, shareable: bool) -> Shared | None:
-        """The first of these that is not there, or none. A grant on a whole kind names nothing;
-        with `shareable`, a collection a guest created for themselves is not there either."""
         asked: dict[ObjectType, list[str]] = {}
         for object_type, object_id in things:
             if object_id is not None and object_type in _SHARED_KINDS:
@@ -427,17 +381,14 @@ class SharingService:
         return {str(row["id"]) for row in await self._db.fetch_all(sql, values)}
 
     async def _require_object(self, object_type: ObjectType, object_id: str | None) -> None:
-        """The thing a grant is about, proved to be there; a grant on a whole kind names nothing."""
         if await self._missing([(object_type, object_id)], shareable=False) is not None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
     async def _require_shareable(self, object_type: ObjectType, object_id: str | None) -> None:
-        """The thing is there, and is not a collection a guest created for themselves."""
         if await self._missing([(object_type, object_id)], shareable=True) is not None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
     async def require_guest(self, subject_user_id: str) -> None:
-        """The user a grant is about to name, proved to be one a grant can mean something to."""
         row = await self._db.fetch_one(_USER_ROLE, (subject_user_id,))
         if row is None:
             raise NoSuchSubject("there's no such user")
@@ -448,7 +399,6 @@ class SharingService:
 
 
 def _about(object_type: ObjectType, object_id: str | None) -> Thing:
-    """What a message about this grant is about: the thing, or a whole library or folder."""
     kind = _SHARED_KINDS.get(object_type)
     if kind is None or object_id is None:
         return Thing("library", object_id or WHOLE_LIBRARY)

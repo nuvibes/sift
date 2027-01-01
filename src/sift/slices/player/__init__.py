@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Playback: direct play, remux, and on-the-fly segment transcoding, as rarely as possible."""
 
 from __future__ import annotations
 
-# The resume preferences are keyed in the kernel, which the grid and query language read too.
 from sift.kernel.attention import PLAYED
 from sift.kernel.content.user_state import RESUME_ENABLED_KEY, RESUME_MINIMUM_KEY
 from sift.kernel.settings_registry import ReadBy, register_setting
@@ -27,10 +25,8 @@ LOOP_ONE = "loop_one"
 LOOP_ALL = "loop_all"
 PLAY_ONCE = "once"
 
-# Repeat all by default: this browses short clips, and the queue is right there.
 register_setting(
     key=LOOP_MODE_KEY,
-    # The player runs in the browser; the server only stores this.
     read_by=ReadBy.CLIENT,
     scope="user",
     default=LOOP_ALL,
@@ -46,7 +42,6 @@ register_setting(
     },
 )
 
-# Volume, per person so it follows them between devices; whole percent so equality holds.
 register_setting(
     key=VOLUME_KEY,
     read_by=ReadBy.CLIENT,
@@ -61,7 +56,6 @@ register_setting(
     unit="%",
 )
 
-# Muted, separate from the volume so unmuting returns to the chosen level.
 register_setting(
     key=MUTED_KEY,
     read_by=ReadBy.CLIENT,
@@ -73,7 +67,6 @@ register_setting(
     disclosure="This also changes when you mute or unmute while watching.",
 )
 
-# Whether to remember a place at all: off stores nothing, which a large minimum would not.
 register_setting(
     key=RESUME_ENABLED_KEY,
     scope="user",
@@ -83,7 +76,6 @@ register_setting(
     help="Resume a video where you stopped instead of starting over.",
 )
 
-# Only videos worth going back into, in seconds; zero means every video.
 register_setting(
     key=RESUME_MINIMUM_KEY,
     scope="user",
@@ -94,7 +86,6 @@ register_setting(
         "Resume a video where you stopped instead of starting over only for videos longer"
         " than the selected amount of time."
     ),
-    # Zero lets a clip shorter than the smallest choice resume at all.
     choices=(0, 30, 60, 180, 300, 600, 1800),
     choice_labels=(
         "Every video",
@@ -107,7 +98,6 @@ register_setting(
     ),
 )
 
-# Whether a run playing through holds on photographs too; a GIF has its own length.
 register_setting(
     key=DWELL_PICTURES_KEY,
     read_by=ReadBy.CLIENT,
@@ -119,7 +109,6 @@ register_setting(
     disclosure="A GIF plays once.",
 )
 
-# What a screenshot does once taken, per person: copy by default, since it is usually pasted.
 SCREENSHOT_KEY = "playback.screenshot"
 SCREENSHOT_COPY = "copy"
 SCREENSHOT_SAVE = "save"
@@ -138,14 +127,12 @@ register_setting(
     ),
     choices=(SCREENSHOT_COPY, SCREENSHOT_SAVE),
     choice_labels=("Copy to the clipboard", "Save to a folder"),
-    # Saving adds a file to the library, an admin's act; anybody else's is copied instead.
     choice_notes={
         SCREENSHOT_COPY: "Paste it into any app",
         SCREENSHOT_SAVE: "Saves it to your library in the folder you choose. Only for admins",
     },
 )
 
-# A library folder's id for saved screenshots, or empty for the default downloads folder.
 SCREENSHOT_FOLDER_KEY = "playback.screenshot_folder"
 
 register_setting(
@@ -174,7 +161,6 @@ register_setting(
     choice_labels=("360p", "480p", "720p", "1080p", "1440p", "4K"),
 )
 
-# What the converted copies may take up, in whole gigabytes; lowering it evicts immediately.
 register_setting(
     key=CACHE_MAX_GB_KEY,
     scope="app",

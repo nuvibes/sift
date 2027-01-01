@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Picking folders in a tree that stands alone, a hold that picks on a screen that sweeps, and the
-   arrows that step out of a folder as well as into it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 

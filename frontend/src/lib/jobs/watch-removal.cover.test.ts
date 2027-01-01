@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A deletion refused at the press. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const show = vi.hoisted(() => vi.fn());

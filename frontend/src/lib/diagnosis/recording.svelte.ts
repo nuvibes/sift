@@ -1,8 +1,3 @@
-/*
- * The one recording: Start and Stop, the browser's half carried from one to the other in memory,
- * and the verdict that comes back. A reload goes on with the recording this tab started: the mark
- * stays, and the browser's half is collected again from the reload on.
- */
 import type { components } from '$lib/api/schema';
 import { API_PREFIX, api, fetchInSession } from '$lib/api/client';
 import { Collector, deviceSaid, type BrowserHalf } from './collector';
@@ -12,10 +7,8 @@ export type RecorderState = components['schemas']['RecorderState'];
 type Started = components['schemas']['RecordingStarted'];
 type Probe = components['schemas']['NetworkProbe-Input'];
 
-/** How many tiny requests time the way to the server. */
 const PROBE_TRIES = 3;
 
-/** Times the way to the server and back: three tiny answers and one fixed-size download. */
 export async function probe(now: () => number = () => performance.now()): Promise<Probe> {
 	const latency_ms: number[] = [];
 	const ask = { cache: 'no-store' as const };
@@ -40,12 +33,10 @@ export async function probe(now: () => number = () => performance.now()): Promis
 	}
 }
 
-/** The recording this tab started, kept in the tab's own storage so a reload goes on with it. */
 const KEPT = 'sift.recording';
 
 interface Kept {
 	id: string;
-	/** When the server ends it by itself, by this device's clock. */
 	ends: number;
 	routes: string[];
 }
@@ -54,9 +45,7 @@ function keep(kept: Kept | null): void {
 	try {
 		if (kept === null) sessionStorage.removeItem(KEPT);
 		else sessionStorage.setItem(KEPT, JSON.stringify(kept));
-	} catch {
-		// A browser that keeps nothing for the page loses the browser's half on a reload.
-	}
+	} catch {}
 }
 
 function kept(): Kept | null {
@@ -72,16 +61,11 @@ class RecorderStore {
 	state = $state<RecorderState | null>(null);
 	shown = $state<Recording | null>(null);
 	busy = $state(false);
-	/** A Start or a Stop that did not work; the next press clears it. */
 	failed = $state(false);
-	/** A read that did not work; the next read that works clears it. */
 	unread = $state(false);
-	/** What was caught for either. */
 	failure = $state<unknown>(null);
-	/** The recording this browser started, while it runs. */
 	mine = $state<string | null>(null);
 	private collector: Collector | null = null;
-	/** Raised by whatever says what is shown, so a slower read of an earlier press is dropped. */
 	private asked = 0;
 	private ends: ReturnType<typeof setTimeout> | null = null;
 
@@ -113,7 +97,6 @@ class RecorderStore {
 				ends: Date.now() + started.most_seconds * 1000,
 				routes: started.routes
 			});
-			// The server closes the window by itself; this browser then sends its half at once.
 			this.ends = setTimeout(() => void this.stop(), started.most_seconds * 1000);
 			await this.load();
 		} catch (error) {
@@ -123,8 +106,6 @@ class RecorderStore {
 		}
 	}
 
-	/** After a reload: goes on with the recording this tab started, if it is still running. Asks
-	 * the server nothing unless this tab has one on record. */
 	async resume(collector: Collector = new Collector()): Promise<void> {
 		const mine = kept();
 		if (mine === null || this.mine !== null) return;
@@ -175,7 +156,6 @@ class RecorderStore {
 		}
 	}
 
-	/** Lets go of every observer, for a page that is going away mid-recording. */
 	forget(): void {
 		this.collector?.stop();
 		this.collector = null;

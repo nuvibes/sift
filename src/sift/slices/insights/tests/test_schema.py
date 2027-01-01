@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The three tables, and that every row about a User goes when the User does."""
 
 from __future__ import annotations
 
@@ -44,8 +43,6 @@ async def test_a_database_already_at_this_version_is_left_as_it_is(world: World)
 
 
 async def test_version_three_adds_every_day_up_again(world: World) -> None:
-    """Version 3 keyed `sittings:file` by kind, so a library from before forgets how far each User
-    was added up and the helper counts every day again from the first."""
     async with world.db.write() as connection:
         await store.start_progress(connection, world.user, DAY)
         await schema.initialize(connection, 2)
@@ -53,8 +50,6 @@ async def test_version_three_adds_every_day_up_again(world: World) -> None:
 
 
 async def test_version_four_adds_every_day_up_again(world: World) -> None:
-    """Version 4 shares a sitting's time between the hours it ran through and counts the files
-    rated each day, so every day is counted again by the audited statements."""
     async with world.db.write() as connection:
         await store.start_progress(connection, world.user, DAY)
         await schema.initialize(connection, 3)
@@ -62,8 +57,6 @@ async def test_version_four_adds_every_day_up_again(world: World) -> None:
 
 
 async def test_version_five_adds_every_day_up_again(world: World) -> None:
-    """Version 5 adds the time spent on each song's files (`viewed_ms:song`), a figure every day
-    can hold, so every day is counted again with it."""
     async with world.db.write() as connection:
         await store.start_progress(connection, world.user, DAY)
         await schema.initialize(connection, 4)
@@ -73,8 +66,6 @@ async def test_version_five_adds_every_day_up_again(world: World) -> None:
 async def test_version_seven_adds_every_day_up_again_and_dates_the_recaps_before_it(
     world: World,
 ) -> None:
-    """Version 7 corrects the statements: every day is counted again, and a recap made before it
-    says so (`metrics_version` 6), so it can be made again once and only once."""
     made = await store.write_recap(world.db, world.user, "week:2026-W11", "[]")
     assert made.metrics_version == metrics.METRICS_VERSION
     await world.run("UPDATE recaps SET metrics_version = 0")
@@ -105,11 +96,6 @@ async def _departure(world: World, asset_id: str) -> tuple[int, list[str]]:
 
 
 async def test_a_departure_never_claims_viewers_it_could_not_read(world: World) -> None:
-    """SQLite runs a delete's triggers newest first, and the verdict's own trigger takes the file's
-    verdict rows away. Made newer than the departure's (as a later verdict step does), it runs
-    first: the departure then says its viewers are unknown and counts for an admin, rather than
-    keeping nobody. The version 7 step makes the departure's trigger the newer again, and marks
-    the departures kept with nobody as unknown."""
     first = await world.add_file("video")
     second = await world.add_file("video")
     (made,) = await world.db.fetch_all(
@@ -142,8 +128,6 @@ async def test_a_library_just_made_keeps_who_could_see_a_file_that_goes(world: W
 async def test_every_start_puts_the_departure_first_again_after_the_verdict_s_triggers_are_rewritten(
     world: World,
 ) -> None:
-    """A later verdict step, or its repair at a start, writes its triggers again and so makes
-    them the newer. The start's own check then makes the departure's the newest once more."""
     gone = await world.add_file("video")
     (made,) = await world.db.fetch_all(
         "SELECT sql FROM sqlite_master WHERE name = 'vis_assets_delete_before'"
@@ -153,7 +137,6 @@ async def test_every_start_puts_the_departure_first_again_after_the_verdict_s_tr
     with capture_logs() as said:
         async with world.db.write() as connection:
             await schema.keep_departures_first(connection)
-            # Already the newer: left as it is.
             await schema.keep_departures_first(connection)
     again = [one for one in said if one["event"] == "insights.departures_first_again"]
     assert len(again) == 1
@@ -162,7 +145,6 @@ async def test_every_start_puts_the_departure_first_again_after_the_verdict_s_tr
 
 
 async def _behind(world: World) -> list[str]:
-    """Each trigger that writes down what goes, and is not the newest beside the verdict's."""
     async with world.db.write() as connection:
         every = {**schema._DEPARTS, **gone_from_hidden.TRIGGERS}
         return await gone_from_hidden.not_first(connection, every)
@@ -171,7 +153,6 @@ async def _behind(world: World) -> list[str]:
 async def test_every_table_whose_rows_go_writes_down_first_whose_hidden_held_them(
     world: World,
 ) -> None:
-    """Whatever wrote the verdict's triggers again, on any of the tables."""
     assert await _behind(world) == []
     verdicts = await world.db.fetch_all(
         "SELECT name, tbl_name, sql FROM sqlite_master"
@@ -180,10 +161,9 @@ async def test_every_table_whose_rows_go_writes_down_first_whose_hidden_held_the
     wanted = {table for table, _ddl in gone_from_hidden.TRIGGERS.values()}
     again = {str(one["tbl_name"]): one for one in verdicts if str(one["tbl_name"]) in wanted}
     for one in again.values():
-        # nosemgrep: sift-no-string-built-sql (a trigger's name off the schema itself)
+        # nosemgrep: sift-no-string-built-sql
         await world.run(f"DROP TRIGGER {one['name']}")
         await world.run(str(one["sql"]))
-    # A file's delete has two of them: what Insights keeps of it, and whose Hidden held it.
     assert len(await _behind(world)) == len(again) + 1 > 2
     async with world.db.write() as connection:
         await schema.keep_departures_first(connection)
@@ -194,9 +174,6 @@ async def test_every_table_whose_rows_go_writes_down_first_whose_hidden_held_the
 async def test_version_eleven_holds_what_went_before_as_not_known_and_says_how_much(
     world: World,
 ) -> None:
-    """Of a file that went, what was kept of its viewers stands: held from whoever hid it, and no
-    row for whoever was shown it. Of everything else gone, a row for each User, held from those
-    with a PIN. The line in the log counts them, and one statement takes them all away."""
     other = await world.add_user("u-other")
     shown, hidden = await world.add_file(), await world.add_file(hidden=True)
     unplaced = await world.add_file()
@@ -206,7 +183,6 @@ async def test_version_eleven_holds_what_went_before_as_not_known_and_says_how_m
     async with world.db.write() as connection:
         for kind, thing in (
             *(("person", "p-gone"), ("folder", "f-gone"), ("asset", "a-gone")),
-            # Named in History too, and who saw each was kept.
             *(("asset", shown), ("asset", hidden)),
         ):
             await record_event(
@@ -230,7 +206,6 @@ async def test_version_eleven_holds_what_went_before_as_not_known_and_says_how_m
     unknown += [("skipped_before", "removed_from_sift")]
     expected = {(world.user, "asset", hidden, 1, 1)}
     expected |= {(world.user, *one, 0, 1) for one in unknown}
-    # Nobody kept anything of the two files for the other User, who has no PIN.
     files = [("asset", shown), ("asset", hidden)]
     expected |= {(other, *one, 0, 0) for one in unknown + files}
     expected |= {(user, "asset", unplaced, 0, 0) for user in (world.user, other)}
@@ -245,7 +220,6 @@ async def test_version_eleven_holds_what_went_before_as_not_known_and_says_how_m
 
 
 async def test_a_thing_put_in_is_sought_by_its_key_once_for_each_user(world: World) -> None:
-    """The table is led by the User, so what a thing coming back takes away names each."""
     plan = await world.db.fetch_all(
         "EXPLAIN QUERY PLAN DELETE FROM gone_from_hidden"
         " WHERE user_id IN (SELECT id FROM users) AND kind = 'tag' AND thing_id = 'one'"
@@ -271,7 +245,6 @@ async def test_version_seven_adds_a_column_a_database_from_before_lacks(world: W
 async def test_version_twelve_counts_a_file_cleared_after_its_folder_as_its_hidden_had_it(
     world: World,
 ) -> None:
-    """And adds up again, for whoever hid it, the days that counted it as shown."""
     other = await world.add_user("u-other")
     held, shown = await world.add_file(hidden=True), await world.add_file()
     for gone in (held, shown):

@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-#
-# Scans every commit, not just the staged diff. Wired into pre-push.
-#
-# The pre-commit hook only sees staged changes, which is what makes it fast enough to run
-# every time. It cannot see a secret committed before the hooks were installed, committed
-# with --no-verify, or added and later "removed": deleting a file does not remove it from
-# history, and every clone still carries it. Push is the point at which that becomes
-# irreversible, so the full scan runs here.
 
 set -uo pipefail
 

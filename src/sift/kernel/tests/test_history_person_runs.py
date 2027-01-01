@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One scan's recognitions of a person are ONE line on the person's History.
-
-A scan writes a receipt a file, so a person found in thousands of files had thousands of lines.
-The receipts of one press (`history_presses`, the label the feed folds by) about one person say it
-once, with how many files and how sure, and open to those files.
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,6 @@ from dataclasses import replace
 
 import pytest
 
-# Registering the tables a feature owns, so a kernel database has them. See `test_history.py`.
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_line import found_in
@@ -27,16 +20,13 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.anyio
 
-#: Invented for this file; see `tests/gates/data/names_cast.txt`.
 SOMEBODY = "Neve Arbor"
 PERSON = "01HX0000000000000000000941"
 OTHER = "01HX0000000000000000000942"
 
 READER = ScanRuns()
-#: The board as the app builds it: the record's slice hands the reader over.
 BOARD = Workbench(person_runs=READER)
 FIRST_RUN = 1_700_000_000
-#: Past the gap that parts two presses.
 SECOND_RUN = FIRST_RUN + 3_600
 
 
@@ -57,7 +47,6 @@ async def _recognized(
     person: str = PERSON,
     reversed_at: int | None = None,
 ) -> None:
-    """What a scan writes for one match: the face on the file and its receipt."""
     await database.execute(
         "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, created_at,"
         " person_id, confidence, attribution) VALUES (?, ?, 0, 0, 1, 0.9, ?, ?, ?, 'matched')",
@@ -153,7 +142,6 @@ async def test_a_run_never_folds_another_persons_matches_or_ones_taken_back(
 
 async def test_a_long_history_is_not_cut(temp_db: Database, world: World, actors: Actors) -> None:
     await _people(temp_db)
-    # Each its own run, an hour apart: sixty lines no fold may join.
     for at in range(60):
         await _recognized(temp_db, f"R{at:02d}", world.solo, FIRST_RUN + at * 3_600, sure=0.6)
 
@@ -201,8 +189,6 @@ async def test_a_file_gone_since_is_counted_and_never_linked(
 
 
 class _Final:
-    """A registry in which every match is past taking back."""
-
     person_runs = READER
 
     def is_final(self, queue: str, payload: str) -> bool:

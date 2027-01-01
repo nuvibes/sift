@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Tidy } from './tidy.svelte';
 
-/* The tidy-up half of Maintenance. */
-
 const get = vi.fn();
 const post = vi.fn();
 
@@ -61,7 +59,6 @@ describe('the files a row counts', () => {
 		expect(await view.moreFiles()).toEqual([file('d')]);
 		expect(get).toHaveBeenLastCalledWith('/tidy/gone-files/files', { query: { after: 'b' } });
 		expect(view.listing).toMatchObject({ read: 3, unlisted: 1, next: null });
-		// Every page is read: nothing more is asked.
 		expect(await view.moreFiles()).toEqual([]);
 		expect(get).toHaveBeenCalledTimes(2);
 	});
@@ -87,10 +84,6 @@ describe('the files a row counts', () => {
 
 describe('what has built up', () => {
 	it('lists every kind, with the ones needing work first', async () => {
-		/* Listing only what had built up would make a kind with nothing to remove
-		   indistinguishable from one that does not exist: somebody looking for the control that
-		   clears a particular thing would find an empty space and could not tell whether they
-		   were looking in the wrong place. */
 		get.mockResolvedValue({
 			leftovers: [leftovers(0, 'settled-failures'), leftovers(3)],
 			surveying: false
@@ -103,7 +96,6 @@ describe('what has built up', () => {
 	});
 
 	it('does not read a count that was never taken as something to do, or as nothing', async () => {
-		/* Two of the counts read the disk and arrive as null until a survey has been taken. */
 		get.mockResolvedValue({
 			leftovers: [leftovers(null, 'leftover-derivatives'), leftovers(0), leftovers(2, 'x', 500)],
 			surveying: false
@@ -137,7 +129,6 @@ describe('what has built up', () => {
 		expect(post).toHaveBeenCalledWith('/tidy/survey');
 		expect(view.surveying).toBe(true);
 
-		// The queue moved and the screen re-read: the survey is in, and the count with it.
 		get.mockResolvedValue({
 			leftovers: [leftovers(4, 'leftover-derivatives', 900)],
 			surveying: false
@@ -161,7 +152,6 @@ describe('what has built up', () => {
 	});
 
 	it('knows the difference between listing everything and having something to do', async () => {
-		/* The screen keys its "nothing has built up" sentence off this. */
 		get.mockResolvedValue({
 			leftovers: [leftovers(0), leftovers(0, 'settled-failures')]
 		});
@@ -179,8 +169,6 @@ describe('what has built up', () => {
 
 		await view.load();
 
-		// The screen keys its wording off this. Set in the failure path too, it would say the
-		// library is clean on the strength of a request nobody answered.
 		expect(view.loaded).toBe(false);
 		expect(view.failure).toBeTruthy();
 	});
@@ -188,8 +176,6 @@ describe('what has built up', () => {
 	it('takes the counts after a run from the server, not from arithmetic', async () => {
 		const one = leftovers(3);
 		get.mockResolvedValue({ leftovers: [one] });
-		// Removing rows strands the files they named, so a second entry GROWS while the first
-		// empties.
 		post.mockResolvedValue({
 			removed: 3,
 			leftovers: [leftovers(0), { ...leftovers(9, 'leftover-derivatives') }]
@@ -200,7 +186,6 @@ describe('what has built up', () => {
 		await view.run(one);
 
 		expect(post).toHaveBeenCalledWith('/tidy/stranded-assets');
-		// The emptied one is still listed, and now last.
 		expect(view.worthDoing.map((entry) => entry.count)).toEqual([9, 0]);
 		expect(view.lastRun).toEqual({
 			title: one.title,
@@ -225,7 +210,6 @@ describe('what has built up', () => {
 	});
 });
 
-/* Bringing the hover clips up to the shape that is set. */
 describe('the hover clips', () => {
 	it('counts the files whose clip is a different shape', async () => {
 		get.mockImplementation((path: string) =>
@@ -250,8 +234,6 @@ describe('the hover clips', () => {
 
 		await tidy.load();
 
-		// Unknown rather than zero. Zero would disable the button while claiming the library is up
-		// to date, which is a statement nobody made.
 		expect(tidy.restyleable).toBeNull();
 	});
 
@@ -279,8 +261,6 @@ describe('the hover clips', () => {
 
 		await tidy.rebuildPreviews();
 
-		// A screen left busy after a failure is one where every other button stays disabled for the
-		// rest of the visit, with nothing saying why.
 		expect(tidy.busy).toBe(false);
 	});
 });
@@ -322,7 +302,6 @@ describe('a Cleanup task under way, and once it ends', () => {
 		});
 		const view = new Tidy();
 		await view.load();
-		// Opening the pane asks after the task by itself.
 		await vi.waitFor(() => expect(view.runs['gone-files']).toBeDefined());
 		return view;
 	}
@@ -345,15 +324,12 @@ describe('a Cleanup task under way, and once it ends', () => {
 			[job('running', 0.11, null)],
 			[job('running', 0.3, null)]
 		);
-		// The pane opening saw it first, at 0.1 of the way.
 		const start = Date.now();
 		let now = start + 5 * SECOND;
 		await view.follow(() => now);
-		// A second of work is a guess, not a pace.
 		expect(view.runs['gone-files']?.timeLeft).toBe('Estimating');
 		now = start + 40 * SECOND;
 		await view.follow(() => now);
-		// 0.2 of the work in 40 seconds leaves 0.7 of it: about 140 seconds, said as a range.
 		expect(view.runs['gone-files']?.timeLeft).toMatch(/left$/);
 		expect(view.runs['gone-files']?.timeLeft).not.toBe('Estimating');
 	});

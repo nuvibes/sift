@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A selection of things shared with one guest, kept from them, or taken back, as one press."""
 
 from __future__ import annotations
 
@@ -37,20 +36,15 @@ from sift.kernel.messages import (
 from sift.kernel.vocabulary import Subject, SubjectKind
 from sift.slices.sharing.groups import given, taken_back
 
-#: A thing a grant names: its kind, and its id (none for the whole library).
 Shared = tuple[ObjectType, str | None]
 
 
 @dataclass(frozen=True, slots=True)
 class Press:
-    """One press: who made it, the guest or the group it is about, and what it does to each thing."""
-
     by: str
     whom: Object
     effect: Effect
     back: bool
-    #: What its writes, and the pages of a task's press, share: `at` its moment, `act` its one act
-    #: on files in History and `told` the guest's message about each kind of thing.
     carried: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -64,22 +58,18 @@ class Press:
 
     @property
     def dropped(self) -> Effect:
-        """The grant that goes: the one taken back, or the opposite of the one made."""
         if self.back:
             return self.effect
         return Effect.RESTRICT if self.effect is Effect.SHARE else Effect.SHARE
 
     @property
     def takes(self) -> bool:
-        """Whether it can only show the guest less."""
         return self.back == (self.effect is Effect.SHARE)
 
 
 async def recorded(
     connection: Connection, press: Press, done: Sequence[tuple[Shared, Named]]
 ) -> None:
-    """One write's things in History: the files on the press's one act, each other thing on an
-    act of the press's moment."""
     files = [named.id for (object_type, _id), named in done if object_type is ObjectType.ITEM]
     if files:
         press.carried["act"] = await record_press(
@@ -104,9 +94,6 @@ async def recorded(
 
 
 class SelectionSharing:
-    """The selection half of the sharing service. `named` names a thing for History, `about` for a
-    message, and `fold_soon` files what a large press left owed: the sharing service's own."""
-
     def __init__(
         self,
         database: Database,
@@ -130,10 +117,7 @@ class SelectionSharing:
         back: bool,
         carried: dict[str, Any] | None = None,
     ) -> list[str]:
-        """Do to these files, already checked, what `press` does, less those it would leave as they
-        are; the files it changed."""
         held = await held_on_files(self._db, files, guest.id)
-        # Made is this effect alone, and taken back is without it.
         changed = [
             one
             for one in files
@@ -154,9 +138,6 @@ class SelectionSharing:
         back: bool,
         carried: dict[str, Any] | None = None,
     ) -> None:
-        """Do to each thing, already checked, what a press on it alone does. One write, unless it
-        holds the writer past its target: the rest then follow in the next. The files of what it
-        takes back in quantity are gone before this returns."""
         press = Press(
             viewer.id,
             Object("login", guest.id, guest.name),
@@ -165,7 +146,6 @@ class SelectionSharing:
             {} if carried is None else carried,
         )
         left = [(one, await self._named(*one)) for one in things]
-        # A guest whose files go in pages is told once, by the last.
         with visibility_withdrawing.taking_from(guest.id) if press.takes else nullcontext():
             while left:
                 done = await self._page(press, left)
@@ -182,7 +162,6 @@ class SelectionSharing:
         await self._fold_soon()
 
     async def _page(self, press: Press, left: Sequence[tuple[Shared, Named]]) -> int:
-        """One write: how many of `left` it did, one at the least."""
         done = 0
         async with self._db.write() as connection:
             began = time.monotonic()
@@ -206,7 +185,6 @@ class SelectionSharing:
         return done
 
     async def _do(self, connection: Connection, press: Press, one: Shared) -> None:
-        """One thing's grant."""
         object_type, object_id = one
         guest = press.whom.id
         await take_grant(connection, object_type, object_id, guest, press.dropped)
@@ -215,8 +193,6 @@ class SelectionSharing:
             await make_grant(connection, object_type, object_id, guest, press.effect, now)
 
     async def _messaged(self, connection: Connection, press: Press, done: Sequence[Shared]) -> None:
-        """One write's things in the guest's messages, one a kind of thing; what was taken from
-        them leaves the message it was in."""
         about: dict[str, list[str]] = {}
         for one in done:
             thing = self._about(*one)

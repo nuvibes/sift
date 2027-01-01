@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A long-running child and the model's device question are held still until their job holds
-them, like every tool: one that ran first could end, or start its own children, outside the job."""
 
 from __future__ import annotations
 
@@ -24,14 +22,12 @@ from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 pytestmark = pytest.mark.skipif(not ON_WINDOWS, reason="the job calls are Windows' own")
 
-#: Long enough for an unheld child to have run; a held one never does while this waits.
 _GRACE_SECONDS = 3.0
 
 _MARK = "import sys, time; open(sys.argv[1], 'w').close(); time.sleep(float(sys.argv[2]))"
 
 
 def _late(monkeypatch: pytest.MonkeyPatch, mark: Path) -> list[bool]:
-    """Containment that comes late, as on a busy machine; says whether the child had run first."""
     ran_first: list[bool] = []
     real_contain = sp._contain
 
@@ -116,7 +112,6 @@ def test_a_model_s_process_runs_only_once_its_job_holds_it(
         module, "worker_command", lambda *_args: [REAL_PYTHON, "-c", _MARK, str(mark), "0"]
     )
 
-    # It ends without answering, once it has been let run.
     with pytest.raises(DeviceUnavailable):
         start(tmp_path)
 

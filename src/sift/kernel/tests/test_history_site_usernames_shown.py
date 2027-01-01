@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site's thread names, to a guest, only the usernames with a file the guest may be shown."""
 
 from __future__ import annotations
 
@@ -45,7 +44,6 @@ async def test_a_guest_is_told_only_the_username_on_a_file_they_may_see(
         )
     await grant(temp_db, "item", SHOWN, user_id=actors.guest.id)
 
-    # Not named, and not counted either: "and a username" would say one exists.
     assert _usernames_said(await history_of_site(temp_db, actors.guest, SITE)) == [
         "The username harlowquin was added to Studio"
     ]

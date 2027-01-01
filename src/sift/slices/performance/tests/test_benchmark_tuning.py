@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The short run that sizes newly downloaded models on the GPU, the note of a storage run, and an
-automatic run that stopped without a person's Skip."""
 
 from __future__ import annotations
 

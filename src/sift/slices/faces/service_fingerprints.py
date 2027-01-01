@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Facial fingerprints placed by face: the pass that gives a held entry to the person whose own
-pictures already match the faces it matches, or makes the person from it, and the question a group
-asks instead while `Create people as faces are recognized` is off.
-
-**A name never places an entry.** A fingerprints file or a folder of people is taken in as named
-entries and nothing else (`import_pack`, `import_folder`). Two people share a name often enough
-that the name a file gives somebody is no evidence about the person this library calls that, and a
-person nobody's face matched is a row nobody can recognize. So an entry waits until faces in the
-library match it, and then the faces decide who it is.
-"""
 
 from __future__ import annotations
 
@@ -48,42 +38,29 @@ from sift.slices.faces.store_records import Ruling, StoredTrack
 
 log = get_logger(__name__)
 
-#: The attributions that say a face's person's own pictures match it: Sift named it at her bar, or
-#: somebody confirmed it. A question is not a match, so it never decides an entry for anybody.
 _HERS = frozenset({Attribution.MATCHED.value, Attribution.CONFIRMED.value})
 _NAMED = frozenset({Attribution.MATCHED, Attribution.CONFIRMED})
 _ATTRIBUTIONS = frozenset(one.value for one in Attribution)
 
-#: Rows per block when the library's faces are compared with the held entries: bounds one product
-#: to a few megabytes whatever the size of the library.
 _BLOCK = 8192
 
-#: The acts a receipt records: a person made from an entry, an entry given to somebody whose own
-#: pictures matched the same faces, and one somebody said is a person already here.
 MADE = "made"
 CLAIMED = "claimed"
 JOINED = "joined"
 
 
 class NameTaken(Exception):
-    """Somebody here already answers to the entry's name, so whoever pressed has to say whether it
-    is them. Nothing was written."""
-
     def __init__(self, name: str, people: Collection[str]) -> None:
         super().__init__(name)
         self.name = name
         self.people = frozenset(people)
 
 
-#: One face of the library as the pass reads it: (track, file, person, attribution, group, numbers).
 Face = tuple[str, str, str | None, str | None, str | None, bytes]
 
 
 @dataclass(frozen=True, slots=True)
 class Held:
-    """The held entries, arranged for comparison: one blended description per entry and the bar
-    each is held to. Built once and kept while `Store.fingerprints_stamp` is unchanged."""
-
     entries: tuple[str, ...]
     vectors: np.ndarray
     bars: np.ndarray
@@ -94,14 +71,6 @@ class Held:
 
 @dataclass(frozen=True, slots=True)
 class Placement:
-    """What the faces of the library say about one entry.
-
-    `faces` is how many of them match it above its bar. `person_id` is whose own pictures match the
-    most of those faces, None where nobody's do; `pile_id` the group most of the unnamed ones sit
-    in, where any do. `unnamed` is each of those faces nobody's own pictures match, in a group or
-    in none, as (face, file, likeness): the faces the person the entry goes to is named on.
-    """
-
     entry_id: str
     faces: int
     person_id: str | None
@@ -111,10 +80,6 @@ class Placement:
 
 @dataclass(frozen=True, slots=True)
 class FingerprintOffer:
-    """A group that looks like a held entry, asked about while making people is off, with what
-    the entry holds: how many faces, how many confirmed faces its file said they had (None where
-    it said none) and the file or folder it came from."""
-
     entry_id: str
     name: str
     pile_id: str
@@ -126,17 +91,12 @@ class FingerprintOffer:
 
 @dataclass
 class FingerprintsRun:
-    """What one pass did, by name, for the log and the task's line."""
-
     made: list[str] = field(default_factory=list)
     claimed: list[str] = field(default_factory=list)
     asked: int = 0
 
 
 def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
-    """One description per entry, the middle of its faces scaled back to unit length (as a person's
-    references are blended for matching), and its bar: `bar`, or
-    `tuning.ENTRY_STRONG_CONFIDENCE` with enough faces and no other entry that looks like it."""
     grouped: dict[str, list[bytes]] = {}
     for entry_id, raw in rows:
         grouped.setdefault(entry_id, []).append(raw)
@@ -166,13 +126,6 @@ def held_from(rows: Sequence[tuple[str, bytes]], *, bar: float) -> Held:
 
 
 def place(held: Held, faces: Sequence[Face], *, left_out: Collection[str] = ()) -> list[Placement]:
-    """Which faces match which entry, and whose own pictures match those faces.
-
-    Each face counts for the ONE entry it is likest, and only above that entry's bar. A face left
-    out (set aside by somebody) counts for nothing. The person an entry is given to is the one with
-    the most of its faces named as theirs (MATCHED at her bar, or CONFIRMED), the lower id on a
-    tie so two runs agree; an entry none of whose faces is named belongs to nobody here yet.
-    """
     if len(held) == 0 or not faces:
         return []
     width = held.vectors.shape[1]
@@ -187,7 +140,6 @@ def place(held: Held, faces: Sequence[Face], *, left_out: Collection[str] = ()) 
             continue
         stacked = np.frombuffer(b"".join(one[5] for one in block), dtype="<f4")
         if stacked.size != len(block) * width:
-            # Another model's numbers in the block: nothing here compares with them.
             continue
         scores = stacked.reshape(len(block), width) @ held.vectors.T
         best = scores.argmax(axis=1)
@@ -224,12 +176,9 @@ def place(held: Held, faces: Sequence[Face], *, left_out: Collection[str] = ()) 
 
 
 class FingerprintsMixin(ReferencesMixin, MatchingMixin):
-    """Placing the held entries of facial fingerprints by face."""
-
     _held_fingerprints: tuple[tuple[int, int, int], str, Held] | None = None
 
     async def _held(self, recognizer: str) -> Held:
-        """The held entries arranged for comparison, rebuilt only when they have moved."""
         stamp = await self._store.fingerprints_stamp()
         kept = self._held_fingerprints
         if kept is not None and kept[0] == stamp and kept[1] == recognizer:
@@ -240,9 +189,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         return held
 
     async def fingerprints_match_file(self, asset_id: str) -> bool:
-        """Whether a face of this file matches a held entry above its bar: what makes a scan ask
-        for the pass. One file's faces against the held entries, so it costs a scan nothing while
-        no entry is held."""
         if not await self.enabled():
             return False
         configured = await self.configuration()
@@ -261,22 +207,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         return await in_turn(place, held, faces, left_out=left_out)
 
     async def recognize_from_fingerprints(self) -> FingerprintsRun:
-        """Place every held entry the library's faces match.
-
-        An entry whose matching faces are named as somebody (her own pictures matched them, or
-        somebody confirmed them) is given to her: its faces become her references and its names
-        the names she also answers to, where nobody else answers to them. An entry whose matching
-        faces are nobody's makes a new person, made by Sift from facial fingerprints, whatever
-        People already holds by that name: a person there whose pictures do not match these faces
-        is somebody else. With `PEOPLE_FROM_FILES_KEY` off it is asked about instead, on the group
-        (`fingerprint_offers`). An entry no face matches stays held.
-
-        Either way the faces that matched the entry and were nobody's (in a group or in none, or
-        only a question) are named as the person it went to, and their files filed under her, in
-        the write that gives her the entry: a person made from facial fingerprints always holds
-        the files her faces are in. Each person made or given an entry is one History line with an
-        Undo. Returns what it did; the caller matches the library again after it.
-        """
         run = FingerprintsRun()
         if not await self.enabled():
             return run
@@ -289,7 +219,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 continue
             name = str(entry["name"])
             if placement.person_id is not None:
-                # A face somebody said is not her stays off her, whatever the entry says.
                 refused = await self._store.rejections() if refused is None else refused
                 faces = _not_refused(placement.unnamed, placement.person_id, refused)
                 given = await self._give_entry(
@@ -319,10 +248,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         return run
 
     async def fingerprint_offers(self) -> list[FingerprintOffer]:
-        """The groups that look like a held entry, closest first, one group per entry: what each
-        group asks while making people from fingerprints is off ("This group looks like Liora
-        Fenwick, from a fingerprints file. Make her a person?"). Empty while it is on, since the
-        pass makes them. A group is compared by its middle, as the groups' own cards are."""
         if not await self.enabled():
             return []
         if await self._preferences.get_app(face_settings.PEOPLE_FROM_FILES_KEY):
@@ -334,7 +259,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         groups = await self._store.open_groups(configured.recognizer)
         if not groups:
             return []
-        # The waiting list's own rows: the same name, count and source that list draws.
         entries = {str(row["entry_id"]): row for row in await self._store.waiting_entries()}
         offers: list[FingerprintOffer] = []
         taken: set[str] = set()
@@ -365,23 +289,12 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         join: str | None = None,
         beside: Collection[str] | None = (),
     ) -> str | None:
-        """The answer Yes to a group's question: make the person a held entry names, with its
-        faces as her references and the library's faces that match it above its bar named as her.
-        Pressed by `by`, so the person is theirs and so is the History line, with its Undo. None
-        when the entry is gone or already somebody's.
-
-        `join` gives all of that to a person already here instead. Otherwise anybody answering to
-        the name raises `NameTaken`, except the people in `beside`; None is everybody, for a press
-        that asked for another person of the name. An alias held from `viewer`, who is told of
-        whoever has it, is nobody's here.
-        """
         await self._require_enabled()
         entry = await self._store.entry(entry_id)
         if entry is None or entry["claimed_person_id"] is not None:
             return None
         name = str(entry["name"])
         if join is None and beside is not None:
-            # Asked before the slow comparison, and again inside the write that makes the person.
             _refuse_a_namesake(name, await people_named(self._store.database, name, viewer), beside)
         configured = await self.configuration()
         faces: Sequence[tuple[str, str, float]] = ()
@@ -414,13 +327,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         beside: Collection[str] | None = None,
         viewer: Viewer | None = None,
     ) -> str | None:
-        """Give one entry to a person, made here from `made` where `person_id` is None, in ONE
-        write with everything that follows: its faces as her references, the names she also
-        answers to (skipping her own and any somebody else answers to), `faces` named as her at
-        the likeness each matched the entry with, their files filed under her, and one History
-        line holding all of it, which is what the Undo takes away. Answers whom it went to, or
-        None where another write placed the entry first and nothing was written. `beside` is as
-        `make_person_from_entry` takes it; the pass, which goes by faces, leaves it None."""
         held = await self._entry_held(entry)
         own = (
             str(entry["name"]) if person_id is None else await self._store.person_name(person_id)
@@ -436,7 +342,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         try:
             async with self._store.database.write() as connection:
                 if person_id is None:
-                    if made is None:  # pragma: no cover (every caller making a person says who)
+                    if made is None:  # pragma: no cover
                         raise ValueError("a person made here needs a maker")
                     if beside is not None:
                         name = str(entry["name"])
@@ -483,11 +389,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         *,
         by: str | None,
     ) -> list[dict[str, object]]:
-        """Name each of these faces as her, MATCHED at its likeness, inside the caller's write.
-        Only a face still nobody's own match: one named as anybody (her included) or answered by
-        somebody since the pass read it is left as it stands. `by` pressed, None is the pass.
-        Answers each face named with where
-        it stood before, which is what the Undo puts back."""
         rulings: list[Ruling] = []
         for track_id, _asset_id, likeness in faces:
             track = standing.get(track_id)
@@ -518,9 +419,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         ]
 
     async def _settled_after_naming(self, filed: Mapping[str, tuple[list[str], list[str]]]) -> None:
-        """What follows a naming written inside a larger write, once it has landed: each file's
-        standing counted again (`_settle_all`), and the search index told of every file whose
-        People moved, which `_settle_all` cannot see since the filing was already made."""
         await self._settle_all(list(filed))
         for asset_id, (added, removed) in filed.items():
             if added or removed:
@@ -578,9 +476,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         person_id: str,
         named: Sequence[tuple[str, str | None, Attribution | None, float | None]],
     ) -> int:
-        """Put the faces an entry named as her back where each stood before, and her off their
-        files. Only a face still carrying that naming moves: one somebody has since answered keeps
-        the answer. How many moved."""
         if not named:
             return 0
         live = await self._store.live_ids([one[0] for one in named])
@@ -601,16 +496,10 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         await self._store.unlearn_recognitions(person_id, files)
         await self._settle_all(files)
         if any(one.person_id is None for one in found.values()) and await self.enabled():
-            # Back with nobody and in no group: placed now, as `unfile_matches` places its own.
             await self.regroup(full=False)
         return len(landed)
 
     async def undo_fingerprints(self, receipt_id: str, payload: Mapping[str, object]) -> Reversal:
-        """Take back what the pass or a press did with one entry: the faces it named as her, each
-        back where it stood and its file off her, the faces Sift named from those references alone,
-        the references, the names added, and the person where the entry made her and nothing else
-        rests on her now. The entry is held again and declined, so the next pass leaves it alone;
-        adding the person by hand still finds it."""
         person_id = str(payload.get("person_id") or "")
         entry_id = str(payload.get("entry_id") or "")
         raw_references = payload.get("references")
@@ -626,7 +515,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 said="That record no longer says which facial fingerprints it added, so it can't be undone.",
             )
         named = _was_named(payload.get("named"))
-        # Whoever was merged into somebody since is read as the one kept, whom no entry made.
         kept = await kept_as(
             self._store.database, "person", {person_id, *(one[1] for one in named if one[1])}
         )
@@ -652,7 +540,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
                 await remove_alias_on(connection, person_id=person_id, alias=alias)
             announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
             if made and name is not None:
-                # The one rule for a person a press made (`made_person`).
                 removed, said = await let_go_of_made_on(connection, person_id, name)
         if removed and await self.enabled():
             await self.release_deleted()
@@ -661,7 +548,6 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
 
 
 def _refuse_a_namesake(name: str, found: Sequence[str], beside: Collection[str]) -> None:
-    """Raise `NameTaken` where anybody but the people in `beside` answers to this name."""
     if set(found) - set(beside):
         raise NameTaken(name, found)
 
@@ -669,13 +555,10 @@ def _refuse_a_namesake(name: str, found: Sequence[str], beside: Collection[str])
 def _not_refused(
     faces: Sequence[tuple[str, str, float]], person_id: str, refused: Mapping[str, set[str]]
 ) -> list[tuple[str, str, float]]:
-    """These faces without the ones somebody said are not this person's."""
     return [one for one in faces if person_id not in refused.get(one[0], ())]
 
 
 def _was_named(raw: object) -> list[tuple[str, str | None, Attribution | None, float | None]]:
-    """The faces a receipt says the entry named, as (face, whose before, how, at what likeness),
-    skipping any entry it cannot read."""
     found: list[tuple[str, str | None, Attribution | None, float | None]] = []
     for one in raw if isinstance(raw, list) else ():
         if not isinstance(one, dict) or not isinstance(one.get("track"), str):
@@ -697,8 +580,6 @@ def _was_named(raw: object) -> list[tuple[str, str | None, Attribution | None, f
 def _closest_groups(
     held: Held, groups: Sequence[tuple[str, bytes]]
 ) -> list[tuple[str, str, float]]:
-    """Every (entry, group, likeness) where a group's middle clears the entry's bar, closest
-    first."""
     width = held.vectors.shape[1]
     usable = [(pile_id, raw) for pile_id, raw in groups if len(raw) == width * 4]
     if not usable:
@@ -719,9 +600,6 @@ def _closest_groups(
 
 
 class FingerprintRecords:
-    """A person made from facial fingerprints, or given an entry of them, in History, and the Undo
-    that takes it back (`FaceService.undo_fingerprints`)."""
-
     name = FINGERPRINTS_QUEUE
     reversible = True
 
@@ -729,11 +607,9 @@ class FingerprintRecords:
         self._service = service
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the person is its subject, and a fingerprint is no file."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
-        """Take back the references, the names and, where the entry made her, the person."""
         try:
             held = json.loads(payload)
         except ValueError:
@@ -743,10 +619,6 @@ class FingerprintRecords:
         return await self._service.undo_fingerprints(receipt_id, held)
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """ "Sift created Liora Fenwick from facial fingerprints", or "Sift added the facial
-        fingerprints of Wren Halloway to Wren". The person is named as she is called now; the
-        entry by the name its file gave it, which is the fact. One somebody joined says how many
-        faces she was given, since they went by the name and not by a match."""
         held = recorded.held()
         person_id, entry = held.get("person_id"), held.get("entry")
         if not isinstance(person_id, str) or not isinstance(entry, str):

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file sits: from an asset to a file on disk, the probe's answers, archives and folders, and the counts a pass divides by."""
 
 from __future__ import annotations
 
@@ -14,9 +13,6 @@ from typing import Any
 
 import pytest
 
-# A fingerprint write records an event through the ledger door, and the door writes into the
-# workbench's own table, so a database built without that component has nowhere to put it.
-# Imported for the registration, nothing else.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import (
     identity,
@@ -44,22 +40,17 @@ from sift.kernel.tests.content_helpers import (
     FIXTURES,
     GOLDEN,
     checked,
-    corpus_survives,  # noqa: F401  (the corpus check, autouse)
+    corpus_survives,  # noqa: F401
     place,
 )
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.tools import POSIX_ONLY, WINDOWS_ONLY, junction
-
-# --- From an asset to a file on disk --------------------------------------------------
 
 
 @pytest.mark.integration
 async def test_a_location_resolves_to_the_file_it_describes(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The only way from an asset to a path. Everything downstream (probing, thumbnailing,
-    playing, saving) needs one, and none of them can work it out for itself: the root's absolute
-    path is in a table nothing outside the kernel may read."""
     target = place("accepted.mp4", library_root, "clips/holiday.mp4")
     result = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="clips/holiday.mp4"
@@ -76,13 +67,10 @@ async def test_a_location_resolves_to_the_file_it_describes(
 async def test_path_of_returns_the_symlink_followed_path(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The path handed back is the real, symlink-followed one, not the lexical path that was
-    validated. A consumer opens that, so a directory component swapped for a symlink between the
-    check and the open cannot redirect the read: the returned path has no symlink left to follow."""
     real_dir = library_root.path / "real"
     real_dir.mkdir()
     shutil.copy(FIXTURES / "accepted.mp4", real_dir / "clip.mp4")
-    (library_root.path / "via_link").symlink_to(real_dir)  # a benign symlink dir inside the root
+    (library_root.path / "via_link").symlink_to(real_dir)
 
     through_link = library_root.path / "via_link" / "clip.mp4"
     result = await content_store.ingest(
@@ -91,21 +79,14 @@ async def test_path_of_returns_the_symlink_followed_path(
 
     resolved = await content_store.path_of(result.location)
 
-    assert resolved == (real_dir / "clip.mp4").resolve()  # canonical, the symlink dir followed
-    assert "via_link" not in str(resolved)  # not the lexical path that was checked
+    assert resolved == (real_dir / "clip.mp4").resolve()
+    assert "via_link" not in str(resolved)
 
 
 @pytest.mark.regression
 async def test_a_path_written_before_the_guard_existed_is_still_refused(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """Rows outlive the code that wrote them. A database from an older Sift (or a restored
-    backup) can hold a `rel_path` that `check_rel_path` never saw, and this is exactly where a
-    row that predates a guard meets the code that assumes it.
-
-    So the path is validated again on the way out. Written here with a raw insert, because the
-    whole point is that it is a row the front door would not have let in.
-    """
     target = place("accepted.mp4", library_root, "clip.mp4")
     proof = checked(target, settings)
     asset, _ = await content_store.upsert_asset(
@@ -135,10 +116,6 @@ async def test_a_symlink_that_leaves_its_root_is_refused(
     settings: Any,
     tmp_path: Path,
 ) -> None:
-    """A `..` is not the only way out of a root. A symlink that lives *inside* the root but points
-    outside it is a legal relative path with no `..` in it, so the lexical guard waves it through.
-    Only resolving the real path and confirming it is still under the root catches it, and it
-    must, because serving it is a read of a file the folder ACL was never resolved against."""
     secret = tmp_path / "outside" / "secret.txt"
     secret.parent.mkdir(parents=True)
     secret.write_bytes(b"not yours to serve")
@@ -171,13 +148,6 @@ async def test_a_junction_that_leaves_its_root_is_refused(
     settings: Any,
     tmp_path: Path,
 ) -> None:
-    """The same escape, by the redirection an ordinary Windows account can actually make.
-
-    Sharper here than the symbolic-link case above, because a junction reports
-    `is_symlink() == False`: a guard that noticed links would wave this through, and only resolving
-    the real path and finding it outside the root refuses it. Serving what is behind it would be a
-    read of a file the folder rules were never resolved against.
-    """
     outside = tmp_path / "outside"
     outside.mkdir(parents=True, exist_ok=True)
     (outside / "secret.txt").write_bytes(b"not yours to serve")
@@ -213,13 +183,6 @@ async def test_a_location_whose_root_is_gone_says_so(
         await content_store.path_of(orphan)
 
 
-# --- the probe's results --------------------------------------------------------------------
-#
-# Everything an asset knows about itself past its digest is written here, once something has
-# actually opened the file. The feature that does the opening lives elsewhere; this is the row it
-# writes to, and these are the rules that hold whoever writes it to the model.
-
-
 async def test_the_probe_fills_in_what_a_file_turned_out_to_be(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
@@ -248,13 +211,8 @@ async def test_the_probe_fills_in_what_a_file_turned_out_to_be(
     assert probed.duration_ms == 12_500
     assert (probed.container, probed.vcodec, probed.acodec) == ("mp4", "h264", "aac")
     assert probed.probed_at is not None
-    # Read back, not just returned: the point is what is in the row.
     stored = await content_store.get(result.asset.id)
     assert stored == probed
-    # And the one question every caller actually asks of that column. UNKNOWN IS NOT HDR, which
-    # is the direction that matters: mapping an ordinary picture darkens it, so the map is applied
-    # only to a file that plainly needs it, and a file nobody has read the transfer of is not
-    # one of those.
     assert probed.is_hdr is True
     assert replace(probed, color_transfer="SMPTE2084").is_hdr is True, "the probe's case varies"
     assert replace(probed, color_transfer="arib-std-b67").is_hdr is True
@@ -265,8 +223,6 @@ async def test_the_probe_fills_in_what_a_file_turned_out_to_be(
 async def test_the_probe_does_not_re_derive_what_the_gate_already_decided(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """Size, type, and the name it was first seen under are set at ingest, from the gate. The
-    probe cannot reach them, so a second opinion about what a file is cannot exist."""
     target = place("accepted.mp4", library_root, "clip.mp4")
     result = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="clip.mp4"
@@ -284,9 +240,6 @@ async def test_the_probe_does_not_re_derive_what_the_gate_already_decided(
 async def test_a_re_probe_writes_what_it_found_and_not_what_it_did_not(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The probe owns these columns, so it is authoritative about them, including about a thing
-    no longer being there. A file re-encoded without its audio has no audio codec, and saying so
-    means writing the absence rather than leaving yesterday's answer in place."""
     target = place("accepted.mp4", library_root, "clip.mp4")
     result = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="clip.mp4"
@@ -303,12 +256,6 @@ async def test_a_re_probe_writes_what_it_found_and_not_what_it_did_not(
 async def test_the_probe_leaves_the_gates_mime_alone_unless_it_disagrees(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The one column the probe may correct rather than own.
-
-    The gate decided what the file is allowed to be, by reading its structure. The probe only
-    speaks up when what it decoded disagrees, so passing nothing keeps the gate's answer, which
-    is what a probe that found nothing surprising passes.
-    """
     target = place("accepted.mp4", library_root, "clip.mp4")
     result = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="clip.mp4"
@@ -325,25 +272,12 @@ async def test_the_probe_leaves_the_gates_mime_alone_unless_it_disagrees(
 
 
 async def test_probing_an_asset_that_is_gone_is_not_an_error(content_store: ContentStore) -> None:
-    """A file deleted while it was being probed. Nothing was written, and the caller is a job that
-    has already lost: there is nothing here worth raising about."""
     assert await content_store.record_probe(new_id(), width=64) is None
-
-
-# --- which of these ids are still files -------------------------------------------------------
 
 
 async def test_existing_ids_answers_which_of_a_list_are_still_in_the_library(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """Asked by a feature that keeps its own table of asset ids and cannot carry a foreign key back
-    to this one: SQLite takes none on a virtual table, so nothing tells it when a file is deleted
-    and its rows are orphaned in silence.
-
-    The answer is the ids that are STILL here rather than the ones that have gone, which is what
-    makes it safe: a caller that mixed the two up would be handed the whole list and remove
-    everything it had.
-    """
     ingested = await content_store.ingest(
         checked(place("accepted.mp4", library_root, "clip.mp4"), settings),
         root_id=library_root.id,
@@ -357,15 +291,10 @@ async def test_existing_ids_answers_which_of_a_list_are_still_in_the_library(
 
 
 async def test_existing_ids_asks_nothing_about_an_empty_list(content_store: ContentStore) -> None:
-    """Empty in, empty out, without a round trip. A membership test built from no values is a
-    syntax error in SQLite, so this is the guard rather than an optimisation."""
     assert await content_store.existing_ids([]) == set()
 
 
 async def test_a_page_question_about_no_files_asks_nothing(content_store: ContentStore) -> None:
-    """The same guard on every question a Build asks about a page of ids it already holds. A
-    page can be empty (the last one usually is), and the answer is the empty set, without a
-    statement SQLite would refuse."""
     assert await content_store.verdicted_among(VerdictProduct.THUMBNAILS, []) == set()
     assert await content_store.lacking_derivative(DerivativeKind.THUMB, []) == set()
     assert await content_store.unfingerprinted_among([]) == set()
@@ -374,9 +303,6 @@ async def test_a_page_question_about_no_files_asks_nothing(content_store: Conten
 async def test_existing_ids_answers_a_long_list_in_one_statement(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The whole reason it is one bound JSON array rather than a run of placeholders: a sweep over
-    a whole index hands it every id the index holds, and SQLite has a hard ceiling on how many
-    parameters one statement may carry."""
     ingested = await content_store.ingest(
         checked(place("accepted.mp4", library_root, "clip.mp4"), settings),
         root_id=library_root.id,
@@ -390,7 +316,6 @@ async def test_existing_ids_answers_a_long_list_in_one_statement(
 
 
 def _gallery(root: LibraryRoot, rel_path: str, members: dict[str, bytes]) -> Path:
-    """A real `.zip` sitting in a library root, holding real pictures."""
     target = root.path / rel_path
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w") as writing:
@@ -402,7 +327,6 @@ def _gallery(root: LibraryRoot, rel_path: str, members: dict[str, bytes]) -> Pat
 async def _picture_in_an_archive(
     store: ContentStore, root: LibraryRoot, settings: Any, tmp_path: Path
 ) -> tuple[str, Any]:
-    """One picture indexed as living inside `galleries/shoot.zip`. Returns its id and location."""
     picture = (FIXTURES / "accepted.jpg").read_bytes()
     _gallery(root, "galleries/shoot.zip", {"001.jpg": picture})
     scratch = tmp_path / "scratch" / "001.jpg"
@@ -421,11 +345,6 @@ async def _picture_in_an_archive(
 async def test_a_picture_inside_an_archive_is_written_out_the_first_time_it_is_read(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, tmp_path: Path
 ) -> None:
-    """The whole of what makes an archive readable, and the promise it must not break.
-
-    The bytes come back, they are the member's, and the copy is in the CACHE, never beside the
-    original, which Sift has only ever promised to read.
-    """
     asset_id, location = await _picture_in_an_archive(
         content_store, library_root, settings, tmp_path
     )
@@ -443,8 +362,6 @@ async def test_a_picture_inside_an_archive_is_written_out_the_first_time_it_is_r
 async def test_reading_the_same_picture_again_opens_the_copy_rather_than_the_archive(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, tmp_path: Path
 ) -> None:
-    """A wall of one shoot asks for the same pictures over and over. Proved by taking the archive
-    away: a second read that still answers cannot have opened it."""
     _, location = await _picture_in_an_archive(content_store, library_root, settings, tmp_path)
     first = await content_store.path_of(location)
     (library_root.path / "galleries" / "shoot.zip").unlink()
@@ -458,8 +375,6 @@ async def test_reading_the_same_picture_again_opens_the_copy_rather_than_the_arc
 async def test_an_ordinary_file_is_not_taken_through_the_archive_path(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The other side of the branch, and the one that must stay free: a file on disk is answered
-    with the file on disk, and nothing is written anywhere."""
     target = place("accepted.jpg", library_root, "pictures/one.jpg")
     ingested = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="pictures/one.jpg"
@@ -472,15 +387,7 @@ async def test_an_ordinary_file_is_not_taken_through_the_archive_path(
 def test_the_archive_cache_drops_what_has_not_been_read_and_keeps_what_has(
     tmp_path: Path,
 ) -> None:
-    """The cap, at a budget small enough to bite.
-
-    The file that was just asked for is kept whatever the arithmetic says: a cap able to delete
-    the thing it was called to produce is an intermittent missing picture rather than a size limit.
-    And the directory a picture sat in goes with it, or an archive read once leaves an empty shell
-    behind for ever.
-    """
     cache = tmp_path / "archives"
-    # Over 800 by the oldest: dropped to the low-water mark (720), the newer one fits under it.
     for name, when, size in (("old", 1_600_000_000, 400), ("new", 1_700_000_000, 300)):
         member = cache / name / "001.jpg"
         member.parent.mkdir(parents=True)
@@ -499,12 +406,6 @@ def test_the_archive_cache_drops_what_has_not_been_read_and_keeps_what_has(
 
 
 def test_a_cache_over_budget_with_nothing_it_may_drop_is_left_over_budget(tmp_path: Path) -> None:
-    """Everything here is best-effort, and this is the shape that proves it.
-
-    The only picture there is the one that was just asked for, so the cap runs out of things it is
-    allowed to remove. Being briefly larger than asked for is the intended answer; deleting the
-    picture a caller is about to open is not.
-    """
     cache = tmp_path / "archives"
     wanted = cache / "one" / "001.jpg"
     wanted.parent.mkdir(parents=True)
@@ -516,7 +417,6 @@ def test_a_cache_over_budget_with_nothing_it_may_drop_is_left_over_budget(tmp_pa
 
 
 def test_a_cache_already_inside_its_budget_is_left_alone(tmp_path: Path) -> None:
-    """The common case by a long way, and the one where doing anything is a bug."""
     cache = tmp_path / "archives"
     member = cache / "one" / "001.jpg"
     member.parent.mkdir(parents=True)
@@ -527,15 +427,9 @@ def test_a_cache_already_inside_its_budget_is_left_alone(tmp_path: Path) -> None
     assert member.is_file()
 
 
-# --- what a folder holds ------------------------------------------------------------------------
-
-
 async def test_the_stills_among_a_list_come_back_in_the_order_they_were_asked_for(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """A gallery arrives numbered, and a set built in whatever order SQLite answered in would be
-    that shoot shuffled. So the answer is re-emitted from the caller's list, not read out of the
-    rows, and a video in the list is dropped rather than reordered."""
     picture = await content_store.ingest(
         checked(place("accepted.jpg", library_root, "shoot/2.jpg"), settings),
         root_id=library_root.id,
@@ -560,12 +454,6 @@ async def test_the_stills_among_a_list_come_back_in_the_order_they_were_asked_fo
 async def test_a_folder_reports_its_pictures_in_name_order_and_counts_what_moves(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """What the rule about turning a folder of pictures into a shoot reads.
-
-    Name order because that is the order a shoot was numbered in; `added_at` would order by
-    whichever file finished being written first, which for a folder that arrived together is a
-    shuffle.
-    """
     folder_id = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, ?, ?)",
@@ -600,8 +488,6 @@ async def test_a_folder_reports_its_pictures_in_name_order_and_counts_what_moves
 async def test_a_folder_holds_only_its_own_files_that_are_there(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """A picture inside a ZIP carries the folder the ZIP sits in and belongs to the archive's set,
-    and a copy marked missing is not in the folder now: neither is counted as the folder's own."""
     folder_id = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, ?, ?)",
@@ -637,8 +523,6 @@ async def test_a_folder_holds_only_its_own_files_that_are_there(
 async def test_two_copies_of_one_file_in_a_folder_count_once(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """Byte-identical copies are one asset, so a folder of four pictures and their four copies is
-    four pictures, and a clip copied twice is one moving file."""
     folder_id = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, ?, ?)",
@@ -695,7 +579,6 @@ async def test_many_copies_are_marked_missing_in_one_write_and_one_already_missi
 async def test_only_a_copy_the_disk_no_longer_holds_is_marked_gone(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """A read can fail on a file that is there, and its word alone hides nothing."""
     clip, again, photo = await _two_files(content_store, library_root, settings)
     (library_root.path / "copy.mp4").unlink()
     copies = [one.location for one in (clip, again, photo)]
@@ -711,7 +594,6 @@ async def test_only_a_copy_the_disk_no_longer_holds_is_marked_gone(
 async def test_a_copy_given_a_new_place_since_it_was_looked_for_is_not_marked_gone(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """A scan can follow a moved file between the look and the mark: the row is the same one."""
     _clip, _again, photo = await _two_files(content_store, library_root, settings)
     (library_root.path / "photo.jpg").rename(library_root.path / "moved.jpg")
     await content_store.relocate(
@@ -728,7 +610,6 @@ async def test_a_copy_given_a_new_place_since_it_was_looked_for_is_not_marked_go
 async def test_a_delete_tells_its_pacer_how_many_files_it_forgot_not_how_many_copies(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The next page of a long delete is sized by it, and that size is in files."""
     told: list[int | None] = []
 
     class Told(PagePacer):
@@ -744,20 +625,10 @@ async def test_a_delete_tells_its_pacer_how_many_files_it_forgot_not_how_many_co
     assert told == [2]
 
 
-# --- rows a change to the classifier has not reached yet -----------------------------------------
-#
-# A change to what the ingress classifier answers reaches new files and never the ones already in
-# the library: a scan skips a file whose path, size and mtime are unchanged. The row says which
-# generation typed it (`classified_version`), and the reclassify pass reads the rows below the one
-# in use, such as an animated AVIF an older gate filed as a HEIC photograph.
-
-
 @pytest.mark.integration
 async def test_a_file_taken_in_now_is_stamped_with_the_classifier_that_typed_it(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, temp_db: Database
 ) -> None:
-    """Bound by the insert, never left to the column's default: the gate that typed this file is
-    the classifier in use, and only a row below it is offered to the pass."""
     store = content_store
     current = await store.ingest(
         checked(place("accepted.png", library_root, "holiday.png"), settings),
@@ -782,9 +653,6 @@ async def test_a_file_taken_in_now_is_stamped_with_the_classifier_that_typed_it(
 async def test_correcting_what_a_file_IS_leaves_everything_else_it_knows_alone(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, temp_db: Database
 ) -> None:
-    """The type, the MIME, the container and the generation, and no others. The probe's own
-    statement writes a dozen more (the fingerprints, the dimensions, the codecs) and asking it
-    for these would blank every one of them, on a file where none of them was in question."""
     store = content_store
     ingested = await store.ingest(
         checked(place("accepted.jpg", library_root, "motion.avif"), settings),
@@ -813,8 +681,6 @@ async def test_correcting_what_a_file_IS_leaves_everything_else_it_knows_alone(
 async def test_a_file_the_classifier_now_refuses_is_stamped_and_nothing_else(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, temp_db: Database
 ) -> None:
-    """Read, so stamped (or the pass would read it on every start for ever), and otherwise left
-    exactly as it was: quarantining somebody's file is not a correction of its type."""
     store = content_store
     ingested = await store.ingest(
         checked(place("accepted.jpg", library_root, "holiday.heic"), settings),
@@ -834,22 +700,12 @@ async def test_a_file_the_classifier_now_refuses_is_stamped_and_nothing_else(
     assert await store.unclassified(10) == []
 
 
-# --- the four counters a feature divides by, and nothing counted with ---------------------------
-#
-# Each is one statement behind a docstring explaining why a screen needs it, and each is a bar's
-# denominator: "how many files are left" cannot be answered by the feature that knows how many it
-# has done, because a feature may not ask the asset table. Asked here directly, a wrong count is a
-# failing number rather than tiles that never stop saying they are importing.
-
-
 async def test_reading_a_file_is_announced_the_way_an_arrival_is(
     content_store: ContentStore,
     library_root: LibraryRoot,
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A player left waiting on a file nobody has read asks again when it hears the file move,
-    and the read is what makes it playable, so the read has to be heard."""
     heard: list[object] = []
 
     def hear(*gone: object) -> None:
@@ -875,12 +731,6 @@ async def test_reading_a_file_is_announced_the_way_an_arrival_is(
 async def test_the_counters_answer_over_a_real_library(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """One file, taken in and not yet read, counted each way.
-
-    Asserted together because they are read together and their DIFFERENCES are the point: a file
-    the library holds and has never read is in the library's count and the unread count, and
-    leaves the second once it is read.
-    """
     place("accepted.mp4", library_root, "clips/holiday.mp4")
     one = await content_store.ingest(
         checked(library_root.path / "clips/holiday.mp4", settings),
@@ -889,8 +739,6 @@ async def test_the_counters_answer_over_a_real_library(
     )
 
     assert await content_store.asset_count() == 1
-    # Taken in and not read: the state a stopped queue or a closed application leaves behind, and
-    # the one with no visible symptom except a tile that never stops saying it is importing.
     assert await content_store.unread_count() == 1
 
     await content_store.record_probe(one.asset.id, width=64, height=48, duration_ms=1000)
@@ -900,9 +748,6 @@ async def test_the_counters_answer_over_a_real_library(
 async def test_hashing_a_file_takes_its_storage_lane(
     tmp_path: Path, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The hash reads the whole file end to end (the heaviest read Sift makes of one), and a
-    share asked to serve a dozen of those at the same time collapses. The lane is what stops that,
-    so a hash that went round it would be exactly the reader the cap cannot see."""
     from contextlib import asynccontextmanager
 
     from sift.kernel import lanes
@@ -923,13 +768,9 @@ async def test_hashing_a_file_takes_its_storage_lane(
     assert asked == [target]
 
 
-# --- the whole-library reads a migration matches another library against ------------------------
-
-
 async def _two_files(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> tuple[Any, Any, Any]:
-    """A clip at two places and a photograph at one: two files, three locations."""
     clip = await content_store.ingest(
         checked(place("accepted.mp4", library_root, "clips/Holiday.mp4"), settings),
         root_id=library_root.id,
@@ -967,8 +808,6 @@ async def test_every_location_is_every_place_every_file_sits_grouped_by_file(
 async def test_the_carriers_of_an_identity_are_found_by_hash_and_by_place_in_any_case(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """Another library's hashes and paths are matched as this one keeps them, whatever case
-    either wrote them in; nothing asked is nothing read."""
     clip, _again, photo = await _two_files(content_store, library_root, settings)
     await temp_db.execute(
         "UPDATE assets SET oshash = 'abcdef0123456789', video_phash = 'feedface' WHERE id = ?",
@@ -1007,8 +846,6 @@ async def test_every_fingerprint_is_every_file_with_either_hash_and_no_other(
 async def test_a_file_its_own_bytes_refute_goes_back_below_the_classifier_line(
     temp_db: Database, content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The reclassify pass reads rows below the line, so this is how a kind its own bytes disproved is
-    read again and its kind and type written together from one answer."""
     _clip, _again, photo = await _two_files(content_store, library_root, settings)
 
     await content_store.send_to_classifier(photo.asset.id)
@@ -1024,7 +861,6 @@ async def test_a_file_its_own_bytes_refute_goes_back_below_the_classifier_line(
 async def test_the_moment_a_tiles_still_was_cut_at_is_kept_on_the_file(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any
 ) -> None:
-    """The hover clip starts where the still was cut, so the tile does not jump under a pointer."""
     clip, _again, _photo = await _two_files(content_store, library_root, settings)
 
     await content_store.record_still_moment(clip.asset.id, 4_250)

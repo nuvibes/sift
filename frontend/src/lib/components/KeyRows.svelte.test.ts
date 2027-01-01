@@ -1,13 +1,3 @@
-/* The one list of keys, drawn in two places.
- *
- * Theater's panel and the Settings section are the same component, and the reason is recorded in
- * the file itself: two files would be two descriptions of one keyboard, free to disagree. What
- * that leaves worth pinning here is small and exact: a
- * row per declared shortcut, in the order it was handed them, with the key on one side and the
- * sentence on the other. A `<dl>` is what carries that pairing to a screen reader, and swapping the
- * two halves would still look right and read backwards.
- */
-
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import KeyRows from './KeyRows.svelte';
@@ -55,9 +45,6 @@ it('keeps the order it was handed rather than sorting', () => {
 });
 
 it('draws an empty list as an empty list rather than as nothing at all', () => {
-	/* The wrapper belongs to the caller, so this component cannot decide that a group with no rows
-	   should have no heading: `shortcutsByArea` already dropped those. What it must not do is
-	   invent a row. */
 	draw([]);
 
 	expect(host.querySelector('dl')).not.toBeNull();

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a deleted file went, as its line on History says it: the disk, Sift only, or an archive.
-
-Beside `test_sentences.py`, whose table holds every line once; these read `deleted_where`, the
-phrase the delete lines end with, word for word.
-"""
 
 from __future__ import annotations
 
@@ -23,8 +18,6 @@ def test_a_delete_says_where_the_file_went_only_where_it_was_recorded() -> None:
 
 
 def test_a_picture_removed_out_of_an_archive_says_the_archive_was_left_alone() -> None:
-    """Saying only where the file went reads as a file still loose on the disk; this one is in a ZIP that
-    Sift did not change, and the scan leaves it out from then on."""
     assert say.deleted_where({"from": "sift", "archive": True}) == (
         " permanently from Sift only, and left the .zip file unchanged"
     )

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A line fit to share, and the shapes a log carries that the narrower rules once let through."""
 
 from __future__ import annotations
 
@@ -57,14 +56,11 @@ def test_any_other_line_is_redacted_as_text(line: str) -> None:
         ('File "C:\\Users\\Esme Wrenfield\\x.py"', f'File "C:\\Users\\{REDACTED}\\x.py"'),
         ("at C:\\\\Users\\\\Esme Wrenfield\\\\x.py", f"at C:\\\\Users\\\\{REDACTED}\\\\x.py"),
         ("at /Volumes/Esme Wrenfield Backup/x.mp4", f"at /Volumes/{REDACTED}/x.mp4"),
-        # Ending the line or a quote, the name goes whole, and so do up to three words of prose.
         ("home C:\\Users\\Esme Wrenfield", f"home C:\\Users\\{REDACTED}"),
         ("cwd='/Volumes/Esme Wrenfield Backup'", f"cwd='/Volumes/{REDACTED}'"),
         ("/home/esme wrenfield", f"/home/{REDACTED}"),
         ("C:\\Users\\Esme ran it", f"C:\\Users\\{REDACTED}"),
-        # A capital after the first word may be a surname: everything after goes.
         ("C:\\Users\\Esme Wrenfield is missing a file", f"C:\\Users\\{REDACTED}"),
-        # Longer lowercase prose is not a name: the narrower rule takes the one word.
         ("C:\\Users\\esme is missing a file", f"C:\\Users\\{REDACTED} is missing a file"),
     ],
 )
@@ -83,7 +79,6 @@ def test_a_name_with_spaces_goes_whole_where_a_separator_ends_it(line: str, shar
             f"'.site\\tTRUE\\t/\\tFALSE\\t0\\tsid\\t{REDACTED}'",
         ),
         ("Address = 10.0.33.7/32, fd00::7/128", f"Address = {REDACTED}"),
-        # An address with no prefix is a host, which a diagnosis needs.
         ("address=203.0.113.4", "address=203.0.113.4"),
     ],
 )
@@ -91,12 +86,10 @@ def test_a_cookie_and_a_tunnels_address_are_taken_out(line: str, shared: str) ->
     assert redacted_line(line) == shared
 
 
-#: The web server's own lines, with the address of the device that opened Sift.
 CLIENT_LINES = [
     ('198.51.100.23:52095 - "WebSocket /api/live/stream?since=ab%3A67" [accepted]', ":52095 - "),
     ('198.51.100.23:52095 - "WebSocket /api/live/stream" 403', ":52095 - "),
     ('INFO:     192.0.2.44:61000 - "GET /api/assets/12/thumb HTTP/1.1" 200', ":61000 - "),
-    # A four-digit port reads as one more group of the address unless the port is tried first.
     ('fe80::1c2:5ff:fe3:7a1:9050 - "GET /api/health HTTP/1.1" 200', ":9050 - "),
     ('::ffff:192.0.2.44:50113 - "POST /api/login HTTP/1.1" 401', ":50113 - "),
     ('2001:db8::a17 - "GET / HTTP/1.1" 200', ' - "GET'),
@@ -135,7 +128,6 @@ def test_the_machines_name_is_taken_out_and_compiled_again_when_it_changes(
     monkeypatch.setattr(redaction, "_HOSTNAME", "quillbox")
     monkeypatch.setattr(redaction, "_hostname_pattern", None)
     assert "quillbox" not in str(redaction.redact("seen on quillbox today", personal=True))
-    # A test may set another name: the matcher follows it rather than the first one compiled.
     monkeypatch.setattr(redaction, "_HOSTNAME", "inkmoth")
     out = str(redaction.redact("inkmoth and quillbox", personal=True))
     assert "inkmoth" not in out and "quillbox" in out
@@ -148,7 +140,6 @@ def test_the_machines_name_is_taken_out_and_compiled_again_when_it_changes(
     )
 
 
-#: A log value as long as a page's error text can make it.
 _LONG = 256 * 1024
 
 
@@ -161,7 +152,6 @@ def test_a_long_hostile_value_is_redacted_in_well_under_a_second(chunk: str, siz
     from sift.kernel.redaction import redact
     from sift.testing.linear import LINEAR_PASSES, passes_over
 
-    # A word every secret rule waits for, then the run, then an at sign the run can reach.
     value = "token " + (chunk * (size // len(chunk) + 1))[:size] + "@!"
     assert passes_over(lambda text: redact(text, personal=True), value) < LINEAR_PASSES
 
@@ -185,16 +175,13 @@ _WINDOWS_PUBLIC = PureWindowsPath(r"D:\Profiles\Public")
 @pytest.mark.parametrize(
     ("home", "public", "line", "shared"),
     [
-        # A name of two letters, on another drive, in any capitals and either separator.
         (r"D:\Profiles\jo", None, r"open D:\Profiles\jo\clip.mp4", r"open D:\Profiles\#\clip.mp4"),
         (r"D:\Profiles\jo", None, "open d:/profiles/JO/clip.mp4", "open d:/profiles/#/clip.mp4"),
         (r"D:\Profiles\jo", None, r'"D:\\Profiles\\jo\\a b"', r'"D:\\Profiles\\#\\a b"'),
         (r"D:\jo", None, r"D:\jo\x and D:\journal\x", r"D:\#\x and D:\journal\x"),
-        # Another account's folder is hidden only where every account's is kept.
         (r"D:\Profiles\jo", None, r"D:\Profiles\wren\x", r"D:\Profiles\wren\x"),
         (r"D:\Profiles\jo", _WINDOWS_PUBLIC, r"D:\Profiles\wren\x", r"D:\Profiles\#\x"),
         (r"D:\Profiles\jo", _WINDOWS_PUBLIC, r"D:\Profiles\Wren Alder\x", r"D:\Profiles\#\x"),
-        # A home on a share, whose host the share rule takes as well.
         (r"\\nas\homes\jo", None, r"in \\nas\homes\jo\x", r"in \\#\homes\#\x"),
     ],
 )

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who holds a port: the operating system's answer read back, and the readers on their own."""
 
 from __future__ import annotations
 
@@ -51,13 +50,6 @@ def test_the_linux_answer_is_read_as_name_and_id() -> None:
 async def test_the_process_behind_a_port_is_this_one_when_this_one_is_listening(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The known positive: the operating system's own tool, asked about a port this process holds,
-    names this process. A lookup that silently answered nobody would read exactly like a free
-    port, so the real path is proved here and not only its reader.
-
-    What is proved is the answer, not its speed: a fresh machine running the suite on every core
-    can take longer than Sift's own limit to start PowerShell and its process query, so the
-    lookup is given minutes here. A lookup that runs out of time still answers nobody."""
     monkeypatch.setattr(ports, "_LOOKUP_TIMEOUT", 120.0)
 
     async def handle(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -81,21 +73,7 @@ def test_a_port_that_is_not_a_port_is_refused() -> None:
         asyncio.run(ports.holder_of(0))
 
 
-# --- the half of this module the platform it ships on never runs -------------------------------
-#
-# Sift runs natively on Windows, so `_ON_WINDOWS` is true here and the POSIX arms below it are code
-# nothing executes: most of this file, and every line of it about a port Sift cannot free. The
-# tunnel fault this module exists for (an orphaned client holding its ports, and the sites routed
-# through it refusing by name) is not a Windows-only fault, and the container still ships.
-#
-# So the platform is faked rather than skipped. `_ON_WINDOWS` is settled at import from
-# `sys.platform` for exactly this reason (the comment above it says both halves are meant to stay
-# ordinary code the checker reads on every platform), and these are the tests that read them.
-
-
 class _Answer:
-    """What `run` hands back: enough of it for these, and no more."""
-
     def __init__(self, stdout: bytes = b"", returncode: int = 0) -> None:
         self.stdout = stdout
         self.returncode = returncode
@@ -104,7 +82,6 @@ class _Answer:
 async def test_the_linux_lookup_asks_ss_and_names_the_process(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The whole POSIX arm, which on this platform is never reached by anything else."""
     asked: list[list[str]] = []
 
     async def answer(argv: list[str], **_: object) -> _Answer:
@@ -122,15 +99,12 @@ async def test_the_linux_lookup_asks_ss_and_names_the_process(
     assert holder == ports.PortHolder(
         pid=4242, name="wireproxy", command_line="wireproxy -c 4242.conf"
     )
-    # Filtered to the port in the query rather than listing every socket and filtering after.
     assert asked == [["ss", "-Hltnp", "sport = :47101"]]
 
 
 async def test_the_windows_lookup_asks_powershell_about_that_port_and_reads_its_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The Windows arm with the system's answer stood in: the query names the one port, runs with
-    no profile and no prompt, within the lookup's limit, and its line is the holder."""
     asked: list[tuple[list[str], object]] = []
 
     async def answer(argv: list[str], **kwargs: object) -> _Answer:
@@ -165,9 +139,6 @@ async def test_a_linux_port_nothing_is_listening_on_is_nobody(
 async def test_a_lookup_that_fails_is_nobody_rather_than_an_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """None is the honest answer for "nothing is listening" and for "this cannot be told", and the
-    caller treats them the same way. An exception here would fail a tunnel start over a missing
-    diagnostic tool."""
 
     async def refuse(_argv: list[str], **_: object) -> _Answer:
         raise SubprocessError("ss is not installed")
@@ -179,17 +150,12 @@ async def test_a_lookup_that_fails_is_nobody_rather_than_an_error(
 
 
 def test_a_command_line_that_cannot_be_read_is_empty_rather_than_a_failure() -> None:
-    """There is no `/proc` on Windows at all, so this is the arm that runs here, and it is the
-    same arm a Linux machine takes for a process that has gone between the two reads."""
     assert ports._command_line_of(4242) == ""
 
 
 def test_a_command_line_is_read_off_the_process_filesystem(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """NUL-separated, which is what `/proc/<pid>/cmdline` holds, and the reason this is not a
-    plain read: a command line split on spaces loses every argument with a space in it, which on
-    this platform is most of them."""
     written = tmp_path / "cmdline"
     written.write_bytes(b"wireproxy\x00-c\x00/etc/tunnel with a space.conf\x00")
     monkeypatch.setattr(ports, "Path", lambda _path: written)
@@ -223,8 +189,6 @@ async def test_ending_a_process_on_windows_asks_taskkill(monkeypatch: pytest.Mon
 async def test_a_taskkill_that_refused_is_reported_as_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The one this must not get wrong. Answering True for a process that is still standing sends
-    the caller on to bind a port that is still held, which is the fault this module exists for."""
 
     async def answer(_argv: list[str], **_: object) -> _Answer:
         return _Answer(returncode=1)
@@ -248,7 +212,5 @@ async def test_a_process_that_has_already_gone_is_not_an_error(
 
 
 async def test_a_pid_that_is_not_a_pid_is_refused_before_anything_is_asked() -> None:
-    """Zero and negative ids are whole PROCESS GROUPS to `kill`, so a fallen-through default here
-    would signal every process in the caller's group, Sift included."""
     assert await ports.end_process(0) is False
     assert await ports.end_process(-1) is False

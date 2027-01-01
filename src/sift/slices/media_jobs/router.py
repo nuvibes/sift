@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Jobs dashboard's endpoints: admin-only, enforced here, since the queue is a picture of
-somebody's library. Live because the shared live connection says when the queue moved."""
 
 from __future__ import annotations
 
@@ -100,56 +98,41 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 def _database(request: Request) -> Database | None:
-    """The database, or None in a test built without one: its rows then name no file."""
     return part_or_none(request, DATABASE)
 
 
 def _access(request: Request) -> Repository | None:
-    """Who may be shown what, or None in a test that builds routes without it. No file is then
-    named at all: a name is only ever handed out once it is known the vault is not holding it."""
     return part_or_none(request, ACCESS)
 
 
 def _library(request: Request) -> LibraryStore | None:
-    """The library folders, or None in a test that builds routes without them: no share is named."""
     return part_or_none(request, LIBRARY)
 
 
 def _ledger(request: Request) -> Ledger | None:
-    """The ledger, or None in a test that builds routes without one: the families are still
-    drawn, with no estimate beside them."""
     return part_or_none(request, LEDGER)
 
 
 def _pool(request: Request) -> WorkerPool | None:
-    """The worker pool, or None in a test without one: what a family can occupy, which the estimate
-    divides by."""
     return part_or_none(request, wiring.POOL)
 
 
 def _refused(request: Request) -> Refused | None:
-    """The files each product gave up on, or None in a test built without the products."""
     return part_or_none(request, wiring.REFUSED)
 
 
-#: What a row of a type this version has no handler for is called: work an older release did.
 OLDER_TASK = "Task from an older version"
 
 
 def _named(job_type: str) -> str:
-    """What a row is called: its handler's declared name, or `OLDER_TASK` where none claims it."""
     return registered_job_names().get(job_type, OLDER_TASK)
 
 
 def _name_of(job: Job) -> str:
-    """What this row is called. A press over some files is named in the press's own words
-    (`enqueue_many`'s title)."""
     return str(job.payload.get("title") or _named(job.type))
 
 
 def _later(job: Job, quiet: QuietHold) -> Later | None:
-    """When a queued row starts and what it waits for, where its moment is still ahead: its own, or
-    the hour quiet hours begin where they hold it past that."""
     if job.state is not JobState.QUEUED:
         return None
     opens = quiet.until(job.type, job.timing)
@@ -172,10 +155,8 @@ def _view(
     quiet: QuietHold = NOTHING_HELD,
 ) -> JobView:
     said = lines or RowLines()
-    # A line kept with nothing in it for this reader is that, and not the row's own words.
     error = (text_of(said.error) if said.error else job.error) or None
     if steps is not None and steps.failure is not None and steps.count == 0:
-        # The failure is this row's own, so it says no more than the row's own line does.
         own = steps.failure.model_copy(update={"reason": in_one_line(error)}) if error else None
         steps = steps.model_copy(update={"failure": own})
     return JobView(
@@ -189,9 +170,7 @@ def _view(
         progress=job.progress,
         attempts=job.attempts,
         max_attempts=job.max_attempts,
-        # Already scrubbed on the way in: the queue stores what the redactor let through.
         error=tools_words(error) if error else None,
-        # Scrubbed on the way in, like the error beside it.
         note=(text_of(said.note) if said.note else job.note) or None,
         run_after=job.run_after,
         position=position,
@@ -213,13 +192,11 @@ def _view(
     )
 
 
-#: The payload keys naming what a job is about, in order; with none it is whole-library work.
 _ASSET_KEY = "asset_id"
 _ROOT_KEY = "root_id"
 
 
 def _subject_assets(jobs: Sequence[Job]) -> dict[str, str]:
-    """The file each job is about, keyed by job id. Only jobs about one file are in it."""
     return {
         job.id: (job.payload or {})[_ASSET_KEY]
         for job in jobs
@@ -228,8 +205,6 @@ def _subject_assets(jobs: Sequence[Job]) -> dict[str, str]:
 
 
 async def _subjects(database: Database | None, jobs: Sequence[Job], shown: Shown) -> dict[str, str]:
-    """The name of the thing each job is about, by job id, in two lookups for the page; a file gone
-    since is left out."""
     if database is None:
         return {}
 
@@ -255,7 +230,6 @@ async def _subjects(database: Database | None, jobs: Sequence[Job], shown: Shown
 
 
 async def _task_named(database: Database | None, job: Job | None, shown: Shown) -> NamedTask | None:
-    """The one task a press or a count was about, naming its file only where the viewer sees it."""
     if job is None:
         return None
     subject = (await _subjects(database, [job], shown)).get(job.id)
@@ -277,9 +251,7 @@ async def _about_the_rows(
     *,
     fold: bool,
 ) -> tuple[dict[str, str], dict[str, str], dict[str, StepSummary]]:
-    """What the page's rows are about: the names, the files to link to, and each family's fold."""
     subjects = await _subjects(database, jobs, shown)
-    # Only for a subject that resolved: a link to a file since gone is worse than a plain name.
     assets = {
         job_id: asset_id for job_id, asset_id in _subject_assets(jobs).items() if job_id in subjects
     }
@@ -292,14 +264,10 @@ async def _about_the_rows(
 async def _row_counts(
     queue: JobQueue, listed: dict[str, dict[str, int]], quiet: list[str]
 ) -> dict[str, int]:
-    """Each state's number of rows, as the list draws them."""
     counts: dict[str, int] = {}
     for states in listed.values():
-        # Not `state`: the page's own filter, which these tallies must not depend on.
         for named, how_many in states.items():
             counts[named] = counts.get(named, 0) + how_many
-    # Less the quiet rows the list leaves out, so each state's number counts the rows its list
-    # draws. Only on the unnarrowed view: a chosen kind reads its own tally (`by_type`).
     for named, how_many in (await queue.quiet_by_state(quiet)).items():
         counts[named] = counts.get(named, 0) - how_many
     return counts
@@ -314,7 +282,6 @@ def _views(
     lines: Mapping[str, RowLines],
     quiet: QuietHold,
 ) -> list[JobView]:
-    """The page's rows as the screen draws them."""
     return [
         _view(
             job,
@@ -329,19 +296,16 @@ def _views(
     ]
 
 
-#: The downloads' kind, written out: a slice never imports another.
 _DOWNLOAD = "download"
 
 
 async def _listed(queue: JobQueue, fold: bool, state: JobState | None, **narrowed: Any) -> JobPage:
-    """The queue's rows in this state, or with `fold` the families whose row shows it."""
     if fold:
         return await queue.list(folded=state, tops_only=True, **narrowed)
     return await queue.list(state=state, **narrowed)
 
 
 def _shows(job: Job, folded: Mapping[str, StepSummary]) -> JobState:
-    """The state a listed row shows: its family's, where it is folded."""
     steps = folded.get(job.id)
     return job.state if steps is None else steps.state
 
@@ -352,7 +316,6 @@ async def _one_failed(
     folded: Mapping[str, StepSummary],
     tallies: Mapping[str, int],
 ) -> Job | None:
-    """The one failed row where the list holds exactly one, read only where the page lacks it."""
     if tallies.get(JobState.FAILED.value) != 1:
         return None
     here = next((job for job in page.jobs if _shows(job, folded) is JobState.FAILED), None)
@@ -371,14 +334,11 @@ async def _runs_left(
     fold: bool,
     kind: str | bool,
 ) -> RunsLeft | None:
-    """The runs still to finish, how many a pause holds and how many Pause all would, counted as the
-    folded list counts them; none on a read that neither folds nor names a kind."""
     if not fold and not kind:
         return None
     upkeep, quiet = left_off()
     families = page.by_state
     if not fold:
-        # The list is narrowed to one kind; the presses over the page still reach every run.
         listed = await queue.list(tops_only=True, leaving_out=upkeep, quiet=quiet, limit=1)
         families = listed.by_state
     unfinished = await runs_to_finish(queue, families)
@@ -393,7 +353,6 @@ async def _runs_left(
         spared = sum(many for kind, many in watched.items() if not pause.holds(kind))
         return RunsLeft(unfinished=unfinished, paused=max(0, unfinished - spared), to_pause=0)
     held = min(await queue.held_runs(pause, upkeep), unfinished)
-    # One somebody started to watch is held by its own name alone, never by Pause all.
     by_name = sum(
         states.get(kind, {}).get(JobState.QUEUED.value, 0) for kind in watched if pause.holds(kind)
     )
@@ -419,16 +378,13 @@ async def _page(
     library: LibraryStore | None = None,
     refused: Mapping[str, int] | None = None,
 ) -> JobsPage:
-    # Upkeep is never listed unless named; work Sift started by itself only where it failed.
     upkeep = unlisted_job_types()
     unnamed = job_type is None and parent_id is None
     quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep) if unnamed else []
-    # The tasks first: "Runs from older versions" are kinds no handler claims (a press is no kind).
     tasks = await read_the_tasks(queue, work_ahead, ledger, pool, library)
     summary, work, listed = tasks.summary, tasks.work, tasks.listed
     claimed = registered_job_names()
     gone = sorted(kind for kind in summary.states if kind not in {*claimed, *upkeep, PRESS})
-    # On a page of families a state is the one a family's row shows (`folded`), never a row's own.
     listing = partial(
         _listed,
         queue,
@@ -480,7 +436,6 @@ async def _page(
 
 
 def _in_line(jobs: Sequence[Job]) -> list[str]:
-    """The ids of the rows waiting their turn, whose places in the line the page shows."""
     return [job.id for job in jobs if job.state is JobState.QUEUED]
 
 
@@ -493,8 +448,6 @@ def _tallies(
     older: list[str] | None,
     parent_id: str | None,
 ) -> dict[str, int]:
-    """The numbers above the list, in the universe the list draws (families or rows), `all` their sum,
-    never narrowed by the state looked at."""
     if parent_id is not None:
         return {}
     if families is not None:
@@ -512,9 +465,7 @@ def _tallies(
     return {**shown, "all": sum(shown.values())}
 
 
-#: While a run lives and no screen has asked, its rows are priced and said this often.
 SAY_EVERY = 15.0
-#: What one such saying cost, in its `jobs.said_unasked` line.
 _SAID_COST = ("wall_ms", "reads", "read_ms", "writes", "writer_wait_ms", "writer_held_ms")
 
 
@@ -527,8 +478,6 @@ async def say_while_running(
     stop: asyncio.Event,
     every: float = SAY_EVERY,
 ) -> None:
-    """The rows of every live run priced and said on their own clock: a run's `ledger.said` lines
-    are what its row says, whether or not a screen is open to ask."""
     while True:
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), every)
@@ -544,7 +493,6 @@ async def say_while_running(
             summary = cost.summary()
             log.info("jobs.said_unasked", **{key: summary[key] for key in _SAID_COST})
         except Exception as exc:
-            # One failed read must not stop the clock: the next tick reads again.
             log.warning("jobs.said_unasked_failed", error=str(exc))
 
 
@@ -555,7 +503,6 @@ async def _say_now(
     pool: WorkerPool | None,
     library: LibraryStore | None,
 ) -> None:
-    """The tasks as the page reads them, for what their rows say; the answer goes nowhere."""
     async with one_reading():
         await read_the_tasks(queue, work_ahead, ledger, pool, library)
 
@@ -768,7 +715,6 @@ async def count_rebuildable(
 
 
 async def _current_recipe(hub: SettingsSeam) -> dict[str, int]:
-    """What a hover clip built now would be built from: read per request, as it may change."""
     return preview_recipe(preview_shape(str(await hub.get_app(PREVIEW_SHAPE_SETTING))))
 
 
@@ -839,7 +785,6 @@ async def cancel_job(
     one thing to call off. A job already running stops at its next checkpoint: the fence on its
     claim means nothing it writes afterwards can land regardless.
     """
-    # Told by the queue before the stop commits, so the runs this ends read as stopped by hand.
     top = await queue.get(job_id)
     named = () if top is None else await products_of_job(top.type, top.payload) or ()
     canceled = await queue.cancel(
@@ -848,9 +793,6 @@ async def cancel_job(
     )
     if not canceled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no task to cancel")
-
-
-# What runs on a clock is `/api/tasks` (`slices/tasks/router.py`), not here.
 
 
 router.include_router(controls)

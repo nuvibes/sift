@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The wire shapes for the stash-box endpoints. A key is write-only: a screen learns only whether
-one is set."""
 
 from __future__ import annotations
 
@@ -20,13 +18,10 @@ class BoxResponse(Wire):
     endpoint: str
     enabled: bool
     has_key: bool
-    #: False after a restart until someone signs in: the master key lives only in a session.
     key_ready: bool = True
     route: str | None = None
     requests_per_minute: int
-    #: "site" or "person": what this box's Sites are here, decided from the address (`known_boxes`).
     sites_are: str = "site"
-    #: The word Sift knows this box by, or null for one it has never heard of.
     slug: str | None = None
 
 
@@ -63,7 +58,6 @@ class EnrichEntities(Wire):
     subject: str = Field(min_length=1, max_length=32)
     ids: list[str] = Field(min_length=1, max_length=500)
 
-    #: A box's own word, `all`, or empty for the setting; see `settings.box_for`.
     box: str = Field(default="", max_length=40)
 
 
@@ -72,23 +66,18 @@ class LinkedEntity(Wire):
 
     subject: str
     id: str
-    #: What THIS library calls them.
     name: str
     box_id: str
     box: str
-    #: What the box calls them.
     known_as: str
     fetched_at: int
-    #: What that link filled in, as one line with each field and its value.
     said: list[HistoryPiece] = Field(default_factory=list)
 
 
 class LinkedLedger(Wire):
     items: list[LinkedEntity]
     total: int = 0
-    #: Files carrying an agreed answer, a different count from the subjects listed.
     files: int = 0
-    #: Where this page begins; only the answer knows where a `from` row is.
     offset: int = 0
 
 
@@ -105,7 +94,6 @@ class UndecidedEntity(Wire):
 class UndecidedList(Wire):
     items: list[UndecidedEntity]
     total: int
-    #: Where this page begins; only the answer knows where a `from` row is.
     offset: int = 0
 
 
@@ -120,7 +108,6 @@ class StudioQuestionView(Wire):
     others: int
     site: str
     handle: str
-    #: Whether that is a store page of hers (Clips4Sale, ManyVids and the like).
     store: bool
 
 
@@ -138,7 +125,6 @@ class StudioAnswered(Wire):
 
 class EnrichStarted(Wire):
     job_id: str
-    #: How many of the ids given were real, visible subjects.
     asked: int
 
 
@@ -163,13 +149,10 @@ class RecordFound(Wire):
     name: str
     disambiguation: str | None = None
     image_url: str | None = None
-    #: The shipped pack's word for this site, so a known logo is drawn instead of a proxied picture.
     icon_slug: str | None = None
     file_count: int | None = None
-    #: False for the fuzzy half of the service's answer, drawn behind a press.
     every_word: bool = True
     fields: dict[str, Any] = Field(default={})
-    #: What the box said that Sift has no field for, under the box's own key.
     extra: dict[str, Any] = Field(default={})
     confidence: float = 0.0
 
@@ -181,7 +164,6 @@ class BoxAnswer(Wire):
     box_name: str
     records: list[RecordFound] = Field(default=[])
     fetched_at: int
-    #: False when this came from the cache.
     fresh: bool
     problem: str | None = None
 
@@ -197,14 +179,11 @@ class LinkWrite(Wire):
 class LinkView(Wire):
     box_id: str
     box_name: str
-    #: The box's word, not its typed name, picks the mark's color.
     box_slug: str | None = None
     remote_id: str
-    #: The box's own page for this entry, or null when Sift does not know its pages.
     page_url: str | None = None
     fetched_at: int
     record: RecordFound
-    #: The fields this box gave whose value is still the one held.
     gave: list[str] = Field(default=[])
 
 
@@ -225,11 +204,8 @@ class MatchView(Wire):
     found_at: int
     decided_at: int | None = None
     record: RecordFound
-    #: Empty when it would change nothing, which is a real answer.
     changes: list[FieldChange] = Field(default=[])
-    #: The people, tags and sites this would have to create.
     creates: list[MissingView] = Field(default=[])
-    #: The cache token for this file's still; null leaves the address bare and uncached.
     art: str | None = None
 
 
@@ -246,7 +222,6 @@ class SettleField(Wire):
     asset_id: str = Field(min_length=1, max_length=100)
     box_id: str = Field(min_length=1, max_length=100)
     key: str = Field(min_length=1, max_length=80)
-    #: `both` only for a field that holds more than one value; keeping yours sends nothing.
     take: Literal["theirs", "both"] = "theirs"
 
 
@@ -264,19 +239,14 @@ class FieldChange(Wire):
     outcome: str
     mine: Any = None
     theirs: Any = None
-    #: The rows this names that do not exist yet; written only if ticked.
     needs: list[MissingView] = Field(default=[])
-    #: False for a field that names only new rows.
     stands: bool = True
-    # No "keep both" flag: a list field is never a conflict.
 
 
 class MatchList(Wire):
     matches: list[MatchView] = Field(default=[])
     total: int = 0
-    #: Files with an agreed answer in the whole library, so an empty pile can say "all N answered".
     answered: int = 0
-    #: Where this page begins; only the answer knows where a `from` row is.
     offset: int = 0
 
 
@@ -310,7 +280,6 @@ class ApplyMatches(Wire):
 
     matches: list[MatchRef] = Field(default_factory=list)
     create: list[MissingRef] = Field(default_factory=list, max_length=2000)
-    #: Anything not named keeps what is already there.
     settle: list[SettleField] = Field(default_factory=list, max_length=2000)
 
 
@@ -324,7 +293,6 @@ class Applied(Wire):
     fields: int = 0
     created: int = 0
     decision_id: str = ""
-    #: Answers left waiting because the file is kept local (see `apply_matches`).
     kept_local: int = 0
 
 
@@ -340,16 +308,12 @@ class ScanWhat(Wire):
 
     folder: str | None = None
 
-    #: As `EnrichEntities.box`.
     box: str = Field(default="", max_length=40)
 
-    #: True for Auto-enrich, which applies exact-hash matches immediately.
     auto: bool = False
 
-    #: Ask again about files already answered; a difference comes back as a question.
     again: bool = False
 
-    #: These files only; they win over a folder.
     assets: list[str] | None = None
 
 
@@ -360,13 +324,9 @@ class ScanStarted(Wire):
     started: bool = True
     asked: int = 0
     skipped: int = 0
-    #: Why the first was left out, worded for one file.
     reason: str | None = None
-    #: The same reason worded for more than one, as `kernel.reach.BulkWriteDone.reason`.
     reason_many: str | None = None
-    #: A flag rather than matching on `reason`.
     vault_locked: bool = False
-    #: "Do not enrich": a decision honoured, not an error.
     kept_local: bool = False
 
 
@@ -379,7 +339,6 @@ class DisagreementView(Wire):
     key: str
     mine: Any = None
     theirs: Any = None
-    #: Both values in words (`records.value_said`); null where there are none.
     mine_said: str | None = None
     theirs_said: str | None = None
 
@@ -413,12 +372,9 @@ class EnrichmentState(Wire):
 
     subject: str
     id: str
-    #: This row's own switch; Sift's own passes ignore it.
     kept_local: bool = False
-    #: Whether anything would be sent, counting what the file is filed under.
     refused: bool = False
     why: str = ""
-    #: Empty draws no "Last:" line.
     runs: list[EnrichmentRunView] = Field(default=[])
 
 

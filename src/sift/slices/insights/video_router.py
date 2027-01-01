@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's deck as a video, for the one person reading it.
-
-The body is one file of the frames the client drew (`video.frames_of`), sent as a form so it is
-spooled to disk on the way in rather than held, and the answer is the MP4, which the
-client hands to the one door every screenshot takes (`deliver`): the reader's library where they
-save screenshots there, else a download. A recap that is not the caller's is 404, as everywhere
-in recaps. A week's or a day's deck is pictures only.
-"""
 
 from __future__ import annotations
 
@@ -28,24 +20,19 @@ from sift.slices.insights import store, video
 
 router = APIRouter(tags=["insights"])
 
-#: The decks offered as a video.
 FILMED = frozenset({"year", "month"})
 
 
 def film_name(period: str) -> str:
-    """ "recap-year-2026.mp4": the recap's, as its pictures are named."""
     return "recap-" + "".join(c if c.isalnum() or c == "-" else "-" for c in period) + ".mp4"
 
 
-#: One at a time for the whole Sift: each holds its pictures in memory and the processor for minutes.
 _ENCODING = asyncio.Lock()
 ANOTHER_IS_ENCODING = "Sift is already creating a video. Try again when it's done."
 
-#: Films one User may have encoded: two in a row, then one every five minutes.
 FILMS_PER_SECOND, FILMS_BURST = 1 / 300, 2
 _FILMS_PACE: Part[Pace] = Part("recap_films_pace")
 
-#: How much of the upload is read at a time.
 _CHUNK = 1 << 20
 
 

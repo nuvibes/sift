@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The ratings as rows of a right-click menu, which hears the choice and shuts. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, getAllContexts, mount, unmount } from 'svelte';
 
@@ -14,7 +13,6 @@ const onpick = vi.fn();
 
 async function open(rating: number | null): Promise<HTMLElement[]> {
 	const children = createRawSnippet(() => ({ render: () => '<div>a file</div>' }));
-	/* The rows are the menu's own only with its contexts, so they are handed on. */
 	const items = createRawSnippet(() => ({
 		render: () => '<div></div>',
 		setup: (target) => {

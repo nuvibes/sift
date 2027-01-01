@@ -1,8 +1,5 @@
 <script lang="ts">
-	/*
-	 * NOT ON THE GALLERY: a `ConfirmDialog` over a server count, which has its entry.
-	 */
-	/* The question before a person comes off a selection of files whose faces carry the name. */
+	/* NOT ON THE GALLERY: a `ConfirmDialog` over a server count, which has its entry. */
 	import { ConfirmDialog } from '$lib/components/common';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
@@ -11,7 +8,6 @@
 
 	let open = $state(false);
 	let person = $state('');
-	/** The file by name where there is one, else how many. */
 	let from = $state('');
 	let several = $state(true);
 	let asked = $state(0);
@@ -24,7 +20,6 @@
 		waiting?.(yes);
 	}
 
-	/** Whether to go on: asked only where a face would lose the name. Throws if that is unread. */
 	export async function ask(
 		ids: readonly string[],
 		who: { id: string; name: string },
@@ -42,7 +37,6 @@
 		return new Promise((settle) => (answer = settle));
 	}
 
-	/* Cancel, Escape and a file followed out of the list all shut it unanswered. */
 	$effect(() => {
 		if (!open) answered(false);
 	});

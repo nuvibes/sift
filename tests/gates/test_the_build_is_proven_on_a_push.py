@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The hosted runs rebuild what a release is made of.
-
-1. Every push and pull request builds the tunnel client with the Go release the manifest pins,
-   from no cache, and asks what is due about the file that build made.
-2. A changed lock file runs the release's own runtime and addon steps, and never a step that
-   packs, signs or publishes.
-3. The code scanner's lock, which Dependabot does not read, is looked at every week.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +21,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO / ".github" / "workflows"
 
-#: Lock files no installer is built from, each with what it locks.
 NOT_IN_THE_INSTALLER = {
     "docs-site/package-lock.json": "the docs site",
     "scripts/tools/semgrep_pinned.py.lock": "the code scanner",
@@ -103,13 +94,11 @@ def test_a_changed_lock_file_runs_the_releases_own_steps_and_nothing_that_ships(
 
 
 def test_a_push_to_main_is_never_cancelled_by_the_next() -> None:
-    """The next push is compared with this one, so a cancelled run's lock file is never proven."""
     group = _workflow("packages.yml")["concurrency"]["group"]
     assert group == "packages-${{ github.event.pull_request.number || github.sha }}"
 
 
 def _bash() -> str:
-    """Git's bash on Windows, where the bare name can be the Linux subsystem's."""
     git = shutil.which("git")
     if sys.platform == "win32" and git is not None:
         for folder in Path(git).resolve().parents:
@@ -119,7 +108,6 @@ def _bash() -> str:
 
 
 def _run_step(where: Path, script: str, **env: str) -> subprocess.CompletedProcess[str]:
-    """One step's script, started as a hosted runner starts it."""
     (where / "step.sh").write_text(script, encoding="utf-8", newline="\n")
     return subprocess.run(
         [_bash(), "--noprofile", "--norc", "-eo", "pipefail", "step.sh"],
@@ -145,7 +133,6 @@ def _run_step(where: Path, script: str, **env: str) -> subprocess.CompletedProce
 def test_the_comparison_answers_for_a_real_history(
     tmp_path: Path, touched: str, base: str, expected: str
 ) -> None:
-    """Run as the workflow runs it. No base, or one git does not have, runs the steps."""
 
     def git(*args: str) -> None:
         named = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath="]
@@ -178,7 +165,6 @@ def test_the_comparison_answers_for_a_real_history(
 def test_the_code_scanners_lock_is_looked_at_every_week(
     tmp_path: Path, said: str, status: int, passes: bool
 ) -> None:
-    """uv answers on its error stream, and exits 0 with updates to take."""
     assert "\n  schedule:\n" in (WORKFLOWS / "advisories.yml").read_text(encoding="utf-8")
     steps = _steps("advisories.yml", "python")
     look = str(steps[_place(steps, "semgrep_pinned.py")]["run"])
@@ -187,9 +173,6 @@ def test_the_code_scanners_lock_is_looked_at_every_week(
     done = _run_step(tmp_path, stand_in + look)
     assert said in done.stdout, done.stderr
     assert (done.returncode == 0) is passes
-
-
-# --- the switch ---------------------------------------------------------------------------------
 
 
 @pytest.fixture(scope="module")
@@ -207,7 +190,6 @@ def release() -> ModuleType:
 def _only_these_steps(
     release: ModuleType, monkeypatch: pytest.MonkeyPatch, *steps: str
 ) -> list[str]:
-    """Every step of a release refused but the ones named, which are written down as they run."""
     ran: list[str] = []
     monkeypatch.setattr(release.sys, "platform", "win32")
     for name in (
@@ -257,7 +239,6 @@ def test_packages_only_goes_with_nothing_that_makes_an_installer(
 def test_only_packages_only_takes_a_wheel_another_compiler_made(
     release: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, by_contents: bool
 ) -> None:
-    """A release installs the pinned wheel or stops; a missing one stops either way."""
     wheel = {"file": "wheels/one.whl", "sha256": "ab" * 32, "recipe": "x.bat", "package": "one"}
     ran: list[list[str]] = []
     monkeypatch.setattr(release, "ROOT", tmp_path)

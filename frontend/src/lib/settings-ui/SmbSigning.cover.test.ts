@@ -81,7 +81,6 @@ it('says nothing was changed when the app fails to turn signing on, and may be p
 });
 
 describe('in a window that cannot change signing', () => {
-	/** What the server says of the app on its computer, and of the library's folders. */
 	function serverSays(hasApp: boolean, kind: 'nas' | 'local'): void {
 		delete window.sift;
 		vi.spyOn(api, 'get').mockImplementation((async (path: string) =>

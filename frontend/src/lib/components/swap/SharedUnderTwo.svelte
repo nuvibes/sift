@@ -1,9 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: "Show which" reads a live swap's files from the server. */
-	/*
-	 * The files of an offer counted under two or more of its people: the one named with its people,
-	 * several counted with "Show which". Both offer screens say it.
-	 */
 	import { HistorySentence } from '$lib/components/common';
 	import { allNamed, pieceOf } from '$lib/components/common/toast-pieces';
 	import { filesSaid } from '$lib/entity/entity-counts';
@@ -13,9 +9,7 @@
 
 	interface Props {
 		screen: OfferScreen;
-		/** The swap to read the list from; without one, several stay a count. */
 		sessionId?: string | null;
-		/** People by their place in the offer, where the screen's own rows do not carry them. */
 		people?: ReadonlyMap<number, string>;
 	}
 
@@ -28,7 +22,6 @@
 		])
 	);
 
-	/** "Clip 3 of 38 appears under Ada Byron and Orla Tennant.", and past two people a press. */
 	function sharedLine(file: SharedFile) {
 		const people = file.people.map((index) => nameAt.get(index) ?? 'another Person');
 		return [`${file.title} appears under `, ...allNamed(people), '.'].map(pieceOf);

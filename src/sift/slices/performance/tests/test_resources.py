@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The resource watch: peaks per resource, the full ones named, and the system readers."""
 
 from __future__ import annotations
 
@@ -94,9 +93,9 @@ def _kernel(monkeypatch: pytest.MonkeyPatch, samples: list[tuple[int, int, int] 
 def test_processor_is_the_busy_share_between_two_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     _kernel(monkeypatch, [(100, 150, 50), None, (100, 150, 50), (130, 250, 50)])
     read = resources._Processor()
-    assert read() is None  # no earlier call to measure from
-    assert read() is None  # the system call failed
-    assert read() is None  # no time passed
+    assert read() is None
+    assert read() is None
+    assert read() is None
     assert read() == 70.0
 
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Smart Search's files are described by Identify's tasks: its time is read from those."""
 
 from __future__ import annotations
 
@@ -52,7 +51,6 @@ async def _semantic(
     own: int = 0,
     kind: str = "image",
 ) -> FamilyOfWork:
-    """Smart Search's row with `left` files counted and `tasks` of Identify's queued for them."""
     return (await _rows(book, left, tasks, products, own, kind))["semantic"]
 
 
@@ -69,7 +67,6 @@ async def _rows(
             done=0, outstanding=own, failed=0, waiting=left, total=1000
         ),
         "identify_file": KindOfWork(done=0, outstanding=tasks, failed=0),
-        # The run's own next walk, queued behind the tasks it handed out.
         "identify": KindOfWork(done=0, outstanding=1, failed=0),
     }
     line = LiveWork("identify_file", False, products, tasks, 0, running=4)
@@ -94,7 +91,6 @@ def _finish(
     kind: str = "image",
     seconds: float = 2.0,
 ) -> None:
-    """`files` files described four at a time, two seconds each."""
     for n in range(files):
         clock.now += seconds / 4
         book.finished(
@@ -110,8 +106,6 @@ def _finish(
 async def test_smart_search_alone_is_timed_by_the_tasks_that_describe_its_files(
     temp_db: Database, clock: replay.Clock
 ) -> None:
-    """460 files described by themselves took 74 seconds and said 15 to 20 minutes, with
-    Estimating between: no task of its own type ever finishes to say what one costs."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)
     alone = ("meaning",)
@@ -126,9 +120,6 @@ async def test_smart_search_alone_is_timed_by_the_tasks_that_describe_its_files(
 async def test_a_count_a_moment_behind_the_queue_leaves_the_time_standing(
     temp_db: Database, clock: replay.Clock
 ) -> None:
-    """The library's count is seconds older than the queue's: with more files counted than have a
-    task, the difference was priced as its own, had no price, and the row turned to Estimating
-    and back 23 times in 80 seconds."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)
     alone = ("meaning",)
@@ -144,8 +135,6 @@ async def test_a_count_a_moment_behind_the_queue_leaves_the_time_standing(
 async def test_the_videos_left_after_the_pictures_are_timed_as_videos(
     temp_db: Database, clock: replay.Clock
 ) -> None:
-    """99 videos after 113 pictures said under a minute with four minutes left: the tasks were
-    priced as one kind, at what the pictures just done had cost."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)
     alone = ("meaning",)
@@ -159,8 +148,6 @@ async def test_the_videos_left_after_the_pictures_are_timed_as_videos(
 async def test_a_run_with_no_file_left_of_its_own_says_nothing_of_a_time(
     temp_db: Database, clock: replay.Clock
 ) -> None:
-    """Its next walk waits behind the tasks it handed out. Its record said a time was being
-    worked out, and the row that draws both passes showed that in place of Smart Search's."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=replay.FAMILIES)
     alone = ("meaning",)

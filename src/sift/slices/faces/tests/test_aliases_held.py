@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An alias a merge left of somebody in a User's Hidden finds nobody on the Faces page for them, and
-is not in what they export."""
 
 from __future__ import annotations
 

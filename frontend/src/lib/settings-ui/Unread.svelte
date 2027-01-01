@@ -1,11 +1,8 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: there is no skeleton in it, and nothing here is pressed. */
 
-	/* NOT ON THE GALLERY: it is one block in a row's control column, and the gallery shows the
-	 * block it is made of under Skeleton. */
+	/* NOT ON THE GALLERY: it is one block in a row's control column, and the gallery shows the block it is made of under Skeleton. */
 
-	/* The value or the control a read has yet to bring, in a row whose name and help are known
-	 * before the read and so are drawn for real. */
 	import { Skeleton } from '$lib/components/common';
 
 	let { of = 'control' }: { of?: 'control' | 'fact' | 'line' } = $props();
@@ -33,7 +30,6 @@
 		font: var(--text-body);
 	}
 
-	/* The line a row says under itself, as tall as its words. */
 	.line {
 		display: grid;
 		align-items: center;
@@ -42,7 +38,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* On a phone the control stands where that line would. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.line {
 			display: none;

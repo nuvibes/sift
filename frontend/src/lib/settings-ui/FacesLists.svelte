@@ -56,29 +56,22 @@
 		save: (key: string, value: unknown) => Promise<void>;
 	} = $props();
 
-	/* The people list's columns: each count right-aligned under a heading naming what it counts. */
 	const KNOWN_COLUMNS: readonly Column[] = [
 		{ id: 'who', width: 'minmax(0, 1fr)' },
 		{ id: 'faces', label: 'Faces learned from', width: '9rem', align: 'end' },
 		{ id: 'starters', label: 'Starters', width: '6rem', align: 'end' }
 	];
-	/* Where a person has none of a count: quieter than a figure, so a zero is not read as data. */
 	const NONE = '\u2014';
 
-	/* A file taken in says what came, never who: the pass after it decides that by face. */
 	let packFile = $state<File | null>(null);
-	/* Whether an entry whose faces match nobody's becomes a new person: a stored setting. */
 	const PEOPLE_FROM_FILES_KEY = 'faces.people_from_files';
 	const peopleFromFiles = $derived(entries.get(PEOPLE_FROM_FILES_KEY));
 
 	let importing = $state(false);
 	let imported = $state<PackImported | null>(null);
 
-	/* Said after an import that held new faces: the pass over them is queued immediately. */
 	const RECOGNIZING_STARTED = ' Sift is now looking for these People in your library.';
 
-	/* How many faces a file brought and how many people it holds, then that recognizing has
-	   started when recognition is on (off, the line under it says what waits). */
 	function packSaid(done: PackImported): string {
 		if (done.added === 0) return 'You already have every face in this file.';
 		const faces = `${counted(done.added)} ${done.added === 1 ? 'face' : 'faces'}`;
@@ -87,14 +80,11 @@
 	}
 	let packError = $state<string | null>(null);
 
-	/* Who Sift can already identify (`KnownList`), searched by the box above the list. */
 	let lookingFor = $state('');
 	const knownList = new KnownList();
 	const readKnown = () => knownList.read(lookingFor.trim());
 
-	/* Starter pictures: counted before the press, which asks a stash-box for each. */
 	let starterPeople = $state<number | null>(null);
-	/* Who they are, by name, so the count can be checked as people before the press. */
 	let starterWho = $state<{ id: string; name: string }[]>([]);
 	let startingStarters = $state(false);
 	const starterSteps = new FirstFew(() => starterWho.length);
@@ -134,8 +124,6 @@
 			await readKnown();
 			waitingRead += 1;
 		} catch (error) {
-			// A 400 is the file's own refusal, written to be shown: another face model, another
-			// version, damaged, or not one of these files at all.
 			packError =
 				error instanceof ApiError && error.status === 400
 					? error.detail || COPY.pack.notOne
@@ -145,25 +133,17 @@
 		}
 	}
 
-	/* Who the export carries: the people Sift can recognize who have a page of their own and
-	   faces somebody confirmed. */
 	let chooser = $state<ReturnType<typeof ExportPeopleSheet> | null>(null);
-	/* Bumped after an import, so the list of who is waiting for a matching face is read again. */
 	let waitingRead = $state(0);
-	/* How many people waiting for a matching face the file carries as their own, the server's
-	   count; null until read, and while the list could not be read. */
 	let waitingCarried = $state<number | null>(null);
 	let waitingFailed = $state(false);
 	function waitingSaid(answer: WaitingFingerprints | null) {
 		waitingFailed = answer === null;
 		waitingCarried = answer === null ? null : (answer.exportable ?? 0);
 	}
-	/* How many the file would carry. A person known by starter pictures alone has nothing of their
-	   own to export, and one kept local or out of swaps is refused, as a swap refuses them. */
 	const shareable = $derived(knownList.shareable);
 	const exportable = $derived(knownList.loaded && shareable + (waitingCarried ?? 0) > 0);
 
-	/* A folder import that ends changes both lists the export row counts. */
 	let importSeen = folderImport.outcome;
 	$effect(() => {
 		const outcome = folderImport.outcome;
@@ -173,13 +153,10 @@
 		void readKnown();
 		waitingRead += 1;
 	});
-	/* Off by default each time: the pictures are small crops of real faces, and only somebody
-	   who chose to send them should. */
 	let includePictures = $state(false);
 
 	type LibrariesView = components['schemas']['LibrariesView'];
 
-	/* The library's own name for the saved file, so two libraries' exports never share one. */
 	async function libraryName(): Promise<string> {
 		try {
 			const listed = await api.get<LibrariesView>('/libraries');
@@ -189,15 +166,11 @@
 		}
 	}
 
-	/* No names sent is everybody, so the row's own press sends none and the sheet sends its
-	   lists. */
 	async function sendOutPack(personIds: string[] = [], entryIds: string[] = []) {
 		packError = null;
 		try {
 			const library = await libraryName();
 			const bytes = await exportPack(library, { personIds, entryIds, includePictures });
-			// An anchor and an object URL: the plain way to hand a file to the browser, and one
-			// that works over plain http where the fancier APIs are simply absent.
 			const url = URL.createObjectURL(bytes);
 			const link = document.createElement('a');
 			link.href = url;
@@ -215,10 +188,6 @@
 	});
 </script>
 
-<!--
-	The lists this section owns: who Sift can recognize, and the two ways to teach it many in one go.
--->
-<!-- A count in the people list: the figure, or a quiet dash read out as none. -->
 {#snippet tally(count: number)}
 	{#if count > 0}
 		<span class="count">{counted(count)}</span>
@@ -227,7 +196,6 @@
 	{/if}
 {/snippet}
 
-<!-- The list of who Sift can recognize: its search box, the table and Show N more. -->
 {#snippet known()}
 	<div class="stack">
 		<NarrowBox
@@ -253,17 +221,6 @@
 				{knownList.total}
 				{knownList.total === 1 ? 'Person' : 'People'}.
 			</p>
-			<!--
-				The name goes to that person's own page. Reading this list is almost always
-				followed by wanting to look at somebody in it, and a name that is only text makes
-				that a search somewhere else.
-			-->
-			<!--
-				A table: the name, then each count in a column of its own under a heading that says
-				what it counts, right-aligned, and a quiet dash where there is none.
-			-->
-			<!-- A first few on the pane itself, never a scroll inside the pane's scroll. The list
-			     stands on the pane's edges by its own option. -->
 			<DataRows
 				items={knownList.onPage}
 				key={(person: KnownPerson) => person.id || person.name}
@@ -279,8 +236,6 @@
 						{:else}
 							<span class="who pageless">{person.name}</span>
 						{/if}
-						<!-- Created from facial fingerprints: the file or folder, as their
-						     History line names it. -->
 						{#if person.from_fingerprints}
 							<span class="came-from">
 								{COPY.fromFingerprints(person.from_fingerprints)}
@@ -296,17 +251,13 @@
 	</div>
 {/snippet}
 
-<!-- What the Faces learned from column counts is under the group's line rather than the table. -->
 <SettingGroup
 	id="faces.people"
 	heading={COPY.lists.people.name}
 	help={COPY.lists.people.help}
 	more={COPY.lists.learnedFrom}
 >
-	<!-- A first few, so the pane opens short; the search box finds anybody past them. -->
 	{@render known()}
-	<!-- The starter pictures are about who Sift can recognize, so their row closes this
-	     group rather than opening a group of its own with no heading. -->
 	{#if starterPeople !== null}
 		<ActionRow
 			id="faces.starters"
@@ -319,8 +270,6 @@
 			disclosure={starterPeople > 0 ? COPY.starters.more : undefined}
 			onclick={() => void addStarters()}
 		>
-			<!-- Which People the count is: each name opens that person, so the press can be
-			     checked before it reaches out to a stash-box for every one of them. -->
 			{#if starterWho.length > 0}
 				<div id="faces.starters.who">
 					<ul class="starter-names">
@@ -335,7 +284,6 @@
 	{/if}
 </SettingGroup>
 
-<!-- Held by a file or a folder and matched by no face yet. See `WaitingForAFace`. -->
 <WaitingForAFace
 	{enabled}
 	read={waitingRead}
@@ -344,7 +292,6 @@
 />
 
 <SettingGroup id="faces.packs" heading={COPY.lists.packs.name} help={COPY.lists.packs.help}>
-	<!-- Taking a file in, one row: choosing the file is the press. -->
 	<LabelledRow
 		id="faces.pack-import"
 		label={COPY.pack.import}
@@ -353,11 +300,8 @@
 	>
 		{#snippet foot()}
 			{#if imported}
-				<!-- What was taken in, and nothing about who: the pass that follows decides that by
-				     face and says so in History, so this line names nobody and asks nothing. -->
 				<p class="status ready">{packSaid(imported)}</p>
 				{#if !imported.recognizing}
-					<!-- Taken in with recognition off: kept, and nothing recognized until it is on. -->
 					<p class="small">
 						{COPY.pack.waitsForSwitch[0]}<SettingLink section="faces" setting={ENABLED_KEY}>
 							{consentEntry?.label ?? ENABLED_KEY}
@@ -382,7 +326,6 @@
 			{importing ? COPY.pack.busy : COPY.pack.importAction}
 		</ChooseFile>
 	</LabelledRow>
-	<!-- Each file taken in, with its Remove: what it brought goes, and History puts it back. -->
 	<InstalledPacks
 		read={waitingRead}
 		onchanged={() => {
@@ -390,7 +333,6 @@
 			waitingRead += 1;
 		}}
 	/>
-	<!-- Files somebody publishes at an address, asked once a day while recognition is on. -->
 	<FingerprintSubscriptions
 		{enabled}
 		switchLabel={consentEntry?.label ?? ENABLED_KEY}
@@ -399,8 +341,6 @@
 			waitingRead += 1;
 		}}
 	/>
-	<!-- The registered setting's own row, worded by the registry: saved, and turning it on
-	     queues the pass over the facial fingerprints already held. -->
 	{#if peopleFromFiles}
 		<SettingRow
 			entry={peopleFromFiles}
@@ -408,7 +348,6 @@
 			onchange={(next: unknown) => void save(PEOPLE_FROM_FILES_KEY, next)}
 		/>
 	{/if}
-	<!-- Everyone goes in; the trailing half opens the sheet that leaves people out. -->
 	<ActionRow
 		id="faces.pack-export"
 		label={COPY.pack.export}
@@ -422,7 +361,6 @@
 		trailingLabel={COPY.pack.choose}
 		ontrailing={() => void chooser?.choose()}
 	>
-		<!-- Always one line: who the file carries, or why there is no file to save. -->
 		{#if !enabled}
 			<p class="status">
 				{COPY.pack.exportNeedsSwitch[0]}<SettingLink section="faces" setting={ENABLED_KEY}>
@@ -435,7 +373,6 @@
 			<p class="status">{COPY.pack.known(shareable, waitingCarried)}</p>
 		{/if}
 	</ActionRow>
-	<!-- Off by default, and says what it is for: the numbers only one face model can read. -->
 	<LabelledRow
 		id="faces.pack-pictures"
 		label={COPY.pack.pictures}
@@ -457,8 +394,6 @@
 />
 
 <SettingGroup id="faces.folder" heading={COPY.lists.folder.name} help={COPY.lists.folder.help}>
-	<!-- One row: choosing the folder is the press, and the row follows the task Sift runs
-	     to read it. See `FolderImportRow`. -->
 	<FolderImportRow
 		id="faces.folder-import"
 		label={COPY.folder.import}
@@ -470,8 +405,6 @@
 </SettingGroup>
 
 <style>
-	/* No wrapper and no gap over the groups: in ordinary block flow the space each group leaves
-	   under itself collapses with the room above the next group's heading, as on every pane. */
 	.stack {
 		display: flex;
 		flex-direction: column;
@@ -505,7 +438,6 @@
 		border-radius: var(--radius-sm);
 	}
 
-	/* Somebody Sift identifies who has no page to send you to. */
 	.who.pageless {
 		color: var(--sift-ink-3);
 	}
@@ -519,7 +451,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The names the starters are for, one to a line, as the table's names read. */
 	.starter-names {
 		margin: 0;
 		padding: 0;
@@ -530,7 +461,6 @@
 		font: var(--text-body);
 	}
 
-	/* Where a person created from facial fingerprints came from, quieter than the name it follows. */
 	.came-from {
 		display: block;
 		font: var(--text-body-sm);

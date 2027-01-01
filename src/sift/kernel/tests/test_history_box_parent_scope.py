@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A box's "Part of" name in a Site's History, said to anybody but an admin, costs the same whether
-a Site they may not be shown answers to it or none does."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ from sift.testing.steps import Counted
 
 @pytest.fixture
 async def seen_site(access: Repository, actors: Actors, temp_db: Database) -> str:
-    """A Site the guest is shown, beside one called "Zqxv Network" that they are not."""
     root, asset_id, site, username = new_id(), new_id(), new_id(), new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",

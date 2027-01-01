@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What this slice does in the background: fetch the GPU support, and the one press that fetches
-every model (`models_offer`)."""
 
 from __future__ import annotations
 
@@ -19,16 +17,12 @@ log = get_logger(__name__)
 
 ACCEL_INSTALL = "accel_install"
 
-#: Rare enough that a gigabyte of chunks is not a gigabyte of database writes.
 _PROGRESS_TICK = 0.5
 
 
 async def install_accelerator(
     context: JobContext, *, settings: Settings, hardware: HardwareReport | None = None
 ) -> None:
-    """Fetch and unpack the card's runtime; the callback records, a ticker reports and cancels.
-
-    `kind` in the payload is `amd` for the DirectML build; anything else is the NVIDIA one."""
     amd = context.payload.get("kind") == "amd"
     latest = [0, dml.ABOUT_BYTES if amd else accel.TOTAL_BYTES]
     stop = False
@@ -48,7 +42,6 @@ async def install_accelerator(
             try:
                 await context.raise_if_canceled()
             except BaseException:
-                # A flag rather than a teardown, so the next attempt resumes the partial file.
                 stop = True
                 raise
 
@@ -64,7 +57,6 @@ async def install_accelerator(
         log.info("performance.accel.stopped")
         return
     await context.set_progress(1.0)
-    # Proved here, while somebody is still looking at the screen that downloaded it.
     problem = await (
         dml.works(settings, None if hardware is None else hardware.dml_device)
         if amd
@@ -90,7 +82,6 @@ def register_handlers(
         name="Downloading GPU support",
     )
     backs_off(ACCEL_INSTALL)
-    # The one press needs who pressed and the settings it turns on; wired where both exist.
     if hardware is not None and switches is not None and viewers is not None:
         models_offer.register_handlers(
             settings=settings, hardware=hardware, switches=switches, viewers=viewers

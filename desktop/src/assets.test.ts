@@ -1,13 +1,9 @@
-/* Getting at an asset's file, and above all what happens when the library is somewhere else. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The pool is never the real one: a test must not fork a process, and what is worth asserting here
- * is what this module ASKS FOR: the address, the two names, and the size it promises. */
 const started: {
 	url: string;
 	headers: Record<string, string>;
@@ -29,7 +25,6 @@ vi.mock('./transfers', () => ({
 	})
 }));
 
-/* What the operating system says of a folder a program still has a file of open. */
 const disk = vi.hoisted(() => ({ held: null as string | null }));
 vi.mock('node:fs', async (importOriginal) => {
 	const real = await importOriginal<typeof import('node:fs')>();
@@ -78,8 +73,6 @@ afterEach(() => {
 });
 
 describe('safeName', () => {
-	/* THE NAME COMES FROM ANOTHER MACHINE. In client mode the server that answers is somebody
-	 * else's, so what it calls a file is untrusted input about to be used as a path. */
 	it('leaves a name that was trying to be a path unable to leave the folder', () => {
 		for (const trying of ['..\\..\\Startup\\evil.lnk', '../../etc/passwd', '..', '.']) {
 			const safe = safeName(trying);
@@ -94,13 +87,9 @@ describe('safeName', () => {
 		expect(safeName('holiday clip 2.mp4')).toBe('holiday clip 2.mp4');
 	});
 
-	/* A name that sanitises away to nothing still has to be a filename, or the write goes to the
-	 * directory itself. */
 	it('answers something usable for a name made only of punctuation', () => {
 		expect(safeName('...')).toBe('file');
 		expect(safeName('')).toBe('file');
-		// A RUN of unsafe characters collapses to one underscore rather than one each: the pattern
-		// matches greedily, which keeps a name readable instead of turning it into a row of them.
 		expect(safeName('///')).toBe('_');
 	});
 });
@@ -115,7 +104,6 @@ describe('localFile', () => {
 		expect(answered?.path).toBe('D:\\Media\\a.mp4');
 	});
 
-	/* Every failure is the same answer. */
 	it('answers nothing when the server refuses', async () => {
 		fetchAnswers.push(reply(null, { ok: false }));
 		expect(await localFile(ORIGIN, AN_ASSET)).toBeNull();
@@ -126,8 +114,6 @@ describe('localFile', () => {
 		expect(await localFile(ORIGIN, AN_ASSET)).toBeNull();
 	});
 
-	/* An answer is checked, not cast: one with no `path` would otherwise reach the native drag
-	 * as a path of `undefined`, and `undefined !== null` reads as "a local file". */
 	it('answers nothing for an answer of the wrong shape', async () => {
 		for (const wrong of [
 			'data',
@@ -154,8 +140,6 @@ describe('localFile', () => {
 describe('fetchToTemp', () => {
 	const remote = { path: null, filename: 'clip.mp4', size_bytes: 5 };
 
-	/* The transfer itself is tested in transfer.test.ts, where it lives. */
-
 	it('names the file under the temporary folder, from the asset and the sanitised name', async () => {
 		await fetchToTemp(ORIGIN, AN_ASSET, remote, () => {});
 
@@ -166,8 +150,6 @@ describe('fetchToTemp', () => {
 		expect(started[0].total).toBe(5);
 	});
 
-	/* A file that says where it was made is fetched through the door that takes the place out,
-	 * and kept apart from any copy of the original. */
 	it('fetches a file holding a place from the outgoing door, into a folder of its own', async () => {
 		await fetchToTemp(ORIGIN, AN_ASSET, { ...remote, holds_a_place: true }, () => {});
 
@@ -178,8 +160,6 @@ describe('fetchToTemp', () => {
 		);
 	});
 
-	/* The window's own sign-in for THAT server, so a private library answers the transfer; and none
-	 * at all when the session cannot be read, which the server answers as any anonymous caller. */
 	it('sends the sign-in this window holds for the server it fetches from', async () => {
 		const asked: unknown[] = [];
 		vi.spyOn(session.defaultSession.cookies, 'get').mockImplementationOnce(
@@ -209,8 +189,6 @@ describe('fetchToTemp', () => {
 		expect(started[0].headers).toEqual({});
 	});
 
-	/* The whole reason a copy is kept. The first drag pays for the transfer; every one after it is
-	 * instant, and nothing is started at all. */
 	it('answers with the file already here rather than starting a transfer', async () => {
 		const at = arrivingAt(AN_ASSET, remote);
 		fs.mkdirSync(path.dirname(at.finished), { recursive: true });
@@ -236,8 +214,6 @@ describe('clearFetchedFiles', () => {
 		expect(fs.existsSync(at.finished)).toBe(false);
 	});
 
-	/* Another program still has a copy open: Sift opens all the same, and its log says why the
-	   copy is still there. */
 	it('lets Sift open while a copy is held open elsewhere, and says so in the log', () => {
 		const at = arrivingAt(AN_ASSET, remoteFile());
 		fs.mkdirSync(path.dirname(at.finished), { recursive: true });
@@ -251,7 +227,6 @@ describe('clearFetchedFiles', () => {
 		expect(fs.existsSync(at.finished)).toBe(true);
 	});
 
-	/* Called before every window exists, including the very first launch on a new machine. */
 	it('is content when there is nothing to clear', () => {
 		expect(() => clearFetchedFiles()).not.toThrow();
 	});
@@ -261,7 +236,6 @@ function remoteFile() {
 	return { path: null, filename: 'clip.mp4', size_bytes: 5 };
 }
 
-/* The file on a share both machines can see. */
 describe('reachedHere', () => {
 	function shared(over: Partial<Parameters<typeof reachedHere>[0]> = {}) {
 		return { path: null, shared_path: null, filename: 'clip.mp4', size_bytes: 5, ...over };
@@ -284,8 +258,6 @@ describe('reachedHere', () => {
 		expect(await reachedHere(shared({ shared_path: path.join(temp, 'not-here.mp4') }))).toBeNull();
 	});
 
-	/* THE ONE THAT MATTERS. Same name, different file: the drag falls back to fetching a copy,
-	   which is slower and certainly right. */
 	it('refuses a file of the wrong size rather than dragging it', async () => {
 		const onShare = path.join(temp, 'clip.mp4');
 		fs.writeFileSync(onShare, 'a different video entirely');

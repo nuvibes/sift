@@ -1,5 +1,3 @@
-/* Backup and restore: the backups, when they run, and importing a library. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
@@ -7,20 +5,16 @@ import { onRecord } from '$lib/shell/when';
 import Backup from './Backup.svelte';
 
 const canSwitchLibrary = vi.hoisted(() => vi.fn(() => false));
-/* Whether this window is the Sift app on the computer running Sift, which can show a folder. */
 const canShowInFolder = vi.hoisted(() => vi.fn(() => false));
 const showInFolder = vi.hoisted(() => vi.fn(async () => true));
 
-/* The backup the last Save a backup wrote, as the server answered. None unless a test fills it. */
 const savedNow = vi.hoisted(() => ({
 	backup: null as null | { name: string; folder: string; path: string },
 	copied: [] as string[]
 }));
 
-/* What the next backup holds, as the disk reported it. Empty unless a test fills it. */
 const parts = vi.hoisted(() => ({
 	now: [] as { label: string; files: number | null; bytes: number | null; included: boolean }[],
-	/* The server is still measuring the folders. */
 	measuring: false
 }));
 const loadContents = vi.hoisted(() => vi.fn(async () => {}));
@@ -37,7 +31,6 @@ vi.mock('$lib/bridge', () => ({
 	}
 }));
 
-/* The backups no rule deletes, as the server listed them. Empty unless a test fills it. */
 const unmarkedNow = vi.hoisted(() => ({
 	list: [] as { name: string; taken_at: number; size_bytes: number }[],
 	bin: false
@@ -47,7 +40,6 @@ const saveRules = vi.hoisted(() => vi.fn(async () => {}));
 const changeFigure = vi.hoisted(() => vi.fn(async () => {}));
 const deleteListed = vi.hoisted(() => vi.fn(async () => {}));
 const dropPending = vi.hoisted(() => vi.fn());
-/* What lowered figures would delete, and what the saved ones keep. None unless a test fills it. */
 type Listed = import('$lib/api/schema').components['schemas']['KeptBackupView'];
 const kept = vi.hoisted(() => ({
 	pending: null as null | Record<string, number>,
@@ -60,13 +52,10 @@ const kept = vi.hoisted(() => ({
 	},
 	keeping: null as null | { kept: Listed[] }
 }));
-/* Each pane's view, newest last, so a test reads the one it drew. */
 const made = vi.hoisted(() => [] as { load: () => Promise<void> }[]);
 
-/* The two rows about the FILE, declared only when a test asks for them. */
 const declared = vi.hoisted(() => ({ rows: false }));
 
-/* The backup task the pane follows, as its watcher last read it. */
 const savingTask = vi.hoisted(() => ({
 	running: false,
 	waiting: false,
@@ -79,12 +68,10 @@ const get = vi.hoisted(() => vi.fn(async () => ({ folder: '', can_switch: true, 
 vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {},
 	api: { get, post: vi.fn() },
-	// Read by a link's hunt for its row, which waits while any request is out.
 	requestsInFlight: () => 0
 }));
 
 vi.mock('./backup-state.svelte', () => ({
-	// The database switcher's copy is watched by its job type, read from the same module.
 	DUPLICATE_JOB: 'library_duplicate',
 	SAVING: 'backup',
 	get backup() {
@@ -200,16 +187,12 @@ vi.mock('./panel.svelte', () => ({
 
 vi.mock('$lib/settings-ui/settings-view', () => ({ showSettingsSection: vi.fn() }));
 
-/* The backup task's row reads the shared task list; nothing here fetches it. */
 const backupRow = vi.hoisted(() => ({
 	last: null as null | { ended_at: number; outcome: string; said: string | null },
 	running: false,
 	saving: false,
-	/* What the server says runs. */
 	working: null as string | null,
-	/* The task's settings drawn under its When. */
 	drawn: [] as string[],
-	/* The row is there with nothing else set, for a test of its When alone. */
 	shown: false,
 	when: 'daily'
 }));
@@ -240,7 +223,6 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 					}
 				: undefined,
 		pressing: {},
-		/* What the When row reads to size its press; nothing here is drawn from it. */
 		tasks: [],
 		view: null,
 		whenLabel: (_value: string, label: string) => label,
@@ -295,12 +277,9 @@ it('draws importing a library as its own section, after restoring, and the libra
 	expect(headings.indexOf('backup.import_library')).toBeGreaterThan(
 		headings.indexOf('backup.restore')
 	);
-	// Opening and creating libraries is on General.
 	expect(host.querySelector('[id="general.libraries"]')).toBeNull();
 });
 
-/* A browser is not told to go to the app: the switcher asks the SERVER, which is on the computer
-   holding the libraries wherever the page is read from. */
 it('draws importing a library in a browser too, reading the list from the server', async () => {
 	await draw();
 
@@ -360,8 +339,6 @@ it('groups the count of what a backup holds, as every other count is', async () 
 	expect(host.textContent).not.toContain('measuring');
 });
 
-/* The server answers immediately with what it has measured; a folder it has not is the word Storage
-   folders uses, never a nought, and the pane reads again until the figures are in. */
 it('says a folder not measured yet is measuring, and reads again until it is', async () => {
 	vi.useFakeTimers();
 	parts.now = [
@@ -390,8 +367,6 @@ it('reads no more once every figure is in', async () => {
 });
 
 it('draws when it runs, then how many to keep and where, all editable here', async () => {
-	/* The schedule is set where the backups are: the task's When and its How often, the same
-	   controls Tasks draws under the task, then the two rows about the file, never greyed. */
 	declared.rows = true;
 	backupRow.drawn = ['backup.every_days'];
 	await draw();
@@ -444,7 +419,6 @@ it('says when the last automatic backup ran, from the task on record', async () 
 
 	const said = host.textContent?.replace(/\s+/g, ' ') ?? '';
 	expect(said).toContain('Last finished 3 hours ago');
-	// Once: the task's own line, and no second sentence of the pane's saying it again.
 	expect(said).not.toContain('The last backup ran');
 });
 
@@ -575,8 +549,6 @@ it('says where a deleted backup went in a toast, beside the press, as well as at
 	}
 });
 
-/* SAVE A BACKUP SAYS WHERE IT WENT. The press writes into the backup folder on the computer
- * running Sift; the pane says that folder, and offers the one way this device has to reach it. */
 const SAVED = {
 	name: 'sift-backup-0123456789ab-20260720-141500-0400-1.2.3-saved.zip',
 	folder: 'C:\\Sift\\data\\backups',
@@ -658,7 +630,6 @@ it('reads the schedule again when the server says a save started or ended', asyn
 	expect(view?.load).toHaveBeenCalledOnce();
 });
 
-/* Twelve automatic backups a day apart, newest first, with a size each. */
 const DAYS: Listed[] = Array.from({ length: 12 }, (_, back) => ({
 	name: `sift-backup-${back}.zip`,
 	taken_at: 1_700_000_000 - back * 86_400,
@@ -678,7 +649,6 @@ it('draws the four figures in the order they are read, days first and the floor 
 			found[at - 1]!.compareDocumentPosition(found[at]!) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	}
-	// Lowering a figure hands it to the view, which lists before anything is saved.
 	const box = host.querySelector<HTMLInputElement>('[id="backup.keep_weekly"] input')!;
 	box.value = '1';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -723,7 +693,6 @@ it('says how many would go and how large before anything is deleted, a first few
 	expect(region.textContent).toContain(
 		"Sift doesn't delete anything until you click Delete, and it keeps backups you saved yourself"
 	);
-	// The shown figure is the lowered one, not yet saved.
 	expect(host.querySelector<HTMLInputElement>('[id="backup.keep_daily"] input')!.value).toBe('2');
 	expect(region.querySelectorAll('li')).toHaveLength(5);
 	const more = [...region.querySelectorAll('button')].find((one) =>
@@ -735,7 +704,6 @@ it('says how many would go and how large before anything is deleted, a first few
 	expect(region.textContent).not.toContain('more');
 	expect(region.textContent).toContain('Show fewer');
 
-	// The row's own quiet danger press beside what it deletes; Cancel last, under the list.
 	const presses = [...region.querySelectorAll('button')];
 	const named = presses.map((one) => one.textContent?.trim());
 	expect(named[0]).toContain('Delete 10 backups');
@@ -780,6 +748,5 @@ it('lists the backups kept now with the word for why, and says so when there are
 	await draw();
 	const list = host.querySelector('ul[aria-label="Backups kept now"]')!;
 	const words = [...list.querySelectorAll('.reason')].map((one) => one.textContent);
-	// Saved by hand are listed with the backups Sift leaves alone, not here.
 	expect(words).toEqual(['Monthly', 'Daily', 'Weekly']);
 });

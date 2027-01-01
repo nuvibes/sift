@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press over some folders played on a fake clock: its rows in a real queue, its tasks finished by
-eight workers, each time left set beside the seconds that were really left. The same run reads the
-same however it was weighed."""
 
 from __future__ import annotations
 
@@ -14,7 +11,6 @@ from dataclasses import dataclass, field, replace
 
 import pytest
 
-# The `ran` event lands in the workbench's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.jobs import (
     JobContext,
@@ -41,50 +37,37 @@ from sift.slices.media_jobs.tests.replay import Clock, _nothing, _Pool
 PAGE = 1000
 MODEL = "a-model"
 WORKERS = 8
-#: Seconds a worker takes: the thumbnail the scan makes, a video's task, a picture's.
 THUMBNAIL, VIDEO, PICTURE = 0.155, 3.4, 0.3
-#: Every file's thumbnail was made while the scan ran.
 SCANNED_FOR = 64.0
 VIDEOS = ("previews", "sprites", "fingerprints")
 PICTURES = ("fingerprints",)
 ASKED = ["thumbnails", *VIDEOS]
-#: How the run got its weight.
 KEPT, ONE_PAGE, COUNTED, AGAIN = "kept at the press", "its one page", "counted", "a walk again"
 
 
 @dataclass
 class Press:
-    """One run and what is still to hand out, on its fake clock."""
-
     weighed: str
     files: int
     pictures: float = 0.0
-    #: Seconds its first tasks wait for the models to load.
     loading: float = 0.0
-    #: Every task makes the same products of its file: only the kind of file says what it costs.
     one_task: bool = False
-    #: What each read said: when, the files done, the row.
     said: list[tuple[float, int, FamilyOfWork]] = field(default_factory=list)
     ended: float = 0.0
 
     def tasks(self) -> list[tuple[str, ...]]:
-        """What each file's task makes, in the order the walk meets them."""
         dice = random.Random(7)
         if self.one_task:
-            # A walk by folder meets the videos first.
             return [VIDEOS] * self.files
         return [PICTURES if dice.random() < self.pictures else VIDEOS for _ in range(self.files)]
 
     def kind(self, nth: int, made: tuple[str, ...]) -> str:
-        """What the nth file is."""
         if self.one_task:
             return "image" if nth >= self.files * (1 - self.pictures) else "video"
         return "image" if made == PICTURES else "video"
 
 
 class _From(Clock):
-    """A clock whose press falls at the wall's own now, where the rows it makes are stamped."""
-
     pressed_at = 0.0
 
     def time(self) -> float:
@@ -118,8 +101,6 @@ async def _page(
     last: bool,
     met: int = 0,
 ) -> tuple[list[str], str | None]:
-    """Run a page as the run's own pages do: its tasks handed out, the run weighed, the next page
-    queued behind them. Answers the tasks' ids and the next page's."""
     await queue._db.execute(
         "UPDATE jobs SET state = 'running', claimed_by = 'w' WHERE id = ?", (page_id,)
     )
@@ -156,9 +137,7 @@ async def _done(queue: JobQueue, ids: list[str]) -> None:
 
 
 async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -> Press:
-    """The scan, the press and its tasks to the last, the row read every five seconds."""
     _register()
-    # A read is exact however slow the machine playing this is.
     monkeypatch.setattr(queue_core, "KEPT_FROM_SECONDS", math.inf)
     clock = _From()
     clock.pressed_at = time.time()
@@ -173,7 +152,6 @@ async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -
     await book.settle({"thumbnail": 1}, settings={})
 
     every = press.tasks()
-    # A walk again meets what landed during the first: most of this run.
     cut = press.files // 5 if press.weighed == AGAIN else PAGE
     pages = [every[:cut], *(every[at : at + PAGE] for at in range(cut, len(every), PAGE))]
     known = {KEPT: every, AGAIN: pages[0]}.get(press.weighed, [])
@@ -228,7 +206,6 @@ async def play(press: Press, queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -
 
 
 async def _row(queue: JobQueue, book: ledger.Ledger, press: Press, done: int) -> FamilyOfWork:
-    """Generate's row, over the library's counts of what lacks each product."""
     left = _weight(press.tasks()[done:])
     work = {
         job_type: KindOfWork(done=0, outstanding=0, failed=0, waiting=left[key], total=press.files)
@@ -271,7 +248,6 @@ async def test_the_range_holds_the_time_really_left_however_the_run_was_weighed(
     press: Press, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     said = _truths(await play(press, job_queue, monkeypatch))
-    # The files a walk again has yet to meet are in nobody's count.
     known = press.files // 5 if press.weighed == AGAIN else 0
     for share in (0.1, 0.25, 0.5, 0.75):
         _at, done, quick, slow, left = next(
@@ -292,7 +268,6 @@ async def test_the_range_holds_the_time_really_left_however_the_run_was_weighed(
 async def test_the_first_time_left_leaves_out_the_wait_for_the_models_to_load(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The first tasks each wait forty seconds for the models and no later one does."""
     press = await play(Press(KEPT, 200, loading=40.0), job_queue, monkeypatch)
     ranged = [one for one in _truths(press) if one[2] is not None]
     assert ranged[0][0] - SCANNED_FOR <= 40 + 20, "said within seconds of the models"
@@ -303,8 +278,6 @@ async def test_the_first_time_left_leaves_out_the_wait_for_the_models_to_load(
 async def test_pictures_are_not_priced_as_the_videos_before_them(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every task makes the same products, and the videos come first: no time is said until a
-    picture has a price, and then the right one."""
     press = Press(KEPT, 900, pictures=0.95, one_task=True)
     said = _truths(await play(press, job_queue, monkeypatch))
     ranged = [one for one in said if one[2] is not None]
@@ -327,7 +300,6 @@ async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_
             return [
                 LiveWork("generate_file", False, made, 20, 10, folders=True),
                 LiveWork("generate_file", True, ("fingerprints",), 7, 12),
-                # The library's own, and a press's of another family.
                 LiveWork("generate_file", False, made, 50, 5),
                 LiveWork("fingerprint_file", True, (), 9, 11),
             ]
@@ -350,10 +322,8 @@ async def test_a_file_that_failed_is_not_waited_for_and_other_presses_tasks_are_
         ("generate_file", ("fingerprints",), ""): 7,
     }
     assert press.since == 10
-    # Ten of each product and thirty fingerprints have no task yet: thirty files at the most.
     assert press.coming == 30
     assert press.files_left == 27 + 30
-    # With no task waiting, the line with the most left: forty, less eight made and two failed.
     assert replace(press, tasks={}, coming=0).files_left == 30
 
 

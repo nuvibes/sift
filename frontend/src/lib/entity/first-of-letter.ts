@@ -1,11 +1,7 @@
-/* Where a letter begins in a wall in name order: asked of the wall's own list, whose `prefix` finds
- * the names that start with it and whose `from` says where a row stands. */
-
 import { api, type ApiPath } from '$lib/api/client';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** Pinned rows lead every order, so the first of a letter is looked for past this many. */
 const PAST_PINS = 50;
 
 interface Listed {
@@ -19,8 +15,6 @@ export function isNameOrder(sort: string): sort is NameOrder {
 	return sort === 'name_az' || sort === 'name_za';
 }
 
-/** The position of the first name under `letter`, or under the next letter that has one; null past
- *  the last. `#` is what stands before the letters: the list's first row, or in Z to A its last. */
 export async function firstOfLetter(
 	path: ApiPath,
 	narrowing: Record<string, string[]>,

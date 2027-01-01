@@ -1,10 +1,3 @@
-/* What the app does when it has been asked not to move.
- *
- * The claim is specific and easy to get wrong in the direction that looks fine: reduced motion is
- * not "the same animation, faster". Transforms go entirely and opacity stays, so a thing that slid
- * in now appears, and a thing that only slid does nothing at all. A shorter slide is still a slide.
- */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +33,6 @@ afterEach(() => {
 	motion.preference = 'system';
 });
 
-/** What the library was asked to animate, and how. */
 function asked() {
 	expect(animate).toHaveBeenCalledOnce();
 	const [element, keyframes, options] = animate.mock.calls[0] as unknown as [
@@ -52,17 +44,6 @@ function asked() {
 }
 
 describe('who wins, the person or the machine', () => {
-	/* THE HALF THAT IS CSS.
-	 *
-	 * Roughly half of Sift's movement is CSS, and a media query asking the operating system
-	 * cannot be un-applied by anything. So a rule keyed on one would go on killing every
-	 * transition with `!important` while the screen offering "Full motion" said it was
-	 * animating. A switch that lies is worse than no switch.
-	 *
-	 * The answer is stamped on the root element and the stylesheet keys on THAT, so these
-	 * assertions are about the attribute rather than about any one rule: it is the one thing
-	 * every one of those rules reads.
-	 */
 	function stamped(): string | undefined {
 		return document.documentElement.dataset.motion;
 	}
@@ -86,15 +67,13 @@ describe('who wins, the person or the machine', () => {
 
 	it('remembers the choice for this browser, and reads it back', () => {
 		setMotionPreference('reduce');
-		motion.preference = 'full'; // as a fresh page load would leave it, before loading
+		motion.preference = 'full';
 		loadMotionPreference();
 		expect(motion.preference).toBe('reduce');
 		expect(stamped()).toBe('reduce');
 	});
 
 	it('animates on a browser that has never been told anything', () => {
-		// Deliberate: an operating system turns its reduced-motion preference on for reasons that have
-		// nothing to do with the person, and an application that arrives silent looks broken.
 		localStorage.clear();
 		loadMotionPreference();
 		expect(motion.preference).toBe('full');
@@ -103,7 +82,6 @@ describe('who wins, the person or the machine', () => {
 
 describe('an ordinary movement', () => {
 	it('is handed to the library in seconds, because that is what it counts in', async () => {
-		// The app counts in milliseconds, like its stylesheet. The conversion belongs in one place.
 		await move(document.createElement('div'), { y: [8, 0], opacity: [0, 1] });
 
 		const { keyframes, options } = asked();
@@ -125,8 +103,6 @@ describe('when motion is off', () => {
 	});
 
 	it('and does not animate at all when the movement was only a transform', async () => {
-		/* Nothing is left once the transform goes, and a nothing-long animation of nothing is still a
-		 * frame the browser schedules. The element is simply where it was going. */
 		await move(document.createElement('div'), { x: [20, 0] });
 
 		expect(animate).not.toHaveBeenCalled();
@@ -139,8 +115,6 @@ describe('when motion is off', () => {
 	});
 
 	it('and a rearranged list does not slide at all', () => {
-		// The whole point of the slide is showing which row moved where. With motion off there is no
-		// movement to explain, so there is nothing to say.
 		const element = document.createElement('div');
 		document.body.append(element);
 
@@ -153,8 +127,6 @@ describe('when motion is off', () => {
 
 describe('sliding a list that has been rearranged', () => {
 	it('leaves alone anything that did not move', () => {
-		/* Sub-pixel differences are the browser rounding rather than a move anybody made, and an
-		 * animation of one is a row twitching for no reason. */
 		const element = document.createElement('div');
 		document.body.append(element);
 
@@ -165,7 +137,6 @@ describe('sliding a list that has been rearranged', () => {
 	});
 
 	it('and anything that has left the page since it was measured', () => {
-		// A row put away is measured and then gone. Animating it is animating a detached element.
 		const element = document.createElement('div');
 		document.body.append(element);
 		const before = measure([element]);
@@ -177,28 +148,20 @@ describe('sliding a list that has been rearranged', () => {
 	});
 });
 
-/** The half the framework asks for as something arrives. */
 function arriving(options?: Parameters<typeof arrive>[1]) {
 	return arrive(document.createElement('div'), options)({ direction: 'in' });
 }
 
-/** And the half it asks for as the same thing leaves. */
 function leaving(options?: Parameters<typeof arrive>[1]) {
 	return arrive(document.createElement('div'), options)({ direction: 'out' });
 }
 
 describe('arriving and leaving', () => {
-	/* These are declared on an element rather than run by a script, because only the framework can
-	 * hold something on the page long enough to be seen leaving. What is asserted is the shape they
-	 * hand back: how long, on what curve, and what is actually being animated at a given moment. */
-
 	it('travels and fades, and ends where it started', () => {
 		const { css } = arriving({ y: 16 });
 
-		// At the start of an arrival: invisible, and the full distance away.
 		expect(css(0, 1)).toContain('opacity: 0');
 		expect(css(0, 1)).toContain('translateY(16px)');
-		// At the end: solid, and home.
 		expect(css(1, 0)).toContain('opacity: 1');
 		expect(css(1, 0)).toContain('translateY(0px)');
 	});
@@ -211,8 +174,6 @@ describe('arriving and leaving', () => {
 	});
 
 	it('drops the travel and keeps the fade when motion is off', () => {
-		/* The same rule the scripted half follows. A shorter slide is still a slide, and what was
-		 * asked for was no sliding. So the transform is not shortened, it is not there. */
 		motion.preference = 'reduce';
 
 		const { css, duration } = arriving({ y: 16, scale: 0.9 });
@@ -223,7 +184,6 @@ describe('arriving and leaving', () => {
 	});
 
 	it('and a veil never travels even when it could', () => {
-		// A dimming that slides is a second thing moving behind the thing being looked at.
 		const { css, duration } = veil(document.createElement('div'))({ direction: 'in' });
 
 		expect(css(0.5, 0.5)).not.toContain('transform');
@@ -237,8 +197,6 @@ describe('arriving and leaving', () => {
 	});
 
 	it('and leaves one pace quicker than it arrived', () => {
-		// Instant 90, fast 140, base 200, slow 320: the fallbacks, since the test document has no
-		// stylesheet to read the tokens from.
 		expect(leaving({ pace: 'fast' }).duration).toBe(90);
 		expect(leaving({ pace: 'base' }).duration).toBe(140);
 		expect(leaving({ pace: 'slow' }).duration).toBe(200);
@@ -267,10 +225,6 @@ describe('arriving and leaving', () => {
 });
 
 describe('a panel hanging from the top bar', () => {
-	/* Sort by's list and Add's panel move as the Filter panel beside them does: out from under the
-	 * bar, dropping `--space-6` onto their place on the spring while a window fixed at their top edge
-	 * opens downwards, and back up under it over the base pace. The fallbacks stand in for the
-	 * tokens: the test document has no stylesheet. */
 	const opening = () => fromBar(document.createElement('div'))({ direction: 'in' });
 	const closing = () => fromBar(document.createElement('div'))({ direction: 'out' });
 
@@ -321,10 +275,6 @@ describe('a panel hanging from the top bar', () => {
 });
 
 describe('the curve the stylesheet states', () => {
-	/* The transitions need the app's own easing as a function. A ready-made one from a library is
-	 * not the same curve (the nearest standard easing to this app's is visibly softer), and two
-	 * curves that almost match is the drift the module exists to prevent. */
-
 	it('is pinned at both ends', () => {
 		const { easing } = arriving();
 
@@ -344,8 +294,6 @@ describe('the curve the stylesheet states', () => {
 	});
 
 	it('and front-loads the movement, which is what this app means by its default curve', () => {
-		// The app's curve puts most of the distance early and settles: at the halfway point it is
-		// well past halfway. A linear or symmetric curve would sit at about a half here.
 		const { easing } = arriving();
 
 		expect(easing(0.5)).toBeGreaterThan(0.7);
@@ -359,7 +307,6 @@ describe('a list closing up after one of its entries has gone', () => {
 
 		const { css } = reflow(document.createElement('div'), { from, to });
 
-		// It starts 40px below where it now is, and travels up to nothing.
 		expect(css(0, 1)).toContain('translate(0px, 40px)');
 		expect(css(1, 0)).toContain('translate(0px, 0px)');
 	});
@@ -376,17 +323,7 @@ describe('a list closing up after one of its entries has gone', () => {
 	});
 });
 
-/*
- * Content arriving.
- *
- * The interesting half of this is not the fade. It is WHEN it runs. It has to run again when the
- * page turns, because the element is the same element holding different files; it must not run while
- * the next page is still being fetched, because a fade over the page somebody is leaving explains
- * nothing; and it must not run because something unrelated woke the effect up, or a wall would fade
- * every time the window was dragged wider.
- */
 describe('content arriving', () => {
-	/** Run the attachment the way a component would, and hand back how to stop it. */
 	function attach(element: Element, key?: () => unknown) {
 		const stop = $effect.root(() => appears(key)(element));
 		flushSync();
@@ -399,8 +336,6 @@ describe('content arriving', () => {
 		const { keyframes, options } = asked();
 		expect(keyframes.opacity).toEqual([0, 1]);
 		expect(keyframes.y).toEqual([6, 0]);
-		// `--dur-fast`, the duration anything appearing takes. Seconds, because the library counts
-		// in them and the app counts in milliseconds.
 		expect(options.duration).toBeCloseTo(0.14);
 
 		stop();
@@ -439,8 +374,6 @@ describe('content arriving', () => {
 		let showing = $state('0:200');
 		let unrelated = $state(0);
 		const stop = attach(document.createElement('div'), () => {
-			// Standing in for the window being resized: read by the same computation, changing nothing
-			// about what is on screen.
 			void unrelated;
 			return showing;
 		});
@@ -470,8 +403,6 @@ describe('content arriving', () => {
 });
 
 describe('a figure counting up', () => {
-	/* Frames are run by hand, each at a time the test names, so what is drawn at a given moment is
-	 * exact rather than whatever the machine's clock happened to allow. */
 	let frames: FrameRequestCallback[];
 
 	beforeEach(() => {
@@ -543,9 +474,6 @@ describe('a figure counting up', () => {
 });
 
 describe('the one number in the app that moves', () => {
-	/* A count changing in place on any other screen (a Browse total, a queue's length, a badge) is a
-	 * fact changing, and it is drawn immediately. So the count-up has exactly one reader, and a
-	 * second one is refused here. */
 	const SOURCE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 	function everyFile(dir: string): string[] {
@@ -565,10 +493,6 @@ describe('the one number in the app that moves', () => {
 			.filter((where) => where !== 'lib/shell/motion.svelte.ts')
 			.filter((where) => /\bcountUp\b/.test(readFileSync(join(SOURCE, where), 'utf8')));
 
-		// And the deck's video, which paints that one count-up frame by frame: the same number moving.
-		expect(readers).toEqual([
-			'lib/components/charts/FigureCard.svelte',
-			'lib/components/insights/deck-video.ts'
-		]);
+		expect(readers).toEqual(['lib/components/charts/FigureCard.svelte']);
 	});
 });

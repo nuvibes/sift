@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Creating a smaller copy of a file, or one that plays anywhere, always as a NEW file beside it.
-Never below 720p, the sound is copied, and an unreachable target is said before any encode."""
 
 from __future__ import annotations
 

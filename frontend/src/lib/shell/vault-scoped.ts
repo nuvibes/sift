@@ -1,8 +1,3 @@
-/*
- * Every cache whose contents the vault decides, emptied in one place when it opens or shuts.
- * Leaving a store out fails silently and unsafely, so anything caching a scoped read belongs here.
- */
-
 import { api } from '$lib/api/client';
 import { collections } from '$lib/library/collections.svelte';
 import { people, sites } from '$lib/people/people.svelte';
@@ -19,7 +14,6 @@ export function forgetVaultScopedCaches(): void {
 	tags.forget();
 }
 
-/** A wall there starts again; the panel's file is veiled or shown, closed only when gone. */
 export async function closeWhatTheVaultNowHides(): Promise<void> {
 	if (mini.wall) showing.wall?.vaultChanged(!vault.unlocked);
 	const held = mini.asset?.id;
@@ -35,7 +29,6 @@ export async function closeWhatTheVaultNowHides(): Promise<void> {
 	}
 }
 
-/** A 404 is what concealment looks like from here. */
 function isGone(error: unknown): boolean {
 	return (
 		typeof error === 'object' &&

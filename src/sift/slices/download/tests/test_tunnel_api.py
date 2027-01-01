@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel and routing endpoints, driven against the real application.
-
-The store behind them is stood in for, because what these routes decide is not what a tunnel does
-(that is tested against a real process elsewhere) but what an admin gets back: a refusal that names
-the tunnel, a 409 before there is a key to encrypt a configuration with, and a listing that carries
-a tunnel's name and health and nothing about the provider behind it.
-"""
 
 from __future__ import annotations
 
@@ -43,8 +36,6 @@ def _a_tunnel() -> TunnelView:
 
 
 class _Store:
-    """Stands in for the tunnel store. Records what it was asked, and can be told to refuse."""
-
     def __init__(self, *, refuse: str | None = None) -> None:
         self.refuse = refuse
         self.calls: list[tuple[str, object]] = []
@@ -95,8 +86,6 @@ class _Store:
         return self.exit
 
     async def stop_all(self) -> None:
-        # Shutdown calls this. A tunnel is a process, and leaving one running after the app has
-        # gone is a proxy on a loopback port with nothing left that knows about it.
         self.calls.append(("stop_all", None))
 
 
@@ -149,15 +138,10 @@ def test_a_tunnel_is_imported_named_and_never_handed_back(client: TestClient) ->
     assert listing.status_code == 200
     (row,) = listing.json()
     assert row["name"] == "Sweden" and row["up"] is True
-    # The configuration carries a private key, so nothing about the provider comes back: not the
-    # exit address, not the key, not the file.
     assert "PrivateKey" not in listing.text
 
 
 def test_the_listing_says_whether_each_tunnel_can_host_a_swap(client: TestClient) -> None:
-    """The tunnels screen draws "Can start a swap", that it can't, or "Not tried for a swap
-    yet" from one field, so all three answers have to arrive, and "not tried" as null, never as
-    false, or a tunnel nobody has tried reads as one that failed."""
     _admin(client)
     store = _store(client, _Store())
     base = _a_tunnel()
@@ -174,7 +158,6 @@ def test_the_listing_says_whether_each_tunnel_can_host_a_swap(client: TestClient
         ("t2", False),
         ("t3", None),
     ]
-    # Only the answer: nothing about the port a provider hands out is listed.
     assert all("port" not in key for row in listing.json() for key in row)
 
 
@@ -191,8 +174,6 @@ def test_a_configuration_that_will_not_work_is_refused_where_it_is_imported(
 
 
 def test_setting_up_a_tunnel_asks_for_a_password_login_first(client: TestClient) -> None:
-    """A configuration is sealed under a key that exists only after a password login, so a session
-    resumed from a cookie is asked to sign in rather than having something stored unprotected."""
     _admin(client, with_key=False)
     _store(client, _Store())
 
@@ -225,8 +206,6 @@ def test_a_tunnel_can_be_renamed_without_moving_any_site_off_it(client: TestClie
 
 
 def test_starting_a_tunnel_that_does_not_come_up_says_so(client: TestClient) -> None:
-    """Answering yes before the far end has replied would put a green control over a tunnel
-    carrying nothing, which is worse than an obviously broken one."""
     _admin(client)
     _store(client, _Store(refuse="Sweden did not connect."))
 
@@ -247,7 +226,6 @@ def test_a_tunnel_is_started_stopped_and_removed(client: TestClient) -> None:
     store = _store(client, _Store())
 
     assert client.post("/api/tunnels/t1/start", json={}).status_code == 204
-    # Off by default lets the downloads already on it finish; "now" is for stopping the bleeding.
     assert client.post("/api/tunnels/t1/stop", json={}).status_code == 204
     assert client.post("/api/tunnels/t1/stop", json={"now": True}).status_code == 204
     assert client.delete("/api/tunnels/t1").status_code == 204
@@ -260,8 +238,6 @@ def test_a_tunnel_is_started_stopped_and_removed(client: TestClient) -> None:
 def test_a_tunnel_hosting_a_swap_answers_its_switch_and_its_removal_with_the_words(
     client: TestClient,
 ) -> None:
-    """The switch and Remove are refused while the tunnel hosts a swap: a 409 with the sentence
-    the screen shows, and the tunnel left as it was."""
     from sift.kernel.tunnels import END_THE_SWAP_FIRST, TunnelHosting
 
     class _Hosting(_Store):
@@ -311,7 +287,6 @@ def test_the_routes_read_back_with_every_site_that_can_be_given_one(client: Test
     body = routes.json()
     assert body["default"] == "t1"
     assert body["sites"] == {"reddit": "direct"}
-    # The choices come with the answer, so a screen never has to keep its own list of sites.
     assert any(site["key"] == "youtube" for site in body["available"])
 
 
@@ -328,8 +303,6 @@ def test_a_site_is_pointed_at_a_way_out_and_put_back(client: TestClient) -> None
 
 
 def test_a_route_is_refused_when_either_half_names_nothing(client: TestClient) -> None:
-    """Both halves are checked. A scope naming no site stores a route nothing reads, and a route
-    naming no tunnel refuses every download from that site with nothing on screen explaining it."""
     _admin(client)
     store = _store(client, _Store())
     store.views = [_a_tunnel()]
@@ -348,9 +321,6 @@ def test_the_default_cannot_be_cleared_because_everything_follows_it(client: Tes
 def test_a_route_chosen_or_put_back_tells_every_admin_s_open_screens(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`Settings > Tunnels` and a download's choices draw where each Site's downloads go. A route
-    chosen in one window is told to every other, or another would keep the old one until it was
-    reloaded."""
     import importlib
 
     from sift.kernel.audience import EVERY_ADMIN

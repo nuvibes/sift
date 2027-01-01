@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A download whose file was deleted leads to the file when the same link lands it again.
-
-The row stays history either way. What it must not do is read as gone (struck through, leading
-nowhere) while the very file it fetched is in the library under a later row of the same link: a
-person who searches the name finds the file and is shown a row that says it is not there.
-"""
 
 from __future__ import annotations
 
@@ -51,7 +45,6 @@ async def _asset_of(db: Database, download_id: str) -> str | None:
 
 
 async def _landed_then_deleted(db: Database, service: DownloadService) -> str:
-    """A download that finished, and whose file was then deleted (the key sets the row's NULL)."""
     first = await _row(db)
     landed = await _asset(db)
     await service.mark_done(first, asset_id=landed, site=None, username=None, filename=_NAME)
@@ -74,7 +67,6 @@ async def test_the_same_link_landing_the_same_file_again_gives_the_old_row_that_
 async def test_a_different_file_from_the_same_link_leaves_the_old_row_gone(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """A link whose contents change lands a different name; the old row never fetched that."""
     first = await _landed_then_deleted(temp_db, download_service)
     again = await _row(temp_db)
     other = await _asset(temp_db)
@@ -99,9 +91,6 @@ async def test_the_same_name_from_another_link_leaves_the_old_row_gone(
 async def test_the_step_gives_the_rows_from_before_their_files(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """Version 36, over rows written before the job kept them: the same link and the same name.
-
-    The service is asked for only so the library's tables are built."""
     del download_service
     kept = await _asset(temp_db)
     gone = await _row(temp_db, state="done", filename=_NAME)

@@ -1,10 +1,3 @@
-/** What the anchored-globals gate refuses.
- *
- * `scripts/check_anchored_globals.js` holds every component's `:global` rules to
- * `scripts/lib/anchored-globals.js`; each case here is two or three components written for the
- * purpose.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { againstKnown, looseGlobals } from '../../../scripts/lib/anchored-globals.js';

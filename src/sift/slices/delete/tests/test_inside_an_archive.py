@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture that lives inside an archive: a delete never says it did what it did not.
-
-Sift does not rewrite a person's archive, so Delete from disk is refused for one, in words that
-say what works instead, and nothing is touched. Remove from Sift works, and is written where the
-scan reads it, or the next scan would bring the picture back under a new id. The scan's half is
-asserted in `library_roots/tests/test_archive_member_removed.py`, against a real scan.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +31,6 @@ async def add_member(
     source: str = "accepted.png",
     folder_id: str | None = None,
 ) -> Ingested:
-    """A real picture written into a real ZIP, indexed as a scan indexes a member of one."""
     target = library.path / archive
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (CORPUS / source).read_bytes()
@@ -74,11 +66,6 @@ async def test_a_disk_delete_of_a_member_is_refused_and_nothing_changes(
     managed: Library,
     admin: Viewer,
 ) -> None:
-    """The copy pulled out into the cache must not go while the press says it worked.
-
-    The picture is read out into the cache first, so there IS a writable copy for a delete to be
-    fooled by; it stays, the archive is byte for byte what it was, the file is still in Sift, and
-    no History line claims a delete."""
     added = await add_member(managed, content_store, settings)
     location = (await content_store.locations(added.asset.id))[0]
     cached = await content_store.path_of(location)
@@ -110,7 +97,6 @@ async def test_removing_a_member_from_sift_is_remembered_for_the_scan(
     managed: Library,
     admin: Viewer,
 ) -> None:
-    """Gone from Sift, the archive untouched, the scan told, and History says which it was."""
     added = await add_member(managed, content_store, settings)
     archive = (managed.path / "shoot.zip").read_bytes()
 
@@ -139,8 +125,6 @@ async def test_an_ordinary_file_removed_from_sift_is_remembered_for_the_scan(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """An ordinary file stays out of the next scan as a picture in an archive does, written in the
-    same memory with its identity, so a moved copy is known too. Try again brings it back."""
     added = await add_file(managed, "clip.mp4")
 
     await deleter.remove(added.asset.id, mode="sift", actor=admin)
@@ -166,7 +150,6 @@ async def test_a_selection_deletes_the_ordinary_file_and_refuses_the_member(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """One refusal does not stop the rest, and the counts say which went, in the archive's words."""
     member = await add_member(managed, content_store, settings)
     loose = await add_file(managed, "clip.mp4")
     archive = (managed.path / "shoot.zip").read_bytes()
@@ -230,8 +213,6 @@ async def test_a_folder_delete_leaves_the_pictures_of_an_archive_with_it(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The loose file goes; the archive is not Sift's to change, so its pictures stay in Sift and
-    the folder stays standing, which the answer says."""
     folder = await deleter._library.upsert_folder(managed.root.id, "sets")
     member = await add_member(
         managed, content_store, settings, archive="sets/shoot.zip", folder_id=folder.id
@@ -255,8 +236,6 @@ async def test_a_file_whose_identity_was_never_taken_is_remembered_by_its_place(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """A row still waiting to be brought forward holds a whole-file digest, which a scan never
-    takes: no identity is written for it, so no other file is mistaken for it."""
     added = await add_file(managed, "clip.mp4")
     await temp_db.execute("UPDATE assets SET identity_version = 0 WHERE id = ?", (added.asset.id,))
 

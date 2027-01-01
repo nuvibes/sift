@@ -1,22 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""This pass's switches, global to the install; switching one off stops the pass and undoes
-nothing."""
 
 from __future__ import annotations
 
 from sift.kernel.settings_registry import register_setting
 
-#: The master over the key below; on by default since reading names opens no file.
 SCAN_KEY = "suggestions.scan"
 
 FILE_FROM_FILENAMES_KEY = "suggestions.file_from_filenames"
 
-#: Separate because it is the one part of the pass that opens a file.
 READ_METADATA_KEY = "suggestions.read_metadata"
 
 
 def register() -> None:
-    # Retired into the suggestions task's When; the key stays as a name the switchboard asks by.
     register_setting(
         key=READ_METADATA_KEY,
         scope="app",
@@ -36,7 +31,6 @@ def register() -> None:
         scope="app",
         default=True,
         section="Importing",
-        # The gate allows six words of label and twenty of help.
         label="Add usernames from filenames",
         disclosure=(
             "If you turn this off, your existing Sites and usernames stay. This doesn't slow"

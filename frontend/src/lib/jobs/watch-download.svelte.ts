@@ -1,12 +1,8 @@
-/* Following one long download from a screen that may be closed and reopened while it runs. */
-
 import { accountTurn } from '$lib/shell/account-scoped';
 import { api } from '$lib/api/client';
 import { isFinished } from '$lib/jobs/queue.svelte';
 import type { components } from '$lib/api/schema';
 
-/** How often a run is asked how far it has got. Fast enough to look live, slow enough not to be a
- *  second load on a machine that is already busy. */
 const WATCH_EVERY = 2000;
 
 type JobRow = Pick<
@@ -14,7 +10,6 @@ type JobRow = Pick<
 	'id' | 'state' | 'progress' | 'note' | 'position'
 >;
 
-/** One job's progress, or null when the queue does not list it any more. */
 export async function jobProgress(
 	type: string,
 	jobId: string
@@ -38,8 +33,6 @@ export async function jobProgress(
 		: null;
 }
 
-/** A job of this kind that has not ended, with the state the queue last gave it, or null. */
-/* Not exported: the watch in this file is the only caller. */
 async function jobToFollow(
 	type: string
 ): Promise<{ id: string; state: string; progress: number } | null> {
@@ -50,10 +43,8 @@ async function jobToFollow(
 	return job ? { id: job.id, state: job.state, progress: job.progress } : null;
 }
 
-/** The states a job is in before anything has picked it up. */
 const WAITING_STATES: readonly string[] = ['queued', 'blocked'];
 
-/** The wait, with its place in the line where the server gave one. */
 export function sayWaiting(position: number | null): string {
 	if (position === null) return 'Waiting to start';
 	if (position === 1) return 'Next to start';
@@ -62,42 +53,30 @@ export function sayWaiting(position: number | null): string {
 }
 
 export class DownloadWatch {
-	/** The job being followed, or null when nothing is running. */
 	jobId = $state<string | null>(null);
 	fraction = $state(0);
-	/** What is being fetched, in words, from the job's own note. */
 	note = $state<string | null>(null);
-	/** What happened, kept after the run ends. */
 	outcome = $state<string | null>(null);
-	/** The state the queue last gave the job being followed, or null when nothing is followed. */
 	state = $state<string | null>(null);
 
-	/* Which watcher is the live one. */
 	#generation = 0;
 
 	constructor(
-		/** The job kind, as the queue knows it. */
 		private readonly type: string,
-		/** What to say and do when it ends, however it ended. */
 		private readonly finished: () => Promise<string>,
-		/** What to say when following it became impossible. */
 		private readonly lost = "Sift couldn't show the download's progress here. Open Activity to follow the download."
 	) {}
 
-	/** Whether there is a download to draw a bar for. */
 	get running(): boolean {
 		return this.jobId !== null;
 	}
 
-	/** Where it is in the line, or null while nothing is being followed or nothing said. */
 	position = $state<number | null>(null);
 
-	/** Whether it has not been picked up yet, so the fraction means nothing. */
 	get waiting(): boolean {
 		return this.jobId !== null && WAITING_STATES.includes(this.state ?? '');
 	}
 
-	/** Where the download has got to, in the words a screen puts beside the bar. */
 	get status(): string {
 		if (this.waiting) return sayWaiting(this.position);
 		const percent = Math.round(this.fraction * 100);
@@ -105,7 +84,6 @@ export class DownloadWatch {
 		return `${percent}%: ${what}`;
 	}
 
-	/** Follow a run just started here. */
 	follow(jobId: string, state = 'queued', progress = 0): void {
 		this.jobId = jobId;
 		this.state = state;
@@ -117,18 +95,12 @@ export class DownloadWatch {
 		void this.#watch(this.#generation, jobId);
 	}
 
-	/** Pick up a run already going. Safe to call on every mount: one already being followed is left
-	 *  alone, so several screens opening does not mean several watchers. */
 	async resume(): Promise<void> {
 		if (this.jobId) return;
 		const found = await jobToFollow(this.type).catch(() => null);
-		// Checked again: the read above is a round trip, and a run started while it was in flight
-		// is the one to follow.
-		// With the figure that read gave, so a run picked up mid-way never shows 0% first.
 		if (found && !this.jobId) this.follow(found.id, found.state, found.progress);
 	}
 
-	/** Something outside failed to even start it. */
 	couldNotStart(why: string): void {
 		this.#generation += 1;
 		this.jobId = null;
@@ -141,7 +113,6 @@ export class DownloadWatch {
 		for (;;) {
 			await new Promise((resume) => setTimeout(resume, WATCH_EVERY));
 			if (mine !== this.#generation) return;
-			// The session ended: let go, so the next one picks the job up again (`resume`).
 			if (turn !== accountTurn()) {
 				this.jobId = null;
 				this.state = null;

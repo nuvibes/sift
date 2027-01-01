@@ -1,6 +1,3 @@
-/* The chart primitives: what each draws from its figures, the order and paint of its marks, the
- * words it says for them, and the looks that matter read off its compiled stylesheet. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type Component } from 'svelte';
 
@@ -41,7 +38,6 @@ function draw<Props extends Record<string, unknown>>(
 	return host;
 }
 
-/** Three bars, as the bar chart's own tests draw. */
 function bars() {
 	return [
 		{ label: 'Mon', parts: [{ series: 'video', value: 20 }] },
@@ -50,7 +46,6 @@ function bars() {
 	];
 }
 
-/** The tooltip on screen, once it is up. */
 async function bubble(): Promise<HTMLElement> {
 	let found: HTMLElement | null = null;
 	await vi.waitFor(() => {
@@ -61,7 +56,6 @@ async function bubble(): Promise<HTMLElement> {
 	return found as unknown as HTMLElement;
 }
 
-/** A tooltip read as its lines: the label, then each part of the detail under it. */
 function lines(tip: HTMLElement): string[] {
 	const detail = tip.querySelector('.detail');
 	const parts = detail ? [...detail.querySelectorAll('.part-words')] : [];
@@ -78,7 +72,6 @@ function key(target: Element, name: string) {
 	flushSync();
 }
 
-/** The chart's one tab stop, focused as a keyboard arrives on it. */
 function arrive(stop: HTMLElement): HTMLElement {
 	stop.focus();
 	flushSync();
@@ -110,7 +103,6 @@ describe('the palette', () => {
 		expect([0, 10, 20, 40, 600].map(level)).toEqual([0, 1, 1, 2, 3]);
 		expect(LEVEL_PAINT[1]).toBe(SHADES[2]);
 		expect(LEVEL_PAINT[3]).toBe(SHADES[0]);
-		/* One day alone is the most of what there is. */
 		expect(levels([5])(5)).toBe(3);
 	});
 
@@ -175,8 +167,6 @@ describe('a bar chart', () => {
 	});
 
 	it('stands every bar on one baseline, the ones under an unlabelled tick too', () => {
-		/* Past sixteen bars only every other tick is labelled. An empty tick with no height of its
-		   own would give its bar that room and stand it lower than its labelled neighbours. */
 		const many = Array.from({ length: 24 }, (_one, hour) => ({
 			label: String(hour).padStart(2, '0'),
 			parts: [{ series: 'video', value: hour + 1 }]
@@ -223,7 +213,6 @@ describe('a bar chart', () => {
 			'Viewed'
 		]);
 		arrive(plot);
-		/* Arriving points at the first bar; its tooltip is its parts, a swatch and figure each. */
 		expect(lines(await bubble())).toEqual(['Mon', 'Videos 20 min', 'Pictures 10 min']);
 		expect(document.querySelectorAll('[role="tooltip"] .swatch')).toHaveLength(2);
 		expect(plot.getAttribute('aria-label')).toBe('Viewed: Mon, Videos 20 min, Pictures 10 min');
@@ -271,7 +260,6 @@ describe('a share bar', () => {
 
 describe('a ranked list', () => {
 	type NamedRow = { name: string; value: number; said: string };
-	/* The list is generic over its row, so the test names the row it hands in. */
 	const RankedPeople = RankedList<NamedRow>;
 	const name = createRawSnippet((row: () => NamedRow) => ({
 		render: () => `<a href="/people/x">${row().name}</a>`
@@ -296,7 +284,6 @@ describe('a ranked list', () => {
 		applyStyles(rankedSource, items[0]);
 		const share = getComputedStyle(items[0].querySelector('.share') as HTMLElement);
 		expect(share.position).toBe('absolute');
-		/* Painted from the palette, as every chart's marks are, never a colour of its own. */
 		expect((items[0].querySelector('.share') as HTMLElement).style.backgroundColor).toBe(BEHIND);
 		expect(words(items[0].querySelector('.figure'))).toBe('1 hour');
 	});
@@ -324,7 +311,6 @@ describe('a ranked list', () => {
 
 describe('a heat-map', () => {
 	it('puts each day in its weekday row and its week column, Monday at the top', () => {
-		/* The first fixture day falls on a Wednesday. */
 		const days = ['2026-09-02', '2026-09-03', '2026-09-07'].map((day, at) => ({
 			day,
 			value: at * 10
@@ -389,7 +375,6 @@ describe('pointing and letting go', () => {
 		const plot = arrive(chart.querySelector('.plot') as HTMLElement);
 		key(plot, 'End');
 		expect(lines(await bubble())).toEqual(['Thu', '0 min']);
-		/* A key that is not a way along the chart moves nothing. */
 		key(plot, 'a');
 		expect(lines(await bubble())[0]).toBe('Thu');
 	});

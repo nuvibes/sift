@@ -1,11 +1,8 @@
 <script lang="ts" module>
-	/* One line of a log, as `Settings > Tasks and Activity > Logs` draws it: the time, the
-	 * level, which log it is from where there are two, and the line. */
 	import type { components } from '$lib/api/schema';
 
 	type LogLine = components['schemas']['LogLine'];
 
-	/** One raw record as an object, or null where the line is not one. */
 	export function record(raw: string): Record<string, unknown> | null {
 		try {
 			const held: unknown = JSON.parse(raw);
@@ -16,7 +13,6 @@
 		}
 	}
 
-	/** The fields a record carries beyond its time, its level and its name, as `[key, value]`. */
 	export function fields(raw: string): [string, string][] {
 		const one = record(raw);
 		if (!one) return [];
@@ -25,7 +21,6 @@
 			.map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]);
 	}
 
-	/** The same fields as one string, `key=value` apart by two spaces: what the narrowing reads. */
 	export function rest(raw: string): string {
 		if (!record(raw)) return raw;
 		return fields(raw)
@@ -39,7 +34,6 @@
 <script lang="ts">
 	interface Props {
 		line: LogLine;
-		/** The time as the column shows it: the clock time under its day's heading. */
 		at: string;
 		from?: string;
 	}
@@ -70,14 +64,11 @@
 </p>
 
 <style>
-	/* Three columns, and the third wraps. The time and the level stay one line each at the top
-	   of their row, so a taller row still reads left to right from its time. */
 	.line {
 		--log-time: 14ch;
 		scroll-snap-align: start;
 		display: grid;
 		grid-template-columns: var(--log-time) 4.5rem minmax(0, 1fr);
-		/* The whole width of the list. */
 		max-inline-size: none;
 		align-items: start;
 		gap: var(--space-2);
@@ -98,13 +89,10 @@
 		white-space: nowrap;
 	}
 
-	/* Every digit one width, so the column measured above holds any time. */
 	.when {
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The line itself: wraps at the spaces between fields first, and inside a value only where
-	   one value alone is wider than the column. */
 	.said {
 		min-inline-size: 0;
 		overflow-wrap: anywhere;
@@ -115,13 +103,10 @@
 		color: var(--sift-ink);
 	}
 
-	/* A line that is not a record (a traceback, a line another writer left) has no name to stand
-	   out: it reads as it was written. */
 	.what.raw {
 		font-weight: inherit;
 	}
 
-	/* The key quieter than its value, so the eye lands on the values when it scans a field list. */
 	.key {
 		color: var(--sift-ink-3);
 	}
@@ -135,15 +120,11 @@
 		color: var(--sift-warn);
 	}
 
-	/* The TEXT red, not the fill. The fill is a background colour and does not clear the contrast
-	   floor for words on its own tint, which on a log is every word somebody is reading. */
 	.bad .level,
 	.bad .what {
 		color: var(--sift-bad-text);
 	}
 
-	/* A phone: the time and the level head the row and the line takes the whole width under
-	   them, since a third of a phone's width would wrap a request into a column of single words. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.line {
 			grid-template-columns: var(--log-time) minmax(0, 1fr);

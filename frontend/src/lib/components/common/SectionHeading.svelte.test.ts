@@ -1,13 +1,3 @@
-/*
- * The group heading: its outline, its anchor, the control beside it, and, the part that is easy to
- * get wrong without anything saying so, which groups get the hairline.
- *
- * The hairline is decided by the component's own stylesheet, and the unit environment applies no
- * stylesheet. So the rule is read out of the COMPILED component rather than restated here: the
- * selector the browser will run is taken from what Svelte produced for this file, its scoping hash
- * is dropped, and the headings mounted below are asked whether it matches them. A test that wrote
- * its own copy of the selector would pass while the component's drifted.
- */
 import { compile } from 'svelte/compiler';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,7 +24,6 @@ function draw(target: Element, props: Record<string, unknown> = {}, text = 'Grou
 	return target.lastElementChild as HTMLElement;
 }
 
-/** The selector that SHOWS the rule, exactly as compiled, less its scoping class. */
 function ruleShownBy(): string {
 	const css = compile(source, { filename: 'SectionHeading.svelte', css: 'external' }).css?.code;
 	if (!css) throw new Error('the component compiled to no stylesheet');
@@ -87,8 +76,6 @@ describe('a heading that is a way onwards', () => {
 		const link = block.querySelector('h3 a.heading-link') as HTMLAnchorElement;
 		expect(link.getAttribute('href')).toBe('/browse?like=one');
 		expect(link.textContent).toBe('Similar');
-		/* A browser underlines a link and paints it blue before any rule of ours; the unit
-		   environment does neither, so that default is put in first for the rule to beat. */
 		const browser = document.createElement('style');
 		browser.textContent = 'a { text-decoration: underline; color: rgb(0, 0, 238); }';
 		document.head.prepend(browser);
@@ -122,8 +109,6 @@ describe('the hairline between groups', () => {
 		page.className = 'section-stack';
 		document.body.append(page);
 
-		/* The shapes a pane really has: a group whose heading is inside a wrapper, a later group
-		   nested one level deeper, and a heading standing directly beside a previous one. */
 		const first = document.createElement('section');
 		const deeper = document.createElement('div');
 		const later = document.createElement('section');
@@ -146,8 +131,6 @@ describe('the hairline between groups', () => {
 		page.className = 'section-stack';
 		document.body.append(page);
 
-		/* A feature's switch and its rows straight under the title, then a headed group: the
-		   heading opens the SECOND group and wears the line. A paragraph alone is the page's lede. */
 		const lede = document.createElement('p');
 		lede.className = 'lede';
 		const pane = document.createElement('div');
@@ -194,8 +177,6 @@ describe('the hairline between groups', () => {
 		page.className = 'section-stack';
 		document.body.append(page);
 
-		/* A parent heading with its groups in blocks after it: the first group's heading sits
-		   right under the parent and takes no line; the second group's heading does. */
 		const section = document.createElement('section');
 		page.append(section);
 		draw(section, {}, 'Parent');
@@ -211,7 +192,6 @@ describe('the hairline between groups', () => {
 		expect(drawn(first)).toBe(false);
 		expect(drawn(second)).toBe(true);
 
-		// A heading standing straight after another, with nothing between, is the same pairing.
 		const other = document.createElement('div');
 		other.className = 'section-stack';
 		document.body.append(other);
@@ -231,8 +211,7 @@ describe('the hairline between groups', () => {
 
 describe('a subheading, the heading over a block inside a group', () => {
 	it('is drawn one step down the scale from the group heading, in the same face and weight', () => {
-		/* Read from the compiled rules: a shorthand holding a variable, then a longhand after it, is
-		   resolved by a browser and left blank by the unit environment. */
+		// quirk: jsdom leaves a shorthand that holds a variable blank, even with a longhand after it
 		const css = compile(source, { filename: 'SectionHeading.svelte', css: 'external' })
 			.css!.code.replace(/\/\*[\s\S]*?\*\//g, '')
 			.replace(/\.svelte-[\w-]+/g, '');
@@ -251,8 +230,6 @@ describe('a subheading, the heading over a block inside a group', () => {
 			.filter((rule) => rule.selector === 'h3')
 			.map((rule) => rule.body)
 			.join(';');
-		/* The rung's own token, the body's size in the display face at the heading's weight
-		   (`app.css`); `heading-rungs.test.ts` holds a form card's title to the same one. */
 		expect(sub).toContain('font: var(--text-h3)');
 	});
 });

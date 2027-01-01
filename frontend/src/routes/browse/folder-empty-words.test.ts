@@ -1,5 +1,3 @@
-/* An open folder whose wall comes back empty names the search or filters that emptied it, as the
- * tile wall does, before saying the folder holds nothing to see. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 

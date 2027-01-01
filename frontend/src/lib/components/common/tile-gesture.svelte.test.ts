@@ -1,6 +1,3 @@
-/* Press and hold to select, proved: each case is a way the gesture fails unreported. A hold ends
- * in a click, which must not also open the tile it picked. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Selection } from './selection.svelte';
@@ -8,7 +5,6 @@ import { PRESS_HOLD_MS, TileGesture } from './tile-gesture.svelte';
 
 const ORDER = ['a', 'b', 'c', 'd'];
 
-/** A pointer event jsdom constructs (a MouseEvent); the cue tests dispatch through an element. */
 function pointer(type: string, init: Partial<PointerEvent> = {}): MouseEvent {
 	return new MouseEvent(type, {
 		bubbles: true,
@@ -35,7 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	gesture.pressEnd();
-	/* And let go: only a pointerup removes the sweep's window listeners, or they leak onward. */
 	window.dispatchEvent(pointer('pointerup'));
 	tile.remove();
 	vi.useRealTimers();
@@ -78,7 +73,6 @@ describe('not holding', () => {
 	});
 
 	it('gives up when the pointer wanders off, which is a drag', () => {
-		// A drag that also selected would pick things up by accident.
 		tile.dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }));
 		window.dispatchEvent(pointer('pointermove', { clientX: 140, clientY: 100 }));
 		vi.advanceTimersByTime(PRESS_HOLD_MS);
@@ -87,7 +81,6 @@ describe('not holding', () => {
 	});
 
 	it('forgives a hand that is not perfectly still', () => {
-		// The slop radius, for hands that are not steady.
 		tile.dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }));
 		window.dispatchEvent(pointer('pointermove', { clientX: 103, clientY: 102 }));
 		vi.advanceTimersByTime(PRESS_HOLD_MS);
@@ -128,7 +121,6 @@ describe('the click that follows a hold', () => {
 		vi.advanceTimersByTime(PRESS_HOLD_MS);
 		gesture.clicked('b', pointer('click'));
 
-		// Now it toggles, as a click on a selection, not the hold's tail.
 		gesture.clicked('b', pointer('click'));
 		expect(selection.count).toBe(0);
 	});
@@ -143,13 +135,10 @@ describe('Escape lets go of the selection', () => {
 	});
 
 	it('says it did nothing when there was nothing to let go of', () => {
-		// Escape belongs to everything else while nothing is picked.
 		expect(gesture.escaped()).toBe(false);
 	});
 
 	it('leaves the selection alone when something nearer already answered the key', () => {
-		/* Escape closes the innermost thing: a portalled menu has already closed, so `defaultPrevented`
-		 * says the window must leave the selection alone. */
 		selection.toggle('a');
 		const answered = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
 		answered.preventDefault();
@@ -165,7 +154,6 @@ describe('Escape lets go of the selection', () => {
 
 describe('tearing down', () => {
 	it('takes its window listeners with it', () => {
-		// A leaked pair would hold the tile for the rest of the session.
 		const remove = vi.spyOn(window, 'removeEventListener');
 		tile.dispatchEvent(pointer('pointerdown'));
 		gesture.pressEnd();
@@ -175,7 +163,6 @@ describe('tearing down', () => {
 	});
 
 	it('removes the same function it added, or nothing ever comes off', () => {
-		// A method passed straight to addEventListener can never be removed.
 		const added: unknown[] = [];
 		vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: unknown) => {
 			if (type === 'pointermove') added.push(fn);
@@ -190,9 +177,7 @@ describe('tearing down', () => {
 	});
 });
 
-/* The sweep, with the layout stubbed: this proves the rule, a real mouse is a hand check. */
 describe('sweeping across tiles after a hold', () => {
-	/** Stand in for the layout: whatever id the next move should land on. */
 	function under(id: string | null) {
 		const row = id === null ? null : Object.assign(document.createElement('div'), {});
 		if (row && id) row.setAttribute('data-tile-id', id);
@@ -214,11 +199,9 @@ describe('sweeping across tiles after a hold', () => {
 
 		under('d');
 		move(300);
-		// A RUN, not the two ends: 'c' was crossed and belongs to it.
 		expect([...selection.ordered(ORDER)]).toEqual(['b', 'c', 'd']);
 	});
 
-	/* The native drag refused while sweeping; jsdom cannot start one, so the window is proved. */
 	it('refuses the native drag a sweep looks like, while one is running', () => {
 		const dragged = () => {
 			const event = new Event('dragstart', { bubbles: true, cancelable: true });
@@ -226,7 +209,6 @@ describe('sweeping across tiles after a hold', () => {
 			return event.defaultPrevented;
 		};
 
-		// Before anything is held, a drag is a drag and nothing interferes with it.
 		expect(dragged()).toBe(false);
 
 		hold();
@@ -234,13 +216,11 @@ describe('sweeping across tiles after a hold', () => {
 		move(300);
 		expect(dragged()).toBe(true);
 
-		// Given back on pointerup, so a wall can drag again.
 		window.dispatchEvent(pointer('pointerup', { clientX: 300, clientY: 100 }));
 		expect(dragged()).toBe(false);
 	});
 
 	it("does not reach the tile's own handler while a sweep is running", () => {
-		/* Capture phase and stopPropagation, so no drag payload is built. */
 		const built = vi.fn();
 		tile.addEventListener('dragstart', built);
 
@@ -258,7 +238,6 @@ describe('sweeping across tiles after a hold', () => {
 		move(300);
 		under('c');
 		move(200);
-		// Coming back unpicks the overshoot.
 		expect([...selection.ordered(ORDER)]).toEqual(['b', 'c']);
 	});
 
@@ -267,7 +246,6 @@ describe('sweeping across tiles after a hold', () => {
 		vi.advanceTimersByTime(PRESS_HOLD_MS - 50);
 		under('d');
 		move(300);
-		// Before the hold a moving pointer is a drag or a scroll, and it CANCELS the press.
 		expect(selection.count).toBe(0);
 	});
 
@@ -291,7 +269,6 @@ describe('sweeping across tiles after a hold', () => {
 	});
 });
 
-/* A sweep is not a drag: the flag the grid refuses the drag on. */
 describe('a sweep is not a drag', () => {
 	it('says it is sweeping only between the hold and letting go', () => {
 		expect(gesture.sweeping).toBe(false);
@@ -307,7 +284,6 @@ describe('a sweep is not a drag', () => {
 	});
 });
 
-/* A second sweep while something is picked starts a run, not a drag. */
 describe('sweeping again while something is already picked', () => {
 	function under(id: string | null) {
 		const row = id === null ? null : document.createElement('div');
@@ -319,7 +295,6 @@ describe('sweeping again while something is already picked', () => {
 		window.dispatchEvent(pointer('pointermove', { clientX: x, clientY: 100 }));
 	}
 
-	/** Something picked somewhere else on the wall, which is what puts the bar up. */
 	beforeEach(() => {
 		selection.toggle('a');
 	});
@@ -329,13 +304,11 @@ describe('sweeping again while something is already picked', () => {
 		under('d');
 		move(300);
 
-		// A second run adds to the selection.
 		expect([...selection.ordered(ORDER)]).toEqual(['a', 'b', 'c', 'd']);
 	});
 
 	it('waits for the pointer to leave the tile, so a plain click is still a plain click', () => {
 		tile.dispatchEvent(pointer('pointerdown'));
-		// The press alone picks nothing.
 		expect([...selection.ordered(ORDER)]).toEqual(['a']);
 
 		tile.dispatchEvent(pointer('pointerup'));
@@ -344,7 +317,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('does not toggle the tile it started on back out on the way up', () => {
-		// The press's click is the gesture's, as after a hold.
 		tile.dispatchEvent(pointer('pointerdown'));
 		under('d');
 		move(300);
@@ -355,7 +327,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('UNPICKS what it crosses when the run began on a tile that was picked', () => {
-		/* Pressed on a picked tile, the run removes and leaves 'a'. */
 		selection.toggle('b');
 		expect([...selection.ordered(ORDER)]).toEqual(['a', 'b']);
 
@@ -367,7 +338,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('takes an unpick run back onto the selection that was on screen', () => {
-		/* `beginRun` sets the direction and takes no step, so one Ctrl+Z undoes the whole run. */
 		selection.toggle('b');
 		tile.dispatchEvent(pointer('pointerdown'));
 		under('d');
@@ -389,7 +359,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('puts back what an unpick run overshot, which is the other half of the same rule', () => {
-		// Back to 'c': 'd' returns to picked.
 		selection.toggle('b');
 		selection.toggle('c');
 		selection.toggle('d');
@@ -405,7 +374,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('lets go of the direction when the hand is lifted', () => {
-		// Letting go closes the run; the next shift-click adds.
 		selection.toggle('b');
 		tile.dispatchEvent(pointer('pointerdown'));
 		under('d');
@@ -418,7 +386,6 @@ describe('sweeping again while something is already picked', () => {
 	});
 
 	it('refuses the native drag from the PRESS, not from the first move', () => {
-		// Armed at the press, before a drag pre-empts the moves.
 		const event = new Event('dragstart', { bubbles: true, cancelable: true });
 		tile.dispatchEvent(pointer('pointerdown'));
 		tile.dispatchEvent(event);
@@ -434,7 +401,6 @@ describe('sweeping again while something is already picked', () => {
 		tile.dispatchEvent(event);
 
 		expect(event.defaultPrevented).toBe(false);
-		// And it picks nothing on the way: an Alt press is the drag and only the drag.
 		under('d');
 		move(300);
 		expect([...selection.ordered(ORDER)]).toEqual(['a']);
@@ -444,7 +410,6 @@ describe('sweeping again while something is already picked', () => {
 		tile.dispatchEvent(pointer('pointerdown'));
 		vi.advanceTimersByTime(PRESS_HOLD_MS * 2);
 
-		// `only` is the hold's call, and over a selection of forty it drops thirty-nine.
 		expect([...selection.ordered(ORDER)]).toEqual(['a']);
 		expect(tile.hasAttribute('data-holding'), 'nothing is being counted').toBe(false);
 	});

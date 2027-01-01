@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The odd files out of a folder: the ones whose faces hold none of the folder's leading group.
-
-Counted and paged by the store, so a folder of any size hands back a page of ids and a number,
-never its whole list. Which files a folder holds is the kernel's answer, and only of those the
-viewer is shown: no other is counted, named, or lends its group or its face.
-"""
 
 from __future__ import annotations
 
@@ -16,12 +10,6 @@ from sift.kernel.attribution import OddFilesOut
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
-# One statement, so a folder's files are walked once however much is asked of them. A row is one of:
-# `looked`, how many of a folder's files a look for faces has finished with, found somebody or not
-# (a row in `face_scans` says so); `group`, one open group of faces nobody is named on, by how many
-# of the folder's files it is in, with one face to draw, the leading one placed first; `odd`, one
-# file with a face and none in that group. The first odd file comes with any page, so a page past
-# the end still says how many there are.
 _ODD_FILES_OUT = splice(
     """
 WITH held AS MATERIALIZED ({{FILES}}),
@@ -67,8 +55,6 @@ SELECT 'odd', folder, id, files, place, NULL
 async def odd_files_out(
     database: Database, viewer: Viewer, folder_ids: Sequence[str], *, limit: int, offset: int = 0
 ) -> dict[str, OddFilesOut]:
-    """One page of each folder's odd files out, how many there are, and how many of its files were
-    looked at; every folder a key."""
     found = {one: OddFilesOut() for one in folder_ids}
     if not found:
         return found

@@ -1,21 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a file's own name for where it came from, and a folder's for whose username it is.
-
-Two readers and two postures, and the difference between them is the whole design.
-
-**A filename shape applies itself.** It is the narrowest reader in the slice (one shape, both
-halves present, in one order), and its known false reads are rare. Each of them is refused here,
-by name, because a reader whose known failures are fixed at the reader is worth more than a queue
-of forty cards nobody can check by eye.
-
-**A folder shape only ever asks.** `<username> (Coomer)` can reach many more files and rests on
-one person's filing habit rather than on a tool's signature, so it makes a claim and the board
-answers it.
-
-What neither of them writes is a PERSON. A username is what a site calls somebody, and one name
-can be a username on several different sites together, so a username is evidence of where a file
-came from and never of who is in it.
-"""
 
 from __future__ import annotations
 
@@ -27,9 +10,6 @@ from typing import Any
 
 import pytest
 
-# Imported for its side effect: the workbench slice registers the ledger's table, which a username
-# arriving is now written to (`catalog._seed_username_on`). `temp_db.initialize_schema()` creates
-# only what is registered, so without this the table would depend on import order in the worker.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import (
     MADE_BY_A_PERSON,
@@ -69,8 +49,6 @@ from sift.slices.suggestions.tests.conftest import (
 from sift.slices.workbench.store import Store as DecisionStore
 from sift.testing.fixtures import hide
 
-#: The receipts this pass wrote, and not the ledger's other rows. A pass that makes a username now
-#: writes its arrival as well (`catalog._seed_username_on`), under the ledger's own queue word.
 _RECEIPTS = "SELECT id, title, payload FROM workbench_decisions WHERE queue <> 'ledger'"
 
 
@@ -87,7 +65,6 @@ async def recording(
     preferences: FakePreferences,
     decisions: DecisionStore,
 ) -> SuggestionService:
-    """The service as the application builds it, writing a receipt for every decision."""
     return SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
     )
@@ -103,13 +80,6 @@ async def filings_of(db: Database, asset_id: str) -> list[tuple[str, str | None]
 async def history_of(
     db: Database, access: Repository, asset_id: str, viewer: Viewer
 ) -> list[Event]:
-    """One file's own pane, read the way the route reads it.
-
-    `final_queues` is empty, which is the kernel's documented default and is the safe direction: it
-    offers an Undo the workbench would then refuse. The filename pile is reversible, so what this
-    proves is the same either way, and naming the queue here would be this test holding a copy of
-    the registry's answer.
-    """
     return await history_of_asset(db, access, viewer, asset_id)
 
 
@@ -129,28 +99,18 @@ async def posts_of(db: Database, asset_id: str) -> list[str | None]:
 
 
 class TestTheShapeNamesTheSite:
-    """The reader: what a signature says, and what it refuses to say."""
-
     def test_it_reads_the_site_the_handle_and_the_number(self) -> None:
-        """The whole shape, and the site comes from the SHAPE rather than from the username."""
         found = posted_in_filename("orla_fennimore_3141592653_2718281828459045235_56432312663.jpg")
         assert found is not None
         assert found.site == "Instagram"
         assert found.number == "56432312663"
 
     def test_the_handle_keeps_its_own_spelling(self) -> None:
-        """RAW, because a folded username is not an address.
-
-        `username_in_filename` answers `orla fennimore`, which is right for matching a username
-        against a person and wrong for creating a username, so the username reader keeps the
-        spelling.
-        """
         found = posted_in_filename("orla_fennimore_3141592653_2718281828459045235_56432312663.jpg")
         assert found is not None
         assert found.username == "orla_fennimore"
 
     def test_a_handle_that_ends_in_separators_keeps_them(self) -> None:
-        """One separator goes to the timestamp and no more. A trailing underscore is real."""
         found = posted_in_filename("talia_brandt___3141592653_2718281828459045235_43000012.jpg")
         assert found is not None
         assert found.username == "talia_brandt__"
@@ -158,22 +118,12 @@ class TestTheShapeNamesTheSite:
     @pytest.mark.parametrize(
         "filename",
         [
-            # Three false reads, by shape.
-            #
-            # A hash on the end, so the shape does not close, and a username `ivo` out of it would
-            # be a `6` stripped off `ivo6`, which is a guess about where a word ends rather than a
-            # reading of what a tool wrote.
             "161803398_2718281828459045270_4815162342_7c1d2e3f4a5b6_ivo6_2_7c1d2e3f4a5b7.mov",
-            # A downloader's own brand where the username goes, and only two numbers after it.
             "SaveInsta.App - 2718281828459045209_314159265.mp4",
             "SaveInsta.App_-_2718281828459045555_2718281828_7c1d2e3f4a5b8.mp4",
-            # The right count of numbers in the wrong order: the username number before the post id.
             "reya_solberg_3141592653_56432312663_2718281828459045235.jpg",
-            # A post id that is not nineteen digits, which is not this tool's shape.
             "reya_solberg_3141592653_304648327269533_56432312663.jpg",
-            # Nothing machine-made about it at all.
             "holiday snap.jpg",
-            # Numbers and no username: the site's own CDN name.
             "_3141592653_2718281828459045235_56432312663.jpg",
         ],
     )
@@ -181,23 +131,15 @@ class TestTheShapeNamesTheSite:
         assert posted_in_filename(filename) is None
 
     def test_a_phrase_where_the_handle_goes_is_refused(self) -> None:
-        """The numbers can be right and the name still be a title. Same bar as every reader here."""
         assert (
             posted_in_filename("my rise in the ranks_3141592653_2718281828459045235_43000012.mp4")
             is None
         )
 
     def test_the_saveinsta_brand_is_known_now(self) -> None:
-        """The refusal is at the reader and it reaches the loose reader too."""
         assert username_in_filename("SaveInsta.App - 2718281828459045209_314159265.mp4") == ""
 
     def test_a_short_name_left_by_a_cut_inside_a_token_is_refused(self) -> None:
-        """The third false read, at the loose reader where it would be made.
-
-        `ivo` would come out of `ivo6` by stripping the `6`: a cut inside a token, which is a guess
-        about where a word ends rather than a reading of what a tool wrote. The strict shape refuses
-        that filename outright, but `username_in_filename` is what fed it to the username hunt.
-        """
         assert (
             username_in_filename(
                 "161803398_2718281828459045270_4815162342_7c1d2e3f4a5b6_ivo6_2_7c1d2e3f4a5b7.mov"
@@ -206,23 +148,10 @@ class TestTheShapeNamesTheSite:
         )
 
     def test_a_long_enough_name_left_by_the_same_cut_is_kept(self) -> None:
-        """Both directions, or the floor could be a reader that has stopped answering at all.
-
-        The same cut, one character longer: `orla2` loses its trailing digit exactly as `ivo6` did,
-        and four characters is where a real username starts. So the floor bites the debris and
-        leaves the usernames standing beside it.
-        """
         assert username_in_filename("orla2_3141592653_2718281828459045235.jpg") == "orla"
 
 
 class TestTheDatedShapeNamesOnlyANumber:
-    """The second signature: a desktop downloader that writes a clock, a media id and a number.
-
-    It carries no username at all, which is the whole reason it is a separate case rather than a
-    wider version of the first. Thousands of files in one library can be named this way under a
-    handful of username numbers.
-    """
-
     def test_it_reads_the_site_and_the_number_and_names_nobody(self) -> None:
         found = posted_in_filename("2023-07-10 12.37.17 2718281828459045085_31415926.jpg")
         assert found is not None
@@ -232,8 +161,6 @@ class TestTheDatedShapeNamesOnlyANumber:
         assert found.username == ""
 
     def test_the_clock_becomes_a_second_so_one_column_holds_one_kind_of_value(self) -> None:
-        """The post id column holds a second, and its own note says two spellings cannot be read
-        back. So the wall clock is turned into one here rather than written as it was found."""
         found = posted_in_filename("2023-07-10 12.37.17 2718281828459045085_31415926.jpg")
         assert found is not None
         assert found.saved.isdigit()
@@ -254,30 +181,24 @@ class TestTheDatedShapeNamesOnlyANumber:
     @pytest.mark.parametrize(
         "filename",
         [
-            # The spelling a tool writes when it has no time at all: unix zero, rendered in the
-            # machine's own timezone.
             "1969-12-31 19.00.00 3000000000000000001_10000000001.jpg",
-            # The same instant on a machine set to UTC, and on one an hour the other side of it.
             "1970-01-01 00.00.00 3000000000000000001_10000000001.jpg",
             "1970-01-01 01.00.00 3000000000000000001_10000000001.jpg",
         ],
     )
     def test_an_epoch_stamp_is_no_moment_and_so_no_post(self, filename: str) -> None:
-        """Every stampless file of one username would otherwise be one post holding all of them."""
         found = posted_in_filename(filename)
         assert found is not None
         assert found.number == "10000000001"
         assert found.saved == ""
 
     def test_the_same_rule_reaches_the_shape_that_writes_a_unix_second(self) -> None:
-        """One rule for both spellings, which is what keeps it from being two rules that drift."""
         found = posted_in_filename("orla_fennimore_0000000000_2718281828459045235_56432312663.jpg")
         assert found is not None
         assert found.username == "orla_fennimore"
         assert found.saved == ""
 
     def test_a_date_no_calendar_has_reads_the_account_and_no_moment(self) -> None:
-        """The pattern cannot say February has twenty-eight days; the calendar can."""
         found = posted_in_filename("2023-02-30 10.00.00 2718281828459045085_31415926.jpg")
         assert found is not None
         assert found.number == "31415926"
@@ -286,17 +207,11 @@ class TestTheDatedShapeNamesOnlyANumber:
     @pytest.mark.parametrize(
         "filename",
         [
-            # A colon where the tool writes a full stop: a different tool, unmeasured.
             "2023-07-10 12:37:17 2718281828459045085_31415926.jpg",
-            # An underscore where the tool writes a space.
             "2023-07-10 12.37.17_2718281828459045085_31415926.jpg",
-            # A media id that is not nineteen digits.
             "2023-07-10 12.37.17 271828182845904508_31415926.jpg",
-            # A username number too short to be one.
             "2023-07-10 12.37.17 2718281828459045085_31415.jpg",
-            # A date somebody typed at the front of a name they wrote themselves.
             "2023-07-10 holiday snap.jpg",
-            # Anchored at the front: a shape in the middle of a longer name is not this tool's.
             "pack 2023-07-10 12.37.17 2718281828459045085_31415926.jpg",
         ],
     )
@@ -309,7 +224,6 @@ class TestAFolderThatNamesAnAccount:
         assert mirror_in_folder("reyasolberg (Coomer)") == ("reyasolberg", "Coomer")
 
     def test_a_site_that_is_not_a_mirror_reads_the_same_way(self) -> None:
-        """RedGifs is posted to rather than mirrored, and the brackets say the same thing either way."""
         assert mirror_in_folder("orlafennimore (RedGifs)") == ("orlafennimore", "RedGifs")
 
     def test_a_site_this_library_holds_counts_as_one(self) -> None:
@@ -318,11 +232,11 @@ class TestAFolderThatNamesAnAccount:
     @pytest.mark.parametrize(
         "name",
         [
-            "Orla Fennimore (2)",  # a copy, not a site
-            "Videos (Instagram)",  # junk where the username goes
-            "Orla Fennimore",  # no brackets at all
-            "(Coomer)",  # no username at all
-            "Orla Fennimore (Dorian Halstead)",  # two people, no site
+            "Orla Fennimore (2)",
+            "Videos (Instagram)",
+            "Orla Fennimore",
+            "(Coomer)",
+            "Orla Fennimore (Dorian Halstead)",
         ],
     )
     def test_it_refuses_a_folder_that_names_no_account(self, name: str) -> None:
@@ -337,7 +251,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The whole write, in one: the Site, the username, its number, and the filing's word."""
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -355,7 +268,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """Both of these are refusals rather than omissions (see `Posted` and `file_from_filenames`)."""
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -397,8 +309,6 @@ class TestFilingFromAFilename:
         add_file: Callable[..., Any],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """One username can carry thousands of files: never all of them in one write, and still
-        one receipt per file, written with its filing."""
         for post in range(3):
             await add_file(
                 library,
@@ -438,11 +348,9 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The first answer stands. A pass agreeing does not turn a decision into an automatic one."""
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
-        # Filed by hand first, under a different site entirely.
         _, by_hand = await seed_site_username(
             temp_db, site="Fansly", name="orla_fennimore", made=MADE_BY_A_PERSON
         )
@@ -458,19 +366,9 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """A file in two folders is ONE file, and the read is driven from LOCATIONS.
-
-        A library can hold more locations carrying the signature than there are assets, so the second
-        sighting of one of those is an insert that does nothing: the pair is already there and the
-        first answer stands. Counting it anyway would report more files filed than exist and, worse,
-        would write the asset into the record twice, so an undo would try to take back a filing this
-        decision never made.
-        """
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
-        # The same asset seen a second time, under the same name in another folder. A second
-        # LOCATION and not a second asset: Sift identifies a file by its content.
         await temp_db.execute(
             "INSERT INTO asset_locations"
             " (id, asset_id, root_id, folder_id, rel_path, filename, size_bytes, mtime, status,"
@@ -493,8 +391,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """Not "Sift" and nothing else: the receipt names the pass, and so does the username's
-        arrival the same pass wrote."""
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -514,7 +410,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The set only shrinks, which is what makes an uncapped read cheap on the second pass."""
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -528,21 +423,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """A pass run twice leaves ONE receipt, not two: the question asked as a HISTORY question.
-
-        The test above it counts what was filed and this counts what was WRITTEN DOWN, which is the
-        half somebody notices: a receipt is a row in the file's own History and in the board's
-        record, so a pass that wrote one every time it ran would grow a thread of identical entries
-        on every file in the library and an Undo on each of them that takes back nothing.
-
-        It cannot happen, and the reason is in the READ rather than in a guard here:
-        `filenames_of_unfiled_files` (`kernel/access/catalog.py`) returns only files under no site
-        at all, so the second pass is handed an empty list before it reaches a write. The same is
-        true of the two passes beside it (generating writes no decision, and an identification
-        writes an attribution only where it changes something), so the answer to "does running
-        these again fill up my history" is no, for three different reasons. This holds the one of
-        the three that is a pass over the whole library.
-        """
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -552,8 +432,6 @@ class TestFilingFromAFilename:
         assert await recording.file_from_filenames() == 0
 
         assert await temp_db.fetch_all("SELECT id FROM workbench_decisions") == after_one
-        # And the username is not made a second time either, which is the other row a re-run could
-        # duplicate: the upsert matches on the site's own number for the username.
         assert len(await temp_db.fetch_all("SELECT id FROM usernames")) == 1
 
     async def test_a_handle_whose_files_disagree_about_its_number_files_nothing(
@@ -563,13 +441,6 @@ class TestFilingFromAFilename:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The same refusal the number hunt makes, on the same evidence.
-
-        Two numbers under one name on one site means the word is two usernames, or a tool wrote one
-        of them wrong, and a filename cannot say which. Filing either way is worse than filing
-        neither: the upsert matches on the NUMBER first and falls back to the name, so the second
-        group's files would join the first group's username and nothing would look wrong anywhere.
-        """
         for post, number in enumerate(("56432312663", "77777777777")):
             await add_file(
                 library,
@@ -586,14 +457,6 @@ class TestFilingFromAFilename:
 
 
 class TestFilingFromANumberAlone:
-    """The dated shape, whose reading names a username and does not say what it is called.
-
-    The rule the whole class holds: a number this library already knows FILES, and a number it does
-    not know proposes nothing at all. There is no third answer, and in particular there is no
-    username invented from a number: the usernames wall would then hold a row naming nobody that
-    nothing could correct, because the one thing that would correct it is the name.
-    """
-
     async def test_a_number_nothing_knows_files_nothing_and_invents_nothing(
         self,
         service: SuggestionService,
@@ -627,7 +490,6 @@ class TestFilingFromANumberAlone:
 
         assert await service.file_from_filenames() == 1
         assert await filings_of(temp_db, landed.asset.id) == [(known, "filename")]
-        # And no second username beside it: the number found the row that was already there.
         rows = await temp_db.fetch_all("SELECT id FROM usernames")
         assert len(rows) == 1
 
@@ -638,8 +500,6 @@ class TestFilingFromANumberAlone:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """A number belongs to a site. The shape says which site, so a match on the number alone
-        would file under whichever username happened to carry it."""
         await seed_site_username(
             temp_db,
             site="Fansly",
@@ -658,8 +518,6 @@ class TestFilingFromANumberAlone:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The name is not in the filename, so it comes off the username row, which is also
-        the spelling already seen on screen."""
         await seed_site_username(
             temp_db,
             site="Instagram",
@@ -682,9 +540,6 @@ class TestFilingFromANumberAlone:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The dispute rule is about one WORD carrying two numbers, and these readings have no
-        word. Folded in, every nameless number on a site would look like one username in dispute
-        and every file of all of them would be dropped."""
         for handle, number in (("orla_fennimore", "31415926"), ("talia_brandt", "2155088945")):
             await seed_site_username(
                 temp_db,
@@ -706,7 +561,6 @@ class TestFilingFromANumberAlone:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The filing is the part that must not be lost; the post is the part nothing knows."""
         _, known = await seed_site_username(
             temp_db,
             site="Instagram",
@@ -735,12 +589,6 @@ class TestTheRecordAndTakingItBack:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """One per FILE, not one per username per pass, because the unit of undo is the file.
-
-        One per username would make a misread file's own History carry a line saying what happened
-        to it and an Undo that would unfile thousands of innocent ones with it. See
-        `_record_filings` for the whole argument.
-        """
         for post in range(4):
             await add_file(
                 library,
@@ -751,19 +599,14 @@ class TestTheRecordAndTakingItBack:
         everything = await temp_db.fetch_all(
             "SELECT id, queue, user_id, title, payload, verb FROM workbench_decisions"
         )
-        # The username's own arrival is recorded beside the filings: one
-        # `added` row, which is not a receipt and is not counted here.
         assert [str(row["verb"]) for row in everything].count("added") == 1
         rows = [row for row in everything if str(row["verb"]) != "added"]
         assert len(rows) == 4
         assert {str(row["queue"]) for row in rows} == {"filenames"}
-        # Nobody decided it, and the column says so rather than naming whoever was signed in.
         assert [row["user_id"] for row in rows] == [None] * 4
         assert {str(row["title"]) for row in rows} == {
             "Sift added the file to orla_fennimore on Instagram from the file's name"
         }
-        # Each names ONE file, and between them they name all four: a receipt that named its own
-        # file plus somebody else's would undo two files from one press.
         named = [json.loads(str(row["payload"]))["assets"] for row in rows]
         assert [len(one) for one in named] == [1, 1, 1, 1]
         assert len({one[0] for one in named}) == 4
@@ -777,11 +620,6 @@ class TestTheRecordAndTakingItBack:
         access: Repository,
         admin: Viewer,
     ) -> None:
-        """The whole point of a receipt per file, read the way a person meets it.
-
-        Through the history read rather than through the link table, because a decision linked to a
-        file that the pane does not draw is a decision with no Undo anywhere a person can reach.
-        """
         landed = [
             await add_file(
                 library,
@@ -800,7 +638,6 @@ class TestTheRecordAndTakingItBack:
         assert decided[0].undo is not None
         assert decided[0].undo.kind == "decision"
 
-        # And it is THIS file's decision, not the other file's. One Undo, one file.
         other = await history_of(temp_db, access, landed[1].asset.id, admin)
         mine = {one.undo.id for one in decided if one.undo}
         theirs = {one.undo.id for one in other if one.kind == "decided" and one.undo}
@@ -824,14 +661,11 @@ class TestTheRecordAndTakingItBack:
         queue = FiledFromFilenamesQueue(recording)
         assert await queue.reverse(admin, str(rows[0]["id"]), payload) is True
         assert await filings_of(temp_db, landed.asset.id) == []
-        # The username stays. Removing it would take a row a download may have attached itself to.
         assert (await account_row(temp_db, "orla_fennimore"))["number"] == "56432312663"
 
     async def test_a_set_record_with_nothing_to_unmake_sets_puts_nothing_back(
         self, recording: SuggestionService, admin: Viewer
     ) -> None:
-        """A service built without the photo-set seam cannot unmake a set, and says so rather than
-        claiming an undo it did not do."""
         queue = FiledFromFilenamesQueue(recording)
         payload = json.dumps({"kind": "post_set", "photo_set_id": "set-1", "assets": ["a-1"]})
 
@@ -845,8 +679,6 @@ class TestTheRecordAndTakingItBack:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The undo is remembered against the file, and only that file: a later pass leaves it
-        under no site and files the one that arrived since."""
         undone = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -871,9 +703,6 @@ class TestTheRecordAndTakingItBack:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The same picture saved twice, a day apart: two names, two posts, one file. The second
-        post's filing finds it already filed and writes nothing, so the count and the receipt name
-        the file once."""
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -915,7 +744,6 @@ class TestTheRecordAndTakingItBack:
     async def test_a_record_it_cannot_read_puts_nothing_back(
         self, recording: SuggestionService, admin: Viewer, payload: str
     ) -> None:
-        """A record can outlive the version that wrote it. Saying so beats failing the request."""
         queue = FiledFromFilenamesQueue(recording)
         assert await queue.reverse(admin, "decision-1", payload) is False
 
@@ -926,8 +754,6 @@ class TestTheRecordAndTakingItBack:
     async def test_a_record_it_cannot_read_draws_nothing_either(
         self, recording: SuggestionService, admin: Viewer, payload: str
     ) -> None:
-        """The same reading, through the other caller. One parse answers both (see `_filed_record`),
-        and a record the undo refuses must not still produce a row of pictures."""
         queue = FiledFromFilenamesQueue(recording)
         assert await queue.pictures_of(admin, payload) == ()
 
@@ -942,12 +768,6 @@ class TestTheRecordAndTakingItBack:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The two halves of what a per-file undo has to mean.
-
-        One file goes and the other stays, and the one that went does not come back, which is the
-        half that has to be remembered somewhere: the pass reads every file under no site at all, so
-        without the refusal the undo would last until tomorrow morning.
-        """
         landed = [
             await add_file(
                 library,
@@ -967,7 +787,6 @@ class TestTheRecordAndTakingItBack:
         assert await filings_of(temp_db, landed[0].asset.id) == []
         assert len(await filings_of(temp_db, landed[1].asset.id)) == 1
 
-        # And the pass runs again over a library where that file is once more under no site.
         assert await recording.file_from_filenames() == 0
         assert await filings_of(temp_db, landed[0].asset.id) == []
 
@@ -978,13 +797,6 @@ class TestTheRecordAndTakingItBack:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """A press that put nothing back has said nothing about the file.
-
-        The undo is the only thing that writes a refusal, and it writes one for what the decision
-        NAMED, so a decision naming a file that was never filed under that username must not leave
-        a standing no behind. Otherwise a replayed or stale receipt would quietly take a file out of
-        the reader's reach for ever, and nothing on any screen would say so.
-        """
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -994,7 +806,6 @@ class TestTheRecordAndTakingItBack:
             is False
         )
         assert await temp_db.fetch_all("SELECT asset_id FROM filename_refusals") == []
-        # So the pass still has it to read.
         assert await recording.file_from_filenames() == 1
 
 
@@ -1013,19 +824,13 @@ class TestTheCard:
 
         queue = FiledFromFilenamesQueue(service)
         assert await queue.available() is True
-        # The band is DECLARED on the queue and stamped on the way out by the workbench: a survey
-        # never sets it, so it is asserted where it is actually said.
         assert queue.band is Band.LOG
         summary = await queue.survey(admin)
         assert summary.count == 1
         assert summary.title == "Enriched from filenames"
         assert summary.verb == "files assigned by filename"
         assert summary.verb_one == "file assigned by filename"
-        # The way in is the queue's OWN page (`/organize/filenames`, grouped by username),
-        # so nothing is declared here: a queue with a panel already has a way in, and saying it
-        # twice would be two answers to one question. See the class docstring.
         assert summary.opens is None
-        # And the page says how to read it, in the queue's own words. See `Summary.advice`.
         assert summary.advice is not None
         assert (
             "Sorted by the number of files. Check the largest groups first, and undo any files that don't belong."
@@ -1040,12 +845,6 @@ class TestTheCard:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The card's number, the page's total and each group's number count only what may be shown.
-
-        Counting every filing would, with the vault shut, say how many of the vault's files the
-        pass had filed, which is the one number the vault is shut to keep back. Open, it counts
-        them again.
-        """
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -1064,7 +863,6 @@ class TestTheCard:
     async def test_an_empty_pile_counts_nothing(
         self, service: SuggestionService, admin: Viewer
     ) -> None:
-        """A zero here is the honest kind: no file in this library carries a shape Sift knows."""
         summary = await FiledFromFilenamesQueue(service).survey(admin)
         assert summary.count == 0
 
@@ -1076,12 +874,6 @@ class TestTheCard:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The number and the page it opens are the same question or the card is lying.
-
-        A file filed by hand carries no source word, so neither the page nor `enriched:filename`
-        finds it and the card must not count it. Otherwise pressing Open all reaches fewer files
-        than the figure beside the button.
-        """
         landed = await add_file(library, "Unsorted/holiday snap.mp4")
         _, by_hand = await seed_site_username(
             temp_db, site="Fansly", name="orla_fennimore", made=MADE_BY_A_PERSON
@@ -1116,8 +908,6 @@ class TestTheCard:
 
 
 class TestThePageOfFilings:
-    """The queue's own page: what the pass filed, grouped by the username it filed under."""
-
     async def test_it_groups_by_account_and_hands_each_file_its_own_undo(
         self,
         recording: SuggestionService,
@@ -1125,13 +915,6 @@ class TestThePageOfFilings:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The group is what the pass DECIDED; the undo is per file, which is why both are here.
-
-        Two files off one username and one off another, so the grouping is doing work rather than
-        answering a single row. The decision id on each file is the thing the page hangs an Undo on:
-        without it the row is a sentence nobody can act on, which is exactly what the per-file
-        receipt is for.
-        """
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -1145,16 +928,11 @@ class TestThePageOfFilings:
 
         groups, total = await recording.filings_by_username(admin)
         assert total == 2
-        # Biggest first, for the reason the faces piles are: a misreading is worth the most where
-        # the pass filed the most.
         assert [one.files for one in groups] == [2, 1]
         assert groups[0].name == "orla_fennimore"
         assert groups[0].site is not None
-        # Nobody is said for the username yet, so a press on it opens its files, not a person.
         assert groups[0].person_id is None
         assert len(groups[0].shown) == 2
-        # Every file carries the decision that takes its own filing back, and they are DIFFERENT
-        # decisions: one receipt naming both would be one Undo that unfiles both.
         offered = [one.decision_id for one in groups[0].shown]
         assert all(one is not None for one in offered)
         assert len(set(offered)) == 2
@@ -1166,11 +944,6 @@ class TestThePageOfFilings:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """An Undo the server would refuse is worse than none: the only way to find out is to press.
-
-        The decision is marked reversed rather than deleted, so the row it describes stays readable
-        and the control beside it has to go on its own.
-        """
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -1182,7 +955,6 @@ class TestThePageOfFilings:
         assert await recording.take_back_filings(
             username_id=groups[0].username_id, asset_ids=[filed.asset_id]
         )
-        # The filing is gone, so the username carries nothing this pass wrote and the page is empty.
         groups, total = await recording.filings_by_username(admin)
         assert total == 0
         assert groups == []
@@ -1190,7 +962,6 @@ class TestThePageOfFilings:
     async def test_an_empty_page_is_empty_rather_than_absent(
         self, service: SuggestionService, admin: Viewer
     ) -> None:
-        """A library no shape matched. Zero is a true thing to say, not a feature failing to start."""
         assert await service.filings_by_username(admin) == ([], 0)
 
     async def test_a_file_lying_in_two_places_is_one_row_on_the_card(
@@ -1202,18 +973,6 @@ class TestThePageOfFilings:
         settings: Settings,
         admin: Viewer,
     ) -> None:
-        """A copy is a second PLACE, never a second file, and the card has to say so.
-
-        Sift identifies a file by its contents, so the same bytes under two names are one asset with
-        two locations, which is ordinary in any library somebody has tidied. A read that joined the
-        places would hand that file back twice: the screen draws these keyed by the file's own id,
-        a repeated key is one the client refuses outright, and the whole panel would then render
-        NOTHING under its heading. Nothing on screen would say why, and a page that never finishes
-        drawing is indistinguishable from a page that is slow.
-
-        It would cost the cap as well, which is the quieter half: twenty-four rows that were twelve
-        files, on a card whose whole job is to show enough of a pass's work to check it by eye.
-        """
         body = (CORPUS / "accepted.mp4").read_bytes() + b"two-places"
         for rel_path in (
             "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4",
@@ -1237,8 +996,6 @@ class TestThePageOfFilings:
         shown = groups[0].shown
         assert len(shown) == 1
         assert len({one.asset_id for one in shown}) == len(shown)
-        # One of the two names, not a made-up one and not both stuck together. Which of them is not
-        # a question this card can answer: the pass read A name and either is that name.
         assert shown[0].filename.startswith("orla_fennimore_")
 
     async def test_each_file_carries_the_token_its_still_is_addressed_by(
@@ -1248,18 +1005,6 @@ class TestThePageOfFilings:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """Without it every still on the page is fetched again on every visit.
-
-        A bare picture address is served `private, no-cache`, so a dozen cards would ask the server
-        for a hundred and fifty pictures it had already sent, each with a permission check, every
-        time the page was opened. The token is what makes the address name the picture, and the browser
-        may then keep it.
-
-        None here rather than a string, and that is the assertion worth having: this library has
-        been indexed and nothing has built a thumbnail yet, which is exactly when the address must
-        be left bare. A token invented before there are pictures to name would pin an empty frame in
-        the browser's store for a week.
-        """
         await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -1278,7 +1023,6 @@ class TestTheMirrorFolderAsks:
         add_file: Callable[..., Any],
         name_folders: Callable[[], Any],
     ) -> None:
-        """The brackets say username-on-a-site, so the folder's name must not also mean a person."""
         await add_file(library, "Unsorted/orlafennimore (Coomer)/one.mp4")
         await name_folders()
         await service.rebuild()
@@ -1306,10 +1050,8 @@ class TestTheMirrorFolderAsks:
         applied = await recording.confirm(admin, str(claim["id"]))
         assert applied.files == 1
         account = await account_row(temp_db, "orlafennimore")
-        # The mirror's OWN site, because nothing in the folder says which upstream it re-hosts.
         assert account["site"] == "Coomer"
         assert await filings_of(temp_db, landed.asset.id) == [(account["id"], "folder")]
-        # And nobody was named: a username says where a file came from, not who is in it.
         assert await temp_db.fetch_all("SELECT id FROM people") == []
 
     async def test_the_folder_is_asked_about_as_the_account_rather_than_the_person(
@@ -1320,11 +1062,6 @@ class TestTheMirrorFolderAsks:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """A third kind of claim is a third question, or the Folders page's words disagree with its
-        button: "Is this the person in this folder?" over a folder that says `(Coomer)` on it asks
-        about somebody, and pressing yes files a site. The claim carries what the page asks from:
-        the kind, the username and the Site.
-        """
         await add_file(library, "Unsorted/orlafennimore (Coomer)/one.mp4")
         await name_folders()
         await service.rebuild()
@@ -1341,11 +1078,6 @@ class TestTheMirrorFolderAsks:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """A no is about the PAIR (this username on this site) and holds wherever it turns up.
-
-        The folder is read again on the next pass, because a pass reads every folder whose contents
-        have moved; the claim must not come back, or a no is a delay rather than an answer.
-        """
         await add_file(library, "Unsorted/orlafennimore (Coomer)/one.mp4")
         await name_folders()
         await service.rebuild()
@@ -1368,12 +1100,6 @@ class TestTheMirrorFolderAsks:
         name_folders: Callable[[], Any],
         admin: Viewer,
     ) -> None:
-        """The record holds the rows this decision WROTE, never the rows it found.
-
-        One file in the folder was already filed under that username by somebody, carrying no source
-        word: the insert keeps that first answer. Recording it would let the undo remove a filing
-        this decision never made, which is a decision taken back that nobody took.
-        """
         mine = await add_file(library, "Unsorted/orlafennimore (Coomer)/one.mp4")
         theirs = await add_file(library, "Unsorted/orlafennimore (Coomer)/two.mp4")
         _, by_hand = await seed_site_username(
@@ -1390,7 +1116,6 @@ class TestTheMirrorFolderAsks:
 
         await recording.take_back(applied.written, claim_id=applied.claim_id)
         assert await filings_of(temp_db, mine.asset.id) == []
-        # Theirs is untouched, and still carries no word: it was never this decision's.
         assert await filings_of(temp_db, theirs.asset.id) == [(by_hand, None)]
 
     async def test_taking_that_confirmation_back_unfiles_the_files(
@@ -1413,13 +1138,6 @@ class TestTheMirrorFolderAsks:
 
 
 class TestTheSwitchOverIt:
-    """The one switch over this half of the pass, honoured where the pass is run.
-
-    The switch is on out of the box, so the interesting test is the off one, and the other half of
-    it matters just as much: turning the FILENAME reading off must not turn the FOLDER reading off,
-    because a control that switches off a thing nobody asked it about is worse than no control.
-    """
-
     async def test_off_the_pass_files_nothing(
         self,
         store: Store,
@@ -1473,7 +1191,6 @@ class TestTheSwitchOverIt:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The same library through the same call, with the switch left where it ships."""
         landed = await add_file(
             library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
         )
@@ -1484,9 +1201,6 @@ class TestTheSwitchOverIt:
 
 
 class TestANoOnAWholeUsername:
-    """The row's No on the filenames page: every file a name filed under one username comes off,
-    as ONE decision by the person who pressed, and that decision's Undo puts each back as it was."""
-
     _NAMES = (
         "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4",
         "Unsorted/orla_fennimore_3141592654_2718281828459045236_56432312663.mp4",
@@ -1522,7 +1236,6 @@ class TestANoOnAWholeUsername:
         assert [(row["user_id"], row["verb"]) for row in rows] == [(admin.id, "removed")]
         assert str(rows[0]["title"]) == "Removed 2 files from orla_fennimore on Instagram"
         assert len(await temp_db.fetch_all(_RECEIPTS)) == before + 1, "one decision, not one each"
-        # Refused, as one file's Undo refuses it: the next pass files neither again.
         assert await recording.file_from_filenames() == 0
 
     async def test_its_undo_puts_every_filing_back_as_it_stood(
@@ -1554,7 +1267,6 @@ class TestANoOnAWholeUsername:
     async def _taken_back(
         self, recording: SuggestionService, temp_db: Database, admin: Viewer
     ) -> tuple[str, str]:
-        """Take the whole username back; the decision's id and its payload, for its Undo."""
         username_id = (await account_row(temp_db, "orla_fennimore"))["id"]
         taken = await recording.take_back_username(admin, username_id=username_id)
         assert taken.decision_id
@@ -1591,8 +1303,6 @@ class TestANoOnAWholeUsername:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """The Undo is scoped as the take-back was: a file this viewer may not be shown now is not
-        theirs to put back, and its refusal stands."""
         held, shown = await self._filed(recording, library, add_file)
         stood = await filings_of(temp_db, shown)
         decision_id, payload = await self._taken_back(recording, temp_db, admin)
@@ -1613,8 +1323,6 @@ class TestANoOnAWholeUsername:
         library: Library,
         add_file: Callable[..., Any],
     ) -> None:
-        """The write after the service's read: a file deleted between the two fails its own row's
-        foreign key, and that row alone is skipped."""
         (kept, _other) = await self._filed(recording, library, add_file)
         username_id = str((await account_row(temp_db, "orla_fennimore"))["id"])
         await temp_db.execute("DELETE FROM asset_usernames WHERE asset_id = ?", (kept,))
@@ -1637,9 +1345,6 @@ class TestANoOnAWholeUsername:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """Only the files the row counted come off: one the shut vault keeps from this viewer is not
-        theirs to see, so it is not theirs to take back from here, and a record naming it would be
-        missing from their own History."""
         held, shown = await self._filed(recording, library, add_file)
         username_id = (await account_row(temp_db, "orla_fennimore"))["id"]
         await hide(temp_db, "asset", held, admin.id)
@@ -1677,8 +1382,6 @@ class TestANoOnAWholeUsername:
         add_file: Callable[..., Any],
         admin: Viewer,
     ) -> None:
-        """No filings in the record, a username gone or out of sight, every file out of sight, and
-        a second Undo over filings already back: each answers False and writes nothing."""
         files = await self._filed(recording, library, add_file)
         username_id = str((await account_row(temp_db, "orla_fennimore"))["id"])
         decision_id, payload = await self._taken_back(recording, temp_db, admin)
@@ -1694,7 +1397,6 @@ class TestANoOnAWholeUsername:
         queue = FiledFromFilenamesQueue(recording)
         assert await queue.reverse(admin, decision_id, payload) is True
         assert await store.refused_filenames() == set()
-        # Everything is back, so a second Undo writes no filing and forgets no refusal.
         async with store.write() as connection:
             await store.refuse_filename_on(connection, files)
         assert await queue.reverse(admin, decision_id, payload) is False
@@ -1735,8 +1437,6 @@ async def test_a_file_filed_by_somebody_else_while_the_pass_ran_keeps_that_filin
     add_file: Callable[..., Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Between the read of unfiled files and the write, another filing lands: the pass writes
-    nothing over it, counts nothing, and records no receipt for a filing it did not make."""
     landed = await add_file(
         library, "Unsorted/orla_fennimore_3141592653_2718281828459045235_56432312663.mp4"
     )

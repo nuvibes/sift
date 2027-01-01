@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Yes on a name answers every folder asking it (`namesakes.file_namesakes_on`), and its Undo
-takes every one of them back."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from typing import Any
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401  (registers the ledger's table)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.worded import worded_or_stored
@@ -40,7 +38,6 @@ async def recording(
     preferences: FakePreferences,
     decisions: DecisionStore,
 ) -> SuggestionService:
-    """The service as the application builds it, writing a receipt for every decision."""
     return SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions
     )
@@ -80,8 +77,6 @@ async def test_a_yes_files_the_other_folder_of_that_name_and_takes_its_question_
     assert (await service.pending(admin)).items == []
     for one in [*first, *other]:
         assert await _people_of(temp_db, one.asset.id) == {applied.person_id}
-    # Neither folder is listed as filed without asking: the press answered both, and the Undo of
-    # both is the Yes's own receipt.
     assert await service.filed(admin) == []
 
 
@@ -133,7 +128,6 @@ async def test_a_yes_reads_on_history_as_a_sentence_with_the_person_and_the_fold
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """The line History draws for the Yes, through the one reader every History screen asks."""
     for place in ("Models", "Archive"):
         for i in range(2):
             await add_file(library, f"{place}/Nadia Vance/clip{i}.mp4")
@@ -156,7 +150,6 @@ async def test_a_yes_reads_on_history_as_a_sentence_with_the_person_and_the_fold
         ("person", applied.person_id),
     ]
     assert line.more.endswith(", 1 other folder with the same name answered too.")
-    # The person's own History says the same line, and what else the Yes wrote under it.
     thread = await history_of_person(decisions.database, admin, applied.person_id, bench=workbench)
     (said,) = [one for one in thread if one.what.startswith("You added 4 files")]
     assert said.what == "You added 4 files in the folder Nadia Vance to Nadia Vance"
@@ -172,9 +165,6 @@ async def test_a_namesake_settled_meanwhile_is_left_and_one_with_nothing_to_file
     faces: FakeFaces,
     name_folders: Callable[[], Any],
 ) -> None:
-    """The namesakes are read before the Yes's write opens. A question somebody else answered in
-    between is left as they left it; a folder whose every file is held back is answered and files
-    nothing; and a folder already answered as this person files its files and keeps its answer."""
     from sift.slices.suggestions.namesakes import Namesake, file_namesakes_on
 
     for place in ("Models", "Archive", "Phone"):
@@ -229,8 +219,6 @@ async def test_the_undo_of_a_yes_withdraws_the_may_be_cards_its_namesakes_put_up
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A may-be card on a namesake folder had the Yes as its reason, so the Undo takes it down
-    with the rest, and rings the library bell because the card's own writer tells nobody."""
     from sift.kernel.changes import About
     from sift.slices.suggestions import service_undo
 

@@ -1,5 +1,3 @@
-/* The Database Switcher: the libraries on General, and importing one on Backup and restore. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { abandonSwitches } from './follow-switch';
@@ -88,7 +86,6 @@ const SERVER = {
 	]
 };
 
-/** What the server says of a library an older Sift has to bring up to date first. */
 const TOO_OLD =
 	'This library was last opened by a version of Sift too old for this one to bring forward. ' +
 	'Open it once with an older Sift, then open it here. Nothing has been changed.';
@@ -114,7 +111,6 @@ beforeEach(() => {
 	forgetLibrary.mockResolvedValue({ current: OPEN, libraries: [shellList().libraries[0]] });
 	get.mockResolvedValue(structuredClone(SERVER));
 	post.mockResolvedValue({ switching: true, library: 'id-work' });
-	/* One run before the ask, another after it. */
 	serverBootId.mockReset().mockResolvedValueOnce('run-1').mockResolvedValue('run-2');
 	wentTo = [];
 	vi.stubGlobal('location', { assign: (to: string) => wentTo.push(to) });
@@ -123,7 +119,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-	/* A test that pressed a switch leaves its wait polling. */
 	vi.useRealTimers();
 	abandonSwitches();
 	await new Promise((settle) => setTimeout(settle, 520));
@@ -147,8 +142,6 @@ async function draw(part: 'libraries' | 'import' = 'libraries') {
 	return host;
 }
 
-/** A button's words, without the icon drawn inside it: an icon is a ligature, so its NAME is
- *  text too, and a button that says "Open" reads as "folderOpen" to `textContent`. */
 function words(one: HTMLElement): string {
 	const copy = one.cloneNode(true) as HTMLElement;
 	for (const icon of copy.querySelectorAll('[aria-hidden="true"]')) icon.remove();
@@ -186,7 +179,6 @@ it('carries the heading a settings search points at, in the app and in a browser
 });
 
 it('draws the libraries on one pane and importing one on the other, never both', async () => {
-	/* General opens and creates libraries; Backup and restore imports a file or Stash. */
 	await draw('libraries');
 	expect(host.querySelector('[id="general.libraries"]')).not.toBeNull();
 	expect(host.querySelector('[id="general.new_library"]')).not.toBeNull();
@@ -217,7 +209,6 @@ it('lists the server libraries with the open one marked and an older one said so
 	expect(get).toHaveBeenCalledWith('/libraries');
 	expect(said()).toContain('Work');
 	expect(said()).toContain('From an older version of Sift');
-	// The open library's own row: marked as open right now, its Open button off.
 	expect(button('Open', 0).disabled).toBe(true);
 });
 
@@ -251,7 +242,6 @@ it("says why a library can't be read where its database says, and only the mark 
 	expect([...host.querySelectorAll('.foot .why')].map((one) => one.textContent?.trim())).toEqual([
 		TOO_OLD
 	]);
-	// Every library's folder is its row's foot line, drawn as a path.
 	expect(host.querySelectorAll('.foot .path').length).toBeGreaterThanOrEqual(
 		server.libraries.length
 	);
@@ -265,7 +255,6 @@ it('says where a new library is made as one sentence, the path inside it', async
 	expect(foot?.textContent).toBe('Created in C:\\Sift\\libraries.');
 	const path = foot!.querySelector<HTMLElement>('span')!;
 	applyStyles(switcherSource, path);
-	// A block would put the path on a line of its own and the full stop on a third.
 	expect(getComputedStyle(path).display).toBe('inline');
 	removeStyles();
 });
@@ -299,7 +288,6 @@ it('says the library is being checked first when the server says an update will 
 });
 
 it('says it is still switching when no new run of the server answers within the limit', async () => {
-	/* The follow gives up after its limit and the row says so, instead of a spinner for ever. */
 	vi.useFakeTimers();
 	serverBootId.mockReset().mockResolvedValue('run-1');
 	await draw();
@@ -400,7 +388,6 @@ it('makes a new library in the folder chosen for it, and says where', async () =
 		[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
 			one.textContent?.includes('Use this folder')
 		)!;
-	// One press goes into the folder, and the folder is taken once it has opened.
 	await vi.waitFor(() => {
 		flushSync();
 		expect(use().disabled).toBe(false);
@@ -428,7 +415,6 @@ it('turns everything off, and says why, where nothing would start the server aga
 it('lists what the app remembers from elsewhere once, and opens that through the app', async () => {
 	await draw();
 
-	/* The open library is on both lists and is drawn once. */
 	expect(said().match(/C:\\Sift\\data/g)).toHaveLength(1);
 	expect(said()).toContain('Archive');
 	button('Open', 3).click();
@@ -488,8 +474,6 @@ it('uploads a chosen file with the name given, as a NEW library', async () => {
 	expect(options.body.get('file')).toBe(file);
 });
 
-/* --- duplicate this library ------------------------------------------------------------------ */
-
 const PLAN = {
 	folder: 'C:\\Sift\\libraries',
 	records_bytes: 800_000_000,
@@ -528,7 +512,6 @@ it('duplicates by NAME, with the pictures as asked, and stays on this library', 
 	expect(post).toHaveBeenCalledWith('/libraries/duplicate', {
 		body: { name: 'Trial', pictures: false }
 	});
-	// No switch is asked for or followed: the copy is opened from the list later.
 	expect(serverBootId).not.toHaveBeenCalled();
 	expect(wentTo).toEqual([]);
 	expect(said()).toMatch(/Waiting to start|Duplicating/);
@@ -569,8 +552,6 @@ it('puts the pictures switch on the control column, the row as wide as the pane'
 	button('Duplicate\u2026').click();
 	await settle();
 
-	// A form that packed its lines to their own width would end this row's control column where the
-	// row's words end.
 	const form = host.querySelector<HTMLElement>('[role="switch"]')!.closest<HTMLElement>('.make')!;
 	applyStyles(switcherSource, form);
 	try {
@@ -608,8 +589,6 @@ it('says why a duplicate cannot start now, and offers no press', async () => {
 	expect(button('Duplicate').disabled).toBe(true);
 });
 
-/* --- which opens at start, and deleting one ------------------------------------------------- */
-
 async function doorOf(name: string): Promise<HTMLElement[]> {
 	button(`More for ${name}`).click();
 	await vi.waitFor(() => {
@@ -639,7 +618,6 @@ it('deletes a library in the folder only once its name is typed exactly, and by 
 	const rows = await doorOf('Work');
 	rows.find((one) => (one.textContent ?? '').includes('Delete'))?.click();
 	await settle();
-	/* The question is the shared confirm dialog, drawn over the page rather than in the row. */
 	const confirm = [...document.querySelectorAll('button')].find(
 		(one) => words(one) === 'Delete library'
 	);
@@ -673,8 +651,6 @@ it('offers no delete for the open library, only which opens at start', async () 
 	expect(put).toHaveBeenCalledWith('/libraries/opens-at-start', { body: { library: 'id-open' } });
 });
 
-/* From ANOTHER computer: the libraries the Sift app on the computer running Sift remembers, read
-   and opened through the server, which asks that app. */
 function fromAfar(opened: { ok: boolean; refusal: string | null }) {
 	canSwitchLibrary.mockReturnValue(false);
 	get.mockImplementation(async (path: string) => {
@@ -747,7 +723,6 @@ it('takes back that the list could not be read once a later read answers', async
 	await draw();
 	expect(said()).toContain(COPY.cannotList);
 
-	// A copy under way ends, which reads the list again.
 	state = 'done';
 	await vi.advanceTimersByTimeAsync(2_100);
 	await settle();
@@ -762,6 +737,5 @@ it('says what importing does before the libraries are read, with only the presse
 	expect(host.textContent ?? '').toContain('Import a library');
 	expect(host.textContent ?? '').toContain('Migrate from Stash');
 	expect(host.textContent ?? '').toContain('Import a database file');
-	// The application's own file dialog needs no read, so its row is whole; the rest stand in.
 	expect(host.querySelectorAll('.unread').length).toBeGreaterThanOrEqual(1);
 });

@@ -1,5 +1,3 @@
-/* Rename from a tag's own page: Options, Rename, the box holding the name as it is, Save writes the
- * new name to that tag by id. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -58,7 +56,6 @@ function button(named: string): HTMLButtonElement {
 	const found = [...document.querySelectorAll<HTMLButtonElement>('button, [role="menuitem"]')].find(
 		(one) =>
 			one.getAttribute('aria-label') === named ||
-			// Letters only: a menu's words sit beside an icon's own characters.
 			one.textContent?.replace(/[^A-Za-z ]/g, '').trim() === named
 	);
 	if (!found) throw new Error(`no button "${named}"`);
@@ -100,7 +97,6 @@ it('offers Edit sharing on the tag itself, as its wall does', async () => {
 	button('Edit sharing').click();
 	await settle();
 
-	// The panel names what it is open on.
 	expect(document.body.textContent).toContain('Harbor');
 	expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
 });

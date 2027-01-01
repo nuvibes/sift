@@ -1,4 +1,3 @@
-/* A file saved from its own menu that could not be had: what is said, and what can be done. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
@@ -23,7 +22,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 const VIDEO: Copyable = { id: 'a1', kind: 'video', src: '/out/a1', filename: 'quillmoss.mp4' };
 const STILL: Copyable = { id: 'a2', kind: 'image', src: '/out/a2', filename: 'quillmoss.png' };
 
-/** The names of the files this page handed the browser to save. */
 let saved: string[];
 
 beforeEach(() => {

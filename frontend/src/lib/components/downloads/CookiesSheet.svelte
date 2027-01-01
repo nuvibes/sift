@@ -1,21 +1,5 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	/*
-	 * Cookies: one sheet, three doors.
-	 *
-	 * The head of the Downloads page, a blocked row on that page, and Settings > Sites and Tunnels all open
-	 * this, so a download that stops for want of cookies is fixed where it stopped, with one answer
-	 * to "is this file any good".
-	 *
-	 * The word is Cookies on every control, badge and sentence, never the vocabulary of accounts:
-	 * nobody hands Sift an account here (no username, no password, nothing that could sign in
-	 * anywhere on their behalf), only what their own browser already holds for one Site.
-	 *
-	 * The cookies themselves are never drawn. They go one way: typed or dropped, sent, sealed,
-	 * never rendered back, never put in the DOM, never bound to a value. What a person gets instead
-	 * is the read-back, a description of what the server understood, which is why Save waits for
-	 * it.
-	 */
 	import { untrack } from 'svelte';
 	import {
 		Avatar,
@@ -60,19 +44,8 @@
 
 	interface Props {
 		open?: boolean;
-		/**
-		 * The Site to open the add form on, or nothing for the whole list: a blocked download knows
-		 * which Site stopped it, so somebody is not asked to find it again in a list of forty.
-		 */
 		site?: string | null;
-		/**
-		 * The download that is waiting on these cookies, if the sheet was opened from a row.
-		 *
-		 * It changes one thing: the button says so, and the save is followed by the retry. A person
-		 * who came here from a stopped download wants that download, not a saved setting.
-		 */
 		retry?: string | null;
-		/** Told the Site key after a successful save, so the page that opened this can refresh. */
 		onsaved?: (site: string) => void;
 	}
 
@@ -80,11 +53,6 @@
 
 	const cookies = new Connections();
 
-	/* Which Site the add form is for: a key, an empty string for "not chosen yet", or nothing at
-	   all while the list is showing. Three states in one field rather than a boolean beside a
-	   string, because "the form is open but for nobody" is a real state (it is what a sheet
-	   opened from Settings with an Add press leaves behind) and two fields would let it be said
-	   twice, differently. */
 	let adding = $state<string | null>(null);
 	let pasted = $state('');
 	let read = $state<CookiesRead | null>(null);
@@ -94,18 +62,12 @@
 	let forgetting = $state<CookieRow | null>(null);
 	let forgetOpen = $state(false);
 
-	/* The read-back is asked for after typing STOPS, not on every keystroke: a cookies file is
-	   thousands of characters, arriving as one event in a paste and as a stream of them when
-	   somebody types, and a request per character would be exactly that. */
 	const SETTLE_MS = 400;
 	let settling: ReturnType<typeof setTimeout> | null = null;
-	/** Which text a read-back belongs to, so a slow one cannot vouch for the next. */
 	let reading = 0;
 
 	$effect(() => {
 		if (!open) return;
-		// Read `site` so re-opening on a different Site re-runs this; everything else is written
-		// rather than read, and an effect that read its own writes would run itself again.
 		const asked = site;
 		untrack(() => {
 			void cookies.load();
@@ -120,20 +82,10 @@
 
 	const name = $derived(adding ? nameOf(adding, cookies.sites) : '');
 
-	/** What is typed in the search over the list. Emptied whenever the sheet opens. */
 	let searched = $state('');
 
-	/** Whether "Show which" narrowed the list to the Sites the note counts. */
 	let narrowed = $state(false);
 
-	/*
-	 * Every row, with what the table draws beside the Site's name: the addresses that reach it (for
-	 * its mark and for the search) and what it does without cookies.
-	 *
-	 * A saved row for a Site the supported list does not name (a Site Sift has since stopped
-	 * knowing) has no addresses and no declaration, so it has no need badge and no sentence:
-	 * its badge says what is saved, which is still true, rather than a need nobody declared.
-	 */
 	const shown = $derived(
 		cookies.rows
 			.map((entry) => {
@@ -149,30 +101,21 @@
 			.filter((entry) => !onlyWanting || wants(entry.row))
 	);
 
-	/*
-	 * The pictures that may stand for a Site, best first: the icon pack's logo by the Site's own
-	 * address, then the picture a download fetched for it. The same answer a Site's links are drawn
-	 * with elsewhere (`linkMarks`), with `Avatar`'s letter tile behind both; the fetched picture
-	 * alone exists only for Sites something was downloaded from.
-	 */
 	function marksFor(siteName: string, hosts: readonly string[]): string[] {
 		return hosts.length > 0 ? linkMarks(`https://${hosts[0]}/`, siteName) : [];
 	}
 
-	/** Every supported Site, as the chooser's rows, for a sheet opened with nobody named. */
 	const choices = $derived(
 		[...cookies.sites]
 			.map((one) => ({ value: one.key, label: one.name }))
 			.sort((one, other) => one.label.localeCompare(other.label))
 	);
 
-	/** A Site whose saved cookies are no use soon, or whose downloads wait for the first ones. */
 	const wants = (row: CookieRow) =>
 		row.state === 'expired' ||
 		row.state === 'ending_soon' ||
 		imports.sitesWaiting.some((one) => one.key === row.site);
 	const wanting = $derived(cookies.rows.map((entry) => entry.row).filter(wants));
-	/* Off by itself once fewer than two are left: the note then names the one. */
 	const onlyWanting = $derived(narrowed && wanting.length > 1);
 	const wantingSite = $derived(wanting.length === 1 ? nameOf(wanting[0].site, cookies.sites) : '');
 	const wantingWords = $derived(
@@ -185,18 +128,12 @@
 					: `${wantingSite} needs cookies before its downloads can start.`
 	);
 
-	/** The colour a state is said in. The words are `STATE_WORD`'s; only the tone is chosen here. */
 	function tone(state: CookieRow['state']): 'done' | 'queued' | 'blocked' | 'failed' {
 		if (state === 'saved') return 'done';
 		if (state === 'none') return 'queued';
 		return state === 'ending_soon' ? 'blocked' : 'failed';
 	}
 
-	/**
-	 * Off the add step and back to the list, keeping the sheet open. What Cancel does there, and
-	 * what Escape does there too: the sheet hands this to `Modal` as its way back while the add
-	 * step is showing, and hands nothing on the list, where Escape closes the sheet.
-	 */
 	function back() {
 		adding = null;
 		pasted = '';
@@ -211,13 +148,11 @@
 		said = null;
 	}
 
-	/** Nothing is known of what is in the box, whatever answer is still on its way. */
 	function unread() {
 		reading += 1;
 		read = null;
 	}
 
-	/** Ask what the server makes of what is in the box, without saving any of it. */
 	async function reread() {
 		const value = pasted.trim();
 		unread();
@@ -233,21 +168,16 @@
 		settling = setTimeout(() => void reread(), SETTLE_MS);
 	}
 
-	/** A dropped or chosen file read here rather than making somebody open it and copy what is in
-	 *  it. The contents go the same way a pasted one does; nothing keeps the file. */
 	async function take(file: File | null | undefined) {
 		if (!file) return;
 		const wanted = adding;
 		const held = await file.text();
-		// Dropped for one Site: never kept in another's box.
 		if (adding !== wanted) return;
 		pasted = held;
 		await reread();
 	}
 
 	function dragged(event: DragEvent) {
-		// A drag that began on this very page is one of the app's own cards being moved, not a file
-		// arriving. See `drag-origin` for why the payload cannot tell the two apart.
 		if (dragBeganInside()) return;
 		event.preventDefault();
 		dropping = true;
@@ -269,14 +199,11 @@
 		try {
 			const refusal = await cookies.save(kept, pasted.trim());
 			if (refusal) {
-				if (stillHere()) return; // shown under the box
+				if (stillHere()) return;
 				cookies.saveError = undefined;
 				toasts.show(refusal, { tone: 'error' });
 				return;
 			}
-			// The download that was waiting, before anything else: somebody who came here from a
-			// stopped row came for that row. Told AFTER the save, so it cannot start again against
-			// cookies that are only half written.
 			const stopped = waiting ? await startAgain(waiting) : null;
 			onsaved?.(kept);
 			if (stopped === null) {
@@ -287,7 +214,6 @@
 				toasts.show(stopped.words, { tone: 'error', partFailure: stopped.failure });
 				return;
 			}
-			// The cookies are saved, so the form is done with and the list says what is not.
 			if (adding === kept) back();
 			said = stopped.words + referenceAfter(stopped.words, stopped.failure);
 		} finally {
@@ -295,7 +221,6 @@
 		}
 	}
 
-	/** Start the waiting download again: what to say when it could not be, or nothing. */
 	async function startAgain(id: string): Promise<{ words: string; failure: unknown } | null> {
 		try {
 			await api.post(`/downloads/${id}/retry`);
@@ -339,8 +264,6 @@
 
 		{#if adding === null}
 			{#if said}
-				<!-- What the Site itself answered, read out where the press was. `status` rather than
-				     `alert`: it is the answer to a question somebody asked, not an interruption. -->
 				<p class="said" role="status">{said}</p>
 			{/if}
 
@@ -349,8 +272,6 @@
 					Sift couldn't find its list of Sites
 				</Empty>
 			{:else}
-				<!-- The search Settings uses, imported rather than drawn again: the same box, the same
-				     cross, the same Escape. Forty Sites is a list somebody scrolls to find one in. -->
 				<div class="find">
 					<SettingsSearch bind:typed={searched} label="Search Sites" />
 				</div>
@@ -359,17 +280,10 @@
 					<Empty icon="search" scope="block">No matching Sites.</Empty>
 				{/if}
 
-				<!-- A table in all but element: five columns declared once on the list, and every row
-				     laid on them, so the marks, the names, the badges and the verbs each stand in one
-				     column however long a name or a sentence runs. -->
 				<ul class="sites" aria-label="Sites and their cookies">
 					{#each shown as entry (entry.row.site)}
 						{@const marks = marksFor(entry.name, entry.hosts)}
 						<li class="site">
-							<!-- The Site's own mark, from Sift's pack or its cache rather than from the
-							     Site: a page pointing a picture at a remote address fetches it from
-							     whoever is looking, which tells that Site who is browsing. The letter
-							     stands in where neither has one. -->
 							<span class="mark">
 								<Avatar
 									src={marks[0] ?? null}
@@ -383,8 +297,6 @@
 
 							<span class="who">{entry.name}</span>
 
-							<!-- With nothing saved, what the Site NEEDS: that is the question somebody
-							     with nothing saved is asking. Once cookies are saved, how they stand. -->
 							<span>
 								{#if entry.row.state === 'none' && entry.need}
 									<Badge state={entry.need.state} icon={entry.need.icon} label={entry.need.label} />
@@ -491,9 +403,6 @@
 					help="Paste the whole cookies file without changing it, or the name=value pairs from your browser's developer tools."
 				>
 					{#snippet control({ id, describedBy, invalid })}
-						<!-- Write-only: never bound to anything stored, so saved cookies have no way back
-						     to the screen. `autocomplete` off keeps a browser from offering to remember
-						     what is typed here. -->
 						<div class="paste">
 							<TextArea
 								{id}
@@ -512,7 +421,6 @@
 
 				{#if read}
 					<p class="readback" role="status">
-						<!-- The sentence beside it says the same, so the mark is not read out a second time. -->
 						<span aria-hidden="true">
 							<Badge
 								state={readIsGood(read) ? 'done' : 'failed'}
@@ -524,7 +432,6 @@
 					</p>
 				{/if}
 
-				<!-- Below its press, over the sheet's foot: nothing there is needed while reading the steps. -->
 				<Popover label="Show how to get a cookies file" side="bottom" align="start">
 					{#snippet trigger({ props })}
 						<Button {...props} tone="ghost" type="button">Show how to get a cookies file</Button>
@@ -562,9 +469,6 @@
 			{/if}
 			<Cancel class="cancel">Done</Cancel>
 		{:else}
-			<!-- Back to the list, not out of the sheet. The sheet is a stack (the list, then the
-			     add step on top) and Cancel takes the top one off; Done, on the list, is what
-			     leaves. -->
 			<Button tone="secondary" onclick={back}>Cancel</Button>
 			<Hint
 				onlyWhy
@@ -596,8 +500,6 @@
 />
 
 <style>
-	/* Wide enough for the table. A sheet at the default 420 pixels would hold one Site per two
-	   lines and no room for a sentence at all. The width only; `.sheet` clamps it to the window. */
 	:global(.cookies-sheet) {
 		--sheet-inline: 52rem;
 	}
@@ -606,13 +508,6 @@
 		margin-block-end: var(--space-3);
 	}
 
-	/*
-	 * The columns, declared once, and every row laid on them by `subgrid`: mark, name, state,
-	 * sentence, verbs. The name and state columns are as wide as the widest in the whole list, the
-	 * sentence takes what is left and wraps inside it, and the verbs column is the width of the
-	 * widest set of verbs whether or not a row has them all, so badges and verbs line up down the
-	 * list.
-	 */
 	.sites {
 		list-style: none;
 		margin: 0;
@@ -635,9 +530,6 @@
 		border-block-end: 0;
 	}
 
-	/* The Site's mark at the size the download queue draws it, and drawn the same way: BARE, with
-	   nothing behind it and no corner taken off, so one Site looks like itself on both screens.
-	   The picture and the letter are `Avatar`'s; the corner here is the letter's tile alone. */
 	.mark {
 		display: block;
 		inline-size: var(--space-5);
@@ -663,18 +555,12 @@
 		font: var(--text-body-sm);
 	}
 
-	/* Every small grey line on this sheet: what a row's cookies do next, and the sentence under
-	   the drop target. One rule rather than three names for one voice. */
 	.small {
 		margin: 0;
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 	}
 
-	/*
-	 * On the right, where anything pressable sits, and at the column's end, so a lone Add cookies
-	 * lines up with the Replace above it rather than with the Check beside that.
-	 */
 	.verbs {
 		display: flex;
 		align-items: center;
@@ -689,8 +575,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* The drop target says what it is before anything is dragged at all. A dashed edge that only
-	   appears mid-drag is a target nobody knows is there. */
 	.drop {
 		display: flex;
 		flex-direction: column;

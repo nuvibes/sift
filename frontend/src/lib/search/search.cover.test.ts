@@ -1,4 +1,3 @@
-/* What the search box does when the server cannot be asked, and the names a form's boxes offer. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseQuery, SearchBox, suggestionsFor } from './search.svelte';
 

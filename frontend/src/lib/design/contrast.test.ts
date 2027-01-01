@@ -1,5 +1,3 @@
-/** Every colour pair the interface actually draws, measured, in every theme it can be drawn in. */
-
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,20 +9,14 @@ import { composite, contrastRatio, parseColour, type Rgba } from './colour';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_CSS = resolve(HERE, '..', '..', 'app.css');
 
-/** The bases and accents the app offers. */
 const BASES = ['obsidian', 'midnight', 'graphite', 'chrome'] as const;
 const ACCENTS = ['blue', 'magenta', 'red', 'gold', 'green', 'cyan'] as const;
 
-// --- reading the stylesheet ---------------------------------------------------------------------
-
 type Block = { selector: string; declarations: Map<string, string> };
 
-/** The block that puts the card and the page back to the flat tones for forced colours and for
- * less transparency. */
 const FLAT_FALLBACK =
 	/@media[^{]*(?:forced-colors|prefers-reduced-transparency)[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
 
-/** Every rule block in the file, in source order, with its custom properties. */
 function blocks(): Block[] {
 	const css = readFileSync(APP_CSS, 'utf8')
 		.replace(/\/\*[\s\S]*?\*\//g, ' ')
@@ -40,9 +32,7 @@ function blocks(): Block[] {
 	return found;
 }
 
-/** The custom properties in force for one base and one accent. */
 function variablesFor(base: string, accent: string): Map<string, string> {
-	// A grouped selector matches if ANY of its branches does, the same as in a browser.
 	const matches = (branch: string): boolean => {
 		const one = branch.trim();
 		if (one === ':root') return true;
@@ -61,7 +51,6 @@ function variablesFor(base: string, accent: string): Map<string, string> {
 	return merged;
 }
 
-/** Resolve a value to a literal colour, following `var()` as far as it goes. */
 function resolve_(name: string, variables: Map<string, string>): string {
 	let value = variables.get(name);
 	if (value === undefined) throw new Error(`no such token: ${name}`);
@@ -75,32 +64,26 @@ function resolve_(name: string, variables: Map<string, string>): string {
 	return value;
 }
 
-/* A step of a run (`color-mix(in oklch, ...)`) is worked out as the browser does (`mixed`). */
 const colourOf = (name: string, variables: Map<string, string>): Rgba => {
 	const value = resolve_(name, variables);
 	return value.startsWith('color-mix(in oklch') ? mixed(value, variables) : parseColour(value);
 };
-
-// --- the pairs ------------------------------------------------------------------------------------
 
 type Pair = {
 	front: string;
 	back: string;
 	floor: number;
 	why: string;
-	/** An opaque colour to composite a translucent `back` over, for the scrims that sit on media. */
 	under?: string;
 };
 
 const TEXT = 4.5;
 const ELEMENT = 3;
 
-/** The label a filled button carries, and the brightest thing that can be behind a scrim. */
 const LABEL_ON_A_FILL = '--primary-foreground';
 const BRIGHTEST_FRAME = '--primary-foreground';
 
 const PAIRS: Pair[] = [
-	// Primary ink, which goes everywhere.
 	{ front: '--sift-ink', back: '--sift-bg', floor: TEXT, why: 'body text on the canvas' },
 	{ front: '--sift-ink', back: '--sift-surface-1', floor: TEXT, why: 'text on the rail' },
 	{ front: '--sift-ink', back: '--sift-surface-2', floor: TEXT, why: 'text on a card or sheet' },
@@ -108,7 +91,6 @@ const PAIRS: Pair[] = [
 	{ front: '--sift-ink', back: '--sift-surface-4', floor: TEXT, why: 'text on a chip' },
 	{ front: '--sift-ink', back: '--sift-accent-bg', floor: TEXT, why: 'text on a selected row' },
 
-	// Secondary ink. Used as far up as the chip surface.
 	{ front: '--sift-ink-2', back: '--sift-bg', floor: TEXT, why: 'secondary text on the canvas' },
 	{ front: '--sift-ink-2', back: '--sift-surface-2', floor: TEXT, why: 'secondary text on a card' },
 	{
@@ -125,8 +107,6 @@ const PAIRS: Pair[] = [
 		why: 'secondary text on a selected row'
 	},
 
-	// Caption ink. Deliberately NOT allowed as far as the chip surface: a badge there wears the
-	// secondary ink.
 	{ front: '--sift-ink-3', back: '--sift-bg', floor: TEXT, why: 'a caption on the canvas' },
 	{ front: '--sift-ink-3', back: '--sift-surface-2', floor: TEXT, why: 'a caption on a card' },
 	{
@@ -136,7 +116,6 @@ const PAIRS: Pair[] = [
 		why: 'placeholder text in an input'
 	},
 
-	// The accent, in each of its roles.
 	{
 		front: LABEL_ON_A_FILL,
 		back: '--sift-accent',
@@ -149,9 +128,6 @@ const PAIRS: Pair[] = [
 		floor: ELEMENT,
 		why: 'a selection ring on the canvas'
 	},
-	/* The PMV-creator mark is drawn in the ink it inherits, so the ink beside it is already held
-	   to the text floor by the rows above: rows naming a token nothing reads would be a check
-	   that can never fail. */
 	{
 		front: '--sift-accent-hover',
 		back: '--sift-bg',
@@ -183,7 +159,6 @@ const PAIRS: Pair[] = [
 		floor: TEXT,
 		why: 'a selected filter token'
 	},
-	/* The focus ring's own line, which has to be findable on every surface it can land on. */
 	{
 		front: '--sift-accent-ring-line',
 		back: '--sift-surface-4',
@@ -209,7 +184,6 @@ const PAIRS: Pair[] = [
 		why: 'the focus ring on the canvas'
 	},
 
-	// The four states, each as a word on its own tint and as a word on a card.
 	{
 		front: '--sift-progress',
 		back: '--sift-progress-bg',
@@ -226,8 +200,6 @@ const PAIRS: Pair[] = [
 	{ front: '--sift-ok', back: '--sift-surface-2', floor: TEXT, why: '"done" on a card' },
 	{ front: '--sift-warn', back: '--sift-warn-bg', floor: TEXT, why: 'a warning on its tint' },
 	{ front: '--sift-warn', back: '--sift-surface-2', floor: TEXT, why: 'a warning on a card' },
-	/* `Panel tone="caution"` stands on the warning's tint and carries the app's ORDINARY ink,
-	   which is the whole of its design: the box says caution and the words stay words. */
 	{
 		front: '--sift-ink',
 		back: '--sift-warn-bg',
@@ -248,8 +220,6 @@ const PAIRS: Pair[] = [
 		why: 'an error under a field'
 	},
 	{
-		/* NOT `LABEL_ON_A_FILL`. Every other filled control carries white; this one carries the
-		   canvas colour, because white on the red the palette was given is 3.29:1. */
 		front: '--destructive-foreground',
 		back: '--sift-bad',
 		floor: TEXT,
@@ -267,8 +237,6 @@ const PAIRS: Pair[] = [
 		floor: TEXT,
 		why: 'dark text on a warning fill'
 	},
-	/* The three below come from sweeping the components for a semantic fill that carries a
-	   colour, rather than from reading this list, which is the point. */
 	{
 		front: '--sift-bg',
 		back: '--sift-ok',
@@ -276,14 +244,12 @@ const PAIRS: Pair[] = [
 		why: 'the tick on a filled "learned" mark'
 	},
 	{
-		/* A BORDER on the tint, at the element floor, and the floor is the whole of this entry. */
 		front: '--sift-bad',
 		back: '--sift-bad-bg',
 		floor: ELEMENT,
 		why: 'the red border of a checkbox out of range, and of a quiet danger button under the pointer'
 	},
 
-	// Judgement and the search wave: glyphs somebody reads as a state.
 	{
 		front: '--sift-heart',
 		back: '--sift-surface-2',
@@ -314,8 +280,6 @@ const PAIRS: Pair[] = [
 		floor: ELEMENT,
 		why: 'the search wave, warm end'
 	},
-	/* The same two ends again, on a CARD: the marks that say a file was enriched are drawn on a
-	   hover card, on an entity header and down a facet column. */
 	{
 		front: '--sift-wave-1',
 		back: '--sift-surface-2',
@@ -328,7 +292,6 @@ const PAIRS: Pair[] = [
 		floor: ELEMENT,
 		why: 'an enrichment mark on a card, warm end'
 	},
-	/* A mark takes its tone from its ground: the fill on the page, the text tone on a raised one. */
 	{
 		front: '--sift-accent-text',
 		back: '--sift-surface-2',
@@ -342,7 +305,6 @@ const PAIRS: Pair[] = [
 		why: "an enrichment mark on an entity's page"
 	},
 
-	// The scrims, over the worst picture there is.
 	{
 		front: '--sift-ink',
 		back: '--sift-scrim',
@@ -365,8 +327,6 @@ const PAIRS: Pair[] = [
 		why: 'a dialog over a bright page'
 	},
 
-	/* An entity page's top band, which stands on its own cover blurred past recognition, so
-	 * every word in it is a word over a picture. */
 	{
 		front: '--sift-ink',
 		back: '--band-scrim',
@@ -381,8 +341,6 @@ const PAIRS: Pair[] = [
 		floor: TEXT,
 		why: 'the summary beside it and every caption on the band, over the same'
 	},
-	/* A chart's three series, the accent's own hue at three lightness steps, drawn on the canvas
-	   and on a card. */
 	{ front: '--sift-series-1', back: '--sift-bg', floor: ELEMENT, why: 'the lightest series bar' },
 	{ front: '--sift-series-2', back: '--sift-bg', floor: ELEMENT, why: 'the middle series bar' },
 	{ front: '--sift-series-3', back: '--sift-bg', floor: ELEMENT, why: 'the deepest series bar' },
@@ -406,8 +364,6 @@ const PAIRS: Pair[] = [
 	}
 ];
 
-// --- the gate ---------------------------------------------------------------------------------
-
 describe('the contrast of every pair the interface draws', () => {
 	for (const base of BASES) {
 		for (const accent of ACCENTS) {
@@ -420,7 +376,6 @@ describe('the contrast of every pair the interface draws', () => {
 					let back = colourOf(pair.back, variables);
 					if (pair.under) back = composite(back, colourOf(pair.under, variables));
 
-					// No tolerance.
 					const ratio = contrastRatio(composite(front, back), back);
 					if (ratio < pair.floor) {
 						failures.push(
@@ -435,7 +390,6 @@ describe('the contrast of every pair the interface draws', () => {
 	}
 
 	it('would notice a colour that stopped being legible', () => {
-		// A gate that has only ever passed says nothing about whether it can fail.
 		const variables = variablesFor('midnight', 'blue');
 		const canvas = colourOf('--sift-bg', variables);
 		expect(contrastRatio(canvas, canvas)).toBeCloseTo(1, 5);
@@ -443,8 +397,6 @@ describe('the contrast of every pair the interface draws', () => {
 	});
 
 	it('gives every theme the same shape, not just the same names', () => {
-		/* A theme changes VALUES. It must never change what a token MEANS, or the app becomes
-		 * two apps. */
 		const named = new Map<string, Set<string>>();
 		for (const block of blocks()) {
 			named.set(block.selector.replace(/\s+/g, ' '), new Set(block.declarations.keys()));
@@ -455,13 +407,8 @@ describe('the contrast of every pair the interface draws', () => {
 			return found!;
 		};
 
-		// The scrims are mixed from the veil and stay near-black in every base: they dim a
-		// PHOTOGRAPH rather than the chrome, and what is under them is somebody's picture either way.
 		const DELIBERATELY_SHARED = new Set(['--p-veil']);
 
-		/* Every base against the default, not one: a base added later is the one most likely to
-		 * forget a primitive, and checking only the first base written after the default would
-		 * leave every later one free to wear a piece of midnight. */
 		const midnight = keysOf(":root, [data-base='midnight']");
 		for (const base of BASES.filter((one) => one !== 'midnight')) {
 			const own = keysOf(`[data-base='${base}']`);
@@ -489,9 +436,6 @@ describe('the contrast of every pair the interface draws', () => {
 			).toEqual([]);
 		}
 
-		/* The faces are two attributes with one property each, so the shape question splits in
-		 * two: every family has to declare the display half on the display attribute and the
-		 * body half on the body one. */
 		const display = keysOf(":root, [data-face-display='archivo']");
 		const body = keysOf(":root, [data-face-body='instrument-sans']");
 		for (const face of ['space-grotesk', 'geist-mono', 'manrope', 'jetbrains-mono']) {
@@ -509,8 +453,6 @@ describe('the contrast of every pair the interface draws', () => {
 	});
 
 	it('paints a running job in its own colour rather than in the brand', () => {
-		/* A STATE is not a brand decision: the In progress chip must not follow the accent, or a
-		 * library set to gold draws a running job in gold. */
 		const running = blocks().find((block) => block.selector.includes('.state-running'));
 		expect(running, 'no .state-running block').toBeDefined();
 		const reads = [...running!.declarations.values()].join(' ');
@@ -519,23 +461,17 @@ describe('the contrast of every pair the interface draws', () => {
 	});
 
 	it('measures every theme the stylesheet actually offers', () => {
-		// The list at the top of this file is the gate's own idea of what exists.
 		const css = readFileSync(APP_CSS, 'utf8');
 		const declaredBases = new Set([...css.matchAll(/\[data-base='([^']+)'\]/g)].map((m) => m[1]));
 		const declaredAccents = new Set(
 			[...css.matchAll(/\[data-accent='([^']+)'\]/g)].map((m) => m[1])
 		);
 
-		// Every base and every accent is named in the file, including the defaults, which are
-		// written as `:root, [data-base='midnight']` so a swatch can be painted in them.
 		expect([...declaredBases].sort()).toEqual([...BASES].sort());
 		expect([...declaredAccents].sort()).toEqual([...ACCENTS].sort());
 	});
 
 	it('keeps the caption grey off the rows standing on a picture, which is what the scrim is solved for', () => {
-		/* The one pair above that is true because of a rule in a COMPONENT rather than because
-		 * of a value in the stylesheet, so it is the one pair this file could not otherwise
-		 * notice losing. */
 		const frame = readFileSync(
 			resolve(HERE, '..', 'components', 'shell', 'PageFrame.svelte'),
 			'utf8'
@@ -544,19 +480,12 @@ describe('the contrast of every pair the interface draws', () => {
 		expect(lift, 'no .on-a-picture block in PageFrame').not.toBeNull();
 		expect(lift![1]).toContain('--sift-ink-3: var(--sift-ink-2);');
 
-		// And on every row that stands on it, not merely on one of them: the trail is above the
-		// header and the tab strip is below it, and a lift naming only the middle one would leave
-		// the other two in the grey.
 		const selector = frame.match(/\n(\t\.frame\.on-a-picture[^{]*)\{/)![1];
 		for (const row of ['.frame-trail', '.frame-header', '.frame-tools'])
 			expect(selector, `the lift does not reach ${row}`).toContain(row);
 	});
 });
 
-// --- a chart's series stand apart from what a colour MEANS -------------------------------------
-
-/** A colour in OKLab (L, a, b): the space the accents are solved in, where a distance is roughly
- *  a difference the eye sees, whatever the hue. */
 function oklab({ r, g, b }: Rgba): [number, number, number] {
 	const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 	const [R, G, B] = [lin(r), lin(g), lin(b)];
@@ -575,9 +504,6 @@ const apart = (one: Rgba, other: Rgba): number => {
 	return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 
-/** THE DISTANCE A SERIES KEEPS FROM A MEANING. */
-/** `color-mix(in oklch, <colour> N%, black | white)` as the browser works it out: the achromatic
- *  side has no hue, so the accent's hue is kept and lightness and chroma move by the share. */
 function mixed(value: string, variables: Map<string, string>): Rgba {
 	const found = value.match(
 		/^color-mix\(\s*in\s+oklch\s*,\s*(.+?)\s+([\d.]+)%\s*,\s*(black|white)\s*\)$/
@@ -630,10 +556,6 @@ describe("a chart's series never wear a colour that means something", () => {
 	}
 
 	it("draws the accent's run so the words on it read", () => {
-		/* The run is declared as `color-mix(in oklch, var(--sift-accent) N%, black | white)`, which
-		 * the pairs above cannot parse, so it is worked out here the way the browser does: in OKLCH
-		 * the black and the white carry no hue, so the mix keeps the accent's and moves lightness
-		 * and chroma by the share. Then the ink a story card draws on each shade is measured. */
 		for (const base of BASES) {
 			for (const accent of ACCENTS) {
 				const variables = variablesFor(base, accent);
@@ -664,8 +586,6 @@ describe("a chart's series never wear a colour that means something", () => {
 	});
 
 	it("draws every family's run so the words on it read, in every swatch", () => {
-		/* A card of Insights restates the accent's run in its family's swatch (`RecapCard`), so the
-		 * pairs the run is held to above are held here for each of the twenty-one swatches. */
 		const variables = variablesFor('midnight', 'blue');
 		const swatches = [...variables.keys()].filter((name) => /^--family-[a-z]+-[abc]$/.test(name));
 		expect(swatches).toHaveLength(21);
@@ -688,7 +608,6 @@ describe("a chart's series never wear a colour that means something", () => {
 	});
 
 	it('would notice a red series inside the failure red', () => {
-		// A red shade that reads as the failure red, measured against the word it looks like.
 		const variables = variablesFor('midnight', 'red');
 		expect(
 			apart(parseColour('rgb(236, 55, 68)'), colourOf('--sift-bad-text', variables))
@@ -696,9 +615,6 @@ describe("a chart's series never wear a colour that means something", () => {
 	});
 });
 
-/** The decoration-only ink stays decoration. `--sift-ink-4` is 3:1 on the canvas and less than
- * that on every surface above it. */
-/** Every component in the tree, with its source. */
 const componentSources = (): { path: string; text: string }[] => {
 	const root = resolve(HERE, '..', '..');
 	const found: { path: string; text: string }[] = [];
@@ -715,12 +631,9 @@ const componentSources = (): { path: string; text: string }[] => {
 	return found;
 };
 
-/* THE LIST ABOVE IS HAND-WRITTEN, AND THIS IS WHAT STOPS IT GOING ONE SHORT. */
 describe('every colour pair the components actually draw', () => {
 	type Drawn = { front: string; back: string; where: string };
 
-	/** Every rule block that sets both a background and a colour, from the components and from the
-	 *  stylesheet, because `app.css` draws some of them itself. */
 	const drawn = (): Drawn[] => {
 		const sources = [...componentSources(), { path: APP_CSS, text: readFileSync(APP_CSS, 'utf8') }];
 		const found = new Map<string, Drawn>();
@@ -745,10 +658,8 @@ describe('every colour pair the components actually draw', () => {
 			const variables = variablesFor(base, accent);
 			const offences: string[] = [];
 			for (const { front, back, where } of drawn()) {
-				// Set by a class on an ancestor, so it has no one value here. See the note above.
 				if (!variables.has(front) || !variables.has(back)) continue;
 				for (const behind of groundsOf(back, variables)) {
-					// A scrim needs compositing this cannot infer. See the note above.
 					if (behind.a < 1) continue;
 					const ratio = contrastRatio(colourOf(front, variables), behind);
 					if (ratio < TEXT) {
@@ -760,7 +671,6 @@ describe('every colour pair the components actually draw', () => {
 		}
 	);
 
-	/* A WASH IS READ AS TRANSLUCENT, AND THEREFORE SKIPPED. */
 	it('reads a wash as the colour at its own alpha, so the sweep skips it', () => {
 		const variables = variablesFor(BASES[0], ACCENTS[0]);
 		const wash = colourOf('--sift-accent-wash', variables);
@@ -773,7 +683,6 @@ describe('every colour pair the components actually draw', () => {
 	});
 
 	it('still refuses a colour it cannot work out', () => {
-		// The other half of the same principle: reading one known form is not licence to guess.
 		expect(() => parseColour('color-mix(in srgb, rgb(255 255 255) 40%, rgb(0 0 0))')).toThrow(
 			/not a colour/
 		);
@@ -781,7 +690,6 @@ describe('every colour pair the components actually draw', () => {
 	});
 
 	it('finds the pairs at all, so an empty sweep cannot pass as a clean one', () => {
-		// A regex that matches nothing is silent, and silence and success are the same result here.
 		const pairs = drawn();
 		expect(pairs.length).toBeGreaterThan(20);
 		expect(pairs.some(({ front }) => front === '--destructive-foreground')).toBe(true);
@@ -808,7 +716,6 @@ describe('the decoration-only ink', () => {
 	});
 
 	it('would notice text painted in it', () => {
-		// The same test, run against a rule that certainly does put words in it.
 		const planted = '.explains { color: var(--sift-ink-4); }';
 		const block = [...planted.matchAll(/([^{}]+)\{([^{}]*)\}/g)][0];
 		expect(/(?<![-\w])color:\s*var\(--sift-ink-4\)/.test(block[2])).toBe(true);
@@ -816,9 +723,6 @@ describe('the decoration-only ink', () => {
 	});
 });
 
-// --- the ground of a card, and the light on the page -------------------------------------------
-
-/** OKLab to an sRGB colour, the inverse of `oklab` above. */
 function fromOklab([L, a, b]: [number, number, number]): Rgba {
 	const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
 	const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -835,13 +739,10 @@ function fromOklab([L, a, b]: [number, number, number]): Rgba {
 	};
 }
 
-/** `color-mix(in oklab, <one> N%, <other>)` as the browser works it out, for two opaque colours:
- * each of the three coordinates moved by the share. */
 function mixedTwo(value: string): Rgba {
 	const found = value.match(/^color-mix\(\s*in\s+oklab\s*,\s*(\S+)\s+([\d.]+)%\s*,\s*(\S+)\s*\)$/);
 	if (!found) throw new Error(`not a mix of two colours in oklab: ${value}`);
 	const share = Number(found[2]) / 100;
-	// Black is the one named colour a light is mixed with: the far end of the page's light.
 	const [one, other] = [found[1], found[3]].map((colour): [number, number, number] =>
 		colour === 'black' ? [0, 0, 0] : oklab(parseColour(colour))
 	);
@@ -850,8 +751,6 @@ function mixedTwo(value: string): Rgba {
 	);
 }
 
-/** The two ends of a light, read through the gradient that paints it: a gradient naming any other
- *  stop than these two would be painting colours this gate never measured. */
 function ends(fill: string, variables: Map<string, string>): [Rgba, Rgba] {
 	const declared = variables.get(fill);
 	expect(declared, `no ${fill}`).toBeDefined();
@@ -866,8 +765,6 @@ function ends(fill: string, variables: Map<string, string>): [Rgba, Rgba] {
 
 const lightness = (colour: Rgba) => oklab(colour)[0];
 
-/** The one colour a card's layer paints. A layer is an image, so it is a gradient, and a second
- *  colour or a direction in it is refused. */
 function oneColour(layer: string, variables: Map<string, string>): Rgba {
 	const declared = variables.get(layer);
 	expect(declared, `no ${layer}`).toBeDefined();
@@ -880,8 +777,6 @@ function oneColour(layer: string, variables: Map<string, string>): Rgba {
 	return value.startsWith('color-mix(') ? mixedTwo(value) : parseColour(value);
 }
 
-/** Every colour a word on a ground can stand on: both ends of the page's light, a card's one fill,
- *  or the colour the ground is. */
 function groundsOf(back: string, variables: Map<string, string>): Rgba[] {
 	if (back === '--sift-page-fill') return ends(back, variables);
 	if (back === '--sift-card' || back === '--sift-card-fill')
@@ -924,12 +819,9 @@ describe('the ground of a card, and the light on the page', () => {
 			const card = lightness(oneColour('--sift-card-fill', variables));
 			const [pageLit, pageShade] = ends('--sift-page-fill', variables).map(lightness);
 
-			// Between the card tone and the input step, so the surface steps keep their order.
 			expect(card).toBeGreaterThan(tone);
 			expect(card).toBeLessThan(lightness(colourOf('--sift-surface-3', variables)));
-			// The card stands off the page where the page is lightest.
 			expect(card - pageLit).toBeGreaterThan(0.03);
-			// The page's light runs either side of the canvas, about 0.011 end to end.
 			expect(pageLit).toBeGreaterThan(canvas);
 			expect(pageShade).toBeLessThan(canvas);
 			expect(pageLit - pageShade).toBeGreaterThan(0.007);
@@ -956,8 +848,6 @@ describe('the ground of a card, and the light on the page', () => {
 	});
 
 	it('would notice a card too bright for a caption', () => {
-		// A gate that has only ever passed says nothing about whether it can fail: the same arithmetic,
-		// with the card moved all the way to the chip tone, takes the caption grey under its floor.
 		const variables = variablesFor('midnight', 'blue');
 		const chip = mixedTwo(
 			`color-mix(in oklab, ${resolve_('--sift-surface-4', variables)} 100%, ${resolve_('--sift-surface-3', variables)})`
@@ -983,8 +873,6 @@ describe('the ground of a card, and the light on the page', () => {
 	});
 });
 
-// --- a card under the pointer ------------------------------------------------------------------
-
 const chroma = (colour: Rgba): number => Math.hypot(oklab(colour)[1], oklab(colour)[2]);
 
 describe('a card under the pointer', () => {
@@ -997,11 +885,9 @@ describe('a card under the pointer', () => {
 				const failures: string[] = [];
 
 				if (lightness(lifted) <= lightness(rest)) failures.push('the card did not lift');
-				// The base's own hue, never washed toward a neutral grey: no less colour than at rest.
 				if (chroma(lifted) < chroma(rest) - 0.001)
 					failures.push(`the card lost its hue (${chroma(lifted).toFixed(4)})`);
 
-				// Everything a card carries still reads on it, under the pointer and under a press.
 				const grounds = [lifted, oneColour('--sift-card-press-layer', variables)];
 				for (const pair of PAIRS.filter((one) => one.back === '--sift-surface-2' && !one.under)) {
 					const front = colourOf(pair.front, variables);
@@ -1012,7 +898,6 @@ describe('a card under the pointer', () => {
 					}
 				}
 
-				// A hairline on it (a chip's outline) keeps at least the edge it has at rest.
 				const atRest = contrastRatio(colourOf('--sift-line', variables), rest);
 				const stepped = contrastRatio(colourOf('--sift-card-hover-line', variables), lifted);
 				if (stepped < atRest)

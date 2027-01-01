@@ -1,5 +1,3 @@
-/* One press height whatever the tone: a tone is colour, never a box. jsdom lays nothing out, so
- * the stylesheet is read for the geometry and the mounted press for the size it was given. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -9,7 +7,6 @@ import splitSource from './SplitButton.svelte?raw';
 
 const STYLE = source.slice(source.indexOf('<style>'));
 
-/** Every rule whose selector starts with one tone's class, whole. */
 function toneRules(tone: string): string[] {
 	const found: string[] = [];
 	const rule = /\n\t([^{}\n]+)\{([^}]*)\}/g;
@@ -22,11 +19,9 @@ function toneRules(tone: string): string[] {
 	return found;
 }
 
-/** A property that moves the box rather than paints it. */
 const GEOMETRY =
 	/^\s*(padding|margin|(min-|max-)?(block|inline)-size|height|width|font|line-height|display|border(-width|-style)?|gap|aspect-ratio)\s*:/m;
 
-/** The tones that are a box; `quiet` and `link` are words laid in a line of text. */
 const BOX_TONES = ['primary', 'secondary', 'ghost', 'danger', 'danger-quiet', 'danger-ghost'];
 
 describe('a tone', () => {

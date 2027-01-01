@@ -1,4 +1,3 @@
-/* A pick for a swap taken back and put back, and a press on a card let go before it is a hold. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRESS_HOLD_MS, TILE_ID } from '$lib/components/common/tile-gesture.svelte';
 import { swapMode } from './mode.svelte';

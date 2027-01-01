@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file linked to a stash-box scene by an id somebody already gave it: fetched by the id, kept as
-the file's answer, applied as an exact match is; an answer settled here is left alone."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's table registers itself)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.records import FoundRecord, Subject
 from sift.kernel.secret_store import SecretStore
@@ -138,8 +136,6 @@ async def test_a_file_kept_local_is_never_asked_about(
 async def test_a_box_that_does_not_answer_the_id_keeps_nothing_and_asks_nothing_more(
     setup: tuple[StashBoxService, _Adapter, str],
 ) -> None:
-    """An unreachable box is a link not made, never a failed job: the file is left to be asked
-    again, and nothing is applied."""
     from sift.slices.stash_boxes.adapter import StashBoxUnreachable
 
     service, adapter, box_id = setup

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The reference gallery is built once, not once per file, held against a stamp read back off the
-table, since six methods write a reference and a seventh would forget a flag."""
 
 from __future__ import annotations
 
@@ -26,7 +24,6 @@ pytestmark = [pytest.mark.integration]
 
 
 async def _reference(store: Store, person_id: str) -> str:
-    """One reference face for somebody, written the way the import path writes them."""
     reference_id = new_id()
     async with store._db.write() as connection:
         await connection.execute(
@@ -57,7 +54,6 @@ async def test_the_stamp_moves_when_one_is_removed(store: Store, person: str) ->
 
 
 async def test_swapping_one_for_another_still_moves_the_stamp(store: Store, person: str) -> None:
-    """A removal and an addition together leave the count, and the stamp still moves."""
     first = await _reference(store, person)
     before = await store.reference_stamp()
 
@@ -85,14 +81,12 @@ async def test_a_retired_starter_moves_the_stamp(store: Store, person: str) -> N
 
 
 async def test_an_unchanged_table_gives_the_same_stamp(store: Store, person: str) -> None:
-    """Reading twice over untouched rows answers the same, or nothing is reused."""
     await _reference(store, person)
 
     assert await store.reference_stamp() == await store.reference_stamp()
 
 
 async def test_workers_asking_together_build_the_gallery_once(service: FaceService) -> None:
-    """A pass's workers all ask at its first file: one build, the others wait for its answer."""
     asked = 0
     real = service._store.reference_vectors
 
@@ -141,8 +135,6 @@ async def _described(
 async def test_only_the_people_whose_references_moved_are_built_again(
     service: FaceService, store: Store
 ) -> None:
-    """A held gallery reads again only the people moved since it was built, and comes out as the
-    whole build: the same rows in the same order, the same starters, the same counts."""
     ada, bryn, cai, dora = [
         await make_person(store._db, name) for name in ("Ada", "Bryn", "Cai", "Dora")
     ]
@@ -189,8 +181,6 @@ async def test_a_file_scanned_reads_no_reference_and_no_other_files_refusals(
     picture: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With the references unmoved, matching one file's faces reads the stamp, these faces'
-    refusals and the file's own rows: never a reference, never the library's refusals."""
     await _described(
         store, person, [person_vector(0, v) for v in range(3)], "added", "test-recognizer"
     )

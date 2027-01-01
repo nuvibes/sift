@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders a rule's run leaves empty go off the disk and out of the library, and no other.
-
-What is empty is asked of the disk: a folder holding a file Sift has no row for stays. Undo brings
-the files back, and with them the folders."""
 
 from __future__ import annotations
 
@@ -44,8 +40,6 @@ def disks(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 class _Owed:
-    """The files the library still owes something."""
-
     def __init__(self) -> None:
         self.owed: set[str] = set()
 
@@ -54,8 +48,6 @@ class _Owed:
 
 
 class _Task:
-    """The job's context as a rule's run reads it."""
-
     def __init__(self, rule: Rule) -> None:
         self.job = SimpleNamespace(requested_by=None)
         self.payload: dict[str, Any] = {"rule_id": rule.id}
@@ -239,7 +231,6 @@ async def test_an_empty_folder_no_file_left_stays(
     second_managed: Library,
     add_file: Any,
 ) -> None:
-    """One a downloader has just created and is about to fill."""
     rule = await _ruled(mover, library_store, managed, second_managed)
     await add_file(managed, "in/a/one.mp4")
     (managed.path / "in/new").mkdir()
@@ -309,7 +300,6 @@ async def test_a_folder_goes_once_the_file_that_stayed_in_it_is_deleted_by_hand(
     add_file: Any,
     press: bool,
 ) -> None:
-    """No file of the rule moves again, so nothing else would look at the folder."""
     rule = await _ruled(mover, library_store, managed, second_managed)
     await add_file(managed, "in/a/one.mp4")
     kept = await add_file(managed, "in/a/two.jpg", source="accepted.jpg")
@@ -512,7 +502,6 @@ async def test_a_library_folder_that_is_away_keeps_the_folders_sift_knows(
     monkeypatch: pytest.MonkeyPatch,
     away: str,
 ) -> None:
-    """A drive that has gone away answers as an empty one would."""
     placed = await mover.rules.placed(await _ruled(mover, library_store, managed, second_managed))
     assert placed is not None
     (managed.path / "in/a").mkdir()

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ChipOrder, flip, opposite, pick, placed, stanceOf } from './filter-bar.svelte';
 import type { Narrowing } from './screen-bar.svelte';
 
-/** A filtering held in a string, which is all a writer needs. */
 function held(start: string): Narrowing & { now: string } {
 	const where = {
 		now: start,
@@ -51,7 +50,6 @@ describe('a press on a chip', () => {
 	});
 
 	it('gives back the same filter when a refusal is taken back', () => {
-		/* "All of a and b" must not come back as "any of a and b", which is far more files. */
 		const both = held('tags=a%2Cb&people=c');
 		flip('asset', 'tags', 'b', both);
 		expect(both.now).toBe('tags=a%2C&tags=-b&people=c');

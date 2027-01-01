@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A section the way a pane draws one, for the settings path test: its title, a group with a
-	   row and a press row, and a sub-page whose rows are declared HERE and drawn by the page. */
 	import ActionRow from './ActionRow.svelte';
 	import DrilldownPage from './DrilldownPage.svelte';
 	import FactRow from './FactRow.svelte';

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Folders that moved: a renamed or moved folder told apart from one removed and one made.
-
-Recognised by what is inside, compared against what Sift recorded (a location stores the name and
-size a listing hands back), so no file is read. When it is not sure, it is not the same folder:
-wrong that way loses what Sift remembered; wrong the other way gives one folder's sharing to another.
-"""
 
 from __future__ import annotations
 
@@ -46,10 +40,6 @@ log = get_logger(__name__)
 
 
 def _overlap(recorded: set[_Item], listed: set[_Item]) -> int:
-    """How many of the recorded files are really there, by name and (where known) by size.
-
-    Not a set intersection: a `None` size must still match a real one. Indexed by name first, so
-    this is one pass over each side."""
     sizes: dict[str, set[int | None]] = {}
     for name, size in listed:
         sizes.setdefault(name, set()).add(size)
@@ -64,21 +54,15 @@ def _overlap(recorded: set[_Item], listed: set[_Item]) -> int:
 
 
 def _mostly_the_same(recorded: set[_Item], listed: set[_Item]) -> bool:
-    """Whether these two are one folder.
-
-    A majority of BOTH sides: *is most of the old folder here* and *is this mostly the old folder*.
-    Without the second, a big folder matches any small one its contents were copied into."""
     hits = _overlap(recorded, listed)
     return hits * 2 > len(recorded) and hits * 2 > len(listed)
 
 
 def _above(rel_path: str) -> Iterator[str]:
-    """Every folder above this path, nearest first, short of the library's own."""
     while (rel_path := _parent_of(rel_path)) != ROOT_REL_PATH:
         yield rel_path
 
 
-#: The folders holding a file, by its name and then its size.
 _ByName = Mapping[str, Mapping[int | None, Set[str]]]
 
 
@@ -91,7 +75,6 @@ def _by_name(folders: Mapping[str, set[_Item]]) -> _ByName:
 
 
 def _sharing(recorded: set[_Item], by_name: _ByName) -> set[str]:
-    """The folders holding any of these files, matched as `_overlap` matches them."""
     found: set[str] = set()
     for name, size in recorded:
         sizes = by_name.get(name, {})
@@ -109,23 +92,6 @@ def _pair_up(
     childless_was: set[str],
     childless_now: set[str],
 ) -> dict[str, str]:
-    """Which appeared directory is which folder that went, keeping only the certain ones.
-
-    Three rules, in order, and the order is what makes the answer stable.
-
-    **What is in it.** A folder is its files, so a pair whose contents mostly agree is a pair. Only
-    where it is the ONLY candidate on both sides: two folders that swapped names, a folder split in
-    two, a folder copied and then the original deleted: each leaves more than one candidate
-    somewhere, and every one of them is dropped rather than guessed at.
-
-    **What is under it.** Moving `shoot` into `archive` moves `shoot/inner` with it: `inner` is
-    recognised by its files, and `shoot` by being its parent on both sides.
-
-    **Nothing in it and nothing under it.** A folder somebody made and shared before putting
-    anything in it has nothing to compare either way. Allowed only for a leaf, in the same place,
-    and only when the uniqueness rule leaves exactly one candidate. Otherwise two empty folders
-    renamed at the same time would be a coin toss, and one of the two outcomes hands somebody a
-    folder they were never shared."""
     by_name = _by_name(appeared)
     fits = [
         (was, now)
@@ -139,7 +105,6 @@ def _pair_up(
 
     taken = set(pairs.values())
     climbing = list(pairs.items())
-    # Grows as it is read: a parent recognised here may have a parent of its own to recognise.
     for was, now in climbing:
         above_was, above_now = _parent_of(was), _parent_of(now)
         if above_was not in vanished or above_now not in appeared:
@@ -169,23 +134,13 @@ def _by_parent(paths: Iterable[str]) -> dict[str, list[str]]:
 
 @dataclass(frozen=True, slots=True)
 class FolderPlan:
-    """What a walk would do to the folder rows, worked out and written nowhere."""
-
-    #: Every pairing of a folder that went with a directory that appeared, shallowest first: the
-    #: order a pass tries them in.
     pairs: tuple[tuple[str, str], ...]
-    #: The pairings that become moves. A folder already carried along under its parent has no row
-    #: of its own left to move, and a new path something is recorded at by then is refused.
     moves: FolderMoves
-    #: The directories that get a folder row of their own.
     added: tuple[str, ...]
-    #: The folder rows that go, deepest first.
     removed: tuple[str, ...]
 
 
 def _standing(walk: Walk, prefix: str, recorded: Iterable[str]) -> set[str]:
-    """The folders the walk leaves standing: those it listed, and every recorded one beneath a
-    directory that would not list, as the walk saw nothing there to say it went."""
     shut = tuple(prefix + one + "/" for one in walk.unlisted)
     listed = {prefix + one for one in walk.directories}
     return listed | {one for one in recorded if shut and one.startswith(shut)}
@@ -194,8 +149,6 @@ def _standing(walk: Walk, prefix: str, recorded: Iterable[str]) -> set[str]:
 async def _standing_now(
     walk: Walk, prefix: str, recorded: Iterable[str], root_abs: Path
 ) -> set[str]:
-    """`_standing`, and every recorded folder the walk did not list that the disk holds now: one
-    made after the listing has not gone."""
     known = set(recorded)
     standing = _standing(walk, prefix, known)
     unseen = known - standing
@@ -209,8 +162,6 @@ async def _standing_now(
 
 
 def _there_now(paths: Iterable[str], root_abs: Path, moved: lanes.Moved | None = None) -> set[str]:
-    """Which of these folders the disk holds under exactly these names. Blocking. By listing, a
-    level at a time: a folder renamed in its letters' case alone still opens under its old name."""
     listed: dict[Path, set[str] | None] = {}
 
     def names_in(directory: Path) -> set[str] | None:
@@ -221,7 +172,6 @@ def _there_now(paths: Iterable[str], root_abs: Path, moved: lanes.Moved | None =
                 with os.scandir(system_path(directory)) as entries:
                     listed[directory] = {one.name for one in entries if one.is_dir()}
             except OSError as error:
-                # None: it would not say, which is not a folder that went.
                 listed[directory] = set() if is_absence(error, under=root_abs) else None
         return listed[directory]
 
@@ -249,17 +199,9 @@ async def _plan_folders(
     prefix: str,
     service: LibraryService,
 ) -> FolderPlan | None:
-    """Which folders moved, appeared and went, from a walk and the rows. Writes nothing.
-
-    None when the walk did not happen: a refused walk and a library on a drive that is not
-    plugged in both come back holding nothing, which read naively says every folder has gone.
-
-    The scope is read from the same `under` the sweep is filtered by rather than worked out again:
-    handed the wrong one, the plan says a library's entire folder tree has gone."""
     if not walk.looked:
         return None
 
-    # On a thread, as the pairing below is: work the size of the library.
     listed = await in_turn(_filed_by_folder, walk.files, prefix)
 
     known = {
@@ -277,7 +219,6 @@ async def _plan_folders(
         for path, row in known.items()
         if path not in on_disk
     }
-    # Everything handed over is this pass's own, so nothing changes under the thread.
     return await in_turn(
         _planned,
         vanished,
@@ -290,7 +231,6 @@ async def _plan_folders(
 
 
 def _filed_by_folder(files: Iterable[Walked], prefix: str) -> dict[str, set[_Item]]:
-    """What a walk listed directly inside each folder that holds a file."""
     filed: dict[str, set[_Item]] = {}
     for item in files:
         rel_path = prefix + item.rel_path
@@ -308,13 +248,11 @@ def _planned(
     unlisted: set[str],
     under: str,
 ) -> FolderPlan:
-    """The plan, from the folders that went and what the walk listed. Pure."""
     appeared = {
         path: listed.get(path, set())
         for path in on_disk
         if path not in known and path not in unlisted
     }
-    # A folder holding another is never matched as empty.
     holding_was = {above for one in known for above in _above(one)}
     holding_now = {above for one in on_disk for above in _above(one)}
     pairs = _pair_up(
@@ -323,7 +261,6 @@ def _planned(
         childless_was=vanished.keys() - holding_was,
         childless_now=appeared.keys() - holding_now,
     )
-    # Shallowest first: a pair recognised deeper is carried along by the move above it.
     ordered = tuple(
         (was, pairs[was]) for was in sorted(pairs, key=lambda one: (one.count("/"), one))
     )
@@ -339,9 +276,6 @@ def _planned(
 
 
 class _Recorded:
-    """The folder paths recorded, each filed under those above it: a move rewrites only the ones it
-    carries."""
-
     def __init__(self, paths: Iterable[str]) -> None:
         self.paths: set[str] = set()
         self._beneath: dict[str, set[str]] = {}
@@ -366,11 +300,6 @@ class _Recorded:
 def _carried_out(
     pairs: Sequence[tuple[str, str]], recorded: set[str]
 ) -> tuple[FolderMoves, set[str]]:
-    """Which pairings become moves, and the folder paths recorded afterwards. Pure.
-
-    Played the way `_reconcile_folders` makes them, in order: a folder no longer recorded at its
-    old path (it went along with its parent) is passed over; the chain the folder lands in is made
-    first; a new path something is recorded at by then is refused, as `move_folder` refuses it."""
     tree = _Recorded(recorded)
     made: list[tuple[str, str]] = []
     for was, now in pairs:
@@ -395,18 +324,6 @@ async def _reconcile_folders(
     prefix: str,
     service: LibraryService,
 ) -> None:
-    """Make the folder rows say what is really on the disk, before anything is taken in.
-
-    Three things happen, and the order is the design. A folder that MOVED is recognised and keeps
-    its id, so everything written about it survives (a share, a restriction, a concealment, the
-    rule saying who the files landing in it are), and every file in it stays exactly where it is
-    recorded, so the take-in below reads none of them. A folder that has APPEARED gets a row, an
-    empty one included, which is what lets somebody make a folder and immediately download into it.
-    A folder that has GONE loses its row, and its grants go first.
-
-    **Nothing happens at all if the walk did not happen.** That would delete a whole tree, and the
-    sharing with it, because somebody unplugged a disk. See `_plan_folders`, which works out what
-    this carries out."""
     plan = await _plan_folders(
         context,
         root_id=root_id,
@@ -424,28 +341,18 @@ async def _reconcile_folders(
     for was, now in plan.pairs:
         row = await context.library.folder_at(root_id, was)
         if row is None:
-            # Carried along already, under a folder that moved before it.
             continue
         above = _parent_of(now)
         if above != ROOT_REL_PATH:
-            # The chain the folder is landing in has to exist before it can hang off it.
             await context.library.upsert_folder(root_id, above)
-        # SIFT, by the scan: this is the catch-up recognising that a directory somebody renamed
-        # outside Sift is the same folder, not a person moving one from the screen.
         if await context.library.move_folder(row, now, actor=Actor.sift(VIA_FOLDER)) is None:
-            # Something is already recorded where it would land, so these are not one folder after
-            # all. Left alone: the loops below give the new path a row of its own and the old one
-            # goes, which is what would have happened without any of this.
             continue
         await service.move_rejections(root_id=root_id, old_rel_path=was, new_rel_path=now)
         moved.append((was, now))
         log.info("library.folder_recognised", root_id=root_id, folder_id=row.id)
     if tuple(moved) != plan.moves.pairs:
-        # Only another writer moving folders during this pass can do it.
         log.warning("library.folder_moves_unplanned", root_id=root_id)
 
-    # Re-read rather than taken from the plan. A move takes every folder under it along with it, so
-    # what is still missing and what is still new are both answers only the rows have.
     settled = {
         row.rel_path
         for row in await context.library.folders_in_subtree(root_id, under)
@@ -453,11 +360,8 @@ async def _reconcile_folders(
     }
 
     on_disk = await _standing_now(walk, prefix, settled, root_abs)
-    # A folder row made again takes back its files behind the write (`files_in_folders.relink_soon`).
     for path in sorted(on_disk - settled):
         await context.library.upsert_folder(root_id, path)
 
-    # Deepest first, so a folder is removed before whatever holds it. The other order works by
-    # cascade and reports nothing, which makes a count of what was removed a lie.
     for path in sorted(settled - on_disk, reverse=True):
         await service.remove_folder(root_id=root_id, rel_path=path)

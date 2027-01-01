@@ -1,9 +1,3 @@
-/*
- * One card on the Organize board: the name, the one sentence saying what the pile is for, the
- * count leading, two rows of stills, and ONE button, Review, that opens the pile's page. Nothing
- * on the card decides anything: no question, no answers, no chips. The whole card is a press under
- * its face that opens what the button opens.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -298,9 +292,6 @@ describe('which piles are settled', () => {
 	});
 
 	it('keeps its card at nought and says there is nothing to review where its stills would be', async () => {
-		/* A pile that left the wall when it emptied could not be told from one that was never
-		   turned on. It stays, leads with its nought, says so, and its button still opens the page
-		   the records are on. */
 		await draw(queue({ count: 0 }));
 
 		expect(host.querySelector('.n')?.textContent).toBe('0');

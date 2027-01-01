@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Undo of a tag put on files by hand: off the files that press put it on and no other."""
 
 from __future__ import annotations
 
@@ -60,8 +59,6 @@ RETURNING asset_id
 
 
 class TagsOnFiles:
-    """Takes back the receipts of tags put on files."""
-
     name = TAGS_ON_FILES_QUEUE
     reversible = True
 
@@ -77,7 +74,6 @@ class TagsOnFiles:
         self._touched = touched
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """The first few files it was put on that this viewer may still be shown."""
         files = [str(one) for one in payload_held(payload).get(FIRST_FILES) or []]
         seen = await self._access.standing_of(viewer, files)
         return tuple(
@@ -87,9 +83,6 @@ class TagsOnFiles:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
-        """Take the tag off the files this press put it on, and out of the library where the press
-        made it and nothing else holds it. While one of the files is in the viewer's shut Hidden
-        nothing goes, so the one Undo is still whole once Hidden is open."""
         recorded = payload_held(payload)
         about = await self._db.fetch_one(_ABOUT, (receipt_id,))
         tag_id = "" if about is None else str(about["object_id"] or "")
@@ -122,7 +115,6 @@ class TagsOnFiles:
     async def _take_back(
         self, viewer: Viewer, receipt_id: str, tag: Object, at: object, files: Sequence[str]
     ) -> list[str]:
-        """The files it came off, a paced page a write."""
         off: list[str] = []
         act: str | None = None
         pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
@@ -166,7 +158,6 @@ class TagsOnFiles:
         return off
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The line: the name the tag had, and the one file by its name or how many."""
         files = [one for one in recorded.subjects if one.kind == "asset"]
         if recorded.object_id is None or not files:
             return None

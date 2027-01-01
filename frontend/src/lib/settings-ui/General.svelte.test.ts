@@ -1,6 +1,3 @@
-/* General: what the application does on this device, each row drawn only where the shell
- * answers, and the choices about the whole app that belong to no one feature. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import General from './General.svelte';
@@ -45,14 +42,10 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
 const who = vi.hoisted(() => ({ isAdmin: false }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
-/* An admin's pane also draws the library switcher, which is not this file's. */
 vi.mock('./DatabaseSwitcher.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
 
-/* The computer running Sift is asked about from another computer only; this file is about this
-   device's own rows, so the server answers that it cannot be asked
-   (`General.server.svelte.test.ts` draws the other case). */
 vi.mock('$lib/desktop/server-shell', () => ({
 	offersServer: () => false,
 	readServerDesktop: async () => null,
@@ -127,8 +120,6 @@ it('is not drawn by a shell that cannot answer it', async () => {
 	expect(host.textContent).not.toContain(COPY.inABrowser);
 });
 
-/* The confirmations are about the whole app, so they are drawn in a browser as much as in the
-   app, under the row ids they had on Editing, so an old link still rings them. */
 it('draws the two confirmations everywhere, under their old addresses', async () => {
 	who.isAdmin = true;
 	canStartWithWindows.mockReturnValue(false);
@@ -140,8 +131,6 @@ it('draws the two confirmations everywhere, under their old addresses', async ()
 	expect(host.querySelector('[id="editing.remove.ask"] [role="switch"]')).not.toBeNull();
 });
 
-/* A guest deletes nothing from disk and removes nothing from a file: both are an admin's on the
-   server, so a guest is asked about neither and reads a lede that does not promise it. */
 it('draws no confirmations for a guest', async () => {
 	canStartWithWindows.mockReturnValue(false);
 
@@ -169,7 +158,6 @@ it('offers setup again, and says what pressing it does', async () => {
 	expect(show).toHaveBeenCalledWith(COPY.again.done, { tone: 'success' });
 });
 
-/* Restart follows Run setup again, and only where the shell can restart itself. */
 it('restarts through the shell where it can, and says to reopen Sift where it cannot', async () => {
 	canForgetMode.mockReturnValue(true);
 	canRestartApp.mockReturnValue(true);
@@ -209,15 +197,12 @@ it('draws the browser note as the first group, so the next heading keeps its gap
 	expect(note?.id).toBe('general.in_a_browser');
 });
 
-/* Unmounted by a reader TypeScript cannot narrow away: `draw` sets it behind the checker's back. */
 function clear() {
 	const drawn = shown as Record<string, unknown> | null;
 	if (drawn) unmount(drawn);
 	shown = null;
 }
 
-/* The heading naming this computer is for the app on ANOTHER computer only: the app on the
-   computer running Sift has nothing to tell apart, and a browser draws none of these rows. */
 it('names this computer only in the app on a computer that is not running Sift', async () => {
 	await draw();
 	expect(host.querySelector('[id="general.this_window"]')?.textContent).toContain(

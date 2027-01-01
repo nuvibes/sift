@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The downloads tables as version 30 had them, written out: the oldest shape a library may hold."""
 
 from __future__ import annotations
 

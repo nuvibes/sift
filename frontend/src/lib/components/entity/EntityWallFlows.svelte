@@ -1,11 +1,5 @@
 <script lang="ts">
-	/*
-	 * The sheets the entity verbs open, the drawing half of wall-verbs.svelte.ts; each is the one
-	 * the
-	 * rest of the application uses.
-	 * NOT ON THE GALLERY: it draws nothing at all until a verb opens something, and each of the
-	 * sheets it draws has its own entry.
-	 */
+	/* NOT ON THE GALLERY: it draws nothing at all until a verb opens something, and each of the sheets it draws has its own entry. */
 	import { ConfirmDialog } from '$lib/components/common';
 	import NamedFew from './NamedFew.svelte';
 	import RenameDialog from './RenameDialog.svelte';
@@ -15,14 +9,11 @@
 	import type { WallVerbs } from './wall-verbs.svelte';
 
 	interface Props {
-		/** The wall's verbs, made during its setup. This draws whatever it has open. */
 		verbs: WallVerbs;
 	}
 
 	let { verbs }: Props = $props();
 </script>
-
-<!-- Renaming as a confirmation with a box: a name is shared vocabulary. -->
 
 <RenameDialog
 	bind:open={verbs.renameOpen}
@@ -38,7 +29,6 @@
 	targets={verbs.sharing}
 	onapplied={() => verbs.applied()}
 />
-<!-- Why this is hidden, from the card's own Hidden mark, for everybody: hiding is personal. -->
 <HiddenDialog bind:open={verbs.hiddenOpen} target={verbs.hiddenAbout} />
 
 <ConfirmDialog
@@ -56,9 +46,6 @@
 		noun={verbs.facts.many}
 	/>
 {/snippet}
-
-<!-- The person page's merge sheet. No count is handed over (see `WallRow.count`); the sheet
-settles its keeper untracked, as this array is rebuilt on every redraw. -->
 
 {#if verbs.facts.mergeable}
 	<MergeEntities

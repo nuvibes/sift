@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the review list keeps equals the rule read fresh after every kind of write, and its reads
-take the plans that keep them a page's work on a large library."""
 
 from __future__ import annotations
 
@@ -20,12 +18,10 @@ _KEPT = (
     "SELECT asset_id, person_id, source, waits FROM face_disagreements ORDER BY asset_id, person_id"
 )
 _MOVED = "SELECT moved FROM face_near_state WHERE id = 1"
-#: What version 47's step creates, by kind and name.
 _CREATED_47 = re.findall(r"CREATE (\w+) IF NOT EXISTS (\w+)", "\n".join(schema_kept.KEPT_47))
 
 
 async def _library(connection: Connection) -> None:
-    """The face tables and the narrowest parents they name."""
     for statement in backlog.TABLES:
         await connection.execute(statement)
     await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
@@ -52,7 +48,6 @@ async def _face(
 
 
 async def _agree(connection: Connection) -> list[tuple[str, ...]]:
-    """The kept rows, after checking they are the rule read fresh."""
     kept = [tuple(str(one) for one in row) for row in await connection.execute_fetchall(_KEPT)]
     fresh = sorted(
         tuple(str(one) for one in row)
@@ -69,22 +64,18 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         await _face(connection, "t2", "a2", None, None)
         assert await _agree(connection) == []
 
-        # A pass files her on a file whose face Sift named him.
         await connection.execute(
             "INSERT INTO asset_people (asset_id, person_id, source) VALUES ('a1', 'her', 'folder')"
         )
         assert await _agree(connection) == [("a1", "her", "folder", "0")]
-        # The same values written again move nothing; the word the pass wrote moves the row.
         await connection.execute("UPDATE asset_people SET source = 'folder'")
         await connection.execute("UPDATE asset_people SET source = 'filename'")
         assert await _agree(connection) == [("a1", "her", "filename", "0")]
-        # Filed by a person's hand: not a pass's evidence.
         await connection.execute("UPDATE asset_people SET source = NULL")
         assert await _agree(connection) == []
         await connection.execute("UPDATE asset_people SET source = 'folder'")
         assert len(await _agree(connection)) == 1
 
-        # The face only asked about, then confirmed as him, then named as her, then nobody.
         await connection.execute("UPDATE face_tracks SET attribution = 'suggested' WHERE id = 't1'")
         assert await _agree(connection) == []
         await connection.execute("UPDATE face_tracks SET attribution = 'confirmed' WHERE id = 't1'")
@@ -94,7 +85,6 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         await connection.execute("UPDATE face_tracks SET person_id = 'him' WHERE id = 't1'")
         assert len(await _agree(connection)) == 1
 
-        # A second face: with no name it waits, asked about as her it may be her. Taken away again.
         await _face(connection, "t3", "a1", None, None)
         assert await _agree(connection) == [("a1", "her", "folder", "1")]
         await connection.execute(
@@ -104,13 +94,11 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         await connection.execute("DELETE FROM face_tracks WHERE id = 't3'")
         assert len(await _agree(connection)) == 1
 
-        # The face moved to another file, and back.
         await connection.execute("UPDATE face_tracks SET asset_id = 'a2' WHERE id = 't1'")
         assert await _agree(connection) == []
         await connection.execute("UPDATE face_tracks SET asset_id = 'a1' WHERE id = 't1'")
         assert len(await _agree(connection)) == 1
 
-        # A face with no name says nothing, until it is refused as her; the refusal taken back.
         await connection.execute(
             "UPDATE face_tracks SET person_id = NULL, attribution = NULL WHERE id = 't1'"
         )
@@ -126,7 +114,6 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
         )
         assert len(await _agree(connection)) == 1
 
-        # The filing moved to another file, taken off, put back, and the file removed.
         await connection.execute("UPDATE asset_people SET asset_id = 'a2' WHERE asset_id = 'a1'")
         assert await _agree(connection) == []
         await connection.execute("UPDATE asset_people SET asset_id = 'a1' WHERE asset_id = 'a2'")
@@ -145,8 +132,6 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
 async def test_a_library_at_version_46_gets_the_disagreements_worked_out(
     temp_db: Database,
 ) -> None:
-    """The step creates what is kept and fills it from what is there, and a second boot changes
-    nothing."""
     async with temp_db.write() as connection:
         await _library(connection)
         await _face(connection, "t1", "a1", "him", "matched")
@@ -156,7 +141,7 @@ async def test_a_library_at_version_46_gets_the_disagreements_worked_out(
         for kind in ("TRIGGER", "INDEX", "TABLE"):
             for name in [name for one, name in _CREATED_47 if one == kind]:
                 await connection.execute(
-                    # nosemgrep: sift-no-string-built-sql (module constants)
+                    # nosemgrep: sift-no-string-built-sql
                     splice("DROP {{KIND}} IF EXISTS {{NAME}}", KIND=kind, NAME=name)
                 )
         await faces_schema.initialize(connection, on_disk=46)
@@ -172,8 +157,6 @@ async def _moved(connection: Connection) -> int:
 
 
 async def test_every_write_the_likenesses_rest_on_marks_them_moved(temp_db: Database) -> None:
-    """A reference, a group's middle, status or model, a group crossing the line of faces it must
-    hold to be compared, and a folder's proposal each move the mark; other writes do not."""
     at_least = tuning.GROUP_AT_LEAST
     async with temp_db.write() as connection:
         await _library(connection)
@@ -203,10 +186,8 @@ async def test_every_write_the_likenesses_rest_on_marks_them_moved(temp_db: Data
             "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
             " pile_id, created_at) VALUES ('u-last', 'a1', 0, 0, 1, 1.0, 'g1', 0)"
         )
-        # Named out of the group below the line, then put back over it.
         await moves("UPDATE face_tracks SET person_id = 'her' WHERE id = 'u-last'")
         await moves("UPDATE face_tracks SET person_id = NULL WHERE id = 'u-last'")
-        # A face gone takes it under the line; the next one changes nothing.
         await moves("DELETE FROM face_tracks WHERE id = 'u0'")
         await moves("UPDATE face_tracks SET person_id = 'her' WHERE id = 'u-last'", by=False)
         await moves("DELETE FROM face_tracks", by=False)
@@ -229,7 +210,6 @@ async def test_every_write_the_likenesses_rest_on_marks_them_moved(temp_db: Data
 
 async def _plan(connection: Connection, statement: str, values: object) -> list[str]:
     rows = await connection.execute_fetchall(
-        # EXPLAIN takes a statement, not a value, so there is no placeholder to pass it in.
         "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
         values,
     )
@@ -237,9 +217,6 @@ async def _plan(connection: Connection, statement: str, values: object) -> list[
 
 
 async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Database) -> None:
-    """Seeded as a real library is skewed: a viewer row for every file and few disagreements,
-    many faces in groups and few refusals, the few unmeasured. The few drive each join, and a group's first faces and
-    a group's status are each one range of an index."""
     async with temp_db.write() as connection:
         await _library(connection)
         await connection.execute(
@@ -272,8 +249,6 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
             "INSERT INTO viewer_entity_counts (user_id, kind, object_id, permitted)"
             " SELECT 'u', 'pile', id, 10 FROM face_piles"
         )
-        # Measured while the kept rows and the refusals were none, as a library is after the step
-        # that made them: the planner then guesses them large.
         await connection.execute("ANALYZE")
         await connection.execute(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40)"
@@ -318,7 +293,6 @@ async def test_the_kept_reads_take_the_plans_a_large_library_needs(temp_db: Data
     assert not any("TEMP B-TREE" in step for step in asked), asked
     assert any("ix_face_tracks_person_suggested" in step for step in asking), asking
     assert not any(step.startswith("SCAN t") or step.startswith("SCAN va") for step in asking)
-    # The kept sizes, sought by viewer, status and vault: one row a group size, never a group.
     assert sizes == [
         "SEARCH face_pile_sizes USING PRIMARY KEY (user_id=? AND status=? AND revealed=?)"
     ], sizes

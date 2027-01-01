@@ -1,5 +1,3 @@
-/* What a card says while something is held over it, and what its marks and corners do. */
-
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
@@ -95,7 +93,6 @@ it('hands the heart and the rating to the wall without opening the card', async 
 });
 
 it("draws the file's own still where the chosen moment cannot be drawn", async () => {
-	/** An image that never loads: every address answers with an error. */
 	class NoImage extends EventTarget {
 		complete = false;
 		naturalWidth = 0;

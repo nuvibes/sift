@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turns of the access rules a library takes seldom: the steps that only write their triggers
-again, a file's own grants, and the reads of App History with nothing to read."""
 
 from __future__ import annotations
 
@@ -11,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the record these reads are of)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import (
     Effect,
     ObjectType,
@@ -140,7 +138,6 @@ async def test_a_library_from_before_groups_forgets_no_grant_at_its_start(
 async def test_a_hold_a_file_was_given_names_the_place_it_left(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """A folder or a library folder that is there, and one nothing on record names any more."""
     through = {world.solo: world.leaf, world.twin: world.root, world.loose: "01GONE"}
     async with temp_db.write() as connection:
         await connection.executemany(
@@ -157,7 +154,6 @@ async def test_a_hold_a_file_was_given_names_the_place_it_left(
         world.twin: ("root", world.root, False),
         world.loose: (None, None, True),
     }
-    # With Hidden locked nothing is said of what is in it.
     assert await held_follows.still_hidden_through(temp_db, actors.admin, world.leaf) == 0
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     opened = replace(actors.admin, show_hidden=True)
@@ -182,8 +178,6 @@ async def test_a_step_of_the_holds_files_carry_is_taken_from_any_version(
 
 
 class _Answers:
-    """A database that answers each read in turn."""
-
     def __init__(self, *answers: list[dict[str, object]]) -> None:
         self.answers = list(answers)
 
@@ -332,7 +326,6 @@ async def test_a_library_folder_is_taken_after_the_files_of_a_move_that_waits_ar
     async with visibility_withdrawing.root_taken_first(temp_db, "01GONE"):
         pass
     assert read == [temp_db]
-    # Nothing is left to take: the users named are told of the end all the same.
     await visibility_withdrawing.finish_taking(temp_db, [actors.guest.id])
 
 
@@ -344,5 +337,4 @@ async def test_a_write_that_drops_the_record_of_holds_ends_with_nothing_to_count
         await history_held_presses.settle(connection)
         await connection.execute("DROP TABLE workbench_held_owed")
         await history_held_presses.settle(connection)
-        # It is not asked for again by this connection.
         await history_held_presses.settle(connection)

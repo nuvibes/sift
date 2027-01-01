@@ -1,17 +1,11 @@
 <script lang="ts">
-	/*
-	 * What the keys do here: Theater takes the number keys for cells. Generated from the
-	 * declarations.
-	 */
 	import KeyRows from '$lib/components/KeyRows.svelte';
 	import Panel from '$lib/components/common/Panel.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { shortcutsIn } from '$lib/shell/shortcuts';
 
-	/* Theater's keys, then "Anywhere"'s. */
 	const KEYS = [...shortcutsIn('Theater'), ...shortcutsIn('Anywhere')];
 
-	/* Measured: the bar's height varies. */
 	let box: HTMLElement | undefined = $state();
 	let top = $state(0);
 
@@ -36,7 +30,6 @@
 </div>
 
 <style>
-	/* One `minmax(0, 1fr)` row at each level, so the scroller can be shorter than its rows. */
 	.key-panel {
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);

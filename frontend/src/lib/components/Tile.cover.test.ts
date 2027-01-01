@@ -1,5 +1,3 @@
-/* The marks in a tile's corner, and what the keyboard and a failed still do. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -61,14 +59,11 @@ it('plays for the keyboard as it does for the pointer: on focus, until focus lea
 		['a1', false]
 	]);
 
-	// Left and come back to in one go, it has not been left.
 	for (const type of ['focus', 'blur', 'focus']) tile().dispatchEvent(new FocusEvent(type));
 	await Promise.resolve();
 	expect(onhover).toHaveBeenLastCalledWith('a1', true);
 });
 
-/* A browser takes the focus off a tile as its list moves it, in the middle of the list's update: a
-   row worked out there leaves the list following nothing. */
 it('reads nothing of its row as the focus leaves it, and tells once that is over', async () => {
 	const onhover = vi.fn();
 	let read = 0;

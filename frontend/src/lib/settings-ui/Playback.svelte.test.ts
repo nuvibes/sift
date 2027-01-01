@@ -1,5 +1,3 @@
-/* The Playback pane, and Theater's rows on it. */
-
 import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -110,8 +108,6 @@ it('says the settings could not be loaded rather than drawing an empty screen', 
 	expect(host.textContent).toContain(COPY.cannotLoad);
 });
 
-/* The phone as a remote: a browser tab offers what it plays only once switched on here, and the
-   app always does, so there the switch stands on and still, saying why. */
 function remoteSwitch(): HTMLElement {
 	const row = host.querySelector('[id="playback.remote.this_browser"]');
 	const control = row?.querySelector<HTMLElement>('[role="switch"]');
@@ -147,8 +143,6 @@ it("stands the remote switch on and still in Sift's app, which is always offered
 });
 
 it("draws the default layout's shapes as the wall's own Layouts chooser does", async () => {
-	/* The same choice as the Layouts menu on the wall, so the same pictures: a list of "1x3" and
-	   "Grid 2x2" in words beside it would be the same question asked two ways. */
 	const layout = setting('theater.layout', 'Default layout when Theater opens', {
 		value: 'grid',
 		default: 'side_by_side_by_side',

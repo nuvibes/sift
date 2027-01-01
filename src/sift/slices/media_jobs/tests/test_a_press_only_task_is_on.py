@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task set to Only when you press Run now is on: Activity never reads it as switched off.
-
-Read through the switches the app itself declares, so a retired on/off key read from a When is
-the case under test, not a stand-in for it.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +7,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every retired switch is declared by it)
+import sift.main  # noqa: F401
 from sift.kernel.jobs import Switch, Switchboard, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
@@ -31,8 +26,6 @@ PRESS_ONLY = (
 
 
 class _EveryTaskOnPress:
-    """Settings where every task's When is Only when you press Run now."""
-
     async def get_app(self, key: str) -> Any:
         retired = get_retired(key)
         if retired is not None:
@@ -70,7 +63,6 @@ async def test_scan_set_to_run_only_on_a_press_reads_as_on() -> None:
 
 
 async def test_a_pass_that_waits_for_a_press_has_its_press_and_one_switched_off_has_none() -> None:
-    """Its row says its files start on Run now, so it has a Run now, and Run all can start it."""
 
     async def off() -> bool:
         return False

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Settings > Faces: the people a facial fingerprints file or a folder brought whom no face
-	 * in the library matches yet. */
 	import { goto } from '$app/navigation';
 	import {
 		Button,
@@ -26,13 +24,9 @@
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	interface Props {
-		/** Recognition is on: creating a person needs it, removing does not. */
 		enabled: boolean;
-		/** Bumped by the pane after an import, so the list is read again. */
 		read: number;
-		/** A person was created, so the pane's list of who Sift can recognize changed. */
 		onchanged: () => void;
-		/** Each answer as it is read, or null when it could not be: the export row counts it. */
 		onread?: (answer: WaitingFingerprints | null) => void;
 	}
 
@@ -40,13 +34,10 @@
 
 	let held = $state<WaitingFingerprints['items']>([]);
 	let lookingFor = $state('');
-	/* What the box leaves, by any part of the name and any case, as the list above narrows. */
 	const shown = $derived.by(() => {
 		const needle = lookingFor.trim().toLowerCase();
 		return needle ? held.filter((one) => one.name.toLowerCase().includes(needle)) : held;
 	});
-	/* A first few on the pane, as the list of People Sift can recognize above: never a scroll
-	   inside the pane's scroll. */
 	const steps = new FirstFew(() => shown.length);
 	let busy = $state<string | null>(null);
 	let removing = $state<{ id: string; name: string } | null>(null);
@@ -133,8 +124,6 @@
 								)}
 							</span>
 						</span>
-						<!-- Remove first and Create a Person last, at the row's end at every width:
-							     the act that makes something stands where every row's act stands. -->
 						<span class="presses">
 							<Button
 								tone="ghost"
@@ -190,7 +179,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The name and its line on the left, the two presses on the right. */
 	.held {
 		margin: 0;
 		padding: var(--space-1) 0;
@@ -200,8 +188,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Wrapping where the row is too narrow for both halves: the presses then take a line of
-	   their own, still at its end. */
 	.held li {
 		display: flex;
 		flex-wrap: wrap;

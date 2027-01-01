@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many files Sift reads together from a storage, from curves read off real ones: the widest
-number that reads no worse than the best, and a limit on a local drive only where wider costs it
-its pace."""
 
 from __future__ import annotations
 
@@ -25,7 +22,6 @@ from sift.slices.performance.tests.test_selftest import Reader
 def _read(
     at_once: int, rate: float, low: float | None = None, high: float | None = None
 ) -> StorageLevel:
-    """A level as the benchmark keeps one: every seek a megabyte, the readers sharing the rate."""
     seeks = at_once * 60
     nbytes = seeks * BYTES_PER_SEEK
     seconds = nbytes / 1_000_000 / rate
@@ -42,7 +38,6 @@ def _curve(
 
 
 NAS = "\\\\nas\\photos\\"
-#: Flat: one reader fills it, and at 8 each of them waits past a quarter second a seek.
 SHARE = _curve(
     NAS,
     1,
@@ -64,7 +59,6 @@ NVME = _curve(
     _read(8, 4992, 4749, 5235),
     _read(16, 5259, 5227, 5290),
 )
-#: Best at 2, worse at 8, and at 16 a spread too wide to tell from the best.
 USB = _curve(
     "E:\\",
     2,
@@ -75,7 +69,6 @@ USB = _curve(
     _read(8, 627, 597, 657),
     _read(16, 688, 620, 755),
 )
-#: Each reader past two costs every reader a seek.
 SPINNING = _curve(
     "H:\\",
     2,
@@ -106,7 +99,6 @@ def test_the_share_stops_at_the_seek_bound_and_not_at_its_rate() -> None:
 
 
 def test_a_width_past_a_worse_one_is_not_used() -> None:
-    """A limit of 16 lets 8 run, and 8 measured worse."""
     best, eight, sixteen = USB.levels[1], USB.levels[3], USB.levels[4]
     assert reads_worse(eight, best) and not reads_worse(sixteen, best)
     assert USB.used is not None and USB.used.at_once == 4
@@ -162,7 +154,6 @@ async def test_photos_are_measured_at_the_number_used(monkeypatch: pytest.Monkey
 async def test_a_measurement_kept_by_an_earlier_version_gets_the_rule_as_it_loads(
     tmp_path: Path,
 ) -> None:
-    """Rows written with the old numbers and no `searched`: no benchmark runs again."""
     store = await a_store(tmp_path)
     old = {
         curve.storage: rates.StorageRate(curve.chosen or 0, 1.0, 1.0) for curve in EVERY.storages
@@ -183,7 +174,6 @@ async def test_a_measurement_kept_by_an_earlier_version_gets_the_rule_as_it_load
 
 
 def test_a_seek_and_a_whole_read_stay_priced_at_the_best_rate() -> None:
-    """At the wider number a seek costs four times as much, and the rate, shared by all, does not."""
     [rate] = rates.storage_rates(replace(EVERY, storages=(SHARE,))).values()
     assert rate.at_once == 4 and rate.megabytes_per_second == 35
     assert rate.seek_seconds == SHARE.levels[0].seconds_per_seek

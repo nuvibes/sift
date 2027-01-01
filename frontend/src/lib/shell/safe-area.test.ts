@@ -1,5 +1,3 @@
-/** The safe areas are read through the four tokens and nowhere else, and the top bar reads its own. */
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
@@ -8,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { directInsets, TOKEN_FILE } from './safe-area';
 import topBar from '$lib/components/shell/TopBar.svelte?raw';
 
-/** Every stylesheet under `dir`, read off the disk: one asked for through `?raw` arrives empty. */
 function sheets(dir = resolve('src')): { file: string; text: string }[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
 		const path = join(dir, entry.name);
@@ -19,8 +16,6 @@ function sheets(dir = resolve('src')): { file: string; text: string }[] {
 	});
 }
 
-/* Every stylesheet, component and module in the client, as text. The test files are left out: a
-   test that plants a read to prove the rule refuses it would otherwise be refused itself. */
 const TREE = [
 	...Object.entries(
 		import.meta.glob(['/src/**/*.{svelte,ts}', '!/src/**/*.test.ts'], {
@@ -32,7 +27,6 @@ const TREE = [
 	...sheets()
 ];
 
-/* Written as a join so this file does not hold the spelling it is looking for. */
 const INSET = ['env(safe', 'area', 'inset'].join('-');
 
 describe('the safe areas', () => {

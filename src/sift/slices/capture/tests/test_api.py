@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The capture endpoints, over a real application: what each way in accepts and refuses.
-
-The app is the real one, booted with real workers, and a signed-in admin drives it: the same path
-a request takes in production. Who may call these at all is proved by the authorization matrix; what
-is here is what an admin gets back for each shape of request.
-"""
 
 from __future__ import annotations
 
@@ -31,16 +25,8 @@ NO_SUCH_FOLDER = "01HX0000000000000000000099"
 
 
 class FakeDownloader:
-    """Stands in for the downloader, which is a separate feature and may not be present.
-
-    A double here is honest: capture's contract with the downloader is a single call, and what the
-    downloader then does with a URL is proved where the downloader lives. This records that it was
-    called, and with what, and hands back a row id to watch.
-    """
-
     def __init__(self) -> None:
         self.calls: list[tuple[str, str | None]] = []
-        #: Who each link was captured by, so its landing is recorded as theirs.
         self.requested_by: list[str | None] = []
 
     async def submit_url(
@@ -71,7 +57,6 @@ def client(app: FastAPI, tmp_path: Path) -> Iterator[TestClient]:
 
 
 def sign_in(client: TestClient) -> str:
-    """Sign in as the capturing admin, and answer with their user id."""
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     user_id, token, csrf = establish_session(
         db_path, role="admin", username="capture-admin", password="Capture-Test-Passw0rd!"
@@ -83,9 +68,6 @@ def sign_in(client: TestClient) -> str:
 
 def _media() -> bytes:
     return (CORPUS / "accepted.png").read_bytes()
-
-
-# --- uploads ------------------------------------------------------------------------------------
 
 
 def test_uploading_a_file_is_accepted_and_returns_a_job_to_watch(client: TestClient) -> None:
@@ -131,9 +113,6 @@ def test_uploading_into_a_folder_that_is_not_there_is_refused(client: TestClient
     assert response.status_code == 400, response.text
 
 
-# --- links --------------------------------------------------------------------------------------
-
-
 def test_a_link_is_handed_to_the_downloader(client: TestClient) -> None:
     downloader = FakeDownloader()
     client.app.state.downloads = downloader  # type: ignore[attr-defined]
@@ -150,7 +129,6 @@ def test_a_link_is_handed_to_the_downloader(client: TestClient) -> None:
 
 
 def test_a_link_when_the_downloader_is_not_wired_is_unavailable(client: TestClient) -> None:
-    # Boot wires a downloader onto app.state; clear it to stand in for one that failed to start.
     client.app.state.downloads = None  # type: ignore[attr-defined]
     sign_in(client)
     response = client.post(
@@ -178,9 +156,6 @@ def test_a_link_into_a_folder_that_is_not_there_is_refused(client: TestClient) -
         json={"url": "https://example.com/a/photo", "dest_folder_id": NO_SUCH_FOLDER},
     )
     assert response.status_code == 400, response.text
-
-
-# --- clipboard ----------------------------------------------------------------------------------
 
 
 def test_clipboard_prefers_a_link_over_pasted_bytes(client: TestClient) -> None:
@@ -230,8 +205,6 @@ def test_clipboard_with_nothing_to_add_is_refused(client: TestClient) -> None:
 
 
 def test_a_pasted_link_is_bounded(client: TestClient) -> None:
-    """Without a maximum this route, which takes whatever was pasted or dragged, would carry a
-    string of any size as far as the resolver."""
     sign_in(client)
 
     refused = client.post(

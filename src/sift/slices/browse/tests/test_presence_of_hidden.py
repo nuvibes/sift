@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A thing kept from the viewer never makes a file "have" one: the Has and No rows and the walls
-they open, in every vault state, for an admin and a guest."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-#: Each dimension's thing, link and per-user table, as (table, link, link column, state table).
 _THINGS = {
     "tags": ("tags", "asset_tags", "tag_id", "tag_user_state"),
     "people": ("people", "asset_people", "person_id", "person_user_state"),
@@ -33,10 +30,8 @@ _THINGS = {
 
 
 def _linked(client: TestClient, dimension: str, asset_id: str, name: str) -> str:
-    """A thing of this dimension holding one file: the id whose hiding keeps it from a viewer."""
     thing = new_id()
     if dimension == "sites":
-        # Hidden by the network above it, so the chain is what is tested.
         network, username = new_id(), new_id()
         write(
             db_path(client),
@@ -106,7 +101,6 @@ def _total(client: TestClient, **params: str) -> int:
 
 
 def _rows(client: TestClient, dimension: str) -> tuple[dict[str, int], int, int, int]:
-    """The Has and No rows, and the totals of the walls they open and of the whole wall."""
     column = _column(client, dimension)
     heads = {value: n for value, n in column.items() if value in ("any", "none")}
     has = _total(client, q=f"{dimension}:any")
@@ -123,7 +117,6 @@ def _rows(client: TestClient, dimension: str) -> tuple[dict[str, int], int, int,
 def test_a_thing_kept_from_the_viewer_does_not_make_a_file_have_one(
     client: TestClient, library: Library, dimension: str, role: Role
 ) -> None:
-    """The private file's only thing of this kind is hidden; the shared file's is not."""
     user_id = sign_in(client, role.value)
     if role is Role.GUEST:
         sign_in(client, "admin")
@@ -135,7 +128,6 @@ def test_a_thing_kept_from_the_viewer_does_not_make_a_file_have_one(
     def viewer(open_vault: bool, concealment: Concealment) -> Viewer:
         return Viewer(id=user_id, role=role, show_hidden=open_vault, concealment=concealment)
 
-    # A locked tile stays on the wall, so only the rule keeps its hidden thing from counting.
     with _as(client, viewer(False, Concealment.PLACEHOLDER)):
         column, has, no, total = _rows(client, dimension)
         assert (has, no, total) == (1, 1, 2)
@@ -191,8 +183,6 @@ def _wall_steps(path: Path, user_id: str) -> tuple[int, int]:
 def test_a_wall_that_shows_no_locked_tile_asks_nothing_of_hidden_things(
     client: TestClient, library: Library
 ) -> None:
-    """The same files concealed by a hidden person, then by hiding each one, cost a wall under Has
-    people the same steps when no locked tile can be on it."""
     path = db_path(client)
     user_id = sign_in(client, "admin")
     _linked(client, "people", library.shared, "Harbour")

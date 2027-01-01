@@ -1,23 +1,14 @@
-/*
- * A wall whose pages are joined into one scroll (a phone's). Rows are laid out from a SEAM: down
- * from it for the files after, up from it for the files before, so a page joined at either end
- * leaves every row already drawn as it was.
- */
 import { aspectOf, justify, scaleRow, type Filled, type JustifyOptions } from './justify';
 import type { LaidOutRow, Layable, Wall } from './justify';
 
 interface JoinedShape extends JustifyOptions {
-	/** The first file laid downwards. */
 	seam: number;
-	/** Whether the first file held is the list's first, and the last its last. */
 	first: boolean;
 	last: boolean;
 }
 
-/** Below this share of a row, what is left over at the top joins the row under it. */
 const STANDS_ALONE = 0.6;
 
-/** The rows above the seam, laid upwards, and how many files at the top fill no row yet. */
 function upwards(items: readonly Layable[], shape: JoinedShape): [LaidOutRow[], number] {
 	const rows = justify([...items].reverse(), shape)
 		.reverse()
@@ -36,7 +27,6 @@ function upwards(items: readonly Layable[], shape: JoinedShape): [LaidOutRow[], 
 	return [[scaleRow(both, sum, shape), ...rows.slice(2)], 0];
 }
 
-/** Every whole row of the files held; a last row that is short is drawn only at the list's end. */
 export function layJoined(items: readonly Layable[], shape: JoinedShape): Filled {
 	const [above, skipped] = upwards(items.slice(0, shape.seam), shape);
 	const below = justify(items.slice(shape.seam), shape);
@@ -46,7 +36,6 @@ export function layJoined(items: readonly Layable[], shape: JoinedShape): Filled
 	return { rows, used, full: true, skipped };
 }
 
-/** Where the seam stands once the files held are `after`: the first file still there at or below it. */
 export function movedSeam(
 	before: readonly Layable[],
 	seam: number,
@@ -61,7 +50,6 @@ export function movedSeam(
 	return after.length;
 }
 
-/** The wall with room kept above it for the files not held. */
 export function lowered(wall: Wall, by: number): Wall {
 	if (by === 0) return wall;
 	return {
@@ -70,10 +58,8 @@ export function lowered(wall: Wall, by: number): Wall {
 	};
 }
 
-/** The most room kept for files above: past what one fling covers, and no more than they need. */
 const MOST_SCREENS_ABOVE = 40;
 
-/** About how tall the files before the first one held are, from the rows in hand. */
 export function roomAbove(
 	offset: number,
 	rows: readonly LaidOutRow[],

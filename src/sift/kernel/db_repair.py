@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Rebuild a damaged library database into a fresh file, proven whole before it takes the place
-of the old one, which is moved aside under a dated name until two backups are taken after it.
-
-Run with Sift stopped: `python -m sift.kernel.db_repair <path to sift.sqlite3>`. The steps: a copy
-through SQLite's backup (the log's pending writes included), `REINDEX` there (every index built
-again from its table), `VACUUM INTO` a fresh file (every table rewritten), `REINDEX`, the write-ahead log turned
-on, `integrity_check` and `foreign_key_check` clean, every table's row count the same as the copy's
-and the schema the same; only then the swap.
-"""
 
 from __future__ import annotations
 
@@ -31,32 +22,26 @@ _TABLES = (
 _SCHEMA = "SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name"
 _FACTS = ("PRAGMA user_version", "PRAGMA application_id")
 _COUNT_ONE = 'SELECT count(*) FROM "{table}" NOT INDEXED'
-#: The side files a database in write-ahead mode keeps beside it.
 _SIDE_FILES = ("-wal", "-shm")
-#: The folder the damaged database is set aside in: the prefix, then the local moment and offset.
 SET_ASIDE_PREFIX = "damaged-"
 _LOCAL_STAMP = "%Y-%m-%d-%H%M%S"
 _SET_ASIDE_STAMP = _LOCAL_STAMP + "%z"
 _SET_ASIDE_NAME = re.compile(
     rf"^{SET_ASIDE_PREFIX}(?P<stamp>\d{{4}}-\d{{2}}-\d{{2}}-\d{{6}})(?P<offset>[+-]\d{{4}})?$"
 )
-#: Backups taken after a set-aside database before it is removed.
 SET_ASIDE_OUTLIVED_BY = 2
 
 
 class RepairFailed(RuntimeError):
-    """The rebuilt file did not prove whole; nothing was moved."""
+    pass
 
 
 @dataclass
 class Repaired:
-    """What the repair did, for the person who ran it."""
-
     database: Path
     set_aside: Path
     tables: int
     rows: int
-    #: Tables neither file could count (a virtual table whose module is not loaded here).
     uncounted: list[str] = field(default_factory=list)
     took_seconds: float = 0.0
 
@@ -68,7 +53,6 @@ def _read_only(path: Path) -> sqlite3.Connection:
 
 
 def _counts(path: Path) -> dict[str, int | None]:
-    """Every table's row count, read past its indexes; None where it cannot be counted."""
     connection = _read_only(path)
     try:
         counted: dict[str, int | None] = {}
@@ -76,7 +60,7 @@ def _counts(path: Path) -> dict[str, int | None]:
             name = str(table)
             try:
                 quoted = name.replace('"', '""')
-                # nosemgrep: sift-no-string-built-sql (a table name read off sqlite_schema)
+                # nosemgrep: sift-no-string-built-sql
                 row = connection.execute(_COUNT_ONE.format(table=quoted)).fetchone()
                 counted[name] = int(row[0])
             except sqlite3.Error:
@@ -87,7 +71,6 @@ def _counts(path: Path) -> dict[str, int | None]:
 
 
 def _facts(path: Path) -> tuple[object, ...]:
-    """What must not change: the schema, word for word, and the version stamps."""
     connection = _read_only(path)
     try:
         schema = hashlib.sha256(repr(connection.execute(_SCHEMA).fetchall()).encode()).hexdigest()
@@ -96,16 +79,13 @@ def _facts(path: Path) -> tuple[object, ...]:
         connection.close()
 
 
-#: The steps a repair says as it reaches them, in order.
 STEPS = ("copying", "rebuilding", "proving", "swapping")
 
 
-def _quietly(_step: str) -> None:
-    """A repair nobody watches."""
+def _quietly(_step: str) -> None: ...
 
 
 def room_needed(database: Path) -> int:
-    """Bytes a repair needs free beside the file: its copy and the rebuilt file."""
     sizes = (database.with_name(database.name + suffix) for suffix in ("", "-wal"))
     return 2 * sum(path.stat().st_size for path in sizes if path.exists())
 
@@ -119,7 +99,6 @@ def _rebuild(
         writing = sqlite3.connect(copy)
         try:
             reading.backup(writing)
-            # A plain file with no side files, read-only from here on.
             writing.execute("PRAGMA journal_mode=DELETE")
         finally:
             writing.close()
@@ -135,10 +114,7 @@ def _rebuild(
         fresh.close()
 
 
-#: Settled before the first table: they cannot change once the file holds one.
 _LAYOUT = ("page_size", "auto_vacuum", "encoding")
-#: The shadow tables a full-text table makes; its `rebuild` writes the index ones again from its
-#: own content, so only the content and the settings are copied.
 _FTS_SHADOWS = ("_data", "_idx", "_docsize", "_content", "_config")
 _FTS_REBUILT = ("_data", "_idx", "_docsize")
 _OLD_SCHEMA = "SELECT type, name, tbl_name, sql FROM old.sqlite_schema ORDER BY rowid"
@@ -169,21 +145,18 @@ def _fts_tables(path: Path) -> list[str]:
 
 
 def _pragma(fresh: sqlite3.Connection, pragma: str) -> object:
-    # nosemgrep: sift-no-string-built-sql (a pragma name from this module's own tuples)
+    # nosemgrep: sift-no-string-built-sql
     return fresh.execute(f"PRAGMA old.{pragma}").fetchone()[0]
 
 
 def _set(fresh: sqlite3.Connection, pragma: str, value: object) -> None:
     said = repr(str(value)) if pragma == "encoding" else str(int(str(value)))
-    # nosemgrep: sift-no-string-built-sql (a pragma name from this module, its value read back)
+    # nosemgrep: sift-no-string-built-sql
     fresh.execute(f"PRAGMA main.{pragma} = {said}")
 
 
 def _rebuild_into(fresh: sqlite3.Connection) -> None:
-    """Write every table of `old` into the empty `main` without reading one index: rows read past
-    their indexes (`NOT INDEXED`), every index, view and trigger made afterwards from its SQL, each
-    full-text table's index rebuilt from its content. Raises `RepairFailed` naming the table whose
-    rows could not be read, before anything is moved."""
+    # quirk: SQLite may read a table's rows out of one of its indexes unless the query says NOT INDEXED
     for pragma in _LAYOUT:
         _set(fresh, pragma, _pragma(fresh, pragma))
     rows = [
@@ -204,7 +177,7 @@ def _rebuild_into(fresh: sqlite3.Connection) -> None:
         if kind == "table" and name not in virtual and name not in rebuilt:
             _copy_rows(fresh, name, made=name in shadows)
     for name in fts:
-        # nosemgrep: sift-no-string-built-sql (a table name read off sqlite_schema)
+        # nosemgrep: sift-no-string-built-sql
         fresh.execute(f"INSERT INTO {_quoted(name)} ({_quoted(name)}) VALUES ('rebuild')")  # noqa: S608
     for kind, _name, sql in rows:
         if kind in ("index", "view", "trigger") and sql is not None:
@@ -221,14 +194,11 @@ def _make_tables(
     fts: set[str],
     shadows: set[str],
 ) -> None:
-    """Every table, empty, from its own SQL; a full-text table makes its shadow tables itself."""
-    # Writable for a table whose module is not loaded here, and for `sqlite_stat1`.
     fresh.execute("PRAGMA writable_schema = ON")
     for kind, name, sql in rows:
         if kind != "table" or sql is None or name == "sqlite_sequence" or name in shadows:
             continue
         if name in virtual and name not in fts:
-            # Its rows live in its shadow tables, which are copied as tables after it.
             fresh.execute(_VIRTUAL_ROW, (name, name, sql))
         else:
             fresh.execute(sql)
@@ -236,25 +206,23 @@ def _make_tables(
 
 
 def _copy_rows(fresh: sqlite3.Connection, table: str, *, made: bool) -> None:
-    """One table's rows, its row ids kept, read past every index of the damaged copy. `made`: a
-    table its full-text module made with rows of its own, which the copy's replace."""
     columns = [
         str(name) for name, hidden in fresh.execute(_OLD_COLUMNS, (table,)) if hidden in (0, 1)
     ]
     listed = ", ".join(map(_quoted, columns))
     keyed = listed
     try:
-        # nosemgrep: sift-no-string-built-sql (a table name read off sqlite_schema)
+        # nosemgrep: sift-no-string-built-sql
         fresh.execute(f"SELECT rowid FROM old.{_quoted(table)} LIMIT 0")  # noqa: S608
         keyed = "rowid, " + listed
     except sqlite3.OperationalError:
-        pass  # a table WITHOUT ROWID: its key is among its columns
+        pass
     if made or table == "sqlite_sequence":
-        # nosemgrep: sift-no-string-built-sql (a table name read off sqlite_schema)
+        # nosemgrep: sift-no-string-built-sql
         fresh.execute(f"DELETE FROM main.{_quoted(table)}")  # noqa: S608
     try:
-        # `WHERE 1`: a bare `SELECT` would let SQLite copy the table's pages as they stand.
-        # nosemgrep: sift-no-string-built-sql (names read off sqlite_schema and its columns)
+        # quirk: SQLite may copy a table's pages as they stand for a bare INSERT from SELECT
+        # nosemgrep: sift-no-string-built-sql
         fresh.execute(_COPY_ROWS.format(table=_quoted(table), keyed=keyed))
     except sqlite3.DatabaseError as unread:
         raise RepairFailed(
@@ -264,7 +232,6 @@ def _copy_rows(fresh: sqlite3.Connection, table: str, *, made: bool) -> None:
 
 
 def _write_ahead(rebuilt: Path) -> None:
-    """Turn the write-ahead log on, last: a file in that mode read read-only leaves side files."""
     fresh = sqlite3.connect(rebuilt, isolation_level=None)
     try:
         fresh.execute("PRAGMA journal_mode=WAL")
@@ -273,7 +240,6 @@ def _write_ahead(rebuilt: Path) -> None:
 
 
 def _prove(copy: Path, rebuilt: Path) -> tuple[dict[str, int | None], list[str]]:
-    """The rebuilt file's checks and counts against the copy's; the problems, empty when whole."""
     problems: list[str] = []
     checked = _read_only(rebuilt)
     try:
@@ -285,9 +251,6 @@ def _prove(copy: Path, rebuilt: Path) -> tuple[dict[str, int | None], list[str]]
     finally:
         checked.close()
     before, after = _counts(copy), _counts(rebuilt)
-    # A full-text index rebuilt from its content lays out its own rows anew.
-    # Its rows are counted in its content table; counted through the table itself, the damaged
-    # copy's figure would come from the index the repair rebuilt.
     laid_out = {name + part for name in _fts_tables(rebuilt) for part in ("", *_FTS_REBUILT)}
     differ = sorted(
         name
@@ -302,13 +265,10 @@ def _prove(copy: Path, rebuilt: Path) -> tuple[dict[str, int | None], list[str]]
 
 
 def set_aside_name(at: float) -> str:
-    """The name of the folder a repair at `at` sets the damaged database aside in."""
     return SET_ASIDE_PREFIX + machine_stamp(at, _SET_ASIDE_STAMP)
 
 
 def set_aside_moment(name: str) -> float | None:
-    """When a repair set this folder aside, from its name; None for any other name. A name without
-    its offset is local time, read as the later of an hour said twice."""
     found = _SET_ASIDE_NAME.match(name)
     if found is None:
         return None
@@ -318,7 +278,6 @@ def set_aside_moment(name: str) -> float | None:
 
 
 def outlived_set_asides(folder: Path, backups: Sequence[float]) -> list[Path]:
-    """The set-aside databases in `folder` with two backups taken after them. Blocking."""
     outlived: list[Path] = []
     for entry in sorted(folder.iterdir()):
         moment = set_aside_moment(entry.name)
@@ -332,9 +291,6 @@ def outlived_set_asides(folder: Path, backups: Sequence[float]) -> list[Path]:
 def repair_database(
     database: Path, *, now: float | None = None, step: Callable[[str], None] = _quietly
 ) -> Repaired:
-    """Rebuild `database`, prove the rebuilt file, then set the old one aside and swap. Blocking.
-
-    Raises `RepairFailed`, with the old file still in place, when the rebuilt one is not whole."""
     began = time.monotonic()
     if not database.is_file():
         raise FileNotFoundError(f"there is no database at {database}")
@@ -360,13 +316,13 @@ def repair_database(
     for suffix in ("", *_SIDE_FILES):
         side = database.with_name(database.name + suffix)
         if side.exists():
-            # nosemgrep: sift-no-file-removal-outside-delete-trash (the library's own database, kept aside)
+            # nosemgrep: sift-no-file-removal-outside-delete-trash
             shutil.move(side, aside / side.name)
-    # nosemgrep: sift-no-file-removal-outside-delete-trash (the rebuilt database into its place)
+    # nosemgrep: sift-no-file-removal-outside-delete-trash
     shutil.move(rebuilt, database)
-    # nosemgrep: sift-no-file-removal-outside-delete-trash (the repair's own working copy; the damaged file itself is kept)
+    # nosemgrep: sift-no-file-removal-outside-delete-trash
     copy.unlink()
-    # nosemgrep: sift-no-file-removal-outside-delete-trash (the repair's own working folder, empty)
+    # nosemgrep: sift-no-file-removal-outside-delete-trash
     work.rmdir()
     uncounted = sorted(name for name, count in counts.items() if count is None)
     return Repaired(
@@ -380,12 +336,11 @@ def repair_database(
 
 
 def _answer(text: str) -> None:
-    # nosemgrep: sift-no-print-or-raw-logger (the command's answer to the person who ran it)
+    # nosemgrep: sift-no-print-or-raw-logger
     print(text)
 
 
 def main(argv: list[str]) -> int:
-    """`python -m sift.kernel.db_repair <database>`, with Sift stopped."""
     if len(argv) != 1:
         _answer("usage: python -m sift.kernel.db_repair <path to sift.sqlite3>")
         return 2

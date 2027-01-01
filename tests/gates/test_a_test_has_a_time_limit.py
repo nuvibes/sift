@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every test has a time limit, and the list of the files allowed longer cannot grow unseen.
-
-A hung test with no limit holds its job until the job's own limit, an hour and more, and the job
-then reads as cancelled with no test named.
-"""
 
 from __future__ import annotations
 
@@ -17,18 +12,11 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 REPO = Path(__file__).resolve().parents[2]
 
-#: Every other test's limit, in seconds.
 DEFAULT = 300
-#: No file's limit is longer than this.
 CEILING = 1800
-#: The limits a file may be given: about three times its slowest test on a hosted runner.
 TIERS = (600, 900, 1800)
-#: How much longer the slowest tests took on a hosted runner than on the desktop.
 RUNNER_OVER_DESKTOP = 1.6
 
-#: The files allowed longer, and a file's limit is every test's in it: the limit, then the seconds
-#: its slowest test took on a hosted Windows runner and on a quiet desktop when the limit was set
-#: (0 where that run did not time it).
 LONGER: dict[str, tuple[int, int, int]] = {
     "src/sift/kernel/tests/test_access.py": (900, 0, 142),
     "src/sift/kernel/tests/test_access_column_scope.py": (600, 0, 123),
@@ -80,7 +68,6 @@ def test_the_files_allowed_longer_are_these_and_no_others() -> None:
 
 def test_each_longer_limit_is_one_of_a_few_and_earned() -> None:
     for path, (limit, hosted, desktop) in LONGER.items():
-        # A line for a file that is gone, or holds no test, is a longer limit waiting for a name.
         assert (REPO / path).is_file(), f"{path} is not there"
         text = (REPO / path).read_text(encoding="utf-8")
         assert re.search(r"^(?:async )?def test_", text, re.MULTILINE), f"{path} holds no test"
@@ -92,7 +79,6 @@ def test_each_longer_limit_is_one_of_a_few_and_earned() -> None:
 
 
 def test_the_watchdog_has_one_owner() -> None:
-    """It holds one timer a process: pytest's own settings for it would cancel this one's."""
     settings = _settings()
     assert "faulthandler_timeout" not in settings
     assert "faulthandler_exit_on_timeout" not in settings

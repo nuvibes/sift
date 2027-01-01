@@ -1,5 +1,3 @@
-/* Merging from a page's own button, merging songs, and how each thing that moves is said. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 
@@ -46,7 +44,6 @@ function weighed(over: Partial<Weighed> = {}): Weighed {
 	};
 }
 
-/** Every row the server holds, by id, whatever wall it is read from. */
 const ROWS: Record<string, { id: string; name: string; files: number }> = {
 	p1: { id: 'p1', name: 'Bryn Calloway', files: 2 },
 	p2: { id: 'p2', name: 'Nadia Vance', files: 9 },
@@ -103,7 +100,6 @@ const lines = () =>
 const act = () =>
 	[...document.querySelectorAll<HTMLButtonElement>('.merge-sheet .buttons button')].at(-1);
 
-/** What the sheet says would happen, with these figures, when two or three people become one. */
 async function saysOf(figures: Partial<Weighed>, ids: string[] = ['p1', 'p2']): Promise<unknown[]> {
 	mocks.weigh.mockResolvedValue(weighed(figures));
 	await draw({ ids, withButton: false, open: true });
@@ -114,7 +110,6 @@ async function saysOf(figures: Partial<Weighed>, ids: string[] = ['p1', 'p2']): 
 	return lines();
 }
 
-/** Press the page's own button, then the person to keep. */
 async function chooseFromPage(): Promise<void> {
 	await draw({ people: [{ id: 'p1', name: 'Bryn Calloway' }] });
 	host.querySelector<HTMLButtonElement>('.merge button')?.click();

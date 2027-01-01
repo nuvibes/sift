@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An act that says a folder in Hidden by its path alone, no row it names being there to hold it, is
-left out of History while Hidden is shut, and the act beside it stays."""
 
 from __future__ import annotations
 
@@ -36,8 +34,6 @@ DELETED = " was deleted from your disk. The file is still kept in 1 other locati
 
 
 class Act(NamedTuple):
-    """One act as the ledger stores it; `folder` is a subject by (id, name)."""
-
     queue: str = "ledger"
     title: str = ""
     detail: str = ""
@@ -94,8 +90,6 @@ async def _write(database: Database, act: Act, *, actor: str | None = "user-1") 
 
 
 async def _shown(database: Database, access: Repository, viewer: Viewer) -> tuple[bool, bool]:
-    """Whether the one act is on App History with Hidden shut, and with Hidden open. The read by
-    press, which seeks what is held back, and the read by act must agree."""
     loaded = await access.load_viewer(viewer.id)
     assert loaded is not None
     found = []
@@ -111,9 +105,7 @@ def _copy(path: str, **more: object) -> Act:
     return Act("copies", detail=path + DELETED, payload={"location_id": "gone", **more})
 
 
-#: The act, what the viewer hides, and whether the act is still said with Hidden shut.
 CASES = {
-    # A stored copy's path, its library folder unknown.
     "in the folder": (_copy("Low Tide/Sandbar Runways/a.mp4"), ("folder", HELD), False),
     "under the folder": (_copy("Low Tide/Sandbar Runways/a.mp4"), ("folder", ABOVE), False),
     "beside the folder": (_copy("Harbor Lane/a.mp4"), ("folder", HELD), True),
@@ -123,7 +115,6 @@ CASES = {
     "any library folder held": (_copy("Harbor Lane/a.mp4"), ("root", OTHER), False),
     "any library folder's top held": (_copy("Harbor Lane/a.mp4"), ("folder", ELSEWHERE), False),
     "a person held and no folder": (_copy("Low Tide/a.mp4"), ("person", PERSON), True),
-    # With its library folder kept.
     "its own library folder held": (
         _copy("a.mp4", root_id=LIBRARY, rel_path="Harbor Lane/a.mp4"),
         ("root", LIBRARY),
@@ -144,7 +135,6 @@ CASES = {
         ("folder", HELD),
         False,
     ),
-    # Skipped files, one and several.
     "a skipped file": (
         Act("skipped", payload={"root_id": LIBRARY, "rel_path": "Low Tide/Sandbar Runways/a.mp4"}),
         ("folder", HELD),
@@ -174,7 +164,6 @@ CASES = {
         True,
     ),
     "a payload that cannot be read": (Act("skipped", payload="{not json"), ("folder", HELD), False),
-    # Any other act, naming a folder no longer there.
     "a gone folder said under it": (
         Act(folder=(GONE, "Low Tide/Sandbar Runways/Slipway")),
         ("folder", HELD),

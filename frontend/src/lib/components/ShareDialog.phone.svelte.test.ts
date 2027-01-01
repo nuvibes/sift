@@ -1,8 +1,3 @@
-/*
- * The sharing sheet on a phone: every guest and every group is the row a wide window draws, with
- * the same two presses, Share and Restrict; what reaches a guest from elsewhere stands under it,
- * and the help is folded away.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -96,7 +91,6 @@ async function open({ grants = [[]], sources = [], groups = [], held = [[]], ...
 }
 
 const panel = () => document.querySelector<HTMLElement>('.share-sheet')!;
-/** The row of one guest or group, found by the name it draws. */
 const line = (name: string) =>
 	[...panel().querySelectorAll<HTMLElement>('li.row')].find(
 		(one) => words(one.querySelector('.name') ?? document.createElement('i')) === name
@@ -132,17 +126,14 @@ describe('the sharing sheet on a phone', () => {
 		expect(pair.map((one) => words(one))).toEqual(['Share', 'Restrict']);
 		expect(pair.map((one) => one.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
 		expect(pair[1].classList.contains('restrict')).toBe(true);
-		// The glyphs a wide window draws: the group for Share, the bar for Restrict.
 		expect(pair.map((one) => one.querySelector('.icon, [data-icon], svg') !== null)).toEqual([
 			true,
 			true
 		]);
-		// No third answer and no segmented control: taking a choice back is pressing it again.
 		expect(panel().querySelector('[role="radiogroup"]')).toBeNull();
 		expect(row('sam')).toContain('Shared');
 		expect(lit('lee')).toBe('');
 		expect(row('lee')).toContain("This guest can't see anything because their sign-in is off");
-		// A group's presses say who they are for, as a wide window's do.
 		expect([...answers('Friends').children].map((one) => one.getAttribute('aria-label'))).toEqual([
 			'Share with Friends',
 			'Restrict for Friends'

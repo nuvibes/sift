@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's record and a site's: fifteen columns and two tables.
-
-These are about what the columns behind the record surface do, and mostly about what they do when
-a caller says nothing, because a full-row writer blanks whatever it is not told about and that is a
-real way to lose what somebody typed.
-"""
 
 from __future__ import annotations
 
@@ -47,12 +41,6 @@ def test_a_record_is_written_and_read_back(client: TestClient) -> None:
 
 
 def test_an_edit_that_does_not_mention_the_record_leaves_it_alone(client: TestClient) -> None:
-    """The trap this exists for: a full-row writer blanks what it is not told about.
-
-    A rename form sends a name and knows nothing about a birthdate. If silence meant "clear it",
-    renaming somebody would destroy everything else about them, quietly, and in the one direction
-    nobody checks afterwards.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"country": "US"}})
@@ -63,25 +51,18 @@ def test_an_edit_that_does_not_mention_the_record_leaves_it_alone(client: TestCl
 
 
 def test_an_empty_record_really_does_clear_it(client: TestClient) -> None:
-    """And the other half: an empty mapping is a real message, not the same as saying nothing.
-
-    It is the record form saved with every box emptied, which is a thing somebody means to do.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"country": "US"}})
 
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {}})
 
-    # The one flag is never absent: a person who is not a PMV creator is still an answer to that
-    # question, so clearing the record leaves the switch off rather than gone.
     assert _record(client, person) == {"pmv_creator": False}
 
 
 def test_a_number_typed_as_a_word_is_dropped_rather_than_refusing_the_whole_save(
     client: TestClient,
 ) -> None:
-    """Fourteen good fields are not thrown away to punish a typo in the fifteenth."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -100,7 +81,6 @@ def test_a_number_typed_as_a_word_is_dropped_rather_than_refusing_the_whole_save
 
 
 def test_an_emptied_box_is_nothing_rather_than_an_empty_string(client: TestClient) -> None:
-    """Two values for "blank" would make every reader decide which of them means it."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -113,16 +93,6 @@ def test_an_emptied_box_is_nothing_rather_than_an_empty_string(client: TestClien
 
 
 def test_a_flag_is_yes_or_no_and_never_absent(client: TestClient) -> None:
-    """The one column on `people` that refuses NULL, so it has two answers and no third.
-
-    Every other field here is left OUT of the record when its column is null, because absent and
-    empty mean the same thing to a screen that draws a dash either way. That reading would be a
-    THIRD state for a flag, and every reader would have to fold it back into "no" its own way,
-    which is how a mark comes to be drawn on one screen and not on the next.
-
-    Written as a real `bool` rather than as the 0 or 1 SQLite keeps: the record goes to a screen
-    that draws a word, and `1` beside "Is PMV creator" is the storage leaking onto a page.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -131,7 +101,6 @@ def test_a_flag_is_yes_or_no_and_never_absent(client: TestClient) -> None:
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"pmv_creator": True}})
     assert _record(client, person)["pmv_creator"] is True
 
-    # And a form that sends its switch off, in either of the two shapes one arrives in.
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"pmv_creator": False}})
     assert _record(client, person)["pmv_creator"] is False
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"pmv_creator": "1"}})
@@ -141,12 +110,6 @@ def test_a_flag_is_yes_or_no_and_never_absent(client: TestClient) -> None:
 
 
 def test_the_wall_carries_the_flag_although_it_carries_no_record(client: TestClient) -> None:
-    """The one field on a person that is on the WALL as well as inside the record, deliberately.
-
-    The wall draws a mark from it, on the card, and a card that had to fetch a record each would be
-    sixty requests a page. Both come off the same column in the same statement, so the two readings
-    cannot disagree, which is what this asserts rather than that each exists.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"pmv_creator": True}})
@@ -159,11 +122,6 @@ def test_the_wall_carries_the_flag_although_it_carries_no_record(client: TestCli
 
 
 def test_the_wall_narrows_by_who_makes_the_edits(client: TestClient) -> None:
-    """The facet, both ways round, and both rows always add up to the whole wall.
-
-    The column refuses NULL, so there is no third group of people the panel quietly leaves out,
-    which is the property that makes `yes` and `no` a complete division rather than two filters.
-    """
     sign_in(client)
     creator = make_person(client, "Jane Doe")
     other = make_person(client, "Alex Vane")
@@ -181,7 +139,6 @@ def test_the_wall_narrows_by_who_makes_the_edits(client: TestClient) -> None:
 
 
 def test_the_wall_does_not_carry_a_record(client: TestClient) -> None:
-    """A page of sixty rows draws none of it, and fifteen fields each is a payload nobody reads."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     client.put(f"/api/people/{person}", json={"name": "Jane Doe", "record": {"country": "US"}})
@@ -192,15 +149,6 @@ def test_the_wall_does_not_carry_a_record(client: TestClient) -> None:
 
 
 def test_a_guest_sees_the_record(client: TestClient, library: Library) -> None:
-    """A record is what somebody IS, and it is the same record for everybody looking.
-
-    `notes` is the field that is not, and it is not in here: it has its own field and its own
-    route, so widening this cannot leak it.
-
-    The person has to be ON a file the guest may see, and that is not incidental: somebody with no
-    files at all is invisible to a guest by the ordinary rule, so a version of this test without a
-    library would pass by getting a 404 and prove nothing.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     assign(client, [library.shared], [person])
@@ -218,16 +166,11 @@ def test_a_guest_sees_the_record(client: TestClient, library: Library) -> None:
     assert seen.json()["notes"] is None
 
 
-# --- a site ----------------------------------------------------------------------------------
-
-
 def _site(client: TestClient, name: str = "Somewhere") -> str:
     return str(client.post("/api/sites", json={"name": name}).json()["id"])
 
 
 def test_a_site_is_made_with_its_details_in_one_write_or_not_at_all(client: TestClient) -> None:
-    """The New page sends the whole record once: a refused address refuses the create, and no
-    bare Site is left behind; a good one lands with its details."""
     sign_in(client)
     refused = client.post("/api/sites", json={"name": "Harbour Films", "links": ["not an address"]})
     assert refused.status_code == 422
@@ -254,7 +197,6 @@ def test_a_site_is_made_with_its_details_in_one_write_or_not_at_all(client: Test
 def test_a_person_is_made_with_aliases_and_links_in_one_write_or_not_at_all(
     client: TestClient,
 ) -> None:
-    """The same shape for a person: the lists are checked by the body before anything is made."""
     sign_in(client)
     refused = client.post("/api/people", json={"name": "Quiet Harbour", "links": ["nope"]})
     assert refused.status_code == 422
@@ -290,7 +232,6 @@ def test_a_sites_other_names_are_written_and_read_back(client: TestClient) -> No
 
 
 def test_a_sites_names_are_replaced_whole_rather_than_added_to(client: TestClient) -> None:
-    """The form sends the entire list every time, so this is the before and the after."""
     sign_in(client)
     site = _site(client)
     client.put(
@@ -322,11 +263,6 @@ def test_a_details_edit_that_does_not_mention_the_names_leaves_them(client: Test
 def test_a_parent_typed_by_name_attaches_to_the_site_that_already_has_it(
     client: TestClient,
 ) -> None:
-    """Find-or-create under the same case-insensitive name every other route uses.
-
-    Typing a network that already exists must attach to it rather than making a second one beside
-    it, which is the fault a unique name exists to prevent.
-    """
     sign_in(client)
     parent = _site(client, "A Network")
     child = _site(client, "A Label")
@@ -348,8 +284,6 @@ SITE_LOOP = (
 
 
 def test_a_site_cannot_be_its_own_parent(client: TestClient) -> None:
-    """A cycle of one, refused in words the record form shows as they are: dropped, the field
-    looked as though it had worked. Refused before anything is written, notes included."""
     sign_in(client)
     site = _site(client, "A Network")
 
@@ -366,7 +300,6 @@ def test_a_site_cannot_be_its_own_parent(client: TestClient) -> None:
 
 
 def test_a_site_cannot_be_filed_under_one_already_part_of_it(client: TestClient) -> None:
-    """The longer loop: a label under a network, then the network under that label."""
     sign_in(client)
     network = _site(client, "A Network")
     label = _site(client, "A Label")
@@ -382,7 +315,6 @@ def test_a_site_cannot_be_filed_under_one_already_part_of_it(client: TestClient)
     assert answer.status_code == 422
     assert answer.json()["detail"] == SITE_LOOP
     assert "parent" not in client.get(f"/api/sites/{network}").json()["record"]
-    # And a Site outside the branch is still a parent it can have.
     _site(client, "Elsewhere")
     assert (
         client.put(
@@ -411,7 +343,6 @@ def test_a_sites_record_saved_whole_renames_and_writes_its_details_in_one_reques
     )
 
     assert answer.status_code == 200, answer.text
-    # The reply carries the record, the new parent's id included, so the page needs no re-read.
     assert answer.json()["record"]["parent"] == "A Network"
     assert answer.json()["record"]["parent_id"]
     held = client.get(f"/api/sites/{site}").json()
@@ -422,8 +353,6 @@ def test_a_sites_record_saved_whole_renames_and_writes_its_details_in_one_reques
 
 
 def test_a_refused_parent_refuses_the_rename_saved_beside_it(client: TestClient) -> None:
-    """One save, one answer: a parent that makes a loop leaves the Site exactly as it was, its name
-    included, rather than renamed with the rest refused."""
     sign_in(client)
     network = _site(client, "A Network")
     label = _site(client, "A Label")
@@ -443,7 +372,6 @@ def test_a_refused_parent_refuses_the_rename_saved_beside_it(client: TestClient)
 
 
 def test_a_parent_named_as_the_site_is_about_to_be_called_is_a_loop(client: TestClient) -> None:
-    """Asked under the name the save gives it, so the rename and the parent cannot land apart."""
     sign_in(client)
     site = _site(client, "A Label")
 
@@ -518,9 +446,6 @@ def test_a_refused_address_refuses_the_rename_saved_beside_it(client: TestClient
 
 
 def test_an_age_is_worked_out_from_the_birthdate_rather_than_stored(client: TestClient) -> None:
-    """There is no column for it, and there should not be. An age written down is wrong within a
-    year of being written and nothing would ever come back to correct it, while the date it comes
-    from is a fact that does not change, so the only honest place for it is the read."""
     sign_in(client)
     person = make_person(client, "Jane")
     client.put(
@@ -534,8 +459,6 @@ def test_an_age_is_worked_out_from_the_birthdate_rather_than_stored(client: Test
 
 
 def test_a_partial_date_is_no_age_rather_than_a_wrong_one(client: TestClient) -> None:
-    """The column is TEXT and an import can put anything in it. A record row reading "Age 55" for
-    somebody born in `1970-00-00` is worse than one reading nothing."""
     sign_in(client)
     person = make_person(client, "Jane")
     client.put(
@@ -557,7 +480,6 @@ def test_a_date_that_is_not_one_at_all_is_no_age(client: TestClient) -> None:
 
 
 def test_a_birthdate_in_the_future_is_no_age(client: TestClient) -> None:
-    """A typo rather than a person, and a negative age on a record is a number nobody can read."""
     sign_in(client)
     person = make_person(client, "Jane")
     client.put(
@@ -578,8 +500,6 @@ def test_a_birthdate_further_back_than_anybody_lives_is_no_age(client: TestClien
 
 
 def test_somebody_with_no_birthdate_has_no_age(client: TestClient) -> None:
-    # Absent rather than null, like every other column that is not filled in: a person with nothing
-    # on their record would otherwise send fifteen nulls to a browser on every page.
     sign_in(client)
     person = make_person(client, "Jane")
 
@@ -587,7 +507,6 @@ def test_somebody_with_no_birthdate_has_no_age(client: TestClient) -> None:
 
 
 def test_a_person_made_with_a_record_has_it_from_the_one_write(client: TestClient) -> None:
-    """The New page sends the whole record with the name, so the person is never seen bare."""
     sign_in(client)
 
     made = client.post(
@@ -613,8 +532,6 @@ def test_a_save_without_an_entry_drops_that_other_name(client: TestClient) -> No
 def test_the_lists_on_a_persons_write_are_held_to_the_one_at_a_time_limits(
     client: TestClient,
 ) -> None:
-    """An entry too long for the one-at-a-time route is refused in the list too, before anything
-    is made; a list sent as null is the same as one not sent."""
     sign_in(client)
     too_long_alias = client.post(
         "/api/people", json={"name": "Quiet Harbour", "aliases": ["a" * 121]}

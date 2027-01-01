@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The figures about THINGS viewed: files, People, Sites, Tags, Collections, Photo Sets, songs.
-
-Views outside Theater only (`metrics`, "Theater is one hour per hour it played"). Literals,
-each with the `v` opening written out; registered in `metrics.STATEMENTS`.
-"""
 
 from __future__ import annotations
 
@@ -107,8 +102,6 @@ SELECT x.person_id AS key, COUNT(DISTINCT v.asset_id) AS whole,
 """
 
 
-# A file under two Usernames of one Site is one file of that Site: the pairs are made distinct
-# before they are joined, or its time would count twice.
 VIEWED_MS_SITE = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -188,7 +181,6 @@ SELECT x.collection_id AS key, SUM(v.ms) AS whole,
             THEN SUM(v.ms) ELSE SUM(v.ms * v.hid) END AS hidden
   FROM v JOIN collection_items x ON x.asset_id = v.asset_id
  WHERE NOT v.in_theater
-   -- A guest's own collection is counted for that guest alone.
    AND NOT {{FOREIGN}}
  GROUP BY x.collection_id
 """,
@@ -196,7 +188,6 @@ SELECT x.collection_id AS key, SUM(v.ms) AS whole,
 )
 
 
-# A Photo Set has no hidden state of its own for a User: the vault reaches it through its files.
 VIEWED_MS_PHOTO_SET = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -220,8 +211,6 @@ SELECT x.photo_set_id AS key, SUM(v.ms) AS whole, SUM(v.ms * v.hid) AS hidden
 """
 
 
-# A song has no hidden state of its own for a User either: it is seen through its files, so the
-# part of its time that is hidden is the time spent on its hidden files.
 VIEWED_MS_SONG = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -245,7 +234,6 @@ SELECT x.song_id AS key, SUM(v.ms) AS whole, SUM(v.ms * v.hid) AS hidden
 """
 
 
-# A Photo Set counts as hidden when every file of it viewed that day was hidden.
 PHOTO_SETS_VIEWED = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -271,9 +259,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# Keyed `<kind>:<asset id>`, the kind the sitting wrote down: a period's files are the distinct
-# keys over its days, and the split by kind is read off the key, so a file deleted since it was
-# viewed still counts as the video or picture it was (`split_file_key`).
 SITTINGS_FILE = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms

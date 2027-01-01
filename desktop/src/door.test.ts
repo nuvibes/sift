@@ -1,6 +1,3 @@
-/* The door: a page whose fields work as drawn, and a press held until the server answers, then sent
- * once to the server's own sign-in with its cookies put where the window's pages read them. */
-
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -41,7 +38,6 @@ afterEach(() => {
 	fs.rmSync(folder, { recursive: true, force: true });
 });
 
-/** A jar that remembers what it was given. */
 function jar(device: string | null = null): Jar & { set_: unknown[] } {
 	const set_: unknown[] = [];
 	return {
@@ -53,7 +49,6 @@ function jar(device: string | null = null): Jar & { set_: unknown[] } {
 	};
 }
 
-/** A server that answers each request from a queue, and remembers what it was asked. */
 function server(...answers: (Response | Error)[]) {
 	const asked: { url: string; init: RequestInit | undefined }[] = [];
 	const send = (async (url: string, init?: RequestInit) => {
@@ -92,15 +87,12 @@ describe('the page', () => {
 		for (const words of [DOOR_WORDS.username, DOOR_WORDS.password, DOOR_WORDS.action]) {
 			expect(html).toContain(words);
 		}
-		/* Its one style block, named by hash in the policy, so no other style can be added. */
 		const style = /<style>([\s\S]*)<\/style>/.exec(html)?.[1] ?? '';
 		const hash = createHash('sha256').update(style, 'utf8').digest('base64');
 		expect(policy).toContain(`'sha256-${hash}'`);
 	});
 
 	it('weighs no more than its recorded budget, with no script and no font file', () => {
-		/* The budget lives with the client's ratchets: a rise fails here, and a fall is written
-		 * into the file by hand in the same change, so it cannot be given back. */
 		const recorded = JSON.parse(
 			fs.readFileSync(
 				path.join(__dirname, '..', '..', 'frontend', 'scripts', 'gate-baselines.json'),
@@ -134,7 +126,6 @@ describe('the page', () => {
 		expect(answer?.headers.get('content-security-policy')).toContain("script-src 'none'");
 		expect(answer?.headers.get('cache-control')).toBe('no-store');
 		expect(await answer?.text()).toContain('id="door-username"');
-		/* An unknown kind is the starting door, never a form. */
 		const other = doorResponse(new URL(`sift-shell://app${DOOR_ROUTE}?kind=other`));
 		expect(await other?.text()).not.toContain('<input');
 	});
@@ -182,7 +173,6 @@ describe('the sign-in sent for the door', () => {
 		]);
 	});
 
-	/* From outside the home network the server may want a code as well as the pair. */
 	it('asks for a code when the server does, sends it with the same pair, and says why one failed', async () => {
 		const asked = () =>
 			new Response(JSON.stringify({ detail: 'That code is not right.' }), {
@@ -250,7 +240,6 @@ describe('the sign-in sent for the door', () => {
 });
 
 describe('a press', () => {
-	/** The door's page as the main process sees it: what it was sent, and whether it has gone. */
 	function page() {
 		const sent: unknown[] = [];
 		return {

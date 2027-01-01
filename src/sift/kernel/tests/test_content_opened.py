@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file opened to be watched: one open is its check, its size and its bytes, and it is refused
-wherever the resolved path is."""
 
 from __future__ import annotations
 
@@ -19,7 +17,7 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-import sift.slices.workbench.schema  # noqa: F401  (a write records an event in its table)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import lanes, uncached
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.content import identity_paths, identity_places, opened
@@ -45,7 +43,6 @@ def _storage(monkeypatch: pytest.MonkeyPatch, *, remote: bool) -> None:
 
 
 def _tree(tmp_path: Path) -> tuple[Path, dict[str, str]]:
-    """A library folder holding one of everything a recorded path can lead to, by name."""
     root, outside = tmp_path / "root", tmp_path / "outside"
     (root / "a").mkdir(parents=True)
     outside.mkdir()
@@ -63,7 +60,7 @@ def _tree(tmp_path: Path) -> tuple[Path, dict[str, str]]:
         os.symlink(root / "a" / "clip.mp4", root / "link-in.mp4")
         os.symlink(root / "loop.mp4", root / "loop.mp4")
     except OSError:
-        return root, cases  # Windows gives symlinks only to some accounts.
+        return root, cases
     cases["a link that leads out"] = "link-out.mp4"
     cases["a link that stays in"] = "link-in.mp4"
     cases["a link to itself"] = "loop.mp4"
@@ -115,7 +112,7 @@ def test_a_plain_file_on_a_share_is_asked_for_once(
 ) -> None:
     _storage(monkeypatch, remote=True)
     root, _ = _tree(tmp_path)
-    open_in_root(root / "a" / "clip.mp4", root, "loc").close()  # the root's own resolve, once
+    open_in_root(root / "a" / "clip.mp4", root, "loc").close()
     asked: list[str] = []
     itself = opened._descriptor_of_itself
 
@@ -128,7 +125,6 @@ def test_a_plain_file_on_a_share_is_asked_for_once(
 
     monkeypatch.setattr(opened, "_descriptor_of_itself", noted)
     with monkeypatch.context() as share:
-        # Elsewhere than on Windows the one open is `os.open` itself.
         for name in ("lstat", "stat", "open")[: 3 if sys.platform == "win32" else 2]:
             share.setattr(os, name, refused)
         held = open_in_root(root / "a" / "clip.mp4", root, "loc")
@@ -142,7 +138,6 @@ def test_a_plain_file_on_a_share_is_asked_for_once(
 def test_a_reparse_point_is_let_go_and_judged_by_the_ordinary_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The mark every reparse point carries is stood in for by one every new file has."""
     _storage(monkeypatch, remote=True)
     root, _ = _tree(tmp_path)
     clip = root / "a" / "clip.mp4"
@@ -170,8 +165,6 @@ def test_a_reparse_point_is_let_go_and_judged_by_the_ordinary_check(
 
 
 class _Marked:
-    """A stat result whose file attributes say reparse point."""
-
     st_file_attributes = 0x400
 
     def __init__(self, found: os.stat_result) -> None:
@@ -183,8 +176,6 @@ class _Marked:
 def test_a_file_on_a_share_is_opened_without_following_a_link(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """FILE_FLAG_OPEN_REPARSE_POINT, said to the system: without it a link opens what it leads to,
-    which looks like a plain file."""
     clip = tmp_path / "clip.mp4"
     clip.write_bytes(b"x")
     real = uncached.kernel32()
@@ -295,7 +286,6 @@ def test_what_is_no_file_is_nothing_there(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def _hidden_once(copy: Path) -> Callable[[str], bool]:
-    """`os.path.isfile` that has not seen `copy` the first time it is asked."""
     asked: list[Path] = []
     look = os.path.isfile
 
@@ -316,8 +306,6 @@ async def test_a_picture_somebody_waits_for_is_pulled_past_a_full_lane_and_the_c
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every place of the archive's storage held by a pass, and the cache being held to its budget:
-    the picture is answered behind neither. A pass's own pull still waits its turn."""
     picture = (FIXTURES / "accepted.jpg").read_bytes()
     with zipfile.ZipFile(library_root.path / "shoot.zip", "w") as writing:
         writing.writestr("001.jpg", picture)
@@ -349,7 +337,6 @@ async def test_a_picture_somebody_waits_for_is_pulled_past_a_full_lane_and_the_c
                     full.set()
                 await let_go.wait()
 
-        # Each place in a task of its own, as a read inside a held place asks for none.
         holding = [asyncio.create_task(holds()) for _ in range(lane.limit)]
         await asyncio.wait_for(full.wait(), EVENTUALLY_SECONDS)
         passing = asyncio.create_task(content_store._materialised(ingested.location))
@@ -358,7 +345,6 @@ async def test_a_picture_somebody_waits_for_is_pulled_past_a_full_lane_and_the_c
         )
         assert shown.read(0, len(picture)) == picture
         assert not passing.done() and lane.active == lane.limit
-        # A pass is reading the copy, so nothing can be put in its place: that copy is shown.
         monkeypatch.setattr(os.path, "isfile", _hidden_once(shown.path))
         again = await content_store.open_to_watch(ingested.location)
         assert again.path == shown.path

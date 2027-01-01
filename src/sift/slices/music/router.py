@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's same-music group, and the AcoustID lookup's key, presses and settings."""
 
 from __future__ import annotations
 
@@ -62,21 +61,15 @@ async def same_music(
             name=view.asset.original_filename,
             unreachable=view.unreachable,
         )
-        # In the group's order, not the read's.
         for view in (views.get(one) for one in ids)
         if view is not None
     ]
     return SameMusic(files=files, count=len(files))
 
 
-# The key is sealed and never read back; library lookups are the lookup task's Run now.
-
-
-#: The word an AcoustID enrichment is filed under, and the name the Enrich menu shows.
 ACOUSTID_SOURCE = "acoustid"
 ACOUSTID_LABEL = "AcoustID"
 
-#: A selection, never a library (see `MAX_RUN_FILES`).
 MAX_LOOKUP_FILES = 500
 
 
@@ -90,11 +83,8 @@ class LookupState(Wire):
     source: str = ACOUSTID_SOURCE
     label: str = ACOUSTID_LABEL
     ready: bool = False
-    #: Files a lookup press would ask about now; zero while off or keyless.
     owed: int = 0
-    #: Files AcoustID did not know, never counted in `owed`.
     not_known: int = 0
-    #: Of those, how many Ask again would ask now; zero while off or keyless.
     ask_again: int = 0
     ask_again_after_days: int = ASK_AGAIN_AFTER_DAYS
 
@@ -107,14 +97,10 @@ class LookupFiles(Wire):
 
 
 class LookupPressed(Wire):
-    #: The press's row on Activity, or None when no file wanted one.
     job_id: str | None = None
     queued: int = 0
-    #: Files left out, or not the user's to act on.
     left_out: int = 0
     said: str
-    #: `said` as pieces: the files left out that this user may act on named and linked, the first
-    #: with the rest behind a press. Empty where nothing is named.
     pieces: list[HistoryPiece] = Field(default_factory=list)
 
 
@@ -136,7 +122,6 @@ def _starter(request: Request) -> LookupStarter:
 
 
 async def _state(lookup: LookupSettings, starter: LookupStarter, key: bytes | None) -> LookupState:
-    """The settings and the count beside the press."""
     again = await starter.plan_again()
     return LookupState.model_validate(
         {
@@ -164,13 +149,10 @@ def _files(count: int) -> str:
     return "1 file" if count == 1 else f"{count:,} files"
 
 
-#: The most files a press's sentence names of those it left out.
 MOST_LEFT_OUT_NAMED = 21
 
 
 def _left_out(count: int, named: Sequence[Piece]) -> Line:
-    """What a press of Enrich left out and why: one by its name, several as the first and a press
-    that opens the others."""
     files: Line = said(_files(count))
     if named:
         unnamed = count - len(named)

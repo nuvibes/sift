@@ -1,5 +1,3 @@
-/* Import tasks: what happens to a file as it arrives, and what is missing from the files here. */
-
 import { held, noEnd, pageOf, passOf, range, record } from '$lib/jobs/testing-records';
 import type { TaskRecord } from '$lib/jobs/standing';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -49,7 +47,6 @@ vi.mock('$lib/library/importing', async (importOriginal) => ({
 	foldersOutOfReach: mocks.foldersOutOfReach
 }));
 
-/* The task list the stages' rows are drawn from. */
 vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: { get: mocks.get, post: mocks.post }
@@ -57,8 +54,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
-/* The three recognition switches on Identify's page are their own component, proved beside it;
-   here it stands in as nothing, so its status reads do not need answering. */
 vi.mock('./RecognitionSection.svelte', () => ({ default: () => {} }));
 
 import Importing from './Importing.svelte';
@@ -96,7 +91,6 @@ function setting(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key, value: true, default: true, label: key, ...over };
 }
 
-/* Each stage's rows on Activity, as the server names them. */
 const ROWS: Record<string, TaskView['rows']> = {
 	scan: [{ key: 'scan', parts: [] }],
 	generate: [
@@ -117,7 +111,6 @@ const LABELS: Record<string, string> = {
 	semantic: 'Smart Search'
 };
 
-/** Activity's page with these passes as they stand, and the rest at rest. */
 function standing(records: Record<string, TaskRecord>): void {
 	const page = pageOf(
 		Object.fromEntries(
@@ -129,7 +122,6 @@ function standing(records: Record<string, TaskRecord>): void {
 	flushSync();
 }
 
-/** The passes at rest, with files they gave up on. */
 function refusing({ meaning, faces, ...rest }: Record<string, number>): void {
 	standing({
 		generate: record({ refused: rest }),
@@ -138,7 +130,6 @@ function refusing({ meaning, faces, ...rest }: Record<string, number>): void {
 	});
 }
 
-/** One task row, as `/api/tasks` sends it. */
 function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 	return {
 		id,
@@ -188,7 +179,6 @@ const TASKS = [
 	'watermarks'
 ];
 
-/** The Tasks page with nothing running or queued. */
 const AT_REST = {
 	quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
 	keep_awake: true,
@@ -215,30 +205,23 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-	// The task list is module state too: the next test's rows are at rest until it says otherwise.
 	mocks.get.mockResolvedValue(AT_REST);
 	await taskList.load();
 	if (drawn) unmount(drawn);
 	drawn = null;
 	host?.remove();
-	/* The open sub-page is MODULE state and outlives the host it was drawn in, so the next test
-	   would start with the last one's page already up. */
 	drilldown.close();
 });
 
 async function draw(): Promise<void> {
 	drawn = mount(Importing, { target: host }) as Record<string, unknown>;
 	flushSync();
-	// One tick per awaited request in `load`, and one more for the render that follows the last of
-	// them.
 	await tick();
 	await tick();
 	await tick();
 	flushSync();
 }
 
-/* Found by the id each stage's row carries (its task's When) rather than by its words, so a
-   change of wording is not a change of what is being tested. */
 function rowOf(id: string): HTMLElement {
 	const row = host.querySelector<HTMLElement>(`[id="${id}"]`);
 	if (row === null) throw new Error(`no row called ${id}`);
@@ -247,8 +230,6 @@ function rowOf(id: string): HTMLElement {
 
 const stageRow = (stage: string): HTMLElement => rowOf(`tasks.${stage}.when`);
 
-/** What a stage's foot says of its rows, a line apiece: the row's name where it has several, its
- * state and its work. */
 async function linesOf(stage: string): Promise<string[]> {
 	await vi.waitFor(() => expect(stageRow(stage).querySelector('.badge')).not.toBeNull());
 	const row = stageRow(stage);
@@ -270,8 +251,6 @@ const IDENTIFY = 'identify';
 const working = (over: Parameters<typeof record>[0] = {}) =>
 	record({ state: 'working', running: 1, left: { queued: 33 }, ...over });
 
-/* The per-stage switches are not on the pane: each stage holds its task row and an Edit, and the
- * rows are drawn by the settings SHELL on a sub-page. */
 async function drawAndOpen(key: string): Promise<void> {
 	await draw();
 	mount(DrilldownPage, { target: host, props: { behind: 'Importing' } });
@@ -294,7 +273,6 @@ it('files "Create Photo Sets from ZIP files" on the Scan page beside its sisters
 });
 
 it("sends a link to a recognition switch to its feature's own pane, and the group to Identify's page", async () => {
-	/* Each switch has one home, its feature's pane; Identify's page only says where each stands. */
 	const { resolveAddress } = await import('./sections');
 	for (const [key, home] of [
 		['faces.enabled', 'faces'],
@@ -331,7 +309,6 @@ it('says a benchmark is going while one is, and that none has run once it ends w
 });
 
 it('links the benchmark sentence to the row it runs from, by its breadcrumb', async () => {
-	/* Saying the benchmark has not run is not enough: the reader has to find where it is run. */
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ measure_first: true }));
 
 	await draw();

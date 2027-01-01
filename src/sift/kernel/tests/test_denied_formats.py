@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No tool of Sift's opens a decoder with a known fault, and the refusal says the format, never
-that the file is broken."""
 
 from __future__ import annotations
 
@@ -38,7 +36,6 @@ WORDS = VERDICT_WORDS["format_not_processed"]
 
 
 def _make(target: Path, *encoder: str) -> Path:
-    """Four frames of a test pattern."""
     source = "testsrc=size=160x120:rate=4:duration=1"
     argv = [FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", source, "-c:v", *encoder]
     std.run([*argv, target.as_posix()], check=True, capture_output=True, timeout=60)
@@ -47,15 +44,11 @@ def _make(target: Path, *encoder: str) -> Path:
 
 @pytest.fixture(params=sorted(SAMPLES))
 def denied(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, str]:
-    """A real file in a denied format, which decodes with nothing in the way, and its name."""
     path = make_sample(request.param, tmp_path)
     bare = [FFMPEG, "-v", "verbose", "-i", str(path), "-f", "null", "-"]
     said = std.run(bare, check=True, capture_output=True, timeout=60).stderr
     assert b"4 frames decoded" in said
     return path, SAMPLES[request.param][1]
-
-
-# --- the arguments ---------------------------------------------------------------------------------
 
 
 def test_the_list_is_every_decoder_the_tool_names_but_the_denied() -> None:
@@ -98,7 +91,6 @@ def test_a_command_too_long_for_the_whole_list_gets_the_usual_ones_on_every_inpu
 async def test_a_command_with_a_looser_list_of_its_own_is_never_started(
     tool: str, option: str, value: str, before: bool
 ) -> None:
-    """The tools take the last list they are given, so one after Sift's would undo it."""
     own, read = [option, value], ["-i", "a"]
     argv = [tool, *own, *read, "o"] if before else [tool, *read, *own, "o"]
     with pytest.raises(policy.LooserGuard, match="more than Sift allows"):
@@ -125,11 +117,7 @@ def test_a_tool_that_will_not_say_its_decoders_gets_the_usual_ones(tmp_path: Pat
     assert confine.decoders_of(str(tmp_path / "nowhere" / "ffmpeg.exe")) == ""
 
 
-# --- the tools, on real files ----------------------------------------------------------------------
-
-
 async def test_the_decoder_is_never_opened(denied: tuple[Path, str]) -> None:
-    """Nor as the file is looked over before any decoding: only a decoder says its pixels."""
     path, name = denied
     looked = [FFMPEG, "-hide_banner", "-i", str(path)]
     bare = std.run(looked, check=False, capture_output=True, timeout=60).stderr
@@ -151,7 +139,6 @@ async def test_the_decoder_is_never_opened(denied: tuple[Path, str]) -> None:
 async def test_a_reader_sift_has_no_use_for_is_never_given_the_file(
     name: str, tmp_path: Path
 ) -> None:
-    """Each of these the bare tool opens, the last four without a word from the protocol guard."""
     _make(tmp_path / "inner.mkv", "libx264")
     path = tmp_path / name
     if name == "a.spc":
@@ -172,7 +159,6 @@ async def test_a_reader_sift_has_no_use_for_is_never_given_the_file(
 
 
 async def test_a_jpeg_xl_picture_is_never_decoded(tmp_path: Path) -> None:
-    """Its reader is not on the list; asked for by name through one that is, its decoder is not."""
     picture = _make(tmp_path / "a.jxl", "libjxl", "-frames:v", "1")
     out = ["-f", "null", "-"]
     std.run([FFMPEG, "-f", "image2", "-i", str(picture), *out], check=True, timeout=60)
@@ -239,7 +225,6 @@ async def test_a_read_of_moments_raises_the_format_and_is_never_tried_again(
 async def test_a_long_command_still_reads_a_format_outside_the_usual_ones(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """Forty inputs carry the short list; the refusal names the decoder, which is then added."""
     clip = _make(tmp_path / "clip.mkv", "ffv1")
     moments = [media.Moment(seek=("-ss", f"{at / 60:.2f}")) for at in range(40)]
     argv = media.raw_stream_args(

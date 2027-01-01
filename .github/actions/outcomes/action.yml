@@ -1,9 +1,6 @@
 name: outcomes
 description: Lists the tests that failed, and those that passed only when run again, in the job's summary, and uploads the lists.
 
-# Reads the folder `pytest --outcomes` and `.github/scripts/outcomes.py browser` write into, and
-# leaves it as the artifact `outcomes-<name>` for the job that combines every job's lists.
-
 inputs:
   name:
     description: What this job's lists are called, unique within the run.

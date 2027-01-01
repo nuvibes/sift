@@ -1,4 +1,3 @@
-/* The names a chip shows for the ids an address holds, and a pick drawn before the address says it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
@@ -13,13 +12,11 @@ import type { Narrowing } from './screen-bar.svelte';
 
 const get = vi.spyOn(api, 'get');
 
-/** An id no other test has asked about: a name is kept for as long as the app is open. */
 let minted = 0;
 const newId = () => `01HZX${String((minted += 1)).padStart(21, '0')}`;
 
 let drawn: Record<string, unknown> | null = null;
 
-/** Builds something whose effects need a component round it, and keeps it until the test ends. */
 function inAComponent<T>(build: () => T): T {
 	let built: T | undefined;
 	const children = createRawSnippet(() => ({
@@ -143,7 +140,6 @@ describe('a person a filter is about', () => {
 });
 
 describe('a pick drawn on the press', () => {
-	/** An address that takes what is written only when the test says so, as a navigation does. */
 	function pending() {
 		const at = reactiveProps({ path: '/browse', address: '' });
 		let asked = '';

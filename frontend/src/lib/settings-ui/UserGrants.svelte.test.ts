@@ -1,6 +1,3 @@
-/* What a User can see: the headline, the kinds with their counts, a kind opened on its things a
- * page at a time, what's restricted for them, and the one line an admin gets instead. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import UserGrants from './UserGrants.svelte';
@@ -77,7 +74,6 @@ function text(): string {
 	return (host.textContent ?? '').replace(/\s+/g, ' ');
 }
 
-/** Open one kind's row by the arrow its toggle label names. */
 async function open(many: string, nth = 0): Promise<void> {
 	const arrows = [...host.querySelectorAll('button')].filter(
 		(one) => one.getAttribute('aria-label') === `Show more: ${many}`
@@ -114,7 +110,6 @@ describe('what a guest can see', () => {
 		expect(words.indexOf('Library folders')).toBeLessThan(words.indexOf('People'));
 		expect(words.indexOf('People')).toBeLessThan(words.indexOf('Single files'));
 		expect(words).toContain('120');
-		// Nothing was read for a kind nobody opened.
 		expect(asked.filter((one) => one.path === '/sharing/granted/things')).toEqual([]);
 	});
 

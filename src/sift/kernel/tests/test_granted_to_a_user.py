@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one User has been granted, read back against what the visibility read lets them see."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ from dataclasses import dataclass
 
 import pytest
 
-# Imported for the tables the stored counts are kept over, as every install has them.
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
@@ -29,9 +27,6 @@ _EPOCH = 1_700_000_000
 
 @dataclass(frozen=True, slots=True)
 class Granted:
-    """A library folder shared with a folder inside it restricted, a folder of another library
-    folder, People, a tag the guest hid, a Collection and one file."""
-
     root: str
     root_folder: str
     inner: str
@@ -80,7 +75,6 @@ async def _file(db: Database, root: str, folder: str, path: str) -> str:
 
 async def _named(db: Database, table: str, name: str) -> str:
     thing = new_id()
-    # The table is one of three literals below.
     statement = {
         "people": "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
         "tags": "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
@@ -93,7 +87,6 @@ async def _named(db: Database, table: str, name: str) -> str:
 
 
 async def _library(db: Database) -> dict[str, str]:
-    """The rows, by name."""
     made: dict[str, str] = {}
     made["root"], made["root_folder"] = await _root(db, "Pictures")
     made["a"] = await _folder(db, made["root"], made["root_folder"], "a", "a")
@@ -167,12 +160,10 @@ async def granted(temp_db: Database, access: Repository, actors: Actors) -> Gran
     )
 
 
-#: An admin with Hidden open: what is read here is the User's grants, not the reader's Hidden.
 _READER = Viewer(id="reader", role=Role.ADMIN, show_hidden=True)
 
 
 async def _sees(access: Repository, user: Viewer, asset_ids: tuple[str, ...]) -> int:
-    """How many of these files the User can see with their Hidden shut, by the real read."""
     loaded = await access.load_viewer(user.id)
     assert loaded is not None
     return len(await access.visible_of(loaded, asset_ids))
@@ -191,7 +182,6 @@ async def test_the_total_is_what_the_guest_can_actually_see(
     assert found is not None
     assert found.role is Role.GUEST
     seen = await _sees(access, actors.guest, granted.every_file)
-    # The restricted folder's file and the hidden tag's file are out; y6 was never shared.
     assert found.files == seen == 9
     assert found.hidden_files == 1
 
@@ -290,7 +280,6 @@ async def test_an_admin_sees_everything_and_nobody_is_nothing(
     assert found.role is Role.ADMIN
     assert found.files == await _sees(access, actors.admin, granted.every_file) == 12
     assert found.kinds == ()
-    # One User's page never lists what was granted to another.
     assert await _one(temp_db, actors.admin.id, ObjectType.PERSON) == []
     assert await granted_to(temp_db, new_id()) is None
 

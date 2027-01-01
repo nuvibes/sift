@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The recommended numbers run together for half a minute, stepped down until Sift keeps up: each
-ladder measured one thing alone, but they all share one device."""
 
 from __future__ import annotations
 
@@ -44,15 +42,12 @@ from sift.slices.performance.selftest_advice import Recommendation
 
 log = get_logger(__name__)
 
-#: How long everything runs together in all, and how often it is judged.
 TOGETHER_SECONDS = 30.0
 WINDOW_SECONDS = 15.0
 
 
 @dataclass(frozen=True)
 class Reads:
-    """One storage read at its measured number, on top of the tasks as the lanes are."""
-
     storage: str
     label: str
     at_once: int
@@ -60,13 +55,10 @@ class Reads:
 
 @dataclass(frozen=True)
 class Plan:
-    """What runs at the same time: the tasks, the previews among them, each model's files."""
-
     tasks: int
     previews: int
     on_card: bool
     widths: tuple[tuple[str, int], ...] = ()
-    """Each model and the most files it takes at the same time, fitted into the tasks in order."""
     reads: tuple[Reads, ...] = ()
 
     @property
@@ -82,11 +74,9 @@ class Plan:
 
     @property
     def encodes(self) -> int:
-        """The tasks left over, each an encode as the CPU ladder ran them."""
         return self.tasks - self.previews - sum(n for _, n in self.models)
 
     def stepped(self) -> Plan | None:
-        """A quarter fewer tasks and previews; None where one task is all there is."""
         if self.tasks <= 1:
             return None
         tasks = self.tasks - max(1, self.tasks // 4)
@@ -113,14 +103,11 @@ def _times(count: int) -> str:
 
 @dataclass(frozen=True)
 class Window:
-    """One stretch of the plan, and how Sift and the work fared in it."""
-
     plan: Plan
     seconds: float
     worst_lag_seconds: float = 0.0
     worst_wait_seconds: float = 0.0
     fell_behind: int = 0
-    """How many times the loop was held, or work waited for a thread, past the quarter second."""
     done: int = 0
     failed: int = 0
     megabytes: float = 0.0
@@ -143,18 +130,13 @@ class Window:
 
 @dataclass(frozen=True)
 class Together:
-    """Every window run, the plan stepped down after each one that fell behind."""
-
     windows: tuple[Window, ...] = ()
     failed: str | None = None
     seconds: float = 0.0
-    """From the first slot started to the last unit finished."""
     search: mixes.Search | None = None
-    """The mixes tried around the plan it kept up at, where there was time for them."""
 
     @property
     def held(self) -> Plan | None:
-        """The plan the windows ended on: the last one's, stepped down where it fell behind."""
         if not self.windows:
             return None
         last = self.windows[-1]
@@ -162,7 +144,6 @@ class Together:
 
     @property
     def settled(self) -> Plan | None:
-        """The plan the run ended on: the mix the search settled on, or the windows'."""
         held = self.held
         if held is None or self.search is None:
             return held
@@ -213,7 +194,6 @@ class Together:
         return said
 
     def applied(self, found: Sequence[Recommendation]) -> list[Recommendation]:
-        """The advice held to what kept up together, saying so where it moved."""
         settled = self.settled
         searched = self.search is not None and self.search.settled != self.search.advised
         if settled is None or (all(one.kept_up for one in self.windows) and not searched):
@@ -245,7 +225,6 @@ def plan_for(
     storages: Sequence[StorageCurve],
     current: Mapping[str, int],
 ) -> Plan | None:
-    """The advice as it would run: None where there is no task count to run."""
     advice = {one.key: one.suggested for one in found}
     tasks = advice.get(WORKER_COUNT_KEY)
     if tasks is None:
@@ -270,12 +249,7 @@ def plan_for(
     )
 
 
-# --- running it -----------------------------------------------------------------------------------
-
-
 class Work(Protocol):
-    """One unit of each kind of work; True or the bytes read when it finished."""
-
     async def preview(self, index: int) -> bool: ...
     async def encode(self, index: int) -> bool: ...
     async def model(self, name: str, index: int) -> bool: ...
@@ -284,8 +258,6 @@ class Work(Protocol):
 
 @dataclass(frozen=True)
 class Readings:
-    """The server's readings the ladders are judged by, and its count of falling behind."""
-
     worst_lag: Callable[[], float]
     worst_wait: Callable[[], float]
     fell_behind: Callable[[], int] = lambda: 0
@@ -293,8 +265,6 @@ class Readings:
 
 @dataclass
 class _Run:
-    """What the slots share while the plan runs."""
-
     current: Plan
     done: int = 0
     failed: int = 0
@@ -318,7 +288,6 @@ async def _job(
             run.done += 1
             continue
         run.failed += 1
-        # Tried again in the next window, if the plan still holds it.
         await run.turned.wait()
 
 
@@ -387,8 +356,6 @@ async def measure(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> Together:
-    """The plan's work kept going for `seconds`, judged every `window`; a window behind steps it
-    down, after one more where other programs were busy. A cancel ends every slot immediately."""
     run = _Run(current=plan)
     running = asyncio.gather(*_slots(plan, work, run))
     windows: list[Window] = []
@@ -446,9 +413,6 @@ def _logged(one: Window) -> None:
 
 @dataclass
 class Machine:
-    """The work as Sift does it: the preview's own command, the CPU encode, each model's own
-    process, and reads of each storage's largest files."""
-
     clip: Path
     source: Path | None
     workspace: Path
@@ -510,7 +474,6 @@ class Machine:
     async def open(
         self, plan: Plan, passes: Sequence[ModelPass], to_read: Sequence[StorageToMeasure]
     ) -> None:
-        """Load each model the plan runs and find each storage's files, before any window."""
         named = {one.name: one for one in passes}
         for name, _ in plan.models if self.source is not None else ():
             if name in named:
@@ -537,8 +500,6 @@ async def run_mix(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     watch: Callable[[], resources.UseWatch] = resources.UseWatch,
 ) -> mixes.Ran:
-    """One mix kept going for `seconds`, then let finish: each kind's count (megabytes for a
-    storage), the seconds, whether Sift fell behind or a unit failed, and what was in use."""
     counts: dict[str, float] = {}
     stop = asyncio.Event()
     failed = [0]
@@ -616,8 +577,6 @@ async def run(
     search_seconds: float = 0.0,
     busy: Callable[[], bool] = others_busy,
 ) -> Together:
-    """Load what the plan runs, run it together, then try mixes around where it kept up within
-    `search_seconds`; end every model process after."""
     read = {one.storage for one in plan.reads}
     try:
         await machine.open(plan, passes, [one for one in to_read if one.storage in read])

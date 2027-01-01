@@ -1,6 +1,3 @@
-/* SMB signing with nothing injected: the real PowerShell call, the shell's own dialog, and the
- * question put to the window's own Sift. Only the process start and Electron are doubled. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -16,11 +13,9 @@ import {
 	sender
 } from '../test/electron-stub';
 
-/* A fake Windows behind `execFile`: every start is recorded, and nothing is started. */
 const pc = vi.hoisted(() => ({
 	state: 'required',
 	fails: false,
-	/* The turn-off command as the approval line carries it, set once the module is loaded. */
 	offLine: '',
 	starts: [] as {
 		file: string;
@@ -63,7 +58,6 @@ function scriptOf(start: { args: string[] }): string {
 	return Buffer.from(start.args[start.args.length - 1] as string, 'base64').toString('utf16le');
 }
 
-/* A password given again five seconds ago, by an admin, never used before. */
 function freshPassword(): void {
 	provedAt += 1;
 	fetchAnswers.push(reply({ admin: true, proved_at: provedAt, seconds_ago: 5 }));

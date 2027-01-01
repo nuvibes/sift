@@ -1,6 +1,3 @@
-/* What a shared component says about itself: the anchor its specimen wears on the DESIGN GALLERY,
- * and the one spelling of what it is built on. */
-
 import { describe, expect, it } from 'vitest';
 
 import { BASIS_PART, CATEGORIES, specimenId } from './entry';

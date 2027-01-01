@@ -1,5 +1,3 @@
-/* The sheets a wall's verbs open: each says what it is about, and sends it once confirmed. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -7,7 +5,6 @@ const mocks = vi.hoisted(() => {
 	const held: Record<string, Record<string, unknown>> = {};
 	return {
 		held,
-		/** Stands in for a sheet with its own test file, keeping what it is handed. */
 		sheet: (name: string) => ({
 			default: (_anchor: Comment, props: Record<string, unknown>) => {
 				held[name] = props;

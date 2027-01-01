@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The running application meets a format it keeps its tools from: a scan leaves the file where it
-is and says why, an upload goes to quarantine, and neither becomes a file in Sift."""
 
 from __future__ import annotations
 
@@ -47,7 +45,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
-    """The three samples and one ordinary video, the only one Sift takes."""
     folder = tmp_path / "library"
     folder.mkdir()
     for one in SAMPLES:
@@ -74,7 +71,6 @@ def _jobs(client: TestClient, **asked: str) -> list[dict[str, Any]]:
 
 
 def _ended(client: TestClient, job_id: str) -> dict[str, Any]:
-    """The job once it has ended, with everything it queued."""
 
     def over() -> dict[str, Any] | None:
         busy = _jobs(client, state="queued") + _jobs(client, state="running")
@@ -181,7 +177,6 @@ def test_an_upload_goes_to_quarantine_and_adds_nothing(
         )
     assert asked.status_code == 202, asked.text
     ended = _ended(client, asked.json()["job_id"])
-    # Sift would not take the file; nothing broke, so the run is done and says why.
     assert (ended["state"], ended["error"]) == ("done", None)
     assert ended["note"] == (
         "Sift didn't import the file. This version of Sift doesn't support the CineForm format."
@@ -196,7 +191,6 @@ def test_an_upload_goes_to_quarantine_and_adds_nothing(
 def test_a_file_already_in_the_library_gives_up_once_and_stays(
     client: TestClient, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A library from before the format was left out holds such files."""
 
     async def as_before(*_args: Any, **_how: Any) -> None:
         return None
@@ -207,7 +201,6 @@ def test_a_file_already_in_the_library_gives_up_once_and_stays(
         _scan(client, root_id)
     held = sorted(one.name for one in folder.iterdir())
     assert _names(client) == held
-    # A pass over nothing new, then one for each file changed only in its date.
     for one in (None, *SAMPLES.values()):
         if one is not None:
             os.utime(folder / one[0], (1_700_000_000, 1_700_000_000))

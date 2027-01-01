@@ -1,4 +1,3 @@
-/* Settings > Documentation, drawn from the pages the build wrote. */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { replaceState } from '$app/navigation';
@@ -45,14 +44,12 @@ afterEach(() => {
 	window.history.replaceState({}, '', '/');
 });
 
-/** The first page with a block like this. */
 function withBlock(like: (block: DocBlock) => boolean): string {
 	const found = Object.values(BOOK.pages).find((page) => page.blocks.some(like));
 	if (!found) throw new Error('no page has such a block');
 	return found.slug;
 }
 
-/** The first page with a link like this, and the link. */
 function withLink(like: (link: DocLink) => boolean): [string, DocLink] {
 	for (const page of Object.values(BOOK.pages)) {
 		const runs = page.blocks.flatMap((block) =>

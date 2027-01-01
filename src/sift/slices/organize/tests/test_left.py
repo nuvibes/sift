@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file a rule cannot move is not tried every few minutes for good: it is left after three tries,
-the rule's row keeps saying why, and it is tried again when something about it changes."""
 
 from __future__ import annotations
 
@@ -37,8 +35,6 @@ def two_disks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _Task:
-    """The job's context as a rule's run reads it."""
-
     def __init__(self, rule: Rule) -> None:
         self.job = SimpleNamespace(requested_by=None)
         self.payload: dict[str, Any] = {"rule_id": rule.id}
@@ -62,8 +58,6 @@ async def _untold(ids: Sequence[str]) -> None:
 
 @dataclass
 class Watched:
-    """A rule on `managed` to `second_managed`, one file it cannot move, and its looks."""
-
     mover: Mover
     rule: Rule
     clock: FakeClock
@@ -72,7 +66,6 @@ class Watched:
     copies: list[str]
 
     async def look(self) -> int:
-        """One look, its task run at once; how many copies it tried to make."""
         before = len(self.copies)
         if await self.mover.look():
             await self.run()
@@ -124,7 +117,6 @@ async def watched(
     clock: FakeClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Watched:
-    """`held.mp4`, whose copy fails while `Watched.copies` counts each try."""
     await temp_db.initialize_schema()
     mover = made()
     register_mover(mover)
@@ -142,16 +134,12 @@ async def watched(
         return real(source, staging)
 
     monkeypatch.setattr(transfer, "copy_checked", refused)
-    # Each task is run here, so none is left waiting to stand for the next.
     monkeypatch.setattr(mover, "_queue_rule", _nothing_queued)
     return Watched(mover, rule, clock, managed.path, second_managed.path, copies)
 
 
 async def _nothing_queued(rule: Rule, *, by: str | None) -> str:
     return rule.id
-
-
-# --- left, and said ---------------------------------------------------------------------------
 
 
 async def test_a_file_that_cannot_move_is_left_after_three_tries_and_the_row_still_says_why(
@@ -212,9 +200,6 @@ async def test_a_file_gone_from_the_folder_is_told_of_no_more(
     assert await watched.said() is None
     ended = await watched.run()
     assert ended == Ended(Ending.NOTHING_TO_DO, NOTHING_READY)
-
-
-# --- tried again ------------------------------------------------------------------------------
 
 
 async def _the_file_changes(watched: Watched) -> None:
@@ -302,12 +287,8 @@ async def test_a_disk_that_does_not_answer_is_no_change(
 
     monkeypatch.setattr(left, "ask", silent)
     assert await watched.look() == 0
-    # And nothing is counted against a file while nobody can say what it was.
     watched.mover._left.forget(watched.rule.id)
     assert await watched.looks(TRIES + 1) == [1] * (TRIES + 1)
-
-
-# --- a path too long --------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(os.name != "nt", reason="the limit is Windows' own")
@@ -327,7 +308,6 @@ async def test_a_path_that_would_be_too_long_is_left_at_once_and_the_file_is_nam
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
     monkeypatch.setattr(transfer, "copy_checked", _never)
     await add_file(managed, name)
-    # One folder more makes the path at the target too long.
     (watched.target / "deep").mkdir()
     deeper = await library_store.upsert_folder(second_managed.root.id, "deep")
     rule = watched.rule

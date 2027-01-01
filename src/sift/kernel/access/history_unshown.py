@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a History line may not name to this viewer: each thing they may not be shown said in a
-stranger's words, and a folder by its name alone."""
 
 from __future__ import annotations
 
@@ -31,7 +29,6 @@ _SHOWN_OF = splice(
 async def shown_of(
     database: Database, viewer: Viewer | None, kind: str, ids: Sequence[str]
 ) -> set[str]:
-    """Which of these things the viewer may be shown: every one for an admin, or with no viewer."""
     wanted = sorted(set(ids))
     if viewer is None or viewer.is_admin or not wanted:
         return set(wanted)
@@ -42,8 +39,6 @@ async def shown_of(
 
 _COUNTED_KINDS = ("person", "tag", "site", "username", "collection", "photo_set", "song")
 
-#: A guest's own Collection: an admin is told of it on asking and by no list, so their History
-#: counts it and does not name it.
 _A_GUESTS_OWN = (
     "SELECT c.id FROM collections c JOIN users u ON u.id = c.owner_id"
     " WHERE u.role <> 'admin' AND c.id IN (?*)"
@@ -51,7 +46,6 @@ _A_GUESTS_OWN = (
 
 
 async def guests_own(database: Database, ids: Sequence[str]) -> set[str]:
-    """Which of these Collections are a guest's own."""
     statement, values = in_clause(_A_GUESTS_OWN, sorted(set(ids)))
     return {str(row["id"]) for row in await database.fetch_all(statement, values)}
 
@@ -59,7 +53,6 @@ async def guests_own(database: Database, ids: Sequence[str]) -> set[str]:
 async def unshown_unnamed(
     database: Database, viewer: Viewer, drawn: list[LedgerEvent]
 ) -> tuple[list[LedgerEvent], frozenset[tuple[str, str]]]:
-    """The events with each thing this viewer may not be shown left nameless, and those things."""
     wanted: dict[str, set[str]] = {}
     counted = ("collection",) if viewer.is_admin else _COUNTED_KINDS
     for one in drawn:
@@ -90,16 +83,13 @@ async def unshown_unnamed(
 
 
 _FOLDER_PLACES = "SELECT id, root_id, rel_path FROM folders WHERE id IN (?*)"
-#: Kinds whose page is an admin's screen (the Downloads queue, Organize, the users); a count keeps
-#: its words.
 _AN_ADMINS_PAGE = ("download", "face_pile", "faces", "login", "guest_group")
 
 
 async def _unshown_of(
     database: Database, access: Repository | None, viewer: Viewer, wanted: Mapping[str, set[str]]
 ) -> set[tuple[str, str]]:
-    """Which of these things the viewer may not be shown; a folder by `kernel.where`'s rule."""
-    from sift.kernel.access.history_sources import _folders_seen  # it imports this module
+    from sift.kernel.access.history_sources import _folders_seen
 
     unshown: set[tuple[str, str]] = set()
     for kind, ids in wanted.items():
@@ -123,7 +113,6 @@ async def _unshown_of(
 
 
 def _nameless(line: Line, unshown: set[tuple[str, str]]) -> Line:
-    """The line with each unshown thing in a stranger's words, its kind said once."""
     out: list[say.Piece] = []
     for one in line:
         if one.rest:
@@ -147,9 +136,6 @@ async def unshown_said(
     *,
     own: Piece,
 ) -> list[Event]:
-    """A thread's lines as they leave, each thing the viewer may not be shown said nameless, and
-    each folder by its name alone for anyone but an admin. The page's `own` thing is one the
-    viewer opened, so its name is theirs to read."""
     if viewer.is_admin:
         return events
     wanted: dict[str, set[str]] = {}

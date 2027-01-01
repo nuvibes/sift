@@ -1,6 +1,3 @@
-/* The offer screen's files already here: the very same file is never taken, and one that only
- * looks like a file here is unticked and can be ticked, which reaches the answer and its weighing. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import OfferScreen from './OfferScreen.svelte';

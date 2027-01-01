@@ -1,4 +1,3 @@
-/* The size every wall shares, the width a shuffle is walked at, and a file taken off a wall. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '$lib/api/client';
 import { Grid, gridSize, type GridItem } from './grid.svelte';

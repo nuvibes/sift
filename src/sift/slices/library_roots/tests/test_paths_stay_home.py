@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where the library sits on this computer is told at home only: a session used from outside reads
-which library folders there are, as the screens away from home need, and none of their paths."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from sift.kernel import front_door
-from sift.slices.library_roots.tests.test_api import (  # noqa: F401 (fixtures)
+from sift.slices.library_roots.tests.test_api import (  # noqa: F401
     FOLDERS,
     ROOTS,
     add_root,
@@ -37,7 +35,6 @@ def test_a_session_used_from_outside_reads_no_path_of_the_library(
     assert client.post(GRANTS, json={"path": str(library)}).status_code == 201
     root = add_root(client, library)
     top = client.get(FOLDERS).json()["folders"][0]
-    # At home, each of the three says where the library is.
     here = str(library.resolve())
     assert client.get(ROOTS).json()["roots"][0]["path"] == here
     assert client.get(ROOTS).json()["roots"][0]["machine"]
@@ -48,7 +45,6 @@ def test_a_session_used_from_outside_reads_no_path_of_the_library(
     status, roots = _from_outside(client, ROOTS)
     assert status == 200
     listed = client.get(ROOTS, headers=from_outside()).json()["roots"][0]
-    # The folder is still named, for the Folders view and a move away from home.
     assert (listed["id"], listed["name"]) == (root["id"], "library")
     assert (listed["path"], listed["machine"]) == ("", None)
     grants = _from_outside(client, GRANTS)

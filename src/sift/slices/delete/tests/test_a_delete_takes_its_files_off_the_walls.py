@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete that waits or runs as a task takes its files off every wall at once, while each of
-them still opens for the delete itself, and gives them back if it ends without them."""
 
 from __future__ import annotations
 
@@ -17,10 +15,8 @@ from sift.slices.delete import task, whole_selection
 from sift.slices.delete.service import Deleter
 from sift.testing.fixtures import Actors, World
 
-#: True of every file and answered by no stored count: the wall counted the long way.
 _COUNTED = AssetFilter(where=Where("added_from", (0,)))
 
-#: One kind of file, a wall whose total is the stored count.
 _STORED = AssetFilter(where=Where("media_type", ("video",)))
 
 
@@ -34,7 +30,6 @@ async def _wall(access: Repository, viewer: Viewer, asset_filter: AssetFilter) -
 async def _held(
     access: Repository, job_queue: JobQueue, deleter: Deleter, admin: Viewer
 ) -> tuple[list[str], str]:
-    """The wall as it was, and a delete task holding its middle file."""
     task.register(deleter=deleter, access=access)
     before = await _wall(access, admin, _COUNTED)
     assert len(before) == 3
@@ -56,7 +51,6 @@ async def test_a_waiting_delete_leaves_its_files_off_the_wall_and_its_total(
 
     assert await _wall(access, actors.admin, asset_filter) == left
     assert await access.count_visible(actors.admin, asset_filter) == 2
-    # The whole query picked page by page, and the file after the held one one place up.
     picked = [
         item.asset.id
         for offset in (0, 1, 2)
@@ -177,7 +171,6 @@ async def test_a_delete_of_a_whole_selection_leaves_its_files_off_too_but_not_on
     monkeypatch: pytest.MonkeyPatch,
     asset_filter: AssetFilter,
 ) -> None:
-    """The files are on the selection's own pages, one a page here, and not in the payload."""
     monkeypatch.setattr(store, "PAGE_FILES", 1)
     task.register(deleter=deleter, access=access)
     selections = Selections(temp_db, access, job_queue)
@@ -187,7 +180,6 @@ async def test_a_delete_of_a_whole_selection_leaves_its_files_off_too_but_not_on
 
     selections.listed_by(lister)
     before = await _wall(access, actors.admin, _COUNTED)
-    # A selection no delete was handed takes nothing off.
     await selections.make(actors.admin, {}, wall="", files=3)
     assert await _wall(access, actors.admin, asset_filter) == before
 
@@ -199,7 +191,6 @@ async def test_a_delete_of_a_whole_selection_leaves_its_files_off_too_but_not_on
     assert await _wall(access, actors.admin, asset_filter) == [before[1]]
     assert await access.count_visible(actors.admin, asset_filter) == 1
 
-    # A second delete by ids takes the one the first spares.
     await task.start(job_queue, [before[1]], mode="disk", actor=actors.admin)
     assert await _wall(access, actors.admin, asset_filter) == []
 

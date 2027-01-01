@@ -1,9 +1,5 @@
 name: advisories
 
-# The locked packages against the published advisories, every week: an advisory can land against a
-# version nobody has touched, and the checks on a push would say so only at the next push. The code
-# scanner's own lock is looked at here too: Dependabot does not read a script's lock.
-
 on:
   schedule:
     - cron: "41 5 * * 1"
@@ -40,19 +36,15 @@ jobs:
           uv run pip-audit --strict $(sed -n 's/^\([A-Z][A-Z0-9-]*\)\t.*/--ignore-vuln \1/p' scripts/python_advisories_accounted.tsv) \
             -r "$exported"
 
-      # The other half of what a push asks about the tunnel client: it reads the pin and the
-      # source's release list, and needs no built file.
       - name: The tunnel client's source has no newer release
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_tunnel_client.py --skip-advisories
 
-      # Neither lock holds these: the pinned programs in the installer, and what is inside each.
       - name: Known vulnerabilities in the shipped tools
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_shipped_advisories.py
 
-      # A resolve that writes nothing. Only uv's sentence for a current lock passes: with updates to
-      # take, it lists them and still exits 0.
+      # quirk: uv exits 0 from a dry run of an upgrade even when it lists updates to take
       - name: The code scanner's lock is current
         if: ${{ !cancelled() }}
         run: |

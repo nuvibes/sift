@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One record per site, read by both the fetch path and attribution, so they cannot disagree.
-
-Hosts match on a label boundary, never a substring: a look-alike cannot borrow a site's Cookies."""
 
 from __future__ import annotations
 
@@ -24,26 +21,20 @@ from sift.slices.download.sources.sites.common import ExtractContext, ExtractedF
 
 
 class Backend(StrEnum):
-    """The external tool that fetches an address. Each is run as a separate process."""
-
     YTDLP = "ytdlp"
     GALLERYDL = "gallerydl"
 
 
 class CookieNeed(StrEnum):
-    """What a Site does with no cookies saved, measured by running it, never read off code."""
-
     REQUIRED = "required"
     PARTIAL = "partial"
     NOT_NEEDED = "not_needed"
 
 
-#: Neither downloader reads both, so a mixed site needs a fallback or an extractor.
 MediaKind = Literal["video", "images"]
 
 UsernameRule = Callable[[Sequence[str]], str | None]
 
-#: A shape within a site, never the whole site: a post is fixed, a story tray is not.
 MutableRule = Callable[[Sequence[str]], bool]
 
 ExtractFn = Callable[[str, aiohttp.ClientSession, ExtractContext], Awaitable[list[ExtractedFile]]]
@@ -51,9 +42,6 @@ ExtractFn = Callable[[str, aiohttp.ClientSession, ExtractContext], Awaitable[lis
 
 @dataclass(frozen=True, slots=True)
 class Wall:
-    """A refusal one site gives in words, written only where somebody has seen the site say it."""
-
-    #: Declared, not derived from the sentence: a code must not change with the wording.
     kind: str
     pattern: str
     sentence: str
@@ -62,12 +50,9 @@ class Wall:
 
 @dataclass(frozen=True, slots=True)
 class Meaning:
-    """What one failure code means on one site, written only where it was seen (`seen`)."""
-
     code: str
     meaning: str
     seen: str
-    #: Replaces what the code alone would say: a 410 can be a region refusal.
     a_tunnel_would_help: bool = False
 
 
@@ -75,7 +60,6 @@ _A_PERSONS_SEGMENT = ("model", "pornstar", "users", "channels")
 
 
 def _segment_after(segments: Sequence[str], names: Sequence[str]) -> str | None:
-    """The segment following one of `names`, which is where these sites put the uploader."""
     for index, segment in enumerate(segments[:-1]):
         if segment.lower() in names:
             return segments[index + 1] or None
@@ -83,12 +67,10 @@ def _segment_after(segments: Sequence[str], names: Sequence[str]) -> str | None:
 
 
 def _uploader_username(segments: Sequence[str]) -> str | None:
-    """Who posted, on a site whose profile pages live under a named segment."""
     return _segment_after(segments, _A_PERSONS_SEGMENT)
 
 
 def _at_username(segments: Sequence[str]) -> str | None:
-    """The first path segment written as an @username, less the @. TikTok and YouTube use these."""
     for segment in segments:
         if segment.startswith("@") and len(segment) > 1:
             return segment[1:]
@@ -101,7 +83,6 @@ _X_ROUTES = frozenset(
 
 
 def _instagram_username(segments: Sequence[str]) -> str | None:
-    """The username in an Instagram address; none for a post link, which names nobody."""
     if not segments:
         return None
     first = segments[0].lower()
@@ -115,19 +96,16 @@ def _instagram_username(segments: Sequence[str]) -> str | None:
 
 
 def _instagram_mutable(segments: Sequence[str]) -> bool:
-    """Whether an Instagram address is under `stories`, whose contents keep changing."""
     return bool(segments) and segments[0].lower() == "stories"
 
 
 def _redgifs_username(segments: Sequence[str]) -> str | None:
-    """The uploader in a `redgifs.com/users/<name>` address, and nothing anywhere else."""
     if len(segments) >= 2 and segments[0].lower() == "users":
         return segments[1]
     return None
 
 
 def _x_username(segments: Sequence[str]) -> str | None:
-    """The username in an X address, or nothing for the site's own routes."""
     if not segments or segments[0].lower() in _X_ROUTES:
         return None
     return segments[0]
@@ -135,9 +113,6 @@ def _x_username(segments: Sequence[str]) -> str | None:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SiteRecord:
-    """Everything both paths need to know about one site; keyword-only, so some have no default."""
-
-    #: Stable across renames and domain moves; settings key on it.
     key: str
     hosts: tuple[str, ...]
     site: str
@@ -145,37 +120,25 @@ class SiteRecord:
     media: tuple[MediaKind, ...]
     fallback_backend: Backend | None = None
     username_rule: UsernameRule | None = None
-    #: False by default: on a forum the username is a board, not a person.
     username_is_a_person: bool = False
-    #: Its own fact: reading every page on the chance of a song would cost a request per file.
     names_music: bool = False
-    #: For these, "fetched this address" no longer means "fetched what is behind it".
     mutable: MutableRule | None = None
-    #: Off only where a site punishes it: Instagram locks the account.
     bulk: bool = True
-    #: False for a record kept only so its traffic can be sent through a tunnel.
     supported: bool = True
-    #: Only once downloads have been run and found working.
     tested: bool = False
-    #: Whether a refusal waits for Cookies rather than failing.
     cookies_help: bool = False
-    #: No default: every default here would be a claim nobody measured.
     cookies: CookieNeed
     cookies_why: str
-    #: The need under yt-dlp or gallery-dl where it differs from Sift's own method.
     cookies_with_a_tool: CookieNeed | None = None
     walls: tuple[Wall, ...] = ()
     failure_words: tuple[Meaning, ...] = ()
-    #: Measured: some sites refuse yt-dlp's own TLS handshake, which no tunnel changes.
+    # quirk: Some sites refuse yt-dlp's own TLS handshake, whatever tunnel it comes through
     impersonate: bool = False
 
     extract: ExtractFn | None = None
-    #: Only to read a creator's picture; never guessed.
     profile_url: str | None = None
 
-    #: No default; EMPTY keeps the imported name, which `{name}` would strip of accents.
     default_naming: str
-    #: Words beyond `EVERY_SITE_FILLS` and `creator`; no default, so a new Site says.
     name_words: tuple[str, ...]
 
 
@@ -239,7 +202,6 @@ _REGION_WALL_BEHIND_AN_AGE_GATE = Wall(
     kind="region",
     pattern=_AGE_PATTERN,
     sentence=("Some regions block this Site. Select a tunnel for it, or try adding cookies."),
-    # The sentence already names the tunnel; true would append a second one (`jobs.py`).
     a_tunnel_would_help=False,
 )
 
@@ -298,7 +260,7 @@ SITES: tuple[SiteRecord, ...] = (
         username_is_a_person=True,
         mutable=_instagram_mutable,
         walls=(_LOGIN_WALL_INSTAGRAM,),
-        # Instagram locks the account over a whole-profile pull.
+        # quirk: Instagram locks the account that pulls a whole profile
         bulk=False,
         profile_url="https://www.instagram.com/{username}/",
     ),
@@ -409,7 +371,6 @@ SITES: tuple[SiteRecord, ...] = (
         cookies_help=False,
         cookies=CookieNeed.NOT_NEEDED,
         cookies_why="You don't need cookies for posts.",
-        # Both domains: a host left out would read as the Site refusing.
         hosts=("coomer.st", "coomer.su"),
         site="Coomer",
         backend=Backend.GALLERYDL,
@@ -563,7 +524,6 @@ SITES: tuple[SiteRecord, ...] = (
         cookies=CookieNeed.NOT_NEEDED,
         cookies_why="You don't need cookies for links to attachments.",
         tested=True,
-        # The attachment hosts only: a `discord.com` channel is a conversation no tool can fetch.
         hosts=("discordapp.com", "discordapp.net"),
         site="Discord",
         backend=Backend.YTDLP,
@@ -668,18 +628,15 @@ SITES: tuple[SiteRecord, ...] = (
 
 
 def match(url: str) -> SiteRecord | None:
-    """The record whose host group owns this URL, or None."""
     return match_host(source_host(url))
 
 
 def site_key_of(url: str) -> str | None:
-    """The key of the Site a URL belongs to, or None; handed to the kernel's egress router."""
     record = match(url)
     return record.key if record is not None else None
 
 
 def match_host(host: str | None) -> SiteRecord | None:
-    """The record whose host group owns this hostname (a cookie domain's dot allowed), or None."""
     if not host:
         return None
     lowered = host.lower().lstrip(".")
@@ -690,7 +647,6 @@ def match_host(host: str | None) -> SiteRecord | None:
 
 
 def by_site(site: str) -> SiteRecord | None:
-    """The record shown under this display name, compared without case, or None."""
     wanted = site.strip().lower()
     for record in SITES:
         if record.site.lower() == wanted:
@@ -699,7 +655,6 @@ def by_site(site: str) -> SiteRecord | None:
 
 
 def is_mutable(url: str) -> bool:
-    """Whether this address's contents change; False for an unknown one, the safe direction."""
     record = match(url)
     if record is None or record.mutable is None:
         return False
@@ -707,7 +662,6 @@ def is_mutable(url: str) -> bool:
 
 
 def cookie_need(record: SiteRecord, *, tool_chosen: bool) -> CookieNeed:
-    """What this Site needs, for the method a download is actually going to use."""
     if tool_chosen and record.cookies_with_a_tool is not None:
         return record.cookies_with_a_tool
     return record.cookies
@@ -717,13 +671,11 @@ EVERY_SITE_FILLS: tuple[str, ...] = ("site", "name", "date", "time")
 
 
 def words_filled(record: SiteRecord) -> tuple[str, ...]:
-    """Every template word a download from this Site can fill, in the screen's order."""
     creator = ("creator",) if record.username_is_a_person else ()
     return (*EVERY_SITE_FILLS, *creator, *record.name_words)
 
 
 def by_key(key: str) -> SiteRecord | None:
-    """The record stored settings are written under, or None for a key no longer in the catalog."""
     for record in SITES:
         if record.key == key:
             return record
@@ -731,7 +683,6 @@ def by_key(key: str) -> SiteRecord | None:
 
 
 def hosts_of(key: str) -> tuple[str, ...]:
-    """The host group of one site, by key, so the resolvers keep no second copy."""
     for record in SITES:
         if record.key == key:
             return record.hosts

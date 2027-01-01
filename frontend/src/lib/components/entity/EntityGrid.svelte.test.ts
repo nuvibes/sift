@@ -1,18 +1,3 @@
-/* The wall four screens are made of, and the one number that decides whether it draws at all.
- *
- * There is only one interesting decision in this component: waiting, failed, empty, or the cards.
- * The last two are told apart by a single count, and taking that count from the wrong place is not
- * a subtle wrongness: it is a screen that says "No tags yet" over a tag.
- *
- * The walls page, so each store carries a `total` beside its rows. A store that adds a newly made
- * row to the page it is holding has nothing to say about the total, so a wall reading the total
- * would draw the empty note over the first tag or the first collection on an install: 201 from the
- * server, a row in the store, and a screen that reads as the write having failed.
- *
- * So the prop is named for the rows on the wall rather than for how many exist, and these are the
- * two halves of that: rows with a zero total draw, and no rows draws the note.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import EntityGrid from './EntityGrid.svelte';
@@ -32,7 +17,6 @@ import tags from '../../../routes/tags/+page.svelte?raw';
 let host: HTMLElement;
 let instance: Record<string, unknown> | null = null;
 
-/** A snippet of plain text, which is all these need: what is under test is WHICH branch renders. */
 function words(text: string) {
 	return createRawSnippet(() => ({ render: () => `<p>${text}</p>` }));
 }
@@ -81,9 +65,6 @@ describe("a phone's joined wall", () => {
 
 describe('what the wall draws', () => {
 	it('draws the cards when it has rows, whatever any total says', () => {
-		// One row and a zero total is exactly the state a store is in the moment somebody makes the
-		// first tag on an install. Both numbers are passed, and they disagree on purpose: a wall
-		// handed only one of them cannot tell which it was asked to read.
 		draw({ drawn: 1, total: 0 });
 
 		expect(host.textContent).toContain('a card');
@@ -98,9 +79,6 @@ describe('what the wall draws', () => {
 	});
 
 	it("draws each wall's own glyph over its empty note, the rail's for that entity", () => {
-		/* One shared tray on every empty wall would make an empty People wall and an empty Tags
-		   wall look like one screen. Each wall hands the grid its rail glyph (`RAIL_NAV`) and
-		   the empty state draws that. */
 		const walls = { people, sites, collections, 'photo-sets': photoSets, tags };
 		for (const [id, source] of Object.entries(walls)) {
 			const icon = navItem(id)?.icon as IconName;
@@ -117,8 +95,6 @@ describe('what the wall draws', () => {
 	});
 
 	it('says it is waiting rather than saying there is nothing', () => {
-		// The difference matters on a slow answer: "nothing here" is a statement about somebody's
-		// library, and while the answer is still coming it would be a false one.
 		draw({ drawn: 0, loading: true });
 
 		expect(host.textContent).not.toContain(EMPTY);
@@ -150,11 +126,6 @@ describe('what the wall draws', () => {
 	});
 });
 
-/*
- * At a phone's width a wall of cards is two columns at every width, so a name is read whole, and a
- * wall of rows is one. The unit environment answers only a plain `screen` rule, so the phone rule is
- * read as one.
- */
 describe("the wall at a phone's width", () => {
 	afterEach(() => {
 		removeStyles();
@@ -202,12 +173,6 @@ describe("the wall at a phone's width", () => {
 });
 
 describe('what floats over the wall', () => {
-	/*
-	 * The selection bar is positioned against the frame and stands above its footer only when it is
-	 * INSIDE the frame, where the frame says how tall the footer is. Mounted after the wall,
-	 * outside the frame, it would read no footer and cover the pager whenever anything was picked,
-	 * and at a phone's width it would also sit under a docked corner player.
-	 */
 	it("draws it inside the frame, where the frame's footer can be read", () => {
 		draw({ drawn: 1, floating: words('a bar') });
 		const bar = [...host.querySelectorAll('p')].find((one) => one.textContent === 'a bar');

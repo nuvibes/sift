@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person, tag, Collection, Site, Photo Set, song, folder or library folder no longer there takes
-its place in Hidden with it, so whose Hidden held it is kept as it goes: while theirs is locked no
-line of History names it to them, and every other reader keeps each line. App History counts the
-lines it shows."""
 
 from __future__ import annotations
 
@@ -51,7 +47,6 @@ TABLES = {
     "folder": "folders",
 }
 KINDS = [*TABLES, "library folder"]
-#: The kinds a write can take the files off first.
 THINGS = [kind for kind in TABLES if kind != "folder"]
 DELETED = {kind: f"DELETE FROM {TABLES[kind]} WHERE id = ?" for kind in THINGS}  # noqa: S608
 SWEPT = {
@@ -84,7 +79,6 @@ class Library(NamedTuple):
 
 @pytest.fixture
 async def library(temp_db: Database, access: Repository) -> Library:
-    """A file, a person who stays, and a library folder, seen by an admin with a PIN and a guest."""
     admin, guest = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.GUEST)
     await temp_db.execute(PIN, (admin.id,))
     file, person, root = new_id(), new_id(), new_id()
@@ -104,7 +98,6 @@ async def library(temp_db: Database, access: Repository) -> Library:
 
 
 async def _created(library: Library, kind: str) -> tuple[str, SubjectKind]:
-    """One thing of this kind; its id, and the kind an act names it by."""
     db, key = library.db, new_id()
     if kind == "library folder":
         await db.execute(ROOT, (key, GONE, "/gone"))
@@ -117,7 +110,6 @@ async def _created(library: Library, kind: str) -> tuple[str, SubjectKind]:
 
 
 async def _kept(library: Library, kind: str, thing: str) -> list[tuple[str, int, int]]:
-    """What is written down of it: each User, `known` and `held`."""
     rows = await library.db.fetch_all(
         "SELECT user_id, known, held FROM gone_from_hidden WHERE kind = ? AND thing_id = ?",
         (kind, thing),
@@ -132,8 +124,6 @@ async def _hidden_then_deleted(library: Library, kind: str) -> tuple[str, Subjec
 async def _named_then_deleted(
     library: Library, kind: str, *, hidden: bool
 ) -> tuple[str, SubjectKind]:
-    """A thing named by acts of every shape, in the admin's Hidden or not, then deleted with its
-    own line."""
     db, by = library.db, Actor.user(library.admin.id)
     key, said_as = await _created(library, kind)
     if hidden and kind == "library folder":
@@ -153,17 +143,14 @@ async def _named_then_deleted(
         await record_event(connection, actor=by, verb="filed", subject=who, object=thing)
         await record_press(connection, actor=by, verb="linked", files=[library.file], object=thing)
         table = "library_roots" if kind == "library folder" else TABLES[kind]
-        # nosemgrep: sift-no-string-built-sql (a table name off this test's own list)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(f"DELETE FROM {table} WHERE id = ?", (key,))  # noqa: S608
         await record_event(connection, actor=by, verb="deleted", subject=this)
-        # An act that names nothing gone.
         await record_event(connection, actor=by, verb="edited", subject=who)
     return key, said_as
 
 
 async def _said(library: Library, viewer: Viewer) -> tuple[str, int]:
-    """What App History, a person's History and a person's acts say, and how many lines the first
-    of them counts."""
     db = library.db
     acts = await events_recent(db, viewer, limit=100)
     page, total = await presses_recent(db, viewer)
@@ -193,8 +180,6 @@ async def test_a_gone_thing_that_was_in_hidden_is_named_with_hidden_open_alone(
 async def test_a_gone_thing_that_was_not_in_the_readers_hidden_is_named(
     library: Library, kind: str
 ) -> None:
-    """The admin who deletes what they never hid keeps every line of it, and so does a guest with
-    a PIN of what another User hid."""
     await _named_then_deleted(library, kind, hidden=False)
     said, lines = await _said(library, library.admin)
     assert GONE in said and lines == 6
@@ -208,7 +193,6 @@ async def test_a_gone_thing_that_was_not_in_the_readers_hidden_is_named(
 async def test_a_thing_every_file_of_which_was_in_hidden_is_held_as_it_goes(
     library: Library, kind: str
 ) -> None:
-    """Though the thing itself was never hidden, as for one that is there."""
     key, said_as = await _created(library, kind)
     await library.db.execute(COUNTED, (library.admin.id, kind, key, 1, 1))
     await library.db.execute(DELETED[kind], (key,))
@@ -219,7 +203,6 @@ async def test_a_thing_every_file_of_which_was_in_hidden_is_held_as_it_goes(
 async def test_what_went_before_it_was_kept_is_held_from_a_pin_until_those_rows_go(
     library: Library, kind: str
 ) -> None:
-    """One statement tells of all of it, and what is hidden from then on is held as before."""
     key, said_as = await _named_then_deleted(library, kind, hidden=False)
     await library.db.execute(NOT_KNOWN, (said_as, key))
     shut, lines = await _said(library, library.admin)
@@ -238,7 +221,6 @@ async def test_what_went_before_it_was_kept_is_held_from_a_pin_until_those_rows_
 async def test_a_reader_with_a_hide_and_no_pin_is_held_from_it_as_for_a_thing_that_is_there(
     library: Library,
 ) -> None:
-    """A copy put back can leave a User hides and no PIN."""
     await _hidden_then_deleted(library, "tag")
     await library.db.execute("UPDATE users SET pin_hash = NULL WHERE id = ?", (library.admin.id,))
     assert GONE not in (await _said(library, library.admin))[0]
@@ -247,8 +229,6 @@ async def test_a_reader_with_a_hide_and_no_pin_is_held_from_it_as_for_a_thing_th
 async def test_what_is_held_follows_the_delete_and_what_is_not_known_the_pin_too(
     library: Library,
 ) -> None:
-    """A row known holds from the delete on, whatever becomes of the PIN: the hide was there. A row
-    not known holds from the delete on, and only while there is a PIN."""
     db, user = library.db, library.guest.id
     known, unknown, asset = new_id(), new_id(), library.file
     no_pin = "UPDATE users SET pin_hash = NULL WHERE id = ?"
@@ -265,8 +245,6 @@ async def test_what_is_held_follows_the_delete_and_what_is_not_known_the_pin_too
 
     async with db.write() as connection:
         await gone_from_hidden.keep(connection, "tag", known)
-    # As the fill writes them for a User with no PIN: a thing that has gone, and a file on record
-    # with no place on a disk.
     not_known = (
         "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known, held) VALUES (?, ?, ?, 0, 0)"
     )
@@ -296,7 +274,6 @@ async def test_a_file_not_known_of_that_goes_is_held_from_a_pin(library: Library
 
 
 async def _kept_before_its_files_came_off(library: Library, kind: str) -> str:
-    """A thing in the admin's Hidden, asked of before a write takes its files."""
     key, _ = await _created(library, kind)
     await library.db.execute(*hidden_row(kind, key, library.admin.id))
     async with library.db.write() as connection:
@@ -310,7 +287,6 @@ async def test_what_is_kept_before_the_files_come_off_holds_nothing_until_the_th
 ) -> None:
     key = await _kept_before_its_files_came_off(library, kind)
     assert await _kept(library, kind, key) == [(library.admin.id, 1, 0)]
-    # A merge sweeps the hide itself before the thing goes.
     await library.db.execute(SWEPT[kind], (key,))
     await library.db.execute(DELETED[kind], (key,))
     assert await _kept(library, kind, key) == [(library.admin.id, 1, 1)]
@@ -354,7 +330,6 @@ async def test_a_thing_put_back_under_its_own_id_is_kept_of_no_more(
 async def test_a_folder_takes_those_under_it_and_a_library_folder_its_folders_and_files(
     library: Library,
 ) -> None:
-    """Each is written down before the hide on the one above goes with it."""
     db, admin = library.db, library.admin.id
     above, below, beside, root, inside = (new_id() for _ in range(5))
     under = "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)"
@@ -406,8 +381,6 @@ async def test_a_thing_still_there_and_out_of_hidden_is_named(library: Library, 
 async def test_the_lines_of_one_merged_away_are_held_from_who_hid_it_alone(
     library: Library, hidden: bool
 ) -> None:
-    """An act of the one merged away follows to the one kept, which is there. The merge's own line
-    names the one merged away."""
     db, by = library.db, Actor.user(library.admin.id)
     losing, _ = await _created(library, "person")
     if hidden:
@@ -437,7 +410,6 @@ async def test_the_lines_of_one_merged_away_are_held_from_who_hid_it_alone(
 
 
 async def test_what_is_held_back_from_a_press_is_the_same_asked_alone(library: Library) -> None:
-    """The totals of a press read on their own hold back the gone things a page's read does."""
     await _hidden_then_deleted(library, "tag")
     presses = [
         str(row["press_id"])
@@ -454,7 +426,6 @@ async def test_what_is_held_back_from_a_press_is_the_same_asked_alone(library: L
 async def test_an_act_naming_a_gone_thing_is_held_without_asking_the_vault_of_it_again(
     library: Library, kind: str
 ) -> None:
-    """A page costs little more for each line it holds back: far less than the vault asked of it."""
     db, by = library.db, Actor.user(library.admin.id)
     key, said_as = await _hidden_then_deleted(library, kind)
     who = Subject(kind="person", id=library.person, name="Neve Alder")
@@ -466,7 +437,6 @@ async def test_an_act_naming_a_gone_thing_is_held_without_asking_the_vault_of_it
 
     async def more(acts: int) -> None:
         async with db.write() as connection:
-            # Each edit is a press of its own.
             for n in range(acts):
                 await record_event(
                     connection,
@@ -479,5 +449,4 @@ async def test_an_act_naming_a_gone_thing_is_held_without_asking_the_vault_of_it
     await more(10)
     few = await steps()
     await more(100)
-    # 172 a line; 327 where the vault is asked again of each.
     assert (await steps() - few) / 100 < 200

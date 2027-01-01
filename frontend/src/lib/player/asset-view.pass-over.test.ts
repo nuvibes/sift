@@ -1,5 +1,3 @@
-/* Picked files played in turn, and a run that meets one gone or locked since the list was read. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ pushState: vi.fn(), replaceState: vi.fn() }));
@@ -8,7 +6,6 @@ vi.mock('$app/state', () => ({
 }));
 
 class Missing extends Error {}
-/* The files the server no longer has, and the ones it answers locked. */
 const gone = new Set<string>();
 const locked = new Set<string>();
 const get = vi.fn(async (path: string) => {

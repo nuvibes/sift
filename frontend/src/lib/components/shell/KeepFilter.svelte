@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * Keeping what is filtering a screen under a name: a sheet with the name to type and the filters
-	 * it keeps, drawn as the chips they are on the bar, so what is being named is in front of whoever
-	 * names it. The kept filters are listed at the foot of the Filter panel.
-	 */
 	import type { Snippet } from 'svelte';
 	import { Button, Modal, TextInput, Hint } from '$lib/components/common';
 	import Field from '$lib/components/common/Field.svelte';
@@ -16,18 +11,14 @@
 
 	interface Props {
 		open: boolean;
-		/** The query kept, the screen's own constraint included. */
 		query: string;
-		/** The wall it is kept on, which is where it is offered back. */
 		subject: Subject;
-		/** The chips in force, drawn as the bar draws them with nothing on them acting. */
 		chips: Snippet;
 	}
 
 	let { open = $bindable(), query, subject, chips }: Props = $props();
 
 	let name = $state('');
-	/* The write is in flight: Save turns and refuses a second press, Cancel waits for it. */
 	let keeping = $state(false);
 
 	async function keep(event: Event) {
@@ -37,7 +28,6 @@
 		keeping = true;
 		try {
 			await savedSearches.save(called, query, subject);
-			/* Where it is and no more: a direction in a sentence goes stale with the layout. */
 			toasts.show(`Saved as "${called}" in the Filter panel`);
 			open = false;
 			name = '';
@@ -99,13 +89,11 @@
 </Modal>
 
 <style>
-	/* The name, then what it keeps. */
 	.keeping {
 		display: grid;
 		gap: var(--space-4);
 	}
 
-	/* The chips wrap as they do on the bar, at the bar's own spacing. */
 	.kept-chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -113,7 +101,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Cancel, then Save on the trailing edge, where every decision here ends. */
 	.decide {
 		display: flex;
 		justify-content: flex-end;

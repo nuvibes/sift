@@ -1,18 +1,3 @@
-/*
- * What this account has picked, where it is kept, and the cap that stops it growing for ever.
- *
- * Three properties are worth a test here and the rest is bookkeeping.
- *
- * The ORDER, because it is the whole reason the module exists: the last picked first, and only the
- * last five of them handed out. What goes UNDER those rows is not this module's (it is a page
- * from the server, alphabetical), so the tail is asserted in `PickMenu.svelte.test.ts` and
- * `PickDialog.svelte.test.ts`, which is where the two halves meet.
- *
- * The CAP, in the direction that actually bites: the id just picked must never be the one dropped.
- *
- * And THIS BROWSER: a record kept in the browser's own storage is never read or written. A test says
- * so, so a browser key cannot quietly become a second source of picks.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -40,7 +25,6 @@ function names(): string[] {
 	return remembered(KIND).map((one) => one.name);
 }
 
-/** What the last write to the account actually sent for this kind, parsed. */
 function written(): { id: string; name: string; used: number }[] {
 	const wrote = mocked.put.mock.calls
 		.map((call) => (call[1]?.body as { state: Record<string, string | null> } | undefined)?.state)
@@ -49,20 +33,16 @@ function written(): { id: string; name: string; used: number }[] {
 	return last ? JSON.parse(last[KEY] as string) : [];
 }
 
-/** A fresh module state, because the read happens once per page and this file has many pages. */
 async function hydrate(state: Record<string, string>): Promise<void> {
 	mocked.get.mockResolvedValue({ state });
 	await recallPicks();
 }
 
 beforeEach(() => {
-	// The implementations go on BEFORE the forgetting, because forgetting writes: a bare mock
-	// answers `undefined` and the `.catch` on it would throw inside the setup rather than in a test.
 	mocked.get.mockResolvedValue({ state: {} });
 	mocked.put.mockResolvedValue(undefined);
 	localStorage.clear();
 	forgetUse(KIND);
-	// ...and the history is cleared AFTER it, so the setup's own write is not mistaken for a test's.
 	vi.clearAllMocks();
 	mocked.get.mockResolvedValue({ state: {} });
 	mocked.put.mockResolvedValue(undefined);
@@ -75,8 +55,6 @@ describe('the order what this account has picked comes back in', () => {
 	});
 
 	it('is the last picked first, however often the others were picked', async () => {
-		// A pick has to go to the top: under a count it could not. Evening picked three times
-		// would outrank Dune picked a moment ago.
 		await hydrate({});
 		noteUse(KIND, { id: 'c-evening', name: 'Evening' });
 		noteUse(KIND, { id: 'c-evening', name: 'Evening' });
@@ -96,8 +74,6 @@ describe('the order what this account has picked comes back in', () => {
 	});
 
 	it('hands out only the last five, while remembering more', async () => {
-		// Only the recent head is drawn in front, so a picker never opens on ten or twenty rows in
-		// count order before the alphabetical list begins.
 		await hydrate({});
 		for (let at = 0; at < 8; at += 1) noteUse(KIND, { id: `c-${at}`, name: `Pick ${at}` });
 
@@ -118,8 +94,6 @@ describe('the order what this account has picked comes back in', () => {
 	});
 
 	it('keeps the freshest name and never blanks one it already holds', async () => {
-		// A row stored with no name at all (the stored shape allows one). Picking it from a page
-		// writes one in; nothing may ever take it back out.
 		await hydrate({ [KEY]: JSON.stringify([{ id: 'c-dune', name: '', used: 3 }]) });
 		noteUse(KIND, { id: 'c-dune', name: 'Dune' });
 		expect(names()).toEqual(['Dune']);
@@ -136,8 +110,6 @@ describe('what the account remembers', () => {
 	});
 
 	it('treats anything it cannot read as never written', async () => {
-		// Text another version of Sift wrote, or a half-written value. Every one of them has to come
-		// out as an empty record rather than as an exception on the way into a menu.
 		await hydrate({ [KEY]: 'not json at all' });
 		expect(names()).toEqual([]);
 	});
@@ -163,8 +135,6 @@ describe('what the account remembers', () => {
 	});
 
 	it('still works when the account cannot be read', async () => {
-		// A picker with no memory is a picker showing the server's page, which is the whole list.
-		// It must never be a picker that throws on the way open.
 		mocked.get.mockRejectedValue(new Error('no'));
 		await recallPicks();
 
@@ -190,8 +160,6 @@ describe("this browser's own storage", () => {
 
 describe('the cap', () => {
 	function fill(times: number): void {
-		// Every one of these is picked twice, so a newcomer at one is the least used of them all:
-		// the case a cap by count would lose.
 		for (let at = 0; at < times; at += 1) {
 			noteUse(KIND, { id: `old-${at}`, name: `Old ${at}` });
 			noteUse(KIND, { id: `old-${at}`, name: `Old ${at}` });
@@ -210,8 +178,6 @@ describe('the cap', () => {
 	});
 
 	it('keeps the id just picked even when it is the least used of them all', async () => {
-		// The one that matters. Dropped, a new collection could never climb out of one pick, and a
-		// library that had been used for a while would show the same fifty rows for ever.
 		await hydrate({});
 		fill(FREQUENT_KEPT);
 
@@ -236,8 +202,6 @@ describe('the cap', () => {
 	it('loses the one picked longest ago, however busy it once was', async () => {
 		await hydrate({});
 		fill(FREQUENT_KEPT);
-		// old-0 is the oldest pick and, after this, the busiest by far. Recency drops it anyway;
-		// old-1, picked more recently and only twice, stays.
 		for (let at = 0; at < 5; at += 1) noteUse(KIND, { id: 'old-0', name: 'Old 0' });
 		for (let at = 1; at < FREQUENT_KEPT; at += 1)
 			noteUse(KIND, { id: `old-${at}`, name: `Old ${at}` });

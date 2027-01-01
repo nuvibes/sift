@@ -1,18 +1,3 @@
-/*
- * Usernames nobody has said who they belong to.
- *
- * A wall of cards over one narrow question, and the question is in the request: this panel asks for
- * usernames with nobody behind them. Asking for all of them would draw a queue that can never be
- * emptied.
- *
- * The question is answered on the card through the same people picker Unnamed faces's "Add as
- * person" opens; the card never links to `/accounts/<id>`.
- *
- * The rest worth holding is the card's own reading: a username is a name on a site, so the picture
- * is fetched under the handle rather than the site, whose mark would draw every username on one
- * site identically.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -26,18 +11,13 @@ const mocks = vi.hoisted(() => ({
 	at: { url: new URL('http://localhost/organize/usernames') }
 }));
 
-/* Invented for this file. Nobody real, which is the rule for a fixture in this repo. */
 const EVERYBODY = [
 	{ id: 'p-1', name: 'Neve' },
 	{ id: 'p-2', name: 'Neve Arbor' }
 ];
 
-/** What the picker asked the server for, in order. */
 const lookedUp: string[] = [];
 
-/* The server says where a page began (`offset`); a page asked for by offset begins there, so the
-   stand-in answers that unless a test's own answer says otherwise. The anchored arrival is
-   `UsernamePanel.anchored.test.ts`. */
 vi.mock('$lib/people/usernames.svelte', () => ({
 	usernames: {
 		list: async (query: { offset?: number }) => ({
@@ -47,8 +27,6 @@ vi.mock('$lib/people/usernames.svelte', () => ({
 		attach: mocks.attach
 	}
 }));
-/* One PAGE of people for the picker, filtered by what is typed: the server's own answer, the same
-   shape the Unnamed faces picker's test hands its `PickMenu`. */
 vi.mock('$lib/people/people.svelte', () => ({
 	people: {
 		choices: async (typed: string) => {
@@ -73,7 +51,6 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.toast } }));
 vi.mock('$lib/search/search.svelte', () => ({ suggestionsFor: vi.fn(async () => []) }));
-/* The picker asks for the live names of its remembered rows; none here. */
 vi.mock('$lib/entity/names-now.svelte', () => ({
 	askNames: vi.fn(async () => undefined),
 	nameNow: () => undefined
@@ -84,7 +61,6 @@ import UsernamePanel from './UsernamePanel.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../../test-setup';
 
-/* Left unanswered on purpose: the card art and the interface settings, read and kept on the way past. */
 noServerAt('/api/creator-art', '/api/settings/interface');
 
 function username(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -129,23 +105,16 @@ async function settle(): Promise<void> {
 
 async function draw(): Promise<void> {
 	drawn = mount(UsernamePanel, { target: host }) as Record<string, unknown>;
-	// Settled rather than two ticks: the page is read through the wall's paging, which is a step
-	// more between the request and the rows than a bare call.
 	await settle();
 }
 
 it('asks only for the usernames nobody has answered for', async () => {
-	// The whole panel is this filter. Without it the queue holds every username in the library,
-	// including the ones already decided, and it can never be worked to the bottom.
 	await draw();
 
 	expect(mocks.list).toHaveBeenCalledWith({ unattached: true, limit: 60, offset: 0 });
 });
 
 it("draws its wall inside the queue's own frame: no second title, no second scrolling box", async () => {
-	// The route draws the trail, the title, the tabs and the pager. A wall that drew its own frame
-	// inside that one would put a second title under the first and a scrolling box that never
-	// scrolled, grown to the height of every card.
 	mocks.list.mockResolvedValue({ items: [username()], total: 1 });
 
 	await draw();
@@ -156,8 +125,6 @@ it("draws its wall inside the queue's own frame: no second title, no second scro
 });
 
 it("draws one card per username, opening the username's files and never a page of its own", async () => {
-	// A username is stored and is not a place: the picture and the name open the Files wall
-	// filtered to it, and no link on the card reaches `/accounts/<id>`.
 	mocks.list.mockResolvedValue({ items: [username()], total: 1 });
 
 	await draw();
@@ -181,18 +148,9 @@ it('says the ID on the card when it is known', async () => {
 
 	await draw();
 
-	// "ID", the one word for a Site's number for a username.
 	expect(host.textContent).toContain('ID 31620508417');
 });
 
-/*
- * "Who is this?" opens the same picker Unnamed faces's "Add as Person" opens.
- *
- * What is asserted is what this card is responsible for: the picker is behind its own button,
- * picking somebody joins the username to them, and creating somebody makes them and then joins. The
- * list's own behaviour is `PickMenu`'s suite. The list is portalled to the end of the document, so
- * its rows are found in `document`, not inside the card.
- */
 describe('who is this, answered in the people picker', () => {
 	function saying(row: Element): string {
 		const name = row.querySelector('.name');
@@ -235,7 +193,6 @@ describe('who is this, answered in the people picker', () => {
 		await openThePicker();
 
 		expect(rows()).toEqual(expect.arrayContaining(['Neve', 'Neve Arbor']));
-		// No second way in: the card has no field of its own and no "This is them".
 		expect(host.querySelector('input')).toBeNull();
 		expect(document.body.textContent).not.toContain('This is them');
 		expect(mocks.goto).not.toHaveBeenCalled();
@@ -252,14 +209,10 @@ describe('who is this, answered in the people picker', () => {
 
 		expect(mocks.attach).toHaveBeenCalledWith('a-1', { personId: 'p-2' });
 		expect(mocks.attach).toHaveBeenCalledTimes(1);
-		// The username is no longer waiting, so the queue is read again.
 		expect(mocks.list).toHaveBeenCalledTimes(2);
 	});
 
 	it('pages with the pager every wall draws, and page two is still page two after a join', async () => {
-		/* Without page buttons a pile of more than one page would show the first page under a count
-		   that said more. The pager is the frame's own (`asPager`), and a join
-		   reads the queue again at the SAME place rather than from the top. */
 		mocks.list.mockImplementation(async (query: { offset?: number }) => ({
 			items: [username({ id: `a-${query.offset ?? 0}` })],
 			total: 130
@@ -296,20 +249,16 @@ describe('who is this, answered in the people picker', () => {
 		await openThePicker();
 		await narrow('Elina Sorrel');
 
-		// Offered only because nobody on the page is called that.
 		expect(rows()).toContain('Create Elina Sorrel');
 		choose('Create Elina Sorrel');
 		await settle();
 
-		// The join carries the name: a person made in a call of their own outlives its Undo.
 		expect(mocks.create).not.toHaveBeenCalled();
 		expect(mocks.attach).toHaveBeenCalledWith('a-1', { newPersonName: 'Elina Sorrel' });
 	});
 });
 
 it('puts the act on the right: "Open the files" first, "Choose Person" last', async () => {
-	// Every card in Sift ends on its affirmative. The two sit in one row laid out left to right, so
-	// the order in the markup IS the order on screen.
 	mocks.list.mockResolvedValue({ items: [username()], total: 1 });
 
 	await draw();
@@ -329,7 +278,6 @@ it('shows the name the site displays when there is one, and the username when th
 });
 
 it('counts FILES under a username, with the site beside it', async () => {
-	// "files", the word every wall counts in, never "items".
 	mocks.list.mockResolvedValue({ items: [username({ asset_count: 1 })], total: 1 });
 
 	await draw();
@@ -348,8 +296,6 @@ it('groups a count in the thousands, as every other count on Organize is', async
 });
 
 it('says what it counts without a site, rather than trailing a separator', async () => {
-	// A username whose site was never recorded is ordinary. The detail line has to read as a sentence
-	// either way rather than ending in a dash.
 	mocks.list.mockResolvedValue({
 		items: [username({ site_name: null, asset_count: 4 })],
 		total: 1
@@ -368,8 +314,6 @@ it('says the queue is empty rather than drawing an empty wall', async () => {
 });
 
 it('says so when they could not be read, instead of reading as an empty queue', async () => {
-	// The failure that matters: nothing to show and nothing wrong look identical, and one of them
-	// means a person stops checking a queue that is actually full.
 	mocks.list.mockRejectedValue(new Error('offline'));
 
 	await draw();
@@ -378,9 +322,6 @@ it('says so when they could not be read, instead of reading as an empty queue', 
 });
 
 it('draws a username an undo put back, without the page being reloaded', async () => {
-	// An Undo in History takes a join back on the server, which lists the username here again and
-	// announces a library change. The card has to come back on this screen from that alone, not
-	// stay gone until a reload while the server is already listing it.
 	await draw();
 	expect(host.textContent).toContain('No usernames to assign.');
 

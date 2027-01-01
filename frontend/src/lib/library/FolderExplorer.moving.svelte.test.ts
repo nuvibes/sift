@@ -1,6 +1,3 @@
-/* Moving a folder elsewhere in its library, a ZIP file that is a Photo Set, the rows of a folder's
- * menu that hand over to another sheet or to the library, and the top of an empty tree. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -40,7 +37,6 @@ interface Sent {
 	body: unknown;
 }
 
-/** The tree, and whatever a test answers on top of it; every request kept as it was sent. */
 function serving(answers: Record<string, (sent: Sent) => Response> = {}) {
 	const sent: Sent[] = [];
 	globalThis.fetch = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {

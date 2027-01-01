@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A site's history, over HTTP.
-
-The read is proved in the kernel beside the tables it gathers. What is proved here is the three
-things only the route decides: that a site this user may not be shown answers the same 404 an id
-that was never minted gets, that the limit is a bounded query parameter, and that the reply is the
-shape a client was promised.
-
-The one case worth its own test is the empty one. `sites` records no moment, so a site nothing
-has been filed under has a genuinely empty thread, and a route that answered 404 for that would be
-indistinguishable from the refusal above.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +20,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def a_site(client: TestClient, name: str = "Studio") -> str:
-    """A site with one username on it, seeded the way a download seeds them."""
     make_username(client, name, "harlowquin")
     rows = read(db_path(client), "SELECT id FROM sites WHERE name = ?", (name,))
     found = rows[0]["id"]
@@ -48,7 +36,6 @@ def test_a_site_with_a_username_on_it_says_so(client: TestClient) -> None:
     assert answer.status_code == 200
     events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["filed"]
-    # Named, and the name is the way to it: "1 username added to this Site" would not say which one.
     assert events[0]["what"] == "The username harlowquin was added to Studio"
     assert [(one["kind"], one["text"]) for one in events[0]["pieces"] if one["kind"]] == [
         ("username", "harlowquin"),
@@ -60,8 +47,6 @@ def test_a_site_with_a_username_on_it_says_so(client: TestClient) -> None:
 def test_a_site_nothing_has_happened_to_is_an_empty_thread_and_not_a_404(
     client: TestClient,
 ) -> None:
-    """`sites` records no moment at all, so there is no arrival line to draw. An empty list is
-    the honest answer and the 404 is reserved for a site this user may not be shown."""
     sign_in(client, "admin")
     site = new_id()
     write(db_path(client), [("INSERT INTO sites (id, name) VALUES (?, 'Quiet')", (site,))])
@@ -75,7 +60,6 @@ def test_a_site_nothing_has_happened_to_is_an_empty_thread_and_not_a_404(
 def test_a_day_of_downloads_pages_its_files_from_the_site(
     client: TestClient, library: Library
 ) -> None:
-    """The line's own act pages the rest of its list, on this Site's address and on no other's."""
     user = sign_in(client, "admin")
     site, other = a_site(client), a_site(client, "Other")
     acts = [

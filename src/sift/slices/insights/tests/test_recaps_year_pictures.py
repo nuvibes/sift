@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pictures a year's cards draw beyond their figures: the first and last month's files beside
-their shares, and the top file on the closing card, never one the reader may not be shown."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ async def test_the_months_draw_their_files(world: World) -> None:
     recap = await opened(world, await year_recap(world), unlocked=True)
     shifted = of(recap, "before_after")
     assert shifted is not None
-    # As many of each month: January's most viewed that is neither hidden nor gone, then December's.
     assert [one.cover for one in shifted.rows] == [thumb(harbour), thumb(lantern)]
     assert [(one.piece.text, one.value, one.unit) for one in shifted.rows] == [
         ("harbour.mp4", 6, "views"),
@@ -49,7 +46,6 @@ async def test_the_months_draw_their_files(world: World) -> None:
 
 async def test_the_months_draw_no_file_viewed_while_it_was_hidden(world: World) -> None:
     harbour, lantern = await a_year(world)
-    # Out of Hidden since: its January views were all made while it was in Hidden.
     unveiled = await named_file(world, "unveiled.mp4")
     await row(world, JANUARY, "sittings:file", f"video:{harbour}", 6)
     await row(world, JANUARY, "sittings:file", f"video:{unveiled}", 30, 30)
@@ -66,7 +62,6 @@ async def test_the_months_draw_no_file_taken_back_from_the_reader(world: World) 
     await row(world, JANUARY, "sittings:file", f"video:{harbour}", 6)
     await row(world, DECEMBER, "sittings:file", f"image:{lantern}", 8)
     recap_id = await year_recap(world)
-    # Taken back after the days were kept as shown, and renamed since.
     await world.run(
         "DELETE FROM viewer_assets WHERE user_id = ? AND asset_id = ?", (world.user, lantern)
     )

@@ -4,10 +4,6 @@ import { csrfOf, removePhotos, seedPhotos } from './seed';
 import { agreed, resized, settled, stillFor } from './settled';
 import { tileSizeSlider } from './tile-size';
 
-/* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
- * the screen. The library is served by intercepting the API so the arithmetic is checkable. */
-
-/* Serial: these tests share one library and several change it. */
 test.describe.configure({ mode: 'serial' });
 
 const ASSETS = [
@@ -27,18 +23,13 @@ async function serveLibrary(page: import('@playwright/test').Page, items = ASSET
 			body: JSON.stringify({ items, total: items.length, limit: 50, offset: 0 })
 		});
 	});
-	// A tile draws its frame without a still.
 	await page.route('**/api/assets/*/thumb', (route) => route.fulfill({ status: 404 }));
 	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
 }
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
-	/* Rows are justified and the grid strips a tile's controls below 150px, which the default
-	 * window falls inside. */
 	await page.setViewportSize({ width: 1400, height: 900 });
-	/* The suggestion of models arrives after the wall, on a library with no folders, and takes
-	 * room from it: the shared server's has folders or not as other specs run. */
 	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 });
 
@@ -50,7 +41,6 @@ test('the grid draws a tile for every item', async ({ page }) => {
 });
 
 test('tiles are given real, different widths', async ({ page }) => {
-	/* The app's policy drops a style attribute written into markup, silently. */
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -70,7 +60,6 @@ test('tiles are given real, different widths', async ({ page }) => {
 });
 
 test('a portrait item is narrower than a landscape one of the same height', async ({ page }) => {
-	// True proportions, which is the whole reason for justified rows rather than uniform cards.
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -85,7 +74,6 @@ test('a portrait item is narrower than a landscape one of the same height', asyn
 	const landscape = boxes[0];
 	const portrait = boxes[1];
 	expect(portrait.width).toBeLessThan(landscape.width);
-	// Same row, so the same height. Allow a pixel for rounding.
 	if (Math.abs(portrait.height - landscape.height) < 2) {
 		expect(portrait.width / portrait.height).toBeLessThan(1);
 		expect(landscape.width / landscape.height).toBeGreaterThan(1);
@@ -93,14 +81,12 @@ test('a portrait item is narrower than a landscape one of the same height', asyn
 });
 
 test('a row fills the space it has, and does not exceed it', async ({ page }) => {
-	/* Against the content box: `clientWidth` includes padding. */
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 
 	const measured = await page.evaluate(() => {
 		const row = document.querySelector('.row');
-		// The ONE scrolling box on the screen.
 		const scroller = document.querySelector('.frame-body') as HTMLElement | null;
 		if (!row || !scroller) return null;
 		const style = getComputedStyle(scroller);
@@ -120,7 +106,6 @@ test('a row fills the space it has, and does not exceed it', async ({ page }) =>
 });
 
 test('the grid never scrolls sideways', async ({ page }) => {
-	/* A row wider than its container clips the last tile of every row. */
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -134,7 +119,6 @@ test('the grid never scrolls sideways', async ({ page }) => {
 });
 
 test('a still image is never asked for a preview clip', async ({ page }) => {
-	// A refused preview that is not remembered is re-sent every time the tile crosses the viewport.
 	const asked: string[] = [];
 	await page.route('**/api/assets/*/preview', (route) => {
 		asked.push(new URL(route.request().url()).pathname);
@@ -153,13 +137,11 @@ test('a still image is never asked for a preview clip', async ({ page }) => {
 	await expect(page.locator('.tile').first()).toBeVisible();
 	await page.waitForTimeout(1000);
 
-	// a3 and a6 are images.
 	expect(asked.some((path) => path.includes('/a3/') || path.includes('/a6/'))).toBe(false);
 });
 
 test('an empty library says so instead of showing nothing at all', async ({ page }) => {
 	await serveLibrary(page, []);
-	// No folders, whatever the specs beside this one add to the shared library.
 	await page.route('**/api/library/roots', (route) =>
 		route.fulfill({
 			status: 200,
@@ -169,13 +151,11 @@ test('an empty library says so instead of showing nothing at all', async ({ page
 	);
 	await page.goto('/browse');
 
-	// A library with no folders is offered its first folder, not told it is empty.
 	await expect(page.getByText("You haven't added any folders yet.")).toBeVisible();
 	await expect(page.locator('.tile')).toHaveCount(0);
 });
 
 test('the grid asks for one page and then stops', async ({ page }) => {
-	/* An effect that reads the state it writes re-runs itself and asks forever. */
 	const asked: string[] = [];
 	await page.route('**/api/assets?*', async (route) => {
 		asked.push(new URL(route.request().url()).search);
@@ -186,19 +166,16 @@ test('the grid asks for one page and then stops', async ({ page }) => {
 		});
 	});
 	await page.route('**/api/assets/*/thumb', (route) => route.fulfill({ status: 404 }));
-	/* Silent, so the announcements of tests running beside this one are not counted as the loop. */
 	await page.routeWebSocket('**/api/live/stream**', () => {});
 
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 	await page.waitForTimeout(2000);
 
-	// A repeat with the same query is the loop; a different one is the grid settling on a size.
 	expect(asked.length, `the grid kept asking: ${asked.join(' | ')}`).toBeLessThanOrEqual(2);
 });
 
 test('a hidden item is a locked tile with no picture in it', async ({ page }) => {
-	// The server sends nothing about a concealed asset, and the tile must not fetch any.
 	await serveLibrary(page, [
 		{
 			id: 'hidden',
@@ -218,16 +195,12 @@ test('a hidden item is a locked tile with no picture in it', async ({ page }) =>
 	await expect(page.locator('.tile video')).toHaveCount(0);
 });
 
-/* The tile's overlay: a layout question, only answerable here. */
 const SHAPES = [
 	{ id: 'wide', media_type: 'video', width: 3840, height: 1080, duration_ms: 95_000 },
 	{ id: 'tall', media_type: 'video', width: 600, height: 1600, duration_ms: 81_000 },
 	{ id: 'anim', media_type: 'gif', width: 400, height: 400, duration_ms: 2040 }
-	/* Without `thumb` a tile is still being imported and carries no controls. `rating: 6` is three
-	   stars: stored out of ten, drawn out of five. */
 ].map((asset) => ({ ...asset, favorite: false, rating: 6, concealed: false, thumb: true }));
 
-/* The badge and the overlay draw only on a tile that has a picture. */
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
@@ -248,13 +221,10 @@ async function serveShapes(page: import('@playwright/test').Page) {
 }
 
 test('a tile carries a heart and a rating, and neither leaves the tile', async ({ page }) => {
-	/* No stars on a tile: a narrow portrait tile cannot hold a heart and five stars. The window
-	 * is tall enough for the controls to be drawn at all. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
 
-	/* Settled when two readings agree: the wall re-measures after the window is resized. */
 	await expect
 		.poll(async () => {
 			const first = await page
@@ -288,7 +258,6 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 
 		await expect(frame.locator('.stars'), `stars on a ${width}px tile`).toHaveCount(0);
 
-		/* Written as its codepoint: every file in this repository is plain ASCII. */
 		await expect(frame.locator('.rating')).toHaveText(`3${String.fromCodePoint(0x2605)}`);
 
 		expect(
@@ -297,8 +266,6 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 		).toBeGreaterThan(150);
 	}
 
-	/* And the other side of the threshold: a short window strips the controls. The height is
-	 * picked by measuring, because a justified row's height is not monotonic in the window's. */
 	const small = page.locator('.tile-frame').first();
 	let height = 0;
 	for (const windowHeight of [700, 640, 580, 520, 460]) {
@@ -310,15 +277,12 @@ test('a tile carries a heart and a rating, and neither leaves the tile', async (
 	await small.hover();
 	expect(height, 'no window short enough for a tile under the threshold').toBeLessThanOrEqual(150);
 	await expect(small.getByRole('button', { name: 'Add to favorites' })).toHaveCount(0);
-	// Hidden by `display: none`, so a count would be 1 either way.
 	await expect(small.locator('.rating')).toBeHidden();
 
-	// Put back: this file is serial.
 	await page.setViewportSize({ width: 1400, height: 900 });
 });
 
 test('a GIF is labelled rather than timed', async ({ page }) => {
-	// A GIF loops and cannot be sought, so a length says less than "GIF" does.
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile')).toHaveCount(SHAPES.length);
@@ -330,29 +294,24 @@ test('a GIF is labelled rather than timed', async ({ page }) => {
 });
 
 test('a picked tile under the pointer draws one ring, not two', async ({ page }) => {
-	/* The hover ring and the selection ring together draw two circles; the selection's survives. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	const frame = page.locator('.tile-frame').first();
 	await expect(frame).toBeVisible();
 
-	// Ctrl-click picks without opening, and leaves the pointer on the tile.
 	await frame.click({ modifiers: ['Control'] });
 	await expect(frame.locator('.ring')).toHaveCount(1);
 
-	/* Read once, at the end: part way through its transition the shadow matches nothing. */
 	await settled(frame);
 	const shadow = await frame
 		.locator('.tile')
 		.evaluate((element) => getComputedStyle(element).boxShadow);
 
-	// Two layers means the hover's accent ring came back alongside `.ring`.
 	expect(shadow, `the hover ring is still drawn: ${shadow}`).not.toMatch(/0px 0px 0px 2px/);
 	expect(shadow, 'the tile stopped lifting altogether').toContain('18px');
 });
 
 test('the top row has room to rise into', async ({ page }) => {
-	/* The scroller clips on both axes, so the lifted top row needs room above it. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -367,8 +326,6 @@ test('the top row has room to rise into', async ({ page }) => {
 });
 
 test('the heart goes at the smallest grid size, and only there', async ({ page }) => {
-	/* Rows are justified, so a threshold set at 180px would strip the heart from the second step
-	 * too. Both ends are checked. */
 	await serveShapes(page);
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/browse');
@@ -385,7 +342,6 @@ test('the heart goes at the smallest grid size, and only there', async ({ page }
 		return { height, shown };
 	};
 
-	// Step 0 is 120, the smallest the control offers.
 	const smallHeart = await shownAt('0', '.controls-row button');
 	const smallRating = await shownAt('0', '.rating');
 	expect(smallHeart.shown, `heart still drawn on a ${smallHeart.height}px tile`).toBe(false);
@@ -400,8 +356,6 @@ test('the heart goes at the smallest grid size, and only there', async ({ page }
 test('the right-click menu offers more than delete, and keeps delete last and admin-only', async ({
 	page
 }) => {
-	/* Destructive last and admin actions gated; no Open, since clicking a tile opens it. Open in
-	 * Theater is another place, and a video's own menu offers it. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -411,7 +365,6 @@ test('the right-click menu offers more than delete, and keeps delete last and ad
 	for (const label of ['Add to', 'Copy link', 'Hide', 'Remove']) {
 		await expect(page.getByRole('menuitem', { name: label })).toBeVisible();
 	}
-	// An absence, from a menu the loop above proved is drawn.
 	await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: 'Play', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('menuitem', { name: 'Open in Theater' })).toBeVisible();
@@ -421,10 +374,8 @@ test('the right-click menu offers more than delete, and keeps delete last and ad
 });
 
 test('favouriting from the menu saves it, and the heart on the tile agrees', async ({ page }) => {
-	// Two ways to the same state must not disagree.
 	let saved: unknown = null;
 	await serveShapes(page);
-	/* One request for a selection, whether it names one file or four hundred. */
 	await page.route('**/api/assets/favorite', async (route) => {
 		saved = route.request().postDataJSON();
 		await route.fulfill({
@@ -437,7 +388,6 @@ test('favouriting from the menu saves it, and the heart on the tile agrees', asy
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 	await page.locator('.tile').first().click({ button: 'right' });
-	// The heart is one of the five places a file can be put.
 	await page.getByRole('menuitem', { name: 'Add to' }).hover();
 	await page.getByRole('menuitem', { name: 'Favorites', exact: true }).click();
 
@@ -461,8 +411,6 @@ test('copying a link puts the asset address on the clipboard', async ({ page, co
 });
 
 test('the heart and the chip sit on the same line', async ({ page }) => {
-	/* The heart and the duration chip line up by their CENTRES: the boxes differ in height, so
-	 * bottoms would line up only by coincidence. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -477,18 +425,15 @@ test('the heart and the chip sit on the same line', async ({ page }) => {
 		return { chip: middle('.duration'), heart: middle('.controls-row button') };
 	});
 
-	/* Under a pixel: both middles land on fractions of type. */
 	expect(
 		Math.abs(seen.chip.middle - seen.heart.middle),
 		`heart and chip are not on one line: chip ${seen.chip.height}px, heart ${seen.heart.height}px`
 	).toBeLessThanOrEqual(1);
 
-	/* Or the check above is trivially true. */
 	expect(seen.chip.height, 'the two boxes are the same height').not.toBe(seen.heart.height);
 });
 
 test('the grid scrolls to its own last row and its paginator', async ({ page }) => {
-	/* The last rows and the pager must be reachable inside the grid's own scroller. */
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
 
@@ -517,8 +462,6 @@ test('the grid scrolls to its own last row and its paginator', async ({ page }) 
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
 
-	/* Held at the bottom until scrolling changes nothing: rows are still being added after the
-	 * first tile shows. */
 	const toTheBottom = async () =>
 		page.evaluate(async () => {
 			const scroller = document.querySelector('.frame-body')!;
@@ -535,17 +478,12 @@ test('the grid scrolls to its own last row and its paginator', async ({ page }) 
 	const room = await toTheBottom();
 	expect(room.bottom).toBeLessThanOrEqual(room.window + 1);
 
-	/* The pager and the last row THE PAGE DRAWS are on screen; the grid asks for a surplus that
-	 * belongs to the next page. */
 	await expect(page.getByRole('navigation', { name: 'Pages' })).toBeInViewport();
-	// Again: a row may have been added meanwhile.
 	await toTheBottom();
 	await expect(page.locator('.row').last()).toBeInViewport();
 });
 
 test('the vault mark does not depend on the sharing-marks switch', async ({ page }) => {
-	/* The vault mark is not a preference: it says a hidden file is being shown anyway. The switch
-	 * is flipped for real, since mocking the read would test the mock. */
 	await signInAsAdmin(page);
 
 	const items = [
@@ -580,7 +518,6 @@ test('the vault mark does not depend on the sharing-marks switch', async ({ page
 	await expect(page.locator('.mark.vaulted')).toHaveCount(1);
 	await expect(page.locator('.marks .mark')).toHaveCount(2);
 
-	/* Put back at the end: every spec on this server shares the account. */
 	const before = await page.evaluate(async () => {
 		const answer = await fetch('/api/settings', { credentials: 'same-origin' });
 		const { sections } = (await answer.json()) as {
@@ -619,7 +556,6 @@ test('the vault mark does not depend on the sharing-marks switch', async ({ page
 });
 
 test('a rating set on the asset screen lands on its tile immediately', async ({ page }) => {
-	/* The asset screen opens over the grid, which updates one row rather than re-reading a page. */
 	await signInAsAdmin(page);
 
 	const items = [
@@ -653,8 +589,6 @@ test('a rating set on the asset screen lands on its tile immediately', async ({ 
 	await page.route('**/api/assets/*/thumb', (route) =>
 		route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL })
 	);
-	/* Stored out of ten, drawn out of five, so the third star writes 6. The whole reply: the grid
-	   finds the row by `asset_id`. */
 	await page.route('**/api/assets/*/rating', (route) =>
 		route.fulfill({
 			status: 200,
@@ -665,29 +599,23 @@ test('a rating set on the asset screen lands on its tile immediately', async ({ 
 
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
-	// Nothing on the tile yet.
 	await expect(page.locator('.rating')).toHaveCount(0);
 
 	await page.locator('.tile').first().click();
 	await expect(page.getByRole('dialog')).toBeVisible();
-	/* One chip that opens a chooser of buttons, not a row of stars. */
 	await page.getByRole('button', { name: 'This file: not rated' }).click();
 	const fourth = page.getByRole('button', { name: '4 stars', exact: true });
-	/* Waited for by its reply, which is what updates the tile. */
 	const answered = page.waitForResponse((reply) => reply.url().includes('/rating'));
 	await fourth.click();
 	await answered;
-	/* And confirmed here: the control is drawn a frame before its handler is. */
 	await expect(page.getByRole('button', { name: 'This file: 4 out of 5' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 
-	// Without a reload. The star is a codepoint: this repo's source is ASCII.
 	await expect(page.locator('.rating')).toHaveText(`4${String.fromCharCode(9733)}`);
 });
 
 test('the tooltip over a tile colours its status word', async ({ page }) => {
-	/* The status word carries the colour and the rest does not, so Shared and Restricted differ. */
 	await signInAsAdmin(page);
 
 	const items = [
@@ -725,8 +653,6 @@ test('the tooltip over a tile colours its status word', async ({ page }) => {
 	await expect(page.locator('.marks .mark')).toHaveCount(2);
 
 	const inkOf = async (index: number): Promise<string> => {
-		// The chip shows only while its tile is hovered, so the tile is hovered first. A notice
-		// arriving above the grid moves the tile from under the pointer: both are hovered again.
 		const lead = page.locator('[role="tooltip"] .lead');
 		await expect(async () => {
 			await page.locator('.tile-frame').nth(index).hover();
@@ -743,8 +669,6 @@ test('the tooltip over a tile colours its status word', async ({ page }) => {
 });
 
 test('every piece of furniture on a tile is one size, at every size of tile', async ({ page }) => {
-	/* The tile's furniture reads one set of tokens, the same on the smallest tile as the largest:
-	 * a step-down by tile size would follow the window, as the grid quantises the size control. */
 	await signInAsAdmin(page);
 	await serveShapes(page);
 
@@ -769,7 +693,6 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 			};
 		});
 
-	/** The tile height once two readings agree: a resize re-justifies asynchronously. */
 	const settledTile = async () => {
 		let seen = -1;
 		for (let tries = 0; tries < 25; tries += 1) {
@@ -781,7 +704,6 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 		return seen;
 	};
 
-	/* Searched for, not written down: a justified row's height is not monotonic in the window's. */
 	const HEIGHTS = [1080, 1000, 920, 1160, 860, 1240, 800, 1320];
 
 	const windowWhereTileIs = async (width: number, low: number, high: number) => {
@@ -793,7 +715,6 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 		return null;
 	};
 
-	/* Big enough that the marks (140) and the rating (150) are drawn. */
 	await page.setViewportSize({ width: 1600, height: HEIGHTS[0] });
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -821,8 +742,6 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 		);
 	}
 
-	/* The other end: a tile between 150 (the rating still drawn) and 180, where every piece must be
-	 * the SAME. */
 	const narrow = await windowWhereTileIs(1280, 150, 180);
 	expect(
 		narrow,
@@ -834,7 +753,6 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 	expect(small.tile, 'the tile is below the band where its chrome is drawn').toBeGreaterThan(150);
 	for (const [what, piece] of Object.entries(small)) {
 		if (what === 'tile' || !piece || typeof piece === 'number') continue;
-		/* Equal to the roomy measurement, not to a number written here. */
 		const big = roomy[what as keyof typeof roomy] as { height: number; size: string };
 		expect(piece.height, `${what} is a different height on a small tile`).toBe(big.height);
 		expect(piece.size, `${what} is a different type size on a small tile`).toBe(big.size);
@@ -878,7 +796,6 @@ test('files imported while somebody reads further down join above, and nothing o
 	const seeded = [await seedPhotos(page, stem, 40)];
 	try {
 		await page.setViewportSize({ width: 700, height: 500 });
-		/* A file is listed before its shape is known: those on screen must have theirs. */
 		await expect
 			.poll(async () => {
 				const listed = await (await page.request.get('/api/assets?limit=60')).json();
@@ -891,7 +808,6 @@ test('files imported while somebody reads further down join above, and nothing o
 		await box.evaluate((one) => one.scrollTo({ top: 700 }));
 		await stillFor(box);
 
-		/* One tile's place on the screen, read on every frame from here on. */
 		const id = await box.evaluate((one) => {
 			const { top, height } = one.getBoundingClientRect();
 			const seen = [...one.querySelectorAll<HTMLElement>('[data-tile-id]')].find(

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A row that does something, rather than one that holds a value. */
 	import type { Snippet } from 'svelte';
 	import { Button, Hint, MoreAbout, SplitButton } from '$lib/components/common';
 	import { actGlyph } from '$lib/design/button-glyphs';
@@ -9,38 +8,23 @@
 	interface Props {
 		label: string;
 		help?: string;
-		/** What the help leaves out, under "More about this". */
 		disclosure?: string | Snippet;
-		/** What the button says. A verb: what pressing it does, not what the row is about. */
 		action: string;
-		/** The button's accessible name, where its visible verb repeats down a list. */
 		actionLabel?: string;
 		onclick: () => void;
 		disabled?: boolean;
-		/** Why it is greyed, one sentence; empty while it is not. */
 		why?: string;
-		/** Marks a button that removes something. */
 		destructive?: boolean;
 		busy?: boolean;
-		/** The glyph for a verb that is not an act. An act's glyph follows the verb (`actGlyph`),
-		 * so Delete wears the bin and Edit the pencil on every row whoever draws it. */
 		icon?: IconName;
-		/** A figure shown beside the button: how many, how much. */
 		note?: string;
-		/** The figure as a snippet, where it is more than text: a working mark while it is measured. */
 		figure?: Snippet;
-		/** A second, adjacent act joined to the button's end: "now", and "tonight". */
 		trailingIcon?: IconName;
 		trailingLabel?: string;
 		ontrailing?: () => void;
-		/** A menu behind the trailing half, for a row whose second act is several (a library's Open at start, Delete). */
 		trailingMenu?: Snippet;
-		/** The act alone is off (the library is already open) while the trailing menu stays live. `disabled` takes the whole row. */
 		actDisabled?: boolean;
-		/** A line under the help that is about the row's STATE rather than what it does: files a
-		 * product gave up on, with a way to try them again. */
 		children?: Snippet;
-		/** A name for this row, so the settings search can point at it. */
 		id?: string;
 	}
 
@@ -81,7 +65,6 @@
 		{#if figure}<span class="note">{@render figure()}</span>{:else if note}<span class="note">
 				{note}
 			</span>{/if}
-		<!-- Placed in the second column BY NAME rather than by being the second child. -->
 		<div class="press">
 			{#if trailingIcon && trailingLabel}
 				<SplitButton
@@ -115,7 +98,6 @@
 			{/if}
 		</div>
 	</div>
-	<!-- After the press, which stands higher: Tab reaches the row's own press first. -->
 	{#if typeof disclosure === 'string'}
 		<div class="fold"><MoreAbout text={disclosure} row={() => label} /></div>
 	{:else if disclosure}
@@ -124,7 +106,6 @@
 </div>
 
 <style>
-	/* The same grid as a setting row, and the same right edge: the two are read as one list. */
 	.row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(var(--settings-control-col, 15rem), max-content);
@@ -133,7 +114,6 @@
 		padding: var(--space-4) 0;
 	}
 
-	/* A name with nothing drawn under it stands level with its press, as a setting row's does. */
 	.row:not(:has(.help, .foot :global(*))) {
 		align-items: center;
 	}
@@ -142,7 +122,6 @@
 		display: none;
 	}
 
-	/* The fold under the name, with the press beside them both. */
 	.row.folded {
 		grid-template-rows: auto 1fr;
 		align-items: start;
@@ -157,15 +136,12 @@
 		min-inline-size: 0;
 	}
 
-	/* The line between rows, by the rule `LabelledRow` states: the lower row draws it, and only
-	   under another row, so a group's last row draws none. */
 	:global(:is(.ruled-row, :has(> .ruled-row))) + .row,
 	:global(:is(.ruled-row, :has(> .ruled-row)) + *) > .row:first-child {
 		border-block-start: 1px solid var(--sift-line);
 	}
 
 	.named {
-		/* A folder's name with no break in it wraps, as in a setting row. */
 		overflow-wrap: anywhere;
 		position: relative;
 		min-width: 0;
@@ -187,7 +163,6 @@
 		line-height: 1.5;
 	}
 
-	/* Under the help, in the same measure: a fact about the row and the one thing to do about it. */
 	.foot {
 		margin: var(--space-2) 0 0;
 		max-width: var(--reading-measure);
@@ -196,10 +171,7 @@
 		line-height: 1.5;
 	}
 
-	/* The figure and the button each get their own share of the column, so a count sits in one
-	   place down the list rather than wherever the button beside it happens to start. */
 	.control {
-		/* One line: the figure, then the press at the column's end. */
 		--row-pack: flex-end;
 		display: flex;
 		flex-wrap: nowrap;
@@ -209,7 +181,6 @@
 		min-block-size: var(--control-height);
 	}
 
-	/* The press never shrinks and ends at the column's edge whether or not a figure precedes it. */
 	.press {
 		flex: 0 0 auto;
 	}
@@ -219,21 +190,17 @@
 		font: var(--text-body-sm);
 		font-variant-numeric: tabular-nums;
 		text-align: end;
-		/* Breaks between words, and inside one only when a single word cannot fit the cell. */
 		overflow-wrap: break-word;
 		min-width: 0;
 		flex: 0 1 auto;
 	}
 
-	/* A long figure takes a second line, never the name's room. */
 	@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px))) {
 		.note {
 			max-inline-size: var(--settings-control-col);
 		}
 	}
 
-	/* At a phone's width the press goes under the name, as on every settings row: see
-	   `LabelledRow`, whose grid this one keeps. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row {
 			grid-template-columns: minmax(0, 1fr);
@@ -244,7 +211,6 @@
 			grid-template-rows: none;
 		}
 
-		/* What more there is to read is a press at the end of the name's line. */
 		.row.folded {
 			grid-template-columns: minmax(0, 1fr) auto;
 		}
@@ -268,8 +234,6 @@
 			text-align: start;
 		}
 	}
-	/* The marker the copy press stands against: PathCopy places itself in the gutter of whatever
-	   carries this class, so the class itself is what makes that place. */
 	.path-host {
 		position: relative;
 	}

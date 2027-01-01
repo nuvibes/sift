@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The only sanctioned way to read an asset or a folder: the permission rule is compiled into the
-one statement, so a page and its count always agree."""
 
 from __future__ import annotations
 

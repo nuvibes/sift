@@ -11,27 +11,17 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: the site element already does all of it. This is a real <button> with the
-	browser's chrome off and Sift's focus ring on; there is no behaviour to own. */
+	/* WHY NOT BITS-UI: the site element already does all of it. */
 
-	/* A whole thing that can be pressed (a tile, a face, a card) whose content sets its size, unlike
-	 * Button: the reset, the app's focus ring, and a lift that says a picture can be pressed. */
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	interface Props extends HTMLButtonAttributes {
 		children: Snippet;
-		/** Chosen, picked or open: the accent ring. Reported, never held. */
 		picked?: boolean;
-		/**
-		 * How it answers the pointer: `lift` in a wall, `wash` in a list, `none` inside another.
-		 */
 		feedback?: 'lift' | 'wash' | 'none';
-		/** The corner. Matches whatever it holds: a tile's is large, a row's is small. */
 		radius?: 'sm' | 'md' | 'lg' | 'full';
-		/** Room inside the edge: `sm` for a glyph needing a hit area. */
 		pad?: 'none' | 'sm';
-		/** Extra classes for position and shape, merged so the reset is never replaced. */
 		class?: string;
 	}
 
@@ -61,7 +51,6 @@
 	.pressable {
 		position: relative;
 		display: block;
-		/* Everything the browser puts on a button, off. */
 		margin: 0;
 		padding: 0;
 		border: 0;
@@ -70,7 +59,6 @@
 		font: inherit;
 		text-align: inherit;
 		cursor: pointer;
-		/* The ground answers instantly; the scale and ring move slower, to be seen. */
 		transition:
 			transform var(--dur-fast) var(--ease),
 			background-color var(--dur-instant) var(--ease),
@@ -94,9 +82,7 @@
 		padding: var(--space-1);
 	}
 
-	/* A finger's reach on a phone, by an invisible ring that lays nothing out. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		/* A finger's hold is a press held, not a word picked out for copying. */
 		.pressable {
 			user-select: none;
 		}
@@ -109,7 +95,6 @@
 		}
 	}
 
-	/* Outside the shape, so a clipped picture cannot eat it. */
 	.pressable:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);
@@ -119,12 +104,10 @@
 		transform: scale(var(--lift-scale));
 	}
 
-	/* The state layer over no ground, so it answers on any surface. */
 	.wash:hover:not(:disabled) {
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
 	}
 
-	/* Pressed: a lifted surface gives under the press, a washed one takes the stronger layer. */
 	.lift:active:not(:disabled) {
 		transform: scale(var(--press-scale));
 	}
@@ -138,7 +121,6 @@
 		opacity: var(--disabled-opacity);
 	}
 
-	/* Chosen: the selected ring, inset so a clipping ancestor cannot cut it. */
 	.picked {
 		box-shadow: var(--selected-ring);
 	}

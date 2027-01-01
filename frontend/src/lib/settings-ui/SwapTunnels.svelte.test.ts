@@ -1,5 +1,3 @@
-/* Settings > Swaps > Tunnels: the default tunnel for a swap, chosen here and said when it cannot
-   be used. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Helpers for putting a library into a running application's database."""
 
 from __future__ import annotations
 
@@ -11,10 +10,8 @@ from pathlib import Path
 from sift.kernel.db import Database
 from sift.kernel.sorting import sort_key
 
-#: One statement and the values it binds. What `_write` takes, and what `hidden_row` hands back.
 _Statement = tuple[str, tuple[object, ...]]
 
-#: A value rather than a NULL, which would mean something else.
 _HIDDEN_AT = 1_700_000_000
 
 _INSERT_ROOT = """
@@ -35,7 +32,6 @@ ON CONFLICT DO NOTHING
 
 
 def write_rows(db_path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> None:
-    """Seed rows a test needs and no endpoint can make."""
     _write(db_path, statements)
 
 
@@ -59,7 +55,6 @@ VALUES (?, ?, 0)
 """
 
 
-#: Replaced, not ignored: the watcher may have made the row first, and the test needs its own id.
 _CLEAR_SUBFOLDER = "DELETE FROM folders WHERE root_id = ? AND rel_path = ?"
 
 _INSERT_SUBFOLDER = """
@@ -76,7 +71,6 @@ def seed_root(
     path: Path,
     name: str = "Videos",
 ) -> None:
-    """Put one library root, and the folder row standing for it, in a known place with known ids."""
     _write(
         db_path,
         [
@@ -87,7 +81,6 @@ def seed_root(
 
 
 def seed_grant(db_path: Path, grant_id: str, *, path: Path) -> None:
-    """One folder Sift has been given, with a known id."""
     _write(db_path, [(_INSERT_GRANT, (grant_id, str(path)))])
 
 
@@ -99,7 +92,6 @@ def seed_folder(
     parent_id: str,
     rel_path: str,
 ) -> None:
-    """A folder inside a root, for a test that needs somewhere to move something to."""
     _write(
         db_path,
         [
@@ -113,7 +105,6 @@ def seed_folder(
 
 
 def share_folder(db_path: Path, folder_id: str, user_id: str, *, grant_id: str) -> None:
-    """Let one user see one folder."""
     _write(db_path, [(_INSERT_SHARE, (grant_id, folder_id, user_id))])
 
 
@@ -134,7 +125,6 @@ INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, params, size_bytes,
 VALUES (?, ?, ?, ?, ?, ?, 0)
 """
 
-#: A strip without settings is filed where the application never looks; any numbers will do.
 _SEEDED_SPRITE_LAYOUT = {"columns": 5, "rows": 6, "tile_width": 320}
 
 
@@ -149,7 +139,6 @@ def seed_asset(
     filename: str = "clip.mp4",
     rel_path: str | None = None,
 ) -> None:
-    """One asset that really exists: a row, a location, bytes on disk, and its derivatives."""
     from sift.kernel.content import DerivativeKind, derivative_relpath, params_key
 
     rel_path = rel_path or filename
@@ -217,7 +206,6 @@ def seed_claim(
     folder_id: str,
     proposed: str = "seeded person",
 ) -> None:
-    """One folder claim waiting to be answered, so a route that takes a claim id finds one."""
     _write(db_path, [(_INSERT_CLAIM, (claim_id, folder_id, proposed.casefold(), proposed))])
 
 
@@ -230,7 +218,6 @@ def seed_move(
     from_rel_path: str = "before.mp4",
     to_rel_path: str = "after.mp4",
 ) -> None:
-    """Record one move, so a route that takes a move id has something to find."""
     _write(
         db_path,
         [(_INSERT_MOVE, (move_id, location_id, root_id, from_rel_path, to_rel_path))],
@@ -244,7 +231,6 @@ _LINK_ASSET_TAG = "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?
 
 
 def seed_tag(db_path: Path, tag_id: str, name: str = "seeded") -> None:
-    """Put one tag where a route that takes a tag id can find it."""
     _write(db_path, [(_INSERT_TAG, (tag_id, name, sort_key(name)))])
 
 
@@ -267,7 +253,6 @@ _INSERT_USERNAME = (
 
 
 def seed_person(db_path: Path, person_id: str, name: str = "seeded person") -> None:
-    """Put one person where a route that takes a person id can find it."""
     _write(db_path, [(_INSERT_PERSON, (person_id, name, sort_key(name)))])
 
 
@@ -288,7 +273,6 @@ def seed_collection(
     *,
     holding: str | None = None,
 ) -> None:
-    """Put one collection where a route that takes a collection id can find it."""
     statements: list[tuple[str, tuple[object, ...]]] = [
         (_INSERT_COLLECTION, (collection_id, name, sort_key(name)))
     ]
@@ -315,7 +299,6 @@ def seed_photo_set(
     *,
     holding: str | None = None,
 ) -> None:
-    """Put one photo set where a route that takes a photo-set id can find it."""
     statements: list[tuple[str, tuple[object, ...]]] = [
         (_INSERT_PHOTO_SET, (photo_set_id, name, sort_key(name)))
     ]
@@ -326,8 +309,6 @@ def seed_photo_set(
 
 _INSERT_SONG = "INSERT INTO songs (id, name, name_sort, created_at, created_by_kind) VALUES (?, ?, ?, 0, 'user')"
 
-#: `added_at` named and bound, as every membership insert names it. Through the song's own table:
-#: the Music field follows by the kernel's trigger, exactly as it does for a song put on by hand.
 _LINK_ASSET_SONG = (
     "INSERT OR IGNORE INTO song_files (asset_id, song_id, source, added_at) VALUES (?, ?, NULL, 0)"
 )
@@ -340,7 +321,6 @@ def seed_song(
     *,
     holding: str | None = None,
 ) -> None:
-    """Put one song where a route that takes a song id can find it."""
     statements: list[tuple[str, tuple[object, ...]]] = [
         (_INSERT_SONG, (song_id, name, sort_key(name)))
     ]
@@ -363,7 +343,6 @@ def seed_loop(
     created_by: str | None = None,
     name: str = "seeded loop",
 ) -> None:
-    """Put one marked stretch on a seeded file."""
     _write(db_path, [(_INSERT_LOOP, (loop_id, asset_id, 1000, 4000, name, created_by))])
 
 
@@ -375,7 +354,6 @@ _INSERT_LOOP_STILL = (
 
 
 def seed_loop_still(db_path: Path, cache_dir: Path, asset_id: str, at_ms: int = 1000) -> None:
-    """The picture a marked moment is drawn as: a file in the cache and the row that names it."""
     from sift.kernel.content import DerivativeKind, derivative_relpath, params_key
     from sift.kernel.ids import new_id
 
@@ -396,41 +374,34 @@ _LINK_ASSET_USERNAME = "INSERT OR IGNORE INTO asset_usernames (asset_id, usernam
 
 
 def attach_person(db_path: Path, asset_id: str, person_id: str) -> None:
-    """Put a seeded person on a seeded asset."""
     _write(db_path, [(_LINK_ASSET_PERSON, (asset_id, person_id))])
 
 
 def attach_tag(db_path: Path, asset_id: str, tag_id: str) -> None:
-    """Put a seeded tag on a seeded asset."""
     _write(db_path, [(_LINK_ASSET_TAG, (asset_id, tag_id))])
 
 
 def attach_username(db_path: Path, asset_id: str, username_id: str) -> None:
-    """Put a seeded username on a seeded asset, so the site behind it has something visible."""
     _write(db_path, [(_LINK_ASSET_USERNAME, (asset_id, username_id))])
 
 
 def seed_alias(db_path: Path, alias_id: str, person_id: str, alias: str = "seeded alias") -> None:
-    """One "also known as" on a seeded person, so removing one describes the rule on the route."""
     _write(db_path, [(_INSERT_ALIAS, (alias_id, person_id, alias, sort_key(alias)))])
 
 
 def seed_link(
     db_path: Path, link_id: str, person_id: str, url: str = "https://seeded.example/x"
 ) -> None:
-    """One address on a seeded person, so removing one describes the rule on the route."""
     _write(db_path, [(_INSERT_LINK, (link_id, person_id, url))])
 
 
 def seed_site(db_path: Path, site_id: str, name: str = "seeded site") -> None:
-    """One site. Left with no usernames on it, so deleting it is not refused for a second reason."""
     _write(db_path, [(_INSERT_SITE, (site_id, name, sort_key(name)))])
 
 
 def seed_username(
     db_path: Path, username_id: str, site_id: str, name: str = "seeded_username"
 ) -> None:
-    """One username on one site."""
     _write(db_path, [(_INSERT_USERNAME, (username_id, site_id, name, sort_key(name)))])
 
 
@@ -442,7 +413,6 @@ VALUES (?, ?, 'x', NULL, 'guest', NULL, NULL, NULL, 0, 0)
 
 
 def seed_guest_user(db_path: Path, user_id: str, username: str = "seeded guest") -> None:
-    """One guest user at a known id, for a route that takes one."""
     _write(db_path, [(_INSERT_GUEST, (user_id, username))])
 
 
@@ -452,11 +422,8 @@ _INSERT_GUEST_GROUP = (
 
 
 def seed_guest_group(db_path: Path, group_id: str, name: str = "seeded group") -> None:
-    """One empty group of guests at a known id, for a route that takes one."""
     _write(db_path, [(_INSERT_GUEST_GROUP, (group_id, name, name))])
 
-
-# Hiding is an upsert: the row may already carry a heart, a rating or a resume point.
 
 _HIDE_ASSET = """
 INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)
@@ -507,7 +474,6 @@ ON CONFLICT(site_id, user_id) DO UPDATE SET
   hidden = excluded.hidden, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
 """
 
-#: The kinds of thing a user can hide, by the name the tests use for each.
 _HIDE_PHOTO_SET = """
 INSERT INTO photo_set_user_state (photo_set_id, user_id, hidden, hidden_at, updated_at)
 VALUES (?, ?, ?, ?, ?)
@@ -537,7 +503,6 @@ HIDE_STATEMENTS: dict[str, str] = {
 
 
 def hidden_row(kind: str, object_id: str, user_id: str, *, hidden: bool = True) -> _Statement:
-    """The statement and parameters that hide one thing from one user."""
     return (
         HIDE_STATEMENTS[kind],
         (object_id, user_id, int(hidden), _HIDDEN_AT if hidden else None, _HIDDEN_AT),
@@ -547,7 +512,6 @@ def hidden_row(kind: str, object_id: str, user_id: str, *, hidden: bool = True) 
 def hide_for(
     db_path: Path, kind: str, object_id: str, user_id: str, *, hidden: bool = True
 ) -> None:
-    """Hide one thing from one user, in a database an application is already running against."""
     _write(db_path, [hidden_row(kind, object_id, user_id, hidden=hidden)])
 
 
@@ -576,7 +540,6 @@ VALUES (?, ?, 0, 0, 0, 64, 64, 0.9, 0.8, ?, 'seeded-digest', X'0000803F', 0)
 
 
 def seed_face(db_path: Path, track_id: str, asset_id: str, *, data_dir: Path) -> None:
-    """Put one found face on an asset, with a picture on the disk behind it."""
     stored = f"detected/{track_id[:2]}/{track_id}.jpg"
     picture = data_dir / "faces" / stored
     picture.parent.mkdir(parents=True, exist_ok=True)
@@ -604,7 +567,6 @@ def set_media_shape(
     acodec: str | None = "aac",
     container: str = "mp4",
 ) -> None:
-    """Give a seeded asset the shape of a real video, without a real video."""
     _write(
         db_path,
         [
@@ -635,7 +597,6 @@ _INSERT_DECISION = (
 
 
 def seed_decision(db_path: Path, decision_id: str) -> None:
-    """Record one decision, so a route that takes a decision id has something to find."""
     _write(db_path, [(_INSERT_DECISION, (decision_id,))])
 
 
@@ -643,7 +604,6 @@ _INSERT_ART = "INSERT INTO site_art (scope, path, stored_at) VALUES (?, ?, ?)"
 
 
 def seed_art(db_path: Path, scope: str, *, cache_dir: Path) -> None:
-    """Keep a picture for one site or one creator, with a file on the disk behind it."""
     name = f"{scope.replace(':', '_')}.jpg"
     picture = cache_dir / "covers" / name
     picture.parent.mkdir(parents=True, exist_ok=True)
@@ -651,12 +611,10 @@ def seed_art(db_path: Path, scope: str, *, cache_dir: Path) -> None:
     _write(db_path, [(_INSERT_ART, (scope, f"covers/{name}", 0))])
 
 
-#: An upload, because a chosen frame is built later and answers 404 until it is.
 _INSERT_COVER_PICTURE = (
     "INSERT INTO cover_pictures (id, rel_cache_path, size_bytes, created_at) VALUES (?, ?, ?, 0)"
 )
 
-#: Written out, never formatted from the kind: no SQL is built from strings.
 _SET_COVER_UPLOAD = {
     "people": "UPDATE people SET cover_upload_id = ? WHERE id = ?",
     "sites": "UPDATE sites SET cover_upload_id = ? WHERE id = ?",
@@ -670,14 +628,10 @@ _SET_COVER_UPLOAD = {
 def seed_cover_picture(
     db_path: Path, upload_id: str, *, cache_dir: Path, wearing: dict[str, str] | None = None
 ) -> None:
-    """An uploaded cover, and optionally the rows that wear it."""
     relative = Path("covers") / f"{upload_id}.jpg"
     picture = cache_dir / relative
     picture.parent.mkdir(parents=True, exist_ok=True)
-    # A JPEG that reads to its end: one comment segment, so a check for a place can read it.
     picture.write_bytes(b"\xff\xd8\xff\xfe\x00\x0eseeded cover\xff\xd9")
-    # Annotated rather than inferred: a list takes its type from its first element, and the
-    # pointer rows below bind two values where this one binds three.
     writes: list[tuple[str, tuple[object, ...]]] = [
         (_INSERT_COVER_PICTURE, (upload_id, relative.as_posix(), picture.stat().st_size))
     ]
@@ -687,14 +641,13 @@ def seed_cover_picture(
 
 
 def a_png(width: int = 8, height: int = 8) -> bytes:
-    """A real, minimal PNG, built here rather than shipped as a binary fixture."""
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return (
             struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
         )
 
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)  # 8-bit truecolour
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     rows = b"".join(b"\x00" + b"\x7f\x00\x00" * width for _ in range(height))
     return (
         b"\x89PNG\r\n\x1a\n"
@@ -724,7 +677,6 @@ def seed_stash_box_link(
     *,
     remote_id: str = "seeded-remote-id",
 ) -> None:
-    """Agree that one box knows one person, without asking the box."""
     _write(db_path, [(_INSERT_PERSON_STASH_BOX_LINK, (person_id, box_id, remote_id, "{}"))])
 
 
@@ -735,12 +687,10 @@ def seed_stash_box(
     name: str = "seeded stash-box",
     endpoint: str = "https://stash-box.invalid/graphql",
 ) -> None:
-    """Configure one stash-box, with no key."""
     _write(db_path, [(_INSERT_STASH_BOX, (box_id, name, endpoint))])
 
 
 def seed_quarantined(data_dir: Path, name: str, *, reason: str = "not_decodable") -> Path:
-    """One file in the quarantine directory, with the note the ingress gate writes beside it."""
     import json
 
     from sift.kernel.ingress import NOTE_SUFFIX

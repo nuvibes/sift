@@ -1,24 +1,4 @@
 <script lang="ts">
-	/*
-	 * One unnamed group that may be somebody, face by face: the review a "these groups may be her"
-	 * card opens, the same way a person's card opens her suggested faces.
-	 *
-	 * The card asks about whole groups; this page asks about each face in one of them, which is
-	 * what somebody does when the group is close but not certainly her. Every face has its own Yes
-	 * and No, and the page has one answer for everything on it.
-	 *
-	 * The answers are the card's own doors, so nothing here is a second way to say the same thing:
-	 *
-	 *   Yes on a face, or on the page:  `confirmGroups` with those faces. They are confirmed, and
-	 *                                   the rest of the group is named with them.
-	 *   No on a face:                   `rejectFace`. That face is not her, remembered, and it stays
-	 *                                   in its group for somebody to name.
-	 *   No, none of this group:         `refuseGroups`, the card's own No for this one group.
-	 *
-	 * The faces are the group's own page (`faceGroup`) asked about this person, which leaves out and
-	 * does not count the faces already refused as them. The person is read by id, so the page needs
-	 * nothing the card has not already got.
-	 */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
@@ -51,7 +31,6 @@
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { momentary } from '$lib/tips/greyed';
 
-	/** The tab the card is on, which this page belongs to for its trail. */
 	const FROM = 'faces';
 
 	const personId = $derived(page.params.person ?? '');
@@ -61,35 +40,26 @@
 
 	let name = $state<string | null>(null);
 	let held = $state<Sighting[]>([]);
-	/** The faces answered No here since the read on screen was asked for, so still in its count. */
 	const refused = new SvelteSet<string>();
 	const faces = $derived(held.filter((one) => !refused.has(one.track_id)));
-	/** The faces left to answer, which the pages are counted over. */
 	let total = $state(0);
 	const left = $derived(Math.max(0, total - refused.size));
 	let offset = $state(0);
 	let loading = $state(true);
 	let missing = $state(false);
 	let failed = $state(false);
-	/** The face being answered, or `page` for the page's own answer. One at a time. */
 	let busy = $state<string | null>(null);
 
-	/* What the page is about, in the card's own words: a count of faces and who they may be. */
 	const heading = $derived(
 		name === null
 			? 'Faces that could be one Person'
 			: `${left === 1 ? 'One face' : `${counted(left)} faces`} that could be ${name}`
 	);
 
-	/* Who each face's answer names: the person, or "them" until the name has been read. One value,
-	   so each answer is one label that starts with its Yes or No. */
 	const who = $derived(name ?? 'them');
 
-	/* The newest read is the only one drawn. One asked for before a No would bring that face back. */
 	let asks = 0;
 
-	/* Read the page. A read in place (`loading` false) keeps the faces drawn when it fails; one that
-	   overtakes a first read answers for it. */
 	async function load() {
 		const ask = ++asks;
 		const answered = [...refused];
@@ -105,7 +75,6 @@
 			for (const id of answered) refused.delete(id);
 			missing = failed = false;
 			loading = held.length === 0 && total > 0 && offset > 0;
-			/* The last page's faces are all answered: back to the first, where some are left. */
 			if (loading) offset = 0;
 		} catch (error) {
 			if (ask !== asks) return;
@@ -119,7 +88,6 @@
 		}
 	}
 
-	/* Another group, or another person: nothing answered about the last one holds. */
 	$effect(() => {
 		void personId;
 		void pileId;
@@ -141,13 +109,10 @@
 		});
 	});
 
-	/* A change elsewhere (a rename, a face decided on another screen) re-reads in place; a pile gone
-	   since says so, and a failed re-read leaves the faces drawn. Not while an answer is on its way. */
 	reloadOnLibraryChange(() => {
 		if (!loading && busy === null) void load();
 	});
 
-	/* A Yes on any of the faces names the whole group, less the faces already answered No. */
 	async function agree(ids: readonly string[], who: string) {
 		if (busy || ids.length === 0) return;
 		busy = who;
@@ -165,8 +130,6 @@
 		}
 	}
 
-	/* No on one face: that face is not her. It leaves this page and stays in its group, and the page
-	   is read again so the faces after it close up and the next page starts where this one ends. */
 	async function refuse(face: Sighting) {
 		if (busy) return;
 		busy = face.track_id;
@@ -181,7 +144,6 @@
 					' again'
 				],
 				answer.decision_id ?? null,
-				/* Read again rather than put back here: the server says where the face stands. */
 				{ after: () => (here.about(asked) ? load() : undefined) }
 			);
 			if (!here.about(asked)) return;
@@ -195,7 +157,6 @@
 		}
 	}
 
-	/* No for the whole group: the card's own No, about this group alone. */
 	async function refuseAll() {
 		if (busy) return;
 		busy = 'page';
@@ -251,8 +212,6 @@
 		<ul class="faces" aria-label="Faces in this group">
 			{#each faces as face (face.track_id)}
 				<li>
-					<!-- The crop opens the file at the moment the face was found, which is usually the
-					     only way to tell. -->
 					<Pressable
 						class="face"
 						feedback="none"
@@ -290,12 +249,9 @@
 	{/if}
 </PageFrame>
 
-<!-- The page's own answer, at the end of the title's line: Yes for every face on this page, and
-     behind the chevron the No for the whole group. -->
 {#snippet pageAnswers()}
 	<Answers
 		yes={{
-			// "all" only when the page holds the whole group; a page of a larger group says how many it holds.
 			label:
 				onPage.length === 1
 					? 'Yes, this face'
@@ -344,7 +300,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The crop, square, filling its column. `:global` because the class is handed to `Pressable`. */
 	.faces :global(.face) {
 		display: block;
 		inline-size: 100%;
@@ -358,7 +313,6 @@
 		object-fit: cover;
 	}
 
-	/* The face's own No and Yes, under it, the Yes on the right. */
 	.pair {
 		display: flex;
 		justify-content: flex-end;

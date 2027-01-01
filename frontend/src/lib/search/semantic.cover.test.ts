@@ -1,4 +1,3 @@
-/* What each press of search by look asks of the server. */
 import { afterEach, expect, it, vi } from 'vitest';
 import {
 	fetchSemanticModels,

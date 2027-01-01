@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Folding a thread so one act is one line, matched by receipt id or by source, never by wording."""
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ from sift.kernel.vocabulary import (
 
 
 def one_line_per_kept(events: Sequence[Event]) -> list[Event]:
-    """One line per press for a stash-box answer kept: the kept line and its receipt are one act."""
     standing: dict[KeptAnswer, tuple[int, str]] = {}
     for at, one in enumerate(events):
         if one.reversed:
@@ -64,7 +62,6 @@ _FACE_ANSWER_KINDS = frozenset({"confirmed", "rejected"})
 def one_line_per_face_answer(
     events: Sequence[Event], *, reword: Callable[[Event, int], Event] | None = None
 ) -> list[Event]:
-    """One line per press for a Yes or a No on faces: the answer's line and its receipt are one."""
     standing: Counter[FaceAnswer] = Counter()
     for one in events:
         if one.receipt is None or one.reversed:
@@ -90,13 +87,9 @@ def one_line_per_face_answer(
     return out
 
 
-#: The kinds a receipt writes beside itself in one press; closed, because folding takes a line off
-#: the pane.
 _FOLDS_INTO_A_DECISION = ("filed", "named", "tagged", "matched", "ruled_out")
 
 
-#: What an attribution's receipt was about, by its line's kind; `matched` and `named` share one
-#: object.
 _RECEIPT_OBJECT_OF_KIND: Mapping[str, str] = {
     "named": "person",
     "matched": "person",
@@ -106,7 +99,6 @@ _RECEIPT_OBJECT_OF_KIND: Mapping[str, str] = {
 
 
 def _receipt_of_object(rows: Sequence[Row]) -> dict[tuple[str, str], str]:
-    """Which receipt linked each thing on this file, as `(kind, id) -> receipt`; first wins."""
     found: dict[tuple[str, str], str] = {}
     for row in rows:
         if row["object_kind"] is None or row["object_id"] is None:
@@ -116,15 +108,9 @@ def _receipt_of_object(rows: Sequence[Row]) -> dict[tuple[str, str], str]:
 
 
 def _receipt_for(by_object: Mapping[tuple[str, str], str], kind: str, object_id: str) -> str | None:
-    """The receipt that wrote one attribution, or None where the record does not say."""
     return by_object.get((_RECEIPT_OBJECT_OF_KIND[kind], object_id))
 
 
-# Every thread folds a link row into the oldest standing receipt on that file whose object is the
-# linked thing, so the tabs cannot disagree. A counting read asks only about the receipts its pane
-# draws (`:drawn`, a JSON array of their ids): `taken` holds each file one of them accounts for, so
-# the count is grouped in the database and a thing with tens of thousands of files answers a few
-# rows. The unary plus keeps the planner on `ix_workbench_subject`.
 _TAKEN_SQL = """WITH taken(asset_id, object_id, receipt) AS MATERIALIZED (
   SELECT rs.subject_id, d.object_id, d.id
     FROM json_each(:drawn) j
@@ -141,12 +127,8 @@ _TAKEN_SQL = """WITH taken(asset_id, object_id, receipt) AS MATERIALIZED (
 TAKEN_BY_A_NAMING = splice(_TAKEN_SQL, KIND="person")
 TAKEN_BY_A_TAGGING = splice(_TAKEN_SQL, KIND="tag")
 TAKEN_BY_A_FILING = splice(_TAKEN_SQL, KIND="username")
-#: Where the receipts are not installed: no `taken`, and `NO_RECEIPT` beside it.
 NOTHING_TAKEN = ""
 
-#: The drawn receipt a link row folds into, or NULL: read beside the matching `TAKEN_BY_A_*`. A
-#: counting read names it in a derived row and groups outside: grouped on directly, it is asked
-#: again for every group, each time a scan of `taken` with no index.
 RECEIPT_OF_A_NAMING = (
     "(SELECT t.receipt FROM taken t"
     " WHERE t.asset_id = link.asset_id AND t.object_id = link.person_id)"
@@ -161,11 +143,7 @@ RECEIPT_OF_A_FILING = (
 
 NO_RECEIPT = "NULL"
 
-# A refusal is matched by person, file and moment, never by a receipt's object: an object would
-# fold a later naming of the same person into the removal. A removal is of one person, and a
-# person's page draws only the receipts naming that person, so the person is not asked again. The
-# payload is opened once per receipt, since it lists every file; CROSS JOIN keeps the read inside
-# those receipts, never a walk of every file on the record.
+# quirk: SQLite honours CROSS JOIN as an order to walk the left table first
 TAKEN_BY_A_REMOVAL = """WITH removal(id, at) AS MATERIALIZED (
   SELECT d.id, CASE WHEN json_valid(d.payload) THEN json_extract(d.payload, '$.at') END
     FROM json_each(:drawn) j
@@ -192,14 +170,12 @@ SELECT d.id AS id, d.object_kind AS object_kind, d.object_id AS object_id
 
 
 async def receipts_on_a_file(database: Database, asset_id: str) -> dict[tuple[str, str], str]:
-    """The file tab's half of the one fold (see `RECEIPT_OF_A_NAMING`)."""
     rows = await database.fetch_all(
         _RECEIPTS_ON_A_FILE, {"subject": asset_id, "ledger": LEDGER_QUEUE}
     )
     return _receipt_of_object(rows)
 
 
-#: The queues whose receipt is a person taken off files, as the two reads bind them.
 REMOVAL_QUEUES = {"off_files": OFF_FILES_QUEUE, "disagreements": DISAGREEMENTS_QUEUE}
 
 _REMOVALS_ON_A_FILE = """
@@ -215,7 +191,6 @@ SELECT d.id AS id, who.subject_id AS person_id,
 
 
 async def removals_on_a_file(database: Database, asset_id: str) -> dict[tuple[str, int], str]:
-    """The file tab's half of `RECEIPT_OF_A_REFUSAL`: `(person, moment) -> receipt`."""
     rows = await database.fetch_all(_REMOVALS_ON_A_FILE, {"subject": asset_id, **REMOVAL_QUEUES})
     return {
         (str(row["person_id"]), int(row["at"])): str(row["id"])
@@ -225,12 +200,10 @@ async def removals_on_a_file(database: Database, asset_id: str) -> dict[tuple[st
 
 
 def drawn_receipts(events: Sequence[Event]) -> set[str | None]:
-    """The receipts a pane draws, the only ones a line may fold into."""
     return {one.receipt for one in events if one.kind == "decided"}
 
 
 def drawn_bound(drawn: Collection[str | None]) -> str:
-    """The drawn receipts as a counting read binds them (`:drawn`)."""
     return json.dumps(sorted(one for one in drawn if one is not None))
 
 
@@ -240,7 +213,6 @@ Counted = Mapping[str, Any]
 def counted_apart_from_receipts(
     rows: Sequence[Row], drawn: Collection[str | None]
 ) -> list[Counted]:
-    """A counted thread's groups with every row a drawn receipt accounts for taken out."""
     groups: dict[tuple[object, object, object], dict[str, Any]] = {}
     for row in rows:
         receipt = row["receipt"]
@@ -266,8 +238,6 @@ def counted_apart_from_receipts(
 
 
 def _merged(decision: Event, absorbed: Event) -> Event:
-    """The decision's line, carrying the `via` mark and links of the line folded into it. A
-    removal's own line says more than its refusal's, so it stands as it is."""
     if absorbed.kind == "ruled_out":
         return decision
     return replace(
@@ -278,8 +248,6 @@ def _merged(decision: Event, absorbed: Event) -> Event:
 
 
 def _the_carry(decision: Event, absorbed: Event) -> Line:
-    """A carry's receipt keeps its title, with the carried row's thing placed on the words that
-    name it."""
     line = decision.pieces
     for link in absorbed.links:
         if link.kind != "asset":
@@ -288,7 +256,6 @@ def _the_carry(decision: Event, absorbed: Event) -> Line:
 
 
 def _one_line_per_act(events: Sequence[Event]) -> list[Event]:
-    """One line for one act: drop a line whose receipt is already on the pane."""
     folded = list(events)
     receipts = {one.receipt: at for at, one in enumerate(folded) if one.kind == "decided"}
     absorbed: set[int] = set()
@@ -303,12 +270,10 @@ def _one_line_per_act(events: Sequence[Event]) -> list[Event]:
     return [one for position, one in enumerate(folded) if position not in absorbed]
 
 
-#: The face acts that already account for a bare naming; `rejected` puts no name anywhere.
 _FACE_ACTS_THAT_NAME = ("confirmed", "matched")
 
 
 def _one_line_per_face_act(events: Sequence[Event]) -> list[Event]:
-    """Drop a bare naming that a face act on the same file already accounts for."""
     answered = {
         link.id
         for one in events
@@ -329,12 +294,10 @@ def _one_line_per_face_act(events: Sequence[Event]) -> list[Event]:
     ]
 
 
-#: Kinds that are one act when they share a source; a file is filed under one username per press.
 _FOLDS_BY_SOURCE = ("named", "tagged")
 
 
 def _one_press(members: Sequence[Event], line: Line, kind: str, words: str) -> Event:
-    """The one line a source press becomes: its sentence, and every name it touched in `detail`."""
     first = members[0]
     if len(members) == 1:
         return replace(first, pieces=line)
@@ -348,7 +311,6 @@ def _one_press(members: Sequence[Event], line: Line, kind: str, words: str) -> E
     )
 
 
-#: What a box wrote, in the sentence's order; one table so the line and its groups cannot drift.
 _BOX_WROTE: tuple[tuple[str, str, Callable[[int], str]], ...] = (
     ("named", "person", say.people),
     ("filed", "site", lambda count: counted("site", count)),
@@ -357,8 +319,6 @@ _BOX_WROTE: tuple[tuple[str, str, Callable[[int], str]], ...] = (
 
 
 def _by_the_box(box: Event, taken: Sequence[Event], file: Piece) -> Event:
-    """The stash-box's own line: what it wrote, one thing by name and several counted, listed in
-    groups under the line."""
     parts: list[Line | str] = []
     groups: list[Detail] = []
     for act, kind, several in _BOX_WROTE:
@@ -370,10 +330,8 @@ def _by_the_box(box: Event, taken: Sequence[Event], file: Piece) -> Event:
         named = next((one for one in links if one.kind == kind), links[0] if links else None)
         only = named is not None and len(members) == 1
         parts.append(say.with_its_kind(named.kind, piece_of(named)) if named and only else words)
-        # A filing whose site has been deleted is counted and not listed.
         if links:
             groups.append(Detail(kind=kind, words=words, links=links))
-    # Then the fields the rows cannot account for, from the run's own record.
     parts.extend(box.wrote)
     return replace(
         box,
@@ -383,7 +341,6 @@ def _by_the_box(box: Event, taken: Sequence[Event], file: Piece) -> Event:
 
 
 def _one_line_per_download(events: Sequence[Event]) -> list[Event]:
-    """Drop the filing a download wrote, which its download line already says."""
     if not any(one.kind == "downloaded" for one in events):
         return list(events)
     arrived = any(one.kind == "downloaded" and one.landed for one in events)
@@ -399,7 +356,6 @@ EPISODE_GAP = 600
 
 
 def episodes(moments: Sequence[int | None]) -> list[list[int]]:
-    """The positions of `moments` in time order, split into episodes at `EPISODE_GAP`."""
     order = sorted(range(len(moments)), key=lambda at: (moments[at] is not None, moments[at] or 0))
     runs: list[list[int]] = []
     last: int | None = None
@@ -418,7 +374,6 @@ def episodes(moments: Sequence[int | None]) -> list[list[int]]:
 
 
 def _one_processed_line(events: Sequence[Event], file: Piece) -> list[Event]:
-    """The file's routine lines as one "Sift processed beach.mp4" line per episode."""
     routine = [one for one in events if one.routine]
     kept = [one for one in events if not one.routine]
     for run in episodes([one.at for one in routine]):
@@ -441,13 +396,11 @@ def _one_processed_line(events: Sequence[Event], file: Piece) -> list[Event]:
 
 
 def _group_of(event: Event) -> tuple[str, str, str]:
-    """The group a row folds into: its kind, source word and, for a stash-box, the box."""
     box = (event.actor_name or "") if event.via == "stash" else ""
     return event.kind, event.source or "", box
 
 
 def _taken_by_boxes(events: Sequence[Event]) -> dict[int, list[Event]]:
-    """The stash-box rows each box line absorbs, keyed by that line's `id`."""
     boxes = [one for one in events if one.kind == "enriched"]
     by_name = {one.actor_name: one for one in boxes if one.actor_name}
 
@@ -469,7 +422,6 @@ def _taken_by_boxes(events: Sequence[Event]) -> dict[int, list[Event]]:
 
 
 def _said_by(events: Sequence[Event], file: Piece) -> list[Event]:
-    """One line per pass per act; each group keeps its first member's place for the stable sort."""
     taken = _taken_by_boxes(events)
     gone = {id(one) for absorbed in taken.values() for one in absorbed}
     groups: dict[tuple[str, str, str], list[Event]] = {}
@@ -479,7 +431,6 @@ def _said_by(events: Sequence[Event], file: Piece) -> list[Event]:
 
     written: dict[tuple[str, str, str], Event] = {}
     for (kind, source, _box), members in groups.items():
-        # Grouped on the stored word, since `via` has no word for a username or a copy.
         first = members[0]
         by = by_of(first.actor, first.actor_name)
         naming = kind == "named"

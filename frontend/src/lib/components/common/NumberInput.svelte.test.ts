@@ -5,18 +5,6 @@ import NumberInput from './NumberInput.svelte';
 import source from './NumberInput.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
-/* The box that replaced `type="number"`, and the reasons it is not one.
- *
- * A native number field draws a pair of stepper arrows in the operating system's own style, in a
- * place the page has no say over. So this is a text field that behaves like a number field, which
- * means every behaviour a number field gave for free is now code, and code with nothing asserting
- * it is code that quietly stops working.
- *
- * The one that matters most is the empty box. Clearing a field and clicking away is somebody
- * changing their mind, not a request to save zero, and "zero" is a real, accepted value for
- * several of the settings this draws, so saving it would look exactly like it worked.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {
@@ -63,8 +51,6 @@ function render(props: {
 
 describe('the box', () => {
 	it('is not a native number field, so the site draws no arrows on it', () => {
-		/* The whole reason it exists. `inputmode` is what still asks a phone for the number pad:
-		 * without it this would be a text box on a touch keyboard, which is worse than the arrows. */
 		const { input } = render({ value: 5 });
 
 		expect(input.type).toBe('text');
@@ -72,8 +58,6 @@ describe('the box', () => {
 	});
 
 	it('tells assistive technology it is a number, and what its range is', () => {
-		// A text field pretending to be a number field has to say so, or it is announced as free text
-		// and the arrow keys are a secret.
 		const { input } = render({ value: 5, min: 1, max: 10 });
 
 		expect(input.getAttribute('role')).toBe('spinbutton');
@@ -105,8 +89,6 @@ describe('committing', () => {
 	});
 
 	it('says nothing when the value was not actually changed', () => {
-		// Clicking into a field and out of it again is not an edit, and a write per visit would put a
-		// row in the job feed for every settings pane somebody looked at.
 		const { onchange, type, leave } = render({ value: 5 });
 
 		type('5');
@@ -116,9 +98,6 @@ describe('committing', () => {
 	});
 
 	it('puts the old value back when the box is cleared, and saves nothing', () => {
-		/* The one that matters most. Zero is a value several of these settings accept, so a cleared
-		 * box saved as zero would look like it had worked, and the number it wrote would be the one
-		 * that switches a feature off. */
 		const { input, onchange, type, leave } = render({ value: 60 });
 
 		type('');
@@ -148,8 +127,6 @@ describe('committing', () => {
 	});
 
 	it('drops anything after the decimal point rather than refusing it', () => {
-		// Every setting this draws is a whole number of something. Refusing would mean a refusal to
-		// explain; rounding down is what the native field did.
 		const { onchange, type, leave } = render({ value: 5 });
 
 		type('7.9');
@@ -183,8 +160,6 @@ describe('the arrow keys', () => {
 	});
 
 	it('step from what is in the box, not from what was last saved', () => {
-		// Somebody who typed a number and then reached for the arrow means to move the number they
-		// typed. Stepping from the stored value would silently throw their typing away.
 		const { onchange, type, press } = render({ value: 5, step: 1 });
 
 		type('20');
@@ -196,12 +171,6 @@ describe('the arrow keys', () => {
 
 describe('a value changed somewhere else', () => {
 	it('shows up in the box', () => {
-		/*
-		 * Read through a derived rather than copied into state on the first render: state
-		 * initialised from a prop never hears about a change, so a value saved on another screen,
-		 * or rolled back after the server refused it, would leave this box showing a number that is
-		 * not true.
-		 */
 		const { input, props } = render({ value: 5 });
 
 		props.value = 42;
@@ -213,8 +182,6 @@ describe('a value changed somewhere else', () => {
 
 describe('a box that was asked for', () => {
 	it('selects its number on focus, so the first key starts a new one', () => {
-		// The pager's jump box opens on the page it replaces. Typing 5 on page 2 goes to page 5,
-		// not 25: the old number is selected, so the keystroke replaces it.
 		const { input } = render({ value: 2, min: 1, max: 40, autofocus: true });
 		input.setSelectionRange(1, 1);
 		input.dispatchEvent(new FocusEvent('focus'));
@@ -232,12 +199,6 @@ describe('a box that was asked for', () => {
 });
 
 describe('the unit menu', () => {
-	/*
-	 * The door opens the app's one menu surface, and its rows are the shared menu row: bare library
-	 * items with no class would have no inset, no corner and no ground under the pointer while
-	 * every other list in the app has all three. `ContextMenuItem` is the same library component in
-	 * a dropdown as in a right-click menu.
-	 */
 	const LADDER = [
 		{ unit: 'KB/s', per: 1, places: 0 },
 		{ unit: 'MB/s', per: 1000, places: 2 }
@@ -259,11 +220,9 @@ describe('the unit menu', () => {
 	}
 
 	afterEach(() => {
-		// The menu is portalled to the end of the document, so removing the host leaves it behind.
 		document.body.innerHTML = '';
 	});
 
-	/* One chooser, one glyph: the unit door's chevron is the size every select draws. */
 	it('opens from the same chevron every chooser wears', async () => {
 		const { CHOOSER_CHEVRON } = await import('./Select.svelte');
 		const door = open();
@@ -273,7 +232,6 @@ describe('the unit menu', () => {
 		expect(number.style.getPropertyValue('--chevron')).toBe(`${CHOOSER_CHEVRON}px`);
 	});
 
-	/* The chevron wears the chooser's own ink, as every chooser beside it does. */
 	it("draws the chevron in a chooser's ink, and only the unit's word quiet", () => {
 		host = document.createElement('div');
 		document.body.append(host);
@@ -288,7 +246,6 @@ describe('the unit menu', () => {
 		const word = door.querySelector('.unit-word') as HTMLElement;
 
 		expect(getComputedStyle(door).color).toBe('var(--foreground)');
-		// The glyph sets no ink of its own, so it wears the door's.
 		expect(glyph.style.color).toBe('');
 		expect(LADDER.map((one) => one.unit)).toContain(word.textContent);
 		expect(getComputedStyle(word).color).toBe('var(--sift-ink-3)');
@@ -312,11 +269,6 @@ describe('the unit menu', () => {
 });
 
 describe('the width of the box', () => {
-	/*
-	 * A box is as wide as what it can hold, never one width for every number on a pane. What it
-	 * can hold is drawn unseen in its own cell, so the browser measures the words; these read what
-	 * is drawn there and the rules that make the widest of them the box's width.
-	 */
 	const LADDER = [
 		{ unit: 'MB', per: 1, places: 0 },
 		{ unit: 'GB', per: 1000, places: 2 }
@@ -364,7 +316,6 @@ describe('the width of the box', () => {
 		expect(sizer.gridArea.startsWith('1 / 1')).toBe(true);
 		expect(input.gridArea.startsWith('1 / 1')).toBe(true);
 		expect(host.querySelector('input')!.getAttribute('size')).toBe('1');
-		/* The trailing cell is sized by its own unit, not by the longest unit any box has. */
 		expect(box.style.getPropertyValue('--unit-chars')).toBe('4');
 	});
 });
@@ -415,12 +366,10 @@ describe('the word for zero in a box with a unit menu', () => {
 		expect(box.classList.contains('reads-automatic')).toBe(true);
 		expect(getComputedStyle(input).textAlign).toBe('start');
 		expect(door.closest('.reads-automatic')).toBe(box);
-		// The door is the library's own element, so the rule reaching it is read from the source.
 		expect(source.replace(/\s+/g, ' ')).toContain(
 			'.number.reads-automatic :global(button.unit-door) { border-inline-start-color: transparent; }'
 		);
 
-		// A number is a number again: set at the end, with the door's divider back.
 		props.value = 30;
 		flushSync();
 		expect(box.classList.contains('reads-automatic')).toBe(false);

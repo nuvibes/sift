@@ -1,17 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: a singleton inside the Add button's panel, as the panel itself is. */
-	/*
-	 * The way into swap mode and out of it.
-	 *
-	 * In the Add button's panel, at its bottom right, rather than on the top bar: a swap is one more
-	 * way things come into the library, and the bar keeps the controls about the whole window. It
-	 * is still reachable from every screen, because Add is, and the mode is still the whole
-	 * window's: picks are made on every wall and kept while moving between them. Pressed while
-	 * the mode is on, in the swap's own arrows, the glyph the Swap page and History wear. An
-	 * admin's only, as every swap route is.
-	 *
-	 * On a phone it says its name in words, since a finger never sees what a glyph is called.
-	 */
 	import { Button } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
@@ -20,7 +8,6 @@
 	import { swapMode } from './mode.svelte';
 
 	interface Props {
-		/** Called after the press, so the panel it sits in can close and show the drawer. */
 		onpressed?: () => void;
 	}
 

@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder is read again when the reader changes, not only when its files do.
-
-`naming.PARSER_VERSION` sits in each folder's stored signature, so raising it makes every
-signature stale once; tests hold both directions."""
 
 from __future__ import annotations
 
@@ -31,16 +27,12 @@ def _folder() -> FolderNode:
 
 
 def test_a_folders_signature_carries_the_readers_generation() -> None:
-    """First in the string, so a signature written by any build before this one (which opened
-    with a file count) can never be read as one written under a version."""
     assert _signature(_folder(), None).startswith(f"v{PARSER_VERSION}:")
 
 
 def test_a_signature_from_an_older_reader_is_stale_under_a_newer_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A signature from an older reader is stale under a newer one. Patched on the module that
-    builds the signature, since the name is bound at import."""
     folder = _folder()
     before = _signature(folder, None)
 
@@ -52,20 +44,16 @@ def test_a_signature_from_an_older_reader_is_stale_under_a_newer_one(
 
 
 def test_the_signature_still_moves_with_the_folder_itself() -> None:
-    """The signature still moves with the folder itself."""
     folder = _folder()
     base = _signature(folder, None)
 
     assert _signature(replace(folder, files=43), None) != base
     assert _signature(replace(folder, newest=1_700_000_001), None) != base
     assert _signature(folder, _Stamp("faces-2")) != base
-    # And the same face stamp twice is the same signature, or nothing would ever be skipped.
     assert _signature(folder, _Stamp("faces-2")) == _signature(folder, _Stamp("faces-2"))
 
 
 class _Stamp:
-    """How far a face pass has got with one folder, as the pass reads it."""
-
     def __init__(self, text: str) -> None:
         self._text = text
 

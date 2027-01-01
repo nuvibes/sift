@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stream that names a colour matrix ffmpeg's filters refuse is read with a sane one."""
 
 from __future__ import annotations
 
@@ -39,7 +38,6 @@ def _make(settings: Settings, target: Path, *args: str, size: str = "320x180") -
 
 
 def _reserved(settings: Settings, target: Path, *, size: str = "320x180") -> Path:
-    """An H.264 clip whose stream names matrix 3, which H.273 reserves."""
     return _make(
         settings, target, "-c:v", "libx264", "-bsf:v", "h264_metadata=matrix_coefficients=3"
     )
@@ -64,7 +62,6 @@ async def test_a_reserved_matrix_is_read_as_bt601_below_hd_and_bt709_from_hd(
     at = mended.index("-i")
     assert mended[at - 2 : at] == ["-bsf:v", "h264_metadata=matrix_coefficients=6"]
     assert len(await tools.capture(argv, time_limit=60)) == 32 * 18 * 3
-    # A piped input is left as it is; a file named twice is probed one time and mended twice.
     twice = [argv[0], "-i", "pipe:0", "-i", str(source), "-i", str(source)]
     assert await media_share.mend_colour(twice, refused.value.said) == [
         argv[0],
@@ -80,7 +77,6 @@ async def test_a_reserved_matrix_is_read_as_bt601_below_hd_and_bt709_from_hd(
 async def test_a_matrix_that_changes_part_way_is_read_to_the_end(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """Two clips joined without a new encode: the second's matrix is met only part way."""
     tagged = _make(
         settings, tmp_path / "a.ts", "-c:v", "libx264", "-colorspace", "bt709", "-f", "mpegts"
     )
@@ -97,7 +93,6 @@ async def test_a_matrix_that_changes_part_way_is_read_to_the_end(
     joined = tmp_path / "joined.ts"
     joined.write_bytes(tagged.read_bytes() + reserved.read_bytes())
     held = tmp_path / "joined.mkv"
-    # By the bare tool: Sift takes no .ts file, so its own starts are not given the reader.
     copied = [settings.ffmpeg_path, "-v", "error", "-i", str(joined), "-c", "copy", str(held)]
     system.run(copied, check=True, timeout=60)
     argv = [
@@ -161,7 +156,6 @@ async def test_what_cannot_be_mended_is_refused_once_as_broken_and_never_retried
 ) -> None:
     said = "[graph 0 input from stream 0:0 @ 0000] Invalid color space"
     argv = _frame_args(tmp_path / "x.mp4", settings)
-    # Not that refusal, not ffmpeg, already mended, or no stream to look at.
     assert await media_share.mend_colour(argv, "Decode error rate 1") is None
     assert await media_share.mend_colour(["ffprobe", "-i", "x"], said) is None
     assert await media_share.mend_colour([*argv[:1], "-bsf:v", "x", *argv[1:]], said) is None

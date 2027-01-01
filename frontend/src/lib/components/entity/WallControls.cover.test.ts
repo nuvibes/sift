@@ -1,15 +1,12 @@
-/* The words in an entity wall's search box, by the room the box has for them. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import WallControls from './WallControls.svelte';
 
-/** The box's width inside its border, which a test sets as a squeezed row would. */
 let width: number;
 let measure: (() => void) | null;
 let watched: Element[];
 let drawn: Record<string, unknown> | null = null;
 
-/* Ten to the letter in the box's own face, and far wider in any other. */
 const pen = {
 	font: '',
 	measureText(text: string) {

@@ -1,4 +1,3 @@
-/* Rows or cards on a phone's wall: which a wall opens in, the press that changes it, and that it is kept. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';

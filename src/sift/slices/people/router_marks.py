@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a person or a Site is marked with: favorite, rating, pin, tags, cover and details."""
 
 from __future__ import annotations
 
@@ -141,9 +140,6 @@ async def set_site_rating(
     return EntityStateView(favorite=state.favorite, rating=state.rating)
 
 
-# --- tags on a person or a site ---------------------------------------------------------
-
-
 @router.get("/people/{person_id}/tags")
 async def tags_of_person(
     person_id: str,
@@ -204,9 +200,6 @@ async def tag_site(
     ]
 
 
-# --- the picture, and a site's own details ---------------------------------------------------
-
-
 @router.put("/people/{person_id}/cover", dependencies=[Depends(csrf_protect)])
 async def set_person_cover(
     person_id: str,
@@ -235,9 +228,6 @@ async def set_person_cover(
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
     await forget_displaced(pictures, before, after=kept)
-    # Ask for the picture of that moment. Queued rather than rendered here: a request that
-    # shells out to ffmpeg is a request that takes seconds, and the client falls back to the
-    # file's own still until it lands, exactly as a mark's tile does.
     if body.asset_id is not None and body.at_ms is not None:
         await stills.wants_still(body.asset_id, body.at_ms)
 
@@ -268,7 +258,7 @@ async def upload_person_cover(
         ),
     )
     found = await access.visible_person(viewer, person_id)
-    if found is None:  # pragma: no cover (resolved a statement ago)
+    if found is None:  # pragma: no cover
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
     return _person_from_suggestion(found, art=face_version(viewer.cache_stamp))
 
@@ -305,9 +295,6 @@ async def set_site_cover(
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
     await forget_displaced(pictures, before, after=kept)
-    # Ask for the picture of that moment. Queued rather than rendered here: a request that
-    # shells out to ffmpeg is a request that takes seconds, and the client falls back to the
-    # file's own still until it lands, exactly as a mark's tile does.
     if body.asset_id is not None and body.at_ms is not None:
         await stills.wants_still(body.asset_id, body.at_ms)
     return await _site_now(access, viewer, site_id)
@@ -346,18 +333,12 @@ async def set_site_details(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> None:
     await _visible_site_or_404(access, viewer, site_id)
-    # A parent that would make a loop is refused before anything is written, so a refused save
-    # leaves the Site exactly as it was rather than with new notes and the old parent.
     if "parent" in body.model_fields_set and body.parent:
         try:
             await service.refuse_a_site_loop(site_id, body.parent)
         except SiteLoop:
             raise _site_loop() from None
-    # The notes are always written here: this route's callers send them every time, and null
-    # clears them.
     sent = body.model_fields_set | {"notes"}
     await _write_site_details(service, viewer, site_id, body, sent)
     if "aliases" in sent or "parent" in sent:
-        # Other names are indexed on every file filed under this site, reached through its
-        # usernames, so those files are named and rewritten instead of the library being rebuilt.
         await reindexer.touched_many(await service.assets_of_site(site_id))

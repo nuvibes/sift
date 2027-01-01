@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What part of a task can be run on its own, and what a dry run of it says it would do."""
 
 from __future__ import annotations
 
@@ -11,13 +10,11 @@ from sift.kernel.access import Viewer
 
 
 class NotAPart(ValueError):
-    """A press named a part or a folder the task does not have. The message is meant to be read."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class TaskPart:
-    """One sub-task: its address in a press, and what it is called on screen."""
-
     key: str
     label: str
     path: str = ""
@@ -25,16 +22,12 @@ class TaskPart:
 
 @dataclass(frozen=True, slots=True)
 class TaskParts:
-    """What a task can be run in part over. A task with neither runs only whole."""
-
     subtasks: tuple[TaskPart, ...] = ()
     locations: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class Selection:
-    """Which part of a task a press asked for. None for either means all of it."""
-
     parts: tuple[str, ...] | None = None
     locations: tuple[str, ...] | None = None
 
@@ -52,7 +45,6 @@ def narrowed(
     locations: Sequence[str] | None,
     folders: Sequence[str],
 ) -> Selection:
-    """A press's parts, checked against the declaration; an empty list is refused, never all."""
     chosen_parts: tuple[str, ...] | None = None
     if parts is not None:
         known = {one.key for one in declared.subtasks}
@@ -79,8 +71,6 @@ def narrowed(
 
 @dataclass(frozen=True, slots=True)
 class PlanLine:
-    """One part of a plan: what it is called and how many it would do."""
-
     label: str
     count: int
 
@@ -89,17 +79,13 @@ FIRST_FILES = "First files"
 
 NOTHING_TO_MAKE = "has nothing to do. Every file is already up to date."
 
-#: Names are shortened in the middle, keeping start and extension, to fit the job's note.
 NAME_CHARS = 96
 
-#: Under the note's own bound, so it is never cut through.
 NOTE_CHARS = 1800
 
 
 @dataclass(frozen=True, slots=True)
 class DryReport:
-    """What a dry run said, as fields for the task's row and as a sentence for History."""
-
     said: str
     headline: str = ""
     lines: tuple[PlanLine, ...] = ()
@@ -109,7 +95,6 @@ class DryReport:
     refusals: tuple[str, ...] = ()
 
     def note(self) -> str:
-        """The report as the job's note."""
         return json.dumps(
             {
                 "dry": 1,
@@ -126,7 +111,6 @@ class DryReport:
 
     @staticmethod
     def of_note(note: str | None) -> DryReport | None:
-        """A report read back from a note; None for a note that is a plain sentence."""
         if not note or not note.startswith("{"):
             return None
         try:
@@ -156,12 +140,8 @@ class DryReport:
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """What a run would do, worked out and not done."""
-
-    #: Each counted once however many parts want it.
     files: int
     lines: tuple[PlanLine, ...] = ()
-    #: Files the person could not see are counted and never named.
     names: tuple[str, ...] = ()
     refusals: tuple[str, ...] = ()
     doing: str | None = None
@@ -170,11 +150,9 @@ class Plan:
     idle: str = NOTHING_TO_MAKE
 
     def report(self, title: str) -> str:
-        """The dry run's answer in plain sentences."""
         return self.reported(title).said
 
     def reported(self, title: str) -> DryReport:
-        """The dry run's answer as fields, with its sentence, bounded to fit a job's note."""
         names = tuple(_shortened(one) for one in self.names)
         while True:
             report = self._report(title, names)
@@ -194,7 +172,6 @@ class Plan:
         headline = said
         if self.files:
             parts = [f"{one.label} {one.count:,}" for one in self.lines if one.count]
-            # A plan in its own words says its numbers there; the parts of a Build are said here.
             if self.doing is None and len(self.lines) > 1 and parts:
                 said += f" By part: {', '.join(parts)}."
             if names:
@@ -218,12 +195,10 @@ def _files(count: int) -> str:
 
 
 def _shortened(name: str) -> str:
-    """A name no longer than `NAME_CHARS`, cut in the middle so its start and extension stay."""
     if len(name) <= NAME_CHARS:
         return name
     keep = NAME_CHARS - 3
     return name[: keep - keep // 3] + "..." + name[-(keep // 3) :]
 
 
-#: The same step the run starts from, so a dry run and a real one cannot disagree.
 Planner = Callable[[Selection, Viewer], Awaitable[Plan]]

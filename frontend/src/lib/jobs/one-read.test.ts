@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* One read at a time, and none lost: a read asked for while one is out is made after it. */
 import { expect, it } from 'vitest';
 import { OneRead } from './one-read';
 

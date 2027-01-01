@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A guest's Ask for a swap, asked once before it is sent, for the whole app: every menu that
- * offers the act (a file's, a person's, a Site's, a tag's, a folder's, a Collection's, a Photo
- * Set's, a song's) opens this one question, drawn once by `AskForSwap` in the layout.
- */
 
 import { goto } from '$app/navigation';
 import { ApiError } from '$lib/api/client';
@@ -20,15 +15,12 @@ import {
 import type { SwapPick } from './mode.svelte';
 import { requestHref } from './swaps-page';
 
-/** One thing to ask for, with the name the question says. */
 export type NamedThing = AskedThing & { name: string };
 
 interface Asking {
 	files: string[];
-	/** Each file's name, in the same order; null where there is none to show here. */
 	names: readonly (string | null)[];
 	things: NamedThing[];
-	/** After the request is sent: a wall lets its picks go. */
 	done?: () => void;
 }
 
@@ -42,14 +34,12 @@ class SwapAsk {
 		this.open = true;
 	}
 
-	/** Things of one kind: a menu acts on one kind at a time. */
 	things(things: NamedThing[], done?: () => void): void {
 		if (things.length === 0) return;
 		this.asking = { files: [], names: [], things, done };
 		this.open = true;
 	}
 
-	/** Everything a guest picked in swap mode, in one request. */
 	picks(picks: readonly SwapPick[], done?: () => void): void {
 		if (picks.length === 0) return;
 		const files = picks.filter((one) => one.kind === 'asset');
@@ -64,7 +54,6 @@ class SwapAsk {
 		this.open = true;
 	}
 
-	/** Whether one kind's words cannot say what is asked for. */
 	get #mixed(): boolean {
 		const { files, things } = this.asking;
 		return things.some((one) => files.length > 0 || one.kind !== things[0].kind);
@@ -110,8 +99,6 @@ class SwapAsk {
 
 export const swapAsk = new SwapAsk();
 
-/** Ask for a swap on a thing's own page or menu: a guest's row, and no row for an admin, who
- * starts a swap, or where the thing is not known yet. */
 export function askForThing(
 	isAdmin: boolean,
 	kind: ThingKind,

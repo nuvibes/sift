@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The workers, and the handlers they run: claim a row, call the handler, write what happened.
-
-The heartbeat is fenced on the claim, so a job taken away cancels its handler mid-flight.
-"""
 
 from __future__ import annotations
 
@@ -129,7 +125,6 @@ from sift.kernel.threads import for_a_press
 
 log = get_logger(__name__)
 
-# The registry's own objects are read here by name, so they are exported from here too.
 __all__ = [
     "TRAILING_RANK",
     "UNDECLARED_RANK",
@@ -194,7 +189,6 @@ def _check_concurrency(concurrency: int) -> None:
 
 
 def _check_limits(limits: Mapping[str, int] | None) -> None:
-    """Refuse a negative cap; zero means paused, as an overnight-only setting resolves by day."""
     for job_type, limit in (limits or {}).items():
         if limit < 0:
             raise ValueError(
@@ -208,20 +202,15 @@ Handler = Callable[[JobContext], Awaitable[Ended | None]]
 
 @dataclass(slots=True)
 class _Worker:
-    """One running worker task and the switch that retires it, without touching the others."""
-
     task: asyncio.Task[None]
     stop: asyncio.Event
 
 
 def _somebody_waits(job: Job) -> bool:
-    """Whether a person pressed for this very job, or is watching it."""
     return job.requested_by is not None or job.type in watched_job_types()
 
 
 class WorkerPool:
-    """Runs jobs until told to stop; the worker count and per-type caps change live."""
-
     def __init__(
         self,
         queue: JobQueue,
@@ -252,7 +241,6 @@ class WorkerPool:
         self._poll_interval = poll_interval
         self._heartbeat_interval = heartbeat_interval
         self._shutdown_grace = shutdown_grace
-        #: Rows queued before this are filled in by `keep_storages`.
         if storages_of is not None:
             queue.storages_of = storages_of
         self._watchdog = watchdog
@@ -261,31 +249,21 @@ class WorkerPool:
         self._read_config = read_config
         self._reconcile_interval = reconcile_interval
         self._ledger = ledger
-        #: Where a stop that cannot write to the database leaves the tasks it cuts off.
         self._in_hand_at = in_hand_at
         self._stop = asyncio.Event()
         self._waking = Waking(woken_by)
-        #: Changed only by synchronous code, so never under an await and never locked.
         self._workers: list[_Worker] = []
-        #: The workers beyond the count: one for work a person is watching, and one for a walk of
-        #: named files or the count of a folder, which long work would else keep waiting.
         self._kept: list[_Worker] = []
-        #: Workers draining a last job, held so shutdown can wait for them.
         self._retiring: list[_Worker] = []
         self._watchdog_task: asyncio.Task[None] | None = None
         self._storages_task: asyncio.Task[None] | None = None
         self._supervisor_task: asyncio.Task[None] | None = None
-        #: The switch that makes a running job's heartbeat beat now, so a stop lands in one beat.
         self._wake: dict[str, asyncio.Event] = {}
-        #: The jobs running now, so a stop tells each immediately (`STOP_TO_HAND_BACK`).
         self._running: dict[str, JobContext] = {}
         self._unlisten: Callable[[], None] | None = None
         self._unroom: Callable[[], None] | None = None
-        #: What somebody paused, written through to the queue and read back at the start.
         self.holding = Holding(self._waking.wake_all, keep=self._keep_holds)
-        #: What the workers did, said once a minute (`jobs.minute`).
         self.minute = Minute()
-        #: When a worker last asked for work and was given none (`time.monotonic`).
         self._found_nothing_at: float | None = None
 
     async def _keep_holds(self, pause: Pause) -> None:
@@ -293,8 +271,6 @@ class WorkerPool:
         await self._queue.follow_the_pause(pause)
 
     async def read_pause(self) -> None:
-        """Hold what was paused when the library last stopped. A press since this process began
-        is written first, so what is read back includes it. Read again by `start`."""
         await self.holding.kept()
         self.holding.restore(await self._queue.holds())
         if self.holding.held_all or self.holding.held or self.holding.products:
@@ -306,24 +282,19 @@ class WorkerPool:
             )
 
     def found_nothing_within(self, seconds: float) -> bool:
-        """Whether a worker asked for work in the last `seconds` and there was none it could take:
-        what waits meanwhile is held by something other than the workers being busy."""
         at = self._found_nothing_at
         return at is not None and time.monotonic() - at < seconds
 
     @property
     def concurrency(self) -> int:
-        """How many workers are meant to be running right now."""
         return self._concurrency
 
     @property
     def limits(self) -> dict[str, int]:
-        """The per-type caps in force right now, copied."""
         return dict(self._limits)
 
     @property
     def workspaces(self) -> Workspaces | None:
-        """Where each job keeps what it has half-written: the instance the handlers are handed."""
         return None if self._capabilities is None else self._capabilities.workspaces
 
     async def start(self) -> None:
@@ -331,7 +302,6 @@ class WorkerPool:
             raise RuntimeError("the worker pool is already running")
 
         self._stop.clear()
-        # Before the first worker: a library left paused starts paused.
         await self.read_pause()
         await self._sweep_stale_workspaces()
         self._unlisten = self._queue.listen_for_stops(self._stop_asked)
@@ -340,7 +310,6 @@ class WorkerPool:
             self._queue.listen_for_anything,
             self._queue.listen_for_retime,
         )
-        # A lane with a place for the work waiting on it: one idle worker per place, never a poll.
         self._unroom = on_room(lambda _storage: self._waking.work_arrived())
         for _ in range(self._concurrency):
             self._spawn_worker()
@@ -367,27 +336,18 @@ class WorkerPool:
         log.info("jobs.pool.start", worker_count=self._concurrency, limits=self._limits)
 
     async def _sweep_stale_workspaces(self) -> None:
-        """At boot, while nothing is claimed, remove the directories of jobs not coming back."""
         workspaces = None if self._capabilities is None else self._capabilities.workspaces
         if workspaces is not None:
             await workspaces.sweep_left_over(self._queue.unfinished_among)
 
     def running_now(self) -> int:
-        """How many jobs run now."""
         return len(self._running)
 
     async def stop(self) -> None:
-        """Stop taking work, let what is in flight finish, then go.
-
-        A job cut off by the shutdown gets its attempt back: the interruption was our own.
-        """
         self._stop.set()
-        # Told before the grace, so a job that checks between its pages ends inside it.
         for context in list(self._running.values()):
             context.told_to_stop(STOP_TO_HAND_BACK)
-        # A pause pressed a moment before the stop is kept for the next start.
         await self.holding.kept()
-        # Before the wait: a stop cut short by its grace or a watchdog still charges nothing.
         if not await unless_refused(self._queue.mark_stopping):
             await write_down_in_hand(self._in_hand_at, self._queue)
         tasks = [worker.task for worker in (*self._workers, *self._retiring)]
@@ -413,7 +373,6 @@ class WorkerPool:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._stop_listening()
-        # After the gather, so only what the shutdown interrupted is still running.
         if await unless_refused(self._queue.release_running):
             await forget_in_hand(self._in_hand_at)
         await self.minute.say(self._concurrency, self._queue)
@@ -429,18 +388,14 @@ class WorkerPool:
         self._waking.stop_listening()
 
     def _stop_asked(self, job_ids: Sequence[str]) -> None:
-        """Somebody asked these jobs to stop: beat now for any this pool is running."""
         for job_id in job_ids:
             wake = self._wake.get(job_id)
             if wake is not None:
                 wake.set()
 
-    # --- live reconfigure ------------------------------------------------------------------
-
     def reconcile(
         self, *, concurrency: int | None = None, limits: Mapping[str, int] | None = None
     ) -> None:
-        """Bring the pool in line with a new worker count or caps; synchronous and idempotent."""
         if self._stop.is_set():
             return
         if limits is not None:
@@ -454,10 +409,8 @@ class WorkerPool:
         raised = any(
             job_type not in limits or limits[job_type] > limit for job_type, limit in before.items()
         )
-        # Rebound, never mutated: a claim reads the old dict across awaits.
         self._limits = dict(limits)
         if raised:
-            # A cap raised or lifted frees work no arrival will name.
             self._waking.wake_all()
 
     def _set_concurrency(self, target: int) -> None:
@@ -471,7 +424,6 @@ class WorkerPool:
             retiring = self._workers[target:]
             self._workers = self._workers[:target]
             for worker in retiring:
-                # Not cancelled, which would abandon its job to be redone at the next boot.
                 worker.stop.set()
             self._retiring.extend(retiring)
         self._concurrency = target
@@ -491,7 +443,6 @@ class WorkerPool:
         return _Worker(task=task, stop=stop)
 
     def _reap_retired(self) -> None:
-        """Drop the retiring workers that have finished draining."""
         self._retiring = [worker for worker in self._retiring if not worker.task.done()]
 
     def work_arrived(self) -> None:
@@ -500,12 +451,10 @@ class WorkerPool:
     async def _supervise(
         self, read_config: Callable[[], Awaitable[tuple[int, Mapping[str, int]]]]
     ) -> None:
-        """Poll the config reader and converge the pool on it; a bad settings row is only logged."""
         while not self._stop.is_set():
             await first_of((self._stop, self._waking.reconfigure), self._reconcile_interval)
             if self._stop.is_set():
-                continue  # shutdown began during the wait; the loop condition ends it
-            # Cleared before the read, so a press landing during it is not lost.
+                continue
             self._waking.reconfigure.clear()
             try:
                 concurrency, limits = await read_config()
@@ -513,10 +462,7 @@ class WorkerPool:
             except Exception:
                 log.exception("jobs.pool.reconcile_failed")
 
-    # --- The loop --------------------------------------------------------------------------
-
     async def _work_kept(self, worker_id: str, own_stop: asyncio.Event, kept_for: str) -> None:
-        """A kept worker's loop: the same, taking nothing but what it is kept for."""
         stops = (self._stop, own_stop)
         while not self._stop.is_set() and not own_stop.is_set():
             try:
@@ -527,7 +473,6 @@ class WorkerPool:
                     await self._run_in_hand(job, worker_id)
                     continue
                 if waits and kept_for == SMALL_WALKS:
-                    # It waits for a place: files arrive meanwhile by the hundred.
                     await first_of(stops, HELD_WALK_AGAIN_SECONDS)
                 await self._waking.idle_kept(kept_for, stops, self._poll_interval)
             except Exception:
@@ -542,10 +487,8 @@ class WorkerPool:
             self._queue.put_down(job.id, worker_id)
 
     async def _work(self, worker_id: str, own_stop: asyncio.Event) -> None:
-        """Claim, run, settle, repeat: an error escaping here would lose the worker for good."""
         while not self._stop.is_set() and not own_stop.is_set():
             try:
-                # Paused as a whole, only the work a person started and is watching is taken.
                 paused = self.holding.held_all
                 job = await self._queue.claim(
                     worker_id,
@@ -563,8 +506,6 @@ class WorkerPool:
                 await self._idle(own_stop, FAILED)
 
     async def _idle(self, own_stop: asyncio.Event, reason: str = NOTHING) -> None:
-        """Wait for work a worker could take, a stop, or the next row put off to a moment, whichever
-        is first; `poll_interval` at the longest, so a missed wake costs that, never a stall."""
         began, due = time.monotonic(), None
         try:
             while True:
@@ -578,7 +519,6 @@ class WorkerPool:
             await self.minute.say_if_due(self._concurrency, self._queue)
 
     async def _run(self, job: Job, worker_id: str) -> None:
-        # What the claim was handed, for the job's record: the logged caps are only the start's.
         pace = _Pace(workers=self._concurrency, cap=self.holding.caps(self._limits).get(job.type))
         begins = await self._begins_with(job, worker_id)
         if begins is None:
@@ -598,7 +538,6 @@ class WorkerPool:
         self.minute.began(job.type)
         wake = self._wake[job.id] = asyncio.Event()
         self._running[job.id] = context
-        # The runner's tasks and threads file their time to this job; the heartbeat's do not.
         cost = JobCost()
         with costing(cost), for_a_press(_somebody_waits(job)):
             runner = asyncio.create_task(self._invoke(handler, context), name=f"job.{job.type}")
@@ -607,7 +546,6 @@ class WorkerPool:
         try:
             await asyncio.wait({runner, beat}, return_when=asyncio.FIRST_COMPLETED)
         finally:
-            # A reclaim by another worker of this pool owns the event now.
             if self._wake.get(job.id) is wake:  # pragma: no branch
                 del self._wake[job.id], self._running[job.id]
             beat.cancel()
@@ -616,7 +554,6 @@ class WorkerPool:
             await asyncio.gather(runner, beat, return_exceptions=True)
 
         if runner.cancelled():
-            # The job was cancelled or taken back: write nothing.
             await self._say_lost(job, worker_id, "taken")
             await self._said(job, cost, _summarized(job, cost, "lost", worker_id, pace=pace))
             await self._sweep_workspace(context)
@@ -644,9 +581,6 @@ class WorkerPool:
     async def _begins_with(
         self, job: Job, worker_id: str
     ) -> tuple[Handler, str | None, tuple[str, ...] | None] | None:
-        """A claimed job's handler, who pressed it and what it makes; None where it does not begin,
-        its row settled."""
-        # Asked again: a switch turned off must stop rows already queued. Cancelled, not failed.
         try:
             refused = await self._queue.switchboard.refusal(
                 job.type, pressed=job.timing is not None
@@ -666,16 +600,12 @@ class WorkerPool:
             await self._queue.fail(job.id, worker_id, _NO_HANDLER, permanent=True)
             return None
 
-        # Paused since the claim was asked for. Nothing waits from here until the job is among
-        # those a pause asks (`follow_the_pause`), so none starts unasked.
         if self.holding.pause.holds(job.type, products or ()):
             await self._queue.put_back(job.id, worker_id)
             return None
         return handler, pressed_by, products
 
     async def _ended(self, job: Job, answer: Ended | BaseException | None) -> Ended | None:
-        """How the job ended where it did not fail (`_ended_as`), or with its file. Where the
-        library cannot be asked about the file, the failure stands."""
         ended = _ended_as(answer)
         if ended is not None or not isinstance(answer, BaseException) or not self._capabilities:
             return ended
@@ -686,8 +616,6 @@ class WorkerPool:
             return None
 
     async def _never_began(self, job: Job, worker_id: str, error: Exception) -> None:
-        """Settle a claimed job whose handler never ran, rather than leave the watchdog to say it
-        stopped responding. A busy database or a full disk is not the job's: nothing is charged."""
         log.warning("job.never_began", job_id=job.id, job_type=job.type, error=stored(error))
 
         async def settle() -> None:
@@ -699,21 +627,18 @@ class WorkerPool:
         await through_a_busy_database(job, settle, stopping=self._stop.is_set)
 
     async def _say_lost(self, job: Job, worker_id: str, why: str) -> None:
-        """The claim went while the job ran: somebody canceled it, or `why`."""
         row = await self._queue.get(job.id)
         if row is not None and row.state is JobState.CANCELED:
             why = "canceled"
         log.info("job.lost", job_id=job.id, job_type=job.type, worker_id=worker_id, why=why)
 
     async def _said(self, job: Job, cost: JobCost, summary: dict[str, Any]) -> None:
-        """A job's summary, into the minute and its run's tally of files opened."""
         self.minute.ended(job.type, str(summary["outcome"]), summary)
         if self._ledger is not None:
             self._ledger.opened(job, summary["asset_id"], cost.opens, cost.last_opened)
         await self.minute.say_if_due(self._concurrency, self._queue)
 
     async def _pressed_by(self, job: Job) -> str | None:
-        """Who pressed the work this job carries out, or the press at the top of its family."""
         if job.requested_by is not None:
             return job.requested_by
         if job.timing is None:
@@ -725,7 +650,6 @@ class WorkerPool:
         return presser if family_of(top_type) is family_of(job.type) else None
 
     async def _sweep_workspace(self, context: JobContext) -> None:
-        """Remove this job's working directory, unless the row says the job is coming back to it."""
         workspaces = None if self._capabilities is None else self._capabilities.workspaces
         if workspaces is None or not context.used_a_workspace:
             return
@@ -749,9 +673,7 @@ class WorkerPool:
         made: frozenset[str] = frozenset(),
         handed_back: bool = False,
     ) -> str:
-        """Settle the job's row; what became of it, in the summary line's word."""
         if isinstance(error, JobCanceled):
-            # At a stop the row goes back in the line with its attempt: nothing was lost.
             if handed_back:
                 log.info("job.handed_back", job_id=job.id, job_type=job.type, worker_id=worker_id)
                 return "handed_back"
@@ -770,11 +692,8 @@ class WorkerPool:
         outcome = _settled_as(outcome, paused=paused, state=state)
 
         if not landed:
-            # The fence refused it: the job stopped being this worker's while it finished.
             await self._say_lost(job, worker_id, "fenced")
             return "lost"
-        # Paused, blocked and held attempts would drag every estimate of what work costs, and so
-        # would a job with nothing left to be about.
         if (
             self._ledger is not None
             and not isinstance(error, JobBlocked)
@@ -805,7 +724,6 @@ class WorkerPool:
         pressed: Pressed | None,
         ended: Ended | None = None,
     ) -> tuple[bool, bool, bool, JobState | None, str]:
-        """The one write that settles a finished job's row: (landed, paused, held, state, word)."""
         paused = False
         held = False
         state: JobState | None = None
@@ -815,7 +733,6 @@ class WorkerPool:
             landed = held
             outcome = "gave_way"
         elif isinstance(error, StoppedAnswering):
-            # Not the file's fault: back in the line until its storage answers again.
             held = await self._queue.give_way(job.id, worker_id, error.storage, said=str(error))
             landed = held
             outcome = "held"
@@ -825,7 +742,6 @@ class WorkerPool:
             )
             paused = landed
         elif error is None or ended is not None:
-            # Finished work is done, whatever pause was asked meanwhile.
             how = ended or Ended(None)
             landed = await self._queue.complete(
                 job.id, worker_id, pressed=pressed, ending=how.ending, said=how.said
@@ -851,7 +767,6 @@ class WorkerPool:
             )
             landed = state is not None
         else:
-            # A pause asked since the last heartbeat makes `fail` answer `paused`.
             wait = backoff(job.type, job.attempts, error)
             state = await self._queue.fail(job.id, worker_id, stored(error), retry_in=wait)
             landed = state is not None
@@ -873,7 +788,6 @@ class WorkerPool:
         noted: str | None = None,
         made: frozenset[str] = frozenset(),
     ) -> None:
-        """Tell the ledger what this job was about; never the reason a job fails."""
         products = await products_of_job(job.type, job.payload)
         content = None if self._capabilities is None else self._capabilities.content
         media_type, size_bytes, long = await subject_of(content, job)
@@ -897,17 +811,14 @@ class WorkerPool:
 
     async def _invoke(self, handler: Handler, context: JobContext) -> Ended | None:
         products = await products_of_job(context.job.type, context.job.payload)
-        # So the timing hook files each stage against its run, unknown to the handler.
         token = CURRENT_FAMILY.set(pass_of(family_of(context.job.type), products))
         asked_at = ASKED_AT.set(context.hands_out_at)
         made = MADE_WITH.set(context.made)
         try:
-            # Every record the handler writes names its job, so a stage joins to it.
             with (
                 structlog.contextvars.bound_contextvars(
                     job_id=context.job.id, job_type=context.job.type
                 ),
-                # Its time is the summary's `ran_ms`; the line itself only at Detailed (`log._fold`).
                 timing_hook("job", job_type=context.job.type, job_id=context.job.id),
             ):
                 try:
@@ -927,18 +838,12 @@ class WorkerPool:
             MADE_WITH.reset(made)
 
     async def _mark_gone(self, context: JobContext, error: JobFailedPermanently) -> None:
-        """Write down the copies a task found gone, so no later run is owed work for them. Before
-        the task's row settles, as the run's next page is claimed once it has."""
         try:
             await context.content.mark_gone(error.gone)
         except Exception:
             log.exception("job.gone_copies_unmarked", job_id=context.job.id)
 
     async def _beat(self, context: JobContext, wake: asyncio.Event | None = None) -> None:
-        """Keep saying the job is alive, and return the moment it is no longer ours.
-
-        A beat that fails to write is not that: the watchdog reclaims a job whose beats never land.
-        """
         job_id, worker_id = context.job.id, context.worker_id
         wake = wake or asyncio.Event()
         while True:
@@ -957,14 +862,12 @@ class WorkerPool:
 
 
 def _ended_as(answer: Ended | BaseException | None) -> Ended | None:
-    """How a handler ended where it did not fail: what it returned, or that it no longer applies."""
     if isinstance(answer, NoLongerApplies):
         return Ended(Ending.NO_LONGER_APPLIES, str(answer))
     return answer if isinstance(answer, Ended) else None
 
 
 def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    """The job's one line (`job_line.summary`), said here, under the pool's own name."""
     said = summary(*args, **kwargs)
     log.info("job.summary", **said)
     return said

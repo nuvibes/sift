@@ -1,6 +1,3 @@
-/* Acting on guests: creating one by hand or at random, renaming, a new password, turning sign-in
- * off and deleting, with what each refusal says. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Users from './Users.svelte';
@@ -63,7 +60,6 @@ async function show(users: unknown[] = [ADMIN, GUEST]) {
 const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => message);
 
-/** A field by the words of its label. */
 function field(label: string, within: ParentNode = document): HTMLInputElement {
 	const tag = [...within.querySelectorAll('label')].find((one) => words(one) === label);
 	const box = tag?.htmlFor ? document.getElementById(tag.htmlFor) : null;

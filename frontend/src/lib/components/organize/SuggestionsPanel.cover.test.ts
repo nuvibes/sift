@@ -1,5 +1,3 @@
-/* The tab searched by a person's name: the box writes the address, and new words are read from the
- * top of their own list. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Snippet } from 'svelte';
 import { Panel } from '$lib/components/common';

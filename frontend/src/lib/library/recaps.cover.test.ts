@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A recap's announcement closed while the server could not take it. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { Unreachable } from '$lib/api/client';
 import { recapShelf } from './recaps.svelte';

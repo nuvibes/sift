@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Work whose moment is still ahead says when it starts and what it waits for: its schedule, the
-changes that asked for it, or what it was put off for. It is not in the queue's run, nor due."""
 
 from __future__ import annotations
 
@@ -45,18 +43,14 @@ async def test_the_summary_counts_what_is_due_apart_from_what_is_put_off(
     await fresh.enqueue("dedup_scan", {"n": 2}, require_handler=False, run_after=now - 60)
     run = (await fresh.work_summary()).run
     assert (run["dedup_scan"].outstanding, run["dedup_scan"].later) == (2, 1)
-    # Made in the run or before it, a row put off is in none.
     assert (run["backup_run"].outstanding, run["backup_run"].later) == (0, 1)
 
 
 def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The backup due in the morning, a duplicates scan asked for by a change, and an enrichment
-    put off with words of its own."""
     later = int(time.time()) + 14 * 3600
     database = client.app.state.database  # type: ignore[attr-defined]
-    # With no stash-box set up, enrichment reads as off.
     shown = client.app.state.queue.switchboard._shown  # type: ignore[attr-defined]
     monkeypatch.delitem(shown, "stash_box_scan", raising=False)
     assert client.portal is not None
@@ -100,8 +94,6 @@ def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
 def test_a_run_put_off_to_quiet_hours_says_when_they_begin_and_a_canceled_one_does_not(
     client: TestClient,
 ) -> None:
-    """Run during quiet hours pressed on a backup: its row starts when they begin, as the message
-    after the press said. Paused, or canceled, it has no start."""
 
     def at(hours: int) -> str:
         return time.strftime("%H:00", time.localtime(time.time() + hours * 3600))
@@ -167,8 +159,6 @@ def test_a_check_its_schedule_spread_over_the_hour_is_scheduled() -> None:
 
 
 def test_nothing_else_is_queued_for_a_moment_of_its_own() -> None:
-    """A row with no words is its schedule's or a settle's (`later_for`): a feature that queues
-    one for later by itself says so in its payload, or its row would say it waits for changes."""
     asks = []
     for path in sorted(SOURCE.rglob("*.py")):
         if "tests" in path.parts or path.is_relative_to(SOURCE / "kernel" / "jobs"):

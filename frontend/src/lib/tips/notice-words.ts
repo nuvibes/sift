@@ -1,4 +1,3 @@
-/* The words of the Notices: a badge, one sentence, one action. */
 import { counted } from '$lib/entity/entity-counts';
 
 export const NOTICE_WORDS = {
@@ -12,7 +11,6 @@ export const NOTICE_WORDS = {
 		sentence: (version: string) =>
 			`Sift was updated to ${version}. Read the release notes to see what's new.`,
 		action: "See what's new",
-		/** Where the pane has no notes of this version to lead to. */
 		noNotes: {
 			badge: (version: string) => `Sift ${version}`,
 			sentence: (version: string) => `Sift was updated to ${version}.`,
@@ -26,7 +24,6 @@ export const NOTICE_WORDS = {
 	},
 	cookiesWaiting: {
 		badge: 'Waiting for cookies',
-		/** One Site by name, several by their count; Downloads lists them. */
 		sentence: (sites: readonly string[]) =>
 			sites.length === 1
 				? `${sites[0]} needs cookies before its downloads can start.`

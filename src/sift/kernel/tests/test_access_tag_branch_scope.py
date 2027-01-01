@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag or a network takes in its branch, and for anybody but an admin the branch costs the same
-whatever is filed under it that they may not see."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ _KEPT = 30
 
 
 async def _steps(db: Database, viewer: Viewer, key: str, value: str) -> tuple[int, object]:
-    """The page, its total and a Filter column, as one count of steps and one answer."""
     asked = AssetFilter(where=AllOf((Where(key, (value,)),)))
     counted = Counted(db.path)
     try:
@@ -84,8 +81,6 @@ async def _site(db: Database, parent: str | None, *on: str) -> str:
 
 @pytest.fixture
 async def branches(access: Repository, actors: Actors, temp_db: Database) -> dict[str, Any]:
-    """Two tags and two networks on files the guest is shown; one of each also has a branch of
-    things on kept files under it, and one tag a shown tag beneath a kept one."""
     root = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -115,7 +110,6 @@ async def test_a_branch_of_kept_things_costs_a_guest_nothing(
     actors: Actors, branches: dict[str, Any], temp_db: Database, key: str, branched: str, twin: str
 ) -> None:
     if key == "tags":
-        # The twin's own branch holds a tag the guest is shown, so both answers are one file.
         await temp_db.execute("DELETE FROM asset_tags WHERE asset_id = ?", (branches["shown"][2],))
     hidden = await _steps(temp_db, actors.guest, key, branches[branched])
     none = await _steps(temp_db, actors.guest, key, branches[twin])

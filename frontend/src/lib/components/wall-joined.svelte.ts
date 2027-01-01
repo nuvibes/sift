@@ -1,9 +1,3 @@
-/**
- * A phone's wall of files as one scroll: the next page is joined under the last before the end is
- * reached, the one before is joined above on the way back up, and pages far away are let go. The
- * files on screen never move for any of it: the scroll is put right by as much as they did.
- */
-
 import { untrack } from 'svelte';
 import {
 	continuable,
@@ -20,13 +14,10 @@ import type { WallWindow } from '$lib/grid/wall-window.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { keptBy, type KeptPlace } from '$lib/components/shell/page-scroll';
 
-/** How many screenfuls from an end of what is held the next page is asked for. */
 const AHEAD_SCREENS = 2;
 
-/** Past this many files, the pages furthest from the screen are let go. */
 export const MOST_HELD = 400;
 
-/** How long a scroll rests before the address says where it is. */
 const RESTED_MS = 200;
 
 type Way = 'after' | 'before';
@@ -36,33 +27,23 @@ interface JoinedParts {
 	shown: WallWindow;
 	source(): RowSource;
 	query(): WallQuery;
-	/** Whether something is picked: no file held is let go, or its pick would go with it. */
 	picking(): boolean;
-	/** Write the file the top row starts with, and its position, into the address. */
 	remember(id: string | undefined, position: number): void;
-	/** Read the wall from somewhere else. */
 	turn(start: PageStart): void;
 }
 
 export class JoinedWall {
 	private wall: JoinedParts;
-	/** What is on screen, for the line that says it: its first position, and how many. */
 	range = $state({ offset: 0, shown: 0 });
-	/** The page that could not be read; asked again on the next scroll, or by its press. */
 	failed = $state<Way | null>(null);
 	private busy = $state(false);
 	private failedAt: unknown;
-	/* The tiles on screen at the last look, by which the scroll is put right. */
 	private seen: { id: string; y: number }[] = [];
-	/* On the list's first row, where a newer file comes in over it rather than out of sight. */
 	private onFirstRow = true;
-	/* A page asked for is on its way, and is shown from its first row when it lands. */
 	private arriving = false;
 	private landed: string | undefined;
-	/* What the address says: the file the top row starts with, and its position. */
 	private kept: { id: string | undefined; position: number } = { id: undefined, position: 0 };
 	private resting: ReturnType<typeof setTimeout> | undefined;
-	/** How far past the first row of the page on its way to stop, on a step back. */
 	private past = 0;
 	private nextPast = 0;
 
@@ -88,20 +69,17 @@ export class JoinedWall {
 		$effect(() => () => clearTimeout(this.resting));
 	}
 
-	/** The page asked for next is shown from its first row. */
 	begin(): void {
 		this.arriving = true;
 		this.past = this.nextPast;
 		this.nextPast = 0;
 	}
 
-	/** What the pager says: what is on screen, or the page that is. */
 	get said(): { joined: boolean; offset: number; shown: number; total: number } {
 		const { joins, said } = this.wall.grid;
 		return { ...said, ...(joins && this.range.shown > 0 ? this.range : {}), joined: joins };
 	}
 
-	/** A phone turned on its side may be a wide window: the wall changes shape where it stands. */
 	private reshape(joins: boolean): void {
 		const { grid } = this.wall;
 		if (grid.joins === joins) return;
@@ -113,7 +91,6 @@ export class JoinedWall {
 		this.wall.turn(named ? { from: id, near: position } : { at: position });
 	}
 
-	/** Follow the scrolling box, the tiles mounted with it, and keep its place for a step back. */
 	follow(scroller: HTMLElement): () => void {
 		const forgetTiles = this.wall.shown.listen(scroller);
 		const moved = () => {
@@ -134,7 +111,6 @@ export class JoinedWall {
 		};
 	}
 
-	/** Say in the address where the wall stands, unless a page is on its way. */
 	remember(): void {
 		if (this.arriving) return;
 		const { grid } = this.wall;
@@ -144,10 +120,8 @@ export class JoinedWall {
 		this.wall.remember(id, top);
 	}
 
-	/** Go to the nth file, counting from one as the pager and the scrubber do. */
 	jumpTo = (position: number): void => this.wall.turn({ at: Math.max(0, position - 1) });
 
-	/** Ask again for the page that could not be read. */
 	again(): void {
 		this.failed = null;
 		this.reach(this.wall.shown.view);
@@ -163,7 +137,6 @@ export class JoinedWall {
 		return { at: position, past: Math.round(this.wall.shown.top - from) };
 	}
 
-	/** Put back a place kept for this wall; no while the page it stands on is on its way. */
 	private place(kept: KeptPlace): boolean {
 		const { grid, shown } = this.wall;
 		if (!grid.joins) return true;
@@ -180,8 +153,6 @@ export class JoinedWall {
 		return true;
 	}
 
-	/* The wall was laid out again: a page asked for is shown from its start, and under anything
-	   else the files on screen stay where they are. */
 	private settle(): void {
 		const { grid, shown } = this.wall;
 		if (this.arriving) {
@@ -205,7 +176,6 @@ export class JoinedWall {
 		this.look();
 	}
 
-	/** Read what is on screen now. */
 	private look(): void {
 		const { grid, shown } = this.wall;
 		shown.look();
@@ -213,7 +183,6 @@ export class JoinedWall {
 		const top = shown.top;
 		const bottom = top + shown.height;
 		if (tiles.length === 0) return;
-		/* With no file on screen, a tall header over the wall or a note under it, the nearest row. */
 		const below = tiles.findIndex((tile) => tile.y + tile.height > top);
 		const from = below === -1 ? tiles.findIndex((tile) => tile.y === tiles.at(-1)?.y) : below;
 		const end = Math.max(bottom, (tiles[from]?.y ?? 0) + 1);
@@ -225,7 +194,6 @@ export class JoinedWall {
 			this.range = { offset, shown: this.seen.length };
 	}
 
-	/** Join the next page wherever the screen has come near an end of what is held. */
 	private reach(view: { top: number; height: number }): void {
 		const { grid } = this.wall;
 		if (this.busy || this.arriving || grid.reading || grid.failed !== null) return;
@@ -246,7 +214,6 @@ export class JoinedWall {
 			const size = way === 'after' ? grid.pageSize : Math.min(grid.pageSize, offset);
 			const answer = await readList(this.wall.source(), this.wall.query(), this.asks(way, size));
 			const still = way === 'after' ? grid.items.at(-1)?.id : grid.items[0]?.id;
-			/* The wall was read again meanwhile: what is held is no longer what this continues. */
 			if (grid.showing !== showing || grid.reading || still !== edge || grid.offset !== offset)
 				return;
 			this.failed = null;
@@ -261,7 +228,6 @@ export class JoinedWall {
 		}
 	}
 
-	/** Nothing to join that way: not asked again until the wall is scrolled. */
 	private stop(way: Way, view: unknown): void {
 		this.failed = way;
 		this.failedAt = view;
@@ -276,7 +242,6 @@ export class JoinedWall {
 		return { offset: grid.offset + grid.items.length, limit };
 	}
 
-	/** A page joined under the last row, and the rows far above let go. */
 	private under(fresh: GridItem[], total: number, short: boolean): void {
 		const { grid, shown } = this.wall;
 		grid.total = total;
@@ -301,7 +266,6 @@ export class JoinedWall {
 		grid.above += height;
 	}
 
-	/** A page joined over the first row, in the room kept for it, and the rows far below let go. */
 	private over(fresh: GridItem[], from: number): void {
 		const { grid, shown } = this.wall;
 		const tall = grid.wall.height - grid.above;

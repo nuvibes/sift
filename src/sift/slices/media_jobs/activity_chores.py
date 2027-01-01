@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The housekeeping rows on Activity: the work that is not a pass over the library, each with its
-last run."""
 
 from __future__ import annotations
 
@@ -37,14 +35,11 @@ from sift.slices.media_jobs.activity_wire import Chore
 
 
 def _run_type(chore: HousekeepingChore) -> str:
-    """The job type a chore's runs are: its task's own, where it is a task, else its own."""
     task = get_schedule(chore.task) if chore.task is not None else None
     return task.job_type if task is not None and task.job_type is not None else chore.job_type
 
 
 def _paused(pool: WorkerPool | None, chore: HousekeepingChore, summary: WorkSummary) -> bool:
-    """Whether a pause holds this chore, as its task's row on Tasks says it: a run already going
-    goes on."""
     types = sorted({chore.job_type, _run_type(chore)})
     if any(summary.states.get(one, {}).get(JobState.RUNNING.value, 0) for one in types):
         return False
@@ -59,7 +54,6 @@ def _paused(pool: WorkerPool | None, chore: HousekeepingChore, summary: WorkSumm
 def _held_by(
     *, paused: bool, checking: bool, no_room: bool, quiet: bool, locked: bool
 ) -> HeldBy | None:
-    """The first of what holds a chore, or None."""
     held = {
         HeldBy.PAUSED: paused,
         HeldBy.DATABASE_CHECK: checking,
@@ -88,7 +82,6 @@ def _record(
     *,
     on: bool,
 ) -> TaskRecord:
-    """The chore's record, its work counted in runs."""
     error = None if run is None else run.error
     failed = Failed(
         runs=one.failed,
@@ -121,13 +114,7 @@ async def _housekeeping(
     away: Mapping[str, Sequence[Away]] | None = None,
     checking: bool = False,
 ) -> list[Chore]:
-    """The work that is not a pass over the library, priced as a pass is, with its last run in place
-    of a bar. Without `room` on the disk, what waits says so; with nothing due, what is put off to
-    a later moment (`away`) says when it starts and what it waits for. `checking`: the database is
-    still checked after a start, and nothing begins before that."""
-    # The last run shown is the one Tasks shows: the task's own type where the chore is a task.
     ran_as = {chore.job_type: _run_type(chore) for chore in HOUSEKEEPING}
-    # One statement for every chore, through the function the Tasks row reads, so the two agree.
     last = await queue.last_finished_runs(sorted(set(ran_as.values())))
     rows: list[Chore] = []
     for chore in HOUSEKEEPING:
@@ -135,7 +122,6 @@ async def _housekeeping(
         states = summary.states.get(chore.job_type, {})
         paused = _paused(pool, chore, summary)
         estimate = None
-        # Paused, nothing counts down to a time until its Resume.
         if chore.priced and ledger is not None and one.outstanding > 0 and not paused:
             estimate = await ledger.estimate(
                 Family.OTHER,
@@ -143,13 +129,11 @@ async def _housekeeping(
                 left=one.outstanding,
                 at_once=_running_together(pool, [chore.job_type]),
             )
-        # Work whose length is a person's says where it stands itself, never from the runs before.
         own = None if chore.priced or one.outstanding == 0 else own_estimate(chore.job_type)
         said = None if own is None else own.seconds
         quick = said if estimate is None else estimate.quick_seconds
         slow = said if estimate is None else estimate.slow_seconds
         run = last.get(ran_as[chore.job_type])
-        # Held for quiet hours by the pass's rule (`_families`): outstanding, none running, all held.
         quiet = (
             one.outstanding + one.later > 0
             and not states.get(JobState.RUNNING.value, 0)
@@ -176,17 +160,13 @@ async def _housekeeping(
     return rows
 
 
-#: What a large change to what Users see leaves to do is no task of the queue: its pages run on
-#: their own, so nothing pauses or cancels them. Named here for its row alone.
 UPDATES_USERS = "update_users"
 
 
 def updating_users(database: Database | None) -> list[Chore]:
-    """Its row while its pages run, and none at rest."""
     going = None if database is None else visibility_deferred.updating(database)
     if going is None:
         return []
-    # Files still being found: what is counted so far is not all of them.
     left, done = (0, 0) if going.filing else (going.left, going.of - going.left)
     record = record_of(
         Facts(

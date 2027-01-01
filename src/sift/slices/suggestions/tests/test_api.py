@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four endpoints, over HTTP, against a real application.
-
-Run this way rather than against the service because what is being asserted lives in the router and
-its dependencies: who is refused, and what a caller is told when there is nothing to answer. A
-service-level test would exercise the half that was never in question and would pass whether or not
-the routes were guarded at all.
-"""
 
 from __future__ import annotations
 
@@ -33,7 +26,6 @@ pytestmark = pytest.mark.integration
 _EPOCH = 1_700_000_000
 PASSWORD = "A-Suggestion-Test-Passw0rd!"
 
-#: Well-formed and never minted, so a refusal for it cannot be mistaken for a lucky miss.
 NEVER_EXISTED = "01HX0000000000000000000099"
 
 
@@ -57,12 +49,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def write(path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> None:
-    """Seed through a connection of the test's own.
-
-    The client drives the application on its own event loop, and a write issued from this loop
-    would meet a lock held on that one, which fails for a reason that has nothing to do with what
-    is being tested.
-    """
 
     async def run() -> None:
         database = Database(path, readers=1)
@@ -86,13 +72,6 @@ def sign_in(client: TestClient, role: str) -> str:
 
 
 def _folder_named(client: TestClient, name: str) -> str:
-    """The id of a seeded folder, read through the kernel's own handle.
-
-    Not `sqlite3` directly, and a rule refuses that here rather than leaving it to review: a
-    connection opened by hand misses the pragmas (foreign keys off, so cascades silently stop
-    working) and the single-writer lock with them. On its own loop, for the reason `write` above
-    gives.
-    """
     found: list[str] = []
 
     async def run() -> None:
@@ -110,7 +89,6 @@ def _folder_named(client: TestClient, name: str) -> str:
 
 
 def read(path: Path, sql: str, *params: object) -> list[dict[str, object]]:
-    """Read through a connection of the test's own, for the same reason `write` opens one."""
 
     async def run() -> list[dict[str, object]]:
         database = Database(path, readers=1)
@@ -125,11 +103,6 @@ def read(path: Path, sql: str, *params: object) -> list[dict[str, object]]:
 
 
 def seed_folder_with_a_claim(client: TestClient, *, who: str = "Nadia Vance") -> tuple[str, str]:
-    """A folder holding one file, and a pending claim about it. Returns `(claim_id, asset_id)`.
-
-    `who` names the folder and therefore the person it proposes. It is a parameter because a root's
-    path is unique, so a test needing two questions in the queue cannot simply call this twice.
-    """
     root_id, top_id, folder_id = new_id(), new_id(), new_id()
     asset_id, claim_id = new_id(), new_id()
     key = who.casefold()
@@ -181,7 +154,6 @@ def seed_folder_with_a_claim(client: TestClient, *, who: str = "Nadia Vance") ->
 
 
 def seed_more_files(client: TestClient, claim_id: str, how_many: int) -> list[str]:
-    """More files in the claim's folder, each written in one statement: a folder of any size."""
     (where,) = read(
         db_path(client),
         "SELECT f.id AS folder_id, f.root_id, f.rel_path FROM folder_claims c"
@@ -211,7 +183,6 @@ def seed_more_files(client: TestClient, claim_id: str, how_many: int) -> list[st
 
 
 def seed_faces(client: TestClient, asset_ids: list[str], *, pile_id: str | None) -> None:
-    """One face in each of these files, in one group or in none."""
     write(
         db_path(client),
         [
@@ -226,8 +197,6 @@ def seed_faces(client: TestClient, asset_ids: list[str], *, pile_id: str | None)
 
 
 def odd_files_out(client: TestClient, claim_id: str, asset_id: str, how_many: int) -> list[str]:
-    """That many more files in the claim's folder, each with a face outside the group its first
-    file is in."""
     pile_id = new_id()
     write(
         db_path(client),
@@ -315,7 +284,6 @@ class TestTheList:
     def test_a_folder_with_more_odd_files_out_than_a_statement_binds_is_still_listed(
         self, client: TestClient
     ) -> None:
-        """The page asks about its covers and every odd file out, and a folder holds any number."""
         sign_in(client, "admin")
         claim_id, asset_id = seed_folder_with_a_claim(client)
         odd = odd_files_out(client, claim_id, asset_id, most_bound_values())
@@ -330,7 +298,6 @@ class TestTheList:
     def test_a_row_carries_the_first_odd_files_out_and_how_many_there_are(
         self, client: TestClient
     ) -> None:
-        """A card draws a few stills, so a row is not sent every file of its folder."""
         sign_in(client, "admin")
         claim_id, asset_id = seed_folder_with_a_claim(client)
         odd = sorted(odd_files_out(client, claim_id, asset_id, ODD_FIRST + 7))
@@ -342,7 +309,6 @@ class TestTheList:
         assert not set(row["art"]) & set(odd[ODD_FIRST:])
 
     def test_a_row_draws_no_face_from_a_file_in_hidden(self, client: TestClient) -> None:
-        """Its id is a face of a file the page doesn't show, and says there is one."""
         user_id = sign_in(client, "admin")
         claim_id, asset_id = seed_folder_with_a_claim(client)
         (odd,) = odd_files_out(client, claim_id, asset_id, 1)
@@ -383,16 +349,9 @@ class TestTheList:
         seed_folder_with_a_claim(client)
         body = client.get("/api/suggestions", params={"limit": 1, "offset": 1}).json()
         assert body["proposals"] == []
-        # The total still describes what this user may see, not what is left after the offset.
         assert body["total"] == 1
 
     def test_the_queue_can_be_opened_where_it_was_left(self, client: TestClient) -> None:
-        """`?from=` names a question to start at, instead of an offset.
-
-        The queue pages by whole rows, so how many cards fit depends on the size of the screen and
-        a page NUMBER means nothing in a link. Two questions, so a position that is not zero exists
-        to be asked for.
-        """
         sign_in(client, "admin")
         seed_folder_with_a_claim(client, who="Ada Lovelace")
         seed_folder_with_a_claim(client, who="Grace Hopper")
@@ -408,12 +367,6 @@ class TestTheList:
         assert anchored["total"] == every["total"], "anchoring narrows nothing"
 
     def test_an_anchor_that_has_been_answered_opens_the_top(self, client: TestClient) -> None:
-        """The ordinary case on a queue rather than an error: answering a question is exactly what
-        takes it off the list, so a link somebody sends is usually stale by the time it is opened.
-
-        And a claim that never existed gets the same answer as one this user may not be told
-        about, which is what stops the address being a way to ask which.
-        """
         sign_in(client, "admin")
         answered, _asset = seed_folder_with_a_claim(client, who="Ada Lovelace")
         seed_folder_with_a_claim(client, who="Grace Hopper")
@@ -429,12 +382,6 @@ class TestTheList:
 
 
 class TestWhatWasFiledWithoutAsking:
-    """Its own route rather than a field on the list, because the two are different things.
-
-    The list is outstanding work. This is work already done, and an empty list of questions with
-    a record of what was answered silently beside it is the whole point of having both.
-    """
-
     def test_a_library_nothing_was_filed_in_answers_with_an_empty_list(
         self, client: TestClient
     ) -> None:
@@ -448,12 +395,6 @@ class TestWhatWasFiledWithoutAsking:
     def test_what_a_pass_filed_comes_back_with_the_person_the_folder_and_the_count(
         self, client: TestClient
     ) -> None:
-        """The state a silent filing leaves behind, seeded the way this file seeds everything else.
-
-        Written as state rather than by driving a pass: a pass needs faces, and what this test is
-        about is the trip through HTTP: whether the row the service resolved arrives with its
-        three fields intact.
-        """
         sign_in(client, "admin")
         _, asset_id = seed_folder_with_a_claim(client)
         person_id, folder_id = new_id(), _folder_named(client, "Nadia Vance")
@@ -484,9 +425,6 @@ class TestWhatWasFiledWithoutAsking:
     def test_the_count_on_a_folders_row_is_that_folders_and_not_the_persons_whole_library(
         self, client: TestClient
     ) -> None:
-        """The row is a folder; a count grouped by person alone would carry the person's
-        library-wide total (a thousand on a folder of a hundred). A second folder filed under
-        the same person does not add to the first folder's number."""
         sign_in(client, "admin")
         _, here = seed_folder_with_a_claim(client)
         _, elsewhere = seed_folder_with_a_claim(client, who="Other Shoot")
@@ -521,8 +459,6 @@ class TestWhatWasFiledWithoutAsking:
         assert client.get("/api/suggestions/filed").status_code == 403
 
     def test_a_row_takes_its_folder_back_and_says_what_it_did(self, client: TestClient) -> None:
-        """A folder added before any record of it was written: its row carries the folder, and
-        Take back takes the person off the file the folder pass put them on, once."""
         sign_in(client, "admin")
         _, asset_id = seed_folder_with_a_claim(client)
         person_id, folder_id = new_id(), _folder_named(client, "Nadia Vance")
@@ -559,8 +495,6 @@ class TestWhatWasFiledWithoutAsking:
 
 
 class TestFilesShowingOtherPeople:
-    """Bryn Calloway, added by a folder to a file whose one face is named as Elina Sorrel."""
-
     ADDRESS = "/api/suggestions/showing-others"
 
     def seed(self, client: TestClient) -> tuple[str, str]:
@@ -644,10 +578,8 @@ class TestAnswering:
         assert applied["created"] is True
         assert applied["files"] == 1
         assert applied["alias"] is True
-        # There was no site above the folder, so no username was made and none was linked.
         assert applied["username_linked"] is False
 
-        # And it is gone from the list.
         assert client.get("/api/suggestions").json()["proposals"] == []
 
     def test_a_file_left_out_is_left_out(self, client: TestClient) -> None:
@@ -661,8 +593,6 @@ class TestAnswering:
     def test_rejecting_settles_it(self, client: TestClient) -> None:
         sign_in(client, "admin")
         claim_id, _ = seed_folder_with_a_claim(client)
-        # Answers with what it did and the record it wrote, rather than "queued": setting a
-        # folder aside starts no job, and the record is what the toast offers to take back.
         answered = client.post(f"/api/suggestions/{claim_id}/reject").json()
         assert answered["settled"] is True
         assert answered["decision_id"]
@@ -677,7 +607,6 @@ class TestAnswering:
         assert client.post(f"/api/suggestions/{NEVER_EXISTED}/reject").status_code == 404
 
     def test_an_ambiguous_name_is_refused_out_loud(self, client: TestClient) -> None:
-        """Two people answer to it, so confirming would have to guess, and it says so instead."""
         sign_in(client, "admin")
         claim_id, _ = seed_folder_with_a_claim(client)
         write(
@@ -696,15 +625,6 @@ class TestAnswering:
 
 
 class TestNamingAFolderByHand:
-    """The only way a MISS is ever written down.
-
-    Every other row in the claims table records something the reader produced: confirmed says it
-    was right, rejected says it was wrong. A folder the reader misread or walked straight past
-    writes no row at all, so without this the record fills with "you proposed X, wrong" and holds
-    not one "you missed Y". It cannot be added later: the corrections only exist if something wrote
-    them down as they were made.
-    """
-
     def _a_folder(self, client: TestClient) -> str:
         claim_id, _ = seed_folder_with_a_claim(client, who="Nadia Vance")
         found = read(db_path(client), "SELECT folder_id FROM folder_claims WHERE id = ?", claim_id)
@@ -721,16 +641,6 @@ class TestNamingAFolderByHand:
     def test_a_folder_can_be_named_as_a_SITE_rather_than_as_a_person(
         self, client: TestClient
     ) -> None:
-        """Naming a folder as a Site, and it is a different answer rather than a variation on the
-        first one: a folder of one site's downloads holds many people, one per file, so treating
-        the site's name as a person's would make a person called "RedGIFs" and file everybody's
-        clips under them.
-
-        Nothing is looked up for a site. `people_named` asks who a word already names, which is the
-        right question for a person and the wrong one for a Site, so the claim is written with
-        no person on it and handed to the same confirmation every other claim goes through, which is
-        what reads the people out of the filenames instead.
-        """
         sign_in(client, "admin")
         folder_id = self._a_folder(client)
 
@@ -752,8 +662,6 @@ class TestNamingAFolderByHand:
         ]
 
     def test_the_correction_is_recorded_as_one_a_person_made(self, client: TestClient) -> None:
-        """The reason matters as much as the row. A learned layer needs to tell the cases the
-        reader got right from the cases it never saw, and only this reason says the latter."""
         sign_in(client, "admin")
         folder_id = self._a_folder(client)
         client.post(f"/api/suggestions/folder/{folder_id}", json={"name": "Somebody Else"})
@@ -766,12 +674,6 @@ class TestNamingAFolderByHand:
         assert [(row["evidence"], row["state"]) for row in rows] == [("by_hand", "confirmed")]
 
     def test_a_name_that_is_no_name_is_refused(self, client: TestClient) -> None:
-        """`---` is a hundred and twenty characters short of the limit and is nobody.
-
-        The field only refuses an empty string, so anything made entirely of punctuation arrives
-        here looking like a name and is one once it is cleaned up. Written, it would be a person
-        with a blank name and a folder filed under them.
-        """
         sign_in(client, "admin")
         folder_id = self._a_folder(client)
 
@@ -783,8 +685,6 @@ class TestNamingAFolderByHand:
     def test_a_name_two_people_answer_to_is_a_question_rather_than_an_answer(
         self, client: TestClient
     ) -> None:
-        """Two people can share a spelling deliberately, and which was meant is not something this
-        may decide. It is the same refusal a confirmation gives, because it IS one."""
         sign_in(client, "admin")
         folder_id = self._a_folder(client)
         write(
@@ -809,9 +709,6 @@ class TestNamingAFolderByHand:
     def test_saying_yes_to_a_name_already_said_no_to_reopens_the_same_row(
         self, client: TestClient
     ) -> None:
-        """A correction of a correction. The folder has already made this claim in some state, so
-        there is nothing to add: the row is reopened rather than filed beside itself, or the
-        record would hold two answers to one question and no way to tell which is current."""
         sign_in(client, "admin")
         claim_id, _ = seed_folder_with_a_claim(client, who="Nadia Vance")
         folder_id = str(
@@ -848,8 +745,6 @@ class TestNamingAFolderByHand:
 def test_the_filenames_report_opens_where_the_page_was_for_a_username_that_is_gone(
     client: TestClient,
 ) -> None:
-    """The report keeps its page in its address. A username whose every filing was taken back is off
-    the list, and the answer is the page it was on, never the top."""
     sign_in(client, "admin")
     cases: tuple[tuple[str, dict[str, str | bool]], ...] = (("/api/suggestions/filenames", {}),)
     for address, params in cases:
@@ -861,8 +756,6 @@ def test_the_filenames_report_opens_where_the_page_was_for_a_username_that_is_go
 def test_a_no_on_a_username_with_nothing_filed_under_it_answers_no_files_and_no_record(
     client: TestClient,
 ) -> None:
-    """A second press, or a username that is not there, is an answer rather than an error, and the
-    press is an admin's: a guest is refused before anything is read."""
     sign_in(client, "guest")
     address = f"/api/suggestions/filenames/{NEVER_EXISTED}/undo"
     assert client.post(address).status_code == 403
@@ -877,7 +770,6 @@ def test_a_no_on_a_username_with_nothing_filed_under_it_answers_no_files_and_no_
 def test_the_filenames_report_without_a_place_opens_at_the_offset_asked_for(
     client: TestClient,
 ) -> None:
-    """No `from` in the address: the page is the one the offset names, with nothing to resume."""
     sign_in(client, "admin")
 
     answer = client.get("/api/suggestions/filenames", params={"offset": 3, "limit": 5})

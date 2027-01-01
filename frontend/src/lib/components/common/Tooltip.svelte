@@ -9,12 +9,8 @@
 		states: ['closed', 'open', 'with a shortcut']
 	} satisfies DesignEntry;
 
-	/* Whether the last press was a finger: a finger has no hover to take a label away, so its
-	   moves and the focus following it never show one. A key clears it. */
 	let fingerLast = false;
 
-	/* Whether the last key was one that closes a menu or a sheet, which hands focus back to the
-	   control it opened from: nobody came to it, and a label there would take the next Escape. */
 	let closedLast = false;
 	const CLOSES: ReadonlySet<string> = new Set(['Escape', 'Enter', ' ']);
 	if (typeof window !== 'undefined') {
@@ -35,11 +31,7 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * WHY NOT BITS-UI: it opens on `pointerenter`, and this one deliberately does not. An element
-	 * appearing under a still pointer fires enter, so a rebuilt control would be labelled with
-	 * nobody hovering. A short label on hover and keyboard focus; it labels, never explains.
-	 * */
+	/* WHY NOT BITS-UI: it opens on `pointerenter`, and this one deliberately does not. */
 	import { keyAt, keysFor } from '$lib/shell/shortcuts';
 	import type { Snippet } from 'svelte';
 	import { motion } from '$lib/shell/motion.svelte';
@@ -47,35 +39,18 @@
 	import { placeTip, windowRoom, type TipSide } from './tip-place';
 
 	interface Props {
-		/** The words, a few. Empty with no `detail`, no bubble opens. */
 		label: string;
-		/** A first word in its own colour ("Shared"); a prop, never markup in the label. */
 		lead?: string;
-		/** Let the detail be as wide as it needs, for a picture that cannot wrap. */
 		wide?: boolean;
-		/** Which colour the lead wears. */
 		tone?: 'share' | 'restrict' | 'both' | 'hidden';
-		/** Which side of the control to sit on. */
 		placement?: TipSide;
-		/** A heading above the words: what makes it a Hint. Set by `Hint` alone. */
 		heading?: string;
-		/**
-		 * A second line of markup (chips, marks, a swatch); never anything that can be operated.
-		 */
 		detail?: Snippet;
-		/** Fill the wrapper's width, for a control that stretches to its column. */
 		stretch?: boolean;
-		/**
-		 * Let the control be squeezed below its content, for one that ellipsizes; never a glyph.
-		 */
 		shrinks?: boolean;
-		/** The id of a shortcut this control answers to; its keys are looked up and appended. */
 		shortcut?: string;
-		/** Which of the shortcut's keys is this control's own, where one shortcut spans several. */
 		shortcutAt?: number;
-		/** Keep the label up on a press, for a control whose answer is the label ("Copied"). */
 		staysOnPress?: boolean;
-		/** Shown while true, whatever the pointer and focus do: a list row the keyboard highlighted. */
 		held?: boolean;
 		children: Snippet;
 	}
@@ -103,11 +78,9 @@
 	});
 
 	let open = $state(false);
-	/* Escape is this bubble's only while there is one, so a sheet around it still closes. */
 	const shown = $derived(open && (label !== '' || detail !== undefined));
 	let id = $props.id();
 
-	// Rendered into body so no scroller clips it, and placed from the control's rectangle.
 	let wrapEl: HTMLElement;
 	let bubbleEl = $state<HTMLElement | undefined>();
 	let x = $state(0);
@@ -117,7 +90,6 @@
 	let side = $state<TipSide>('top');
 	let arrow = $state(0);
 
-	/* Into body, or into the screen filling the window, asked at mount. */
 	function portal(node: HTMLElement) {
 		const filled = typeof document === 'undefined' ? null : document.fullscreenElement;
 		(filled ?? document.body).appendChild(node);
@@ -128,7 +100,6 @@
 		};
 	}
 
-	/* The window's title strip sits above this layer, so the usable top is its foot. */
 	function place() {
 		if (!wrapEl || !bubbleEl) return;
 		const b = bubbleEl.getBoundingClientRect();
@@ -140,8 +111,6 @@
 		placed = true;
 	}
 
-	/* A control scrolled out of sight takes its label with it: placed inside the window, the label
-	   would stand at the edge with nothing to point at. */
 	function watchAway(): () => void {
 		away = false;
 		if (typeof IntersectionObserver === 'undefined') return () => {};
@@ -152,18 +121,15 @@
 		return () => watch.disconnect();
 	}
 
-	// Kept in step with any scroll (capture phase) or resize while open.
 	$effect(() => {
 		if (!shown) {
 			placed = false;
 			return;
 		}
-		/* And when the words change, since the bubble is centred from its own width. */
 		void label;
 		void keys;
 		place();
 		const follow = () => place();
-		/* Escape dismisses one opened by a pointer too, wherever focus is. */
 		const escape = (event: KeyboardEvent) => {
 			if (event.key === 'Escape' && !held) hide();
 		};
@@ -179,10 +145,8 @@
 		};
 	});
 
-	/* A press takes the label away (capture phase), since what it opens fires no pointerleave.
-	   It shows on a pointer move, never on enter: a rebuilt control is born under a still hand. */
+	// quirk: A browser fires pointerenter on an element that appears under a still pointer
 
-	// The delay keeps a passing pointer quiet; focus gets none, being deliberate.
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	function show(delay: number) {
@@ -200,27 +164,22 @@
 		untrack(() => (holding ? show(0) : hide()));
 	});
 
-	/* A held label stays when the pointer goes: its owner lets go, on a press elsewhere or Escape. */
 	function onLeave() {
 		if (!held) hide();
 	}
 
-	/** What a press does: take the label away, unless the label is what the press is FOR. */
 	function onPress() {
 		if (staysOnPress) return;
 		hide();
 	}
 
-	/* A press on a greyed control opens nothing, and the label is its answer: why it is greyed. */
 	function onPointerPress(event: Event) {
 		const control = (event.target as HTMLElement | null)?.closest('button, input, textarea');
 		if (!control?.matches(':disabled')) onPress();
 	}
 
-	/** A pending check that focus really left, on its own timer. */
 	let leaving: ReturnType<typeof setTimeout> | undefined;
 
-	/* Hide once focus has really left: the clipboard fallback borrows focus and hands it back. */
 	function onFocusOut() {
 		clearTimeout(leaving);
 		leaving = setTimeout(() => {
@@ -229,9 +188,6 @@
 		}, 0);
 	}
 
-	/*
-	 * Focus shows it only from the keyboard (:focus-visible), not focus a closing panel restores.
-	 */
 	function onFocus(event: FocusEvent) {
 		if (fingerLast || closedLast) return;
 		const target = event.target as HTMLElement | null;
@@ -239,13 +195,11 @@
 		show(0);
 	}
 
-	// Cleared on unmount, or it fires against a component that is gone.
 	$effect(() => () => {
 		clearTimeout(timer);
 		clearTimeout(leaving);
 	});
 
-	/* A key that presses or opens the control takes the label away, as a click does. */
 	function pressedByKey(event: KeyboardEvent): boolean {
 		if (event.key === 'Enter' || event.key === ' ') return true;
 		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return false;
@@ -257,7 +211,6 @@
 			onPress();
 			return;
 		}
-		// Escape closes it without moving focus.
 		if (event.key === 'Escape' && shown) {
 			event.stopPropagation();
 			hide();
@@ -265,7 +218,6 @@
 	}
 </script>
 
-<!-- The wrapper anchors the bubble and catches hover and focus; it is not a widget. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
 	class="wrap"
@@ -314,7 +266,6 @@
 </span>
 
 <style>
-	/* A picture cannot wrap: see `wide`. */
 	.detail.wide {
 		max-inline-size: none;
 	}
@@ -327,19 +278,16 @@
 		max-inline-size: 32ch;
 	}
 
-	/* No first line, so no gap above. */
 	.detail.alone {
 		margin-block-start: 0;
 	}
 
-	/* The keys, quieter, in the data face. */
 	.keys {
 		margin-inline-start: var(--space-2);
 		color: var(--sift-ink-3);
 		font: var(--text-data);
 	}
 
-	/* See `shrinks`: only the minimum. */
 	.wrap {
 		position: relative;
 		display: inline-flex;
@@ -354,7 +302,6 @@
 		min-inline-size: 0;
 	}
 
-	/* Inline, it would take the width of its words whatever holds it. */
 	.wrap.shrinks {
 		max-inline-size: 100%;
 	}
@@ -364,13 +311,10 @@
 		width: 100%;
 	}
 
-	/* A box of its own line: inline, several in a row are measured side by side, and a menu that
-	   fits its rows comes out as wide as all of them together. */
 	.wrap.stretch {
 		display: flex;
 	}
 
-	/* Hidden until placed, or it flashes at the top-left. */
 	.lead[data-tone='share'] {
 		color: var(--sift-ok);
 	}
@@ -383,7 +327,6 @@
 		color: var(--sift-warn);
 	}
 
-	/* Hidden is ordinary, not an alarm: plain ink, the same weight. */
 	.lead[data-tone='hidden'] {
 		color: var(--sift-ink);
 	}
@@ -392,7 +335,6 @@
 		position: fixed;
 		z-index: var(--z-tooltip);
 		width: max-content;
-		/* Wide enough to read a long filename, wrapping; min() keeps it inside a phone. */
 		max-width: min(52ch, calc(100vw - var(--space-8)));
 		overflow-wrap: anywhere;
 		padding: var(--space-1) var(--space-2);
@@ -402,12 +344,10 @@
 		box-shadow: var(--elev-2);
 		color: var(--sift-ink);
 		font: var(--text-label);
-		/* It labels the thing under the pointer; it must never be the thing under the pointer. */
 		pointer-events: none;
 		visibility: hidden;
 	}
 
-	/* A Hint: its heading on its own line, the sentence quieter and narrower than a label. */
 	.bubble.hint {
 		max-width: min(30ch, calc(100vw - var(--space-8)));
 		padding: var(--space-2) var(--space-3);
@@ -423,13 +363,11 @@
 		font: var(--text-h3);
 	}
 
-	/* Rises in, leaves immediately: a press usually removes it. */
 	.bubble.placed {
 		visibility: visible;
 		animation: rise var(--dur-fast) var(--ease);
 	}
 
-	/* Reduced motion drops the fade, not the tooltip. */
 	:global(:root[data-motion='reduce']) .bubble.placed {
 		animation: none;
 	}

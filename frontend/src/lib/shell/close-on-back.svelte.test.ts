@@ -1,5 +1,3 @@
-/* Back closes the newest open layer and nothing under it, at a phone's width, where the browser
- * says so; anywhere else it stays the page's. */
 import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +7,6 @@ import { hasCloseWatcher, pressBack, watching } from './close-watcher.fixtures';
 
 let stops: (() => void)[] = [];
 
-/** A layer drawn by a component of its own, open or shut by `state.open`. */
 function layer(open: boolean, close?: (state: { open: boolean }) => void) {
 	const state = $state({ open });
 	const closed = vi.fn(() => (close ? close(state) : void (state.open = false)));

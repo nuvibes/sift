@@ -19,7 +19,6 @@ import whole_runs
 
 
 def not_passed(repository: str, commit: str, ask: whole_runs.Ask | None = None) -> str | None:
-    """What stands against `commit`, in a sentence, or None when its tree passed."""
     ask = ask or whole_runs.ask_github
     tree = (ask(f"repos/{repository}/git/commits/{commit}") or {}).get("tree")
     sha = tree.get("sha") if isinstance(tree, dict) else None

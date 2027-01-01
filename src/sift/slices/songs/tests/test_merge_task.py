@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large merge of songs answers at its press and is carried out by a task: the songs going are
-marked and recorded in one short write, their files move a paced page per write, and a run cut
-short between two pages is finished by the next from the mark."""
 
 from __future__ import annotations
 
@@ -52,14 +49,12 @@ class _Reindexed:
 
 @pytest.fixture
 def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pages of `PAGE`, whatever a write takes on a busy machine: no hold is over this target."""
     monkeypatch.setattr(merge_task, "PagePacer", partial(PagePacer, target_ms=math.inf))
     monkeypatch.setattr(merge_task, "PAGE_FIRST", PAGE)
     monkeypatch.setattr(merge_task, "PAGE_MOST", PAGE)
 
 
 async def _two_songs(temp_db: Database) -> tuple[SongService, Actor, str, str]:
-    """A song on seven files with a recording and a note, a bare one, and the admin."""
     admin = await create_user(temp_db, Role.ADMIN)
     service = SongService(temp_db)
     going = await service.create("Going Song", by_user=admin.id)
@@ -85,11 +80,9 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
 
     weighed = await merge_task.begin(temp_db, service, into=kept, going=[going], actor=actor)
 
-    # The press: weighed, marked and recorded, with nothing moved yet.
     assert weighed is not None and len(weighed.files) == FILES
     assert await merging.touching(temp_db, SONG, [going])
     assert await merging.touching(temp_db, SONG, [kept])
-    # A merge of songs is nobody else's to carry out.
     assert await merging.survivors(temp_db, SONG) == [kept]
     assert await merging.survivors(temp_db, "person") == []
     assert await count_of(temp_db, _MERGED) == 1
@@ -99,8 +92,6 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     writes.fail_at = 3
     with pytest.raises(RuntimeError):
         await merge_task.carry_out(temp_db, kept, moved=_nothing)
-    # Two pages landed, each its own write, each file's Music field with it; the song going is
-    # still there, and still marked.
     assert await count_of(temp_db, _ON, (going,)) == FILES - 2 * PAGE
     assert await count_of(temp_db, _FIELD, ("Kept Song",)) == 2 * PAGE
     assert await count_of(temp_db, _SONGS, (going,)) == 1
@@ -114,7 +105,6 @@ async def test_a_large_merge_moves_a_page_a_write_and_a_run_cut_short_is_finishe
     now = await service.get(kept)
     assert now is not None and (now.recording_id, now.notes) == ("rec-9", "Sung live")
     assert await count_of(temp_db, _MARKS) == 0
-    # Recorded once, at the press, however many runs it took.
     assert await count_of(temp_db, _MERGED) == 1
     assert await merge_task.carry_out(temp_db, kept, moved=_nothing) == 0
 
@@ -129,7 +119,6 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
     merge_task.register(database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
     await merge_task.begin(temp_db, service, into=kept, going=[going], actor=actor)
 
-    # No task holds the merge: a start, or a press that finds it, hands it to one, once.
     assert await merge_task.resume(job_queue, temp_db) == 1
     assert await merge_task.resume(job_queue, temp_db) == 0
     job = await job_queue.claim("worker")
@@ -164,7 +153,6 @@ async def test_sift_stopping_hands_the_merge_back_between_two_pages(
     with pytest.raises(JobCanceled):
         await merge_task.run(context, database=temp_db, service=service, reindexer=reindexed)  # type: ignore[arg-type]
 
-    # One page moved, the mark stands, and the task is back in the line to finish it.
     assert await count_of(temp_db, _ON, (going,)) == FILES - PAGE
     assert await count_of(temp_db, _MARKS) == 1
     assert await job_queue.is_live(merge_task.MERGE_SONGS, {"keeping": kept})
@@ -187,7 +175,6 @@ async def test_a_song_gone_part_way_takes_its_mark_and_a_survivor_gone_frees_the
     await merge_task.begin(temp_db, service, into=other.id, going=[kept], actor=actor)
     await temp_db.execute("DELETE FROM songs WHERE id = ?", (other.id,))
 
-    # Nothing is merged into nothing: the mark comes off and the song going is as it was.
     assert await merge_task.carry_out(temp_db, other.id, moved=_nothing) == 0
     assert await count_of(temp_db, _MARKS) == 0
     assert await count_of(temp_db, _SONGS, (kept,)) == 1
@@ -230,7 +217,6 @@ def test_a_large_merge_answers_with_its_task_and_the_song_going_is_offered_nowhe
         handed.append(keeping)
         return "the-task"
 
-    # The task is held back, so the merge stays under way while the screens are asked.
     monkeypatch.setattr(merge_task, "start", held)
 
     answer = client.post("/api/songs/merge", json={"songs": [going], "into": kept})
@@ -243,7 +229,6 @@ def test_a_large_merge_answers_with_its_task_and_the_song_going_is_offered_nowhe
     assert client.get(f"/api/songs/{going}").status_code == 404
     again = client.post("/api/songs/merge", json={"songs": [going], "into": other})
     assert again.status_code == 404
-    # The survivor is part of the merge too: nothing folds it away while its files still move.
     onward = client.post("/api/songs/merge", json={"songs": [kept], "into": other})
     assert onward.status_code == 409
     assert onward.json()["detail"] == merging.STILL_MERGING

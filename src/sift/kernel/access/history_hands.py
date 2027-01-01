@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The User who put a thing on files, read for a page that counts its links by day.
-
-A link row a person wrote records no User, only that no task did. The act beside it does, with
-every file it moved, so a day's count is one User's where their acts that day name as many files.
-"""
 
 from __future__ import annotations
 
@@ -18,8 +13,6 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
 
-# From the thing's own acts, each sought by what it names: asked of the acts, SQLite would start at
-# every file any of them names, or at all of them.
 _HANDS_SQL = """
 SELECT unixepoch(d.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
        COALESCE(d.user_id, d.actor_id) AS user_id,
@@ -34,7 +27,6 @@ SELECT unixepoch(d.decided_at, 'unixepoch', 'localtime') / 86400 AS day,
 """
 _ITSELF = "SELECT :kind AS kind, :subject AS id"
 _HANDS = splice(_HANDS_SQL, THINGS=_ITSELF)
-#: A file goes under a Site by its username, so the act names either.
 _HANDS_ON_A_SITE = splice(
     _HANDS_SQL,
     THINGS=splice(
@@ -46,13 +38,9 @@ _HANDS_ON_A_SITE = splice(
 
 @dataclass(frozen=True, slots=True)
 class Hands:
-    """The one User whose acts account for a day's links, by day."""
-
     days: Mapping[int, tuple[Actor, str | None, int]] = field(default_factory=dict)
 
     def of(self, row: Counted) -> tuple[Actor, str | None] | None:
-        """Who put the thing on this group of files, or None where a task did, the record names
-        nobody, or several Users share the day."""
         if row["source"] is not None or row["day"] is None:
             return None
         found = self.days.get(int(row["day"]))
@@ -69,8 +57,6 @@ async def linked_by_hand(
     *,
     recorded: bool,
 ) -> Hands:
-    """Who put a page's thing on its files, a read for the page and only where a counted row names
-    no task."""
     if not recorded or all(row["source"] is not None for row in rows):
         return Hands()
     found = await database.fetch_all(

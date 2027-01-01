@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture on Insights is addressed the way its own wall addresses it, token and all.
-
-The token is held to the server's own check (`names_its_cover`), so the address Insights draws is
-one the cover route answers with a week-long keep, and a token naming another picture is not.
-"""
 
 from __future__ import annotations
 
@@ -38,8 +33,6 @@ def asked(address: str) -> Request:
 
 
 def test_every_kind_a_card_pictures_has_an_address() -> None:
-    """A recap's picture is tokened by the address its kind is served at, so a kind with no address
-    would leave its picture bare and unreadable."""
     from sift.slices.insights.naming import _COVERED
 
     assert all(cover_of(kind, "x") is not None for kind in _COVERED.values())
@@ -58,7 +51,6 @@ def test_every_kind_a_card_pictures_has_an_address() -> None:
 def test_a_cover_token_is_the_one_its_route_keeps(chosen: ChosenCover) -> None:
     address = f"/api/people/p-1/cover?v={cover_token(STAMP, chosen)}"
     assert names_its_cover(asked(address), chosen, stamp=STAMP)
-    # Another picture behind the same address is not promised the keep.
     other = ChosenCover(asset_id="a-2", at_ms=chosen.at_ms, frame=chosen.frame)
     assert not names_its_cover(asked(address), other, stamp=STAMP)
 
@@ -97,8 +89,6 @@ async def test_a_person_s_picture_is_addressed_as_its_wall_keeps_it(
 
 
 class _OneFile:
-    """The two reads `known` asks about a file, answering with one view."""
-
     def __init__(self, view: AssetView) -> None:
         self.view = view
 
@@ -153,6 +143,4 @@ async def test_an_opened_recap_s_pictures_carry_the_readers_token(
     )
     tokened = f"{bare}?v={cover_token(admin.cache_stamp, chosen)}"
     assert (mine.cover, mine.rows[0].cover) == (tokened, tokened)
-    # A thing this reader may not see is never asked about: its address stays bare, answered
-    # the careful way, as any address without a token is.
     assert (theirs.cover, theirs.rows[0].cover) == (bare, bare)

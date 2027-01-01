@@ -1,11 +1,3 @@
-/* The arithmetic behind the editor's gestures.
- *
- * The gestures themselves belong in a browser: a handle dragged by a person is a pointer, an
- * element and a layout, and no unit test settles any of that. What they MEAN is all here, and all
- * of it fails silently rather than loudly when it is wrong: a crop that comes out of the wrong part
- * of the picture is still a picture, and a rectangle that stops following a turn still looks like a
- * rectangle.
- */
 import { describe, expect, it } from 'vitest';
 import {
 	FACING_FORWARD,
@@ -50,20 +42,12 @@ describe('which way round the picture is', () => {
 	});
 
 	it('reverses the turns already made when a mirror is pressed', () => {
-		// The one that is easy to get wrong. Turning right and THEN mirroring leaves the picture
-		// where mirroring and then turning LEFT leaves it. So a mirror has to flip the direction
-		// of what has already been done, or the next press of "turn right" goes the way the person
-		// did not expect.
 		expect(mirroredAcross(turnedRight(FACING_FORWARD))).toEqual(
 			turnedLeft(mirroredAcross(FACING_FORWARD))
 		);
 	});
 
 	it('reaches exactly eight states and never a ninth', () => {
-		// Every sequence of the four buttons, walked until nothing new turns up. Eight is the whole
-		// of what a picture can be put through by turning and mirroring it, and every one of them is
-		// reachable: a ninth would be a state the server has no way of being told about, and seven
-		// would be a button that cannot get somewhere.
 		const presses = [turnedRight, turnedLeft, mirroredAcross, mirroredDown];
 		const name = (facing: Facing) => `${facing.quarters}${facing.mirrored}`;
 		const seen = new Map<string, Facing>([[name(FACING_FORWARD), FACING_FORWARD]]);
@@ -104,8 +88,6 @@ describe('a rectangle travels with the picture', () => {
 	const BOX: Box = { left: 10, top: 20, width: 100, height: 50 };
 
 	it('comes back to itself after four turns', () => {
-		// The failure this catches is a rectangle that drifts a few pixels each turn, which looks
-		// like nothing at all until somebody turns a photograph twice.
 		let box = BOX;
 		let frame = FRAME;
 		for (let each = 0; each < 4; each += 1) {
@@ -135,8 +117,6 @@ describe('a rectangle travels with the picture', () => {
 	});
 
 	it('keeps the whole picture whole through every one of them', () => {
-		// Somebody who has cropped nothing and turns the picture has still cropped nothing, and a
-		// rectangle that is a pixel short of the whole is a crop nobody asked for.
 		const whole = wholeOf(FRAME);
 		const turned = { width: FRAME.height, height: FRAME.width };
 		expect(isWhole(boxTurnedRight(whole, FRAME), turned)).toBe(true);
@@ -178,8 +158,6 @@ describe('dragging a handle', () => {
 	});
 
 	it('stops rather than turning the rectangle inside out', () => {
-		// Dragged past the far side, an unclamped rectangle gets a negative width, which reads as
-		// it jumping somewhere else on screen, and produces numbers the server has to refuse.
 		const crossed = dragged(BOX, 'e', { x: 0, y: 0 }, FRAME);
 		expect(crossed.width).toBe(SMALLEST);
 		expect(crossed.left).toBe(BOX.left);
@@ -202,8 +180,6 @@ describe('dragging a handle', () => {
 
 describe('dragging the corner of the whole picture', () => {
 	it('never makes it bigger than it already is', () => {
-		// Enlarging adds no detail and the server refuses it, so the handle stops rather than the
-		// refusal arriving afterwards.
 		expect(resizedTo(5000, FRAME)).toBe(FRAME.width);
 	});
 
@@ -218,9 +194,6 @@ describe('dragging the corner of the whole picture', () => {
 
 describe('where a handle sits', () => {
 	it('is pulled inside the rectangle at every edge and corner', () => {
-		// Straddling the edge, a handle on a rectangle covering the whole picture hangs half of
-		// itself over the frame, where the frame's own clipping takes it. And that is the state
-		// the panel opens in.
 		expect(gripShift('nw')).toEqual({ x: '0', y: '0' });
 		expect(gripShift('se')).toEqual({ x: '-100%', y: '-100%' });
 		expect(gripShift('ne')).toEqual({ x: '-100%', y: '0' });
@@ -236,11 +209,6 @@ describe('where a handle sits', () => {
 });
 
 describe('a rectangle is whole pixels', () => {
-	/* The one that would let nothing be saved at all. A pointer moves in the pixels of a screen
-	   and the rectangle is measured in the pixels of the picture, so all but a few drags land on
-	   a fraction. And a fractional edge is refused by the shape check, which the panel can
-	   only report as being unable to work out what the edit would do. Fixtures that all divide
-	   exactly would notice nothing. */
 	const TALL = { width: 450, height: 800 };
 
 	it('rounds an edge dragged to a fraction of a pixel', () => {
@@ -254,7 +222,6 @@ describe('a rectangle is whole pixels', () => {
 	});
 
 	it('keeps a rounded edge inside the picture', () => {
-		// Rounding a number already at the far edge is exactly what would push it over.
 		const box = dragged(wholeOf(TALL), 'se', { x: 449.7, y: 799.8 }, TALL);
 		expect(box.left + box.width).toBeLessThanOrEqual(TALL.width);
 		expect(box.top + box.height).toBeLessThanOrEqual(TALL.height);
@@ -288,7 +255,6 @@ describe('a rectangle held to a shape', () => {
 	});
 
 	it('makes the rectangle smaller rather than push it off the picture', () => {
-		// A square asked for at the bottom edge, where there is only 200 left to grow into.
 		const box = shaped({ left: 0, top: 1000, width: 900, height: 200 }, 'e', WIDE, 1);
 		expect(box.top + box.height).toBeLessThanOrEqual(WIDE.height);
 		expect(box.width).toBe(200);
@@ -296,7 +262,6 @@ describe('a rectangle held to a shape', () => {
 
 	it('grows away from the handle when the handle is a far corner', () => {
 		const box = shaped({ left: 400, top: 300, width: 600, height: 100 }, 'nw', WIDE, 1);
-		// The bottom right corner is where it was; the top left is what moved.
 		expect(box.left + box.width).toBe(1000);
 		expect(box.top + box.height).toBe(400);
 		expect(box.width).toBe(box.height);

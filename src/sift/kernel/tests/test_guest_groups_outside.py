@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest outside a group learns nothing of it: against a twin library where the group and what
-it was given do not exist, every read answers the same and takes the same statement steps."""
 
 from __future__ import annotations
 
@@ -10,7 +8,6 @@ from typing import Any, cast
 
 import pytest
 
-# Imported for the tables the stored counts are kept over, as every install has them.
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
@@ -29,7 +26,6 @@ Read = Callable[[Repository, Viewer], Awaitable[object]]
 
 
 def _reads(world: World, names: dict[str, str]) -> dict[str, Read]:
-    """The walls and counts a guest's screens read, and each name and id a guest could try."""
 
     async def files(reads: Repository, viewer: Viewer) -> object:
         page = await reads.visible_assets(viewer, limit=50)
@@ -109,7 +105,6 @@ async def _asked(path: Path, viewer: Viewer, read: Read) -> tuple[int, object]:
 async def _library(
     path: Path, content: ContentStore, built: World, users: tuple[str, str, str]
 ) -> tuple[Database, Repository]:
-    """One library of the same rows and users; the guest outside holds one person themselves."""
     database = Database(path)
     await database.connect()
     await database.initialize_schema()
@@ -132,10 +127,6 @@ async def _name(database: Database, table: str, thing: str) -> str:
 async def test_a_guest_outside_a_group_reads_the_same_content_counts_and_steps_as_without_it(
     content_store: ContentStore, tmp_path: Path
 ) -> None:
-    """Three libraries of the same rows. One has the group. In one its two guests were given the
-    same things themselves and no group exists: every read of the guest outside answers the same
-    in the same steps, so a group tells nothing a plain share would not. In one nobody else was
-    given anything: every read answers the same, content and counts."""
     built = World(**{name: new_id() for name in World.__slots__})
     outside, first, second = users = (new_id(), new_id(), new_id())
     grouped, access = await _library(tmp_path / "grouped.sqlite3", content_store, built, users)
@@ -156,7 +147,6 @@ async def test_a_guest_outside_a_group_reads_the_same_content_counts_and_steps_a
             assert await access.give_group(group.id, kind, thing, effect) == sorted([first, second])
             for user in (first, second):
                 await plain.grant(kind, thing, user, effect)
-        # The group reaches its own guests, or the comparison below would prove nothing.
         inside = Viewer(id=first, role=Role.GUEST)
         files = (built.solo, built.twin, built.loose)
         assert len(await access.visible_of(inside, files)) > 0
@@ -175,7 +165,6 @@ async def test_a_guest_outside_a_group_reads_the_same_content_counts_and_steps_a
             assert with_group[0] > 0, name
             compared += 1
         assert compared == 9
-        # Taken out, a guest reads what the guest outside reads of the group's things: nothing.
         await access.take_out_of_group(group.id, [first])
         assert not await access.visible_of(inside, files)
     finally:

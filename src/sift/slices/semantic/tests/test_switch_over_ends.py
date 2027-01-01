@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A switch-over ends by itself: on the real queue, from an import, a check, a start and a press.
-
-Every job runs through the worker pool with the handlers the app registers, on a clock the test
-moves past each settle, so what follows what is the queue's own answer.
-"""
 
 from __future__ import annotations
 
@@ -35,8 +30,6 @@ DAY = 24 * 3600
 
 
 class Library:
-    """A library part way through a switch-over, with the queue and the workers of the app."""
-
     def __init__(
         self, wired: Wired, database: Database, content: ContentStore, clock: FakeClock
     ) -> None:
@@ -69,7 +62,6 @@ class Library:
         )
 
     async def finished_long_ago(self, *job_types: str) -> None:
-        """Rows of tasks that ran days ago, as a pass that ended leaves them."""
         for job_type in job_types:
             job_id = await self.queue.enqueue(job_type, {})
             await self.database.execute(
@@ -79,7 +71,6 @@ class Library:
             )
 
     async def run(self) -> None:
-        """Every job that comes due, until none is left."""
         pool = WorkerPool(self.queue, concurrency=2, poll_interval=0.01, watchdog=False)
         await pool.start()
         try:
@@ -105,7 +96,6 @@ class Library:
         return str((await self.ran(jobs.SEMANTIC_SWITCH_CHECK))[-1]["note"])
 
     async def has(self, asset_id: str) -> tuple[bool, bool]:
-        """Whether the old and the new set have described this file."""
         old = await self.records.described(asset_id, COMPACT)
         return old is not None, await self.records.described(asset_id, STANDARD) is not None
 
@@ -117,7 +107,6 @@ async def library(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Library:
-    # The new models are on this device already: no walk downloads anything.
     monkeypatch.setattr(weights, "download_bytes", lambda *_: 0)
     return Library(wired, temp_db, content_store, FakeClock())
 
@@ -126,8 +115,6 @@ async def library(
 async def ids(
     library: Library, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> list[str]:
-    """Five files the old set described, `still.jpg` then `still1.jpg` and on, and the switch-over
-    begun."""
     made = await files(content_store, settings, tmp_path, 5)
     await library.described(*made)
     await library.service.begin_switch()
@@ -138,9 +125,6 @@ async def ids(
 async def test_a_library_left_part_way_is_finished_by_its_next_start(
     library: Library, ids: list[str]
 ) -> None:
-    """Records of files that are gone, files lacking the new set, every task finished days ago
-    and nothing of the pass remembered: the start queues the walk, each file that is there is
-    described, and the switch happens with the gone ones counted apart."""
     for asset_id in ids[:2]:
         await library.gone(asset_id)
     walk, beside, check = (
@@ -175,8 +159,6 @@ async def test_files_imported_during_the_switch_over_are_described_once_with_the
     settings: Settings,
     tmp_path: Path,
 ) -> None:
-    """The import describes with the new set alone, and asks for the look that ends the switch-over:
-    one look for the batch, and no task of the switch-over's own for any of them."""
     await library.finished_long_ago(jobs.SEMANTIC_SWITCH)
     library.refusing.add("still1.jpg")
     new = await files(content_store, settings, tmp_path, 4, first=10)
@@ -187,7 +169,6 @@ async def test_files_imported_during_the_switch_over_are_described_once_with_the
 
     assert [await library.has(one) for one in new] == [(False, True)] * 4
     assert len(await library.ran(jobs.SEMANTIC_DESCRIBE_BESIDE)) == len(ids)
-    # One look for the four imports and one for the files it handed out.
     assert len(await library.ran(jobs.SEMANTIC_SWITCH_CHECK)) == 2
     assert await library.service.library_set() == UNDER_WAY, "one file is still to describe"
 
@@ -208,7 +189,6 @@ async def test_an_import_asks_for_nothing_with_no_switch_over_under_way(
 async def test_a_switch_describes_a_library_no_set_described(
     library: Library, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """It switched at once, with every file described by neither set, and said they all were."""
     made = await files(content_store, settings, tmp_path, 3)
     await library.service.begin_switch()
 
@@ -239,8 +219,6 @@ async def test_no_number_of_walks_strands_a_file_that_can_be_described(
     settings: Settings,
     tmp_path: Path,
 ) -> None:
-    """However often the library was walked for a file that would not open, a file that came
-    after is described all the same."""
     library.refusing.add("still1.jpg")
     for _ in range(4):
         await jobs.ask_for_walk(library.queue, library.service, requested_by="somebody")
@@ -262,8 +240,6 @@ async def test_no_number_of_walks_strands_a_file_that_can_be_described(
 async def test_a_file_read_again_since_the_old_set_described_it_is_handed_out(
     library: Library, ids: list[str]
 ) -> None:
-    """Its old description is out of date and it lacks the new set: waiting for the old set to
-    describe it first would leave the switch-over behind a press."""
     await library.database.execute(
         "UPDATE assets SET probed_at = probed_at + 3600 WHERE id = ?", (ids[0],)
     )
@@ -277,7 +253,6 @@ async def test_a_file_read_again_since_the_old_set_described_it_is_handed_out(
 async def test_a_file_that_fails_every_time_is_tried_once_a_walk_and_again_at_a_start(
     library: Library, ids: list[str]
 ) -> None:
-    """It holds the switch, as its description would leave search; no walk follows for it alone."""
     library.refusing.add("still1.jpg")
     await jobs.ask_for_walk(library.queue, library.service, requested_by=None)
     await library.run()
@@ -289,13 +264,11 @@ async def test_a_file_that_fails_every_time_is_tried_once_a_walk_and_again_at_a_
     reach = await library.content.reach_of(ids, VerdictProduct.MEANING)
     assert sorted(reach.values()) == ["open"] * 4 + ["tried"]
 
-    # Another look finds nothing untried and walks nothing.
     walks = len(await library.ran(jobs.SEMANTIC_SWITCH))
     await library.queue.enqueue_when_settled(jobs.SEMANTIC_SWITCH_CHECK)
     await library.run()
     assert len(await library.ran(jobs.SEMANTIC_SWITCH)) == walks
 
-    # The next start tries it once more, and this time it opens.
     library.refusing.clear()
     assert await jobs.resume(library.queue, library.service)
     await library.run()
@@ -332,8 +305,6 @@ async def test_a_cancel_holds_the_switch_over_until_a_press_however_long_ago(
     settings: Settings,
     tmp_path: Path,
 ) -> None:
-    """No start, import or check walks over it, also once the canceled tasks have left the
-    queue's records, and a file imported meanwhile is found by a search; Run now ends it."""
     walk = await library.queue.enqueue(jobs.SEMANTIC_SWITCH, {})
     await library.database.execute(
         "UPDATE jobs SET state = 'done', started_at = created_at WHERE id = ?", (walk,)
@@ -379,8 +350,6 @@ async def test_run_now_walks_a_switch_over_nothing_is_queued_for(
 async def test_a_switch_over_nobody_pressed_for_describes_nothing_by_itself(
     library: Library, ids: list[str]
 ) -> None:
-    """A library brought forward with both sets on record has no walk behind it: describing all
-    of it again is a person's to start."""
     assert not await jobs.resume(library.queue, library.service)
     await library.queue.enqueue_when_settled(jobs.SEMANTIC_SWITCH_CHECK)
     await library.run()
@@ -392,8 +361,6 @@ async def test_a_switch_over_nobody_pressed_for_describes_nothing_by_itself(
 async def test_nothing_is_walked_while_smart_search_cannot_run(
     library: Library, ids: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each file's task would describe nothing and say so to nobody, and the look after them
-    would walk the library again."""
 
     async def stopped() -> Readiness:
         return Readiness(
@@ -435,7 +402,6 @@ async def test_what_keeps_a_file_from_a_pass_is_told_apart(
         fine: "open",
     }
     assert await library.content.reach_of([], meaning) == {}
-    # Handed out: the tried one only when a start or a person asks, the unread one once read.
     page = await library.service.beside_page(after="", limit=10)
     assert sorted(page[0]) == sorted([tried, fine])
     page = await library.service.beside_page(after="", limit=10, again=False)

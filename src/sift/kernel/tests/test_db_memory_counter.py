@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A process runs SQLite without its memory counter, or says why it could not."""
 
 from __future__ import annotations
 
@@ -78,7 +77,6 @@ def test_a_library_that_is_not_the_one_in_use_is_left_alone() -> None:
 
 
 def _a_library_holding(*held: int, says: int = 0) -> SimpleNamespace:
-    """A stand-in answering `held` for the memory it holds, one figure an asking."""
     figures = iter(held)
 
     def used() -> int:
@@ -87,7 +85,6 @@ def _a_library_holding(*held: int, says: int = 0) -> SimpleNamespace:
     def answered(*_: object) -> int:
         return says
 
-    # A plain function carries the attributes `switch_off` sets on the library's own.
     return SimpleNamespace(
         sqlite3_memory_used=used,
         sqlite3_config=answered,

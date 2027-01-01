@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stash-box address the public-only rule refuses: refused when it is added, and said in a
-sentence when a connection to it is refused."""
 
 from __future__ import annotations
 
@@ -24,8 +22,6 @@ A_BOX = Box(id="box-1", name="StashDB", endpoint="https://stashdb.example/graphq
 
 
 class _Refusing:
-    """A session whose every connection the guard refuses, as the real connector does."""
-
     def _refuse(self, url: str, **_: Any) -> Any:
         raise UrlRejected("private", reason="private_address")
 

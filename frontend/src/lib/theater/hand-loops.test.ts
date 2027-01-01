@@ -1,6 +1,3 @@
-/* Open in Theater on a wall of Loops: the verb keeps its place and words, and its press hands the
- * Loops themselves. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({ goto: vi.fn() }));

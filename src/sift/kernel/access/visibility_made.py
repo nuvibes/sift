@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which triggers a build of Sift wrote: a digest of their text, kept when they are made.
-
-A library whose triggers differ from this build's, but are exactly the set a build wrote last, kept
-its counts with triggers that build trusted: the triggers are rewritten and nothing is rebuilt. A
-set no build wrote (edited by hand, or written by something else) rebuilds every stored answer.
-"""
 
 from __future__ import annotations
 
@@ -36,22 +30,18 @@ async def _digest(connection: Connection) -> str:
 
 
 async def record(connection: Connection) -> None:
-    """After the triggers are made: their digest kept as the set a build wrote."""
     await connection.execute(CREATE)
     await connection.execute(_KEPT, (await _digest(connection),))
 
 
 async def drop(connection: Connection, names: list[str]) -> None:
-    """Triggers by name, as read from the schema: each quoted as an identifier."""
     for name in names:
         quoted = '"' + name.replace('"', '""') + '"'
-        # An identifier read from the schema, quoted; no value reaches the text.
         # nosemgrep: sift-no-string-built-sql
         await connection.execute("DROP TRIGGER IF EXISTS " + quoted)
 
 
 async def by_a_build(connection: Connection) -> bool:
-    """Whether the triggers present are exactly the set a build last wrote."""
     await connection.execute(CREATE)
     kept = next(iter(await connection.execute_fetchall(_READ)), None)
     return kept is not None and str(kept[0]) == await _digest(connection)

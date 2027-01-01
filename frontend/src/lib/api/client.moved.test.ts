@@ -3,13 +3,6 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, fetchInSession, onSessionMoved, setCsrfToken } from './client';
 
-/*
- * GIVING THE PASSWORD AGAIN MOVES THE SESSION TO A NEW TOKEN. The cookie changes, the old one is
- * dead immediately, and the new CSRF token comes in the `Sift-Csrf` header. A request already on its
- * way with the old cookie is answered 401; it is asked once more with the new token rather than
- * sending the page to the sign-in screen. Safe for a write: a 401 means the server did nothing.
- */
-
 const originalFetch = globalThis.fetch;
 
 let wentTo: string[] = [];
@@ -36,7 +29,6 @@ function answer(status: number, headers: Record<string, string> = {}): Response 
 		: new Response('{}', { status, headers: { 'content-type': 'application/json', ...headers } });
 }
 
-/** The session-ended 401, which is the one that sends a page to the sign-in screen. */
 const SIGNED_OUT = { 'www-authenticate': 'Session' };
 
 interface Held {
@@ -45,7 +37,6 @@ interface Held {
 	answer: (response: Response) => void;
 }
 
-/** A fetch whose every answer is given by the test, in the order the test chooses. */
 function heldFetch(): Held[] {
 	const held: Held[] = [];
 	globalThis.fetch = vi.fn(
@@ -185,10 +176,6 @@ describe('a read that does not go through the client', () => {
 	});
 });
 
-/*
- * ANOTHER TAB MOVED THE SESSION. This tab saw no move, so the server is asked who the cookie signs
- * in now: the same person has the request sent once more, and anybody else leaves for sign-in.
- */
 describe('a request refused because another tab moved the session', () => {
 	const ADA = { id: 'u1', role: 'admin' };
 
@@ -196,7 +183,6 @@ describe('a request refused because another tab moved the session', () => {
 		return new Response(JSON.stringify({ ...who, csrf_token: 'new-token' }));
 	}
 
-	/** The refusal given to a write whose token is not its session's. */
 	function notItsToken(): Response {
 		return new Response(JSON.stringify({ detail: 'missing or invalid CSRF token' }), {
 			status: 403

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page ordered by how well its words matched counts the files its own walk kept: its total is
-the one a count reads, from one walk instead of two, and a wall whose pins were read apart from
-the walk is still counted whole."""
 
 from __future__ import annotations
 
@@ -35,8 +32,6 @@ _FILES = 30
 
 @pytest.fixture
 async def matched(access: Repository, actors: Actors, temp_db: Database) -> list[str]:
-    """Files holding the word, every other one twice, the first ten shared with the guest; and
-    as many again that hold it not."""
     root_id = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",
@@ -65,7 +60,6 @@ async def matched(access: Repository, actors: Actors, temp_db: Database) -> list
 
 
 def _asked(sort: str, made: list[str]) -> AssetFilter:
-    """The word as the search box writes it; by meaning, the model's two files, or the word's."""
     words = Where("text_match")
     if sort == SIMILARITY:
         named = Where("assets", (made[-1], made[0]))
@@ -134,8 +128,6 @@ async def _steps(db: Database, viewer: Viewer, asked: AssetFilter, sort: str, to
 async def test_a_ranked_pages_total_costs_no_step_of_its_own(
     actors: Actors, matched: list[str], temp_db: Database, sort: str
 ) -> None:
-    """Counted, the page costs the steps it costs uncounted: the total is read off the files its
-    walk kept, never walked again."""
     asked = _asked(sort, matched)
     bare = await _steps(temp_db, actors.admin, asked, sort, total=False)
     whole = await _steps(temp_db, actors.admin, asked, sort, total=True)

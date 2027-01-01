@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file moved to another folder is known by its name, size and age, and is not read again."""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ Scan = Callable[..., Awaitable[JobContext]]
 share = test_read_once.share
 
 NAMES = ("beach.jpg", "harbor.jpg", "clip.mp4")
-#: A whole second, so a rename and a copy keep it exactly.
 TAKEN = 1_700_000_000
 
 
@@ -83,10 +81,8 @@ async def everywhere(temp_db: Database) -> dict[str, tuple[str, str]]:
 
 @pytest.fixture
 async def moved(share: lanes.StorageLanes, scan: Scan, root_path: Path) -> Path:
-    """Files taken in at `old`, now in `new`: what a rename across folders leaves."""
     for n, name in enumerate(NAMES):
         put(root_path / "old" / name, more=bytes([n]) * (n + 1))
-    # Left behind, so the folder is still there and is not the one that moved.
     for n in range(4):
         put(root_path / "old" / f"{n}.jpg", more=b"stays" * (n + 1))
     await scan()
@@ -153,7 +149,6 @@ def _longer(root_path: Path) -> None:
 async def test_a_file_not_surely_the_moved_one_is_read(
     differs: Callable[[Path], None], moved: Path, scan: Scan
 ) -> None:
-    """A copy whose original is still there, another name, another age, another size."""
     differs(moved)
     await scan("new")
     assert len({path for path, _ in _OPENED}) == 1
@@ -228,7 +223,6 @@ async def test_a_file_removed_from_sift_at_this_path_stays_out(
 ) -> None:
     asset = await content_store.get((await everywhere(temp_db))[f"old/{NAMES[0]}"][0])
     assert asset is not None
-    # Removed here a moment later in the same second, so the refusal does not match by age.
     gone = RemovedFile(
         root.id,
         f"new/{NAMES[0]}",
@@ -248,7 +242,7 @@ async def test_a_name_is_sought_on_its_index(temp_db: Database, root: Root) -> N
 
     count = Counted(temp_db.path)
     asked = ('[["beach.jpg", 1, 1]]',)
-    # nosemgrep: sift-no-string-built-sql (a module constant)
+    # nosemgrep: sift-no-string-built-sql
     plan = await count.fetch_all("EXPLAIN QUERY PLAN " + _SAME_NAME_SIZE_AND_AGE, asked)
     assert [row["detail"] for row in plan] == [
         "SCAN w VIRTUAL TABLE INDEX 1:",

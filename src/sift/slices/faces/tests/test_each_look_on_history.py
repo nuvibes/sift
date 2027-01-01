@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every look for faces at a file is a line on its History, and a look made again forgets none.
-
-`face_scans` keeps one row per file, the live state of the last look. Each look is also an act
-on the record, written in the look's own transaction, and the History draws its lines from those.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# For its side effect: registering the tables the record is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access import sentences as say

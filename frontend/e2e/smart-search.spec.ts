@@ -2,10 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* The two admin panes that ask what the library still owes (`Importing.svelte` and Smart
- * Search): each mounts and asks, and the server refuses anyone but an admin. */
-
-/** Nothing but the panes themselves, so no first-run flow sits over them. */
 async function openSettings(page: Page): Promise<void> {
 	await signInAsAdmin(page);
 }
@@ -18,10 +14,8 @@ test('Smart Search is a pane of its own, and says the models are not included', 
 
 	await expect(page.getByRole('heading', { name: 'Smart Search' }).first()).toBeVisible();
 
-	// The consent sentence is the feature: it reaches the internet and downloads hundreds of MB.
 	const unsupported = await page.locator('.unavailable').count();
 	if (unsupported === 0) {
-		// The switch has one home, this pane.
 		await expect(page.getByRole('switch', { name: /Use Smart Search/i })).toBeVisible();
 	}
 });
@@ -29,7 +23,6 @@ test('Smart Search is a pane of its own, and says the models are not included', 
 test('Import tasks asks what a Build would do, on open, before anything is pressed', async ({
 	page
 }) => {
-	// The sheet is asked for on mount; it queues nothing.
 	await openSettings(page);
 
 	const asked: string[] = [];
@@ -40,7 +33,6 @@ test('Import tasks asks what a Build would do, on open, before anything is press
 	});
 
 	await page.goto('/settings/tasks');
-	// Its own group's heading: the section label belongs to the shell.
 	await expect(page.getByRole('heading', { name: 'Import tasks' }).first()).toBeVisible();
 
 	await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(0);
@@ -57,7 +49,6 @@ test.describe('who is turned away', () => {
 		page,
 		browser
 	}) => {
-		// A guest, not signed out: the admin-only rule is a different refusal from the session's.
 		const name = `e2e-smart-${Date.now()}`;
 		const password = 'A-Guest-Passphrase-9';
 

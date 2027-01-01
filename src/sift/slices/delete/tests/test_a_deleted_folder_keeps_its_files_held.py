@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder deleted with Sift's own Delete: a file of it that has another copy elsewhere stays out
-of the sight it was kept from, as it does when the folder goes from the disk by hand."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore, LibraryStore

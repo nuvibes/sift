@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/*
- * Nothing in the client works a size out itself: `size` in `src/lib/library/facts.ts` says every one.
- *
- * `check_one_facts_definition.js` refuses a second table of units. This refuses the arithmetic: a
- * division by 1024 twice or more, or by a million or more. `DIVIDED` holds what is left, counted
- * per file, each with its reason: a count that falls has to be lowered here.
- */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -30,7 +23,7 @@ const BY_HAND = new RegExp(
 	'g'
 );
 
-/** How many sizes a source works out itself, comments left out. @param {string} source */
+/** @param {string} source */
 export function sizesDivided(source) {
 	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 	return [...code.matchAll(BY_HAND)].length;

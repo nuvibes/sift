@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""SECURITY.md prints the key a release is signed with, and the shell verifies with the one in its
-source: two copies of one fact, held equal here so a rotated key is rotated in both."""
 
 from __future__ import annotations
 

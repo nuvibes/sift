@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A big read on a share holds back none of its own per-file work: a file's work runs as it lands."""
 
 from __future__ import annotations
 
@@ -24,9 +23,6 @@ RELEASED = "test_released_work"
 
 
 class HoldWatcher(RecordingReindexer):
-    """At the first batch, per-file work made from a probe, as a probe makes it, and what another
-    worker could claim while the read goes on."""
-
     def __init__(self, queue: JobQueue) -> None:
         super().__init__()
         self.queue = queue

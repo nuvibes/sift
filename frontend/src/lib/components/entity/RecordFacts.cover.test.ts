@@ -1,4 +1,3 @@
-/* Where a fact came from, said where the pointer rests on its value. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

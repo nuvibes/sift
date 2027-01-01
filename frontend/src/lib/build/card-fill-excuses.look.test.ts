@@ -1,5 +1,3 @@
-/* The card-fill gate's excuses are read: one whose file no longer paints the tone is refused. */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

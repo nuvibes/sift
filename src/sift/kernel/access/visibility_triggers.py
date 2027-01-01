@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every trigger that keeps the stored answers in `visibility` true, built from its tables."""
 
 from __future__ import annotations
 
@@ -66,7 +65,6 @@ _Named = list[tuple[str, str]]
 
 
 def _partner_trigger(event: str, dp: str, ds: str, row: str) -> tuple[str, str]:
-    """One trigger on the pair table: its name and its DDL. Fires only on a crossing."""
     name = "vis_pair_counts_" + event.split()[0].lower()
     body = [
         _filled(template, ROW=row, THIS=this, THAT=that, DP=dp, DS=ds)
@@ -93,9 +91,6 @@ def _partner_triggers() -> list[tuple[str, str]]:
     ]
 
 
-# --- the triggers ------------------------------------------------------------------------------
-
-
 def _trigger(
     name: str,
     event: str,
@@ -105,7 +100,6 @@ def _trigger(
     when: str = "",
     timing: str = "AFTER",
 ) -> str:
-    """One trigger; `when` filters the rows that fire it."""
     guard = (" WHEN " + when) if when else ""
     return (
         "CREATE TRIGGER IF NOT EXISTS "
@@ -124,7 +118,6 @@ def _trigger(
 
 
 def _not_already_held(table: str, keys: Sequence[Sequence[str]], *, updating: bool) -> str:
-    """The guard on a BEFORE half: no other row already holds what this change would write."""
     if not keys:
         raise ValueError(f"{table!r} declares no keys to guard its triggers on")
     clauses: list[str] = []
@@ -143,12 +136,10 @@ _GRANT_READ = ("object_type", "object_id", "subject_user_id", "effect")
 
 
 def _changed(columns: Sequence[str]) -> str:
-    """The guard on an UPDATE trigger: any of these columns moved. Column names only."""
     return " OR ".join("OLD." + column + " IS NOT NEW." + column for column in columns)
 
 
 def _update_columns(event: str) -> list[str] | None:
-    """The columns an UPDATE event names, in order, or None for a bare UPDATE (every column)."""
     head = "UPDATE OF "
     if not event.startswith(head):
         return None
@@ -156,7 +147,6 @@ def _update_columns(event: str) -> list[str] | None:
 
 
 def _watching(kinds: Sequence[Counted]) -> dict[str, Watched]:
-    """One watcher per table, whatever number of kinds are counted over it."""
     merged: dict[str, Watched] = {}
     for one in (on for kind in kinds for on in kind.watched()):
         held = merged.get(one.table)
@@ -168,7 +158,6 @@ def _watching(kinds: Sequence[Counted]) -> dict[str, Watched]:
             event = "UPDATE"
         else:
             event = "UPDATE OF " + ", ".join(dict.fromkeys([*mine, *theirs]))
-        # Every row, unless both kinds read the same few of them.
         row = held.row if held.row == one.row else ""
         merged[one.table] = Watched(held.table, event, held.keys, row)
     return merged
@@ -183,7 +172,6 @@ def _pair(
     when: str = "",
     after_when: str = "",
 ) -> _Named:
-    # `when` is the BEFORE half's alone: AFTER fires only for a change that landed.
     return [
         (
             stem + "_before",
@@ -194,7 +182,6 @@ def _pair(
 
 
 def _folders(halves: _Recompute) -> _Named:
-    """The folder tree: ancestry rows, and the copies under a folder that moves or goes."""
     return [_folder_arrives(), _folder_goes(halves), _folder_moves(halves)]
 
 
@@ -206,7 +193,6 @@ def _folder_arrives() -> tuple[str, str]:
             "INSERT",
             "folders",
             [
-                # A folder whose parent the walk never reached gets no rows: denied everywhere.
                 "INSERT INTO folder_ancestry (folder_id, ancestor_id, depth)"
                 " SELECT NEW.id, NEW.id, 0"
                 "  WHERE NEW.parent_id IS NULL"
@@ -224,8 +210,6 @@ def _folder_arrives() -> tuple[str, str]:
 
 
 def _folder_goes(halves: _Recompute) -> tuple[str, str]:
-    # Taken BEFORE the row goes, while the ancestry still says what was under it; each copy's
-    # own trigger then puts its file back as it now is.
     return (
         "vis_folders_delete_before",
         _trigger(
@@ -251,7 +235,6 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
             "vis_folders_move",
             "UPDATE OF parent_id, root_id",
             "folders",
-            # A rename writes the parent it already has: nothing moved, so nothing is restaged.
             when=_changed(["parent_id", "root_id"]),
             body=[
                 *_moving(
@@ -259,8 +242,6 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
                     halves.split(_EVERY_USER_UNDER_FOLDER.format(folder="NEW.id"))[0],
                     visibility_moving.FOLDER,
                 ),
-                # Moved where the walk cannot arrive: the whole subtree goes out of reach.
-                # Moving it back needs recursion, so the boot pass (`keep_true`) rebuilds.
                 "DELETE FROM folder_ancestry"
                 " WHERE folder_id IN (SELECT folder_id FROM folder_ancestry"
                 "                      WHERE ancestor_id = NEW.id)"
@@ -272,7 +253,6 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
                 "                AND NOT EXISTS (SELECT 1 FROM folder_ancestry s"
                 "                                 WHERE s.ancestor_id = NEW.id"
                 "                                   AND s.folder_id = NEW.parent_id)))",
-                # Otherwise the subtree is cut from the old chain and joined to the new one.
                 "DELETE FROM folder_ancestry"
                 " WHERE folder_id IN (SELECT folder_id FROM folder_ancestry"
                 "                      WHERE ancestor_id = NEW.id)"
@@ -292,7 +272,6 @@ def _folder_moves(halves: _Recompute) -> tuple[str, str]:
 
 
 def _file_going(halves: _Recompute) -> _Named:
-    # Taken BEFORE the row goes, while its copies and memberships still say what the counts were.
     return [
         (
             "vis_assets_delete_before",
@@ -309,7 +288,6 @@ def _file_going(halves: _Recompute) -> _Named:
 
 
 def _file_timed() -> tuple[str, str]:
-    """An import time written again moves no count, only which file is a folder's newest."""
     name = "vis_assets_added"
     body = [visibility_newest.RETIMED]
     return (
@@ -319,12 +297,9 @@ def _file_timed() -> tuple[str, str]:
 
 
 def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
-    """A copy or a membership appearing, changing or going, in two halves around the change.
-
-    The BEFORE half of an insert or update is guarded on the table's keys: a write the engine then
-    ignores as a duplicate would otherwise leave the taken half with nothing to put it back."""
+    # quirk: SQLite fires a BEFORE trigger for a row it then ignores as a duplicate
     unwatched = sorted(set(_MEMBERSHIP_TABLES) - set(by_table))
-    if unwatched:  # pragma: no cover (an edit that took a membership table out of the kinds)
+    if unwatched:  # pragma: no cover
         raise RuntimeError(f"membership tables {unwatched} are not counted, so carry no keys")
     made: _Named = []
     new = _EVERY_USER_ONE_FILE.format(asset="NEW.asset_id")
@@ -360,8 +335,6 @@ def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
                 continue
             made.append(_filed_once(halves, stem + "_before", event, table, pairs, rows, held))
     if not halves.version_13:
-        # Whatever is left of a file whose copy goes with its library folder is decided once, when
-        # the write ends.
         name = "vis_asset_locations_root_gone"
         body = [visibility_settled.undecided("OLD.asset_id", "1")]
         ddl = _trigger(
@@ -380,9 +353,6 @@ def _filed_once(
     rows: tuple[str, ...],
     held: str,
 ) -> tuple[str, str]:
-    """A membership of a tag, a person or a collection moves the counts over its table alone. Of
-    a thing granted or hidden, its file is recorded too, and its answers decided once, when the
-    write ends (`visibility_settled.decide_once`)."""
     alone = "(" + " AND ".join(plain(table, row) for row in rows) + ")"
     before, _after = halves.split(pairs, table=table, plain=True)
     recorded = [visibility_settled.undecided(row + ".asset_id", "NOT " + alone) for row in rows]
@@ -391,11 +361,7 @@ def _filed_once(
 
 
 def _sites(halves: _Recompute) -> _Named:
-    """A username changing site, a label changing network, and either going.
-
-    Pairs, because a stored Site count reads the column being changed: the take has to run while
-    the old value is there. A delete takes BEFORE the row goes, since a trigger fired by a foreign
-    key action reads the parent row as already gone."""
+    # quirk: SQLite shows a trigger fired by a cascade the parent row as already gone
     username = halves.split(_EVERY_USER_FILES_OF_USERNAME.format(username="NEW.id"))
     site = halves.split(_EVERY_USER_UNDER_SITE.format(site="NEW.id"))
     return [
@@ -427,7 +393,6 @@ def _sites(halves: _Recompute) -> _Named:
                 timing="BEFORE",
             ),
         ),
-        # Deleting a network arrives here as each label's `ON DELETE SET NULL` update.
         *_pair(
             "vis_sites_parent",
             "UPDATE OF parent_id",
@@ -458,14 +423,10 @@ def _sites(halves: _Recompute) -> _Named:
 
 
 def _finished(halves: _Recompute, kind: str) -> list[str]:
-    """Before a Site or folder goes: a move still waiting read to its end, while the Site or
-    folder it reads through is there. A Username going stages every file that reads it."""
     return [] if halves.version_13 else list(visibility_moving.finish_before_it_goes(kind))
 
 
 def _moving(halves: _Recompute, before: list[str], kind: str) -> list[str]:
-    """The half that stages a move: its step called first, which records it where it is one
-    that waits, and then nothing of it is staged, so its steps find nothing to do."""
     if halves.version_13:
         return before
     clear, stage, *take = before
@@ -481,8 +442,6 @@ _PERSON_KEYS: tuple[tuple[str, ...], ...] = (("id",),)
 
 
 def _people(halves: _Recompute) -> _Named:
-    """A person's nationality changing, and a person going: a stored count reads the column, so
-    the take runs while the old value is there, and before a delete's cascade reads it gone."""
     before, after = halves.split(_EVERY_USER_FILES_OF_PERSON.format(person="NEW.id"))
     return [
         *_pair(
@@ -516,8 +475,6 @@ def _people(halves: _Recompute) -> _Named:
 
 
 def _photo_sets() -> _Named:
-    """A Photo Set renamed makes the counts by its name stale, and one going with files in it: the
-    cascade on its files reads the name as already gone."""
     from sift.kernel.access.visibility_by_media import SET_NAME_STALED
 
     return [
@@ -546,8 +503,6 @@ def _photo_sets() -> _Named:
 
 
 def _enriched_words() -> _Named:
-    """A word files are enriched under changing or going: the counts by it go stale, as those by a
-    Photo Set's name do."""
     from sift.kernel.access.visibility_by_media import ENRICHED_STALED
 
     made: _Named = []
@@ -573,7 +528,6 @@ _ONE_USER_ROWS = "SELECT user_id, asset_id FROM viewer_assets WHERE user_id = {u
 
 
 def _grants(halves: _Recompute) -> _Named:
-    """A grant: one trigger per kind of object, each reaching the files that object decides."""
     made: _Named = []
     grant_events = [("INSERT", "NEW", ""), ("DELETE", "OLD", ""), ("UPDATE", "NEW", "")]
     if not halves.version_13:
@@ -603,7 +557,6 @@ def _grants(halves: _Recompute) -> _Named:
         for kind, members in _MEMBERS_OF.items():
             kinds[kind] = owing(members.format(user=user, object=obj))
         for kind, body in kinds.items():
-            # The STORED spelling of `object_type`: a guard on a value no row carries never fires.
             name = "vis_acl_grants_" + event.lower() + "_" + kind + tail
             when = row + ".object_type = '" + kind + "'"
             if event == "UPDATE" and not halves.version_13:
@@ -613,8 +566,6 @@ def _grants(halves: _Recompute) -> _Named:
 
 
 def _hiding(halves: _Recompute, viewed: Watched) -> _Named:
-    """Something hidden or shown again for one user; an update only when the flag or key moves.
-    `viewed` is the watcher of a user's views, kept by the same triggers (`_viewing`)."""
     made: _Named = []
     if not halves.version_13:
         made += _viewing(halves, viewed)
@@ -633,7 +584,6 @@ def _hiding(halves: _Recompute, viewed: Watched) -> _Named:
 
 
 def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) -> _Named:
-    """Every hide and show decided in its press."""
     made: _Named = []
     for event, row in (("INSERT", "NEW"), ("DELETE", "OLD")):
         name = "vis_" + table + "_" + event.lower()
@@ -645,21 +595,16 @@ def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) 
     return made
 
 
-# A show of many files, filed after its press as a widening grant is: held back until decided.
 _FILED_SHOWN = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
     " SELECT <<ROW>>.user_id, '<<KIND>>', <<ROW>>.<<COLUMN>> WHERE <<WHEN>>"
     " ON CONFLICT DO UPDATE SET after = ''"
 )
 
-# All or none, as a limit of -1 or 0: a filter walks every file of a large hide to keep none.
 _UNLESS = "<<PAIRS>> LIMIT (<<WHEN>>) - 1"
 
 
 def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> _Named:
-    """A hide or show of few files decided in its press; of many, a hide held back immediately with
-    its files owed to the user's counts, and a show filed after its press. A hide of many its press
-    pages is left to it; one decided here, or shown again, is under way no more."""
     kind = _KIND_OF[table]
 
     def reach(row: str) -> str:
@@ -682,7 +627,6 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
     same = "OLD.user_id = NEW.user_id AND OLD." + column + " = NEW." + column
     read = ("hidden", "user_id", column)
     update = [
-        # An update fires for a change alone, so of the same thing it is a hide or a show.
         *few(reach("OLD") + " UNION ALL " + reach("NEW"), f"{same} AND {many('NEW')}"),
         show("NEW", f"{same} AND OLD.hidden = 1 AND {many('NEW')}"),
         over("OLD", f"NOT ({same} AND {hiding})"),
@@ -717,10 +661,6 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
 
 
 def _viewing(halves: _Recompute, viewed: Watched) -> _Named:
-    """A user's file state appearing, changing or going, which can hide or show the file for
-    them and move what they viewed. In two halves, as a membership: a view moves the counts of
-    every user who may see the file, since the value counted names the viewer. An update only when
-    the flag, the key, or whether the file was viewed moves."""
     table = viewed.table
     read = ("hidden", "user_id", "asset_id")
     was_viewed = "(OLD." + visibility_by_viewed.VIEWED_AT + " IS NULL)"
@@ -776,8 +716,6 @@ def _viewing(halves: _Recompute, viewed: Watched) -> _Named:
             + " AND "
             + _not_already_held(table, viewed.keys, updating=True),
         ),
-        # A row that only hides or shows the file again moves the answer of its own user and no
-        # member, so it is settled as a hide of anything else is: no members read per file.
         _hidden(
             halves,
             table,
@@ -807,7 +745,6 @@ def _hidden(
 
 
 def _hidden_alone() -> str:
-    """An update of a user's file state that moves its `hidden` flag and nothing a member reads."""
     viewed = visibility_by_viewed.VIEWED_AT
     return (
         "(OLD.hidden IS NOT NEW.hidden AND OLD.user_id = NEW.user_id"
@@ -820,27 +757,19 @@ def _hidden_alone() -> str:
 
 
 def viewed_state(row: str) -> str:
-    """Whether a user's state row `row` (NEW or OLD) is a view the viewed kinds count."""
     return "(" + row + "." + visibility_by_viewed.VIEWED_AT + " IS NOT NULL)"
 
 
 def counted_state(row: str) -> str:
-    """Whether a user's state row `row` (NEW or OLD) is one a stored answer reads: a verdict reads
-    its `hidden` flag alone and the viewed kinds whether it was viewed. A row with neither, such as
-    a first heart or rating, moves nothing kept."""
     return (
         "(" + row + ".hidden = 1 OR " + row + "." + visibility_by_viewed.VIEWED_AT + " IS NOT NULL)"
     )
 
 
 def user_step(halves: _Recompute) -> list[str]:
-    """A user rebuilt from nothing: what this write touched is folded first, so no file is left
-    recorded against members it no longer has, and the user then owes nothing."""
     return [
-        # A move still waiting read first: the rebuild counts every file as it now is.
         *visibility_moving.FINISH,
         visibility_settled.RUN_FOLD,
-        # First: a count dropped at a refill's start moves no wall total (`visibility_walls`).
         "DELETE FROM visibility_refill WHERE user_id = NEW.user_id",
         "DELETE FROM visibility_owing WHERE user_id = NEW.user_id",
         *visibility_sums.DROPPED_FOR,
@@ -850,19 +779,16 @@ def user_step(halves: _Recompute) -> list[str]:
 
 
 def user_part_steps(halves: _Recompute) -> list[tuple[str, list[str]]]:
-    """The counts read apart for the user the user step rebuilds, a step per part."""
     return [
         ("user" + part, [fill.replace("<<USER>>", "NEW.user_id")])
         for part, fill in halves.user_parts().items()
     ]
 
 
-#: A library of `DEFER_FROM` files or more: a user's every file is decided after the press there.
 LARGE_LIBRARY = "((SELECT COUNT(*) FROM (SELECT 1 FROM assets LIMIT <<N>>)) >= <<N>>)".replace(
     "<<N>>", str(visibility_deferred.DEFER_FROM)
 )
 
-# Every file of the user decided again after the press, a page at a time (`file_page`).
 _FILE_EVERY = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id) SELECT NEW.id, '"
     + visibility_deferred.GLOBAL
@@ -874,12 +800,6 @@ _ROWS_TAKEN = "DELETE FROM viewer_assets WHERE user_id = NEW.id AND <<WHEN>>"
 
 
 def _users(halves: _Recompute) -> _Named:
-    """A user arriving or changing role, and a pair crossing nought.
-
-    In a small library the user is rebuilt in the press. In a large one a new guest holds no grant
-    and so sees nothing; a new admin and an admin made are filed after the press, seeing less until
-    the last page; a guest made has every row and count taken in the press, and what their grants
-    show is filed back while their counts refill (`visibility_refill`)."""
     if halves.version_13:
         role, arrives, when = halves.user("NEW.id"), halves.user("NEW.id"), ""
     else:
@@ -888,7 +808,6 @@ def _users(halves: _Recompute) -> _Named:
         )
         to_guest = "NEW.role <> 'admin' AND " + LARGE_LIBRARY
         role = [
-            # First: counts dropped and made again are no news (`visibility_arrivals`).
             visibility_arrivals.granting("NEW.id"),
             small,
             visibility_refill.call("NEW.id", to_guest),
@@ -909,18 +828,12 @@ def _users(halves: _Recompute) -> _Named:
 
 
 def _on_table(name: str, ddl: str) -> tuple[str, str, str]:
-    # The table is the word after ON in the header `_trigger` wrote.
     return (name, ddl.split(" ON ", 1)[1].split()[0], ddl)
 
 
 def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str, str]]:
-    """Every trigger the component keeps, as (name, table, DDL).
-
-    Built from the tables rather than written out, so a membership table cannot be left without
-    its triggers by being forgotten."""
     by_table = _watching(watched)
     panel = visibility_panel.triggers(halves, by_table.pop("assets", None))
-    # A user's views are kept by the triggers that keep what they hide: one table, one per event.
     viewed = by_table.pop(visibility_by_viewed.TABLE)
     named = [
         *_folders(halves),
@@ -937,7 +850,6 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
         *_users(halves),
     ]
     made = [_on_table(name, ddl) for name, ddl in named]
-    # The steps every trigger above calls, each written once (see `RECOMPUTE`).
     if not halves.version_13:
         made += panel.emptied + visibility_walls.triggers() + visibility_arrivals.triggers()
         folded = _trigger(

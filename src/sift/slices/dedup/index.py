@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kept block index, so a scan compares only the files whose fingerprint moved.
-
-Each indexed file has a slot in `dedup_files` with the words it is indexed under; each row of
-`dedup_blocks` is one bucket of `matcher`'s block search, its members packed as (word, slot). The
-triggers on `assets` list every file whose fingerprint moved in `dedup_changed`, in the transaction
-of the write. A scan takes those files out of their buckets, puts them back as they are now, and
-measures each against every bucket within two bits of its own blocks: the search `matcher` makes
-over the whole library, from one side. A GIF's distinct frames are its members, and a frame near
-another proposes the pair that `matcher`'s frame rule then decides."""
 
 from __future__ import annotations
 
@@ -47,14 +38,10 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: Raised when what the index keeps, or how a scan reads it, changes: an index another version
-#: kept is built again by a whole scan.
 INDEX_VERSION = 1
 
-#: Past one changed file in this many indexed, the whole comparison costs less than the lookups.
 WHOLE_EVERY = 4
 
-#: Rows written per write while the index is built whole, so no write holds the writer for long.
 BUILT_PER_WRITE = 20_000
 
 _KEYS = 1 << _BLOCK_BITS
@@ -67,7 +54,6 @@ class _Kind:
     width: int
 
 
-#: What `Matcher.find` compares: one kind per method, read from the column the method names.
 _KINDS = (
     _Kind("image", "phash", FRAME_HEX),
     _Kind("video", "video_phash", FRAME_HEX),
@@ -113,7 +99,6 @@ _PUT_BUCKET = (
     "INSERT OR REPLACE INTO dedup_blocks (method, block, key, members) VALUES (?, ?, ?, ?)"
 )
 _DROP_BUCKET = "DELETE FROM dedup_blocks WHERE method = ? AND block = ? AND key = ?"
-#: Only at the mark read, so a file that moved again meanwhile stays listed for the next scan.
 _TAKEN = "DELETE FROM dedup_changed WHERE asset_id = ? AND mark = ?"
 
 
@@ -126,14 +111,11 @@ def _member() -> np.dtype:
 
 @dataclass(frozen=True, slots=True)
 class Words:
-    """One method's comparable files in read order, and their words, a row each."""
-
     ids: list[str]
     words: np.ndarray
 
 
 def comparable(rows: Sequence[Fingerprint]) -> dict[str, Words]:
-    """What `Matcher.find` compares, by method: the same kinds, columns and widths."""
     found: dict[str, Words] = {}
     for kind in _KINDS:
         mine = [row for row in rows if row.media_type == kind.media_type]
@@ -143,7 +125,6 @@ def comparable(rows: Sequence[Fingerprint]) -> dict[str, Words]:
 
 
 def _members(words: np.ndarray, slots: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each file's words as bucket members, a frame repeated within one GIF once."""
     import numpy as np
 
     flat_slots = np.repeat(slots.astype(np.int64), words.shape[1])
@@ -156,8 +137,6 @@ def _members(words: np.ndarray, slots: np.ndarray) -> tuple[np.ndarray, np.ndarr
 
 @dataclass(frozen=True, slots=True)
 class _Block:
-    """One block's members ordered by bucket, then slot: the runs `matcher` searches."""
-
     words: np.ndarray
     slots: np.ndarray
     counts: np.ndarray
@@ -173,7 +152,6 @@ def _block(keys: np.ndarray, words: np.ndarray, slots: np.ndarray) -> _Block:
 
 
 def _packed(block: _Block, keys: np.ndarray) -> list[tuple[int, bytes]]:
-    """These buckets as stored, empty for a bucket with no member left."""
     import numpy as np
 
     members = np.empty(len(block.words), dtype=_member())
@@ -190,7 +168,6 @@ def _packed(block: _Block, keys: np.ndarray) -> list[tuple[int, bytes]]:
 
 
 def _unpacked(buckets: Sequence[tuple[int, bytes]]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Buckets as (key, word, slot) per member."""
     import numpy as np
 
     members = np.frombuffer(b"".join(blob for _, blob in buckets), dtype=_member())
@@ -200,7 +177,6 @@ def _unpacked(buckets: Sequence[tuple[int, bytes]]) -> tuple[np.ndarray, np.ndar
 
 
 def _joined(held: Mapping[int, bytes]) -> _Block:
-    """Every bucket held, laid end to end in key order: the block a scan searches."""
     import numpy as np
 
     keys = sorted(held)
@@ -215,9 +191,6 @@ def _joined(held: Mapping[int, bytes]) -> _Block:
 def _probe(
     block: _Block, words: np.ndarray, owners: np.ndarray, which: int, limit: int
 ) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray, int]]:
-    """(owner, member's slot, bits) for each member within `limit` of a probing word, a pair
-    within two bits in an earlier block left to that block, so each is kept once; and how many
-    were measured."""
     import numpy as np
 
     there = _lane(words, which)[:, None] ^ _block_masks()[None, :]
@@ -244,8 +217,6 @@ def _probe(
 
 @dataclass
 class Edits:
-    """What one scan changes in the index, written after its pairs are filed."""
-
     files: list[tuple[int, str, str, bytes]] = field(default_factory=list)
     dropped: list[tuple[int]] = field(default_factory=list)
     buckets: list[tuple[str, int, int, bytes]] = field(default_factory=list)
@@ -255,8 +226,6 @@ class Edits:
 
 @dataclass
 class _Moved:
-    """Where the changed files were indexed and where they are now, under their slots."""
-
     now: dict[str, Words]
     was: dict[str, Words]
     slots: dict[str, int]
@@ -267,7 +236,6 @@ class _Moved:
         return np.array([self.slots[one] for one in words.ids], dtype=np.int64)
 
     def members(self, side: Mapping[str, Words], method: str) -> tuple[np.ndarray, np.ndarray]:
-        """This method's changed files on one side as bucket members, none if it has none."""
         import numpy as np
 
         if method not in side:
@@ -275,7 +243,6 @@ class _Moved:
         return _members(side[method].words, self.slots_of(side[method]))
 
     def keys(self, method: str, which: int) -> np.ndarray:
-        """Every bucket this method's changed files are in, were in, or are measured against."""
         import numpy as np
 
         old, _ = self.members(self.was, method)
@@ -285,7 +252,6 @@ class _Moved:
 
 
 def _wanted(moved: _Moved) -> dict[tuple[str, int], str]:
-    """The buckets each block's read asks for, as the JSON list it binds."""
     return {
         (method, which): json.dumps(moved.keys(method, which).tolist())
         for method in sorted({*moved.now, *moved.was})
@@ -294,7 +260,6 @@ def _wanted(moved: _Moved) -> dict[tuple[str, int], str]:
 
 
 def _moved(now_rows: Sequence[Fingerprint], was_rows: Sequence[Row], top: int) -> _Moved:
-    """The changed files as read now and as indexed before; a file new to the index gets a slot."""
     import numpy as np
 
     now = {method: words for method, words in comparable(now_rows).items() if words.ids}
@@ -314,7 +279,6 @@ def _moved(now_rows: Sequence[Fingerprint], was_rows: Sequence[Row], top: int) -
 
 
 def _changed_files(moved: _Moved, edits: Edits) -> None:
-    """The files rows: each changed file as it is indexed now, or gone from the index."""
     before = {
         one: (method, words.words[at].tobytes())
         for method, words in moved.was.items()
@@ -331,8 +295,6 @@ def _changed_files(moved: _Moved, edits: Edits) -> None:
 
 
 def _rebucket(moved: _Moved, method: str, which: int, rows: Sequence[Row], edits: Edits) -> _Block:
-    """One block's buckets as read, each a changed file left or joined made again and written
-    where it differs; returned whole, to be searched."""
     import numpy as np
 
     held = {int(row["key"]): bytes(row["members"]) for row in rows}
@@ -362,8 +324,6 @@ def _rebucket(moved: _Moved, method: str, which: int, rows: Sequence[Row], edits
 def _search(
     moved: _Moved, method: str, blocks: Sequence[_Block]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
-    """Each pair of a changed file of this method and any indexed file, by slot, lower slot
-    first where both changed: (prober, partner, bits) and how many were measured."""
     import numpy as np
 
     words = moved.now[method]
@@ -379,7 +339,6 @@ def _search(
             measured += total
     one, two, bits = (np.concatenate([part[at] for part in found]) for at in range(3))
     changed = moved.slots_of(words)
-    # A pair of two changed files is found from both sides; the lower slot keeps it.
     keep = (one != two) & ~(np.isin(two, changed) & (two < one))
     return one[keep], two[keep], bits[keep], measured
 
@@ -387,8 +346,6 @@ def _search(
 def _loops(
     candidates: Iterator[tuple[int, int]], words_of: Mapping[int, np.ndarray]
 ) -> list[tuple[int, int, int]]:
-    """The GIF pairs `matcher` files: at least `NEAR_VIDEO_FRAMES` frames of each near a frame of
-    the other, then within `WIDEST` by `_apart`."""
     import numpy as np
 
     found: list[tuple[int, int, int]] = []
@@ -405,9 +362,6 @@ def _loops(
 
 @dataclass
 class Compared:
-    """What comparing the changed files found, before the pairs are named."""
-
-    #: (slot, slot, method, distance) for stills and videos, a GIF's candidates apart.
     found: list[tuple[int, int, str, int]] = field(default_factory=list)
     loops: set[tuple[int, int]] = field(default_factory=set)
     edits: Edits = field(default_factory=Edits)
@@ -415,7 +369,6 @@ class Compared:
 
 
 def _compare(moved: _Moved, read: Mapping[tuple[str, int], Sequence[Row]]) -> Compared:
-    """The index edits and the pairs of every changed file, off the loop."""
     result = Compared()
     _changed_files(moved, result.edits)
     for method in sorted({*moved.now, *moved.was}):
@@ -440,7 +393,6 @@ def _compare(moved: _Moved, read: Mapping[tuple[str, int], Sequence[Row]]) -> Co
 def _whole(
     sets: Mapping[str, Words],
 ) -> tuple[list[tuple[int, str, str, bytes]], list[tuple[str, int, int, bytes]]]:
-    """Every file row and bucket row of the index over these files, slots from one."""
     import numpy as np
 
     files: list[tuple[int, str, str, bytes]] = []
@@ -467,21 +419,17 @@ def _named(
     ids_of: Mapping[int, str],
     prints: Mapping[str, Fingerprint],
 ) -> list[Pair]:
-    """The pairs found, by asset, the same bytes left out as `matcher` leaves them out."""
     every = [*compared.found, *((a, b, _FRAMES, d) for a, b, d in loops)]
     sides = [(prints.get(ids_of[a]), prints.get(ids_of[b]), method, d) for a, b, method, d in every]
     pairs = [
         _pair(one, two, method, d, gap=_length_gap(one, two) if method == "video_phash" else None)
         for one, two, method, d in sides
-        # Gone since the list was read: its own removal is listed for the next scan.
         if one is not None and two is not None
     ]
     return [pair for pair in pairs if pair is not None]
 
 
 class KeptIndex:
-    """The index a scan keeps; `rows_read` counts the bucket rows read, which a test holds down."""
-
     def __init__(self, database: Database, reads: DuplicateReads) -> None:
         self._db = database
         self._reads = reads
@@ -489,8 +437,6 @@ class KeptIndex:
         self.measured = 0
 
     async def indexed(self) -> int | None:
-        """The highest slot, about how many files the index holds, or None where it is not whole:
-        never built, built by another version, or its triggers gone from `assets`."""
         row = await self._db.fetch_one(_KEPT, {"triggers": json.dumps(schema.MARK_TRIGGERS)})
         if row is None or row["version"] != INDEX_VERSION:
             return None
@@ -499,7 +445,6 @@ class KeptIndex:
         return int(row["files"] or 0)
 
     async def changed(self) -> list[tuple[str, int]]:
-        """The files listed as moved, with their marks: read before any fingerprint is."""
         return [
             (str(row["asset_id"]), int(row["mark"])) for row in await self._db.fetch_all(_CHANGED)
         ]
@@ -507,7 +452,6 @@ class KeptIndex:
     async def rebuild(
         self, fingerprints: Sequence[Fingerprint], taken: Sequence[tuple[str, int]]
     ) -> None:
-        """Build the index whole from these fingerprints, read after `taken` was."""
         sets = await in_turn(comparable, fingerprints)
         files, buckets = await in_turn(_whole, sets)
         await self._apply([(_UNKEPT, [()]), (_FORGET_FILES, [()]), (_FORGET_BLOCKS, [()])])
@@ -520,8 +464,6 @@ class KeptIndex:
     async def compare(
         self, taken: Sequence[tuple[str, int]], *, top: int
     ) -> tuple[list[Pair], Edits]:
-        """The pairs of every listed file against everything indexed, and the edits that bring the
-        index up to date; nothing is written. `top` is the highest slot, from `indexed`."""
         ids = json.dumps([one for one, _ in taken])
         now = await self._reads.fingerprints(within=(_FINGERPRINTS_OF, {"ids": ids}))
         was = await self._db.fetch_all(_FILES_OF_ASSETS, (ids,))
@@ -560,7 +502,6 @@ class KeptIndex:
         return _named(compared, loops, ids_of, prints), compared.edits
 
     async def keep(self, edits: Edits) -> None:
-        """Write a scan's edits and take its files off the list, in one write."""
         await self._apply(
             [
                 (_DROP_FILE, edits.dropped),
@@ -572,14 +513,10 @@ class KeptIndex:
         )
 
     async def restore(self, missing: Sequence[str]) -> None:
-        """Put back these mark triggers, gone from `assets` while the process ran; the index is
-        built again by the next scan (`schema.restoring`)."""
         log.error("dedup.triggers_restored", missing=list(missing), at="scan")
         await self._apply([(statement, None) for statement in schema.restoring(missing)])
 
     async def _apply(self, work: Sequence[tuple[str, Sequence[Sequence[object]] | None]]) -> None:
-        """The index's only writer, and its triggers' while a process runs. No screen draws the
-        index, so nobody is told. Rows of None: the statement once, without values."""
         async with self._db.write() as connection:
             for statement, rows in work:
                 if rows is None:

@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A creating write says who is making the row, or it does not run.
-
-`people`, `sites`, `tags`, `collections` and `photo_sets` record their maker in `created_by_kind`,
-`created_by_via` and `created_by_user_id`, telling apart a pass reading a folder name, a stash-box
-answer and somebody typing the name. A default maker would write that answer for a call site never
-asked, indistinguishable from one that meant it. So: no default for `made`; no `Made` built as
-'sift' with nothing beside it (only `MADE_UNSAID`, named so it is visibly chosen); and SQL binding
-'sift' into `created_by_kind` names `created_by_via` too. Read from source text: a wrong `Made` is
-the slice suites' business. `EXEMPT` is empty.
-"""
 
 from __future__ import annotations
 
@@ -22,24 +12,18 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: Nothing is exempt; the set stays, with its self-test, so a future exemption has a shape.
 EXEMPT: frozenset[str] = frozenset()
 
-#: `made: Made = ...` and `made: Made | None = ...`, on one line or ending a wrapped signature; a
-#: `*made` varargs name is refused by the leading marker.
 _DEFAULTED = re.compile(r"(?<![*\w])made\s*:\s*Made\s*(?:\|\s*None\s*)?=")
 
-#: `Made('sift')` however spelled; `by_sift(VIA_X)`, the intended shape, is not matched.
 _BARE_SIFT = re.compile(r"""Made\(\s*(?:kind\s*=\s*)?["']sift["']\s*(?:,\s*None\s*)?\)""")
 
-#: Adjacent Python string literals joined, so a split statement reads as one.
 _JOINED = re.compile(r'"\s*\n\s*"')
 
 _INSERT = re.compile(r"INSERT (?:OR IGNORE )?INTO \w+\s*\(([^)]*)\)\s*VALUES\s*\(([^)]*)\)", re.S)
 
 
 def _files() -> list[Path]:
-    """Every shipped module, `src/sift/testing/` included: every suite builds its world from it."""
     return [path for path in sorted(SOURCE.rglob("*.py")) if "tests" not in path.parts]
 
 
@@ -48,7 +32,6 @@ def _named(path: Path) -> str:
 
 
 def test_no_creation_write_defaults_its_maker() -> None:
-    """No creation write defaults its maker, so a forgetful call site is a type error."""
     guilty = [
         f"{_named(path)}:{number}  {line.strip()[:90]}"
         for path in _files()
@@ -65,7 +48,6 @@ def test_no_creation_write_defaults_its_maker() -> None:
 
 
 def test_nothing_rebuilds_the_default_by_hand() -> None:
-    """Nothing rebuilds `MADE_UNSAID` by hand at a call site."""
     guilty: list[str] = []
     for path in _files():
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -82,7 +64,6 @@ def test_nothing_rebuilds_the_default_by_hand() -> None:
 
 
 def test_a_statement_that_writes_sift_writes_the_pass_beside_it() -> None:
-    """A statement writing 'sift' as the maker names the pass beside it."""
     guilty: list[str] = []
     for path in _files():
         text = _JOINED.sub("", path.read_text(encoding="utf-8", errors="replace"))
@@ -102,7 +83,6 @@ def test_a_statement_that_writes_sift_writes_the_pass_beside_it() -> None:
 
 
 def test_the_exemption_is_real() -> None:
-    """A named exemption's file exists and still carries the default."""
     for name in EXEMPT:
         path = SOURCE / name
         assert path.exists(), f"{name} is exempted from this gate and is not there any more"
@@ -112,7 +92,6 @@ def test_the_exemption_is_real() -> None:
 
 
 def test_the_gate_can_see_each_fault() -> None:
-    """Known positives: silence and success look the same in a text search."""
     assert _DEFAULTED.search("    async def create_person(self, name: str, made: Made = X) -> str:")
     assert _DEFAULTED.search("    made: Made | None = None,")
     assert not _DEFAULTED.search("def registry_of(*made: Made, machine: int | None = None):")

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes the face endpoints send and accept; no embedding ever leaves the machine."""
 
 from __future__ import annotations
 
@@ -14,13 +13,10 @@ from sift.slices.faces.models import AskedBy, Attribution, NamedBy, PileStatus, 
 
 MAX_PILE_FACES = 12
 
-#: Piles on one page of the groups screen: each pile costs its own queries.
 PILES_PER_PAGE = 24
 
-#: A person's screen's first page: a starting size, not a ceiling.
 MAX_APPEARANCES = 100
 
-#: A backstop against a hand-written call.
 MAX_FACES_PER_DECISION = 500
 
 FACES_PER_PAGE = 60
@@ -33,25 +29,18 @@ class SightingView(Wire):
     asset_id: str
     started_ms: int
     ended_ms: int
-    #: When this face's picture was taken, which pressing it plays from.
     picture_ms: int
-    #: The picture address's suffix, which changes when what this user may see changes.
     art: str | None = None
     person_id: str | None = None
     person_name: str | None = None
     confidence: float | None = None
     attribution: Attribution | None = None
-    #: Who gave the name; none for a question or an unnamed face.
     named_by: NamedBy | None = None
-    #: Whether agreeing would also teach Sift; False for a crop too poor to learn from.
     teachable: bool = True
     is_reference: bool = False
-    #: Behind a shut vault for a viewer shown placeholders: drawn as a padlock, no picture.
     locked: bool = False
-    #: The group it waits in; both absent for a named face, as the pile is a fact about her.
     pile_id: str | None = None
     pile_status: PileStatus | None = None
-    #: Turned past the angle: matched like any other face, never grouped or used as a reference.
     turned: bool = False
 
 
@@ -60,7 +49,6 @@ class FacesInFile(Wire):
 
     faces: list[SightingView] = Field(default=[])
     looked: bool = True
-    #: Why no look is coming, where the file's read gave up for good: said in place of the press.
     why_not: str | None = None
 
 
@@ -78,7 +66,6 @@ class GroupPage(Wire):
 
     groups: list[GroupCard] = Field(default=[])
     total: int = 0
-    #: Where this page starts, as the server resolved it from a named row.
     offset: int = 0
 
 
@@ -87,7 +74,6 @@ class GroupDetail(Wire):
 
     group: GroupCard
     total: int = 0
-    #: Where this page starts, as the server resolved it from a named row.
     offset: int = 0
 
 
@@ -175,14 +161,10 @@ class ToCheckCard(Wire):
     best: float | None = None
     status: PileStatus | None = None
     person_id: str | None = None
-    #: Why a `person` card asks, in `AskedBy`'s order; the counts add up to `size`.
     asked: list[AskedCount] = Field(default=[])
     faces: list[SightingView] = Field(default=[])
-    #: The groups a `may_be` card asks about, closest first; its `id` is the person.
     groups: list[MayBeGroup] = Field(default=[])
-    #: Whom else a `person` card's person looks like, the most alike this User may be shown.
     also_like: PersonAlike | None = None
-    #: The two people a `pair` card asks about; `best` is how alike they are.
     pair: list[PairPerson] = Field(default=[])
 
 
@@ -202,9 +184,7 @@ class IdentifiedPage(Wire):
 
     people: list[IdentifiedCard] = Field(default=[])
     total: int = 0
-    #: Where this page starts, as the server resolved it from a named row.
     offset: int = 0
-    #: People on the whole wall known by starters alone, and the rest.
     starters_only: int = 0
     others: int = 0
 
@@ -248,7 +228,6 @@ class RunWrite(Wire):
 
     @model_validator(mode="after")
     def _the_ids_are_what_the_scope_says(self) -> RunWrite:
-        """A page or a pick names its faces; the whole tab names none."""
         if self.scope is RunScope.ALL and self.track_ids:
             raise ValueError("the whole tab is named by the server; send no faces with it")
         if self.scope is not RunScope.ALL and not self.track_ids:
@@ -280,7 +259,6 @@ class NameFacesWrite(FacesWrite):
 
     person_id: str | None = None
     name: str | None = None
-    #: Also offer this name, as a suggestion, for the faces grouped with these.
     whole_group: bool = False
 
 
@@ -308,7 +286,6 @@ class RecognitionStrength(Wire):
     strong: int = 0
     fraction: float = 0.0
     verdict: str = "none"
-    #: Her starter pictures in use and retired, never part of `references`, and their boxes.
     starters: int = 0
     starters_retired: int = 0
     starters_from: list[str] = Field(default_factory=list)
@@ -325,7 +302,6 @@ class StartersOffer(Wire):
     """How many People "Add starter pictures from stash-boxes" would act on, shown first."""
 
     people: int = 0
-    #: Who they are, held to the People wall's visibility.
     who: list[StarterPerson] = Field(default_factory=list)
 
 
@@ -359,11 +335,8 @@ class FacesDecided(BulkWriteDone):
     """What a decision about several faces changed, or handed to a task, and what it left alone."""
 
     person_id: str | None = None
-    #: The person's name as the viewer may read it.
     person_name: str | None = None
-    #: Other faces of the same group asked about as her, not decided.
     offered: int = 0
-    #: The receipt this press wrote, for Undo. A press still `running` has none: its task writes it.
     decision_id: str | None = None
     running: bool = False
 
@@ -380,7 +353,6 @@ class MatchesAgreed(Wire):
 
     confirmed: int = 0
     references: int = 0
-    #: The receipt this press wrote, so the screen can offer Undo.
     decision_id: str | None = None
 
 
@@ -393,9 +365,7 @@ class AppearancePage(Wire):
     matched: int = 0
     confirmed: int = 0
     unnamed_from_folder: int = 0
-    #: Where this page starts, as the server resolved it from a named row.
     offset: int = 0
-    #: Who the page is about, carried since an empty tab has no first face.
     person_name: str | None = None
 
 
@@ -412,20 +382,15 @@ class KnownPerson(Wire):
     name: str
     faces: int
     verdict: str = "none"
-    #: Starter pictures in use, counted apart from her own `faces`.
     starters: int = 0
-    #: Her cover, as the People wall carries it and under the same visibility rule.
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None
     cover_at_ms: int | None = None
     cover_frame: CoverFrame | None = None
     cover_track_id: str | None = None
-    #: The face crops' version for this viewer (`kernel/serving.py face_version`).
     art: str | None = None
-    #: The two marks that keep her out of every swap.
     keep_local: bool = False
     keep_from_swaps: bool = False
-    #: The file or folder facial fingerprints created her from, while that History line stands.
     from_fingerprints: str | None = None
 
 
@@ -450,9 +415,7 @@ class KnownPeople(Wire):
     """Who is already covered, as a list to search; no picture travels here."""
 
     items: list[KnownPerson] = Field(default=[])
-    #: Everyone matching, whatever page was asked.
     total: int = 0
-    #: Of everyone matching, the ones with a face of their own that no swap refuses.
     shareable: int = 0
 
 
@@ -472,7 +435,6 @@ class PackImported(Wire):
 
     added: int = 0
     people: int = 0
-    #: Whether recognition is on; a file taken in while off waits.
     recognizing: bool = True
 
 
@@ -575,7 +537,6 @@ class NameTakenView(Wire):
     """The refusal of a Yes that has to say whose the faces are. Nothing was created."""
 
     detail: str
-    #: Everybody answering to the name whom this viewer may be shown; absent on any other refusal.
     people: list[Namesake] = Field(default=[])
 
 
@@ -611,15 +572,11 @@ class FaceSettingsView(Wire):
     family: str
     device: str
     depth: str
-    #: Why recognition cannot run on its device, or null.
     device_problem: str | None = None
     device_checking: bool = False
-    #: When the library was last swept, or null.
     last_run_at: int | None = None
     last_run_canceled: bool = False
-    #: Files still described by a model other than the one set.
     measured_by_another_model: int = 0
-    #: Reference faces of another model with no picture, so out of matching for good.
     references_without_pictures: int = 0
     counted: bool = True
     never_scanned: int = 0

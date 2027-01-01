@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Do not swap: the mark that keeps a file, person, Site, tag or folder out of every swap."""
 
 from __future__ import annotations
 
@@ -30,12 +29,10 @@ BY_ENRICHMENT = "Not included because Don't enrich is on"
 
 
 async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str) -> str | None:
-    """What this thing is called, for this viewer, or None where they may not see it."""
     if kind == "asset":
         asset = await access.open_asset(viewer, local_id)
         if asset is None:
             return None
-        # A title, the name on disk now, then the name it arrived under: the file page's order.
         on_disk = (await access.names_on_disk(viewer, [local_id])).get(local_id)
         return asset.title or on_disk or asset.original_filename or ""
     if kind == "person":
@@ -45,7 +42,6 @@ async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str
         site = await access.visible_site(viewer, local_id)
         return None if site is None else site.name
     if kind == "folder":
-        # The scoped read the folder pages use: a folder in a shut vault is not there.
         folder = await access.get_folder(viewer, local_id)
         return None if folder is None else folder.name
     tag = await access.visible_tag(viewer, local_id)
@@ -53,8 +49,6 @@ async def name_for(access: Repository, viewer: Viewer, kind: Kind, local_id: str
 
 
 async def state_of(database: Database, kind: Kind, local_id: str) -> tuple[bool, bool, str]:
-    """(its own switch, whether it is out of swaps at all, and why where Don't enrich on the thing
-    itself keeps it out). What above it does is `refused_by`'s, which `why_by` says."""
     here = await refused_here(database, "swap", kind, local_id)
     if here:
         return True, True, ""
@@ -68,7 +62,6 @@ async def state_of(database: Database, kind: Kind, local_id: str) -> tuple[bool,
 async def names_seen(
     access: Repository, viewer: Viewer, found: Sequence[Refuser]
 ) -> Mapping[Key, str]:
-    """The names of these this viewer may be told: `told` says the rest by their kind."""
     things = await seen_things(
         access, viewer, ((one.kind, one.id) for one in found if one.kind != "folder")
     )
@@ -83,8 +76,6 @@ async def names_seen(
 
 
 def told(found: Iterable[Refuser], names: Mapping[Key, str]) -> list[RefusedBy]:
-    """What keeps a thing out, each by name, or by its kind alone where the viewer may not see it
-    (their Hidden is locked, say)."""
     said: list[RefusedBy] = []
     for one in found:
         name = names.get((one.kind, one.id)) or None
@@ -102,8 +93,6 @@ def told(found: Iterable[Refuser], names: Mapping[Key, str]) -> list[RefusedBy]:
 async def refused_by(
     access: Repository, database: Database, viewer: Viewer, kind: Kind, local_id: str
 ) -> list[RefusedBy]:
-    """What a file is filed under, or a folder is inside, that keeps it out of swaps, as this
-    viewer may be told it."""
     if kind == "asset":
         found = await refusers_of_file(database, local_id)
     elif kind == "folder":
@@ -120,7 +109,6 @@ def _said(one: RefusedBy) -> str:
 
 
 def why_by(by: Sequence[RefusedBy]) -> str:
-    """ "Kept out by the folder Beach days": two are both named, and of more the first is."""
     if not by:
         return ""
     if len(by) == 2:
@@ -132,8 +120,6 @@ def why_by(by: Sequence[RefusedBy]) -> str:
 async def set_kept_from_swaps(
     database: Database, viewer: Viewer, kind: Kind, local_id: str, kept: bool, *, name: str | None
 ) -> bool:
-    """Put the mark on or take it off and record who did, in one transaction; False if no row."""
-    # Read before the write opens; a press that changes nothing answers True and records nothing.
     moved = await refused_here(database, "swap", kind, local_id) != kept
     async with database.write() as connection:
         if not await set_refused_on(connection, "swap", kind, local_id, kept):

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run that finished inside a request, written down as a settled row: listed like any other run,
-never taken by a worker, never put back in the line, and forgotten by the same retention."""
 
 from __future__ import annotations
 
@@ -64,7 +62,6 @@ async def test_a_recorded_run_is_never_claimed_nor_counted_as_waiting(job_queue:
 
 @pytest.mark.integration
 async def test_a_recorded_failure_is_never_put_back_in_the_line(job_queue: JobQueue) -> None:
-    """Nothing is left to run: the work happened before the row was written."""
     job_id = await _recorded(job_queue, failed=True)
 
     assert await job_queue.retry(job_id) is False

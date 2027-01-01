@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Several folders picked on Browse and told one thing: which rows are offered, what each press
-   sends, and the picks let go once it has landed. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const held = vi.hoisted(() => ({ session: { isAdmin: true } }));
@@ -41,7 +39,6 @@ function picks(...picked: string[]): BrowseFolderPicks {
 
 const labels = (made: BrowseFolderPicks, ids: string[]) => made.verbs(ids).map((one) => one.label);
 
-/** One press, and everything it sets going, the picks let go last. */
 async function press(made: BrowseFolderPicks, ids: string[], label: string): Promise<void> {
 	const verb = made.verbs(ids).find((one) => one.label === label);
 	if (!verb?.run) throw new Error(`no ${label} among ${labels(made, ids).join(', ')}`);

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put on a person or a Site and taken off again: one task each way,
-one line in History however many pages it took, and an Undo of a removal that puts back every file."""
 
 from __future__ import annotations
 
@@ -53,7 +51,6 @@ def a_file_a_page(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _press(client: TestClient, path: str, selected: str, **body: object) -> dict[str, Any]:
-    """The task of one press on a whole selection, once it has ended."""
     answer = client.post(path, json={"selection": {"id": selected}, **body})
     assert answer.status_code == 200, answer.text
     said = answer.json()
@@ -100,7 +97,6 @@ def test_a_person_is_put_on_everything_by_one_task_and_one_line(
     on = read(db_path(client), "SELECT asset_id FROM asset_people WHERE person_id = ?", (ada,))
     assert {row["asset_id"] for row in on} == {library.shared, library.private}
     assert _acts(client, ada) == [("linked", 1), ("linked", 1)]
-    # The word index is told once the pages are done, so a search for the name finds both.
     found = client.get("/api/assets", params={"q": "Lovelace"}).json()["items"]
     assert {one["id"] for one in found} == {library.shared, library.private}
 
@@ -112,7 +108,6 @@ def test_the_undo_of_a_person_put_on_everything_takes_every_page_back(
     ada = make_person(client, ADA)
     _press(client, "/api/assets/people", select_everything(client), person_ids=[ada])
 
-    # A file a page, and one line for them.
     line = client.get("/api/ledger").json()["items"][0]
     assert "".join(one["text"] for one in line["pieces"]) == "You named Ada Lovelace in 2 files"
     assert _undo(client, line["id"])
@@ -122,7 +117,6 @@ def test_the_undo_of_a_person_put_on_everything_takes_every_page_back(
 def test_a_person_taken_off_everything_goes_back_on_every_file_by_one_undo(
     client: TestClient, library: Library
 ) -> None:
-    """Two files she is on, one of them by a face, and one she never was on: a page each."""
     sign_in(client)
     ada = make_person(client, ADA)
     third = _third(client, library)
@@ -137,7 +131,6 @@ def test_a_person_taken_off_everything_goes_back_on_every_file_by_one_undo(
     assert done["note"] == "Removed Ada Lovelace from 2 files. 1 file was already up to date."
     gone = _standing(client)
     assert gone["asset_people"] == [] and gone["face_tracks"][0]["person_id"] is None
-    # A file she was never on says nothing about her afterwards.
     assert third not in {row["asset_id"] for row in gone["asset_person_refusals"]}
     [receipt] = _receipts(client)
     line = client.get("/api/ledger").json()["items"][0]
@@ -172,7 +165,6 @@ def test_each_of_two_people_has_a_line_and_an_undo_of_their_own(
 async def test_a_stop_between_two_pages_leaves_one_receipt_that_puts_everything_back(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The second page is another day's, by another run: what it is handed is the receipt."""
     off, ledger, admin, ada = await _built(temp_db, access, _Told())
     files = await some_files(temp_db, 5)
     await PeopleService(temp_db, access).assign(files, [ada], actor=Actor.user(admin.id))

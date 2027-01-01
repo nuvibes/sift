@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""`collections:none` and the other presence filters tell a guest nothing they are not shown.
-
-A file is counted as in a Collection only where the guest is shown that Collection. Another guest's
-own Collection is shown to that guest alone, so filing a file both guests see into one moves
-nothing the first guest can ask; and a Collection closed to a guest closes its files with it."""
 
 from __future__ import annotations
 
@@ -56,7 +51,6 @@ def _column(client: TestClient, facet: str) -> list[tuple[str, int]]:
 
 
 def _everything_asked(client: TestClient) -> dict[str, Any]:
-    """Every answer a presence word can give this viewer, and each wall's names beside it."""
     told: dict[str, Any] = {}
     for dimension, wall in _WALLS.items():
         told[f"{dimension}:none"] = _files(client, f"{dimension}:none")
@@ -69,8 +63,6 @@ def _everything_asked(client: TestClient) -> dict[str, Any]:
 def test_another_guests_own_collection_moves_nothing_a_guest_can_ask(
     library: Library,
 ) -> None:
-    """The attack: a guest asks `collections:none` to learn whether a file they see is in a
-    Collection they are not shown. The other guest files that file in one of their own."""
     before = _everything_asked(library.guest)
     assert before["collections:none"] == [LONELY]
     assert before["collections:any"] == [SHARED]
@@ -82,7 +74,6 @@ def test_another_guests_own_collection_moves_nothing_a_guest_can_ask(
         f"/api/collections/{made.json()['id']}/items", json={"asset_ids": [LONELY]}
     )
     assert filed.json()["changed"] == 1
-    # The other guest's own wall and filter do count it: the write happened.
     assert "the other guest's own" in _everything_asked(library.other)["/api/collections"]
 
     assert _everything_asked(library.guest) == before

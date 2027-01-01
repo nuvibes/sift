@@ -1,7 +1,3 @@
-/* The dialog after Sift has stopped: what went wrong and what to do, the start without the optional
- * features, the log archive, and choosing the library's place again only when it isn't there. The
- * archive maker and the network-drive question are stood in for. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -52,7 +48,6 @@ function way() {
 
 const settle = () => new Promise((done) => setTimeout(done, 5));
 
-/** This copy's record of having opened the library at the set-up place. */
 const opened = () => [
 	{ dataDir: settings.dataDir ?? '', cacheDir: settings.cacheDir ?? '', name: 'A', lastOpened: 1 }
 ];
@@ -85,7 +80,6 @@ describe('what an exit code means', () => {
 		expect(whatItMeans(null)).toBe('');
 	});
 
-	/* The Python tree words the same codes for a tool that never started; the two say one thing. */
 	it("covers every code the Python tree says couldn't start, in its words with Sift named", () => {
 		const source = fs.readFileSync(
 			path.join(__dirname, '..', '..', 'src', 'sift', 'kernel', 'subprocess.py'),
@@ -104,7 +98,6 @@ describe('whether the library is where this copy was told', () => {
 	it('is, or says why not: no library where one was opened, or the folder refused', async () => {
 		expect(await libraryMissing(settings)).toBeNull();
 		fs.rmSync(path.join(settings.dataDir ?? '', 'sift.sqlite3'));
-		/* Never opened: a new library, whose database comes with its first start. */
 		expect(await libraryMissing(settings)).toBeNull();
 		settings = { ...settings, libraries: opened() };
 		expect(await libraryMissing(settings)).toBe(

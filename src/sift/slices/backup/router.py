@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The backup endpoints, every one admin-only, enforced here on the server."""
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ from sift.slices.backup.service import (
 
 router = APIRouter(prefix="/backup", tags=["backup"])
 
-#: Read in pieces, so an upload can never exhaust the machine's memory.
 _CHUNK = 1024 * 1024
 
 
@@ -63,7 +61,6 @@ def _service(request: Request) -> BackupService:
 
 
 def _refusal(error: BackupError) -> HTTPException:
-    """Each refusal with its own status and sentence: 422 for the file, 409 for the folder."""
     if isinstance(error, (DestinationRefused, Busy)):
         return HTTPException(status.HTTP_409_CONFLICT, str(error))
     if isinstance(error, NotThere):
@@ -137,7 +134,6 @@ async def restore(
     kept = await auth_service.keeping(admin.id, token_from(request))
     staged = await service.staged()
     try:
-        # Opened and written on a thread, so an upload of gigabytes stalls nothing else.
         with await asyncio.to_thread(staged.open, "wb") as sink:
             while chunk := await file.read(_CHUNK):
                 await asyncio.to_thread(sink.write, chunk)
@@ -212,7 +208,6 @@ async def update_schedule(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
 
     await reschedule("backup")
-    # Read back rather than echoed: a field left out kept what was stored.
     return await _schedule_view(service)
 
 

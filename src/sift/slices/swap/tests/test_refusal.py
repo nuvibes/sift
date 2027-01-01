@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Do not swap: the mark, the whole rule it is read by, the record it leaves, and its two routes.
-
-The mark is the kernel's refusal with its swap purpose, so these hold what is particular to it:
-"Do not enrich" refuses a swap as well, a file is out under anything it is filed under, a press is
-written down only when it changes something, and the routes answer a thing this viewer cannot see
-exactly as one that was never made.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +8,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger the mark is recorded in)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Role
 from sift.kernel.access.catalog import files_kept_from_swaps, refused_here, refused_over
@@ -58,7 +51,6 @@ async def test_the_whole_rule_takes_in_the_filing_and_do_not_enrich(
     await temp_db.execute("UPDATE people SET keep_from_swaps = 1 WHERE id = ?", (person,))
     assert await refused_over(temp_db, "swap", "asset", asset)
     assert not await refused_here(temp_db, "swap", "asset", asset), "the file's own switch is off"
-    # The swap purpose leaves the stash-box lookups alone.
     assert not await refused_over(temp_db, "enrich", "asset", asset)
     assert await refusal.state_of(temp_db, "asset", asset) == (False, True, "")
     by = await refusal.refused_by(access, temp_db, admin, "asset", asset)
@@ -67,7 +59,6 @@ async def test_the_whole_rule_takes_in_the_filing_and_do_not_enrich(
     await temp_db.execute(
         "UPDATE people SET keep_from_swaps = 0, keep_local = 1 WHERE id = ?", (person,)
     )
-    # "Do not enrich" keeps everything on this device, swaps included.
     assert await refused_over(temp_db, "swap", "person", person)
     assert await refusal.state_of(temp_db, "person", person) == (
         False,
@@ -79,8 +70,6 @@ async def test_the_whole_rule_takes_in_the_filing_and_do_not_enrich(
 async def test_every_file_a_swap_must_not_offer_is_read_through_each_thing_it_is_filed_under(
     temp_db: Database, access: Repository
 ) -> None:
-    """Its own marks, a person, a tag, and a Site ABOVE the one its username is on: each keeps it
-    out. A thing with no id, or of a kind that carries no mark, is never refused."""
     person, by_person = await _file_under_a_person(temp_db)
     own, by_tag, by_site, free = (new_id() for _ in range(4))
     for asset in (own, by_tag, by_site, free):
@@ -160,9 +149,6 @@ async def test_a_press_is_recorded_once_and_only_when_it_changes_something(
 async def test_a_file_is_named_in_the_file_pages_order_for_its_history_line(
     temp_db: Database, access: Repository
 ) -> None:
-    """The line a press writes names the file as its page does: a title, then its name on disk
-    now, then the name it arrived under. The imported name alone would keep a file renamed on disk
-    under a name nobody sees any more."""
     admin = await create_user(temp_db, Role.ADMIN)
     asset, root = new_id(), new_id()
     await temp_db.execute(
@@ -218,13 +204,11 @@ async def test_the_route_sets_the_mark_and_answers_where_it_stands(
     assert put.status_code == 200, put.text
     assert (put.json()["kept_out_here"], put.json()["kept_out"]) == (True, True)
 
-    # The read gives back what the write left, and changes nothing by asking.
     after = await client.get(url)
     assert after.json() == put.json()
     assert (await client.get(f"/api/swap/keep-out/collection/{person}")).status_code == 404
     assert (await client.get("/api/swap/keep-out/person/nobody")).status_code == 404
 
-    # A kind nothing is ever refused for, and a thing that is not there, are the same 404.
     assert (
         await client.put(f"/api/swap/keep-out/collection/{person}", json={"kept_out": True})
     ).status_code == 404
@@ -259,8 +243,6 @@ async def test_a_tag_is_marked_by_its_name_and_one_in_hidden_is_no_such_subject(
 async def test_a_thing_removed_between_its_name_and_the_mark_is_no_such_subject(
     temp_db: Database, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A delete can land between the read that names the thing and the write that marks it: the
-    press answers as it would for a thing that was never there, and records nothing."""
     person, _asset = await _file_under_a_person(temp_db)
     named = refusal.name_for
 

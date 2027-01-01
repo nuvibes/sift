@@ -1,6 +1,3 @@
-/* Where downloads land and what they are called: choosing a folder or a downloader, giving a Site
- * its own answers, and what a refused change leaves on the screen. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -91,7 +88,6 @@ async function pick(label: string, answer: string) {
 	await settle();
 }
 
-/** The Sites with a card, by the name each is folded under. */
 const cards = () =>
 	[...host.querySelectorAll('.sites > li')].map((one) =>
 		one.querySelector('summary')?.textContent?.trim()

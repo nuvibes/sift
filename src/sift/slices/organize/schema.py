@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The `file_moves` table: both ends of every rename or move, so it can be undone; never deleted."""
 
 from __future__ import annotations
 
@@ -46,10 +45,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE_FILE_MOVES)
         for index in _INDEXES:
             await connection.execute(index)
-    # Version 5: where a move came from, for a move between two library folders.
     if 0 < on_disk < 5 and not await column_exists(connection, "file_moves", "from_root_id"):
         await connection.execute("ALTER TABLE file_moves ADD COLUMN from_root_id TEXT")
 
 
-# SQLite resolves a foreign key's parent when a row is written, so no dependency is declared.
 register_schema_initializer(COMPONENT, VERSION, initialize, baseline=4)

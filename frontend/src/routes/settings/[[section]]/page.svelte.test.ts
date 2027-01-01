@@ -1,4 +1,3 @@
-/* Settings opened at its own address. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -55,7 +54,6 @@ describe('settings at its own address', () => {
 		replaced.mockReturnValueOnce(new Promise<void>((done) => (land = done)));
 		open('library', false);
 		expect(replaced).toHaveBeenCalledWith('/settings/playback', {});
-		// Not before the address has changed, or the old one is kept.
 		expect(entered).not.toHaveBeenCalled();
 		land();
 		await vi.waitFor(() => expect(entered).toHaveBeenCalledWith('playback'));

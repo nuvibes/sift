@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A made library is built once for a size and seed and every ask opens a copy of its own; a build
-that fails leaves nothing to copy, and two builds at once leave one whole file."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ FILES = 60
 
 @pytest.fixture
 def builds(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Every build made, by where it was built."""
     real = made_by.fixture_library
     made: list[Path] = []
 
@@ -111,7 +108,6 @@ async def test_a_build_that_fails_leaves_nothing_to_copy(
 async def test_two_builds_at_once_leave_one_whole_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Another worker builds and puts its file in place while this one is still building."""
     real = made_by.fixture_library
     kept = tmp_path / "kept"
     kept.mkdir()

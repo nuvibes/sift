@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How the host sends: a file with no place in it goes as it is, a file with one never leaves
-unstripped, every read goes to the front of its storage's lane, the climb judged over several
-windows, and the estimate's pace held through a window that moved nothing.
-
-The ladder is replayed against the 63 windows of one recorded swap, its rate per window as the
-session wrote it, in MB/s.
-"""
 
 from __future__ import annotations
 
@@ -53,7 +46,6 @@ from sift.slices.swap.transfer import CHUNK_SIZE, Changed, Prepared
 
 pytestmark = pytest.mark.integration
 
-#: The recorded swap's rate per ten-second window, in MB/s, first to last.
 WATCHED = (
     0.0, 5.5, 25.6, 22.6, 0.4, 17.6, 27.7, 23.1, 28.0, 27.7, 2.0, 8.8, 23.9, 26.2, 18.6, 23.1,
     5.0, 26.7, 17.0, 20.8, 22.0, 14.9, 13.4, 13.5, 17.3, 13.8, 14.9, 13.6, 9.9, 0.0, 21.4, 22.2,
@@ -67,8 +59,6 @@ def _bits(rate: float) -> float:
 
 
 def _judged_window_by_window(rates: tuple[float, ...]) -> tuple[int, int | None]:
-    """A rule judged window by window, for contrast: one window under nine tenths of the best so
-    far ends the climb for the session. The streams it ends on, and the window it stopped at."""
     streams, climbing, best, stopped = swap.STREAMS_START, True, None, None
     for number, rate in enumerate(rates, 1):
         if climbing and best is not None:
@@ -80,9 +70,6 @@ def _judged_window_by_window(rates: tuple[float, ...]) -> tuple[int, int | None]
     return streams, stopped
 
 
-# --- the climb --------------------------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_the_watched_swap_replayed_climbs_past_its_first_dip_where_the_old_rule_stopped() -> None:
     old, stopped = _judged_window_by_window(WATCHED)
@@ -91,9 +78,7 @@ def test_the_watched_swap_replayed_climbs_past_its_first_dip_where_the_old_rule_
     ladder = Ladder()
     counts = [ladder.window(_bits(rate)) for rate in WATCHED]
 
-    # Through the dip at window 4 (22.6 against 25.6) and the stall at window 5 (0.4).
     assert counts[:6] == [8, 9, 10, 11, 12, 12]
-    # Then up to the most it uses, and held there.
     assert counts[10:] == [swap.STREAMS_CAP] * (len(WATCHED) - 10) and not ladder.climbing
 
 
@@ -111,7 +96,6 @@ def test_streams_that_add_nothing_end_the_climb_and_a_better_line_starts_it_agai
     flat = [ladder.window(100) for _ in range(10)]
     assert flat == [8, 9, 10, 11, 12, 12, 12, 12, 12, 12]
     assert not ladder.climbing
-    # A trend a twentieth over the best is not enough to start again; a tenth over it is.
     assert [ladder.window(rate) for rate in (106, 106, 106)] == [12, 12, 12]
     assert [ladder.window(rate) for rate in (120, 120)] == [12, 13]
     assert ladder.climbing
@@ -121,9 +105,6 @@ def test_streams_that_add_nothing_end_the_climb_and_a_better_line_starts_it_agai
 def test_a_low_trend_holds_and_never_adds_a_stream() -> None:
     ladder = Ladder()
     assert [ladder.window(rate) for rate in (100, 50, 40, 45)] == [8, 9, 9, 9]
-
-
-# --- the look: as it is, or stripped ---------------------------------------------------------
 
 
 def _picture(path: Path, *, place: bool) -> Path:
@@ -174,8 +155,6 @@ async def test_a_file_with_a_place_never_leaves_unstripped(tmp_path: Path) -> No
 async def test_a_strip_holds_its_place_as_a_whole_file_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A strip keeps its storage's place for the whole file, so it goes through the gate that
-    leaves a share's streams a place of their own."""
     source = _picture(tmp_path / "trip.jpg", place=True)
     held: list[str] = []
     real = lanes.whole_file
@@ -233,12 +212,8 @@ def test_the_remover_takes_only_what_a_swap_wrote(tmp_path: Path) -> None:
     assert not copy.exists()
 
 
-# --- a whole swap, with the real look ------------------------------------------------------------
-
-
 @asynccontextmanager
 async def _reading_order() -> AsyncIterator[list[tuple[str, bool]]]:
-    """Every read through a storage lane, and whether it asked to go first."""
     seen: list[tuple[str, bool]] = []
     real = lanes.reading
 
@@ -329,7 +304,6 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
             await guest.answer_code(joined, True)
             await _until(lambda: (guest.facts(joined) or SimpleNamespace(screen=None)).screen)
 
-            # What the answer would bring, before Take what you chose: every file, then one unticked.
             both = sum(path.stat().st_size for path in named.values())
             assert await guest.weigh_answer(joined, Taken()) == (2, both, None)
             assert await guest.weigh_answer(joined, Taken(unticked=frozenset({"key-plain"}))) == (
@@ -348,11 +322,8 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
         stripped = tmp_path / "landed-trip.jpg"
         stripped.write_bytes(landed["key-placed"])
         assert places.places_in(stripped) == 0, "NO LOCATION LEAVES"
-        # The originals are where they were; the one copy made is gone with the swap.
         assert plain.exists() and placed.exists()
         assert not host_work.exists() or not list(host_work.rglob("*.strip"))
-        # Every read the host made for the swap asked to go first, and the plain file was read
-        # from where it lies.
         assert reads and all(first for _name, first in reads), reads
         assert ("plain.jpg", True) in reads
         row = await host.row(started.session_id)
@@ -362,9 +333,6 @@ async def test_a_whole_swap_sends_the_plain_file_as_it_is_and_the_placed_one_str
             proxy.server.close()
         await host_db.close()
         await guest_db.close()
-
-
-# --- a file changed during the swap ------------------------------------------------------------
 
 
 @_needs_psk
@@ -398,12 +366,7 @@ async def test_an_original_changed_part_way_fails_and_the_guest_is_told(tmp_path
         assert (tmp_path / "library" / "a").exists(), "an original is never removed"
 
 
-# --- the first pieces: every stream carries what is ready ----------------------------------------
-
-
 async def _join_in_shares(rig: _HostRig, **says: Any) -> None:
-    """The rig's guest, saying as it joins that it takes a file in shares over several streams,
-    and whatever else `says`."""
     await rig.join(striped=1, **says)
 
 
@@ -411,19 +374,13 @@ async def _join_in_shares(rig: _HostRig, **says: Any) -> None:
 async def test_a_stream_carries_a_ready_file_rather_than_waiting_for_one_still_being_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """THE SLOW START FROM A SHARE. Every file is read whole (its digest) before its first piece
-    leaves, so on a slow storage the files become ready one after another. A stream with nothing
-    to carry that took the next file of the queue and waited for THAT file to be read would sit
-    idle, however long, while a file already ready went out on one stream at one connection's
-    pace: through a tunnel bound per connection, a fraction of the line for the first minute.
-    Every stream carries a share of whatever is ready."""
     first_read = asyncio.Event()
 
     async def slow_share(source: Path, _workdir: Path) -> Prepared:
         if source.name == "a":
             await first_read.wait()
         else:
-            await asyncio.Event().wait()  # still being read when the test ends
+            await asyncio.Event().wait()
         info = source.stat()
         stamp = (info.st_size, info.st_mtime_ns)
         return Prepared(source, info.st_size, transfer.digest_file(source), copy=False, stamp=stamp)
@@ -442,7 +399,6 @@ async def test_a_stream_carries_a_ready_file_rather_than_waiting_for_one_still_b
         monkeypatch.setattr(live, "_wait_for_work", found_nothing)
         await rig.transferring("a", "b", "c")
         streams = [await rig.stream() for _ in range(3)]
-        # Every stream has asked, and waits, before anything is ready.
         await _until(lambda: len(asked) == 3)
         first_read.set()
 
@@ -481,16 +437,11 @@ async def test_a_file_whose_reading_failed_goes_back_to_the_front_and_is_read_af
         assert tries == ["a", "a"]
 
 
-# --- a file's song, to a side that takes songs ------------------------------------------------
-
-
 @_needs_psk
 @pytest.mark.parametrize("takes_songs", [True, False])
 async def test_a_files_song_goes_only_to_a_side_whose_hello_says_it_takes_songs(
     tmp_path: Path, takes_songs: bool
 ) -> None:
-    """An install from before songs travelled refuses an offer holding a key it does not declare,
-    so it is sent the offer it always was, and the swap goes on."""
     sung = Offer(
         files=[
             OfferedFile(
@@ -523,16 +474,11 @@ async def test_a_files_song_goes_only_to_a_side_whose_hello_says_it_takes_songs(
             assert "song" not in offered
 
 
-# --- a person's confirmed count, to a side that takes it ---------------------------------------
-
-
 @_needs_psk
 @pytest.mark.parametrize("takes_counts", [True, False])
 async def test_a_persons_confirmed_count_goes_only_to_a_side_whose_hello_says_it_takes_it(
     tmp_path: Path, takes_counts: bool
 ) -> None:
-    """An install from before the count travelled refuses an offer holding a key it does not
-    declare, so it is sent the offer it always was, and the swap goes on."""
     counted = Offer(
         files=[OfferedFile(key="a", size=12, identity="id-a", kind="video", title="clip a")],
         people=[
@@ -559,9 +505,6 @@ async def test_a_persons_confirmed_count_goes_only_to_a_side_whose_hello_says_it
             assert faces["recognizer"] == "model-a"
 
 
-# --- the estimate's pace ---------------------------------------------------------------------
-
-
 def _pace(live: swap.HostSession) -> int | None:
     return live.pace_bps
 
@@ -576,8 +519,6 @@ async def test_the_pace_holds_through_a_window_that_moved_nothing(tmp_path: Path
         live.window_bytes = 50_000
         await _until(lambda: _pace(live))
         await _until(lambda: list(live._recent) == [0] * swap.PACE_WINDOWS)
-        # The pace is the minute's mean, so the windows that moved nothing lower it, and the last
-        # pace that was more than nothing is kept: the estimate never goes back to having none.
         moved = 50_000 * 8 / 0.05
         assert live.pace_bps == int(moved) // swap.PACE_WINDOWS, "a minute of nothing keeps it"
         facts = rig.sessions.facts(rig.id)

@@ -1,9 +1,3 @@
-/*
- * The answers behind a question's chevron come in their parts, a line between each two: the
- * answers decided here, then the ones that go somewhere to look first, and last, alone, any answer
- * that destroys something. Drawn for real, with the group's own stylesheet in the document, so
- * what is asserted is the lines a person would see.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -45,13 +39,11 @@ async function open(rest: Answer[]) {
 	});
 }
 
-/** Each drawn part's rows, in order. */
 const parts = () =>
 	[...document.querySelectorAll('[role="menu"] .menu-group')].map((group) =>
 		[...group.querySelectorAll('[role="menuitem"]')].map(words)
 	);
 
-/** The lines a person sees: separators the stylesheet has not taken away. */
 const lines = () =>
 	[...document.querySelectorAll('[role="menu"] .menu-separator')].filter(
 		(line) => getComputedStyle(line).display !== 'none'
@@ -93,8 +85,6 @@ describe('the answers behind the chevron', () => {
 
 describe('the answers alone', () => {
 	it('draw their one control and nothing laid unseen beside it to set a width', () => {
-		/* Nothing hands out a width: the board is cards, and each card's answers start their own
-		   line. */
 		const host = document.createElement('div');
 		document.body.appendChild(host);
 		instance = mount(Answers, {

@@ -1,7 +1,3 @@
-/* Moving Sift's own two folders. Every refusal is asserted, because a refusal is the only thing
- * standing between a mistyped path and a library that has been merged into somebody's Documents
- * folder. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
@@ -91,7 +87,6 @@ describe('moving', () => {
 			cacheDir: path.join(to, 'cache')
 		});
 		expect(await fs.readFile(path.join(to, 'data', 'sift.sqlite3'), 'utf8')).toHaveLength(500);
-		// The tree, not only the top level: quarantine sits inside the data folder.
 		expect(await fs.readFile(path.join(to, 'data', 'quarantine', 'bad.mp4'), 'utf8')).toHaveLength(
 			50
 		);
@@ -107,15 +102,11 @@ describe('moving', () => {
 		const result = await move(current, busy);
 
 		expect(result.ok).toBe(false);
-		// The refusal has to be decided before anything is touched: the backend is already down by
-		// the time this runs, and a half-moved library is the one state with no way back.
 		expect(await sizeOf(current.dataDir)).toBe(550);
 		expect(await fs.readdir(busy)).toEqual(['theirs.txt']);
 	});
 
 	it('moves the per-device model store and the other libraries that sit beside the data folder', async () => {
-		// The models and the other libraries live beside `data`; a library moved without them
-		// arrives with no models and no way to open the libraries it had.
 		const live = path.dirname(current.dataDir);
 		await fs.mkdir(path.join(live, 'models', 'faces'), { recursive: true });
 		await fs.writeFile(path.join(live, 'models', 'faces', 'weights.bin'), 'w'.repeat(40));
@@ -144,8 +135,6 @@ describe('moving', () => {
 
 		await move(current, to, (progress) => seen.push(progress.total));
 
-		// A rename copies nothing, so the only promise is that the size it is about to move is
-		// known before it starts.
 		expect(seen[0]).toBe(650);
 	});
 });
@@ -171,7 +160,6 @@ describe('reading what is there', () => {
 	it('sizes a face crops folder from its count and a sample, and every other file exactly', async () => {
 		const crops = path.join(current.dataDir, 'faces', 'detected', '01');
 		await fs.mkdir(crops, { recursive: true });
-		/* The 256 sampled are 10 bytes and the 44 left out 1,000: a stat each would say 46,560. */
 		const sampled = new Set(Array.from({ length: 256 }, (_, at) => Math.floor((at * 300) / 256)));
 		for (let at = 0; at < 300; at += 1) {
 			const name = `${String(at).padStart(3, '0')}.jpg`;
@@ -181,7 +169,6 @@ describe('reading what is there', () => {
 	});
 });
 
-/* The door answers immediately from the last walk; a walk is shared and kept. */
 describe('the sizes the door answers', () => {
 	function held() {
 		let finish: (sizes: { dataBytes: number; cacheBytes: number }) => void = () => {};
@@ -246,7 +233,6 @@ describe('isInside', () => {
 	});
 
 	it('is false for a sibling whose name merely starts the same way', () => {
-		// The separator is what makes this false. Without it `data-old` reads as inside `data`.
 		expect(isInside(path.join('a', 'data'), path.join('a', 'data-old'))).toBe(false);
 	});
 });

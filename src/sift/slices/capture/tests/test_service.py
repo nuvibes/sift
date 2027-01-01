@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Staging an upload and queuing its import: the little a request may safely do itself."""
 
 from __future__ import annotations
 
@@ -26,11 +25,6 @@ def _upload(data: bytes, name: str) -> UploadFile:
 def service(
     library_store: LibraryStore, job_queue: JobQueue, tmp_path: Path, default_folder: str
 ) -> CaptureService:
-    """Wired with a default destination, the way the running application wires it.
-
-    Where a file with no target lands is one stored answer for the whole install, handed over as a
-    folder id.
-    """
 
     async def default() -> str | None:
         return default_folder
@@ -44,7 +38,6 @@ def service(
 def service_with_no_default(
     library_store: LibraryStore, job_queue: JobQueue, tmp_path: Path
 ) -> CaptureService:
-    """A fresh install, before anybody has chosen where downloads go."""
     return CaptureService(library_store, job_queue, tmp_path / "imports")
 
 
@@ -55,7 +48,6 @@ async def test_it_stages_the_bytes_and_queues_an_import_that_carries_only_ids(
     handlers: None,
     tmp_path: Path,
 ) -> None:
-    """The bytes go to disk under a fresh id, and the job is handed that id, never the path."""
     upload = _upload(b"some pretend bytes", "clip.mp4")
 
     job_id = await service.stage_and_enqueue(upload, origin=Origin.UPLOAD, dest_folder_id=None)
@@ -64,7 +56,6 @@ async def test_it_stages_the_bytes_and_queues_an_import_that_carries_only_ids(
     assert job is not None
     assert job.type == IMPORT
     assert job.payload["origin"] == "upload"
-    # The default download folder was resolved to a concrete id now, not left as a question.
     default = await service.resolve_destination(None)
     assert job.payload["dest_folder_id"] == default.folder_id
 
@@ -77,7 +68,6 @@ async def test_it_stages_the_bytes_and_queues_an_import_that_carries_only_ids(
 async def test_it_refuses_when_there_is_nowhere_to_put_the_file(
     service_with_no_default: CaptureService, tmp_path: Path
 ) -> None:
-    """With no folder named and no default set, nothing is written and nothing is queued."""
     with pytest.raises(NoDestination):
         await service_with_no_default.stage_and_enqueue(
             _upload(b"x", "x.mp4"), origin=Origin.UPLOAD, dest_folder_id=None

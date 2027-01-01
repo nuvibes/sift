@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the desktop routes send and take. Every field is always sent (see `sift.kernel.wire`)."""
 
 from __future__ import annotations
 
@@ -69,7 +68,6 @@ class StorageView(Wire):
     data_bytes: int
     cache_bytes: int
     measured_at: int | None
-    """When the sizes were measured, in ms since 1970; null before the first walk there ends."""
     measuring: bool
     last_move: ActTaken | None
 

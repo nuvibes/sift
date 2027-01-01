@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the first ordinary start of a test process does for every start after it.
-
-The full collection a start makes, a sixth of an ordinary test. What each route asks for, read from
-its function. And what ffmpeg and the NVIDIA tool can do, whose kept answers an install's second
-start trusts too. A start that is not ordinary (`starts_empty`) does each of them itself.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +24,6 @@ Answers = tuple[frozenset[str], list[hardware.Card]]
 
 @dataclass(slots=True)
 class _State:
-    #: Whether this process has set its start-up's objects aside from later collections.
     set_aside: bool = False
 
 
@@ -51,7 +44,6 @@ def _asked_once(ordinary: Ordinary) -> Callable[..., Any]:
         depends_on = hardware._kept_key(settings, cuda=cuda)
         if not ordinary() or depends_on is None:
             return await _ask(settings, adapters, cuda=cuda)
-        # A test that stands in for a way of asking is answered by its own.
         ways = ("run_tool", "_ffmpeg_encoders", "_nvidia_identity")
         key = (depends_on, *(vars(hardware)[one] for one in ways))
         if key not in answers:
@@ -67,7 +59,6 @@ def _set_aside_once(ordinary: Ordinary) -> Callable[[], Any]:
     @contextmanager
     def set_aside() -> Iterator[None]:
         if not ordinary():
-            # Its end lets go of everything set aside, an earlier start's too.
             STATE.set_aside = False
             with _set_aside():
                 yield

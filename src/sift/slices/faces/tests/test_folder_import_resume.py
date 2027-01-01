@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's folder an earlier import read whole is passed over without a picture read.
-
-What a stopped import held stays held, so starting it again costs the pictures it never reached and
-nothing more. A folder changed since, or one whose waiting person was forgotten, is read again.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +32,6 @@ pytestmark = pytest.mark.integration
 def decoded(
     detector: FakeDetector, recognizer: FakeRecognizer, monkeypatch: pytest.MonkeyPatch
 ) -> list[Path]:
-    """Every picture the import decodes, in order; each holds one face, no two alike (a
-    near-copy of a kept picture is left out)."""
     recognizer.rule = lambda chip: [
         float(n == recognizer.calls % DIMENSION) for n in range(DIMENSION)
     ]
@@ -145,7 +138,6 @@ def test_the_report_says_the_folders_passed_over() -> None:
 
 
 def test_a_folder_passed_over_is_not_listed_as_one_to_check(tmp_path: Path) -> None:
-    """Passed over unread, it reports no pictures, and is not said to hold none."""
     assert beside_photos(PersonReport(name="Bryn Calloway", already=True), tmp_path) == []
     assert beside_photos(PersonReport(name="Bryn Calloway"), tmp_path) == [
         ("Bryn Calloway", "no_photos")

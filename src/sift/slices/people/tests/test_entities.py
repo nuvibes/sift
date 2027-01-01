@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""That Site, Username and Person stay three entities, and that the columns later features read
-are present from the first row."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ def _columns(client: TestClient, table: str) -> set[str]:
 
 
 def test_the_three_entities_are_three_separate_tables(client: TestClient) -> None:
-    """A Site, a Username and a Person are three tables: they vary independently."""
     sign_in(client)
 
     for table in ("sites", "usernames", "people"):
@@ -35,8 +32,6 @@ def test_the_three_entities_are_three_separate_tables(client: TestClient) -> Non
 
 
 def test_the_columns_a_later_phase_needs_are_already_here(client: TestClient) -> None:
-    """The columns rich pages, face packs and people-foldering will read are already present, so
-    they need no migration and nothing deletes them as unused."""
     sign_in(client)
 
     people = _columns(client, "people")
@@ -47,7 +42,6 @@ def test_the_columns_a_later_phase_needs_are_already_here(client: TestClient) ->
 
 
 def test_a_site_and_a_person_can_be_shared_and_a_username_cannot(client: TestClient) -> None:
-    """Sharing is by Site or Person, never by Username, held by the check constraint."""
     sign_in(client)
 
     allowed = read(
@@ -56,7 +50,6 @@ def test_a_site_and_a_person_can_be_shared_and_a_username_cannot(client: TestCli
     )
     definition = str(allowed[0]["sql"])
 
-    # `acl_grants.object_type` names a Site by the wire's word.
     assert "'site'" in definition
     assert "'person'" in definition
     assert "'username'" not in definition
@@ -71,25 +64,19 @@ def test_an_unknown_person_is_missing_rather_than_refused(client: TestClient) ->
 
 
 def test_a_person_may_share_a_name_with_another_person(client: TestClient) -> None:
-    """Two people may share a name."""
     sign_in(client)
 
     assert make_person(client, "Alex") != make_person(client, "Alex")
 
 
 def test_a_blank_name_is_refused(client: TestClient) -> None:
-    """A row of spaces is invisible in a list and impossible to click on."""
     sign_in(client)
 
     assert client.post("/api/people", json={"name": "   "}).status_code == 422
     assert client.post("/api/sites", json={"name": ""}).status_code == 422
 
 
-# --- names that could never be searched for --------------------------------------------------
-
-
 def test_a_person_named_with_a_control_character_is_cleaned(client: TestClient) -> None:
-    """A control character in a name is cleaned on the way in, so the person stays findable."""
     sign_in(client)
 
     made = client.post("/api/people", json={"name": "ja\x00ne"})
@@ -108,7 +95,6 @@ def test_a_person_named_with_a_double_quote_is_refused(client: TestClient) -> No
 
 
 def test_an_alias_gets_the_same_rule(client: TestClient) -> None:
-    """An alias is resolved by the same query path a name is, so it needs the same rule."""
     sign_in(client)
     person_id = make_person(client, "jane")
 
@@ -121,8 +107,6 @@ def test_an_alias_gets_the_same_rule(client: TestClient) -> None:
 
 
 def test_an_edit_hands_back_the_restrict_that_is_still_in_force(client: TestClient) -> None:
-    """An edit's reply carries the restriction still in force, since the screen replaces its row
-    with the reply. Tested as a rename, which needs no unlocked vault."""
     sign_in(client, "admin")
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
@@ -136,12 +120,6 @@ def test_an_edit_hands_back_the_restrict_that_is_still_in_force(client: TestClie
     edited = client.put(f"/api/people/{person}", json={"name": "Marked Again", "vault": False})
     assert edited.status_code == 200, edited.text
     assert edited.json()["restricted"] is True, "the edit reply forgot a restrict still in force"
-
-
-# --- notes ------------------------------------------------------------------------------------
-#
-# An admin's notes about somebody appear only on the person's own route: never on a wall's card,
-# in search or in a log line.
 
 
 def _write_notes(client: TestClient, person_id: str, name: str, notes: str):  # type: ignore[no-untyped-def]
@@ -160,7 +138,6 @@ def test_notes_come_back_on_the_persons_own_route(client: TestClient) -> None:
 
 
 def test_notes_are_not_on_the_card_the_wall_draws(client: TestClient) -> None:
-    """Notes are not on the wall's card, which every list and screenshot carries."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     _write_notes(client, person, "Jane Doe", "met at the thing")
@@ -173,8 +150,6 @@ def test_notes_are_not_on_the_card_the_wall_draws(client: TestClient) -> None:
 
 
 def test_a_guest_cannot_write_what_an_admin_wrote_about_somebody(client: TestClient) -> None:
-    """A guest may read Details through the scoped read but cannot write them: the person route is
-    admin-only."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     _write_notes(client, person, "Jane Doe", "met at the thing")
@@ -189,7 +164,6 @@ def test_a_guest_cannot_write_what_an_admin_wrote_about_somebody(client: TestCli
 
 
 def test_notes_are_not_searchable(client: TestClient) -> None:
-    """A note is not an index. Searching the words in one finds nobody by them."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
     _write_notes(client, person, "Jane Doe", "zzqqx")
@@ -200,18 +174,13 @@ def test_notes_are_not_searchable(client: TestClient) -> None:
 
 
 def test_a_note_is_redacted_out_of_any_log_line_that_carries_one() -> None:
-    """A note is redacted out of any log line, as a credential is."""
     from sift.kernel.log import REDACTED, redact
 
     assert redact("met at the thing", "notes") == REDACTED
     assert redact("met at the thing", "person_notes") == REDACTED
 
 
-# --- the order a wall is in ---------------------------------------------------------------------
-
-
 def test_an_order_neither_wall_knows_is_refused_rather_than_ignored(client: TestClient) -> None:
-    """An unknown order is refused by both walls."""
     sign_in(client)
 
     assert client.get("/api/people", params={"sort": "nonsense"}).status_code == 422
@@ -219,7 +188,6 @@ def test_an_order_neither_wall_knows_is_refused_rather_than_ignored(client: Test
 
 
 def test_both_walls_take_every_order_they_offer(client: TestClient) -> None:
-    """Both walls take every order in `ENTITY_SORT_KEYS`."""
     sign_in(client)
 
     for order in sorted(ENTITY_SORT_KEYS):
@@ -228,8 +196,6 @@ def test_both_walls_take_every_order_they_offer(client: TestClient) -> None:
 
 
 def test_the_universal_orders_actually_order(client: TestClient) -> None:
-    """The universal orders really order. Names made in the order Dorothy, Ada, Carol, Betty, so
-    alphabetical and creation order disagree."""
     sign_in(client)
     for name in ("Dorothy", "Ada", "Carol", "Betty"):
         make_person(client, name)
@@ -242,13 +208,11 @@ def test_the_universal_orders_actually_order(client: TestClient) -> None:
     assert wall("name_az") == ["Ada", "Betty", "Carol", "Dorothy"]
     assert wall("name_za") == ["Dorothy", "Carol", "Betty", "Ada"]
 
-    # The ULID's leading bits are its creation millisecond.
     assert wall("oldest") == ["Dorothy", "Ada", "Carol", "Betty"]
     assert wall("newest") == ["Betty", "Carol", "Ada", "Dorothy"]
 
 
 def test_the_size_orders_run_both_ways(client: TestClient) -> None:
-    """`largest` and `smallest` both reach the statement."""
     sign_in(client)
     for name in ("Ada", "Betty"):
         make_person(client, name)
@@ -257,7 +221,6 @@ def test_the_size_orders_run_both_ways(client: TestClient) -> None:
         answer = client.get("/api/people", params={"sort": order, "limit": 50})
         assert answer.status_code == 200, order
 
-    # Every count is zero here, so both tie and fall through to name order.
     largest = [
         one["name"] for one in client.get("/api/people", params={"sort": "largest"}).json()["items"]
     ]
@@ -265,7 +228,6 @@ def test_the_size_orders_run_both_ways(client: TestClient) -> None:
 
 
 def test_a_position_is_read_in_the_order_the_page_is_taken_in(client: TestClient) -> None:
-    """`?from=` resolves in the same order the page is served in, the new orders included."""
     sign_in(client)
     for name in ("Dorothy", "Ada", "Carol", "Betty"):
         make_person(client, name)
@@ -281,11 +243,7 @@ def test_a_position_is_read_in_the_order_the_page_is_taken_in(client: TestClient
     assert landed["offset"] == 2, "the position was read in the alphabetical order, not the default"
 
 
-# --- opening the wall where somebody left it -------------------------------------------------
-
-
 def test_the_people_wall_can_be_opened_where_it_was_left(client: TestClient) -> None:
-    """`?from=` opens the People wall at a row, which a link can carry; a page number cannot."""
     sign_in(client)
     for name in ("Ada", "Betty", "Carol", "Dorothy"):
         make_person(client, name)
@@ -304,7 +262,6 @@ def test_the_people_wall_can_be_opened_where_it_was_left(client: TestClient) -> 
 def test_the_people_wall_resolves_an_anchor_inside_the_narrowing_it_was_given(
     client: TestClient,
 ) -> None:
-    """An anchor is resolved inside the same prefix filter as the page."""
     sign_in(client)
     for name in ("Ada", "Betty", "Bella", "Carol"):
         make_person(client, name)
@@ -324,7 +281,6 @@ def test_the_people_wall_resolves_an_anchor_inside_the_narrowing_it_was_given(
 def test_a_people_anchor_that_is_gone_opens_the_top_rather_than_refusing(
     client: TestClient,
 ) -> None:
-    """A gone, filtered-out or unseeable anchor opens the top: telling them apart would leak."""
     sign_in(client)
     make_person(client, "Ada")
 
@@ -337,7 +293,6 @@ def test_a_people_anchor_that_is_gone_opens_the_top_rather_than_refusing(
 
 
 def test_a_person_being_kept_back_has_no_position_on_the_wall(client: TestClient) -> None:
-    """A person in the vault has no position: the anchor gives the top, as an unknown id does."""
     sign_in(client)
     make_person(client, "Ada")
     hidden = make_person(client, "Zelda", vault=True)
@@ -350,9 +305,6 @@ def test_a_person_being_kept_back_has_no_position_on_the_wall(client: TestClient
     assert anchored == top
 
 
-# --- opening the Sites wall where it was left -------------------------------------------------
-
-
 def _make_site(client: TestClient, name: str) -> str:
     answer = client.post("/api/sites", json={"name": name})
     assert answer.status_code == 201, answer.text
@@ -360,7 +312,6 @@ def _make_site(client: TestClient, name: str) -> str:
 
 
 def test_the_sites_wall_can_be_opened_where_it_was_left(client: TestClient) -> None:
-    """`?from=` opens the Sites wall at a Site, read in `name_za` as the page is."""
     sign_in(client)
     for name in ("site-one", "site-two", "site-three", "site-four"):
         _make_site(client, name)
@@ -379,7 +330,6 @@ def test_the_sites_wall_can_be_opened_where_it_was_left(client: TestClient) -> N
 
 
 def test_a_site_anchor_that_resolves_to_nothing_serves_the_first_page(client: TestClient) -> None:
-    """A Site anchor resolving to nothing serves the first page, as an unknown id does."""
     sign_in(client)
     for name in ("site-one", "site-two"):
         _make_site(client, name)

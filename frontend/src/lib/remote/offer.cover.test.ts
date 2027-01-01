@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A screen offered with nothing of its own laid over it, one that names this browser and keeps
- * this browser's clock, and the phones it knows of when they cannot be read again. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/api/client', () => ({

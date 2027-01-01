@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page's address names a thing by its id, never by its name.
-
-The address bar, its autocomplete and the browser's history show an address to whoever is
-looking, and Hidden can take nothing back from them. An id says nothing; a name in the path says
-what Hidden conceals. So every part of a page's address that varies is listed here with what it
-holds, and a new one fails until it is.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +10,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 ROUTES = Path(__file__).resolve().parents[2] / "frontend" / "src" / "routes"
 
-#: Every varying part of an address, and what it holds.
 HOLDS: dict[str, str] = {
     "[id]": "an id",
     "[person]": "a person's id",
@@ -28,7 +20,6 @@ HOLDS: dict[str, str] = {
 
 
 def varying(routes: Path) -> set[str]:
-    """Every folder under the routes whose name is a varying part of an address."""
     return {path.name for path in routes.rglob("[[]*") if path.is_dir()}
 
 

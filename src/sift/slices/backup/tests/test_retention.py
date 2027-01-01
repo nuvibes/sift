@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rule for which automatic backups are kept, on dates alone: no folder, no clock.
-
-The day of a moment is read in UTC here, a stand-in for the computer's own calendar, so each case
-says the same thing on every machine.
-"""
 
 from __future__ import annotations
 
@@ -45,8 +40,6 @@ STANDARD = Tiers(daily=7, weekly=4, monthly=6)
 
 
 def test_a_year_of_daily_backups_on_a_sunday_keeps_fifteen() -> None:
-    """7 days, 4 weeks and 6 months is 17, less today's backup counted three times: 15. The last
-    four Sundays and the last six month ends fall outside the seven days on this date."""
     kept = _kept(_daily(date(2026, 12, 20), 400), STANDARD)
     assert kept == {
         "2026-12-20-03": Reason.MONTH,
@@ -70,7 +63,6 @@ def test_on_a_wednesday_last_sundays_backup_is_a_daily_one_and_a_week_so_fourtee
 
 
 def test_days_without_a_backup_use_up_no_day() -> None:
-    """A computer off for three weeks keeps the days it had before."""
     before = [_one(date(2026, 3, day)) for day in (1, 2, 3)]
     after = [_one(date(2026, 3, day)) for day in (25, 26)]
     kept = _kept([*before, *after], Tiers(daily=5, weekly=0, monthly=0))
@@ -92,7 +84,6 @@ def test_the_newest_of_a_day_is_the_days_and_the_others_go() -> None:
 
 
 def test_a_week_runs_monday_to_sunday_across_a_new_year_in_week_53() -> None:
-    """28 December 2026 to 3 January 2027 is week 53 of 2026: one week over two years."""
     sunday_before = _one(date(2026, 12, 27))
     thursday = _one(date(2026, 12, 31))
     saturday = _one(date(2027, 1, 2))
@@ -147,13 +138,10 @@ def test_a_backup_saved_by_hand_is_never_gone_and_takes_no_days_place() -> None:
     assert {one.name for one in going(found)} == {one.name for one in automatic[1:]}
 
 
-# --- the update keeps everything the old rule kept -----------------------------------------------
-
 DAY = 86_400
 
 
 def _old_kept(backups: list[Dated], now: float, keep: int, days: int) -> set[str]:
-    """The rule before: the newest `keep`, less any older than `days` days (zero is never)."""
     ordered = sorted(backups, key=lambda one: (one.taken_at, one.name))
     kept = ordered[max(len(ordered) - keep, 0) :]
     if days > 0:
@@ -162,14 +150,10 @@ def _old_kept(backups: list[Dated], now: float, keep: int, days: int) -> set[str
 
 
 def _carried_daily(keep: int, days: int) -> int:
-    """What the settings step writes for the days kept: the age rule's days, or for "never" the
-    count."""
     return days if days > 0 else keep
 
 
 def _a_schedules_list(rng: random.Random) -> tuple[list[Dated], float]:
-    """What an old schedule could leave: runs a day or more apart, at a time of day that moves,
-    with now and then a second run on one day (the time of day moved later, a catch-up)."""
     moment = _at(date(2025, 1, 1)) + rng.randrange(DAY)
     made: list[Dated] = []
     for index in range(rng.randrange(1, 90)):
@@ -196,10 +180,6 @@ def test_the_new_rule_keeps_everything_the_old_one_kept_with_the_count_as_its_fl
 
 
 def test_without_the_floor_only_a_second_run_on_one_day_or_a_run_a_day_late_is_lost() -> None:
-    """Why the old count stays as a floor: with a floor of one, the old rule kept two things the
-    new one drops. Two runs on one day both counted toward its newest few; and a run a few minutes
-    later in the day than the one the age is measured from is inside the old age though its day
-    is one past the days kept."""
     day = date(2026, 4, 10)
     twice = [_one(day, 3), _one(day, 9)]
     assert _old_kept(twice, _at(day, 10), keep=7, days=0) == {one.name for one in twice}

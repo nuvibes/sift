@@ -4,10 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import { OWNED, settle, type Owned } from './element';
 
-/*
- * The gate `element.ts` promises in its own header: a name in `OWNED` that `settle` does not write,
- * or a name `settle` writes that is not in `OWNED`, fails here.
- */
 const source = readFileSync(resolve('src/lib/theater/element.ts'), 'utf8');
 const body = source.slice(source.indexOf('export function settle('));
 const written = new Set([...body.matchAll(/^\s*video\.(\w+)\s*=/gm)].map((m) => m[1]));

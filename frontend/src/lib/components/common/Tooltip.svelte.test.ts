@@ -1,12 +1,3 @@
-/*
- * When the label goes away, the half of a tooltip nobody can see is wrong.
- *
- * `focusout` fires for a departure and for a round trip, and the two are the same event. Pressing
- * the file name in the popout over plain http goes focusout on the control, focusin on a textarea,
- * focusout on the textarea, with `activeElement` left on `<body>`; that textarea is
- * `$lib/shell/clipboard`'s fallback, the only way to copy without a secure context, so treating the round
- * trip as a departure would dismiss the copy's own "Copied".
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -23,7 +14,6 @@ afterEach(() => {
 	host = undefined;
 });
 
-/** Mounted with the label showing, which takes a pointer MOVE rather than an enter. */
 async function open(): Promise<{ wrap: HTMLElement; control: HTMLButtonElement }> {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -40,14 +30,11 @@ async function open(): Promise<{ wrap: HTMLElement; control: HTMLButtonElement }
 	return { wrap, control };
 }
 
-/** Let the deferred "has focus really left?" check run. It is a task, not a microtask. */
 function afterTheCheck(): Promise<void> {
 	return new Promise((done) => setTimeout(done, 0));
 }
 
 it('keeps the label when focus goes and comes straight back', async () => {
-	/* The round trip. Nothing has left: `activeElement` is inside the wrapper again by the time the
-	   check runs, which is the only thing that can tell the two cases apart. */
 	const { wrap, control } = await open();
 	control.focus();
 
@@ -60,7 +47,6 @@ it('keeps the label when focus goes and comes straight back', async () => {
 });
 
 it('takes the label away when focus has genuinely left', async () => {
-	// The other direction, so a check that simply never hides cannot pass this file.
 	const { wrap, control } = await open();
 	control.focus();
 	const elsewhere = document.createElement('button');
@@ -109,18 +95,6 @@ it('goes out of sight with a control that is scrolled away, and comes back with 
 });
 
 it('is only allowed to be squeezed below its content when the caller asks', () => {
-	/*
-	 * THE FLOOR IS OPT-IN, and the reason is a fault that looks nothing like a tooltip.
-	 *
-	 * `min-inline-size: 0` on the wrapper is what lets a control that ellipsizes reach the width at
-	 * which an ellipsis happens. Put on EVERY tooltip it would do something else entirely to the
-	 * ones holding a control of a fixed size: as a grid item, a wrap around a 36px icon button
-	 * would be laid out a few pixels wide and the buttons would paint on top of one another.
-	 *
-	 * The class is asserted rather than the computed style, because a component's scoped stylesheet
-	 * is not loaded in this environment: what is under test is that the caller's answer reaches
-	 * the element, which is the half that can silently stop being true.
-	 */
 	host = document.createElement('div');
 	document.body.append(host);
 	mounted = mount(TooltipProbe, { target: host }) as Record<string, unknown>;
@@ -138,11 +112,6 @@ it('is only allowed to be squeezed below its content when the caller asks', () =
 	expect(host.querySelector('.wrap')?.classList.contains('shrinks')).toBe(true);
 });
 
-/*
- * Where the label goes when the window has a title strip of its own: the strip is drawn above this
- * layer, so the usable top of the window is the strip's foot, and a label with no room above its
- * control opens below it instead of sliding over it.
- */
 function measured(el: Element, rect: { top: number; left: number; width: number; height: number }) {
 	el.getBoundingClientRect = () =>
 		({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height }) as DOMRect;
@@ -179,11 +148,6 @@ it('keeps a label above a control that has room above it', async () => {
 	expect(parseFloat(bubble.style.top)).toBeLessThan(400);
 });
 
-/*
- * A key that opens the control's own list is a press. A chooser opens on the key and cancels the
- * click, so a label left up over the open list would take the first Escape for itself: Sort by
- * opened with Enter would need two Escapes to close.
- */
 function key(control: HTMLElement, name: string): void {
 	control.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
 	flushSync();
@@ -254,7 +218,6 @@ it('keeps a held label up when the pointer leaves it', async () => {
 });
 
 it('draws its arrow on the side it was placed, pointing at the control', async () => {
-	// The control sits at the very top here, so the label asked for on top flips below it.
 	const { wrap } = await open();
 	wrap.getBoundingClientRect = () => new DOMRect(300, 0, 40, 20);
 	window.dispatchEvent(new Event('resize'));
@@ -268,7 +231,7 @@ it('shows for a control the keyboard moved to, and not for one a closing menu ha
 	const { control } = await open();
 	const key = (name: string) =>
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
-	/* A browser draws the ring after any key; jsdom does not say so of a focus set by script. */
+	// quirk: jsdom does not match :focus-visible on an element focused by script
 	vi.spyOn(control, 'matches').mockReturnValue(true);
 	const label = () => document.querySelector('[role="tooltip"]');
 	key('Escape');

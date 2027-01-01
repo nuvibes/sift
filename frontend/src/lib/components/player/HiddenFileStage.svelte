@@ -17,7 +17,6 @@
 	const HIDDEN = 'This file is hidden';
 </script>
 
-<!-- The end of a hidden file's row, where a clip's bar keeps it, every press dimmed. -->
 {#snippet hiddenTrailing()}
 	<Separator vertical />
 	{#if !phoneWidth.yes}
@@ -32,8 +31,6 @@
 		<Button tone="ghost" icon="fullscreen" aria-label={HIDDEN} disabled />
 	</Hint>
 {/snippet}
-<!-- A hidden file keeps the dialog's shape and the whole bar, every control dimmed but the
-     steps through the run. -->
 <div class="concealed">
 	<Empty scope="block" icon="visibility_off">
 		This file is hidden. Unlock Hidden with your PIN to see it.
@@ -66,7 +63,6 @@
 />
 
 <style>
-	/* A file this account may not see, centred in the stage box, so the dialog keeps its size. */
 	.concealed {
 		display: grid;
 		place-items: center;

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A field the record offers a box for is a field something can actually write.
-
-A record form draws a control for every field the registry marks editable, but a save writes only
-what its route's model accepts, so a control can take a value, report success and write nothing.
-For every subject, each editable field is accepted by the model that writes that subject's record,
-or is named in `_WRITTEN_ELSEWHERE` with what writes it; both directions. Whether the screen SENDS
-it is `test_every_record_screen_sends_its_fields`.
-"""
 
 from __future__ import annotations
 
@@ -27,17 +19,12 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 
 def _accepted(*models: type) -> set[str]:
-    """Every field name the models that write one subject's record accept, together: some subjects
-    are written by several routes."""
     return {key for model in models for key in model.model_fields}
 
 
-#: A person's record is written through `PROMOTED`, the pairing of declared fields and columns.
 _PERSON_ACCEPTED = {key for key, _column in PROMOTED} | _accepted(PersonWrite)
 
 
-#: What each subject's record write accepts, and the fields written some other way, each with the
-#: route that honours it.
 _SUBJECTS: dict[Subject, tuple[set[str], dict[str, str]]] = {
     Subject.ASSET: (
         _accepted(RecordWrite),
@@ -82,7 +69,6 @@ _SUBJECTS: dict[Subject, tuple[set[str], dict[str, str]]] = {
 
 
 def _subjects() -> Iterable[Subject]:
-    """Every subject the registry declares, so one added later fails here."""
     return sorted({one.subject for one in fields_of_every()}, key=lambda one: one.value)
 
 
@@ -91,7 +77,6 @@ def fields_of_every() -> tuple[object, ...]:
 
 
 def test_every_subject_is_covered() -> None:
-    """Every subject is covered."""
     for subject in _subjects():
         assert subject in _SUBJECTS, (
             f"`{subject.value}` has declared fields and no entry in this gate, so nothing checks"
@@ -112,7 +97,6 @@ def test_every_editable_field_has_somewhere_to_land() -> None:
 
 
 def test_nothing_is_excused_by_accident() -> None:
-    """No exception names a field that does not exist."""
     for subject, (_accept, elsewhere) in _SUBJECTS.items():
         declared = {one.key for one in fields_of(subject)}
         for key in elsewhere:
@@ -120,8 +104,6 @@ def test_nothing_is_excused_by_accident() -> None:
 
 
 def test_the_files_write_model_accepts_nothing_undeclared() -> None:
-    """`RecordWrite` accepts nothing undeclared; other subjects' models carry more than the
-    record."""
     declared = {one.key for one in fields_of(Subject.ASSET)}
     for key in RecordWrite.model_fields:
         assert key in declared, f"`RecordWrite` accepts `{key}` and no field declares it"

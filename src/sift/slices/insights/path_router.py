@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Get to know Sift on the wire: read the learning paths.
-
-Every route is a signed-in User's own: the paths are worked out for whoever asks and nobody else,
-so there is nothing of another User's to reach. A guest's paths hold only the goals a guest can
-reach.
-"""
 
 from __future__ import annotations
 
@@ -21,8 +15,6 @@ from sift.slices.insights.path_models import Path
 
 router = APIRouter(tags=["insights"])
 
-#: The path's service, built on first use and held for the life of the application (its lock has
-#: to be one lock for every request, which a per-request object would not be).
 SERVICE: Part[PathService] = Part("insights_path")
 
 

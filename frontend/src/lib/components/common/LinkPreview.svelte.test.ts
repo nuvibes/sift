@@ -1,6 +1,3 @@
-/* The hover card: the trigger stays the caller's element, the card is the shared floating
- * surface, portalled, and moved into a screen filling the window; library timing is not re-proved.
- * */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +26,6 @@ function link(): HTMLAnchorElement {
 	return found;
 }
 
-/** Rest on it. A mouse event rather than a touch one: the library ignores a touch hover. */
 async function hover(): Promise<void> {
 	link().dispatchEvent(new MouseEvent('pointerenter', { bubbles: false }));
 	await vi.waitFor(() => {
@@ -40,7 +36,6 @@ async function hover(): Promise<void> {
 
 describe('the card on a hovered link', () => {
 	it('leaves the trigger as the element the caller wrote', () => {
-		// The trigger is the caller's own anchor, never wrapped.
 		put();
 
 		expect(link().getAttribute('href')).toBe('/people/example');
@@ -61,7 +56,6 @@ describe('the card on a hovered link', () => {
 		const card = document.querySelector('.preview');
 		if (!(card instanceof HTMLElement)) throw new Error('there is no card');
 		expect(card.textContent).toContain('Four files');
-		// Portalled out of any `overflow: hidden`.
 		expect(host.contains(card)).toBe(false);
 		expect(document.body.contains(card)).toBe(true);
 	});
@@ -79,7 +73,6 @@ describe('the card on a hovered link', () => {
 	});
 
 	it('keeps the card on the page while it is leaving, so it can be seen going', async () => {
-		/* It outlives the close, held by the transition. */
 		put();
 		await hover();
 
@@ -90,7 +83,6 @@ describe('the card on a hovered link', () => {
 	});
 
 	it('draws the card INSIDE a screen that is filling the window', async () => {
-		// A filled screen paints only its subtree.
 		const filled = document.createElement('div');
 		document.body.appendChild(filled);
 		Object.defineProperty(document, 'fullscreenElement', { value: filled, configurable: true });

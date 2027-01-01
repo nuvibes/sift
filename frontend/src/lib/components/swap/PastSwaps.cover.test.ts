@@ -1,4 +1,3 @@
-/* A past swap on a phone, where one column holds everything a row says. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';

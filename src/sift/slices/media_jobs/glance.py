@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every admin's page draws of the queue, from the tallies and one count: the live connection
-carries it, and a window reads it once as it opens."""
 
 from __future__ import annotations
 
@@ -23,17 +21,14 @@ from sift.slices.media_jobs.job_types import STEPS_IN
 from sift.slices.media_jobs.reading import BRING, SCAN, files_importing
 from sift.slices.media_jobs.shown import Shown
 
-#: What ends in something new on a wall: a file imported, read, or given a picture.
 _ARRIVING = (*BRING, *STEPS_IN)
 
 _DOWNLOAD = "download"
 
-#: The kinds the shell says something about beyond a count: the Downloads row, the benchmark's toast.
 FOLLOWED = (_DOWNLOAD, "performance_benchmark")
 
 
 def stepping_back_now() -> dict[str, Any]:
-    """Whether Sift is stepping back for other work right now, and for what."""
     return {
         "stepping_back": stepping_back(),
         "turbo_mode": turbo_mode(),
@@ -46,7 +41,6 @@ def stepping_back_now() -> dict[str, Any]:
 async def importing_said(
     database: Database | None, shown: Shown, files: int, one: str | None
 ) -> Importing:
-    """The files on their way in, the one there is by name where this user may be shown it."""
     if one is None or database is None or one not in await shown.of([one]):
         return Importing(files=files)
     name = (await names_for_assets(database, [one])).get(one)
@@ -60,15 +54,12 @@ async def glance_at(
     access: Repository | None,
     viewer: Viewer,
 ) -> QueueGlance:
-    """The queue in a few numbers, for this admin: the one file on its way in is named only where
-    they may be shown it."""
     upkeep = unlisted_job_types()
     async with one_reading():
         now = await queue.right_now(sorted((by_itself_job_types() | BACKGROUND) - upkeep))
         importing = await importing_said(
             database, Shown(access, viewer), *await files_importing(queue, pool)
         )
-        # Asked only where something is parked: the reason is read off each parked row.
         parked = any(states.get("blocked") for states in now.values())
         sealed = await queue.waiting_for_password() if parked else {}
 
@@ -95,7 +86,6 @@ async def glance_at(
 
 
 def glances_of(app: FastAPI) -> Callable[[Viewer], Awaitable[QueueGlance]]:
-    """The same read for the live connection, which holds no request."""
 
     async def glance(viewer: Viewer) -> QueueGlance:
         return await glance_at(

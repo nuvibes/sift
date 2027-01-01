@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The passes the statement ledger's walk runs, each as a worker runs it.
-
-A pass reads and writes the library with nobody waiting on a screen, yet everything else that saves
-waits while one of its writes runs, so its statements are priced beside the screens'. Each body is
-run whole over the made library, claimed from the queue and run by the pool itself, and must end
-done: a pass that stopped early would price nothing and say so nowhere.
-
-The scan is of one folder, which it reads as it reads a whole library folder: a folder that grew
-with the library would take a minute of the walk to price the same statements.
-
-Not run: what a pass hands out per file (a probe, a thumbnail, a face scan), which opens the file or
-needs a model, and measuring faces again, which is that same work in pages.
-"""
 
 from __future__ import annotations
 
@@ -36,13 +23,9 @@ from sift.testing.fixture_library import FixtureLibrary
 
 WORKER = "statement-ledger-pass"
 
-#: When every made file was last changed, so a scan finds what the library records.
 _CHANGED = 1_700_000_000
-#: Files the scan finds that the library has no record of.
 _NEW = 3
 
-#: How many files the folder the scan reads may hold, and how many face rows one write of the
-#: forgetting takes: sized by the clock, its steps would be the machine's.
 _IN_THE_FOLDER = 300
 _ROWS_A_WRITE = 500
 
@@ -61,7 +44,6 @@ _LEFT_WAITING = "DELETE FROM jobs WHERE state = 'queued'"
 
 
 def passes(lib: FixtureLibrary, folder_id: str) -> list[tuple[str, dict[str, Any]]]:
-    """Every pass the walk runs with what it is asked, forgetting faces last: it empties them."""
     return [
         ("scan", {"root_id": lib.root, "folder_id": folder_id}),
         ("generate", {}),
@@ -82,8 +64,6 @@ def passes(lib: FixtureLibrary, folder_id: str) -> list[tuple[str, dict[str, Any
 
 
 def _made_files(folder: Path, places: list[str]) -> None:
-    """An empty file where the library records each one, and a few beside them it has no record
-    of."""
     for place in places:
         path = folder / place
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,8 +76,6 @@ def _made_files(folder: Path, places: list[str]) -> None:
 
 
 async def _on_disk(database: Any, lib: FixtureLibrary, folder: Path) -> str:
-    """A library folder really there, which a scan refuses to go without, and in it the one folder
-    whose id this gives, with its files."""
     fullest = await database.fetch_one(_FULLEST, (lib.root, _IN_THE_FOLDER))
     assert fullest is not None, "the made library has no folder for the scan"
     scanned = str(fullest["id"])
@@ -113,8 +91,6 @@ async def _on_disk(database: Any, lib: FixtureLibrary, folder: Path) -> str:
 
 
 def faces_can_run(app: Any, patch: pytest.MonkeyPatch) -> None:
-    """Recognition switched on with its models present: the Faces pages refuse and the face passes
-    are never claimed anywhere else."""
     faces = part_of_app(app, FACES)
     asked = faces._preferences.get_app
 
@@ -141,12 +117,10 @@ def faces_can_run(app: Any, patch: pytest.MonkeyPatch) -> None:
         return NOTHING_HELD
 
     patch.setattr(part_of_app(app, QUEUE), "_not_ready", None)
-    # By day quiet hours hold back what nobody pressed, and a full disk does at any hour.
     patch.setattr(part_of_app(app, QUEUE), "_held", nothing_held)
 
 
 async def work(app: Any, kind: str, job_id: str) -> None:
-    """Claim this waiting task as a worker claims it and run it whole."""
     job = await part_of_app(app, QUEUE).claim(WORKER, only=[kind])
     assert job is not None and job.id == job_id, f"the {kind} task was not claimed"
     await part_of_app(app, POOL)._run(job, WORKER)
@@ -165,7 +139,6 @@ async def run(
     folder: Path,
     during: Callable[[str], AbstractContextManager[None]],
 ) -> None:
-    """Run each pass whole, its statements heard under its own name."""
     queue = part_of_app(app, QUEUE)
     scanned = await _on_disk(part_of_app(app, DATABASE), lib, folder)
     for kind, asked in passes(lib, scanned):

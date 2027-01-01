@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Preparation steps run in a process other than the backend's, and nothing waits on one for ever.
-
-The steps the tests ask for are in `steps_probe`, imported by name in the worker as a feature's
-would be. Each says which process it ran in, so "it ran elsewhere" is a fact read from the step
-itself rather than inferred from the plumbing.
-"""
 
 from __future__ import annotations
 
@@ -61,9 +55,6 @@ def frame() -> np.ndarray:
     return np.arange(24, dtype=np.uint8).reshape(2, 4, 3)
 
 
-# --- where a step runs ------------------------------------------------------------------------
-
-
 @pytest.mark.integration
 def test_a_pooled_step_runs_in_another_process_and_sees_the_frame_once(
     pool: StepPool, tmp_path: Path
@@ -77,7 +68,6 @@ def test_a_pooled_step_runs_in_another_process_and_sees_the_frame_once(
     still.write_text("pixels")
     assert pool.run(WHERE, picture_file(still), {})["seen"] == "pixels"
     assert pool.run(WHERE, None, {})["seen"] is None
-    # One worker answered all three: started once, kept.
     assert pool.running() == 1
 
 
@@ -96,17 +86,14 @@ async def test_a_step_in_the_model_process_prepares_and_infers_in_one_ask(
         assert answer["pid"] != os.getpid()
         assert answer["pid"] != expected["pid"]
         np.testing.assert_array_equal(answer["out"], expected["out"])
-        # A step's own failure is said and the model process stays.
         alive = model._child
         with pytest.raises(StepFailed, match="not this one") as failed:
             model.step(REFUSES, None, {})
         assert failed.value.kind == "ValueError"
         assert model._child is alive
-        # A model that is not installed is the runtime's refusal, as from `run`.
         missing = dataclasses.replace(weight, id="example.absent")
         with pytest.raises(WeightError):
             model.step(DOUBLED, picture_frame(picture), {"weight": missing})
-        # A device held against refuses before asking.
         model._lost_at = time.monotonic()
         model._lost_why = "held"
         with pytest.raises(DeviceUnavailable, match="held"):
@@ -120,15 +107,10 @@ def store(settings: Any) -> WeightStore:
     return WeightStore(settings, "probe")
 
 
-# --- the backend is never held by a step --------------------------------------------------------
-
-
 @pytest.mark.integration
 async def test_a_step_under_way_holds_up_neither_the_loop_nor_another_thread(
     pool: StepPool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The step is handed on only once the loop has turned and another thread has run, so one that
-    held up either would never end."""
     asked, let_go = threading.Event(), threading.Event()
     ask = steps._Worker.ask
 
@@ -151,9 +133,6 @@ async def test_a_step_under_way_holds_up_neither_the_loop_nor_another_thread(
     answer = await step
     other.join()
     assert answer["pid"] != os.getpid()
-
-
-# --- failure, deadlines and the end ---------------------------------------------------------------
 
 
 @pytest.mark.integration
@@ -190,7 +169,6 @@ def test_a_worker_that_dies_is_replaced_and_the_step_tried_once_more(
 
 @pytest.mark.integration
 def test_a_step_past_its_deadline_is_ended_and_not_retried(pool: StepPool) -> None:
-    # A step waited out answers; only one ended at its deadline is refused in these words.
     with pytest.raises(DeviceUnavailable, match="longer than"):
         pool.run(ASLEEP, None, {"seconds": 30}, timeout=0.5)
     assert pool.running() == 0
@@ -225,7 +203,6 @@ def test_a_busy_worker_ends_when_its_step_returns_after_the_stop(pool: StepPool)
 
 
 def test_a_worker_ends_when_its_input_ends() -> None:
-    """What happens when the backend goes, cleanly or not: its end of the pipe closes."""
     process = subprocess.Popen(
         [sys.executable, "-m", steps.WORKER_MODULE, steps.STEPS_FLAG],
         stdin=subprocess.PIPE,
@@ -362,9 +339,6 @@ def test_a_broken_pipe_counts_as_a_worker_that_died() -> None:
         pool.run(WHERE, None, {})
 
 
-# --- the step itself, here --------------------------------------------------------------------
-
-
 def test_a_step_is_only_ever_one_of_this_applications_own_functions() -> None:
     for module, function in [("os", "system"), ("sift.x", "a b"), ("sift.", "f"), ("", "f")]:
         with pytest.raises(ValueError, match="not a step"):
@@ -489,7 +463,6 @@ def test_the_pool_is_at_normal_priority_only_while_no_request_is_answered(
     assert settles_at(subprocess.NORMAL_PRIORITY_CLASS)
     answering[0] = 1
     assert settles_at(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
-    # A worker started while a request is answered starts behind.
     second = steps.start_worker(WHERE)
     try:
         pool._idle.append(second)

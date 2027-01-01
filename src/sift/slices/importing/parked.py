@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files' tasks parked on one product's models, and whether another's have come since."""
 
 from __future__ import annotations
 
@@ -14,15 +13,11 @@ from sift.slices.importing.products import Product, ProductRegistry, Wanted, lac
 
 @dataclass(frozen=True, slots=True)
 class ParkedFiles:
-    """The parked tasks, read against the products as they stand now."""
-
     products: ProductRegistry
     policy: Wanted
     content: ContentStore
 
     async def can_make_more(self, queue: JobQueue) -> bool:
-        """Whether a parked task would make something its file lacks: a product that needs models,
-        has them here, and was tried without them. Once each has been tried with them, no."""
         ready = [
             one
             for one in self.products
@@ -58,7 +53,6 @@ class ParkedFiles:
                     landed.setdefault(key, []).append(asset_id)
             elif set(keys) & {*(files[asset_id].get("products") or ())}:
                 return True
-        # A file that landed is made what its folders' switches want now (`build_file`).
         for one in ready:
             some = landed.get(one.key)
             if some and (

@@ -1,27 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The workflows run each check where it means something, say each version once, and agree with the
-local runner.
-
-  1. Every job runs on a runner GitHub hosts: a self-hosted runner serving a public repository runs
-     the workflow of whoever opens a pull request on the machine that hosts it.
-  2. A matrix never cancels its siblings.
-  3. The interpreter the installer bundles is written down once, in `.python-version`.
-  4. Node's version is written down once, in `.nvmrc`.
-  5. Nothing in a step that runs on Windows names a path only POSIX has.
-  6. Every composite action is well formed. actionlint cannot read an `action.yml`, so this is the
-     only schema check those files get.
-  7. Every check in this repository is run by something.
-  8. The hunt's shards hold every test file exactly once (test_every_test_file_runs.py holds the
-     suite to every file), and the suite and code scanning spend no
-     minutes in a private copy unless dispatched. The browser run is written once, in a workflow
-     the suite calls and every night starts by itself.
-  9. The local runner's default is what `quick.yml` runs, gate tests included.
- 10. Every gate file is placed: in the tier `quick` runs on every push, or named with what makes it
-     wait for the whole run.
- 11. The workflows hold up in a public repository: no trigger that runs a fork's code with this
-     repository's secrets, no event text spliced into a script, the least permissions on every
-     job, a time limit and a concurrency group everywhere, and the local whole run reached.
-"""
 
 from __future__ import annotations
 
@@ -47,10 +24,8 @@ LOCAL = REPO / "scripts" / "ci-local.sh"
 
 LINUX = "ubuntu-latest"
 WINDOWS = "windows-latest"
-#: The runners GitHub hosts that these workflows use.
 HOSTED = frozenset({LINUX, WINDOWS})
 
-#: The jobs that spend minutes only when the repository is public or somebody dispatched them.
 PUBLIC_OR_DISPATCHED = (
     "github.event_name == 'workflow_dispatch' || !github.event.repository.private"
 )
@@ -66,7 +41,6 @@ def workflow(path: Path) -> dict[str, Any]:
 
 
 def triggers(body: dict[str, Any]) -> dict[str, Any]:
-    """The `on:` block. YAML 1.1 reads a bare `on` key as the boolean True."""
     found: dict[str, Any] = body.get("on", body.get(True, {}))
     return found
 
@@ -79,17 +53,14 @@ def all_jobs() -> list[tuple[str, str, dict[str, Any]]]:
     ]
 
 
-#: How a job calls a workflow of this repository, at this commit.
 CALL = "./.github/workflows/"
 
 
 def running_jobs() -> list[tuple[str, str, dict[str, Any]]]:
-    """Every job but the ones that call a workflow: those start no runner, and the called one's do."""
     return [found for found in all_jobs() if "uses" not in found[2]]
 
 
 def called(job: dict[str, Any]) -> Path | None:
-    """The workflow of this repository a job calls, or None for a job that runs steps."""
     if "uses" not in job:
         return None
     target = str(job["uses"])
@@ -99,11 +70,6 @@ def called(job: dict[str, Any]) -> Path | None:
 
 
 def runners(job: dict[str, Any], name: str) -> set[str]:
-    """Which runners a job actually uses, resolved through its matrix.
-
-    An unrecognised shape RAISES rather than returning nothing: a rule that reads a form it does not
-    understand as "no runners" passes hardest on exactly the job it cannot read.
-    """
     declared = job.get("runs-on")
     if isinstance(declared, str) and not declared.startswith("${{"):
         return {declared}
@@ -130,18 +96,12 @@ def shard_module() -> ModuleType:
     return module
 
 
-# ------------------------------------------------------------------- 1, 2. where each job runs
-
-
 def test_there_are_workflows_to_read() -> None:
-    """Every rule below iterates. Empty, they would all pass."""
     names = {path.name for path in workflow_files()}
     assert {"quick.yml", "suite.yml", "release-verify.yml"} <= names, names
 
 
 def test_every_job_runs_on_a_hosted_runner() -> None:
-    """A label list, a group or an expression could name a machine of somebody's own; a job names
-    one of the hosted runners outright."""
     for file, name, job in running_jobs():
         declared = job.get("runs-on")
         assert isinstance(declared, str), f"{file}:{name} runs on {declared!r}, not a hosted label"
@@ -149,8 +109,6 @@ def test_every_job_runs_on_a_hosted_runner() -> None:
 
 
 def test_a_called_workflow_is_one_here_that_may_be_called() -> None:
-    """A call hands over what the calling job is granted. A called job asking for more is a run that
-    never starts."""
     calls = [(file, name, job) for file, name, job in all_jobs() if called(job)]
     assert calls, "no job calls a workflow, so the readers of a call read nothing"
     for file, name, job in calls:
@@ -169,8 +127,6 @@ def test_a_call_that_leaves_this_repository_is_refused(uses: str) -> None:
         called({"uses": uses})
 
 
-#: The jobs that run Sift, or what it ships, where it ships: the suite's system branches and the
-#: coverage gates read differently on Linux, and the shell branches on `process.platform`.
 WINDOWS_JOBS = {
     ("quick.yml", "desktop"),
     *(("suite.yml", name) for name in ("ungated", "authz", "coverage", "shipped")),
@@ -187,7 +143,6 @@ def test_what_ships_on_windows_is_checked_on_windows() -> None:
 
 
 def test_the_release_check_runs_for_a_version_tag_only() -> None:
-    """Publishing the pre-release that holds the pinned vendor archives starts no release check."""
     fetcher = (REPO / "scripts" / "fetch_vendor.py").read_text(encoding="utf-8")
     assert "/releases/download/vendor-archives/" in fetcher, "the mirror's tag has moved"
     jobs = workflow(WORKFLOWS / "release-verify.yml")["jobs"]
@@ -198,15 +153,11 @@ def test_the_release_check_runs_for_a_version_tag_only() -> None:
 
 
 def test_a_matrix_never_cancels_its_siblings() -> None:
-    """One leg's failure must not hide whether the others had the same one."""
     for file, name, job in all_jobs():
         strategy = job.get("strategy")
         if not strategy or "matrix" not in strategy:
             continue
         assert strategy.get("fail-fast") is False, f"{file}:{name} has no `fail-fast: false`"
-
-
-# ---------------------------------------------------------------------------- 2, 3, 4. versions
 
 
 def declared_python() -> str:
@@ -235,8 +186,6 @@ def test_the_shipping_interpreter_is_declared() -> None:
     ],
 )
 def test_the_shipping_interpreter_is_declared_only_once(rel: str) -> None:
-    """A second copy of the version is a build testing an interpreter nobody installs, the day the
-    two disagree."""
     version = declared_python()
     body = (REPO / rel).read_text(encoding="utf-8")
     quoted = [f'"{version}"', f"'{version}'"]
@@ -248,7 +197,6 @@ def test_the_shipping_interpreter_is_declared_only_once(rel: str) -> None:
 
 
 def test_the_hosted_interpreter_is_the_pinned_build() -> None:
-    """Another build of the same version can carry another SQLite, which plans queries its own way."""
     pinned = (REPO / ".python-build").read_text(encoding="utf-8").strip()
     for path in [*workflow_files(), *composite_actions()]:
         assert pinned not in path.read_text(encoding="utf-8"), (
@@ -268,7 +216,6 @@ def test_the_hosted_interpreter_is_the_pinned_build() -> None:
 
 
 def test_the_hosted_uv_is_one_that_offers_the_pinned_build() -> None:
-    """A uv release offers one build of each Python version, so a newer uv can refuse the pin."""
     found = 0
     for path in [*workflow_files(), *composite_actions()]:
         body = workflow(path)
@@ -292,14 +239,11 @@ def test_node_is_declared_once() -> None:
         )
 
 
-# ------------------------------------------------------------------------- 5. POSIX-only paths
-
-#: Paths that exist on Linux and not on Windows, and what goes wrong when a step names one.
 POSIX_ONLY = {
     "/dev/stdin": "a Windows program reads it as a relative path off the current drive",
     "/dev/null": "no /dev at all",
     ".venv/bin/": "a virtualenv puts its programs in Scripts/ with an .exe there",
-    "/tmp/": "RUNNER_TEMP is the portable name for it",  # noqa: S108 (named to be refused)
+    "/tmp/": "RUNNER_TEMP is the portable name for it",  # noqa: S108
 }
 
 
@@ -320,21 +264,12 @@ def test_no_step_that_runs_on_windows_names_a_posix_only_path() -> None:
     )
 
 
-# ------------------------------------------------------- 6. the composite actions are well formed
-#
-# Their `uses:` lines are held to a commit SHA by test_versions.py, which reads all of `.github`
-# rather than only the workflows: one rule, in the file that already owned it.
-
-
 def test_there_is_at_least_one_composite_action_to_check() -> None:
-    """The three rules below iterate. Empty, they would all pass on a repository with none."""
     assert composite_actions(), "no composite actions found, so the rules below would prove nothing"
 
 
 @pytest.mark.parametrize("action", composite_actions(), ids=lambda p: p.parent.name)
 def test_every_composite_action_is_well_formed(action: Path) -> None:
-    """actionlint reads a workflow and cannot read one of these: handed an action.yml it reports a
-    missing `jobs` section. This stands in its place."""
     body = yaml.safe_load(action.read_text(encoding="utf-8"))
     where = f"{action.parent.name}/action.yml"
 
@@ -353,8 +288,6 @@ def test_every_composite_action_is_well_formed(action: Path) -> None:
 
 @pytest.mark.parametrize("action", composite_actions(), ids=lambda p: p.parent.name)
 def test_every_declared_input_is_used(action: Path) -> None:
-    """An input nobody reads is a caller passing something into nothing, and it looks exactly like
-    configuration that works."""
     text = action.read_text(encoding="utf-8")
     body = yaml.safe_load(text)
     for name in body.get("inputs", {}):
@@ -363,23 +296,15 @@ def test_every_declared_input_is_used(action: Path) -> None:
         )
 
 
-# --------------------------------------------------------------- 7. every check is run by something
-
-#: Checks with no place in a build, and the place they do have. Named rather than detected: a check
-#: nothing runs is indistinguishable from a check that passes.
 RUN_OUT_OF_BAND = {
     "check_gpu.py": "needs a graphics card and the downloaded models; run by hand on each kind",
     "check_loop_under_load.py": "a timing measurement under real load; a shared runner cannot host it",
     "check_tunnel_egress.py": "needs a real tunnel and the downloader tools; run out of band",
-    # It cannot fail on Windows (no fork handlers), so a runner here would be a green light over
-    # nothing; it runs out of band on a system that forks instead.
     "check_launch_survives_load.py": "a fork-family launch under a loaded pool; only fork can fail it",
 }
 
-#: Checks another check calls, and the one that does.
 CALLED_BY = {"check_copy.py": "check_docs.py"}
 
-#: What is allowed to run a check.
 RUNNERS = (
     Path("scripts") / "ci-local.sh",
     Path(".pre-commit-config.yaml"),
@@ -387,23 +312,17 @@ RUNNERS = (
 
 
 def what_runs_checks() -> str:
-    """Every line of what runs a check, but the comments: naming a check runs nothing."""
     sources = [REPO / rel for rel in RUNNERS] + workflow_files()
     lines = "\n".join(path.read_text(encoding="utf-8") for path in sources).splitlines()
     return "\n".join(line for line in lines if not line.lstrip().startswith("#"))
 
 
-#: npm gates a build is not expected to name, and why. One entry, and it is not an exemption from
-#: being run: both halves of it ARE run, as separate steps, so that a failure says which of the two
-#: it was. The script exists as the entry point to run by hand: it is how a new coverage baseline
-#: is recorded, and its own error message says so.
 NPM_GATES_RUN_IN_PARTS = {
     "gate:client-coverage": "the suite and the ratchet are separate steps in the build",
 }
 
 
 def test_every_npm_gate_is_run_by_something() -> None:
-    """A gate script sitting in package.json and named by nothing is a gate that does not exist."""
     import json
 
     wired = what_runs_checks()
@@ -420,8 +339,6 @@ def test_every_npm_gate_is_run_by_something() -> None:
 
 
 def test_a_gate_run_in_parts_really_is_run_in_parts() -> None:
-    """The excuse above is that the halves are run separately. If they stop being, it is just an
-    orphan with a note attached."""
     import json
 
     wired = what_runs_checks()
@@ -458,7 +375,6 @@ def test_a_check_another_calls_really_is_called() -> None:
 
 
 def test_the_weekly_run_asks_about_the_locked_packages_and_the_shipped_tools() -> None:
-    """OSV's answer changes with the day, not with a commit, so a schedule asks."""
     body = workflow(WORKFLOWS / "advisories.yml")
     assert triggers(body).get("schedule"), "advisories.yml runs on no schedule"
     commands = "\n".join(
@@ -469,7 +385,6 @@ def test_the_weekly_run_asks_about_the_locked_packages_and_the_shipped_tools() -
 
 
 def test_the_out_of_band_list_has_not_gone_stale() -> None:
-    """An excuse for a file that no longer exists reads as coverage nobody has."""
     for name in RUN_OUT_OF_BAND:
         assert (REPO / "scripts" / name).is_file(), (
             f"RUN_OUT_OF_BAND excuses {name}, which is not there any more"
@@ -477,11 +392,7 @@ def test_the_out_of_band_list_has_not_gone_stale() -> None:
         assert name not in what_runs_checks(), f"{name} is run: its excuse is untrue"
 
 
-# --------------------------------------------------------------- 8. the shards and the suite's minutes
-
-
 def test_every_test_file_is_in_exactly_one_shard() -> None:
-    """A file no shard runs is a test that passes by not existing."""
     shards = shard_module()
     files = shards.collected_files()
     assert len(files) > 300, f"only {len(files)} test files found: the reader has stopped reading"
@@ -495,15 +406,11 @@ def test_every_test_file_is_in_exactly_one_shard() -> None:
 
 
 def test_the_suite_finds_the_tools_that_ship_by_their_bare_names() -> None:
-    """The tests draw their sample files with `ffmpeg` by name, and a hosted runner has none of
-    its own: the prepared suite puts the folder of shipped tools on the path of later steps."""
     action = (ACTIONS / "prepare-suite" / "action.yml").read_text(encoding="utf-8")
     assert 'echo "$GITHUB_WORKSPACE/vendor/bin" >> "$GITHUB_PATH"' in action
 
 
 def test_no_step_hands_later_steps_a_variable_sift_refuses() -> None:
-    """A variable written to the job's environment reaches every later step, and Sift refuses to
-    start beside a SIFT_ variable that is not one of its settings."""
     for path in (*workflow_files(), *composite_actions()):
         for line in path.read_text(encoding="utf-8").splitlines():
             if "GITHUB_ENV" in line:
@@ -511,8 +418,6 @@ def test_no_step_hands_later_steps_a_variable_sift_refuses() -> None:
 
 
 def test_a_shards_list_ends_each_line_with_a_bare_newline() -> None:
-    """Run as the workflow runs it: a carriage return on Windows would be read as part of each
-    file's name, and the shard would run no test."""
     for asked in (["0", "12"], ["--alone"]):
         said = subprocess.run(
             [sys.executable, str(SHARDS), *asked], capture_output=True, check=True
@@ -522,9 +427,6 @@ def test_a_shards_list_ends_each_line_with_a_bare_newline() -> None:
 
 @pytest.mark.parametrize("file", ["suite.yml", "browser.yml", "codeql.yml"])
 def test_the_long_workflows_spend_nothing_while_private(file: str) -> None:
-    """A private copy (a fork made private, say) has a monthly allowance one suite run would take a
-    large share of, and code scanning cannot store results there at all. A job skipped by its `if`
-    starts no runner, so these cost nothing there unless somebody dispatches them."""
 
     for name, job in workflow(WORKFLOWS / file)["jobs"].items():
         condition = str(job.get("if", ""))
@@ -538,7 +440,6 @@ def crons(body: dict[str, Any]) -> list[str]:
 
 
 def nightly(cron: str) -> bool:
-    """Once a day, every day."""
     return re.fullmatch(r"\d+ \d+ \* \* \*", cron) is not None
 
 
@@ -550,20 +451,17 @@ def test_a_schedule_that_misses_a_day_or_repeats_in_one_is_not_nightly(cron: str
 
 
 def test_the_whole_suite_is_owed_every_night() -> None:
-    """A push runs only what its change can reach, so the rest is run by the next morning."""
     found = crons(workflow(WORKFLOWS / "suite.yml"))
     assert len(found) == 1 and nightly(found[0]), f"suite.yml is scheduled {found or 'never'}"
 
 
 def test_the_browser_run_starts_every_night_and_by_hand() -> None:
-    """A schedule runs on the default branch, so a red browser test is known the morning after."""
     body = workflow(WORKFLOWS / "browser.yml")
     assert any(nightly(cron) for cron in crons(body)), f"browser.yml is scheduled {crons(body)}"
     assert "workflow_dispatch" in triggers(body), "browser.yml cannot be started by hand"
 
 
 def test_the_suite_calls_the_browser_run_and_holds_no_copy_of_it() -> None:
-    """The hunt keeps its own steps: it runs copies, with no second try."""
     jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
     callers = [name for name, job in jobs.items() if called(job) == WORKFLOWS / "browser.yml"]
     assert callers == ["e2e"], f"the suite's jobs that call the browser run: {callers}"
@@ -580,12 +478,10 @@ def run_scripts() -> list[tuple[str, str]]:
     ]
 
 
-#: What sets a night's group apart, in the one form this reads.
 NIGHT = "${{ github.event_name == 'schedule' && 'night-' || '' }}"
 
 
 def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
-    """A called workflow reads the caller's `github` context, and its own group."""
 
     def group(file: str, started: str, event: str) -> str:
         found = str(workflow(WORKFLOWS / file)["concurrency"]["group"])
@@ -611,7 +507,6 @@ def test_a_night_and_a_suite_run_never_cancel_each_other() -> None:
 
 
 def test_a_list_of_test_files_that_fails_to_be_read_stops_its_step() -> None:
-    """pytest given no name runs every test there is, so a list is read from a file, and counted."""
     listing = [
         (file, name, str(step["run"]))
         for file, name, job in running_jobs()
@@ -636,11 +531,9 @@ def test_quick_runs_on_every_pull_request_and_is_never_gated() -> None:
 
 
 def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> None:
-    """One verdict on a pushed commit: the release check reads the suite alone."""
     jobs = workflow(WORKFLOWS / "suite.yml")["jobs"]
     called = {name for name, job in jobs.items() if str(job.get("uses", "")).endswith("quick.yml")}
     assert called == {"quick"}, called
-    # Skipped only as every job of the suite is, never by a condition of its own.
     assert jobs["quick"]["if"] == jobs["ungated"]["if"]
     for name in ("ungated", "authz", "coverage", "e2e", "shipped"):
         needs = jobs[name]["needs"]
@@ -648,7 +541,6 @@ def test_a_push_runs_quick_inside_the_suite_and_nothing_heavy_before_it() -> Non
 
 
 def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_them() -> None:
-    """One shard's reach is a third of the suite's, so the ratchet reads the merged report."""
     jobs = workflow(WORKFLOWS / "quick.yml")["jobs"]
     scripts = {
         name: " ".join(str(step.get("run", "")) for step in steps(job))
@@ -667,9 +559,6 @@ def test_the_client_tests_are_sharded_and_their_reach_is_read_once_over_all_of_t
     assert "--merge-reports" in scripts["client-reach"], "the ratchet reads no merged report"
 
 
-# ------------------------------------------------------- 9. the local runner's default is quick
-
-
 def _gate_pytest(text: str) -> list[str]:
     return re.findall(r"pytest tests/gates[^\n]*", text)
 
@@ -682,7 +571,6 @@ def test_the_local_default_is_what_quick_runs() -> None:
 
 
 def test_the_gate_tests_leave_out_the_same_files_in_both_runners() -> None:
-    """The local quick run and quick.yml run tests/gates with the same exclusions."""
     local = _gate_pytest(LOCAL.read_text(encoding="utf-8"))
     remote = _gate_pytest((WORKFLOWS / "quick.yml").read_text(encoding="utf-8"))
     assert local and remote, "one of the runners no longer runs tests/gates"
@@ -694,7 +582,6 @@ def test_the_gate_tests_leave_out_the_same_files_in_both_runners() -> None:
 
 
 def test_both_runners_run_the_same_tier_of_the_gates() -> None:
-    """Quick runs the gates marked `unit`; the rest wait for the whole run (see 10)."""
     local = _gate_pytest(LOCAL.read_text(encoding="utf-8"))
     remote = _gate_pytest((WORKFLOWS / "quick.yml").read_text(encoding="utf-8"))
 
@@ -705,18 +592,12 @@ def test_both_runners_run_the_same_tier_of_the_gates() -> None:
 
 
 def test_quick_reads_the_windows_branches() -> None:
-    """The one Windows-specific check that runs on Linux, and only because mypy can be told."""
     for path in (WORKFLOWS / "quick.yml", LOCAL):
         assert "mypy --platform win32" in path.read_text(encoding="utf-8"), path.name
 
 
-# -------------------------------------------------------- 10. the gates quick runs, and the rest
-
 GATES = REPO / "tests" / "gates"
 
-#: Gate files that wait for the whole run (the full suite: `scripts/ci-local.sh --all` and
-#: `suite.yml`) rather than running on every push, each with what makes it slow. Listed rather than
-#: detected, so a new gate is placed on purpose: marked `unit`, or named here.
 WHOLE_RUN_ONLY: dict[str, str] = {
     "test_a_bulk_route_takes_a_whole_selection.py": "imports the whole application, about 9 s",
     "test_a_guests_screen_never_reads_an_admins_route.py": "reads every call of the client, about 20 s",
@@ -773,7 +654,6 @@ WHOLE_RUN_ONLY: dict[str, str] = {
 
 
 def gate_marks(path: Path) -> set[str]:
-    """The marks a gate file puts on every test in it: the names in its `pytestmark`."""
     for node in ast.parse(path.read_text(encoding="utf-8")).body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "pytestmark" for target in node.targets
@@ -789,7 +669,6 @@ def gate_marks(path: Path) -> set[str]:
 
 
 def test_every_gate_is_in_the_quick_tier_or_says_why_not() -> None:
-    """A gate nobody placed runs only in the whole run, which is not every push."""
     files = sorted(path.name for path in GATES.glob("test_*.py"))
     assert len(files) > 50, f"only {len(files)} gate files found; the reader has stopped reading"
     tier = {name for name in files if "unit" in gate_marks(GATES / name)}
@@ -808,19 +687,13 @@ def test_every_gate_is_in_the_quick_tier_or_says_why_not() -> None:
     assert not stale, f"WHOLE_RUN_ONLY names gate files that are not there: {stale}"
 
 
-# ---------------------------------------------------------------- 11. a public repository's rules
-
-#: Triggers that run with this repository's secrets and a write token on behalf of a fork.
 FORK_WITH_SECRETS = ("pull_request_target", "workflow_run")
 
-#: Event text a stranger writes (a branch name, a title, an input), which a `run:` would execute if
-#: it were spliced in; it reaches a script only through `env:`.
 SPLICED = re.compile(r"\$\{\{[^}]*\b(?:github\.event\.|github\.head_ref|inputs\.)")
 
-#: The only write permissions any job holds, and why.
 WRITES = {
-    ("codeql.yml", "analyze"): {"security-events"},  # code scanning stores its results
-    ("docs.yml", "deploy"): {"pages", "id-token"},  # a Pages deployment, signed by the run
+    ("codeql.yml", "analyze"): {"security-events"},
+    ("docs.yml", "deploy"): {"pages", "id-token"},
 }
 
 
@@ -837,7 +710,6 @@ def test_a_workflow_a_pull_request_starts_names_no_secret() -> None:
 
 
 def run_blocks() -> list[tuple[str, str]]:
-    """`(where, script)` for every `run:` in a workflow or a composite action."""
     found = [
         (f"{file}:{name}", str(step["run"]))
         for file, name, job in all_jobs()
@@ -875,7 +747,6 @@ def test_every_job_has_a_time_limit_and_every_workflow_a_concurrency_group() -> 
 
 
 def test_no_checkout_leaves_the_token_on_the_runner() -> None:
-    """The token stays in the checkout's git config otherwise, for every later step to read."""
     checkouts = [
         (file, name, step)
         for file, name, job in all_jobs()
@@ -888,8 +759,6 @@ def test_no_checkout_leaves_the_token_on_the_runner() -> None:
 
 
 def test_no_composite_action_reads_a_context_it_cannot_see() -> None:
-    """A composite action has no `vars` or `secrets` context: a template naming one fails at load,
-    before any step runs. A value from either comes in as an input."""
     for path in composite_actions():
         text = path.read_text(encoding="utf-8")
         named = re.findall(r"\$\{\{\s*(vars|secrets)\.", text)
@@ -897,8 +766,6 @@ def test_no_composite_action_reads_a_context_it_cannot_see() -> None:
 
 
 def test_the_docs_deploy_only_when_pages_takes_the_build() -> None:
-    """A private repository or one with no Pages site published from a workflow builds the site
-    and skips the deploy; a deploy that fails there fails every push."""
     jobs = workflow(WORKFLOWS / "docs.yml")["jobs"]
     asked = next(step for step in steps(jobs["build"]) if step.get("id") == "pages")
     assert "::notice::" in asked["run"] and '"workflow"' in asked["run"]
@@ -914,8 +781,6 @@ def test_dependabot_reads_every_lockfile() -> None:
     assert any(one["package-ecosystem"] == "uv" for one in body["updates"])
 
 
-#: What each job of the local whole run (`ci-local.sh --all`) is in the hosted workflows, by a
-#: command the job's steps run. A job added to the whole run is placed here on purpose.
 LOCAL_JOBS_HOSTED = {
     "job_secrets": ("gitleaks_full_history.sh",),
     "job_hygiene": ("check_repo_hygiene.sh", "check_display_dashes.py", "actionlint"),
@@ -956,8 +821,6 @@ def test_the_hosted_workflows_reach_every_job_of_the_local_whole_run() -> None:
 
 
 def test_the_local_runner_starts_no_bare_python3() -> None:
-    """`ci-local.sh` runs on Windows too, where no `python3` is on the PATH; `uv run` starts the
-    declared interpreter everywhere."""
     for path in (LOCAL, REPO / "scripts" / "coverage_gates.sh"):
         lines = path.read_text(encoding="utf-8").splitlines()
         bare = [

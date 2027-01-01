@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Prove the face runtime works as it ships, and that no model ships with it.
-
-The arithmetic here (resampling a face into the square a model expects, measuring whether it is
-worth recognising, comparing two descriptions) is all numpy and the inference runtime, exactly the
-kind of dependency whose behaviour at the edges moves between versions. Run it with the installer's
-own runtime, or in a checkout's environment, which is built from the same lock.
-
-The other half is a licence check with teeth: **no model file may ship.** The most accurate face
-models available are published for non-commercial research only, so one inside the installer would
-be redistribution nobody granted. A grep over the source is not enough, so this walks the trees that
-ship: the environment running it, and every folder named on the command line (an unpacked installer,
-say).
-
-Usage: check_face_runtime.py [folder ...]
-"""
 
 from __future__ import annotations
 
@@ -23,15 +8,9 @@ from pathlib import Path
 
 FAILURES: list[str] = []
 
-#: What a model file looks like. Deliberately broad: the point is that nothing of the sort is here,
-#: not that one particular naming convention is absent. `.pth` is left out because it is also what
-#: Python calls a path-configuration file, and every virtual environment has several.
+# quirk: Python also uses .pth for path-configuration files, and every virtual environment has several
 MODEL_SUFFIXES = (".onnx", ".pt", ".safetensors", ".tflite", ".caffemodel")
 
-#: The inference runtime ships three tiny graphs of its own (a sigmoid, a multiply, and a
-#: logistic regression over a flower dataset) as examples inside its own package. They are the
-#: runtime's, they are covered by its own licence, and they are not face models. Named exactly,
-#: rather than loosening the rule, so a real model appearing anywhere still fails.
 RUNTIME_EXAMPLES = "/site-packages/onnxruntime/datasets/"
 
 
@@ -44,12 +23,6 @@ def check(condition: bool, message: str) -> None:
 
 
 def no_models_ship(roots: list[Path]) -> None:
-    """The licence check, done by looking rather than by trusting.
-
-    A grep over the source would not see a file added by a dependency or copied in by a build step,
-    so this walks every tree that ships. Compared as a POSIX path, so the runtime's own examples are
-    recognised on Windows too.
-    """
     found: list[str] = []
     for base in roots:
         if not base.is_dir():
@@ -76,7 +49,6 @@ def the_runtime_is_present_and_offers_the_processor() -> None:
 
 
 def a_face_can_be_aligned_and_measured() -> None:
-    """The arithmetic, on the numpy that ships."""
     import numpy as np
 
     from sift.slices.faces import quality
@@ -88,9 +60,6 @@ def a_face_can_be_aligned_and_measured() -> None:
     frame = rng.integers(40, 210, (400, 300, 3), dtype=np.uint8)
     landmarks = tuple((float(x) * 2 + 40.0, float(y) * 2 + 30.0) for x, y in LANDMARK_TEMPLATE)
 
-    # `align` hands back the square AND how much of it was really the picture rather than the grey
-    # it was padded with. Both travel together because the quality bar reads the second, and a
-    # caller that took the square alone would be measuring a crop without knowing it ran off an edge.
     aligned = align(frame, landmarks)
     chip = aligned.chip
     check(chip.shape == (CHIP_SIZE, CHIP_SIZE, 3), f"a face aligns to {CHIP_SIZE} square")
@@ -191,7 +160,7 @@ def a_pack_round_trips() -> None:
 
 
 def the_feature_starts_switched_off() -> None:
-    import sift.slices.faces  # noqa: F401 - importing is what declares the switches
+    import sift.slices.faces  # noqa: F401
     from sift.kernel.settings_registry import get_registered
 
     declared = get_registered("faces.enabled")

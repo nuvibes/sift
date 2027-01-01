@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap one way says which way its files went from this side's own record, whatever its role."""
 
 from __future__ import annotations
 

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A harness for `Panel`, which takes its contents as children, and a snippet cannot be handed
-	   to `mount` from a test file. The same arrangement `NoteProbe` uses. */
 	import Panel, { type PanelTone } from './Panel.svelte';
 
 	interface Props {

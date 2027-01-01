@@ -1,12 +1,4 @@
 <script lang="ts">
-	/*
-	 * HOW ONE VISIT WENT: the pages of the longest one, top to bottom in the order they were
-	 * opened, each on one line with its picture as the node (a person's face, a file's picture, a
-	 * Site's mark; a dot for a page that is a place, as Browse), its name a way back to it, and how
-	 * far into the session it was. The pages between the first few and the last are counted, not
-	 * drawn. The server names each page for the reader now and leaves out anything hidden
-	 * (`session_router.py`).
-	 */
 	import { Avatar, HistorySentence } from '$lib/components/common';
 	import { figureWords } from '$lib/components/insights/figures';
 	import type { SessionPath } from '$lib/components/insights/cards/kinds';
@@ -18,7 +10,6 @@
 
 	let { path }: Props = $props();
 
-	/* The gap stands after the first pages: the server keeps the last two. */
 	const gapAt = $derived(path.more > 0 ? path.steps.length - 2 : -1);
 </script>
 
@@ -79,8 +70,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* One line down the left through the middle of every node: elements with a ground, so a saved
-	   picture paints them as the screen does. */
 	.track {
 		position: relative;
 		display: grid;
@@ -120,7 +109,6 @@
 		aspect-ratio: 1;
 	}
 
-	/* A page's picture as its node, round, ringed in the card's ground so the rail stops at it. */
 	.pictured {
 		overflow: hidden;
 		border-radius: 50%;
@@ -132,7 +120,6 @@
 		inline-size: 100%;
 	}
 
-	/* A place's node: a dot on the rail. */
 	.dot {
 		inline-size: var(--space-2);
 		aspect-ratio: 1;
@@ -147,7 +134,6 @@
 		white-space: nowrap;
 	}
 
-	/* The first page and the last read a step heavier: where it began and where it ended. */
 	.ends .name {
 		font: var(--text-h3);
 	}

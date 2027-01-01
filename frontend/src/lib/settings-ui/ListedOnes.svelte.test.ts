@@ -1,4 +1,3 @@
-/* The page a count opens: each thing by its name, which is the way to it, a few at a time. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 

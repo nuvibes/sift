@@ -1,6 +1,3 @@
-/* The card's designs, drawn by the one card: its ground of pictures, its family's colour, the two
- * beats, the faces, the marks, the skyline, the shares, the days, the figures side by side, the
- * voice's lines, and a board's tile by its shape. The year's own drawings are `year/`'s. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -140,7 +137,6 @@ describe('the ground', () => {
 	it("is the deck's pictures, blurred under the family's shade, a full grid of them", () => {
 		const ground = ['a', 'b', 'c', 'd', 'e'].map((id) => `/api/assets/${id}/thumb`);
 		draw(card('headline'), { ground });
-		// Five would leave a cell empty: four are drawn, two by two.
 		expect(host.querySelectorAll('.ground img')).toHaveLength(4);
 		expect(host.querySelector('.ground.two')).not.toBeNull();
 		expect(host.querySelector('.ground .shade')).not.toBeNull();
@@ -212,7 +208,6 @@ describe("a card's colour", () => {
 	});
 });
 
-/* OKLCH's hue of an sRGB colour, each channel 0 to 1. */
 function oklchHue(r: number, g: number, b: number): number {
 	const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 	const [R, G, B] = [linear(r), linear(g), linear(b)];
@@ -335,7 +330,6 @@ describe('the pictures a card draws', () => {
 		expect(article().dataset.design).toBe('own');
 		expect(host.querySelector('.days')).toBeNull();
 		clear();
-		// A year's days on a card that is not the year's own are still its calendar.
 		draw(card('headline', { calendar: { unit: 'count', days: year } }));
 		expect(article().dataset.design).toBe('calendar');
 		expect(host.querySelector('.heat, .heatmap, figure')).not.toBeNull();
@@ -400,7 +394,6 @@ describe('the words', () => {
 		expect(host.querySelector('.context')?.textContent?.replace(/\s+/g, ' ')).toBe(
 			'Your evenings usually peak closer to 9 PM. Name p1 had 3 of them.'
 		);
-		// The numbers are the key words, and a name is the way to the person.
 		expect([...host.querySelectorAll('.context strong')].map((one) => one.textContent)).toEqual([
 			'9 PM',
 			'3'

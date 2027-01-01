@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deciding who a face belongs to, and grouping the ones nobody has named; the grouping must
-split too much rather than too little."""
 
 from __future__ import annotations
 
@@ -27,7 +25,6 @@ def reference(person_id: str, index: int, variant: int = 0) -> Reference:
 
 
 def blend(first: float, second: float) -> tuple[float, ...]:
-    """A face that resembles the person at index 0 by `first` and the one at index 1 by `second`."""
     values = [0.0] * DIMENSION
     values[0] = first
     values[1] = second
@@ -40,9 +37,6 @@ def gallery_of(*people: tuple[str, int, int]) -> matching.Gallery:
     for person_id, index, count in people:
         by_person[person_id] = [reference(person_id, index, variant) for variant in range(count)]
     return matching.build_gallery(by_person)
-
-
-# --- matching --------------------------------------------------------------------------------------
 
 
 def test_a_face_matches_the_person_it_looks_like() -> None:
@@ -70,7 +64,6 @@ def test_a_face_with_no_description_matches_nobody() -> None:
 
 
 def test_a_person_this_face_was_rejected_for_is_removed_before_the_best_is_chosen() -> None:
-    """Removed before choosing, or a rejected person hides the second best."""
     gallery = gallery_of(("ada", 0, 3), ("grace", 1, 3))
     face = blend(0.8, 0.6)
 
@@ -96,8 +89,6 @@ def test_a_confident_match_is_attached_and_a_doubtful_one_is_only_offered() -> N
 
 
 def test_the_bar_drops_only_once_sift_knows_somebody_well() -> None:
-    """One number for everybody is the wrong shape: a comparison against twenty pictures of
-    somebody is evidence a comparison against two is not."""
     assert tuning.bar_for(0) == tuning.AUTO_APPLY_CONFIDENCE
     assert tuning.bar_for(tuning.STRONG_REFERENCES - 1) == tuning.AUTO_APPLY_CONFIDENCE
     assert tuning.bar_for(tuning.STRONG_REFERENCES) == tuning.STRONG_APPLY_CONFIDENCE
@@ -107,21 +98,16 @@ def test_the_bar_drops_only_once_sift_knows_somebody_well() -> None:
 
 
 def test_what_a_strong_gallery_earns_is_a_relaxation_of_whatever_bar_is_in_force() -> None:
-    """The setting is moved, not replaced, so an admin's raised bar is kept."""
     assert tuning.bar_for(0, bar=0.8) == 0.8
     assert tuning.bar_for(20, bar=0.8) == pytest.approx(0.7)
-    # Never below the suggest line, or suggestions would become attachments.
     assert tuning.bar_for(20, bar=tuning.SUGGEST_CONFIDENCE) == tuning.SUGGEST_CONFIDENCE
 
 
 def test_a_bar_at_the_top_of_the_scale_is_a_choice_and_not_a_number() -> None:
-    """At 100 somebody is always asked, however strong the gallery."""
     assert tuning.bar_for(500, bar=tuning.ALWAYS_ASK) == tuning.ALWAYS_ASK
 
 
 def test_a_person_is_described_by_one_blend_of_their_references_by_default() -> None:
-    """Measured as the better answer at ordinary gallery sizes: keeping several descriptions is
-    the obvious idea and it makes matching very slightly worse."""
     described = matching.describe([reference("ada", 0, variant) for variant in range(5)])
 
     assert len(described) == 1
@@ -133,7 +119,6 @@ def test_a_person_with_no_references_is_described_by_nothing() -> None:
 
 
 def test_keeping_several_descriptions_per_person_is_available_and_off() -> None:
-    """Built and defaulted off, as only the arithmetic at ordinary sizes disagrees."""
     references = [reference("ada", 0, variant) for variant in range(3)]
     references += [reference("ada", 4, variant) for variant in range(3)]
 
@@ -143,8 +128,6 @@ def test_keeping_several_descriptions_per_person_is_available_and_off() -> None:
 
 
 def test_several_descriptions_per_person_find_both_of_two_distinct_looks() -> None:
-    """What the machinery is for, on the case it was reasoned about: somebody whose references
-    genuinely fall into two groups."""
     references = [reference("ada", 0, variant) for variant in range(3)]
     references += [reference("ada", 4, variant) for variant in range(3)]
     by_person = {"ada": references}
@@ -161,9 +144,6 @@ def test_several_descriptions_per_person_find_both_of_two_distinct_looks() -> No
     )
 
 
-# --- clustering ------------------------------------------------------------------------------------
-
-
 def test_faces_of_one_person_pile_up_together() -> None:
     vectors = [person_vector(0, variant) for variant in range(4)]
 
@@ -174,7 +154,6 @@ def test_faces_of_one_person_pile_up_together() -> None:
 
 
 def test_two_similar_people_never_land_in_one_pile_even_at_the_cost_of_extra_piles() -> None:
-    """The tuning decision as a property: more piles than people, never fewer."""
     first = [person_vector(0, variant) for variant in range(3)]
     second = [person_vector(1, variant) for variant in range(3)]
 
@@ -187,7 +166,6 @@ def test_two_similar_people_never_land_in_one_pile_even_at_the_cost_of_extra_pil
 
 
 def test_a_new_face_joins_the_pile_it_belongs_to_rather_than_starting_another() -> None:
-    """What keeps grouping cheap once a library has been through it once."""
     centroids = [person_vector(0), person_vector(4)]
 
     assert clustering.nearest_pile(person_vector(0, 1), centroids) == 0
@@ -209,7 +187,6 @@ def test_a_batch_of_new_faces_is_placed_as_each_would_be_on_its_own() -> None:
 
 
 def test_a_rebuilt_pile_keeps_the_identity_of_the_old_pile_it_is_nearest() -> None:
-    """A full rebuild keeps identities: middles paired best first, each side once."""
     previous = [person_vector(0), person_vector(1), person_vector(2)]
     current = [person_vector(2, 1), person_vector(6), person_vector(0, 1)]
 
@@ -221,9 +198,7 @@ def test_a_rebuilt_pile_keeps_the_identity_of_the_old_pile_it_is_nearest() -> No
 
 
 def test_two_rebuilt_piles_near_one_old_pile_do_not_both_take_its_identity() -> None:
-    """Each side is used once; the pairing moves on to the old pile still free."""
     previous = [person_vector(0), person_vector(1)]
-    # The free old pile's match comes LAST in likeness, after the taken pile's second-best.
     current = [person_vector(0, 1), person_vector(0, 2), person_vector(1, 3)]
 
     carried = clustering.carry_identities(previous, current)
@@ -236,7 +211,6 @@ def test_grouping_nothing_produces_nothing() -> None:
 
 
 def test_a_face_that_joined_nothing_is_still_shown() -> None:
-    """Piles of one are shown, or the screen of what could not be placed hides most of it."""
     assert clustering.worth_showing(1) is True
     assert clustering.worth_showing(tuning.MIN_PILE_SIZE) is True
     assert clustering.worth_showing(0) is False, "nothing at all is still nothing"
@@ -251,7 +225,6 @@ def test_grouping_can_be_capped_so_a_persons_references_yield_a_handful_of_group
 def compare_everything_with_everything(
     vectors: Sequence[Vector], *, join_above: float, most: int | None = None
 ) -> list[list[int]]:
-    """Grouping written the obvious, cubic way, which the real one has to agree with."""
     if not vectors:
         return []
     matrix = np.asarray(vectors, dtype=np.float32)
@@ -276,14 +249,12 @@ def compare_everything_with_everything(
 
 
 def scattered_faces(seed: int, count: int) -> list[Vector]:
-    """Descriptions in every direction, so islands are large and near-ties actually happen."""
     generator = np.random.default_rng(seed)
     return [unit(row.tolist()) for row in generator.normal(size=(count, DIMENSION))]
 
 
 @pytest.mark.parametrize("seed", range(12))
 def test_the_fast_grouping_returns_exactly_what_comparing_everything_returns(seed: int) -> None:
-    """The fast grouping gives the obvious grouping's answer, group for group, in order."""
     vectors = scattered_faces(seed, 70)
 
     assert clustering.agglomerate(vectors, join_above=0.5) == compare_everything_with_everything(
@@ -295,7 +266,6 @@ def test_the_fast_grouping_returns_exactly_what_comparing_everything_returns(see
 def test_the_two_agree_at_every_threshold_including_the_ones_that_join_everything(
     floor: float,
 ) -> None:
-    """At a low bar the whole library is one island, the case most likely to go wrong."""
     vectors = scattered_faces(99, 60)
 
     assert clustering.agglomerate(vectors, join_above=floor) == compare_everything_with_everything(
@@ -305,7 +275,6 @@ def test_the_two_agree_at_every_threshold_including_the_ones_that_join_everythin
 
 @pytest.mark.parametrize("most", [1, 2, 3, 5])
 def test_the_two_agree_when_the_number_of_groups_is_capped(most: int) -> None:
-    """The capped route can join across islands, so it does not use them; it still agrees."""
     vectors = scattered_faces(7, 40)
 
     assert clustering.agglomerate(
@@ -314,7 +283,6 @@ def test_the_two_agree_when_the_number_of_groups_is_capped(most: int) -> None:
 
 
 def test_the_pair_search_finds_every_close_pair_and_nothing_else() -> None:
-    """The swap point, checked against what a close pair is: none missed, none invented."""
     vectors = scattered_faces(3, 45)
     matrix = np.asarray(vectors, dtype=np.float32)
     likeness = matrix @ matrix.T
@@ -329,7 +297,6 @@ def test_the_pair_search_finds_every_close_pair_and_nothing_else() -> None:
 
 
 def test_the_pair_search_spans_more_than_one_block(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A tiny block exercises the blocking; the answer must not change."""
     vectors = scattered_faces(5, 50)
     expected = set(clustering.pairs_above(vectors, floor=0.3))
 
@@ -339,15 +306,11 @@ def test_the_pair_search_spans_more_than_one_block(monkeypatch: pytest.MonkeyPat
 
 
 def test_a_face_linked_to_nothing_is_its_own_island_and_survives_the_grouping() -> None:
-    """Most of a library's faces join nothing, so this is the ordinary path."""
     apart = [person_vector(index) for index in range(5)]
 
     piles = clustering.pile_up(apart)
 
     assert [sorted(pile) for pile in piles] == [[0], [1], [2], [3], [4]]
-
-
-# --- the middle of a set -----------------------------------------------------------------------------
 
 
 def test_the_middle_of_several_descriptions_is_itself_a_description() -> None:
@@ -373,13 +336,10 @@ def test_asking_for_close_pairs_among_nothing_returns_nothing() -> None:
 
 
 def test_one_description_on_its_own_is_one_group_under_a_cap_too() -> None:
-    """The capped route takes the other path through the merging, so its own one-item case is
-    reachable and is checked rather than assumed."""
     assert clustering.agglomerate([person_vector(0)], join_above=0.5, most=2) == [[0]]
 
 
 def test_a_large_island_is_worth_a_line_in_the_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A large island is logged; the logger is recorded, as the stream fails under xdist."""
     said: list[tuple[str, int]] = []
     monkeypatch.setattr(clustering, "_LARGE_ISLAND", 2)
     monkeypatch.setattr(
@@ -407,8 +367,6 @@ def test_how_closely_a_face_resembles_one_person_is_the_best_of_their_rows() -> 
 
 
 def test_nothing_to_compare_with_is_no_likeness_rather_than_a_score_of_nothing() -> None:
-    """A person with no rows, or a face with no description: None, never 0.0: a question is
-    re-scored whatever the number, so a made-up number would be acted on."""
     gallery = gallery_of(("alice", 0, 1))
     rows = matching.rows_by_person(gallery)
 
@@ -418,8 +376,6 @@ def test_nothing_to_compare_with_is_no_likeness_rather_than_a_score_of_nothing()
 
 
 def test_a_gallery_from_rows_is_the_gallery_from_references() -> None:
-    """The matrix build answers exactly what the record-per-face build does: the same rows in the
-    same order, the same numbers, the same people known by starters alone."""
     by_person: dict[str, list[Reference]] = {
         "ada": [reference("ada", 0, variant) for variant in range(3)]
         + [reference("ada", 4, variant) for variant in range(3)],

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* THE LIST'S TYPE CHOICE: which kinds of task it offers. */
 import type { JobsPage } from './family';
 import { OLDER_KINDS } from './queue.svelte';
 
@@ -8,7 +7,6 @@ interface KindChoice {
 	label: string;
 }
 
-/** Every choice of the Type list after `everything`, which the caller places first. */
 export function kindChoices(
 	page: JobsPage | null,
 	chosen: string | null,

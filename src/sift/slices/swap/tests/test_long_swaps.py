@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap reads, strips, stages and lands files past Windows' path limit as it does any other."""
 
 from __future__ import annotations
 
@@ -37,14 +36,11 @@ pytestmark = [
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
-#: Two of these under any folder are past the limit.
 DEEP = "d" * 120
 
 
 @pytest.fixture(autouse=True)
 def really_off() -> Iterator[None]:
-    """The whole test, its set-up included, in a process where Windows itself refuses a plain
-    path past the limit: what a PC with the setting off is."""
     with long_paths_really_off():
         yield
 
@@ -77,7 +73,6 @@ def _files_under(folder: Path) -> list[str]:
 
 
 def test_a_plain_call_past_the_limit_fails_here(deep: Path) -> None:
-    """What every other test in this file stands on."""
     with pytest.raises(FileNotFoundError):
         (deep / "a").write_bytes(b"")
     assert not deep.exists()
@@ -193,7 +188,6 @@ def test_chunks_are_staged_in_a_deep_folder_and_read_back(
 
 @pytest.mark.parametrize("length", [240, 247])
 async def test_a_scratch_name_is_not_what_passes_the_limit(tmp_path: Path, length: int) -> None:
-    """The folder fits as Windows counts one, and the names made in it do not."""
     workdir = tmp_path / ("w" * (length - len(str(tmp_path)) - 1))
     assert len(str(workdir)) == length
     source = _placed_jpeg(tmp_path / "trip.jpg")
@@ -219,7 +213,6 @@ def test_room_is_weighed_on_the_disk_of_a_deep_folder(
         return real(path, *args, **kwargs)
 
     monkeypatch.setattr(os, "stat", refused)
-    # It reads such a refusal as no, which would weigh the wrong folder's disk.
     monkeypatch.setattr(os.path, "exists", lambda path: str(path) != system_path(deep))
     with pytest.raises(PermissionError):
         transfer._drive(deep)

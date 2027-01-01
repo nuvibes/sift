@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A signed release says which release it is.
-
-The desktop application installs a release only when a manifest signed with Sift's key names its
-version, its installer and the installer's SHA-256, and only when that version is newer than the
-copy running. A signature over the installer's hash alone proves the bytes are Sift's and nothing
-about which release they are, so an old installer served as new would pass it.
-
-Every case runs against a temp directory built here, with minisign and the build steps stood in for.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +19,6 @@ _SCRIPT = _ROOT / "scripts" / "release.py"
 
 
 def _load() -> ModuleType:
-    """The script, imported by path, as the other release tests do."""
     spec = importlib.util.spec_from_file_location("sift_release_manifest_script", _SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -66,8 +56,6 @@ def test_the_manifest_names_the_version_the_installer_and_its_hash(tmp_path: Pat
 def test_both_files_are_signed_in_one_call_in_the_form_the_application_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`-l`: the legacy form signs the bytes. Without it minisign signs a digest of them, which
-    every installed copy of Sift refuses."""
     installer, sums = _built(tmp_path)
     manifest = release.write_manifest(installer, sums)
     key = tmp_path / "sift.key"
@@ -111,12 +99,11 @@ def test_a_signature_that_did_not_appear_stops_the_release(
 
 
 def test_an_unsigned_build_is_refused_over_a_signed_release_of_its_version(tmp_path: Path) -> None:
-    release.refuse_over_a_signed_release(release.VERSION, tmp_path)  # nothing signed: allowed
+    release.refuse_over_a_signed_release(release.VERSION, tmp_path)
     manifest = tmp_path / f"Sift-{release.VERSION}-x64-setup.exe.manifest.json"
     manifest.with_name(f"{manifest.name}.minisig").write_text("signed", encoding="utf-8")
     with pytest.raises(release.ReleaseFailed, match="already holds a signed release"):
         release.refuse_over_a_signed_release(release.VERSION, tmp_path)
-    # Another version's signature refuses nothing.
     release.refuse_over_a_signed_release("0.0.1", tmp_path)
 
 
@@ -137,8 +124,6 @@ def test_the_unsigned_build_asks_before_it_builds(
 def test_an_unsigned_build_carries_no_manifest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unsigned: bool
 ) -> None:
-    """`--no-sign` still builds and hashes. It writes no manifest: an unsigned one would describe
-    a release nothing can verify."""
     if sys.platform != "win32":
         pytest.skip("the release script refuses to build anywhere but Windows")
     installer, _sums = _built(tmp_path)
@@ -147,15 +132,10 @@ def test_an_unsigned_build_carries_no_manifest(
 
     for step in ("build_client", "build_runtime", "rebuild_addon", "build_shell"):
         monkeypatch.setattr(release, step, lambda **_given: None)
-    # The upgrade fixture is made by the runtime the step above did not build, and written into the
-    # tree; it has a test of its own. Left in, this case would need a runtime from an earlier build.
     dumped: list[bool] = []
     monkeypatch.setattr(release, "write_upgrade_fixture", lambda: dumped.append(True))
     monkeypatch.setattr(release, "_check_the_vendored_tools_are_in", lambda *_args: None)
-    # The changelog has a gate of its own.
     monkeypatch.setattr(release, "check_the_changelog", lambda **_kwargs: "")
-    # So has the refusal of a tree that is not a pushed commit, which a signed build meets first;
-    # left in, this case would answer for whatever the working tree holds today.
     monkeypatch.setattr(release, "check_the_tree", lambda **_kwargs: None)
     monkeypatch.setattr(release, "check_the_notices", lambda: None)
     monkeypatch.setattr(release, "VENDOR", tmp_path / "vendor")
@@ -178,12 +158,10 @@ def test_an_unsigned_build_carries_no_manifest(
     monkeypatch.setattr(release, "_names", lambda _what: "a" * 40)
 
     assert release.main(["--skip-vendor", "--no-sign"] if unsigned else []) == 0
-    # A signed build installs both workspaces from their lockfiles and checks every tool first.
     locked = ["npm", "ci", "--no-audit", "--no-fund"]
     assert ran == ([] if unsigned else [locked, locked, ["fetch_vendor"]])
     assert (tmp_path / "vendor" / "THIRD-PARTY-NOTICES.txt").is_file()
 
-    # Only a release dumps its library for the next upgrade test.
     assert dumped == ([] if unsigned else [True])
 
     manifest = tmp_path / f"{installer.name}.manifest.json"
@@ -214,7 +192,6 @@ def test_an_unsigned_build_carries_no_manifest(
     ],
 )
 def test_the_manifest_is_one_of_the_release_files(name: str) -> None:
-    """Pruned with its release and replaced on the desktop, like the hash beside it."""
     assert release.OURS.match(name)
     assert release.ARTEFACT.match(name)
 
@@ -228,8 +205,6 @@ def test_nothing_else_is_taken_for_one(name: str) -> None:
 
 
 def test_the_packer_is_told_never_to_publish() -> None:
-    """The packer publishes on a tag by default. Sift's releases are built here and handed over by
-    whoever built them, so every pack says `--publish never`."""
     package = json.loads((_ROOT / "desktop" / "package.json").read_text(encoding="utf-8"))
     pack = package["scripts"]["pack"]
 
@@ -305,7 +280,6 @@ def test_no_build_signs_a_release_an_earlier_run_built_and_left_unsigned(
 def test_only_the_recorded_signing_program_is_handed_the_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A different file under minisign's name is refused before the key's password is asked."""
     installer, sums = _built(tmp_path)
     manifest = release.write_manifest(installer, sums)
     key = tmp_path / "sift.key"

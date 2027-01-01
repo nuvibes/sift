@@ -1,18 +1,3 @@
-/*
- * A page filled from two requests, where the second request answers from a DIFFERENT set.
- *
- * How many files fill a row cannot be known before they arrive, so a page is topped up: ask, lay
- * out what came back, ask again for what is still missing. Every one of those rounds would assume
- * that block N+1 holds nothing block N did: true of a list, and false of a search by meaning,
- * where the model is asked for as many neighbours as the page reaches and a deeper request comes
- * back from a larger set in a different order.
- *
- * So two blocks can overlap: a first answer counting 200 and a top-up counting 500. The wall is a
- * keyed each, so a repeated file throws `each_key_duplicate`, and an error thrown during a render
- * abandons it, which freezes the tiles and the pager's total while the query, the request and the
- * answer are all correct.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -25,7 +10,6 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/** A window wide and tall enough to want more than one block. */
 function measured(): Grid {
 	const grid = new Grid();
 	grid.containerWidth = 1600;
@@ -33,9 +17,6 @@ function measured(): Grid {
 	return grid;
 }
 
-/* A file of a fixed shape, so the layout arithmetic is predictable, and a very TALL one, because
-   a page of them takes far more than even a generous first ask allows for, which is exactly the
-   case that asks a second time. */
 function file(id: string) {
 	return { id, width: 300, height: 1080 };
 }
@@ -44,8 +25,6 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('a page topped up from a set that moved under it', () => {
 	it('holds each file once, however much the blocks overlap', async () => {
-		/* Every request answers from the beginning: the worst case of the real fault, where a
-		 * deeper ask is served out of a set that now starts somewhere else. */
 		mocked.get.mockImplementation((async (
 			_path: string,
 			options?: { query?: { limit?: number } }
@@ -70,7 +49,6 @@ describe('a page topped up from a set that moved under it', () => {
 			options?: { query?: { limit?: number } }
 		) => {
 			const limit = Number(options?.query?.limit ?? 0);
-			// The second block repeats its first ten files and then goes on.
 			const from = round === 0 ? 0 : limit - 10;
 			round += 1;
 			return {
@@ -85,10 +63,8 @@ describe('a page topped up from a set that moved under it', () => {
 		await grid.loadAt({ q: 'blue sky', meaning: '1' }, { at: 0 });
 
 		const ids = grid.items.map((item) => item.id);
-		// The page really was filled from more than one request, or this proves nothing.
 		expect(mocked.get.mock.calls.length).toBeGreaterThan(1);
 		expect(new Set(ids).size).toBe(ids.length);
-		// The overlap is dropped and the rest of the block is kept, so the page is not cut short.
 		expect(ids.length).toBeGreaterThan(Number(mocked.get.mock.calls[0][1]?.query?.limit ?? 0));
 	});
 

@@ -1,7 +1,5 @@
 <script lang="ts">
-	/* What this account keeps coming back to, as one SVG path stretched to the scrubber. */
 	interface Props {
-		/** Normalised by the server, 0 to 1. */
 		heat: readonly number[];
 		label?: string;
 		showing?: boolean;
@@ -11,7 +9,6 @@
 
 	const TALL = 100;
 
-	/* Smoothed through every point (Catmull-Rom), so no peak moves off its second. */
 	const path = $derived.by(() => {
 		const points = heat;
 		if (points.length === 0) return '';
@@ -49,7 +46,6 @@
 		inset-inline-start: 0;
 		bottom: 50%;
 		block-size: 26px;
-		/* Stated: a replaced `<svg>` with `width: auto` takes its width from the viewBox ratio. */
 		inline-size: 100%;
 		z-index: 0;
 		pointer-events: none;

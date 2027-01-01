@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking files off a Site: one decision, and an Undo that puts every filing back as it stood."""
 
 from __future__ import annotations
 
@@ -174,7 +173,6 @@ async def test_pages_of_one_press_share_a_receipt_until_it_is_taken_back(
 
 
 async def taken_back_first(connection: Connection, receipt: str, **more: Any) -> bool:
-    """A page's addition to its receipt, where the press was taken back just before it."""
     await connection.execute(
         "UPDATE workbench_decisions SET reversed_at = 1 WHERE id = ?", (receipt,)
     )

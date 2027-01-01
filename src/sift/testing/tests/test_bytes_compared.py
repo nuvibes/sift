@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A failed comparison of long bytes prints a length and a digest, never the bytes."""
 
 from __future__ import annotations
 
@@ -58,7 +57,6 @@ def test_a_comparison_without_long_bytes_is_left_to_pytest() -> None:
 
 @pytest.mark.unit
 def test_the_whole_session_explains_long_bytes_this_way(request: pytest.FixtureRequest) -> None:
-    """Registered for every test, and asked before pytest's own explanation."""
     sent = os.urandom(1000)
 
     answers = request.config.hook.pytest_assertrepr_compare(

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Undo of a person put on files by hand.
-
-It takes off the files that press put her on and no other: a file she was taken off and put on
-again since is the later press's, and one where a face names her now keeps her by that face.
-"""
 
 from __future__ import annotations
 
@@ -72,8 +67,6 @@ SELECT json_extract(value, '$[0]'), ?, json_extract(value, '$[1]') FROM json_eac
 
 
 class OnFiles:
-    """Takes back the receipts of people put on files."""
-
     name = PEOPLE_ON_FILES_QUEUE
     reversible = True
 
@@ -89,7 +82,6 @@ class OnFiles:
         self._touched = touched
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """The first few files she was put on that this viewer may still be shown."""
         files = [str(one) for one in payload_held(payload).get(FIRST_FILES) or []]
         seen = await self._access.standing_of(viewer, files)
         return tuple(
@@ -99,9 +91,6 @@ class OnFiles:
         )
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
-        """Take her off the files this press put her on, and out of the library where the press
-        made her and nothing else is kept for her. While one of the files is in the viewer's shut
-        Hidden nothing goes, so the one Undo is still whole once Hidden is open."""
         recorded = payload_held(payload)
         about = await self._db.fetch_one(_ABOUT, (receipt_id,))
         person_id = "" if about is None else str(about["object_id"] or "")
@@ -113,7 +102,6 @@ class OnFiles:
         if reach.concealed:
             one = len(reach.concealed) == 1
             return Reversal(put_back=0, of=1, said=VAULT_LOCKED if one else VAULT_LOCKED_MANY)
-        # The line follows a merge, so it may be about somebody the press never made.
         made = recorded.get(MADE_FOR_THIS) == person_id
         if made:
             await about_to_undo_made(self._db, person_id)
@@ -140,7 +128,6 @@ class OnFiles:
         recorded: Mapping[str, object],
         files: Sequence[str],
     ) -> list[str]:
-        """The files she came off, a paced page a write, each refused as it was before the press."""
         async with self._db.read() as connection:
             kept = await kept_for_undo_on(connection, receipt_id)
         refused = {str(one["asset"]): one["refused_at"] for one in kept}
@@ -190,7 +177,6 @@ class OnFiles:
         return off
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The line: the name she had, and the one file by its name or how many."""
         files = [one for one in recorded.subjects if one.kind == "asset"]
         if recorded.object_id is None or not files:
             return None

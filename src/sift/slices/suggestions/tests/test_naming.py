@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The path reader, against the shapes real collections take; each layout is an acceptance case."""
 
 from __future__ import annotations
 
@@ -29,8 +28,6 @@ from sift.slices.suggestions.naming import (
 
 
 class TestTheLayouts:
-    """One per shape, using its worked example."""
-
     def test_a_downloader_tree_reads_site_then_handle(self) -> None:
         reading = read_chain(["gallery-dl", "instagram", "harlowquin"])
         assert reading == Reading(name="harlowquin", site="instagram", is_username=True, depth=2)
@@ -45,7 +42,6 @@ class TestTheLayouts:
         reading = read_chain(["Models", "Nadia Vance", "Instagram"])
         assert reading.name == "Nadia Vance"
         assert reading.site == "Instagram"
-        # Below the person, so her folder is a display name and not a username on that site.
         assert reading.is_username is False
 
     def test_b_person_first_with_no_site_at_all(self) -> None:
@@ -63,8 +59,6 @@ class TestTheLayouts:
 
     def test_d_a_topic_folder_names_nobody(self) -> None:
         assert read_chain(["Sandbar runways"]).name == "Sandbar runways"
-        # It reads like a name and the faces are what refuse it, but the plainly generic ones are
-        # refused here, before anything is proposed.
         assert read_chain(["Beach"]).name == ""
         assert read_chain(["Best of"]).name == ""
         assert read_chain(["Compilations"]).name == ""
@@ -103,8 +97,6 @@ class TestTheLayouts:
 
 
 class TestTheStopList:
-    """A folder for each junk category proposes nothing."""
-
     @pytest.mark.parametrize(
         "folder",
         [
@@ -167,37 +159,29 @@ class TestNameShape:
         assert not reads_like_a_name("a" * 61)
 
     def test_two_people_in_one_folder_are_two_claims(self) -> None:
-        # Only where the library recognises one of them (see the test below for why).
         pair = fold_known([("p1", "Nadia"), ("p2", "Sarah")])
         assert people_in("Nadia and Sarah", known=pair) == ["Nadia", "Sarah"]
         assert people_in("Nadia & Sarah", known=pair) == ["Nadia", "Sarah"]
-        # A joiner is not always a space. `Nadia_and_Sarah` must not yield nothing at all, which a
-        # split looking only for a space would, before `reads_like_a_name` refused the whole thing.
         assert people_in("Nadia_and_Sarah", known=pair) == ["Nadia", "Sarah"]
         assert people_in("Nadia Vance") == ["Nadia Vance"]
         assert people_in("Videos") == []
 
     def test_a_joiner_nobody_is_named_around_splits_nothing(self) -> None:
-        """`Salt and Pepper` is not two people: a split needs the library to recognise a half."""
         assert people_in("Salt and Pepper") == []
         assert people_in("Salt and Pepper", known=fold_known([("p1", "Nadia")])) == []
         assert people_in("Random Clips and GIFs") == []
 
     def test_two_people_written_with_no_joiner_at_all(self) -> None:
-        """Two people written with no joiner are split only when the library knows both halves."""
         known = fold_known(
             [("p1", "Nadia Vance"), ("p2", "Priya Sandoval"), ("p3", "Talia Brandt")]
         )
-        # Longest name first, which is the order every question here answers in.
         assert people_in("Nadia Vance Priya Sandoval", known=known) == [
             "Priya Sandoval",
             "Nadia Vance",
         ]
-        # One known person and a co-star the library has never heard of is still HER folder.
         assert people_in("Talia Brandt Dorian", known=known) == ["Talia Brandt"]
 
     def test_a_recognised_half_beside_a_stranger_splits_the_folder(self) -> None:
-        """A recognised half beside a stranger splits on the joiner, offering the stranger."""
         known = fold_known([("p1", "Nadia Vance")])
 
         assert people_in("Nadia Vance and Dorian Halstead", known=known) == [
@@ -206,7 +190,6 @@ class TestNameShape:
         ]
 
     def test_two_names_for_one_person_are_one_claim(self) -> None:
-        """Two names for one person are one claim."""
         known = fold_known([("p1", "Linnea Ross"), ("p1", "Linnea Kastellan")])
 
         assert known_people_in("Linnea Ross aka Linnea Kastellan", known) == [
@@ -214,7 +197,6 @@ class TestNameShape:
         ]
 
     def test_a_known_name_that_is_a_small_part_of_a_folder_does_not_claim_it(self) -> None:
-        """A known name that is a small part of a folder does not claim it."""
         assert people_in(
             "Northlight Studio Trailers", known=fold_known([("p1", "Northlight")])
         ) == ["Northlight Studio Trailers"]
@@ -229,24 +211,22 @@ class TestFolding:
         assert fold("  trailing  ") == "trailing"
 
     def test_a_name_is_kept_as_written_not_prettified(self) -> None:
-        # The reader hands back the folded spelling; nothing here invents a capital letter.
         assert strip_noise("nerith") == "nerith"
 
     @pytest.mark.parametrize(
         "name",
         [
-            "\u0410\u043d\u043d\u0430 \u0418\u0432\u0430\u043d\u043e\u0432\u0430",  # Cyrillic
-            "\u5c71\u7530\u82b1\u5b50",  # Han
-            "\uae40\ubbfc\uc9c0",  # Hangul
-            "\u0395\u03bb\u03ad\u03bd\u03b7",  # Greek
-            "\u05d0\u05e0\u05d4",  # Hebrew
-            "\u0645\u062d\u0645\u062f",  # Arabic
-            "\u0e2a\u0e21\u0e0a\u0e32\u0e22",  # Thai
-            "\u0928\u092e\u0938\u094d\u0924\u0947",  # Devanagari
+            "\u0410\u043d\u043d\u0430 \u0418\u0432\u0430\u043d\u043e\u0432\u0430",
+            "\u5c71\u7530\u82b1\u5b50",
+            "\uae40\ubbfc\uc9c0",
+            "\u0395\u03bb\u03ad\u03bd\u03b7",
+            "\u05d0\u05e0\u05d4",
+            "\u0645\u062d\u0645\u062f",
+            "\u0e2a\u0e21\u0e0a\u0e32\u0e22",
+            "\u0928\u092e\u0938\u094d\u0924\u0947",
         ],
     )
     def test_a_name_in_any_script_is_still_a_name(self, name: str) -> None:
-        """A name in any script is a name, never folded to nothing and read as junk."""
         assert fold(name)
         assert not is_stop_folder(name)
         assert classify(name) is Segment.WORD
@@ -254,17 +234,13 @@ class TestFolding:
         assert read_chain(["lib", name]).name
 
     def test_a_mark_is_dropped_from_a_latin_letter_and_from_nobody_else(self) -> None:
-        """A mark goes from a Latin letter only: elsewhere it is part of the syllable."""
         assert fold("Zo\xeb M\xfcller") == "zoe muller"
         assert fold("Jos\xe9") == fold("Jose")
-        # The Devanagari vowel sign survives, so these two words stay two words.
         assert fold("\u0928\u092e\u0938\u094d\u0924\u0947") != fold(
             "\u0928\u092e\u0938\u094d\u0924"
         )
 
     def test_a_latin_letter_that_decomposes_into_nothing_is_spelled_out(self) -> None:
-        """These are not accented forms of anything, so decomposing yields nothing and dropping
-        them would silently shorten the name: `AEvar` would come out as `var`."""
         assert fold("\xc6var") == "aevar"
         assert fold("\u0141ukasz") == "lukasz"
         assert fold("\xd8yvind") == "oyvind"
@@ -312,8 +288,6 @@ class TestFilenames:
 
 
 class TestWhichFolderMadeTheClaim:
-    """The depth: one person filed in several folders points at her folder, so is asked once."""
-
     def test_it_points_at_the_folder_the_name_came_from(self) -> None:
         assert read_chain(["Media", "Nadia Vance", "Videos"]).depth == 1
         assert read_chain(["Media", "Nadia Vance", "Pics"]).depth == 1
@@ -328,8 +302,6 @@ class TestWhichFolderMadeTheClaim:
         assert read_chain(["Instagram", "send these to dave before friday"]).depth == -1
 
     def test_a_scene_title_does_not_beat_the_person_it_sits_under(self) -> None:
-        """A scene title does not beat the person above it: the library recognises her shallower
-        folder first."""
         chain = ["Collection", "Northlight", "Tamsin Vellory", "Danger Zone"]
         assert read_chain(chain).name == "Danger Zone"
         assert (
@@ -337,19 +309,14 @@ class TestWhichFolderMadeTheClaim:
         )
 
     def test_a_category_subdivided_by_person_still_names_the_person(self) -> None:
-        """The other half of the same shape, and it must not move. Nobody in this library is called
-        Family, so nothing above `Mum` is recognised and the walk stays where it was."""
         assert read_chain(["lib", "Family", "Mum"], known=fold_known([("p1", "Mum")])).name == "Mum"
         assert read_chain(["lib", "Family", "Mum"]).name == "Mum"
 
     def test_only_a_WHOLE_folder_name_can_take_the_claim_upwards(self) -> None:
-        """Only a whole folder name can take the claim upwards to an ancestor."""
         chain = ["Collection", "Northlight Studio Collection", "Compilations", "Wet"]
         assert read_chain(chain, known=fold_known([("p1", "Northlight")])).name == "Wet"
 
     def test_a_library_that_knows_nobody_reads_exactly_as_it_did(self) -> None:
-        """The rule only ever moves a claim onto somebody already confirmed, so an empty library is
-        untouched by it, which is what makes it safe to run on every folder of every pass."""
         for chain in (
             ["Media", "Nadia Vance", "Videos"],
             ["Media", "Models", "Instagram", "harlowquin", "posts", "2023"],
@@ -358,50 +325,34 @@ class TestWhichFolderMadeTheClaim:
             assert read_chain(chain, known=[]) == read_chain(chain)
 
 
-# --- names a machine assembled -----------------------------------------------------------------
-#
-# Filenames as the popular downloaders and browser extensions write them.
-
-
 @pytest.mark.parametrize(
     ("filename", "expected"),
     [
-        # The Instagram extensions. Two tools, two field orders, and they differ twice over: the
-        # second field is a unix time in one and a post id in the other, and only one ends in a date.
         ("harlowquin_3141592653_2718281828459045235_56432312663.jpg", "harlowquin"),
         ("inesmarchcroft_1618033988_6931471805599453094_109592248.jpg", "inesmarchcroft"),
         ("odalie_frisk_4669201609102990671_409995848_2030-05-07.jpg", "odalie frisk"),
-        # A username that contains the separator, which is why this peels from the END.
         ("orlafennimore__1732050807_5772156649015328606_7132547850.jpg", "orlafennimore"),
         ("lunette.vale_1259921049_2302585092994045684_45323924681.mp4", "lunette vale"),
-        # A middleman service stamps its brand on the front; the person is what it fetched.
         ("ssstik.io_talibrandt_1712345678901.mov", "talibrandt"),
-        # TikTok, three tools' worth of shapes.
         ("pellquorley-1414213562373095048.mp4", "pellquorley"),
         ("wendalinfrost_3162277660168379332_hd.mp4", "wendalinfrost"),
         ("harlowquin - [1202056903159594285].mp4", "harlowquin"),
         ("Brisavantle_-_2645751311064590590.mp4", "Brisavantle"),
         ("thequietmeridian_-_1324717957244746025-from-23s.mp4", "thequietmeridian"),
-        # A creator site: username, the date it was posted, the post, and a counter.
         ("carrowvellum-20240803-1839286755214161132-01.mp4", "carrowvellum"),
     ],
 )
 def test_a_name_a_tool_assembled_is_read(filename: str, expected: str) -> None:
     assert username_in_filename(filename) == expected
-    # And it reaches the caller, which is what actually files anybody.
     assert person_in_filename(filename, after_prefix=False) == expected
 
 
 @pytest.mark.parametrize(
     "filename",
     [
-        # Three English words joined read like a username; only "a machine made this" tells them
-        # apart.
         "alarmedrustymastodon.mp4",
         "chartreusemediumblueborderterriersdl.mp4",
-        # Instagram's own CDN name. All ids, no username: it is a post, never a person.
         "548494356_660806847480229_6988455643347679231_n.jpg",
-        # Telegram, a phone, a screen recorder, a chat client.
         "photo_2023-07-11_17-22-58.jpg",
         "IMG_20230907_153652_120e3456789012e345d.jpg",
         "2025-05-14 21.22.22.mp4",
@@ -409,9 +360,7 @@ def test_a_name_a_tool_assembled_is_read(filename: str, expected: str) -> None:
         "6B7C8D9E-0F1A-4B2C-9D3E-4F5A6B7C8D9E_123456-xQ7RtLN3.jpg",
         "vlcsnap-2024-02-02-22h17m26s542a103f4c5d6e7b8a9.png",
         "VideoCapture_20220427-120119.jpg",
-        # Debris short enough to be meaningless.
         "ia_606646202.jpg",
-        # A title somebody typed. A quality word coming off is not evidence a tool built this.
         "Some Girl HD.mp4",
         "Nadia-Vance-Summer-Beach-Holiday-Sunset-Photos-27.jpg",
     ],
@@ -421,15 +370,10 @@ def test_a_name_nobody_assembled_claims_nobody(filename: str) -> None:
 
 
 def test_the_hyphen_reading_still_wins_where_it_applies() -> None:
-    """A file laid out with ` - ` was laid out by somebody, and that says more than a peel does."""
     assert person_in_filename("Uploader - Title - x.mp4", after_prefix=False) == "Uploader"
 
 
-# --- the chain walks past a name it cannot read -------------------------------------------------
-
-
 def test_a_scene_title_does_not_erase_the_creator_above_it() -> None:
-    """`Creator/Scene Title/` claims the creator one folder up."""
     chain = [
         "Main Library",
         "Northlight Studio Collection",
@@ -441,10 +385,8 @@ def test_a_scene_title_does_not_erase_the_creator_above_it() -> None:
 
 
 def test_the_walk_stops_rather_than_climbing_to_the_shelf() -> None:
-    """The walk takes one step, never two, or a collection is filed under its shelf."""
     chain = ["Nadia Vance", "My Rise in the Ranks", "Part Two of the Thing"]
     assert read_chain(chain).name == ""
-    # And one step still works, which is what makes the bound a bound rather than a refusal.
     assert read_chain(["Nadia Vance", "My Rise in the Ranks"]).name == "Nadia Vance"
 
 
@@ -458,7 +400,6 @@ def test_the_walk_stops_rather_than_climbing_to_the_shelf() -> None:
     ],
 )
 def test_a_shelf_label_is_not_a_person(folder: str) -> None:
-    """What somebody calls a shelf, not what is on it. Each of these claimed a person."""
     assert read_chain([folder]).name == ""
 
 
@@ -481,13 +422,9 @@ def test_an_everyday_word_joined_to_somebody_known_is_not_a_second_person() -> N
 
 
 def test_a_sentence_is_refused_rather_than_shortened() -> None:
-    """A sentence is refused, not stripped, so the walk can step over it."""
     assert not reads_like_a_name("My Rise in the Ranks")
     assert "the" not in STOP_WORDS
     assert reads_like_a_name("Nadia Vance")
-
-
-# --- the middleman services are sites, never people ---------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -498,11 +435,8 @@ def test_a_downloader_service_is_a_site(folder: str) -> None:
 
 
 def test_a_site_word_does_not_capture_a_person_who_starts_with_one() -> None:
-    """The first label is read only where the name looks like a domain: `Mega Ashcombe` is somebody."""
     assert classify("Mega Ashcombe") is Segment.WORD
 
-
-# --- the library recognising itself -------------------------------------------------------------
 
 _KNOWN = fold_known(
     [
@@ -517,35 +451,27 @@ _KNOWN = fold_known(
 
 
 def test_a_known_person_is_found_inside_a_sentence() -> None:
-    """A known person is found inside a sentence, by asking the library."""
     found = known_names_in("1080 Talia Brandt in Slow Motion   QHB Fashion Week  2023.mp4", _KNOWN)
     assert found == ["talia"]
 
 
 def test_the_longer_name_wins_and_says_it_once() -> None:
-    """`Linnea` and `Linnea Ross` are one person under two names, and both is the same claim twice."""
     assert known_names_in("Linnea Ross compilation.mp4", _KNOWN) == ["linnea"]
     assert known_names_in("ines marchcroft scene 4.mp4", _KNOWN) == ["ines-reid"]
 
 
 def test_a_short_name_is_never_looked_for_inside_a_longer_text() -> None:
-    """Looked for inside longer text, a single short name finds files belonging to somebody else."""
     assert known_names_in("Bo Renwick.mp4", _KNOWN) == []
 
 
 def test_nothing_is_recognised_in_a_name_that_holds_nobody() -> None:
-    """The negative control. A folder can hold dozens of these, and none of them is anybody."""
     assert known_names_in("alarmedrustymastodon.mp4", _KNOWN) == []
     assert known_names_in("", _KNOWN) == []
-
-
-# --- the number a site knows a username by ------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     ("filename", "expected"),
     [
-        # Two tools, two field orders, one rule. The username number comes after the post id.
         (
             "harlowquin_3141592653_2718281828459045235_56432312663.jpg",
             ("harlowquin", "56432312663"),
@@ -571,8 +497,6 @@ def test_the_account_number_is_read_where_a_filename_carries_one(
 
 
 def test_width_alone_cannot_tell_an_account_from_a_timestamp() -> None:
-    """Width cannot tell an account from a timestamp; position can."""
-    # Ten digits, and it is the username's number.
     assert username_and_number_in_filename(
         "midnight_ivy_1700000000_3500000000000000000_6967788463.mp4"
     ) == (
@@ -584,12 +508,9 @@ def test_width_alone_cannot_tell_an_account_from_a_timestamp() -> None:
 @pytest.mark.parametrize(
     "filename",
     [
-        # No post id before it, so the long number on the end is when it was downloaded.
         "ssstik.io_talibrandt_1712345678901.mov",
-        # A post id and nothing after it.
         "pellquorley-1414213562373095048.mp4",
         "harlowquin - [1202056903159594285].mp4",
-        # Numbers and no username: a username this cannot identify.
         "548494356_660806847480229_6988455643347679231_n.jpg",
         "alarmedrustymastodon.mp4",
     ],
@@ -599,24 +520,16 @@ def test_a_number_without_the_shape_around_it_is_not_an_account(filename: str) -
 
 
 def test_a_handle_that_opens_with_a_sentence_word_is_still_a_handle() -> None:
-    """`the_halla_nordquist__` is somebody, and one word out of a sentence's vocabulary is how
-    plenty of people write their name. It takes TWO to make a phrase, which is what a sentence
-    needs."""
     assert reads_like_a_name("the_halla_nordquist__")
     assert not reads_like_a_name("My Rise in the Ranks")
 
 
 def test_a_name_made_of_nothing_but_machine_parts_is_no_name() -> None:
-    """A name of nothing but a site and a post id is no username."""
     assert username_in_filename("ssstik.io_1712345678901.mov") == ""
 
 
 def test_a_name_that_is_only_ever_machine_parts_stops_being_whittled() -> None:
-    """Peeling trailing machine parts is bounded, so nothing short is invented."""
     assert username_in_filename("instagram_1234_5678_9012_3456_7890_1234_5678_9012_3456.jpg") == ""
-
-
-# --- a folder named for what it holds ------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -624,8 +537,6 @@ def test_a_name_that_is_only_ever_machine_parts_stops_being_whittled() -> None:
     ["first", "second", "2nd", "silent", "songs", "Harbour folder set", "sunset collection"],
 )
 def test_a_folder_named_for_what_it_holds_is_nobody(folder: str) -> None:
-    """A place in somebody's sorting, the sound of the files, a shelf's theme. None is a person,
-    and each left on its own reads exactly like a username."""
     assert not reads_like_a_name(folder), folder
     assert read_chain(["Library", folder]).name == "", folder
 
@@ -634,15 +545,11 @@ def test_a_folder_named_for_what_it_holds_is_nobody(folder: str) -> None:
     "folder", ["Cassia Lynn", "Delphine Ostrow", "Elina Sorrel", "Halla Nordquist", "Bryn Calloway"]
 )
 def test_a_full_name_is_still_somebody_spelled_the_way_the_folder_spells_it(folder: str) -> None:
-    """The proposal is the folder's own spelling; folding is for matching, never for showing.
-    A shelf word beside a full name still comes off, leaving the person."""
     assert read_chain(["Library", folder]).name == folder
     assert read_chain(["Library", f"{folder} collection"]).name == folder
     assert people_in(folder) == [folder]
 
 
 def test_a_name_beyond_ascii_keeps_each_word_as_the_folder_spells_it() -> None:
-    """The general path walks the string: a doubled separator makes no empty word, an accented
-    letter stays accented in what is shown, and a mark on its own is a word of its own."""
     assert strip_noise("Zo\u00eb, , L\u00f6we") == "Zo\u00eb L\u00f6we"
     assert strip_noise("Zo\u00eb \u0301") == "Zo\u00eb \u0301"

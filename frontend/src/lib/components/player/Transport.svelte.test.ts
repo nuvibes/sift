@@ -1,6 +1,3 @@
-/* The transport every player bar draws: Repeat, Previous, Play, Next, Shuffle, always all five, a
- * press with nothing to act on dimmed with its reason. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Transport from './Transport.svelte';
@@ -29,7 +26,6 @@ function draw(props: Record<string, unknown>) {
 	flushSync();
 }
 
-/** The presses, in the order drawn, each with whether it can act. */
 function presses(): string[] {
 	return [...host.querySelectorAll('button')].map(
 		(one) =>

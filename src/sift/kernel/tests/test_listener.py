@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The listener opened again after the loop closed it."""
 
 from __future__ import annotations
 
@@ -37,7 +36,6 @@ async def served() -> Any:
         port = probe.getsockname()[1]
     config = uvicorn.Config(_app, host="127.0.0.1", port=port, lifespan="off", log_config=None)
     server = uvicorn.Server(config)
-    # What `serve` does before `startup`.
     config.load()
     server.lifespan = config.lifespan_class(config)
     await server.startup()
@@ -48,7 +46,7 @@ async def served() -> Any:
 async def test_a_closed_listener_is_opened_again_and_answers(served: Any) -> None:
     server, port = served
     assert await _answers(port)
-    server.servers[0].close()  # what the Windows loop does on an accept that raised
+    server.servers[0].close()
     await asyncio.sleep(0)
     assert not await _answers(port), "closed, so refused: the fault being guarded against"
 
@@ -73,7 +71,6 @@ async def test_any_other_failure_is_left_to_the_default_handler() -> None:
 async def test_a_port_still_held_is_tried_again_and_then_given_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The closed socket may not have released its port yet: a short wait and another try."""
     tries: list[int] = []
 
     async def refuses(*_: Any, **__: Any) -> Any:
@@ -95,11 +92,7 @@ async def test_a_port_still_held_is_tried_again_and_then_given_up(
     assert len(tries) == 2
 
 
-# --- the second listener ---------------------------------------------------------------------
-
-
 async def _port_seen(port: int) -> int:
-    """The port the application is told a request came in on."""
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
     writer.write(b"GET / HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
     await writer.drain()
@@ -144,7 +137,6 @@ async def two_listeners(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 async def test_a_request_is_told_which_listener_it_came_in_on(two_listeners: Any) -> None:
-    """What the front door reads: the socket's own port, whatever the request says of itself."""
     _server, first, second = two_listeners
     assert await _port_seen(first) == first
     assert await _port_seen(second) == second
@@ -173,8 +165,6 @@ async def test_the_second_listener_is_the_one_opened_again_when_it_is_the_one_cl
 
 
 class _Named:
-    """A socket as the loop's failure names it: closed since, and still saying where it was."""
-
     def __init__(self, port: int) -> None:
         self._port = port
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Save a backup as a task: the press answers immediately, the task writes the same archive the press
-used to, counts its bytes, and stops with nothing half-made left behind."""
 
 from __future__ import annotations
 
@@ -45,8 +43,6 @@ async def queue(prepared_db: Database, fake_clock: FakeClock) -> JobQueue:
 
 
 class Pressed:
-    """A job context for a pressed run that records its progress and can be called off."""
-
     def __init__(self, by: str | None = None) -> None:
         self.job = SimpleNamespace(timing="now")
         self.pressed_by = by
@@ -70,7 +66,6 @@ class Pressed:
 def _old_pack(
     destination: Path, snapshot: Path, carried: Sequence[Carried], manifest: dict[str, Any]
 ) -> None:
-    """The archive as the request wrote it before it was a task, kept to compare against."""
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(MANIFEST_MEMBER, json.dumps(manifest, indent=1, sort_keys=True))
         archive.write(snapshot, DATABASE_MEMBER)
@@ -80,7 +75,6 @@ def _old_pack(
 
 
 def _a_library(root: Path) -> tuple[Path, list[Carried]]:
-    """A snapshot and two carried folders, with files over and under one copy chunk."""
     snapshot = root / "db.snapshot"
     snapshot.write_bytes(bytes(range(256)) * 300)
     faces = root / "faces"
@@ -108,7 +102,6 @@ async def test_the_archive_is_byte_for_byte_what_the_request_made(tmp_path: Path
     _pack(tmp_path / "new.zip", snapshot, carried, MANIFEST, packing)
 
     assert (tmp_path / "new.zip").read_bytes() == (tmp_path / "old.zip").read_bytes()
-    # Counted from the sizes it listed before writing, and every byte of them written.
     sizes = [snapshot.stat().st_size, 20_000, 768, 5]
     assert packing.total == sum(sizes)
     assert packing.done == packing.total
@@ -142,7 +135,6 @@ async def test_progress_is_told_as_the_share_of_bytes_packed() -> None:
         for done in (25, 50, 100):
             packing.done = done
             step.clear()
-            # Bounded, so a report that never comes fails the test rather than hanging it.
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(step.wait(), timeout=EVENTUALLY_SECONDS)
 
@@ -157,10 +149,8 @@ async def test_progress_is_told_as_the_share_of_bytes_packed() -> None:
     finally:
         backup_packing.REPORT_EVERY = original
     assert told[:2] == [0.25, 0.5]
-    # A whole archive is said by the job once it is renamed into place, never by the count.
     assert max(told) == 0.99
 
-    # With nobody to tell, the archive is still waited for to its end.
     finished: list[bool] = []
 
     async def unheard() -> None:
@@ -183,8 +173,6 @@ async def test_the_press_answers_while_the_archive_writer_is_held(
     elsewhere: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The press queues and answers; the archive is written by the task, and a second press while
-    it writes is told a backup is being saved, immediately."""
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
     held = threading.Event()
@@ -269,8 +257,6 @@ async def test_sift_closing_mid_archive_stops_the_writer_and_leaves_nothing(
     elsewhere: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The task cancelled while the archive is being written: the writer is told to stop, waited
-    for, and its partial file and the snapshot go before the cancel goes on."""
     await preferences.apply(actors.admin, {FOLDER_KEY: str(elsewhere)})
     entered = threading.Event()
     real_step = Packing.step

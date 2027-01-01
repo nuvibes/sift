@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Browse asks for a guest's page and their favorites holding the same words at once: the words are
-matched once for the two."""
 
 from __future__ import annotations
 
@@ -47,12 +45,10 @@ def test_a_page_and_its_favorites_match_a_guests_words_once(
 
     async def slowly(self: Repository, viewer: Viewer, asset_filter: AssetFilter) -> Any:
         matched.append(viewer.id)
-        # Long enough for the second request to ask while the first is still matching.
         await asyncio.sleep(1)
         return await real(self, viewer, asset_filter)
 
     monkeypatch.setattr(Repository, "word_matches", slowly)
-    # Nothing is kept, so only a match under way can be shared.
     monkeypatch.setattr("sift.slices.browse.service.WORD_IDS_KEPT", -1)
     with ThreadPoolExecutor(2) as both:
         page, strip = both.map(lambda asked: _ids(client, asked), (_PAGE, _STRIP))

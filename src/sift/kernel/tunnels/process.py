@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Named ways out to the internet, and the WireGuard client processes behind them.
-
-Up means a handshake happened; turning one off drains; the configuration is a private key."""
 
 from __future__ import annotations
 
@@ -33,53 +30,42 @@ from sift.kernel.tunnels.client import client_fault
 
 log = get_logger(__name__)
 
-#: Found beside Sift's other vendored tools first; on Windows nothing puts it on PATH.
 TUNNEL_BINARY = vendored_tool("wireproxy")
 
-#: Generous: a woken machine or a loaded provider can take several attempts.
 TUNNEL_HANDSHAKE_TIMEOUT_SECONDS = 20.0
 
-#: WireGuard rekeys every two minutes under traffic, so anything older carries nothing.
+# quirk: WireGuard rekeys every two minutes under traffic, so an older handshake carries nothing
 TUNNEL_STALE_HANDSHAKE_SECONDS = 300.0
 
-#: The provider's NAT-PMP service inside the tunnel; a provider elsewhere simply never replies.
 NATPMP_GATEWAY = "10.2.0.1:5351"
 
 _CONFIGTEST_TIMEOUT = 15.0
 _HEALTH_TIMEOUT = 3.0
 _POLL_INTERVAL = 0.5
-#: A second pair remedies a race for a port; a third failure means something takes them all.
 _PORT_ATTEMPTS = 3
-#: Every client's configuration folder starts with this (see `TunnelProcess._token`).
 _FOLDER_PREFIX = "sift-tunnel-"
-#: How long a client gets to close its socket after being asked to stop, before it is killed.
 _STOP_GRACE_SECONDS = 5.0
-#: The client redacts its keys; only two fields are read, and nothing else reaches a log.
 _HANDSHAKE_FIELD = "last_handshake_time_sec="
 
-#: The server this tunnel is talking to, as `address:port`. Only the address half is kept.
 _ENDPOINT_FIELD = "endpoint="
 
-#: An echo answering with the IPv4 address a request came from: the provider's server.
 EXIT_ECHO_URL = "https://api.ipify.org"
-#: How long the echo is given, and the most of its answer read: an IPv4 address is 15 characters.
 _EXIT_TIMEOUT = 5.0
 _EXIT_MOST_BYTES = 64
 
 
 class TunnelError(Exception):
-    """A tunnel could not be started, or is not usable."""
+    pass
 
 
 class TunnelConfigInvalid(TunnelError):
-    """The configuration is not one the client can read."""
+    pass
 
 
 class TunnelClientLost(TunnelError):
-    """The tunnel program is gone or altered; the check already logged it once."""
+    pass
 
 
-#: A sentence, not a stack trace, naming the antivirus as the other way the program goes.
 _NO_CLIENT = (
     "Sift can't start a tunnel because its tunnel program is missing. Your antivirus"
     " may have removed it. Allow it in your antivirus, then install Sift again."
@@ -87,45 +73,36 @@ _NO_CLIENT = (
 
 
 def _program() -> str:
-    """The client as found when run, so a program restored since is found with no restart."""
     return vendored_tool("wireproxy")
 
 
 def _client_is_present() -> bool:
-    """Whether the tunnel program is on the machine at all; blocking."""
     program = _program()
     return Path(program).is_file() or shutil.which(program) is not None
 
 
 def _client_is_missing(exc: Exception) -> TunnelError:
-    """Turn "the program is not there" into something a person can act on, and log the cause."""
     log.warning("tunnel.client_missing", binary=TUNNEL_BINARY, detail=str(exc.__cause__ or exc))
     return TunnelError(_NO_CLIENT)
 
 
 def _is_the_client_program(holder: ports.PortHolder) -> bool:
-    """Whether a process runs the shipped tunnel program, by name, which says nothing of whose."""
     return Path(holder.name).stem.lower() == Path(TUNNEL_BINARY).stem.lower()
 
 
 @dataclass(frozen=True, slots=True)
 class TunnelSpec:
-    """What identifies one tunnel; no port, as two Sifts on one device would share it."""
-
     id: str
     name: str
 
 
 @dataclass(frozen=True, slots=True)
 class ListenPorts:
-    """The two loopback ports one run of a client listens on: its proxy and its status."""
-
     proxy: int
     status: int
 
 
 def _free_ports() -> ListenPorts:
-    """Two free loopback ports chosen by the system; `start` proves the client then holds them."""
     with socket.socket() as proxy, socket.socket() as status:
         proxy.bind(("127.0.0.1", 0))
         status.bind(("127.0.0.1", 0))
@@ -134,33 +111,24 @@ def _free_ports() -> ListenPorts:
 
 @dataclass(frozen=True, slots=True)
 class TunnelHealth:
-    """What a screen may know about a tunnel: the endpoint, never the public key."""
-
     name: str
     running: bool
     up: bool
     draining: bool
     last_handshake_at: int | None
-    #: The far server's address without its port; None while nothing has answered.
     endpoint: str | None = None
 
 
 def _http_section(port: int) -> str:
-    """The proxy listener appended to a configuration; loopback only, or it is an open proxy."""
     return f"\n[http]\nBindAddress = 127.0.0.1:{port}\n"
 
 
 def _is_a_port(value: object) -> bool:
-    """A real port number: an int (never a bool, never a string) from 1 to 65535."""
     return type(value) is int and 0 < value < 65536
 
 
 @dataclass(frozen=True, slots=True)
 class Listener:
-    """What a tunnel needs to host a swap: a port inside the tunnel, and a way to ask for it.
-
-    Each field is checked to be a port, as it is written into the configuration as text."""
-
     internal_port: int
     natpmp_port: int
     target_port: int
@@ -172,7 +140,6 @@ class Listener:
 
 
 def _listener_sections(listener: Listener) -> str:
-    """The two sections a hosting tunnel carries after its `[http]`, both bound on loopback."""
     return (
         f"\n[TCPServerTunnel]\nListenPort = {listener.internal_port}\n"
         f"Target = 127.0.0.1:{listener.target_port}\n"
@@ -181,7 +148,6 @@ def _listener_sections(listener: Listener) -> str:
     )
 
 
-#: The lines a configuration needs, checked first so the refusal can say which is missing.
 _MUST_CONTAIN: tuple[tuple[str, str], ...] = (
     (
         "[interface]",
@@ -206,9 +172,6 @@ _MUST_CONTAIN: tuple[tuple[str, str], ...] = (
 )
 
 
-#: Sections that open a listener or move data, read out of the vendored binary and checked by
-#: a gate; a pasted file carrying one is refused, never rewritten. `WGConfig` reads a second
-#: file from disk.
 _SECOND_FILE = re.compile(r"(?i)^wgconfig\s*=")
 
 _LISTENER_SECTIONS: tuple[str, ...] = (
@@ -222,20 +185,16 @@ _LISTENER_SECTIONS: tuple[str, ...] = (
 )
 
 
-#: A key line, and what it was given.
 _KEY_LINE = re.compile(
     r"^[ \t]*(PrivateKey|PublicKey)[ \t]*=[ \t]*(\S*)", re.IGNORECASE | re.MULTILINE
 )
 
-#: A placeholder copied off a provider's page that masks the key until clicked.
 _MASKED = re.compile(r"^[*.x_-]{3,}$|hidden|redact|your.?key", re.IGNORECASE)
 
-#: What a WireGuard key is: 32 bytes, written base64. Always 44 characters ending in one '='.
 _KEY_SHAPE = re.compile(r"^[A-Za-z0-9+/]{43}=$")
 
 
 def _check_no_listeners(flattened: str, config: str) -> None:
-    """Refuse a configuration that carries a listener of its own or names a second file."""
     for line in flattened.splitlines():
         heading = line.strip()
         if _SECOND_FILE.match(heading):
@@ -253,7 +212,6 @@ def _check_no_listeners(flattened: str, config: str) -> None:
 
 
 def _check_the_keys(config: str) -> None:
-    """Refuse a key that is not one, telling a masked key apart from a malformed one."""
     for found in _KEY_LINE.finditer(config):
         field, value = found.group(1), found.group(2)
         if _MASKED.match(value):
@@ -269,7 +227,6 @@ def _check_the_keys(config: str) -> None:
 
 
 def _shape_of(config: str) -> dict[str, object]:
-    """What a configuration contains, never what it says: the file is a private key."""
     lines = [line.strip() for line in config.splitlines() if line.strip()]
     sections = [line.lower() for line in lines if line.startswith("[")]
     fields = sorted(
@@ -279,7 +236,6 @@ def _shape_of(config: str) -> dict[str, object]:
 
 
 async def validate_config(config: str, *, port: int = 9000) -> None:
-    """Refuse a configuration the client cannot read, before it is ever stored."""
     flattened = config.lower()
     for needle, sentence in _MUST_CONTAIN:
         if needle not in flattened:
@@ -287,7 +243,6 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
             raise TunnelConfigInvalid(sentence)
     _check_no_listeners(flattened, config)
     _check_the_keys(config)
-    # The program first, so a missing one is not blamed on the file.
     lost = await client_fault()
     if lost is not None:
         raise TunnelConfigInvalid(lost)
@@ -298,14 +253,12 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
                 [_program(), "--configtest", "-c", str(path)], time_limit=_CONFIGTEST_TIMEOUT
             )
         except SubprocessError as exc:
-            # A missing program and a hung one raise alike; only one is fixed by saving again.
             if not await asyncio.to_thread(_client_is_present):
                 raise TunnelConfigInvalid(_NO_CLIENT) from exc
             raise TunnelConfigInvalid(
                 "Sift couldn't check the tunnel. Try saving it again."
             ) from exc
     if result.returncode != 0:
-        # The client's own words name the line it choked on; logged, never shown.
         said = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
         log.warning("tunnel.config_rejected", detail=said[:400], **_shape_of(config))
         raise TunnelConfigInvalid(
@@ -318,9 +271,7 @@ async def validate_config(config: str, *, port: int = 9000) -> None:
 async def _config_file(
     config: str, port: int, *, prefix: str, listener: Listener | None = None
 ) -> AsyncIterator[Path]:
-    """A configuration written readable only by this person, removed on the way out."""
-    # On Windows the mode is ignored; the per-user temp folder's access list does the work.
-    # `prefix` stays on the client's command line, which is how Sift proves a client is its own.
+    # quirk: Windows ignores the mode a file is created with
     workspace = await asyncio.to_thread(tempfile.TemporaryDirectory, "", prefix)
     path = Path(workspace.name) / "tunnel.conf"
     try:
@@ -340,15 +291,11 @@ def _write_private(path: Path, text: str) -> None:
 
 
 class TunnelProcess:
-    """One running client, ended only when its command line carries its own token."""
-
     def __init__(self, spec: TunnelSpec, *, owner: str | None = None) -> None:
         self._spec = spec
-        #: The store passes the token all its tunnels share.
         self._owner = owner or new_id()
         self._process: LongLivedChild | None = None
         self._ports: ListenPorts | None = None
-        #: Not DEVNULL, or a client that died on startup would leave no trace.
         self._client_log: Path | None = None
         self._client_output: IO[bytes] | None = None
         self._client_said = ""
@@ -356,19 +303,16 @@ class TunnelProcess:
         self._draining = False
         self._drained = asyncio.Event()
         self._drained.set()
-        #: Kept beside the run's ports: a new run can leave from another address.
         self._exit: tuple[ListenPorts, str] | None = None
 
     @property
     def proxy_url(self) -> str:
-        """The proxy this run listens on, handed out by `lease` alone, so its port may change."""
         if self._ports is None:
             raise self._not_available()
         return f"http://127.0.0.1:{self._ports.proxy}"
 
     @property
     def name(self) -> str:
-        """The name somebody gave this tunnel. What a download's row says it went out through."""
         return self._spec.name
 
     @property
@@ -379,10 +323,8 @@ class TunnelProcess:
         return self._process is not None and self._process.returncode is None
 
     async def start(self, config: str, *, listener: Listener | None = None) -> None:
-        """Run the client and wait for the far end to answer; a failed start stops what it made."""
         if self.running():
             return
-        # Before a port or a key: a removed client is said in its one shared sentence.
         lost = await client_fault()
         if lost is not None:
             raise TunnelClientLost(lost)
@@ -403,9 +345,7 @@ class TunnelProcess:
     async def _start_on(
         self, config: str, chosen: ListenPorts, listener: Listener | None = None
     ) -> bool:
-        """One attempt on one pair of ports; False when another program holds one of them."""
         self._ports = chosen
-        # Off the loop: it makes a temp file and opens it.
         output = await asyncio.to_thread(self._open_client_log)
         async with _config_file(
             config, chosen.proxy, prefix=self._token(), listener=listener
@@ -413,15 +353,12 @@ class TunnelProcess:
             try:
                 child = await start_long_lived(
                     [_program(), "-c", str(path), "-i", f"127.0.0.1:{chosen.status}", "-s"],
-                    # Not DEVNULL: the client explains itself here.
                     stderr=output,
                 )
             except SubprocessError as exc:
-                # A missing installation, said rather than escaping as a 500.
                 raise _client_is_missing(exc) from exc
             self._process = child
             handshake = await self._await_handshake()
-        # Running as well as handshaken, and the one listening: a dying client can answer.
         exited = not self.running()
         strangers: list[ports.PortHolder] = []
         if handshake is not None and not exited:
@@ -430,7 +367,6 @@ class TunnelProcess:
                 return True
         await self.stop_now()
         if exited:
-            # A client that cannot bind its port exits immediately; only then are holders asked.
             strangers = await self._strangers_on(chosen, child.pid)
         if strangers:
             for holder in strangers:
@@ -444,11 +380,9 @@ class TunnelProcess:
         )
 
     def _token(self) -> str:
-        """The config folder's name start, on the client's command line: this store's mark."""
         return f"{_FOLDER_PREFIX}{self._owner}-"
 
     async def _strangers_on(self, chosen: ListenPorts, own_pid: int) -> list[ports.PortHolder]:
-        """Whatever other than this run's client listens on its ports, asked of the system."""
         found = await asyncio.gather(ports.holder_of(chosen.proxy), ports.holder_of(chosen.status))
         others = {
             holder.pid: holder for holder in found if holder is not None and holder.pid != own_pid
@@ -456,7 +390,6 @@ class TunnelProcess:
         return list(others.values())
 
     async def _leave_or_end(self, holder: ports.PortHolder) -> None:
-        """End a client this owner lost track of; leave another Sift's or anything else alone."""
         if self._is_own_client(holder):
             log.warning("tunnel.orphan_ended", tunnel=self._spec.name, pid=holder.pid)
             await ports.end_process(holder.pid)
@@ -468,7 +401,6 @@ class TunnelProcess:
             )
 
     def _is_own_client(self, holder: ports.PortHolder) -> bool:
-        """Whether a process is the shipped client with this store's token; ports prove nothing."""
         return _is_the_client_program(holder) and self._token() in holder.command_line
 
     def _not_available(self) -> TunnelError:
@@ -478,7 +410,6 @@ class TunnelProcess:
         )
 
     def _open_client_log(self) -> IO[bytes]:
-        """A file for the client's output while it runs, as a full pipe would stall the tunnel."""
         handle, name = tempfile.mkstemp(prefix="sift-tunnel-log-")
         os.close(handle)
         self._client_log = Path(name)
@@ -486,22 +417,18 @@ class TunnelProcess:
         return self._client_output
 
     def _close_client_log(self) -> None:
-        """Keep the last of what the client said, then take the file away."""
         if self._client_output is not None:
             with contextlib.suppress(OSError):
                 self._client_output.close()
             self._client_output = None
         if self._client_log is not None:
             with contextlib.suppress(OSError):
-                # The tail only: it reaches a person on a screen.
                 self._client_said = self._client_log.read_text(errors="replace").strip()[-300:]
             with contextlib.suppress(OSError):
-                # Sift's own scratch file in the temp directory, opened above.
                 self._client_log.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
             self._client_log = None
 
     async def _await_handshake(self) -> int | None:
-        """The time the far end last answered, or None if it never did inside the budget."""
         deadline = time.monotonic() + TUNNEL_HANDSHAKE_TIMEOUT_SECONDS
         while time.monotonic() < deadline:
             if not self.running():
@@ -513,7 +440,6 @@ class TunnelProcess:
         return None
 
     async def _read_metrics(self) -> tuple[int | None, str | None]:
-        """When the far end last answered and which server; loopback, so not the guarded session."""
         if self._ports is None:
             return None, None
         url = f"http://127.0.0.1:{self._ports.status}/metrics"
@@ -533,21 +459,16 @@ class TunnelProcess:
                 with contextlib.suppress(ValueError):
                     handshake = int(line.removeprefix(_HANDSHAKE_FIELD)) or None
             elif line.startswith(_ENDPOINT_FIELD):
-                # The address alone; `rsplit` keeps an IPv6 endpoint's colons.
                 endpoint = line.removeprefix(_ENDPOINT_FIELD).rsplit(":", 1)[0].strip() or None
         return handshake, endpoint
 
     async def _read_handshake(self) -> int | None:
-        """Just the handshake, from the same one read, for the wait that decides a start."""
         return (await self._read_metrics())[0]
 
     async def server_address(self) -> str | None:
-        """The server this tunnel is connected to now, read when a download takes it, or None."""
         return (await self._read_metrics())[1] if self.running() else None
 
     async def exit_address(self, *, again: bool = False) -> str | None:
-        """The public IPv4 address this tunnel leaves from, kept per run, never logged; or None.
-        `again` asks whatever was kept."""
         chosen = self._ports
         if chosen is None or not self.running():
             return None
@@ -575,7 +496,6 @@ class TunnelProcess:
         return str(address)
 
     async def health(self) -> TunnelHealth:
-        """What the tunnel is doing now. Up needs a recent handshake, not merely a live process."""
         handshake, endpoint = await self._read_metrics() if self.running() else (None, None)
         fresh = handshake is not None and (time.time() - handshake) < TUNNEL_STALE_HANDSHAKE_SECONDS
         return TunnelHealth(
@@ -589,7 +509,6 @@ class TunnelProcess:
 
     @asynccontextmanager
     async def lease(self) -> AsyncIterator[str]:
-        """Hold the tunnel for one download and yield its proxy; a draining tunnel refuses."""
         if self._draining or not self.running():
             raise self._not_available()
         self._leases += 1
@@ -602,20 +521,17 @@ class TunnelProcess:
                 self._drained.set()
 
     async def drain(self) -> None:
-        """Stop taking new work, let what is running finish, then stop the client."""
         self._draining = True
         await self._drained.wait()
         await self.stop_now()
 
     async def stop_now(self) -> None:
-        """Stop the client now, whatever rides it; terminate first, kill if it will not go."""
         self._draining = True
         process = self._process
         self._process = None
         self._ports = None
         if process is None or process.returncode is not None:
             if process is not None:
-                # Already gone: reaped immediately, and its job let go.
                 await process.wait()
             await asyncio.to_thread(self._close_client_log)
             return
@@ -627,7 +543,6 @@ class TunnelProcess:
             with contextlib.suppress(ProcessLookupError):
                 process.kill()
             await process.wait()
-        # Off the loop: it reads the file to keep the tail of what the client said.
         await asyncio.to_thread(self._close_client_log)
         log.info("tunnel.stopped", tunnel=self._spec.name)
 

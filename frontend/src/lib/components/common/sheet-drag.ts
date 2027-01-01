@@ -1,8 +1,3 @@
-/*
- * A phone's sheet under the finger. It has two heights: half the window, and the whole of what it
- * holds. The head carries it at either; at half the rest of the sheet does too, and its content
- * waits for the full height to scroll. A sheet that fits in half has the one height.
- */
 import type { Attachment } from 'svelte/attachments';
 
 import { readStroke, SWIPE_DISTANCE, TAKEN_BACK } from '$lib/components/player/swipe';
@@ -10,20 +5,14 @@ import { takesTyping } from '$lib/shell/keyboard.svelte';
 import { comesToRest } from '$lib/shell/motion.svelte';
 
 interface SheetDrag {
-	/** Open, and free to be put away. */
 	live: boolean;
-	/** Opens at half where it is taller: a sheet read beside the page, not one chosen from. */
 	half: boolean;
 	close: () => void;
 }
 
-/** In CSS pixels: before a finger has gone this far it may still be a tap. */
 const BEGINS = 10;
-/** The share of the sheet past which letting go puts it away. */
 const PUT_AWAY = 1 / 3;
-/** Half is never less than this, on a short window. */
 const LEAST_HALF = 320;
-/** Two heights nearer than this are one. */
 const APART = 48;
 const CLICK_AFTER_MS = 400;
 
@@ -32,7 +21,6 @@ const FIELDS = 'input, select, textarea, [contenteditable="true"], [role="slider
 
 const halfOf = () => Math.max(window.innerHeight / 2, LEAST_HALF);
 
-/** On a sheet's head; the sheet is the head's own parent. */
 export function sheetDrag(says: () => SheetDrag): Attachment<HTMLElement> {
 	return (head) => {
 		const sheet = head.parentElement;
@@ -43,10 +31,8 @@ export function sheetDrag(says: () => SheetDrag): Attachment<HTMLElement> {
 		type Carried = { from: number; full: number };
 		let finger: Finger | null = null;
 		let carried: Carried | null = null;
-		/* How far below its resting place it is, in pixels. */
 		let below = 0;
 
-		/* A menu may have been given a ceiling of its own, which is then its full height. */
 		sheet.style.removeProperty('translate');
 		delete sheet.dataset.sheetAt;
 		const ceiling = sheet.style.maxBlockSize;
@@ -100,7 +86,6 @@ export function sheetDrag(says: () => SheetDrag): Attachment<HTMLElement> {
 			finger = { x, y, at, pointer, furthest: 0 };
 		};
 
-		/** How far down the finger has gone, or null while it is not carrying the sheet. */
 		const travelled = (event: PointerEvent): number | null => {
 			if (finger === null || event.pointerId !== finger.pointer) return null;
 			const dx = event.clientX - finger.x;
@@ -127,7 +112,6 @@ export function sheetDrag(says: () => SheetDrag): Attachment<HTMLElement> {
 			const from = finger;
 			finger = null;
 			if (dy === null || from === null) return;
-			/* What the finger stood on is not pressed by its lifting. */
 			event.preventDefault();
 			event.stopPropagation();
 			swallowTheClick(sheet);
@@ -153,7 +137,6 @@ export function sheetDrag(says: () => SheetDrag): Attachment<HTMLElement> {
 			carried = null;
 		};
 
-		/* A keyboard takes the lower half of the window, so a field being typed in needs it all. */
 		const typing = (event: FocusEvent) => {
 			if (sheet.dataset.sheetAt === 'half' && takesTyping(event.target as Element)) settle('full');
 		};

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A shuffled run handed a file it was not standing on, and one whose next files cannot be read. */
 import { expect, it, vi } from 'vitest';
 
 import { Walk, type Step } from './run.svelte';

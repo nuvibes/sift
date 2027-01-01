@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A History line names a Site, a username or a folder only to a viewer who may be shown it."""
 
 from __future__ import annotations
 
@@ -37,14 +36,12 @@ SITE = "01HX0000000000000000000951"
 TOP = "01HX0000000000000000000952"
 FOLDER = "01HX0000000000000000000953"
 USERNAME = "01HX0000000000000000000954"
-#: The file whose page the lines are read on.
 OWN = thing("asset", ASSET, "clip.mp4")
 HIDDEN = ("Pier Nine Media", "harlowquin", "Northlight Raw", "Sandbar Runways")
 
 
 @pytest.fixture
 async def library(temp_db: Database, access: Repository, actors: Actors) -> None:
-    """A file the guest is given, downloaded from a Site and named from folders they are not."""
     await make_file(temp_db)
     await temp_db.execute(
         "UPDATE asset_locations SET rel_path = 'Sandbar Runways/clip.mp4' WHERE asset_id = ?",
@@ -171,7 +168,6 @@ async def test_a_library_s_hidden_top_folder_is_named_to_an_admin_only_with_hidd
 
 
 async def _folder_act(database: Database, actors: Actors) -> None:
-    """An act recorded about the person and a folder, as a receipt names its things."""
     async with database.write() as connection:
         await record_event(
             connection,
@@ -265,8 +261,6 @@ async def test_a_guest_shown_the_site_is_not_told_a_username_they_are_not(
 async def test_every_thing_a_line_names_is_scoped_on_the_way_out(
     temp_db: Database, access: Repository, actors: Actors, library: None
 ) -> None:
-    """Whatever reader built the line, a thing the viewer may not be shown leaves it nameless:
-    in the words, behind a fold and in a line's detail, with its kind said once."""
     line = said(
         "Sift filed this from the site ",
         thing("site", SITE, "Pier Nine Media"),
@@ -347,7 +341,6 @@ async def test_a_count_whose_page_is_an_admin_s_keeps_its_words_and_loses_its_wa
 async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_path(
     temp_db: Database, access: Repository, actors: Actors, library: None
 ) -> None:
-    """A path names the folders above, which were never shared."""
     await temp_db.execute("DELETE FROM downloads")
     deep = "01HX0000000000000000000955"
     await temp_db.execute(
@@ -394,8 +387,6 @@ async def test_a_guest_is_told_a_shared_folder_by_its_own_name_and_never_its_pat
 async def test_a_guest_is_told_the_stash_box_that_filled_in_a_shared_file_and_not_who_applied_it(
     temp_db: Database, access: Repository, actors: Actors, library: None
 ) -> None:
-    """A box's name is a guest's to read, as its links on a page are; the admin who applied its
-    answer is named to an admin alone."""
     await temp_db.execute(
         "INSERT INTO stash_boxes (id, name, endpoint, created_at) VALUES (?, 'Lanternbox', ?, 0)",
         (BOX, "https://example.invalid/graphql"),

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A listing is ordered by the row's id, never by the wall clock, unless it says why it cannot be.
-
-`created_at` is a wall-clock second, and a clock corrected while Sift runs steps backwards, so two
-rows list the wrong way round. An id from `kernel.ids.new_id` is minted under a floor that never
-goes down, so it holds the order rows were made in. Every SQL string in `src/sift` whose ORDER BY
-names a `created_at` carries `-- ordered by the clock: <why the id cannot order it>`: a table with
-no id of its own, ids not minted by `new_id`, or the moment itself being the answer. `REASONED` is
-how many do, and it may only fall.
-"""
 
 from __future__ import annotations
 
@@ -22,26 +13,20 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: How many `ORDER BY` clauses in `src/sift` order by the clock with a reason given. May only fall.
 REASONED = 8
 
 _ORDER_BY = re.compile(r"\bORDER\s+BY\b", re.IGNORECASE)
 
-#: The end of an ORDER BY clause at its own depth: what may follow one in a SQLite statement.
 _CLAUSE_END = re.compile(r"\b(?:LIMIT|OFFSET)\b|;", re.IGNORECASE)
 
-#: A `created_at` column as a sort key, bare or qualified (`g.created_at`), not a longer name.
 _CLOCK_COLUMN = re.compile(r"(?<![\w])created_at\b", re.IGNORECASE)
 
-#: The reason, with at least three words after it: the marker alone says nothing.
 _REASON = re.compile(r"--[ \t]*ordered by the clock:[ \t]*\S+[ \t]+\S+[ \t]+\S+", re.IGNORECASE)
 
 _SQL_COMMENT = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
 
 
 def _order_clauses(sql: str) -> list[str]:
-    """Every ORDER BY clause in one SQL string, each to where it ends at its own depth (a LIMIT or
-    OFFSET, a `;`, or the `)` closing its window or subquery)."""
     code = _SQL_COMMENT.sub(" ", sql)
     clauses = []
     for found in _ORDER_BY.finditer(code):
@@ -64,7 +49,6 @@ def _order_clauses(sql: str) -> list[str]:
 
 
 def _strings(tree: ast.AST) -> list[tuple[int, str]]:
-    """Every string constant that is not a docstring or a bare string, with its line."""
     bare = {
         id(node.value)
         for node in ast.walk(tree)
@@ -78,7 +62,6 @@ def _strings(tree: ast.AST) -> list[tuple[int, str]]:
 
 
 def clock_orders(source: str) -> list[tuple[int, bool]]:
-    """`(line, reasoned)` for every ORDER BY on a `created_at` column in one module's source."""
     found = []
     for line, value in _strings(ast.parse(source)):
         clocked = sum(1 for clause in _order_clauses(value) if _CLOCK_COLUMN.search(clause))
@@ -122,9 +105,6 @@ def test_the_clock_orders_may_only_fall() -> None:
     )
 
 
-# --- the gate reads what it claims to read -------------------------------------------------------
-
-#: `name -> (module source, what the gate must answer)`: None for "not a clock order at all".
 _PLANTED: dict[str, tuple[str, bool | None]] = {
     "bare": ('S = "SELECT * FROM t ORDER BY created_at, id"', False),
     "qualified": ('S = """\nSELECT * FROM t x\n ORDER BY x.created_at DESC, x.id DESC\n"""', False),

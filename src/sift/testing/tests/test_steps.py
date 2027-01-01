@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The step counter counts a statement, never the schema read a connection's first one carries."""
 
 from __future__ import annotations
 

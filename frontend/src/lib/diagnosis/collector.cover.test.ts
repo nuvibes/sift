@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An address that is not one, and two requests to the same address told apart by when they began. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 import * as client from '$lib/api/client';
@@ -34,7 +33,6 @@ it('gives each of two requests to one address the id its own answer carried', ()
 	answered(address, 10, answer('first'));
 	answered(address, 50, answer('second'));
 
-	/* The browser lists a request once it ends, so the one begun first can come last. */
 	const timing = (startTime: number) => ({ name: address, startTime, duration: 5 });
 	feed([timing(51), timing(11)] as unknown as PerformanceEntry[]);
 

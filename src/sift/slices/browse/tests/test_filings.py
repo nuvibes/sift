@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A History line's number opens exactly the files it counted.
-
-A line saying "4 files" must open those four, not the whole Site, tag or person: the Files wall has
-to be able to say "by this source, on this day". `?filed=`, `?tagged=` and `?named=` say it
-(`constraints.Filing`), and these hold the path end to end: the line the History draws, its link
-followed to the wall, and the wall's total equal to the line's number, inside the viewer's own
-scope and behind a shut vault.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +23,6 @@ from sift.testing.auth import hide_for_caller
 
 pytestmark = [pytest.mark.integration]
 
-#: Two days, a day apart, on the suite's UTC clock. 1,700,000,100 is in mid-November 2023.
 DAY_ONE = 1_700_000_100
 DAY_TWO = DAY_ONE + 86_400
 
@@ -52,7 +43,6 @@ _MATCH = (
 
 
 def _site_filed(client: TestClient, filings: list[tuple[str, str | None, int | None]]) -> str:
-    """A Site with one username, and these files filed under this Site by (source, moment)."""
     site_id, username_id = new_id(), new_id()
     write(
         db_path(client),
@@ -66,7 +56,6 @@ def _site_filed(client: TestClient, filings: list[tuple[str, str | None, int | N
 
 
 def _two_more(client: TestClient, library: Library) -> tuple[str, str]:
-    """Two more files in the library: a line about one file names it, so a count needs two."""
     more = (new_id(), new_id())
     write(
         db_path(client),
@@ -104,7 +93,6 @@ def _ids(client: TestClient, **params: str) -> list[str]:
 def _counted_lines(client: TestClient, site_id: str) -> list[dict[str, Any]]:
     answer = client.get(f"/api/sites/{site_id}/history")
     assert answer.status_code == 200
-    # The things a line names are its PIECES, each where it sits.
     return [
         {**piece, "name": piece["text"]}
         for event in answer.json()["items"]
@@ -116,10 +104,6 @@ def _counted_lines(client: TestClient, site_id: str) -> list[dict[str, Any]]:
 def test_a_history_count_opens_exactly_the_files_it_counted(
     client: TestClient, library: Library
 ) -> None:
-    """The line's number, pressed, is the wall's total.
-
-    Filings by one source on two days are two lines; each opens its own day's two files and not the
-    Site's four. The plain Site filter is asked beside it to show the difference is real."""
     sign_in(client, "admin")
     third, fourth = _two_more(client, library)
     site_id = _site_filed(
@@ -143,24 +127,18 @@ def test_a_history_count_opens_exactly_the_files_it_counted(
     first = client.get("/api/assets", params={"filed": f"{site_id}~folder~2023-11-14"}).json()
     assert sorted(one["id"] for one in first["items"]) == sorted([library.shared, third])
     assert _ids(client, filed=f"{site_id}~folder~2023-11-15") == sorted([library.private, fourth])
-    # The same Site's whole set, which is what the line must not open.
     assert _ids(client, sites="SomeSite") == sorted(
         [library.shared, library.private, third, fourth]
     )
-    # And it narrows rather than replaces: a word nothing matches still empties it.
     assert _ids(client, filed=f"{site_id}~folder~2023-11-14", q="nothing-like-this") == []
 
 
-#: 23:30 on 15 September 2026 on a machine in New York: 03:30 on the 16th in UTC.
 HALF_PAST_ELEVEN = 1_789_529_400
 
 
 def test_a_filing_at_half_past_eleven_is_that_evenings_line(
     client: TestClient, library: Library, machine_zone: Callable[[str], None]
 ) -> None:
-    """The day is the machine's, not Greenwich's: a filing at 23:30 on the 15th and one an hour
-    later are two days' lines, and the evening's names and opens the 15th. By UTC both would be
-    the 16th, one line, and the evening's filing would open a day it was not made on."""
     machine_zone("EST5EDT")
     sign_in(client, "admin")
     third, fourth = _two_more(client, library)
@@ -186,8 +164,6 @@ def test_a_filing_at_half_past_eleven_is_that_evenings_line(
 def test_a_filing_by_hand_and_an_undated_one_are_lines_of_their_own(
     client: TestClient, library: Library
 ) -> None:
-    """A NULL source and a NULL day are real values of the group, not "any": the line that says
-    "60 files filed under this Site" with no date is exactly the rows with neither."""
     sign_in(client, "admin")
     site_id = _site_filed(client, [(library.shared, None, None), (library.private, None, DAY_ONE)])
 
@@ -198,8 +174,6 @@ def test_a_filing_by_hand_and_an_undated_one_are_lines_of_their_own(
 def test_a_tag_and_a_person_line_open_their_own_files_and_a_box_splits_them(
     client: TestClient, library: Library
 ) -> None:
-    """The two siblings, and the stash-box arm: one box's filings and the "A stash-box" line (a file
-    with no single applied match) on the same day are two sets, as they are two lines."""
     sign_in(client, "admin")
     tag_id, person_id, box_id = new_id(), new_id(), new_id()
     write(
@@ -220,7 +194,6 @@ def test_a_tag_and_a_person_line_open_their_own_files_and_a_box_splits_them(
     assert _ids(client, tagged=f"{tag_id}~~2023-11-14") == [library.private]
     assert _ids(client, named=f"{person_id}~stash_box~2023-11-14~fansdb mirror") == [library.shared]
     assert _ids(client, named=f"{person_id}~stash_box~2023-11-14") == [library.private]
-    # Two lines given together narrow together, like any two parameters side by side in the address.
     both = client.get(
         "/api/assets",
         params={"tagged": f"{tag_id}~sift~", "named": f"{person_id}~stash_box~2023-11-14"},
@@ -234,7 +207,6 @@ _UNREADABLE_FILINGS = [
     "{site}~download~2023-13-45",
     "{site}~download~14-11-2023",
     "{site}~not-a-source~2023-11-14",
-    # A box is only ever a stash-box's.
     "{site}~folder~2023-11-14~fansdb",
 ]
 
@@ -242,8 +214,6 @@ _UNREADABLE_FILINGS = [
 def test_a_filing_nobody_could_read_narrows_to_nothing(
     client: TestClient, library: Library
 ) -> None:
-    """Never to the whole Site: an address that widened when it could not be read would reopen the
-    fault it was written to close."""
     sign_in(client, "admin")
     site_id = _site_filed(client, [(library.shared, "download", DAY_ONE)])
 
@@ -255,8 +225,6 @@ def test_a_filing_nobody_could_read_narrows_to_nothing(
 
 
 def test_a_filing_holds_the_locked_vault(client: TestClient, library: Library) -> None:
-    """A concealed file counted by the line stays off its wall while the vault is shut: the filing
-    is one conjunct inside the same scoped read every wall uses."""
     sign_in(client, "admin")
     site_id = _site_filed(
         client, [(library.shared, "download", DAY_ONE), (library.private, "download", DAY_ONE)]
@@ -267,7 +235,6 @@ def test_a_filing_holds_the_locked_vault(client: TestClient, library: Library) -
 
 
 def test_a_filing_holds_a_guests_scope(client: TestClient, library: Library) -> None:
-    """A guest shown one of the two files sees that one, and the address reveals nothing more."""
     sign_in(client, "admin")
     site_id = _site_filed(
         client, [(library.shared, "download", DAY_ONE), (library.private, "download", DAY_ONE)]

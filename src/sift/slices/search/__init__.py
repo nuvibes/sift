@@ -1,29 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Search: one query language, one engine, and an index that can always be rebuilt.
-
-A library of fifty thousand clips is a pile until it can be asked questions. Two ways to ask, and
-they are deliberately the same question underneath:
-
-    people:jane tags:beach rating:4+          typed, with the dropdown offering matches
-    the Filters modal                         clicked, for anyone who has not learned the tokens
-
-Both become the same parsed query and are compiled by the same code. That is the load-bearing rule
-of this slice: two parsers would disagree within a month about quoting, or ranges, or what happens
-to a name nobody has, and neither of them would be *wrong*, because there would be no single
-definition to be wrong against. The only way to settle a bug like that is to not have two.
-
-Free text goes to a trigram index, so typing the middle of a filename finds it. The index is a
-cache: the SQLite tables are the truth, and it can be dropped and rebuilt at any time.
-
-Everything is permission-scoped, and that includes the two things it is easy to forget. The COUNT
-is scoped, because the difference between "42 results" and the eleven shown is the size of the set
-somebody was kept out of. And the DROPDOWN is scoped, because a suggester offering a name has
-already answered "is there somebody by that name here", whatever the search then returns.
-
-No search is ever written to the log. `search_history` is a feature that belongs to the user it
-came from; a query log would be a record of what the person running this went looking for, and
-nothing here keeps one.
-"""
 
 from __future__ import annotations
 
@@ -52,8 +27,6 @@ from sift.slices.search.reindex import Reindexer
 from sift.slices.search.router import router
 from sift.slices.search.service import SERVICE, SearchService, Suggestion
 
-# How long the record of searches is kept. Filed under Scheduled tasks, with the backup's
-# cadence and the quarantine sweep's rule: what Sift does on a clock has one door.
 register_setting(
     key=jobs.KEEP_DAYS_KEY,
     scope="app",
@@ -72,9 +45,6 @@ register_setting(
     ),
 )
 
-#: The sweep: upkeep nobody times, so it is drawn on no pane and left off Activity. The horizon is
-#: WHAT it deletes (zero days is nothing, and no run is placed); it runs once a day, at the opening
-#: of quiet hours.
 register_schedule(
     ScheduledTask(
         id="search-records-prune",

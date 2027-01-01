@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A reader owed many files is counted from the files still theirs, one owed few from what is owed:
-the same numbers at every page of a large take, and a read the size of the take costs neither."""
 
 from __future__ import annotations
 
@@ -38,8 +36,6 @@ from sift.testing.steps import Counted
 
 __all__ = ["library", "moving", "small_pages"]
 
-#: Every owing reader read one way, whichever its press chose: the views, the folders' names and
-#: the cards all read it from the reader's row.
 _READ = "UPDATE visibility_owing SET theirs = ?"
 
 
@@ -58,7 +54,6 @@ async def test_every_count_is_exact_after_every_page_of_a_large_take(
             unwatched.setattr(Database, "write", written)
             await database.execute(_READ, (way,))
             owed += await database.fetch_one("SELECT 1 FROM visibility_owing") is not None
-            # A move recorded is counted for whoever kept its files by the pages behind it.
             moved = await database.fetch_one("SELECT 1 FROM visibility_move")
             for one in (guest,) if moved else (guest, admin, other):
                 assert await counts_read.apart(database, one.id, every_way=True) == {}
@@ -93,16 +88,12 @@ async def test_a_count_is_not_priced_by_how_many_files_a_take_left_owed(
         assert row is None and stats["permitted"] == 0
         dearest.append(max(counted.each))
         counted.connection.close()
-    # Nothing is theirs any more, and 400 files are owed to each of five.
     assert dearest[0] * 20 < dearest[1], dearest
 
 
 async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
     library: Library, moving: Moving
 ) -> None:
-    """The steps from visibility 42, on a library that still owes a take: its owing readers have
-    no way of reading kept beside them, and are read from what is owed as they were. The counts by
-    measure alone are dropped, and come out true once what is owed is folded and they are filled."""
     _lib, database = library
     await _press(moving, None)
     measures = ", ".join(f"'{kind}'" for kind in visibility_by_media.BY_MEASURE_KINDS)
@@ -113,7 +104,6 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
     # nosemgrep: sift-no-string-built-sql
     before = [tuple(row) for row in await database.fetch_all(kept)]
     async with database.write() as connection:
-        # Every view of what is owed reads the column, and the step that names a User writes it.
         await visibility_due.write_views(connection, ())
         await visibility._drop_triggers(connection)
         await connection.execute("DROP VIEW visibility_step_owing")
@@ -142,7 +132,6 @@ async def test_a_library_from_before_takes_the_new_views_and_moves_no_row(
 async def test_a_later_smaller_loss_leaves_a_reader_read_from_their_files(
     library: Library, moving: Moving
 ) -> None:
-    """Fewer still are left: read from their files once, a reader is until all is folded."""
     _lib, database = library
     await _press(moving, None)
     guest = moving.guests[0].id
@@ -166,9 +155,7 @@ _OF_THE_SITE = (
 async def test_a_take_reads_a_user_from_their_files_where_it_leaves_no_more_than_it_owes(
     library: Library, moving: Moving
 ) -> None:
-    """A file taken is one fewer left and one more owed: from half of what they held."""
     _lib, database = library
-    # One of them is said to hold far more than the Site, as a guest of a wide share does.
     await database.execute(
         "UPDATE viewer_stats SET permitted = permitted * 3 WHERE user_id = ?",
         (moving.guests[1].id,),

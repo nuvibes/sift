@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The host-console tool for resetting a forgotten password; shell access is its security.
-
-The saved site logins are lost: their key is wrapped by the old password."""
 
 from __future__ import annotations
 
@@ -23,25 +20,21 @@ from sift.slices.auth.second_step import forget_codes
 
 _FIND_ADMINS = "SELECT id, username FROM users WHERE role = 'admin' ORDER BY id"
 _USER_BY_USERNAME = "SELECT id, username, mk_wrapped FROM users WHERE username = ?"
-# `disabled = 0` too: recovery restores access, not only the password.
 _UPDATE = """
 UPDATE users
    SET password_hash = ?, mk_wrapped = ?, mk_nonce = ?, mk_kdf_salt = ?, disabled = 0
  WHERE id = ?
 """
-# A guest holds no key, so nothing sealed is theirs to lose.
 _UPDATE_KEYLESS = "UPDATE users SET password_hash = ?, disabled = 0 WHERE id = ?"
 _DELETE_SESSIONS = "DELETE FROM sessions WHERE user_id = ?"
 _SECRETS_TABLE = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'secrets'"
 
 
 class ResetError(Exception):
-    """Something the operator can fix: no such user, or an ambiguous one."""
+    pass
 
 
 async def reset_password(database: Database, username: str, new_password: str) -> str:
-    """Give a user a new password, and a new master key where they held one, dropping the saved
-    logins that key opened; every session ends."""
     validate_password(new_password)
 
     row = await database.fetch_one(_USER_BY_USERNAME, (username,))
@@ -63,9 +56,7 @@ async def reset_password(database: Database, username: str, new_password: str) -
         else:
             await connection.execute(_UPDATE_KEYLESS, (password_hash, user_id))
         await connection.execute(_DELETE_SESSIONS, (user_id,))
-        # Sealed under the password that was forgotten, so it can never be opened again.
         await forget_codes(connection, user_id)
-        # The table exists only once the download feature has been used.
         has_secrets = await connection.execute_fetchall(_SECRETS_TABLE)
         if keyed and has_secrets:
             await connection.execute("DELETE FROM secrets")
@@ -86,7 +77,6 @@ async def _resolve_username(database: Database, requested: str | None) -> str:
 
 
 def _confirm(who: str) -> bool:
-    """Warn in plain words and read the confirmation; blocking, so the caller threads it."""
     sys.stdout.write(
         f"\nThis resets the password for {who!r}.\n\n"
         "Your saved cookies, keys and tunnels will be lost, because they're locked with your old\n"
@@ -134,7 +124,6 @@ def main() -> None:
     try:
         asyncio.run(_run(args.username))
     except (ResetError, PasswordPolicyError) as exc:
-        # The sentence reaches the shell, not a traceback.
         raise SystemExit(f"\n{exc}\n") from None
 
 

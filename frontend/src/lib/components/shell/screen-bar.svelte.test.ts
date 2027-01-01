@@ -1,31 +1,12 @@
-/* The rule that decides whether a menu on the top bar is open, and it is not one rule.
- *
- * A menu here can be opened two ways and the two have to CLOSE differently. Pointing at one opens
- * it and wandering off shuts it again, the way a menu bar has always behaved. Pressing one opens it
- * and nothing but another press shuts it, because a panel somebody is working inside has to survive
- * the pointer leaving it: ticking four facets means going out to the wall and back.
- *
- * The corner where the two meet is the one that matters: the pointer opens a menu after the
- * dwell and the press that follows arrives at a menu that is ALREADY open. Toggling there shuts it, which is the most ordinary gesture there is
- * (point, then click) being read as "close this".
- *
- * `leaving` waits the shared grace before shutting, so every test that cares
- * about it drives the clock rather than waiting on it.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
 import { LEAVE_MS } from '$lib/components/common/popover-leave.svelte';
 import { FIELD_FLOOR, screenBar } from './screen-bar.svelte';
 
 const FILTERS = 'filters';
-/* Two ids the bar really uses. The order is a menu on the row rather than a panel, but what these
-   tests are about is the store's rule for ANY two panels, so a second id is all that is needed and
-   the kept searches are a real one. */
 const SORT = 'a second panel';
 const SAVED = 'saved';
 
-/** Long enough for the grace to have run out, whatever it is set to. */
 const AFTER_THE_GRACE = 1000;
 
 beforeEach(() => {
@@ -62,7 +43,6 @@ describe('pressing', () => {
 	});
 });
 
-/** A box at a place, since jsdom lays nothing out. */
 function placed(element: Element, top: number, bottom: number): void {
 	element.getBoundingClientRect = () =>
 		({ left: 100, right: 300, top, bottom, width: 200, height: bottom - top }) as DOMRect;
@@ -92,7 +72,6 @@ describe('crossing from the row to what it opened', () => {
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
 		expect(screenBar.open).toBe(FILTERS);
 
-		// Out of the gap and not onto the panel: the grace runs from there.
 		pointerAt(900, 58);
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
 		expect(screenBar.open).toBe(null);
@@ -117,8 +96,6 @@ describe('pointing', () => {
 		expect(screenBar.open).toBe(FILTERS);
 
 		screenBar.leaving();
-		// Still open while the grace runs: the trigger is on the top bar and the panel is drawn
-		// further down, so shutting immediately would make it unreachable by the gesture that opened it.
 		vi.advanceTimersByTime(100);
 		expect(screenBar.open).toBe(FILTERS);
 
@@ -145,11 +122,6 @@ describe('pointing', () => {
 	});
 
 	it('stays open while something inside it has a layer of its own up', () => {
-		/*
-		 * The facet column chooser. Its list is rendered into a portal at the end of the document
-		 * rather than inside the panel, so moving the pointer onto it leaves the panel as far as
-		 * the DOM is concerned, and the panel must not shut while somebody is choosing from it.
-		 */
 		screenBar.showByHover(FILTERS);
 		const list = document.createElement('div');
 		list.setAttribute('role', 'listbox');
@@ -159,7 +131,6 @@ describe('pointing', () => {
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
 		expect(screenBar.open).toBe(FILTERS);
 
-		// And it shuts once that layer has gone and the pointer leaves again.
 		list.remove();
 		screenBar.leaving();
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
@@ -199,9 +170,6 @@ describe('pointing and then pressing', () => {
 
 describe('opened from somewhere else on the screen', () => {
 	it('is a press, not a point: a cell on the wall opens the panel and it stays', () => {
-		/* `show` is what a control OUTSIDE the bar calls: a tile's own filter button, which is on the
-		   wall while the panel it opens is on the bar. Getting from one to the other means the pointer
-		   crossing everything in between, so this cannot be a hover-opened panel. */
 		screenBar.show(FILTERS);
 		screenBar.leaving();
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
@@ -218,8 +186,6 @@ describe('shutting', () => {
 
 		screenBar.toggle(SORT);
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
-		// The pending close belonged to the panel that has already gone. If it were still armed it
-		// would land here and shut a panel that was pressed after it.
 		expect(screenBar.open).toBe(SORT);
 	});
 
@@ -228,7 +194,6 @@ describe('shutting', () => {
 		screenBar.close();
 		screenBar.toggle(FILTERS);
 
-		// Pressed from shut, so this is a press and the pointer has no say in it.
 		screenBar.leaving();
 		vi.advanceTimersByTime(AFTER_THE_GRACE);
 		expect(screenBar.open).toBe(FILTERS);
@@ -236,13 +201,6 @@ describe('shutting', () => {
 });
 
 describe('a panel somebody is typing in has not been left', () => {
-	/*
-	 * Renaming a saved filter must work however its menu was opened. Point at the Saved menu and it
-	 * opens; press the pencil and a box appears; move the hand towards the keyboard and the pointer
-	 * leaves the panel. A hover-opened panel must not shut then and lose the half-typed name, just
-	 * as a click-opened one does not. Two ways of opening one menu behaving differently is the
-	 * worst kind of fault, because whoever hits it cannot say what they did differently.
-	 */
 	function aPanelHolding(what: HTMLElement): void {
 		const panel = document.createElement('div');
 		panel.className = 'bar-panel';
@@ -278,9 +236,6 @@ describe('a panel somebody is typing in has not been left', () => {
 	});
 
 	it('does not count a box that is somewhere else on the page', () => {
-		/* The top bar's own search field is a text box and is not in a panel. A guard that asked only
-		   "is a caret anywhere" would pin every hovered panel open while somebody was typing a
-		   search, which is most of the time this bar is used. */
 		const elsewhere = document.createElement('input');
 		document.body.append(elsewhere);
 		elsewhere.focus();
@@ -293,10 +248,6 @@ describe('a panel somebody is typing in has not been left', () => {
 	});
 
 	it('does not count a BUTTON inside the panel, only something that takes text', () => {
-		/* A focus test would have been the shorter rule and the wrong one: clicking a facet leaves the
-		   focus on that checkbox, so every hovered filter panel would stay open after any tick: a
-		   behaviour change nobody asked for, dressed as a bug fix. What must never happen is a box
-		   being taken away mid-word. */
 		const pressed = document.createElement('button');
 		aPanelHolding(pressed);
 
@@ -309,7 +260,6 @@ describe('a panel somebody is typing in has not been left', () => {
 });
 
 describe('a panel with a dialog it opened over it', () => {
-	/* The dialog belongs to the panel's own list: shut, the panel takes it and what was typed. */
 	it.each(['dialog', 'alertdialog'])('stays open under the %s role', (role) => {
 		const over = document.createElement('div');
 		over.setAttribute('role', role);
@@ -323,13 +273,6 @@ describe('a panel with a dialog it opened over it', () => {
 });
 
 describe('a panel holding something unfinished', () => {
-	/*
-	 * A panel with a Save and a Cancel in it is a MODE, and the pointer drifting off must not abandon
-	 * it. What made this necessary was worse than drift: pressing Edit on a kept filter collapses the
-	 * chips row (what it would say is in the panel now) so the panel jumps up by that row's height
-	 * under a pointer nobody moved, `mouseleave` fires because the LAYOUT moved, and the editor
-	 * vanishes in the same gesture that opened it.
-	 */
 	function panelHolding(markup: string) {
 		const panel = document.createElement('div');
 		panel.className = 'bar-panel';
@@ -347,8 +290,6 @@ describe('a panel holding something unfinished', () => {
 	});
 
 	it('still falls shut when nothing in it is half done', () => {
-		/* The positive control. Without it a store that never closed on leaving at all would satisfy
-		   the check above, and never closing is the likelier way to get this wrong. */
 		panelHolding('<div><button>Save</button></div>');
 		screenBar.showByHover(FILTERS);
 		screenBar.leaving();
@@ -358,8 +299,6 @@ describe('a panel holding something unfinished', () => {
 	});
 
 	it('is shut outright by anything that asks, mode or not', () => {
-		/* The veto is the HOVER close alone. Escape and the trigger call `close()`, and a mode nobody
-		   can leave deliberately would be a worse fault than the one this fixes. */
 		panelHolding('<div data-unfinished><button>Save</button></div>');
 		screenBar.showByHover(FILTERS);
 		screenBar.close();
@@ -368,8 +307,6 @@ describe('a panel holding something unfinished', () => {
 	});
 
 	it('ignores something unfinished OUTSIDE the panel', () => {
-		/* The selector is anchored on `.bar-panel` deliberately: a half-filled form on the screen
-		   behind would otherwise pin every panel in the application open. */
 		const stray = document.createElement('div');
 		stray.setAttribute('data-unfinished', '');
 		document.body.append(stray);
@@ -381,14 +318,6 @@ describe('a panel holding something unfinished', () => {
 	});
 });
 
-/*
- * A draft keeps the panel's box.
- *
- * Editing a kept filter changes the panel's shape as it is worked: switching a column to all of
- * these reflows it, and Cancel or Save takes the editing region away. A panel that gets shorter
- * under a still pointer leaves the pointer outside it, the hover close runs, and the panel would
- * vanish on the press. The store says when the shape is held; `FilterBar` holds the slot at that height.
- */
 describe('a draft keeps the panel its box', () => {
 	afterEach(() => {
 		screenBar.drafting(false);
@@ -407,7 +336,6 @@ describe('a draft keeps the panel its box', () => {
 	});
 
 	it('holds past Cancel or Save while the pointer is still inside, and lets go when it leaves', () => {
-		/* The press that ends the draft is inside the panel, so ending it is not leaving it. */
 		screenBar.showByHover(FILTERS);
 		screenBar.stillHere();
 		screenBar.drafting(true);
@@ -421,7 +349,6 @@ describe('a draft keeps the panel its box', () => {
 	});
 
 	it('lets go immediately when the draft ends with the pointer elsewhere', () => {
-		/* The positive control: a store that held forever would pass the two above. */
 		screenBar.showByHover(FILTERS);
 		screenBar.drafting(true);
 		screenBar.leaving();
@@ -436,16 +363,7 @@ describe('a draft keeps the panel its box', () => {
 	});
 });
 
-/*
- * What the top bar measures of itself: one row at every width, so nothing leaves it. It measures
- * the end group, which each side of the centre group keeps, and the screen's menus, which the
- * centre group's floor adds to the field's.
- *
- * These drive a `ResizeObserver` by hand. The one in `test-setup` reports nothing, deliberately, so
- * a test that needs a size supplies it, and the size supplied is the only thing asserted on.
- */
 describe('the room on the top bar', () => {
-	/** Every callback handed to a `ResizeObserver` while the fake is installed. */
 	let reporters: ResizeObserverCallback[] = [];
 	let disconnected = 0;
 
@@ -472,14 +390,12 @@ describe('the room on the top bar', () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		// The store is a module singleton, so a width left set here would be the next test's answer.
 		screenBar.barEnd = 0;
 		screenBar.centreFloor = FIELD_FLOOR;
 		screenBar.compact = false;
 		Reflect.deleteProperty(page, 'route');
 	});
 
-	/** A bar whose end group is parts this wide; their sum is what each side of the centre keeps. */
 	function barWithEnds(...widths: number[]): { bar: HTMLElement; parts: HTMLElement[] } {
 		const bar = document.createElement('header');
 		const actions = document.createElement('div');
@@ -494,7 +410,6 @@ describe('the room on the top bar', () => {
 		return { bar, parts };
 	}
 
-	/** Say the bar has been measured again, the way the browser would. */
 	function measured(): void {
 		for (const report of reporters)
 			report([] as unknown as ResizeObserverEntry[], null as unknown as ResizeObserver);
@@ -571,7 +486,6 @@ describe('the room on the top bar', () => {
 		localStorage.removeItem('sift.screen-bar.ends.1');
 	});
 
-	/** Say the bar's content box is this wide, the way the browser would. */
 	function barIs(bar: HTMLElement, inlineSize: number): void {
 		for (const report of reporters)
 			report(
@@ -586,8 +500,6 @@ describe('the room on the top bar', () => {
 			);
 	}
 
-	/* The start end at its least (a 36px toggle), an end group of 348, the field's floor of 227 and
-	   no menus: one row needs 36 + 2 * 0 gaps + 227 + 348 = 611. */
 	function barNeeding611(): { bar: HTMLElement; parts: HTMLElement[] } {
 		const built = barWithEnds(80, 268);
 		const lead = document.createElement('div');
@@ -607,7 +519,6 @@ describe('the room on the top bar', () => {
 
 		barIs(bar, 600);
 		expect(screenBar.compact, 'the field was left under its floor').toBe(true);
-		// Drawn tight it measures 100 less; the threshold is still the whole group's.
 		parts[1].getBoundingClientRect = () => ({ width: 168 }) as DOMRect;
 		barIs(bar, 600);
 		expect(screenBar.compact).toBe(true);
@@ -629,7 +540,6 @@ describe('the room on the top bar', () => {
 		expect(screenBar.compact).toBe(true);
 		expect(screenBar.tight, 'it went before the first saving was measured').toBe(false);
 
-		// Tight saves 100, so one row needs 511; without the paste half it is 36 less again.
 		drawnAt(168);
 		barIs(bar, 500);
 		expect(screenBar.tight, 'the field was left under its floor').toBe(true);
@@ -657,7 +567,6 @@ describe('the room on the top bar', () => {
 		barIs(bar, 500);
 		drawnAt(168);
 		barIs(bar, 500);
-		// Nothing to resize, so the tile size goes with the paste half: 100 saved, not 36.
 		drawnAt(68);
 		barIs(bar, 500);
 		expect(screenBar.tight).toBe(true);
@@ -681,9 +590,6 @@ describe('the room on the top bar', () => {
 	});
 
 	it('gives back a teardown that stops watching', () => {
-		/* The bar is the only thing that observes, and it is drawn once, but an effect that reruns
-		   without this leaves an observer per run, all writing the same field from different
-		   elements. */
 		const stop = screenBar.watchRoom(document.createElement('header'));
 		stop();
 
@@ -691,8 +597,6 @@ describe('the room on the top bar', () => {
 	});
 
 	it('does nothing at all where there is no ResizeObserver, rather than throwing', () => {
-		/* jsdom has none. The guard is the same one every other observer in this codebase carries,
-		   and without it every test that renders the top bar dies on construction. */
 		vi.stubGlobal('ResizeObserver', undefined);
 
 		expect(() => screenBar.watchRoom(document.createElement('header'))()).not.toThrow();

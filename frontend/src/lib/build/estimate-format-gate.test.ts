@@ -1,9 +1,3 @@
-/** What the one-estimate-format gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_one_estimate_format.js` holds every estimate on screen to `sayWindow`. Each shape
- * below is one a screen could write by hand.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { estimatesWrittenIn } from '../../../scripts/lib/estimate-format.js';

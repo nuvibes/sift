@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fixtures for the auth tests.
-
-The service is built with the floor hashing parameters rather than the ones tuned to this machine:
-they are the fastest a real Argon2id hash is allowed to be, which keeps a suite that hashes a lot
-of passwords from being paced by a deliberately expensive function, while still exercising a real
-hash that meets the floor.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +14,6 @@ from sift.slices.auth import AuthService, Hasher, MasterKeyStore
 from sift.slices.auth.crypto import resolve_argon2_params
 from sift.slices.auth.throttle import Tarpit, Throttle
 
-# Strong enough to pass the policy, and absent from the bundled breach list.
 PASSWORD = "Corr3ct-Horse!staple9"
 PASSWORD_TWO = "An0ther-Secur3!keyword"
 
@@ -46,7 +38,6 @@ async def auth_db(temp_db: Database) -> Database:
 def make_service(
     auth_db: Database, hasher: Hasher, master_keys: MasterKeyStore
 ) -> Callable[..., AuthService]:
-    """Build an AuthService, overriding the clock, queue or throttles a test wants to drive."""
 
     def _make(
         *,

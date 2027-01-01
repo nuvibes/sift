@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The Manifest: one list of what a swap carries, grouped the way Sift files things, written before
- * anything moves. Every step draws the same rows; only the state column changes.
- */
 
 import { counted, filesSaid, SIZE_SEPARATOR } from '$lib/entity/entity-counts';
 import { dimensions, length, size } from '$lib/library/facts';
@@ -21,7 +17,6 @@ import type {
 	RefusedFile
 } from './wire';
 
-/** The order Sift files things in. */
 const GROUP_ORDER: readonly GroupKind[] = [
 	'person',
 	'site',
@@ -44,7 +39,6 @@ export function kindIcon(kind: GroupKind): IconName {
 	return KINDS[kind].icon;
 }
 
-/** In filing order, the server's order kept within a kind. */
 export function inFilingOrder(groups: readonly ManifestGroup[]): ManifestGroup[] {
 	return GROUP_ORDER.flatMap((kind) => groups.filter((one) => one.kind === kind));
 }
@@ -53,7 +47,6 @@ export function groupName(group: Pick<ManifestGroup, 'kind' | 'name'>): string {
 	return group.name ?? KINDS[group.kind].one;
 }
 
-/** What the group is, under its name: the match here, the Site's Usernames, how many faces. */
 export function groupContext(group: ManifestGroup): string {
 	const parts: string[] = [];
 	if (group.kind === 'person') {
@@ -88,26 +81,22 @@ export function filesAndBytes(files: number, bytes: number): string {
 	return weight ? `${filesSaid(files)}${SIZE_SEPARATOR}${weight}` : filesSaid(files);
 }
 
-/** Why a row will not go, in the drawer's words for the two marks. */
 export function leftOutWords(group: ManifestGroup): string {
 	const mark = group.left_out === 'local' ? 'Kept local' : "Don't swap";
 	return group.files > 0 ? `${mark}${SIZE_SEPARATOR}${filesSaid(group.files)} not offered` : mark;
 }
 
-/** "You have 203", "409 to take": what is here already, and what taking it would bring. */
 export function haveWords(group: ManifestGroup): string | null {
 	if (group.have === null) return null;
 	return `You have ${counted(group.have)}${SIZE_SEPARATOR}${counted(group.to_take)} to take`;
 }
 
-/** The after number: what this library holds of the group now, and once it is taken. */
 export function afterNumber(group: ManifestGroup, taking: boolean): string | null {
 	if (group.have === null) return null;
 	const after = taking ? group.have + group.to_take : group.have;
 	return `${counted(group.have)} \u2192 ${counted(after)}`;
 }
 
-/** The state a row shows: the server's fact, or this side's tick before Take is pressed. */
 export function stateOf(group: ManifestGroup, ticked: boolean | null): GroupState {
 	if (group.left_out) return 'left_out';
 	if (ticked === null) return group.state;
@@ -117,7 +106,6 @@ export function stateOf(group: ManifestGroup, ticked: boolean | null): GroupStat
 
 type Pill = 'queued' | 'running' | 'done' | 'canceled' | 'failed' | 'skipped';
 
-/** The state as a badge: its colour and its word, the status word every screen says for it. */
 export function pillOf(state: GroupState, group: ManifestGroup): { tone: Pill; word: string } {
 	switch (state) {
 		case 'offered':
@@ -141,7 +129,6 @@ export function pillOf(state: GroupState, group: ManifestGroup): { tone: Pill; w
 	}
 }
 
-/** One file's facts: its kind, its size, and how long it runs or its width and height. */
 export function fileFacts(file: ManifestFile): string {
 	const shape = length(file.duration_ms) ?? dimensions(file.width, file.height);
 	return [file.kind, size(file.size), shape].filter(Boolean).join(SIZE_SEPARATOR);
@@ -153,16 +140,9 @@ export function heldFileWords(held: ManifestFile['held']): string | null {
 	return null;
 }
 
-/** The held row, its two reasons apart. */
-/**
- * Beside what this library already has: a file it has is not asked for, so the other side can
- * tell from the answer which of its files are here. A file held only in Hidden is asked for like
- * one not held, and that is not said.
- */
 export const HELD_SEEN =
 	"The other person can tell which of these files you already have, because Sift doesn't download them again.";
 
-/** Files with no fingerprint: a lookalike among them has no tick and no word of its own. */
 export function uncomparedWords(files: number | undefined): string | null {
 	if (!files) return null;
 	const why =
@@ -172,8 +152,6 @@ export function uncomparedWords(files: number | undefined): string | null {
 	return `Sift couldn't compare ${filesSaid(files)}, ${why}, so you may already have similar ones.`;
 }
 
-/* The very same files are held back for good; those that only look like one here are shown apart,
-   unticked, and a tick takes one anyway. */
 export function heldWords(same: number, look: number): string | null {
 	if (same + look === 0) return null;
 	const have =
@@ -187,7 +165,6 @@ export function heldWords(same: number, look: number): string | null {
 	return [have, looks].filter(Boolean).join(' ');
 }
 
-/** How many of each kind go: "3 People, 1 Site, 1 Collection". */
 export function kindsWords(groups: readonly ManifestGroup[]): string {
 	const going = groups.filter((one) => !one.left_out);
 	return GROUP_ORDER.filter((kind) => kind !== 'songs' && kind !== 'loose')
@@ -200,18 +177,15 @@ export function kindsWords(groups: readonly ManifestGroup[]): string {
 		.join(', ');
 }
 
-/** Parts of one line, with the middle dot between them. */
 export function joined(...parts: (string | null | undefined)[]): string {
 	return parts.filter(Boolean).join(SIZE_SEPARATOR);
 }
 
-/** A swap of one thing, said as a sentence instead of a list of one row. */
 export function oneThing(groups: readonly ManifestGroup[]): ManifestGroup | null {
 	const going = groups.filter((one) => !one.left_out);
 	return groups.length === 1 && going.length === 1 ? going[0] : null;
 }
 
-/** How long it takes at the tunnel's last rate: a window, or nothing to say. */
 function timeAt(bytes: number, rateBps: number | null | undefined): string | null {
 	if (!rateBps || rateBps <= 0 || bytes <= 0) return null;
 	const seconds = (bytes * 8) / rateBps;
@@ -219,7 +193,6 @@ function timeAt(bytes: number, rateBps: number | null | undefined): string | nul
 	return said === NOT_ENOUGH_TO_SAY ? null : said;
 }
 
-/** The time a swap of this size takes through this tunnel, at the rate it last measured. */
 export function throughWords(
 	bytes: number,
 	rateBps: number | null | undefined,
@@ -230,11 +203,9 @@ export function throughWords(
 	return tunnel ? `${time} through ${tunnel}` : time;
 }
 
-/** What the other side learns from an offer, said once at Start. */
 export const LEARNS_SENTENCE =
 	'The other person receives these names, aliases, Sites and usernames, and the number of faces for each Person. They never receive file paths, ratings, notes or History.';
 
-/** The counts behind it, when the weigh has them. */
 export function learnsCounts(learns: Learns | null | undefined): string | null {
 	if (!learns) return null;
 	const parts = [
@@ -251,23 +222,19 @@ export function learnsCounts(learns: Learns | null | undefined): string | null {
 	return parts.length > 0 ? parts.join(SIZE_SEPARATOR) : null;
 }
 
-/** What the duration words say for a moment: below it, a screen says its own sentence. */
 const UNDER_A_MINUTE = sayDuration(0);
 
-/** How long, in the app's one set of duration words; null for under a minute. */
 function overAMinute(seconds: number): string | null {
 	const said = sayDuration(seconds);
 	return said === null || said === UNDER_A_MINUTE ? null : said;
 }
 
-/** How long it has been going: "9 min in". */
 export function elapsedWords(since: number | null | undefined, now: number): string | null {
 	if (!since) return null;
 	const gone = overAMinute(now - since);
 	return `${gone ?? UNDER_A_MINUTE} so far`.replace(/^./, (first) => first.toUpperCase());
 }
 
-/** How long a token is still good for. */
 export function goodForWords(expires: number | null | undefined, now: number): string | null {
 	if (!expires) return null;
 	if (expires <= now) return 'The token expired.';
@@ -275,7 +242,6 @@ export function goodForWords(expires: number | null | undefined, now: number): s
 	return left ? `The token expires in ${left}.` : 'The token is about to expire.';
 }
 
-/** How long a cut-off swap can still be joined again, counted down. */
 export function rejoinWords(
 	until: number | null | undefined,
 	now: number,
@@ -296,7 +262,6 @@ export function swappedBeforeWords(count: number | null | undefined): string | n
 	return `You've swapped with the other person's device ${counted(count)} times before.`;
 }
 
-/** The other device, by its name where there is one, and its id grouped as it is read aloud. */
 export function deviceWords(
 	name: string | null | undefined,
 	id: string | null | undefined
@@ -305,13 +270,11 @@ export function deviceWords(
 	return name ? `${name} (${inFours(id)})` : inFours(id);
 }
 
-/** The guest dialling: whom, and through which tunnel. */
 export function reachingWords(device: string | null, tunnel: string | null | undefined): string {
 	const whom = device ?? 'the other person';
 	return tunnel ? `Connecting to ${whom} through ${tunnel}` : `Connecting to ${whom}`;
 }
 
-/** What a transfer is moving at: the rate, and over how many streams. */
 export function rateWords(
 	rateBps: number | null | undefined,
 	streams: number | null | undefined
@@ -330,19 +293,16 @@ export function refusedWords(reason: RefusedFile['reason']): string {
 	return "Sift didn't add this file, because it doesn't match the one the other person offered.";
 }
 
-/** The guest's next try, counted down in whole seconds. */
 export function retryWords(seconds: number): string {
 	if (seconds <= 0) return 'Trying again';
 	return `Trying again after ${counted(seconds)} ${plural(seconds, 'second', 'seconds')}`;
 }
 
-/** The countdown to a moment, in whole seconds: "Trying again after 15 seconds". */
 export function secondsTo(at: number | null | undefined, now: number): number | null {
 	if (!at) return null;
 	return Math.max(0, Math.ceil(at - now));
 }
 
-/** What a landed group opens: its person or Site here, once it is filed. */
 export function landedHref(group: ManifestGroup): string | null {
 	if (!group.local_id) return null;
 	if (group.kind === 'person' || group.kind === 'site') return pageOf(group.kind, group.local_id);

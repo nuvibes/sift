@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large share taken back, or a large thing kept from a guest: its files go a page a write before
-the press answers. Asked after every write: the guest sees fewer files, never more, none that
-another share gives them goes, and no total is above the files."""
 
 from __future__ import annotations
 
@@ -53,16 +50,12 @@ _UNGRANT = (
 
 @dataclass
 class Taking:
-    """A library folder shared with a guest who is shown a few of its files by something else, and
-    what they see of it after every write from `watch` on."""
-
     database: Database
     service: SharingService
     admin: Viewer
     guest: Viewer
     root: str
     kept: set[str]
-    #: What is seen after each write, and what is run between two of them, by the write's number.
     seen: list[set[str]] = field(default_factory=list)
     between: dict[int, Callable[[], Awaitable[None]]] = field(default_factory=dict)
 
@@ -78,7 +71,6 @@ class Taking:
         assert await self.service._access.count_visible(self.guest, NO_FILTER) <= held[0]["n"]
 
     async def wrong(self) -> set[str]:
-        """The stored rows against the facts: `missing`, `extra` or neither."""
         async with self.database.write() as connection:
             return {what for what, *_ in await visibility.row_differences(connection)}
 
@@ -111,7 +103,6 @@ class Taking:
         monkeypatch.setattr(self.database, "write", looked)
 
     def most_taken(self) -> int:
-        """The most files one write took."""
         return max(len(before) - len(after) for before, after in pairwise(self.seen))
 
 
@@ -141,8 +132,6 @@ async def taking(
         (guest,),
     )
     assert row is not None
-    # The last file of the library is one of those taken: a page of every file that ends short of it
-    # would leave it shown.
     last = new_id()
     async with database.write() as connection:
         await connection.execute(
@@ -189,7 +178,6 @@ async def test_a_large_share_taken_back_goes_in_pages_and_leaves_what_another_sh
 ) -> None:
     taking.watch(monkeypatch)
     await press(taking)
-    # Answered: nothing is left for a page behind it to take or to give back.
     assert await taking.rows() == taking.kept
     assert await taking.wrong() == set()
     assert all(after <= before for before, after in pairwise(taking.seen)), "a file came back"
@@ -219,7 +207,6 @@ async def test_a_guest_taken_out_of_a_group_loses_what_only_it_gave_before_the_a
     group = await groups.create(taking.admin, "Harbor crew")
     await groups.add(taking.admin, group.id, [taking.guest.id])
     await groups.share(taking.admin, group.id, ObjectType.ROOT, taking.root, Effect.SHARE)
-    # Taken back from the guest alone: the group still gives it, and nothing goes.
     await _alone(taking)
     assert len(await taking.rows()) > len(taking.kept)
 
@@ -236,7 +223,6 @@ async def test_a_file_decided_between_two_pages_does_not_come_back(
     whole = await taking.rows()
 
     async def tagged() -> None:
-        """Another write has some of the files taken decided for every User again."""
         gone = sorted(whole - await taking.rows())[:20]
         assert gone
         tag = new_id()
@@ -284,7 +270,6 @@ async def test_a_share_given_and_taken_again_between_two_pages_leaves_nothing(
 ) -> None:
     async def given_and_taken() -> None:
         await taking.database.execute(_GRANT, (new_id(), taking.root, taking.guest.id))
-        # By a write that pages nothing: it takes them itself, wherever the pages stand.
         await taking.database.execute(_UNGRANT, (taking.root, taking.guest.id))
         assert await taking.rows() == taking.kept
 
@@ -336,7 +321,6 @@ async def test_a_take_stopped_between_two_pages_is_ended_before_anything_else(
         async with taking.database.write() as connection:
             await visibility.keep_true(connection)
     else:
-        # Pages owed for something else wait for these.
         await taking.database.execute(
             "INSERT INTO visibility_filing (user_id, object_type, object_id)"
             " VALUES (?, 'global', '')",

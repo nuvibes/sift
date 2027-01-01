@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The groups waiting for a name as each user may see them, kept beside the per-user counts.
-
-The kernel keeps how many of a group's unnamed faces each user may see (`viewer_entity_counts`,
-kind `pile`), with the vault open (`permitted`) and shut (`permitted - concealed`). Here each such
-row is kept again with its group's status (`face_pile_seen`), so a page of the groups is a walk of
-an index in the page's own order, and the groups are counted by size (`face_pile_sizes`), so a
-total or the line under the floor is a sum over the sizes, never a walk of the groups.
-
-The visibility layer is migrated after this feature, so its table may not exist yet when this
-feature's step runs: the triggers on it are made by the boot's check (`keep_seen_triggers`),
-which also puts them back when a rebuild of that table drops them.
-"""
 
 from __future__ import annotations
 
@@ -34,8 +22,6 @@ CREATE TABLE IF NOT EXISTS face_pile_seen (
   PRIMARY KEY (user_id, pile_id)
 ) WITHOUT ROWID
 """
-# The page's two orders, one per state of the vault, the groups that are mostly not faces last
-# (`schema_weak`), and a group's rows for its status moving.
 _SEEN_OPEN = (
     "CREATE INDEX IF NOT EXISTS ix_face_pile_seen_open"
     " ON face_pile_seen(user_id, status, weak, open DESC, pile_id)"
@@ -46,8 +32,6 @@ _SEEN_SHUT = (
 )
 _SEEN_PILE = "CREATE INDEX IF NOT EXISTS ix_face_pile_seen_pile ON face_pile_seen(pile_id)"
 
-# How many groups of a status a user sees `seen` faces of: `revealed` 1 with the vault open, 0
-# with it shut. A size of nought is no row.
 _CREATE_SIZES = """
 CREATE TABLE IF NOT EXISTS face_pile_sizes (
   user_id  TEXT NOT NULL,
@@ -59,7 +43,6 @@ CREATE TABLE IF NOT EXISTS face_pile_sizes (
 ) WITHOUT ROWID
 """
 
-#: One group of `{{ROW}}` (NEW or OLD) added to its size, or taken off it (`{{BY}}` -1).
 _SIZED = (
     "INSERT INTO face_pile_sizes (user_id, status, revealed, seen, piles)"
     " SELECT {{ROW}}.user_id, {{ROW}}.status, {{REVEALED}}, {{ROW}}.{{COLUMN}}, {{BY}}"
@@ -73,7 +56,6 @@ _EMPTIED = (
 
 
 def _sized(row: str, by: str) -> str:
-    """Both of a seen row's sizes moved by `by`, a size left with no group removed."""
     return "".join(
         splice(_SIZED, ROW=row, REVEALED=revealed, COLUMN=column, BY=by)
         + (splice(_EMPTIED, ROW=row, REVEALED=revealed, COLUMN=column) if by == "-1" else "")
@@ -91,7 +73,6 @@ _SIZE_TRIGGERS = (
     f" BEGIN {_sized('OLD', '-1')} {_sized('NEW', '1')} END",
 )
 
-# A group's status or mark moving moves every user's row of it; a group going takes them.
 _STATUS_TRIGGERS = (
     "CREATE TRIGGER IF NOT EXISTS face_pile_seen_status AFTER UPDATE OF status ON face_piles"
     " WHEN OLD.status IS NOT NEW.status"
@@ -103,7 +84,6 @@ _STATUS_TRIGGERS = (
     " BEGIN DELETE FROM face_pile_seen WHERE pile_id = OLD.id; END",
 )
 
-#: One count row of NEW written into the seen rows with its group's status, or moved there.
 _SEEN_ROW = splice(
     "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut, weak)"
     " SELECT NEW.user_id, NEW.object_id, fp.status, NEW.permitted, NEW.permitted - NEW.concealed,"
@@ -137,7 +117,6 @@ _COUNT_TRIGGERS = (
     ),
 )
 
-#: The seen rows a fresh reading of the stored counts gives.
 SEEN_NOW = splice(
     "SELECT c.user_id, c.object_id AS pile_id, fp.status, c.permitted AS open,"
     " c.permitted - c.concealed AS shut, fp.mostly_weak AS weak"
@@ -146,14 +125,12 @@ SEEN_NOW = splice(
     KIND=WAITING_FACES_KIND,
 )
 
-#: The seen rows and the sizes worked out again from the stored counts.
 _FILL = (
     "DELETE FROM face_pile_seen",
     "DELETE FROM face_pile_sizes",
     "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut, weak) " + SEEN_NOW,
 )
 
-#: The sizes a fresh count of the seen rows gives, for a test comparing the two.
 SIZES_NOW = (
     "SELECT user_id, status, 1 AS revealed, open AS seen, COUNT(*) AS piles FROM face_pile_seen"
     " WHERE open >= 1 GROUP BY user_id, status, open"
@@ -161,15 +138,12 @@ SIZES_NOW = (
     " WHERE shut >= 1 GROUP BY user_id, status, shut"
 )
 
-# One person's proposals surest first, so a page of the proposals reads only its people's rows.
 _PERSON_SUGGESTED = (
     "CREATE INDEX IF NOT EXISTS ix_face_tracks_person_suggested"
     " ON face_tracks(person_id, confidence IS NULL, confidence DESC, id DESC)"
     " WHERE attribution = 'suggested'"
 )
 
-#: Version 50's step: the two tables, their indexes and the triggers on this feature's tables,
-#: and the index a page of the proposals reads by.
 SEEN_50 = (
     _PERSON_SUGGESTED,
     _CREATE_SEEN,
@@ -181,8 +155,6 @@ SEEN_50 = (
     *_STATUS_TRIGGERS,
 )
 
-#: Version 60's step on these tables, once a group carries its mark: the rows take it, the two
-#: orders put it first, and the triggers that write a row are left for the boot's check to make.
 SEEN_60 = (
     "DROP INDEX IF EXISTS ix_face_pile_seen_open",
     "DROP INDEX IF EXISTS ix_face_pile_seen_shut",
@@ -193,7 +165,6 @@ SEEN_60 = (
     "DROP TRIGGER IF EXISTS face_pile_count_moved",
 )
 
-#: Every trigger keeping these tables, the ones the boot's check puts back when one is gone.
 SEEN_TRIGGERS = (*_SIZE_TRIGGERS, *_STATUS_TRIGGERS, *_COUNT_TRIGGERS)
 SEEN_TRIGGER_NAMES = tuple(
     one.split("CREATE TRIGGER IF NOT EXISTS ", 1)[1].split(" ", 1)[0] for one in SEEN_TRIGGERS
@@ -206,14 +177,11 @@ _PRESENT = (
 
 
 async def keep_seen_triggers(connection: Connection) -> None:
-    """On every boot: the triggers on the stored counts made once that table is there, and any
-    trigger gone put back, with the two tables worked out again from the counts."""
     rows = list(await connection.execute_fetchall(_PRESENT, (json.dumps(SEEN_TRIGGER_NAMES),)))
     there = set(json.loads(str(rows[0][0])))
     missing = [name for name in SEEN_TRIGGER_NAMES if name not in there]
     if not missing:
         return
-    # The counts' triggers alone missing is a library whose counts table came after this step.
     first = set(missing) <= {name for name in SEEN_TRIGGER_NAMES if "_count_" in name}
     (log.info if first else log.error)("faces.pile_sizes_kept", missing=missing)
     for statement in (*SEEN_TRIGGERS, *_FILL):

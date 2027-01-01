@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The link to the desktop app: present only with both halves, and a refusal is no answer."""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-/* The board on a phone: a tile that only says a sentence is a line, and the period's line a short tile. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

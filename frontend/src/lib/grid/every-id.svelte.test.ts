@@ -1,7 +1,3 @@
-/*
- * Select all reads every ROW the query matches, without moving the wall, and never answers short.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -40,7 +36,6 @@ describe('every row of the current question', () => {
 		expect(rows).toHaveLength(450);
 		expect(rows[0].id).toBe('a0');
 		expect(rows[449].id).toBe('a449');
-		// Three requests, not 450.
 		expect(mocked.get).toHaveBeenCalledTimes(3);
 	});
 
@@ -51,7 +46,6 @@ describe('every row of the current question', () => {
 
 		await grid.everyRow({ sort: 'oldest', q: 'beach' });
 
-		// The wall's own query: dropping the filter would select the library during a search.
 		const [, options] = mocked.get.mock.calls[0] as [string, { query: Record<string, unknown> }];
 		expect(options.query.sort).toBe('oldest');
 		expect(options.query.q).toBe('beach');
@@ -71,7 +65,6 @@ describe('every row of the current question', () => {
 	});
 
 	it('asks once more when the list divides exactly by the page size', async () => {
-		// An exact multiple of 200 must not stop a block short.
 		const grid = new Grid();
 		grid.total = 400;
 		mocked.get.mockImplementation(library(400) as never);
@@ -83,10 +76,6 @@ describe('every row of the current question', () => {
 	});
 
 	it('THROWS rather than returning what it managed', async () => {
-		/*
-		 * A short answer looks like a small library, and somebody would delete it believing it was
-		 * all.
-		 */
 		const grid = new Grid();
 		grid.total = 450;
 		let calls = 0;

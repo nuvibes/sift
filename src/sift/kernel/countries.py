@@ -1,25 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every country, by its two-letter code: the name a line says for a nationality.
-
-A nationality is STORED as its code and READ as a name: `US` is what every source of one sends,
-and `US` in a sentence is a code somebody has to know. The record draws it through the client's
-table (`frontend/src/lib/people/countries.ts`); a History line or a disagreement's cell is worded HERE, on
-the server, and must say the same name the record beside it draws.
-
-Two copies of one table, in two languages, drift apart unless something holds them, so the
-pair is held equal by a gate (`tests/gates/test_country_names_agree.py`), which reads both and
-refuses any code or name that differs. Change a name in one and the gate names the other.
-
-Written out rather than taken from a library, for the reasons the client's copy gives: the words
-must not change with whichever package version or locale the install happens to have.
-"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
 
-#: The code every country is held under, and its name. Kept equal to the client's `COUNTRIES`.
 COUNTRIES: Mapping[str, str] = MappingProxyType(
     {
         "AD": "Andorra",
@@ -276,11 +261,6 @@ COUNTRIES: Mapping[str, str] = MappingProxyType(
 
 
 def country_name(code: object) -> str:
-    """A country's name, or the code itself (trimmed, upper-cased) when nothing here claims it.
-
-    The code back rather than a blank, as the client's `countryName` does: a record holding `XX`
-    should say `XX` and let somebody see that it is wrong.
-    """
     held = str(code if code is not None else "").strip().upper()
     return COUNTRIES.get(held, held)
 

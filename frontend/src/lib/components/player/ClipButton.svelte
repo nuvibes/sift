@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * Clip: the last few seconds as a new file (`keepTheLast`), for the player's and a cell's
-	 * drawer; dimmed, never removed.
-	 */
 	import { Button, ContextMenuItem, MenuButton } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';

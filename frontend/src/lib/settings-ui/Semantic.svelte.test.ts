@@ -1,6 +1,3 @@
-/* The Search-by-meaning pane. Everything here is a claim the screen makes about what this
- * install can do, and each one is a sentence somebody would act on. */
-
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
@@ -15,9 +12,7 @@ import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
 noServerAt('/api/performance/models');
-// How the task stands is read with its When, and is no part of these tests.
 noServerAt('/api/jobs');
 import { settingChanges } from '$lib/library/changes.svelte';
 
@@ -38,8 +33,6 @@ const jobProgress =
 		) => Promise<{ state: string; progress: number; note: string | null } | null>
 	>();
 
-/* The task's When row reads the tasks store. */
-/* The two deletions are jobs followed by `$lib/jobs/watch-removal`, tested beside it. */
 vi.mock('$lib/jobs/watch-removal.svelte', () => {
 	const watch = {
 		running: false,
@@ -64,8 +57,6 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 vi.mock('$lib/settings-ui/settings', () => ({
 	fetchSettings: () => fetchSettings(),
 	saveSettings: (values: Record<string, unknown>) => saveSettings(values),
-	// A rating is drawn wherever this reaches, and the rating scale registers its watcher at module
-	// scope.
 	onSettingsSaved: vi.fn()
 }));
 
@@ -83,14 +74,11 @@ vi.mock('$lib/search/semantic.svelte', () => ({
 	jobProgress: (type: string, jobId: string) => jobProgress(type, jobId)
 }));
 
-/* The two runs, stood in for. They live outside this component on purpose: a watcher held here
- * would die with the pane. */
 const runs = vi.hoisted(() => {
 	const fetching = {
 		jobId: null as string | null,
 		fraction: 0,
 		note: null as string | null,
-		/* Where the download has got to, IN WORDS. */
 		status: 'Waiting to start',
 		outcome: null as string | null
 	};
@@ -223,10 +211,8 @@ function status(over: Partial<SemanticStatus> = {}): SemanticStatus {
 }
 
 let host: HTMLElement;
-/** Taken down after each test: a pane left mounted goes on answering for the rows it hides. */
 let drawn: Record<string, unknown>[] = [];
 
-/* The watchers wait on real timers, so the clock is this test's to move. */
 beforeEach(() => {
 	vi.useFakeTimers();
 	Object.assign(runs.fetching, {
@@ -255,11 +241,9 @@ afterEach(() => {
 	imports.tasks = null;
 	host?.remove();
 	vi.clearAllMocks();
-	/* The open sub-page is MODULE state, so it outlives the host it was drawn in. */
 	drilldown.close();
 });
 
-/** Let the watcher's next tick happen, and everything it awaits after it. */
 async function tick() {
 	await vi.advanceTimersByTimeAsync(2000);
 	for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
@@ -275,8 +259,6 @@ async function render(state: SemanticStatus, enabled = false) {
 	host = document.createElement('div');
 	document.body.append(host);
 	drawn.push(mount(Semantic, { target: host }));
-	// The page behind More settings is drawn by the settings frame, so it is mounted beside the
-	// pane exactly as the frame mounts it.
 	mount(DrilldownPage, { target: host, props: { behind: 'Smart Search' } });
 	await vi.waitFor(() => expect(semanticStatus).toHaveBeenCalled(), { interval: 1 });
 	await Promise.resolve();
@@ -289,7 +271,6 @@ function toggle(): HTMLElement | null {
 	return host.querySelector('[role="switch"]');
 }
 
-/* The switch's row, first on the pane: Smart Search is turned on and off here. */
 function pointer(): HTMLElement | null {
 	return host.querySelector<HTMLElement>('[id="semantic.enabled"]');
 }
@@ -304,13 +285,11 @@ function button(label: string): HTMLButtonElement | undefined {
 	return [...host.querySelectorAll('button')].find((each) => wordsOn(each) === label);
 }
 
-/** Open the More settings page, where the models and the device are. */
 function openMore(): void {
 	host.querySelector<HTMLButtonElement>('[id="semantic.more"] button')?.click();
 	flushSync();
 }
 
-/** The task's own When row, by the address it carries. */
 function whenRow(): Element | null {
 	return host.querySelector('[id="tasks.smart-search.when"]');
 }
@@ -333,7 +312,6 @@ it('draws nothing but the switch and where it stands until somebody turns it on'
 	expect(stateOf(pointer())).toBe('Off');
 	expect(button('Download the models')).toBeUndefined();
 	expect(whenRow()).toBeNull();
-	// Off is a status, not a blank page.
 	expect(host.textContent).toContain('Turned off.');
 });
 
@@ -382,7 +360,6 @@ it('says how many files the previous model described and that search leaves them
 		true
 	);
 
-	// The sentence wraps across template lines, so the text is read with its whitespace folded.
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain('of your files use the previous model');
 });
 
@@ -416,7 +393,6 @@ it('offers to remove the index once something has been described', async () => {
 });
 
 it('is the one home of its switch: turning it off here saves that one setting', async () => {
-	/* One setting, one place: Identify's page only says whether it is on and links here. */
 	await render(status({ enabled: true, ready: true, indexed_frames: 40 }), true);
 
 	expect(stateOf(pointer())).toBe('On');
@@ -434,18 +410,12 @@ it('starts the download rather than fetching the models itself', async () => {
 });
 
 it("describing the library is the task's own When row, not a button of the pane's", async () => {
-	/* Describing the library is the Smart Search task's row, the same row Tasks draws, so there
-	   is one Run now and it is the same everywhere, not a button here starting the Build for one
-	   product. */
 	await render(status({ enabled: true, ready: true }), true);
 
 	expect(whenRow()).not.toBeNull();
 	expect(button('Run now')).toBeUndefined();
 	expect(button('Resume')).toBeUndefined();
 });
-
-/* --- progress, and saying which way it ended
- * --------------------------------------------------- */
 
 it('shows how far the download has got, where the button was', async () => {
 	runs.fetching.jobId = 'job-1';
@@ -455,13 +425,10 @@ it('shows how far the download has got, where the button was', async () => {
 
 	expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
 	expect(host.textContent).toContain('42%');
-	// And the button is gone while it runs, so it cannot be pressed a second time.
 	expect(button('Download the models')).toBeUndefined();
 });
 
 it('says a download is waiting when nothing has picked it up yet', async () => {
-	/* A download queued behind other jobs must not draw "0% - downloading" for minutes, which
-	   reads as a stuck download rather than a queue. */
 	runs.fetching.jobId = 'job-1';
 	await render(status({ enabled: true, ready: false, problem: 'Not yet.' }), true);
 
@@ -480,8 +447,6 @@ it('says the models arrived, rather than leaving the bar where it stopped', asyn
 });
 
 it('offers to fetch them AGAIN once they are already here, and says why you would', async () => {
-	/* "Download the models" over models that are on the disk is an instruction to somebody who
-	   has already followed it. */
 	await render(status({ enabled: true, ready: true }), true);
 	openMore();
 
@@ -491,8 +456,6 @@ it('offers to fetch them AGAIN once they are already here, and says why you woul
 });
 
 it('asks for a forced fetch only when the files are already here', async () => {
-	/* The difference is the whole of the second press: without it every file is skipped, nothing
-	   is downloaded, and the job reports success. */
 	await render(status({ enabled: true, ready: true }), true);
 	openMore();
 
@@ -501,8 +464,6 @@ it('asks for a forced fetch only when the files are already here', async () => {
 });
 
 it("counts files described rather than files queued, and says Activity's time left", async () => {
-	/* The pass only QUEUES: it finishes in seconds while the reading runs for hours, so a bar
-	   following the job would read "200 queued so far" and then report itself done. */
 	Object.assign(runs.describingState, {
 		running: true,
 		done: 40,
@@ -528,8 +489,6 @@ it('does not report a failure to start as work in progress', async () => {
 });
 
 it('names which of the set is arriving, rather than only a percentage', async () => {
-	/* Three separate downloads of wildly different sizes, so the fraction alone runs to one and
-	   back to zero three times, which reads as a download that keeps failing and starting again. */
 	runs.fetching.jobId = 'job-1';
 	runs.fetching.fraction = 0.5;
 	runs.fetching.note = '2 of 3 - word reader';
@@ -549,8 +508,6 @@ it('falls back to a plain word when the job has nothing to say yet', async () =>
 });
 
 it('says a run stopped rather than drawing a bar that will never move again', async () => {
-	/* Switching the feature off does not cancel what it has already queued: every one of those
-	   jobs runs, finds the switch off, and finishes having done nothing. */
 	Object.assign(runs.describingState, {
 		running: false,
 		stopped: true,
@@ -562,7 +519,6 @@ it('says a run stopped rather than drawing a bar that will never move again', as
 
 	expect(host.querySelector('[role="progressbar"]')).toBeNull();
 	expect(host.textContent).toContain('40 files');
-	// And the way out is named: the task's Run now, on Tasks, where every press lives.
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
 		'To process the rest, use Run now beside Process files for Smart Search in Tasks.'
 	);
@@ -577,11 +533,8 @@ it('says nothing about a stopped run when none was interrupted', async () => {
 	expect(host.textContent).not.toContain('were not described');
 });
 
-/* The stand-in above answers every field this component reads. */
 it('the stand-in answers every field the pane reads off the two runs', async () => {
 	const source = readFileSync('src/lib/settings-ui/Semantic.svelte', 'utf8');
-	// The stand-in itself, as the component receives it, not the plain object behind it, which a
-	// reset can quietly put a field back onto.
 	const stood = await import('$lib/jobs/semantic-runs.svelte');
 	const answered: Record<string, Set<string>> = {
 		modelFetch: new Set(Object.keys(stood.modelFetch)),
@@ -596,7 +549,6 @@ it('the stand-in answers every field the pane reads off the two runs', async () 
 	expect(missing, 'the pane reads fields the stand-in has no answer for').toEqual([]);
 });
 
-/* The pane follows the bus. */
 it('re-reads when a setting moves somewhere else', async () => {
 	await render(status({ supported: true }), false);
 	expect(stateOf(pointer())).toBe('Off');
@@ -612,8 +564,6 @@ it('re-reads when a setting moves somewhere else', async () => {
 
 	expect(stateOf(pointer())).toBe('On');
 });
-
-/* --- moving a library to the new models ------------------------------------------------------ */
 
 function offer(over: Record<string, unknown> = {}) {
 	return {
@@ -653,12 +603,10 @@ it('offers the new models with what they gain and cost, and starts nothing until
 	expect(words).toContain(
 		"New Smart Search models The new models show the picture you're looking for first 91.4% of the time, compared with 83.6% for your current models"
 	);
-	/* What the two sets put first was not measured as one figure: no sentence says it. */
 	expect(words).not.toContain('first ten');
 	expect(words).toContain(
 		'It downloads 380 MB of models and takes about 9.0 MB of extra space until the switch.'
 	);
-	/* No pace on this device yet: no time at all, never a guess. */
 	expect(words).not.toContain('on this device');
 	expect(startSemanticSwitch).not.toHaveBeenCalled();
 
@@ -666,14 +614,12 @@ it('offers the new models with what they gain and cost, and starts nothing until
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 });
 
-/** The Tasks page as the app keeps it, saying this of Smart Search. */
 function tasksSay(done: number, total: number, quick: number, slow: number): void {
 	const record = { done, total, ends: { quick, slow, unknown: null } };
 	imports.tasks = { families: { semantic: { record } } } as never;
 }
 
 it('shows how far the pass has got, and Switch now and Stop and remove each ask first', async () => {
-	/* The count and the time are the Tasks row's, not the figures the switch came with. */
 	tasksSay(310, 1200, 600, 900);
 	await render(
 		status({
@@ -733,7 +679,6 @@ it('draws nothing of the switch for a library on the new models', async () => {
 	expect(host.textContent).not.toContain('new models');
 });
 
-/** The pane part way through a switch-over none of whose tasks is queued or running. */
 async function atRest(over: Record<string, unknown>) {
 	const going = offer({ under_way: true, described: 1190, ...over });
 	await render(
@@ -778,7 +723,6 @@ it.each([
 
 	expect(words).toContain(`Sift doesn't wait for ${said}`);
 	expect(words).not.toContain("couldn't be processed");
-	// Nothing is left to describe, so the one press is the switch itself.
 	expect(button('Switch now')).toBeDefined();
 });
 
@@ -893,8 +837,6 @@ it('offers no download where the models are not what is in the way', async () =>
 	expect(host.querySelector('[id="semantic.download"]')).toBeNull();
 });
 
-/* The search box's greyed Smart Search leads to the Download row, which is drawn only while the
- * models are missing: a press that lands late says so rather than "isn't on this page". */
 it.each([
 	['off', false, 'is hidden while'],
 	['ready', true, 'Sift already downloaded the Smart Search models.']

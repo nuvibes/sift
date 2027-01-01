@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job's wait for a model is on its record; the model's work on its own pictures is not."""
 
 from __future__ import annotations
 
@@ -29,8 +28,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 
 class Clock:
-    """Seconds that pass only when a test says so."""
-
     def __init__(self) -> None:
         self.now = 0.0
         self.read = threading.Event()
@@ -50,8 +47,6 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 class Model:
-    """Takes `took` seconds of the clock a run. The first run is held until released."""
-
     def __init__(self, clock: Clock, *, took: float = 1.0) -> None:
         self.clock = clock
         self.took = took
@@ -70,7 +65,6 @@ class Model:
 
 
 def _asked(gatherer: Gatherer, *pictures: str) -> tuple[JobCost, asyncio.Task[list[Any]]]:
-    """A job of its own asking for these pictures."""
     cost = JobCost(began=0.0)
     with costing(cost):
         return cost, asyncio.create_task(gatherer.ask(pictures))
@@ -84,7 +78,6 @@ def _waited(cost: JobCost) -> tuple[int, int]:
 async def _held(
     clock: Clock, size: int, **kwargs: Any
 ) -> tuple[Model, Gatherer, JobCost, asyncio.Task[list[Any]]]:
-    """A model held on a first job's run, which began with nobody ahead of it."""
     model = Model(clock, **kwargs)
     gatherer = Gatherer(model.run, lambda: size)
     cost, task = _asked(gatherer, "first")
@@ -105,7 +98,6 @@ async def test_a_job_that_asks_a_busy_model_waits_for_its_run_and_one_that_finds
     await asyncio.gather(reading, waiting, beside)
 
     assert model.runs == [["first"], ["a", "b", "c"]]
-    # Asked at 1, their run began at 6 and took five more, which is work.
     assert _waited(second) == _waited(third) == (5000, 1)
     assert _waited(first) == (0, 0)
 
@@ -122,7 +114,6 @@ async def test_a_file_waits_while_the_files_before_it_are_read_apart_but_not_in_
     await asyncio.gather(reading, kept, bad)
 
     assert model.runs == [["first"], ["a", "bad"], ["a"], ["bad"]]
-    # Both waited out the first run; the group's was theirs, and then one waited out the other's.
     assert _waited(one) == (2000, 1)
     assert _waited(other) == (4000, 2)
 
@@ -144,8 +135,6 @@ async def test_a_job_stopped_while_it_waits_keeps_the_wait_it_had(clock: Clock) 
 
 @pytest.mark.unit
 async def test_a_wait_inside_a_shared_run_is_each_file_s_job_s_and_no_other_s(clock: Clock) -> None:
-    """The run asks for the model itself, which something else may be using. The task that reads
-    the queue began in the first job, whose files are not in this run; a request has no job."""
     model, gatherer, first, reading = await _held(clock, 8, took=0.0)
     quiet = model.run
 
@@ -191,7 +180,6 @@ ASKS: dict[str, Callable[[ChildRunner], object]] = {
 
 @pytest.fixture
 def runner(settings: Settings, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> ChildRunner:
-    """A runner whose child is stood in: every ask takes it two seconds of the clock."""
     hardware = HardwareReport(
         cpu_count=4,
         total_ram_bytes=8 << 30,
@@ -260,7 +248,6 @@ def test_an_ask_of_a_free_model_process_waited_for_nothing_however_long_it_worke
 async def test_the_wait_reaches_the_job_s_line_and_the_minute(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two jobs at one model that reads one picture at a time."""
     summaries: list[dict[str, Any]] = []
     real = worker_pool.log.info
 

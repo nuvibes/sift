@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The catalog's own reads and writes, asked directly.
-
-Every one of these is reached through a feature on a running install. Asked here, each answers on a
-library whose shape the test wrote, so what is checked is the rule the statement keeps (which file
-is waiting, which filing a pass wrote, which box made a row) rather than whatever a feature happened
-to hand it.
-"""
 
 from __future__ import annotations
 
@@ -16,8 +9,6 @@ from typing import Any
 
 import pytest
 
-# Imported for their side effect: registering the tables the picture-reading pass, the record and
-# the stash-boxes keep, so a kernel database has them.
 import sift.slices.stash_boxes.schema
 import sift.slices.watermarks.schema
 import sift.slices.workbench.schema  # noqa: F401
@@ -66,14 +57,9 @@ async def a_site(database: Database, site_id: str, name: str, *links: str) -> No
         )
 
 
-# --- which Site an address is on ------------------------------------------------------------------
-
-
 async def test_an_address_is_on_the_site_whose_own_address_holds_its_host(
     temp_db: Database, access: object
 ) -> None:
-    # A page ABOUT the site, held by another Site with the lower id: read first, and not a site's
-    # own address, so it is passed over.
     await a_site(
         temp_db, "01HX0000000000000000000510", "Marrowvale", "https://quillhouse.example/about"
     )
@@ -94,9 +80,6 @@ async def test_an_address_is_never_on_a_site_that_is_only_a_word_for_a_kind_of_l
     assert await catalog.site_for(temp_db, "https://agency.example.test/talent/x") is None
 
 
-# --- the picture-reading pass ---------------------------------------------------------------------
-
-
 async def test_a_file_is_waiting_for_the_picture_pass_until_this_revision_reads_it(
     temp_db: Database, world: World
 ) -> None:
@@ -115,9 +98,7 @@ async def test_a_file_is_waiting_for_the_picture_pass_until_this_revision_reads_
     ) == {world.solo}
     assert await catalog.unread_by_picture_among(temp_db, "r1", [], matcher=1) == set()
     assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=1, limit=10) == 1
-    # A new revision has read nothing yet.
     assert await catalog.count_unread_by_picture(temp_db, "r2", matcher=1, limit=10) == 2
-    # A reading kept by an older matcher is read again, by all three copies of the rule.
     await temp_db.execute(
         "INSERT INTO watermark_reads (asset_id, text, site, confidence, revision,"
         " matcher_version, read_at) VALUES (?, 'x', '', 0.5, 'r1', 1, 0)",
@@ -141,9 +122,6 @@ async def test_nothing_waits_for_a_picture_pass_that_was_never_installed(
     assert await catalog.unread_by_picture(temp_db, "r1", matcher=1, limit=10) == []
     assert await catalog.unread_by_picture_among(temp_db, "r1", [world.solo], matcher=1) == set()
     assert await catalog.count_unread_by_picture(temp_db, "r1", matcher=1, limit=10) == 0
-
-
-# --- who made a row -------------------------------------------------------------------------------
 
 
 async def test_a_removed_box_is_forgotten_by_everything_it_made(
@@ -177,7 +155,6 @@ async def test_who_made_a_row_is_said_in_the_historys_own_words(
     assert await catalog.made_by(temp_db, actors.admin, "shoot", world.person) is None
     assert await catalog.made_by(temp_db, actors.admin, "person", "") is None
     assert await catalog.made_by(temp_db, actors.admin, "person", GONE_BOX) is None
-    # A row made before the catalog recorded who made it does not say.
     assert await maker() is None
 
     await made("box", box=BOX)
@@ -191,7 +168,6 @@ async def test_who_made_a_row_is_said_in_the_historys_own_words(
         "stash",
     )
 
-    # A box since removed is still a box: the row cannot say which, and it is not "somebody".
     await made("box", box=GONE_BOX)
     forgotten = await maker()
     assert forgotten is not None
@@ -228,9 +204,6 @@ async def test_a_box_maker_is_a_nameless_box_where_the_stash_boxes_were_never_in
     )
 
 
-# --- a site's own number for a username -----------------------------------------------------------
-
-
 async def test_a_username_is_found_by_the_number_its_site_knows_it_by(
     temp_db: Database, world: World
 ) -> None:
@@ -242,7 +215,6 @@ async def test_a_username_is_found_by_the_number_its_site_knows_it_by(
     assert await catalog.remember_username_number(
         temp_db, site="site", name="handle", number="42", learned=learned, made=made
     ) == (world.username, True)
-    # A number is never overwritten by a second answer.
     assert await catalog.remember_username_number(
         temp_db, site="site", name="handle", number="43", learned=learned, made=made
     ) == (world.username, False)
@@ -253,9 +225,6 @@ async def test_a_username_is_found_by_the_number_its_site_knows_it_by(
     assert await catalog.username_number(temp_db, world.username) == UsernameNumber(
         number="42", via=VIA_METADATA, agreed=3
     )
-
-
-# --- what one pass filed, and which post it came from ---------------------------------------------
 
 
 async def test_a_pass_files_by_post_and_reads_back_what_it_filed(
@@ -269,7 +238,6 @@ async def test_a_pass_files_by_post_and_reads_back_what_it_filed(
             post_id="post-1",
             source="filename",
         )
-        # Already filed: the post is not stamped onto a row this pass did not write.
         assert not await catalog.link_username_to_asset_in_post_on(
             connection,
             asset_id=world.twin,
@@ -314,9 +282,6 @@ async def test_a_pass_files_by_post_and_reads_back_what_it_filed(
 async def test_a_username_whose_files_have_gone_missing_still_lists_them(
     temp_db: Database, world: World
 ) -> None:
-    """The count beside a username counts every file filed under it; the list under the row
-    shows the same files, missing ones included. A row that says 3,000 files and shows none is
-    the fault this pins: a location marked missing still has its name to show."""
     async with temp_db.write() as connection:
         for asset_id in (world.twin, world.loose):
             await connection.execute(
@@ -340,8 +305,6 @@ async def test_a_username_whose_files_have_gone_missing_still_lists_them(
 async def test_a_filed_file_is_listed_by_its_first_name_and_its_pictures_token(
     temp_db: Database, world: World
 ) -> None:
-    """One row for a file in two places, under the same name on every visit, and with the token
-    that lets the browser keep its picture; no token before there is a picture."""
     async with temp_db.write() as connection:
         await connection.execute(
             "UPDATE asset_locations SET filename = 'zinnia.mp4' WHERE asset_id = ?", (world.solo,)
@@ -404,7 +367,6 @@ async def test_an_undo_is_offered_on_the_newest_filing_of_each_file(
 
 
 async def test_a_decision_already_put_back_offers_no_undo(temp_db: Database, world: World) -> None:
-    """Taking a whole username back and undoing that leaves the first filing as the one to undo."""
     for decision_id, at, reversed_at in (
         ("01HX0000000000000000000534", AT, None),
         ("01HX0000000000000000000535", AT + 1, AT + 2),
@@ -424,9 +386,6 @@ async def test_a_decision_already_put_back_offers_no_undo(temp_db: Database, wor
     assert await catalog.decisions_for_files(temp_db, [world.solo], queue="filing") == {
         world.solo: "01HX0000000000000000000534"
     }
-
-
-# --- carrying an attribution onto a file's copies -------------------------------------------------
 
 
 async def test_an_attribution_carries_onto_copies_once_and_comes_back_off(
@@ -465,11 +424,6 @@ async def test_an_attribution_carries_onto_copies_once_and_comes_back_off(
 async def test_the_attribution_of_any_number_of_files_is_two_statements(
     temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Who is named and where each file is filed: one read each, however many files are asked.
-
-    Only the statements of the call under test are counted: the patch is process wide, and work an
-    earlier test left running in this worker would otherwise be heard too. The mark is a context
-    variable, so anything the call itself starts (a task, a thread) carries it and is counted."""
     heard: list[str] = []
     judged = db._judged
     asking: ContextVar[bool] = ContextVar("asking", default=False)
@@ -495,9 +449,6 @@ async def test_the_attribution_of_any_number_of_files_is_two_statements(
     assert [one.kind for one in carried[world.solo]] == ["person", "username"]
 
 
-# --- kept local, and what has been enriched when --------------------------------------------------
-
-
 async def test_a_thing_kept_local_is_refused_to_the_door_by_itself_or_by_what_it_is_filed_under(
     temp_db: Database, world: World
 ) -> None:
@@ -513,7 +464,6 @@ async def test_a_thing_kept_local_is_refused_to_the_door_by_itself_or_by_what_it
         assert await catalog.set_kept_local_on(connection, "asset", world.twin, True)
 
     assert await catalog.kept_local(temp_db, "person", world.person)
-    # `solo` is kept local by the person it is filed under, `twin` by its own switch.
     assert await catalog.kept_local_over(temp_db, world.solo)
     assert await catalog.kept_local_over(temp_db, world.twin)
     assert not await catalog.kept_local_over(temp_db, world.loose)

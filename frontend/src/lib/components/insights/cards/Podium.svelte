@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * The top five as faces, never a bar chart: the first large with her name and her figure, the
-	 * rest a row of small faces, each with its place. A face that has no picture draws its letter.
-	 * Each name is a way to the person. In a board's tile it gives up names as the tile gets
-	 * shorter, and in a short one lays its faces along one line.
-	 */
 	import { Avatar, HistorySentence } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
 	import { saidOf } from '$lib/components/insights/figures';
@@ -13,7 +7,6 @@
 
 	interface Props {
 		rows: readonly NamedRow[];
-		/** Square faces for People; a Site's mark is drawn whole. */
 		marks?: boolean;
 	}
 
@@ -52,7 +45,6 @@
 {/if}
 
 <style>
-	/* Safe: in a holder too short for it the podium is cut at its foot, never at the first face. */
 	.podium {
 		display: flex;
 		flex: 1;
@@ -91,8 +83,6 @@
 		block-size: 100%;
 	}
 
-	/* The place, on the face's lower edge, in the family's ink. */
-	/* Positioned, so it is painted over the face it overlaps. */
 	.place {
 		position: relative;
 		display: grid;
@@ -130,7 +120,6 @@
 		white-space: nowrap;
 	}
 
-	/* Two lines before the ellipsis: a face's column is narrower than most names. */
 	.name.small {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
@@ -158,15 +147,12 @@
 		list-style: none;
 	}
 
-	/* In a tile too short for the small names, the faces alone under the first. */
 	@container tile (height < 230px) {
 		.name.small {
 			display: none;
 		}
 	}
 
-	/* A tile with no height to stack them: the first and the rest along one line, the pictures
-	   alone. */
 	@container tile (height < 200px) {
 		.podium {
 			--card-face: var(--tile-face-flat);

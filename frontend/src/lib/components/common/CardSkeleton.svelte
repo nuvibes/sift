@@ -20,20 +20,15 @@
 <script lang="ts">
 	/* WHY NOT BITS-UI: there is no skeleton in it, and nothing here is pressed. */
 
-	/* The card's own boxes with nothing in them, so the one that lands is the same size. */
 	import Skeleton from './Skeleton.svelte';
 
 	interface Props {
-		/** `card` is an `EntityCard`, `row` a phone's `EntityLine`; the rest are Organize's own. */
 		shape?: 'card' | 'row' | 'board' | 'faces' | 'decision' | 'face';
-		/** What a `card` carries under its marks: one more line, or a question's two lines and its
-		 *  two presses. On a `face`, the line of its own presses. */
 		more?: 'line' | 'answers';
 	}
 
 	let { shape = 'card', more }: Props = $props();
 
-	/* Two rows of six stills, as `BoardCard` and a group of faces draw them. */
 	const STILLS = Array.from({ length: 12 }, (_, at) => at);
 </script>
 
@@ -90,7 +85,6 @@
 {/if}
 
 <style>
-	/* One step up on a card's own ground, or its blocks would not show. */
 	.card,
 	.pile,
 	.one {
@@ -104,7 +98,6 @@
 	}
 
 	.card {
-		/* As tall as the wall's cards stood last time, where the wall keeps that. */
 		min-block-size: var(--card-room, 0);
 		display: flex;
 		flex-direction: column;
@@ -126,7 +119,6 @@
 		padding: var(--space-3);
 	}
 
-	/* Each line as tall as the words that land in it, the bone in its middle. */
 	.name,
 	.said,
 	.under,
@@ -148,7 +140,6 @@
 		block-size: calc(var(--space-4) + var(--space-half));
 	}
 
-	/* A card's two presses, at its far edge: a link's line, then the button. */
 	.link {
 		display: grid;
 		align-items: center;
@@ -158,7 +149,6 @@
 		font: var(--text-body);
 	}
 
-	/* A phone's presses stand a step further under the words. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.link {
 			margin-block-start: var(--space-4);
@@ -175,7 +165,6 @@
 		font: var(--text-data);
 	}
 
-	/* A decision card: its ground, its inset and the gap between its parts. */
 	.pile {
 		display: flex;
 		flex-direction: column;
@@ -187,18 +176,15 @@
 		background: var(--sift-card);
 	}
 
-	/* A question's parts stand a step further apart than a group's. */
 	.asked {
 		gap: var(--space-3);
 	}
 
-	/* On a phone the question takes a second line. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.asked .heading {
 			block-size: calc(1lh + var(--space-3));
 		}
 
-		/* And the presses under a face are a finger tall. */
 		.pressed {
 			block-size: calc(1lh + var(--space-3));
 		}

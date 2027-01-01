@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading and ordering version numbers.
-
-The comparison decides whether a person is shown a notice telling them to run a command. Getting it
-wrong in one direction nags somebody who is already up to date; getting it wrong in the other keeps
-a security fix off their screen. Both directions are asserted here, along with what happens when
-either side is not a version at all.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +16,6 @@ from sift.slices.update_notify.version import Version, is_newer, is_same, parse
         ("10.20.30", Version((10, 20, 30))),
         ("1.4.0-rc.1", Version((1, 4, 0), ("rc", "1"))),
         ("1.4.0-beta", Version((1, 4, 0), ("beta",))),
-        # Build metadata names the same release, so it is read and then dropped.
         ("1.4.0+abc123", Version((1, 4, 0))),
         ("1.4.0-rc.1+abc123", Version((1, 4, 0), ("rc", "1"))),
     ],
@@ -52,8 +44,6 @@ def test_parses_a_version(text: str, expected: Version) -> None:
     ],
 )
 def test_refuses_what_is_not_a_version(text: str) -> None:
-    """Nothing is guessed at. A feed that has changed shape reads as no version rather than as one
-    that happens to sort high."""
     assert parse(text) is None
 
 
@@ -69,7 +59,6 @@ def test_refuses_what_is_not_a_version(text: str) -> None:
         ("1.4.0-rc.10", "1.4.0-rc.9"),
         ("1.4.0-beta", "1.4.0-alpha"),
         ("1.4.0-rc.1.1", "1.4.0-rc.1"),
-        # A textual identifier sorts above a numeric one, so this is an advance, not a regression.
         ("1.4.0-rc", "1.4.0-1"),
     ],
 )
@@ -108,8 +97,6 @@ def test_not_newer(candidate: str, current: str) -> None:
     ],
 )
 def test_an_unreadable_version_is_never_an_update(candidate: str, current: str) -> None:
-    """The doubtful case is silence. A notice asks somebody to run a command, and a version nobody
-    can read is not a reason to ask."""
     assert is_newer(candidate, current) is False
 
 
@@ -121,7 +108,6 @@ def test_an_unreadable_version_is_never_an_update(candidate: str, current: str) 
         ("1.4.0+abc123", "1.4.0", True),
         ("1.4.0-rc.1", "1.4.0", False),
         ("1.4.1", "1.4.0", False),
-        # Two that are not versions are not the same release, even written alike.
         ("", "", False),
         ("nightly", "nightly", False),
     ],

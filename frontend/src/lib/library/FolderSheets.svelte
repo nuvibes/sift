@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The sheet a folder's menu opens: Share, which decides who may see it. */
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
 	import type { ShareTarget } from '$lib/library/sharing';
 
@@ -9,7 +8,6 @@
 	}
 
 	interface Props {
-		/** After a share is written: a screen with a selection lets it go. */
 		onapplied?: () => void;
 	}
 

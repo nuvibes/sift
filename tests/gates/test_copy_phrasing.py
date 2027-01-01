@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The phrasing check over the server's copy: the shapes of a sentence a person would not write.
-
-`phrasing` in `data/vocabulary.json` is held at zero by `test_copy_vocabulary.py`, the same way
-as the word lists. These prove each pattern on a planted server string, read the way that gate
-reads a module, and prove the rewrite of the shipped sentence it was drawn from passes.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +9,6 @@ from tests.gates.test_copy_vocabulary import held_at_zero
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: (the sentence as it shipped, the same sentence rewritten)
 PAIRS = (
     (
         "Made inside the folder you are in, on your disk and in your library together.",

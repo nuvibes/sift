@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Matching while a large merge moves a person's rows a page at a time: the one going is read as
-who keeps them, so no pass judges faces already moved without the pictures still to come."""
 
 from __future__ import annotations
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import merging
 from sift.kernel.access.merging import NOBODY, Going
@@ -22,7 +19,7 @@ from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person
 from sift.slices.faces.tests.test_a_rematch_asks_about_names_sift_gave import _named, _unsure
 from sift.slices.faces.tests.test_clear_groups import known
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     clip,
     group,
     library,
@@ -36,7 +33,6 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 async def ada(service: FaceService, store: Store, temp_db: Database) -> str:
-    """Who keeps the rows, known by ten pictures of one look."""
     service._recorder = WorkbenchStore(temp_db)
     person = await make_person(temp_db, "Ada Lovelace")
     await known(store, service, person)
@@ -45,14 +41,12 @@ async def ada(service: FaceService, store: Store, temp_db: Database) -> str:
 
 @pytest.fixture
 async def bryn(service: FaceService, store: Store, temp_db: Database) -> str:
-    """Who is merged away, known by ten pictures of another look."""
     person = await make_person(temp_db, "Bryn Calloway")
     await known(store, service, person, on=1)
     return person
 
 
 async def _going(temp_db: Database, losing: str, keeping: str) -> None:
-    """The press of a large merge into `keeping`, or of a deletion where that is nobody."""
     async with temp_db.write() as connection:
         await merging.mark(
             connection, "person", [Going(losing, "Bryn Calloway", 1)], keeping=keeping, now=1
@@ -60,7 +54,6 @@ async def _going(temp_db: Database, losing: str, keeping: str) -> None:
 
 
 async def _whole(service: FaceService, going: _HeldGallery) -> None:
-    """A gallery built again in part is the one a whole build makes."""
     service._gallery = None
     fresh = await service._references_for(going.groups, going.recognizer)
     assert going.gallery.people == fresh.gallery.people
@@ -77,8 +70,6 @@ async def test_a_name_moved_before_its_pictures_is_not_questioned(
     ada: str,
     bryn: str,
 ) -> None:
-    """Bryn's faces have moved to Ada and Bryn's pictures have not: a question asked now is one no
-    later pass takes back."""
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a1=0.95), 3, settings)
     await _named(temp_db, faces, ada, NamedBy.SIFT)
     await _going(temp_db, bryn, ada)
@@ -134,7 +125,6 @@ async def test_the_held_gallery_follows_a_merge_from_its_press_to_its_end(
     assert half.counts == {ada: 20}
     await _whole(service, half)
 
-    # One side's pictures moving builds the part they share again whole.
     await store.add_reference(
         ada,
         vector=toward(a2=0.9),
@@ -206,7 +196,6 @@ async def test_no_group_is_named_as_somebody_a_merge_is_moving_rows_to(
     ada: str,
     bryn: str,
 ) -> None:
-    """A No about the one going moves after the pictures, and the merge ends in a re-match."""
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.95), 3, settings)
     await _going(temp_db, bryn, ada)
     assert await service.name_clear_groups() == 0

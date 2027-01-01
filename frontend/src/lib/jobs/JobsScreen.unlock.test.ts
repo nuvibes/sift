@@ -5,16 +5,10 @@ import { session, type Viewer } from '$lib/shell/session.svelte';
 import type { Job, JobsPage } from './family';
 import JobsScreen from './JobsScreen.svelte';
 
-/* The queue's reads answered; the Tasks tab's own reads, around Activity, refused. */
 const DOWN = { ok: false, status: 503, json: async () => ({}) } as Response;
 function answer(page: JobsPage): Response {
 	return { ok: true, status: 200, json: async () => page } as Response;
 }
-
-/* A task parked for the password says which key in its own sentence and offers the field on its
- * row, so a run of starter pictures does not sit on this screen saying only that it is blocked; a
- * wait for anything else (the face models, say) keeps its own words and is offered no password.
- */
 
 const SEALED = 'Waiting for your password to unlock the stash-box keys.';
 
@@ -88,7 +82,6 @@ let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
 
 beforeEach(() => {
-	// Activity is drawn under the tasks on the Tasks tab, where the section opens.
 	history.replaceState(null, '', '/settings/tasks');
 	imports.page = null;
 	imports.tasks = null;

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a card may draw of a file: nothing of one the viewer is not shown or the vault holds back,
-and no picture of one whose picture has not been made yet."""
 
 from __future__ import annotations
 
@@ -25,8 +23,6 @@ MAKING = "01KZCNTDMAKNGF17E000000000"
 
 
 def test_a_card_leaves_out_a_picture_that_is_not_made_yet() -> None:
-    """The queues' own previews are not asked whether a thumbnail exists; this lock is. The file is
-    still one this viewer may be shown; only its picture is left out."""
     art = _Tokens(face="1", files={SHOWN: "a", MAKING: None}, unmade=frozenset({MAKING}))
 
     assert art.draws(Preview(kind=ASSET, id=SHOWN))

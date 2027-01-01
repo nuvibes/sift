@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a Stash database into a plan a run can take."""
 
 from __future__ import annotations
 
@@ -37,8 +36,6 @@ from sift.slices.stash_migration.service_base import (
 
 log = get_logger(__name__)
 
-#: How many rows of each kind wear the mark of a Stash row attached to nothing. Counts, for the
-#: line on the pane; the walls list them (`created=stash_unattached`).
 _UNATTACHED = {
     "people": "SELECT COUNT(*) AS n FROM people WHERE created_by_via = ?",
     "sites": "SELECT COUNT(*) AS n FROM sites WHERE created_by_via = ?",
@@ -47,11 +44,7 @@ _UNATTACHED = {
 
 
 class ReadMixin(StashBase):
-    """Reading a Stash database: the copy, the summary, and what a run is asked to do."""
-
     async def _confined(self, chosen: str, what: str = "Stash's blobs folder") -> Path:
-        """The path named, proven to be inside a folder Sift has: a library folder or a grant, as
-        the chooser lists them. `what` names what was asked for in the sentence a refusal says."""
         places = [Path(grant.abs_path) for grant in await self._library.grants()]
         places += [Path(root.abs_path) for root in await self._library.roots()]
 
@@ -72,9 +65,6 @@ class ReadMixin(StashBase):
         return found
 
     async def _chosen(self, chosen: str) -> Path:
-        """The database FILE named, proven to be inside a folder Sift has. Several databases can
-        sit in one folder, so a folder is refused; Stash's `config.yml` stands for the database it
-        names beside it."""
         found = await self._confined(chosen, "Stash's database")
         if await asyncio.to_thread(is_folder, found):
             raise StashRefused(
@@ -94,7 +84,6 @@ class ReadMixin(StashBase):
         return named
 
     async def read(self, chosen: str) -> dict[str, Any]:
-        """Copy Stash's database in, read it, and say what it holds and what matches here."""
         source = await self._chosen(chosen)
         copy = self.folder / COPY_NAME
         try:
@@ -104,10 +93,6 @@ class ReadMixin(StashBase):
             await asyncio.to_thread(drop_scratch, copy)
             raise StashRefused(str(refused)) from refused
         mapping = await self._proposed(summary.folders)
-        # `source` names the Stash database this read came from, which is what tells one Stash's
-        # gallery 3 from another's (`schema`, `stash_galleries`).
-        # Stash keeps its blobs folder beside its database unless told otherwise, so that is the
-        # folder offered where it keeps pictures as files.
         plan = {
             "read_at": int(self._clock()),
             "mapping": mapping,
@@ -126,10 +111,6 @@ class ReadMixin(StashBase):
         }
 
     async def _proposed(self, folders: Sequence[reader.TopFolder]) -> dict[str, str]:
-        """Which folder here each of Stash's top folders is: the library folder called what the
-        Stash folder is called, by the name it was given here or by its folder's own name. A
-        folder with no match here is left out; its files are then found by their fingerprints, or
-        wait for them."""
         roots = await self._library.roots()
         proposed: dict[str, str] = {}
         for one in folders:
@@ -143,11 +124,6 @@ class ReadMixin(StashBase):
     async def _matched_now(
         self, folders: Sequence[reader.TopFolder], kept: Mapping[str, str]
     ) -> dict[str, str]:
-        """Which folder here each of Stash's top folders is now: the read's own answer where its
-        folder is still one of this library's, and the name rule (`_proposed`) for the rest.
-
-        Nothing lands without its file, so what counts is what this library holds when the
-        answer is used, not what it held at the read."""
         roots = {root.abs_path for root in await self._library.roots()}
         now = {stash: here for stash, here in kept.items() if here in roots}
         for stash, here in (await self._proposed(folders)).items():
@@ -155,12 +131,6 @@ class ReadMixin(StashBase):
         return now
 
     async def last_read(self, queue: JobQueue | None = None) -> dict[str, Any] | None:
-        """What the last read found, while its copy is still here; None when nothing was read.
-
-        With the queue, it also says the run over that read, from the queue's record of the task.
-        `waiting` is how many scenes and pictures wait for their files now, which falls as they
-        arrive. `mapping` is the folder match as it stands now (`_matched_now`).
-        """
         copy = self.folder / COPY_NAME
         if not await asyncio.to_thread(is_file, copy):
             return None
@@ -186,17 +156,12 @@ class ReadMixin(StashBase):
         }
 
     async def waiting_page(self, offset: int, limit: int) -> tuple[int, list[dict[str, Any]]]:
-        """How many scenes and pictures wait for their files, and one page of them as listed."""
         total, rows = await self._waiting.page(offset, limit)
         return total, [said_waiting(one) for one in rows]
 
     async def ask_to_run(
         self, actor: Viewer, queue: JobQueue, *, pictures: bool = False, blobs: str | None = None
     ) -> str:
-        """Queue the run over the last read, refused where there is nothing read or one is going.
-
-        `pictures` is the choice to bring the pictures of People, Sites and Tags, and `blobs` the
-        folder Stash keeps them in when it keeps them as files (`choose`)."""
         if await self.last_read() is None:
             raise StashRefused("Read a Stash database first.")
         for state in (JobState.QUEUED, JobState.RUNNING):
@@ -207,9 +172,6 @@ class ReadMixin(StashBase):
         return await queue.enqueue(STASH_IMPORT, {}, requested_by=actor.id)
 
     async def choose(self, *, pictures: bool, blobs: str | None) -> None:
-        """Keep the choice about pictures with the read, where the run and the pass that lands
-        what waits both find it. A blobs folder is held to the folders Sift has been given, the
-        rule the database file itself is held to, and refused where it is not a folder."""
         folder: str | None = None
         if pictures and blobs and blobs.strip():
             found = await self._confined(blobs)
@@ -225,9 +187,6 @@ class ReadMixin(StashBase):
         await asyncio.to_thread(write_json_whole, plan_path, plan)
 
     async def unattached(self) -> dict[str, int]:
-        """How many People, Sites and Tags a Stash library made here that Stash attached to nothing
-        are still here: the rows the walls list under `created=stash_unattached`. Falls as they
-        are deleted, so the line that links to them says what is left to look at."""
         counts: dict[str, int] = {}
         for kind, statement in _UNATTACHED.items():
             row = await self._db.fetch_one(statement, (VIA_STASH_UNATTACHED,))

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files waiting for a slice's work, as rows of the slice's own table, kept true by triggers
-this module writes from a declaration."""
 
 from __future__ import annotations
 
@@ -15,15 +13,11 @@ from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
-#: A table or column name this module will write into a statement: lower case, a letter first.
 _IDENTIFIER = re.compile(r"[a-z][a-z0-9_]*")
 
 
 @dataclass(frozen=True)
 class Waiting:
-    """One slice's question: which files still want its work (`table`), answered by a row in `done`,
-    once every `filled` column holds a value."""
-
     table: str
     done: str
     filled: tuple[str, ...]
@@ -38,10 +32,6 @@ class Waiting:
             raise ValueError(f"the waiting table {self.table!r} names a column twice")
 
 
-# --- the templates, filled by `splice` with checked names; `{{FILE}}` is a trigger's row or an
-# alias.
-
-#: The rule over file `a`: every named column holds a value, a copy is there to read, no done row.
 _RULE = (
     "{{FILLED}} AND {{PRESENT}} AND NOT EXISTS (SELECT 1 FROM {{DONE}} d WHERE d.asset_id = a.id)"
 )
@@ -57,12 +47,10 @@ _LEAVE = (
     " AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.id = {{FILE}} AND {{RULE}})"
 )
 
-#: AFTER the change, so the rule reads the row as it now is.
 _TRIGGER = (
     "CREATE TRIGGER IF NOT EXISTS {{NAME}} AFTER {{EVENT}} ON {{ON}}{{WHEN}} BEGIN {{BODY}}; END"
 )
 
-#: The repair's two halves, and what a test compares the table with.
 _MISSING = (
     "SELECT a.id AS asset_id FROM assets a WHERE {{RULE}}"
     " AND NOT EXISTS (SELECT 1 FROM {{WAITING}} w WHERE w.asset_id = a.id)"
@@ -75,22 +63,16 @@ _FILL_MISSING = "INSERT INTO {{WAITING}} (asset_id) {{MISSING}}"
 _DROP_EXTRA = "DELETE FROM {{WAITING}} WHERE asset_id IN ({{EXTRA}})"
 _DROP_TRIGGER = "DROP TRIGGER IF EXISTS {{NAME}}"
 
-#: The triggers one waiting table keeps, by name prefix.
 _TRIGGERS_PRESENT = (
     "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND substr(name, 1, ?) = ?"
 )
 
 
-# --- composing them
-
-
 def _filled_on(row: str, columns: tuple[str, ...]) -> str:
-    """Every named column of `row` holds a value."""
     return " AND ".join(row + "." + column + " IS NOT NULL" for column in columns)
 
 
 def _moved(columns: tuple[str, ...]) -> str:
-    """Any named column really changed, so a write that leaves them as they were fires nothing."""
     return " OR ".join("NEW." + column + " IS NOT OLD." + column for column in columns)
 
 
@@ -107,8 +89,6 @@ def _trigger(name: str, event: str, on: str, body: tuple[str, ...], when: str = 
 
 @dataclass(frozen=True)
 class _Statements:
-    """Everything one declaration needs, composed once from it."""
-
     triggers: dict[str, str]
     drop_triggers: tuple[str, ...]
     fill_missing: str
@@ -132,7 +112,6 @@ def _statements(spec: Waiting) -> _Statements:
 
     stem = spec.table + "_"
     triggers = {
-        # Only when a named column really moved.
         stem + "file_changed": _trigger(
             stem + "file_changed",
             "UPDATE OF " + ", ".join(spec.filled),
@@ -140,7 +119,6 @@ def _statements(spec: Waiting) -> _Statements:
             (leave("NEW.id"), enter("NEW.id")),
             when=_moved(spec.filled),
         ),
-        # A file arriving already filled in, such as a restore.
         stem + "file_arrived": _trigger(
             stem + "file_arrived",
             "INSERT",
@@ -151,7 +129,6 @@ def _statements(spec: Waiting) -> _Statements:
         stem + "copy_arrived": _trigger(
             stem + "copy_arrived", "INSERT", "asset_locations", (enter("NEW.asset_id"),)
         ),
-        # Only when the status or the file moved: a scan re-stamps `last_seen_at` on every copy.
         stem + "copy_changed": _trigger(
             stem + "copy_changed",
             "UPDATE OF status, asset_id",
@@ -173,7 +150,6 @@ def _statements(spec: Waiting) -> _Statements:
             spec.done,
             (splice("DELETE FROM {{WAITING}} WHERE asset_id = NEW.asset_id", WAITING=spec.table),),
         ),
-        # When the file itself went, the cascade finds no file and puts nothing back.
         stem + "undone": _trigger(stem + "undone", "DELETE", spec.done, (enter("OLD.asset_id"),)),
         stem + "done_moved": _trigger(
             stem + "done_moved",
@@ -196,11 +172,7 @@ def _statements(spec: Waiting) -> _Statements:
 
 
 def triggers(spec: Waiting) -> dict[str, str]:
-    """The triggers one declaration keeps, by name, as this build writes them."""
     return dict(_statements(spec).triggers)
-
-
-# --- running them
 
 
 async def _make_triggers(connection: Connection, spec: Waiting) -> None:
@@ -209,13 +181,11 @@ async def _make_triggers(connection: Connection, spec: Waiting) -> None:
 
 
 async def start(connection: Connection, spec: Waiting) -> None:
-    """Bring a waiting table in: its triggers, and its rows filled before visibility comes up."""
     await _make_triggers(connection, spec)
     await connection.execute(_statements(spec).fill_missing)
 
 
 async def differences(connection: Connection, spec: Waiting) -> list[tuple[str, str]]:
-    """Every file the table disagrees with the rule about: ('missing', id) or ('extra', id)."""
     built = _statements(spec)
     missing = await connection.execute_fetchall(built.missing)
     extra = await connection.execute_fetchall(built.extra)
@@ -223,13 +193,11 @@ async def differences(connection: Connection, spec: Waiting) -> list[tuple[str, 
 
 
 def _normal(ddl: str) -> str:
-    """A trigger's text without the IF NOT EXISTS the engine drops, spacing folded."""
+    # quirk: SQLite keeps the text of a CREATE without its IF NOT EXISTS
     return " ".join(ddl.replace("IF NOT EXISTS ", "").split())
 
 
 async def keep_true(connection: Connection, spec: Waiting) -> None:
-    """Every boot: the triggers match this build, or they are made again and the rows repaired. An
-    unknown trigger is reported, never dropped."""
     built = _statements(spec)
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT, (len(built.prefix), built.prefix))
     present = {str(row[0]): _normal(str(row[1])) for row in rows}
@@ -252,12 +220,10 @@ _registered: dict[str, Waiting] = {}
 
 
 def registered() -> tuple[Waiting, ...]:
-    """Every declaration made in this process."""
     return tuple(_registered.values())
 
 
 def register_waiting(spec: Waiting) -> None:
-    """A slice declares a table of files waiting for its work, at import."""
     if spec.table in _registered:
         raise ValueError(f"a waiting table named {spec.table!r} is already declared")
     _registered[spec.table] = spec

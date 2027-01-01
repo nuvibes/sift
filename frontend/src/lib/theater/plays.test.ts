@@ -1,6 +1,3 @@
-/* What a cell plays as one tagged value: its identity, its name, when a Loop stops being carried,
- * and what the server's answers make of a Loop asked for by id. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';

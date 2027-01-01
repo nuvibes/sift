@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real library, real files and the real write seam; ffmpeg is stood in for only where a test is
-not about ffmpeg."""
 
 from __future__ import annotations
 
@@ -12,7 +10,6 @@ from typing import Any
 
 import pytest
 
-# Registers the ledger's table, which a produced file's event is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import library_write
 from sift.kernel.access import Repository, Role, Viewer
@@ -28,23 +25,17 @@ from sift.slices.media_edit.service import CompressService
 from sift.slices.organize.service import Organizer
 from sift.testing.fixtures import FakeClock, create_user
 
-#: A file the ingress gate accepts. The gate has to pass for anything to become an asset, and none
-#: of these tests are about the gate.
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
 
 @dataclass(frozen=True, slots=True)
 class Library:
-    """A root, and the directory behind it."""
-
     root: Root
     path: Path
 
 
 @dataclass
 class FakeDuplicates:
-    """Records the pairs it was told are deliberately different, and settles nothing."""
-
     pairs: list[tuple[str, str]] = field(default_factory=list)
 
     async def mark_unrelated(self, first_asset_id: str, second_asset_id: str) -> None:
@@ -53,24 +44,22 @@ class FakeDuplicates:
 
 @dataclass
 class FakeReindexer:
-    """Records what it was told changed."""
-
     touched_ids: list[str] = field(default_factory=list)
 
     async def touched(self, asset_id: str) -> None:
         self.touched_ids.append(asset_id)
 
-    async def touched_many(self, asset_ids: Any) -> None:  # pragma: no cover - unused here
+    async def touched_many(self, asset_ids: Any) -> None:  # pragma: no cover
 
         await self.index_now(asset_ids)
 
-    async def index_now(self, asset_ids: Any) -> None:  # pragma: no cover - unused here
+    async def index_now(self, asset_ids: Any) -> None:  # pragma: no cover
         self.touched_ids.extend(asset_ids)
 
-    async def queue_many(self, asset_ids: Any) -> None:  # pragma: no cover (no rename)
+    async def queue_many(self, asset_ids: Any) -> None:  # pragma: no cover
         await self.touched_many(asset_ids)
 
-    async def renamed(self) -> None:  # pragma: no cover - unused here
+    async def renamed(self) -> None:  # pragma: no cover
         return None
 
 
@@ -81,7 +70,6 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 async def managed(library_store: LibraryStore, tmp_path: Path) -> Library:
-    """A root somebody has opted into letting Sift write into."""
     directory = tmp_path / "library"
     directory.mkdir()
     root = await library_store.create_root(name="Videos", abs_path=directory)
@@ -92,12 +80,9 @@ async def managed(library_store: LibraryStore, tmp_path: Path) -> Library:
 async def read_only(
     library_store: LibraryStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Library:
-    """A root whose folder the filesystem will not let Sift write in: the one blocking predicate is
-    made to fail, since `chmod` is ignored on Windows."""
     directory = tmp_path / "archive"
     directory.mkdir()
 
-    # Read from the defining module, patched on `library_write`, whose globals `move_into` uses.
     real = check_folder_writable
 
     def refuse_under_the_archive(candidate: Path, **options: Any) -> None:
@@ -121,13 +106,11 @@ def organizer(
     access: Repository,
     clock: FakeClock,
 ) -> Organizer:
-    """The real write seam. Not a double: what is being checked is that it refuses."""
     return Organizer(temp_db, content_store, library_store, access, clock=clock.now)
 
 
 @pytest.fixture
 def targets() -> dict[str, Any]:
-    """The stored target numbers, as a settings reader would answer them."""
     return {}
 
 
@@ -156,7 +139,6 @@ def editor(
     settings: Settings,
     clock: FakeClock,
 ) -> EditService:
-    """The editor over the same library and write seam, with every setting at its default."""
 
     async def nothing_stored(_key: str) -> object:
         return None
@@ -177,8 +159,6 @@ def editor(
 def add_file(
     content_store: ContentStore, library_store: LibraryStore, settings: Settings
 ) -> Callable[..., Any]:
-    """Put a real, gate-passing file in a library and index it. `data` gives distinct bytes, since
-    identical bytes are one asset."""
 
     async def add(
         library: Library,
@@ -218,7 +198,6 @@ async def guest(temp_db: Database) -> Viewer:
 
 @pytest.fixture
 def stub_handlers() -> None:
-    """Claim the two job types with no-op handlers, since the queue refuses an unhandled type."""
 
     async def nothing(context: JobContext) -> None:
         return None
@@ -227,6 +206,4 @@ def stub_handlers() -> None:
     register_handler("compress_sample", nothing, name="Test job")
     register_handler("edit", nothing, name="Test job")
     register_handler("probe", nothing, name="Test job")
-    # What the composition root names as the extra job an edit may ask for. A stub, because what
-    # matters here is that this slice enqueues a NAME it was handed and never learns what it is.
     register_handler("loop_whole", nothing, name="Test job")

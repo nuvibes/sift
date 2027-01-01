@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { directContents } from './direct';
 
-/* The fault this guards: a folder holding five folders and no loose files would draw a wall of
-   thousands of tiles from its grandchildren, because `in:` means the whole subtree. */
-
 describe('directContents', () => {
 	it('asks for the folder and not what is under it', () => {
 		expect(directContents({ in: 'parent' })).toEqual({ in: 'parent', depth: 'direct' });
 	});
 
 	it('needs nothing but the folder itself', () => {
-		/* The folder's own id is the whole of the ask: it is in the address already. */
 		expect(Object.keys(directContents({ in: 'parent' })).sort()).toEqual(['depth', 'in']);
 	});
 
 	it("never writes into `q`, where somebody's own words live", () => {
-		/* Not as `-in:<id>` terms in `q`: the wall would then believe it was searching: the
-		   default order and the "Closest match" option both turn on whether `q` holds anything,
-		   so walking into a folder would re-order the wall by relevance to an exclusion nobody
-		   typed. */
 		expect(directContents({ in: 'parent' }).q).toBeUndefined();
 	});
 

@@ -1,5 +1,3 @@
-/* What the picks of a swap add up to: weighed once they settle, listed by group, and silent where
- * the weigh was refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
@@ -14,7 +12,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: { post: mocks.post }
 }));
-/* The Manifest has tests of its own; which groups it is handed is this screen's. */
 vi.mock('./SwapManifest.svelte', () => ({
 	default: (_at: unknown, props: { groups: { name: string }[]; label: string }) => {
 		mocks.manifest(

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a release proves beyond its build: every library inside a shipped program is named with its
-licence and where its source is."""
 
 from __future__ import annotations
 
@@ -37,7 +35,6 @@ def _title(program: dict[str, object]) -> str:
 
 
 def unrecorded(manifest: dict[str, object]) -> list[str]:
-    """`program: library` for each library inside a program with no licence or no source given."""
     return [
         f"{_title(program)}: {one.get('name')}"
         for program in _programs(manifest)
@@ -71,7 +68,6 @@ def _source_of(program: dict[str, object]) -> str:
 
 
 def notice(manifest: dict[str, object]) -> str:
-    """The notice the installer carries beside the programs, written from the manifest."""
     lines = [
         "Libraries inside the programs Sift ships",
         "",

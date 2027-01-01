@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A named face that a rescan finds no more leaves a line where the name was somebody's, or where
-the person leaves the file with the face. The line is final: no face is left to name."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.content import Ingested
@@ -45,7 +42,6 @@ pytestmark = pytest.mark.integration
 clip = test_service.clip
 library = test_service.library
 
-#: Scans the clip showing one face at each of these moments, described by the vector beside it.
 Shows = Callable[[dict[int, Vector]], Awaitable[None]]
 
 
@@ -75,7 +71,6 @@ async def shows(
         recognizer="test-recognizer",
     )
     frame = noisy_frame(400, 300, seed=14)
-    # Each moment's face apart from the last, so position alone never joins two of them.
     places = [draw_face(frame, x=x, y=40, size=180) for x in (10, 210)]
 
     async def scan(faces: dict[int, Vector]) -> None:
@@ -154,7 +149,6 @@ async def test_a_face_somebody_named_is_told_while_the_person_stays_by_another(
     shows: Shows,
     written: WorkbenchStore,
 ) -> None:
-    """Two appearances too unlike to be one, and only the first is found again."""
     await store.add_reference(
         person,
         vector=person_vector(3),
@@ -210,7 +204,6 @@ async def test_an_appearance_joined_into_another_of_the_same_person_is_found(
     shows: Shows,
     written: WorkbenchStore,
 ) -> None:
-    """The one face a rescan made of two pairs with one of the two and covers the time of both."""
     await shows({0: person_vector(0), 60_000: person_vector(0)})
     (whole,) = await store.tracks_of(clip.asset.id)
     assert (whole.started_ms, whole.ended_ms) == (0, 60_000)
@@ -235,7 +228,6 @@ async def test_an_appearance_joined_into_another_of_the_same_person_is_found(
 
 
 def test_the_line_names_the_person_and_the_file() -> None:
-    """With no file to name, the stored title stands."""
     title = "Sift didn't find 2 faces of Esme Wrenfield again in clip.mp4"
     held: dict[str, object] = {"person_id": "01P", "track_ids": ["a", "b"]}
     who = Named(kind="person", id="01P")

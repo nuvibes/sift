@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Sweeping across a wall in swap mode picks for the swap with the same `TileGesture`, over a
- * selection that mirrors `swapMode`: taken up before each press, written back row by row after.
- * A file is picked when any of its rows is; Hidden and refused rows never are; off-screen picks
- * are never touched. Card walls sweep the same way through `cardSweep`. Files picked on the wall
- * itself are handed over whole (`adopt`), so the two never draw side by side.
- */
 
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TILE_ID, TileGesture } from '$lib/components/common/tile-gesture.svelte';
@@ -13,7 +6,6 @@ import { swapMode, type SwapKind, type SwapPick } from './mode.svelte';
 
 export interface SwapRow {
 	id: string;
-	/** The file the row pictures: the row itself, or the video on a wall of moments. */
 	file: string;
 	name: string;
 	concealed: boolean;
@@ -29,7 +21,6 @@ export class SwapSelection extends Selection {
 		this.#rows = rows;
 	}
 
-	/** What the swap holds among the rows on screen, taken up as what is picked here. */
 	takeUp(): void {
 		this.hold(
 			this.#rows()
@@ -70,8 +61,6 @@ export class SwapSelection extends Selection {
 		return moved;
 	}
 
-	/** Rows picked on the wall, added to the swap; nothing it already holds is taken out. The ones
-	 *  it had no room for come back. */
 	adopt(ids: readonly string[]): SwapPick[] {
 		this.takeUp();
 		this.hold([...this.ids, ...ids]);
@@ -87,7 +76,6 @@ export class SwapSelection extends Selection {
 			const picked = this.has(row.id) || (seen?.picked ?? false);
 			wanted.set(key, { ...row, picked });
 		}
-		// In two steps, not a row at a time: a pick of a thousand is one write, not a thousand.
 		const taken: SwapPick[] = [];
 		const dropped: { kind: SwapKind; id: string }[] = [];
 		for (const row of wanted.values()) {
@@ -101,14 +89,11 @@ export class SwapSelection extends Selection {
 	}
 }
 
-/** What a card in swap mode says of itself, for the card sweep to read off the page. */
 export const SWAP_KIND = 'data-swap-kind';
 export const SWAP_ID = 'data-swap-id';
 export const SWAP_NAME = 'data-swap-name';
-/** On a card that will not go in a swap: which mark keeps it out. */
 export const SWAP_REFUSED = 'data-swap-refused';
 
-/** The cards on the page offering themselves, in wall order: a card wall is one per screen. */
 function cardsOnPage(): SwapRow[] {
 	if (typeof document === 'undefined') return [];
 	return [...document.querySelectorAll<HTMLElement>(`[${TILE_ID}][${SWAP_KIND}]`)].map((card) => ({
@@ -121,13 +106,11 @@ function cardsOnPage(): SwapRow[] {
 	}));
 }
 
-/** A card wall's press, hold and sweep in swap mode; one for the window, as the mode is. */
 class CardSweep {
 	#picks = new SwapSelection(cardsOnPage);
 	#gesture = new TileGesture(this.#picks, () => cardsOnPage().map((row) => row.id));
 
 	pressStart(id: string, event: PointerEvent): void {
-		// What the swap holds now, before the press measures a run against it.
 		this.#picks.takeUp();
 		this.#gesture.pressStart(id, event);
 	}
@@ -136,7 +119,6 @@ class CardSweep {
 		this.#gesture.pressEnd();
 	}
 
-	/** True when the click was the sweep's and the card must not also toggle itself. */
 	clicked(id: string, event: MouseEvent): boolean {
 		this.#gesture.clicked(id, event);
 		return event.defaultPrevented;

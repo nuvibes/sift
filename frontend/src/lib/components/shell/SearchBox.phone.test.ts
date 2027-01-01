@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The search on a phone: rows from the first letter, each filter said by its name, and a press that
-   puts the thing a row names in the search in place of opening it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Suggestions } from '$lib/search/search.svelte';

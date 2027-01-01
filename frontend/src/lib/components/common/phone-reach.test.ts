@@ -1,17 +1,3 @@
-/*
- * A finger's reach at a phone's width, held at each primitive's one declaration.
- *
- * Every target on a phone is a finger's size (`--touch-target`, 48px there). A box or a press in a row
- * is DRAWN that size: the row control height is raised in the phone block, and every field,
- * chooser and row press is built from it. A small press inside a card, a strip or a dense row
- * keeps its glyph and grows its REACH instead: an invisible ring of the element's own, drawn by
- * `::after`, reaching only as far as the element falls short. Every menu, chooser and panel that
- * floats beside its trigger on a desktop opens as a sheet from the foot of a phone's screen.
- *
- * Most of this is CSS, which jsdom does not lay out, so most of these read the rule out of the
- * file that owns it; the two that are behaviour (the pager's readout while loading, a drawer
- * beside the page) are mounted.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -61,13 +47,11 @@ import Pager from './Pager.svelte';
 import DrawerProbe from './DrawerProbe.test.svelte';
 import { phoneWidth, SIDEWAYS_PHONE } from './phone-width.svelte';
 
-/* Read off the disk: a stylesheet imported `?raw` comes back empty under the test runner. */
 const appCss = readFileSync('src/app.css', 'utf8');
 const PHONE =
 	'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 const RING = 'min(0px, calc((100% - var(--touch-target)) / 2))';
 
-/** What follows each phone block's opening, up to the next media query: the rules a phone adds. */
 function phoneRules(source: string): string {
 	const at = source.indexOf('<style>');
 	const style = at === -1 ? source : source.slice(at);
@@ -117,7 +101,6 @@ describe('a box and a row press at a phone width', () => {
 
 describe("the phone's own sizes", () => {
 	const phone = phoneRules(appCss);
-	/* A phone on its side has two bars of its own, and nothing else. */
 	const [upright, sideways] = appCss.split(`@media ${SIDEWAYS_PHONE}`);
 
 	it.each([
@@ -165,8 +148,6 @@ describe('a link that is words', () => {
 	});
 
 	it('is not under the ring of a word that acts on the line below, nor is another such word', () => {
-		// Two on neighbouring lines stand 24px apart and each ring is 48px, so the lower one's lies
-		// over the upper one's words unless every word stands over every ring.
 		const phone = phoneRules(button);
 		const at = phone.indexOf(':where(.quiet, .link) > .label {');
 		expect(at).toBeGreaterThan(-1);
@@ -305,8 +286,6 @@ describe("a small press's reach at a phone width", () => {
 		const at = phone.indexOf(selector);
 		expect(at).toBeGreaterThan(-1);
 		const rule = phone.slice(at, phone.indexOf('}', at));
-		// A tab's ring is measured from its border box, its rule under the tab included, so its
-		// block reach is its own pair of insets; the other rings share the one shape.
 		if (selector === '.tab::after') {
 			expect(rule).toContain('inset-block-start: var(--tab-short)');
 			expect(rule).toContain('inset-block-end: calc(var(--tab-short) - var(--tab-rule))');
@@ -327,7 +306,6 @@ describe("a small press's reach at a phone width", () => {
 	});
 
 	it('keeps the pager presses a finger each, at the one press height', () => {
-		/* Each press is `--control-height`, the touch target on a phone, so no ring needs room. */
 		expect(pager).not.toContain('--control-height-sm');
 		expect(phoneRules(pager)).not.toMatch(/\.steps \{/);
 	});

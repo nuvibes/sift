@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a batch rename sends, and the word beside a row that does not get the template's name. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const post = vi.hoisted(() => vi.fn());

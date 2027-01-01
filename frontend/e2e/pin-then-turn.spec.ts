@@ -1,8 +1,3 @@
-/*
- * A wall goes on drawing its files after one of them moves. Pinning a file from its menu moves the
- * tile that has the focus, and a browser takes the focus off an element as it is moved, in the
- * middle of the wall being laid. Nothing but a real browser does that.
- */
 import { type Page, type WebSocketRoute } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -10,13 +5,8 @@ import { seedCollection } from './seed';
 
 const MANY = 600;
 
-/** The tiles that have had the focus, kept in the page by `listed`. */
 declare const given: Set<string>;
 
-/**
- * A list of files that keeps its pins at the front, as the server does. The answer is how the
- * server tells the page of a file's heart, stars and pin over the live connection.
- */
 async function listed(page: Page, path: string): Promise<(asset_id: string) => void> {
 	let live: WebSocketRoute | undefined;
 	await page.routeWebSocket('**/api/live/stream**', (socket) => void (live = socket));
@@ -35,7 +25,6 @@ async function listed(page: Page, path: string): Promise<(asset_id: string) => v
 		await route.fulfill({ json: { changed: ids.length, skipped: 0 } });
 	});
 	await page.route(`**${path}?*`, async (route) => {
-		// After a pin, answered once the closing menu has given the focus back, as a server's is.
 		for (const at of pinned) await page.waitForFunction((id) => given.has(id), `f${at}`);
 		const asked = new URL(route.request().url()).searchParams;
 		const limit = Number(asked.get('limit') ?? '50');
@@ -78,7 +67,6 @@ async function listed(page: Page, path: string): Promise<(asset_id: string) => v
 		);
 }
 
-/** Pin the fourth file from its menu, as the server goes on to tell the page of it. */
 async function pinTheFourth(page: Page, tell: (asset_id: string) => void): Promise<void> {
 	const first = page.locator('.frame-body [data-tile-id]').first();
 	await expect(first).toHaveAttribute('data-tile-id', 'f0');
@@ -94,7 +82,6 @@ async function pinTheFourth(page: Page, tell: (asset_id: string) => void): Promi
 
 test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
-	// The suggestion of models is drawn above the wall and takes rows from it.
 	await page.route('**/api/performance/models', (route) => route.fulfill({ status: 404 }));
 });
 
@@ -127,7 +114,6 @@ test('a Collection on a phone draws what is scrolled to after a file is pinned',
 	await page.goto(`/collections/${id}`);
 	await pinTheFourth(page, tell);
 
-	/* Which file is in the middle of the screen, wherever the wall is scrolled to. */
 	const inTheMiddle = () =>
 		page.evaluate(
 			() =>

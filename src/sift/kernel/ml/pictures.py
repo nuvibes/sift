@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One decode of a still for every model pass that reads it.
-
-Faces, Smart Search and watermarks each read a photograph at the size their model wants: the
-faces' working frame and its closer look, the square the describer reads, the two crops a mark is
-drawn in. Read apart, a photograph is decoded whole three or four times. Here it is read once and
-split inside the decoder, each branch through the very filter its pass would have asked for, so
-every pass is handed the pixels it would have read itself (the decoder's own scaler, never a
-resize in memory).
-
-A plain JPEG goes to a decoder kept running (`media_stills`), even for one ask; anything it does
-not take is read as before. The passes ask as usual (`held`), and a picture the decoder refused as
-damaged is refused to every pass in the decoder's words, without a second decode.
-"""
 
 from __future__ import annotations
 
@@ -34,24 +21,18 @@ from sift.kernel.media_refusals import refused_for_good, refused_format
 
 log = get_logger(__name__)
 
-#: Where a still is taken from: never sought, or it loses its only frame.
 STILL = media.Moment(seek=())
 
-#: A guard against a wedged decoder, as each pass's own read has.
 TIME_LIMIT_SECONDS = 120.0
 
-#: The most raw pixels one decode keeps for the passes; past it the largest ask reads on its own.
 MOST_PREPARED_BYTES = 256 * 1024 * 1024
 
-#: The stills each decode refused as damaged, with the decoder's words, for the task on this stack.
 _REFUSED: contextvars.ContextVar[Mapping[Path, str] | None] = contextvars.ContextVar(
     "pictures_refused", default=None
 )
 
 
 class PlansFrames(Protocol):
-    """What the reader needs of a pass: which frames it would ask for, if any."""
-
     @property
     def frames(
         self,
@@ -65,10 +46,6 @@ def held(
     pixel_format: str,
     moment: media.Moment = STILL,
 ) -> media.Pixels | None:
-    """The pixels prepared for this ask, or None to read them as usual.
-
-    `FFmpegError` where the one decode of this still was refused as damaged: the same refusal its
-    own read would meet, in the decoder's words."""
     refused = _REFUSED.get()
     if refused is not None and source in refused:
         raise media.FFmpegError(refused[source])
@@ -80,8 +57,6 @@ def held(
 
 
 def damaged(detail: str) -> str:
-    """The decoder's own lines that say the bytes are broken, without a path or an address; or
-    that Sift does not process the format."""
     kept = refused_format(detail)
     if kept is not None:
         return format_refused(kept)
@@ -91,17 +66,14 @@ def damaged(detail: str) -> str:
         found = [lowered.find(one) for one in media.BROKEN_DATA_PHRASES if one in lowered]
         if not found:
             continue
-        # From the codec's tag, or the phrase itself: what precedes it names the tool and its path.
         bracket = line.find("[")
         start = bracket if 0 <= bracket < min(found) else min(found)
-        # "[mjpeg @ 000001c4...] Decode error rate ...": the codec's name stays, its address goes.
         lines.append(re.sub(r"\s*@\s*[0-9a-fA-Fx]+\]", "]", line[start:]).strip())
     said = "; ".join(dict.fromkeys(lines)) or "the bytes are damaged"
     return f"The decoder refused the picture: {said}"
 
 
 def still_requests(requests: Sequence[media.FrameRequest]) -> list[media.RawFrames]:
-    """The asks one decode of a still can answer, each once, the largest left out past the cap."""
     asks: dict[tuple[str, str], media.RawFrames] = {}
     for request in requests:
         if isinstance(request, media.RawFrames) and request.moments == (STILL,):
@@ -113,7 +85,6 @@ def still_requests(requests: Sequence[media.FrameRequest]) -> list[media.RawFram
 
 
 def still_graph(requests: Sequence[media.RawFrames]) -> str:
-    """The filter graph: the picture split once, each branch through its own ask's filters."""
     branches = "".join(f"[s{index}]" for index in range(len(requests)))
     chains = [f"[0:v]split={len(requests)}{branches}"]
     chains += [f"[s{index}]{one.filters}[o{index}]" for index, one in enumerate(requests)]
@@ -128,7 +99,6 @@ def still_args(
     workspace: Path,
     settings: Settings,
 ) -> list[str]:
-    """One decode of `source`, every ask's pixels written under `workspace`. Pure."""
     argv = [
         settings.ffmpeg_path,
         *media.background_flags(settings),
@@ -150,7 +120,6 @@ def _output(workspace: Path, index: int) -> Path:
 def _collect(
     source: Path, requests: Sequence[media.RawFrames], workspace: Path
 ) -> media.PreparedFrames:
-    """Read what the decode wrote. Blocking, for a thread."""
     frames = media.PreparedFrames()
     for index, request in enumerate(requests):
         made = _output(workspace, index)
@@ -167,7 +136,6 @@ async def decode_still(
     settings: Settings,
     time_limit: float = TIME_LIMIT_SECONDS,
 ) -> media.PreparedFrames:
-    """Decode `source` once for every ask; `FFmpegError` in the decoder's words if it refused."""
     script = workspace / "graph.txt"
     await asyncio.to_thread(script.write_text, still_graph(requests), encoding="ascii")
     argv = still_args(source, requests, script=script, workspace=workspace, settings=settings)
@@ -191,21 +159,18 @@ def _refusing(source: Path, words: str) -> Iterator[None]:
 
 
 class OnePicture:
-    """Reads one still once for every pass of a task, where more than one ask would read it."""
-
     def __init__(self, content: ContentStore, *, settings: Settings) -> None:
         self._content = content
         self._settings = settings
 
     @contextlib.asynccontextmanager
     async def prepared(self, asset_id: str, passes: Sequence[PlansFrames]) -> AsyncIterator[None]:
-        """Decode the still once for these passes and hand its pixels to everything inside."""
         source, requests = await self._plan(asset_id, passes)
         if source is None or not requests:
             yield
             return
         with timing_hook("identify.decode_kept", asset_id=asset_id, asks=len(requests)):
-            from sift.kernel import media_stills  # the decoders are started where they are used
+            from sift.kernel import media_stills
 
             kept = await media_stills.open_still(source, requests, settings=self._settings)
         if kept is not None:
@@ -224,7 +189,6 @@ class OnePicture:
                     )
             except media.FFmpegError as error:
                 if not refused_for_good(str(error)):
-                    # Each pass reads on its own, as it would have without this.
                     log.warning("ml.pictures.decode_refused", asset_id=asset_id, detail=str(error))
                     yield
                     return

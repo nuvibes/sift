@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tool proxy, driven the way the download tools drive it: CONNECT for https, absolute URIs for
-plain http, a redirect followed by asking again. A local server stands in for the internet; the
-proxy's resolver says which public address a name has, and its dialer sends that address to the
-local server, so what is dialed is exactly what was checked.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +34,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 PUBLIC = "93.184.216.34"
 OTHER_PUBLIC = "93.184.216.35"
 
-#: What each name resolves to, as far as the proxy is told.
 NAMES: dict[str, list[str]] = {
     "media.example.com": [PUBLIC],
     "mixed.example.com": [PUBLIC, "10.0.0.5"],
@@ -50,9 +44,7 @@ NAMES: dict[str, list[str]] = {
 
 
 class _Site(BaseHTTPRequestHandler):
-    """The internet, as far as these tests go."""
-
-    seen: list[str] = []  # noqa: RUF012 (one server per test, reset by the fixture)
+    seen: list[str] = []  # noqa: RUF012
 
     def log_message(self, *_args: Any) -> None:
         return None
@@ -86,7 +78,7 @@ class _Site(BaseHTTPRequestHandler):
 
 class _Quiet(ThreadingHTTPServer):
     def handle_error(self, *_args: Any) -> None:
-        return None  # a test that hangs up on purpose is not an error worth printing
+        return None
 
 
 @pytest.fixture
@@ -101,8 +93,6 @@ def site() -> Iterator[ThreadingHTTPServer]:
 
 
 class _Network:
-    """The proxy's view of the world: names, and where a dial to a public address really lands."""
-
     def __init__(self, site_port: int) -> None:
         self.site_port = site_port
         self.resolved: list[str] = []
@@ -145,7 +135,6 @@ def _credentials(address: str) -> dict[str, str]:
 
 
 def _tunnel(address: str, host: str, port: int) -> http.client.HTTPConnection:
-    """What a tool does for https: CONNECT through the proxy, then speak inside the tunnel."""
     parts = urlsplit(address)
     connection = http.client.HTTPConnection("127.0.0.1", parts.port, timeout=10)
     connection.set_tunnel(host, port, headers=_credentials(address))
@@ -153,15 +142,10 @@ def _tunnel(address: str, host: str, port: int) -> http.client.HTTPConnection:
 
 
 def _opener(address: str) -> urllib.request.OpenerDirector:
-    """What a tool does for plain http: absolute URIs to the proxy, redirects followed."""
     return urllib.request.build_opener(urllib.request.ProxyHandler({"http": address}))
 
 
 def _raw(address: str, data: bytes, *, hang_up: bool = False) -> bytes:
-    """Send exactly `data` to the proxy and read everything it answers.
-
-    `hang_up` closes the sending half once `data` is sent, as a client that gives up does.
-    """
     with socket.create_connection(("127.0.0.1", urlsplit(address).port), timeout=10) as sock:
         sock.sendall(data)
         if hang_up:
@@ -173,8 +157,6 @@ def _raw(address: str, data: bytes, *, hang_up: bool = False) -> bytes:
 
 
 def _listening(address: str) -> bool:
-    """Whether anything still listens at the proxy address. A listening socket accepts a connection
-    immediately whether or not it is served, so a short wait answers it; a refusal here takes longer."""
     try:
         socket.create_connection(("127.0.0.1", urlsplit(address).port), timeout=0.5).close()
     except OSError:
@@ -183,7 +165,6 @@ def _listening(address: str) -> bool:
 
 
 def _settled(proxy: ToolProxy, address: str, connections: int) -> public_net.Traffic:
-    """The run's traffic once `connections` of its connections have closed and been counted."""
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while True:
         traffic = proxy.traffic_of(address)
@@ -191,9 +172,6 @@ def _settled(proxy: ToolProxy, address: str, connections: int) -> public_net.Tra
         if traffic.connections >= connections or time.monotonic() > deadline:
             return traffic
         time.sleep(0.01)
-
-
-# --- the rule -------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -212,7 +190,7 @@ def _settled(proxy: ToolProxy, address: str, connections: int) -> public_net.Tra
         ("fe80::1", False),
         ("fec0::1", False),
         ("feff::1", False),
-        ("0.0.0.0", False),  # noqa: S104 (an address judged, not bound)
+        ("0.0.0.0", False),  # noqa: S104
         ("224.0.0.1", False),
         ("not-an-ip", False),
     ],
@@ -272,14 +250,9 @@ def test_a_refusal_carries_its_reason_beside_a_sentence() -> None:
     assert (str(refused), refused.reason) == ("Sift can't fetch that.", "private_address")
 
 
-# --- direct ---------------------------------------------------------------------------------------
-
-
 def test_what_a_tool_sends_after_a_plain_request_is_drained_and_not_forwarded(
     proxy: ToolProxy, network: _Network
 ) -> None:
-    """A plain-http request with no body is complete at its blank line. Bytes a tool sends after
-    it are read and dropped so the tool is never blocked writing them, and none reach the site."""
     _Site.seen = []
     address = proxy.address_for()
     token = _credentials(address)["Proxy-Authorization"]
@@ -308,9 +281,6 @@ def test_a_connect_to_a_private_address_is_refused_with_403(
 def test_the_proxys_lines_carry_nothing_of_the_download_that_started_it(
     proxy: ToolProxy, network: _Network, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The proxy serves every tool for the life of the process. Its first listener is started by
-    whichever download runs a tool first, and a listener started under that download's log context
-    would name it on every line after, refusals included, for ever."""
     seen: list[dict[str, Any]] = []
 
     def record(kind: str, **fields: Any) -> None:
@@ -444,7 +414,6 @@ def test_what_is_not_a_proxy_request_is_answered_and_nothing_opened(
     status: bytes,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A small limit, so an over-long head arrives whole and the refusal is not raced by a reset.
     monkeypatch.setattr(public_net, "HEAD_LIMIT", 256)
     reply = _raw(proxy.address_for(), head)
     assert reply.split(b" ")[1] == status
@@ -483,12 +452,7 @@ def test_credentials_that_name_no_run_are_still_served_and_counted_nowhere(
     assert traffic is not None and traffic.connections == 0
 
 
-# --- through a tunnel ------------------------------------------------------------------------------
-
-
 class _Upstream:
-    """A tunnel's proxy: records what it was asked, and carries it to the local site."""
-
     def __init__(self, site_port: int) -> None:
         self.site_port = site_port
         self.heads: list[bytes] = []
@@ -535,12 +499,7 @@ class _Upstream:
 
     @staticmethod
     def _pipe(source: socket.socket, sink: socket.socket) -> None:
-        """Carry one direction until its sender is done, then pass that on as a half-close.
-
-        Both sockets are closed only once both directions are done. On Windows, closing a socket
-        that another thread is still waiting to read from resets the connection, and a reset
-        throws away whatever the far end had received and not read yet: a reply cut after its head.
-        """
+        # quirk: Windows resets a connection whose socket is closed while another thread still waits to read from it
         try:
             while chunk := source.recv(65536):
                 sink.sendall(chunk)
@@ -570,7 +529,6 @@ def test_a_tunnelled_connect_is_chained_and_the_name_is_not_resolved_here(
     assert connection.getresponse().read() == b"hello"
     connection.close()
     assert upstream.heads[0].startswith(b"CONNECT media.example.com:443 HTTP/1.1\r\n")
-    # No local lookup: that would tell this machine's resolver which sites the tunnel carries.
     assert network.resolved == [] and network.dialed == []
 
 
@@ -595,8 +553,6 @@ def test_a_tunnelled_connect_to_this_machine_or_a_private_address_is_refused(
 
 
 def test_the_tunnel_stand_in_hands_a_slow_reader_the_whole_reply(upstream: _Upstream) -> None:
-    """The stand-in itself, read late: the reply and the site's hang-up are both in before the
-    first read, which is what a loaded machine does to the proxy reading from it."""
     with socket.create_connection(("127.0.0.1", upstream.port), timeout=10) as raw:
         raw.sendall(
             b"GET http://media.example.com/hello HTTP/1.1\r\nHost: media.example.com\r\n"
@@ -655,9 +611,6 @@ def test_a_tunnel_that_hangs_up_without_answering_is_a_502(proxy: ToolProxy) -> 
     assert reply.startswith(b"HTTP/1.1 502 ")
 
 
-# --- the addresses it hands out --------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "upstream_url",
     ["socks5://127.0.0.1:1080", "http://127.0.0.1", "http://u:p@127.0.0.1:8080", "http://h:x"],
@@ -694,7 +647,7 @@ def test_closing_stops_it_and_the_next_use_starts_it_again(proxy: ToolProxy) -> 
     address = proxy.address_for()
     proxy.close()
     assert not _listening(address)
-    proxy.close()  # a second close has nothing to do
+    proxy.close()
     again = proxy.address_for()
     reply = _raw(again, b"GET http://media.example.com/hello HTTP/1.1\r\n\r\n")
     assert reply.endswith(b"hello")
@@ -714,7 +667,6 @@ def test_closing_ends_a_connection_that_is_open(proxy: ToolProxy) -> None:
 
 
 def test_an_address_is_served_from_the_moment_it_is_handed(proxy: ToolProxy) -> None:
-    """A tool connects the instant it starts; the listener is accepting before its address exists."""
     for _ in range(5):
         address = proxy.address_for()
         reply = _raw(address, b"GET http://media.example.com/hello HTTP/1.1\r\n\r\n")
@@ -726,7 +678,7 @@ def test_an_address_is_served_from_the_moment_it_is_handed(proxy: ToolProxy) -> 
 def test_a_port_that_cannot_be_had_is_said_and_nothing_is_kept(
     proxy: ToolProxy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    proxy.address_for()  # the proxy's thread is running before the bind is refused
+    proxy.address_for()
 
     class _Taken(socket.socket):
         def bind(self, address: Any, /) -> None:
@@ -748,7 +700,6 @@ def test_a_listener_is_had_where_the_operating_system_has_no_exclusive_bind(
 
 
 def test_the_real_resolver_is_asked_and_its_answer_judged(network: _Network) -> None:
-    """With nothing injected: the system resolver, and `localhost` refused for what it resolves to."""
     made = ToolProxy()
     try:
         reply = _raw(made.address_for(), b"CONNECT localhost:80 HTTP/1.1\r\n\r\n")

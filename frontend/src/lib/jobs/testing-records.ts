@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A task's record for a test, from the few facts the test is about: idle and up to date unless
- * something is said. */
 import type { components } from '$lib/api/schema';
 import type { TaskRecord } from './standing';
 
@@ -48,7 +46,6 @@ export function later(why: Schemas['LaterFor'], over: Partial<Schemas['Later']> 
 	return record({ state: 'later', later: { at: 0, why, said: '', folders: [], ...over } });
 }
 
-/** A pass on the page, by its record. */
 export function passOf(
 	label: string,
 	standing: TaskRecord,
@@ -66,7 +63,6 @@ export function passOf(
 	};
 }
 
-/** A chore on the page, by its record. */
 export function choreOf(
 	job_type: string,
 	label: string,
@@ -76,7 +72,6 @@ export function choreOf(
 	return { job_type, label, record: standing, task };
 }
 
-/** What every page draws of the queue, idle but for these facts. */
 export function glanceOf(facts: Partial<Schemas['QueueGlance']> = {}): Schemas['QueueGlance'] {
 	return {
 		importing: { files: 0, asset_id: null, name: null },
@@ -96,7 +91,6 @@ export function glanceOf(facts: Partial<Schemas['QueueGlance']> = {}): Schemas['
 	};
 }
 
-/** The page of the queue as every drawer of tasks reads it, with these passes and chores. */
 export function pageOf(
 	families: Record<string, Schemas['PassView']> = {},
 	housekeeping: Schemas['Chore'][] = []

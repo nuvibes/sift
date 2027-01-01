@@ -1,4 +1,3 @@
-/* The two reads a year's deck makes beside its recap, and keeping its lists as Collections. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepAsCollections, readKeep, readSession, type KeptList } from './kinds';
 

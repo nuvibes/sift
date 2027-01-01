@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading tags off a page: what is found, and that no page can make the reading slow."""
 
 from __future__ import annotations
 
@@ -63,7 +62,6 @@ def test_a_name_with_letters_past_any_wanted_is_not_a_wanted_tag() -> None:
     assert tags("<metaphor name=a><scriptorium>", META | SCRIPT) == []
 
 
-#: Pages that never close what they open, each at the size the readers are given.
 _HOSTILE = (
     '<script type="application/ld+json" ',
     "<meta ",

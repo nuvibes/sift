@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The cryptographic pieces auth is built from: hashing, the key envelope, and session tokens.
-
-The PIN never derives a key: six digits fall offline in no time. The password unlocks the box."""
 
 from __future__ import annotations
 
@@ -26,27 +23,22 @@ from sift.slices.auth.tuning import (
     SESSION_TOKEN_BYTES,
 )
 
-# Domain separators: the wrapping key never equals the login hash, and each AAD binds a purpose.
 _KDF_DOMAIN = b"sift/master-key-wrapping-key/v1"
 _WRAP_AAD = b"sift/master-key-wrap/v1"
 _CODES_AAD = b"sift/sign-in-codes/v1"
 _SECRET_AAD = b"sift/secret/v1"
 
-# A fresh random 96-bit nonce per wrap and seal, so none repeats under a key.
 _NONCE_BYTES = 12
 _MASTER_KEY_BYTES = 32
 
 
 @dataclass(frozen=True, slots=True)
 class Argon2Params:
-    """How costly a hash is. Higher is slower for everyone, attacker included."""
-
     time_cost: int
     memory_cost_kib: int
     parallelism: int
 
     def meets_floor(self) -> bool:
-        """Whether these are at least the minimum this build will hash with."""
         return (
             self.time_cost >= ARGON2_MIN_TIME_COST
             and self.memory_cost_kib >= ARGON2_MIN_MEMORY_KIB
@@ -55,7 +47,6 @@ class Argon2Params:
 
 
 def resolve_argon2_params(total_ram_bytes: int | None) -> Argon2Params:
-    """Hashing parameters for this machine's memory, clamped between the floor and a ceiling."""
     memory = ARGON2_MIN_MEMORY_KIB
     if total_ram_bytes is not None:
         offered_kib = total_ram_bytes // ARGON2_RAM_FRACTION_DENOMINATOR // 1024
@@ -68,8 +59,6 @@ def resolve_argon2_params(total_ram_bytes: int | None) -> Argon2Params:
 
 
 class Hasher:
-    """Argon2id hashing for passwords and PINs; every failure is the same returned False."""
-
     def __init__(self, params: Argon2Params) -> None:
         if not params.meets_floor():
             raise ValueError("argon2 parameters are below the floor this build will hash with")
@@ -88,11 +77,9 @@ class Hasher:
         return self._params
 
     def hash(self, secret: str) -> str:
-        """A self-describing PHC hash string: algorithm, parameters and salt are inside it."""
         return self._hasher.hash(secret)
 
     def verify(self, stored_hash: str, secret: str) -> bool:
-        """Whether the secret matches. False for any mismatch or malformed hash, never a raise."""
         try:
             return self._hasher.verify(stored_hash, secret)
         except (
@@ -103,24 +90,19 @@ class Hasher:
             return False
 
     def dummy_hash(self) -> str:
-        """A throwaway hash for the no-user path, so it costs what a wrong password does."""
         return self._hasher.hash(secrets.token_urlsafe(16))
 
     def needs_rehash(self, stored_hash: str) -> bool:
-        """Whether a stored hash is weaker than now: its faster verify would reveal the user."""
         return self._hasher.check_needs_rehash(stored_hash)
 
 
 @dataclass(frozen=True, slots=True)
 class WrappedKey:
-    """A master key locked with a password-derived key; the salt and nonce are not secret."""
-
     ciphertext: bytes
     nonce: bytes
     salt: bytes
 
 
-# Fixed, not tuned, so a backup restored on a smaller machine still opens.
 WRAPPING_KDF_PARAMS = Argon2Params(
     time_cost=ARGON2_MIN_TIME_COST,
     memory_cost_kib=ARGON2_MIN_MEMORY_KIB,
@@ -129,12 +111,10 @@ WRAPPING_KDF_PARAMS = Argon2Params(
 
 
 def generate_master_key() -> bytes:
-    """A fresh 256-bit key from the OS CSPRNG. This is what actually encrypts the site logins."""
     return secrets.token_bytes(_MASTER_KEY_BYTES)
 
 
 def _wrapping_key(password: str, salt: bytes) -> bytes:
-    """Derive the master key's wrapping key, separate from the login hash. Never from a PIN."""
     return hash_secret_raw(
         secret=_KDF_DOMAIN + password.encode("utf-8"),
         salt=salt,
@@ -147,7 +127,6 @@ def _wrapping_key(password: str, salt: bytes) -> bytes:
 
 
 def wrap_master_key(master_key: bytes, password: str) -> WrappedKey:
-    """Lock a master key with a key derived from the password. Fresh salt and nonce each time."""
     salt = secrets.token_bytes(ARGON2_SALT_LENGTH)
     nonce = secrets.token_bytes(_NONCE_BYTES)
     wrapping_key = _wrapping_key(password, salt)
@@ -156,7 +135,6 @@ def wrap_master_key(master_key: bytes, password: str) -> WrappedKey:
 
 
 def unwrap_master_key(wrapped: WrappedKey, password: str) -> bytes | None:
-    """Recover the master key, or None if the password is wrong or the ciphertext was tampered."""
     wrapping_key = _wrapping_key(password, wrapped.salt)
     try:
         return AESGCM(wrapping_key).decrypt(wrapped.nonce, wrapped.ciphertext, _WRAP_AAD)
@@ -165,7 +143,6 @@ def unwrap_master_key(wrapped: WrappedKey, password: str) -> bytes | None:
 
 
 def seal_for_codes(secret: bytes, password: str) -> WrappedKey:
-    """Lock an authenticator secret under its user's password: a guest has no master key."""
     salt = secrets.token_bytes(ARGON2_SALT_LENGTH)
     nonce = secrets.token_bytes(_NONCE_BYTES)
     ciphertext = AESGCM(_wrapping_key(password, salt)).encrypt(nonce, secret, _CODES_AAD)
@@ -173,7 +150,6 @@ def seal_for_codes(secret: bytes, password: str) -> WrappedKey:
 
 
 def open_for_codes(sealed: WrappedKey, password: str) -> bytes | None:
-    """The authenticator secret, or None where the password does not open it."""
     try:
         return AESGCM(_wrapping_key(password, sealed.salt)).decrypt(
             sealed.nonce, sealed.ciphertext, _CODES_AAD
@@ -187,7 +163,6 @@ def rewrap_master_key(
     old_password: str,
     new_password: str,
 ) -> WrappedKey | None:
-    """Re-lock the same master key under a new password; nothing it protects is re-encrypted."""
     master_key = unwrap_master_key(wrapped, old_password)
     if master_key is None:
         return None
@@ -195,17 +170,14 @@ def rewrap_master_key(
 
 
 def new_token() -> str:
-    """An opaque, unguessable token from the OS CSPRNG. Used for sessions and for CSRF."""
     return secrets.token_urlsafe(SESSION_TOKEN_BYTES)
 
 
 def hash_token(token: str) -> str:
-    """The stored form of a session token: SHA-256, as the token already has 256 bits of entropy."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def tokens_equal(a: str, b: str) -> bool:
-    """Constant-time comparison, as bytes so a hostile non-ASCII header is a plain non-match."""
     return hmac.compare_digest(a.encode("utf-8", "replace"), b.encode("utf-8", "replace"))
 
 
@@ -213,5 +185,4 @@ _CSRF_MESSAGE = b"sift/csrf/v1"
 
 
 def derive_csrf_token(session_token: str) -> str:
-    """A CSRF token bound to one session: an HMAC of its HttpOnly cookie, so nothing is stored."""
     return hmac.new(session_token.encode("utf-8"), _CSRF_MESSAGE, hashlib.sha256).hexdigest()

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""This device's own key, opened at both presses: one that will not open refuses them and says what
-to press, and one lost after the press fails the swap naming the key."""
 
 from __future__ import annotations
 
@@ -30,8 +28,6 @@ from sift.slices.swap.tests.test_session import (
 
 
 class _OtherKey(_Context):
-    """A task whose keys are locked again, or whose key is not the one the device's is under."""
-
     def __init__(self, session_id: str, workspace: Path, key: bytes | None) -> None:
         super().__init__(session_id, workspace)
         self._key = key
@@ -69,7 +65,6 @@ async def test_a_device_key_that_will_not_open_refuses_both_presses_until_the_id
             row = await store.device()
             assert row is not None
             if how == "forgotten":
-                # What a password reset does to every saved key.
                 await secrets.forget(row.key_secret_id)
             else:
                 await store.replace_device(device_id_of(bytes(32)), row.key_secret_id, 1)
@@ -85,7 +80,6 @@ async def test_a_device_key_that_will_not_open_refuses_both_presses_until_the_id
             ) as refused:
                 await press(sessions)
             assert refused.value.field is None
-        # Refused before anything began: no listener asked for, no session, no row.
         assert hoster.target is None and not sessions.any_live()
         assert await database.fetch_all("SELECT id FROM swap_sessions") == []
 
@@ -101,7 +95,6 @@ async def test_a_device_key_that_will_not_open_refuses_both_presses_until_the_id
 @pytest.mark.skipif(not lock.PSK_AVAILABLE, reason="TLS with a key needs CPython 3.13")
 @pytest.mark.parametrize("press", [_start_host, _join])
 async def test_the_first_swap_of_a_library_makes_its_device_key(tmp_path: Path, press: Any) -> None:
-    """No id and no key at all is nothing to refuse."""
     database = await _database(tmp_path / "s.sqlite3")
     sessions = _sessions(database, tmp_path)
     try:

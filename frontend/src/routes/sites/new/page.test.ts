@@ -1,5 +1,3 @@
-/* The page's heading is its last crumb, and Site is a proper word on screen wherever it names
-   the thing: "New site" read as a site in general. */
 import { expect, it } from 'vitest';
 import pageSource from '../[id]/+page.svelte?raw';
 

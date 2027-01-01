@@ -1,17 +1,11 @@
-/*
- * A picture built while the wall is open reaches it on the arrivals bell, and the queue moving
- * alone reads nothing: a wall that re-read on every beat of the queue threw a turned page back.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { arrivals, jobChanges } from '$lib/library/changes.svelte';
 
-/** What the server answers with, and every page read it was asked for. */
 const server = vi.hoisted(() => ({
 	preview: false,
 	reads: 0,
-	/* Tile b's picture token while its clip is refused at every address, or null for no clip. */
 	refusedArt: null as string | null
 }));
 
@@ -64,7 +58,6 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
-/** The browser's own observer, driven by hand. The shape `AssetGrid.arrivals.test.ts` uses. */
 class FakeObserver {
 	static instances: FakeObserver[] = [];
 	#callback: IntersectionObserverCallback;
@@ -97,7 +90,6 @@ class FakeObserver {
 	}
 }
 
-/** Every clip the wall asked the network for. */
 const clips: string[] = [];
 
 let host: HTMLElement;
@@ -119,7 +111,6 @@ beforeEach(() => {
 			return new Response(new Blob(['clip']), { status: 200 });
 		})
 	);
-	// jsdom reports every element as zero wide, and a wall of no width lays out no rows at all.
 	Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
 		configurable: true,
 		get: () => 1200
@@ -158,7 +149,6 @@ async function wall() {
 	server.reads = 0;
 }
 
-/** Bring a tile into view, the way scrolling would. */
 function inView(id: string) {
 	const tile = host.querySelector(`[data-tile-id="${id}"]`);
 	expect(tile, 'the wall drew no tiles, so nothing below could mean anything').not.toBeNull();
@@ -188,7 +178,6 @@ describe('a task finishing while the wall is open', () => {
 		await settle();
 		expect(clips, 'a tile with no clip asked for one').toEqual([]);
 
-		// Generate finished: the clip is on disk and the row now says so.
 		server.preview = true;
 		arrivals.changed();
 		await settle();
@@ -199,10 +188,6 @@ describe('a task finishing while the wall is open', () => {
 });
 
 describe('a clip refused at its address', () => {
-	/*
-	 * A row can say a clip exists while its file answers 404. Every arrival re-reads the page and
-	 * offers the tiles in view their clips again, so a forgotten refusal is asked again each time.
-	 */
 	it('is not asked again on each re-read, and is asked once its token moves', async () => {
 		vi.useFakeTimers();
 		server.refusedArt = 'first';
@@ -223,7 +208,6 @@ describe('a clip refused at its address', () => {
 		expect(server.reads, 'the arrivals never re-read the page').toBeGreaterThan(1);
 		expect(asked(), 'a refused address was asked again on a beat').toHaveLength(1);
 
-		// Rebuilt: the row's picture token moves, so the clip has a new address to ask.
 		server.refusedArt = 'second';
 		arrivals.changed();
 		await settle();

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The library endpoints, against a real application.
-
-What the service decides is proved beside it (`test_libraries.py`). What is proved here is the
-wire: each refusal reaches the page with its own status and its own sentence, a switch is answered
-202 because it is arranged rather than done, and an upload never outlives its request. The
-supervisor is a recorder, so a test that makes a library does not restart the test process.
-"""
 
 from __future__ import annotations
 
@@ -47,8 +40,6 @@ LIBS = "/api/libraries"
 
 
 class Supervisor:
-    """What `sift.kernel.lifecycle` answers: a restart is possible, and asking for one is recorded."""
-
     def __init__(self) -> None:
         self.asked = 0
 
@@ -157,8 +148,6 @@ def test_a_library_is_made_in_the_folder_chosen_for_it(app: TestClient, tmp_path
 
 
 def test_each_refusal_reaches_the_page_with_its_own_status(app: TestClient) -> None:
-    """A name that is not one folder name is the request's fault (422); an id on no list is a 404;
-    a name already taken is a fact about now (409)."""
     assert app.post(LIBS, json={"name": "con"}).status_code == 422
     assert app.post(f"{LIBS}/open", json={"library": "0123456789abcdef0123"}).status_code == 404
     app.post(LIBS, json={"name": "Work"})
@@ -203,7 +192,6 @@ def test_opening_an_older_library_says_its_start_checks_it_first(
 
 
 def _opened_lines(app: TestClient) -> list[str]:
-    """Every "opened a library" line on the Settings feed, as the admin reads it."""
     items = app.get("/api/ledger").json()["items"]
     return [
         "".join(piece["text"] for piece in one["pieces"])
@@ -215,8 +203,6 @@ def _opened_lines(app: TestClient) -> list[str]:
 def test_opening_another_library_says_who_and_from_which_device_in_history(
     app: TestClient, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The switcher on the screen changes what the computer running Sift serves, as the app's own
-    list does, so it writes the same line: the library by its name, and the device it came from."""
     monkeypatch.setattr("sift.kernel.machine_acts.machine_name", lambda: "DESK-ONE")
     app.post(LIBS, json={"name": "Work"})
     work = {one["name"]: one["id"] for one in app.get(LIBS).json()["libraries"]}["Work"]
@@ -237,15 +223,11 @@ def test_opening_the_running_library_writes_no_line(app: TestClient) -> None:
 
 
 def test_a_busy_library_is_a_conflict_and_any_other_backup_refusal_is_the_files_fault() -> None:
-    """Work already running is a fact about now, not about the file; every other backup refusal
-    is about what was sent."""
     assert _refusal(Busy("A backup is running.")).status_code == 409
     assert _refusal(NotABackup("That file isn't a Sift backup.")).status_code == 422
 
 
 def test_an_uploaded_backup_becomes_a_library_and_the_upload_is_not_kept(app: TestClient) -> None:
-    # A backup saved by hand is listed where it went; the file itself is asked for by its name, as
-    # a browser on another device asks for it.
     service = part_of_app(app.app, BACKUP)  # type: ignore[arg-type]
     portal = app.portal
     assert portal is not None
@@ -283,8 +265,6 @@ def test_an_upload_that_is_no_sift_file_is_refused_and_leaves_no_library(app: Te
 def test_a_duplicate_is_planned_then_queued_as_a_task(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The form asks for the plan as it opens; a walk of a large cache never stands between that
-    ask and its answer. Not measured yet is said, then the figures follow."""
     released = threading.Event()
     walked = sizes._measure
 
@@ -345,7 +325,6 @@ def test_a_library_in_the_folder_is_deleted_and_the_list_comes_back_without_it(
         taken.append(folder)
         shutil.rmtree(folder)
 
-    # The bin is the operating system's; here it is a recorder, so nothing leaves the test.
     real = LibrariesService.delete
 
     async def into_the_recorder(self: LibrariesService, library: str, typed: str) -> None:

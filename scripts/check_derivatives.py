@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Make every fixture's derivatives with the shipped ffmpeg and check a file really came out."""
 
 from __future__ import annotations
 
@@ -23,7 +22,6 @@ from sift.slices.media_jobs import ffmpeg
 
 
 async def a_real_sized_still(work: Path, settings: Settings) -> Path:
-    """A photograph of ordinary size, made here: only the image2 demuxer shows the seek fault."""
     source = work / "photograph.jpg"
     await ffmpeg.run(
         [
@@ -46,7 +44,6 @@ async def a_real_sized_still(work: Path, settings: Settings) -> Path:
 
 
 async def an_odd_height_clip(work: Path, settings: Settings) -> Path:
-    """A video of odd height below the preview ceiling, the shape x264 refuses."""
     source = work / "odd-height.webm"
     await ffmpeg.run(
         [
@@ -60,7 +57,6 @@ async def an_odd_height_clip(work: Path, settings: Settings) -> Path:
             "lavfi",
             "-i",
             "testsrc=size=720x405:rate=12:duration=2",
-            # VP9, because x264 will not encode an odd height either.
             "-c:v",
             "libvpx-vp9",
             "-deadline",
@@ -76,7 +72,6 @@ async def an_odd_height_clip(work: Path, settings: Settings) -> Path:
 
 
 async def previewed(source: Path, destination: Path, settings: Settings) -> bool:
-    """Whether a hover clip could be made from this file, by the job's own command."""
     try:
         answer = await ffmpeg.run(ffmpeg.probe_args(source, settings=settings), capture=True)
         probed = ffmpeg.parse_probe(json.loads(answer))
@@ -96,7 +91,6 @@ async def previewed(source: Path, destination: Path, settings: Settings) -> bool
 
 
 async def rendered(source: Path, destination: Path, settings: Settings) -> bool:
-    """Whether asking for this file's still actually produced one."""
     try:
         await ffmpeg.run(
             ffmpeg.thumbnail_args(source, destination, timestamp_ms=0, settings=settings)
@@ -104,14 +98,12 @@ async def rendered(source: Path, destination: Path, settings: Settings) -> bool:
     except Exception as failure:
         print(f"     {type(failure).__name__}: {failure}")
         return False
-    # The check the exit code cannot make: ffmpeg can report success having written nothing.
     return await asyncio.to_thread(lambda: destination.exists() and destination.stat().st_size > 0)
 
 
 async def decodable_form(
     source: Path, checked: IngressResult, work: Path, settings: Settings
 ) -> Path:
-    """The file a derivative job would actually read: an animated WebP is converted first."""
     if checked.media.name != "webp-animated":
         return source
     animation = await webp.inspect(source, settings=settings)
@@ -129,7 +121,6 @@ async def check(corpus: list[Path], settings: Settings, work: Path) -> list[str]
 
     for index, original in enumerate(sources):
         source = original
-        # Only what Sift would ever hold: both halves of the gate.
         try:
             checked = verify_ingress(source, origin=Origin.SCAN, settings=settings)
             await verify_decodable(checked, settings=settings)
@@ -144,7 +135,6 @@ async def check(corpus: list[Path], settings: Settings, work: Path) -> list[str]
             f"{'drew a frame' if ok else 'drew nothing'}"
         )
 
-        # And the moving one, for anything that moves.
         if ok and checked.media.kind is not Kind.IMAGE:
             clip = await previewed(source, work / f"{index}.mp4", settings)
             print(

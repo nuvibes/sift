@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every kind of message has its sentence, and a test that reads it."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from sift.slices.messages.sentences import SENTENCES, sentence_of
 
 HERE = Path(__file__).parent
 
-#: The sentence a sign-in from outside is told in, where its device is not known.
 OUTSIDE = "You signed in from outside your network. If that wasn't you, change your password."
 
 
@@ -20,7 +18,6 @@ def _said(kind: Kind, about: Thing | None, name: str | None) -> str:
 
 
 def test_every_kind_has_a_sentence_and_a_test_that_reads_it() -> None:
-    # The other files: this one names every kind in its sentences' table below.
     others = [path for path in HERE.glob("test_*.py") if path.name != Path(__file__).name]
     tests = "".join(path.read_text("utf-8") for path in others)
     for kind in Kind:

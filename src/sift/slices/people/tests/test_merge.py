@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two people who turn out to be one.
-
-There is no undo, and that is deliberate rather than unfinished: putting a merge back would mean
-recreating a deleted person and then deciding, row by row, which of the survivor's rows had been
-theirs, and a half-accurate undo of an identity is a library that looks correct and is quietly
-wrong. So the guard is BEFORE the fact: the count of what would move is what somebody presses
-against, and the name that goes is written onto the survivor as an also-known-as, so nothing that
-found them before stops finding them.
-
-Two refusals carry as much as the write does. Both halves are resolved through the scoped read
-first: a merge names two ids, and answering about one the vault is concealing would say they are
-there as plainly as showing their page would. And a person cannot be merged into themselves, which
-would otherwise delete them.
-"""
 
 from __future__ import annotations
 
@@ -49,19 +35,12 @@ def _weigh(client: TestClient, losing: str, keeping: str) -> dict[str, object]:
 
 
 def _merge(client: TestClient, losing: str, keeping: str):  # type: ignore[no-untyped-def]
-    """One person folded into another, through the one route there is.
-
-    A set of one is a set: one route, so there is one copy of the sequence of tables a merge
-    moves rather than a pairwise copy beside a set's.
-    """
     return client.post("/api/people/merge", json={"people": [losing], "into": keeping})
 
 
 def test_weighing_counts_what_would_move_and_writes_nothing(
     client: TestClient, library: Library
 ) -> None:
-    """The numbers the confirm screen shows. Counted from the database rather than estimated,
-    because they are the whole guard on an act with no undo."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -73,7 +52,6 @@ def test_weighing_counts_what_would_move_and_writes_nothing(
     assert (weighed["from_name"], weighed["into_name"]) == ("Jane", "Jane Doe")
     assert weighed["files"] == 1
     assert weighed["aliases"] == 1
-    # Nothing moved: both are still there, and the files are still hers.
     assert client.get(f"/api/people/{jane}").status_code == 200
     assert [one["id"] for one in client.get(f"/api/assets/{library.shared}/people").json()] == [
         jane
@@ -103,13 +81,6 @@ def _record(client: TestClient, person_id: str) -> dict[str, object]:
 def test_what_the_one_that_goes_KNEW_is_not_deleted_with_their_row(
     client: TestClient,
 ) -> None:
-    """The half of a person that no table moves.
-
-    Every table that points at somebody moves. Everything a person's record is made of sits on
-    their own row instead, and the row is deleted at the end, so merging somebody who had been
-    looked up into somebody who had not would destroy every fact learned about them, on an
-    operation with no undo and with nothing on screen saying it had happened.
-    """
     sign_in(client)
     known = make_person(client, "Jane")
     bare = make_person(client, "Jane Doe")
@@ -137,12 +108,6 @@ def test_what_the_one_that_goes_KNEW_is_not_deleted_with_their_row(
 def test_what_the_survivor_already_knows_is_never_overwritten(
     client: TestClient,
 ) -> None:
-    """Fill what is blank, never replace what is filled.
-
-    The only rule that cannot lose anything: where both know something the survivor's own answer
-    stands, and where one of them does the library ends up knowing it too. It is also the rule the
-    opinions table follows and the one the look-up sheet states in words.
-    """
     sign_in(client)
     going = make_person(client, "Jane")
     staying = make_person(client, "Jane Doe")
@@ -166,8 +131,6 @@ def test_what_the_survivor_already_knows_is_never_overwritten(
 def test_the_name_that_goes_becomes_an_also_known_as_on_the_survivor(
     client: TestClient,
 ) -> None:
-    """Nothing becomes unfindable. Every search, filename and folder that found them before still
-    does, which is what makes an act with no undo safe enough to offer."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -181,8 +144,6 @@ def test_the_name_that_goes_becomes_an_also_known_as_on_the_survivor(
 def test_a_name_the_survivor_already_answers_to_is_not_written_twice(
     client: TestClient,
 ) -> None:
-    """The survivor's own NAME is not in the alias table, so the unique constraint would not catch
-    it, and an alias that repeats the name it sits under adds nothing and reads as a mistake."""
     sign_in(client)
     lower = make_person(client, "jane doe")
     upper = make_person(client, "Jane Doe")
@@ -222,8 +183,6 @@ def test_the_aliases_of_the_one_that_goes_come_across(client: TestClient) -> Non
 def test_a_file_both_of_them_were_on_is_not_carried_twice(
     client: TestClient, library: Library
 ) -> None:
-    """The row moves onto a join that already has it, so the move has to tolerate the collision:
-    a merge that failed on it would leave the library half-moved."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -238,9 +197,6 @@ def test_a_file_both_of_them_were_on_is_not_carried_twice(
 def test_a_merge_keeps_the_attribution_a_person_made_over_the_one_sift_guessed(
     client: TestClient, library: Library
 ) -> None:
-    """On a file both were on, the survivor's row stands, and with it the survivor's word for
-    how the file got there. Put there by a person under the one going and by Sift under the
-    survivor, the deliberate decision is the one that holds after the merge."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -274,9 +230,6 @@ def test_a_merge_keeps_the_attribution_a_person_made_over_the_one_sift_guessed(
 def test_a_grant_naming_the_person_who_goes_is_forgotten_rather_than_moved(
     client: TestClient, library: Library
 ) -> None:
-    """A grant is a permission somebody set on one specific person. Moving it would hand somebody
-    access to the survivor's whole body of work on the strength of a decision about somebody else.
-    Forgetting only ever removes access, which is the safe direction to be wrong in."""
     guest = sign_in(client, "guest", who="two")
     sign_in(client)
     jane = make_person(client, "Jane")
@@ -291,13 +244,6 @@ def test_a_grant_naming_the_person_who_goes_is_forgotten_rather_than_moved(
 
 
 def test_several_are_folded_into_one_in_a_single_act(client: TestClient, library: Library) -> None:
-    """Three rows somebody noticed were one person, taken together.
-
-    One call rather than one per pair, and that is not an economy. A merge cannot be taken back, so
-    three of them taken as three calls is three chances to stop halfway, and halfway through is a
-    library where one of them is gone, two are still there, and nothing anywhere says which state
-    it is in or how to finish it.
-    """
     sign_in(client)
     keeping = make_person(client, "Jane Doe")
     first = make_person(client, "Jane")
@@ -313,19 +259,11 @@ def test_several_are_folded_into_one_in_a_single_act(client: TestClient, library
     assert client.get(f"/api/people/{first}").status_code == 404
     assert client.get(f"/api/people/{second}").status_code == 404
     assert client.get(f"/api/people/{keeping}").status_code == 200
-    # The survivor was named among the people going and is dropped rather than refused: somebody
-    # selects four rows and then says which of the four to keep, so the whole selection is the
-    # obvious thing to send.
     aliases = {one["alias"] for one in client.get(f"/api/people/{keeping}/aliases").json()}
     assert aliases == {"Jane", "J. Doe"}
 
 
 def test_folding_several_leaves_nothing_half_done(client: TestClient, library: Library) -> None:
-    """Every one of them is resolved before anything is written.
-
-    A set where one id names nobody is refused whole. The alternative (fold the ones that resolve
-    and report the rest) is the half-done library this route exists to make impossible.
-    """
     sign_in(client)
     keeping = make_person(client, "Jane Doe")
     real = make_person(client, "Jane")
@@ -343,8 +281,6 @@ def test_folding_several_leaves_nothing_half_done(client: TestClient, library: L
 
 
 def test_somebody_cannot_be_merged_into_themselves(client: TestClient) -> None:
-    """It would delete them. A 409 rather than a quiet no-op, because the press was a mistake and a
-    screen that says nothing is a screen that leaves somebody expecting a merge."""
     sign_in(client)
     jane = make_person(client, "Jane")
 
@@ -356,8 +292,6 @@ def test_somebody_cannot_be_merged_into_themselves(client: TestClient) -> None:
 
 
 def test_a_merge_naming_somebody_who_is_not_there_is_a_404(client: TestClient) -> None:
-    """And the same answer whichever half is missing, so the route cannot become a way to ask
-    whether somebody exists."""
     sign_in(client)
     jane = make_person(client, "Jane")
 
@@ -372,18 +306,6 @@ def test_a_merge_naming_somebody_who_is_not_there_is_a_404(client: TestClient) -
 
 
 def test_a_merge_naming_somebody_the_vault_is_concealing_is_a_404(client: TestClient) -> None:
-    """The refusal that is not about the id existing, and the one a 404 cannot be mistaken for.
-
-    Both halves are resolved through the SCOPED read before anything moves, and the scoped read is
-    the only thing that knows about the vault: `weigh` reads the database directly and would fold
-    a concealed person in without a word, reporting their name back in the count as it went. An id
-    outlives being vaulted: anybody who saw them before the flag was set still holds one.
-
-    So this is what separates the loop from the refusal underneath it. A merge naming somebody who
-    does not exist is refused twice over, by the loop and again by the weighing, which is why a
-    test using a made-up id proves nothing about the loop at all. This one names somebody who is
-    REALLY THERE and may not be acted on, where the two answers differ.
-    """
     sign_in(client)
     jane = make_person(client, "Jane")
     hidden = make_person(client, "Hidden One", vault=True)
@@ -394,7 +316,6 @@ def test_a_merge_naming_somebody_the_vault_is_concealing_is_a_404(client: TestCl
         == 404
     )
 
-    # And they are still there. A 404 that had already merged them is the worse of the two faults.
     assert _still_there(client, hidden), "the concealed person was folded in and then refused"
 
 
@@ -412,9 +333,6 @@ def test_a_guest_may_neither_weigh_a_merge_nor_take_one(client: TestClient) -> N
 
 
 def test_weighing_a_merge_naming_nobody_answers_with_nothing(client: TestClient) -> None:
-    """A merge whose halves cannot both be found is not a merge that failed: it is one that was
-    never possible. Driven against the function because the route resolves both ids first, which is
-    a different refusal for a different reason."""
     import asyncio
 
     from sift.slices.people.merge import merge_many, weigh
@@ -447,8 +365,6 @@ def test_weighing_a_merge_naming_nobody_answers_with_nothing(client: TestClient)
 def test_the_tables_a_merge_moves_are_read_out_of_the_statements_that_move_them(
     client: TestClient,
 ) -> None:
-    """A list of table names kept beside the statements naming them is a list that drifts the first
-    time somebody adds a table and edits only one of the two."""
     from sift.slices.people.merge import tables_that_move
 
     moved = tables_that_move()
@@ -459,11 +375,6 @@ def test_the_tables_a_merge_moves_are_read_out_of_the_statements_that_move_them(
 
 
 def _still_there(client: TestClient, person_id: str) -> bool:
-    """Whether the row survives, read past the access layer.
-
-    Past it deliberately: the vault is what makes every route answer 404 about this person, so a
-    route is exactly the wrong instrument for asking whether they were deleted.
-    """
     import asyncio
 
     path = db_path(client)
@@ -481,19 +392,12 @@ def _still_there(client: TestClient, person_id: str) -> bool:
 
 
 def _access(database: Database) -> Repository:
-    """A permission layer on the test's own handle: the application's belongs to another loop."""
     return Repository(database, ContentStore(database, get_settings()))
 
 
 def test_weighing_a_set_that_names_only_the_survivor_answers_with_nothing(
     client: TestClient,
 ) -> None:
-    """Not a merge that failed: one that was never possible.
-
-    The whole set is deduplicated and the survivor taken out of it, so naming them twice, or naming
-    only them, leaves nothing to fold in. `None` rather than a Weighed of zeroes: a screen showing
-    "0 files would move" is a confirm button for an act that would delete somebody.
-    """
     import asyncio
 
     from sift.slices.people.merge import weigh_many
@@ -516,8 +420,6 @@ def test_weighing_a_set_that_names_only_the_survivor_answers_with_nothing(
 def test_weighing_a_set_where_one_of_them_is_not_there_answers_with_nothing(
     client: TestClient,
 ) -> None:
-    """One missing id is the whole set unanswerable, not a partial total. A number that quietly
-    left one of the four out is a confirm screen promising less than the press would do."""
     import asyncio
 
     from sift.slices.people.merge import weigh_many
@@ -539,17 +441,6 @@ def test_weighing_a_set_where_one_of_them_is_not_there_answers_with_nothing(
 
 
 def test_a_set_that_cannot_be_finished_is_rolled_back_whole(client: TestClient) -> None:
-    """The transaction boundary, and the reason the refusal RAISES rather than returning.
-
-    Leaving the block by raising is what rolls it back; returning would commit what had been done,
-    and half of four people folded into one is a library where two of them are gone, two are
-    still there, and nothing anywhere says which state it is in or how to finish.
-
-    Driven by making the last removal answer with nothing, which is what a row disappearing between
-    the weighing and the delete would look like. It cannot happen through a route (one writer,
-    one transaction, every id resolved a moment earlier), so the only way to watch the rollback is
-    to arrange the impossible case on purpose.
-    """
     import asyncio
 
     from sift.slices.people import merge as merge_module
@@ -593,21 +484,13 @@ def test_a_set_that_cannot_be_finished_is_rolled_back_whole(client: TestClient) 
     finally:
         merge_module._one_into = real
 
-    # Neither of them went. The first one really was folded in inside the transaction, and the
-    # rollback is what puts it back, which is the whole claim.
     still_here = {
         str(one["id"]) for one in client.get("/api/people", params={"limit": 50}).json()["items"]
     }
     assert {jane, doe, keeper} <= still_here
 
 
-# --- what the sheet says, BY NAME -----------------------------------------------------------------
-
-
 def test_the_weigh_names_what_moves_and_whose_it_was(client: TestClient) -> None:
-    """Counts alone leave the question somebody has in front of a press with no undo unanswered:
-    WHICH username, on which Site, and WHAT field, filled with what. A sheet saying only "1
-    username they post from moves too" and "1 field is filled in" says nothing more."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -646,10 +529,6 @@ def test_the_weigh_names_what_moves_and_whose_it_was(client: TestClient) -> None
 def test_the_weigh_names_exactly_the_boxes_the_merge_then_fills(
     client: TestClient, library: Library
 ) -> None:
-    """The fill is spelled twice (the statement that writes it and the list the weigh reads), and
-    this holds the two together: every record column filled on the one going, and the weigh must
-    name precisely the columns the merge then changed on the one kept. A column added to one and
-    not the other is a fact that moves without the sheet saying so, or a line about nothing."""
     from sift.slices.people.merge import _RECORD_COLUMNS
 
     sign_in(client)
@@ -670,12 +549,12 @@ def test_the_weigh_names_exactly_the_boxes_the_merge_then_fills(
         ],
     )
     wanted = ", ".join([*columns, "cover_asset_id"])
-    before = read(db_path(client), f"SELECT {wanted} FROM people WHERE id = ?", (keeping,))[0]  # noqa: S608 (column names from the module's own literal list)
+    before = read(db_path(client), f"SELECT {wanted} FROM people WHERE id = ?", (keeping,))[0]  # noqa: S608
 
     weighed = _weigh(client, going, keeping)
     assert _merge(client, going, keeping).status_code == 200
 
-    after = read(db_path(client), f"SELECT {wanted} FROM people WHERE id = ?", (keeping,))[0]  # noqa: S608 (as above)
+    after = read(db_path(client), f"SELECT {wanted} FROM people WHERE id = ?", (keeping,))[0]  # noqa: S608
     changed = {column for column in before if before[column] != after[column]}
     key_of = {key: column for column, key in _RECORD_COLUMNS} | {"cover": "cover_asset_id"}
     named = {key_of[str(one["key"])] for one in weighed["filled"]}  # type: ignore[attr-defined]
@@ -683,7 +562,6 @@ def test_the_weigh_names_exactly_the_boxes_the_merge_then_fills(
     assert weighed["facts"] == len(changed)
     height = next(one for one in weighed["filled"] if one["key"] == "height_cm")  # type: ignore[attr-defined]
     assert height["value"] == "170 cm"
-    # A list is said as a list, not as the JSON text it is stored as.
     pierced = next(one for one in weighed["filled"] if one["key"] == "piercings")  # type: ignore[attr-defined]
     assert pierced["value"] == "ring, stud"
 
@@ -691,9 +569,6 @@ def test_the_weigh_names_exactly_the_boxes_the_merge_then_fills(
 def test_where_two_going_know_the_same_thing_the_first_named_fills_it_once(
     client: TestClient,
 ) -> None:
-    """The fill goes left to right and leaves a box alone once it holds something, so of two people
-    going who both know a birthdate the FIRST one named fills it and the second is never read. The
-    weigh must not add each pair's gain up separately and count that one box twice."""
     sign_in(client)
     keeping = make_person(client, "Jane Doe")
     first = make_person(client, "Jane")
@@ -712,13 +587,7 @@ def test_where_two_going_know_the_same_thing_the_first_named_fills_it_once(
     ]
 
 
-# --- what a merge TELLS, and what its record keeps ------------------------------------------------
-
-
 def test_every_table_naming_a_person_is_one_this_merge_touches(client: TestClient) -> None:
-    """Read from the SCHEMA rather than from a list somebody maintains: the check the header of
-    `merge.py` names. A table pointing at a person and named nowhere in the list
-    cascades away with whoever went."""
     from sift.slices.people.merge import tables_that_move
 
     naming_a_person = {
@@ -740,10 +609,6 @@ def test_every_table_naming_a_person_is_one_this_merge_touches(client: TestClien
 def test_a_merge_forgets_that_either_ones_starter_pictures_were_refused(
     client: TestClient,
 ) -> None:
-    """The note keeps a person out of the starter count because every stash-box picture OF THEM was
-    refused. The survivor now holds both people's box records, so neither note is about the person
-    who is left. Moved onto the survivor, the one going would keep their own untried pictures out
-    of the count."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -767,8 +632,6 @@ def test_a_merge_forgets_that_either_ones_starter_pictures_were_refused(
 def test_a_merge_carries_the_group_proposals_to_the_survivor(
     client: TestClient, library: Library
 ) -> None:
-    """A folder's proposal that a face group is the person going becomes the survivor's, so the
-    may-be card is still asked; one already made for the survivor on the same group wins."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -804,9 +667,6 @@ def test_a_merge_carries_the_group_proposals_to_the_survivor(
 
 
 def test_a_merge_carries_who_is_somebody_else_to_the_survivor(client: TestClient) -> None:
-    """Somebody answered to be a different person from the one going stays different from the
-    survivor. An answer the survivor already holds is kept once, and one about the two of them,
-    which the merge overrules, goes."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -847,9 +707,6 @@ def test_a_merge_carries_who_is_somebody_else_to_the_survivor(client: TestClient
 def test_a_merge_carries_a_folder_taken_back_to_the_survivor(
     client: TestClient, library: Library
 ) -> None:
-    """A folder taken back from the person going stays taken back from the survivor, and one taken
-    back from both is kept once: left behind, the refusal would cascade away with them and the
-    next folder pass would file the folder under the survivor again."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -891,8 +748,6 @@ def test_a_merge_carries_a_folder_taken_back_to_the_survivor(
 def test_a_merge_carries_the_remembered_refusals_to_the_survivor(
     client: TestClient, library: Library
 ) -> None:
-    """A face refused as the person going stays refused as the survivor: left behind, the
-    refusal would cascade away with them and the same face would be offered again."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -913,15 +768,7 @@ def test_a_merge_carries_the_remembered_refusals_to_the_survivor(
 
 
 def test_a_merge_tells_every_screen_once_it_has_landed(client: TestClient) -> None:
-    """THE MERGED PERSON MUST NOT STAY ON THE WALL UNTIL THE PAGE IS RELOADED.
-
-    The announcement from forgetting the grants of the person going commits BEFORE the merge's
-    transaction opens, so a screen re-reading on it alone could draw the person as still there,
-    and never be told again. The property is about timing, so it is measured at the moment of
-    telling: some announcement that the library moved has to be delivered when the person going is
-    already gone.
-    """
-    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the bus is told at a moment only the driver can observe)
+    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 
     from sift.kernel import changes
 
@@ -959,12 +806,6 @@ def _ledger(client: TestClient, statements: list[tuple[str, tuple[object, ...]]]
 def test_the_record_follows_the_person_going_with_the_name_they_had(
     client: TestClient, library: Library
 ) -> None:
-    """An event outlives its subject and names it by a SNAPSHOT. A merge is not a deletion: the
-    person going turned out to be the survivor, so the ID follows them and the NAME stays what it
-    was. Left behind, every event about them would be unreachable (their page answers 404), and a
-    file whose History named them would draw the name with nowhere to go. A row that never wrote a
-    name down is given the one they had, never the survivor's, which is what reading it live would
-    say."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -972,7 +813,6 @@ def test_the_record_follows_the_person_going_with_the_name_they_had(
     _ledger(
         client,
         [
-            # An act ABOUT the person going, with a snapshot and one without.
             (
                 "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
                 " verb, actor_kind) VALUES (?, 'ledger', '', '', '', 1, 'edited', 'sift')",
@@ -993,7 +833,6 @@ def test_the_record_follows_the_person_going_with_the_name_they_had(
                 " VALUES (?, 'person', ?, NULL)",
                 (nameless, jane),
             ),
-            # An act on a FILE done WITH them: the file's History names them.
             (
                 "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
                 " verb, actor_kind, object_kind, object_id, object_name)"
@@ -1005,7 +844,6 @@ def test_the_record_follows_the_person_going_with_the_name_they_had(
                 " VALUES (?, 'asset', ?, NULL)",
                 (named, library.shared),
             ),
-            # What a stash-box was asked about them, and what it could not decide.
             (
                 "INSERT INTO enrichment_runs (id, subject, local_id, box_id, at, automatic)"
                 " VALUES (?, 'person', ?, 'some-box', 5, 0)",
@@ -1043,8 +881,6 @@ def test_the_record_follows_the_person_going_with_the_name_they_had(
 
 
 def test_the_merge_event_says_what_came_over(client: TestClient, library: Library) -> None:
-    """The confirm sheet counted what would move and was gone once the button was pressed; nothing
-    else wrote those numbers down. So the `merged` event carries them, per person going."""
 
     sign_in(client)
     jane = make_person(client, "Jane")
@@ -1070,7 +906,6 @@ def test_the_merge_event_says_what_came_over(client: TestClient, library: Librar
 def test_a_merge_counts_only_the_files_the_one_kept_gained(
     client: TestClient, library: Library
 ) -> None:
-    """A file they were both on, or that came with the one folded in before, is not brought again."""
     sign_in(client)
     kept, first, second = (make_person(client, name) for name in ("Jane Doe", "Jane", "J. Doe"))
     assign(client, [library.shared], [kept, first, second])
@@ -1094,13 +929,6 @@ def test_a_merge_counts_only_the_files_the_one_kept_gained(
 def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
     client: TestClient, library: Library
 ) -> None:
-    """THE SURVIVOR'S HISTORY, read over HTTP after a merge.
-
-    "You merged Jane into Jane Doe" says what came over as well as that it happened, folded the way
-    an edit and a box's fill are. And every act about Jane is re-pointed at the survivor with
-    Jane's name kept, so "Edited the birthdate" on Jane Doe's page says whose it was rather than
-    reading as Jane Doe's own act.
-    """
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -1118,7 +946,6 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
         one["what"] for one in events if one["what"].endswith(", when Jane Doe was called Jane")
     ]
     assert theirs, [one["what"] for one in events]
-    # The survivor's own acts are never said as somebody else's.
     assert not [
         one for one in events if one["what"].endswith(", when Jane Doe was called Jane Doe")
     ]
@@ -1127,10 +954,6 @@ def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
 def test_what_came_over_is_named_five_and_then_counted(
     client: TestClient, library: Library
 ) -> None:
-    """ "Brought over 7 other names" alone says how many and never which, and once the rows are on
-    the survivor nothing tells hers from Jane's. So the merge writes the names down as it moves
-    them, and the fold names them: five, then "and N more". A tag they both carry did not come
-    over."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -1176,8 +999,6 @@ def test_what_came_over_is_named_five_and_then_counted(
 def test_the_blanks_and_what_each_brings_answer_nothing_for_somebody_who_is_not_there(
     client: TestClient,
 ) -> None:
-    """The two reads a merge makes before it writes, asked about an id that names nobody: no
-    answer rather than an empty one, which a sheet would draw as "nothing is filled in"."""
     import asyncio
 
     from sift.slices.people.merge import _filled, _what_each_brings
@@ -1204,8 +1025,6 @@ def test_the_blanks_and_what_each_brings_answer_nothing_for_somebody_who_is_not_
 def test_the_cover_is_named_as_coming_over_only_onto_somebody_who_has_none(
     client: TestClient, library: Library
 ) -> None:
-    """The cover moves as one thing onto a survivor with none. Onto one that has their own it moves
-    nowhere, and the sheet does not say it does."""
     sign_in(client)
     going = make_person(client, "Jane")
     keeping = make_person(client, "Jane Doe")
@@ -1236,8 +1055,6 @@ def test_the_cover_is_named_as_coming_over_only_onto_somebody_who_has_none(
 def test_a_list_of_names_is_said_as_a_list_and_anything_else_as_stored(
     stored: str, said: str
 ) -> None:
-    """A list of names is stored as JSON text; the sheet says the names. A value from before the
-    field held a list is said exactly as it was written rather than dropped."""
     from sift.kernel.records import Kind as RecordKind
     from sift.slices.people.merge import fill_value
 
@@ -1255,8 +1072,6 @@ def test_a_value_too_long_for_its_line_is_cut_with_an_ellipsis() -> None:
 
 
 def test_a_download_kept_for_the_person_going_follows_them(client: TestClient) -> None:
-    """A download keeps the person it was for by id. Left behind by a merge, the key would empty
-    the row (`ON DELETE SET NULL`) and the download would stop saying whose it was."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -1280,14 +1095,9 @@ def test_a_download_kept_for_the_person_going_follows_them(client: TestClient) -
 def test_a_cover_nobody_chose_is_not_carried_and_the_survivor_gets_its_own(
     client: TestClient, library: Library
 ) -> None:
-    """The rule's pick for the person going (their first file's picture) is not a choice. Carried,
-    it would arrive as a chosen cover the rule may never replace, and the merge would say "cover
-    picture filled in" about a choice nobody made. The survivor is given its own by the rule, from
-    the files it holds afterwards, and it is still the rule's."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
-    # A default cover is a picture, and the library's files are videos.
     write(
         db_path(client),
         [("UPDATE assets SET media_type = 'image' WHERE id = ?", (library.shared,))],
@@ -1316,8 +1126,6 @@ def test_a_cover_nobody_chose_is_not_carried_and_the_survivor_gets_its_own(
 
 
 def test_a_cover_somebody_chose_is_carried_and_said(client: TestClient, library: Library) -> None:
-    """The other half: a picture the person going was GIVEN by somebody comes over as theirs, and
-    the merge says so."""
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -1326,7 +1134,6 @@ def test_a_cover_somebody_chose_is_carried_and_said(client: TestClient, library:
         [("UPDATE assets SET media_type = 'image' WHERE id = ?", (library.shared,))],
     )
     assign(client, [library.shared], [jane])
-    # Chosen: the cover stands and the rule's mark is gone, which is what choosing writes.
     write(
         db_path(client),
         [("UPDATE people SET cover_by_default = NULL WHERE id = ?", (jane,))],

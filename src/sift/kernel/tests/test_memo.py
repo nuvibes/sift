@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The answer memo: kept under the mark it was computed at, bounded by count."""
 
 from __future__ import annotations
 
@@ -13,8 +12,6 @@ pytestmark = pytest.mark.unit
 
 
 class _Counting:
-    """Something to compute, which remembers how often it was asked."""
-
     def __init__(self) -> None:
         self.asked = 0
 
@@ -45,7 +42,6 @@ async def test_a_moved_mark_is_a_different_library_and_is_computed_again() -> No
 
 
 async def test_with_no_mark_nothing_is_kept() -> None:
-    """Nothing is announcing, so nothing could ever say the answer went stale."""
     memo: MarkedMemo[int] = MarkedMemo()
     compute = _Counting()
 
@@ -56,13 +52,12 @@ async def test_with_no_mark_nothing_is_kept() -> None:
 
 
 async def test_the_oldest_answer_goes_when_more_are_kept_than_the_bound() -> None:
-    """Bounded by count, and the count is what was least recently asked for."""
     memo: MarkedMemo[int] = MarkedMemo(kept=2)
     compute = _Counting()
 
     await memo.get("a", "m1", compute)
     await memo.get("b", "m1", compute)
-    await memo.get("a", "m1", compute)  # asked again, so `b` is now the oldest
+    await memo.get("a", "m1", compute)
     await memo.get("c", "m1", compute)
 
     assert compute.asked == 3
@@ -71,8 +66,6 @@ async def test_the_oldest_answer_goes_when_more_are_kept_than_the_bound() -> Non
 
 
 class _Slow:
-    """A computation that waits to be let go, counting how often it started."""
-
     def __init__(self, *, fails: bool = False) -> None:
         self.started = 0
         self.go = asyncio.Event()
@@ -155,8 +148,6 @@ async def test_forgetting_throws_every_answer_away() -> None:
 
 
 class _Clock:
-    """A clock a test moves by hand."""
-
     def __init__(self) -> None:
         self.now = 100.0
 

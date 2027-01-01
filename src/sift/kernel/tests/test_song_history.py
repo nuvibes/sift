@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A song Sift named, in the feed: one settle's spread is ONE line, and only one settle's.
-
-The music build writes one act per file it names (`identity.seed_music_on`): the unit of Undo is the
-file, and each file's own History needs its own line. The feed is the reader that wants the press,
-and a spread is one: "Sift named the song Blue on 2 files, from the same music as solo.mp4",
-with the files under "Show each" and the file it came from linked in the sentence.
-
-The fold is keyed by the song and by what it was named from (`history_events._FOLD_KEY`), and the
-second half of these tests is why: a Run now pairs file after file seconds apart, and a Site's
-downloads land a minute apart, so a key that left either out would fold one song's line over acts
-that named another song, or named it from another file.
-"""
 
 from __future__ import annotations
 
@@ -33,12 +21,10 @@ from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.anyio
 
-#: The receipts' queue the spread writes under (`slices/music/names.QUEUE`).
 NAMES_QUEUE = "music_names"
 
 
 async def _shared(database: Database, world: World, song: str, *to: str) -> None:
-    """One settle's spread, as `names.SongNames._give` writes it: each file named after `solo`."""
     async with database.write() as connection:
         for asset_id in to:
             assert await seed_music_on(
@@ -67,7 +53,6 @@ async def test_one_settle_s_spread_is_one_line_that_says_the_song_and_where_it_c
     assert press.folded == 2
     assert [(one.kind, one.id) for one in press.objects] == [("asset", world.solo)]
     assert {one.id for one in press.subjects} == {world.twin, world.loose}
-    # Undo all reaches both receipts, each through its own queue's reverser.
     members = await press_of(temp_db, actors.admin, press.event.id)
     assert sorted(queue for _one, queue in members) == [NAMES_QUEUE, NAMES_QUEUE]
 
@@ -89,7 +74,6 @@ async def test_one_settle_s_spread_is_one_line_that_says_the_song_and_where_it_c
 async def test_another_song_from_the_same_page_in_the_same_minute_is_another_line(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """Two songs from one Site's page a moment apart are two lines; the same song from it is one."""
     page = Object(kind="site", id=world.site, name="Studio")
     async with temp_db.write() as connection:
         for asset_id, song in ((world.solo, "Blue"), (world.twin, "Green")):
@@ -108,8 +92,6 @@ async def test_another_song_from_the_same_page_in_the_same_minute_is_another_lin
 async def test_the_same_song_shared_from_another_file_is_another_line(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """Two settles a second apart, one song, two files it came from: two lines, each naming its
-    own. AcoustID's names are never folded with a shared one."""
     await _shared(temp_db, world, "Blue", world.twin)
     async with temp_db.write() as connection:
         assert await seed_music_on(
@@ -124,7 +106,6 @@ async def test_the_same_song_shared_from_another_file_is_another_line(
     assert sorted(one.folded for one in presses) == [1, 1]
     assert {one.event.object.id for one in presses if one.event.object} == {world.solo, world.twin}
 
-    # The file taken off its song by hand (the one door), so AcoustID may name it again.
     async with temp_db.write() as connection:
         await songs.choose(connection, world.loose, None, made=songs.UNSAID)
     async with temp_db.write() as connection:
@@ -136,8 +117,6 @@ async def test_the_same_song_shared_from_another_file_is_another_line(
 async def test_the_file_a_song_was_shared_from_says_each_song_s_spread_once(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Read from the file the names came from, one settle's receipts are one act: one line naming
-    every file it reached. Another song given from the same file is another act and another line."""
     await _shared(temp_db, world, "Blue", world.twin, world.loose)
 
     def given(thread: Sequence[Event]) -> list[Event]:

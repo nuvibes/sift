@@ -1,4 +1,3 @@
-/* A file dragged off the stage into another application, where the stage has one to give. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import MediaStage from './MediaStage.svelte';

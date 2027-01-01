@@ -1,10 +1,3 @@
-/*
- * The record of sitting in front of a wall: the session's two reports, and every cell's piece.
- *
- * What is asserted is what the client SAYS: the server keeps it (`theater/sessions.py`, and
- * `plays` for the cells), and its own tests say what it does with it.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { api } from '$lib/api/client';
 import { BEAT_EVERY_MS, TheaterSession } from './session';
@@ -34,7 +27,6 @@ function sent(): Array<{ path: string; body: Record<string, unknown>; keepalive?
 	});
 }
 
-/** What was said, without the beats an open wall sends beside it. */
 function reports() {
 	return post.mock.calls.filter((call) => call[0] !== '/theater/watching');
 }
@@ -104,13 +96,11 @@ describe('a Theater session', () => {
 			cells: 4,
 			arrangement: 'a-saved-wall',
 			sources: FACTS.sources,
-			// Different files, not appearances: the same file twice is one.
 			files: 2
 		});
 	});
 
 	it('is recorded at the ceiling rather than refused when left open past it', async () => {
-		/* A refusal on a keepalive nobody reads would lose the whole session. */
 		const session = new TheaterSession();
 		clock += 30 * 24 * 60 * 60 * 1000;
 
@@ -153,7 +143,6 @@ describe('a cell reporting what it showed', () => {
 			theater_session: 'an-evening',
 			position_ms: null
 		});
-		// The second piece of the same sitting says the first went, so it is one view and one row.
 		expect(second.body).toMatchObject({ watch_ms: 2_000, already_reported_ms: 4_000 });
 		expect(first.keepalive).toBe(true);
 	});

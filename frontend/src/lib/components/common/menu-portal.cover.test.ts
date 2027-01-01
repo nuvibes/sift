@@ -13,10 +13,8 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-/** What the row's Close would do. */
 let closes: () => void;
 
-/** A row that notes where it was told to draw its flyout. */
 function row(told: (where: Element | null | undefined) => void) {
 	return createRawSnippet(() => ({
 		render: () => '<p class="row">a row</p>',

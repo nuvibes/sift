@@ -1,13 +1,3 @@
-/*
- * The Remote, the phone's screen for driving what plays at the desk.
- *
- * What would be silent if it broke: an empty list drawn as a blank page, the chooser offering a
- * screen that is not there or driving another than the one picked, a Hidden file named, a quiet screen still pressable, a transport press
- * live for a verb its screen never offered (which the server refuses), a bar or drawer that rearranges
- * instead of dimming, a toggle sent as a flip rather than the state wanted, a choice sent as
- * anything but its place in the screen's own list, a wall's bar, cells or drawer missing, a
- * scrubber under Every cell that moves one cell, and a drawer that is not folded until opened.
- */
 import { pressWithMouse } from '../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -22,7 +12,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 
 const mocked = vi.mocked(api);
 
-/* The chooser's primitive captures the pointer, which jsdom does not implement. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -44,7 +33,6 @@ const PLAYER = [
 	'player.mute'
 ] as const;
 
-/** What a screen says about its drawer and lists when it has none. */
 const NOTHING_MORE = {
 	repeat: null,
 	shuffle: null,
@@ -159,14 +147,12 @@ async function draw(screens: ScreenOut[]): Promise<HTMLElement> {
 	return host;
 }
 
-/** The fold the drawer sits under, by the words on its press. */
 function fold(root: HTMLElement): HTMLButtonElement | undefined {
 	return [...root.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((button) =>
 		button.textContent?.includes(COPY.drawer)
 	);
 }
 
-/** The card for these screens, with the drawer's fold opened, as a thumb opens it. */
 async function open(...screens: ScreenOut[]): Promise<HTMLElement> {
 	const root = await draw(screens);
 	const press = fold(root);
@@ -177,7 +163,6 @@ async function open(...screens: ScreenOut[]): Promise<HTMLElement> {
 	return root;
 }
 
-/** The glyph-only controls, by the names they say out loud. */
 function labels(root: HTMLElement): string[] {
 	return [...root.querySelectorAll('.row button')]
 		.map((button) => button.getAttribute('aria-label') ?? '')
@@ -191,7 +176,6 @@ function press(root: HTMLElement, label: string): void {
 	flushSync();
 }
 
-/** A press in a bar or a drawer, found by the word under its glyph. */
 function worded(root: ParentNode, word: string): HTMLButtonElement {
 	const found = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
 		(button) => button.querySelector('.label')?.textContent?.trim() === word
@@ -200,7 +184,6 @@ function worded(root: ParentNode, word: string): HTMLButtonElement {
 	return found;
 }
 
-/** A drawer's words, in its order, each with whether it can be pressed. */
 function drawer(root: HTMLElement): [string, boolean][] {
 	const group = root.querySelector(`[role="group"][aria-label="${COPY.drawer}"]`);
 	return [...(group?.querySelectorAll<HTMLButtonElement>('button') ?? [])].map((button) => [
@@ -209,7 +192,6 @@ function drawer(root: HTMLElement): [string, boolean][] {
 	]);
 }
 
-/** Open a menu: the library opens on pointerdown, not on click. */
 function openMenu(button: HTMLElement): void {
 	button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
@@ -225,7 +207,6 @@ function menuRow(label: string): HTMLElement {
 	return row;
 }
 
-/** Every command sent, as the screen it went to and what it asked. */
 function sent(): [string, unknown][] {
 	return mocked.post.mock.calls.map(([path, options]) => [
 		path.replace('/remote/screens/', '').replace('/commands', ''),
@@ -389,7 +370,6 @@ describe('the Remote screen', () => {
 		expect(sent()).toEqual([['screen-desk', { action: 'player.quality', value: 1 }]]);
 	});
 
-	/** A thumb on a slider: each value as it is dragged past, then where it is let go. */
 	function dragged(root: HTMLElement, label: string, past: number[], letGo: number): void {
 		const slider = root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 		for (const value of past) {
@@ -544,7 +524,6 @@ describe('the Remote screen', () => {
 		);
 		const none = await draw([]);
 		expect(none.querySelector('.holding-back')?.textContent).toBe(COPY.notOffering);
-		// The empty state's own sentence, in its column, and not a second line under it.
 		expect(none.querySelector('.holding-back')?.closest('.empty')).not.toBeNull();
 		expect(none.textContent).not.toContain(COPY.empty);
 		expect(COPY.notOffering).toBe(
@@ -584,7 +563,6 @@ describe('the Remote screen', () => {
 		expect(slider?.disabled).toBe(true);
 		expect(root.querySelector('.times')?.textContent?.trim()).toBe(COPY.positionOfEvery);
 
-		// One cell chosen: the same scrubber, live, over that cell's own times.
 		unmount(drawn!);
 		host!.remove();
 		const one = await open(
@@ -692,8 +670,6 @@ describe('the Remote screen', () => {
 	});
 
 	it('says only whether it plays when the list names no file', async () => {
-		/* No file is both "nothing loaded" and "a file this phone cannot reach": the page guesses
-		   neither. */
 		const root = await open(aScreen({ file: null, playing: false }));
 
 		expect(root.querySelector('section h2, section h3')?.textContent?.trim()).toBe(COPY.paused);

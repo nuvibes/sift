@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The docs site's gates, held to the faults they exist to catch.
-
-`scripts/check_docs.py` runs them over the real site; these tests plant one fault each and show it
-refused, and read the client's declarations the way the generator does, so a declaration that
-moves out of the reader's reach is a red here rather than an empty page there.
-"""
 
 from __future__ import annotations
 
@@ -121,7 +115,6 @@ def _declared(css: str) -> dict[str, str]:
 
 
 def test_the_site_wears_the_apps_default_theme() -> None:
-    """Every app primitive the docs stylesheet copies holds the app's default base and accent."""
     app = (ROOT / "frontend" / "src" / "app.css").read_text(encoding="utf-8")
     defaults: dict[str, str] = {}
     for head in (":root,\n[data-base='midnight'] {", ":root,\n[data-accent='blue'] {"):
@@ -137,7 +130,6 @@ def test_the_site_wears_the_apps_default_theme() -> None:
 
 
 def test_the_vocabulary_offers_the_docs_the_screens_word() -> None:
-    """The docs say "this device" where the reader is on it, as the screen does."""
     loose, _ = docs_vale_rules.swaps(
         {
             "wrong_words": [

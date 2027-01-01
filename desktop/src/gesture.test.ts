@@ -1,5 +1,3 @@
-/* Presses in a window, as the main process sees them. */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,7 +10,6 @@ import {
 	type InputSource
 } from './gesture';
 
-/** A window's contents in the one way this module uses them: an `input-event` to listen to. */
 function contents(): InputSource & {
 	fire(type: string, keyCode?: string): void;
 } {
@@ -41,7 +38,6 @@ describe('a press', () => {
 		}
 	);
 
-	/* Hovering, scrolling and letting go are not somebody asking for anything. */
 	it.each(['mouseMove', 'mouseWheel', 'mouseUp', 'keyUp', 'mouseEnter'])(
 		'does not count for %s',
 		(type) => {
@@ -71,12 +67,10 @@ describe('a press', () => {
 		expect(takeGesture(window, 1001 + GESTURE_WINDOW_MS)).toBe(false);
 	});
 
-	/* A window nobody watched has no presses, so a wiring mistake refuses rather than allows. */
 	it('is never found in a window nobody watched', () => {
 		expect(takeGesture({})).toBe(false);
 	});
 
-	/* What a button needs: a click or a tap, or Enter or Space; typing a letter is not one. */
 	it.each([
 		['mouseDown', undefined],
 		['gestureTap', undefined],

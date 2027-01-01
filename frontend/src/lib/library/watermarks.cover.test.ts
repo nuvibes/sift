@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What each press about reading watermarks asks of the server. */
 import { expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A ranking made before the read holds only the asker's files, and the vault's only while open."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _library(db: Database) -> None:
-    """Three files: one shared with the guest, one not, one the guest shut in their vault."""
     await db.initialize_schema()
     async with db.write() as c:
         for root in ("theirs", "mine"):

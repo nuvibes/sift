@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stores that cannot be cascaded, and the promise that they are cleared anyway.
-
-The mechanics are checked against fakes: one owner per table, a failing store does not stop the
-others, an empty set asks nothing. The promise is checked against a real asset removed the way the
-application removes one, with the index looked in afterwards: a declaration is only a claim.
-"""
 
 from __future__ import annotations
 
@@ -13,8 +7,6 @@ from collections.abc import Iterator, Sequence
 import pytest
 from structlog.testing import capture_logs
 
-# Imported for `workbench_decisions`, which this door writes to: `initialize_schema()` creates only
-# what is registered.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import forgetting
 from sift.kernel.access import Repository, index_assets
@@ -35,7 +27,6 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def own_registry() -> Iterator[None]:
-    """A registry this test can write into, restored afterwards: it is process-global."""
     saved = dict(forgetting._REGISTERED)
     try:
         yield None
@@ -45,8 +36,6 @@ def own_registry() -> Iterator[None]:
 
 
 class Fake:
-    """A store that records what it was asked to let go of."""
-
     def __init__(self, name: str, tables: tuple[str, ...], *, cleared: int = 1) -> None:
         self.name = name
         self.tables = tables
@@ -54,7 +43,6 @@ class Fake:
         self.asked: list[tuple[str, ...]] = []
 
     def __call__(self, database: Database) -> Fake:
-        """Its own builder: a registered builder is handed the handle and answers with the store."""
         return self
 
     async def forget(self, asset_ids: Sequence[str]) -> int:
@@ -67,11 +55,7 @@ class Broken(Fake):
         raise RuntimeError("the index is on a drive that is not there")
 
 
-# --- the mechanics
-
-
 def test_a_name_cannot_be_claimed_twice(own_registry: None) -> None:
-    """A name cannot be claimed twice: two owners of one store's clearing is worse than none."""
     register_forgetting("one", ("first_table",), Fake("one", ("first_table",)))
 
     with pytest.raises(ValueError, match="already registered"):
@@ -79,7 +63,6 @@ def test_a_name_cannot_be_claimed_twice(own_registry: None) -> None:
 
 
 def test_a_table_cannot_have_two_owners(own_registry: None) -> None:
-    """A table cannot have two owners, or the gate reports it covered with neither reliable."""
     register_forgetting("first", ("shared_table",), Fake("first", ("shared_table",)))
 
     with pytest.raises(ValueError, match="already cleared by 'first'"):
@@ -87,7 +70,6 @@ def test_a_table_cannot_have_two_owners(own_registry: None) -> None:
 
 
 def test_a_registration_naming_no_table_is_refused(own_registry: None) -> None:
-    """A registration naming no table is a claim nothing can check."""
     with pytest.raises(ValueError, match="names no table"):
         register_forgetting("silent", (), Fake("silent", ()))
 
@@ -102,7 +84,6 @@ def test_what_is_declared_says_which_store_answers_for_it(own_registry: None) ->
 
 
 def test_the_registry_is_handed_out_as_a_copy(own_registry: None) -> None:
-    """The registry is handed out as a copy, so no caller can drop an entry from it."""
     register_forgetting("store", ("a_table",), Fake("store", ("a_table",)))
 
     borrowed = registered_forgettings()
@@ -131,7 +112,6 @@ async def test_every_store_is_asked_and_says_what_it_cleared(
 async def test_a_store_that_fails_does_not_stop_the_others(
     own_registry: None, temp_db: Database
 ) -> None:
-    """A failing store does not raise: the asset has already gone and the delete has committed."""
     working = Fake("working", ("a_table",), cleared=2)
     forgetting._REGISTERED.clear()
     register_forgetting("broken", ("b_table",), Broken("broken", ("b_table",)))
@@ -168,16 +148,12 @@ async def test_a_removed_folder_is_told_to_everything_that_asked_and_a_failure_s
 
 
 async def test_nothing_is_asked_about_an_empty_set(own_registry: None, temp_db: Database) -> None:
-    """An empty set asks nothing: a store's sweep is an anti-join over its whole map."""
     store = Fake("store", ("a_table",))
     forgetting._REGISTERED.clear()
     register_forgetting("store", store.tables, store)
 
     assert await forget_everywhere(temp_db, ()) == {}
     assert store.asked == []
-
-
-# --- the promise, against the real index
 
 
 _FTS_IDS = "SELECT asset_id FROM assets_fts_rows ORDER BY asset_id"
@@ -195,8 +171,6 @@ async def _searchable(database: Database) -> set[str]:
 async def test_a_deleted_file_stops_being_findable_by_name(
     temp_db: Database, content_store: ContentStore, world: World
 ) -> None:
-    """A removed file leaves neither `assets_fts_rows` (the map later passes read) nor `assets_fts`
-    (the index searched), asserted separately since they are two statements."""
     await index_assets(temp_db, rebuild=True)
     assert world.solo in await _indexed(temp_db)
     assert world.solo in await _searchable(temp_db)
@@ -212,7 +186,6 @@ async def test_a_deleted_file_stops_being_findable_by_name(
 async def test_a_file_that_only_lost_one_of_its_places_keeps_its_entry(
     temp_db: Database, content_store: ContentStore, world: World
 ) -> None:
-    """`twin` losing one of its two folders stays indexed: only the last copy ending ends it."""
     await index_assets(temp_db, rebuild=True)
     places = await content_store.locations(world.twin)
     assert len(places) == 2
@@ -225,17 +198,13 @@ async def test_a_file_that_only_lost_one_of_its_places_keeps_its_entry(
 
 
 async def test_the_application_declares_both_halves_of_the_search_index() -> None:
-    """The search index's store claims both its tables."""
-    import sift.main  # noqa: F401 (imported for its side effect: the stores register)
+    import sift.main  # noqa: F401
 
     declared = declared_tables()
 
     assert declared["assets_fts"] == "search-index"
     assert declared["assets_fts_rows"] == "search-index"
     assert declared["semantic_frames"] == "vector-index"
-
-
-# --- the ledger: deleting a file leaves every event that named it
 
 
 async def _events(database: Database) -> list[str]:
@@ -251,8 +220,6 @@ async def _write_event(database: Database, **named: object) -> str:
 async def test_deleting_a_file_leaves_its_events_exactly_where_they_are(
     temp_db: Database, access: Repository, world: World
 ) -> None:
-    """Events outlive their subjects: the subject link carries no key, so the record of what was
-    removed and when survives."""
     event = await _write_event(
         temp_db,
         actor=Actor.sift("folder"),

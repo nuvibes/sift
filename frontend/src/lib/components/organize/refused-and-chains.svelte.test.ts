@@ -1,7 +1,3 @@
-/* Organize screens as somebody works them: Quarantine (files Sift moved aside, deleted from
- * here), Skipped Files (files left where they were, tried again from here), the folders to read,
- * and one chain of look-alike files (each file opens, and one is kept while the rest go). */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 
@@ -30,7 +26,6 @@ const SkippedPanel = (await import('./SkippedPanel.svelte')).default;
 const ChainDetail = (await import('./ChainDetail.svelte')).default;
 const FolderPanel = (await import('./FolderPanel.svelte')).default;
 
-/** What the server answers, by path; anything else is out of reach. */
 let answers: Record<string, unknown> = {};
 let host: HTMLElement | undefined;
 let drawn: Record<string, unknown> | undefined;
@@ -218,7 +213,6 @@ describe('Skipped Files', () => {
 	});
 
 	it('brings back every removed file from the count beside the selection', async () => {
-		/* More than a wall of files selects by id: one request takes them all. */
 		const many = { ...REMOVED_ROOT, rejections_total: 1300, removed_total: 1300 };
 		answers['/library/quarantine'] = { moved: [], left_alone: [many], keep_days: 0 };
 		const sent = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
@@ -290,7 +284,6 @@ describe('one chain of look-alike files', () => {
 		const where = await draw(ChainDetail);
 		button(where, 'Keep dawn.mp4 and delete the other 2').click();
 		await settle();
-		/* The dialog opens on the other two and asks what deleting them would reach. */
 		expect(checked).toHaveBeenCalledWith('/assets/delete/check', {
 			body: { asset_ids: ['f2', 'f3'] }
 		});

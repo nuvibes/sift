@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The transcode job: one segment, one at a time.
-
-The payload carries ids, never a path; the path is resolved here, preferring the repaired copy.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +15,6 @@ log = get_logger(__name__)
 
 
 async def repaired_copy(store: ContentStore, asset_id: str) -> Path | None:
-    """The repaired copy of this file, if cached: cutting from it avoids seeking between streams."""
     for derivative in await store.derivatives(asset_id):
         if derivative.kind is DerivativeKind.REMUX:
             return await store.derivative_at(derivative.rel_cache_path)
@@ -27,7 +22,6 @@ async def repaired_copy(store: ContentStore, asset_id: str) -> Path | None:
 
 
 async def transcode(context: JobContext, *, service: PlayerService) -> None:
-    """Render one segment of one asset into the cache."""
     asset_id = context.require_str("asset_id", "This task needs to know which file to convert.")
     index = int(context.payload.get("index", 0))
     route = policy.Route(context.payload.get("route", policy.Route.TRANSCODE.value))
@@ -46,7 +40,6 @@ async def transcode(context: JobContext, *, service: PlayerService) -> None:
 
 
 def register_handlers(*, service: PlayerService) -> None:
-    """Claim the transcode job type. Called once, at boot, before anything can enqueue one."""
 
     async def handle(context: JobContext) -> None:
         await transcode(context, service=service)
@@ -55,5 +48,4 @@ def register_handlers(*, service: PlayerService) -> None:
 
 
 def job_limits(encoder: Encoder = Encoder.CPU) -> dict[str, int]:
-    """How many segments may be built together (`segments_at_once`), as the queue's limit."""
     return {TRANSCODE: segments_at_once(encoder)}

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three rules about backups.
-
-A backup saved by hand is never rotated away; the general settings door refuses the same backup
-folders the schedule's own door refuses; and one piece of work on the library as a whole runs at a
-time: a scheduled backup that comes due during another waits rather than failing.
-"""
 
 from __future__ import annotations
 
@@ -138,7 +132,6 @@ async def test_a_backup_due_while_busy_waits_as_what_it_was_instead_of_failing(
     job_id = await queue.enqueue(BACKUP_RUN, {}, at=timing, requested_by=presser)
     claimed = await queue.claim("worker")
     if claimed is None:
-        # Held to quiet hours, which this test is not about.
         await queue._db.execute(
             "UPDATE jobs SET state = 'running', claimed_by = 'worker' WHERE id = ?", (job_id,)
         )
@@ -150,7 +143,6 @@ async def test_a_backup_due_while_busy_waits_as_what_it_was_instead_of_failing(
     waiting = await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED, limit=5)
     assert waiting.total == 1
     assert waiting.jobs[0].run_after == int(fake_clock.now()) + BUSY_RETRY_SECONDS
-    # Still the schedule's run, or still the press: its timing, presser and place came with it.
     (again,) = waiting.jobs
     assert (again.timing, again.requested_by, again.priority) == (timing, presser, urgency)
 

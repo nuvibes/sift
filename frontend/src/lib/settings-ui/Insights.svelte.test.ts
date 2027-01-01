@@ -1,6 +1,3 @@
-/* Settings > Insights: the four recap switches drawn from the server's declarations in the period's
- * order, and the two rows that lead to the settings Insights leans on elsewhere. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -57,7 +54,6 @@ it('draws a switch a period, day to year, whatever order the server declared the
 	const at = (label: string) => text.indexOf(label);
 	expect(at('each day')).toBeLessThan(at('each week'));
 	expect(at('each month')).toBeLessThan(at('each year'));
-	/* The two settings Insights leans on, each a link to its own row. */
 	const links = [...host.querySelectorAll('a')].map((link) => [
 		words(link),
 		link.getAttribute('href')

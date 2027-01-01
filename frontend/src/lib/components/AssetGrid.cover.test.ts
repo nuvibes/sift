@@ -1,17 +1,10 @@
-/*
- * What a wall of files does past being looked at: the menu and the bar over what is picked, a drag
- * out of it, files leaving or changing elsewhere, and the lines it says about itself.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
 const server = vi.hoisted(() => ({
 	total: 60,
-	/** Rows by id, over what every row carries. */
 	rows: {} as Record<string, Record<string, unknown>>,
-	/** Whether a read as large as a whole-query pick makes is refused. */
 	refusesTheWhole: false,
-	/** Whether a read is left waiting, so what moves meanwhile moved without it. */
 	holdsReads: false,
 	reads: [] as Record<string, unknown>[],
 	posts: [] as { path: string; body: unknown }[],
@@ -202,7 +195,6 @@ async function menuOn(element: Element, holding: string) {
 	await eventually(() => expect(row(holding), `no row reading ${holding}`).toBeDefined());
 }
 
-/** Right-click a tile and choose a row. */
 async function choose(id: string, label: string) {
 	await menuOn(tile(id).querySelector('.tile')!, label);
 	row(label)!.click();

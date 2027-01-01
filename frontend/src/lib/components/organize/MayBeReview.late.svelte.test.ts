@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* One group reviewed and left for another: a No still on its way is about the group it was pressed
- * in, and takes nothing off the one on screen; an answer for a whole group moves nobody who left. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -112,7 +110,6 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	flushSync();
 	expect(host.querySelectorAll('.faces li'), "the last group's faces are gone").toHaveLength(0);
 	await settle();
-	/* No later read may put the count right for it. */
 	mocks.faceGroup.mockRejectedValue(new Error('dropped'));
 
 	land({ changed: 1, decision_id: 'receipt-1' });
@@ -124,7 +121,6 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	expect(JSON.stringify(mocks.show.mock.calls)).toContain('Ada Byron');
 	expect(JSON.stringify(mocks.show.mock.calls)).not.toContain('Bryn Calloway');
 
-	/* Its Undo is about that group too: this one is not read again for it. */
 	mocks.post.mockResolvedValue({ undone: true, put_back: 1, of: 1 });
 	const reads = mocks.faceGroup.mock.calls.length;
 	mocks.show.mock.calls[0][1].action.run();

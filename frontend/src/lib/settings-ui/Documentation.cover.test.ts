@@ -17,7 +17,6 @@ function open(): void {
 	drawn = mount(Documentation, { target: document.body }) as Record<string, unknown>;
 }
 
-/* First, as the pages are read once and kept from then on. */
 it('says so when the pages cannot be read', async () => {
 	vi.doMock('$lib/generated/docs/pages', () => {
 		throw new Error('missing');
@@ -40,7 +39,6 @@ it('leaves a click with Ctrl held to the browser, and stays on the contents', as
 		return found!;
 	});
 	let taken: boolean | null = null;
-	/* The browser's own follow is stopped here, after the page had its say. */
 	const last = (event: Event) => {
 		taken = event.defaultPrevented;
 		event.preventDefault();

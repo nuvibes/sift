@@ -1,4 +1,3 @@
-/* The asset modal's size and what sits behind it: geometry and compositing need a layout engine. */
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -13,7 +12,6 @@ const CLIP = {
 	favorite: false,
 	rating: null,
 	concealed: false,
-	// Present and empty, as the server answers for a file nothing has enriched.
 	enriched_by: [],
 	original_filename: 'holiday.jpg'
 };
@@ -40,7 +38,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the popup is a quarter bigger than the 900px base', async ({ page }) => {
-	// 900px plus a quarter, at a viewport wide enough that the vw cap never binds.
 	await serveLibrary(page);
 	await page.goto('/browse');
 	await page.locator('.tile').first().click();
@@ -53,8 +50,6 @@ test('the popup is a quarter bigger than the 900px base', async ({ page }) => {
 	expect(box.width).toBeLessThan(1150);
 });
 
-/* The glyphs, not just the buttons, sit on the field's middle: a line box can reserve room for a
- * descender a lone icon does not have (`app.css` collapses that strut). */
 test('the marks inside a value edited in place sit on the middle of its field', async ({
 	page
 }) => {
@@ -73,7 +68,6 @@ test('the marks inside a value edited in place sit on the middle of its field', 
 		const wanted = middle(box.querySelector('input')!);
 		return [...box.querySelectorAll('.marks .icon')].map((one) => Math.abs(middle(one) - wanted));
 	});
-	// Both, or a rule that reached one passes.
 	expect(off).toHaveLength(2);
 	for (const drift of off) expect(drift).toBeLessThanOrEqual(1);
 });
@@ -81,7 +75,6 @@ test('the marks inside a value edited in place sit on the middle of its field', 
 test('the popup lines up with the line under the search bar, not the card above it', async ({
 	page
 }) => {
-	// Level with the line under the top bar, not a gap below it and not a top bar higher.
 	await serveLibrary(page);
 	await page.goto('/browse');
 
@@ -116,16 +109,14 @@ test('the grid behind the popup is softened, not just darkened', async ({ page }
 });
 
 test('a tile clicked and clicked away from is not left outlined', async ({ page }) => {
-	// Closed with the mouse, the tile gets focus back but no ring, which would look stuck.
 	await serveLibrary(page);
 	await page.goto('/browse');
 
 	const tile = page.locator('.tile').first();
-	await tile.click(); // opened with the mouse
+	await tile.click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 
-	// Beside the sheet, where the veil is exposed.
-	await page.locator('.veil').click({ position: { x: 8, y: 450 } }); // closed with the mouse
+	await page.locator('.veil').click({ position: { x: 8, y: 450 } });
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 
 	expect(
@@ -139,7 +130,6 @@ test('a tile clicked and clicked away from is not left outlined', async ({ page 
 });
 
 test('a keyboard user is put back on the tile they opened', async ({ page }) => {
-	// Opened by keyboard, focus returns visibly; how it was opened decides, not how it was closed.
 	await serveLibrary(page);
 	await page.goto('/browse');
 
@@ -174,10 +164,8 @@ test('and a mouse user pressing Escape is not given a focus ring', async ({ page
 	).toBe(false);
 });
 
-/* The record is a tablist of three panes in the shipped page; the split is `RecordGrid`'s test. */
 test('the record is three panes and each draws its own half', async ({ page }) => {
 	await serveLibrary(page);
-	// The invented file's history would 404; empty is the ordinary answer.
 	await page.route('**/api/assets/m1/history*', (route) =>
 		route.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[],"total":0}' })
 	);
@@ -189,7 +177,6 @@ test('the record is three panes and each draws its own half', async ({ page }) =
 
 	const strip = sheet.getByRole('tablist', { name: 'File details' });
 	await expect(strip.getByRole('tab')).toHaveCount(3);
-	// Every opening starts on About, so this does not depend on an earlier test.
 
 	await expect(sheet.getByRole('tabpanel')).toContainText('Title');
 	await expect(
@@ -200,7 +187,6 @@ test('the record is three panes and each draws its own half', async ({ page }) =
 	await expect(sheet.getByRole('tabpanel')).toContainText('Dimensions');
 	await expect(sheet.getByRole('tabpanel')).not.toContainText('Title');
 
-	// Read when the pane opens, not with the file.
 	await strip.getByRole('tab', { name: /^History/ }).click();
 	await expect(sheet.getByRole('tabpanel')).toContainText('No history for holiday.jpg yet.');
 });

@@ -1,4 +1,3 @@
-/* The import's time is the row on Tasks and Activity that ends last, in that row's own words. */
 import { describe, expect, it } from 'vitest';
 import { chores, passes, type JobsPage } from './family';
 import { importTime } from './import-time';

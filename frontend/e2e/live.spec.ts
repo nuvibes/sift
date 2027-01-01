@@ -1,11 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/** A reconnect's back-off on a loaded runner, with room. */
 const ONE_SOCKET_WITHIN_MS = 20_000;
-
-/* The one live connection, against the real server: only a real browser opens a WebSocket.
- * Every screen shares it, so exactly one is open. */
 
 test('the application opens exactly one connection, whatever screen is on', async ({ page }) => {
 	await signInAsAdmin(page);
@@ -18,10 +14,6 @@ test('the application opens exactly one connection, whatever screen is on', asyn
 		open.add(socket);
 		socket.on('close', () => open.delete(socket));
 	});
-	// A new document takes the old one's socket with it, and its close is not always reported;
-	// the router's own moves fetch no document, so they keep the count. The old document can still
-	// open one between asking for the new one and leaving (a reconnect on a slow machine), so the
-	// count starts again when the new document is in place, too.
 	let documentAsked = false;
 	page.on('request', (request) => {
 		if (
@@ -45,12 +37,10 @@ test('the application opens exactly one connection, whatever screen is on', asyn
 	await page.goto('/downloads');
 	await expect(page).toHaveURL(/\/downloads/);
 	await expect.poll(() => open.size, { timeout: ONE_SOCKET_WITHIN_MS }).toBe(1);
-	// The jobs-only feed, a second transport that must not exist.
 	expect(sockets.filter((url) => url.includes('/api/jobs/stream'))).toHaveLength(0);
 });
 
 test('it says where the account stands before the connection is open', async ({ page }) => {
-	// Read before connecting, or a change in that gap is never heard.
 	await signInAsAdmin(page);
 	await page.goto('/browse');
 
@@ -65,14 +55,12 @@ test('it says where the account stands before the connection is open', async ({ 
 
 test.describe('who is turned away', () => {
 	test('somebody signed out gets nothing from the plain read', async ({ request }) => {
-		// The request a guess would make: the server is what keeps it out.
 		const state = await request.get('/api/live');
 
 		expect(state.status()).toBe(401);
 	});
 
 	test('and the connection refuses them too', async ({ page }) => {
-		// Signed out on the app's own origin, so only the question of who is asking remains.
 		await page.goto('/login');
 
 		const closed = await page.evaluate(async () => {
@@ -81,19 +69,14 @@ test.describe('who is turned away', () => {
 			return await new Promise<string>((resolve) => {
 				const socket = new WebSocket(url);
 				socket.onmessage = () => resolve('it told us something');
-				// Only `close` carries the code; `error` fires first.
 				socket.onclose = (event) => resolve(`closed ${event.code}`);
 			});
 		});
 
-		/* 1006, not the server's 1008: a refusal before the handshake carries no reason, so
-		 * the client reads its standing from the plain route. */
 		expect(closed).toBe('closed 1006');
 	});
 });
 
-/* Two contexts share nothing but the server: a person created in one appears on the other's
- * open wall. A person is the smallest write that rings the bell. */
 test('a person created in one browser appears on a wall open in another', async ({ browser }) => {
 	const watching = await browser.newContext();
 	const writing = await browser.newContext();
@@ -109,9 +92,7 @@ test('a person created in one browser appears on a wall open in another', async 
 		await watcher.goto('/people');
 		await expect(watcher.getByRole('heading', { name: 'People' }).first()).toBeVisible();
 
-		// Narrowed first: a new person with no files sorts to the end of a paged wall.
 		await watcher.getByRole('searchbox', { name: 'Search People' }).fill('Live Check');
-		// Read before the write, or the first request could carry the new person.
 		await expect(watcher.getByText(name)).toHaveCount(0);
 
 		const me = await writer.request.get('/api/auth/me');
@@ -125,7 +106,6 @@ test('a person created in one browser appears on a wall open in another', async 
 
 		await expect(watcher.getByText(name)).toBeVisible({ timeout: 20_000 });
 	} finally {
-		// Removed: every spec shares one server.
 		if (created !== null) {
 			const page = await writing.newPage();
 			const me = await page.request.get('/api/auth/me');

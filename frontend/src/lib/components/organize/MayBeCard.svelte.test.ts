@@ -1,9 +1,3 @@
-/* "These groups may be her": the card, its ticks, and what each answer sends.
- *
- * The card is the one place a whole GROUP is asked about (the server's `ToCheckKind.MAY_BE`). What
- * is pinned here is what the two answers are ABOUT: Yes is the ticked groups and the faces the card
- * showed of them (the faces the server confirms) and No is every group on the card.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -21,7 +15,6 @@ import type { components } from '$lib/api/schema';
 
 type MayBeFace = components['schemas']['MayBeGroup']['faces'][number];
 
-/* The four fields the card draws of a face; the wire carries fourteen, so the stand-in is cast. */
 function face(id: string): MayBeFace {
 	return {
 		track_id: id,
@@ -31,7 +24,6 @@ function face(id: string): MayBeFace {
 	} as unknown as MayBeFace;
 }
 
-/* Invented for this file, as the rule for a fixture in this repo asks. */
 function card() {
 	return {
 		kind: 'may_be' as const,
@@ -109,7 +101,6 @@ afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
-	// The menu is portalled to the end of the document, so removing the host leaves it behind.
 	document.body.innerHTML = '';
 });
 
@@ -128,7 +119,6 @@ function rows(): HTMLButtonElement[] {
 	return [...host.querySelectorAll<HTMLButtonElement>('.ticks button[aria-pressed]')];
 }
 
-/** The words under the question: the guide, then why the groups are here. */
 function told(): string {
 	return host.querySelector('.told')?.textContent ?? '';
 }
@@ -151,15 +141,12 @@ it('asks about every group, closest first, with the ticks the server started the
 		'6 faces \u00b7 37%'
 	]);
 	expect(rows().map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
-	// The folder's sentence, said once for the card under the question.
 	expect(host.querySelector('.told')?.textContent).toContain(
 		'Some of these files are in the folder Wren Halloway, which Sift added to Wren Halloway.'
 	);
 });
 
 it('says each reason once, however many groups it is true of', () => {
-	/* The same sentence for every group would be the card repeating itself; a group carries only
-	   its own numbers. */
 	const drawn = card();
 	const starter = {
 		kind: 'stash-box',
@@ -237,10 +224,6 @@ it('says No about every group on the card, ticked or not', () => {
 });
 
 it("says a group was compared with a stash-box's pictures, with the percentage it came to", () => {
-	/*
-	 * Somebody known by starter pictures alone: the likeness is to the box's pictures of her,
-	 * weaker evidence than her own faces, and the card says so under the group.
-	 */
 	const drawn = card();
 	drawn.groups = [
 		{
@@ -318,7 +301,6 @@ it('draws the closest three groups and counts the rest into her own questions', 
 	expect(more?.getAttribute('href')).toBe(
 		'/organize/known-people/person-1?show=suggested&via=faces'
 	);
-	// No is about the groups drawn, never the ones nobody saw.
 	host
 		.querySelector<HTMLButtonElement>('.answers .trail button')
 		?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
@@ -336,8 +318,6 @@ it('says nothing more under a card of three groups or fewer', () => {
 });
 
 it('shares the one strip of twelve between the groups, and says Yes about only the faces it drew', () => {
-	/* Two rows of six, split into a block per group: three groups of four cells, two across, so the
-	   card is the height of a question card beside it. */
 	const drawn = card();
 	drawn.groups[0] = {
 		...drawn.groups[0],
@@ -348,7 +328,6 @@ it('shares the one strip of twelve between the groups, and says Yes about only t
 	const strips = [...host.querySelectorAll<HTMLElement>('.strips a.faces')];
 	expect(strips.map((one) => one.children.length)).toEqual([4, 4, 4]);
 	expect(strips.every((one) => one.classList.contains('across-2'))).toBe(true);
-	// 47 faces in four cells: three crops and the count of the rest.
 	expect(strips[0].querySelector('.more')?.textContent).toBe('+44');
 
 	rows()[1].click();

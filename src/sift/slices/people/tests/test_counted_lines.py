@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A People event says how many files it touched: a deleted person how many they were on, a merge
-how many it brought, wherever the line is read without the survivor's own fold."""
 
 from __future__ import annotations
 
@@ -95,7 +93,6 @@ def test_a_merge_that_recorded_no_files_says_none() -> None:
 
 
 def test_a_guest_is_told_of_a_merge_without_its_count(client: TestClient, library: Library) -> None:
-    """The count is of every file, hidden ones included, so only an admin reads it."""
     guest = sign_in(client, "guest")
     sign_in(client, "admin")
     wren = make_person(client, "Wren Halloway")

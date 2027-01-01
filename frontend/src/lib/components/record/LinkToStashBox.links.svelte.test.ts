@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The look-up sheet around the fields: asking a linked box again and forgetting it, the picture
- * taken beside the fields, one box that failed, and the boxes that were not asked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -34,7 +32,6 @@ let links: object[];
 let answers: object[];
 const onlinked = vi.fn();
 
-/* Every request, by its verb and its address; a test makes one fail by naming it. */
 let failing: Record<string, Error>;
 const sent: string[] = [];
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A preparation worker is held still until its job holds it, and no start leaves that out."""
 
 from __future__ import annotations
 
@@ -51,7 +50,6 @@ def test_a_worker_and_the_interpreter_doing_its_work_are_in_one_job_until_it_end
         assert held is not None, "the worker was started outside a job"
         ids = _job_ids(_job_api(), held[1])
         assert {process.pid, int(answer["pid"])} <= set(ids)
-        # Its processor time is Sift's own, counted with the tools' and never twice.
         assert set(ids) <= sp.tools_time()[1]
         assert process not in device_load._CHILDREN
     finally:
@@ -70,7 +68,6 @@ def _starts(tree: ast.AST) -> list[ast.Call]:
 
 
 def _held_still(call: ast.Call) -> bool:
-    """Whether the start is handed the flag that holds a child until its job holds it."""
     flags: list[Any] = [one.value for one in call.keywords if one.arg == "creationflags"]
     return any(
         isinstance(node, ast.Name) and node.id == "paused"

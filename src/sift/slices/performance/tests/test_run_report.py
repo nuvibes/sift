@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a run's report says to each reader: while Hidden is locked it counts no file in it, and
-says nothing the whole count can be worked out from."""
 
 from __future__ import annotations
 
@@ -38,14 +36,11 @@ GONE = (
     "Sift couldn't find a file it needed. Someone may have moved or deleted "
     "it, or its drive isn't connected."
 )
-#: What only a reader of the whole run is told, whatever its files were.
 COUNTED = ("Tasks:", "Pace:", "Per ", "Built", "Stages", "video", "image", "MB", "GB", "each")
 
 
 @dataclass
 class Sift:
-    """The application over made-up files, read by one signed-in admin."""
-
     client: TestClient
     app: FastAPI
     admin: str = ""
@@ -75,7 +70,6 @@ class Sift:
         assert self.client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
 
     def files(self, count: int, *, hidden: int = 0) -> list[str]:
-        """This many files, the first `hidden` of them in the admin's Hidden."""
         ids = [new_id() for _at in range(count)]
         for at, one in enumerate(ids):
             name = f"clip-{one}.mp4"
@@ -101,7 +95,6 @@ class Sift:
         return ids
 
     def scan(self, done: list[str | None], failed: tuple[str | None, ...] = ()) -> RunRecord:
-        """A scan's run over these files, closed by the application's own ledger."""
         book: Ledger = part_of_app(self.app, LEDGER)
 
         async def run() -> RunRecord:
@@ -154,12 +147,10 @@ def sift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sift]:
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0)
-    # The reports are read to the word, and a run's length is one of them: a stall adds nothing.
     now = time.time()
     stopped = SimpleNamespace(time=lambda: now, monotonic=time.monotonic)
     monkeypatch.setattr(ledger_module, "time", stopped)
 
-    # The pool settles the ledger on a timer of its own, which would close a run before `scan` does.
     async def _no_workers(self: WorkerPool) -> None: ...
 
     monkeypatch.setattr(WorkerPool, "start", _no_workers)
@@ -187,7 +178,6 @@ def test_the_files_in_hidden_are_left_out_until_it_is_open(sift: Sift) -> None:
     assert report.get("hidden_left_out") is True
     head, machine, *rest = lines_of(report)
     assert head.endswith("took 2.0 min") and machine.startswith("Machine: ")
-    # Beach, dune and the one of the two that failed, as the run's History line counts them.
     assert rest == ["Settings: jobs together 4", "Files: 3", f"Why 1 failed: {GONE}"]
     assert not [one for one in COUNTED if one in "\n".join(rest)]
 
@@ -206,7 +196,6 @@ def test_a_reader_with_no_pin_and_nothing_hidden_reads_the_whole_run(sift: Sift)
 
 
 def test_nothing_in_the_report_tells_that_a_run_had_hidden_files(sift: Sift) -> None:
-    """A run with none is read in the same lines as a run with some."""
     sift.give_pin()
     beside, alone = sift.files(5, hidden=3), sift.files(2)
     some, none = sift.report(sift.scan(list(beside))), sift.report(sift.scan(list(alone)))
@@ -227,7 +216,6 @@ def test_a_run_over_one_file_counts_it_only_where_it_is_shown(sift: Sift, hidden
 def test_a_count_that_is_not_known_is_not_said(sift: Sift, was: str) -> None:
     sift.give_pin()
     files = sift.files(3, hidden=3 if was == "all hidden" else 0)
-    # Work about no one file is told of: it's no file of the reader's.
     failed, why = ((None,), [f"Why 1 failed: {GONE}"]) if was == "unnamed" else ((), [])
     run = sift.scan(list(files), failed=failed)
     if was == "old":

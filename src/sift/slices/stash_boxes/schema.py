@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-box tables: the configured boxes, their cached answers, links, matches, asks and
-kept answers."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ from sift.slices.stash_boxes.taken_back import repair as take_back_what_refusals
 STASH_BOX_COMPONENT = "stash_boxes"
 STASH_BOX_VERSION = 21
 
-# `slug` is stored so SQL can group by it; `sites_are` cannot be inferred from an answer.
 _CREATE_STASH_BOXES = """
 CREATE TABLE IF NOT EXISTS stash_boxes (
   id                  TEXT PRIMARY KEY,
@@ -37,7 +34,6 @@ CREATE TABLE IF NOT EXISTS stash_boxes (
 )
 """
 
-# Cascades with its box: an answer without its service has no provenance.
 _CREATE_ANSWERS = """
 CREATE TABLE IF NOT EXISTS stash_box_answers (
   box_id     TEXT NOT NULL REFERENCES stash_boxes(id) ON DELETE CASCADE,
@@ -49,7 +45,6 @@ CREATE TABLE IF NOT EXISTS stash_box_answers (
 )
 """
 
-# Three link tables, not one with a `subject` word, so each cascades from its subject and its box.
 _CREATE_PERSON_LINKS = """
 CREATE TABLE IF NOT EXISTS person_stash_box_links (
   person_id  TEXT NOT NULL REFERENCES people(id)      ON DELETE CASCADE,
@@ -83,7 +78,6 @@ CREATE TABLE IF NOT EXISTS tag_stash_box_links (
 )
 """
 
-# One row per file per box; `payload` keeps the whole record for the confirm screen and undo.
 _CREATE_MATCHES = """
 CREATE TABLE IF NOT EXISTS asset_stash_box_matches (
   asset_id   TEXT NOT NULL REFERENCES assets(id)        ON DELETE CASCADE,
@@ -99,7 +93,6 @@ CREATE TABLE IF NOT EXISTS asset_stash_box_matches (
 )
 """
 
-# Every ask, so a file no service knows is not asked again on every run.
 _CREATE_SCANS = """
 CREATE TABLE IF NOT EXISTS stash_box_scans (
   id         TEXT PRIMARY KEY,
@@ -110,7 +103,6 @@ CREATE TABLE IF NOT EXISTS stash_box_scans (
 )
 """
 
-# A note, swept by its reader: the subject may be in any of three tables.
 _CREATE_UNDECIDED = """
 CREATE TABLE IF NOT EXISTS stash_box_undecided (
   subject    TEXT NOT NULL,
@@ -121,7 +113,6 @@ CREATE TABLE IF NOT EXISTS stash_box_undecided (
 )
 """
 
-# Once-only passes that have run, since their links may since have been taken off.
 _CREATE_CATCH_UPS = """
 CREATE TABLE IF NOT EXISTS stash_box_catch_ups (
   name   TEXT PRIMARY KEY,
@@ -129,7 +120,6 @@ CREATE TABLE IF NOT EXISTS stash_box_catch_ups (
 )
 """
 
-# Keeping your own value writes nothing else, so it is stored with both values it answered.
 _CREATE_KEPT = """
 CREATE TABLE IF NOT EXISTS stash_box_kept (
   subject    TEXT NOT NULL,
@@ -155,7 +145,6 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_tag_links_box ON tag_stash_box_links(box_id)",
 )
 
-#: Version 16: added in place, since a rebuild would cascade into six child tables.
 _SITES_ARE_UNCHECKED = "sites_are TEXT NOT NULL DEFAULT 'site'"
 _SITES_ARE_CHECKED = "sites_are TEXT NOT NULL DEFAULT 'site' CHECK(sites_are IN ('site','person'))"
 _STORED_BOXES = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'stash_boxes'"
@@ -163,7 +152,6 @@ _OUTSIDE_THE_CHECK = "SELECT 1 FROM stash_boxes WHERE sites_are NOT IN ('site','
 
 
 async def _check_what_boxes_are(connection: Connection) -> None:
-    """Give `sites_are` its CHECK where the stored definition lacks one."""
     if await check_allows(connection, "stash_boxes", "person"):
         return
     rows = list(await connection.execute_fetchall(_STORED_BOXES))
@@ -175,7 +163,6 @@ async def _check_what_boxes_are(connection: Connection) -> None:
     await widen_a_check(connection, "stash_boxes", was=_SITES_ARE_UNCHECKED, now=_SITES_ARE_CHECKED)
 
 
-#: Version 17: answers graded certain only because a hash was sent, regraded as perceptual.
 _KEPT_CERTAIN = """
 SELECT m.asset_id, m.box_id, m.payload, a.duration_ms
   FROM asset_stash_box_matches m JOIN assets a ON a.id = m.asset_id
@@ -202,7 +189,6 @@ async def _tolerance_ms(connection: Connection) -> int:
 
 
 async def _grade_what_was_unproven(connection: Connection) -> None:
-    """Regrade every kept certain answer by what its record can prove."""
     tolerance_ms = await _tolerance_ms(connection)
     for row in list(await connection.execute_fetchall(_KEPT_CERTAIN)):
         records = from_json(str(row["payload"]))
@@ -214,7 +200,6 @@ async def _grade_what_was_unproven(connection: Connection) -> None:
             await connection.execute(_REGRADE, (grade.value, row["asset_id"], row["box_id"]))
 
 
-#: Version 18: a parent Site made from a box's answer, attributed to that box.
 _ATTRIBUTE_PARENTS = """
 UPDATE sites
    SET created_by_box_id = (
@@ -240,7 +225,6 @@ UPDATE sites
 """
 
 
-#: A network named with the box's "(Network)" suffix takes its own name; the suffix stays an alias.
 _NETWORKS_SPELT_BY_A_BOX = """
 SELECT s.id AS id, s.name AS name FROM sites s
  WHERE s.name LIKE '%(network)%' AND EXISTS (SELECT 1 FROM sites k WHERE k.parent_id = s.id)
@@ -255,7 +239,6 @@ _KEEP_THE_BOXS_SPELLING = (
 
 
 async def _call_networks_by_their_names(connection: Connection) -> None:
-    """Rename each parent Site the box's bracket names, keeping that spelling as an alias."""
     now = int(time.time())
     for row in list(await connection.execute_fetchall(_NETWORKS_SPELT_BY_A_BOX)):
         spelt = str(row["name"])
@@ -294,7 +277,6 @@ async def initialize_stash_boxes(connection: Connection, on_disk: int) -> None:
         await connection.execute(_ATTRIBUTE_PARENTS)
         await _call_networks_by_their_names(connection)
     if 0 < on_disk < 19:
-        # Take back what a refused answer filed, with one History line and its Undo.
         await take_back_what_refusals_left(connection)
     if 0 < on_disk < 20:
         await take_back_what_refusals_left(connection, asked_again=True)
@@ -310,7 +292,6 @@ register_schema_initializer(
     baseline=15,
 )
 
-# A match applied by a box with a word; its box gone first, its match says nothing any more.
 register_enriched(
     EnrichedWay(
         "SELECT eb.slug AS via FROM asset_stash_box_matches em CROSS JOIN stash_boxes eb"

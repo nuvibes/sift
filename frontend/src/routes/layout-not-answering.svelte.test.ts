@@ -1,5 +1,3 @@
-/* The screen for a server that does not answer: what happened, under the page's one heading, and
- * the press that tries again. Said in place of an empty window, whatever is not answered. */
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -34,7 +32,6 @@ function json(body: unknown): Response {
 	return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 }
 
-/** A server that answers `over` as given and the rest as an empty library's does. */
 function serve(over: Record<string, () => Answer>): void {
 	const usual: Record<string, () => Answer> = {
 		'/api/auth/me': () => json(VIEWER),
@@ -89,7 +86,6 @@ it("says Sift isn't responding in one page heading, and offers to try again", as
 	vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('no server')));
 	const shell = draw();
 	await pass(0);
-	// Asked again first, so one lost answer is not a server that is down.
 	expect(document.querySelector('main')).toBeNull();
 	await pass(3000);
 
@@ -123,7 +119,6 @@ it('draws the page after one lost answer to who is signed in, and never says so'
 it('says it when the settings are never answered, and draws the page if they come late', async () => {
 	let answer = (_: Response): void => {};
 	serve({
-		// Somebody else: the settings are read once and kept for each account.
 		'/api/auth/me': () => json({ ...VIEWER, id: 'u2' }),
 		'/api/settings': () => new Promise<Response>((done) => (answer = done))
 	});

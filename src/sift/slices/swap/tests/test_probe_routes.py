@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel speed probe's routes over HTTP: a sink hosted, read, sent to through the tunnel's
-proxy, stopped; the refusals a locked key, no sink and a host nobody reaches give."""
 
 from __future__ import annotations
 
@@ -14,15 +12,13 @@ import pytest
 from sift.kernel.tunnels import TunnelError
 from sift.slices.auth import master_key
 from sift.slices.swap.tests.test_probe import Tunnel
-from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
+from sift.slices.swap.tests.test_router import world  # noqa: F401
 from sift.testing.eventually import until
 
 pytestmark = [pytest.mark.integration]
 
 
 class _Loopback:
-    """Hosts on loopback: the sink's own port is the public one."""
-
     def __init__(self) -> None:
         self.stopped: list[str] = []
 
@@ -58,7 +54,6 @@ async def test_a_probe_is_hosted_sent_to_read_and_stopped(world: tuple[Any, ...]
     assert figures["streams"] == 2 and figures["failed"] == 0 and figures["sent"] > 0
     assert figures["rate_bps"] > 0
 
-    # The sink reads what the sockets still hold a moment after the send returns.
     async def all_read() -> dict[str, Any] | None:
         said: dict[str, Any] = (await client.get("/api/swap/tunnels/t1/probe")).json()
         return said if said["received"] >= figures["sent"] else None
@@ -72,8 +67,6 @@ async def test_a_probe_is_hosted_sent_to_read_and_stopped(world: tuple[Any, ...]
 
 async def test_the_probes_refusals(world: tuple[Any, ...]) -> None:  # noqa: F811
     client, sessions, _hoster, _route = world
-    # The world's hosting names an address its tunnel doesn't reach: every stream fails, and the
-    # send says so.
     sessions.probes.egress = tunnel = Tunnel()
     hosted = (await client.post("/api/swap/tunnels/t1/probe", json={"seconds": 5})).json()
     unreached = await client.post(
@@ -102,8 +95,6 @@ async def test_the_probes_refusals(world: tuple[Any, ...]) -> None:  # noqa: F81
 
 
 class _Down:
-    """A tunnel that is not up: hosting on it and sending through it are both refused."""
-
     async def host_on(self, tunnel_id: str, **_: Any) -> Any:
         raise TunnelError("The tunnel isn't connected.")
 

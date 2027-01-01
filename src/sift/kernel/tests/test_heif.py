@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The HEIF door: a phone's photograph read whole, in a process of its own, with nothing kept.
-
-Real files and the real decoders throughout. A HEIC here is laid out as a phone lays one out, a
-grid of tiles (see `heif_fixture`), because a photograph coded as one picture reads the same
-through any door and would prove nothing.
-"""
 
 from __future__ import annotations
 
@@ -50,8 +44,6 @@ def _near(one: object, colour: tuple[int, int, int]) -> bool:
 async def test_a_phones_grid_is_one_tile_to_ffprobe_and_one_whole_picture_through_the_door(
     tmp_path: Path,
 ) -> None:
-    """The fault and the answer to it, side by side: ffprobe's first stream is one 64-pixel
-    tile, and the door hands back all six of them, each in its own place."""
     from PIL import Image
 
     photo = grid_heic(tmp_path / "IMG_0059.heic")
@@ -80,8 +72,6 @@ async def test_an_avif_photograph_goes_through_the_same_door(tmp_path: Path) -> 
 
 
 async def test_the_copy_carries_nothing_the_camera_wrote(tmp_path: Path) -> None:
-    """No EXIF at all in the copy, so no place: the copy is what a browser is handed, and a
-    photograph's place never leaves Sift in anything Sift writes."""
     import pillow_heif
     from PIL import Image
 
@@ -105,8 +95,6 @@ async def test_the_copy_carries_nothing_the_camera_wrote(tmp_path: Path) -> None
 async def test_a_file_the_decoder_refuses_is_refused_in_the_decoders_own_words(
     tmp_path: Path,
 ) -> None:
-    """The decode runs in a child, so a file that breaks the decoder breaks the child. What the
-    server is left with is a refusal it can write on the job, never a crash."""
     broken = tmp_path / "broken.heic"
     broken.write_bytes(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64)
 
@@ -152,7 +140,6 @@ def _asset(media_type: str, mime: str) -> Asset:
     [
         ("image", "image/heic", True),
         ("image", "image/avif", True),
-        # An animated one is a sequence of whole frames, which ffmpeg reads correctly.
         ("gif", "image/avif", False),
         ("gif", "image/heic", False),
         ("image", "image/jpeg", False),
@@ -181,9 +168,6 @@ async def _a_heic_asset(store: ContentStore) -> Asset:
 async def test_the_readable_copy_is_made_once_recorded_and_made_again_when_swept(
     content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """Made at the read and found by every stage after it: decoding a 48-megapixel photograph for
-    the tile, the faces, the description and the fingerprints in turn would be four decodes of
-    one import. And the cache is disposable, so a swept copy is made again, never trusted."""
     photo = grid_heic(tmp_path / "IMG_0003.heic")
     asset = await _a_heic_asset(content_store)
 
@@ -200,8 +184,6 @@ async def test_the_readable_copy_is_made_once_recorded_and_made_again_when_swept
 
 
 def test_the_fixture_is_a_real_heif_that_libheif_opens(tmp_path: Path) -> None:
-    """The grid is written by hand, so it is checked on its own: libheif reads it as one picture
-    of the size its grid item states."""
     import pillow_heif
 
     photo = grid_heic(tmp_path / "grid.heic")
@@ -212,7 +194,6 @@ def test_the_fixture_is_a_real_heif_that_libheif_opens(tmp_path: Path) -> None:
 async def test_a_decoder_that_cannot_start_or_says_nothing_is_a_heif_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A child that cannot be started, and one that ends well but names no size: both refused."""
     from types import SimpleNamespace
 
     async def not_started(*args: object, **kwargs: object) -> object:
@@ -233,7 +214,6 @@ async def test_a_decoder_that_cannot_start_or_says_nothing_is_a_heif_error(
 async def test_another_kind_of_derivative_is_stepped_over_on_the_way_to_the_copy(
     content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """A photograph's other derivatives come first in the list; only the rendition is the copy."""
     photo = grid_heic(tmp_path / "IMG_0004.heic")
     asset = await _a_heic_asset(content_store)
     await content_store.add_derivative(

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's or a Site's cover is named by the row the scoped read answered, with no second read.
-
-The scoped row already carries the cover's file, moment, upload and frame, the file withheld where
-this viewer may not see it. The answer it gives is held here against the reads it replaced, kept
-below as the oracle: the scoped row for the yes or no, then the cover columns read again off the
-table, then the file's own scoped read. Every way a viewer can stand is walked: an admin and a
-guest, shared and not, the person or the folder hidden, the cover's file concealed, Hidden shut
-and open, a concealed file absent or drawn as a locked tile.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +36,6 @@ _MOMENT = 1_000
 
 
 def _still(client: TestClient, asset_id: str, at_ms: int | None = None) -> None:
-    """A built still of one file, a row and the bytes in the cache, as the stills job leaves it."""
     params = None if at_ms is None else {"at_ms": at_ms}
     relative = derivative_relpath(asset_id, DerivativeKind.THUMB, extension="jpg", params=params)
     cache = Path(client.app.state.settings.cache_dir)  # type: ignore[attr-defined]
@@ -127,7 +117,6 @@ def _site(client: TestClient, library: Library) -> str:
 
 
 async def _answer(access: Any, viewer: Viewer, chosen: ChosenCover) -> tuple[object, ...]:
-    """What `serve_cover` sends for this cover: the upload, the still, or no picture of a file."""
     if chosen.upload_id is not None:
         return ("upload", chosen.upload_id, chosen.frame)
     if chosen.asset_id is None:
@@ -150,7 +139,6 @@ async def _visible(access: Any, viewer: Viewer, kind: str, entity_id: str) -> An
 async def _oracle(
     people: Any, access: Any, viewer: Viewer, kind: str, entity_id: str
 ) -> tuple[object, ...] | None:
-    """The reads a cover was served from before: the scoped row, the table's cover, the file."""
     if await _visible(access, viewer, kind, entity_id) is None:
         return None
     return await _answer(access, viewer, await people.chosen_cover(kind, entity_id))
@@ -164,7 +152,6 @@ async def _now(access: Any, viewer: Viewer, kind: str, entity_id: str) -> tuple[
 
 
 def _viewers(user_id: str, role: str) -> list[Viewer]:
-    """One user in every standing a session can give them."""
     plain = Viewer(id=user_id, role=role)  # type: ignore[arg-type]
     return [
         dataclasses.replace(plain, show_hidden=shown, concealment=how)
@@ -175,7 +162,6 @@ def _viewers(user_id: str, role: str) -> list[Viewer]:
 
 @pytest.fixture
 def scene(client: TestClient, library: Library) -> Iterator[dict[str, Any]]:
-    """Covers of every kind, and users standing every way to them."""
     admin = sign_in(client, "admin")
     names = ("plain", "private", "moment", "upload", "none", "hidden", "concealed")
     people = {name: make_person(client, f"Cover {name}") for name in names}
@@ -196,7 +182,6 @@ def scene(client: TestClient, library: Library) -> Iterator[dict[str, Any]]:
     shared = sign_in(client, "guest", who="shared")
     stranger = sign_in(client, "guest", who="stranger")
     folder_hider = sign_in(client, "admin", who="folder")
-    # Signed in last, so the client's session is this guest's.
     plain = sign_in(client, "guest", who="plain")
     share(client, library.shared, shared)
     share(client, library.shared, plain)
@@ -242,7 +227,6 @@ def test_every_viewer_way_gets_the_cover_the_old_reads_gave(
                 stills += new is not None and new[0] == "still"
                 concealed += new is not None and new[0] == "still" and bool(new[3])
                 withheld += new == ("no file",)
-    # The walk reached every answer: refused, a still, a concealed still, a file withheld.
     assert walked == 8 * 5 * 4
     assert refused and stills and concealed and withheld
     unknown = portal.call(
@@ -258,7 +242,6 @@ def test_a_refused_cover_answers_what_an_unknown_one_does(
     unknown = client.get(f"/api/people/{NEVER_EXISTED}/cover?v=token")
     assert refused.status_code == unknown.status_code == 404
     assert refused.json() == unknown.json()
-    # A file this guest may not see is answered as no cover at all.
     withheld = client.get(f"/api/people/{scene['people']['private']}/cover?v=token")
     none = client.get(f"/api/people/{scene['people']['none']}/cover?v=token")
     assert withheld.status_code == none.status_code == 404
@@ -269,7 +252,6 @@ def test_a_refused_cover_answers_what_an_unknown_one_does(
 def test_a_cover_is_served_from_three_reads(
     client: TestClient, scene: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The scoped row, the file's scoped row, its still: the cover is not read a second time."""
     database = client.app.state.database  # type: ignore[attr-defined]
     asked: list[tuple[object, str]] = []
     for name in ("fetch_one", "fetch_all"):
@@ -284,10 +266,8 @@ def test_a_cover_is_served_from_three_reads(
     asked.clear()
     answer = client.get(f"/api/people/{scene['people']['plain']}/cover")
     assert answer.status_code == 200
-    # Only the request's own reads: the tasks running beside it read on their own schedule.
     request = next(task for task, one in asked if "FROM sessions" in one)
     own = [one for task, one in asked if task is request]
-    # The session and its settings are every route's; the rest are the cover's.
     reads = [one for one in own if not any(each in one for each in _SIGNED_IN)]
     assert len(reads) == 3, [one[:80] for one in reads]
 

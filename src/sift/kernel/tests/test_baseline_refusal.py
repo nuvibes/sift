@@ -1,22 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library older than a component's baseline is refused whole, before anything is changed.
-
-No step in this build can bring such a library forward, so opening it must leave it exactly as it
-was: a library with some components brought forward and others refused could be opened neither by
-this build nor by the release the refusal names.
-"""
 
 from __future__ import annotations
 
 import re
-
-# The file is read raw, on purpose: the proof is that the boot changed nothing in it.
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.db import (
     STEPS_LAST_SHIPPED_IN,
     VERDICT_UNREADABLE,
@@ -31,7 +23,6 @@ pytestmark = pytest.mark.anyio
 
 
 def _a_library_below_the_faces_baseline(target: Path) -> int:
-    """A library whose faces are recorded one version below where this build starts them."""
     baseline = registered_components()["faces"].baseline
     assert baseline is not None and baseline > 1
     connection = sqlite3.connect(target)
@@ -72,7 +63,6 @@ async def test_the_boot_refuses_it_and_changes_nothing(tmp_path: Path) -> None:
 
 
 def test_the_library_reading_refuses_it_in_the_same_words(tmp_path: Path) -> None:
-    """The switcher asks before it stops the running library; it must hear the boot's answer."""
     target = tmp_path / "old.sqlite3"
     recorded = _a_library_below_the_faces_baseline(target)
 

@@ -1,6 +1,3 @@
-/* Sign-in codes when something goes another way: a failed read, a refusal with no reason, backing
- * out of setting up, and the key copied by hand. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import SignInCodes from './SignInCodes.svelte';
@@ -61,7 +58,6 @@ async function press(words: string) {
 	await settle();
 }
 
-/** As far as the drawn code and the key beside it. */
 async function offered() {
 	await draw(false);
 	mocks.post.mockResolvedValue({ address: `otpauth://totp/Sift?secret=${KEY}`, typed: KEY });

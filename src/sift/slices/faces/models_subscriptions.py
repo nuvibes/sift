@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes the subscription endpoints send and accept. The address goes in once and never comes
-back out: a row carries its host alone."""
 
 from __future__ import annotations
 
@@ -16,21 +14,14 @@ class FingerprintSubscription(Wire):
 
     id: str
     name: str
-    #: Where it comes from: the host of the address, never the address.
     host: str
     paused: bool = False
     created_at: int = 0
-    #: When it was last asked, in milliseconds, or None before the first check.
     checked_at: int | None = None
-    #: What the last check did, or None before the first.
     outcome: Literal["unchanged", "updated", "refused"] | None = None
-    #: Why the last check took nothing in, in one sentence, or None.
     said: str | None = None
-    #: How many people the file it brought holds now.
     people: int = 0
-    #: How many of them the last file taken in brought new.
     fresh: int = 0
-    #: What removing the file it brought takes out: faces given to People, people waiting.
     faces: int = 0
     waiting: int = 0
 

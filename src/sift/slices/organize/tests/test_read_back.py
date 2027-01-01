@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A moved file's copy is read back from its disk, past this machine's cache, before it is named:
-a check answered from memory would compare the copy with itself."""
 
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ windows = pytest.mark.skipif(sys.platform != "win32", reason="the unbuffered ope
 
 
 def test_a_whole_file_reads_back_with_its_size_and_digest_past_the_cache(tmp_path: Path) -> None:
-    # Two whole stretches and a short one, so the last read ends off the boundary.
     body = bytes(range(256)) * 80
     path = tmp_path / "copy.bin"
     path.write_bytes(body)
@@ -37,8 +34,6 @@ def test_an_empty_file_reads_back_as_empty(tmp_path: Path) -> None:
 
 
 class _Refusing:
-    """A system that will not open the file unbuffered, or will not read it once open."""
-
     def __init__(self, *, opens: bool) -> None:
         self.opens = opens
         self.closed = 0
@@ -108,15 +103,11 @@ def test_a_read_back_the_cache_answered_is_still_an_answer(
 
 
 class _Seeks(_Refusing):
-    """A system that opens the file unbuffered and moves where it is asked, then will not read."""
-
     def SetFilePointerEx(self, *_args: Any) -> int:
         return 1
 
 
 class _NoSeek(_Refusing):
-    """A system that opens the file unbuffered and will not move to where the tail starts."""
-
     def SetFilePointerEx(self, *_args: Any) -> int:
         return 0
 

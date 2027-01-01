@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photos opened by decoders kept running: the very bytes a process of its own reads, and a
-decoder that says anything, overruns or is cancelled is replaced."""
 
 from __future__ import annotations
 
@@ -64,7 +62,6 @@ SQUARE = _ask("scale=32:32:flags=bilinear", 32, 32)
 
 
 def _marks(width: int, height: int) -> media.RawFrames:
-    """A two-crop stacked ask, as a mark is read."""
     graph = (
         f"split=2[a][b];[a]crop={width}:8:0:{height - 8},scale=40:8[x];"
         f"[b]crop=16:16:{width - 16}:{height - 16},scale=40:16[y];[x][y]vstack=inputs=2"
@@ -84,11 +81,7 @@ def _got(frames: media.PreparedFrames, source: Path, ask: media.RawFrames) -> me
     return None if found is None else found[0]
 
 
-# --- which files are taken ---------------------------------------------------------------------
-
-
 def _segments(data: bytes) -> list[tuple[int, int, int]]:
-    """Each header segment's marker, start and end, up to the first scan."""
     found, at = [], 2
     while data[at + 1] != 0xDA:
         end = at + 2 + int.from_bytes(data[at + 2 : at + 4])
@@ -197,13 +190,9 @@ def test_asks_a_decoder_cannot_answer_are_read_as_before() -> None:
     assert media_stills._plan([SQUARE, wrong], shape) is None
 
 
-# --- the very bytes ----------------------------------------------------------------------------
-
-
 async def test_one_decoder_hands_back_what_a_process_each_reads(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """Different sizes and layouts one after another, a lone scaler and stacked asks."""
     photos = [
         _jpeg(tmp_path / "a.jpg", 96, 64, 1),
         _jpeg(tmp_path / "b.jpg", 66, 50, 2, subsampling=0),
@@ -251,11 +240,7 @@ async def test_a_still_the_decoder_does_not_take_is_read_as_before(
     assert await media_stills.open_still(big, [SQUARE], settings=settings) is None
 
 
-# --- one file reaches no other -----------------------------------------------------------------
-
-
 def _damaged(path: Path, source: Path) -> Path:
-    """Coded data scrambled, its markers and their structure kept."""
     data = bytearray(source.read_bytes())
     scan = data.index(b"\xff\xda") + 20
     for at in range(scan, len(data) - 10, 3):
@@ -331,15 +316,12 @@ async def test_the_decoders_number_follows_the_workers_and_idle_ones_end(
     pool = media_stills._pool()
     assert await media_stills.open_still(photo, [SQUARE], settings=settings) is not None
     (first,) = pool.idle
-    # Another shape of ask takes the idle decoder's place.
     assert await media_stills.open_still(photo, [other], settings=settings) is not None
     assert first.retired and pool.running == 1
-    # Every one busy: the photo is read as before.
     busy = pool.idle.pop()
     assert await pool.take(media_stills.Ask("scale=8:8", False, 0), settings) is None
     pool.give(busy)
 
-    # Two of one ask: the one idle longest stays idle; one that died while idle is passed over.
     monkeypatch.setattr(media_share, "_jobs_at_once", 3)
     ask = busy.ask
     second = await pool.take(media_stills.Ask(other.filters, False, 0, None), settings)
@@ -353,7 +335,6 @@ async def test_the_decoders_number_follows_the_workers_and_idle_ones_end(
     assert await pool.take(ask, settings) is second and pool.idle == []
     pool.give(second)
 
-    # The idle are ended once idle long enough, and looked at again while any are left.
     assert pool.sweep is not None
     pool.sweep.cancel()
     fresh = await pool.take(media_stills.Ask("scale=8:8", False, 0), settings)
@@ -393,7 +374,6 @@ async def test_a_decoder_that_cannot_start_reads_as_before(
 async def test_a_photo_the_decoder_will_not_decode_at_all_is_read_alone(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """Refused outright, no pixels at all: heard at once, not waited for."""
     data = bytearray(_jpeg(tmp_path / "a.jpg", 96, 64).read_bytes())
     frame = data.index(b"\xff\xc0")
     data[frame + 11] = 0x00
@@ -427,9 +407,6 @@ def test_a_decoder_needs_all_three_pipes_and_a_closed_loop_is_told_nothing() -> 
     loop = asyncio.new_event_loop()
     loop.close()
     media_stills._call_soon(loop, print)
-
-
-# --- the task's one read -----------------------------------------------------------------------
 
 
 class _Source:
@@ -470,11 +447,7 @@ async def test_a_task_hands_even_one_ask_of_a_plain_jpeg_to_a_kept_decoder(
     assert held == await _alone(photo, SQUARE, settings)
 
 
-# --- nothing left running -----------------------------------------------------------------------
-
-
 def _started(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-    """Every decoder process started from here on."""
     started: list[Any] = []
     real = tools.keep
 
@@ -488,7 +461,6 @@ def _started(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 
 async def _gone(started: list[Any]) -> None:
-    """Wait for every process started to have ended."""
     await until(
         lambda: all(process.poll() is not None for process in started), "every decoder ended"
     )
@@ -497,8 +469,6 @@ async def _gone(started: list[Any]) -> None:
 async def test_a_pass_cancelled_part_way_leaves_no_decoder_running(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pass paused or stopped is its tasks cancelled: the decoders busy end at once, the idle
-    ones after `IDLE_SECONDS`."""
     monkeypatch.setattr(media_share, "_jobs_at_once", 4)
     monkeypatch.setattr(media_stills, "IDLE_SECONDS", 0.2)
     started = _started(monkeypatch)
@@ -517,7 +487,6 @@ async def test_a_pass_cancelled_part_way_leaves_no_decoder_running(
     await asyncio.gather(*passes, return_exceptions=True)
     pool = media_stills._pool()
     assert pool.running == len(pool.idle) <= 4
-    # The last photo read before the pause leaves its decoder idle, and that one ends too.
     assert await media_stills.open_still(photos[0], [SQUARE], settings=settings) is not None
     assert pool.idle and all(process.poll() is None for process in started[-1:])
     await _gone(started)
@@ -528,7 +497,6 @@ async def test_sift_stopping_ends_every_decoder_kept(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(media_share, "_jobs_at_once", 3)
-    # None ends for having been idle while this waits.
     monkeypatch.setattr(media_stills, "IDLE_SECONDS", 3600)
     started = _started(monkeypatch)
     photo = _jpeg(tmp_path / "a.jpg", 96, 64)

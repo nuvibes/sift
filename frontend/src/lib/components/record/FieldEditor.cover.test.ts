@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The fields that complete from the library, a date typed in segments, and a country chosen from
-   the list: what each writes into the draft. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -16,7 +14,6 @@ import { tags } from '$lib/entity/tags.svelte';
 import { noServerAt, pressWithMouse } from '../../../test-setup';
 import FieldEditor from './FieldEditor.svelte';
 
-/* A pick is remembered on the account, which this file is not about. */
 noServerAt('/api/settings/interface');
 
 let host: HTMLElement;

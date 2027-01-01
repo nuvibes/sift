@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* One reading about a subject, kept on screen while it is read again. */
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -12,7 +11,6 @@ afterEach(() => {
 	shown = null;
 });
 
-/** A reading on screen, with each ask left for the test to answer. */
 function reading() {
 	const props = reactiveProps({ id: 'wren' });
 	const asks: { id: string; answer: (n: number) => void; fail: () => void }[] = [];

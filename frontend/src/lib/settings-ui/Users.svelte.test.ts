@@ -1,5 +1,3 @@
-/* The screen that makes a guest, and the promises its words make. */
-
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
@@ -23,7 +21,6 @@ vi.mock('$lib/api/client', async () => {
 });
 vi.mock('$lib/shell/session.svelte', () => ({ session: mocks.session }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
-/* No groups of guests in this file: the groups on this pane are `GuestGroups.svelte.test.ts`. */
 vi.mock('$lib/library/guest-groups', async () => {
 	const actual = await vi.importActual<typeof import('$lib/library/guest-groups')>(
 		'$lib/library/guest-groups'
@@ -56,8 +53,6 @@ function buttons(): HTMLButtonElement[] {
 	return [...host.querySelectorAll('button')];
 }
 
-/* A guest's actions are behind one control, the same as a folder's, so reaching one means
- * opening it first. The menu is portalled to the end of the document, not inside the host. */
 async function openMenu(): Promise<void> {
 	const trigger = buttons().find((each) =>
 		(each.getAttribute('aria-label') ?? '').startsWith('More for')
@@ -67,16 +62,12 @@ async function openMenu(): Promise<void> {
 	await until(() => document.querySelectorAll('[role="menuitem"]').length > 0);
 }
 
-/** One of the actions, by the words on it. */
 function action(words: string): HTMLElement | undefined {
-	// The icon on a menu row is a LIGATURE, so its glyph is a private-use character sitting in
-	// front of the words: part of the row's own text, which `trim()` does not touch.
 	return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
 		(item) => item.textContent?.replace(/[\uE000-\uF8FF]/g, '').trim() === words
 	);
 }
 
-/** Open the menu and press one of its actions. */
 async function press(words: string): Promise<void> {
 	await openMenu();
 	const item = action(words);
@@ -85,15 +76,12 @@ async function press(words: string): Promise<void> {
 	await tick();
 }
 
-/* The dialog is portalled to the end of the document, so it is not inside the mounted host. */
 function cancel(): HTMLElement {
 	const button = document.querySelector('.cancel');
 	expect(button, 'the confirm dialog was not on screen').not.toBeNull();
 	return button as HTMLElement;
 }
 
-/* The dialog leaves on a transition rather than in the same frame, so "it went" is a thing to
- * wait for. */
 async function until(condition: () => boolean): Promise<void> {
 	await vi.waitFor(() => expect(condition()).toBe(true));
 }
@@ -107,13 +95,11 @@ beforeEach(() => {
 
 afterEach(() => {
 	host?.remove();
-	/* And everything portalled out of it. */
 	document.body.innerHTML = '';
 });
 
 describe('what the screen says about a new guest', () => {
 	it('says the admin chooses the first password and the guest can change it', async () => {
-		/* The decision this screen has to communicate honestly. */
 		await show([ADMIN]);
 
 		expect(text()).toContain('first password');
@@ -121,16 +107,12 @@ describe('what the screen says about a new guest', () => {
 	});
 
 	it('says plainly that no email is involved', async () => {
-		// The absence people expect to be present. Somebody who assumes an invitation went out will
-		// wait for the guest to receive one.
 		await show([ADMIN]);
 
 		expect(text()).toContain("sift doesn't send emails");
 	});
 
 	it('says a guest sees nothing until something is shared', async () => {
-		/* Default-deny is the single most surprising thing about this feature: adding a user
-		 * gives that person access to nothing whatsoever. */
 		await show([ADMIN]);
 
 		expect(text()).toContain("they can't see anything until you share it with them");
@@ -145,12 +127,9 @@ describe('what the screen says about a new guest', () => {
 
 describe('the list', () => {
 	it('shows the guests and leaves the admin out of the manageable rows', async () => {
-		/* An admin is named on the screen (they are signed in as one and the screen says so),
-		 * but they are not a row with Block and Remove beside them. */
 		await show([ADMIN, GUEST]);
 
 		expect(text()).toContain('sam');
-		// One actions control per manageable row, named for whose row it is. An admin has none.
 		const triggers = [...host.querySelectorAll('[aria-label]')]
 			.map((element) => element.getAttribute('aria-label') ?? '')
 			.filter((label) => label.startsWith('More for'));
@@ -158,16 +137,12 @@ describe('the list', () => {
 	});
 
 	it('says out loud that blocking ends the sessions they already have', async () => {
-		/* The half an admin would not assume. "Blocked" reads as "cannot sign in next time", and a
-		 * guest sitting in front of an open browser is exactly the case somebody blocks a user
-		 * for. */
 		await show([ADMIN, GUEST]);
 
 		expect(text()).toContain('turning off sign-in also signs the guest out everywhere immediately');
 	});
 
 	it('keeps a blocked user visible rather than hiding it', async () => {
-		// Somebody wondering why a guest cannot get in needs to find the row, not lose it.
 		await show([ADMIN, BLOCKED]);
 
 		expect(text()).toContain('alex');
@@ -194,8 +169,6 @@ describe('the list', () => {
 
 describe('the confirmation in front of removing somebody', () => {
 	it('asks before removing, and removes nothing until it is answered', async () => {
-		/* No bin and no undo: removing a user takes their sessions and every share ever made to
-		 * them. The click that opens the question must not be the click that answers it. */
 		await show([ADMIN, GUEST]);
 
 		await press('Delete');
@@ -215,9 +188,6 @@ describe('the confirmation in front of removing somebody', () => {
 	});
 
 	it('and can be asked again after saying no once', async () => {
-		/* The bug this pins, and it is the quiet kind. Deriving the dialog's open state from "is
-		 * somebody being removed" means the dialog owns that flag while it is up and this screen
-		 * never hears about Cancel. */
 		await show([ADMIN, GUEST]);
 		await press('Delete');
 		cancel().click();
@@ -231,8 +201,6 @@ describe('the confirmation in front of removing somebody', () => {
 
 describe('when the users cannot be loaded', () => {
 	it('says so rather than drawing an empty list that reads as no guests', async () => {
-		/* An empty list and a failed load look identical, and one of them is a lie that would have an
-		 * admin believe they had removed somebody. */
 		mocks.get.mockRejectedValue(new Error('nope'));
 		host = document.createElement('div');
 		document.body.append(host);
@@ -249,7 +217,6 @@ describe('when the users cannot be loaded', () => {
 
 describe('the guest rows are the shared row', () => {
 	it('opens its verbs from a right-click as well as from the three dots', () => {
-		/* A list of rows carrying verbs must answer the right-click too. */
 		const source = readFileSync('src/lib/settings-ui/Users.svelte', 'utf8');
 		expect(source).toContain('<DataRow');
 		expect(source).toMatch(/<DataRow[\s\S]*?verbs=\{userVerbs\(user\)\}/);
@@ -257,7 +224,6 @@ describe('the guest rows are the shared row', () => {
 	});
 
 	it('draws the list through DataRows, which holds it still under a pointer', () => {
-		// A live list that re-sorts under the cursor moves the row somebody is reaching for.
 		const source = readFileSync('src/lib/settings-ui/Users.svelte', 'utf8');
 		expect(source).toContain('<DataRows');
 	});
@@ -327,8 +293,6 @@ describe('a link made and not yet used', () => {
 });
 
 describe("where one guest's form opens", () => {
-	/* Rename and Reset password open under the guest list, not below the rules for every guest,
-	   where they would open out of sight. */
 	it.each([
 		['Rename', 'Rename sam'],
 		['Reset password', 'New password for sam']

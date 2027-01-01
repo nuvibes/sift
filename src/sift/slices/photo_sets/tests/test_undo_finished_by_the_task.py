@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An Undo of more pictures than its press lets go of: the sets are off the walls when it answers,
-and the task 'Deleting Photo Sets' finishes them, one begun meanwhile and one that failed too."""
 
 from __future__ import annotations
 
@@ -32,8 +30,6 @@ ROUTE = "/api/photo-sets/from-folders"
 
 
 class _Context:
-    """The parts of a job's context the task speaks to, kept as it says them."""
-
     payload: ClassVar[dict[str, Any]] = {}
 
     def __init__(self, *, stop: str | None = None) -> None:
@@ -81,7 +77,6 @@ def _run(client: TestClient, context: _Context) -> None:
 
 
 def _all_to_the_task(monkeypatch: pytest.MonkeyPatch, *, started: list[str | None]) -> None:
-    """No press deletes a set itself, and the task is only noted, never started."""
 
     async def noted(queue: object, *, by: str | None) -> None:
         del queue
@@ -121,7 +116,6 @@ def test_an_undo_past_the_press_answers_with_its_set_off_the_walls(
 
     assert (undone["put_back"], undone["of"], undone["said"]) == (1, 1, None)
     assert started == [me]
-    # Still in the table with its pictures, and shown nowhere.
     assert _tables(client) == (2, 1)
     wall = client.get("/api/photo-sets").json()
     assert ([one["id"] for one in wall["items"]], wall["total"]) == ([kept], 1)
@@ -137,7 +131,6 @@ def test_an_undo_past_the_press_answers_with_its_set_off_the_walls(
     ):
         assert answer.status_code == 404, answer.text
 
-    # The folder is free at once: creating a set from it again is not refused as already one.
     again = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
     assert [one["name"] for one in again["created"]] == ["shoot"]
 
@@ -149,11 +142,9 @@ def test_an_undo_past_the_press_answers_with_its_set_off_the_walls(
     assert context.units == [2]
     assert context.progress == [0.99]
     assert context.note == "Finished deleting 1 Photo Set."
-    # The row names the one set to a reader who may be shown it: its id is kept, never its name.
     assert context.said == {
         "said": {"note": ["Finished deleting ", ["photo_set", gone, "1 Photo Set"], "."]}
     }
-    # The receipt, drawn as undone, says it; and the pictures are files, and stay.
     lines = "SELECT id FROM workbench_decisions WHERE verb = 'deleted'"
     assert read(db_path(client), lines) == []
     assert len(read(db_path(client), "SELECT id FROM assets")) == 3
@@ -267,7 +258,6 @@ def test_the_task_takes_a_delete_begun_while_it_runs(client: TestClient, shoot: 
 
     assert _tables(client) == (0, 0)
     assert context.note == "Finished deleting 2 Photo Sets."
-    # Several are counted, and "Show which" opens to them.
     listed = context.said["said"]["which"]
     assert (listed["kind"], len(listed["ids"]), listed["total"]) == ("photo_set", 2, 2)
 
@@ -280,7 +270,6 @@ def test_a_stop_hands_the_task_back_between_two_sets(client: TestClient) -> None
         _run(client, _Context(stop=STOP_TO_HAND_BACK))
 
     assert _tables(client) == (1, 1)
-    # A cancel or a pause does not leave sets off the walls and never deleted.
     _run(client, _Context(stop="cancel"))
     assert _tables(client) == (0, 0)
 
@@ -316,7 +305,6 @@ def test_the_task_with_nothing_left_to_delete_says_so(client: TestClient, shoot:
 def test_a_set_still_being_deleted_is_not_undone_a_second_time(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Deleted by hand and left to the task part way: Undo has nothing of it to take back."""
     started: list[str | None] = []
     _all_to_the_task(monkeypatch, started=started)
     me = sign_in(client, "admin")

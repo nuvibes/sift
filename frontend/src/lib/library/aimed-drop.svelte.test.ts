@@ -1,5 +1,3 @@
-/* A link dropped ON something: fetch it, and file what comes back under that thing. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -29,7 +27,6 @@ describe('a link dropped on something', () => {
 	});
 
 	it('names the thing it is being filed under, because that is the only acknowledgement there is', async () => {
-		/* The fetch takes as long as it takes and nothing on the card can show that. */
 		mocked.post.mockResolvedValue({});
 
 		await fetchOnto('https://example.test/clip', 'collection', 'c1', 'Best of');
@@ -39,8 +36,6 @@ describe('a link dropped on something', () => {
 	});
 
 	it('sends no id for Favorites, which is a place rather than a row', async () => {
-		/* The server refuses an id with it, and refuses a missing one for every other kind, so
-		   the two halves cannot be mixed up silently here or there. */
 		mocked.post.mockResolvedValue({});
 
 		await fetchOnto('https://example.test/clip', 'favorite', null, 'Favorites');
@@ -70,8 +65,6 @@ describe('what the offer promises while something is held over a target', () => 
 	});
 
 	it('promises a Site drop keeps the one the link came from', () => {
-		/* A drop ADDS on every kind, and a Site is the one aim that answers a question the link
-		   also answers, so it is the one that reads as "instead". */
 		expect(dropOffer('site')).toBe('Drop to add. Sift also keeps the Site the link came from');
 		expect(dropOffer('site', 'QuillMoss')).toBe(
 			'Drop to add to QuillMoss. Sift also keeps the Site the link came from'

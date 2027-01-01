@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A second large delete pressed while one runs waits its turn behind it, then runs."""
 
 from __future__ import annotations
 

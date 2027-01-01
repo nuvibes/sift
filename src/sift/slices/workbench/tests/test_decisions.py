@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The record of what was decided, and taking one back.
-
-The highest-risk part of the workbench. A decision here writes hundreds of rows from one press, and
-the wrong one is usually noticed a day later rather than in ten seconds, so the record has to say
-what happened, and undo has to be reachable long after the toast has gone. The record is History
-narrowed to Decisions (`/ledger?decisions=true`), read here through its own route.
-"""
 
 from __future__ import annotations
 
@@ -38,13 +31,6 @@ async def record(
     payload: str = "{}",
     title: str = "Reya Solberg — 47 files",
 ) -> str:
-    """One receipt.
-
-    `title` is a parameter because the feed FOLDS a run of receipts that say the same thing into
-    one line. See `history_feed.presses_recent`. A test about two rows therefore has to write two different
-    sentences, which is what two decisions taken about two folders really look like; leaving them
-    identical would be a test asserting the ordering of a row that no longer exists.
-    """
     async with store.database.write() as connection:
         return await store.record_on(
             connection,
@@ -57,7 +43,6 @@ async def record(
 
 
 async def decided(store: Store, bench: Workbench, admin: Viewer) -> list[LedgerEventView]:
-    """History's Decisions, as its route hands it back."""
     page = await ledger(
         database=store.database,
         bench=bench,
@@ -71,7 +56,6 @@ async def decided(store: Store, bench: Workbench, admin: Viewer) -> list[LedgerE
 async def stilled(
     store: Store, bench: Workbench, admin: Viewer, access: Repository
 ) -> list[LedgerEventView]:
-    """History's Decisions with its pictures: the route handed the repository it mints tokens from."""
     page = await ledger(
         database=store.database,
         bench=bench,
@@ -84,7 +68,6 @@ async def stilled(
 
 
 def reversible(line: LedgerEventView) -> bool:
-    """Whether the line offers its Undo: a receipt, not taken back, from a queue that can."""
     receipt = line.receipt
     return receipt is not None and receipt.reversed_at is None and not receipt.final
 
@@ -103,9 +86,6 @@ async def test_a_decision_is_in_the_record_the_moment_it_is_made(
 async def test_the_record_says_what_the_decision_did(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Written when the decision was taken rather than worked out when it is read. A sentence
-    assembled later from the current state describes the library as it is now, which is exactly
-    what somebody reading a list of past decisions is trying to look behind."""
     await record(store, admin)
 
     found = await decided(store, workbench, admin)
@@ -117,8 +97,6 @@ async def test_the_record_says_what_the_decision_did(
 async def test_the_newest_decision_is_first(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """The ordering is what the screen is for. A bulk decision that went wrong is looked for by
-    when it happened, because that is the only thing anybody remembers about it."""
     first = await record(store, admin, title="Reya Solberg — 47 files")
     second = await record(store, admin, title="Rian Fennick — 12 files")
 
@@ -130,8 +108,6 @@ async def test_the_newest_decision_is_first(
 async def test_a_decision_is_reversible_however_long_ago_it_was_made(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Not for ten seconds, and not for thirty days. A wrong bulk apply is often noticed the
-    following week, and a receipt that has expired by then is a receipt for the wrong problem."""
     queue = FakeQueue(name="folders")
     workbench.register(queue)
     decision_id = await record(store, admin, payload='{"claim_id": "one"}')
@@ -147,9 +123,6 @@ async def test_an_undo_rings_the_library_bell_once_and_only_where_something_went
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without the bell another tab would keep a taken-back decision's line, and whatever it put
-    back, until it reloaded: the mark and some reversers' writes tell nobody. One bell per press,
-    a fold's included, and none for an Undo that moved nothing."""
     from sift.slices.workbench import service as service_module
 
     rung: list[object] = []
@@ -170,14 +143,11 @@ async def test_an_undo_rings_the_library_bell_once_and_only_where_something_went
 async def test_an_undo_that_put_back_only_some_acts_says_how_many(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """A decision of many acts can go back in part. The answer carries the counts and the reason,
-    so the screen never says every one went back when some stayed."""
     partly = Reversal(put_back=2, of=3, said="Put back 2 of 3 things.")
     workbench.register(FakeQueue(name="folders", counts=partly))
     decision_id = await record(store, admin)
 
     assert await service.undo(admin, decision_id) == partly
-    # Taken back, all the same: what went back went back, and a second press finds nothing.
     with pytest.raises(NotFound):
         await service.undo(admin, decision_id)
 
@@ -185,7 +155,6 @@ async def test_an_undo_that_put_back_only_some_acts_says_how_many(
 async def test_a_fold_says_what_every_decision_in_it_said(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Only where all went back and all said the same; else the counts say it."""
     queue = FakeQueue(name="folders", counts=Reversal(put_back=1, of=1, said="It stays there."))
     workbench.register(queue)
     all_alike = [await record(store, admin) for _ in range(3)]
@@ -207,8 +176,6 @@ async def test_a_fold_says_what_every_decision_in_it_said(
 async def test_the_decisions_that_went_back_along_with_one_read_as_taken_back(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """A decision that later ones rested on takes them back with it, so each of their lines stops
-    offering an Undo that would find nothing left to put back."""
     queue = FakeQueue(name="folders")
     workbench.register(queue)
     rested_on = await record(store, admin, title="Filed under Reya Solberg")
@@ -243,8 +210,6 @@ async def test_an_undo_where_none_of_many_went_back_leaves_the_decision_standing
 async def test_undo_hands_the_queue_the_decision_s_own_record(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Not the current state of the library. Reversing from what the decision wrote down is what
-    keeps an undo off rows the decision never touched."""
     queue = FakeQueue(name="folders")
     workbench.register(queue)
     decision_id = await record(store, admin, payload='{"attributed": [["a", "p"]]}')
@@ -269,8 +234,6 @@ async def test_a_decision_taken_back_stops_offering_to_be_taken_back(
 async def test_it_is_kept_rather_than_deleted(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """The record says what happened. Removing the row on an undo would lose half of it, and the
-    half it loses is the part somebody is trying to understand."""
     workbench.register(FakeQueue(name="folders"))
     decision_id = await record(store, admin)
 
@@ -283,8 +246,6 @@ async def test_it_is_kept_rather_than_deleted(
 async def test_pressing_undo_twice_reverses_once(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Which is what a slow request produces, every time somebody presses again rather than waits.
-    The second press must not put back a second helping of rows that are already back."""
     queue = FakeQueue(name="folders")
     workbench.register(queue)
     decision_id = await record(store, admin)
@@ -298,8 +259,6 @@ async def test_pressing_undo_twice_reverses_once(
 async def test_a_reversal_that_put_nothing_back_leaves_it_reversible(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Marked as taken back and not actually taken back is the worst of the three outcomes: the
-    record would say it had been put right and nothing would have moved."""
     workbench.register(FakeQueue(name="folders", reverses=False))
     decision_id = await record(store, admin)
 
@@ -334,8 +293,6 @@ async def test_a_decision_nobody_made_is_refused(
 async def test_a_decision_from_a_queue_this_version_lost_says_so(
     service: WorkbenchService, store: Store, admin: Viewer
 ) -> None:
-    """Nothing has gone wrong: the area that made the decision is not in this build, and nothing
-    here knows how to put it back. Saying that beats reporting a failure."""
     decision_id = await record(store, admin, queue="something-removed")
 
     with pytest.raises(NotFound, match="can't undo that decision"):
@@ -345,9 +302,6 @@ async def test_a_decision_from_a_queue_this_version_lost_says_so(
 async def test_the_record_lands_in_the_decision_s_own_transaction(
     store: Store, temp_db: Database, admin: Viewer
 ) -> None:
-    """A receipt written in a separate transaction can be present for a decision that rolled back,
-    or missing for one that landed. Both are worse than no record at all, because the record is
-    what somebody reaches for once they already know something has gone wrong."""
     with pytest.raises(RuntimeError):
         async with temp_db.write() as connection:
             await store.record_on(
@@ -366,9 +320,6 @@ async def test_the_record_lands_in_the_decision_s_own_transaction(
 async def test_a_decision_whose_queue_is_gone_keeps_its_record_and_loses_its_pictures(
     store: Store, workbench: Workbench, admin: Viewer, access: Repository
 ) -> None:
-    """The area that made the decision is not in this build: switched off, or removed by an
-    upgrade. What was decided still happened, so the record stays and reads exactly as it did;
-    only the pictures, which nothing here knows how to find, are absent."""
     workbench.register(FakeQueue(name="folders"))
     await record(store, admin, queue="something-removed", payload='{"shows": ["asset-1"]}')
 
@@ -382,12 +333,6 @@ async def test_a_decision_whose_queue_is_gone_keeps_its_record_and_loses_its_pic
 async def test_a_queue_that_cannot_say_what_a_decision_was_about_costs_only_its_pictures(
     store: Store, workbench: Workbench, admin: Viewer, access: Repository
 ) -> None:
-    """A read that fails while drawing a thumbnail must not take the list of decisions with it.
-
-    This screen is where somebody goes after a bulk decision they regret, so it has to open on the
-    worst day the library is having. The pictures are the checkable half; undo is the half that
-    matters, and it is still there on a record with nothing drawn on it.
-    """
     workbench.register(FakeQueue(name="folders", picture_fault=RuntimeError("the store is gone")))
     await record(store, admin, payload='{"shows": ["asset-1"]}')
 
@@ -399,19 +344,9 @@ async def test_a_queue_that_cannot_say_what_a_decision_was_about_costs_only_its_
     assert reversible(line) is True
 
 
-# --- a decision that can never be taken back ------------------------------------------------------
-
-
 async def test_a_queue_whose_decisions_are_final_offers_no_undo(
     workbench: Workbench, store: Store, admin: Viewer
 ) -> None:
-    """An Undo beside a decision whose own sentence says it cannot be undone would answer "there
-    was nothing left to put back", which reads as undo being broken rather than as the decision
-    being final.
-
-    There is no way to work this out by asking: calling `reverse` to see whether it would succeed
-    IS the reversal, so the queue declares it once, the way it declares `pending`.
-    """
     workbench.register(FakeQueue(name="quarantine", final=True))
     await record(store, admin, queue="quarantine")
 
@@ -421,8 +356,6 @@ async def test_a_queue_whose_decisions_are_final_offers_no_undo(
 
 
 class _SomeFinal(FakeQueue):
-    """A queue whose decisions can be taken back, all but the ones that deleted something."""
-
     def is_final(self, payload: str) -> bool:
         return "deleted" in payload
 
@@ -442,8 +375,6 @@ async def test_a_final_decision_of_a_queue_that_can_undo_offers_no_undo(
 async def test_an_ordinary_queue_still_offers_it(
     workbench: Workbench, store: Store, admin: Viewer
 ) -> None:
-    """The known positive. Without it the assertion above passes with `reversible` hard-wired to
-    False for everything, which would take undo off the whole board."""
     workbench.register(FakeQueue(name="folders"))
     await record(store, admin, queue="folders")
 
@@ -455,13 +386,6 @@ async def test_an_ordinary_queue_still_offers_it(
 async def test_a_decision_from_a_queue_this_build_does_not_have_still_offers_it(
     store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """Deliberate, and the opposite of what looks tidy.
-
-    Nothing is registered under that name, so nothing can say whether it was final. Undo stays on
-    offer and the service refuses it with a sentence saying nothing in this version knows how to
-    take it back, which is true. Greying it out would claim the decision itself was irreversible,
-    which is a different statement and one nothing here can make.
-    """
     await record(store, admin, queue="from-a-later-version")
 
     (shown,) = await decided(store, workbench, admin)
@@ -472,17 +396,6 @@ async def test_a_decision_from_a_queue_this_build_does_not_have_still_offers_it(
 async def test_an_event_that_is_not_a_receipt_is_no_part_of_the_record(
     store: Store, temp_db: Database, workbench: Workbench, admin: Viewer
 ) -> None:
-    """THE RECORD IS THE RECEIPTS, and the ledger's other rows live in the same table.
-
-    `workbench_decisions` holds a second kind of row because the ledger is built on it: an event
-    carries a verb and an object and no queue, no title and no detail, because it is a thing that
-    happened rather than a judgement anybody can take back. History's narrowing to decisions leaves those
-    out.
-
-    Without the exclusion the pager counts two where one press happened (a face scan that gives a
-    person their first cover picture writes both), and the record draws a line with no receipt
-    beside it.
-    """
     receipt = await record(store, admin)
     async with temp_db.write() as connection:
         await record_event(
@@ -496,17 +409,12 @@ async def test_an_event_that_is_not_a_receipt_is_no_part_of_the_record(
 
 
 class _SaysWhatUndoLeft(FakeQueue):
-    """A queue that words what taking one of its decisions back leaves true."""
-
     taken_back = "Taken back, so these can come up again."
 
 
 async def test_an_undone_row_stops_saying_what_the_decision_promised(
     service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
 ) -> None:
-    """ "Undone" beside "these will not be raised again" says two opposite things. Once the decision
-    is back, the row says what is true now (the area's own sentence) while the receipt keeps
-    the sentence the decision wrote."""
     workbench.register(_SaysWhatUndoLeft(name="folders"))
     decision_id = await record(store, admin)
 
@@ -539,15 +447,9 @@ def test_the_duplicates_queue_says_the_pairs_can_come_up_again() -> None:
     assert "Undone. Sift can suggest these files as duplicates again." in DedupQueue.taken_back
 
 
-# --- the picture a decision's line carries ----------------------------------------------------------
-
-
 async def test_a_decision_line_carries_the_picture_its_area_draws_for_it(
     store: Store, workbench: Workbench, admin: Viewer, access: Repository, world: World
 ) -> None:
-    """A record saying only that something happened is a record nobody can check. The shell has no
-    idea what a payload names, so it asks the queue that wrote the decision, from the payload the
-    decision wrote about itself, and hands the first picture this viewer may see, with its token."""
     await store.database.execute(
         "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, params, content_hash,"
         " created_at) VALUES (?, ?, 'thumb', 'a/b.jpg', '{}', 'digest-of-the-still', 0)",
@@ -568,8 +470,6 @@ async def test_a_decision_line_carries_the_picture_its_area_draws_for_it(
 async def test_a_line_on_the_whole_feed_asks_for_no_picture(
     store: Store, workbench: Workbench, admin: Viewer, access: Repository, world: World
 ) -> None:
-    """Only the Decisions narrowing draws them: the whole feed keeps one line's height and asks
-    no area about anything."""
     queue = FakeQueue(name="folders")
     workbench.register(queue)
     await record(store, admin, payload=json.dumps({"shows": [world.solo]}))

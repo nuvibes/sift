@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for tags, the heart and the stars.
-
-Tags are shared, so their writes are admin-only; hearts and stars are one row per person. Every
-refusal is the 404 an unknown id gets, and tagging moves nothing on disk.
-"""
 
 from __future__ import annotations
 
@@ -101,7 +96,6 @@ _NOT_FOUND = "Sift couldn't find that Tag. It may have been deleted."
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
-    """Who can say which records a stash-box disagrees with: a shape, as slices import no other."""
     return wiring.part_of(request, wiring.DISAGREEMENTS)
 
 
@@ -114,14 +108,12 @@ def _missing() -> HTTPException:
 
 
 def _taken(name: str) -> HTTPException:
-    """A name already in use, in the words a rename on the wall says: a hidden tag's name too."""
     return HTTPException(
         status.HTTP_409_CONFLICT, f'You already have a Tag called "{name}"', headers=IN_WORDS
     )
 
 
 def _loop() -> HTTPException:
-    """A parent that is the tag itself or already filed under it. Said so it can be acted on."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "A Tag can't belong to itself, or to a Tag that belongs to it. Choose a different Tag.",
@@ -129,7 +121,6 @@ def _loop() -> HTTPException:
 
 
 def _view(tag: Tag, *, asset_count: int = 0, mark: GrantMark | None = None) -> TagView:
-    """One tag as a write route hands it back, mark included: the screen swaps it in for its row."""
     return TagView(
         id=tag.id,
         name=tag.name,
@@ -143,7 +134,6 @@ def _view(tag: Tag, *, asset_count: int = 0, mark: GrantMark | None = None) -> T
 
 
 def _tag_from_suggestion(tag: TagSuggestion, mark: GrantMark | None = None, *, art: str) -> TagView:
-    """A scoped tag row as the screen reads one, so the wall and the by-id read agree."""
     return TagView(
         id=tag.id,
         name=tag.name,
@@ -170,25 +160,17 @@ def _tag_from_suggestion(tag: TagSuggestion, mark: GrantMark | None = None, *, a
 
 
 class TagsNarrowing:
-    """What the tags on the wall are: their category, and whether a stash-box is attached."""
-
     def __init__(
         self,
         category: Annotated[list[str] | None, Query()] = None,
         linked: Annotated[list[str] | None, Query()] = None,
-        # Which boxes wrote to the tag, beside the yes-or-no `linked`.
         enriched: Annotated[list[str] | None, Query()] = None,
         enrichment: Annotated[list[str] | None, Query()] = None,
-        # WHICH BOX MADE the tag, by the box's own word: a different question from `linked`.
         created: Annotated[list[str] | None, Query()] = None,
-        # Where a linked stash-box disagrees with this tag; not a column of the table.
         disagrees: Annotated[list[str] | None, Query()] = None,
-        # The tags filed directly under this one, by its id: a tag's own Tags tab.
         parent: Annotated[list[str] | None, Query()] = None,
         cover: Annotated[list[str] | None, Query()] = None,
-        # What has been shared and held back: admin only, refused to anybody else by the narrowing.
         sharing: Annotated[list[str] | None, Query()] = None,
-        # This viewer's own stars and heart, as on the file wall.
         rating: Annotated[list[str] | None, Query()] = None,
         fav: Annotated[list[str] | None, Query()] = None,
         added: Annotated[list[str] | None, Query()] = None,
@@ -215,7 +197,6 @@ class TagsNarrowing:
         *,
         counting: str = "",
     ) -> EntityNarrowing:
-        """The picks as the one conjunct the statement takes; see `PeopleNarrowing.of`."""
         disagreeing = (
             await waiting.subjects_with_disagreements(viewer, "tag")
             if asks_disagreements(self.picks, counting)
@@ -252,13 +233,11 @@ async def list_tags(
     `count` is which tally a card prints: `whole`, or `narrowed` to this wall. `from` starts the
     page at a row, resolved in this same list; one that resolves to nothing serves `near`, or the top.
     """
-    # Refused rather than ignored: an order silently swapped makes a wall look wrong for no reason.
     if sort not in ENTITY_SORT_KEYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
         person=person, site=site, collection=collection, photo_set=photo_set, song=song
     )
-    # Read once for both: the position and the page are taken in the same list.
     rows = await narrowed.of(viewer, waiting)
     if start is not None:
         at = await access.position_of_tag(
@@ -284,7 +263,6 @@ async def list_tags(
         count_narrowed=count == "narrowed",
     )
     marks = await access.visible_marks(viewer, ObjectType.TAG, [tag.id for tag in page.items])
-    # What each card draws beside its name, read for this page only. See `Repository.card_counts`.
     counts = await access.card_counts(viewer, "tag", [tag.id for tag in page.items])
     return TagList(
         items=[
@@ -320,6 +298,7 @@ async def tag_facets(
 
     Declared before `/tags/{tag_id}`, which would otherwise read this address as a tag's id.
     """
+    # quirk: FastAPI matches routes in the order they are declared, so a parameter takes a word declared after it
     if not entity_askable("tag", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.tag_facets(
@@ -353,8 +332,6 @@ async def read_tag(
         raise _missing()
     marks = await access.visible_marks(viewer, ObjectType.TAG, [found.id])
     view = _tag_from_suggestion(found, marks.get(found.id), art=face_version(viewer.cache_stamp))
-    # The record after the visibility answer, never part of it; the O tally only here, since it is
-    # a sum over the tag's files; and the card's counts by the wall's own call.
     cells = await access.card_counts(viewer, "tag", [found.id])
     return view.model_copy(
         update={
@@ -379,9 +356,7 @@ async def history_of_a_tag(
     """What happened to this tag, oldest first; a tag this viewer may not be shown is a 404."""
     if await access.visible_tag(viewer, tag_id) is None:
         raise _missing()
-    # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # A search is of the words, so it needs every line worded.
     page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_tag(
         database, viewer, tag_id, final_queues=final, bench=workbench, page=page
@@ -428,13 +403,11 @@ async def undo_tag_rename(
 
 
 def _text(record: Mapping[str, object], key: str) -> str | None:
-    """One value out of a record, as text. The record is a mapping of `object` by design."""
     held = record.get(key)
     return held if isinstance(held, str) else None
 
 
 def _words(record: Mapping[str, object], key: str) -> list[str]:
-    """One LIST out of a record, as text. Anything else is nothing, never a crash."""
     held = record.get(key)
     return [str(one) for one in held] if isinstance(held, list) else []
 
@@ -449,7 +422,6 @@ async def update_tag(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> TagView:
     """Rename, and write the record fields the caller sent."""
-    # A loop is refused before anything is written.
     if "parent" in body.model_fields_set and body.parent:
         try:
             await service.refuse_a_loop(tag_id, body.parent)
@@ -461,10 +433,8 @@ async def update_tag(
         raise _taken(body.name) from None
     if tag is None:
         raise _missing()
-    # Only what the caller sent: silence is not "blank it".
     sent = body.model_fields_set
     if {"description", "category", "aliases", "parent"} & sent:
-        # The statement replaces all three columns, so what was not sent is put back.
         held = await service.record_of(tag_id)
         try:
             await service.set_record(
@@ -479,7 +449,6 @@ async def update_tag(
             )
         except TagLoop:
             raise _loop() from None
-    # Every file carrying this tag now indexes different text: a job rewrites exactly those.
     await reindexer.queue_many(await service.assets_with(tag_id))
     marks = await access.visible_marks(viewer, ObjectType.TAG, [tag.id])
     return _view(tag, mark=marks.get(tag.id)).model_copy(
@@ -568,7 +537,6 @@ async def set_tag_cover(
         raise _missing()
     if body.asset_id is not None and not await access.can_view(viewer, body.asset_id):
         raise _missing()
-    # The write's own "no such tag" is not reported apart: the re-read below answers that case.
     before = await service.chosen_cover(tag_id)
     kept = upload_kept_by_put(
         body.upload_id, asset_id=body.asset_id, frame=body.frame, before=before
@@ -582,7 +550,6 @@ async def set_tag_cover(
         frame=body.frame,
     )
     await forget_displaced(pictures, before, after=kept)
-    # Queued, not rendered here; the client shows the file's own still until it lands.
     if body.asset_id is not None and body.at_ms is not None:
         await stills.wants_still(body.asset_id, body.at_ms)
     return await _tag_now(access, viewer, tag_id)
@@ -613,9 +580,8 @@ async def upload_tag_cover(
 
 
 async def _tag_now(access: Repository, viewer: Viewer, tag_id: str) -> TagView:
-    """The tag's own row as a cover write hands it back. Both cover routes send this."""
     found = await access.visible_tag(viewer, tag_id)
-    if found is None:  # pragma: no cover (resolved a statement ago; a concurrent delete only)
+    if found is None:  # pragma: no cover
         raise _missing()
     marks = await access.visible_marks(viewer, ObjectType.TAG, [found.id])
     return _tag_from_suggestion(found, marks.get(found.id), art=face_version(viewer.cache_stamp))
@@ -638,7 +604,6 @@ async def set_tag_vault(
         await require_vault_pin(request, viewer)
     tag = await service.get(viewer, tag_id)
     if tag is None or (tag.vault and not viewer.show_hidden):
-        # One id, one answer: a concealed tag gets the 404 an unknown id gets.
         raise _missing()
     await service.set_vault(viewer, tag_id, vault=body.vault)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -661,11 +626,9 @@ async def delete_tag(
     tag = await access.visible_tag(viewer, tag_id)
     if tag is None:
         raise _missing()
-    # Before the delete, which takes the assignments with it.
     carried_by = await service.assets_with(tag_id)
     if not await service.delete(tag_id, actor=Actor.user(viewer.id)):
         raise _missing()
-    # Every file that carried this tag now indexes without it.
     await reindexer.touched_many(carried_by)
     await forgets.forget_gone("tag", tag_id, name=tag.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -706,7 +669,6 @@ async def assign_tags(
 
     tag, made = None, False
     if body.new_name is not None:
-        # No tag is created for files out of reach.
         try:
             tag, made = await service.tag_for_a_press(
                 viewer, body.new_name, make=bool(actionable.allowed)
@@ -733,13 +695,11 @@ async def assign_tags(
         if actionable.allowed
         else 0
     )
-    # Rewritten now, in one call, and only the files that changed.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
     said = await naming_the_one(database, done, landed)
     if tag is not None and made and tag.id not in press.receipts:
-        # The files went as the press ran.
         await let_go_of_made_tag(database, tag.id, tag.name)
         tag = None
     return TagsAssigned(

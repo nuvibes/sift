@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v22 step: the tunnel chosen for joining a swap becomes the default for every swap."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: Written out, never imported: the step describes a database in the world.
 BEFORE = 21
 OLD = "swap.guest_tunnel"
 NEW = "swap.default_tunnel"
@@ -52,7 +50,7 @@ async def test_the_tunnel_chosen_for_joining_is_the_default_for_every_swap(
 
 
 def test_the_old_key_is_answered_by_the_new_one() -> None:
-    import sift.slices.swap  # noqa: F401 (registers the setting)
+    import sift.slices.swap  # noqa: F401
 
     retired = get_retired(OLD)
     assert retired is not None and retired.into == (NEW,)

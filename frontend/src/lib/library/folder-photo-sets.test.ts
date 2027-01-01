@@ -33,7 +33,6 @@ const made = (id: string, name: string, pictures = 2, filling = false) => ({
 	filling
 });
 
-/** A toast's words as read: its pieces' text in order. */
 const text = (words: unknown): string =>
 	typeof words === 'string'
 		? words
@@ -112,7 +111,6 @@ describe('what a press over folders says', () => {
 		tellCreated({ created: [made('s1', 'Garden')], left: [], receipt: 'r' }, vi.fn());
 		tellCreated({ created: [], left: [left('Clips', 'no_photos')], receipt: null }, vi.fn());
 
-		// One sentence, so no full stop; the set's name is a piece that opens it.
 		expect(text(mocks.shown[0].words)).toBe('Created the Photo Set Garden');
 		expect(mocks.shown[0].words).toContainEqual(
 			expect.objectContaining({ kind: 'photo_set', id: 's1', text: 'Garden' })

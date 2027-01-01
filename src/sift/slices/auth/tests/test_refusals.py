@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each route says when it refuses, so a person can act on it; and the two refusals that
-resist carrying on: a damaged key and the PIN lockout."""
 
 from __future__ import annotations
 
@@ -54,7 +52,6 @@ def _setup(client: TestClient) -> str:
 
 
 def _damage_the_key(client: TestClient, user_id: str) -> None:
-    """Overwrite the wrapped master key with bytes that cannot be unwrapped, on its own loop."""
     path = client.app.state.database.path  # type: ignore[attr-defined]
 
     async def run() -> None:
@@ -77,11 +74,7 @@ def _sign_in_again(client: TestClient, password: str) -> int:
     )
 
 
-# --- the password change -------------------------------------------------------------------------
-
-
 def test_a_password_change_says_which_half_was_wrong(client: TestClient) -> None:
-    """Two refusals, two places on the form, and they are not interchangeable."""
     _setup(client)
 
     wrong_old = client.post(
@@ -102,7 +95,6 @@ def test_a_password_change_says_which_half_was_wrong(client: TestClient) -> None
 def test_a_password_change_over_a_damaged_key_fails_rather_than_half_working(
     client: TestClient,
 ) -> None:
-    """A password change over a damaged key writes nothing, rather than minting a fresh key."""
     user_id = _setup(client)
     _damage_the_key(client, user_id)
 
@@ -113,17 +105,10 @@ def test_a_password_change_over_a_damaged_key_fails_rather_than_half_working(
     )
 
     assert answer.status_code == 500
-    # The old password still signs in, because the refusal wrote nothing.
     assert _sign_in_again(client, PASSWORD) == 200
 
 
-# --- the PIN --------------------------------------------------------------------------------------
-
-
 def test_setting_a_pin_says_which_half_was_wrong(client: TestClient) -> None:
-    """The current password is asked for so an unattended unlocked screen cannot be used to plant a
-    PIN. Getting that wrong is a different problem from typing a PIN that is not six digits, and
-    they land in different places on the form."""
     _setup(client)
 
     wrong_password = client.put(
@@ -142,8 +127,6 @@ def test_setting_a_pin_says_which_half_was_wrong(client: TestClient) -> None:
 
 
 def test_guessing_at_the_pin_locks_out_rather_than_slowing_down(client: TestClient) -> None:
-    """Guessing at the PIN locks out rather than slowing down: a PIN fits inside one delay, and the
-    locked-out user is still signed in."""
     _setup(client)
     client.put(
         "/api/auth/pin", json={"pin": PIN, "current_password": PASSWORD}, headers=_csrf(client)
@@ -157,6 +140,4 @@ def test_guessing_at_the_pin_locks_out_rather_than_slowing_down(client: TestClie
 
     assert 401 in statuses, "the first wrong guesses are simply wrong"
     assert 429 in statuses, "a run of them locks out"
-    # The correct PIN is refused too while the lockout stands, which is what makes it a lockout
-    # rather than a slow-down.
     assert client.post("/api/vault/unlock", json={"pin": PIN}, headers=headers).status_code == 429

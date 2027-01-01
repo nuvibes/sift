@@ -1,5 +1,3 @@
-/* The panes about the computer Sift runs on, at a phone's width: every setting and press a wide
- * window draws is drawn there too, and can be pressed. */
 import { choreOf, held, pageOf } from '$lib/jobs/testing-records';
 import { imports } from '$lib/library/imports.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -16,7 +14,6 @@ const SettingsPane = (await import('./SettingsPane.svelte')).default;
 
 let answers: Record<string, unknown>;
 let drawn: ReturnType<typeof mount> | undefined;
-/* The settings are read once for each account, so every test is somebody else. */
 let visits = 0;
 
 beforeEach(() => {
@@ -49,24 +46,19 @@ afterEach(async () => {
 
 const CONTROLS = 'button, input, select, textarea, a[href]';
 
-/** What a control is called: its own name, or the name of the row it stands in. */
 function nameOf(control: Element): string {
 	const said = control.getAttribute('aria-label') ?? control.textContent;
 	const row = control.closest('.ruled-row')?.querySelector('.name')?.textContent;
-	// A glyph is a letter of the icon font's own.
 	return (said?.replace(/\p{Co}/gu, '').trim() || row?.trim() || control.id).replace(/\s+/g, ' ');
 }
 
-/* The press that unfolds more to read is a summary in a wide window, and a row's path is copied. */
 const NOT_A_SETTING = ['More about this', 'Copy settings path'];
 
-/** Every control on the pane that is not switched off. */
 const controls = (): string[] =>
 	[...document.querySelectorAll(CONTROLS)]
 		.filter((one) => !one.matches(':disabled') && !NOT_A_SETTING.includes(nameOf(one)))
 		.map(nameOf);
 
-/** The names of the settings rows, in order. */
 const rows = (): string[] =>
 	[...document.querySelectorAll('.ruled-row .name')].map((one) => one.textContent?.trim() ?? '');
 
@@ -79,7 +71,6 @@ async function open(section: string, wide: boolean): Promise<void> {
 	flushSync();
 }
 
-/** The pane at a phone's width, once it is seen to hold what it holds in a wide window. */
 async function sameOnAPhone(section: string): Promise<{ rows: string[]; controls: string[] }> {
 	await open(section, true);
 	const wide = { rows: rows(), controls: controls() };

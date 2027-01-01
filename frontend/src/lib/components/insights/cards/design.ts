@@ -1,9 +1,3 @@
-/*
- * What a card's picture is, read from what it carries: a Theater wall in miniature, the faces
- * of the people it ranks, the
- * marks of its Sites, its shares as a stack, its bars as a skyline, its days as squares, or its
- * one picture (a mark, a song's art, a face, a file). A card carrying none of them is its words.
- */
 import type { RecapCard } from '$lib/library/recaps.svelte';
 
 export type Design =
@@ -21,7 +15,6 @@ export type Design =
 	| 'list'
 	| 'wall';
 
-/** Past this many days the calendar is a year's, drawn by the year's own card. */
 export const DAYS_MOST = 62;
 
 function ofRows(rows: RecapCard['rows']): Design | null {
@@ -49,7 +42,6 @@ function ofCover(card: RecapCard, mark: boolean, square: boolean): Design | null
 	return face ? 'face' : 'picture';
 }
 
-/** The card's picture: a Site's `mark` is drawn whole, a `square` (a song's art) square. */
 export function designOf(card: RecapCard, mark: boolean, square: boolean): Design | null {
 	const rows = card.rows ?? [];
 	if ((card as { wall?: unknown }).wall) return 'wall';

@@ -11,12 +11,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is nothing left here for it to do. This renders a declared list as
-	buttons and hands the one control with behaviour to `RatingChip`; a selection bar's buttons
-	are ordinary tab stops, not a Toolbar. */
-	/*
-	 * A declared list of verbs as a selection bar's buttons, so a verb cannot reach the bar alone.
-	 */
+	/* WHY NOT BITS-UI: there is nothing left here for it to do. */
 	import Icon from '$lib/components/Icon.svelte';
 	import MenuButton from '$lib/components/common/MenuButton.svelte';
 	import RatingChip from '$lib/components/common/RatingChip.svelte';
@@ -29,14 +24,12 @@
 
 	interface Props {
 		verbs: readonly Verb[];
-		/** What every verb here acts on, resolved once by the bar so no two buttons can disagree. */
 		ids: string[];
 	}
 
 	let { verbs, ids }: Props = $props();
 
-	/* DRESSED BY: .label (ActionBar takes a press's word out of sight where its room runs out, and
-	the Label here says it) */
+	/* DRESSED BY: .label (ActionBar takes a press's word out of sight where its room runs out, and */
 	const alone = glyphsAlone();
 </script>
 
@@ -54,10 +47,7 @@
 
 {#each verbs as verb (verb.id)}
 	{#if verb.children}
-		<!-- A group is one button opening onto VerbMenuItems, the right-click's rows. -->
-
 		{#if phoneWidth.yes}
-			<!-- At a phone's width, a column like the rest, opening a sheet. -->
 			<MenuButton label={verb.label}>
 				{#snippet trigger({ props })}
 					<button {...props} type="button">
@@ -73,8 +63,6 @@
 			</MenuButton>
 		{/if}
 	{:else if verb.stars}
-		<!-- The rating as RatingChip, the mark alone; a word under it only on a phone. -->
-
 		<RatingChip
 			rating={verb.rating ?? null}
 			onchange={(value) => verb.rate?.(ids, value)}
@@ -82,8 +70,6 @@
 			words={phoneWidth.yes ? verb.label : undefined}
 		/>
 	{:else if verb.disabled && verb.why}
-		<!-- An offered verb that cannot be answered says why. -->
-
 		<Tooltip label={alone?.() ? `${verb.label}: ${verb.why}` : verb.why} stretch={phoneWidth.yes}>
 			<button type="button" class="unanswerable {verb.destructive ? 'destructive' : ''}" disabled>
 				<Icon name={verb.icon} size={18} filled={verb.filled ?? false} />
@@ -91,7 +77,6 @@
 			</button>
 		</Tooltip>
 	{:else if verb.ways}
-		<!-- The press as ever, and its other ways behind the arrow. -->
 		<SplitButton
 			icon={verb.icon}
 			leadLabel={verb.label}
@@ -112,7 +97,6 @@
 {/each}
 
 <style>
-	/* A disabled button lets the pointer through, so its tooltip can be read. */
 	.unanswerable {
 		pointer-events: none;
 	}

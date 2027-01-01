@@ -1,9 +1,3 @@
-/*
- * How long somebody sat with a file that has no end of its own, reported in two pieces: an empty
- * one on arrival earns the view, the time goes when it is left. Not `dwell.svelte.ts`, which is how
- * long a run rests on a still.
- */
-
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { FilledClock } from '$lib/player/inside';
@@ -13,16 +7,11 @@ type ViewReport = components['schemas']['ViewReport'];
 type SittingScreen = NonNullable<ViewReport['screen']>;
 export type OpenedFrom = NonNullable<ViewReport['opened_from']>;
 
-/**
- * WHERE a sitting happened, on every piece; the server keeps the first. The generated type's
- * fields.
- */
 export type SittingPlace = Pick<
 	ViewReport,
 	'opened_from' | 'opened_from_id' | 'searched' | 'loop' | 'kept_filter' | 'theater_session'
 > & { screen: SittingScreen };
 
-/** A sitting carried on in the corner was opened from what the panel's was. */
 export function inTheCorner(from: SittingPlace | null | undefined): SittingPlace {
 	if (!from) return { screen: 'corner' };
 	return {
@@ -35,17 +24,12 @@ export function inTheCorner(from: SittingPlace | null | undefined): SittingPlace
 	};
 }
 
-/**
- * Names one sitting across its pieces. `getRandomValues`, since `randomUUID` is undefined over the
- * plain http Sift is served on.
- */
 export function newSittingId(): string {
 	const bytes = new Uint8Array(16);
 	crypto.getRandomValues(bytes);
 	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** A picture handed to the corner is the same sitting, or each hand-over counts a view. */
 export interface SittingBaton {
 	asset: string;
 	id: string;
@@ -62,7 +46,6 @@ export function noteMagnified(assetId: string): void {
 	for (const one of live) if (one.on === assetId) one.magnify();
 }
 
-/** The screen it is taken from reports nothing more; whoever resumes sends the closing piece. */
 export function handOffSitting(assetId: string, screen: SittingScreen): SittingBaton | null {
 	for (const one of live) {
 		if (one.on === assetId && one.screen === screen) return one.handOff();
@@ -74,7 +57,6 @@ export class Sitting {
 	#on: string | null = null;
 	#from = 0;
 	#id = '';
-	/** Zero is not nothing: a piece has gone, so the next is not a second view. */
 	#sent: number | null = null;
 	#place: SittingPlace | null = null;
 	#magnified = false;
@@ -88,7 +70,6 @@ export class Sitting {
 		return this.#place?.screen ?? null;
 	}
 
-	/** Whatever was on screen is finished first: stepping to the next picture fires no unmount. */
 	start(assetId: string, place: SittingPlace): void {
 		this.end();
 		this.#on = assetId;
@@ -111,13 +92,11 @@ export class Sitting {
 					sitting
 				}
 			})
-			/* Put back if it did not land, while this is still the file on screen. */
 			.catch(() => {
 				if (this.#on === assetId) this.#sent = null;
 			});
 	}
 
-	/** `keepalive`: the commonest exit is closing the tab. */
 	end(): void {
 		if (this.#on === null) return;
 		const was = this.#on;
@@ -135,8 +114,6 @@ export class Sitting {
 		live.delete(this);
 		void api
 			.post(`/assets/${was}/view`, {
-				// A still has no position; zero clears a resume point. The same sitting id as the
-				// first piece.
 				body: {
 					...place,
 					watch_ms: spent,
@@ -172,7 +149,6 @@ export class Sitting {
 		return baton;
 	}
 
-	/** Nothing is sent now: the view was earned when the sitting began. */
 	resume(baton: SittingBaton): void {
 		this.end();
 		this.#on = baton.asset;
@@ -191,7 +167,6 @@ export class Sitting {
 	}
 }
 
-/** One per screen: the corner and a full-size view can be mounted together. */
 export function newSitting(): Sitting {
 	return new Sitting();
 }

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Deleting GPU support: the way out, as the pane's last group, the place every settings pane
-	 * keeps the one act that takes something away. */
 	import { ConfirmDialog } from '$lib/components/common';
 	import { size } from '$lib/library/facts';
 	import ActionRow from './ActionRow.svelte';
@@ -25,8 +23,6 @@
 		}
 	}
 
-	/* Drawn only while GPU support is downloaded: a link landing on it otherwise rings the
-	   card's own block, which says whether there is any. */
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'performance.gpu-remove' && card.accel !== null && !card.removable

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library folder that stops answering part way through a move: the move is given up, only the
-disk that stopped is held stuck, and every file is where the index says once it answers again."""
 
 from __future__ import annotations
 
@@ -96,7 +94,6 @@ async def _top(library_store: LibraryStore, library: Library) -> str:
     return folder.id
 
 
-#: Where a move between two disks stops: what hangs, and the disk it is about.
 STEPS: dict[str, tuple[Any, str, str]] = {
     "the file will not open": (transfer, "open", "first"),
     "the copy will not open": (transfer, "open", "second"),
@@ -153,7 +150,6 @@ async def test_a_copy_the_disk_runs_out_of_room_for_is_taken_back_and_said(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Room asked for before the copy and gone before its end."""
     managed, second = two_folders["first"], two_folders["second"]
     added = await add_file(managed, "clip.mp4")
     folder_id = await _top(library_store, second)
@@ -253,7 +249,6 @@ async def test_the_task_waits_for_the_target_and_goes_back_in_line_for_the_sourc
 Question = Callable[[Organizer, Mover, str, Viewer, Library], Awaitable[Any]]
 
 
-#: Each short question organizing asks a library folder: what hangs, who asks it, and what is said.
 QUESTIONS: dict[str, tuple[Any, str, Question, Any]] = {
     "whether Sift may write": (
         library_write,

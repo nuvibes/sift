@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rest of what the statement ledger's walk asks, an area at a time: every read a page of it
-makes past its opening one, with the rows each needs to reach its statements.
-
-Not asked: a route that hands over a file's own bytes, since the made library has no files and a
-refusal prices nothing; and a file picked at random, whose steps are the pick's own. `OWED` names
-the reads that cost the library today, left out until each is mended.
-"""
 
 from __future__ import annotations
 
@@ -23,14 +16,11 @@ from sift.testing import (
 )
 from sift.testing.fixture_library import FixtureLibrary
 
-#: Who asks, what the ask is called, and its path.
 Read = tuple[str, str, str]
 
 _GROUP = "01HX0000000000000000000M00"
 _MADE_GROUP = "INSERT INTO acl_groups VALUES (?, 'Fixture group', 'fixture group', 0)"
 _IN_GROUP = "INSERT INTO acl_group_members VALUES (?, ?, 0)"
-#: What the member already holds, but whole library folders, given by the group too: nobody is
-#: shown a file more or less, so the stored answers stand and every other figure of the walk with it.
 _GROUPS_GRANTS = """
 INSERT INTO acl_group_grants
 SELECT ?, object_type, object_id, effect, 0, id FROM acl_grants
@@ -53,9 +43,6 @@ _EVERY_REFERENCE = "reads every picture kept of everybody's face"
 _PERSONS_ROWS = "reads every row of the person's for one page of them"
 _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 
-#: Reads the walk would fail on growth or on a table read end to end, each with what it costs. A
-#: price of its own would call the cost settled; asked, they would hold every other read up. One is
-#: taken out as its statement is mended, and the walk asks it from then on.
 OWED: Mapping[str, str] = {
     "admin GET /api/sharing/sources folder": _PLACES_ABOVE,
     "admin GET /api/sharing/sources item": _PLACES_ABOVE,
@@ -85,7 +72,6 @@ OWED: Mapping[str, str] = {
 
 
 def _things(lib: FixtureLibrary) -> dict[str, str]:
-    """One of everything that can be shared, by its kind."""
     return {
         "root": lib.root,
         "folder": lib.folder,
@@ -100,7 +86,6 @@ def _things(lib: FixtureLibrary) -> dict[str, str]:
 
 
 def seed(db_path: Path, lib: FixtureLibrary) -> None:
-    """A group a guest holds grants through, and a saved search of the admin's and of a guest's."""
     member = lib.guests[2]
     connection = sqlite3.connect(db_path)
     try:
@@ -120,8 +105,6 @@ def seed(db_path: Path, lib: FixtureLibrary) -> None:
 
 
 def sharing(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """The Sharing pages: who is shown one of each kind, through what, and what each guest and
-    group is shown."""
     found = [
         ("admin", "GET /api/sharing/users", "/api/sharing/users"),
         ("admin", "GET /api/sharing/groups", "/api/sharing/groups"),
@@ -173,8 +156,6 @@ def sharing(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def search(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
-    """The search box: saved searches, what it suggests for a word and for each field, and the
-    names of what a search already holds."""
     asked = {
         "GET /api/search/saved": "/api/search/saved",
         "GET /api/search/suggest": "/api/search/suggest?q=",
@@ -213,7 +194,6 @@ def search(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
 
 
 def assets(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
-    """A file's own page past its first reads: its History, its lookalikes and where it is."""
     found = []
     for who, one, video in (
         ("admin", lib.asset, lib.video),
@@ -232,7 +212,6 @@ def assets(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
 
 
 def people(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
-    """The People page's Filter panel, and a person's page past its first read."""
     asked = {
         **{
             f"GET /api/people/facets {facet}": f"/api/people/facets?facet={facet}"
@@ -250,7 +229,6 @@ def people(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
     return found
 
 
-#: The areas asked with the screens, before the presses.
 AREAS = (
     sharing,
     search,
@@ -269,12 +247,10 @@ def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
 
 
 def _paid(asked: list[Read]) -> list[Read]:
-    """What is asked today: everything but the reads owed a mend."""
     return [read for read in asked if f"{read[0]} {read[1]}" not in OWED]
 
 
 def faces(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
-    """The Faces pages, which answer only where recognition can run."""
     pile = names["pile"]
     page = "limit=24&offset=0"
     asked = {

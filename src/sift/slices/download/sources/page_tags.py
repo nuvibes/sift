@@ -1,31 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The few tags Sift reads off a web page (`<meta>`, `<script>`), found in one forward pass.
-
-No pattern is run over the page: each step finds the next `<`, `>` or closing tag from where the
-last one ended, so a page that never closes a tag or a quote costs no more than one that does."""
 
 from __future__ import annotations
 
 import html as markup
 from dataclasses import dataclass, field
 
-#: Far more than any page's head; the metadata Sift reads sits near the top.
 HEAD_CHARS = 512 * 1024
 
-#: Elements whose content is text, not markup: a `<meta` inside a script is not a tag.
 _RAW = (b"script", b"style")
 
 _NAME_END = b" \t\n\r\f/>"
 _LONGEST_NAME = 16
 
-#: A tag's own text read past this is not one a page writes for its metadata.
 _LONGEST_TAG = 8192
 
 
 @dataclass(frozen=True, slots=True)
 class Tag:
-    """One tag: its name and attributes in lower case (values unescaped), and a script's text."""
-
     name: str
     attributes: dict[str, str] = field(default_factory=dict)
     body: str = ""
@@ -38,10 +29,8 @@ def tags(
     naming: tuple[str, ...] = (),
     limit: int = HEAD_CHARS,
 ) -> list[Tag]:
-    """Every tag called one of `names` in the first `limit` characters of `page`, in order; only
-    those whose own text holds one of `naming` (any case) where it is given."""
     raw = page[:limit].encode("utf-8", "replace") if isinstance(page, str) else page[:limit]
-    low = raw.lower()  # ASCII only, so every offset still matches `raw`
+    low = raw.lower()
     wanted = {name.encode() for name in names}
     needles = tuple(one.lower().encode() for one in naming)
     found: list[Tag] = []
@@ -75,7 +64,6 @@ def tags(
 
 
 def _name_end(low: bytes, at: int) -> int:
-    """Where a tag's name that starts at `at` ends, read no further than any name Sift wants."""
     end, stop = at, min(len(low), at + _LONGEST_NAME)
     while end < stop and low[end] not in _NAME_END:
         end += 1
@@ -92,7 +80,7 @@ def _tag(name: bytes, inside: bytes, body: bytes) -> Tag:
 
 
 def attributes(inside: str) -> dict[str, str]:
-    """The attributes written inside one tag, the first of each name kept, as browsers do."""
+    # quirk: A browser keeps the first of an attribute written twice in one tag
     found: dict[str, str] = {}
     at, size = 0, len(inside)
     while at < size:
@@ -113,7 +101,6 @@ def attributes(inside: str) -> dict[str, str]:
 
 
 def _value(inside: str, at: int) -> tuple[str, int]:
-    """One attribute's value starting at `at`, quoted or bare, and where reading goes on."""
     size = len(inside)
     while at < size and inside[at] in " \t\n\r\f":
         at += 1

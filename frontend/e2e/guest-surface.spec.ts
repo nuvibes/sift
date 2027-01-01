@@ -3,10 +3,6 @@ import { expect, test } from './test';
 import { signInAsAdmin, signInByForm } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
 
-/* A guest is never offered a control the server will refuse them, menus included. The walls
- * are filled by intercepting the lists: an empty wall offers nothing and would pass unchecked. */
-
-/* One at a time: a test here turns an application setting on and off, and the others read it. */
 test.describe.configure({ mode: 'default' });
 
 const GUEST = `e2e-surface-${Date.now()}`;
@@ -22,11 +18,8 @@ const REACHABLE = [
 	'/settings/profile'
 ];
 
-/** Walls with a right-click menu on whatever they are made of. */
 const WALLS = ['/collections', '/people', '/sites', '/tags'];
 
-/* Labels only an admin's routes accept. Hide is not one: hiding is personal. Rename is, since
- * on a wall it renames what everybody shares. */
 const FORBIDDEN = [
 	/^Delete/i,
 	/^Remove$/i,
@@ -43,9 +36,7 @@ const FORBIDDEN = [
 
 let made = false;
 
-/** Make the guest once per run: a second create is refused and stops the setup. */
 async function ensureGuest(page: Page): Promise<void> {
-	// Signed in for every test, the guest made once: each test has a page of its own.
 	await signInAsAdmin(page);
 	if (made) return;
 	await page.goto('/settings/users');
@@ -65,7 +56,6 @@ async function fillTheWalls(page: Page): Promise<void> {
 		contentType: 'application/json',
 		body: JSON.stringify(body)
 	});
-	// One shape for four walls; each ignores the fields it does not read.
 	const entity = (id: string, name: string) => ({
 		id,
 		name,
@@ -77,13 +67,11 @@ async function fillTheWalls(page: Page): Promise<void> {
 		item_count: 3,
 		account_count: 1,
 		alias_count: 0,
-		// Without the count a site's card throws.
 		people_count: 0,
 		color: 'slate',
 		kind: 'site'
 	});
 
-	// The real paged shape: the wrong shape reads as an empty wall, which passes unchecked.
 	const paged = (row: ReturnType<typeof entity>) => ({
 		items: [row],
 		total: 1,
@@ -112,7 +100,6 @@ async function signInAsGuest(page: Page): Promise<void> {
 	await fillTheWalls(page);
 }
 
-/** Every label a person could press on this screen right now. */
 async function pressableLabels(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
 		const roles = 'button, a, [role="menuitem"], [role="button"]';
@@ -123,8 +110,6 @@ async function pressableLabels(page: Page): Promise<string[]> {
 	});
 }
 
-/* Profile's Rename and Create PIN are the guest's own, accepted from a guest, and so is a
- * collection of their own; named by screen and label so a Rename anywhere else still counts. */
 const THEIRS: Record<string, RegExp[]> = {
 	'/settings/profile': [/^Rename$/i, /^(Create|Save) PIN$/i],
 	'/collections': [/^Add Collection$/i]
@@ -180,14 +165,11 @@ test('a guest asks for nothing the server refuses them, on any screen', async ({
 		await guest.getByLabel('Password', { exact: true }).fill(GUEST_PASSWORD);
 		await guest.getByRole('button', { name: 'Sign in' }).click();
 		await expect(guest).toHaveURL(/\/browse/);
-		// The sign-in page's own question about who is signed in is asked before anybody is.
 		said.length = 0;
 
-		// The Settings panes a guest has too, beside rows about the computer running Sift.
 		for (const where of [...REACHABLE, '/settings/general', '/settings/privacy']) {
 			await guest.goto(where);
 			await expect(guest.locator('h1').first()).toBeVisible();
-			// Long enough for a screen's first reads and anything that follows them.
 			await guest.waitForTimeout(1500);
 		}
 		expect(said, said.join('\n')).toEqual([]);
@@ -197,7 +179,6 @@ test('a guest asks for nothing the server refuses them, on any screen', async ({
 });
 
 test('and nothing appears in a right-click menu either', async ({ page, browser }) => {
-	// Rename and Delete can hide a right-click away.
 	await ensureGuest(page);
 
 	const theirs = await browser.newContext();
@@ -225,13 +206,11 @@ test('and nothing appears in a right-click menu either', async ({ page, browser 
 	}
 });
 
-// The other direction: an absence check passes on an empty screen, so Hide's presence is asserted.
 test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 	page,
 	browser
 }) => {
 	await ensureGuest(page);
-	// A guest's sign-in is the admin's to look after, its PIN included, until the admin lets go.
 	const guestsMayChange = async (value: boolean) => {
 		const answer = await page.request.put('/api/settings', {
 			headers: { 'x-csrf-token': await csrfOf(page) },
@@ -255,7 +234,6 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 			await card.click({ button: 'right' });
 			await expect(guest.locator('[role="menu"]')).toBeVisible();
 
-			// A menu label is the icon's glyph and then the word.
 			const labels = (await pressableLabels(guest)).map((label) =>
 				label.replace(/\s+/gu, ' ').trim()
 			);
@@ -266,7 +244,6 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 			await guest.keyboard.press('Escape');
 		}
 
-		// The PIN, on Profile beside the password.
 		await guest.goto('/settings/profile');
 		await expect(guest.getByRole('heading', { name: 'PIN', exact: true })).toBeVisible();
 		await expect(guest.getByLabel('Your password').first()).toBeVisible();
@@ -276,8 +253,6 @@ test('a guest IS offered Hide, and can set the PIN that makes it work', async ({
 	}
 });
 
-/* The admin's places for where files go and who reaches Sift: none is drawn for a guest, on the
- * screens a guest can open, and a folder's menu offers no new place for it. */
 test('a guest sees no rule, no new place, no way in from outside, no guest rules', async ({
 	page,
 	browser
@@ -300,12 +275,9 @@ test('a guest sees no rule, no new place, no way in from outside, no guest rules
 				await expect(guest.getByText(words), `${where} shows a guest ${words}`).toHaveCount(0);
 			}
 		}
-		// The other direction: Privacy is a guest's screen, so the check above read a real one.
 		await guest.goto('/settings/privacy');
 		await expect(guest.getByRole('heading', { name: 'Auto-lock' })).toBeVisible();
 
-		/* A folder inside a library folder, as a guest is shown one: its menu opens, and has no
-		   Change location in it. */
 		const json = (body: unknown) => ({
 			status: 200,
 			contentType: 'application/json',
@@ -353,8 +325,6 @@ test('a guest sees no rule, no new place, no way in from outside, no guest rules
 	}
 });
 
-/* A guest's own collection: made from Add to on a file they are shown, ticked, on their own
- * Collections page, and told to nobody else; the admin sees it only on asking. */
 test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 	test.setTimeout(180_000);
 	const stem = `e2e-shelf-${Date.now()}`;
@@ -406,7 +376,6 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 			return narrow;
 		};
 
-		// The first guest makes it from the picker, and the file is ticked on it.
 		const first = await guestPage(owners[0]);
 		await (await collectionFlyout(first)).fill(shelf);
 		await first.getByRole('menuitem', { name: `Create ${shelf}` }).click();
@@ -417,7 +386,6 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await first.goto('/collections');
 		await expect(first.getByText(shelf)).toBeVisible();
 
-		// And from the Collections page's own Add, with no picture offered: that is an admin's.
 		await first.getByRole('button', { name: 'Add Collection' }).click();
 		await expect(first).toHaveURL(/\/collections\/new/);
 		await expect(first.getByText('Choose a picture')).toHaveCount(0);
@@ -426,7 +394,6 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(first).toHaveURL(/\/collections\/(?!new)[^/]+$/);
 		await first.context().close();
 
-		// The second guest, shown the same file, sees nothing of it.
 		const second = await guestPage(owners[1]);
 		await second.goto('/collections');
 		await expect(second.locator('h1').first()).toBeVisible();
@@ -435,7 +402,6 @@ test("a guest's own collection is theirs alone", async ({ page, browser }) => {
 		await expect(second.getByText(shelf)).toHaveCount(0);
 		await second.context().close();
 
-		// The admin: not by default; on asking, with the guest's Username, to delete but not rename.
 		await page.goto('/collections');
 		await expect(page.locator('h1').first()).toBeVisible();
 		await expect(page.getByText(shelf)).toHaveCount(0);

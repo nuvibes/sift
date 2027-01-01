@@ -1,18 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The picture half of the site-icon build: any logo in, one clean 256-pixel square out.
-
-Pure but for `Renderer`, so its rules are tested without a network. Each picture is read by
-Chromium, worked at `WORK_LONG` at most, its light plate taken off, trimmed to the mark, fitted
-with `MARGIN` by a Lanczos-3 resample on premultiplied colour, and written as full-colour RGBA:
-a palette step would threshold alpha at one bit, a jagged edge by construction.
-"""
 
 from __future__ import annotations
 
 import base64
 import json
 import struct
-import subprocess  # nosec (node, on an argv list written in this file)
+import subprocess
 import threading
 import zlib
 from dataclasses import dataclass
@@ -23,37 +16,24 @@ import numpy.typing as npt
 
 from sift.kernel.site_icons import ICON_PIXELS
 
-#: Read from the package that serves the pack, which owns the number.
 SIZE = ICON_PIXELS
 
-#: Enough that an anti-aliased edge is never cut by the square's edge.
 MARGIN = 8
 
-#: Big enough that a vector with generous padding still arrives larger than `SIZE` once trimmed.
 DRAW_LONG = 1024
 
-#: Three times the output: the plate's edge is found here and carried down by the resample.
 WORK_LONG = 768
 
-#: Below this many source pixels a mark is `quality: low`: a clean 180-pixel touch icon is sharp on
-#: a HiDPI tile, a 48-pixel favicon is a smear.
 LOW_BELOW = 160
 
-#: How far (0-255, largest channel) a pixel may be from the plate colour and still BE the plate.
 PLATE_TOLERANCE = 40
 
-#: Not zero: a soft glow of nearly transparent pixels would stop a trim at the picture's edge.
 EMPTY_ALPHA = 8
 
 Pixels = npt.NDArray[np.uint8]
 
 
-# --- reading ------------------------------------------------------------------------------------
-
-
 class Renderer:
-    """One Chromium for the whole build, behind a lock: bytes in, an RGBA array out."""
-
     def __init__(self, node: str, script: Path, playwright: Path) -> None:
         self._process = subprocess.Popen(
             [node, str(script), str(playwright)],
@@ -65,7 +45,6 @@ class Renderer:
         self._next = 0
 
     def _ask(self, asked: dict[str, object]) -> dict[str, object]:
-        """One request to the browser and its one-line answer. Serialised: one browser, one page."""
         with self._lock:
             self._next += 1
             asked = {"id": self._next, **asked}
@@ -80,14 +59,12 @@ class Renderer:
         return answer if isinstance(answer, dict) else {"error": "not an answer"}
 
     def sheet(self, cells: list[dict[str, object]], *, columns: int, cell: int) -> bytes:
-        """A contact sheet of icons as PNG bytes, each at `cell` pixels with its label under it."""
         answer = self._ask({"sheet": {"cells": cells, "columns": columns, "cell": cell}})
         if "png" not in answer:
             raise RuntimeError(f"the contact sheet was not drawn: {answer.get('error')}")
         return base64.b64decode(str(answer["png"]))
 
     def read(self, raw: bytes, *, svg: bool) -> Pixels | None:
-        """The picture in these bytes as an H x W x 4 array, or None when it is not a picture."""
         answer = self._ask(
             {"svg": svg, "data": base64.b64encode(raw).decode("ascii"), "long": DRAW_LONG}
         )
@@ -104,17 +81,13 @@ class Renderer:
             self._process.stdin.close()
         try:
             self._process.wait(timeout=20)
-        except subprocess.TimeoutExpired:  # pragma: no cover (a browser that will not quit)
+        except subprocess.TimeoutExpired:  # pragma: no cover
             self._process.kill()
 
 
 def looks_like_svg(raw: bytes) -> bool:
-    """An SVG by its content, not by what a server called it: a site's content type is a claim."""
     head = raw[:1024].lstrip().lower()
     return head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in raw[:4096].lower())
-
-
-# --- resampling -----------------------------------------------------------------------------------
 
 
 def _lanczos(x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
@@ -124,7 +97,6 @@ def _lanczos(x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
 
 
 def _weights(size_in: int, size_out: int) -> npt.NDArray[np.float64]:
-    """The (out x in) Lanczos-3 matrix along one axis, widened by the scale when shrinking."""
     scale = size_out / size_in
     stretch = min(scale, 1.0)
     support = 3.0 / stretch
@@ -144,7 +116,6 @@ def _weights(size_in: int, size_out: int) -> npt.NDArray[np.float64]:
 
 
 def resample(rgba: Pixels, width: int, height: int) -> Pixels:
-    """This picture at `width` x `height`, resampled on premultiplied colour: no fringe."""
     work = rgba.astype(np.float64) / 255.0
     alpha = work[..., 3:4]
     work[..., :3] *= alpha
@@ -160,7 +131,6 @@ def resample(rgba: Pixels, width: int, height: int) -> Pixels:
 
 
 def shrink_to(rgba: Pixels, longest: int) -> Pixels:
-    """At most `longest` pixels on the longer side. Never enlarged."""
     height, width = rgba.shape[:2]
     if max(height, width) <= longest:
         return rgba
@@ -168,18 +138,10 @@ def shrink_to(rgba: Pixels, longest: int) -> Pixels:
     return resample(rgba, max(1, round(width * scale)), max(1, round(height * scale)))
 
 
-# --- the plate -------------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True, slots=True)
 class Plate:
-    """What `remove_plate` found and did."""
-
-    #: The picture, with the plate taken off where it was.
     rgba: Pixels
-    #: True when a plate was taken off.
     removed: bool
-    #: True when the picture is a brand TILE: a mark on a square of its own colour, kept whole.
     tile: bool
 
 
@@ -193,7 +155,6 @@ def _dilate(mask: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
 
 
 def _flood(allowed: npt.NDArray[np.bool_], seeds: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
-    """Everything in `allowed` reachable from `seeds` through `allowed`, four-connected."""
     region = seeds & allowed
     for _ in range(4 * sum(allowed.shape)):
         grown = _dilate(region) & allowed
@@ -204,7 +165,6 @@ def _flood(allowed: npt.NDArray[np.bool_], seeds: npt.NDArray[np.bool_]) -> npt.
 
 
 def _coarse_flood(allowed: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
-    """The plate region, flooded small (a block allowed only when all of it is), then full size."""
     height, width = allowed.shape
     step = max(1, max(height, width) // 256)
     if step == 1:
@@ -234,7 +194,6 @@ def _coarse_flood(allowed: npt.NDArray[np.bool_]) -> npt.NDArray[np.bool_]:
 
 
 def plate_colour(rgba: Pixels) -> npt.NDArray[np.float64] | None:
-    """An opaque plate's colour off the outer ring (corners can carry a frame), or None."""
     height, width = rgba.shape[:2]
     ring = max(1, min(height, width) // 50)
     edge = np.concatenate(
@@ -255,7 +214,6 @@ def plate_colour(rgba: Pixels) -> npt.NDArray[np.float64] | None:
 
 
 def kind_of_plate(colour: npt.NDArray[np.float64]) -> str:
-    """`light`, `dark` or `colour`; a pale tint of any hue reads on a tile as a light plate."""
     spread = float(colour.max() - colour.min())
     level = float(colour.mean())
     if level >= 200:
@@ -270,12 +228,6 @@ def kind_of_plate(colour: npt.NDArray[np.float64]) -> str:
 
 
 def remove_plate(rgba: Pixels, *, force: bool = False) -> Plate:
-    """Take an opaque light plate off a logo, anti-aliasing the new edge; keep any other as a tile.
-
-    A dark or coloured plate is the brand's own tile (a black one carries a white mark). The fill
-    starts at the corners, so a white shape inside the mark is never reached; `force` takes any
-    plate off, for a site in `site_icon_catalog.PLATE_OFF`.
-    """
     colour = plate_colour(rgba)
     if colour is None:
         return Plate(rgba, removed=False, tile=False)
@@ -291,7 +243,6 @@ def remove_plate(rgba: Pixels, *, force: bool = False) -> Plate:
         return Plate(rgba, removed=False, tile=False)
 
     band = _dilate(_dilate(plate)) & ~plate
-    # Colour to alpha: the least opacity at which this pixel over the plate shows as it does.
     above = np.where(
         work[..., :3] > colour, (work[..., :3] - colour) / np.maximum(255.0 - colour, 1.0), 0.0
     )
@@ -311,11 +262,7 @@ def remove_plate(rgba: Pixels, *, force: bool = False) -> Plate:
     return Plate(np.round(out).astype(np.uint8), removed=True, tile=False)
 
 
-# --- trimming, fitting, writing -------------------------------------------------------------------
-
-
 def content_box(rgba: Pixels) -> tuple[int, int, int, int] | None:
-    """(top, left, bottom, right) of everything not empty, bottom and right exclusive."""
     solid = rgba[..., 3] > EMPTY_ALPHA
     if not solid.any():
         return None
@@ -326,10 +273,7 @@ def content_box(rgba: Pixels) -> tuple[int, int, int, int] | None:
 
 @dataclass(frozen=True, slots=True)
 class Icon:
-    """One finished icon and what is recorded about it."""
-
     rgba: Pixels
-    #: How many source pixels the mark spanned on its longer side, before it was fitted.
     source_pixels: int
     plate_removed: bool
     tile: bool
@@ -339,27 +283,23 @@ class Icon:
         return "low" if self.source_pixels < LOW_BELOW else "high"
 
 
-#: How nearly one colour, and how much of its box, a picture must be to be a blank tile.
 BLANK_SPREAD = 12
 BLANK_FILL = 0.8
 
 
 def is_blank(mark: Pixels) -> bool:
-    """A filled shape of one flat colour with nothing on it: a tile whose mark is missing."""
     solid = mark[..., 3] >= 250
     if not solid.any() or float(solid.mean()) < BLANK_FILL:
         return False
     colours = mark[solid][:, :3].astype(np.int16)
     if int((colours.max(axis=0) - colours.min(axis=0)).max()) > BLANK_SPREAD:
         return False
-    # And no holes: a mark cut out of a flat tile is a logo.
     clear = mark[..., 3] < 128
     holes = clear & ~_coarse_flood(clear)
     return float(holes.mean()) < 0.01
 
 
 def make_icon(rgba: Pixels, *, plate_off: bool = False) -> Icon | None:
-    """A picture, made into the pack's square. None when there is nothing in it to draw."""
     rgba = shrink_to(rgba, WORK_LONG)
     plate = remove_plate(rgba, force=plate_off)
     box = content_box(plate.rgba)
@@ -383,7 +323,6 @@ def make_icon(rgba: Pixels, *, plate_off: bool = False) -> Icon | None:
 
 
 def encode_png(rgba: Pixels) -> bytes:
-    """An 8-bit RGBA PNG, rows filtered None, Sub or Up: the three undone a row at a time."""
     height, width = rgba.shape[:2]
     data = rgba.astype(np.int16).reshape(height, width * 4)
     left = np.zeros_like(data)
@@ -413,7 +352,6 @@ def encode_png(rgba: Pixels) -> bytes:
 
 
 def decode_png(raw: bytes) -> Pixels:
-    """Read back a PNG that `encode_png` wrote, as H x W x 4; anything else raises."""
     if raw[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     at = 8
@@ -448,7 +386,6 @@ def decode_png(raw: bytes) -> Pixels:
 
 
 def _unfiltered(filtered: Pixels, row: int, previous: Pixels, width: int, channels: int) -> Pixels:
-    """One row with its None, Sub or Up filter undone."""
     stride = width * channels
     line = filtered[1:]
     how = int(filtered[0])
@@ -468,7 +405,6 @@ def _unfiltered(filtered: Pixels, row: int, previous: Pixels, width: int, channe
 
 
 def fills_its_box(rgba: Pixels) -> bool:
-    """True when all four corners of the mark's own box are opaque: a full-bleed square."""
     box = content_box(rgba)
     if box is None:
         return False
@@ -483,7 +419,6 @@ def fills_its_box(rgba: Pixels) -> bool:
 
 
 def tone_of(rgba: Pixels) -> str:
-    """`light`, `dark` or `colour`: a mark's visible part, by opacity, for a ground to answer."""
     alpha = rgba[..., 3].astype(np.float64) / 255.0
     weight = alpha.sum()
     if weight <= 0:

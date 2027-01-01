@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A saved filter's own verbs: a new name, what filters the screen now, the page it opens, and
- * its deletion, with what is said when one is refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -86,7 +84,6 @@ async function typeName(to: string): Promise<void> {
 	flushSync();
 }
 
-/** Leaving by a key; the dialog is drawn a moment longer, so its going is waited for. */
 async function rename(to: string, key: string): Promise<void> {
 	await typeName(to);
 	nameBox()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));

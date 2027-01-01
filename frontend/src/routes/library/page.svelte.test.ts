@@ -1,4 +1,3 @@
-/* Library, the phone's list of every kind of thing. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

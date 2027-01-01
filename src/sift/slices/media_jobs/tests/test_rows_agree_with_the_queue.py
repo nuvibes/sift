@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass's row counts the work that is its own: a check for changes is Scan's, and a task that
-makes Fingerprint's products is Fingerprint's, whichever pass hands it out."""
 
 from __future__ import annotations
 
@@ -95,7 +93,6 @@ async def test_a_music_run_is_fingerprints_and_not_generates(temp_db: Database) 
 async def test_a_pressed_run_of_a_sub_task_that_is_off_is_counted_in_its_row(
     temp_db: Database,
 ) -> None:
-    """Every file has its fingerprint and none its music: the row is not finished."""
     register_handler("fingerprint_file", _nothing, name="Prints", family=Family.FINGERPRINT)
     register_handler("audio_fingerprint", _nothing, name="Music", family=Family.FINGERPRINT)
     register_handler(
@@ -145,7 +142,6 @@ async def test_a_pass_whose_last_task_ended_keeps_its_time_until_the_files_are_c
     book = Ledger(temp_db, families_of={"drawing": Family.GENERATE})
 
     async def generate(**more: object) -> FamilyOfWork:
-        """The queue holds none of its tasks; the count, from before the last ended, has three."""
         counted = KindOfWork(done=7, outstanding=0, failed=0, waiting=3, total=10)
         rows = await _families(
             {"drawing": counted},
@@ -253,7 +249,6 @@ def test_canceling_a_run_of_named_products_stops_the_run_they_are_of(client: Tes
 
 
 def test_what_is_left_is_counted_again_as_a_pause_lands(app: FastAPI, client: TestClient) -> None:
-    """Work a pause holds still waits, so its finished files never made the count wrong."""
     ahead, queue = app.state.work_ahead, app.state.queue
     ahead._asked_at = 1.0
     queue._pause_waits_for(set())
@@ -261,8 +256,6 @@ def test_what_is_left_is_counted_again_as_a_pause_lands(app: FastAPI, client: Te
 
 
 def test_an_import_goes_on_alone_with_its_files_pictures(app: FastAPI, client: TestClient) -> None:
-    """Its Resume freed the reading alone, so it could not finish; a run of Generate stays paused,
-    whose tasks name the same products."""
     sign_in(client, "admin")
     client.post("/api/jobs/pause", json={})
     held = client.post("/api/jobs/resume", json={"importing": True}).json()
@@ -278,7 +271,6 @@ def test_an_import_goes_on_alone_with_its_files_pictures(app: FastAPI, client: T
 def test_a_run_of_fingerprints_alone_is_paused_and_resumed_as_what_it_makes(
     app: FastAPI, client: TestClient
 ) -> None:
-    """Its row named Generate, whose pause and Resume reach none of its tasks."""
     one = "01HX0000000000000000000001"
     seed_job(
         app.state.database.path,

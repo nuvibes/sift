@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Finding a person by any of the three names they have.
-
-A person is reachable by the name on their row, by an alias somebody typed, and by a username
-linked to them. All three go through one resolver, and these tests go through the
-endpoint that calls it rather than around it: the whole point of there being one resolver is
-that everything reads the same one.
-"""
 
 from __future__ import annotations
 
@@ -26,12 +19,6 @@ def _resolve(client: TestClient, term: str) -> list[str]:
 
 
 def test_a_person_is_found_by_name_and_by_alias(client: TestClient) -> None:
-    """The contract the search screen depends on, both through the one resolver.
-
-    There is no third way in through a username somebody pointed at them: a username IS an
-    also-known-as name, so a download matches it against the aliases and files the file under the
-    person directly. The alias itself is the link.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -42,12 +29,6 @@ def test_a_person_is_found_by_name_and_by_alias(client: TestClient) -> None:
 
 
 def test_a_missed_term_names_nobody_which_is_what_the_prompt_reads(client: TestClient) -> None:
-    """The empty answer is a feature, not an absence of one.
-
-    It is what the "is this another name for someone?" prompt reads to decide whether to offer
-    itself, which is how the alias list grows: at the moment somebody notices a name is missing,
-    rather than as a data-entry chore nobody ever does.
-    """
     sign_in(client)
     make_person(client, "Jane Doe")
 
@@ -58,7 +39,6 @@ def test_a_missed_term_names_nobody_which_is_what_the_prompt_reads(client: TestC
 
 
 def test_accepting_the_prompt_adds_the_alias_and_the_term_then_resolves(client: TestClient) -> None:
-    """The whole loop, end to end: a miss, one click, and the same term now finds her."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -80,7 +60,6 @@ def test_an_alias_is_matched_without_regard_to_case(client: TestClient) -> None:
 
 
 def test_the_same_alias_twice_on_one_person_is_refused(client: TestClient) -> None:
-    """Per person, and without regard to case: "Jane" and "jane" on one person are one alias."""
     sign_in(client)
     person = make_person(client, "Jane Doe")
 
@@ -89,7 +68,6 @@ def test_the_same_alias_twice_on_one_person_is_refused(client: TestClient) -> No
 
 
 def test_two_people_may_carry_the_same_alias(client: TestClient) -> None:
-    """Uniqueness is per person. Two people known by one name is the world being what it is."""
     sign_in(client)
     one = make_person(client, "Alva Renwick")
     two = make_person(client, "Alvarine Renwick")
@@ -100,11 +78,6 @@ def test_two_people_may_carry_the_same_alias(client: TestClient) -> None:
 
 
 def test_the_alias_list_holds_typed_aliases_and_not_linked_usernames(client: TestClient) -> None:
-    """A linked username is searchable without being an alias somebody typed.
-
-    Showing it in the editor would invite deleting it and being surprised that the username link
-    survived: the username is not the alias, the link is.
-    """
     sign_in(client)
     person = make_person(client, "Jane Doe")
     username = make_username(client, "Instagram", "janed")
@@ -128,7 +101,6 @@ def test_removing_an_alias_stops_it_resolving(client: TestClient) -> None:
 
 
 def test_an_alias_can_only_be_removed_through_the_person_carrying_it(client: TestClient) -> None:
-    """Both ids, so a stray alias id cannot delete a row belonging to somebody else."""
     sign_in(client)
     one = make_person(client, "Alva Renwick")
     two = make_person(client, "Jane Doe")
@@ -139,7 +111,6 @@ def test_an_alias_can_only_be_removed_through_the_person_carrying_it(client: Tes
 
 
 def test_an_empty_term_names_nobody_rather_than_everybody(client: TestClient) -> None:
-    """Every person would match an empty string under the collation."""
     sign_in(client)
     make_person(client, "Jane Doe")
 
@@ -155,15 +126,7 @@ def test_deleting_a_person_takes_their_aliases_with_them(client: TestClient) -> 
     assert _resolve(client, "JD") == []
 
 
-# --- links --------------------------------------------------------------------------------------
-#
-# Where somebody can be found. Not a column on a USERNAME, which would mean first having a row on a
-# site, and a person with three addresses and no downloads would have nowhere to put any of them.
-
-
 def test_a_link_is_kept_as_it_was_written(client: TestClient) -> None:
-    """Not normalized. Two spellings of one address are the same often enough to be tempting and
-    different often enough to lose a link somebody meant to keep."""
     sign_in(client)
     person = client.post("/api/people", json={"name": "Odalie"}).json()["id"]
 
@@ -174,7 +137,6 @@ def test_a_link_is_kept_as_it_was_written(client: TestClient) -> None:
 
 
 def test_the_same_address_twice_is_one_link(client: TestClient) -> None:
-    """Pasting a link twice is not a mistake worth a refusal."""
     sign_in(client)
     person = client.post("/api/people", json={"name": "Odalie"}).json()["id"]
     url = "https://example.com/whoever"
@@ -192,8 +154,6 @@ def test_the_same_address_twice_is_one_link(client: TestClient) -> None:
     ids=["javascript", "data", "file", "blank", "no-scheme"],
 )
 def test_an_address_that_is_not_the_web_is_refused(client: TestClient, url: str) -> None:
-    """A `javascript:` address in a field a screen turns into a clickable link is the oldest trick
-    there is. One rule (http or https) rather than a list of the dangerous ones."""
     sign_in(client)
     person = client.post("/api/people", json={"name": "Odalie"}).json()["id"]
 
@@ -201,8 +161,6 @@ def test_an_address_that_is_not_the_web_is_refused(client: TestClient, url: str)
 
 
 def test_a_link_is_filed_under_a_site_sift_already_knows(client: TestClient) -> None:
-    """`www.tiktok.com/x` finds the TikTok row a download made, without anybody picking from a
-    list. A site Sift has never heard of is kept anyway and simply has none."""
     sign_in(client)
     client.post("/api/sites", json={"name": "TikTok"})
     person = client.post("/api/people", json={"name": "Odalie"}).json()["id"]
@@ -231,11 +189,6 @@ def test_a_link_can_only_be_removed_through_the_person_it_belongs_to(client: Tes
 
 
 def test_a_link_whose_host_names_no_site_is_kept_with_none(client: TestClient) -> None:
-    """An address with nothing to reduce: a bare hostname, or none at all.
-
-    Kept rather than refused, for the reason every unknown site is: the field exists for exactly
-    the addresses Sift has never heard of, and one it cannot file is still one somebody wanted.
-    """
     sign_in(client)
     person = client.post("/api/people", json={"name": "Odalie"}).json()["id"]
 

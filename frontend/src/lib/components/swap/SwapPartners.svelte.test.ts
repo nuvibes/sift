@@ -3,11 +3,6 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import SwapPartners from './SwapPartners.svelte';
 
-/*
- * The devices a swap met, by the name given them here: listed with how often and when, renamed,
- * and forgotten.
- */
-
 const went = vi.hoisted(() => [] as string[]);
 vi.mock('$app/navigation', () => ({ goto: async (to: string) => void went.push(to) }));
 

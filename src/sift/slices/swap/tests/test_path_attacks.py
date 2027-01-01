@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Somebody on the path between the two devices: one holding the token, and one holding nothing.
-
-The token travels through a chat, so anybody who read it there can sit between the two tunnels and
-lock both halves of the joining connection with its secret. What that buys it is the joining
-exchange's frames and nothing more: every connection after the joining one is locked by the
-session's key, which the two one-time keys give the two devices alone. And somebody with no key at
-all can still answer a TLS handshake with a certificate, which a guest must never take for the
-host. Both are played here on loopback, with a whole swap both ways behind them.
-
-The joining exchange itself, tampered with field by field, is in `test_handshake.py`.
-"""
 
 from __future__ import annotations
 
@@ -34,9 +23,6 @@ EVIL = b"bytes the host never sent"
 
 
 class _OnThePath(_Proxy):
-    """The guest's tunnel, with somebody on it. The first connection is the joining one."""
-
-    #: What the one on the path read: every offer and chunk it could open.
     seen: list[Any]
     secret: bytes | None = None
     connections = 0
@@ -64,9 +50,6 @@ class _OnThePath(_Proxy):
 
 
 class _Relay(_OnThePath):
-    """Holds the token: locks each half of every connection with its secret, under whatever
-    identity the guest asked for, reads every frame and passes it on unchanged."""
-
     async def carry(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, number: int
     ) -> None:
@@ -101,9 +84,6 @@ class _Relay(_OnThePath):
 
 
 class _Keyless(_OnThePath):
-    """Holds nothing: passes the joining connection through, then answers every later one itself
-    with a certificate, offering a file of its own and reading whatever is sent to it."""
-
     certificate: tuple[Path, Path] | None = None
 
     async def carry(
@@ -148,9 +128,6 @@ class _Keyless(_OnThePath):
 
 
 async def _swap_through(tmp_path: Path, proxy: type[_OnThePath], **extra: Any) -> Any:
-    """A swap both ways through `proxy`, as far as it gets: both They match and Take where there
-    is a code to match, until the guest has ended. Returns what each side landed, the guest's
-    row, and what the one on the path read."""
     files = tmp_path / "files"
     files.mkdir()
     (files / "h.bin").write_bytes(b"the host's file " * 4)
@@ -193,9 +170,6 @@ _GUEST: Any = type("Viewer", (), {"id": "admin"})()
 @pytest.mark.integration
 @_needs_psk
 async def test_a_relay_holding_the_token_reads_no_offer_and_no_file(tmp_path: Path) -> None:
-    """It sees the joining exchange go by unchanged. Every connection after that is locked by the
-    session's key, which it does not have: the control never locks through it, so no code is
-    shown, no offer and no chunk is readable to it, nothing lands, and the guest ends as lost."""
     host_landed, guest_landed, guest_row, seen = await _swap_through(tmp_path, _Relay)
     assert seen == [], "nothing opened on the path"
     assert host_landed == {} and guest_landed == {}
@@ -221,8 +195,6 @@ async def test_a_server_with_no_key_answering_with_a_certificate_gets_nothing_an
 async def test_an_offer_sent_before_the_code_is_compared_is_not_shown_and_cannot_be_taken(
     tmp_path: Path,
 ) -> None:
-    """Somebody on the path with keys of its own has a session with each side and wants the guest
-    past the code: an offer sent at once must not take the code's place on its screen."""
     files = tmp_path / "files"
     files.mkdir()
     (files / "h.bin").write_bytes(b"the host's file")
@@ -242,7 +214,6 @@ async def test_an_offer_sent_before_the_code_is_compared_is_not_shown_and_cannot
         assert (await rig.guest.row()).state == "connected"
         with pytest.raises(SwapRefused):
             await rig.guest.sessions.take(rig.guest.id, Taken())
-        # This side's They match alone does not show it either: the other person's is owed.
         await rig.guest.sessions.answer_code(
             rig.guest.id, True, viewer=_GUEST, chosen=[Chosen(kind="person", id="x")]
         )

@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usernames, and saying who they belong to.
-
-Over HTTP rather than against the service, for the reason the rest of this folder gives: what is
-being claimed is a permission surface and a promise about what a write touches, and both of those
-live in the router, the dependencies and the access layer together.
-
-The claims here, in order of how much they would cost to get wrong:
-
-- A username nothing visible came from is not named to a guest, just as the site it sits on is not.
-- Joining a username to somebody makes every file under it count under them.
-- Joining writes the username as an also-known-as name, so they are findable by the spelling that is
-  actually on the files, which is the half people notice.
-- Taking the join back off leaves the person, and leaves what was agreed to.
-- Creating a person and pointing at one that exists are two different asks, and asking for both or
-  neither is refused rather than resolved.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +24,6 @@ pytestmark = pytest.mark.integration
 
 
 def _attach_file(path: Path, asset_id: str, username_id: str) -> None:
-    """File one asset under one username, the way a download does."""
     write(
         path,
         [
@@ -55,7 +38,6 @@ def _attach_file(path: Path, asset_id: str, username_id: str) -> None:
 def test_an_unknown_sort_is_refused_rather_than_answered_in_some_order(
     client: TestClient,
 ) -> None:
-    """Every sibling of this route refuses an unknown order, and so does this one."""
     sign_in(client)
 
     assert client.get("/api/usernames", params={"sort": "sideways"}).status_code == 422
@@ -74,12 +56,6 @@ def test_a_username_with_a_visible_file_is_listed(client: TestClient, library: L
 def test_a_username_nobody_may_see_a_file_of_is_not_named_to_a_guest(
     client: TestClient, library: Library
 ) -> None:
-    """The rule the site's own wall already applies, one level down.
-
-    A username's row names a person, a site and a spelling. Answering it to anyone who may see none
-    of its files would publish all three, which is exactly what the scoping withholds everywhere
-    else, and a by-id read that skipped the rule would do it.
-    """
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.private, username)
@@ -94,8 +70,6 @@ def test_a_username_that_was_never_minted_is_not_found(client: TestClient) -> No
 
 
 def _held(client: TestClient, username: str) -> dict[str, object]:
-    """One username's row as the list gives it. A username has no by-id read: it has no page of its
-    own, and the list is what every screen that shows one reads."""
     rows = client.get("/api/usernames", params={"limit": 200}).json()["items"]
     return dict(next(one for one in rows if one["id"] == username))
 
@@ -116,9 +90,6 @@ def test_joining_a_username_to_somebody_makes_their_files_count_under_them(
     rows = read(db_path(client), "SELECT person_id FROM usernames WHERE id = ?", (username,))
     assert rows[0]["person_id"] == person
 
-    # And the FILES, which is the half that makes the join mean anything. Without it the pointer is
-    # invisible everywhere except this one screen: the person's page, the People wall and every
-    # `people:` query read `asset_people`, and all three would still show nothing.
     filed = read(
         db_path(client),
         "SELECT asset_id, source FROM asset_people WHERE person_id = ?",
@@ -130,8 +101,6 @@ def test_joining_a_username_to_somebody_makes_their_files_count_under_them(
 def test_answering_who_a_username_is_writes_the_usernames_queues_receipt_once(
     client: TestClient, library: Library
 ) -> None:
-    """The usernames queue's answer is a decision like every other queue's: ONE line, written as
-    that queue's receipt (counted, with Undo), never a receipt beside a second line for one act."""
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "esmewrenfield")
@@ -163,7 +132,6 @@ def _decision(client: TestClient) -> str:
 def test_joining_writes_the_username_as_a_name_they_can_be_found_by(
     client: TestClient, library: Library
 ) -> None:
-    """The half people notice. Without it a person's files all carry a spelling that finds nobody."""
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "esmewrenfield")
@@ -177,8 +145,6 @@ def test_joining_writes_the_username_as_a_name_they_can_be_found_by(
 def test_the_username_is_not_written_as_a_name_when_it_already_is_the_name(
     client: TestClient,
 ) -> None:
-    """An alias identical to the name adds nothing to find them by, and puts a row in a list that
-    exists to hold the OTHER spellings."""
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
 
@@ -213,11 +179,6 @@ def test_a_username_can_become_somebody_new(client: TestClient) -> None:
 
 
 def test_asking_for_both_together_is_refused(client: TestClient) -> None:
-    """The branch with the larger consequence has to be asked for on purpose.
-
-    A single field that created somebody when it failed to resolve would make the creating branch
-    the accident, which is the one thing this route is shaped to prevent.
-    """
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "esmewrenfield")
@@ -243,7 +204,6 @@ def test_pointing_at_somebody_who_is_not_there_is_not_found(client: TestClient) 
 
 
 def test_taking_the_join_off_leaves_the_person_and_the_name(client: TestClient) -> None:
-    """An undo that deleted the person would delete a row somebody may have been editing since."""
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "esmewrenfield")
@@ -259,11 +219,6 @@ def test_taking_the_join_off_leaves_the_person_and_the_name(client: TestClient) 
 
 
 def test_only_what_was_sent_is_written(client: TestClient, library: Library) -> None:
-    """A screen that edits one field must not blank the one beside it.
-
-    This is the trap every partial write in the application faces: a model of optional fields all
-    defaulting to None is a full-row writer in a partial writer's clothes.
-    """
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
@@ -293,18 +248,11 @@ def test_a_guest_may_not_say_who_a_username_is(client: TestClient, library: Libr
 def test_taking_the_join_off_unfiles_what_it_filed_and_leaves_what_it_did_not(
     client: TestClient, library: Library
 ) -> None:
-    """The undo takes back its own writes, and only its own.
-
-    An attribution somebody made by hand is not this decision's to remove, which is exactly what
-    the source column on the row is for. Without it an undo would either leave the files filed under
-    somebody they are not, or sweep up a decision a person took separately.
-    """
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
     _attach_file(db_path(client), library.private, username)
-    # Filed by hand, before the join, and nothing here may touch it.
     write(
         db_path(client),
         [
@@ -329,12 +277,6 @@ def test_taking_the_join_off_unfiles_what_it_filed_and_leaves_what_it_did_not(
 def test_a_blank_username_is_not_a_question_anybody_can_answer(
     client: TestClient, library: Library
 ) -> None:
-    """A download that could not read who posted something files it under an empty username.
-
-    A library has one of those per site, holding everything anonymous. Nobody can say who "" is,
-    so a queue holding them is a queue with permanent rows, and a queue that can never be emptied
-    is one people stop opening. It is still listed and still has a page; it is just not waiting.
-    """
     sign_in(client)
     named = make_username(client, "SomeSite", "esmewrenfield")
     write(
@@ -353,7 +295,6 @@ def test_a_blank_username_is_not_a_question_anybody_can_answer(
     waiting = client.get("/api/usernames", params={"unattached": "true"}).json()
     assert [one["username"] for one in waiting["items"]] == ["esmewrenfield"]
 
-    # Still listed, and still reachable, when nothing is being asked about.
     everything = client.get("/api/usernames").json()
     assert sorted(one["username"] for one in everything["items"]) == ["", "esmewrenfield"]
 
@@ -361,7 +302,6 @@ def test_a_blank_username_is_not_a_question_anybody_can_answer(
 def test_the_files_wall_shows_what_was_posted_under_this_username_only(
     client: TestClient, library: Library
 ) -> None:
-    """The filtering the username's page draws with. Not a search word (see the leaf's comment)."""
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
@@ -371,14 +311,9 @@ def test_the_files_wall_shows_what_was_posted_under_this_username_only(
     assert page["total"] == 1
 
 
-# --- the editable half of a username --------------------------------------------------------------
-
-
 def test_a_username_is_joined_and_unjoined_through_its_own_edit(
     client: TestClient, library: Library
 ) -> None:
-    """`person_id` is the one field on this write that is not a plain replace: sending null detaches
-    and omitting it leaves whoever holds the username alone."""
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
@@ -399,28 +334,18 @@ def test_a_username_is_joined_and_unjoined_through_its_own_edit(
 def test_editing_only_a_usernames_address_asks_for_no_reindex(
     client: TestClient, library: Library
 ) -> None:
-    """A write that touches no indexed word touches no index.
-
-    The display name is indexed beside the username, and a join or detach moves a person's files in
-    and out of the same set, so both of those name their files and have them rewritten. An address
-    is in no column the index gathers, so a write of only that has nothing to refresh. It is worth a
-    guard rather than a rebuild "just in case": the set here is every file under the username, which
-    on a busy username is thousands of rows rewritten inside the request for a field nothing reads.
-    """
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
     told: list[list[str]] = []
 
     class _Recorder:
-        """The reindex seam, watched. Only the group call is reachable from this route."""
-
         async def touched(self, asset_id: str) -> None: ...
 
         async def touched_many(self, asset_ids: list[str]) -> None:
             told.append(list(asset_ids))
 
-        async def queue_many(self, asset_ids: list[str]) -> None:  # pragma: no cover (no rename)
+        async def queue_many(self, asset_ids: list[str]) -> None:  # pragma: no cover
             await self.touched_many(asset_ids)
 
         async def renamed(self) -> None: ...
@@ -434,8 +359,6 @@ def test_editing_only_a_usernames_address_asks_for_no_reindex(
         assert written.json()["url"] == "https://example.test/esmewrenfield"
         assert told == [], "an address change rewrote the search rows of every file on the username"
 
-        # The control, so the assertion above is about this write rather than about an override
-        # that was never going to be called: a display name IS indexed, and does name its files.
         named = client.put(f"/api/usernames/{username}", json={"display_name": "Neve Arb"})
         assert named.status_code == 200, named.text
         assert told == [[library.shared]]
@@ -458,8 +381,6 @@ def test_joining_a_username_to_somebody_who_is_not_there_is_refused(
 def test_asking_for_both_a_person_and_a_new_one_is_refused_rather_than_resolved(
     client: TestClient, library: Library
 ) -> None:
-    """The branch with the larger consequence has to be asked for on purpose: one of the two makes
-    a row in People, and a single argument meaning either would make the creating one an accident."""
     sign_in(client)
     username = make_username(client, "SomeSite", "esmewrenfield")
     _attach_file(db_path(client), library.shared, username)
@@ -484,12 +405,6 @@ def test_taking_the_join_back_off_a_username_that_has_none_is_a_404(
 
 
 def test_a_username_that_is_a_record_id_never_becomes_an_alias(client: TestClient) -> None:
-    """A stash-box reference page is addressed by a UUID, and the last segment becomes the username.
-
-    Without the guard, bare UUIDs end up as aliases, each matching one of that person's own
-    usernames. The join still happens (the username is that person's), and only the alias is
-    refused, because a record id is not a name and nobody will ever be found by typing one.
-    """
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "StashDB", "5e1f0c2a-7b3d-4e8f-9a6c-1d2b3c4e5f60")
@@ -498,7 +413,6 @@ def test_a_username_that_is_a_record_id_never_becomes_an_alias(client: TestClien
 
     assert joined.status_code == 200, joined.text
     assert client.get(f"/api/people/{person}/aliases").json() == []
-    # And the join itself landed: what is refused is the spelling, not the decision.
     assert (
         read(db_path(client), "SELECT person_id FROM usernames WHERE id = ?", (username,))[0][
             "person_id"
@@ -508,11 +422,6 @@ def test_a_username_that_is_a_record_id_never_becomes_an_alias(client: TestClien
 
 
 def test_a_username_that_merely_contains_a_record_id_is_still_an_alias(client: TestClient) -> None:
-    """The rule is anchored at both ends, and this is the case that says why it has to be.
-
-    A username nobody would call an id (it has a word on the end of it) is a spelling somebody
-    could really type, and a looser rule would take it away.
-    """
     sign_in(client)
     person = make_person(client, "Neve Arbor")
     username = make_username(client, "SomeSite", "5e1f0c2a-7b3d-4e8f-9a6c-1d2b3c4e5f60-official")
@@ -527,11 +436,6 @@ def test_a_username_that_merely_contains_a_record_id_is_still_an_alias(client: T
 def test_a_username_listed_under_one_person_or_site_carries_its_number_and_its_site_s_mark(
     client: TestClient, library: Library
 ) -> None:
-    """A username has no page of its own: it is drawn on a person's Sites tab and under a
-    person's card on a site's People tab, which ask this list filtered to that person or that site.
-    So what a page would draw beside it (the site's own number, how it was learned, and the
-    site's logo) rides on that list, and on the waiting list the Organize queue draws, and on no
-    other."""
     sign_in(client)
     username = make_username(client, "Instagram", "esmewrenfield")
     person = make_person(client, "Neve Arbor")
@@ -563,15 +467,12 @@ def test_a_username_listed_under_one_person_or_site_carries_its_number_and_its_s
         assert "3 of this username's pictures" in one["number_said"]
         assert isinstance(one["site_icon"], str) and one["site_icon"]
 
-    # The waiting list draws them too: the Organize queue's card wears the Site's logo and the
-    # ID. Taken off the person, so it is waiting.
     write(db_path(client), [("UPDATE usernames SET person_id = NULL WHERE id = ?", (username,))])
     waiting = client.get("/api/usernames", params={"unattached": "true"}).json()["items"][0]
     assert waiting["username"] == "esmewrenfield"
     assert waiting["number"] == "4815162342"
     assert isinstance(waiting["site_icon"], str) and waiting["site_icon"]
 
-    # The wall that lists every username does not pay for any of it.
     plain = client.get("/api/usernames").json()["items"][0]
     assert (plain["number"], plain["number_via"], plain["site_icon"]) == (None,) * 3
 
@@ -579,8 +480,6 @@ def test_a_username_listed_under_one_person_or_site_carries_its_number_and_its_s
 def test_a_person_with_no_usernames_lists_none_and_asks_for_no_facts(
     client: TestClient,
 ) -> None:
-    """A person's Sites tab with nothing on it: an empty page, and the facts beside each username
-    are asked for no username at all."""
     sign_in(client)
     person = make_person(client, "Neve Arbor")
 
@@ -593,8 +492,6 @@ def test_a_person_with_no_usernames_lists_none_and_asks_for_no_facts(
 def test_a_username_gone_between_the_page_and_its_facts_is_drawn_as_the_page_read_it(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The facts are a second read over the page's usernames. One deleted between the two is drawn
-    as the page found it, with no number, rather than failing the tab."""
     from sift.slices.people.service import PeopleService
 
     sign_in(client)
@@ -620,12 +517,6 @@ def test_a_username_gone_between_the_page_and_its_facts_is_drawn_as_the_page_rea
 def test_a_typed_number_is_read_back_with_where_it_came_from_and_is_not_replaced_unasked(
     client: TestClient,
 ) -> None:
-    """The write of the Site's number (its ID on screen) fills a blank, and refuses to replace
-    one unless replacing was asked for.
-
-    The answer is the row read back rather than the request echoed, so the number arrives with its
-    provenance: the screen marks a typed number as one it may trust by `number_via`, not by
-    reading the sentence."""
     sign_in(client)
     username = make_username(client, "Instagram", "esmewrenfield")
 
@@ -638,7 +529,6 @@ def test_a_typed_number_is_read_back_with_where_it_came_from_and_is_not_replaced
     again = client.put(f"/api/usernames/{username}", json={"number": "9999"})
     assert again.status_code == 409
     assert again.json()["detail"] == "This username already has a different ID."
-    # Typing the number it already has is not a disagreement.
     same = client.put(f"/api/usernames/{username}", json={"number": "4242"})
     assert same.status_code == 200, same.text
 
@@ -646,8 +536,6 @@ def test_a_typed_number_is_read_back_with_where_it_came_from_and_is_not_replaced
 def test_a_number_is_corrected_when_replacing_is_asked_for_and_is_recorded_as_typed(
     client: TestClient,
 ) -> None:
-    """The sheet's Edit, behind its confirmation: the number is replaced and becomes a TYPED one,
-    whatever the row said before: a person has now vouched for it."""
     sign_in(client)
     username = make_username(client, "Instagram", "esmewrenfield")
     write(
@@ -677,8 +565,6 @@ def test_a_number_is_corrected_when_replacing_is_asked_for_and_is_recorded_as_ty
 
 
 def test_the_page_link_is_checked_by_the_write_itself() -> None:
-    """The model the route reads, on its own: a page is a web address or nothing, and a cleared
-    display name is no display name."""
     from pydantic import ValidationError
 
     from sift.slices.people.models import UsernameWrite
@@ -690,7 +576,6 @@ def test_the_page_link_is_checked_by_the_write_itself() -> None:
     )
     assert UsernameWrite(url="   ").url is None
     assert UsernameWrite(display_name="  ").display_name is None
-    # And sent as null (the sheet clearing both), they stay nothing rather than failing.
     cleared = UsernameWrite.model_validate({"url": None, "display_name": None})
     assert (cleared.url, cleared.display_name) == (None, None)
 
@@ -698,8 +583,6 @@ def test_the_page_link_is_checked_by_the_write_itself() -> None:
 def test_the_display_name_and_the_page_link_are_edited_and_the_page_is_checked(
     client: TestClient,
 ) -> None:
-    """The sheet edits both. The page is drawn as a link, so `javascript:` is refused where it is
-    written; a cleared field is no value rather than an empty one."""
     sign_in(client)
     username = make_username(client, "Instagram", "esmewrenfield")
 
@@ -724,10 +607,6 @@ def test_the_display_name_and_the_page_link_are_edited_and_the_page_is_checked(
 def test_an_id_another_username_on_the_site_has_is_a_409_naming_it_never_a_500(
     client: TestClient, replacing: bool
 ) -> None:
-    """Two usernames on one Site cannot share its number (`ux_usernames_number`), and very often the
-    two are one person who renamed. Left to the uniqueness rule it would be a 500; it is a 409
-    that names the other username, onto a blank and over a number alike, and
-    writes nothing else the request carried."""
     sign_in(client)
     old_name = make_username(client, "Instagram", "wrenly")
     new_name = make_username(client, "Instagram", "wrenly_official")
@@ -756,11 +635,6 @@ def test_an_id_another_username_on_the_site_has_is_a_409_naming_it_never_a_500(
 
 
 def test_the_sites_wall_narrows_by_usernames(client: TestClient, library: Library) -> None:
-    """`?usernames=yes` keeps the sites somebody posts on.
-
-    Proved against a wall where the narrowing CHANGES the answer: an ignored parameter would hand
-    back both sites and pass nothing.
-    """
     sign_in(client)
     make_username(client, "SomeSite", "esmewrenfield")
     assert client.post("/api/sites", json={"name": "BareSite"}).status_code in (200, 201)
@@ -774,16 +648,7 @@ def test_the_sites_wall_narrows_by_usernames(client: TestClient, library: Librar
     assert "SomeSite" in names({"usernames": "yes"})
 
 
-# --- the waiting queue keeps its page in its address ---------------------------------------------
-
-
 def _waiting_queue(client: TestClient, library: Library) -> tuple[list[str], str]:
-    """Three usernames waiting, one file each, and one joined to somebody that sorts before them.
-
-    One file each, so the queue's order is the spelling's: the three waiting are at 0, 1 and 2. The
-    joined one is on the ordinary wall at 0 and on the queue nowhere, which is what proves the
-    position is taken in the queue and not in the wall.
-    """
     sign_in(client)
     waiting = [make_username(client, "SomeSite", name) for name in ("brynly", "cassly", "dellow")]
     joined = make_username(client, "SomeSite", "adelwren")
@@ -804,23 +669,15 @@ def _queue_page(client: TestClient, **params: str) -> tuple[int, list[str]]:
 def test_the_waiting_queue_opens_at_the_username_its_address_names(
     client: TestClient, library: Library
 ) -> None:
-    """Page two of Usernames Waiting is left for a sheet or the people picker, and come back to.
-
-    The address names the first card of the page (`from`), and the queue opens at that card's place
-    IN THE QUEUE: 1, not 2, although the ordinary wall has the joined username in front of it.
-    """
     waiting, _person = _waiting_queue(client, library)
 
     assert _queue_page(client, **{"from": waiting[1], "near": "1"}) == (1, ["cassly"])
-    # Where the page was is only the fallback: the row itself wins when it is still waiting.
     assert _queue_page(client, **{"from": waiting[2], "near": "0"}) == (2, ["dellow"])
 
 
 def test_the_waiting_queue_opens_where_the_page_was_once_its_first_username_is_answered(
     client: TestClient, library: Library
 ) -> None:
-    """Saying who the page's first username is takes it off the queue, the ordinary way the row
-    the address names goes. The cards after it close up, so the same place is the same page."""
     waiting, person = _waiting_queue(client, library)
     assert client.post(f"/api/usernames/{waiting[1]}/person", json={"person_id": person}).is_success
 
@@ -830,19 +687,15 @@ def test_the_waiting_queue_opens_where_the_page_was_once_its_first_username_is_a
 def test_the_waiting_queue_opens_at_the_top_when_its_address_names_neither(
     client: TestClient, library: Library
 ) -> None:
-    """A row gone with no `near` beside it, or one that never existed: the top, and the same answer
-    for both: nothing is learned by trying ids."""
     waiting, person = _waiting_queue(client, library)
     assert client.post(f"/api/usernames/{waiting[1]}/person", json={"person_id": person}).is_success
 
     assert _queue_page(client, **{"from": waiting[1]}) == (0, ["brynly"])
     assert _queue_page(client, **{"from": NEVER_EXISTED}) == (0, ["brynly"])
-    # And a page asked for by offset says where it began, as the anchored one does.
     assert _queue_page(client, offset="1") == (1, ["dellow"])
 
 
 def _new_from(client: TestClient, username: str) -> str:
-    """A username said to be somebody new, in the one call the picker makes. The person's id."""
     answer = client.post(f"/api/usernames/{username}/person", json={"new_person_name": "Newcomer"})
     assert answer.status_code == 200, answer.text
     return str(answer.json()["person_id"])
@@ -889,7 +742,6 @@ def test_undoing_a_join_to_somebody_already_here_leaves_them(client: TestClient)
 
 
 def test_undoing_it_leaves_a_person_somebody_rated(client: TestClient) -> None:
-    """Everything the library keeps for a person holds them, not only files and names."""
     sign_in(client)
     username = make_username(client, "SomeSite", "newcomer")
     person = _new_from(client, username)
@@ -936,7 +788,6 @@ def test_undoing_it_leaves_a_person_a_file_was_filed_for(
 
 
 def test_undoing_it_leaves_a_person_somebody_wrote_a_note_on(client: TestClient) -> None:
-    """A note is no row of its own: what holds the person is the act of writing it."""
     sign_in(client)
     username = make_username(client, "SomeSite", "newcomer")
     person = _new_from(client, username)
@@ -962,8 +813,6 @@ def test_undoing_it_twice_says_nothing_of_a_person_already_gone(client: TestClie
 
 
 def test_undoing_it_removes_a_person_the_join_had_given_another_name(client: TestClient) -> None:
-    """The username was written on them as another name, and the Undo takes that off again: its
-    own acts never hold the person."""
     sign_in(client)
     username = make_username(client, "SomeSite", "nell_online")
     person = _new_from(client, username)

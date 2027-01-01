@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An admin's sign-in from outside is a line in History, with the device; no other sign-in is."""
 
 from __future__ import annotations
 
@@ -102,6 +101,5 @@ def test_signing_in_from_outside_over_http_writes_the_line(
         found = reading.execute(
             "SELECT fold_key, id FROM workbench_decisions WHERE verb = ?", (VERB,)
         ).fetchall()
-    # One line each, and each its own in the feed's fold: two within a minute stay two.
     assert len(found) == 2
     assert {str(row["fold_key"]) for row in found} == {str(row["id"]) for row in found}

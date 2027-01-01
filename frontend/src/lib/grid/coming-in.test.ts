@@ -1,10 +1,8 @@
-/* The arithmetic of files coming into a page: which wait, and which rows stay whole. */
 import { describe, expect, it } from 'vitest';
 import { lastKept, layPage, movedBy, newcomers, seamFor, withoutNewcomers } from './coming-in';
 import type { Layable } from './justify';
 
 const SHAPE = { containerWidth: 400, targetHeight: 120, gutter: 8 };
-/* No two rows alike: shapes that repeat fall back into step under a wall laid wrongly. */
 const file = (id: string, n = Number(id.replace(/\D/g, ''))): Layable => ({
 	id,
 	width: 60 + ((n * n * 31 + n * 17) % 113),
@@ -39,7 +37,6 @@ describe('what of an answer waits', () => {
 	it('leaves the files held in their order, with what the answer says of each', () => {
 		const said = { ...file('a1'), thumb: true };
 		const [a0, a1, a2, a3, a4] = files('a', 5);
-		// a2 is passed over, so it is gone; a4 is past the answer's end, so nothing is said of it.
 		const kept = withoutNewcomers([a0, a1, a2, a3, a4], [file('n1'), a0, said, a3]);
 		expect(kept).toEqual([a0, said, a3, a4]);
 		expect(ids(withoutNewcomers([a0, a1, a2], [a2, a0, a1])!)).toEqual(['a0', 'a1', 'a2']);

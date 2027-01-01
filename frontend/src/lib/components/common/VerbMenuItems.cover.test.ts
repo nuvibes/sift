@@ -1,4 +1,3 @@
-/* The rating in a right-click menu, and the rows a surface puts beside its verbs. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, getAllContexts, mount, unmount, type Snippet } from 'svelte';
 
@@ -51,10 +50,8 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-/** Right-clicks a thing whose menu is these verbs, and waits for the menu. */
 async function open(given: Given): Promise<HTMLElement> {
 	const children = createRawSnippet(() => ({ render: () => '<div>a file</div>' }));
-	/* The rows are the menu's own only with its contexts, so they are handed on. */
 	const items = createRawSnippet(() => ({
 		render: () => '<div></div>',
 		setup: (target) => {
@@ -174,7 +171,6 @@ describe("the one that destroys, in a phone's sheet", () => {
 
 describe('the rows a surface adds', () => {
 	const extra = createRawSnippet(() => ({ render: () => '<b class="own">its own</b>' }));
-	/** Each run of the menu, by the words in it. */
 	const runs = (menu: HTMLElement) =>
 		[...menu.querySelectorAll('.menu-group')].map((one) => words(one));
 

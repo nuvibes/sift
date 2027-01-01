@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a file in: the asset its bytes are, and the older whole-file digests still waiting to be read again."""
 
 from __future__ import annotations
 
@@ -29,12 +28,7 @@ from sift.kernel.text import clean_stored_text
 
 log = get_logger(__name__)
 
-# A row at `identity_version = 0` holds the whole-file digest until the re-identifying pass brings
-# it forward; meanwhile a file arriving with a waiting row's size is digested both ways, so a copy
-# of an old file finds its asset rather than becoming a second one.
 
-#: Whether any row is still waiting. A row the pass has given up on for good is not waiting, or
-#: it would keep every import reading whole files.
 _LEGACY_IDENTITIES_REMAIN = """
 SELECT 1 FROM assets a
  WHERE a.identity_version = 0
@@ -43,8 +37,6 @@ SELECT 1 FROM assets a
  LIMIT 1
 """
 
-#: Whether a waiting row could be a file of this many bytes: bytes of another length cannot have
-#: its digest. A row with no size counts; a row given up on only for now still waits.
 _LEGACY_OF_SIZE = """
 SELECT 1 FROM assets a
  WHERE a.identity_version = 0
@@ -54,10 +46,8 @@ SELECT 1 FROM assets a
  LIMIT 1
 """
 
-#: An old row for these exact bytes, by the whole-file digest it was written with.
 _LEGACY_BY_WHOLE_DIGEST = "SELECT * FROM assets WHERE identity = ? AND identity_version = 0"
 
-#: Bring one old row forward; the version in the WHERE makes it safe to run twice.
 _ADOPT_IDENTITY = """
 UPDATE assets
    SET whole_digest = identity, identity = ?, identity_version = 1
@@ -65,7 +55,6 @@ UPDATE assets
 RETURNING *
 """
 
-#: The same exclusion as `_LEGACY_IDENTITIES_REMAIN`, so the page and the flag are one set.
 _LEGACY_IDENTITY_PAGE = """
 SELECT a.id FROM assets a
  WHERE a.identity_version = 0
@@ -94,8 +83,6 @@ _ASSET_BY_IDENTITY = "SELECT * FROM assets WHERE identity = ?"
 
 
 class Arrivals(StoreCore):
-    """Taking a file in, and the identities still to be read again."""
-
     async def ingest(
         self,
         checked: IngressResult,
@@ -108,19 +95,11 @@ class Arrivals(StoreCore):
         mtime: int | None = None,
         turn_apart: bool | None = None,
     ) -> Ingested:
-        """Hash a file the ingress gate verified (its proof, never a path) and record what it is
-        and where it sits, asset and location in ONE transaction: half of it is worse than none.
-        `archive_rel_path` and `member_path` say which archive member the verified copy is;
-        `turn_apart` is the JPEG turn the take-in read from the head, kept on a NEW asset only.
-        """
         rel_path = check_rel_path(rel_path)
         digest = await identity_file(checked)
-        # Both ways while a waiting old row could be these bytes: only its own digest finds it.
         whole = await hash_file(checked) if await self._legacy_could_be(checked.size) else None
         stat = await lanes.ask(checked.path, partial(os.stat, system_path(checked.path)))
         now = self._now()
-        # A caller's `mtime` wins when the hashed file is a scratch copy (an archive member): its
-        # own stamp would read "changed" on every scan. See `_unchanged_since_last_scan`.
         stamped = int(stat.st_mtime) if mtime is None else mtime
 
         async with self._db.write() as connection:
@@ -135,7 +114,6 @@ class Arrivals(StoreCore):
                     digest=digest,
                     media=checked.media,
                     size_bytes=checked.size,
-                    # INDEXED: a control character kept would make it findable by nothing.
                     original_filename=clean_stored_text(checked.path.name),
                     now=now,
                     turn_apart=turn_apart,
@@ -155,7 +133,6 @@ class Arrivals(StoreCore):
                     member_path=member_path,
                 ),
             )
-            # In the same transaction, so a screen is never told about a file that then rolls back.
             announce_arrival()
 
         log.info(
@@ -177,7 +154,6 @@ class Arrivals(StoreCore):
         size_bytes: int,
         original_filename: str | None = None,
     ) -> tuple[Asset, bool]:
-        """Find or create the asset for a digest. Returns it, and whether it is new."""
         async with self._db.write() as connection:
             return await self._upsert_asset(
                 connection,
@@ -198,7 +174,6 @@ class Arrivals(StoreCore):
         size_bytes: int | None = None,
         mtime: int | None = None,
     ) -> Location:
-        """Record a place an asset's bytes sit. A path already known is updated, not duplicated."""
         async with self._db.write() as connection:
             return await in_one_trip(
                 connection,
@@ -219,8 +194,6 @@ class Arrivals(StoreCore):
         return None if row is None else asset_from_row(row)
 
     async def legacy_identities_remain(self) -> bool:
-        """Whether any row waits to be re-identified; remembered, since every file taken in asks,
-        and forgotten by a row brought forward or a verdict on one the pass cannot sample."""
         if self._legacy_remaining is None:
             row = await self._db.fetch_one(
                 _LEGACY_IDENTITIES_REMAIN, (VerdictProduct.IDENTITY.value,)
@@ -229,31 +202,24 @@ class Arrivals(StoreCore):
         return self._legacy_remaining
 
     async def _legacy_could_be(self, size_bytes: int) -> bool:
-        """Whether a waiting row could hold a file of this size; the flag first, so a library with
-        nothing waiting pays nothing."""
         if not await self.legacy_identities_remain():
             return False
         row = await self._db.fetch_one(_LEGACY_OF_SIZE, (size_bytes, VerdictProduct.IDENTITY.value))
         return row is not None
 
     async def legacy_identity_count(self) -> int:
-        """How many rows are still waiting. What the banner and the pass's bar need."""
         (row,) = await self._db.fetch_all(
             _COUNT_LEGACY_IDENTITIES, (VerdictProduct.IDENTITY.value,)
         )
         return int(row["total"])
 
     async def legacy_identity_page(self, limit: int) -> list[str]:
-        """The next files for the re-identifying pass, oldest first. A page at a time, because the
-        caller is a job that asks for itself again."""
         rows = await self._db.fetch_all(
             _LEGACY_IDENTITY_PAGE, (VerdictProduct.IDENTITY.value, limit)
         )
         return [row["id"] for row in rows]
 
     async def adopt_identity(self, asset_id: str, digest: str) -> bool:
-        """Bring one old row forward to the sampled identity. False when it is not old any more,
-        or another row holds the identity; such a row stays at version 0, counted, never hidden."""
         try:
             async with self._db.write() as connection:
                 rows = list(await connection.execute_fetchall(_ADOPT_IDENTITY, (digest, asset_id)))
@@ -266,8 +232,6 @@ class Arrivals(StoreCore):
     async def _adopt_legacy(
         self, connection: Connection, *, whole: str, digest: str
     ) -> Asset | None:
-        """An old row for these exact bytes, brought forward on the caller's connection. None
-        when there is none or another row holds the identity: the caller then upserts."""
         found = list(await connection.execute_fetchall(_LEGACY_BY_WHOLE_DIGEST, (whole,)))
         if not found:
             return None
@@ -278,24 +242,19 @@ class Arrivals(StoreCore):
         except IntegrityError:
             log.warning("content.identity_collision", asset_id=found[0]["id"])
             return None
-        # One row fewer waits, and it may have been the last: the flag is asked again.
         self._legacy_remaining = None
         return asset_from_row(rows[0]) if rows else None
 
     async def resolve_by_identity(self, digest: str) -> Asset | None:
-        """The asset for this identity: what makes a moved file a moved file, not a new one."""
         row = await self._db.fetch_one(_ASSET_BY_IDENTITY, (digest,))
         return None if row is None else asset_from_row(row)
 
     async def existing_ids(self, asset_ids: Sequence[str]) -> set[str]:
-        """Which of these ids are still assets, in one statement, for a feature whose own table
-        (a virtual one) cannot carry a foreign key back here."""
         if not asset_ids:
             return set()
         rows = await self._db.fetch_all(_EXISTING_IDS, (json.dumps(list(asset_ids)),))
         return {str(row["id"]) for row in rows}
 
     async def unread_among(self, asset_ids: Sequence[str]) -> set[str]:
-        """Which of these assets have never been read, in one statement."""
         rows = await self._db.fetch_all(_UNREAD_AMONG, (json.dumps(list(asset_ids)),))
         return {str(row["id"]) for row in rows}

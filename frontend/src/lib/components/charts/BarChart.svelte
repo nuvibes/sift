@@ -1,18 +1,4 @@
 <script lang="ts">
-	/*
-	 * BARS ON ONE BASELINE, EACH SPLIT INTO ITS SERIES: a day to a bar, an hour, or a month.
-	 *
-	 * Length from a common baseline is the encoding people read most accurately, so every chart of
-	 * amounts over time is this one: a week's seven days, a month's days, a year's months, the
-	 * twenty-four hours. The parts stack in the order the series are given, always that order, so a
-	 * colour keeps its place as the figures move. The whole width is the chart's; a bar grows only
-	 * to `--chart-bar-width`, past which it reads as a block rather than a mark.
-	 *
-	 * The bar that is still counting (today, this month) is hatched: its figure will grow, and the
-	 * hatch says so without a word. A bar's figures are its tooltip, under the pointer or the
-	 * keyboard (`Pointing`); every figure is also on the Stats view. Heights are shares of the
-	 * tallest bar, whose figure is the quiet mark at the top of the scale.
-	 */
 	import type { Snippet } from 'svelte';
 
 	import { Pointing } from '$lib/components/charts/pointing.svelte';
@@ -23,25 +9,17 @@
 
 	interface Props {
 		bars: readonly ChartBar[];
-		/** The series, in the order they stack from the baseline and the key reads. */
 		series: readonly Series[];
-		/** The bar still counting, drawn hatched. */
 		today?: number | null;
 		format: (value: number) => string;
-		/** What the chart is of: its name to assistive technology. */
 		label: string;
-		/** The one sentence under the chart. */
 		caption?: Snippet;
-		/** A bar whose tooltip stays up whatever the pointer does: the DESIGN GALLERY's open bubble. */
 		held?: number | null;
 	}
 
 	let { bars, series, today = null, format, label, caption, held = null }: Props = $props();
 
-	/* How many labels fit under the bars before they run into each other. A month's thirty-one
-	   days are labelled every other day, the hours every third; every bar is still drawn. */
 	const MOST_LABELS = 16;
-	/* On a phone a day's hours are bars narrower than their words: every fourth is labelled. */
 	const PHONE_LABELS = 6;
 	const CLOSE_BARS = 12;
 
@@ -56,7 +34,6 @@
 	const most = $derived(phoneWidth.yes && bars.length > CLOSE_BARS ? PHONE_LABELS : MOST_LABELS);
 	const every = $derived(Math.max(1, Math.ceil(bars.length / most)));
 
-	/** A bar's parts in the series' order, the empty ones left out. */
 	function partsOf(bar: ChartBar) {
 		return series.flatMap((one) => bar.parts.filter((p) => p.series === one.id && p.value > 0));
 	}
@@ -66,7 +43,6 @@
 
 	const pointing = new Pointing(() => bars.length);
 
-	/** A bar said in words: when, then each part, for the plot's name while the bar is pointed. */
 	function saidOf(index: number): string {
 		const parts = partsOf(bars[index]).map(
 			(part) => `${paint.get(part.series)?.label ?? part.series} ${format(part.value)}`
@@ -88,7 +64,6 @@
 		{#if top > 0}{CHART_WORDS.top} {format(top)}{/if}
 	</p>
 
-	<!-- One tab stop for the whole chart; the arrows move along the bars (`Pointing`). -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<div
 		class="plot"
@@ -190,7 +165,6 @@
 		border-radius: var(--radius-sm);
 	}
 
-	/* The top of the scale: a quiet mark over the plot, one line tall whether or not it says anything. */
 	.scale {
 		min-block-size: 1lh;
 		margin: 0;
@@ -198,7 +172,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* A bar's tooltip: a part to a line, its figure in the bubble's full ink. */
 	.tip {
 		display: grid;
 		gap: var(--space-1);
@@ -210,9 +183,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The bars, side by side and equal in width, on one baseline. No gap between the columns, so
-	   the baseline is one unbroken line; each bar is one mark gap narrower than its column, so
-	   neighbouring bars still read as separate marks. */
 	.plot {
 		display: grid;
 		grid-auto-flow: column;
@@ -220,7 +190,6 @@
 		block-size: var(--chart-height);
 	}
 
-	/* A column holds its tooltip, which holds the bar and its tick: each box fills the one around it. */
 	.column {
 		display: flex;
 		min-inline-size: 0;
@@ -233,7 +202,6 @@
 		min-inline-size: 0;
 	}
 
-	/* The baseline is the foot of this box, drawn as a hairline under every bar alike. */
 	.room {
 		display: flex;
 		flex: 1;
@@ -242,8 +210,6 @@
 		border-block-end: 1px solid var(--sift-line);
 	}
 
-	/* One bar: its parts stacked from the baseline up, a mark gap of ground between them, the top
-	   rounded where the data ends and square where it meets the baseline. */
 	.stack {
 		display: flex;
 		flex-direction: column-reverse;
@@ -265,7 +231,6 @@
 		filter: brightness(1.15);
 	}
 
-	/* Still counting: stripes of the ground across the bar, the mark gap wide. */
 	.today .part {
 		background-image: repeating-linear-gradient(
 			135deg,
@@ -274,9 +239,6 @@
 		);
 	}
 
-	/* Every tick is one line tall, labelled or not. The columns are flex columns, so an empty tick
-	   taking no height would give its bar the extra room and stand it lower than its neighbours:
-	   the baseline has to be the same line under every bar. */
 	.tick {
 		min-block-size: 1lh;
 		overflow: hidden;
@@ -286,7 +248,6 @@
 		white-space: nowrap;
 	}
 
-	/* A word wider than its bar stands over its neighbours, which say nothing. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.tick {
 			display: flex;

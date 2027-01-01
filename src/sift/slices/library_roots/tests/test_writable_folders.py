@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which library folders Sift may write in, asked of the disk when a chooser reads the list."""
 
 from __future__ import annotations
 

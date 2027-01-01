@@ -1,7 +1,3 @@
-/* The control beside an entity page's tab words: nothing while nothing is picked, the count of the
- * picks, and the press that takes them all off in place. There is no press that spends them any
- * more: a pick filters the files the moment it is made (see `picks.ts`). */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { page } from '$app/state';

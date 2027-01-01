@@ -1,11 +1,3 @@
-/* Building a wall: which shape a new feed takes it to, and what a removed one leaves.
- *
- * All of it is arithmetic on a grid, which is why none of it needs a browser. Adding is a LADDER
- * (four named shapes, walked in order), so the awkward cases are all on the other side: a cell
- * taken out of the middle, a wall loaded from a saved custom shape. Those are where a wall stops
- * being a grid of rectangles and starts being a picture with a hole in it.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -22,7 +14,6 @@ import {
 	type Shape
 } from './layouts';
 
-/** Every square of the grid, named by which cell covers it, or `.` for nothing. */
 function picture(shape: Shape): string[] {
 	const rows: string[] = [];
 	for (let row = 0; row < shape.rows; row += 1) {
@@ -42,14 +33,8 @@ function picture(shape: Shape): string[] {
 	return rows;
 }
 
-/* One cell, written here rather than taken from `ONE`.
- *
- * `ONE` is the shape Theater opens on, and that is a product decision that can move. What these
- * tests are about is the arithmetic of growing a wall FROM one cell, so the one
- * cell is theirs. */
 const ONE: Shape = { rows: 1, cols: 1, slots: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1 }] };
 
-/* A saved custom shape with a span in it: one wide cell over two. */
 const WIDE_OVER_TWO: Shape = {
 	rows: 2,
 	cols: 2,
@@ -60,7 +45,6 @@ const WIDE_OVER_TWO: Shape = {
 	]
 };
 
-/* The chooser's words and order: the grids by rows of one first. */
 describe('the Layouts chooser', () => {
 	it('names every layout Grid, 1x3 before 1x2 (L)', () => {
 		expect(LAYOUTS.map((one) => one.label)).toEqual([
@@ -73,11 +57,6 @@ describe('the Layouts chooser', () => {
 	});
 });
 
-/*
- * HOW MANY VIDEOS A WALL STREAMS. Every cell is a video holding a connection, and a browser opens
- * about six to one server: past that every other request (a press, a page) waits behind the
- * videos. A layout is its grid and nothing beside it, so the largest layout is the ceiling.
- */
 describe('the most cells a wall holds', () => {
 	it('is the largest layout, and every layout holds only the places of its grid', () => {
 		const largest = Math.max(...LAYOUTS.map((one) => one.shape.slots.length));
@@ -95,15 +74,6 @@ describe('the most cells a wall holds', () => {
 });
 
 describe('adding a feed', () => {
-	/*
-	 * THE LADDER, which is the whole of how a wall gets bigger.
-	 *
-	 * Not free-form building (a feed putting another beside, above or below itself, a track
-	 * pushed in when the space is taken, the hole healed), which works and produces walls nobody
-	 * chose, two presses from an L. The shape is a rung, and the cases worth having are which rung,
-	 * and what happens at the top of it.
-	 */
-
 	it('takes a wall of one to the shape of two', () => {
 		expect(picture(grown(ONE) ?? ONE)).toEqual(['12']);
 	});
@@ -126,9 +96,6 @@ describe('adding a feed', () => {
 	});
 
 	it('hands out a copy, never the preset itself', () => {
-		/* The preset objects are shared by every wall on the screen and by the picker's diagrams.
-		   `duplicate` slides slots around in what it is handed, so a shape that WAS the preset would
-		   have one wall rewriting the shape all the others read. */
 		const first = grown(ONE);
 		if (first) {
 			first.slots[0].col = 9;
@@ -140,9 +107,6 @@ describe('adding a feed', () => {
 	});
 
 	it('straightens a shape that is not on the ladder, from how many cells it has', () => {
-		/* A wall saved in a custom shape, or one healed by a removal. It is the COUNT
-		   that picks the rung, so a stacked pair grown by one is a row of three, not a stack of
-		   three, and not a shape with a hole in it. */
 		const stacked: Shape = {
 			rows: 2,
 			cols: 1,
@@ -161,12 +125,6 @@ describe('removing a feed', () => {
 		expect(remove(ONE, 0).slots.length).toBe(1);
 	});
 
-	/*
-	 * THE LADDER, WALKED DOWN. The fault this guards: a two-by-two with one cell taken out
-	 * staying two rows by two columns with a neighbour stretched over the hole, so three portrait
-	 * feeds are drawn two over one. Three is a rung (1x3, the shape adding a third feed makes),
-	 * and it is the answer whichever of the four went.
-	 */
 	it('takes a two-by-two down to three side by side, whichever cell goes', () => {
 		for (const index of [0, 1, 2, 3]) {
 			const shape = remove(layout('grid').shape, index);
@@ -188,8 +146,6 @@ describe('removing a feed', () => {
 	});
 
 	it('straightens a saved custom shape the ladder has a rung for', () => {
-		/* A stacked three is not a rung. Taken down to two it is the rung for two, which is what
-		   adding to a stacked pair does in the other direction (see `grown`). */
 		const stacked: Shape = {
 			rows: 3,
 			cols: 1,
@@ -211,8 +167,6 @@ describe('removing a feed', () => {
 
 describe('what is stored', () => {
 	it('reads back a shape it wrote', () => {
-		/* A custom shape rather than a rung, because it is the one with a span in it, and `colSpan`
-		   is exactly what the two spellings of a stored shape disagree about. */
 		expect(readShape(JSON.parse(JSON.stringify(WIDE_OVER_TWO)))).toEqual(WIDE_OVER_TWO);
 	});
 
@@ -277,17 +231,6 @@ describe('what CSS is handed', () => {
 		);
 	});
 
-	/*
-	 * THE ROWS ARE THE FEED HEIGHT, WITH `1fr` ONLY AS THE FALLBACK.
-	 *
-	 * Asserted as its own test rather than left inside the string above, because the string is the
-	 * kind of thing somebody re-copies from a failure message without reading it, and this is the
-	 * one part of it that carries a decision. Rows of `1fr` fill the wall whatever height the feeds
-	 * came out at, so a wall that has to come down to fit across would leave a band of ground above
-	 * and below EVERY row: black between the two rows of a two-by-two, and the outside edges never
-	 * reached. See `template`, and `align-content: center` on the wall, which can do nothing at
-	 * all while the tracks already fill the box.
-	 */
 	it('sizes the rows from the feed height, falling back to a share of the wall', () => {
 		const rows = template({ rows: 2, cols: 2, slots: [] }).split(' / ')[0];
 		expect(rows).toContain('var(--feed-height');
@@ -300,13 +243,6 @@ describe('what CSS is handed', () => {
 });
 
 describe('a PICTURE of a shape, which is not the shape itself', () => {
-	/*
-	 * `pictureOf` exists because reusing `template` for a diagram draws both places on top of each
-	 * other. That is the failure to hold: `auto` columns are sized by what is in them, and a
-	 * diagram has nothing in it, so a two-column picker measures `0px 0px` and reads as a layout
-	 * fault rather than as a wrong number.
-	 */
-
 	it('gives every place the same square, in both directions', () => {
 		expect(pictureOf({ rows: 2, cols: 3, slots: [] }, '10px')).toBe(
 			'repeat(2, 10px) / repeat(3, 10px)'
@@ -314,8 +250,6 @@ describe('a PICTURE of a shape, which is not the shape itself', () => {
 	});
 
 	it('never hands a diagram a track sized by its contents', () => {
-		// The whole of the difference, asserted as the property rather than as a string: a picture
-		// has nothing in its tracks, so anything content-sized resolves to nothing at all.
 		const drawn = pictureOf({ rows: 2, cols: 2, slots: [] }, '12px');
 		expect(drawn).not.toContain('auto');
 		expect(drawn).not.toContain('fr');
@@ -323,15 +257,11 @@ describe('a PICTURE of a shape, which is not the shape itself', () => {
 	});
 
 	it("is a different answer from the wall's own template for the same shape", () => {
-		// If these ever come out equal, one of the two has been changed to the other's job and the
-		// diagram is back to being drawn by a rule written for a wall of pictures.
 		const shape: Shape = { rows: 2, cols: 2, slots: [] };
 		expect(pictureOf(shape, '10px')).not.toBe(template(shape));
 	});
 
 	it('says where the places are, at whatever size it is given', () => {
-		// The side is the caller's, so a picker can draw the same diagram large in a menu and small
-		// on a bar. Nothing about the shape may come from the size.
 		const small = pictureOf({ rows: 3, cols: 1, slots: [] }, '6px');
 		const large = pictureOf({ rows: 3, cols: 1, slots: [] }, '24px');
 		expect(small.replace(/6px/g, 'SIDE')).toBe(large.replace(/24px/g, 'SIDE'));

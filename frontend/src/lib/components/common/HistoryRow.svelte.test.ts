@@ -1,10 +1,3 @@
-/* One event, drawn.
- *
- * Three things can be wrong here and each of them looks fine: the mark says the wrong person did
- * it, the Undo is offered on something the server would refuse, and a row with no recorded time
- * draws a date nobody wrote down. All three are asserted.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -18,12 +11,10 @@ afterEach(() => {
 	host?.remove();
 });
 
-/** The character an icon name draws as, so a test can name the glyph rather than the codepoint. */
 function glyph(name: keyof typeof codepoints): string {
 	return String.fromCodePoint(parseInt(codepoints[name], 16));
 }
 
-/** One piece of a line: plain words, or a thing where it sits. */
 function words_(text: string): HistoryPiece {
 	return { text, kind: null, id: null, href: null, gone: false, rest: [], lead: '' };
 }
@@ -102,24 +93,16 @@ describe('the mark', () => {
 	});
 
 	it('wears the workbench tray for a decision, which is where every one of them was taken', () => {
-		// Not a tick or a gavel: what the event says is not that something was approved but that it
-		// was settled at the workbench, and the reader has already learnt that glyph on the rail.
 		expect(render({ event: event({ kind: 'decided' }) }).mark.textContent).toBe(glyph('inbox'));
 	});
 
 	it('falls back to a mark that says something happened, for a kind this build is too old to know', () => {
-		// The honest case for a self-hosted app somebody upgrades when they feel like it: the
-		// server grows a kind and the page in the browser is a version behind. A hole would read as
-		// a broken screen; this reads as an event.
 		const { mark } = render({ event: event({ kind: 'invented_later' }) });
 
 		expect(mark.textContent).toBe(glyph('info'));
 	});
 
 	it('says WHICH of the three ways an attribution arrived, where the row can say', () => {
-		// The kind says a tag was put on; it says nothing about whether a stash-box, a face or a
-		// folder name did it, which is the question somebody scanning a history is actually asking.
-		// The glyphs are the `enriched:` filter's own, so a mark and the filter cannot disagree.
 		expect(render({ event: event({ kind: 'named', via: 'folder' }) }).mark.textContent).toBe(
 			glyph('folder_supervised')
 		);
@@ -175,8 +158,6 @@ describe('undo', () => {
 	});
 
 	it('is not offered on an event that has already been taken back', () => {
-		// The server leaves `undo` set on nothing reversed, so this is belt and braces, and it is
-		// the half a client can get wrong on its own, by drawing the button off the id alone.
 		const { undo, what } = render({
 			event: event({ undo: { kind: 'move', id: 'm1' }, reversed: true }),
 			onundo: vi.fn()
@@ -187,8 +168,6 @@ describe('undo', () => {
 	});
 
 	it('is not offered when nothing is listening, however undoable the event is', () => {
-		// A button that does nothing is worse than no button: the only way to find out is to press
-		// it, and pressing it looks like it worked.
 		const { undo } = render({ event: event({ undo: { kind: 'move', id: 'm1' } }) });
 
 		expect(undo).toBeNull();
@@ -219,7 +198,6 @@ describe('what it says', () => {
 	});
 
 	it('says who did it in the line and nowhere beside the time', () => {
-		/* The line begins with its actor, so there is no grey name beside the time. */
 		const { row } = render({ event: event({ actor_name: 'StashDB' }) });
 		expect(row.querySelector('.by')).toBeNull();
 		expect(words(row.querySelector('.when') as HTMLElement)).not.toContain('StashDB');
@@ -285,7 +263,6 @@ describe('the things in the line', () => {
 	});
 
 	it('never link a run the server did not place: "d" inside "added" stays a word', () => {
-		/* A search for the name would link every "d" in "Added to d" to a Collection called d. */
 		const { named } = render({
 			event: event({
 				pieces: [words_('You added this file to '), thing('collection', 'c1', 'd')]
@@ -330,8 +307,6 @@ describe('the things in the line', () => {
 });
 
 describe('a line that names a list and folds the rest', () => {
-	/* Past five, the server names five and says "and 3 more"; that run CARRIES the rest, which the
-	   row opens in place: one piece, found by nothing. */
 	const username = (n: number) =>
 		thing('username', `u${n}`, `name${n}`, { href: `/browse?username=u${n}` });
 	const folding = () =>
@@ -389,8 +364,6 @@ describe('a line that names a list and folds the rest', () => {
 });
 
 describe('a way out of Sift', () => {
-	/* A stash-box's match offers the box's own page for the scene: somebody else's page, so a
-	   new tab that cannot reach back, and gone with the line once it no longer stands. */
 	it("opens the stash-box's page for the scene in a new tab", () => {
 		render({
 			event: event({
@@ -414,11 +387,6 @@ describe('a way out of Sift', () => {
 });
 
 describe('a line that stands for a whole press', () => {
-	/*
-	 * A stash-box that named seventeen people in one go would be seventeen rows, one under the other,
-	 * burying everything that happened to the file before or after them. The server folds them into
-	 * one line that counts them; this is where the seventeen can still be reached.
-	 */
 	it('folds the names under a disclosure, each a way to the thing it names', () => {
 		render({
 			event: event({
@@ -440,8 +408,6 @@ describe('a line that stands for a whole press', () => {
 		});
 
 		const inside = [...host.querySelectorAll('.each li a')] as HTMLAnchorElement[];
-		/* The chip's own label and not the whole anchor: the picture in front of it draws the thing's
-		   first letter while no cover has loaded, which is text too. */
 		expect(inside.map((one) => words(one.querySelector('.label') as HTMLElement))).toEqual([
 			'Ada Lumen',
 			'poolside'
@@ -450,11 +416,6 @@ describe('a line that stands for a whole press', () => {
 	});
 
 	it('cuts it into a section per group, headed by the sentence own words and the kind mark', () => {
-		/*
-		 * A long list of names needs headings saying which are the people and which the tags. The
-		 * headings are the server's, the phrases the sentence itself was built from, so a heading
-		 * and the count above it cannot disagree.
-		 */
 		render({
 			event: event({
 				kind: 'enriched',
@@ -483,8 +444,6 @@ describe('a line that stands for a whole press', () => {
 			'2 people',
 			'1 tag'
 		]);
-		/* The kind's own mark at the head of each, read from the one table the rail and the walls
-		   read theirs from, not a second set of glyphs for the same five kinds. */
 		expect(groups.map((one) => one.querySelector('.kind')?.textContent)).toEqual([
 			glyph('person'),
 			glyph('shoppingmode')
@@ -493,10 +452,6 @@ describe('a line that stands for a whole press', () => {
 	});
 
 	it('draws each entry as a chip with a link and its own cover', () => {
-		/*
-		 * Each name wears its entity's cover to the left. The picture is the chip's rather than an
-		 * avatar beside a word, so an entry with a cover and one without measure the same.
-		 */
 		render({
 			event: event({
 				kind: 'named',
@@ -523,8 +478,6 @@ describe('a line that stands for a whole press', () => {
 	});
 
 	it('draws a kind it has no page for as a chip with no link and no picture', () => {
-		/* An older client meeting a newer server is the ordinary case for a self-hosted app. The
-		   words are still drawn; nothing is guessed about where they go. */
 		render({
 			event: event({
 				kind: 'named',
@@ -553,8 +506,6 @@ describe('a line that stands for a whole press', () => {
 	});
 
 	it('leaves the names OUT of the line, which counts them', () => {
-		/* They arrive as a group under "Show each" rather than as pieces of the line, which says
-		   how many. */
 		render({
 			event: event({
 				kind: 'tagged',
@@ -580,14 +531,8 @@ describe('a line that stands for a whole press', () => {
 
 describe('what the mark means', () => {
 	it("is said in words on hover and on focus: a task's own label, or the server's words", () => {
-		/* A glyph is a picture of a category and nothing says which until you already know. A
-		   task's mark reads its words from the table its glyph came from; a kind's are the
-		   server's (`means`). */
 		render({ event: event({ kind: 'named', via: 'folder' }) });
 
-		/* The bubble is only in the page while it is open, so what is asserted here is that the mark
-		   is WRAPPED by one at all and that the words it was given are the mark's own. The tooltip's
-		   own behaviour (when it opens, what it describes) is `Tooltip`'s test. */
 		const mark = host.querySelector('.mark') as HTMLElement;
 		expect(mark.closest('.target')).not.toBeNull();
 		expect(markWords({ via: 'folder', means: 'x', actor: 'sift' })).toBe(
@@ -629,7 +574,6 @@ describe('a press on many files', () => {
 			[...host.querySelectorAll('button')].find((one) =>
 				/^Show \d+ more$/.test(one.textContent?.trim() ?? '')
 			);
-		// A step at a time through the hundred it holds; the step past them reads the next page.
 		for (let step = 0; step < 4; step += 1) {
 			expect(more()).toBeDefined();
 			more()?.click();

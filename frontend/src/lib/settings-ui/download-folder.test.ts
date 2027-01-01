@@ -7,8 +7,6 @@ import {
 	type RootAt
 } from './download-folder';
 
-/* Where a folder somebody chose for downloads sits in the library. */
-
 const ROOTS: RootAt[] = [{ id: 'r1', path: 'D:\\Media' }];
 const FOLDERS: FolderAt[] = [
 	{ id: 'f1', root_id: 'r1', parent_id: null, name: 'Media' },

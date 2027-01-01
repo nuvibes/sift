@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-boxes Sift asks have their own words for things Sift already has names for.
-
-A stash-box calls a person a performer, a Site a studio and a video a scene; the adapter translates,
-and past it everything is in Sift's words. `test_one_word_per_thing.py` holds the copy; this holds
-what becomes permanent: column names, wire-model field names, route paths, and the values a CHECK
-constraint allows (the schema's own vocabulary). A row holding the word because a box sent it is a
-fact about the world and not checked.
-"""
 
 from __future__ import annotations
 
@@ -22,10 +14,8 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: The one file allowed to speak their language.
 ADAPTER = SOURCE / "slices" / "stash_boxes" / "adapter.py"
 
-#: Their word, and what Sift calls the same thing.
 THEIR_WORD: dict[str, str] = {
     "performer": "person",
     "studio": "site",
@@ -34,13 +24,10 @@ THEIR_WORD: dict[str, str] = {
 
 _WORD = re.compile(r"\b(" + "|".join(THEIR_WORD) + r")s?\b", re.IGNORECASE)
 
-#: The current shape of every table, read from the schema gate's pin rather than the migration
-#: steps, which record old names that later steps renamed.
 PIN = Path(__file__).with_name("schema_shape.json")
 
 
 def _offending(name: str) -> str | None:
-    """Their word inside this name, or None, matched on word parts rather than substrings."""
     parts = re.split(r"[_\W]+", name)
     for part in parts:
         folded = part.lower().rstrip("s") if len(part) > 1 else part.lower()
@@ -49,13 +36,11 @@ def _offending(name: str) -> str | None:
     return None
 
 
-#: The values a `CHECK(x IN ('a','b'))` will accept.
 _CONSTRAINT = re.compile(r"CHECK\s*\([^)]*?\bIN\s*\(([^)]*)\)", re.IGNORECASE | re.DOTALL)
 _QUOTED = re.compile(r"'([^']*)'")
 
 
 def _constrained_values(source: str) -> list[str]:
-    """Every word a CHECK constraint in this text will accept."""
     return [value for allowed in _CONSTRAINT.findall(source) for value in _QUOTED.findall(allowed)]
 
 
@@ -89,7 +74,6 @@ def test_no_column_is_named_in_their_words() -> None:
 
 @pytest.mark.regression
 def test_no_wire_field_is_named_in_their_words() -> None:
-    """No wire field is named in their words; their word stops at the adapter's own types."""
     complaints: list[str] = []
     for path in _python_files():
         source = path.read_text(encoding="utf-8")
@@ -102,7 +86,6 @@ def test_no_wire_field_is_named_in_their_words() -> None:
                 base.id if isinstance(base, ast.Name) else getattr(base, "attr", "")
                 for base in node.bases
             }
-            # Pydantic models are what a client is handed; a slice's plain dataclass is internal.
             if "BaseModel" not in bases:
                 continue
             for statement in node.body:
@@ -126,9 +109,6 @@ def test_no_wire_field_is_named_in_their_words() -> None:
 
 @pytest.mark.regression
 def test_no_check_constraint_allows_one_of_their_words() -> None:
-    """No CHECK constraint allows one of their words. Read from the schema statements, since the pin
-    records no constraints: a step adding a constraint adds it now. Only what is inside
-    `CHECK(... IN (...))` counts, not a `CASE WHEN` comparison."""
     complaints: list[str] = []
     for path in SOURCE.rglob("schema*.py"):
         for value in _constrained_values(path.read_text(encoding="utf-8")):
@@ -171,15 +151,12 @@ def test_no_route_is_addressed_in_their_words() -> None:
 
 @pytest.mark.regression
 def test_the_gate_can_actually_see_one() -> None:
-    """Planted examples, so a detector finding nothing on a healthy tree is shown to work."""
     assert _offending("performer_id") == "performer"
     assert _offending("scene_phash") == "scene"
     assert _offending("studios") == "studio"
-    # The shapes it must NOT match.
     assert _offending("obscene") is None, "a word that merely CONTAINS one is not one"
     assert _offending("kind") is None
 
-    # The constraint reader picks allowed words out and leaves a plain comparison alone.
     assert _constrained_values("kind TEXT CHECK(kind IN ('person','site'))") == [
         "person",
         "site",

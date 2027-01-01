@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One scan's pass over the files its walk found: deciding each, reading them under a plan a
-restart carries on from, and sweeping what has gone."""
 
 from __future__ import annotations
 
@@ -50,18 +48,12 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 
-#: Small enough that a stopped pass strands little; large enough not to write the queue per file.
 PROBE_HANDOUT_BATCH = 100
 
 
-#: A walk of fewer files is cheaper to decide again after a restart than to write down.
 PLAN_FROM = 500
 
 
-#: The steps past a checkpoint that its claim may have opened before it stopped: a checkpoint is
-#: written every `PLAN_WRITE_BATCH` settled steps, the reads take their places in the walk's order, a
-#: lane's width at a time, and a moved file is placed at most `LOOKED_AT_TOGETHER` ahead of them.
-#: Only these are decided again on a restart.
 RECHECKED = 2 * PLAN_WRITE_BATCH
 
 
@@ -82,8 +74,6 @@ def _steps_of(
 
 
 class _ScanPass:
-    """One scan's decisions, reads and sweep, and what it remembers across its files."""
-
     def __init__(
         self,
         context: JobContext,
@@ -112,8 +102,6 @@ class _ScanPass:
         self.named = named
         self.walk = walk
         self.seen: set[str] = set()
-        # Named paths are already root-relative; a wrong prefix makes the sweep mark a folder
-        # missing.
         self.prefix = "" if named is not None else subtree_prefix(under)
         self.found = walk.files
         self.taken_in: list[str] = []
@@ -130,11 +118,8 @@ class _ScanPass:
         self.unread: Counter[str] = Counter()
         self.unread_bytes = 0
         self.opened = 0
-        # This claim's own files whose bytes were read.
         self.read_whole = 0
-        # A scan ends for the folder somebody pressed it on; any other only for its library folder.
         self.answers_for = under if named is None and context.job.requested_by else ROOT_REL_PATH
-        # Prefixes of the folders that would not answer: nothing under one is read or judged.
         self.unjudged = {subtree_prefix(self.prefix + one) for one in walk.unlisted}
         self.went_quiet: set[str] = set()
         self.beat = Heartbeat(context)
@@ -147,12 +132,10 @@ class _ScanPass:
             unjudged=self.unjudged,
             record=record_move,
         )
-        # The plan: the steps a claim before a restart settled are `base`; this claim's follow.
         self.base = 0
         self.planned = False
         self.stale_steps = 0
         self.settled_before: list[tuple[str, Verdict]] = []
-        # The steps decided unchanged from their folder's rows, which the take-in leaves alone.
         self.alone: set[int] = set()
         self.known: Mapping[str, KnownPlace] = {}
         self.known_folder: str | None = None
@@ -172,7 +155,6 @@ class _ScanPass:
         try:
             found = await lanes.read(directory, lambda: _quiet_from(base, directory))
         except lanes.StoppedAnswering:
-            # Its storage answers nothing at all: the folder is the most that can be said.
             found = directory
         quiet = found.relative_to(self.root_abs)
         here = ROOT_REL_PATH if quiet == Path() else quiet.as_posix()
@@ -181,9 +163,6 @@ class _ScanPass:
         log.warning("library.folder_stopped_answering", root_id=self.root_id, whole=self.ended)
 
     async def settle_moved_folders(self) -> None:
-        """Settle the folder rows BEFORE anything is taken in, so a renamed folder costs one
-        listing.
-        Skipped for a named-path scan, which would read untold folders as vanished."""
         with timing_hook("library.scan.folders", root_id=self.root_id):
             await _reconcile_folders(
                 self.context,
@@ -196,15 +175,12 @@ class _ScanPass:
             )
 
     async def decide(self) -> None:
-        # Every file is decided from the rows before any is opened, so the job can say how many it
-        # will read.
         context = self.context
         self.refusals = await self.service.rejections_of_root(self.root_id)
         self.whole = await self.service.archives_taken_whole(self.root_id)
         earlier = await self.earlier_plan()
         reading = 0
         for item in self.found:
-            # The count lands as it grows, a beat at a time, never below one counted ahead.
             if await self.beat() and reading > context.units:
                 await context.set_units(reading)
             rel_path = self.prefix + item.rel_path
@@ -212,12 +188,10 @@ class _ScanPass:
             if step is not None and (step.size, step.mtime_ns) != (item.size, item.mtime_ns):
                 step = None
             if step is not None and step.seq < self.base:
-                # Settled by the claim a restart cut short: neither decided nor opened again.
                 self.settled_before.append((rel_path, Verdict(step.verdict)))
                 reading += Verdict(step.verdict).reads
                 continue
             if step is not None and step.seq >= self.base + RECHECKED:
-                # Past anything that claim could have opened: its verdict stands.
                 verdict = Verdict(step.verdict)
             elif step is None and left_alone(
                 item, rel_path=rel_path, refused=self.refusals, known=await self.known_at(rel_path)
@@ -235,8 +209,6 @@ class _ScanPass:
                     whole=self.whole,
                 )
             if step is not None and step.verdict == Verdict.READ and not verdict.reads:
-                # Taken in by that claim after its last checkpoint, so owed its index entry, and
-                # read by this walk.
                 self.taken_before.append(rel_path)
                 reading += 1
             self.decided.append((item, rel_path, verdict))
@@ -244,15 +216,12 @@ class _ScanPass:
         self.unread = Counter(
             kind_by_name(item, verdict) for item, _rel, verdict in self.decided if verdict.reads
         )
-        # Their bytes as the listing gave them, kept by the same rule as the kinds.
         self.unread_bytes = sum(item.size for item, _rel, verdict in self.decided if verdict.reads)
-        # Files read of files to read: what an earlier claim settled counts as read.
         self.to_read = to_read = reading
         await context.set_units(to_read)
         await self.write_unread()
         await self.claim_settled()
         await self.write_plan()
-        # Resolved once each before the concurrent reads, so two files of one directory do not race.
         for _item, rel_path, verdict in self.decided:
             if verdict is Verdict.READ:
                 await _folder_for(context, self.root_id, rel_path, self.folders)
@@ -261,8 +230,6 @@ class _ScanPass:
         )
 
     async def known_at(self, rel_path: str) -> Mapping[str, KnownPlace]:
-        """The known places of the folder holding `rel_path`, read once per folder: the walk lists
-        a folder's files together, so only the folder in hand is held."""
         parent = PurePosixPath(rel_path).parent.as_posix()
         folder = ROOT_REL_PATH if parent == "." else parent
         if folder != self.known_folder:
@@ -271,7 +238,6 @@ class _ScanPass:
         return self.known
 
     async def earlier_plan(self) -> dict[str, PlanStep]:
-        """The plan an earlier claim of this walk wrote, by path; `base` is how much it settled."""
         if self.named is not None:
             return {}
         steps, self.base = await self.context.queue.plan_of(self.context.job.id)
@@ -279,8 +245,6 @@ class _ScanPass:
         return {step.rel_path: step for step in steps}
 
     async def claim_settled(self) -> None:
-        """Claim for the sweep what the settled steps claimed: the file, or an archive's pictures
-        as the rows record them (one read of the root's rows, only when an archive settled)."""
         archives: set[str] = set()
         for rel_path, verdict in self.settled_before:
             self.opened += verdict.reads
@@ -296,28 +260,22 @@ class _ScanPass:
                     self.seen.add(location.rel_path)
         for rel_path in self.taken_before:
             found = await self.context.content.location_at(self.root_id, rel_path)
-            # Read as unchanged a moment ago; only a writer racing this pass could make it go.
-            if found is not None:  # pragma: no branch (a race)
+            if found is not None:  # pragma: no branch
                 self.taken_in.append(found.asset_id)
 
     async def write_plan(self) -> None:
-        """Write down what this claim will work through, after what an earlier one settled, so a
-        restart carries on from the last checkpoint; a batch of steps per write."""
         self.done = [False] * len(self.decided)
         if self.named is not None or (not self.stale_steps and len(self.decided) < PLAN_FROM):
             return
         queue, job = self.context.queue, self.context.job
         if self.stale_steps > self.base:
             await queue.drop_plan_from(job.id, self.base, self.stale_steps)
-        # A file taken in before the restart is still one this walk read, whatever it reads as now.
         read_before = set(self.taken_before)
-        # On a thread: one object per file of the walk. Nothing adds to `decided` meanwhile.
         steps = await in_turn(_steps_of, self.decided, self.base, read_before)
         self.planned = await queue.write_plan(job.id, self.context.worker_id, steps)
         log.info("library.scan_planned", root_id=self.root_id, steps=len(steps), settled=self.base)
 
     async def settle(self, seq: int) -> None:
-        """Mark one step done, and checkpoint the plan once a batch below the mark is done."""
         self.done[seq] = True
         while self.mark < len(self.done) and self.done[self.mark]:
             self.mark += 1
@@ -325,8 +283,6 @@ class _ScanPass:
             await self.checkpoint()
 
     async def checkpoint(self) -> None:
-        """Every file below the mark has its probe handed out and its index entry before the mark
-        is written, so a restart from it owes nothing for them."""
         if not self.planned:
             return
         async with self.settling:
@@ -355,13 +311,11 @@ class _ScanPass:
         )
 
     async def hand_out(self) -> None:
-        # Children, so a cancel takes them too; a batch at a time.
         batch = self.to_probe[:]
         del self.to_probe[:]
         if not batch:
             await self.write_unread()
             return
-        # Every file handed out here is new: one already known goes to `to_check`.
         payloads = [_probe_payload(self.context, asset_id, new=True) for asset_id in batch]
         context = self.context
         await context.enqueue_children(
@@ -377,7 +331,6 @@ class _ScanPass:
         )
 
     async def index_arrivals(self) -> None:
-        """Tell the search index about the files taken in since it was last told."""
         batch = self.taken_in[self.indexed :]
         self.indexed = len(self.taken_in)
         await self.reindexer.index_now(batch)
@@ -425,17 +378,14 @@ class _ScanPass:
                 await self.hand_out()
             if len(self.taken_in) - self.indexed >= PROBE_HANDOUT_BATCH:
                 await self.index_arrivals()
-            # Files read of files to read, so what is left is what the read still has to open.
             await self.context.report_progress(1 - self.unread.total() / max(1, self.to_read))
             await self.settle(seq)
 
     async def read(self) -> None:
-        # The reads, a few at a time and first in the lane. The set is what each take-in CLAIMED.
         gate = asyncio.Semaphore(max(1, lanes.reads_at_once(self.root_abs)))
         self.moved.expect(
             (rel_path, item) for item, rel_path, verdict in self.decided if verdict is Verdict.READ
         )
-        # `gather`, so a take-in's refusal reaches the caller unwrapped.
         async with lanes.first():
             pending = [
                 asyncio.ensure_future(self.take(gate, seq, *one))
@@ -453,16 +403,13 @@ class _ScanPass:
             await _probe_unless_already_coming(self.context, asset_id)
         if self.unfinished is not None:
             await finish_what_came_back(self.context, self.read_before, self.unfinished)
-        # The whole read settled: a restart in the sweep re-reads nothing.
         await self.checkpoint()
 
     async def sweep(self) -> None:
         if not self.walk.looked:
-            # A walk that did not happen learned nothing; nothing may be concluded from it.
             log.info("library.sweep_not_done", root_id=self.root_id)
             return
         with timing_hook("library.scan.sweep", root_id=self.root_id):
-            # The sweep narrows with the read, to the paths this pass looked at.
             await _sweep(
                 self.context,
                 root_id=self.root_id,

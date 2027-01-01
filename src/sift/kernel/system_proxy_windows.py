@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Windows' own answer to "which proxy for this address": the settings in Internet Options, and an
-automatic configuration script evaluated by WinHTTP. Read only; nothing here changes a setting."""
 
 from __future__ import annotations
 
@@ -12,12 +10,10 @@ from urllib.request import getproxies_registry, proxy_bypass_registry  # type: i
 _NO_PROXY_ACCESS = 1
 _NAMED_PROXY = 3
 _CONFIG_URL = 0x2
-#: Milliseconds for each step of fetching a script: a script that does not come is no answer.
 _SCRIPT_WAIT_MS = 5000
 
 
 def first_proxy(listed: str) -> str | None:
-    """The first proxy of a list as Windows writes one (`a:80;b:80`, `http=a:80`), or None."""
     for entry in listed.replace(" ", ";").split(";"):
         entry = entry.split("=", 1)[-1].strip()
         if entry:
@@ -78,7 +74,6 @@ def _winhttp() -> ctypes.WinDLL:
 
 
 def _taken(pointer: int | None) -> str:
-    """The text WinHTTP handed back, its memory given back to Windows."""
     if not pointer:
         return ""
     try:
@@ -88,8 +83,6 @@ def _taken(pointer: int | None) -> str:
 
 
 def script_address() -> str:
-    """The configuration script set for this user, or empty. "Detect settings automatically" is
-    not followed: anyone on the network can answer that discovery."""
     config = _IEConfig()
     if not _winhttp().WinHttpGetIEProxyConfigForCurrentUser(ctypes.byref(config)):
         return ""
@@ -100,8 +93,6 @@ def script_address() -> str:
 
 
 def ask_script(url: str, script: str) -> str | None:
-    """The proxy `script` names for `url`, as Windows evaluates it; None for a direct connection.
-    Raises LookupError when the script cannot be fetched or run."""
     dll = _winhttp()
     session = dll.WinHttpOpen("Sift", _NO_PROXY_ACCESS, None, None, 0)
     if not session:
@@ -119,8 +110,6 @@ def ask_script(url: str, script: str) -> str | None:
 
 
 class WindowsSettings:
-    """The settings of the user Sift runs as."""
-
     def from_script(self, url: str) -> str | None:
         script = script_address()
         if not script:

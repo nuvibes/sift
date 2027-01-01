@@ -1,7 +1,3 @@
-/*
- * A card that opens something: a press anywhere on it that is not a control or a link does what
- * its activation does, and the whole card answers the pointer.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { goto } from '$app/navigation';

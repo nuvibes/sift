@@ -1,8 +1,3 @@
-/*
- * Naming a face on a file's strip and taking a name off it, a photograph's card opening the face's
- * group, and what the strip says when discarding or deleting a face is refused.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

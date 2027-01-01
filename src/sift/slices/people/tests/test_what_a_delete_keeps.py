@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person or a Site every file of which is in the reader's Hidden is written down as held before a
-delete or a merge takes those files off, so its own line stays out of App History while Hidden is
-locked. One that was not is named there as before."""
 
 from __future__ import annotations
 
@@ -57,7 +54,6 @@ def test_a_line_about_a_gone_person_or_site_is_held_from_whose_hidden_held_it_al
         hide_for_caller(client, kind, gone)
 
     if merged:
-        # The one going is seen by its id, which a locked Hidden refuses.
         assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code < 300
         answer = client.post(f"{at}/merge", json={part: [gone], "into": kept})
         assert answer.status_code == 200, answer.text

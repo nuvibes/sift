@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files another program moved are placed a paced page per write, each still judged by itself."""
 
 from __future__ import annotations
 
@@ -43,7 +42,6 @@ def names(count: int) -> list[str]:
 
 
 async def files_in(root_path: Path, scan: Scan, folder: str, count: int) -> None:
-    """Pictures recorded in `folder`, enough others left there that the folder has not moved."""
     for n, name in enumerate(names(count)):
         path = put(root_path / folder / name, more=folder.encode() * (n + 1))
         os.utime(path, (TAKEN + n, TAKEN + n))
@@ -61,7 +59,6 @@ def move(root_path: Path, was: str, now: str, count: int) -> None:
 
 @pytest.fixture
 def moved_per_write(monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """How many files' moves each write recorded, of the writes that recorded any."""
     real = Database.write
     counts: list[int] = []
 
@@ -83,7 +80,6 @@ def moved_per_write(monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
 
 def pages_of(monkeypatch: pytest.MonkeyPatch, size: int) -> None:
-    """Every page this many files, so no count depends on the machine's speed."""
     monkeypatch.setattr(
         moved_files,
         "PagePacer",
@@ -126,7 +122,6 @@ async def test_a_page_that_held_the_writer_long_is_followed_by_smaller_ones(
     context_for: Callable[..., Awaitable[JobContext]],
     moved_per_write: list[int],
 ) -> None:
-    """At 10 ms a file, two files hold the writer for as long as a page aims to."""
     await files_in(root_path, scan, "old", 16)
     move(root_path, "old", "new", 16)
 
@@ -206,7 +201,6 @@ async def test_two_new_copies_of_one_moved_file_are_one_move_and_one_read(
     temp_db: Database,
     moved_per_write: list[int],
 ) -> None:
-    """Both look moved when a page is judged; the second no longer is once the first is placed."""
     await files_in(root_path, scan, "old", 3)
     asset_id = (await everywhere(temp_db))[f"old/{names(1)[0]}"][0]
     move(root_path, "old", "new", 3)
@@ -228,7 +222,6 @@ async def test_two_new_copies_of_one_moved_file_are_one_move_and_one_read(
 async def test_a_copy_of_one_file_is_not_a_twin_in_name_that_went(
     went: str, stays: str, share: lanes.StorageLanes, scan: Scan, root_path: Path, temp_db: Database
 ) -> None:
-    """Two files of one name, size and age: one deleted, the other copied."""
     put(root_path / "one" / "page.jpg", more=b"a")
     put(root_path / "two" / "page.jpg", more=b"b")
     for folder in ("one", "two"):
@@ -277,8 +270,6 @@ async def test_each_file_of_a_page_is_kept_from_people_by_its_own_folders(
     library_store: LibraryStore,
     moved_per_write: list[int],
 ) -> None:
-    """Two files leave a hidden folder in one page: the one that stays in Hidden keeps no old
-    location, the one that would be seen keeps its."""
     first, second = names(2)
     for folder in ("kept", "open"):
         put(root_path / folder / "stays.jpg", more=folder.encode())
@@ -308,8 +299,7 @@ def walked(root_path: Path, folder: str, count: int) -> list[tuple[str, Walked]]
     return found
 
 
-async def no_beat() -> None:
-    """A heartbeat nobody listens to."""
+async def no_beat() -> None: ...
 
 
 async def test_a_canceled_scan_stops_while_it_looks_ahead(
@@ -368,7 +358,6 @@ async def test_a_folder_that_stopped_answering_has_nothing_placed_in_it(
         unjudged=quiet,
     )
     moved.expect(walked(root_path, "new", 2))
-    # Said after the files were expected: a pass learns it while it reads.
     quiet.add("new/")
 
     assert not await moved.placed(f"new/{names(2)[0]}")
@@ -379,7 +368,6 @@ async def test_a_folder_that_stopped_answering_has_nothing_placed_in_it(
 async def left_old(
     share: lanes.StorageLanes, scan: Scan, root: Root, root_path: Path, content_store: ContentStore
 ) -> list[MovedFile]:
-    """Six files as a scan hands them over: each at `old` in the rows, wanted in the top folder."""
     await files_in(root_path, scan, "old", 6)
     found = []
     for name in names(6):
@@ -394,8 +382,6 @@ async def left_old(
 
 
 class Kept(PagePacer):
-    """Pages of four, each followed by the same pause."""
-
     def __init__(self) -> None:
         super().__init__(4, most=4, least=4)
         self.pause = 0.2
@@ -409,7 +395,6 @@ async def test_the_writer_is_left_free_for_the_pause_between_two_pages(
 ) -> None:
     began = time.monotonic()
     await content_store.place_unread(left_old, pacer=Kept())
-    # Less a tick of the clock.
     assert time.monotonic() - began >= 0.18
 
 

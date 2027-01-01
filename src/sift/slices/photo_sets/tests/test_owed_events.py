@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Choosing a Photo Set's cover, read back off the record. See the shelf's twin next door."""
 
 from __future__ import annotations
 
@@ -7,7 +6,6 @@ from typing import Any
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.history_events import events_of_asset, events_of_entity
@@ -46,17 +44,7 @@ async def test_a_sets_cover_is_on_the_set_and_on_the_picture(
     ]
 
 
-# --- what somebody THOUGHT of a Photo Set -------------------------------------------------------
-#
-# Not the ledger: a set hearted is one user's taste and the feed every admin reads is not where
-# that belongs. It goes in `opinions`, carrying the value the upsert is about to destroy, and the
-# hide is the one with most to lose, because bringing a set back clears `hidden_at` along with the
-# fact that it was ever hidden.
-
-
 async def _thought(database: Database, subject_id: str) -> list[tuple[str, str, object, object]]:
-    """Every opinion about one thing, oldest first. `ORDER BY id` because the id is a ULID and a
-    machine's wall clock can step backwards."""
     rows = await database.fetch_all(
         "SELECT subject_kind, kind, before, after FROM opinions WHERE subject_id = ? ORDER BY id",
         (subject_id,),
@@ -109,8 +97,6 @@ async def test_pictures_put_in_go_a_page_per_write_in_order(
     actors: Actors,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An archive or a folder can bring thousands: never all of them in one write, and the pages
-    still land at the end, in order, and the whole add one act naming every picture."""
     monkeypatch.setattr(service_module, "ADD_FIRST_PAGE", 2)
     monkeypatch.setattr(service_module, "ADD_MOST_PAGE", 2)
     pages: list[int] = []
@@ -145,7 +131,6 @@ async def test_pictures_taken_out_go_a_page_per_write(
     actors: Actors,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A removal of a whole selection is never one write either, and is one act naming each."""
     monkeypatch.setattr(service_module, "REMOVE_FIRST_PAGE", 2)
     monkeypatch.setattr(service_module, "REMOVE_MOST_PAGE", 2)
     actor = Actor.user(actors.admin.id)
@@ -171,7 +156,6 @@ async def test_pictures_taken_out_go_a_page_per_write(
 
 
 async def _named_by(database: Database, act_id: str) -> set[str]:
-    """The files one act names."""
     rows = await database.fetch_all(
         "SELECT subject_id FROM workbench_decision_subjects WHERE decision_id = ? AND kind = 'asset'",
         (act_id,),

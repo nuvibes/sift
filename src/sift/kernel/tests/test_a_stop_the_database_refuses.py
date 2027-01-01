@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sift stopping while another program holds the database: the tasks it cuts off are written down in
-the data folder, and the next start gives each its try back."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
 import pytest
@@ -27,7 +25,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")
 async def _cut_off(
     queue: JobQueue, monkeypatch: pytest.MonkeyPatch, at: Path, *, refused: tuple[str, ...]
 ) -> str:
-    """A task that may be tried once, cut off by a stop whose own writes are `refused`."""
     going = asyncio.Event()
 
     async def work(_context: JobContext) -> None:
@@ -96,7 +93,6 @@ async def test_a_file_that_says_nothing_charges_the_try_and_goes(
 async def test_a_cancel_tells_who_asked_once_however_many_rows_it_took(
     job_queue: JobQueue,
 ) -> None:
-    """By a kind of work, by the whole queue or by one row; and nothing where it took none."""
 
     async def nothing(_context: object) -> None:
         return None

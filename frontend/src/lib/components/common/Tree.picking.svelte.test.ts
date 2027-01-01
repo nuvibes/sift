@@ -6,9 +6,6 @@ import { Selection } from './selection.svelte';
 import { TileGesture, TILE_ID } from './tile-gesture.svelte';
 import type { TreeNode } from './tree';
 
-/* Picking several folders in a tree that is one part of a longer list (`Settings > Folders`): the
- * walls' rules, from the screen's own gesture, with the selected state said to a screen reader. */
-
 const menuRows = createRawSnippet<[string, string]>((id) => ({
 	render: () => `<div role="menuitem" data-id="${id()}">Share</div>`
 }));

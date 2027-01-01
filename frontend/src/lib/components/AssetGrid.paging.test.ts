@@ -1,13 +1,8 @@
-/*
- * Turning pages on a wall that other people and an import are changing: a page somebody turned to
- * stays turned, and Previous shows the page Next left, the same first file.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { arrivals, jobChanges, libraryChanges, mine } from '$lib/library/changes.svelte';
 
-/** The library in order, how many new files sit above it, and page reads held back on request. */
 const server = vi.hoisted(() => ({
 	ids: [] as string[],
 	shapes: [] as [number, number][],
@@ -152,7 +147,6 @@ async function press(label: string) {
 	await settle();
 }
 
-/* A whole wall is mounted and turned: seconds on a loaded runner. */
 vi.setConfig({ testTimeout: 30_000 });
 
 describe('a turned page while the library changes', () => {

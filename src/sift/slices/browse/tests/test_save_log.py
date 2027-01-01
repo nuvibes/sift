@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the record of saves costs: a page of it, and the delete of a file nobody saved."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from sift.slices.browse.service import _RECENT_SAVES
 
 pytestmark = pytest.mark.anyio
 
-# What a deleted file's own delete asks of the saves, for the key that forgets the file.
 _ITS_SAVES = "SELECT 1 FROM save_log WHERE asset_id = :file"
 
 
@@ -30,7 +28,6 @@ async def _no_save_is_read_for_another(database: Database) -> None:
 
 
 async def test_a_page_and_a_deleted_file_read_their_own_saves(temp_db: Database) -> None:
-    """Every save was read, and sorted, for one page, and read again for each file deleted."""
     await temp_db.initialize_schema()
     await _no_save_is_read_for_another(temp_db)
 

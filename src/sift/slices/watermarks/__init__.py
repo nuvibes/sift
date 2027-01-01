@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Read a site's watermark off the picture and file the copy under that site; off until enabled,
-no model ships."""
 
 from __future__ import annotations
 
 from sift.kernel.jobs.quiet_hours import WHEN_WORK
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
-from sift.slices.watermarks import schema as schema  # registers the schema component
+from sift.slices.watermarks import schema as schema
 from sift.slices.watermarks import settings
 from sift.slices.watermarks.jobs import (
     WATERMARK_FETCH_MODELS,
@@ -20,10 +18,8 @@ from sift.slices.watermarks.router import router
 from sift.slices.watermarks.service import FROM_WATERMARK, PRODUCT, QUEUE, SERVICE, WatermarkService
 from sift.slices.watermarks.store import Store
 
-# Registered before the task that names it.
 settings.register()
 
-#: As files arrive by default: the feature switch is the consent.
 register_schedule(
     ScheduledTask(
         id="watermarks",

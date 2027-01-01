@@ -1,5 +1,3 @@
-/* The app saying something happened: the quiet half; never how a question is asked. */
-
 import { faultIn, referenceAfter } from '$lib/api/fault';
 import type { HistoryPiece } from '$lib/components/common/history';
 import {
@@ -12,7 +10,6 @@ import type { IconName } from '$lib/design/icons';
 
 const DISMISS_AFTER_MS = 4000;
 
-/* An error stays longer, but still leaves on its own. */
 const ERROR_DISMISS_AFTER_MS = 10000;
 
 const MAX_STACKED = 3;
@@ -21,15 +18,10 @@ export type ToastTone = 'info' | 'success' | 'error';
 
 const SENTENCE_BREAK = /[.?!]\s/;
 
-/** One sentence carries no full stop: a lone line ending in one reads as a paragraph. */
 export function oneSentence(message: string): boolean {
 	return !SENTENCE_BREAK.test(message);
 }
 
-/**
- * Applied here because the server's sentences come through here too. Only a final full stop; `?`,
- * `!` and `...` stay.
- */
 function tidy(message: string): string {
 	if (!oneSentence(message)) return message;
 	if (message.endsWith('...')) return message;
@@ -48,7 +40,6 @@ function piecesOf(words: ToastWords): { message: string; pieces: HistoryPiece[] 
 	return { message: said.slice(0, said.length - cut), pieces: pieces.filter((one) => one.text) };
 }
 
-/** The words, or a fault's own in their place. A sentence kept of one has its reference in it. */
 function saidOf(words: ToastWords, failure: unknown, partFailure?: unknown) {
 	const part = faultIn(partFailure);
 	if (part) {
@@ -66,7 +57,6 @@ interface ToastAction {
 	run: () => void;
 }
 
-/** `null` draws a sweep. */
 export interface ToastProgress {
 	value: number | null;
 	max: number;
@@ -77,34 +67,26 @@ interface Toast {
 	message: string;
 	tone: ToastTone;
 	action?: ToastAction;
-	/** What the x does instead of hiding the toast: stopping the work it reports. */
 	close?: ToastAction;
-	/* Does NOT leave on its own: the message must outlast the work. See `settle`. */
 	progress?: ToastProgress;
 	pieces: HistoryPiece[];
-	/** A fault in Sift itself: what the log calls it, so an admin is offered its line there. */
 	reference?: string;
-	/** For a toast reporting work in flight, where the tone's glyph would be wrong. */
 	icon?: IconName;
 }
 
 class Toasts {
 	#items = $state<Toast[]>([]);
 	#nextId = 0;
-	/* One value, so a pause can always say how much was left. */
 	#timers = new Map<number, { handle: ReturnType<typeof setTimeout>; dueAt: number }>();
 
-	/* The remainder makes this a PAUSE, not a reset. */
 	#leftOver = new Map<number, number>();
 
-	/* A count: the pointer and the keyboard can both hold one. */
 	#held = new Map<number, number>();
 
 	get items(): readonly Toast[] {
 		return this.#items;
 	}
 
-	/** Returns the id, so a caller can take the message away; an error is given ten seconds. */
 	show(
 		words: ToastWords,
 		options: {
@@ -113,11 +95,7 @@ class Toasts {
 			close?: ToastAction;
 			progress?: ToastProgress;
 			icon?: IconName;
-			/** What was caught, as `Problem` takes it: a fault in Sift itself is said in place of
-			 * `words`. */
 			failure?: unknown;
-			/** What was caught, where `words` also say what did succeed: they stay, and the
-			 * reference of a fault in Sift itself follows them. */
 			partFailure?: unknown;
 		} = {}
 	): number {
@@ -135,7 +113,6 @@ class Toasts {
 
 		this.#items = [...this.#items, toast];
 
-		// Over capacity, the oldest that went RIGHT goes first.
 		while (this.#items.length > MAX_STACKED) {
 			const goes = this.#items.find((toast) => toast.tone !== 'error') ?? this.#items[0];
 			this.dismiss(goes.id);
@@ -145,12 +122,10 @@ class Toasts {
 		return toast.id;
 	}
 
-	/** Whether the toast is still up, or was hidden or replaced. */
 	has(id: number): boolean {
 		return this.#items.some((toast) => toast.id === id);
 	}
 
-	/** Ignored for a toast already gone. */
 	advance(id: number, progress: ToastProgress, words?: ToastWords): void {
 		this.#items = this.#items.map((toast) =>
 			toast.id === id
@@ -159,8 +134,6 @@ class Toasts {
 		);
 	}
 
-	/** The work is over: its presses go with the bar, since there is nothing left to stop, but for
-	 * the `action` that takes it back. */
 	settle(
 		id: number,
 		words: ToastWords,
@@ -184,12 +157,10 @@ class Toasts {
 		this.#expire(id, tone);
 	}
 
-	/** The pointer on it or the keyboard inside it: the only undo must not leave under somebody. */
 	hold(id: number): void {
 		this.#held.set(id, (this.#held.get(id) ?? 0) + 1);
 		if ((this.#held.get(id) ?? 0) > 1) return;
 		const running = this.#timers.get(id);
-		/* A running toast has no timer; a remainder banked here would start one. */
 		if (running === undefined) return;
 		clearTimeout(running.handle);
 		this.#timers.delete(id);
@@ -213,7 +184,6 @@ class Toasts {
 		this.#arm(id, tone === 'error' ? ERROR_DISMISS_AFTER_MS : DISMISS_AFTER_MS);
 	}
 
-	/** The one place a timer starts; armed while held, it is banked instead. */
 	#arm(id: number, after: number): void {
 		const existing = this.#timers.get(id);
 		if (existing !== undefined) clearTimeout(existing.handle);

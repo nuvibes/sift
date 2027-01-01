@@ -4,8 +4,6 @@ import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
 import { stillFor } from './settled';
 
-/* Where the parts of a settings row stand, measured from the drawn boxes. */
-
 async function open(page: Page, section: string) {
 	await page.goto(`/settings/${section}`);
 	const body = page.locator('.section-body').first();
@@ -20,7 +18,6 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1600, height: 1000 });
 });
 
-/* A row's short fact beside its name, where the row says more under its help. */
 for (const width of [2286, 420]) {
 	test(`the count of failed sign-ins stands on its name's line at ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 1000 });
@@ -65,7 +62,6 @@ for (const [width, pane, least] of [
 						starts: Math.round(fold.left - named.left),
 						under: Math.round(fold.top - named.bottom),
 						control: Math.round(control.top - named.top),
-						/* On a phone: a press on the name's line, before a switch and over any other control. */
 						beside: fold.left >= named.right,
 						clear: switched ? fold.right <= control.left : fold.top < control.top,
 						press: Math.round(Math.min(fold.width, fold.height))
@@ -117,7 +113,6 @@ for (const [section, key, said] of [
 			const read = range.getBoundingClientRect();
 			const room = one.closest('.control')!.getBoundingClientRect();
 			const press = one.closest('.control')!.querySelector('button')!.getBoundingClientRect();
-			// The room is the words' own box or any box about them that hides what leaves it.
 			let hides = room;
 			for (let at: Element | null = one; at && !at.matches('.control'); at = at.parentElement)
 				if (getComputedStyle(at).overflowX !== 'visible') hides = at.getBoundingClientRect();
@@ -208,7 +203,6 @@ for (const width of [2286, 420]) {
 			const read = range.getBoundingClientRect();
 			const control = one.closest('.control')!;
 			const room = control.getBoundingClientRect();
-			// The room is the column, or any box about the words that hides what leaves it.
 			let hides = room;
 			for (let at: Element = one; at !== control; at = at.parentElement!)
 				if (getComputedStyle(at).overflowX !== 'visible') hides = at.getBoundingClientRect();

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""This feature as the workbench sees it: a count, a sentence, and how to take a decision back.
-
-The reversal reads a record that may have been written by a different version of Sift: a restored
-backup, an older release, a row somebody edited. So every field is reached for rather than assumed,
-and a record it cannot read answers "nothing was put back" rather than failing the request. Those
-are different things to whoever pressed Undo: one says the record is unreadable, the other says the
-undo is broken.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +29,6 @@ def folders(service: SuggestionService) -> FolderQueue:
 async def test_what_was_filed_without_asking_is_a_record_on_the_same_page(
     service: SuggestionService, admin: Viewer
 ) -> None:
-    """A tab beside the questions, never a card: it cannot empty and it is not work. Each folder it
-    lists wrote one receipt, whose Undo takes the folder back whole."""
     filed = FiledQueue(service)
 
     assert filed.group == FolderQueue.group
@@ -73,8 +63,6 @@ async def test_a_record_that_is_not_a_silent_write_puts_nothing_back(
 async def test_a_silent_write_about_a_folder_that_has_gone_puts_nothing_back(
     service: SuggestionService, admin: Viewer
 ) -> None:
-    """A record whose file list does not read as one names no files, and a folder and a person
-    that are no longer here have no standing answer to forget and nothing to refuse."""
     filed = FiledQueue(service)
     payload = '{"kind": "silent", "folder_id": "f", "person_id": "p", "assets": 3, "linked": true}'
 
@@ -88,8 +76,6 @@ async def test_a_silent_writes_pictures_are_the_files_it_filed_that_the_reader_m
     add_file: Callable[..., Any],
     admin: Viewer,
 ) -> None:
-    """The record's row draws the files the folder pass put the person on, each linking to its
-    file, and never one the reader may not be shown."""
     added = await add_file(library, "Reya Solberg/clip.mp4")
     payload = json.dumps(
         {
@@ -108,9 +94,6 @@ async def test_a_silent_writes_pictures_are_the_files_it_filed_that_the_reader_m
 
 
 async def test_it_is_always_there(folders: FolderQueue) -> None:
-    """Reading folder names needs nothing switched on and no model downloaded, so this queue is
-    never absent from the board: a count of zero here means there is nothing left to answer,
-    which is the state the whole screen is trying to reach."""
     assert await folders.available() is True
 
 
@@ -132,7 +115,6 @@ async def test_it_says_what_is_waiting_and_what_the_decision_means(
 
     assert found.count == 1
     assert found.pending is True
-    # The sentence is the card's, and it says what pressing yes actually does.
     assert "Yes adds every file in it to that person" in found.decision
 
 
@@ -145,8 +127,6 @@ async def test_the_pictures_are_files_rather_than_the_questions(
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """A claim's own id addresses no picture. Handing it over as one would draw a broken image on
-    every card, which is the kind of fault that looks like a styling problem."""
     added = await add_file(library, "Reya Solberg/clip.mp4")
     await name_folders()
     faces.on = False
@@ -166,14 +146,6 @@ async def test_each_still_on_the_card_leads_to_the_folder_it_came_from(
     name_folders: Callable[[], Any],
     admin: Viewer,
 ) -> None:
-    """A still on a board card leads to the decision.
-
-    The FOLDER rather than the file: what the card is about is the folder waiting for a yes or a no,
-    and an address for one file inside it leads away from the decision. A claim is answered where it
-    sits and has no screen of its own, so the address is the queue's page and a fragment naming the
-    card: the arrangement the two duplicate queues already use, and the page marks its cards with
-    the same words.
-    """
     await add_file(library, "Reya Solberg/clip.mp4")
     await name_folders()
     faces.on = False
@@ -195,12 +167,6 @@ async def test_a_queue_with_nothing_in_it_counts_nothing_and_draws_nothing(
 
 
 class TestARecordItCannotRead:
-    """Every one of these answers "nothing was put back" rather than raising.
-
-    A payload from a version that wrote different fields is not a failure of the undo: there is
-    simply nothing here it knows how to reverse, and saying so is the honest answer.
-    """
-
     @pytest.mark.parametrize(
         "payload",
         [
@@ -221,8 +187,6 @@ class TestARecordItCannotRead:
     async def test_and_a_record_naming_nothing_that_exists_puts_nothing_back(
         self, folders: FolderQueue, admin: Viewer
     ) -> None:
-        """Well-formed and about a claim this install has never had. The rows it names are not here
-        either, so there is nothing to detach and nothing to reopen."""
         payload = json.dumps(
             {
                 "kind": "confirmed",
@@ -235,14 +199,6 @@ class TestARecordItCannotRead:
 
 
 class TestThePicturesOnARecord:
-    """What a decision filed, drawn on the record of having filed it.
-
-    The record says "47 files under Reya Solberg". The pictures are what make that checkable
-    without going and looking, and they are asked for through the resolver rather than trusted
-    from the record: a file restricted since the decision is one this user may no longer be
-    shown, and having filed it is not a licence to draw it.
-    """
-
     async def test_they_are_the_files_the_decision_filed(
         self,
         folders: FolderQueue,
@@ -269,7 +225,6 @@ class TestThePicturesOnARecord:
         shown = await folders.pictures_of(admin, payload)
 
         assert [(one.kind, one.id) for one in shown] == [(ASSET, added.asset.id)]
-        # Straight to the file, which is the thing that was filed under somebody.
         assert [one.href for one in shown] == [f"/asset/{added.asset.id}"]
 
     async def test_a_file_this_account_may_not_be_shown_is_not_drawn(
@@ -277,8 +232,6 @@ class TestThePicturesOnARecord:
         folders: FolderQueue,
         admin: Viewer,
     ) -> None:
-        """The record still shows (it is a record of what this user itself did), and the
-        pictures of what it may no longer see do not."""
         payload = json.dumps(
             {
                 "kind": "confirmed",
@@ -306,8 +259,6 @@ class TestThePicturesOnARecord:
     async def test_a_record_it_cannot_read_shows_nothing_rather_than_failing(
         self, folders: FolderQueue, admin: Viewer, payload: str
     ) -> None:
-        """Same rule as the undo beside it: records outlive the code that wrote them, and a screen
-        listing what has already been done must not be the place that discovers it."""
         assert await folders.pictures_of(admin, payload) == ()
 
 
@@ -320,12 +271,6 @@ async def test_the_board_card_resolves_no_folder(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The board's card draws the count and the stills, so no row is resolved.
-
-    Resolving a row reads the faces in its folder, the near miss against every name and the names
-    in the filenames, which is what the Folders page draws beside each question and what no card
-    shows. Counted on the face read, which is the dear one.
-    """
     for folder in ("Reya Solberg", "Bryn Calloway", "Cassia Lynn"):
         await add_file(library, f"{folder}/clip.mp4")
     await name_folders()
@@ -341,8 +286,6 @@ async def test_the_board_card_resolves_no_folder(
 
     monkeypatch.setattr(faces, "odd_files_out", counted)
 
-    # The page resolves every row it draws, which is what makes the count below mean something:
-    # three questions are waiting, and all three are read when a screen shows all three.
     page = await service.pending(admin)
     assert len(page.items) == 3
     assert len(asked) == 3
@@ -356,7 +299,6 @@ async def test_the_board_card_resolves_no_folder(
     assert [claim for claim, _cover in outline.covers] == [one.id for one in page.items]
 
 
-#: People, and a folder named one letter off each: every question has a near miss to check.
 _NEARLY = [
     ("Marlowe", "Marlowa"),
     ("Quentin", "Quentyn"),
@@ -380,8 +322,6 @@ async def test_a_page_of_questions_is_read_in_the_same_number_of_statements(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Three times the rows on the Folders page, each with a near miss and files that disagree,
-    and not one statement more."""
     seen: list[str] = []
     real = db_module._judged
 

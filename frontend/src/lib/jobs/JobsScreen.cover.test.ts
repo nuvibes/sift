@@ -1,5 +1,3 @@
-/* The queue on Tasks and Activity read again by itself, narrowed to one type, paged by number and
- * drawn compact, and the screen's own tabs pressed. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -64,13 +62,11 @@ function page(over: Partial<JobsPage> = {}): JobsPage {
 	};
 }
 
-/* jsdom has no pointer capture, which the list of types asks about on a press. */
 if (typeof Element.prototype.hasPointerCapture !== 'function') {
 	Element.prototype.hasPointerCapture = () => false;
 }
 
 let answer: (asked: URLSearchParams) => JobsPage;
-/** The question of every read of the queue, oldest first. */
 let reads: URLSearchParams[] = [];
 let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
@@ -93,7 +89,6 @@ beforeEach(() => {
 				reads.push(url.searchParams);
 				return { ok: true, status: 200, json: async () => answer(url.searchParams) } as Response;
 			}
-			// Everything round the queue, and every press: refused.
 			return { ok: false, status: 503, json: async () => ({}) } as Response;
 		})
 	);
@@ -309,7 +304,6 @@ it('draws the rows compact from Options, and full again', async () => {
 	await settle();
 	expect(list()?.querySelector('.task-row.compact')).not.toBeNull();
 
-	// The menu stays up on a checked row, so the way back is the same press.
 	expect(choice()?.getAttribute('aria-checked')).toBe('true');
 	choice()?.click();
 	await settle();

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking back what one source filed on a file, the shells it leaves, and an Undo's put-back."""
 
 from __future__ import annotations
 
@@ -22,24 +21,9 @@ from sift.kernel.changes import announce_taken
 from sift.kernel.db import Connection, Row, register_schema_invariant
 from sift.kernel.sql_splice import splice
 
-# --- TAKING BACK WHAT ONE SOURCE FILED ON A FILE ------------------------------------------------
-#
-# A source marks every row it writes (`source`), so its rows can be found and taken back off
-# without touching one somebody else wrote. These doors, each on the caller's connection, read
-# those rows, take them off, find and remove what they leave holding nothing, and put it all back
-# for an Undo. What an Undo needs is kept in `undo_rows` under the receipt rather than in its
-# payload, which every History page drawing the line would read whole.
-
 
 @dataclass(frozen=True, slots=True)
 class Filed:
-    """One row a source put on a file, with the names it can be said by, folded.
-
-    `kind` is `person`, `tag` or `username`. A person's and a tag's names are its own and its other
-    names; a username's is its handle (none for a Site's nameless row), and `sites` are the names
-    of the Site it is on, its other names too.
-    """
-
     kind: str
     asset_id: str
     target_id: str
@@ -49,24 +33,17 @@ class Filed:
     source: str | None = None
     decided_at: int | None = None
     post_id: str | None = None
-    #: The stash-box whose answer made the row, where it says (the note over `asset_people`).
     box_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class StillSaid:
-    """What the answers still standing on a file say, folded: a row one of them says stays on.
-
-    `accounts` are (Site, handle) pairs; `sites` the Sites an answer files the file under by name.
-    """
-
     people: frozenset[str] = frozenset()
     tags: frozenset[str] = frozenset()
     accounts: frozenset[tuple[str, str]] = frozenset()
     sites: frozenset[str] = frozenset()
 
     def says(self, row: Filed) -> bool:
-        """Whether a standing answer names this row, by any of its names."""
         if row.kind == "person":
             return bool(row.names & self.people)
         if row.kind == "tag":
@@ -76,8 +53,6 @@ class StillSaid:
         return any(handle in row.names and site in row.sites for site, handle in self.accounts)
 
 
-#: What one source filed on one file, a statement per table, each row with its names. Sought on
-#: each table's primary key, whose first column is the file.
 _FILED_BY: Mapping[str, str] = {
     "person": """
 SELECT ap.person_id AS id, ap.decided_at AS decided_at, NULL AS post_id, ap.box_id AS box_id,
@@ -109,7 +84,6 @@ SELECT au.username_id AS id, au.decided_at AS decided_at, au.post_id AS post_id,
 """,
 }
 
-#: The join table, the column naming what is filed, and the object a stamp is bumped for, by kind.
 _FILED_IN: Mapping[str, tuple[str, str]] = {
     "person": ("asset_people", "person_id"),
     "tag": ("asset_tags", "tag_id"),
@@ -127,12 +101,10 @@ def _folded(*names: object) -> frozenset[str]:
 
 
 def _aliases(raw: object) -> list[str]:
-    """The other names `json_group_array` gathered: always an array, empty where there are none."""
     return [str(one) for one in json.loads(str(raw)) if one]
 
 
 async def filed_by_on(connection: Connection, asset_id: str, source: str) -> list[Filed]:
-    """Every row this source put on this file: its people, its tags and its usernames."""
     filed: list[Filed] = []
     for kind, statement in _FILED_BY.items():
         for row in await connection.execute_fetchall(statement, (asset_id, source)):
@@ -156,7 +128,6 @@ async def filed_by_on(connection: Connection, asset_id: str, source: str) -> lis
 
 
 def filed_rows(rows: Sequence[Filed]) -> list[dict[str, object]]:
-    """These rows as an Undo keeps them (`put_back_on`): each join row whole."""
     kept: list[dict[str, object]] = []
     for one in rows:
         table, column = _FILED_IN[one.kind]
@@ -174,14 +145,6 @@ def filed_rows(rows: Sequence[Filed]) -> list[dict[str, object]]:
 
 
 async def take_off_filed_on(connection: Connection, rows: Sequence[Filed]) -> list[Filed]:
-    """Take these rows off their files, each only while it still carries its source. The rows that
-    went, in order.
-
-    No refusal is recorded for a person, as `detach_person_on` records none: this undoes a decision
-    that should not have been made, and a refusal would stop a later answer that is right. What
-    each row was filed under has its stamps bumped and is told, inside the caller's write, so a
-    file that leaves a shared tag or a hidden person's page leaves it for whoever was looking.
-    """
     went: list[Filed] = []
     told = NOBODY
     for one in rows:
@@ -202,12 +165,10 @@ async def take_off_filed_on(connection: Connection, rows: Sequence[Filed]) -> li
     return went
 
 
-#: A brought row a delete would only clear, removed with its shell instead (`GOES_WITH`).
 _GOES_WITH: Mapping[tuple[str, str], str] = {
     pair: splice("DELETE FROM {{TABLE}} WHERE id = ?", TABLE=pair[0]) for pair in GOES_WITH
 }
 
-#: What a shell's box brought, whole, per table: the rows its Undo puts back.
 _BROUGHT_ROWS: Mapping[str, tuple[tuple[str, str, str], ...]] = {
     table: tuple(
         (
@@ -234,10 +195,6 @@ _REMOVE_SHELL: Mapping[str, str] = {
     "tags": "DELETE FROM tags WHERE id = ?",
 }
 
-#: Whether the row is one a source could have made and nobody has written into since: a person, a
-#: Site or a tag a box made, with no note or description; a NAMED username with no number learned
-#: for it (a Site's nameless row is the Site's own, never a shell). A cover, a name or a link
-#: somebody set is an act on the ledger, which `holds_nothing_on` reads.
 _SHELL_ITSELF: Mapping[str, str] = {
     "person": "SELECT 1 FROM people WHERE id = ? AND created_by_kind = 'box' AND notes IS NULL",
     "username": "SELECT 1 FROM usernames WHERE id = ? AND name <> '' AND number IS NULL",
@@ -245,8 +202,6 @@ _SHELL_ITSELF: Mapping[str, str] = {
     "tag": "SELECT 1 FROM tags WHERE id = ? AND created_by_kind = 'box' AND description IS NULL",
 }
 
-#: Every foreign key in this library that points at one table: the table-valued pragma, with the
-#: table bound, so a schema read is never a statement built from a name.
 POINTERS_AT = """
 SELECT m.name AS tbl, k."from" AS col, upper(k.on_delete) AS on_delete
   FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) k
@@ -263,12 +218,6 @@ async def _here(connection: Connection, table: str) -> bool:
 
 
 async def holds_nothing_on(connection: Connection, kind: str, row_id: str) -> bool:
-    """Whether this person, username, Site or tag is a shell: made by a source, holding nothing.
-
-    Nothing but what the box itself brought points at it (`holding.held_among`), and no person
-    has ever done anything to it (the ledger). Asked after the filings have come off, so a
-    username still filed under another file holds, and a person a username still names holds.
-    """
     if SHELL_TABLES.get(kind) is None or not row_id:
         return False
     if await (await connection.execute(_SHELL_ITSELF[kind], (row_id,))).fetchone() is None:
@@ -279,12 +228,6 @@ async def holds_nothing_on(connection: Connection, kind: str, row_id: str) -> bo
 async def remove_shell_on(
     connection: Connection, kind: str, row_id: str
 ) -> list[dict[str, object]]:
-    """Remove a shell, and answer with every row its Undo puts back, parent first.
-
-    The row whole, then what its box brought (each row whole, or the pointer the delete clears),
-    then the delete, which takes the brought rows with it. Only for a row `holds_nothing_on` has
-    just said is a shell.
-    """
     table = SHELL_TABLES[kind]
     row = await (await connection.execute(_SHELL_ROW[table], (row_id,))).fetchone()
     if row is None:
@@ -313,9 +256,8 @@ async def remove_shell_on(
 
 
 def _kept_row(row: Row) -> dict[str, object]:
-    """A row as JSON can carry it: bytes as their hex under one key, everything else as it is."""
     out: dict[str, object] = {}
-    for key in row.keys():  # noqa: SIM118 (a row is not a dict; `keys` is how it names its columns)
+    for key in row.keys():  # noqa: SIM118
         value = row[key]
         if isinstance(value, (bytes, bytearray, memoryview)):
             out[str(key)] = {"$hex": bytes(value).hex()}
@@ -331,7 +273,6 @@ def _value_of(value: object) -> object:
 
 
 async def _columns_of(connection: Connection, table: str) -> dict[str, int]:
-    """A table's columns, each with where it sits in the primary key (0: not in it)."""
     return {
         str(one["name"]): int(one["pk"])
         for one in await connection.execute_fetchall(_COLUMNS, (table,))
@@ -339,24 +280,17 @@ async def _columns_of(connection: Connection, table: str) -> dict[str, int]:
 
 
 async def _key_of(connection: Connection, table: str, row: Row) -> dict[str, object]:
-    """The primary key of a row, by its columns."""
     return {name: row[name] for name, at in (await _columns_of(connection, table)).items() if at}
 
 
-#: Every table an Undo here may write into: the three join tables, the shells' own and what their
-#: box brought. A kept row naming any other is skipped.
 _PUT_BACK_INTO = frozenset(
     {*(table for table, _ in _FILED_IN.values()), *SHELL_TABLES.values()}
     | {other for pointing in POINTING_AT.values() for other, _, rule in pointing if rule != HOLDS}
 )
-#: The same tables, each by its own entry: a statement takes the name from here, never from a row.
 _ALLOWED_TABLE: Mapping[str, str] = {table: table for table in _PUT_BACK_INTO}
 
 
 async def _parents_there(connection: Connection, table: str, row: dict[str, object]) -> bool:
-    """Whether every row this one points at is still there. A pointer that may be cleared is
-    cleared where its row has gone (a cover whose file was removed since); any other means the row
-    cannot come back (a file deleted since has nothing to put a person back on)."""
     for key in await connection.execute_fetchall(_KEYS, (table,)):
         column = str(key["col"])
         value = row.get(column)
@@ -375,9 +309,6 @@ async def _parents_there(connection: Connection, table: str, row: dict[str, obje
     return True
 
 
-#: Whether a parent row is there, by the table and column a kept row points into. Every parent the
-#: tables in `_PUT_BACK_INTO` name, written out; a pointer into any other refuses the row, which a
-#: test holds to the database (`test_a_refusal_takes_back_what_it_filed`).
 _PARENT_TABLES = (
     "assets",
     "face_packs",
@@ -395,25 +326,10 @@ _PARENTS: Mapping[str, Mapping[str, str]] = {
 }
 
 
-#: The kind each thing with a hide of its own is kept as, by its table.
 _KIND_OF = {table: kind for kind, (table, _state, _column) in gone_from_hidden.THINGS.items()}
 
 
 async def put_back_on(connection: Connection, kept: Sequence[Mapping[str, object]]) -> int:
-    """Put back the rows a take-back kept, in the order kept. How many rows came back.
-
-    A row is written only where it is missing and everything it points at is still there; a
-    pointer a delete cleared is set again only where it is still clear. So an Undo pressed after
-    somebody filed the same person again, or after a file was removed, puts back what it can and
-    overwrites nothing. A person or username put back keeps the moment it was last edited: its
-    names and links coming back are not an edit of it.
-
-    The one place a statement here is written at run time, because a kept row holds the columns it
-    held. No name in it is the row's own text: the table is the entry of the fixed allow-list
-    `_PUT_BACK_INTO` that the row's table equals, and every column is a name from that table's own
-    column list (`pragma_table_info`) that the row also holds. A name matching neither stops the row
-    before any statement is written; every value is bound.
-    """
     put = 0
     edited: list[tuple[str, object, object]] = []
     for one in kept:
@@ -429,7 +345,6 @@ async def put_back_on(connection: Connection, kept: Sequence[Mapping[str, object
             names = ", ".join(f'"{name}"' for name in row)
             marks = ", ".join("?" for _ in row)
             statement = f'INSERT OR IGNORE INTO "{table}" ({names}) VALUES ({marks})'  # noqa: S608
-            # The table from `_ALLOWED_TABLE`, the columns from its own column list, the values bound.
             # nosemgrep: sift-no-string-built-sql
             cursor = await connection.execute(statement, tuple(row.values()))
             put += int(cursor.rowcount or 0)
@@ -447,7 +362,6 @@ async def put_back_on(connection: Connection, kept: Sequence[Mapping[str, object
             continue
         where = " AND ".join(f'"{name}" = ?' for name in by)
         statement = f'UPDATE "{table}" SET "{column}" = ? WHERE {where} AND "{column}" IS NULL'  # noqa: S608
-        # The table from `_ALLOWED_TABLE`, the columns from its own column list, the values bound.
         # nosemgrep: sift-no-string-built-sql
         cursor = await connection.execute(statement, (one.get("to"), *(key[name] for name in by)))
         put += int(cursor.rowcount or 0)
@@ -473,8 +387,6 @@ _FORGET_KEPT = "DELETE FROM undo_rows WHERE receipt_id = ?"
 async def keep_for_undo_on(
     connection: Connection, receipt_id: str, kept: Sequence[Mapping[str, object]], *, after: int = 0
 ) -> None:
-    """Keep what an Undo of this receipt puts back, in its order. See the section's note. `after`
-    is how many an earlier page of the same receipt kept."""
     await connection.executemany(
         _KEEP_FOR_UNDO,
         [(receipt_id, at, json.dumps(one)) for at, one in enumerate(kept, after)],
@@ -482,7 +394,6 @@ async def keep_for_undo_on(
 
 
 async def kept_for_undo_on(connection: Connection, receipt_id: str) -> list[dict[str, object]]:
-    """What a receipt kept for its Undo, in order. Empty where it kept nothing or was undone."""
     out: list[dict[str, object]] = []
     for row in await connection.execute_fetchall(_KEPT_FOR_UNDO, (receipt_id,)):
         try:
@@ -495,19 +406,14 @@ async def kept_for_undo_on(connection: Connection, receipt_id: str) -> list[dict
 
 
 async def files_still_here_on(connection: Connection, asset_ids: Sequence[str]) -> set[str]:
-    """Which of a receipt's files are still in the library, since nothing goes back on one gone."""
     rows = await connection.execute_fetchall(_STILL_HERE, (json.dumps(list(asset_ids)),))
     return {str(row["id"]) for row in rows}
 
 
 async def forget_kept_on(connection: Connection, receipt_id: str) -> None:
-    """Let go of what a receipt kept, once its Undo has put it back."""
     await connection.execute(_FORGET_KEPT, (receipt_id,))
 
 
-#: What a receipt kept goes with the receipt, whatever removes it (the ledger's deliberate forget
-#: is the one door today), in the same statement's transaction: a trigger on the ledger's table,
-#: so a door added tomorrow cannot leave kept rows behind by not knowing they exist.
 _UNDO_ROWS_GO_WITH_THE_RECEIPT = (
     "CREATE TRIGGER IF NOT EXISTS undo_rows_go_with_their_receipt"
     " AFTER DELETE ON workbench_decisions"
@@ -516,11 +422,6 @@ _UNDO_ROWS_GO_WITH_THE_RECEIPT = (
 
 
 async def _keep_undo_rows_with_their_receipts(connection: Connection) -> None:
-    """Every boot: the trigger above, wherever both tables are there.
-
-    An invariant and not a step, because the ledger's table is another component's: a rebuild of
-    it takes its triggers with it, and only a boot-time check puts this one back.
-    """
     if await _here(connection, "workbench_decisions") and await _here(connection, "undo_rows"):
         await connection.execute(_UNDO_ROWS_GO_WITH_THE_RECEIPT)
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The indexes of the tables `schema` makes, and of the grants."""
 
 from __future__ import annotations
 
@@ -10,8 +9,7 @@ _INDEX_TAG_PARENT = "CREATE INDEX IF NOT EXISTS ix_tags_parent ON tags(parent_id
 _ACCESS_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_acl_subject ON acl_grants(subject_user_id)",
     "CREATE INDEX IF NOT EXISTS ix_acl_object ON acl_grants(object_type, object_id)",
-    # A global grant's `object_id` is NULL and SQLite counts NULLs as distinct, so this partial
-    # unique index stops a second one.
+    # quirk: SQLite counts NULLs as distinct in a unique index
     "CREATE UNIQUE INDEX IF NOT EXISTS ux_acl_global "
     "ON acl_grants(object_type, subject_user_id, effect) WHERE object_id IS NULL",
 )
@@ -33,7 +31,6 @@ _CATALOG_82_INDEXES = (
 )
 
 
-#: The aliases a merge left, partial: a search by words asks which of them its reader is not told.
 ALIASES_MERGED_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_people_aliases_merged"
     " ON people_aliases(id) WHERE merged_from IS NOT NULL",
@@ -41,14 +38,11 @@ ALIASES_MERGED_INDEXES = (
     " ON site_aliases(id) WHERE merged_from IS NOT NULL",
 )
 
-#: A username's filings newest first, so the newest one a viewer may see is a seek that stops early.
 USERNAME_FILINGS_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_asset_usernames_username"
     " ON asset_usernames(username_id, decided_at, asset_id)"
 )
 
-#: The files whose song came from another, partial: deleting a file looks for them. And a person
-#: by a typed name, case aside.
 SONG_ORIGIN_AND_NAME_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_song_files_from"
     " ON song_files(from_asset_id) WHERE from_asset_id IS NOT NULL",
@@ -61,10 +55,8 @@ _CATALOG_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_asset_people_source_decided ON asset_people(source, decided_at)",
     "CREATE INDEX IF NOT EXISTS ix_asset_person_refusals_person ON asset_person_refusals(person_id)",
     "CREATE INDEX IF NOT EXISTS ix_asset_tags_tag ON asset_tags(tag_id)",
-    # The files of one post, partial: most filings have no post.
     "CREATE INDEX IF NOT EXISTS ix_asset_usernames_post"
     " ON asset_usernames(username_id, post_id, asset_id) WHERE post_id IS NOT NULL",
-    # What one of Sift's passes filed, for one username, sorted so a capped read stops early.
     "CREATE INDEX IF NOT EXISTS ix_asset_usernames_source"
     " ON asset_usernames(source, username_id, asset_id)",
     USERNAME_FILINGS_INDEX,
@@ -79,7 +71,6 @@ _CATALOG_INDEXES = (
     " ON enrichment_runs(subject, local_id, box_id, at DESC)",
     "CREATE INDEX IF NOT EXISTS ix_loop_tags_tag ON loop_tags(tag_id)",
     "CREATE INDEX IF NOT EXISTS ix_loops_asset ON loops(asset_id, start_ms)",
-    # Partial on the one value anybody asks for.
     "CREATE INDEX IF NOT EXISTS ix_people_kept_local ON people(id) WHERE keep_local = 1",
     schema_columns.INDEX_PEOPLE_KEPT_FROM_SWAPS,
     *SONG_ORIGIN_AND_NAME_INDEXES,
@@ -90,7 +81,6 @@ _CATALOG_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_people_links_site ON people_links(site_id)",
     "CREATE INDEX IF NOT EXISTS ix_people_links_url ON people_links(url)",
     "CREATE INDEX IF NOT EXISTS ix_person_tags_tag ON person_tags(tag_id)",
-    # Partial: the rows nobody hearted are none of that query.
     "CREATE INDEX IF NOT EXISTS ix_pus_favorite"
     " ON person_user_state(user_id, favorite) WHERE favorite = 1",
     "CREATE INDEX IF NOT EXISTS ix_pus_hidden"
@@ -102,7 +92,6 @@ _CATALOG_INDEXES = (
     " ON photo_set_user_state(user_id, hidden) WHERE hidden = 1",
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_photo_sets_archive"
     " ON photo_sets(archive_root_id, archive_rel_path) WHERE archive_rel_path IS NOT NULL",
-    # One set per folder, enforced here rather than only by the service's lookup.
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_photo_sets_folder"
     " ON photo_sets(folder_id) WHERE folder_id IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS ix_site_aliases_alias ON site_aliases(alias COLLATE NOCASE)",
@@ -122,7 +111,6 @@ _CATALOG_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_tags_kept_local ON tags(id) WHERE keep_local = 1",
     schema_columns.INDEX_TAGS_KEPT_FROM_SWAPS,
     _INDEX_TAG_PARENT,
-    # NOCASE, matching how the name is compared, or the query cannot use it.
     "CREATE INDEX IF NOT EXISTS ix_usernames_name ON usernames(name COLLATE NOCASE)",
     "CREATE INDEX IF NOT EXISTS ix_usernames_person ON usernames(person_id)",
     "CREATE INDEX IF NOT EXISTS ix_usernames_site ON usernames(site_id)",

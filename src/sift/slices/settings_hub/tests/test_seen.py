@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tip seen once stays seen for that user only, and a new occasion of it is a new value."""
 
 from __future__ import annotations
 

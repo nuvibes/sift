@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The next page of the files one press named, from the ledger and from the page it was done on. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

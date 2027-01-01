@@ -1,5 +1,3 @@
-/* What a link to a setting does where its row is hidden, behind a page, or its pane closes. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet } from 'svelte';
 

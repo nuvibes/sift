@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Settings > Users: the sheet behind Add to group on a guest's row. Every group, ticked where
-	 * the guest is in it already; a name nothing has creates that group with the guest in it. */
 	import { PickDialog, type Choice } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import { saveProblem } from '$lib/entity/records.svelte';
@@ -33,7 +31,6 @@
 		notRemoved: "Sift couldn't remove that guest from the group"
 	};
 
-	/* The finishing press, for how many groups the guest joins and how many they leave. */
 	function finishing(on: number, off: number): string {
 		if (on > 0 && off > 0) return 'Save';
 		if (off > 0) return off === 1 ? 'Remove from group' : `Remove from ${counted(off)} groups`;
@@ -43,12 +40,9 @@
 	let open = $state(false);
 	let guest = $state<Guest | null>(null);
 	let choices = $state<Choice[]>([]);
-	/* The groups the guest was in as the sheet opened. */
 	let inside: string[] = [];
-	/* Which press the answers belong to, so a slow one cannot open the sheet on another guest. */
 	let asked = 0;
 
-	/* Read before the sheet opens, because the sheet asks which rows are ticked as it opens. */
 	export async function choose(user: Guest) {
 		const mine = ++asked;
 		try {
@@ -68,7 +62,6 @@
 		}
 	}
 
-	/* One write a group, then what landed is said and every list of the groups reads again. */
 	async function write(
 		groups: Choice[],
 		one: (groupId: string, userId: string) => Promise<unknown>,
@@ -87,7 +80,6 @@
 			toasts.show(saveProblem(error, sorry), { tone: 'error', failure: error });
 		}
 		if (landed.length > 0) toasts.show(said(username, groupsSaid(landed)), { tone: 'success' });
-		// Rung after a refusal too: a group created for this guest is there whether they joined it.
 		libraryChanges.changed();
 	}
 </script>

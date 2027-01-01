@@ -1,5 +1,3 @@
-/* The Audio player beside Theater's bar: its grip, which moves it to the other end, and the presses
- * it passes on to the player it stands for. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -68,7 +66,6 @@ function point(kind: string, clientX: number, which = 0) {
 	flushSync();
 }
 
-/** A drag as a browser delivers one: the press, the way there, the let-go, then its click. */
 function drag(from: number, to: number) {
 	point('pointerdown', from);
 	point('pointermove', to);

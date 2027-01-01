@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large merge of people or of Sites, carried out as a task.
-
-The press has marked the ones going and recorded the merge (`merge_paged`); the task moves their
-rows a paced page at a time and removes them. It reads what is left from the marks, never from its
-payload, so a run after a stop, a restart or a cancel takes up where the last one ended. A merge
-cannot be taken back, so it is not stopped part way by a pause; Sift stopping hands it back.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +17,6 @@ from sift.slices.people.service import PeopleService
 
 log = get_logger(__name__)
 
-#: The two tasks, by the names the queue knows them by.
 MERGE_PEOPLE: Final = "merge_people"
 MERGE_SITES: Final = "merge_sites"
 _TYPES: Final = {PERSON: MERGE_PEOPLE, SITE: MERGE_SITES}
@@ -36,15 +28,12 @@ _NAME: Final = {
 
 
 async def start(queue: JobQueue, kind: str, keeping: str, *, actor_id: str | None) -> str:
-    """Hand the merges into `keeping` to their task; the id of the task."""
     return await queue.enqueue(
         _TYPES[kind], {"keeping": keeping}, requested_by=actor_id, dedupe=True
     )
 
 
 async def resume(queue: JobQueue, database: Database) -> int:
-    """Hand every merge under way that no task holds to one: at start, and when a press finds
-    one. Writes nothing where none is under way. Returns how many it started."""
     started = 0
     for kind, job_type in _TYPES.items():
         for keeping in await merging.survivors(database, kind):
@@ -57,7 +46,6 @@ async def resume(queue: JobQueue, database: Database) -> int:
 
 
 def note_of(kind: str, merged: int, into: str | None) -> str:
-    """What a merge did, in a sentence."""
     if merged == 0 or into is None:
         return "Nothing to merge."
     if kind == PERSON:
@@ -77,18 +65,15 @@ async def carry_out(
     reindexer: ReindexSeam,
     recognized: Callable[[str], Awaitable[None]],
 ) -> None:
-    """Carry out every merge into the task's survivor that is under way."""
     keeping = context.require_str("keeping", "This task needs the Person or Site that's kept.")
     going = await merging.into(database, kind, keeping)
     left = sum([await merge_paged.bar_of(database, kind, one.id) for one in going])
-    # More can be left than was marked: files filed since, or a mark that counted fewer kinds.
     total = max(left, sum(one.rows for one in going))
     done = max(0, total - left)
 
     async def moved(rows: int) -> None:
         nonlocal done
         done += rows
-        # Short of the end until the last write has removed the ones going.
         await context.report_progress(min(0.99, done / max(total, 1)))
         if context.stopping() == STOP_TO_HAND_BACK:
             await context.carry_forward(context.payload)
@@ -96,7 +81,6 @@ async def carry_out(
     merged = await merge_paged.carry_out(database, access, kind, keeping, moved=moved)
     row = await database.fetch_one(_NAME[kind], (keeping,))
     if merged and row is not None:
-        # The survivor's files are exactly the files whose indexed names changed.
         files = (
             await service.assets_of_person(keeping)
             if kind == PERSON
@@ -116,8 +100,6 @@ def register(
     reindexer: ReindexSeam,
     recognized: Callable[[str], Awaitable[None]],
 ) -> None:
-    """Claim the two merge tasks. Called once, at boot. `recognized` is told who people were merged
-    into, once they have been."""
 
     async def carry(context: JobContext, kind: str) -> None:
         await carry_out(

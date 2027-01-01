@@ -1,4 +1,3 @@
-/* What a paste that lands on the downloads screen means. */
 import { describe, expect, it } from 'vitest';
 
 import { forTheScreen, holdsALink, intoBox, sharedLink } from './paste';
@@ -16,8 +15,6 @@ describe('whether a paste is a link at all', () => {
 		expect(holdsALink('remind me to ask about the camera')).toBe(false);
 	});
 
-	/* A bare host is what somebody copies out of an address bar in a hurry, and it is also what
-	   half a sentence looks like. */
 	it('leaves an address with no scheme alone', () => {
 		expect(holdsALink('example.test/clip/1')).toBe(false);
 	});
@@ -33,8 +30,6 @@ describe('whose paste it is', () => {
 		expect(forTheScreen(field)).toBe(false);
 	});
 
-	/* A paste into something rich lands on whichever child the cursor was in, so the ancestor is
-	   what has to be asked. */
 	it('is not the screen when it landed inside one', () => {
 		const field = document.createElement('textarea');
 		const wrapper = document.createElement('label');

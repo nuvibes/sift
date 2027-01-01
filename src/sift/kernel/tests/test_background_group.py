@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Background children held together to one share of the processor, and what that never changes:
-each child's own job, the end of all of them with Sift, and an ask a person waits on."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ ON = subprocess_jobs._CPU_RATE_ON | subprocess_jobs._CPU_RATE_HARD_CAP
 
 @pytest.fixture
 def group(monkeypatch: pytest.MonkeyPatch) -> BackgroundGroup:
-    """A group of the test's own, used by everything that starts or waits on a child."""
     made = BackgroundGroup()
     for module in (background_group, sp, steps):
         monkeypatch.setattr(module, "GROUP", made)
@@ -41,8 +38,6 @@ def group(monkeypatch: pytest.MonkeyPatch) -> BackgroundGroup:
 
 
 class _Jobs:
-    """The job calls, counting; `refuses` is the job no process may join."""
-
     def __init__(self, refuses: int | None = None) -> None:
         self.refuses = refuses
         self.rates: list[tuple[int, int, int]] = []
@@ -87,9 +82,6 @@ def jobs(group: BackgroundGroup, monkeypatch: pytest.MonkeyPatch) -> _Jobs:
     return api
 
 
-# --- where there is no group ---------------------------------------------------------------
-
-
 def test_a_child_is_not_taken_where_there_are_no_jobs(
     group: BackgroundGroup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -101,7 +93,6 @@ def test_a_child_is_not_taken_where_there_are_no_jobs(
 def test_a_group_windows_does_not_make_takes_no_child(
     group: BackgroundGroup, jobs: _Jobs, monkeypatch: pytest.MonkeyPatch, fails: str
 ) -> None:
-    """Without its end tied to Sift's a job is let go of, and the next child asks again."""
     closed: list[int] = []
     monkeypatch.setattr(jobs, "CloseHandle", closed.append)
     with monkeypatch.context() as refusing:
@@ -112,9 +103,6 @@ def test_a_group_windows_does_not_make_takes_no_child(
     assert jobs.joined == []
 
     assert group.take(12)
-
-
-# --- the limit -------------------------------------------------------------------------------
 
 
 def test_a_moved_share_reaches_the_children_running_and_one_a_person_waits_on_is_free(
@@ -225,9 +213,6 @@ def test_stepping_back_holds_the_turns_and_the_children_and_the_whole_device_fre
     assert held(100) == (None, None)
 
 
-# --- time limits -----------------------------------------------------------------------------
-
-
 def test_a_child_slowed_by_the_limit_is_given_its_processor_time_and_a_stuck_one_is_not(
     group: BackgroundGroup,
 ) -> None:
@@ -308,7 +293,6 @@ def test_an_ask_waits_for_a_worker_as_long_as_the_busy_ones_may_take(
 async def test_what_a_killed_tools_reader_ends_in_is_taken(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Untaken, the log says a task's exception was never retrieved."""
     readers: list[Any] = []
 
     async def fails(process: Any, *_args: object) -> Any:
@@ -341,9 +325,6 @@ async def test_a_tool_killed_while_it_is_fed_leaves_nothing_unread() -> None:
 
 
 class _Stuck:
-    """A tool whose output is still being read whatever is asked of the reader, and which no job
-    ends."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.process: Any = None
         self.let_go = asyncio.Event()
@@ -367,7 +348,6 @@ class _Stuck:
 async def test_a_tool_whose_reader_never_stops_is_killed(
     cancels: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Cancelled twice, or past its limit: the kill waits for nothing."""
     stuck = _Stuck(monkeypatch)
     argv = [REAL_PYTHON, "-c", "import time; time.sleep(60)"]
     running = asyncio.create_task(sp.run(argv, time_limit=60 if cancels else 1))
@@ -394,7 +374,6 @@ SPINS = "import time\nend = time.process_time() + {0}\nwhile time.process_time()
 async def test_a_tool_slowed_past_its_limit_finishes_and_one_that_sleeps_does_not(
     group: BackgroundGroup, way: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Slowed by the group alone: below normal, a machine busy with other programs starves it.
     monkeypatch.setattr(sp, "creation_flags", lambda _priority: 0)
     monkeypatch.setattr(sp, "step_aside", lambda *_args: None)
 
@@ -409,15 +388,11 @@ async def test_a_tool_slowed_past_its_limit_finishes_and_one_that_sleeps_does_no
         wanted = 4 if way == "sized" else 0
         return bytes(await sp.capture(argv, time_limit=limit, priority=low, wanted=wanted))
 
-    # A twentieth of a core: well past its limit by the clock, inside it by its processor time.
     group.hold(max(1, 10_000 // CORES // 20), among=20)
     assert await by(SPINS.format(0.3), 4) == b"done"
     group.hold(None, among=6)
     with pytest.raises(sp.TookTooLong):
         await by("import time\ntime.sleep(60)\n", 1.0)
-
-
-# --- the real system -------------------------------------------------------------------------
 
 
 @windows_only
@@ -443,10 +418,8 @@ async def test_two_tools_that_spin_share_one_processor(group: BackgroundGroup) -
     )
     spins = [[float(n) for n in line.split()] for one in both for line in one.stdout.splitlines()]
     assert len(spins) == 6
-    # On a busy computer they do not all spin at the same time: held to the time they span.
     span = max(ended for _, ended, _ in spins) - min(began for began, _, _ in spins)
     spent = sum(used for _, _, used in spins)
-    # One processor between them, and a part of a second for the limit to take hold.
     assert spent < 1.3 * span + 0.5, f"{spent:.1f} s of processor in {span:.1f} s"
 
 
@@ -478,7 +451,6 @@ def _own_limits(process: subprocess.Popen[bytes]) -> tuple[int, int, int]:
 async def test_a_confined_tool_in_the_group_keeps_every_limit_of_its_own(
     group: BackgroundGroup, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Its memory, the one process it may be, and the low integrity that keeps it from writing."""
     seen: list[tuple[bool, tuple[int, int, int]]] = []
     let_go = sp._let_go
 
@@ -559,9 +531,6 @@ async def test_a_child_in_the_group_still_ends_with_sift(tmp_path: Path) -> None
         return bool(waited == 0)
 
     await until(ended, "the child ended with the program that started it")
-
-
-# --- the preparation processes ---------------------------------------------------------------
 
 
 @windows_only

@@ -1,9 +1,5 @@
 <script lang="ts">
-	/*
-	 * Whether faces a file brought are somebody already here or another person of the name.
-	 *
-	 * NOT ON THE GALLERY: it is `Modal` with `ChoiceCard`s in it, both of which the gallery draws.
-	 */
+	/* NOT ON THE GALLERY: it is `Modal` with `ChoiceCard`s in it, both of which the gallery draws. */
 	import { Avatar, ChoiceCard, ChoiceGroup, Hint, Modal } from '$lib/components/common';
 	import { counted } from '$lib/entity/entity-counts';
 	import { personRow } from '$lib/people/person-row';
@@ -17,7 +13,6 @@
 
 	let picked = $state('');
 
-	/* Several people: none is chosen for whoever is asked. */
 	$effect(() => {
 		picked = question.people.length === 1 ? question.people[0].id : '';
 	});
@@ -25,7 +20,6 @@
 	const several = $derived(question.people.length > 1);
 	const chosen = $derived(question.people.find((one) => one.id === picked));
 
-	/* Found by an alias: the name they go by is not the name asked about, so both are said. */
 	const byAlias = $derived(
 		!several && chosen?.name.toLowerCase() !== question.name.trim().toLowerCase()
 	);
@@ -111,7 +105,6 @@
 		block-size: var(--space-10);
 	}
 
-	/* Three answers, one of them a name: they wrap, and a long name is cut within its button. */
 	.buttons {
 		flex-wrap: wrap;
 	}

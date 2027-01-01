@@ -11,7 +11,6 @@ import {
 } from './maintenance-state.svelte';
 import { CardPaging } from '$lib/grid/cards.svelte';
 
-/** A page of each half read the way its panel reads it: through that panel's paging. */
 async function readGroups(view: Maintenance, paging = new CardPaging(24), needsYou = false) {
 	return await view.fillGroups(paging, needsYou);
 }
@@ -20,14 +19,10 @@ async function readCopies(view: Maintenance, paging = new CardPaging(24)) {
 	return await view.fillReclaim(paging);
 }
 
-/** Both halves, one after the other, as a screen showing both would ask. */
 async function readBoth(view: Maintenance) {
 	await readGroups(view);
 	await readCopies(view);
 }
-
-/* Duplicate-finding, as the two cards see it. The interesting behaviour here is what the store
- * refuses to do quietly. */
 
 function file(id: string, over: Partial<GroupFile> = {}): GroupFile {
 	return {
@@ -59,12 +54,10 @@ function group(over: Partial<Group> = {}): Group {
 	};
 }
 
-/** How alike, as `describeCloseness` reads it: the method's own scale, and a figure on it. */
 function alike(method: string, distance: number) {
 	return { method, distance };
 }
 
-/** The shape `/dedup/groups` answers with, so a test says only what it is about. */
 function queue(over: Record<string, unknown> = {}) {
 	return {
 		groups: [group()],
@@ -153,7 +146,6 @@ describe('loading both lists', () => {
 	});
 
 	it('does not claim it loaded when it did not', async () => {
-		/* The distinction the screen leans on. */
 		answers({ ok: false, status: 403 });
 
 		const view = new Maintenance();
@@ -178,8 +170,6 @@ describe('loading both lists', () => {
 	});
 
 	it('says so rather than showing an empty queue when it could not read one', async () => {
-		/* Refused, not empty. "Nothing to review" and "we could not ask" must not look the same:
-		 * one of them is a reason to stop worrying about duplicates. */
 		answers({ ok: false, status: 403 });
 
 		const view = new Maintenance();
@@ -190,8 +180,6 @@ describe('loading both lists', () => {
 	});
 
 	it('reads a page of groups in ONE request, facts and all', async () => {
-		/* Asking for every file on its own would make a page of a hundred pairs two hundred
-		 * requests, each a recursive permission walk on a self-hosted box. */
 		answers({ ok: true, body: queue() });
 
 		const view = new Maintenance();
@@ -218,8 +206,6 @@ describe('loading both lists', () => {
 	});
 
 	it('asks for the page by the group the address names, with where it was beside it', async () => {
-		/* Coming back to the queue: the page is asked for by its first group's own name, and the
-		   answer says where that group now is, which is where the paging lands. */
 		answers({ ok: true, body: queue({ offset: 48, total: 60 }) });
 
 		const view = new Maintenance();
@@ -248,8 +234,6 @@ describe('marking a keeper, and pressing a page', () => {
 	});
 
 	it('ignores an override naming a file that is not in the group', () => {
-		/* One reader for the tick on screen and the file the press sends, so the two can never
-		   be two different answers. */
 		const view = new Maintenance();
 		view.groups = [group()];
 		view.choose(group({ files: [file('asset-a'), file('asset-gone')] }), 'asset-gone');
@@ -258,8 +242,6 @@ describe('marking a keeper, and pressing a page', () => {
 	});
 
 	it('tells two groups apart when they share their smallest file', () => {
-		/* A GIF is fingerprinted by `videohash` and by `video_phash`, so the same two files are
-		   a group under each, and the two groups have the same smallest file. */
 		const view = new Maintenance();
 		const byFrames = group({ method: 'videohash', keeper: 'asset-a' });
 		const byVideo = group({ method: 'video_phash', keeper: 'asset-a' });
@@ -281,7 +263,6 @@ describe('marking a keeper, and pressing a page', () => {
 	});
 
 	it('never counts a chain as marked, however it was answered', () => {
-		/* A component past the cap is a chain of pairs whose ends may look nothing alike. */
 		const view = new Maintenance();
 		view.groups = [group({ too_big: true, keeper: null })];
 		view.choose(view.groups[0], 'asset-b');
@@ -301,9 +282,6 @@ describe('marking a keeper, and pressing a page', () => {
 	});
 
 	it('sends one request for the whole page, naming each group and its keeper', async () => {
-		/* One request rather than one per group: a page is one press and one decision, and
-		   twenty-four requests would leave a half-settled page behind if the connection dropped
-		   in the middle. */
 		answers(
 			{
 				ok: true,
@@ -345,9 +323,6 @@ describe('marking a keeper, and pressing a page', () => {
 	});
 
 	it("reads nothing back itself: which page comes next is the panel's paging to ask", async () => {
-		/* Read back from the front here, by offset, beside a panel holding its own offset, the
-		   two would disagree about where the page was, and a single group dismissed on page
-		   three would send the list to page one under a pager still saying three. */
 		answers({ ok: true, body: { settled: 1, removed: 1, refused: 0, unknown: 0 } });
 		const view = new Maintenance();
 		view.groups = [group()];
@@ -464,7 +439,6 @@ describe('marking a keeper, and pressing a page', () => {
 
 describe('letting go of one copy', () => {
 	it('names the copy, not the file', async () => {
-		/* The whole point: the asset survives in its other places. */
 		answers({ ok: true, body: {} });
 
 		const view = new Maintenance();
@@ -485,8 +459,6 @@ describe('how the numbers are written', () => {
 	});
 
 	it('says unknown rather than nothing when a size was never recorded', () => {
-		/* Zero would be a claim. This screen exists to state a number accurately, so the absence of
-		 * one is said out loud. */
 		expect(formatBytes(null)).toBe('unknown');
 	});
 
@@ -500,9 +472,6 @@ describe('how the numbers are written', () => {
 
 describe('saying how alike a group is', () => {
 	it('uses ONE vocabulary, whatever measured it', () => {
-		/* A phrase per scale (a photograph "Nearly identical", a video "Almost certainly the
-		   same", a GIF "26 of 30 frames match") has no order anybody can see between them, and
-		   some are a sentence about confidence rather than about likeness. */
 		const rungs = ['Looks the same', 'Almost identical', 'Very similar', 'Similar'];
 		for (const method of ['phash', 'video_phash', 'videohash']) {
 			for (let distance = 0; distance < 12; distance += 1) {
@@ -518,8 +487,6 @@ describe('saying how alike a group is', () => {
 	});
 
 	it('turns over exactly where the closeness dial does', () => {
-		/* The dial has four positions and the server gives each a figure per fingerprint: 0, 2,
-		   4 and the widest. */
 		for (const method of ['phash', 'video_phash', 'videohash']) {
 			expect(describeCloseness(alike(method, 0))).toBe('Looks the same');
 			expect(describeCloseness(alike(method, 2))).toBe('Almost identical');
@@ -534,8 +501,6 @@ describe('saying how alike a group is', () => {
 		expect(describeCloseness(alike('videohash', 30))).toBe('Similar');
 	});
 });
-
-/* The reclaim list is a PAGE, and the number over it is the whole library. */
 
 function redundancy(id: string) {
 	return {
@@ -582,8 +547,6 @@ describe('a page of the copies, and the whole library over it', () => {
 	});
 
 	it('turns a page rather than appending, so both tabs move the same way', async () => {
-		/* One way to move through one job: a pager, as the near-duplicate tab beside it has, not
-		   a *Show more* on one tab and a pager on the other. */
 		answers(
 			{ ok: true, body: { assets: [redundancy('a-1')], total: 2, total_reclaimable_bytes: 20 } },
 			{
@@ -604,9 +567,6 @@ describe('a page of the copies, and the whole library over it', () => {
 	});
 
 	it('stays on the page it was on after letting a copy go', async () => {
-		/* Unlike a confirm over a whole page of groups, which empties the page it was on,
-		   releasing one copy leaves the rest of the page where it was, so going back to the
-		   start would throw away the position of somebody working down a long list. */
 		answers(
 			{
 				ok: true,
@@ -631,7 +591,6 @@ describe('a page of the copies, and the whole library over it', () => {
 	});
 
 	it('says how many of the page the vault is hiding', async () => {
-		/* An empty page and an empty library draw the same screen. */
 		answers({
 			ok: true,
 			body: { assets: [], total: 4, total_reclaimable_bytes: 40, concealed: 4 }
@@ -645,8 +604,6 @@ describe('a page of the copies, and the whole library over it', () => {
 	});
 
 	it('asks for nothing but the release when letting a copy go', async () => {
-		/* The review queue is a different card, and the page of copies is read back by the panel
-		   through its paging. */
 		answers(
 			{ ok: true, body: { assets: [redundancy('a-1')], total: 1, total_reclaimable_bytes: 10 } },
 			{ ok: true, body: {} }

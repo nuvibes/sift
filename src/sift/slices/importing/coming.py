@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The work already coming for some files, and a press taking over the part still waiting.
-
-Waiting work is pulled forward onto the press; running work is left alone; nothing is queued twice.
-"""
 
 from __future__ import annotations
 
@@ -13,34 +9,20 @@ from typing import Any
 from sift.kernel.jobs import JobQueue, registered_urgency
 from sift.kernel.jobs.quiet_hours import AT_NOW
 
-#: The payload key of a file's task handed out as it landed: it names no products, and makes what
-#: the import switches want for the file when it runs.
 ARRIVED = "arrived"
 
-#: Whether the import switches will make this product of this file when its landing task runs.
 Wants = Callable[[str, str], Awaitable[bool]]
 
 
 @dataclass(frozen=True, slots=True)
 class Coming:
-    """Of the files asked about, which already have this work coming, and which were taken over."""
-
     files: frozenset[str]
     pulled: frozenset[str]
-    #: Of those pulled, the ones another run or a landing file had queued, now steps of the run
-    #: that pulled them (`into`): its work, met again by a later walk as its own.
     adopted: frozenset[str] = frozenset()
-    #: Per product, how many of the rows taken over make it: the weight the run takes on, each
-    #: row once however many of its products the page asks about.
     weighs: Mapping[str, int] = field(default_factory=dict)
 
 
 async def _about(payload: Mapping[str, object], key: str, wants: Wants | None) -> bool:
-    """Whether a queued payload is this pass's work: one naming its products names this one.
-
-    A landing task names none and asks the switches when it runs, so it is this work only where
-    they want it made: a task run only when pressed would otherwise take the file and make nothing.
-    """
     products = payload.get("products")
     if isinstance(products, list):
         return key in products
@@ -50,8 +32,6 @@ async def _about(payload: Mapping[str, object], key: str, wants: Wants | None) -
 
 
 def files_with(rows: Sequence[Mapping[str, Any]], key: str) -> set[str]:
-    """The files these rows are `key`'s work for. A landing task counts as every product's: it is
-    asked about only where the switches want the product, as the task will ask."""
     found = set()
     for row in rows:
         products = row["payload"].get("products")
@@ -73,12 +53,6 @@ async def take_over(
     live: Sequence[Mapping[str, Any]] | None = None,
     into: str | None = None,
 ) -> Coming:
-    """The work of `key` already coming for these files, its waiting part pulled forward.
-
-    `live` is `JobQueue.live_for` already read for these files and kinds, so a page asking for
-    several products reads the queue once. A waiting row the pull would leave as it is (as
-    urgent, as named, as timed) is counted as pulled and not written again, unless `into` (the
-    job of a run) takes another family's row over as its own step (`JobQueue.enqueue_many`)."""
     wanted = set(asset_ids)
     rows = live if live is not None else await queue.live_for(job_types, list(wanted))
     files: set[str] = set()
@@ -127,8 +101,6 @@ async def take_over(
 def _changed_by_pull(
     row: Mapping[str, Any], job_type: str, priority: int, requested_by: str | None, at: str | None
 ) -> bool:
-    """Whether enqueueing this waiting row's payload again with `dedupe` would change it: the
-    collapse's own three rules (`JobQueue._collapse_or_insert`), at the urgency the kind is held to."""
     ceiling = registered_urgency(job_type)
     urgency = max(priority, ceiling) if ceiling is not None else priority
     timing = at if at is not None else (AT_NOW if requested_by is not None else None)

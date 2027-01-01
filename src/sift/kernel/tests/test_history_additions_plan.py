@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a thing's page asks of the record is read once, off the thing's own acts.
-
-A Photo Set of several thousand files may have as many receipts naming it: read again for each of
-its files, they grow with the square of the set. And read from the files, a Site's few acts cost
-every act that names any file of the library.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +6,7 @@ import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import history_hands, history_members
 from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
@@ -40,7 +34,6 @@ _UP_TO = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i
 
 
 def _for_each(statement: str) -> str:
-    """The statement, with a row of `n` for each number up to `:n`."""
     return splice("{{UP_TO}}{{STATEMENT}}", UP_TO=_UP_TO, STATEMENT=statement)
 
 
@@ -58,7 +51,6 @@ def _steps(connection: sqlite3.Connection, statement: str, bound: dict[str, obje
 
 
 async def _library(database: Database, kind: str, own: int, others: int) -> sqlite3.Connection:
-    """A thing of `own` files with a receipt each, and `others` acts on other things' files."""
     await database.initialize_schema()
     connection = sqlite3.connect(database.path)
     connection.execute("PRAGMA foreign_keys = OFF")
@@ -94,7 +86,6 @@ async def test_a_things_receipts_are_read_once_however_many_files_it_holds(
     try:
         large = await _library(larger, kind, 2_000, 100)
         assert _steps(large, _ADDITIONS[kind], asked) < 6 * _steps(small, _ADDITIONS[kind], asked)
-        # Every file has its receipt, so none is told of twice.
         assert large.execute(_ADDITIONS[kind], asked).fetchall() == []
         large.close()
     finally:
@@ -109,7 +100,6 @@ async def test_a_things_receipts_are_read_once_however_many_files_it_holds(
 async def test_who_put_a_thing_on_files_costs_the_things_own_acts(
     temp_db: Database, kind: str, statement: str
 ) -> None:
-    """Every act that names a file was read for a Site's one: 147 ms of its page at 80,000 files."""
     connection = await _library(temp_db, kind, 2, 5_000)
     try:
         asked: dict[str, object] = {"subject": "one", "kind": kind}

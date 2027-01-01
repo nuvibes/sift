@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A switch to another recognition model writes a line for every name it did not give again, and
-for every named face it had to remove."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from collections.abc import Callable
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.content import Ingested
@@ -29,7 +26,7 @@ from sift.slices.faces.tests.test_a_model_switch_keeps_names import (
     _standing,
     _three_names,
 )
-from sift.slices.faces.tests.test_groups_may_be import admin  # noqa: F401 (a fixture, by name)
+from sift.slices.faces.tests.test_groups_may_be import admin  # noqa: F401
 from sift.slices.faces.tests.test_jobs import Context
 from sift.slices.faces.tests.test_service import Scripted, install_reader
 from sift.slices.workbench.store import Decision
@@ -102,8 +99,6 @@ async def test_a_name_given_again_or_answered_since_has_no_line(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """Cleo's face is found to be Cleo by the new model; then a second switch clears it again and
-    somebody says it is not Cleo before the match."""
     faces, (_ada, _beatrix, cleo) = await _three_names(service, store, temp_db, clip)
     switch()
     await service.remeasure()
@@ -140,7 +135,6 @@ async def test_nothing_is_said_while_the_switch_is_still_measuring(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """A match can run between two pages of it, against pictures only half measured."""
     _faces, (_ada, _beatrix, cleo) = await _three_names(service, store, temp_db, clip)
     switch()
     await service.remeasure()
@@ -173,7 +167,6 @@ async def test_a_named_face_whose_picture_is_missing_is_removed_with_a_line(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """There is nothing to describe again, whoever named the face."""
     faces, (ada, beatrix, _cleo) = await _three_names(service, store, temp_db, clip)
     for track_id in faces[:2]:
         (face,) = await store.faces_of(track_id)
@@ -207,7 +200,6 @@ async def test_a_picture_sift_learned_from_a_name_goes_when_the_switch_clears_th
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """Kept, it would be the new model's proof of the very name it is asked about."""
     faces, (_ada, _beatrix, cleo) = await _three_names(service, store, temp_db, clip)
     (face,) = await store.faces_of(faces[2])
     (other,) = await store.faces_of(faces[0])
@@ -243,7 +235,6 @@ async def test_a_scan_that_meets_the_new_model_first_writes_the_same_line(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """The scan cut the face again, so the line names the face it is now."""
     faces, _people = await _three_names(service, store, temp_db, clip)
     switch()
     await install_reader(service, Scripted([shown]))

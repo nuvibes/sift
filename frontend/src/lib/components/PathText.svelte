@@ -1,7 +1,4 @@
 <script lang="ts" module>
-	/* A path with the profile folder's name drawn as `Covered`: the server never sends the name. */
-
-	/** `REDACTED` in `src/sift/kernel/where.py`; a test holds the two together. */
 	export const HIDDEN_NAME = '[redacted]';
 
 	export interface PathPiece {
@@ -11,7 +8,6 @@
 
 	const SEPARATOR = /[\\/]/;
 
-	/** Only a WHOLE segment counts, the only shape the server writes. */
 	export function pathPieces(path: string): PathPiece[] {
 		const pieces: PathPiece[] = [];
 		let plain = '';
@@ -50,7 +46,6 @@
 	const pieces = $derived(pathPieces(path));
 </script>
 
-<!-- No whitespace between tags; the marker stays in the text, so a copy reads the same. -->
 {#each pieces as piece, index (index)}{#if piece.hidden}<span class="hidden-name">
 			<span class="stand-in" aria-hidden="true"><Covered>profile</Covered></span><span class="said">
 				{piece.text}

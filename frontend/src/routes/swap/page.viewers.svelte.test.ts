@@ -1,5 +1,3 @@
-/* The Swaps page by who reads it: an admin's doors and lists, a guest's way to ask and their
-   requests, and the way back from one door. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -24,7 +22,6 @@ vi.mock('$lib/shell/session.svelte', () => ({
 		}
 	}
 }));
-/* Each list and each door's form has its own tests: here only which are drawn, and in what order. */
 const stand = vi.hoisted(() => (name: string) => async () => {
 	const { default: Named } = await import('./Named.test.svelte');
 	return { default: (anchor: never) => Named(anchor, { name } as never) };
@@ -121,7 +118,6 @@ it('draws a guest how to ask and their requests, and no door', async () => {
 	expect(drawn.textContent).toContain(SWAPS_WORDS.ask.how);
 	expect(drawn.textContent).toContain(SWAPS_WORDS.ask.next);
 	expect(stoodIn(drawn)).toEqual(['requests']);
-	/* In the columns an admin's lists stand in, so the two halves share the page's width. */
 	expect(drawn.querySelector('.sections > .running')?.textContent).toContain(SWAPS_WORDS.ask.how);
 	expect(drawn.querySelector('.sections > .asked [data-stands-for="requests"]')).not.toBeNull();
 	expect(presses(drawn)).not.toContain('Start a Swap');

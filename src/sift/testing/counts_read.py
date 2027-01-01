@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every count a reader is given, read as a statement reads it (`kept_counts`), against the count
-made from their rows in the same snapshot."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ _LIBRARY = (
 
 
 async def _rows(connection: Connection, sql: str, user: str, key: int) -> Counts:
-    # Module constants with the reader bound.
     # nosemgrep: sift-no-string-built-sql
     rows = await connection.execute_fetchall(sql, {"user": user})
     return {
@@ -45,7 +42,6 @@ async def _rows(connection: Connection, sql: str, user: str, key: int) -> Counts
 
 
 async def read(connection: Connection, user: str) -> Counts:
-    """Every number, by what it counts, as the statements read them."""
     numbers = (*FILES, *BYTES, *LENGTHS)
     found: Counts = {}
 
@@ -98,7 +94,6 @@ async def read(connection: Connection, user: str) -> Counts:
 
 
 async def by_value(connection: Connection, user: str) -> Counts:
-    """The things' counts as a statement naming their kind by a value or a row reads them."""
     numbers = (*FILES, *BYTES, *LENGTHS)
     asked = "SELECT value FROM json_each(:kinds)"
     kinds = [one.kind for one in counted() if visibility_due.by_value(one.kind)]
@@ -106,7 +101,7 @@ async def by_value(connection: Connection, user: str) -> Counts:
     for kind in kinds:
         bound = kept_counts(CountsOf.THING, *numbers, reader=":user", kind=":kind")
         rows = await connection.execute_fetchall(
-            # nosemgrep: sift-no-string-built-sql (the counts' own columns and table)
+            # nosemgrep: sift-no-string-built-sql
             f"SELECT kind, object_id, {', '.join(numbers)} FROM {bound}"  # noqa: S608
             " WHERE user_id = :user AND kind = :kind",
             {"user": user, "kind": kind},
@@ -115,7 +110,7 @@ async def by_value(connection: Connection, user: str) -> Counts:
     for how, key in (("row", {"kind": "k.value"}), ("every", {})):
         read_by = kept_counts(CountsOf.THING, *numbers, reader=":user", **key)
         rows = await connection.execute_fetchall(
-            # nosemgrep: sift-no-string-built-sql (the counts' own columns and table)
+            # nosemgrep: sift-no-string-built-sql
             f"SELECT c.kind, c.object_id, {', '.join('c.' + one for one in numbers)}"  # noqa: S608
             f" FROM ({asked}) k JOIN {read_by} c ON c.kind = k.value WHERE c.user_id = :user",
             {"user": user, "kinds": _json(visibility_due.WITH_A_PAGE, every=how == "every")},
@@ -129,7 +124,6 @@ def _json(kinds: frozenset[str], *, every: bool) -> str:
 
 
 async def fresh(connection: Connection, user: str) -> Counts:
-    """The same numbers made from the reader's rows."""
     found: Counts = {}
     for name, counts in (await _rows(connection, _LIBRARY, user, 0)).items():
         found[("library", *name)] = counts
@@ -149,7 +143,6 @@ def _pairs() -> list[tuple[Counted, Counted]]:
 
 
 def _derived(found: Counts) -> Counts:
-    """The walls' totals and the partners, of counts just made."""
     totals: dict[tuple[str, ...], list[int]] = {}
     for name, (permitted, concealed, *_more) in found.items():
         of: list[tuple[str, ...]] = []
@@ -167,8 +160,6 @@ def _derived(found: Counts) -> Counts:
 async def apart(
     database: Database, user: str, *, every_way: bool = False
 ) -> dict[tuple[str, ...], tuple[object, object]]:
-    """What is read beside what the rows say, for everything where the two differ; `every_way`
-    also as a statement naming its kind by a value reads it."""
     async with database.write() as connection:
         said, true = await read(connection, user), await fresh(connection, user)
         valued = await by_value(connection, user) if every_way else {}

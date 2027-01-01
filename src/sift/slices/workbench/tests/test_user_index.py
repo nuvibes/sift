@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting a User finds that User's rows of the history by an index, not by reading every row."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ _PLAN = "EXPLAIN QUERY PLAN DELETE FROM users WHERE id = ?"
 
 
 async def _plan(db: Database) -> list[str]:
-    # On the writer: EXPLAIN on a pooled reader keeps the schema that reader last loaded.
     async with db.write() as connection:
         cursor = await connection.execute(_PLAN, ("someone",))
         return [str(row[3]) for row in await cursor.fetchall()]

@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An all-column read of a table whose columns sit in another order in an older library is looked at.
-
-A column an existing library gains by `ALTER TABLE` lands at the end of its table, while a new
-library's CREATE names it where it reads best. The tests run on new libraries and people run
-libraries brought forward, so a `SELECT *` whose row is read by position would pass every test and
-read the wrong column in a library made by an earlier release.
-
-For each release kept beside the upgrade test, this brings its library forward and finds the tables
-whose column order differs from a new library's. Every `SELECT * FROM` such a table in the product
-must be counted in `BY_NAME`, where an entry means a person read what is done with its rows and
-found them read by name.
-
-This forces the look; it does not replace it. Nothing here follows a row to the code that reads it.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.db import Database
 from tests.integration.test_a_library_from_the_last_release_comes_forward import (
     RELEASED,
@@ -34,9 +20,7 @@ pytestmark = pytest.mark.gate
 
 SOURCE = Path(__file__).parents[2] / "src" / "sift"
 
-#: (file, table): how many all-column reads of the table the file holds, each read by name.
 BY_NAME: dict[tuple[str, str], int] = {
-    # `_decision` makes a mapping of the row and takes each field by its name.
     ("slices/workbench/store.py", "workbench_decisions"): 2,
 }
 
@@ -44,7 +28,6 @@ _ALL_COLUMNS = re.compile(r"SELECT\s+(?:\w+\.)?\*\s+FROM\s+(\w+)", re.IGNORECASE
 
 
 def all_column_reads(source: Path = SOURCE) -> Counter[tuple[str, str]]:
-    """Every `SELECT * FROM table` in the product, counted by file and table."""
     found: Counter[tuple[str, str]] = Counter()
     for path in sorted(source.rglob("*.py")):
         inside = path.relative_to(source)
@@ -84,7 +67,6 @@ async def _booted(path: Path) -> dict[str, list[str]]:
 
 
 def reordered(new: dict[str, list[str]], older: dict[str, list[str]]) -> set[str]:
-    """The tables both hold whose columns sit in another order."""
     return {table for table, columns in new.items() if older.get(table, columns) != columns}
 
 

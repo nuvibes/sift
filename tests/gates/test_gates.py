@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asserts each CI gate rejects a planted violation.
-
-A check that cannot fail is worse than no check, because the green result is what stops
-anyone from looking. These tests exist so that loosening a rule breaks the build visibly.
-
-Violations are planted in a throwaway repo under tmp_path, never in this tree: a fake key
-committed here to prove the scanner works would be a fake key in the history forever, and
-the scanner would then fail every subsequent build.
-"""
 
 from __future__ import annotations
 
@@ -27,26 +18,14 @@ from tests.gates import posix_bash
 pytestmark = pytest.mark.gate
 
 REPO = Path(__file__).resolve().parents[2]
-# Both layouts. A virtual environment puts its executables in `bin/` on POSIX and in `Scripts/` on
-# Windows, with an `.exe` on the end, and naming only the POSIX one would make this gate SKIP on the
-# platform Sift ships on, with semgrep installed. A skipped gate reads exactly like a passing one in
-# the summary, which is what `_require` says in its own docstring.
 VENV_BIN = REPO / ".venv" / ("Scripts" if sys.platform == "win32" else "bin")
 TOOL_SUFFIX = ".exe" if sys.platform == "win32" else ""
 
 
-# UTF-8 AND `errors="replace"` ON EVERY ONE OF THESE, AND IT IS NOT TIDINESS.
-#
-# `text=True` alone decodes a subprocess's output with the LOCALE codec, which on Windows is cp1252.
-# semgrep's findings contain bytes cp1252 cannot decode, and when the decode fails, subprocess
-# swallows the error inside its reader thread and hands back `stdout=None`. The assertion then reads
-# None and dies with "argument of type 'NoneType' is not iterable", which says nothing at all about
-# the real cause, with semgrep installed and the rules working.
+# quirk: Python's text=True decodes as cp1252 on Windows, and a failed decode leaves stdout as None
 
 
 def _require(tool: str) -> str:
-    """Locate a tool. Skips locally if absent; in CI a missing tool is a failure, since a
-    skipped gate is indistinguishable from a passing one in the summary."""
     path = shutil.which(tool) or str(VENV_BIN / f"{tool}{TOOL_SUFFIX}")
     if not Path(path).exists():
         if os.environ.get("CI"):
@@ -77,9 +56,6 @@ def throwaway_repo(tmp_path: Path) -> Path:
     return repo
 
 
-# --- semgrep -----------------------------------------------------------------------
-
-
 def _venv_tool() -> ModuleType:
     spec = importlib.util.spec_from_file_location("venv_tool", REPO / "scripts" / "venv_tool.py")
     assert spec is not None and spec.loader is not None
@@ -89,7 +65,6 @@ def _venv_tool() -> ModuleType:
 
 
 def test_every_checkout_runs_the_one_copy_of_a_pinned_tool(tmp_path: Path) -> None:
-    """uv keeps an environment for each path a script is run from."""
     one_copy = _venv_tool().one_copy
     copies = []
     for checkout, version in (("a", b"1"), ("b", b"1"), ("c", b"2")):
@@ -106,8 +81,6 @@ def test_every_checkout_runs_the_one_copy_of_a_pinned_tool(tmp_path: Path) -> No
 
 
 def _semgrep() -> list[str]:
-    """semgrep by the route every runner of it takes: the pinned tool outside the lockfile, which
-    `scripts/venv_tool.py` runs through uv. Without uv this skips locally and fails in CI."""
     try:
         _venv_tool().find_uv()
     except SystemExit:
@@ -118,7 +91,6 @@ def _semgrep() -> list[str]:
 
 
 def test_semgrep_rules_fire_and_do_not_overfire() -> None:
-    """Every rule must catch its violation and stay quiet on the correct equivalent."""
     result = subprocess.run(
         [*_semgrep(), "--test", "--config", "semgrep/", "semgrep/", "--disable-version-check"],
         cwd=REPO,
@@ -133,7 +105,6 @@ def test_semgrep_rules_fire_and_do_not_overfire() -> None:
 
 
 def test_a_rule_file_that_never_ran_fails_the_self_test() -> None:
-    """`semgrep --test` exits 0 with every test passed and one rule file not run at all."""
     script = REPO / "scripts" / "tools" / "semgrep_pinned.py"
     spec = importlib.util.spec_from_file_location("semgrep_pinned", script)
     assert spec is not None and spec.loader is not None
@@ -201,8 +172,6 @@ def test_a_rule_file_that_never_ran_fails_the_self_test() -> None:
 def test_planted_violation_fails_the_scan(
     rule: str, filename: str, source: str, tmp_path: Path
 ) -> None:
-    """Separate from the rule self-tests above: this runs the same invocation CI runs, so it
-    also proves the rules are actually wired into the scan."""
     target = tmp_path / filename
     target.write_text(source, encoding="utf-8", newline="\n")
 
@@ -231,8 +200,6 @@ def test_planted_violation_fails_the_scan(
 def test_the_commit_scan_reads_the_files_named_and_skips_what_the_whole_scan_skips(
     throwaway_repo: Path,
 ) -> None:
-    """semgrep scans a target it is given by name even where `.semgrepignore` leaves it out, so the
-    hook's names must not reach it as targets."""
     _semgrep()
     shutil.copytree(REPO / "semgrep", throwaway_repo / "semgrep")
     (throwaway_repo / "scripts" / "tools").mkdir(parents=True)
@@ -265,18 +232,7 @@ def test_the_commit_scan_reads_the_files_named_and_skips_what_the_whole_scan_ski
     assert refused() == (1, {named, unnamed})
 
 
-# --- gitleaks ----------------------------------------------------------------------
-
-
 def test_gitleaks_catches_a_planted_key(throwaway_repo: Path) -> None:
-    # Assembled at runtime: a literal here would be a detectable secret in this repo's own
-    # history, and the scanner would then flag this file forever.
-    #
-    # AND IT MUST NOT END IN "EXAMPLE". The obvious choice is AWS's own documentation key, but
-    # gitleaks' aws-access-token rule carries an allowlist of `.+EXAMPLE$`, so from 8.21.2 onwards
-    # the scanner ignores it on purpose. Planting it would assert the gate catches the one key the
-    # gate is built to skip, and pass only on an older gitleaks (8.16.0 does not skip it). The rule
-    # also requires an entropy of 3, so the body has to look random rather than spell a word.
     fake_key = "AKIA" + "QYLPMN5HG7RT" + "K2WX"
     fake_secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY"
     gitleaks = _require("gitleaks")
@@ -336,16 +292,6 @@ def test_gitleaks_catches_a_planted_cookie_jar(throwaway_repo: Path) -> None:
 def test_gitleaks_reads_an_address_in_text_and_not_in_a_lockfile_or_a_picture(
     throwaway_repo: Path, tmp_path: Path
 ) -> None:
-    """What the history scan reports, read the way every scan here reads: through git.
-
-    An address in an ordinary text file is reported; that is the known positive, without which an
-    empty report would pass. gitleaks' own defaults leave every `package-lock.json` unread (npm
-    writes a maintainer's address into a deprecation notice word for word), and git hands the scan
-    no binary file, so a Site icon's pixels are never read either. Asked through git, the answer is
-    the same on every system; a scan of a bare folder names paths with the system's separator, and
-    the defaults' lockfile rule matches only a forward slash. Assembled at runtime, so this file
-    holds no address to be flagged.
-    """
     import json
 
     gitleaks = _require("gitleaks")
@@ -417,9 +363,6 @@ def test_gitleaks_is_clean_on_the_history() -> None:
     assert result.returncode == 0, f"gitleaks found a secret in the history:\n{result.stdout}"
 
 
-# --- repo hygiene ------------------------------------------------------------------
-
-
 def _install(repo: Path, script: str) -> None:
     (repo / "scripts").mkdir(exist_ok=True)
     shutil.copy(REPO / "scripts" / script, repo / "scripts" / script)
@@ -428,11 +371,6 @@ def _install(repo: Path, script: str) -> None:
 
 def _install_hygiene(repo: Path) -> None:
     _install(repo, "check_repo_hygiene.sh")
-    # `newline` throughout this file, and it is not decoration: text mode on Windows turns
-    # every \n into \r\n, so a fixture standing in for repository content came out with a
-    # line ending the repository does not use. The rule that reads the working tree then
-    # fires on the fixture rather than on what the test planted, and the test passes for the
-    # wrong reason, or, for one asserting a clean run, cannot pass at all.
     (repo / ".gitignore").write_text(".env\ncookies/\n", encoding="utf-8", newline="\n")
 
 
@@ -446,8 +384,6 @@ def _install_hygiene(repo: Path) -> None:
     ),
 )
 def test_hygiene_catches_escaping_symlink(throwaway_repo: Path) -> None:
-    # A symlink commits as a pointer, so content scanners see nothing, but it resolves for
-    # anyone who clones it.
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "private").symlink_to("../../elsewhere")
     _git(throwaway_repo, "add", "-A")
@@ -516,8 +452,6 @@ def test_hygiene_catches_a_forced_secret_shaped_file(throwaway_repo: Path, plant
 
 
 def test_gitleaks_skips_the_same_folders_whichever_separator_a_path_has() -> None:
-    """A scan on Windows reports paths with backslashes, and an ignore path written for one
-    separator skips nothing there."""
     import re
     import tomllib
 
@@ -543,11 +477,6 @@ def test_hygiene_passes_on_the_tree() -> None:
 
 
 def _plant(repo: Path, line: str) -> None:
-    """One tracked source file carrying `line`, and otherwise beyond reproach.
-
-    The licence header matters: without it the script fails on the missing header instead, and a
-    test asserting only "it failed" then passes without the rule under test ever firing.
-    """
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "thing.py").write_text(
         f"# SPDX-License-Identifier: AGPL-3.0-or-later\n{line}\n",
@@ -558,12 +487,6 @@ def _plant(repo: Path, line: str) -> None:
 
 
 def test_hygiene_catches_a_source_file_that_reads_as_binary(throwaway_repo: Path) -> None:
-    """A NUL byte anywhere in a text source file makes it binary to every check that skips
-    binaries, as the ASCII rule does so that fonts and media fixtures are skipped.
-
-    A component using one as a stand-in value would otherwise stop being read by that rule and
-    read as passing it, so "a source file has no NUL bytes" is a check rather than an assumption.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "src").mkdir(exist_ok=True)
     (throwaway_repo / "src" / "thing.py").write_bytes(
@@ -587,15 +510,6 @@ def test_hygiene_catches_a_source_file_that_reads_as_binary(throwaway_repo: Path
 def test_hygiene_catches_a_tracked_file_that_carries_crlf_in_the_working_tree(
     throwaway_repo: Path,
 ) -> None:
-    """`.gitattributes` promises LF and delivers it on the way IN, which is the half that hides
-    this: a file written with CRLF is normalised as it is committed, so the committed content is
-    right and git reports no diff while the copy on disk is wrong.
-
-    A build step that regenerates a file with CRLF does it on every single run. What it costs: a
-    shell script with CRLF is a "bad
-    interpreter" error naming the wrong problem, and every affected file reads as modified for
-    ever, which is how a real change goes unnoticed in a status listing.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "notes.md").write_bytes(b"one\r\ntwo\r\n")
     _git(throwaway_repo, "add", "-A")
@@ -615,8 +529,6 @@ def test_hygiene_catches_a_tracked_file_that_carries_crlf_in_the_working_tree(
 
 
 def test_hygiene_accepts_a_working_tree_that_is_lf(throwaway_repo: Path) -> None:
-    """The known positive for the one above. Without it the rule could be matching everything, or
-    nothing, and the test beside it would pass either way."""
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "notes.md").write_bytes(b"one\ntwo\n")
     _git(throwaway_repo, "add", "-A")
@@ -636,13 +548,6 @@ def test_hygiene_accepts_a_working_tree_that_is_lf(throwaway_repo: Path) -> None
 def test_hygiene_reads_a_file_at_the_root_and_not_only_a_list_of_directories(
     throwaway_repo: Path,
 ) -> None:
-    """The rule reads the repository root as well as the source directories.
-
-    Everything the other tests here plant goes in `src/`, so all of them would pass while a line in
-    `.gitattributes` named a file that is not here. This plants at the root instead: what it proves
-    is not the rule, which is proved next door, but the sweep: a check that names the places it
-    looks is a check somebody has to remember to extend.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / ".gitattributes").write_text(
         "# See missing-guide.md for the reasoning.\n* text=auto eol=lf\n",
@@ -665,13 +570,6 @@ def test_hygiene_reads_a_file_at_the_root_and_not_only_a_list_of_directories(
 
 
 def test_hygiene_catches_a_source_file_that_was_never_added(throwaway_repo: Path) -> None:
-    """A file nothing tracks is a file no check in the repository can read.
-
-    Every other rule in that script reads the index, and so does nearly every gate here. A source
-    file that was written and never added therefore passes all of them by being absent, and the
-    summary cannot tell that apart from passing: a count of files read never mentions the ones that
-    were not there, a gate's own test module included.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "src").mkdir()
     (throwaway_repo / "src" / "forgotten.py").write_text(
@@ -696,12 +594,6 @@ def test_hygiene_catches_a_source_file_that_was_never_added(throwaway_repo: Path
 def test_hygiene_accepts_a_tree_where_everything_written_is_also_added(
     throwaway_repo: Path,
 ) -> None:
-    """The known positive for the one above, and it is the half that can rot quietly.
-
-    A rule that reads an empty listing as a clean tree passes for two different reasons, and only
-    one of them is the tree being clean. This plants the same file and adds it: the rule has to say
-    so in as many words, which it cannot do if the listing it reads never had anything in it.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "src").mkdir()
     (throwaway_repo / "src" / "remembered.py").write_text(
@@ -723,13 +615,6 @@ def test_hygiene_accepts_a_tree_where_everything_written_is_also_added(
 
 
 def test_hygiene_accepts_a_file_the_ignore_rules_cover(throwaway_repo: Path) -> None:
-    """The rule asks the ignore rules rather than carrying a list of what is generated.
-
-    Without this, the honest reading of the rule above is "every file must be added", which would
-    make it unusable the first time a build wrote anything. What is refused is a file that is
-    neither tracked nor ignored. That is the whole of the claim, and this is the half of it the
-    test above cannot show.
-    """
     _install_hygiene(throwaway_repo)
     ignores = throwaway_repo / ".gitignore"
     ignores.write_text(
@@ -779,7 +664,6 @@ def test_hygiene_catches_a_missing_wrong_or_late_licence_header(throwaway_repo: 
 
 
 def test_hygiene_catches_a_planted_emoji(throwaway_repo: Path) -> None:
-    """The tree is ASCII: an emoji in a source file is refused."""
     _install_hygiene(throwaway_repo)
     _plant(throwaway_repo, "# A rocket: \U0001f680")
 
@@ -797,10 +681,6 @@ def test_hygiene_catches_a_planted_emoji(throwaway_repo: Path) -> None:
 
 
 def test_hygiene_catches_a_md_file_the_repository_does_not_hold(throwaway_repo: Path) -> None:
-    """A comment pointing at a .md file that is not in the tree is a dead reference.
-
-    The rule asks the index whether the file is there.
-    """
     _install_hygiene(throwaway_repo)
     _plant(throwaway_repo, "# The reasoning is in missing-guide.md, see there.")
 
@@ -819,12 +699,6 @@ def test_hygiene_catches_a_md_file_the_repository_does_not_hold(throwaway_repo: 
 
 
 def test_hygiene_accepts_a_md_file_the_repository_holds(throwaway_repo: Path) -> None:
-    """The known negative, and it carries every shape the pattern has to leave alone.
-
-    A bare name and a path both resolve against the index, with or without a leading `./`. A URL's
-    last segment is another project's file and a `.chip.md` in a stylesheet is a class, so neither
-    is a token at all: a rule that fired on them would be answered by rewording correct text.
-    """
     _install_hygiene(throwaway_repo)
     (throwaway_repo / "docs").mkdir()
     (throwaway_repo / "docs" / "guide.md").write_text("A guide.\n", encoding="utf-8", newline="\n")
@@ -847,14 +721,10 @@ def test_hygiene_accepts_a_md_file_the_repository_holds(throwaway_repo: Path) ->
     assert "every .md file named is in the tree" in result.stdout, result.stdout
 
 
-# --- the dash -----------------------------------------------------------------------------------
-
-#: The dash the gate refuses. Every specimen below is built from it, so this file carries none.
 DASH = " -- "
 
 
 def _dash_gate() -> types.ModuleType:
-    """`scripts/check_display_dashes.py`, loaded by path: it is a hook script, not a package."""
     path = REPO / "scripts" / "check_display_dashes.py"
     spec = importlib.util.spec_from_file_location("_dash_gate", path)
     assert spec is not None and spec.loader is not None
@@ -863,7 +733,6 @@ def _dash_gate() -> types.ModuleType:
     return module
 
 
-#: One line per shape the gate refuses, each in a comment or a string where it reads as prose.
 REFUSED_SHAPES = {
     "between two words": f"# the row{DASH}once written{DASH}is read by nobody",
     "at the end of a line": "# a sentence carried onto the next line" + DASH.rstrip(),
@@ -871,8 +740,6 @@ REFUSED_SHAPES = {
     "before an escaped newline": 'MESSAGE = "a message wrapped here' + DASH.rstrip() + '\\n"',
 }
 
-#: Every named exemption, with a file that holds it: `(path, text)`. A name added to the gate
-#: without a specimen here fails `test_every_named_exemption_is_proved_by_a_specimen`.
 EXEMPT_SPECIMENS: dict[str, list[tuple[str, str]]] = {
     "sql-comment": [
         (
@@ -915,9 +782,6 @@ def test_every_shape_of_the_dash_is_refused(shape: str) -> None:
 
 
 def test_a_docstring_is_never_read_as_sql() -> None:
-    """A line opening with two hyphens is a SQL comment inside a statement and a wrapped dash
-    inside a docstring. Only the string it sits in can tell them apart, and a docstring naming
-    PRAGMA and JOIN is still prose."""
     text = (
         "def f() -> None:\n"
         '    """A docstring that names PRAGMA and JOIN and WHERE, and wraps its dash\n'
@@ -927,13 +791,11 @@ def test_a_docstring_is_never_read_as_sql() -> None:
 
 
 def test_a_sql_string_does_not_excuse_a_comment_beside_it() -> None:
-    """The exemption covers the statement's own text and stops at the string's end."""
     text = f'QUERY = "SELECT 1"  # a note{DASH}beside it\n'
     assert [line for line, _ in _dash_gate().file_dashes("src/thing.py", text)] == [1]
 
 
 def test_a_quoted_string_in_shell_is_prose_and_is_refused() -> None:
-    """End of options is only ever unquoted; a message in quotes is a sentence."""
     text = f'echo "uv not found{DASH}run uv sync"\n'
     assert [line for line, _ in _dash_gate().file_dashes("scripts/thing.sh", text)] == [1]
 
@@ -949,17 +811,12 @@ def test_every_exemption_lets_its_specimen_through(name: str, path: str, text: s
 
 
 def test_every_named_exemption_is_proved_by_a_specimen() -> None:
-    """A reason with nothing proving it lets through what nobody looked at."""
     gate = _dash_gate()
     assert set(EXEMPT_SPECIMENS) == set(gate.EXEMPTIONS)
     assert all(reason.strip() for reason in gate.EXEMPTIONS.values())
 
 
 def test_the_dash_gate_refuses_a_planted_dash_anywhere_in_the_tree(throwaway_repo: Path) -> None:
-    """The whole path: git's listing, every file in it, and a file written and not yet added.
-
-    The file that was never added is the known positive for the listing. A walk of the index alone
-    passes a new file until its first commit, and a new file is where a new dash is written."""
     _install(throwaway_repo, "check_display_dashes.py")
     _install(throwaway_repo, "named_files.py")
     (throwaway_repo / "tests" / "gates").mkdir(parents=True)

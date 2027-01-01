@@ -1,4 +1,3 @@
-/* Where a row of the search list takes you, and what is remembered of it. */
 import { describe, expect, it } from 'vitest';
 
 import type { Remembered, Row } from '$lib/search/search.svelte';
@@ -15,7 +14,6 @@ const recent = (kind: string, subject: string): Row => ({
 	remembered: { kind, subject, label: 'marram' } as Remembered
 });
 
-/** Where pressing the row would go, or null where it would not leave the page. */
 function goesTo(row: Row, token: string | null = null): string | null {
 	const place = placeOf(row, token);
 	return place && pageFor(place);

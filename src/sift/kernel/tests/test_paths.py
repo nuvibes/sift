@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shared path-confinement control: a path is proved inside its root, or it is refused."""
 
 from __future__ import annotations
 
@@ -86,7 +85,6 @@ def test_a_symlink_pointing_out_of_the_root_is_refused(tmp_path: Path) -> None:
 
 @POSIX_ONLY
 def test_a_path_that_will_not_resolve_is_refused(tmp_path: Path) -> None:
-    """Fail-closed: a symlink loop cannot be resolved, so it is an escape, not something to serve."""
     loop = tmp_path / "loop"
     os.symlink(loop, loop)
     with pytest.raises(PathEscape):
@@ -97,8 +95,6 @@ def test_a_path_that_will_not_resolve_is_refused(tmp_path: Path) -> None:
 def test_a_resolve_that_gives_up_and_hands_the_link_back_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A symlink loop handed back unresolved is refused: some Pythons return it rather than raise,
-    and the answer still being a symlink is the tell. Forced, whatever interpreter runs."""
     loop = tmp_path / "loop"
     os.symlink(loop, loop)
     real = long_paths.real_path
@@ -110,16 +106,11 @@ def test_a_resolve_that_gives_up_and_hands_the_link_back_is_refused(
 def test_a_resolve_that_hands_a_link_back_is_refused_on_any_platform(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same guard where no link can be built (Windows needs a privilege for one): following
-    a path never returns a symlink on success, so one coming back is refused whatever produced it."""
     handed_back = tmp_path / "loop"
     monkeypatch.setattr(os.path, "islink", lambda path: Path(path) == handed_back)
 
     with pytest.raises(PathEscape):
         confine(tmp_path, handed_back)
-
-
-# --- whether anything can be written here ------------------------------------------------------
 
 
 def test_an_ordinary_folder_is_writable(tmp_path: Path) -> None:
@@ -129,8 +120,6 @@ def test_an_ordinary_folder_is_writable(tmp_path: Path) -> None:
 
 @POSIX_ONLY
 def test_a_folder_this_account_may_not_write_in_is_not_writable(tmp_path: Path) -> None:
-    """A read-write filesystem is not permission to write: a handed-over folder's files can belong
-    to somebody else."""
     locked = tmp_path / "locked"
     locked.mkdir(mode=0o500)
     try:
@@ -151,7 +140,6 @@ def permission(folder: Path, *change: str) -> None:
 
 @pytest.fixture
 def refused_folder(tmp_path: Path) -> Iterator[Path]:
-    """A folder whose Windows permissions stop everyone adding a file to it."""
     folder = tmp_path / "refused"
     folder.mkdir()
     (folder / "clip.txt").write_text("x")
@@ -171,9 +159,6 @@ class _Privilege(ctypes.Structure):
 
 
 class _Token:
-    """This process's own Windows token: whether it is elevated, and its two privileges that open
-    any file for backup or restore."""
-
     BACKUP, RESTORE = "SeBackupPrivilege", "SeRestorePrivilege"
     ENABLED = 0x2
 
@@ -210,7 +195,6 @@ class _Token:
         return bytes(luid)
 
     def attributes(self, name: str) -> int | None:
-        """The privilege's attributes, or None where the token does not hold it."""
         PRIVILEGES = 3
         luid, held = self._luid(name), self._asked(PRIVILEGES)
         for at in range(4, 4 + 12 * int.from_bytes(held[:4], "little"), 12):
@@ -219,7 +203,6 @@ class _Token:
         return None
 
     def turn(self, name: str, *, on: bool) -> None:
-        """Turn a privilege the token already holds on or off; Windows grants none here."""
         luid = (ctypes.c_uint32 * 2).from_buffer_copy(self._luid(name))
         asked = _Privilege(1, luid, self.ENABLED if on else 0)
         assert self.api.AdjustTokenPrivileges(
@@ -244,7 +227,6 @@ def token_facts() -> str:
 
 @pytest.fixture
 def past_permissions() -> Iterator[None]:
-    """The backup and restore privileges on, where this process holds them."""
     with _Token() as token:
         before = {name: token.attributes(name) for name in (token.BACKUP, token.RESTORE)}
         if None in before.values():
@@ -264,7 +246,6 @@ def past_permissions() -> Iterator[None]:
 
 
 def really_creates(folder: Path, making: paths.Making) -> bool:
-    """Asks whether Windows lets this process create one in there, found by creating it."""
     new = folder / "created"
     try:
         if making == "file":
@@ -282,7 +263,6 @@ MAKINGS: tuple[paths.Making, ...] = ("file", "folder")
 
 
 def answers_as_a_real_write(folder: Path) -> None:
-    """Asked of the folder as it is, then with everyone stopped adding anything to it."""
     folder.mkdir()
     for making in MAKINGS:
         assert is_writable(folder, making=making) is True
@@ -308,8 +288,6 @@ def test_the_answer_is_the_one_a_real_write_gets(tmp_path: Path) -> None:
 def test_a_process_that_may_back_up_any_file_gets_the_answer_its_writes_get(
     tmp_path: Path,
 ) -> None:
-    """Those privileges pass a folder's permissions only for an open made for backup, which
-    creating a file is not."""
     answers_as_a_real_write(tmp_path / "asked")
 
 
@@ -330,8 +308,6 @@ def test_a_folder_windows_permissions_refuse_is_not_writable(refused_folder: Pat
 
 @WINDOWS_ONLY
 def test_a_folder_with_only_the_modify_permission_is_writable(tmp_path: Path) -> None:
-    """Modify gives no right to delete a folder's children, and a file there can still be
-    created, renamed and deleted."""
     folder = tmp_path / "modify"
     folder.mkdir()
     permission(folder, "/inheritance:r", "/grant", f"{EVERYONE}:(OI)(CI)(M)")
@@ -344,7 +320,6 @@ def test_a_folder_with_only_the_modify_permission_is_writable(tmp_path: Path) ->
 
 @WINDOWS_ONLY
 def test_the_read_only_attribute_does_not_make_a_folder_read_only(tmp_path: Path) -> None:
-    """Windows ignores the attribute on a folder: files can still be created in it."""
     folder = tmp_path / "marked"
     folder.mkdir()
     subprocess.run(["attrib", "+R", str(folder)], check=True, timeout=30)
@@ -358,7 +333,6 @@ def test_the_read_only_attribute_does_not_make_a_folder_read_only(tmp_path: Path
 def test_a_folder_the_disk_will_not_even_name_is_refused_as_kept_not_as_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows refuses the first look at a folder whose read and open are both denied."""
 
     def refuse(_path: str, *, strict: bool = False) -> str:
         raise PermissionError(13, "Access is denied")
@@ -404,8 +378,6 @@ def test_a_file_is_not_a_folder_to_write_in(tmp_path: Path) -> None:
 
 
 class _Call:
-    """One of ntdll's functions, which takes argument and return types like the real one."""
-
     def __init__(self, answer: Callable[..., int]) -> None:
         self.answer = answer
 
@@ -414,8 +386,6 @@ class _Call:
 
 
 class _Ntdll:
-    """Windows opening a folder, or refusing with a code."""
-
     def __init__(self, *, handle: int | None, code: int, reads_path: bool) -> None:
         self.asked: list[tuple[int, int]] = []
         self.closed: list[int | None] = []
@@ -462,7 +432,6 @@ def windows_answers(
 def test_a_folder_windows_opens_for_writing_is_writable_and_let_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A new folder is asked about with backup intent, as Windows creates one; a file is not."""
     ntdll = windows_answers(monkeypatch, handle=44)
     assert paths.writability(tmp_path) == "writable"
     assert paths.writability(tmp_path, making="folder") == "writable"
@@ -527,8 +496,6 @@ def test_a_drive_that_goes_silent_during_the_check_reads_as_silent(
 
 @pytest.mark.skipif(not WINDOWS, reason="a junction is a Windows reparse point")
 def test_a_junction_pointing_out_of_the_root_is_refused(tmp_path: Path) -> None:
-    """A Windows junction (`mklink /J`, no privilege needed) is refused: `is_symlink()` is False for
-    it, so the resolved-path-under-the-root check alone refuses it, which this proves."""
     root = tmp_path / "root"
     root.mkdir()
     outside = tmp_path / "outside"
@@ -543,7 +510,7 @@ def test_a_junction_pointing_out_of_the_root_is_refused(tmp_path: Path) -> None:
         check=False,
     )
     assert made.returncode == 0, made.stderr
-    assert link.is_symlink() is False  # the whole point: it does not look like a link
+    assert link.is_symlink() is False
 
     with pytest.raises(PathEscape):
         confine(root, link / "secret.txt")
@@ -552,8 +519,6 @@ def test_a_junction_pointing_out_of_the_root_is_refused(tmp_path: Path) -> None:
 def test_a_folder_the_filesystem_refuses_to_describe_is_not_writable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A mount the operating system describes as read-only answers read-only, at the seam, on every
-    platform."""
 
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise OSError(13, "Permission denied")
@@ -567,7 +532,6 @@ def test_a_folder_the_filesystem_refuses_to_describe_is_not_writable(
 
 
 def test_a_folder_that_is_not_there_reads_as_read_only(tmp_path: Path) -> None:
-    """Fail closed. Not being able to ask must never come back as "yes, go ahead"."""
     assert mount_is_readonly(tmp_path / "never-made") is True
     assert is_writable(tmp_path / "never-made") is False
 
@@ -575,7 +539,6 @@ def test_a_folder_that_is_not_there_reads_as_read_only(tmp_path: Path) -> None:
 def test_a_folder_that_is_not_there_is_told_apart_from_one_that_is_read_only(
     tmp_path: Path,
 ) -> None:
-    """A folder gone says so; it is still never writable."""
     assert paths.writability(tmp_path / "never-made") == "missing"
     assert paths.writability(tmp_path) == "writable"
 
@@ -583,8 +546,6 @@ def test_a_folder_that_is_not_there_is_told_apart_from_one_that_is_read_only(
 def test_a_volume_that_will_not_say_whether_it_is_read_only_is_not_writable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A folder that is here but whose volume did not answer reads as read-only, never as
-    writable; one that went silent while it was asked reads as silent."""
     monkeypatch.setattr(paths, "_volume_readonly", lambda _path: None)
     assert paths.writability(tmp_path) == "read_only"
     assert mount_is_readonly(tmp_path) is True
@@ -606,7 +567,6 @@ def test_a_read_only_volume_and_a_folder_this_account_may_not_write_are_told_apa
 
 
 def test_the_answer_is_about_the_filesystem_and_not_the_directory(tmp_path: Path) -> None:
-    """A subdirectory gets its mount's answer."""
     nested = tmp_path / "one" / "two"
     nested.mkdir(parents=True)
 
@@ -616,15 +576,12 @@ def test_the_answer_is_about_the_filesystem_and_not_the_directory(tmp_path: Path
 def test_a_link_check_that_cannot_be_answered_does_not_refuse_the_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Failing to ask whether the resolved path is still a link is not an escape: a folder gone
-    between the calls refuses the question, and "cannot tell" is not "a link"."""
     inside = tmp_path / "clips"
 
     assert confine(tmp_path, inside) == tmp_path.resolve() / "clips"
 
 
 def test_two_folders_on_one_disk_are_one_filesystem(tmp_path: Path) -> None:
-    """What decides whether a move is a rename or a copy of every byte."""
     here = tmp_path / "a"
     there = tmp_path / "b"
     here.mkdir()
@@ -636,22 +593,14 @@ def test_two_folders_on_one_disk_are_one_filesystem(tmp_path: Path) -> None:
 def test_a_path_that_cannot_be_asked_is_treated_as_a_different_filesystem(
     tmp_path: Path,
 ) -> None:
-    """Fail closed: "same" would promise a rename that fails with EXDEV half-way, which is worse
-    than refusing a possible move."""
     assert same_filesystem(tmp_path, tmp_path / "was never there") is False
-
-
-# --- the arms this platform cannot reach on its own, driven through the flag that chooses
 
 
 def test_a_path_whose_link_status_cannot_be_read_is_still_confined(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Where the filesystem will not answer whether a handed-back path is a link, the containment
-    check alone decides."""
     inside = tmp_path / "inside"
     inside.mkdir()
-    # On the concrete class, because `Path` on a given platform is a subclass that defines its own.
     monkeypatch.setattr(
         type(inside), "is_symlink", lambda _self: (_ for _ in ()).throw(OSError("cannot say"))
     )
@@ -660,8 +609,6 @@ def test_a_path_whose_link_status_cannot_be_read_is_still_confined(
 
 
 def test_a_posix_filesystem_is_asked_through_statvfs(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The POSIX arm, on whichever platform this runs. `statvfs` is not in `os` on Windows, so it
-    is stood in for: what is being checked is that the read-only flag is what decides."""
     monkeypatch.setattr(paths, "_WINDOWS", False)
     monkeypatch.setattr(
         os,
@@ -680,8 +627,6 @@ def test_a_posix_filesystem_is_asked_through_statvfs(monkeypatch: pytest.MonkeyP
 def test_a_posix_filesystem_that_will_not_answer_reads_as_read_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Fail closed: withholding a capability is the safe wrong answer, and offering a write that
-    fails at the moment somebody needs it is the other one."""
     monkeypatch.setattr(paths, "_WINDOWS", False)
     monkeypatch.setattr(
         os,
@@ -696,7 +641,6 @@ def test_a_posix_filesystem_that_will_not_answer_reads_as_read_only(
 def test_a_volume_that_will_not_describe_itself_reads_as_read_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Windows arm fails closed when the volume cannot be named or described."""
     calls = {"volume": 1, "info": 1}
 
     class Kernel32:
@@ -707,8 +651,6 @@ def test_a_volume_that_will_not_describe_itself_reads_as_read_only(
             return calls["info"]
 
     monkeypatch.setattr(paths, "_WINDOWS", True)
-    # On the real `ctypes`, because the function imports it itself, which is what keeps the
-    # module importable on a platform that has no `WinDLL` at all.
     monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: Kernel32(), raising=False)
 
     calls["volume"] = 0
@@ -722,8 +664,6 @@ def test_a_volume_that_will_not_describe_itself_reads_as_read_only(
 def test_a_volume_question_that_raises_reads_as_read_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`ctypes.ArgumentError` is not a subclass of ValueError and a path holding a NUL byte raises
-    exactly that, so the guard lists what it means rather than what looks obvious."""
     monkeypatch.setattr(paths, "_WINDOWS", True)
     monkeypatch.setattr(
         ctypes,
@@ -738,8 +678,6 @@ def test_a_volume_question_that_raises_reads_as_read_only(
 def test_a_path_that_will_not_resolve_at_all_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`resolve` can fail rather than answer: a loop the filesystem gives up on, a name it will
-    not parse. Refused, because a path that cannot be resolved cannot be proved to be inside."""
     inside = tmp_path / "inside"
     inside.mkdir()
 
@@ -755,7 +693,6 @@ def test_a_path_that_will_not_resolve_at_all_is_refused(
 def test_a_resolve_that_gave_up_and_left_a_link_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A link `resolve` stopped at is refused even inside the root by every text check."""
     inside = tmp_path / "inside"
     inside.mkdir()
     monkeypatch.setattr(os.path, "islink", lambda _path: True)
@@ -765,8 +702,6 @@ def test_a_resolve_that_gave_up_and_left_a_link_is_refused(
 
 
 def test_absence_is_a_missing_file_and_not_a_share_that_is_off() -> None:
-    """Only a definite no is absence. A refusal is not, and on Windows neither is the class an
-    unplugged drive or a sleeping share raises, which is FileNotFoundError like a missing file."""
     assert paths.is_absence(FileNotFoundError(2, "No such file or directory"))
     assert not paths.is_absence(PermissionError(13, "Permission denied"))
     assert not paths.is_absence(OSError(5, "Input/output error"))
@@ -779,22 +714,16 @@ def test_absence_is_a_missing_file_and_not_a_share_that_is_off() -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows error codes")
 def test_path_not_found_under_an_answering_root_is_absence(tmp_path: Path) -> None:
-    """Windows raises "path not found" (3) both for an unplugged drive letter and for a file whose
-    folder is gone on a drive that is there. The root tells them apart: one that answers means the
-    folder went, which is absence; one that does not, or none to ask, keeps the careful reading,
-    or every file under a deleted folder would stay "present" for good."""
+    # quirk: Windows gives error 3 both for an unplugged drive letter and for a file whose folder is gone
     gone_folder = FileNotFoundError(2, "The system cannot find the path", "x", 3)
     assert paths.is_absence(gone_folder, under=tmp_path)
     assert not paths.is_absence(gone_folder, under=tmp_path / "unplugged")
     assert not paths.is_absence(gone_folder)
-    # A share that is off is never absence, whatever the root says.
     share_off = FileNotFoundError(2, "The network path was not found", "x", 53)
     assert not paths.is_absence(share_off, under=tmp_path)
 
 
 def test_a_folder_that_answers_is_here_and_one_that_is_gone_is_missing(tmp_path: Path) -> None:
-    """The two answers any disk can prove: the folder is there, or the place holding it answered
-    and it is not. A file where the folder was is the folder missing, not the folder here."""
     (tmp_path / "a-file").write_text("x")
 
     assert paths.presence(tmp_path) == "here"
@@ -806,8 +735,6 @@ def test_a_folder_that_answers_is_here_and_one_that_is_gone_is_missing(tmp_path:
 def test_a_share_that_did_not_answer_is_silent_never_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share that is off raises the same class as a missing folder; only its code differs. Read
-    as missing, the screen would tell somebody their folder is gone when it is their network."""
     folder = tmp_path / "share" / "Media"
     real_stat = os.stat
 
@@ -824,11 +751,6 @@ def test_a_share_that_did_not_answer_is_silent_never_missing(
 def test_without_codes_a_folder_is_missing_only_where_its_parent_answers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no code to tell a mount that went from a folder that went, the folder holding it has
-    to answer before its absence counts; a whole missing branch is silent.
-
-    The rule reads the error's shape, not the platform, so every error is handed over without a
-    code, as a platform that has none raises it: the same test on every platform."""
     real_stat = os.stat
 
     def without_codes(target: object, *args: object, **kwargs: object) -> os.stat_result:
@@ -841,9 +763,6 @@ def test_without_codes_a_folder_is_missing_only_where_its_parent_answers(
 
     assert paths.presence(tmp_path / "gone") == "missing"
     assert paths.presence(tmp_path / "no-branch" / "gone") == "silent"
-
-
-# --- deleting where nothing new may be made ----------------------------------------------------
 
 
 @WINDOWS_ONLY
@@ -894,7 +813,6 @@ def test_nothing_goes_from_a_disk_that_is_read_only_or_silent(
 def test_a_delete_is_asked_with_the_right_to_delete_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Of the link itself where it is one, and with backup intent, as a real delete asks."""
     ntdll = windows_answers(monkeypatch, handle=44)
     assert paths.may_delete(tmp_path / "clip.txt")
     assert ntdll.asked == [(0x10000, 0x204000)]

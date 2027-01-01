@@ -1,6 +1,3 @@
-/* Choosing an accent and the two fonts: what each choice saves, what a refusal puts back, and what
- * can be done with a saved color. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import {
@@ -22,7 +19,6 @@ vi.mock('$lib/settings-ui/settings', async (original) => ({
 	saveSettings: mocks.save
 }));
 
-/** The color of your own in force. */
 const CHOSEN = '#b4321e';
 const ROW = ['#1450c8', '#2864c8', '#3c78c8'];
 
@@ -58,7 +54,6 @@ async function pressButton(words: string) {
 	await settle();
 }
 
-/** Open a saved color's own menu, as a right-click on it does. */
 async function menuOf(colour: string) {
 	dots()
 		.find((one) => one.getAttribute('aria-label') === colour)
@@ -75,7 +70,6 @@ beforeEach(() => {
 	localStorage.clear();
 	theme.forget();
 	theme.follow({ [ACCENT_HEX_KEY]: CHOSEN });
-	/* A color is only painted against the grounds the stylesheet names. */
 	for (const ground of ['--p-bg', '--p-surface-3', '--p-surface-4']) {
 		document.documentElement.style.setProperty(ground, '#101216');
 	}

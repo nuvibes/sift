@@ -1,27 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ledger read back, and the vault applied to it.
-
-The thing being asserted is not that a permission check exists: it is that the check is the
-STORED VERDICT rather than the assumption every other history read makes. `history_of_asset` is
-unscoped and safe because its route resolved the file first; a feed over the whole install has no
-route and no subject, and an event about one file can name a second one nobody resolved.
-
-So every test here is about an event somebody must NOT be shown, and each one is a different way of
-not being shown it: the file is not theirs, the file is concealed from them, the file it names on
-the side is not theirs. The gate at the foot is the other half: it reads the statements and
-refuses one that does not join the verdict at all, because a read added later cannot be caught by
-a test that was written before it.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# REGISTERING THE TABLES THE RECORD OWNS, so a database built here has them. The same line, for the
-# same reason, as `test_history_ledger.py` beside it: the events live in the workbench slice's two
-# tables and nothing else in this file imports that slice. Without it the file passes in the suite,
-# where something else has imported the slice first, and fails on a missing table run on its own.
-# A suite that only passes in company reports the wrong thing to whoever runs one file.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.history_events import (
@@ -43,7 +25,6 @@ from sift.testing.fixtures import Actors, World, hide
 
 pytestmark = pytest.mark.unit
 
-#: The name the acts below recorded, and the one the person has now, which a line says.
 _PERSON_NAME, _NAMED_TODAY = "Ilva Brennan", "person"
 
 
@@ -53,7 +34,6 @@ async def _event(database: Database, **named: object) -> str:
 
 
 def _unlocked(viewer: Viewer) -> Viewer:
-    """The same user with the vault open, which is a fact about a session and not a permission."""
     return Viewer(id=viewer.id, role=viewer.role, show_hidden=True, concealment=viewer.concealment)
 
 
@@ -84,7 +64,6 @@ async def test_a_file_s_own_events_come_back_newest_first(
 async def test_an_event_about_a_file_the_user_may_not_see_is_not_shown(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The guest has no verdict row for it, so the event does not exist as far as they are told."""
     await _event(
         temp_db,
         actor=Actor.sift("folder"),
@@ -99,7 +78,6 @@ async def test_an_event_about_a_file_the_user_may_not_see_is_not_shown(
 async def test_a_concealed_file_s_events_are_gone_until_the_vault_is_open(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The same rule every wall applies, read off the same column. Absent, not greyed out."""
     await _event(
         temp_db,
         actor=Actor.sift("folder"),
@@ -115,12 +93,6 @@ async def test_a_concealed_file_s_events_are_gone_until_the_vault_is_open(
 async def test_an_event_naming_a_second_file_is_withheld_whole(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """THE reason this read needed a rule of its own.
-
-    A merge, a copy or a pass names more than one file, and the second one is the thing a history
-    can reveal that somebody is not entitled to know exists. The event is withheld rather than
-    trimmed: a sentence with one of its two files removed says something that did not happen.
-    """
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -139,7 +111,6 @@ async def test_an_event_naming_a_second_file_is_withheld_whole(
 async def test_an_event_whose_object_is_a_concealed_file_is_withheld_too(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The object is a file the event names as surely as a subject is."""
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -155,7 +126,6 @@ async def test_an_event_whose_object_is_a_concealed_file_is_withheld_too(
 async def test_an_event_naming_no_file_at_all_is_shown(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A person renamed names no file, so there is nothing for the verdict to refuse."""
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -188,10 +158,6 @@ async def test_an_entity_s_events_are_scoped_by_the_files_they_name(
 async def test_a_merge_is_on_the_page_of_the_person_who_was_KEPT(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The object side. A merge names the person who WENT as its subject and the one who was kept
-    as its object, so read from the subject side alone it would appear on the page of somebody who
-    no
-    longer exists and on no page at all for the person it actually happened to."""
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -210,8 +176,6 @@ async def test_a_merge_is_on_the_page_of_the_person_who_was_KEPT(
 async def test_a_file_chosen_as_a_cover_says_so_on_its_own_pane(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The same widening for a file: the person is the subject of choosing a cover and the still is
-    the object, so the file's own pane could not say it had been chosen as one."""
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -228,8 +192,6 @@ async def test_a_file_chosen_as_a_cover_says_so_on_its_own_pane(
 async def test_an_event_naming_one_thing_twice_is_one_row(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Both arms of the union match it. `UNION` folds the duplicate; `UNION ALL` would draw the
-    same act twice on one page, which reads as it having happened twice."""
     await _event(
         temp_db,
         actor=Actor.sift("faces"),
@@ -244,7 +206,6 @@ async def test_an_event_naming_one_thing_twice_is_one_row(
 async def test_the_whole_install_feed_filters_the_same_way_and_says_what_each_was_about(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The feed resolves nothing before it reads, which is what makes the filter load-bearing."""
     await _event(
         temp_db,
         actor=Actor.sift("folder"),
@@ -279,7 +240,6 @@ async def test_an_event_naming_a_folder_in_hidden_is_gone_until_hidden_is_open(
     named: str,
     as_object: bool,
 ) -> None:
-    """A folder is held by its own hide, by a folder above it and by its library folder."""
     thing = str(getattr(world, named))
     await _event(
         temp_db,
@@ -315,12 +275,6 @@ async def test_an_event_naming_a_folder_beside_one_in_hidden_stays(
 async def test_a_deleted_file_s_events_stay_for_an_admin_and_for_nobody_else(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """The one place this is looser than a wall, and the reason it has to be.
-
-    A deleted file has no verdict row for anybody, so a strict reading would hide exactly the
-    events the ledger was built to keep: what was removed, and when. An admin already sees the
-    whole library and learns nothing new; a guest is told nothing about a file that is gone.
-    """
     await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -336,9 +290,6 @@ async def test_a_deleted_file_s_events_stay_for_an_admin_and_for_nobody_else(
 async def test_a_subject_is_named_now_and_a_gone_one_by_the_name_stored(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """An older line says a thing by the name it has today, whether a name was stored with the event
-    or not, for every reader of `subjects_of`. One that has gone keeps the name stored; with none
-    stored it stays nameless, and the reader says it has gone."""
     event = await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -377,7 +328,6 @@ async def test_a_subject_is_named_now_and_a_gone_one_by_the_name_stored(
 async def test_a_line_names_its_object_today_and_a_rename_keeps_the_names_of_its_time(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """The rename's own line is where the older name is found."""
     linked = await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
@@ -421,18 +371,10 @@ async def test_a_page_past_the_end_is_empty_rather_than_an_error(
     )
 
     assert await events_recent(temp_db, actors.admin, limit=10, offset=50) == []
-    # And a limit nobody should be allowed to ask for is capped rather than refused.
     assert len(await events_recent(temp_db, actors.admin, limit=100_000)) == 1
 
 
 def test_every_read_of_the_ledger_joins_the_stored_verdict() -> None:
-    """The gate. A read added later cannot be caught by a test written before it.
-
-    It reads the statements rather than running them, for the reason the schema-shape pin is read
-    off a real database rather than parsed: the failure it guards is a NEW read, and a new read has
-    no test of its own by definition. Every statement in the module has to name `viewer_assets` and
-    bind the user asking, or it is a read that hands the whole record to whoever asks.
-    """
     for name, statement in (
         ("of_asset", _OF_ASSET),
         ("of_entity", _OF_ENTITY),

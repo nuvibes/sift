@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Settings > User Management > a User's "Show what they can see": one line for the files they
-	 * can see, the kinds shared with them with their counts, then what's restricted for them. Each
-	 * kind opens on its things. Read only: Edit sharing on a thing is the one way to change it. */
 	import { onMount } from 'svelte';
 	import { DataRow, DataRows, Empty, Problem } from '$lib/components/common';
 	import ShareDialog from '$lib/components/ShareDialog.svelte';
@@ -22,9 +19,7 @@
 	let granted = $state<Granted | null>(null);
 	let failed = $state(false);
 	let failure = $state<unknown>(null);
-	/* Which kind is open, under which heading: one at a time, as a row opens on the pane. */
 	let open = $state<string | null>(null);
-	/* Bumped after a share is written, so an open list reads again. */
 	let round = $state(0);
 
 	let sharing = $state<ShareTarget[]>([]);
@@ -39,7 +34,6 @@
 		}
 	}
 	onMount(() => void load());
-	/* A share or restrict made anywhere, or a file that came or went, is said on the library bell. */
 	whenChanged(libraryChanges, () => void applied());
 
 	interface KindRow {
@@ -164,7 +158,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* The kind's things, under the row that opened them. */
 	.things {
 		margin-block-start: var(--space-2);
 		white-space: normal;

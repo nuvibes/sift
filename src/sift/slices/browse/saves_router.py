@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Saving a file to a device, with no location in it, and the record of who saved what."""
 
 from __future__ import annotations
 
@@ -26,24 +25,18 @@ from sift.slices.browse.service import BrowseService
 router = APIRouter(tags=["browse"])
 
 
-#: The app setting that decides whether a guest may keep a copy. Read from the database on every
-#: request that needs it, never cached, never copied into a session.
 SAVE_TO_DEVICE_KEY = "guests.can_save_to_device"
 
 
-#: Where a copy of a file with its location taken out waits while it is sent to somebody's device:
-#: a folder of Sift's own cache, never beside the file in the library.
 OUTGOING_DIR_NAME = places.OUTGOING_FOLDER
 
 
 async def _guests_may_save(request: Request) -> bool:
-    """Read the capability, now, from the database."""
     value = await part_of(request, SETTINGS_HUB).get_app(SAVE_TO_DEVICE_KEY)
     return bool(value)
 
 
 def _refuse_cross_site(request: Request) -> None:
-    """Refuse a request another site sent the browser here to make."""
     if request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "that request didn't come from Sift")
 
@@ -68,8 +61,6 @@ async def save_to_device(
             status.HTTP_403_FORBIDDEN, "an admin has turned off saving files to your device"
         )
 
-    # The bytes are asked for BEFORE the save is recorded, and that ordering is load-bearing rather
-    # than a nicety.
     try:
         there = await lanes.ask(path, partial(os.path.isfile, system_path(path)))
     except lanes.StoppedAnswering:
@@ -77,8 +68,6 @@ async def save_to_device(
     if not there:
         raise _missing()
 
-    # A HEAD is the same question WITHOUT the bytes, which is what makes it the right thing for a
-    # client to ask before it claims a download happened.
     if request.method == "HEAD":
         try:
             await heard(path, lambda waited: places.places_in(HeardPath(path, waited)))
@@ -88,10 +77,7 @@ async def save_to_device(
             raise _missing() from None
         return FileResponse(system_path(path), media_type="application/octet-stream")
 
-    # THE COPY THAT LEAVES CARRIES NO LOCATION: where a picture was taken never leaves in anything
-    # Sift hands out.
     try:
-        # Given up only when the file's disk stops answering, never for how long the copy takes.
         outgoing = wiring.settings(request).cache_dir / OUTGOING_DIR_NAME
         unplaced = await heard(
             path, lambda waited: places_kept.kept_copy(HeardPath(path, waited), outgoing)
@@ -103,7 +89,6 @@ async def save_to_device(
 
     await service.record_save(viewer, asset_id)
     log.info("browse.saved_to_device", viewer_id=viewer.id, asset_id=asset_id)
-    # The name the file was imported under, not the name it happens to have on disk.
     asset = await access.open_asset(viewer, asset_id)
     filename = media_name((asset.original_filename if asset else None) or path.name, path)
     return FileResponse(
@@ -112,8 +97,6 @@ async def save_to_device(
 
 
 def _cannot_take_the_place_out() -> HTTPException:
-    """The refusal of a file whose location cannot be taken out, one sentence for the GET and the
-    HEAD that asks before it."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
         "Sift didn't save this file to your device, because it couldn't remove the file's"

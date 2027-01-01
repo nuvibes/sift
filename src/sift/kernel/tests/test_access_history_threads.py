@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's thread and a tag's thread, read over a library whose record holds each shape once.
-
-A receipt's payload is a string its queue wrote and a thread must draw whatever is in it; a link
-row with no moment borrows the act the record kept for it; a copy's carried attribution is said
-as the carry's receipt says it; and a tag's thread names what it was called when somebody merged
-another tag into it.
-"""
 
 from __future__ import annotations
 
@@ -13,8 +6,6 @@ import json
 
 import pytest
 
-# Imported for their side effect: registering the tables the record, the stash-boxes, the editing
-# feature, the moves, the watermarks and the downloads keep, so a kernel database has them.
 import sift.slices.download.schema
 import sift.slices.media_edit.schema
 import sift.slices.organize.schema
@@ -62,7 +53,6 @@ async def receipt(
     object_kind: str | None = None,
     object_id: str | None = None,
 ) -> None:
-    """A queue's receipt about one file, and what else it was about."""
     await database.execute(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
         " actor_kind, actor_id, object_kind, object_id)"
@@ -110,7 +100,6 @@ async def test_a_files_receipts_draw_whatever_their_payload_holds(
             title=f"Sift named person here, receipt {number}",
             payload=payload,
         )
-    # A receipt about a Photo Set that is there and one that has gone: the one there is named.
     await receipt(
         temp_db,
         "01HX0000000000000000001130",
@@ -129,7 +118,6 @@ async def test_a_files_receipts_draw_whatever_their_payload_holds(
         assert f"Sift named person in solo.mp4, receipt {number}" in lines
     linked = next(one for one in events if one.what.endswith("receipt 4"))
     assert {one.id for one in linked.links} == {world.solo, world.person}
-    # The receipt with a verb is worded from the record, and the Photo Set it names is linked.
     assert any(link.id == world.photo_set for one in events for link in one.links)
 
 
@@ -187,7 +175,6 @@ async def test_a_carried_attribution_is_said_as_its_receipt_says_it(
         object_kind="person",
         object_id=CARRIED,
     )
-    # A copy made from this file, whose own row still stands.
     await temp_db.execute(
         "INSERT INTO produced_files (id, asset_id, source_asset_id, operation, produced_at)"
         " VALUES ('p1', ?, ?, 'trim', ?)",
@@ -227,8 +214,6 @@ async def test_a_file_the_features_never_read_draws_none_of_their_lines(
     refused = await history_of_asset(temp_db, access, actors.admin, world.solo)
     assert [one.actor for one in refused if one.kind == "watermark"] == [Actor.SOMEBODY]
 
-    # A process that never registered these features has none of their tables, and the thread is
-    # drawn from what is there.
     await temp_db.execute("DROP TABLE watermark_refusals")
     await temp_db.execute("DROP TABLE watermark_reads")
     await temp_db.execute("DROP TABLE watermark_scans")
@@ -273,7 +258,6 @@ async def test_a_tags_thread_says_what_it_was_called_when_another_was_merged_int
                 object=Object(kind="tag", id=world.tag, name=name),
             )
             if name == "seaside":
-                # As a merge marks an act it brings over.
                 await connection.execute(
                     "INSERT INTO merged_lines (kind, thing_id, decision_id) VALUES ('tag', ?, ?)",
                     (MERGED_TAG, written),

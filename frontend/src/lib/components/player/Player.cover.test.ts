@@ -1,7 +1,3 @@
-/*
- * The player's answers off the ordinary path: a file the browser refuses, an ask that failed, the
- * sizes, a saved loop, a random file, and the presses made for it by a frame around it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import type { PlaybackPlan } from '$lib/player/playback';
@@ -118,7 +114,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** Every answer already on its way, and what it draws. */
 async function settled() {
 	for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
 	flushSync();

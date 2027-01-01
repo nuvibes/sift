@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How big a selection is, as the bar that counts it asks: summed over what the asker may see."""
 
 from __future__ import annotations
 
@@ -38,14 +37,12 @@ def test_an_admin_is_told_the_whole_size_of_what_is_picked(
     sign_in(client, "admin")
 
     assert _ask(client, [sized.shared, sized.private]) == {"size_bytes": 1024, "counted": 2}
-    # The same id twice is one file.
     assert _ask(client, [sized.shared, sized.shared]) == {"size_bytes": 1000, "counted": 1}
 
 
 def test_a_guest_is_told_the_size_of_only_what_they_may_see(
     client: TestClient, sized: Library
 ) -> None:
-    """The file not shared with them adds nothing, and reads exactly as an id that never was."""
     guest = sign_in(client, "guest")
     share(client, sized.shared, guest)
 
@@ -55,7 +52,6 @@ def test_a_guest_is_told_the_size_of_only_what_they_may_see(
 
 
 def test_a_file_with_no_size_is_left_out_of_the_count(client: TestClient, sized: Library) -> None:
-    """A file never measured is not a file of nought bytes: `counted` says the total is partial."""
     sign_in(client, "admin")
     write(db_path(client), [("UPDATE assets SET size_bytes = NULL WHERE id = ?", (sized.private,))])
 
@@ -64,7 +60,6 @@ def test_a_file_with_no_size_is_left_out_of_the_count(client: TestClient, sized:
 
 @pytest.fixture
 def placeholder(client: TestClient, sized: Library) -> Iterator[str]:
-    """An admin whose Hidden files are drawn as locked tiles, the vault shut."""
     user_id = sign_in(client, "admin")
     hide_for_caller(client, "asset", sized.private)
 
@@ -79,7 +74,6 @@ def placeholder(client: TestClient, sized: Library) -> Iterator[str]:
 def test_a_file_locked_in_hidden_is_neither_counted_nor_hinted_at(
     client: TestClient, sized: Library, placeholder: str
 ) -> None:
-    """Even drawn as a locked tile, its size would say something about it."""
     assert _ask(client, [sized.shared, sized.private]) == {"size_bytes": 1000, "counted": 1}
     assert _ask(client, [sized.private]) == _ask(client, [NEVER_EXISTED])
 

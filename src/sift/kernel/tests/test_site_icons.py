@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The site logos that ship with Sift: the pack agrees with itself, and the lookup cannot over-reach.
-
-Two different things are checked here and they fail in different ways.
-
-**The PACK** is data that was fetched once by a script and committed. Nothing re-derives it, so the
-only thing that can be wrong with it is that it disagrees with itself: a manifest entry with no
-picture, a picture nothing names, two entries fighting over one host. Each of those is silent: a
-Site simply goes on being drawn as a letter, or is drawn as somebody else's logo, and there is
-no failure anywhere to notice.
-
-**The LOOKUP** is code, and the thing it must never do is over-reach. A slug arrives off the wire on
-the icon route, so it must never become part of a path unless the manifest already named it; a host
-arrives off a row, so it must match its own site and nothing that merely looks like it.
-"""
 
 from __future__ import annotations
 
@@ -38,20 +24,12 @@ def _forget() -> None:
 
 @pytest.fixture(autouse=True)
 def _forget_the_cached_pack() -> Iterator[None]:
-    """The readers cache, because the pack cannot change while Sift runs. A test changes it.
-
-    Cleared before every case, so a case that fails part-way cannot leave a poisoned cache for
-    the next one, and after it, so the last case's invented pack is not what another file's test
-    reads through the real manifest in the same worker (the download art's creator scope read
-    an invented studio and no OnlyFans, in a whole-suite run only).
-    """
     _forget()
     yield
     _forget()
 
 
 def _pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, icons: list[dict[str, object]]) -> None:
-    """Stand a pack of invented sites up in a temporary directory and point the readers at it."""
     (tmp_path / "icons").mkdir(exist_ok=True)
     for entry in icons:
         (tmp_path / "icons" / f"{entry['slug']}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -67,12 +45,7 @@ A_PACK: list[dict[str, object]] = [
 
 
 class TestThePackAgreesWithItself:
-    """What ships is data, so the only fault it can have is an internal disagreement."""
-
     def test_every_entry_has_its_picture_and_every_picture_has_its_entry(self) -> None:
-        """Either half missing is invisible in use: a Site is drawn as a letter, exactly as it
-        was before the pack existed, and a picture nothing names is bytes in the repository that
-        nothing can ever serve."""
         named = {icon.slug for icon in site_icons.every()}
         on_disk = {one.stem for one in site_icons.ICONS_DIR.glob("*.png")}
 
@@ -80,9 +53,6 @@ class TestThePackAgreesWithItself:
         assert on_disk - named == set(), "pictures are shipped that the manifest does not name"
 
     def test_no_two_entries_claim_one_host_or_one_slug(self) -> None:
-        """A host claimed twice is decided by whichever entry the build script wrote first, which
-        is an arbitrary answer to "whose logo is this", and a slug twice is one file overwriting
-        the other while both entries go on naming it."""
         hosts = [host for icon in site_icons.every() for host in icon.hosts]
         slugs = [icon.slug for icon in site_icons.every()]
 
@@ -90,8 +60,6 @@ class TestThePackAgreesWithItself:
         assert len(slugs) == len(set(slugs)), "two entries claim one slug"
 
     def test_every_host_is_a_bare_lower_case_host(self) -> None:
-        """The lookup compares exactly, so a host written as a URL or in capitals is an entry that
-        can never match anything, and nothing would say so."""
         for icon in site_icons.every():
             for host in icon.hosts:
                 assert host == host.lower(), f"{icon.slug}: {host} is not lower case"
@@ -102,8 +70,6 @@ class TestThePackAgreesWithItself:
 def _withheld_pack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, withheld: list[dict[str, object]]
 ) -> None:
-    """`A_PACK`, with these entries withheld, and a file LEFT ON THE DISK for each of them, which
-    is the stale state a hand edit or an interrupted build could leave behind."""
     _pack(tmp_path, monkeypatch, A_PACK)
     manifest = tmp_path / "manifest.json"
     raw = json.loads(manifest.read_text(encoding="utf-8"))
@@ -120,9 +86,6 @@ A_WITHHELD: list[dict[str, object]] = [
 
 
 class TestAWithheldSiteHasNoPicture:
-    """A site the pack KNOWS and ships no picture for answers exactly as a site with no logo does:
-    a tile draws its first letter, a link its plain link glyph. Its hosts and names stay known."""
-
     def test_no_picture_no_tone_no_token_by_address_or_by_name(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -136,8 +99,6 @@ class TestAWithheldSiteHasNoPicture:
     def test_a_file_left_on_the_disk_is_never_served(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The allowlist is the SHIPPED entries: a withheld slug off the wire finds no path even
-        with its old picture still sitting in the directory."""
         _withheld_pack(tmp_path, monkeypatch, A_WITHHELD)
 
         assert (tmp_path / "icons" / "larkspur.png").is_file()
@@ -147,8 +108,6 @@ class TestAWithheldSiteHasNoPicture:
     def test_which_site_a_link_is_on_is_still_answered(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`slug_for` says WHICH site; `path_of` says whether it has a picture. A withheld site is
-        still that site."""
         _withheld_pack(tmp_path, monkeypatch, A_WITHHELD)
 
         assert site_icons.slug_for("https://larkspur.example/tour") == "larkspur"
@@ -157,8 +116,6 @@ class TestAWithheldSiteHasNoPicture:
     def test_a_withheld_name_is_not_matched_to_a_site_that_shares_it_as_an_alias(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A row called "Studio" is the link kind. Without the kind in the index, a shipped site
-        that happens to list the word as an alias would draw its logo beside it."""
         _pack(tmp_path, monkeypatch, [*A_PACK[:1], {**A_PACK[1], "aliases": ["Studio"]}])
         raw = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
         raw["withheld"] = A_WITHHELD
@@ -167,10 +124,6 @@ class TestAWithheldSiteHasNoPicture:
         assert site_icons.icon_for(None, "Studio") is None
 
 
-#: What the shipped pack must hold back, by slug, with the reason it gives. A real person's picture
-#: does not ship in a public repository; a drawn figure is not a mark that names a site; a link kind
-#: is not a site. A rebuild that brought one back as a picture (or as a generic glyph) is
-#: refused here.
 WITHHELD = {
     **dict.fromkeys(
         (
@@ -214,8 +167,6 @@ WITHHELD = {
 
 
 class TestTheShippedPackWithholds:
-    """The pack is a set of MARKS; what is not one ships no picture at all."""
-
     @pytest.mark.parametrize(("slug", "reason"), sorted(WITHHELD.items()))
     def test_the_entry_is_withheld_with_its_reason_and_no_picture(
         self, slug: str, reason: str
@@ -231,8 +182,6 @@ class TestTheShippedPackWithholds:
         assert site_icons.path_of(slug) is None
 
     def test_no_slug_or_host_is_both_shipped_and_withheld(self) -> None:
-        """One site on both lists is two answers to "does it have a picture", decided by which
-        list the index read first."""
         shipped = site_icons.every()
         held_back = site_icons.withheld()
 
@@ -249,9 +198,6 @@ class TestTheShippedPackWithholds:
 
 
 class TestASiteWhoseOwnIconsAreNotItsMark:
-    """Babepedia's icons are photographs and UViU's manifest serves its network's mark; each is
-    drawn with its own wordmark instead: never a glyph, never the site's own icons again."""
-
     @pytest.mark.parametrize(("slug", "picture"), [("babepedia", "picked"), ("uviu", "page logo")])
     def test_the_mark_is_the_wordmark_not_the_sites_own_icon(self, slug: str, picture: str) -> None:
         raw = json.loads(site_icons.MANIFEST.read_text(encoding="utf-8"))
@@ -270,8 +216,6 @@ TONED_PACK: list[dict[str, object]] = [
 
 
 class TestTheToneOfAMark:
-    """Each mark's tone as the build recorded it."""
-
     def test_each_recorded_tone_is_read(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -287,8 +231,6 @@ class TestTheToneOfAMark:
     def test_a_missing_or_unknown_tone_reads_as_colour(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """`colour` is the answer that changes nothing about how a mark is drawn, so it is the one
-        a pack written before tones existed (or with a word nobody taught this) gets."""
         _pack(tmp_path, monkeypatch, TONED_PACK)
 
         tones = {one.slug: one.tone for one in site_icons.every()}
@@ -302,8 +244,6 @@ class TestTheToneOfAMark:
 
 
 class TestFindingOne:
-    """By host, by name, and the answers it must refuse to give."""
-
     def test_a_host_finds_its_own_site(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -316,8 +256,6 @@ class TestFindingOne:
     def test_a_second_domain_finds_the_same_site(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """One site, two addresses, one logo. The manifest lists both rather than the lookup
-        guessing that two hosts sharing a word are one site."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert site_icons.slug_for("https://quill.example/") == "quillhouse"
@@ -325,9 +263,6 @@ class TestFindingOne:
     def test_a_look_alike_and_a_subdomain_find_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The match is an exact host, deliberately, and this is what that buys: nothing here can
-        be talked into drawing one site's logo beside another site's name. A subdomain finding
-        nothing is the accepted cost, and it is the safe direction: a letter rather than a lie."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert site_icons.slug_for("https://notquillhouse.example/") is None
@@ -337,8 +272,6 @@ class TestFindingOne:
     def test_a_name_finds_a_site_with_no_address(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The case that carries the pack. A Site made by a download has a name and nothing
-        else, so a host lookup alone would miss the sites a library has most of."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert site_icons.icon_for(None, "Marrowvale Studios") is not None
@@ -348,7 +281,6 @@ class TestFindingOne:
     def test_an_address_is_preferred_to_a_name(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Two sites can share a name and no two share a host, so the stronger key is asked first."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         found = site_icons.icon_for("https://quillhouse.example/", "Marrowvale Studios")
@@ -359,9 +291,6 @@ class TestFindingOne:
     def test_a_page_on_another_site_is_not_the_rows_address(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A stash-box can file a studio's links with its page on a database site first, so the
-        row's address is that page, and if the address won, the row would wear the DATABASE's
-        logo. A page is a page ON a site; the name decides."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         found = site_icons.icon_for(
@@ -373,7 +302,6 @@ class TestFindingOne:
     def test_a_page_with_no_name_to_go_by_draws_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Rather than the host's logo, which is exactly the lie above when the name is unknown."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert (
@@ -385,8 +313,6 @@ class TestFindingOne:
     def test_a_root_address_is_still_the_rows_address(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The front door, with or without a query string, is still the site's own address, and a
-        LINK on a page still finds the site it is on (`slug_for` answers that other question)."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert site_icons.is_a_sites_own("https://quillhouse.example/?ref=feed")
@@ -408,14 +334,9 @@ class TestFindingOne:
 
 
 class TestASiteThatWasCalledSomethingElse:
-    """A rename leaves rows behind under the old word. What the pack does about it is `_by_name`
-    for a site that merely spells its name two ways, and a second ENTRY where the old name is a
-    different mark. See the last case here."""
-
     def test_an_old_name_finds_the_picture(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The case this exists for: one site, one picture, and rows under either word."""
         _pack(
             tmp_path,
             monkeypatch,
@@ -431,13 +352,11 @@ class TestASiteThatWasCalledSomethingElse:
 
         assert site_icons.slug_for_name("Quillhouse") == "quillhouse"
         assert site_icons.slug_for_name("quillhaus") == "quillhouse"
-        # And by either domain, which is the half that has always worked.
         assert site_icons.slug_for("https://quillhaus.example/pictures") == "quillhouse"
 
     def test_a_name_beats_another_entrys_alias(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A site's own name is what it calls itself today, so it wins over somebody's old one."""
         _pack(
             tmp_path,
             monkeypatch,
@@ -461,21 +380,11 @@ class TestASiteThatWasCalledSomethingElse:
     def test_an_entry_with_no_aliases_reads_as_none(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The key is left out of most entries, and a missing key is not an empty one by accident."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert all(icon.aliases == () for icon in site_icons.every())
 
     def test_the_shipped_pack_draws_a_renamed_site_under_each_of_its_names(self) -> None:
-        """THE PACK ITSELF, not an invented one.
-
-        `Twitter` is an alias of X: X is one site with two addresses and one picture, and a Site
-        row still called Twitter is that site under its old name. The pack holds no entry of its
-        own for the old name (no bird), so the name index cannot beat the alias with it.
-
-        The ROWS are never folded by this: `slices/people/site_merge.py` is the only way two Sites
-        become one; a picture lookup only decides which mark a row is drawn with.
-        """
         by_slug = {icon.slug: icon for icon in site_icons.every()}
 
         assert by_slug["x"].name == "X"
@@ -490,15 +399,6 @@ class TestASiteThatWasCalledSomethingElse:
 
 
 class TestTheWordsTheStashBoxesUse:
-    """THE PACK ITSELF: a Site made from a stash-box link wears the box's word for the link KIND.
-
-    StashDB, FansDB and PMVStash each name a link by what it points at: "reddit user", "PMV Haven
-    video", "x.com (twitter)", and a Site row made from one carries that word. Each must draw the
-    site it is on. And the words that are kinds rather than sites ("Home", "Studio") are KNOWN as
-    kinds and draw no picture: a tile draws the row's first letter and a link its plain link
-    glyph.
-    """
-
     @pytest.mark.parametrize(
         ("word", "slug"),
         [
@@ -529,13 +429,10 @@ class TestTheWordsTheStashBoxesUse:
         assert site_icons.icon_for(None, word) is None
 
     def test_the_old_word_for_x_draws_x(self) -> None:
-        """`Twitter` alone is X's old name, so it draws X's mark like the boxes' spellings do."""
         assert site_icons.slug_for_name("Twitter") == "x"
 
 
 class TestWhatTheRouteMayAskFor:
-    """A slug arrives off the wire, so the manifest is the allowlist and not a starting point."""
-
     def test_a_slug_the_manifest_does_not_name_is_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -555,8 +452,6 @@ class TestWhatTheRouteMayAskFor:
     def test_a_slug_that_tries_to_leave_the_pack_is_nothing(
         self, asked: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Refused by never becoming a path at all, rather than by being turned into one and then
-        measured: there is no instant here at which a stranger's string is joined to a directory."""
         _pack(tmp_path, monkeypatch, A_PACK)
 
         assert site_icons.path_of(asked) is None
@@ -564,10 +459,6 @@ class TestWhatTheRouteMayAskFor:
     def test_a_picture_the_manifest_does_not_name_is_not_served(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The manifest is the allowlist, so a file it does not name is not reachable, which is
-        what makes the check a check rather than a spelling of `is_file`. A rebuild that dropped a
-        site leaves its picture behind, and a picture nothing declares is a picture nobody can say
-        where came from."""
         _pack(tmp_path, monkeypatch, A_PACK)
         (tmp_path / "icons" / "leftover.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
@@ -577,8 +468,6 @@ class TestWhatTheRouteMayAskFor:
     def test_a_named_slug_whose_picture_is_gone_is_nothing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A half-copied install. The answer is a miss, which every caller already draws a letter
-        for, rather than a path that is handed to a file response and fails there."""
         _pack(tmp_path, monkeypatch, A_PACK)
         (tmp_path / "icons" / "quillhouse.png").unlink()
 
@@ -586,8 +475,6 @@ class TestWhatTheRouteMayAskFor:
 
 
 class TestAPackThatIsNotThere:
-    """An install with no manifest is a Sift that looks like the one before this feature."""
-
     def test_a_missing_manifest_is_an_empty_pack(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -599,8 +486,6 @@ class TestAPackThatIsNotThere:
     def test_a_manifest_that_is_not_a_pack_is_an_empty_pack(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Refusing to start over a file that can be re-fetched would trade a wall of letters for
-        an application that does not open."""
         (tmp_path / "manifest.json").write_text("[not json", encoding="utf-8")
         monkeypatch.setattr(site_icons, "MANIFEST", tmp_path / "manifest.json")
 
@@ -609,7 +494,6 @@ class TestAPackThatIsNotThere:
     def test_an_entry_missing_its_slug_or_its_hosts_is_skipped(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """One bad line does not cost the other nine hundred."""
         (tmp_path / "manifest.json").write_text(
             json.dumps(
                 {
@@ -638,8 +522,6 @@ class TestAPackThatIsNotThere:
 
 
 class TestNamesFromAPackThatIsNotThere:
-    """The names are read from the same file as the pictures, and fail the same way: to nothing."""
-
     @pytest.mark.parametrize("contents", [None, "[not json"])
     def test_a_missing_or_garbled_manifest_names_no_site_and_no_label(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, contents: str | None
@@ -655,8 +537,6 @@ class TestNamesFromAPackThatIsNotThere:
     def test_an_entry_that_cannot_name_a_site_costs_only_itself(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A line that is not an entry, one with no name, and a missing site short of its host or
-        its name are each skipped; the good entry beside them is still read."""
         (tmp_path / "manifest.json").write_text(
             json.dumps(
                 {
@@ -684,13 +564,9 @@ class TestNamesFromAPackThatIsNotThere:
 
 
 class TestAPicturesToken:
-    """`token_of`: the name a shipped picture is served under, so a browser may keep it."""
-
     def test_the_token_is_the_release_and_a_digest_of_the_bytes(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The bytes because a new picture for the same site must not be answered by the old one
-        a browser kept; the release because a release may change how the same file is served."""
         monkeypatch.setattr(site_icons, "app_version", lambda: "9.9.9")
         one, two = tmp_path / "one.png", tmp_path / "two.png"
         one.write_bytes(b"\x89PNG one")
@@ -714,7 +590,6 @@ class TestAPicturesToken:
     def test_a_picture_that_cannot_be_read_gets_a_token_nothing_matches(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A listing is never failed over one unreadable logo; the file route answers it as a miss."""
         monkeypatch.setattr(site_icons, "app_version", lambda: "9.9.9")
 
         assert site_icons.token_of(tmp_path / "gone.png") == "9.9.9-unread"
@@ -731,13 +606,6 @@ class TestAPicturesToken:
 
 
 class TestWhatASiteIsCalled:
-    """`name_for` and `is_a_label`: the question a stash-box's addresses are filed by.
-
-    A box names the site beside each address with its word for the KIND of link ("Reddit User",
-    "Studio Profile"), and a Site made from that word is a label, not a site. The address's own
-    host is the fact, and this is Sift's name for it.
-    """
-
     _MANIFEST: ClassVar[dict[str, object]] = {
         "icons": [
             {
@@ -746,7 +614,6 @@ class TestWhatASiteIsCalled:
                 "hosts": ["quillhouse.example"],
                 "aliases": ["Quillhouse profile", "Quill House"],
             },
-            # A site known only by its name, sharing a word another entry has as an alias.
             {"slug": "marrow", "name": "Marrow", "hosts": []},
             {"slug": "vale", "name": "Vale", "hosts": ["vale.example"], "aliases": ["Marrow"]},
         ],
@@ -778,9 +645,7 @@ class TestWhatASiteIsCalled:
         [
             ("https://quillhouse.example/u/esme", "Quillhouse"),
             ("https://www.quillhouse.example/u/esme", "Quillhouse"),
-            # A page on a subdomain is that site: a name is not a picture (see `name_for`).
             ("https://profiles.quillhouse.example/esme", "Quillhouse"),
-            # A withheld site is a site; a site with no picture at all is one too.
             ("https://lantern.example/esme", "Lantern"),
             ("https://tidepool.example/esme", "Tidepool"),
         ],
@@ -791,10 +656,8 @@ class TestWhatASiteIsCalled:
     @pytest.mark.parametrize(
         "address",
         [
-            # A name that merely ENDS the same way is another site.
             "https://notquillhouse.example/esme",
             "https://esme.example.test/",
-            # A last label alone is nothing.
             "https://example/esme",
             "",
         ],
@@ -805,18 +668,14 @@ class TestWhatASiteIsCalled:
     @pytest.mark.parametrize(
         ("name", "label"),
         [
-            # The link kinds, under any spelling they carry.
             ("Studio Profile", True),
             ("studio page", True),
-            # An alias that is no site's own name: a box's word for a known site.
             ("Quillhouse profile", True),
             ("Quill House", True),
-            # A site's own name, even where another entry lists it as an alias, is a site.
             ("Marrow", False),
             ("Quillhouse", False),
             ("Lantern", False),
             ("Tidepool", False),
-            # A word the pack has never heard of is nobody's label.
             ("Clipvault", False),
             ("", False),
         ],
@@ -826,13 +685,8 @@ class TestWhatASiteIsCalled:
 
 
 class TestTheShippedPackNamesTheBoxWords:
-    """The real pack: three words stash-boxes file links under are labels, and the sites their
-    addresses are on have names. Twitter is X's old name, so it reads as a label for X."""
-
     @pytest.mark.parametrize(
         "word",
-        # `Twitter` is X's old name, an alias of X and no site's own name now, so an address a
-        # box files under it is filed under X, the name Sift gives the host.
         ["Reddit User", "Studio Profile", "Modeling Agency", "Home", "Eporner profile", "Twitter"],
     )
     def test_a_box_word_is_a_label(self, word: str) -> None:
@@ -855,8 +709,6 @@ class TestTheShippedPackNamesTheBoxWords:
 
 
 class TestAnIndexOfSites:
-    """A database of sites links every studio it lists, so its address is never the studio's."""
-
     @pytest.mark.parametrize(
         ("address", "index"),
         [
@@ -876,9 +728,6 @@ class TestAnIndexOfSites:
 
 
 class TestAPackThatAlreadyDrawsASiteWell:
-    """Asked before a stash-box is asked for a picture: a box's logo of a site the pack draws at
-    full quality is a request nobody would see the answer to."""
-
     def test_only_a_high_quality_picture_that_is_there_counts(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -1,6 +1,3 @@
-/* The four tiles about using Sift: where they stand on the board, what each card carries from its
- * block, how each draws (headline, heavy number, context, the fact sentence under them, then its
- * days, its shares or its rows), the quiet tile below the floor, and that each follows the period. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -70,7 +67,6 @@ function quiet(id: string, title: string): InsightsBlock {
 
 const MIN = 60_000;
 
-/* What the server answers for the ninety days of `test_use_figures`, word for word. */
 function season(scale = 1): InsightsBlock[] {
 	return [
 		voiced(
@@ -192,7 +188,6 @@ const useTiles = (tiles: Tile[]) => tiles.filter((one) => USE.includes(one.slot)
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 
-/* The number drawn as it settles, not counted up from nothing. */
 const was = motion.preference;
 beforeEach(() => {
 	motion.preference = 'reduce';
@@ -218,7 +213,6 @@ function draw(tile: Tile): HTMLElement {
 
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-/* The card's words in the order they stand: headline, number, its label, context, fact. */
 function words(root: HTMLElement): string[] {
 	return [...root.querySelectorAll('.headline, .number, .context, .said')].map(text);
 }

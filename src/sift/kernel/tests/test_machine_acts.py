@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An act on the computer running Sift, written into History: who asked, and from which device.
-
-Against a real database, because the line is a row of the record read back by the one builder the
-Settings feed says it with. Each verb is written and said once; the device's words are held to a
-name's shape before any line may say them.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +6,7 @@ import json
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the record)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import machine_acts
 from sift.kernel.access import Role
 from sift.kernel.access import sentences as say
@@ -23,7 +17,6 @@ from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
 
-#: Every act that changes the computer running Sift, and nothing else.
 ACTS = sorted(say.MACHINE_ACTS)
 
 

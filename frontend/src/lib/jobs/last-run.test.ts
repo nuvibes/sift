@@ -1,5 +1,3 @@
-/* A long run's last finished run, said from the record: the words, the hover, and both sources. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { exactly } from '$lib/shell/when';

@@ -1,9 +1,3 @@
-/*
- * Unnamed faces's small and discarded groups: chips on the tab line, reported through `ontools`,
- * the slot every panel shares. Pinned here is the panel's half: it reports them whenever there is
- * somewhere to lead, takes them back as it goes, and draws nothing at the list's head or foot. The
- * route's half (drawing what lands at the far end of the tab line) is pinned beside the route.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Snippet } from 'svelte';
 
@@ -13,7 +7,6 @@ import groupsSource from '../faces/FaceGroups.svelte?raw';
 import type { PagerProps } from '$lib/components/common/Pager.svelte';
 import { noServerAt } from '../../../test-setup';
 
-/* Left unanswered on purpose: the people list and how well each is known, read on the way past. */
 noServerAt(
 	'/api/people',
 	'/api/faces/references/strength',
@@ -43,8 +36,6 @@ vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false }
 }));
 
-/* The anchor is written with the router's `replaceState`; what it was handed is what the address
-   bar, and so the browser's Back, would carry. */
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	pushState: vi.fn(),
@@ -109,7 +100,6 @@ it('reports the chip to the tab line while there are small groups to open', asyn
 	await render('faces-to-name');
 
 	expect(reported.at(-1)).toBeTypeOf('function');
-	// And neither the list's head nor its foot draws anything.
 	expect(host.querySelector('.rest')).toBeNull();
 	expect(host.querySelector('.narrowing')).toBeNull();
 	expect(host.textContent).not.toContain('small groups');
@@ -168,17 +158,8 @@ it('takes the chips back as it goes', async () => {
 	expect(reported.at(-1)).toBeNull();
 });
 
-/*
- * The place kept on the way back.
- *
- * Opening a group from a later page of Unnamed faces and pressing the crumb or Back must return to
- * that page. The first group on screen is written as `from`, and the way back asks for the page
- * that group is on once: the landing answers from the rows it was handed (see `CardPaging.land`).
- */
-
 const LISTED = 135;
 
-/** The server's answer, with every group named after its place so `from` resolves as it does. */
 function listing(query: { limit: number; offset?: number; from?: string }) {
 	const offset = query.from ? Number(query.from.replace('g', '')) : (query.offset ?? 0);
 	const length = Math.max(0, Math.min(query.limit, LISTED - offset));
@@ -203,7 +184,6 @@ it('comes back to the page it was left on, asking once, with the pager saying wh
 
 	expect(mocks.toCheck.mock.calls.map((call) => call[0])).toEqual([{ limit: 24, from: 'g48' }]);
 	expect(mocks.toCheck.mock.calls[0][2]).toBe('group');
-	// The pager's own figure: "49-72 of 135", not "1-24".
 	expect(pagers.at(-1)).toMatchObject({ offset: 48, shown: 24, total: LISTED });
 	expect(host.textContent).not.toContain('g0');
 });
@@ -216,7 +196,6 @@ it('writes the first group on screen to the address, so Back and the crumb can f
 	for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 	flushSync();
 
-	// Asked by offset for the turn: an anchor is only how the FIRST page of a visit is found.
 	expect(mocks.toCheck.mock.calls.map((call) => call[0])).toEqual([
 		{ limit: 24, offset: 0 },
 		{ limit: 24, offset: 24 }
@@ -241,7 +220,6 @@ it('pages groups by a noun the empty pager can say: "No unnamed groups"', async 
 });
 
 it('measures the wall it hands its rows to, so a page is whole rows of it', () => {
-	/* The host pages, so the host measures: a fixed page under seven columns ends on a row of three. */
 	expect(panelSource).toContain("new CardPaging(PAGE, 'faces.unnamed')");
 	expect(panelSource).toContain('measure={paging.cards}');
 	expect(groupsSource).toContain('<CardWall cards={handed ? measure : paging.cards}>');

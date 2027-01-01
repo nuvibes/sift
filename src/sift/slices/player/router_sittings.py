@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sitting with a file, as the player reports it and the server records it, and the replay curve
-read back from the sittings."""
 
 from __future__ import annotations
 
@@ -40,20 +38,16 @@ router = APIRouter()
 log = get_logger(__name__)
 
 
-#: The longest one sitting may claim to have been, and so one slice of it: a day.
 _MAX_SITTING_MS = 24 * 60 * 60 * 1000
 
 _AN_ID = r"^[A-Za-z0-9_-]{1,64}$"
 
 _MOST_SEARCHED = 1000
 
-#: The most cells a Theater wall holds; a gate holds it to the wall's own number.
 MOST_THEATER_CELLS = 4
 
-#: The longest a cell's start may be and still be a figure: past it the cell was not starting.
 LONGEST_START_MS = 120_000
 
-#: The slowest and fastest speeds a sitting keeps: a bound on a browser.
 _SLOWEST = 0.0625
 _FASTEST = 16.0
 
@@ -69,52 +63,35 @@ class ViewReport(Wire):
     """What one sitting with one file consisted of: facts only; the server draws conclusions."""
 
     watch_ms: int = Field(default=0, ge=0, le=_MAX_SITTING_MS)
-    #: How much of this sitting was already reported, or None for the whole of it; zero is a
-    #: reported piece with no time. The view is counted on the piece that crosses the line.
     already_reported_ms: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
-    #: Where the playhead was when the sitting ended; the server decides what is stored.
     position_ms: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
-    #: The file played to its end, which a repeating clip's position cannot show.
     ended: bool = False
-    #: Which sitting this is a piece of, minted by the player and repeated, so pieces are one row.
     sitting: str | None = Field(default=None, max_length=64)
-    #: How many times the playhead was moved by hand during this piece.
     seeks: int = Field(default=0, ge=0, le=_MAX_SITTING_MS)
-    #: How long each slice was on screen, sparse, keyed by slice index; bounded by the slice count.
     heat: dict[str, int] = Field(default_factory=dict, max_length=HEAT_BUCKETS)
-    #: Which screen (`plays.Screen`); None is stored as NULL, never guessed.
     screen: Screen | None = None
     opened_from: OpenedFrom | None = None
     loop: str | None = Field(default=None, max_length=64)
     kept_filter: str | None = Field(default=None, max_length=64)
     theater_session: str | None = Field(default=None, max_length=64)
-    #: The id of the one thing the screen behind the panel was about.
     opened_from_id: str | None = Field(default=None, max_length=64, pattern=_AN_ID)
-    #: The search's words, used to find its record (`search_events`) and not kept.
     searched: str | None = Field(default=None, max_length=_MOST_SEARCHED)
     start_ms: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
     seek_log: list[SeekReport] | None = Field(default=None, max_length=MOST_SEEKS)
-    #: Time at each speed, keyed by rate ("1.5"); unreadable keys are dropped.
     speeds: dict[str, int] | None = Field(default=None, max_length=MOST_SPEEDS)
     fullscreen_ms: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
-    #: Every pass played to the end, where `ended` says only that one did.
     completions: int | None = Field(default=None, ge=0, le=_MAX_SITTING_MS)
     magnified: bool | None = None
-    #: A Theater cell's start, poster on screen to `playing`, on the sitting's first piece; a value
-    #: out of range is dropped, not refused, as the report comes from a closing page.
     started_ms: int | None = None
-    #: Which cell of the wall, from one.
     cell: int | None = None
 
 
-#: The kinds the column takes; another becomes NULL rather than refusing the sitting.
 _KINDS: frozenset[str] = frozenset(get_args(Kind))
 
 
 def _place_of(
     report: ViewReport, asset: Asset, client: Client, opened_from_id: str | None
 ) -> Place:
-    """Where this sitting happened; the kind and the client are read by the server."""
     kind = cast(Kind, asset.media_type) if asset.media_type in _KINDS else None
     return Place(
         screen=report.screen,
@@ -129,7 +106,6 @@ def _place_of(
     )
 
 
-#: The latest record of one typed search by one User.
 _LATEST_SEARCH = (
     "SELECT id FROM search_events WHERE user_id = ? AND kind = 'query' AND subject = ?"
     " ORDER BY id DESC LIMIT 1"
@@ -137,7 +113,6 @@ _LATEST_SEARCH = (
 
 
 async def _opened_from_id(database: Database, viewer: Viewer, report: ViewReport) -> str | None:
-    """The one thing the screen behind the file was about; a search is kept by its record."""
     if report.opened_from != "search":
         return report.opened_from_id
     words = " ".join((report.searched or "").split())
@@ -148,7 +123,6 @@ async def _opened_from_id(database: Database, viewer: Viewer, report: ViewReport
 
 
 def _inside_of(report: ViewReport) -> Inside:
-    """What happened inside this piece, with impossible speeds dropped rather than refused."""
     speeds: dict[float, int] | None = None
     if report.speeds is not None:
         speeds = {}
@@ -193,7 +167,6 @@ async def record_view(
     asset = await _open(access, viewer, asset_id)
     _log_cell_started(asset.id, report)
     resume_ms = await _resume_where(request, viewer.id, asset, report.position_ms)
-    # A view is counted on the crossing, so a sitting in two pieces is one view.
     before = report.already_reported_ms
     earned_already = before is not None and policy.counts_as_a_view(
         asset.media_type, asset.duration_ms, before
@@ -207,7 +180,6 @@ async def record_view(
             viewer.id,
             watch_ms=report.watch_ms,
             resume_ms=resume_ms,
-            # Either way of finishing: a repeating clip only says `ended`.
             completed=report.ended
             or policy.watched_to_the_end(asset.duration_ms, report.position_ms),
         )
@@ -217,7 +189,6 @@ async def record_view(
             viewer.id,
             watch_ms=report.watch_ms,
             resume_ms=resume_ms,
-            # The same two ways of finishing: the end often lands after the view was counted.
             completed=report.ended
             or policy.watched_to_the_end(asset.duration_ms, report.position_ms),
         )
@@ -226,10 +197,8 @@ async def record_view(
     if heat:
         await user_state.add_replay_heat(asset.id, viewer.id, heat)
 
-    # The sitting itself, kept whole and last; not while this User has paused their history.
     if not await keeps_history(part_of(request, SETTINGS_HUB), viewer.id):
         return Response(status_code=status.HTTP_204_NO_CONTENT)
-    # What the file carried is read only for a sitting's first piece, which alone writes it.
     first = report.sitting is None or not await sitting_is_here(
         database, viewer.id, asset.id, report.sitting
     )
@@ -257,7 +226,6 @@ async def record_view(
 
 
 def _log_cell_started(asset_id: str, report: ViewReport) -> None:
-    """One line per Theater cell's start, read for its spread; a figure out of range is none."""
     started, cell = report.started_ms, report.cell
     if report.screen != "theater" or started is None or cell is None:
         return
@@ -266,10 +234,6 @@ def _log_cell_started(asset_id: str, report: ViewReport) -> None:
 
 
 def _heat_from(reported: dict[str, int]) -> dict[int, int]:
-    """The replay map as slice indexes, unreadable entries dropped and values clamped to a day.
-
-    Dropped, not refused: a 422 to a closing page would lose the whole sitting.
-    """
     heat: dict[int, int] = {}
     for key, milliseconds in reported.items():
         try:
@@ -284,14 +248,11 @@ def _heat_from(reported: dict[str, int]) -> dict[int, int]:
 class ReplayCurve(Wire):
     """How much of each slice of a file this user has watched, as a normalised curve."""
 
-    #: One value per slice, 0 to 1; the tallest is 1.
     heat: list[float]
     buckets: int
-    #: Whether the curve says anything: a flat one invites a pattern that is not there.
     worth_drawing: bool
 
 
-#: How far above the average of played slices a peak must stand to be more than noise.
 _HEAT_WORTH_DRAWING = 1.25
 
 
@@ -309,12 +270,10 @@ async def replay_curve(
 
 
 def _curve_from(raw: list[int]) -> ReplayCurve:
-    """Milliseconds per slice as a normalised curve, and whether it says anything."""
     peak = max(raw, default=0)
     if peak <= 0:
         return ReplayCurve(heat=[0.0] * len(raw), buckets=len(raw), worth_drawing=False)
 
-    # Averaged over the played slices, so ten minutes of a film does not inflate every peak.
     played = [one for one in raw if one > 0]
     average = sum(played) / len(played)
     return ReplayCurve(
@@ -327,7 +286,6 @@ def _curve_from(raw: list[int]) -> ReplayCurve:
 async def _resume_where(
     request: Request, user_id: str, asset: Asset, position_ms: int | None
 ) -> int | None:
-    """Where this user would resume this asset under their two settings; off keeps none."""
     hub = part_of(request, SETTINGS_HUB)
     minimum_ms = await resume_minimum_ms(hub.get_user, user_id)
     return resume_point(asset.duration_ms, position_ms, minimum_ms=minimum_ms)

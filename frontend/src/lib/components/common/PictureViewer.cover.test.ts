@@ -1,4 +1,3 @@
-/* One picture over the whole screen: what magnifies it, what moves it, and what puts it away. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -11,7 +10,6 @@ let drawn: Record<string, unknown> | null = null;
 let props: { open: boolean; src: string; name: string };
 
 beforeEach(() => {
-	/* A picture 400 by 300 at fit, so a pan has an edge to stop at. */
 	vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockImplementation(function (
 		this: HTMLImageElement
 	) {

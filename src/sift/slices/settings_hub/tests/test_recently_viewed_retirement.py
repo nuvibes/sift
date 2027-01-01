@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v8 step: "Show recently viewed" is retired, and its stored answers go with it.
-
-The strip it governed was drawn on no screen anybody could open, so no answer to it was ever seen
-to take effect and there is nothing to carry across. A row that no declaration matches is the drift
-the registry exists to prevent, so the step forgets it, and leaves every other row alone.
-"""
 
 from __future__ import annotations
 
@@ -16,12 +10,9 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 7
 
-#: Written out, never imported: the code no longer names it anywhere.
 RETIRED = "appearance.show_recently_viewed"
-#: A neighbour on the same table, which the step must not touch.
 KEPT = "appearance.units"
 
 
@@ -42,7 +33,7 @@ async def _keys(database: Database) -> set[str]:
 
 
 def test_the_retired_key_is_declared_nowhere() -> None:
-    import sift.main  # noqa: F401 (settings register when their slice is imported)
+    import sift.main  # noqa: F401
 
     assert get_registered(KEPT) is not None, "the registry was not loaded, so this proves nothing"
     assert get_registered(RETIRED) is None

@@ -1,19 +1,4 @@
 <script lang="ts">
-	/*
-	 * INSIGHTS: what you viewed, organized and imported, for a day, a week, a month, a year or all
-	 * of it, as a board of tiles across the whole width.
-	 *
-	 * The server says every sentence and figure (`GET /api/insights`); the board lays them out as
-	 * tiles (`board/tiles.ts`) and composes nothing. The first screen holds the period whole: its
-	 * line, the time viewed with its bars, the top People, the top file, the Sites, the days, what
-	 * was imported and the visits; below it the families' tiles. The first screen's tiles stand as
-	 * skeletons before the answer lands, so nothing moves when it does, and a period changing keeps
-	 * the last tiles dimmed until the next are in.
-	 *
-	 * A period is a place: the tabs are links and the arrows move the address (`period`, `at`).
-	 * Every tile opens its table on Stats; beside Stats, a press opens this period's recap as its
-	 * deck of cards, or says there is none.
-	 */
 	import { goto } from '$app/navigation';
 	import { stillHere } from '$lib/shell/still-here';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -40,7 +25,6 @@
 
 	let { data }: { data: Place } = $props();
 
-	/* How many recaps the Recaps block names; every one is a link away. */
 	const RECAPS_NAMED = 6;
 
 	const read = new PeriodAnswer(() => data);
@@ -51,7 +35,6 @@
 	const loading = $derived(read.loading);
 
 	const tiles = $derived(answer ? tilesOf(answer) : skeletonOf(data.period));
-	/* The period's own files, the ground of the tiles about the whole period. */
 	const ground = $derived(
 		(answer?.blocks.find((block) => block.id === 'most_viewed')?.lists ?? [])
 			.flatMap((list) => list.rows.map((row) => row.cover ?? ''))
@@ -59,12 +42,9 @@
 	);
 	const statsAt = (block: string) => `${addressOf(data, STATS_PATH)}#${block}`;
 
-	/* The deck press's words: every period but All has a recap of its own, and today says so. */
 	const deck = $derived(data.period === 'all' ? null : DECK_WORDS[data.period]);
 	const see = $derived(deck && (answer?.today_is_live && deck.today ? deck.today : deck.see));
 
-	/* Why the deck press is dimmed on a phone: the list has been read and holds no recap of this
-	   period. A wide window's press says the same when it is pressed. */
 	const noDeck = $derived.by(() => {
 		if (!phoneWidth.yes || answer === null || deck === null || !recapShelf.loaded) return '';
 		return recapShelf.of(periodKey(answer.period, answer.from) ?? '') ? '' : deck.none;
@@ -72,7 +52,6 @@
 
 	const here = stillHere(() => addressOf(data, INSIGHTS_PATH));
 
-	/* The recap of the period answered, opened as its deck; where none was created, said why. */
 	async function openDeck(): Promise<void> {
 		if (answer === null || deck === null) return;
 		const asked = addressOf(data, INSIGHTS_PATH);

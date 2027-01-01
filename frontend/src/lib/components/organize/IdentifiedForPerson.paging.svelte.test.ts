@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * One person's faces past the first page: a tab opened from deep in the other starts at its top,
- * and the page asked for last is the one drawn. Picking by a long press, and the menu's answer
- * about the faces picked alone. The server's answers are faked.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteURL } from 'svelte/reactivity';
@@ -12,7 +7,6 @@ const at = vi.hoisted(() => ({ url: null as unknown as URL }));
 const server = vi.hoisted(() => ({
 	posted: [] as { path: string; body: unknown }[],
 	asked: [] as string[],
-	/** Held answers, by the place asked for. */
 	held: new Map<number, Promise<void>>()
 }));
 

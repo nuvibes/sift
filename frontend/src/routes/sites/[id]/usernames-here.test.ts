@@ -1,4 +1,3 @@
-/* The usernames on a Site's People tab, filed two ways. */
 import { describe, expect, it } from 'vitest';
 
 import type { Username } from '$lib/people/usernames.svelte';
@@ -54,8 +53,6 @@ describe("a Site's usernames, filed by person", () => {
 	});
 
 	it('gives a username with no person and something under it a card of its own', () => {
-		/* A username nobody has claimed has no person's card to stand under, so without its own
-		   filing its files would be on the Files tab and the username on no list at all. */
 		const filed = usernamesHere([
 			username({ id: 'u6', person_id: null, person_name: null, asset_count: 1 }),
 			username({ id: 'u7', person_id: null, person_name: null }),

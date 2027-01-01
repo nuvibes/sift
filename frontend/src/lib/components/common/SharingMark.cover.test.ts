@@ -1,4 +1,3 @@
-/* What each mark on a thing says, to somebody pointing at it and to a screen reader. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -22,7 +21,6 @@ function draw(props: ComponentProps<typeof SharingMark>): HTMLElement[] {
 	return [...document.querySelectorAll<HTMLElement>('.marks .mark')];
 }
 
-/** Points at a mark and reads what comes up beside it. */
 function saidOf(mark: HTMLElement): string {
 	mark.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
 	vi.advanceTimersByTime(2000);

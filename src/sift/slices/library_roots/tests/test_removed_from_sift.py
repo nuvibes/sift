@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a scan knows of files somebody removed from Sift: the same bytes stay out wherever they turn
-up unless Sift still holds them, and a removed picture of an archive that went away is listed again
-once the archive is back."""
 
 from __future__ import annotations
 
@@ -56,11 +53,8 @@ async def test_the_removed_bytes_stay_out_at_their_path_and_as_a_copy_sift_no_lo
 ) -> None:
     await service.remember_removed([RemovedFile(root.id, "old.mp4", 123, 1, "aaaa")])
 
-    # Back where it was removed from: out, even though a copy is still held elsewhere.
     assert await _left_out(service, root, "old.mp4", holder="asset-1") is True
-    # A copy somewhere else while Sift holds those bytes: it comes in.
     assert await _left_out(service, root, "copy.mp4", holder="asset-1") is False
-    # A copy somewhere else of bytes nobody holds: out, and written down at its own path.
     assert await _left_out(service, root, "moved/old.mp4", holder=None) is True
 
     assert await _rows(temp_db) == [("moved/old.mp4", 9, 1), ("old.mp4", 9, 1)]
@@ -69,7 +63,6 @@ async def test_the_removed_bytes_stay_out_at_their_path_and_as_a_copy_sift_no_lo
 async def test_a_copy_kept_out_says_which_file_it_was_only_where_every_match_does(
     service: LibraryService, root: Root, temp_db: Database
 ) -> None:
-    """Skipped asks by that file whose Hidden held it, and holds one it cannot tell of."""
     was = "SELECT asset_id FROM scan_rejections WHERE rel_path = ?"
     await service.remember_removed([RemovedFile(root.id, "a.mp4", 123, 1, "aaaa", "file-1")])
     assert await _left_out(service, root, "copy.mp4", holder=None) is True
@@ -96,7 +89,6 @@ async def test_a_removed_picture_is_listed_again_once_its_archive_is_back(
 ) -> None:
     inside = "set/shoot.zip/02.png"
     await service.remember_removed([RemovedFile(root.id, inside, 7, 0, "bbbb")])
-    # The archive went from disk: its removed picture is remembered, no longer listed.
     await service.forget_rejection(root_id=root.id, rel_path=inside)
     assert await _rows(temp_db) == [(inside, 0, 0)]
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file the disk keeps because another program has it open: the log names that program."""
 
 from __future__ import annotations
 
@@ -31,8 +30,6 @@ def _held() -> OSError:
 
 
 class _Asked:
-    """`who_holds` answering `holders`, with the files it was asked about."""
-
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.paths: list[Path] = []
         self.holders = _FFMPEG

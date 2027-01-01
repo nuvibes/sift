@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The newest file a viewer may see under each username: one seek per username, the same answer
-as ranking every file filed under them."""
 
 from __future__ import annotations
 
@@ -20,9 +18,8 @@ pytestmark = pytest.mark.integration
 
 
 def _ranked(where: str) -> str:
-    """Every file under the usernames ranked, the newest of each kept."""
     return (
-        assets._CTES  # noqa: S608 (module constants and named values only)
+        assets._CTES  # noqa: S608
         + "\nSELECT username_id, asset_id FROM ("
         + "\nSELECT filed.username_id AS username_id, a.id AS asset_id,"
         + "\n       ROW_NUMBER() OVER (PARTITION BY filed.username_id"
@@ -84,7 +81,6 @@ async def test_one_seek_per_username_answers_as_the_ranking_did(tmp_path: Path) 
                 _values(lib.admin, names, 1, new_bound),
             )
         ]
-        # Driven from the usernames asked about, each sought by its key: no file walked.
         assert plan[0].startswith("SCAN n VIRTUAL TABLE"), plan
         assert not [one for one in plan[1:] if one.startswith("SCAN")], plan
         searched = [one.split()[1] for one in plan if one.startswith("SEARCH")]
@@ -94,7 +90,6 @@ async def test_one_seek_per_username_answers_as_the_ranking_did(tmp_path: Path) 
 
 
 async def _steps(tmp_path: Path, files: int) -> int:
-    """The steps the seek takes for the ten most-filed usernames of a library of `files`."""
     lib = await fixture_library(files, 7, tmp_path / f"library-{files}.sqlite3")
     connection = sqlite3.connect(lib.path)
     try:
@@ -120,8 +115,6 @@ async def _steps(tmp_path: Path, files: int) -> int:
 
 
 async def test_the_seek_costs_the_same_at_four_times_the_library(tmp_path: Path) -> None:
-    """Each username's filings are read newest first by their index, so the seek stops at the
-    first file the viewer may see however many are filed there."""
     small = await _steps(tmp_path, 2_000)
     large = await _steps(tmp_path, 8_000)
     assert large <= small * 1.1, (small, large)

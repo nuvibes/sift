@@ -1,5 +1,3 @@
-/* The deep-link hunt: landing on a row and ringing it, every time. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const loading = vi.hoisted(() => ({ now: false }));
@@ -12,7 +10,6 @@ const { revealSetting, revealNamed, ROW_NOT_FOUND, explainAbsentRows, hiddenWhil
 	await import('./settings-anchor.svelte');
 const { byName, drilldown, filedUnder } = await import('./drilldown.svelte');
 
-/** A settings pane, as `SettingsPane` draws one: its body carries `section-body`. */
 function pane(): HTMLElement {
 	const body = document.createElement('div');
 	body.className = 'section-body';
@@ -44,7 +41,6 @@ describe('a row that is drawn late', () => {
 		loading.now = true;
 		const found = revealSetting('performance.repair_playback');
 
-		// Twenty seconds of a pane still waiting on its request: the hunt must not give up.
 		await vi.advanceTimersByTimeAsync(20_000);
 		loading.now = false;
 		const late = row('performance.repair_playback');
@@ -96,7 +92,6 @@ describe('a row that is never coming', () => {
 });
 
 describe('a row the pane pushes down as it goes on loading', () => {
-	/* On Performance the "Is Sift keeping up?" */
 	function movable(key: string): { target: HTMLElement; moveTo: (top: number) => void } {
 		const target = row(key);
 		let top = 100;
@@ -198,8 +193,6 @@ describe('a row the pane pushes down as it goes on loading', () => {
 
 describe('a row whose id a pointer on the pane being left also carries', () => {
 	it('is found on the section being opened, never the pointer left behind', async () => {
-		// "Change in Importing" on the Faces pane: the pointer row keeps the switch's id, and the
-		// Faces pane is still mounted when the hunt starts.
 		const leaving = pane();
 		leaving.dataset.section = 'faces';
 		const pointer = row('faces.enabled');
@@ -221,8 +214,6 @@ describe('a row whose id a pointer on the pane being left also carries', () => {
 });
 
 describe('a row the pane is deliberately not drawing', () => {
-	/* Save screenshots to is drawn only while Save is the answer, How often only while the
-	   backup runs on its own. */
 	it('rings the row that decides it and says why, never that it moved', async () => {
 		const body = pane();
 		const choice = row('playback.screenshot');
@@ -260,9 +251,6 @@ describe('a row the pane is deliberately not drawing', () => {
 		release();
 	});
 
-	/* Scanning all files again is drawn only while one runs, and the press that starts one is on
-	   Faces' More settings page: the row that decides it is opened from behind its sub-page the
-	   way the key's own would be, and the sentence is said once it is rung. */
 	it('opens the sub-page the deciding row is on, then rings it and says why', async () => {
 		const body = pane();
 		const why = 'Shown only while a scan runs.';
@@ -315,7 +303,6 @@ describe('a row the pane is deliberately not drawing', () => {
 });
 
 describe('a row whose choice is made in a menu', () => {
-	/* A task's When is chosen in the menu behind the chevron beside Run now. */
 	function rowWithDoor(key: string): { one: HTMLElement; door: HTMLButtonElement } {
 		const one = row(key);
 		const holder = document.createElement('div');
@@ -352,12 +339,10 @@ describe('a row whose choice is made in a menu', () => {
 		void revealSetting('tasks.backup.when');
 		await vi.advanceTimersByTimeAsync(100);
 		(one.scrollIntoView as ReturnType<typeof vi.fn>).mockClear();
-		// The pane goes on loading above the row, which moves: it is scrolled to again.
 		const shifted = vi.spyOn(one, 'getBoundingClientRect').mockReturnValue({ top: 400 } as DOMRect);
 		await vi.advanceTimersByTimeAsync(100);
 		expect(one.scrollIntoView).toHaveBeenCalled();
 
-		// The person presses a key: their own press ends the following.
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
 		(one.scrollIntoView as ReturnType<typeof vi.fn>).mockClear();
 		shifted.mockReturnValue({ top: 800 } as DOMRect);
@@ -396,10 +381,7 @@ describe('a row whose choice is made in a menu', () => {
 	});
 });
 
-/* A search result or a pasted path naming something with no key (the heading over a group, a
-   card) is looked for by its name where a pane writes names, and whatever hides it is opened. */
 describe('a thing with a name and no key', () => {
-	/** A group's heading as `SectionHeading` draws one: the words in an h2 inside its block. */
 	function heading(words: string): { block: HTMLElement; title: HTMLElement } {
 		const block = document.createElement('div');
 		block.className = 'section-heading';

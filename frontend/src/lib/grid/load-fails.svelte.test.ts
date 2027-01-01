@@ -1,11 +1,3 @@
-/*
- * What a page that could not be read leaves on screen.
- *
- * A page somebody asked for empties the wall and says why. A quiet catch-up that fails leaves the
- * page as it was, because nobody asked for it and a working page is worth more than a dropped poll.
- * A failure a newer question has already overtaken says nothing at all.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -35,7 +27,6 @@ function page(ids: string[]) {
 	};
 }
 
-/** A grid showing two files, read the ordinary way. */
 async function showing(): Promise<Grid> {
 	mocked.get.mockResolvedValueOnce(page(['a', 'b']) as never);
 	const grid = measured();

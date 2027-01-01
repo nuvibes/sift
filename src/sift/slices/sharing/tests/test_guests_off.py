@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning a guest's sign-in off reaches the sharing mark of every kind of thing that wears one."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def _found(answer: Any, thing: str) -> dict[str, Any]:
-    """The row of one thing, wherever the answer lists it."""
     rows = [answer] if "id" in answer else next(v for v in answer.values() if isinstance(v, list))
     return next(row for row in rows if row["id"] == thing)
 
@@ -71,7 +69,6 @@ def test_every_wall_says_it_while_the_guest_is_off_and_to_an_admin_only(
     assert said() == dict.fromkeys(walls, (True, False))
     _turn(client, guest, off=True)
     assert said() == dict.fromkeys(walls, (True, True))
-    # A rename answers with the row the screen swaps in, so its mark says the same.
     for wall, thing in (
         ("people", library.person),
         ("sites", reach.network),

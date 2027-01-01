@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The state of a piece of work is said in one of the decided words in the server's copy too.
-
-The client's half is `frontend/scripts/check_status_words.js`; both read `status_words` in
-`data/vocabulary.json` and judge a string the same way: its whole, or its first clause, with a
-count and its unit taken off. Held at zero.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +22,6 @@ _CLAUSE = re.compile(r"\s\u2014\s|,\s|:\s")
 
 
 def state_said(text: str) -> str:
-    """The state a string's first clause says, lower case; a bare word counts only capitalised."""
     clause = _CLAUSE.split(re.sub(r"\.$", "", text.strip()))[0]
     word = _COUNT.sub("", clause).strip()
     return "" if word == clause and not re.match(r"[A-Z]", word) else word.lower()

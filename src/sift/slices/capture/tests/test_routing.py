@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The drag-and-paste decision as a hand-written table, one row per thing a browser hands over:
-an image dragged from a tab, a file drop, a pasted link, a `blob:` URL."""
 
 from __future__ import annotations
 
@@ -8,20 +6,15 @@ import pytest
 
 from sift.slices.capture.pipeline import Route, route_capture, usable_source_url
 
-#: (name, url, has_bytes, expected route). `expected is None` means there was nothing to do.
 CASES = [
-    # A usable link always wins, even when bytes came with it: the bytes a drag carries are a
-    # thumbnail, the link fetches the original.
     ("url_and_bytes_prefers_url", "https://example.com/a/photo", True, Route.DOWNLOAD),
     ("url_only", "https://example.com/a/photo", False, Route.DOWNLOAD),
     ("http_is_usable", "http://example.com/a/photo", True, Route.DOWNLOAD),
-    # Bytes are the fallback: no link, or a link that is really the page's own in-memory bytes.
     ("bytes_only", None, True, Route.IMPORT),
     ("blob_url_falls_back_to_bytes", "blob:https://example.com/abc", True, Route.IMPORT),
     ("data_url_falls_back_to_bytes", "data:image/png;base64,AAAA", True, Route.IMPORT),
     ("local_file_url_falls_back_to_bytes", "file:///home/someone/pic.png", True, Route.IMPORT),
     ("empty_url_falls_back_to_bytes", "", True, Route.IMPORT),
-    # Nothing to do: an unusable URL with no bytes behind it, or nothing at all.
     ("blob_url_no_bytes", "blob:https://example.com/abc", False, None),
     ("nothing_at_all", None, False, None),
 ]
@@ -33,8 +26,6 @@ def test_route_capture(name: str, url: str | None, has_bytes: bool, expected: Ro
     assert route_capture(url=url, has_bytes=has_bytes) is expected
 
 
-#: (name, candidate, usable). Which strings Sift can go and fetch, and which are local bytes wearing
-#: a link.
 URL_CASES = [
     ("https", "https://example.com/x", True),
     ("http", "http://example.com/x", True),

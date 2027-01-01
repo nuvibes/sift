@@ -1,13 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE YEAR'S FIRST MONTH AGAINST ITS LAST, as two columns side by side: each the month's
-	 * name, what it was mostly, the files viewed most that month as pictures one over the other,
-	 * and its time split by kind as one standing bar, every part with its tooltip and its time. A
-	 * change of lead is seen before it is read.
-	 *
-	 * `rows` holds the first month's files and then the last month's, as many of each, so the two
-	 * columns stand level; with none, the bar takes the pictures' room.
-	 */
 	import { Avatar, HistorySentence, Tooltip } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
 	import { shares } from '$lib/components/charts/series';
@@ -142,7 +133,6 @@
 		color: var(--sift-accent-tint-1);
 	}
 
-	/* The month's files one over the other, sharing the column's room. */
 	.pictures {
 		display: grid;
 		flex: 1;
@@ -180,7 +170,6 @@
 		white-space: nowrap;
 	}
 
-	/* The month's time by kind, one band across the column; with no pictures, a column of its own. */
 	.bar {
 		display: flex;
 		flex: none;

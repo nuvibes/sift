@@ -1,11 +1,3 @@
-/* The account's own interface answers, read back and written through.
- *
- * One document, one request, and every key in it defaulting the way its absence should read. That
- * last part is what is actually worth a test: each of these keys was designed around WHICH WAY the
- * default falls, and a key that read as the wrong default while the one request was still in flight
- * would be a screen that changes its mind a moment after it is drawn.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const get = vi.fn(async () => ({ state: {} as Record<string, string> }));
@@ -75,8 +67,6 @@ describe('whether leaving the popout keeps the clip going', () => {
 
 describe('whether taking a face off a file asks first', () => {
 	it('asks before anything has been read, which is the safe direction', () => {
-		// A guard that reads as OFF while the one request is in flight is a guard somebody loses by
-		// opening the page quickly.
 		expect(faceRemovalConfirmSkipped()).toBe(false);
 	});
 

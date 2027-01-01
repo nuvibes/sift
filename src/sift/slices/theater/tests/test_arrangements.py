@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Saved walls: whose they are, and what a wall that does not add up is answered with.
-
-Two groups of test and they are testing different kinds of promise. The first is ordinary CRUD over
-HTTP. The second is the part that would be quiet if it broke: an id belonging to somebody else has
-to be answered exactly as an id that was never minted, or the answer itself says whether the row
-exists.
-"""
 
 from __future__ import annotations
 
@@ -50,13 +43,6 @@ def test_a_saved_wall_reads_back_exactly_as_it_was_sent(client: TestClient) -> N
 
 
 def test_a_cell_sent_without_a_shape_reads_back_as_dynamic(client: TestClient) -> None:
-    """The shape of a cell arrived after walls did, and an older client sends none.
-
-    `dynamic` is not a stand-in for a missing answer: it is the answer every wall saved before this
-    already had, because a cell took the shape of whatever it was playing. So the default is the
-    truth about those rows rather than a guess, and it comes back as a word the client can act on
-    instead of a null it would have to interpret.
-    """
     sign_in(client)
     without = cell("people:jane")
     del without["aspect"]
@@ -67,13 +53,6 @@ def test_a_cell_sent_without_a_shape_reads_back_as_dynamic(client: TestClient) -
 
 
 def test_a_cell_keeps_the_shape_it_was_given(client: TestClient) -> None:
-    """A shape is stored and handed back, and the server has no opinion about which ones exist.
-
-    Deliberately a name this version's client does not draw. What shapes there are is a fact about
-    the browser (the server never draws a cell), so judging the word here would be a second copy
-    of a list that lives in the client, and adding a shape would become a release of both halves.
-    The client falls back to Dynamic for anything it cannot draw; see `Cell.adopt`.
-    """
     sign_in(client)
     saved = _save(client, name="An odd one", cells=[cell(aspect="anamorphic"), cell()])
 
@@ -82,7 +61,6 @@ def test_a_cell_keeps_the_shape_it_was_given(client: TestClient) -> None:
 
 
 def test_cells_keep_the_order_they_were_given(client: TestClient) -> None:
-    """Position is data. A wall whose cells came back shuffled would load as a different wall."""
     sign_in(client)
     cells = [cell("in:one"), cell("in:two"), cell("in:three"), cell("in:four")]
     _save(client, name="Four", layout="grid", cells=cells)
@@ -102,26 +80,17 @@ def test_a_walls_name_is_tidied_rather_than_stored_as_typed(client: TestClient) 
 
 
 def test_a_name_this_account_already_uses_is_refused(client: TestClient) -> None:
-    """The wall is several cells' worth of setting up, so a name collision is answered rather than
-    quietly overwriting the one that is there."""
     sign_in(client)
     _save(client, name="Front room")
 
     clash = client.post(ARRANGEMENTS, json=wall(name="Front room"))
     assert clash.status_code == 409
-    # Word for word, because the panel's toast shows it as it is.
     assert clash.json()["detail"] == 'You already have a Saved Layout called "Front room".'
 
-    # And the wall that was there is still there, unchanged.
     assert len(client.get(ARRANGEMENTS).json()["items"]) == 1
 
 
 def test_an_account_may_not_keep_more_walls_than_the_cap(client: TestClient) -> None:
-    """A guest saves walls of their own, and a user can be taken over, so the count is bounded.
-
-    Changing a wall they already have is deliberately not capped: somebody sitting at the limit must
-    still be able to edit what is there, and an update replaces a row rather than adding one.
-    """
     from sift.slices.theater.service import MAX_ARRANGEMENTS
 
     sign_in(client)
@@ -154,8 +123,6 @@ def test_a_name_that_is_only_spaces_is_refused(client: TestClient) -> None:
 
 
 def test_a_wall_can_be_changed_and_keeps_its_id(client: TestClient) -> None:
-    """Loading a wall, moving a cell and saving is the ordinary way one is edited, so it is one
-    route rather than a rename beside a re-save."""
     sign_in(client)
     saved = _save(client, name="Front room")
 
@@ -169,13 +136,10 @@ def test_a_wall_can_be_changed_and_keeps_its_id(client: TestClient) -> None:
     assert changed.json()["layout"] == "grid"
     assert len(changed.json()["cells"]) == 4
 
-    # The cells from the shape it used to be are gone rather than left behind it.
     assert len(client.get(ARRANGEMENTS).json()["items"][0]["cells"]) == 4
 
 
 def test_a_wall_may_keep_its_own_name_when_it_is_changed(client: TestClient) -> None:
-    """The collision check has to exclude the row being written, or nothing could ever be edited
-    without also being renamed."""
     sign_in(client)
     saved = _save(client, name="Front room")
 
@@ -205,7 +169,6 @@ def test_a_wall_can_be_deleted(client: TestClient) -> None:
 
 
 def test_deleting_a_wall_takes_its_cells_with_it(client: TestClient) -> None:
-    """The cells cascade rather than being left orphaned, so a later wall cannot inherit them."""
     sign_in(client)
     saved = _save(client, name="Front room")
     client.delete(f"{ARRANGEMENTS}/{saved['id']}")
@@ -215,13 +178,6 @@ def test_deleting_a_wall_takes_its_cells_with_it(client: TestClient) -> None:
 
 
 class TestAnotherAccountsWall:
-    """The id of somebody else's wall is answered exactly as an id that names nothing at all.
-
-    This is the whole of the slice's security surface. There is no route here that returns media,
-    so the only thing that could leak is the existence of a row, and the way that leaks is a
-    refusal that reads differently from a not-found.
-    """
-
     @staticmethod
     def _somebody_elses(client: TestClient) -> str:
         sign_in(client, who="one")
@@ -242,8 +198,6 @@ class TestAnotherAccountsWall:
         )
 
     def test_it_cannot_be_deleted(self, client: TestClient) -> None:
-        """A no-op rather than a refusal, and the wall is still theirs afterwards. The statement is
-        what scopes it, so there is no path here that finds somebody else's row at all."""
         theirs = self._somebody_elses(client)
         assert client.delete(f"{ARRANGEMENTS}/{theirs}").status_code == 204
 
@@ -263,8 +217,6 @@ class TestAnotherAccountsWall:
         )
 
     def test_a_change_that_was_refused_left_their_wall_alone(self, client: TestClient) -> None:
-        """The refusal has to happen before the cells are rewritten. A statement that scoped the
-        arrangement and not the cells would answer 404 and still have emptied their wall."""
         theirs = self._somebody_elses(client)
         client.patch(f"{ARRANGEMENTS}/{theirs}", json=wall(name="Mine now", layout="grid"))
 
@@ -277,9 +229,6 @@ class TestAnotherAccountsWall:
 
 
 class TestAWallThatDoesNotAddUp:
-    """Refused rather than stored. Every one of these is a wall that cannot be drawn, and storing
-    it would move the failure to whoever loads it."""
-
     def test_an_unknown_layout(self, client: TestClient) -> None:
         sign_in(client)
         answer = client.post(ARRANGEMENTS, json=wall(layout="hexagon"))
@@ -342,13 +291,6 @@ class TestAWallThatDoesNotAddUp:
 
 
 class TestEveryLayout:
-    """Each of the seven, with the number of cells it holds, and refusing one cell fewer.
-
-    Written out rather than derived from the same table the service reads, deliberately. A test that
-    asked the code how many cells a layout has would agree with any answer the code gave, including
-    a wrong one; these are the numbers the seven shapes actually have.
-    """
-
     @pytest.mark.parametrize(
         ("layout", "cells"),
         [
@@ -378,8 +320,6 @@ class TestEveryLayout:
 
 
 def test_a_guest_keeps_walls_of_their_own(client: TestClient) -> None:
-    """Theater is a way of watching, not an administrative surface, so this is scoped rather than
-    admin-gated, and scoped is the stronger of the two."""
     sign_in(client, role="guest")
     _save(client, name="Mine")
     assert [one["name"] for one in client.get(ARRANGEMENTS).json()["items"]] == ["Mine"]
@@ -393,15 +333,6 @@ def test_signing_out_is_the_end_of_reading_them(client: TestClient) -> None:
 
 
 class TestABuiltWall:
-    """A wall that is not one of the presets: it carries its own shape, and the shape is what is
-    checked.
-
-    The whole point of storing one is that the arrangement no longer has to be a name from a short
-    list, so what the server can still be sure of is that the shape DRAWS: every cell inside the
-    grid, one to a square, and as many places as there are cells. Anything else is a wall that
-    arrives on somebody's screen wrong rather than absent, which is the worse of the two.
-    """
-
     def test_a_shape_reads_back_exactly_as_it_was_sent(self, client: TestClient) -> None:
         sign_in(client)
         shape = row(2, 1)
@@ -412,7 +343,6 @@ class TestABuiltWall:
         assert client.get(ARRANGEMENTS).json()["items"][0]["shape"] == shape
 
     def test_a_wall_saved_without_one_reads_back_without_one(self, client: TestClient) -> None:
-        """Every wall kept before walls could be built. It still opens, from its preset name."""
         sign_in(client)
         saved = _save(client, layout="stacked")
 
@@ -422,8 +352,6 @@ class TestABuiltWall:
     def test_a_shape_decides_the_cell_count_rather_than_the_preset_name(
         self, client: TestClient
     ) -> None:
-        """`side_by_side` holds two. With a shape of three, three is right: the name is only what
-        the wall is filed under once it has a shape of its own."""
         sign_in(client)
         answer = client.post(
             ARRANGEMENTS,
@@ -442,7 +370,6 @@ class TestABuiltWall:
         assert "3 slots" in answer.json()["detail"]
 
     def test_two_cells_over_one_square_is_refused(self, client: TestClient) -> None:
-        """It would draw one picture on top of another, with no error anywhere."""
         sign_in(client)
         overlapping = {
             "rows": 1,
@@ -486,14 +413,6 @@ class TestABuiltWall:
 
 
 class TestASmartSource:
-    """A cell whose source is a saved SMART search.
-
-    Ranked by meaning rather than matched by word, which is not an order over the same files: it
-    is a different set of them. A cell that took the query and dropped the mode would turn a
-    search returning a couple of hundred files into one returning none, and report it as "nothing
-    here matches what this cell is set to", which is true and useless.
-    """
-
     def test_it_is_kept_and_read_back(self, client: TestClient) -> None:
         sign_in(client)
         answer = client.post(
@@ -510,8 +429,6 @@ class TestASmartSource:
         assert back["cells"][0]["sort"] == "similarity"
 
     def test_a_mode_nothing_here_offers_is_refused(self, client: TestClient) -> None:
-        """Rather than stored and silently ignored on load, which is a cell that plays the wrong
-        set of files for a reason nothing on screen mentions."""
         sign_in(client)
         answer = client.post(ARRANGEMENTS, json=wall(cells=[cell(sort="by_vibes"), cell()]))
 

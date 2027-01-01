@@ -1,5 +1,3 @@
-/* The collections store: one page of the shelf, in the order the server put it in. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -44,8 +42,6 @@ function shelf(overrides: Partial<Collection> = {}): Collection {
 		item_count: 4,
 		editable: false,
 		guest_owner: null,
-		/* Nought on a wall row: the tally is filled only by the route that answers about ONE
-		   collection, so a list's rows carry the field at its default. */
 		o_count: 0,
 		favorite: false,
 		pinned: false,
@@ -272,9 +268,6 @@ describe('making and unmaking', () => {
 
 describe('a write while a page is still in the air', () => {
 	it('keeps the new collection rather than letting the older answer land on top of it', async () => {
-		/* The race that would make a wall lose the thing somebody had just made, and only under
-		   load: the page is asked for, the create lands first, and the page's own answer arrives
-		   afterwards and replaces the rows, the new one among them. */
 		let release: (value: unknown) => void = () => {};
 		const inFlight = new Promise((resolve) => {
 			release = resolve;

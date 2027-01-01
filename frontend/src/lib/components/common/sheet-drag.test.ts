@@ -1,10 +1,8 @@
-/* A phone's sheet under the finger: two heights, a drag between them, and the drag that closes. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { motion } from '$lib/shell/motion.svelte';
 import { sheetDrag } from './sheet-drag';
 
-/* jsdom lays nothing out: a sheet is as tall as what it holds, up to its ceiling. */
 const WINDOW = 800;
 let holds = 700;
 
@@ -69,7 +67,6 @@ function finger(type: string, target: Element, y: number, more: PointerEventInit
 	return event;
 }
 
-/** Slowly, so it is a drag; `quick` makes it a flick. */
 function drag(target: Element, dy: number, { quick = false, back = 0 } = {}): Event {
 	finger('pointerdown', target, 400);
 	finger('pointermove', target, 400 + dy + back);

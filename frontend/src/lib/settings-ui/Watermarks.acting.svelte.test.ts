@@ -1,8 +1,3 @@
-/*
- * The presses on the Watermarks pane: the switch, downloading the models and downloading them
- * again, deleting the results, and what the pane says while a download runs or after a press fails.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';
@@ -11,7 +6,6 @@ import { noServerAt } from '../../test-setup';
 import { COPY } from './Watermarks.search';
 
 noServerAt('/api/performance/models');
-// How the task stands is read with its When, and is no part of these tests.
 noServerAt('/api/jobs');
 
 const mocks = vi.hoisted(() => ({

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/* Each case imports the module afresh, because what is under test is what it answers BEFORE the
-   layout has said anything, and the first `setClientKind` in a shared module would hide that. */
 async function fresh() {
 	vi.resetModules();
 	return import('./client-kind');
@@ -26,8 +24,6 @@ afterEach(() => {
 
 describe('the kind a page says before its layout has', () => {
 	it('is a phone at a phone width', async () => {
-		// The first request, who is signed in, stamps the session of a browser signed in before
-		// devices were kept; it must not say "computer" from a phone.
 		widthIs(true);
 		const { clientKind } = await fresh();
 

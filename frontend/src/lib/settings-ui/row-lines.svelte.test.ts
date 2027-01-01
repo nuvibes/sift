@@ -1,6 +1,3 @@
-/* The line rule of a settings pane, read from the rendered pane with the compiled stylesheets in
- * place: a line is drawn only BETWEEN two rows, by the lower one; a group's first and last rows
- * draw none; and the group heading's hairline is the only line between two groups. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -51,8 +48,6 @@ function drawPane(): HTMLElement {
 	return pane;
 }
 
-/** The hairline an element draws on one side, from its computed style: a logical border as the
- * rows write it, or a physical one. */
 function ruled(element: Element, side: 'start' | 'end'): boolean {
 	const style = getComputedStyle(element);
 	const logical = style.getPropertyValue(`border-block-${side}`);
@@ -64,7 +59,6 @@ function ruled(element: Element, side: 'start' | 'end'): boolean {
 	);
 }
 
-/** The pane top to bottom: a `line` for every hairline, a row's name for every row. */
 function walk(pane: HTMLElement): string[] {
 	const seen: string[] = [];
 	for (const element of pane.querySelectorAll('*')) {
@@ -113,9 +107,6 @@ describe('the lines on a settings pane', () => {
 	});
 });
 
-/* A group a pane draws through another component is held to the same rule: the Swaps block on
- * Updates and Info is the pane's own rows, so its lines are the rows' lines and nothing it
- * builds by hand touches the row above it. */
 describe('the Swaps group on Updates and Info', () => {
 	async function drawSwaps(): Promise<HTMLElement> {
 		swapApi.swapDevice.mockResolvedValue({ device_id: 'ABCDEFGHIJKLMNOP', locked: false });
@@ -147,13 +138,9 @@ describe('the Swaps group on Updates and Info', () => {
 	});
 });
 
-/* The space between two groups is the group's own (its margin, which collapses with the room
- * above the next heading). */
 describe('the space between groups', () => {
-	/** What draws a group, or a run of them. */
 	const GROUPS = /<(SettingGroup|RecognitionPane|PresetGroup)[\s>]/;
 
-	/** Every div or section wearing `name`, as its markup from the opening tag to its own close. */
 	function elementsWearing(markup: string, name: string): string[] {
 		const found: string[] = [];
 		const opening = /<(div|section)\b[^>]*\bclass="([^"]*)"/g;
@@ -176,7 +163,6 @@ describe('the space between groups', () => {
 		return found;
 	}
 
-	/** The classes this pane lays out as a column with a gap, and that hold a group somewhere. */
 	function gappedOverGroups(file: string): string[] {
 		const source = readFileSync(`src/lib/settings-ui/${file}`, 'utf8');
 		const markup = source.slice(source.lastIndexOf('</script>'));
@@ -199,7 +185,6 @@ describe('the space between groups', () => {
 	});
 
 	it('reads a gapped column wherever it is, not only at the root', () => {
-		/* The reader itself, on a planted pane: a column nested two deep, holding a group. */
 		const planted = [
 			'<section>',
 			'\t<div class="outer">',

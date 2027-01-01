@@ -1,6 +1,3 @@
-/*
- * What a finger's stroke is read as, and the file it carries up, down or across the viewer.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -129,7 +126,6 @@ describe('the stroke that puts a sheet away, read as it ends', () => {
 });
 
 describe('the file under the finger', () => {
-	/* jsdom's window is 1024 by 768: a third is 341 across and 256 down. */
 	function viewer({ live = true, next = true, previous = true, info = true } = {}) {
 		const video = put('<video></video><div class="player-bar"><button>Play</button></div>');
 		const follow = vi.fn();
@@ -138,7 +134,6 @@ describe('the file under the finger', () => {
 		return { video, follow, land };
 	}
 
-	/* From 500, 400, and far apart in time, so that nothing here is a flick unless it says so. */
 	function drag(target: Element, by: [number, number][], slow = true, more: PointerEventInit = {}) {
 		const to = by.map(([x, y]): [number, number] => [500 + x, 400 + y]);
 		const now = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(0);

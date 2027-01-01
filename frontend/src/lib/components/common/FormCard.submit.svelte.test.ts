@@ -1,5 +1,3 @@
-/* A form card never lets the browser submit it: that reloads the page under whatever the pane
- * was about to say. */
 import { flushSync, mount, unmount } from 'svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';

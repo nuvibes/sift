@@ -1,10 +1,3 @@
-/* The A-B loop, and which clip it belongs to.
- *
- * One object, read by every player on screen. That is what lets a clip keep its marks when it is
- * handed between the full-size view and the panel in the corner, and it is what could make a loop
- * set on one file also jump the other one back, which is the thing these tests are here for.
- */
-
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { abLoop, Loop } from './loop.svelte';
@@ -22,7 +15,6 @@ describe('who the marks belong to', () => {
 	});
 
 	it('moves to whatever was marked last', () => {
-		// One loop, on the thing somebody last pointed at. Marking a second clip does not leave two.
 		abLoop.mark('a-clip', 10);
 		abLoop.mark('a-clip', 20);
 		abLoop.mark('b-clip', 5);
@@ -34,7 +26,6 @@ describe('who the marks belong to', () => {
 	});
 
 	it('will not let the loop run backwards', () => {
-		// A second press before the first point is somebody correcting themselves.
 		abLoop.mark('a-clip', 30);
 		abLoop.mark('a-clip', 5);
 
@@ -53,7 +44,6 @@ describe('who the marks belong to', () => {
 });
 
 describe('how long the marks last', () => {
-	/* A turn, because the check that everybody has gone is deferred by one. See `unwatch`. */
 	const aTurn = () => new Promise((resolve) => setTimeout(resolve, 1));
 
 	it('forgets them once the last player showing the clip has gone', async () => {
@@ -69,8 +59,6 @@ describe('how long the marks last', () => {
 	});
 
 	it('keeps them while another player is still showing the same clip', async () => {
-		/* The full-size view and the panel in the corner, both on one clip. The one going away must
-		 * not take the marks the other is still drawing. */
 		abLoop.watch('a-clip');
 		abLoop.watch('a-clip');
 		abLoop.mark('a-clip', 10);
@@ -84,9 +72,6 @@ describe('how long the marks last', () => {
 	});
 
 	it('survives a handover where the old player leaves before the new one arrives', async () => {
-		/* Swapping the full-size view for the corner panel destroys one
-		 * player and builds another, and the order is not guaranteed, so the count touches zero for
-		 * an instant. Clearing on the spot would end a loop on a clip that never left the screen. */
 		abLoop.watch('a-clip');
 		abLoop.mark('a-clip', 10);
 		abLoop.mark('a-clip', 20);
@@ -135,7 +120,6 @@ describe('dragging a mark by hand', () => {
 	});
 
 	it('moves a mark that has nothing to cross yet', () => {
-		// Only the start is set, so there is no end for it to run into and it goes where it is put.
 		abLoop.mark('a-clip', 10);
 
 		abLoop.moveTo('a', 90);
@@ -169,13 +153,6 @@ describe('what the one button says it will do next', () => {
 });
 
 describe('a loop of its own', () => {
-	/* The reason the class is exported and not only the one instance.
-	 *
-	 * The shared object tells CLIPS apart, which is enough while the only two things reading it are
-	 * two ways of showing the same clip. It is not enough once several frames are on screen together
-	 * and two of them are allowed to hold the same file: `owns` says yes to both, so marks made in
-	 * one frame are enforced in the other: a video jumping backwards with nothing to explain it.
-	 */
 	it('keeps marks made in one frame out of another showing the same file', () => {
 		const first = new Loop();
 		const second = new Loop();
@@ -243,9 +220,6 @@ describe('a loop of its own', () => {
 	});
 
 	it('is still forgotten when the last player showing the clip goes', () => {
-		// Arming is not persisting. The note at the top of the module is the whole reason a mark is
-		// written down nowhere, and a saved loop opened deliberately must not change that: leave the
-		// clip and the marks go with it.
 		const own = new Loop();
 		own.watch('a-clip');
 		own.arm('a-clip', 12, 27);

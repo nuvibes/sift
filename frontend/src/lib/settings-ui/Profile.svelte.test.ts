@@ -1,5 +1,3 @@
-/* The PIN form on Profile: exactly six digits, and the vault's one PIN write, the same one the
- * create-a-PIN dialog on Hidden uses, so the two forms cannot disagree about what a PIN is. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -77,7 +75,6 @@ describe('the PIN form', () => {
 	});
 });
 
-/* One lit primary at a time: a form's press is lit only while it has something to save. */
 describe('the presses', () => {
 	it('light only the form that has something to save', () => {
 		const presses = [...host.querySelectorAll<HTMLButtonElement>('button[type="submit"]')];
@@ -132,7 +129,6 @@ describe('a guest whose admin looks after the sign-in', () => {
 		} as never;
 		flushSync();
 		expect(host.textContent).toContain('Ask them to change your username or password.');
-		// The PIN opens their own Hidden and signs nobody in, so it is theirs to create.
 		expect(submit().textContent).toContain('Create PIN');
 		expect(host.querySelectorAll('form')).toHaveLength(1);
 		expect(host.querySelector('input[autocomplete="new-password"]')).toBeNull();

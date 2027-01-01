@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The watermark endpoints, called over HTTP against a real application.
-
-Everything that reports on this feature or spends the machine's time and network on it takes an
-admin, and that is checked as a raw request rather than through a screen: the failure worth catching
-is a route that never asked.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +43,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 @pytest.fixture
 def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A fetch that downloads nothing and stays open until the test ends."""
     release = threading.Event()
 
     async def held(self: WatermarkService, **_: object) -> list[str]:
@@ -58,7 +51,6 @@ def fetch_held_open(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iter
 
     monkeypatch.setattr(WatermarkService, "install_models", held)
     yield
-    # Before the app stops, which waits for the job.
     release.set()
 
 
@@ -75,7 +67,6 @@ def _sign_in(client: TestClient, role: str) -> None:
 
 
 def _queued(client: TestClient) -> list[tuple[str, str]]:
-    """Every job waiting, read out of the queue itself rather than through a stand-in."""
     path = _db(client)
 
     async def run() -> list[tuple[str, str]]:
@@ -91,7 +82,6 @@ def _queued(client: TestClient) -> list[tuple[str, str]]:
 
 
 def test_a_guest_is_refused_every_endpoint(client: TestClient) -> None:
-    """There is no file a caller chooses in any of these, so refusing outright leaks nothing."""
     _sign_in(client, "guest")
     assert client.get("/api/watermarks/status").status_code == 403
     assert client.post("/api/watermarks/models/fetch").status_code == 403
@@ -101,14 +91,6 @@ def test_a_guest_is_refused_every_endpoint(client: TestClient) -> None:
 def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_meets_them(
     client: TestClient, fetch_held_open: None
 ) -> None:
-    """One application for the whole walk, because each one costs seconds to boot.
-
-    Off: the status says so with no problem to report, a fetch is refused and queues nothing
-    (downloading models for a feature nobody switched on is the network call the switch exists to
-    prevent) and forgetting what was read still answers, because clearing what an earlier decision
-    left behind is what somebody does after switching it off. On without models: the status says
-    to fetch them rather than that something is broken, and a fetch hands back the job doing it.
-    """
     _sign_in(client, "admin")
 
     body = client.get("/api/watermarks/status").json()
@@ -135,7 +117,6 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
     fetches = [payload for kind, payload in _queued(client) if kind == WATERMARK_FETCH_MODELS]
     assert [json.loads(payload) for payload in fetches] == [{"again": True}]
     assert fetching.json()["job_id"]
-    # A second press joins it: two downloads would append to one partial file.
     joined = client.post("/api/watermarks/models/fetch")
     assert joined.json()["job_id"] == fetching.json()["job_id"]
     assert sum(kind == WATERMARK_FETCH_MODELS for kind, _ in _queued(client)) == 1
@@ -191,8 +172,6 @@ async def test_files_being_read_count_identifys_tasks_for_arriving_files(
 
 
 def test_the_running_service_asks_the_folders_as_the_pass_does(client: TestClient) -> None:
-    """Settings' figure leaves out a file only in a folder refusing this read, as the pass does,
-    so the app hands the service the import policy's answer rather than the default of none."""
     from sift.kernel import wiring
     from sift.slices.watermarks import SERVICE
     from sift.slices.watermarks import service as marks

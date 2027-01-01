@@ -4,9 +4,6 @@ import { api } from '$lib/api/client';
 import { updates, type UpdateState } from '$lib/shell/updates.svelte';
 import Updates from './Updates.svelte';
 
-/* After Check now the pane says what the check found, in the server's sentence: a check that could
- * not read the list of releases never reads like one that found nothing newer. */
-
 const viewer = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: viewer }));
 vi.mock('./follow-switch', () => ({ followSwitch: vi.fn(() => new Promise<boolean>(() => {})) }));
@@ -58,7 +55,6 @@ function show(state: UpdateState): void {
 	flushSync();
 }
 
-/* The check's time moves: the answer the pane reads again after Check now's run. */
 function checked(state: Partial<UpdateState>): void {
 	updates.state = { ...NEVER_CHECKED, last_checked: NOW, ...state };
 	flushSync();

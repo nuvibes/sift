@@ -1,11 +1,3 @@
-/*
- * A drag across a card wall in swap mode picks the cards FOR THE SWAP, the way a drag across a wall
- * of files does, and leaves the wall's own selection (the bar that shares and hides) alone. Out of
- * the mode the same drag is the wall's selection, as it always was.
- *
- * Real cards, a real wall gesture handed to them as the People wall hands it, the pointer's place
- * read off one card per hundred pixels.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -58,7 +50,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** Hold the first card, sweep to the last, let go, and the click the let-go makes. */
 function holdAndSweep(): void {
 	const cards = [...document.querySelectorAll<HTMLElement>('.card')];
 	cards[0].dispatchEvent(

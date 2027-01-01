@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""New background work waits while the disk Sift works on is nearly full; a press still runs."""
 
 from __future__ import annotations
 
@@ -19,8 +18,6 @@ WORKER = "worker-one"
 
 
 class Disk:
-    """A disk the test fills and empties, counting every read of it."""
-
     def __init__(self) -> None:
         self.free = ROOM_FLOOR_BYTES - 1
         self.reads = 0
@@ -109,7 +106,6 @@ async def test_a_disk_that_cannot_be_read_holds_nothing_back(tmp_path: Path) -> 
         raise OSError("gone")
 
     assert await RoomOnDisk((tmp_path,), free_bytes=unreadable).has_room()
-    # A folder not made yet is read on the disk it will be made on.
     assert isinstance(await RoomOnDisk((tmp_path / "not" / "made",)).has_room(), bool)
 
 

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What is picked on a wall of files: tiles by their ids, up to `MOST_SELECTED` rows of the whole
- * question read by id, or everything the question matches, which the server keeps (`Everything`). */
 
 import { ApiError } from '$lib/api/client';
 import { Selection } from '$lib/components/common/selection.svelte';
@@ -17,21 +15,16 @@ import {
 	type WallQuery
 } from './grid.svelte';
 
-/** What puts a wall's files in order, and never says which files they are. */
 const ORDER_ONLY: ReadonlySet<string> = new Set(['sort', 'seed', 'shuffle_width', 'pinned_first']);
 
-/** Which files a question matches, as a string that moves only when they may. */
 export function filesAskedFor(query: WallQuery): string {
 	return JSON.stringify(
 		Object.entries(query)
-			// Left out and off are the same search.
 			.filter(([name, value]) => !ORDER_ONLY.has(name) && !(name === 'meaning' && value === '0'))
 			.sort(([one], [other]) => one.localeCompare(other))
 	);
 }
 
-/** A wall's question as one of the library's files: with what makes the list the wall is of. A
- * filter of the same name stays, and both hold. */
 function asOfFiles(query: WallQuery, source: RowSource): WallQuery {
 	const asked: Record<string, string | readonly string[]> = { ...query };
 	for (const [name, value] of Object.entries(source.kept ?? {}))
@@ -42,9 +35,7 @@ function asOfFiles(query: WallQuery, source: RowSource): WallQuery {
 interface WallFacts {
 	grid: Grid;
 	query: () => WallQuery;
-	/** The file a row is about: itself, or on a wall of moments the video it was cut from. */
 	fileOf: (row: GridItem) => string;
-	/** Which wall this is: the server keeps one selection a wall. */
 	wall: string;
 }
 
@@ -52,13 +43,11 @@ const NONE: ReadonlySet<string> = new Set();
 
 export class WallPicks extends Selection {
 	#wall: WallFacts;
-	/* The rows a pick of the question reached past the page, for their files and their media. */
 	#beyond = new Map<string, GridItem>();
 
 	#kept = $state.raw<KeptSelection | null>(null);
 	#question = '';
 	#unticked = $state.raw<ReadonlySet<string>>(NONE);
-	/* A press that would have unticked more than the server can leave out. */
 	#refused = $state(false);
 	#bytes: number | undefined;
 
@@ -68,7 +57,6 @@ export class WallPicks extends Selection {
 	#back: ReadonlySet<string>[] = [];
 	#forward: ReadonlySet<string>[] = [];
 
-	/** Everything the question matches, less what was unticked; null for a pick held by id. */
 	readonly everything = $derived(
 		this.#kept === null ? null : new Everything(this.#kept, this.#unticked)
 	);
@@ -78,7 +66,6 @@ export class WallPicks extends Selection {
 		this.#wall = wall;
 	}
 
-	/** What the bar is told of the whole question: what it offers, and what it says meanwhile. */
 	get bar() {
 		const whole = this.everything;
 		if (whole === null)
@@ -92,17 +79,14 @@ export class WallPicks extends Selection {
 				this.#refused || this.#unticked.size >= MOST_UNTICKED
 					? () => this.pickEverything()
 					: undefined,
-			// The wall's own size, which says nothing of the files unticked.
 			size: this.#unticked.size === 0 ? this.#bytes : undefined
 		};
 	}
 
-	/** Everything, where this tile is part of it, for a menu opened on one. */
 	wholeAt(id: string): Everything | null {
 		return this.has(id) ? this.everything : null;
 	}
 
-	/** A row past the page that a pick of the question reached. */
 	beyond(row: string): GridItem | undefined {
 		return this.#beyond.get(row);
 	}
@@ -111,7 +95,6 @@ export class WallPicks extends Selection {
 		return [...this.#beyond.values()];
 	}
 
-	/** The files a set of rows is about, in order and once each: two marks of one video are one. */
 	files(rows: readonly string[]): string[] {
 		const { grid, fileOf } = this.#wall;
 		const files = new Set<string>();
@@ -122,8 +105,6 @@ export class WallPicks extends Selection {
 		return [...files];
 	}
 
-	/** Pick the question's first `MOST_SELECTED` rows by id, without moving the wall. A failure
-	 * picks nothing: some of them picked and called all would be acted on. */
 	async pickRows(): Promise<void> {
 		try {
 			this.#hold(await this.#wall.grid.everyRow(this.#wall.query()));
@@ -141,7 +122,6 @@ export class WallPicks extends Selection {
 		super.pickWholeQuery(rows.map((row) => row.id));
 	}
 
-	/** Pick every file the question matches, on whichever page. */
 	async pickEverything(): Promise<void> {
 		const { grid, query, wall } = this.#wall;
 		const asked = query();
@@ -157,7 +137,6 @@ export class WallPicks extends Selection {
 			});
 			return;
 		}
-		// Another question is on the wall by now, or the wall is gone.
 		if (this.#left || question !== filesAskedFor(query())) {
 			kept.letGo();
 			return;
@@ -182,8 +161,6 @@ export class WallPicks extends Selection {
 			});
 	}
 
-	/** The files by id, for an action that takes no more than `MOST_SELECTED` and is under it: the
-	 * pick is held by id from here. Null, and said, where the wall no longer shows those files. */
 	async byId(): Promise<string[] | null> {
 		const whole = this.everything;
 		if (whole === null) return this.files([...this.ids]);
@@ -214,12 +191,10 @@ export class WallPicks extends Selection {
 		return [...rows.keys()];
 	}
 
-	/** The wall asks something now: a selection of everything was of the question it was made of. */
 	asks(query: WallQuery): void {
 		if (this.#kept !== null && filesAskedFor(query) !== this.#question) this.#drop();
 	}
 
-	/** An action was refused: whether the selection is still there is the server's to say. */
 	async refused(): Promise<void> {
 		const kept = this.#kept;
 		if (kept !== null && !(await kept.stillKept()) && this.#kept === kept) this.#drop();
@@ -227,7 +202,6 @@ export class WallPicks extends Selection {
 
 	#left = false;
 
-	/** The wall is gone from the screen. */
 	leave(): void {
 		this.#left = true;
 		this.#drop();
@@ -319,7 +293,6 @@ export class WallPicks extends Selection {
 		this.#leaveOut(next);
 	}
 
-	/** Everything on the page ticked again, or the whole selection let go where it all is. */
 	toggleAll(items: readonly string[]): void {
 		if (this.#kept === null) return super.toggleAll(items);
 		const next = new Set(this.#unticked);
@@ -328,7 +301,6 @@ export class WallPicks extends Selection {
 		else this.#leaveOut(next);
 	}
 
-	/* The files unticked are these now: false, and said on the bar, past the most there can be. */
 	#leaveOut(next: ReadonlySet<string>): boolean {
 		this.#refused = next.size > MOST_UNTICKED;
 		if (this.#refused) return false;
@@ -359,8 +331,6 @@ export class WallPicks extends Selection {
 		return true;
 	}
 
-	/** The pick by id, for a swap, which takes no selection of everything; let go, and said, where
-	 * it is more than a swap offers. */
 	async forASwap(): Promise<void> {
 		if (this.count <= MOST_SELECTED) {
 			await this.byId();
@@ -373,7 +343,6 @@ export class WallPicks extends Selection {
 	}
 }
 
-/** The server's own sentence for a refusal, where it sent one. */
 export function said(failure: unknown): string | undefined {
 	return failure instanceof ApiError && failure.said ? failure.message : undefined;
 }

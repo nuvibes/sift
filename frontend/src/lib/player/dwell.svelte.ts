@@ -1,14 +1,8 @@
-/*
- * How long a run rests on a photograph (two seconds, if photos are included) or a GIF (once
- * through).
- */
-
 import { fetchSettingValues, onSettingsSaved, saveSettings } from '$lib/settings-ui/settings';
 import { DEFAULT_LOOP_MODE, isLoopMode, loopModeAt, type LoopMode } from './loop-modes';
 
 const DWELL_PICTURES_KEY = 'playback.dwell_pictures';
 
-/* Held here for every player. */
 const LOOP_MODE_KEY = 'playback.loop_mode';
 
 export const PICTURE_SECONDS = 2;
@@ -31,14 +25,12 @@ export function restFor(
 class Dwell {
 	pictures = $state(PICTURES_BY_DEFAULT);
 
-	/** The account's answer; a picture moves on by the clip's rule (`run.movesOnAfter`). */
 	mode = $state<LoopMode>(DEFAULT_LOOP_MODE);
 
 	get playThrough(): boolean {
 		return this.mode === 'loop_all';
 	}
 
-	/** Under Shuffle, the end of the shuffled list (`playOn`'s `wraps`). */
 	get stopsAtTheEnd(): boolean {
 		return this.mode === 'once';
 	}
@@ -52,7 +44,6 @@ class Dwell {
 			this.pictures = values.get(DWELL_PICTURES_KEY) === true;
 			this.repeats(values.get(LOOP_MODE_KEY));
 		} catch {
-			// A preference that could not be read is its default.
 		} finally {
 			this.known = true;
 		}
@@ -67,17 +58,13 @@ class Dwell {
 		if (isLoopMode(mode)) this.mode = mode;
 	}
 
-	/** Shown immediately, saved, and kept for this sitting even if the save fails. */
 	async choose(mode: LoopMode): Promise<void> {
 		this.mode = mode;
 		try {
 			await saveSettings({ [LOOP_MODE_KEY]: mode });
-		} catch {
-			// Kept for this sitting.
-		}
+		} catch {}
 	}
 
-	/** False where the place is nobody's answer, so the phone hears that nothing happened. */
 	chooseAt(place: number | null): boolean {
 		const wanted = loopModeAt(place);
 		if (wanted === null) return false;

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The event ledger's acts as History lines, each drawn once."""
 
 from __future__ import annotations
 
@@ -38,8 +37,6 @@ from sift.kernel.access.sentences_things import files_listed, things_said
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ledger import taken_back_sort
-
-# At module level, unlike `LEDGER_QUEUE` in `ledger_events`: the vocabulary imports nothing.
 from sift.kernel.vocabulary import Subject as LedgerSubject
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -47,7 +44,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.vocabulary import SubjectKind
 
 
-#: Who made each share: `acl_grants` records only who a grant is for, never its maker.
 _SHARES_MADE = """
 SELECT d.object_id AS user_id, d.actor_kind AS actor_kind, d.actor_id AS actor_id,
        d.user_id AS by_user, d.decided_at AS at
@@ -58,12 +54,10 @@ SELECT d.object_id AS user_id, d.actor_kind AS actor_kind, d.actor_id AS actor_i
  ORDER BY d.decided_at ASC, d.id ASC
 """
 
-#: A grant and its event are written in one transaction from two reads of the clock.
 _SHARE_CLOCK_SLACK = 2
 
 
 def granted_to(grant: Row) -> Piece:
-    """The guest or the group a grant is for, as a way to the pane that lists them."""
     kind = say.GUEST_GROUP if grant["to_group"] else "login"
     return say.thing(kind, str(grant["user_id"]), str(grant["username"]), href=say.USERS_PANE[kind])
 
@@ -71,7 +65,6 @@ def granted_to(grant: Row) -> Piece:
 async def share_makers(
     database: Database, viewer: Viewer, kind: str, subject_id: str, grants: Sequence[Row]
 ) -> list[tuple[Actor, str | None]]:
-    """Who made each of these grants, in their order: the actor and the name a history gives it."""
     unknown: tuple[Actor, str | None] = (Actor.SOMEBODY, None)
     if not grants:
         return []
@@ -106,31 +99,21 @@ async def share_makers(
     return answers
 
 
-# --- The ledger's own events: one line per act, drawn only where no other source draws it.
-
-
-#: The verbs a link table already draws; an event with one is dropped while its row stands.
 LINK_VERBS = frozenset({"linked", "filed", "named", "shared", "restricted"})
 
-#: The pages that count their links, where an object-side link belongs to the counted source.
 COUNTED_ON_ITS_PAGE = frozenset({"person", "tag", "site"})
 
-#: Acts whose line names what the event was about; a delete's file name exists nowhere else.
 _SAID_FROM_SUBJECTS = frozenset({"deleted"})
 
-#: Apart from `STILL_LINKED` because it serves every kind of page, not only a file.
 _STILL_GRANTED = point_read(
     "history.still_granted",
     "SELECT subject_user_id AS id FROM acl_grants WHERE object_type = :type AND object_id = :subject",
 )
 
-#: What was shared with whom, kept from whom, or asked for by whom: an admin's to read.
 SHARING_VERBS: frozenset[str] = frozenset(
     {"shared", "unshared", "restricted", "unrestricted", "swap_declined", "swap_put_back"}
 )
 
-#: A save, a wall sent, and a request for a swap asked or withdrawn: the user's own and an
-#: admin's to read.
 OWN_VERBS: frozenset[str] = frozenset({"saved", "wall_sent", "swap_asked", "swap_withdrawn"})
 
 _EVENT_KINDS: Mapping[str, str] = {
@@ -205,7 +188,6 @@ _LINKED_KINDS: Mapping[str, str] = {
 }
 
 
-#: Asked by the source itself: a guard a caller must remember is missing on the next history.
 _LEDGER_TABLES = (
     "SELECT name FROM sqlite_master WHERE type = 'table'"
     " AND name IN ('workbench_decisions', 'workbench_decision_subjects')"
@@ -219,20 +201,16 @@ _ONE_TABLE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?"
 
 
 async def _has_table(database: Database, name: str) -> bool:
-    """Whether a feature's table is registered in this database."""
     return await database.fetch_one(_ONE_TABLE, (name,)) is not None
 
 
 async def _links_that_stand(
     database: Database, *, kind: str, subject_id: str, grants_as: str | None
 ) -> set[tuple[str, str]]:
-    """Every link this thing still has, as (what kind of thing it was made to, its id)."""
     standing: set[tuple[str, str]] = set()
     if kind == "asset":
         for row in await database.fetch_all(STILL_LINKED, {"subject": subject_id}):
             standing.add((str(row["kind"]), str(row["id"])))
-        # A copy whose row stands is drawn from `produced_files`; guarded, as that table is a
-        # feature's.
         if await _has_table(database, "produced_files"):
             for statement in (_STILL_A_COPY, _STILL_COPIED):
                 for row in await database.fetch_all(statement, {"subject": subject_id}):
@@ -255,17 +233,14 @@ def _drawn_elsewhere(
     box_said: bool = False,
     from_object: bool = False,
 ) -> bool:
-    """Whether some other source already says this, in which case the event is not drawn."""
     if about is not None and box_said and event.verb == "enriched" and event.object is None:
         return True
     if event.queue != ledger_queue:
         return not (about is None and from_object and event.reversed_at is None)
     if event.verb == "added":
         return True
-    # A download is said by the downloads source on the file's own page; kept for the Site's page.
     if event.verb == "downloaded" and about is None:
         return True
-    # A press and a look for faces are said by the file's own pass and face lines.
     if event.verb in ("pressed", "face_run") and about is None:
         return True
     if (
@@ -276,14 +251,12 @@ def _drawn_elsewhere(
         return True
     if event.verb in ("hidden", "revealed") and event.user_id != viewer.id:
         return True
-    # The user's own and an admin's to read, as the save log is.
     if event.verb in OWN_VERBS and event.user_id != viewer.id and not viewer.is_admin:
         return True
     return event.verb in SHARING_VERBS and not viewer.is_admin
 
 
 def _given_key(event: LedgerEvent) -> tuple[object, ...]:
-    """What makes two given receipts one act: the verb, the queue, who, and the song it gave."""
     return (
         event.verb,
         event.queue,
@@ -299,7 +272,6 @@ def _receipts_given_together(
     is_given: Callable[[LedgerEvent], bool],
     gap: int,
 ) -> list[LedgerEvent]:
-    """Receipts this page gave (it is their object), one line per act rather than one per file."""
     folded: list[LedgerEvent] = []
     for one in events:
         last = folded[-1] if folded else None
@@ -328,8 +300,6 @@ def _said_about(
     from_object: bool = False,
     counted: bool = False,
 ) -> Said:
-    """The line for one event, with what it was written down about read out of its payload;
-    `counted`: said by its count of files rather than by what it named."""
     actor, name = _ledger_actor(event, who)
     return say.event_said(
         event.verb or "",
@@ -354,7 +324,6 @@ def _said_about(
 
 
 def _ledger_task(event: LedgerEvent) -> str | None:
-    """Which task took an act Sift recorded, in the task's own word, or None."""
     if event.actor_kind not in (None, "sift"):
         return None
     return event.actor_id
@@ -362,15 +331,12 @@ def _ledger_task(event: LedgerEvent) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class Lent:
-    """Who did a dropped ledger event, and when, for the link row that still stands."""
-
     actor: Actor
     name: str | None
     at: int
 
 
 def _ledger_actor(event: LedgerEvent, who: _Who) -> tuple[Actor, str | None]:
-    """Who took an act, in the words a history says it in."""
     return _actor_of_act(event.actor_kind, event.actor_id, event.user_id, who)
 
 
@@ -385,9 +351,6 @@ def _resolved(
     own: Piece,
     ended: bool = False,
 ) -> Line:
-    """A line's things as ways to them, or plain words where there is nowhere to go: a deleted
-    thing says so, unless this act is what `ended` it. The page's `own` thing and the User who
-    acted are there by the page and by the read that named them."""
     out: list[Piece] = []
     for at, one in enumerate(line):
         if one.rest:
@@ -430,8 +393,6 @@ async def ledger_events(
     lent: dict[tuple[str, str], Lent] | None = None,
     own: Piece,
 ) -> list[Event]:
-    """Everything the ledger recorded about one thing, said in this history's own voice. `own` is
-    that thing by name, as every line on its page says it."""
     from sift.kernel.access.history_events import events_of_asset
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
@@ -499,8 +460,6 @@ async def _lines_of_thing(
     days: Sequence[DownloadDay],
     limit: int,
 ) -> list[LedgerEvent]:
-    """The newest `limit` acts on this page's thing that are lines of its own, newest first: read
-    on past an act another source says, and no further back than its days of downloads fill."""
     asked = limit
     while True:
         found = await acts_of_thing(
@@ -520,7 +479,6 @@ async def _lines_of_thing(
 
 
 def _on_object_of(kind: str, subject_id: str) -> Callable[[LedgerEvent], bool]:
-    """Whether an event was done WITH this page's thing, so its line reads from the object side."""
 
     def on_object(one: LedgerEvent) -> bool:
         return one.object is not None and (one.object.kind, one.object.id) == (kind, subject_id)
@@ -536,8 +494,6 @@ async def _with_subjects(
     subject_id: str,
     on_object: Callable[[LedgerEvent], bool],
 ) -> list[LedgerEvent]:
-    """The events whose line names what they named, with those subjects read in. A press on many
-    files names a page of those this viewer may see (`press_files`)."""
     from sift.kernel.access.history_events import (
         FEED_FOLD_GAP,
         is_press,
@@ -561,7 +517,6 @@ async def _with_subjects(
                     for thing in named.get(one.id, ())
                     if not on_object(one) or (thing.kind, thing.id) != (kind, subject_id)
                 ),
-                # A press counts the files this viewer may see, not the files it named.
                 count=counted.get(one.id, one.count),
             )
             if one.verb in _SAID_FROM_SUBJECTS or on_object(one)
@@ -585,8 +540,6 @@ def _press_line(
     present: Mapping[tuple[str, str], str],
     own: Piece,
 ) -> Event:
-    """A press on many files, on the page of what it was done with: one counted act ("You added
-    149 files to Beach"), the first page of the files this viewer may see under "Show each"."""
     files = one.count or 0
     said = _said_about(
         replace(one, subjects=()), here, who, own, None, from_object=True, counted=True
@@ -618,7 +571,6 @@ def _copies_not_standing(
     subject_id: str,
     on_object: Callable[[LedgerEvent], bool],
 ) -> list[LedgerEvent]:
-    """Without a copy whose row still stands: the row draws it."""
     drawn = [
         one
         for one in drawn
@@ -635,7 +587,6 @@ def _copies_not_standing(
 async def _present_of(
     database: Database, drawn: list[LedgerEvent], on_object: Callable[[LedgerEvent], bool]
 ) -> dict[tuple[str, str], str]:
-    """Which of the things the lines name are still there to link to."""
     from sift.kernel.access.history_events import subjects_present
 
     wanted: dict[str, list[str]] = {}
@@ -658,7 +609,6 @@ async def _ledger_who(
     standing: set[tuple[str, str]],
     lent: dict[tuple[str, str], Lent] | None,
 ) -> _Who:
-    """The users who took the drawn acts, and what the dropped acts lend their link rows."""
     from sift.kernel.vocabulary import LEDGER_QUEUE
 
     standing_acts = (
@@ -710,7 +660,6 @@ async def _said_oldest_first(
     viewer: Viewer | None = None,
     unshown: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[Event]:
-    """Each drawn event as a line, oldest first, so same-second events keep their order."""
     from sift.kernel.access.history_events import is_press
 
     first, taken = await _firsts_and_merged(database, drawn, kind, subject_id, name_now, on_object)
@@ -718,8 +667,6 @@ async def _said_oldest_first(
     events: list[Event] = []
     for one in reversed(drawn):
         if one.verb == "enriched" and one.object is not None and one.object.kind == "box":
-            # One helper draws every box line, so an event and a link table cannot say one press two
-            # ways.
             pressed_first = first.get(one.object.id)
             events.append(
                 enriched_by_box(
@@ -732,7 +679,6 @@ async def _said_oldest_first(
             )
             continue
         actor, actor_name = _ledger_actor(one, who)
-        # A press this viewer sees one file of names that file, as a line about one file does.
         if on_object(one) and is_press(one) and not (one.count == 1 and len(one.subjects) == 1):
             events.append(
                 replace(
@@ -770,7 +716,6 @@ def _sort_of(one: LedgerEvent, kind: str) -> str | None:
 
 
 def _undos(drawn: Sequence[LedgerEvent], kind: str, viewer: Viewer | None) -> dict[str, Undo]:
-    """The acts an admin may take back here, by id: the newest standing act of each sort."""
     if viewer is None or not viewer.is_admin:
         return {}
     newest: dict[str, LedgerEvent] = {}
@@ -781,7 +726,6 @@ def _undos(drawn: Sequence[LedgerEvent], kind: str, viewer: Viewer | None) -> di
         held = newest.get(sort)
         if held is None or (one.at, one.id) > (held.at, held.id):
             newest[sort] = one
-    # A tag has only its rename; a Photo Set's every sort goes back through one route.
     undo_kind = "tag_rename" if kind == "tag" else f"{kind}_change"
     return {one.id: Undo(kind=undo_kind, id=one.id) for one in newest.values()}
 
@@ -794,7 +738,6 @@ async def _firsts_and_merged(
     name_now: str | None,
     on_object: Callable[[LedgerEvent], bool],
 ) -> tuple[Mapping[str, str], Mapping[str, str]]:
-    """Each box's first press about this thing, and whose act each was where it was merged in."""
     from sift.kernel.access.history_events import first_presses
 
     first = (
@@ -826,7 +769,6 @@ async def _taken_as(
     name_now: str | None,
     on_object: Callable[[LedgerEvent], bool],
 ) -> dict[str, str]:
-    """Which lines were acts on somebody merged into this page, and the name each was taken as."""
     from sift.kernel.access.history_events import subjects_of
 
     merged_in = {
@@ -867,8 +809,6 @@ _NOT_TAKEN_AS = frozenset({"merged", "renamed"})
 async def _downloads_said(
     database: Database, days: Sequence[DownloadDay], here: str, who: _Who, own: Piece
 ) -> list[Event]:
-    """One line per day of downloads, counting its files and opening to them, a page at a time;
-    oldest first."""
     from sift.kernel.access.history_events import subjects_present
 
     present = await subjects_present(
@@ -912,7 +852,6 @@ async def _downloads_said(
 
 
 def details_of(groups: Sequence[say.Group]) -> tuple[Detail, ...]:
-    """What a line is about and does not say, as the groups its "Show each" opens to."""
     return tuple(
         Detail(kind=one.kind, words=one.words, links=tuple(link_of_piece(t) for t in one.things))
         for one in groups
@@ -920,7 +859,6 @@ def details_of(groups: Sequence[say.Group]) -> tuple[Detail, ...]:
 
 
 def _folded_detail(folded: tuple[str, tuple[str, ...]] | None) -> tuple[Detail, ...]:
-    """A counted line's members as the one group its "Show each" opens to."""
     if folded is None:
         return ()
     words, members = folded
@@ -934,14 +872,12 @@ def _folded_detail(folded: tuple[str, tuple[str, ...]] | None) -> tuple[Detail, 
 
 
 def _event_kind(event: LedgerEvent) -> str:
-    """Which mark one event wears. A link says what it was made TO."""
     if event.verb == "linked":
         return _LINKED_KINDS.get("" if event.object is None else event.object.kind, "added")
     return _EVENT_KINDS.get(event.verb or "", "decided")
 
 
 def _ledger_via(event: LedgerEvent) -> str | None:
-    """Which pass did it, in the `enriched:` filter's own words, or None where it was not a pass."""
     return _via_of(event.actor_kind, event.actor_id)
 
 

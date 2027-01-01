@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library file past Windows' limit is found, opened, hashed and read as any other."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ BODY = bytes(range(256)) * 1024
 
 @pytest.fixture
 def deep(tmp_path: Path) -> Iterator[Path]:
-    """A real file past the limit, in a process Windows refuses long paths."""
     folder = tmp_path.resolve() / DEEP / DEEP
     os.makedirs(system_tree(folder))
     assert len(str(folder)) > 260
@@ -79,7 +77,6 @@ def test_it_is_confined_and_opened(
 def test_a_deep_link_on_a_share_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, deep: Path
 ) -> None:
-    """Its look at the file is all that keeps a link on a share inside the library folder."""
     import _winapi
 
     root = tmp_path.resolve() / DEEP

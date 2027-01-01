@@ -1,11 +1,3 @@
-/*
- * The player answering the phone's presses for its bar and drawer.
- *
- * What would be silent if it broke: a press the Remote draws that the player does not answer (the
- * phone would say the screen never acted), a toggle from the phone flipping a setting the desk had
- * already set, the repeat landing on an answer other than the one the phone named, and the drawer
- * reported unlit while it is lit at the desk.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { abLoop } from '$lib/player/loop.svelte';
@@ -85,7 +77,6 @@ describe("the player's answers to the Remote", () => {
 		expect(commanded(offered.actions, 'player.repeat', 0)).toBe(true);
 		flushSync();
 		expect(offered.state().repeat).toBe('once');
-		// A place in no order is nobody's answer: refused, so the phone hears nothing happened.
 		expect(commanded(offered.actions, 'player.repeat', 7)).toBe(false);
 	});
 
@@ -106,7 +97,6 @@ describe("the player's answers to the Remote", () => {
 		expect(offered.state().loop_marks).toBe(0);
 		expect(commanded(offered.actions, 'player.quality', 0)).toBe(false);
 		expect(commanded(offered.actions, 'player.saveLoop', null)).toBe(false);
-		// You can't open a random file from here: a player drawn with nowhere to open one.
 		expect(commanded(offered.actions, 'player.random', null)).toBe(false);
 	});
 });

@@ -1,10 +1,3 @@
-// Every greyed control says why in a Hint (counted, only ever falling). Refused outright: a Label
-// and a Hint on one control, a Label given a `heading` (a Hint built by hand), and a bare `title`
-// that `check_no_native_chrome.js` cannot see: `{title}` on an element, or `title` given to a
-// component that spreads it onto one. Not counted: the primitives, a control handing on its own
-// `disabled` (its caller says why), one greyed only while a press is answered (`momentary` in
-// `lib/tips/greyed.ts`, or its own spinner), and `fieldset` and `option`.
-
 import { readFile } from 'node:fs/promises';
 
 import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';

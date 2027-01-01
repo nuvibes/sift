@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * A wall shape drawn from the SAME `grid-template` the wall uses, so it cannot disagree with
-	 * it.
-	 */
 	import { area, template, type Layout } from '$lib/theater/layouts';
 
 	interface Props {
@@ -14,7 +10,6 @@
 	const grid = $derived(template(shape.shape));
 </script>
 
-<!-- Set through the CSSOM: the policy refuses style attributes silently. -->
 <span class="picture" aria-hidden="true">
 	<span class="glyph" style:--shape={grid}>
 		{#each shape.shape.slots as slot, at (at)}
@@ -31,7 +26,6 @@
 
 	.glyph {
 		display: grid;
-		/* The wall Sift ships with, the same fallback the wall takes. */
 		grid-template: var(--shape, '. .' 1fr / 1fr 1fr);
 		gap: calc(var(--space-half) * var(--glyph-scale));
 		inline-size: calc(22px * var(--glyph-scale));

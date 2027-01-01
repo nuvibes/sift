@@ -11,20 +11,14 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: a text box is the site's. There is no text input in the library because
-	there is nothing for one to add, and app.css dresses the element once. */
+	/* WHY NOT BITS-UI: a text box is the site's. */
 
-	/* The one text box, named so a gate can count bare inputs. Everything is forwarded; `class` is
-	 * merged, never spread over (caller-class.test.ts). */
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	interface Props extends Omit<HTMLInputAttributes, 'value' | 'type'> {
-		/** What has been typed. Bindable. */
 		value?: string;
-		/** The element, for a caller that has to focus or measure it. Bindable. */
 		element?: HTMLInputElement | null;
 		type?: 'text' | 'search' | 'password' | 'email' | 'url' | 'number' | 'tel';
-		/** From a `Field`'s control snippet: what describes this box, and whether it is wrong. */
 		describedBy?: string;
 		invalid?: boolean;
 	}
@@ -51,7 +45,6 @@
 />
 
 <style>
-	/* The look is app.css's; here the box fills its column. */
 	.text-input {
 		inline-size: 100%;
 		min-inline-size: 0;

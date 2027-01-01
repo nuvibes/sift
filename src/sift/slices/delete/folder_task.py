@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting a large folder from the disk, as a task: the press is answered once the folder is
-checked, and its files go here, a page at a time, where the Task Queue shows it.
-
-**It deletes what was in the folder when it was asked to, and nothing that came later.** The files
-are written down with the task, each with its copies there: it may wait behind another delete, or
-start again days later, and by then a file may have been put in the folder, or the folder made
-again under the same name.
-
-**A page is finished once it is begun.** A cancel ends a task's work wherever it is, which here
-would be between a file going from the disk and Sift forgetting it, so the page runs to its end
-first. What went is counted in the task's own folder, page by page, so a stop loses no count.
-"""
 
 from __future__ import annotations
 
@@ -49,20 +37,16 @@ DELETE_FOLDER: Final = "delete_folder"
 
 _NAME: Final = "Deleting a folder"
 
-#: What went so far, in the task's own folder.
 _COUNT: Final = "deleted.json"
 
-#: How many of its files a row may take the name of a deleted folder from.
 _NAMED_BY: Final = 20
 
-#: How many of the newest folder deletes a press looks among for one that covers it.
 _LOOKED_AMONG: Final = 100
 
 _NO_LONGER_AN_ADMIN: Final = (
     "The person who started this isn't an admin anymore, so Sift stopped deleting."
 )
 
-#: Each file of a folder, by id, with the ids of its copies there.
 Files = Mapping[str, Sequence[str]]
 
 
@@ -75,9 +59,6 @@ async def start(
     deleter: Deleter,
     actor: Viewer,
 ) -> str:
-    """Hand a checked folder to the task; the task's id, or that of one waiting or under way that
-    deletes all of these files already. `inside` are the folders under it, for the saved filters
-    that name them."""
     for job in await queue.newest_of(DELETE_FOLDER, limit=_LOOKED_AMONG):
         if (
             job.state in (JobState.QUEUED, JobState.RUNNING)
@@ -102,7 +83,6 @@ async def start(
         DELETE_FOLDER,
         {
             "actor_id": actor.id,
-            # Checked again as the task starts, with Hidden as it stood at the press.
             "show_hidden": actor.show_hidden,
             "folder_id": folder_id,
             "inside": list(inside),
@@ -122,21 +102,15 @@ def _covers(given: Files, files: Files) -> bool:
 
 @dataclass
 class _Count:
-    """What a folder's delete has come to over every stretch of it."""
-
     at: Path
     deleted: int = 0
-    #: How many of those each person's Hidden held, by their id.
     held: Counter[str] = field(default_factory=Counter)
-    #: The copies those files had in the folder, and how many of them each person's Hidden held.
     copies: int = 0
     held_copies: Counter[str] = field(default_factory=Counter)
-    #: The page in hand: written before its first file goes, struck off once it is counted.
     page: list[str] = field(default_factory=list)
 
     @classmethod
     def read(cls, at: Path, payload: Mapping[str, Any]) -> _Count:
-        """As the last stretch left it, or as the row says of a task tried again."""
         try:
             kept_as = json.loads(at.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -147,7 +121,6 @@ class _Count:
             at,
             deleted,
             Counter(held),
-            # A task begun before copies were counted says its files alone.
             kept_as.get("copies", deleted),
             Counter(kept_as.get("held_copies", held)),
             [str(one) for one in page] if isinstance(page, list) else [],
@@ -174,11 +147,8 @@ def _write_whole(at: Path, body: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _Ended:
-    """How a stretch ended: what its row says and keeps, and why it failed where it did."""
-
     note: Sequence[Run]
     failed: Sequence[Run] | None = None
-    #: Some of its files went and some stayed.
     partly: bool = False
     keeps: Mapping[str, Any] = field(default_factory=dict)
     stayed: Sequence[str] = ()
@@ -198,15 +168,12 @@ async def delete_folder(
     access: Repository,
     forgets: Callable[[], ForgetGoneSeam],
 ) -> Ended | None:
-    """Carry out a folder delete handed to a task. Canceled, it keeps what it did and says
-    so; a pause, or Sift stopping, leaves the files not yet reached for its next run."""
     called_off = asyncio.Event()
     stretch = asyncio.create_task(
         _stretch(context, called_off, deleter=deleter, access=access, forgets=forgets)
     )
     try:
         ended = await asyncio.shield(stretch)
-        # Handed back, the next run goes on from the count, and says what it did itself.
         added = ended.keeps if ended.handed_back else _with_title(context, ended.added())
         await context.keep(added)
         await context.set_note(plain(ended.note))
@@ -223,7 +190,6 @@ async def delete_folder(
 
 
 def _with_title(context: JobContext, added: dict[str, Any]) -> dict[str, Any]:
-    """The lines a stretch ends with, beside the title the row already keeps."""
     said = context.payload.get(SAID)
     title = said.get("title") if isinstance(said, dict) else None
     return {**added, SAID: {**({"title": title} if title else {}), **added.get(SAID, {})}}
@@ -237,7 +203,6 @@ async def _stretch(
     access: Repository,
     forgets: Callable[[], ForgetGoneSeam],
 ) -> _Ended:
-    """One run at the folder, as far as a stop or its end."""
     actor_id = context.require_str(
         "actor_id", "Sift couldn't tell who started this task. Start the task again."
     )
@@ -289,7 +254,6 @@ async def _stretch(
             return _Ended(said, failed, not nothing_went, keeps=count.said())
         if count.deleted == 0:
             return _Ended(["That folder isn't in Sift anymore."])
-        # The stretch before a stop had taken the folder itself.
         cleared = FolderCleared(files=0, directories=0, left_behind=False)
     handed_back = bool(cleared.left) and context.stopping() != STOP_TO_CANCEL
     if not (cleared.left or cleared.kept or cleared.added or cleared.changed):
@@ -301,10 +265,8 @@ async def _stretch(
 
 
 async def _counted_before(context: JobContext, files: Files, deleter: Deleter) -> _Count:
-    """What the stretches before this one came to."""
     count = await asyncio.to_thread(_Count.read, context.workspace / _COUNT, context.payload)
     if count.page:
-        # Cut short in this page: what is no longer there went, and the rest is met again.
         gone = await deleter.gone_from({one: files.get(one, []) for one in count.page})
         await _counted(count, _copies_of(gone, files), deleter)
     return count
@@ -313,14 +275,12 @@ async def _counted_before(context: JobContext, files: Files, deleter: Deleter) -
 async def _forget_the_folder(
     context: JobContext, folder_id: str, forgets: ForgetGoneSeam, actor: Viewer
 ) -> None:
-    """The folder gone from what names it, with the folders that were under it."""
     inside = context.payload.get("inside")
     also = [str(one) for one in inside] if isinstance(inside, list) else []
     await forgets.forget_gone("folder", folder_id, name=None, by=actor, also=also)
 
 
 def _copies_of(gone: Sequence[str], files: Files) -> dict[str, int]:
-    """How many copies each of these files had in the folder when its delete was asked for."""
     return {one: len(files.get(one, ())) for one in gone}
 
 
@@ -349,7 +309,6 @@ def _went(count: _Count) -> list[Run]:
 async def _ended(
     cleared: FolderCleared, count: _Count, *, deleter: Deleter, access: Repository, actor: Viewer
 ) -> _Ended:
-    """The row of a stretch that ran to its end or to a stop."""
     why: dict[str, WhyKept] = {
         one: "in_use" if held_open(error) else "other" for one, error in cleared.kept.items()
     }
@@ -397,7 +356,6 @@ async def _ended(
         )
     stays = bool(why) and not cleared.left
     failed = note if stays and count.deleted == 0 else None
-    # What is left to do is kept for a row that may be tried again, and is a long list.
     done: dict[str, Any] = {} if cleared.left or why or cleared.changed else {"files": {}}
     partly = failed is None and (stays or (bool(cleared.changed) and not cleared.left))
     return _Ended(note, failed, partly, {**count.said(), **done}, removal.stayed)
@@ -406,10 +364,8 @@ async def _ended(
 def register(
     *, deleter: Deleter, access: Repository, forgets: Callable[[], ForgetGoneSeam]
 ) -> None:
-    """Claim the folder delete. Called once, at boot, by whoever built the deleter."""
 
     async def handle(context: JobContext) -> Ended | None:
         return await delete_folder(context, deleter=deleter, access=access, forgets=forgets)
 
-    # One at a time, as a delete of files is.
     register_handler(DELETE_FOLDER, handle, name=_NAME, family=Family.OTHER, alone=True)

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Delete face data a batch per write, as a job (`forget_all`, `FACE_FORGET`)."""
 
 from __future__ import annotations
 
@@ -10,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401  (registers the ledger's table)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_events import events_of_entity
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer, WriterTime
@@ -32,7 +31,6 @@ pytestmark = pytest.mark.integration
 
 PILES = 12
 
-# Strong enough for the password policy, and on no breach list.
 PASSWORD = "Gr4vel-Lantern!orchid7"
 
 
@@ -51,8 +49,6 @@ async def _seed_piles(db: Database, count: int) -> None:
 
 
 def _charged(monkeypatch: pytest.MonkeyPatch, reading: Callable[[], float]) -> list[float]:
-    """Every page of the job costs what `reading` moved by, in ms, whatever the machine took:
-    the list told is what each one that took rows cost."""
     pages: list[float] = []
 
     @contextmanager
@@ -71,7 +67,6 @@ def _charged(monkeypatch: pytest.MonkeyPatch, reading: Callable[[], float]) -> l
 async def test_the_writer_is_given_back_between_batches(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A batch of one row is a write of one row: a sign-in's write waits one, never a table."""
     await _seed_piles(temp_db, PILES)
     real = temp_db.write
     opened = 0
@@ -108,7 +103,6 @@ async def test_the_files_a_folder_import_left_out_are_deleted_too(
 async def test_a_packs_people_and_faces_go_a_batch_at_a_time(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file's people and faces go before the file, so its own row never takes them all at once."""
     people, faces, page = 30, 60, 10
     async with temp_db.write() as connection:
         await connection.execute(
@@ -151,8 +145,6 @@ async def test_a_packs_people_and_faces_go_a_batch_at_a_time(
 async def test_every_write_fits_a_turn_however_dear_its_rows(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Rows that cost 4 ms each on a stand-in clock: no write after the first holds the writer past
-    its turn, where a fixed count of rows would hold it for seconds on a slow machine."""
     await _seed_piles(temp_db, 1000)
     real = temp_db.write
     changes = 0
@@ -172,8 +164,6 @@ async def test_every_write_fits_a_turn_however_dear_its_rows(
     await forget_all(temp_db, actor=Actor.sift("faces"), roots=())
 
     assert await _piles(temp_db) == 0
-    # A row's cost here counts what its triggers write too. The first write that takes rows is
-    # sized before anything is known; every one after it is sized by what the last ones cost.
     assert len(held) > 2
     assert max(held[1:]) <= PAGE_HOLD_TARGET_MS
 
@@ -181,9 +171,6 @@ async def test_every_write_fits_a_turn_however_dear_its_rows(
 async def test_the_search_index_write_counts_against_its_batch(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The files a batch took names off are written to the search index in a write of their own,
-    and that write's cost sizes the next batch too: here it is 2 ms a file on a stand-in clock and
-    the names themselves cost nothing, and no index write after the first runs past its turn."""
     person = await make_person(temp_db, "Orrin Blythe")
     async with temp_db.write() as connection:
         for _ in range(300):
@@ -219,8 +206,6 @@ async def test_the_search_index_write_counts_against_its_batch(
 async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On a clock where each change to a row costs 1 ms, no turn of the job holds the writer past
-    `PAGE_HOLD_TARGET_MS` once sized, and a sign-in queued behind a turn writes before the job's next one."""
     await _seed_piles(temp_db, 1500)
     auth = AuthService(
         temp_db,
@@ -246,7 +231,6 @@ async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
             return
         behind = queued
         async with real() as connection:
-            # Asked first and still waiting: the job went ahead of it.
             overtaken += min(behind, queued)
             before = connection.total_changes
             yield connection
@@ -272,7 +256,6 @@ async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
 async def test_the_job_deletes_in_the_name_of_whoever_pressed(
     service: FaceService, temp_db: Database, actors: Actors
 ) -> None:
-    """History says who deleted face data: the presser the queue hands the job, not Sift."""
     fractions: list[float] = []
 
     async def told(fraction: float) -> None:

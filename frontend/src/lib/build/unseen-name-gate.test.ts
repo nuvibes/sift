@@ -1,5 +1,3 @@
-/** What the unseen-name gate refuses, driven with components written for the purpose. */
-
 import { describe, expect, it } from 'vitest';
 
 import { unseenRulesIn } from '../../../scripts/lib/unseen-name.js';

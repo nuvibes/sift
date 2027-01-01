@@ -1,4 +1,3 @@
-/* Removed files picked to be brought back, and one let go again before the press. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -141,7 +140,6 @@ describe('what Try again says', () => {
 	});
 });
 
-/* Without a PIN, or with Hidden open, the server leaves nothing out and answers false. */
 it.each([
 	['a list', 1],
 	['an empty list', 0]

@@ -1,9 +1,3 @@
-/*
- * Guidance while somebody types a password, never a gate: the server holds the policy. The breach
- * list is the server's, asked by the component as a fifth rule.
- */
-
-/** The server's own floor, mirrored. */
 export const MIN_LENGTH = 10;
 
 const COMFORTABLE_LENGTH = 16;
@@ -31,7 +25,6 @@ function classes(password: string): number {
 	return met;
 }
 
-/** Deliberately crude: length and variety are what the policy is about. */
 export function assess(password: string): Assessment {
 	const rules: Rule[] = [
 		{ label: `At least ${MIN_LENGTH} characters`, met: password.length >= MIN_LENGTH },
@@ -49,7 +42,6 @@ export function assess(password: string): Assessment {
 
 	const acceptable = rules.every((rule) => rule.met);
 
-	// Everything below the policy is weak.
 	if (!acceptable) return { rules, strength: 'weak', score: 1, acceptable };
 
 	if (password.length >= COMFORTABLE_LENGTH && classes(password) === 4) {

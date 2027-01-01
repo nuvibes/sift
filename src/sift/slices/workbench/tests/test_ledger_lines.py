@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The parts of one feed line the route assembles itself, asked of the helpers directly.
-
-The feed over HTTP is `test_ledger_route.py`; what is here is the handful of decisions the route
-makes on the way to a line that a seeded page would have to be built very carefully to reach: who a
-doer with no name left is said to be, which files a face match asks the figures of, how many of a
-folded press's things are listed, what a fold's "Show each" opens to, and what a setting retired
-into others is called.
-"""
 
 from __future__ import annotations
 
@@ -81,8 +73,6 @@ def test_a_stash_box_is_named_and_one_since_removed_is_still_a_stash_box() -> No
 
 
 def test_only_a_face_match_asks_after_the_figures_of_its_files() -> None:
-    """The how-sure figures belong to Sift recognizing somebody from a face and nothing else; the
-    pairs asked for are that event's files with the person it named."""
     files = (Thing(kind="asset", id="a1"), Thing(kind="asset", id="a2"), Thing(kind="tag", id="t"))
     matched = _event(subjects=files)
     by_hand = _event(actor_kind="user", actor_id=ME.id, subjects=files)
@@ -93,8 +83,6 @@ def test_only_a_face_match_asks_after_the_figures_of_its_files() -> None:
 
 
 def test_a_folded_press_lists_the_page_of_each_kind_the_reader_gave() -> None:
-    """The reader gives a page of each kind (`history_feed.Press`); where the files are paged, the
-    first page of them by id, listed after the other kinds and never twice."""
     files = tuple(Thing(kind="asset", id=f"a{at:03d}") for at in range(FEED_FOLD_SHOWN))
     press = Press(
         event=_event(),
@@ -108,7 +96,6 @@ def test_a_folded_press_lists_the_page_of_each_kind_the_reader_gave() -> None:
 
 
 def test_a_folded_press_over_more_files_than_a_page_says_how_many_the_client_pages() -> None:
-    """The line lists the first page of files; the rest are paged in by the count it carries."""
     files = tuple(Thing(kind="asset", id=f"a{at:03d}") for at in range(FEED_FOLD_SHOWN + 5))
     press = Press(
         event=_event(subjects=files),
@@ -132,8 +119,6 @@ def test_a_line_that_counts_its_fields_opens_to_the_fields_it_counted() -> None:
 
 
 def test_a_person_deleted_since_reads_as_words_and_is_listed_as_gone() -> None:
-    """The line says "Esme Wrenfield (since deleted)" in plain words, as every History line does;
-    "Show each" lists her struck through under her kind, as a gone file is, never as a link."""
     view = LedgerThingView(kind="person", id="p-gone", name="Esme Wrenfield")
     piece = _piece(view)
     assert say.said("Sift named ", piece) == (
@@ -151,8 +136,6 @@ def test_a_person_deleted_since_reads_as_words_and_is_listed_as_gone() -> None:
 
 
 class _Covers:
-    """The two scoped reads `covered_lines` asks, counted, answering from what was put in."""
-
     def __init__(self, people: dict[str, ShownCover], tags: dict[str, ShownCover]) -> None:
         self.people, self.tags, self.asked = people, tags, 0
 
@@ -175,9 +158,6 @@ def _item(*entries: LedgerLink) -> LedgerEventView:
 
 
 async def test_show_each_carries_each_cover_read_once_a_kind_for_the_whole_page() -> None:
-    """A chip asks for a picture only where there is one: a person with a cover carries it and the
-    reader's token, one with none says so, one this viewer may not see says so too, and a gone one
-    and a Site are left as they were. Two pages' people are one read."""
     covers = _Covers(
         people={
             "p-1": ShownCover(id="p-1", cover_asset_id="a-9"),
@@ -248,5 +228,4 @@ def test_an_older_default_folder_line_is_called_by_its_row() -> None:
 
 @pytest.mark.usefixtures("a_retired_setting")
 def test_a_setting_retired_into_another_is_called_by_what_answers_it_now() -> None:
-    """Its snapshot is the key or its last label, and neither is what a person can find today."""
     assert _setting_label("lines.before", "Old words") == "What answers it now"

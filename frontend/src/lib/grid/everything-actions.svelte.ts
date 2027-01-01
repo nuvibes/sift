@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What is done to everything a wall matches: each act is one request and a task, followed by its
- * toast (`KeptSelection.follow`). The acts over files held by id are `AssetActions`. */
 
 import { api } from '$lib/api/client';
 import type { OnAlready, PickChoice, PickLanded, VerbPick } from '$lib/components/common/verbs';
@@ -31,8 +29,6 @@ export class EverythingActions {
 		this.#picks = picks;
 	}
 
-	/** Send it, and follow its task. A refusal is said in the server's words, and leaves the
-	 * selection as it is unless the server no longer has it. */
 	async #press(whole: Everything, send: Send, unsaid: string, told?: Told): Promise<boolean> {
 		try {
 			await whole.kept.act(send, whole.count, told);
@@ -47,7 +43,6 @@ export class EverythingActions {
 		}
 	}
 
-	/** The act is the last of this selection: it lets go once the task has it. */
 	async #last(whole: Everything, send: Send, unsaid: string, told?: Told): Promise<void> {
 		if (await this.#press(whole, send, unsaid, told)) this.#picks.clear();
 	}
@@ -63,8 +58,6 @@ export class EverythingActions {
 		);
 	}
 
-	/** The task's row is on a page every admin reads, so its note never says which rating it was:
-	 * the one who gave it is told here. */
 	rate(whole: Everything, rating: number | null): Promise<void> {
 		return this.#last(
 			whole,
@@ -103,9 +96,6 @@ export class EverythingActions {
 		);
 	}
 
-	/** Hide them, or bring them back. The task's row never says which way, so its note is told here;
-	 * with Hidden locked the note counts nothing. An Undo only where the selection held none hidden
-	 * before a hide, or none that was not before an unhide: it would move those too. */
 	hide(whole: Everything, hide: boolean): Promise<void> {
 		const held = whole.inHidden;
 		const allOneWay = hide
@@ -116,7 +106,6 @@ export class EverythingActions {
 				api.post<FilesWritten>('/assets/vault', { body: { ...files, vault: vaulted } })
 			);
 		const wording = (hid: boolean) => (note: string) => {
-			// It changed none of them, and says so.
 			if (note && !/^Updated Hidden for/.test(note)) return note;
 			const did = hid ? 'Hid' : 'Unhid';
 			const what = note
@@ -142,7 +131,6 @@ export class EverythingActions {
 		});
 	}
 
-	/* What every file of a selection is on, asked once a selection until something is written. */
 	#onAll: { of: Everything; answer: Promise<OnEvery> } | null = null;
 
 	#onEvery(whole: Everything): Promise<OnEvery> {
@@ -150,14 +138,11 @@ export class EverythingActions {
 			const body = { selection: whole.asked };
 			const answer = api.post<OnEvery>('/assets/memberships', { body });
 			this.#onAll = { of: whole, answer };
-			// Not kept where it could not be read: the next opening asks again.
 			answer.catch(() => (this.#onAll = null));
 		}
 		return this.#onAll.answer;
 	}
 
-	/* A list's rows over everything: a tick on what every file is on, which a press takes off. What
-	 * only some are on wears none, and a press puts the rest on it. */
 	#list(
 		whole: Everything,
 		list: VerbPick,
@@ -181,7 +166,6 @@ export class EverythingActions {
 		};
 	}
 
-	/** The verbs' handlers over everything; the ids a surface hands them name nothing. */
 	handlers(whole: Everything, lists: Lists, favorite: boolean) {
 		return {
 			tag: this.#list(

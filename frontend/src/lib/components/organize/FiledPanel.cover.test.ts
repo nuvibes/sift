@@ -1,5 +1,3 @@
-/* The record of folders added without asking when there is none, when it cannot be read, and an
- * Undo that had nothing to do or did not land. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

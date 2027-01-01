@@ -1,5 +1,3 @@
-/* The cover on an entity's page when a write is refused or its picture never comes, the picture
- * opened full size, and the mark of a person who makes the edits. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import EntityHeader from './EntityHeader.svelte';
@@ -38,7 +36,6 @@ async function settle() {
 	flushSync();
 }
 
-/** A person's page with a cover taken 1.5 seconds into a file. */
 async function shown(over: Partial<Props> = {}) {
 	drawn = mount(EntityHeader, {
 		target: host,
@@ -99,7 +96,6 @@ describe('a cover write that is refused', () => {
 		]);
 	});
 
-	/** Open the sheet, move the window one step right, and press Save. */
 	async function reframe() {
 		await press('Reframe the cover');
 		const measure = document.querySelector<HTMLImageElement>('img.measure')!;
@@ -133,7 +129,6 @@ describe('a cover write that is refused', () => {
 });
 
 describe('the picture', () => {
-	/** Every address a picture was asked at, and whether that address answers. */
 	function pictures(answers: (address: string) => boolean) {
 		vi.stubGlobal(
 			'Image',

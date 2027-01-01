@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A swap a tunnel cut off is joined again, the guest's tunnel is the one chosen beside Join, and
-Activity's row for a swap waits for the other side before it says how long.
-
-On loopback, with the session tests' own rigs: a real host against a guest written by hand, and a
-real guest against a host written by hand. A cut is made the way a tunnel makes one: the control
-connection closes under a session that never pressed End.
-"""
 
 from __future__ import annotations
 
@@ -50,17 +43,12 @@ from sift.slices.swap.tests.test_session import (
 from sift.slices.swap.transfer import CHUNK_SIZE
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
-# --- the host: the same guest again ---------------------------------------------------------------
-
 
 @pytest.mark.integration
 @_needs_psk
 async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
     tmp_path: Path,
 ) -> None:
-    """Cut off mid-file, the session keeps its step; another device with a copy of the token is
-    still turned away; the same device joining again carries on, with the code it compared, and
-    the file resumes from what the guest already verified."""
     data = os.urandom(CHUNK_SIZE + 10)
     async with _host_rig(tmp_path, {"a": data}, retry_seconds=0.1) as rig:
         control = await rig.join()
@@ -75,17 +63,14 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
         assert isinstance(first, Chunk) and first.index == 0
         await stream.send({"ack": 0, "file": 0})
 
-        # The tunnel goes: every connection closes, and nobody pressed End.
         assert rig.pinger is not None
         rig.pinger.cancel()
         control.close()
         stream.close()
         cut = await _cut_row(rig.sessions, rig.id)
         assert (cut.state, cut.live) == ("transferring", True)
-        # Shown again once this side has hosted anew, to be sent again.
         await _until(lambda: (facts := rig.sessions.facts(rig.id)) and facts.token)
 
-        # The token's secret opens nothing now: the copy of it is no way in.
         with pytest.raises(lock.LockFailed):
             await rig.dial_joining()
 
@@ -115,7 +100,6 @@ async def test_rejoin_the_same_guest_carries_the_file_on_from_the_chunk_it_had(
 @pytest.mark.integration
 @_needs_psk
 async def test_rejoin_before_the_offer_was_answered_sends_the_offer_again(tmp_path: Path) -> None:
-    """The offer went out and the connection went with it: joined again, it is sent again."""
     async with _host_rig(tmp_path, retry_seconds=0.1) as rig:
         control = await rig.join()
         await rig.offer()
@@ -156,9 +140,6 @@ async def test_they_match_while_cut_off_holds_the_offer_for_the_join_and_an_end_
         assert (row.end_reason, row.offered_files) == (swap.ENDED_BY_YOU, 1)
 
 
-# --- the guest: dialling again ---------------------------------------------------------------------
-
-
 async def _drained(queue: asyncio.Queue[Conn]) -> None:
     while not queue.empty():
         queue.get_nowait().close()
@@ -176,7 +157,6 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
         live = rig.live
         await _until(lambda: live.transferring)
 
-        # The tunnel goes, and for a while nothing gets through it.
         rig.lock_with[0] = os.urandom(32)
         assert rig.pinger is not None
         rig.pinger.cancel()
@@ -186,7 +166,6 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
         await _until(lambda: rig.context.notes[-1:] == [swap.CUT_OFF_NOTE])
         await _until(lambda: all(task.done() for task in live.streams.values()))
 
-        # A Join with the same token is the same session, and dials immediately.
         same = await rig.sessions.join(
             viewer_id=VIEWER,
             token_text=live.token.text,
@@ -203,7 +182,6 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
                 first = await conn.read(WITHIN)
                 if isinstance(first, dict) and "control" in first:
                     break
-        # Locked by the session's key: only the device that joined holds it.
         assert first == {"control": _HOST_SESSION, "matched": 1}
         await conn.send({"joined": _HOST_SESSION})
         resent = await _read_until(conn, "diff")
@@ -225,7 +203,6 @@ async def test_rejoin_a_cut_off_guest_dials_again_says_its_answer_again_and_take
 async def test_take_these_while_cut_off_holds_the_answer_for_the_join_and_an_end_drops_it(
     tmp_path: Path,
 ) -> None:
-    """Nothing is received, and nothing counted as wanted, for an answer the host never heard."""
     async with _guest_rig(tmp_path, retry_seconds=0.1) as rig:
         control = await rig.connected()
         await rig.offer_to(control)
@@ -265,7 +242,6 @@ async def test_rejoin_a_host_that_let_the_session_go_ends_the_guest_as_lost(
 
 
 async def _cut_and_redialled(rig: Any, control: Conn) -> Conn:
-    """The control connection gone, and the guest's first dial back with its hello read."""
     assert rig.pinger is not None
     rig.pinger.cancel()
     await _drained(rig.accepted)
@@ -304,9 +280,6 @@ async def test_rejoin_answered_with_a_chunk_is_dialled_again_and_joined_before_t
 async def test_rejoin_that_drops_while_saying_its_answer_again_leaves_the_next_cut_to_dial(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Joined again, the session is no longer cut off, so the dialling stops even though the
-    answer did not go: the connection's own reader cuts it off again if it has gone, and that
-    cut dials anew."""
     async with _guest_rig(tmp_path, retry_seconds=0.1) as rig:
         control = await rig.connected()
         live = rig.live
@@ -325,9 +298,6 @@ async def test_rejoin_that_drops_while_saying_its_answer_again_leaves_the_next_c
         assert not any(
             task.get_name().startswith("swap.redial.") and not task.done() for task in live.tasks
         )
-
-
-# --- the guest's tunnel is the one chosen beside Join ---------------------------------------------
 
 
 async def test_join_goes_through_the_tunnel_chosen_beside_it_or_the_one_chosen_last(
@@ -356,7 +326,6 @@ async def test_join_goes_through_the_tunnel_chosen_beside_it_or_the_one_chosen_l
                 **chosen,
             )
 
-        # Nothing chosen and nothing chosen before: refused, and the words name the chooser.
         with pytest.raises(SwapRefused) as refused:
             await join()
         assert str(refused.value) == swap.NO_TUNNEL
@@ -384,9 +353,6 @@ async def test_join_goes_through_the_tunnel_chosen_beside_it_or_the_one_chosen_l
 async def test_join_with_nothing_chosen_beside_it_dials_through_the_default_for_swaps(
     tmp_path: Path,
 ) -> None:
-    """The application's own reader of the stored choice, handed to the sessions as the
-    composition root hands it: the tunnel saved on the swap screens is the guest's route, and
-    clearing it leaves the guest with no tunnel rather than the downloads' one."""
     from sift.kernel.access import Role
     from sift.slices.settings_hub.service import SettingsService
     from sift.testing.fixtures import create_user
@@ -424,9 +390,6 @@ async def test_join_with_nothing_chosen_beside_it_dials_through_the_default_for_
 async def test_join_a_token_naming_this_sides_own_exit_is_refused_before_dialling(
     tmp_path: Path,
 ) -> None:
-    """Both tunnels on one VPN server: a dial from there is answered by the server itself and
-    never reaches the host, so the Join says so and nothing is queued or dialled. An exit that
-    differs, or one that could not be read, joins as before."""
     exits = {"tunnel-same": "8.8.4.4", "tunnel-other": "8.8.8.8", "tunnel-unread": None}
     asked: list[str] = []
 
@@ -469,10 +432,6 @@ async def test_join_a_token_naming_this_sides_own_exit_is_refused_before_diallin
 async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the_exit_is_read(
     tmp_path: Path,
 ) -> None:
-    """Two configurations for one VPN server leave from different exits, and a dial between them is
-    answered by the server all the same. So a token naming the server this side's tunnel connects
-    to is refused whatever the exits say, before the exit is read. Another server joins; so does a
-    token whose host could not read its server, when the exits differ."""
     servers = {"tunnel-same": "9.9.9.9", "tunnel-other": "8.8.8.8", "tunnel-unread": None}
     asked: list[str] = []
 
@@ -542,8 +501,6 @@ async def test_join_a_token_naming_this_sides_own_endpoint_is_refused_before_the
 async def test_join_a_tunnel_whose_server_or_exit_cannot_be_read_is_compared_on_what_can(
     tmp_path: Path,
 ) -> None:
-    """A server that cannot be read leaves the exit to decide, so the same exit is still refused.
-    An exit that cannot be read either is unknown, and unknown is not the same: the join goes on."""
     from sift.kernel.tunnels import TunnelError
 
     exits: dict[str, str | OSError] = {"tunnel-same": "8.8.4.4", "tunnel-unread": OSError("down")}
@@ -593,7 +550,6 @@ async def test_join_a_tunnel_whose_server_or_exit_cannot_be_read_is_compared_on_
 
 @_needs_psk
 async def test_start_a_hosts_token_carries_its_tunnels_endpoint(tmp_path: Path) -> None:
-    """The host reads its own tunnel's server into the token; unread, the token says unknown."""
     read: list[str] = []
 
     async def server_of(route: str) -> str | None:
@@ -618,8 +574,6 @@ async def test_start_a_hosts_token_carries_its_tunnels_endpoint(tmp_path: Path) 
 async def test_start_a_hosts_token_says_unknown_for_a_server_that_cannot_be_read(
     tmp_path: Path,
 ) -> None:
-    """A tunnel whose server cannot be read still hosts: the token says unknown, and the guest
-    compares exits alone."""
     from sift.kernel.tunnels import TunnelError
 
     async def server_of(route: str) -> str | None:
@@ -658,9 +612,6 @@ async def test_join_the_setting_for_the_guests_tunnel_round_trips(tmp_path: Path
         await database.close()
 
 
-# --- Activity: waiting for them, then the rate's own estimate -------------------------------------
-
-
 @pytest.mark.integration
 @_needs_psk
 async def test_cut_off_or_waiting_activity_says_so_and_then_the_rate_says_how_long(
@@ -683,14 +634,9 @@ async def test_cut_off_or_waiting_activity_says_so_and_then_the_rate_says_how_lo
         live.cut_at = None
 
 
-# --- the row: a column beside the step --------------------------------------------------------------
-
-
 async def test_cut_off_a_swap_table_from_before_gains_its_column_and_keeps_its_rows(
     tmp_path: Path,
 ) -> None:
-    """Version one's table, as somebody who upgrades has it: the column is added, nothing rebuilt,
-    so no row goes and no chunk a guest verified is cascaded away with it."""
     from sift.slices.swap import schema
 
     database = await _database(tmp_path / "old.sqlite3")
@@ -724,13 +670,7 @@ async def test_cut_off_a_swap_table_from_before_gains_its_column_and_keeps_its_r
         await database.close()
 
 
-# --- a session's own parts, cut off and joined again ------------------------------------------------
-
-
 class _Said:
-    """A control connection that keeps what is sent on it, or fails each send the way a connection
-    the tunnel took does. `then` runs before a failing send raises."""
-
     def __init__(self, fail: BaseException | None = None, then: Any = None) -> None:
         self.sent: list[Any] = []
         self.fail = fail
@@ -810,8 +750,6 @@ async def test_a_message_sent_while_cut_off_waits_for_the_join_or_is_dropped_by_
 async def test_a_send_the_tunnel_failed_cuts_the_session_off_unless_it_was_joined_again_meanwhile(
     tmp_path: Path,
 ) -> None:
-    """A send that fails on the connection the session is on is a cut, and the message waits for
-    the join. One that fails on a connection a join has already replaced is tried on the new one."""
     async with _guest_rig(tmp_path, run=False) as rig:
         live = rig.live
         live.control = _Said(ConnectionResetError("the tunnel went"))  # type: ignore[assignment]
@@ -835,7 +773,6 @@ async def test_a_send_the_tunnel_failed_cuts_the_session_off_unless_it_was_joine
 
 
 async def test_joined_again_after_its_done_says_it_again(tmp_path: Path) -> None:
-    """The host takes the first done it hears, and the last one may have gone with the tunnel."""
     async with _guest_rig(tmp_path, run=False) as rig:
         live = rig.live
         live.done_files = {0, 1}
@@ -844,7 +781,6 @@ async def test_joined_again_after_its_done_says_it_again(tmp_path: Path) -> None
 
         await live.say_again(conn)  # type: ignore[arg-type]
 
-        # `received` is what an older Sift reads; both are the files added.
         assert conn.sent == [{"done": {"received": 2, "added": 2}}]
 
 
@@ -863,8 +799,6 @@ async def test_both_ways_a_direction_that_fails_fails_the_session(tmp_path: Path
 
 
 async def test_a_window_before_any_file_moves_writes_no_rate(tmp_path: Path) -> None:
-    """A direction whose files do not move yet is not measured: no rate on the row, and no pace
-    read from windows from before it started."""
     async with _guest_rig(tmp_path, run=False, rate_window=0.02) as rig:
         live = rig.live
         live.window_bytes = 4_000
@@ -881,8 +815,6 @@ async def test_a_window_before_any_file_moves_writes_no_rate(tmp_path: Path) -> 
 async def test_a_word_for_a_direction_this_side_does_not_have_is_passed_over(
     tmp_path: Path,
 ) -> None:
-    """A guest of a swap one way has nothing to answer a diff about, and a host of one has no offer
-    to take: each is passed over as an unknown word is, and the session goes on."""
     for side in ("g", "h"):
         (tmp_path / side).mkdir()
     async with _guest_rig(tmp_path / "g", run=False) as guest_rig:
@@ -897,9 +829,6 @@ async def test_a_word_for_a_direction_this_side_does_not_have_is_passed_over(
 
 
 async def test_words_this_version_does_not_know_never_break_a_swap(tmp_path: Path) -> None:
-    """Every message between the two devices read at both ends: a word nobody sends yet, a known
-    word with keys it does not know, and a known word in a shape it does not expect are passed
-    over, and the session goes on. A malformed count is never taken for one."""
     for side in ("g", "h"):
         (tmp_path / side).mkdir()
     strange: list[dict[str, Any]] = [

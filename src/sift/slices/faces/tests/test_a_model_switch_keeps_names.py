@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A switch to another recognition model keeps every name somebody gave and clears Sift's own."""
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ NEW_MODEL = "test-recognizer-2"
 async def shown(
     service: FaceService, clip: Ingested, detector: FakeDetector, recognizer: FakeRecognizer
 ) -> Frame:
-    """The clip scanned: one moment of three people, each described apart from the others."""
     frame, boxes = three_people_frame()
     detector.placed = {0: [(box, 0.9) for box in boxes]}
     recognizer.rule = by_shade({210: 0, 170: 2, 130: 4})
@@ -54,7 +52,6 @@ async def shown(
 
 
 async def _standing(store: Store, clip: Ingested) -> list[StoredTrack]:
-    """The clip's faces, left to right."""
     placed = [
         ((await store.faces_of(track.id))[0].box.x, track)
         for track in await store.tracks_of(clip.asset.id)
@@ -65,8 +62,6 @@ async def _standing(store: Store, clip: Ingested) -> list[StoredTrack]:
 async def _three_names(
     service: FaceService, store: Store, temp_db: Database, clip: Ingested
 ) -> tuple[list[str], list[str]]:
-    """The three faces, and who each is: one confirmed, one named by a person through a group,
-    one named by Sift."""
     people = [await make_person(temp_db, name) for name in ("Ada", "Beatrix", "Cleo")]
     faces = [track.id for track in await _standing(store, clip)]
     await service.confirm(faces[0], people[0])
@@ -88,8 +83,6 @@ async def _people_on(temp_db: Database, clip: Ingested) -> set[str]:
 
 @pytest.fixture
 def switch(recognizer: FakeRecognizer, monkeypatch: pytest.MonkeyPatch) -> Callable[[], None]:
-    """The new model, in the settings and loaded: it describes every face as nobody the old one
-    knew."""
 
     def press() -> None:
         detector_weight, recognizer_weight = weights.pairing("accurate")
@@ -109,8 +102,6 @@ async def test_a_switch_keeps_the_names_somebody_gave_and_clears_the_one_sift_ga
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """The faces are the same rows, so a name stays where it is. How sure the old model was goes:
-    a new model's lines would read that number as its own."""
     faces, (ada, beatrix, _cleo) = await _three_names(service, store, temp_db, clip)
     switch()
 
@@ -135,8 +126,6 @@ async def test_the_match_after_a_switch_reads_only_the_face_left_unnamed(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """To the new model, the face somebody named and the one left unnamed each look exactly like
-    somebody else."""
     _faces, (ada, beatrix, _cleo) = await _three_names(service, store, temp_db, clip)
     switch()
     await service.remeasure()
@@ -168,8 +157,6 @@ async def test_a_scan_that_meets_the_new_model_first_keeps_the_same_names(
     switch: Callable[[], None],
     shown: Frame,
 ) -> None:
-    """A file scanned before the pass reaches it is measured by the scan, which then cuts every
-    face again: the name moves to the new row."""
     faces, (ada, beatrix, _cleo) = await _three_names(service, store, temp_db, clip)
     switch()
     await install_reader(service, Scripted([shown]))

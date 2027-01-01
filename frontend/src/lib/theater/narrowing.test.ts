@@ -1,16 +1,3 @@
-/*
- * THE FILTER PANEL READS ONE CELL AND WRITES ALL OF THEM.
- *
- * The asymmetry is deliberate and it is the kind that gets straightened out later by somebody who
- * reads only one half of it: the panel counts against a query and a wall of four sources has no
- * single query to count against, so the columns show one cell, while applying lands on every cell
- * the wall is addressing, which is the whole of what the All chip means.
- *
- * With one cell selected the two are identical, which is every case but the deliberate one. It is
- * a function of the wall rather than of `+page.svelte`, where reaching it would need the router,
- * the shell stores and a mounted screen bar.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/api/client', () => ({
@@ -43,9 +30,6 @@ describe('which cell the panel is editing', () => {
 		expect(narrowingName(wall), 'the chips are about all of them').toBe('All cells');
 	});
 
-	/* A wall can SHRINK under an open panel (a layout with fewer places, a feed removed), and
-	   `focused` is allowed to be past the end for the moment before the shape pulls it back. Read
-	   off the end, the panel gets an empty filter and draws it as if it were the cell's own. */
 	it('never points past the end of a wall that has just got smaller', () => {
 		wall.focus(3);
 		wall.focused = 8;
@@ -74,7 +58,6 @@ describe('reading one and writing all', () => {
 		expect(wall.cells.map((cell) => cell.source)).toEqual(['', 'cats', '', '']);
 	});
 
-	/* THE DELIBERATE CASE, and the only one where the two halves differ. */
 	it('writes every cell while the whole wall is addressed, and still reads one', () => {
 		wall.cells[0].narrowTo(new URLSearchParams({ q: 'the one on screen' }));
 		wall.focus(0);
@@ -92,7 +75,6 @@ describe('reading one and writing all', () => {
 	});
 });
 
-/* A tick waits for each playing file to end; a saved filter is a finished choice and lands now. */
 describe('a saved filter chosen with every cell addressed', () => {
 	it('starts on every cell immediately, where a tick waits for each file', () => {
 		wall.cells.forEach((cell, at) => {
@@ -113,12 +95,6 @@ describe('a saved filter chosen with every cell addressed', () => {
 	});
 });
 
-/*
- * POINTING AT A FACET LIGHTS THE CELLS IT WILL FILTER, the same wash as pointing at the play or
- * skip button. The panel spreads what the filtering hands it (`FacetPanel`'s `pointing`), and what
- * it hands is `aims` aimed at the cells the write above lands on, so the wash and the write are
- * one answer.
- */
 describe('pointing at something that narrows', () => {
 	it('lights the one cell being edited, and lets go', () => {
 		wall.focus(2);
@@ -149,11 +125,6 @@ describe('pointing at something that narrows', () => {
 	});
 });
 
-/*
- * THE PANEL COUNTS WITHIN WHAT THE CELL PLAYS. A cell that plays video and GIF offers no
- * photographs to pick, since picking one would empty the cell. The kinds are the cell's own
- * control, so they travel as `within`: counted, never written.
- */
 describe('what the panel counts within', () => {
 	it("is the edited cell's own media kinds, and nothing it would write", () => {
 		wall.cells[1].mediaKind = 'all';
@@ -162,7 +133,6 @@ describe('what the panel counts within', () => {
 
 		const within = panel.within?.() ?? new URLSearchParams();
 		expect(within.toString()).toBe(new URLSearchParams({ screen_media: 'video|gif' }).toString());
-		/* None of the filters a search holds is spent on them. */
 		expect(filtersIn(Object.fromEntries(within), 0)).toBe(0);
 		expect(panel.read().has('media'), 'not a pick the panel holds').toBe(false);
 

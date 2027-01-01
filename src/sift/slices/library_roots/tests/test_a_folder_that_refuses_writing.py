@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The list of library folders says which one refuses writing, and why."""
 
 from __future__ import annotations
 

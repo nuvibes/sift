@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass whose run failed says so on its own row until a later run makes it good."""
 
 from __future__ import annotations
 
@@ -79,7 +78,6 @@ async def test_a_pass_with_no_failed_run_says_nothing(queue: JobQueue) -> None:
 
 
 def _one(error: str) -> Failed:
-    """One failed run of this error, which another try may end another way."""
     return Failed(runs=1, why=in_plain_words(error), retry_helps=True)
 
 

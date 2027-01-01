@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * What the last key did, in the top-left of the picture. R, S and L move controls in the shut
-	 * drawer, so a press would otherwise read as nothing; every other key's answer is the last
-	 * badge. Keyed on the file, so a badge about one clip says nothing about the next.
-	 */
 	import { KeyEcho } from '$lib/components/common';
 	import { ACTS } from '$lib/player/acts';
 	import { loopModeIcon, loopModeLabel, loopRepeats, type LoopMode } from '$lib/player/loop-modes';
@@ -13,13 +8,11 @@
 	interface Props {
 		watching: string;
 		loop: LoopMode;
-		/** What the A-B control would do to this clip, and whether its loop is running. */
 		abLabel: string;
 		looping: boolean;
 		repeatPresses: number;
 		shufflePresses: number;
 		loopPresses: number;
-		/** What the last other key did, and how many presses ago. */
 		keyed: Echo;
 		keyedPresses: number;
 	}
@@ -45,7 +38,6 @@
 			muted={!loopRepeats(loop)}
 			press={repeatPresses}
 		/>
-		<!-- Unlit when off, as the drawer's button is. -->
 		<KeyEcho
 			icon="shuffle"
 			label={run.shuffle ? ACTS.shuffle : 'In order'}
@@ -54,7 +46,6 @@
 		/>
 		<KeyEcho icon="all_inclusive" label={abLabel} muted={!looping} press={loopPresses} />
 	{/key}
-	<!-- Outside the key: a volume or a mute belongs to the player rather than to the file. -->
 	<KeyEcho
 		icon={keyed.icon}
 		label={keyed.label}
@@ -65,8 +56,6 @@
 </div>
 
 <style>
-	/* A column, so two badges never overlap: the other top corner is the notice's, the bottom the
-	   bar's. */
 	.key-echoes {
 		position: absolute;
 		inset-block-start: var(--space-5);

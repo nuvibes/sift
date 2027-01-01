@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file no swap will send says so on its tile, for an admin.
-
-Swap mode marks every tile that will not go (Kept local, or "Don't swap", on the file or on anything
-it is filed under) with nobody pressing anything, so the fact rides on the tile, read once for the
-page. A swap is an admin's, so a guest's tiles never carry it.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +23,6 @@ def test_a_file_kept_out_of_swaps_says_so_and_the_one_beside_it_does_not(
     )
     assert _refused(client) == {library.private: True, library.shared: False}
 
-    # Kept local keeps it out of swaps too.
     write(
         db_path(client),
         [

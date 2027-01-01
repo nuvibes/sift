@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's page asks who may see a judgement of the newest alone: older ones cost no more."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ _UNSHOWN = "01HX0000000000000000000802"
 
 
 async def _judged(database: Database, asset_id: str, numbers: range) -> None:
-    """Judgements of the person and one file, the higher number the newer."""
     for number in numbers:
         decision = f"01HX000000000000000001{number:04d}"
         await decide_about(database, by=None, decision_id=decision)
@@ -45,7 +43,6 @@ async def _judged(database: Database, asset_id: str, numbers: range) -> None:
 
 
 async def _told(database: Database, viewer: Viewer) -> tuple[list[int], list[int]]:
-    """When each judgement drawn was made, and the steps of each read asking who may see one."""
     counted = Counted(database.path)
     try:
         events = await history_of_person(cast(Any, counted), viewer, PERSON, limit=_KEPT)
@@ -86,7 +83,6 @@ async def test_a_viewer_told_of_older_judgements_alone_is_told_them_in_few_reads
     told, asked = await _told(temp_db, actors.guest)
 
     assert told == [22, 23, 24, 25]
-    # Sixty judgements in stretches of 4, 8, 16 and 32.
     assert len(asked) == 4
 
 

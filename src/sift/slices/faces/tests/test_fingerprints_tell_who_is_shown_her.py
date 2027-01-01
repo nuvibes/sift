@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A facial fingerprint given to a person or taken back, and a face's cover taken off her, change
-her record: whoever is shown her is told, whichever files it named."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import changes
 from sift.kernel.access import Effect, ObjectType, Repository, Role
 from sift.kernel.changes import About, ChangeBus
@@ -41,7 +39,6 @@ async def bus() -> AsyncIterator[ChangeBus]:
 
 
 async def _another_of_hers(db: Database, beside: str, person_id: str) -> str:
-    """One more file of hers, in the folder `beside` sits in, with no face of anybody's."""
     place = await db.fetch_one(
         "SELECT root_id, folder_id FROM asset_locations WHERE asset_id = ?", (beside,)
     )
@@ -73,8 +70,6 @@ async def test_a_guest_shown_her_is_told_of_a_fingerprint_given_and_taken_back(
     clip: Ingested,
     bus: ChangeBus,
 ) -> None:
-    """The faces named are on a file the guest is not shown: only the person they are shown
-    changed, by the name the fingerprint added and then took away."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     tamsin = await make_person(temp_db, "Tamsin")
@@ -107,7 +102,6 @@ async def test_a_guest_shown_her_is_told_of_a_fingerprint_given_and_taken_back(
 async def test_a_guest_shown_her_is_told_of_a_cover_taken_back(
     store: Store, temp_db: Database, access: Repository, clip: Ingested, bus: ChangeBus
 ) -> None:
-    """The face that gave the cover is on a file the guest is not shown."""
     tamsin = await make_person(temp_db, "Tamsin")
     tracks = await record(store, clip.asset.id, count=1)
     await temp_db.execute(

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The component's tables: what a new library gets, and what a boot after the first leaves alone."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# Imported for its side effect: the ledger's table, which the version 7 step writes.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import catalog
 from sift.kernel.access.catalog import MADE_BY_A_PERSON
@@ -23,7 +21,6 @@ _EPOCH = 1_700_000_000_000
 _ASSET = "01HX0000000000000000000810"
 _TABLES = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'watermark_%'"
 
-#: The readings as version 5 had them: the word read, and no Site beside it.
 _READS_AT_5 = """
 CREATE TABLE watermark_reads (
   asset_id        TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
@@ -45,8 +42,6 @@ _READ = (
 
 
 async def _parent(connection: Connection) -> None:
-    """The tables the watermark tables point at and mark into. Foreign keys are on, so they exist
-    first."""
     for statement in backlog.TABLES:
         await connection.execute(statement)
     await connection.execute(
@@ -69,7 +64,6 @@ async def test_a_fresh_database_gets_every_table(temp_db: Database) -> None:
 
 
 async def test_a_second_boot_leaves_the_readings_alone(temp_db: Database) -> None:
-    """The arm every boot after the first takes, with a scan row to show it was kept."""
     store = Store(temp_db)
     async with temp_db.write() as connection:
         await _parent(connection)
@@ -85,8 +79,6 @@ async def test_a_second_boot_leaves_the_readings_alone(temp_db: Database) -> Non
 
 
 async def test_the_step_to_6_gives_an_old_reading_its_site(tmp_path: Path) -> None:
-    """A reading kept by the word alone gets the id of the Site of that name; a word no Site has
-    stays without one."""
     database = Database(tmp_path / "at5.sqlite3", readers=1)
     await database.connect()
     try:
@@ -127,8 +119,6 @@ async def test_the_step_to_6_adds_the_column_where_no_site_is_kept(temp_db: Data
 
 
 async def test_an_old_filing_receipt_is_given_what_it_filed_under(tmp_path: Path) -> None:
-    """A receipt from before the object was recorded folds with nothing, so its file would say its
-    filing twice. The step names it from the receipt's payload, and a second run changes nothing."""
     database = Database(tmp_path / "marks.sqlite3", readers=1)
     await database.connect()
     try:
@@ -137,7 +127,6 @@ async def test_an_old_filing_receipt_is_given_what_it_filed_under(tmp_path: Path
             site, named = await catalog.seed_site_username_on(
                 connection, site="OnlyFans", name="riverbend", made=MADE_BY_A_PERSON
             )
-            # The Site's "poster unknown" row, which a filing that named nobody lands on.
             unknown = "u-unknown"
             await connection.execute(
                 "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, '', 0)",

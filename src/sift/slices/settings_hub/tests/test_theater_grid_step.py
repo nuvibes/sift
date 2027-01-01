@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v19 step: Theater's layouts hold only their grid.
-
-The removed preview key's stored answer goes, and a default layout stored under one of the four
-names that drew more than its grid is carried to the grid of the same shape. Every other stored
-value stays as it was.
-"""
 
 from __future__ import annotations
 
@@ -15,10 +9,8 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 18
 
-#: Written out, never imported: the step must not move with the code.
 STORED = (
     ("u1", "theater.center_stage", '"newest"'),
     ("u1", "theater.layout", '"center_stage_three"'),

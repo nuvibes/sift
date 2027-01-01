@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each press holds stays the record summed again through every way a label moves."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from typing import Any
 
 import pytest
 
-# Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_press_totals import (
     TOTALS_DROPS,
@@ -74,17 +72,14 @@ async def test_the_totals_follow_arrivals_joins_partings_moves_and_undo(record: 
         await _act(db, n, AT + 200 + n, on="p0")
     assert await _presses(db) == 2 and await _exact(db)
 
-    # A bridge joins them: the smaller press's rows are added into the larger's.
     await _act(db, 100, AT + 150, on="p1")
     assert await _presses(db) == 1 and await _exact(db)
 
-    # Undone and done again in place: only the standing count moves.
     await db.execute("UPDATE workbench_decisions SET reversed_at = ? WHERE id = ?", (AT, _id(3)))
     assert await _exact(db)
     await db.execute("UPDATE workbench_decisions SET reversed_at = NULL WHERE id = ?", (_id(3),))
     assert await _exact(db)
 
-    # The bridge going parts them; a move joins them again and another parts them.
     await db.execute("DELETE FROM workbench_decisions WHERE id = ?", (_id(100),))
     assert await _presses(db) == 2 and await _exact(db)
     await db.execute(
@@ -96,7 +91,6 @@ async def test_the_totals_follow_arrivals_joins_partings_moves_and_undo(record: 
     )
     assert await _exact(db)
 
-    # A thing merged into another, on the acts and on their subjects, as a merge rewrites both.
     await db.execute(
         "UPDATE workbench_decisions SET object_id = 'p0', object_name = NULL WHERE object_id = 'p1'"
     )
@@ -119,7 +113,6 @@ async def test_an_act_by_nobody_and_on_nothing_is_counted_as_untold(record: Data
 
 
 async def test_a_record_at_version_eighteen_is_summed_once(record: Database) -> None:
-    """The version 19 step: a record labelled with no totals gains every press's."""
     db = record
     from sift.slices.workbench.schema import initialize_workbench
 
@@ -140,7 +133,6 @@ async def test_a_record_at_version_eighteen_is_summed_once(record: Database) -> 
 
 @pytest.mark.parametrize("seed", [16, 17, 18])
 async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database, seed: int) -> None:
-    """Arrivals, goings, moves, undos and merges of things in a seeded order, checked after each."""
     db = record
     pick = random.Random(seed)
     alive: list[int] = []
@@ -191,7 +183,6 @@ async def test_a_random_walk_of_every_change_keeps_them_exact(record: Database, 
                 (f"file{pick.randrange(6)}", _id(pick.choice(alive))),
             )
         assert await _exact(db), f"step {step}"
-    # Every press here began after the totals did, so each is whole and was checked whole.
     assert await _owed(db) == 0
 
 
@@ -209,8 +200,6 @@ async def test_totals_lost_while_their_triggers_stand_are_summed_again(record: D
 
 
 async def test_a_record_summed_whole_moves_no_press_a_row_at_a_time(record: Database) -> None:
-    """After an update that makes a press trigger again. Each row going and coming moved its press's
-    own totals, which are owed whole at the end: a million acts held the start for that."""
     from sift.kernel.access.history_held_presses import HELD_DROPS
     from sift.kernel.access.history_presses import keep_presses
 
@@ -218,10 +207,8 @@ async def test_a_record_summed_whole_moves_no_press_a_row_at_a_time(record: Data
         await _act(record, n, AT + n * 5_000)
     ran: list[str] = []
     async with record.write() as connection:
-        # What Hidden holds back is kept by triggers a library of 0.2.8 does not have yet.
         for statement in (*HELD_DROPS, "DROP TRIGGER workbench_press_goes"):
             await connection.execute(statement)
-        # Said once for the statement, and once more for each trigger it runs.
         await connection.set_trace_callback(ran.append)
         try:
             await keep_presses(connection)
@@ -233,7 +220,6 @@ async def test_a_record_summed_whole_moves_no_press_a_row_at_a_time(record: Data
     assert await _owed(record) == await _presses(record) == 40
     await fill_owed(record)
     assert not await _owed(record) and await _exact(record)
-    # And the triggers are back: the next act moves its press.
     await _act(record, 41, AT + 41 * 5_000)
     assert await _presses(record) == 41 and not await _owed(record) and await _exact(record)
 
@@ -248,7 +234,6 @@ async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: D
     for statement in SUM_OWED:
         if "workbench_press_" in statement:
             asked = "EXPLAIN QUERY PLAN " + statement
-            # A module constant, explained: nothing from run time.
             # nosemgrep: sift-no-string-built-sql
             plan = await db.fetch_all(asked)
             walked += [
@@ -256,9 +241,7 @@ async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: D
             ]
             sought += [str(row["detail"]) for row in plan if str(row["detail"])[:9] == "SEARCH d "]
     assert walked == []
-    # By its press: a thing's acts are sought in the presses owed, never in every press it is in.
     assert len(sought) == 2 and all("ix_workbench_press (press_id=?)" in one for one in sought)
-    # A start with nothing owed sums nothing again, and the totals stand.
     from sift.kernel.access.history_presses import keep_presses
 
     async with db.write() as connection:
@@ -266,7 +249,6 @@ async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: D
     assert await _presses(db) == 3 and await _exact(db)
 
 
-#: Two halves of one press with a gap between them, each file and person in both.
 HALVES = """
 WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2 * :half - 1)
 INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,
@@ -281,7 +263,6 @@ SELECT id, 'asset', object_id FROM workbench_decisions WHERE verb = ?
 
 
 async def test_a_press_parted_costs_its_acts_and_never_their_square(record: Database) -> None:
-    """Everything the later half leaves behind is owed: the press is walked once for all of it."""
     db = record
     steps = 0
 

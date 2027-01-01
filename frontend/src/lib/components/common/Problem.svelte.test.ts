@@ -9,15 +9,6 @@ import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import Problem from './Problem.svelte';
 
-/*
- * The line a screen shows when something failed, and the rule that keeps there being one of it.
- *
- * The announcement is the part worth a test. Written out per screen it would come out as an
- * interrupting alert on some screens and a silent status on others, so whether somebody using a
- * screen reader was told about a failure at all would depend on which screen they were on. Nothing
- * on either screen would look wrong.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {
@@ -45,8 +36,6 @@ describe('what it says and how it says it', () => {
 	});
 
 	it('draws nothing when there is nothing wrong', () => {
-		// So a caller hands it whatever its state holds. A guard written at every call site is a
-		// guard somebody eventually writes differently.
 		expect(render(null)).toBeNull();
 		expect(render(undefined)).toBeNull();
 		expect(render('')).toBeNull();
@@ -65,7 +54,6 @@ describe('a fault in Sift itself, which its log can explain', () => {
 		signedInAs('admin');
 		const line = render(OWN, fault());
 
-		// A sentence with its full stop, a space, then the link: never tight against the reference.
 		expect(line?.textContent?.trim()).toBe(`${SAID} Open the log`);
 		expect(line?.getAttribute('role')).toBe('alert');
 		expect(line?.querySelector('a')?.getAttribute('href')).toBe(
@@ -105,7 +93,6 @@ describe('a fault in Sift itself, which its log can explain', () => {
 	});
 });
 
-/** The whole of `src`, resolved from this file rather than from the working directory. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const THE_ONE = 'lib/components/common/Problem.svelte';
 
@@ -132,8 +119,6 @@ describe('one word for it, and one way of announcing it', () => {
 	});
 
 	it('is written in one file', () => {
-		// The class, wherever it is written into markup. A second one is a second look and, sooner
-		// or later, a second answer to whether it is announced.
 		const writing = files
 			.filter((file) => file.where !== THE_ONE)
 			.filter((file) => /class="[^"]*\bproblem\b/.test(file.source))
@@ -149,13 +134,6 @@ describe('one word for it, and one way of announcing it', () => {
 	});
 
 	it('leaves no failure announced the quiet way', () => {
-		/*
-		 * The other half, and why this check is worth more than the class name. A screen can stop
-		 * using the shared component and still look right, with its own paragraph in the same red;
-		 * what it gets wrong is `role="status"`, which does not interrupt, so the fault reaches
-		 * somebody looking and is withheld from somebody who is not. No failure-shaped state may be
-		 * announced that way.
-		 */
 		const quiet = files
 			.filter((file) => file.where !== THE_ONE)
 			.flatMap((file) =>

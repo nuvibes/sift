@@ -1,4 +1,3 @@
-/* The addresses the faces queues once lived at. */
 import { describe, expect, it } from 'vitest';
 
 import { load as queueLoad } from './+page';
@@ -48,7 +47,6 @@ describe('a queue that moved', () => {
 	});
 
 	it('keeps the narrowing the link was carrying', () => {
-		// A link into one filter is a link to a place, not to a screen.
 		const went = whereItGoes(() =>
 			queueLoad({
 				params: { queue: 'identified' },
@@ -69,7 +67,6 @@ describe('a queue that moved', () => {
 	});
 
 	it('leaves a queue that never moved alone', () => {
-		// The known positive. A redirect that fired for everything would be an endless one.
 		expect(
 			whereItGoes(() =>
 				queueLoad({ params: { queue: 'folders' }, url: new URL('http://x/organize/folders') })
@@ -101,8 +98,6 @@ describe('one item of a queue that moved', () => {
 	});
 
 	it('sends a face group of the one list to the tab that opens a pile, not to the lead page', () => {
-		// The queue `to-check` goes to the group's first page; an item of it is one pile, and
-		// `/organize/faces/<id>` has no item screen.
 		const went = whereItGoes(() =>
 			itemLoad({
 				params: { queue: 'to-check', id: 'pile-2' },

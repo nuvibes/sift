@@ -1,9 +1,3 @@
-/*
- * The selection bar at a phone's width: four verbs and the door to the rest, never off the edge.
- *
- * Six named verbs in one sideways strip would run past the right edge of a phone's screen, so
- * everything after "Add to" would be reachable only by a sideways scroll nobody knows is there.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -131,9 +125,6 @@ describe('the bar at a phone width', () => {
 	});
 
 	it('makes the four verbs and the door one row of equal columns, whatever wraps each', () => {
-		/* As a shared flex the columns come out unequal: the rating's chooser wraps its button in an
-		   element with no padding of its own, a flex share starts from the padding, and a door in a
-		   track of its own width is its own width. */
 		phoneWidth.yes = true;
 		const bar = drawBar();
 		const line = bar.querySelector('.line');

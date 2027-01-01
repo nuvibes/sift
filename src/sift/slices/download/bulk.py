@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a whole playlist or channel: count first, then one download per item.
-
-Offered only on sites in the catalog that allow it; some lock the account over it."""
 
 from __future__ import annotations
 
@@ -15,19 +12,16 @@ from sift.slices.download.sources.tuning import POLICY, RunPolicy
 
 log = get_logger(__name__)
 
-#: A listing takes about a second; past this the site is refusing to answer.
 _LISTING_TIMEOUT_SECONDS = 120.0
 
-#: A floor under how badly a mis-pasted address can go, not a library limit.
 MAX_ITEMS = 500
 
 
 class BulkRefused(Exception):
-    """A whole-profile download that will not be attempted. The message is shown to a person."""
+    pass
 
 
 def bulk_site(url: str) -> SiteRecord:
-    """The site record for an address that may be taken whole, or a refusal saying why not."""
     record = match_site(url)
     if record is None:
         raise BulkRefused(
@@ -48,14 +42,12 @@ def bulk_site(url: str) -> SiteRecord:
 
 
 def can_count(record: SiteRecord) -> bool:
-    """Whether the video tool can list this site's address without fetching any of it."""
     return record.backend is Backend.YTDLP and record.extract is None
 
 
 async def find_items(
     url: str, *, proxy: str | None = None, policy: RunPolicy = POLICY
 ) -> list[str]:
-    """Every address behind a playlist or channel, uncapped and unfetched; `BulkRefused` if none."""
     record = bulk_site(url)
     command = argv.build_enumerate_argv(
         url, proxy=proxy, policy=policy, as_a_browser=record.impersonate
@@ -63,14 +55,12 @@ async def find_items(
     try:
         result = await subproc.run(command, time_limit=_LISTING_TIMEOUT_SECONDS)
     except SubprocessError as exc:
-        # No download exists yet, so without this the screen gets a server error.
         log.warning("bulk.listing_tool_failed", url=url, detail=str(exc))
         raise BulkRefused(
             "Sift couldn't open that link. Try again in a moment. If it keeps happening,"
             " check your download tools in Settings > Updates and Info."
         ) from exc
     if result.returncode != 0:
-        # A proxy refusal reads like the site refusing; the proxy's record says which.
         traffic = argv.proxy_traffic(command)
         if traffic is not None and traffic.refused:
             log.warning("bulk.listing_refused_private_network", url=url)

@@ -1,4 +1,3 @@
-/* What Discard and Delete ask before they act on face groups or on faces, worded for how many. */
 import { counted } from '$lib/entity/entity-counts';
 
 export interface Question {
@@ -6,7 +5,6 @@ export interface Question {
 	consequence: string;
 }
 
-/** One group as a question names it: by who it looks like, where a fingerprints file says. */
 function theGroup(looksLike?: string): string {
 	return looksLike ? `the group that looks like ${looksLike}` : 'this group';
 }
@@ -25,7 +23,6 @@ export function discardGroupsAsks(groups: number, looksLike?: string): Question 
 			};
 }
 
-/** Some faces of one group, discarded out of it. */
 export function discardFacesAsks(faces: number): Question {
 	return faces === 1
 		? {
@@ -47,7 +44,6 @@ export function deleteFacesAsks(faces: number): Question {
 	};
 }
 
-/** What deleting this many faces does, whichever screen asks. */
 export function deletingFacesDoes(faces: number): string {
 	return faces === 1
 		? "This permanently deletes the face, and Sift won't find it again in that file. It doesn't delete the file."

@@ -1,7 +1,3 @@
-/*
- * Ctrl with an arrow over a clip steps once: the player takes it where it was handed Previous and
- * Next, and the viewer takes it on a phone held by a finger, where the player was handed neither.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

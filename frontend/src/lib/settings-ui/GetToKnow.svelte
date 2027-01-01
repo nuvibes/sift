@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Get to know Sift: the learning paths, each made of goals drawn from every part of the app,
-	   and the tours, each started again from here. */
 	import { goto } from '$app/navigation';
 	import { Button, LabelledRow } from '$lib/components/common';
 	import Path from '$lib/components/insights/Path.svelte';

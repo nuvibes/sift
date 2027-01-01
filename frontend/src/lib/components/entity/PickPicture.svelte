@@ -1,8 +1,5 @@
 <script lang="ts">
 	/* LIVE: nothing moves it (the pictures to choose from, read each time the sheet opens and dropped when it closes) */
-	/* Choosing the picture a person, a site or a tag is shown with, from the pencil on the cover: one
-	 * page of its files newest first; a clip then picks a moment (opening on the frame pressed, off
-	 * the player's strip), and every picture is framed with CoverFramer before Save. */
 	import { faultOr } from '$lib/api/fault';
 	import {
 		Button,
@@ -25,26 +22,19 @@
 
 	interface Props {
 		open?: boolean;
-		/** What this entity is called, for the sheet's own heading. */
 		name: string;
-		/** The query naming this entity's files: the same one its Files tab uses. */
 		query: Record<string, unknown>;
-		/** The file currently used, so it can be marked rather than offered again. */
 		current?: string | null;
-		/** Chosen; the page writes it. A null moment means the file's own still. */
 		onpick: (assetId: string, atMs: number | null, frame: Frame | null) => Promise<void>;
-		/** A picture from the disk instead; absent where the caller has no route for it. */
 		onupload?: (file: File) => Promise<void>;
 	}
 
 	let { open = $bindable(false), name, query, current = null, onpick, onupload }: Props = $props();
 
-	/** How many are offered. Enough to recognise the one you meant; not a wall to browse. */
 	const HOW_MANY = 60;
 
 	type Row = Pick<components['schemas']['AssetSummary'], 'id' | 'media_type' | 'duration_ms'>;
 
-	/** The clip a moment is being picked from, once one has been pressed. */
 	type Framing = { id: string; durationMs: number; sheet: SpriteSheet | null; art?: string | null };
 
 	let items = $state<Row[]>([]);
@@ -52,10 +42,8 @@
 	let problem = $state<string | undefined>();
 	let saving = $state('');
 
-	/** The clip a moment is being chosen from, or null while the wall of files is showing. */
 	let framing = $state<Framing | null>(null);
 
-	/** The last step: the picture and its window; a moved moment is drawn as its strip tile. */
 	type Fitting = {
 		id: string;
 		atMs: number | null;
@@ -72,17 +60,13 @@
 		fitting = next;
 	}
 
-	/** What is saved: the window, or none where it was left in the middle at its largest. */
 	function chosenFrame(): Frame | null {
 		if (!fitFrame || !fitAspect) return null;
 		return isCentred(fitFrame, fitAspect, COVER_RATIO) ? null : fitFrame;
 	}
-	/** Which moment, in milliseconds. Starts where the file's own picture was taken, which is zero. */
 	let atMs = $state(0);
-	/** Whether the moment moved; until then the file's own sharp still is shown. */
 	let moved = $state(false);
 
-	/* The frame drawn by the player scrubber's own two functions. */
 	const FRAME_WIDTH = 320;
 	let sheetSize = $state({ width: 0, height: 0 });
 	const box = $derived.by(() => {
@@ -98,12 +82,9 @@
 		sheetSize = { width: image.naturalWidth, height: image.naturalHeight };
 	}
 
-	/** Raised as the sheet closes, so a clip pressed before it is not framed on the next opening. */
 	let closings = 0;
-	/** Which reading of the files an answer belongs to. */
 	let readings = 0;
 
-	/* Closing returns to the wall of files. */
 	$effect(() => {
 		if (!open) {
 			closings += 1;
@@ -112,7 +93,6 @@
 		}
 	});
 
-	/* Loaded when the sheet opens, not on mount: every entity page holds one. */
 	$effect(() => {
 		if (open) void load();
 	});
@@ -122,7 +102,6 @@
 		loading = true;
 		problem = undefined;
 		try {
-			/* The listing answers with the assets themselves, not a wrapper. */
 			const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
 				query: { ...query, limit: HOW_MANY, sort: 'newest', counted: 'false' }
 			});
@@ -137,8 +116,6 @@
 		}
 	}
 
-	/* A photograph is the answer, a clip a question; its strip is fetched on the press, and a clip
-	   without one is still chosen against the clock. */
 	async function press(one: Row) {
 		if (saving || framing) return;
 		if (one.media_type !== 'video' || !one.duration_ms) {
@@ -159,7 +136,6 @@
 				sheet: usable(detail.sprite) ? detail.sprite : null,
 				art: detail.art
 			};
-			// Where the file's own picture was taken. See the note at the top of this file.
 			atMs = 0;
 			moved = false;
 		} catch (error) {
@@ -169,7 +145,6 @@
 		}
 	}
 
-	/* A picture from the disk; a refusal is said in the server's own words. */
 	async function upload(file: File) {
 		if (saving || !onupload) return;
 		saving = 'upload';
@@ -188,7 +163,6 @@
 		}
 	}
 
-	/* To the framing step: the clip's own still, or its strip tile where the moment moved. */
 	function fitClip(clip: Framing, moment: number | null) {
 		if (moment === null || !clip.sheet || sheetSize.width === 0) {
 			fit({ id: clip.id, atMs: moment, src: thumbUrl({ id: clip.id, art: clip.art }) });
@@ -218,7 +192,6 @@
 			framing = null;
 			fitting = null;
 		} catch (error) {
-			/* A 404 is a file removed since: said apart from a refusal, and the row dropped. */
 			if (error instanceof ApiError && error.status === 404) {
 				problem = "That file isn't in your library anymore.";
 				items = items.filter((one) => one.id !== assetId);
@@ -243,7 +216,6 @@
 		<Problem message={problem} />
 		{#if fitting}
 			{@const chosen = fitting}
-			<!-- Keyed on the picture, so another starts a new window. -->
 			{#key `${chosen.id}:${chosen.atMs}`}
 				{#if chosen.tile}
 					{@const tile = chosen.tile}
@@ -270,10 +242,8 @@
 				{/if}
 			{/key}
 		{:else if framing}
-			<!-- Which moment: the strip loaded once and moved behind a one-tile window. -->
 			<div class="moment">
 				{#if framing.sheet}
-					<!-- Fetched to be measured rather than looked at: what is shown is one tile of it. -->
 					<img
 						class="strip"
 						src={spriteUrl({ id: framing.id, art: framing.art })}
@@ -284,7 +254,6 @@
 				{/if}
 
 				{#if !moved}
-					<!-- The pressed picture, already fetched. -->
 					<img class="still" src={thumbUrl({ id: framing.id, art: framing.art })} alt="" />
 				{:else if box}
 					<figure
@@ -296,7 +265,6 @@
 						style:background-position={box.backgroundPosition}
 					></figure>
 				{:else}
-					<!-- No strip yet: the moment is chosen against the clock. -->
 					<p class="quiet">
 						Sift hasn't created preview frames for this video yet. You can still choose a frame by
 						its time.
@@ -325,10 +293,6 @@
 			<ul class="grid">
 				{#each items as one (one.id)}
 					<li>
-						<!--
-						Pressable, not a bare button; the picture is a span this file styles.
-						-->
-
 						<Hint
 							onlyWhy
 							heading="This is the picture"
@@ -355,7 +319,6 @@
 		{/if}
 	{/snippet}
 
-	<!-- Out of the scroll, so it is in the same place whether there are four files or sixty. -->
 	{#snippet footer()}
 		<div class="buttons">
 			{#if fitting}
@@ -372,13 +335,9 @@
 			{:else if framing}
 				{@const clip = framing}
 				<Button type="button" onclick={() => (framing = null)}>Back</Button>
-				<!-- The file's own picture, with no moment, as a photograph sends. -->
 				<Button type="button" onclick={() => fitClip(clip, null)}>
 					Choose the file's own picture
 				</Button>
-				<!--
-				An unmoved slider sends no moment: `at_ms: 0` would render the same frame again.
-				-->
 
 				<Button
 					type="button"
@@ -389,7 +348,6 @@
 					Choose this frame
 				</Button>
 			{:else}
-				<!-- A picture from outside the library, beside the wall, through ChooseFile. -->
 				{#if onupload}
 					<ChooseFile
 						accept="image/*"
@@ -409,14 +367,12 @@
 </Modal>
 
 <style>
-	/* The second step: the frame, the timeline under it, and the clock under that. */
 	.moment {
 		display: grid;
 		justify-items: center;
 		gap: var(--space-3);
 	}
 
-	/* Fetched, never shown, as the player's preview. */
 	.strip {
 		position: absolute;
 		inline-size: 0;
@@ -425,7 +381,6 @@
 		pointer-events: none;
 	}
 
-	/* The tile's box, so nothing resizes when dragging starts. */
 	.still {
 		inline-size: 320px;
 		max-inline-size: 100%;
@@ -433,7 +388,6 @@
 		border-radius: var(--radius-md);
 	}
 
-	/* A moment's tile of the strip, drawn whole under the cover's window. */
 	.tile {
 		margin: 0;
 		background-repeat: no-repeat;
@@ -455,7 +409,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Portrait, as every cover is. */
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
@@ -465,14 +418,12 @@
 		list-style: none;
 	}
 
-	/* Global inside the scoped `.grid`: Pressable's own element, and two classes to win. */
 	.grid :global(.frame) {
 		inline-size: 100%;
 		padding: 0;
 		overflow: hidden;
 	}
 
-	/* The picture, in an element this file owns. See the note where it is written. */
 	.shot {
 		display: block;
 		inline-size: 100%;

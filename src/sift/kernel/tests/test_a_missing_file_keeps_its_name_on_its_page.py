@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file with no title and no copy left on disk is still said by the name it had there, in every
-line of its own page, a decision's among them."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401  (the tables a decision is recorded in)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import history_of_asset

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The "these groups may be her" cards: unnamed groups that look like a person or sit in her
-folder, and the Yes and the No that answer for a whole group."""
 
 from __future__ import annotations
 
@@ -40,7 +38,7 @@ from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
 from sift.slices.faces.store import Ruling, StoredTrack
 from sift.slices.faces.store_kept import Near, Refusals
 
-if TYPE_CHECKING:  # numpy is only needed for a signature
+if TYPE_CHECKING:
     pass
 
 log = get_logger(__name__)
@@ -48,19 +46,12 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class AlikePerson:
-    """One of the two people a PAIR card asks about, and faces already named as them."""
-
     person: PersonSuggestion
     faces: Sequence[Sighting] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class ToCheckView:
-    """One press's worth of work on the review list; `kind` says which card to draw.
-
-    `size` is what the press settles as this viewer may see it.
-    """
-
     kind: ToCheckKind
     id: str
     size: int
@@ -70,26 +61,17 @@ class ToCheckView:
     status: PileStatus | None = None
     person_id: str | None = None
     groups: tuple[GroupMayBe, ...] = ()
-    """The groups a MAY_BE card asks about, closest first. See `GroupMayBe`. Empty on every other
-    kind, whose question is about faces or a file rather than about several groups together."""
     asked: Mapping[AskedBy, int] = field(default_factory=dict)
-    """Why a PERSON card's faces are asked about, counted by who asked; the counts are `size`."""
     also_like: PersonSuggestion | None = None
-    """Whom else a PERSON card's person looks like, the most alike this viewer may be shown."""
     alike: tuple[AlikePerson, ...] = ()
-    """The two people a PAIR card asks about; `best` is how alike they are."""
 
 
-#: Why a group may be somebody: the group as a whole comes close to their pictures.
 LIKENESS_REASON = "likeness"
-#: The person is known by a stash-box's starter pictures alone: weaker, so the boxes are named.
 STARTER_REASON = "stash-box"
 
 
 @dataclass(frozen=True, slots=True)
 class GroupReason:
-    """One reason a group may be somebody, as one viewer may be told it; `kind` picks the fields."""
-
     kind: str
     folder_id: str | None = None
     folder_name: str | None = None
@@ -100,12 +82,6 @@ class GroupReason:
 
 @dataclass(frozen=True, slots=True)
 class GroupMayBe:
-    """One unnamed group on a "these groups may be her" card.
-
-    `likeness` is on the group scale (`tuning.GROUP_ASK`), None where it could not be measured;
-    `ticked` is whether the card starts with it chosen.
-    """
-
     pile_id: str
     size: int
     likeness: float | None
@@ -116,23 +92,16 @@ class GroupMayBe:
 
 @dataclass(slots=True)
 class _MayBe:
-    """A group that may be one person, while the tier is being worked out. See `groups_that_may_be`."""
-
     pile_id: str
     likeness: float | None
     reasons: list[GroupReason]
     faces: list[StoredTrack]
-    #: The group's unnamed faces this viewer may see, from the kept per-user counts, less those
-    #: of them already refused as the person.
     size: int = 0
 
 
 def _closeness(
     gallery: matching.Gallery, middles: Sequence[Vector]
 ) -> tuple[tuple[str, ...], list[list[float]]]:
-    """How close each group's middle comes to each person: `(people, grid)`, one row per middle,
-    the best of each person's gallery rows, in one matrix product."""
-    # Imported here: the face service names numpy only for signatures, and `matching` has it loaded.
     import numpy as np
 
     rows = matching.rows_by_person(gallery)
@@ -144,20 +113,16 @@ def _closeness(
     return people, best.tolist()
 
 
-#: The reasons a likeness measures; any other reason (her folder) the number does not.
 _MEASURED_REASONS = frozenset({LIKENESS_REASON, STARTER_REASON})
 
 
 def _ticked(group: _MayBe) -> bool:
-    """Whether a group starts chosen: close enough by `tuning.GROUP_TICK`, or proposed for a
-    reason the likeness does not measure. Starters are held to the line too."""
     if any(reason.kind not in _MEASURED_REASONS for reason in group.reasons):
         return True
     return group.likeness is not None and group.likeness >= tuning.GROUP_TICK
 
 
 def _closest_first(group: _MayBe) -> tuple[float, int, str]:
-    """A card's order for its groups: closest, unmeasured last, then larger, then the id."""
     return (
         -(group.likeness if group.likeness is not None else -2.0),
         -group.size,
@@ -167,28 +132,20 @@ def _closest_first(group: _MayBe) -> tuple[float, int, str]:
 
 @dataclass(frozen=True, slots=True)
 class GroupProposalView:
-    """One "this group may be this person", as one viewer may be told it. See `proposals_for`."""
-
     person_id: str
     person_name: str
-    #: Why: `folder` is the only reason so far (`evidence.FOLDER_REASON`).
     reason: str
     folder_id: str
     folder_name: str
-    #: The group's files inside that folder, as this viewer may see them.
     in_folder: int
-    #: Every file the group's unnamed faces are in, as this viewer may see them.
     group_files: int
 
 
 def _person_of(card: tuple[str, str, list[_MayBe]]) -> str:
-    """The person a may-be card asks about."""
     return card[0]
 
 
 class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
-    """Offering unnamed groups to the person they look like, and answering for them."""
-
     async def groups_that_may_be(
         self,
         viewer: Viewer,
@@ -198,12 +155,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         faces_per_group: int = tuning.FACES_PER_GROUP,
         who: frozenset[str] | None = None,
     ) -> tuple[list[ToCheckView], int]:
-        """One card per person listing the unnamed groups that may be them, closest first.
-
-        A page of cards and their total. A group's middle is compared with the person, since its
-        faces may each fall short; always asked, never attached; offered to its closest person not
-        refused, beside any folder proposal. A person or group this viewer may not see is absent.
-        """
         if not await self.enabled():
             return [], 0
         cards = await self._may_be_cards(viewer)
@@ -242,10 +193,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             views.append(
                 ToCheckView(
                     kind=ToCheckKind.MAY_BE,
-                    # The person, as a PERSON card's is; `kind` tells the two apart.
                     id=person_id,
                     size=sum(group.size for group in drawn),
-                    # One face of each group, for a reader that draws a card by its first faces.
                     faces=[group.faces[0] for group in drawn if group.faces],
                     person_name=name,
                     best=next((one.likeness for one in groups if one.likeness is not None), None),
@@ -257,9 +206,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def _faces_drawn(
         self, viewer: Viewer, groups: Mapping[tuple[str, str], _MayBe], *, each: int
     ) -> dict[str, bool]:
-        """Fill each group's `faces` with its first `each` still asked about that this viewer may
-        see, and answer `_shown_of` for them. `groups` is keyed by group and person; a group whose
-        first faces the vault holds back is read whole."""
         if each <= 0:
             return {}
         heads = await self._store.faces_asked(list(groups), each=each)
@@ -286,17 +232,9 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def _may_be_cards(
         self, viewer: Viewer, *, only: str | None = None, answering: bool = False
     ) -> list[tuple[str, str, list[_MayBe]]]:
-        """Every may-be card this viewer may be shown, in order, without its faces. `only`
-        narrows to one person, as a press re-reads it. `answering` keeps a group mostly answered
-        No: its card is no longer offered, and its review page is still open on the faces left.
-
-        Read from the kept likenesses (`kept_near`), the kept unnamed faces per group, the
-        refusals, and the per-user counts of each group's faces: no group's faces are read.
-        """
         kept = await self.kept_near()
         near: dict[str, list[str]] = {}
         for row in sorted(
-            # The line again: a likeness may have been kept under a lower one.
             (one for one in kept if one.near and one.likeness >= tuning.GROUP_ASK),
             key=lambda one: (one.likeness, one.person_id),
             reverse=True,
@@ -338,12 +276,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         return _cards_of(found, names, still_asked)
 
     async def kept_near(self) -> list[Near]:
-        """The kept likenesses, worked out again behind this read when their writers moved them.
-
-        Worked out before answering when nothing usable is kept (none yet, or for another model)
-        or when the last working-out took no longer than `NEAR_INLINE_SECONDS`; otherwise the
-        answer is the last kept one, at most one working-out behind, and its end rings the bell.
-        """
         configured = await self.configuration()
         state = await self._store.near_state()
         if state.kept != state.moved or state.recognizer != configured.recognizer:
@@ -355,7 +287,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         return await self._store.near_rows()
 
     def _refresh_near_behind(self) -> None:
-        """Start `refresh_near` unless one is already running."""
         running = self._near_refresh
         if running is not None and not running.done():
             return
@@ -363,15 +294,11 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         self._near_refresh.add_done_callback(_logged)
 
     async def _refreshed_behind(self) -> bool:
-        """`refresh_near`, and the board told to read again when it moved anything."""
         return await self.refresh_near(tell=True)
 
     async def refresh_near(self, *, tell: bool = False) -> bool:
-        """Work out the likenesses again if their writers moved them since; True if it did.
-        `tell` rings the bell on its commit, for a working-out no reader waited for."""
         async with self._near_lock:
             configured = await self.configuration()
-            # Read first: a write landing during the work moves it again, and the next read redoes.
             state = await self._store.near_state()
             if state.kept == state.moved and state.recognizer == configured.recognizer:
                 return False
@@ -384,7 +311,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             return True
 
     async def near_worked_out(self) -> list[Near]:
-        """Every likeness `face_pile_near` keeps, worked out from the references and middles."""
         configured = await self.configuration()
         gallery = await self._gallery_for(configured.groups, configured.recognizer)
         middles = (
@@ -422,7 +348,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def _likeness_reasons(
         self, near: Mapping[str, Sequence[str]], starters_only: frozenset[str]
     ) -> dict[str, GroupReason]:
-        """Why each person a group is near may be it, the starters' boxes read once for all."""
         everyone = {person_id for candidates in near.values() for person_id in candidates}
         boxes = await self._store.starter_boxes(sorted(everyone & starters_only))
         return {
@@ -433,11 +358,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         }
 
     async def _groups_standing(self, viewer: Viewer, person_id: str) -> dict[str, _MayBe]:
-        """The groups that may be one person, by id: what an answer may act on."""
         cards = await self._may_be_cards(viewer, only=person_id, answering=True)
         groups = [one for _id, _name, held in cards for one in held]
-        # Every face a press may act on, not a card's first few; one already refused is not, or a
-        # No's Undo would take back the earlier answer too.
         whole = await self._store.faces_asked([(one.pile_id, person_id) for one in groups])
         shown = await self._shown_of(
             viewer, [track.asset_id for tracks in whole.values() for track in tracks]
@@ -451,11 +373,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def confirm_groups(
         self, viewer: Viewer, person_id: str, pile_ids: Sequence[str], track_ids: Sequence[str]
     ) -> RunAnswered:
-        """Yes, these groups are her: the faces shown are confirmed, the rest are named.
-
-        Only faces in a group the card still offers are confirmed; a folder proposal answered here
-        is accepted. One receipt, undone by `unname_groups`.
-        """
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
             return RunAnswered(changed=0)
@@ -467,7 +384,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         naming = list(actionable.allowed)
         if not naming:
             return RunAnswered(changed=0)
-        # Proposals are settled inside, before the receipt, so its Undo can reopen them.
         return await self._name_groups_recorded(
             viewer,
             person_id,
@@ -480,8 +396,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def name_groups(
         self, viewer: Viewer, track_ids: Sequence[str], person_id: str, *, made: bool = False
     ) -> RunAnswered:
-        """Name these faces and the rest of their groups, with a group Yes's receipt. `made` says
-        the person was made for this naming (`MADE_FOR_THIS`)."""
         await self._require_enabled()
         piles = sorted(
             {
@@ -508,8 +422,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         proposals: Sequence[str] = (),
         made: bool = False,
     ) -> RunAnswered:
-        """Both halves of naming groups and their one receipt; `proposals` settle as accepted."""
-        # Read before any write, so the receipt can say which faces this press named.
         before = await self._store.tracks_in_piles(list(piles))
         every = [track.id for tracks in before.values() for track in tracks]
         pictures = await self._store.reference_count(person_id)
@@ -534,7 +446,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             and now.person_id == person_id
             and now.attribution is Attribution.MATCHED
         ]
-        # Only a proposal still asking moves (`settle_pile_proposal`).
         accepted = [
             pile_id
             for pile_id in (proposals if confirmed else ())
@@ -564,11 +475,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def refuse_groups(
         self, viewer: Viewer, person_id: str, pile_ids: Sequence[str]
     ) -> RunAnswered:
-        """No, these groups are not her: every face of theirs this user may act on is refused.
-
-        Refused face by face through `reject`, so the answer outlasts a regrouping; a folder
-        proposal is settled as refused. One receipt, undone by `unrefuse_groups`.
-        """
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
             return RunAnswered(changed=0)
@@ -602,12 +508,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         matched: Sequence[str] = (),
         made: Mapping[str, Sequence[str]] | None = None,
     ) -> int:
-        """Take a name off the faces of groups. Returns how many faces came back.
-
-        `matched` are the faces named with their group; `offered`, the ones only asked about. Only
-        faces still as the press left them go back to nobody, with what they filed; the loose
-        faces are then grouped again.
-        """
         await self._require_enabled()
         was = {
             **dict.fromkeys(offered, Attribution.SUGGESTED),
@@ -640,10 +540,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def unrefuse_groups(
         self, person_id: str, track_ids: Sequence[str], *, reopen: bool = True
     ) -> int:
-        """Take back a No on a may-be card, reopening any folder proposal it settled. How many.
-
-        A No about one face settled none, and its Undo leaves them (`reopen` False).
-        """
         await self._require_enabled()
         found = await self._store.tracks(list(dict.fromkeys(track_ids)))
         back: list[str] = []
@@ -676,11 +572,10 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         accepted: Sequence[str] = (),
         made: bool = False,
     ) -> str:
-        """The receipt for a Yes on a may-be card, with what it taught and proposals accepted."""
         if self._recorder is None or not confirmed:
             return ""
         name = await self.name_of(viewer, person_id)
-        if name is None:  # pragma: no cover (the person was resolved a moment ago)
+        if name is None:  # pragma: no cover
             return ""
         grouped = "1 group" if groups == 1 else f"{groups} groups"
         answered = await self._faces_answered(confirmed, person_id, FACE_SAID_YES)
@@ -696,7 +591,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
         subjects += [Subject(kind="asset", id=asset_id) for asset_id in dict.fromkeys(assets)]
         async with self._store.database.write() as connection:
-            # Rung on the receipt's own commit, so a re-read tab finds it.
             announce(EVERY_ADMIN, About.LIBRARY)
             return await self._recorder.record_on(
                 connection,
@@ -716,7 +610,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                         "person_id": person_id,
                         "track_ids": list(confirmed),
                         "matched": list(matched),
-                        # The faces this press confirmed; the others were named by their group.
                         RECEIPT_FACES: answered,
                         **learned,
                         **({"proposals": list(accepted)} if accepted else {}),
@@ -735,11 +628,10 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         groups: int,
         taken: Taken,
     ) -> str:
-        """The receipt for a No on a "these groups may be her" card. See `unrefuse_groups`."""
         if self._recorder is None:
             return ""
         name = await self.name_of(viewer, person_id)
-        if name is None:  # pragma: no cover (the person was resolved a moment ago)
+        if name is None:  # pragma: no cover
             return ""
         grouped = "1 group" if groups == 1 else f"{groups} groups"
         return await self._record_no(
@@ -765,11 +657,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
     async def proposals_for(
         self, viewer: Viewer, pile_ids: Sequence[str]
     ) -> dict[str, list[GroupProposalView]]:
-        """What is proposed about these groups, as this viewer may be told it, keyed by group.
-
-        Counted again as this viewer may see; a proposal whose person, folder or files they may
-        not see is left out.
-        """
         if not pile_ids or not await self.enabled():
             return {}
         stored = await self._store.pile_proposals(pile_ids)
@@ -781,7 +668,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
         folders = await self._repository.visible_folders_of(
             viewer, sorted({one.folder_id for one in stored})
         )
-        # Every group's files, the viewer's standing on them and every folder's files, read once.
         files_of = await self._store.unnamed_files_of_piles([one.pile_id for one in stored])
         shown_of = set(
             await self._shown_of(viewer, sorted({one for got in files_of.values() for one in got}))
@@ -821,7 +707,6 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
 def _near_people(
     people: Sequence[str], grid: list[list[float]], row_of: Mapping[str, int]
 ) -> dict[str, list[str]]:
-    """The people over the ask line for each group, closest first."""
     near: dict[str, list[str]] = {}
     for pile_id, row in row_of.items():
         over = [
@@ -841,7 +726,6 @@ def _gathered(
     answered_no: Callable[[str, str], bool],
     reason_of: Mapping[str, GroupReason],
 ) -> dict[str, dict[str, _MayBe]]:
-    """The groups each person may be, by likeness to the closest not refused and by proposal."""
     found: dict[str, dict[str, _MayBe]] = {}
     for pile_id, candidates in near.items():
         for person_id in candidates:
@@ -884,8 +768,6 @@ def _cards_of(
     names: Mapping[str, str | None],
     still_asked: Callable[[str, str], int],
 ) -> list[tuple[str, str, list[_MayBe]]]:
-    """The cards with a name and a face left to ask this viewer about, groups and cards closest
-    first."""
     cards: list[tuple[str, str, list[_MayBe]]] = []
     for person_id, groups in found.items():
         name = names.get(person_id)
@@ -904,6 +786,5 @@ def _cards_of(
 
 
 def _logged(done: asyncio.Future[bool]) -> None:
-    """Log a working-out behind the reads that failed: the next read starts another."""
     if not done.cancelled() and done.exception() is not None:
         log.warning("faces.near_refresh_failed", error=repr(done.exception()))

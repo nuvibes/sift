@@ -1,5 +1,3 @@
-/* Merging: the count that comes first, and the write that cannot be taken back. */
-
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -50,8 +48,6 @@ beforeEach(() => {
 });
 
 it('counts what would move at an address of its own, apart from the one that writes', async () => {
-	// Two addresses, and that is the assertion. The numbers on the confirm screen are the whole
-	// guard on an act with no undo, and a "count" that went to the writing route would be the act.
 	mocked.post.mockResolvedValue(weighed());
 
 	const answer = await weighSeveral('person', ['p-1'], 'p-2');
@@ -71,8 +67,6 @@ it('names both in the answer, so the confirm can say who goes', async () => {
 });
 
 it('sends the survivor apart from the ones going, so the direction cannot be inferred', async () => {
-	// The ids are not interchangeable and the direction is unrecoverable, so which is which is
-	// worth an assertion rather than an eye.
 	mocked.post.mockResolvedValue(weighed());
 
 	await mergeSeveral('person', ['p-goes', 'p-also-goes'], 'p-stays');
@@ -83,7 +77,6 @@ it('sends the survivor apart from the ones going, so the direction cannot be inf
 });
 
 it('sends sites to the sites route, under the word the server reads', async () => {
-	// The one thing a shared pair of functions can get wrong.
 	mocked.post.mockResolvedValue(weighed({ from_name: 'Goner', into_name: 'Keeper' }));
 
 	await weighSeveral('site', ['s-1'], 's-2');
@@ -108,8 +101,6 @@ it('shows what the server said when the server wrote a reason', async () => {
 });
 
 it('carries the two-logins refusal through, because it is the one somebody can act on', async () => {
-	// Every other refusal is "one of these is not something I can show you", which has no
-	// instruction in it.
 	const refused = new ApiError(
 		409,
 		'That request was not valid',
@@ -120,7 +111,6 @@ it('carries the two-logins refusal through, because it is the one somebody can a
 });
 
 it('falls back to one flat sentence for anything else', async () => {
-	// A refusal that explains itself is the exception.
 	expect(problemFrom(new ApiError(404, 'not found'))).toBe("The merge didn't work. Try again.");
 	expect(problemFrom(new Error('socket hang up'))).toBe("The merge didn't work. Try again.");
 	expect(problemFrom('a string nobody threw on purpose')).toBe("The merge didn't work. Try again.");

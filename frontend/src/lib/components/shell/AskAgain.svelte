@@ -8,11 +8,7 @@
 </script>
 
 <script lang="ts">
-	/*
-	 * NOT ON THE GALLERY: one for the whole app, in the layout, like the PIN box. A change refused
-	 * until the password is given again (`onPasswordAsked`) waits here, and goes through once
-	 * it is accepted.
-	 */
+	/* NOT ON THE GALLERY: one for the whole app, in the layout, like the PIN box. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { Button, Field, Modal, PasswordInput, Hint } from '$lib/components/common';
@@ -89,7 +85,7 @@
 				{/snippet}
 			</Field>
 			<div class="buttons">
-				<!-- `type="button"`, or Enter in the field would press Cancel, the form's first button. -->
+				<!-- quirk: Enter in a field presses the form's first button, unless that button has type="button" -->
 				<Cancel type="button" class="cancel">Cancel</Cancel>
 				<Hint onlyWhy heading="Continue" sentence={password ? '' : GREYED.noPassword}>
 					<Button tone="primary" type="submit" busy={working} disabled={password === ''}>

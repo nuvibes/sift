@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The decoy hash the first sign-in waits for is begun as the start begins, beside the library's
-opening, not after the server listens."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ def test_the_decoy_is_begun_on_a_thread_when_the_hasher_is_made(
 
     monkeypatch.setattr(auth.Hasher, "dummy_hash", held)
     hasher = sign_in.DecoyAhead(_PARAMS)
-    # Nobody has asked for it yet, and it is already being made.
     assert begun.wait(EVENTUALLY_SECONDS)
     assert made_on != [threading.get_ident()]
     release.set()

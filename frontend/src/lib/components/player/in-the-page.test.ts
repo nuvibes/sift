@@ -1,6 +1,3 @@
-/* The Audio player centres in the page beside the rail, not in the window: the page's box is
- * measured onto the bar, and measured again when the rail or the window moves it. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { inThePage } from './in-the-page';
 
@@ -27,7 +24,6 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-/** A shell with a rail, the page beside it at `left` and `width`, and the bar after them. */
 function shell(left: number, width: number) {
 	const root = document.createElement('div');
 	root.className = 'shell';

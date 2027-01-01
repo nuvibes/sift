@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The list a menu row opens into: how it closes, what a failure leaves on its rows, and its sheet
-   on a phone. The clock is stopped, or the library shuts a flyout that has no layout under it. */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,7 +55,6 @@ async function settle(): Promise<void> {
 	flushSync();
 }
 
-/** The three-dot menu, opened, with its Tag row opened out into the list. */
 async function openTheList(over: Partial<VerbPick> = {}) {
 	const pick = vi.fn<VerbPick['pick']>(async () => 'landed');
 	const verbs: Verb[] = [
@@ -109,7 +106,6 @@ function row(name: string): HTMLElement {
 	return found;
 }
 
-/** Pick a row and keep the menu open, as a right press does. */
 async function pickAndStay(name: string): Promise<void> {
 	const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 	row(name).dispatchEvent(press);
@@ -117,7 +113,6 @@ async function pickAndStay(name: string): Promise<void> {
 	await settle();
 }
 
-/** Long enough for a closing list to be gone. */
 async function aMoment(): Promise<void> {
 	await vi.advanceTimersByTimeAsync(100);
 	await settle();
@@ -152,7 +147,6 @@ describe('closing the list', () => {
 		await openTheList();
 		list()!.querySelector('input')!.focus();
 		const beside = menuRow('Hide');
-		/* The library keeps the row from hearing a pointer it thinks is on its way to the list. */
 		beside
 			.closest('[role="menu"]')!
 			.addEventListener('pointermove', (event) => event.stopPropagation(), true);
@@ -259,7 +253,6 @@ describe('what a row says', () => {
 });
 
 it('draws the second picture where the first cannot be had', async () => {
-	/* The library asks for a picture through one of these before it draws it. */
 	const asked: { src: string; onerror?: () => void }[] = [];
 	vi.stubGlobal(
 		'Image',

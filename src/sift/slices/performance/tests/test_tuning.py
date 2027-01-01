@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tuning each model's group size and each feature's device, against made-up cards whose cost
-curves are known, so what should be chosen is known too."""
 
 from __future__ import annotations
 
@@ -79,15 +77,11 @@ class Clock:
 
 
 def answer(blob: np.ndarray) -> np.ndarray:
-    """What every runner here answers for a row: its own first numbers, so a row given another's
-    answer is seen."""
     return blob.reshape(len(blob), -1)[:, :6].astype(np.float32) + 2.0
 
 
 @dataclass
 class Made:
-    """A model process whose runs cost `cost(rows)` seconds of the test's clock."""
-
     clock: Clock
     cost: Callable[[int], float]
     wrong_from: int | None = None
@@ -102,7 +96,6 @@ class Made:
         self.numbers = np.random.default_rng(self.seed)
 
     def load(self, weight: Weight) -> Loaded:
-        # As the store would: a session under a name of its own opens the model's own file.
         if "~" in weight.id and weight.file_of != weight.id.split("~")[0]:
             raise WeightError(f"no file named {weight.id}")
         self.loads.append(weight)
@@ -131,11 +124,9 @@ class Made:
 
 
 def per_picture(costs: dict[int, float]) -> Callable[[int], float]:
-    """A card's milliseconds a picture at each size tried, as a run's seconds."""
     return lambda rows: costs.get(rows, costs[max(costs)]) * rows / 1000.0
 
 
-#: Shaped as measured: 7800 XT best by the rule at 16, RTX 5060 Ti at 8.
 RADEON = per_picture({1: 5.0, 2: 3.4, 4: 2.8, 8: 2.3, 16: 2.0, 32: 1.9})
 FLAT = per_picture({1: 3.0, 2: 3.0, 4: 3.0, 8: 3.0, 16: 3.0, 32: 3.0})
 BEST_AT_4 = per_picture({1: 9.0, 2: 6.0, 4: 3.0, 8: 3.0, 16: 3.1, 32: 3.3})
@@ -263,7 +254,6 @@ async def test_a_busy_machine_concludes_nothing_and_what_was_kept_stays(
 async def test_out_of_time_keeps_what_was_kept(database: Database) -> None:
     await tuned.keep(database, weight(), "nvidia", HERE, tuned.Tuned(rows=4))
     clock = Clock()
-    # Every run takes longer than all the time allowed.
     found, _, _ = await tuned_with(database, lambda rows: 100.0, clock=clock)
 
     assert found.sizes["probe.pictures"] == (4, False)
@@ -273,8 +263,6 @@ async def test_out_of_time_keeps_what_was_kept(database: Database) -> None:
 async def test_with_noise_the_choice_is_never_more_than_five_percent_off_the_best(
     database: Database,
 ) -> None:
-    """Twenty runs with ten percent noise on every reading: the size kept is always one within
-    5% of the best (4 or 8 here), never one alone, two, or the 32 that is 10% slower."""
     for seed in range(20):
         tuned.forget()
         found, _, _ = await tuned_with(database, BEST_AT_4, noise=0.1, seed=seed)
@@ -285,8 +273,6 @@ async def test_with_noise_the_choice_is_never_more_than_five_percent_off_the_bes
 async def test_a_larger_size_that_is_no_better_never_replaces_the_one_kept(
     database: Database,
 ) -> None:
-    """On a card where every size costs the same, a noisy run never moves a kept choice to a
-    larger size; a smaller one proven as good may take its place."""
     for seed in range(10):
         await tuned.keep(database, weight(), "nvidia", HERE, tuned.Tuned(rows=4))
         found, _, _ = await tuned_with(database, FLAT, noise=0.1, seed=seed)
@@ -302,7 +288,6 @@ async def test_on_directml_each_size_is_its_own_session_and_padding_starts_where
     assert sure and rows >= 8
     loaded = {one.id for one in on_card.loads}
     assert {f"probe.pictures~{size}" for size in (1, 2, 4, 8, 16, 32)} <= loaded
-    # 16 at 2.0 ms a picture is 32 ms; one alone 5.0: padding pays from 7 rows.
     expected = 7 if rows == 16 else None
     if expected is not None:
         assert found.pad_from["probe.pictures"] == expected
@@ -314,7 +299,6 @@ def test_picture_like_inputs_are_fixed_and_read_as_pictures() -> None:
     first = tuning_answers.picture_like(ROW, 4)
     assert np.array_equal(first, tuning_answers.picture_like(ROW, 4))
     assert first.dtype == np.float32 and first.min() >= -1.0 and first.max() <= 1.0
-    # Smooth: neighbouring pixels close, unlike noise.
     assert float(np.abs(np.diff(first, axis=-1)).mean()) < 0.3
     ids = tuning_answers.picture_like((16,), 2)
     assert ids.dtype == np.int64
@@ -357,16 +341,15 @@ async def test_every_installed_pass_on_a_card_is_tuned_and_the_rest_left(
 @pytest.mark.parametrize(
     ("alone", "group", "rows", "padded"),
     [
-        (200.0, 400.0, 8, 5),  # 8 cost 20 ms, one 5 ms: four alone cost as much, so from 5
-        (200.0, 1600.0, 8, 2),  # a group nearly free: padded from two
-        (200.0, 200.0, 8, 8),  # a group no quicker a picture: only a full one
-        (200.0, 400.0, 1, 0),  # one at a time: nothing to pad
+        (200.0, 400.0, 8, 5),
+        (200.0, 1600.0, 8, 2),
+        (200.0, 200.0, 8, 8),
+        (200.0, 400.0, 1, 0),
     ],
 )
 def test_padding_starts_where_a_padded_group_costs_less_than_its_pictures_alone(
     alone: float, group: float, rows: int, padded: int
 ) -> None:
-    """Readings are pictures a second."""
     figures = (
         Figure(candidate=1, readings=(alone, alone)),
         Figure(candidate=rows, readings=(group, group)),
@@ -374,13 +357,8 @@ def test_padding_starts_where_a_padded_group_costs_less_than_its_pictures_alone(
     assert tuning.pad_from(Choice(rows, "clear", figures), rows) == padded
 
 
-# --- every model checked, sessions held, one pass failing ----------------------------------------
-
-
 @dataclass
 class Several(Made):
-    """Models with three outputs; the finder's at `wrong_output` answered otherwise here."""
-
     wrong_output: int | None = None
 
     def run(
@@ -436,8 +414,6 @@ async def test_a_model_read_alone_must_answer_every_output_as_the_processor_does
 
 @dataclass
 class Sessions(Made):
-    """A DirectML card with memory for `room` sessions of ours at a time."""
-
     room: int = 3
     held: set[str] = field(default_factory=set)
     most: int = 0
@@ -543,15 +519,12 @@ async def test_one_pass_that_cannot_be_measured_says_so_and_the_next_goes_on(
 
 
 async def test_a_kept_size_never_compared_stays_where_nothing_was_proven() -> None:
-    """The climb stops at 2 on a flat card; other programs turn busy in the first round after it.
-    The size kept, 8, was never read round after round nor left far behind: it stays."""
     clock = Clock()
     flat = Made(clock, FLAT)
     expected = tuning_answers.expected_answers(Made(clock, PROCESSOR), weight(), ROW)
     began = clock.now
 
     def busy() -> bool:
-        # The climb (1 and 2, 0.6 s), two warm-up readings (0.6 s) and the first round (0.6 s).
         return clock.now - began > 1.9
 
     choice, _ = await tuning.tune_size(
@@ -575,9 +548,6 @@ async def test_a_kept_size_never_compared_stays_where_nothing_was_proven() -> No
 
 
 async def test_a_card_cold_after_the_processors_turn_is_timed_warm(database: Database) -> None:
-    """The card's first run after the processor's turn costs two seconds more, as a card that
-    lowered its clock does; warm it reads a file three times as fast. The lead-in keeps that cost
-    out of the timed reading, so the card stays."""
     clock = Clock()
     turn = ["card"]
 
@@ -607,9 +577,6 @@ async def test_a_card_cold_after_the_processors_turn_is_timed_warm(database: Dat
 
 
 async def test_a_new_shape_s_first_run_is_never_what_is_timed(database: Database) -> None:
-    """Every size costs the same a picture, but the first run at a size other than the last one
-    costs half a second more (a new shape is set up): timed, it would make the largest size look
-    best. Taken untimed, the smallest stays."""
     clock = Clock()
 
     class Shapes(Made):
@@ -644,7 +611,6 @@ async def test_a_new_shape_s_first_run_is_never_what_is_timed(database: Database
 async def test_every_size_tried_on_directml_is_opened_from_the_models_own_file(
     settings: Settings,
 ) -> None:
-    """Each size is a session of its own, under a name of its own, on the one file there is."""
     store = WeightStore(settings, "probe")
     model = weight()
     store.directory().mkdir(parents=True)
@@ -671,8 +637,6 @@ async def test_every_size_tried_on_directml_is_opened_from_the_models_own_file(
 async def test_only_the_outputs_the_feature_reads_are_fetched_and_compared(
     database: Database,
 ) -> None:
-    """Smart Search reads the pooled vector alone: the hidden states beside it are never fetched,
-    timed or compared."""
     clock = Clock()
 
     class TwoOutputs(Made):
@@ -681,8 +645,8 @@ async def test_only_the_outputs_the_feature_reads_are_fetched_and_compared(
         ) -> list[np.ndarray]:
             pooled = super().run(loaded, blob, outputs=outputs)[0]
             if outputs is None:
-                self.clock.now += 1.0  # copying what nobody reads
-                return [np.ones_like(pooled), pooled]  # the hidden states first
+                self.clock.now += 1.0
+                return [np.ones_like(pooled), pooled]
             return [pooled]
 
     on_card = TwoOutputs(clock, BEST_AT_4, noise=0.01)
@@ -703,11 +667,7 @@ async def test_only_the_outputs_the_feature_reads_are_fetched_and_compared(
     assert found.sizes["probe.pictures"] == (4, True) and found.wrong == ()
 
 
-# --- groups as they really come, and a run cut short -------------------------------------------
-
-
 async def test_no_size_is_tried_above_the_pictures_that_can_be_waiting(database: Database) -> None:
-    """Two files side by side, three pictures each: six at most."""
     clock = Clock()
     on_card = Made(clock, BEST_AT_32, noise=0.01)
     found = await tuning.tune_pass(
@@ -726,8 +686,6 @@ async def test_no_size_is_tried_above_the_pictures_that_can_be_waiting(database:
 
 
 def test_on_directml_a_size_is_weighed_over_the_groups_that_really_come() -> None:
-    """32 together cost 1.9 ms a picture full, 16 cost 2.0, one alone 5.0. With at most 16
-    waiting, 32 always pads to 32 or reads one at a time: 16 is the quicker there."""
     cost = {1: 0.005, 16: 0.032, 32: 0.0608}
     assert tuning.group_cost(16, cost, 16) < tuning.group_cost(32, cost, 16)
     assert tuning.group_cost(32, cost, 1000) < tuning.group_cost(16, cost, 1000), "many waiting"
@@ -777,8 +735,6 @@ async def test_the_steps_go_device_first_then_the_model_handed_most_pictures_a_f
 
 
 async def _choices(database: Database, slower: float, quiet: float | None) -> dict[str, Any]:
-    """Both features tuned on a simulated PC `slower` times slower, busy every other `quiet`
-    seconds (None: never): the sizes and devices chosen."""
     tuned.forget()
     clock = Clock()
 
@@ -807,7 +763,6 @@ async def _choices(database: Database, slower: float, quiet: float | None) -> di
 async def test_a_pc_ten_times_slower_or_quiet_only_twenty_seconds_at_a_time_chooses_the_same(
     database: Database,
 ) -> None:
-    """No length to outgrow: each step ends on its answer, waits for quiet, and is kept."""
     undisturbed = await _choices(database, 1.0, None)
     assert undisturbed["Faces"][1] == "nvidia" and undisturbed["Faces"][0]["probe.faces"][1]
     assert await _choices(database, 10.0, None) == undisturbed
@@ -819,9 +774,6 @@ async def test_a_pc_ten_times_slower_or_quiet_only_twenty_seconds_at_a_time_choo
 async def test_on_directml_the_size_kept_is_the_quickest_as_groups_come(
     database: Database,
 ) -> None:
-    """Full, 16 together are the quickest (2.0 ms a picture against 8's 2.3), but with at most 16
-    pictures waiting (two files side by side, eight pictures each) most groups come short: 8
-    wastes less on padding, so 8 is kept."""
     clock = Clock()
     card = per_picture({1: 5.0, 2: 4.0, 4: 3.0, 8: 2.3, 16: 2.0, 32: 1.9})
     found, _, _ = await tuned_with(database, card, card="amd", noise=0.005)
@@ -846,8 +798,6 @@ async def test_on_directml_the_size_kept_is_the_quickest_as_groups_come(
 async def test_the_first_turn_on_each_device_leads_in_with_a_whole_file(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On DirectML a group's session opens the first time a group comes; a quarter-file lead-in
-    of three pictures opens nothing, so the first lead-in on each device is the whole file."""
     clock = Clock()
     shares: list[tuple[int, float]] = []
     real = tuning.one_file
@@ -881,7 +831,6 @@ async def test_the_first_turn_on_each_device_leads_in_with_a_whole_file(
 async def test_a_lead_in_goes_on_until_the_device_has_run_half_a_second(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A quick model's file is a few milliseconds: one lead-in of it leaves a card's clock low."""
     clock = Clock()
     leads: list[float] = []
     real = tuning.one_file
@@ -935,8 +884,6 @@ async def test_no_step_starts_while_busy_and_the_rest_wait_for_the_next_quiet(
 
 @dataclass
 class Stepped(Made):
-    """A card the feature hands decoded frames to through a step, prepared beside the model."""
-
     steps: list[tuple[str, int]] = field(default_factory=list)
 
     def step(self, step: Any, picture: Any, params: Any, **_: Any) -> dict[str, Any]:
@@ -966,9 +913,6 @@ def by_step(device: str = "auto") -> ModelPass:
 async def test_a_feature_run_by_a_step_has_its_sizes_timed_through_the_step(
     database: Database, card: str
 ) -> None:
-    """On a card the sizes go through the step as decoded frames, one alone to its own step, and
-    the step's answers are checked against the processor's; on DirectML, whose sizes are sessions
-    of their own, the model is run directly."""
     clock = Clock()
     on_card = Stepped(clock, BEST_AT_4, noise=0.005)
     found = await tuning.tune_pass(
@@ -996,8 +940,6 @@ async def test_a_feature_run_by_a_step_has_its_sizes_timed_through_the_step(
 async def test_a_run_s_tuning_ends_by_its_deadline_and_says_what_it_left(
     database: Database,
 ) -> None:
-    """Inside the benchmark's clock: a busy device waits only its step's room, never past the
-    stage's end, and what was left is said as not measured; none left at all runs nothing."""
     clock = Clock()
     card = Made(clock, BEST_AT_4)
     until = clock.now + 40.0

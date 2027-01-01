@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file past Windows' limit that is added, grows or comes back is noticed with no press."""
 
 from __future__ import annotations
 
@@ -52,7 +51,6 @@ def scan(
 
 @pytest.fixture
 def rows(temp_db: Database) -> Rows:
-    """Each file Sift holds: where, whether it is there, and its size."""
 
     async def held() -> list[tuple[str, str, int]]:
         found = await temp_db.fetch_all(
@@ -74,7 +72,6 @@ def deep(root_path: Path) -> Path:
 async def _scan_what_is_noticed(
     change: Callable[[], None], library: LibraryStore, queue: JobQueue, scan: Scan
 ) -> None:
-    """The real watch over a real change, and the scan it asks for."""
     watching = LibraryWatcher(
         library, queue, quiet_seconds=0.3, tick_seconds=0.05, cooldown_seconds=0.0
     )

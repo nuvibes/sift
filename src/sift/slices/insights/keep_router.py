@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Keep as Collections: a year's recap turned into Collections that can be browsed and played.
-
-Only on a press, and never twice. This route answers the four lists the closing card offers, each
-with the files it would hold for the reader now and the Collection already kept under its name, if
-there is one; the client creates the rest through the Collections routes themselves, so each
-Collection, and each file put in it, is the reader's own act in History, and a hidden file is
-refused there for a locked reader as it is everywhere else. The files are chosen here over the
-reader's vault as it stands: a file the reader may not act on is not offered.
-"""
 
 from __future__ import annotations
 
@@ -28,14 +19,10 @@ from sift.slices.insights.recaps_recipes import _ranked, _totals
 
 router = APIRouter(tags=["insights"])
 
-#: The most files a kept list holds.
 MOST = 100
 
-#: The people whose most viewed file goes into "People of".
 PEOPLE = 20
 
-#: Each list, in the order the sheet offers it: its key, its name, the figure it ranks files by,
-#: and whether it is ticked when the sheet opens.
 LISTS: tuple[tuple[str, str, str, bool], ...] = (
     ("most_viewed", "Your {year}, most viewed", "sittings:file", True),
     ("people", "People of {year}", "viewed_ms:person", True),
@@ -53,7 +40,6 @@ class KeptList(Wire):
     name: str
     asset_ids: list[str]
     ticked: bool
-    #: The Collection already kept under this name, so a second press links to it.
     kept: str | None = None
 
 
@@ -62,7 +48,6 @@ class KeepSheet(Wire):
 
 
 async def _people_files(database: Database, people: list[str], files: list[str]) -> list[str]:
-    """Each person's most viewed file, one each, a file once, in the people's order."""
     if not people:
         return []
     sql, params = in_clause(_IN_FILES, people)
@@ -114,7 +99,6 @@ async def keep_sheet(
         "rediscovered": _files(ranked, "rediscovered:file"),
         "new_favourites": _files(ranked, "new_favourites:file"),
     }
-    # Files since gone from the library are not offered, nor asked about.
     known = {
         str(row["id"])
         for row in await arrivals.file_names(

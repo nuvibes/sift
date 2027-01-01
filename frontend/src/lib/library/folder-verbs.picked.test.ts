@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { barShape } from '$lib/components/common/verbs';
 import { pickedFolderVerbs, type PickedFolderHandlers } from '$lib/library/folder-verbs';
 
-/* The rows over several picked folders, from the one place the folder rows are declared. */
-
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
 function handlers(): Required<PickedFolderHandlers> {
@@ -47,7 +45,6 @@ describe('several picked folders', () => {
 	});
 
 	it('a mixed pick offers the way that moves the rest, as on the walls', () => {
-		/* Some hidden and some not reads as not: the press hides the lot. */
 		const mixed = pickedFolderVerbs(context({ hidden: false, keptLocal: false }));
 		expect(labels(mixed)).toContain('Hide');
 		expect(labels(mixed)).toContain("Don't enrich");

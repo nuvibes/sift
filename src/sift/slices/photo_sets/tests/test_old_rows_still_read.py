@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Rows written before Sift stopped proposing shoots and grouping folders on its own: every set they
-made stays, and their History lines still read."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def _sift_set(client: TestClient, shoot: Shoot, *, origin: str, folder: str | None) -> str:
-    """A set Sift made on its own, holding the fixture's pictures, as an old build wrote it."""
     set_id = "01HX00000000000000000000SE"
     write(
         db_path(client),
@@ -45,7 +42,6 @@ def _sift_set(client: TestClient, shoot: Shoot, *, origin: str, folder: str | No
 
 
 def _record(client: TestClient, **event: object) -> str:
-    """One ledger event written through the ledger's own door, as the old build did."""
 
     async def go() -> str:
         database = Database(db_path(client), readers=1)
@@ -133,7 +129,6 @@ def test_an_old_receipt_of_naming_a_shoot_reads_with_no_picture_and_no_undo(
         db_path(client),
         [
             ("INSERT INTO people (id, name, created_at) VALUES (?, 'Juno Marsh', 0)", (person,)),
-            # With a thumbnail of each, so a picture on the line would be drawn.
             *[
                 (
                     "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, created_at)"

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The individual site extractors. The session is faked; each test is about the endpoint the
-extractor calls and the addresses it reads back, not aiohttp."""
 
 from __future__ import annotations
 
@@ -55,7 +53,6 @@ _JPG5_KEY = b"seltilovessimpcity@simpcityhatesscrapers"
 
 
 def _jpg5_encrypt(url: str) -> str:
-    """Make a JPG5-obfuscated blob (XOR -> hex -> base64) for a test page."""
     xored = bytes(byte ^ _JPG5_KEY[i % len(_JPG5_KEY)] for i, byte in enumerate(url.encode()))
     return base64.b64encode(xored.hex().encode()).decode()
 
@@ -70,9 +67,9 @@ class _Tag:
 
 def test_attr_reads_a_string_a_multivalued_attr_or_nothing() -> None:
     assert _attr(_Tag({"src": "u"}), "src") == "u"
-    assert _attr(_Tag({"class": ["a", "b"]}), "class") == "a"  # multi-valued -> the first
-    assert _attr(_Tag({"class": []}), "class") is None  # an empty list is nothing
-    assert _attr(_Tag({}), "src") is None  # a missing attribute is nothing
+    assert _attr(_Tag({"class": ["a", "b"]}), "class") == "a"
+    assert _attr(_Tag({"class": []}), "class") is None
+    assert _attr(_Tag({}), "src") is None
 
 
 class _Stream:
@@ -102,8 +99,6 @@ class _Response:
 
 
 class _Session:
-    #: What a session opened without a download's settings carries (aiohttp's own default). The
-    #: readers take their connection budget from it (`extractors._within`).
     timeout = DEFAULT_TIMEOUT
 
     def __init__(self, response: _Response | None = None) -> None:
@@ -120,10 +115,6 @@ class _Session:
 
 
 class _Router:
-    """A session that returns a different response per URL, matched by substring, for the multi-call
-    extractors. A route value that is an exception is raised (a connection failure); an unmatched URL
-    is a not-ok response."""
-
     timeout = DEFAULT_TIMEOUT
 
     def __init__(self, routes: dict[str, _Response | Exception]) -> None:
@@ -150,12 +141,7 @@ def _as_session(fake: _Session | _Router) -> aiohttp.ClientSession:
     return cast("aiohttp.ClientSession", fake)
 
 
-# ------------------------------------------------------------------- Pixeldrain
-
-
 async def test_a_pixeldrain_file_is_named_from_its_info_and_keeps_its_id() -> None:
-    """Not `<id>.mp4`, though the download address ends in the ID. The name it was uploaded
-    under comes from the file's info, and the ID stays as the `{id}` naming word."""
     session = _Session(_Response(text='{"id": "abc123", "name": "holiday.mp4"}'))
     found = await extract_pixeldrain("https://pixeldrain.com/u/abc123", _as_session(session), _CTX)
     assert [(f.url, f.filename, f.id) for f in found] == [
@@ -198,9 +184,6 @@ async def test_an_unrecognized_pixeldrain_path_yields_nothing() -> None:
     assert await extract_pixeldrain("https://pixeldrain.com/d/i", _as_session(session), _CTX) == []
 
 
-# ------------------------------------------------------------------- Fapello
-
-
 async def test_fapello_reads_images_and_video_sources_from_the_content_block() -> None:
     html = """
     <html><body>
@@ -238,12 +221,7 @@ async def test_fapello_skips_a_matched_tag_that_has_no_src() -> None:
     """
     session = _Session(_Response(text=html))
     found = await extract_fapello("https://fapello.su/model/1/", _as_session(session), _CTX)
-    assert [f.url for f in found] == [
-        "https://cdn.fapello.com/real.jpg"
-    ]  # the src-less img skipped
-
-
-# ------------------------------------------------------------------- Cyberdrop
+    assert [f.url for f in found] == ["https://cdn.fapello.com/real.jpg"]
 
 
 async def test_cyberdrop_resolves_a_file_through_info_then_auth() -> None:
@@ -260,7 +238,7 @@ async def test_cyberdrop_resolves_a_file_through_info_then_auth() -> None:
 async def test_cyberdrop_uses_the_e_prefix_and_survives_a_missing_name() -> None:
     session = _Router(
         {
-            "/file/info/abc": _Response(ok=False),  # info miss -> no name, still resolves
+            "/file/info/abc": _Response(ok=False),
             "/file/auth/abc": _Response(text='{"url": "https://cdn.cyberdrop/real.mp4"}'),
         }
     )
@@ -291,7 +269,7 @@ async def test_cyberdrop_album_resolves_each_linked_file() -> None:
 
 
 async def test_cyberdrop_album_that_will_not_load_yields_nothing() -> None:
-    session = _Router({})  # every URL is not-ok
+    session = _Router({})
     assert await extract_cyberdrop("https://cyberdrop.cr/a/set", _as_session(session), _CTX) == []
 
 
@@ -300,24 +278,19 @@ async def test_an_unrecognized_cyberdrop_path_yields_nothing() -> None:
     assert await extract_cyberdrop("https://cyberdrop.cr/", _as_session(session), _CTX) == []
 
 
-# ------------------------------------------------------------------- XBunkr
-
-
 async def test_an_xbunkr_media_host_address_is_already_direct() -> None:
     session = _Session()
     url = "https://media.xbunkr.com/abc.jpg"
     found = await extract_xbunkr(url, _as_session(session), _CTX)
     assert [f.url for f in found] == [url]
-    assert session.calls == []  # a media address needs no page fetch
+    assert session.calls == []
 
 
 async def test_an_xbunkr_album_reads_its_image_anchors() -> None:
     html = '<a class="image" href="https://media.xbunkr.com/1.jpg"></a><a class="image"></a>'
     session = _Session(_Response(text=html))
     found = await extract_xbunkr("https://xbunkr.com/album/1", _as_session(session), _CTX)
-    assert [f.url for f in found] == [
-        "https://media.xbunkr.com/1.jpg"
-    ]  # the href-less anchor skipped
+    assert [f.url for f in found] == ["https://media.xbunkr.com/1.jpg"]
 
 
 async def test_an_xbunkr_album_that_will_not_load_yields_nothing() -> None:
@@ -328,7 +301,7 @@ async def test_an_xbunkr_album_that_will_not_load_yields_nothing() -> None:
 async def test_cyberdrop_file_with_info_present_but_no_name_still_resolves() -> None:
     session = _Router(
         {
-            "/file/info/abc": _Response(text="{}"),  # ok, but no usable name
+            "/file/info/abc": _Response(text="{}"),
             "/file/auth/abc": _Response(text='{"url": "https://cdn/x.mp4"}'),
         }
     )
@@ -346,18 +319,15 @@ async def test_cyberdrop_album_skips_an_anchor_with_no_href() -> None:
         }
     )
     found = await extract_cyberdrop("https://cyberdrop.cr/a/set", _as_session(session), _CTX)
-    assert [f.url for f in found] == ["https://cdn/1.jpg"]  # the href-less anchor skipped
-
-
-# ------------------------------------------------------------------- GoFile
+    assert [f.url for f in found] == ["https://cdn/1.jpg"]
 
 
 def test_gofile_web_token_is_deterministic_bucketed_and_agent_bound() -> None:
     token = gofile_web_token("ua", "tok", now=0.0)
-    assert token == gofile_web_token("ua", "tok", now=1000.0)  # same 4h bucket -> same token
+    assert token == gofile_web_token("ua", "tok", now=1000.0)
     assert len(token) == 64 and all(c in "0123456789abcdef" for c in token)
-    assert token != gofile_web_token("ua", "tok", now=14400.0)  # the next bucket differs
-    assert token != gofile_web_token("other", "tok", now=0.0)  # the user agent is part of it
+    assert token != gofile_web_token("ua", "tok", now=14400.0)
+    assert token != gofile_web_token("other", "tok", now=0.0)
 
 
 def test_gofile_content_id_reads_both_url_shapes() -> None:
@@ -380,7 +350,7 @@ def test_gofile_files_falls_back_to_the_direct_link_when_overloaded() -> None:
     node = {"type": "file", "link": "overloaded", "directLink": "https://cdn/real.mp4"}
     (found,) = gofile_files(node, "c")
     assert found.url == "https://cdn/real.mp4"
-    assert found.filename is None  # no name field
+    assert found.filename is None
 
 
 def test_gofile_files_walks_a_folder_and_skips_what_has_no_link() -> None:
@@ -392,9 +362,9 @@ def test_gofile_files_walks_a_folder_and_skips_what_has_no_link() -> None:
                 "type": "folder",
                 "children": {"c": {"type": "file", "link": "https://cdn/2.mp4"}},
             },
-            "d": {"type": "file"},  # no link -> skipped
-            "e": {"type": "folder"},  # a folder with no children
-            "f": "not-a-dict",  # skipped
+            "d": {"type": "file"},
+            "e": {"type": "folder"},
+            "f": "not-a-dict",
         },
     }
     assert [f.url for f in gofile_files(node, "c")] == ["https://cdn/1.mp4", "https://cdn/2.mp4"]
@@ -429,7 +399,7 @@ async def test_gofile_stops_when_the_guest_account_cannot_be_minted() -> None:
 async def test_gofile_stops_when_no_token_comes_back() -> None:
     empty = _Router({"/accounts": _Response(text='{"data": {}}')})
     assert await extract_gofile("https://gofile.io/d/f", _as_session(empty), _CTX) == []
-    not_object = _Router({"/accounts": _Response(text="[]")})  # the body is not an object
+    not_object = _Router({"/accounts": _Response(text="[]")})
     assert await extract_gofile("https://gofile.io/d/f", _as_session(not_object), _CTX) == []
 
 
@@ -445,9 +415,6 @@ async def test_gofile_stops_when_contents_fail_or_are_not_ok() -> None:
         }
     )
     assert await extract_gofile("https://gofile.io/d/f", _as_session(not_ok), _CTX) == []
-
-
-# ------------------------------------------------------------------- JPG5
 
 
 async def test_jpg5_reads_the_obfuscated_script_blob() -> None:
@@ -467,8 +434,7 @@ async def test_jpg5_falls_back_to_the_download_button_blob() -> None:
 
 
 async def test_jpg5_falls_back_to_a_plain_image_src() -> None:
-    non_http = _jpg5_encrypt("not-a-url")  # a blob that does not decrypt to an http address
-    # A download button with no href is skipped on the way to the plain src.
+    non_http = _jpg5_encrypt("not-a-url")
     html = (
         f'<a class="btn-download"></a><img data-src="{non_http}" src="https://cdn.jpg5/plain.jpg">'
     )
@@ -514,9 +480,6 @@ async def test_jpg5_ignores_a_lazy_image_whose_src_is_not_a_url() -> None:
     assert await extract_jpg5("https://jpg5.su/img/1", _as_session(session), _CTX) == []
 
 
-# ------------------------------------------------------------------- PMVHaven
-
-
 def test_find_pmvhaven_video_reads_the_nuxt_array_first() -> None:
     html = '<script id="__NUXT_DATA__">["x", "https://cdn.pmv/v.mp4", 1]</script>'
     assert find_pmvhaven_video(html) == "https://cdn.pmv/v.mp4"
@@ -553,13 +516,6 @@ async def test_pmvhaven_reads_the_video_from_the_page() -> None:
 
 
 async def test_a_pmvhaven_file_is_named_after_the_video_not_its_storage_name() -> None:
-    """The file's name is the page's title, not the address it is stored at.
-
-    PMVHaven stores a video as `<uploader>_-_<title>__<upload ms>_<random>.mp4`, and a file named
-    after that and given "Creator - Name" would read like `someone - someone_-_A_title__
-    1781234567890_4kq2vbxa.mp4`. The page's `<title>` less the site's own name is what the site
-    calls the video; a page with no title keeps the storage name.
-    """
     stored = "https://cdn.pmv/videos/Someone_-_A_Title__1781234567890_4kq2vbxa.mp4"
     html = (
         "<html><head><title>A Title. Part 2 - PMVHaven</title></head>"
@@ -581,9 +537,6 @@ async def test_pmvhaven_yields_nothing_when_the_page_fails_or_has_no_video() -> 
     assert await extract_pmvhaven("https://pmvhaven.com/video/a", _as_session(fail), _CTX) == []
     none = _Session(_Response(text="<html>no media</html>"))
     assert await extract_pmvhaven("https://pmvhaven.com/video/a", _as_session(none), _CTX) == []
-
-
-# ------------------------------------------------------------------- TurboVid / Saint
 
 
 def test_parse_sign_response_reads_the_url_and_a_name() -> None:
@@ -613,8 +566,6 @@ async def test_turbovid_signs_a_single_file() -> None:
 
 
 async def test_turbovid_signs_on_the_host_the_address_was_pasted_from_first() -> None:
-    """One domain can answer 521 to everything while another signs the same file together, so
-    signing only on the primary would fail every download pasted from the working one."""
     session = _Router(
         {"https://turbo.cr/api/sign?v=abc": _Response(text='{"url": "https://c/s.mp4"}')}
     )
@@ -648,8 +599,8 @@ async def test_turbovid_album_signs_each_row_and_skips_the_rest() -> None:
     html = (
         '<tbody id="fileTbody">'
         '<tr data-id="1"></tr><tr data-id="2"></tr>'
-        '<tr data-id=""></tr>'  # empty id -> skipped
-        '<tr data-id="9"></tr>'  # id whose sign fails -> dropped
+        '<tr data-id=""></tr>'
+        '<tr data-id="9"></tr>'
         "</tbody>"
     )
     session = _Router(
@@ -664,12 +615,9 @@ async def test_turbovid_album_signs_each_row_and_skips_the_rest() -> None:
 
 
 async def test_turbovid_album_that_will_not_load_and_an_unknown_path_yield_nothing() -> None:
-    no_page = _Router({})  # the /a page is not-ok
+    no_page = _Router({})
     assert await extract_turbovid("https://turbovid.cr/a/set", _as_session(no_page), _CTX) == []
     assert await extract_turbovid("https://turbovid.cr/x", _as_session(_Router({})), _CTX) == []
-
-
-# ------------------------------------------------------------------- Cyberfile
 
 
 def test_parse_cyberfile_details_reads_the_tokenised_url_and_name() -> None:
@@ -698,12 +646,12 @@ async def test_cyberfile_yields_nothing_at_each_dead_end() -> None:
     no_id = _Router({"/file/xyz": _Response(text="<html>no id here</html>")})
     assert await extract_cyberfile("https://cyberfile.me/file/xyz", _as_session(no_id), _CTX) == []
 
-    no_page = _Router({})  # the page itself is not-ok
+    no_page = _Router({})
     assert (
         await extract_cyberfile("https://cyberfile.me/file/xyz", _as_session(no_page), _CTX) == []
     )
 
-    no_ajax = _Router({"/file/xyz": _Response(text="showFileInformation(1)")})  # ajax not-ok
+    no_ajax = _Router({"/file/xyz": _Response(text="showFileInformation(1)")})
     assert (
         await extract_cyberfile("https://cyberfile.me/file/xyz", _as_session(no_ajax), _CTX) == []
     )
@@ -720,18 +668,15 @@ async def test_cyberfile_yields_nothing_at_each_dead_end() -> None:
 
 
 async def test_turbovid_drops_a_file_whose_sign_response_names_no_url() -> None:
-    session = _Router({"/api/sign?v=abc": _Response(text='{"error": "gone"}')})  # ok, but no url
+    session = _Router({"/api/sign?v=abc": _Response(text='{"error": "gone"}')})
     assert await extract_turbovid("https://turbovid.cr/d/abc", _as_session(session), _CTX) == []
-
-
-# ------------------------------------------------------------------- Coomer / Kemono
 
 
 def test_parse_coomer_post_uses_the_server_registry_and_the_fallback() -> None:
     data = {
         "post": {
             "file": {"path": "/a/b.jpg", "name": "b.jpg"},
-            "attachments": [{"path": "/c/d.mp4"}],  # no server -> fallback
+            "attachments": [{"path": "/c/d.mp4"}],
         },
         "previews": [{"path": "/a/b.jpg", "server": "https://cdn1"}],
     }
@@ -745,7 +690,7 @@ def test_parse_coomer_post_uses_the_server_registry_and_the_fallback() -> None:
 def test_parse_coomer_post_honours_an_inline_server_and_derives_a_name() -> None:
     data = {"post": {"file": {"path": "/x/y.jpg", "server": "https://inline"}}}
     (found,) = parse_coomer_post(data, "https://coomer.st")
-    assert found.url == "https://inline/data/x/y.jpg?f=y.jpg"  # name derived from the path
+    assert found.url == "https://inline/data/x/y.jpg?f=y.jpg"
     assert found.filename == "y.jpg"
 
 
@@ -767,7 +712,7 @@ async def test_coomer_passes_a_direct_cdn_link_straight_through() -> None:
     url = "https://coomer.st/data/a/b.jpg"
     found = await extract_coomer(url, _as_session(session), _CTX)
     assert [f.url for f in found] == [url]
-    assert session.calls == []  # a direct link needs no API call
+    assert session.calls == []
 
 
 async def test_coomer_reads_a_post_from_the_api() -> None:
@@ -806,11 +751,9 @@ async def test_coomer_sends_the_text_css_accept_and_the_saved_session_cookie(
         cast("aiohttp.ClientSession", _Capturing()),
         ctx,
     )
-    assert found  # the post resolved
+    assert found
     assert seen["Accept"] == "text/css"
     assert seen["Cookie"] == "session=aaa"
-    # The request carries a saved session cookie, so it must not follow a redirect: that would
-    # carry the cookie on to wherever the redirect pointed.
     assert seen["_allow_redirects"] == "False"
 
 
@@ -836,13 +779,11 @@ async def test_kemono_passes_a_thumbnail_link_through() -> None:
 def test_parse_coomer_post_server_registry_skips_bad_entries() -> None:
     data = {
         "post": {"file": {"path": "/a/b.jpg"}},
-        "previews": ["not-a-dict", {"path": "/a/b.jpg"}],  # non-dict, then a dict with no server
+        "previews": ["not-a-dict", {"path": "/a/b.jpg"}],
     }
     (found,) = parse_coomer_post(data, "https://coomer.st")
-    assert found.url == "https://coomer.st/data/a/b.jpg?f=b.jpg"  # no server found -> fallback base
+    assert found.url == "https://coomer.st/data/a/b.jpg?f=b.jpg"
 
-
-# ------------------------------------------------------------------- Bunkr
 
 _JSCDN = '<script>var jsCDN = "https://cdn.bunkr/get/x.mp4";</script>'
 _SIGN_OK = _Response(text='{"token": "TT", "ex": 9}')
@@ -863,14 +804,10 @@ def test_bunkr_album_files_parses_the_js_object_array() -> None:
 
 
 def test_bunkr_album_files_empty_cases() -> None:
-    assert _bunkr_album_files(_soup("<html></html>")) == []  # no scripts at all
-    assert _bunkr_album_files(_soup("<script>var unrelated = 1;</script>")) == []  # other script
-    assert (
-        _bunkr_album_files(_soup("<script>window.albumFiles = broken</script>")) == []
-    )  # no array
-    assert (
-        _bunkr_album_files(_soup("<script>window.albumFiles = [ oops ];</script>")) == []
-    )  # bad json
+    assert _bunkr_album_files(_soup("<html></html>")) == []
+    assert _bunkr_album_files(_soup("<script>var unrelated = 1;</script>")) == []
+    assert _bunkr_album_files(_soup("<script>window.albumFiles = broken</script>")) == []
+    assert _bunkr_album_files(_soup("<script>window.albumFiles = [ oops ];</script>")) == []
 
 
 async def test_bunkr_sign_reads_a_token_and_ex() -> None:
@@ -938,8 +875,8 @@ async def test_bunkr_file_resolves_via_the_download_api_when_only_a_button_is_pr
 async def test_bunkr_retries_across_mirror_hosts_and_skips_one_that_raises() -> None:
     session = _Router(
         {
-            "bunkr.cr/f/slug": aiohttp.ClientError("blocked"),  # primary raises
-            "bunkr.site/f/slug": _Response(text=_JSCDN),  # the mirror works
+            "bunkr.cr/f/slug": aiohttp.ClientError("blocked"),
+            "bunkr.site/f/slug": _Response(text=_JSCDN),
             "glb-apisign.cdn.cr/sign": _SIGN_OK,
         }
     )
@@ -951,7 +888,7 @@ async def test_bunkr_file_dead_ends_yield_nothing() -> None:
     maint = _Router({"bunkr.cr/f/slug": _Response(text="Server under maintenance")})
     assert await extract_bunkr("https://bunkr.cr/f/slug", _as_session(maint), _CTX) == []
 
-    all_fail = _Router({})  # every host not-ok -> the page never loads
+    all_fail = _Router({})
     assert await extract_bunkr("https://bunkr.cr/f/slug", _as_session(all_fail), _CTX) == []
 
     no_media = _Router({"bunkr.cr/f/slug": _Response(text="<html>nothing</html>")})
@@ -962,7 +899,7 @@ async def test_bunkr_file_dead_ends_yield_nothing() -> None:
     )
     assert await extract_bunkr("https://bunkr.cr/f/slug", _as_session(button_no_api), _CTX) == []
 
-    jscdn_no_sign = _Router({"bunkr.cr/f/slug": _Response(text=_JSCDN)})  # sign not routed
+    jscdn_no_sign = _Router({"bunkr.cr/f/slug": _Response(text=_JSCDN)})
     assert await extract_bunkr("https://bunkr.cr/f/slug", _as_session(jscdn_no_sign), _CTX) == []
 
 
@@ -979,7 +916,7 @@ async def test_bunkr_album_resolves_each_listed_file_and_skips_a_slugless_entry(
         }
     )
     found = await extract_bunkr("https://bunkr.cr/a/set", _as_session(session), _CTX)
-    assert len(found) == 2  # the entry with no slug is skipped
+    assert len(found) == 2
 
 
 async def test_bunkr_album_that_will_not_load_yields_nothing() -> None:
@@ -1016,11 +953,6 @@ async def test_bunkr_empty_and_unknown_paths_yield_nothing() -> None:
     assert await extract_bunkr("https://bunkr.cr/x/y", _as_session(_Router({})), _CTX) == []
 
 
-# ------------------------------------------------------------------- HQporner
-#
-# The two pages below are the site's own markup, cut to the parts the reader touches, with the
-# title, the addresses and the viewer address in the player's script invented.
-
 _HQP_URL = "https://hqporner.com/hdporn/4321-lighthouse_at_dusk.html"
 
 _HQP_PAGE = """<!DOCTYPE html><html><head>
@@ -1043,8 +975,6 @@ cache: false
 lighthouse at dusk</h1></header>
 </body></html>"""
 
-# The player writes one of two `<video>` tags from a script: the adblock branch names only the
-# 360, the other the whole ladder, here with the 4K rung a video marked 4K carries.
 _HQP_PLAYER = r"""<html><body><script>function do_pl(){ if(hasAdblock){$("#jw").html("<video
  id=\"flvv\" controls src=\"\"><source src=\"//s1.cdn.example/pubs/a1.b2/360.mp4\"
  title=\"360p\" type=\"video/mp4\" /></video>"); }else{ $("#jw").html("<video id=\"flvv\"
@@ -1058,8 +988,6 @@ $.post("https://stat.player.example/e.php", { r:"203.0.113.7", f:"hqporner.com" 
 
 
 class _Heard(_Router):
-    """A router that also keeps the headers each request carried."""
-
     def __init__(self, routes: dict[str, _Response | Exception]) -> None:
         super().__init__(routes)
         self.headers: list[dict[str, str]] = []
@@ -1070,8 +998,6 @@ class _Heard(_Router):
 
 
 async def test_a_hqporner_video_takes_the_rung_video_quality_asks_for_named_after_it() -> None:
-    """ "Best compatible" (the default) takes 1080p off a ladder with a 4K rung; "Best available"
-    takes the 4K one."""
     from dataclasses import replace
 
     from sift.slices.download.sources.tuning import QUALITY_BEST
@@ -1097,13 +1023,11 @@ async def test_a_hqporner_video_takes_the_rung_video_quality_asks_for_named_afte
     assert [(f.url, f.filename) for f in found] == [
         ("https://s1.cdn.example/pubs/a1.b2/1080.mp4", "Lighthouse at dusk.mp4")
     ]
-    assert [f.title for f in found] == ["Lighthouse at dusk"]  # the `{title}` word
+    assert [f.title for f in found] == ["Lighthouse at dusk"]
     assert session.calls == [_HQP_URL, "https://player.example/video/0a1b2c3d4e5f/"]
 
 
 async def test_the_hqporner_player_is_asked_with_the_video_page_as_referer() -> None:
-    """Asked with no Referer the player host answers 200 with "This domain has been blocked" and
-    no sources, which no status could explain."""
     session = _Heard(
         {
             "hqporner.com/hdporn/": _Response(text=_HQP_PAGE),
@@ -1134,8 +1058,6 @@ async def test_a_hqporner_player_that_refuses_the_referer_yields_nothing() -> No
 
 
 async def test_a_hqporner_region_refusal_yields_nothing_and_says_a_tunnel_would_help() -> None:
-    """The page itself refused (a 451 is the site withholding it where the request came from):
-    nothing more is asked, and the empty result says the code and that a tunnel is the way out."""
     session = _Router({"hqporner.com": _Response(ok=False)})
     assert await extract_hqporner(_HQP_URL, _as_session(session), _CTX) == []
     assert session.calls == [_HQP_URL]
@@ -1177,8 +1099,6 @@ def test_hqporner_ranks_a_source_by_its_file_name_when_the_label_says_no_height(
 
 
 def test_a_hqporner_source_that_is_not_a_web_address_is_never_chosen() -> None:
-    """Only an http(s) address is fetched, however tall the rung that names something else says it
-    is."""
     player = (
         '<source src="data:video/mp4;base64,AAAA" title="2160p" />'
         '<source src="//c.example/p/720.mp4" title="720p" />'
@@ -1194,7 +1114,6 @@ def test_a_hqporner_title_that_is_only_the_sites_name_falls_back_to_the_heading(
         hqporner_title(f"<html><head><title> - HQporner.com</title></head><body>{heading}</body>")
         == "lighthouse at dusk"
     )
-    # Neither says anything: no name rather than an empty one.
     assert hqporner_title("<html><body></body></html>") is None
 
 
@@ -1210,8 +1129,6 @@ async def test_a_hqporner_player_page_that_is_refused_yields_nothing() -> None:
 
 
 def test_hqporner_addresses_are_read_by_sifts_own_extractor() -> None:
-    """No tool reads the Site ("Unsupported URL"), so the record carrying this
-    reader is the whole of how a HQporner address downloads at all."""
     from sift.slices.download.sources import sites
 
     record = sites.match_site(_HQP_URL)
@@ -1220,9 +1137,6 @@ def test_hqporner_addresses_are_read_by_sifts_own_extractor() -> None:
 
 
 async def test_a_downloads_connection_timeout_reaches_every_page_read() -> None:
-    """The readers' reads are a download's requests like the file's own,
-    so the connection timeout setting is their budget to connect and between reads, inside their
-    own ceiling, which a longer setting raises rather than cuts short."""
     from dataclasses import replace
 
     from sift.slices.download.sources.net import policy_timeout
@@ -1240,7 +1154,6 @@ async def test_a_downloads_connection_timeout_reaches_every_page_read() -> None:
     assert (short.sock_connect, short.sock_read, short.total) == (7.0, 7.0, 25.0)
     long = _within(session_for(90.0), 15.0)
     assert (long.sock_read, long.total) == (90.0, 100.0)
-    # A session with no download's settings keeps the ceiling alone.
     bare = _within(cast("aiohttp.ClientSession", _Session()), 15.0)
     assert (bare.total, bare.sock_connect, bare.sock_read) == (15.0, None, None)
 

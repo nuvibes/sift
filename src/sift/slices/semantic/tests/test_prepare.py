@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Loading the word model ahead of the first search by look: started, never waited on, once."""
 
 from __future__ import annotations
 
@@ -45,8 +44,6 @@ class Preferences:
 
 
 class HeldEmbedder:
-    """A word model whose load waits on `let_go`, counting how often it was asked to load."""
-
     def __init__(self) -> None:
         self.family = "compact"
         self.device_name = "cpu"
@@ -111,7 +108,6 @@ async def test_the_ask_returns_while_the_load_is_still_held(wired: Any) -> None:
     assert embedder.loads == 1
     preparing = service._preparing
     assert preparing is not None and not preparing.done()
-    # Asked again meanwhile: nothing new is started, not even the readiness check.
     service.prepare_words()
     assert service._preparing is preparing
     embedder.let_go.set()
@@ -125,7 +121,6 @@ async def test_two_asks_start_one_load(wired: Any) -> None:
     service.prepare_words()
     embedder.let_go.set()
     await settled(service)
-    # And once loaded, a later ask loads nothing again.
     service.prepare_words()
     await settled(service)
 

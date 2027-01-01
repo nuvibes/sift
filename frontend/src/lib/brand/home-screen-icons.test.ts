@@ -1,5 +1,3 @@
-/* A home-screen icon is the dark tile in both lists (`apple-touch-icon` and the manifest): each
- * file's corner pixel must be the charcoal ground. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,10 +6,8 @@ import { inflateSync } from 'node:zlib';
 const FRONTEND = join(__dirname, '..', '..', '..');
 const STATIC = join(FRONTEND, 'static');
 
-/** The charcoal every tile is drawn on (`CHARCOAL` in `scripts/brand-icons.mjs`). */
 const CHARCOAL = [0x0f, 0x11, 0x15];
 
-/** A PNG's first pixel: every row filter predicts it from zero, so its bytes are the pixel. */
 function cornerPixel(file: string): number[] {
 	const png = readFileSync(file);
 	expect(png.subarray(1, 4).toString('ascii'), `${file} is not a PNG`).toBe('PNG');
@@ -25,7 +21,6 @@ function cornerPixel(file: string): number[] {
 		if (kind === 'IDAT') parts.push(body);
 		at += 12 + length;
 	}
-	// 2 is RGB and 6 is RGBA: the only two the generator writes.
 	expect([2, 6], `${file} has colour type ${colourType}`).toContain(colourType);
 	const rows = inflateSync(Buffer.concat(parts));
 	return [rows[1], rows[2], rows[3]];

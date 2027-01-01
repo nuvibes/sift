@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test run that leaves a thread its exit would wait on fails, naming the thread.
-
-The run's end looks for them (`sift.testing.fixtures.pytest_sessionfinish`); these plant each kind
-and check it is named while it is held and not once its owner lets it go."""
 
 from __future__ import annotations
 

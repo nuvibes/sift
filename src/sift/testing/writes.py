@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Counting the writes a call opens, for the tests that hold a selection's write to paced pages."""
 
 from __future__ import annotations
 
@@ -15,9 +14,6 @@ from sift.kernel.ids import new_id
 
 
 class Writes:
-    """Counts the writes opened on `database` from here on, and fails the one numbered `fail_at`
-    before it begins, as a crash between two pages would."""
-
     def __init__(self, database: Database, monkeypatch: pytest.MonkeyPatch) -> None:
         self.opened = 0
         self.fail_at = 0
@@ -35,13 +31,11 @@ class Writes:
 
 
 def most_bound_values() -> int:
-    """How many values this engine binds in one statement, asked of the engine itself."""
     with sqlite3.connect(":memory:") as engine:
         return engine.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
 
 
 async def some_files(database: Database, how_many: int) -> list[str]:
-    """That many picture rows, nothing else about them."""
     files = [new_id() for _ in range(how_many)]
     async with database.write() as connection:
         await connection.executemany(
@@ -53,8 +47,6 @@ async def some_files(database: Database, how_many: int) -> list[str]:
 
 
 async def every_file_hidden(database: Database, user_id: str) -> None:
-    """Every file in this User's Hidden, each given a place on a disk if it has none, so what they
-    are filed under is counted for them, and counted as hidden."""
     async with database.write() as connection:
         root = new_id()
         await connection.execute(
@@ -77,12 +69,10 @@ async def every_file_hidden(database: Database, user_id: str) -> None:
 
 
 async def count_of(database: Database, sql: str, params: tuple[object, ...] = ()) -> int:
-    """The one number a `SELECT COUNT(*) AS n` answers."""
     row = await database.fetch_one(sql, params)
     assert row is not None
     return int(row["n"])
 
 
 def pages(items: int, size: int) -> int:
-    """How many writes `items` take at `size` a page."""
     return -(-items // size)

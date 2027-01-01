@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The TikTok resolver. The parsing is a pure function of tikwm's JSON and is tested from captured
-bodies; the network call is faked, and the limiter is neutralised so no test waits on real time."""
 
 from __future__ import annotations
 
@@ -24,17 +22,11 @@ def _payload(**data: Any) -> dict[str, Any]:
     return {"code": 0, "data": data}
 
 
-# --------------------------------------------------------------------------- usernames
-
-
 def test_handles_only_tiktok_hosts() -> None:
     assert handles("https://www.tiktok.com/@a/video/1")
     assert handles("https://vm.tiktok.com/abc")
-    assert not handles("https://nottiktok.com/@a")  # a suffix trap, not a match
+    assert not handles("https://nottiktok.com/@a")
     assert not handles("https://youtube.com/watch?v=1")
-
-
-# --------------------------------------------------------------------------- parse (pure)
 
 
 def test_it_prefers_the_hd_video_and_reads_the_hints() -> None:
@@ -66,7 +58,7 @@ def test_it_falls_back_to_the_no_watermark_video() -> None:
     media = parse_tikwm_response(_payload(play="https://cdn/sd.mp4", size=0), _URL)
     (item,) = media.items
     assert item.url == "https://cdn/sd.mp4"
-    assert item.expected_bytes is None  # a non-positive size hint is dropped
+    assert item.expected_bytes is None
     assert item.duration_sec is None
 
 
@@ -76,9 +68,7 @@ def test_a_photo_slideshow_is_delivered_as_images() -> None:
         "https://www.tiktok.com/@creator/photo/9",
     )
     assert [item.media_type for item in media.items] == ["image", "image"]
-    assert (
-        media.items[1].url == tiktok.TIKWM_ORIGIN + "/2.jpg"
-    )  # a site-relative path made absolute
+    assert media.items[1].url == tiktok.TIKWM_ORIGIN + "/2.jpg"
     assert media.items[0].refetch_url == "https://www.tiktok.com/@creator/photo/9"
 
 
@@ -91,12 +81,10 @@ def test_the_username_falls_back_to_the_author_when_the_url_lacks_one() -> None:
 
 
 def test_no_username_anywhere_leaves_it_unset() -> None:
-    # No author object at all: the URL carries no username and there is nothing to fall back to.
     absent = parse_tikwm_response(
         {"code": 0, "data": {"play": "https://cdn/x.mp4"}}, "https://vm.tiktok.com/abc"
     )
     assert absent.username is None
-    # An author object with no usable id: same result, a different path to it.
     empty = parse_tikwm_response(
         {"code": 0, "data": {"play": "https://cdn/x.mp4", "author": {}}},
         "https://vm.tiktok.com/abc",
@@ -122,9 +110,6 @@ def test_a_response_with_no_usable_media_is_nothing_found() -> None:
 def test_a_slideshow_of_only_invalid_entries_is_nothing_found() -> None:
     with pytest.raises(NothingFound):
         parse_tikwm_response(_payload(images=[123, None]), _URL)
-
-
-# --------------------------------------------------------------------------- resolve (network faked)
 
 
 @pytest.fixture(autouse=True)
@@ -208,11 +193,7 @@ async def test_a_deleted_post_that_is_not_a_rate_limit_is_nothing_found(
         await resolve_tiktok(_URL)
 
 
-# --------------------------------------------------------------------------- naming facts
-
-
 def test_the_post_number_is_read_from_the_link() -> None:
-    """`{id}` for a TikTok post: the number in `/video/<number>`, before any answer is read."""
     media = parse_tikwm_response(
         _payload(play="https://cdn/sd.mp4", id="1"),
         "https://www.tiktok.com/@creator/video/7401234567890123456",
@@ -228,8 +209,6 @@ def test_a_short_link_takes_the_post_number_from_the_answer() -> None:
 
 
 def test_the_caption_and_the_posting_time_are_kept_for_the_name() -> None:
-    """The caption is read and stored, and `{title}` reads it. The
-    posting time is tikwm's `create_time`, in seconds."""
     media = parse_tikwm_response(
         _payload(play="https://cdn/sd.mp4", title="a clip", create_time=1_789_000_000), _URL
     )
@@ -254,8 +233,6 @@ def test_a_creation_time_past_what_the_clock_holds_is_no_posting_time() -> None:
 
 
 def test_a_post_number_not_in_the_link_is_taken_from_tikwms_own_id() -> None:
-    """A short link carries no number; tikwm's `id` is its copy of the same one, as a number or as
-    digits. Anything else (a flag, a word) is no post number."""
     short = "https://vm.tiktok.com/ZMabc/"
     assert tiktok._post_id(short, {"id": 7300000000000000001}) == "7300000000000000001"
     assert tiktok._post_id(short, {"id": "7300000000000000001"}) == "7300000000000000001"
@@ -266,9 +243,6 @@ def test_a_post_number_not_in_the_link_is_taken_from_tikwms_own_id() -> None:
 async def test_a_longer_wait_after_a_rate_limit_raises_tikwms_backoff_and_a_shorter_does_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The measured backoff is the floor; a CHOSEN setting raises it and never lowers it, and the
-    default (sixty seconds nobody chose) leaves the measured five alone. The ask itself is handed
-    the download's settings, so it is timed and retried by them."""
     from dataclasses import replace
 
     from sift.slices.download.sources.tuning import PACING, POLICY

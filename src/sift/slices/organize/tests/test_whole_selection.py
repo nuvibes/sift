@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, moved into one folder: the task every pressed Move already has."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from sift.kernel.selections import SELECTIONS
 from sift.kernel.selections.store import GONE
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.slices.organize.moving import MOVE_FILES, MOVER
-from sift.slices.organize.tests.test_api import (  # noqa: F401 (fixtures)
+from sift.slices.organize.tests.test_api import (  # noqa: F401
     OTHER_FILE,
     RIGHT_FOLDER,
     TOP_FOLDER,
@@ -36,8 +35,8 @@ NEVER_EXISTED = "01HX0000000000000000000099"
 
 
 def test_every_file_moves_in_one_task_and_is_one_line_in_history(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
     _with_two_folders(client, library, tmp_path)
@@ -52,7 +51,6 @@ def test_every_file_moves_in_one_task_and_is_one_line_in_history(
     assert sorted(one.name for one in (library / "right").iterdir()) == ["b.mp4", "clip.mp4"]
     (line,) = app_history(client)
     assert words(line) == "You moved 2 files to the folder right"
-    # The task's own Undo is the line's, whichever of its files it names.
     assert task["undo"]["kind"] == "press"
     undone = client.post(f"/api/ledger/{task['undo']['id']}/undo-all").json()
     assert (undone["undone"], undone["of"]) == (2, 2)
@@ -60,12 +58,10 @@ def test_every_file_moves_in_one_task_and_is_one_line_in_history(
 
 
 def test_a_line_of_more_than_the_task_moved_is_not_offered_as_its_undo(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
-    """History folds what one person moves to one folder within a minute into one line, and its
-    Undo takes all of it back: here a file moved by hand a moment before."""
     _with_two_folders(client, library, tmp_path)
     seed_a_second_file(client, library, tmp_path)
     sign_in(client, "admin")
@@ -84,14 +80,13 @@ def test_a_line_of_more_than_the_task_moved_is_not_offered_as_its_undo(
     ("hidden", "said"), [(False, ["1 of 2 files", "2 of 2 files"]), (True, [None, None])]
 )
 def test_the_count_is_said_as_the_files_move_unless_one_is_in_somebodys_hidden(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     hidden: bool,
     said: list[str | None],
 ) -> None:
-    """Every admin reads the row, so a count would tell them of a file they are not shown."""
     _with_two_folders(client, library, tmp_path)
     seed_a_second_file(client, library, tmp_path)
     if hidden:
@@ -114,8 +109,8 @@ def test_the_count_is_said_as_the_files_move_unless_one_is_in_somebodys_hidden(
 
 
 def test_a_file_unticked_stays_and_a_folder_nobody_has_is_refused(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
     _with_two_folders(client, library, tmp_path)
@@ -135,8 +130,8 @@ def test_a_file_unticked_stays_and_a_folder_nobody_has_is_refused(
 
 
 def test_a_move_whose_selection_is_gone_says_so(
-    client: TestClient,  # noqa: F811 (the fixture)
-    library: Path,  # noqa: F811 (the fixture)
+    client: TestClient,  # noqa: F811
+    library: Path,  # noqa: F811
     tmp_path: Path,
 ) -> None:
     _with_two_folders(client, library, tmp_path)

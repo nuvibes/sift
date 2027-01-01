@@ -1,12 +1,5 @@
-/*
- * A QR code, made in the page so what it carries never leaves it: byte mode, error correction
- * level M, the smallest version that holds the text. The layout follows ISO/IEC 18004.
- */
-
-/** Light modules around the code, as the standard asks, so a camera finds its edge. */
 export const QUIET_ZONE = 4;
 
-/* Level M, by version (index 0 unused). */
 const ECC_PER_BLOCK = [
 	-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28,
 	28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28
@@ -16,13 +9,10 @@ const BLOCKS = [
 	26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49
 ];
 
-/* The two bits level M is written as in the format information. */
 const LEVEL_M = 0b00;
 
-/** Rows of modules, top first; true is dark. */
 type QrMatrix = boolean[][];
 
-/** The text as a matrix, or an error when it is too long for any version. */
 export function qrMatrix(text: string): QrMatrix {
 	const bytes = new TextEncoder().encode(text);
 	const version = versionFor(bytes.length);
@@ -33,7 +23,6 @@ export function qrMatrix(text: string): QrMatrix {
 	return code.modules;
 }
 
-/** One SVG path for the dark modules, offset by the quiet zone. */
 export function qrPath(matrix: QrMatrix): string {
 	const parts: string[] = [];
 	matrix.forEach((row, y) => {
@@ -52,15 +41,10 @@ export function qrPath(matrix: QrMatrix): string {
 	return parts.join('');
 }
 
-/** The side of the drawn square, quiet zone included. */
 export function qrSide(matrix: QrMatrix): number {
 	return matrix.length + QUIET_ZONE * 2;
 }
 
-/**
- * The code as an SVG picture's address, for an `<img>`: black on white in every theme, since a
- * camera reads it that way round.
- */
 export function qrPicture(text: string): string {
 	const matrix = qrMatrix(text);
 	const side = qrSide(matrix);
@@ -115,7 +99,6 @@ function dataCodewords(bytes: Uint8Array, version: number): number[] {
 	return words;
 }
 
-/** Split into blocks, each given its error correction, then interleaved. */
 function withEcc(data: number[], version: number): number[] {
 	const blocks = BLOCKS[version];
 	const eccLength = ECC_PER_BLOCK[version];
@@ -142,7 +125,6 @@ function withEcc(data: number[], version: number): number[] {
 	return result;
 }
 
-/** Multiplication in GF(2^8) over the polynomial 0x11D. */
 export function gfMultiply(x: number, y: number): number {
 	let z = 0;
 	for (let i = 7; i >= 0; i -= 1) {
@@ -166,7 +148,6 @@ function rsDivisor(degree: number): number[] {
 	return result;
 }
 
-/** The error correction codewords for one block. */
 export function rsEcc(data: number[], degree: number): number[] {
 	return rsRemainder(data, rsDivisor(degree));
 }
@@ -181,7 +162,6 @@ function rsRemainder(data: number[], divisor: number[]): number[] {
 	return result;
 }
 
-/** The 15 format bits for level M and a mask, as the code carries them. */
 export function formatBits(mask: number): number {
 	const data = (LEVEL_M << 3) | mask;
 	let rem = data;
@@ -340,7 +320,6 @@ class Grid {
 		}
 	}
 
-	/** The mask with the lowest penalty, applied with its format bits. */
 	chooseMask(): void {
 		let best = 0;
 		let lowest = Infinity;
@@ -383,7 +362,6 @@ function linePenalty(line: boolean[]): number {
 	return score;
 }
 
-/** The standard's four penalty rules; the lowest score is the easiest code to read. */
 export function penalty(modules: QrMatrix): number {
 	const size = modules.length;
 	let score = 0;

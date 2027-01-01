@@ -3,12 +3,9 @@ import { ApiError } from '$lib/api/client';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import { inParts, setHidden } from '$lib/library/hiding';
 
-/* Putting things in the vault, from wherever the menu is. */
-
 const shown = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: shown } }));
 vi.mock('$lib/library/changes.svelte', () => ({ libraryChanges: { changed: vi.fn() } }));
-/* The shared PIN prompt, answered by the test: true is a PIN that opened Hidden, false a Cancel. */
 const opened = vi.hoisted(() => vi.fn());
 vi.mock('$lib/shell/vault.svelte', () => ({ vaultPrompt: { ask: vi.fn(), opened } }));
 
@@ -154,8 +151,6 @@ describe('a folder unhidden while files that left it stay hidden', () => {
 });
 
 describe('when it is refused', () => {
-	/* The PIN is the only thing that opens the vault again, so hiding something without one is
-	 * not hiding it. */
 	it.each([401, 409])('says to set a PIN rather than that it broke (%i)', async (status) => {
 		const set = vi.fn().mockRejectedValue(new ApiError(status, 'nope'));
 
@@ -186,8 +181,6 @@ describe('when it is refused', () => {
 	});
 
 	it('still reports what got through before it stopped', async () => {
-		// Half a hide is a real state on the server, and pretending otherwise leaves somebody with
-		// no way back to the rows that did move.
 		const set = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('down'));
 
 		const moved = await setHidden(['a', 'b'], true, { noun: 'file', set });
@@ -196,8 +189,6 @@ describe('when it is refused', () => {
 	});
 });
 
-/* A KIND WHOSE ENDPOINT TAKES A LIST. Files have one; the five named kinds do not, so the loop
- * above stays for them. */
 describe('a kind that can be hidden a selection at a time', () => {
 	const answered = {
 		changed: 2,
@@ -268,7 +259,6 @@ describe('a kind that can be hidden a selection at a time', () => {
 
 		expect(moved).toEqual(['a', 'c']);
 		expect(lastToast().message).toBe(said);
-		// A row taken off at the press that did not go comes back.
 		expect(restore).toHaveBeenCalledTimes(hide ? 0 : 1);
 		setMany.mockClear();
 		lastToast().action?.run();
@@ -307,8 +297,6 @@ describe('a kind that can be hidden a selection at a time', () => {
 		expect(setMany.mock.calls).toEqual([[['a', 'b'], false]]);
 	});
 
-	/* The hide was made with Hidden locked, so the Undo is refused: the server resolves a hidden
-	 * thing only for a session that has proved the PIN. */
 	it('asks for the PIN when Undo meets a locked Hidden, then puts it back', async () => {
 		const setMany = vi.fn().mockResolvedValue(answered);
 		await setHidden(['a'], true, { noun: 'file', set: vi.fn(), setMany });
@@ -350,8 +338,6 @@ describe('a kind that can be hidden a selection at a time', () => {
 		expect(lastToast().action, 'they just said no to the prompt').toBeUndefined();
 	});
 
-	/* A kind with no list endpoint writes one id at a time, and a hidden id answers the 404 an
-	 * unknown one gets while Hidden is locked. That is the same refusal and gets the same prompt. */
 	it('reads a 404 on a single undo as the same refusal, and tries once more after the PIN', async () => {
 		const set = vi.fn().mockResolvedValue(undefined);
 		await setHidden(['c1'], true, { noun: 'Collection', set });
@@ -409,9 +395,6 @@ describe('a kind that can be hidden a selection at a time', () => {
 	});
 
 	it('reads the wall again when only some of it went', async () => {
-		/* The reply says how many were left out and never which (naming the rows a vault is
-		 * concealing would undo the request in the act of confirming it), so a row put back by id
-		 * here would be a guess. One re-read is the only thing that can be right. */
 		const forget = vi.fn();
 		const restore = vi.fn();
 		const setMany = vi
@@ -450,7 +433,6 @@ describe('a kind that can be hidden a selection at a time', () => {
 	});
 });
 
-/* ONE COPY OF THE SENTENCE, and a ratchet at zero other copies. */
 describe('the vault refusal', () => {
 	const A_SECOND_COPY = /Create a PIN in /;
 	const THE_ONE_PLACE = 'lib/library/hiding.ts';

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A wall of files, a Photo Set's page, a pinned wall and the folder names under a kind cost
-anybody but an admin the same, and answer the same, however many files they are not shown the
-library comes to hold."""
 
 from __future__ import annotations
 
@@ -28,8 +25,6 @@ from sift.testing.fixtures import Actors
 from sift.testing.steps import Counted
 
 _SHOWN, _KEPT, _PAGE = 80, 20, 10
-#: Enough kept files that the side a walk starts from, were it chosen by the library's size,
-#: would change for a viewer shown `_SHOWN`.
 _GAINED = 400
 
 _SORTS = ("newest", "largest", "name_az", "rating", "o_count")
@@ -40,8 +35,6 @@ _FILTERS: dict[str, AssetFilter] = {
     "a file's own row": AssetFilter(where=AllOf((Where("container", ("mp4",)),))),
 }
 
-#: How many of the guest's files are videos, sit in the first folder and carry the tag: enough
-#: that a walk weighed against the library's size would be chosen before the gain and not after.
 _TAGGED = 60
 
 _FILE = (
@@ -71,7 +64,6 @@ _HELD = (
 
 
 async def _file(db: Database, library: dict[str, Any], n: int) -> str:
-    """One more file, three in four a video and three in four in the first folder."""
     asset_id = new_id()
     kind = "image" if n % 4 == 1 else "video"
     keys = (_EPOCH + n * 7, f"name {n:06d}", 1000 + n * 13, 5000 + (n * 31) % 977)
@@ -85,8 +77,6 @@ async def _file(db: Database, library: dict[str, Any], n: int) -> str:
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> dict[str, Any]:
-    """Eighty files shared with the guest one by one in two folders, sixty of them tagged and
-    thirty in a Photo Set, some marked and four pinned by the guest, beside twenty kept files."""
     root, left, right, photo_set, tag = new_id(), new_id(), new_id(), new_id(), new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -112,7 +102,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
 
 
 async def _gain(db: Database, library: dict[str, Any], how_many: int) -> None:
-    """The library gains kept files, every tenth of them in the Photo Set."""
     for n in range(library["next"], library["next"] + how_many):
         asset_id = await _file(db, library, n)
         if n % 10 == 0:
@@ -123,8 +112,6 @@ async def _gain(db: Database, library: dict[str, Any], how_many: int) -> None:
 async def _reads(
     db: Database, viewer: Viewer, library: dict[str, Any], asked: AssetFilter
 ) -> dict[str, tuple[int, object]]:
-    """The steps and the answer of each read of one wall: its pages in each order, with the pins
-    first, a Photo Set's own pages, its total, and the two folder names counted."""
     found: dict[str, tuple[int, object]] = {}
     counted = Counted(db.path)
     names = {"left": [library["folders"][0]], "right": [library["folders"][1]]}
@@ -165,7 +152,6 @@ async def _reads(
 
 
 def _asked(library: dict[str, Any], asked: str) -> AssetFilter:
-    """The filter a case names: one of `_FILTERS`, the tag, or the first folder and all below it."""
     if asked == "a tag":
         return AssetFilter(where=AllOf((Where("tags", (library["tag"],)),)))
     if asked == "a folder":
@@ -191,14 +177,12 @@ async def test_a_wall_costs_a_guest_the_same_however_many_kept_files_the_library
     wanted = _asked(library, asked)
     before = await _reads(temp_db, actors.guest, library, wanted)
     admin = await _reads(temp_db, actors.admin, library, wanted)
-    # The pinned walls and the set's pages hold files: an empty read would prove nothing.
     assert before["newest, pins first"][1] != ([], 0)
     assert before["newest, a set"][1] != ([], 0)
 
     await _gain(temp_db, library, _GAINED)
 
     assert _moved(before, await _reads(temp_db, actors.guest, library, wanted)) == {}
-    # The admin is shown the files gained, so the reads are not simply unmoved by them.
     assert _moved(admin, await _reads(temp_db, actors.admin, library, wanted)) != {}
 
 
@@ -208,7 +192,6 @@ async def test_a_wall_a_delete_holds_files_of_costs_a_guest_the_same_as_the_libr
     held = json.dumps({"asset_ids": library["shown"][2:10:2]})
     await temp_db.execute(_HELD, (new_id(), held))
     before = await _reads(temp_db, actors.guest, library, _VIDEOS)
-    # Four of the guest's sixty videos are held, and no wall or total lists them.
     assert before["the total"][1] == _TAGGED - 4
 
     await _gain(temp_db, library, _GAINED)

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The browser run is dealt into shards, and no spec file is dropped or run twice.
-
-Each shard runs on a machine of its own, with its own server and library. A spec file that no shard
-lists would never run on a hosted machine, and nothing would say so.
-"""
 
 from __future__ import annotations
 
@@ -22,9 +17,7 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 REPO = Path(__file__).resolve().parents[2]
 E2E = REPO / "frontend" / "e2e"
-#: Run by `npm run visual` against a named server, never by the browser run.
 APART_FROM_THE_RUN = {"visual.spec.ts"}
-#: Both change the one library a shard has, so they are kept on different machines.
 NEVER_TOGETHER = ("faces.spec.ts", "library.spec.ts")
 
 
@@ -70,17 +63,14 @@ def test_the_run_reads_its_shard_from_the_same_file() -> None:
 
 
 def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
-    """Tests are dealt one at a time across workers, and two on one library write over each other."""
     frontend = REPO / "frontend"
     config = (frontend / "playwright.config.ts").read_text(encoding="utf-8")
     assert "Array.from({ length: WORKERS }, (_, slot) =>" in config
     assert "workers: WORKERS," in config
     server = (frontend / "e2e" / "serve.mjs").read_text(encoding="utf-8")
-    # A server also listens where `outside_listener_port` says, so a worker's ports span both.
     listens = Settings.model_construct(port=5399, outside_port=0)
     each = listens.outside_listener_port - listens.port + 1
     assert f"SIFT_PORT: String(5399 + {each} * slot)" in server
-    # The media area is named in one place and handed to the server, by its long name.
     assert "const browseRoot = process.env.E2E_MEDIA;" in server and "sift-e2e-media" not in server
     assert "env: { E2E_MEDIA: mediaOf(slot) }," in config
     assert (
@@ -95,8 +85,6 @@ def test_each_worker_has_a_server_and_a_library_of_its_own() -> None:
 
 
 def test_a_browser_run_takes_away_what_its_worker_left_before(tmp_path: Path) -> None:
-    """A server Playwright kills removes nothing, so its next one does: this worker's folders
-    alone, and never the media area or another worker's."""
     kept = ["sift-e2e-1-other", "sift-e2e-media", "somebody-elses"]
     for name in ["sift-e2e-0-aaaaaa", "sift-e2e-0-bbbbbb", *kept]:
         (tmp_path / name / "data").mkdir(parents=True)

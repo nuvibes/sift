@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The authenticator code, against the published vectors, and the backup codes."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ from sift.slices.auth import codes
 
 pytestmark = pytest.mark.unit
 
-#: RFC 6238 appendix B's SHA-1 secret, its eight-digit answers cut to the six an app shows.
 RFC_SECRET = b"12345678901234567890"
 
 

@@ -1,6 +1,3 @@
-/* Saving files to this device, one or a whole selection, and the words for what did not go; and the
- * progress a desktop drag shows while the file is fetched. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dragOut, saveActionIcon, saveEach, saveToDevice } from './copy-out';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -10,7 +7,6 @@ import type { DragProgress } from '$lib/bridge';
 const held = vi.hoisted(() => ({ canSave: true }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: held }));
 
-/** Each file's answer to the HEAD asked before it is claimed, by asset id. */
 function heads(statuses: Record<string, number>) {
 	const asked = vi.fn(async (url: URL | RequestInfo) => {
 		const id = /assets\/([^/]+)\//.exec(String(url))?.[1] ?? '';
@@ -22,7 +18,6 @@ function heads(statuses: Record<string, number>) {
 
 const file = (id: string) => ({ id, original_filename: `${id}.mp4` });
 
-/** Every toast, as words, with the link pieces read as their text. */
 function said(): string[] {
 	return vi
 		.mocked(toasts.show)

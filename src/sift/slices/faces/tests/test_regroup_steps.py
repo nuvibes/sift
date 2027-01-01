@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The grouping's and the re-match's arithmetic runs in the preparation pool, to the last bit.
-
-A full grouping and a re-match hand every unnamed face to a step as one block
-(`regroup_steps`), so the event loop never unpacks, piles or compares them face by face. The
-steps answer exactly what the arithmetic answered in the server: the same piles, the same
-middles to the last bit, the same identities kept, the same person and confidence per face.
-"""
 
 from __future__ import annotations
 
@@ -44,8 +37,6 @@ pytestmark = pytest.mark.integration
 
 
 def _crowd(seed: int, people: int = 12, each: int = 9, width: int = 64) -> np.ndarray:
-    """Faces of a few made-up people, each face its person's direction plus noise, unit length,
-    as four-byte floats the way they are stored."""
     rng = np.random.default_rng(seed)
     centres = rng.normal(size=(people, width))
     faces = np.repeat(centres, each, axis=0) + rng.normal(scale=0.35, size=(people * each, width))
@@ -68,10 +59,8 @@ def test_a_middle_is_the_one_the_server_worked_out(size: int) -> None:
 def test_the_grouping_step_answers_what_the_server_answered() -> None:
     faces = _crowd(3)
     tuples = [tuple(row.tolist()) for row in faces]
-    # What `regroup` worked out in the server before the arithmetic moved.
     piles = [one for one in clustering.pile_up(tuples) if clustering.worth_showing(len(one))]
     middles = [tracking.centroid([tuples[at] for at in one]) for one in piles]
-    # The old piles: every other one of these, nudged, in another order, and one stranger.
     nudged = np.asarray(middles[::2]) + np.random.default_rng(9).normal(scale=0.02, size=(6, 64))
     nudged = np.vstack([_crowd(4, people=1, each=1), nudged[::-1]])
     previous = (nudged / np.linalg.norm(nudged, axis=1, keepdims=True)).astype("<f4")
@@ -93,7 +82,6 @@ def test_the_grouping_step_answers_what_the_server_answered() -> None:
 
 
 def _carried_by_the_whole_matrix(previous: np.ndarray, current: np.ndarray) -> dict[int, int]:
-    """Identities carried as the rebuild worked them out before: every pair put in order."""
     scores = current @ previous.T
     carried: dict[int, int] = {}
     used: set[int] = set()
@@ -109,8 +97,6 @@ def _carried_by_the_whole_matrix(previous: np.ndarray, current: np.ndarray) -> d
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_only_the_pairs_over_the_line_are_put_in_order(seed: int) -> None:
-    """Old piles near the new ones, some near two, some near none: the same pairs as sorting
-    every pair, without sorting the pairs far apart."""
     current = _crowd(seed, people=30, each=1)
     rng = np.random.default_rng(seed + 10)
     near = current[rng.integers(0, 30, size=40)] + rng.normal(scale=0.08, size=(40, 64))
@@ -128,7 +114,6 @@ def test_the_matching_step_answers_what_best_match_answered() -> None:
     gallery = matching.Gallery(
         people=tuple(f"p{index}" for index in range(12)), vectors=_crowd(6, people=12, each=1)
     )
-    # Refuse each face's best person for every third face, so the second best must win there.
     first = [matching.best_match(tuple(row.tolist()), gallery, floor=-1.0) for row in faces]
     refused = {at: [one.person_id] for at, one in enumerate(first) if one and at % 3 == 0}
 
@@ -158,7 +143,6 @@ def test_the_matching_step_answers_what_best_match_answered() -> None:
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Every step the pool is asked, with how many faces it was handed, run here instead."""
     seen: list[tuple[str, int]] = []
 
     def run(

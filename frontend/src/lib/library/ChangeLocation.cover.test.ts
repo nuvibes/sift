@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Why a control in Change location is greyed, said over the control it is about. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -37,7 +36,6 @@ beforeEach(async () => {
 		path === `${BASE}/plan` ? { folders: [planned('films'), planned('clips')] } : check) as never);
 	drawn = mount(ChangeLocation, { target: document.body, props: { open: true, from: 'E:\\New' } });
 	await settle();
-	/* Undoing the last change names both places without pointing at either. */
 	button(COPY.undo).click();
 	await settle();
 });
@@ -67,7 +65,6 @@ function button(label: string): HTMLButtonElement {
 const box = (name: string) =>
 	document.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${name}"]`)!;
 
-/** What is said while the pointer rests on a greyed control: its name, and why. */
 async function why(control: HTMLButtonElement): Promise<string[]> {
 	expect(control.disabled).toBe(true);
 	const over = control.closest('.wrap')!;

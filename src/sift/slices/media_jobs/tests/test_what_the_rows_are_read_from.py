@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the queue's rows are read from where work names its products, waits for a model or has not
-been queued yet."""
 
 from __future__ import annotations
 
@@ -66,7 +64,6 @@ def test_a_parked_line_is_not_among_those_with_a_turn() -> None:
 async def test_files_still_to_be_read_are_another_pass_s_before_any_task_is_queued(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An import's first files: no Identify task yet, and Smart Search's will be made by one."""
 
     async def both() -> tuple[str, ...]:
         return ("faces", "meaning")

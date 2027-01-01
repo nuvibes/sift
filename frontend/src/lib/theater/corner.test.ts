@@ -1,9 +1,3 @@
-/* Sending the wall to the corner, and the two edge cases that make it four lines rather than one.
- *
- * Both stores it touches are real: what is stood in for is the window and the wall's own cells,
- * which is what a jsdom run has none of. The question here is the ORDER: full screen is left before
- * the panel opens, and a wall that is already in the panel closes instead of opening a second time.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -18,16 +12,11 @@ beforeEach(() => {
 	stage.filling = false;
 	mini.close();
 	vi.restoreAllMocks();
-	// The wall's cells ask for something to play; nothing here is about what they play.
 	vi.spyOn(api, 'get').mockImplementation(async () => ({ items: [], total: 0 }));
 });
 
 describe('sending the wall to the corner', () => {
 	it('leaves full screen BEFORE the panel opens, not after', () => {
-		/* The whole reason this is not one line. A browser filling the screen composites the
-		   fullscreen element and its subtree and nothing else, so a panel opened while the wall is
-		   filling the screen is drawn behind the thing filling the screen. It is running, it has the
-		   sound, and nothing on screen says where it went. */
 		const order: string[] = [];
 		stage.filling = true;
 		vi.spyOn(stage, 'toggle').mockImplementation(() => {
@@ -63,8 +52,6 @@ describe('sending the wall to the corner', () => {
 	});
 
 	it('hands the panel the shape of the whole wall, so it fits it the way it fits a clip', () => {
-		/* A wall has one shape: the rows share the height and each column is as wide as the
-		   widest thing in it, so it passes that shape, not none. */
 		const wall = new Wall();
 		wall.setLayout('side_by_side');
 		showing.wall = wall;
@@ -73,7 +60,6 @@ describe('sending the wall to the corner', () => {
 
 		toCorner();
 
-		// Nothing is playing, so every cell answers null and the wall has nothing to be the shape of.
 		expect(handed).toBeNull();
 	});
 

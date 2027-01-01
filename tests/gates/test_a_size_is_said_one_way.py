@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No slice writes a size its own way: `kernel.sizes.size_said` does, as the client's `size` does.
-
-Two shapes are read: a figure with a unit after it in an f-string, and a table of units. A speed
-(`MB/s`) is not a size. `SAID_ITSELF` holds the figures that are not a file's size, counted per
-file, each with its reason.
-"""
 
 from __future__ import annotations
 
@@ -34,7 +28,6 @@ SAID_ITSELF: Mapping[str, tuple[int, str]] = {
 
 
 def sizes_written(tree: ast.AST) -> list[int]:
-    """The line of every size a module writes itself."""
     found: list[int] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):

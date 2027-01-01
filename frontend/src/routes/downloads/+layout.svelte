@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Downloads is an admin's: a guest who types its address is told so, and the screen, whose
-	   every read the server would refuse, is never set up. */
 	import type { Snippet } from 'svelte';
 	import { Empty } from '$lib/components/common';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';

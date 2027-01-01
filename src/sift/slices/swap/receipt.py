@@ -1,27 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receipt each side keeps when a swap ends, and the Undo that takes the landing back.
-
-## The receipt
-
-Written once, as the session ends (`keep`), from what the session held in memory: per group what
-landed or was sent and how it was filed here (a person created or added to, the Site, the
-usernames, the faces held), what was offered and not taken, how many were refused and how many
-were already here, and how often a tunnel cut it off. The session's own row keeps the counts, the
-times, the rate and the reason; the receipt is the two read together (`view`). A session a restart
-cut short ended before anything was kept, and its receipt is the row alone.
-
-## The Undo
-
-Takes back every file the swap landed: the files it put in its own folder (`Swap-<short id>`) go
-from the disk and from the library through the one remover (`Remover`, the delete feature's,
-reached by its part's name). Which files those are is read from the ledger, never from the folder
-alone: the swap's `added` lines (each naming the session's short id) name every file it landed,
-so a file somebody else put in that folder stays. A file the swap found already here was never
-copied, and stays. Then the folder's emptied directories, and the People, Sites and Usernames this
-swap made and nothing else holds, a paced page per write. The press writes down what the swap made
-before anything goes (`begin`, `undo_plan`), and a task carries it out (`undo_task`), so a stop
-takes up where it ended; the receipt then says undone, with the counts.
-"""
 
 from __future__ import annotations
 
@@ -80,17 +57,12 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-# ================================================================================================
-# THE RECEIPT
-# ================================================================================================
 
 _READ = "SELECT body, undone_at, undo FROM swap_receipts WHERE session_id = ?"
 _KEEP = (
     "INSERT INTO swap_receipts (session_id, body, written_at) VALUES (?, ?, ?)"
     " ON CONFLICT(session_id) DO UPDATE SET body = excluded.body, written_at = excluded.written_at"
 )
-# Once, unless the last Undo left files another program held open: a second Undo of a swap
-# undone whole finds it undone and writes nothing.
 _UNDONE = (
     "INSERT INTO swap_receipts (session_id, body, written_at, undone_at, undo)"
     " VALUES (?, '{}', ?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET"
@@ -102,8 +74,6 @@ _UNDONE = (
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """A receipt as its row holds it."""
-
     body: Mapping[str, Any]
     undo: ReceiptUndo | None = None
     lists: Lists = field(default_factory=Lists)
@@ -130,14 +100,11 @@ async def read(database: Database, session_id: str) -> Kept | None:
 
 
 async def keep(database: Database, session_id: str, body: Mapping[str, Any], now: int) -> None:
-    """Write the receipt, as the session ends. Told, so a receipt open on a screen is re-read."""
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
         await connection.execute(_KEEP, (session_id, json.dumps(body), now))
 
 
 async def mark_undone(database: Database, session_id: str, undo: ReceiptUndo) -> bool:
-    """Say the swap was undone, once, or again over an Undo that left files in use. False when
-    it already was."""
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
         return await _undone_on(connection, session_id, undo)
 
@@ -151,21 +118,17 @@ async def _undone_on(connection: Connection, session_id: str, undo: ReceiptUndo)
 def refused_files(
     offer: Offer, refusals: Mapping[int, RefusedWhy], *, offset: int, limit: int
 ) -> list[RefusedFile]:
-    """The files of the offer that came and were not let in, with why, in the order they were
-    refused."""
     page = islice(refusals.items(), offset, offset + limit)
     return [RefusedFile(title=offer.files[index].title, reason=why) for index, why in page]
 
 
 def body_of(live: _Live) -> dict[str, Any]:
-    """What the receipt keeps of a session that is ending, read from its memory."""
     groups: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
     said: dict[str, Any] = {}
     refused = held = not_kept = 0
     receiving, sending = live.receiving_half(), live.sending_half()
     if receiving is not None:
-        # Received whole and checked, and the end came before they were filed: they go with it.
         not_kept = len(
             receiving.verified
             - receiving.done_files
@@ -204,9 +167,6 @@ def body_of(live: _Live) -> dict[str, Any]:
 
 
 def _clock(live: _Live) -> dict[str, int | None]:
-    """How long each direction moved and how long the session sat cut off: the receipt's one
-    clock. A direction moved from its first byte to its last, less the cuts inside that span; a
-    session ended while cut off stopped moving when it was cut."""
     now = live.owner.now()
     spans = [(int(a), int(b)) for a, b in getattr(live, "cut_spans", ())]
     if live.cut_at is not None:
@@ -232,7 +192,6 @@ def _moved_for(
     if last is None:
         last = live.cut_at if live.cut_at is not None else now
     cut = sum(max(0, min(b, last) - max(a, first)) for a, b in spans)
-    # A file moved inside one second still took a second.
     return max(1, last - first - cut)
 
 
@@ -293,8 +252,6 @@ def _filed_as(
 def filed_here(
     receiving: _Receiving, offer: Offer, groups: Grouping
 ) -> tuple[dict[str, str], set[str], dict[str, int]]:
-    """What each group was filed as here: its person or Site id by group key, the people this swap
-    created, and the faces held for each person."""
     by_name: dict[str, int] = {}
     for number, person in enumerate(offer.people):
         by_name.setdefault(person.name, number)
@@ -349,15 +306,12 @@ def view(
     device_name: str | None = None,
     undoing: bool = False,
 ) -> SwapReceipt:
-    """The receipt: the session's row and what was kept of it read together."""
     body = kept.body if kept is not None else {}
     moving_since = body.get("moving_since")
     seconds = None if row.ended_at is None else max(0, row.ended_at - row.started_at)
     moving, back_moving = _seconds(body, "moving_seconds"), _seconds(body, "back_moving_seconds")
     if "moving_seconds" not in body and row.ended_at is not None and isinstance(moving_since, int):
-        # A receipt kept before each direction's clock: from the first byte to the end.
         moving = max(0, row.ended_at - moving_since)
-    # The rate is what crossed the wire over the time it moved; the size is the files'.
     rate: float | None = None
     if moving:
         rate = round(row.sent_bytes / moving, 1)
@@ -426,8 +380,6 @@ def _seconds(body: Mapping[str, Any], key: str) -> int | None:
 
 
 def undone_of(row: SessionRow, before: ReceiptUndo | None, undone: Undone, at: int) -> ReceiptUndo:
-    """What the receipt says after an Undo, counting an earlier Undo that left files in use: the
-    files the swap landed that neither removed nor in use were already in the library."""
     landed_here = row.sent_files if row.role == "guest" else row.back_files
     files = undone.files + (0 if before is None else before.files)
     people = undone.people + (0 if before is None else before.people)
@@ -444,16 +396,10 @@ def undone_of(row: SessionRow, before: ReceiptUndo | None, undone: Undone, at: i
     )
 
 
-# ================================================================================================
-# THE UNDO
-# ================================================================================================
-
 Mode = Literal["sift", "disk"]
 
 
 class Remover(Protocol):
-    """The delete feature's remover (`slices/delete`): the one thing in Sift that removes a file."""
-
     async def remove(
         self, asset_id: str, *, mode: Mode, actor: Viewer, location_id: str | None = None
     ) -> None: ...
@@ -463,19 +409,13 @@ class Remover(Protocol):
     async def remove_folder(self, folder_id: str, *, actor: Viewer) -> Any: ...
 
 
-#: The remover, by the name its feature publishes it under: parts compare by name.
 REMOVER: Part[Remover] = Part("deleter")
 
-#: Files removed together: one remover call, one write of its bookkeeping.
 UNDO_BATCH = 50
 
-#: Rows the first write of a let-go weighs and removes. Later writes are sized by `PagePacer`.
 LET_GO_FIRST = 20
 LET_GO_MOST = 2_000
 
-#: The swap's `added` lines, each naming the session and the device: read on the ledger's index of
-#: who acted and when, from the session's start. No end bound: a file received whole is added
-#: after the end is pressed, and a line put right at the next start is written then.
 _LANDED_BY = (
     "SELECT DISTINCT s.subject_id AS asset_id FROM workbench_decisions d"
     " JOIN workbench_decision_subjects s ON s.decision_id = d.id"
@@ -486,13 +426,11 @@ _LANDED_BY = (
     " THEN json_extract(d.payload, '$.device') END = ?)"
 )
 
-#: The people the swap filed on these files that it made, read before the files go.
 _PEOPLE_MADE = (
     "SELECT DISTINCT p.id AS id FROM asset_people ap JOIN people p ON p.id = ap.person_id"
     " WHERE ap.asset_id IN (SELECT value FROM json_each(?)) AND ap.source = ?"
     " AND p.created_by_kind = 'sift' AND p.created_by_via = ? AND p.created_at >= ?"
 )
-#: The usernames and Sites the swap filed these files under, with whether it made each.
 _FILED_UNDER = (
     "SELECT DISTINCT u.id AS username_id, u.name AS name, u.created_at AS username_made,"
     " s.id AS site_id, s.created_by_kind AS kind, s.created_by_via AS via, s.created_at AS site_made"
@@ -501,9 +439,6 @@ _FILED_UNDER = (
     " WHERE au.asset_id IN (SELECT value FROM json_each(?)) AND au.source = ?"
 )
 
-#: The swap's own, in the catalog's one question of what holds a row: the faces it held for a
-#: person it created go with her, and a file of theirs the Undo deleted names them on the ledger
-#: without being an act on them.
 _GOES_WITH_IT = frozenset({"pack_entries", "face_references"})
 _NOT_AN_ACT = frozenset({"deleted"})
 
@@ -518,12 +453,10 @@ class _Made:
         return {"username": self.usernames, "person": self.people, "site": self.sites}
 
     def rows(self) -> list[tuple[str, str]]:
-        """Each row, in the order they go (`undo_plan.KINDS`)."""
         made = self.by_kind()
         return [(kind, row_id) for kind in undo_plan.KINDS for row_id in made[kind]]
 
 
-#: Run between two writes of an Undo; raises to stop it there.
 Between = Callable[[], Awaitable[None]]
 
 
@@ -540,7 +473,6 @@ async def _landed_assets(database: Database, row: SessionRow) -> set[str]:
 
 
 async def _made_by(database: Database, row: SessionRow, asset_ids: Sequence[str]) -> _Made:
-    """What this swap made on these files, read before they go: the links go with them."""
     if not asset_ids:
         return _Made()
     wanted = json.dumps(list(asset_ids))
@@ -566,8 +498,6 @@ async def _made_by(database: Database, row: SessionRow, asset_ids: Sequence[str]
 async def _let_go_page_on(
     connection: Connection, page: Sequence[tuple[str, str]], session_id: str | None = None
 ) -> dict[str, int]:
-    """Weigh a page and remove what nothing holds, a kind at a time in the order they go: a few
-    statements a kind, whatever the page's size. With `session_id`, named on its receipt first."""
     here = await tables_here(connection)
     went = dict.fromkeys(undo_plan.KINDS, 0)
     for kind in undo_plan.KINDS:
@@ -589,9 +519,6 @@ async def _let_go(
     session_id: str | None = None,
     between: Between = _go_on,
 ) -> tuple[int, int]:
-    """Remove what the swap made and nothing holds now, a paced page a write, so a stop between
-    two leaves only rows that hold nothing. With `session_id` each page also strikes its rows off
-    the Undo's plan and counts them on its mark, in its own write. The people and Sites removed."""
     rows = made.rows()
     people = sites = done = 0
     pacer = PagePacer(LET_GO_FIRST, most=LET_GO_MOST)
@@ -615,9 +542,6 @@ async def _let_go(
 async def begin(
     database: Database, row: SessionRow, *, actor_id: str, content: ContentStore | None = None
 ) -> bool:
-    """The press of an Undo: what the swap made is written down before anything goes, and History
-    says the Undo once, with the files of the swap still here, in one short write. False where an
-    Undo of it is under way already."""
     ours = sorted(await _landed_assets(database, row))
     made = await _made_by(database, row, ours)
     hidden = await receipt_lists.hidden_from(database, made.by_kind())
@@ -642,7 +566,6 @@ async def begin(
 
 
 async def finish(database: Database, session_id: str, undo: ReceiptUndo) -> None:
-    """The Undo is over: the receipt says so, and its mark and plan go, in one write."""
     async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
         await _undone_on(connection, session_id, undo)
         await undo_plan.finish_on(connection, session_id)
@@ -656,8 +579,6 @@ async def _clear_emptied(
     actor: Viewer,
     short_id: str,
 ) -> int:
-    """Remove every folder of the swap's that the Undo emptied, the widest first, through the
-    remover (which takes only empty directories off the disk). How many files are left in them."""
     counts = {one.id: len(await library.locations_in_folder(one.id)) for one in inside}
     left = sum(counts.values())
 
@@ -681,13 +602,9 @@ async def _clear_emptied(
     return left
 
 
-#: Calls off Sift's own tasks on these files: what is waiting for them is called off, and what is
-#: running on them is told to stop (`SwapSessions.release_files`).
 Release = Callable[[Sequence[str]], Awaitable[object]]
-#: Queues again what was asked off the files that stayed (the first list) of those asked about.
 Restore = Callable[[Sequence[str], Sequence[str]], Awaitable[object]]
 
-#: How long an Undo keeps trying files Sift's tasks held open, and how long between tries.
 UNDO_RETRY_SECONDS = 10.0
 UNDO_RETRY_PAUSE = 0.5
 
@@ -698,15 +615,10 @@ async def _ask_off(release: Release | None, asset_ids: Sequence[str], short_id: 
     try:
         await release(asset_ids)
     except Exception as error:
-        # Asking is a courtesy to the delete: one that fails leaves the files to be tried as
-        # they are, and said in use if they still are.
         log.warning("swap.undo_ask_off_failed", swap=short_id, error=type(error).__name__)
 
 
 class _Taking:
-    """The Undo's removals and what they came to: removed, and the files still held open, by id
-    where the remover names them, to be tried again."""
-
     def __init__(
         self,
         remover: Remover,
@@ -717,14 +629,11 @@ class _Taking:
         self._remover = remover
         self._actor = actor
         self._short_id = short_id
-        #: Told how many each call took, between two of them: counted on the mark, and a stop.
         self._said = removed
         self.removed = 0
-        #: Held open and not named (a remover that says only how many): counted, not tried again.
         self._unnamed = 0
         self._held: list[str] = []
         self._held_copies: list[tuple[str, str]] = []
-        #: The files the remover kept for a reason of its own, by id where it names them.
         self.stuck: set[str] = set()
 
     @property
@@ -748,7 +657,6 @@ class _Taking:
         return {*self._held, *(one for one, _ in self._held_copies)}
 
     def retry(self) -> tuple[list[str], list[tuple[str, str]]]:
-        """The files and copies held open, taken out to be tried again."""
         held, copies = self._held, self._held_copies
         self._held, self._held_copies = [], []
         return held, copies
@@ -783,21 +691,15 @@ class _Taking:
 
 @dataclass(frozen=True, slots=True)
 class Undone:
-    """What an Undo took back."""
-
     files: int
     people: int
     sites: int
     left: int
-    #: Files another program held open: they stay for a later Undo.
     in_use: int = 0
-    #: Files changed on the disk since they landed: somebody's work now, so they stay.
     changed: int = 0
 
 
 def _changed(root: str, location: Any) -> bool:
-    """Whether a file's size or time on the disk differs from what the library recorded when it
-    was copied in. One that is not there is the delete's to find, as any file moved is."""
     if location.archive_rel_path is not None or location.size_bytes is None:
         return False
     try:
@@ -816,8 +718,6 @@ async def _by_place(
     here: set[str],
     changed: set[str],
 ) -> tuple[list[str], list[tuple[str, str]]]:
-    """The landed files whose every copy is in the swap's folders, and the copies of the rest: a
-    file with a copy changed since it landed keeps that copy, so only its others go."""
     whole: list[str] = []
     partly: list[tuple[str, str]] = []
     for asset_id, locations in in_folder.items():
@@ -832,8 +732,6 @@ async def _by_place(
 async def _put_back(
     restore: Restore | None, access: Repository, actor: Viewer, asked: list[str], short_id: str
 ) -> None:
-    """The files the Undo asked Sift's tasks off and that are still here (held open, kept, or
-    with a copy elsewhere) get those tasks back."""
     if restore is None or not asked:
         return
     try:
@@ -858,10 +756,6 @@ async def undo(
     clock: Callable[[], float] = time.monotonic,
     between: Between = _go_on,
 ) -> Undone:
-    """Take back every file the swap landed in its own folder, then what it made; what this run
-    took back. Begun here where no press began it; taken up where a stop left it, the files from
-    the ledger and the folder and what it made from the plan. `between` runs between two writes
-    and may raise to stop there. See the module docstring."""
     nothing = Undone(files=0, people=0, sites=0, left=0)
     if row.folder_id is None:
         return nothing
@@ -885,7 +779,6 @@ async def undo(
             retry=(retry_seconds, sleep, clock),
         )
     made = _Made(**_named(await undo_plan.planned(database, row.id)))
-    # After the folders: a folder read as somebody's holds them while it stands.
     people, sites = await _let_go(database, made, session_id=row.id, between=between)
     log.info(
         "swap.undone",
@@ -906,7 +799,6 @@ def _named(planned: Mapping[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]
 def _counted(
     database: Database, session_id: str, between: Between
 ) -> Callable[[int], Awaitable[None]]:
-    """Each call of the remover counted on the Undo's mark, then the pause for a stop."""
 
     async def removed(files: int) -> None:
         async with database.write() as connection:
@@ -928,8 +820,6 @@ async def _take_files(
     restore: Restore | None,
     retry: tuple[float, Callable[[float], Awaitable[None]], Callable[[], float]],
 ) -> Undone:
-    """The files the swap landed and that are still in its folders, removed; the folders it
-    emptied after them. What is still in use and what changed since is said on the mark."""
     retry_seconds, sleep, clock = retry
     ours = await _landed_assets(database, row)
     inside = [folder, *await library.folders_in_subtree(folder.root_id, folder.rel_path)]
@@ -944,7 +834,6 @@ async def _take_files(
             if root is not None and await lanes.ask(
                 Path(root.abs_path) / location.rel_path, partial(_changed, root.abs_path, location)
             ):
-                # Changed on the disk since it landed: somebody's work now, and it stays.
                 changed.add(location.asset_id)
                 continue
             in_folder.setdefault(location.asset_id, []).append(location.id)
@@ -953,21 +842,17 @@ async def _take_files(
         database, access, taking.actor, row.id, elsewhere, since=row.started_at
     )
     whole, partly = await _by_place(access, taking.actor, in_folder, here, changed)
-    # Sift's own tasks are asked off these files first: a thumbnail or a read under way holds a
-    # file open, and the delete would find it in use.
     await _ask_off(release, list(in_folder), row.short_id)
     await taking.files(whole)
     await taking.copies(partly)
     deadline = clock() + retry_seconds
     while taking.held and clock() < deadline:
-        # A task asked off lets go at its next step: a short wait, asked again, and again.
         await sleep(UNDO_RETRY_PAUSE)
         held, held_copies = taking.retry()
         await _ask_off(release, [*held, *(one for one, _ in held_copies)], row.short_id)
         await taking.files(held)
         await taking.copies(held_copies)
     await _put_back(restore, access, taking.actor, list(in_folder), row.short_id)
-    # Before the folders go: a stop after them finds no folder to read these from.
     async with database.write() as connection:
         await undo_plan.count_files_on(
             connection, row.id, 0, in_use=taking.in_use, changed=len(changed)

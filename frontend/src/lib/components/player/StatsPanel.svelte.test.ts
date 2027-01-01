@@ -1,12 +1,3 @@
-/*
- * The panel of facts over the picture, and the one control on it.
- *
- * What is worth asserting here is the thing a reader would notice losing and nothing else would
- * catch: that the Copy control hands over the READINGS (every line the panel is drawing, worded
- * the way it is drawn, in the order it is drawn) rather than a subset, a different wording or the
- * markup around them. The rows themselves are `Readout`'s and the wordings are `$lib/player/facts`'
- * and both are tested where they live.
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +26,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** A photograph in a cell: a still, so the eight playback lines are not drawn. */
 function drawIt() {
 	instance = mount(StatsPanel, {
 		target: host,
@@ -75,8 +65,6 @@ describe('copying the readings', () => {
 		copy();
 		await Promise.resolve();
 
-		// Off the same list the rows are built from, so what is copied cannot come to disagree with
-		// what is on screen, including the lines a still leaves out.
 		expect(COPIED).toHaveBeenCalledTimes(1);
 		const text = COPIED.mock.calls[0][0];
 		expect(text.split('\n')).toEqual([
@@ -92,10 +80,6 @@ describe('copying the readings', () => {
 	});
 
 	it('says so on the control once it has landed, and then goes back to its name', async () => {
-		/* The glyph is a codepoint out of the icon font, so this compares it with ITSELF rather than
-		   naming either mark: what matters is that the control answers the press and then stops
-		   answering it. Left saying Copied, the next person to look at it is told what happened to
-		   somebody else instead of what pressing it would do. */
 		vi.useFakeTimers();
 		drawIt();
 		const mark = () => host.ownerDocument.querySelector('.stats button')?.textContent ?? '';
@@ -113,12 +97,6 @@ describe('copying the readings', () => {
 	});
 });
 
-/*
- * Where the control is, which is a decision and not a detail: at the foot, at the start of its
- * line, a named exception to "actions on the right" argued in the component. Both halves are pinned
- * so a tidy-up does not undo it: it comes after the readings in the document, and its line starts
- * rather than ends.
- */
 describe('where the Copy control sits', () => {
 	it('is under the readings, not above them', () => {
 		drawIt();
@@ -128,7 +106,6 @@ describe('where the Copy control sits', () => {
 		const control = panel?.querySelector('.foot button');
 
 		expect(control).not.toBeNull();
-		// The readings are whatever `Readout` drew; what matters is that they come first.
 		expect(readings).not.toBeNull();
 		expect(readings?.querySelector('button')).toBeNull();
 	});
@@ -137,23 +114,12 @@ describe('where the Copy control sits', () => {
 		drawIt();
 
 		expect(host.ownerDocument.querySelector('.stats .foot')).not.toBeNull();
-		/* Read off the component's own source: the rule is in a scoped stylesheet, and asking the
-		   document for it would be asking whether this test runner injects styles. */
 		const here = dirname(fileURLToPath(import.meta.url));
 		const source = readFileSync(join(here, 'StatsPanel.svelte'), 'utf8').replace(/\t/g, '');
 		expect(source).toContain('.foot {\ndisplay: flex;\njustify-content: flex-start;\n}');
 	});
 });
 
-/*
- * CAPPED TO THE PICTURE IT SITS ON.
- *
- * A portrait cell on a wall is often narrower than 280 and shorter than the readings, and the stage
- * clips, so an uncapped panel would be cut off at the cell's edges with nothing to reach the rest.
- * jsdom lays nothing out, so what is pinned is the rule (read off the source, where the scoped
- * stylesheet lives) and the one piece of structure the rule depends on: the readings are in the shared
- * scrolling region, so they scroll under the ceiling rather than being clipped by it.
- */
 describe('a panel on a picture smaller than it', () => {
 	const here = dirname(fileURLToPath(import.meta.url));
 	const source = readFileSync(join(here, 'StatsPanel.svelte'), 'utf8');
@@ -163,7 +129,6 @@ describe('a panel on a picture smaller than it', () => {
 			/^\s*max-inline-size: min\(280px, calc\(100% - 2 \* var\(--space-3\)\)\);$/m
 		);
 		expect(source).toMatch(/^\s*max-block-size: calc\(100% - 2 \* var\(--space-3\)\);$/m);
-		// The track the scrolling region is bounded by: without it the cap is a line it paints through.
 		expect(source).toMatch(/^\s*grid-template-rows: minmax\(0, 1fr\) auto;$/m);
 	});
 

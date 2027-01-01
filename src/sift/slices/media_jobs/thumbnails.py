@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The still the grid draws, chosen by what the frame shows, and the still of one loop."""
 
 from __future__ import annotations
 
@@ -40,52 +39,37 @@ from sift.slices.media_jobs.shared import Unusable, _asset_id, _at_ms, _made_for
 log = get_logger(__name__)
 
 
-#: The side of the grey square a candidate still's brightness is read from. Sixteen by sixteen is
-#: enough to tell a black frame, a fade and a picture apart, and small enough to cost nothing.
 STILL_LEVEL_SIZE = 16
 
 
-#: A frame whose mean brightness (0 to 255) is under this is black: a fade from black, a slate, a
-#: blank lead-in. Black frames sit at 0 to 2, and even a dark picture (a night scene) above this.
 BLACK_BELOW = 12.0
 
 
-#: A frame whose brightness varies less than this across it is flat: one colour, whatever colour,
-#: which is a fade to white, a blank card or a frame of nothing. A picture varies by tens.
 FLAT_BELOW = 4.0
 
 
-#: A frame dim AND low in contrast at the same time is a fade on its way in or out: brighter than
-#: black, and still showing nothing somebody would pick a tile by.
 FADE_DIM_BELOW = 40.0
 
 
 FADE_FLAT_BELOW = 10.0
 
 
-#: Where a still is tried, as fractions of the picture's length, after the first frame. Spread
-#: across the file rather than clustered at its start, because a video that opens on a long slate,
-#: a title card or a fade has nothing at a fixed few seconds either.
 STILL_FRACTIONS = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8)
 
 
 @dataclass(frozen=True, slots=True)
 class StillLevels:
-    """How bright a candidate still is, and how much that brightness varies across it."""
-
     mean: float
     spread: float
 
     @property
     def worth_showing(self) -> bool:
-        """Whether this frame is a picture rather than black, a fade or one flat colour."""
         if self.mean < BLACK_BELOW or self.spread < FLAT_BELOW:
             return False
         return not (self.mean < FADE_DIM_BELOW and self.spread < FADE_FLAT_BELOW)
 
 
 def still_levels(frame: media.Pixels) -> StillLevels:
-    """The mean and the spread (standard deviation) of a grey frame's pixels."""
     if not frame:
         return StillLevels(mean=0.0, spread=0.0)
     count = len(frame)
@@ -95,13 +79,10 @@ def still_levels(frame: media.Pixels) -> StillLevels:
 
 
 def still_level_filter() -> str:
-    """How a candidate is shaped to be measured: squashed to a small grey square by area."""
     return f"scale={STILL_LEVEL_SIZE}:{STILL_LEVEL_SIZE}:flags=area,format=gray"
 
 
 def still_requests(span_ms: int) -> list[media.FrameRequest]:
-    """Every moment `_cut_by_content` may cut, as a reader that decodes the file once is asked:
-    the first frame and the candidates, each a still and its grey levels."""
     moments = tuple(ffmpeg.hash_frame_moment(at) for at in (0, *still_candidates(span_ms)))
     return [
         media.FrameFiles(
@@ -121,8 +102,6 @@ def still_requests(span_ms: int) -> list[media.FrameRequest]:
 
 
 def still_candidates(span_ms: int) -> tuple[int, ...]:
-    """Where a still is tried after the first frame, in the order they are tried. Nothing for a
-    file with no length to spread across."""
     if span_ms <= 0:
         return ()
     moments: list[int] = []
@@ -134,9 +113,6 @@ def still_candidates(span_ms: int) -> tuple[int, ...]:
 
 
 def _choose(cut: Sequence[tuple[int, media.CutStill]]) -> tuple[int, media.CutStill] | None:
-    """The first candidate worth showing, in the order they were tried; where none is, the one
-    that shows the most (the widest spread of brightness), so a file that is dark throughout still
-    gets its least dark frame rather than its first."""
     if not cut:
         return None
     for at, still in cut:
@@ -148,7 +124,6 @@ def _choose(cut: Sequence[tuple[int, media.CutStill]]) -> tuple[int, media.CutSt
 async def _cut_stills(
     source: Path, moments: Sequence[int], *, into: Path, settings: Settings
 ) -> list[tuple[int, media.CutStill]]:
-    """These moments of `source` as tile stills and their brightness, from one process."""
     cut = await media.moments_to_stills(
         source,
         [ffmpeg.hash_frame_moment(at) for at in moments],
@@ -171,16 +146,6 @@ async def thumbnail(
     should_generate: ShouldGenerate | None = None,
     fingerprints_settle_into: SettlingJobs = (),
 ) -> None:
-    """The still the grid draws, chosen by what the frame shows.
-
-    The first frame is cut with a few grey pixels beside it, from one read; if it is black, a fade
-    or one flat colour, moments spread across the whole picture are cut the same way from one more
-    read, and the first worth showing is kept (the least dark, where none is). The moment is
-    stored (`still_at_ms`) and the hover clip starts there, so the tile does not jump under a
-    pointer. A photograph is its one frame, unmeasured; the decode that draws it also gives its
-    fingerprint frame, recorded here where the file lacks it and its switch wants it, and what
-    reads the fingerprints (`fingerprints_settle_into`) is then asked for here.
-    """
     asset_id = _asset_id(context)
     store = context.content
     source = await resolve_decodable(store, asset_id, settings=settings)
@@ -212,9 +177,6 @@ async def thumbnail(
         size_bytes=await _size_of(destination),
     )
     await store.record_still_moment(asset_id, chosen_at)
-    # A hover clip built from another moment than this still's starts somewhere else, so the tile
-    # would jump under a pointer: it is built again from here. Only when the moment MOVED and a
-    # clip exists; a clip not built yet reads the moment when it is.
     if (
         chosen_at != (asset.still_at_ms or 0)
         and _made_for(DerivativeKind.PREVIEW, asset)
@@ -227,7 +189,6 @@ async def thumbnail(
 
 
 async def _square(source: media.Source, *, settings: Settings) -> str:
-    """`media.square_pixels` of a video; a photograph is drawn as it is stored, and not asked."""
     if source.asset.media_type == _IMAGE:
         return ""
     return await media.square_pixels(source.path, settings=settings)
@@ -236,7 +197,6 @@ async def _square(source: media.Source, *, settings: Settings) -> str:
 async def _fingerprint_wanted(
     asset_id: str, asset: Asset, should_generate: ShouldGenerate | None
 ) -> bool:
-    """Whether a still's fingerprint rides on its tile's decode: lacking, and switched on."""
     if fingerprints._has_its_fingerprints(asset):
         return False
     return should_generate is None or await should_generate(FINGERPRINT_FILE, asset_id)
@@ -245,8 +205,6 @@ async def _fingerprint_wanted(
 async def _render_with_frame(
     source: Path, destination: Path, *, settings: Settings
 ) -> bytes | None:
-    """A still's tile and its fingerprint frame from one decode; the frame, or None where none
-    came out whole."""
     request = fingerprints.still_request()
     with tempfile.TemporaryDirectory(prefix="sift-still-") as workspace:
         raw = Path(workspace) / "frame.raw"
@@ -266,8 +224,6 @@ async def _render_with_frame(
 async def _record_fingerprint(
     context: JobContext, source: media.Source, frame: bytes, *, settings: Settings
 ) -> bool:
-    """Record the still's fingerprint from the frame its tile's decode gave; whether it was. A
-    failure here is left to the file's own fingerprint job, which reads the file itself."""
     with media.prepared(_prepared_still(source.path, frame)):
         try:
             written = await fingerprints.fingerprint_one(
@@ -286,7 +242,6 @@ def _prepared_still(path: Path, frame: bytes) -> media.PreparedFrames:
 
 
 async def _cut_by_content(source: Path, destination: Path, span: int, *, settings: Settings) -> int:
-    """Cut the tile's still from the first moment worth showing, into `destination`. The moment."""
     with tempfile.TemporaryDirectory(prefix="sift-still-") as workspace:
         first = Path(workspace) / "first"
         rest = Path(workspace) / "rest"
@@ -304,7 +259,6 @@ async def _cut_by_content(source: Path, destination: Path, span: int, *, setting
         if at != 0:
             log.info("thumbnail.first_frame_refused", source=str(source), chosen_ms=at)
         await asyncio.to_thread(destination.parent.mkdir, parents=True, exist_ok=True)
-        # Staged beside the target and moved into place, so the cache never holds half a still.
         staging = destination.with_name(f".{destination.stem}.partial{destination.suffix}")
         try:
             await asyncio.to_thread(shutil.copyfile, still.still, staging)
@@ -317,15 +271,6 @@ async def _cut_by_content(source: Path, destination: Path, span: int, *, setting
 async def loop_thumbnail(
     context: JobContext, *, settings: Settings, hardware: HardwareReport
 ) -> None:
-    """The still for one loop of a video, cut at the moment the loop begins.
-
-    **The moment is half of the cache key.** `derivatives` is unique on `(asset_id, kind, params)`
-    and `params` is canonical JSON, so stills at two moments are two rows and two files, and
-    running this twice for one loop writes the same key twice, which the unique index absorbs.
-
-    The moment is not checked here: only a saved loop enqueues this, and its ends were checked
-    against the file's running time when it was written.
-    """
     asset_id = _asset_id(context)
     at_ms = _at_ms(context)
     store = context.content
@@ -357,12 +302,7 @@ async def loop_thumbnail(
 async def rebuild_thumbnails(
     context: JobContext, *, settings: Settings, hardware: HardwareReport
 ) -> None:
-    """Queue a fresh tile for every file in the library that could have one.
-
-    A job rather than a route's walk, so the query that finds the work sits with the job and the
-    queue paces what it hands out. `dedupe` on each tile, so running it twice is harmless.
-    """
-    del settings, hardware  # every handler in the table takes them; this one has no use for them
+    del settings, hardware
     assets = await context.content.thumbnailable()
     if not assets:
         return

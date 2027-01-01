@@ -1,4 +1,3 @@
-/* The rows whose press says what the things should become, or which boxes to ask. */
 import { expect, it, vi } from 'vitest';
 import { entityVerbs } from './verbs';
 

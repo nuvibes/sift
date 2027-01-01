@@ -1,4 +1,3 @@
-/* Where a file can be moved to: only folders the disk lets Sift write in. */
 import { expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 

@@ -1,24 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four jobs that turn a file on disk into something the grid can draw.
-
-Nothing in Sift's interface shows an original. A grid of thousands of tiles that reached for the
-real files would read gigabytes to draw a screen, so every tile is a derivative: a still, a short
-clip that plays under the cursor, a strip of frames for the scrubber. They are built once, in the
-background, at import time, which is the only time the cost is invisible.
-
-The order is fixed by what each stage knows. `probe` opens the file and works out what it is; the
-other three need its answers (how long it is, how big, whether it decodes at all), so they are
-enqueued by it rather than beside it, as children of it. That is also what makes the dashboard
-honest: one file is one job with three children, and cancelling it cancels all of it.
-
-Everything here is rebuildable. Delete the cache directory and the library still knows what every
-file is, who is in it, and what it was tagged: the only thing lost is CPU time. That is what
-lets a backup be the database and nothing else.
-"""
 
 from __future__ import annotations
 
-# The module's door: each name lives in the module of its product, and is named here for callers.
 from sift.kernel.media import MissingAsset, NoReadableCopy, Source, resolve, resolve_decodable
 from sift.slices.media_jobs.corrections import (
     reclassify,

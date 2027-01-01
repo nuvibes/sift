@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An installer is signed and published only as the commit it was built from."""
 
 from __future__ import annotations
 
@@ -82,7 +81,6 @@ def test_a_signed_build_reuses_no_tool_it_has_not_checked() -> None:
 
 
 def test_what_builds_the_wheel_is_locked() -> None:
-    """Anything a release downloads and runs is held to a version and a hash."""
     project: dict[str, Any] = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     locked = tomllib.loads((REPO / "uv.lock").read_text(encoding="utf-8"))
     names = {one["name"] for one in locked["package"]}

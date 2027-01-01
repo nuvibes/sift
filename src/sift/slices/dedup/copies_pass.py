@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing extra copies by themselves, when somebody turned it on: one pass over every file stored
-twice when it is turned on, then only the copies a scan or an import finds after that.
-
-Every copy goes through the one remover, exactly as a press of Remove from Sift or Delete from disk
-would send it. Before one goes the copy kept in its place must be there and readable, and the copy
-must be the file Sift knew; to delete from disk, both are read end to end and must match."""
 
 from __future__ import annotations
 
@@ -38,21 +32,15 @@ log = get_logger(__name__)
 
 Mode = Literal["sift", "disk"]
 
-#: The receipts of a pass that removed copies from Sift, which Undo takes back.
 REMOVED_QUEUE = "copies-removed"
 
-#: Files judged per page: a page's reads, then each copy's checks and removal on its own.
 PAGE_FILES = 50
-#: A count reads no file, so it takes larger pages: a person is waiting on it in the confirm.
 COUNT_PAGE_FILES = 500
 
-#: A location keeps its age in whole seconds.
 _NANOSECONDS = 1_000_000_000
 
 
 class Checked(StrEnum):
-    """Why a copy the rule let go stayed after all, found by looking at the disk."""
-
     LINKED = "linked"
     KEPT_UNREADABLE = "kept_unreadable"
     CHANGED = "changed"
@@ -79,7 +67,6 @@ UPDATE dedup_extra_copies
  WHERE id = 1
 """
 
-#: Copies left that one write keeps: a row is six short values.
 LEFT_PER_WRITE = 500
 
 _FORGET_LEFT = "DELETE FROM dedup_extra_copies_left"
@@ -90,7 +77,6 @@ SELECT ended_at, ran_mode, removed, files, freed, left_said
  WHERE id = 1 AND ended_at IS NOT NULL
 """
 
-#: The copies the last pass left, a page at a time in path order, with where each was then.
 _LEFT_PAGE = """
 SELECT location_id, asset_id, reason, root_id, rel_path, archive_rel_path
   FROM dedup_extra_copies_left
@@ -109,8 +95,6 @@ VALUES (?, ?, ?, ?, ?, ?)
 
 @dataclass(frozen=True, slots=True)
 class Armed:
-    """The mode a person turned on from the panel, who did, and where new copies start."""
-
     mode: Mode
     by_user: str
     since: int
@@ -118,8 +102,6 @@ class Armed:
 
 @dataclass(frozen=True, slots=True)
 class Counted:
-    """What a pass would remove now by the rule alone, before any file is looked at."""
-
     copies: int
     files: int
     size_bytes: int
@@ -127,8 +109,6 @@ class Counted:
 
 @dataclass(frozen=True, slots=True)
 class LastPass:
-    """What the last run that judged anything did, for the panel."""
-
     ended_at: int
     mode: Mode
     removed: int
@@ -149,14 +129,10 @@ class LeftCopy:
 
 @dataclass
 class Tally:
-    """What a pass has done so far; carried across a restart in the task's own folder."""
-
     removed: int = 0
     freed: int = 0
     files: set[str] = field(default_factory=set)
-    #: Copies the pass left, by location, with their file and the reason.
     left: dict[str, tuple[str, str]] = field(default_factory=dict)
-    #: Where each copy removed from Sift was, which is what Undo brings back.
     places: list[tuple[str, str]] = field(default_factory=list)
     after: str = ""
 
@@ -178,7 +154,6 @@ class Tally:
 
     @classmethod
     def from_carried(cls, held: object) -> Tally:
-        """A tally carried forward, or a fresh one where nothing readable was carried."""
         if not isinstance(held, dict):
             return cls()
         left = held.get("left")
@@ -201,13 +176,10 @@ class Tally:
         )
 
 
-#: Told how many files a pass has judged; answers whether to go on.
 Progress = Callable[[int], Awaitable[bool]]
 
 
 class ExtraCopies:
-    """Removing extra copies by themselves. One per application."""
-
     def __init__(
         self,
         database: Database,
@@ -227,17 +199,14 @@ class ExtraCopies:
         return int(self._clock())
 
     async def armed(self) -> Armed | None:
-        """The mode turned on from the panel, or None: nothing has been, or it was turned off."""
         row = await self._db.fetch_one(_ARMED)
         if row is None or row["mode"] not in ("sift", "disk"):
             return None
         return Armed(mode=row["mode"], by_user=str(row["by_user"]), since=int(row["since"]))
 
     async def arm(self, mode: Mode, actor: Viewer) -> int:
-        """Turned on from the panel: copies first seen from now on are new. Returns that time."""
         since = self.now()
         await self._db.execute(_ARM, {"mode": mode, "by_user": actor.id, "since": since})
-        # The panel on another admin's screen shows the mode.
         announce_now(EVERY_ADMIN, About.LIBRARY)
         return since
 
@@ -260,7 +229,6 @@ class ExtraCopies:
         )
 
     async def left_page(self, *, offset: int, limit: int) -> tuple[list[LeftCopy], int]:
-        """A page of the copies the last pass left, and how many there are."""
         rows = await self._db.fetch_all(_LEFT_PAGE, {"limit": limit, "offset": offset})
         (total,) = await self._db.fetch_all(_LEFT_TOTAL)
         return [
@@ -276,12 +244,10 @@ class ExtraCopies:
         ], int(total["n"])
 
     async def files_stored_twice(self) -> int:
-        """How many files have more than one copy, from the kept totals."""
         (row,) = await self._db.fetch_all(stored_twice.TOTALS)
         return int(row["assets"])
 
     async def count(self) -> Counted:
-        """The whole count, page after page (`count_page`)."""
         total, after = Counted(0, 0, 0), ""
         while True:
             counted, next_after = await self.count_page(after)
@@ -295,9 +261,6 @@ class ExtraCopies:
             after = next_after
 
     async def count_page(self, after: str) -> tuple[Counted, str | None]:
-        """How many copies of how many files the rule would let go now among one page of files
-        stored twice after `after`, their size, and where the next page starts (None at the end).
-        Reads the tables and asks each folder its storage, never reads a file."""
         reads = CopyReads(self._db, self._places)
         page = await reads.page(after=after, limit=COUNT_PAGE_FILES, since=None)
         copies = files = size = 0
@@ -322,8 +285,6 @@ class ExtraCopies:
         tally: Tally,
         progress: Progress | None = None,
     ) -> bool:
-        """Judge every file stored twice after `tally.after`, or with `since` only the copies first
-        seen since then, and remove what may go. True when it reached the end."""
         reads = CopyReads(self._db, self._places)
         judged_files = 0
         while page := await reads.page(after=tally.after, limit=PAGE_FILES, since=since):
@@ -376,8 +337,6 @@ class ExtraCopies:
     async def _checked(
         self, reads: CopyReads, asset_id: str, copy: Copy, kept: Copy, *, mode: Mode
     ) -> Checked | None:
-        """None where the kept copy is there and readable and `copy` is still the file Sift knew;
-        to delete from disk, both read end to end to the same bytes as well."""
         kept_real, copy_real = await reads.real_storage(kept), await reads.real_storage(copy)
         if kept_real is None or copy_real is None or kept_real[1] != copy_real[1]:
             return Checked.LINKED
@@ -408,7 +367,6 @@ class ExtraCopies:
     async def _removed(
         self, asset_id: str, copy: Copy, *, mode: Mode, actor: Viewer
     ) -> Checked | None:
-        """Through the one remover, as a press would send it; None where the copy went."""
         try:
             await self._remover.remove(
                 asset_id, mode=mode, actor=actor, location_id=copy.facts.location_id
@@ -421,12 +379,9 @@ class ExtraCopies:
         return None
 
     async def move_since(self, since: int) -> None:
-        """New copies start at `since` from now on: the ones before it have been judged."""
         await self._db.execute(_MOVE_SINCE, {"since": since})
 
     async def finish(self, tally: Tally, *, mode: Mode, actor: Viewer, pressed: bool) -> None:
-        """What the pass did, kept for the panel, and its one History line, in one write. A run
-        after a scan that judged nothing leaves the last pass's report as it was."""
         if not pressed and tally.removed == 0 and not tally.left:
             return
         places = await self._places.locations_of(sorted({one for one, _ in tally.left.values()}))
@@ -441,7 +396,6 @@ class ExtraCopies:
                 where[one].archive_rel_path,
             )
             for one, (asset_id, why) in sorted(tally.left.items())
-            # A copy gone since it was judged is no longer left anywhere.
             if one in where
         ]
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
@@ -470,7 +424,6 @@ class ExtraCopies:
                     ),
                     subjects=[Subject(kind="asset", id=one) for one in sorted(tally.files)[:7]],
                 )
-        # The rest of what was left, a page a write: a first pass may leave many thousands.
         for start in range(LEFT_PER_WRITE, len(left), LEFT_PER_WRITE):
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 await connection.executemany(_KEEP_LEFT, left[start : start + LEFT_PER_WRITE])
@@ -493,14 +446,12 @@ def _files(count: int) -> str:
 
 
 def receipt_title(removed: int, mode: Mode) -> str:
-    """A pass's History line."""
     if mode == "sift":
         return f"Removed {copies_said(removed)} from Sift"
     return f"Deleted {copies_said(removed)} from disk"
 
 
 def receipt_detail(tally: Tally, mode: Mode) -> str:
-    """What the pass did to which files, and what is left of it."""
     files = _files(len(tally.files))
     kept = f" {copies_said(len(tally.left))} stayed." if tally.left else ""
     if mode == "sift":
@@ -519,7 +470,6 @@ def _new(copy: Copy, since: int) -> bool:
 
 
 async def _readable(path: Path, size_bytes: int | None) -> bool:
-    """Whether the copy kept in another's place is a file there now, of the size Sift knew."""
     try:
         found = await lanes.read(path, lambda: os.stat(system_path(path)))
     except (OSError, lanes.StoppedAnswering):
@@ -528,8 +478,6 @@ async def _readable(path: Path, size_bytes: int | None) -> bool:
 
 
 async def _as_known(path: Path, location: Location) -> bool:
-    """Whether the copy is still the file Sift knew: the same size and the same age, to the
-    second, which is how a scan decides a file is unchanged."""
     if location.mtime is None:
         return False
     try:

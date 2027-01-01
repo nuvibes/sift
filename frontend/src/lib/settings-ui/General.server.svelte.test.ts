@@ -1,6 +1,3 @@
-/* General from ANOTHER computer: the app in client mode (or a browser) draws a group about the
- * computer running Sift, and every press in it asks the SERVER, never this window's bridge. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import General from './General.svelte';
@@ -17,8 +14,6 @@ const openServerFirewall = vi.hoisted(() => vi.fn());
 const setServerSharing = vi.hoisted(() => vi.fn());
 const followSwitch = vi.hoisted(() => vi.fn());
 
-/* The app in client mode: the verbs a window onto another computer has, and none of the local
-   ones. */
 vi.mock('$lib/bridge', () => ({
 	bridge: {
 		canChooseBrowser: () => true,
@@ -179,14 +174,12 @@ it('draws nothing about the server where no app runs Sift there, or the viewer c
 	expect(group()).toBeNull();
 });
 
-/* A setting about how a window behaves changes the app on the computer the window is on. */
 it('names this computer above its own rows, and its switch changes this computer only', async () => {
 	await draw();
 
 	const mine = host.querySelector('[id="general.this_window"]')?.closest('section');
 	expect(mine?.textContent).toContain(COPY.thisWindow.heading('LAPTOP-TWO'));
 	expect(mine?.textContent).toContain(COPY.thisWindow.help);
-	/* Two switches of one name, each under the computer it means. */
 	const named = [...host.querySelectorAll('[role="switch"]')].filter(
 		(one) => one.getAttribute('aria-label') === COPY.startWithWindows.name
 	);

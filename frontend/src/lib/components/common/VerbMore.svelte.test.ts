@@ -1,7 +1,3 @@
-/*
- * The door at the end of a selection bar is named for what it acts on, counted the way the bar
- * counts: never "More for this person" with two picked.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { phoneWidth } from './phone-width.svelte';

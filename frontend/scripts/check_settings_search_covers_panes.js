@@ -1,33 +1,3 @@
-// Every name a settings pane draws is something the settings search can find.
-//
-// ## The failure this is for
-//
-// A row drawn on a pane from the pane's own words and never declared to the search is a row the
-// search cannot find: it reads only the registry and each pane's `SEARCHABLE`. Nothing goes red:
-// the row is on the screen, and the search simply cannot see it. The file-level gate in `tests/gates/` asks whether a pane with a
-// control has a `.search.ts` at all; a pane with six rows and one entry passes it.
-//
-// ## The rule
-//
-// Every row and heading a pane under `lib/settings-ui/` draws by name (`SettingGroup` headings,
-// `SectionHeading`, and the `label` of `LabelledRow`, `ActionRow`, `FieldRow` and `FactRow`) is the
-// `name` of an entry in some pane's `SEARCHABLE`, compared without case. The words are READ, not
-// matched as text: `label={COPY.pack.create}` is resolved to the string the pane's `.search.ts`
-// holds (see `lib/settings-search-covers.js`), so a row and its entry built from the same constant
-// agree, and a row whose words changed without its entry goes red.
-//
-// Registry rows (`SettingRow`, `SettingsList`) are not read here: the registry feeds the index
-// itself. A name decided while the screen runs (a tunnel's name, a task's title, a sentence picked
-// by a condition) is the person's data or a state, never a setting, and is skipped.
-//
-// ## The excuse list
-//
-// A name that is not a setting somebody would look for (a status line's heading, a row inside a
-// dialog) is named below with the reason, per file. An excuse that excuses nothing is refused, so
-// the list cannot outlive what it excuses.
-//
-// Run: node scripts/check_settings_search_covers_panes.js
-
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -37,17 +7,11 @@ import { everySvelteFile, fromSource, SOURCE } from './lib/tree.js';
 
 const PANES = join(SOURCE, 'lib', 'settings-ui');
 
-/** How many files must be read before an answer is believed: a moved folder reads as zero. */
 const AT_LEAST = 20;
 
-/** A test harness or probe draws whatever it is testing, on purpose. */
 const NOT_A_PANE = /\.test\.svelte$|Probe/;
 
-/**
- * Names drawn on a pane that are not settings anybody searches for, per file, with the reason.
- * Keyed `File.svelte` then the words as drawn.
- *
- * @type {Record<string, Record<string, string>>}
+/** @type {Record<string, Record<string, string>>}
  */
 const EXCUSED = {
 	'DatabaseSwitcher.svelte': {
@@ -86,8 +50,6 @@ const EXCUSED = {
 		Address: 'a box of the stash-box form, found by Stash-boxes',
 		Key: 'a box of the stash-box form, found by Stash-boxes'
 	},
-	/* Every control on it is a registered setting drawn as a swatch, already in the index from the
-	   registry; a declaration beside it would list each twice. */
 	'ThemeChoices.svelte': {
 		Background: 'a registered setting, drawn as a swatch',
 		Accent: 'a registered setting, drawn as a swatch',
@@ -137,7 +99,6 @@ for (const path of files) {
 	}
 }
 
-/* An excuse must still name something the file draws, or it vouches for nothing. */
 const stale = [];
 for (const [file, names] of Object.entries(EXCUSED)) {
 	const path = join(PANES, file);

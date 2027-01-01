@@ -1,6 +1,3 @@
-/* ZIP files of pictures, drawn after a folder's folders for an admin: one row in their menu, and
- * picked beside folders as one press. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

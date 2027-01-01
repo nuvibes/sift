@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An answer about one swap that comes once another is on screen: the open one keeps its own code,
- * its own buttons and its own words, and a refusal of the last one is still said. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
-/* The page's lists read the server; each has its own tests. */
 for (const list of ['SwapRequests', 'SwapsRunning', 'SwapPartners', 'PastSwaps']) {
 	vi.doMock(`$lib/components/swap/${list}.svelte`, async () => ({
 		default: (await import('$lib/components/swap/Blank.test.svelte')).default
@@ -34,7 +31,6 @@ vi.mock('$app/state', async () => {
 	};
 });
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
-/* What is held is the page's own handling of the answer; the offer's screen has its own tests. */
 vi.mock('$lib/components/swap/OfferScreen.svelte', () => ({
 	default: (_anchor: unknown, props: { ontake: (skipped: number[]) => void }) => {
 		mocks.take = props.ontake;
@@ -125,7 +121,6 @@ async function press(named: string): Promise<void> {
 
 const said = () => words(document.body);
 
-/** Each of the page's four writes: where the swap stands, the press, and its refusal in words. */
 const ACTS: [string, Record<string, unknown>, () => Promise<void>][] = [
 	['the codes', {}, () => press('They match')],
 	[

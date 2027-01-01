@@ -32,7 +32,6 @@ function draw(bytes = 1_300_000_000): HTMLButtonElement {
 	return [...document.querySelectorAll('button')].find((one) => words(one) === COPY.remove.action)!;
 }
 
-/** Press Delete on the row, then answer the question with the button of that class. */
 async function answer(row: HTMLButtonElement, which: 'confirm' | 'cancel'): Promise<void> {
 	row.click();
 	await vi.waitFor(() => {

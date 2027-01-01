@@ -1,34 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A kept filter names each thing by its id, so a rename can never leave it stale.
-
-The address a filter is saved from names a tag, a person, a Site, a collection, a Photo Set or a
-folder by its NAME, so a filter kept that way would, after a rename, ask for a name nobody has: it
-would match no file, and its chip would go on showing the old name. So every such value is kept as
-the id of the one thing it names and read back under today's name, and a one-time step rewrites
-the filters kept by name.
-
-This gate holds the property rather than the code. It builds a library with one of each thing,
-keeps filters naming them the way the panel writes them (before the step, and through the save
-after it), and reads every kept filter back through the PARSER, the same reading the wall compiles.
-Every entity value the parser finds must be an id, unless it is a name that names several things
-(kept as the name, because it meant all of them) or nothing (kept, and shown as gone). A new
-place that stores a filter by name, or a step that stops rewriting one, fails here.
-
-The same holds for every other place that kept a thing by its name (the second test): a saved
-Theater wall's cells (typed filter text), a download's Site and person, a watermark reading's Site
-and a creator picture's username. Each keeps the id beside or instead of the word, filled once by
-its step from the names and written by id from then on. One more place reads names live and stores
-none, so it is held by its own tests beside it: the picker's and the swap drawer's picks
-(`PickMenu`, `SwapDrawer`, through `/search/names-now`).
-"""
 
 from __future__ import annotations
 
 import pytest
 from starlette.datastructures import QueryParams
 
-# Imported for their side effect: each registers the tables the second test fills, so the fixture
-# database carries them whatever else this worker happened to import first.
 import sift.slices.download.schema
 import sift.slices.theater.schema
 import sift.slices.watermarks.schema  # noqa: F401
@@ -47,8 +23,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
 _EPOCH = 1_700_000_000
 
-#: The filters kept before the step, as the panel wrote them: every entity field, the older
-#: spellings of two of them, an excluded list, a typed clause, a shared name and a name gone.
 _BEFORE = (
     "tags=Harbour|Dusk&people=Wren+Halloway&platforms=Lanternfish&from=01ABC",
     "collections=Kept+Best&photo_sets=Pier+Shoot&songs=Pier+Tune&folder=reels/pier&media=video",
@@ -58,7 +32,6 @@ _BEFORE = (
 
 
 async def _library(database: Database) -> dict[str, str]:
-    """One of each thing a filter names, plus two people who share a name."""
     ids = {name: new_id() for name in ("root", "reels", "pier", "twin_a", "twin_b")}
 
     async def row(sql: str, params: tuple[object, ...]) -> None:
@@ -114,7 +87,6 @@ async def _library(database: Database) -> dict[str, str]:
 
 
 def _named_things(query: str) -> list[str]:
-    """Every entity value the parser reads out of a kept filter."""
     return [
         leaf.value
         for leaf in parse(QueryParams(query)).leaves()
@@ -138,7 +110,6 @@ async def test_every_kept_filter_names_things_by_id(
     service = SearchService(temp_db, access, FilterCompiler(access))
     await service.save_search(actors.admin, "After", "tags=Dusk&people=Wren+Halloway&in=pier")
 
-    # The two a step cannot turn into one id, and that is the whole of what may stay a name.
     allowed_names = {"Ada Twin", "renamed-before-the-step"}
     kept = await temp_db.fetch_all("SELECT name, query FROM saved_searches ORDER BY name")
     assert len(kept) == len(_BEFORE) + 1
@@ -205,7 +176,6 @@ async def test_every_other_kept_name_is_kept_by_id(
         "INSERT INTO site_art (scope, path, stored_at) VALUES ('@lanternfish.example:wrenh',"
         " 'covers/x.jpg', 0)"
     )
-    # As the rows stood before the steps: named, and nothing kept by id.
     for statement in (
         "UPDATE downloads SET site_id = NULL, person_id = NULL",
         "UPDATE watermark_reads SET site_id = NULL",
@@ -213,7 +183,6 @@ async def test_every_other_kept_name_is_kept_by_id(
         "DELETE FROM download_sites",
     ):
         await temp_db.execute(statement)
-    # Each step's fill, as the step runs it: the columns and tables are already the fixture's.
     async with temp_db.write() as connection:
         await _cells_by_id(connection)
         await _fill_by_id(connection)

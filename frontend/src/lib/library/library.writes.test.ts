@@ -1,5 +1,3 @@
-/* What the Library says when it reads, and after each write to a library folder or a folder in one. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Library } from './library.svelte';
@@ -27,7 +25,6 @@ function json(body: unknown, status = 200, said = false): Response {
 	});
 }
 
-/** The tree and the roots, and whatever a test answers on top; every request kept as sent. */
 function serving(answers: Record<string, () => Response | Promise<Response>> = {}) {
 	const sent: Sent[] = [];
 	globalThis.fetch = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {

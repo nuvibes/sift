@@ -1,7 +1,3 @@
-/* Getting a file back out of Sift: `dragOut` drags the file into another application (desktop
- * only, inside a real drag gesture); `copyOut` is what a menu does, copying a still where the
- * clipboard exists and downloading otherwise. Never a link posted anywhere. */
-
 import { counted } from '$lib/entity/entity-counts';
 import { bridge, type DragOutcome, type DragProgress } from '$lib/bridge';
 import { toasts, type ToastProgress } from '$lib/shell/toasts.svelte';
@@ -16,13 +12,11 @@ import type { components } from '$lib/api/schema';
 export interface Copyable {
 	id: string;
 	kind: 'image' | 'gif' | 'video';
-	/** Where the app can fetch the file itself, for the browser fallback. */
 	src: string;
 	filename: string;
 }
 
-/* How this asset leaves through a menu. Never a native drag: an OS drag runs inside the mouse
- * gesture, so one started by a click would drop immediately. */
+// quirk: An operating system's drag runs inside the mouse press, so one begun by a click drops at once
 export function copyOutAction(kind: Copyable['kind']): 'copy' | 'download' {
 	return kind === 'image' && canCopyPicture() ? 'copy' : 'download';
 }
@@ -30,7 +24,6 @@ export function copyOutAction(kind: Copyable['kind']): 'copy' | 'download' {
 export async function copyOut(asset: Copyable): Promise<void> {
 	if (asset.kind === 'image' && canCopyPicture()) {
 		const copied = await copyImageToClipboard(asset.src);
-		// Refused is said already, and a download would only be refused the same way.
 		if (copied !== 'failed') return;
 		await download(asset, NOT_COPIED);
 		return;
@@ -38,9 +31,7 @@ export async function copyOut(asset: Copyable): Promise<void> {
 	await download(asset);
 }
 
-/* Whether an OS drag started here is still in the air: Windows keeps delivering it to this page
- * as `Files`, which would raise "Drop to add" over the clip being sent. `dragend` never comes for
- * a native drag, so this is raised and lowered around `startDrag` alone. */
+// quirk: Windows delivers a native drag back to the page that began it as Files, and dragend never comes
 let nativeDragInFlight = false;
 
 export function draggingOut(): boolean {
@@ -48,8 +39,6 @@ export function draggingOut(): boolean {
 }
 
 export function dragOut(event: DragEvent, asset: { id: string; filename: string }): boolean {
-	/* A guest while Guests can save files is off: the server refuses the file, so no drag starts
-	 * that could only end in that refusal. */
 	if (!session.canSave) return false;
 	if (!bridge.canNativeDrag()) return false;
 	event.preventDefault();
@@ -62,8 +51,6 @@ async function prepareOrDrag(asset: { id: string; filename: string }): Promise<v
 	let announced: number | null = null;
 	const stopWatching = bridge.onDragProgress((progress: DragProgress) => {
 		if (progress.assetId !== asset.id) return;
-		/* Created on the first progress report, so a file already here shows nothing. A null
-		 * total draws a sweep rather than a bar that has not moved. */
 		const bar: ToastProgress = {
 			value: progress.total === null ? null : progress.received,
 			max: progress.total ?? 0
@@ -79,25 +66,17 @@ async function prepareOrDrag(asset: { id: string; filename: string }): Promise<v
 	try {
 		const outcome: DragOutcome = await bridge.startDrag(asset.id);
 		if (outcome === 'dragged') {
-			/* A download still running into the receiving application: left to finish. */
 			return;
 		}
 		await announceFailure(asset.filename, announced, asset.id);
 	} catch {
-		/* The shell threw (a drag addon missing after an upgrade): said as a refusal is, since the
-		 * caller's `void` would leave it unhandled. */
 		await announceFailure(asset.filename, announced, asset.id);
 	} finally {
 		stopWatching();
-		/* Lowered here, the one place that knows the gesture is over. */
 		nativeDragInFlight = false;
 	}
 }
 
-/**
- * Say "it did not go" once for both callers, settling the toast. A 403 is asked of `/local-file`,
- * the route the drag used; every other reason by HEAD.
- */
 async function announceFailure(
 	filename: string,
 	announced: number | null,
@@ -126,9 +105,7 @@ function copyableKind(mediaType: string): Copyable['kind'] {
 	return 'image';
 }
 
-/** A menu label saying what the action will do in this shell; a selection is always a download. */
 export function saveActionLabel(mediaType: string, count = 1): string {
-	// Grouped like the selection bar above it ("1,000 files selected"), never a bare 1000.
 	if (count > 1) return `Save ${count.toLocaleString()} to device`;
 	return copyOutAction(copyableKind(mediaType)) === 'copy' ? 'Copy image' : 'Save to device';
 }
@@ -138,10 +115,6 @@ export function saveActionIcon(mediaType: string, count = 1): 'content_copy' | '
 	return copyOutAction(copyableKind(mediaType)) === 'copy' ? 'content_copy' : 'download';
 }
 
-/**
- * Take one asset out of Sift: a still is copied as image bytes where the clipboard allows,
- * anything else downloaded. Both from `/outgoing`, never `/stream`, so no location travels.
- */
 export async function saveAsset(
 	asset: Pick<components['schemas']['AssetSummary'], 'id' | 'media_type' | 'original_filename'>
 ): Promise<void> {
@@ -153,7 +126,6 @@ export async function saveAsset(
 	await copyOut({ id: asset.id, kind, src, filename: asset.original_filename ?? asset.id });
 }
 
-/** Put one file on this device, never the clipboard: Save must not copy a photograph. */
 export async function saveToDevice(
 	asset: Pick<components['schemas']['AssetSummary'], 'id' | 'media_type' | 'original_filename'>
 ): Promise<void> {
@@ -168,13 +140,11 @@ export async function saveToDevice(
 	toasts.show(['Saved ', thing('asset', asset.id, filename)]);
 }
 
-/** Save a whole selection, each a download under the name it was imported under. */
 export async function saveEach(
 	assets: Pick<components['schemas']['AssetSummary'], 'id' | 'original_filename'>[]
 ): Promise<void> {
 	const went: string[] = [];
 	const missed: Named[] = [];
-	/* Counted apart from the missing: only a locked vault is something somebody can act on. */
 	let locked = 0;
 	const placed: Named[] = [];
 	for (const asset of assets) {
@@ -193,7 +163,6 @@ export async function saveEach(
 		}
 	}
 	const left = missed.length + locked + placed.length;
-	/* Three cases, since "eleven of twelve went" is what somebody needs to hear. */
 	if (went.length === 0) {
 		announceLeftBehind(missed, locked, placed, null);
 		return;
@@ -214,10 +183,8 @@ export async function saveEach(
 	);
 }
 
-/** A file left behind, as `filesNamed` names one. */
 type Named = { id: string; name: string };
 
-/** What a selection left behind, the vault first: only it can be acted on, with Unlock. */
 function announceLeftBehind(
 	missed: readonly Named[],
 	locked: number,
@@ -241,7 +208,6 @@ function announceLeftBehind(
 	toasts.show([lead, ...missing(missed)], { tone: 'error' });
 }
 
-/** The server's 422 in this screen's words: a HEAD has no body to read. */
 function unplaceable(files: readonly Named[]): (string | ToastPiece)[] {
 	const saved = files.length === 1 ? "the file wasn't" : "they weren't";
 	return [
@@ -259,18 +225,13 @@ function missing(files: readonly Named[]): (string | ToastPiece)[] {
 	return ["Sift couldn't get ", ...filesNamed(files), gone];
 }
 
-/*
- * Is the file there, asked by HEAD before anything claims it arrived: a download anchor tells the
- * page nothing. "There" on anything but a clean refusal. Three-valued, since a locked vault's 423
- * must not read as a missing file.
- */
+// quirk: A browser tells a page nothing about how a download begun by an anchor went
 type Reachable = 'there' | 'gone' | 'locked' | 'placed';
 
 async function isThere(src: string): Promise<Reachable> {
 	try {
 		const answer = await fetchInSession(src, { method: 'HEAD' });
 		if (answer.status === 423) return 'locked';
-		/* A location the server could not take out: said here, not a silent failed download. */
 		if (answer.status === 422) return 'placed';
 		return answer.status === 404 || answer.status === 410 ? 'gone' : 'there';
 	} catch {
@@ -278,11 +239,9 @@ async function isThere(src: string): Promise<Reachable> {
 	}
 }
 
-/** Say the file could not be had, in the words for the reason, with Unlock for a locked vault. */
 function announceUnreachable({ id, name }: Named, why: Reachable): void {
 	const named = thing('asset', id, name);
 	if (why === 'locked') {
-		/* This screen's words: a HEAD carries no body with the server's. */
 		toasts.show(["Sift couldn't get ", named, '. The file is hidden. Unlock Hidden to save it.'], {
 			tone: 'error',
 			icon: 'lock',
@@ -304,7 +263,6 @@ async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' |
 			announceForbidden(await sentenceOf(answer));
 			return 'refused';
 		}
-		// Any other refusal is not a picture: the download below asks again and says why.
 		if (!answer.ok) return 'failed';
 		if (!(await copyPicture(await answer.blob()))) return 'failed';
 		shutter(null);
@@ -315,10 +273,8 @@ async function copyImageToClipboard(src: string): Promise<'copied' | 'refused' |
 	}
 }
 
-/* The answer `/outgoing` and `/local-file` give a guest while Guests can save files is off. */
 const FORBIDDEN = 403;
 
-/** The server's own sentence from a refusal's body, or null when it sent none. */
 async function sentenceOf(answer: Response): Promise<string | null> {
 	try {
 		const body: unknown = await answer.json();
@@ -329,17 +285,11 @@ async function sentenceOf(answer: Response): Promise<string | null> {
 	}
 }
 
-/** Say a 403 in the server's words, with a capital: the server's sentence starts lower case. */
 function announceForbidden(sentence: string | null): void {
 	const said = sentence ?? "You don't have permission to save this file.";
 	toasts.show(said.charAt(0).toUpperCase() + said.slice(1), { tone: 'error' });
 }
 
-/**
- * Whether the desktop shell's drag was refused by `/local-file` with a 403, and in what words:
- * undefined when it was not, null when it was without words. The shell reports only that the drag
- * did not go, so the route is asked again for its reason.
- */
 async function dragRefusal(id: string): Promise<string | null | undefined> {
 	try {
 		const answer = await fetchInSession(`/api/assets/${id}/local-file`);
@@ -353,7 +303,6 @@ const NOT_COPIED = "Sift couldn't copy the image, so it saved it to your downloa
 const DOWNLOADED = 'Downloaded. The file is in your downloads folder.';
 
 async function download({ id, src, filename }: Copyable, said = DOWNLOADED): Promise<void> {
-	// Asked before it is claimed. See `isThere`.
 	const reachable = await isThere(src);
 	if (reachable !== 'there') {
 		announceUnreachable({ id, name: filename }, reachable);
@@ -368,7 +317,7 @@ export function triggerDownload(src: string, filename: string): void {
 	link.href = src;
 	link.download = filename;
 	link.rel = 'noopener';
-	// Attached for the click: some browsers ignore a download on a detached anchor.
+	// quirk: Some browsers ignore a download on an anchor that is not in the document
 	document.body.appendChild(link);
 	link.click();
 	link.remove();

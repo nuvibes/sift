@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The word list that names a place, and where each picture format keeps one."""
 
 from __future__ import annotations
 
@@ -8,30 +7,25 @@ import struct
 import zlib
 from dataclasses import dataclass
 
-#: The words that make a name a place: a substring test, wider than it needs to be on purpose.
 PLACE_WORDS = ("location", "gps", "geo", "iso6709")
 
 
 def names_a_place(name: str) -> bool:
-    """Whether a key, a tag name or a property name says where something was."""
     lowered = name.lower()
     return any(word in lowered for word in PLACE_WORDS)
 
 
 class _Unreadable(Exception):
-    """A structure ran past its own end or said something no writer writes."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class _Splice:
-    """Replace the bytes from `start` to `end` of the source with `data` in the copy."""
-
     start: int
     end: int
     data: bytes
 
 
-#: The most a compressed PNG text chunk is allowed to grow to when it is opened to be read.
 _TEXT_CAP = 16 * 1024 * 1024
 
 
@@ -48,7 +42,6 @@ def _u32(data: bytes, at: int, order: str = ">") -> int:
 
 
 def _uint(data: bytes, at: int, size: int) -> int:
-    """A big-endian unsigned number `size` bytes long (0 to 8)."""
     if size == 0:
         return 0
     if size > 8 or at < 0 or at + size > len(data):
@@ -56,23 +49,12 @@ def _uint(data: bytes, at: int, size: int) -> int:
     return int.from_bytes(data[at : at + size], "big")
 
 
-# --- EXIF: the GPS directory ----------------------------------------------------------------------
-
 _GPS_POINTER = 0x8825
 _XMP_TAG = 0x02BC
-#: Bytes per value of each TIFF field type.
 _TIFF_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
 
 
 def _tiff_without_places(tiff: bytes) -> bytes | None:
-    """A TIFF block (an EXIF body) with its GPS directory gone, the same length, or None when it
-    has no place in it.
-
-    The pointer's entry is taken out of the first directory by moving every entry after it up one
-    place and the next-directory link up behind them, the count one less, and the twelve bytes
-    that frees zeroed. The GPS directory and every value it points at are zeroed where they lie.
-    Nothing else moves, so every other offset in the block still points at what it pointed at.
-    """
     if tiff[:4] == b"II*\x00":
         order = "<"
     elif tiff[:4] == b"MM\x00*":
@@ -112,8 +94,6 @@ def _tiff_without_places(tiff: bytes) -> bytes | None:
 
 
 def _zero_gps_directory(tiff: bytes, out: bytearray, at: int, order: str) -> None:
-    """Zero the GPS directory at `at` and every value stored outside it. A directory the pointer
-    does not really reach has nothing of it zeroed: the pointer going is what matters."""
     if at <= 0 or at + 2 > len(tiff):
         return
     count = _u16(tiff, at, order)
@@ -135,14 +115,9 @@ _EXIF_HEADER = b"Exif\x00\x00"
 
 
 def _exif_splices(block: bytes, base: int) -> list[_Splice]:
-    """The edit for an EXIF body that may or may not start with its `Exif` header.
-
-    An EXIF body that cannot be read as a TIFF is zeroed where it lies, the same length: it may
-    hold a place and nothing can say it does not, and a reader meeting zeros where EXIF should be
-    ignores them, as it ignored the unreadable block."""
     offset = len(_EXIF_HEADER) if block.startswith(_EXIF_HEADER) else 0
     if not block[offset:].strip(b"\x00"):
-        return []  # nothing, or a block this door has already zeroed
+        return []
     try:
         rewritten = _tiff_without_places(block[offset:])
     except _Unreadable:
@@ -152,18 +127,13 @@ def _exif_splices(block: bytes, base: int) -> list[_Splice]:
     return [_Splice(base + offset, base + len(block), rewritten)]
 
 
-# --- XMP ------------------------------------------------------------------------------------------
-
 _WORDS = b"|".join(word.encode("ascii") for word in PLACE_WORDS)
-#: A property ELEMENT whose qualified name holds a place word, with everything inside it.
 _XMP_ELEMENT = re.compile(
     rb"<([A-Za-z_][\w.-]*:[\w.-]*(?:" + _WORDS + rb")[\w.-]*)(?=[\s/>])[^>]*?(?:/>|>.*?</\1\s*>)",
     re.IGNORECASE | re.DOTALL,
 )
 
 
-#: A property ATTRIBUTE whose qualified name holds a place word. A namespace declaration is never
-#: one: blanking `xmlns:geo` would leave every element that uses the prefix undeclared.
 _XMP_ATTRIBUTE = re.compile(
     rb"(?<=\s)(?!xmlns:)[A-Za-z_][\w.-]*:[\w.-]*(?:" + _WORDS + rb")[\w.-]*\s*=\s*"
     rb"(?:\"[^\"]*\"|'[^']*')",
@@ -176,7 +146,6 @@ def _spaces(match: re.Match[bytes]) -> bytes:
 
 
 def _xmp_without_places(packet: bytes) -> bytes | None:
-    """The packet with every place property overwritten by spaces, the same length, or None."""
     blanked = _XMP_ATTRIBUTE.sub(_spaces, _XMP_ELEMENT.sub(_spaces, packet))
     return blanked if blanked != packet else None
 
@@ -186,15 +155,12 @@ def _xmp_splices(packet: bytes, base: int) -> list[_Splice]:
     return [] if blanked is None else [_Splice(base, base + len(packet), blanked)]
 
 
-# --- JPEG -----------------------------------------------------------------------------------------
-
 _XMP_JPEG = b"http://ns.adobe.com/xap/1.0/\x00"
 _XMP_JPEG_EXTENDED = b"http://ns.adobe.com/xmp/extension/\x00"
 
 
 def _jpeg(data: bytes, base: int = 0) -> list[_Splice]:
-    """Every place in a JPEG, and in any picture stored after its end (a multi-picture file keeps
-    its second picture, with its own EXIF, straight after the first)."""
+    # quirk: A multi-picture JPEG keeps its second picture, with an Exif block of its own, after the first's end
     splices: list[_Splice] = []
     start = 0
     while True:
@@ -206,9 +172,8 @@ def _jpeg(data: bytes, base: int = 0) -> list[_Splice]:
 
 
 def _jpeg_one(data: bytes, start: int, base: int, splices: list[_Splice]) -> int:
-    """Read one JPEG from `start`, adding its places to `splices`; answer where it ends."""
     if data[start : start + 2] != b"\xff\xd8":
-        raise _Unreadable("not a JPEG")  # pragma: no cover (every caller matched the marker)
+        raise _Unreadable("not a JPEG")  # pragma: no cover
     size = len(data)
     at = start + 2
     while at < size:
@@ -240,20 +205,17 @@ def _jpeg_one(data: bytes, start: int, base: int, splices: list[_Splice]) -> int
 def _app1_places(
     marker: int, payload: bytes, payload_at: int, base: int, splices: list[_Splice]
 ) -> None:
-    """Add the places in one APP1 segment, EXIF or XMP, to `splices`."""
     if marker == 0xE1:
         if payload.startswith(_EXIF_HEADER):
             splices += _exif_splices(payload, base + payload_at)
         elif payload.startswith(_XMP_JPEG):
             splices += _xmp_splices(payload[len(_XMP_JPEG) :], base + payload_at + len(_XMP_JPEG))
         elif payload.startswith(_XMP_JPEG_EXTENDED):
-            # The GUID (32) and the two lengths (8) come before this part of the packet.
             skip = len(_XMP_JPEG_EXTENDED) + 40
             splices += _xmp_splices(payload[skip:], base + payload_at + skip)
 
 
 def _past_scan(data: bytes, at: int) -> int:
-    """Where the next marker after a scan's coded data starts."""
     size = len(data)
     while True:
         found = data.find(b"\xff", at)
@@ -265,8 +227,6 @@ def _past_scan(data: bytes, at: int) -> int:
             continue
         return found
 
-
-# --- PNG ------------------------------------------------------------------------------------------
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _PNG_TEXT = frozenset({b"tEXt", b"zTXt", b"iTXt"})
@@ -291,8 +251,6 @@ def _inflate(data: bytes) -> bytes:
 
 
 def _png_text(kind: bytes, payload: bytes) -> tuple[str, bytes, int | None]:
-    """A text chunk's keyword, its text, and where the text starts in the payload when it is
-    stored uncompressed (so it can be blanked in place), else None."""
     keyword, _, rest = payload.partition(b"\x00")
     name = keyword.decode("latin-1")
     if kind == b"tEXt":
@@ -309,7 +267,6 @@ def _png_text(kind: bytes, payload: bytes) -> tuple[str, bytes, int | None]:
 
 
 def _raw_profile_places(name: str, text: bytes) -> bool:
-    """Whether ImageMagick's hex-encoded profile (`\\nexif\\n  1234\\n<hex>`) holds a place."""
     lines = text.strip().split(b"\n")
     try:
         body = bytes.fromhex(b"".join(line.strip() for line in lines[2:]).decode("ascii"))
@@ -323,7 +280,7 @@ def _raw_profile_places(name: str, text: bytes) -> bool:
 
 def _png(data: bytes, base: int = 0) -> list[_Splice]:
     if not data.startswith(_PNG_SIGNATURE):
-        raise _Unreadable("not a PNG")  # pragma: no cover (every caller matched the signature)
+        raise _Unreadable("not a PNG")  # pragma: no cover
     splices: list[_Splice] = []
     at = len(_PNG_SIGNATURE)
     while at + 12 <= len(data):
@@ -349,7 +306,6 @@ def _png(data: bytes, base: int = 0) -> list[_Splice]:
 
 
 def _png_text_splices(kind: bytes, payload: bytes, start: int, end: int) -> list[_Splice]:
-    """A text chunk that names a place, holds one, or cannot be read to say, dropped whole."""
     drop = [_Splice(start, end, b"")]
     try:
         name, text, text_at = _png_text(kind, payload)
@@ -370,12 +326,9 @@ def _png_text_splices(kind: bytes, payload: bytes, start: int, end: int) -> list
     return []
 
 
-# --- WebP -----------------------------------------------------------------------------------------
-
-
 def _webp(data: bytes, base: int = 0) -> list[_Splice]:
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-        raise _Unreadable("not a WebP")  # pragma: no cover (classify matched these bytes)
+        raise _Unreadable("not a WebP")  # pragma: no cover
     splices: list[_Splice] = []
     at = 12
     while at + 8 <= len(data):
@@ -392,11 +345,7 @@ def _webp(data: bytes, base: int = 0) -> list[_Splice]:
     return splices
 
 
-# --- GIF ------------------------------------------------------------------------------------------
-
-
 def _gif_blocks(data: bytes, at: int) -> int:
-    """The index just past a run of GIF data sub-blocks starting at `at`."""
     while True:
         if at >= len(data):
             raise _Unreadable("a GIF ends inside a block")
@@ -407,8 +356,7 @@ def _gif_blocks(data: bytes, at: int) -> int:
 
 
 def _gif(data: bytes, base: int = 0) -> list[_Splice]:
-    """An XMP application extension holding a place, dropped whole. XMP in a GIF is written as
-    raw bytes that double as their own block lengths, so it cannot be blanked in place."""
+    # quirk: XMP in a GIF is raw bytes that double as their own block lengths, so blanking it breaks the file
     if data[:6] not in (b"GIF87a", b"GIF89a") or len(data) < 13:
         raise _Unreadable("not a GIF")
     flags = data[10]
@@ -441,7 +389,6 @@ def _gif(data: bytes, base: int = 0) -> list[_Splice]:
 
 
 def _picture(data: bytes, base: int) -> list[_Splice]:
-    """A picture carried inside another file (a video's cover art, an attachment)."""
     if data.startswith(b"\xff\xd8\xff"):
         return _jpeg(data, base)
     if data.startswith(_PNG_SIGNATURE):

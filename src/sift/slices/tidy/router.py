@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tidy's endpoints, admin-only; reading is separate from running, since all of it is permanent."""
 
 from __future__ import annotations
 
@@ -102,8 +101,6 @@ async def survey(
     )
 
 
-#: The most ids one request looks through for files it may name: past them it answers with what it
-#: has and where to go on from.
 MOST_LOOKED_AT = 5_000
 
 
@@ -200,10 +197,6 @@ async def run(
     )
 
 
-# --- settling the database down ------------------------------------------------------------
-
-#: The waits before each offer of the fold: a read under way refuses it, and every connection's
-#: first read after the refresh is a long one, since it parses the schema again.
 FOLD_OFFERED_AFTER = (0.0, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
 
 
@@ -216,9 +209,7 @@ async def optimize_database(
     """Refresh statistics, merge the search segments, then fold the log back in; never VACUUM."""
     database = part_of(request, DATABASE)
     was = await asyncio.to_thread(_file_size, database)
-    # Not VACUUM: it locks the file for its whole run, so Sift would appear frozen.
-    # Never nested: `write()` is not reentrant, and the checkpoint is refused in a transaction.
-    # The log goes LAST, since the rebuilt index lands in it as a whole copy.
+    # quirk: SQLite's VACUUM locks the file for as long as it runs, and a checkpoint is refused in a transaction
     await database.refresh_statistics(reason="tidy", every_table=True, force=True)
     async with database.write() as connection:
         await _optimize_search(connection)
@@ -229,7 +220,6 @@ async def optimize_database(
 
 
 async def _fold_the_log(database: Database) -> None:
-    """Fold the log back once no read refuses it; past the last offer it is left to the timer."""
     for pause in FOLD_OFFERED_AFTER:
         await asyncio.sleep(pause)
         folded, _pages = await database.fold_the_log_back()
@@ -238,15 +228,13 @@ async def _fold_the_log(database: Database) -> None:
 
 
 async def _optimize_search(connection: Connection) -> None:
-    """Fold the full-text index into fewer segments; an install can boot before it exists."""
     try:
         await connection.execute("INSERT INTO assets_fts(assets_fts) VALUES ('optimize')")
-    except Exception as exc:  # any refusal means there is no index to fold
+    except Exception as exc:
         log.info("tidy.search_index_not_optimized", reason=str(exc))
 
 
 def _file_size(database: Database) -> int:
-    """How much disk the database takes, the write-ahead log included, since it is what grows."""
     total = 0
     for suffix in ("", "-wal", "-shm"):
         try:

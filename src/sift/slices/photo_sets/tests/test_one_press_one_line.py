@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One press that creates many Photo Sets is one History line, however its sets were filled."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ FOLDERS = 50
 
 
 def _folders(client: TestClient, shoot: Shoot, count: int) -> list[str]:
-    """`count` folders of two stills each: more than the press puts in itself."""
     made: list[str] = []
     statements: list[tuple[str, tuple[object, ...]]] = []
     for number in range(count):
@@ -95,14 +93,12 @@ def test_fifty_folders_in_one_press_are_one_history_line(client: TestClient, sho
     page = client.get("/api/ledger", params={"limit": 100}).json()
     lines = [_said(one) for one in page["items"]]
     assert lines == [f"You created {FOLDERS} Photo Sets from folders"], lines
-    # What the press did is under its line: the sets, and the files put in them.
     [line] = page["items"]
     assert [group["words"] for group in line["detail"]] == [
         f"{FOLDERS} Photo Sets",
         f"{FOLDERS * 2} files",
     ]
     assert (line["folded"], line["files"], page["total"]) == (1, None, 1)
-    # The record's own checks: every act in a press, every press summed right.
     for check in (PRESS_DIFFERENCES, TOTALS_DIFFERENCES, PRESS_TOTALS_DIFFERENCES):
         assert read(db_path(client), check) == []
 
@@ -124,7 +120,6 @@ def test_a_zip_made_into_a_set_is_one_history_line(client: TestClient, shoot: Sh
     assert _ledger(client) == ["You created the Photo Set three-pictures from a .zip file"]
     page = client.get("/api/ledger", params={"limit": 100}).json()
     assert [group["words"] for group in page["items"][0]["detail"]] == ["3 files"]
-    # Narrowed to the decisions, to Photo Sets or to files, the acts under it are still no lines.
     assert _ledger(client, decisions=True) == [
         "You created the Photo Set three-pictures from a .zip file"
     ]
@@ -167,8 +162,6 @@ def test_undo_takes_the_sets_back_and_history_says_the_press_once(
 def test_files_added_by_hand_afterwards_are_a_line_of_their_own(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """Only the press's own acts are under its receipt: what somebody does to the set next is
-    not, though it is the same act on the same set within the minute."""
     sign_in(client, "admin")
     [folder] = _folders(client, shoot, 1)
     set_id = client.post(ROUTE, json={"folder_ids": [folder]}).json()["created"][0]["id"]
@@ -183,8 +176,6 @@ def test_files_added_by_hand_afterwards_are_a_line_of_their_own(
 
 
 def test_a_press_of_many_files_pages_them_under_its_line(client: TestClient, shoot: Shoot) -> None:
-    """A set filled behind the press: its files are under the press's line all the same, the
-    first page listed and the rest paged from the line."""
     sign_in(client, "admin")
     pictures = _zip(client, shoot, "many.zip", 130)
 
@@ -207,8 +198,6 @@ def test_a_press_of_many_files_pages_them_under_its_line(client: TestClient, sho
 def test_a_press_from_before_reads_as_one_line_after_the_step(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """A library at the version before: its presses' acts name no receipt and a filling row
-    keeps none. The step writes both from what the receipts and the filling rows hold."""
     sign_in(client, "admin")
     folders = _folders(client, shoot, 20)
     receipt = client.post(ROUTE, json={"folder_ids": folders}).json()["receipt"]

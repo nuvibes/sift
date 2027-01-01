@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag's page opens by id, from the same scoped statement as the wall, with 404 for both an
-unseeable and an unminted id."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ from sift.slices.tags_ratings.tests.conftest import (
 
 
 def test_a_tag_past_the_walls_first_page_still_opens_by_id(client: TestClient) -> None:
-    """The page is asked for with a limit of one, so everything but the first row is off it."""
     sign_in(client)
     first = make_tag(client, "aaa-first")
     second = make_tag(client, "zzz-second")
@@ -42,8 +39,6 @@ def test_a_tag_that_was_never_minted_is_a_404(client: TestClient) -> None:
 def test_an_id_that_is_not_an_id_is_a_404_rather_than_an_arbitrary_tag(
     client: TestClient,
 ) -> None:
-    """The statement reads a null id as "no filter", so anything that is not an id is refused
-    before it is bound. Otherwise the answer is whichever row happened to sort first."""
     sign_in(client)
     tag = make_tag(client, "jaunty")
 
@@ -56,11 +51,6 @@ def test_an_id_that_is_not_an_id_is_a_404_rather_than_an_arbitrary_tag(
 def test_a_guest_cannot_open_a_tag_that_reaches_nothing_they_may_see(
     client: TestClient, library: Library
 ) -> None:
-    """404 rather than 403, for the reason every one of these is a 404: a 403 confirms it is there.
-
-    A tag with nothing visible under it is not offered to a guest at all: the count beside it
-    would otherwise publish the size of the set they were kept out of.
-    """
     sign_in(client)
     tag = make_tag(client, "jaunty")
     assign(client, [library.shared], [tag])
@@ -75,7 +65,6 @@ def test_a_guest_cannot_open_a_tag_that_reaches_nothing_they_may_see(
 
 
 def test_the_by_id_read_carries_what_the_wall_carries(client: TestClient) -> None:
-    """The by-id read carries what the wall carries, plus the record."""
     sign_in(client)
     tag = make_tag(client, "jaunty")
 

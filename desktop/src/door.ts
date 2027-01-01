@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The first screen of a start, drawn by the shell from a few kilobytes it holds itself: a sign-in
- * form whose fields take typing the moment they are drawn and keep it while the server starts, or a
- * plain starting screen where there is nobody to sign in yet. No bundle, no font file, no script:
- * the form's one behaviour, sending what was typed, is `door-preload.ts`. */
 
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -13,23 +9,16 @@ import { app, ipcMain, type CookiesSetDetails, type WebContents } from 'electron
 import type { LibraryCheck } from './backend';
 import { log } from './log';
 
-/** The shell's own route the door is served at (`shellpage.ts`). */
 export const DOOR_ROUTE = '/door';
 
-/** A door with a form, or one that only says Sift is starting. */
 export type DoorKind = 'sign-in' | 'starting';
 
-/** The press, page to shell. Written out in `door-preload.ts` too, which can import nothing. */
 export const DOOR_SIGN_IN = 'sift:doorSignIn';
-/** How the press is getting on, shell to page. Written out in `door-preload.ts` too. */
 export const DOOR_STATE = 'sift:doorState';
-/** The library's check after an update, shell to page: how far it is, or null while there is none. Written out in `door-preload.ts` too. */
 export const DOOR_START = 'sift:doorStart';
 
-/* The display strings' ellipsis, by its code point: the source stays ASCII. */
 const ELLIPSIS = String.fromCodePoint(0x2026);
 
-/** Every word the door puts on screen, in one place. The rest are the server's own. */
 export const DOOR_WORDS = {
 	heading: 'Sign in',
 	username: 'Username',
@@ -45,10 +34,8 @@ export const DOOR_WORDS = {
 	unreached: "Sift didn't respond. Try again in a moment."
 } as const;
 
-/** What a press waits in: the server starting, or the server checking it. */
 export type DoorState = 'starting' | 'checking';
 
-/** How far the check is, as the door draws it: one line, and the bar's percentage. */
 export interface CheckShown {
 	said: string;
 	percent: number;
@@ -56,9 +43,6 @@ export interface CheckShown {
 
 const UNITS = ['B', 'kB', 'MB', 'GB', 'TB'];
 
-/** What the door shows of the library's check, empty before the server has said how far it is.
- *  The server counts low (`QuickCheck.progress`), so what is read is said as the least it can be.
- *  What follows the reading has no length known ahead, so no time. */
 export function checkShown(check: LibraryCheck): Partial<CheckShown> {
 	const { read, whole, secondsLeft } = check;
 	if (read === undefined || !whole) return {};
@@ -80,30 +64,22 @@ export function checkShown(check: LibraryCheck): Partial<CheckShown> {
 	};
 }
 
-/** The answer to a press: nothing more to do, or the sentence to show under the fields, with
- *  `code` when the server asks for a code as well. */
 export type DoorAnswer = { ok: true } | { ok: false; problem: string; code?: true };
 
-/** What was typed: the pair, and the code once the server has asked for one. */
 export interface Typed {
 	username: string;
 	password: string;
 	code?: string;
 }
 
-/** The header a server's 401 carries when the pair was right and a code is needed too. */
 export const CODE_ASKED_HEADER = 'sift-code';
 
-/* Six digits, or a ten-character backup code, with room for spaces and dashes typed with them. */
 const MOST_CODE = 32;
 
-/* The longest either field may be: far past any real one, and short enough that a page cannot
- * hand the shell a megabyte. */
 const MOST_TYPED = 1024;
 
 const HEX = /^[0-9a-fA-F]{6}$/;
 
-/** The door's address: which door, on which canvas colour (six hex digits, no `#`). */
 export function doorAddress(origin: string, kind: DoorKind, canvas: string): string {
 	const colour = canvas.replace(/^#/, '');
 	return `${origin}${DOOR_ROUTE}?kind=${kind}&canvas=${HEX.test(colour) ? colour : '0a0b10'}`;
@@ -133,11 +109,8 @@ button[aria-busy="true"]{opacity:.75;cursor:progress}
 #door-check-said{font-variant-numeric:tabular-nums}
 `;
 
-/* The lockup the app's own sign-in card draws, from the client's files the shell serves. */
 const LOGO = '<img class="logo" src="/brand/lockup-dark.svg" alt="Sift" height="32">';
 
-/* The library's check after an update: what is being done and why, and how far it is. Only the
- * first line is announced; the figures move every few seconds. */
 function check(heading: boolean): string {
 	const w = DOOR_WORDS;
 	return (
@@ -167,8 +140,6 @@ function starting(): string {
 	return `<div class="card">${LOGO}<p class="starting" id="door-starting" role="status" data-starting="${DOOR_WORDS.starting}" data-library-check="${DOOR_WORDS.libraryCheck}">${DOOR_WORDS.starting}</p>${check(false)}</div>`;
 }
 
-/** The whole page and the policy it is served under: its one style block named by hash, no
- *  script at all, and a form that can be sent nowhere by the page itself. */
 export function doorPage(kind: DoorKind, canvas: string): { html: string; policy: string } {
 	const style = CSS(HEX.test(canvas) ? canvas : '0a0b10');
 	const hash = createHash('sha256').update(style, 'utf8').digest('base64');
@@ -182,7 +153,6 @@ export function doorPage(kind: DoorKind, canvas: string): { html: string; policy
 	return { html, policy };
 }
 
-/** The door's page for a request to the shell's scheme, or null when the request is not for it. */
 export function doorResponse(url: URL): Response | null {
 	if (url.pathname !== DOOR_ROUTE) return null;
 	const kind: DoorKind = url.searchParams.get('kind') === 'sign-in' ? 'sign-in' : 'starting';
@@ -195,8 +165,6 @@ export function doorResponse(url: URL): Response | null {
 		}
 	});
 }
-
-/* --- Whether a library has somebody to sign in ------------------------------------------------ */
 
 function accountsFile(): string {
 	return path.join(app.getPath('userData'), 'door.json');
@@ -218,13 +186,10 @@ function readAccounts(): Record<string, boolean> {
 
 const keyOf = (dataDir: string): string => path.resolve(dataDir).toLowerCase();
 
-/** Whether the door for `dataDir` is a form: what its server last said, or, before it has said
- *  anything, whether this copy has opened that library before. */
 export function hasAccount(dataDir: string, openedBefore: boolean): boolean {
 	return readAccounts()[keyOf(dataDir)] ?? openedBefore;
 }
 
-/** Keep what the server said about `dataDir` for the next start's door. */
 export function noteAccount(dataDir: string, has: boolean): void {
 	const kept = readAccounts();
 	if (kept[keyOf(dataDir)] === has) return;
@@ -238,15 +203,11 @@ export function noteAccount(dataDir: string, has: boolean): void {
 	}
 }
 
-/* --- The press, held until the server answers ------------------------------------------------ */
-
-/** The cookie jar the window's pages read: the default session's. */
 export interface Jar {
 	get(filter: { url: string; name: string }): Promise<{ value: string }[]>;
 	set(details: CookiesSetDetails): Promise<void>;
 }
 
-/** A `Set-Cookie` line as the jar takes it, for `origin`; null for a line that sets nothing. */
 export function cookieFrom(origin: string, line: string, now: number): CookiesSetDetails | null {
 	const [pair = '', ...attributes] = line.split(';').map((part) => part.trim());
 	const equals = pair.indexOf('=');
@@ -276,8 +237,6 @@ export function cookieFrom(origin: string, line: string, now: number): CookiesSe
 	return details;
 }
 
-/** Send the typed pair to the server's own sign-in, and put the cookies it sets into the jar the
- *  window's pages read, as the page's own sign-in would have. */
 export async function postSignIn(
 	origin: string,
 	typed: Typed,
@@ -285,7 +244,6 @@ export async function postSignIn(
 	send: typeof fetch = fetch,
 	now: () => number = Date.now
 ): Promise<DoorAnswer> {
-	/* The device this window already is, so a sign-in here is not counted as a new one. */
 	const device = (await jar.get({ url: origin, name: 'sift_device' }).catch(() => []))[0]?.value;
 	let response: Response;
 	try {
@@ -318,7 +276,6 @@ export async function postSignIn(
 		return typeof said?.detail === 'string' ? said.detail : null;
 	};
 	if (response.status === 429) return { ok: false, problem: (await detail()) ?? DOOR_WORDS.busy };
-	/* The pair was right and a code is wanted: asked for first, and a wrong one says why. */
 	if (response.status === 401 && response.headers.get(CODE_ASKED_HEADER) === 'asked') {
 		const problem = typed.code === undefined ? '' : ((await detail()) ?? DOOR_WORDS.refused);
 		return { ok: false, problem, code: true };
@@ -326,13 +283,11 @@ export async function postSignIn(
 	if (response.status === 401 || response.status === 422) {
 		return { ok: false, problem: DOOR_WORDS.refused };
 	}
-	/* A sign-in refused from where it was made (403), with the server's own reason. */
 	if (response.status === 403)
 		return { ok: false, problem: (await detail()) ?? DOOR_WORDS.refused };
 	return { ok: false, problem: DOOR_WORDS.unreached };
 }
 
-/** Whether the server at `origin` still needs its first admin; null when it did not say. */
 export async function needsSetup(
 	origin: string,
 	send: typeof fetch = fetch
@@ -349,20 +304,16 @@ export async function needsSetup(
 	}
 }
 
-/** How a door's start ended: signed in through it, or there was nobody to sign in. */
 export type DoorOutcome = 'signed in' | 'no account';
 
-/** One start's sign-in door: presses are held until `serverReady`, then sent once each. */
 export class Door {
 	private origin: string | null = null;
 	private readonly waiting: ((origin: string) => void)[] = [];
 	private finish!: (outcome: DoorOutcome) => void;
 	private inflight: Promise<DoorAnswer> | null = null;
-	/** Settles when somebody has signed in through the door, or there is nobody to sign in. */
 	readonly settled: Promise<DoorOutcome>;
 
 	constructor(
-		/** The door's page, the only sender a press is taken from; null once it has gone. */
 		readonly page: () => WebContents | null,
 		private readonly jar: Jar,
 		private readonly send: typeof fetch = fetch
@@ -370,8 +321,6 @@ export class Door {
 		this.settled = new Promise((done) => (this.finish = done));
 	}
 
-	/** The page's press. Held while the server starts, then checked; the answer is the page's. A
-	 *  second press while one is out is answered with the first one's answer. */
 	press(typed: Typed): Promise<DoorAnswer> {
 		this.inflight ??= this.check(typed).finally(() => (this.inflight = null));
 		return this.inflight;
@@ -390,7 +339,6 @@ export class Door {
 		return new Promise((ready) => this.waiting.push(ready));
 	}
 
-	/** The server at `origin` answers: a held press goes now. Settles as the door's start ends. */
 	async serverReady(origin: string): Promise<DoorOutcome> {
 		if ((await needsSetup(origin, this.send)) === true) {
 			this.finish('no account');
@@ -407,14 +355,11 @@ export class Door {
 	}
 }
 
-/** Tell the door's page what the start is doing; both doors say it in place of their starting
- *  words. A page that is not a door hears nothing it listens for. */
 export function tellStart(page: WebContents | null, check: LibraryCheck | null): void {
 	if (page === null || page.isDestroyed()) return;
 	page.send(DOOR_START, check === null ? null : checkShown(check));
 }
 
-/** A press as the page sent it: two strings of a sane length and maybe a code, or null. */
 export function typedFrom(username: unknown, password: unknown, code?: unknown): Typed | null {
 	if (typeof username !== 'string' || typeof password !== 'string') return null;
 	if (username.length > MOST_TYPED || password.length > MOST_TYPED) return null;
@@ -423,25 +368,19 @@ export function typedFrom(username: unknown, password: unknown, code?: unknown):
 	return { username, password, code };
 }
 
-/** Where this start's door would ask: whether a form could be answered there at all (this copy's own
- *  library, past first run), the library's data folder, and whether this copy has opened it before. */
 export interface DoorStart {
 	answerable: boolean;
 	dataDir: string;
 	known: boolean;
 }
 
-/* The door this start is waiting on, while it is open. */
 let open: Door | null = null;
 
-/** Open this start's door: a form only where somebody can be signed in, else it says Sift is starting. */
 export function openDoor(start: DoorStart, page: () => WebContents | null, jar: Jar): DoorKind {
 	open = start.answerable && hasAccount(start.dataDir, start.known) ? new Door(page, jar) : null;
 	return open === null ? 'starting' : 'sign-in';
 }
 
-/** Settles once somebody has signed in through the open door, the server at `origin` says there is
- *  nobody to sign in yet, or the door has `gone`; immediately with no door. Keeps what the server said. */
 export async function throughTheDoor(
 	origin: string,
 	gone: Promise<void>,
@@ -457,7 +396,6 @@ export async function throughTheDoor(
 	open = null;
 }
 
-/** Take presses from the door's own page and from nothing else. Called once, before any window. */
 export function registerDoor(door: () => Door | null = () => open): void {
 	ipcMain.handle(
 		DOOR_SIGN_IN,

@@ -1,6 +1,3 @@
-/* The Downloads pane: what a change saves, what a refusal puts back, and the figure and the link
- * only this pane can give. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Downloads from './Downloads.svelte';
@@ -27,7 +24,6 @@ vi.mock('$lib/settings-ui/settings', async (original) => ({
 	fetchSettings: mocks.fetchSettings,
 	saveSettings: mocks.saveSettings
 }));
-/* Folders and file names have their own test file. */
 vi.mock('./NamingTemplate.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));

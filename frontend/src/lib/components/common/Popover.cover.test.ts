@@ -1,5 +1,3 @@
-/* A panel opened from a control: on a phone a sheet from the foot, and under a mouse one that goes
- * when the pointer does. */
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
@@ -13,7 +11,6 @@ import { LEAVE_MS } from './popover-leave.svelte';
 const inside = vi.fn();
 const onOpenChange = vi.fn();
 
-/** The control, wearing whatever the panel hands it. */
 const trigger = createRawSnippet<[{ props: Record<string, unknown> }]>((handed) => ({
 	render: () => '<button class="opens">More</button>',
 	setup: (node) => {

@@ -1,39 +1,4 @@
 <script lang="ts">
-	/*
-	 * What the other device offered, and the guest's answer to it: Take or Skip, per person.
-	 *
-	 * Take, the word for accepting what another source offers (Take theirs on a stash-box's
-	 * disagreement, Take what is ticked on its fields), which is what an offer from another device
-	 * is. Add is the word for something already yours going somewhere (Add to a Collection).
-	 *
-	 * ## Two shapes, and the server chooses
-	 *
-	 * Up to ten offered people get a row each ("rows"). Above ten a row each is a wall nobody reads,
-	 * so the screen is the whole offer ("whole"): the totals, the five largest people with Take and
-	 * Skip, and everybody else in a list that stays folded until it is opened and can be searched.
-	 * Which one is `layout`, decided where the offer was read: this draws what it is given.
-	 *
-	 * ## Skipping is per person, and the counts say what that costs
-	 *
-	 * A file under two offered people counts under both, so each row's figure is what taking that
-	 * person would bring and the rows do not add up to the total. The screen says how many files that
-	 * is, in the server's words for it, rather than leave the difference to be worked out. Skipping
-	 * somebody drops their files unless another person who was taken is on them too: that is the
-	 * server's rule and it is applied there; what leaves here is only who was skipped.
-	 *
-	 * ## What is already here is shown, and never taken
-	 *
-	 * A file this library already has is listed unticked with why, so "38 files" beside a person who
-	 * had 41 is not a mystery. The very same file cannot be ticked back on: sending a file already
-	 * here is the one thing a swap exists not to do. One that only looks like a file here can be.
-	 *
-	 * ## What was offered, and what taking these would bring
-	 *
-	 * The lede says everything offered, as files and a size, the ones already here included. Above
-	 * Take what you chose, what the answer as it stands would bring: every offered file not already here at
-	 * first, then, after each Take or Skip, the server's own weighing of that answer
-	 * (`weighAnswer`), since which files a skip drops is the server's rule and not this screen's.
-	 */
 	import { SvelteSet } from 'svelte/reactivity';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
@@ -58,16 +23,12 @@
 	import { GREYED } from '$lib/tips/greyed';
 	import { sentenceOf } from '$lib/tips/hints';
 
-	/* On a phone a tick's whole line is its press. */
 	const line = $derived(phoneWidth.yes ? 'label' : 'span');
 
 	interface Props {
 		screen: OfferScreen;
-		/** The session the offer belongs to, for weighing an answer before it is sent. */
 		sessionId?: string;
 		busy?: boolean;
-		/** Take what you chose: the offered people skipped, by their place in the offer, and after the two
-		 *  lists this screen never fills, the files that only look like one here ticked. */
 		ontake: (skipped: number[], unticked: string[], groups: string[], ticked: string[]) => void;
 	}
 
@@ -76,11 +37,8 @@
 	const skipped = new SvelteSet<number>();
 	const ticked = new SvelteSet<string>();
 
-	/* What the answer as it stands would bring. Everything not already here until somebody skips;
-	   then the server's weighing of the answer, the last question's answer kept. */
 	let weighed = $state<SwapWeight | null>(null);
 	let asked = 0;
-	/* Weighed always, the whole offer too: the answer's room is only the server's to read. */
 	$effect(() => {
 		const answer = [...skipped].sort((a, b) => a - b);
 		const looks = [...ticked].sort();
@@ -108,7 +66,6 @@
 		weighed ? filesAndSize(weighed.files, weighed.bytes) : filesAndSize(screen.files, screen.bytes)
 	);
 
-	/** The held files, a first few at a time once their fold is open. */
 	const heldSteps = new FirstFew(() => screen.held.length);
 
 	let everyoneOpen = $state(false);
@@ -128,9 +85,6 @@
 	}
 
 	function detail(row: PersonRow): string {
-		// Offered for their facial fingerprints alone: what comes is those, and no files, with how
-		// many faces the other side learned them from where it said, since the best 64 of 300
-		// and all 3 of 3 are not the same promise.
 		if (row.files === 0 && row.held === 0 && row.faces > 0) {
 			const prints =
 				row.faces === 1
@@ -324,7 +278,6 @@
 		list-style: none;
 	}
 
-	/* What a row is about on the left, the choice on the right. */
 	.person {
 		display: flex;
 		align-items: center;
@@ -332,7 +285,6 @@
 		gap: var(--space-3);
 	}
 
-	/* A tick and what it is about, side by side. */
 	.ticked {
 		display: flex;
 		align-items: center;

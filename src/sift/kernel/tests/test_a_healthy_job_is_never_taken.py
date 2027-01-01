@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What could take a healthy job from its worker, or charge it: a database another program holds,
-a computer that slept, a read that failed before the handler ran, a full disk at the settle."""
 
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the lock itself)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import partial
@@ -31,7 +29,6 @@ pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration
 
 @contextmanager
 def _another_program_writing(queue: JobQueue) -> Iterator[sqlite3.Connection]:
-    """The database's one write lock, held from outside this process's own writer."""
     other = sqlite3.connect(queue._db.path, isolation_level=None)
     other.execute("BEGIN IMMEDIATE")
     try:
@@ -44,7 +41,6 @@ def _another_program_writing(queue: JobQueue) -> Iterator[sqlite3.Connection]:
 
 @pytest.fixture
 async def impatient(job_queue: JobQueue) -> AsyncIterator[JobQueue]:
-    """The queue, its writer giving a held database 20 ms instead of five seconds."""
     async with job_queue._db.write() as connection:
         await connection.execute("PRAGMA busy_timeout=20")
     yield job_queue
@@ -127,7 +123,6 @@ async def test_after_the_computer_slept_the_first_sweep_takes_no_job_a_worker_ho
     assert held is not None and held.state is JobState.RUNNING
     assert lost is not None and lost.state is JobState.QUEUED, "nobody holds this one"
     assert quiet == {held_id}
-    # Its heartbeat lands, and the next sweep finds nothing to take.
     assert await job_queue.heartbeat(held_id, WORKER)
     assert await sweep(job_queue, stale_after=120, quiet_before=quiet) == frozenset()
     held = await job_queue.get(held_id)
@@ -150,8 +145,6 @@ async def test_a_held_job_quiet_at_two_sweeps_is_taken(
 async def test_a_sweep_that_failed_vouches_for_nothing_the_next_one_finds(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A database held for minutes fails the sweeps and the heartbeats alike, so the first sweep to
-    land gives the heartbeats their time again."""
     spared: list[frozenset[str]] = []
     stop = asyncio.Event()
     answers: list[Exception | None] = [None, sqlite3.OperationalError("database is locked"), None]
@@ -173,7 +166,6 @@ async def test_a_sweep_that_failed_vouches_for_nothing_the_next_one_finds(
 
 
 async def test_a_long_tool_run_keeps_its_job(job_queue: JobQueue) -> None:
-    """A handler waiting on one tool for many times the stale limit beats all the while."""
     ending = asyncio.Event()
 
     async def tool(_context: JobContext) -> None:

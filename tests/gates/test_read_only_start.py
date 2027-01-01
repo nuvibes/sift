@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library found damaged starts read-only: every start-up writer sits behind the one damage
-switch, sign-in and reads work, a write is refused with the server's sentence, and an admin's one
-press repairs the library and gives it back."""
 
 from __future__ import annotations
 
@@ -28,8 +25,6 @@ pytestmark = pytest.mark.integration
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: Every write a start makes, by the module and the call: each must sit after a reading of
-#: `damage.writing_stopped` in its function.
 START_UP_WRITERS = {
     "wiring/storage.py": ("recover",),
     "wiring/workers.py": (
@@ -76,7 +71,6 @@ def test_every_start_up_writer_waits_on_the_damage_switch() -> None:
 
 
 def _current_library(path: Path) -> None:
-    """A library with every schema step already taken, as on any day but an upgrade's."""
     path.parent.mkdir(parents=True, exist_ok=True)
 
     async def build() -> None:
@@ -93,8 +87,6 @@ def _current_library(path: Path) -> None:
 def test_the_sign_in_screen_is_answered_while_the_check_still_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The check reads the whole file, minutes on a large library: nothing the sign-in screen
-    asks may wait for it."""
 
     async def never_done(*_args: object, **_kwargs: object) -> None:
         await asyncio.Event().wait()
@@ -104,7 +96,6 @@ def test_the_sign_in_screen_is_answered_while_the_check_still_reads(
     page.write_text("<!doctype html><title>Sift</title>", encoding="utf-8")
     monkeypatch.setattr(browser_client, "CLIENT_DIR", page.parent)
     monkeypatch.setattr(browser_client, "INDEX", page)
-    # A library already current: a start with schema steps due waits for the check by design.
     _current_library(tmp_path / "data" / DATABASE_FILENAME)
     monkeypatch.setattr("sift.kernel.db.check_once", never_done)
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
@@ -122,7 +113,6 @@ def test_the_sign_in_screen_is_answered_while_the_check_still_reads(
 
 
 def _damage(path: Path) -> None:
-    """Scramble the cells of the first index leaf holding a few entries."""
     connection = sqlite3.connect(path)
     connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     roots = connection.execute(
@@ -157,8 +147,6 @@ def damaged_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tes
     real_refuse = DamageWatch.refuse
 
     def counted(watch: DamageWatch) -> None:
-        # The schema's own start (`initialize_schema`) runs beside the check and stops itself at
-        # the first refusal; any other writer must not ask at all.
         if watch.damage is not None and not any(
             frame.name == "initialize_schema" for frame in traceback.extract_stack()
         ):
@@ -169,8 +157,6 @@ def damaged_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tes
     real_connect = Database.connect
 
     async def checked_first(database: Database, **kwargs: bool) -> None:
-        # The check of this small file and the start race; here it answers first, so every
-        # start-up writer meets a library already known damaged.
         await real_connect(database, **kwargs)
         await database.checked()
 

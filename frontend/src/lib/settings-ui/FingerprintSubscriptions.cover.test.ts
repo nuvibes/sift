@@ -1,6 +1,3 @@
-/* Subscribing to a facial fingerprints file, and the presses beside each subscription: what each
- * sends, what the row then says, and what is said when one is refused. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';

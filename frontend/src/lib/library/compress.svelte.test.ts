@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Compressing: what is asked of the server, waiting for a sample, and a size in words. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as client from '$lib/api/client';

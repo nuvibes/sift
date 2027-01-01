@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Where a new or renamed name lands in the list on screen. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/api/client', async (importOriginal) => ({

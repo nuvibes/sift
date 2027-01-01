@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The start of a library: every component's schema brought forward, the planner's statistics kept
-current, and the work that runs behind start-up. Mixed into `Database`."""
 
 from __future__ import annotations
 
@@ -45,26 +43,19 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: Work a component runs once the schema is up, behind start-up rather than in it: a fill too long
-#: for a boot, done in short writes. Each is handed the database and stopped when it closes.
 _AFTER_BOOT: list[Callable[[Database], Coroutine[Any, Any, None]]] = []
 
-#: Whether a piece of that work has anything to do, asked by the start itself before it says it is
-#: up: work with nothing owed never starts, so no pass behind the start reads the schema.
 _OWED: dict[Callable[..., Any], Callable[[Database], Coroutine[Any, Any, bool]]] = {}
 
 
-#: Set while a start waits on the file check before it brings the schema forward after an update.
 _CHECKING_AFTER_UPDATE: set[Database] = set()
 
 
 def checking_after_update() -> bool:
-    """Whether a start is checking its library before an update's steps, for the start screen."""
     return bool(_CHECKING_AFTER_UPDATE)
 
 
 def check_after_update_progress() -> CheckProgress | None:
-    """How far that check is, or None where none is reading."""
     return next((one.check_progress() for one in list(_CHECKING_AFTER_UPDATE)), None)
 
 
@@ -72,8 +63,6 @@ def after_boot(
     work: Callable[[Database], Coroutine[Any, Any, None]],
     owed: Callable[[Database], Coroutine[Any, Any, bool]] | None = None,
 ) -> None:
-    """Run `work` in the background once every component's schema is up, and only where `owed`,
-    asked during the start, says there is something to do."""
     _AFTER_BOOT.append(work)
     if owed is not None:
         _OWED[work] = owed
@@ -84,9 +73,7 @@ async def _owed(database: Database, work: Callable[..., Any]) -> bool:
     return check is None or await check(database)
 
 
-#: Tables one statement joins row for row, analysed together: `assets` counted afresh beside a
-#: stale `viewer_assets` makes the planner build a Bloom filter over every row the viewer may see
-#: to read a page of sixty.
+# quirk: SQLite plans badly where one of two joined tables has fresh statistics and the other stale ones
 ANALYSED_TOGETHER: tuple[tuple[str, ...], ...] = (("assets", "viewer_assets"),)
 
 _BEGIN = "BEGIN IMMEDIATE"
@@ -104,30 +91,24 @@ _TOLD_OF_PARTNERS = (
 
 
 async def _told_to_every_connection(connection: aiosqlite.Connection) -> None:
-    """Move the schema cookie, so every other connection reads the schema again and the new counts
-    with it. A connection loads `sqlite_stat1` only as it parses the schema, and an ANALYZE where
-    the table already exists leaves the cookie as it was: without this, a connection that read
-    before the refresh would plan by the old counts for as long as it stays open."""
+    # quirk: SQLite loads its statistics only as a connection parses the schema, which ANALYZE alone does not cause
     rows = await connection.execute_fetchall(_SCHEMA_COOKIE)
     cookie = int(next(iter(rows))[0])
-    # nosemgrep: sift-no-string-built-sql (an integer read from the file itself)
+    # nosemgrep: sift-no-string-built-sql
     await connection.execute(f"PRAGMA schema_version = {cookie + 1}")
 
 
 async def _analyzed_for_all(connection: aiosqlite.Connection, tables: Sequence[str]) -> None:
-    """Analyze these tables and have every connection read the new counts."""
     if not tables:
         return
     try:
         await analyze_tables(connection, tables)
         await _told_to_every_connection(connection)
     except sqlite3.OperationalError:
-        # Housekeeping does not get to stop a boot.
         log.exception("db.statistics_refresh_failed")
 
 
 def _with_partners(stale: Sequence[str]) -> list[str]:
-    """`stale` with every table analysed together with one of them."""
     tables = set(stale)
     for group in ANALYSED_TOGETHER:
         if tables & set(group):
@@ -136,18 +117,15 @@ def _with_partners(stale: Sequence[str]) -> list[str]:
 
 
 async def _told_of_partners(connection: aiosqlite.Connection) -> dict[str, str]:
-    """What the statistics say of each table analysed together with another, by table."""
     named = json.dumps(sorted({table for group in ANALYSED_TOGETHER for table in group}))
     try:
         rows = await connection.execute_fetchall(_TOLD_OF_PARTNERS, (named,))
     except aiosqlite.OperationalError:
-        # No statistics written yet: nothing is told of any table.
         return {}
     return {str(row[0]): str(row[1]) for row in rows}
 
 
 def _partners_left(before: Mapping[str, str], after: Mapping[str, str]) -> list[str]:
-    """The tables to analyse because a partner's statistics moved and theirs did not."""
     moved = {
         table for table in after.keys() | before.keys() if before.get(table) != after.get(table)
     }
@@ -155,16 +133,12 @@ def _partners_left(before: Mapping[str, str], after: Mapping[str, str]) -> list[
 
 
 class SchemaAtStart(LogUpkeep):
-    """Mixed into `Database`: the schema steps, the statistics and the work behind start-up."""
-
     _writer: aiosqlite.Connection | None
     _statistics_at: float
     _point: Choosing | None
     _point_parsing: asyncio.Task[None] | None
     _after_boot: list[asyncio.Task[None]]
-    #: Whether this start's statistics refresh waits for `refresh_owed_statistics`.
     _statistics_owed = False
-    #: Whether Sift answers requests already, so a schema brought forward now is a restore's.
     _answering = False
 
     if TYPE_CHECKING:
@@ -186,19 +160,10 @@ class SchemaAtStart(LogUpkeep):
     async def refresh_statistics(
         self, *, reason: str, every_table: bool = False, force: bool = False
     ) -> bool:
-        """Re-analyze the tables whose statistics have gone stale. True when it actually ran.
-
-        SQLite chooses indexes from counts it writes only when asked, and stale counts make a
-        statement pick the wrong side of a join for ever, silently. Runs at boot after the
-        migrations, at the end of every whole-library pass, and daily; on the writer, since it
-        writes. `every_table` is the boot form (each `stale_tables` table); `reason` says who asked.
-        Debounced, except with `force`, which is a person pressing a button.
-        """
         self._require_writer()
         now = time.monotonic()
         if not force and now - self._statistics_at < STATISTICS_MIN_INTERVAL_SECONDS:
             return False
-        # Set before the work, so a second caller waiting for the writer is turned away.
         self._statistics_at = now
         started = time.perf_counter()
         stale: list[str] = []
@@ -209,23 +174,21 @@ class SchemaAtStart(LogUpkeep):
                 cursor = await connection.execute(_ANALYZE_WHAT_MOVED)
                 await cursor.close()
                 for table in _partners_left(told, await _told_of_partners(connection)):
-                    # nosemgrep: sift-no-string-built-sql (a name from ANALYSED_TOGETHER)
+                    # nosemgrep: sift-no-string-built-sql
                     await connection.execute(_ANALYZE_ONE.format(table=table))
         else:
             try:
-                # Counted on a reader, then each table analyzed in a write of its own.
                 async with self.read() as connection:
                     stale = _with_partners(await stale_tables(connection))
                 for table in stale:
                     async with self.write() as connection:
                         await connection.execute(_ANALYSIS_LIMIT)
-                        # nosemgrep: sift-no-string-built-sql (a plain name off sqlite_stat1)
+                        # nosemgrep: sift-no-string-built-sql
                         await connection.execute(_ANALYZE_ONE.format(table=table))
                 if stale:
                     async with self.write() as connection:
                         await _told_to_every_connection(connection)
             except Exception:
-                # Housekeeping does not get to stop a boot.
                 log.exception("db.statistics_refresh_failed")
         log.info(
             "db.statistics_refreshed",
@@ -237,7 +200,6 @@ class SchemaAtStart(LogUpkeep):
         return True
 
     async def refresh_owed_statistics(self) -> None:
-        """The start's statistics refresh, once the server answers requests."""
         self._answering = True
         if not self._statistics_owed or self.damage.writing_stopped:
             return
@@ -245,13 +207,7 @@ class SchemaAtStart(LogUpkeep):
         await self.refresh_statistics(reason="boot", every_table=True)
 
     async def initialize_schema(self) -> None:
-        """Bring every registered component up to its declared version, in dependency order.
-
-        A second boot with nothing changed does nothing at all: each component's recorded version
-        already matches, so its initializer is not called.
-        """
         recorded = await self._versions_as_they_stand()
-        # Every component is asked before any changes, so a library is never left half forward.
         refused = too_old_to_bring_forward(recorded)
         if refused is not None:
             raise DatabaseError(refused)
@@ -262,7 +218,6 @@ class SchemaAtStart(LogUpkeep):
         await self._settle_after_steps(uncounted)
 
     async def _ids_after_the_last(self, recorded: Mapping[str, int]) -> None:
-        """Before anything here mints an id. A damaged file is started on as it stands."""
         for name, statement in _LAST_IDS.items():
             if not recorded.get(name):
                 continue
@@ -274,8 +229,6 @@ class SchemaAtStart(LogUpkeep):
             go_on_after(None if row is None or row["last"] is None else str(row["last"]))
 
     async def _versions_as_they_stand(self) -> dict[str, int]:
-        """Each component's recorded version. A damaged file is read as it stands: the start goes
-        on, and writes are refused. A file with no versions at all cannot be started on."""
         try:
             return await self._recorded_versions()
         except LibraryDamaged as damaged:
@@ -286,31 +239,23 @@ class SchemaAtStart(LogUpkeep):
             return {str(row["component"]): int(row["version"]) for row in rows}
 
     def check_progress(self) -> CheckProgress | None:
-        """How far the check of the file in flight is, or None with none in flight."""
         return cast("Database", self)._check.progress()
 
     async def _step(self, due: Sequence[SchemaComponent], recorded: dict[str, int]) -> set[str]:
-        """Every due component brought to its version in one transaction, begun only once the
-        first check of the file has found it sound: the writer is not held while the check reads
-        the whole file, and a damaged file is refused with no step begun. Returns the tables the
-        planner had no count for before it."""
         database = cast("Database", self)
         _CHECKING_AFTER_UPDATE.add(database)
         try:
             await self.checked()
         finally:
             _CHECKING_AFTER_UPDATE.discard(database)
-        # A damaged file is refused by the write itself, before the step's transaction begins.
         applied: list[tuple[SchemaComponent, int]] = []
         async with self.write() as connection:
             uncounted = await uncounted_tables(connection)
-            # Explicit, as the driver opens a transaction for row changes only: a step's CREATE or
-            # DROP would otherwise be committed the moment it runs.
+            # quirk: Python's sqlite3 opens a transaction for row changes only, so a CREATE or DROP commits as it runs
             await connection.execute(_BEGIN)
             for component in due:
                 on_disk = recorded.get(component.name, 0)
                 if on_disk > component.version:
-                    # Through a newer Sift: running an older initializer over it destroys data.
                     raise DatabaseError(
                         f"this database was last used by a newer version of Sift "
                         f"({component.name} schema {on_disk}, this build understands "
@@ -333,27 +278,21 @@ class SchemaAtStart(LogUpkeep):
         return uncounted
 
     async def _settle_after_steps(self, uncounted: set[str] | None) -> None:
-        """The invariants, the statistics, the inline schema, then the work behind start-up.
-        `uncounted` is what `_step` returned, or None where no step ran."""
         try:
             for name in invariants_in_order():
                 with timing_hook("db.invariant", component=name):
                     async with self.write() as connection:
                         await _INVARIANTS[name](connection)
             if uncounted is not None:
-                # A table a step rebuilt or gave an index has lost its counts, and a request
-                # would walk the wrong index of it. Every other table keeps the last run's.
                 async with self.write() as connection:
                     lost = await uncounted_tables(connection) - uncounted
                     await _analyzed_for_all(connection, _with_partners(sorted(lost)))
             if uncounted is not None and self._answering:
-                # A restore: no start follows it to run the owed refresh.
                 await self.refresh_statistics(reason="boot", every_table=True)
             else:
                 self._statistics_owed = True
         except LibraryDamaged:
             log.error("db.schema_skipped", reason="damaged")
-        # Parsed for the inline connection on a thread, before anything is served.
         if self._point is not None and self._point_parsing is None:
             await self._parse_point_schema(self._point)
         if not self._after_boot and not self.damage.writing_stopped:
@@ -362,8 +301,6 @@ class SchemaAtStart(LogUpkeep):
             self._after_boot = [asyncio.create_task(work(database)) for work in due]
 
     async def _recorded_versions(self) -> dict[str, int]:
-        """Each component's version on disk, read on the writer, which a step's DDL leaves with
-        the schema already parsed (a reader asked would parse it whole again)."""
         async with self.write() as connection:
             await connection.execute(
                 "CREATE TABLE IF NOT EXISTS schema_version ("
@@ -379,7 +316,6 @@ class SchemaAtStart(LogUpkeep):
         return recorded
 
     async def schema_version(self, component: str) -> int:
-        """The version recorded on disk. 0 means the component has never been initialized."""
         row = await self.fetch_one(
             "SELECT version FROM schema_version WHERE component = ?", (component,)
         )

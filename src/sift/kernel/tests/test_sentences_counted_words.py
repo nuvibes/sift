@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A count in words: one of a thing is singular, none and many are plural."""
 
 from __future__ import annotations
 

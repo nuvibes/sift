@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the task that fills a Photo Set tells its Activity row, and the start that takes it up."""
 
 from __future__ import annotations
 
@@ -28,7 +27,6 @@ ROUTE = "/api/photo-sets/from-folders"
 
 
 def _left_to_the_task(client: TestClient, folder: str, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A set the press handed to the task, and no task started for it."""
 
     async def no_task(self: filling.Filling, queue: object, *, by: str | None) -> None:
         del self, queue, by
@@ -41,7 +39,6 @@ def _left_to_the_task(client: TestClient, folder: str, monkeypatch: pytest.Monke
 
 
 def _two_stills(client: TestClient, tmp_path: Path) -> tuple[str, list[str]]:
-    """A library folder holding two stills: its id and theirs."""
     root, folder = new_id(), new_id()
     pictures = [new_id(), new_id()]
     statements: list[tuple[str, tuple[object, ...]]] = [
@@ -74,8 +71,6 @@ def _two_stills(client: TestClient, tmp_path: Path) -> tuple[str, list[str]]:
 
 
 class _Context:
-    """The parts of a job's context the fill speaks to, kept as it says them."""
-
     payload: ClassVar[dict[str, Any]] = {}
 
     def __init__(self) -> None:
@@ -105,7 +100,6 @@ def test_the_fill_says_how_many_pictures_and_its_progress_rises_with_each_page(
 ) -> None:
     sign_in(client, "admin")
     set_id = _left_to_the_task(client, shoot.folder, monkeypatch)
-    # One picture a page, so each page is a step of its own.
     monkeypatch.setattr(filling, "ADD_FIRST_PAGE", 1)
     monkeypatch.setattr(filling, "ADD_MOST_PAGE", 1)
     app = client.app
@@ -118,10 +112,8 @@ def test_the_fill_says_how_many_pictures_and_its_progress_rises_with_each_page(
     client.portal.call(run)  # type: ignore[union-attr]
 
     assert context.units == [len(shoot.pictures)]
-    # Rising page by page, and never at its end while the task still runs.
     assert context.progress == [0.5, 0.99]
     assert context.note == "Added 2 pictures to 1 Photo Set."
-    # The row names the set to who may be told it, and the payload holds no name.
     assert context.kept == {
         "said": {"note": ["Added 2 pictures to ", ["photo_set", set_id, "1 Photo Set"], "."]}
     }
@@ -139,7 +131,6 @@ def test_a_set_left_part_way_is_filled_by_the_next_start_itself(
         set_id = _left_to_the_task(first, folder, monkeypatch)
         path = db_path(first)
 
-    # The same library, started again: nothing but the start hands the set to its task.
     get_settings.cache_clear()
     with job_registries_kept(), TestClient(create_app()):
         until = time.monotonic() + 30
@@ -153,12 +144,10 @@ def test_a_set_left_part_way_is_filled_by_the_next_start_itself(
 
 
 class _HandedBack(Exception):
-    """The rest of the task handed back to the queue."""
+    pass
 
 
 class _Asked(_Context):
-    """A job somebody, or Sift stopping, has asked to end."""
-
     def __init__(self, asked: str) -> None:
         super().__init__()
         self.asked = asked
@@ -201,7 +190,6 @@ def test_sift_stopping_hands_the_rest_back_and_a_cancel_does_not(
     with pytest.raises(_HandedBack):
         _fill(client, _Asked(STOP_TO_HAND_BACK))
 
-    # The page written stays, and what is left is still owed.
     assert _in(client, set_id) == [shoot.first]
     assert read(db_path(client), "SELECT done, total FROM photo_set_filling") == [
         {"done": 1, "total": 2}
@@ -230,7 +218,6 @@ def test_a_set_deleted_while_it_fills_takes_no_more_pictures(
     context = _DeletedMeanwhile()
     _fill(client, context)
 
-    # One page went in, and nothing is said of a second.
     assert context.progress == [0.5]
     assert context.note == "Added 1 picture to 1 Photo Set."
     assert read(db_path(client), "SELECT id FROM photo_sets") == []

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recording's switches: on for its window only, and the person's own setting put back exactly."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ class Kept:
 
 
 def switches() -> tuple[bool, bool]:
-    """Whether a write sink is set, and whether requests are tagged."""
     return kernel_log._write_sink is not None, kernel_log._tag_requests
 
 
@@ -59,7 +57,6 @@ async def test_detail_is_held_for_the_window_and_the_setting_put_back_exactly(ch
     recorder, kept = Recorder(), Kept()
     running = recorder.start(quiet, kept)
     assert kernel_log.root_level() == logging.DEBUG
-    # The settings applier runs every few seconds meanwhile and must not undo the hold.
     kernel_log.apply_log_preferences(detailed=chosen, per_file_bytes=BIG)
     assert kernel_log.root_level() == logging.DEBUG
     await recorder.stop(running.id, None, kept)

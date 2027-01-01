@@ -1,22 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every coverage gate runs, and in exactly one shard of the suite workflow's coverage matrix.
-
-The gates are declared twice in `scripts/coverage_gates.sh`, a label list and a function list, and
-the workflow runs them in shards (`--shard K/N`), dealt by how long each gate takes so the shards
-end together. Three ways a gate stops running without anything going red, each held here:
-
-- a function defined and in neither list, which no run ever calls;
-- the two lists different lengths, which the script refuses at its start and so fails a whole
-  shard on a mistake in one line;
-- a shard rule that drops or doubles a gate, or a matrix that does not cover every shard it names.
-
-And the two ways the dealing stops being worth having: a recorded time naming a gate that is gone,
-and shards that no longer end together.
-
-A gate longer than a shard's share runs in parts, and is held to its figure over the parts
-together. The ways that stops being the same gate are held here too: a part that is not in the
-lists, parts that do not cover the gate's files once each, and a whole that nothing takes.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +22,6 @@ GATES = REPO / "scripts" / "coverage_gates.sh"
 SECONDS = REPO / "scripts" / "coverage_gate_seconds.tsv"
 SUITE = REPO / ".github" / "workflows" / "suite.yml"
 
-#: Defined in the script and not gates: the runner every gate calls, and the fan-out's worker.
 _NOT_GATES = {"_cov", "_cov_gate_worker"}
 
 
@@ -61,13 +42,11 @@ def _shard(k: int, n: int, before: str = "") -> list[str]:
 
 
 def _recorded() -> dict[str, int]:
-    """Each gate's recorded seconds, by its label."""
     lines = [line for line in SECONDS.read_text(encoding="utf-8").splitlines() if line[:1] != "#"]
     return {label: int(seconds) for seconds, label in (line.split("\t") for line in lines)}
 
 
 def _matrix_width() -> int:
-    """The shard count the workflow runs, read from its matrix and held to its `/N`."""
     text = SUITE.read_text(encoding="utf-8")
     job = text[text.index("\n  coverage:") :]
     listed = re.search(r"shard: \[([0-9, ]+)\]", job)
@@ -103,8 +82,6 @@ def test_the_workflows_shards_deal_every_gate_once() -> None:
 
 
 def test_the_workflows_shards_end_together() -> None:
-    """A run is as long as its longest shard. No shard is longer than the even share by more
-    than a sixth, unless one gate alone is: a gate cannot be split, so it is the floor."""
     n = _matrix_width()
     recorded = _recorded()
     middle = sorted(recorded.values())[len(recorded) // 2]
@@ -114,13 +91,11 @@ def test_the_workflows_shards_end_together() -> None:
 
 
 def test_every_recorded_time_names_a_gate_there_is() -> None:
-    """A time kept for a gate that was renamed or removed weighs nothing and says nothing."""
     everything = set(_bash("printf '%s\\n' \"${COV_LABELS[@]}\""))
     assert set(_recorded()) <= everything, sorted(set(_recorded()) - everything)
 
 
 def test_a_gate_nobody_has_timed_is_still_dealt_once() -> None:
-    """With no times at all, every gate counts the same and each is still in one shard."""
     everything = _bash("printf '%s\\n' \"${COV_LABELS[@]}\"")
     untimed = "COV_SECONDS_FILE=/nowhere/at/all;"
     dealt = [label for k in range(1, 5) for label in _shard(k, 4, untimed)]
@@ -142,7 +117,6 @@ def test_a_shard_that_does_not_exist_is_refused() -> None:
 
 
 def _cov_with_a_stub_uv(before: str) -> list[str]:
-    """Run `_cov` with uv replaced by a stub that prints the data file it was handed."""
     return _bash(
         'export TMPDIR="$PWD"; uvstub() { echo "$COVERAGE_FILE"; }; export UV=uvstub; '
         f'{before} _cov a; echo "after=${{COVERAGE_FILE:-unset}}"'
@@ -150,8 +124,6 @@ def _cov_with_a_stub_uv(before: str) -> list[str]:
 
 
 def test_a_gate_sourced_alone_measures_into_a_file_of_its_own_and_clears_it_up() -> None:
-    """Two gates run by hand together would otherwise share the working directory's one data file
-    and overwrite each other's numbers into a green figure that measured nothing."""
     handed, after = _cov_with_a_stub_uv("")
     assert "sift-cov." in handed, handed
     assert not Path(handed).exists(), "the lone call's data file was not cleared up"
@@ -165,23 +137,16 @@ def test_a_data_file_already_chosen_is_the_one_a_gate_measures_into() -> None:
 
 
 def _asked_of_pytest(inner: int) -> str:
-    """The line a gate hands the test runner, with this many workers inside it."""
     (line,) = _bash(f'uvstub() {{ echo "$*"; }}; export UV=uvstub COV_INNER={inner}; _cov a')
     return line
 
 
 def test_a_gates_workers_are_handed_one_test_at_a_time() -> None:
-    """A run of neighbouring long tests handed to one worker left the other three idle for half
-    of the access gate's first part."""
     assert " -n 4 --maxschedchunk 1 " in _asked_of_pytest(4)
     assert " -n " not in _asked_of_pytest(1) and "maxschedchunk" not in _asked_of_pytest(1)
 
 
-# ------------------------------------------------------------------------------ a gate in parts
-
-
 def _part_gates() -> dict[str, int]:
-    """Each gate that runs in parts, with how many."""
     return {
         name: int(count)
         for name, count in (one.split() for one in _bash("printf '%s\\n' \"${COV_PART_GATES[@]}\""))
@@ -209,7 +174,6 @@ def shards() -> ModuleType:
     return module
 
 
-#: What a gate hands pytest, a path a line: the measuring replaced, and the dealer the real one.
 _HANDED = (
     f'uvstub() {{ shift 2; "{Path(sys.executable).as_posix()}" "$@"; }}; export UV=uvstub; '
     'COVERAGE_FILE="$(mktemp)" COV_PARTS="$(mktemp -d)"; '
@@ -220,7 +184,6 @@ _HANDED = (
 
 
 def _held_once(shards: ModuleType, parts: list[list[str]], whole: list[str]) -> None:
-    """No file in two parts, and together the test files pytest collects for the gate's paths."""
     files = sorted(one for part in parts for one in part)
     assert all(parts), "a part with nothing to run"
     assert len(set(files)) == len(files), "a file runs in two parts"
@@ -232,7 +195,6 @@ def _held_once(shards: ModuleType, parts: list[list[str]], whole: list[str]) -> 
 
 
 def test_the_parts_of_each_gate_in_parts_are_the_gates_files_once_each(shards: ModuleType) -> None:
-    """The figure is the parts' together, so a file in none of them is a test the gate lost."""
     for name, count in _part_gates().items():
         parts = [_bash(f"{_HANDED} _cov_{name}_{k}") for k in range(1, count + 1)]
         whole = _bash(f'{_HANDED} cov_part() {{ shift 3; cov_measured 0 "$@"; }}; _cov_{name}_1')
@@ -240,8 +202,6 @@ def test_the_parts_of_each_gate_in_parts_are_the_gates_files_once_each(shards: M
 
 
 def test_a_folder_a_gate_in_parts_names_is_dealt_file_by_file(shards: ModuleType) -> None:
-    """Dealt as one path it would land whole in one part. A file named beside its own folder, and a
-    folder written with its slash, are still each run once."""
     whole = [
         "src/sift/slices/messages/tests",
         "src/sift/slices/messages/tests/test_messages_kinds.py",
@@ -260,7 +220,6 @@ def test_a_folder_with_no_test_file_is_not_a_part_that_passed() -> None:
 
 
 def test_the_parts_of_a_list_of_files_are_every_file_once(shards: ModuleType) -> None:
-    """The parts are dealt by the suite's own dealer, which the shards are held to as well."""
     files = [f"t/test_{at}.py" for at in range(11)]
     timed = {"t/test_3.py": 90.0, "t/test_7.py": 40.0, "t/test_9.py": 1.0}
     for seconds in ({}, timed):
@@ -272,7 +231,6 @@ def test_the_parts_of_a_list_of_files_are_every_file_once(shards: ModuleType) ->
 
 
 def _wholes(functions: str, given: str) -> list[str]:
-    """What `cov_wholes_here` leaves, with the whole itself replaced by a line that says it ran."""
     return _bash(
         'COV_DIR="$(mktemp -d)"; COV_PART_GATES=("slow 2"); '
         f"COV_FNS=({functions}); COV_RCS=(); "
@@ -292,7 +250,6 @@ def test_parts_kept_for_another_job_are_left_to_it() -> None:
 
 
 def test_a_part_whose_whole_nothing_takes_fails() -> None:
-    """One shard run by hand: its part passes on any figure, so it must not read as the gate."""
     rcs, said = _wholes("_cov_slow_2 _cov_other", "")
     assert rcs == "rcs=1 0"
     assert "only 1 of the 2 parts of the slow gate ran here" in said
@@ -302,7 +259,6 @@ def test_a_part_whose_whole_nothing_takes_fails() -> None:
 def test_a_gate_asked_for_live_is_printed_as_it_runs_and_kept_the_same(
     live: str, said: list[str]
 ) -> None:
-    """A job cut at its time limit shows what the gate had printed; the exit code is the gate's."""
     printed = _bash(
         'COV_DIR="$(mktemp -d)"; COV_FNS=(gate); COV_LABELS=("a gate"); '
         f"COV_LIVE={live}; gate() {{ echo one; echo two >&2; return 3; }}; _cov_gate_worker 0; "
@@ -331,7 +287,6 @@ def test_the_suite_keeps_each_shards_parts_and_one_job_takes_the_whole() -> None
 
 
 def test_a_shard_that_runs_out_still_keeps_what_its_finished_gates_left() -> None:
-    """A step that runs out fails and the steps after it run; a job that runs out keeps nothing."""
     job = yaml.safe_load(SUITE.read_text(encoding="utf-8"))["jobs"]["coverage"]
     steps = job["steps"]
     (gates,) = [one for one in steps if "coverage_gates.sh --shard" in str(one.get("run"))]

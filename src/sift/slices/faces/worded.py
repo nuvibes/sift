@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces decisions' lines on the record, worded when shown (`kernel.workbench.Recorded`).
-
-Older titles are read back strictly for the facts only they hold (`_MATCHED_ONE`, `_GROUP`); the
-person, the files and the counts come from the payload.
-"""
 
 from __future__ import annotations
 
@@ -12,21 +7,13 @@ import re
 from sift.kernel.access.sentences import counted_faces
 from sift.kernel.workbench import DOER, Named, Piece, Recorded, Worded
 
-#: "Sift named <name> here, 75% sure": one match on one file.
 _MATCHED_ONE = re.compile(r"Sift named .+ here, (?P<sure>\d{1,3})% sure")
-#: "Sift named 14 more faces as <name>, between 56% and 63% sure": a re-match's run.
 _MATCHED_RANGE = re.compile(
     r"Sift named [\d,]+ more faces? as .+, between (?P<low>\d{1,3})% and (?P<high>\d{1,3})% sure"
 )
-#: "Sift matched 344 more faces to <name>": a re-match's run, before it said how sure.
 _MATCHED_MORE = re.compile(r"Sift matched [\d,]+ more faces? to .+")
-#: A No about one face in an older version's words, whose line under it said "They were".
 _REFUSED_ONE = re.compile(r"You said 1 face are not .+")
-#: Every other face decision, by the title its writer gave it: `{n}` is what the title counted and
-#: `PERSON` the person, said by name with a way to the page. An older version's shape stands beside
-#: today's; `{held}` is the faces the payload holds. "You agreed with 207 matches for" and "1 face are not" are older words.
 _PERSON = object()
-#: The one file a scan's decision is about.
 _FILE = object()
 _BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
     (re.compile(shape), said)
@@ -85,14 +72,12 @@ _BY_TITLE: tuple[tuple[re.Pattern[str], tuple[object, ...]], ...] = tuple(
         ),
     )
 )
-#: "A group of 90 faces set aside", "discarded", "put back" or "restored", and "A group set aside".
 _GROUP = re.compile(
     r"A group(?: of (?P<faces>[\d,]+) faces?)? (?P<act>set aside|discarded|put back|restored)"
 )
 
 
 def ignored_said(recorded: Recorded) -> Worded | None:
-    """A group of faces discarded, or brought back. None where the title is not one it wrote."""
     held = recorded.held()
     pile_id = held.get("pile_id")
     found = _GROUP.fullmatch(recorded.title.strip())
@@ -109,13 +94,11 @@ def ignored_said(recorded: Recorded) -> Worded | None:
 
 
 def _first_file(recorded: Recorded) -> Piece:
-    """The file a decision is about, or nothing said where it names none."""
     files = (one for one in recorded.subjects if one.kind == "asset")
     return next((Named(kind="asset", id=one.id, recorded=one.name) for one in files), "")
 
 
 def identified_said(recorded: Recorded) -> Worded | None:
-    """A match Sift made, or a run of them somebody confirmed, as the act it was."""
     held = recorded.held()
     person_id = held.get("person_id")
     tracks = held.get("track_ids")

@@ -1,4 +1,3 @@
-/* The Sift Downloads folder proposed when a library gains its first folder. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -88,7 +87,6 @@ async function settle() {
 	flushSync();
 }
 
-/** Draw on a library with no folders, then add its first one. */
 async function firstFolderAdded() {
 	library.roots = [];
 	host = document.createElement('div');
@@ -148,7 +146,6 @@ it('proposes nothing where a default folder is already set', async () => {
 	expect(buttonSaying('Create this folder')).toBeUndefined();
 });
 
-/* A library that already had a folder when the screen opened is not the first-run moment. */
 it('proposes nothing on a library that already had a folder', async () => {
 	library.roots = [ROOT];
 	library.folders = [TOP];
@@ -160,7 +157,6 @@ it('proposes nothing on a library that already had a folder', async () => {
 	expect(buttonSaying('Create this folder')).toBeUndefined();
 });
 
-/* The server writes a marker where the profile folder's name is hidden. */
 it('draws a hidden profile folder as the blur, never as the marker word', async () => {
 	library.roots = [];
 	host = document.createElement('div');

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Settings > Updates: which programs do the fetching, and which version of each. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -17,8 +16,6 @@
 	type Row = Tool | Unread;
 	type Release = components['schemas']['DownloadToolRelease'];
 
-	/* What each one is for, in a line. Keyed by the server's key so a tool the server adds later
-	 * still draws (with no sentence) rather than not at all. */
 	const PURPOSE: Record<string, string> = COPY.purpose;
 
 	let tools = $state<Tool[] | null>(null);
@@ -38,11 +35,8 @@
 	}
 
 	onMount(() => void readTools());
-	/* A tool is fetched or updated by a job, and a job that ends rings the jobs bell: the
-	   versions on this pane follow it rather than waiting for the pane to be opened again. */
 	whenChanged(jobChanges, () => void readTools());
 
-	/* The programs before they are read: each one's key, which is its name, and nothing else. */
 	const UNREAD: Unread[] = Object.keys(PURPOSE).map((key) => ({ key, name: key, unread: true }));
 
 	function label(tool: Row): string {
@@ -81,7 +75,6 @@
 		}
 	}
 
-	/* What pressing the button found, as one sentence. Null until it has been pressed. */
 	const found = $derived.by((): string | null => {
 		if (checkFailed) return faultOr(failure, COPY.cannotCheck);
 		if (release === null) return null;
@@ -111,9 +104,6 @@
 	{#if unreadable}
 		<FactRow label={COPY.name} fact={COPY.cannotAsk} />
 	{:else}
-		<!-- Each program's name and what it is for are known before the read: they stand for real,
-		     in the rows they keep, and only the version is on its way. The check is whole, and
-		     the same press before the answer and after it. -->
 		<HeldRoom what="updates.tools" waiting={tools === null}>
 			<div class="rows" aria-busy={tools === null ? 'true' : undefined}>
 				{#each tools ?? UNREAD as tool (tool.key)}
@@ -131,7 +121,6 @@
 </SettingGroup>
 
 <style>
-	/* The rows are the group's own: this only says they are being read. */
 	.rows {
 		display: contents;
 	}

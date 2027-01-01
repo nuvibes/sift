@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library whose numbers do not fit in memory whole is ranked from a copy a quarter the size,
-the nearest rows read again so their distances and their order are the exact ones."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ SMALL = small_row_bytes(DIMENSION)
 
 
 def described_like(count: int, seed: int = 3) -> npt.NDArray[np.float32]:
-    """Unit vectors in clusters around one shared direction, as pictures are described."""
     pick = np.random.default_rng(seed)
     clusters = pick.standard_normal((40, DIMENSION)) * 0.8
     points = (
@@ -41,7 +38,6 @@ def described_like(count: int, seed: int = 3) -> npt.NDArray[np.float32]:
 
 
 def both(vectors: npt.NDArray[np.float32]) -> tuple[Rows, SmallRows]:
-    """The same descriptions held whole and small, two rows to a file."""
     held = (
         Rows(revision=REVISION, generation=0, width=DIMENSION),
         SmallRows(revision=REVISION, generation=0, width=DIMENSION),
@@ -64,11 +60,9 @@ async def store(temp_db: Database) -> VectorStore:
 
 
 async def filled(store: VectorStore, count: int) -> npt.NDArray[np.float32]:
-    """`count` files of one frame each, with room for them small and not whole."""
     vectors = described_like(count)
     for n, vector in enumerate(vectors):
         await store.put(f"file{n:04d}", [(n, vector.tolist())], revision=REVISION)
-    # The files' count is kept by the records, which this fixture has none of.
     async with store._database.write() as connection:
         await connection.execute("UPDATE semantic_counts SET files = ?", (count,))
     store.keep_within((2 * count * SMALL + SMALL) * machinery.MEMORY_SHARE)
@@ -76,7 +70,6 @@ async def filled(store: VectorStore, count: int) -> npt.NDArray[np.float32]:
 
 
 async def small_and_whole(store: VectorStore) -> None:
-    """Both copies read, each of them small."""
     await store.start_copies(REVISION)
     copies: tuple[Kept, Kept] = (frames_kept_for(store._database), kept_for(store._database))
     for copy in copies:
@@ -89,9 +82,6 @@ def exact(vectors: npt.NDArray[np.float32], asked: npt.NDArray[np.float32]) -> l
     return [int(n) for n in np.argsort(far, kind="stable")]
 
 
-# --- how near a rough ranking comes ------------------------------------------------------------
-
-
 def test_a_rough_ranking_holds_the_exact_page_at_the_depth_it_is_taken() -> None:
     vectors = described_like(20_000)
     whole, small = both(vectors)
@@ -99,7 +89,6 @@ def test_a_rough_ranking_holds_the_exact_page_at_the_depth_it_is_taken() -> None
     shared = vectors.mean(axis=0)
     share = {100: 0.0, 1600: 0.0}
     for _ in range(40):
-        # A phrase: a little of what one picture shows, the rest a direction of its own.
         own = pick.standard_normal(DIMENSION)
         asked = 0.3 * (vectors[pick.integers(len(vectors))] - shared)
         asked = (asked + own / np.linalg.norm(own)).astype(np.float32)
@@ -146,9 +135,6 @@ def test_a_small_row_added_alone_or_moved_is_held_as_the_rest() -> None:
 
     assert small.vectors.dtype == np.int8 and small.size == 5
     assert small.ranking(vectors[5], 1).near[0][:2] == ("file5", 5)
-
-
-# --- through the store -------------------------------------------------------------------------
 
 
 async def test_a_small_copy_answers_with_the_exact_distances_in_the_exact_order(
@@ -209,8 +195,6 @@ async def test_a_row_gone_or_written_for_another_file_since_the_ranking_is_left_
 async def test_a_viewers_files_alone_are_read_again(
     store: VectorStore, monkeypatch: pytest.MonkeyPatch, shown: int | None
 ) -> None:
-    """Whether the viewer's files are found in one ranking of every file or ranked by themselves,
-    the numbers of a file they may not see are never read."""
     monkeypatch.setattr(kept_small, "LEAST_DEEP", 3)
     vectors = await filled(store, 60)
     await small_and_whole(store)
@@ -261,15 +245,11 @@ async def test_a_viewer_shown_none_of_the_index_is_answered_without_a_read(
     )
 
 
-# --- the room each form takes ------------------------------------------------------------------
-
-
 def test_a_copy_that_fits_only_small_leaves_the_next_what_it_does_not_take() -> None:
     allowance = Allowance()
     allowance.budget = 1000
     counted = {"files": 3, "frames": 20}
 
-    # Whole would be 2000, small is 600.
     assert allowance.room("files", counted, 100, 30) == 400
     assert allowance.room("files", {"files": 3, "frames": 6}, 100, 30) == 400
     assert allowance.room("files", {"files": 3, "frames": 60}, 100, 30) == 1000
@@ -285,9 +265,6 @@ async def test_the_numbers_are_held_whole_wherever_they_fit(store: VectorStore) 
     assert type(frames._held) is Rows
 
 
-# --- the guard: a small copy reads the same of the database at any size ------------------------
-
-
 @pytest.fixture
 def hearing() -> Iterator[list[StatementRun]]:
     heard: list[StatementRun] = []
@@ -299,7 +276,6 @@ def hearing() -> Iterator[list[StatementRun]]:
 
 
 async def _asked_at(size: int, tmp_path: Path, heard: list[StatementRun]) -> tuple[int, int]:
-    """The steps one search costs from the small copy, and from the vector table."""
     database = Database(tmp_path / f"small{size}.sqlite3")
     await database.connect()
     try:
@@ -326,5 +302,4 @@ async def test_a_search_from_a_small_copy_costs_the_database_the_same_at_any_siz
     few, _ = await _asked_at(80, tmp_path, hearing)
     many, _ = await _asked_at(400, tmp_path, hearing)
 
-    # Sixty rows read again by key: a few steps each, whatever the index holds.
     assert few == many and many <= math.ceil(40 * kept_small.DEEPER) * 20

@@ -1,21 +1,7 @@
-// The lengths a component writes as a number, and the ones that are drawn to size.
-//
-// `check_design_fence.js` counts a literal length or size where a token could stand. Some are not
-// spacing at all: a picture's own height, a drawn handle, where one list starts to scroll. Each of
-// those is named in `DRAWN_TO_SIZE` with its reason, and only what is not named is counted.
-//
-// A name is a file, a selector and the declaration as written, so a changed number is asked about
-// again. One name covers one declaration, and a name that meets nothing fails the gate.
-// Driven by `src/lib/build/drawn-to-size-gate.test.ts`.
-
 /** @typedef {{ selector: string, declaration: string }} Literal */
 /** @typedef {{ where: string, selector: string, sizes: string[], why: string }} Drawn */
 
-/**
- * A token that happens to have the same value is not a reason to use it: a token is right where it
- * NAMES the thing. A width that follows a chip's height moves when somebody changes the chip.
- *
- * @type {readonly Drawn[]}
+/** @type {readonly Drawn[]}
  */
 export const DRAWN_TO_SIZE = [
 	{
@@ -334,10 +320,7 @@ const SIZE =
 /** @param {string} text */
 const oneLine = (text) => text.trim().replace(/\s+/g, ' ');
 
-/**
- * Every match of `shape` in a stylesheet, as the rule it stands in and the declaration it is in.
- *
- * @param {string} sheet
+/** @param {string} sheet
  * @param {RegExp} shape
  * @returns {Literal[]}
  */
@@ -355,21 +338,11 @@ function literalsIn(sheet, shape) {
 	});
 }
 
-/**
- * The literal lengths in a stylesheet (radius, shadow, gap, padding, margin, font-size).
- *
- * @param {string} sheet its comments blanked
+/** @param {string} sheet its comments blanked
  */
 export const lengthsIn = (sheet) => literalsIn(sheet, LENGTH);
 
-/**
- * The literal heights and widths in a stylesheet.
- *
- * A media or container query's condition (`@media (max-width: 767px)`) is a breakpoint, not a size
- * on a component: it is taken out first. So is the whole pixel a `round()` steps by, which is how a
- * size is rounded and not a size.
- *
- * @param {string} sheet its comments blanked
+/** @param {string} sheet its comments blanked
  */
 export const sizesIn = (sheet) =>
 	literalsIn(
@@ -382,10 +355,7 @@ export const sizesIn = (sheet) =>
 /** @param {string} where @param {string} selector @param {string} declaration */
 const nameOf = (where, selector, declaration) => `${where} | ${selector} | ${declaration}`;
 
-/**
- * What is left of `found` once the names in `drawn` are taken off, each at most once.
- *
- * @param {string} where the file, as the gates print it
+/** @param {string} where the file, as the gates print it
  * @param {Literal[]} found
  * @param {Set<string>} met collects the names that were met, over every file of a run
  * @param {readonly Drawn[]} [drawn]
@@ -405,10 +375,7 @@ export function notNamed(where, found, met, drawn = DRAWN_TO_SIZE) {
 	});
 }
 
-/**
- * The names no declaration answered to: a thing since moved, resized or taken away.
- *
- * @param {Set<string>} met
+/** @param {Set<string>} met
  * @param {readonly Drawn[]} [drawn]
  * @returns {string[]}
  */

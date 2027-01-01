@@ -1,6 +1,3 @@
-/* The General pane: the two confirmations, a change that did not take, and where a link to a row
- * this window does not draw is sent instead. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { deleteConfirmationSkipped, forgetDeleteConfirmation } from '$lib/shell/remembered.svelte';
@@ -10,7 +7,6 @@ import { revealSetting, ROW_NOT_FOUND } from './settings-anchor.svelte';
 
 const mocks = vi.hoisted(() => ({
 	session: { isAdmin: false },
-	/* What this window's shell can do: nothing, as in a browser, until a test says otherwise. */
 	shell: { device: false, setup: false, restart: false },
 	chipSkipped: false,
 	restartApp: vi.fn(),
@@ -52,7 +48,6 @@ vi.mock('$lib/desktop/server-shell', async (original) => ({
 	setServerStartsWithWindows: mocks.setServerStarts,
 	thisDevice: async () => null
 }));
-/* The rows with their own test files, a name each. */
 vi.mock('./DatabaseSwitcher.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));

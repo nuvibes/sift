@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Two rules of the menu's shape that no rendered test can see. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,8 +16,6 @@ describe('the menu row', () => {
 	});
 });
 
-/* A chooser of menu rows that opens from a control stands in the MENU's box, not a plain
- * panel's. */
 describe('the menu shape of a popover', () => {
 	const read = (path: string) => readFileSync(resolve(path), 'utf8');
 

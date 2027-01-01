@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The refresh behind the start counts a table at a time: a write asked for while it runs waits
-for one table, never for all of them."""
 
 from __future__ import annotations
 
@@ -49,7 +47,6 @@ async def test_a_write_asked_for_during_the_refresh_waits_for_one_table(
             turns.append("table")
             if not pressing:
                 pressing.append(asyncio.create_task(press(), context=Context()))
-                # A turn of the loop, so the press is queued for the writer before it is let go.
                 await asyncio.sleep(0)
                 await asyncio.sleep(0)
             yield connection

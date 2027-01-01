@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An accent on grounds no shipped base has: where a floor cannot be met, the closest is worn. */
 import { expect, it } from 'vitest';
 
 import { accentFamily, contrast } from './accent';
 
-/** A gray or a colour from its channels, 0..255. */
 const hex = (...channels: number[]) =>
 	'#' + channels.map((one) => one.toString(16).padStart(2, '0')).join('');
 const gray = (level: number) => hex(level, level, level);

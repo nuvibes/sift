@@ -1,11 +1,8 @@
 <script lang="ts">
-	/* What Restricted means, how to share one file from a restricted folder, and that a guest is one
-	 * person: under the lists on a wide window, folded away on a phone. */
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
 	import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 
 	interface Props {
-		/** What the panel is open on, in words. */
 		subject: string;
 		several: boolean;
 		folded?: boolean;
@@ -32,7 +29,6 @@
 {/if}
 
 <style>
-	/* The fold's press reaches past its line, and the reach is the sheet's to hold. */
 	.folded {
 		padding-block-end: var(--space-4);
 	}

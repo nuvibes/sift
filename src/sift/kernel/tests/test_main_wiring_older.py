@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What has the files a task never got to looked for, and which tasks begin on them by themselves."""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ pytestmark = pytest.mark.anyio
 async def test_what_starts_a_task_by_itself_has_the_older_files_looked_for(
     key: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A When, the old switch it was, or a feature turned on."""
     react, parts = _capture_settings_reaction(monkeypatch, _Hub(**{key: True}))
 
     await react({key})
@@ -62,7 +60,6 @@ async def test_a_start_has_the_older_files_looked_for_after_all_it_owes(tmp_path
 
 
 async def test_a_run_nobody_pressed_is_counted_ahead_over_the_library() -> None:
-    """It names every folder for its own figures; a count over them would be one more to keep."""
     payload = {"products": ["previews"], "roots": ["r1", "r2"], "older": True}
     assert work_ahead._asked_for([payload]) == (["previews"], None)
 
@@ -71,7 +68,6 @@ async def test_a_run_nobody_pressed_is_counted_ahead_over_the_library() -> None:
 async def test_only_as_files_are_imported_begins_a_task_by_itself(
     when: str, begins: bool, clean_handlers: None
 ) -> None:
-    """And a download of models that ends has the older files looked for."""
     heard: dict[str, Any] = {}
     asked: list[str] = []
 

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a file is read and written when a stash-box recognises one.
-
-The Site, the people and the tags are rows elsewhere, reached through narrow shapes the wiring
-builds, so creating them is permission handed in. The word index is told so an imported title can be
-found.
-"""
 
 from __future__ import annotations
 
@@ -22,16 +16,12 @@ from sift.kernel.text import stripped_or_none
 
 log = get_logger(__name__)
 
-#: The word in `source` for anything a stash-box put on a file; the match row says which box.
 IMPORTED = "stash_box"
 
-#: The importable plain columns of a file, read by `current`; `write` names each beside its setter.
 COLUMNS = ("title", "release_date", "details", "production_date", "site_code", "music")
 
 
 class AssetWriter:
-    """Reads and writes one file, for whoever is applying a stash-box's answer."""
-
     subject = Subject.ASSET
 
     def __init__(
@@ -45,23 +35,15 @@ class AssetWriter:
         studio_account: Callable[[str], Awaitable[Mapping[str, str] | None]] | None = None,
         source: str = IMPORTED,
     ) -> None:
-        #: The word every row it files carries: a box's, or a Stash library's (`filing_as`).
         self._source = source
         self._content = content
         self._filing = filing
         self._naming = naming
         self._reindex = reindex
-        # Told once a write put people on a file, for the face question the wiring knows about.
         self._people_filed = people_filed
-        # The username a studio was read as, by name, or None for a Site. See `_studio_read`.
         self._studio_account = studio_account
 
     async def current(self, local_id: str) -> Mapping[str, object]:
-        """What Sift holds about this file that a stash-box could also have an opinion on.
-
-        Every importable field, or an offer would overwrite a held value without being called a
-        conflict.
-        """
         asset = await self._content.get(local_id)
         held: dict[str, object] = {}
         if asset is not None:
@@ -79,9 +61,6 @@ class AssetWriter:
         return held
 
     async def missing(self, values: Mapping[str, object]) -> tuple[Missing, ...]:
-        """The people, tags and sites in this answer that do not exist in this library yet, each by
-        kind.
-        """
         values = await self._studio_read(values)
         unknown: list[Missing] = []
         for name in _names(values.get("people")):
@@ -93,7 +72,6 @@ class AssetWriter:
         site = stripped_or_none(values.get("site"))
         if site and await self._naming.site_named(site, creating=False) is None:
             unknown.append(Missing(name=site, kind=Subject.SITE.value))
-        # A creator's username needs only its Site: the username is made with the filing.
         for entry in _accounts(values.get("accounts")):
             if await self._naming.site_named(entry["site"], creating=False) is None:
                 unknown.append(Missing(name=entry["site"], kind=Subject.SITE.value))
@@ -102,25 +80,15 @@ class AssetWriter:
     async def write(
         self, local_id: str, values: Mapping[str, object], *, creating: Creating, actor: Actor
     ) -> Mapping[str, int]:
-        """Write the fields a plan decided on, and nothing else. Answers with what it wrote.
-
-        `creating` is asked per name. The answer is the keys something landed for, and how many rows
-        each list field ends with.
-        """
-        # `actor` records no event here: each setter is part of one Save, whose event is
-        # `browse.set_record`'s. The box is written on every row it files.
         box = actor.id if actor.kind == ACTOR_BOX and self._source == IMPORTED else None
         values = await self._studio_read(values)
         written = await self._write_columns(local_id, values)
 
-        # The whole list, replaced: right only because the plan merged it with what was there.
         links = _names(values.get("links"))
         if links:
             await self._content.set_links(local_id, links)
-            # How many the file ends up with.
             written["links"] = len(links)
 
-        # The people first, then which of them made it, from the ids the first resolved.
         attributed = await self._attribute(local_id, values, creating=creating, box=box)
         if attributed:
             written["people"] = len(attributed)
@@ -139,14 +107,11 @@ class AssetWriter:
         if filed:
             written["accounts"] = filed
 
-        # Once, after the writes.
         await self._reindex.touched(local_id)
         log.info("enrich.file.written", fields=sorted(written))
         return written
 
     async def _write_columns(self, local_id: str, values: Mapping[str, object]) -> dict[str, int]:
-        """The plain columns of `write`, each one a key in the answer when it landed."""
-        # Six columns, each named beside its setter, so a renamed setter cannot go unnoticed.
         written: dict[str, int] = {}
         title = stripped_or_none(values.get("title"))
         if title is not None:
@@ -168,7 +133,6 @@ class AssetWriter:
         if code is not None:
             await self._content.set_site_code(local_id, code)
             written["site_code"] = 1
-        # `music` is importable too, so a box's track never silently replaces one somebody typed.
         track = stripped_or_none(values.get("music"))
         if track is not None:
             await self._content.set_music(local_id, track)
@@ -176,7 +140,6 @@ class AssetWriter:
         return written
 
     async def read_as_written(self, values: Mapping[str, object]) -> Mapping[str, object]:
-        """An answer's fields the way `write` reads them, for a take-back to compare against."""
         return await self._studio_read(values)
 
     async def take_back_fields(
@@ -186,9 +149,6 @@ class AssetWriter:
         *,
         still_said: Sequence[Mapping[str, object]] = (),
     ) -> tuple[dict[str, object], list[str]]:
-        """Clear the columns and drop the addresses one answer wrote, while they still hold its value
-        and no other standing answer says it. Answers with what came off, for `put_back_fields`.
-        """
         asset = await self._content.get(local_id)
         if asset is None:
             return {}, []
@@ -224,7 +184,6 @@ class AssetWriter:
     async def put_back_fields(
         self, local_id: str, fields: Mapping[str, object], links: Sequence[str]
     ) -> int:
-        """Undo `take_back_fields` where the columns are still empty; how many changed."""
         asset = await self._content.get(local_id)
         if asset is None:
             return 0
@@ -254,9 +213,6 @@ class AssetWriter:
         return put
 
     async def _studio_read(self, values: Mapping[str, object]) -> Mapping[str, object]:
-        """The answer with a studio read as her username filed under it instead, so the Site is not
-        made again.
-        """
         site = stripped_or_none(values.get("site"))
         if not site or self._studio_account is None:
             return values
@@ -275,9 +231,6 @@ class AssetWriter:
         creating: Creating,
         box: str | None = None,
     ) -> dict[str, str]:
-        """Put the people this answer names on the file; who landed, by folded name, for
-        `_mark_creator`.
-        """
         put: dict[str, str] = {}
         for name in _names(values.get("people")):
             person_id = await self._naming.person_named(
@@ -289,11 +242,6 @@ class AssetWriter:
         return put
 
     async def _mark_creator(self, values: Mapping[str, object], attributed: dict[str, str]) -> bool:
-        """Mark the one of these people the answer's `creator` field says made it; False when there is
-        none.
-
-        Only somebody already attributed can be marked; the wrong person is never a fallback.
-        """
         creator = stripped_or_none(values.get("creator"))
         if creator is None:
             return False
@@ -311,7 +259,6 @@ class AssetWriter:
         creating: Creating,
         box: str | None = None,
     ) -> int:
-        """Put the words this answer names on the file. How many landed; nought when none did."""
         put = 0
         for name in _names(values.get("tags")):
             tag_id = await self._naming.tag_named(
@@ -330,11 +277,6 @@ class AssetWriter:
         creating: Creating,
         box: str | None = None,
     ) -> bool:
-        """File this file under the site the answer names, looked up and created only with permission.
-
-        The filing is marked by `source`, so it can be counted and taken back. False when neither
-        happened.
-        """
         site = stripped_or_none(values.get("site"))
         if not site:
             return False
@@ -357,10 +299,6 @@ class AssetWriter:
         creating: Creating,
         box: str | None = None,
     ) -> int:
-        """File this file under the usernames the answer names. How many filings are new.
-
-        The username is said to be the one person attributed, where there is exactly one.
-        """
         owners = set(attributed.values())
         person_id = next(iter(owners)) if len(owners) == 1 else None
         filed = 0
@@ -388,7 +326,6 @@ class AssetWriter:
 
 
 def filing_as(enricher: Enricher, source: str) -> Enricher:
-    """These writers, filing under a Stash import's own word, which a box's take-back cannot reach."""
     found = file_writer(enricher)
     if found is None:
         return enricher
@@ -398,7 +335,6 @@ def filing_as(enricher: Enricher, source: str) -> Enricher:
 
 
 def file_writer(enricher: object) -> AssetWriter | None:
-    """The file's writer an enrichment holds, or None where this process has none."""
     writers = getattr(enricher, "writers", None)
     found = writers.get(Subject.ASSET) if isinstance(writers, Mapping) else None
     return found if isinstance(found, AssetWriter) else None
@@ -407,11 +343,6 @@ def file_writer(enricher: object) -> AssetWriter | None:
 async def record_who_invented(
     naming: Naming, *, invented: Iterable[tuple[str, str]], box_id: str
 ) -> list[Invented]:
-    """Write down that THIS box made these rows, having just applied its answer. Answers with them.
-
-    Created cannot be recovered later, so it is said at the moment it happens; `invented` is what
-    the caller was allowed to create. A name that resolves to nothing is skipped.
-    """
     made: list[Invented] = []
     for kind, name in invented:
         if kind == Subject.PERSON.value:
@@ -420,7 +351,7 @@ async def record_who_invented(
             local_id = await naming.site_named(name, creating=False)
         elif kind == Subject.TAG.value:
             local_id = await naming.tag_named(name, creating=False)
-        else:  # pragma: no cover (`Missing` carries one of the three and nothing else)
+        else:  # pragma: no cover
             continue
         if local_id is not None:
             await naming.mark_created_by_box(kind, local_id, box_id)
@@ -430,8 +361,6 @@ async def record_who_invented(
 
 @dataclass(frozen=True, slots=True)
 class Invented:
-    """One row an answer made, by the name it was made under and the id it now has."""
-
     kind: str
     name: str
     local_id: str
@@ -439,8 +368,6 @@ class Invented:
 
 @dataclass(frozen=True, slots=True)
 class ToLink:
-    """One row to link to the box that named it, by that box's own id for it."""
-
     subject: Subject
     local_id: str
     box_id: str
@@ -448,10 +375,6 @@ class ToLink:
 
 
 def linkable(made: Iterable[Invented], record: FoundRecord, box_id: str) -> list[ToLink]:
-    """The rows just invented that this answer gave the box's own id for, ready to be linked.
-
-    People and sites only: a tag has no picture for a link to bring.
-    """
     wanted: list[ToLink] = []
     for one in made:
         if one.kind not in (Subject.PERSON.value, Subject.SITE.value):
@@ -476,7 +399,6 @@ def _names(value: object) -> list[str]:
 
 
 def _accounts(value: object) -> list[dict[str, str]]:
-    """The username entries in a value that name both a Site and a username; the rest are dropped."""
     out: list[dict[str, str]] = []
     for one in value if isinstance(value, (list, tuple)) else ():
         if not isinstance(one, Mapping):

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Telling open connections what moved, and never telling them anything that did not happen.
-
-A change is announced only once it has landed, and only to the users the write itself resolved: a
-message with no payload still says that something exists.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +44,6 @@ async def database(tmp_path: Path) -> AsyncIterator[Database]:
 
 @pytest.fixture
 def bus() -> Iterator[ChangeBus]:
-    """A bus this process announces to, removed afterwards: the handle is one per process."""
     made = ChangeBus()
     changes.listens(made)
     yield made
@@ -60,12 +54,7 @@ def _guest() -> Audience:
     return Audience(frozenset({"guest"}))
 
 
-# --- who is told
-
-
 def test_only_the_users_a_change_moved_are_told(bus: ChangeBus) -> None:
-    """Only the users a change moved are told: telling a connection about a person it may not see
-    says the person exists, so the audience arrives decided by the write."""
     told = bus.subscribe("guest")
     not_told = bus.subscribe("bystander")
 
@@ -76,7 +65,6 @@ def test_only_the_users_a_change_moved_are_told(bus: ChangeBus) -> None:
 
 
 def test_every_connection_of_one_user_is_told(bus: ChangeBus) -> None:
-    """Every connection of one user is told."""
     one = bus.subscribe("guest")
     two = bus.subscribe("guest")
 
@@ -87,7 +75,6 @@ def test_every_connection_of_one_user_is_told(bus: ChangeBus) -> None:
 
 
 def test_taking_what_is_waiting_clears_it(bus: ChangeBus) -> None:
-    """Taking what is waiting clears it, or an idle connection hears one change for ever."""
     waiting = bus.subscribe("guest")
     bus.publish(_guest(), About.LIBRARY)
 
@@ -96,8 +83,6 @@ def test_taking_what_is_waiting_clears_it(bus: ChangeBus) -> None:
 
 
 def test_a_thousand_changes_in_one_beat_are_one_message(bus: ChangeBus) -> None:
-    """Many changes in one beat are one message: a word, not rows, and the screen re-reads its
-    page."""
     waiting = bus.subscribe("guest")
     for _ in range(1000):
         bus.publish(_guest(), About.LIBRARY)
@@ -106,18 +91,13 @@ def test_a_thousand_changes_in_one_beat_are_one_message(bus: ChangeBus) -> None:
 
 
 def test_an_empty_audience_tells_nobody(bus: ChangeBus) -> None:
-    """An empty audience tells nobody."""
     waiting = bus.subscribe("guest")
     bus.publish(NOBODY, About.LIBRARY)
 
     assert waiting.take(as_admin=True).about == ()
 
 
-# --- where the stream of announcements stands
-
-
 def test_the_mark_moves_when_anything_is_announced(bus: ChangeBus) -> None:
-    """The mark moves for a publish, not a subscribe: it answers "has anything been announced"."""
     before = bus.mark
     bus.subscribe("guest")
 
@@ -129,8 +109,6 @@ def test_the_mark_moves_when_anything_is_announced(bus: ChangeBus) -> None:
 
 
 def test_the_mark_moves_for_a_change_reaching_nobody(bus: ChangeBus) -> None:
-    """The mark is counted at the publish, so it moves for a change reaching nobody connected: that
-    user's next browser must find out."""
     before = bus.mark
 
     bus.publish(NOBODY, About.LIBRARY)
@@ -139,7 +117,6 @@ def test_the_mark_moves_for_a_change_reaching_nobody(bus: ChangeBus) -> None:
 
 
 def test_the_mark_moves_when_an_opinion_is_carried(bus: ChangeBus) -> None:
-    """The mark moves when an opinion is carried, the separate way in."""
     before = bus.mark
 
     bus.publish_opinion("guest", _opinion())
@@ -148,15 +125,10 @@ def test_the_mark_moves_when_an_opinion_is_carried(bus: ChangeBus) -> None:
 
 
 def test_the_mark_never_says_a_number_on_its_own(bus: ChangeBus) -> None:
-    """The mark names the application's run as well as the count, so a restart is never read as
-    "nothing moved"."""
     fresh = ChangeBus()
 
     assert bus.mark != fresh.mark
     assert ":" in bus.mark, "the mark carries no sign of which run of the application counted it"
-
-
-# --- who is connected
 
 
 def test_a_released_connection_is_forgotten(bus: ChangeBus) -> None:
@@ -170,7 +142,6 @@ def test_a_released_connection_is_forgotten(bus: ChangeBus) -> None:
 
 
 def test_releasing_the_last_connection_drops_the_user_entirely(bus: ChangeBus) -> None:
-    """The last connection released drops the user entirely."""
     bus.release(bus.subscribe("guest"))
 
     assert bus._by_user == {}
@@ -188,7 +159,6 @@ def test_releasing_one_of_two_leaves_the_other(bus: ChangeBus) -> None:
 
 
 def test_releasing_twice_is_not_an_error(bus: ChangeBus) -> None:
-    """Releasing twice is no error: a socket closes in more than one way."""
     waiting = bus.subscribe("guest")
     bus.release(waiting)
     bus.release(waiting)
@@ -206,16 +176,12 @@ def test_counting_connections_across_users(bus: ChangeBus) -> None:
     assert bus.open_connections() == 3
 
 
-# --- when it is told
-
-
 async def test_a_change_is_announced_once_it_has_landed(bus: ChangeBus, database: Database) -> None:
     waiting = bus.subscribe("guest")
 
     async with database.write() as connection:
         await connection.execute("INSERT INTO note (id) VALUES ('one')")
         announce(_guest(), About.LIBRARY)
-        # Still inside the transaction, so nobody has been told.
         assert waiting.take(as_admin=True).about == ()
 
     assert waiting.take(as_admin=True).about == (About.LIBRARY,)
@@ -224,7 +190,6 @@ async def test_a_change_is_announced_once_it_has_landed(bus: ChangeBus, database
 async def test_a_change_that_rolled_back_is_never_announced(
     bus: ChangeBus, database: Database
 ) -> None:
-    """A change is announced after the commit, so a rolled-back write is never re-read for."""
     waiting = bus.subscribe("guest")
 
     with pytest.raises(RuntimeError, match="deliberate"):
@@ -237,13 +202,11 @@ async def test_a_change_that_rolled_back_is_never_announced(
 
 
 async def test_announcing_outside_a_write_is_refused(bus: ChangeBus) -> None:
-    """Announcing outside a write is refused loudly: the caller believes it is inside one."""
     with pytest.raises(DatabaseError, match="outside a write"):
         announce(_guest(), About.LIBRARY)
 
 
 async def test_a_change_with_nobody_listening_is_harmless(database: Database) -> None:
-    """With no bus, a change is harmless."""
     changes.listens(None)
 
     async with database.write() as connection:
@@ -252,7 +215,6 @@ async def test_a_change_with_nobody_listening_is_harmless(database: Database) ->
 
 
 def test_the_current_mark_is_the_listening_bus_s_mark(bus: ChangeBus) -> None:
-    """The current mark is the listening bus's."""
     assert changes.current_mark() == bus.mark
 
     bus.publish(_guest(), About.LIBRARY)
@@ -261,7 +223,6 @@ def test_the_current_mark_is_the_listening_bus_s_mark(bus: ChangeBus) -> None:
 
 
 def test_with_nobody_listening_there_is_no_mark_at_all() -> None:
-    """With no bus there is no mark, so a reader keeps nothing."""
     changes.listens(None)
 
     assert changes.current_mark() is None
@@ -269,8 +230,6 @@ def test_with_nobody_listening_there_is_no_mark_at_all() -> None:
 
 
 def test_a_mark_of_some_subjects_moves_with_those_alone(bus: ChangeBus) -> None:
-    """A mark of some subjects moves with those alone, so a library answer survives the job queue
-    moving; a carried opinion is its own subject."""
     library = changes.mark_of({About.LIBRARY, About.OPINIONS})
     assert library == bus.mark_of([About.OPINIONS, About.LIBRARY]), "the same subjects, any order"
 
@@ -286,11 +245,7 @@ def test_a_mark_of_some_subjects_moves_with_those_alone(bus: ChangeBus) -> None:
     assert ChangeBus().mark_of({About.LIBRARY}) != bus.mark_of({About.LIBRARY}), "a run apart"
 
 
-# --- the audience
-
-
 def test_two_audiences_together_are_one() -> None:
-    """A write changing several things tells each user once."""
     both = Audience(frozenset({"guest"})) | Audience(frozenset({"admin", "guest"}))
 
     assert both.users == {"guest", "admin"}
@@ -301,11 +256,7 @@ def test_an_audience_says_whether_it_is_anybody() -> None:
     assert Audience(frozenset({"guest"}))
 
 
-# --- who may HEAR it, which is not the same as who it is for
-
-
 def test_a_subject_only_an_admin_may_hear_reaches_an_admin(bus: ChangeBus) -> None:
-    """An admin-only subject reaches an admin."""
     watching = bus.subscribe("admin")
 
     bus.publish(EVERY_ADMIN, About.JOBS)
@@ -314,8 +265,6 @@ def test_a_subject_only_an_admin_may_hear_reaches_an_admin(bus: ChangeBus) -> No
 
 
 def test_the_same_subject_is_withheld_from_a_guest(bus: ChangeBus) -> None:
-    """The same subject is withheld from a guest at the moment of sending: the connection re-reads
-    its user every beat, so a demotion takes effect on the next one."""
     watching = bus.subscribe("guest")
 
     bus.publish(EVERY_ADMIN, About.JOBS)
@@ -324,7 +273,6 @@ def test_the_same_subject_is_withheld_from_a_guest(bus: ChangeBus) -> None:
 
 
 def test_a_user_named_outright_is_told_whatever_its_role(bus: ChangeBus) -> None:
-    """A user named outright is told whatever its role."""
     watching = bus.subscribe("guest")
 
     bus.publish(_guest(), About.LIBRARY)
@@ -335,7 +283,6 @@ def test_a_user_named_outright_is_told_whatever_its_role(bus: ChangeBus) -> None
 def test_being_named_outright_survives_the_same_subject_arriving_admin_only(
     bus: ChangeBus,
 ) -> None:
-    """A named reading and an admins-only reading in one beat: the unconditional one wins."""
     watching = bus.subscribe("guest")
 
     bus.publish(EVERY_ADMIN, About.ARRIVALS)
@@ -356,9 +303,6 @@ def test_an_audience_widened_to_admins_reaches_both(bus: ChangeBus) -> None:
     assert stranger.take(as_admin=False).about == ()
 
 
-# --- what this user thinks of a file
-
-
 def _opinion(asset_id: str = "asset", *, views: int = 1) -> AssetOpinion:
     return AssetOpinion(
         asset_id=asset_id, favorite=True, rating=4, views=views, pinned=False, o_count=0
@@ -366,7 +310,6 @@ def _opinion(asset_id: str = "asset", *, views: int = 1) -> AssetOpinion:
 
 
 def test_an_opinion_reaches_this_users_other_screens(bus: ChangeBus) -> None:
-    """An opinion reaches this user's other screens without a fetch."""
     other_tab = bus.subscribe("guest")
 
     bus.publish_opinion("guest", _opinion())
@@ -378,7 +321,6 @@ def test_an_opinion_reaches_this_users_other_screens(bus: ChangeBus) -> None:
 
 
 def test_an_opinion_reaches_nobody_else(bus: ChangeBus) -> None:
-    """An opinion reaches nobody else."""
     somebody_else = bus.subscribe("admin")
 
     bus.publish_opinion("guest", _opinion())
@@ -387,7 +329,6 @@ def test_an_opinion_reaches_nobody_else(bus: ChangeBus) -> None:
 
 
 def test_more_opinions_than_a_message_carries_says_so(bus: ChangeBus) -> None:
-    """Past what a message carries it says so, and the screen re-reads its page."""
     watching = bus.subscribe("guest")
 
     for index in range(MAX_OPINIONS_PER_BEAT + 5):
@@ -406,9 +347,6 @@ def test_under_the_cap_nothing_claims_there_was_more(bus: ChangeBus) -> None:
     assert not watching.take(as_admin=False).more_opinions
 
 
-# --- a command from this user's phone
-
-
 def _command(command_id: str) -> RemoteCommand:
     return RemoteCommand(id=command_id, screen="player", action=RemoteAction.PLAY_PAUSE, value=1.0)
 
@@ -416,7 +354,6 @@ def _command(command_id: str) -> RemoteCommand:
 def test_a_command_reaches_only_its_users_screens_and_leaves_the_mark_alone(
     bus: ChangeBus,
 ) -> None:
-    """A command does not move the mark, or a reconnect would replay it."""
     tab, other_tab = bus.subscribe("guest"), bus.subscribe("guest")
     somebody_else = bus.subscribe("admin")
     before = bus.mark
@@ -463,9 +400,6 @@ def test_past_the_cap_the_oldest_commands_go(bus: ChangeBus) -> None:
     assert tab.wake.is_set() is False, "taking clears the wake"
 
 
-# --- a write that says what it did
-
-
 async def test_a_write_that_moved_a_row_is_announced(bus: ChangeBus, database: Database) -> None:
     watching = bus.subscribe("guest")
 
@@ -476,7 +410,6 @@ async def test_a_write_that_moved_a_row_is_announced(bus: ChangeBus, database: D
 
 
 async def test_a_write_that_moved_nothing_says_nothing(bus: ChangeBus, database: Database) -> None:
-    """A conditional write that moved nothing says nothing, so an idle library stays idle."""
     watching = bus.subscribe("guest")
 
     async with telling(database, _guest(), About.LIBRARY) as connection:
@@ -518,7 +451,6 @@ async def test_a_write_that_failed_says_nothing(bus: ChangeBus, database: Databa
 
 
 def test_something_never_written_down_can_still_be_announced(bus: ChangeBus) -> None:
-    """An in-memory figure such as download progress can be announced with no write to hang on."""
     watching = bus.subscribe("admin")
 
     announce_now(EVERY_ADMIN, About.DOWNLOADS)
@@ -526,12 +458,7 @@ def test_something_never_written_down_can_still_be_announced(bus: ChangeBus) -> 
     assert watching.take(as_admin=True).about == (About.DOWNLOADS,)
 
 
-# --- files arriving
-
-
 def test_a_library_change_told_to_admins_reaches_whoever_the_write_moved() -> None:
-    """Each user whose own files the write moved, as the permission layer names them when the
-    write settles, hears what is told of the library, whoever it was told to, and nothing else."""
     settled = changes._MOVED.set(frozenset({"holder"}))
     try:
         for about in (About.LIBRARY, About.ARRIVALS, About.SAME_MUSIC, About.TAKEN):
@@ -541,7 +468,6 @@ def test_a_library_change_told_to_admins_reaches_whoever_the_write_moved() -> No
         assert changes._with_the_moved(EVERY_ADMIN, About.SETTINGS) is EVERY_ADMIN
         one = Audience.of_user("somebody")
         assert changes._with_the_moved(one, About.MINE) is one
-        # Whoever else the change named: a tag put on a file is told to the users the tag is for.
         named = changes._with_the_moved(one, About.LIBRARY)
         assert named.users == frozenset({"somebody", "holder"}) and not named.every_admin
     finally:
@@ -579,8 +505,6 @@ async def test_a_file_that_went_is_told_to_whoever_saw_it(
 async def test_a_picture_is_an_arrival_on_the_wire_that_a_mark_can_leave_out(
     bus: ChangeBus, database: Database
 ) -> None:
-    """Every screen drawing the file is told as for an arrival; an answer that draws no picture
-    is kept under a mark the picture does not move, and a file arriving moves both."""
     admin = bus.subscribe("admin")
     without = bus.mark_of({About.ARRIVALS}, pictures=False)
     with_them = bus.mark_of({About.ARRIVALS})
@@ -607,32 +531,27 @@ def test_an_audience_widened_to_admins_keeps_the_users_it_named() -> None:
 
 
 def test_the_user_that_wrote_something_is_an_audience_of_one() -> None:
-    """A user's own opinion is announced to that user alone."""
     assert Audience.of_user("guest").users == {"guest"}
     assert not Audience.of_user("guest").every_admin
 
 
 def test_a_reach_is_somebody_even_though_it_names_nobody() -> None:
-    """`EVERY_ADMIN` holds no ids and is still somebody."""
     assert EVERY_ADMIN
     assert not NOBODY
 
 
 def test_the_users_a_statement_reported_are_read_off_its_rows() -> None:
-    """A resolved audience is read off the first column of the write's rows, by position."""
     rows = cast("list[Row]", [("guest",), ("admin",)])
 
     assert Audience.of(rows).users == {"guest", "admin"}
 
 
 def test_pending_says_whether_there_is_anything_to_send() -> None:
-    """An idle beat sends nothing."""
     assert not NOTHING_PENDING
     assert Pending(about=(About.LIBRARY,), opinions=(), more_opinions=False)
 
 
 def test_releasing_a_connection_that_was_never_registered_is_harmless() -> None:
-    """Releasing an unregistered connection is harmless."""
     bus = ChangeBus()
 
     bus.release(Subscription("nobody"))
@@ -641,7 +560,6 @@ def test_releasing_a_connection_that_was_never_registered_is_harmless() -> None:
 
 
 async def test_an_opinion_written_with_nobody_listening_is_harmless(database: Database) -> None:
-    """An opinion written with no bus is harmless."""
     changes.listens(None)
 
     async with database.write() as connection:
@@ -650,7 +568,6 @@ async def test_an_opinion_written_with_nobody_listening_is_harmless(database: Da
 
 
 def test_the_unconditional_reading_wins_whichever_order_they_arrive_in(bus: ChangeBus) -> None:
-    """The unconditional reading wins whichever order the two arrive in."""
     watching = bus.subscribe("guest")
 
     bus.publish(_guest(), About.ARRIVALS)
@@ -662,7 +579,6 @@ def test_the_unconditional_reading_wins_whichever_order_they_arrive_in(bus: Chan
 def test_releasing_a_connection_the_user_does_not_hold_leaves_the_others(
     bus: ChangeBus,
 ) -> None:
-    """Releasing an unregistered connection leaves a user's own list intact."""
     kept = bus.subscribe("guest")
 
     bus.release(Subscription("guest"))
@@ -675,7 +591,6 @@ def test_releasing_a_connection_the_user_does_not_hold_leaves_the_others(
 async def test_an_opinion_is_carried_once_the_write_that_made_it_has_landed(
     bus: ChangeBus, database: Database
 ) -> None:
-    """An opinion is announced after the commit too."""
     watching = bus.subscribe("guest")
 
     async with database.write() as connection:
@@ -748,7 +663,6 @@ def test_a_view_that_moved_untold_moves_its_mark_and_sends_nothing(bus: ChangeBu
 async def test_what_is_one_users_own_moves_nobody_elses_mark(
     bus: ChangeBus, database: Database
 ) -> None:
-    """A write that says its rows are one user's own narrows whoever the settling names."""
     mine, theirs = bus.mark_for("mine", admin=False), bus.mark_for("theirs", admin=False)
 
     async with database.write() as connection:
@@ -777,7 +691,6 @@ async def test_a_write_rolled_back_narrows_nothing_after_it(
 
 
 def test_a_users_mark_counts_nothing() -> None:
-    """A mark is a new word each time, never a count a guest could read others' work from."""
     bus = ChangeBus()
     marks = []
     for _ in range(3):
@@ -792,7 +705,6 @@ def test_a_users_mark_counts_nothing() -> None:
 async def test_with_no_permission_layer_a_write_names_nobody(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Unanswered, each question lets every kept answer go: never a stale one."""
     monkeypatch.setattr(changes, "_OF_FILES", None)
     monkeypatch.setattr(changes, "_OF_THINGS", None)
 
@@ -815,8 +727,6 @@ def test_with_nobody_listening_no_user_has_a_mark() -> None:
 def test_the_mark_of_every_view_moves_with_any_users_view_and_no_admins_job(
     bus: ChangeBus,
 ) -> None:
-    """What is kept about who a file is shared with goes with any one user's view, and stays
-    through what admins alone are told."""
     before = changes.mark_of_every_view()
     assert changes.mark_for("guest", admin=False) == bus.mark_for("guest", admin=False)
 
@@ -829,9 +739,6 @@ def test_the_mark_of_every_view_moves_with_any_users_view_and_no_admins_job(
 
     bus.publish(EVERY_VIEW, About.LIBRARY)
     assert changes.mark_of_every_view() != one_moved
-
-
-# --- files taken from a user
 
 
 async def test_a_take_is_told_as_a_library_change_and_as_taken(
@@ -875,7 +782,6 @@ async def test_a_write_that_moved_a_view_with_nobody_listening_lands_and_reports
             await connection.execute("INSERT INTO note (id) VALUES ('one')")
             changes.view_moved(frozenset({"guest"}))
 
-    # What fails after a commit is only logged.
     assert "db.after_commit_failed" not in [one["event"] for one in logs]
     assert len(await database.fetch_all("SELECT id FROM note")) == 1
 
@@ -893,7 +799,6 @@ def test_work_that_fails_part_way_still_tells_what_it_did(bus: ChangeBus) -> Non
 def test_work_left_running_by_other_work_does_not_delay_what_starts_after_it(
     bus: ChangeBus,
 ) -> None:
-    """Two tasks begun by work that has ended share nothing: each tells at its own end."""
     guest = bus.subscribe("guest")
     with changes.told_whole(_guest()):
         one, another = copy_context(), copy_context()

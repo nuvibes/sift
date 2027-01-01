@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tasks parked on what this device lacks: they wait for a download, never for their turn."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ _States = Mapping[str, Mapping[str, int]] | None
 
 
 def with_a_turn(lines: Sequence[LiveProducts | LiveWork]) -> list[LiveProducts | LiveWork]:
-    """The carriers' live rows less the parked ones."""
     found: list[LiveProducts | LiveWork] = []
     for line in lines:
         if isinstance(line, LiveWork):
@@ -31,7 +29,6 @@ def _blocked(states: _States, job_type: str) -> int:
 
 
 def less_the_parked(work: Mapping[str, KindOfWork], states: _States) -> dict[str, KindOfWork]:
-    """The work with no parked row among the outstanding ones."""
     return {
         key: one.model_copy(update={"outstanding": max(one.later, one.outstanding - parked)})
         if (parked := _blocked(states, key))
@@ -46,9 +43,6 @@ def with_the_parked(
     states: _States,
     readiness: Mapping[Family, Readiness],
 ) -> dict[str, FamilyOfWork]:
-    """Each row with how many of its tasks are parked, and whose models it lacks. One task makes
-    several passes' work and is parked on what one of them lacks, so a pass that is ready itself
-    is told what that is."""
     carriers = registered_product_carriers()
     lacks = {family.value: one.lacks for family, one in readiness.items() if not one.ready}
     stands = next((key for key, row in answer.items() if row.on and row.problem is not None), None)

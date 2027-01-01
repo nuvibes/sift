@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What waits is replaced a paced page a turn, and is one whole list to every reader."""
 
 from __future__ import annotations
 
@@ -60,7 +59,6 @@ async def test_a_second_run_takes_the_place_of_the_first_whole(store: WaitingSto
     assert len(await store.keys()) == 5
     assert await store.entity("tag", "old") is None
     assert await store.entity("tag", "new") == {"name": "new"}
-    # Nothing of the first run is kept anywhere.
     left = await store._db.fetch_all("SELECT COUNT(*) AS n FROM stash_waiting")
     files = await store._db.fetch_all("SELECT COUNT(*) AS n FROM stash_waiting_files")
     records = await store._db.fetch_all("SELECT COUNT(*) AS n FROM stash_waiting_entities")
@@ -85,14 +83,11 @@ async def test_a_run_stopped_part_way_leaves_the_list_before_it_whole(
     with pytest.raises(RuntimeError):
         await store.replace(_rows("second", 5), {})
 
-    # One page landed, and it was not the run whole.
     assert len(pages) == 1 and pages[0] < 5
     assert await _listed(store) == [f"first-{n}" for n in range(7)]
     assert await store.entity("tag", "old") == {"name": "old"}
     assert await store.rows(["second-0"]) == []
-    # The page's own read, before its rows are read whole, holds none of the stopped run.
     assert len(await store._db.fetch_all(waiting._PAGE, (1000, 0))) == 7
-    # The next run drops what the stopped one left and is the list alone.
     monkeypatch.setattr(store, "_write_rows", real)
     await store.replace(_rows("third", 3), {})
     assert await _listed(store) == [f"third-{n}" for n in range(3)]
@@ -134,6 +129,5 @@ async def test_a_run_is_written_a_page_a_turn_sized_by_the_turn_before(
     (pacer,) = made
     assert pacer.told[0] == (db_writer.PRESS_FIRST_PAGE, waiting.WAITING_PER_WRITE)
     assert pages == [3, 3, 1]
-    # A turn that drops what another run left before, three of rows, one that drops after.
     assert len(pacer.told) == 1 + 1 + 3 + 1 and all(held > 0 for held in pacer.told[1:])
     assert slept == [0.5] * 5

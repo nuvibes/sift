@@ -1,15 +1,11 @@
-/* Changing the look in a browser, where the cascade is real: jsdom reports every custom
- * property as empty. Includes that a reload paints the right theme first. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-// Serial: the theme is a setting of the one admin every spec shares.
 test.describe.configure({ mode: 'serial' });
 
 const APPEARANCE = '/settings/appearance';
 
-/** What the page is wearing, read off the document the way the stylesheet keys on it. */
 const wearing = (page: Page) =>
 	page.evaluate(() => ({
 		base: document.documentElement.getAttribute('data-base'),
@@ -18,26 +14,21 @@ const wearing = (page: Page) =>
 		faceBody: document.documentElement.getAttribute('data-face-body')
 	}));
 
-/** A resolved token, as the browser computes it. */
 const token = (page: Page, name: string) =>
 	page.evaluate(
 		(property) => getComputedStyle(document.documentElement).getPropertyValue(property).trim(),
 		name
 	);
 
-/** The colour the page asks the browser's own bar to wear. */
 const barColour = (page: Page) =>
 	page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'));
 
-/** Press a swatch and wait for the save: a hard reload would cancel it in flight. */
 async function choose(page: Page, name: string): Promise<void> {
-	// By the swatch's own name: Graphite's note mentions Chrome.
 	const swatch = page
 		.getByRole('radio')
 		.filter({ has: page.locator('.name, .accent-name').filter({ hasText: name }) })
 		.first();
 	await expect(swatch, `there is no swatch called ${name}`).toBeVisible();
-	// Once the pane is no longer busy, or the swatch reads unpressed and the click saves nothing.
 	await expect(page.locator('section[aria-busy="true"]')).toHaveCount(0);
 	if ((await swatch.getAttribute('aria-checked')) === 'true') return;
 	const saved = page.waitForResponse(
@@ -58,7 +49,6 @@ async function csrf(page: Page): Promise<string> {
 }
 
 test.afterEach(async ({ page }) => {
-	// Put back: a shared account left in chrome and magenta colours the next file.
 	await page.request.put('/api/settings', {
 		data: {
 			values: {
@@ -85,7 +75,6 @@ test('the accent changes the whole app, not the swatch that was pressed', async 
 	const after = await token(page, '--sift-accent');
 	expect(after, 'the accent token did not move').not.toBe(before);
 
-	// A screen never opened when the choice was made already wears it.
 	await page.goto('/browse');
 	expect(await token(page, '--sift-accent')).toBe(after);
 	expect((await wearing(page)).accent).toBe('green');
@@ -104,7 +93,6 @@ test('the background changes every surface with it', async ({ page }) => {
 
 	expect(await token(page, '--sift-bg'), 'the canvas').not.toBe(canvas);
 	expect(await token(page, '--sift-surface-2'), 'the cards').not.toBe(card);
-	// The caption ink moves too, so the base was measured for contrast, not copied.
 	expect(await token(page, '--sift-ink-3'), 'the caption ink was re-measured').not.toBe(ink);
 	const now = await token(page, '--p-bg');
 	expect(now).not.toBe(ground);
@@ -145,7 +133,6 @@ test('the choice comes back after a reload, and nothing else is painted first', 
 
 	const canvas = await token(page, '--p-bg');
 
-	/* Never the wrong theme for a frame: read at DOMContentLoaded, before any request returns. */
 	const painted: { base: string | null; accent: string | null; bar: string | null }[] = [];
 	await page.addInitScript(() => {
 		document.addEventListener('DOMContentLoaded', () => {
@@ -170,7 +157,6 @@ test('the choice comes back after a reload, and nothing else is painted first', 
 });
 
 test('the tightest labels still fit under every pairing', async ({ page }) => {
-	// Every pairing fits the small labels and chips, where overflow shows first.
 	await page.goto(APPEARANCE);
 
 	const faces = [
@@ -201,8 +187,6 @@ test('the tightest labels still fit under every pairing', async ({ page }) => {
 test('every swatch shows the theme it offers, not the one the page is wearing', async ({
 	page
 }) => {
-	/* Each swatch previews its own choice: a semantic token resolved on `:root` would make every
-	 * preview show the current one. */
 	await page.goto(APPEARANCE);
 	await expect(page.getByRole('radio', { name: 'Green' })).toBeVisible();
 
@@ -219,12 +203,10 @@ test('every swatch shows the theme it offers, not the one the page is wearing', 
 		return new Set(values);
 	};
 
-	// Six named accents; the seventh is a gradient with no background colour.
 	expect(
 		await distinct('.accent .dot:not(.rainbow)', 'backgroundColor'),
 		'six accents, six colours'
 	).toHaveProperty('size', 6);
-	// A base's canvas is a gradient, so it is read as an image.
 	expect(await distinct('.sample', 'backgroundImage'), 'four bases, four canvases').toHaveProperty(
 		'size',
 		4

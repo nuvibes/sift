@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Creating a person from facial fingerprints whose name somebody here already answers to: nothing
-is written until the press says whether it is them or another person of the name."""
 
 from __future__ import annotations
 
@@ -10,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -49,7 +47,6 @@ PRESS = "/api/faces/fingerprints/e1/person"
 
 
 def _seed(client: TestClient, *people: tuple[str, str], entry: str = WREN) -> str:
-    """Recognition on, an admin signed in, these People and one waiting entry of two faces."""
     turn_on(client)
     admin = sign_in(client, "admin")
     write(
@@ -70,9 +67,6 @@ def _people(client: TestClient) -> list[dict[str, Any]]:
 
 def _waiting(client: TestClient) -> list[str]:
     return [one["name"] for one in client.get("/api/faces/fingerprints/waiting").json()["items"]]
-
-
-# --- the question ---------------------------------------------------------------------------------
 
 
 def test_a_name_somebody_has_creates_nothing_and_names_them(client: TestClient) -> None:
@@ -111,9 +105,6 @@ def test_a_name_nobody_has_creates_the_person_without_a_question(client: TestCli
     assert {one["name"] for one in _people(client)} == {"Wren", WREN}
 
 
-# --- the answers ----------------------------------------------------------------------------------
-
-
 def test_join_gives_the_faces_to_that_person_and_creates_nobody(client: TestClient) -> None:
     _seed(client, ("p1", WREN))
 
@@ -145,9 +136,6 @@ def test_joining_somebody_gone_or_giving_both_answers_writes_nothing(client: Tes
     assert _waiting(client) == [WREN]
 
 
-# --- who may be told ------------------------------------------------------------------------------
-
-
 def test_a_guest_is_refused_before_anybody_is_named(client: TestClient) -> None:
     _seed(client, ("p1", WREN))
     sign_in(client, "guest")
@@ -167,9 +155,6 @@ def test_somebody_behind_a_shut_hidden_is_neither_named_nor_joined(client: TestC
 
     assert made.status_code == 200
     assert made.json()["person_id"] != "p1"
-
-
-# --- the write ------------------------------------------------------------------------------------
 
 
 async def test_somebody_named_first_is_asked_about_before_the_comparison(
@@ -193,7 +178,6 @@ async def test_somebody_named_first_is_asked_about_before_the_comparison(
 async def test_a_namesake_created_while_the_press_worked_is_asked_about_too(
     service: FaceService, store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two presses on two files' entries of one name: the second to write asks."""
     await service.import_pack(a_pack(people=[WREN]))
     (entry,) = await store.unclaimed_entries()
     admin = await create_user(temp_db, Role.ADMIN)

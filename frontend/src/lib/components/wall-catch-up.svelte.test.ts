@@ -1,5 +1,3 @@
-/* A wall in an order that hangs on opinions re-reads when one moves a file; while this tab's own
-   player is open over it, the re-read waits for the player to go, so nothing reorders under it. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -26,7 +24,6 @@ import { mini } from '$lib/player/mini.svelte';
 
 let stop: (() => void) | null = null;
 
-/** A catch-up over a wall whose page read is a spy. */
 function wall() {
 	const loadAt = vi.fn(async () => {});
 	const parts = {
@@ -162,7 +159,6 @@ describe('the files before a page read from the start', () => {
 describe('several bells in one live message', () => {
 	it('are one read, and a bell in a later turn is another', async () => {
 		const { current, loadAt } = wall();
-		// `library` and `arrivals` in one message: a read asked after both covers each.
 		current.catchUp();
 		current.catchUp();
 		expect(loadAt, 'one message read the page twice').toHaveBeenCalledTimes(1);

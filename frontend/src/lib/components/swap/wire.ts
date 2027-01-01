@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Manifest's shapes, by the names the swap screens use, all from the generated schema. */
 
 import type { components } from '$lib/api/schema';
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The landing: who posted a download, and every file it fetched named and let in through the gate."""
 
 from __future__ import annotations
 
@@ -41,8 +40,6 @@ from sift.slices.download.url_guard import confine_to
 
 @dataclass
 class Who:
-    """Who posted a download, and how that was learned, which nothing can work out afterwards."""
-
     username: str | None
     named_by_resolver: bool = False
     from_page: bool = False
@@ -55,11 +52,6 @@ async def who_posted(
     reach: Reach,
     read_creator: CreatorReader,
 ) -> Who:
-    """Who posted it, settled after the fetch and before the first file is named.
-
-    The same answer names the file, files it and fills the row. The address wins where it names
-    somebody; else what resolving it learned; else the page is asked, once, on the held route.
-    """
     site = attribution.site
     username = attribution.username
     named_by_resolver = False
@@ -78,11 +70,8 @@ async def who_posted(
 
 @dataclass
 class Landed:
-    """What arrived: the files let in, the names they landed under, and what the last was named from."""
-
     arrived: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
-    #: Kept on the row so the naming preview shows a real name from this Site.
     named_from: naming.Facts | None = None
     all_duplicate: bool = True
 
@@ -103,27 +92,18 @@ async def land(
     make_room: MakeRoom | None = None,
     floor: int = _MIN_FREE_DISK_BYTES,
 ) -> Landed | None:
-    """Every file, named and then handed to the shared pipeline; None once the gate quarantined one.
-
-    Every file, not the last one: an album is one paste and many files, and each needs its site,
-    username and person.
-    """
     landed = Landed()
     earlier = await asyncio.to_thread(_landed_before, staging)
     for fetched_file in fetched.files:
         confine_to(staging, fetched_file)
-        # Let in by an earlier attempt of this job: the tool hands it back, the library has it.
         before = earlier.get(fetched_file.relative_to(staging).as_posix())
         if before is not None:
             landed.arrived.append(before[0])
             landed.names.append(fetched_file.name)
             landed.all_duplicate = landed.all_duplicate and before[1]
             continue
-        # Both keyed by the path the fetcher produced, so read before the rename.
         media_key = fetched.item_keys.get(fetched_file)
         about = fetched.names.get(fetched_file, NameFacts())
-        # Named in the staging directory, immediately before it is handed over: the import takes
-        # its name from the file, and a template never decides where a tool writes.
         landed.named_from = naming.Facts(
             site=site,
             username=username,
@@ -154,20 +134,16 @@ async def land(
         landed.arrived.append(outcome.asset_id)
         landed.names.append(produced.name)
         landed.all_duplicate = landed.all_duplicate and outcome.was_duplicate
-        # Recorded once the file has been let in, never when merely resolved. Every file gets a
-        # row; the asset's own id stands in where the fetcher gave no key.
         await service.record_item(
             hash_value, media_key or f"asset:{outcome.asset_id}", asset_id=outcome.asset_id
         )
     return landed
 
 
-#: Beside the tool's folder, never in it: which files of this job are already in the library.
 _LANDED = "landed.json"
 
 
 def _landed_before(staging: Path) -> dict[str, tuple[str, bool]]:
-    """What earlier attempts of this job let in, by the file's place in the folder; blocking."""
     try:
         kept = json.loads((staging.parent / _LANDED).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -182,13 +158,11 @@ def _landed_before(staging: Path) -> dict[str, tuple[str, bool]]:
 
 
 def _note_landed(staging: Path, landed: dict[str, tuple[str, bool]]) -> None:
-    """Write down what is in the library, replaced whole so a stop never leaves half; blocking."""
     note = staging.parent / _LANDED
     partial = note.with_name(f".{_LANDED}.partial")
     partial.write_text(
         json.dumps({name: list(one) for name, one in landed.items()}), "utf-8", newline="\n"
     )
-    # The tool's own note beside its folder, written whole then named.
     partial.replace(note)  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
@@ -200,9 +174,6 @@ async def _wait_for_room(
     full: WaitingForSpace,
     held: tuple[DownloadService, str],
 ) -> NoReturn:
-    """The library folder's disk is below the free-space floor with this file on it: waited out
-    while finished files move off that disk, the file kept where it arrived; otherwise the wait
-    the pipeline asked for. Either way the row says why until it runs again."""
     dest_folder_id, floor = into
     service, download_id = held
     if make_room is not None:
@@ -226,7 +197,6 @@ async def _let_in(
     download_id: str,
     dest_folder_id: str | None,
 ) -> ImportOutcome | None:
-    """One file through the gate, hashing and indexing; None where the gate quarantined it."""
     try:
         return await import_file(
             path=produced,
@@ -235,15 +205,11 @@ async def _let_in(
             ctx=context,
         )
     except NoDestination as gone:
-        # The bytes arrived intact and the place they were going is not there. The pipeline's own
-        # sentence names the folder and says what to check.
         await _give_up(service, download_id, str(gone))
     except IngressRejected as exc:
         if exc.reason is Reason.NOT_DECODABLE:
             await _retry_or_give_up(context, service, download_id, _truncated_message())
             raise
-        # Quarantined, not failed: the file arrived in full and the gate refused what was inside,
-        # so a retry would fetch the same bytes and quarantine them again.
         said = {
             Reason.ANIMATED_WEBP_UNREADABLE: _animated_webp_message(),
             Reason.FORMAT_NOT_PROCESSED: _format_message(exc.detected),

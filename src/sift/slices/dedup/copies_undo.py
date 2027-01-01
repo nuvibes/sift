@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Undo for a pass that removed extra copies from Sift. Their files never left the disk, so their
-places are let back in and scanned again. Removing extra copies is turned off first: left on, the
-run after that scan would remove the same copies again."""
 
 from __future__ import annotations
 
@@ -15,8 +12,6 @@ from sift.slices.dedup.copies_task import KEY, OFF
 
 
 class Returning(Protocol):
-    """Lets copies removed from Sift back in, and has their places scanned; how many were."""
-
     async def bring_back(self, places: Sequence[tuple[str, str]], *, by: str) -> int: ...
 
 
@@ -25,7 +20,6 @@ class SettingsWriter(Protocol):
 
 
 def places_of(payload: str) -> list[tuple[str, str]]:
-    """Where each removed copy was, by library folder and path, read from the receipt."""
     held = payload_held(payload).get("places")
     if not isinstance(held, list):
         return []
@@ -37,8 +31,6 @@ def places_of(payload: str) -> list[tuple[str, str]]:
 
 
 class CopiesRemoved:
-    """The receipts of passes that removed copies from Sift."""
-
     name = REMOVED_QUEUE
     reversible = True
     taken_back = (
@@ -52,11 +44,9 @@ class CopiesRemoved:
         self._settings = settings
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """None: a copy has no picture of its own, and the file is the same as the one kept."""
         return ()
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This pass's line, worded when shown from the places its receipt holds."""
         places = recorded.held().get("places")
         if not isinstance(places, list) or not places:
             return None
@@ -69,7 +59,6 @@ class CopiesRemoved:
         places = places_of(payload)
         if not places:
             return False
-        # Off before the places come back, so nothing removes them again.
         await self._copies.disarm()
         await self._settings.apply(viewer, {KEY: OFF})
         brought = await self._returning.bring_back(places, by=viewer.id)

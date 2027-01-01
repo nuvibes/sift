@@ -1,4 +1,3 @@
-/* What a count stands for, read only when it is opened, and again where the read failed. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

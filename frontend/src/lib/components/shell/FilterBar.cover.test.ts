@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The typed filters on the bar and their editor, the screen's own controls on it, and what it
-   reopens. The address is a value this file sets; where the bar navigates is the assertion. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
@@ -51,7 +49,6 @@ import { columnsKey } from './facet-counts.svelte';
 import { keptClear } from './kept-clear.svelte';
 import { FILTERS_PANEL, PHONE_SHEET, screenBar } from './screen-bar.svelte';
 
-/* jsdom has no pointer capture, and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -99,7 +96,6 @@ function chips(): HTMLElement[] {
 	return [...host.querySelectorAll<HTMLElement>('.filters .chip')];
 }
 
-/** The chip on the bar reading exactly this, its cross and box left out. */
 function chip(said: string): HTMLElement {
 	const found = chips().find((one) => words(one) === said);
 	if (!found) throw new Error(`no chip "${said}" among ${chips().map(words).join(' / ')}`);
@@ -117,7 +113,6 @@ function editor(): HTMLElement | null {
 	return host.querySelector<HTMLElement>('[aria-label="Edit this filter"]');
 }
 
-/** The typed query the last navigation carried. */
 function asked(): string | null {
 	const last = held.gone.at(-1);
 	if (last === undefined) throw new Error('the bar went nowhere');
@@ -141,7 +136,6 @@ async function apply(): Promise<void> {
 }
 
 beforeEach(() => {
-	// The chips and what acts on them are what this file reads, so the bar is pinned.
 	localStorage.setItem('sift.filters.bar.pinned', 'yes');
 	held.gone.length = 0;
 	answer([]);
@@ -552,7 +546,6 @@ describe('a search that holds all the filters it can', () => {
 		expect(greyed()).toBe(0);
 	});
 
-	/** The rows not ticked, one from each column, in the order drawn. */
 	function rows(): HTMLButtonElement[] {
 		return [...host.querySelectorAll<HTMLButtonElement>('.column .value')].filter(
 			(one) => !one.disabled

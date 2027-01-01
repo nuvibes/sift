@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Settings > Folders: where a file SAVED OUT of Sift lands on this device. */
 	import { onMount } from 'svelte';
 
 	import { Button, SectionHeading } from '$lib/components/common';
@@ -17,8 +16,6 @@
 			void bridge.downloadFolder().then((where) => (saveTo = where));
 	});
 
-	/* The picker is the operating system's, and it has to be: a page naming a folder for this
-	   application to write into would be a page choosing where it writes. */
 	async function pickSaveFolder() {
 		saveTo = await bridge.chooseDownloadFolder(true);
 	}
@@ -34,7 +31,6 @@
 		<p class="lede">{COPY.lede}</p>
 
 		<SettingGroup>
-			<!-- The path is the row's STATE, so its foot line: a long one wraps under the help. -->
 			<LabelledRow
 				label={COPY.label}
 				help={COPY.help}
@@ -48,8 +44,6 @@
 				<div class="presses">
 					<Button onclick={() => void pickSaveFolder()}>{COPY.choose}</Button>
 					{#if saveTo?.chosen}
-						<!-- Only where there is something to undo. A "Use Downloads" button beside a
-						     path that already IS Downloads is a control that does nothing. -->
 						<Button tone="ghost" onclick={() => void resetSaveFolder()}>
 							{COPY.reset}
 						</Button>
@@ -61,12 +55,10 @@
 {/if}
 
 <style>
-	/* The heading is `SectionHeading`, which is how every group on every pane is headed. */
 	.lede {
 		margin-block-end: var(--space-4);
 	}
 
-	/* Where the presses stand is the row's (`--row-pack`); this only keeps them on one line. */
 	.presses {
 		display: flex;
 		flex-wrap: wrap;
@@ -75,7 +67,6 @@
 		gap: var(--space-2);
 	}
 
-	/* A chosen folder can be long, so it may wrap anywhere. */
 	.path {
 		overflow-wrap: anywhere;
 		font: var(--text-body-sm);

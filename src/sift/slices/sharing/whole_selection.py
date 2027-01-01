@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every file a wall matches, shared with one guest, restricted, or taken back: what the task does
-with each page."""
 
 from __future__ import annotations
 
@@ -29,8 +27,6 @@ def _words(asked: Mapping[str, Any], *, done: bool) -> Words:
 
 
 def register_actions(actions: Actions, *, service: SharingService) -> None:
-    """Declare what may be done to a whole selection here, and claim the task a large press is
-    finished by. Called once, at start."""
     taking_task.register(service)
 
     async def grant(press: Press) -> Sequence[str]:

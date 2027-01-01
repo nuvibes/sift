@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The queue's tallies are kept by the jobs table's triggers, and the dashboard's numbers read them
-and the current run's rows, never the week of settled rows behind them."""
 
 from __future__ import annotations
 
@@ -18,7 +16,6 @@ from sift.testing.fixtures import FakeClock
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
-#: What the dashboard read before the tallies, kept as the oracle the new reads must agree with.
 _WHOLE_TABLE = """
 SELECT type, state, COUNT(*) AS n, SUM(created_at >= ?) AS in_run,
        SUM(updated_at >= ?) AS lately, SUM(units * (1 - progress)) AS left_units
@@ -103,7 +100,6 @@ async def test_the_summary_agrees_with_a_count_of_every_row(temp_db: Database) -
     assert summary.run == run
 
 
-#: A week of settled rows and a few live ones, the shape the statistics describe on a real queue.
 _A_WEEK_SETTLED = """
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)
 INSERT INTO jobs (id, type, state, payload, created_at, updated_at, root_id)
@@ -136,7 +132,6 @@ async def test_the_dashboards_reads_never_walk_the_settled_rows(job_queue: JobQu
 
 @pytest.mark.integration
 async def test_a_queue_from_before_the_tallies_is_counted_into_them(temp_db: Database) -> None:
-    """Version 16: the tallies are counted from the rows a library already holds, then kept."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE IF EXISTS jobs")
         await connection.execute("DROP TABLE IF EXISTS job_tallies")
@@ -220,7 +215,6 @@ async def test_the_family_tallies_follow_every_insert_move_and_removal(
 async def test_a_queue_from_before_the_family_tallies_is_counted_into_them(
     temp_db: Database,
 ) -> None:
-    """Version 17: the family tallies are counted from the rows a library already holds, then kept."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE IF EXISTS jobs")
         await connection.execute("DROP TABLE IF EXISTS job_family_tallies")
@@ -245,7 +239,6 @@ async def test_a_queue_from_before_the_family_tallies_is_counted_into_them(
     }
 
 
-# What is due, over every row: the oracle the tallied read must agree with.
 _DUE_OVER_ROWS = """
 SELECT type, COUNT(*) AS pending FROM jobs
  WHERE state IN ('queued', 'running', 'blocked')
@@ -254,7 +247,6 @@ SELECT type, COUNT(*) AS pending FROM jobs
  GROUP BY type
 """
 
-#: Every kind, family, timing, state and wait together: 270 rows, each combination once.
 _EVERY_SHAPE = """
 WITH kinds(k) AS (VALUES ('a'), ('b'), ('c')),
      tops(t) AS (VALUES ('X'), ('Y')),
@@ -322,8 +314,6 @@ async def _family_rows(database: Database) -> list[tuple[object, ...]]:
 async def test_tallies_a_damaged_database_left_wrong_are_counted_again_at_start(
     job_queue: JobQueue,
 ) -> None:
-    """What a repaired database carried: a row the tallies hold as finished and as canceled, its
-    running count one under nought. A boot puts both tables back to the rows' count."""
     noop_handler("probe"), noop_handler("scan")
     await _a_mixed_queue(job_queue)
     database = job_queue._db
@@ -372,7 +362,6 @@ async def test_both_tallies_wrong_the_same_way_are_still_counted_again(
     database = job_queue._db
     families = await _family_rows(database)
     async with database.write() as connection:
-        # They agree with each other and not with the rows.
         await connection.execute("UPDATE job_tallies SET n = n + 1 WHERE type = 'scan'")
         await connection.execute("UPDATE job_family_tallies SET n = n + 1 WHERE type = 'scan'")
 
@@ -389,7 +378,6 @@ async def test_true_tallies_are_left_alone_and_checked_from_the_index(
     await _a_mixed_queue(job_queue)
     database = job_queue._db
     async with database.write() as connection:
-        # A recount would write this away: a tally nothing counts, that both checks agree on.
         await connection.execute(
             "INSERT INTO job_tallies (type, state, n) VALUES ('never', 'queued', 0)"
         )

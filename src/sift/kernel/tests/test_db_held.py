@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Rows held once for a read of many parts: one picture of the library, seen by that read alone,
-gone from the connection however the read ends, with the library's file still closed to writes."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ from sift.kernel.db import Database, HeldRead
 
 pytestmark = pytest.mark.anyio
 
-#: Longer than any wait here takes, so a test that would hang fails instead.
 _LONGEST = 20.0
 
 
@@ -30,7 +27,6 @@ def _read(select: str = "\nSELECT n FROM things", read: str = "") -> HeldRead:
 
 @pytest.fixture
 async def things(tmp_path: Path) -> AsyncIterator[Database]:
-    """Three rows, behind one read connection, so each read borrows the one before it gave back."""
     database = Database(tmp_path / "things.sqlite3", readers=1)
     await database.connect()
     try:
@@ -52,7 +48,6 @@ async def _called(database: Database, name: str, call: Any) -> None:
 
 
 async def _left(database: Database) -> tuple[int, bool]:
-    """The rows left in the table, and whether a transaction is open."""
     async with database.read() as connection:
         [(rows,)] = await connection.execute_fetchall("SELECT COUNT(*) FROM temp.kept")
         return rows, connection.in_transaction
@@ -62,7 +57,6 @@ async def test_a_held_read_answers_and_leaves_no_row(things: Database) -> None:
     for _ in range(2):
         assert [row[0] for row in await things.fetch_held(_read(), {})] == [3, 2]
         assert await _left(things) == (0, False)
-    # The answer of the one statement it stands for.
     assert await _asked(things, _read().sql) == [3, 2]
 
 
@@ -74,7 +68,6 @@ async def test_the_table_is_made_once_and_its_file_gives_its_pages_back(things: 
     held = "\nSELECT page_count FROM pragma_page_count('temp')"
     [(pages,)] = await things.fetch_held(_read(many, held), {})
     assert pages > 20 + empty[0]
-    # A temporary table made again would prepare every statement of the connection again.
     assert await _asked(things, "PRAGMA temp.schema_version") == made
     assert await _asked(things, "PRAGMA temp.page_count") == empty
 
@@ -121,7 +114,6 @@ async def test_a_read_nobody_waits_for_any_more_leaves_no_row(things: Database) 
     asked = asyncio.create_task(things.fetch_held(paused, {}))
     assert await asyncio.to_thread(reading.wait, _LONGEST)
     asked.cancel()
-    # The next borrower's read, asked while the first is still on the connection's thread.
     after = asyncio.create_task(things.fetch_held(_read("\nSELECT 9"), {}))
     await asyncio.sleep(0)
     go_on.set()
@@ -142,14 +134,12 @@ async def test_a_write_between_the_fill_and_the_last_part_is_in_no_part(things: 
         return -1
 
     await _called(things, "land", land)
-    # Once as the files are held, once as they are read.
     held = _read(
         "\nSELECT n FROM things UNION ALL SELECT land()",
         "\nSELECT COUNT(*) FROM things\nUNION ALL\nSELECT land()\nUNION ALL\n"
         "SELECT COUNT(*) FROM things\nUNION ALL\nSELECT COUNT(*) FROM kept WHERE n > 0",
     )
     assert [row[0] for row in await things.fetch_held(held, {})] == [3, -1, 3, 3]
-    # Both landed: the next read holds them, in every part.
     assert [row[0] for row in await things.fetch_held(_read(), {})] == [5, 4]
 
 
@@ -161,7 +151,6 @@ async def test_two_held_reads_together_never_see_each_others_rows(tmp_path: Path
         async with database.read() as one, database.read() as other:
             for connection in (one, other):
                 await connection.create_function("meet", 0, lambda: both.wait() * 0)
-        # Each waits for the other between its fill and its count.
         read = "\nSELECT meet()\nUNION ALL\nSELECT n FROM kept"
         fills = ("\nSELECT 11", "\nSELECT 22")
         asked = [database.fetch_held(_read(fill, read), {}) for fill in fills]

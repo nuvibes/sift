@@ -10,7 +10,6 @@
 		states: ['empty', 'filled', 'disabled']
 	} satisfies DesignEntry;
 
-	/** A span of days, as the address writes them: `YYYY-MM-DD`, or nothing for an open end. */
 	export interface DaySpan {
 		from?: string;
 		to?: string;
@@ -18,8 +17,6 @@
 </script>
 
 <script lang="ts">
-	/* Two dates picked off a calendar, for the query language's date ranges: bits-ui's segments and
-	 * grid, handed back as `YYYY-MM-DD` strings so no `toISOString()` shifts the day. */
 	import { DateRangePicker, Portal } from 'bits-ui';
 	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { CalendarDate, type DateValue } from '@internationalized/date';
@@ -28,15 +25,10 @@
 	import PageShield from './PageShield.svelte';
 
 	interface Props {
-		/** A control beside the box, on the box's line rather than the label's. */
 		beside?: Snippet;
-		/** The span, as the address writes it. */
 		value?: DaySpan;
-		/** Given the new span. An end left open is simply absent. */
 		onchange?: (value: DaySpan) => void;
-		/** Names the control, for a picker with no visible label beside it. */
 		label?: string;
-		/** No date can be picked; the caller says why. */
 		disabled?: boolean;
 	}
 
@@ -48,17 +40,14 @@
 		disabled = false
 	}: Props = $props();
 
-	/* Held here, so pressing the date opens the calendar too. */
 	let open = $state(false);
 	closesOnBack({ open: () => open, close: () => (open = false) });
 
 	function openFromField(event: MouseEvent) {
-		// Not the trigger, which toggles.
 		if (disabled || (event.target as HTMLElement | null)?.closest('.open')) return;
 		open = true;
 	}
 
-	/* Text in and out; a malformed value is no value. */
 	function toValue(day: string | undefined): DateValue | undefined {
 		const parts = day?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 		if (!parts) return undefined;
@@ -73,7 +62,6 @@
 	const picked = $derived({ start: toValue(value.from), end: toValue(value.to) });
 </script>
 
-<!-- `child` throughout, so scoped styles reach the elements. -->
 <DateRangePicker.Root
 	weekdayFormat="short"
 	bind:open
@@ -86,15 +74,11 @@
 
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<!-- A shortcut to controls already reachable by keyboard. `data-unfinished` while the calendar
-	is up, so the panel's hover close does not shut under it. -->
 	<div class="line">
 		<div class="date-field" data-unfinished={open ? '' : undefined} onclick={openFromField}>
 			{#each ['start', 'end'] as const as part (part)}
 				<DateRangePicker.Input type={part}>
 					{#snippet children({ segments })}
-						<!-- Keyed by position: a date has several `literal` segments. -->
-
 						{#each segments as { part: segment, value: text }, at (at)}
 							<DateRangePicker.Segment part={segment} class="segment">
 								{text}
@@ -116,7 +100,6 @@
 		{@render beside?.()}
 	</div>
 
-	<!-- Portalled, or the facet column would clip it. -->
 	<Portal>
 		<PageShield up={open} />
 		<DateRangePicker.Content sideOffset={6} class="date-content">
@@ -171,22 +154,18 @@
 </DateRangePicker.Root>
 
 <style>
-	/* The box and what stands beside it, centred on one line. */
 	.line {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 	}
 
-	/* Global on everything the library renders, each rule starting at `.date-content`. */
 	:global(.date-label) {
 		display: block;
 		margin-block-end: var(--space-1);
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
 	}
-
-	/* The box is app.css's (shared with DateField); it wraps rather than overflowing the column. */
 
 	.to {
 		margin-inline: var(--space-1);
@@ -197,7 +176,6 @@
 	.step {
 		display: inline-grid;
 		place-items: center;
-		/* Inside the field: its height less its inset. */
 		inline-size: calc(var(--control-height) - var(--space-1));
 		block-size: calc(var(--control-height) - var(--space-1));
 		padding: 0;
@@ -210,13 +188,11 @@
 
 	.open,
 	.step {
-		/* The Light register: the ground steps, over --dur-instant, and nothing moves. */
 		transition:
 			background var(--dur-instant) var(--ease),
 			color var(--dur-instant) var(--ease);
 	}
 
-	/* The hover layer over no ground. */
 	.open:hover,
 	.step:hover {
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
@@ -229,7 +205,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* The floating surface every popup wears. */
 	:global(.date-content) {
 		z-index: var(--z-menu);
 		padding: var(--space-3);
@@ -282,23 +257,19 @@
 		transition: background var(--dur-instant) var(--ease);
 	}
 
-	/* The layer, not a surface step: the calendar is already on the step a day would go to. */
 	:global(.date-content .day:hover) {
 		background-color: color-mix(in srgb, currentColor var(--layer-hover), transparent);
 	}
 
-	/* Days outside the month drawn, in the quiet ink (the fourth fails 3:1). */
 	:global(.date-content .day[data-outside-month]) {
 		color: var(--sift-ink-3);
 	}
 
-	/* Unavailable days take the decoration ink. */
 	:global(.date-content .day[data-disabled]) {
 		color: var(--sift-ink-4);
 		cursor: default;
 	}
 
-	/* Solid ends, a quiet tint between. */
 	:global(.date-content .day[data-selected]) {
 		background: var(--sift-accent-bg);
 	}

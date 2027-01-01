@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The download endpoints: admin-only, every one of them, enforced here on the server.
-
-Cookies are accepted and never returned: an answer about them is only derived facts.
-"""
 
 from __future__ import annotations
 
@@ -101,7 +97,6 @@ from sift.slices.download.url_guard import SAFE_SCHEMES
 
 router = APIRouter(tags=["download"])
 
-# Which tools the downloader runs and their versions; included so the slice mounts one router.
 router.include_router(tools.router)
 
 log = get_logger(__name__)
@@ -115,32 +110,27 @@ def _bulk_site(url: str) -> SiteRecord:
 
 
 def _watching(request: Request) -> progress.Registry:
-    """What is in flight right now, held on the application and never written down."""
     return part_of(request, PROGRESS)
 
 
 def _workspaces(request: Request) -> Workspaces | None:
-    """The pool's workspaces, so a paused row is measured where its job wrote; None with no pool."""
     pool = part_or_none(request, wiring.POOL)
     return pool.workspaces if pool is not None else None
 
 
 def _options_or_none(request: Request) -> SiteOptionStore | None:
-    """What each Site does differently, or None where none is wired."""
     return part_or_none(request, SITE_OPTIONS)
 
 
 def _named(
     asset_id: str | None, file: AssetView | None, names: dict[str, str] | None
 ) -> str | None:
-    """A file's name on disk now, or the name it arrived under while no copy can be seen."""
     if file is None:
         return None
     return (names or {}).get(asset_id or "") or file.asset.original_filename
 
 
 def _failure_said(view: DownloadView) -> str | None:
-    """What a failed row says, worded when shown from its recorded code and Site."""
     code = view.error_code
     if not code:
         return sentences.failure_today(view.error)
@@ -173,7 +163,6 @@ def _item(
 ) -> DownloadItem:
     reading = (live or {}).get(view.id)
     if reading is None and view.id in (kept or {}):
-        # A paused row after a restart: what is on disk is the figure; no total or rate is claimed.
         reading = progress.Progress(done_bytes=(kept or {})[view.id])
     file = (files or {}).get(view.asset_id or "")
     return DownloadItem(
@@ -201,7 +190,6 @@ def _item(
         finished_at=view.finished_at,
         site_id=view.site_id,
         person_id=view.person_id,
-        # Only while running or held: a bar under a settled row would be a stale number.
         progress=(
             DownloadProgress(
                 done_bytes=reading.done_bytes,
@@ -220,14 +208,12 @@ def _item(
         files_left_out=view.files_left_out,
         left_out_name=view.left_out_name,
         reads_refused=view.reads_refused,
-        # Only on a row still to run: an ended row is not waiting for anything.
         waiting=view.waiting if view.status in ("queued", "running") else None,
         position=view.position,
         folder=(folders or {}).get(view.id),
     )
 
 
-#: The states in which the job has recorded the folder it writes into.
 _FOLDER_RESOLVED = frozenset({"running", "done", "duplicate"})
 
 
@@ -236,7 +222,6 @@ async def _folders_of(
     options: SiteOptionStore | None,
     library: LibraryStore,
 ) -> dict[str, DownloadFolder]:
-    """The folder each download goes into, by row id: the recorded one, else the rule's."""
     per_site: dict[str | None, str | None] = {}
     going_to: dict[str, str] = {}
     for view in views:
@@ -258,7 +243,6 @@ async def _folders_of(
 async def _named_folder(
     library: LibraryStore, folder_id: str, roots: dict[str, Root | None]
 ) -> DownloadFolder | None:
-    """One folder's name and directory, joined as the import joins it; None once it is gone."""
     folder = await library.get_folder(folder_id)
     if folder is None:
         return None
@@ -271,14 +255,12 @@ async def _named_folder(
     return DownloadFolder(id=folder.id, name=folder.name, path=str(directory))
 
 
-#: The aim's id for a drop on Favorites, a place; NULL would read as not aimed at all.
 _THE_HEART = "favorite"
 
 
 async def _resolve_aim(
     access: Repository, viewer: Viewer, kind: str, target_id: str | None
 ) -> None:
-    """Refuse a drop on nothing, or on something this user may not be shown (404, as everywhere)."""
     if kind == "favorite":
         if target_id is not None:
             raise HTTPException(
@@ -362,7 +344,6 @@ async def submit_links(
         if problem is not None:
             refused.append(RefusedLink(url=url[:200], reason=problem))
             continue
-        # Compared as it will be fetched: two links differing in a tracking parameter are one.
         key = url_hash(url)
         if key in seen:
             repeated.setdefault(key, url)
@@ -383,8 +364,7 @@ async def submit_links(
                 choices=choices,
                 requested_by=viewer.id,
             )
-        except Exception as refusal:  # one link's failure is one link's failure
-            # Anything else would answer 500 and say nothing about the links already queued.
+        except Exception as refusal:
             log.warning("downloads.paste_refused", error=str(refusal))
             refused.append(
                 RefusedLink(url=url[:200], reason="Sift couldn't add that link to the queue.")
@@ -401,7 +381,6 @@ async def submit_links(
 
 
 def _not_an_address(url: str) -> str | None:
-    """Why this line cannot be a download, or None; the far end is the job's question."""
     parts = urlsplit(url)
     if parts.scheme.lower() not in SAFE_SCHEMES:
         return "Sift only downloads http and https links."
@@ -426,7 +405,6 @@ async def preview_bulk(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except TunnelError as exc:
         raise _refused(exc) from exc
-    # The count is what will be queued; `truncated` says the Site held more.
     return BulkPreview(
         site=site.site,
         count=min(len(found), bulk.MAX_ITEMS),
@@ -493,10 +471,8 @@ async def supported_sites(
 
 SiteName = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
-#: A ceiling on one read's narrowing, far past any real queue.
 MAX_SITES_NARROWED = 50
 
-#: The filter panel's dimensions; the state is the tab strip, not a column.
 DOWNLOAD_FACETS = ("site",)
 
 
@@ -595,7 +571,6 @@ async def list_downloads(
     files = await access.assets_of(
         viewer, [view.asset_id for view in page.downloads if view.asset_id]
     )
-    # Named as on disk now: a file renamed after it lands no longer has its imported name.
     names = await access.names_on_disk(viewer, list(files))
     folders = await _folders_of(page.downloads, options, library)
     return DownloadsPage(
@@ -617,7 +592,6 @@ def _tunnels(request: Request) -> TunnelStore:
 
 
 def _needs_a_key(key: bytes | None) -> bytes:
-    """The master key a tunnel's configuration is sealed under, or a 409 asking for it."""
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -887,5 +861,4 @@ async def creator_art(
         known = await store.for_creator(username)
     if known is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no picture for that name.")
-    # Always the cover door's own JPEG, never a file a Site sent.
     return FileResponse(known.path, media_type="image/jpeg")

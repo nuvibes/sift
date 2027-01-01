@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The three pictures as the Build makes them, and a file refused once rather than three times."""
 
 from __future__ import annotations
 
@@ -9,11 +8,6 @@ from pathlib import Path
 
 import pytest
 
-# A fingerprint write records an event through the ledger door, and the door writes into the
-# workbench's own table, so a database built without that component has nowhere to put it.
-# Imported for the registration, nothing else. Without it this module passes only when some
-# OTHER module collected in the same run happens to have imported it, and fails on its own;
-# the content suite carries the same line for the same reason.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import media
 from sift.kernel.config import Settings
@@ -40,9 +34,6 @@ from sift.slices.media_jobs.tests.conftest import VIDEO_SECONDS
 from sift.slices.media_jobs.tests.support import Context
 
 pytestmark = [pytest.mark.integration]
-
-
-# --- the pieces the Build calls, one file at a time -----------------------------------------------
 
 
 async def _yes(_job: str, _asset: str | None) -> bool:
@@ -72,8 +63,6 @@ async def _thumbnails_somewhere(job: str) -> bool:
 async def test_the_pictures_a_page_lacks_are_the_ones_the_switches_want(
     ingested_video: Ingested, content_store: ContentStore
 ) -> None:
-    """The page the pass walks and the switch the sheet ticks read the same kinds: a picture that
-    is switched off is not lacking, and a library with every picture off wants none."""
     asset_id = ingested_video.asset.id
     await content_store.record_probe(asset_id, width=320, height=240, duration_ms=1000)
     thumbnails, previews, _sprites = jobs.PICTURES
@@ -115,9 +104,6 @@ async def test_the_build_makes_every_picture_the_file_lacks_and_only_those(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """The three picture products: the same three handlers an arriving file gets, each only where
-    its switch is on and its picture is missing. Switched off, nothing is made; a second run over
-    a file that has everything makes nothing again."""
     asset_id = ingested_video.asset.id
     await content_store.record_probe(
         asset_id, width=320, height=240, duration_ms=VIDEO_SECONDS * 1000
@@ -158,9 +144,6 @@ async def test_a_picture_already_there_is_made_again_only_when_a_press_says_agai
     hardware: HardwareReport,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ "Run now" on a file that has its thumbnail: the task carries `AGAIN`, and the picture is
-    made again. Skipped, the press would report success over a file it then left alone. Without
-    the key it is still skipped, which is what an arriving file and the Build want."""
     from sift.kernel.jobs.families import AGAIN
 
     asset_id = ingested_video.asset.id
@@ -191,9 +174,6 @@ async def test_a_picture_already_there_is_made_again_only_when_a_press_says_agai
     assert made == [asset_id], "a press said again, so it is made again"
 
 
-# --- a file that can never decode is refused once, not three times -------------------------------
-
-
 async def _raising(error: Exception) -> Callable[[JobContext], Awaitable[None]]:
     async def handler(_: JobContext) -> None:
         raise error
@@ -206,9 +186,6 @@ async def test_a_truncated_video_stream_is_refused_on_the_first_attempt(
     context_for: Context,
     content_store: ContentStore,
 ) -> None:
-    """The first of two kinds of broken bytes: `Invalid NAL unit size` from a download that
-    stopped part-way. Retried, it would be read three times and the row would then say "failed too
-    often": tens of seconds of a worker, three times, for a file that can never succeed."""
     context = await context_for(jobs.PROBE, {"asset_id": ingested_video.asset.id})
     wrapped = jobs.recording_verdicts(
         await _raising(
@@ -222,8 +199,6 @@ async def test_a_truncated_video_stream_is_refused_on_the_first_attempt(
     with pytest.raises(jobs.Unusable) as raised:
         await wrapped(context)
 
-    # Permanent at the queue: one failure with the reason, rather than two more reads of a file
-    # already known to be bad.
     assert isinstance(raised.value, JobFailedPermanently)
     verdict = await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.PROBE)
     assert verdict is not None and verdict.transient is False
@@ -234,8 +209,6 @@ async def test_a_corrupt_still_is_refused_on_the_first_attempt(
     context_for: Context,
     content_store: ContentStore,
 ) -> None:
-    """The second kind: two picture jobs at three attempts each on a PNG whose bytes are not a
-    picture. Same landing, under the picture's own verdict rather than probing's."""
     context = await context_for(jobs.THUMBNAIL, {"asset_id": ingested_video.asset.id})
     wrapped = jobs.recording_verdicts(
         await _raising(
@@ -271,7 +244,6 @@ async def test_one_refusal_is_looked_at_again_before_the_file_is_written_off(
     product: VerdictProduct,
     cut_short: Exception,
 ) -> None:
-    """A read cut short is refused in the words a damaged file is, so one refusal says nothing."""
     looks: list[bool] = []
 
     async def refused_once(_: JobContext) -> None:
@@ -289,7 +261,6 @@ async def test_one_refusal_is_looked_at_again_before_the_file_is_written_off(
 async def test_a_refusal_no_short_read_is_given_is_believed_the_first_time(
     ingested_video: Ingested, context_for: Context, content_store: ContentStore
 ) -> None:
-    """A picture too large to open is as large at a second look."""
     looks: list[None] = []
 
     async def refused(_: JobContext) -> None:
@@ -310,8 +281,6 @@ async def test_a_refusal_no_short_read_is_given_is_believed_the_first_time(
 async def test_a_file_not_read_for_a_moment_is_tried_again_before_it_is_written_off(
     ingested_video: Ingested, context_for: Context, content_store: ContentStore, reason: Reason
 ) -> None:
-    """A busy computer or a slow share says nothing of the file: each try but the last is put off,
-    with nothing on the file, and the last one writes a verdict the next scan clears."""
     looks: list[None] = []
 
     async def refused(_: JobContext) -> None:
@@ -341,7 +310,6 @@ async def test_a_picture_is_read_to_its_end_before_its_second_look(
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A read that fails there is a failed read: tried again later, and nothing on the file."""
 
     async def dropped(_path: Path, _size: int) -> str:
         raise OSError("the share dropped")
@@ -363,9 +331,6 @@ async def test_a_share_that_blinked_keeps_its_retries_and_leaves_no_verdict(
     context_for: Context,
     content_store: ContentStore,
 ) -> None:
-    """The half that has to stay true. Marking every ffmpeg failure permanent would take a file
-    that is perfectly good out of the library for ever, with nothing to notice, so an unknown
-    refusal is passed straight through, retried, and nothing is written on the file."""
     context = await context_for(jobs.PROBE, {"asset_id": ingested_video.asset.id})
     wrapped = jobs.recording_verdicts(
         await _raising(media.FFmpegError("ffmpeg.exe failed: Input/output error")),

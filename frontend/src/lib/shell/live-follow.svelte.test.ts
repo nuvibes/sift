@@ -1,12 +1,3 @@
-/*
- * The stores that read from the server and keep the answer are told when it moves.
- *
- * Each of these reads once and keeps what it read, so without being told a change made in another
- * window (a tunnel started, a Theater wall saved, a folder added, a release found, an answer given
- * about the interface) would stay invisible here until the page was reloaded. Each case rings the bell the
- * server rings for its subject and asserts the store asks again; the negative half asserts a store
- * that was never read asks nothing, which is what keeps a bell from costing a read per session.
- */
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

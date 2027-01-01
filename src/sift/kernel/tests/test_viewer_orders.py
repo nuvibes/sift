@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sorted wall of files is read, for anybody but an admin, off their own kept keys: the keys
-stay true through every write, the order is the library's own, and the work of a page or a place
-never follows the files they are not shown."""
 
 from __future__ import annotations
 
@@ -32,8 +29,6 @@ from sift.testing.steps import Counted
 
 _SHOWN, _KEPT, _PAGE = 80, 20, 10
 
-#: The orders an index walks, the Edited order, and three a mark of the viewer's own leads, whose
-#: unmarked files follow by the date or the id.
 _INDEXED = (*sorted(ORDER_INDEXES), "edited")
 _SORTS = (*_INDEXED, "rating", "viewed", "o_count")
 
@@ -74,8 +69,6 @@ async def _file(db: Database, root: str) -> str:
 
 
 async def _keyed(db: Database, files: list[str], spread: int, start: int = 0) -> None:
-    """Each file given keys of its own, `spread` apart, every seventh with no size or length
-    and every third edited: the orders then differ from one another and hold empty keys."""
     for n, asset_id in enumerate(files, start):
         at = _EPOCH + n * spread
         bare = n % 7 == 0
@@ -87,8 +80,6 @@ async def _keyed(db: Database, files: list[str], spread: int, start: int = 0) ->
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> dict[str, list[str]]:
-    """Eighty files shared with the guest, one in four marked by them, beside twenty kept ones
-    with no keys of their own yet."""
     root = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -130,7 +121,6 @@ async def test_the_keys_follow_every_write_that_moves_one(
     shown, kept = library["shown"], library["kept"]
     first, second, third = shown[:3]
 
-    # A file's own keys, each alone, on a shared file and on a kept one.
     for column, value in (
         ("added_at", _EPOCH - 9),
         ("filename_sort", "aaa"),
@@ -139,14 +129,12 @@ async def test_the_keys_follow_every_write_that_moves_one(
         ("size_bytes", None),
     ):
         for asset_id in (first, kept[0]):
-            # The column is one of the five named above; the value is bound.
             # nosemgrep: sift-no-string-built-sql
             await temp_db.execute(f"UPDATE assets SET {column} = ? WHERE id = ?", (value, asset_id))  # noqa: S608
         assert await _differences(temp_db) == [], column
     await temp_db.execute("UPDATE assets SET filename_sort = NULL WHERE id = ?", (first,))
     assert await _differences(temp_db) == []
 
-    # Its last edit: made, moved, taken away.
     await temp_db.execute(_EDITED, (second, _EPOCH + 1))
     assert await _differences(temp_db) == []
     await temp_db.execute(_EDITED, (second, _EPOCH + 2))
@@ -154,7 +142,6 @@ async def test_the_keys_follow_every_write_that_moves_one(
     await temp_db.execute("DELETE FROM asset_edits WHERE asset_id = ?", (second,))
     assert await _differences(temp_db) == []
 
-    # What the viewer is shown: a share given, taken back, a file removed.
     await access.grant(ObjectType.ITEM, kept[1], actors.guest.id, Effect.SHARE)
     assert await _held(temp_db, actors.guest) == _SHOWN + 1
     assert await _differences(temp_db) == []
@@ -180,7 +167,6 @@ async def test_the_keys_follow_who_is_an_admin(
     assert await _held(temp_db, other) > 0
     assert await _differences(temp_db) == []
 
-    # The same with the verdict left as it stands: the keys follow the role by themselves.
     await temp_db.execute("DROP TRIGGER vis_users_role")
     await temp_db.execute("UPDATE users SET role = 'admin' WHERE id = ?", (actors.guest.id,))
     assert await _held(temp_db, actors.guest) == 0
@@ -217,8 +203,6 @@ async def test_keys_that_fell_out_of_step_are_written_again_at_the_next_start(
 async def _walls(
     db: Database, viewer: Viewer, asked: AssetFilter, places: list[str]
 ) -> dict[str, tuple[int, object]]:
-    """Each order's steps and answer for a first page, a page far in, a page continued from a
-    row and the place of each of `places`."""
     found: dict[str, tuple[int, object]] = {}
     counted = Counted(db.path)
 
@@ -249,8 +233,6 @@ def _moved(before: dict[str, tuple[int, object]], after: dict[str, tuple[int, ob
 
 
 async def _among(db: Database, library: dict[str, list[str]]) -> None:
-    """The kept files come to sort among the shared ones in every order, and twenty more are
-    made, which no viewer but an admin is shown either."""
     more = [await _file(db, library["root"][0]) for _ in range(_KEPT)]
     await _keyed(db, library["kept"] + more, 173, 3)
 
@@ -259,7 +241,6 @@ async def _among(db: Database, library: dict[str, list[str]]) -> None:
 async def test_a_sorted_wall_costs_a_guest_the_same_wherever_kept_files_sort(
     actors: Actors, library: dict[str, list[str]], temp_db: Database, asked: str
 ) -> None:
-    # One file never edited and one edited: the Edited order counts each its own way.
     places = library["shown"][_SHOWN // 2 :][:2]
     before = await _walls(temp_db, actors.guest, _FILTERS[asked], places)
     admin = await _walls(temp_db, actors.admin, _FILTERS[asked], places)
@@ -267,7 +248,6 @@ async def test_a_sorted_wall_costs_a_guest_the_same_wherever_kept_files_sort(
     await _among(temp_db, library)
 
     assert _moved(before, await _walls(temp_db, actors.guest, _FILTERS[asked], places)) == {}
-    # The admin, shown the kept files, walks past them: the orders are not simply unread.
     assert _moved(admin, await _walls(temp_db, actors.admin, _FILTERS[asked], places)) != {}
 
 
@@ -318,10 +298,9 @@ async def test_a_guest_reads_the_librarys_own_order_of_their_files(
 async def test_an_index_that_went_is_made_again_at_the_next_start(
     actors: Actors, library: dict[str, list[str]], temp_db: Database
 ) -> None:
-    """Every sorted wall walks one of them, so a start without one writes the keys again."""
     count = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'viewer_order_keys'"
     before = sorted(str(row["name"]) for row in await temp_db.fetch_all(count))
-    # nosemgrep: sift-no-string-built-sql (a name out of this module's own table)
+    # nosemgrep: sift-no-string-built-sql
     await temp_db.execute("DROP INDEX " + viewer_orders.INDEXES["added_at"])
     with structlog.testing.capture_logs() as logged:
         async with temp_db.write() as connection:
@@ -336,8 +315,7 @@ async def test_an_index_that_went_is_made_again_at_the_next_start(
 async def test_a_library_from_before_the_shuffles_index_gains_it(
     actors: Actors, library: dict[str, list[str]], temp_db: Database
 ) -> None:
-    """The step makes the index and writes no row again, so the start after it finds nothing."""
-    # nosemgrep: sift-no-string-built-sql (a name out of this module's own table)
+    # nosemgrep: sift-no-string-built-sql
     await temp_db.execute("DROP INDEX " + viewer_orders.SHUFFLED_INDEX)
     changed = "SELECT total_changes()"
     with structlog.testing.capture_logs() as logged:

@@ -1,4 +1,3 @@
-/* What the Browse address asks, and when a search is one bare word that draws the band. */
 import { describe, expect, it } from 'vitest';
 
 import { bareWord, questionIn } from './question';
@@ -13,7 +12,6 @@ describe('the question in the Browse address', () => {
 	});
 
 	it('keeps the band for a search come back to, which carries its position', () => {
-		/* Back lands on the address the wall left, and the wall had written where it stood. */
 		expect(bareWord(asked('?q=wren&from=01ABC&near=0'))).toBe('wren');
 	});
 

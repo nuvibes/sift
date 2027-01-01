@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The recommended numbers run together: the plan, the windows, the step down and what is said."""
 
 from __future__ import annotations
 
@@ -120,7 +119,6 @@ class Counted:
 
 
 def readings(lags: list[float]) -> mt.Readings:
-    """The worst lag since the start, rising by each window's own lag."""
     seen, total = [0.0], 0.0
     for lag in lags:
         total += lag
@@ -234,9 +232,6 @@ def test_the_other_reasons_for_falling_behind_are_said() -> None:
     assert mt.Together(failed="no GPU").said() == [
         "Sift couldn't test the recommended numbers together: no GPU."
     ]
-
-
-# --- the work as Sift does it --------------------------------------------------------------------
 
 
 def a_machine(tmp_path: Path, *, card: CardCurve | None = A_CARD, **more: Any) -> mt.Machine:
@@ -405,9 +400,6 @@ async def test_a_canceled_combined_run_ends_every_slot_at_once() -> None:
     with pytest.raises(asyncio.CancelledError):
         await measuring
     assert work.going == 0, "no encode outlives the run"
-
-
-# --- whole mixes ---------------------------------------------------------------------------------
 
 
 class Watched:

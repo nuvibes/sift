@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which stash-box made a filing: the column (catalog 87), written by every filing from now on, and
-given to filings from before it once (stash-box 21), with one History line and safe to run twice.
-"""
 
 from __future__ import annotations
 
@@ -54,7 +51,6 @@ async def _run(db: Database, sql: str, *rows: tuple[Any, ...]) -> None:
 
 @pytest.fixture
 async def db(temp_db: Database) -> Database:
-    """Two boxes, three files and the people and tag the boxes filed on them, none naming a box."""
     await temp_db.initialize_schema()
     await _run(
         temp_db,
@@ -84,16 +80,11 @@ async def db(temp_db: Database) -> Database:
     await _run(
         temp_db,
         "INSERT INTO asset_people (asset_id, person_id, source, decided_at) VALUES (?, ?, ?, 5)",
-        # One applied answer: every row on the file is that box's.
         ("a-one", "p-wren", "stash_box"),
-        # Two applied answers: each row goes to the one that names it.
         ("a-two", "p-wren", "stash_box"),
         ("a-two", "p-ilsa", "stash_box"),
-        # Named by neither: no box is picked for it.
         ("a-two", "p-orla", "stash_box"),
-        # No applied answer at all.
         ("a-none", "p-wren", "stash_box"),
-        # Somebody's own filing is never touched.
         ("a-one", "p-ilsa", None),
     )
     await _run(
@@ -128,7 +119,6 @@ async def test_every_filing_from_before_the_column_is_given_its_box_once(db: Dat
     assert await _boxes(db) == {
         ("a-one", "p-wren"): NORTH,
         ("a-one", "p-ilsa"): None,
-        # The first answer applied that names her, never the later one that agreed.
         ("a-two", "p-wren"): NORTH,
         ("a-two", "p-ilsa"): SOUTH,
         ("a-two", "p-orla"): None,
@@ -136,7 +126,6 @@ async def test_every_filing_from_before_the_column_is_given_its_box_once(db: Dat
     }
     tag = await db.fetch_one("SELECT box_id FROM asset_tags WHERE asset_id = 'a-one'")
     assert tag is not None and tag["box_id"] == NORTH
-    # One History line for the library, counting the files, said once and not per file.
     lines = await db.fetch_all(
         "SELECT payload FROM workbench_decisions WHERE verb = 'added' AND payload LIKE ?",
         (f"%{BOXES_RECORDED}%",),
@@ -201,7 +190,6 @@ def test_the_line_counts_the_files_and_says_nothing_for_another_added() -> None:
 
 
 async def _orla_on_a_fourth_file(db: Database, earlier: str, later: str) -> str | None:
-    """Orla filed by a box on a file two boxes answered, Southwind first; the box she is given."""
     await _run(
         db,
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', 0)",
@@ -233,7 +221,6 @@ async def test_an_answer_kept_unreadable_names_nobody_and_the_step_goes_on(db: D
 async def test_a_box_whose_studios_are_people_names_the_creator_by_its_studio(
     db: Database,
 ) -> None:
-    """Read as the box reads it now: the studio Northlight names is Orla, its creator."""
     await _run(db, "UPDATE stash_boxes SET sites_are = 'person' WHERE id = ?", (NORTH,))
     southwind = _answer(SOUTH, people=["Ilsa Marrow"])
     assert await _orla_on_a_fourth_file(db, southwind, _answer(NORTH, site="Orla Venn")) == NORTH
@@ -245,9 +232,6 @@ async def test_a_box_whose_studios_are_people_names_the_creator_by_its_studio(
 async def test_a_username_turned_out_of_a_site_goes_to_the_answer_that_named_the_site(
     db: Database, turned_from: str, box: str | None
 ) -> None:
-    """Sift read a Site a box made as her username on another Site; no answer names that username,
-    and the one whose `site` named the Site it was turned from is the box that filed it. A Site no
-    answer named leaves her without a box."""
     await _run(
         db,
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', 0)",

@@ -1,5 +1,3 @@
-/* A step under an opened family reads as a top row does: titled by what it is about, and a
- * finished one no longer says what it was doing. */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Job } from './family';

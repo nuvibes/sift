@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The web server's bounds on a connection before it is a request: how long its headers may take,
-and how many connections are open at once.
-
-The server's own concurrency limit is not used: it answers at the end of the headers, so it never
-refuses a connection that withholds them, and it counts those against everybody else."""
+# quirk: uvicorn's own concurrency limit answers at the end of the headers, never one that withholds them
 
 from __future__ import annotations
 
@@ -14,24 +10,17 @@ from uvicorn.protocols.http.httptools_impl import HttpToolsProtocol
 
 from sift.kernel.log import hashed, security_event
 
-#: How long a request's headers may take, from the connection opening or from the first byte
-#: after an answer. A body and an answer take as long as they take.
 HEADERS_SECONDS = 10.0
 
-#: Connections open together, sockets included: ten callers each holding the most requests one
-#: caller may (`front_door.CALLER_OPEN`), and room.
 CONNECTIONS_AT_ONCE = 1024
 
 
 class BoundedProtocol(HttpToolsProtocol):
-    """The server's HTTP connection, let go when its headers do not come or there are too many."""
-
     _headers_due: asyncio.TimerHandle | None = None
 
     def connection_made(self, transport: asyncio.Transport) -> None:  # type: ignore[override]
         if len(self.connections) >= CONNECTIONS_AT_ONCE:
             security_event("door.too_many_connections", caller=_address(transport))
-            # Held so the loss that follows finds it; never counted, never read.
             self.transport = transport
             transport.abort()
             return
@@ -66,7 +55,6 @@ class BoundedProtocol(HttpToolsProtocol):
 
 
 def _address(transport: asyncio.BaseTransport) -> str:
-    """Who is on the other end, as a digest: enough to tell callers apart in the log."""
     peer: Any = transport.get_extra_info("peername", ("",))
     return hashed(str(peer[0]))
 

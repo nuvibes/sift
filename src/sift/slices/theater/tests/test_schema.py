@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables, run twice.
-
-A schema initializer runs on every boot and is handed the version already on disk. Every other test
-in the slice exercises the first run, because a test database is always fresh, so the second run,
-which is what every existing install actually does, is the one shape that would otherwise never be
-tried. An initializer that rebuilt what was there would empty it.
-
-Against a database of this file's own rather than the running application's: the app's connections
-belong to its event loop, and a write issued from a test's loop meets a lock held on that one.
-"""
 
 from __future__ import annotations
 
@@ -28,8 +18,6 @@ def test_a_second_boot_leaves_the_walls_alone(tmp_path: Path) -> None:
         await database.connect()
         try:
             async with database.write() as connection:
-                # Only the column the arrangements key on. The identity component builds the real
-                # one; what matters here is that the reference resolves.
                 await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
                 await connection.execute("INSERT INTO users (id) VALUES (?)", (_A_USER,))
                 await schema.initialize(connection, on_disk=0)
@@ -47,7 +35,6 @@ def test_a_second_boot_leaves_the_walls_alone(tmp_path: Path) -> None:
     assert asyncio.run(run()) == ["Front room"]
 
 
-#: The version 7 table, written out: a step describes a database in the world, not this code.
 _ARRANGEMENTS_7 = """
 CREATE TABLE theater_arrangements (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -73,9 +60,7 @@ _TWO_ACROSS = (
 def test_the_step_to_8_keeps_one_cell_per_place_and_files_each_wall_under_its_grid(
     tmp_path: Path,
 ) -> None:
-    """A wall saved with cells beside its grid keeps the grid's own cells, under the grid's name."""
     walls = (
-        # id, layout, shape, strip, cells
         ("w1", "center_stage", None, 5, 6),
         ("w2", "center_stage_two", _TWO_ACROSS, 5, 7),
         ("w3", "custom", _TWO_ACROSS, 1, 3),
@@ -126,7 +111,6 @@ def test_the_step_to_8_keeps_one_cell_per_place_and_files_each_wall_under_its_gr
         ("w2", "side_by_side", 2),
         ("w3", "custom", 2),
         ("w4", "side_by_side", 2),
-        # A grid that cannot be read keeps its cells; the client draws one per place it can read.
         ("w5", "custom", 3),
     ]
     assert "strip" not in columns

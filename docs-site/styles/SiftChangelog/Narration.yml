@@ -1,5 +1,3 @@
-# A note says what changed for the reader, in the reader's words. It doesn't tell the story of the
-# work, and it doesn't name the part of the code.
 extends: existence
 message: "'%s' tells the story of the work. Say what changed for the person using Sift."
 level: error

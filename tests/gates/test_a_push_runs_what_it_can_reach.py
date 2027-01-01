@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A push runs the jobs its change can reach, and every job when anybody could doubt it.
-
-A job wrongly left out is a red nobody sees until a whole run, so each kind of file that reaches
-further than it looks is put to the chooser here, against the gates as they are listed today.
-"""
 
 from __future__ import annotations
 
@@ -83,7 +78,6 @@ def _shard_of(gates: list[Any], label: str) -> str:
 
 
 def _run(decision: Any) -> set[str]:
-    """The jobs that run. Every job is answered for, and one that does not run says why."""
     not_run: dict[str, str] = decision.not_run
     assert set(not_run) == JOBS
     return {job for job, why in not_run.items() if not why}
@@ -92,7 +86,6 @@ def _run(decision: Any) -> set[str]:
 def test_the_chooser_reads_every_gate_there_is_in_its_own_shard(
     chosen: ModuleType, gates: list[Any]
 ) -> None:
-    """A gate it could not see would never be chosen, and would turn red in nobody's push."""
     dealt = _bash(
         ". scripts/coverage_gates.sh; for k in $(seq 1 16); do "
         f'( cov_take_shard "$k" {SHARDS}; printf "$k\\t%s\\n" "${{COV_LABELS[@]}}" ); done'
@@ -129,15 +122,12 @@ def test_a_list_with_no_gate_in_it_chooses_nothing(chosen: ModuleType) -> None:
         "src/sift/slices/songs/tests/conftest.py",
         "src/sift/testing/statement_ledger.py",
         "src/sift/testing/tests/test_passed_output.py",
-        # Not tests, though they are in a folder of them.
         "tests/gates/__init__.py",
         "tests/gates/data/vocabulary.json",
         "src/sift/slices/stash_boxes/tests/api_support.py",
-        # Tests that others import, and the one with a job of its own.
         "src/sift/slices/backup/tests/test_restore.py",
         "src/sift/slices/swap/tests/test_session.py",
         "tests/gates/test_authz_matrix.py",
-        # A test that is gone, and one outside every folder of tests.
         "src/sift/kernel/tests/test_that_was_removed.py",
         "src/sift/kernel/test_beside_the_code.py",
     ],
@@ -153,7 +143,6 @@ def test_whatever_reaches_further_than_it_looks_runs_everything(
 
 
 DOCS = ["docs/model-licences.md", "docs-site/src/content/docs/index.md", "CHANGELOG.md"]
-#: Tests outside `quick` that read a document: a change to the docs alone still runs them.
 READ_THE_DOCS = {
     "tests/gates/test_commit_message_and_root_entries.py",
     "tests/gates/test_gates.py",
@@ -166,7 +155,6 @@ def test_the_docs_run_the_jobs_whose_tests_read_them(chosen: ModuleType, gates: 
     assert readers >= READ_THE_DOCS
     decision = chosen.choose(DOCS, gates)
     assert not decision.everything and not decision.would
-    # No gate names these three, so the job of the files no gate names runs.
     assert _run(decision) >= {"ungated", "flaky"}
     assert _run(decision) == chosen._holding(readers, gates) | {"flaky"}
     assert not _run(decision) & {"e2e", "shipped"}
@@ -198,7 +186,6 @@ def test_the_client_and_the_shell_run_everything_and_say_what_they_would_leave_o
 
 
 def test_a_test_that_names_a_tree_is_read_with_it(chosen: ModuleType, tmp_path: Path) -> None:
-    """Outside `quick` only: a gate file marked for it runs on every push whatever changed."""
     files = {
         "tests/gates/test_quick.py": 'pytestmark = pytest.mark.unit\nAT = REPO / "frontend"\n',
         "tests/gates/test_later.py": 'AT = REPO / "frontend" / "src"\n',
@@ -207,7 +194,6 @@ def test_a_test_that_names_a_tree_is_read_with_it(chosen: ModuleType, tmp_path: 
         "src/sift/slices/songs/tests/test_shell.py": 'MAIN = ROOT / "desktop" / "main.ts"\n',
         "src/sift/slices/songs/tests/test_plain.py": "FRONT = 1  # the frontend is not read here\n",
         "tests/gates/helper.py": 'AT = REPO / "frontend"\n',
-        # Through a helper, through a helper of that helper, and through a conftest.
         "src/sift/slices/faces/tests/support.py": 'SHELL = ROOT / "desktop" / "package.json"\n',
         "src/sift/slices/faces/tests/more.py": "from .support import SHELL\n",
         "src/sift/slices/faces/tests/test_by_hand.py": "from .more import SHELL\n",
@@ -240,7 +226,6 @@ def test_a_test_file_runs_the_shards_whose_gates_name_it(
     assert _run(chosen.choose([HARDWARE], gates)) == {hardware, "flaky"}
     assert _run(chosen.choose([NO_GATE], gates)) == {"ungated", "flaky"}
     assert _run(chosen.choose([HARDWARE, NO_GATE], gates)) == {hardware, "ungated", "flaky"}
-    # A folder a gate names holds the files in it.
     songs = _shard_of(gates, "coverage: songs gate")
     paced = "src/sift/slices/songs/tests/test_paced_pages.py"
     assert _run(chosen.choose([paced], gates)) >= {songs, "flaky"}
@@ -249,7 +234,6 @@ def test_a_test_file_runs_the_shards_whose_gates_name_it(
 def test_a_test_of_a_gate_in_parts_runs_every_part_and_the_whole(
     chosen: ModuleType, gates: list[Any]
 ) -> None:
-    """The figure is the parts' together, so one part alone would fail it."""
     parts = {f"coverage-{one.shard}" for one in gates if ", part " in one.label}
     assert len(parts) > 1
     assert _run(chosen.choose([ACCESS], gates)) >= {*parts, "coverage-whole", "flaky"}
@@ -285,7 +269,6 @@ def test_a_slices_change_runs_everything_and_says_what_rule_d_would_leave_out(
     assert "hardware probe gate" in said and f"{len(skipped)} of {len(gates)}" in said
     two = chosen.choose(["src/sift/slices/songs/a.py", "src/sift/slices/logs/b.py"], gates)
     assert two.everything and two.kind == "several slices: logs, songs"
-    # Any other change has nothing to say under it.
     assert "| nothing | 0 of" in chosen.rule_d(chosen.choose(["uv.lock"], gates), gates)
 
 
@@ -309,7 +292,6 @@ def test_rule_d_keeps_the_gates_of_a_slice_that_imports_the_changed_one(
 
 @pytest.fixture
 def planted(chosen: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Three commits in a repository of their own: a file, that file moved, and one on a branch."""
 
     def git(*args: str) -> str:
         who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
@@ -336,7 +318,6 @@ def planted(chosen: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_a_file_that_moved_is_both_of_its_names(chosen: ModuleType, planted: list[str]) -> None:
-    """Told as a rename it is only the new one, and code moved into the docs would run nothing."""
     first, second, _ = planted
     assert chosen.changed(first) == ["docs/a.py", "src/a.py"]
     assert chosen.changed(second) == []
@@ -349,7 +330,6 @@ def test_a_base_nobody_can_compare_with_runs_everything(
     for base in ("", "0" * 40, beside):
         assert chosen.changed(base) is None
         assert _run(chosen.decide("push", base, gates)) == JOBS, base
-    # A run of the same commit again has no changed file.
     assert _run(chosen.decide("push", second, gates)) == JOBS
     for event in ("schedule", "workflow_dispatch"):
         assert _run(chosen.decide(event, first, gates)) == JOBS
@@ -358,7 +338,6 @@ def test_a_base_nobody_can_compare_with_runs_everything(
 def test_a_night_runs_nothing_on_a_tree_that_already_passed_whole(
     chosen: ModuleType, gates: list[Any], planted: list[str]
 ) -> None:
-    """Only a night: a push is asked about its change, and a start by hand is asked to run."""
     first, _, _ = planted
     run = "https://github.com/o/r/actions/runs/7"
     night = chosen.decide("schedule", first, gates, run)
@@ -394,9 +373,6 @@ def test_what_runs_is_printed_and_handed_to_the_jobs(
         assert row in said, job
     assert "Would have skipped under rule d" in said
     assert outputs["everything"] == "false" and outputs["base"] == planted[0]
-
-
-# ------------------------------------------------------------------------- the reds of a whole run
 
 
 def test_a_red_is_put_to_rule_d_on_every_push_since_the_base(
@@ -436,7 +412,6 @@ def test_the_red_gates_are_read_where_the_shards_leave_them(
     told = tmp_path / "gates.txt"
     told.write_text(listed, encoding="utf-8")
     monkeypatch.setattr("sys.stdin", io.StringIO("aaaa\nbbbb\n"))
-    # The one before the base is no push since it.
     after = {"bbbb": ["src/sift/slices/songs/router.py"]}
     monkeypatch.setattr(chosen, "changed", lambda base, head: after.get(head))
     assert chosen.main(["reds", str(told), "--base", "0" * 40, "--failed", str(tmp_path)]) == 0
@@ -446,23 +421,18 @@ def test_the_red_gates_are_read_where_the_shards_leave_them(
     assert "1 shard(s) ended before naming what was red in them." in said
 
 
-# ------------------------------------------------------------------------- the workflows
-
-
 def _workflow(name: str) -> dict[str, Any]:
     found: dict[str, Any] = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
     return found
 
 
 def _triggers(name: str) -> dict[str, Any]:
-    """The `on:` block. YAML 1.1 reads a bare `on` key as the boolean True."""
     body: dict[Any, Any] = _workflow(name)
     found: dict[str, Any] = body.get("on", body.get(True, {}))
     return found
 
 
 def test_no_workflow_is_left_out_by_the_paths_a_push_changes() -> None:
-    """A run that never started reads like one that passed, to a person and to a required check."""
     read = 0
     for path in WORKFLOWS.glob("*.yml"):
         for event, given in _triggers(path.name).items():
@@ -473,7 +443,6 @@ def test_no_workflow_is_left_out_by_the_paths_a_push_changes() -> None:
 
 
 def _skips() -> dict[str, dict[str, Any]]:
-    """Every job the chooser answers for, by its name, as the workflow that holds its steps has it."""
     jobs = _workflow("suite.yml")["jobs"]
     return {
         name: _workflow("browser.yml")["jobs"]["e2e"] if name == "e2e" else jobs[name]
@@ -482,7 +451,6 @@ def _skips() -> dict[str, dict[str, Any]]:
 
 
 def test_a_job_with_nothing_to_run_starts_and_says_so() -> None:
-    """Every step but the first waits on the choice, and the first says why the rest were left."""
     jobs = _workflow("suite.yml")["jobs"]
     assert set(jobs) - {"quick", "chosen", "whole"} == set(_skips())
     for name, body in _skips().items():
@@ -504,11 +472,9 @@ def test_a_job_with_nothing_to_run_starts_and_says_so() -> None:
 
 
 def test_no_job_is_left_out_whole_by_the_choice() -> None:
-    """Skipped at the job, a required check would read as passed with nothing said."""
     for name, job in _workflow("suite.yml")["jobs"].items():
         assert "chosen" not in str(job.get("if")) and "NOT_RUN" not in str(job.get("if")), name
     assert "NOT_RUN" not in str(_workflow("browser.yml")["jobs"]["e2e"].get("if"))
-    # The browser run's own night hands it no choice at all.
     assert _triggers("browser.yml")["workflow_call"]["inputs"]["not_run"]["default"] == ""
 
 
@@ -532,7 +498,6 @@ def test_the_choice_is_made_from_every_commit_and_every_shard() -> None:
 
 
 def _record(everything: str, results: str, folder: Path) -> str:
-    """What the last job's first script hands on, run as the workflow runs it."""
     steps = _workflow("suite.yml")["jobs"]["whole"]["steps"]
     (step,) = [one for one in steps if one.get("id") == "record"]
     out = folder / "output"
@@ -556,7 +521,6 @@ def _record(everything: str, results: str, folder: Path) -> str:
 
 
 def test_every_whole_run_that_ends_leaves_the_record_a_release_reads(tmp_path: Path) -> None:
-    """Red too: a release asks how the newest whole run of its tree ended."""
     jobs = _workflow("suite.yml")["jobs"]
     green = " ".join(["success"] * (len(jobs) - 1))
     kept = _record("true", green, tmp_path)
@@ -578,7 +542,6 @@ def test_every_whole_run_that_ends_leaves_the_record_a_release_reads(tmp_path: P
 
 
 def test_the_gates_write_which_of_them_failed(tmp_path: Path) -> None:
-    """Run whole with the gates replaced: the file holds the red one, and is empty when none is."""
     text = (REPO / "scripts" / "coverage_gates.sh").read_text(encoding="utf-8")
     lists = (
         "red() {{ echo what it said; false; }}\n"

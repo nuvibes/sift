@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The list of tasks for a test, and the page of the queue they are read beside. */
 import type { components } from '$lib/api/schema';
 import type { JobsPage } from './family';
 import { choreOf, pageOf, passOf, record } from './testing-records';
@@ -43,7 +42,6 @@ export function tasksOf(tasks: TaskView[], over: Partial<TasksView> = {}): Tasks
 	};
 }
 
-/** The tasks a person sees, each with the rows of the page it is. */
 export const TASKS: TaskView[] = [
 	taskOf('scan', 'Scan', { rows: [{ key: 'scan', parts: [] }] }),
 	taskOf('generate', 'Generate', {
@@ -135,7 +133,6 @@ export const CHORES = [
 	choreOf('download', 'Downloads', record({ state: 'working', running: 1, left: { queued: 3 } }))
 ];
 
-/** A whole answer to a read of the queue, with these runs on it. */
 export function queuePage(over: Partial<JobsPage> = {}): JobsPage {
 	return {
 		...pageOf(FAMILIES, CHORES),

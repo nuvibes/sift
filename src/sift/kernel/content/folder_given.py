@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where the names a folder pass gave sit, unscoped, for the console step that takes back the wrong
-ones; it runs for nobody and none of it reaches a screen."""
 
 from __future__ import annotations
 
@@ -31,12 +29,10 @@ _ROOT_FOLDERS = "SELECT root_id, name FROM folders WHERE parent_id IS NULL"
 
 
 async def given_by(database: Database, source: str) -> list[Row]:
-    """Every copy of every file a name with this source is on, with where the copy sits."""
     return await database.sweep_all(_GIVEN_BY, (source,), what="folder-given names")
 
 
 async def archives_of(database: Database, asset_ids: Sequence[str]) -> dict[str, set[Archive]]:
-    """The archives each of these files sits in, as `(root_id, archive_rel_path)`."""
     query, bound = in_clause(_ARCHIVES_OF, list(asset_ids))
     found: dict[str, set[Archive]] = {}
     for row in await database.fetch_all(query, bound):
@@ -46,12 +42,10 @@ async def archives_of(database: Database, asset_ids: Sequence[str]) -> dict[str,
 
 
 async def archives_with_a_face(database: Database, person_id: str) -> set[Archive]:
-    """Every archive holding a file with a face put to this person."""
     rows = await database.fetch_all(_ARCHIVES_WITH_A_FACE, (person_id,))
     return {(str(row["root_id"]), str(row["archive_rel_path"])) for row in rows}
 
 
 async def root_folder_names(database: Database) -> dict[str, str]:
-    """Each library's own folder name, which heads every path read in it."""
     rows = await database.sweep_all(_ROOT_FOLDERS, what="library folder names")
     return {str(row["root_id"]): str(row["name"]) for row in rows}

@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * What a thing IS, drawn from the server's one description of its fields, empty ones as a dash.
-	 * Not named `Record`, which would shadow TypeScript's own type.
-	 */
 	import RecordValue from '$lib/components/record/RecordValue.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { fields, linkFor, type RecordSubject } from '$lib/entity/records.svelte';
@@ -10,7 +6,6 @@
 	interface Props {
 		subject: RecordSubject;
 		values: Record<string, unknown>;
-		/** `more`, the panel beside the name; `all` where no summary sits above it. */
 		showing?: 'more' | 'all';
 		label: string;
 		given?: Readonly<Record<string, string>>;
@@ -41,7 +36,6 @@
 {/if}
 
 <style>
-	/* `auto-fill`, not `auto-fit`, which would stretch two facts across a wide window. */
 	.record {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));

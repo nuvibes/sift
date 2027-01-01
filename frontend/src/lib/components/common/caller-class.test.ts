@@ -1,6 +1,3 @@
-/* A caller's class is added to a shared component's own, never substituted: a `class` in a spread
- * after a literal one replaces it. Rendered for today's components, a static scan for the next. */
-
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,14 +17,12 @@ let host: HTMLElement | undefined;
 let mounted: Record<string, unknown> | undefined;
 
 afterEach(() => {
-	// `unmount`, so the component's window listeners go too.
 	if (mounted) unmount(mounted);
 	host?.remove();
 	mounted = undefined;
 	host = undefined;
 });
 
-/** A fresh host per component, since a shared helper would need loose prop types. */
 function into(): HTMLElement {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -67,10 +62,6 @@ describe('a class from the caller is added, not substituted', () => {
 	});
 
 	it('is asking a question the fault could not answer', () => {
-		/*
-		 * The component's own class must survive; drawn with no caller class to tell the states
-		 * apart.
-		 */
 		mounted = mount(Button, { target: into(), props: { children: words } }) as Record<
 			string,
 			unknown
@@ -81,7 +72,6 @@ describe('a class from the caller is added, not substituted', () => {
 	});
 });
 
-/** Every `.svelte` file under `src`. */
 function everyComponent(dir: string): string[] {
 	const found: string[] = [];
 	for (const entry of readdirSync(dir)) {
@@ -93,7 +83,6 @@ function everyComponent(dir: string): string[] {
 	return found;
 }
 
-/** Every opening tag with a spread after a literal class; the reverse order is safe. */
 function spreadAfterClass(source: string): string[] {
 	const found: string[] = [];
 	for (const tag of source.matchAll(/<([a-zA-Z][\w.-]*)((?:[^<>"']|"[^"]*"|'[^']*')*?)\/?>/g)) {
@@ -106,7 +95,6 @@ function spreadAfterClass(source: string): string[] {
 	return found;
 }
 
-/** `let { class: extra = '', ...rest } = $props()`: the one way `class` leaves the rest object. */
 function takesClassOutOfTheRest(source: string): boolean {
 	return /\bclass:\s*[A-Za-z_$][\w$]*\s*=/.test(source);
 }
@@ -122,13 +110,10 @@ describe('nothing spreads over a class it has already written', () => {
 	});
 
 	it('finds the five components that do it, so the scan is not matching nothing', () => {
-		/* The positive control: these take `class` out of the spread, so the scan must see them. */
 		const doing = files.filter((file) => spreadAfterClass(file.source).length > 0);
 
-		/* `TextInput` and `TextArea` do the same. */
 		expect(doing.map((file) => file.where).sort()).toEqual([
 			'lib/components/common/Button.svelte',
-			/* `Chip` handles its class the same way. */
 			'lib/components/common/Chip.svelte',
 			'lib/components/common/NarrowBox.svelte',
 			'lib/components/common/Pressable.svelte',

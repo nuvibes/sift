@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A kernel test about one coverage gate's modules is named in that gate.
-
-The kernel's gates name their test files one by one, so a new file is not in any of them: the lines
-only it reaches read as untested, and nothing says why until the whole suite has run.
-"""
 
 from __future__ import annotations
 
@@ -19,10 +14,8 @@ REPO = Path(__file__).resolve().parents[2]
 GATES = REPO / "scripts" / "coverage_gates.sh"
 KERNEL_TESTS = "src/sift/kernel/tests"
 
-#: Gates over what nearly every kernel test opens on its way to something else.
 IN_PASSING = frozenset({"_cov_db", "_cov_ids", "_cov_log", "_cov_wiring"})
 
-#: Files that import one gate's modules and are about something else, by what they are about.
 ABOUT_ANOTHER = {
     "test_silent_disk.py": "the tests' own stand-in for a disk that stops answering",
     "test_tests_keep_their_own_folders.py": "the tests' own folders",
@@ -31,7 +24,6 @@ ABOUT_ANOTHER = {
 
 
 def gates(text: str) -> dict[str, tuple[set[str], set[str]]]:
-    """Each gate's test paths and its measured modules."""
     found = {}
     joined = text.replace("\\\n", " ")
     for name, body in re.findall(r"(?ms)^(_cov_\w+)\(\)\s*\{(.*?)\}\s*$", joined):
@@ -54,8 +46,6 @@ def _imported(source: str) -> set[str]:
 
 
 def belongs_to(source: str, listed: dict[str, tuple[set[str], set[str]]]) -> str | None:
-    """The one gate whose modules a test imports, or None where it is about several or none."""
-    # The access gate reads its kernel tests from this same import.
     if "sift.kernel.access" in source:
         return None
     imported = _imported(source)

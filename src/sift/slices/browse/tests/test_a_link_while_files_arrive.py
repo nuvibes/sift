@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A link to a file opens a page with that file on it while other files are being filed above it."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ pytestmark = pytest.mark.integration
 
 
 def _newer(client: TestClient, library: Library, at: int) -> None:
-    """One file more, newest of all, so every other file's place moves one down."""
     asset_id, name = new_id(), f"clip{at:02}.mp4"
     place = (new_id(), asset_id, library.root, library.folder, f"clips/{name}", name, 0, 0)
     added = (asset_id, f"digest-{name}", name, 1_800_000_000 + at)
@@ -54,5 +52,4 @@ def test_a_page_opened_at_a_file_holds_it_though_a_write_moved_it(
         assert [item["id"] for item in body["items"]] == [library.shared]
         assert asked == 2
     else:
-        # Never read for ever: the last page read is the answer.
         assert asked == _ANCHOR_READS and len(body["items"]) == 1

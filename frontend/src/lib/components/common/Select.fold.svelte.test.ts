@@ -4,9 +4,6 @@ import { flushSync, mount, unmount } from 'svelte';
 import Select from './Select.svelte';
 import { FIRST_FEW } from './first-few';
 
-/* A long run of rows that are read and never chosen shows a first few and a "Show N more" row
-   that reveals the next few, by pointer or key, with the list kept open. */
-
 let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
 
@@ -73,7 +70,6 @@ describe('a long run of greyed rows', () => {
 		show([]);
 		expect(greyedShown()).toBe(FIRST_FEW);
 		expect(more()?.textContent).toContain(`Show ${FIRST_FEW} more`);
-		// The rows that can be chosen are never folded.
 		expect(rows()[0].textContent).toContain('Media');
 	});
 

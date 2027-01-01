@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Settings > Swaps > Tunnels: the default tunnel for a swap (`swap.default_tunnel`), offered
-	 * first when one is started or joined and used when a request is approved from a message.
-	 * Whether each tunnel can start a swap is said beside its name here, as on Sites and Tunnels. */
 	import { onMount } from 'svelte';
 	import { MoreAbout, Select, SettingLink } from '$lib/components/common';
 	import { canHostWords, DEFAULT_TUNNEL_KEY } from '$lib/components/swap/swap';
@@ -15,17 +12,13 @@
 	const COPY = PANE.tunnels;
 
 	interface Props {
-		/** The tunnel list, read here unless a caller already reads it. */
 		tunnels?: Tunnels;
 	}
 
 	let { tunnels }: Props = $props();
-	/* Read here when nobody hands a list: the Swaps pane has no other reader of it. */
 	const own = new Tunnels();
 	const list = $derived(tunnels ?? own);
 
-	/* The tunnel id stored as the default: "" is none chosen, and undefined is a server that does
-	   not declare the setting at all, which reads the same way to a person. */
 	let stored = $state<string | undefined>(undefined);
 	let unsaved = $state<string | undefined>(undefined);
 
@@ -35,9 +28,7 @@
 				const entry = section.settings?.find((one) => one.key === DEFAULT_TUNNEL_KEY);
 				if (entry) stored = typeof entry.value === 'string' ? entry.value : '';
 			}
-		} catch {
-			// The box shows no choice, which is what an unread choice is to anybody here.
-		}
+		} catch {}
 	}
 
 	onMount(() => {
@@ -55,7 +46,6 @@
 	);
 	const chosen = $derived(list.items.find((one) => one.id === stored) ?? null);
 
-	/** What stands under the box: the default is gone, unread, or cannot start a swap. */
 	const says = $derived.by(() => {
 		if (!stored) return null;
 		if (!chosen) return list.problem === null ? COPY.usual.gone : COPY.usual.unread;

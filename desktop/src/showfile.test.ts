@@ -1,12 +1,9 @@
-/* Open in Explorer: one file shown in its folder, by its id, only just after a press. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* Whether a share answers is the network's question; here the test says. */
 const shareAnswers = vi.hoisted(() => ({ reached: new Set<string>() }));
 vi.mock('./assets', async (importOriginal) => {
 	const real = await importOriginal<typeof import('./assets')>();
@@ -49,7 +46,6 @@ beforeEach(() => {
 	resetElectronStub();
 	shareAnswers.reached.clear();
 	temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sift-showfile-'));
-	/* The share was allowed for that server before; the asking has tests of its own. */
 	registerVerbs(reachOf, {
 		shares: shareBook(
 			() => [{ origin: AWAY, share: '\\\\nas\\media' }],
@@ -189,7 +185,6 @@ describe('in a window on a Sift on another computer', () => {
 	});
 
 	it('says the file is elsewhere for a share it may not use or cannot reach', async () => {
-		/* Reachable, but an administrative share and a host off the home network are never used. */
 		const refused = ['\\\\nas\\admin$\\holiday.mp4', `\\\\${'example.com'}\\media\\a.mp4`];
 		for (const named of refused) shareAnswers.reached.add(named);
 		for (const named of [...refused, SHARE]) {

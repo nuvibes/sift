@@ -1,10 +1,3 @@
-/** What the live-subjects gate refuses.
- *
- * `scripts/check_live_subjects.js` holds every store and screen that reads from the server and
- * keeps the answer to naming a bell, or saying who follows for it. Each case here is a file
- * written for the purpose, run through exactly the check the build runs.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { judge, listens } from '../../../scripts/check_live_subjects.js';

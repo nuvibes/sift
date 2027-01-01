@@ -1,13 +1,3 @@
-// What a toast says, read out of the source: the client's calls into the toast doors and the
-// server's toast sentences, and the rules both are held to. Driven by `check_toast_stops.js` and
-// by `src/lib/build/toast-words.test.ts`.
-//
-// A message is read as the person sees it: a literal whole, each branch of a ternary, the
-// fallback after `??` or `||`, and an array of pieces joined, a piece that is not a literal
-// standing in as one word. What cannot be read that way (a variable, a call) is judged where it
-// is written, by its own door or not at all.
-
-/** The calls whose argument is a toast's words, and which argument. */
 export const DOORS = [
 	{ pattern: /\btoasts\.show\s*\(/g, at: 0 },
 	{ pattern: /\btoasts\.settle\s*\(/g, at: 1 },
@@ -15,22 +5,15 @@ export const DOORS = [
 	{ pattern: /(?<![.\w])decided\s*\(/g, at: 0 }
 ];
 
-/** A stop, a question mark or an exclamation with white space after it: a second sentence. */
 const BREAK = /[.?!]\s/;
 
-/** The words a thing is said by, as the last part of what an interpolation reads. */
 const NAMED =
 	/(?:^|\.)(?:name|username|person_name|site_name|box_name|filename|original_filename)$/;
 const NAMING_CALL = /^(?:nameOf|named|shownAs)\(/;
 
-/** Where a clause is spliced on with a comma: a comma and then a new subject. */
 const SPLICE =
 	/, (?:it|it's|its|they|they're|this|that's|there's|you|you're|we|Sift|X (?:couldn't|could|was|were|is|are|has|have|had)) /;
 
-/**
- * The end of a quoted run starting at `at` (the quote), in JavaScript or Python text. A template's
- * `${...}` is skipped whole, so a quote inside one does not end it.
- */
 /** @param {string} text @param {number} at @returns {number} */
 function quoteEnd(text, at) {
 	const quote = text[at];
@@ -45,7 +28,6 @@ function quoteEnd(text, at) {
 	return text.length;
 }
 
-/** The index of the bracket closing the one at `at`. */
 /** @param {string} text @param {number} at @returns {number} */
 export function closing(text, at) {
 	let depth = 0;
@@ -64,7 +46,6 @@ export function closing(text, at) {
 	return text.length;
 }
 
-/** `text` split on `sep` where it stands at the top level: not inside a bracket or a quote. */
 /** @param {string} text @param {string} sep @returns {string[]} */
 function topLevel(text, sep) {
 	/** @type {string[]} */
@@ -84,7 +65,6 @@ function topLevel(text, sep) {
 	return parts.map((one) => one.trim());
 }
 
-/** A ternary's two outcomes, or null: the top-level `?` (not `?.` or `??`) and its own `:`. */
 /** @param {string} text @returns {string[] | null} */
 function ternary(text) {
 	let asked = -1;
@@ -105,13 +85,11 @@ function ternary(text) {
 	return null;
 }
 
-/** The arguments of the call whose `(` is at `open`. */
 /** @param {string} text @param {number} open @returns {string[]} */
 export function argumentsAt(text, open) {
 	return topLevel(text.slice(open + 1, closing(text, open)), ',').filter((one) => one !== '');
 }
 
-/** The literal an expression IS, without its quotes, or null. */
 /** @param {string} expression @returns {string | null} */
 function literal(expression) {
 	const e = expression.trim();
@@ -119,10 +97,6 @@ function literal(expression) {
 	return e.slice(1, -1);
 }
 
-/**
- * Every message one argument can say, as literals with their interpolations kept, and an array's
- * non-literal pieces as `${}`. Empty where nothing can be read.
- */
 /** @param {string} expression @returns {string[]} */
 export function messagesOf(expression) {
 	const e = expression.trim();
@@ -141,13 +115,11 @@ export function messagesOf(expression) {
 	return [];
 }
 
-/** A message as punctuation sees it: every interpolation one word. */
 /** @param {string} message */
 function plain(message) {
 	return message.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, 'X');
 }
 
-/** Whether a toast of one sentence ends in a stop the store would take off. */
 /** @param {string} message */
 export function wouldBeCorrected(message) {
 	const words = plain(message);
@@ -155,7 +127,6 @@ export function wouldBeCorrected(message) {
 	return !BREAK.test(words);
 }
 
-/** What is wrong with one message's punctuation, in words, or an empty list. */
 /** @param {string} message @param {{ stops?: boolean }} [options] @returns {string[]} */
 export function punctuation(message, { stops = true } = {}) {
 	const words = plain(message);
@@ -169,7 +140,6 @@ export function punctuation(message, { stops = true } = {}) {
 	return wrong;
 }
 
-/** The interpolations in a message that say a thing's name as words. */
 /** @param {string} message @returns {string[]} */
 export function namesAsWords(message) {
 	/** @type {string[]} */
@@ -184,7 +154,6 @@ export function namesAsWords(message) {
 	return found;
 }
 
-/** Every toast in one client file: its line and each message it can say. */
 /** @param {string} text @returns {{ line: number, messages: string[] }[]} */
 export function clientToasts(text) {
 	/** @type {{ line: number, messages: string[] }[]} */
@@ -201,7 +170,6 @@ export function clientToasts(text) {
 	return found;
 }
 
-/** Python string literals in a piece of source, f-strings with their `{...}` written `${...}`. */
 /** @param {string} source @returns {string[]} */
 function pythonLiterals(source) {
 	/** @type {string[]} */
@@ -213,10 +181,6 @@ function pythonLiterals(source) {
 	return found;
 }
 
-/**
- * The server's toast sentences in one router: every literal a `said` is set from, and whether the
- * answer it goes into carries the same line as pieces.
- */
 /** @param {string} text @returns {{ line: number, message: string, pieces: boolean }[]} */
 export function serverToasts(text) {
 	/** @type {{ line: number, message: string, pieces: boolean }[]} */

@@ -17,19 +17,11 @@ import {
 import { SITE_ORDER, SORT_OPTIONS, sortIcon } from '$lib/grid/sort-state.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 
-/* The queue reads when the connection says it moved, so the thing worth guarding is when it
- * stops asking: a guest who types the address gets a 403 from the list, and that is a stop, not
- * a thing to keep asking about. */
-
 function item(over: Partial<DownloadItem> = {}): DownloadItem {
 	return {
-		// Where in the line a waiting row stands; null for every other state.
 		position: null,
-		// The job that runs it, for the Activity screen's link; null once nothing does.
 		job_id: null,
-		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
-		// Why a queued row is held, in the server's words; null for every other row.
 		waiting: null,
 		id: 'd1',
 		status: 'done',
@@ -114,8 +106,6 @@ describe('DownloadQueue', () => {
 		await queue.refresh();
 		expect(queue.problem).toMatch(/admin/);
 
-		// And it means it: another announcement makes no further request, because there is nothing
-		// to come back for on behalf of somebody who is never going to be let in.
 		const before = calls.length;
 		await queue.refresh();
 		expect(calls.length).toBe(before);
@@ -127,7 +117,7 @@ describe('DownloadQueue', () => {
 		await queue.refresh();
 		refuse(500);
 		await queue.refresh();
-		expect(queue.items.map((d) => d.id)).toEqual(['d1']); // unchanged
+		expect(queue.items.map((d) => d.id)).toEqual(['d1']);
 		expect(queue.problem).not.toBeNull();
 	});
 
@@ -146,8 +136,6 @@ describe('DownloadQueue', () => {
 		expect(calls.some((c) => c.method === 'POST')).toBe(true);
 	});
 
-	// Both halves, and the second is the one that matters: the field the screen draws from has to
-	// be set, not only returned: a returned message is not a shown message.
 	it('shows a refused submit under the box as well as handing it back', async () => {
 		reply = () =>
 			new Response(JSON.stringify({ detail: 'Log in with your password first.' }), {
@@ -204,8 +192,6 @@ describe('DownloadQueue', () => {
 	});
 
 	it('fetches a skipped link anyway and refreshes to the re-queued status', async () => {
-		// The address is asserted, not just the method: a component that assembles the wrong one
-		// looks identical from the payload's side, and nothing else here would notice.
 		servePage([item({ status: 'skipped' })]);
 		const queue = new DownloadQueue();
 		await queue.refresh();
@@ -221,16 +207,12 @@ describe('DownloadQueue', () => {
 
 		await queue.anyway('d1');
 
-		// The whole path, not a substring of it: `/anyways` contains `/anyway`, so an `includes`
-		// check passes against an address the server does not answer.
 		expect(
 			calls
 				.filter((c) => c.method === 'POST')
 				.map((c) => new URL(c.url).pathname)
 				.some((path) => path.endsWith('/downloads/d1/anyway'))
 		).toBe(true);
-		// Moved away from where it started, so the assertion is about the refresh rather than about
-		// the state the list happened to open in.
 		expect(before).toBe('skipped');
 		expect(queue.items[0].status).toBe('queued');
 	});
@@ -247,9 +229,6 @@ describe('DownloadQueue', () => {
 	});
 });
 
-/* The page decides for THIS paste: its folder and its switch go with the paste, on every route
-   the box can take, and nothing chosen is sent as null, which the server reads as "follow the
-   setting". */
 it('sends what the page chose for this paste on every route the box uses', async () => {
 	reply = (url, init) =>
 		init.method === 'POST'
@@ -291,7 +270,6 @@ describe('a paste of several links', () => {
 	});
 
 	it('names the lines that were not links rather than losing the paste', async () => {
-		// The behaviour that decides whether anybody uses this instead of pasting one at a time.
 		answering({
 			queued: 2,
 			refused: [{ url: 'not a link', reason: 'That line has no website in it.' }],
@@ -305,7 +283,6 @@ describe('a paste of several links', () => {
 	});
 
 	it('says what it silently dropped as well as what it refused', async () => {
-		// A repeat and an overflow both mean a link somebody pasted did not become a download.
 		const again = [{ url: 'https://a/1', download_id: 'd1' }];
 		answering({ queued: 2, refused: [], repeated: again, left_over: ['https://a/9'] });
 		const queue = new DownloadQueue();
@@ -325,7 +302,6 @@ describe('a paste of several links', () => {
 	});
 });
 
-/* The chips, the filtering and the verbs a row can take. */
 describe('what the state tabs show', () => {
 	function mixed(): DownloadItem[] {
 		return [
@@ -356,8 +332,6 @@ describe('what the state tabs show', () => {
 		]);
 	});
 
-	/* The page holds fifty and the queue holds hundreds: a tab counting its page would say a few
-	   dozen over hundreds. */
 	it('counts the WHOLE queue inside the chosen Site, not the page', async () => {
 		reply = () =>
 			new Response(
@@ -384,8 +358,6 @@ describe('what the state tabs show', () => {
 		expect(queue.inSites).toBe(700);
 	});
 
-	/* With a Site left out of the filter, the heading must not say the whole queue while All says
-	   the count inside the chosen Sites: both figures read the one count inside the chosen Sites. */
 	it('gives the heading the All tab count inside the chosen Sites, not the whole queue', async () => {
 		reply = () =>
 			new Response(
@@ -406,8 +378,6 @@ describe('what the state tabs show', () => {
 		expect(queue.inSites).toBe(queue.tabs[0].count);
 	});
 
-	/* Every filter is a parameter of the one read. Filtering the fifty rows on hand would answer
-	   a question about a page under a label asking about the queue. */
 	it('asks the server for the tab, the Site, the search and the order, from the first page', async () => {
 		const queue = await loaded();
 		await queue.turn(100);
@@ -429,8 +399,6 @@ describe('what the state tabs show', () => {
 		});
 	});
 
-	/* The filter panel's Site column can tick two, and the server reads a repeated `site` as
-	   either of them: the same "or" every entity wall's column is. */
 	it('asks for every ticked Site as a repeated parameter, and none for every Site', async () => {
 		const queue = await loaded();
 		await queue.narrow({ siteNames: ['YouTube', 'TikTok'] });
@@ -441,7 +409,6 @@ describe('what the state tabs show', () => {
 		expect(asked.searchParams.has('site')).toBe(false);
 	});
 
-	/* A link to one row: the page that holds it, with nothing narrowed. */
 	it('turns to the page that holds a row, wherever in the queue it stands', async () => {
 		const queue = await loaded();
 		await queue.narrow({ filter: 'done', search: 'clip', siteNames: ['YouTube'] });
@@ -530,7 +497,6 @@ describe('what the state tabs show', () => {
 	});
 });
 
-/* Holding one where it is, letting it go again, and the way back from Remove. */
 describe('holding a download, and putting a removed one back', () => {
 	function pathsPosted(): string[] {
 		return calls.filter((one) => one.method === 'POST').map((one) => new URL(one.url).pathname);
@@ -552,8 +518,6 @@ describe('holding a download, and putting a removed one back', () => {
 		expect(queue.items[0].status).toBe(becomes);
 	});
 
-	/* The toast offers an Undo, and this asserts that the route is actually called rather than
-	   the button merely being drawn. */
 	it('offers one press back, and that press restores exactly what went', async () => {
 		reply = (url, init) =>
 			init.method === 'POST'
@@ -585,15 +549,12 @@ describe('holding a download, and putting a removed one back', () => {
 	});
 });
 
-/* A row waiting on a person, and the verbs a row can take. */
 describe('what a row needs and what it can take', () => {
 	it('counts a blocked row and a failed one as needing somebody', () => {
 		expect(needsYou(item({ status: 'blocked' }))).toBe(true);
 		expect(needsYou(item({ status: 'failed' }))).toBe(true);
 	});
 
-	/* Somebody already decided the cancelled one, and the same bytes would arrive and be
-	   quarantined again, so neither is a thing waiting for a person. */
 	it('does not count a decision already taken', () => {
 		expect(needsYou(item({ status: 'canceled' }))).toBe(false);
 		expect(needsYou(item({ status: 'quarantined' }))).toBe(false);
@@ -611,14 +572,9 @@ describe('what a row needs and what it can take', () => {
 		expect(canRemove(item({ status: 'running' }))).toBe(false);
 	});
 
-	/* Both halves of each, because the bar's rule is that it offers only what EVERY picked row can
-	   take: a predicate that is true too widely puts a verb on the bar that does nothing to half the
-	   pick, and one that is false too widely takes the verb away from the rows that want it. */
 	it('holds only what is going to move, and lets go only what is held', () => {
 		expect(canPause(item({ status: 'running' }))).toBe(true);
 		expect(canPause(item({ status: 'queued' }))).toBe(true);
-		// Already stopped, and waiting on a person rather than on the machine: pausing it would
-		// change nothing and would take away the badge that says what it is waiting for.
 		expect(canPause(item({ status: 'blocked' }))).toBe(false);
 		expect(canPause(item({ status: 'paused' }))).toBe(false);
 		for (const status of ['done', 'failed', 'canceled', 'skipped', 'duplicate', 'quarantined']) {
@@ -631,8 +587,6 @@ describe('what a row needs and what it can take', () => {
 		}
 	});
 
-	/* A held row is live work, not history, and the three answers below all come off that one
-	   fact. */
 	it('counts a held row as live rather than as history', () => {
 		expect(canCancel(item({ status: 'paused' }))).toBe(true);
 		expect(canRemove(item({ status: 'paused' }))).toBe(false);
@@ -640,8 +594,6 @@ describe('what a row needs and what it can take', () => {
 	});
 });
 
-/* One splitter, because the box counts the lines to label its button and the page counts them to
-   decide whether to send one link or a list. */
 describe('reading a paste', () => {
 	it('drops blank lines and trims each address', () => {
 		expect(lines('  https://a/1 \n\n\r\nhttps://a/2\n')).toEqual(['https://a/1', 'https://a/2']);
@@ -652,7 +604,6 @@ describe('reading a paste', () => {
 	});
 });
 
-/* "Saving to" only while it is saving. */
 describe('what a download calls its folder', () => {
 	it.each([
 		['running', 'Saving to'],
@@ -670,8 +621,6 @@ describe('what a download calls its folder', () => {
 	});
 });
 
-/* The order menu is the top bar's, and every other wall fills it from the one shared list: the
- * words, the keys and (looked up by key) the glyphs. */
 describe('the orders the queue offers', () => {
 	it('are the shared entries, word for word, and the Site order declared beside them', () => {
 		const everyShared = [...SORT_OPTIONS, SITE_ORDER];

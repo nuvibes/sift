@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press for named products is a run of its own: it is the pass of what it makes, begins with the
-press, ends with its last task and counts its own files, whatever comes in beside it."""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its history table, for a run's line)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, registry
 from sift.kernel.jobs import register_handler as register
@@ -31,7 +29,6 @@ async def _nothing(_context: JobContext) -> None:
 
 @pytest.fixture
 async def book(temp_db: Database, job_queue: JobQueue) -> Ledger:
-    """The ledger over the queue's own rows; its gap is the real one."""
     for kind in ("generate", "generate_file"):
         register(kind, _nothing, name=kind, family=Family.GENERATE, carries_products=True)
     await temp_db.initialize_schema()
@@ -49,7 +46,6 @@ def test_a_task_is_of_the_one_pass_its_products_are_of() -> None:
 
 
 async def _press(queue: JobQueue, book: Ledger, products: list[str], files: int) -> str:
-    """A press over the library, its page taken: its files wait."""
     top = await queue.enqueue("generate", {"products": products}, require_handler=False)
     for n in range(files):
         await queue.enqueue(
@@ -83,8 +79,6 @@ def _said(run: RunRecord) -> tuple[str, int, bool, bool]:
 async def test_fingerprint_pressed_alone_is_fingerprints_run_beside_an_import(
     job_queue: JobQueue, book: Ledger
 ) -> None:
-    """It ran as Generate's tasks, so the thumbnails of an import joined it: it closed with the
-    import, 13 minutes late, and its line counted every thumbnail."""
     await _press(job_queue, book, ["fingerprints"], 3)
     await _settle(job_queue, book)
     assert book.open_run(Family.FINGERPRINT) is not None, "its files are due"

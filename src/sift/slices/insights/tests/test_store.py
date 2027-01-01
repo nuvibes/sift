@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one day adds up to, the vault split, the re-split, and today counted live.
-
-Each rule here has a mutation case: the view threshold, Theater counted once, the split, the
-re-split on a moved stamp, a gone file keeping its last state, and today live.
-"""
 
 from __future__ import annotations
 
@@ -35,8 +30,6 @@ async def test_a_day_with_nothing_in_it_has_no_rows(world: World) -> None:
 
 
 async def test_a_day_when_only_files_arrived_is_counted(world: World) -> None:
-    """A User who did nothing on a day that brought files still has a day: what arrived is the
-    access layer's question, asked when the slice's own sources say nothing."""
     await world.add_file("video")
     await world.add_file("image", hidden=True)
 
@@ -46,8 +39,6 @@ async def test_a_day_when_only_files_arrived_is_counted(world: World) -> None:
 
 
 async def test_a_sitting_is_judged_from_what_it_wrote_down_about_its_file(world: World) -> None:
-    """The kind and the length ride with the sitting, so a file gone since is judged as it was:
-    a picture opened is a view, and stays one after the picture is deleted."""
     photo = await world.add_file("image", length_ms=None)
     await world.sit(photo, at(9), 0)
     await world.run("DELETE FROM assets WHERE id = ?", (photo,))
@@ -56,7 +47,6 @@ async def test_a_sitting_is_judged_from_what_it_wrote_down_about_its_file(world:
 
 
 async def test_a_video_counts_only_past_the_players_threshold(world: World) -> None:
-    # A ten-minute video needs a quarter of itself, capped at thirty seconds, to be a view.
     film = await world.add_file("video", length_ms=600_000)
     await world.sit(film, at(20), 29_000)
     assert _by(await _count(world), "sittings") == {}
@@ -73,8 +63,6 @@ async def test_a_picture_is_viewed_the_moment_it_is_opened(world: World) -> None
 
 
 async def test_a_files_sittings_are_keyed_by_the_kind_it_wrote_down(world: World) -> None:
-    """`sittings:file` carries the kind in its key, so a period's split by kind is read off the
-    rows and a file deleted since still counts as the picture it was (not as a file-day)."""
     photo = await world.add_file("image", length_ms=None)
     await world.sit(photo, at(9), 0)
     await world.sit(photo, at(10), 0)
@@ -98,7 +86,6 @@ async def test_a_theater_wall_is_one_hour_per_hour_and_one_sitting(world: World)
         "theater": 3_600_000
     }
     assert _by(counted, "theater_ms:wall")["saved-wall"].whole == 3_600_000
-    # What the cells cycled through is the wall's own figure, never files or People viewed.
     assert _by(counted, "theater_files")["saved-wall"].whole == 4
     assert "files_viewed" not in {row.metric for row in counted}
     assert "viewed_ms:person" not in {row.metric for row in counted}
@@ -151,7 +138,6 @@ async def test_faces_named_counts_the_faces_this_user_named(world: World) -> Non
 
 
 async def _added_up(world: World) -> None:
-    """File the day the way the helper does, split at the User's stamp now."""
     stamp = await store.stamp_of(world.db, world.user)
     counted = await _count(world)
     async with world.db.write() as connection:
@@ -177,8 +163,6 @@ async def test_a_moved_stamp_splits_a_stored_day_again_before_it_is_read(world: 
 
 
 class _Counting:
-    """The database, counting how many times a day was counted from the raw tables."""
-
     def __init__(self, db: Database) -> None:
         self.db = db
         self.counted = 0
@@ -193,9 +177,6 @@ class _Counting:
 
 
 async def test_a_stale_split_is_worked_out_once_per_stamp(world: World) -> None:
-    """A reader re-splits a stale day once and keeps it until the stamp moves: the page is not the
-    one paying for the helper's backlog on every visit. Right after the next move, it counts again
-    and says the new split."""
     clip = await world.add_file("video")
     await world.sit(clip, at(10), 60_000)
     await _added_up(world)
@@ -212,7 +193,6 @@ async def test_a_stale_split_is_worked_out_once_per_stamp(world: World) -> None:
     assert await read() == [(60_000, 60_000)]
     assert await read() == [(60_000, 60_000)]
     assert counting.counted == 1
-    # Another metric of the same day and stamp is its own answer, not the first one's.
     assert await read("sittings") == [(1, 1)]
     assert counting.counted == 2
     await world.set_hidden(clip, False)
@@ -269,8 +249,6 @@ async def test_a_recap_is_frozen_and_seen_once(world: World) -> None:
 async def test_a_recap_filed_tells_its_user_s_open_screens(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The quiet helper files a recap when its period closes. An Insights tab left open learned of
-    it only when it was opened again; the shelf re-reads on `MINE`, so the filing says so, once."""
     from sift.kernel import changes
     from sift.kernel.audience import Audience
     from sift.kernel.changes import About
@@ -287,7 +265,6 @@ async def test_a_recap_filed_tells_its_user_s_open_screens(
 async def test_a_recap_opened_or_dismissed_tells_its_user_s_other_tabs_once(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The announcement stays on every other open tab until one of them hears that it ended."""
     from sift.kernel.audience import Audience
     from sift.kernel.changes import About
 
@@ -301,8 +278,6 @@ async def test_a_recap_opened_or_dismissed_tells_its_user_s_other_tabs_once(
     assert told == [(Audience.of_user(world.user), About.MINE)]
 
 
-# --- when somebody sat down, and what they rated -----------------------------------------------
-
 NEXT = DAY + timedelta(days=1)
 
 
@@ -312,8 +287,6 @@ def _figure(counted: list[DayRow], metric: str) -> tuple[int, int] | None:
 
 
 async def test_the_earliest_start_is_a_time_somebody_sat_down(world: World) -> None:
-    """An evening that ran on past midnight opens files after it; the next day's earliest start is
-    when somebody next SAT DOWN (19:00), not the middle of last night (00:05)."""
     film = await world.add_file("video", length_ms=120_000)
     await world.sit(film, at(23, 40, day=DAY - timedelta(days=1)), 60_000)
     await world.sit(film, at(23, 50, day=DAY - timedelta(days=1)), 60_000)
@@ -332,8 +305,6 @@ async def test_a_day_that_only_ran_on_from_the_night_before_began_nothing(world:
 
 
 async def test_the_latest_finish_follows_the_evening_past_midnight(world: World) -> None:
-    """The evening that began today ended at 00:40 tomorrow (after a file opened past midnight)
-    and the next time somebody sat down (09:00 tomorrow) is not part of it."""
     film = await world.add_file("video", length_ms=120_000)
     await world.sit(film, at(22), 60_000)
     await world.sit(film, at(23, 54), 60_000)
@@ -344,8 +315,6 @@ async def test_the_latest_finish_follows_the_evening_past_midnight(world: World)
 
 
 async def test_a_hidden_file_in_the_run_on_is_hidden_from_the_finish(world: World) -> None:
-    """Locked, the finish is the last minute over what is not hidden: a hidden file opened past
-    midnight moves the whole figure and none of the locked one."""
     film = await world.add_file("video", length_ms=120_000)
     secret = await world.add_file("video", length_ms=120_000, hidden=True)
     await world.sit(film, at(23, 54), 60_000)
@@ -355,8 +324,6 @@ async def test_a_hidden_file_in_the_run_on_is_hidden_from_the_finish(world: Worl
 
 
 async def test_a_sitting_down_that_began_with_a_skip_is_counted(world: World) -> None:
-    """A two-second skip past a ten-minute video is no view, but it is somebody sitting down: the
-    view a minute later is part of that sitting-down, which is counted and starts at 20:00."""
     long_one = await world.add_file("video", length_ms=600_000)
     photo = await world.add_file("image", length_ms=None)
     await world.sit(long_one, at(20), 2_000)
@@ -375,8 +342,6 @@ async def _opinion(world: World, kind: str, subject: str, what: str, after: int)
 
 
 async def test_rated_and_starred_count_files_each_once_a_day(world: World) -> None:
-    """ "You rated N files and added M to your favorites": a file re-rated is one file, and a person rated or
-    starred is no file at all."""
     clip = await world.add_file("video")
     await _opinion(world, "asset", clip, "rating", 3)
     await _opinion(world, "asset", clip, "rating", 4)
@@ -390,8 +355,6 @@ async def test_rated_and_starred_count_files_each_once_a_day(world: World) -> No
 
 
 async def test_a_sitting_with_no_file_is_still_judged_and_names_no_file(world: World) -> None:
-    """A sitting whose file row is gone keeps what it wrote down about the file, so it is judged
-    by the player's rule all the same, and there is no file to ask the vault about."""
     await world.run(
         "INSERT INTO plays (id, user_id, asset_id, started_at, duration_ms, made_at, kind)"
         " VALUES ('p-none', ?, NULL, ?, 1000, ?, 'image')",

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A verb scoped to some screens, and a name that keeps its capital: the Python half.
-
-The client reads the same file the same way (`frontend/scripts/lib/vocabulary.js`), and its
-tests are `frontend/src/lib/design/vocabulary-scopes.test.ts`.
-"""
 
 from __future__ import annotations
 
@@ -47,8 +42,6 @@ def test_every_verb_scope_names_a_scope_that_exists() -> None:
 
 
 def test_a_name_without_its_capital_is_counted_in_the_server_copy() -> None:
-    """Held at zero over every string the server writes, the sentence tables included, and never
-    for the name itself, a key or a template's gap."""
     assert "lower_case_names" in vocabulary.HELD_AT_ZERO
     found = server_copy.copy_in('raise SiteRefused("That site has no cookies.")\n', "src/sift/x.py")
     assert [vocabulary.offences("lower_case_names", one.text) for one in found] == [

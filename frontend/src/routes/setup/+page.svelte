@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* First run: create the one admin. Reachable only while there is no account. */
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { needsSetup } from '$lib/shell/session.svelte';
@@ -13,9 +12,7 @@
 				await goto('/login');
 				return;
 			}
-		} catch {
-			// Fall through and let the form's own failure explain itself.
-		}
+		} catch {}
 		checked = true;
 	});
 </script>

@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
-/* Opening a file reads which page it is opened from. */
 vi.mock('$app/state', () => ({
 	page: {
 		url: new URL('http://localhost/settings'),

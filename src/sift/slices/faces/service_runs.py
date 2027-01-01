@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The answers over one person's whole run of faces: agreeing with or refusing every proposal or
-match standing for her, and taking such an answer back, each with its receipt."""
 
 from __future__ import annotations
 
@@ -51,18 +49,12 @@ log = get_logger(__name__)
 
 _WORDS = {one.value: one for one in Attribution}
 
-#: How a run that is a task says how far it is, from 0 to 1.
 Progress = Callable[[float], Awaitable[None]]
 
-#: The most faces one page of a No refuses in a write; the pacer starts lower.
 _REFUSED_PER_WRITE = 500
 
 
 def _narrowed(theirs: list[PersonFace], only: Collection[str] | None) -> list[PersonFace]:
-    """One person's faces of one kind, narrowed to the ones a press named, or all for `None`.
-
-    The server decides which named ids still stand, so no id can widen the press.
-    """
     if only is None:
         return theirs
     named = set(only)
@@ -70,25 +62,15 @@ def _narrowed(theirs: list[PersonFace], only: Collection[str] | None) -> list[Pe
 
 
 class RunsMixin(DecisionsMixin, IdentifiedMixin):
-    """Answering for a person's run of faces in one press."""
-
     async def confirm_look_alikes(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
     ) -> RunAnswered:
-        """Agree with every proposal standing for one person: how many were named, how many more
-        were offered, and the receipt.
-
-        `accept_suggestions` names them, as `confirm_many` skips faces carrying a person, then
-        `_offer_their_groups`; piles are read first. Asked of the person, never the card's page,
-        and only faces this user may still act on.
-        """
         await self._require_enabled()
         theirs = await self._standing_to_agree(viewer, person_id, only)
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
         if not actionable.allowed:
             return RunAnswered(changed=0)
         named = list(actionable.allowed)
-        # How sure Sift was of each, read before confirming writes certainty over it.
         agreeing = [face for face in theirs if face.track_id in actionable.allowed]
         sure = {face.track_id: face.confidence for face in agreeing}
         piles = {
@@ -100,9 +82,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         taught = Taught()
         agreed = await self.accept_suggestions(named, taught=taught)
         if not agreed:
-            # Nothing was agreed to, so there is nothing to extend.
             return RunAnswered(changed=0)
-        # Offered before the receipt, so it can name the faces offered.
         offered = await self._offer_their_groups(piles, person_id)
         receipt = await self._record_agreement(
             viewer,
@@ -122,8 +102,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     async def look_alikes_to_agree(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
     ) -> list[str]:
-        """The faces `confirm_look_alikes` would agree to for this viewer now, by id, so later
-        work keeps the press's reach."""
         await self._require_enabled()
         theirs = await self._standing_to_agree(viewer, person_id, only)
         touchable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
@@ -132,7 +110,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     async def _standing_to_agree(
         self, viewer: Viewer, person_id: str, only: Collection[str] | None
     ) -> list[PersonFace]:
-        """The proposals standing for her that a press names, none for a person withheld."""
         if not await self.may_see_person(viewer, person_id):
             return []
         return _narrowed(
@@ -141,8 +118,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         )
 
     async def refuse_face(self, viewer: Viewer, track_id: str, person_id: str) -> RunAnswered:
-        """No, this one face is not her, whoever it carried: refused through `reject`, and the
-        receipt that undoes it. A face already refused as her changes nothing and writes none."""
         await self._require_enabled()
         track = await self._store.track(track_id)
         if track is None:
@@ -171,8 +146,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     async def _record_unnamed_refusal(
         self, viewer: Viewer, person_id: str, face: _Refused, taken: Taken
     ) -> str:
-        """The receipt for a No on one face of a group nobody has named: the group's No
-        (`REFUSED_GROUPS`) for one face."""
         name = await self.name_of(viewer, person_id)
         if self._recorder is None or name is None:
             return ""
@@ -197,8 +170,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     async def standing_to_refuse(
         self, viewer: Viewer, person_id: str, *, named: bool, only: Collection[str] | None = None
     ) -> list[_Refused]:
-        """The faces a No would refuse for this viewer now: the named ones or the proposals,
-        narrowed to `only`. Read by the press, for its count, and again by the task it starts."""
         states = NAMES_THE_FILE if named else (Attribution.SUGGESTED,)
         return await self._standing(viewer, person_id, states, only)
 
@@ -215,7 +186,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         theirs = _narrowed(
             await self._faces_for(viewer, person_id, attributions=attributions), only
         )
-        # Asked again: a file that moved into the vault since is skipped.
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
         standing = await self._store.tracks(list(actionable.allowed))
         return [
@@ -239,7 +209,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         *,
         progress: Progress | None = None,
     ) -> RunAnswered:
-        """Refuse the faces `standing_to_refuse` read: how many were written, and the receipt."""
         if not refusing:
             return RunAnswered(changed=0)
         name = await self.name_of(viewer, person_id) or ""
@@ -263,14 +232,11 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         receipt: RefusalReceipt,
         progress: Progress | None = None,
     ) -> int:
-        """Refuse a run a paced page at a time: one write a page with the receipt in it, then the
-        page's files settled once. How many faces were refused."""
         refused = 0
         moved: list[str] = []
         try:
             refused = await self._refuse_each_page(person_id, refusing, receipt, moved, progress)
         finally:
-            # Once for the run, a cut one included: a large set is refreshed by a task.
             if moved:
                 await self._reindexer.touched_many(moved)
         return refused
@@ -292,7 +258,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             page = refusing[done : done + pacer.size]
             done += len(page)
             ids = [face.track_id for face in page]
-            # Read off the disk before the write, which would otherwise hold the writer for it.
             digests = await self._store.picture_digests(ids)
 
             async def written(
@@ -316,11 +281,10 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         refusing: Sequence[_Refused],
         taken: Taken,
     ) -> str:
-        """Write down that somebody refused a run of faces, each face's state per face."""
         if self._recorder is None:
             return ""
         name = await self.name_of(viewer, person_id)
-        if name is None:  # pragma: no cover (the person was resolved a moment ago)
+        if name is None:  # pragma: no cover
             return ""
         return await self._record_no(
             viewer,
@@ -337,12 +301,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
     async def confirm_matches(
         self, viewer: Viewer, person_id: str, *, only: Collection[str] | None = None
     ) -> tuple[int, int, str]:
-        """Agree with every match Sift made for one person. Returns `(confirmed, references,
-        receipt)`, the receipt's id being what takes the press back.
-
-        The one press that confirms faces already carrying a person, whatever their confidence.
-        Faces are chosen before writing, for the receipt; references are counted as a difference.
-        """
         await self._require_enabled()
         if not await self.may_see_person(viewer, person_id):
             return 0, 0, ""
@@ -350,7 +308,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             await self._faces_for(viewer, person_id, attributions=(Attribution.MATCHED,)), only
         )
         actionable = await self.touchable_faces(viewer, [face.track_id for face in theirs])
-        # How sure Sift was of each, kept because confirming overwrites it.
         agreeing = [face for face in theirs if face.track_id in actionable.allowed]
         sure = {face.track_id: face.confidence for face in agreeing}
         if not sure:
@@ -358,14 +315,13 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         before = await self._store.reference_count(person_id)
         taught = Taught()
         agreed = await self.accept_suggestions(list(sure), taught=taught)
-        if not agreed:  # pragma: no cover (every face here was read as this person's a moment ago)
+        if not agreed:  # pragma: no cover
             return 0, 0, ""
         pictures = await self._store.reference_count(person_id) - before
         receipt = await self._record_agreement(
             viewer,
             person_id,
             sure,
-            # The files, off the appearances already read.
             assets=[face.asset_id for face in agreeing],
             pictures=pictures,
             taught=taught,
@@ -385,15 +341,10 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         offered: Sequence[str] = (),
         taught: Taught | None = None,
     ) -> str:
-        """Write down that somebody agreed with a run of faces, with a way to take it back.
-
-        The payload's act says where each face goes back to; `offered` and `taught` let the undo
-        take back exactly what the press did.
-        """
         if self._recorder is None:
             return ""
         name = await self.name_of(viewer, person_id)
-        if name is None:  # pragma: no cover (the person was resolved a moment ago)
+        if name is None:  # pragma: no cover
             return ""
         one = len(sure) == 1
         proposals = act == AGREED_WITH_PROPOSALS
@@ -409,7 +360,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         subjects: list[Subject] = [Subject(kind="person", id=person_id)]
         subjects += [Subject(kind="asset", id=asset_id) for asset_id in dict.fromkeys(assets)]
         async with self._store.database.write() as connection:
-            # Rung on the receipt's own commit, so a re-read tab finds it.
             announce(EVERY_ADMIN, About.LIBRARY)
             return await self._recorder.record_on(
                 connection,
@@ -445,11 +395,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         named_at: Mapping[str, int | None] | None = None,
         named_by: Mapping[str, NamedBy] | None = None,
     ) -> int:
-        """Put agreed-with faces back to what they were (`back_to`). Returns how many went back.
-
-        Never detached: they keep the person, with the confidence the receipt kept. The pictures
-        filed (`made`) and the remembered confirmation go, from the receipt, never the state.
-        """
         await self._require_enabled()
         taken: list[str] = []
         found = await self._store.tracks(list(confidence))
@@ -484,11 +429,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
         named_at: Mapping[str, int | None] | None = None,
         named_by: Mapping[str, NamedBy] | None = None,
     ) -> int:
-        """Put a refused run of faces back where it was. Returns how many went back.
-
-        Each to its recorded state, confidence, giver and time (now, where it kept none); the
-        refusal is forgotten. The pictures it had filed are `put_back_what_a_no_took`'s.
-        """
         await self._require_enabled()
         going = [
             GoingBack(
@@ -515,7 +455,6 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 back += len(files)
                 await self._settle_all(files, moved_into=moved)
         finally:
-            # Once for the run, a cut one included: a large set is refreshed by a task.
             if moved:
                 await self._reindexer.touched_many(moved)
         log.info("faces.refusal_undone", person_id=person_id, faces=back)

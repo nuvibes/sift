@@ -16,14 +16,10 @@ import {
 	type SeededFolder
 } from './seed';
 
-/* A guest from creation to being shown something: the screens wired to each other.
- * Serial, one guest: each account costs a deliberately slow, capped password hash. */
-
 test.describe.configure({ mode: 'serial' });
 
 const GUEST_PASSWORD = 'A-Guest-Passphrase-9';
 
-// Per run, not fixed: a fixed name would carry state from an earlier run.
 const GUEST = `e2e-guest-${Date.now()}`;
 
 const PHOTO = readFileSync(
@@ -48,7 +44,6 @@ async function openUsers(page: Page) {
 	await expect(page.getByRole('heading', { name: 'User Management', level: 1 })).toBeVisible();
 }
 
-/** Add this file's one guest through the screen, the first time it is asked for. */
 async function theGuest(page: Page) {
 	await openUsers(page);
 	if (!made) {
@@ -75,7 +70,6 @@ async function aPerson(page: Page, name = `e2e-person-${Date.now()}`): Promise<s
 	return String((await created.json()).id);
 }
 
-/** Enough groups that the sharing list is longer than its box, at a desk's size and a phone's. */
 async function aLongList(page: Page): Promise<void> {
 	for (let one = 0; one < 5; one += 1) {
 		const made = await page.request.post('/api/sharing/groups', {
@@ -86,7 +80,6 @@ async function aLongList(page: Page): Promise<void> {
 	}
 }
 
-/** Opens the Sharing panel from an entity page's Options menu. */
 async function openSharing(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Options', exact: true }).click();
 	await page.getByRole('menuitem', { name: 'Edit sharing' }).click();
@@ -99,7 +92,6 @@ test('Users is a settings section, and adding a guest puts them in the list', as
 });
 
 test('the screen says a guest sees nothing until something is shared', async ({ page }) => {
-	// Default-deny: adding an account grants access to nothing.
 	await openUsers(page);
 
 	await expect(
@@ -117,7 +109,6 @@ test('blocking a guest changes what the row says, and can be lifted from the sam
 	await page.getByRole('menuitem', { name: 'Turn off sign-in' }).click();
 	await expect(row.getByText('Sign-in turned off')).toBeVisible();
 
-	// And back: a block that cannot be lifted from the same row is a trap.
 	await row.getByRole('button', { name: `More for ${GUEST}` }).click();
 	await page.getByRole('menuitem', { name: 'Turn on sign-in' }).click();
 	await expect(row.getByText('Can sign in')).toBeVisible();
@@ -140,14 +131,12 @@ test('a guest joins a group from the menu on their row, and leaves it the same w
 		await expect(sheet).toBeVisible();
 	};
 
-	// A name no group has creates the group with the guest in it.
 	await choose();
 	await sheet.getByRole('searchbox', { name: 'Type a group name' }).fill(name);
 	await sheet.getByRole('button', { name: `Create "${name}"` }).click();
 	await expect(sheet).toBeHidden();
 	await expect(group).toContainText('1 guest');
 
-	// Asked again, that group is ticked, and clearing the tick removes the guest from it.
 	await choose();
 	const choice = sheet.getByRole('listitem').filter({ hasText: name }).getByRole('button');
 	await expect(choice).toHaveAttribute('aria-pressed', 'true');
@@ -158,8 +147,6 @@ test('a guest joins a group from the menu on their row, and leaves it the same w
 });
 
 test('the sharing panel stages a decision and writes it on Apply', async ({ page }) => {
-	/* Nothing is written until Apply, and Shared and Restricted exclude each other: holding both
-	 * would leave a share that does nothing until the restrict lifts. */
 	await theGuest(page);
 	const name = `e2e-person-${Date.now()}`;
 	const person = await aPerson(page, name);
@@ -182,7 +169,6 @@ test('the sharing panel stages a decision and writes it on Apply', async ({ page
 	await panel.getByRole('button', { name: /^Apply/ }).click();
 	await expect(panel).toBeHidden();
 
-	// And it is what the server now holds.
 	await page.reload();
 	await openSharing(page);
 	await expect(panel.locator('li').filter({ hasText: GUEST }).locator('.standing')).toHaveText(
@@ -225,7 +211,6 @@ test('a sharing list that scrolls stops short of the note under it, and its bar 
 	const person = await aPerson(page);
 	const panel = page.locator('.share-sheet');
 
-	/* A phone's rows scroll with the whole sheet, over its buttons, and its help is folded away. */
 	for (const { list, under, answers, ...size } of [
 		{
 			width: 1524,
@@ -272,8 +257,6 @@ test('a sharing list that scrolls stops short of the note under it, and its bar 
 test('a selection run on past the end of a list leaves the list where it stands', async ({
 	page
 }) => {
-	/* The scrollbar's grab area is wider than the bar and reaches past the list's box, so bringing
-	 * the end of a selection into view used to move the box itself. */
 	await theGuest(page);
 	await aLongList(page);
 	await page.goto(`/people/${await aPerson(page)}`);
@@ -324,7 +307,6 @@ test('and Cancel throws the staged decision away', async ({ page }) => {
 test('the account is a settings section, and signing out is on the page it goes to', async ({
 	page
 }) => {
-	// Profile is a Settings section, reached through the rail; Sign out is on that page.
 	await page.goto('/browse');
 
 	await expect(page.locator('.session-trigger')).toHaveCount(0);
@@ -336,8 +318,6 @@ test('the account is a settings section, and signing out is on the page it goes 
 });
 
 test('Ctrl+H shuts the vault from wherever somebody is standing, and says so', async ({ page }) => {
-	/* Ctrl+H hides; Ctrl+L locks Sift. Watched as the request, since the Hidden control reads the
-	 * same while shut. */
 	const locks: string[] = [];
 	page.on('request', (request) => {
 		if (request.method() === 'POST' && request.url().includes('/api/vault/lock')) {
@@ -346,7 +326,6 @@ test('Ctrl+H shuts the vault from wherever somebody is standing, and says so', a
 	});
 
 	await page.goto('/browse');
-	// Either name: the control says what pressing it does.
 	await expect(page.getByRole('button', { name: /^(Lock|Unlock) Hidden$/ })).toBeVisible();
 	const before = locks.length;
 
@@ -357,7 +336,6 @@ test('Ctrl+H shuts the vault from wherever somebody is standing, and says so', a
 });
 
 test('and Ctrl+L locks Sift itself, which is the bigger of the two', async ({ page }) => {
-	// Locking keeps the session and asks for the password again.
 	await page.goto('/browse');
 	await expect(page.getByRole('heading', { name: 'Browse' })).toBeVisible();
 
@@ -368,7 +346,6 @@ test('and Ctrl+L locks Sift itself, which is the bigger of the two', async ({ pa
 });
 
 test('a guest is shown no Add menu, and Playback is theirs to set', async ({ page, browser }) => {
-	// A guest gets no Add, whose every route refuses them, but does get Playback.
 	await theGuest(page);
 
 	const theirs = await browser.newContext();
@@ -380,7 +357,6 @@ test('a guest is shown no Add menu, and Playback is theirs to set', async ({ pag
 		await guestPage.getByRole('button', { name: 'Sign in' }).click();
 		await expect(guestPage).toHaveURL(/\/browse/);
 
-		// Exact: `/^Add/` also matches the "Added this week" preset.
 		await expect(guestPage.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
 		await guestPage.goto('/settings/playback');
@@ -392,7 +368,6 @@ test('a guest is shown no Add menu, and Playback is theirs to set', async ({ pag
 });
 
 test('a mark on an entity wall opens the sharing panel it says it will', async ({ page }) => {
-	// Every mark is a button that opens the sharing panel; a person's card stands for all four.
 	await theGuest(page);
 	const name = `e2e-person-${Date.now()}`;
 	const person = await aPerson(page, name);
@@ -408,7 +383,6 @@ test('a mark on an entity wall opens the sharing panel it says it will', async (
 	await panel.getByRole('button', { name: /^Apply/ }).click();
 	await expect(panel).toBeHidden();
 
-	// Narrowed to this person: the wall is paged and ordered by use.
 	await page.goto('/people');
 	await page.getByRole('searchbox', { name: 'Search People' }).fill(name);
 	const card = page.locator('.card').filter({ hasText: name }).first();
@@ -435,7 +409,6 @@ test('a sharing choice not yet applied outlives a change made elsewhere', async 
 	const apply = panel.getByRole('button', { name: /^Apply/ });
 	await expect(apply).toHaveText('Apply (1)');
 
-	// Another person made anywhere has this page read its own again, under the open panel.
 	const again = page.waitForResponse(
 		(answer) =>
 			new URL(answer.url()).pathname === `/api/people/${person}` &&
@@ -508,7 +481,6 @@ test('and both shortcuts mean the same two sizes of thing to a guest', async ({
 	page,
 	browser
 }) => {
-	// A guest has their own Hidden and can shut it, and lock Sift, by key.
 	await theGuest(page);
 
 	const guest = await browser.newContext();
@@ -598,7 +570,6 @@ for (const width of [2286, 420]) {
 			expect((await signIn(guest.request, username, password)).ok()).toBeTruthy();
 			await writeInterfaceState(guest, await tipsSeen(page));
 			await guest.goto(width < 768 ? '/more' : '/browse');
-			// One unread message, whatever the number of folders.
 			await guest.getByRole('button', { name: 'Messages, 1 unread' }).click();
 			const message = guest.locator('li.message');
 			await expect(message).toHaveCount(1);

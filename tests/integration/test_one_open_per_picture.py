@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture whose faces, meaning and watermark are all wanted is opened once by its task."""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A copy that came out over the size asked for: what it is called and what its task says."""
 
 from __future__ import annotations
 
@@ -15,12 +14,10 @@ from sift.kernel.seams import LibraryWriteSeam
 from sift.kernel.sizes import size_said
 from sift.slices.media_edit.refusals import ProductionFailed
 
-#: The size `Target.label` ends a copy's name with.
 _ASKED = re.compile(r"-\d+(?:\.\d+)?MB$")
 
 
 def named_for_its_size(filename: str, size: int) -> str:
-    """`clip-8MB.mp4` that came out at 30 MB is `clip-30MB.mp4`."""
     stem, _, kind = filename.rpartition(".")
     return f"{_ASKED.sub('', stem)}-{size_said(size).replace(' ', '')}.{kind}"
 
@@ -28,7 +25,6 @@ def named_for_its_size(filename: str, size: int) -> str:
 async def renamed_for_its_size(
     writer: LibraryWriteSeam, staged: Staged, *, size: int, actor: Viewer
 ) -> Staged:
-    """The same scratch file, claimed under a free name that states the size it really is."""
     wanted = named_for_its_size(staged.filename, size)
     stem, _, kind = wanted.rpartition(".")
     for nth in range(MOST_COLLISIONS + 1):
@@ -45,7 +41,6 @@ async def renamed_for_its_size(
 
 
 def missed_note(source_id: str, copy_id: str, *, asked: int, reached: int) -> list[Run]:
-    """What the task says it did, naming both files."""
     target, weighs = size_said(asked), size_said(reached)
     return [
         "Sift couldn't compress ",

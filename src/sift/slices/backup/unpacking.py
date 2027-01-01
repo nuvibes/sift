@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a backup archive: telling one from a bare database, its manifest, and its members
-written out, each checked as a name and against the room on the drive first."""
 
 from __future__ import annotations
 
@@ -19,12 +17,10 @@ from sift.kernel.threads import waits_on_storage
 from sift.slices.backup.packing import DATABASE_MEMBER, MANIFEST_MEMBER
 from sift.slices.backup.refusals import NoRoomToUnpack, NotABackup
 
-#: The first four bytes of a zip archive, which is how a candidate is told from a bare database.
 _ZIP_MAGIC = b"PK\x03\x04"
 
 
 def is_backup_archive(path: Path) -> bool:
-    """Whether the file begins the way a zip archive does. Blocking."""
     try:
         with open_whole(path, "rb") as handle:
             return handle.read(len(_ZIP_MAGIC)) == _ZIP_MAGIC
@@ -34,7 +30,6 @@ def is_backup_archive(path: Path) -> bool:
 
 @waits_on_storage
 def _manifest_of(archive_path: Path) -> dict[str, Any]:
-    """The manifest inside an archive. Blocking. Refuses anything that is not a backup."""
     try:
         with zipfile.ZipFile(system_path(archive_path)) as archive:
             names = set(archive.namelist())
@@ -48,15 +43,12 @@ def _manifest_of(archive_path: Path) -> dict[str, Any]:
     return manifest
 
 
-#: A drive filled to the last byte fails the next write anything makes.
 ROOM_TO_SPARE = 512 * 1024 * 1024
 
-#: On Windows a backslash or a colon can carry a member out of its folder.
 _REFUSED_IN_NAMES = frozenset("\\:\x00")
 
 
 def free_bytes(place: Path) -> int:
-    """The free space on the drive `place` is, or will be, on. Blocking."""
     probe = place
     while not os.path.exists(system_path(probe)) and probe.parent != probe:
         probe = probe.parent
@@ -64,7 +56,6 @@ def free_bytes(place: Path) -> int:
 
 
 def _refuse_without_room(members: Sequence[zipfile.ZipInfo], into: Path) -> None:
-    """Refuse members that would not fit on `into`'s drive; a declared size is a ceiling."""
     need = sum(member.file_size for member in members)
     if free_bytes(into) < need + ROOM_TO_SPARE:
         raise NoRoomToUnpack(
@@ -74,7 +65,6 @@ def _refuse_without_room(members: Sequence[zipfile.ZipInfo], into: Path) -> None
 
 
 def _member_target(into: Path, relative: str) -> Path:
-    """Where member `relative` is written, checked as text and then confined to `into`."""
     parts = relative.split("/")
     if any(part in ("", ".", "..") or _REFUSED_IN_NAMES.intersection(part) for part in parts):
         raise NotABackup("That file isn't a Sift backup.")
@@ -85,7 +75,6 @@ def _member_target(into: Path, relative: str) -> Path:
 
 
 def _extract_database(archive_path: Path, into: Path) -> None:
-    """The database member, written to `into`. Blocking."""
     try:
         with zipfile.ZipFile(system_path(archive_path)) as archive:
             _refuse_without_room([archive.getinfo(DATABASE_MEMBER)], into.parent)
@@ -96,9 +85,7 @@ def _extract_database(archive_path: Path, into: Path) -> None:
 
 
 def _extract_folder(archive_path: Path, name: str, into: Path) -> None:
-    """Every member under `name/` written under `into`, all checked before anything is written."""
     prefix = name + "/"
-    # An empty folder comes back empty, which differs from not coming back.
     os.makedirs(system_path(into), exist_ok=True)
     try:
         with zipfile.ZipFile(system_path(archive_path)) as archive:

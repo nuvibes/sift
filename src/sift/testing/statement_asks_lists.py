@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""More areas of the statement ledger's walk (`statement_asks`): the list of each kind of thing in
-its orders, typed into, opened at one of them, narrowed by its Filter panel and by another thing.
-
-People are asked every order and every pick, as the one list that grows with the library; the
-others only what each reads in its own way.
-"""
 
 from __future__ import annotations
 
@@ -13,16 +7,12 @@ from collections.abc import Mapping
 from sift.kernel.access import ENTITY_SORT_KEYS
 from sift.testing.fixture_library import FixtureLibrary
 
-#: Who asks, what the ask is called, and its path.
 Read = tuple[str, str, str]
 
-#: The shortest page a list opens on, so none is asked for more than its own screen asks.
 _PAGE = "limit=16&offset=0"
 
-#: The orders read from more than the list's own row and its kept counts.
 _JOINED = ("edited", "favorite")
 
-#: One value of each part of the Filter panel that takes the same words on every list.
 _PICKED: Mapping[str, str] = {
     "added": "1970-01-01..",
     "cover": "yes",
@@ -31,7 +21,6 @@ _PICKED: Mapping[str, str] = {
     "rating": "none",
 }
 _BOXED: Mapping[str, str] = {"enriched": "none", "enrichment": "week", "linked": "no"}
-#: And each kind's own, by its path.
 _OWN: Mapping[str, Mapping[str, str]] = {
     "people": {
         **_PICKED,
@@ -47,7 +36,6 @@ _OWN: Mapping[str, Mapping[str, str]] = {
     "photo-sets": {"tags": "any"},
     "songs": {"rating": "none"},
 }
-#: What else each list is narrowed by: the things on the same files.
 _BESIDE: Mapping[str, tuple[str, ...]] = {
     "people": ("tag", "site", "collection", "photo_set", "song", "with_person"),
     "sites": ("person", "tag", "collection", "photo_set", "song"),
@@ -59,7 +47,6 @@ _BESIDE: Mapping[str, tuple[str, ...]] = {
 
 
 def _ones(lib: FixtureLibrary) -> dict[str, str]:
-    """One of each kind, by the word a list is narrowed with."""
     return {
         "person": lib.person,
         "with_person": lib.person,
@@ -72,7 +59,6 @@ def _ones(lib: FixtureLibrary) -> dict[str, str]:
 
 
 def lists(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """Every kind's list, past the page it opens on."""
     ones = _ones(lib)
     opened = {
         "people": lib.person,

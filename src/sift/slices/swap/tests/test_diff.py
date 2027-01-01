@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The guest's answer: what it already has by the duplicate rule, who the people are, the screen.
-
-The rule's numbers are never written here. Every test reads them from the duplicate feature's own
-binding (`_filter_params`) at its default level, so "one bit past the rule" is one bit past the
-number the Duplicates queue itself is reading, and a change there moves these with it.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +10,7 @@ from typing import Any
 
 import pytest
 
-import sift.slices.stash_boxes.schema  # noqa: F401 (registers the stash-box link tables)
+import sift.slices.stash_boxes.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.content.perceptual import distance
 from sift.kernel.db import Database
@@ -53,7 +47,6 @@ pytestmark = pytest.mark.unit
 
 _EPOCH = 1_700_000_000
 
-#: The rule in force on a device nobody has changed a setting on.
 RULE = NearRule.from_bound(_filter_params(DEFAULT_ACCURACY, DEFAULT_MAX_DURATION_GAP_MS))
 
 _BASE = 0x0123456789ABCDEF
@@ -64,7 +57,6 @@ def _hex(value: int) -> str:
 
 
 def _flip(value: int, bits: int) -> int:
-    """`value` with its lowest `bits` bits flipped: exactly that many bits apart."""
     return value ^ ((1 << bits) - 1)
 
 
@@ -104,7 +96,6 @@ def _offer(*files: OfferedFile, people: int = 0) -> Offer:
 
 
 def test_the_rule_is_the_duplicate_queues_own_binding() -> None:
-    """The seam: the three numbers the queue binds, and nothing re-derived."""
     bound = _filter_params(DEFAULT_ACCURACY, DEFAULT_MAX_DURATION_GAP_MS)
     assert RULE.video_phash == bound["video_phash"]
     assert RULE.phash == bound["phash"]
@@ -125,17 +116,12 @@ def test_a_file_within_the_rule_is_held_and_one_bit_past_it_is_wanted() -> None:
 
 def test_an_equal_identity_decides_and_the_oshash_only_confirms() -> None:
     edge = RULE.video_phash
-    # Same bytes AND the fingerprint agrees: held, and said to be the same file.
     same = _file("same", identity="guest-copy")
-    # Same bytes, the fingerprint past the rule: the identity decides on its own.
     bytes_only = _file(
         "bytes-only", identity="guest-copy", video_phash=_hex(_flip(_BASE, edge + 1))
     )
-    # The fingerprint finds it and the oshash with the size agrees: the same file, confirmed.
     confirmed = _file("confirmed", oshash="os")
-    # The oshash and size agree and there is no fingerprint: a part of the file decides nothing.
     no_print = _file("no-print", oshash="os", video_phash=None)
-    # The fingerprint alone: a copy that looks the same.
     looks = _file("looks")
     held = [_held(oshash="os", size=1_000)]
     found = wanted(_offer(same, bytes_only, confirmed, no_print, looks), held, RULE)
@@ -149,8 +135,6 @@ def test_an_equal_identity_decides_and_the_oshash_only_confirms() -> None:
 
 
 def test_a_file_here_with_no_fingerprint_yet_is_the_same_file_by_its_identity() -> None:
-    """A file waiting for its first read is held by its bytes; the fingerprint still finds the
-    look-alike, and a file with neither is wanted."""
     exact = _file("exact", identity="landed-unread", video_phash=None, fingerprint_version=None)
     looks = _file("looks", identity="another-encode")
     new = _file("new", identity="nothing-here", video_phash=_hex(_BASE ^ 0xFFFF_0000_0000_0000))
@@ -169,7 +153,6 @@ def test_the_duration_gap_reads_as_the_queue_reads_it() -> None:
     found = wanted(_offer(inside, outside, unknown), [_held()], RULE)
     assert found.wanted == ("outside",)
     assert set(found.already) == {"inside", "unknown"}
-    # A gap rule that is off compares no lengths.
     off = NearRule(video_phash=RULE.video_phash, phash=RULE.phash, max_duration_gap_ms=None)
     assert wanted(_offer(outside), [_held()], off).wanted == ()
 
@@ -186,7 +169,6 @@ def test_a_picture_is_compared_with_pictures_by_its_own_fingerprint() -> None:
     picture = _file("pic", kind="image", video_phash=None, phash=_hex(_flip(_BASE, edge)))
     other = _file("other", kind="image", video_phash=None, phash=_hex(_flip(_BASE, edge + 1)))
     held_picture = _held(media_type="image", video_phash=None, phash=_hex(_BASE))
-    # A video carrying the same number, and an id that would win a tie: it is not a picture.
     held_video = _held(asset_id="a-video", phash=_hex(_BASE))
     found = wanted(_offer(picture, other), [held_video, held_picture], RULE)
     assert found.wanted == ("other",)
@@ -196,8 +178,6 @@ def test_a_picture_is_compared_with_pictures_by_its_own_fingerprint() -> None:
 
 
 def test_the_block_search_misses_nothing_a_full_comparison_finds() -> None:
-    """The index is only allowed to be faster, never different: every pair within the rule that a
-    comparison of everything with everything finds, it finds."""
     rng = random.Random(61)
     rule = NearRule(video_phash=6, phash=6, max_duration_gap_ms=None)
     held = []
@@ -277,7 +257,6 @@ def test_a_file_under_two_people_counts_under_both_and_once_in_the_total() -> No
 
 
 def test_the_files_under_two_people_are_read_a_page_at_a_time() -> None:
-    """More than one is counted, and the pages list each with who it is under: none already here."""
     offer = _offer(
         _person_file("a", [2, 0]),
         _person_file("b", [1]),
@@ -408,19 +387,13 @@ async def test_people_match_by_box_then_name_then_alias(
         (ids["boxed"], _EPOCH),
     )
     offered = [
-        # The box id wins over a name that names somebody else.
         OfferedPerson(name="Orla Tennant", boxes=["remote-1"]),
-        # The name, in another case.
         OfferedPerson(name="ORLA TENNANT"),
-        # An alias of the offered person that is this device's person's alias.
         OfferedPerson(name="Juno Pellerin", aliases=["rafe underhill"]),
-        # Nobody here.
         OfferedPerson(name="Zev Ondrasik", boxes=["remote-unknown"]),
-        # Two people answer to it: nobody is guessed.
         OfferedPerson(name="Zelda Fitzgerald", aliases=["Marit Halvorsen"]),
     ]
     found = await match_people(db, access, admin, offered)
-    # The session's one call: the screen names the matches, and the frame carries only ids.
     drawn, reply = await assess(db, access, admin, Offer(people=offered), held=[], rule=RULE)
     assert drawn.rows[0].match_name == "Priya Sandoval"
     assert reply(_Choices()).people[0] == ids["boxed"]
@@ -433,8 +406,6 @@ async def test_people_match_by_box_then_name_then_alias(
 
 
 def test_a_rule_bound_with_anything_but_whole_numbers_is_refused() -> None:
-    """The binding is the duplicate queue's; a shape it never binds is a wiring fault, said at
-    once rather than compared as a float of bits."""
     with pytest.raises(TypeError, match="whole numbers of bits"):
         NearRule.from_bound({"video_phash": 6.5, "phash": 6, "gap": None})
     with pytest.raises(TypeError, match="milliseconds or nothing"):
@@ -443,15 +414,11 @@ def test_a_rule_bound_with_anything_but_whole_numbers_is_refused() -> None:
 
 
 def test_a_copy_here_whose_fingerprint_is_not_hex_is_compared_with_nothing() -> None:
-    """A row written by something else, holding a fingerprint no reader can split: it is never a
-    match, so the offered file is wanted rather than the comparison failing."""
     garbled = _held(video_phash="zzzzzzzzzzzzzzzz")
     assert wanted(_offer(_file("x")), [garbled], RULE).wanted == ("x",)
 
 
 def test_of_several_copies_here_the_nearest_is_the_one_named() -> None:
-    """Three copies within the rule, the nearest first: the ones after it are looked at and are
-    not better, so the answer stays the nearest."""
     held = [
         _held(asset_id="nearest", identity="g0", video_phash=_hex(_BASE)),
         _held(asset_id="further", identity="g1", video_phash=_hex(_flip(_BASE, 1))),
@@ -466,8 +433,6 @@ def test_of_several_copies_here_the_nearest_is_the_one_named() -> None:
 async def test_a_person_this_viewer_may_not_see_is_not_matched_by_their_name(
     temp_db: Database, access: Repository
 ) -> None:
-    """The name answers here, to somebody this viewer is not shown: that is nobody, and the person
-    arrives as new rather than being filed under a person the viewer cannot see."""
     guest = await create_user(temp_db, Role.GUEST)
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)",
@@ -480,8 +445,6 @@ async def test_a_person_this_viewer_may_not_see_is_not_matched_by_their_name(
 
 
 def test_the_wire_copy_of_an_answer_carries_no_local_id() -> None:
-    """Every matched person stays on this side: the copy sent is the wanted keys alone, and an
-    answer from an install that still sends its matches is read and its matches ignored."""
     local = {0: "p-local-one", 1: None, 2: "p-local-two"}
     answer_here = Diff(wanted=["a", "b"], people=local)
 
@@ -500,9 +463,6 @@ def test_the_wire_copy_of_an_answer_carries_no_local_id() -> None:
 async def test_an_offered_identity_is_held_by_its_own_bytes_or_by_what_a_swap_landed_it_as(
     temp_db: Database, access: Repository
 ) -> None:
-    """Neither file here has a fingerprint yet. One has the offered bytes; the other is a copy a
-    swap landed, whose bytes the strip changed, kept against the identity it was offered under.
-    A third, marked "Do not swap", is not held. Nothing else here is touched."""
     admin = await create_user(temp_db, Role.ADMIN)
     for asset_id, identity in (
         ("own", "offered-a"),
@@ -550,9 +510,6 @@ async def test_videos_here_with_no_fingerprint_yet_count_where_a_video_is_offere
 async def test_do_not_swap_here_shapes_nothing_the_other_side_reads(
     temp_db: Database, access: Repository
 ) -> None:
-    """A file marked "Do not swap" here is not held for the answer, so the offered copy of it is
-    wanted as though nothing were here; every person is matched for the landing and none is sent.
-    The unmarked twins beside them prove the same answer reaches what is not marked."""
     admin = await create_user(temp_db, Role.ADMIN)
     names = {"marked": "Orla Tennant", "plain": "Priya Sandoval"}
     ids = {key: new_id() for key in names}
@@ -584,10 +541,8 @@ async def test_do_not_swap_here_shapes_nothing_the_other_side_reads(
     kept = reply(_Choices())
     sent = kept.for_the_other_side()
 
-    # The marked person's file is not held: its copy is wanted. The plain one's copy is not.
     assert sent.wanted == ["a"]
     assert [one.key for one in drawn.held] == ["b"]
-    # The landing keeps the real matches; the answer sent names nobody, marked or not.
     assert kept.people == {0: ids["marked"], 1: ids["plain"]}
     assert sent.people == {}
     wire = sent.model_dump_json()
@@ -597,9 +552,6 @@ async def test_do_not_swap_here_shapes_nothing_the_other_side_reads(
 async def test_what_another_device_said_it_landed_never_keeps_a_file_from_this_one(
     temp_db: Database, access: Repository
 ) -> None:
-    """One device's swap wrote that an identity landed here. Asked about the same identity by
-    another device, only that device's own rows count: a partner cannot make a later partner's
-    file read as already here."""
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('x', 'own', 'video', ?)",
         (_EPOCH,),
@@ -617,9 +569,6 @@ async def test_what_another_device_said_it_landed_never_keeps_a_file_from_this_o
 async def test_a_file_matched_only_in_hidden_is_asked_for_and_let_go_on_landing(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The answer the other side reads says nothing of Hidden: a file whose every match is one
-    the vault-shut read does not show is asked for, and named to be let go when it comes. A file
-    with a shown match as well is held by that one, even when a Hidden one is nearer."""
     admin = await create_user(temp_db, Role.ADMIN)
     a, b, c, d = 0x0123456789ABCDEF, 0xFEDCBA9876543210, 0x0F0F0F0F0F0F0F0F, 0xF0F0F0F0F0F0F0F0
     held = [
@@ -651,8 +600,6 @@ async def test_a_file_matched_only_in_hidden_is_asked_for_and_let_go_on_landing(
 async def test_a_file_that_only_looks_like_one_here_can_be_ticked_and_one_held_cannot(
     temp_db: Database, access: Repository
 ) -> None:
-    """A lookalike is drawn apart, unticked: ticked, it is asked for. A file whose identity is
-    here is the same file: ticking it asks for nothing."""
     admin = await create_user(temp_db, Role.ADMIN)
     far = 0xFEDCBA9876543210
     held = [
@@ -670,7 +617,6 @@ async def test_a_file_that_only_looks_like_one_here_can_be_ticked_and_one_held_c
 
 
 async def _staged_from(database: Database, device: str, key: str, *, whole: bool) -> None:
-    """A manifest of `key` kept from an earlier swap with `device`: every chunk, or not."""
     session_id = new_id()
     await database.execute(
         "INSERT INTO swap_sessions (id, role, state, peer_device, started_at)"
@@ -687,9 +633,6 @@ async def _staged_from(database: Database, device: str, key: str, *, whole: bool
 async def test_a_file_received_whole_before_is_wanted_whatever_it_looks_like(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Staged whole from the same device: wanted though it looks like a file here, and landed
-    though it only looks like a file in Hidden. Part-way, from another device, or with its
-    identity here, it is what it was."""
     admin = await create_user(temp_db, Role.ADMIN)
     far, farther = 0xFEDCBA9876543210, 0x0F0F0F0F0F0F0F0F
     held = [
@@ -723,7 +666,6 @@ async def test_a_file_received_whole_before_is_wanted_whatever_it_looks_like(
     assert reply.let_go == frozenset(), "a lookalike in Hidden is not the file: it is landed"
     assert [one.key for one in drawn.held] == ["p", "s", "o"]
 
-    # Staged whole, and the very same file is here: nothing is wanted.
     _drawn, same = await assess(
         temp_db,
         access,
@@ -739,9 +681,6 @@ async def test_a_file_received_whole_before_is_wanted_whatever_it_looks_like(
 async def test_what_is_sent_is_the_same_whatever_hidden_holds(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The rule in the module docstring, proved: for every answer, the keys sent with files in
-    Hidden matching the offer (the same, or only alike, staged or not) are the keys sent with
-    nothing in Hidden at all."""
     admin = await create_user(temp_db, Role.ADMIN)
     far = 0xFEDCBA9876543210
     shown = [_held(asset_id="shown-l", identity="x1", video_phash=_hex(_BASE))]

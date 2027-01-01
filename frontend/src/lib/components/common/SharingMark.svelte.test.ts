@@ -2,13 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import SharingMark from './SharingMark.svelte';
 
-/* The mark says "click to see sharing menu". This is the test that it can be clicked.
- *
- * The tooltip carries the sentence on every wall, so a person's card, a site's card, a tag chip and
- * a folder row all invite the click. A mark with nowhere to send it would fail silently: the mark
- * drawn, the words right, and the one thing they promised missing.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {
@@ -34,9 +27,6 @@ describe('a mark with somewhere to go', () => {
 		button?.click();
 		expect(onopen).toHaveBeenCalledTimes(1);
 	});
-
-	/* Whether the press also reaches the wall underneath is asked where a wall exists: see the folder
-	 * tree's own test, where a mark inside a selectable row must not select it. */
 });
 
 describe('a mark with nowhere to go', () => {
@@ -59,9 +49,6 @@ describe('nothing said about it', () => {
 });
 
 describe('a thing in the vault', () => {
-	/* With the vault open a hidden thing is still listed, correctly, and without a badge it would
-	 * look exactly like one that had never been hidden. Hiding something would then appear to do
-	 * nothing at all, which is worse than the row vanishing: at least that is legible. */
 	it('carries its own mark beside the sharing one', () => {
 		render({ shared: true, hidden: true });
 
@@ -83,11 +70,6 @@ describe('a thing in the vault', () => {
 });
 
 describe('the two glyphs answer two different questions', () => {
-	/*
-	 * Each glyph opens its own panel: "this is hidden" must not open the Sharing panel. Asserted
-	 * both ways round on each glyph, because "the hidden one opened something" would also pass if
-	 * both opened the same thing.
-	 */
 	function marks(props: Record<string, unknown>) {
 		render(props);
 		return [...host.querySelectorAll('button')];

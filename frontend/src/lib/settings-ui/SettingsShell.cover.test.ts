@@ -1,6 +1,3 @@
-/* The settings panel's two columns: choosing a section, walking what a search found with the
- * arrows, and opening a result over the screen somebody was on. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import SettingsShell from './SettingsShell.svelte';
@@ -26,7 +23,6 @@ vi.mock('$lib/settings-ui/settings-anchor.svelte', async (original) => ({
 	...(await original<typeof import('$lib/settings-ui/settings-anchor.svelte')>()),
 	revealNamed: mocks.revealNamed
 }));
-/* Three settings found by one word: two by their name, one by its help alone. */
 vi.mock('$lib/settings-ui/settings', async (original) => ({
 	...(await original<typeof import('$lib/settings-ui/settings')>()),
 	fetchSettings: async () => [
@@ -41,7 +37,6 @@ vi.mock('$lib/settings-ui/settings', async (original) => ({
 	]
 }));
 
-/** Every row the search draws, in order. */
 const WALK = [
 	'found-playback',
 	'found-playback-playback.beam',

@@ -1,10 +1,3 @@
-/*
- * A board of face cards asks for the crops near the screen, not every crop on the page.
- *
- * The property held: with an observer that reports which elements are near, only those cards'
- * crops carry an address; the rest hold their room with none, and gain one when they come near.
- * A wall of people (`Avatar lazy`) and a card's still (`Thumb`) wait the same way.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -20,7 +13,6 @@ import Thumb from '$lib/components/organize/Thumb.svelte';
 import { NEAR_SCREENS } from './justify';
 import { nearNow, waitingCount, whenNear } from './near';
 
-/** The observers made, each with what it watches, so a test says which elements are near. */
 let made: FakeObserver[] = [];
 
 class FakeObserver {
@@ -40,7 +32,6 @@ class FakeObserver {
 	disconnect() {
 		this.watched.clear();
 	}
-	/** Reports these elements near, as the browser does after a layout. */
 	near(elements: Element[]) {
 		const entries = elements
 			.filter((element) => this.watched.has(element))
@@ -63,7 +54,6 @@ afterEach(() => {
 const faces = (card: number, many: number) =>
 	Array.from({ length: many }, (_one, at) => ({ track_id: `card-${card}-face-${at}` })) as never;
 
-/** A board of `cards` cards of twelve crops, as the Faces walls draw them. */
 function board(cards: number) {
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -88,16 +78,13 @@ it("asks for no crop until a card is near, then only that card's", () => {
 	const drawn = board(22);
 	const imgs = drawn.host.querySelectorAll('img');
 	expect(imgs.length).toBe(22 * 12);
-	// Mounted, every cell holds its room: nothing has been asked for yet.
 	expect(drawn.asked()).toHaveLength(0);
 
-	// The first eight cards are on screen or within half a screen of it.
 	made[0].near(drawn.rows().slice(0, 8));
 	expect(drawn.asked()).toHaveLength(8 * 12);
 	expect(drawn.asked()[0].getAttribute('src')).toBe('/api/faces/card-0-face-0/crop');
 	for (const img of imgs) expect(img.getAttribute('decoding')).toBe('async');
 
-	// Scrolled on: the next card comes near and asks for its own.
 	made[0].near(drawn.rows().slice(8, 9));
 	expect(drawn.asked()).toHaveLength(9 * 12);
 	drawn.close();
@@ -109,7 +96,6 @@ it("watches the scrolling box with the wall's own distance, one observer for the
 	expect(made[0].options.rootMargin).toBe(`${NEAR_SCREENS * 100}% 0px`);
 	expect(made[0].watched.size).toBe(5);
 	drawn.close();
-	// Unmounted, nothing is left watched and the observer is let go.
 	expect(waitingCount()).toBe(0);
 	expect(made[0].watched.size).toBe(0);
 });
@@ -166,7 +152,6 @@ it('gives a lazy Avatar no address until it is near; an eager one asks immediate
 	});
 	flushSync();
 	expect(host.querySelector('img')).toBe(null);
-	// The blank ground, not the letter: a letter would say nobody chose a picture.
 	expect(host.querySelector('.monogram.waiting')).not.toBe(null);
 	const root = host.querySelector('.avatar') as HTMLElement;
 	made[0].near([root]);

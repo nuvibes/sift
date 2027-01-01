@@ -1,12 +1,9 @@
 <script lang="ts">
-	/* The last press on a phone's bar under a file: More, and the sheet of every verb the bar does
-	 * not name. Where that is one verb, as for a guest, the press is the verb. */
 	import { Button, MenuButton, VerbMenuItems } from '$lib/components/common';
 	import type { Verb } from '$lib/components/common/verbs';
 
 	interface Props {
 		verbs: readonly Verb[];
-		/** The file. */
 		id: string;
 	}
 

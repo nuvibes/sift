@@ -1,5 +1,3 @@
-/* The second question: where does Sift keep its own two folders? */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -58,7 +56,6 @@ describe('in the desktop app', () => {
 		await vi.waitFor(() => expect(where.textContent).toContain(SUGGESTED));
 	});
 
-	/* The one line that stops somebody cancelling first run out of fear. */
 	it('and says plainly that the media itself is never touched', async () => {
 		inTheApp();
 		const where = render();
@@ -87,8 +84,6 @@ describe('in the desktop app', () => {
 		await vi.waitFor(() => expect(chooseLibrary).toHaveBeenCalledWith(true));
 	});
 
-	/* Nothing to say and nothing to do: somebody closed the picker, and the screen stays exactly
-	 * where it was, still offering the suggestion. */
 	it('says nothing when the picker was simply closed', async () => {
 		inTheApp(vi.fn().mockResolvedValue({ ok: false, refusal: null }));
 		const where = render();
@@ -110,8 +105,6 @@ describe('in the desktop app', () => {
 		await vi.waitFor(() => expect(where.textContent).toContain('Sift cannot write to D:\\x.'));
 	});
 
-	/* A library an earlier installation left is offered as one to carry on with, in those words,
-	   and the button says so too: the answer is "keep it", not "use this folder". */
 	it('offers a library from before as one to keep', async () => {
 		inTheApp();
 		window.sift!.suggestedLibrary = vi.fn().mockResolvedValue({ path: SUGGESTED, existing: true });
@@ -125,8 +118,6 @@ describe('in the desktop app', () => {
 		expect(button(where, 'Choose this folder')).toBeUndefined();
 	});
 
-	/* Nothing may be settled before the suggestion has arrived, or the press would send an
-	   answer about a folder nobody has been shown. */
 	it('and cannot be answered before the suggested folder has arrived', () => {
 		window.sift = {
 			chooseMode: vi.fn(),
@@ -139,7 +130,6 @@ describe('in the desktop app', () => {
 	});
 });
 
-/* Going back to the mode question. */
 describe('going back', () => {
 	it('asks the shell to unsay the answer that led here', async () => {
 		inTheApp();
@@ -151,7 +141,6 @@ describe('going back', () => {
 		await vi.waitFor(() => expect(window.sift?.setupBack).toHaveBeenCalled());
 	});
 
-	/* The shell is the side that knows why, exactly as with the two answers. */
 	it('shows the shell own words when it will not go back', async () => {
 		inTheApp();
 		window.sift!.setupBack = vi
@@ -166,8 +155,6 @@ describe('going back', () => {
 	});
 });
 
-/* The wait after a press. Taking a folder starts Sift there, and the first start creates the
- * database, so the answer can be many seconds away. */
 describe('while a press is being answered', () => {
 	it('says it is still looking before the suggested folder has arrived', () => {
 		window.sift = {

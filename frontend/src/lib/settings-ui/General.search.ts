@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The General pane's words, and what somebody can type to find the rows it draws itself. */
 import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Manage your libraries, confirmations, and how the Sift app starts, closes and opens links.',
-	/* A guest deletes nothing from disk and removes nothing from a file, so confirms neither. */
 	guestLede: 'Choose how the Sift app starts, closes and opens links.',
-	/* In a browser, the three device rows cannot be answered. */
 	inABrowser:
 		'Use the Sift app to choose which browser opens links, what closing the window does and whether Sift starts with Windows.',
-	/* Said when a search or a link lands on a row only the app draws, from a browser. */
 	setupInTheApp: 'Open the Sift app to run setup again or restart Sift.',
 	sharingInTheApp:
 		'Share this library on your network from the Sift app on the computer running Sift.',
-	/* The app in client mode: the rows about how this window behaves are this computer's own. */
 	thisWindow: {
 		heading: (machine: string | null) =>
 			machine === null ? 'This window' : `This window, on ${machine}`,
@@ -53,8 +48,6 @@ export const COPY = {
 		byHand: 'To see the setup questions now, close Sift and open it again.',
 		failed: "Sift couldn't restart itself. Close it and open it again."
 	},
-	/* The computer running Sift, reached from another computer (the app in client mode, or a
-	   browser): what is changed here changes there. */
 	server: {
 		heading: 'The computer running Sift',
 		help: (machine: string | null) =>
@@ -81,7 +74,6 @@ export const COPY = {
 				"Click Yes in the Windows prompt on the computer running Sift. You can't do this from here.",
 			unchanged: "Windows didn't give permission to open the port, so nothing was changed."
 		},
-		/* The sharing switch of the computer running Sift, from another computer. */
 		sharing: {
 			help: (address: string | null) =>
 				address === null
@@ -147,21 +139,17 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'server remote other computer client mode restart start with windows host'
 	},
 	{
-		/* No key: the heading is drawn only in the app on another computer, so a result lands on
-		   the pane, where the rows it names are drawn wherever this window can answer them. */
 		name: COPY.thisWindow.heading(null),
 		section: 'general',
 		help: COPY.thisWindow.help,
 		keywords: 'this device window client mode local app laptop desktop own computer'
 	},
 	{
-		/* Drawn on Privacy and Security, under Reaching Sift, with its words kept here. */
 		name: COPY.server.firewall.label,
 		section: 'privacy',
 		admin: true,
 		keywords: 'firewall windows port open block other devices network server remote'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.startup,
 		section: 'general',

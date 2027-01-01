@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move to another disk: copied, read back, named without overwriting, repointed, then removed.
-
-The two library folders here are two folders of one temporary disk, told apart by answering the
-"same disk?" question no. A stop is a `Killed` raised between two steps, which no handler of the
-move catches, as nothing runs after a process is ended; the next start is `settle_moves`.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +24,7 @@ pytestmark = pytest.mark.anyio
 
 
 class Killed(BaseException):
-    """The process ended here."""
+    pass
 
 
 @pytest.fixture(autouse=True)
@@ -47,7 +41,6 @@ async def _moved_out(
 
 
 def _copies(*folders: Path) -> list[Path]:
-    """Every file in these folders, the staging copies included."""
     return sorted(path for folder in folders for path in folder.rglob("*") if path.is_file())
 
 
@@ -154,7 +147,6 @@ async def test_a_file_already_at_the_target_is_never_written_over(
     add_file: Any,
     clock: Any,
 ) -> None:
-    """Asked of the engine itself: the organizer's earlier look at the name is only a courtesy."""
     added = await add_file(managed, "clip.mp4")
     taken = second_managed.path / "clip.mp4"
     taken.write_bytes(b"somebody else's file")
@@ -240,7 +232,6 @@ def _stop(*args: Any, **kwargs: Any) -> Any:
     raise Killed
 
 
-#: Where the process is ended, what that leaves the move's row at, and where the file ends up.
 STOPS: dict[str, tuple[Callable[[], tuple[str, Any]], Step, str]] = {
     "after the intent": (lambda: ("copy_checked", _stop), Step.INTENT, "first"),
     "mid copy": (lambda: ("copy_checked", _half_then_stop), Step.INTENT, "first"),
@@ -280,7 +271,6 @@ async def test_a_stop_at_any_step_leaves_a_whole_copy_and_the_next_start_settles
 
     [left] = await TransferStore(temp_db).open()
     assert left.step is step
-    # The copy the location names is whole, whatever else is there.
     [named] = await content_store.locations(added.asset.id)
     assert (await content_store.path_of(named)).read_bytes() == whole
 
@@ -307,8 +297,6 @@ async def test_the_first_copy_is_kept_while_the_location_does_not_name_the_targe
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A row that says repointed while the location names the first copy (put back meanwhile) is
-    never settled by removing the one copy the library points at."""
     added = await add_file(managed, "clip.mp4")
     await _stopped_at(organizer, library_store, added, second_managed, admin, "_remove_first")
     await content_store.relocate(added.location.id, root_id=managed.root.id, rel_path="clip.mp4")
@@ -355,7 +343,6 @@ async def test_a_move_under_way_is_not_settled_from_under_it(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Settling runs on a timer beside the moves a person presses, and leaves those alone."""
     added = await add_file(managed, "clip.mp4")
     await _stopped_at(organizer, library_store, added, second_managed, admin, "_repoint")
     [left] = await TransferStore(temp_db).open()
@@ -375,7 +362,6 @@ async def _stopped_at(
     admin: Viewer,
     method: str,
 ) -> None:
-    """A move ended by a stop as it reached `method`."""
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Transferer, method, _stop)
         with pytest.raises(Killed):

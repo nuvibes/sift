@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The people a facial fingerprints file or a folder brought whom no face matches yet, over HTTP:
-the list `Settings > Faces` draws, removing one, and the mark on a person they created."""
 
 from __future__ import annotations
 
@@ -64,7 +62,6 @@ def _held(client: TestClient) -> None:
 def test_the_waiting_list_holds_who_no_face_matches_with_their_file_and_count(
     client: TestClient,
 ) -> None:
-    """A claimed entry is somebody already; a swap's entry waits on the person's own page."""
     sign_in(client, "admin")
     _held(client)
 
@@ -101,7 +98,6 @@ def test_removing_a_waiting_entry_forgets_it_and_says_so_in_history(client: Test
         (FINGERPRINTS_REMOVED_QUEUE,),
     )
     assert said == [("Removed the facial fingerprints of Neve Arbor from Studio Faces",)]
-    # Gone, or somebody's already: nothing to remove and nothing written.
     assert client.delete("/api/faces/fingerprints/waiting/e1").status_code == 404
     assert client.delete("/api/faces/fingerprints/waiting/e2").status_code == 404
 
@@ -109,7 +105,6 @@ def test_removing_a_waiting_entry_forgets_it_and_says_so_in_history(client: Test
 def test_a_removal_reads_in_history_as_who_removed_whom_and_cannot_be_undone(
     client: TestClient,
 ) -> None:
-    """Final: the faces went with the entry, and the file or folder can be imported again."""
     sign_in(client, "admin")
     _held(client)
     assert client.delete("/api/faces/fingerprints/waiting/e1").status_code == 204
@@ -127,7 +122,6 @@ def test_a_removal_reads_in_history_as_who_removed_whom_and_cannot_be_undone(
     assert said() == (["You removed the facial fingerprints of Neve Arbor from Studio Faces"], None)
     undo = client.post(f"/api/workbench/decisions/{decision}/undo")
     assert (undo.status_code, undo.json()["undone"]) == (200, False)
-    # A record that no longer names its file keeps the words it was stored with.
     write(
         db_path(client),
         [("UPDATE workbench_decisions SET payload = ? WHERE id = ?", ('{"entry": 1}', decision))],

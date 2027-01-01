@@ -1,11 +1,3 @@
-/*
- * The Suggestions tab keeps its place on the way back.
- *
- * Opening a row from a later page and pressing the crumb back must return to that page. It pages as
- * Unnamed faces does (`FaceGroupsPanel.svelte.test.ts` is the same shape): the first row on screen
- * is written as `from`, and the way back asks for the page that row is on once, because the landing
- * answers from the rows it was handed (`CardPaging.land`).
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -32,8 +24,6 @@ vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false }
 }));
 
-/* The anchor is written with the router's `replaceState`; what it was handed is what the address
-   bar, and so the browser's Back and the crumb, would carry. */
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	pushState: vi.fn(),
@@ -54,7 +44,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 
 const LISTED = 60;
 
-/** The server's answer, every row named after its place so `from` resolves as it does there. */
 function listing(query: { limit: number; offset?: number; from?: string }) {
 	const offset = query.from ? Number(query.from.replace('p', '')) : (query.offset ?? 0);
 	const length = Math.max(0, Math.min(query.limit, LISTED - offset));
@@ -109,15 +98,12 @@ afterEach(() => {
 });
 
 it('asks each question in the one card shape, naming the person once', async () => {
-	/* The question names her; a line under it says why, where there is more to say. A card of one
-	   face holds the room of two rows of six, so every question card is one height. */
 	await render();
 
 	const card = host.querySelector('.wall > li');
 	expect(card?.querySelector('.section-heading')?.textContent?.trim()).toBe(
 		'Is this Ada Lovelace?'
 	);
-	/* The likeness is this card's only reason and its heading asks it: no line repeats it. */
 	expect(card?.querySelector('.detail')?.textContent ?? '').toBe('');
 	expect(card?.querySelector('.facts')?.textContent).toBe('Up to 70% sure');
 	expect(card?.querySelectorAll('.faces > *')).toHaveLength(12);
@@ -128,13 +114,11 @@ it('comes back to the page it was left on, asking once, with the pager saying wh
 	await render('?from=p24');
 
 	expect(mocks.toCheck.mock.calls.map((call) => call[0])).toEqual([{ limit: 24, from: 'p24' }]);
-	// The tiers this tab draws: questions about faces, groups that may be somebody, and pairs.
 	expect(mocks.toCheck.mock.calls[0].slice(1)).toEqual([
 		'waiting',
 		['person', 'may_be', 'pair'],
 		''
 	]);
-	// The pager's own figure: "25-48 of 60", not "1-24".
 	expect(pagers.at(-1)).toMatchObject({
 		offset: 24,
 		shown: 24,
@@ -149,7 +133,6 @@ it('writes the first row on screen to the address, so Back and the crumb can fin
 	for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 	flushSync();
 
-	// Asked by offset for the turn: an anchor is only how the FIRST page of a visit is found.
 	expect(mocks.toCheck.mock.calls.map((call) => call[0])).toEqual([
 		{ limit: 24, offset: 0 },
 		{ limit: 24, offset: 24 }
@@ -158,8 +141,6 @@ it('writes the first row on screen to the address, so Back and the crumb can fin
 });
 
 it('lays the cards on the one wall and asks for whole rows of it', async () => {
-	/* The wall's own measure of a card is what the page size is worked out from, so a page ends on
-	   a full row. */
 	await render();
 	expect(host.querySelector('ul.wall')).not.toBeNull();
 	expect(panelSource).toContain('<CardWall cards={paging.cards}>');
@@ -182,7 +163,6 @@ it('asks the server for the words in its address, and hands the tab line its sea
 	for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
 	flushSync();
 
-	// Narrowed on the server, so the pager counts what the words found.
 	expect(mocks.toCheck.mock.calls[0][3]).toBe('ada');
 	expect(typeof tools.at(-1)).toBe('function');
 });

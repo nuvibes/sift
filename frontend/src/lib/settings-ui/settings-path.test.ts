@@ -1,4 +1,3 @@
-/* A settings path: the copy button's builder, and the search box reading one back. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -44,7 +43,6 @@ describe('writing and reading a path', () => {
 	it('reads a path written without the leading Settings', () => {
 		expect(crumbsOf('Playback > Theater > Default')).toEqual(['Playback', 'Theater', 'Default']);
 		expect(crumbsOf('Privacy > Auto-lock')).toEqual(['Privacy', 'Auto-lock']);
-		// One crumb and a stray separator is a word, not a path.
 		expect(crumbsOf('Privacy >')).toBeNull();
 	});
 });
@@ -75,9 +73,6 @@ describe('the search box reading a path backwards', () => {
 		expect(target).toEqual({ section: 'semantic', key: 'semantic.models', show: undefined });
 	});
 
-	/* Against the index the panes really declare, not a stand-in: a row drawn on a sub-page is
-	   only reachable by path when it is in the index, and a stand-in can have it where the real
-	   one does not. */
 	it('lands on the models row through the real Smart Search index', () => {
 		const typed =
 			'Settings > Smart Search > More settings > Edit > Models > Download the models again > Download';
@@ -85,8 +80,6 @@ describe('the search box reading a path backwards', () => {
 		expect(target).toEqual({ section: 'semantic', key: 'semantic.models', show: undefined });
 	});
 
-	/* Which rows are on which page is the settings sub-page gate's question; this is the claim
-	   that reads its answer. */
 	it('claims for a page exactly the entries filed under it', () => {
 		const index = [...SEMANTIC, ...FACES, ...WATERMARKS];
 		const filed = index.filter((one) => one.page);
@@ -102,7 +95,6 @@ describe('the search box reading a path backwards', () => {
 		expect(grouped(INDEX, SECTIONS, 'Settings > Nowhere > Folders')).toEqual([]);
 	});
 
-	/* A path as somebody writes it from memory: shortened, with or without the root. */
 	it('lands a shortened path on the row it means, through the crumbs above it', () => {
 		const sections: SettingsSection[] = [
 			{ id: 'playback', label: 'Playback', icon: 'video_settings' }
@@ -124,10 +116,8 @@ describe('the search box reading a path backwards', () => {
 				show: undefined
 			});
 		}
-		// A heading alone lands on its group's first row; a whole name beats a shortened one.
 		expect(landing(index, sections, ['Playback', 'Theater'])?.entry).toBe(index[2]);
 		expect(landing(index, sections, ['Playback', 'Start muted', 'Start'])?.entry).toBe(index[0]);
-		// The section alone opens the section; a path naming no section finds nothing.
 		expect(firstResult(grouped(index, sections, 'Playback > '), 'Playback >')).toBeNull();
 		expect(firstResult(grouped(index, sections, 'Settings > Playback'), 'x')).toEqual({
 			section: 'playback'

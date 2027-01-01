@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The order a History thread reads in: by moment, a tie by cause before effect, one act one line.
-
-- A download that brought a file in IS its arrival, so it is one line naming the file, and it
-  comes first; a later download of the same file is an act of its own.
-- A file's housekeeping is one line per sitting, dated at its first step, its steps in time order.
-- A rename Sift made on its own says why.
-"""
 
 from __future__ import annotations
 
@@ -52,9 +45,6 @@ def _line(kind: str, when: int | None, words: str = "", *, routine: bool = False
     )
 
 
-# --- the order ------------------------------------------------------------------------------------
-
-
 def test_every_kind_has_one_place_in_the_order() -> None:
     placed = [kind for kinds in CAUSE_ORDER for kind in kinds]
     assert sorted(placed) == sorted(KINDS)
@@ -62,7 +52,6 @@ def test_every_kind_has_one_place_in_the_order() -> None:
 
 
 def test_acts_in_one_second_read_cause_before_effect_and_the_timeless_first() -> None:
-    """Written in the wrong order on purpose: a sort by time alone would keep it that way."""
     events = [
         _line("undone", 5),
         _line("ready", 5),
@@ -88,9 +77,6 @@ def test_acts_in_one_second_read_cause_before_effect_and_the_timeless_first() ->
     assert CAUSE_RANK["confirmed"] > CAUSE_RANK["matched"] > CAUSE_RANK["face_run"]
 
 
-# --- the arrival is the download ------------------------------------------------------------------
-
-
 def test_the_download_that_brought_a_file_in_is_its_arrival_and_a_second_one_stands() -> None:
     added = _line("added", 10, "Sift added clip.mp4 to the library as image.png")
     first = Event(
@@ -107,7 +93,6 @@ def test_the_download_that_brought_a_file_in_is_its_arrival_and_a_second_one_sta
 
     assert kept == [first, again]
     assert first.what == "Sift downloaded clip.mp4 from Discord as image.png"
-    # A download that found the file already here says nothing about its arrival.
     assert _one_line_per_download([added, again]) == [added, again]
 
 
@@ -125,8 +110,6 @@ async def _download(
 async def test_a_file_s_thread_opens_with_its_download_and_a_re_download_keeps_its_line(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """The download finished AFTER the import wrote the arrival (which is how "added" came to sort
-    above "downloaded"), and it is still the first line, dated at the arrival."""
     await make_file(temp_db)
     await temp_db.execute(
         "UPDATE assets SET original_filename = 'image.png' WHERE id = ?", (ASSET,)
@@ -155,7 +138,6 @@ async def test_a_file_s_thread_opens_with_its_download_and_a_re_download_keeps_i
 async def test_a_gallery_s_download_naming_a_file_already_here_is_not_its_arrival(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """`done` names a gallery's last file, which may have been in the library long before."""
     await make_file(temp_db)
     await _download(temp_db, state="done", created_at=ADDED_AT + 5000, finished_at=None)
 
@@ -164,11 +146,7 @@ async def test_a_gallery_s_download_naming_a_file_already_here_is_not_its_arriva
     assert kinds == ["added", "downloaded"]
 
 
-# --- the housekeeping, per sitting ---------------------------------------------------------------
-
-
 def test_housekeeping_is_one_line_per_sitting_dated_at_its_first_step() -> None:
-    """Two sittings a day apart are two lines; the steps of each are listed in time order."""
     late = ADDED_AT + 86_400
     events = [
         _line("added", ADDED_AT),
@@ -199,9 +177,6 @@ def test_a_sitting_of_one_step_is_that_step() -> None:
     assert _one_processed_line([step, alone], say.thing("asset", "a1", "clip.mp4")) == [step, alone]
 
 
-# --- a rename says why ----------------------------------------------------------------------------
-
-
 def test_a_rename_says_its_reason_and_a_word_nobody_knows_says_nothing() -> None:
     assert (
         say.text_of(
@@ -217,8 +192,6 @@ def test_a_rename_says_its_reason_and_a_word_nobody_knows_says_nothing() -> None
 
 
 def test_a_rename_says_the_name_it_had_before() -> None:
-    """The move's record keeps the old name, so the file's line says what the rename changed, as
-    the feed's does. The same name on both sides (a move that kept it) says the new one alone."""
     assert say.text_of(
         say.renamed("You", say.thing("asset", "a1", "clip.mp4"), "a/beach.mp4", None, "a/clip.mp4")
     ) == ("You renamed clip.mp4 to beach.mp4")
@@ -231,8 +204,6 @@ def test_a_rename_says_the_name_it_had_before() -> None:
 
 
 def test_a_move_names_its_folder_only_as_far_as_the_reader_may_see_it() -> None:
-    """A folder the reader may not see (a Hidden one while Hidden is shut) is "..." in the line
-    and is not a way there; one they may see is named and linked as before."""
     who = _Who(viewer=Viewer(id="admin", role=Role.ADMIN), names={})
     row = {
         "id": "01KZF0VNDM0VE0000000000000",
@@ -246,7 +217,6 @@ def test_a_move_names_its_folder_only_as_far_as_the_reader_may_see_it() -> None:
         "undone_at": None,
     }
 
-    # The function reads a row by column name and nothing else, which a dict answers the same way.
     rows = [cast(Row, row)]
     (hidden,) = _move_events(
         rows, who, say.thing("asset", "a1", "clip.mp4"), {LIBRARY: frozenset({"", "clips"})}
@@ -264,9 +234,6 @@ def test_a_move_names_its_folder_only_as_far_as_the_reader_may_see_it() -> None:
 
 
 def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see_it() -> None:
-    """Where a file came in is recorded twice over (its first move's old path, else its oldest
-    copy's place) and the arrival line says it. Neither is where the file is now. The top of the
-    library says nothing, and a folder the reader may not see is said only as far as they may."""
     from sift.kernel.access.history_sources import arrived_in
 
     reader = Viewer(id="01HX0000000000000000000ADM", role=Role.ADMIN)
@@ -293,7 +260,6 @@ def test_an_arrival_says_the_folder_it_was_found_in_as_far_as_the_reader_may_see
     line = say.added(say.thing("asset", "a1", "clip.mp4"), None, *hidden)
     assert say.text_of(line) == "Sift added clip.mp4 to the library from inbox/..."
     assert not any(isinstance(one, say.Piece) and one.kind == "folder" for one in line)
-    # Anybody but an admin is never told part of a path, as the part says where the rest sits.
     guest = Viewer(id="01HX0000000000000000000GST", role=Role.GUEST)
     unseen = arrived_in([moved], place, {LIBRARY: frozenset({"", "inbox"})}, guest)
     assert unseen is not None

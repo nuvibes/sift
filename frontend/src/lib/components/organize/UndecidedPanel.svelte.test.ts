@@ -1,10 +1,3 @@
-/*
- * The names the unattended enrichment could not choose for.
- *
- * A stash-box holding two certain entries for a name is a judgement about which one is this person,
- * and the enrichment declines it. This panel is the list of those declines, which would otherwise
- * exist only as a number in a job's note ("24 had more than one match").
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -16,7 +9,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get }
 }));
 
-/* The chooser is the REAL sheet; only what it would ask the network is stood in for. */
 vi.mock('$lib/entity/enrich.svelte', async (importActual) => ({
 	...(await importActual<typeof import('$lib/entity/enrich.svelte')>()),
 	search: mocks.search,
@@ -43,8 +35,6 @@ function page(over: Record<string, unknown> = {}) {
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
-/* One answer per address, so the list, the record read and the sheet's box list each get their own:
-   a mock that answered every GET with the list would hand the sheet a list as a record. */
 function answering(list: unknown = page()): void {
 	mocks.get.mockImplementation(async (path: string) => {
 		if (path === '/stash-boxes/undecided') return list;
@@ -92,10 +82,6 @@ it('says where the choosing is done', async () => {
 });
 
 it('opens the chooser ON THIS PAGE, with what Sift holds read first, and never leaves', async () => {
-	/*
-	 * The row opens the chooser over the queue rather than leaving the page: it is a button, not an
-	 * address, so nothing here has an href to follow.
-	 */
 	await draw();
 
 	expect(host.querySelector('a[href*="enrich=1"]')).toBeNull();
@@ -113,7 +99,6 @@ it('opens the chooser ON THIS PAGE, with what Sift holds read first, and never l
 
 	expect(mocks.get).toHaveBeenCalledWith('/stash-boxes/record/person/p-1');
 	expect(document.body.textContent).toContain('Look up on a stash-box');
-	// And it asked about the row's own name, as the record page's Enrich does.
 	expect(mocks.search).toHaveBeenCalledWith('person', 'Neve Arbogast', 'p-1');
 });
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Changing the master key: every saved secret follows, and the old key opens nothing."""
 
 from __future__ import annotations
 
@@ -57,7 +56,6 @@ async def test_every_secret_follows_the_new_key_and_the_old_key_opens_none(
     store = SecretStore(auth_db)
     cookies = await store.seal(b"cookies for a site", old)
     tunnel = await store.seal(b"a tunnel's key", old)
-    # Sealed under a key nobody holds: it cannot follow, and is left exactly as it was.
     stray = await store.seal(b"lost long ago", generate_master_key())
     before = await _sealed(auth_db)
 
@@ -72,7 +70,6 @@ async def test_every_secret_follows_the_new_key_and_the_old_key_opens_none(
     for secret in (cookies, tunnel):
         assert open_secret(old, *after[secret]) is None
     assert after[stray] == before[stray]
-    # The stored key is the new one, locked with the same password: a restart opens the secrets.
     assert unwrap_master_key(await _wrapped(auth_db, made.user_id), PASSWORD) == new
     master_keys.forget(made.user_id)
     assert await service.unlock_secrets(made.user_id, PASSWORD)
@@ -165,7 +162,6 @@ def test_the_press_over_http_asks_the_password_and_is_refused_from_outside(
     done = admin.ask("POST", "/auth/master-key", body={"password": ADMIN})
     assert (done.status_code, done.json()) == (200, {"sealed": 0, "unreadable": 0})
 
-    # A stored key the password no longer opens: said, and nothing altered.
     path = part_of_app(app.app, DATABASE).path  # type: ignore[arg-type]
     with closing(sqlite3.connect(path)) as writing:
         writing.execute("UPDATE users SET mk_nonce = zeroblob(12)")
@@ -181,8 +177,6 @@ def test_the_press_over_http_asks_the_password_and_is_refused_from_outside(
 async def test_a_request_still_holding_the_old_key_seals_and_opens_under_the_new_one(
     service: AuthService, auth_db: Database, master_keys: MasterKeyStore
 ) -> None:
-    """A request that took the key before the change and writes after it leaves nothing behind
-    under a key nobody holds."""
     made = await service.create_first_admin("kate", PASSWORD)
     old = master_keys.get(made.user_id)
     assert old is not None

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The shapes the copy reader finds words in when their position says nothing (`copy-shape.js`), and
-// the files outside the client it reads (`copy-shell.js`).
 
 import { readFileSync } from 'node:fs';
 

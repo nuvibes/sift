@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The watermark switches, global to the install; off by default, since it is a pass over every
-file."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ from sift.slices.watermarks.weights import NAMESPACE, download_bytes, working_se
 
 ENABLED_KEY = "watermarks.enabled"
 
-#: Retired into the task's When; `ENABLED_KEY` decides whether the feature exists.
 READ_ON_IMPORT_KEY = "watermarks.read_on_import"
 DEVICE_KEY = "watermarks.device"
 
@@ -36,7 +33,6 @@ def register() -> None:
         section="Watermarks",
         label="Use watermark recognition",
         help="Find Site watermarks in your files, and add each file to its Site.",
-        # Summed from `weights.py`, so it cannot drift from what is fetched.
         disclosure=(
             "A watermark shows where a file came from, not who is in it. Sift doesn't include"
             " the watermark models, so click Download the models to download PP-OCRv4 mobile,"
@@ -56,7 +52,6 @@ def register() -> None:
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         choice_notes=DEVICE_NOTES,
-        # Refused when picked, not inside a job; a validator would also rewrite the stored value.
         refuse=device_refusal(FEATURE),
         help=("Choose whether to use the GPU or the CPU. The GPU is up to 20% faster."),
         disclosure=DEVICE_DISCLOSURE,

@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * One cell's bar, which IS the player's bar; what is a cell's own goes in the drawer. Mute,
-	 * solo and volume are pressed, never restored: an unmute without a gesture pauses the element.
-	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import BarPanel from '$lib/components/common/BarPanel.svelte';
 	import { Button, NumberInput } from '$lib/components/common';
@@ -38,19 +34,12 @@
 		position: number;
 		duration: number;
 		onseek: (seconds: number) => void;
-		/*
-		 * What is open under this bar is the cell's (`Cell.factsOpen`): three components ask it.
-		 */
-		/** Whether this bar spans a filled wall, where the two ways out join the row. */
 		filled?: boolean;
 		picker?: Snippet<[number]>;
 	}
 
 	let { wall, cell, index, position, duration, onseek, filled = false, picker }: Props = $props();
 
-	/*
-	 * `hold` clears the frame's idle clock and `wake` restarts it; stopping the event does neither.
-	 */
 	const frame = getStage();
 	const pictured = $derived(cell.shot?.() ?? null);
 
@@ -58,15 +47,10 @@
 	const silent = $derived(wall.masterMuted || cell.muted);
 	const held = $derived(wall.paused || cell.paused);
 
-	/* The cell drawn here, or every addressed cell for a relative move (`Wall.addressed`). */
 	const acting = $derived(wall.addressed);
 	const actingAt = $derived(wall.addressedAt);
 	const goesBack = $derived(acting.some((one) => one.hasBack));
 
-	/*
-	 * What this bar is about to act on, washed on the wall while a verb is pointed at; every cell
-	 * when All is on, none for the wall's own controls. `$lib/theater/aim`'s rule.
-	 */
 	const aims = untrack(() =>
 		marks(
 			wall,
@@ -74,19 +58,14 @@
 		)
 	);
 
-	/* The player's bar takes a callback. */
 	const aim = (on: boolean) => (on ? aims.onmouseenter() : aims.onmouseleave());
 
-	/* A picture has no playhead and no sound: those controls dim rather than vanish. */
 	const still = $derived(cell.playing !== null && cell.playing.media_type !== 'video');
-	/* The player's own sentences for a picture (`StillView`). */
 	const NO_SOUND = "A picture doesn't have sound";
 	const timed = $derived(cell.playing !== null && cell.playing.media_type === 'video');
 
-	/* Over plain http a GIF is an `<img>` a hold cannot stop, so the held cells say so. */
 	const heldCells = $derived(wall.paused ? wall.cells : cell.paused ? [cell] : []);
 
-	/** Names what the control will land on: icon-only buttons are named by this alone. */
 	function verb(what: string): string {
 		return wall.everyCell ? `${what} in all cells` : `${what} in cell ${number}`;
 	}
@@ -95,17 +74,14 @@
 	const mine = $derived(cell.playing !== null && cell.loop.owns(cell.playing.id));
 
 	function togglePlay() {
-		// The wall's own hold wins: starting one cell of a stopped wall is a guess.
 		if (wall.paused) {
 			wall.togglePause();
 			return;
 		}
-		// The cell on the bar decides, so all addressed cells go the same way.
 		const next = !cell.paused;
 		acting.forEach((one) => (one.paused = next));
 	}
 
-	/* Zero means wait for the file to end. */
 	function setTimer(seconds: number) {
 		const held = seconds > 0 ? seconds : null;
 		acting.forEach((one) => (one.timerSeconds = held));
@@ -125,7 +101,6 @@
 		still ? "You can't loop a picture" : mine ? cell.loop.nextAction : 'Set the loop start'
 	);
 
-	/* The marked stretch, saved as a Loop, as the player does (`clipTheStretch`). */
 	let saving = $state(false);
 
 	const savable = $derived(!still && mine && cell.loop.running && !saving);
@@ -155,7 +130,6 @@
 		});
 	}
 
-	/* The cell carries the act and its view installs it, as `seek` does. */
 	const rungs = $derived(cell.plan?.qualities ?? []);
 	const watchingAt = $derived(cell.quality?.url ?? cell.plan?.url);
 
@@ -214,7 +188,6 @@
 	trailing={filled ? trailing : undefined}
 />
 
-<!-- The two ways out, on the row: the wall's own, since the top toolbar is gone while it fills. -->
 {#snippet trailing()}
 	<Separator vertical />
 
@@ -246,10 +219,6 @@
 {/snippet}
 
 {#snippet tray()}
-	<!--
-	The player's drawer, then the cell's own: always thirteen, a control that does not apply dimmed
-	with its reason.
-	-->
 	<ClipButton
 		of={cell.playing?.id ?? null}
 		playhead={() => position}
@@ -279,7 +248,6 @@
 		/>
 	</Hint>
 
-	<!-- Always drawn, dimmed until both ends are marked (`unsavable`). -->
 	<Hint
 		heading={ACTS.saveLoop}
 		sentence={savable ? LOOP_SAVES : sentenceOf(saveLabel)}
@@ -326,7 +294,6 @@
 		/>
 	</Tooltip>
 
-	<!-- The size, always drawn; `qualities?.` since an older server's plan lacks the field. -->
 	<Hint
 		heading={ACTS.quality}
 		sentence={choosable ? QUALITY_CHOOSES : sentenceOf(qualityLabel)}
@@ -365,7 +332,6 @@
 		/>
 	</Hint>
 
-	<!-- Two controls for a choice with two answers; which is lit is the answer. -->
 	{#each MEDIA_KINDS as kind (kind)}
 		<Tooltip label={MEDIA_KIND_LABELS[kind]} placement="top">
 			<Button
@@ -379,7 +345,6 @@
 		</Tooltip>
 	{/each}
 
-	<!-- The only one needing a number: one field under the bar. -->
 	<Tooltip label="Play the next file after" placement="top">
 		<Button
 			{...aims}
@@ -395,7 +360,6 @@
 
 {#snippet below()}
 	{#if cell.qualityOpen && choosable}
-		<!-- Not portalled, or it is not drawn while filled; held up while the pointer is in it. -->
 		<div
 			role="presentation"
 			onpointerenter={(event) => frame?.hold(event)}
@@ -405,7 +369,6 @@
 			<BarPanel row label={ACTS.quality}>
 				{#each rungs as rung (rung.url)}
 					<Button tone="ghost" pressed={watchingAt === rung.url} onclick={() => pickQuality(rung)}>
-						<!-- The file's own entry says what it comes to; no "may stutter". -->
 						{rung.label}{rung.detail ? ` (${rung.detail})` : ''}
 					</Button>
 				{/each}
@@ -426,7 +389,6 @@
 				<span class="cell-icon-label">
 					<Icon name="timer" size={20} label="Play the next file after" />
 				</span>
-				<!-- `NumberInput`, committing on blur; zero is a word, as under Playback. -->
 				<NumberInput
 					value={cell.timerSeconds ?? 0}
 					min={0}
@@ -443,7 +405,6 @@
 {/snippet}
 
 <style>
-	/* `:global` because these render inside the bar; namespaced so they reach nothing else. */
 	:global(.cell-settings) {
 		display: grid;
 		grid-template-columns: auto auto;
@@ -462,7 +423,6 @@
 		font: var(--text-label);
 	}
 
-	/* Centred in its grid cell (`display: contents` on the label). */
 	:global(.cell-icon-label) {
 		display: inline-flex;
 		align-items: center;

@@ -1,10 +1,3 @@
-/*
- * The window's own strip: back and forward, drawn only in the desktop application.
- *
- * A browser keeps its own arrows, on a desktop and on a phone, so the strip draws none there and
- * listens to nothing. In the application the two go where the browser's would (the window's
- * history), each dimmed where there is nowhere to go, and read again when the entry moves.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -22,7 +15,6 @@ vi.mock('$lib/settings-ui/settings-view', () => ({
 		opened.sections.push(key ? `${section} ${key}` : section)
 }));
 
-/* The token sheet, read off the disk: a stylesheet asked for through `?raw` arrives empty here. */
 const appCss = readFileSync(resolve('src/app.css'), 'utf8');
 
 class FakeHistory extends EventTarget {
@@ -68,9 +60,6 @@ afterEach(() => {
 });
 
 describe('the strip itself', () => {
-	/* The same ground as the rail below it, and the caption buttons the operating system draws
-	   beside it have none, so a rule along its foot would run across the rail and stop short of them.
-	   Read from the stylesheet: the strip is drawn only under the attribute the shell stamps. */
 	it('draws no line along its foot', () => {
 		const rule = source.slice(source.indexOf('.window-bar {\n\t\tdisplay: flex;'));
 		const body = rule.slice(0, rule.indexOf('}'));
@@ -80,10 +69,6 @@ describe('the strip itself', () => {
 });
 
 describe('where the arrows stand', () => {
-	/* The drawn back arrow's left edge on the mark's left edge, in both of the rail's widths:
-	   the arrow's ink and the mark's ink start on the same pixel column, 20px in with labels and
-	   17px with icons only. Read from the stylesheet here,
-	   which is where the two insets are, and from the markup for which one applies. */
 	function rule(selector: string): string {
 		const at = source.indexOf(`${selector} {`);
 		expect(at, `${selector} moved`).toBeGreaterThan(-1);
@@ -94,17 +79,12 @@ describe('where the arrows stand', () => {
 	it('start the drawn arrow on the mark, whichever mark the rail is drawing', () => {
 		const open = rule(":global(:root[data-window='overlaid']) .arrows");
 		const tight = rule(":global(:root[data-window='overlaid']) .arrows.tight");
-		// The button's padding (9px, at the one press height) and the glyph's own side bearing (4px).
 		expect(open).toContain('--arrow-lead: 13px;');
-		// The lockup: the rail body's padding and the brand's.
 		expect(open).toContain(
 			'inset-inline-start: calc(var(--space-3) + var(--space-2) - var(--arrow-lead));'
 		);
 	});
 
-	/* With icons only, Back and Forward both inside the collapsed rail: the pair spans the rail and
-	   is centred on it, each press half the rail less a small gap, so Forward does not hang past
-	   the rail over the page's corner. Measured from the tokens the rules read. */
 	it('keep both arrows inside the collapsed rail', () => {
 		const tight = rule(":global(:root[data-window='overlaid']) .arrows.tight");
 		const press = rule(":global(:root[data-window='overlaid']) .arrows.tight :global(.btn)");
@@ -127,7 +107,6 @@ describe('where the arrows stand', () => {
 		const start = (rail - 2 * each) / 2;
 		expect(start).toBeGreaterThanOrEqual(0);
 		expect(start + 2 * each, 'Forward ends past the rail').toBeLessThanOrEqual(rail);
-		// The glyph (18px) still fits its press.
 		expect(each).toBeGreaterThanOrEqual(18);
 	});
 

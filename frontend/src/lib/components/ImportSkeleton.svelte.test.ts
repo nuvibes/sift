@@ -2,10 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mount } from 'svelte';
 import ImportSkeleton from './ImportSkeleton.svelte';
 
-/* The placeholder a file wears while it is being taken in. What matters is that someone who cannot
- * see the shimmer is still told what it is, and that it names the file when it has one.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {

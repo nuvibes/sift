@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-#
-# Derived from cyberdrop-dl (GPL-3.0); see the package header and NOTICE.
-"""Shared parts the site extractors lean on: host matching, the CDN referer, and `ResolvedMedia`."""
 
 from __future__ import annotations
 
@@ -17,10 +14,8 @@ from sift.slices.download.sources.progress import Report, nowhere
 from sift.slices.download.sources.resolved import MediaType, ResolvedItem, ResolvedMedia
 from sift.slices.download.sources.tuning import QUALITY_BEST, QUALITY_COMPATIBLE
 
-# Hard-coded in the site's own JavaScript, so not a secret.
 _JPG5_KEY = b"seltilovessimpcity@simpcityhatesscrapers"
 
-# From the kernel's one allowlist, so a format the gate refuses is never media here.
 _KIND_BY_EXTENSION: dict[str, MediaType] = {
     extension: media.kind.value for media in ALLOWED_MEDIA for extension in media.extensions
 }
@@ -28,21 +23,16 @@ _KIND_BY_EXTENSION: dict[str, MediaType] = {
 
 @dataclass(frozen=True, slots=True)
 class ExtractContext:
-    """Everything an extractor needs beyond the URL and the session."""
-
     user_agent: str
     cookies_file: Path | None = None
-    #: An album's signing can take minutes; a real count keeps it from looking hung.
     report: Report = nowhere
     quality: str = QUALITY_COMPATIBLE
 
 
-#: Where the big sites' H.264 ladder stops (`argv._SORT_BY_QUALITY`).
 COMPATIBLE_HEIGHT = 1080
 
 
 def pick_rung[T](rungs: list[tuple[int, T]], quality: str) -> T | None:
-    """One `(height, what)` rung by the Video quality setting; compatible caps at 1080p."""
     if not rungs:
         return None
     if quality == QUALITY_BEST:
@@ -55,8 +45,6 @@ def pick_rung[T](rungs: list[tuple[int, T]], quality: str) -> T | None:
 
 @dataclass(frozen=True, slots=True)
 class ExtractedFile:
-    """One direct media address an extractor found; `page` lets a stale signature be redone."""
-
     url: str
     filename: str | None = None
     cookie: str | None = None
@@ -66,7 +54,6 @@ class ExtractedFile:
 
 
 def decrypt_jpg5_xor(encrypted: str) -> str:
-    """Undo a JPG5 obfuscated URL (base64, hex, XOR); "" on any decode failure."""
     try:
         raw = bytes.fromhex(base64.b64decode(encrypted).decode())
     except (ValueError, UnicodeDecodeError):
@@ -76,7 +63,6 @@ def decrypt_jpg5_xor(encrypted: str) -> str:
 
 
 def load_cookie_jar(cookies_file: Path | None, domain_suffix: str) -> dict[str, str]:
-    """All cookies for a domain from a Netscape cookies file; `#HttpOnly_` lines are cookies."""
     jar: dict[str, str] = {}
     if cookies_file is None:
         return jar
@@ -101,18 +87,15 @@ def load_cookie_jar(cookies_file: Path | None, domain_suffix: str) -> dict[str, 
 
 
 def load_session_cookie(cookies_file: Path | None, domain_suffix: str) -> str | None:
-    """The `session` cookie value for a domain from a Netscape `cookies.txt`, or None."""
     return load_cookie_jar(cookies_file, domain_suffix).get("session")
 
 
 def source_origin(url: str) -> str:
-    """`scheme://host/`: the referer most of these CDNs expect on the download."""
     parts = urlsplit(url)
     return f"{parts.scheme or 'https'}://{parts.hostname or ''}/"
 
 
 def guess_type_and_ext(url: str, filename: str | None) -> tuple[MediaType, str]:
-    """A media type and extension from the filename, then the URL path; else `("other", "")`."""
     for candidate in (filename, urlsplit(url).path):
         if not candidate:
             continue
@@ -126,7 +109,6 @@ def guess_type_and_ext(url: str, filename: str | None) -> tuple[MediaType, str]:
 def build_resolved_media(
     source_url: str, site: str, extracted: list[ExtractedFile], *, referer: str
 ) -> ResolvedMedia:
-    """Turn an extractor's finds into `ResolvedMedia`; `NothingFound` when none is usable."""
     items: list[ResolvedItem] = []
     for found in extracted:
         if not found.url:

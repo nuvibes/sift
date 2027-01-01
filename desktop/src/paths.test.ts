@@ -1,5 +1,3 @@
-/* Where the application decides to keep somebody's library. */
-
 import * as path from 'node:path';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -36,8 +34,6 @@ describe('defaultDataLocations', () => {
 });
 
 describe('settingsFile', () => {
-	/* Not under the data folder on purpose: the data folder's location is one of the things this
-	 * file records, so keeping it inside would break the moment somebody moved their library. */
 	it('sits in the profile, not in the data folder', () => {
 		stubPaths.userData = path.join('C:', 'Users', 'someone', 'AppData', 'Roaming', 'Sift');
 		stubPaths.appData = path.join('C:', 'Users', 'someone', 'AppData', 'Roaming');
@@ -61,10 +57,7 @@ describe('bundlePaths', () => {
 		expect(vendorBin.endsWith(path.join('vendor', 'bin'))).toBe(true);
 	});
 
-	/* Packaged, the two live beside the executable rather than two folders up from __dirname,
-	 * which inside an asar archive is not a real folder at all. */
 	it('reads from the installed resources when it is packaged', () => {
-		// Only Electron itself sets this, so a test has to.
 		const real = process.resourcesPath;
 		Object.defineProperty(process, 'resourcesPath', {
 			value: path.join('C:', 'Program Files', 'Sift', 'resources'),
@@ -74,7 +67,6 @@ describe('bundlePaths', () => {
 			app.isPackaged = true;
 			const { python, vendorBin } = bundlePaths();
 			const resources = path.join('C:', 'Program Files', 'Sift', 'resources');
-			/* `runtime/python.exe`, NOT `.venv/Scripts/python.exe`. */
 			expect(python).toBe(path.join(resources, 'runtime', 'python.exe'));
 			expect(python).not.toContain('.venv');
 			expect(vendorBin).toBe(path.join(resources, 'vendor', 'bin'));
@@ -85,7 +77,6 @@ describe('bundlePaths', () => {
 });
 
 describe('the window icon', () => {
-	/* Only in development. */
 	it('is left to the executable once packaged', () => {
 		app.isPackaged = true;
 		expect(appIconFile()).toBeUndefined();
@@ -99,8 +90,6 @@ describe('the window icon', () => {
 	});
 });
 
-/* A tray icon cannot be read off the executable, so a picture is named in both builds, and nothing
- * is named where the picture is missing: the caller then leaves the close button alone. */
 describe('the tray icon', () => {
 	it('is the checkout s own picture from a checkout', () => {
 		app.isPackaged = false;
@@ -123,11 +112,7 @@ describe('the tray icon', () => {
 });
 
 describe('the drag addon', () => {
-	/* Two places for one file, because it is built in the source tree and copied flat into the
-	 * installer's resources. */
 	it('comes out of the installer s own resources once packaged', () => {
-		/* Electron sets `resourcesPath`; node does not, and `path.join` of an undefined throws,
-		   so the packaged half cannot be reached at all without standing it up. */
 		const was = process.resourcesPath;
 		Object.defineProperty(process, 'resourcesPath', {
 			value: path.join('C:', 'Program Files', 'Sift', 'resources'),

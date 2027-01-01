@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The figures of what a User answered and of what Sift made of the files leave out what is in
-Hidden while it is locked, a file hidden after the day was filed included, and are whole while it is
-open and for a User with nothing in Hidden."""
 
 from __future__ import annotations
 
@@ -102,8 +99,6 @@ async def _live(
 
 
 async def _a_day_of_work(world: World) -> tuple[str, str]:
-    """Two files, of three faces and one: a question about each, every face named in one press, and
-    a run that fingerprinted both."""
     kept, private = await world.add_file("image"), await world.add_file("image")
     faces = [await _face(world, one) for one in (kept, private, private, private)]
     await _answer(world, [kept])
@@ -122,7 +117,6 @@ WHOLE = {
     ("faces_found", ""): 4,
     ("fingerprints_made", ""): 2,
 }
-#: The press that named a face of both files is about a hidden one too.
 LOCKED = {
     ("decided", ""): 1,
     ("decided:queue", "shoots"): 1,
@@ -149,7 +143,6 @@ async def test_a_hide_after_the_day_was_filed_moves_its_work(world: World) -> No
     await _hide(world, private)
     assert await _read(world, locked=True) == LOCKED
     assert await _read(world, locked=False) == WHOLE
-    # The helper writes the same down.
     while await rollup.split_stale_days(world.db):
         pass
     kept = await world.db.fetch_all(
@@ -163,7 +156,6 @@ async def test_a_hide_after_the_day_was_filed_moves_its_work(world: World) -> No
 
 
 async def test_a_day_filed_before_its_work_had_a_hidden_part_is_split_again(world: World) -> None:
-    """Read right immediately, though nothing moved the User's stamp, and written down once."""
     _, private = await _a_day_of_work(world)
     await world.set_hidden(private, True)
     await _file_the_day(world)
@@ -180,7 +172,6 @@ async def test_a_day_filed_before_its_work_had_a_hidden_part_is_split_again(worl
 
 
 async def _said(world: World, run: str, payload: dict[str, object]) -> None:
-    """A run's History line, as the ledger writes it."""
     line = world._id("w")
     await world.run(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,"
@@ -197,8 +188,6 @@ async def _said(world: World, run: str, payload: dict[str, object]) -> None:
 async def test_files_fingerprinted_leave_out_what_the_runs_line_kept_as_hidden(
     world: World,
 ) -> None:
-    """Six files past the list, two of them hidden as it ended; of the list one is hidden now and
-    was counted twice, one was deleted from Hidden, and one was hidden then and is shown now."""
     shown, hidden, again = [await world.add_file("image") for _ in range(3)]
     line: dict[str, Any] = {
         "each": {"new": {"ids": [shown]}, "files": {"ids": [hidden, "gone", again]}},
@@ -217,7 +206,6 @@ async def test_files_fingerprinted_leave_out_what_the_runs_line_kept_as_hidden(
     await world.set_hidden(hidden, True)
     assert await _live(world, locked=True, metrics=asked) == {key: 11 - 2 - 2 - 1}
     assert await _live(world, locked=False, metrics=asked) == {key: 11}
-    # One that finished files without naming them says nothing about any.
     line["hidden"]["unnamed"] = 1
     await world.run(
         "UPDATE workbench_decisions SET payload = ? WHERE verb = 'ran'", (json.dumps(line),)
@@ -250,10 +238,8 @@ async def test_an_answer_about_a_file_deleted_while_in_hidden_stays_out(world: W
     kept, private = await _a_day_of_work(world)
     await _hide(world, private)
     await world.run("DELETE FROM assets WHERE id = ?", (private,))
-    # The faces found on it went with it.
     gone = {("faces_found", ""): 1}
     assert await _live(world, locked=True) == LOCKED | gone
-    # One deleted while it was shown is still counted, as History still shows its line.
     await world.run("DELETE FROM file_departure_viewers")
     await world.run("DELETE FROM gone_from_hidden")
     await world.run("DELETE FROM assets WHERE id = ?", (kept,))
@@ -263,7 +249,6 @@ async def test_an_answer_about_a_file_deleted_while_in_hidden_stays_out(world: W
 
 
 async def test_work_recorded_no_more_is_left_out_only_for_a_user_who_hides(world: World) -> None:
-    """Four faces were filed and the file of three of them is gone: which it was is not known."""
     kept, private = await _a_day_of_work(world)
     await _file_the_day(world)
     await world.run("DELETE FROM assets WHERE id = ?", (private,))
@@ -345,19 +330,15 @@ def test_files_fingerprinted_is_not_said_where_it_is_not_known() -> None:
     said, figures = _machine(rows, locked=False)
     assert said[1:] == ["Sift found 4 faces and fingerprinted 2 files."]
     assert figures == [("Tasks", 0), ("Faces found", 4), ("Files fingerprinted", 2)]
-    # Open, nothing says how many are in Hidden: what is not known would be added to it.
     book = blocks.Book.of(rows, locked=False)
     assert {
         name: book.figure("", name, "count").hidden_part
         for name in ("faces_found", "fingerprints_made")
     } == {"faces_found": 0, "fingerprints_made": 0}
-    # None fingerprinted is a number.
     assert _machine([], locked=True)[1][2] == ("Files fingerprinted", 0)
 
 
 async def test_no_figure_of_a_guest_counts_a_file_not_shared_with_them(world: World) -> None:
-    """A guest who viewed, rated, filed and answered about two files, one of them shared with them
-    no longer: every figure reads as if the other were the only one."""
     await world.run("UPDATE users SET role = 'guest' WHERE id = ?", (world.user,))
     metrics = sorted(METRICS - ADMIN_ONLY)
     shared, unshared = await world.add_file("image"), await world.add_file("image")
@@ -375,7 +356,6 @@ async def test_no_figure_of_a_guest_counts_a_file_not_shared_with_them(world: Wo
         "DELETE FROM viewer_assets WHERE user_id = ? AND asset_id = ?", (world.user, unshared)
     )
     after = await _live(world, locked=True, metrics=metrics)
-    # Both were imported that day, and only one is theirs to count now.
     before[("files_added", "")] = 1
     assert before[("faces_named", "")] == before[("decided", "")] == before[("rated", "")] == 1
     assert {one: n for one, n in after.items() if n} == {one: n for one, n in before.items() if n}

@@ -1,5 +1,3 @@
-/* Adding a library folder, and the one thing about it that is not obvious. */
-
 import { afterEach, expect, describe, it, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 
@@ -14,17 +12,14 @@ afterEach(() => {
 	session.viewer = undefined;
 });
 
-/** Sign a viewer in with one role, which is all `load` reads of the session. */
 function signedInAs(role: 'admin' | 'guest') {
 	session.viewer = { role } as Viewer;
 }
 
-/** The addresses asked, in order, without their origin or query. */
 function asked(mock: ReturnType<typeof vi.fn>): string[] {
 	return mock.mock.calls.map(([url]) => new URL(String(url), 'http://sift.test').pathname);
 }
 
-/** The body of the one POST that was made. Fails loudly rather than returning undefined. */
 function sentBody(mock: ReturnType<typeof vi.fn>): Record<string, unknown> {
 	const call = mock.mock.calls.find(([, init]) => (init as RequestInit)?.method === 'POST');
 	if (!call) throw new Error('no POST was made');
@@ -82,7 +77,6 @@ describe('a share that takes its time to answer', () => {
 			headers: { 'content-type': 'application/json' }
 		});
 
-	/** The list answers now, each reading that waits for the shares when the test says. */
 	function slowShares(roots: () => object[]) {
 		const waiting: ((roots: object[] | null) => void)[] = [];
 		globalThis.fetch = vi.fn((url: RequestInfo | URL) => {
@@ -147,8 +141,6 @@ describe('a share that takes its time to answer', () => {
 });
 
 describe('reading the library from an effect', () => {
-	/* THE REQUEST STORM, GUARDED AT THE STORE. `load` reads `roots` and `folders` to decide
-	 * whether the screen has anything to show, and then writes both of them. */
 	it('does not re-trigger the effect it was called from', async () => {
 		const fetching = accepting();
 		signedInAs('admin');
@@ -160,7 +152,6 @@ describe('reading the library from an effect', () => {
 			});
 		});
 		flushSync();
-		// Long enough for the two requests to land and write their answers back.
 		for (let round = 0; round < 8; round += 1) {
 			await tick();
 			await Promise.resolve();
@@ -168,7 +159,6 @@ describe('reading the library from an effect', () => {
 		flushSync();
 		await tick();
 
-		// One pass is two reads: the tree, then the roots.
 		expect(fetching.mock.calls.length).toBe(2);
 		stop();
 	});
@@ -184,8 +174,6 @@ describe('what adding a folder says out loud', () => {
 		expect(toasts.items.at(-1)?.message ?? '').toContain('Sift is reading Holiday');
 	});
 
-	/* THE FIRST FOLDER ON A DEVICE NEVER MEASURED IS NOT READ YET: the benchmark it queued goes
-	 * first, so the toast says the server's sentence for that wait, the one the wall says too. */
 	it('says the folder waits for the benchmark when the benchmark holds it', async () => {
 		const held =
 			'Your folder is added, and its files appear once this device has been benchmarked.';
@@ -206,8 +194,6 @@ describe('what adding a folder says out loud', () => {
 });
 
 describe('what a guest asks when the library is read', () => {
-	/* THE ROOTS ARE AN ADMIN'S QUESTION. The route answers an admin alone, so a guest's browser
-	 * asking it is a refusal in the log and the console on every visit to Browse. */
 	it('reads the folder tree and never the roots for a guest', async () => {
 		const fetching = accepting();
 		signedInAs('guest');
@@ -234,8 +220,6 @@ describe('what a guest asks when the library is read', () => {
 });
 
 describe('reading the library again', () => {
-	/* The screen draws a skeleton while `loading` is true, and whatever stands inside the screen
-	 * is made again when it comes back. */
 	it('is loading until the first answer and not again, even with no folder yet', async () => {
 		accepting();
 		signedInAs('admin');

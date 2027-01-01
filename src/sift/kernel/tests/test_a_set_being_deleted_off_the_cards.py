@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A card's Photo Sets number leaves out a set being deleted, as the tab it opens does."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ async def test_a_card_counts_the_sets_its_tab_lists_through_a_delete(
     await _shared(temp_db, world, actors)
     await _a_set(temp_db, "stays", world.solo)
     paired = await _a_set(temp_db, "going", world.solo)
-    # Tagged itself, holding a file the tag is not on.
     tagged = await _a_set(temp_db, "tagged", world.twin, tag=world.tag)
     cards = {"person": world.person, "tag": world.tag, "site": world.site}
     counts = {}
@@ -37,7 +35,6 @@ async def test_a_card_counts_the_sets_its_tab_lists_through_a_delete(
                 )
                 assert number == tab.total, (kind, viewer.role, viewer.show_hidden, begun)
                 counts[begun, at, kind] = number
-    # The control: an admin's cards before and during.
     assert [counts[False, 0, kind] for kind in cards] == [3, 4, 3]
     if not hidden:
         assert [counts[True, 0, kind] for kind in cards] == [2, 2, 2]

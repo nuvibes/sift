@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The file record the viewer asks for on every open stays a handful of statements."""
 
 from __future__ import annotations
 
@@ -28,14 +27,11 @@ from sift.slices.browse.tests.conftest import (
     write,
 )
 
-#: The most statements one read of a file's record may run, the session's own included.
 MOST_STATEMENTS = 17
 
 
 @pytest.fixture
 def statements(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
-    """Every statement a request ran, by name: a job's or a timer's is not the record's, and
-    the statements inside `in_one_trip` are not heard."""
     heard: Counter[str] = Counter()
     judged = db_module._judged
 
@@ -62,7 +58,6 @@ def test_a_files_record_is_read_in_a_handful_of_statements(
     assert client.get(f"/api/assets/{library.shared}").status_code == 200
 
     assert 0 < sum(statements.values()) <= MOST_STATEMENTS, sorted(statements.items())
-    # The History tab counts its own lines when it is asked; the record never walks them.
     assert not [name for name in statements if name.startswith("history.")]
     assert not [name for name in statements if "sqlite_master" in name]
 
@@ -70,8 +65,6 @@ def test_a_files_record_is_read_in_a_handful_of_statements(
 def test_a_file_with_a_scrub_strip_has_its_row_read_once(
     client: TestClient, library: Library, statements: Counter[str]
 ) -> None:
-    """The strip goes by the check the record passed, which was that row. A guest asks, as an
-    admin's record reads the row once more for what a stash-box says of it."""
     layout = {"columns": 5, "rows": 6, "tile_width": 320}
     give_derivative(client, library.shared, DerivativeKind.SPRITE, params=layout)
     share(client, library.shared, sign_in(client, "guest"))
@@ -101,8 +94,6 @@ def test_the_repair_setting_is_read_only_for_a_file_that_needs_repairing(
 
 
 async def test_a_locked_tiles_record_has_no_scrub_strip() -> None:
-    """The sprite takes the record's check: a shut vault's placeholder is given no strip, and no
-    store is asked (there is none here to ask)."""
     service = BrowseService(cast(Any, None), cast(Any, None), cast(Any, None), cast(Any, None))
     locked = cast(Any, SimpleNamespace(view=SimpleNamespace(concealed=True)))
     viewer = Viewer(id="01HX0000000000000000000U01", role=Role.ADMIN)

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A FILTERED PEOPLE WALL FOLLOWS THE LIBRARY. The wall draws one of two answers: its page, or,
- * while a name is typed in the box, the search's answer. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Wall from './+page.svelte';
@@ -108,7 +106,6 @@ async function settle() {
 
 const drawn = (id: string) => host.querySelector(`a[href="/people/${id}"]`) !== null;
 
-/** The wall, arriving at this address. */
 function wallAt(where: string) {
 	window.history.replaceState({}, '', where);
 	at.url = new URL(`${window.location.origin}${where}`);
@@ -119,7 +116,6 @@ function wallAt(where: string) {
 
 describe('the words a People wall is searched by', () => {
 	it('arrives filtered by the words in its address, with them in the box', async () => {
-		/* What the search band's See all opens: the wall, filtered by what was searched for. */
 		wallAt('/people?q=jane');
 		await settle();
 
@@ -148,7 +144,6 @@ describe('the words a People wall is searched by', () => {
 		const box = host.querySelector('input') as HTMLInputElement;
 		box.value = 'jane';
 		box.dispatchEvent(new Event('input', { bubbles: true }));
-		// The box settles its typing before it writes.
 		await vi.waitFor(() =>
 			expect(vi.mocked(goto)).toHaveBeenCalledWith('/people?q=jane', {
 				replace: true,
@@ -167,12 +162,10 @@ describe('a People wall narrowed by a search', () => {
 	});
 
 	it('drops somebody merged away when the library bell rings', async () => {
-		/* The search's words are in the address, which is where the box writes them. */
 		wallAt('/people?q=jane');
 		await settle();
 		expect([drawn('jane'), drawn('janedoe'), drawn('ada')]).toEqual([true, true, false]);
 
-		// Merged on another screen: the server no longer has them, and the bell rings.
 		server.roster = server.roster.filter((one) => one.id !== 'jane');
 		libraryChanges.changed();
 		await settle();

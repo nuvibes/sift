@@ -1,10 +1,8 @@
-/* A tour on the screen: who is offered it, what it points at, and how it is walked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { reactiveProps } from '$lib/design/testing.svelte';
 
-/** What the page holds open over itself. */
 type Over = { asset?: string; settings?: string };
 
 interface Viewer {

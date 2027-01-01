@@ -11,31 +11,24 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is no such primitive. Choosing a file from the disk is `<input
-	type=file>` and nothing else: what this adds is the app's own button in front of it. */
-	/* Choose a file wearing the app's button: the input is clipped, not `display: none` (which drops
-	 * it from the keyboard), and cleared after every choice so the same file can be retried. */
+	/* WHY NOT BITS-UI: there is no such primitive. */
+	// quirk: A display: none file input leaves the keyboard order, and the same file chosen again fires no change
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
 	import type { ButtonTone } from './Button.svelte';
 	import type { IconName } from '$lib/design/icons';
 
 	interface Props {
-		/** One file chosen. For a picker that takes several, see `onchooseAll`. */
 		onchoose?: (file: File) => void;
-		/** Every file chosen, when `multiple` or `directory`. The add panel takes a handful in one go. */
 		onchooseAll?: (files: File[]) => void;
 		multiple?: boolean;
-		/** Ask for a folder and hand back everything under it, through `onchooseAll`. */
 		directory?: boolean;
 		children: Snippet;
-		/** Which kinds the dialog offers; a hint, the server decides. */
 		accept?: string;
 		tone?: ButtonTone;
 		icon?: IconName;
 		disabled?: boolean;
 		busy?: boolean;
-		/** The accessible name of the input itself, which the button's words do not reach. */
 		label?: string;
 	}
 
@@ -58,7 +51,6 @@
 	function chosen(event: Event) {
 		const element = event.currentTarget as HTMLInputElement;
 		const files = [...(element.files ?? [])];
-		// Cleared before the caller is told, so a failed pick can be retried.
 		element.value = '';
 		if (files.length === 0) return;
 		onchooseAll?.(files);

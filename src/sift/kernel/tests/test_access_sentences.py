@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The words History says, one shape at a time.
-
-Every function here turns a recorded act into a sentence, and most of them choose between a few
-shapes by what the record holds. The shapes a library rarely produces are the ones a reader meets
-least and trusts most, so each is asked for directly and its words are checked whole.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +36,6 @@ def test_a_look_for_faces_that_found_nobody_says_which_gate_refused_them() -> No
     assert text_of(say.looked_for_faces(FILE, 0, (), small=2)) == (
         "Sift found faces in clip.mp4 too small to recognize"
     )
-    # One face refused is "a face": the count is per moment (see `looked_for_faces`).
     assert text_of(say.looked_for_faces(FILE, 0, (), closer=1)) == (
         "Sift found a face in clip.mp4 too unclear to recognize"
     )
@@ -250,7 +243,6 @@ def test_an_edit_in_the_feed_counts_fields_it_has_no_words_for() -> None:
 
 @pytest.fixture
 def declared(clean_settings_registry: None) -> Iterator[str]:
-    """One menu setting and one removed key, declared for the test and no longer after it."""
     settings_registry.register_setting(
         key="test.sentences.menu",
         scope="app",
@@ -270,7 +262,6 @@ def test_a_setting_value_is_said_only_where_it_is_plain(declared: str) -> None:
     assert say._value_said('"on"', "test.sentences.gone") is None
     assert say._value_said("{not json", declared) is None
     assert say._value_said('"high"', declared) == "High"
-    # A number where the menu has no such choice is said as the number it is.
     assert say._value_said("7", declared) == "7"
 
 
@@ -299,7 +290,6 @@ def test_a_song_named_from_a_download_page_says_so() -> None:
 
 
 def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None:
-    """Never "from the download page": the file was sent by another library, with its song."""
     assert text_of(say._song_line("Sift", "Blue", None, None, "swap")) == (
         "Sift named the Song Blue on 1 file from a Swap"
     )
@@ -318,7 +308,6 @@ def test_a_song_that_came_with_a_swapped_file_says_it_came_from_a_swap() -> None
 
 
 def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
-    """A payload that lost its song reads "named a song", never "named the song a song"."""
     for source in (None, "swap", "acoustid", "shared"):
         said_line = say.event_said(
             "song_named", by="Sift", here=say.VANTAGE_FILE, own=FILE, payload={"source": source}
@@ -328,7 +317,6 @@ def test_a_song_named_line_with_no_song_says_a_song_once() -> None:
 
 
 def test_a_song_a_swap_brought_names_the_device_it_came_from() -> None:
-    """The act names the device, as the file's own `added` act does, so the line says which swap."""
     said_line = say.event_said(
         "song_named",
         by="Sift",
@@ -343,7 +331,6 @@ def test_a_song_a_swap_brought_names_the_device_it_came_from() -> None:
 
 
 def test_a_removal_on_a_stash_box_answer_names_the_box_where_the_payload_carries_it() -> None:
-    """The back of the line names the box; with none carried it says the kind, as before."""
     tag = Subject(kind="tag", id="t", name="poolside")
 
     def line(payload: dict[str, object]) -> str:
@@ -566,7 +553,6 @@ def test_a_stored_failure_in_retired_words_is_said_in_todays() -> None:
 
 
 def test_an_alias_taken_off_a_person_names_the_alias() -> None:
-    """An alias removed, on the person's own page and in the feed, says which name went."""
     on_page = say.event_said(
         "removed",
         by="You",
@@ -580,7 +566,6 @@ def test_an_alias_taken_off_a_person_names_the_alias() -> None:
         "removed", by="You", subjects=(("person", PERSON),), payload={"alias": "jroe"}
     )
     assert in_feed.what == "You removed the alias jroe from Jane Roe"
-    # A removal that names no alias keeps the line it always had.
     assert (
         say.event_said(
             "removed", by="You", here=say.VANTAGE_PERSON, own=PERSON, about_kind="person"
@@ -590,8 +575,6 @@ def test_an_alias_taken_off_a_person_names_the_alias() -> None:
 
 
 def test_a_folder_a_scan_finds_elsewhere_is_said_as_found_not_moved_by_sift() -> None:
-    """Somebody renamed it on the disk; Sift only recognized it. A move somebody made in Sift, and
-    a Site's move with its new home, keep the act's own words."""
     folder = say.thing("folder", "f1", "clips/winter")
     said_as = "Sift found the folder clips/winter moved or renamed outside Sift"
     payload = {"before": "clips/summer"}
@@ -624,7 +607,6 @@ def test_a_folder_a_scan_finds_elsewhere_is_said_as_found_not_moved_by_sift() ->
 
 
 def test_a_folder_a_person_renamed_is_said_as_renamed_by_its_own_old_name() -> None:
-    """Never by the folders above it, which the reader may not be shown."""
     folder = say.thing("folder", "f1", "clips/winter")
     payload = {"before": "clips/summer"}
     subjects = (("folder", folder),)
@@ -650,9 +632,6 @@ def test_a_folder_a_person_renamed_is_said_as_renamed_by_its_own_old_name() -> N
     assert many.what == "You renamed 2 folders"
 
 
-# --- what a stash-box filled in, named, value by value -----------------------------------------
-
-
 def _values(*words: str) -> tuple[tuple[Piece, ...], ...]:
     return tuple(said(one) for one in words)
 
@@ -663,7 +642,6 @@ def test_a_filled_field_names_what_it_holds_and_folds_a_long_list_at_five() -> N
     )
     line = say.filled_field(aliases)
     assert text_of(line) == "7 aliases (A1, B2, C3, D4, E5 and 2 more)"
-    # The fold opens in place to the rest, never drops them.
     fold = next(one for one in line if one.rest)
     assert text_of(fold.rest) == ", F6 and G7"
     assert text_of(say.filled_field(say.FilledField("gender", values=_values("Female")))) == (
@@ -733,8 +711,6 @@ def test_a_counted_feed_line_opens_to_every_field_with_its_values() -> None:
     assert say.filled_in_fold(fields[:3]) is None
 
 
-# --- an exchange, a take-back, and the lines a press or a one-time step says --------------------
-
 DEVICE = "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567"
 OTHER_BOX = Piece("StashDB")
 
@@ -751,8 +727,6 @@ OTHER_BOX = Piece("StashDB")
 def test_an_exchange_says_both_ways_from_whose_side_the_record_is(
     files: int, back: int, host_said: str, guest_said: str
 ) -> None:
-    """`files` crossed from the host and `back` from the guest, so the host's sent is the guest's
-    received: one payload read from both sides says the two numbers the other way round."""
     payload: dict[str, object] = {"device": DEVICE, "files": files, "back": back, "reason": "done"}
     host = text_of(say.swap_ended(payload))
     guest = text_of(say.swap_ended({**payload, "role": "guest"}))
@@ -788,7 +762,6 @@ def test_a_take_back_names_its_boxes_and_on_one_file_only_the_boxes_that_spoke_a
         ["StashDB", "FansDB"],
         ", because each answer matched on the picture alone",
     )
-    # Taken back by a person: no reason to give, and boxes that are not a list name none.
     assert say.took_back_said({"took_back": "hand", "boxes": "StashDB"}) == ([], None)
     assert say.took_back_said({"took_back": "something else"}) is None
 
@@ -852,8 +825,6 @@ def test_a_take_back_in_the_feed_names_the_file_or_counts_many() -> None:
 def test_a_one_time_step_over_the_library_says_its_counts_on_a_page_and_in_the_feed(
     payload: dict[str, object], said_line: str
 ) -> None:
-    """These `added` acts are about the library, not a file: said as the template, they would read
-    "Sift added 40 files" and hide what the step did."""
     page = say.event_said(
         "added", by="Sift", here=say.VANTAGE_FILE, own=FILE, payload=payload, count=40
     )
@@ -872,7 +843,6 @@ def test_a_one_time_step_over_the_library_says_its_counts_on_a_page_and_in_the_f
     ],
 )
 def test_history_says_the_folder_for_each_refusal_on_it(verb: str, line: str) -> None:
-    """A bare folder name reads as a person or a tag, so the word "folder" is said."""
     folder = thing("folder", "f-beach", "Beach days")
     said_line = say.feed_line(verb, by="You", subjects=[("folder", folder)])
     assert text_of(said_line.pieces) == line
@@ -887,7 +857,6 @@ def test_history_says_the_folder_for_each_refusal_on_it(verb: str, line: str) ->
             "You sent clip.mp4 to Theater on your phone, from DESK-ONE",
         ),
         ("wren", {"to": "desk"}, "wren sent clip.mp4 to Theater on a computer"),
-        # A device name that could read as a slot is not quoted, and an unknown kind is not said.
         ("You", {"to": "fridge", "from": "{by}"}, "You sent clip.mp4 to Theater on another device"),
     ],
 )
@@ -962,7 +931,6 @@ def test_a_pressed_pass_says_who_pressed_it_and_what_came_of_it() -> None:
             "wren had Sift ask AcoustID about clip.mp4, and AcoustID named the Song Blue",
         ),
         ("named", None, "wren had Sift ask AcoustID about clip.mp4, and AcoustID named a Song"),
-        # A status this build has no words for says the press and claims no answer.
         ("unheard", None, "wren had Sift ask AcoustID about clip.mp4"),
     ],
 )
@@ -973,7 +941,6 @@ def test_a_pressed_acoustid_ask_says_what_it_answered(
 
 
 def test_a_pressed_watermark_look_says_what_it_found_after_it() -> None:
-    """Sift's own line with its first word moved: "Sift found" again, never "it found"."""
     username = say.watermark_found(
         FILE, "username", "harlowquin", None, None, filed=True, by="wren"
     )
@@ -1004,8 +971,6 @@ def test_a_pressed_watermark_look_says_what_it_found_after_it() -> None:
 
 
 def test_a_run_whose_note_is_not_a_dry_report_is_said_as_a_run() -> None:
-    """A note shaped like a report and not marked dry is an ordinary run: "did a dry run" would say
-    nothing was changed about a run that changed things."""
     task = [("task", Piece("Scan"))]
     run = say.feed_line(
         "ran", by="Sift", subjects=task, payload={"said": '{"dry": 0, "said": "x"}', "files": 3}

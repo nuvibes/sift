@@ -1,5 +1,3 @@
-/* A picture on the stage past the ordinary: a random file, the facts, what it answers the phone,
- * the shape it reports, and the bar held up under the pointer. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 

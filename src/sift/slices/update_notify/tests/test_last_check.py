@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the last check found reaches the Updates pane, in the same sentence the task's row says."""
 
 from __future__ import annotations
 
@@ -31,8 +30,6 @@ __all__ = ["fixed_version", "settings"]
 
 
 class TroubledFeed:
-    """A feed the system's proxy stands in front of."""
-
     async def __call__(self) -> Release | None:
         raise ProxyTrouble("proxy_refused")
 
@@ -65,7 +62,6 @@ async def test_a_newer_release_says_so(settings: SettingsService) -> None:
 async def test_a_sift_with_no_list_never_says_it_could_not_read_one(
     settings: SettingsService,
 ) -> None:
-    """Started without the desktop app, Sift is given no list of releases and asks for none."""
 
     def never() -> Any:
         raise AssertionError("a session was opened with no list to read")
@@ -78,7 +74,6 @@ async def test_a_sift_with_no_list_never_says_it_could_not_read_one(
     assert UNREAD not in said
     report = await service.report()
     assert report.last_check == said
-    # Nothing was checked, so no moment is said for it.
     assert report.last_checked == 0
 
 
@@ -95,7 +90,6 @@ async def test_a_feed_not_read_says_so_and_never_reads_as_current(
     assert said == f"{UNREAD}."
     report = await service.report()
     assert report.last_check == said
-    # What an earlier check learned is kept, and still does not read as a fresh "up to date".
     assert report.latest_version == CURRENT
     assert report.last_check != "Sift is up to date."
 

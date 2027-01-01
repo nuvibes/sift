@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The groups of guests as the sharing screens read them, and a group's own name. Every route that
-reaches these is an admin's."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ from sift.kernel.db import Connection, IntegrityError
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
 
-#: The longest name a group may carry.
 MAX_NAME = 60
 
 _GROUPS = splice(
@@ -44,7 +41,6 @@ _CREATE = "INSERT INTO acl_groups (id, name, name_folded, created_at) VALUES (?,
 _RENAME = "UPDATE acl_groups SET name = ?, name_folded = ? WHERE id = ? RETURNING id"
 _NAMED = "SELECT name FROM acl_groups WHERE id = ?"
 
-#: The groups one thing was given to, or kept from.
 _GROUPS_ON = """
 SELECT g.id, g.name, gg.effect,
        (SELECT COUNT(*) FROM acl_group_members m WHERE m.group_id = g.id) AS members
@@ -54,7 +50,6 @@ SELECT g.id, g.name, gg.effect,
  ORDER BY g.name_folded, g.id
 """
 
-#: Why each user holds each grant on one thing: made to them, and the groups that give it.
 _REASONS_ON = """
 SELECT a.subject_user_id AS user_id, a.effect,
        NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = a.id) AS direct,
@@ -69,7 +64,6 @@ SELECT a.subject_user_id AS user_id, a.effect,
  ORDER BY a.id, g.name_folded, g.id
 """
 
-#: What removing a group takes from its members: a share only that group gives them.
 _LOST_WITH = splice(
     """
 SELECT COUNT(DISTINCT a.subject_user_id) AS guests,
@@ -88,7 +82,7 @@ SELECT COUNT(DISTINCT a.subject_user_id) AS guests,
 
 
 class GroupNameTaken(ValueError):
-    """Another group already goes by that name, whatever its case."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,8 +101,6 @@ class GroupMember:
 
 @dataclass(frozen=True, slots=True)
 class GroupGrant:
-    """One group a thing was given to or kept from, and how many guests are in it."""
-
     group_id: str
     name: str
     effect: Effect
@@ -117,8 +109,6 @@ class GroupGrant:
 
 @dataclass(frozen=True, slots=True)
 class GrantReason:
-    """Why one user holds one grant: made to them, and each group that gives it, by name."""
-
     user_id: str
     effect: Effect
     direct: bool
@@ -127,26 +117,19 @@ class GrantReason:
 
 @dataclass(frozen=True, slots=True)
 class Lost:
-    """How many guests lose a shared thing, and how many things, were a group removed."""
-
     guests: int
     things: int
 
 
 def folded(name: str) -> str:
-    """A group's name as two are compared: trimmed, spaces run together, case folded."""
     return " ".join(name.split()).casefold()
 
 
-#: What else a group's creation writes, in its write.
 Wrote = Callable[[Connection, GuestGroup], Awaitable[None]]
-#: What else a rename writes, in its write: the name it had, then the one it has.
 Renamed = Callable[[Connection, str, str], Awaitable[None]]
 
 
 class GuestGroups(RepositoryCore):
-    """The reads of the groups, and the two writes that move no grant."""
-
     async def guest_groups(self, group_id: str | None = None) -> list[GuestGroup]:
         rows = await self._db.fetch_all(_GROUPS, {"group": group_id})
         return [
@@ -164,8 +147,6 @@ class GuestGroups(RepositoryCore):
         return [GroupMember(user_id=str(row["id"]), username=str(row["username"])) for row in rows]
 
     async def create_group(self, name: str, *, wrote: Wrote | None = None) -> GuestGroup:
-        """A new, empty group, `wrote` run in its write. `GroupNameTaken` where one already has
-        the name."""
         shown = " ".join(name.split())
         made = GuestGroup(id=new_id(), name=shown, members=0, things=0)
         try:
@@ -178,8 +159,6 @@ class GuestGroups(RepositoryCore):
         return made
 
     async def rename_group(self, group_id: str, name: str, *, wrote: Renamed | None = None) -> bool:
-        """False for no such group; `GroupNameTaken` where another has the name. `wrote` runs in
-        the write of a name that changed."""
         shown = " ".join(name.split())
         try:
             async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
@@ -205,7 +184,6 @@ class GuestGroups(RepositoryCore):
         ]
 
     async def reasons_on(self, object_type: ObjectType, object_id: str | None) -> list[GrantReason]:
-        """Each grant on this thing in the order `grants_on` lists them, with why it stands."""
         self._check_object(object_type, object_id)
         rows = await self._db.fetch_all(_REASONS_ON, (object_type.value, object_id))
         found: dict[tuple[str, str], GrantReason] = {}
@@ -224,6 +202,5 @@ class GuestGroups(RepositoryCore):
         return list(found.values())
 
     async def lost_with_group(self, group_id: str, user_id: str | None = None) -> Lost:
-        """What removing this group, or taking one guest out of it, takes away."""
         (row,) = await self._db.fetch_all(_LOST_WITH, {"group": group_id, "user": user_id})
         return Lost(guests=int(row["guests"]), things=int(row["things"]))

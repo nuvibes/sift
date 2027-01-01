@@ -1,10 +1,3 @@
-/*
- * What the selection bar gives up as its room runs out: the size, then the offer's total, then the
- * words on its presses, and never a scroll or a press cut short.
- *
- * jsdom lays nothing out, so the bar is told its widths: what it needs at each step, and the room
- * the screen has. The pixels are held in a real engine by `e2e/selection.spec.ts`.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +6,6 @@ import barSource from './ActionBar.svelte?raw';
 import { OFFER_SHORT, givesWay } from './bar-room';
 import { phoneWidth } from './phone-width.svelte';
 
-/** What the bar needs at each step, widest first. */
 const NEEDS = [760, 700, 620, 480];
 let room = 0;
 let resized: (() => void)[] = [];
@@ -107,7 +99,6 @@ describe('the order a bar gives way in', () => {
 });
 
 describe('the first line on a phone, whose columns hold the bar to the window', () => {
-	/** The bar as wide as the window whatever it holds, so only the count's own box is short. */
 	function line(): { node: HTMLElement; said: HTMLElement } {
 		const node = document.createElement('div');
 		const said = document.createElement('span');

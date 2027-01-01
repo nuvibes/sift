@@ -1,34 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The site-icon build's picture reader: bytes in, straight RGBA pixels out, through a real browser.
- *
- * A MAINTAINER'S HELPER, run only by `scripts/build_site_icons.py`, never by Sift. It exists because
- * the best picture most sites have of themselves is an SVG, and nothing else on the machine a
- * release is cut from can draw one: ffmpeg has no SVG decoder, and there is no rsvg, Inkscape or
- * ImageMagick. Chromium draws SVG correctly by definition (it is what the site itself was drawn in),
- * and it decodes every raster format a site serves (PNG, JPEG, WebP, AVIF, GIF, ICO) through the
- * same one path, so a picture is read the same way whatever it arrived as.
- *
- * ## An SVG is drawn as an IMAGE, which is what makes it safe to draw somebody else's
- *
- * Through an `<img>` element, never inlined into the page: a document drawn as an image runs no
- * script and loads nothing from anywhere, so a hostile SVG off the internet can do nothing but be a
- * picture. The page itself is `about:blank` and the bytes arrive as a blob, so nothing is asked of
- * the network by this process at all: the Python side did the fetching.
- *
- * ## The protocol: one JSON line in, one JSON line out
- *
- *   in:  {"id": 1, "svg": true|false, "data": "<base64>", "long": 1536}
- *   out: {"id": 1, "width": W, "height": H, "rgba": "<base64 of W*H*4 bytes, straight alpha>"}
- *        {"id": 1, "error": "why"}
- *
- *   in:  {"id": 2, "sheet": {"cells": [{"png", "label", "note", "ground", "low"}], "columns", "cell"}}
- *   out: {"id": 2, "png": "<base64 of a PNG>"}   (a contact sheet, for LOOKING at the pack)
- *
- * `long` is the size an SVG's longer side is drawn at; a raster is read at its own size. Usage:
- *
- *   node scripts/site_icon_render.mjs <path to playwright's index.mjs>
- */
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
@@ -41,15 +11,12 @@ const { chromium } = await import(pathToFileURL(where).href);
 const browser = await chromium.launch();
 const page = await browser.newPage();
 
-/* Runs in the page. Everything it needs arrives as arguments; it touches no network. */
 async function draw({ svg, data, long }) {
 	const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 	let blob;
 	let width = 0;
 	let height = 0;
 	if (svg) {
-		/* An SVG says how big it is in three different ways or none. Read its viewBox (or its
-		 * width/height), then WRITE the size wanted onto the root, so the image has one answer. */
 		const text = new TextDecoder().decode(bytes);
 		const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
 		const root = doc.documentElement;
@@ -102,9 +69,6 @@ async function draw({ svg, data, long }) {
 	}
 }
 
-/* Runs in the page. A CONTACT SHEET: every icon at one size with its slug under it, on the ground
- * its tone asks for, so a person can LOOK at the whole pack in one picture. Answered as a PNG the
- * canvas encodes itself, because the sheet is for eyes, not for the pack's own reader. */
 async function sheet({ cells, columns, cell }) {
 	const label = 30;
 	const gap = 8;

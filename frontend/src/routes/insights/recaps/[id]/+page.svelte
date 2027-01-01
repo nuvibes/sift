@@ -1,59 +1,4 @@
 <script lang="ts">
-	/*
-	 * ONE RECAP: "September, in 8 cards", as a story read a card at a time.
-	 *
-	 * A page with an address, so a recap can be opened again next month from the Recaps list, from
-	 * a link, or from the browser's own history, not a dialog that is gone once it is closed. The
-	 * cards are read in order, one on screen at a time, the way a year in review is: the time
-	 * viewed, the top person with her portrait, the top five, the top Site and tag, the favourite
-	 * time as a ring, Theater, what was organized, and last the closing card ("That was
-	 * September.") with the way to the same period on Insights under it.
-	 *
-	 * ## Paging
-	 *
-	 * The bar of segments at the head says how far through the story the reader is; Earlier and
-	 * Later (and the arrow keys) turn a card, and the next one slides in from the side it comes
-	 * from, at the slow pace, its figure counting up as it lands: the one card in view is the one
-	 * thing moving. Every card is still in the page for a screen reader, as a slide of a carousel,
-	 * the ones not in view hidden until turned to.
-	 *
-	 * ## One card, one size
-	 *
-	 * Every card of a deck is the story's width by 16/9 of it, whatever it says, so Earlier, Save
-	 * and Later stand still as the cards turn. On a window too short for that the width is taken
-	 * once from the window, so the whole card and its controls are on screen together.
-	 *
-	 * ## A picture of a card, a set of them, the deck as a video
-	 *
-	 * Under the card, Save as picture paints the card in view again at 1080 wide (`share-card.ts`)
-	 * and hands it to the door every screenshot takes. Offered only for a card that may be saved
-	 * (`savable`). Under that, Save all as pictures does the same for every savable card still
-	 * ticked, one file each, and a year's or a month's deck can be saved as a video
-	 * (`deck-video.ts`). Each card is laid out for that on a stage nobody sees, one at a time,
-	 * and painted from there. Square pictures lays each out as the board's square tile instead,
-	 * the same card, for a picture 1080 square. The year's closing card offers Keep as
-	 * Collections. Every card stands on the deck's own pictures (`groundOf`), on screen, in a
-	 * picture and in the video alike.
-	 *
-	 * Remove from recap, before a picture is taken: the people and files the card in view names, any of
-	 * them ticked to be taken out of this recap (`PUT .../left-out`, the whole list each time, so
-	 * one unticked is put back). The deck is read again and every card naming one is drawn
-	 * without it, on screen and in every picture after.
-	 *
-	 * ## What is decided here, and what is not
-	 *
-	 * Nothing about what is hidden. The server draws the recap for the reader's vault as it stands
-	 * when it is asked: in the Show nothing mode a card that would name something hidden is not in
-	 * the answer at all, in the placeholder mode it is a locked tile and the page carries the one
-	 * line "Some of September is hidden. Unlock to include it." And the heading counts the cards
-	 * actually sent. When the vault opens or shuts the recap is asked for again.
-	 *
-	 * Opening it ends its announcement, on Insights and on Browse's header at the same time: the
-	 * server writes that when it draws the recap, and the shared list is told (`readRecap`).
-	 *
-	 * A recap is made to be shown a card at a time, and a card to be kept as a picture; what must
-	 * not leave is kept back by `savable` (see `RecapCard`).
-	 */
 	import { tick, untrack } from 'svelte';
 
 	import { page } from '$app/state';
@@ -103,7 +48,6 @@
 	import { clock } from '$lib/shell/clock.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
-	/** The way to the same period on Insights, by the kind of period the recap is of. */
 	const SEE_IT: Record<string, string> = {
 		week: 'See this week in Insights',
 		month: 'See this month in Insights',
@@ -112,7 +56,6 @@
 
 	const id = $derived(page.params.id ?? '');
 
-	/* The card in view, and the side the last turn came from (1 forward, -1 back). */
 	let at = $state(0);
 	let turned = $state(1);
 	let taking = $state(false);
@@ -121,7 +64,6 @@
 	let failed = $state(false);
 	let failure: unknown = $state(null);
 
-	/** How far a card slides in from as it is turned to, in px: a card's width would be a lurch. */
 	const TURN = 32;
 
 	function turn(by: number): void {
@@ -143,10 +85,8 @@
 
 	const place = (index: number) => (recap ? `${index + 1} of ${recap.cards.length}` : '');
 
-	/* The deck's own pictures, the ground every card of it stands on. */
 	const ground = $derived(recap ? groundOf(recap.cards) : []);
 
-	/* Pictures 1080 square rather than 1080 by 1920: each card laid out as the board's square tile. */
 	let square = $state(false);
 	const nameOf = (period: string, index: number) =>
 		square
@@ -172,8 +112,6 @@
 		}
 	}
 
-	/* THE STAGE: a card laid out where nobody sees it, to be painted as a picture or filmed, and
-	   clipped to nothing. The painter asks for its pictures and waits for them (`paintCard`). */
 	let stage = $state<HTMLElement | null>(null);
 	let staged = $state<number | null>(null);
 
@@ -183,7 +121,6 @@
 		return stage?.querySelector<HTMLElement>('.recap-card') ?? null;
 	}
 
-	/* The set: every card that may be saved, less the ones the reader unticked. */
 	let untick = $state<Set<number>>(new Set());
 	const savables = $derived(
 		recap ? recap.cards.flatMap((card, index) => (savable(card) ? [index] : [])) : []
@@ -198,7 +135,7 @@
 		untick = next;
 	}
 
-	/* A browser stops a page's downloads after a burst of ten, so a set is saved a second apart. */
+	// quirk: A browser stops a page's downloads after a burst of ten
 	const PACE_MS = 1100;
 	let takingAll = $state<{ done: number; total: number } | null>(null);
 
@@ -211,8 +148,6 @@
 				if (n > 0) await new Promise((wake) => setTimeout(wake, PACE_MS));
 				const drawn = await laidOut(index);
 				const picture = drawn ? await cardPicture(drawn) : null;
-				// Untyped, so the clipboard (which holds one picture) refuses it and each lands
-				// as a file of its own.
 				if (picture) await deliver(new Blob([picture]), nameOf(recap.period, index));
 				takingAll = { done: n + 1, total: picked.length };
 			}
@@ -223,7 +158,6 @@
 		}
 	}
 
-	/* The video: frames drawn, then the server encoding them. */
 	let filming = $state<{ done: number; total: number; encoding: boolean } | null>(null);
 
 	async function film(): Promise<void> {
@@ -250,7 +184,6 @@
 		}
 	}
 
-	/* LEAVE OUT: what the card in view names that may be taken out of the recap, and what is out. */
 	type Named = { id: string; text: string };
 	const LEAVABLE = new Set(['person', 'asset']);
 	let takenOut = $state<string[]>([]);
@@ -302,10 +235,8 @@
 		}
 	}
 
-	/* The longest session's pages, for the card that says how one session went. */
 	let sessionPath = $state<SessionPath | null>(null);
 
-	/* Keep as Collections: the year's closing card, an admin's press. */
 	const keeps = $derived(
 		recap?.period.startsWith('year:') === true &&
 			recap.cards[at]?.kind === 'closing' &&
@@ -358,29 +289,21 @@
 		}
 	}
 
-	/* The deck's width where the window is too short for a whole card at the story's width: what
-	   is left under the card's top, less the controls, at 9:16. Measured when a deck opens and
-	   when the window changes, never between two cards. */
 	let fitted = $state<string | undefined>(undefined);
 
 	function fit(): void {
 		if (!list || !controls) return;
 		const card = list.getBoundingClientRect();
 		const room = window.innerHeight - card.top;
-		/* The controls and the gap over them, and as much again under them. */
 		const below = 2 * (controls.getBoundingClientRect().bottom - card.bottom);
 		fitted = `${Math.floor(((room - below) * 9) / 16)}px`;
 	}
 
-	/* Keyed on the deck, not the answer: a reload of the same recap is not a deck opening. The
-	   header's type moves the card's top as it loads, so the fit is taken again once it is in, and
-	   any later fit then agrees with it. */
 	const deck = $derived(recap?.id);
 	$effect(() => {
 		if (deck === undefined || !list || !controls) return;
 		untrack(fit);
 		let gone = false;
-		/* Not every document has a font set (a test's does not). */
 		if ('fonts' in document) {
 			void document.fonts.ready.then(() => {
 				if (!gone) fit();
@@ -391,7 +314,6 @@
 		};
 	});
 
-	/* Answers are numbered so a slow one for an address already left cannot land on the next. */
 	let asked = 0;
 
 	async function read(which: string): Promise<void> {
@@ -435,11 +357,8 @@
 		});
 	});
 
-	/* The vault opened or shut, or something was hidden or shared: which cards this reader is shown
-	   has moved, and only the server knows what it moved to. */
 	reloadOnLibraryChange(() => read(id));
 
-	/* The cards say a time of day on the reader's clock, so a change of clock asks again. */
 	let clockSeen = untrack(() => clock.hours);
 	$effect(() => {
 		const now = clock.hours;
@@ -448,7 +367,6 @@
 		untrack(() => void read(id));
 	});
 
-	/* The same period on Insights: a recap of a period says which, and its first day is inside it. */
 	const kind = $derived(recap?.period.split(':')[0] ?? '');
 	const onInsights = $derived(
 		recap && recap.first_day && SEE_IT[kind]
@@ -489,8 +407,6 @@
 				<Note icon="visibility_off">{recap.hidden_line}</Note>
 			{/if}
 
-			<!-- The arrow keys turn a card while the story has the focus: the carousel's own keys, not
-			     an app-wide shortcut. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 			<section
 				class="story"
@@ -771,8 +687,6 @@
 		gap: var(--space-4);
 	}
 
-	/* The story: its progress, the one card in view, and the controls under it, all one width,
-	   so each card is that wide and 9:16 whatever it says. */
 	.story {
 		display: flex;
 		flex-direction: column;
@@ -789,7 +703,6 @@
 		gap: var(--space-1);
 	}
 
-	/* A card's segment: faint until it has been read, then the accent's tint, over the fast pace. */
 	.segment {
 		flex: 1;
 		block-size: var(--chart-mark-gap);
@@ -826,7 +739,6 @@
 		flex-wrap: wrap;
 	}
 
-	/* A tick's words beside it, as the sheets below set them. */
 	.pick {
 		margin-inline-end: var(--space-2);
 		font: var(--text-label);
@@ -840,7 +752,6 @@
 		text-align: center;
 	}
 
-	/* Laid out at the story's width inside the window, so its pictures load, and drawn nowhere. */
 	.stage {
 		position: absolute;
 		inset-block-start: 0;
@@ -850,8 +761,6 @@
 		pointer-events: none;
 	}
 
-	/* A square tile: the card fills the stage both ways, a third wider than a story card so a
-	   tile's type has the room a story's has. */
 	.stage.square {
 		inline-size: calc(var(--story-width) * 4 / 3);
 		block-size: calc(var(--story-width) * 4 / 3);
@@ -878,7 +787,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The way on, in the link face every quiet way on in Insights wears. */
 	.see-it {
 		inline-size: fit-content;
 		border-radius: var(--radius-sm);

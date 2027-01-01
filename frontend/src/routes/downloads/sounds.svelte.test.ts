@@ -1,4 +1,3 @@
-/* What a look at the queue reports, and why it reports a landing rather than an event. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Changes, Sounds } from './sounds.svelte';
@@ -15,7 +14,6 @@ function row(id: string, status: string, over: { asset_id?: string; filename?: s
 }
 
 describe('what settled since the last look', () => {
-	/* Opening the screen is not the moment to be told about everything that ever happened. */
 	it('says nothing on the first look', () => {
 		const changes = new Changes();
 		expect(changes.since([row('a', 'done'), row('b', 'failed')])).toEqual([]);
@@ -23,7 +21,6 @@ describe('what settled since the last look', () => {
 
 	it('reports a download that finished, with the file it made', () => {
 		const changes = new Changes();
-		// One still going, so what is reported is the finish alone and not the queue emptying too.
 		changes.since([row('a', 'running'), row('b', 'running')]);
 		const landed = changes.since([
 			row('a', 'done', { asset_id: 'asset-1', filename: 'clip.mp4' }),
@@ -32,7 +29,6 @@ describe('what settled since the last look', () => {
 		expect(landed).toEqual([{ kind: 'done', count: 1, assetId: 'asset-1', filename: 'clip.mp4' }]);
 	});
 
-	/* The same row read again is not a new landing. */
 	it('says nothing the second time it reads the same row', () => {
 		const changes = new Changes();
 		changes.since([row('a', 'running')]);
@@ -59,8 +55,6 @@ describe('what settled since the last look', () => {
 		expect(kinds).toContain('blocked');
 	});
 
-	/* The queue emptying is the moment somebody can walk away, and it is the one most worth
-	   hearing. */
 	it('says the queue emptied once nothing is left to do', () => {
 		const changes = new Changes();
 		changes.since([row('a', 'running')]);
@@ -74,8 +68,6 @@ describe('what settled since the last look', () => {
 		expect(changes.since([row('a', 'done')]).map((one) => one.kind)).toEqual([]);
 	});
 
-	/* A file that has since been deleted leaves a landing with nowhere to go, and the message
-	   then names it without offering a door. */
 	it('offers no file for a download that produced none', () => {
 		const changes = new Changes();
 		changes.since([row('a', 'running'), row('b', 'running')]);
@@ -88,7 +80,6 @@ describe('what settled since the last look', () => {
 	});
 });
 
-/* `Settings > Downloads`: whether a finished download makes a sound, and how loud. */
 describe('the sound a finished download makes', () => {
 	const levels: number[] = [];
 	let built = 0;

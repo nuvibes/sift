@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task's line keeps ids and says names only to a reader who may be shown them."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
 import sift.slices.insights.schema
-import sift.slices.workbench.schema  # noqa: F401 (registers the tables a delete is recorded in)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access.job_lines import (
     MOST_KEPT,
@@ -53,11 +52,9 @@ async def test_a_file_and_a_folder_are_named_to_who_may_see_them_and_counted_to_
     assert "1 file" not in text_of(admin.title)
     (group,) = admin.which
     assert [one.id for one in group.things] == [world.solo, world.twin]
-    # The one that is gone, and named nowhere, leaves the count as well.
     assert "4" in group.words
 
     await access.set_asset_vault(actors.admin, world.solo, vault=True)
-    # Shown as a locked tile or not at all, a file in Hidden is counted and never named.
     for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
         hidden = await _read(temp_db, access, reader, payload)
         assert text_of(hidden.title).startswith("Deleted 1 file in ")
@@ -92,7 +89,6 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
     admin = await _read(temp_db, access, actors.admin, payload)
     assert text_of(admin.title) == "Delete clip.mp4"
     assert all(one.id is None for one in admin.title), "a deleted file has nowhere to go"
-    # Their Hidden held it, which is told only while Hidden is open.
     await temp_db.execute(WENT, (actors.admin.id, "asset", GONE))
     shut = await _read(temp_db, access, actors.admin, payload)
     opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), payload)
@@ -104,7 +100,6 @@ async def test_a_file_deleted_since_goes_by_the_name_its_history_line_kept_to_an
 async def test_a_folder_a_task_deleted_goes_by_the_name_its_history_line_kept(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """The folder's row is gone with its files, so its name is read off the line of the delete."""
     folder, other = "01HX0000000000000000000931", "01HX0000000000000000000932"
     for decision, key, name in (("d3", folder, "trips/harbor"), ("d4", other, "orchard")):
         await temp_db.execute(
@@ -113,7 +108,6 @@ async def test_a_folder_a_task_deleted_goes_by_the_name_its_history_line_kept(
             " VALUES (?, 'filing', 't', '', '{}', 1, 'deleted', 'folder', ?, ?)",
             (decision, key, name),
         )
-    # The first file went with the folder; the second with another one, before the task reached it.
     first, second = GONE, "01HX0000000000000000000997"
     for decision, file in (("d3", first), ("d4", second)):
         await temp_db.execute(
@@ -137,7 +131,6 @@ async def test_a_folder_a_task_deleted_goes_by_the_name_its_history_line_kept(
     guest = await _read(temp_db, access, actors.guest, line({}))
     assert "harbor" not in text_of(guest.title) and "a folder" in text_of(guest.title)
 
-    # One file of it in Hidden leaves the folder named; all of them make it a folder in Hidden.
     some = await _read(temp_db, access, actors.admin, line({actors.admin.id: 1}))
     assert "harbor" in text_of(some.title)
     held = line({actors.admin.id: 2})
@@ -181,11 +174,9 @@ async def test_a_photo_set_is_named_linked_and_counted_while_it_is_in_a_shut_hid
     opened = replace(actors.admin, show_hidden=True)
     assert "orchard" in text_of((await _read(temp_db, access, opened, line(hidden))).note)
 
-    # Deleted since: by its name alone, to an admin.
     row = await _read(temp_db, access, actors.admin, line(GONE))
     assert text_of(row.note) == "Filled the Photo Set shoot."
     assert all(one.id is None for one in row.note)
-    # Their Hidden held it as it went, which is told with Hidden open.
     await temp_db.execute(WENT, (actors.admin.id, "photo_set", GONE))
     row = await _read(temp_db, access, actors.admin, line(GONE))
     assert text_of(row.note) == "Filled 1 Photo Set."
@@ -257,7 +248,6 @@ async def test_a_folder_in_a_shut_hidden_is_not_named(
     assert [one.id for one in named.title if one.id] == [world.top]
 
     await hide(temp_db, "folder", world.top, actors.admin.id)
-    # Drawn as a locked tile or not at all, it keeps its name to itself.
     for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
         shut = await _read(temp_db, access, reader, payload)
         assert text_of(shut.title) == "Scan 1 folder"
@@ -294,7 +284,6 @@ async def test_a_collection_and_a_song_are_named_to_who_may_see_them_and_to_nobo
     assert await said(actors.admin, played) == "Add to the Song dunes"
     linked = (await _read(temp_db, access, actors.admin, ours)).title
     assert [(one.kind, one.id) for one in linked if one.id] == [("collection", shelf)]
-    # A guest's own is told to the guest and not to an admin.
     assert await said(actors.guest, theirs) == "Add to the Collection orchard"
     assert await said(actors.admin, theirs) == "Add to a Collection"
     assert await said(actors.guest, ours) == "Add to a Collection"

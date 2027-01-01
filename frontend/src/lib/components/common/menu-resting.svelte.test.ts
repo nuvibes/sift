@@ -1,12 +1,3 @@
-/*
- * A pointer resting on a row is answered by that row, even while a neighbour's flyout is open,
- * and a pointer on its way to the flyout is not.
- *
- * The library lets go of a flyout only after half a second with no movement at all, and a resting
- * hand moves a pixel now and then, so on the library's rule alone a row beside a tall flyout would
- * never answer a pointer resting on it. These hold the rule added to it: resting means one row, no
- * ground gained towards the flyout, for `RESTING_MS`.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import {
@@ -87,7 +78,6 @@ describe('RestingPointer', () => {
 	});
 });
 
-/** A menu of three rows, the middle one open onto a flyout drawn elsewhere, as the library draws it. */
 function menu(): { trigger: HTMLElement; above: HTMLElement; flyoutRow: HTMLElement } {
 	document.body.innerHTML = `
 		<div role="menu" id="outer">
@@ -150,7 +140,6 @@ describe('givesWayToARestingPointer', () => {
 		expect(rule.open).toBe(false);
 		await vi.runAllTimersAsync();
 		flushSync();
-		/* The six moves of the hand, then the one handed over, after the close. */
 		expect(heard).toHaveBeenLastCalledWith('mouse');
 		expect(heard).toHaveBeenCalledTimes(7);
 		rule.stop();
@@ -170,8 +159,6 @@ describe('givesWayToARestingPointer', () => {
 });
 
 describe('every row that opens out', () => {
-	/* The two rows in the app that open a flyout, the menu's own and the picker's. A third that
-	   opened one without this rule would be a row a resting pointer cannot reach past. */
 	function givesWay(source: string): void {
 		expect(source).toContain('givesWayToARestingPointer(');
 		expect(source).toMatch(/<ContextMenu\.SubTrigger[^>]*bind:ref=\{\w+\}/);

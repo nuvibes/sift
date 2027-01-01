@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An incremental pass over the whole library pages through it, however many pages there are."""
 
 from __future__ import annotations
 

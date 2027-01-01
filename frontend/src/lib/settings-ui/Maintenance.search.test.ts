@@ -1,5 +1,3 @@
-/* Maintenance's figures, grouped the way every count on screen is: never "120000 files" beside a
- * wall saying "8,000 files". */
 import { expect, it } from 'vitest';
 
 import { wordsOf } from '$lib/components/common/toast-pieces';
@@ -31,7 +29,6 @@ it('names the five largest library folders and opens the rest from their count',
 		}));
 	const said = (n: number) => wordsOf(COPY.tidy.places(held(n)));
 	expect(said(2)).toBe('2,000 in Folder 1, 1,000 in Folder 2');
-	// One more than five is named too: "1 other folders" says less than its name.
 	expect(said(6)).toContain('1,000 in Folder 6');
 	expect(said(8)).toMatch(/4,000 in Folder 5, 6,000 in 3 other folders$/);
 	expect(wordsOf(COPY.tidy.places(held(8)).at(-1)!.rest!)).toBe(

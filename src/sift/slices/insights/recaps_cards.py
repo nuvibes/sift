@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's cards: each one's words from its recipe's figures, said when the card is built and
-again whenever it is drawn. See `recaps` for the design.
-"""
 
 from __future__ import annotations
 
@@ -44,17 +41,14 @@ from sift.slices.insights.recaps_periods import (
 )
 from sift.slices.insights.statements import Named
 
-#: A card's figures by source name: whole, or what is not hidden while the vault is locked.
 Figures = Mapping[str, int]
 
 
 def within(key: str, first: date, last: date) -> str:
-    """A key read over part of the period (`metric|key@first~last`): a day of a year, a month."""
     return f"{key}@{first.isoformat()}~{last.isoformat()}"
 
 
 def span_of(key: str) -> tuple[str, date, date] | None:
-    """(the key, the first day, the last day) of a key read over part of the period, else None."""
     base, at, span = key.rpartition("@")
     if not at:
         return None
@@ -64,8 +58,6 @@ def span_of(key: str) -> tuple[str, date, date] | None:
 
 @dataclass(frozen=True, slots=True)
 class Cell:
-    """One figure of the closing card's summary: what it counts, and what it names under it."""
-
     label: str
     figure: str
     unit: Unit
@@ -75,29 +67,22 @@ class Cell:
 
 @dataclass(frozen=True, slots=True)
 class Said:
-    """What a card says: its sentence, and which of its figures is the one it shows."""
-
     statement: Line
-    #: The source of the figure shown, or several added up (a wall's files, wall by wall).
     figure: str | tuple[str, ...] | None = None
     label: str = ""
     unit: Unit = "count"
-    #: The definition's own label, where the figure's names a wider count.
     defined_as: str = ""
     cover: str | None = None
     rows: tuple[NamedRow, ...] = ()
     chart: Chart | None = None
-    #: The time in each clock hour, made the card's chart as it is said: a counted card needs none.
     hours: Mapping[str, int] | None = None
     calendar: Calendar | None = None
     cells: tuple[Cell, ...] = ()
-    #: What the card leads with: a few words, and a line or two over its figure.
     headline: Line = ()
     context: Line = ()
     wall: Wall | None = None
 
 
-#: One card's words from its figures. None when there is nothing true to say with them.
 Builder = Callable[[Figures, Recipe, Period, date], Said | None]
 
 
@@ -128,8 +113,6 @@ def _headline(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
 
 
 def _top_person(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    # No test of the time here: a card that names somebody is kept or dropped by whether they are
-    # hidden (`_draw`), one rule in one place, and it was chosen for having the most time.
     person = _named(recipe, "person")
     if person is None:
         return None
@@ -147,7 +130,6 @@ def _top_person(figures: Figures, recipe: Recipe, period: Period, today: date) -
 
 
 def _top_five(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The people viewed most, as a ranked list. Two or more, or the top person says it all."""
     people = [one for one in recipe.named if one.kind == "person"]
     if len(people) < 2:
         return None
@@ -164,7 +146,6 @@ def _top_five(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
 
 
 def _crowned(kind: str) -> Builder:
-    """The card naming the one Site, or the one tag, with the most time."""
 
     def build(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
         one = _named(recipe, kind)
@@ -185,9 +166,6 @@ _top_site = _crowned("site")
 _top_tag = _crowned("tag")
 
 
-#: The song on the files viewed longest: the time of every file carrying it, as the Insights page's
-#: Songs list counts it. A song the reader hid conceals its files, so its card is dropped by
-#: `_draw_cards`' one rule, as a hidden person's is.
 _top_song = _crowned("song")
 
 
@@ -201,7 +179,6 @@ def _theater(figures: Figures, recipe: Recipe, period: Period, today: date) -> S
 
 
 def _most(figures: Figures, metric: str, keys: Sequence[str]) -> tuple[str, int] | None:
-    """The key with the most, the earliest on a tie so the answer does not move between reads."""
     best: tuple[str, int] | None = None
     for key in keys:
         value = figures.get(source(metric, key), 0)
@@ -211,7 +188,6 @@ def _most(figures: Figures, metric: str, keys: Sequence[str]) -> tuple[str, int]
 
 
 def _when(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The busiest weekday and hour; a day's busiest hour alone, a day having no other weekday."""
     day = None if period.kind is PeriodKind.DAY else _most(figures, "viewed_ms:weekday", _WEEKDAYS)
     hour = _most(figures, "viewed_ms:hour", _HOURS)
     if hour is None or (day is None and period.kind is not PeriodKind.DAY):
@@ -279,7 +255,6 @@ def _sift_did(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
 
 
 def _compared(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """Against the period before; a day against the usual day before it, never the day before."""
     if not recipe.compares:
         return None
     now = figures.get(source("viewed_ms"), 0)
@@ -288,7 +263,6 @@ def _compared(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
         usual = figures.get(source("viewed_ms", scope=USUAL), 0) // max(days, 1)
         if now <= 0 or usual <= 0:
             return None
-        # The card's figure is the day's own: the usual is a sum over days, said as an average.
         return Said(statements.compared_with_usual(now, usual), source("viewed_ms"), "Viewed", "ms")
     before = figures.get(source("viewed_ms", before=True), 0)
     if now <= 0 or before <= 0:
@@ -300,8 +274,6 @@ def _compared(figures: Figures, recipe: Recipe, period: Period, today: date) -> 
 
 
 def _closing(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """ "That was 2026.", and a year's six figures beside it. A figure naming a thing the reader
-    may not be told of reads 0 locked, and is left out rather than the card."""
     name = statements.named_period(period.said_on(today))
     line = capitalized(said(f"That was {name}."))
     if period.kind is not PeriodKind.YEAR:
@@ -309,7 +281,6 @@ def _closing(figures: Figures, recipe: Recipe, period: Period, today: date) -> S
     return Said(line, cells=_summary(figures, recipe, period.said_on(today)))
 
 
-#: What each figure of the summary that names a thing counts.
 _TOP_DEFINES = {
     "person": "The Person whose files you viewed longest.",
     "site": "The Site whose files you viewed longest.",
@@ -317,8 +288,6 @@ _TOP_DEFINES = {
 
 
 def _summary(figures: Figures, recipe: Recipe, said_on: statements.Period) -> tuple[Cell, ...]:
-    """The year at a glance: time viewed, files added, the top person and Site, the busiest day
-    and the sessions, each only where it has something to say."""
     cells = [
         Cell("Viewed", source("viewed_ms"), "ms"),
         Cell("Files imported", source("files_added"), "count"),
@@ -338,7 +307,6 @@ def _summary(figures: Figures, recipe: Recipe, said_on: statements.Period) -> tu
 
 
 def _days(figures: Figures, recipe: Recipe) -> dict[date, tuple[str, int]]:
-    """The days a card keeps the time viewed of, each with its source and its figure."""
     out: dict[date, tuple[str, int]] = {}
     for name in recipe.sources:
         scope, metric, key = _parts(name)
@@ -349,7 +317,6 @@ def _days(figures: Figures, recipe: Recipe) -> dict[date, tuple[str, int]]:
 
 
 def _busiest(figures: Figures, recipe: Recipe) -> tuple[date, str] | None:
-    """The day with the most time viewed the reader may be told of, the earliest on a tie."""
     shown = [(-value, day, name) for day, (name, value) in _days(figures, recipe).items() if value]
     if not shown:
         return None
@@ -357,14 +324,12 @@ def _busiest(figures: Figures, recipe: Recipe) -> tuple[date, str] | None:
     return day, name
 
 
-#: The per-file metrics a card may name a file by: each keyed by the file (`split_file_key`).
 FILE_METRICS = frozenset(
     {"sittings:file", "first_file", "last_file", "new_favourites:file", "rediscovered:file"}
 )
 
 
 def _file_named(recipe: Recipe, metric: str) -> tuple[NamedThing, str] | None:
-    """The file a card names and the source its figure is kept under."""
     for name in recipe.sources:
         _, asked, key = _parts(name)
         if asked == metric:
@@ -414,8 +379,6 @@ def _rediscovered(figures: Figures, recipe: Recipe, period: Period, today: date)
 
 
 def _moment(period: Period, seconds: int) -> statements.Moment:
-    """A moment as the statements take it: its day and minute on this device's clock, a day's
-    own moment past midnight kept on the day with a minute past 1439, as a latest finish is."""
     at = when.wall(seconds)
     late = (at.date() - period.first).days if period.kind is PeriodKind.DAY else 0
     return statements.Moment(
@@ -424,8 +387,6 @@ def _moment(period: Period, seconds: int) -> statements.Moment:
 
 
 def _first_last(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The first file opened in the period and the last one closed: of the moments the recipe
-    keeps, the earliest and the latest the reader may be told of (a hidden file's reads 0 locked)."""
 
     def chosen(metric: str, pick: Callable[..., tuple[int, str]]) -> tuple[int, str] | None:
         shown = [
@@ -487,8 +448,6 @@ def _theater_files(figures: Figures, recipe: Recipe, period: Period, today: date
         return None
     if recipe.wall is None:
         return Said(line, walls, "Files in Theater", "count")
-    # The most-used wall in miniature, a file it showed in each cell. A file the reader may not be
-    # told of reads 0 and leaves its cell empty: the card is said around it.
     cells = tuple(
         NamedRow(
             piece=pieces_of(said(statements.named(_file(one))))[0],
@@ -511,7 +470,6 @@ def _file_views(figures: Figures, recipe: Recipe, asset: str) -> int:
 
 
 def _mosaic(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The five files viewed most, drawn side by side, the first the largest. Two or more."""
     rows = tuple(
         NamedRow(
             piece=pieces_of(said(statements.named(_file(one))))[0],
@@ -528,7 +486,6 @@ def _mosaic(figures: Figures, recipe: Recipe, period: Period, today: date) -> Sa
 
 
 def _spans(recipe: Recipe, metric: str) -> list[tuple[date, date]]:
-    """The parts of the period a card keeps `metric` over, in order."""
     found = {
         (span[1], span[2])
         for name in recipe.sources
@@ -538,7 +495,6 @@ def _spans(recipe: Recipe, metric: str) -> list[tuple[date, date]]:
 
 
 def _before_after(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The first month's time by kind beside the last month's, and whether the lead changed."""
     spans = _spans(recipe, "viewed_ms:kind")
     if len(spans) != 2:
         return None
@@ -560,7 +516,6 @@ def _before_after(figures: Figures, recipe: Recipe, period: Period, today: date)
 
 
 def _race(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The top five people month by month, and the one who led the most months."""
     people = [one for one in recipe.named if one.kind == "person"]
     spans = _spans(recipe, "viewed_ms:person")
     if len(people) < 2 or not spans:
@@ -602,7 +557,6 @@ def _any_value(bar: Bar) -> bool:
 
 
 def _heatmap(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said | None:
-    """The period's days, each with its time viewed, and the busiest of them."""
     days = _days(figures, recipe)
     busiest = _busiest(figures, recipe)
     if busiest is None:
@@ -617,13 +571,9 @@ def _heatmap(figures: Figures, recipe: Recipe, period: Period, today: date) -> S
     return Said(line, busiest[1], "Viewed", "ms", calendar=drawn)
 
 
-#: Where an alongside card keeps its pair (`together:<first>|<second>`, the sample), and the
-#: whole of each measure beside it (`whole:`): a measure that is not whole for the reader now is
-#: a pattern read partly over hidden things, so the card says nothing.
 _TOGETHER, _WHOLE = "together:", "whole:"
 
 
-#: The closed periods an alongside card reads its recap over.
 _TOGETHER_OVER: Mapping[PeriodKind, str] = {PeriodKind.MONTH: "day", PeriodKind.YEAR: "week"}
 
 
@@ -648,7 +598,6 @@ def _alongside(figures: Figures, recipe: Recipe, period: Period, today: date) ->
 
 
 def _voiced(kind: str, build: Builder) -> Builder:
-    """A card's builder, with what the card leads with said over the same figures."""
 
     def said_with_voice(
         figures: Figures, recipe: Recipe, period: Period, today: date
@@ -664,8 +613,6 @@ def _voiced(kind: str, build: Builder) -> Builder:
     return said_with_voice
 
 
-#: Each card of a period's recap, by kind; the order a deck reads them in is `DECKS`'. None is
-#: a card with nothing to say; the voice it leads with is added in `BUILDERS`.
 BUILT: dict[str, Builder] = {
     "headline": _headline,
     "compared": _compared,
@@ -695,7 +642,6 @@ BUILT: dict[str, Builder] = {
 }
 
 
-#: Whether a card has anything to say with these figures, without its words.
 Asked = Callable[[Figures, Recipe, Period, date], bool]
 
 
@@ -744,7 +690,6 @@ def _any_figure(*metrics: str) -> Asked:
 _HOUR_FIGURES = tuple(source("viewed_ms:hour", hour) for hour in _HOURS)
 _WEEKDAY_FIGURES = tuple(source("viewed_ms:weekday", day) for day in _WEEKDAYS)
 
-#: The cards most recaps hold, each with its builder's own yes or no.
 SAYS: dict[str, Asked] = {
     "headline": _any_figure("viewed_ms"),
     "compared": _any_compared,
@@ -761,7 +706,6 @@ SAYS: dict[str, Asked] = {
 
 
 def says(kind: str, figures: Figures, recipe: Recipe, period: Period, today: date) -> bool:
-    """Whether this card has anything true to say, asked of its builder where it is a rare one."""
     asked = SAYS.get(kind)
     if asked is None:
         return BUILT[kind](figures, recipe, period, today) is not None
@@ -772,7 +716,6 @@ BUILDERS: dict[str, Builder] = {kind: _voiced(kind, build) for kind, build in BU
 
 
 def _figure_names(words: Said) -> tuple[str, ...]:
-    """The sources a card's figure adds up: none, one, or several."""
     if words.figure is None:
         return ()
     return (words.figure,) if isinstance(words.figure, str) else words.figure

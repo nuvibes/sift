@@ -1,27 +1,14 @@
 import type { components } from '$lib/api/schema';
-/*
- * Asking the browser what it can actually play, so the server transcodes only what it cannot: AV1
- * and HEVC play widely, and differ per device. The most valuable answer is AV1.
- */
 
-/** `Required`: this always reports every list, where the server accepts a list left out. */
 export type Capabilities = Required<components['schemas']['Capabilities']> & {
-	/** Codecs the browser only said "maybe" to: planned as no, said in the plan's log line. */
 	video_codecs_maybe: string[];
 };
 
-/* A "maybe" is believed for these once this window has played one: they need the device's
-   decoder, which a codec string cannot tell apart from a guess. */
 const PROVEN_BY_PLAYING = new Set(['hevc', 'av1']);
 const PLAYED_KEY = 'sift.played-codecs';
 
-/** Computed once, and again only when this window proves or disproves a codec (`played`). */
 let cached: Capabilities | null = null;
 
-/*
- * The browser's codec strings, translated here into the server's names; several per codec, as
- * browsers admit to different packagings.
- */
 const VIDEO_PROBES: Array<[string, string[]]> = [
 	['h264', ['video/mp4; codecs="avc1.640028"', 'video/mp4; codecs="avc1.42E01E"']],
 	[
@@ -37,7 +24,6 @@ const VIDEO_PROBES: Array<[string, string[]]> = [
 	['vp8', ['video/webm; codecs="vp8"']]
 ];
 
-/* TEN-bit profiles, asked separately, or an 8-bit-only decoder would get a 10-bit file. */
 const TEN_BIT_PROBES: Array<[string, string[]]> = [
 	['h264', ['video/mp4; codecs="avc1.6E0028"']],
 	['hevc', ['video/mp4; codecs="hvc1.2.4.L120.B0"', 'video/mp4; codecs="hev1.2.4.L120.B0"']],
@@ -52,10 +38,7 @@ const AUDIO_PROBES: Array<[string, string[]]> = [
 	['vorbis', ['audio/webm; codecs="vorbis"']]
 ];
 
-/*
- * Containers, probed with real codec strings: a bare type answers no or "maybe", and a plain H.264
- * mp4 would be transcoded. Matroska cannot be probed: no browser demuxes it, hence remux.
- */
+// quirk: canPlayType answers no or maybe to a bare container type, and no browser demuxes Matroska
 const MP4_CODECS = [
 	'video/mp4; codecs="avc1.42E01E"',
 	'video/mp4; codecs="av01.0.05M.08"',
@@ -74,17 +57,13 @@ const CONTAINER_PROBES: Array<[string, string[]]> = [
 	]
 ];
 
-/**
- * `isTypeSupported` first; from `canPlayType` only "probably" is a yes, since a wrong "maybe" is a
- * black screen.
- */
 function supports(type: string, probe: HTMLVideoElement): boolean {
 	const mediaSource = globalThis.MediaSource;
 	if (mediaSource?.isTypeSupported) {
 		try {
 			if (mediaSource.isTypeSupported(type)) return true;
 		} catch {
-			// A malformed type throws in some browsers.
+			// quirk: Some browsers throw on a malformed type instead of answering no
 		}
 	}
 	try {
@@ -131,13 +110,10 @@ function playedHere(): Set<string> {
 function keepPlayed(played: Set<string>): void {
 	try {
 		localStorage.setItem(PLAYED_KEY, JSON.stringify([...played]));
-	} catch {
-		// Not remembered: the next window asks with the browser's own answer.
-	}
+	} catch {}
 	cached = null;
 }
 
-/** This window played a file of this codec itself, so its "maybe" is a yes from now on. */
 export function played(codec: string | null | undefined, depth: number | null | undefined): void {
 	const name = codec?.toLowerCase() ?? '';
 	if (!PROVEN_BY_PLAYING.has(name)) return;
@@ -149,7 +125,6 @@ export function played(codec: string | null | undefined, depth: number | null | 
 	keepPlayed(known);
 }
 
-/** The element refused a file of this codec, so a remembered yes for it was wrong. */
 export function refused(codec: string | null | undefined): void {
 	const name = codec?.toLowerCase() ?? '';
 	const known = playedHere();
@@ -159,7 +134,6 @@ export function refused(codec: string | null | undefined): void {
 	keepPlayed(known);
 }
 
-/** Yes, plus each "maybe" this window has proved by playing one. */
 function believed(found: { yes: string[]; maybe: string[] }, played: Set<string>, suffix: string) {
 	const proved = found.maybe.filter(
 		(name) => PROVEN_BY_PLAYING.has(name) && played.has(`${name}${suffix}`)
@@ -185,9 +159,6 @@ export function capabilities(): Capabilities {
 	return cached;
 }
 
-/**
- * Less one codec the browser claimed and then failed on, so the server picks a path it can take.
- */
 export function capabilitiesWithout(codec: string | null | undefined): Capabilities {
 	const all = capabilities();
 	if (!codec) return all;
@@ -203,10 +174,7 @@ export function forget(): void {
 	cached = null;
 }
 
-/**
- * Only where hls.js cannot run: an iPhone, which has no Media Source Extensions. A Chromium that
- * says "maybe" to a playlist refused conversions hls.js plays.
- */
+// quirk: Chromium may say maybe to an HLS playlist and then refuse streams that hls.js plays
 export function playsHlsNatively(): boolean {
 	if (typeof globalThis.MediaSource?.isTypeSupported === 'function') return false;
 	const probe = document.createElement('video');

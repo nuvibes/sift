@@ -39,7 +39,6 @@ beforeEach(() => {
 		}
 		throw new Error(`unexpected read of ${path}`);
 	});
-	// The Share sheet's one read of who each thing is shared with.
 	vi.spyOn(api, 'post').mockImplementation(async (path: string, sent?: unknown) => {
 		if (path !== '/sharing/on') throw new Error(`unexpected write to ${path}`);
 		const asked = (sent as { body: { things: unknown[] } }).body.things;

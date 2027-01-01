@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The things a group of guests was given, and which of its guests would lose which, by name.
-
-An admin's own Hidden stays shut here: a thing in it is listed by its kind alone while it is locked.
-Admin-only at the route.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +27,6 @@ SELECT object_type, object_id, effect, NULL AS guest, COUNT(*) OVER () AS total
     STAYS=staying("object_type", "object_id"),
 )
 
-#: The one thing of each group that was given only one.
 _ONLY = splice(
     """
 SELECT group_id, object_type, object_id, effect, NULL AS guest FROM acl_group_grants
@@ -41,7 +35,6 @@ SELECT group_id, object_type, object_id, effect, NULL AS guest FROM acl_group_gr
     STAYS=staying("object_type", "object_id"),
 )
 
-#: A share only this group gives a guest in it: what `guest_groups._LOST_WITH` counts, by row.
 _LOSING = splice(
     """
 SELECT given.object_type, given.object_id, 'share' AS effect, u.username AS guest,
@@ -61,15 +54,12 @@ SELECT given.object_type, given.object_id, 'share' AS effect, u.username AS gues
     STAYS=staying("given.object_type", "given.object_id"),
 )
 
-#: A library folder's name, and the folder Browse opens for it.
 _ROOTS = """
 SELECT r.id, r.name, f.id AS place FROM library_roots r
   LEFT JOIN folders f ON f.root_id = r.id AND f.rel_path = ''
  WHERE r.id IN (SELECT value FROM json_each(?))
 """
 
-#: Which of these the viewer hid, or can reach only through Hidden: `[kind, id]` pairs, a file as
-#: `item`. A folder is held by one above it too.
 _HELD = splice(
     """
 WITH wanted AS (
@@ -109,16 +99,11 @@ SELECT w.kind, w.id FROM wanted w
 
 @dataclass(frozen=True, slots=True)
 class GroupThing:
-    """One thing a group was given. No id, name or place where the admin's Hidden holds it, and
-    no name where it is gone."""
-
     kind: ObjectType
     id: str | None
     effect: Effect
     name: str | None = None
-    #: The folder Browse opens for a folder or a library folder.
     place: str | None = None
-    #: The guest who would lose it, where that is what was asked.
     guest: str | None = None
 
 
@@ -131,21 +116,18 @@ class GroupThings:
 async def things_of(
     database: Database, viewer: Viewer, group_id: str, *, limit: int, offset: int
 ) -> GroupThings:
-    """A page of what this group was given, a kind at a time."""
     return await _page(database, viewer, _THINGS, group_id, limit, offset)
 
 
 async def losing_with(
     database: Database, viewer: Viewer, group_id: str, *, limit: int, offset: int
 ) -> GroupThings:
-    """A page of who would lose what were this group removed, a guest at a time."""
     return await _page(database, viewer, _LOSING, group_id, limit, offset)
 
 
 async def only_things(
     database: Database, viewer: Viewer, group_ids: Sequence[str]
 ) -> dict[str, GroupThing]:
-    """The one thing each of these groups was given, by the group's id."""
     if not group_ids:
         return {}
     rows = await database.fetch_all(_ONLY, (json.dumps(list(group_ids)),))
@@ -180,7 +162,6 @@ def _bare(row: Row) -> GroupThing:
 async def _named(
     database: Database, viewer: Viewer, things: Sequence[GroupThing]
 ) -> list[GroupThing]:
-    """The same things with their names now, in one read a kind, less what Hidden holds."""
     asked: dict[str, list[str]] = {}
     for one in things:
         if one.id is not None and one.kind is not ObjectType.ROOT:
@@ -206,7 +187,6 @@ def _with_name(
     names: dict[tuple[str, str], str],
     roots: dict[str, tuple[str, str | None]],
 ) -> GroupThing:
-    # The whole library has no id, so nothing is found for it.
     key = one.id or ""
     if one.kind is ObjectType.ROOT:
         name, place = roots.get(key, (None, None))
@@ -231,8 +211,6 @@ async def _roots(
 async def held_from(
     database: Database, viewer: Viewer, things: Iterable[tuple[str, str]]
 ) -> set[tuple[str, str]]:
-    """Which of these, as `(kind, id)`, this viewer's Hidden holds while it is shut; none once it
-    is open. The one rule for a list an admin reads about somebody else's grants."""
     wanted = sorted(set(things))
     if viewer.show_hidden or not wanted:
         return set()
@@ -246,8 +224,6 @@ _EVERY_USER = "SELECT id FROM users"
 async def holders_of(
     database: Database, things: Iterable[tuple[str, str]]
 ) -> dict[tuple[str, str], list[str]]:
-    """For each of these, the Users whose Hidden holds it, by `(kind, id)`: for a record that must outlive the thing
-    and still be withheld from the same readers."""
     wanted = json.dumps(sorted(set(things)))
     found: dict[tuple[str, str], list[str]] = {}
     if wanted == "[]":

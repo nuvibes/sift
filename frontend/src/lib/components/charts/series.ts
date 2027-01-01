@@ -1,9 +1,3 @@
-/*
- * What a chart draws its series in: three shades of the accent (each clearing 3:1 on every surface)
- * and a neutral; never red, green or amber, which mean failure, done and warning.
- */
-
-/** Lightest first. */
 export const SHADES = [
 	'var(--sift-series-1)',
 	'var(--sift-series-2)',
@@ -12,7 +6,6 @@ export const SHADES = [
 
 export const NEUTRAL = 'var(--sift-ink-2)';
 
-/** Faint enough that the words over it keep their ink. */
 export const BEHIND = 'color-mix(in srgb, var(--sift-series-2) 18%, transparent)';
 
 export const EMPTY = 'var(--sift-surface-3)';
@@ -32,9 +25,6 @@ export const LEVEL_PAINT = [EMPTY, SHADES[2], SHADES[1], SHADES[0]] as const;
 
 export type Level = 0 | 1 | 2 | 3;
 
-/**
- * Thirds by rank of the person's own non-zero figures, so one outlier does not wash the rest out.
- */
 export function levels(values: readonly number[]): (value: number) => Level {
 	const ranked = values.filter((value) => value > 0).sort((a, b) => a - b);
 	const at = (share: number) =>
@@ -49,7 +39,6 @@ export function levels(values: readonly number[]): (value: number) => Level {
 	};
 }
 
-/** Whole percents adding to exactly 100, by largest remainders. */
 export function shares(values: readonly number[]): number[] {
 	const whole = values.reduce((sum, value) => sum + Math.max(0, value), 0);
 	if (whole <= 0) return values.map(() => 0);

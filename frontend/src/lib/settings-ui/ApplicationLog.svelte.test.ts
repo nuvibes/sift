@@ -1,5 +1,3 @@
-/* The Logs tab's level filter: the choices are the log's own levels, and each one is what the
- * server is asked for. */
 import { pressWithMouse } from '../../test-setup';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -25,7 +23,6 @@ vi.mock('$lib/bridge', () => ({
 	bridge: { canReadShellLog: () => false, shellLog: vi.fn(async () => null) }
 }));
 
-/* No app on the computer running Sift to read a log from: the library's log alone. */
 vi.mock('$lib/desktop/server-shell', () => ({
 	offersServer: () => false,
 	readServerDesktop: async () => null,
@@ -34,7 +31,6 @@ vi.mock('$lib/desktop/server-shell', () => ({
 
 import ApplicationLog from './ApplicationLog.svelte';
 
-/* jsdom has no pointer capture, and the select primitive releases it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -62,12 +58,10 @@ afterEach(() => {
 });
 
 function press(element: Element | null | undefined) {
-	// The primitive opens and picks on pointer events, not on click alone.
 	pressWithMouse(element);
 	flushSync();
 }
 
-/** The label of each row, which is the row less the tick the chosen one wears. */
 function offered(): string[] {
 	press(host.querySelector('.ui-select'));
 	return [...document.querySelectorAll('.ui-select-item-label')].map((one) =>
@@ -85,7 +79,6 @@ async function choose(label: string) {
 	await tick();
 }
 
-/** The level the last read of the library's log asked the server for. */
 function askedFor(): unknown {
 	const calls = get.mock.calls as unknown as [string, { query: Record<string, unknown> }][];
 	const last = calls.at(-1);
@@ -136,8 +129,6 @@ it('arrives already narrowed to what its address asks to find', async () => {
 });
 
 it("draws a day's heading as a band inside the log, never as a group heading with its hairline", () => {
-	// Read from the source: the heading is pinned as the lines scroll, and a group heading there
-	// would draw its hairline with a band of empty ground above it, inside a box that is not a page.
 	const source = readFileSync('src/lib/settings-ui/ApplicationLog.svelte', 'utf8');
 	expect(source).toMatch(/<div class="day"><SectionHeading band level=\{3\}>/);
 });

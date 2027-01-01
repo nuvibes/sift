@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every command that starts this interpreter starts it isolated (`-I`), as the server is: no
-`PYTHON*` variable, user site folder or working directory decides what a child imports."""
 
 from __future__ import annotations
 

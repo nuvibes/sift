@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files put on or taken off a song are written a paced page per write, so a dropped link of
-thousands never holds the one writer for long, and a run cut short is finished by the next."""
 
 from __future__ import annotations
 
@@ -18,7 +16,6 @@ pytestmark = [pytest.mark.integration]
 
 FILES = 7
 PAGE = 2
-# The files the acts of a verb name: one act per press, every file it wrote a subject of it.
 _NAMED = (
     "SELECT COUNT(*) AS n FROM workbench_decision_subjects s"
     " JOIN workbench_decisions d ON d.id = s.decision_id WHERE d.verb = ? AND s.kind = 'asset'"
@@ -28,7 +25,6 @@ _ACTS = "SELECT COUNT(*) AS n FROM workbench_decisions WHERE verb = ?"
 
 @pytest.fixture(autouse=True)
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same pages however slow the disk: a slow write would shrink the next one."""
     monkeypatch.setattr(
         songs, "PagePacer", lambda _first, **_more: PagePacer(PAGE, most=PAGE, least=PAGE)
     )
@@ -59,6 +55,5 @@ async def test_files_on_a_song_are_a_write_per_page_and_resume(
 
     assert await service.remove(song.id, files, actor=actor) == files
     assert await count_of(temp_db, _NAMED, ("unlinked",)) == FILES
-    # Each press is one act, however many pages it took: the cut one and the one that finished it.
     assert await count_of(temp_db, _ACTS, ("linked",)) == 2
     assert await count_of(temp_db, _ACTS, ("unlinked",)) == 1

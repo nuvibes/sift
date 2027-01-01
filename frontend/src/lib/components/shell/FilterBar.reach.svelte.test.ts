@@ -4,9 +4,6 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import source from './FilterBar.svelte?raw';
 import { panelPlace } from './kept-clear.svelte';
 
-/* What stays in reach: a chip pressed from the keyboard keeps it (so the address here is a live
-   one), and a screen's title row stays clear of the open panel. */
-
 const held = vi.hoisted(() => ({ gone: [] as string[], url: null as URL | null }));
 
 vi.mock('$app/state', async () => {
@@ -33,7 +30,6 @@ vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 const FilterBar = (await import('./FilterBar.svelte')).default;
 await import('$app/state');
 
-/** The live address the mocked page carries. */
 function address(): URL {
 	if (!held.url) throw new Error('the page mock was not loaded');
 	return held.url;
@@ -45,7 +41,6 @@ const { keepClear } = await import('./kept-clear.svelte');
 let drawn: Record<string, unknown> | undefined;
 const owner = Symbol('a screen');
 
-// Pinned, so a chip is there to be reached whatever the panel was left as.
 beforeEach(() => localStorage.setItem('sift.filters.bar.pinned', 'yes'));
 
 afterEach(() => {

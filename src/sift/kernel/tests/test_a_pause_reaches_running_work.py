@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pause of a kind of work, or of every task, reaches what is running: it stops where it can, waits
-like the rest, and Resume takes it up where it stopped."""
 
 from __future__ import annotations
 
@@ -26,8 +24,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("clean_handlers")
 
 
 class Long:
-    """A job of several files that keeps the rest at a pause, as a delete does."""
-
     def __init__(self, files: int) -> None:
         self.files = files
         self.made: list[int] = []
@@ -98,8 +94,6 @@ async def _asked(queue: JobQueue, job_id: str) -> str | None:
 async def test_a_resume_takes_back_only_what_a_pause_of_its_kind_asked(
     job_queue: JobQueue,
 ) -> None:
-    """One task a person paused by its own row, one a benchmark paused, one a pause of every task
-    did: Resume of every task lets go of the last alone, and of none still paused by its kind."""
     theirs = await _running(job_queue, "theirs")
     benchmark = await _running(job_queue, "benchmark")
     plain = await _running(job_queue, "plain")
@@ -203,7 +197,6 @@ async def test_a_pause_of_one_row_pressed_in_the_same_moment_is_kept(
 async def test_a_pause_is_told_once_when_the_last_running_job_has_stopped(
     job_queue: JobQueue,
 ) -> None:
-    """The totals of a paused import stood 38 files too high until the page's next read."""
     let_go = {"first": asyncio.Event(), "second": asyncio.Event()}
 
     async def until_let_go(context: JobContext) -> None:

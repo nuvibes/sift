@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What may be drawn in the corner of a tile, and when; seven marks, three answers each."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ NEVER = "never"
 
 ANSWERS: tuple[str, ...] = (ALWAYS, ON_HOVER, NEVER)
 
-#: About the tile, not the mouse: the middle answer is true of keyboard focus too.
 ANSWER_LABELS: tuple[str, ...] = ("Always", "Only when you point at the tile", "Never")
 
 
@@ -25,14 +23,11 @@ RATING_KEY = "appearance.tile.rating"
 GIF_KEY = "appearance.tile.gif"
 DURATION_KEY = "appearance.tile.duration"
 
-#: Whether a file still being imported is drawn as a shimmering tile; no mark, a whole tile's look.
 IMPORTING_TILES_KEY = "appearance.importing_tiles"
 
 
 @dataclass(frozen=True, slots=True)
 class TileMark:
-    """One mark, and what a person is choosing when they change it."""
-
     key: str
     default: str
     label: str
@@ -40,7 +35,6 @@ class TileMark:
     disclosure: str | None = None
 
 
-#: Every mark a tile can carry, in order; quiet by default except GIF and the running time.
 TILE_MARKS: tuple[TileMark, ...] = (
     TileMark(
         key=VIEWS_KEY,
@@ -106,5 +100,4 @@ TILE_MARKS: tuple[TileMark, ...] = (
 
 TILE_MARK_KEYS: frozenset[str] = frozenset(mark.key for mark in TILE_MARKS)
 
-#: The sharing badge's former key, named so the migration and its test agree.
 RETIRED_SHARING_MARKS_KEY = "appearance.show_sharing_marks"

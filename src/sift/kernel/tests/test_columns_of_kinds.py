@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A people or folder column under some kinds of file, however it is read (the whole less the
-other kinds, the counts kept per kind), is the column the counted statement gives, for every way a
-viewer and a vault can stand: a hidden person whose files are in the vault, a restricted Site, two
-copies under folders of one name."""
 
 from __future__ import annotations
 
@@ -35,7 +31,6 @@ from sift.kernel.ids import new_id
 from sift.testing.fixtures import Actors, World, hide
 from sift.testing.steps import Counted
 
-#: True of every file, and no stored count answers it: the same question asked the counted way.
 _ALWAYS = Where("added_from", (0,))
 
 _KIND_SETS = (
@@ -92,9 +87,6 @@ async def _link(db: Database, asset_id: str, *people: str) -> None:
 
 
 async def library(db: Database, access: Repository, world: World, actors: Actors) -> list[str]:
-    """Mostly images: two whose only person is hidden and which are in the admin's vault, one
-    with a copy under each of two folders named `leaf`, a gif, and a guest who sees every file
-    but a restricted Site's."""
     twin_leaf = new_id()
     await db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
@@ -129,7 +121,6 @@ async def library(db: Database, access: Repository, world: World, actors: Actors
 
 
 async def columns_agree(access: Repository, actors: Actors) -> None:
-    """Every column of kinds read its own way equals the one the counted statement gives."""
     for viewer in _ways(actors):
         for hidden_only in (False, True):
             for kinds in _KIND_SETS:
@@ -160,8 +151,6 @@ async def columns_agree(access: Repository, actors: Actors) -> None:
 async def test_a_short_first_page_sums_the_bytes_a_full_one_counts(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A first page that holds the whole wall sums its own bytes; behind a shut vault's
-    placeholders a vaulted file's bytes are not in it, as they are not in the counted total."""
     files = await library(temp_db, access, world, actors)
     await temp_db.execute("UPDATE assets SET size_bytes = 1000")
     await temp_db.execute("UPDATE assets SET size_bytes = 7 WHERE id = ?", (files[0],))
@@ -183,12 +172,7 @@ async def test_a_column_of_kinds_is_the_counted_column_for_every_viewer(
     await columns_agree(access, actors)
 
 
-# --- the counts kept per kind ------------------------------------------------------------------
-
-
 class _Heard:
-    """A plain connection that keeps every statement a read sends."""
-
     def __init__(self, path: Any) -> None:
         self.connection = sqlite3.connect(path, factory=Choosing)
         self.connection.row_factory = sqlite3.Row
@@ -219,7 +203,6 @@ async def _sent(temp_db: Database, viewer: Viewer, facet: str, kinds: tuple[str,
 
 
 async def _nothing_differs(temp_db: Database) -> None:
-    # A folder's rename leaves the counts by folder name stale, filled again behind the write.
     if await temp_db.fetch_all("SELECT 1 FROM visibility_by_column WHERE upto = '!'"):
         await visibility_by_media.fill_in_background(temp_db)
     async with temp_db.write() as connection:
@@ -228,7 +211,6 @@ async def _nothing_differs(temp_db: Database) -> None:
 
 
 async def _refill(temp_db: Database) -> None:
-    """The counts kept per kind as an upgraded library has them: none, the fill not begun."""
     async with temp_db.write() as connection:
         for kind in visibility_by_media.BY_MEDIA_KINDS:
             await connection.execute("DELETE FROM viewer_entity_counts WHERE kind = ?", (kind,))
@@ -246,7 +228,6 @@ async def test_a_column_of_kinds_reads_the_counts_kept_per_kind_and_no_file(
             assert not any("asset_people" in one or "asset_locations" in one for one in sent)
     sent = await _sent(temp_db, actors.admin, "people", ("image",))
     assert BY_KIND_PRESENCE["people"] in sent
-    # Behind placeholders too, less the files whose only names are hidden.
     locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
     sent = await _sent(temp_db, locked, "people", ("image",))
     assert BY_KIND_PRESENCE["people"] in sent
@@ -285,7 +266,6 @@ async def test_the_counts_kept_per_kind_are_the_facts_after_every_kind_of_write(
     await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.RESTRICT)
     await _nothing_differs(temp_db)
     await columns_agree(access, actors)
-    # A hidden folder's name, left out behind placeholders while its files still count.
     for viewer in (actors.admin, actors.guest):
         await hide(temp_db, "folder", world.other, viewer.id)
     await _nothing_differs(temp_db)
@@ -295,8 +275,6 @@ async def test_the_counts_kept_per_kind_are_the_facts_after_every_kind_of_write(
 async def test_the_fill_goes_on_after_a_stop_and_is_exact_when_done(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Begun, stopped part-way with writes on both sides of where it stopped, then begun again:
-    the columns answer by their files until the counts are whole, and exactly after."""
     files = await library(temp_db, access, world, actors)
     await _refill(temp_db)
     async with temp_db.write() as connection:
@@ -324,7 +302,6 @@ async def test_the_background_fill_sizes_each_page_by_what_the_last_one_held(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """From a page of one file, each next page sized by the pacer, and exact when done."""
     await library(temp_db, access, world, actors)
     await _refill(temp_db)
     monkeypatch.setattr(visibility_by_media, "FILL_FIRST_PAGE", 1)
@@ -346,7 +323,6 @@ async def test_the_background_fill_sizes_each_page_by_what_the_last_one_held(
 
 
 async def _steps(path: Any, statement: str, params: dict[str, object]) -> int:
-    """How many steps of SQLite's machine a statement takes, which grows with the rows it reads."""
     counted = Counted(path)
     try:
         await counted.fetch_all(statement, params)
@@ -422,8 +398,6 @@ async def test_a_column_kept_per_kind_seeks_its_kinds_under_a_real_librarys_stat
 async def test_a_column_read_from_its_links_is_never_walked_with_the_others(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Under images, where no file carries a tag, the tags column reads the tags' own links: asked
-    beside other columns it is not folded into a walk of every image."""
     await library(temp_db, access, world, actors)
     images = AssetFilter(where=Where("media_type", ("image",)))
     facets = ("tags", "rating", "people")
@@ -448,9 +422,6 @@ async def test_a_column_read_from_its_links_starts_no_walk_of_its_own(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An admin's column read from its own links rides on a walk the other columns make, and makes
-    none for itself where none of them walks the same files. Anybody else is read from their own
-    files either way."""
     from sift.kernel.access.repository import read_file_facets
 
     await library(temp_db, access, world, actors)
@@ -480,9 +451,6 @@ async def test_a_library_at_version_twenty_keeps_its_counts_and_fills_the_kinds_
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The version 21 step: the triggers rewritten, nothing rebuilt, the marker at nothing held,
-    and run again it changes nothing; the fill after it makes the counts whole and exact. The
-    user state's version 8 step adds the orders' indexes."""
     await library(temp_db, access, world, actors)
     async with temp_db.write() as connection:
         for kind in visibility_by_media.BY_MEDIA_KINDS:

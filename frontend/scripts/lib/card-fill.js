@@ -1,22 +1,4 @@
-// What `check_card_fill.js` refuses, as a function of one file's code (comments already taken out)
-// and where the file is, so the unit suite can hand it lines and watch it refuse them.
-//
-// A CARD is a thing that stands on the page as an object: an Insights card, an Organize board
-// card, a person's card on the wall, a Settings choice. It wears the card's ground, the one value
-// `--sift-card` (or `--sift-card-fill` where it has no edge), declared once in `app.css`. Every
-// other ground keeps the card tone: a menu, a popover, a sheet, a dialog, a field, a chip,
-// a well holding a value, the shell's own furniture.
-//
-// So every file that paints the flat card tone (`background: var(--sift-surface-2)`) is named
-// here, either as a card (and then the flat tone is refused in it, but for a rule that is named
-// as the floating form) or as excused, with the reason. A file in neither list is refused too:
-// the next component painting the card tone has to say which it is, which is how the one written
-// after this list does not quietly stay flat.
-
-/**
- * The cards, as paths from `src`, each with the rules in it that may keep the flat tone.
- *
- * @type {Record<string, { flat: string[], why: string }>}
+/** @type {Record<string, { flat: string[], why: string }>}
  */
 export const CARDS = {
 	'lib/components/common/Panel.svelte': {
@@ -35,10 +17,7 @@ export const CARDS = {
 	}
 };
 
-/**
- * Files that paint the flat card tone and are not cards, with the reason.
- *
- * @type {Record<string, string>}
+/** @type {Record<string, string>}
  */
 export const EXCUSED = {
 	'lib/components/SettingsModal.svelte': 'the close button of a dialog',
@@ -74,19 +53,13 @@ export const EXCUSED = {
 	'routes/library-location/+page.svelte': 'a well holding a folder path'
 };
 
-/** The DESIGN GALLERY draws a specimen of every flat surface as itself. */
 const GALLERY = /^routes\/design\//;
 
-/** The card tone painted flat: the ground a card no longer wears. */
 const FLAT = /\bbackground(?:-color)?\s*:\s*var\(\s*--sift-surface-2\s*\)/;
 
-/** The card's ground, read. */
 const LIT = /var\(\s*--sift-card(?:-fill)?\s*\)/;
 
-/**
- * Every rule block in a file's code: its selector and its body, with the body's line.
- *
- * @param {string} code
+/** @param {string} code
  * @returns {{ selector: string, body: string, line: number }[]}
  */
 function rules(code) {
@@ -103,10 +76,7 @@ function rules(code) {
 	return found;
 }
 
-/**
- * Every refusal in one file.
- *
- * @param {string} code the file with its comments taken out
+/** @param {string} code the file with its comments taken out
  * @param {string} where the file's path from `src`
  * @returns {{ line: number, what: string }[]}
  */
@@ -140,11 +110,7 @@ export function unlitCardsIn(code, where) {
 	}));
 }
 
-/**
- * The shell's screen paints the page's light, and the flat canvas where an entity's blurred cover
- * is the ground; read as text, because the mapping is what breaks.
- *
- * @param {string} code the layout with its comments taken out
+/** @param {string} code the layout with its comments taken out
  * @returns {string[]}
  */
 export function unlitScreenIn(code) {

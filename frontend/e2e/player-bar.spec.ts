@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { signInAsAdmin } from './admin';
 
-/* Every player held to one bar: a frame within 250 ms of a press, the next clip within 100 ms,
-   and nothing under the picture asked for before its first frame. */
 const BAR = { start: 250, gap: 100 };
 const MP4 = readFileSync(
 	fileURLToPath(
@@ -54,7 +52,6 @@ async function serve(page: Page) {
 	await page.route('**/api/assets/*/thumb', (r) => r.fulfill({ status: 404 }));
 }
 
-/* Each video's first frame of each source, by the page's own clock. */
 async function frames(page: Page) {
 	await page.addInitScript(() => {
 		const seen = ((window as unknown as { __frames: { t: number; src: string }[] }).__frames = []);
@@ -91,12 +88,8 @@ test('the popout shows a frame within the bar, and asks nothing under it first',
 	await page.locator('.tile').first().click();
 	await page.waitForFunction(() => (window as any).__frames.length > 0);
 	const frame = await page.evaluate(() => (window as any).__frames[0].t);
-	// The bar itself is held by the probe on the built client over a real library; a runner decodes
-	// video in software and a development box serves this fixture cold, so the figure is asserted
-	// only where E2E_BAR says the machine is one that can meet it.
 	if (process.env.E2E_BAR) expect(frame - pressed).toBeLessThan(BAR.start);
 	const firstFrameAt = at + (frame - pressed);
-	// The same bar: where the first frame comes late, the panel's reads come before it.
 	if (process.env.E2E_BAR)
 		expect(
 			asked.filter(

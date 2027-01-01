@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A background child of each kind is behind everything else, read from the child's own process.
-
-A Python child started from a virtual environment is two processes: the environment's launcher,
-which `Popen` holds, and the interpreter it starts, which does the work. A priority set on the
-launcher after the interpreter has started never reaches it, so each kind is read back from the
-interpreter itself: the class it runs at, and its disk and memory priorities.
-"""
 
 from __future__ import annotations
 
@@ -32,11 +25,8 @@ pytestmark = [
     pytest.mark.skipif(os.name != "nt", reason="disk and memory priorities are Windows'"),
 ]
 
-#: What a background process reads for itself: below normal on the processor, the lowest on the
-#: disk and in memory.
 BEHIND = (std.BELOW_NORMAL_PRIORITY_CLASS, (sp.IO_PRIORITY_VERY_LOW, sp.MEMORY_PRIORITY_VERY_LOW))
 
-#: A child that says where it stands, from inside.
 _SAYS = (
     "import ctypes, json\n"
     "from sift.kernel import subprocess as sp\n"
@@ -56,8 +46,6 @@ def standing(pid: int) -> tuple[int | None, tuple[int, int] | None]:
 
 
 async def test_a_python_tool_run_in_the_background_is_behind_from_its_first_instruction() -> None:
-    """The tool path (a picture decoded in a process of its own) starts the launcher paused, so
-    the interpreter it starts inherits the lowered priorities."""
     result = await sp.run(
         [sys.executable, "-c", _SAYS], time_limit=120, priority=sp.Priority.BACKGROUND
     )
@@ -94,8 +82,6 @@ def test_a_pool_worker_is_behind_while_a_request_is_answered(
 
 
 def test_a_launched_interpreter_is_not_the_process_popen_holds_here() -> None:
-    """Why the id the child reports is used: read here, where the tests run from a virtual
-    environment, the two differ, and the launcher's priorities say nothing about the work."""
     child = std.Popen([sys.executable, "-c", "import os; print(os.getpid())"], stdout=std.PIPE)
     out, _ = child.communicate(timeout=60)
     if Path(sys.executable).parent.name.lower() == "scripts":

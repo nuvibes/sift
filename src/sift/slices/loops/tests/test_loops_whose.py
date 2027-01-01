@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A User who is not an admin is shown their own Loops, the machine's and an admin's, never another
-User's: on the wall, one at a time, by position, in every card count and in the Loops facet. An
-admin is shown every Loop."""
 
 from __future__ import annotations
 
@@ -31,10 +28,8 @@ from sift.testing.library import seed_loop, seed_tag, share_folder, write_rows
 pytestmark = pytest.mark.integration
 
 ADMINS = "01HX00000000000000000LC001"
-#: A tag no file carries, put on Loops in their own right.
 LOOSE_TAG = "01HX00000000000000000LT001"
 _TAG_LOOP = "INSERT INTO loop_tags (loop_id, tag_id, added_at) VALUES (?, ?, 0)"
-#: The seeded Loop, which says no maker: the machine's.
 MACHINES = "01HX0000000000000000000022"
 _FORGET = "DELETE FROM loops WHERE id = ?"
 _CARDS = (
@@ -105,7 +100,6 @@ def test_a_user_is_shown_their_own_the_machines_and_an_admins_loops(
         before = {kind: _cell(client, kind, entity) for kind, entity in _CARDS}
         assert "any" not in _facet(client)
 
-        # Another User's Loop alone, made as they make one (it announces): nothing moves for A.
         _as(client, b_token, b_csrf)
         others = _made(client, "b own")
         _as(client, a_token, a_csrf)
@@ -130,7 +124,6 @@ def test_a_user_is_shown_their_own_the_machines_and_an_admins_loops(
         assert _position(client, a_id, others) is None
         assert _position(client, a_id, own) is not None
         for kind, entity in _CARDS:
-            # Three more: A's own, the admin's and the machine's; B's adds nothing.
             assert _cell(client, kind, entity) == before[kind] + 3, kind
         assert _cell(client, "tag", LOOSE_TAG) == 1
 
@@ -145,8 +138,6 @@ def test_a_user_is_shown_their_own_the_machines_and_an_admins_loops(
 def test_a_users_loop_moves_no_other_users_screen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Making, renaming, tagging and forgetting a guest's Loop is told to that guest and the admins,
-    never to another guest the file is shared with; the machine's Loop is told to everyone."""
     monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
     with booted(tmp_path, seed_the_library) as client:
         db = client.app.state.database.path  # type: ignore[attr-defined]

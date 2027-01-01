@@ -1,8 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The signal that reaches a grid the Library screen cannot. */
-
 const del = vi.fn();
 const post = vi.fn();
 const get = vi.fn();
@@ -53,7 +51,6 @@ function root(id = 'r1') {
 		shared_here: false,
 		restricted_here: false,
 		guests_off: false,
-		// Which disk it is on.
 		machine: null,
 		scanning: false
 	};
@@ -62,7 +59,6 @@ function root(id = 'r1') {
 beforeEach(() => {
 	del.mockReset().mockResolvedValue(undefined);
 	post.mockReset().mockResolvedValue(undefined);
-	// load() asks for the folders then the roots; one object with both keys answers both calls.
 	get.mockReset().mockResolvedValue({ folders: [], roots: [] });
 	libraryChanges.generation = 0;
 });
@@ -75,8 +71,6 @@ describe('the shared library-change signal', () => {
 	});
 
 	it('is bumped when a folder is removed, so the grid re-reads', async () => {
-		// A removed folder's tiles must leave the grid without a reload: removal enqueues no job,
-		// so the grid has to be watching the shared signal rather than the Library instance.
 		const library = new Library();
 		const before = libraryChanges.generation;
 
@@ -96,7 +90,6 @@ describe('a re-read at a walking pace', () => {
 		vi.useRealTimers();
 	});
 
-	/** Follow a bell the way a screen does, in setup, which `$effect.root` stands in for. */
 	function following(signal: typeof libraryChanges, pace: InstanceType<typeof WalkingPace>) {
 		const stop = $effect.root(() => whenChanged(signal, pace));
 		flushSync();
@@ -125,7 +118,6 @@ describe('a re-read at a walking pace', () => {
 			pace.bell();
 			vi.advanceTimersByTime(1000);
 		}
-		// The minute's first second and the end of each window in it, the minute's end included.
 		expect(read).toHaveBeenCalledTimes(60_000 / RE_ASKED_EVERY_MS + 1);
 	});
 
@@ -155,7 +147,6 @@ describe('a re-read at a walking pace', () => {
 		ring('changed');
 		ring('changed');
 		expect(read).toHaveBeenCalledTimes(1);
-		// Both words of one message are one read.
 		asTheFeed(() => {
 			libraryChanges.changed();
 			libraryChanges.taken();
@@ -263,7 +254,6 @@ describe('a re-read at a walking pace', () => {
 	});
 
 	it("reads the feed's echo of this tab's own write immediately", () => {
-		// An hour ahead, so the answer it leaves behind is in the future of every later test.
 		vi.setSystemTime(Date.now() + 3_600_000);
 		const read = vi.fn();
 		const stop = following(libraryChanges, new WalkingPace(read));
@@ -298,8 +288,6 @@ describe('a re-read at a walking pace', () => {
 });
 
 describe('a history thread re-reading itself', () => {
-	/* Set up the way a history does it: inside a component's setup, which `$effect.root` stands
-	   in for. */
 	function watching(reread: () => void): () => void {
 		const stop = $effect.root(() => {
 			rereadOnHistoryChange(reread);
@@ -317,8 +305,6 @@ describe('a history thread re-reading itself', () => {
 	});
 
 	it('asks once for a burst of bells, after the settle window and not before', () => {
-		// One press rings both (this tab's own `recorded`, then the server's announcement a beat
-		// later), and a chunked bulk write rings once per chunk.
 		const reread = vi.fn();
 		const stop = watching(reread);
 
@@ -393,7 +379,6 @@ describe('a list re-reading when the files on their way in have landed', () => {
 });
 
 describe('a newcomer to a list somebody is reading', () => {
-	/** A list drawn in a box that scrolls, scrolled `down` pixels, rows a hundred high. */
 	function list(down: number) {
 		const box = document.createElement('div');
 		box.style.overflowY = 'auto';
@@ -440,7 +425,6 @@ describe('a newcomer to a list somebody is reading', () => {
 
 	it('keeps the row a held one pushed off the page drawn, and only that row', () => {
 		const { box, held, stop } = list(500);
-		// A full page: the newcomer at the head pushes 'd' off its end, and 'b' was deleted.
 		held.take([{ id: 'b' }, { id: 'c' }, { id: 'd' }], false);
 		held.take([{ id: 'a' }, { id: 'c' }], true);
 		expect(

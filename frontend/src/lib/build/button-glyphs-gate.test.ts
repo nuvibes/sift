@@ -1,10 +1,3 @@
-/** What the button-glyphs gate refuses, driven with markup written for the purpose.
- *
- * `scripts/check_button_glyphs.js` holds every button to the rule at the head of `Button.svelte`:
- * an act wears its glyph and its words, a navigation or an answer its words, and a glyph alone sits
- * inside a `Tooltip` naming it.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { buttonFaultsIn, buttonsIn, UNLABELLED, ACTS } from '../../../scripts/lib/button-glyphs.js';

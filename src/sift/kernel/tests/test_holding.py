@@ -1,16 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What still holds a person, a username, a Site or a tag, asked a page at a time.
-
-One list answers for every door that lets such a row go; a page is asked in one statement per
-table that may hold, whatever its size, and a grant holds a person as it holds a Site or a tag.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: the tables the faces, the ledger and the downloads keep, which
-# hold people and Sites.
 import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
@@ -141,7 +134,6 @@ async def test_a_page_of_sites_goes_with_its_nameless_rows(temp_db: Database, wo
 async def test_what_holds_first_is_asked_only_of_the_tables_this_library_has(
     temp_db: Database, world: World
 ) -> None:
-    """A library from before a table was added lacks it; the first that is here and holds is named."""
     _ = world
     await _run(temp_db, "DROP TABLE downloads")
     await _people(temp_db, "p-shared")

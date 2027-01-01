@@ -1,11 +1,4 @@
 <script lang="ts">
-	/*
-	 * EVERY RECAP THIS ACCOUNT HAS, newest first.
-	 *
-	 * The Recaps block on Insights names the newest few; this is where the rest are, so a recap from
-	 * last March is still one press from the page that listed it. The same list the block draws
-	 * (`RecapHeads`), with no limit.
-	 */
 	import type { Crumb } from '$lib/components/common';
 	import RecapHeads from '$lib/components/insights/RecapHeads.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';

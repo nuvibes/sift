@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A location on a share is confined without resolving it: the root once, then one look at the
-file; a local root is resolved as before."""
 
 from __future__ import annotations
 
@@ -42,7 +40,6 @@ def test_a_file_on_a_share_is_not_resolved(tmp_path: Path, monkeypatch: pytest.M
     first = _confine_to_root(root / "a" / "clip.mp4", root, "loc")
     second = _confine_to_root(root / "a" / "clip.mp4", root, "loc")
     assert first == second == root.resolve() / "a" / "clip.mp4"
-    # The root once, for both; never the file.
     assert [one for one in resolves if one != root] == [] and 1 <= len(resolves) <= 1 + 1
 
 
@@ -80,7 +77,6 @@ def test_a_symlink_on_a_share_is_refused(tmp_path: Path, monkeypatch: pytest.Mon
 
 @WINDOWS_ONLY
 def test_a_local_root_is_still_resolved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A junction a folder deep is caught by resolving, which a local disk answers immediately."""
     root = tmp_path / "root"
     root.mkdir()
     outside = tmp_path / "outside"

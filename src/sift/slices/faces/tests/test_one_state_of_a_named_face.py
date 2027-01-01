@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A named face is one thing on a person's faces screen, whoever gave the name: one list with one
-total, one No over all of it, and each face saying who named it."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.config import Settings
@@ -21,7 +18,7 @@ from sift.slices.faces.store import NAMES_THE_FILE, Store
 from sift.slices.faces.tests import test_no_to_one_face as one_face
 from sift.slices.faces.tests import test_routes as routes
 from sift.slices.faces.tests.conftest import make_person, reject_named
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -51,7 +48,6 @@ async def named(
     clip: Ingested,  # noqa: F811
     settings: Settings,
 ) -> tuple[str, list[str]]:
-    """Somebody with three faces, newest first: one confirmed, one recognized, one asked about."""
     person = await make_person(temp_db, SOMEBODY)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
     await service.confirm(faces[0], person)
@@ -153,8 +149,6 @@ async def test_a_no_takes_the_picture_a_face_gave_before_its_file_was_scanned_ag
     named: tuple[str, list[str]],
     ledger: WorkbenchStore,
 ) -> None:
-    """A rescan cuts the face again, so its picture no longer has the reference's identity: the
-    claim on the reference is what still says the face gave it."""
     person, faces = named
     await temp_db.execute(
         "UPDATE face_references SET crop_digest = 'cut-before-the-rescan' WHERE person_id = ?",

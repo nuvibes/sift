@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* The first question a new copy of Sift asks: does this computer hold the library, or look
-	 * at one somebody else is holding? */
 	import { DoorCard, Note, Problem } from '$lib/components/common';
 	import ChoiceCard from '$lib/components/common/ChoiceCard.svelte';
 	import { bridge } from '$lib/bridge';
@@ -15,8 +13,6 @@
 		busy = mode;
 		problem = null;
 		const settled = await bridge.chooseMode(mode);
-		/* Nothing is put back on `ok`. The shell is already loading the next screen, and clearing the
-		 * busy state would flash both cards live again on a window that is about to go. */
 		if (settled.ok) return;
 		problem = settled.refusal;
 		busy = null;
@@ -51,8 +47,6 @@
 			/>
 		</div>
 
-		<!-- `inline` because it is one short line under the choice it belongs to: the mark stacked
-		     above it would spend a whole row of the screen on a 16-pixel glyph. -->
 		<Note>You can change this later with Run setup again in Settings &gt; General.</Note>
 	</DoorCard>
 {:else}

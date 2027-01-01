@@ -1,6 +1,3 @@
-/*
- * A chooser's side comes from the room around its press, never from how many rows it holds.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

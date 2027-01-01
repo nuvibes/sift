@@ -1,5 +1,3 @@
-# "Once" is not used to mean "after". A warning, because once also means one time ("Sift
-# downloads the models once"), which is right.
 extends: existence
 message: "If '%s' means after, write after."
 level: warning

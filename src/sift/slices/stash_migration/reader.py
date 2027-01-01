@@ -1,52 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a Stash database: a copy of it, opened so nothing can be written.
-
-Everything here is blocking and pure over one `sqlite3` connection, so it runs off the event loop
-in a thread and can be tested against a small database shaped like Stash's without an application.
-
-## What is read, and in what words
-
-Stash's own rows, turned into the field keys Sift's record registry declares for a person, a Site,
-a tag and a file (`kernel.records`), which are the same keys a stash-box answer arrives in. So the
-import is written by the same writers that apply a stash-box answer, and nothing here decides what
-a field of Sift's is called or how it is stored.
-
-## Which Stash
-
-Schema 85 and 86 (which adds one scene column this does not read), with `dirty = 0`: a database part way through one of Stash's own upgrades is not
-read at all. Anything else is refused with the version it is, so the answer is to open it once in
-the Stash that matches.
-
-## What does not come across, and why
-
-The dates of an O and of a view: before schema 55 Stash kept counts, and its upgrade invented a
-date for each counted event, so every date from then is a date nothing happened on. The counts are
-real and are read, and so are where a scene was stopped (its resume point) and how long it has been
-watched in all. A marker with no end is a moment rather than a stretch, so it is read as one and
-made into a short Loop by the caller, never passed off as a range.
-
-## What has no field here, and where it goes instead
-
-A field Sift has no place for (a scene's director, whether Stash called it organized, a custom
-field, the languages of its captions, a performer's death date or weight) is not dropped: each is
-said in plain words on ONE line that starts "From Stash:", put after the row's own details
-(`_with_stash_line`). The line is part of the details text, so it is filled only where the row here
-has no details yet, like every other field of the import.
-
-## Pictures
-
-A performer's, a studio's and a tag's picture is a blob named by its checksum. Stash keeps a blob
-in its database (the `blobs` table's own column) or, when it is set to keep them as files, in its
-blobs folder, two folder levels deep by the checksum's first four characters (`picture_of`). The
-checksum is the picture's content, so a checksum read from one copy names the same picture in any
-other.
-"""
 
 from __future__ import annotations
 
 import json
 import os
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (a Stash database is not a Sift library; it is read through a read-only copy here and nowhere else)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
@@ -54,19 +12,15 @@ from urllib.parse import quote
 
 from sift.kernel.long_paths import drop_scratch, read_bytes, real_path, system_path
 
-#: The Stash schema versions this reads.
 SUPPORTED_VERSIONS = (85, 86)
 
-#: How many pages the copy takes per step, so a database of several gigabytes is copied in steps
-#: rather than in one call that holds its source for minutes.
 _COPY_PAGES = 4096
 
 
 class NotAStashDatabase(Exception):
-    """The file is not a Stash database this can read. The message says why, for a person."""
+    pass
 
 
-#: Said when the copy of the database fills the disk: the database itself is fine.
 NO_ROOM_FOR_THE_COPY = (
     "The computer running Sift doesn't have enough free space for a copy of the Stash"
     " database. Free up disk space, then try again."
@@ -74,20 +28,11 @@ NO_ROOM_FOR_THE_COPY = (
 
 
 def _address(path: Path, *flags: str) -> str:
-    """The `file:` address SQLite opens `path` by, which is what can say it is only read: the path
-    whole, every sign escaped. SQLite refuses the address `as_uri` writes for a network share."""
     return f"file:{quote(system_path(real_path(path)), safe='')}?{'&'.join(flags)}"
 
 
 def copy_in(source: Path, target: Path) -> None:
-    """Copy a Stash database to `target` through SQLite's own backup, reading it read-only.
-
-    SQLite's backup and not a file copy: Stash keeps its newest writes in a write-ahead log beside
-    the file, and a file copied while Stash runs is a torn database that opens and is quietly
-    missing whatever the log held. The source is opened `mode=ro`, so it is never written.
-    """
     os.makedirs(system_path(target.parent), exist_ok=True)
-    # The reader's own copy of a Stash database, under Sift's cache.
     drop_scratch(target)
     try:
         reading = sqlite3.connect(_address(source, "mode=ro"), uri=True)
@@ -108,14 +53,6 @@ def copy_in(source: Path, target: Path) -> None:
 
 
 def open_copy(copy: Path) -> sqlite3.Connection:
-    """Open the copy so nothing can be written to it, and check it is a Stash this reads.
-
-    `immutable=1` as well as `mode=ro`: the copy is Sift's own and nothing else has it open, so
-    SQLite may skip the locking a live file needs, and it cannot make a side file beside it.
-
-    Usable from any thread: a run reads it through one worker-thread call after another, each
-    awaited before the next, and the pool may hand each call a different thread.
-    """
     connection = sqlite3.connect(
         _address(copy, "mode=ro", "immutable=1"), uri=True, check_same_thread=False
     )
@@ -130,7 +67,6 @@ def open_copy(copy: Path) -> sqlite3.Connection:
 
 
 def version_of(connection: sqlite3.Connection) -> int:
-    """Stash's schema version, or `NotAStashDatabase` with a sentence saying why not."""
     try:
         row = connection.execute("SELECT version, dirty FROM schema_migrations").fetchone()
     except sqlite3.DatabaseError as broken:
@@ -151,21 +87,14 @@ def version_of(connection: sqlite3.Connection) -> int:
     return version
 
 
-# --- the summary --------------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class TopFolder:
-    """One of the folders Stash scans, and how many files it holds (not counting inside zips)."""
-
     path: str
     files: int
 
 
 @dataclass(frozen=True)
 class Summary:
-    """What a Stash database holds, counted, before anything is brought across."""
-
     version: int
     people: int
     sites: int
@@ -175,7 +104,6 @@ class Summary:
     tags_with_several_parents: int
     scenes: int
     images: int
-    #: Pictures whose every file is inside a zip. Matched by nothing yet, so said apart.
     images_in_zips: int
     galleries: int
     markers_with_an_end: int
@@ -185,29 +113,21 @@ class Summary:
     scenes_viewed: int
     saved_filters: int
     folders: list[TopFolder] = field(default_factory=list)
-    #: Hearts Stash kept, per kind of named thing. Scenes and images carry none in Stash.
     favorite_people: int = 0
     favorite_sites: int = 0
     favorite_tags: int = 0
-    #: Stars Stash kept on performers and studios.
     rated_people: int = 0
     rated_sites: int = 0
-    #: Rows Stash matched to a stash-box, per kind, whichever box it was.
     people_with_a_box_id: int = 0
     sites_with_a_box_id: int = 0
     tags_with_a_box_id: int = 0
     scenes_with_a_box_id: int = 0
-    #: Saved filters over scenes and images: the only ones that can become searches over files.
     filters_over_files: int = 0
-    #: Pictures Stash kept on performers, studios and tags, and how many of all those it keeps as
-    #: files in its blobs folder rather than in its database (those need the folder to be read).
     people_with_a_picture: int = 0
     sites_with_a_picture: int = 0
     tags_with_a_picture: int = 0
     pictures_in_a_folder: int = 0
-    #: Groups (Stash once called them movies), which become Collections of their scenes.
     groups: int = 0
-    #: Scenes with a place to pick up from.
     scenes_with_a_resume_point: int = 0
 
 
@@ -224,15 +144,12 @@ def _count(connection: sqlite3.Connection, statement: str) -> int:
 
 
 def summarize(connection: sqlite3.Connection) -> Summary:
-    """Every count the screen shows before a run, read straight off the database."""
     tops = connection.execute(
         "SELECT id, path FROM folders WHERE parent_folder_id IS NULL AND zip_file_id IS NULL"
         " ORDER BY path"
     ).fetchall()
     folders = []
     for top in tops:
-        # Every plain file in the folder or under it. The recursive walk rather than a path prefix,
-        # so a folder whose name begins with its neighbour's is not counted as part of it.
         files = int(connection.execute(_FILES_UNDER, (int(top["id"]),)).fetchone()[0] or 0)
         folders.append(TopFolder(str(top["path"]), files))
     return Summary(
@@ -255,7 +172,6 @@ def summarize(connection: sqlite3.Connection) -> Summary:
         ),
         scenes=_count(connection, "SELECT COUNT(*) FROM scenes"),
         images=_count(connection, "SELECT COUNT(*) FROM images"),
-        # Pictures ONLY inside zips: one with a plain file as well is found by that file.
         images_in_zips=_count(
             connection,
             "SELECT COUNT(*) FROM images i WHERE EXISTS (SELECT 1 FROM images_files imf"
@@ -305,8 +221,6 @@ def summarize(connection: sqlite3.Connection) -> Summary:
     )
 
 
-#: The pictures performers, studios and tags name whose bytes are not in the database: Stash keeps
-#: those as files in its blobs folder.
 _PICTURES_IN_A_FOLDER = """
 SELECT COUNT(*) FROM (
   SELECT image_blob AS checksum FROM performers WHERE image_blob IS NOT NULL
@@ -316,17 +230,12 @@ SELECT COUNT(*) FROM (
 """
 
 
-# --- the records, in Sift's field keys -----------------------------------------------------
-
-
 def _year(value: object) -> int | None:
-    """The year of a Stash date (year, month and day joined by dashes), or None."""
     text = str(value or "")
     return int(text[:4]) if len(text) >= 4 and text[:4].isdecimal() else None
 
 
 def _grouped(connection: sqlite3.Connection, statement: str) -> dict[int, list[str]]:
-    """Rows of (owner id, text) as a list per owner, in the order the statement gives."""
     found: dict[int, list[str]] = {}
     for owner, text in connection.execute(statement):
         if text:
@@ -335,7 +244,6 @@ def _grouped(connection: sqlite3.Connection, statement: str) -> dict[int, list[s
 
 
 def _plain(value: object) -> str:
-    """A Stash value as text: bytes read as UTF-8, a JSON string unwrapped, a number as written."""
     text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] == '"':
@@ -348,9 +256,6 @@ def _plain(value: object) -> str:
 
 
 def _custom_fields(connection: sqlite3.Connection, table: str, owner: str) -> dict[int, list[str]]:
-    """Every custom field Stash keeps on one kind of row, as "name: value", by row."""
-    # `table` and `owner` are constants from this module's own callers, never a value from
-    # the file being read.
     rows = connection.execute(
         f"SELECT {owner}, field, value FROM {table} ORDER BY {owner}, field"  # noqa: S608  # nosemgrep: sift-no-string-built-sql
     )
@@ -362,13 +267,10 @@ def _custom_fields(connection: sqlite3.Connection, table: str, owner: str) -> di
     return found
 
 
-#: What starts the one line a row's details get for what Sift has no field for.
 FROM_STASH = "From Stash:"
 
 
 def _with_stash_line(details: object, said: Sequence[str]) -> str | None:
-    """A row's details with one "From Stash:" line after them, saying each field Sift has no place
-    for; the details alone where there is nothing to say, and None where there is neither."""
     text = str(details or "").strip()
     parts = [one.strip() for one in said if one and one.strip()]
     if not parts:
@@ -378,12 +280,10 @@ def _with_stash_line(details: object, said: Sequence[str]) -> str | None:
 
 
 def _flag(value: object, word: str) -> list[str]:
-    """`word` when a Stash yes-or-no column says yes, else nothing."""
     return [word] if value else []
 
 
 def _captions(connection: sqlite3.Connection) -> dict[int, list[str]]:
-    """The caption languages of each scene's files, by scene: Sift reads no caption file."""
     return _grouped(
         connection,
         "SELECT DISTINCT sf.scene_id, vc.language_code FROM scenes_files sf"
@@ -392,10 +292,7 @@ def _captions(connection: sqlite3.Connection) -> dict[int, list[str]]:
 
 
 def stars(rating: object) -> int | None:
-    """A Stash rating (1 to 100) as Sift's (1 to 10), a half rounded up, never nought.
-
-    Half up, as a person reads a half: Python's `round` takes a half to the even number, which
-    would read 25 as 2 and 35 as 4."""
+    # quirk: Python's round takes a half to the even number, so 2.5 is 2 and 3.5 is 4
     if rating is None:
         return None
     return min(10, max(1, int(int(str(rating)) / 10 + 0.5)))
@@ -403,27 +300,21 @@ def stars(rating: object) -> int | None:
 
 @dataclass(frozen=True)
 class Entity:
-    """One performer, studio or tag, as the fields Sift's writers take, and the opinion on it."""
-
     stash_id: int
     name: str
     fields: Mapping[str, object]
     favorite: bool = False
     rating: int | None = None
-    #: The one parent by name, for a studio or a tag that has exactly one.
     parent: str | None = None
-    #: The checksum of the picture Stash kept on it, read with `picture_of`; None for none.
     picture: str | None = None
 
 
 def _circumcised(value: object) -> list[str]:
-    """Stash's CUT or UNCUT, in words."""
     word = str(value or "").strip().upper()
     return ["circumcised"] if word == "CUT" else ["not circumcised"] if word == "UNCUT" else []
 
 
 def performers(connection: sqlite3.Connection) -> Iterator[Entity]:
-    """Every performer, as a person's fields (the keys a stash-box answer uses)."""
     aliases = _grouped(connection, "SELECT performer_id, alias FROM performer_aliases")
     links = _grouped(
         connection, "SELECT performer_id, url FROM performer_urls ORDER BY performer_id, position"
@@ -432,7 +323,6 @@ def performers(connection: sqlite3.Connection) -> Iterator[Entity]:
     custom = _custom_fields(connection, "performer_custom_fields", "performer_id")
     for row in connection.execute("SELECT * FROM performers ORDER BY id"):
         stash_id = int(row["id"])
-        # What a person here has no field for, said on the one line (see the module's own words).
         said = [
             *([f"death date {row['death_date']}"] if row["death_date"] else []),
             *([f"weight {row['weight']} kg"] if row["weight"] else []),
@@ -472,7 +362,6 @@ def performers(connection: sqlite3.Connection) -> Iterator[Entity]:
 
 
 def studios(connection: sqlite3.Connection) -> Iterator[Entity]:
-    """Every studio, as a Site's fields, with its parent by name."""
     aliases = _grouped(connection, "SELECT studio_id, alias FROM studio_aliases")
     links = _grouped(
         connection, "SELECT studio_id, url FROM studio_urls ORDER BY studio_id, position"
@@ -507,11 +396,6 @@ def studios(connection: sqlite3.Connection) -> Iterator[Entity]:
 
 
 def tags(connection: sqlite3.Connection) -> Iterator[Entity]:
-    """Every tag, as a tag's fields, with its parent by name where it has exactly one.
-
-    A tag Stash files under several parents keeps none here: Sift's tags form a tree, and choosing
-    one of several would be choosing at random. The caller says which ones in its report.
-    """
     aliases = _grouped(connection, "SELECT tag_id, alias FROM tag_aliases")
     names = {
         int(one["id"]): str(one["name"]) for one in connection.execute("SELECT id, name FROM tags")
@@ -523,7 +407,6 @@ def tags(connection: sqlite3.Connection) -> Iterator[Entity]:
     for row in connection.execute("SELECT * FROM tags ORDER BY id"):
         stash_id = int(row["id"])
         above = parents.get(stash_id, [])
-        # A tag with several parents keeps none (above); the others are said on its line instead.
         others = [names[one] for one in above if one in names] if len(above) > 1 else []
         said = [
             *([f"sorted as {row['sort_name']}"] if row["sort_name"] else []),
@@ -546,7 +429,6 @@ def tags(connection: sqlite3.Connection) -> Iterator[Entity]:
 
 
 def tags_with_several_parents(connection: sqlite3.Connection) -> list[str]:
-    """The names of the tags Stash files under more than one parent, for the report."""
     return [
         str(one[0])
         for one in connection.execute(
@@ -556,28 +438,18 @@ def tags_with_several_parents(connection: sqlite3.Connection) -> list[str]:
     ]
 
 
-# --- scenes and images, with the files they are ------------------------------------------------
-
-
 @dataclass(frozen=True)
 class StashFile:
-    """One file Stash holds: where it is, the two fingerprints Sift keeps too, and its size and
-    length, which say which file it was to a person reading the list of what waits for it."""
-
     path: str
     oshash: str | None = None
-    #: Stash's video fingerprint, spelt as Sift spells one: sixteen hexadecimal digits.
     phash: str | None = None
     in_zip: bool = False
     size_bytes: int | None = None
-    #: A video's length in milliseconds, from Stash's reading of it; None for a picture.
     duration_ms: int | None = None
 
 
 @dataclass(frozen=True)
 class Item:
-    """One scene or image: its files, its record in Sift's field keys, and the opinions on it."""
-
     stash_id: int
     kind: str
     files: Sequence[StashFile]
@@ -585,14 +457,11 @@ class Item:
     rating: int | None = None
     o_count: int = 0
     views: int = 0
-    #: Where Stash would pick the scene up again, in milliseconds; None for nowhere.
     resume_ms: int | None = None
-    #: How long it has been watched in all, in milliseconds. A total, never a date.
     played_ms: int = 0
 
 
 def _ms(seconds: object) -> int:
-    """Stash's seconds (a float) as whole milliseconds; nothing and below nothing read as none."""
     try:
         return max(0, round(float(str(seconds or 0)) * 1000))
     except ValueError:
@@ -600,14 +469,11 @@ def _ms(seconds: object) -> int:
 
 
 def stash_path(path: str) -> PurePath:
-    """A path as the Stash that wrote it spells it: a Windows one by its drive or its backslashes,
-    else a POSIX one, so its folders and its name read the same on whichever system Sift runs."""
     windows = "\\" in path or (len(path) > 1 and path[1] == ":")
     return PureWindowsPath(path) if windows else PurePosixPath(path)
 
 
 def phash_hex(value: object) -> str | None:
-    """Stash's phash (a signed 64-bit number) as sixteen hexadecimal digits, the way Sift keeps one."""
     if value is None:
         return None
     try:
@@ -643,8 +509,7 @@ SELECT link.{owner} AS owner, fo.path AS folder, f.basename AS basename, f.zip_f
 
 def _files(connection: sqlite3.Connection, table: str, owner: str) -> dict[int, list[StashFile]]:
     found: dict[int, list[StashFile]] = {}
-    # `table` and `owner` are two constants from this module's own callers.
-    # nosemgrep: sift-no-string-built-sql (`table` and `owner` are two constants from this module's own callers)
+    # nosemgrep: sift-no-string-built-sql
     for row in connection.execute(_FILES_OF.format(table=table, owner=owner)):
         found.setdefault(int(row["owner"]), []).append(_file_of(row))
     return found
@@ -653,7 +518,6 @@ def _files(connection: sqlite3.Connection, table: str, owner: str) -> dict[int, 
 def _names_by(
     connection: sqlite3.Connection, link: str, owner: str, other: str, table: str
 ) -> dict[int, list[str]]:
-    # Every name spliced in is a constant from this module's own callers.
     return _grouped(
         connection,
         f"SELECT l.{owner}, t.name FROM {link} l JOIN {table} t ON t.id = l.{other}"  # noqa: S608
@@ -662,7 +526,6 @@ def _names_by(
 
 
 def scenes(connection: sqlite3.Connection) -> Iterator[Item]:
-    """Every scene, as a file's fields, with its files, its rating and its counts."""
     files = _files(connection, "scenes_files", "scene_id")
     people = _names_by(connection, "performers_scenes", "scene_id", "performer_id", "performers")
     labels = _names_by(connection, "scenes_tags", "scene_id", "tag_id", "tags")
@@ -710,7 +573,6 @@ def scenes(connection: sqlite3.Connection) -> Iterator[Item]:
 
 
 def images(connection: sqlite3.Connection) -> Iterator[Item]:
-    """Every image, as a file's fields, with its files, its rating and its O count."""
     files = _files(connection, "images_files", "image_id")
     people = _names_by(connection, "performers_images", "image_id", "performer_id", "performers")
     labels = _names_by(connection, "images_tags", "image_id", "tag_id", "tags")
@@ -749,20 +611,15 @@ def images(connection: sqlite3.Connection) -> Iterator[Item]:
 
 @dataclass(frozen=True)
 class Gallery:
-    """One gallery: what its Photo Set is called, and its pictures by Stash's image ids."""
-
     stash_id: int
     name: str
     images: tuple[int, ...]
 
 
-#: What a gallery with no title, no folder and no zip is called.
 UNNAMED_GALLERY = "From Stash"
 
 
 def galleries(connection: sqlite3.Connection) -> list[Gallery]:
-    """Every gallery with its pictures, named as its Photo Set is: its title, else its folder's or
-    its zip's name (a zip gallery has no folder, so its zip names it as a folder would)."""
     rows = connection.execute(
         "SELECT g.id, COALESCE(g.title, fo.path, (SELECT zf.basename FROM galleries_files"
         " gf JOIN files zf ON zf.id = gf.file_id WHERE gf.gallery_id = g.id LIMIT 1))"
@@ -780,16 +637,12 @@ def galleries(connection: sqlite3.Connection) -> list[Gallery]:
 
 @dataclass(frozen=True)
 class Group:
-    """One group (a movie, in older Stash): its name and its scenes in the order Stash kept them."""
-
     stash_id: int
     name: str
     scenes: tuple[int, ...]
 
 
 def groups(connection: sqlite3.Connection) -> list[Group]:
-    """Every group with at least one scene, its scenes by their place in it (a scene with no place
-    after those with one, then by id)."""
     rows = connection.execute(
         "SELECT g.id, g.name, gs.scene_id FROM groups g JOIN groups_scenes gs ON gs.group_id = g.id"
         " ORDER BY g.id, gs.scene_index IS NULL, gs.scene_index, gs.scene_id"
@@ -802,13 +655,6 @@ def groups(connection: sqlite3.Connection) -> list[Group]:
 
 
 def picture_of(connection: sqlite3.Connection, checksum: str, folder: Path | None) -> bytes | None:
-    """The bytes of one picture Stash kept, by its checksum: from the database where Stash keeps
-    them there, else from its blobs folder when one was named; None where neither has it.
-
-    Stash files a blob under two folders named by the checksum's first two pairs of characters
-    (`ab/cd/abcd...`); the folder's own top is tried too, for a folder somebody flattened. The
-    checksum is refused unless it is plain hexadecimal, so it can never name a path outside the
-    folder."""
     row = connection.execute("SELECT blob FROM blobs WHERE checksum = ?", (checksum,)).fetchone()
     if row is not None and row[0]:
         return bytes(row[0])
@@ -823,24 +669,16 @@ def picture_of(connection: sqlite3.Connection, checksum: str, folder: Path | Non
     return None
 
 
-# --- markers, stash-box ids and saved filters --------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Marker:
-    """One scene marker: where it starts, where it ends when it has an end, and its words."""
-
     scene_id: int
     title: str
     start_seconds: float
-    #: None for a moment rather than a stretch. The caller decides what a moment becomes.
     end_seconds: float | None
-    #: Its primary tag first, then its others, by name.
     tags: Sequence[str] = ()
 
 
 def markers(connection: sqlite3.Connection) -> Iterator[Marker]:
-    """Every scene marker, in scene order, with its tags by name."""
     names = {
         int(one["id"]): str(one["name"]) for one in connection.execute("SELECT id, name FROM tags")
     }
@@ -864,14 +702,11 @@ def markers(connection: sqlite3.Connection) -> Iterator[Marker]:
 
 @dataclass(frozen=True)
 class BoxId:
-    """What one stash-box calls one of Stash's rows: the box by its address, and its id there."""
-
     owner: int
     endpoint: str
     remote_id: str
 
 
-#: The four tables Stash keeps its stash-box ids in, by what their rows are about.
 _BOX_ID_TABLES = {
     "performer": ("performer_stash_ids", "performer_id"),
     "studio": ("studio_stash_ids", "studio_id"),
@@ -881,7 +716,6 @@ _BOX_ID_TABLES = {
 
 
 def box_ids(connection: sqlite3.Connection, kind: str) -> list[BoxId]:
-    """Every stash-box id Stash holds for one kind of row, where the table exists at all."""
     table, owner = _BOX_ID_TABLES[kind]
     present = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
@@ -891,7 +725,6 @@ def box_ids(connection: sqlite3.Connection, kind: str) -> list[BoxId]:
     return [
         BoxId(int(row[0]), str(row[1]).strip(), str(row[2]).strip())
         for row in connection.execute(
-            # `table` and `owner` come from the constant mapping above; nothing arrives at run time.
             # nosemgrep: sift-no-string-built-sql
             f"SELECT {owner}, endpoint, stash_id FROM {table} ORDER BY {owner}"  # noqa: S608
         )
@@ -901,18 +734,13 @@ def box_ids(connection: sqlite3.Connection, kind: str) -> list[BoxId]:
 
 @dataclass(frozen=True)
 class SavedFilter:
-    """One of Stash's saved filters: which list it was kept on, its name, and what it asks."""
-
     mode: str
     name: str
-    #: The typed words and the sort, as Stash keeps them.
     find: Mapping[str, object]
-    #: The criteria, by Stash's own field names.
     criteria: Mapping[str, object]
 
 
 def _json_object(value: object) -> dict[str, object]:
-    """A Stash JSON column (text or bytes) as a dictionary; anything else reads as empty."""
     if value is None:
         return {}
     text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
@@ -924,7 +752,6 @@ def _json_object(value: object) -> dict[str, object]:
 
 
 def saved_filters(connection: sqlite3.Connection) -> Iterator[SavedFilter]:
-    """Every saved filter Stash keeps, in the order it made them."""
     for row in connection.execute("SELECT * FROM saved_filters ORDER BY id"):
         keys = row.keys()
         yield SavedFilter(
@@ -936,9 +763,8 @@ def saved_filters(connection: sqlite3.Connection) -> Iterator[SavedFilter]:
 
 
 def names_of(connection: sqlite3.Connection, table: str) -> dict[int, str]:
-    """Every row of performers, studios or tags by id, for reading a filter's ids back as names."""
     if table not in ("performers", "studios", "tags"):
         raise ValueError(table)
-    # nosemgrep: sift-no-string-built-sql (`table` is one of the three names checked above)
+    # nosemgrep: sift-no-string-built-sql
     rows = connection.execute(f"SELECT id, name FROM {table}")  # noqa: S608
     return {int(one[0]): str(one[1]) for one in rows}

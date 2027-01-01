@@ -1,5 +1,3 @@
-/* The one press that downloads every model: suggested on Browse to an admin of a new install,
- * never to a guest, put off for good with Not now, and kept in Settings. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -123,7 +121,6 @@ it('greys the download while the GPU is still being checked, then names what it 
 		words(host).split('Sift is checking whether the models can use the GPU').length - 1,
 		'said once'
 	).toBe(1);
-	// A total that grows when the answer lands was never the size of the download.
 	expect(words(host)).toContain('download');
 	expect(words(host)).not.toContain('453 MB');
 	expect(press()?.disabled).toBe(true);
@@ -153,8 +150,6 @@ it('leaves the sentence to the GPU block over it in Settings, and gives it as th
 	);
 });
 
-/* The lines and the total are what is still to come down, and the total is the lines as each
-   is said: two 1.64 MB files read 1.6 MB each, so 3.2 MB in all, never 3.3. */
 it('says a total that the lines add up to', async () => {
 	const [faces, marks] = offer().pieces;
 	get.mockResolvedValue(
@@ -260,7 +255,6 @@ it('says a card whose support is not in this version runs the models on the CPU'
 	expect(said).not.toContain('GPU support for AMD Radeon RX 7800 XT, 25 MB');
 });
 
-/* What the first tour waits for: its first step hangs over the offer. */
 it('says it is settled only once it is read and nothing of it is drawn', async () => {
 	const props = $state({ placed: 'browse' as const, settled: false });
 	let answer = (_: ModelsOfferView) => {};

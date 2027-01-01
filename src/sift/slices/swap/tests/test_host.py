@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The host of a swap against a guest written by hand to say the wrong thing, on loopback."""
 
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ import pytest
 from structlog.testing import capture_logs
 
 import sift.slices.swap.schema
-import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import handshake as swap_handshake
 from sift.slices.swap import host as swap_host
@@ -100,7 +99,6 @@ async def test_a_token_nobody_used_before_it_ran_out_ends_the_session_as_expired
         await asyncio.wait_for(rig.sessions.run(rig.context), EVENTUALLY_SECONDS)  # type: ignore[arg-type]
 
         row = await rig.sessions.row(rig.id)
-        # Its own reason: nothing was ever connected, so no connection was lost.
         assert row is not None and (row.state, row.end_reason) == ("ended", swap.EXPIRED)
         assert rig.hoster.stopped == ["tunnel-host"]
 
@@ -183,7 +181,6 @@ async def test_a_control_connection_that_lies_is_lost_and_one_gone_away_is_cut_o
         rig.pinger.cancel()
         control.close()
 
-        # Gone away is a tunnel dropping, not a lie: cut off, and waiting to be joined again.
         cut = await _cut_row(rig.sessions, rig.id)
         assert cut.live
 
@@ -201,7 +198,6 @@ async def test_a_diff_that_asks_for_what_was_not_offered_ends_the_session_as_los
     async with _host_rig(tmp_path) as rig:
         control = await rig.join()
         await rig.offer()
-        # A message the host has no use for, and a diff that is not an object, are passed over.
         await control.send({"hello again": 1})
         await control.send({"diff": "everything"})
         await asyncio.sleep(0.1)
@@ -247,7 +243,6 @@ async def test_a_file_gone_from_the_host_is_said_so_and_one_the_guest_has_moves_
         assert await stream.read(WITHIN) == {"file": 0, "cannot": True}
         header = await stream.read(WITHIN)
         assert isinstance(header, dict) and header["file"] == 1
-        # The guest verified this one in a session before, and the word was lost: it says so now.
         await stream.send({"file_done": 1})
         assert await stream.read(WITHIN) == {"none": True}
 
@@ -263,7 +258,7 @@ async def test_a_file_the_guest_turns_down_is_failed_and_its_stripped_copy_remov
 ) -> None:
     async with _host_rig(tmp_path) as rig:
         await rig.join()
-        await rig.transferring("a", "a")  # named twice, wanted once
+        await rig.transferring("a", "a")
         stream = await rig.stream()
         header = await stream.read(WITHIN)
         assert isinstance(header, dict) and header["file"] == 0
@@ -297,7 +292,6 @@ async def test_a_resumed_file_counts_only_what_this_session_sent_and_each_window
         stream = await rig.stream()
         await stream.read(WITHIN)
 
-        # Chunk 0 arrived in an earlier session: only chunk 1 is sent, and only it is counted.
         await stream.send({"have": [0]})
         chunk = await stream.read(WITHIN)
         assert isinstance(chunk, Chunk) and (chunk.index, len(chunk.data)) == (1, 10)
@@ -305,14 +299,13 @@ async def test_a_resumed_file_counts_only_what_this_session_sent_and_each_window
         await _until(lambda: any(rates) and rig.context.progress)
         mid = await rig.sessions.row(rig.id)
         assert mid is not None and mid.sent_bytes == 10, "written at the window, not at the end"
-        # A second word about a chunk already acknowledged changes nothing.
         await stream.send({"ack": 1, "file": 0})
         await stream.send({"file_done": 0})
         assert await stream.read(WITHIN) == {"none": True}
 
         row = await rig.finish()
         assert (row.state, row.sent_files, row.sent_bytes) == ("done", 1, 10)
-        assert max(rates) == 800  # 10 bytes in a tenth of a second
+        assert max(rates) == 800
         assert 0 < max(rig.context.progress) < 0.01
 
 
@@ -466,9 +459,6 @@ async def test_a_file_confirmed_just_after_the_guests_done_is_still_counted(
 async def test_every_file_sent_is_not_finished_until_the_guest_says_each_is_added(
     tmp_path: Path,
 ) -> None:
-    """The host's screen and receipt count what the guest ADDED beside what it sent, and call the
-    swap finished only on the guest's `done`, after its last file is added. A guest that says no
-    count (an older Sift) leaves it unknown, never claimed."""
     from sift.slices.swap.router import _session_view
 
     data = b"the only file"
@@ -546,7 +536,6 @@ async def test_a_port_moved_to_an_address_no_token_can_hold_ends_the_session(
 
         row = await rig.ended()
         assert (row.state, row.end_reason) == ("failed", swap.LOST)
-        # A renewal reported after the end remakes nothing.
         await rig.hoster.on_moved(_Hosted(_ADDRESS, _PORT + 2))
         assert live.token is not None and live.token.port == _PORT
 
@@ -568,11 +557,9 @@ async def test_a_hosting_the_tunnel_lost_cuts_the_session_off_and_hosts_again(
         assert rig.hoster.stopped == [], (
             "the hoster ended the hosting itself; it is not asked again"
         )
-        # Hosted again on the same tunnel, onto the listener that never closed.
         await _until(lambda: rig.hoster.target is not None)
         assert rig.hoster.target == listening and rig.live.hosting
         assert rig.live.cut_at is not None, "hosting again is not the guest joining again"
-        # Any port at the start; the token's own when hosting again, so the token stays good.
         assert rig.hoster.preferred == [0, _PORT]
         assert await _said(rig, 1) == [("swap_port", True)]
         assert rig.live.token is not None and rig.live.token.text == rig.started.token.text
@@ -608,7 +595,6 @@ class _Writer:
 async def test_a_connection_taken_between_the_end_and_the_listener_closing_is_closed_unread(
     tmp_path: Path,
 ) -> None:
-    """The end is set before the listener is closed, so a connection can arrive between them."""
     async with _host_rig(tmp_path, run=False) as rig:
         live = rig.live
         await rig.sessions.end(rig.id)
@@ -666,8 +652,6 @@ async def test_a_row_ended_by_something_else_during_the_restart_sweep_is_not_cou
 async def test_the_same_guest_joining_again_on_a_new_connection_closes_the_old_and_an_end_there_ends(
     tmp_path: Path,
 ) -> None:
-    """The guest dialled again before this side noticed the first connection go: the new one is
-    the session's, the old one is closed, and the guest's end said on the new one ends it."""
     async with _host_rig(tmp_path) as rig:
         first = await rig.join()
         await first.send({"matched": 1})
@@ -688,7 +672,6 @@ async def test_the_same_guest_joining_again_on_a_new_connection_closes_the_old_a
 async def _hold_unlocked(
     port: int, count: int
 ) -> list[tuple[asyncio.StreamReader, asyncio.StreamWriter]]:
-    """Connections that never begin the lock, held open as one without the key would hold them."""
     return [await asyncio.open_connection("127.0.0.1", port) for _ in range(count)]
 
 
@@ -697,9 +680,6 @@ async def _hold_unlocked(
 async def test_connections_held_open_without_the_key_are_capped_and_the_guest_still_gets_in(
     tmp_path: Path,
 ) -> None:
-    """The listener holds at most `UNLOCKED_CAP` connections that have not locked, dropping the
-    one that waited longest: a flood is bounded, and the guest's hello, every stream of both
-    directions dialled together and its hello again after a cut all lock with the cap full."""
     async with _host_rig(tmp_path) as rig:
         assert rig.hoster.target is not None
         port, cap = rig.hoster.target, swap_handshake.UNLOCKED_CAP
@@ -707,7 +687,6 @@ async def test_connections_held_open_without_the_key_are_capped_and_the_guest_st
         await _until(lambda: len(rig.live.unlocked) == cap)
 
         first = await rig.join()
-        # Long before the lock's own time runs out: they went to make room.
         for reader, _writer in held[:9]:
             assert await asyncio.wait_for(reader.read(), EVENTUALLY_SECONDS) == b"", (
                 "the longest waiting go"
@@ -745,8 +724,6 @@ async def test_a_stream_offering_files_back_in_a_swap_one_way_is_turned_away(
 
 
 async def _said(rig: Any, lines: int = 0) -> list[tuple[str, object]]:
-    """What History was told of a running swap: the verb, and whether the port was the same.
-    Read once `lines` of them are written: a line is written after the change it tells of."""
     rows: list[Any] = []
     for _ in range(100):
         rows = await rig.sessions.store.database.fetch_all(
@@ -761,8 +738,6 @@ async def _said(rig: Any, lines: int = 0) -> list[tuple[str, object]]:
 
 
 class _Renewing(_Hoster):
-    """Refuses to host on the calls `refusals` counts, from one, and hosts on the rest."""
-
     def __init__(self, refusals: set[int]) -> None:
         super().__init__()
         self.calls = 0
@@ -780,8 +755,6 @@ class _Renewing(_Hoster):
 async def test_a_hosting_lost_again_while_cut_off_is_tried_again_and_hosted_once(
     tmp_path: Path,
 ) -> None:
-    """A refusal is tried again after the wait. A second loss while cut off starts another try,
-    and once either hosts, the other stops rather than host a second time."""
     hoster = _Renewing(refusals={2})
     async with _host_rig(tmp_path, retry_seconds=0.1, hoster=hoster) as rig:
         await rig.join()
@@ -801,7 +774,6 @@ async def test_a_hosting_lost_again_while_cut_off_is_tried_again_and_hosted_once
 async def test_a_hosting_lost_before_the_task_has_the_key_waits_for_the_key_to_host_again(
     tmp_path: Path,
 ) -> None:
-    """The saved keys are what a hosting is asked for with; until the task has them, nothing is."""
     async with _host_rig(tmp_path, run=False, retry_seconds=0.05) as rig:
         live = rig.live
         rig.hoster.target = None
@@ -851,8 +823,6 @@ async def test_a_full_disk_on_a_stream_carrying_the_guests_files_ends_the_swap()
 async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_again(
     tmp_path: Path,
 ) -> None:
-    """Once the two have joined, the token's secret locks nothing, under either name; and the
-    session's own key joins again only once both people have said the code matches."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         control = await rig.join()
         secret = rig.started.token.secret
@@ -861,7 +831,6 @@ async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_aga
         with pytest.raises(lock.LockFailed):
             await rig.dial(secret)
 
-        # Joining again before both have compared the code is refused.
         early = await rig.dial()
         await early.send({"control": rig.session})
         assert await early.read(WITHIN) == {"refused": "unmatched"}, "neither has said it"
@@ -870,7 +839,6 @@ async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_aga
         await early.send({"control": rig.session})
         assert await early.read(WITHIN) == {"refused": "unmatched"}, "the guest has not said it"
 
-        # A stream before the offer is answered opens nothing either.
         stream = await rig.dial()
         await stream.send({"stream": 0, "session": rig.session})
         await _dropped(stream)
@@ -885,8 +853,6 @@ async def test_the_token_opens_the_joining_once_and_never_a_stream_or_a_join_aga
 @pytest.mark.integration
 @_needs_psk
 async def test_the_offer_waits_for_both_people_to_say_the_code_matches(tmp_path: Path) -> None:
-    """Nothing about the library is named until both have compared the code: the host's They
-    match alone sends nothing, and the guest's word releases it."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         control = await rig.join()
         await rig.sessions.answer_code(rig.id, True)
@@ -917,7 +883,6 @@ async def test_a_connection_holds_little_until_it_locks(
 
 
 async def _guess(rig: Any) -> dict[str, Any]:
-    """A joining that stops once it has the host's values: enough for a guess at the code."""
     conn = await rig.dial_joining()
     guest = GuestJoining(_device(), rig.started.token.secret, {})
     await conn.send(guest.opening())
@@ -930,8 +895,6 @@ async def _guess(rig: Any) -> dict[str, Any]:
 @pytest.mark.integration
 @_needs_psk
 async def test_a_token_tried_by_too_many_joinings_ends_the_swap(tmp_path: Path) -> None:
-    """Each joining that reached the host's values is a guess at the code. The eighth is still
-    answered, for a connection that drops half way; the ninth ends the swap with words."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         for _ in range(swap_handshake.JOININGS_MOST):
             assert "nonce" in await _guess(rig)
@@ -947,8 +910,6 @@ async def test_a_token_tried_by_too_many_joinings_ends_the_swap(tmp_path: Path) 
 @pytest.mark.integration
 @_needs_psk
 async def test_joinings_are_taken_one_at_a_time(tmp_path: Path) -> None:
-    """A second joining while one is under way is refused: two side by side would be two guesses
-    in the time of one. The first, taken, goes on to join."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         secret = rig.started.token.secret
         first = await rig.dial_joining()
@@ -972,8 +933,6 @@ async def test_joinings_are_taken_one_at_a_time(tmp_path: Path) -> None:
 async def test_a_device_is_remembered_only_once_both_people_said_the_code_matches(
     tmp_path: Path,
 ) -> None:
-    """Joined is not met: the token alone keeps nothing. This side's They match alone keeps
-    nothing either; the other's word as well keeps the device, by its id and nothing else."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         control = await rig.join()
         await rig.sessions.answer_code(rig.id, True)
@@ -987,11 +946,7 @@ async def test_a_device_is_remembered_only_once_both_people_said_the_code_matche
         ]
 
 
-# --- Swap again: a swap for one device ------------------------------------------------------------
-
-
 async def _join_as(rig: Any, me: Any) -> list[dict[str, Any]]:
-    """A whole joining as `me`, signed with its own key: every frame the host sent back."""
     conn = await rig.dial_joining()
     guest = GuestJoining(me, rig.started.token.secret, {})
     heard: list[dict[str, Any]] = []
@@ -1017,9 +972,6 @@ async def _join_as(rig: Any, me: Any) -> list[dict[str, Any]]:
 async def test_a_swap_for_one_device_refuses_another_before_anything_about_the_library(
     tmp_path: Path,
 ) -> None:
-    """Started for a device met before, the swap is joined by another, whose signature proves it
-    is another: the host refuses it after the check and before its last frame, so no session key,
-    no offer and no names go, and the other side hears only that the token was not taken."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         meant, other = _device(), _device()
         await rig.sessions.store.remember_partner(meant.id, "01KZEARLIERSWAP0000000001", 1)
@@ -1039,7 +991,6 @@ async def test_a_swap_for_one_device_refuses_another_before_anything_about_the_l
 @pytest.mark.integration
 @_needs_psk
 async def test_a_swap_for_a_forgotten_device_takes_it_no_more(tmp_path: Path) -> None:
-    """Forgetting the device while its swap waits takes the swap back from it too."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         meant = _device()
         await rig.sessions.store.remember_partner(meant.id, "01KZEARLIERSWAP0000000001", 1)
@@ -1063,18 +1014,12 @@ async def test_a_swap_for_one_device_is_joined_by_that_device(tmp_path: Path) ->
         assert rig.live.joined is not None and rig.live.joined.peer.device == meant.id
 
 
-# --- connections that name nothing the session has ------------------------------------------------
-
-
 @pytest.mark.integration
 @_needs_psk
 @pytest.mark.parametrize("first", ["a chunk", "no known word", "another session's control"])
 async def test_a_connection_under_the_sessions_key_naming_nothing_it_has_is_dropped(
     tmp_path: Path, first: str
 ) -> None:
-    """Past the code a connection may carry chunks, so one that opens with a chunk, with a word
-    no Sift sends first, or with a control for another session, is closed unanswered, and the
-    session it reached goes on."""
     async with _host_rig(tmp_path, {"a": b"a file"}) as rig:
         await rig.join()
         await rig.offer()
@@ -1095,8 +1040,6 @@ async def test_a_connection_under_the_sessions_key_naming_nothing_it_has_is_drop
 async def test_a_joining_locked_before_the_token_was_used_is_refused_once_it_speaks(
     tmp_path: Path,
 ) -> None:
-    """A connection that locked with the token's secret while it was still good, and only says
-    its opening once another has joined, is told the token is used and joins nothing."""
     async with _host_rig(tmp_path) as rig:
         early = await rig.dial_joining()
         await rig.join()
@@ -1112,8 +1055,6 @@ async def test_a_joining_locked_before_the_token_was_used_is_refused_once_it_spe
 async def test_a_token_that_leaks_after_the_joining_opens_nothing_while_the_swap_is_cut_off(
     tmp_path: Path,
 ) -> None:
-    """Cut off, the host waits for the device that joined, by the session's key. The token's
-    secret was spent at the joining: another device holding the token cannot lock a connection."""
     async with _host_rig(tmp_path) as rig:
         control = await rig.join()
         assert rig.pinger is not None
@@ -1132,8 +1073,6 @@ async def test_a_token_that_leaks_after_the_joining_opens_nothing_while_the_swap
 
 
 class _Opened(Conn):
-    """A connection that takes chunks from its first frame, as no joining connection does."""
-
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, **_: Any):
         super().__init__(reader, writer, small=False)
 
@@ -1143,8 +1082,6 @@ class _Opened(Conn):
 async def test_a_chunk_in_the_joining_exchange_is_refused_past_the_frame_layer_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The frame layer refuses a chunk before the code; should it ever let one through, the
-    joining exchange still drops the connection, the guess is counted and the token holds."""
     monkeypatch.setattr(swap_host, "Conn", _Opened)
     async with _host_rig(tmp_path) as rig:
         conn = await rig.dial_joining()

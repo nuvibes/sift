@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stash-boxes: the stash-boxes Sift can ask about a person, a site or a file.
-
-Their own name, used literally. There are three Sift is known to work with (StashDB, FansDB and
-PMVStash), and they are named individually wherever they are listed. There is no invented
-collective noun for them anywhere in the interface.
-
-What this feature owns: the list of configured boxes, the sealed key for each, the per-instance
-cache of what they have said, and the one adapter that speaks to them. What it deliberately does
-not own: any decision about what to do with an answer. Nothing here writes to the library.
-"""
 
 from __future__ import annotations
 
@@ -54,10 +44,6 @@ from sift.slices.stash_boxes.settings import (
 )
 from sift.slices.stash_boxes.studios import CreatorStudios
 
-#: Looking up new files on the stash-boxes, as a task: the sweep the fingerprints ask for once they
-#: are ready, and Run now (Auto-enrich over the whole library). Works only while enriching is on.
-#: Only when pressed until somebody chooses otherwise: every lookup sends fingerprints to a service
-#: somebody else runs, so the first one is a person's decision.
 register_schedule(
     ScheduledTask(
         id="enrichment",

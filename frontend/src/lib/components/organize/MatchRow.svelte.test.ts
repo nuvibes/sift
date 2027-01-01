@@ -1,15 +1,3 @@
-/* One stash-box's claim about one file, and everything applying it would change.
- *
- * This row is the safety story of the whole feature: it is what lets somebody agree to a page of
- * matches without it being a leap of faith, because every field that would be saved is named with
- * what is already there beside it. Two surfaces draw it (the pile under Organize and the chooser
- * on one file's menu) so a claim it states wrongly is stated wrongly twice.
- *
- * What is held here is the part that decides an outcome: which side of a disagreement survives a
- * press, that keeping neither is not reachable, and that a field which cannot hold two values never
- * offers to keep both. The drawing is checked only where it says something a person acts on.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -19,8 +7,6 @@ const mocks = vi.hoisted(() => ({
 	labels: [] as { subject: string; key: string; label: string }[]
 }));
 
-/* The registry, stood in for by a real one whose single request is replaced. `one()` reads through
-   `of()`, so replacing the one method covers the label lookup this row makes. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -99,7 +85,6 @@ function draw(props: Record<string, unknown>): void {
 	flushSync();
 }
 
-/** A control by the start of its accessible name, which is where these carry their meaning. */
 function named(startsWith: string): HTMLButtonElement {
 	const found = [...host.querySelectorAll('button')].find((one) =>
 		(one.getAttribute('aria-label') ?? '').startsWith(startsWith)
@@ -125,7 +110,6 @@ const conflict = (over: Partial<FieldChange> = {}): FieldChange => ({
 });
 
 it('names the field by its label in the registry rather than by its key', () => {
-	// The key is a column name. A row stating consequences in column names is a row nobody reads.
 	mocks.labels = [{ subject: 'asset', key: 'title', label: 'Title' }];
 
 	draw({ match: match() });
@@ -134,14 +118,12 @@ it('names the field by its label in the registry rather than by its key', () => 
 });
 
 it('falls back to the key when the registry has no label for it', () => {
-	// An older client meeting a newer server. A blank field name is worse than an ugly one.
 	draw({ match: match() });
 
 	expect(host.textContent).toContain('title');
 });
 
 it('says the row would change nothing when it carries no changes', () => {
-	// An empty list of changes and a row that failed to load look identical without this.
 	draw({ match: match({ changes: [] }) });
 
 	expect(host.textContent).toContain("This match doesn't have any new details for your file");
@@ -164,8 +146,6 @@ it('labels the tick to include a row that is already out', () => {
 });
 
 it('says how sure Sift is, in words that separate an exact hash from a lookalike', () => {
-	// An exact fingerprint means somebody uploaded this same file. A perceptual match means it
-	// looks the same, which is a different claim and must not read as the first one.
 	draw({ match: match({ grade: 'certain' }) });
 	expect(host.textContent).toContain('Exact fingerprint');
 
@@ -186,7 +166,6 @@ it('separates a lookalike whose length was never checked from one that agrees', 
 });
 
 it('draws an absent value as a word rather than as an empty space', () => {
-	// `nothing` is a statement. A blank is indistinguishable from a value that failed to arrive.
 	draw({
 		match: match({
 			changes: [
@@ -243,8 +222,6 @@ it('says a username as its handle on its Site, never as a printed object', () =>
 });
 
 it('leaves a disagreement alone, and says so, where nothing can answer it', () => {
-	// The pile passes no `onanswer` on a surface that cannot settle one. Drawing the presses there
-	// would offer a decision that goes nowhere.
 	draw({ match: match({ changes: [conflict()] }), onanswer: undefined });
 
 	expect(host.textContent).toContain('not changed, because the two values are different');
@@ -267,9 +244,6 @@ it('starts on what is already here, because keeping your own is the default', ()
 });
 
 it('swaps outright, because a conflict is always a field that holds ONE value', () => {
-	// There is no "keep both" and there never could be: a field holding many is merged without
-	// anybody being asked, so it is never among the conflicts. Offering it here would promise a
-	// write the server refuses, and would put "1990, 1991" where one date goes.
 	draw({ match: match({ changes: [conflict()] }) });
 
 	named('Use 1991').click();
@@ -279,8 +253,6 @@ it('swaps outright, because a conflict is always a field that holds ONE value', 
 });
 
 it('says nothing when the side already kept is pressed', () => {
-	// Keeping neither is not an answer, and re-choosing what is already chosen is not a change:
-	// keeping your own is the default and sends nothing at all.
 	draw({
 		match: match({ changes: [conflict()] }),
 		answers: { released_on: 'mine' as Answer }
@@ -316,20 +288,12 @@ it('answers each field on its own, so one disagreement does not settle another',
 });
 
 it('addresses the still with the token the row carries, so it may be kept', () => {
-	/*
-	 * Without it every picture on this pile is asked about again on every visit: a bare address
-	 * names no particular picture, so the server refuses it the week-long promise and the browser
-	 * has to check. The token comes down with the row (one read for the page, in the route) and
-	 * all this file has to do is put it on the end. `MatchView.art`.
-	 */
 	draw({ match: match({ art: 'abc123' }) });
 
 	expect(host.querySelector('img')?.getAttribute('src')).toBe('/api/assets/a-1/thumb?v=abc123');
 });
 
 it('leaves it bare where nothing is known about the pictures yet', () => {
-	// Which is a slower row and never a wrong one: a token invented before there is a picture to
-	// name would pin an empty frame in somebody's browser for a week.
 	draw({ match: match({ art: null }) });
 
 	expect(host.querySelector('img')?.getAttribute('src')).toBe('/api/assets/a-1/thumb');

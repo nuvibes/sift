@@ -1,7 +1,3 @@
-/*
- * Deciding about face groups from their cards and from the bar: discarding one, deleting its faces,
- * restoring a discarded one, and what is said when any of it fails.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, tick } from 'svelte';
 
@@ -116,7 +112,6 @@ async function fromCardMenu(row: string) {
 	await settle();
 }
 
-/** A verb of the menu a right-click on the group's card opens, picking the other groups first. */
 async function rightClicked(row: string, at = 0) {
 	const card = host.querySelectorAll('a.faces')[at];
 	card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -265,7 +260,6 @@ describe('a group of more faces than its card holds', () => {
 		await confirm('Delete');
 
 		expect(pileTrackIds).toHaveBeenCalledWith('pile-1');
-		// The server takes 500 faces a request.
 		expect(removeFaces.mock.calls).toEqual([[all.slice(0, 500)], [all.slice(500)]]);
 		expect(decided).toHaveBeenCalledTimes(1);
 	});

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One file's crops put through the two models, with the models stood in for.
-
-No model ships with Sift, so nothing here runs one. What is checked is everything the read decides
-around them: where the finder's answer is cut out of the crop, which cuts are too small to be worth
-reading, that the reader is only loaded when there is something to read, that a strip read as
-nothing is not a line, and that the picture work runs as steps in the step pool and only the
-models in the model process, none of it in the server.
-"""
 
 from __future__ import annotations
 
@@ -27,9 +19,6 @@ pytestmark = [pytest.mark.anyio]
 
 
 class Models:
-    """The model process with models answering arrays a test chose, and the step pool running its
-    steps here; both count what they were asked."""
-
     def __init__(self, finder: np.ndarray, spoken: np.ndarray | None = None) -> None:
         self._finder = finder
         self._spoken = spoken
@@ -62,8 +51,6 @@ class Models:
 
 
 class Pool:
-    """The step pool, running each step here through the same codec."""
-
     def __init__(self) -> None:
         self.steps: list[tuple[steps.Step, Any, Any]] = []
         self.made: list[Any] = []
@@ -95,7 +82,6 @@ def _reader(settings: Settings, models: Models, pool: Any = None) -> Reader:
 
 
 def _spoken(*words: str) -> np.ndarray:
-    """The reader's answer for one strip per word: one position per letter, sure of each."""
     positions = max(len(word) for word in words) or 1
     scores = np.zeros((len(words), positions, len(spoken.SYMBOLS)), np.float32)
     for row, word in enumerate(words):
@@ -113,7 +99,6 @@ def _two_lines() -> np.ndarray:
 
 
 def _stacked(*crops: tuple[str, int, int]) -> Stacked:
-    """Crops of one grey, stacked top down and padded right, as the decoder hands them over."""
     widest = max(width for _, width, _ in crops)
     frame = np.zeros((sum(height for _, _, height in crops), widest, 3), np.uint8)
     at = 0
@@ -124,8 +109,6 @@ def _stacked(*crops: tuple[str, int, int]) -> Stacked:
 
 
 async def test_every_line_found_in_a_files_crops_is_read_in_one_batch(settings: Settings) -> None:
-    """Both strips of the band go to the reader together, and a strip it read as nothing at all is
-    not a line of text."""
     models = Models(_two_lines(), _spoken("abc", ""))
 
     lines = await _reader(settings, models).read_frame(_stacked(("band", 200, 64)))
@@ -138,8 +121,6 @@ async def test_every_line_found_in_a_files_crops_is_read_in_one_batch(settings: 
 async def test_a_strip_that_shrinks_to_a_few_pixels_in_its_crop_is_not_read(
     settings: Settings,
 ) -> None:
-    """Below a few pixels the reader's own downsampling leaves it nothing, and it answers with an
-    empty line, so the cut is dropped before it costs a place in the batch."""
     models = Models(_two_lines(), _spoken("abc", "de"))
 
     lines = await _reader(settings, models).read_frame(
@@ -151,7 +132,6 @@ async def test_a_strip_that_shrinks_to_a_few_pixels_in_its_crop_is_not_read(
 
 
 async def test_crops_holding_no_text_never_load_the_reader(settings: Settings) -> None:
-    """The reader is the larger of the two files, and much of a library carries no mark."""
     models = Models(np.zeros((64, 200), np.float32))
 
     assert await _reader(settings, models).read_frame(_stacked(("band", 200, 64))) == []
@@ -167,9 +147,6 @@ async def test_a_frame_that_could_not_be_read_asks_nothing_at_all(settings: Sett
 async def test_the_picture_work_runs_in_the_pool_and_only_the_models_in_the_model_process(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The server hands the frame and its crops' places to the pool, the finder's inputs to the
-    model process, its maps back to the pool and the batch to the model process, and does none of
-    the picture work itself: a request being answered shares nothing with it."""
     from sift.slices.watermarks import read
 
     def refused(*_: Any, **__: Any) -> Any:
@@ -184,7 +161,6 @@ async def test_the_picture_work_runs_in_the_pool_and_only_the_models_in_the_mode
 
     class Canned(Pool):
         def run(self, step: steps.Step, picture: Any, params: Any) -> dict[str, Any]:
-            # Blocks are let go once the frame is read, so what they held is copied here.
             maps = [one.array.copy() for one in params.get("answers", [])]
             self.steps.append((step, picture, {**params, "answers": maps}))
             if step == reader.FINDER_INPUTS:
@@ -208,7 +184,6 @@ async def test_the_picture_work_runs_in_the_pool_and_only_the_models_in_the_mode
 async def test_every_block_is_let_go_once_the_frame_is_read(settings: Settings) -> None:
     models, pool = Models(_two_lines(), _spoken("abc", "")), Pool()
     await _reader(settings, models, pool).read_frame(_stacked(("band", 200, 64)))
-    # The finder's input and the reader's batch, the finder's map, and the frame itself.
     assert len(pool.made) == 2 and len(models.made) == 1
     assert all(one.released for one in [*pool.made, *models.made])
     assert pool.steps[0][1].released
@@ -234,7 +209,6 @@ async def test_a_reader_asks_the_shared_step_pool_by_default(settings: Settings)
 
 @pytest.mark.parametrize("step", [reader.FINDER_INPUTS, reader.READER_INPUT])
 def test_each_step_names_a_function_the_pool_can_import(step: steps.Step) -> None:
-    """The server holds only a step's name; a typo would fail every file in the pool."""
     assert callable(getattr(importlib.import_module(step.module), step.function))
 
 
@@ -246,7 +220,6 @@ def test_a_step_refuses_anything_but_a_decoded_frame() -> None:
 def test_the_models_count_as_installed_only_when_both_files_are_on_disk(
     settings: Settings,
 ) -> None:
-    """Existence only: whether they are the RIGHT files is what loading one checks."""
     reader = Reader(settings, _hardware())
     store = weights.store(settings)
     finder, second = weights.working_set()
@@ -269,8 +242,6 @@ def test_the_device_stopping_and_switching_off_are_the_runtimes(settings: Settin
 
 
 def test_a_new_reader_is_driven_in_a_process_of_its_own(settings: Settings) -> None:
-    """A device that dies poisons the process it was loaded in, so the one serving the library must
-    not be it. Constructing one loads nothing and starts nothing."""
     from sift.kernel.ml.child import ChildRunner
 
     reader = Reader(settings, _hardware(), device="cpu")

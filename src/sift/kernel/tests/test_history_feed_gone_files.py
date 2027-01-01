@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folded line walked from its acts names no file that was in an admin's Hidden as it left."""
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ async def test_a_walked_line_of_counted_presses_leaves_out_a_gone_file_that_was_
         (line,), _total = await presses_recent(temp_db, admin_now)
         return line.folded, {one.id for one in line.subjects}, line.subject_counts.get("asset")
 
-    # From the stored totals, then with the press not summed yet, which is walked.
     for whole in (1, 0):
         await temp_db.execute("UPDATE workbench_press_totals SET whole = ?", (whole,))
         admin_now = admin

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's search by meaning, the model's files OR the words', answered from their own word
-list: the same page and total as the words matched in place, without a walk of every file they
-see for each search."""
 
 from __future__ import annotations
 
@@ -36,7 +33,6 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-#: The guest's own text walk, which a list stands in for.
 _WALKED_WORDS = "assets_fts_rows"
 
 
@@ -77,8 +73,6 @@ class Library:
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> Library:
-    """One shared file for each of two words, forty kept files holding the first, files the guest
-    is shown that hold neither, and the model's files: three of theirs and one kept."""
     root_id = new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -94,7 +88,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> Libr
 
 
 def _by_meaning(words: str, near: Sequence[str]) -> AssetFilter:
-    """The words as a search by meaning writes them: the model's files, or the words'."""
     halves = (("text_match", fts_match), ("text_contains", fts_contains))
     text = AllOf(tuple(Where(key) for key, half in halves if half(words) is not None))
     named = Where("assets", tuple(near))
@@ -108,7 +101,6 @@ def _by_meaning(words: str, near: Sequence[str]) -> AssetFilter:
 async def _page(
     db: Database, viewer: Viewer, asked: AssetFilter, sort: str, *, listed: bool
 ) -> tuple[int, list[str], int, int, list[str]]:
-    """The steps of a page and its total, the page's ids, total and bytes, and every statement."""
     counted = Counted(db.path)
     reads = FileReads(cast(Any, counted), cast(Any, None))
     try:
@@ -127,7 +119,6 @@ async def _page(
 def test_the_words_beside_the_models_files_are_one_list() -> None:
     asked = _by_meaning("zqxv ab", ["x"])
     assert words_of(asked) == ("zqxv ab", ("text_contains", "text_match"))
-    # Words asked in two places, or beside something else on their side, stay where they are.
     twice = AssetFilter(where=AllOf((Where("text_match"), asked.where)), text="zqxv ab")
     beside = AssetFilter(
         where=AnyOf((Where("assets", ("x",)), AllOf((Where("text_match"), Where("rated"))))),
@@ -146,7 +137,6 @@ async def test_a_guest_is_shown_the_same_page_from_their_list(
         temp_db, actors.guest, asked, sort, listed=False
     )
     assert (ids, total, size) == (before, total_before, size_before)
-    # The shared match and the model's three files they are shown; never the kept one.
     assert total == 4
     assert not any(_WALKED_WORDS in text for text in texts)
     assert any(_WALKED_WORDS in text for text in walked)
@@ -156,8 +146,6 @@ async def test_a_guest_is_shown_the_same_page_from_their_list(
 async def test_a_condition_beside_the_words_still_holds_for_the_models_files(
     actors: Actors, library: Library, temp_db: Database, left_out: bool
 ) -> None:
-    """The list holds the words' files that pass a tag beside them; the tag, asked for or left
-    out, stays where it is asked, so the model's files are held to it too."""
     tag_id = new_id()
     await temp_db.execute(
         "INSERT INTO tags (id, name, created_at) VALUES (?, 'harbour', ?)", (tag_id, _EPOCH)
@@ -181,9 +169,6 @@ async def test_a_condition_beside_the_words_still_holds_for_the_models_files(
 async def test_a_guests_search_by_meaning_costs_no_walk_of_every_file_per_search(
     actors: Actors, library: Library, temp_db: Database
 ) -> None:
-    """Nine times the files they are shown adds under a quarter of what the words matched in place
-    cost for each one; and words the guest holds as few of cost what words held by many kept
-    files cost."""
     asked = _by_meaning("zqxv", library.near)
     small = await _page(temp_db, actors.guest, asked, SIMILARITY, listed=True)
     in_place = await _page(temp_db, actors.guest, asked, SIMILARITY, listed=False)
@@ -200,8 +185,6 @@ async def test_a_guests_search_by_meaning_costs_no_walk_of_every_file_per_search
 
 
 class _Model:
-    """A model naming the guest's files first, then ids of nothing, as many as it is asked."""
-
     def __init__(self, near: Sequence[str]) -> None:
         self._near = list(near)
 
@@ -215,9 +198,7 @@ class _Model:
 async def test_the_reach_of_a_search_by_meaning_reads_the_guests_list_once(
     actors: Actors, library: Library, temp_db: Database
 ) -> None:
-    """Every step of the widening counts its reach off one list, matched on the first."""
     counted = Counted(temp_db.path)
-    # The whole repository, as the compiler is given: it asks more of it than the reads of files.
     reads = Repository(cast(Any, counted), cast(Any, None))
     try:
         compiler = FilterCompiler(cast(Any, reads), semantic=cast(Any, _Model(library.near)))
@@ -239,7 +220,6 @@ async def test_the_reach_of_a_search_by_meaning_reads_the_guests_list_once(
 async def test_a_search_under_a_person_a_guest_is_shown_nothing_of_reaches_no_file(
     actors: Actors, library: Library, temp_db: Database
 ) -> None:
-    """She is on a kept file alone: the guest's reach is none, and the admin's is that file."""
     person = new_id()
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at)"

@@ -1,10 +1,3 @@
-/* The row a settings pane is made of: where its foot line stands.
- *
- * A wide row's control column is 26rem, so its name's column is narrower than the reading measure
- * on most windows, and a stage line on Importing would wrap narrower than the lines beside it. The foot
- * of a wide row takes a line of the row's own under both columns; every other row keeps its foot
- * under the help. Read from the compiled rules as well as the markup.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -94,14 +87,11 @@ it("draws the fold after the control, so Tab reaches the row's own control first
 	const stops = [...row.querySelectorAll('.control button, summary')].map((one) => one.tagName);
 	expect(stops).toEqual(['BUTTON', 'SUMMARY']);
 	applyStyles(source, row);
-	// Beside the name and the fold, and level with the name's line rather than with both.
 	expect(getComputedStyle(row.querySelector('.control')!).gridArea).toBe('1 / 2 / span 2');
 	expect(getComputedStyle(row).alignItems).toBe('start');
 });
 
 describe('the name', () => {
-	/* A wide row's foot is a line of the row's own, so a name with no help stands alone in its
-	   column, and must not sit at the top of the control beside it, half a line above its middle. */
 	it('stands level with its control when nothing is under it, foot or not', () => {
 		const row = draw(true, '');
 		applyStyles(source, row);
@@ -123,10 +113,6 @@ describe('the name', () => {
 	});
 
 	it('gives a field beside its press what the press leaves, so the press stays on the line', () => {
-		// The box in a column fills it (TextInput says so), so without this rule the press would wrap
-		// under the box on the left, the one place a control never ends. Read as written: the
-		// rule is scoped to the beside-field row and reaches only the box standing directly in
-		// its control column.
 		expect(source).toMatch(
 			/\.row\.beside-field \.control > :global\(\.text-input\) \{[^}]*flex: 1 1 0;/
 		);
@@ -134,10 +120,6 @@ describe('the name', () => {
 	});
 });
 
-/*
- * A group of choices (a picker's rows: how a record is drawn, which units) separates its rows by
- * space: no line between them. Anywhere else the lower of two rows draws the line between them.
- */
 describe('the line between two rows', () => {
 	const mounted: Record<string, unknown>[] = [];
 	afterEach(() => {

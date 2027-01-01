@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The address of a row's own picture. */
 import { expect, it } from 'vitest';
 import { rowStillUrl } from './art';
 

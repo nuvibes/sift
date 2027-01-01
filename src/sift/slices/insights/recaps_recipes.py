@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap's recipes: the figures each card is built from, read once when the recap is made, and
-the cards each kind of recap holds in the order they are read. See `recaps` for the design.
-"""
 
 from __future__ import annotations
 
@@ -48,7 +45,6 @@ from sift.slices.insights.recaps_periods import (
 )
 from sift.slices.insights.recaps_voice import USUAL_WEEKS
 
-#: The most cards a deck holds, the closing card among them: a year read in a few minutes.
 DECK_MOST = 18
 
 
@@ -75,8 +71,6 @@ _WEEK_DECK = (
 )
 
 
-#: EACH KIND'S DECK, in the order it is read; a card with nothing to say is left out. A day is the
-#: day's few; a year is paced figure, content, surprise, figure, and closes on its summary.
 DECKS: Mapping[PeriodKind, tuple[str, ...]] = {
     PeriodKind.DAY: (
         "headline",
@@ -126,7 +120,6 @@ DECKS: Mapping[PeriodKind, tuple[str, ...]] = {
 }
 
 
-#: Every metric a period's cards read.
 _READS = frozenset(
     {
         "viewed_ms",
@@ -162,9 +155,6 @@ _READS = frozenset(
 )
 
 
-#: The counts of FILES whose period figure is the number of files their per-file metric names,
-#: each file once (the page's `Book.files`): the daily count summed over a week read one file rated
-#: on three days as three files rated.
 FILES_COUNTED: Mapping[str, str] = {"rated": "rated:file", "starred": "starred:file"}
 
 
@@ -173,13 +163,9 @@ _DAY = attrgetter("day")
 
 @dataclass(frozen=True, slots=True)
 class _Totals:
-    """A span of rows added up by (metric, key), whole and hidden, readable for any sub-span."""
-
-    #: In the order of their days, so a sub-span is sought and costs its own rows.
     rows: tuple[store.DayRow, ...]
 
     def between(self, low: str, high: str) -> tuple[store.DayRow, ...]:
-        """The rows of these days, both ends in."""
         start = bisect_left(self.rows, low, key=_DAY)
         return self.rows[start : bisect_right(self.rows, high, lo=start, key=_DAY)]
 
@@ -212,9 +198,6 @@ def _whole(totals: Mapping[tuple[str, str], tuple[int, int]], metric: str, key: 
     return totals.get((metric, key), (0, 0))[0]
 
 
-#: The day the User's viewing was first recorded: whether a period before a recap's was recorded
-#: WHOLE is whether it began on or after this. The primary key is (user, day, ...), so this is a
-#: seek to the User's first day and a walk to its first `sittings` row.
 _FIRST_VIEWED = (
     "SELECT MIN(day) AS first FROM insight_days WHERE user_id = ? AND metric = 'sittings'"
 )
@@ -238,7 +221,6 @@ _TAG_NAMES = "SELECT id, name FROM tags WHERE id IN (?*)"
 _SONG_NAMES = "SELECT id, name FROM songs WHERE id IN (?*)"
 
 
-#: How many people the top-five card names, and how many files the mosaic draws.
 TOP_FIVE = 5
 MOSAIC = 5
 
@@ -258,9 +240,6 @@ async def _top(
     names_of: str,
     most: int = 1,
 ) -> list[NamedThing]:
-    """The `most` things with the most WHOLE time in the period, among those that still exist.
-    Chosen once, here, over everything: whether the reader may be told about them is decided when
-    the recap is drawn."""
     ranked = sorted(
         ((whole, key) for (asked, key), (whole, _) in totals.items() if asked == metric and whole),
         key=lambda pair: (-pair[0], pair[1]),
@@ -283,20 +262,12 @@ def _sources(
     }
 
 
-#: A period's rows added up by (metric, key): whole, and the part from hidden things.
 Totals = Mapping[tuple[str, str], tuple[int, int]]
 
 
 async def build(
     database: Database, user_id: str, period: Period, *, today: date, floor: bool = True
 ) -> list[KeptCard] | None:
-    """The cards of one User's recap of one period, or None where the period is below the floor.
-
-    Every figure is WHOLE: this is what happened, counted over everything the User could see. The
-    card is said once here, for the record, and said again from its recipe whenever it is drawn.
-    `floor=False` is a recap made again after a correction: it exists, so it is said over what the
-    corrected days hold however few.
-    """
     before, (usual_first, _) = period.previous(), _usual_window(period)
     rows = await _totals(database, user_id, min(before.first, usual_first), period.last, _READS)
     totals = rows.of(period.first, period.last)
@@ -320,15 +291,12 @@ async def build(
     return _cards(recipes, period, today, accent_of=_most_viewed_file(recipes))
 
 
-#: What the cover and the comparison read: the board's live tiles (`live_cards`).
 _LIVE_READS = frozenset({"viewed_ms", "viewed_ms:kind", "sittings"})
 
 
 async def live_cards(
     database: Database, user_id: str, period: Period, *, today: date
 ) -> list[KeptCard]:
-    """The cover and the comparison of a period as the board shows it, over its days so far
-    (`store.rows` counts today's as it goes), from the recipes its recap is made from."""
     before, (usual_first, _) = period.previous(), _usual_window(period)
     first_day = min(before.first, usual_first)
     rows = await _totals(database, user_id, first_day, period.last, _LIVE_READS)
@@ -342,7 +310,6 @@ async def live_cards(
 
 
 def _most_viewed_file(recipes: Mapping[str, Recipe]) -> str | None:
-    """The period's most-viewed file, which the cards take their colour from."""
     for kind in ("top_file", "mosaic"):
         recipe = recipes.get(kind)
         if recipe is not None and recipe.named:
@@ -351,7 +318,6 @@ def _most_viewed_file(recipes: Mapping[str, Recipe]) -> str | None:
 
 
 def _figure_recipes(totals: Totals) -> dict[str, Recipe]:
-    """The cards read from the period's figures alone."""
     return {
         "headline": Recipe(
             sources=_sources(
@@ -389,8 +355,6 @@ def _figure_recipes(totals: Totals) -> dict[str, Recipe]:
                 totals, [("theater_files", key) for key in _keys(totals, "theater_files")]
             )
         ),
-        # The closing card says nothing with a figure, and it is the one card every recap has: the
-        # period's sittings ride in its recipe, which is what a locked reader's floor is read from.
         "closing": Recipe(sources=_sources(totals, [("sittings", "")])),
     }
 
@@ -401,8 +365,6 @@ async def _first_viewed(database: Database, user_id: str) -> str | None:
 
 
 def _compared_recipe(first: str | None, rows: _Totals, period: Period, totals: Totals) -> Recipe:
-    """What the period is compared with: the period before, recorded whole and past the floor, or
-    for a day the usual day over the days recorded before it, enough of them."""
     now = _sources(totals, [("viewed_ms", "")])
     if period.kind is PeriodKind.DAY:
         usual_first, usual_last = _usual_window(period)
@@ -434,7 +396,6 @@ def _compared_recipe(first: str | None, rows: _Totals, period: Period, totals: T
 async def _named_recipes(
     database: Database, totals: Totals
 ) -> tuple[dict[str, Recipe], NamedThing | None]:
-    """The cards that crown a person, the top five, a Site, a tag and a song, and the top person."""
     people = await _top(database, totals, "viewed_ms:person", "person", _PEOPLE_NAMES, TOP_FIVE)
     out: dict[str, Recipe] = {}
     if len(people) > 1:
@@ -455,7 +416,6 @@ async def _named_recipes(
     return out, people[0] if people else None
 
 
-#: The figures each card's voice compares with the reader's own usual (`recaps_voice.usual`).
 _USUAL_OF: Mapping[str, tuple[tuple[str, str], ...]] = {
     "theater": (("viewed_ms:kind", statements.THEATER),),
     "sift_did": (("files_added", ""),),
@@ -465,9 +425,6 @@ _USUAL_OF: Mapping[str, tuple[tuple[str, str], ...]] = {
 def _with_usual(
     recipes: dict[str, Recipe], rows: _Totals, period: Period, first: str | None
 ) -> None:
-    """Adds what the cards' voices read beside their own figures: everything viewed under a card
-    that crowns one thing, and where the period may be compared, the reader's usual: a day's same
-    weekday over the weeks before it, a longer period's period before."""
     totals = rows.of(period.first, period.last)
     for card in ("top_person", "top_site", "top_tag", "top_song"):
         if card in recipes:
@@ -504,8 +461,6 @@ def _with_usual(
 def _cards(
     recipes: Mapping[str, Recipe], period: Period, today: date, *, accent_of: str | None = None
 ) -> list[KeptCard]:
-    """The cards the recipes say, in the kind's order, past the most a deck holds the last cards
-    before the closing one left out."""
     cards: list[KeptCard] = []
     for kind in DECKS[period.kind]:
         recipe = recipes.get(kind)
@@ -530,7 +485,6 @@ def _keys(totals: Mapping[tuple[str, str], tuple[int, int]], metric: str) -> lis
 
 
 def _ranked(totals: Mapping[tuple[str, str], tuple[int, int]], metric: str) -> list[str]:
-    """A metric's keys, the largest whole figure first, the smallest key on a tie."""
     found = [
         (whole, key) for (asked, key), (whole, _) in totals.items() if asked == metric and whole
     ]
@@ -538,8 +492,6 @@ def _ranked(totals: Mapping[tuple[str, str], tuple[int, int]], metric: str) -> l
 
 
 def _session_recipe(totals: Mapping[tuple[str, str], tuple[int, int]]) -> Recipe:
-    """The longest session of the period (its span summed over the days it ran across) and its
-    pages."""
     longest = _ranked(totals, "session_ms:session")[:1]
     wanted = [("session_ms:session", key) for key in longest]
     return Recipe(
@@ -548,8 +500,6 @@ def _session_recipe(totals: Mapping[tuple[str, str], tuple[int, int]]) -> Recipe
 
 
 async def _names_shown(database: Database, user_id: str, files: Iterable[str]) -> dict[str, str]:
-    """The names of these files, less any taken back from the reader. One in Hidden keeps its
-    name here: the card's own sources decide whether it is drawn."""
     seen = await store.shown_files(database.fetch_all, user_id, files, hidden_too=True)
     rows = await arrivals.file_names(database.fetch_all, sorted(seen))
     return {str(row["id"]): str(row["name"]) for row in rows}
@@ -562,14 +512,9 @@ async def _file_recipes(
     period: Period,
     totals: Mapping[tuple[str, str], tuple[int, int]],
 ) -> dict[str, Recipe]:
-    """The cards that name a file: the most viewed, a new favorite, the one come back to after
-    the longest time, and the first and last of the period. A file is named as it was called when
-    the recap was made, and only one still in the library: the first of each ranking that is."""
     ranked = {kind: _ranked(totals, metric)[:20] for kind, metric in _FILE_CARDS.items()}
     low, high = period.first.isoformat(), period.last.isoformat()
     inside = [row for row in rows.rows if low <= row.day <= high]
-    # The first and last moments, a couple of each, so a reader who may not be told of one is
-    # told of the next (`_first_last`).
     firsts = sorted((row.whole, row.key) for row in inside if row.metric == "first_file")
     lasts = sorted(
         ((row.whole, row.key) for row in inside if row.metric == "last_file"), reverse=True
@@ -606,13 +551,11 @@ async def _file_recipes(
     return out
 
 
-#: A Saved Layout's stored grid and how many cells it has, the reader's own only.
 _WALL_OF = (
     "SELECT a.shape, (SELECT COUNT(*) FROM theater_cells c WHERE c.arrangement_id = a.id) AS cells"
     " FROM theater_arrangements a WHERE a.id = ? AND a.user_id = ?"
 )
 
-#: The files a Saved Layout showed in a span, the most played first, at most one a cell.
 _WALL_FILES = (
     "SELECT p.asset_id AS asset, COUNT(*) AS plays FROM plays p"
     " JOIN theater_sessions t ON t.user_id = p.user_id AND t.session = p.theater_session"
@@ -621,14 +564,10 @@ _WALL_FILES = (
     " GROUP BY p.asset_id ORDER BY plays DESC, p.asset_id LIMIT ?"
 )
 
-#: The most cells a wall has (Theater's own ceiling).
 WALL_MOST = 9
 
 
 def wall_of(stored: object, cells: int) -> Wall | None:
-    """A wall's grid from its stored shape (`{"rows", "cols", "slots": [{"row", "col", "row_span",
-    "col_span"}]}`, as Theater writes it), or an even grid of its cells where it has none or it does
-    not read. None for a wall of no cells."""
     try:
         held = json.loads(stored) if isinstance(stored, str) else None
         wall = Wall.model_validate(held) if isinstance(held, dict) else None
@@ -652,9 +591,6 @@ def wall_of(stored: object, cells: int) -> Wall | None:
 async def _wall_recipe(
     database: Database, user_id: str, period: Period, totals: Totals, recipe: Recipe
 ) -> Recipe:
-    """The Theater files card with the period's most-used Saved Layout: its grid, and a file it
-    showed for each cell, each named by the source its views are kept under so the vault decides
-    it as it decides any file a card names. The card as it was where no Saved Layout was used."""
     used = [key for key in _ranked(totals, "theater_files") if key]
     found = await database.fetch_one(_WALL_OF, (used[0], user_id)) if used else None
     wall = None if found is None else wall_of(found["shape"], int(found["cells"]))
@@ -676,7 +612,6 @@ async def _wall_recipe(
     )
 
 
-#: The cards that crown one file, and the per-file metric each ranks by.
 _FILE_CARDS: Mapping[str, str] = {
     "top_file": "sittings:file",
     "new_favourite": "new_favourites:file",
@@ -685,7 +620,6 @@ _FILE_CARDS: Mapping[str, str] = {
 
 
 def _distinct(moments: Sequence[tuple[int, str]], most: int = 2) -> list[tuple[int, str]]:
-    """The first `most` moments of different files, in the order given."""
     out: list[tuple[int, str]] = []
     for at, key in moments:
         if key not in {one for _, one in out}:
@@ -698,8 +632,6 @@ def _distinct_named(keys: Sequence[str], names: Mapping[str, str]) -> list[Named
 
 
 def _together_recipe(rows: _Totals, period: Period, person: NamedThing | None) -> Recipe | None:
-    """The strongest pair of measures that rose and fell together over a month's days or a
-    year's weeks, with the whole of each measure kept beside it (`_alongside`)."""
     if period.kind not in _TOGETHER_OVER:
         return None
     daily: dict[str, dict[tuple[str, str], int]] = {}
@@ -729,7 +661,6 @@ def _together_recipe(rows: _Totals, period: Period, person: NamedThing | None) -
 def _daily(
     rows: _Totals, period: Period, metric: str, keys: set[str]
 ) -> dict[tuple[str, date], int]:
-    """`metric` for each of `keys`, whole, day by day over the period."""
     low, high = period.first.isoformat(), period.last.isoformat()
     out: dict[tuple[str, date], int] = {}
     for row in rows.rows:
@@ -754,8 +685,6 @@ def _month(period: Period, month: int) -> tuple[date, date]:
 def _year_recipes(
     rows: _Totals, period: Period, totals: Totals, recipes: Mapping[str, Recipe]
 ) -> dict[str, Recipe]:
-    """The cards only a year draws: its days, its first and last month by kind, its top five
-    people month by month, and the summary the closing card adds up."""
     days = {
         source("viewed_ms", within("", day, day)): whole
         for (_, day), whole in sorted(_daily(rows, period, "viewed_ms", {""}).items())
@@ -793,8 +722,6 @@ def _year_recipes(
 def _summary_recipe(
     totals: Totals, recipes: Mapping[str, Recipe], days: Mapping[str, int]
 ) -> Recipe:
-    """The closing card's figures: the year's time, files added and sessions, its top person and
-    Site, and its days, of which the busiest is chosen when the card is said."""
     named = [
         one for card in ("top_person", "top_site") if card in recipes for one in recipes[card].named
     ]
@@ -814,5 +741,4 @@ def _summary_recipe(
 
 
 def body_of(cards: Sequence[KeptCard]) -> str:
-    """The cards as `recaps.body` keeps them: a JSON list of cards, each with its recipe."""
     return "[" + ",".join(card.model_dump_json() for card in cards) + "]"

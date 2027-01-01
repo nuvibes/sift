@@ -1,4 +1,3 @@
-/* The sign-in screen draws NOTHING until the server has said whether the instance has its admin. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -43,7 +42,6 @@ afterEach(() => {
 	host.remove();
 });
 
-/** Whatever of the sign-in form is on screen: its fields, its button, its words. */
 function form(): { fields: number; text: string } {
 	return { fields: host.querySelectorAll('input, button').length, text: host.textContent ?? '' };
 }

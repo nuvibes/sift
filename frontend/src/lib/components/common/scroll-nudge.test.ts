@@ -12,7 +12,6 @@ describe('the pace of a held scroll arrow', () => {
 		const waits = Array.from({ length: NUDGE_TICKS + 1 }, (_, tick) => nudgeDelay(tick));
 		for (let at = 1; at < waits.length; at += 1)
 			expect(waits[at]).toBeLessThanOrEqual(waits[at - 1]);
-		// cubicOut: the first step is the biggest drop, the last the smallest.
 		expect(waits[0] - waits[1]).toBeGreaterThan(waits[NUDGE_TICKS - 1] - waits[NUDGE_TICKS]);
 	});
 

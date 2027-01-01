@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading pictures out of real files, with the real decoder.
-
-Real files and a real decoder throughout, because the two things worth checking here cannot be
-checked against a stand-in: that a GIF really does give up all its frames from one read, and
-that a still image really does yield its one frame. Both can go wrong in ways that produce no
-error at all: a decoder that writes nothing and reports success.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +24,6 @@ CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" /
 
 @pytest.fixture
 def clip(tmp_path: Path, settings: Settings) -> Path:
-    """A short, real video with movement in it."""
     target = tmp_path / "clip.mp4"
     subprocess.run(
         [
@@ -58,35 +50,20 @@ def clip(tmp_path: Path, settings: Settings) -> Path:
     return target
 
 
-# --- how big a frame comes out --------------------------------------------------------------------
-
-
 def test_a_large_frame_is_reduced_and_a_small_one_is_left_alone() -> None:
-    """Pixels above roughly twice what the model reads are decoded and immediately thrown away."""
     assert output_size(3840, 2160) == (1280, 720)
     assert output_size(1080, 1920) == (720, 1280)
     assert output_size(640, 480) == (640, 480)
 
 
 def test_both_sides_come_out_even() -> None:
-    """Several decoders refuse an odd dimension outright, and a face pass that worked on every file
-    except the ones whose height happened to be odd would be a confusing thing to be handed."""
     for width, height in ((1921, 1081), (999, 333), (3, 5)):
         out_width, out_height = output_size(width, height)
         assert out_width % 2 == 0
         assert out_height % 2 == 0
 
 
-# --- what the decoder is asked ---------------------------------------------------------------------
-
-
 def test_a_moment_is_asked_for_as_the_moment_it_is(settings: Settings) -> None:
-    """Not complete pictures only, which would give up most of the moments.
-
-    Two nearby moments land on the same complete picture, so the second is thrown away as a
-    duplicate: on a five-second clip, ten moments would produce three pictures, and asking to look
-    twice as closely would return what looking normally does. The restriction saves no time.
-    """
     argv = frame_args(Path("f.mp4"), 5000, width=640, height=360, settings=settings)
 
     assert "-skip_frame" not in argv
@@ -95,8 +72,6 @@ def test_a_moment_is_asked_for_as_the_moment_it_is(settings: Settings) -> None:
 
 
 def test_the_beginning_is_asked_for_without_a_seek(settings: Settings) -> None:
-    """Seeking to zero is not the no-op it reads as: on a still it lands ON the only frame, which
-    then counts as already past, and the decoder writes nothing and reports success."""
     argv = frame_args(Path("f.jpg"), 0, width=640, height=360, settings=settings)
 
     assert "-ss" not in argv
@@ -109,9 +84,6 @@ def test_a_gif_is_asked_for_all_in_one_go(settings: Settings) -> None:
     assert "-frames:v" not in argv
 
 
-# --- cutting a stream into pictures -----------------------------------------------------------------
-
-
 def test_a_stream_of_pictures_is_cut_by_size_because_there_are_no_markers() -> None:
     raw = bytes(2 * 3 * 3) + bytes(2 * 3 * 3)
 
@@ -119,7 +91,6 @@ def test_a_stream_of_pictures_is_cut_by_size_because_there_are_no_markers() -> N
 
 
 def test_a_part_picture_at_the_end_is_dropped_rather_than_reshaped() -> None:
-    """What a decoder killed mid-write leaves behind."""
     raw = bytes(2 * 3 * 3) + b"\x01\x02\x03"
 
     assert len(split(raw, 3, 2)) == 1
@@ -131,8 +102,6 @@ def test_nothing_at_all_yields_nothing() -> None:
 
 
 def test_a_gifs_frames_are_thinned_evenly_across_the_whole_of_it() -> None:
-    """The first thirty frames of a GIF are usually the same moment; its point is what
-    happens later."""
     picks = thin([np.zeros(1)] * 100, 5)
 
     assert picks == [0, 25, 50, 74, 99]
@@ -144,9 +113,6 @@ def test_a_gif_shorter_than_what_was_asked_for_keeps_every_frame() -> None:
 
 def test_asking_for_one_frame_of_a_gif_takes_the_first() -> None:
     assert thin([np.zeros(1)] * 10, 1) == [0]
-
-
-# --- reading real files ------------------------------------------------------------------------------
 
 
 async def test_a_still_image_yields_its_one_picture(settings: Settings) -> None:
@@ -166,15 +132,6 @@ async def test_a_still_image_yields_its_one_picture(settings: Settings) -> None:
 async def test_a_gif_gives_up_more_than_one_picture_from_a_single_read(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The property, on a real GIF, counting the reads.
-
-    A GIF stores every frame as a change from the one before, so seeking to the tenth moment
-    means replaying the first nine, and thirty moments is thirty replays. Read whole it is the
-    cheapest kind of file there is, and it contributes many faces instead of one.
-
-    The count is what makes this a test of the claim rather than of the outcome: asking for thirty
-    moments one at a time also produces many frames, and would be thirty times the work.
-    """
     reads = 0
     original = frames_module.subprocess_capture  # type: ignore[attr-defined]
 
@@ -205,9 +162,6 @@ async def test_a_gif_gives_up_more_than_one_picture_from_a_single_read(
 async def test_an_animated_avif_gives_up_its_frames_not_its_still_cover(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An animated AVIF is drawn as a GIF, and ffmpeg writes its still cover as the first video
-    stream and its frames as the second. Read without naming the stream that moves, the whole
-    file is the cover's one frame, and every face in it is looked for in that one picture."""
     monkeypatch.setattr(media, "_PICTURES", {})
     motion = tmp_path / "motion.avif"
     subprocess.run(
@@ -231,17 +185,6 @@ async def test_an_animated_avif_gives_up_its_frames_not_its_still_cover(
 
 
 async def test_reading_a_video_does_not_hold_the_event_loop(settings: Settings, clip: Path) -> None:
-    """Reading frames gives the loop back.
-
-    Launching a process is not free, and Sift is holding the recognition models when it does it.
-    Done on the loop (which is what `create_subprocess_exec` does), every launch stops the whole
-    application, and a face pass over a long video is sixty launches with eight files in flight:
-    minutes of freeze.
-
-    So the test is not "does it read frames". It is **does anything else get a
-    turn while it reads them**. A counter ticking on the loop cannot advance if the loop is held,
-    so a count of zero is the freeze and any count above it is the loop being given back.
-    """
     import asyncio
 
     ticks = 0
@@ -284,8 +227,6 @@ async def test_a_video_is_read_at_the_moments_asked_for(settings: Settings, clip
 async def test_the_same_picture_arriving_twice_is_only_handed_over_once(
     settings: Settings, clip: Path
 ) -> None:
-    """Two nearby moments in a file with few complete pictures come back as the very same picture,
-    and finding and recognizing the same face twice costs the same as doing it once too often."""
     reader = Reader(settings)
 
     got = [
@@ -305,7 +246,6 @@ async def test_the_same_picture_arriving_twice_is_only_handed_over_once(
 async def test_a_moment_that_cannot_be_read_does_not_stop_the_rest(
     settings: Settings, clip: Path
 ) -> None:
-    """A truncated tail is common, and everything before it is perfectly good."""
     reader = Reader(settings)
 
     got = [
@@ -333,11 +273,7 @@ async def test_a_file_the_decoder_cannot_open_at_all_is_reported(
         ]
 
 
-# --- reference images -------------------------------------------------------------------------------
-
-
 async def test_a_reference_image_is_decoded_larger_than_a_video_frame(settings: Settings) -> None:
-    """Looked at only once, and its landmarks are what everything about that person is aligned by."""
     picture = await frames_module.decode_image(CORPUS / "accepted.jpg", settings)
 
     assert picture is not None
@@ -356,13 +292,6 @@ async def test_something_that_is_not_a_picture_comes_back_as_nothing(
 async def test_a_reference_picture_is_read_through_its_storages_lane(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The one rule that protects a network share, and this path must not go round it.
-
-    Both reads of the file (asking its size and decoding it) name the file they open, which is
-    what takes a place in that storage's lane (`kernel.media.run`). A folder of reference pictures
-    is a burst of small reads from wherever somebody put them, so it is exactly the caller the cap
-    exists for.
-    """
     named: list[Path | None] = []
     real_run = media.run
     real_run_json = media.run_json
@@ -381,35 +310,22 @@ async def test_a_reference_picture_is_read_through_its_storages_lane(
     picture = await frames_module.decode_image(CORPUS / "accepted.jpg", settings)
 
     assert picture is not None
-    # Every read, not merely one of them: the ffprobe call goes through the decoder's own runner, so
-    # the list holds one entry per call and a single `reads` left off shows up as a None among them.
     assert named
     assert all(one == CORPUS / "accepted.jpg" for one in named)
 
 
-# --- which moments a face pass looks at ---------------------------------------------------------------
-
-
 @pytest.mark.parametrize("density", [0.5, 1.0, 3.0])
 def test_a_longer_file_is_never_looked_at_less_than_a_shorter_one(density: float) -> None:
-    """The defect this shape exists to prevent: on a rate ladder a 20 second clip can get 20 moments
-    and a 21 second clip 7, because the rate drops a rung and the count falls with it, so somebody
-    on screen briefly in a short clip is the likeliest thing in a library to be missed.
-
-    Walked a second at a time rather than sampled at chosen lengths, so a cliff anywhere is
-    caught."""
     counts = [len(face_frames(seconds * 1000, density=density)) for seconds in range(1, 601)]
 
     assert counts == sorted(counts)
 
 
 def test_the_moment_count_stops_growing_once_a_file_is_long_enough() -> None:
-    """Otherwise the cost of looking at a video grows without limit because the video does."""
     assert len(face_frames(300_000)) == len(face_frames(7_200_000))
 
 
 def test_a_short_clip_is_still_looked_at_once_a_second() -> None:
-    """The short end of the range: once a second, as a rate ladder would have it too."""
     assert len(face_frames(20_000)) == 20
     assert face_frames(20_000) == sample_frames(20_000)
 
@@ -437,9 +353,6 @@ def test_looking_at_no_moments_at_all_is_refused_rather_than_silently_doing_noth
 async def test_a_video_is_read_a_run_of_moments_per_process(
     settings: Settings, clip: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Thirty moments are not thirty launches: thirty opens and seeks of one file, over a share
-    for a NAS library. They come in runs, so a pass the time limit stops has read at most one run
-    past it."""
 
     from sift.kernel import subprocess as kernel_subprocess
 
@@ -451,7 +364,7 @@ async def test_a_video_is_read_a_run_of_moments_per_process(
         return await real_capture(argv, **kwargs)
 
     monkeypatch.setattr(kernel_subprocess, "capture", counted)
-    timestamps = tuple(range(0, 3000, 100))  # thirty moments of a four-second clip
+    timestamps = tuple(range(0, 3000, 100))
     reader = Reader(settings)
 
     got = [
@@ -470,7 +383,6 @@ async def test_a_video_is_read_a_run_of_moments_per_process(
 async def test_a_pass_that_stops_early_does_not_read_past_its_run(
     settings: Settings, clip: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The early stop is most of the saving on a long file; batching must not read past it."""
 
     from sift.kernel import subprocess as kernel_subprocess
 
@@ -487,22 +399,15 @@ async def test_a_pass_that_stops_early_does_not_read_past_its_run(
         clip, media_type="video", width=320, height=240, timestamps=tuple(range(0, 3000, 100))
     )
     async for _ in stream:
-        break  # the caller has seen enough after the first frame
+        break
     await stream.aclose()
 
     assert len(launches) == 1
 
 
-# --- the plan a Build reads from agrees with the ask -----------------------------------------------
-
-
 async def test_the_plan_and_the_ask_agree_so_a_build_can_read_the_file_once(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """`frame_requests` says which frames a pass would ask for; `Reader.stream` asks for them. If
-    the two drifted, the stream would seek for what the plan prepared and the saving would be
-    lost silently, so the store is filled from the plan and the stream is read against a tool
-    that refuses to run. Every picture it yields came from the plan."""
     from sift.kernel import media
     from sift.testing.tools import stand_in_tool
 
@@ -554,13 +459,10 @@ def _facts(kind: str, width: int, height: int) -> media.FileFacts:
 
 
 def test_a_gif_plans_nothing() -> None:
-    """A GIF is read whole in one go of its own (`_gif`), which no shared decode answers."""
     assert frames_module.frame_requests(_facts("gif", 320, 240), density=1.0) == []
 
 
 def test_a_still_plans_its_working_frame_and_its_closer_look() -> None:
-    """The two sizes `Reader.stream` and `Reader.windows` ask a still for, so a task decodes it
-    once for both; a still no bigger than the working frame is one ask."""
     big = frames_module.frame_requests(_facts("image", 2000, 3000), density=1.0)
     assert [(one.moments, one.filters, one.frame_bytes) for one in big] == [  # type: ignore[union-attr]
         ((media.Moment(seek=()),), "scale=852:1280", 852 * 1280 * 3),
@@ -575,8 +477,6 @@ def test_a_still_plans_its_working_frame_and_its_closer_look() -> None:
 async def test_a_still_decoded_once_is_read_from_that_decode_and_never_again(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The working frame and the closer look come out of the one decode, the same pixels the
-    pass's own reads give, and nothing is launched for either."""
     from sift.kernel.ml import pictures
     from sift.slices.faces.models import Box
 
@@ -636,11 +536,7 @@ async def test_a_still_the_one_decode_refused_is_refused_in_the_decoders_words(
             pass
 
 
-# --- faces are cut from the file's own pixels -----------------------------------------------------
-
-
 def test_a_frame_larger_than_the_pass_reads_is_measured_at_how_much_larger() -> None:
-    """One reduced pixel of a 1440p file is two of the file's own; a small file is left alone."""
     assert frames_module.enlargement(2560, 1440) == (2.0, 2.0)
     assert frames_module.enlargement(3840, 2160) == (3.0, 3.0)
     assert frames_module.enlargement(1280, 720) == (1.0, 1.0)
@@ -655,12 +551,6 @@ def test_a_frame_larger_than_the_pass_reads_is_measured_at_how_much_larger() -> 
 def test_a_square_cut_from_the_piece_is_the_square_cut_from_the_whole_picture(
     x: int, y: int
 ) -> None:
-    """What makes reading a piece rather than a whole frame safe, pixel for pixel.
-
-    The piece reaches far enough round the face that neither the closer look nor the aligned square
-    ever samples past it, and where the face sits at the edge of the picture, the piece stops at
-    that same edge, so the smear measured there is the smear the whole picture would have given.
-    """
     from sift.slices.faces import fitting
     from sift.slices.faces.tests.conftest import draw_face, landmarks_for, noisy_frame
 
@@ -680,7 +570,6 @@ def test_a_square_cut_from_the_piece_is_the_square_cut_from_the_whole_picture(
 
 
 def test_a_piece_does_not_keep_the_whole_frame_alive() -> None:
-    """A slice of an array holds the whole of it; the piece must be its own copy."""
     whole = np.zeros((1440, 2560, 3), dtype=np.uint8)
     from sift.slices.faces.models import Box
 
@@ -692,7 +581,6 @@ def test_a_piece_does_not_keep_the_whole_frame_alive() -> None:
 async def test_the_pieces_come_back_at_the_files_own_size_in_the_order_asked(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """Two faces at one moment and one at another, read with the real decoder at full size."""
     from sift.slices.faces.models import Box
 
     target = tmp_path / "wide.mp4"
@@ -748,7 +636,6 @@ async def test_the_pieces_come_back_at_the_files_own_size_in_the_order_asked(
 
 
 async def test_a_gif_is_never_read_a_second_time(settings: Settings) -> None:
-    """It cannot be seeked, so its faces are cut from the frames the pass already has."""
     from sift.slices.faces.models import Box
 
     pieces = await Reader(settings).windows(
@@ -765,8 +652,6 @@ async def test_a_gif_is_never_read_a_second_time(settings: Settings) -> None:
 async def test_a_still_is_read_again_at_its_own_size_for_the_faces_on_it(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """A still has one moment and nothing to seek, so it is decoded once at full size and every
-    face on it is cut from that one picture, in the order asked."""
     from sift.slices.faces.models import Box
 
     target = tmp_path / "still.png"
@@ -828,9 +713,6 @@ def _tall_picture(settings: Settings, target: Path) -> Path:
 async def test_a_tall_portrait_is_read_whole_and_brought_down_on_its_long_side(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """Held at its width alone, a 2000 by 3000 portrait decodes to more bytes than a tool's answer
-    may hold, would arrive cut short and be refused as unreadable. The long side is what is
-    capped."""
     target = _tall_picture(settings, tmp_path / "tall.png")
 
     picture = await frames_module.decode_image(target, settings)
@@ -842,8 +724,6 @@ async def test_a_tall_portrait_is_read_whole_and_brought_down_on_its_long_side(
 async def test_one_piece_of_a_picture_is_read_at_its_own_size(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """A piece named by its edges as shares of the picture comes back as exactly those pixels of
-    the whole, not the whole brought down."""
     target = tmp_path / "still.png"
     subprocess.run(
         [
@@ -884,8 +764,6 @@ async def test_a_tall_starter_picture_is_read_whole_too(settings: Settings, tmp_
 async def test_a_starter_picture_is_decoded_from_its_bytes_without_touching_the_disk(
     settings: Settings,
 ) -> None:
-    """A stash-box's photo is a stranger's bytes: piped into the decoder, never written under a
-    name, and judged at the same size a folder's picture would be."""
     picture = await frames_module.decode_picture_bytes(
         (CORPUS / "accepted.jpg").read_bytes(), settings
     )
@@ -898,8 +776,6 @@ async def test_bytes_that_are_not_a_picture_are_no_starter(settings: Settings) -
 
 
 def test_a_decoder_answer_that_is_not_a_whole_picture_is_nothing() -> None:
-    """The answer carries its own size, so a short one is refused rather than reshaped into a
-    picture with its bottom missing."""
     pixels = bytes(range(12))
     whole = b"P6\n2 2\n255\n" + pixels
     decoded = frames_module._ppm_picture(whole)
@@ -913,15 +789,12 @@ def test_a_decoder_answer_that_is_not_a_whole_picture_is_nothing() -> None:
 async def test_a_moment_that_reads_back_nothing_at_full_size_leaves_its_faces_to_the_reduced_frame(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """None for every face at that moment, which the caller reads as "use the frame already
-    held" and never as "no face", and the other moments are still answered."""
     from sift.slices.faces.models import Box
 
     own = frames_module.source_size(2560, 1440)
     one_picture = bytes(own[0] * own[1] * 3)
 
     async def moments(_path: Path, asked: list[media.Moment], **_: object) -> list[bytes | None]:
-        # The beginning is the one moment asked for without a seek.
         return [one_picture if moment.seek else None for moment in asked]
 
     monkeypatch.setattr(media, "raw_moments", moments)

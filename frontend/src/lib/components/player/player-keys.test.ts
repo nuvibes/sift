@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The player's table of verbs: what a key does, what the phone's command does, and which presses
- * are left for somebody else. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const shuffled = vi.hoisted(() => [] as string[]);
@@ -76,7 +74,6 @@ function frame(isFullscreen = false) {
 	} as unknown as NonNullable<ReturnType<Parts['frame']>>;
 }
 
-/** A key pressed on a page, with whatever is focused as its target. */
 function key(name: string, init: KeyboardEventInit = {}, on = 'div'): KeyboardEvent {
 	const target = document.createElement(on);
 	document.body.append(target);

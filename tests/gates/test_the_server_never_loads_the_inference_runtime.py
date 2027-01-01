@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The server never loads the inference runtime or the vocabulary: only the model process does.
-
-Both are native code that can crash as it loads and take its process with it, so neither may be in
-the server's reach. Every import counts, at any depth, except one under `if TYPE_CHECKING:`.
-"""
 
 from __future__ import annotations
 
@@ -17,14 +12,11 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src"
 
-#: What the desktop app starts, and what the model process starts.
 SERVER = "sift.main"
 MODEL_PROCESS = "sift.kernel.ml.worker"
 
-#: The one module that imports the runtime (see `test_one_import_of_the_inference_runtime.py`).
 THE_ONE_PLACE = "sift.kernel.ml.session"
 
-#: The native libraries only the model process loads.
 CHILD_ONLY = ("onnxruntime", "sentencepiece")
 
 
@@ -43,7 +35,6 @@ def _is_type_checking(test: ast.expr) -> bool:
 
 
 def _nodes(node: ast.AST) -> Iterator[ast.AST]:
-    """Every node below this one, leaving out what only a type checker reads."""
     for child in ast.iter_child_nodes(node):
         if isinstance(child, ast.If) and _is_type_checking(child.test):
             for other in child.orelse:
@@ -55,7 +46,6 @@ def _nodes(node: ast.AST) -> Iterator[ast.AST]:
 
 
 def imported_by(name: str, source: str, *, package: bool = False) -> set[str]:
-    """The `sift` modules a module's source imports, its parent packages included."""
     found: set[str] = set()
     here = name.split(".") if package else name.split(".")[:-1]
     for node in _nodes(ast.parse(source)):
@@ -102,7 +92,6 @@ def test_the_server_never_reaches_the_module_that_loads_the_runtime() -> None:
 
 
 def libraries_imported_by(source: str) -> set[str]:
-    """The top-level names a source imports, at any depth, as `imported_by` counts them."""
     found: set[str] = set()
     for node in _nodes(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -132,7 +121,6 @@ def _source(name: str) -> str:
 
 
 def test_the_model_process_does_reach_it() -> None:
-    """Proof the walk sees what it is looking for."""
     assert THE_ONE_PLACE in reached_from(MODEL_PROCESS)
     assert set(CHILD_ONLY) <= libraries_imported_by(_source(THE_ONE_PLACE))
 

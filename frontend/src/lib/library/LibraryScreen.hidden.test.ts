@@ -1,4 +1,3 @@
-/* A library folder in Hidden: not listed while Hidden is locked, and the pane says some are not. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -31,7 +30,6 @@ afterEach(() => {
 	session.viewer = undefined;
 });
 
-/** The pane once its list has answered: `until` is on it. The parts under it are never answered. */
 async function open(until: string): Promise<string> {
 	session.viewer = { id: 'u1', username: 'one', role: 'admin' } as typeof session.viewer;
 	drawn = mount(Screen, { target: document.body });

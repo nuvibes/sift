@@ -1,9 +1,3 @@
-/** What the one-build gate refuses, driven with a made-up build.
- *
- * `scripts/check_one_build.js` reads `src/sift/web` after `vite build` and refuses a folder two
- * builds wrote into.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { oneBuild } from '../../../scripts/lib/one-build.js';

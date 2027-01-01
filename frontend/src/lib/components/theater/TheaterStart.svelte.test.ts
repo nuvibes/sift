@@ -1,5 +1,3 @@
-/* A wall opened with nothing chosen: one sentence and its starts, a start with nothing to offer
-   absent rather than greyed, and each start doing what it says. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

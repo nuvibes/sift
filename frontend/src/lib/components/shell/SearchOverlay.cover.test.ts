@@ -3,7 +3,6 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 type Arrived = (detail: { from: { url: URL } | null; to: { url: URL } | null }) => void;
 
-/* The box in the sheet registers a callback of its own, so every one is kept. */
 const navigation = vi.hoisted(() => ({ arrived: [] as unknown[] }));
 
 vi.mock('$app/navigation', () => ({
@@ -31,7 +30,6 @@ vi.mock('$lib/search/semantic.svelte', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/search/semantic.svelte')>()),
 	semanticAvailable: async () => ({ available: false, why: 'off' })
 }));
-/* Instant, so a sheet still fading out is not read as one that stayed. */
 vi.mock('$lib/shell/motion.svelte', () => ({
 	arrive: () => ({ duration: 0, css: () => '' }),
 	veil: () => ({ duration: 0, css: () => '' }),

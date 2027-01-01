@@ -1,12 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a pass still has ahead of it, the small answers the composition root gives features that may
-not ask each other, and a number whose label calls it a limit."""
 
 from __future__ import annotations
 
-# The NAME only, never a connection, for the same reason `wiring/lifespan.py` carries this. `sqlite3.Error`
-# is what the settings converger catches, and the test below proves that arm is load-bearing by
-# raising one; nothing here opens a database.
 from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
@@ -63,21 +58,8 @@ from sift.wiring import (
     workers,
 )
 
-# --- what a pass still has ahead of it ----------------------------------------------------------
-#
-# The two counters registered for each family's run. Both are here rather than in the importing
-# slice because this is the only place that knows both a queue and a product registry exist.
-
 
 async def test_a_pass_weighs_the_files_the_runs_it_is_HOLDING_still_lack() -> None:
-    """The bar does not count what has been QUEUED: the pass queues a page at a time, so it would
-    read "246 of 246" from the first page to the last and no estimate of time left would survive.
-
-    The count is the same one the row on Importing shows before the button is pressed, for the
-    products of every run of this family the queue is holding, and it falls as tasks land. It is
-    read off the QUEUE rather than remembered, so a counter asked after a restart answers for the
-    run the queue is still holding.
-    """
     asked: list[list[str]] = []
 
     async def lacking(
@@ -90,7 +72,6 @@ async def test_a_pass_weighs_the_files_the_runs_it_is_HOLDING_still_lack() -> No
     class _Queue:
         async def live_payloads(self, job_type: str) -> list[dict[str, object]]:
             assert job_type == "generate"
-            # Two runs of this family, one product named twice between them.
             return [
                 {"products": ["thumbnails", "fingerprints"]},
                 {"products": ["thumbnails", 4, None]},
@@ -102,13 +83,10 @@ async def test_a_pass_weighs_the_files_the_runs_it_is_HOLDING_still_lack() -> No
         )
 
     assert ahead == 7
-    # Each product once, in the order the runs named them, and nothing that is not a product key.
     assert asked == [["thumbnails", "fingerprints"]]
 
 
 async def test_a_pass_over_some_folders_weighs_only_them_and_one_whole_run_widens_it() -> None:
-    """A run over some folders carries them as `roots`; the bar prices only those folders. Two such
-    runs price the union of their folders, and one whole run among them prices the library."""
     priced: list[list[str] | None] = []
 
     async def lacking(
@@ -141,8 +119,6 @@ async def test_a_pass_over_some_folders_weighs_only_them_and_one_whole_run_widen
 
 
 async def test_a_pass_with_no_run_in_the_queue_weighs_nothing_and_asks_nothing() -> None:
-    """Nought without asking the registry at all. `files_lacking` over an empty list of products is
-    a question about nothing, and the honest answer is already known."""
     asked = False
 
     async def lacking(*_args: object) -> int:
@@ -164,8 +140,6 @@ async def test_a_pass_with_no_run_in_the_queue_weighs_nothing_and_asks_nothing()
 
 
 async def test_a_queued_PAGE_weighs_nothing_of_its_own() -> None:
-    """The task counter beside it carries the files, and a queued page counted as well would be the
-    same files twice: a bar that read double and an estimate to match."""
     assert await work_ahead._nothing_ahead() == 0
 
 
@@ -201,7 +175,6 @@ async def test_an_uncounted_walk_over_a_folder_read_through_before_is_told_apart
 
     class Library:
         async def root_folder(self, root_id: str) -> Any:
-            # A folder's time is written when a whole walk of it ends.
             tops = {"read": SimpleNamespace(seen_mtime=7), "new": SimpleNamespace(seen_mtime=None)}
             return tops.get(root_id)
 
@@ -210,15 +183,10 @@ async def test_an_uncounted_walk_over_a_folder_read_through_before_is_told_apart
 
 
 async def test_generate_left_is_split_by_the_kind_of_every_file_it_is_waiting_on() -> None:
-    """The mix Generate is priced by: what its runs still lack, by kind, and one unit for every
-    task already queued: a press on chosen files queues tasks and no run, and those files may
-    lack nothing because they are being made again."""
 
     class _Queue:
         async def live_payloads(self, job_type: str) -> list[dict[str, object]]:
-            # The runs only: a few rows. Their thousands of tasks are never read as payloads.
             assert job_type == "generate", "every waiting task's payload read to count it"
-            # Two runs for one product, and a key that is not a name: asked once, and never.
             return [{"products": ["previews"]}, {"products": ["previews", 7]}]
 
         async def live_asset_ids(self, job_type: str) -> list[str]:
@@ -251,8 +219,6 @@ async def test_generate_left_is_split_by_the_kind_of_every_file_it_is_waiting_on
 async def test_a_set_under_the_floor_queues_the_dissolving_pass_in_the_background(
     tmp_path: Path,
 ) -> None:
-    """A library holding a set Sift made under the floor asks for the pass once, as background
-    work, and a library at the floor asks for nothing."""
     queue = _SettledQueue()
 
     await catch_up.catch_up(
@@ -273,8 +239,6 @@ async def test_a_set_under_the_floor_queues_the_dissolving_pass_in_the_backgroun
 
 
 class _Registry:
-    """The product registry as the count reads it: three products, and no folder refusing them."""
-
     def get(self, key: str) -> Any:
         async def lack() -> Lack | None:
             if key == "faces":
@@ -308,12 +272,8 @@ async def test_a_product_that_wants_nothing_counts_nought_and_one_that_cannot_sa
 
     assert asked == [{"thumbnail"}]
     assert found["thumbnail"].owed.waiting == 8
-    # Switched off, and not registered: nothing is wanted. A question that fails is not nought.
     assert found["preview"].owed == found["sprite"].owed == Owed()
     assert "face_scan" not in found
-
-
-# --- the small answers main gives the features that may not ask each other --------------------
 
 
 async def test_the_music_card_counts_what_this_user_can_see() -> None:
@@ -327,8 +287,6 @@ async def test_the_music_card_counts_what_this_user_can_see() -> None:
 
 
 async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> None:
-    """Smart Search and Watermarks return quietly while not ready, so a task queued then would
-    finish having done nothing: the press is refused with the reason instead."""
 
     class _Meaning:
         def __init__(self, ready: bool, problem: str | None, checking: bool = False) -> None:
@@ -353,7 +311,6 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     assert await readiness.meaning_can_run(cast(Any, _Meaning(False, "No model."))) == Readiness(
         ready=False, problem=readiness.SMART_SEARCH_MODELS, lacks=ModelsOf.SEMANTIC
     )
-    # The runtime has still to answer: a press is taken, and its files are held until it has.
     asked_early = cast(Any, _Meaning(True, None, checking=True))
     assert await readiness.meaning_cannot_run(asked_early) is None
     assert await readiness.meaning_can_run(asked_early) == Readiness(
@@ -413,8 +370,6 @@ async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
 
 
 async def test_a_set_made_across_the_seam_is_made_one_way_and_undone_as_its_presser() -> None:
-    """Both makers go through the photo-set slice's own derivation, and an Undo of a post's set
-    deletes it as the person who pressed it, never as Sift."""
 
     class _Sets:
         def __init__(self) -> None:
@@ -459,7 +414,6 @@ async def test_a_set_made_across_the_seam_is_made_one_way_and_undone_as_its_pres
 async def test_a_photo_set_a_grouping_would_make_is_asked_after_by_the_sets_it_already_holds() -> (
     None
 ):
-    """A gallery imported twice is one set: the maker asks Photo Sets which set holds these files."""
 
     class _Sets:
         async def holding(self, asset_ids: list[str]) -> str | None:
@@ -474,7 +428,6 @@ async def test_a_photo_set_a_grouping_would_make_is_asked_after_by_the_sets_it_a
 
 
 async def test_the_folder_pass_reads_the_folders_a_swap_made_through_the_seam() -> None:
-    """Two sets of folder ids cross, so the folder reader never imports the swap's rows."""
     database = object()
     asked: list[object] = []
 
@@ -518,14 +471,9 @@ def test_a_product_nothing_arrives_as_has_no_maker() -> None:
     }
 
 
-# --- a number whose label calls it a limit is one ----------------------------------------------
-
-
 async def test_a_typed_scan_limit_is_a_limit_and_never_topped_up_by_an_idle_share(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A typed "Folder scans together" is never more than itself. Alone on the machine, automatic
-    takes every worker; a typed number takes exactly what it says."""
     busy = _Importing({library_roots.SCAN: 50})
     automatic, _ = await _pool_config(monkeypatch, _Hub(), queue=busy)
     typed, _ = await _pool_config(monkeypatch, _Hub(**{performance.SCAN_LIMIT_KEY: 1}), queue=busy)
@@ -539,8 +487,6 @@ async def test_a_typed_scan_limit_is_a_limit_and_never_topped_up_by_an_idle_shar
 async def test_a_thread_count_for_recognition_is_a_limit_on_both_of_its_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A number of threads typed for faces holds the scan's recognition and the pressed run alike,
-    however idle the rest of the machine is."""
     hub = _Hub(**{faces.ENABLED_KEY: True, faces.BUDGET_KEY: "threads", faces.THREAD_COUNT_KEY: 1})
     alone, _ = await _pool_config(
         monkeypatch, hub, queue=_Importing({faces.FACE_SCAN: 50, importing.IDENTIFY_FILE: 50})
@@ -551,13 +497,9 @@ async def test_a_thread_count_for_recognition_is_a_limit_on_both_of_its_runs(
     assert alone["initial_limits"][importing.IDENTIFY_FILE] == 1
 
 
-# --- each number on the screen reaches the pool it names ----------------------------------------
-
-
 async def test_the_typed_worker_count_is_how_many_workers_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Jobs at the same time` under Import tasks is the pool's size, not a hint to it."""
     monkeypatch.setattr(attention.ATTENTION, "_since_input", lambda: None)
     three, _ = await _pool_config(monkeypatch, _Hub(**{performance.WORKER_COUNT_KEY: 3}))
     five, _ = await _pool_config(monkeypatch, _Hub(**{performance.WORKER_COUNT_KEY: 5}))
@@ -569,8 +511,6 @@ async def test_the_typed_worker_count_is_how_many_workers_run(
 async def test_the_step_back_switch_decides_whether_a_person_at_the_computer_shrinks_the_pool(
     monkeypatch: pytest.MonkeyPatch, stepping_back: bool
 ) -> None:
-    """Somebody touched the computer a second ago. On, the pool gives way to them; off, it keeps the
-    full count whatever they are doing."""
     monkeypatch.setattr(attention.ATTENTION, "_since_input", lambda: 1.0)
     hub = _Hub(**{performance.WORKER_COUNT_KEY: 8, performance.STEP_BACK_KEY: stepping_back})
     config, _ = await _pool_config(monkeypatch, hub)
@@ -592,8 +532,6 @@ async def test_the_typed_preview_limit_caps_previews_and_strips_alike(
 async def test_the_share_recognition_may_use_sizes_its_scans(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Share of this device to use` under the Share budget, while folder scans and probing want the
-    machine too: an idle machine gives any share all of it, so only competition shows the share."""
     monkeypatch.setattr(attention.ATTENTION, "_since_input", lambda: None)
     queue = _Importing({faces.FACE_SCAN: 50, library_roots.SCAN: 50, media_jobs.PROBE: 50})
 
@@ -617,7 +555,6 @@ async def test_the_share_recognition_may_use_sizes_its_scans(
 async def test_a_paused_download_queue_starts_nothing(
     monkeypatch: pytest.MonkeyPatch, paused: bool, expected: int
 ) -> None:
-    """The pause on the Downloads page is a limit of none on the pool, over a typed number."""
     hub = _Hub(**{download.AT_ONCE_KEY: 2, download.PAUSED_KEY: paused})
     config, _ = await _pool_config(monkeypatch, hub)
 
@@ -627,9 +564,6 @@ async def test_a_paused_download_queue_starts_nothing(
 async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Built before the reactions and the folder count exist, so each is read when used: a
-    settings change told only once there is somebody to tell, the folders counted as they stand,
-    and the folder's first scan queued for whoever added it, or not at all while scans are off."""
     from sift.kernel.jobs import JobSwitchedOff, worker_pool
     from sift.slices import library_roots, performance
     from sift.wiring import machine
@@ -713,7 +647,6 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
 async def test_work_queued_while_the_benchmark_runs_is_not_started_beside_it(
     job_queue: JobQueue, clean_handlers: None
 ) -> None:
-    """The benchmark measures this device, so work arriving meanwhile would make it look slower."""
     from sift.wiring import machine
 
     async def nothing(_context: object) -> None:
@@ -737,8 +670,6 @@ async def test_work_queued_while_the_benchmark_runs_is_not_started_beside_it(
 async def test_the_self_test_reads_the_machine_only_when_it_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Built before the queue and the watches exist; each model pass on its own set device, with
-    its own feature's models."""
     from sift.kernel.config import Settings
     from sift.kernel.content.mounts import storage_of
     from sift.kernel.hardware import HardwareReport

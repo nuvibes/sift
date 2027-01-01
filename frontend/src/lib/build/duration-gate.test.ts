@@ -1,40 +1,9 @@
-/** Every clock and every word for a length of time is written by one file, `src/lib/shell/duration.ts`.
- *
- * ## Why
- *
- * A screen writing its own m:ss clock tends to forget hours, so a ninety-minute film reads "90:00"
- * in one place and "1:30:00" in another, and hand-written words drift the same way ("45 min" beside
- * "3.0 h", "hr"). `duration.ts` explains the one shape and the one set of words; this refuses a
- * second copy of either anywhere in `src/`.
- *
- * ## What it reads, in code with its comments taken out
- *
- * - A clock written by hand: an interpolation that is not padded, a colon, then one that is padded
- *   or taken `% 60`. That is the m:ss shape. A time of DAY ("07:10") pads both sides and is
- *   `$lib/shell/when`'s business, so it is not this.
- * - A duration in its own short words: an interpolation followed by min, hr, sec, or by h or d
- *   after a space.
- * - A duration in its own spelled-out words: "under a minute", "less than a minute", an
- *   interpolation followed by "minutes" or "hours", and a quoted "hr".
- *
- * ## Where it does not look, and why
- *
- * `lib/shell/when.ts` words ESTIMATES ("about 30 to 45 minutes"), a window on purpose, and has its own
- * gate (`scripts/check_one_estimate_format.js`). Tests state what the formatter should say. The
- * design gallery under `routes/design/` is a separate repository that is not always present, and a
- * gate must read the same tree on every machine.
- *
- * A bare `s` after an interpolation is not read: `${noun}s` is how every plural in the client is
- * made, and the two cannot be told apart from the text.
- */
-
 import { readFile } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
 import { everyFile, fromSource, SOURCE, withoutComments } from '../../../scripts/lib/tree.js';
 
-/** The shapes, each with what it is called when it is found. */
 const SHAPES: readonly [string, RegExp][] = [
 	[
 		'an m:ss clock written by hand',
@@ -58,7 +27,6 @@ const SHAPES: readonly [string, RegExp][] = [
 	]
 ];
 
-/** Every line of `code` that writes a clock or a duration, once each, with the first shape on it. */
 function durationsWrittenIn(code: string): { line: number; what: string }[] {
 	const found: { line: number; what: string }[] = [];
 	code.split('\n').forEach((text, at) => {
@@ -68,14 +36,8 @@ function durationsWrittenIn(code: string): { line: number; what: string }[] {
 	return found;
 }
 
-/** The one file allowed to write a clock or a duration, and the one that words estimates. */
 const THE_FORMATTERS = new Set(['lib/shell/duration.ts', 'lib/shell/when.ts']);
 
-/**
- * Copies still standing in files this change did not own, each with how many lines it holds. The
- * list only shrinks: a file that no longer has its copy fails below until it is taken off, and a
- * file not on it fails at its first copy. Each is a one-line change to `$lib/shell/duration`.
- */
 const NOT_YET_FOLDED: Record<string, number> = {};
 
 async function everyCopy(): Promise<Record<string, string[]>> {

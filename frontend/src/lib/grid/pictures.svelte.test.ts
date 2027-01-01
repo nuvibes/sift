@@ -1,4 +1,3 @@
-/* A wall's pictures come a few together, and a picture whose element leaves stops. */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -11,7 +10,7 @@ let host: HTMLElement;
 let drawn: Record<string, unknown>[] = [];
 
 beforeEach(() => {
-	// A browser that loads pictures: without `decode` none ever answers, and none takes a turn.
+	// quirk: jsdom's images have no decode()
 	HTMLImageElement.prototype.decode = async () => {};
 	host = document.body.appendChild(document.createElement('div'));
 });
@@ -53,7 +52,6 @@ it('asks for a few together, the next as each one loads or fails', async () => {
 	asked()[1].dispatchEvent(new Event('error'));
 	await tick();
 	expect(asked()).toHaveLength(PICTURES_TOGETHER + 2);
-	// Its turn is over: a second answer from the same element gives back nothing.
 	asked()[0].dispatchEvent(new Event('load'));
 	await tick();
 	expect(asked()).toHaveLength(PICTURES_TOGETHER + 2);
@@ -153,7 +151,6 @@ it("holds a lazy Avatar until its turn; one above the fold doesn't wait", async 
 it('gives back the turn of an Avatar that loaded, failed or left', async () => {
 	const sent: HTMLImageElement[] = [];
 	const own = globalThis.Image;
-	// The image library loads the address through an element of its own.
 	globalThis.Image = class extends own {
 		constructor() {
 			super();

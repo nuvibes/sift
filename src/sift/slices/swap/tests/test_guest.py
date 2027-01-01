@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The guest of a swap against a host written by hand to say the wrong thing, on loopback."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ from blake3 import blake3
 from structlog.testing import capture_logs
 
 import sift.slices.swap.schema
-import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.slices.swap import guest as guest_side
 from sift.slices.swap import handshake, receipt, transfer
@@ -70,7 +69,6 @@ from sift.testing.logs import uncached_log
 async def test_a_guest_that_never_got_through_says_which_side_to_look_at(
     tmp_path: Path, way_out: str, reason: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No connection was made, so none was lost: this device's tunnel, or the other person's Sift."""
     uncached_log(monkeypatch, swap)
     refusing = await _refusing_proxy()
     port = refusing.sockets[0].getsockname()[1]
@@ -110,7 +108,6 @@ async def test_a_host_that_does_not_answer_the_hello_as_this_sessions_host_ends_
         if answer == "a chunk":
             await conn.send_chunk(0, 0, b"a chunk for a hello")
         elif answer == "another session's signature":
-            # The host's own key, signing an exchange under another secret: not this one.
             other = HostJoining(rig.host, os.urandom(32), {}, _HOST_SESSION)
             await conn.send(other.answer(opening))
             reveal = await conn.read(WITHIN)
@@ -138,7 +135,6 @@ async def test_a_token_the_host_has_taken_already_ends_the_guest_as_used(tmp_pat
         await conn.send({"refused": "used"})
 
         row = await rig.ended()
-        # Its own reason and words, never "lost": the host is there and said no.
         assert (row.state, row.end_reason) == ("ended", swap.USED)
 
 
@@ -180,7 +176,6 @@ async def test_a_host_that_refuses_at_the_code_ends_the_guest_and_one_gone_cuts_
         rig.pinger.cancel()
         control.close()
 
-        # Gone away is a tunnel dropping: cut off at the code, and dialling again.
         cut = await _cut_row(rig.sessions, rig.id)
         assert (cut.state, cut.live) == (state, True)
 
@@ -240,9 +235,6 @@ async def test_the_hosts_port_moving_sends_the_next_dial_there_and_a_bad_move_is
     async with _guest_rig(tmp_path) as rig:
         control = await rig.connected()
         live = rig.live
-        # Where no token could point, another address than the token's, and ports that are not
-        # ones: none moves the next dial. A message the guest has no use for is passed over the
-        # same way.
         await control.send({"what": "a message from a later Sift"})
         await control.send({"moved": {"address": "10.0.0.7", "port": _PORT + 3}})
         await control.send({"moved": {"address": "8.8.8.8", "port": _PORT + 3}})
@@ -260,8 +252,6 @@ async def test_the_hosts_port_moving_sends_the_next_dial_there_and_a_bad_move_is
         row = await rig.ended()
         assert row.state == "done"
         moved = f"CONNECT {_ADDRESS}:{_PORT + 7} HTTP/1.1".encode()
-        # The joining connection and the control went to the token's port, the stream after
-        # the move to the new one.
         first = f"CONNECT {_ADDRESS}:{_PORT} HTTP/1.1".encode()
         assert rig.proxy.targets[:2] == [first, first]
         assert rig.proxy.targets[2:] and set(rig.proxy.targets[2:]) == {moved}
@@ -288,8 +278,6 @@ async def test_an_answer_naming_a_file_the_offer_never_had_ends_the_guest_as_los
 @pytest.mark.integration
 @_needs_psk
 async def test_the_answer_sent_names_none_of_this_library_s_people(tmp_path: Path) -> None:
-    """The guest keeps its matches for the landing and the host reads none of them: the diff frame
-    on the wire is the answer as `Diff.for_the_other_side` makes it."""
 
     def matched(taken: Taken) -> Diff:
         return Diff(wanted=["a"], people={0: "p-marked", 1: "p-plain"})
@@ -349,7 +337,6 @@ async def test_a_chunk_sent_twice_is_written_once_and_a_verified_file_offered_ag
         await one.send_chunk(0, 1, first[CHUNK_SIZE:])
         assert await one.read(WITHIN) == {"ack": 1, "file": 0}
         assert await one.read(WITHIN) == {"file_done": 0}
-        # Offered again on another stream, as after a lost word: confirmed, not received again.
         await two.send(_header(0, first))
         assert await two.read(WITHIN) == {"file_done": 0}
         await two.send({"file": 1, "cannot": True})
@@ -503,8 +490,6 @@ async def test_a_file_that_will_not_land_is_counted_failed_and_the_swap_finishes
 async def test_a_full_disk_while_landing_keeps_the_file_staged_and_ends_the_swap(
     tmp_path: Path,
 ) -> None:
-    """Not the file's fault: it stays staged with its manifest for a later swap, nothing more is
-    added, and the swap ends as a full disk instead of counting the file failed."""
 
     async def full(session: Any, received: Any, *, ctx: Any) -> None:
         raise OSError(errno.ENOSPC, "No space left on device")
@@ -531,8 +516,6 @@ async def test_a_full_disk_while_landing_keeps_the_file_staged_and_ends_the_swap
 async def test_an_end_whose_adding_fails_still_ends_and_keeps_its_receipt(
     tmp_path: Path,
 ) -> None:
-    """Whatever goes wrong adding what was received, the end goes on: the row and the receipt
-    are written, and what was not added stays staged."""
     async with _guest_rig(tmp_path, {"a": b"a small file"}) as rig:
         control = await rig.connected()
         await rig.offer_to(control)
@@ -553,8 +536,6 @@ async def test_an_end_whose_adding_fails_still_ends_and_keeps_its_receipt(
 async def test_an_end_while_a_file_lands_waits_for_it_to_be_added_then_ends(
     tmp_path: Path,
 ) -> None:
-    """An end never stops a file between its copy and its lines: the landing goes on to its end,
-    the end waits for it, and only then is the swap ended with the file added."""
     landing = asyncio.Event()
     let_on = asyncio.Event()
     added: list[str] = []
@@ -573,7 +554,6 @@ async def test_an_end_while_a_file_lands_waits_for_it_to_be_added_then_ends(
         stream, number = await rig.stream()
         await _send_whole(stream, 0, data)
         await asyncio.wait_for(landing.wait(), WITHIN)
-        # Every file is in: a stream the host drops now is not dialled again.
         stream.close()
         await _until(live.streams[number].done)
 
@@ -597,9 +577,6 @@ async def test_an_end_while_a_file_lands_waits_for_it_to_be_added_then_ends(
 async def test_an_end_adds_every_file_received_whole_and_only_a_stop_leaves_them_staged(
     tmp_path: Path, stopping: bool
 ) -> None:
-    """Two files received whole, one landing and one waiting its turn, when End is pressed: the
-    end adds both before the receipt, which keeps nothing back. At a stop of Sift only the one
-    already landing is finished; the other stays staged with its manifest for a later swap."""
     landing = asyncio.Event()
     let_on = asyncio.Event()
     added: list[str] = []
@@ -649,9 +626,6 @@ async def test_an_end_adds_every_file_received_whole_and_only_a_stop_leaves_them
 async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
     tmp_path: Path,
 ) -> None:
-    """The host answers and refuses the token's key (a token of a swap it ended, or of another
-    one): the guest says their Sift didn't take it, not that the connection was lost. Pasted
-    again, a token this device already joined with is refused before anything is dialled."""
     async with _guest_rig(tmp_path, run=False) as rig:
         rig.lock_with[0] = os.urandom(32)
         rig.task = asyncio.create_task(rig.sessions.run(rig.context))  # type: ignore[arg-type]
@@ -672,7 +646,6 @@ async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
                 viewer_id=VIEWER, token_text=made.text, dest_folder_id="folder", master_key=_MASTER
             )
         assert refused.value.field == handshake.PASTED_FIELD
-        # Another token from the same host is a new swap, and joins as any does.
         other = token_module.mint(_ADDRESS, _PORT, rig.host.id, rig.sessions.now())
         assert await rig.sessions.join(
             viewer_id=VIEWER, token_text=other.text, dest_folder_id="folder", master_key=_MASTER
@@ -681,8 +654,6 @@ async def test_a_token_its_host_turns_down_says_so_and_cannot_be_joined_again(
 
 @pytest.mark.unit
 async def test_a_landing_is_never_split_by_a_cancel() -> None:
-    """The task awaiting a landing is cancelled half-way: the landing runs to its end (the file
-    and its lines are one unit), and only then is the cancel raised."""
     from sift.slices.swap.receiving import _whole
 
     started = asyncio.Event()
@@ -743,7 +714,6 @@ async def test_a_rising_rate_opens_another_stream_while_files_are_still_coming(
     async with _guest_rig(tmp_path, {"a": data}, rate_window=0.1) as rig:
         control = await rig.connected()
         await rig.offer_to(control)
-        # The ladder's own climb is proven above; here, any window reads as a rise.
         rig.live.ladder = Ladder(best=-1.0)
         await rig.take(control)
 
@@ -771,7 +741,6 @@ async def test_a_rising_rate_opens_no_stream_once_every_file_is_in(tmp_path: Pat
         live = rig.live
         stream, _ = await rig.stream()
         await _send_whole(stream, 0, data)
-        # Sent is not received: the claim starts once the guest has verified every file.
         await _until(lambda: live.received_all)
 
         live.ladder = Ladder(best=-1.0)
@@ -809,9 +778,6 @@ async def test_a_part_the_sessions_were_not_given_fails_loudly_when_it_is_called
 async def test_a_stream_that_finds_the_swap_ended_between_two_files_stops_without_a_word(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The host ends a stream by saying "none". A swap ended from this side (lost, or every file
-    resolved) ends it too: the stream stops before asking for another header, and the dial loop
-    stops with it rather than dialling again."""
     async with _guest_rig(tmp_path, {"a": b"a" * 200}) as rig:
         control = await rig.connected()
         await rig.offer_to(control)
@@ -832,9 +798,6 @@ async def test_a_stream_that_finds_the_swap_ended_between_two_files_stops_withou
 async def test_a_stream_that_drops_after_each_file_it_received_keeps_going_past_the_redial_limit(
     tmp_path: Path,
 ) -> None:
-    """The failures counted are dials that failed IN A ROW. A stream that delivers a file and then
-    drops has not failed in a row: it worked, then the line went. Counted without the reset, the
-    fifth such drop over a long swap would end the whole swap as lost with every file received."""
     files = {name: name.encode() * 200 for name in "abcdefg"}
     async with _guest_rig(tmp_path, files) as rig:
         control = await rig.connected()
@@ -843,7 +806,6 @@ async def test_a_stream_that_drops_after_each_file_it_received_keeps_going_past_
         stream, number = await rig.stream()
         for index in range(REDIAL_LIMIT + 1):
             await _send_whole(stream, index, files[chr(ord("a") + index)])
-            # The line goes from the host's side, after a file landed: the guest dials again.
             stream.close()
             stream, _ = await rig.stream(number)
         await _send_whole(stream, REDIAL_LIMIT + 1, files["g"])
@@ -852,14 +814,9 @@ async def test_a_stream_that_drops_after_each_file_it_received_keeps_going_past_
         assert rig.landed == files
 
 
-# --- the guest's own files, in a swap both ways ----------------------------------------------------
-
-
 async def test_each_window_opens_streams_only_for_a_direction_whose_files_still_move(
     tmp_path: Path,
 ) -> None:
-    """Sending back while nothing has come in yet: the window opens streams up this side's upload
-    and none for files nobody is sending it, and none either way once its files are settled."""
     async with _guest_rig(tmp_path, run=False) as rig:
         live = rig.live
         opened: list[tuple[int, bool]] = []
@@ -915,9 +872,6 @@ async def test_this_sides_they_match_says_what_it_offers_once_and_an_end_first_o
         await rig.sessions.end(rig.id)
         assert await unanswered.match_then_send() is False
         assert unanswered.offer is None
-
-
-# --- receiving: what lands beside the files, and a file carried on several streams -----------------
 
 
 @pytest.mark.integration
@@ -976,8 +930,6 @@ async def test_cancel_while_fingerprints_land_ends_the_swap_before_any_file_is_a
 async def test_a_files_map_a_stopped_stream_left_in_this_session_is_taken_up_by_the_next(
     tmp_path: Path,
 ) -> None:
-    """A cut stops a stream wherever it is, between writing the file's map and taking the file up
-    included: the next stream to carry the file resumes from the map, not from nothing."""
     whole = os.urandom(CHUNK_SIZE + 5)
     async with _guest_rig(tmp_path, {"a": whole}) as rig:
         control = await rig.connected()
@@ -1007,12 +959,10 @@ async def test_a_files_map_a_stopped_stream_left_in_this_session_is_taken_up_by_
         assert rig.landed == {"a": whole}
 
 
-#: A second file offered, so a swap whose first file fails is not over immediately.
 _ANOTHER = b"another file"
 
 
 async def _two_shares(rig: Any, data: bytes) -> tuple[swap.Conn, swap.Conn]:
-    """Two streams, each opened on its half of a two-chunk file."""
     control = await rig.connected()
     await rig.offer_to(control)
     await rig.take(control)
@@ -1099,8 +1049,6 @@ async def test_a_file_failed_on_another_stream_while_this_one_wrote_keeps_nothin
 async def test_a_file_failed_on_another_stream_while_this_share_was_recorded_is_turned_down(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The share's last chunk is in, and the file failed elsewhere meanwhile: the share ends with
-    the file turned down, not with a word that it is done."""
     monkeypatch.setattr(receiving_side, "MAX_RETRIES", 0)
     monkeypatch.setattr(receiving_side, "RECORD_EVERY", 1)
     data = os.urandom(CHUNK_SIZE + 5)
@@ -1133,8 +1081,6 @@ async def test_a_file_failed_on_another_stream_while_this_share_was_recorded_is_
 async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A sender that sends whole files can send one chunk on two streams: it is written once,
-    by whichever comes first, and the bytes are counted once."""
     entered, release = threading.Semaphore(0), threading.Event()
     real = transfer.write_chunk
 
@@ -1171,12 +1117,7 @@ async def test_a_chunk_two_streams_wrote_at_the_same_time_is_counted_once(
         assert not entered.acquire(timeout=0.2), "the second copy was not written"
 
 
-# --- a full disk, and a failure that repeats --------------------------------------------------------
-
-
 class _WindowsDiskFull(OSError):
-    """What Windows raises for a full disk: its own code beside the errno."""
-
     winerror = 112
 
 
@@ -1235,8 +1176,6 @@ async def test_a_full_disk_ends_the_swap_in_its_own_words_and_dials_no_more(
 async def test_a_stream_that_fails_the_same_way_each_time_waits_longer_and_is_cut_off(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A connection whose first chunk fails has moved nothing: it does not start the count of
-    failures in a row again, and each dial after one waits longer than the last."""
     paused: list[float] = []
 
     async def sleep(seconds: float) -> None:
@@ -1313,7 +1252,6 @@ async def test_a_host_that_only_pings_is_let_go_but_never_while_this_side_decide
     async with _guest_rig(tmp_path, idle_seconds=0.6) as rig:
         await rig.connected()
         live = rig.live
-        # The code not compared here yet: this side's person is the one being waited on.
         await asyncio.sleep(1.0)
         assert live.reason is None
         await rig.matched()
@@ -1324,7 +1262,6 @@ async def test_a_host_that_only_pings_is_let_go_but_never_while_this_side_decide
 @pytest.mark.integration
 @_needs_psk
 async def test_a_guest_cut_off_is_not_let_go_by_the_idle_limit(tmp_path: Path) -> None:
-    """Cut off, it waits for its token to run out: the idle limit is for a line that is open."""
     async with _guest_rig(tmp_path, idle_seconds=0.6) as rig:
         control = await rig.connected()
         await rig.matched()
@@ -1345,8 +1282,6 @@ async def test_a_guest_cut_off_is_not_let_go_by_the_idle_limit(tmp_path: Path) -
 async def test_a_guest_a_swap_was_not_for_hears_only_that_its_token_was_not_taken(
     tmp_path: Path,
 ) -> None:
-    """A swap started for another device refuses this guest after its signature: the guest ends
-    as for any token not taken, with nothing joined and no code to show."""
     async with _guest_rig(tmp_path) as rig:
         conn = await rig.conn()
         joining = HostJoining(rig.host, rig.secret, {}, _HOST_SESSION)
@@ -1376,8 +1311,6 @@ async def test_a_control_the_host_answers_for_another_session_ends_the_guest_as_
 
 
 class _Opened(swap.Conn):
-    """A connection that takes chunks from its first frame, as no joining connection does."""
-
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, **_: Any):
         super().__init__(reader, writer, small=False)
 
@@ -1388,8 +1321,6 @@ class _Opened(swap.Conn):
 async def test_a_chunk_in_the_joining_exchange_ends_the_guest_past_the_frame_layer_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
 ) -> None:
-    """The frame layer refuses a chunk before the code; should it ever let one through, the
-    guest's joining exchange still ends the session as lost, with nothing joined."""
     monkeypatch.setattr(guest_side, "Conn", _Opened)
     async with _guest_rig(tmp_path) as rig:
         conn = await rig.conn()
@@ -1410,8 +1341,6 @@ async def test_a_chunk_in_the_joining_exchange_ends_the_guest_past_the_frame_lay
 async def test_a_dial_back_answered_with_a_chunk_is_failed_and_dialled_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Past the code a dial back takes chunks, so a host answering it with one instead of its
-    word is a failed dial: closed, logged, and tried again, which then joins."""
     uncached_log(monkeypatch, guest_side)
     with capture_logs() as written:
         async with _guest_rig(tmp_path, retry_seconds=0.05) as rig:
@@ -1441,8 +1370,6 @@ async def test_a_dial_back_answered_with_a_chunk_is_failed_and_dialled_again(
 async def test_a_landing_cancelled_by_sift_stopping_is_finished_and_counted_neither_way(
     tmp_path: Path,
 ) -> None:
-    """Sift stopping cancels every task, a landing's too: the file and its lines are still filed
-    whole, and the landing ends cancelled, the file counted neither added nor failed."""
     landing = asyncio.Event()
     let_on = asyncio.Event()
     added: list[str] = []

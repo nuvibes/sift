@@ -1,23 +1,11 @@
-/*
- * Nothing declares the surface-step hovers, so nothing can quietly bring them back.
- *
- * Every hover is the state layer over its own ground (`--layer-hover`), which follows a redefined
- * surface by itself: `BarPanel` turns every grey in the filter panel into the scrim while the
- * screen is filled, and the hovers inside it follow with no line of their own. A declaration of
- * `--hover-surface` or `--hover-surface-raised` anywhere would be a second answer to the same
- * question, and one a `var()` substitutes where it is declared rather than where it is used, so
- * it would not follow. `design/hover-surface.test.ts` refuses a read.
- */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-/** `src/`, which holds `app.css` and every component that could dress itself. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/** A declaration of either retired name. */
 const DECLARES = /--hover-surface(?:-raised)?\s*:/;
 
 function filesUnder(from: string): string[] {
@@ -33,7 +21,6 @@ function filesUnder(from: string): string[] {
 	return found;
 }
 
-/* Comments come out first: prose naming the old tokens is not a declaration of them. */
 function withoutComments(text: string): string {
 	return text.replace(/\/\*[\s\S]*?\*\//g, '');
 }

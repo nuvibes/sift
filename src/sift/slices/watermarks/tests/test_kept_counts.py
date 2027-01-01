@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A watermark read, a refusal or a scan at another revision moves the kept count of what the
-catch-up pass has left exactly as a walk of the library counts it."""
 
 from __future__ import annotations
 
@@ -8,7 +6,6 @@ from dataclasses import replace
 
 import pytest
 
-# For its side effect: registering the tables it counts from.
 import sift.slices.watermarks.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
@@ -75,7 +72,6 @@ async def test_each_write_of_a_reading_moves_the_kept_count_as_the_walk(
     assert await lacking() == 0
     await temp_db.execute("DELETE FROM watermark_refusals")
     assert await lacking() == 1
-    # Scanned at this revision, but its reading was kept by an older matcher: still to do.
     await temp_db.execute(
         "INSERT INTO watermark_reads (asset_id, text, kind, site, confidence, revision,"
         " matcher_version, read_at) VALUES (?, 'x', 'none', '', 0.5, 'now', 0, 1)",
@@ -86,12 +82,10 @@ async def test_each_write_of_a_reading_moves_the_kept_count_as_the_walk(
     await temp_db.execute("UPDATE watermark_reads SET matcher_version = ?", (MATCHER_VERSION,))
     assert await lacking() == 0
     await temp_db.execute("UPDATE watermark_scans SET revision = 'before'")
-    # Given up on: the pass leaves it, and so does the count.
     await content_store.record_verdict(asset_id, PRODUCT, code="no_frame", reason="damaged")
     assert await lacking() == 0
     await temp_db.execute("DELETE FROM file_verdicts")
     assert await lacking() == 1
-    # No picture to crop from: the pass never opens it.
     await temp_db.execute("UPDATE assets SET width = NULL WHERE id = ?", (asset_id,))
     assert await lacking() == 0
 
@@ -99,8 +93,6 @@ async def test_each_write_of_a_reading_moves_the_kept_count_as_the_walk(
 async def test_the_count_is_the_files_the_page_rule_hands_out(
     temp_db: Database, settings: Settings, library_root: LibraryRoot
 ) -> None:
-    """Count and page are one rule written twice: every file the count calls waiting is one the
-    catch-up pass's page question returns, and no other."""
     walker = ContentStore(temp_db, settings)
     walker._kept_counts = _Walks()  # type: ignore[assignment]
     store = Store(temp_db)

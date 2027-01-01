@@ -1,6 +1,3 @@
-/* Acting on folders from the explorer: creating, renaming, deleting and hiding one, the count under
- * a folder on the way past, and the orders that need the folders' facts. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -35,7 +32,6 @@ interface Sent {
 	body: unknown;
 }
 
-/** The tree, and whatever a test answers on top of it; every request kept as it was sent. */
 function serving(answers: Record<string, (sent: Sent) => Response> = {}) {
 	const sent: Sent[] = [];
 	globalThis.fetch = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {

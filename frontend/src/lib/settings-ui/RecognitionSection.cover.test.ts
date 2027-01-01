@@ -1,6 +1,3 @@
-/* Where each Recognition feature stands when something is missing: which page to go to for it, and
- * what is still said when one of the answers could not be read. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import RecognitionSection, { COPY } from './RecognitionSection.svelte';
@@ -45,7 +42,6 @@ async function draw() {
 
 const notes = () => [...host.querySelectorAll('.recognition-note')];
 
-/** Where the one link inside a feature's note leads, and the words before it. */
 function wayOut() {
 	const links = notes().flatMap((one) => [...one.querySelectorAll('a')]);
 	return links.map((one) => ({

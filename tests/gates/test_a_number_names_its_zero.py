@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A number setting whose zero means something other than an amount says so in words.
-
-A box reading "Skip files smaller than 0 MB" reads as a size, when it means there is no minimum at
-all; "Lock Hidden after 0 min" reads as locking immediately, when it means never. So every whole-number
-setting that accepts zero either declares `automatic_label` (the word the screen draws in place of
-the zero, and the word the activity line says) or is named below as one whose zero is a real
-amount. A new setting that accepts zero has to take one side or the other.
-"""
 
 from __future__ import annotations
 
@@ -20,8 +12,6 @@ from sift.kernel.settings_registry import Setting, registered_settings
 
 pytestmark = pytest.mark.unit
 
-#: Settings whose zero is an amount, read as one: no pause between requests, no retries, lengths
-#: that must match exactly. Each is a number a person can read at face value.
 ZERO_IS_AN_AMOUNT = frozenset(
     {
         "download.pace_ms",
@@ -32,13 +22,11 @@ ZERO_IS_AN_AMOUNT = frozenset(
 
 
 def _load_every_slice() -> None:
-    """Import every slice, which is what fills the registry."""
     for module in pkgutil.iter_modules(sift.slices.__path__):
         importlib.import_module(f"sift.slices.{module.name}")
 
 
 def _takes_zero(setting: Setting) -> bool:
-    """A whole number drawn as a number box that accepts zero."""
     default = setting.default
     if isinstance(default, bool) or not isinstance(default, int):
         return False
@@ -70,7 +58,6 @@ def test_the_amount_list_names_only_settings_that_exist_and_take_zero() -> None:
 
 
 def test_the_words_the_screens_draw() -> None:
-    """The words chosen for these settings, so a rename is a decision rather than an accident."""
     _load_every_slice()
     words = {key: s.automatic_label for key, s in registered_settings().items()}
     assert words["download.skip_smaller_mb"] == "No minimum"

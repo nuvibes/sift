@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The faces as the workbench sees them: one list of work, and one record of who Sift knows.
-
-Separate piles (awaiting review, proposed people, ignored, identified) could not say between
-them which held the answer worth giving first. What is left to check is one list, ordered by how
-many faces one press settles, with what was set aside as a filter on it; the people
-Sift knows is the record beside it.
-
-Both are absent from the board unless recognition is switched on. That is not a count of zero: an
-install that has never turned it on has no groups because nothing has looked, and a permanently
-empty panel reads as a feature that is broken rather than one that is off.
-"""
 
 from __future__ import annotations
 
@@ -53,7 +42,6 @@ TRACK = "01HX0000000000000000TRACK1"
 ASSET = "01HX0000000000000000ASSET1"
 ROOT = "01HX00000000000000000ROOT1"
 FOLDER = "01HX0000000000000000FLDR1"
-#: The group of five the card tests are drawn from, and its first face. See the `seeded` fixture.
 BIG_PILE = "01HX0000000000000000PIL5"
 BIG_FACE = "01HX00000000000000TR500"
 
@@ -65,12 +53,6 @@ async def admin(temp_db: Database, access: Repository) -> Viewer:
 
 @pytest.fixture
 async def seeded_pile(temp_db: Database, service: FaceService) -> str:
-    """One group of one face, in one file an admin can see.
-
-    The file needs a place in a real library folder, not just a row in `assets`: every count on
-    this surface is recounted through the resolver, and a file in no folder is a file nobody
-    (including an admin) can see.
-    """
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'Media', ?, 0)",
         (ROOT, "/library/media"),
@@ -105,23 +87,11 @@ async def seeded_pile(temp_db: Database, service: FaceService) -> str:
 
 @pytest.fixture
 async def seeded(temp_db: Database, seeded_pile: str) -> str:
-    """A group big enough to be asked about, and the first face in it.
-
-    The fixture above is a group of ONE, which is under the stranger floor and deliberately not on
-    the list at all, so the tests about what a card draws need a group the list actually holds.
-    Five is the floor, so five is the smallest honest fixture for them.
-    """
     await seed_group(temp_db, "5", 5)
     return BIG_FACE
 
 
 async def seed_group(temp_db: Database, number: str, faces: int) -> str:
-    """A second group, of however many faces, on the file the fixture above already made.
-
-    The faces are separate appearances of one file, which is what a group of a stranger who turns
-    up several times in one video really is, and it is the count of APPEARANCES that the floor
-    is measured against, so this is the shape the floor has to be proved on.
-    """
     pile = f"01HX0000000000000000PIL{number}"
     await temp_db.execute(
         "INSERT INTO face_piles (id, status, centroid, size, created_at, updated_at) "
@@ -137,7 +107,6 @@ async def seed_group(temp_db: Database, number: str, faces: int) -> str:
     return pile
 
 
-#: The three tabs of the Faces page, which are three queues. See the slice's `queue.py`.
 EVERY_TAB: list[Any] = [
     SuggestionsQueue,
     ToNameQueue,
@@ -160,15 +129,7 @@ async def test_and_present_when_it_is_on(service: FaceService, build: type, admi
 
 
 def test_only_the_list_of_work_is_work(service: FaceService) -> None:
-    """The people Sift knows is a record of what has been settled. Counting it as work would put a
-    number on a screen whose whole promise is that it empties and that can never reach zero.
-
-    Asked of the QUEUE rather than of its survey, and the difference is the point: a survey no
-    longer carries a band at all: the board stamps each queue's own declaration onto it on the
-    way out, so there is one answer and it lives here. See `kernel.workbench.Summary.band`.
-    """
     assert SuggestionsQueue(service).band is Band.DECISION
-    # And the two that can never be worked down to nothing are records, not work.
     assert ToNameQueue(service).band is Band.RECORD
     assert PeopleKnownQueue(service).band is Band.RECORD
 
@@ -176,7 +137,6 @@ def test_only_the_list_of_work_is_work(service: FaceService) -> None:
 async def test_the_board_counts_questions_and_never_a_group_nobody_has_named(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """The tab still says how many groups it holds; the board has nothing waiting."""
     await seed_group(temp_db, "2", 6)
     board = Workbench()
     for build in EVERY_TAB:
@@ -190,21 +150,15 @@ async def test_the_board_counts_questions_and_never_a_group_nobody_has_named(
 
 
 def test_the_three_share_one_page(service: FaceService) -> None:
-    """Three answers to one question (who is this), so they are tabs of one screen rather than
-    three destinations. The tab row is the group's own membership; nothing on the client holds a
-    list of these names."""
     assert {build(service).group for build in EVERY_TAB} == {FACES_GROUP}
 
 
 def test_the_card_is_titled_for_the_whole_page(service: FaceService) -> None:
-    """The first queue names the group, so the board draws one card called Faces rather than one
-    card per queue. The record declares nothing, which is what keeps it a tab."""
     assert SuggestionsQueue(service).group_title == "Faces"
     assert [build(service).group_title for build in EVERY_TAB[1:]] == [None, None]
 
 
 def _a_sighting() -> Sighting:
-    """One appearance, with only the fields a card reads filled in."""
     return Sighting(
         track_id=TRACK,
         asset_id=ASSET,
@@ -219,8 +173,6 @@ def _a_sighting() -> Sighting:
 
 
 def test_a_card_draws_the_first_face_the_shut_vault_does_not_hold_back() -> None:
-    """A face on a file in the vault is a padlock on its own screen and has no crop to serve, so a
-    card skips it for the next face in the row, and a row of nothing but locked faces draws none."""
     locked = replace(_a_sighting(), track_id="01KZF0VNDL0CKED00000000000", locked=True)
     open_face = replace(_a_sighting(), track_id="01KZF0VND0PENFACE000000000")
     group = ToCheckView(
@@ -248,8 +200,6 @@ async def test_each_says_what_it_is_and_what_deciding_one_means(
 
 
 async def test_the_record_counts_people_in_people(service: FaceService, admin: Viewer) -> None:
-    """The words after the number, "18 people with faces": a different phrase for one, and never
-    the tab's title over again."""
     found = await PeopleKnownQueue(service).survey(admin)
 
     assert (found.verb, found.verb_one) == ("recognized People", "recognized Person")
@@ -265,36 +215,23 @@ async def test_an_empty_install_counts_nothing_rather_than_failing(
 
 
 async def test_the_pictures_are_faces(service: FaceService, admin: Viewer, seeded: str) -> None:
-    """A crop rather than a still. The kind is declared so the client does not have to guess it
-    from an id, which says nothing about what sort of thing it names."""
     found = await ToNameQueue(service).survey(admin)
 
     assert [one.kind for one in found.preview] == [FACE]
-    assert [one.id for one in found.preview] == [seeded]  # The largest group's first face.
+    assert [one.id for one in found.preview] == [seeded]
 
 
 async def test_each_crop_on_the_card_leads_to_the_group_it_was_cut_from(
     service: FaceService, admin: Viewer, seeded: str
 ) -> None:
-    """A still on a board card leads somewhere.
-
-    The group rather than the face: what the card is about is the group waiting for a name, and an
-    address for one appearance in it would lead away from the decision rather than into it.
-    """
     found = await ToNameQueue(service).survey(admin)
 
     assert [one.href for one in found.preview] == [f"/organize/faces-to-name/{BIG_PILE}"]
 
 
-# --- the order, the floor and the filter ---------------------------------------------------------
-
-
 async def test_a_persons_proposals_come_before_every_group(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """The order is the answer rather than a presentation choice: agreeing to a person's proposals
-    settles every face standing for them in one go, and each one becomes a reference picture that
-    improves the next pass. A group settles itself and teaches nothing until it is named."""
     await seed_group(temp_db, "9", 6)
 
     items, _total, _small = await service.to_check(admin)
@@ -306,9 +243,6 @@ async def test_a_persons_proposals_come_before_every_group(
 async def test_the_groups_are_largest_first(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """Naming a large group gives that person a reference, and the smaller groups of the same face
-    join them on their own, so answered largest first, the same faces are settled in fewer
-    presses. Answered smallest first they are settled one group at a time."""
     await seed_group(temp_db, "8", 8)
     await seed_group(temp_db, "6", 6)
 
@@ -320,43 +254,30 @@ async def test_the_groups_are_largest_first(
 async def test_a_group_of_four_is_neither_listed_nor_counted(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """The stranger floor. Most of a swept library is groups of one or two people who walked past a
-    camera once; listed among the real questions they bury them.
-
-    The count and the list agree, which is the half that matters: a card counting what its own
-    screen does not show is the disagreement between a pager and a page that this read exists to
-    prevent.
-    """
     await seed_group(temp_db, "4", 4)
 
     items, total, small = await service.to_check(admin)
 
     assert items == []
     assert total == 0
-    # Two: the group of four, and the fixture's group of one.
     assert small == 2
 
 
 async def test_a_group_of_five_is_listed(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """The known positive beside the rule above. Five is the floor, so five is in."""
     pile = await seed_group(temp_db, "5", 5)
 
     items, total, small = await service.to_check(admin)
 
     assert [one.id for one in items] == [pile]
     assert total == 1
-    # The fixture's group of one is still under the floor and still counted apart.
     assert small == 1
 
 
 async def test_the_small_groups_can_be_opened(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """Nothing is hidden and nothing is deleted: the line at the foot of the list opens the groups
-    the floor holds back, as the same cards. They are people in the library and they are there for
-    a reason."""
     small_pile = await seed_group(temp_db, "3", 3)
     big = await seed_group(temp_db, "7", 7)
 
@@ -370,8 +291,6 @@ async def test_the_small_groups_can_be_opened(
 async def test_what_was_set_aside_is_a_filter_rather_than_a_tab(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """Setting a group aside is the same question answered no, so it belongs beside the question.
-    It is not in the list of work and it is one press away from it."""
     put_away = await seed_group(temp_db, "2", 6)
     await service.ignore(put_away, admin)
 
@@ -381,7 +300,6 @@ async def test_what_was_set_aside_is_a_filter_rather_than_a_tab(
     assert put_away not in {one.id for one in waiting}
     assert [one.id for one in aside] == [put_away]
     assert total == 1
-    # The other chip on the same line still counts its groups: the fixture's group of one.
     assert small == 1
     assert await service.discarded_groups(admin) == 1
 
@@ -389,7 +307,6 @@ async def test_what_was_set_aside_is_a_filter_rather_than_a_tab(
 async def test_nothing_discarded_is_counted_as_none(
     service: FaceService, preferences: FakePreferences, admin: Viewer, seeded_pile: str
 ) -> None:
-    """No group, and no count at all while recognition is off."""
     assert await service.discarded_groups(admin) == 0
     await service.ignore(seeded_pile, admin)
     assert await service.discarded_groups(admin) == 1
@@ -400,9 +317,6 @@ async def test_nothing_discarded_is_counted_as_none(
 async def test_the_list_pages_across_both_kinds_as_one(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """One offset over one list, which is what makes it one list rather than two on one screen. A
-    page that starts past the proposals starts that far into the groups; a pager each would be two
-    populations under one count."""
     await seed_group(temp_db, "7", 7)
 
     first, total, _small = await service.to_check(admin, limit=1, offset=0)
@@ -416,13 +330,6 @@ async def test_the_list_pages_across_both_kinds_as_one(
 async def test_each_tab_reads_its_own_tier_of_the_one_list(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """The three questions are three tabs, and each asks the one read for its own tier.
-
-    Narrowed in the READ rather than over a page already fetched, which is the whole reason `kind`
-    exists as a parameter: a tab that took the whole list and filtered it would ask for the wrong
-    rows the moment somebody had more of one kind than a page holds, and its pager would then be
-    counting a population its screen was not drawing.
-    """
     await seed_group(temp_db, "7", 7)
 
     people, people_total, _small = await service.to_check(admin, kind=ToCheckKind.PERSON)
@@ -437,13 +344,6 @@ async def test_each_tab_reads_its_own_tier_of_the_one_list(
 async def test_a_narrowed_tab_pages_its_own_tier_from_the_top(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """The offset means what it says on a tab: the first group is the first group.
-
-    Pinned because the whole list subtracts the tiers above each one from the offset, and a tier
-    that is not read has no total to subtract, so the arithmetic that makes one list page as one
-    has to come out right for one tier on its own as well. With the proposals unread, offset 0 on
-    the groups is the largest group and not the second.
-    """
     biggest = await seed_group(temp_db, "7", 7)
     await seed_group(temp_db, "6", 6)
 
@@ -456,9 +356,6 @@ async def test_a_narrowed_tab_pages_its_own_tier_from_the_top(
 async def test_the_position_of_a_group_is_where_the_groups_tab_pages_it(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """`from` on Unnamed faces resolves in that tab's own list: the groups above the floor, largest
-    first. The position is checked against the page `to_check` actually serves at that offset, so
-    the read and the list cannot drift apart without this failing."""
     await seed_group(temp_db, "8", 8)
     middle = await seed_group(temp_db, "7", 7)
     await seed_group(temp_db, "6", 6)
@@ -475,8 +372,6 @@ async def test_the_position_of_a_group_is_where_the_groups_tab_pages_it(
 async def test_the_position_on_the_whole_list_counts_the_proposals_above_the_groups(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """On the whole list the person's proposals lead, so a group's position is behind them: the
-    same arithmetic `to_check` subtracts to find where a page starts in the groups."""
     largest = await seed_group(temp_db, "8", 8)
 
     at = await service.position_in_to_check(admin, largest)
@@ -489,8 +384,6 @@ async def test_the_position_on_the_whole_list_counts_the_proposals_above_the_gro
 async def test_the_position_of_a_small_group_is_taken_among_the_small_groups(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """`?show=small` is another list, so the position is taken in it: under the floor, largest
-    first. And a small group is nowhere on the list above the floor: the top is served."""
     await seed_group(temp_db, "7", 7)
     three = await seed_group(temp_db, "3", 3)
 
@@ -505,7 +398,6 @@ async def test_the_position_of_a_small_group_is_taken_among_the_small_groups(
 async def test_the_position_of_a_group_set_aside_is_taken_among_what_was_set_aside(
     service: FaceService, temp_db: Database, admin: Viewer, seeded_pile: str
 ) -> None:
-    """Set aside is the third narrowing and has no floor: a group of one put aside is listed."""
     put_away = await seed_group(temp_db, "2", 6)
     await service.ignore(put_away, admin)
     await service.ignore(PILE, admin)
@@ -518,11 +410,6 @@ async def test_the_position_of_a_group_set_aside_is_taken_among_what_was_set_asi
 async def test_the_position_of_what_is_not_a_listed_group_is_nothing(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str, seeded_pile: str
 ) -> None:
-    """A face's id, an id nobody minted, a group asked for on the proposals tab and a person asked
-    for on the groups tab all answer None, which the route turns into the top: one answer, so a
-    position is not an existence probe. A person is a row of the Suggestions list, and is found in
-    it (see the tests below).
-    """
     group = await seed_group(temp_db, "7", 7)
 
     assert await service.position_in_to_check(admin, PERSON, kind=ToCheckKind.GROUP) is None
@@ -532,12 +419,6 @@ async def test_the_position_of_what_is_not_a_listed_group_is_nothing(
 
 
 def test_the_tabs_are_the_faces_page_in_the_order_they_are_drawn(service: FaceService) -> None:
-    """The row on screen, and the address it lives at.
-
-    The first queue is named for the group, so the board's Faces card opens `/organize/faces`
-    rather than a name for one of the states inside it. The rest are named for what they hold.
-    Pinned here because the tab row is built from these names and from nothing else.
-    """
     assert [build(service).name for build in EVERY_TAB] == [
         "faces",
         "faces-to-name",
@@ -546,7 +427,6 @@ def test_the_tabs_are_the_faces_page_in_the_order_they_are_drawn(service: FaceSe
 
 
 async def test_each_tab_is_titled_for_what_it_holds(service: FaceService, admin: Viewer) -> None:
-    """The words on the tabs, which are the server's and not the client's."""
     titles = [(await build(service).survey(admin)).title for build in EVERY_TAB]
 
     assert titles == [
@@ -554,9 +434,6 @@ async def test_each_tab_is_titled_for_what_it_holds(service: FaceService, admin:
         "Unnamed faces",
         "People",
     ]
-
-
-# --- putting decisions back ----------------------------------------------------------------------
 
 
 async def test_taking_back_a_set_aside_puts_the_group_back(
@@ -574,16 +451,11 @@ async def test_taking_back_a_set_aside_puts_the_group_back(
 async def test_the_name_a_receipt_was_written_under_outlives_the_card_that_wrote_it(
     service: FaceService,
 ) -> None:
-    """A decision is on disk for as long as the library is, and the
-    receipts written under these names are reversible because the names are registered as reversers, which
-    is exactly what that half of the registry exists for."""
     assert IgnoredRecords(service).name == "ignored"
     assert IdentifiedRecords(service).name == "identified"
 
 
 async def test_each_record_is_worded_by_the_line_its_decision_says(service: FaceService) -> None:
-    """The records wall words a receipt when it is shown, and each queue hands it to the one line
-    for its decision: a group set aside reads as discarded, a match names the person and the file."""
     discarded = Recorded(
         id="01R",
         queue="ignored",
@@ -614,20 +486,12 @@ async def test_each_record_is_worded_by_the_line_its_decision_says(service: Face
 async def test_a_record_this_build_cannot_read_is_not_one_it_can_put_back(
     service: FaceService, admin: Viewer
 ) -> None:
-    """A payload naming neither a person nor any appearances is not a decision this knows how to
-    reverse, and saying so is the truth rather than a failure."""
     assert await IdentifiedRecords(service).reverse(admin, "decision-1", "{}") is False
 
 
 async def test_a_record_shows_the_faces_the_decision_was_taken_on(
     service: FaceService, admin: Viewer, seeded_pile: str
 ) -> None:
-    """A decision that says only "12 faces set aside" cannot be checked, only read.
-
-    The group survives being set aside (that is what makes it reversible), so the faces are
-    still there to look at, and the address goes to the group's own screen, which is where somebody
-    who disagrees with the decision goes to change it.
-    """
     await service.ignore(seeded_pile, admin)
 
     shown = await IgnoredRecords(service).pictures_of(admin, json.dumps({"pile_id": seeded_pile}))
@@ -641,18 +505,12 @@ async def test_a_record_shows_the_faces_the_decision_was_taken_on(
 async def test_a_record_written_in_a_shape_this_version_cannot_read_shows_no_pictures(
     service: FaceService, admin: Viewer, payload: str
 ) -> None:
-    """Records outlive the code that wrote them. A payload from an older version, or one this
-    version simply does not recognise, is a record with nothing to draw, never an error on a
-    screen whose whole job is to list what has already been done."""
     assert await IgnoredRecords(service).pictures_of(admin, payload) == ()
 
 
 async def test_a_group_that_has_since_gone_shows_no_pictures(
     service: FaceService, admin: Viewer
 ) -> None:
-    """And the same is true of one this user may not be told about: the group is asked for
-    through the service, which scopes it, so an answer of nothing covers both cases without this
-    having to know which one it is."""
     assert (
         await IgnoredRecords(service).pictures_of(
             admin, json.dumps({"pile_id": "01HX0000000000000000GONE1"})
@@ -661,17 +519,8 @@ async def test_a_group_that_has_since_gone_shows_no_pictures(
     )
 
 
-# --- what a decision says it was about -----------------------------------------------------------
-
-
 @pytest.fixture
 async def recorded(temp_db: Database, service: FaceService) -> WorkbenchStore:
-    """The service wired to a real decision record.
-
-    Put in place directly: the ordinary fixture has no recorder because most of this file is about
-    counting and reversing rather than about writing receipts, and building a second service to
-    hold one would be a second arrangement to keep in step.
-    """
     written = WorkbenchStore(temp_db)
     service._recorder = written
     return written
@@ -684,12 +533,6 @@ async def test_setting_a_group_aside_says_it_was_about_the_group_and_its_files(
     seeded_pile: str,
     recorded: WorkbenchStore,
 ) -> None:
-    """Both, and both are free: the tracks were already read to count the faces, and each one
-    carries the file it was found in.
-
-    The group is what the decision was taken ON; the files are where somebody will be standing when
-    they wonder why a face stopped being offered.
-    """
     await service.ignore(seeded_pile, admin)
 
     (written, _total) = await recorded.recent(limit=1, offset=0)
@@ -703,26 +546,15 @@ async def test_setting_a_group_aside_says_it_was_about_the_group_and_its_files(
     }
 
 
-# --- the proposals: what Sift has a name for and will not act on alone ----------------------------
-
 PERSON = "01HX000000000000000PERSON1"
 PROPOSED = "01HX00000000000000TRACK99"
 
 
 @pytest.fixture
 async def proposed(temp_db: Database, seeded_pile: str) -> str:
-    """One face Sift has proposed somebody for, in a file an admin can see.
-
-    Between the two lines: attributed to a person, and `suggested` rather than `matched`. It keeps
-    its group, because an offered face is one that
-    was grouped with a face somebody named. See `name_with_their_group`.
-    """
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at) VALUES (?, 'Wren Halloway', 0)", (PERSON,)
     )
-    # The pass that found the face. Agreeing to one reads the scan it came out of (the model that
-    # described it is what a new reference is stamped with), so a track with no scan behind it
-    # cannot be confirmed at all, which is right and is why this row is here.
     await temp_db.execute(
         "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count, "
         "identified_count, detector, recognizer, settings_digest, scanned_at) "
@@ -741,11 +573,6 @@ async def proposed(temp_db: Database, seeded_pile: str) -> str:
 async def test_a_match_this_pass_made_can_be_taken_back_from_its_record(
     temp_db: Database, service: FaceService, admin: Viewer, proposed: str
 ) -> None:
-    """The half of a match that needs a receipt of its own.
-
-    Reversed from what the decision wrote down rather than from the state, so a face somebody has
-    since agreed to is left where it is: here, the same face moved to `confirmed` before the undo.
-    """
     await temp_db.execute(
         "UPDATE face_tracks SET attribution = 'matched' WHERE id = ?", (PROPOSED,)
     )
@@ -755,9 +582,6 @@ async def test_a_match_this_pass_made_can_be_taken_back_from_its_record(
     row = await temp_db.fetch_one(
         "SELECT person_id, attribution, asked_by FROM face_tracks WHERE id = ?", (PROPOSED,)
     )
-    # The name comes off and the face is asked about instead, as a question no re-match will
-    # recognize again (`FaceService.unmatch`), or the next re-match would name it again at the same
-    # score.
     assert row is not None
     assert (str(row["person_id"]), row["attribution"], row["asked_by"]) == (
         PERSON,
@@ -769,8 +593,6 @@ async def test_a_match_this_pass_made_can_be_taken_back_from_its_record(
 async def test_an_undo_leaves_a_face_somebody_agreed_to_exactly_where_it_is(
     temp_db: Database, service: FaceService, admin: Viewer, proposed: str
 ) -> None:
-    """Somebody's own answer is not this pass's to take back. Only the appearances still carrying
-    the match the decision made come off."""
     await temp_db.execute(
         "UPDATE face_tracks SET attribution = 'confirmed' WHERE id = ?", (PROPOSED,)
     )
@@ -784,12 +606,6 @@ async def test_an_undo_leaves_a_face_somebody_agreed_to_exactly_where_it_is(
 async def test_an_agreement_with_no_numbers_kept_still_comes_back(
     temp_db: Database, service: FaceService, admin: Viewer, proposed: str
 ) -> None:
-    """The undo walks what the receipt kept, so it has to fall back to the appearances.
-
-    A receipt written by an older release, or by a run where nothing carried a recorded number, has
-    an `act` and no map at all, and an undo that walked an empty map would take nothing back and
-    report that it had, which is the worst answer a receipt can give.
-    """
     await temp_db.execute(
         "UPDATE face_tracks SET attribution = 'confirmed' WHERE id = ?", (PROPOSED,)
     )
@@ -803,12 +619,6 @@ async def test_an_agreement_with_no_numbers_kept_still_comes_back(
 async def test_a_records_pictures_open_the_tab_those_faces_are_on(
     temp_db: Database, service: FaceService, admin: Viewer, proposed: str
 ) -> None:
-    """The two acts leave their faces in two different places, so their records open two tabs.
-
-    A run Sift matched on its own is still matched; a run somebody agreed with is confirmed. Sending
-    an agreement to the matched tab opens a screen those faces have already left: an empty list
-    under a receipt saying how many there were.
-    """
     await temp_db.execute(
         "UPDATE face_tracks SET attribution = 'confirmed' WHERE id = ?", (PROPOSED,)
     )
@@ -827,12 +637,6 @@ async def test_a_records_pictures_open_the_tab_those_faces_are_on(
 async def test_taking_back_an_agreement_leaves_the_match_where_it_was(
     temp_db: Database, service: FaceService, admin: Viewer, proposed: str
 ) -> None:
-    """Two acts are recorded under one name and they come back differently.
-
-    What is being taken back is the AGREEMENT, not the match: Sift still says the appearance is
-    this person, exactly as it did before the button was pressed. A face that fell all the way to
-    nobody would turn "I take my agreement back" into "Sift was wrong".
-    """
     await temp_db.execute(
         "UPDATE face_tracks SET attribution = 'confirmed' WHERE id = ?", (PROPOSED,)
     )
@@ -866,9 +670,6 @@ async def test_a_page_the_proposals_fill_still_counts_the_groups_below_it(
     assert total == whole_total == 2
 
 
-# --- the anchor on Suggestions, checked against the page `to_check` serves at it --------------------
-
-#: A second person Sift proposes somebody for, surer than the fixture's, so they rank first.
 SURER_PERSON = "01HX00000000000000PERSON3"
 SURER_FACE = "01HX00000000000000TRACK98"
 
@@ -889,8 +690,6 @@ async def _a_surer_proposal(temp_db: Database) -> None:
 async def test_the_position_of_a_person_is_where_the_suggestions_tab_pages_them(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str
 ) -> None:
-    """`from` on Suggestions names a PERSON, ranked by their surest proposal: the order
-    `look_alikes` serves. Checked against the page the tab actually serves at that offset."""
     await _a_surer_proposal(temp_db)
 
     first = await service.position_in_to_check(admin, SURER_PERSON, kind=ToCheckKind.PERSON)
@@ -908,8 +707,6 @@ async def test_the_position_of_a_person_is_where_the_suggestions_tab_pages_them(
 async def test_the_first_question_is_the_surest_match_and_the_advice_says_so(
     service: FaceService, temp_db: Database, admin: Viewer, proposed: str
 ) -> None:
-    """Ranked by a person's best match, not by how many faces stand behind them, so the advice at
-    the top of the tab names that order: here the first person has one face and the second three."""
     await _a_surer_proposal(temp_db)
     for at in (2, 3):
         await temp_db.execute(
@@ -945,20 +742,12 @@ async def test_the_position_of_a_group_on_the_whole_list_counts_the_people_above
 async def test_the_faces_card_counts_questions_not_people(
     service: FaceService, admin: Viewer
 ) -> None:
-    """The board's Faces card draws the first queue's words after the group's number (every
-    pending tab added up, people and files and groups together), not "people Sift is proposing",
-    which only the Needs your input tab counts."""
     found = await SuggestionsQueue(service).survey(admin)
 
     assert (found.verb, found.verb_one) == ("questions about faces", "question about faces")
 
 
-# --- what each record answers when asked to be taken back ---------------------------------------
-
-
 class _Restoring:
-    """The feature as a group's Undo reaches it, and as a record's pictures are scoped by it."""
-
     def __init__(self) -> None:
         self.restored: list[str] = []
 
@@ -976,8 +765,6 @@ class _Restoring:
 async def test_a_queue_whose_receipts_belong_to_another_record_takes_nothing_back(
     queue: Any,
 ) -> None:
-    """Its answers are written under another name, which is where each is taken back: an Undo
-    here would be a second way to put back one answer."""
     feature = _Restoring()
     assert await queue(feature).reverse(None, "01R", '{"pile_id": "p"}') is False
     assert feature.restored == []
@@ -997,8 +784,6 @@ async def test_a_re_match_record_this_build_cannot_read_draws_nothing() -> None:
 
 
 async def test_a_refused_runs_faces_are_drawn_and_lead_nowhere() -> None:
-    """The name came off, so the crops are on no tab of hers: a link would open a screen that
-    cannot hold them."""
     records = IdentifiedRecords(_Restoring())  # type: ignore[arg-type]
     payload = json.dumps({"person_id": "p", "track_ids": ["t1", "t2"], "act": REFUSED_FACES})
     drawn = await records.pictures_of(None, payload)  # type: ignore[arg-type]

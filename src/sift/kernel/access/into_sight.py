@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whom a move would bring files into sight for: the Users whose Hidden, or whose restrict, holds
-the folder the files leave and not the one they go to.
-
-A folder's standing is the verdict's own (`visibility_verdict`), so the answer is what the move
-does. Another User's Hidden is said without a name, and so is the asker's while it is locked. A
-guest sees a file by any share that reaches it, so the folder gone to need not be shared with them:
-a share of a tag, a person, a Collection or the file itself shows it wherever no restrict holds it.
-"""
 
 from __future__ import annotations
 
@@ -32,35 +24,24 @@ from sift.kernel.sql_splice import splice
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """A folder of a library folder; the library folder alone with no `folder_id`, and one not in
-    the library yet with neither, which nothing but a grant on everything reaches."""
-
     root_id: str = ""
     folder_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class IntoSight:
-    """Whom files would come into sight for."""
-
-    #: Out of the asker's Hidden.
     yours: bool = False
-    #: Out of a User's Hidden, never whose.
     someones: bool = False
-    #: The guests a restrict keeps the files from now, by username.
     guests: tuple[str, ...] = field(default=())
 
 
 @dataclass(frozen=True, slots=True)
 class HeldFolder:
-    """A folder with a hide or a restrict of its own."""
-
     folder_id: str
     root_id: str
     rel_path: str
 
 
-# Every User's standing at each place, `n` telling the places apart.
 _STANDING = splice(
     """
 asked AS MATERIALIZED (
@@ -76,26 +57,20 @@ standing AS MATERIALIZED (
     REACHED=PLACE_REACHED_JOIN,
 )
 
-# Whether nothing at a place keeps the User from what stands there. A guest must also be shown it:
-# by the place, or by a share that reaches the file itself.
 _NOT_KEPT = "({{AT}}.role = 'admin' OR {{AT}}.restricted = 0)"
 
 
 def _of(file: str, user: str, bits: str) -> str:
-    """The verdict's bits of the file `p` for the User `p`, asked of another file and User."""
     return re.sub(
         r"(?<![A-Za-z_])p\.user_id", user, re.sub(r"(?<![A-Za-z_])p\.asset_id", file, bits)
     )
 
 
-# Whether a file under the folder left is shared with the guest by something of its own: asked only
-# of a guest the folder gone to is not shared with, and stopped at the first such file.
 _SHARED_OF_ITS_OWN = splice(
     "(COALESCE({{LOGICAL_BITS}}, 0) & 1 OR COALESCE({{ITEM_BITS}}, 0) & 1)",
     LOGICAL_BITS=_of("fl.asset_id", "a.user_id", LOGICAL_BITS),
     ITEM_BITS=_of("fl.asset_id", "a.user_id", ITEM_BITS),
 )
-# Two reads, each by its own index: the copies of a library folder left, or those under a folder.
 _A_FILE_SHARED = splice(
     """((a.folder_id IS NULL AND EXISTS (SELECT 1 FROM asset_locations fl
           WHERE fl.root_id = a.root_id AND {{SHARED}}))
@@ -105,7 +80,6 @@ _A_FILE_SHARED = splice(
     SHARED=_SHARED_OF_ITS_OWN,
 )
 
-# The places come in pairs: a folder left, then the one gone to.
 _BETWEEN = splice(
     """
 WITH {{STANDING}}
@@ -124,8 +98,6 @@ SELECT * FROM (
     A_FILE_SHARED=_A_FILE_SHARED,
 )
 
-# The Users nothing keeps from one place who have anything hidden or restricted by folder at all,
-# and whether the place is shared with each.
 _LET_IN_THERE = splice(
     """
 WITH {{STANDING}}
@@ -142,7 +114,6 @@ SELECT b.user_id, b.vaulted, b.shared FROM standing b
 
 
 def _other_copy(held: str) -> str:
-    """Whether another copy of the file `p` stays somewhere `held` is true of."""
     return splice(
         """EXISTS (SELECT 1 FROM asset_locations l{{REACHED}}
          WHERE l.asset_id = p.asset_id AND l.id <> p.copy AND {{HELD}} = 1)""",
@@ -151,8 +122,6 @@ def _other_copy(held: str) -> str:
     )
 
 
-# A page of files, each by the one copy a Move takes. A file still held by something other than
-# the folder it leaves stays out of sight, so it is not counted.
 _FILES = splice(
     """
 WITH let_in AS MATERIALIZED (
@@ -227,7 +196,6 @@ def _said(viewer: Viewer, rows: Sequence[Row]) -> IntoSight:
 
 
 def together(one: IntoSight, other: IntoSight) -> IntoSight:
-    """Two answers as one, each guest named once."""
     return IntoSight(
         yours=one.yours or other.yours,
         someones=one.someones or other.someones,
@@ -236,7 +204,6 @@ def together(one: IntoSight, other: IntoSight) -> IntoSight:
 
 
 async def held_inside(database: Database, folder_id: str) -> list[HeldFolder]:
-    """The folders inside this one that a User hid, or that a guest is restricted from."""
     rows = await database.fetch_all(_HELD_INSIDE, {"folder": folder_id})
     return [HeldFolder(str(r["id"]), str(r["root_id"]), str(r["rel_path"])) for r in rows]
 
@@ -244,14 +211,11 @@ async def held_inside(database: Database, folder_id: str) -> list[HeldFolder]:
 async def between_folders(
     database: Database, viewer: Viewer, moves: Sequence[tuple[Place, Place]]
 ) -> IntoSight:
-    """Whom files would come into sight for as they go from each first folder to its second."""
     places = [place for move in moves for place in move]
     return _said(viewer, await database.fetch_all(_BETWEEN, {"places": _asked(places)}))
 
 
 class FilesIntoSight:
-    """The same question of the files a Move takes to one folder, asked a page at a time."""
-
     def __init__(self, database: Database, viewer: Viewer, let_in: str) -> None:
         self._db = database
         self._viewer = viewer
@@ -266,7 +230,6 @@ class FilesIntoSight:
         return cls(database, viewer, json.dumps(let_in))
 
     async def page(self, files: Sequence[str], *, copy: str | None = None) -> None:
-        """Add these files, which the viewer may be shown."""
         rows = await self._db.fetch_all(
             _FILES, {"files": json.dumps(list(files)), "copy": copy, "let_in": self._let_in}
         )

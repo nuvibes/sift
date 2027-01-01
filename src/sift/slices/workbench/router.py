@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The workbench endpoints, admin-only on the server; each queue also scopes to the asking admin."""
 
 from __future__ import annotations
 
@@ -90,13 +89,9 @@ def _service(request: Request) -> WorkbenchService:
 
 @dataclass(frozen=True, slots=True)
 class _Tokens:
-    """The token every picture in one answer is addressed by, minted once here for every queue."""
-
     face: str
     files: Mapping[str, str | None]
-    #: Files the vault holds back from this viewer: a card has no locked tile, so it draws nothing.
     withheld: frozenset[str] = frozenset()
-    #: Files whose picture is not made yet, left off the card; read from the same answer.
     unmade: frozenset[str] = frozenset()
 
     def of(self, one: Preview) -> str | None:
@@ -107,16 +102,13 @@ class _Tokens:
         return None
 
     def shows(self, one: Preview) -> bool:
-        """Whether this picture's file may be spoken of: visible, and not held by the vault."""
         return one.kind != ASSET or (one.id in self.files and one.id not in self.withheld)
 
     def draws(self, one: Preview) -> bool:
-        """Whether this picture is drawn: it `shows`, and its picture has been made."""
         return self.shows(one) and not (one.kind == ASSET and one.id in self.unmade)
 
 
 async def _tokens(access: Repository, viewer: Viewer, pictures: Iterable[Preview]) -> _Tokens:
-    """Read what the pictures of one answer are addressed by, in one scoped read."""
     wanted = [one.id for one in pictures if one.kind == ASSET]
     seen = await access.assets_of(viewer, wanted) if wanted else {}
     return _Tokens(
@@ -128,7 +120,6 @@ async def _tokens(access: Repository, viewer: Viewer, pictures: Iterable[Preview
 
 
 def _pictures(found: Board) -> Iterable[Preview]:
-    """Every picture the board is about to draw: each pile's own stills."""
     for queue in found.queues:
         yield from queue.preview
 
@@ -166,7 +157,6 @@ def _queue(summary: Summary, art: _Tokens, *, settled: bool = True) -> QueueView
 
 
 def _uncounted(queue: Queue) -> QueueView:
-    """A pile whose first count has not landed: what it declares, and no count yet."""
     return QueueView(
         name=queue.name,
         title=queue.title,
@@ -222,7 +212,6 @@ async def undo(
         undone = await service.undo(viewer, decision_id)
     except NotFound as refused:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(refused)) from refused
-    # The counts beside the yes, so a partial undo is said as that.
     return UndoneView(
         undone=undone.put_back > 0,
         put_back=undone.put_back,
@@ -232,17 +221,10 @@ async def undo(
     )
 
 
-# There is no per-queue history route: the thread and its Undo live on Settings > History.
-
-
-# The ledger feed: everything that has happened, newest first, at an address of its own.
-
 ledger_router = APIRouter(prefix="/ledger", tags=["ledger"])
 
-#: Smaller than the ceiling: a column read down a day at a time, with "Show more".
 PAGE_OF_EVENTS = 50
 
-#: Where each named kind lives in the client, kept on the server; a kind not here gets no link.
 _ADDRESS = {
     "asset": "/asset/{0}",
     "person": "/people/{0}",
@@ -251,18 +233,13 @@ _ADDRESS = {
     "collection": "/collections/{0}",
     "photo_set": "/photo-sets/{0}",
     "song": "/songs/{0}",
-    # A username has no page (`sentences.username_opens`); a face group opens on the Faces page.
     "pile": "/organize/faces-to-name/{0}",
-    # A folder is the Files wall filtered by its id, as the folder browser writes it.
     "folder": "/browse?in={0}",
-    # A download is its queue with that row picked out.
     "download": "/downloads?row={0}",
-    # A guest and a group of guests: the lists in Settings that hold them.
     **say.USERS_PANE,
 }
 
 
-#: Which Settings pane draws each registry section, held equal to the client's by a test.
 SETTINGS_PANES: Mapping[str, str] = {
     "Library": "library",
     "Importing": "importing",
@@ -289,14 +266,12 @@ SETTINGS_PANES: Mapping[str, str] = {
     "About": "about",
 }
 
-#: A Site's own settings live in the Downloads pane's per-Site list.
 SITE_OPTIONS_PREFIX = "site_options."
 _SITE_OPTIONS_ROW = "/settings/downloads#downloads.name_template"
 _DEFAULT_FOLDER = ("site_options.*default*.dest_folder_id", "Download folder")
 
 
 def setting_href(key: str) -> str | None:
-    """Where a line about a setting opens: its row in Settings, or None where it has no row."""
     if key.startswith(SITE_OPTIONS_PREFIX):
         return _SITE_OPTIONS_ROW
     setting = get_registered(key)
@@ -305,7 +280,6 @@ def setting_href(key: str) -> str | None:
 
 
 def _href(kind: str, address: str | None) -> str | None:
-    """Where pressing one named thing goes, or None for no page or a thing that has gone."""
     shape = _ADDRESS.get(kind)
     if shape is None or address is None:
         return None
@@ -316,25 +290,21 @@ _USERNAME_PEOPLE = "SELECT id AS id, person_id AS person_id FROM usernames WHERE
 
 
 def _piece(view: LedgerThingView, *, ended_here: bool = False) -> say.Piece:
-    """One named thing as a line's piece: a link, struck-through words if gone, or plain words."""
     kind = say.LINKED_KINDS.get(view.kind)
     words = view.name or (say.A_GONE if view.gone else say.A_THING).get(view.kind, NOT_NAMED)
     if view.kind == "setting":
-        # A setting's way there is its row (`setting_href`).
         return (
             say.thing("setting", view.id, words, href=view.href) if view.href else say.Piece(words)
         )
     if view.name and view.href is None and view.kind in say.DELETED_KINDS and not ended_here:
         words = say.since_deleted(view.name)
     if kind is None or (view.href is None and not view.gone):
-        # Plain words in the line; a deleted thing keeps its id and `gone` for "Show each".
         deleted = kind is not None and view.kind in say.DELETED_KINDS
         return say.Piece(words, id=view.id if deleted else None, gone=deleted)
     return say.thing(kind, view.id, words, href=view.href, gone=view.gone)
 
 
 def _by(actor: LedgerActorView, viewer: Viewer) -> str:
-    """Who took the act, as the first word of its line: "You", a user's name, a box, or Sift."""
     if actor.kind == "user":
         if actor.id is not None and actor.id == viewer.id:
             return say.YOU
@@ -354,7 +324,6 @@ def _said(
     named: Sequence[say.FilledField] | None = None,
     ran: say.RunFiles | None = None,
 ) -> say.Said:
-    """The one line for one event, built by the History builders with every slot a name."""
     object_kind = None if event.object is None else event.object.kind
     subjects = [
         (one.kind, _piece(one, ended_here=say.ends_its_thing(event.verb, one.kind, object_kind)))
@@ -383,7 +352,6 @@ def _said(
 
 
 def _face_pairs(events: Sequence[LedgerEvent]) -> list[tuple[str, str]]:
-    """Every (file, person) a page's face matches name, so their figures are read once."""
     pairs: list[tuple[str, str]] = []
     for event in events:
         kind = None if event.object is None else event.object.kind
@@ -402,13 +370,11 @@ def _with_line(
     named: Sequence[say.FilledField] | None = None,
     ran: say.RunFiles | None = None,
 ) -> LedgerEventView:
-    """The view with its line: the pieces and what its "Show each" opens to."""
     said = _said(event, view, viewer, sures, named, ran)
     return view.model_copy(update={"pieces": pieces_of(said.pieces), "detail": _detail(said)})
 
 
 def _detail(said: say.Said) -> list[LedgerDetail]:
-    """What a line's "Show each" opens to: its groups of things, and the fields an edit counted."""
     detail = [
         LedgerDetail(
             kind=group.kind,
@@ -430,15 +396,12 @@ def _detail(said: say.Said) -> list[LedgerDetail]:
 
 
 def _entry(kind: str, one: say.Piece) -> LedgerLink:
-    """One thing under "Show each": a way to it, or, where it was deleted, its name struck
-    through as a gone file's is, of the group's kind so the client still knows what it was."""
     if one.kind is None and one.gone:
         return LedgerLink(kind=kind, id=one.id or "", name=one.text, gone=True)
     return LedgerLink(kind=one.kind or "", id=one.id or "", name=one.text, href=one.href)
 
 
 def _one_fill(press: Press) -> LedgerEvent | None:
-    """The act a box's one-thing press is said by, where its link and fill were one press."""
     if press.folded != 2 or press.first is None or (press.event.verb or "") != "enriched":
         return None
     if sum(press.subject_counts.values()) != 1 or press.objects_total > 1:
@@ -448,16 +411,11 @@ def _one_fill(press: Press) -> LedgerEvent | None:
 
 
 def _shown(press: Press) -> tuple[list[Thing], list[Thing]]:
-    """The things a folded press lists under "Show each", at most `FEED_FOLD_SHOWN` of each kind:
-    the reader's pages (`history_feed.Press`), its files by id where they are paged, in the order
-    the rest is paged in (`fold_files`), so no page repeats this one."""
     objects = [Thing(kind=one.kind, id=one.id, name=one.name) for one in press.objects]
     return objects[:FEED_FOLD_SHOWN], [*press.subjects, *press.first_files]
 
 
 def _fold_paged(press: Press) -> int | None:
-    """How many files a line folding several acts names where there are more than one page of
-    them, so the rest are paged; None otherwise."""
     if press.files is not None:
         return None
     files = press.subject_counts.get("asset", 0)
@@ -472,9 +430,6 @@ def _with_fold(
     called: Mapping[tuple[str, str], str],
     usernames: Mapping[str, str],
 ) -> LedgerEventView:
-    """A press of many acts as its one line, and the things it stands for under "Show each". A
-    press on many files recorded as one act reads the same, counted by the files this viewer may
-    see, its first page listed and the rest paged by the client."""
     event = press.event
     objects, subjects = _shown(press)
     counts = Counter(press.subject_counts)
@@ -508,7 +463,6 @@ def _with_fold(
     )
     drawn: dict[str, object] = {"pieces": pieces_of(said.pieces), "detail": _detail(said)}
     if press.files is not None:
-        # A press on many files counts only those this viewer may see.
         drawn |= {"count": press.files, "files": press.files}
     elif paged is not None:
         drawn["files"] = paged
@@ -522,8 +476,6 @@ def _with_under(
     called: Mapping[tuple[str, str], str],
     usernames: Mapping[str, str],
 ) -> LedgerEventView:
-    """A receipt's line with what was written under it listed under "Show each"; its files past
-    one page are paged by the client, as a folded line's are."""
     under = press.under
     if under is None:
         return view
@@ -549,7 +501,6 @@ def _with_under(
 async def _username_hrefs(
     database: Database, present: Mapping[tuple[str, str], str]
 ) -> dict[str, str]:
-    """Where each username a page names opens, by id, in one bounded statement."""
     ids = sorted(thing_id for (kind, thing_id) in present if kind == "username")
     if not ids:
         return {}
@@ -566,7 +517,6 @@ def _thing(
     named: Mapping[tuple[str, str], str],
     usernames: Mapping[str, str],
 ) -> LedgerThingView:
-    """One named thing as the feed draws it: the snapshot first, then today's name, else gone."""
     address = present.get((one.kind, one.id))
     if one.kind == "setting":
         return LedgerThingView(
@@ -590,13 +540,11 @@ def _thing(
 
 
 def _setting_label(key: str, snapshot: str | None = None) -> str:
-    """What a setting is called now, from the registry, else the snapshot, else the key."""
     if key == _DEFAULT_FOLDER[0]:
         return _DEFAULT_FOLDER[1]
     setting = get_registered(key)
     if setting is not None:
         return setting.label
-    # A retired key is called by what answers it now; a removed one by its last name, as gone.
     became = label_of(key)
     if became is not None:
         return became
@@ -607,7 +555,6 @@ def _setting_label(key: str, snapshot: str | None = None) -> str:
 
 
 def _actor(event: LedgerEvent, names: Mapping[tuple[str, str], str]) -> LedgerActorView:
-    """Who took the act; a row from before the ledger is Sift with no pass."""
     kind = event.actor_kind or ACTOR_SIFT
     return LedgerActorView(
         kind=kind,
@@ -617,14 +564,11 @@ def _actor(event: LedgerEvent, names: Mapping[tuple[str, str], str]) -> LedgerAc
 
 
 def _receipt(event: LedgerEvent, bench: Workbench, *, alone: bool) -> LedgerReceiptView | None:
-    """The decision behind an event, where it was one; `final` is asked of the registry."""
     if event.queue == LEDGER_QUEUE:
         return None
     queue = bench.reverser(event.queue)
     return LedgerReceiptView(
         queue=event.queue,
-        # Today's words for a retired phrase a saved title still carries. See
-        # `sentences.STALE_IN_A_TITLE`.
         title=today_words(event.title),
         detail=today_words(event.detail),
         reversed_at=event.reversed_at,
@@ -634,12 +578,10 @@ def _receipt(event: LedgerEvent, bench: Workbench, *, alone: bool) -> LedgerRece
 
 
 def _taken_back(queue: object) -> str:
-    """What an undone decision's line says: its area's sentence, else the one true of every undo."""
     return queue.taken_back if isinstance(queue, TakenBack) else TAKEN_BACK
 
 
 def _things_of(presses: Sequence[Press]) -> list[Thing]:
-    """Every thing one page of presses names, including what a folded press lists (`_shown`)."""
     things: list[Thing] = []
     for press in presses:
         event = press.event
@@ -656,7 +598,6 @@ def _things_of(presses: Sequence[Press]) -> list[Thing]:
 
 
 def _named(things: Sequence[Thing]) -> dict[str, list[str]]:
-    """Every thing one page names, gathered by kind, so each kind is asked about once."""
     wanted: dict[str, list[str]] = {}
     for one in things:
         wanted.setdefault(one.kind, []).append(one.id)
@@ -664,7 +605,6 @@ def _named(things: Sequence[Thing]) -> dict[str, list[str]]:
 
 
 def _nameless(things: Sequence[Thing]) -> dict[str, list[str]]:
-    """Every thing one page names without a name, by kind; a setting's name is its label."""
     wanted: dict[str, list[str]] = {}
     for one in things:
         if one.name is None and one.kind != "setting":
@@ -673,7 +613,6 @@ def _nameless(things: Sequence[Thing]) -> dict[str, list[str]]:
 
 
 def _acted(events: Sequence[LedgerEvent]) -> dict[str, list[str]]:
-    """Every actor one page names, gathered the same way."""
     wanted: dict[str, list[str]] = {}
     for event in events:
         if event.actor_kind is not None and event.actor_id is not None:
@@ -696,7 +635,6 @@ async def ledger(
 ) -> LedgerPage:
     """Everything that has happened in this library, newest first; admin-only, vault applied.
     `kind`, `verb` and `decisions` narrow it; an unknown word matches nothing."""
-    # One line per press, and the pager counts lines.
     presses, total = await presses_recent(
         database, viewer, limit=limit, offset=offset, kind=kind, verb=verb, decisions=decisions
     )
@@ -733,7 +671,6 @@ async def ledger(
             report=_report_of(event, reported),
         )
         if (fill := fills.get(key)) is not None:
-            # Said by the act that filled in, under the press's own id and moment.
             told = view.model_copy(
                 update={
                     "subjects": [_thing(one, present, called, usernames) for one in fill.subjects],
@@ -765,7 +702,6 @@ async def ledger(
 
 
 async def _removals_boxed(database: Database, presses: Sequence[Press]) -> dict[str, LedgerEvent]:
-    """A filing Sift took off on a box's answer names the box on a one-act line."""
     return {
         one.id: one
         for one in await removals_named(
@@ -775,7 +711,6 @@ async def _removals_boxed(database: Database, presses: Sequence[Press]) -> dict[
 
 
 def _report_of(event: LedgerEvent, reported: Mapping[str, object]) -> str | None:
-    """The run a "ran" line's report opens, where it has one."""
     if event.verb != "ran":
         return None
     return next(
@@ -784,7 +719,6 @@ def _report_of(event: LedgerEvent, reported: Mapping[str, object]) -> str | None
 
 
 async def _reports_among(runs: Ledger, found: Sequence[LedgerEvent]) -> dict[str, dict[str, int]]:
-    """Which "ran" lines have a report: a library pass does, a task's own run line does not."""
     return await runs.recorded_among(
         [
             subject.id
@@ -799,7 +733,6 @@ async def _reports_among(runs: Ledger, found: Sequence[LedgerEvent]) -> dict[str
 async def _stills(
     bench: Workbench, access: Repository, viewer: Viewer, presses: Sequence[Press]
 ) -> dict[str, PreviewView]:
-    """The picture each decision on the page is about, asked of its queue, once per page."""
     asked = [press.event for press in presses if press.event.queue != LEDGER_QUEUE]
 
     async def pictures(event: LedgerEvent) -> tuple[Preview, ...]:
@@ -822,7 +755,6 @@ async def _stills(
 
 
 def _receipt_of(event: LedgerEvent) -> StoredRow:
-    """A ledger row that is a decision, as the stored receipt a line is worded from."""
     return StoredRow(
         id=event.id,
         queue=event.queue,
@@ -841,7 +773,6 @@ async def _decisions_worded(
     presses: Sequence[Press],
     items: list[LedgerEventView],
 ) -> list[LedgerEventView]:
-    """The page with every decision, folded or not by verb, said in its area's own words."""
     asked = [
         (press, view)
         for press, view in zip(presses, items, strict=True)
@@ -862,7 +793,6 @@ async def _decisions_worded(
         if line is None or not line.pieces:
             continue
         times = say.times(press.folded) if press.folded > 1 else None
-        # The line under belongs to one act: a fold's acts each wrote their own.
         worded[view.id] = view.model_copy(
             update={
                 "pieces": pieces_of(say.said(line.pieces, times)),
@@ -929,7 +859,6 @@ async def press_files_page(
     this viewer may see, each by the name its line uses and the way to it; the count is of the same
     files. 404 where none."""
     folded = [one for one, _queue in await press_of(database, viewer, event_id)]
-    # A receipt's line pages the files of the acts written under it.
     under = await acts_under(database, viewer, event_id) if len(folded) <= 1 else []
     things, total = (
         await fold_files(database, viewer, under or folded, offset=offset)

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files given to and taken from a tag somebody is shared, kept from or hides while the pages behind
-a press are half through a User's files, some of the files on each side of the page reached: who is
-shown each file is right in the write itself, and every count is once the pages are through."""
 
 from __future__ import annotations
 
@@ -26,7 +23,6 @@ _LARGEST_ROOT = (
 _REFILLED_TO = "SELECT after AS at FROM visibility_refill WHERE after <> ''"
 _FOLDED_TO = "SELECT MIN(asset_id) AS at FROM visibility_owed WHERE owed = 1"
 _ANY_OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1 AND asset_id = ?"
-# The admin's files the guest is neither shown nor kept from, so the tag alone decides them.
 _NOT_THE_GUESTS = (
     "SELECT v.asset_id AS id FROM viewer_assets v WHERE v.user_id = :admin AND NOT EXISTS"
     " (SELECT 1 FROM viewer_assets g WHERE g.user_id = :guest AND g.asset_id = v.asset_id)"
@@ -44,7 +40,6 @@ _GRANT = (
 )
 _FILE = "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
 _UNFILE = "DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = ?"
-#: What `differences` says of a file's answer, beside what it says of a count.
 
 
 @pytest.fixture
@@ -63,7 +58,6 @@ async def library(
 
 
 async def _half_owed(lib: FixtureLibrary, database: Database) -> str:
-    """A large hide of the admin's, its first page folded."""
     root = await database.fetch_one(_LARGEST_ROOT)
     assert root is not None
     await hide(database, "root", str(root["id"]), lib.admin)
@@ -74,7 +68,6 @@ async def _half_owed(lib: FixtureLibrary, database: Database) -> str:
 
 
 async def _half_refilled(lib: FixtureLibrary, database: Database) -> str:
-    """An admin made a guest and an admin again, counted from nothing as far as one page."""
     for role in ("guest", "admin"):
         await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
     reached = None
@@ -95,7 +88,6 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
 
 
 async def _answers_are_true(database: Database, said: str) -> None:
-    """For every file, the answer each User has is the one the rules give it, whatever a count says."""
     async with database.write() as connection:
         wrong = await visibility.row_differences(connection)
     assert wrong == [], f"{said}: {wrong[:6]}"
@@ -113,7 +105,6 @@ async def test_a_filing_on_both_sides_of_the_page_reached_shows_each_file_to_who
     files = [one for one in theirs if one < at][-3:] + [one for one in theirs if one > at][:3]
     assert len(files) == 6 and files[2] < at < files[3]
     if behind == "owed":
-        # The page reached is between them: none of the first three waits, and one after does.
         assert not [one for one in files[:3] if await database.fetch_one(_ANY_OWED, (one,))]
         assert [one for one in files[3:] if await database.fetch_one(_ANY_OWED, (one,))]
     kept = [files[1], files[2], files[4], files[5]]

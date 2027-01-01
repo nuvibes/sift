@@ -1,5 +1,3 @@
-/* Adding a folder, from either screen that offers it. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -83,7 +81,6 @@ async function settle() {
 	flushSync();
 }
 
-/* In the app the one folder sheet opens too, with this computer's own dialog offered in it. */
 describe('on the desktop', () => {
 	async function throughExplorer() {
 		press('Add a folder');
@@ -166,8 +163,6 @@ describe('in a browser', () => {
 		expect(library.addRoot).not.toHaveBeenCalled();
 	});
 
-	/* The picker stands where its last listing put it until the next one answers, so an Add
-	   pressed while a folder is opening would add the folder above it. */
 	const HOLIDAY = { name: 'Holiday', path: 'D:\\media\\Holiday' };
 	const INSIDE = { atTopLevel: false, selected: HOLIDAY };
 
@@ -201,7 +196,6 @@ describe('in a browser', () => {
 	});
 });
 
-/* A page with no folders says its own sentence (`Empty`), so there this is the press alone. */
 describe('where it stands', () => {
 	it('is the press and no words of its own on a page with no folders', () => {
 		render(true, true);

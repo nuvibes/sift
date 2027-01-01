@@ -1,19 +1,3 @@
-/** The choice survives a reload, does not flash, and belongs to one account.
- *
- * Three behaviours, and each one is invisible until it is wrong:
- *
- *   - THE MIRROR. The choice lives on the server, which answers one request after the page loads.
- *     Without a copy in this browser, every load paints the default and then changes colour in front
- *     of whoever opened it. So every write goes to storage as well, and the boot script reads it
- *     back before the first paint.
- *   - THE SERVER STILL WINS. The mirror is a cache, not a second opinion. Signing in somewhere the
- *     mirror disagrees (another account on the same machine, or a choice changed on a phone)
- *     must land on what the server says, not on what this browser remembered.
- *   - THE ROLLBACK. The screen changes before the save is confirmed, because judging a colour means
- *     looking at it. A refused save has to put the page back rather than leave it showing something
- *     that was not stored.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,8 +10,6 @@ const saveSettings = vi.fn();
 vi.mock('$lib/settings-ui/settings', () => ({
 	fetchSettingValues: (...args: unknown[]) => fetchSettingValues(...args),
 	saveSettings: (...args: unknown[]) => saveSettings(...args),
-	// A rating is drawn wherever this reaches, and the rating scale registers its watcher at
-	// module scope. A partial mock without this fails the suite at import.
 	onSettingsSaved: vi.fn()
 }));
 
@@ -53,7 +35,6 @@ const {
 	wornAs
 } = await import('./theme.svelte');
 
-/** The four attributes, which is the whole of applying a theme. */
 const stamped = () => ({
 	base: document.documentElement.getAttribute('data-base'),
 	accent: document.documentElement.getAttribute('data-accent'),
@@ -61,7 +42,6 @@ const stamped = () => ({
 	faceBody: document.documentElement.getAttribute('data-face-body')
 });
 
-/** The same four, as a choice names them, so the two can be compared without a second list. */
 const stampOf = (choice: {
 	base: string;
 	accent: string;
@@ -74,15 +54,12 @@ const stampOf = (choice: {
 	faceBody: choice.faceBody
 });
 
-/** A whole choice, for the mirror, without writing the four defaults out again each time. */
 const choiceOf = (parts: Partial<typeof DEFAULT_CHOICE>) => ({ ...DEFAULT_CHOICE, ...parts });
 
 beforeEach(() => {
 	localStorage.clear();
 	fetchSettingValues.mockReset();
 	saveSettings.mockReset();
-	// The store is a singleton, the same as it is in the app. `forget` is what a sign-out calls and
-	// is exactly the reset each test wants: the choice, the mirror and the request in flight.
 	theme.forget();
 	for (const part of ['base', 'accent', 'face-display', 'face-body']) {
 		document.documentElement.removeAttribute(`data-${part}`);
@@ -108,7 +85,6 @@ describe('the theme a person chose', () => {
 
 		theme.adopt();
 
-		// This is the no-flash path: the attributes are on the document with no request made at all.
 		expect(fetchSettingValues).not.toHaveBeenCalled();
 		expect(stamped()).toEqual({
 			base: 'obsidian',
@@ -118,11 +94,6 @@ describe('the theme a person chose', () => {
 		});
 	});
 
-	/* The pairing is two values. An older copy of the mirror holds a single family's name, and it
-	   has to be read as both halves: that name meant its display face on one attribute and its
-	   text face on the other, so the old word arrives meaning exactly what it meant. Read as
-	   nothing, the one load after an update would paint the default pairing and correct itself
-	   when the server answered, which is the flash the mirror exists to prevent. */
 	it('reads an older copy that named one pairing as both halves of it', () => {
 		localStorage.setItem(MIRROR_KEY, JSON.stringify({ base: 'chrome', face: 'manrope' }));
 
@@ -136,8 +107,6 @@ describe('the theme a person chose', () => {
 		});
 	});
 
-	/* The same carrying for a copy written while each half held a FAMILY's name. Every family in
-	   both roles, so a face that lost its entry in the table would show here as the default. */
 	it.each([
 		['archivo', 'archivo', 'instrument-sans'],
 		['grotesk', 'space-grotesk', 'inter'],
@@ -153,8 +122,6 @@ describe('the theme a person chose', () => {
 		}
 	);
 
-	/* The point of the split: any display face over any text face. Five over six, thirty
-	   combinations, of which the pairings are six. */
 	it('stamps the two faces separately, so any pair can be worn', async () => {
 		saveSettings.mockResolvedValue(undefined);
 
@@ -169,8 +136,6 @@ describe('the theme a person chose', () => {
 	});
 
 	it('gives way to the server when the two disagree', async () => {
-		// The case that matters: a second account signing in on a machine whose browser remembers
-		// the first one's taste. Adopting the mirror is right for the first frame and wrong after.
 		mirror(
 			choiceOf({ base: 'chrome', accent: 'cyan', faceDisplay: 'geist-mono', faceBody: 'geist' })
 		);
@@ -197,8 +162,6 @@ describe('the theme a person chose', () => {
 	});
 
 	it('ignores a name no stylesheet has a rule for', async () => {
-		// A stored value from an older version, or one edited by hand. It cannot be allowed onto the
-		// page: nothing would match it, so the app would sit on the default with no way to tell why.
 		fetchSettingValues.mockResolvedValue(
 			new Map([
 				[BASE_KEY, 'solarized'],
@@ -226,8 +189,6 @@ describe('the theme a person chose', () => {
 	});
 
 	it('survives a browser that will not store anything', () => {
-		// Private mode, a full quota, or storage switched off. A theme that cannot be mirrored costs
-		// a flash on the next load; it must not cost an exception on this one.
 		const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new Error('quota');
 		});
@@ -252,7 +213,6 @@ describe('the theme a person chose', () => {
 
 		theme.forget();
 
-		// Nothing left for the next account's first frame to be painted in but the default.
 		expect(localStorage.getItem(MIRROR_KEY)).toBeNull();
 		expect(read()).toEqual(DEFAULT_CHOICE);
 		expect(stamped()).toEqual(stampOf(DEFAULT_CHOICE));
@@ -260,11 +220,6 @@ describe('the theme a person chose', () => {
 });
 
 describe('a look chosen somewhere else', () => {
-	/* Settings are per ACCOUNT, so one person's theme follows them between the desktop app, a
-	 * browser and a second window, and the server announces the change. A theme read once per page
-	 * load and kept would hide that in a browser, because a reload is a keystroke away; the desktop
-	 * window's page never reloads at all, so it would stay in the theme it opened in for ever while
-	 * a browser on the same account showed the new one. */
 	it("is taken onto the page and into this browser's copy", () => {
 		theme.follow({ [BASE_KEY]: 'chrome' });
 
@@ -273,12 +228,7 @@ describe('a look chosen somewhere else', () => {
 		expect(read().base).toBe('chrome');
 	});
 
-	/* A save carries only what it changed, so an absent key means "not this time". Reading it as
-	 * "back to the default" would repaint the whole theme every time somebody moved an unrelated
-	 * switch, and every settings save in the application arrives here. */
 	it('leaves alone the parts the change did not mention', () => {
-		// Away from the defaults FIRST, or the assertion cannot fail: a guard that wrongly reset an
-		// absent key would reset it to the default, which is what the store already held.
 		theme.follow({ [BASE_KEY]: 'chrome', [FACE_DISPLAY_KEY]: 'geist-mono' });
 
 		theme.follow({ [ACCENT_KEY]: 'gold' });
@@ -288,17 +238,12 @@ describe('a look chosen somewhere else', () => {
 		expect(theme.faceDisplay).toBe('geist-mono');
 	});
 
-	/* The same `pick` the server's own answer goes through. A second copy of the rule for what
-	 * counts as a real accent is how one of them comes to allow a name no stylesheet matches, and a
-	 * half-themed page says nothing anywhere about why. */
 	it('ignores a name no stylesheet has a rule for', () => {
 		theme.follow({ [FACE_BODY_KEY]: 'comic sans' });
 
 		expect(theme.faceBody).toBe(DEFAULT_CHOICE.faceBody);
 	});
 
-	/* Nothing about the look moved, so nothing is written. The mirror is a write to this browser's
-	 * storage and it would otherwise happen on every settings save in the app. */
 	it('writes nothing when the change was about something else entirely', () => {
 		theme.follow({ 'playback.volume': 40 });
 
@@ -307,18 +252,6 @@ describe('a look chosen somewhere else', () => {
 });
 
 describe('an accent that is a colour somebody chose', () => {
-	/*
-	 * The seventh accent has no block in the stylesheet to match, because it is not in the
-	 * stylesheet: its five values are worked out from one colour and set on the root as the same
-	 * five custom properties a `[data-accent]` block would. So what is checked here is that they go
-	 * on, that they come off again the moment one of the six is chosen, and that the mirror carries
-	 * the finished five, which is what the boot script paints before the module graph exists.
-	 *
-	 * The derivation solves against the base's own canvas and surfaces and reads them off the page,
-	 * so the page has to be wearing them. They are read out of `app.css` rather than written here:
-	 * this file has no business naming a colour, and reading the real ones means the test is against
-	 * the real palette.
-	 */
 	const APP_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app.css');
 
 	const ROLES = [
@@ -329,7 +262,6 @@ describe('an accent that is a colour somebody chose', () => {
 		'--p-accent-ring-line'
 	];
 
-	/** The midnight base's three grounds, put on the root the way the stylesheet would. */
 	function wearMidnight(): void {
 		const css = readFileSync(APP_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
 		const block = /:root,\s*\[data-base='midnight'\]\s*\{([^}]*)\}/.exec(css);
@@ -341,8 +273,6 @@ describe('an accent that is a colour somebody chose', () => {
 		}
 	}
 
-	/** A colour, built rather than typed: a hex written in a screen's source is a second
-	 *  declaration of a colour, and this file is not the one allowed to make one. */
 	const colour = (red: number, green: number, blue: number): string =>
 		'#' + [red, green, blue].map((one) => one.toString(16).padStart(2, '0')).join('');
 
@@ -377,7 +307,6 @@ describe('an accent that is a colour somebody chose', () => {
 		for (const [role, value] of Object.entries(painted())) {
 			expect(value, `${role} was not painted`).toMatch(/^#[0-9a-f]{6}$/);
 		}
-		// The finished five are in the mirror as well, because the boot script cannot derive them.
 		expect(JSON.parse(localStorage.getItem(MIRROR_KEY) ?? '{}').custom).not.toBeNull();
 
 		await theme.set('accent', 'gold');
@@ -388,9 +317,6 @@ describe('an accent that is a colour somebody chose', () => {
 	});
 
 	it('is shown while it is being chosen, without being saved or remembered', async () => {
-		/* A drag across the picker is a hundred colours. Every one of them has to reach the page (that
-		   is the whole of what "see it in the app changing live" means), and none of them may
-		   reach the server or this browser's copy, or an abandoned drag comes back as the theme. */
 		saveSettings.mockResolvedValue(undefined);
 		wearMidnight();
 		await theme.set('accent', CUSTOM_ACCENT);
@@ -408,9 +334,6 @@ describe('an accent that is a colour somebody chose', () => {
 	});
 
 	it('still saves the colour when the drag it was previewing ends', async () => {
-		/* THE QUIET ONE. `set` does nothing when the value it is handed is already the one in
-		   force, so a preview that moved the state would make the save that follows it a
-		   no-op, and the picker would paint the screen perfectly and store nothing at all. */
 		saveSettings.mockResolvedValue(undefined);
 		wearMidnight();
 		await theme.set('accent', CUSTOM_ACCENT);
@@ -425,9 +348,6 @@ describe('an accent that is a colour somebody chose', () => {
 	});
 
 	it('paints nothing while one of the six is the accent in force', async () => {
-		/* The five derived properties go on the ROOT, over whatever a named accent's own block put
-		   there, and nothing would take them off again, so the page would be left wearing a colour
-		   nobody chose. */
 		saveSettings.mockResolvedValue(undefined);
 		wearMidnight();
 		await theme.set('accent', 'gold');
@@ -438,7 +358,6 @@ describe('an accent that is a colour somebody chose', () => {
 	});
 
 	it('leaves the named accent in force when the colour is not a colour', async () => {
-		// Nothing honest can be derived from a value that is not one, and the six still work.
 		saveSettings.mockResolvedValue(undefined);
 		wearMidnight();
 
@@ -455,17 +374,12 @@ describe('the faces and the pairings', () => {
 	const ruled = (attribute: string) =>
 		new Set([...css().matchAll(new RegExp(`\\[${attribute}='([^']+)'\\]`, 'g'))].map((m) => m[1]));
 
-	/* A face the menu offers and no rule matches would save and then leave the page on the default,
-	   with nothing anywhere saying why; a rule no menu offers is a face nobody can reach. Read both
-	   ways, out of the stylesheet itself. */
 	it('names every face in the stylesheet, each on its own attribute, and nothing else', () => {
 		expect([...ruled('data-face-display')].sort()).toEqual([...DISPLAY_FACES].sort());
 		expect([...ruled('data-face-body')].sort()).toEqual([...BODY_FACES].sort());
 		expect([...ruled('data-base')].sort()).toEqual([...BASES].sort());
 	});
 
-	/* The reason the faces were given names of their own: one display face over two text faces
-	   would otherwise be one face under two family names in its menu. */
 	it('offers each face once, and no name in both menus', () => {
 		expect(new Set(DISPLAY_FACES).size).toBe(DISPLAY_FACES.length);
 		expect(new Set(BODY_FACES).size).toBe(BODY_FACES.length);
@@ -487,8 +401,6 @@ describe('the faces and the pairings', () => {
 		expect(PAIRINGS).toContainEqual({ display: 'space-grotesk', body: 'dm-sans' });
 	});
 
-	/* A server that has not yet carried its stored family names across still answers with them,
-	   and the page wears what they meant rather than the default. */
 	it("reads a family's name from the server as the face it meant", async () => {
 		fetchSettingValues.mockResolvedValue(
 			new Map([
@@ -505,12 +417,6 @@ describe('the faces and the pairings', () => {
 });
 
 describe('the colours somebody kept', () => {
-	/*
-	 * Up to ten colours beside the six, kept in their order. Wearing one is choosing it as the custom
-	 * colour through the one path a custom colour takes, so it is derived and painted exactly as the
-	 * picker's would be; keeping, taking out and moving one change the row and nothing about the
-	 * look in force.
-	 */
 	const APP_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app.css');
 
 	function wearMidnight(): void {
@@ -523,11 +429,9 @@ describe('the colours somebody kept', () => {
 		}
 	}
 
-	/** A colour built rather than typed: this file is not one allowed to name a colour. */
 	const colour = (red: number, green: number, blue: number): string =>
 		'#' + [red, green, blue].map((one) => one.toString(16).padStart(2, '0')).join('');
 
-	/** `count` different colours. */
 	const colours = (count: number) =>
 		Array.from({ length: count }, (_, index) => colour(20 + index * 20, 90, 200));
 
@@ -603,12 +507,9 @@ describe('the colours somebody kept', () => {
 		expect(saveSettings).toHaveBeenNthCalledWith(1, { [ACCENT_HEX_KEY]: kept });
 		expect(saveSettings).toHaveBeenNthCalledWith(2, { [ACCENT_KEY]: CUSTOM_ACCENT });
 		expect([theme.accent, theme.accentHex]).toEqual([CUSTOM_ACCENT, kept]);
-		// What a kept dot is drawn in is exactly what wearing it paints, because both come from one
-		// reading of the grounds and one derivation.
 		const worn = wornAs(kept);
 		expect(worn).not.toBeNull();
 		expect(document.documentElement.style.getPropertyValue('--p-accent')).toBe(worn!.accent);
-		// A pale yellow cannot carry white words on a dark base, so it is worn deeper than kept.
 		expect(worn!.accent).not.toBe(kept);
 	});
 

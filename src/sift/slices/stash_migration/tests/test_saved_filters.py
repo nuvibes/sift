@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stash's saved filters as Sift's saved searches: whole, or named in the report with the reason."""
 
 from __future__ import annotations
 
@@ -84,22 +83,16 @@ def test_a_strict_bound_moves_by_one_before_it_is_scaled() -> None:
 
 
 def test_ids_kept_as_a_bare_list_are_read_as_the_chosen_ones() -> None:
-    """Filters saved by an older Stash keep a criterion's ids as a plain list rather than under
-    `items`."""
     said = _said("SCENES", {"tags": {"modifier": "INCLUDES", "value": [4]}})
     assert said.query == 'media:video tags:"Beach"'
 
 
 def test_a_criterion_whose_value_holds_no_ids_adds_nothing_to_the_search() -> None:
-    """A value that is neither a list nor a set of items names nothing, so the search is the
-    filter's other parts alone rather than a refusal over an empty choice."""
     said = _said("SCENES", {"tags": {"modifier": "INCLUDES", "value": "none"}})
     assert (said.query, said.why) == ("media:video", "")
 
 
 def test_an_id_this_library_never_received_is_searched_by_the_name_stash_kept() -> None:
-    """Where an id reads back as nothing here (not brought, or not a number at all), the label
-    Stash stored with the filter is the name searched, decoded as Stash encodes it."""
     said = _said(
         "SCENES",
         {
@@ -115,20 +108,17 @@ def test_an_id_this_library_never_received_is_searched_by_the_name_stash_kept() 
 
 
 def test_an_id_with_no_name_here_or_in_stash_keeps_the_filter_out() -> None:
-    """A part that names nothing a search can spell would widen the filter, so it is refused."""
     said = _said("SCENES", {"performers": {"modifier": "INCLUDES", "value": [99]}})
     assert (said.query, said.why) == ("", "performers Sift can't name")
 
 
 def test_whether_a_file_has_any_at_all_is_said_in_the_query_words() -> None:
-    """Stash's "is null" and "not null" ask whether a file carries any of a kind at all."""
     none = _said("SCENES", {"tags": {"modifier": "IS_NULL"}})
     some = _said("SCENES", {"studios": {"modifier": "NOT_NULL"}})
     assert (none.query, some.query) == ("media:video -tags", "media:video sites:any")
 
 
 def test_ids_excluded_alone_become_one_exclusion_each() -> None:
-    """A criterion that only leaves things out still leaves each of them out."""
     said = _said(
         "SCENES",
         {"tags": {"modifier": "INCLUDES", "value": {"items": [], "excluded": [4, 5]}}},
@@ -151,8 +141,6 @@ def test_a_way_of_choosing_names_that_sift_has_no_word_for_keeps_the_filter_out(
     ],
 )
 def test_a_rating_is_compared_in_stars(criterion: Mapping[str, object], query: str) -> None:
-    """Stash rates out of a hundred and Sift in stars, so every comparison is said in stars,
-    and "no rating" is its own word rather than a number."""
     assert _said("SCENES", {"rating100": criterion}).query == f"media:video {query}"
 
 
@@ -167,8 +155,6 @@ def test_a_rating_is_compared_in_stars(criterion: Mapping[str, object], query: s
 def test_a_count_with_no_value_is_a_count_of_nought(
     criterion: Mapping[str, object], query: str
 ) -> None:
-    """A count is never missing, only nought, so "is null" asks for nought and "not null" for
-    one and up."""
     assert _said("SCENES", {"o_counter": criterion}).query == f"media:video {query}"
 
 
@@ -179,7 +165,6 @@ def test_a_comparison_with_no_number_keeps_the_filter_out(value: Mapping[str, ob
 
 
 def test_a_filter_with_no_name_is_not_brought() -> None:
-    """A saved search is found by its name, so one with none would be a search nobody can open."""
     said = _said("SCENES", {}, name="")
     assert said.why == "a filter with no name"
 

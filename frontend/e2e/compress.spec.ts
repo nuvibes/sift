@@ -2,18 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* Making a smaller copy, driven in a real browser.
- *
- * Whether a target can be met, what a copy will be called and what the ladder does are all the
- * server's and are tested against the real encoder elsewhere. What is left for a browser is what
- * the panel does with the answer: that it asks before it offers a button, that it counts only the
- * files that will really run, that a file it cannot help is named with its reason rather than
- * hidden, and that the box to go ahead regardless puts them back.
- *
- * The count is the part worth a test of its own: a button offering to compress four files that
- * the server then skips would be followed by a toast saying nothing was queued.
- */
-
 type FileVerdict = {
 	asset_id: string;
 	filename: string | null;
@@ -91,15 +79,10 @@ async function serve(
 	await page.route('**/api/assets/*/thumb', (route) => route.fulfill({ status: 404 }));
 	await page.route('**/api/assets/*/preview', (route) => route.fulfill({ status: 404 }));
 	await page.route('**/api/assets/c1/view', (route) => route.fulfill({ status: 204, body: '' }));
-	// The record panel's History pane reads this the moment it is the pane the account left open,
-	// which it is, once any earlier spec on the shared account has pressed it. Unanswered, it
-	// draws a "could not be read" alert beside the one this file asserts on.
 	await page.route('**/api/assets/c1/history*', (route) =>
 		route.fulfill({ status: 200, contentType: 'application/json', body: '{"items":[],"total":0}' })
 	);
 
-	/* Compressing lands a new file beside the original, so it is offered only where the library
-	   has a folder to write into; one is served here, or the row is drawn greyed. */
 	await page.route('**/api/library/roots', (route) =>
 		route.fulfill({
 			status: 200,
@@ -151,12 +134,6 @@ async function serve(
 	return { asked, started };
 }
 
-/**
- * Open the file's own Options menu.
- *
- * The verbs on this screen are rows behind one door, the three dots every other surface in Sift
- * opens its verbs from, so it has no word on it and is found by its accessible name.
- */
 async function openTheOptions(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Options for this file', exact: true }).click();
 }
@@ -187,12 +164,6 @@ test('changing the target asks again', async ({ page }) => {
 	await openThePanel(page);
 	await expect.poll(() => traffic.asked.length).toBeGreaterThan(0);
 
-	/*
-	 * A pressed row, not a checkbox. A 16-pixel box beside two lines of text is a thing to aim at
-	 * rather than a thing to press, so the whole ROW is the control: a `Pressable` carrying
-	 * `aria-pressed`, with the tick drawn inside it as a mark a screen reader is not told about. So
-	 * the role is `button`, the state is `aria-pressed`, and the name is the words.
-	 */
 	const anywhere = page.getByRole('button', { name: 'Play on any device' });
 	await expect(anywhere).toHaveAttribute('aria-pressed', 'false');
 	await anywhere.click();
@@ -204,9 +175,6 @@ test('changing the target asks again', async ({ page }) => {
 test('a file that already meets the target is taken off the count, not queued and skipped', async ({
 	page
 }) => {
-	/* The panel must not offer to compress a file the server then passes over: the button would
-	 * say one thing and the toast afterwards that nothing was queued.
-	 */
 	await serve(page, () => aPreflight([aFile({ copy_only: true })]));
 	await openThePanel(page);
 
@@ -237,10 +205,6 @@ test('a file that cannot be made that small is named, with its reason and a size
 	);
 	await openThePanel(page);
 
-	/* The compress panel's own warning, not any alert on the page. The alert ROLE sits on the
-	   SENTENCE rather than on the box around it (a region role on the panel would have a
-	   screen reader read the whole file list out with the announcement), so the alert carries
-	   the count and the names sit beside it, inside the same advisory. */
 	const warning = page.getByRole('alert').filter({ hasText: "can't be compressed to" });
 	await expect(warning).toContainText("2 files can't be compressed to 26 MB.");
 
@@ -267,8 +231,6 @@ test('going ahead regardless is never pre-selected, and puts the refused files b
 	);
 	await openThePanel(page);
 
-	/* A pressed ROW rather than a checkbox, for the reason given on the test above. `aria-pressed`
-	   is what carries the state, so "never pre-selected" is that attribute reading false. */
 	const anyway = page.getByRole('button', {
 		name: 'Compress every file as much as possible instead'
 	});
@@ -307,8 +269,6 @@ test('starting it sends what was asked about and says it is running', async ({ p
 });
 
 test('a photograph is not offered compression at all', async ({ page }) => {
-	/* Its answer is to resize it, which is the editor's. Offering both would be two buttons for one
-	 * question with different answers. */
 	await serve(page, () => aPreflight([aFile()]), {
 		asset: { media_type: 'image', duration_ms: null, original_filename: 'holiday.jpg' }
 	});
@@ -320,9 +280,6 @@ test('a photograph is not offered compression at all', async ({ page }) => {
 });
 
 test('a button that cannot be pressed is drawn as one', async ({ page }) => {
-	/* Without the shared sheet chrome's disabled style, every dialog in the app would draw
-	 * an unpressable Apply identically to a working one, which reads as the button being broken
-	 * rather than as there being nothing to do. */
 	await serve(page, () => aPreflight([aFile({ copy_only: true })]));
 	await openThePanel(page);
 

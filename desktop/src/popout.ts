@@ -1,6 +1,3 @@
-/* The player's own window: one at a time, above other windows but below the system's own, showing
- * only Sift's popout page on the origin that opened it, with the main window's isolation. */
-
 import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle } from 'electron';
 
 import { CLOSE_POPOUT, OPEN_POPOUT } from './channels';
@@ -18,15 +15,11 @@ import {
 import { askingFrame, askingOrigin, pressedHere, type ReachCheck } from './verbs';
 import { keepInside, siftWebPreferences } from './window';
 
-/** Above other programs' windows and below the system's own. Never `screen-saver`, which stands
- *  over what Windows draws above everything else. */
 export const ON_TOP_LEVEL = 'floating';
 
 const AN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-/** A week, in seconds: longer than any clip, so a larger number is not a position. */
 const LONGEST_AT = 7 * 24 * 60 * 60;
 
-/** What the window is handed: a file by id, the second it is at, whether it was paused, its shape. */
 export interface PopoutHand {
 	asset: string;
 	at: number;
@@ -34,7 +27,6 @@ export interface PopoutHand {
 	shape: number | null;
 }
 
-/** The hand as the shell uses it, or null: checked, not cast, since a page wrote it. */
 export function handOf(v: unknown): PopoutHand | null {
 	if (typeof v !== 'object' || v === null) return null;
 	const o = v as Record<string, unknown>;
@@ -49,7 +41,6 @@ export function handOf(v: unknown): PopoutHand | null {
 	};
 }
 
-/** The one page the window shows: the popout page on that origin, for that hand. */
 export function popoutAddress(origin: string, hand: PopoutHand): string {
 	const url = new URL(POPOUT_PATH, origin);
 	url.searchParams.set('asset', hand.asset);
@@ -58,7 +49,6 @@ export function popoutAddress(origin: string, hand: PopoutHand): string {
 	return url.toString();
 }
 
-/** Whether an address is the popout page on that origin, and nothing else. */
 export function isPopoutOn(origin: string, url: string): boolean {
 	try {
 		const parsed = new URL(url);
@@ -68,14 +58,10 @@ export function isPopoutOn(origin: string, url: string): boolean {
 	}
 }
 
-/** What the window needs of the shell. */
 export interface PopoutHost {
-	/** Each display's last place for the window, and keeping a new list of them. */
 	places: () => SavedPlace[];
 	keep: (places: SavedPlace[]) => void;
-	/** The page's canvas colour, so nothing flashes before it paints. */
 	canvas: () => string;
-	/** The main window, whose display the window opens on. */
 	main: () => BrowserWindow | null;
 }
 
@@ -85,15 +71,12 @@ export class Popout {
 
 	constructor(private readonly host: PopoutHost) {}
 
-	/** The window, while there is one. */
 	get window(): BrowserWindow | null {
 		return this.#window;
 	}
 
-	/** Open the window on a hand, or move the one open to it: there is never a second. */
 	async open(origin: string, hand: PopoutHand): Promise<boolean> {
 		let window = this.#window;
-		/* A page from another Sift gets a window of its own rules, never this one re-aimed. */
 		if (window !== null && this.#origin !== origin) {
 			window.close();
 			window = null;
@@ -111,7 +94,6 @@ export class Popout {
 		return true;
 	}
 
-	/** Close the window, which hands its file back to the page; false when there was none. */
 	close(): boolean {
 		const window = this.#window;
 		if (window === null) return false;
@@ -119,7 +101,6 @@ export class Popout {
 		return true;
 	}
 
-	/** The main window closing, or hiding on close, closes this one. */
 	follow(main: BrowserWindow): void {
 		main.on('close', () => void this.close());
 	}
@@ -135,7 +116,6 @@ export class Popout {
 			minWidth: MIN_WIDTH,
 			minHeight: MIN_HEIGHT,
 			show: false,
-			/* The operating system's own frame: the page draws its controls over the picture. */
 			backgroundColor: this.host.canvas(),
 			autoHideMenuBar: true,
 			alwaysOnTop: true,
@@ -145,8 +125,6 @@ export class Popout {
 		});
 		window.setAlwaysOnTop(true, ON_TOP_LEVEL);
 		if (shape !== null) window.setAspectRatio(shape);
-		/* Only this page, ever: a link out is refused, and a page that tries to leave (a sign-in
-		   ended, say) takes the window with it rather than showing something else on top. */
 		keepInside(window.webContents, {
 			staysInside: (url) => isPopoutOn(origin, url),
 			left: () => {
@@ -171,7 +149,6 @@ export class Popout {
 		return window;
 	}
 
-	/* Kept per display, so each desk's screen has its own corner for it. */
 	#remember(
 		window: BrowserWindow,
 		openedOn: number,
@@ -186,7 +163,6 @@ export class Popout {
 	}
 }
 
-/** Wire the pair up. Opening takes a real press: a window above every other is never a page's own idea. */
 export function registerPopout(reachOf: ReachCheck, popout: Popout): void {
 	ipcMain.handle(
 		OPEN_POPOUT,

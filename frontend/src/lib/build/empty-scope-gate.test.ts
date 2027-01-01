@@ -1,8 +1,3 @@
-/** What the empty-scope gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_empty_scope.js` holds every `Empty` to saying whether it is a page or a block.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { unscopedEmptiesIn } from '../../../scripts/lib/empty-scope.js';

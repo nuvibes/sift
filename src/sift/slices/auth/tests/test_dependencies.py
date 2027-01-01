@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dependencies every other slice reads auth through: `current_viewer`, `require_admin`,
-`master_key` and `require_vault_pin`, exercised through routes mounted on the real application so
-the dependency resolution itself is tested.
-"""
 
 from __future__ import annotations
 
@@ -35,8 +31,6 @@ pytestmark = [pytest.mark.integration]
 PASSWORD = "Corr3ct-Horse!staple9"
 GUEST_PASSWORD = "An0ther-Secur3!keyword"
 
-#: Routes mounted only in this file, after the app is built, so the authorization matrix never sees
-#: them.
 probes = APIRouter(prefix="/probe")
 
 
@@ -74,8 +68,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
     app: FastAPI = create_app()
-    # Ahead of everything, because the application ends with a catch-all that serves the browser
-    # client: a route added on the end is a route nothing ever reaches.
     already = len(app.routes)
     app.include_router(probes)
     added = app.routes[already:]
@@ -103,7 +95,6 @@ def _admin_session(client: TestClient) -> None:
 
 
 def _guest_session(client: TestClient) -> None:
-    """Make a guest as an admin, then become them."""
     client.post(
         "/api/auth/users",
         json={"username": "sam", "password": GUEST_PASSWORD},
@@ -118,11 +109,7 @@ def _guest_session(client: TestClient) -> None:
     )
 
 
-# --- who is asking, when nobody is ---------------------------------------------------------------
-
-
 def test_the_optional_viewer_is_nobody_without_a_session(client: TestClient) -> None:
-    """The optional viewer is None with no cookie, a dead session or a deleted user."""
     _admin_session(client)
     client.cookies.clear()
 
@@ -135,9 +122,6 @@ def test_the_optional_viewer_is_the_account_when_there_is_one(client: TestClient
     assert client.get("/probe/optional").json() == {"who": "admin"}
 
 
-# --- admin-only routes ---------------------------------------------------------------------------
-
-
 def test_an_admin_passes_the_admin_gate(client: TestClient) -> None:
     _admin_session(client)
 
@@ -145,8 +129,6 @@ def test_an_admin_passes_the_admin_gate(client: TestClient) -> None:
 
 
 def test_a_guest_is_refused_by_it(client: TestClient) -> None:
-    """403 and not 404. The route is not being asked about a thing that might not exist: it is
-    being asked to do something, and the answer is that this user may not."""
     _admin_session(client)
     _guest_session(client)
 
@@ -160,19 +142,13 @@ def test_nobody_is_refused_by_it_as_unauthenticated(client: TestClient) -> None:
     assert client.get("/probe/admin").status_code == 401
 
 
-# --- the master key ------------------------------------------------------------------------------
-
-
 def test_the_master_key_is_held_after_an_admin_signs_in(client: TestClient) -> None:
-    """It is unwrapped by the password at login and lives in memory only. A job that needs a saved
-    site login reaches it through this."""
     _admin_session(client)
 
     assert client.get("/probe/key").json() == {"held": True}
 
 
 def test_there_is_no_master_key_for_a_guest(client: TestClient) -> None:
-    """A guest holds no master key: the saved logins are an admin's."""
     _admin_session(client)
     _guest_session(client)
 
@@ -180,20 +156,13 @@ def test_there_is_no_master_key_for_a_guest(client: TestClient) -> None:
 
 
 def test_there_is_no_master_key_for_nobody(client: TestClient) -> None:
-    """None means wait for a login, not fail. It is the same answer a cold start gives before the
-    password has been entered again."""
     _admin_session(client)
     client.cookies.clear()
 
     assert client.get("/probe/key").json() == {"held": False}
 
 
-# --- naming this session without handing the cookie around ---------------------------------------
-
-
 def test_a_session_can_be_named_by_its_handle(client: TestClient) -> None:
-    """The hashed token, never the token. What the vault feature passes around to open and close
-    itself for one browser cannot be replayed as a cookie."""
     _admin_session(client)
 
     assert client.get("/probe/session").json() == {"named": True}
@@ -206,11 +175,7 @@ def test_there_is_no_handle_without_a_cookie(client: TestClient) -> None:
     assert client.get("/probe/session").json() == {"named": False}
 
 
-# --- no PIN, no vault ----------------------------------------------------------------------------
-
-
 def test_concealing_anything_is_refused_before_a_pin_exists(client: TestClient) -> None:
-    """Concealing anything is refused server-side before a PIN exists."""
     _admin_session(client)
 
     refused = client.get("/probe/vault-pin")
@@ -231,7 +196,6 @@ def test_and_allowed_once_there_is_one(client: TestClient) -> None:
 
 
 def test_a_missing_session_says_so_in_a_header(client: TestClient) -> None:
-    """A missing session is marked in a header, the one 401 meaning "sign in again"."""
     refused = client.get("/api/assets")
 
     assert refused.status_code == 401
@@ -239,7 +203,6 @@ def test_a_missing_session_says_so_in_a_header(client: TestClient) -> None:
 
 
 def test_a_wrong_password_does_not_carry_it(client: TestClient) -> None:
-    """A wrong password does not carry that header."""
     _admin_session(client)
 
     refused = client.post("/api/auth/login", json={"username": "kate", "password": "wrong-one-9!"})

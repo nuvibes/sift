@@ -1,5 +1,3 @@
-/* SMB signing: read for this PC's own window, changed only through Windows' approval, said as it IS. */
-
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ipcRenderer, resetElectronStub, sender } from '../test/electron-stub';
@@ -24,13 +22,11 @@ const AWAY = 'http://192.168.1.30:5171';
 const reachOf = (url: string): Reach | null =>
 	url.startsWith(HERE) ? 'local' : url.startsWith(AWAY) ? 'remote' : null;
 
-/* A fake Windows: what the requirement is, and what the approval answers. Nothing is started. */
 let windows: { state: string; approve: boolean; policy: string | null };
 let ran: string[];
 let asked: number;
 let confirmAnswer: boolean;
 let kept: SigningKept;
-/* The Sift on this PC's answer about the window's session: a fresh password by default. */
 let proof: Proof | null;
 let proofAsked: string[];
 
@@ -70,7 +66,6 @@ beforeEach(() => {
 	kept = { signingOffFromSift: false, signingKeptOff: false };
 	proof = { admin: true, proved_at: 1_000 + Math.floor(Math.random() * 1e6), seconds_ago: 5 };
 	proofAsked = [];
-	/* A press another test left is used up, so each test presses for itself. */
 	takeGesture(sender.sender as object);
 	sender.senderFrame = { url: `${HERE}/settings/performance`, parent: null };
 	register();
@@ -199,7 +194,6 @@ describe('the reminder', () => {
 		expect((await turn(false)).outcome).toBe('changed');
 		expect((await read())?.offFromSift).toBe(true);
 
-		/* Turned back on anywhere else: the next read clears it. */
 		windows.state = 'required';
 		expect((await read())?.offFromSift).toBe(false);
 		windows.state = 'not_required';
@@ -251,7 +245,6 @@ describe('Keep it off', () => {
 		expect(await keepOff()).toBe(true);
 		expect(await read()).toMatchObject({ offFromSift: true, keptOff: true });
 
-		/* On again from anywhere: both are cleared on the next read. */
 		windows.state = 'required';
 		expect(await read()).toMatchObject({ offFromSift: false, keptOff: false });
 		expect(kept).toEqual({ signingOffFromSift: false, signingKeptOff: false });

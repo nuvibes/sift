@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing a facial fingerprints file: what it brought comes out, and is kept for its Undo.
-
-What a file brought is its entries with their faces, and each reference its faces became: one
-written with the file's id, or one a claim of its entry wrote for that person. A reference somebody
-confirmed on a face here (`track_id`) or that another file's entry also gave that person stays; one
-still carrying this file's id loses it, so the file's row can go. Everything that went is kept in
-`undo_rows` under the History line, its pictures left on disk and named there (`HELD_PICTURES`), so
-the Undo puts back the same rows and the tidy leaves those pictures alone.
-"""
 
 from __future__ import annotations
 
@@ -18,16 +9,13 @@ from dataclasses import dataclass, field
 
 from sift.kernel.db import Connection, Database, Row
 
-#: The key of a kept row's picture, read by the faces tidy straight from `undo_rows`.
 PICTURE = "face_picture"
 
-#: Every picture a removal holds for its Undo.
 HELD_PICTURES = (
     "SELECT json_extract(row, '$.face_picture') AS crop_path FROM undo_rows"
     " WHERE json_extract(row, '$.face_picture') IS NOT NULL"
 )
 
-#: The files a person can remove: never the standing row folder imports hang off, nor a swap's.
 _INSTALLED = """
 SELECT p.id AS id, p.version AS version, p.installed_at AS installed_at,
        COALESCE((SELECT e.source FROM pack_entries e
@@ -44,7 +32,6 @@ _ONE = (
     "SELECT * FROM face_packs WHERE id = ? AND name <> ? COLLATE NOCASE AND substr(name, 1, ?) <> ?"
 )
 
-#: The references this file brought that nothing else holds. `?1` is the file.
 _BROUGHT = """
 WITH mine AS (
   SELECT r.id AS id, r.person_id AS person_id, r.crop_digest AS crop_digest
@@ -69,7 +56,6 @@ _ENTRY_FACES = (
     " WHERE e.pack_id = ? ORDER BY f.id"
 )
 _DROP_REFERENCES = "DELETE FROM face_references WHERE id IN (SELECT value FROM json_each(?))"
-#: What stays of this file's references, freed of its id so the row's cascade leaves them.
 _UNLINK = (
     "UPDATE face_references SET pack_id = NULL WHERE pack_id = ?"
     " AND id NOT IN (SELECT value FROM json_each(?)) RETURNING id"
@@ -84,7 +70,6 @@ _PUT_PACK = (
     "INSERT INTO face_packs (id, name, version, recognizer, dimension, digest, installed_at,"
     " library) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-#: A person deleted since takes back no claim.
 _PUT_ENTRY = (
     "INSERT INTO pack_entries (id, pack_id, name, aliases, links, claimed_person_id, created_at,"
     " declined_at, source, confirmed)"
@@ -94,8 +79,6 @@ _PUT_ENTRY_FACE = (
     "INSERT INTO pack_entry_faces (id, entry_id, crop_path, crop_digest, embedding, quality,"
     " recognizer, turned) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-#: Only to a person still here, never over the same picture given to her since, and never from a
-#: file taken out since.
 _PUT_REFERENCE = (
     "INSERT OR IGNORE INTO face_references (id, person_id, crop_path, crop_digest, embedding,"
     " quality, origin, pack_id, recognizer, pixels, track_id, asset_id, created_at, source,"
@@ -161,8 +144,6 @@ _REFERENCE_COLUMNS = (
 
 @dataclass(frozen=True, slots=True)
 class InstalledPack:
-    """One facial fingerprints file taken in, as its row in Settings > Faces lists it."""
-
     id: str
     name: str | None
     version: str
@@ -173,12 +154,9 @@ class InstalledPack:
 
 @dataclass
 class RemovedPack:
-    """What removing one file took out, and what its Undo keeps."""
-
     name: str | None
     faces: int = 0
     waiting: int = 0
-    #: The People who lost a face, each a subject of the line.
     people: list[str] = field(default_factory=list)
     kept: list[dict[str, object]] = field(default_factory=list)
     pictures: list[str] = field(default_factory=list)
@@ -189,8 +167,6 @@ def _excluded(folders: str, swapped: str) -> tuple[str, int, str]:
 
 
 async def installed_packs(database: Database, *, folders: str, swapped: str) -> list[InstalledPack]:
-    """Every file a person took in, newest first, with how many waiting entries and how many
-    faces given to People removing it takes out."""
     rows = await database.fetch_all(_INSTALLED, _excluded(folders, swapped))
     out: list[InstalledPack] = []
     for row in rows:
@@ -209,7 +185,6 @@ async def installed_packs(database: Database, *, folders: str, swapped: str) -> 
 
 
 def _kept(table: str, row: Row, columns: Sequence[str]) -> dict[str, object]:
-    """One row as `undo_rows` holds it: bytes as base64, its picture named at the top."""
     values: dict[str, object] = {}
     for column in columns:
         value = row[column]
@@ -223,14 +198,12 @@ def _kept(table: str, row: Row, columns: Sequence[str]) -> dict[str, object]:
 
 
 def kept_reference(row: Row) -> dict[str, object]:
-    """One reference as `undo_rows` holds it, for `put_back_references_on`."""
     return _kept("face_references", row, _REFERENCE_COLUMNS)
 
 
 async def put_back_references_on(
     connection: Connection, rows: Sequence[Mapping[str, object]]
 ) -> int:
-    """Write kept references back as they were, inside the caller's write. How many."""
     cursor = await connection.executemany(
         _PUT_REFERENCE,
         [
@@ -249,8 +222,6 @@ async def put_back_references_on(
 async def remove_pack_on(
     connection: Connection, pack_id: str, *, folders: str, swapped: str
 ) -> RemovedPack | None:
-    """Take one file and what it brought out, inside the caller's write. None where it is not a
-    file a person can remove (gone, the folder imports' row, or a swap's)."""
     found = list(await connection.execute_fetchall(_ONE, (pack_id, *_excluded(folders, swapped))))
     if not found:
         return None
@@ -295,7 +266,6 @@ async def _put(
     columns: Sequence[str],
     statement: str,
 ) -> None:
-    """Write back every kept row of one table."""
     for kind, row in rows:
         if kind != table:
             continue
@@ -303,9 +273,6 @@ async def _put(
 
 
 async def put_back_pack_on(connection: Connection, kept: Sequence[Mapping[str, object]]) -> bool:
-    """Write a removed file back from what its removal kept, inside the caller's write. False
-    where nothing was kept, or a file of the same name or library has been taken in since: two
-    rows cannot share either, and the newer one stands."""
     rows: list[tuple[str, Mapping[str, object]]] = []
     for one in kept:
         row = one.get("row")
@@ -317,7 +284,6 @@ async def put_back_pack_on(connection: Connection, kept: Sequence[Mapping[str, o
     library = pack.get("library")
     if list(await connection.execute_fetchall(_CLASH, (pack.get("name"), library, library))):
         return False
-    # In this order: an entry needs its file, a face its entry.
     await _put(connection, rows, "face_packs", _PACK_COLUMNS, _PUT_PACK)
     await _put(connection, rows, "pack_entries", _ENTRY_COLUMNS, _PUT_ENTRY)
     await _put(connection, rows, "pack_entry_faces", _FACE_COLUMNS, _PUT_ENTRY_FACE)

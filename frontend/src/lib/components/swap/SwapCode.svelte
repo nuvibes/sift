@@ -1,12 +1,4 @@
 <script lang="ts">
-	/*
-	 * The code both screens show once the two devices have said hello, and the two answers to it.
-	 *
-	 * Six characters, drawn large, because they are read aloud or typed into a chat and compared by
-	 * eye. The code is worked out on each side from the connection itself, so two screens showing
-	 * the same six characters are two ends of one connection, and nobody is in the middle of it.
-	 * Nothing about either library is shown until the person here says they match.
-	 */
 	import type { Snippet } from 'svelte';
 	import { Button, Panel } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -15,15 +7,11 @@
 
 	interface Props {
 		code: string;
-		/** The other device's id, when the hello has named it. */
 		device?: string | null;
-		/** Its name, where this Sift knows one. */
 		name?: string | null;
-		/** What is known of it besides: whether this device has swapped with it before. */
 		known?: string | null;
 		busy?: boolean;
 		onanswer: (match: boolean) => void;
-		/** Under the code: in an exchange, the host's own picks. */
 		children?: Snippet;
 	}
 
@@ -76,7 +64,6 @@
 		margin: 0;
 	}
 
-	/* The one large thing on the screen. Spaced so each character is read on its own. */
 	.code {
 		margin: var(--space-2) 0;
 		font: var(--text-display-lg);
@@ -89,7 +76,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Buttons on the right, the one that goes on last. */
 	.answers {
 		display: flex;
 		justify-content: flex-end;

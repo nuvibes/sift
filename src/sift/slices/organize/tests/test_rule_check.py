@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A rule's choice to check each copy whole before removing its original, on by default.
-
-Off, the copy is still flushed, its size read back, and its first and last stretch read back past
-the cache and compared; damage in the middle of a large file is not seen, and that is asserted as
-the honest limit of the choice."""
 
 from __future__ import annotations
 
@@ -28,7 +23,6 @@ from .conftest import Library
 
 pytestmark = pytest.mark.anyio
 
-#: Larger than both ends together, so its middle is read by the whole check only.
 SIZE = 3 * uncached.STRETCH + 1234
 
 
@@ -46,7 +40,6 @@ def _damaged(source: Path, copy: Path, *, at: int | None = None, cut: bool = Fal
     copy.write_bytes(bytes(data))
 
 
-#: What happened to the copy, and whether the check by its ends sees it.
 DAMAGE: dict[str, tuple[dict[str, Any], bool]] = {
     "cut short": ({"cut": True}, True),
     "first byte": ({"at": 0}, True),

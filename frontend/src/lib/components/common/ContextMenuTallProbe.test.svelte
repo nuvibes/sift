@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A harness for where a long menu may open: thirty rows, more than the shared ceiling holds. */
 	import ContextMenu from './ContextMenu.svelte';
 	import ContextMenuItem from './ContextMenuItem.svelte';
 

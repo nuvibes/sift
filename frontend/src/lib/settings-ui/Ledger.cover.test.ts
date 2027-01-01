@@ -1,6 +1,3 @@
-/* App History pressed: narrowing it, turning its pages, a run's report, and what a refused undo
- * says. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { LedgerEvent, LedgerPage } from '$lib/library/ledger';
@@ -40,7 +37,6 @@ vi.mock('$lib/shell/clipboard', async (original) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
-/** One run of plain words, as the server sends it. */
 const words = (text: string) => ({
 	text,
 	kind: null,
@@ -90,7 +86,6 @@ const page = (items: LedgerEvent[], total = items.length, offset = 0): LedgerPag
 	offset
 });
 
-/** Answer every read from a record of this many lines, the page asked for each time. */
 function recordOf(count: number) {
 	const all = Array.from({ length: count }, (_, at) => event(`line-${at}`));
 	mocks.readLedger.mockImplementation(async ({ offset }: { offset: number }) =>
@@ -112,7 +107,6 @@ async function draw() {
 }
 
 const lines = () => [...host.querySelectorAll('.what .line')].map((one) => one.textContent?.trim());
-/** What the pane says went wrong, over the list. */
 const notes = () =>
 	[...host.querySelectorAll('.note')].map((one) => one.textContent?.trim()).join(' ');
 const labelOf = (one: Element) => (one.querySelector('.label') ?? one).textContent?.trim();
@@ -130,7 +124,6 @@ async function press(named: string) {
 	await settle();
 }
 
-/** Choose one answer of a filter over the list, by the filter's place on the line. */
 async function narrow(filter: number, to: string) {
 	pressWithMouse(host.querySelectorAll('.filters .ui-select')[filter]);
 	await settle();
@@ -198,7 +191,6 @@ describe('the filters over the list', () => {
 });
 
 describe('the pages of the list', () => {
-	/* Where the list was left outlives the pane, so each ends on the first page again. */
 	it('goes to the last page and back one', async () => {
 		recordOf(120);
 		await draw();
@@ -279,7 +271,6 @@ describe("a run's report", () => {
 		mocks.get.mockResolvedValue({ text: 'Read some files', hidden_left_out: true });
 		await press(COPY.showReport);
 		expect(host.querySelector('.left-out p')?.textContent).toBe(COPY.hiddenLeftOut);
-		// Settings covers the top bar, so the press that unlocks Hidden stands beside the sentence.
 		vaultPrompt.asking = false;
 		host.querySelector<HTMLButtonElement>('.left-out button')?.click();
 		expect(vaultPrompt.asking).toBe(true);

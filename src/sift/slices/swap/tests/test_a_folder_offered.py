@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder picked for a swap: it reaches every file under it, alongside any other pick, and a
-folder kept out of swaps is named among what the picks leave out."""
 
 from __future__ import annotations
 
@@ -15,8 +13,6 @@ pytestmark = pytest.mark.unit
 
 
 async def _beach_days(library: Library) -> None:  # noqa: F811
-    """`f-beach` under the shoot folder, `f-morning` under it, `p1` in the one and `s1` in the
-    other."""
     for folder, parent, path, name in (
         ("f-beach", "f1", "shoot/Beach days", "Beach days"),
         ("f-morning", "f-beach", "shoot/Beach days/Morning", "Morning"),
@@ -58,7 +54,6 @@ async def test_a_folder_kept_out_of_swaps_is_named_with_what_it_keeps_back(
     weight = await offer.weigh(library.access, _NoFilters(), library.admin, picked)
     assert weight[0] == 1
 
-    # A file kept out by its own mark, beside the folder but not under it, is still counted.
     await library.db.execute(
         "UPDATE assets SET keep_from_swaps = 1 WHERE id = ?", (library.ids["p1"],)
     )

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A day's Theater walls are read once and shared by every figure that counts them, and working a
-day's hidden part out again counts only what Hidden can move."""
 
 from __future__ import annotations
 
@@ -22,8 +20,6 @@ MINUTE = 60_000
 
 
 async def _cells(world: World, count: int) -> None:
-    """A wall whose cells each played two seconds: too short to be views, so the walls are all
-    there is to count."""
     clip = await world.add_file("video")
     await world.wall("s-1", at(20), None)
     for n in range(count):
@@ -51,7 +47,6 @@ async def test_a_days_walls_are_read_once_for_every_figure(world: World) -> None
     assert {row.metric for row in rows} == FROM_WALLS
     assert counted.texts.count(DAY_WALLS) == 1
     walls = counted.each[counted.texts.index(DAY_WALLS)]
-    # Seven figures cost the one reading of the plays and a share of it each, never a reading each.
     others = [
         steps for text, steps in zip(counted.texts, counted.each, strict=True) if ":walls" in text
     ]
@@ -82,8 +77,6 @@ async def test_an_hours_figure_costs_the_hours_a_sitting_touched(world: World) -
 
 
 async def test_two_walls_one_hidden_keep_their_own_time_and_hours(world: World) -> None:
-    """A wall shown 20:30 to 21:00 and again 21:30 to 22:15, 75 minutes; one all hidden 22:00 to
-    22:20: 95 minutes in two sittings, 20 minutes and one sitting of them hidden."""
     shown = await world.add_file("video", length_ms=7_200_000)
     hidden = await world.add_file("video", length_ms=7_200_000, hidden=True)
     await world.wall("s-1", at(20, 30), None, "layout-1")
@@ -142,7 +135,6 @@ async def test_a_moved_stamp_counts_only_what_hidden_can_move(world: World) -> N
 
 
 async def test_a_wall_past_midnight_is_each_days_own_part(world: World) -> None:
-    """A wall from 23:30 to 00:45 is 30 minutes and the sitting here, 45 minutes and none after."""
     clip = await world.add_file("video", length_ms=7_200_000)
     await world.wall("s-1", at(23, 30), None)
     await world.sit(clip, at(23, 30), 75 * MINUTE, screen="theater", theater_session="s-1")

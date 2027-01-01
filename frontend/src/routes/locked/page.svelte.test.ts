@@ -1,5 +1,3 @@
-/* The lock screen follows the server about the PIN. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -19,10 +17,7 @@ let mounted: Record<string, unknown> | null = null;
 
 beforeEach(() => {
 	vi.mocked(api.get).mockResolvedValue({ pin_unlock_offered: true });
-	// jsdom draws no animation; the refusal's shake is not what is tested here.
 	Element.prototype.animate ??= vi.fn() as unknown as Element['animate'];
-	// The PIN control looks for a password manager's badge a moment after it draws; jsdom has no
-	// layout to answer from.
 	document.elementFromPoint ??= () => null;
 });
 
@@ -96,7 +91,6 @@ describe('a PIN from outside the local network', () => {
 		expect(vi.mocked(api.post)).toHaveBeenCalledWith('/auth/unlock', { body: { pin: '246810' } });
 		expect(where.querySelector('input[type="password"]')).not.toBeNull();
 		expect(where.querySelector('input[inputmode="numeric"]')).toBeNull();
-		// No way back to a PIN the server will not take from here.
 		expect(where.textContent).not.toContain('Unlock with your PIN instead');
 	});
 

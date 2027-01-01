@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The copy "like this file" ranks in memory answers as the vector table does, and stays in step.
-
-Until the copy is whole the table answers; once it is, ranking reads no stored vector at all, and
-what it asks of the database is the same at any size of index.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +39,6 @@ async def store(temp_db: Database) -> VectorStore:
 
 
 async def whole(store: VectorStore) -> KeptFiles:
-    """The copy, once the read it started is over."""
     kept = kept_for(store._database)
     if kept._loading is not None:
         await kept._loading
@@ -122,8 +116,6 @@ async def test_a_viewer_is_ranked_among_their_own_files_however_far_down(
     assert found is not None and sized is not None and everything is not None
     assert found == sized
     assert [one for one, _ in found] == [one for one, _ in everything if one in allowed][:5]
-    # Unsized: one ask over every row, then the viewer's files by themselves. Sized from a
-    # narrow share: the viewer's files by themselves from the start.
     assert asks == [8, None, None]
 
 
@@ -293,8 +285,6 @@ async def test_a_write_while_the_files_copy_is_read_is_applied_once_it_is_whole(
 async def test_a_file_described_by_another_model_leaves_this_models_copy(
     store: VectorStore,
 ) -> None:
-    """A file described by a second set keeps this set's numbers, in the copy as in the store:
-    a switch-over writes beside the set searches read, and they read on undisturbed."""
     vectors = await described(store, 30)
     await whole_after_one_ask(store, vectors["file0000"])
     other = unit(random.Random(11))
@@ -311,8 +301,6 @@ async def test_a_file_described_by_another_model_leaves_this_models_copy(
 
 
 def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> None:
-    """A ranking under way answers from the copy it began with; a reset or a write meanwhile
-    takes only the moment the shared state is held, and the next ask sees both."""
     begun, release = threading.Event(), threading.Event()
 
     class Slow(Rows):
@@ -339,9 +327,6 @@ def test_a_reset_never_waits_for_a_ranking_and_a_change_meanwhile_is_kept() -> N
 
     assert answer == [Ranking([("a", 0, 0.0)])]
     assert kept._rank(np.array([1.0], np.float32), REVISION, 1, None) is None
-
-
-# --- the guard: ranking from the copy costs the database the same at any size ------------------
 
 
 @pytest.fixture
@@ -428,8 +413,6 @@ async def test_a_description_pooled_on_reading_is_ranked(store: VectorStore) -> 
 
 
 def test_rounding_in_the_product_never_puts_a_nearer_file_outside_the_page() -> None:
-    """Far from the origin the float32 product rounds by more than the gaps between files; the
-    distance taken over the candidates is what orders them."""
     asked = np.array([1000.0, 0.0, 0.0], np.float32)
     points = np.array(
         [
@@ -451,8 +434,6 @@ def test_rounding_in_the_product_never_puts_a_nearer_file_outside_the_page() -> 
 
 
 def test_a_distance_is_summed_as_the_table_sums_it_to_the_last_digit() -> None:
-    """The table adds the squares in order, one at a time, in single precision; a sum taken in
-    another order differs in the last digit and can swap two near files."""
     pick = np.random.default_rng(5)
     points = pick.standard_normal((64, 768)).astype(np.float32)
     asked = pick.standard_normal(768).astype(np.float32)

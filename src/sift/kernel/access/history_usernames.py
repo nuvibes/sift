@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The username lines on a Site's thread: which usernames were put on it, and how each arrived."""
 
 from __future__ import annotations
 
@@ -15,9 +14,6 @@ from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 from sift.kernel.when import day_number
 
-#: The usernames on this site, oldest first, grouped by day in Python. The nameless row is not a
-#: username. Only usernames this viewer may be told about: one with a file they may be shown, by the
-#: strict vault flag `:reveal_named`.
 _SITE_USERNAMES = splice(
     """
 SELECT un.id AS id, un.name AS name, un.person_id AS person_id, un.created_at AS created_at
@@ -29,7 +25,6 @@ SELECT un.id AS id, un.name AS name, un.person_id AS person_id, un.created_at AS
                     WHERE c.user_id = :viewer AND c.kind = 'username' AND c.object_id = un.id
                       AND c.permitted - CASE WHEN :reveal_named = 1 THEN 0 ELSE c.concealed END > 0))
  -- ordered by the clock: not every username has an id Sift minted in order; an old migration
- -- wrote random hex ones (access schema `_SITE_ONLY_ACCOUNT`)
  ORDER BY un.created_at ASC, COALESCE(un.name_sort, un.name) ASC, un.id ASC
 """,
     KEPT=kept_counts(
@@ -37,7 +32,6 @@ SELECT un.id AS id, un.name AS name, un.person_id AS person_id, un.created_at AS
     ),
 )
 
-#: How each username on this site arrived, from its `added` event, newest first.
 _ARRIVALS = """
 SELECT s.subject_id AS id, d.actor_kind AS actor_kind, d.actor_id AS actor_id,
        d.payload AS payload
@@ -49,8 +43,6 @@ SELECT s.subject_id AS id, d.actor_kind AS actor_kind, d.actor_id AS actor_id,
 
 
 def _arrival_of(row: Row | None, who: _Who | None) -> tuple[Actor, str | None, str, bool]:
-    """Who a username's arrival names and by what name, the task's phrase, and whether it is a
-    backfill."""
     if row is None or who is None:
         return Actor.SOMEBODY, None, "", False
     kind, by = row["actor_kind"], row["actor_id"]
@@ -68,8 +60,6 @@ def _username_events(
     arrivals: Sequence[Row] = (),
     who: _Who | None = None,
 ) -> list[Event]:
-    """One line per day of usernames put on a site, each named and linked (`username_opens`), past
-    `sentences.FEED_MOST` folded in place."""
     told: dict[str, Row] = {}
     for one in arrivals:
         told.setdefault(str(one["id"]), one)
@@ -114,7 +104,6 @@ def _username_events(
 async def site_username_lines(
     database: Database, viewer: Viewer, own: Piece, here: set[str]
 ) -> list[Event]:
-    """The username lines of one Site's thread."""
     arrivals = (
         list(await database.fetch_all(_ARRIVALS, (own.id,)))
         if {"workbench_decisions", "workbench_decision_subjects"} <= here

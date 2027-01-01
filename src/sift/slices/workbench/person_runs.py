@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The matches one run made of one person, read off the record for a person's History."""
 
 from __future__ import annotations
 
@@ -11,8 +10,6 @@ from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 
-# A scan's match of a person on ONE file, as `history_faces.is_face_match` reads a row. The press
-# label is the feed's (`history_presses`); a receipt naming several files is a re-match's own line.
 _OF_A_PERSON = """
    AND d.queue <> :ledger AND d.verb = 'linked' AND d.object_kind = 'person'
    AND d.actor_id = 'faces' AND (d.actor_kind IS NULL OR d.actor_kind = 'sift')
@@ -27,7 +24,6 @@ SELECT d.id AS id, d.press_id AS press, d.decided_at AS decided_at,
        (SELECT f.subject_id FROM workbench_decision_subjects f
          WHERE f.decision_id = d.id AND f.kind = 'asset') AS asset_id"""
 
-#: Every such match of one person this viewer may be told, newest first.
 _MATCHES = splice(
     """{{COLUMNS}}
   FROM workbench_decision_subjects s
@@ -44,7 +40,6 @@ _MATCHES = splice(
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-#: The standing matches of the same person in the press one of them is in, newest first.
 _RUN_OF = splice(
     """{{COLUMNS}}
   FROM workbench_decisions one
@@ -63,10 +58,7 @@ _RUN_OF = splice(
 
 
 class ScanRuns:
-    """The reader the board hands a person's History (`kernel.access.history_runs.PersonRuns`)."""
-
     async def of_person(self, database: Database, viewer: Viewer, person_id: str) -> list[Run]:
-        """The runs that matched this person on more than one file; one match alone is its own line."""
         rows = await database.fetch_all(
             _MATCHES, {**verdict_of(viewer), "person": person_id, "ledger": LEDGER_QUEUE}
         )
@@ -76,8 +68,6 @@ class ScanRuns:
         return [Run(tuple(found)) for found in together.values() if len(found) > 1]
 
     async def of_event(self, database: Database, viewer: Viewer, event_id: str) -> list[str]:
-        """The standing matches a folded line stands for, by one of them, newest first; none where
-        the act is not such a match, was taken back, or stands alone."""
         rows = await database.fetch_all(
             _RUN_OF, {**verdict_of(viewer), "event": event_id, "ledger": LEDGER_QUEUE}
         )

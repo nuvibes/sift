@@ -1,8 +1,3 @@
-/*
- * Files added to a person that show only other people, as the tab draws them: the folders faces
- * alone filed first, the person's own answer over those, a folder named for the person its own
- * press, and the files still waiting on a face said.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -74,13 +69,11 @@ async function draw(): Promise<void> {
 	flushSync();
 }
 
-/** The press, its answer and the list read again. */
 async function settled(): Promise<void> {
 	for (let turn = 0; turn < 6; turn += 1) await tick();
 	flushSync();
 }
 
-/** The words on screen, however the markup wraps them. */
 function said(): string {
 	return (host.textContent ?? '').replace(/\s+/g, ' ');
 }

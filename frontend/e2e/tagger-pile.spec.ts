@@ -3,21 +3,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
 
-/*
- * The recognized pile on /organize/tagger: its two states, Waiting and Answered, each paged.
- *
- * A tab reading 0 beside a large enriched count looks switched off when every recognized file has
- * been answered. So the pile has two states at the far end of the tab line (`TaggerPanel`'s
- * `stateChips`), the state lives in the address (`?show=answered`), and a page of the waiting rows
- * is not a page of the answered ones: turning to the other state starts it at its own first page.
- *
- * MOCKED, and that is the honest limit of this file: a row in this pile is a stash-box's answer
- * about a file, and the suite has no stash-box to ask (no spec seeds one). So the pile is served
- * here in the wire's own shape (`MatchList` / `MatchView`), and what is proven is the screen: which
- * state and which page it ASKS for, and that it draws what it is handed under the right chip. The
- * server's half (that `state=answered` returns the answered rows) is the Python suite's.
- */
-
 const WAITING = 30;
 const ANSWERED = 5;
 
@@ -55,11 +40,6 @@ function match(state: 'waiting' | 'answered', at: number) {
 	};
 }
 
-/*
- * The board, with the tagger's queue on it. The real board is asked and kept whole; only when it has
- * no `tagger` queue (a library with no stash-box has none, which is this suite's) is one added,
- * modelled on a queue the real board DID answer, so every field the route reads is the server's.
- */
 async function withTaggerQueue(page: Page): Promise<void> {
 	await page.route('**/api/workbench', (route) =>
 		rewrite<{ queues: Record<string, unknown>[] }>(route, (board) => {
@@ -90,7 +70,6 @@ function servePile(page: Page): Ask[] {
 			json: {
 				answered: ANSWERED,
 				total,
-				// Where the page starts, which the pager's readout is drawn from.
 				offset,
 				matches: Array.from({ length: count }, (_, i) =>
 					match(state === 'answered' ? 'answered' : 'waiting', offset + i)
@@ -119,28 +98,22 @@ test('Waiting and Answered are two states of one pile, each with its own pages',
 	await expect(waiting).toBeVisible();
 	await expect(answered).toBeVisible();
 
-	// Waiting, first page.
 	await expect(page.getByText('waiting-row-00').first()).toBeVisible();
 	await expect.poll(() => readout(page)).toMatch(/^1-24 of 30/);
 	expect(asks.at(-1)).toMatchObject({ state: 'waiting', offset: 0 });
 
-	// Paged.
 	await page.getByRole('button', { name: 'Next page' }).click();
 	await expect(page.getByText('waiting-row-24').first()).toBeVisible();
 	await expect.poll(() => readout(page)).toMatch(/^25-30 of 30/);
 	expect(asks.at(-1)).toMatchObject({ state: 'waiting', offset: 24 });
 
-	// The other state, in the address, from ITS first page.
 	await answered.click();
-	/* The STATE in the address, read by name: the pile also writes where it was left (`from`,
-	   `near`) once a page lands, and that is a position, not which pile is showing. */
 	await expect.poll(() => new URL(page.url()).searchParams.get('show')).toBe('answered');
 	await expect(page.getByText('answered-row-00').first()).toBeVisible();
 	await expect(page.getByText('waiting-row-24')).toHaveCount(0);
 	await expect.poll(() => readout(page)).toMatch(/^1-5 of 5/);
 	expect(asks.at(-1)).toMatchObject({ state: 'answered', offset: 0 });
 
-	// And back.
 	await waiting.click();
 	await expect(page).toHaveURL(/\/organize\/tagger(\?|$)/);
 	await expect.poll(() => new URL(page.url()).searchParams.get('show')).toBeNull();

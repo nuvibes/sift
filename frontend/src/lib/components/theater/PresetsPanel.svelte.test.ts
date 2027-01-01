@@ -2,14 +2,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, unmount } from 'svelte';
 
-/*
- * POINTING AT A KEPT GROUP WASHES EVERY CELL, and letting go of it, by leaving, or by the row
- * going away under the pointer, takes the wash off.
- *
- * Every cell rather than one, because loading a group replaces the whole wall. The store is stood
- * in for: what is under test is the row's wiring, not the list's round trip.
- */
-
 const { KEPT } = vi.hoisted(() => ({
 	KEPT: { id: 'w1', name: 'Runway wall', layout: 'side_by_side', shape: null, cells: [] }
 }));
@@ -78,7 +70,6 @@ it('lets go when the row is taken away under the pointer', () => {
 	(presets as unknown as { items: unknown[] }).items = [KEPT];
 });
 
-/* Saving asks in the screen's dialog: the panel shuts when the pointer leaves for it. */
 it('opens the save dialog for a new one', () => {
 	draw();
 	const open = [...host.querySelectorAll('button')].find((one) => wordsOn(one) === 'Save as new');

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No slice imports another slice, except `auth`'s front door.
-
-A feature reaching into another couples them, so neither can be built, tested or replaced apart.
-`auth` is cross-cutting and publishes a front door; nothing behind it is public. Read per file,
-where the owning slice is known from the path, which a pattern matcher cannot know.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +9,6 @@ import pytest
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-# The one slice every other may import, and only from its front door.
 _SHARED = "auth"
 
 
@@ -29,8 +22,6 @@ def _slices_dir() -> Path:
 
 
 def _imported_slice(module: str | None) -> tuple[str, bool] | None:
-    """The slice a dotted module path names, and whether it stops at that slice's front door:
-    `sift.slices.browse` -> ("browse", True), `sift.slices.browse.service` -> ("browse", False)."""
     if not module:
         return None
     parts = module.split(".")
@@ -40,7 +31,6 @@ def _imported_slice(module: str | None) -> tuple[str, bool] | None:
 
 
 def foreign_slice_imports(owning_slice: str, source: str) -> list[str]:
-    """What this source imports that it may not: another slice at all, or `auth` past its door."""
     tree = ast.parse(source)
     offenders: list[str] = []
 
@@ -60,14 +50,12 @@ def foreign_slice_imports(owning_slice: str, source: str) -> list[str]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 consider(_imported_slice(alias.name))
-        # A relative import stays within its own package.
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
             consider(_imported_slice(node.module))
     return offenders
 
 
 def _slice_files() -> list[tuple[str, Path]]:
-    """Every slice source file with its slice; tests may drive more than one slice."""
     out: list[tuple[str, Path]] = []
     for path in _slices_dir().rglob("*.py"):
         if "tests" in path.parts:
@@ -91,7 +79,6 @@ def test_no_slice_imports_another_slice() -> None:
 
 
 def test_the_gate_catches_a_cross_slice_import() -> None:
-    """A planted cross-slice import is caught."""
     planted = "from sift.slices.browse.service import BrowseService\n"
     assert foreign_slice_imports("download", planted) == ["browse"]
 
@@ -102,7 +89,6 @@ def test_the_gate_allows_importing_the_shared_auth_slice() -> None:
 
 
 def test_the_gate_refuses_reaching_past_the_shared_slices_front_door() -> None:
-    """Reaching past `auth`'s front door is refused."""
     planted = "from sift.slices.auth.crypto import seal_secret\n"
     assert foreign_slice_imports("download", planted) == ["auth past its front door"]
 
@@ -111,7 +97,6 @@ def test_the_gate_refuses_reaching_past_the_shared_slices_front_door() -> None:
 
 
 def test_the_gate_allows_the_shared_slice_reaching_into_itself() -> None:
-    """`auth` is an ordinary package to its own files."""
     own = "from sift.slices.auth.crypto import seal_secret\n"
     assert foreign_slice_imports("auth", own) == []
 

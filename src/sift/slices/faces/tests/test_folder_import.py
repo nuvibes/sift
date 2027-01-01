@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder import task: read from its path a person at a time, said on Activity, stopped
-without losing what landed."""
 
 from __future__ import annotations
 
@@ -22,8 +20,6 @@ pytestmark = pytest.mark.unit
 
 
 class Library:
-    """The folders Sift has been given."""
-
     def __init__(self, *given: Path) -> None:
         self.given = [
             Grant(id=f"g{index}", abs_path=str(path.resolve()), granted_at=0)
@@ -35,8 +31,6 @@ class Library:
 
 
 class Context:
-    """The few things the task asks of its job, recorded."""
-
     def __init__(
         self,
         payload: dict[str, Any],
@@ -79,8 +73,6 @@ class Context:
 
 
 class Faces:
-    """The face service, standing in: each folder is one picture kept, unless named otherwise."""
-
     def __init__(
         self,
         *,
@@ -91,11 +83,9 @@ class Faces:
     ):
         self.on = on
         self.scratch = scratch
-        #: The folder whose reading finds the models gone, as a model removed mid-import does.
         self.unmodelled = unmodelled
         self.read: list[str] = []
         self.reports = reports or {}
-        #: The folder of people each person's entry was said to come from.
         self.sources: list[str | None] = []
 
     async def enabled(self) -> bool:
@@ -125,7 +115,6 @@ def gallery(root: Path, *names: str) -> Path:
 
 
 def granted(root: Path) -> dict[str, Any]:
-    """A payload naming the folder by the grant it is, as the path door queues it."""
     return {"grant": "g0", "within": ""}
 
 
@@ -155,8 +144,6 @@ def test_each_person_is_read_in_turn_and_the_end_says_what_was_kept(tmp_path: Pa
 
 
 def test_each_entry_says_the_folder_of_people_it_came_from(tmp_path: Path) -> None:
-    """The granted folder's own name, and for an upload the name it was chosen by, never the
-    copy's under the cache; an upload of several folders names none."""
     root = gallery(tmp_path / "Gallery", "Ada Lumen", "Wren Halloway")
     faces = Faces()
     run(Context(granted(root), given=root), faces)
@@ -207,8 +194,6 @@ def test_a_folder_past_the_byte_cap_says_so(
 
 
 def test_a_stopped_import_keeps_what_landed_and_asks_for_the_pass(tmp_path: Path) -> None:
-    """Cancelled before the second person: the first is held, and the pass over facial
-    fingerprints is still asked for, so what landed is recognized."""
     root = gallery(tmp_path / f"{STAGED_PREFIX}one", "Ada Lumen", "Wren Halloway")
     context = Context({"staged": root.name}, cancel_at=2)
     faces = Faces(scratch=tmp_path)
@@ -232,8 +217,6 @@ def test_a_paused_import_keeps_the_copy_it_reads_from(tmp_path: Path) -> None:
 
 
 def test_models_gone_part_way_end_the_import_for_good_and_keep_who_landed(tmp_path: Path) -> None:
-    """Not a pause: no later run reads faces without the models. The people held still ask for
-    the pass, and the upload's copy goes."""
     root = gallery(tmp_path / f"{STAGED_PREFIX}one", "Ada Lumen", "Wren Halloway")
     context = Context({"staged": root.name})
     faces = Faces(scratch=tmp_path, unmodelled="Wren Halloway")
@@ -250,7 +233,6 @@ def test_models_gone_part_way_end_the_import_for_good_and_keep_who_landed(tmp_pa
 
 
 def test_a_folder_on_the_machine_is_never_removed(tmp_path: Path) -> None:
-    """Only the upload's own copy goes: the path door reads somebody's real folder."""
     root = gallery(tmp_path / "Gallery", "Ada Lumen")
 
     run(Context(granted(root), given=root), Faces())
@@ -284,7 +266,6 @@ def test_a_folder_given_back_since_the_press_is_not_read(tmp_path: Path) -> None
 
 
 def test_a_folder_that_leads_out_of_its_grant_is_not_read(tmp_path: Path) -> None:
-    """Checked again when the task runs: the payload is ids, and ids are resolved by the task."""
     given = tmp_path / "given"
     given.mkdir()
     gallery(tmp_path / "Gallery", "Ada Lumen")
@@ -309,8 +290,6 @@ def test_a_folder_that_has_gone_is_said_in_words(tmp_path: Path) -> None:
 
 
 def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() -> None:
-    """Each picture counted once under its one reason, a near-copy among them, and only the
-    folders worth going back to named: never one whose photos were already here."""
     tally = Tally()
     thin = PersonReport(name="Ada Lumen", added=1, findings=[Finding.BELOW_MINIMUM])
     thin.candidates = [
@@ -340,7 +319,6 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
 
 
 def test_a_folder_is_to_check_for_too_few_photos_never_for_a_photo_left_out() -> None:
-    """Five usable photos are enough, and the one left out beside them is listed under its reason."""
     tally = Tally()
     enough = PersonReport(name="Ada Lumen", added=5)
     enough.candidates = [
@@ -383,7 +361,6 @@ def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_n
 def test_a_folder_with_too_few_usable_photos_is_said_and_named(
     thin: int, said: str, kept: str
 ) -> None:
-    """Its faces are kept, so it is no left-out photo, but it is the folder to go back to."""
     tally = Tally()
     names = ["Ada Lumen", "Wren Halloway"][:thin]
     for name in names:

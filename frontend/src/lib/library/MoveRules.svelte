@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Move finished files: each folder's rule for where its files go once Sift has finished with
-	   them, a press to move them now, and the sheet that sets one with the folder picker. */
 	import { onMount } from 'svelte';
 	import { Button, MoreAbout, Problem, Hint } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -19,10 +17,8 @@
 	const picker = new Picker();
 
 	let open = $state(false);
-	/* Two steps over one picker: the folder whose files move, then where they go. */
 	let step = $state<'from' | 'to'>('from');
 	let from = $state('');
-	/* Where the second step opened, and where it was left once walked on from there. */
 	let toOpenedAt = '';
 	let toLeftAt: string | null = null;
 	let timing = $state<Timing>('finished');
@@ -43,9 +39,6 @@
 		open = true;
 	}
 
-	/* The second step opens on the folder the first one's is in, so a target beside the source is
-	   one press away and the source is not offered as its own target; gone back from and come to
-	   again, it stands where it was left. */
 	async function next(chosen = picker.selected?.path) {
 		if (!chosen) return;
 		const stoodIn = chosen === picker.selected?.path;
@@ -63,8 +56,6 @@
 		toOpenedAt = picker.path;
 	}
 
-	/* The two steps share one picker, and Next takes the folder it stands in: it goes back to the
-	   source, or the folder the second step was left in would be taken for it. */
 	async function back() {
 		if (!picker.loading) toLeftAt = picker.path === toOpenedAt ? null : picker.path;
 		step = 'from';
@@ -78,7 +69,6 @@
 		if (problem === null) open = false;
 	}
 
-	/* The folder to move to isn't a library folder yet: added the way Folders adds one, then saved. */
 	async function addTarget() {
 		const chosen = picker.selected?.path;
 		if (!chosen) return;
@@ -137,7 +127,6 @@
 	<MoreAbout text={`${MOVE_COPY.held} ${MOVE_COPY.shared}`} />
 </SettingGroup>
 
-<!-- Each step leads with what it asks; what a rule can't do is under "More about this". -->
 <Modal bind:open title={MOVE_COPY.add} sheetClass="move-rule-sheet">
 	<div class="step">
 		<p class="label" id="move-rule-picker">
@@ -231,7 +220,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The picker's label as a field's label. */
 	.label {
 		margin: 0;
 		font: var(--text-label);

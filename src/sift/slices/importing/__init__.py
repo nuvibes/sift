@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happens to a file when it arrives: scan, generate, identify, and what a person can turn off.
-
-Off means later, not never: the Build goes back over what was missed.
-"""
 
 from __future__ import annotations
 
@@ -37,22 +33,15 @@ from sift.slices.importing.store import ROOT_PREFS, CalledOff, RootPreferences, 
 
 SECTION = "Importing"
 
-#: Whether Sift reads your folders by itself; on out of the box, since it is how a library fills.
 SCAN_KEY = "importing.scan"
-# !! RETIRED into `tasks.scan.when`; kept as a name because folder answers are stored under it.
 
 
-#: Whether the pictures a file is drawn with are built as it arrives: a master over four switches.
 GENERATE_KEY = "importing.generate"
-# !! RETIRED into `tasks.generate.when`. See SCAN_KEY above.
 
 
-#: Whether Sift works out what is in a file as it arrives; each feature keeps its own switch.
 IDENTIFY_KEY = "importing.identify"
-# !! RETIRED into the Whens of faces, Smart Search and watermarks. See SCAN_KEY above.
 
 
-#: The Generate stage, on the Tasks screen and beside the stage on Importing.
 register_schedule(
     ScheduledTask(
         id="generate",
@@ -63,7 +52,6 @@ register_schedule(
         ),
         job_type=GENERATE,
         needs_starter=True,
-        # A value never written reads as this (`ScheduledTask.when_default`).
         when_default=WHEN_WORK,
         set_in="importing",
         press="Generate now",
@@ -71,7 +59,6 @@ register_schedule(
     )
 )
 
-#: The Identify stage: its When is a reading of its three tasks' Whens, written to all three.
 IDENTIFY_READS: tuple[str, ...] = ("faces", "smart-search", "watermarks")
 register_schedule(
     ScheduledTask(

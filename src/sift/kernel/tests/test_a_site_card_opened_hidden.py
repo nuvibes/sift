@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site's card leaves out another User's Loop and another guest's own collection with Hidden
-open too, as its tabs do."""
 
 from __future__ import annotations
 

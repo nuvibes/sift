@@ -1,6 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it is drawn on Settings > Swaps, and its one press resets this install's real device id. */
-	/* Settings > Swaps > Your device id: what another Sift is told about this one. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
@@ -72,15 +71,12 @@
 		{#if shown}
 			<Button icon="content_copy" onclick={() => void copy()}>{COPY.copy}</Button>
 		{/if}
-		<!-- A reset is rare and changes what every later swap is told, so it waits behind the
-		     three dots and a confirm rather than sitting beside Copy. -->
 		<Hint
 			heading={COPY.more}
 			sentence={shown || !device ? '' : device.locked ? GREYED.secretsLocked : COPY.notYet}
 		>
 			<MenuButton label={COPY.more} disabled={!shown || busy}>
 				{#snippet trigger({ props })}
-					<!-- The Hint around it names it, so it takes no tooltip of its own. -->
 					<Button {...props} tone="ghost" icon="more_vert" aria-label={COPY.more} />
 				{/snippet}
 				<ContextMenuItem label={COPY.reset.press} onselect={() => (confirming = true)} />
@@ -104,7 +100,6 @@
 />
 
 <style>
-	/* The id in the row's foot line, in the figures machine facts use, whole on a copy by hand. */
 	.id {
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;

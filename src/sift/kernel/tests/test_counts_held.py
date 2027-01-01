@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A count of the library is held until something that could move it is announced, and no longer
-than `HELD_AT_MOST_SECONDS`: a screen opened on a library at rest does not read every file again."""
 
 from __future__ import annotations
 
@@ -27,7 +25,6 @@ def bus() -> Iterator[ChangeBus]:
 
 
 async def _unread(database: Database) -> None:
-    """A file not read yet, with a copy on disk: one with none is no scan's to read."""
     await database.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES (?, ?, 1, 'image', 1)",
@@ -107,7 +104,6 @@ async def test_a_starts_questions_and_the_awaiting_count_seek_rather_than_walk(
 ) -> None:
     from sift.kernel.content import duplicates, identity_probes
 
-    # A walk of an index kept only of the files waiting costs those files, not the library.
     partial = {
         str(row["name"])
         for row in await temp_db.fetch_all(
@@ -173,7 +169,5 @@ async def test_a_start_asks_whether_any_file_is_unread_or_typed_by_an_older_clas
 
 
 class _Walks:
-    """Kept counts that are never there, so a count walks."""
-
     async def totals(self, terms: object) -> None:
         return None

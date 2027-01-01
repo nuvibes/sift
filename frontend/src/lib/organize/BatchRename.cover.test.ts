@@ -1,4 +1,3 @@
-/* The batch rename sheet over a folder, and what it says when an answer does not come. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

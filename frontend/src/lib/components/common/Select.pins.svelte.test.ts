@@ -1,6 +1,3 @@
-/* A pin on every row of a list that keeps pins: pressed with the mouse or with the key, it pins and
- * never also chooses. */
-
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -74,7 +71,6 @@ describe('pins in a list', () => {
 		}
 		const lit = document.querySelector<HTMLElement>('.ui-select-item[data-highlighted]')!;
 		expect(lit.getAttribute('data-value')).toBe('rating');
-		// On the trigger: focus stays there while the arrows move the highlight.
 		trigger.dispatchEvent(
 			new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true })
 		);

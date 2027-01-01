@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Agreeing with a person's proposals in bulk takes the writer in short turns: every other write
-waits behind each one."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import PassRecord, Store
 from sift.slices.faces.tests.conftest import make_person, many_files, person_vector
 
-#: The size of the press this was measured at.
 FACES = 445
 GUESTS = 3
 
@@ -42,7 +39,6 @@ class Block:
     held_ms: float
     statements: int
     people: int
-    """How many files this write put somebody on."""
 
 
 def _face(index: int) -> Described:
@@ -77,8 +73,6 @@ async def _seeded(
     person: str,
     attribution: Attribution = Attribution.SUGGESTED,
 ) -> list[str]:
-    """`FACES` files of one folder shared with `GUESTS` guests, each with one face attributed to
-    `person`: the faces' ids."""
     assets = await many_files(database, library, FACES)
     folder = await database.fetch_one(
         "SELECT id FROM folders WHERE root_id = ? AND rel_path = ''", (library.id,)
@@ -121,9 +115,6 @@ async def _counted_in(connection: Any) -> int:
 
 
 def _timed(database: Database, blocks: list[Block]) -> Any:
-    """`database.write` with each block's held time, statements and People kept, commit included.
-    The files are counted inside each write: counts left owed are folded by writes beside the
-    press, which a count from outside would credit with its files."""
     real = database.write
 
     @asynccontextmanager
@@ -148,7 +139,6 @@ async def test_agreeing_with_hundreds_of_proposals_holds_the_writer_in_short_tur
     monkeypatch: pytest.MonkeyPatch,
     record_property: Callable[[str, object], None],
 ) -> None:
-    """Each turn confirms or settles one page of the press, never the whole of it."""
     person = await make_person(temp_db, "Ada Lovelace")
     faces = await _seeded(temp_db, store, library, person)
     blocks: list[Block] = []
@@ -166,9 +156,6 @@ async def test_agreeing_with_hundreds_of_proposals_holds_the_writer_in_short_tur
     record_property("longest_held_ms", round(longest.held_ms))
     record_property("most_statements", max(one.statements for one in blocks))
     assert max(one.people for one in blocks) <= service_base._SETTLED_PER_WRITE
-    # A confirmation is three statements a face. The rest is the same whatever the page's size:
-    # the confirmations' own rows, the checks every commit runs, and the five that leave a large
-    # page's counts to the writes behind it (`visibility_settled._owe_touched`).
     assert max(one.statements for one in blocks) <= 3 * service_decisions._AGREED_PER_WRITE + 18
 
 
@@ -179,7 +166,6 @@ async def test_settling_many_files_puts_people_on_a_page_of_them_a_turn_in_a_sta
     library: Root,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Whoever asks for hundreds of files settled at once, the writer is held for a page."""
     person = await make_person(temp_db, "Ada Lovelace")
     faces = await _seeded(temp_db, store, library, person, attribution=Attribution.CONFIRMED)
     found = await store.tracks(faces)
@@ -191,8 +177,6 @@ async def test_settling_many_files_puts_people_on_a_page_of_them_a_turn_in_a_sta
     assert await _people_on_files(temp_db) == FACES
     filing = [one for one in blocks if one.people]
     assert [one.people for one in filing] == [200, 200, 45]
-    # One a step, never one a file: 200 files take the same as 45, but for the few that leave a
-    # large page's counts to the writes behind it.
     assert max(one.statements for one in filing) < 45
 
 
@@ -203,7 +187,6 @@ async def test_a_press_stopped_part_way_leaves_the_faces_it_agreed_with_on_their
     library: Root,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each batch's files are settled before the next batch starts."""
     person = await make_person(temp_db, "Ada Lovelace")
     faces = await _seeded(temp_db, store, library, person)
     real = service._confirm_together
@@ -230,8 +213,6 @@ async def test_a_turn_is_sized_by_how_long_the_one_before_held_the_writer(
     library: Root,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The first turn is small, each later one what the pacer makes of the hold it was told,
-    with its pause before it."""
     person = await make_person(temp_db, "Ada Lovelace")
     faces = await _seeded(temp_db, store, library, person)
     made: list[Any] = []
@@ -273,5 +254,4 @@ async def test_a_turn_is_sized_by_how_long_the_one_before_held_the_writer(
 
 
 def test_a_full_page_holds_the_writer_under_its_budget_at_the_dearest_face_measured() -> None:
-    # 200 faces whose files' counts all moved held the writer 450 ms: 2.25 ms a face.
     assert service_decisions._AGREED_PER_WRITE * 2.25 <= db_writer.WRITE_HELD_BUDGET_MS

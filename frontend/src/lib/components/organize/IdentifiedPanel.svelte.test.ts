@@ -1,6 +1,3 @@
-/* The people Sift knows, and each card's one reading: confirmed, recognized by Sift, needs your
- * input. Each act shows only when it has something to answer; one control leads by state and fits.
- * */
 import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +34,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({
 		}
 	}
 }));
-/* `replaceState` too: the wall writes its anchor as it settles. */
 const goto = vi.fn();
 vi.mock('$app/navigation', () => ({
 	goto: (...a: unknown[]) => goto(...a),
@@ -53,7 +49,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 import IdentifiedPanel from './IdentifiedPanel.svelte';
 import { rematching } from '$lib/components/faces/WaitingForYou.svelte';
 
-/* Invented for this file, as the rule for a fixture in this repo asks. */
 function card(over: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
 		person_id: 'person-1',
@@ -94,7 +89,6 @@ afterEach(() => {
 	if (mounted) unmount(mounted);
 	mounted = null;
 	host?.remove();
-	// The menu is portalled to the end of the document, so removing the host leaves it behind.
 	document.body.innerHTML = '';
 });
 
@@ -115,14 +109,12 @@ function press(root: HTMLElement, words: string): HTMLButtonElement | undefined 
 	);
 }
 
-/** The lead half: the one button on the card that carries words. */
 function lead(root: HTMLElement): string {
 	const half = root.querySelector<HTMLButtonElement>('.row .lead button');
 	if (!half) throw new Error('the card has no lead half');
 	return readable(half);
 }
 
-/* The library opens on pointerdown; a click too would close it again. */
 function openMenu(root: HTMLElement) {
 	const door = root.querySelector<HTMLButtonElement>('.row .trail button');
 	if (!door) throw new Error('the card has no menu half');
@@ -130,7 +122,6 @@ function openMenu(root: HTMLElement) {
 	flushSync();
 }
 
-/** What is behind the chevron, in the order it is drawn. */
 function menuRows(): string[] {
 	return [...document.querySelectorAll('.ui-menu [role="menuitem"]')].map((one) =>
 		readable(one as HTMLElement)
@@ -153,7 +144,6 @@ it('says the two numbers in the words every faces screen says them in', async ()
 });
 
 it('says the one that is waiting in the singular when there is one of it', async () => {
-	/* "1 need your answer" is the easy fault for a count. */
 	const root = await render(card({ waiting: 1 }));
 
 	const said = [...root.querySelectorAll('.one')].map((one) => one.textContent?.trim());
@@ -162,7 +152,6 @@ it('says the one that is waiting in the singular when there is one of it', async
 });
 
 it('says nothing needs an answer rather than that the card looks good', async () => {
-	/* What is left, in the count's own words, not a grade. */
 	const root = await render(card({ waiting: 0 }));
 
 	expect(root.textContent).toContain('Nothing needs your input');
@@ -170,7 +159,6 @@ it('says nothing needs an answer rather than that the card looks good', async ()
 });
 
 it('leads with the answer whenever there is one to give, however few', async () => {
-	/* The lead is chosen by state, not by the bigger pile. */
 	const fewWaiting = await render(card({ matched: 344, waiting: 13 }));
 	expect(lead(fewWaiting)).toBe('Yes (13)');
 
@@ -183,7 +171,6 @@ it('leads with the answer whenever there is one to give, however few', async () 
 });
 
 it('answers a question with a yes rather than with a count and a neutral verb', async () => {
-	/* The lead is a yes; the count line says how many. */
 	const root = await render(card({ matched: 344, waiting: 13 }));
 
 	expect(lead(root)).toBe('Yes (13)');
@@ -206,7 +193,6 @@ it.each([
 });
 
 it('puts a no that WRITES in the menu, over exactly what the yes confirms', async () => {
-	/* The refusal writes a record History can take back. */
 	const root = await render(card({ matched: 344, waiting: 13 }));
 
 	openMenu(root);
@@ -258,7 +244,6 @@ it('keeps the row that opens them one at a time, for somebody who wants to look'
 });
 
 it('draws three rows behind the chevron', async () => {
-	/* The act that did not lead lives on the person's own screen. */
 	const asking = await render(card({ matched: 344, waiting: 2444 }));
 
 	openMenu(asking);
@@ -349,7 +334,6 @@ it('hands a press on the card ground to the faces it opens', async () => {
 });
 
 it('asks the PERSON from the menu as well as from the lead half', async () => {
-	/* Every press is asked of the person, never the card's own list. */
 	const matchesLead = await render(card({ matched: 344, waiting: 2444 }));
 
 	openMenu(matchesLead);
@@ -374,7 +358,6 @@ it('asks the PERSON from the menu as well as from the lead half', async () => {
 });
 
 it('sends Show me to the faces the thumbnails open, on the tab the card is about', async () => {
-	/* The crops' address, naming the tab with something on it. */
 	const root = await render(card());
 
 	openMenu(root);
@@ -393,28 +376,22 @@ it('opens the named faces from a card with nothing waiting', async () => {
 });
 
 it('narrows itself not at all by how a face was named', async () => {
-	/* No tabs on this wall; the one narrowing is the starters control (its own test). */
 	const root = await render(card());
 
 	expect(root.querySelector('.narrowing')).toBe(null);
-	// The read asks for everybody.
 	expect(identifiedPeople).toHaveBeenCalledWith(expect.objectContaining({ limit: 24 }), null, '');
 });
 
-/* The control fits the narrowest card: the card's width and the lead's short words are pinned;
- * the box itself is measured in a real engine. */
 describe('the one control fits the narrowest card this wall draws', () => {
 	const source = readFileSync('src/lib/components/organize/IdentifiedPanel.svelte', 'utf8');
 
 	it('draws its cards on the one Organize wall, in the one Organize card', () => {
-		// The wall FaceGroups uses too.
 		expect(source).toContain('<CardWall cards={paging.cards}>');
 		expect(source).toContain('<DecisionCard opens=');
 		expect(source).not.toContain('grid-template-columns');
 	});
 
 	it('keeps the refused words off the card', () => {
-		// The removed wordings, as literals.
 		expect(source).not.toContain("'These matches are right'");
 		expect(source).not.toContain('`These matches are right');
 		expect(source).not.toContain("'Matches are right'");
@@ -424,7 +401,6 @@ describe('the one control fits the narrowest card this wall draws', () => {
 
 describe('a person the vault conceals', () => {
 	it('says Hidden on the card rather than Not named', async () => {
-		/* A card with no id is the concealed gather, worded as the vault's "Hidden". */
 		const root = await render(card({ person_id: null, person_name: null }));
 
 		expect(root.querySelector('.who')?.textContent?.trim()).toBe('Hidden');

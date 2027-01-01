@@ -1,8 +1,3 @@
-/*
- * The enrich rows over files: Enrich and Auto-enrich over a selection, and the two marks that keep
- * a file from leaving, Don't enrich and Don't swap, each reversing its own row once answered.
- * Driven through the doors the host hands its children, as `FileVerbs.add-to` does.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,7 +58,6 @@ function draw() {
 	if (menu === null) throw new Error('the host drew nothing');
 }
 
-/** A row anywhere in the menu over these files, flyouts included. */
 function row(id: string, ids: string[]): Verb {
 	const walk = (verbs: readonly Verb[]): Verb | undefined => {
 		for (const verb of verbs) {
@@ -103,8 +97,6 @@ beforeEach(() => {
 	vi.mocked(api.post).mockReset();
 	vi.mocked(api.put).mockReset();
 	vi.mocked(api.get).mockReset();
-	/* The stash-boxes and the song lookup are read once for the session, so they are answered
-	   the same way in every test: no box, and a lookup that is ready. */
 	vi.mocked(api.get).mockImplementation(async (path: string) => {
 		if (path === '/stash-boxes') return { boxes: [] };
 		if (path === '/music/lookup') return { source: 'lookup', label: 'Song lookup', ready: true };
@@ -139,7 +131,6 @@ describe('Enrich over a selection', () => {
 		vi.mocked(api.post).mockResolvedValue({ asked: 2, skipped: 0 });
 		draw();
 
-		// The first menu asks what its flyout offers; the one after carries it.
 		row('auto-enrich', TWO);
 		await settle();
 		const every = row('auto-enrich', TWO).children?.find((one) => one.id === 'enrich-all');

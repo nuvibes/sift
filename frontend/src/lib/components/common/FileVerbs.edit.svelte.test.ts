@@ -1,5 +1,3 @@
-/* Modify opens on the press from the record a file's sheet holds, then reads it fresh in place. */
-
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { session, type Viewer } from '$lib/shell/session.svelte';

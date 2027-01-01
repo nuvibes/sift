@@ -4,11 +4,6 @@ import { flushSync, mount, unmount } from 'svelte';
 import { session } from '$lib/shell/session.svelte';
 import HeldFaces from './HeldFaces.svelte';
 
-/*
- * The face descriptions a swap brought for somebody already here: offered on their page, added only
- * by the press, and never asked for on anybody's behalf but an admin's.
- */
-
 vi.mock('$lib/components/swap/swap', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	heldFaces: vi.fn(),

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two lines about a held writer are diagnostics, written at Detailed; and a file deleted
-before its decode is said as gone, with no security event."""
 
 from __future__ import annotations
 
@@ -40,7 +38,6 @@ def _said(capsys: pytest.CaptureFixture[str]) -> list[tuple[str, str]]:
 
 
 async def _held(folder: Path) -> None:
-    """One write block that goes over both limits while it holds the writer."""
     database = Database(folder / "held.sqlite3")
     await database.connect()
     said = 0

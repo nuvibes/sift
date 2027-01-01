@@ -1,26 +1,3 @@
-/* Choosing a colour, in the app's own chrome.
- *
- * Four things are worth a test here and each of them is a way this goes wrong invisibly.
- *
- * THE TWO REPORTS. A drag has to paint on every movement and store only when it ends. Store on
- * every movement and one decision is a hundred writes; paint only at the end and the whole point of
- * the control (watching the app follow the marker) is gone. Both look fine in a screenshot.
- *
- * THE MARKER AND THE BOX AGREEING. They are two views of one colour, and either can be moved. A
- * hex typed into the box has to put the marker where that colour is, or the next drag starts from
- * somewhere nobody chose.
- *
- * THE HUE SURVIVING A GREY. White and black have no hue. A picker that re-derives its slider from
- * the colour swings it to red the moment somebody types white, and what they had is gone.
- *
- * THE COPY GOING THROUGH THE HELPER. `navigator.clipboard` does not exist on a plain-http address,
- * which is how a self-hosted Sift is normally reached, so a copy written against the browser API
- * directly works for whoever built it and for nobody else.
- *
- * NO COLOUR IS WRITTEN HERE. Every one is built from numbers, or derived from one that was: a
- * colour written into a file other than `app.css` is a second declaration of one.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -45,15 +22,11 @@ afterEach(() => {
 	host?.remove();
 });
 
-/** A colour, built rather than typed. */
 const colour = (red: number, green: number, blue: number): string =>
 	'#' + [red, green, blue].map((one) => one.toString(16).padStart(2, '0')).join('');
 
-/** The one the specimens start from: a mid blue, saturated enough to have a hue worth keeping. */
 const START = colour(37, 99, 235);
 
-/** How big the square is pretending to be. jsdom lays nothing out, so every box it measures is
- *  zero, and a control that divides by its own width has to be told one. */
 const SIDE = 200;
 
 interface Given {
@@ -68,7 +41,6 @@ function draw(props: Given): Given {
 	const live = $state({ ...props });
 	drawn = mount(ColorPicker, { target: host, props: live }) as Record<string, unknown>;
 	flushSync();
-	// The square's geometry and the pointer capture it takes, neither of which jsdom has.
 	let held = false;
 	const sq = square();
 	sq.getBoundingClientRect = () =>
@@ -91,7 +63,7 @@ const copyButton = (): HTMLButtonElement =>
 	host.querySelector('button[aria-label]:not(.square)') as HTMLButtonElement;
 const error = (): string | null => host.querySelector('[role="alert"]')?.textContent ?? null;
 
-/** A pointer event with a place on the square, which jsdom has no constructor for. */
+// quirk: jsdom has no constructor for a pointer event with a place
 function point(type: string, across: number, down: number): void {
 	const event = new Event(type, { bubbles: true });
 	Object.assign(event, { clientX: across, clientY: down, pointerId: 1 });
@@ -99,7 +71,6 @@ function point(type: string, across: number, down: number): void {
 	flushSync();
 }
 
-/** Type into the box and leave it, which is when a typed colour is believed. */
 function type(text: string): void {
 	box().value = text;
 	box().dispatchEvent(new Event('input', { bubbles: true }));
@@ -107,7 +78,6 @@ function type(text: string): void {
 	flushSync();
 }
 
-/** Where the marker is, as the two fractions it is placed by. */
 const at = () => ({
 	across: marker().style.getPropertyValue('--across'),
 	down: marker().style.getPropertyValue('--down')
@@ -129,14 +99,12 @@ it('reports every step of a drag, and stores only when it ends', () => {
 	const onchange = vi.fn();
 	draw({ label: 'Accent', value: START, oninput, onchange });
 
-	// The top right corner: all the saturation and all the brightness, which is the hue itself.
 	const pure = toHex({ hue: toHsv(START)!.hue, saturation: 1, value: 1 });
 
 	point('pointerdown', SIDE, 0);
 	expect(oninput).toHaveBeenLastCalledWith(pure);
 	expect(onchange, 'a colour was stored in the middle of a drag').not.toHaveBeenCalled();
 
-	// Halfway across and halfway down: half the saturation, half the brightness.
 	point('pointermove', SIDE / 2, SIDE / 2);
 	expect(oninput).toHaveBeenLastCalledWith(
 		toHex({ hue: toHsv(START)!.hue, saturation: 0.5, value: 0.5 })
@@ -147,13 +115,10 @@ it('reports every step of a drag, and stores only when it ends', () => {
 	expect(onchange).toHaveBeenCalledExactlyOnceWith(
 		toHex({ hue: toHsv(START)!.hue, saturation: 0.5, value: 0.5 })
 	);
-	// The box follows the marker: they are two views of one colour.
 	expect(box().value).toBe(toHex({ hue: toHsv(START)!.hue, saturation: 0.5, value: 0.5 }));
 });
 
 it('ignores a pointer that is moving over it without being held down', () => {
-	// The pointer crosses this square on its way to the hue slider all day. Without the capture
-	// check, every one of those crossings would be a colour.
 	const oninput = vi.fn();
 	draw({ label: 'Accent', value: START, oninput, onchange: vi.fn() });
 
@@ -189,8 +154,6 @@ it('says what to do about something that is not a colour, and reports nothing', 
 });
 
 it('says nothing while a colour is still being typed', () => {
-	// An error under a box somebody is still filling in is shouting at them for a word they had not
-	// finished. Half of one is what is in the box in the middle of typing.
 	const onchange = vi.fn();
 	draw({ label: 'Accent', value: START, oninput: vi.fn(), onchange });
 
@@ -207,11 +170,9 @@ it('keeps the hue when a colour arrives that has none', () => {
 	draw({ label: 'Accent', value: START, oninput: vi.fn(), onchange });
 	const before = hue().value;
 
-	// White: no hue and no saturation. The slider must stay where it was put.
 	type(colour(255, 255, 255));
 	expect(hue().value).toBe(before);
 
-	// And the hue it kept is the one that comes back when the saturation does.
 	point('pointerdown', SIDE, 0);
 	point('pointerup', SIDE, 0);
 	expect(onchange).toHaveBeenLastCalledWith(
@@ -274,8 +235,6 @@ it('draws what the colour turns into, when the caller says what that is', () => 
 		value: START,
 		oninput: vi.fn(),
 		onchange: vi.fn(),
-		// The tokens the page itself is painted with, which is what makes these the real answer
-		// rather than a second derivation of it.
 		swatches: [{ name: 'Fill', colour: 'var(--sift-accent)' }]
 	});
 
@@ -289,8 +248,6 @@ it('draws no row of samples when there is nothing to show in it', () => {
 });
 
 it('follows the colour when it is changed somewhere else', () => {
-	// Another window on the same account, or a named accent being pressed. The box is not a second
-	// opinion about what the colour is.
 	const live = draw({ label: 'Accent', value: START, oninput: vi.fn(), onchange: vi.fn() });
 
 	const elsewhere = colour(8, 128, 136);
@@ -301,11 +258,6 @@ it('follows the colour when it is changed somewhere else', () => {
 });
 
 it('keeps the hue when its own answer comes back down as the prop', () => {
-	/*
-	 * The colour this control reported is stored by the caller and arrives back as `value` a tick
-	 * later. Re-reading it is harmless (it is the same colour), but the hue must survive the trip
-	 * when the colour has no hue to read: the grey case above, arriving by the other door.
-	 */
 	const live = draw({ label: 'Accent', value: START, oninput: vi.fn(), onchange: vi.fn() });
 
 	type(colour(255, 255, 255));

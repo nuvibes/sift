@@ -1,18 +1,3 @@
-// Writes two tables into `static/theme-boot.js`, each from the one file that holds it: the
-// family-to-face names, and the canvas colour of each base (from `src/app.css`), which the browser's
-// own bar is painted in before any stylesheet has loaded.
-//
-// The boot script runs before the module graph exists, so it cannot import the table the store
-// reads (`src/lib/theme/carried-faces.json`). Without the table it would stamp an older copy's
-// family name (`grotesk`) as it stands, no stylesheet rule matches it, and the first frame after an
-// update would be painted in the default faces. A copy kept by hand is the other way to get it
-// there, and the one that drifts; so the table is written into the script between two marker
-// lines, here, by `npm run fonts` (which `dev`, `build` and `prepare` all run), and
-// `src/lib/theme/theme-boot.test.ts` refuses a script whose table and the file disagree.
-//
-// Formatted with the repository's own prettier settings after writing, so a run that changes
-// nothing in the table writes the file back byte for byte.
-
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

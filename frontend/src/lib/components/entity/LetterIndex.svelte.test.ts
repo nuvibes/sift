@@ -1,4 +1,3 @@
-/* The letters down the edge of a wall in name order: one press that a finger slides along. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LetterIndex from './LetterIndex.svelte';
@@ -13,7 +12,6 @@ function draw(backwards = false) {
 }
 
 beforeEach(() => {
-	/* 27 rows of 20. */
 	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
 		new DOMRect(330, 100, 30, 540)
 	);

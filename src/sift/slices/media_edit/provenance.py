@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing down that one file was made from another. History reads it back."""
 
 from __future__ import annotations
 
@@ -38,15 +37,11 @@ async def record(
     now: int,
     size_bytes: int | None = None,
 ) -> None:
-    """Record that this file was made from that one, with the verb pressed, and the ledger's
-    `produced` event
-    in the same transaction, which outlives the row's cascades."""
     async with database.write() as connection:
         await connection.execute(
             _INSERT_PRODUCED,
             (new_id(), asset_id, source_asset_id, operation, preset, target_bytes, actor_id, now),
         )
-        # Looked up in this transaction: the asker may have been removed during the encode.
         asker = (
             actor_id
             if actor_id and await connection.execute_fetchall(_USER_STILL_THERE, (actor_id,))

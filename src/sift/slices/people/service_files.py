@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Faces' people and filings: who is on a file, and which Sites and usernames it is filed under."""
 
 from __future__ import annotations
 
@@ -51,7 +50,6 @@ from sift.slices.people.service_statements import (
     _USERNAME_NAME,
 )
 
-#: Files the first write of a filing carries; later writes are sized by `PagePacer`.
 PAGE_FIRST = PRESS_FIRST_PAGE
 PAGE_MOST = PRESS_MOST_PAGE
 
@@ -59,8 +57,6 @@ PAGE_MOST = PRESS_MOST_PAGE
 async def _in_paced_pages(
     asset_ids: Sequence[str], write_page: Callable[[list[str]], Awaitable[float]]
 ) -> None:
-    """`write_page` over the files a page at a time, each page its own write that answers how long
-    it held the writer, so a selection of any size never holds it for long."""
     wanted = list(asset_ids)
     pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
     start = 0
@@ -83,16 +79,10 @@ async def _assign_page(
     press: PutOn | None,
     now: int,
 ) -> tuple[list[str], Audience]:
-    """One page of `assign`: the rows, the refusals cleared, the stamps, the files that moved added
-    to each person's one act for the press (`acts`, by person) or to the receipt of a `press`; each
-    moved row's file and who to tell."""
-    # One deleted since the press was checked takes nobody, and fails nothing.
     here = await files_still_here_on(connection, asset_ids)
     asset_ids = [one for one in asset_ids if one in here]
     refused = {} if press is None else await _refused_here(connection, asset_ids, person_ids)
     moved: set[str] = set()
-    #: The pairs that really changed, which is what the record is written from. A drag that
-    #: attaches somebody who is already on the file writes no row and is not an act.
     pairs: set[tuple[str, str]] = set()
     for asset_id in asset_ids:
         for person_id in person_ids:
@@ -101,13 +91,9 @@ async def _assign_page(
             if cursor.rowcount > 0:
                 moved.add(person_id)
                 pairs.add((asset_id, person_id))
-    # A person is what a share or a hide is attached to, so changing who is in a file
-    # changes what somebody may see without anything of theirs being written. In the same
-    # transaction, and only for the people who actually moved.
     told = NOBODY
     for person_id in sorted(moved):
         told |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-    # ONE act per person naming every file that actually MOVED, in the transaction that moved it.
     for person_id in sorted(moved):
         files = sorted(asset_id for asset_id, one in pairs if one == person_id)
         person = Object(kind="person", id=person_id, name=(names or {}).get(person_id))
@@ -136,7 +122,6 @@ async def _assign_page(
 async def _refused_here(
     connection: Connection, asset_ids: Sequence[str], person_ids: Sequence[str]
 ) -> dict[tuple[str, str], int]:
-    """When each of these people was refused on each of these files, for the Undo of the press."""
     asked = json.dumps(list(asset_ids))
     return {
         (str(row["asset_id"]), person_id): int(row["refused_at"])
@@ -146,15 +131,11 @@ async def _refused_here(
 
 
 class FilesMixin(PeopleBase):
-    """Puts people on files, and files a file under a Site or a username."""
-
     async def people_of(self, viewer: Viewer, asset_id: str) -> list[Person]:
-        """Who is in one asset."""
         rows = await self._db.fetch_all(_PEOPLE_OF_ASSET, (viewer.id, asset_id))
         return [person_from_row(row) for row in rows]
 
     async def automatic_on(self, asset_id: str) -> dict[str, Attribution]:
-        """Which of the people on this file a pass put there, and which pass, id to attribution."""
         rows = await self._db.fetch_all(_AUTOMATIC_ON_ASSET, (asset_id,))
         return {
             str(row["person_id"]): Attribution(
@@ -175,10 +156,6 @@ class FilesMixin(PeopleBase):
         acts: dict[str, str] | None = None,
         press: PutOn | None = None,
     ) -> int:
-        """Put people on files, and touch no file on disk; a paced page of files per write.
-        `landed` is given each file that changed, once per person. `acts`, the one act a person, is
-        kept by a caller whose press is several calls. A `press` is a user's own, written as
-        receipts `OnFiles` can take back. `OffFiles` takes them off."""
         written = 0
         one_act = {} if acts is None else acts
 
@@ -217,8 +194,6 @@ class FilesMixin(PeopleBase):
         actor: Actor,
         acts: dict[str, str] | None = None,
     ) -> list[str]:
-        """Say that these files came from these sites, touching no file on disk. The files that
-        were not on one of them already. `acts` as `assign` takes it."""
         if not asset_ids or not site_names:
             return []
         one_act = {} if acts is None else acts
@@ -233,9 +208,6 @@ class FilesMixin(PeopleBase):
                         connection,
                         asset_ids=page,
                         site=name,
-                        # No `source`: whoever filed these decided it, and a Site the filing invents
-                        # is theirs. The two are asked separately; see `file_assets_under_site_on`
-                        # for why that is not a duplication.
                         made=_made_by(actor),
                         landed=wrote,
                     )
@@ -243,9 +215,6 @@ class FilesMixin(PeopleBase):
                         continue
                     files = [asset_id for asset_id, _username in wrote]
                     filed.update(dict.fromkeys(files))
-                    # One act per Site naming every file that landed, in the same write. A filing is a
-                    # join row and a join row is erased on removal, so without this "these came from
-                    # there" is a fact with no history at all, nor would the unfiling below have one.
                     key = site_id or name
                     one_act[key] = await record_press(
                         connection,
@@ -263,7 +232,6 @@ class FilesMixin(PeopleBase):
         return list(filed)
 
     async def filings_of(self, asset_id: str) -> list[Filing]:
-        """Every site one file is filed under, and the username each filing names."""
         rows = await self._db.fetch_all(_FILINGS_OF_ASSET, (asset_id,))
         return [
             Filing(
@@ -278,14 +246,12 @@ class FilesMixin(PeopleBase):
         ]
 
     async def unfile_from_username(self, asset_id: str, username_id: str, *, actor: Actor) -> bool:
-        """Take one file off one username. False where there was nothing to take off."""
         named = await self._db.fetch_one(_USERNAME_NAME, (username_id,))
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             cursor = await connection.execute(_UNFILE_ASSET_FROM_USERNAME, (asset_id, username_id))
             if not cursor.rowcount:
                 return False
             announce_taken(EVERY_ADMIN)
-            # Only where a row went: a record of a filing already gone would tell of no act.
             await record_event(
                 connection,
                 actor=actor,
@@ -299,19 +265,14 @@ class FilesMixin(PeopleBase):
             )
             return True
 
-    # --- which files a name change reaches -------------------------------------------------
-
     async def assets_of_person(self, person_id: str) -> list[str]:
-        """Every file this person is on. Their name and their aliases are indexed on each."""
         rows = await self._db.fetch_all(_ASSETS_OF_PERSON, (person_id,))
         return [str(row["asset_id"]) for row in rows]
 
     async def assets_of_username(self, username_id: str) -> list[str]:
-        """Every file filed under one username."""
         rows = await self._db.fetch_all(_ASSETS_OF_USERNAME, (username_id,))
         return [str(row["asset_id"]) for row in rows]
 
     async def assets_of_site(self, site_id: str) -> list[str]:
-        """Every file filed under any username on one site."""
         rows = await self._db.fetch_all(_ASSETS_OF_SITE, (site_id,))
         return [str(row["asset_id"]) for row in rows]

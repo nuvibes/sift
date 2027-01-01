@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files filed for somebody that show only other people, as the folders page lists them: by
-person, the folders faces alone led to first, and a Yes or a No over a folder or a person."""
 
 from __future__ import annotations
 
@@ -25,8 +23,6 @@ pytestmark = pytest.mark.integration
 
 
 class Scene:
-    """Bryn Calloway filed on files in a folder of somebody else's, and in a folder of her own."""
-
     def __init__(self) -> None:
         self.bryn = self.elina = ""
         self.files: dict[str, str] = {}
@@ -193,7 +189,6 @@ async def test_the_card_counts_a_question_for_each_folder_of_each_person(
 async def test_the_card_has_no_record_of_its_own_to_word_draw_or_undo(
     service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
 ) -> None:
-    """An answer is recorded and undone under the faces' name."""
     queue = ShowingOthersQueue(service)
     payload = json.dumps({"person_id": scene.bryn, "files": [[scene.files["lake"]]]})
 

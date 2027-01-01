@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run that was open when Sift stopped: ended if its work had, interrupted if not, and canceled
-only where somebody canceled it."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# The `ran` event lands in the workbench's table, which the workbench slice registers.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
@@ -55,7 +52,6 @@ async def database(temp_db: Database) -> Database:
 async def test_a_run_whose_work_was_done_when_sift_was_ended_is_not_canceled(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its batch's gap had not passed, so its row was open. It ended when its work did."""
     book = _book(database)
     book.started("scan", requested_by="user-1")
     book.finished("scan", duration_ms=10, ok=True, units=4, media_type="video")
@@ -79,7 +75,6 @@ async def test_a_run_whose_work_was_done_when_sift_was_ended_is_not_canceled(
 async def test_a_run_with_work_left_when_sift_stopped_was_not_canceled_and_is_not_the_last_run(
     database: Database, due: dict[str, int]
 ) -> None:
-    """The queue kept its work, or the read that feeds it had more to hand it."""
     book = _book(database)
     book.started("thumbnail", products=["pictures"])
     book.finished("thumbnail", duration_ms=10, ok=True)

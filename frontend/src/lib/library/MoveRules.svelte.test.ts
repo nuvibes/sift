@@ -161,7 +161,6 @@ it('sends the check as chosen, on unless turned off', async () => {
 	).toEqual([true, false]);
 });
 
-/* The listing the picker walks: two library folders at the top, one folder inside each. */
 function listing(path?: string) {
 	const top = [
 		{ name: 'Fast', path: 'C:\\Fast' },
@@ -223,7 +222,6 @@ it('takes the folder one press opened, and says why Next waits before it', async
 	expect(sheet().textContent).not.toContain(PICK_A_FOLDER);
 
 	button('Next').click();
-	// The second step opens on what holds the first one's folder: the list of folders Sift has.
 	await vi.waitFor(() => {
 		flushSync();
 		expect(sheet().querySelector('#move-rule-picker')!.textContent).toContain(MOVE_COPY.to);

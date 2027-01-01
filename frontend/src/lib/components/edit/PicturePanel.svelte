@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * A photograph, the picture itself as the control: a rectangle dragged on it (`CropStage`),
-	 * held to a shape or not, and four turns. Every number is the server's, asked on every change.
-	 */
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { Button } from '$lib/components/common';
@@ -37,14 +33,12 @@
 		box = chosen ? fitted(frame, chosen) : box;
 	}
 
-	/* On its side, the holder is the frame the other way round. */
 	const sideways = $derived(facing.quarters % 2 === 1 && frame.width > 0 && frame.height > 0);
 	const holderRatio = $derived(sideways ? frame.height / frame.width : 1);
 </script>
 
 <CropStage {frame} bind:box {ratio}>
 	{#snippet picture()}
-		<!-- Turned by the browser; the holder sized for the turned frame. -->
 		<div
 			class="turner"
 			style:inline-size={`${100 * holderRatio}%`}
@@ -68,11 +62,9 @@
 			</Button>
 		{/each}
 	</div>
-	<!-- Four presses; a drawn rectangle turns with the picture. -->
 	<div class="modes" role="group" aria-label="Rotate or flip">
 		{#each TURNS as turn (turn.id)}
 			<Tooltip label={turn.label}>
-				<!-- Mirroring down is the mirror glyph turned a quarter. -->
 				<Button
 					class={turn.id === 'down' ? 'quartered' : ''}
 					icon={turn.id === 'left' ? 'rotate_left' : turn.id === 'right' ? 'rotate_right' : 'flip'}
@@ -98,7 +90,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The glyph turns, not the button, so the ring stays square. */
 	.modes :global(.quartered .icon) {
 		rotate: 90deg;
 	}
@@ -109,7 +100,6 @@
 		inset-inline-start: 50%;
 	}
 
-	/* Filling its holder: the stage's edges are the picture's, as the drag arithmetic assumes. */
 	.turner img {
 		display: block;
 		inline-size: 100%;

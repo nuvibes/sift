@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rules that decide what a stash-box's answer is allowed to write.
-
-Every one of these is a rule somebody could be shown on a screen, which is why the thing being
-tested is a pure function of its arguments. There is no database here and no application: a
-decision that needed either to be checked would be a decision nobody could reason about.
-
-The cases that matter are the ones where the obvious implementation is wrong:
-
-  - **an empty offer is not a correction**, so a thin entry on one stash-box cannot blank a record
-    somebody typed by hand;
-  - **zero is a value**, so a truthiness test would drop a career that started in year zero along
-    with every rating of nought;
-  - **a list never conflicts**, because two spellings of a name are two spellings and not a
-    disagreement;
-  - **Merge leaves a filled field alone**, which is the whole of "nothing is silently overwritten".
-"""
 
 from __future__ import annotations
 
@@ -50,12 +34,9 @@ def _decide(mine: object, theirs: object, strategy: Strategy, *, is_list: bool =
 
 class TestOneField:
     def test_ignore_never_writes_anything(self) -> None:
-        """The strategy that means what it says. Even a blank field is left blank."""
         assert _decide(None, "1990-01-01", Strategy.IGNORE).outcome is Outcome.KEEP
 
     def test_an_empty_offer_is_not_a_correction(self) -> None:
-        """A stash-box that does not know somebody's birthday sends nothing, and nothing is not a
-        value. Without this, one thin entry would empty a record somebody typed by hand."""
         nothings: tuple[object, ...] = (None, "", "   ", [], ())
         for nothing in nothings:
             assert _decide("1990-01-01", nothing, Strategy.OVERWRITE).outcome is Outcome.KEEP
@@ -66,13 +47,9 @@ class TestOneField:
         assert made.value == "1990-01-01"
 
     def test_the_same_value_is_not_a_write(self) -> None:
-        """Compared without case or padding, so a stash-box sending ` Blonde ` for `blonde` is not
-        a change, and a page of matches does not report fields it would not touch."""
         assert _decide("blonde", " Blonde ", Strategy.OVERWRITE).outcome is Outcome.KEEP
 
     def test_merge_leaves_a_filled_field_alone_and_says_why(self) -> None:
-        """The rule the whole design rests on: nothing is silently overwritten. A disagreement is a
-        question, and the question is what the reconcile screen is a list of."""
         made = _decide("1990-01-01", "1991-02-02", Strategy.MERGE)
         assert made.outcome is Outcome.CONFLICT
         assert (made.mine, made.theirs) == ("1990-01-01", "1991-02-02")
@@ -84,15 +61,12 @@ class TestOneField:
         assert made.value == "1991-02-02"
 
     def test_zero_is_a_value_and_not_a_blank(self) -> None:
-        """A truthiness test would drop both halves of this: an offered nought would read as
-        nothing to write, and a held nought as a field waiting to be filled."""
         assert _decide(None, 0, Strategy.MERGE).outcome is Outcome.WRITE
         assert _decide(0, 1995, Strategy.MERGE).outcome is Outcome.CONFLICT
 
 
 class TestAList:
     def test_merge_adds_what_is_new_and_keeps_the_order(self) -> None:
-        """What is there, then what arrived. A record is read in its order."""
         made = decide(
             key="aliases",
             mine=["Jane"],
@@ -103,15 +77,12 @@ class TestAList:
         assert made.value == ["Jane", "JD", "Jane Doe"]
 
     def test_a_repeat_is_not_a_new_entry_whatever_its_case(self) -> None:
-        """`Jane` and `jane` are one alias, and keeping both is how a chooser fills up with the
-        same name twice."""
         made = decide(
             key="aliases", mine=["Jane"], theirs=[" jane "], strategy=Strategy.MERGE, is_list=True
         )
         assert made.outcome is Outcome.KEEP
 
     def test_a_list_never_conflicts(self) -> None:
-        """Two stash-boxes each knowing a different spelling is two spellings, not a disagreement."""
         made = decide(
             key="aliases", mine=["Jane"], theirs=["Other"], strategy=Strategy.MERGE, is_list=True
         )
@@ -134,16 +105,12 @@ class TestAList:
         assert made.value == ["Solo"]
 
     def test_an_entry_that_is_neither_text_nor_a_mapping_still_compares(self) -> None:
-        """A list of numbers is not a shape any adapter sends today, and the comparison must not
-        fall over on one anyway: a value it cannot fold is compared as it is."""
         made = decide(
             key="aliases", mine=[1, 2], theirs=[2, 3], strategy=Strategy.MERGE, is_list=True
         )
         assert made.value == [1, 2, 3]
 
     def test_entries_that_are_mappings_compare_by_their_contents(self) -> None:
-        """A username entry is a mapping, and two are the same entry when they say the same thing.
-        Compared this way because a mapping cannot be put in a set."""
         held = [{"site": "X", "handle": "neve", "url": ""}]
         made = decide(
             key="accounts",
@@ -157,8 +124,6 @@ class TestAList:
 
 class TestAWholePlan:
     def test_it_walks_the_registry_rather_than_what_arrived(self) -> None:
-        """A key nothing declared is never written. An adapter is supposed to answer in Sift's own
-        field keys, and a key nobody declared is a translation that did not happen."""
         made = plan(
             subject=Subject.PERSON,
             local_id="p",
@@ -171,7 +136,6 @@ class TestAWholePlan:
         assert made.writes == {"aliases": ["Jane"]}
 
     def test_a_field_no_stash_box_may_fill_is_never_written(self) -> None:
-        """A file's size is not an opinion. Declared unimportable, so no strategy can reach it."""
         made = plan(
             subject=Subject.ASSET,
             local_id="a",
@@ -208,8 +172,6 @@ class TestAWholePlan:
 
 
 class _Writer:
-    """A writer that remembers what it was handed, which is the whole of what a writer is for."""
-
     subject = Subject.PERSON
 
     def __init__(self, held: Mapping[str, object] | None = None) -> None:
@@ -230,12 +192,6 @@ class _Writer:
     async def write(
         self, local_id: str, values: Mapping[str, object], *, creating: Creating, actor: Actor
     ) -> Mapping[str, int]:
-        """Takes everything and says so. A writer answers with the keys it actually wrote, and a
-        double that took a field and reported nothing would be a double that cannot be planned
-        against. See `_DropsOne` for the other half of that.
-
-        One row per field, which is what a scalar means. A list field's real count is the writer's
-        own business and is proved where the writers are."""
         _ = local_id, actor
         self.written.update(values)
         self.creating = creating
@@ -243,13 +199,6 @@ class _Writer:
 
 
 class _DropsOne:
-    """A writer with somewhere to put a name and nowhere to put the details.
-
-    The shape a writer can have: a field declared importable, offered by every plan, handed
-    over, and silently dropped. It is a double rather than a story because the honest count can only
-    be checked against a writer that genuinely writes less than it is given.
-    """
-
     subject = Subject.PERSON
 
     def __init__(self) -> None:
@@ -274,8 +223,6 @@ class _DropsOne:
 
 
 class _ReadsMany(_Writer):
-    """A writer that reads a whole list in one go and has no row for some of what it is asked."""
-
     def __init__(self, rows: Mapping[str, Mapping[str, object]]) -> None:
         super().__init__({"name": "read alone"})
         self.rows = rows
@@ -291,7 +238,6 @@ class _ReadsMany(_Writer):
 
 class TestTheRegistry:
     def test_a_subject_can_only_be_claimed_once(self) -> None:
-        """Two features each believing they own a person is the drift a registry exists to stop."""
         enricher = Enricher()
         enricher.register(_Writer())
         with pytest.raises(ValueError, match="already registered"):
@@ -312,8 +258,6 @@ class TestTheRegistry:
         assert made.writes == {"aliases": ["JD"]}
 
     async def test_a_subject_nothing_can_write_answers_with_nothing(self) -> None:
-        """An older build meeting a subject it has no writer for draws no plan rather than failing.
-        The alternative is a screen that cannot open because one feature is absent."""
         enricher = Enricher()
         assert not enricher.can_write(Subject.TAG)
         assert (
@@ -329,9 +273,6 @@ class TestTheRegistry:
     async def test_what_is_held_is_read_in_one_go_where_the_writer_can_and_every_id_answered(
         self,
     ) -> None:
-        """A survey plans against every linked subject of a kind: one read for the list where the
-        writer can, one read each for the rest, and an id the list had no row for read alone, so
-        no plan is ever made against nothing."""
         many = _ReadsMany({"p1": {"name": "Jane"}, "p2": {"name": "June"}})
         enricher = Enricher()
         enricher.register(many)
@@ -388,16 +329,10 @@ class TestTheRegistry:
         )
         assert made is not None
         assert await enricher.apply(made, creating=True) == {"aliases": 1}
-        # The name disagreed, so it is a conflict and is not among the writes.
         assert writer.written == {"aliases": ["JD"]}
         assert writer.creating is True
 
     async def test_what_comes_back_is_what_the_writer_wrote_and_not_what_it_was_asked(self) -> None:
-        """The count on a confirm toast is the writer's, not the ASK's.
-
-        A count taken from the keys handed in can only ever agree with the ask, so fields a file
-        writer has no setter for would be reported written while nothing wrote them.
-        """
         writer = _DropsOne()
         enricher = Enricher()
         enricher.register(writer)
@@ -414,8 +349,6 @@ class TestTheRegistry:
         assert await enricher.apply(made) == {"name": 1}
 
     async def test_a_field_a_writer_drops_is_not_reported_as_settled_by_hand_either(self) -> None:
-        """The same honesty on the reconcile path. A press that wrote nothing has settled nothing,
-        and a screen told otherwise goes on showing the disagreement it just said was answered."""
         enricher = Enricher()
         enricher.register(_DropsOne())
 
@@ -433,8 +366,6 @@ class TestTheRegistry:
         )
 
     async def test_a_tick_narrows_a_plan_and_cannot_widen_it(self) -> None:
-        """The ticks say which of the plan's own writes to take. Naming a field the plan did not
-        decide on adds nothing: a conflict stays a conflict."""
         writer = _Writer({"name": "Jane"})
         enricher = Enricher()
         enricher.register(writer)
@@ -479,13 +410,6 @@ class TestTheRegistry:
 
 
 class TestOneFieldOnItsOwn:
-    """The seam a reconcile press writes through, which is one field and never a plan.
-
-    It exists so that a value taken from a stash-box lands exactly where a typed one would: the
-    subject's own writer, which is the one place that knows what a person's birthdate is stored in.
-    A second path would be a second answer to that question.
-    """
-
     async def test_it_writes_through_the_subjects_own_writer(self) -> None:
         enricher = Enricher()
         writer = _Writer()
@@ -499,8 +423,6 @@ class TestOneFieldOnItsOwn:
         assert writer.written == {"birth_date": "1991-02-02"}
 
     async def test_creating_is_never_asked_for_by_this_one(self) -> None:
-        """One field, agreed to on a screen showing both answers. Inventing a person while writing
-        it would be a decision nobody took."""
         enricher = Enricher()
         writer = _Writer()
         enricher.register(writer)
@@ -512,8 +434,6 @@ class TestOneFieldOnItsOwn:
         assert writer.creating is False
 
     async def test_a_subject_nothing_can_write_says_so_rather_than_raising(self) -> None:
-        """An older build meeting a newer one. The screen reports that it did not land; it does not
-        fail the request."""
         assert (
             await Enricher().write_one(
                 Subject.TAG, "t1", "category", "Location", actor=Actor.sift("stash")
@@ -527,8 +447,6 @@ class TestTheNames:
         assert strategy_key(Subject.PERSON, "birth_date") == "enrich.person.birth_date"
 
     def test_the_enrichable_fields_are_the_importable_ones(self) -> None:
-        """Not the editable ones. A person's usernames are written by an import and are never typed
-        into the record form, which is why the registry asks those two questions separately."""
         keys = enrichable(Subject.PERSON)
         assert "accounts" in keys
         assert "sources" not in keys
@@ -539,17 +457,6 @@ class TestTheNames:
 
 
 class TestWhichRowsMayBeInvented:
-    """The permission a writer asks per NAME.
-
-    A bool OR a set, because half of what a stash-box names is worth having and half is somebody
-    else's filing, and one answer for both loses whichever half you wanted. One shape rather than
-    a flag beside a list, because two parameters can disagree and every writer would then have to
-    decide which of them wins.
-
-    Asked through this one function by every writer, so that `True` and an empty set cannot come to
-    mean different things in two places.
-    """
-
     def test_yes_means_every_name(self) -> None:
         assert may_create(True, "person", "Jane") is True
 
@@ -567,12 +474,9 @@ class TestWhichRowsMayBeInvented:
         assert may_create(allowed, "person", "Doe") is False
 
     def test_the_kind_is_part_of_the_answer(self) -> None:
-        # A person and a tag can be spelled the same, and ticking one must not invent the other.
         allowed: Creating = frozenset({("person", "Jane")})
 
         assert may_create(allowed, "tag", "Jane") is False
 
     def test_an_empty_set_is_a_real_answer_and_means_invent_nothing(self) -> None:
-        # Not the absence of an answer. A page where nothing was ticked sends this, and it has to
-        # mean "no" rather than falling back to anything.
         assert may_create(frozenset(), "person", "Jane") is False

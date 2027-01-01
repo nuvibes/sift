@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Frames and prepared inputs cross between processes by a block's name, and every block is let go.
-
-A block is gone when nobody holds it: opening it by name then fails. Each path that can drop a
-block (released by its holder, a step that fails, a worker that dies or overruns, a stop, a holder
-that forgets) is shown to leave nothing behind.
-"""
 
 from __future__ import annotations
 
@@ -58,7 +52,6 @@ def store(settings: Any) -> WeightStore:
 
 
 def gone(name: str) -> bool:
-    """Whether nobody holds the block any more."""
     try:
         memory = shared_memory.SharedMemory(name=name, track=False)
     except FileNotFoundError:
@@ -77,7 +70,6 @@ def eventually_gone(name: str) -> bool:
 
 
 def handles() -> int:
-    """This process's open handles (Windows), or its open descriptors elsewhere."""
     if os.name == "nt":
         kernel32 = ctypes.windll.kernel32
         kernel32.GetCurrentProcess.restype = ctypes.c_void_p
@@ -87,9 +79,6 @@ def handles() -> int:
         )
         return count.value
     return len(list(Path("/proc/self/fd").iterdir()))
-
-
-# --- one block, several asks ----------------------------------------------------------------------
 
 
 def test_a_placed_block_is_the_callers_until_its_context_ends() -> None:
@@ -102,13 +91,12 @@ def test_a_placed_block_is_the_callers_until_its_context_ends() -> None:
         assert steps.run_here(Step(PROBE, "where"), block, {})["seen"].sum() == frame.sum()
         assert not gone(name)
     assert block.released
-    # Kept for the next frame, then let go with the rest.
     assert not gone(name)
     shared.empty_kept()
     assert gone(name)
     with pytest.raises(ValueError, match="released"):
-        block.array  # noqa: B018 (the property is the check)
-    block.release()  # a second release is nothing
+        block.array  # noqa: B018
+    block.release()
 
 
 def test_a_block_dropped_without_release_is_let_go() -> None:
@@ -163,7 +151,6 @@ def test_a_kept_block_is_used_again_only_near_its_size_and_never_while_looked_at
     with place(np.ones(90_000, dtype=np.uint8)) as near:
         assert near.described.name == first.described.name
         held = near.array
-    # Still looked at: not kept, and let go when the view goes.
     with place(np.ones(90_000, dtype=np.uint8)) as other:
         assert other.described.name != first.described.name
     assert len(held) == 90_000
@@ -190,9 +177,6 @@ def test_no_more_than_the_kept_bytes_are_kept(monkeypatch: pytest.MonkeyPatch) -
     shared.empty_kept()
 
 
-# --- across processes -------------------------------------------------------------------------------
-
-
 @pytest.mark.integration
 async def test_one_placed_frame_serves_a_step_a_model_run_and_another_step(
     pool: StepPool, store: WeightStore
@@ -204,19 +188,15 @@ async def test_one_placed_frame_serves_a_step_a_model_run_and_another_step(
     try:
         loaded = model.load(weight)
         with place(frame) as block:
-            # A step's answer left in a block the server only names...
             answer = pool.run(SHARES, block, {})
             doubled = answer["blob"]
             assert isinstance(doubled, SharedBlock)
             np.testing.assert_array_equal(doubled.array, frame * 2)
-            # ...run by the model process, which maps it...
             np.testing.assert_array_equal(model.run(loaded, doubled)[0], frame * 2 * constant)
-            # ...and the model's answer handed to the next step the same way.
             (out,) = model.run_shared(loaded, doubled)
             summed = pool.run(SUMS, block, {"blob": out})
             assert summed["blob"] == float((frame * 2 * constant).sum())
             assert summed["picture"] == float(frame.sum())
-            # The placed frame went into the model process too, by name.
             np.testing.assert_array_equal(model.run(loaded, block)[0], frame * constant)
             names = [doubled.described.name, out.described.name]
             assert not any(gone(name) for name in names), "a block went while still held"
@@ -260,7 +240,7 @@ def test_no_frame_or_blob_crosses_a_pipe_as_bytes(
         steps, "send", lambda pipe, frame: sending(cast(Any, Counting(pipe)), frame)
     )
     frame = np.ones((720, 1280, 3), dtype=np.uint8)
-    pool.run(SUMS, None, {"blob": 1})  # the worker is up; its hello is not counted
+    pool.run(SUMS, None, {"blob": 1})
     counted[0] = 0
     with place(frame) as block:
         answer = pool.run(SHARES, block, {})
@@ -270,13 +250,9 @@ def test_no_frame_or_blob_crosses_a_pipe_as_bytes(
     assert summed["blob"] == frame.size * 2
     assert counted[0] < 8192, f"{counted[0]} bytes crossed for a {frame.nbytes} byte frame"
 
-    # The same asks with the frame as bytes are what the count is there to catch.
     counted[0] = 0
     pool.run(SUMS, None, {"blob": frame})
     assert counted[0] > frame.nbytes
-
-
-# --- every way a block can be dropped -------------------------------------------------------------
 
 
 @pytest.mark.integration
@@ -368,8 +344,6 @@ def test_a_block_that_cannot_be_opened_releases_those_already_opened() -> None:
 def test_the_model_process_is_put_behind_only_after_its_first_answer(
     monkeypatch: pytest.MonkeyPatch, store: WeightStore
 ) -> None:
-    """Its first ask reads the runtime and the model; at the lowest disk priority on a busy
-    machine that took minutes, so the priority drops once it has answered."""
     asides: list[int] = []
     monkeypatch.setattr(ml_child, "step_aside", lambda child: asides.append(child.pid))
     model = ChildRunner(store, machine(), device="cpu", feature="Probe")

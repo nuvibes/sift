@@ -1,26 +1,5 @@
 name: quick
 
-# The checks that answer in minutes: on every pull request, and on every push to main as the
-# first jobs of suite.yml, which calls this file and starts nothing heavy until it has passed. The
-# whole suite, the coverage gates and the browser run are suite.yml; a published release is checked
-# by release-verify.yml.
-#
-# The Linux jobs hold everything that reads the same on any operating system: the checks in one, the
-# client's unit tests in shards beside it, and what those reach together in the last. One Windows job
-# holds only what does not. The mypy pass is the one Windows-specific check that stays on Linux,
-# because `--platform win32` makes mypy read the Windows branches exactly as a Windows run would.
-# A second Windows job builds the tunnel client from its pinned source.
-#
-# Each check after the setup runs even when an earlier one failed (`!cancelled()`), so one run
-# lists everything there is to fix. scripts/ci-local.sh runs the same checks with no argument, but
-# for the tunnel client's, which need the pinned Go.
-#
-# Actions are pinned to commit SHAs, not tags: a tag can be moved by whoever controls the action's
-# repository, and the action runs with this workflow's token. The comment names the tag.
-#
-# A pull request from a fork runs here with a read-only token and no secret: nothing in this file
-# names one. Each job states the permissions it needs, and the workflow grants none by default.
-
 on:
   pull_request:
   workflow_dispatch:
@@ -28,13 +7,11 @@ on:
 
 permissions: {}
 
-# Bash on every runner, Windows included, so one script reads the same everywhere.
 defaults:
   run:
     shell: bash
 
-# `github.workflow` is the caller's name in a called run, so the suite's own quick checks and a
-# run started by hand are in different groups and neither cancels the other. So is the suite's night.
+# quirk: In a called workflow, github.workflow is the caller's name
 concurrency:
   group: quick-${{ github.workflow }}-${{ github.event_name == 'schedule' && 'night-' || '' }}${{ github.ref }}
   cancel-in-progress: true
@@ -57,7 +34,6 @@ jobs:
       - uses: ./.github/actions/gitleaks
       - uses: ./.github/actions/actionlint
 
-      # The script pre-push runs, so what blocks a push and what blocks a build are one command.
       - name: No secret in any commit
         run: bash scripts/gitleaks_full_history.sh
 
@@ -74,6 +50,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_code_shape.py
 
+      - name: The code carries no comments
+        if: ${{ !cancelled() }}
+        run: uv run python scripts/check_comments.py
+
       - name: The workflows say what they mean
         if: ${{ !cancelled() }}
         run: actionlint -color
@@ -86,13 +66,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run ruff format --check .
 
-      # mypy narrows `sys.platform` to the one it is told, so this checks the branches the
-      # installer runs.
       - name: Types, as Windows runs them
         if: ${{ !cancelled() }}
         run: uv run mypy --platform win32
 
-      # The rules must catch their violations and stay quiet on correct code before they scan.
       - name: The semgrep rules hold
         if: ${{ !cancelled() }}
         run: uv run python scripts/venv_tool.py semgrep --test --config semgrep/ semgrep/
@@ -101,10 +78,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python scripts/venv_tool.py semgrep scan --config semgrep/ --error
 
-      # A pull request is asked about known vulnerabilities only in a lock file it changes: an
-      # advisory against a version it leaves alone is not its doing, and every push to main and
-      # the weekly advisories run ask about every lock. Untouched only when git says so: with no
-      # pull request, or a base git does not have, every lock counts as touched.
       - name: Which lock files this change touches
         id: locks
         if: ${{ !cancelled() }}
@@ -117,10 +90,7 @@ jobs:
             echo "${lock//[.\/-]/_}=$touched" | tee -a "$GITHUB_OUTPUT"
           done
 
-      # Against the LOCKED set, with Sift itself left out (an editable install has no PyPI record,
-      # which --strict would count as a failure). Only the ids written down with their reasons in
-      # scripts/python_advisories_accounted.tsv are passed, and pyproject.toml holds a click floor
-      # above its advisory.
+      # quirk: pip-audit in strict mode fails on an editable install, which has no PyPI record
       - name: Known vulnerabilities in the Python set
         if: ${{ !cancelled() && steps.locks.outputs.uv_lock == 'true' }}
         run: |
@@ -131,17 +101,12 @@ jobs:
           uv run pip-audit --strict $(sed -n 's/^\([A-Z][A-Z0-9-]*\)\t.*/--ignore-vuln \1/p' scripts/python_advisories_accounted.tsv) \
             -r "$exported"
 
-      # Sift is AGPL-3.0 and bundles GPL tools, so a dependency under an incompatible licence, or
-      # one this cannot recognise, makes the distribution unshippable. Checked on the change that
-      # adds it; release-verify.yml keeps the bill of materials of what shipped.
       - name: Every Python licence is compatible
         if: ${{ !cancelled() }}
         run: |
           uv run bash scripts/sbom.sh "$RUNNER_TEMP/sbom.cdx.json"
           uv run python scripts/check_licenses.py "$RUNNER_TEMP/sbom.cdx.json"
 
-      # A resolve proves the constraints agree, not that a Windows wheel exists: a source-only
-      # package resolves and then demands a compiler on somebody's machine. This asks PyPI.
       - name: Every dependency has a Windows wheel
         if: ${{ !cancelled() }}
         run: uv run python scripts/check_windows_wheels.py --extra dev
@@ -161,16 +126,11 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      # Every check_*.js that reads the source tree, in one parallel run: the case collisions, the
-      # licences, the tokens, the vocabulary, the narration list and the rest. A new check is in
-      # this step the moment it is written; frontend/scripts/gates.js lists the three it leaves
-      # out, and those three are the steps around it.
       - name: The client's structural gates
         if: ${{ !cancelled() }}
         working-directory: frontend
         run: npm run gate:structure
 
-      # Reads the build, so it follows it.
       - name: Nothing is fetched from off the machine
         if: ${{ !cancelled() }}
         working-directory: frontend
@@ -186,9 +146,6 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
 
-      # The client's types are generated from the server's schema. A server that gained a field the
-      # client never heard about is a screen that breaks later; here it is a diff now.
-      # `.gitattributes` normalises line endings, so the comparison reads the same on any runner.
       - name: The client's types match the server
         if: ${{ !cancelled() }}
         run: |
@@ -197,15 +154,10 @@ jobs:
           git diff --exit-code -- frontend/openapi.json frontend/src/lib/api/schema.d.ts \
             || { echo "::error::The API changed and the client's types were not regenerated. Run scripts/dump_openapi.py and openapi-typescript, and commit the result."; exit 1; }
 
-      # The repository's own rules, the tier marked `unit`: each reads the tree and decides, in a
-      # couple of minutes together. The slow rest (the application, a database, node, the scanners)
-      # run with the whole suite; tests/gates/test_ci_runs_where_sift_ships.py names each and why.
       - name: The repository's gates
         if: ${{ !cancelled() }}
         run: uv run pytest tests/gates -m unit -n auto --ignore=tests/gates/test_authz_matrix.py
 
-  # Vitest deals every test file to exactly one shard. The count is the length of this list and
-  # nothing else.
   client-unit:
     strategy:
       fail-fast: false
@@ -223,9 +175,7 @@ jobs:
         with:
           workspace: frontend
 
-      # Every CPU the runner has: vitest keeps one back for itself by default. The coverage goes
-      # into the blob, when a test fails too. Naming a reporter drops the default ones, so they are
-      # named beside it.
+      # quirk: Vitest drops its default reporters once one is named, and keeps one CPU back by itself
       - name: Client unit tests
         working-directory: frontend
         run: |
@@ -234,7 +184,6 @@ jobs:
             --reporter=default --reporter=github-actions --reporter=blob \
             --outputFile.blob="$RUNNER_TEMP/client-unit-${{ matrix.shard }}.json"
 
-      # Overwritten, so a failed shard can be run again.
       - name: Keep this shard's results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -245,8 +194,6 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  # Only over shards that all passed: a failed test stops short of what it reaches, and the ratchet
-  # would report that as a second fault.
   client-reach:
     needs: client-unit
     runs-on: ubuntu-latest
@@ -262,7 +209,7 @@ jobs:
         with:
           workspace: frontend
 
-      # One directory per artifact comes down, and vitest reads a flat one.
+      # quirk: gh run download gives each artifact a folder of its own, and Vitest reads its reports from a flat one
       - name: Every shard's results
         env:
           GH_TOKEN: ${{ github.token }}
@@ -277,7 +224,6 @@ jobs:
         working-directory: frontend
         run: npm run test:unit:coverage -- --merge-reports="$RUNNER_TEMP/client-unit"
 
-      # The per-file counts behind the ratchet, kept so two runs can be compared line for line.
       - name: Keep what the client tests reached
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -291,9 +237,6 @@ jobs:
         working-directory: frontend
         run: node scripts/check_client_coverage.js
 
-  # The shell people install, on the only operating system it is installed on. Its code branches on
-  # `process.platform`, so the coverage ratchet reads differently anywhere else, and `npm ci` here
-  # resolves Electron and the packer for the target they build.
   desktop:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -310,8 +253,6 @@ jobs:
       - uses: ./.github/actions/node
         with:
           workspace: desktop
-      # The shell's tests read the client's own words for a refused update, and that file loads
-      # only where the client's packages are installed.
       - uses: ./.github/actions/node
         with:
           workspace: frontend
@@ -327,8 +268,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run gate:coverage
 
-      # As in the checks job: a pull request is asked only about a lock file it changes. The shell
-      # is named: this job's own defaults replace the workflow's, and Windows would pick its own.
+      # quirk: A GitHub job's own defaults replace the workflow's, and a Windows runner then picks its own shell
       - name: Whether this change touches the shell's lock file
         id: locks
         if: ${{ !cancelled() }}
@@ -340,15 +280,10 @@ jobs:
           if [ -n "$BASE" ] && git diff --quiet "$BASE" HEAD -- package-lock.json; then touched=false; fi
           echo "package_lock_json=$touched" | tee -a "$GITHUB_OUTPUT"
 
-      # Not the bare `npm audit`: this tree carries one advisory no published release fixes, and
-      # the script names it and what would retire it. Anything else at or above high fails.
       - name: Known vulnerabilities in the shell
         if: ${{ !cancelled() && steps.locks.outputs.package_lock_json == 'true' }}
         run: npm run gate:audit
 
-  # The tunnel client, built with no cache and refused unless its digest is the pinned one, then
-  # asked about a new advisory against it. A newer release of its source is no fault of a commit:
-  # the weekly advisories run asks that.
   tunnel-client:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -359,7 +294,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/python
-      # The manifest's `go`: tests/gates/test_the_build_is_proven_on_a_push.py holds the two equal.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: "1.27.5"
@@ -368,13 +302,11 @@ jobs:
       - name: The tunnel client builds to its pinned digest
         run: uv run python scripts/vendor_build/wireproxy/build.py
 
-      # Fetched by the go command, which checks it against the Go checksum database.
       - name: The advisory scanner
         env:
           GOTOOLCHAIN: local
         run: GOBIN="$RUNNER_TEMP/scanner" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
 
-      # Exit 2 is a question nobody answered, so it is asked again; exit 1 is an answer.
       - name: The tunnel client has nothing to move to
         run: |
           for wait in 20 60 0; do

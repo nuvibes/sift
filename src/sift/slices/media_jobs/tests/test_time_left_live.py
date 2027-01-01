@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A live run's time left: said in the log on its own clock, whether or not a screen asks, and
-Identify's files left counted by media kind for the time it prices."""
 
 from __future__ import annotations
 
@@ -20,13 +18,10 @@ from sift.kernel.jobs.work_ahead import WorkAhead
 from sift.slices.media_jobs import pooled
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
-#: The module, not the package's route table of the same name.
 router = importlib.import_module("sift.slices.media_jobs.router")
 
 
 class _Book:
-    """A ledger with a run open or not."""
-
     def __init__(self) -> None:
         self.open: set[Family] = set()
 
@@ -51,7 +46,6 @@ async def test_the_rows_are_said_only_while_a_run_lives_and_no_screen_has(
             raise RuntimeError("a read that failed")
 
     monkeypatch.setattr(router, "_say_now", said)
-    # A logger bound here, so the capture sees it whichever test used the router's own first.
     monkeypatch.setattr(router, "log", structlog.get_logger("said"))
     monkeypatch.setattr(pooled, "_LAST_SAID", [float("-inf")])
     book = _Book()
@@ -60,7 +54,6 @@ async def test_the_rows_are_said_only_while_a_run_lives_and_no_screen_has(
     task = asyncio.create_task(clock)
     await asyncio.sleep(0.05)
     assert calls == [], "no run open, nothing to say"
-    # A screen that has just said the rows: the clock waits on it.
     pooled._LAST_SAID[0] = float("inf")
     book.open.add(Family.IDENTIFY)
     await asyncio.sleep(0.05)

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four blocks about using Sift itself: visits and their length, where files were opened from,
-the time on each kind of device and on each screen. Each speaks for the reader's own figures only,
-and a screen is named by its kind, never by what it was about."""
 
 from __future__ import annotations
 
@@ -33,12 +30,10 @@ from sift.slices.insights.router_blocks import Book
 from sift.slices.insights.statements import Period
 from sift.slices.insights.use_voice import DEVICE_LABELS, Voiced
 
-#: What these blocks read, beside the page's own metrics.
 USE_METRICS = frozenset(
     {"session_ms:session", "sittings:opened_from", "session_ms:device", "front_ms:screen"}
 )
 
-#: THE BLOCKS, in the order the board draws them, with the words at the head of each.
 USE_TITLES: Mapping[str, str] = {
     "use_visits": "Time in Sift",
     "opened_from": "Where you open files",
@@ -46,7 +41,6 @@ USE_TITLES: Mapping[str, str] = {
     "screens": "Your screens",
 }
 
-#: Each screen by the key its metric files it under, as the sidebar names it and where it is.
 SCREENS: Mapping[str, tuple[str, str]] = {
     "wall:library": ("Browse", "/browse"),
     "wall:search": ("Search", "/browse"),
@@ -74,8 +68,6 @@ SCREENS: Mapping[str, tuple[str, str]] = {
     "insights": ("Insights", "/insights"),
 }
 
-#: Each place a file can be opened from (`plays.opened_from`), as `SCREENS` names it. A link and
-#: anything else are not a screen, and are left out.
 OPENED_FROM: Mapping[str, str] = {
     "library": "wall:library",
     "search": "wall:search",
@@ -106,7 +98,6 @@ _DEFINES = {
 
 
 def _named(by_key: Mapping[str, int], names: Mapping[str, tuple[str, str]]) -> dict[str, int]:
-    """Figures by key summed by the screen each names, largest first; an unknown key is dropped."""
     summed: dict[str, int] = defaultdict(int)
     for key, value in by_key.items():
         found = names.get(key)
@@ -157,7 +148,6 @@ def _block(
 
 
 def visit_lengths(book: Book) -> tuple[list[int], dict[date, int]]:
-    """Each visit's time over the period, and how many visits each day held."""
     lengths = [value for value in book.keyed("session_ms:session").values()]
     per_day: dict[date, int] = {}
     for day, figures in book.daily.items():
@@ -257,7 +247,6 @@ def _screens_block(book: Book) -> InsightsBlock:
 
 
 def use_blocks(period: Period, book: Book) -> list[InsightsBlock]:
-    """The four blocks, in the board's order, from figures already read for this reader alone."""
     return [
         _visits_block(period, book),
         _opened_block(book),

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The watermark tables: which files were looked at (marked or not), the reading kept, and
-refusals."""
 
 from __future__ import annotations
 
@@ -23,7 +21,6 @@ CREATE TABLE IF NOT EXISTS watermark_scans (
 )
 """
 
-#: `site` is never NULL: empty for a kind that names no site; NULL versions mean read again.
 _CREATE_READS = """
 CREATE TABLE IF NOT EXISTS watermark_reads (
   asset_id        TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
@@ -47,13 +44,9 @@ CREATE TABLE IF NOT EXISTS watermark_refusals (
 )
 """
 
-_INDEXES = (
-    # Must return nothing on a fully read library without reading every row.
-    "CREATE INDEX IF NOT EXISTS ix_watermark_revision ON watermark_scans(revision)",
-)
+_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_watermark_revision ON watermark_scans(revision)",)
 
 
-#: Version 6: the Site's id beside the word read, which a rename would break.
 _SITE_ID = (
     "ALTER TABLE watermark_reads ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE SET NULL"
 )
@@ -64,7 +57,6 @@ _FILL_SITE_ID = (
 )
 _COUNT_FILLED = "SELECT COUNT(site_id) AS filled, COUNT(*) AS readings FROM watermark_reads"
 
-#: Version 7: old filing receipts get their object from their own payload.
 _OBJECT_ON_OLD_RECEIPTS = """
 UPDATE workbench_decisions AS d
    SET object_kind = 'username', object_id = o.under, object_name = o.named
@@ -89,7 +81,6 @@ _MARKS = (
 )
 
 
-#: A Site let go is asked of the readings that name it, and its delete checks them.
 SITE_INDEX = "CREATE INDEX IF NOT EXISTS ix_watermark_reads_site ON watermark_reads(site_id)"
 
 

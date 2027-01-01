@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""App History of a person or a Site merged away out of Hidden: with Hidden locked no line names it,
-the lines older than the merge among them, and with Hidden open every one of them is told as it was.
-"""
 
 from __future__ import annotations
 
@@ -25,12 +22,10 @@ GONE = "Nadia Vance"
 KEPT = "Neve Arbor"
 BOTH = pytest.mark.parametrize("kind", ["person", "site"])
 
-#: What each kind's older lines say, by verb.
 VERBS = {"person": {"edited", "linked", "removed"}, "site": {"edited"}}
 
 
 def _lines(client: TestClient) -> list[tuple[str, str]]:
-    """App History as it is told: each line's verb and words. The count is of the lines shown."""
     answer = client.get("/api/ledger")
     assert answer.status_code == 200, answer.text
     told = answer.json()
@@ -49,8 +44,6 @@ def _unlock(client: TestClient) -> None:
 
 
 def _with_a_past(client: TestClient, library: Library, kind: str, name: str) -> str:
-    """One with a line for each thing done to it: named in a file, edited, given a cover
-    and an other name, which is taken off again."""
     if kind == "person":
         one = make_person(client, name)
         assert assign(client, [library.private], [one]).status_code == 200
@@ -67,7 +60,6 @@ def _with_a_past(client: TestClient, library: Library, kind: str, name: str) -> 
 
 
 def _edited(client: TestClient, kind: str, name: str) -> str:
-    """One with a line of its own that says it by name: creating a Site has none."""
     one = make_person(client, name) if kind == "person" else _make_site(client, name)
     at = "/api/people" if kind == "person" else "/api/sites"
     body = {"name": name, "aliases": ["Tam C"]}
@@ -92,7 +84,6 @@ def test_no_line_older_than_the_merge_names_it_while_hidden_is_locked(
     assert {verb for verb, _said in before} == VERBS[kind]
 
     hide_for(db_path(client), kind, gone, admin)
-    # Its own answer, or the one kept takes the hide of the one merged into it.
     hide_for(db_path(client), kind, kept, admin, hidden=False)
     assert _naming(client) == []
     _unlock(client)
@@ -105,7 +96,6 @@ def test_no_line_older_than_the_merge_names_it_while_hidden_is_locked(
     assert _naming(client) == []
     assert _naming(client, KEPT), "the one kept is still told of"
 
-    # Another admin whose Hidden holds something else, and one who has no PIN at all.
     other = sign_in(client, who="two")
     hide_for(db_path(client), "person", make_person(client, "Ada Byron"), other)
     assert _naming(client, "Ada Byron") == []
@@ -119,7 +109,6 @@ def test_no_line_older_than_the_merge_names_it_while_hidden_is_locked(
 def test_a_line_follows_two_merges_and_is_held_by_either(
     client: TestClient, library: Library, kind: str
 ) -> None:
-    """The one in the middle was in Hidden, and every line under either name is of it."""
     admin = sign_in(client)
     last, middle = _edited(client, kind, "Ada Byron"), _edited(client, kind, KEPT)
     gone = _with_a_past(client, library, kind, GONE)

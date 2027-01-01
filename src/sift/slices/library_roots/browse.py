@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Listing the folders handed to Sift, so one can be picked without typing it.
-Directories only, every path confined inside a grant, and nothing is ever written."""
 
 from __future__ import annotations
 
@@ -19,41 +17,31 @@ from sift.kernel.paths import PathEscape, confine, is_writable, mount_is_readonl
 
 @dataclass(frozen=True, slots=True)
 class Entry:
-    """One directory somebody could pick, as the picker needs to draw it."""
-
     name: str
     path: str
 
 
 @dataclass(frozen=True, slots=True)
 class Listing:
-    """What is inside one directory, and how to get back out of it."""
-
     path: str
     entries: tuple[Entry, ...]
     breadcrumb: tuple[Entry, ...]
-    #: A count, never names.
     file_count: int
     nothing_granted: bool
-    #: Decided by the mount and by Sift's own account's write permission.
     writable: bool
-    #: Told apart from `writable`: the way out of each is a different sentence.
     read_only_mount: bool
-    #: The files whose names match what the chooser asked for; never any other file's name.
     files: tuple[Entry, ...] = ()
 
 
 class BrowseRefused(Exception):
-    """The path asked for is not somewhere the picker will look."""
+    pass
 
 
 def _entry(path: Path) -> Entry:
-    """A directory as the picker draws it. A drive or share has no name, so its path stands in."""
     return Entry(name=path.name or str(path).rstrip("\\/") or str(path), path=str(path))
 
 
 def _breadcrumb(root: Path, here: Path) -> tuple[Entry, ...]:
-    """The way back out, outermost first, stopping at the media root."""
     crumbs = [_entry(root)]
     parts = here.relative_to(root).parts if here != root else ()
     for depth in range(len(parts)):
@@ -63,18 +51,12 @@ def _breadcrumb(root: Path, here: Path) -> tuple[Entry, ...]:
 
 @dataclass(frozen=True, slots=True)
 class _Contents:
-    """What one directory turned out to hold."""
-
     entries: tuple[Entry, ...]
     files: int
     named: tuple[Entry, ...] = ()
 
 
 def _read(here: Path, names: Sequence[str] = (), *, shown: Path | None = None) -> _Contents:
-    """The subdirectories of one directory, in reading order, a count of its files, and the files
-    whose names match one of `names` (patterns, any case). No other file is named. Each is given
-    under `shown`, where that is what `here` is called.
-    Symlinked directories are not followed; an unreadable directory lists as empty."""
     found: list[Entry] = []
     named: list[Entry] = []
     files = 0
@@ -99,7 +81,6 @@ def _read(here: Path, names: Sequence[str] = (), *, shown: Path | None = None) -
 
 
 def _resolve_all(roots: Sequence[Path]) -> list[tuple[Path, Path]]:
-    """Each granted folder as (stored, resolved), skipping the ones unreachable right now."""
     found: list[tuple[Path, Path]] = []
     for root in roots:
         try:
@@ -110,7 +91,6 @@ def _resolve_all(roots: Sequence[Path]) -> list[tuple[Path, Path]]:
 
 
 def _top(roots: Sequence[Path]) -> Listing:
-    """The first thing the picker shows: every granted folder, reachable or not."""
     entries = tuple(_entry(root) for root in sorted(roots, key=lambda one: str(one).casefold()))
     return Listing(
         path="",
@@ -129,8 +109,6 @@ _KEPT_FROM_SIFT = (
 
 
 def _opens(here: Path) -> None:
-    """Refuse what cannot be listed, by its reason: a folder that is gone or kept from Sift would
-    otherwise list as an empty one."""
     try:
         if not stat.S_ISDIR(stat_whole(here).st_mode):
             raise BrowseRefused("That isn't a folder.")
@@ -142,13 +120,11 @@ def _opens(here: Path) -> None:
 
 
 def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = ()) -> Listing:
-    """The blocking half: resolve, confine, and read. Runs in a thread."""
     if requested is None:
         return _top(roots)
 
     reachable = _resolve_all(roots)
 
-    # The first grant containing it wins; one sentence for every kind of path outside them all.
     here: Path | None = None
     for _stored, resolved_root in reachable:
         try:
@@ -182,9 +158,6 @@ def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = 
 def _as_asked(
     requested: Path, here: Path, reachable: Sequence[tuple[Path, Path]]
 ) -> tuple[Path, Path]:
-    """The folder and its root as the person knows them: a linked folder under its own path, not its
-    target's. The resolved pair where the path asked for is under no stored root as written."""
-    # A step up after a link leads out of the target, so only the resolved path says where.
     if ".." not in requested.parts:
         for stored, _resolved in reachable:
             if requested == stored or stored in requested.parents:
@@ -193,17 +166,13 @@ def _as_asked(
 
 
 def _resolved_root_of(here: Path, reachable: Sequence[tuple[Path, Path]]) -> Path:
-    """Which granted folder a path was proved inside, so the breadcrumb stops there."""
     for _stored, resolved_root in reachable:
         if here == resolved_root or resolved_root in here.parents:
             return resolved_root
-    # `here` came out of `confine`, so this is unreachable.
     return here  # pragma: no cover
 
 
 def _machine_roots() -> list[Path]:
-    r"""Every place a walk of this computer can start: the drives, or `/`; unready drives are left
-    out."""
     if sys.platform != "win32":
         return [Path("/")]
     try:
@@ -219,13 +188,10 @@ def _machine_roots() -> list[Path]:
 
 
 async def machine_roots() -> list[Path]:
-    """`_machine_roots` off the event loop: a not-ready drive can take seconds to answer."""
     return await asyncio.to_thread(_machine_roots)
 
 
 async def look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = ()) -> Listing:
-    """What is inside `requested`, proved inside a granted folder; with none, the granted folders.
-    `names` are the patterns of the files to name as well, for a chooser of a file."""
     return await asyncio.to_thread(_look, roots, requested, names)
 
 

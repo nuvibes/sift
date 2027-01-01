@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of App History for a guest, from the presses kept of what their files let them be told
-(`history_seen_presses`). Those only choose which presses are read: each line on the page is still
-read under the vault's own verdict, and while anything kept is owed the vault is asked of every
-press as before (`history_feed_pages`)."""
 
 from __future__ import annotations
 
@@ -28,7 +24,6 @@ _KEPT_FOR = splice("k.user_id IN ('{{EVERY}}', :viewer)", EVERY=EVERY_GUEST)
 
 
 def _kept(press: str) -> str:
-    """Whether the press of the act `press` is kept for this guest."""
     return splice(
         "EXISTS (SELECT 1 FROM workbench_seen_presses k"
         " WHERE k.press_id = {{PRESS}}.press_id AND {{KEPT_FOR}})",
@@ -37,9 +32,6 @@ def _kept(press: str) -> str:
     )
 
 
-# The closings of the presses kept that something but a file holds back whole: the guest's own Hidden
-# by name or by path, or another guest's collection. Found from those, and asked of the vault only
-# where the press's sums do not say it of every act.
 _GUEST_UNSHOWN = splice(
     """WITH {{PRESSES_NAMED}}
 SELECT t.id AS id FROM presses_named p
@@ -55,7 +47,6 @@ SELECT t.id AS id FROM presses_named p
     SHOWN=_shown("t"),
 )
 
-# With Hidden open, the closings of the presses not kept that a file in it lets them be told of.
 _GUEST_OPENED = splice(
     """SELECT t.id AS id FROM (
   SELECT d.press_id AS press_id FROM viewer_assets v
@@ -88,7 +79,6 @@ _GUEST_TOTAL = splice(
     ANSWERS=SEEN_ANSWERS,
     COUNT=_GUEST_COUNT,
 )
-# One page of them: a walk down the closings that ends at the page, for a guest told of many.
 _GUEST_PAGE = splice(
     """
 WITH page AS (
@@ -105,7 +95,6 @@ WITH page AS (
     KEPT=_kept("c"),
     LINES=_lines(_GUEST_COUNT),
 )
-# The same for a guest told of few, who would walk the whole record for them: from what is kept.
 _GUEST_FEW_PAGE = splice(
     """
 WITH page AS (
@@ -126,7 +115,6 @@ WITH page AS (
     ANSWERS=SEEN_ANSWERS,
     LINES=_lines(_GUEST_COUNT),
 )
-#: The most presses a page is read from what is kept for, rather than down the closings.
 FEW = 2_000
 _GUEST_TOLD = splice(
     """SELECT COUNT(*) AS presses FROM (
@@ -136,12 +124,9 @@ _GUEST_TOLD = splice(
     NARROWED=splice(_NARROWED, C="k"),
 )
 
-# The presses something but a file may hold back an act of, whole or not.
 _GUEST_NAMED = splice(
     "WITH {{PRESSES_NAMED}}\nSELECT press_id FROM presses_named\n", PRESSES_NAMED=PRESSES_NAMED
 )
-# Narrowed to one kind, a press kept is a line where the act that keeps it names a thing of it and
-# nothing but a file could hold that act back; of any other about such a thing the vault is asked.
 _GUEST_KIND_PAGE, _GUEST_KIND_TOTAL = _kind_pages(
     splice(
         """
@@ -175,8 +160,6 @@ WITH hits AS MATERIALIZED (
 async def page_for_guest(
     database: Database, viewer: Viewer, kind: str | None, bound: dict[str, object]
 ) -> tuple[list[dict[str, object]], int] | None:
-    """The page's presses and how many the feed holds for this guest, or None while what is kept
-    does not answer."""
     opened = await database.fetch_all(_GUEST_OPENED, bound) if viewer.show_hidden else []
     bound = {**bound, "opened": json.dumps([row["id"] for row in opened]), "unshown": "[]"}
     if kind is not None:
@@ -191,5 +174,4 @@ async def page_for_guest(
         page = _GUEST_FEW_PAGE if int(told["presses"]) <= FEW else _GUEST_PAGE
         total = _GUEST_TOTAL
     rows, count = await _read_page(database, page, total, bound)
-    # A press shut away between the reads has no act left to say.
     return None if count is None else ([row for row in rows if row["id"] is not None], count)

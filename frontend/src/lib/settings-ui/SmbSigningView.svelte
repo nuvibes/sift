@@ -1,13 +1,9 @@
 <script lang="ts">
-	/* Signing on network shares, drawn from a report as one row: what signing proves, what Windows
-	 * says now and the one press, the rest under More about this. While it is off, a caution
-	 * stands above it; while it is on, what turning it off reaches stays beside the press. */
 	import { Button, LabelledRow, Note } from '$lib/components/common';
 	import { COPY, type SigningReport } from './smb-signing';
 
 	interface Props {
 		report: SigningReport;
-		/** The sentence the last press got, from what Windows said after it. */
 		said?: string | null;
 		busy?: boolean;
 		onturn: (on: boolean) => void;

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Saving a file whose folder stops answering ends rather than hanging the request, and a copy that
-is only slow is never given up."""
 
 from __future__ import annotations
 

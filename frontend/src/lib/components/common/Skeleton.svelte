@@ -9,23 +9,17 @@
 		states: ['line', 'block', 'circle', 'filling its box']
 	} satisfies DesignEntry;
 
-	/** The shape stood in for: a line, a heading, a filled box or a face. */
 	export type SkeletonShape = 'text' | 'title' | 'block' | 'circle';
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is no skeleton in it. This is a rectangle with a moving highlight: no
-	   focus, no keyboard, nothing to announce beyond the one busy region its parent declares. */
+	/* WHY NOT BITS-UI: there is no skeleton in it. */
 
-	/* The shape of a thing before it arrives (a Spinner is for no known shape); `lines` stacks them,
-	 * the last short. Hidden: the caller declares the one busy region. */
 	import { motion } from '$lib/shell/motion.svelte';
 
 	interface Props {
 		shape?: SkeletonShape;
-		/** How many to stack. Only meaningful for `text`; the last one is drawn short. */
 		lines?: number;
-		/** Take the whole of the box it stands in, its height and its corners. */
 		fill?: boolean;
 	}
 
@@ -59,7 +53,6 @@
 		border-radius: var(--radius-sm);
 	}
 
-	/* A swept gradient, `sweep` as ImportSkeleton uses; its rest offset is a `translate` too. */
 	.shimmer::after {
 		content: '';
 		position: absolute;
@@ -74,12 +67,10 @@
 		animation: sweep var(--dur-loop) var(--ease) infinite;
 	}
 
-	/* A line of words: the height of one, not of a paragraph. */
 	.text {
 		block-size: 0.85em;
 	}
 
-	/* The last line of a paragraph is never the full width. */
 	.text.last {
 		inline-size: 62%;
 	}
@@ -90,7 +81,6 @@
 		border-radius: var(--radius-md);
 	}
 
-	/* Fills whatever it is given, so the caller's box decides the size. */
 	.block {
 		block-size: 100%;
 		min-block-size: var(--space-12);
@@ -113,7 +103,6 @@
 		border-radius: inherit;
 	}
 
-	/* The OS setting is honoured even where Sift's own preference has not been read yet. */
 	:global(:root[data-motion='reduce']) .shimmer::after {
 		animation: none;
 	}

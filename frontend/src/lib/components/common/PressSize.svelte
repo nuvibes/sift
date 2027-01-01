@@ -11,13 +11,8 @@
 </script>
 
 <script lang="ts">
-	/* NOT ON THE GALLERY: it draws no element of its own. `Notice`, which the gallery draws,
-	 * WHY NOT BITS-UI: bits-ui has no such primitive: this sets a context and draws nothing of its own.
-	   holds its presses in one. */
-	/*
-	 * Gives the presses inside it one size: the small one, in a holder that is itself small and
-	 * listed in `scripts/lib/press-height.js`. See `press-size`.
-	 */
+	/* NOT ON THE GALLERY: it draws no element of its own. */
+	/* WHY NOT BITS-UI: bits-ui has no such primitive: this sets a context and draws nothing of its own. */
 	import type { Snippet } from 'svelte';
 	import type { ButtonSize } from './Button.svelte';
 	import { givePressSize } from './press-size';

@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Settings > Updates: which SQLite the library runs on, and whether it carries the fix for the
-	 * fault in its write-ahead log that can, rarely, damage a library. An admin's: the reading is
-	 * part of the health detail only an admin is given. */
 	import { onMount } from 'svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';

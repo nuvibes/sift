@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large widening is filed after its press, a page at a time, so a guest sees less than was
-granted until the last page and never more; a large narrowing is over when its press answers."""
 
 from __future__ import annotations
 
@@ -34,8 +32,6 @@ Library = tuple[FixtureLibrary, Database, SharingService, str, str]
 async def library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Library]:
-    """A root one guest sees none of, of more files than a widening decides in its press; the
-    pages run here, not behind the press."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
@@ -70,7 +66,6 @@ async def _seen(database: Database, guest: str, root: str) -> int:
 
 
 async def _rows_wrong(database: Database) -> set[str]:
-    """How the stored rows stand against the facts: rows missing, rows extra, or neither."""
     async with database.write() as connection:
         return {what for what, *_ in await visibility.row_differences(connection)}
 
@@ -82,14 +77,12 @@ async def _filing(database: Database) -> int:
 
 
 async def _every_page(database: Database) -> None:
-    """Every page a press left owed, sized as the press's own loop sizes them."""
     paced = visibility_refill.Paced()
     while await visibility_refill.next_page(database, paced):
         pass
 
 
 def _stopped_after(pages: int, monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """The pages loop stopped once `pages` pages are written, as a closing Sift stops it."""
     real = visibility_refill.next_page
     written = [0]
 
@@ -104,7 +97,6 @@ def _stopped_after(pages: int, monkeypatch: pytest.MonkeyPatch) -> list[int]:
 
 
 def _held_back(service: SharingService, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The press answers and nothing follows it, so what a guest reads meanwhile can be asked."""
 
     async def nothing() -> None:
         return None
@@ -166,7 +158,6 @@ async def test_a_large_narrowing_is_over_when_its_press_answers(
     await service._folding
     assert await _seen(database, guest, root) > before
 
-    # Only what another grant shows is read after the press: its covers alone are left to file.
     _held_back(service, monkeypatch)
     await service.revoke(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
     assert await _seen(database, guest, root) == before and await _filing(database) == 1
@@ -175,8 +166,6 @@ async def test_a_large_narrowing_is_over_when_its_press_answers(
     assert await _seen(database, guest, root) == before and await _filing(database) == 0
     assert await _rows_wrong(database) == set()
 
-    # A restrict pressed on a root already shown, and one written by hand while a press could
-    # defer: each hidden in its press, and nothing comes back.
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
     await _every_page(database)
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.RESTRICT)
@@ -226,9 +215,6 @@ async def test_a_stop_part_way_leaves_less_and_the_next_press_takes_up_the_rest(
 async def test_only_a_press_that_files_defers_and_a_stop_is_filed_by_the_pages_after_the_start(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A grant written by anything else is decided in its own write. One that takes many files
-    leaves the guest's counts to the pages all the same: a count above their rows would tell them
-    of files they may not see."""
     lib, database, service, guest, root = library
     await database.execute(
         "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
@@ -243,7 +229,6 @@ async def test_only_a_press_that_files_defers_and_a_stop_is_filed_by_the_pages_a
     assert [row["user_id"] for row in owed] == [guest]
     assert await database.fetch_one("SELECT 1 FROM visibility_refill") is None
 
-    # Pressed and stopped before a page: the start leaves nobody deferring, and the filing to its pages.
     _held_back(service, monkeypatch)
     admin = Viewer(id=lib.admin, role=Role.ADMIN)
     await service.share(admin, ObjectType.ROOT, root, guest, Effect.SHARE)

@@ -15,13 +15,11 @@ import {
 	type SigningReport
 } from './smb-signing';
 
-/* A fake desktop app: Windows' state, and what a change answers. Nothing reaches Windows. */
 let report: SigningReport;
 let change: SigningChange;
 let asked: string[][];
 let turned: boolean[];
 let keptOff: number;
-/* What the password dialog answers: given, or closed. */
 let passwordGiven: boolean;
 let passwordAsked: (string | null)[];
 let host: HTMLElement;
@@ -113,7 +111,6 @@ describe('on Settings > Performance', () => {
 		expect(host.querySelector('[data-testid="smb-signing"]')).toBeNull();
 		expect(asked).toEqual([]);
 
-		/* A window showing Sift on another computer, or a browser: the verbs are not there. */
 		host.remove();
 		desktop(false);
 		await draw(SmbSigning);

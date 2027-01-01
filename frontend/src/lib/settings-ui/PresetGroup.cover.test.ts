@@ -1,5 +1,3 @@
-/* One question asked once for a whole group: a menu, a switch or a fixed answer at its head. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 

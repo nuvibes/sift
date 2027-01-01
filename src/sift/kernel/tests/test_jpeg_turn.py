@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A JPEG is drawn as a browser draws it: by its first Exif block, which ffmpeg does not obey
-where a later block says otherwise; such a file is read through a copy carrying the first alone."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ def _no_heads_read(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _exif(turn: int | None, *, order: bytes = b"MM") -> bytes:
-    """One Exif block, its first directory holding an orientation (or a resolution unit alone)."""
     end = ">" if order == b"MM" else "<"
     tag, value = (0x0112, turn) if turn is not None else (0x0128, 2)
     entry = struct.pack(end + "HHIHH", tag, 3, 1, value, 0)
@@ -45,7 +42,6 @@ def _jpeg(*segments: bytes) -> bytes:
         ((), 1, 1),
         ((_exif(6),), 6, 6),
         ((_exif(6, order=b"II"),), 6, 6),
-        # A browser takes the first block as it is; ffmpeg the last block that carries a turn.
         ((_exif(6), _exif(1)), 6, 1),
         ((_exif(1), _exif(6)), 1, 6),
         ((_exif(None), _exif(6)), 1, 6),
@@ -59,14 +55,12 @@ def test_each_reader_s_turn(segments: tuple[bytes, ...], browser: int, ffmpeg: i
 
 def test_what_is_not_a_readable_head_takes_no_turn() -> None:
     assert jpeg_turn.turns(b"GIF89a") == (1, 1)
-    # A segment running past what was read, and a block too short to hold its directory.
     assert jpeg_turn.turns(b"\xff\xd8\xff\xe1\x40\x00Exif\x00\x00MM") == (1, 1)
     short = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08"
     assert jpeg_turn.turns(b"\xff\xd8\xff\xe1" + struct.pack(">H", len(short) + 2) + short) == (
         1,
         1,
     )
-    # A directory past the block's end, a byte order that is neither, and an entry cut short.
     far = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x40"
     odd = b"Exif\x00\x00XX\x00\x2a\x00\x00\x00\x08"
     cut = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x02" + b"\x01\x12\x00\x03"
@@ -132,8 +126,6 @@ async def test_a_file_that_is_not_a_jpeg_photograph_gets_no_copy(tmp_path: Path)
 
 
 async def test_the_turn_kept_on_the_row_is_read_instead_of_the_head(tmp_path: Path) -> None:
-    """A photograph whose turn the take-in kept is not opened again to ask it: drawn alike, no
-    copy and no read (the path is not even there); never looked at, its head is read."""
     from types import SimpleNamespace
 
     missing = tmp_path / "not-there.jpg"
@@ -153,7 +145,6 @@ async def test_the_turn_kept_on_the_row_is_read_instead_of_the_head(tmp_path: Pa
 async def test_a_head_is_read_once_per_set_of_bytes_not_once_per_pass(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every pass of a task resolves its file; an old row's head is read for the first only."""
     from types import SimpleNamespace
 
     photograph = tmp_path / "alike.jpg"
@@ -176,15 +167,12 @@ async def test_a_head_is_read_once_per_set_of_bytes_not_once_per_pass(
 
     for identity in ("a", "a", "a", "b", "a"):
         assert await jpeg_turn.as_the_browser_draws(None, source(identity), settings=None) is None  # type: ignore[arg-type]
-    # Kept to one: "b" put "a" out, so "a" is read again.
     assert len(reads) == 3
 
 
 async def test_the_head_and_the_copy_are_read_in_the_files_lane_and_once_held_not_again(
     content_store: ContentStore, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A share's reader count holds only if every read takes its place; one already holding it
-    takes no second, which at a width of one would wait for itself."""
     from contextlib import asynccontextmanager
     from types import SimpleNamespace
 
@@ -212,8 +200,6 @@ async def test_the_head_and_the_copy_are_read_in_the_files_lane_and_once_held_no
 
 
 def test_the_take_in_asks_the_same_question_of_the_same_head() -> None:
-    """`looked_at` is `needs_a_look` in the take-in's terms; `drawn_apart_in` is `drawn_apart` of
-    a head already read."""
     assert jpeg_turn.looked_at("image/jpeg", "image")
     assert not jpeg_turn.looked_at("image/png", "image")
     assert not jpeg_turn.looked_at("image/jpeg", "video")

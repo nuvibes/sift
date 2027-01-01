@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns a file has a value in only through a link (the people's own words, Usernames,
-Artists) list the linked files first where those are few, and Asked a stash-box groups only the
-files kept local or asked: the same answers the walk of every file gives, for every viewer, at a
-cost that follows the links, not the library."""
 
 from __future__ import annotations
 
@@ -13,7 +9,6 @@ from typing import Any, cast
 
 import pytest
 
-# Imported for its tables, which Asked a stash-box reads.
 import sift.slices.stash_boxes.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
@@ -32,7 +27,6 @@ _FACETS = [*_LINKED, "enrichment", "media"]
 
 
 async def _library(temp_db: Database, actors: Actors, plain: int, run: str = "") -> dict[str, str]:
-    """`plain` files with no link, and twelve with people, usernames, songs and asks in turn."""
     ids = {name: new_id() for name in ("root", "folder", "site", "song", "box")}
     people = [new_id() for _ in range(3)]
     async with temp_db.write() as c:
@@ -174,9 +168,7 @@ async def test_the_linked_columns_answer_as_the_walk_for_every_viewer(
             walked.setattr(read_file_facets, "_ONLY_LINKED", {})
             walked.setattr(facet_column, "_MARKED_REST", rest)
             assert linked == await _columns(access, viewer, asked, hidden), (label, named, hidden)
-    # Listed first wherever the wall's total is stored: not one of these went to the walk alone.
     assert listed["first"] >= len(_LINKED) * 2 * 2
-    # Behind a shut vault a hidden Site's usernames and a hidden song's artists go unnamed.
     locked = await _columns(access, viewers["locked"], NO_FILTER, False)
     assert locked["media"] and not locked["usernames"] and not locked["artists"]
     shown = await _columns(access, replace(actors.admin, show_hidden=True), NO_FILTER, False)
@@ -202,7 +194,6 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_linked_columns_cost_the_links_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Flat: five times the files with no link cost these columns nothing more."""
     ids = await _library(temp_db, actors, plain=100)
     path = tmp_path / "test.sqlite3"
     small = await asyncio.to_thread(_panel_steps, path, actors.admin)

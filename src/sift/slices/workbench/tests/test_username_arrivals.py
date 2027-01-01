@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A username says how it arrived: recorded as it is made, and backfilled for the ones made before.
-
-The row carries a `created_at` and no provenance, so on its own nothing could tell a username
-read off a file name from one a stash-box answered with or one a watermark was read as. The one
-body that makes a username (`catalog._seed_username_on`) writes an `added` event in the same
-transaction, with the pass as the actor, and the workbench's v14 step writes the same event for
-every username made before, where the how can be read.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# The ledger's table. See `kernel/tests/test_ledger_door.py` for why this import is needed.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import (
     Repository,
@@ -42,9 +33,6 @@ async def _arrivals(database: Database) -> list[dict[str, object]]:
     return [dict(row) for row in await database.fetch_all(_ARRIVALS, ())]
 
 
-# --- as it happens ----------------------------------------------------------------------------
-
-
 async def test_a_username_a_pass_makes_says_which_pass_and_which_site(
     temp_db: Database, access: Repository
 ) -> None:
@@ -56,7 +44,6 @@ async def test_a_username_a_pass_makes_says_which_pass_and_which_site(
     assert (arrival["actor_kind"], arrival["actor_id"]) == ("sift", "filename")
     assert (arrival["subject_id"], arrival["name"]) == (username_id, "wrenly")
     assert (arrival["object_kind"], arrival["object_id"]) == ("site", site_id)
-    # Named by the ledger's door from the Site's own row.
     assert arrival["object_name"] == "Instagram"
 
 
@@ -68,9 +55,6 @@ async def test_a_second_sighting_is_not_an_arrival(temp_db: Database, access: Re
 
 
 def test_nothing_in_the_application_makes_a_username_with_nobody_to_name() -> None:
-    """The one hole: `MADE_BY_A_PERSON` has no user id, so the ledger cannot say whose it was and
-    the arrival goes unrecorded (`catalog._actor_of`). It is kept out of `src` here: every maker of
-    a username in the running application is a pass, and one that is a person must name them."""
     makers = {"seed_site_username", "seed_site_username_on", "_seed_username_on"}
     makers |= {"remember_username_number"}
     offenders: list[str] = []
@@ -96,14 +80,10 @@ def test_nothing_in_the_application_makes_a_username_with_nobody_to_name() -> No
 
 
 def test_the_guard_above_can_see_a_person_with_nobody_named() -> None:
-    """A known positive, so a walk that stopped reading cannot pass by finding nothing."""
     tree = ast.parse("seed_site_username(db, site='x', name='y', made=MADE_BY_A_PERSON)")
     [call] = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
     assert isinstance(call, ast.Call)
     assert ast.unparse(call.keywords[-1].value).endswith("MADE_BY_A_PERSON")
-
-
-# --- the ones made before -------------------------------------------------------------------
 
 
 async def _username(database: Database, site_id: str, name: str, *, at: int) -> str:

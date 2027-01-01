@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* An Undo of a hide that brings back only some of the files, or none of them. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ show: vi.fn(), changed: vi.fn(), opened: vi.fn() }));
@@ -20,7 +19,6 @@ const done = (changed: number, skipped: number): BulkWriteDone => ({
 	vault_locked: false
 });
 
-/** Hide two files, then press Undo and let it be answered with `back`. */
 async function hideAndUndo(back: BulkWriteDone) {
 	const setMany = vi.fn().mockResolvedValueOnce(done(2, 0)).mockResolvedValueOnce(back);
 	await setHidden(['a', 'b'], true, { noun: 'file', set: vi.fn(), setMany });

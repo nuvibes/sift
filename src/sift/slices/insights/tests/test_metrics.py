@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The metric list is closed, every word in it has its statement, and every statement runs.
-
-Three holds on the list, each for a way a list like it drifts: a word a reader may ask for that
-nothing writes (it would draw a zero that looks like a fact), a statement nobody can ask for (dead
-weight that still has to be kept correct), and the openings every statement repeats (the rule
-for what a view is and what a sitting is), written out twice until they no longer say the same
-thing.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +15,6 @@ from sift.slices.insights.tests.conftest import END, START, World
 
 pytestmark = pytest.mark.integration
 
-#: The list the contracts name, spelled out here so a word added to the code alone is refused.
 CONTRACT = {
     "viewed_ms", "viewed_ms:kind", "sittings", "sittings:kind", "files_viewed",
     "files_viewed:kind", "viewed_ms:person", "files_viewed:person", "viewed_ms:site",
@@ -52,7 +43,6 @@ def test_every_metric_has_one_statement_and_every_statement_a_metric() -> None:
 
 
 def _opening(sql: str, name: str) -> str | None:
-    """The text of one named opening (`v AS (...)` or `s AS (...)`), or None when absent."""
     found = re.search(rf"(?:WITH|,)\s*{name} AS \((.*?)\n\)", sql, re.DOTALL)
     return found.group(1) if found else None
 
@@ -69,7 +59,6 @@ def test_every_copy_of_a_shared_opening_says_the_same(name: str) -> None:
     assert {metric for metric, body in copies.items() if body != first} == set()
 
 
-#: The registry and every family module of statements it reads from.
 SOURCES = sorted(Path(metrics.__file__).parent.glob("metrics*.py"))
 
 
@@ -89,7 +78,6 @@ def test_the_registry_reads_every_family_module() -> None:
 
 
 def test_no_statement_is_built_from_pieces() -> None:
-    # Literals only: nothing formats or joins SQL (the rule's reason is injection).
     for one in SOURCES:
         source = one.read_text(encoding="utf-8")
         assert ".format(" not in source and 'f"""' not in source and ".join(" not in source, one
@@ -110,9 +98,6 @@ async def test_every_statement_runs_against_the_real_tables(world: World) -> Non
 
 
 def test_no_statement_names_a_permission_carrying_table() -> None:
-    """The tables the access layer scopes (files, their copies, folders, roots) are read only
-    through it: a sitting carries its file's kind and length, and what arrived is the access
-    layer's question. A statement here that named one would count what this User may not see."""
     for one in SOURCES:
         assert not re.search(
             r"\b(FROM|JOIN|INTO|UPDATE)\s+(assets|asset_locations|folders|library_roots)\b",
@@ -123,8 +108,6 @@ def test_no_statement_names_a_permission_carrying_table() -> None:
 
 
 def test_the_limits_in_the_statements_are_the_modules_own() -> None:
-    """A statement is a literal, so the cap, the loops and the thresholds are written out in it;
-    every place they appear carries the module's figure."""
     sql = DAY_WALLS + "".join(text for text in STATEMENTS.values() if isinstance(text, str))
     cap = f"MAX({metrics.SITTING_CAP_MS}, {metrics.VIDEO_LOOPS} * COALESCE("
     assert sql.count(cap) == sql.count("COALESCE(p.length_ms, 0)") + sql.count(
@@ -137,7 +120,6 @@ def test_the_limits_in_the_statements_are_the_modules_own() -> None:
 
 
 def test_the_face_naming_acts_are_the_faces_boards_own_words() -> None:
-    # Read as text: a slice's tests may not import another slice any more than the slice may.
     faces = (Path(metrics.__file__).parents[1] / "faces" / "receipts.py").read_text(
         encoding="utf-8"
     )
@@ -149,8 +131,6 @@ def test_the_face_naming_acts_are_the_faces_boards_own_words() -> None:
 
 
 def test_the_resplit_reads_every_per_file_metric() -> None:
-    # A gone file's last state is read from these rows; one missing from the literal is a file whose
-    # state is forgotten and read as hidden.
     from sift.slices.insights.store import _HIDDEN_FILES
 
     for metric in PER_FILE:
@@ -160,8 +140,6 @@ def test_the_resplit_reads_every_per_file_metric() -> None:
 async def test_a_songs_time_is_its_files_and_a_hidden_files_share_is_said_apart(
     world: World,
 ) -> None:
-    """`viewed_ms:song` is the time spent on the files carrying each song, and the part of it on
-    a hidden file is kept beside it, as a Photo Set's is: a song has no hidden state of its own."""
     from sift.slices.insights import store
     from sift.slices.insights.tests.conftest import DAY, at
 
@@ -175,8 +153,6 @@ async def test_a_songs_time_is_its_files_and_a_hidden_files_share_is_said_apart(
             "INSERT INTO song_files (asset_id, song_id, added_at) VALUES (?, 's-1', 1)",
             (asset_id,),
         )
-    # The membership re-decides each file's verdict (the stored counts' triggers), so what this
-    # User is shown of each is said again after it.
     await world.set_hidden(shown, False)
     await world.set_hidden(hidden, True)
     await world.sit(shown, at(10), 120_000)

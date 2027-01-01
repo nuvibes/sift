@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What was rated, decided, filed, arrived, removed and done by Sift on a day: the statements and
-the readers, registered in `metrics.STATEMENTS`.
-"""
 
 from __future__ import annotations
 
@@ -14,8 +11,6 @@ from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.db import Row
 from sift.kernel.sql_splice import splice
 
-# Files rated and starred, each file once a day however often its rating moved; only files, or a
-# month of rating people would read as files rated.
 RATED = """
 SELECT '' AS key, COUNT(*) AS whole, SUM(x.hid) AS hidden
   FROM (SELECT o.subject_id, MAX(o.subject_id IN (SELECT value FROM json_each(:hidden))) AS hid
@@ -38,7 +33,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# A press is an opinion that raised the count; taking one back lowers it and is not a press.
 O_PRESSES = """
 SELECT '' AS key, COUNT(*) AS whole,
        SUM(o.subject_id IN (SELECT value FROM json_each(:hidden))) AS hidden
@@ -59,7 +53,6 @@ SELECT o.subject_id AS key, COUNT(*) AS whole,
 """
 
 
-# One row per file rated, so a period counts distinct files rather than days.
 RATED_FILE = """
 SELECT o.subject_id AS key, 1 AS whole,
        MAX(o.subject_id IN (SELECT value FROM json_each(:hidden))) AS hidden
@@ -70,7 +63,6 @@ SELECT o.subject_id AS key, 1 AS whole,
 """
 
 
-# One row per file starred that day; a star switched on, never one taken off.
 STARRED_FILE = """
 SELECT o.subject_id AS key, COUNT(*) AS whole,
        SUM(o.subject_id IN (SELECT value FROM json_each(:hidden))) AS hidden
@@ -81,9 +73,6 @@ SELECT o.subject_id AS key, COUNT(*) AS whole,
 """
 
 
-# A decision is a judgement on an Organize queue, undone ones left out, so a file renamed or moved is
-# none. It is hidden where History keeps its line from the User while Hidden is locked, or where a
-# file of it was in their Hidden as it was deleted.
 _DECIDED_HERE = splice(
     """
 SELECT s.value ->> 0 AS start, d.queue AS queue,
@@ -119,14 +108,12 @@ _IS_ADMIN = "SELECT role = 'admin' AS admin FROM users WHERE id = :user"
 
 
 def _one_day(params: Mapping[str, Any]) -> str:
-    """The day asked about as the `:days` of a statement that counts any number of them."""
     return json.dumps([[params["start"], params["end"]]])
 
 
 async def _as_history_reads(
     statement: str, fetch: Fetch, params: Mapping[str, Any]
 ) -> Sequence[Row]:
-    """The statement with what History's rule binds: this User, with Hidden locked."""
     admin = any(row["admin"] for row in await fetch(_IS_ADMIN, {"user": params["user"]}))
     return await fetch(
         statement,
@@ -148,9 +135,6 @@ async def decided_queue(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row
 
 
 def days_together(fetch: Fetch, days: Sequence[tuple[int, int]]) -> Fetch:
-    """`fetch` for one User's figures of any of `days`, the decisions and the files that arrived on
-    them all read at the first ask: a hide leaves every day to be asked again, and a year of them
-    one at a time is a year of reads."""
     every = json.dumps(days)
     read: dict[str, Sequence[Row]] = {}
     together = (DECIDED, DECIDED_QUEUE, FILES_ADDED, FILES_ADDED_SITE)
@@ -170,10 +154,6 @@ def days_together(fetch: Fetch, days: Sequence[tuple[int, int]]) -> Fetch:
     return ask
 
 
-# Faces this User named, by face: the `track_ids` of the three naming acts' receipts
-# (`FACE_NAMING_ACTS`), read only where the payload is JSON so one bad receipt stops nothing. A face
-# is hidden with its file, found through the face a rescan found it again as, or with the person it
-# was named as; one that is gone is hidden where any file of its press is, or was as it went.
 FACES_NAMED = """
 SELECT '' AS key, COUNT(*) AS whole,
        SUM(CASE
@@ -210,7 +190,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# The files filed under a Username or a Site by this User: the ledger's `filed`, counted by file.
 FILES_FILED = """
 SELECT '' AS key, COUNT(DISTINCT x.subject_id) AS whole,
        COUNT(DISTINCT CASE WHEN NOT EXISTS (SELECT 1 FROM viewer_assets va
@@ -227,8 +206,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# Files that arrived: those still on record as the access layer lists them, and those since gone from
-# what was kept as each went, counted for a User as `FILES_REMOVED` counts them.
 FILES_ADDED = splice(
     """
 SELECT x.start AS start, '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidden
@@ -248,7 +225,6 @@ SELECT x.start AS start, '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidde
 )
 
 
-# The same by Site, a hidden Site hiding every file it reaches.
 FILES_ADDED_SITE = splice(
     """
 SELECT x.start AS start, x.site_id AS key, COUNT(*) AS whole,
@@ -280,9 +256,6 @@ async def files_added_site(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[
     return await fetch(FILES_ADDED_SITE, {"user": params["user"], "days": _one_day(params)})
 
 
-# Files that left, from what was kept as each went (`schema.file_departures`): counted for a User who
-# could see the file then; one kept with nobody counts for an admin only. Not History's deleted
-# lines, which miss the leftovers sweep and would count a guest's unshared files.
 FILES_REMOVED = """
 SELECT '' AS key, COUNT(*) AS whole, COALESCE(SUM(v.concealed), 0) AS hidden
   FROM file_departures f
@@ -295,7 +268,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# What Sift did (admins only): runs' time by family, under the day a run started (the index).
 WORK_MS_FAMILY = """
 SELECT r.family AS key, SUM(r.worker_ms) AS whole, 0 AS hidden
   FROM work_runs r
@@ -304,7 +276,6 @@ SELECT r.family AS key, SUM(r.worker_ms) AS whole, 0 AS hidden
 """
 
 
-# In milliseconds: the faces slice stamps a face with `now_ms()` and the day is bound in seconds.
 FACES_FOUND = """
 SELECT '' AS key, COUNT(*) AS whole,
        SUM(NOT EXISTS (SELECT 1 FROM viewer_assets va
@@ -316,12 +287,6 @@ HAVING COUNT(*) > 0
 """
 
 
-# `work_runs.files` is JSON by kind; summed as a column it is text read as 0, so the `n`s are
-# added from the JSON, and a value that is not JSON counts nothing. For a User with any file in
-# Hidden, or deleted while there, a run's files less those its History line (`FilesDone.kept`) says
-# they were not shown, a file it lists as it is now; all of a run whose line does not say.
-# A run that makes fingerprints beside other things (a pressed Fingerprints task, an import) is a
-# Generate run, and says how many of each it made in `products`: a video's two are one file.
 FINGERPRINTS_MADE = """
 WITH h AS MATERIALIZED (
   SELECT EXISTS (SELECT 1 FROM viewer_assets va

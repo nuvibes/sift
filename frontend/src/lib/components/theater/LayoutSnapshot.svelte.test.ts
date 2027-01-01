@@ -1,4 +1,3 @@
-/* What a Saved Layout's preview says its cells play, inside the bubble that draws it. */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

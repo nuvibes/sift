@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Something being merged away is offered by no column of the filter panel from its mark on: every
-column that names people, Sites, networks or songs, and the search of its names, answers what it
-did less that one value, for every way a viewer and a vault can stand and every way the column is
-read (stored, per kind, under one thing, under what was opened, under an absence, from the files).
-"""
 
 from __future__ import annotations
 
@@ -38,14 +33,12 @@ from sift.testing.fixtures import Actors, World
 _COLUMNS = ("people", "sites", "network", "songs")
 _EVERY = 200
 
-#: A thing of a kind that can be merged away or be deleted a page at a time, named by its own row.
 _NAMES_ONE = re.compile(r"\bJOIN (?:people|sites|songs|usernames) fx\b|FROM sites\b[^)]*\) fx\b")
 
 
 async def _answers(
     access: Repository, actors: Actors, filters: list[AssetFilter]
 ) -> dict[tuple[object, ...], list[FacetCount]]:
-    """Every column and every search of its names, by who asked what."""
     read: dict[tuple[object, ...], list[FacetCount]] = {}
     for at, viewer in enumerate(_ways(actors)):
         for hidden_only in (False, True):
@@ -120,7 +113,6 @@ async def test_no_column_offers_what_is_being_merged_away(
                 connection, kind, [merging.Going(losing, name, 1)], keeping=keeping, now=1
             )
 
-    # By the value each column gives them: people and networks by id, the rest by name.
     gone = {"people": {going}, "sites": {"Near"}, "songs": {"Reef"}, "network": set[str]()}
     offered = dict.fromkeys(_COLUMNS, 0)
     after = await _answers(access, actors, filters)
@@ -130,7 +122,6 @@ async def test_no_column_offers_what_is_being_merged_away(
         offered[facet] += len(was) - len(after[asked])
     assert all(offered[facet] for facet in ("people", "sites", "songs")), offered
 
-    # A network goes with its root Site, whatever Sites are still within it.
     async with temp_db.write() as connection:
         await merging.done(connection, "site", shelf.sites["near"])
         await merging.mark(
@@ -144,7 +135,6 @@ async def test_no_column_offers_what_is_being_merged_away(
     after = await _answers(access, actors, filters)
     assert not any(after[asked] for asked in after if asked[0] == "network")
 
-    # The mark gone, as when the one kept is removed part way: offered again.
     for kind, (_losing, keeping, _name) in marks.items():
         async with temp_db.write() as connection:
             await merging.let_go(connection, kind, keeping)
@@ -155,14 +145,12 @@ async def test_no_column_offers_what_is_being_merged_away(
 
 @pytest.mark.unit
 def test_every_statement_naming_one_asks_whether_it_is_going() -> None:
-    """A column added over people, Sites, usernames or songs asks it too, however its counts are kept."""
     naming = {
         facet
         for table in (FACETS, THEIR_FACETS)
         for facet, (joins, _value) in table.items()
         if _NAMES_ONE.search(joins)
     }
-    # A network's admin form names its root inside a walk of the Sites.
     assert naming | {"network"} == set(_NOT_GOING) == {*_COLUMNS, "usernames"}
     assert all(_NOT_GOING[facet] in concealed_value(facet) for facet in _NOT_GOING)
     assert set(_NOT_GOING) <= set(SEARCHED_NAMES)

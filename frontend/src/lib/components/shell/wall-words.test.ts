@@ -1,4 +1,3 @@
-/* The words a wall is searched by, kept in its address. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(async () => undefined) }));
@@ -36,7 +35,6 @@ describe('a box writing its words', () => {
 		expect(vi.mocked(goto)).toHaveBeenCalledTimes(1);
 
 		expect(words.echoed('wren'), 'its own words came back as somebody else s').toBe(true);
-		/* The chip's cross, Back, or a link: the box shows them. */
 		expect(words.echoed('')).toBe(false);
 	});
 

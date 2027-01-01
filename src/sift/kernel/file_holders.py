@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which programs hold a file open, asked of Windows' Restart Manager.
-
-Said beside a delete or a move the disk refused, so the log names what held the file. Bounded in
-time and never raising: anything that goes wrong, and every other system, answers None (unknown).
-Only a program's file name and process id are read, never its command line.
-"""
 
 from __future__ import annotations
 
@@ -26,32 +20,24 @@ log = get_logger(__name__)
 
 _WINDOWS = sys.platform == "win32"
 
-#: How long the question may take; the Restart Manager can be slow on a busy machine.
 HOLDERS_LIMIT_SECONDS = 2.0
 
 _ERROR_MORE_DATA = 234
-#: A FILETIME counts tenths of a microsecond from 1601; this many seconds of it come before 1970.
 _TICKS_A_SECOND, _BEFORE_1970 = 10_000_000, 11_644_473_600
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-#: `CCH_RM_SESSION_KEY`, and the most holders read in one answer.
 _SESSION_KEY_CHARS = 32
 _MOST_HOLDERS = 64
-#: How far up from a holder a parent is looked for: a launcher can stand between Sift and its child.
 _GENERATIONS = 4
 
 
 @dataclass(frozen=True, slots=True)
 class Holder:
-    """A process holding a file open: its id, its program's file name, and whether it is this
-    Sift process or one it started."""
-
     pid: int
     program: str
     ours: bool
 
 
 def described(holders: Sequence[Holder] | None) -> str:
-    """The holders for a log line: "unknown", "none", or each program and its process id."""
     if holders is None:
         return "unknown"
     if not holders:
@@ -59,22 +45,17 @@ def described(holders: Sequence[Holder] | None) -> str:
     return "; ".join(f"{one.program} {one.pid}{' (Sift)' if one.ours else ''}" for one in holders)
 
 
-#: Set while a question has run past its limit: none is asked until it ends.
 _overdue = threading.Event()
-#: One question at a time: the Restart Manager holds a session per question.
 _asking = threading.Lock()
-#: Held while a question's progress is read or moved, so an overrun is never marked after its end.
 _marking = threading.Lock()
 _said_failure = False
 
 
 async def who_holds(path: Path, *, limit: float = HOLDERS_LIMIT_SECONDS) -> list[Holder] | None:
-    """The processes holding `path` open, or None when that cannot be told within `limit`."""
     if not _WINDOWS or _overdue.is_set():
         return None
     loop = asyncio.get_running_loop()
     answer: asyncio.Future[list[Holder] | None] = loop.create_future()
-    # "asking" once the question is put, "ended" once it is answered.
     progress: list[str] = []
 
     def run() -> None:
@@ -91,11 +72,9 @@ async def who_holds(path: Path, *, limit: float = HOLDERS_LIMIT_SECONDS) -> list
                     progress.append("ended")
                     _overdue.clear()
                 _asking.release()
-        # The loop may be gone by the time an overdue question ends.
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(answer.set_result, found)
 
-    # A thread of its own, not the shared pool: a question that never returns holds only itself.
     threading.Thread(target=run, name="file-holders", daemon=True).start()
     try:
         return await asyncio.wait_for(asyncio.shield(answer), limit)
@@ -114,7 +93,6 @@ def _say_failure(error: BaseException) -> None:
 
 
 def _signatures(ctypes: Any, w: Any) -> dict[str, dict[str, tuple[list[Any], Any]]]:
-    """Each call used here, by library: its arguments' types and its answer's."""
     p, h, d, ok, ref = ctypes.c_void_p, w.HANDLE, w.DWORD, w.BOOL, ctypes.POINTER
     return {
         "rstrtmgr": {
@@ -136,7 +114,6 @@ def _signatures(ctypes: Any, w: Any) -> dict[str, dict[str, tuple[list[Any], Any
 
 @cache
 def _api() -> dict[str, Any]:
-    """The libraries with the calls used here typed. Windows only."""
     import ctypes
     from ctypes import wintypes as w
 
@@ -152,7 +129,6 @@ def _api() -> dict[str, Any]:
 
 
 def _structures() -> tuple[Any, Any]:
-    """`RM_PROCESS_INFO` and `PROCESS_BASIC_INFORMATION`."""
     import ctypes
     from ctypes import wintypes as w
 
@@ -184,7 +160,6 @@ def _structures() -> tuple[Any, Any]:
 
 
 def _ask(path: Path) -> list[Holder]:
-    """The Restart Manager's answer for one file. Blocking; raises OSError when it refuses."""
     import ctypes
     from ctypes import wintypes as w
 
@@ -212,8 +187,6 @@ def _ask(path: Path) -> list[Holder]:
 
 
 def started_at(pid: int) -> float | None:
-    """When a process started, in seconds since 1970, or None when Windows does not say. Windows
-    only."""
     facts = _facts(pid)
     if facts is None or not facts[1]:
         return None
@@ -227,8 +200,6 @@ def _holder(pid: int, app_name: str) -> Holder:
 
 
 def _facts(pid: int) -> tuple[int, int, str] | None:
-    """A process's parent's id, when it started (a FILETIME count) and its program's file name;
-    None when it cannot be opened (gone, or protected)."""
     import ctypes
     from ctypes import wintypes as w
 
@@ -268,8 +239,6 @@ def _our_start() -> int:
 
 
 def _descends_from_us(pid: int, facts: tuple[int, int, str] | None) -> bool:
-    """Whether `pid` is this process or was started by it, directly or through a launcher. A
-    parent must have started before its child, or its id has been reused."""
     own = os.getpid()
     if pid == own:
         return True

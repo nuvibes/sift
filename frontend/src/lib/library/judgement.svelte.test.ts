@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The heart, the stars and the O counter: drawn on the press, settled onto the server's answer,
- * and put back when the write is refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 
@@ -22,7 +20,6 @@ let put: ReturnType<typeof vi.spyOn>;
 let said: ReturnType<typeof vi.spyOn>;
 let stop: (() => void) | null = null;
 
-/** Run what a component would call during its setup. */
 function inside<T>(make: () => T): T {
 	let made!: T;
 	stop = $effect.root(() => {

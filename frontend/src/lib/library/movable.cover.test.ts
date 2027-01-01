@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The folders a file can be moved to, in the order they are offered. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { movable } from './movable.svelte';
 

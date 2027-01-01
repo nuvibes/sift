@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pressed walk's probes all go at the press's urgency: an archive's pictures and a file asked
-again as never read, as well as its plain files."""
 
 from __future__ import annotations
 
@@ -65,7 +63,6 @@ async def test_a_file_never_read_is_asked_again_at_the_press_urgency(
     shutil.copy(FIXTURES / "accepted.jpg", root_path / "loose" / "accepted.jpg")
     first = await context_for(jobs.SCAN, {"root_id": root.id}, priority=DEFAULT_PRIORITY)
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
-    # Its probe lost before it ran: the file is taken in, unchanged, and never read.
     await temp_db.execute("DELETE FROM jobs WHERE type = ?", (taking_in.PROBE,))
 
     again = await context_for(jobs.SCAN, {"root_id": root.id}, priority=WAITED_ON_PRIORITY)

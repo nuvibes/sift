@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A count joins the viewer's own row only where its filter or seek reads it: the row adds no
-file to a count, and joining it costs one lookup for every file counted."""
 
 from __future__ import annotations
 

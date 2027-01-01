@@ -1,4 +1,3 @@
-/* The screen's row holds a filled window's menus whole, so the title under it never slides. */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

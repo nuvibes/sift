@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The file wall's PMV creator column: a file is `yes` when somebody on it makes PMVs, every other
-file `no`, each row selecting exactly what `pmv:` returns; a guest counts only their own files."""
 
 from __future__ import annotations
 
@@ -52,6 +50,5 @@ def test_pmv_creator_counts_what_the_filter_returns(client: TestClient, library:
     sign_in(client, "admin")
     share(client, library.shared, guest)
     sign_in(client, "guest")
-    # The creator is only on a file this guest may not open: neither counted nor found.
     assert _column(client) == {"no": 1}
     assert _reachable(client, "pmv:yes") == 0

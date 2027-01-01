@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file described, forgotten, or described by another model moves the kept count of what Smart
-Search has left exactly as a walk of the library counts it."""
 
 from __future__ import annotations
 
@@ -65,7 +63,6 @@ async def test_each_write_of_a_description_moves_the_kept_count_as_the_walk(
     assert await lacking() == 0
     await records.forget(ids[0])
     assert await lacking() == 1
-    # Described by a second set beside: the file is still described by "now".
     await records.mark(ids[1], revision="before", frames=1, at_ms=1000)
     assert await lacking() == 1
     assert await records.forget_revision("before") == 1
@@ -78,7 +75,6 @@ async def test_each_write_of_a_description_moves_the_kept_count_as_the_walk(
         (ids[2],),
     )
     assert await lacking() == 2
-    # Read again after its description: owed one again, as `describe_asset` decides.
     await temp_db.execute("UPDATE assets SET probed_at = 2 WHERE id = ?", (ids[2],))
     assert await lacking() == 3
 
@@ -103,8 +99,6 @@ async def test_an_admin_following_a_switch_of_model_walks_no_library(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Smart Search asks how far the switch has got again and again: nothing is said while the
-    count is built, then the kept count."""
     service = wired.service
     ids = await files(content_store, settings, tmp_path, 3)
     for asset_id in ids:

@@ -1,5 +1,3 @@
-/* Requests for a swap: a list that could not be read, the token a guest copies, a request taken
- * back, and the swap an approved one opened. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -46,7 +44,6 @@ const request = (over: object = {}) => ({
 	token: null,
 	...over
 });
-/** The same request as an admin reads it, which says who asked. */
 const asked = (over: object = {}) =>
 	request({ guest_name: 'quillmoss', no_longer_shared: 0, session_id: null, ...over });
 const page = (...items: object[]) => ({ items, total: items.length });

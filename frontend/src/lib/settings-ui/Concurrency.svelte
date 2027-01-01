@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Performance's settings: Concurrency (one row, its numbers a page behind Edit), and the
-	 * step back's two causes with its share, which lower those numbers. */
 	import { onMount } from 'svelte';
 	import { Button, LabelledRow } from '$lib/components/common';
 	import CeilingRow from './CeilingRow.svelte';
@@ -13,7 +11,6 @@
 	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import { COPY, CONCURRENCY_ANCHOR } from './Performance.search';
 
-	/* How much Sift does at the same time, the four numbers on Concurrency's page. */
 	const AT_ONCE_KEYS = [
 		'performance.worker_count',
 		'performance.generation_limit',
@@ -29,8 +26,6 @@
 	const panel = new SettingsPanel();
 	onMount(() => void panel.load());
 
-	/* RECOGNITION IS ONE CHOICE OF THREE. Share and Fixed number are the stored answers, and
-	 * Automatic is a Share of 0 (as a Fixed number of 0 is: the server takes the share for it). */
 	const BUDGET = 'faces.machine_budget';
 	const SHARE = 'faces.core_share';
 	const FIXED = 'faces.thread_count';
@@ -42,7 +37,6 @@
 		if (panel.value(BUDGET) === 'threads' && panel.value(FIXED) !== AUTOMATIC) return 'threads';
 		return panel.value(SHARE) === AUTOMATIC ? 'automatic' : 'share';
 	});
-	/* The stored answers with Automatic ahead of them. */
 	const choice = $derived.by((): SettingEntry | undefined => {
 		const entry = panel.entry(BUDGET);
 		return (
@@ -56,7 +50,6 @@
 	});
 	const number = $derived(panel.entry(NUMBER_OF[mode]));
 
-	/** A new answer, starting from the number Automatic uses. */
 	function choose(next: Mode): void {
 		const key = NUMBER_OF[next];
 		const from = next === 'automatic' ? AUTOMATIC : (panel.entry(key)?.automatic?.number ?? 1);
@@ -67,7 +60,6 @@
 		drilldown.open(COPY.much.name, page, COPY.much.edit);
 	}
 	$effect(() => drilldown.own([...AT_ONCE_KEYS, ...FACES_KEYS], open));
-	/* The number the answer above it leaves out: that answer is rung in its place, with why. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			if ((key !== SHARE && key !== FIXED) || key === NUMBER_OF[mode]) return null;

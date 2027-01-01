@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A request that names things: asked for only where the guest may see the thing, sent as the
-thing is when an admin approves and never past what the guest may see, and remembered as sent for
-the guest who asked and nobody else.
-"""
 
 from __future__ import annotations
 
@@ -78,7 +74,6 @@ async def _share_folder(rig: Rig, folder_id: str) -> None:  # noqa: F811
 
 
 async def _unseen_person(rig: Rig) -> str:  # noqa: F811
-    """A person on a file the guest is not shared."""
     person = new_id()
     await rig.database.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, 'unseen', 'unseen', ?)",
@@ -125,7 +120,6 @@ async def test_a_guest_asks_for_every_kind_they_may_see_and_nothing_else(rig: Ri
     ]
     assert mine["files"]["total"] == 7, "one request holds things and a file"
 
-    # A thing the guest may not see and one that does not exist are the same answer.
     hidden = await _ask(rig, ("person", unseen))
     missing = await _ask(rig, ("person", new_id()))
     assert (hidden.status_code, hidden.json()) == (missing.status_code, missing.json())
@@ -147,7 +141,6 @@ async def test_a_thing_is_sent_as_it_is_when_the_admin_approves(rig: Rig) -> Non
     world, guest = rig.world, rig.actors.guest
     asked = (await _ask(rig, ("person", world.person))).json()
     assert _listed(asked) == [("person", world.person, "person", True, 1)]
-    # On the person after the guest asked, and before Approve: it goes.
     await _put_on_person(rig, world.twin, world.person)
 
     approved = await _approve(rig, asked["id"])
@@ -159,11 +152,9 @@ async def test_a_thing_is_sent_as_it_is_when_the_admin_approves(rig: Rig) -> Non
     assert row is not None and row.chosen == [{"kind": "person", "id": world.person}]
     assert await rig.sessions.still_asked(session_id, picks) == (picks, {world.solo, world.twin})
 
-    # On the person after Approve: it does not go, though the guest may see it.
     await _put_on_person(rig, world.loose, world.person)
     assert await requests.seen_by_guest(rig.database, guest.id, [world.loose]) == {world.loose}
     assert await rig.sessions.still_asked(session_id, picks) == (picks, {world.solo, world.twin})
-    # Unshared after Approve: it does not go either.
     await rig.unshare(world.twin)
     _picks, only = await rig.sessions.still_asked(session_id, picks)
     assert only == {world.solo}
@@ -178,7 +169,6 @@ async def test_a_thing_is_sent_as_it_is_when_the_admin_approves(rig: Rig) -> Non
 
 async def test_approval_never_sends_a_file_the_guest_may_not_see(rig: Rig) -> None:  # noqa: F811
     world, admin = rig.world, rig.actors.admin
-    # The person is on a file the guest is not shared, beside the one they are.
     await rig.database.execute(
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.loose, world.person)
     )
@@ -188,7 +178,6 @@ async def test_approval_never_sends_a_file_the_guest_may_not_see(rig: Rig) -> No
 
     session_id = approved.json()["session_id"]
     picks = [Chosen(kind="person", id=world.person)]
-    # Twice over: what Approve read as the guest, and what the offer is held to.
     assert rig.requests._approved[session_id] == {world.solo}
     assert await rig.sessions.still_asked(session_id, picks) == (picks, {world.solo})
     as_host = await offer.files_of(rig.access, rig.database, cast(Any, None), admin, picks)
@@ -228,7 +217,6 @@ async def test_a_thing_gone_or_unseen_is_left_out_and_said(rig: Rig) -> None:  #
     opened = await rig.sessions.row(approved.json()["session_id"])
     assert opened is not None and opened.chosen == [{"kind": "person", "id": world.person}]
 
-    # Hidden shut: a person in this admin's Hidden is not named on the card.
     await hide(rig.database, "person", world.person, admin.id)
     await _settled(rig.sharing)
     (row,) = await rig.listed()
@@ -242,7 +230,6 @@ async def test_a_song_is_asked_for_and_sent_with_the_files_the_guest_may_see(rig
         " VALUES (?, 'Harbour Lights', 'harbour lights', ?, 'user')",
         (song, _EPOCH),
     )
-    # On a file the guest is shared, and on one they are not.
     for asset_id in (world.solo, world.loose):
         await rig.database.execute(
             "INSERT INTO song_files (asset_id, song_id, source, added_at) VALUES (?, ?, NULL, 0)",
@@ -325,7 +312,6 @@ async def test_what_a_guest_was_sent_is_said_on_their_next_request(rig: Rig) -> 
     first = (await _ask(rig, files=(world.solo,))).json()
     opened = (await _approve(rig, first["id"])).json()["session_id"]
     await rig.requests.sent_whole(opened, [world.solo])
-    # A swap nobody asked for has no guest on record.
     await rig.requests.sent_whole("started-by-hand", [world.twin])
     stored = await rig.database.fetch_all(
         "SELECT s.user_id, a.id, s.session_id FROM swap_sent s JOIN assets a USING (identity)"
@@ -354,13 +340,11 @@ async def test_what_a_guest_was_sent_is_said_on_their_next_request(rig: Rig) -> 
     theirs = (await rig.client.get(f"/api/swap/sent/{guest.id}")).json()
     assert [one["id"] for one in theirs["items"]] == [world.solo] and theirs["total"] == 1
 
-    # Hidden shut: a file in this admin's Hidden is counted nowhere on the card and not named.
     await hide(rig.database, "asset", world.solo, admin.id)
     await _settled(rig.sharing)
     rows = {one["id"]: one for one in await rig.listed()}
     assert rows[by_file["id"]]["already_sent"] == 0
     assert (await rig.client.get(f"/api/swap/sent/{guest.id}")).json() == {"items": [], "total": 0}
-    # Nor is the guest listed for it, or counted: the number would say a hidden file was sent.
     assert (await rig.client.get("/api/swap/sent")).json() == {"items": [], "total": 0}
     await rig.requests.sent_whole(opened, [world.twin])
     guests = (await rig.client.get("/api/swap/sent")).json()
@@ -471,7 +455,6 @@ async def test_one_wish_never_waits_twice(rig: Rig) -> None:  # noqa: F811
         [("person", "a"), ("asset", "b")], None
     )
 
-    # What is new goes in a request of its own, and what already waits is counted, not repeated.
     more = (
         await _ask(rig, ("person", world.person), ("tag", world.tag), files=(world.twin,))
     ).json()
@@ -483,14 +466,12 @@ async def test_one_wish_never_waits_twice(rig: Rig) -> None:  # noqa: F811
     rig.as_(admin)
     assert len(await rig.listed()) == 2
 
-    # Answered or withdrawn, it can be asked for again.
     await rig.client.post(f"/api/swap/requests/{first['id']}/decline")
     rig.as_(guest)
     assert (await _ask(rig, files=(world.solo,))).status_code == 200
 
 
 async def _sent(rig: Rig, *files: str) -> str:  # noqa: F811
-    """A swap opened for a request of these files that sent each whole, and ended."""
     rig.as_(rig.actors.guest)
     asked = (await _ask(rig, files=files)).json()
     opened = (await _approve(rig, asked["id"])).json()["session_id"]
@@ -509,7 +490,6 @@ async def test_a_file_deleted_and_imported_again_is_still_one_the_guest_was_sent
     await rig.database.execute("DELETE FROM assets WHERE id = ?", (first,))
     assert await sent_to_guests.sent_to(rig.database, guest.id) == frozenset()
 
-    # The same bytes imported again are another row of the library with the same identity.
     await rig.database.execute(
         "UPDATE assets SET identity = ? WHERE id = ?", (row["identity"], again)
     )
@@ -577,7 +557,6 @@ async def test_undo_of_a_decline_is_refused_once_the_same_thing_is_asked_again(r
         409,
         requests.asked_again(guest_name(guest)),
     )
-    # A newer request for another thing is no answer to this one.
     assert (await rig.client.post(f"/api/swap/requests/{tag}/decline/undo")).status_code == 204
 
 

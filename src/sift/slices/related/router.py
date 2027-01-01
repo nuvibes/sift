@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every number on an entity page's tab strip: the scoped total of the listing each tab draws."""
 
 from __future__ import annotations
 
@@ -27,11 +26,8 @@ from sift.slices.related.models import RelatedCounts
 
 router = APIRouter(tags=["related"])
 
-#: A product decision, so written out. A Photo Set has no Loops tab: stills carry none.
-#: Must agree with `TABS_FOR` in the client's `related.svelte.ts`; a test compares the two.
 TABS_FOR: dict[str, tuple[str, ...]] = {
     "person": ("files", "photo_sets", "loops", "tags", "sites", "collections", "songs", "people"),
-    #: `tags_within`: the tags filed directly under this one (`tags.parent_id`).
     "tag": (
         "files",
         "photo_sets",
@@ -42,7 +38,6 @@ TABS_FOR: dict[str, tuple[str, ...]] = {
         "collections",
         "songs",
     ),
-    #: A Site can hold other Sites (`sites.parent_id`), so a network's page lists them.
     "site": (
         "files",
         "photo_sets",
@@ -55,14 +50,11 @@ TABS_FOR: dict[str, tuple[str, ...]] = {
     ),
     "collection": ("files", "loops", "people", "tags", "sites", "songs"),
     "photo_set": ("files", "people", "tags", "sites"),
-    # No Photo Sets: a Photo Set is stills, which carry no song.
     "song": ("files", "loops", "people", "tags", "sites", "collections"),
 }
 
-#: One wall's number, asked for only if this page has that wall.
 Ask = Callable[[], Awaitable[int]]
 
-#: A mapping so a kind added to `TABS_FOR` and missed here raises; None is hidden or absent.
 _RESOLVE: dict[str, Callable[[Repository, Viewer, str], Awaitable[object | None]]] = {
     "person": lambda access, viewer, one: access.visible_person(viewer, one),
     "tag": lambda access, viewer, one: access.visible_tag(viewer, one),
@@ -72,12 +64,10 @@ _RESOLVE: dict[str, Callable[[Repository, Viewer, str], Awaitable[object | None]
     "song": lambda access, viewer, one: access.visible_song(viewer, one),
 }
 
-#: The listings return the scoped total beside the page, so one row buys the number.
 _ONE = 1
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
-    """The stash-box disagreements, through a seam since a slice may not import another."""
     return wiring.part_of(request, wiring.DISAGREEMENTS)
 
 
@@ -99,7 +89,6 @@ async def related_counts(
     if subject is None:
         await _count_by_listing(counts, wanted, kind, entity_id, access, viewer)
     else:
-        # The subject's row carries its files; one statement answers every tab its card carries.
         counts.files, counts.files_bytes = _files_of(subject)
         cells = (await access.card_counts(viewer, kind, [entity_id]))[entity_id]
         for wall in wanted:
@@ -107,7 +96,6 @@ async def related_counts(
                 setattr(counts, wall, cells[wall])
         rest = [wall for wall in wanted if wall != "files" and wall not in cells]
         await _count_by_listing(counts, rest, kind, entity_id, access, viewer, subject=subject)
-    # Not a wall: where a stash-box disagrees with the RECORD, so not counted off a listing.
     counts.disagreements, counts.disagreement_boxes = await waiting.disagreement_mark(
         viewer, kind, entity_id
     )
@@ -115,7 +103,6 @@ async def related_counts(
 
 
 def _files_of(subject: object) -> tuple[int, int]:
-    """The files a visible subject's row counts, and their size: its Files tab's two numbers."""
     match subject:
         case PersonSuggestion() | SiteSuggestion() | TagSuggestion():
             return subject.asset_count, subject.size_bytes
@@ -134,9 +121,7 @@ async def _count_by_listing(
     *,
     subject: object | None = None,
 ) -> None:
-    """Each wanted tab's number off the listing that tab draws, asked at one row."""
     narrowing = related_filter(**{kind: entity_id})
-    # One read gives the files' total and size, so the two cannot describe different sets.
 
     async def files() -> int:
         page = await access.visible_assets(viewer, limit=_ONE, asset_filter=narrowing)
@@ -148,8 +133,6 @@ async def _count_by_listing(
         "photo_sets": lambda: _total(
             access.list_photo_sets(viewer, limit=_ONE, asset_filter=narrowing)
         ),
-        # On a tag's page the tag goes as `tag` INSTEAD of the filter, or the marks tagged in their
-        # own right would be lost. See `loops_query`.
         "loops": lambda: _total(
             access.list_loops(
                 viewer,
@@ -158,7 +141,6 @@ async def _count_by_listing(
                 tag=entity_id if kind == "tag" else None,
             )
         ),
-        # A site's children are named by a column, so this filters by `parent`.
         "sites_within": lambda: _total(access.list_sites(viewer, "", limit=_ONE, parent=entity_id)),
         "tags_within": lambda: _total(
             access.list_tags(
@@ -183,7 +165,6 @@ async def _count_by_listing(
 
 
 async def _total(page: Coroutine[Any, Any, Any]) -> int:
-    """The scoped total off any of the listings, which all carry one."""
     return int((await page).total)
 
 
@@ -195,7 +176,6 @@ async def _people(
     narrowing: object,
     subject: object | None,
 ) -> int:
-    """People this page's files reach; on a person's page, the others (the total less them)."""
     if kind != "person":
         page = await access.suggest_people(viewer, "", limit=_ONE, asset_filter=narrowing)  # type: ignore[arg-type]
         return page.total

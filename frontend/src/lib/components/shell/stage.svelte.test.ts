@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { drawnWhileFilled, stage } from './stage.svelte';
 
-// jsdom has no fullscreen; the real `null` here is what lets the guard's test fail.
 beforeEach(() => {
 	Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
 });
-
-/* Both are null at rest and before registering, which must not read as "filled". */
 
 afterEach(() => stage.register(null));
 
@@ -29,7 +26,6 @@ describe('whether the shell is filling the window', () => {
 		unwatch();
 	});
 
-	// `B` on a screen driving its own chrome (Theater) is that screen's to answer.
 	it('leaves a driven screen to answer the key itself', () => {
 		stage.register(null);
 		Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
@@ -52,7 +48,6 @@ describe('whether the shell is filling the window', () => {
 	});
 
 	it('still writes the answer itself on a screen nothing is driving', () => {
-		// The positive control: elsewhere the shell's own clock is the only answer.
 		const element = document.createElement('div');
 		stage.register(element);
 		Object.defineProperty(document, 'fullscreenElement', { value: element, configurable: true });
@@ -79,7 +74,6 @@ describe('whether the shell is filling the window', () => {
 	});
 });
 
-// The toaster lives outside the filled box, so it is carried in while filled and back after.
 describe('a layer kept drawn while the screen is filled', () => {
 	function arrange() {
 		const box = document.createElement('div');

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The value objects a resolver hands the fetcher: one downloadable item, and a whole link's worth."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ def test_a_subprocess_item_is_a_placeholder_pointing_the_tool_at_the_source() ->
     assert item.url == "https://x.com/a/status/1"
     assert item.backend == "gallerydl"
     assert item.fallback_backend == "ytdlp"
-    # The per-file facts are unknown until the tool runs, so they are placeholders.
     assert item.media_type == "other"
     assert item.ext == ""
     assert item.index == 0
@@ -49,8 +47,6 @@ def test_resolved_media_defaults_to_no_items_and_no_attribution() -> None:
 
 
 def test_an_address_with_no_path_names_itself() -> None:
-    """The fallback for a resolver that supplied no stable name. Rare, and it must still return
-    something: a key of nothing would make every item behind such a link look like every other."""
     from sift.slices.download.sources.resolved import ResolvedItem, stable_key
 
     item = ResolvedItem(index=0, url="https://cdn.example", media_type="video", ext=".mp4")

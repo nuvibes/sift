@@ -1,4 +1,3 @@
-/* The root address: a redirect into Browse that keeps what it was asked for. */
 import { describe, expect, it } from 'vitest';
 
 import { load } from './+page';
@@ -14,7 +13,6 @@ describe('the root address', () => {
 	});
 
 	it('keeps the query on the way, so a narrowed link into Browse stays narrowed', () => {
-		/* "/?enriched=stash" keeps its filter through the redirect. */
 		try {
 			load({ url: new URL('http://sift.local/?enriched=stash&sort=newest') });
 		} catch (thrown) {

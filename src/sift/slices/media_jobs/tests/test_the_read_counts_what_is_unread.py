@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Scan row counts the files its walks have counted and not read yet, each once."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ from sift.slices.media_jobs.router import KindOfWork
 
 pytestmark = pytest.mark.unit
 
-#: The folder's files once counted, before the walk read the first of them.
 COUNTED = 769
 
 
@@ -26,7 +24,6 @@ async def _nothing(_context: object) -> None:
 
 
 def _read(found: int, done: int) -> dict[str, KindOfWork]:
-    """The read as the library counts it: the files taken in so far, `done` of them read."""
     register_handler("walking", _nothing, name="walking", family=Family.SCAN)
     register_handler(
         PROBE, _nothing, name="Reading file details", family=Family.SCAN, counts="files read"
@@ -40,8 +37,6 @@ def _read(found: int, done: int) -> dict[str, KindOfWork]:
 
 
 class _Paced:
-    """A ledger pricing each file at what one poll's row said a file costs."""
-
     def __init__(self, each: tuple[float, float] | None) -> None:
         self.each = each
         self.left = 0.0
@@ -55,15 +50,11 @@ class _Paced:
         quick, slow = self.each
         return Estimate(int(self.left * quick), int(self.left * slow), 100, 1)
 
-    def row(self, *_args: object, **_named: object) -> None:
-        """A row's words are not written down here."""
+    def row(self, *_args: object, **_named: object) -> None: ...
 
-    def open_run(self, _family: Family) -> None:
-        """No run is open here."""
+    def open_run(self, _family: Family) -> None: ...
 
 
-#: A new library's first read of one folder of 769 files: the clock, the files the row counted, how
-#: many were read, and the time it said.
 _POLLS = [
     ("09:09:40", 47, 0, None),
     ("09:10:20", 213, 15, None),
@@ -77,7 +68,6 @@ _POLLS = [
 async def test_the_read_counts_every_file_its_walk_counted(
     clock: str, found: int, done: int, said: tuple[int, int] | None
 ) -> None:
-    """Before, the row was the files found so far ("19 of 262") and its time priced only those."""
     each = None if said is None else (said[0] / (found - done), said[1] / (found - done))
     ledger = _Paced(each)
 

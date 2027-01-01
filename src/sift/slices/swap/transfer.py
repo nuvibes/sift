@@ -1,68 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What moves: the sender's look and strip, the 4 MiB chunks with their digests, the receiver's
-staging.
-
-## A file with no location goes as it is; a file with one is stripped first
-
-The rule a swap holds is the kernel's: no location leaves this device (`sift.kernel.places`). Most
-files carry none, so each file is LOOKED AT first, with the location door's own reading of its
-tables (`places.places_in`, a few milliseconds of header reads), and a file with no place in it is
-sent from where it lies: no copy, its chunks read from the original through its storage's lane one
-at a time. Only a file that carries a place, or whose tables cannot be read far enough to be sure,
-is stripped into a copy (below) and sent from that.
-
-Stripping every file of ANY of its container's metadata (a title, an encoder, a creation time) is
-the rule this deliberately does not follow. It would mean a whole copy of every file: a stream copy
-of a large video takes several times as long as reading it, and on a network share each copy holds
-one of the share's reading places for the whole of it, so the streams would queue behind their own
-copies. The camera, the time and the title are what Sift hands out everywhere else (save to device,
-a drag out of the window: the location door takes the place and nothing more), and a swap agrees
-with them.
-
-An original sent as it is has its size and its modification time read before its first chunk goes
-(`Prepared.stamp`). Every chunk read checks them again, so a file changed during the swap fails
-rather than arriving as a mix of two versions, and the guest's whole check refuses anything that
-slips past. The whole digest is read up front only for a receiver that checks it first
-(`with_digest`); see `pieces` for the check at the end.
-
-## The strip, for a file that carries a place, and why it is not only ffmpeg
-
-A file stripped leaves this device without its container's metadata: a title, an encoder, a creation
-time, a location an editor or a phone wrote in. For a video that is a stream copy: the pictures and
-the sound are copied, not re-encoded, so the file the guest gets plays exactly as this one does:
-
-    -map 0 -map -0:d -map -0:t -c copy -map_metadata -1 -map_metadata:s -1 -map_chapters -1
-    -fflags +bitexact
-
-`-fflags +bitexact` stops the muxer writing its own encoder tag in place of the one removed.
-`-map -0:d -map -0:t` leaves out data and attachment streams: a phone's timed metadata track can
-carry where it was filmed, frame by frame, and an attachment is a file inside the file. (Both
-negative maps are accepted by ffmpeg when the file has no such stream.)
-
-!! A STREAM COPY DOES NOT STRIP A PHOTOGRAPH. A JPEG put through exactly that command comes out with
-its EXIF block and its comment untouched, because a JPEG's metadata lives inside the picture's own
-bytes, which a copy copies. A phone photograph's EXIF holds where it was taken: for a photo taken
-at home, the home's address, which is the one thing a swap exists never to reveal. So each picture
-format is stripped by reading its own structure and keeping only what drawing it needs
-(`strip_jpeg`, `strip_png`, `strip_webp`,
-`strip_gif`, `strip_heif`); nothing is re-encoded, so the picture is the same picture. A JPEG keeps its
-orientation (a fresh EXIF block holding that one tag and nothing else), since without it a phone
-photograph arrives on its side.
-
-HEIC and AVIF are sent too, stripped by rewriting their item tables (`strip_heif`): Sift holds
-these pictures, and a swap carries what Sift holds. The writer is below, and its test builds a
-picture holding an EXIF item and an XMP item and proves the coded bytes come out equal and at the
-same offsets. A HEIF whose tables cannot be read is refused (`CannotStrip`) rather than sent as it
-is.
-
-## Chunks
-
-A file goes as its size first, then 4 MiB chunks, each with its own BLAKE3. The receiver writes each
-verified chunk into place in a staged file, and writes the chunks it holds down in the file's
-manifest every `RECORD_EVERY` chunks or `RECORD_SECONDS`, after syncing the staged file to the disk
-(`sync_file`): a dropped connection costs the chunk in flight, and a stopped process at most the
-chunks since the last record.
-"""
 
 from __future__ import annotations
 
@@ -101,24 +37,17 @@ from sift.slices.swap.heif_strip import CannotStrip as CannotStrip
 from sift.slices.swap.heif_strip import _boxes as _boxes
 from sift.slices.swap.heif_strip import strip_heif as strip_heif
 
-#: The size of every chunk but a file's last.
 CHUNK_SIZE = 4 * 1024 * 1024
 
-#: A receiver writes down the chunks a file holds every this many chunks, or after this many
-#: seconds, whichever comes first, and at the file's end.
 RECORD_EVERY = 64
 RECORD_SECONDS = 5.0
 
-#: How many times a chunk whose digest disagrees is asked for AGAIN before its file fails.
 MAX_RETRIES = 3
 
-#: The largest picture read whole into memory to be stripped. A picture past it is not sent.
 _PICTURE_CAP = 512 * 1024 * 1024
 
-#: ffmpeg's container name for each video format Sift accepts.
 _MUXERS = {"mp4": "mp4", "mov": "mov", "mkv": "matroska", "webm": "webm"}
 
-#: The strip's command after the input, as the module docstring explains.
 STRIP_FLAGS: tuple[str, ...] = (
     "-map",
     "0",
@@ -140,15 +69,13 @@ STRIP_FLAGS: tuple[str, ...] = (
 
 
 class Changed(OSError):
-    """An original sent as it is changed after it was measured for sending. It is not sent."""
+    pass
 
 
 class DiskFull(Exception):
-    """The disk a received file is written to is full. Not an OSError: a stream that hits it does
-    not dial again, since every dial would fail the same way."""
+    pass
 
 
-#: Windows' own codes for a full disk, beside the errno a POSIX system gives.
 _DISK_FULL_WINERRORS = frozenset({39, 112})
 
 
@@ -156,25 +83,19 @@ def is_disk_full(error: OSError) -> bool:
     return error.errno == errno.ENOSPC or getattr(error, "winerror", None) in _DISK_FULL_WINERRORS
 
 
-# --- chunks ----------------------------------------------------------------------------------
-
-
 def chunk_count(size: int, chunk_size: int = CHUNK_SIZE) -> int:
-    """How many chunks a file of `size` bytes is sent in."""
     if size < 0 or chunk_size <= 0:
         raise ValueError("a size is not negative and a chunk is not empty")
     return math.ceil(size / chunk_size)
 
 
 def chunk_length(size: int, index: int, chunk_size: int = CHUNK_SIZE) -> int:
-    """How many bytes chunk `index` of a file of `size` bytes holds."""
     if not 0 <= index < chunk_count(size, chunk_size):
         raise ValueError("no such chunk")
     return min(chunk_size, size - index * chunk_size)
 
 
 def missing(done: Iterable[int], count: int) -> list[int]:
-    """The chunks still to come, first missing first: where a dropped file resumes."""
     have = set(done)
     return [index for index in range(count) if index not in have]
 
@@ -184,7 +105,6 @@ def chunk_digest(data: bytes) -> bytes:
 
 
 def digest_file(path: Path) -> str:
-    """The whole file's BLAKE3, hex. Blocking: call it off the loop."""
     hasher = blake3()
     with open_whole(path, "rb") as handle:
         while block := handle.read(CHUNK_SIZE):
@@ -193,13 +113,10 @@ def digest_file(path: Path) -> str:
 
 
 async def heard_digest(path: Path) -> str:
-    """`digest_file` of a file of the swap's own, given up when its disk stops answering: the
-    data folder can share a library folder's disk."""
     return await heard(path, lambda waited: digest_file(HeardPath(path, waited)))
 
 
 def read_chunk(path: Path, index: int, size: int, chunk_size: int = CHUNK_SIZE) -> bytes:
-    """One chunk of a stripped file. Blocking."""
     length = chunk_length(size, index, chunk_size)
     with open_whole(path, "rb") as handle:
         handle.seek(index * chunk_size)
@@ -210,13 +127,6 @@ def read_chunk(path: Path, index: int, size: int, chunk_size: int = CHUNK_SIZE) 
 
 
 def write_chunk(path: Path, index: int, data: bytes, chunk_size: int = CHUNK_SIZE) -> None:
-    """Write one verified chunk into its place in a staged file. Blocking. Not synced: the record
-    of what the file holds syncs it first (`sync_file`).
-
-    The file is opened without truncation whether or not it exists yet: streams carrying shares of
-    one file write their first chunks at the same moment, and a look followed by a truncating
-    create lets the second create empty the chunk the first has just written.
-    """
     os.makedirs(system_path(path.parent), exist_ok=True)
     fd = os.open(system_path(path), os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o666)
     with os.fdopen(fd, "r+b") as handle:
@@ -225,8 +135,6 @@ def write_chunk(path: Path, index: int, data: bytes, chunk_size: int = CHUNK_SIZ
 
 
 def sync_file(path: Path) -> None:
-    """Every chunk written to a staged file, on the disk. Blocking. A file removed meanwhile (the
-    file failed on another stream) has nothing to sync."""
     try:
         fd = os.open(system_path(path), os.O_RDWR | getattr(os, "O_BINARY", 0))
     except FileNotFoundError:
@@ -237,15 +145,11 @@ def sync_file(path: Path) -> None:
         os.close(fd)
 
 
-#: Left free on every drive a swap writes to, as the take-in leaves on a library's disk.
 ROOM_TO_SPARE = 256 * 1024**2
 
 
 @dataclass(frozen=True, slots=True)
 class Room:
-    """The drive with the least room to spare for a set of files: what they need on it, what it
-    has free, and whether it is the library's (`landed`) or the one files are staged on."""
-
     needed: int
     free: int
     landed: bool
@@ -256,7 +160,6 @@ class Room:
 
 
 def _drive(place: Path) -> tuple[Path, int]:
-    """The nearest folder of `place` that exists, and the device it is on."""
     probe = place
     while mode_of(probe) is None and probe.parent != probe:
         probe = probe.parent
@@ -264,12 +167,6 @@ def _drive(place: Path) -> tuple[Path, int]:
 
 
 def room_for(sizes: Iterable[int], *, staging: Path, landed: Path, at_once: int) -> Room:
-    """Weigh received files against the free space where they are written. Blocking.
-
-    A file is staged whole and landed while still staged: a stripped copy beside it (one more if a
-    place survives the strip), then the copy into the library. So staging holds them all plus two
-    copies of the files landing together, the library's drive holds them all, and one drive that
-    is both holds three copies more. Every drive keeps `ROOM_TO_SPARE`."""
     sized = sorted((max(0, size) for size in sizes), reverse=True)
     whole, together = sum(sized), sum(sized[: max(1, at_once)])
     staged_at, staged_on = _drive(staging)
@@ -286,25 +183,11 @@ def room_for(sizes: Iterable[int], *, staging: Path, landed: Path, at_once: int)
 
 
 def staged_path(root: Path, session_id: str, file_key: str) -> Path:
-    """Where a received file's chunks are written: under the session, named by a digest of the key
-    rather than the key or anything the peer said, so nothing a peer sends becomes a path."""
     return root / session_id / (blake3(file_key.encode("utf-8")).hexdigest()[:32] + ".part")
-
-
-# --- the strip -------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class Prepared:
-    """A file ready to send: where its bytes are read from, their size, and their whole digest once
-    `with_digest` has read it.
-
-    `copy` says whose file `path` is. A stripped copy is this slice's own, removed once the file is
-    settled; an original sent as it is (`copy` False) is somebody's library file, read and never
-    removed, and its `stamp` (size, modification time in nanoseconds) is checked at every chunk. A
-    copy carries its original's stamp, which names the version sent.
-    """
-
     path: Path
     size: int
     digest: str | None = None
@@ -313,7 +196,6 @@ class Prepared:
 
 
 def _segment_ok(marker: int, payload: bytes) -> bool:
-    """Whether a JPEG APPn segment is needed to draw the picture. Only these three are."""
     if marker == 0xE0:
         return payload.startswith((b"JFIF\x00", b"JFXX\x00"))
     if marker == 0xE2:
@@ -324,7 +206,6 @@ def _segment_ok(marker: int, payload: bytes) -> bool:
 
 
 def _orientation(exif: bytes) -> int | None:
-    """The Orientation tag (0x0112) of an EXIF block's first directory, or None."""
     if not exif.startswith(b"Exif\x00\x00") or len(exif) < 14:
         return None
     tiff = exif[6:]
@@ -350,7 +231,6 @@ def _orientation(exif: bytes) -> int | None:
 
 
 def _orientation_only(value: int) -> bytes:
-    """A whole APP1 segment holding one EXIF tag, Orientation, and nothing else."""
     tiff = b"MM\x00\x2a" + struct.pack(">I", 8) + struct.pack(">H", 1)
     tiff += struct.pack(">HHIHH", 0x0112, 3, 1, value, 0) + struct.pack(">I", 0)
     payload = b"Exif\x00\x00" + tiff
@@ -358,8 +238,6 @@ def _orientation_only(value: int) -> bytes:
 
 
 def strip_jpeg(data: bytes) -> bytes:
-    """A JPEG with every APPn segment but JFIF, ICC and Adobe removed, and every comment, and
-    everything after its end marker (a motion photo's appended video) left behind."""
     if data[:2] != b"\xff\xd8":
         raise CannotStrip("not a JPEG")
     out = bytearray(b"\xff\xd8")
@@ -397,7 +275,6 @@ def strip_jpeg(data: bytes) -> bytes:
 
 
 def _next_marker(data: bytes, at: int, size: int) -> tuple[int, int] | None:
-    """The next segment's marker and where its body starts, or None at the end of the data."""
     if data[at] != 0xFF:
         raise CannotStrip("a JPEG segment did not start where it should")
     while at < size and data[at] == 0xFF:
@@ -418,15 +295,12 @@ def _keep_segment(
     orientation: int | None,
     placed: bool,
 ) -> tuple[int | None, bool]:
-    """Add one segment to `out` if it is kept; answers the orientation and whether it is placed."""
     if 0xE0 <= marker <= 0xEF:
         if marker == 0xE1 and orientation is None:
             orientation = _orientation(payload)
         if _segment_ok(marker, payload):
             out += bytes((0xFF, marker)) + segment
     elif marker != 0xFE:
-        # The first segment that is not an APPn or a comment is where the picture's own
-        # tables begin: the orientation goes in just before it, where an EXIF block sits.
         if not placed and orientation is not None and orientation != 1:
             out += _orientation_only(orientation)
         placed = True
@@ -435,7 +309,6 @@ def _keep_segment(
 
 
 def _end_of_scan(data: bytes, at: int, size: int) -> int:
-    """Where the entropy-coded picture after a start-of-scan ends: the next real marker."""
     scan = at
     while True:
         found = data.find(b"\xff", scan)
@@ -451,8 +324,6 @@ def _end_of_scan(data: bytes, at: int, size: int) -> int:
         return found
 
 
-#: The PNG chunks drawing needs: the picture, its palette and transparency, its color, and the
-#: animation chunks of an APNG. Every text chunk, EXIF chunk and time stamp is left behind.
 _PNG_KEEP = frozenset(
     {
         b"IHDR",
@@ -479,7 +350,6 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def strip_png(data: bytes) -> bytes:
-    """A PNG with only the chunks drawing needs, each copied whole with its own checksum."""
     if not data.startswith(_PNG_SIGNATURE):
         raise CannotStrip("not a PNG")
     out = bytearray(_PNG_SIGNATURE)
@@ -499,13 +369,11 @@ def strip_png(data: bytes) -> bytes:
 
 
 _WEBP_KEEP = frozenset({b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP"})
-#: The VP8X flags that say an EXIF or an XMP chunk follows. Cleared along with the chunks.
 _VP8X_EXIF = 0x08
 _VP8X_XMP = 0x04
 
 
 def strip_webp(data: bytes) -> bytes:
-    """A WebP with its EXIF and XMP chunks removed and the flags that announced them cleared."""
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise CannotStrip("not a WebP")
     body = bytearray()
@@ -527,12 +395,10 @@ def strip_webp(data: bytes) -> bytes:
     return b"RIFF" + struct.pack("<I", len(body) + 4) + b"WEBP" + bytes(body)
 
 
-#: The application extensions a GIF needs: the loop count, under either of its names.
 _GIF_LOOPS = (b"NETSCAPE2.0", b"ANIMEXTS1.0")
 
 
 def _gif_blocks(data: bytes, at: int) -> int:
-    """The index just past a run of GIF data sub-blocks starting at `at`."""
     while True:
         if at >= len(data):
             raise CannotStrip("a GIF ends inside a block")
@@ -543,8 +409,6 @@ def _gif_blocks(data: bytes, at: int) -> int:
 
 
 def strip_gif(data: bytes) -> bytes:
-    """A GIF with its comments, plain-text blocks and every application extension but the loop
-    count removed."""
     if data[:6] not in (b"GIF87a", b"GIF89a") or len(data) < 13:
         raise CannotStrip("not a GIF")
     flags = data[10]
@@ -607,20 +471,16 @@ def _strip_picture(source: Path, destination: Path, name: str) -> None:
     write_bytes(destination, stripped)
 
 
-#: What a stream copy may be larger than its source by: the tables another muxer writes.
 _STRIP_GROWTH = 16 * 1024 * 1024
 
 
 def _strip_limit(size: int) -> int:
-    """The most a stream copy may write. A video's table can name one stored picture thousands of
-    times, and a copy writes it out each time, so the source's size alone bounds nothing."""
     return size + size // 20 + _STRIP_GROWTH
 
 
 def strip_argv(
     settings: Settings, source: Path, destination: Path, muxer: str, limit: int
 ) -> list[str]:
-    """The stream copy, as a command. Separate so the flags can be read by a test."""
     return [
         settings.ffmpeg_path,
         "-hide_banner",
@@ -639,58 +499,37 @@ def strip_argv(
     ]
 
 
-#: The names this slice gives the files it writes: a stripped copy and a staged file. `remove`
-#: takes nothing else, so an original sent as it is can never be handed to it by mistake.
 OWN_SUFFIXES = (".strip", ".part")
 
 
 def remove(path: Path) -> None:
-    """Remove a file this slice wrote: a stripped copy or a staged file, never anybody's. Blocking.
-
-    Refuses any other name: an original a swap sends as it is goes through the same session code
-    as a stripped copy, and a library file must not be one slip away from deletion."""
     if path.suffix not in OWN_SUFFIXES:
         raise ValueError("not a file a swap wrote")
     drop_scratch(path)
 
 
 def _begin(source: Path, workdir: Path) -> tuple[MediaType, Path, int]:
-    """What the file is, a new empty temporary file for its stripped copy, and its size. Blocking."""
     os.makedirs(system_path(workdir), exist_ok=True)
     kind = _kind_of(source)
-    # Extended however short: the file's own name can be what passes the limit.
     handle, name = tempfile.mkstemp(dir=system_tree(workdir), suffix=".strip")
     os.close(handle)
     return kind, Path(plain_path(name)), stat_whole(source).st_size
 
 
 def _measure(path: Path) -> int:
-    """A stripped copy's size. Blocking."""
     return stat_whole(path).st_size
 
 
-#: Every format a swap can strip, and so send.
 STRIPPED = frozenset({*_PICTURE_STRIPS, *_MUXERS})
 
-#: The MIME types of the formats a swap never sends, because nothing here strips them. Empty, as
-#: every accepted format has a strip; kept, derived from the allowlist, so a format added to the
-#: allowlist without a strip is left out of every offer on the day it is added rather than sent
-#: carrying whatever it carries.
 NEVER_SENT_MIMES = frozenset(
     media.mime for media in ALLOWED_MEDIA if media.name not in STRIPPED
 ) - frozenset(media.mime for media in ALLOWED_MEDIA if media.name in STRIPPED)
 
 
 async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
-    """Strip `source` into a new temporary file under `workdir`. Raises `CannotStrip`.
-
-    One temporary file per file sent; the caller removes it once the file is done or failed.
-    """
     kind, destination, size = await asyncio.to_thread(_begin, source, workdir)
     try:
-        # Either strip holds its storage's place for the whole file, so on a share it leaves the
-        # streams a place of their own (`lanes.whole_file`): two strips at the same time on a
-        # two-place share would have every stream wait out both copies.
         if kind.name in _PICTURE_STRIPS:
             async with lanes.whole_file(source):
                 await lanes.read(source, partial(_strip_picture, source, destination, kind.name))
@@ -706,16 +545,13 @@ async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
                     )
             except media.FFmpegError as error:
                 raise CannotStrip("the stream copy failed") from error
-            # ffmpeg ends cleanly at its limit, so a copy that reached it is cut short.
+            # quirk: ffmpeg ends cleanly when it reaches its size limit, with the copy cut short
             if await asyncio.to_thread(_measure, destination) >= limit:
                 raise CannotStrip("this video unpacks to far more than its size")
         else:
             raise CannotStrip(
                 "Sift can't remove this file's GPS location without changing the file"
             )
-        # The kernel's word on what a place is, asked of the copy about to leave: the strip above
-        # keeps only what drawing needs, and this is the door every copy Sift sends goes through,
-        # so a place the strip ever came to keep is refused here rather than sent.
         if await asyncio.to_thread(_holds_a_place, destination):
             raise CannotStrip("a location is still in this file after its details were removed")
     except BaseException:
@@ -725,7 +561,6 @@ async def strip(source: Path, workdir: Path, *, settings: Settings) -> Path:
 
 
 def _holds_a_place(path: Path) -> bool:
-    """Whether the location door finds a place in `path`, or cannot read it well enough to say."""
     try:
         return places.places_in(path) > 0
     except places.CannotRemovePlaces:
@@ -733,13 +568,10 @@ def _holds_a_place(path: Path) -> bool:
 
 
 def _look(source: Path) -> tuple[bool, tuple[int, int]]:
-    """Whether `source` can be sent as it is (a file Sift sends, with no place in it), and its
-    stamp. Blocking; reads the file's ends and its tables, nothing else."""
     _kind_of(source)
     try:
         placed = places.places_in(source) > 0
     except places.CannotRemovePlaces:
-        # Not readable far enough to be sure: the strip decides, and refuses what it cannot clear.
         placed = True
     return not placed, _stamp(source)
 
@@ -750,9 +582,6 @@ def _stamp(path: Path) -> tuple[int, int]:
 
 
 async def _digest_original(source: Path, stamp: tuple[int, int]) -> str:
-    """An original's whole digest, read a block at a time through its storage's lane: a place is
-    held for one block and let go, so a send waiting on the same share is never behind a whole
-    file. Raises `Changed` when the file changed under the read."""
     hasher = blake3()
     size = stamp[0]
     for index in range(chunk_count(size)):
@@ -762,16 +591,12 @@ async def _digest_original(source: Path, stamp: tuple[int, int]) -> str:
 
 
 def read_original_chunk(path: Path, index: int, stamp: tuple[int, int]) -> bytes:
-    """One chunk of an original sent as it is, refused when the file is not the one measured.
-    Blocking."""
     if _stamp(path) != stamp:
         raise Changed("the file changed since it was measured for sending")
     return read_chunk(path, index, stamp[0])
 
 
 async def read_ready_chunk(ready: Prepared, index: int) -> bytes:
-    """One chunk of a file ready to send, through its storage's lane, the place let go before the
-    chunk goes anywhere. An original is checked against its stamp; a copy is this slice's own."""
     if ready.copy or ready.stamp is None:
         return await lanes.read(ready.path, partial(read_chunk, ready.path, index, ready.size))
     return await lanes.read(
@@ -780,9 +605,6 @@ async def read_ready_chunk(ready: Prepared, index: int) -> bytes:
 
 
 async def prepare(source: Path, workdir: Path, *, settings: Settings) -> Prepared:
-    """Make a file ready to send: LOOK at it first, and send it as it is when it carries no place
-    (no copy; its size and stamp read from the original), else strip it into a copy and measure
-    that. Nothing here reads a file whole. See the module docstring."""
     as_it_is, stamp = await lanes.read(source, partial(_look, source))
     if as_it_is:
         return Prepared(path=source, size=stamp[0], copy=False, stamp=stamp)
@@ -796,8 +618,6 @@ async def prepare(source: Path, workdir: Path, *, settings: Settings) -> Prepare
 
 
 async def with_digest(ready: Prepared) -> Prepared:
-    """`ready` with its whole digest, for a receiver that checks the whole before the first piece:
-    an original read a block at a time through its lane, a copy (this slice's own) read whole."""
     if ready.copy or ready.stamp is None:
         digest = await heard_digest(ready.path)
     else:
@@ -806,5 +626,4 @@ async def with_digest(ready: Prepared) -> Prepared:
 
 
 def strip_limit(size: int) -> int:
-    """The most a file offered at `size` bytes may arrive as, stripped."""
     return _strip_limit(size)

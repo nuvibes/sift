@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file is counted new by the probe that counts it as a file, and only where it was handed out as
-new; a scan and an import mark it, and every shape of a waiting probe is still found."""
 
 from __future__ import annotations
 

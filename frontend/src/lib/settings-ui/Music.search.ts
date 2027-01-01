@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Music pane's words, and what somebody can type to find what it adds. */
 import type { Searchable } from './search';
 
 export const COPY = {
-	/* The lookup task's row, drawn while the lookup is on. */
 	lookup: {
 		name: 'When Songs are looked up on AcoustID',
 		label: 'When Songs are looked up',
 		owed: (files: number) =>
 			`${files.toLocaleString()} ${files === 1 ? 'file has' : 'files have'} a music fingerprint but no Song yet.`,
-		/* Files AcoustID was asked about and did not know. Asked again only by Ask again below. */
 		notKnown: (files: number) =>
 			`AcoustID didn't recognize the Song in ${files.toLocaleString()} ${files === 1 ? 'file' : 'files'}.`,
-		/* Its presses are on Tasks, like every task's: this says where. */
 		runIn: 'Run the lookup in'
 	},
-	/* Asking AcoustID again about the files it did not know. */
 	again: {
 		name: 'Ask AcoustID again',
 		label: 'Ask AcoustID again',
@@ -58,7 +53,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.fingerprints.when.help,
 		keywords: 'music song track audio sound fingerprint chromaprint acoustid match schedule when'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.fingerprints.heading,
 		section: 'music',

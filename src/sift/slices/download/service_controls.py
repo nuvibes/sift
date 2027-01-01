@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The presses on one row: cancel, pause, resume, retry, hide, restore and promote."""
 
 from __future__ import annotations
 
@@ -24,12 +23,6 @@ from sift.slices.download.service_views import (
     _TERMINAL_LEDGER_STATES,
 )
 
-# Move a queued download to the front. The queue runs the lowest priority first, so this is the
-# smallest number the queue accepts rather than a flag of its own.
-#
-# It writes to the job table this file already reads from, which is a boundary worth naming out
-# loud: this slice owns its own jobs and nothing else's, and the WHERE clause says so: the type is
-# pinned, so this can only ever move a download.
 _PROMOTE = (
     "UPDATE jobs SET priority = ? WHERE type = 'download' AND state = 'queued'"
     " AND id = (SELECT job_id FROM downloads WHERE id = ?)"
@@ -37,27 +30,15 @@ _PROMOTE = (
 
 _JOB_FOR_DOWNLOAD = "SELECT job_id AS id FROM downloads WHERE id = ? AND job_id IS NOT NULL"
 
-#: Remove from the list. The row stays (it is what stops a re-pasted link being fetched twice)
-#: and only stops being drawn in the queue.
 _HIDE = "UPDATE downloads SET hidden_at = ? WHERE id = ?"
 
-#: And the undo of it. Only a row that IS put away, so the statement itself says whether there was
-#: anything to put back: the count of rows it changed is the answer, and a read first would be a
-#: second question with a moment in between for the answer to change.
 _RESTORE = "UPDATE downloads SET hidden_at = NULL WHERE id = ? AND hidden_at IS NOT NULL"
 
-#: What a row IS before it can be put away. A queued, running or blocked download is still
-#: happening, and a screen that made it disappear would leave something fetching with nowhere to
-#: watch it or stop it. The state read here is the LEDGER's; the job's blocked state is folded in
-#: by the caller, which is the one that has both.
 _STATE_OF_DOWNLOAD = "SELECT state FROM downloads WHERE id = ?"
 
 
 class DownloadControls(DownloadListing):
-    """What a person can do to one download from its row."""
-
     async def cancel(self, download_id: str, *, by: str) -> bool:
-        """Cancel a queued or running download: stop the job that runs it and mark the ledger row."""
         row = await self._db.fetch_one(_GET_DOWNLOAD, (download_id,))
         if row is None or row["state"] in _TERMINAL_LEDGER_STATES:
             return False
@@ -77,7 +58,6 @@ class DownloadControls(DownloadListing):
         return True
 
     async def hide(self, download_id: str) -> str | None:
-        """Take a settled download out of the list. Returns its ledger state when it refuses."""
         row = await self._db.fetch_one(_STATE_OF_DOWNLOAD, (download_id,))
         if row is None:
             return None
@@ -88,7 +68,6 @@ class DownloadControls(DownloadListing):
         return None
 
     async def pause(self, download_id: str, *, by: str) -> bool:
-        """Stop a download where it is, keeping what has arrived. False if it was not running."""
         row = await self._db.fetch_one(_GET_DOWNLOAD, (download_id,))
         if row is None or str(row["state"]) not in _PAUSABLE_LEDGER_STATES:
             return False
@@ -106,14 +85,10 @@ class DownloadControls(DownloadListing):
         return True
 
     async def resume(self, download_id: str, *, by: str) -> bool:
-        """Put a paused download back in the line. False if it was not paused."""
         row = await self._db.fetch_one(_GET_DOWNLOAD, (download_id,))
         if row is None:
             return False
         job = await self._db.fetch_one(_JOB_FOR_DOWNLOAD, (download_id,))
-        # Paused is what the row shows, and the row folds the job's state in: a job that paused
-        # itself, or one whose pause landed after the route had already moved on, is a paused row
-        # whose ledger word never changed, and its Resume must not answer "not paused".
         job_state = None
         if job is not None:
             found = await self._db.fetch_one(_JOB_STATE, (str(job["id"]),))
@@ -135,19 +110,12 @@ class DownloadControls(DownloadListing):
         return True
 
     async def restore(self, download_id: str) -> bool:
-        """Put a removed row back in the list. False if it was not one that had been removed."""
         async with telling(self._db, EVERY_ADMIN, About.DOWNLOADS) as connection:
             before = connection.total_changes
             await connection.execute(_RESTORE, (download_id,))
             return connection.total_changes != before
 
     async def promote(self, download_id: str) -> bool:
-        """Put a queued download at the front of the queue. False if it was not queued any more.
-
-        Only a queued one. A download that has started cannot be made to have started earlier, and
-        one that has finished has nowhere to be moved to, so this quietly does nothing rather than
-        appearing to reorder something that is not waiting.
-        """
         row = await self._db.fetch_one(_GET_DOWNLOAD, (download_id,))
         if row is None or row["state"] != "queued":
             return False
@@ -155,11 +123,6 @@ class DownloadControls(DownloadListing):
         return True
 
     async def retry(self, download_id: str) -> bool:
-        """Put a failed download back in the queue, as itself rather than as a second row.
-
-        The same row, for the reason fetching-anyway uses the same row: this is one link with one
-        history, and a second row would leave two records of it with two different endings.
-        """
         row = await self._db.fetch_one(_GET_DOWNLOAD, (download_id,))
         if row is None or row["state"] not in {"failed", "canceled", "quarantined"}:
             return False

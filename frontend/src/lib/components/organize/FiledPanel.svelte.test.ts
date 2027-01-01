@@ -1,10 +1,3 @@
-/*
- * What a pass filed under somebody without asking, as the record tab draws it.
- *
- * Every card must be the same size regardless of how much it says. The height is a stylesheet rule
- * that a document applying no styles cannot read; what can be asserted, and is what makes the rule
- * hold, is that a long list arrives folded and opens on a press.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -18,7 +11,6 @@ vi.mock('$lib/organize/organize.svelte', () => ({ decided: mocks.decided }));
 
 import FiledPanel from './FiledPanel.svelte';
 
-/** One folder filed under one person, as the wire sends it. */
 function folder(at: number, over: Record<string, unknown> = {}) {
 	return {
 		person_id: 'p-1',
@@ -59,12 +51,10 @@ async function draw(): Promise<void> {
 	flushSync();
 }
 
-/** The folder rows actually on screen. */
 function rows(): string[] {
 	return [...host.querySelectorAll('.path')].map((one) => one.textContent?.trim() ?? '');
 }
 
-/** The card's first press under its folders: Show N more while any are left, else Show fewer. */
 function toggle(): HTMLButtonElement | null {
 	return host.querySelector<HTMLButtonElement>('.show-more button');
 }
@@ -85,8 +75,6 @@ it('lists a first five folders, and the next few a press', async () => {
 });
 
 it('leaves a short list open, with no control at all', async () => {
-	// A toggle over four rows is a press that saves nothing, and a card that folds one thing and
-	// not the next reads as the fold meaning something.
 	mocks.filed.mockResolvedValue(Array.from({ length: 4 }, (_one, at) => folder(at)));
 
 	await draw();
@@ -96,7 +84,6 @@ it('leaves a short list open, with no control at all', async () => {
 });
 
 it('counts a file once where a folder and its own subfolder are both on the card', async () => {
-	// Each folder's count holds its subfolders' files: 596 and the 108 of them in the subfolder.
 	mocks.filed.mockResolvedValue([
 		folder(1, { files: 596, person_files: 596 }),
 		folder(2, { files: 108, person_files: 596, path: 'Pictures/Beach 1/Beach 2' })
@@ -111,8 +98,6 @@ it('counts a file once where a folder and its own subfolder are both on the card
 });
 
 it('says the folders and the files a person was filed for', async () => {
-	/* The card's own line, which is what the folded rows leave somebody with, so it has to be
-	   about the WHOLE group rather than about what is showing. */
 	mocks.filed.mockResolvedValue(
 		Array.from({ length: 6 }, (_one, at) => folder(at, { person_files: 18 }))
 	);
@@ -132,11 +117,6 @@ it('counts no folder where there is one, since the row under it names it', async
 	expect(tally).not.toContain('folder');
 });
 
-/*
- * The count on each row opens those files: the person's own page, filtered by two ordinary query
- * fields its Files grid reads out of the address, the folder and what a folder-name reading wrote.
- * See `filedHref`.
- */
 it("links each row's count to the person's page, narrowed to that folder's filings", async () => {
 	mocks.filed.mockResolvedValue([folder(1, { files: 7007 })]);
 
@@ -163,8 +143,6 @@ it('names a library folder itself by its own name, since its path is empty', asy
 	expect(href.searchParams.get('in')).toBe('Library One');
 });
 
-/* The portrait's address names the chosen moment, so the server may let the browser keep it
-   (`kernel/covers.py names_its_cover`). Without the moment it is re-checked on every visit. */
 it("addresses the portrait by the person's chosen moment", async () => {
 	mocks.filed.mockResolvedValue([
 		folder(1, { cover_asset_id: 'a1', cover_at_ms: 900, art: 'stamp' })
@@ -175,10 +153,6 @@ it("addresses the portrait by the person's chosen moment", async () => {
 	);
 });
 
-/*
- * Take back on a row: the folder and the person it was added to go to the server, and the toast
- * says what came off with the record's Undo. Every row has one, however old its folder is.
- */
 it("takes a row's folder back from its person and offers the Undo", async () => {
 	mocks.filed.mockResolvedValue([folder(1), folder(2)]);
 	mocks.takeBack.mockResolvedValue({ files: 3, decision_id: 'd-1' });

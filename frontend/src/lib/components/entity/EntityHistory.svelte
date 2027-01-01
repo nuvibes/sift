@@ -1,12 +1,5 @@
 <script lang="ts">
-	/*
-	 * One thing's History tab, in the frame every screen uses: the identity and the tab strip in
-	 * the header, a search of the whole thread on the tab line, the thread newest first a page at
-	 * a time, and the app's pager in the foot, as App History has. A search and a turn of the page
-	 * are asked of the server; an answer for a subject left behind is dropped.
-	 * NOT ON THE GALLERY: it fetches on mount, so an entry would draw whatever the running library
-	 * held; HistoryList, HistoryRow, Empty and Problem are there.
-	 */
+	/* NOT ON THE GALLERY: it fetches on mount, so an entry would draw whatever the running library held; HistoryList, HistoryRow, Empty and Problem are there. */
 	import { untrack, type Snippet } from 'svelte';
 	import { HistoryList, Loading, Problem, RowSkeleton, type Crumb } from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
@@ -32,24 +25,17 @@
 	import { rereadOnHistoryChange } from '$lib/library/changes.svelte';
 
 	interface Props {
-		/** What kind of thing this is the history of; decides the address and the words. */
 		subject: 'person' | 'site' | 'tag' | 'collection' | 'photo_set' | 'song';
 		id: string;
-		/** What the thing is called, for the words around its thread. */
 		name?: string;
-		/** What is waiting on this thing, in a column beside the thread (under it when narrow). */
 		waiting?: Snippet;
-		/** The way here, for the frame. */
 		crumbs?: Crumb[];
-		/** Who or what this is, above the tab row, as every other tab of the page draws it. */
 		identity?: Snippet;
-		/** The page's tab strip, which is this tab's heading row. */
 		tabs?: Snippet;
 	}
 
 	let { subject, id, name, waiting, crumbs, identity, tabs }: Props = $props();
 
-	/** How each kind's thread is read. */
 	const READS: Record<Props['subject'], (id: string, ask: HistoryAsk) => Promise<HistoryPage>> = {
 		person: historyOfPerson,
 		site: historyOfSite,
@@ -59,7 +45,6 @@
 		song: historyOfSong
 	};
 
-	/* The pages whose lines page their files: what was added, taken off or downloaded from them. */
 	const pressFiles = $derived.by(() => {
 		const on = subject;
 		if (on === 'tag') return undefined;
@@ -67,31 +52,23 @@
 			(await pressFilesOn(on, id, eventId, offset)).items;
 	});
 
-	/** A page of lines, the same as App History's. */
 	const PAGE = 50;
 
-	/* null is not asked yet; an empty list is asked with nothing recorded. One page, newest first,
-	   of `total` lines in all, or of those the search found. */
 	let events = $state<HistoryEvent[] | null>(null);
 	let total = $state(0);
 	let offset = $state(0);
-	/** What is typed in the box, and what was last asked of the server. */
 	let term = $state('');
 	let words = $state('');
 	let failed = $state(false);
 	let failure: unknown = $state(null);
-	/** The event whose undo is in flight, so only its row spins. */
 	let undoing = $state<string | null>(null);
 
-	/** Which thing an answer belongs to. Compared after the await, never before the ask. */
 	function whose(subject: Props['subject'], id: string): string {
 		return `${subject}:${id}`;
 	}
 
-	/** `quietly` keeps the thread up during a re-read after a decision. */
 	async function read(quietly = false) {
 		const wanted = whose(subject, id);
-		// Cleared before asking, or the last subject's events sit under this one's name.
 		if (!quietly) {
 			events = null;
 			failed = false;
@@ -99,26 +76,21 @@
 		try {
 			const what = await READS[subject](id, { offset, limit: PAGE, q: words || undefined });
 			if (whose(subject, id) === wanted) {
-				// The server keeps a thread oldest first; a paged list reads from its newest.
 				events = what.items.toReversed();
 				total = what.total;
 				failed = false;
-				// The page asked for has emptied (an undo, a narrower search): the last one that holds any.
 				if (events.length === 0 && total > 0) void turnTo(Math.floor((total - 1) / PAGE) * PAGE);
 			}
 		} catch (error) {
-			// Only a failure for the subject on screen is shown.
 			if (whose(subject, id) === wanted) [failed, failure] = [true, error];
 		}
 	}
 
-	/** Another page of the same thread, the one on screen staying up until it lands. */
 	async function turnTo(to: number) {
 		offset = Math.max(0, to);
 		await read(true);
 	}
 
-	/** A search of the whole thread, from its first page. */
 	function search(typed: string) {
 		if (typed === words) return;
 		words = typed;
@@ -126,7 +98,6 @@
 		void read(true);
 	}
 
-	// Once per subject: what the read itself looks at (the lines held) must not ask again.
 	$effect(() => {
 		if (id && subject)
 			untrack(() => {
@@ -136,14 +107,10 @@
 			});
 	});
 
-	/* Read again quietly whenever a write may have moved what it records, here or elsewhere. */
 	rereadOnHistoryChange(() => {
 		if (id) void read(true);
 	});
 
-	/*
-	 * Take one event back through whichever door recorded it; a row with no door draws no button.
-	 */
 	async function undoEvent(event: HistoryEvent) {
 		const door = event.undo;
 		if (!door || undoing) return;
@@ -152,7 +119,6 @@
 			toasts.show(await undoAt(door, event));
 			await read(true);
 		} catch (error) {
-			// The server's own sentence where it wrote one, as for a name another thing holds now.
 			const said = error instanceof ApiError && error.said ? error.message : null;
 			toasts.show(said ?? "Sift couldn't undo that change", { tone: 'error', failure: error });
 		} finally {
@@ -194,9 +160,6 @@
 					/>
 				{/if}
 			</div>
-			<!--
-			What is waiting, in its own column outside the three states: a failed read hides nothing.
-			-->
 
 			{#if waiting}
 				<div class="beside">{@render waiting()}</div>
@@ -222,19 +185,13 @@
 </PageFrame>
 
 <style>
-	/* Two columns folding to one below about 1,000px: auto-fit with half the measure as the
-	   minimum, and min(100%, ...) for a phone. */
 	.entity-history {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--page-measure) / 2)), 1fr));
 		gap: var(--space-5);
-		/* Each column as tall as its own content. */
 		align-items: start;
 	}
 
-	/*
-	 * The measure on the columns, since 1fr has no maximum; min 0 so a long line cannot widen it.
-	 */
 	.thread,
 	.beside {
 		min-inline-size: 0;

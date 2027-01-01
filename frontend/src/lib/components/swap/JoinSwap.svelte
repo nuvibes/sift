@@ -1,32 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: its Join dials another device through a real tunnel. The gallery draws the steps a session hands over instead (`a-swap-step-by-step`). */
-	/*
-	 * Join a swap: paste the token they sent, and choose where what arrives is put.
-	 *
-	 * The box is the Downloads screen's paste box in shape (a two-line box and one button at its
-	 * foot) because a token is pasted the way a link is. It is read as ONE string: a chat window
-	 * that wrapped it, a space where a hyphen was, a trailing newline all come out (`tokenFrom`).
-	 *
-	 * The folder is chosen from the same list the Downloads screen's "Download folder" offers, less its
-	 * default row: a swap has no default, and a received file with nowhere to land is refused
-	 * before anything is dialled rather than after it has crossed. Under the folder, the sentence
-	 * that says where in it things land: one Swap folder for the whole swap, split by People and
-	 * Sites.
-	 *
-	 * And the tunnel this side dials through, chosen here in the open (`SwapTunnelChooser`), the one
-	 * chosen last time offered first. A join never goes out through a route nobody chose for it.
-	 *
-	 * A refusal is said under the part of the form it is about, where the fix is: a token that does
-	 * not read under the token, a missing folder under the folder, and a tunnel on the host's own
-	 * VPN server under the Tunnel chooser (the route names the part in `ApiError.field`). One that
-	 * is about no part (the keys locked, a fault) is said over Join.
-	 *
-	 * ## Under Exchange
-	 *
-	 * The same form, the same join: pasting a token is one path whichever door it came through. With
-	 * `exchange` the panel is called Exchange and says the rest, that what to send them is chosen once
-	 * the code is compared. Whether the swap goes both ways is the token-holder's, said in the hello.
-	 */
+	/* NOT ON THE GALLERY: its Join dials another device through a real tunnel. */
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -56,15 +29,11 @@
 
 	interface Props {
 		onjoined: (sessionId: string) => void;
-		/** Pasted under Exchange: the panel says so, and what to expect once the code matches. */
 		exchange?: boolean;
-		/** In a panel of its own (the Swap page), or bare inside something that already frames it
-		 *  (swap mode's drawer, under Receive). */
 		framed?: boolean;
 	}
 
 	let { onjoined, framed = true, exchange = false }: Props = $props();
-	/* What this form joins, in its words: under Exchange, every sentence says exchange. */
 	const noun = $derived(exchange ? 'exchange' : 'Swap');
 
 	let token = $state('');
@@ -72,9 +41,7 @@
 	let tunnelId = $state('');
 	let tunnels = $state<SwapTunnel[] | null>(null);
 	const noTunnel = $derived(tunnels !== null && tunnels.length === 0);
-	/** The parts of the form a refusal is said under; null for one about no part. */
 	type Part = 'token' | 'folder' | 'tunnel';
-	/** The route's names for them: the join's own body fields. */
 	const PART_OF_FIELD: Record<string, Part> = {
 		token: 'token',
 		dest_folder_id: 'folder',
@@ -83,11 +50,8 @@
 	let problem = $state<{ part: Part | null; words: string } | undefined>(undefined);
 	const saidUnder = (part: Part | null) => (problem?.part === part ? problem.words : undefined);
 	let busy = $state(false);
-	/** The token Join last refused: how long it is good for is not said beside the refusal. */
 	let refusedToken = $state<string | null>(null);
 
-	/* Who the token is from and how long it is good for, read without dialling once the pasting
-	   settles; a token that does not read says nothing here, and Join says why. */
 	const READ_AFTER_MS = 400;
 	let from = $state<TokenRead | null>(null);
 	let reads = 0;
@@ -115,7 +79,6 @@
 			: null
 	);
 
-	/* What the joining side needs, said where its tunnel is chosen. */
 	const JOINS_THROUGH =
 		'You can use any working tunnel to join, including one from a free VPN plan. Only the person who starts the Swap needs port forwarding.';
 
@@ -126,7 +89,6 @@
 	const folders = $derived(destinations.placed);
 	const folderName = $derived(folders.find((one) => one.value === folderId)?.label ?? null);
 
-	/* A phone has no Ctrl + V, and a hold on the box is a menu away from the Paste it offers. */
 	const canPaste = $derived(phoneWidth.yes && canReadClipboard());
 	async function pasteToken(): Promise<void> {
 		const { text } = await readClipboard();
@@ -156,7 +118,6 @@
 		try {
 			const joinedId = (await joinSwap(token, folderId, tunnelId)).session_id;
 			if (from) rememberHost(joinedId, deviceWords(from.device_name, from.device_id));
-			// A token joins one swap: the box is emptied, so the next Join starts from a new one.
 			token = '';
 			from = null;
 			onjoined(joinedId);
@@ -288,7 +249,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* A field's error, as `Field` draws one. */
 	.error {
 		margin: 0;
 		font: var(--text-body-sm);
@@ -306,7 +266,6 @@
 		justify-content: flex-end;
 	}
 
-	/* No tunnels: the sentence says so, and an empty chooser would say it twice. */
 	.gone {
 		display: none;
 	}

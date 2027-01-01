@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Settings > User Management > What guests can do: the install's rules for every guest, beside
-	 * the guests they apply to. An admin's section, as every row here is an admin's setting. */
 	import { onMount } from 'svelte';
 	import { showSettingsSection } from '$lib/settings-ui/settings-view';
 	import ActionRow from './ActionRow.svelte';
@@ -9,14 +7,11 @@
 	import { SettingsPanel } from './panel.svelte';
 	import { GUEST_RULES } from './Users.search';
 
-	/* Whether a guest may change their own sign-in, for a guest several people share. */
 	const GUESTS_CHANGE_KEY = 'guests.can_change_sign_in';
-	/* Whether a guest may save a copy of what is shared with them. */
 	const GUESTS_MAY_SAVE_KEY = 'guests.can_save_to_device';
 
 	const declarations = new SettingsPanel();
 
-	/* It reads again by itself when a rule changes in another window or by another admin. */
 	onMount(() => void declarations.load());
 </script>
 
@@ -31,7 +26,6 @@
 			/>
 		{/if}
 	{/each}
-	<!-- A door to App History, drawn as every door on a pane is: the bordered press. -->
 	<ActionRow
 		id="users.saved"
 		label={GUEST_RULES.saved.label}

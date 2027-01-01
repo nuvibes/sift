@@ -1,5 +1,3 @@
-/* The two questions asked before a backend exists, and what each answer does. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -36,7 +34,6 @@ describe('suggestedDataLocation', () => {
 		expect(suggestedDataLocation().dataDir.endsWith(path.join('Local', 'Sift', 'data'))).toBe(true);
 	});
 
-	/* Beside it rather than inside it. */
 	it('keeps the cache beside the data rather than inside it', () => {
 		const { dataDir, cacheDir } = suggestedDataLocation();
 		expect(path.dirname(cacheDir)).toBe(path.dirname(dataDir));
@@ -53,7 +50,6 @@ describe('pickDataLocation', () => {
 		});
 	});
 
-	/* Cancelling is not the same as agreeing to the default. */
 	it('treats a cancelled picker as no answer at all', async () => {
 		folderAnswers.push(null);
 		expect(await pickDataLocation()).toBeNull();
@@ -69,7 +65,6 @@ describe('firstRunRoute', () => {
 		expect(firstRunRoute({ ...load(), mode: 'standalone' })).toBe('/library-location');
 	});
 
-	/* Client mode has no local library to place, so there is no second question. */
 	it('has nothing more to ask in client mode', () => {
 		expect(firstRunRoute({ ...load(), mode: 'client' })).toBeNull();
 	});
@@ -78,8 +73,6 @@ describe('firstRunRoute', () => {
 		expect(firstRunRoute({ ...load(), mode: 'standalone', dataDir: 'D:\\d' })).toBeNull();
 	});
 
-	/* The two have to agree in both directions: a route means there is a question, and no route
-	 * means there is not. */
 	it('answers a route exactly when first run is not finished', () => {
 		const settings = [
 			load(),
@@ -107,7 +100,6 @@ describe('assertWritable', () => {
 		expect(fs.existsSync(where)).toBe(true);
 	});
 
-	/* A path that cannot be a folder because a FILE is already sitting on the name. */
 	it('names the folder it could not write to', () => {
 		const blocked = path.join(profile, 'in-the-way');
 		fs.writeFileSync(blocked, 'not a folder', 'utf8');
@@ -131,7 +123,6 @@ describe('offeredDataLocation', () => {
 		expect(offered.locations).toEqual(suggestedDataLocation());
 	});
 
-	/* A library in the default folder with no record of it. */
 	it('offers a library already in the default folder as the library it is', async () => {
 		const { dataDir } = suggestedDataLocation();
 		fs.mkdirSync(dataDir, { recursive: true });
@@ -172,8 +163,6 @@ describe('needsFirstRun', () => {
 		expect(needsFirstRun({ ...load(), mode: 'standalone' })).toBe(true);
 	});
 
-	/* Client mode never needs a data folder (there is no local backend to give one to), so
-	 * asking for one would be asking a question with no consequence. */
 	it('is false for client mode with no data folder', () => {
 		expect(needsFirstRun({ ...load(), mode: 'client' })).toBe(false);
 	});

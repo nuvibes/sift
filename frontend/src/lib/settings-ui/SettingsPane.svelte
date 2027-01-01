@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Which section is showing, and whether a sub-page is open over it. */
 	import { Empty } from '$lib/components/common';
 	import { session } from '$lib/shell/session.svelte';
 	import JobsScreen from '$lib/jobs/JobsScreen.svelte';
@@ -35,32 +34,23 @@
 
 	let { section }: { section: string } = $props();
 
-	/* A retired address renders what inherited its work. */
 	const showing = $derived(settledSection(section));
 
-	/* Whether this account may open the section at all, from the one list that says so. */
 	const mayOpen = $derived(
 		SETTINGS_SECTIONS.some((one) => one.id === showing && (!one.admin || session.isAdmin))
 	);
 
-	/* The declaration the title is drawn from: the list's own words and icon for this section. */
 	const here = $derived(sectionFor(section));
 
-	/* Every settings path on this pane starts with the section's name, the one the list draws. */
 	sectionPlace(() => here?.label ?? labelFor(section));
 
-	/* Leaving a section closes whatever was open over it. */
 	$effect(() => {
 		void showing;
 		drilldown.close();
 	});
 </script>
 
-<!-- Who may see a section is decided ONCE, by the declaration, and read here. -->
-<!--
-	The TITLE is drawn here, for every section, from the section's declaration: no pane writes one.
-	DRESSED BY: .section-stack (SectionHeading reads it; it draws nothing itself)
--->
+<!-- DRESSED BY: .section-stack (SectionHeading reads it; it draws nothing itself) -->
 <div
 	class="section-body section-stack"
 	class:away={drilldown.title !== null}
@@ -68,20 +58,12 @@
 	data-layout={mayOpen ? here?.layout : undefined}
 >
 	{#if !mayOpen}
-		<!-- A pane this account may not open, reached by a panel rather than by its address (the
-		     address sends a guest to their own first section). One sentence, never a blank pane. -->
 		<Empty scope="page" icon="lock" title={labelFor(section)}>
 			Only admins can open this page.
 		</Empty>
 	{:else}
 		<SettingsTitle label={here?.label ?? labelFor(section)} icon={here?.icon} />
-		<!-- No `schedule`, `jobs`, `importing`, `logs`, `ledger`, `theater` or `about` branch: those addresses are retired, `showing` is
-		     already the section that inherited each (see `MOVED_TO`), and a branch for one could
-		     never run. -->
 		{#if showing === 'library'}
-			<!-- Neither of these is a way of looking at a library, so neither has a rail slot:
-			     one says where the files are kept, the other says what the machine is busy
-			     with. -->
 			<LibraryScreen />
 		{:else if showing === 'tasks'}
 			<JobsScreen />
@@ -132,7 +114,6 @@
 		{:else if showing === 'general'}
 			<General />
 		{:else}
-			<!-- A declared section with no pane yet. -->
 			<Empty scope="block">This page doesn't have any settings yet.</Empty>
 		{/if}
 	{/if}
@@ -141,20 +122,15 @@
 <DrilldownPage behind={labelFor(section)} />
 
 <style>
-	/* Hidden, not unmounted. */
-	/* Not `.pane`: the shell's scrolling section already is one, and an e2e locator needs one match. */
 	.section-body.away {
 		display: none;
 	}
 
-	/* One column of rows at every width, in the middle of the pane; only a `table` takes it whole. */
 	:global(:is(.section-body, .sub-page):not([data-layout='table'])) {
 		max-inline-size: var(--settings-measure);
 		margin-inline: auto;
 	}
 
-	/* Reading has a maximum measure, and a pane's prose takes the row help's: the lede under the
-	 * title, a group's note, a foot line. */
 	:global(:where(.section-body, .sub-page) p) {
 		max-inline-size: var(--reading-measure);
 	}

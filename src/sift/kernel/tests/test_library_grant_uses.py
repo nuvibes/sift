@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A granted folder follows what uses it.
-
-A grant is made when a folder is chosen for a use (a library, the backup folder) and given back when
-the last use lets go, so nobody keeps the list of granted folders by hand. What matters here is the
-safe side: a grant something still uses is never given back.
-"""
 
 from __future__ import annotations
 
@@ -13,9 +7,6 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-# For its side effect: registering the table the ledger is written to, so this test's database
-# has it. Removing a library records the removal, and a kernel process that has never imported
-# the workbench slice genuinely does not have that table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import LibraryStore, RootOverlap
 from sift.kernel.content import library as library_module
@@ -40,8 +31,6 @@ async def test_removing_a_library_gives_its_folder_back(
 async def test_a_give_back_that_fails_keeps_the_grant_and_the_removal_still_stands(
     library_store: LibraryStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The library is already gone when its folder is given back, so a failure there keeps a
-    grant (the safe side) and is logged, never reported as a removal that failed."""
     uncached_log(monkeypatch, library_module)
     media = tmp_path / "media"
     media.mkdir()

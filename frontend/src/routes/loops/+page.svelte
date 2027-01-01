@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Loops: every stretch somebody marked, drawn by the same grid Browse and Favorites are. */
 	import { untrack } from 'svelte';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
@@ -27,22 +26,16 @@
 	import { LOOP_WORDS, WallWords, wordsIn } from '$lib/components/shell/wall-words';
 	import { momentary } from '$lib/tips/greyed';
 
-	/* Whether the bar is filtering this wall, which decides what an empty one says. */
 	const FILTERING: ReadonlySet<string> = new Set<string>(['q', ...FIELDS]);
 	const narrowed = $derived([...page.url.searchParams.keys()].some((name) => FILTERING.has(name)));
 
-	/* The search box: the marks whose OWN name holds the words, asked of `/loops` as `called`. */
 	const CALLED = LOOP_WORDS;
 	let term = $state('');
 	const called = $derived(wordsIn(page.url, CALLED));
 	const words = new WallWords(CALLED);
-	/* The words the wall asks by: what was last typed and settled, or what the address brought;
-	   the address is written too, so Back and a link carry the same words. */
 	let settled = $state(wordsIn(page.url, CALLED));
 	const asking = $derived<Record<string, string>>(settled ? { called: settled } : {});
 
-	/* Words arriving any other way (Back, a link) are put in the box; the box's own write is not
-	   handed back to somebody still typing. */
 	$effect(() => {
 		const arrived = called;
 		untrack(() => {
@@ -52,17 +45,8 @@
 		});
 	});
 
-	/* What this list can and cannot do, said out loud rather than discovered. */
-
-	/* The verbs a mark does not offer. */
 	const NOT_HERE = ['delete', 'move', 'compress', 'edit', 'tag'] as const;
 
-	/* Tagging is left out of the shared verbs and offered below instead, and that is the one
-	 * place this wall deliberately disagrees with every other. */
-
-	/* Naming a mark. A form above the wall rather than a dialog, which is where the Collections
-	 * and Photo Sets walls put the same thing: choosing the row from its own menu fills the box,
-	 * and Save writes it. */
 	let naming = $state<{ id: string; was: string } | null>(null);
 	let named = $state('');
 	let busy = $state(false);
@@ -72,16 +56,12 @@
 		named = was;
 	}
 
-	/* Tagging the mark. */
 	let tagging = $state<{
 		id: string;
 		label: string;
 		on: readonly { id: string; name: string }[];
 	} | null>(null);
 
-	/* The shared sheet offers what the tag store holds, and the store is loaded by whoever needs
-	   it. */
-	/* `loaded` is the dependency; `loading` is checked inside `untrack` and is not one. */
 	$effect(() => {
 		const stale = !tagStore.loaded;
 		untrack(() => {
@@ -89,7 +69,6 @@
 		});
 	});
 
-	/* Deleting loops, as a VERB rather than a menu row. */
 	function forgetVerbs(ids: string[], grid: { forget: (id: string) => void }) {
 		return [
 			{
@@ -102,8 +81,6 @@
 		];
 	}
 
-	/* Read off the ROW, not fetched. The wall already carries every mark's tags (see `GridItem`),
-	   so opening this sheet costs nothing and cannot show a different answer from the tile. */
 	function tagTheMark(item: GridItem) {
 		tagging = {
 			id: item.id,
@@ -112,18 +89,12 @@
 		};
 	}
 
-	/* Everything not already on this mark, which is what the shared sheet expects: it offers a
-	   list to tick, and offering a tag the mark already carries is a row that does nothing. */
 	const offerable = $derived(
 		tagStore.items
 			.filter((tag) => !(tagging?.on ?? []).some((on) => on.id === tag.id))
 			.map((tag) => pickRow('tag', tag))
 	);
 
-	/* One request per tag, because that is the shape the endpoint has: it takes one tag and says
-	   whether it goes on or comes off. */
-	/* Cleared when the sheet closes, whichever way it was closed: the button, Escape or a click
-	   beside it. */
 	function closeTagging(next: boolean) {
 		if (!next) tagging = null;
 	}
@@ -133,15 +104,12 @@
 			for (const tag of chosen) {
 				await api.post<Tag[]>(`/loops/${mark.id}/tags`, { body: { tag_id: tag.id, add: true } });
 			}
-			// The tile draws the mark's tags, so the wall re-reads rather than being patched: the
-			// same signal a rename sends.
 			libraryChanges.changed();
 		} catch (error) {
 			toasts.show("Sift couldn't add those Tags", { tone: 'error', failure: error });
 		}
 	}
 
-	/* Turning an older mark into the clip it should have been. */
 	async function cutTheMark(item: GridItem) {
 		const asset = item.asset_id;
 		const from = item.start_ms ?? 0;
@@ -162,8 +130,6 @@
 			await api.put(`/loops/${wanted.id}`, { body: { name: named.trim() || null } });
 			naming = null;
 			named = '';
-			// The row on screen is the server's answer to a question this screen no longer holds, so
-			// the wall re-reads rather than being patched: the same signal a share or a hide sends.
 			libraryChanges.changed();
 		} catch (error) {
 			toasts.show("Sift couldn't rename that loop", { tone: 'error', failure: error });
@@ -193,8 +159,6 @@
 	pinnable
 >
 	{#snippet tools()}
-		<!-- The box every wall wears, with no Add: a loop is cut in the player from a playing
-		     video, so there is nothing an Add could open. -->
 		<WallControls
 			noun="Loop"
 			plural="Loops"
@@ -225,18 +189,8 @@
 		{/if}
 	{/snippet}
 
-	<!--
-		Says what a loop IS (a clip of its own), does not pretend the older marks are the same thing,
-		and says where the way out of being one is.
-	-->
-
-	<!-- The one thing that acts on the MARK rather than on the video. -->
-	<!-- The loop's own rows, one part of the menu each, in the menu's order: file it, keep a copy,
-	     change it. Three kinds of act, so three groups rather than one run of mixed rows. -->
 	{#snippet menuExtra(item, grid)}
 		{#if session.isAdmin}
-			<!-- The MARK, not the video. Named so the row says which, because the shared Tag verb on
-			     every other wall means the file and somebody has learned that word here too. -->
 			<ContextMenuGroup>
 				<ContextMenuItem
 					label="Tag this Loop"
@@ -246,8 +200,6 @@
 			</ContextMenuGroup>
 		{/if}
 		{#if item.whole === false}
-			<!-- Only on a mark of a stretch. A row that already IS its file would be cutting a clip
-			     out of a clip, which is a second identical file and a second identical row. -->
 			<ContextMenuGroup>
 				<ContextMenuItem
 					label="Save as a clip"
@@ -263,13 +215,9 @@
 				onselect={() => rename(item.id, item.name ?? '')}
 			/>
 		</ContextMenuGroup>
-		<!-- Deleting a loop is not here: it is a verb, so the bar and this menu draw it from one
-		     definition, below these rows, and a selection can be deleted in one press. See
-		     `forgetVerbs`. -->
 	{/snippet}
 </AssetGrid>
 
-<!-- The tags on one mark, in the sheet every other Tag verb opens. -->
 {#if tagging}
 	{@const mark = tagging}
 	<PickDialog
@@ -289,7 +237,6 @@
 {/if}
 
 <style>
-	/* The rename box, and nothing else. Everything about the wall belongs to the grid. */
 	form {
 		display: flex;
 		flex-wrap: wrap;

@@ -1,5 +1,3 @@
-/* One chain of look-alike files: each file opened among the rest, one kept and the others deleted,
- * and a file the vault holds. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { api, ApiError } from '$lib/api/client';
@@ -45,7 +43,6 @@ const file = (id: string, over: object = {}) => ({
 });
 
 let drawn: Record<string, unknown> | null = null;
-/** The files of the chain as the server holds it, and every delete it was sent. */
 let files: ReturnType<typeof file>[];
 let deleted: unknown[];
 let shown: string[];

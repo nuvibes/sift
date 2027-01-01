@@ -1,22 +1,11 @@
 name: docs
 
-# The docs site (docs-site/), on every push and pull request: its generated pages diffed against
-# what they describe, its gates (scripts/check_docs.py: Vale, the settings paths, the links and
-# their headings, a page for every rail destination and settings pane, the menu labels a page still
-# owes, the copy rules over the pages and the copy in code), then the build. A push to main hands
-# the build to GitHub Pages when the repository is public and its Pages site is published from a
-# workflow; anywhere else the build and its checks run all the same and the deploy is skipped with
-# a notice.
-#
-# Actions are pinned to commit SHAs, not tags, as in quick.yml; the comment names the tag.
-
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
-# Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
 
 defaults:
@@ -28,7 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The version and digest scripts/check_docs.py and the pre-commit hook expect.
   VALE_VERSION: "3.24.0"
   VALE_SHA256: "867534ddb678abca7f214bc4706ead0922bd5252ffe8035fc227013f66c8b214"
 
@@ -49,7 +37,6 @@ jobs:
       - uses: ./.github/actions/node
         with:
           workspace: docs-site
-      # The copy rules read the client's copy with its own parsers (frontend/scripts/copy_dump.js).
       - uses: ./.github/actions/node
         with:
           workspace: frontend
@@ -74,9 +61,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: npm run build
 
-      # The Pages site answers only once it is published, and only a site published from a workflow
-      # takes a deployment from one; asked here, so a push never fails for want of either. A run
-      # started by hand on main deploys too; a pull request only builds.
+      # quirk: GitHub Pages takes a deployment from a workflow only on a site that is published from one
       - name: Whether Pages takes this build
         id: pages
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Everything a task's row can do, behind its dots: its presses, when it runs, part of it, its
-	 * dry run and its settings. */
 	import { ContextMenuGroup, ContextMenuItem } from '$lib/components/common';
 	import NarrowBox from '$lib/components/common/NarrowBox.svelte';
 	import { COPY as WORDS } from '$lib/settings-ui/ScheduledTasks.search';
@@ -26,7 +24,6 @@
 	const task = $derived(row.task);
 	const setOn = $derived(task ? SET_ON[task.id] : undefined);
 
-	/** Each answer explained in the menu, by the server's value for it. */
 	const NOTES: Readonly<Record<string, string>> = WORDS.when.notes;
 
 	async function choose(value: string): Promise<void> {
@@ -38,14 +35,12 @@
 		}
 	}
 
-	/* What is ticked: some of the task's parts, some library folders. */
 	let ticked = $state<string[]>([]);
 	let tickedFolders = $state<string[]>([]);
 	const folders = $derived(task?.locations ? (taskList.view?.folders ?? []) : []);
 	const choices = $derived((task?.parts.length ?? 0) > 0 || folders.length > 0);
 	const anyTicked = $derived(ticked.length > 0 || tickedFolders.length > 0);
 
-	/* What is typed in the box, and the parts and folders it leaves. */
 	let narrowed = $state('');
 	const needle = $derived(narrowed.trim().toLocaleLowerCase());
 	const matching = <T extends { label: string }>(list: readonly T[]): T[] =>
@@ -53,8 +48,6 @@
 	const shownParts = $derived(matching(task?.parts ?? []));
 	const shownFolders = $derived(matching(folders));
 
-	/* Keys the menu walks its rows with pass through the box; every other key is typing, which
-	   the menu's own type-to-find would otherwise take as a jump to a row. */
 	const WALKS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab']);
 	function typing(event: KeyboardEvent): void {
 		if (!WALKS.has(event.key)) event.stopPropagation();
@@ -63,13 +56,11 @@
 	const flip = (list: string[], key: string): string[] =>
 		list.includes(key) ? list.filter((one) => one !== key) : [...list, key];
 
-	/* The ticked part, as the run route takes it: an untouched group is all of it. */
 	const only = (): Only => ({
 		...(ticked.length ? { parts: ticked } : {}),
 		...(tickedFolders.length ? { locations: tickedFolders } : {})
 	});
 
-	/* A stage's settings are on a page of their own. */
 	const editable = $derived(['scan', 'generate', 'identify'].includes(row.id));
 </script>
 
@@ -199,7 +190,6 @@
 {/if}
 
 <style>
-	/* The box over the parts, at the rows' inset with the gap a menu group keeps. */
 	.narrowing {
 		padding: var(--space-1);
 	}

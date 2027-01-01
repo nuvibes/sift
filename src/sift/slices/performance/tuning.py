@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each model reads best at on this machine, measured and kept (`kernel.ml.tuned`).
-
-For a pass's models on its card: how many pictures go in one run, each size timed through the
-feature's own model process (the hand-over to it included) on picture-like inputs, the sizes
-interleaved round after round by the measuring core (`choosing`), a larger size taken only where
-its gain is past the spread of both. On DirectML, from how many rows a short group is padded up.
-With Automatic: whether the card or the processor reads one file's runs quicker, each model as
-often as a real file asks for it. A card whose answers differ from the processor's beyond the
-model's tolerance is never chosen for that feature, and a size whose answers differ never chosen.
-
-Nothing proven, nothing changes: a busy machine or a run out of time keeps what was kept.
-"""
 
 from __future__ import annotations
 
@@ -58,50 +46,33 @@ from sift.slices.performance.tuning_answers import (
 
 log = get_logger(__name__)
 
-#: The group sizes a card is tried at, smallest first.
 GROUP_SIZES = (1, 2, 4, 8, 16, 32)
-#: The least a reading lasts: a shorter one is mostly the clock and the scheduler.
 READING_SECONDS = 0.3
-#: A guard against a hang, not a length: a step ends when its answer is proven, or when more
-#: readings cannot change which setting is within 5% of the best (`choosing.choose`).
 SIZE_SECONDS = 600.0
 DEVICE_SECONDS = 600.0
-#: The longest the steps wait for the device to be quiet before one; then the rest wait for the
-#: next run, each kept step counting meanwhile.
 QUIET_WAIT_SECONDS = 600.0
 
-#: The lead-in before a device's timed reading, as a share of a file; and the share of a file a
-#: reading on the processor runs, which is slow enough that a whole file says no more.
 LEAD_IN = 0.25
-#: A lead-in goes on until the device has run this long, at most `LEAD_IN_MOST` times.
 LEAD_IN_SECONDS = 0.5
 LEAD_IN_MOST = 20
 CPU_SHARE = 0.25
 
-#: The device choice as the measuring core counts it: the card is held unless the processor is
-#: proven quicker.
 _CARD, _CPU = 0, 1
 
 
 @dataclass(frozen=True)
 class Tuning:
-    """What one pass's tuning found and kept."""
-
     name: str
     card: str
     sizes: dict[str, tuple[int, bool]] = field(default_factory=dict)
-    """Each grouped model's size on the card, and whether it was proven."""
     pad_from: dict[str, int] = field(default_factory=dict)
     device: str | None = None
-    """With Automatic, the device it runs on, where that was proven or kept."""
     wrong: tuple[str, ...] = ()
-    """Models whose answers on the card differ from the processor's."""
     seconds: float = 0.0
     said: tuple[str, ...] = ()
 
 
 def _grouped(one: ModelPass) -> list[Ask]:
-    """The asks of the pass's models read together, one per model."""
     seen: dict[str, Ask] = {}
     for ask in one.asks:
         if ask.weight.role in GROUPED and ask.weight.id not in seen:
@@ -110,13 +81,10 @@ def _grouped(one: ModelPass) -> list[Ask]:
 
 
 def pictures_a_file(ask: Ask) -> int:
-    """The pictures one file hands `ask`'s model."""
     return max(1, ask.shape[0]) * max(1, ask.times)
 
 
 def pictures_waiting(ask: Ask, side_by_side: int | None) -> int | None:
-    """The most pictures that can wait for `ask`'s model at once: every file described side by
-    side with all of its pictures queued. None where the files side by side are not known."""
     return None if side_by_side is None else max(1, side_by_side) * pictures_a_file(ask)
 
 
@@ -125,8 +93,6 @@ def _held_rows(weight: Weight, card: str, hardware: HardwareReport) -> int:
 
 
 def pad_from(choice: Choice, rows: int) -> int:
-    """From how many rows a short group is padded up to `rows` on DirectML: where `rows` together
-    cost less than that many read one at a time. 0 where nothing says (never padded)."""
     one, group = choice.figure(1), choice.figure(rows)
     if rows < 2 or one is None or group is None or not one.readings or not group.readings:
         return 0
@@ -135,12 +101,8 @@ def pad_from(choice: Choice, rows: int) -> int:
     return min(rows, max(2, math.floor(together / each) + 1))
 
 
-#: The climb stops at the first size that gains less than this over the one before it.
 CLIMB_GAIN = 0.10
-#: The most sizes compared round after round, and on DirectML the most sessions held: the best
-#: of the climb and its neighbours.
 NEAR = 3
-#: How long to wait while other programs are busy before asking again, during the climb.
 PAUSE = 5.0
 
 
@@ -162,19 +124,6 @@ async def tune_size(
     waiting: int | None = None,
     stepped_by: Ask | None = None,
 ) -> tuple[Choice, bool]:
-    """`weight`'s group size on `card`, measured through `runner`; and whether its answers there
-    were wrong at one picture a time (then the card is wrong for it, whatever the size).
-
-    First a climb: each size once, smallest first, alone on the card (on DirectML the size before
-    is closed first), stopping where a step gains under `CLIMB_GAIN`. Then only the best of the
-    climb and its neighbours, at most `NEAR`, are compared round after round. `expected` is the
-    processor's answer for each of `_DISTINCT` inputs; `outputs` are the ones the feature reads,
-    the only ones fetched and the first compared. `waiting` is the most pictures that can be
-    waiting at once (`pictures_waiting`): no size above it is tried, and on DirectML, where a
-    short group is padded up, the sizes are weighed over every group length up to it. A size
-    whose answers differ, or that the card had no memory for when opened alone, is unfit, with
-    every larger one. With `stepped_by`, the pictures go through its step as decoded frames, the
-    way the feature hands them (`by_step`)."""
     if waiting is not None:
         sizes = [rows for rows in sizes if rows <= max(1, waiting)] or [1]
     inputs = picture_like(shape, _DISTINCT)
@@ -192,14 +141,12 @@ async def tune_size(
     )
     end = clock() + seconds
 
-    # The climb: each size alone, one reading of at least READING_SECONDS.
     climbed, unfit = await _climb(sized, sizes, busy, end, sleep)
     sized.close()
     if not climbed:
         why = BUSY if busy() else NONE_FIT if unfit else OUT_OF_TIME
         return Choice(None, why, _climb_figures(climbed, unfit)), sized.wrong_alone
 
-    # Round after round: the best of the climb and its neighbours, the rest never held.
     order = sorted(climbed)
     best = order.index(max(order, key=lambda rows: climbed[rows]))
     near = order[max(0, best - 1) : best + 2][:NEAR]
@@ -228,8 +175,6 @@ def _with_climb(
     card: str,
     waiting: int | None,
 ) -> Choice:
-    """The rounds' choice with the climb's other sizes as figures, scored again as groups come on
-    DirectML, and the size held still standing where nothing beat it."""
     others = _climb_figures(
         {rows: rate for rows, rate in climbed.items() if rows not in near}, unfit
     )
@@ -238,16 +183,12 @@ def _with_climb(
         choice = _as_groups_come(choice, waiting)
     standing = choice.standing
     if held not in near and not _beaten(held, climbed, unfit):
-        # Never compared round after round, nor left far behind in the climb: it still stands.
         standing = tuple(sorted({*standing, held}))
     return replace(choice, standing=standing)
 
 
 @dataclass
 class _Sizing:
-    """One model's group sizes run on a card: each size's session, and its answers checked once
-    against the processor's."""
-
     runner: Runs
     weight: Weight
     card: str
@@ -267,7 +208,6 @@ class _Sizing:
     def load(self, rows: int) -> Loaded:
         if rows not in self.loaded:
             weight = self.weight
-            # DirectML fixes a group's rows in its session, so each size is a model of its own.
             as_rows = (
                 replace(
                     weight,
@@ -316,8 +256,6 @@ class _Sizing:
         return await asyncio.to_thread(self.run, rows)
 
     async def in_turn(self, rows: int) -> tuple[float, float]:
-        """One run at `rows`, timed on its own; where the size before was another, an untimed
-        run of the same first, so a new shape is never what is timed."""
         if self.last != rows:
             await self.work(rows)
             self.last = rows
@@ -333,8 +271,6 @@ async def _climb(
     end: float,
     sleep: Callable[[float], Awaitable[None]],
 ) -> tuple[dict[int, float], dict[int, str]]:
-    """Each size once, smallest first and alone on the card, until a step gains under
-    `CLIMB_GAIN`: the rate each read, and the size it stopped at as unfit."""
     clock = sized.clock
     climbed: dict[int, float] = {}
     unfit: dict[int, str] = {}
@@ -345,7 +281,6 @@ async def _climb(
             break
         sized.close()
         try:
-            # Opened, and its answers checked, before the clock starts.
             await sized.work(rows)
             began, done = clock(), 0.0
             while True:
@@ -366,7 +301,6 @@ async def _climb(
     return climbed, unfit
 
 
-#: A size the climb read this far below the best is beaten without rounds of its own.
 FAR_BEHIND = 0.2
 
 
@@ -379,9 +313,6 @@ def _beaten(rows: int, climbed: Mapping[int, float], unfit: Mapping[int, str]) -
 
 
 def group_cost(rows: int, cost: Mapping[int, float], waiting: int) -> float:
-    """The mean seconds a picture over every number of pictures waiting from 1 to `waiting`, read
-    in groups of `rows` on DirectML: full groups, then the rest padded to `rows` where padding
-    pays (`pad_from`), else one at a time. `cost` is a run's seconds at each size measured."""
     each = cost[1] if 1 in cost else cost[rows] / rows
     padded_from = min(rows, max(2, math.floor(cost[rows] / each) + 1)) if rows > 1 else 1
     total = 0.0
@@ -395,8 +326,6 @@ def group_cost(rows: int, cost: Mapping[int, float], waiting: int) -> float:
 
 
 def _as_groups_come(choice: Choice, waiting: int) -> Choice:
-    """`choice` scored again as groups really come on DirectML: the size whose mean cost a
-    picture over every group length up to `waiting` is least. Sure only where it agrees."""
     cost = {
         one.candidate: one.candidate / one.middle
         for one in choice.figures
@@ -414,7 +343,6 @@ def _as_groups_come(choice: Choice, waiting: int) -> Choice:
 
 
 def _climb_figures(climbed: Mapping[int, float], unfit: Mapping[int, str]) -> tuple[Figure, ...]:
-    """The climb's one reading a size, and the size it stopped at as unfit, as figures."""
     return (
         *(Figure(rows, (rate,)) for rows, rate in sorted(climbed.items())),
         *(Figure(rows, (), unfit=why) for rows, why in sorted(unfit.items())),
@@ -422,14 +350,10 @@ def _climb_figures(climbed: Mapping[int, float], unfit: Mapping[int, str]) -> tu
 
 
 def by_step(ask: Ask | None, card: str) -> bool:
-    """Whether `ask`'s pictures are timed through its step on `card`. Not on DirectML, where
-    each size is a session of its own and a step reads the model's one."""
     return ask is not None and ask.by_step and card != "amd"
 
 
 def _single(one: ModelPass) -> list[Ask]:
-    """The asks of the pass's models read on their own (a detector, a finder, a reader), one per
-    model: each must answer on the card as it does on the processor before the feature runs there."""
     seen: dict[str, Ask] = {}
     for ask in one.asks:
         if ask.weight.role not in GROUPED and ask.weight.id not in seen:
@@ -445,9 +369,6 @@ def one_file(
     share: float = 1.0,
     clock: Callable[[], float] = time.monotonic,
 ) -> float:
-    """`share` of one file's runs, each model as often as a file asks for it, in groups of
-    `rows`; the seconds a whole file takes so, each model's part scaled up from its share.
-    Blocking."""
     seconds = 0.0
     for ask in one.asks:
         loaded = runner.load(ask.weight)
@@ -456,7 +377,7 @@ def one_file(
         total = max(1, min(whole, math.ceil(whole * share)))
         group = max(1, rows.get(ask.weight.id, 1))
         if ask.shape[0] > 1 and ask.weight.role not in GROUPED:
-            group = ask.shape[0]  # read as one run, as the feature does
+            group = ask.shape[0]
         inputs = picture_like(shape, min(total, max(group, 1)))
         frames = as_frames(inputs) if ask.by_step else None
         done = 0
@@ -490,14 +411,6 @@ async def tune_pass(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     poll: float | None = 1.0,
 ) -> Tuning:
-    """Measure and keep one pass's figures on `card` (`nvidia` or `amd`). `words` are models that
-    decide nothing here but must answer right on the device chosen (Smart Search's word reader).
-    Never raises for what could not be measured: the answer says it.
-
-    As a step (`tune_all`): `sizes_of` names the grouped models whose sizes are measured (None
-    all), and `device_step` whether the answers are compared and, under Automatic, the device
-    chosen, with the sizes as they are kept. `side_by_side` is the files described side by side
-    (`pictures_waiting`)."""
     started = clock()
     found = Tuning(name=one.name, card=card)
     on_card = runner_on(card)
@@ -529,8 +442,6 @@ async def tune_pass(
 
 @dataclass
 class _PassTuning:
-    """One pass tuned on a card: what it runs on, and what it has said and found wrong so far."""
-
     one: ModelPass
     database: Database
     hardware: HardwareReport
@@ -551,7 +462,6 @@ class _PassTuning:
         device_step: bool,
         size_seconds: float,
     ) -> tuple[dict[str, tuple[int, bool]], dict[str, int]]:
-        """Each grouped model's size measured and kept, and on DirectML its padding."""
         one, card, hardware = self.one, self.card, self.hardware
         sizes: dict[str, tuple[int, bool]] = {}
         pads: dict[str, int] = {}
@@ -588,8 +498,6 @@ class _PassTuning:
         return sizes, pads
 
     async def _wrong_alone(self, ask: Ask, device_step: bool) -> None:
-        """A model whose answers on the card differ at one picture a time: said, and under
-        Automatic outside the device step the processor kept for the pass."""
         one = self.one
         self.wrong.append(ask.weight.id)
         self.said.append(f"{one.name}: the GPU's answers differ from the CPU's.")
@@ -598,7 +506,6 @@ class _PassTuning:
             await tuned.keep_automatic(self.database, weights, self.card, self.hardware, "cpu")
 
     async def _kept_size(self, ask: Ask, choice: Choice, rows: int, sure: bool, held: int) -> int:
-        """The size chosen logged and kept where proven or changed; its padding on DirectML."""
         card = self.card
         padded = pad_from(choice, rows) if card == "amd" else 0
         log.info(
@@ -626,7 +533,6 @@ class _PassTuning:
         return padded
 
     async def answers_checked(self, words: Sequence[Ask]) -> None:
-        """The word models' and the single models' answers on the card against the processor's."""
         one, on_card, on_cpu = self.one, self.on_card, self.on_cpu
         for ask in words:
             shape = _row_shape(ask)
@@ -649,7 +555,6 @@ class _PassTuning:
     async def device(
         self, sizes: Mapping[str, tuple[int, bool]], device_seconds: float
     ) -> str | None:
-        """With Automatic, the device the pass runs on, with the sizes as they are kept."""
         one, card, hardware = self.one, self.card, self.hardware
         as_kept = {ask.weight.id: _held_rows(ask.weight, card, hardware) for ask in _grouped(one)}
         return await _device(
@@ -671,13 +576,9 @@ class _PassTuning:
 
 @dataclass(frozen=True)
 class Step:
-    """One small piece of the tuning, kept the moment it is done: a feature's device (with its
-    answers compared), or one model's group size."""
-
     one: ModelPass
     card: str
     model: str | None = None
-    """The grouped model whose size this step measures; None for the device step."""
 
     @property
     def said(self) -> str:
@@ -691,10 +592,6 @@ def steps(
     *,
     skip_measured: bool = False,
 ) -> list[Step]:
-    """The tuning's steps in the order of what they gain: each feature's device first, where the
-    gap may be large; then the group sizes, the model handed the most pictures a file first, as
-    grouping gains most where most pictures wait. With `skip_measured`, only steps not yet kept
-    here (a stopped run carried on)."""
     from sift.kernel.ml.runtime import settle
 
     ready = [
@@ -717,7 +614,6 @@ def steps(
     ]
     grouped.sort(key=lambda pair: -pair[1])
     sizes = [step for step, _ in grouped]
-    # Sizes never measured here before sizes measured under facts that changed.
     sizes.sort(key=lambda step: _measured_before(step, hardware))
     return first + sizes
 
@@ -736,7 +632,6 @@ async def until_quiet(
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> bool:
-    """Wait while other programs are busy, at most `most` seconds; whether it is quiet now."""
     began = clock()
     while busy():
         if clock() - began >= most:
@@ -757,21 +652,13 @@ async def tune_all(
     until: float | None = None,
     **measuring: Any,
 ) -> list[Tuning]:
-    """Every installed pass on a card tuned in small steps (`steps`), each started when the device
-    is quiet and kept the moment it is done, so stopping costs at most the step under way. What the
-    benchmark runs, and the short run after models are downloaded. A pass on the processor has
-    nothing to tune (one at a time). With `until` (on `clock`), the steps share the time to it
-    equally, and a step with none left is said and not run.
-
-    `side_by_side` is how many files are described side by side: with the pictures each hands a
-    model, the most a group can get (`pictures_waiting`)."""
     clock = measuring.get("clock", time.monotonic)
     sleep = measuring.get("sleep", asyncio.sleep)
     found: dict[str, Tuning] = {}
     planned = steps(passes, hardware, available, skip_measured=skip_measured)
     for at, step in enumerate(planned):
         one, card, runner_on = step.one, step.card, step.one.runner_on
-        assert runner_on is not None  # noqa: S101 (`steps` keeps only passes with a runner)
+        assert runner_on is not None  # noqa: S101
         room = QUIET_WAIT_SECONDS if until is None else (until - clock()) / (len(planned) - at)
         if until is not None:
             measuring = {**measuring, "size_seconds": room, "device_seconds": room}
@@ -804,7 +691,6 @@ async def tune_all(
                 **measuring,
             )
         except Exception as error:
-            # One step that could not be measured says so; the next goes on.
             log.exception("performance.tuned.pass_failed", feature=one.name)
             said = f"{one.name} couldn't be measured: {str(error).rstrip('.') or 'it failed'}."
             done = Tuning(name=one.name, card=card, said=(said,))
@@ -843,8 +729,6 @@ async def _device(
     sleep: Callable[[float], Awaitable[None]],
     poll: float | None,
 ) -> str | None:
-    """With Automatic: the card unless the processor is proven quicker for one file, or the
-    card answers wrong. Kept where proven; None where nothing was."""
     weights = tuple(dict.fromkeys(ask.weight for ask in one.asks))
     if wrong:
         await tuned.keep_automatic(database, weights, card, hardware, "cpu")
@@ -856,17 +740,10 @@ async def _device(
     opened: set[int] = set()
 
     async def work(which: int) -> tuple[float, float]:
-        """A file's runs on one device, timed on its own. Where the turn passes from the other
-        device, an untimed lead-in of the same work first: a card that lowered its clock while
-        the processor had its turn is never what is timed. On the processor, a share of a file."""
         runner, sizes = (on_cpu, {}) if which == _CPU else (on_card, rows)
         share = CPU_SHARE if which == _CPU else 1.0
         try:
             if last[0] != which:
-                # The first time on a device, the whole of the work: on DirectML a group's
-                # session opens the first time a group comes, which a short lead-in never makes.
-                # Then on until the device has run LEAD_IN_SECONDS: a card's clock climbs back
-                # in a fraction of a second, longer than a quarter of a quick model's file.
                 lead = LEAD_IN if which in opened else 1.0
                 began = clock()
                 for _ in range(LEAD_IN_MOST):
@@ -910,8 +787,6 @@ async def _device(
 def tuner(
     database: Database, hardware: HardwareReport, settings: Any
 ) -> Callable[..., Awaitable[list[Tuning]]]:
-    """What the benchmark calls to tune the passes it is given, with what the runtime offers
-    read at the time of the run."""
 
     async def tune(passes: Sequence[ModelPass], **given: Any) -> list[Tuning]:
         from sift.slices.performance.models_offer import available_now

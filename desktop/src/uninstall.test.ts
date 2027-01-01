@@ -1,8 +1,5 @@
-/* What the uninstaller is told, and what it is never told. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The registry is never touched from a test. */
 const execFile = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFile }));
 
@@ -17,9 +14,6 @@ import {
 	rememberedDataLocation
 } from './uninstall';
 
-/* The libraries folder the way `librariesFolderOf` finds it, with the mark faked: a data folder at
- * `<folder>\<name>\data` under a folder called `libraries` is a member, anything else is a library
- * of its own with `libraries` beside it. */
 function librariesOf(dataDir: string): string {
 	const above = path.win32.dirname(path.win32.dirname(dataDir));
 	if (path.win32.basename(above) === 'libraries') return above;
@@ -56,8 +50,6 @@ describe('recordForUninstaller', () => {
 		expect(calls[1].args).toContain(CACHE_VALUE);
 	});
 
-	/* The one that matters. A parent is one `RMDir /r` away from being a drive root, and the person
-	 * who chose `D:\` at first run is exactly the person this would happen to. */
 	it('never records a parent folder', () => {
 		const calls = record({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' });
 		const recorded = calls.flatMap((call) => call.args);
@@ -66,8 +58,6 @@ describe('recordForUninstaller', () => {
 		expect(recorded).not.toContain('D:');
 	});
 
-	/* Client mode has no library here. Leaving a stale value behind would offer to delete the cache
-	 * of a library that lives on another computer, under a sentence saying "your library". */
 	it('clears the record in client mode rather than leaving the last one', () => {
 		const calls = record(null);
 		expect(calls).toHaveLength(1);
@@ -75,8 +65,6 @@ describe('recordForUninstaller', () => {
 		expect(calls[0].args).toEqual(['delete', REGISTRY_KEY, '/f']);
 	});
 
-	/* The page promises every library in the libraries folder, so the uninstaller has to be told
-	 * where that folder is, found the same way from the first library and from any member. */
 	it('records the libraries folder, found the same from the first library and from a member', () => {
 		const first = record({
 			dataDir: 'C:\\Users\\someone\\Sift\\data',
@@ -91,8 +79,6 @@ describe('recordForUninstaller', () => {
 		expect(librariesRecorded(member)).toBe('C:\\Users\\someone\\Sift\\libraries');
 	});
 
-	/* On a drive's root the folder above the libraries folder is the whole drive, and the
-	 * uninstaller deletes the first library and the models from there. */
 	it('records no libraries folder where the folder above it is a drive root', () => {
 		const calls = record({ dataDir: 'D:\\data', cacheDir: 'D:\\cache' });
 
@@ -124,7 +110,6 @@ describe('rememberedDataLocation', () => {
 		expect(await rememberedDataLocation(registry, () => false)).toBeNull();
 	});
 
-	/* reg.exe answered, but with no line of the shape a value is printed in. */
 	it('answers nothing for a printout that carries no value', async () => {
 		expect(
 			await rememberedDataLocation(

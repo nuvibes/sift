@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The docs site. Its menu follows the screen's order (generated/sidebar.json, written from the
-// client's rail and settings panes); a link to a place in Sift lands on the page describing it.
 import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -13,20 +11,13 @@ const menu = JSON.parse(
 	readFileSync(new URL('./generated/sidebar.json', import.meta.url), 'utf-8')
 );
 
-// GitHub Pages serves a project site under the repository's name; the workflow says where.
 const site = process.env.SIFT_DOCS_SITE ?? 'https://nuvibes.github.io';
 const base = process.env.SIFT_DOCS_BASE ?? '/sift';
 
-// The picture a shared link shows (public/og-image.png). Its address is absolute, as the
-// services that draw the preview read no other kind.
 const PREVIEW = new URL(`${base.replace(/\/$/, '')}/og-image.png`, site).href;
 
-// Sift's Discord invite, written here once: a page links to it as [words]({{discord}}).
 const DISCORD = 'https://discord.gg/VjHQDA3kSw';
 
-// The site's name is the app's own lockup (src/components/SiteTitle.astro), taken from the
-// component the app draws it with, so the mark has one source. A Wordmark.svelte that no longer
-// holds one <svg> stops the build rather than drawing a header with no name.
 function lockup() {
 	const source = readFileSync(
 		new URL('../frontend/src/lib/brand/Wordmark.svelte', import.meta.url),
@@ -39,9 +30,6 @@ function lockup() {
 	return svg.replace(/\s*style:height="[^"]*"/, ' aria-hidden="true"');
 }
 
-// A font ships with its licence text beside it, as the app's do (frontend/scripts/prepare_fonts.js):
-// each font file the build wrote gets its package's LICENSE, and a font from no known package, or a
-// package whose LICENSE is not the Open Font License, stops the build.
 const FONT_PACKAGES = { archivo: '@fontsource-variable/archivo' };
 const require = createRequire(import.meta.url);
 
@@ -64,7 +52,6 @@ const fontLicences = {
 				}
 				copyFileSync(licence, join(out, `${family}-LICENSE.txt`));
 			}
-			// The tab's icon is the app's own (frontend/static/brand), beside the lockup in the header.
 			copyFileSync(
 				new URL('../frontend/static/brand/favicon.svg', import.meta.url),
 				join(fileURLToPath(dir), 'favicon.svg')
@@ -73,8 +60,6 @@ const fontLicences = {
 	}
 };
 
-// A link to a place in Sift (`/browse`, `/organize/faces`) opens that place when Sift serves the
-// page, and the page describing it here. `/settings/<pane>#<key>` is the reference row as written.
 function inSite(url) {
 	if (!url.startsWith('/') || url.startsWith('//')) return url;
 	const [path, hash] = url.split('#');
@@ -92,7 +77,6 @@ const siftLinks = {
 	}
 };
 
-// A heading link's copy press (src/components/MarkdownContent.astro) finds the links by this class.
 const anchorLinks = {
 	name: 'sift-anchor-links',
 	hooks: {
@@ -105,7 +89,6 @@ const anchorLinks = {
 	}
 };
 
-// A link preview draws nothing, and says nothing, when its picture is missing.
 const linkPreview = {
 	name: 'sift-link-preview',
 	hooks: {

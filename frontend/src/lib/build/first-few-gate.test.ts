@@ -1,8 +1,3 @@
-/** What the first-few gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_first_few.js` holds every long list to the growing steps of `ShowMore`.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { SHOW_ALL_NAMED, stepFaultsIn } from '../../../scripts/lib/first-few.js';

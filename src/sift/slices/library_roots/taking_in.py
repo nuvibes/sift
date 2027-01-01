@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a file a walk found into the library: the decision, the read, an archive, the probe.
-
-**On a share, a file's bytes cross the network once.** The take-in copies a picture, or a video
-small enough that the passes after it read it whole (`LOCAL_COPY_VIDEOS_UP_TO`), into the cache in
-one sequential read in its storage's lane; the gate, the identity and every pass after it read that
-copy (`ContentStore.keep_local_copy`, `media_sources.resolve`). A picture out of an archive on a
-share is kept where the passes look for it, rather than pulled out again by each. Every read of a
-share here takes a place in its lane: the gate's, the archive's index and its members.
-"""
 
 from __future__ import annotations
 
@@ -80,40 +71,27 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 
-#: No archive remembered whole: every one is opened.
 NONE_WHOLE: Mapping[str, TakenWhole] = MappingProxyType({})
 
 
-#: For turning the walk's nanosecond mtime into the whole seconds a location row stores.
 NANOSECONDS_PER_SECOND = 1_000_000_000
 
 
-#: How long a file has to have sat at zero bytes before it is an empty file rather than one about to
-#: be written: an hour leaves any writer room to start, and a byte written later brings it back.
 EMPTY_SETTLED_SECONDS = 3_600
 
 
-#: The largest video the take-in copies whole from a share for the passes after it: a short clip's
-#: passes read it whole several times over (4.8 to 5.6 times its size, measured), a long film's
-#: seek into it and read a small part. Pictures are always copied: every pass reads one whole.
 LOCAL_COPY_VIDEOS_UP_TO = 64 * 1024**2
 
 
-#: How often a scan's loops write their heartbeat. A cancel is heard sooner: the worker pool's own
-#: beat wakes on it and leaves it in `stopping()`.
 BEAT_SECONDS = 2.0
 
 
 class Heartbeat:
-    """A scan's heartbeat by the clock, not by the file: each beat is a turn of the one writer."""
-
     def __init__(self, context: JobContext) -> None:
         self._context = context
         self._written = float("-inf")
 
     async def __call__(self) -> bool:
-        """Stop if the job was cancelled, handed back or paused; whether this call wrote a beat. A
-        paused scan carries on from its plan as one a restart cut short does."""
         if self._context.called_off():
             raise JobCanceled(f"job {self._context.job.id} is no longer this worker's")
         if self._context.stopping() == STOP_TO_PAUSE:
@@ -127,15 +105,12 @@ class Heartbeat:
 
 
 def _empty_and_settled(rejection: IngressRejected, item: Walked) -> bool:
-    """Whether an empty file has been empty longer than `EMPTY_SETTLED_SECONDS`, not a moment."""
     if rejection.reason is not Reason.EMPTY:
         return False
     return time.time_ns() - item.mtime_ns >= EMPTY_SETTLED_SECONDS * 1_000_000_000
 
 
 class UnansweredFolder(Exception):
-    """A file could not be opened and the folder holding it no longer answers."""
-
     def __init__(self, directory: Path) -> None:
         super().__init__(directory.name)
         self.directory = directory
@@ -147,23 +122,16 @@ async def _unless_its_folder_went(item: Walked) -> None:
 
 
 class Verdict(StrEnum):
-    """What a pass will do with one file the walk found, decided from the rows before any read."""
-
     ARCHIVE = "archive"
-    #: An archive as it was when every picture in it was last taken in, each picture still there,
-    #: read and settled: its pictures are claimed from the rows and it is not opened.
     ARCHIVE_UNCHANGED = "archive_unchanged"
     REFUSED = "refused"
     UNCHANGED = "unchanged"
-    #: A copy marked missing whose bytes are back, the size and age they were: marked present.
     RETURNED = "returned"
-    #: One end of a move between disks in progress: neither a new file nor a missing one.
     MOVING = "moving"
     READ = "read"
 
     @property
     def reads(self) -> bool:
-        """Whether the file is opened at all. An archive is: its members are read out of it."""
         return self in (Verdict.ARCHIVE, Verdict.READ)
 
 
@@ -178,11 +146,7 @@ async def _decide(
     moves: FolderMoves = NO_MOVES,
     whole: Mapping[str, TakenWhole] = NONE_WHOLE,
 ) -> Verdict:
-    """Which of the things a take-in will do, from the rows alone, so a scan can count what it is
-    about to read. `moves` is for a plan: the file is looked up where the rows record it now.
-    `whole` is `archives_taken_whole` of the root, read once by the caller."""
     recorded_at = moves.before(rel_path)
-    # Asked first: once the move ends, the rows answer for the path it left the file at.
     if await context.content.moving_at(root_id, recorded_at):
         return Verdict.MOVING
     if is_archive(item.path):
@@ -214,14 +178,6 @@ async def _take_in(
     whole: dict[str, TakenWhole] | None = None,
     moved: MovedFiles,
 ) -> set[str]:
-    """One file: the gate, the digest, the rows, and `probe`.
-
-    `folders`, `refused` and `whole` are the pass's memory across its files; `to_probe` and
-    `to_check` where it collects the probes to hand out once every read is done, and `known` the
-    files read that Sift had read before. `rel_path` is
-    relative to the ROOT, `item.rel_path` to wherever the walk started. Returns the location paths
-    this claimed, which the sweep is judged against: one per file, one per picture of an archive.
-    """
     if verdict is Verdict.ARCHIVE_UNCHANGED:
         return await _claim_from_rows(
             context, rel_path=rel_path, root_id=root_id, archive_settled=archive_settled
@@ -274,7 +230,6 @@ async def _read_in(
     settings: Settings,
     service: LibraryService,
 ) -> Ingested | None:
-    """The file read once, let in and recorded; None for one left out or not readable now."""
     async with _read_once(context, item, settings=settings) as copy:
         if copy is _NOT_READ:
             log.info("library.file_not_readable_now", root_id=root_id, reason="copy")
@@ -309,8 +264,6 @@ async def _read_in(
 async def _no_longer_whole(
     service: LibraryService, whole: dict[str, TakenWhole] | None, *, root_id: str, rel_path: str
 ) -> None:
-    """An archive remembered whole and opened anyway: until its take-in is whole again, a pass cut
-    short must not leave the archive walked past."""
     if whole is not None and whole.pop(rel_path, None) is not None:
         await service.forget_taken_whole(root_id=root_id, rel_path=rel_path)
 
@@ -322,8 +275,6 @@ async def _forget_refusal(
     root_id: str,
     rel_path: str,
 ) -> None:
-    """The file here came in, so a refusal kept against its path describes bytes that are gone,
-    and could keep a later file out. Only where one exists: deleting no row is a write."""
     if refused.pop(rel_path, None) is not None:
         await service.forget_rejection(root_id=root_id, rel_path=rel_path)
 
@@ -338,8 +289,6 @@ async def _ingest_checked(
     folder_id: str,
     copied: bool,
 ) -> Ingested | None:
-    """The rows of one file that passed the gate, or None while it cannot be read whole."""
-    # Loaded with the first file taken in, not at the start.
     from sift.slices.library_roots.turn_apart import turn_apart
 
     try:
@@ -348,13 +297,10 @@ async def _ingest_checked(
             root_id=root_id,
             rel_path=rel_path,
             folder_id=folder_id,
-            # The walk's for a copy: its own stamp would read "changed" on every later pass.
             mtime=item.mtime_ns // NANOSECONDS_PER_SECOND if copied else None,
             turn_apart=await turn_apart(checked),
         )
     except FileStillChanging:
-        # Somebody is writing to it right now: not a refusal, so the next pass or the watcher
-        # comes back to it.
         log.info("library.file_still_changing", root_id=root_id)
     except OSError:
         await _unless_its_folder_went(item)
@@ -371,8 +317,6 @@ async def _removed_before(
     root_id: str,
     service: LibraryService,
 ) -> bool:
-    """Whether somebody removed these bytes from Sift: still claimed, so nothing is swept, and
-    left out. The identity is read only where a removed file had this size."""
     return await service.still_removed(
         root_id=root_id,
         rel_path=rel_path,
@@ -383,20 +327,11 @@ async def _removed_before(
     )
 
 
-#: The archives a take-in holds right now, each with the take-ins holding or waiting on it.
 _IN_HAND: dict[tuple[str, str], tuple[asyncio.Lock, int]] = {}
 
 
 @asynccontextmanager
 async def _archive_in_hand(root_id: str, rel_path: str) -> AsyncIterator[None]:
-    """One take-in of an archive at a time, however many scans meet it.
-
-    A file needs no such claim: its identity is one write, and a second scan reading it at the
-    same moment finds the row the first made. An archive is many writes and then a grouping, so
-    two scans side by side (the watcher's and a pressed Scan) would each pull every picture out
-    and each make the set. The second waits instead, then finds every picture unchanged and opens
-    nothing. Keyed on the library and the path, as the set it makes is.
-    """
     key = (root_id, rel_path)
     lock, holders = _IN_HAND.get(key, (asyncio.Lock(), 0))
     _IN_HAND[key] = (lock, holders + 1)
@@ -414,39 +349,25 @@ async def _archive_in_hand(root_id: str, rel_path: str) -> AsyncIterator[None]:
 async def _left_as_recorded(
     context: JobContext, verdict: Verdict, *, root_id: str, rel_path: str
 ) -> None:
-    """A file the rows already answer for: refused before, unchanged, back where it was, or one
-    end of a move that will answer for itself."""
     if verdict in (Verdict.REFUSED, Verdict.MOVING):
-        # Refused before, and unchanged since: not said again. Still CLAIMED, so the sweep does not
-        # decide the file has gone because this pass declined to look at it again.
         return
     if verdict is Verdict.RETURNED:
-        # The bytes are back where a row already describes them, the size and age it recorded.
-        # Marked present and not read: a drive plugged back in is not thousands of new files.
         location = await context.content.location_at(root_id, rel_path)
-        # Read as missing a moment ago; only a writer racing this pass could make this false.
-        if (
-            location is not None
-            and await context.content.mark_present(  # pragma: no branch (a race)
-                location.id
-            )
+        if location is not None and await context.content.mark_present(  # pragma: no branch
+            location.id
         ):
             log.info("library.file_returned", root_id=root_id)
     await _probe_if_it_never_was(context, root_id=root_id, rel_path=rel_path)
 
 
-#: What `_read_once` answers for a file it could not copy, compared by identity: left for the next
-#: pass, as a gate's unreadable file is.
 _NOT_READ = Path("not-read")
 
 
 def _worth_a_local_copy(context: JobContext, item: Walked) -> bool:
-    """Whether the take-in copies this file whole from a share for the passes after it."""
     if not lanes.storage_for(item.path).remote:
         return False
     if item.path.suffix.lower() in _STILL_EXTENSIONS:
         return True
-    # A scan that builds nothing reads a video's identity and its probe's few hundred kilobytes.
     return not context.payload.get("scan_only") and item.size <= LOCAL_COPY_VIDEOS_UP_TO
 
 
@@ -454,9 +375,6 @@ def _worth_a_local_copy(context: JobContext, item: Walked) -> bool:
 async def _read_once(
     context: JobContext, item: Walked, *, settings: Settings
 ) -> AsyncIterator[Path | None]:
-    """The file copied whole into the cache in one read in its storage's lane, for the gate, the
-    identity and the passes to read; None for a file read where it lies (`_worth_a_local_copy`),
-    `_NOT_READ` for one that would not copy. The scratch folder goes on the way out."""
     if not _worth_a_local_copy(context, item):
         yield None
         return
@@ -491,7 +409,6 @@ async def _read_once(
 
 
 def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network share") -> None:
-    # A full cache is a wait for room, never a file skipped for this pass without a word.
     if is_disk_full(error):
         raise WaitingForSpace(
             f"The disk Sift uses for its cache is full, so Sift can't copy {what} to it. This"
@@ -499,12 +416,10 @@ def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network
         ) from error
 
 
-#: What a full cache kept from being copied in, in the words of the wait.
 IN_AN_ARCHIVE = "a picture inside a .zip file"
 
 
 def _passes_will_read(ingested: Ingested) -> bool:
-    """Whether anything after the take-in will read this file: a new one, or one never probed."""
     return ingested.asset_is_new or ingested.asset.probed_at is None
 
 
@@ -517,8 +432,6 @@ async def _through_the_gate(
     service: LibraryService,
     copy: Path | None = None,
 ) -> IngressResult | None:
-    """The file as the ingress gate passed it, or None where it was turned away. `copy` is the
-    local copy read in its place; otherwise the read is a place in the file's storage lane."""
     try:
         if copy is not None:
             return await asyncio.to_thread(
@@ -532,9 +445,6 @@ async def _through_the_gate(
     except IngressRejected as rejection:
         if rejection.reason is Reason.UNREADABLE:
             await _unless_its_folder_went(item)
-        # A refusal is remembered against the BYTES at a path. A file that could not be opened
-        # just now, or was empty a moment after it was made, is a fact about a moment, and is
-        # looked at again next time; one that has stayed empty is not (`_empty_and_settled`).
         if rejection.reason in TRANSIENT_REASONS and not _empty_and_settled(rejection, item):
             log.info("library.file_not_readable_now", root_id=root_id, reason=str(rejection.reason))
             return None
@@ -558,8 +468,6 @@ async def _let_in(
     service: LibraryService,
     copy: Path | None,
 ) -> IngressResult | None:
-    """The file as the gate passed it, or None for one left out: refused, removed from Sift
-    before, or in a format Sift doesn't process."""
     checked = await _through_the_gate(
         item, rel_path=rel_path, root_id=root_id, settings=settings, service=service, copy=copy
     )
@@ -589,8 +497,6 @@ async def _in_a_format_left_out(
     settings: Settings,
     service: LibraryService,
 ) -> bool:
-    """Whether the file is in a format Sift doesn't process: remembered, and left where it is. Bytes
-    already a file in Sift stay one, at whatever path and date they have now."""
     try:
         async with lanes.reading(checked.path):
             await verify_format(checked, settings=settings)
@@ -612,8 +518,6 @@ async def _in_a_format_left_out(
     return False
 
 
-#: The refusals of a picture inside a .zip file that say nothing about its bytes: the scratch file
-#: could not be read, or the decoder did not answer. An empty member stays empty.
 _A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
 
 
@@ -625,12 +529,8 @@ def _collect_probe(
     to_check: list[str],
     known: list[str],
 ) -> None:
-    """`probe` and nothing else: it starts the thumbnail, the preview and the sprite itself. An
-    asset whose probe was lost is asked of the queue (`_probe_unless_already_coming`)."""
     if ingested.asset_is_new:
         to_probe.append(ingested.asset.id)
-        # Collected rather than indexed here: telling the search index per file is a write and an
-        # orphan sweep per file. The caller says it once for the whole walk.
         taken_in.append(ingested.asset.id)
     elif ingested.asset.probed_at is None:
         to_check.append(ingested.asset.id)
@@ -651,17 +551,6 @@ async def _take_in_archive(
     archive_settled: ArchiveSettled | None,
     beat: Heartbeat,
 ) -> set[str]:
-    """A ZIP of pictures: every picture inside it, indexed where it lies.
-
-    **The archive never becomes an asset**: what appears on the Browse wall is the pictures, and a
-    photo set holding them. **Nothing is unpacked**: each picture is written to a scratch file, put
-    through the ordinary gate, hashed, recorded, and DELETED again; the full-size picture is pulled
-    out into the cache the first time somebody looks at it (`ContentStore._materialised`).
-
-    The scratch file is removed in a `finally`: otherwise a refused picture or a cancelled scan
-    leaves partial bytes in the cache, which is served. Every picture carries the ARCHIVE's mtime, so
-    an unchanged archive is answered from its index without anything being decompressed.
-    """
     members = await _archive_members(item, rel_path=rel_path, root_id=root_id, service=service)
     if members is None:
         return set()
@@ -669,18 +558,13 @@ async def _take_in_archive(
         await _taken_whole(service, item, root_id=root_id, rel_path=rel_path, pictures=0)
         return set()
 
-    # The folder the ARCHIVE sits in, resolved once: a member's parent would make a folder row
-    # named after the `.zip`, a directory that is not on disk.
     folder_id = await _folder_for(context, root_id, rel_path)
     scratch = await _scratch_of_its_own(settings)
     claimed: set[str] = set()
     inside: list[str] = []
     left_out = 0
     refused: Counter[str] = Counter()
-    # Removed from Sift by somebody. The archive is not Sift's to change, so without this the next
-    # scan brings the picture back under a new id.
     removed = await service.removed_inside(root_id=root_id, archive_rel_path=rel_path)
-    # Opened once for every picture: on a share each opening reads the archive's index again.
     opened = OpenArchive(item.path)
     try:
         for member in members:
@@ -721,10 +605,6 @@ async def _take_in_archive(
 def _every_picture_settled(
     root_id: str, inside: list[str], refused: Counter[str], *, owed: int
 ) -> bool:
-    """Whether the archive may be remembered as taken in whole: every picture owed came through
-    or was refused for what it is. One that would not come out, or that met a moment at the gate
-    (a share that dropped, a full cache), is asked again next pass. One per recorded picture, as
-    `_kept_inside` counts."""
     passed_over = sum(refused.values())
     log.info(
         "library.archive_indexed",
@@ -738,8 +618,6 @@ def _every_picture_settled(
 
 
 async def _scratch_of_its_own(settings: Settings) -> Path:
-    """A directory for one take-in, unique by construction and removed once its members are
-    through (each member's own file goes as it is taken in)."""
     incoming = settings.cache_dir / "incoming"
     try:
         await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
@@ -769,9 +647,6 @@ async def _kept_inside(
     rel_path: str,
     whole: Mapping[str, TakenWhole],
 ) -> list[ArchivePlace] | None:
-    """The pictures a pass claims from the rows without opening this archive, or None where it
-    must be opened: never taken in whole, changed since, or a picture of it missing, never read,
-    or kept from a feature by a moment. One read of the rows, and only for a remembered archive."""
     taken = whole.get(rel_path)
     if taken is None or (taken.size_bytes, taken.mtime_ns) != (item.size, item.mtime_ns):
         return None
@@ -792,10 +667,6 @@ async def _claim_from_rows(
     root_id: str,
     archive_settled: ArchiveSettled | None,
 ) -> set[str]:
-    """An archive decided unchanged: its pictures claimed as the rows record them, and offered
-    to the grouping as a take-in would, so a set switched on since is made. Nothing is opened.
-    Every present one is claimed, whatever a moment since the decision did to it: the archive
-    holding it is unchanged, and the next pass decides it again."""
     kept = [
         one
         for one in await context.content.known_in_archive(root_id, rel_path)
@@ -813,13 +684,10 @@ async def _claim_from_rows(
 async def _offer_the_set(
     archive_settled: ArchiveSettled | None, *, root_id: str, rel_path: str, inside: list[str]
 ) -> None:
-    """The archive's pictures offered to the grouping as one set, once every picture is in."""
     if archive_settled is not None and inside:
-        # After every picture, never per picture: a set is the archive. A listener that refuses must
-        # not take the scan down with it: the scan would be re-run for a grouping, a convenience.
         try:
             await archive_settled(root_id, rel_path, Path(rel_path).stem, inside)
-        except Exception as refused:  # a grouping is a convenience; a scan is not
+        except Exception as refused:
             log.warning(
                 "library.archive_settle_failed",
                 root_id=root_id,
@@ -831,7 +699,6 @@ async def _offer_the_set(
 async def _archive_members(
     item: Walked, *, rel_path: str, root_id: str, service: LibraryService
 ) -> list[Member] | None:
-    """The pictures an archive lists, or None where it was refused before or is refused now."""
     if await service.was_already_refused(
         root_id=root_id, rel_path=rel_path, size_bytes=item.size, mtime_ns=item.mtime_ns
     ):
@@ -843,8 +710,6 @@ async def _archive_members(
         )
     except ArchiveRefused as refused:
         await _unless_its_folder_went(item)
-        # Remembered the same way a rejected file is, against the ARCHIVE's own path, so a bomb or a
-        # password-protected file is opened once rather than on every pass for ever.
         await service.remember_rejection(
             root_id=root_id,
             rel_path=rel_path,
@@ -860,7 +725,6 @@ async def _archive_members(
 
 
 def _member_rel_path(archive_rel_path: str, member: str) -> str:
-    """Where a picture inside a .zip file is recorded: the archive's path, then its name inside."""
     return f"{archive_rel_path}/{member}"
 
 
@@ -882,13 +746,6 @@ async def _take_in_member(
     opened: OpenArchive | None = None,
     refused: Counter[str] | None = None,
 ) -> str | None:
-    """One picture out of an archive. Its asset id, unchanged ones too, or None if refused.
-
-    The gate is the ordinary one, which is why the member is written to a real file first. On a
-    share that file is kept for the passes after it, where they look for it (`keep_local_copy`).
-    A member the gate refuses for what it is, not for a moment, is counted into `refused` by its
-    reason: its bytes cannot change while the archive does not.
-    """
     from sift.slices.library_roots.turn_apart import turn_apart
 
     unchanged = await _unchanged_since_last_scan(
@@ -899,7 +756,6 @@ async def _take_in_member(
     )
     if unchanged:
         await _probe_if_it_never_was(context, root_id=root_id, rel_path=member_rel)
-        # Still offered to the grouping, so a set switched on since the last pass is made now.
         location = await context.content.location_at(root_id, member_rel)
         return None if location is None else location.asset_id
 
@@ -929,18 +785,14 @@ async def _take_in_member(
                 folder_id=folder_id,
                 archive_rel_path=archive_rel_path,
                 member_path=member,
-                # The ARCHIVE's: a scratch copy's own timestamp would answer "changed" against the
-                # archive on every later pass.
                 mtime=mtime_ns // NANOSECONDS_PER_SECOND,
                 turn_apart=await turn_apart(checked),
             )
-        except FileStillChanging:  # pragma: no cover (the scratch file is written and closed here)
+        except FileStillChanging:  # pragma: no cover
             return None
         if _passes_will_read(ingested) and lanes.storage_for(archive).remote:
             await context.content.keep_local_copy(ingested.asset.id, scratch, from_archive=True)
     finally:
-        # The whole point of indexing in place: the bytes do not stay. Removed whichever way this
-        # went, including the cancelled path, or the cache fills with a second copy of the library.
         await asyncio.to_thread(drop_scratch, scratch)
     return await _member_taken_in(context, ingested, taken_in, known)
 
@@ -948,7 +800,6 @@ async def _take_in_member(
 async def _member_through_the_gate(
     scratch: Path, *, settings: Settings, root_id: str, refused: Counter[str] | None
 ) -> IngressResult | None:
-    """A member's scratch file as the gate passed it, or None where it was turned away."""
     try:
         checked = await asyncio.to_thread(
             partial(verify_ingress, origin=Origin.SCAN, settings=settings, tallied=True), scratch
@@ -956,8 +807,6 @@ async def _member_through_the_gate(
         await verify_format(checked, settings=settings, tallied=True)
         return checked
     except IngressRejected as rejection:
-        # Not remembered by itself: a member borrows the archive's size and mtime, so one bad
-        # picture would file a refusal every other picture in that archive matches.
         if refused is None or rejection.reason in _A_MOMENT:
             log.info("library.archive_member_rejected", root_id=root_id)
         else:
@@ -968,8 +817,6 @@ async def _member_through_the_gate(
 async def _member_taken_in(
     context: JobContext, ingested: Ingested, taken_in: list[str], known: list[str]
 ) -> str:
-    """A member's probe asked for where it is new or was never probed; its asset id. One read
-    before is collected into `known`, as a plain file is (`_collect_probe`)."""
     if ingested.asset_is_new:
         await context.enqueue_child(
             PROBE,
@@ -994,7 +841,6 @@ async def _extracted(
     root_id: str,
     size_bytes: int,
 ) -> bool:
-    """One member written to `scratch`, or False where the archive refused it."""
     try:
         with timing_hook("library.take_in.member", file_size=size_bytes):
             written = await lanes.read_moving(
@@ -1019,16 +865,6 @@ async def _extracted(
 async def _unchanged_since_last_scan(
     context: JobContext, *, root_id: str, rel_path: str, item: Walked
 ) -> bool:
-    """Whether this exact file is already indexed, unchanged, and needs nothing doing to it.
-
-    The saving is the whole cost of a rescan; the caller has already recorded this path as seen, so
-    the sweep will not mark it missing.
-
-    **Size and mtime, not a digest**, the same test `was_already_refused` makes: a digest would mean
-    reading the file. A file rewritten to the same length inside the same second reads as
-    unchanged, and that is not a security boundary: the derivative jobs put the file through the
-    gate again themselves before they touch it.
-    """
     return (
         await _recorded_state(context, root_id=root_id, rel_path=rel_path, item=item)
         is Verdict.UNCHANGED
@@ -1038,14 +874,6 @@ async def _unchanged_since_last_scan(
 async def _recorded_state(
     context: _Rows, *, root_id: str, rel_path: str, item: Walked
 ) -> Verdict | None:
-    """What the rows already say about the file at this path, or None for one they do not know.
-
-    UNCHANGED for a present copy of the same size and age, which the pass leaves alone. RETURNED
-    for a copy marked missing whose bytes are back with the same size and age (a drive plugged
-    in again, a share that came back), which the pass marks present and leaves alone in the same
-    way. A file that came back CHANGED is None like any new file: it is read, and the digest says
-    whether it is the content the row named.
-    """
     location = await context.content.location_at(root_id, rel_path)
     if location is None:
         return None
@@ -1055,7 +883,6 @@ async def _recorded_state(
 def _state_of(
     size_bytes: int | None, mtime: int | None, status: str, item: Walked
 ) -> Verdict | None:
-    """`_recorded_state`'s answer from a location's size, age and status."""
     if size_bytes != item.size or mtime is None:
         return None
     if mtime != item.mtime_ns // NANOSECONDS_PER_SECOND:
@@ -1072,9 +899,6 @@ def left_alone(
     refused: Mapping[str, tuple[int, int]],
     known: Mapping[str, KnownPlace],
 ) -> bool:
-    """Whether `_decide` would answer UNCHANGED from the rows and the take-in then do nothing (read
-    once, no transient verdict), decided from the folder's known places with no read of its own.
-    False is "ask the rows": a file the map does not hold is decided one read at a time."""
     if is_archive(item.path) or refused.get(rel_path) == (item.size, item.mtime_ns):
         return False
     place = known.get(rel_path)

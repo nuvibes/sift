@@ -1,17 +1,7 @@
-/*
- * Tapping and holding one key, told apart.
- *
- * Every case here is one that cannot be tried by hand: the whole thing is two timers, and "press it
- * twice quickly" is not a thing a person can perform reproducibly in front of a wall of videos.
- * So the clock is fake and the awkward cases are the point: a hold that starts while a tap window
- * is open, a second key arriving mid-run, a keyup that never comes, and auto-repeat, which is the
- * one that turns a held key into a run of taps if nothing refuses it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HOLD_MS, TAP_MS, tapHold, type Run } from './taps';
 
-/** What a recogniser said, in the order it said it. */
 function watching() {
 	const said: string[] = [];
 	const note =
@@ -117,7 +107,6 @@ describe('holds', () => {
 	});
 
 	it('does not also report a tap for the press that was held', () => {
-		// Two answers for one press is a cell put into slow motion AND stepped to its next file.
 		const { said, watcher } = watching();
 		const keys = tapHold(watcher);
 
@@ -147,9 +136,6 @@ describe('holds', () => {
 
 describe('the awkward cases', () => {
 	it('does not count auto-repeat as more presses', () => {
-		/* THE ONE THAT MATTERS MOST. Holding a key makes the operating system send keydown after
-		   keydown for as long as it is down; counted, a held key would be a run of forty taps and
-		   the hold would never be reached at all. */
 		const { said, watcher } = watching();
 		const keys = tapHold(watcher);
 
@@ -164,7 +150,6 @@ describe('the awkward cases', () => {
 	});
 
 	it('ignores a keydown for a key it already believes is down', () => {
-		// Auto-repeat arriving without its flag. It cannot be a second press: nothing was let go.
 		const { said, watcher } = watching();
 		const keys = tapHold(watcher);
 
@@ -192,8 +177,6 @@ describe('the awkward cases', () => {
 	});
 
 	it('releases a held key before answering a different one', () => {
-		// The rate a hold took has to be given back, or the cell is left in slow motion by a press
-		// that was about a different cell altogether.
 		const { said, watcher } = watching();
 		const keys = tapHold(watcher);
 
@@ -218,9 +201,6 @@ describe('the awkward cases', () => {
 	});
 
 	it('releases a held key when the keyboard goes away, and drops a run of taps', () => {
-		/* The two halves are deliberately different. A hold has CHANGED something that only the
-		   release undoes, so giving up has to undo it; a run of taps has changed nothing, and acting
-		   on it after the focus has left is acting on a press nobody made. */
 		const held = watching();
 		const keys = tapHold(held.watcher);
 		keys.down('4');
@@ -253,8 +233,6 @@ describe('the awkward cases', () => {
 	});
 
 	it('starts clean after a run it reported, so the next press is a first press', () => {
-		/* A recogniser still holding half a run while the watcher does its work would answer the
-		   next press as a continuation of one that is already over. */
 		const said: string[] = [];
 		const keys: { down(key: string): void } = {
 			down: () => {}
@@ -262,7 +240,6 @@ describe('the awkward cases', () => {
 		const recogniser = tapHold({
 			tap: (run) => {
 				said.push(`tap ${run.count}`);
-				// Exactly what Theater's watcher does: acts, which can take another press with it.
 				keys.down('1');
 			},
 			hold: () => {},

@@ -1,5 +1,3 @@
-/* A settings pane re-reading in place: a setting moved elsewhere never puts the pane back to its
- * loading state, which would take every row off the screen and draw it again. */
 import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +19,6 @@ function section(value: boolean) {
 	return [{ name: 'Playback', settings: [{ key: 'theater.autoplay', value }] }];
 }
 
-/** A pane's panel, built in a setup context the way a pane builds it, and its first read. */
 async function pane() {
 	let panel!: InstanceType<typeof SettingsPanel>;
 	const stop = $effect.root(() => {

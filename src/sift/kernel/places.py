@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file was made: the one door that takes a place out of anything Sift writes or sends.
-
-Originals are never rewritten. Every edit but a PNG's or a GIF's dropped chunk keeps the file's
-length and every offset, and a copy a second reading still finds a place in is refused. A byte-level
-rewrite rather than a remux, which would rewrite the whole container.
-"""
 
 from __future__ import annotations
 
@@ -63,7 +57,6 @@ __all__ = [
 
 
 def strip_places(payload: Any) -> Any:
-    """The same answer with every key that names a place taken out, at every depth."""
     if isinstance(payload, dict):
         return {
             key: strip_places(value)
@@ -76,20 +69,13 @@ def strip_places(payload: Any) -> Any:
 
 
 class CannotRemovePlaces(Exception):
-    """This file's tables cannot be read far enough to be sure a copy carries no place."""
+    pass
 
 
-# --- the edits -------------------------------------------------------------------------------
-
-
-#: The largest thing read whole into memory to be examined: a picture, a `moov`, a Tags element.
-#: A picture past it cannot be examined, so it cannot be copied without its place: it is refused.
 _READ_CAP = 512 * 1024 * 1024
 
 
 class _Source:
-    """Reads at an offset from an open file, refusing anything past its end."""
-
     def __init__(self, handle: BinaryIO, size: int) -> None:
         self.handle = handle
         self.size = size
@@ -106,19 +92,13 @@ class _Source:
         return data
 
 
-# --- ISO base media: MP4, MOV, HEIC, AVIF --------------------------------------------------------
-
 _XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
-#: Boxes that hold other boxes and nothing else, walked to reach every place below them.
 _CONTAINERS = frozenset({b"moov", b"trak", b"mdia", b"minf", b"udta", b"stbl", b"edts"})
-#: Boxes that are a place and nothing else: emptied into `free` boxes of the same size.
 _PLACE_BOXES = frozenset({b"\xa9xyz", b"loci"})
-#: A timed track whose samples are positions.
 _POSITION_TRACKS = frozenset({b"gpmd", b"camm"})
 
 
 def _boxes(data: bytes, start: int, end: int) -> list[tuple[int, int, int, bytes]]:
-    """Each box between `start` and `end`: where it starts, its header length, its end, its type."""
     found: list[tuple[int, int, int, bytes]] = []
     at = start
     while at + 8 <= end:
@@ -138,14 +118,11 @@ def _boxes(data: bytes, start: int, end: int) -> list[tuple[int, int, int, bytes
 
 
 def _emptied(at: int, header: int, end: int, base: int, data: bytes) -> _Splice:
-    """The box at `at` as a `free` box of the same size, its inside zeroed."""
     head = data[at : at + 4] + b"free" + data[at + 8 : at + header]
     return _Splice(base + at, base + end, head + bytes(end - at - header))
 
 
 def _meta_children(data: bytes, at: int, header: int, end: int) -> int:
-    """Where a `meta` box's children start: ISO's `meta` is a full box (four bytes of version and
-    flags first), QuickTime's is not, and a file carries either."""
     first = at + header
     if first + 8 <= end and _u32(data, first) >= 8 and data[first + 4 : first + 8].isalpha():
         return first
@@ -153,7 +130,6 @@ def _meta_children(data: bytes, at: int, header: int, end: int) -> int:
 
 
 def _moov(data: bytes, base: int, start: int, end: int, reader: _Source) -> list[_Splice]:
-    """Every place inside a `moov` (or any box below it) read whole into `data`."""
     splices: list[_Splice] = []
     for at, header, stop, kind in _boxes(data, start, end):
         body = at + header
@@ -173,7 +149,6 @@ def _moov(data: bytes, base: int, start: int, end: int, reader: _Source) -> list
 
 
 def _quicktime_meta(data: bytes, base: int, at: int, header: int, end: int) -> list[_Splice]:
-    """A `meta` box: an Apple `keys` table and the `ilst` it indexes, or iTunes items by name."""
     children = _boxes(data, _meta_children(data, at, header, end), end)
     placed: set[int] = set()
     for one, head, stop, kind in children:
@@ -192,14 +167,12 @@ def _quicktime_meta(data: bytes, base: int, at: int, header: int, end: int) -> l
                     data, item + item_head, item_stop
                 ):
                     if inner_kind == b"data":
-                        # Eight bytes of type and locale before the picture.
                         picture = inner + inner_head + 8
                         splices += _picture(data[picture:inner_stop], base + picture)
     return splices
 
 
 def _place_keys(keys: bytes) -> set[int]:
-    """The 1-based indexes of the keys in a `keys` table (after its version) that name a place."""
     count = _u32(keys, 4)
     at = 8
     placed: set[int] = set()
@@ -214,7 +187,6 @@ def _place_keys(keys: bytes) -> set[int]:
 
 
 def _find(data: bytes, start: int, end: int, path: tuple[bytes, ...]) -> tuple[int, int] | None:
-    """The body of the box reached by `path` from the boxes between `start` and `end`."""
     for at, header, stop, kind in _boxes(data, start, end):
         if kind == path[0]:
             if len(path) == 1:
@@ -235,9 +207,8 @@ def _is_position_track(data: bytes, start: int, end: int) -> bool:
 
 
 def _zeroed_samples(data: bytes, start: int, end: int, reader: _Source) -> list[_Splice]:
-    """Every sample of a track, zeroed where it lies in the file: the table stays, the positions go."""
     table = _find(data, start, end, (b"mdia", b"minf", b"stbl"))
-    if table is None:  # pragma: no cover (the track's description was found in this table)
+    if table is None:  # pragma: no cover
         raise _Unreadable("a track has no sample table")
     boxes = {kind: (at + header, stop) for at, header, stop, kind in _boxes(data, *table)}
     if b"stsz" not in boxes or b"stsc" not in boxes:
@@ -267,14 +238,12 @@ def _zeroed_samples(data: bytes, start: int, end: int, reader: _Source) -> list[
         if length:
             if offset + length > reader.size:
                 raise _Unreadable("a sample runs past the file")
-            # Samples already zeroed are left alone, so a copy read again finds nothing to edit.
             if reader.read(offset, length).strip(b"\x00"):
                 splices.append(_Splice(offset, offset + length, bytes(length)))
     return splices
 
 
 def _heif_items(payload: bytes) -> dict[int, bytes]:
-    """Each item's id and type from an `iinf` payload (after its header)."""
     version = payload[0]
     count_size = 2 if version == 0 else 4
     items: dict[int, bytes] = {}
@@ -290,7 +259,6 @@ def _heif_items(payload: bytes) -> dict[int, bytes]:
 
 
 def _heif_extents(payload: bytes) -> dict[int, tuple[int, list[tuple[int, int]]]]:
-    """Each item's construction method and its extents (offset, length) from an `iloc` payload."""
     version = payload[0]
     offset_size, length_size = payload[4] >> 4, payload[4] & 0x0F
     base_size = payload[5] >> 4
@@ -306,7 +274,7 @@ def _heif_extents(payload: bytes) -> dict[int, tuple[int, list[tuple[int, int]]]
         if version in (1, 2):
             method = _uint(payload, at, 2) & 0x0F
             at += 2
-        at += 2  # the data reference index
+        at += 2
         base = _uint(payload, at, base_size)
         at += base_size
         extents = _uint(payload, at, 2)
@@ -324,7 +292,6 @@ def _heif_extents(payload: bytes) -> dict[int, tuple[int, list[tuple[int, int]]]
 
 
 def _heif_meta(reader: _Source, at: int, header: int, end: int) -> list[_Splice]:
-    """A HEIF's `Exif` items (the GPS directory) and XMP items (the place properties)."""
     data = reader.read(at, end - at)
     children = {
         kind: (one, head, stop) for one, head, stop, kind in _boxes(data, header + 4, len(data))
@@ -360,7 +327,6 @@ def _heif_meta(reader: _Source, at: int, header: int, end: int) -> list[_Splice]
 
 
 def _spread(edits: list[_Splice], whole: bytes, spans: list[tuple[int, int]]) -> list[_Splice]:
-    """Edits made to an item's bytes read as one run, put back into the extents they came from."""
     if not edits:
         return []
     rewritten = bytearray(whole)
@@ -375,8 +341,6 @@ def _spread(edits: list[_Splice], whole: bytes, spans: list[tuple[int, int]]) ->
 
 
 def _isobmff(reader: _Source, *, trailing: bool = False) -> list[_Splice]:
-    """Every place in an ISO file. `trailing`: the boxes end where one stops looking like a box,
-    as a video a motion photo carries can be followed by its maker's own records."""
     splices: list[_Splice] = []
     at = 0
     while at + 8 <= reader.size:
@@ -403,8 +367,6 @@ def _isobmff(reader: _Source, *, trailing: bool = False) -> list[_Splice]:
     return splices
 
 
-# --- Matroska and WebM ---------------------------------------------------------------------------
-
 _SEGMENT = 0x18538067
 _CLUSTER = 0x1F43B675
 _TAGS = 0x1254C367
@@ -416,7 +378,6 @@ _ATTACHED_FILE = 0x61A7
 _FILE_DATA = 0x465C
 _CRC32 = 0xBF
 _VOID = 0xEC
-#: The elements that sit directly in a Segment: what ends a Cluster whose size is unknown.
 _TOP_LEVEL = frozenset(
     {0x114D9B74, 0x1549A966, 0x1654AE6B, _CLUSTER, 0x1C53BB6B, _ATTACHMENTS, 0x1043A770, _TAGS}
 )
@@ -424,7 +385,6 @@ _UNKNOWN = -1
 
 
 def _vint(data: bytes, at: int, *, keep_marker: bool) -> tuple[int, int]:
-    """An EBML variable-length number at `at`: its value and its length in bytes."""
     if at >= len(data):
         raise _Unreadable("an element runs past its parent")
     first = data[at]
@@ -443,22 +403,18 @@ def _vint(data: bytes, at: int, *, keep_marker: bool) -> tuple[int, int]:
 
 
 def _element(data: bytes, at: int) -> tuple[int, int, int]:
-    """An element's id, where its data starts and its size (or `_UNKNOWN`)."""
     ident, id_length = _vint(data, at, keep_marker=True)
     size, size_length = _vint(data, at + id_length, keep_marker=False)
     return ident, at + id_length + size_length, size
 
 
 def _void(length: int) -> bytes:
-    """A Void element exactly `length` bytes long, zeroed inside."""
     if length >= 9:
         return b"\xec\x01" + (length - 9).to_bytes(7, "big") + bytes(length - 9)
-    # A SimpleTag naming a place is nine bytes at the least: no shorter Void is ever asked for.
     return bytes((_VOID, 0x80 | (length - 2))) + bytes(length - 2)  # pragma: no cover
 
 
 def _children(data: bytes, start: int, end: int) -> list[tuple[int, int, int, int]]:
-    """Each element between `start` and `end`: id, start, data start, end."""
     found: list[tuple[int, int, int, int]] = []
     at = start
     while at < end:
@@ -471,8 +427,6 @@ def _children(data: bytes, start: int, end: int) -> list[tuple[int, int, int, in
 
 
 def _voided(data: bytearray, start: int, end: int) -> bool:
-    """Void every SimpleTag between `start` and `end` whose name is a place, at any depth, and
-    write each CRC-32 the change invalidates again. Answers whether anything changed."""
     changed = False
     elements = _children(bytes(data), start, end)
     for ident, at, body, stop in elements:
@@ -546,7 +500,6 @@ def _segment(reader: _Source, start: int, end: int) -> list[_Splice]:
 
 
 def _past_open_cluster(reader: _Source, start: int, end: int) -> int:
-    """Where a cluster written without a size ends: at the next element that is not inside one."""
     at = start
     while at < end:
         ident, body, size = _element(reader.read(at, min(12, end - at)), 0)
@@ -558,14 +511,10 @@ def _past_open_cluster(reader: _Source, start: int, end: int) -> int:
     return end
 
 
-# --- a motion photo: a JPEG with a video after it ---------------------------------------------------
-
-#: The largest `ftyp` box a video after a still is believed to start with.
 _MOST_FTYP = 4096
 
 
 def _appended_video(data: bytes) -> int | None:
-    """Where a video carried after a JPEG's pictures starts (a motion photo), or None."""
     end = _jpeg_end(data)
     at = data.find(b"ftyp", end + 4)
     while at >= 0:
@@ -585,12 +534,10 @@ def _appended_video(data: bytes) -> int | None:
 
 
 def _jpeg_end(data: bytes) -> int:
-    """Where the first picture of a JPEG ends."""
     return _jpeg_one(data, 0, 0, [])
 
 
 def _still(data: bytes) -> list[_Splice]:
-    """A JPEG's places, and those of a video a motion photo carries after its pictures."""
     video = _appended_video(data)
     if video is None:
         return _jpeg(data)
@@ -600,8 +547,6 @@ def _still(data: bytes) -> list[_Splice]:
         splices.append(_Splice(one.start + video, one.end + video, one.data))
     return splices
 
-
-# --- the door --------------------------------------------------------------------------------------
 
 _WHOLE: dict[str, Callable[[bytes], list[_Splice]]] = {
     "jpeg": _still,
@@ -623,7 +568,6 @@ def _media(path: Path) -> MediaType | None:
 
 
 def _plan(path: Path) -> tuple[str, list[_Splice]]:
-    """The file's family and every edit that takes its places out. Blocking; reads only."""
     media = _media(path)
     if media is None:
         return "", []
@@ -633,7 +577,6 @@ def _plan(path: Path) -> tuple[str, list[_Splice]]:
 
 
 def _edits(family: str, handle: BinaryIO, size: int) -> list[_Splice]:
-    """Every edit of one family's file, in order, none overlapping another."""
     try:
         if family in _WHOLE:
             if size > _READ_CAP:
@@ -651,28 +594,21 @@ def _edits(family: str, handle: BinaryIO, size: int) -> list[_Splice]:
 
 
 def _plan_bytes(data: bytes) -> list[_Splice]:
-    """`_plan` of bytes held in memory."""
     found = classify(data[:_HEAD_BYTES], data[-_TAIL_BYTES:])
     if not isinstance(found, MediaType):
         return []
     return _edits(found.family, io.BytesIO(data), len(data))
 
 
-#: As much of a file's ends as `classify` reads.
 _HEAD_BYTES = 4096
 _TAIL_BYTES = 32
 
 
 def planned(path: Path) -> list[_Splice]:
-    """Every edit that takes this file's places out, in order: empty for a file with none. Each
-    keeps the file's length unless its `data` is shorter than what it replaces. Blocking."""
     return _plan(path)[1]
 
 
 def without_places(data: bytes) -> bytes | None:
-    """A file's bytes, held in memory, with every place taken out, or None when they carry none.
-
-    Raises `CannotRemovePlaces` where `remove_places` would, the result read again included."""
     splices = _plan_bytes(data)
     if not splices:
         return None
@@ -689,18 +625,10 @@ def without_places(data: bytes) -> bytes | None:
 
 
 def places_in(path: Path) -> int:
-    """How many edits a copy of this file needs to carry no place. 0 is a file with none."""
     return len(_plan(path)[1])
 
 
 def size_without_places(path: Path) -> int | None:
-    """How many bytes the copy `remove_places` would make is, or None when the file carries no
-    place and leaves as it is. Blocking; reads only, and writes nothing.
-
-    For a caller that has to say a copy's size before the copy exists: a drag out of the window
-    hands the receiving program the size before the bytes. Raises `CannotRemovePlaces` exactly
-    where `remove_places` would.
-    """
     _family, splices = _plan(path)
     if not splices:
         return None
@@ -729,25 +657,12 @@ def _copy_range(reading: BinaryIO, writing: BinaryIO, start: int, end: int) -> N
         left -= len(block)
 
 
-#: The folder of Sift's own cache a copy waits in while it is handed to somebody: every route that
-#: hands a file out through this door writes its copy under it, never beside the file in a library.
 OUTGOING_FOLDER = "outgoing"
 
-#: What the directory a copy is written into is called, so `discard` removes nothing else.
 COPY_PREFIX = "unplaced-"
 
 
 def remove_places(source: Path, scratch: Path) -> Path | None:
-    """A copy of `source` with no place in it, or None when `source` carries none. Blocking.
-
-    None means the file can be handed out as it is: nothing is written. Otherwise the copy is a new
-    file under a new directory in `scratch`, named as the source is (so whatever takes it in names
-    it the same), and the caller hands it to `discard` once it is done with it. The source is opened
-    for reading and nothing else, whoever calls this and wherever it lies.
-
-    Raises `CannotRemovePlaces` when the file's tables cannot be read far enough to be sure, and
-    when the copy, read again, still holds a place.
-    """
     family, splices = _plan(source)
     if not splices:
         return None
@@ -766,14 +681,6 @@ def remove_places(source: Path, scratch: Path) -> Path | None:
 
 
 def remove_places_from_own(built: Path) -> bool:
-    """Take every place out of a file Sift itself has just built and nobody else holds yet (a
-    produced file in its scratch name, before it is given its real one). Blocking.
-
-    The one function here that changes a file where it lies, so it is for exactly that case: the
-    copy is written beside it and moved over it in one rename. `tests/gates/
-    test_nothing_sift_writes_carries_a_location.py` holds the list of places that may call it, and
-    none of them is ever handed a file from somebody's library. Answers whether anything changed.
-    """
     family, splices = _plan(built)
     if not splices:
         return False
@@ -793,12 +700,8 @@ def remove_places_from_own(built: Path) -> bool:
 
 
 def discard(copy: Path) -> None:
-    """Remove a copy `remove_places` made, and the directory it made for it. Blocking.
-
-    Refuses anything else: a path whose directory is not one of the door's own is left alone."""
     if not copy.parent.name.startswith(COPY_PREFIX):
         raise ValueError("not a copy this door made")
-    # The door's own directory under Sift's own scratch folder, checked by name on the line above.
     shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash
         system_path(copy.parent), ignore_errors=True
     )

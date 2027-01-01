@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receipt of a No over a run of one person's faces, written as the run goes: in the write of
-its first page and extended in each after, so a run cut half way leaves a line that undoes what
-it did."""
 
 from __future__ import annotations
 
@@ -29,19 +26,15 @@ _STARTERS_IN_USE = (
 )
 
 
-#: The pages of faces kept beside one receipt; the pictures kept there are long, and not read here.
 _PAGES_KEPT = (
     "SELECT row FROM undo_rows WHERE receipt_id = ?"
     " AND substr(row, 1, 10) = '{\"faces\": ' ORDER BY seq"
 )
 
-#: How many of a run's faces its receipt names itself, for the pictures its line draws.
 SHOWN_AT_MOST = 24
 
 
 class Refused(NamedTuple):
-    """One refused face as it stood before, which is what its receipt keeps."""
-
     track_id: str
     asset_id: str
     confidence: float | None
@@ -51,12 +44,10 @@ class Refused(NamedTuple):
 
 
 def said_no(faces: int, name: str) -> str:
-    """The title of a No about faces, which `worded.identified_said` reads back."""
     return f"You said {counted_faces(faces)} {'is' if faces == 1 else 'are'} not {name}"
 
 
 def refusal_detail(name: str, faces: int, *, named: bool) -> str:
-    """What a No over `faces` faces says it did, and what its Undo does."""
     one = faces == 1
     stood = f"named {name}" if named else "waiting under Needs your input"
     return (
@@ -67,7 +58,6 @@ def refusal_detail(name: str, faces: int, *, named: bool) -> str:
 
 
 def refusal_payload(person_id: str, refusing: Sequence[Refused]) -> dict[str, Any]:
-    """What a No's Undo reads of each face, and what the receipt of a No on one face holds."""
     return {
         "act": REFUSED_FACES,
         RECEIPT_FACES: [
@@ -87,7 +77,6 @@ def refusal_payload(person_id: str, refusing: Sequence[Refused]) -> dict[str, An
 
 
 def kept_faces(faces: Sequence[Refused]) -> dict[str, object]:
-    """A page's faces as the one row kept beside the receipt."""
     return {FACES_KEPT: [face._asdict() for face in faces]}
 
 
@@ -104,14 +93,12 @@ def _face_kept(held: Mapping[str, Any]) -> Refused:
 
 
 def _kept_beside(recorded: Mapping[str, Any]) -> bool:
-    """Whether a receipt's faces are in rows beside it, as a run's are, and not in its payload."""
     return isinstance(recorded.get(RECEIPT_FACES), dict)
 
 
 async def with_its_faces(
     database: Database, receipt_id: str, recorded: dict[str, Any]
 ) -> dict[str, Any]:
-    """A receipt's payload with the faces kept beside it, in the one shape an Undo reads."""
     if not _kept_beside(recorded):
         return recorded
     pages = await database.fetch_all(_PAGES_KEPT, (receipt_id,))
@@ -120,7 +107,6 @@ async def with_its_faces(
 
 
 def run_refused_said(recorded: Recorded) -> Worded | None:
-    """The line of a No whose faces are kept beside its receipt; None for any other receipt."""
     held = recorded.held()
     if not _kept_beside(held):
         return None
@@ -131,9 +117,6 @@ def run_refused_said(recorded: Recorded) -> Worded | None:
 
 
 class RefusalReceipt:
-    """One run's receipt, which stays small: each page's faces are a row beside it. `faces` is how
-    many it holds so far."""
-
     def __init__(
         self,
         recorder: Recorder | None,
@@ -149,7 +132,6 @@ class RefusalReceipt:
         self._person_id = person_id
         self._name = name
         self._asked = asked
-        #: The starters in use before the run, so the receipt names the ones it retired.
         self._starters = list(starters)
         self.faces = 0
         self._shown: list[str] = []
@@ -175,7 +157,6 @@ class RefusalReceipt:
     async def on_page(
         self, connection: Connection, page: Sequence[Refused], went: Sequence[dict[str, object]]
     ) -> None:
-        """Inside the page's write: the receipt as it reads now, and what this page took kept."""
         if self._recorder is None or not page:
             return
         subjects = [
@@ -193,9 +174,7 @@ class RefusalReceipt:
         ):
             self.faces, self._shown = reached, shown
         else:
-            # The first page, or the receipt was taken back meanwhile: a new one from here.
             self.faces, self._shown, self._kept = len(page), ids[:SHOWN_AT_MOST], 0
-            # Rung on the receipt's own commit, so a re-read tab finds it.
             announce(EVERY_ADMIN, About.LIBRARY)
             self.id = await self._recorder.record_on(
                 connection,

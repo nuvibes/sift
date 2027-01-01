@@ -1,4 +1,3 @@
-/* What a finger's taps on a playing picture mean on a phone; a mouse's press is `Player`'s own test. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 

@@ -2,14 +2,11 @@
 	export interface Reading {
 		name: string;
 		value: string;
-		/** Drawn in weight 600: the quickest level of a ladder. */
 		best?: boolean;
 	}
 </script>
 
 <script lang="ts">
-	/* Facts and figures as a list: the name on the left, the value against the right edge in
-	 * tabular figures, a line between rows, stacked on a phone. `compact` is a ladder's height. */
 	interface Props {
 		rows: Reading[];
 		compact?: boolean;
@@ -45,8 +42,6 @@
 		padding-block: var(--space-2);
 	}
 
-	/* A line only BETWEEN two facts, drawn by the lower one: the last draws none, so the next
-	   group's heading keeps the only line between the two groups. */
 	.readings > div + div {
 		border-block-start: 1px solid var(--sift-line);
 	}

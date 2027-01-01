@@ -1,6 +1,3 @@
-/* The swap page and the jobs bell: a running swap is read again on each ring, and one that is over
- * is not, nor is its receipt, which stays drawn. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Page from './+page.svelte';

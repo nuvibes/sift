@@ -1,8 +1,3 @@
-/* A recap card as a picture: what it is called, the lines it paints its words in, and what it
- * paints of a card the page laid out. The test browser has no canvas and no layout, so both are
- * stood in for: a canvas that writes down every call, and boxes for every element and every word
- * (a word starts a new line every forty letters). What is held is the order and the content of the
- * painting; the look of it is checked in a real browser beside its card on the DESIGN GALLERY. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -26,8 +21,6 @@ describe('a picture of a recap card', () => {
 		expect(pictureName('week:2026-W39', 0)).toBe('recap-week-2026-W39-1.png');
 	});
 
-	/* The words are painted on the lines the page broke them into, each line from its own first
-	   word, so the picture wraps where the card wraps. */
 	it('paints the words on the lines the page broke them into', () => {
 		const text = 'You viewed 19 hours last week.';
 		const at = (word: string, left: number, top: number): Word => {
@@ -51,8 +44,6 @@ describe('a picture of a recap card', () => {
 		expect(linesOf('', [])).toEqual([]);
 	});
 });
-
-/* ---- The stand-ins: a canvas that writes down what it is told, and a layout. ---- */
 
 type Call = [string, ...unknown[]];
 let calls: Call[] = [];
@@ -92,8 +83,6 @@ function recorder(): CanvasRenderingContext2D {
 const CARD_BOX = { left: 100, top: 50, width: 360, height: 640 };
 const LINE = 40;
 
-/* Each word's box: a line every forty letters of its text, a letter five pixels wide; a word
-   longer than a line is broken at the line's end, a box on each line. */
 function wordBox(this: Range): DOMRect[] {
 	const box = (offset: number) => ({
 		left: CARD_BOX.left + 24 + (offset % LINE) * 5,
@@ -109,7 +98,6 @@ function wordBox(this: Range): DOMRect[] {
 	return boxes as DOMRect[];
 }
 
-/* Styles the test document cannot work out: the ring's paint and hole, and the pictures' fit. */
 const realStyle = window.getComputedStyle.bind(window);
 function styleOf(element: Element): CSSStyleDeclaration {
 	const real = realStyle(element);
@@ -189,7 +177,6 @@ beforeEach(() => {
 	vi.stubGlobal('Image', AskedPicture);
 });
 
-/* A picture's answer from the server, which the test browser never asks for. */
 let answers = true;
 class AskedPicture {
 	onload: (() => void) | null = null;
@@ -269,7 +256,6 @@ function draw(one: Card, extra: Record<string, unknown> = {}): HTMLElement {
 	return host.querySelector('.recap-card') as HTMLElement;
 }
 
-/* A screen that never comes near anything, as for a card laid out where nobody sees it. */
 class NeverNear {
 	observe() {}
 	unobserve() {}
@@ -298,15 +284,12 @@ describe('a card painted as a picture', () => {
 		const picture = await cardPicture(draw(card({})));
 
 		expect(picture?.type).toBe('image/png');
-		// 1080 wide is three times the card's 360.
 		expect(calls).toContainEqual(['scale', 3, 3]);
-		// The ground first: the accent's run top to foot, then its light.
 		const names = calls.map(([name]) => name);
 		expect(names.indexOf('createLinearGradient')).toBeLessThan(names.indexOf('fillText'));
 		expect(calls).toContainEqual(['createLinearGradient', 0, 0, 0, 640]);
 		expect(names).toContain('createRadialGradient');
 		expect(calls.filter(([name]) => name === 'fillRect').length).toBeGreaterThanOrEqual(2);
-		// The words: the head in capitals, the figure, the sentence on its two lines, the foot.
 		expect(painted()).toEqual([
 			'YOUR WEEK',
 			'1 OF 4',
@@ -347,8 +330,6 @@ describe('a card painted as a picture', () => {
 		);
 
 		const names = calls.map(([name]) => name);
-		// The ground's picture blurred at three times the card's blur, then its flat shade, then the
-		// foot's shade as a gradient over its own box, then the mark.
 		expect(calls).toContainEqual(['set filter', 'blur(78px)']);
 		expect(calls).toContainEqual(['set fillStyle', 'rgba(5, 5, 5, 0.7)']);
 		expect(calls).toContainEqual(['linear.stop', 0, 'rgba(5, 5, 5, 0)']);
@@ -390,7 +371,6 @@ describe('a card painted as a picture', () => {
 			parts: [{ kind: 'all', value: hour, said: '' }]
 		}));
 		await cardPicture(draw(card({ kind: 'when', chart: { bars: hours } as Card['chart'] })));
-		// Every hour but the first (nothing) is a bar; the last, the most, is the peak.
 		const fills = calls
 			.filter(([name]) => name === 'set fillStyle')
 			.map(([, value]) => String(value));
@@ -452,7 +432,6 @@ describe('a card painted as a picture', () => {
 				expect((await saving)?.type).toBe('image/png');
 				expect(drawnPictures()).toEqual([]);
 				expect(painted()).toContain('a.mp4');
-				// A film paints the card again for each frame.
 				expect(await paintCard(drawn)).not.toBeNull();
 			} finally {
 				vi.useRealTimers();
@@ -473,7 +452,6 @@ describe('a card painted as a picture', () => {
 			flushSync();
 			await painting;
 			expect(done).toBe(true);
-			// A card already built is painted with no wait.
 			await built(drawn);
 		} finally {
 			vi.useRealTimers();

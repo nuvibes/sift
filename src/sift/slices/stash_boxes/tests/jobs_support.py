@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the stash-box job tests share: stand-ins for the access layer, the boxes and the writers."""
 
 from __future__ import annotations
 
@@ -8,7 +7,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's table registers itself)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.enrichment import Decision, Enricher, Missing, Plan
@@ -30,9 +29,6 @@ A_KEY = b"0" * 32
 ADMIN = Viewer(id="admin", role=Role.ADMIN)
 
 
-# --- the world the jobs run in ----------------------------------------------------------------
-
-
 @dataclass
 class _Asset:
     id: str
@@ -44,8 +40,6 @@ class _Asset:
 @dataclass
 class _View:
     asset: _Asset
-    #: Whether this row came back as a locked placeholder rather than as the file itself. The real
-    #: `AssetView` carries the same flag for the same reason. See `_Access`.
     concealed: bool = False
 
 
@@ -56,35 +50,18 @@ class _Page:
 
 
 class _Access:
-    """The permission layer, stood in for. `hidden` is what THIS USER HAS VAULTED.
-
-    The two reads differ here because they differ in the real one. A double that answered None
-    from `get_asset` for a hidden id would be stricter than the thing it stands for, and could not
-    catch a job reading through the wrong one. A double may be simpler than the real thing; it may
-    not be safer than it.
-
-    So `get_asset` hands back the row with the tile flagged `concealed`, exactly as the repository
-    does for a viewer whose mode keeps the tile, and `open_asset` is the strict one that refuses.
-    """
-
     def __init__(self, assets: Sequence[_Asset] = (), hidden: set[str] | None = None) -> None:
         self.assets = list(assets)
         self.hidden = hidden or set()
         self.pages: list[tuple[int, int]] = []
-        #: Every filter a page was asked for with, so a scoped sweep can be told from a whole one.
         self.filters: list[object] = []
-        #: What a real access layer does and a naive stand-in would not: cap the page.
         self.cap: int | None = None
-        #: Whom a sweep nobody pressed reads the library as. None stands for an instance whose
-        #: admins are all gone or disabled.
         self.admin: str | None = "admin"
 
     async def an_admin(self) -> str | None:
-        """One enabled admin, or None where there is none. See `Repository.an_admin`."""
         return self.admin
 
     async def get_asset(self, viewer: Viewer, asset_id: str) -> _View | None:
-        """The row, INCLUDING a vaulted one as a locked placeholder. See the note on the class."""
         _ = viewer
         for asset in self.assets:
             if asset.id == asset_id:
@@ -92,7 +69,6 @@ class _Access:
         return None
 
     async def open_asset(self, viewer: Viewer, asset_id: str) -> _Asset | None:
-        """The row only where the caller may have its CONTENT. Never a placeholder."""
         _ = viewer
         if asset_id in self.hidden:
             return None
@@ -120,8 +96,6 @@ class _Settings:
 
 
 class _Enricher:
-    """The writers, stood in for. Records what it was asked to plan and to apply."""
-
     def __init__(
         self,
         *,
@@ -183,15 +157,8 @@ def _found(confidence: float, *, duration_ms: int | None = None) -> FoundRecord:
 
 
 class _Naming:
-    """Turns a name back into the row that was just made for it.
-
-    `known` is what the library holds; anything the job invented is put there by the test that
-    invented it, because this stands in for a seam that is asked AFTER the write.
-    """
-
     def __init__(self, known: dict[tuple[str, str], str] | None = None) -> None:
         self.known = dict(known or {})
-        #: Which rows were recorded as invented by a box, as (kind, id, box).
         self.made_by: list[tuple[str, str, str]] = []
 
     async def person_named(self, name: str, *, creating: bool) -> str | None:
@@ -208,8 +175,7 @@ class _Naming:
         _ = creating
         return self.known.get(("tag", name))
 
-    async def mark_pmv_creator(self, person_id: str) -> None:  # pragma: no cover: the file's
-        """...writer says this, not the job. Carried so the double answers the whole seam."""
+    async def mark_pmv_creator(self, person_id: str) -> None:  # pragma: no cover
         _ = person_id
 
     async def mark_created_by_box(self, kind: str, local_id: str, source_id: str) -> None:
@@ -237,17 +203,11 @@ def _deps(
     )
 
 
-async def _never_called(context: JobContext) -> None:  # pragma: no cover - see `handlers`
+async def _never_called(context: JobContext) -> None:  # pragma: no cover
     raise AssertionError("the handlers are driven directly by these tests")
 
 
 async def _a_box(service: StashBoxService, adapter: _Adapter) -> str:
-    """Configure one box, with the adapter this test wants behind it.
-
-    Replaced on the service rather than handed to its constructor because these tests build the
-    service through the ordinary fixture, and what they vary is the one thing behind it that would
-    otherwise reach a network.
-    """
     service._adapter = adapter  # type: ignore[assignment]
     return await service.add(
         name="StashDB",
@@ -265,9 +225,6 @@ async def _a_file(temp_db: Database, asset_id: str) -> None:
 
 
 async def _admin_exists(temp_db: Database) -> None:
-    """Put the stand-in admin in the users table. A sweep that finishes writes the user who
-    pressed it down by a foreign key, so the user has to be a row and not only a viewer a test
-    made up."""
     await temp_db.execute(
         "INSERT INTO users (id, username, password_hash, role, created_at, disabled)"
         " VALUES (?, ?, ?, ?, ?, 0)",
@@ -276,7 +233,6 @@ async def _admin_exists(temp_db: Database) -> None:
 
 
 async def _asked_events(temp_db: Database) -> list[tuple[object, ...]]:
-    """Every `asked` event the ledger holds, as the columns a sweep's record is made of."""
     rows = await temp_db.fetch_all(
         "SELECT verb, actor_kind, actor_id, object_kind, object_id, object_name, touched"
         " FROM workbench_decisions WHERE verb = 'asked' ORDER BY id"
@@ -285,31 +241,15 @@ async def _asked_events(temp_db: Database) -> list[tuple[object, ...]]:
 
 
 async def _children(context: JobContext, job_type: str) -> list[dict[str, Any]]:
-    """What one job queued underneath itself. Read through the queue rather than counted, because
-    what matters is the payload each child carries."""
     rows = await context.queue.children(context.job.id)
     return [dict(one.payload) for one in rows if one.type == job_type]
 
 
-# --- the batch that asks about people, Sites and tags ---------------------------------------
-
-
 class _Entities:
-    """The enricher, stood in for. It answers whatever the test lined up, in order.
-
-    An exception in that list is raised rather than returned, because asking about one subject
-    can go wrong (a stash-box repeating a name the library already holds, say), and what the
-    batch does about it is under test.
-    """
-
     def __init__(self, outcomes: list[Outcome | Exception] | None = None) -> None:
         self._outcomes = list(outcomes or [])
         self.asked: list[tuple[Subject, str, str, bytes | None]] = []
-        #: Which box each ask named, or None for every switched-on one. Kept rather than dropped:
-        #: it is the flyout's whole answer, and a double that swallowed it would let the batch stop
-        #: passing it with every test still green.
         self.boxes: list[str | None] = []
-        #: Every row linked by an id the batch carried, rather than searched by name.
         self.known: list[tuple[Subject, str, str, str, bytes | None]] = []
 
     async def link_known(
@@ -340,12 +280,7 @@ class _Entities:
         return answer
 
 
-# --- the people a box invented before they were linked to it ------------------------------------
-
-
 async def _people_a_box_invented(service: StashBoxService, temp_db: Database) -> str:
-    """A box Sift has a word for, one person it invented and never linked, one it invented and did
-    link, and one it did not invent at all. The adapter is the stand-in: nothing reaches a network."""
     service._adapter = _Adapter()  # type: ignore[assignment]
     box = await service.add(
         name="StashDB",
@@ -353,7 +288,6 @@ async def _people_a_box_invented(service: StashBoxService, temp_db: Database) ->
         api_key="a-real-key",
         master_key=A_KEY,
     )
-    # Invented for this file; see `tests/gates/data/names_cast.txt`.
     for person_id, name, made_by in (
         ("p-bare", "Neve Arbor", box),
         ("p-linked", "Neve Arbogast", box),
@@ -373,8 +307,6 @@ async def _people_a_box_invented(service: StashBoxService, temp_db: Database) ->
 
 
 class _KnowsHer(_Adapter):
-    """A box that recognises the file, credits one person by its own id, and knows her by it."""
-
     def __init__(self) -> None:
         found = _found(EXACT)
         super().__init__(
@@ -411,12 +343,6 @@ class _KnowsHer(_Adapter):
 
 
 class _Inventing:
-    """The writers, for a file whose answer names one person nobody has yet.
-
-    The FILE's plan writes its title and needs her made; applying it with permission makes her row,
-    as the real person writer would. HER plan, once she is linked, finds nothing more to fill.
-    """
-
     def __init__(self, temp_db: Database, naming: _Naming) -> None:
         self._db = temp_db
         self._naming = naming
@@ -445,8 +371,6 @@ class _Inventing:
 
 
 class _Covers:
-    """The subject covers: what landed, and on whom."""
-
     def __init__(self) -> None:
         self.filled: dict[tuple[Subject, str], bytes] = {}
 
@@ -461,11 +385,7 @@ class _Covers:
         return True
 
 
-# --- a creator's picture, after their username lands ----------------------------------------------
-
-
 def _a_creators_scene(*, studio_id: str | None = "studio-9") -> FoundRecord:
-    """A scene a box files under a creator's own studio: a username on OnlyFans, with its id."""
     return FoundRecord(
         source_id="box",
         remote_id="r1",
@@ -488,8 +408,6 @@ async def _queued(temp_db: Database, job_type: str) -> list[dict[str, Any]]:
 
 
 class _Studios(_Adapter):
-    """A box that keeps a picture for the creator's studio."""
-
     def __init__(self) -> None:
         super().__init__()
         self.studios: list[str] = []
@@ -511,8 +429,6 @@ class _Studios(_Adapter):
 
 
 class _Pictures:
-    """The creator-picture seam, stood in for: it asks for the bytes only for a blank."""
-
     def __init__(self, *, held: bool = False) -> None:
         self.held = held
         self.kept: list[tuple[str, str, str | None, bytes]] = []

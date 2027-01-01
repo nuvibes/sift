@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Stash library as Stash lays one out on disk, read as it spells its paths: a zip gallery's
-pictures placed in this library, from a Stash on Windows as from one on Linux, and a picture
-kept in its blobs folder."""
 
 from __future__ import annotations
 

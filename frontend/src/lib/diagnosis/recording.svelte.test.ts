@@ -1,6 +1,3 @@
-/* The recording a tab started goes on across a reload: kept in the tab's own storage, taken up
- * again only while the server still runs the same one. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { Collector } from './collector';
@@ -21,7 +18,6 @@ function collector() {
 	return { fake, as: fake as unknown as Collector };
 }
 
-/** The store as a page load finds it: the module read afresh, the tab's storage as it was. */
 async function loaded() {
 	vi.resetModules();
 	return (await import('./recording.svelte')).recorder;

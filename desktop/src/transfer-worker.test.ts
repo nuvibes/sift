@@ -1,6 +1,3 @@
-/* The utility process's entry point. It is four lines of wiring around one guarantee: whatever
- * happens, the main process is told the job has settled. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Arriving } from './transfer';
@@ -12,7 +9,6 @@ vi.mock('./transfer', () => ({
 	transferTo: (...args: unknown[]) => transferTo(...args)
 }));
 
-/** The channel back to the main process, as a test can hold one. */
 class FakePort {
 	readonly posted: TransferMessage[] = [];
 	private listener: ((event: { data: unknown }) => void) | null = null;
@@ -42,7 +38,6 @@ const job: TransferRequest = {
 
 let port: FakePort;
 
-/** Put a channel where the module looks for one, then import it fresh. */
 async function start(): Promise<FakePort> {
 	port = new FakePort();
 	Object.defineProperty(process, 'parentPort', { value: port, configurable: true });
@@ -55,7 +50,6 @@ beforeEach(() => {
 	transferTo.mockReset();
 });
 
-/** Wait for the job to report itself finished, however it finished. */
 async function settled(): Promise<TransferMessage> {
 	return vi.waitFor(() => {
 		const done = port.posted.find((message) => message.kind === 'settled');
@@ -72,7 +66,6 @@ describe('the transfer worker', () => {
 		port.deliver(job);
 
 		expect(await settled()).toEqual({ id: 'job-1', kind: 'settled', path: '/tmp/clip.mp4' });
-		/* Deliberately thin: no path is decided here and no address is built here. */
 		const [, url, headers, arriving, total] = transferTo.mock.calls[0];
 		expect(url).toBe(job.url);
 		expect(headers).toBe(job.headers);
@@ -124,7 +117,6 @@ describe('the transfer worker', () => {
 	});
 
 	it('still reports the job settled when the transfer throws', async () => {
-		/* THE ONE THIS FILE EXISTS FOR. */
 		transferTo.mockRejectedValue(new Error('the socket went away'));
 		await start();
 
@@ -134,8 +126,6 @@ describe('the transfer worker', () => {
 	});
 
 	it('takes more than one job at a time', async () => {
-		/* One job at a time is not assumed. Two arriving together must not be able to answer under
-		 * each other's id, which is what a single shared variable in here would do. */
 		transferTo.mockImplementation(async (...args: unknown[]) => String(args[1]));
 		await start();
 

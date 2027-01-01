@@ -1,5 +1,3 @@
-/* "Create a Person" from facial fingerprints whose name somebody here has: the question is asked,
- * nothing is sent until it is answered, and the answer is what is sent. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError, api } from '$lib/api/client';

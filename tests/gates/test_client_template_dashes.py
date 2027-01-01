@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dash gate reads a client TEMPLATE literal as well as a quoted string.
-
-A toast built with a substitution is copy as much as a quoted string is, so
-`scripts/check_display_dashes.py` reads template literals in the client as well as `'...'` and
-`"..."`. What it reads is pinned here, and so is what it leaves alone: a message handed to
-`Error(` is for a developer.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,6 @@ assert _SPEC is not None and _SPEC.loader is not None
 dashes = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(dashes)
 
-#: The dash the gate refuses, planted into the specimens below.
 DASH = " -- "
 
 

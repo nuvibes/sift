@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { HeldNewcomers, reloadOnLibraryChange } from '$lib/library/changes.svelte';
-	/* The collections screen: every collection, what it holds, and the making of one. */
 	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
@@ -36,16 +35,12 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
 
-	/* Picking several together, the same gesture and the same bar the People and Sites walls
-	   have, so sharing, hiding or deleting eight rows does not mean pressing the same menu eight
-	   times. */
 	const selection = new Selection();
 	const gesture = new TileGesture(selection, () =>
 		shown.filter((one) => !one.locked).map((one) => one.id)
 	);
 
 	function letGo(event: KeyboardEvent) {
-		// Ctrl+Z takes back the last thing PICKED, Ctrl+Shift+Z picks it again.
 		if (gesture.undoKeys(event)) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -54,33 +49,20 @@
 		if (event.key === 'Escape' && gesture.escaped(event)) event.stopPropagation();
 	}
 
-	/* Anything that leaves the wall leaves the selection with it, or the bar counts rows that
-	   are not there and the next action runs over ids the server has forgotten. */
 	$effect(() => {
 		const here = new Set(shown.map((one) => one.id));
 		untrack(() => selection.retain([...here]));
 	});
 
-	/* What order the shelf is in. SENT rather than applied here: the list is paged, so a
-	 * comparison applied here would order one page and call it the order of the shelf. */
-	/* Held in `./sort.svelte` and not here, because opening a row unmounts this screen. */
 	const order = $derived(collectionsSort.value);
 
-	/* Which page, at what size, in what order was last asked for, so a settled screen does not
-	   ask for the same thing twice. */
 	let askedFor = -1;
 	let askedSize = -1;
 	let askedOrder = '';
-	/** ...and under which filter, so a facet going on or off re-asks from the same place. */
-	/* What has been typed into the search box, and what the wall was last asked for. */
 	let term = $state('');
-	/* The words the wall is searched by live in its address, so the chip on the bar, Back and a
-	   link all say the same thing as the box. */
 	const prefix = $derived(wordsIn(address.url));
 	const words = new WallWords();
 
-	/* Words that reach the address any other way (the chip's cross, Back, the search band's See
-	   all) are put in the box; the box's own write is not handed back to somebody still typing. */
 	$effect(() => {
 		const arrived = prefix;
 		untrack(() => {
@@ -90,26 +72,17 @@
 	});
 
 	let askedNarrowing = '';
-	/** ...and under which search, so a letter typed re-asks from the first page. */
 	let askedPrefix = '';
 
-	/* What the bar has filtered this shelf to, out of the address: only this noun's facets,
-	   never the order or the page position. */
 	const narrowedBy = $derived(facetParams('collection', address.url.searchParams));
 	const narrowedKey = $derived(JSON.stringify(narrowedBy));
 
-	/* Whole rows of the window, the same way every other wall pages (see `CardPaging`). */
 	const paging = new CardPaging(COLLECTIONS_PER_PAGE, 'wall.collections');
 
-	/* The route this wall belongs to, captured once, so a page landing under a row somebody has
-	   just opened can be told from one landing on the wall itself. */
 	const path = address.url.pathname;
 
-	/* True exactly once: the first settle, which is somebody arriving at a link. */
 	let arriving = true;
 
-	/* What a bell brings while somebody is reading further down is held, so nothing they are
-	   reading moves; at the top it comes straight in and the rows below slide. */
 	const held = new HeldNewcomers<(typeof collections.items)[number]>();
 	let fromBell = false;
 	$effect(() => {
@@ -117,7 +90,6 @@
 		untrack(() => held.take(items, fromBell));
 	});
 	const shown = $derived(held.shown);
-	/* One function for the life of the screen: a new one each render would re-attach the wall. */
 	function measureWall(wall: HTMLElement): () => void {
 		const stop = held.watch(wall);
 		const measured = paging.cards(wall);
@@ -127,10 +99,8 @@
 		};
 	}
 
-	/* Rows or cards, on a phone. */
 	const look = new WallLook('collections', 'cards');
 
-	/* What this wall offers the bar above it. */
 	const mine = Symbol('collections-wall');
 
 	$effect(() => {
@@ -145,9 +115,6 @@
 			onSort: (next) => {
 				if (look.took(next)) return;
 				collectionsSort.set(next);
-				/* A new order is a new list, so the page it was on means nothing in it, and
-				   neither does the anchor in the address, which names a row of the list that has
-				   just been replaced. */
 				paging.offset = 0;
 				forgetAnchor(address.url, path);
 			}
@@ -157,22 +124,15 @@
 	$effect(() => () => screenBar.release(mine));
 
 	$effect(() => {
-		/* `loaded` is READ here and `loading` is not, and the split is the whole of it. */
-		/* Named so the effect re-runs when the page moves or the order changes. */
 		const wanted = paging.offset;
 		const size = paging.size;
 		const wantedOrder = order;
 		const narrowing = narrowedKey;
-		// Read here rather than inside the untracked block, exactly as the page and the order are:
-		// a letter typed is a different list and has to wake this.
 		const wantedPrefix = prefix;
 		const stale = !collections.loaded;
-		// UNTRACKED, and that is load-bearing. Reading the address inside an effect makes the effect
-		// depend on it, and this effect's own answer WRITES the address, so it would re-run itself.
 		untrack(() => {
 			if (arriving) {
 				arriving = false;
-				// The anchor lives on the paging until the page lands (see `CardPaging.land`).
 				paging.arrive(anchorIn(address.url));
 			}
 			const narrowed = askedNarrowing !== narrowing || askedPrefix !== wantedPrefix;
@@ -185,12 +145,9 @@
 			) {
 				return;
 			}
-			/* A different filter is a different list, so the page it was on means nothing in it. */
 			const moved = narrowed && askedNarrowing !== '';
 			const at = moved ? 0 : wanted;
 			if (paging.offset !== at) paging.offset = at;
-			/* ...and the stale anchor comes OUT of the address with it, or a link copied from
-			   the bar would carry a position belonging to a question nobody is asking any more. */
 			if (moved) {
 				paging.forget();
 				forgetAnchor(address.url, path);
@@ -202,8 +159,6 @@
 			askedPrefix = wantedPrefix;
 			void collections
 				.fill(paging, wantedOrder, narrowedBy, wantedPrefix)
-				// Written after the page lands, because turning to an anchor knows the offset it is
-				// going to only once the answer arrives.
 				.then(() => rememberAnchor(address.url, path, collections.items[0]?.id, paging.offset));
 		});
 	});
@@ -224,7 +179,6 @@
 		}
 	}
 
-	/* The heart and the stars, which are THIS account's and reach nobody else's screen. */
 	async function heart(one: { id: string; name: string }, favorite: boolean) {
 		try {
 			await collections.setFavorite(one.id, favorite);
@@ -241,8 +195,6 @@
 		}
 	}
 
-	/* Every verb this wall offers, for the bar AND for each card's menu, from the one registry. */
-	/* Read the wall again, at the page, the order and the search it is showing. */
 	function reread() {
 		fromBell = true;
 		void collections.fill(paging, order, undefined, prefix).finally(() => (fromBell = false));
@@ -262,26 +214,20 @@
 			})),
 		changed: () => reread(),
 		clear: () => selection.clear(),
-		/* A pin moves the row to the top of this very list, so this wall offers it. */
 		pins: true
 	});
 
-	/* What a right-click acts on: the selection when this row is part of one, this row alone
-	   otherwise: the same rule the file grid follows. */
 	function targetIds(id: string): string[] {
 		return selection.has(id) ? selection.ordered(shown.map((one) => one.id)) : [id];
 	}
 
 	const pickedIds = $derived(selection.ordered(shown.map((one) => one.id)));
 
-	/* And again whenever a share or a restrict moves, because this list is scoped: what belongs
-	   in it changes without anything being imported. */
 	reloadOnLibraryChange(reread);
 </script>
 
 <svelte:head><title>Collections</title></svelte:head>
 
-<!-- The same wall component every other entity screen uses, and the same card. -->
 <EntityGrid
 	rows={look.rows}
 	title="Collections"
@@ -318,7 +264,6 @@
 	{/snippet}
 
 	{#snippet controls()}
-		<!-- The box and the Add, in the one shape every entity wall wears (see `WallControls`). -->
 		<WallControls
 			noun="Collection"
 			plural="Collections"
@@ -326,9 +271,6 @@
 			onsettled={(typed) => words.write(address.url, typed)}
 			onadd={() => void goto('/collections/new')}
 		/>
-		<!-- No rename form here: Rename opens the registry's box (`EntityWallFlows`), the one every
-		     wall and every tab uses. Add opens the blank record at `/collections/new`; a guest's
-		     collection is their own. -->
 	{/snippet}
 
 	{#each shown as collection (collection.id)}
@@ -387,7 +329,6 @@
 				onclickcapture={(event) => gesture.clicked(collection.id, event)}
 			>
 				{#snippet menu()}
-					<!-- The same declared verbs the bar draws, rendered as menu rows. -->
 					<VerbMenuItems
 						ids={targetIds(collection.id)}
 						subjectId={collection.id}
@@ -410,10 +351,6 @@
 			</EntityCard>
 		</div>
 	{/each}
-	<!-- The selection bar, in the frame's floating slot: positioned against the screen, so it
-	     stands above the pager (the frame says how tall its footer is) and above a docked
-	     corner player, rather than over both. Mounted after the wall, it would be outside the
-	     frame, read no footer, and cover the pager whenever anything was picked. -->
 	{#snippet floating()}
 		<EntitySelectionBar
 			{selection}
@@ -431,5 +368,4 @@
 
 <svelte:window onkeydown={letGo} />
 
-<!-- Every sheet a verb opens, drawn once for the wall by the registry. See the People wall. -->
 <EntityWallFlows {verbs} />

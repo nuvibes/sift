@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How long each screen takes after the path between two Sifts drops, timed against what it
-promises: the host shows a new token once it has waited `REHOST_AFTER_SECONDS`, the guest asks for
-it `REJOIN_AFTER_SECONDS` after the drop and goes on asking while it dials, and a pasted token
-that reaches nothing is said within one dial.
-
-A host and a guest on loopback, the guest's tunnel the session tests' own proxy. Every wait the
-sessions keep is shortened by one factor. What is held is the order the two sides' own waits end
-in against the promise's, on the one loop, so a machine that stalls delays both alike.
-"""
 
 from __future__ import annotations
 
@@ -43,21 +34,15 @@ from sift.slices.swap.tests.test_session import (
     _until,
 )
 
-#: Real seconds per second the sessions promise.
 _SCALE = 0.05
 
-#: The guest's screen asks once its wait from the drop is over, the half minute past it being a
-#: dial under way and the time to notice the cut; the host's shows a token once its own is, the
-#: few seconds over it being the new hosting's own.
 _GUEST_ASKS_WITHIN = REJOIN_AFTER_SECONDS + 30.0
 _HOST_SHOWS_WITHIN = REHOST_AFTER_SECONDS + 5.0
 
-#: One dial's limit, and a moment for the screen to say it.
 _PASTE_SAID_WITHIN = 15.0
 
 
 async def _pass(seconds: float) -> None:
-    """`seconds` of the sessions' time, a moment the machine stalled counted as two at most."""
     loop = asyncio.get_running_loop()
     left = seconds * _SCALE
     while left > 0:
@@ -67,10 +52,6 @@ async def _pass(seconds: float) -> None:
 
 
 class _Dropping(_Proxy):
-    """The guest's tunnel, until the path drops: then what is open carries nothing and stays
-    open, and a dial is taken and never answered, as a forwarded port that reaches nothing, or
-    with `refuses` is turned away immediately, as a port nobody forwards."""
-
     def __init__(self, hoster: Any, *, refuses: bool) -> None:
         super().__init__(hoster)
         self.refuses = refuses
@@ -105,7 +86,6 @@ class _Dropping(_Proxy):
 async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_shows_one_in_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refuses: bool
 ) -> None:
-    # A dial's own limit, shortened with the rest: a dial into a dead port waits it out.
     monkeypatch.setattr(lock, "dial", functools.partial(lock.dial, seconds=10.0 * _SCALE))
     timing: dict[str, Any] = {
         "watchdog_seconds": WATCHDOG_SECONDS * _SCALE,
@@ -153,7 +133,6 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
         await _until(lambda: (f := guest.facts(joined)) is not None and f.code)
         await host.answer_code(started.session_id, True)
         await guest.answer_code(joined, True)
-        # Both looking at what is offered when the path drops.
         await _until(lambda: (f := guest.facts(joined)) is not None and f.screen)
         await asyncio.sleep(5 * timing["ping_seconds"])
 
@@ -176,7 +155,6 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
             assert asking.done(), "the guest was still dialling"
             await asking
             assert host_shows(), "the guest asked for a token the host did not have yet"
-            # Still dialling, and a dial under way does not take the question back.
             for _ in range(20):
                 assert guest_asks(), "the question went away while a dial was under way"
                 await asyncio.sleep(_SCALE)
@@ -185,7 +163,6 @@ async def test_after_the_path_drops_the_guest_asks_for_a_new_token_and_the_host_
             await _until(lambda: hosted._rehosted_for is not None)
             stale = host.facts(started.session_id)
             assert stale is not None and stale.token is None, "a token for the old port is shown"
-            # The host's own wait begins in the loop's next turn, so this one ends after it.
             await asyncio.sleep(0)
             await asyncio.sleep(_HOST_SHOWS_WITHIN * _SCALE)
             assert hoster.stopped, "the host was still waiting on the old port"

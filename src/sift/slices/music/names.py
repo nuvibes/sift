@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Spread a song's name through the files that share it, each one undoable, never over a song."""
 
 from __future__ import annotations
 
@@ -24,19 +23,14 @@ from sift.slices.music.store import NameStore
 
 log = get_logger(__name__)
 
-#: Not `music`: that queue's decisions cannot be undone, and a workbench name has one reverser.
 QUEUE = "music_names"
 
-#: As the client spells it (`history.ts`).
 _FILE_PAGE = "/asset/{}"
 
-#: Unscoped: Sift writing a fact about the sound, not a person looking (`MusicStore.music_group`).
 GroupOf = Callable[[str], Awaitable[Sequence[str]]]
 
-#: A song's name is searchable text.
 Touched = Callable[[Sequence[str]], Awaitable[None]]
 
-#: The lookup's start, which queues a job only where its task's When starts on its own.
 AfterSpread = Callable[[str], Awaitable[object]]
 
 
@@ -59,13 +53,11 @@ class SongNames:
         self._after_spread = after_spread
 
     async def on_pairs_settled(self, asset_id: str, pairs: Sequence[object]) -> None:
-        """The fingerprint job's hook: spread first, since a name from the group needs no lookup."""
         await self.spread(asset_id)
         if self._after_spread is not None:
             await self._after_spread(asset_id)
 
     async def spread(self, asset_id: str) -> list[str]:
-        """Give the song to whichever side of the group has none; returns the files named."""
         group = [one for one in await self._group_of(asset_id) if one != asset_id]
         if not group:
             return []
@@ -79,7 +71,6 @@ class SongNames:
             if not ranked or (len(ranked) > 1 and ranked[0][1] == ranked[1][1]):
                 return []
             song = ranked[0][0]
-            # The group is closest first.
             source = next(one for one in group if songs.get(one) == song)
             if not await self._give(asset_id, song, source):
                 return []
@@ -94,11 +85,9 @@ class SongNames:
         return named
 
     async def _give(self, asset_id: str, song: str, source_id: str) -> bool:
-        """One file takes a song from another, with its receipt and refusal check, atomically."""
         cleaned = cleaned_song(song)
         if not cleaned:
             return False
-        # Read before the write: these are the line's words.
         called = await files_called(self._names.database, [source_id, asset_id])
         source_name = called.get(source_id) or "another file"
         file_name = called.get(asset_id) or "the file"
@@ -137,8 +126,6 @@ class SongNames:
 
 
 class SharedNameReceipts:
-    """How a shared song's name is taken back, from a file's History; a reverser with no card."""
-
     name = QUEUE
     reversible = True
 
@@ -147,11 +134,9 @@ class SharedNameReceipts:
         self._touched = touched
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the line links both files, each scoped on its own page."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Take Sift's name off if still there, and refuse it; False for an unreadable receipt."""
         found = _taken_back(payload)
         if found is None:
             return False
@@ -162,7 +147,6 @@ class SharedNameReceipts:
                 connection, asset_id, song, song_id=named if isinstance(named, str) else None
             )
             await NameStore.refuse_on(connection, asset_id, song)
-            # Told either way: the receipt itself is taken back.
             announce(EVERY_ADMIN, About.LIBRARY)
         if cleared:
             await self._touched([asset_id])
@@ -170,7 +154,6 @@ class SharedNameReceipts:
         return True
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This decision's line, worded from what it recorded (see `kernel.workbench.Recorded`)."""
         found = _taken_back(recorded.payload)
         if found is None:
             return None
@@ -187,7 +170,6 @@ class SharedNameReceipts:
         return Worded(said=tuple(pieces))
 
 
-# Hand-made song changes refuse or unrefuse a name; registered here, as the kernel cannot import it.
 songs.on_hand(QUEUE, taken_off=NameStore.refuse_on, put_on=NameStore.unrefuse_on)
 
 

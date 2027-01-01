@@ -15,7 +15,6 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 });
 
-/** The reader of a pane being drawn, following the settings as every pane's does. */
 function following(): Connections {
 	let made: Connections | undefined;
 	drawn = mount(Fold, {

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file past Windows' limit is played, converted, dragged out and drawn as any other."""
 
 from __future__ import annotations
 
@@ -47,7 +46,6 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the limit is Wi
 
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
-    """On Sift's own computer: only there is a drag told the path."""
     with TestClient(app, client=("127.0.0.1", 51234)) as running:
         yield running
 
@@ -59,7 +57,6 @@ def off() -> Iterator[None]:
 
 
 def _sunk(client: TestClient, library: Library, name: str) -> tuple[str, Path]:
-    """The file moved into a folder past the limit, and its row with it."""
     asset_id = library.id_of(name)
     (near,) = (library.media / "clips").glob(f"{name}-*")
     rel_path = f"clips/{DEEP}/{DEEP}/{near.name}"
@@ -94,7 +91,6 @@ def test_it_is_converted_for_a_browser_that_cannot_read_it(
 ) -> None:
     sign_in(client)
     asset_id, deep = _sunk(client, library, "hevc")
-    # Told whole: ffmpeg opens it by itself only where the PC has long paths on.
     assert system_tree(deep) in segment_args(spec(source=deep), settings=Settings())
     plan = client.post(f"/api/assets/{asset_id}/playback", json=ANCIENT)
     assert plan.status_code == 200, plan.text
@@ -146,7 +142,6 @@ async def test_a_picture_too_large_for_one_trip_is_sent(
 
 
 def test_asking_for_the_size_leaves_no_question_open(tmp_path: Path) -> None:
-    """What comes next may be another wait, and the drive owes nothing then."""
     picture = tmp_path / "a.jpg"
     picture.write_bytes(b"picture")
     waited = Waited()

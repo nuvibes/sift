@@ -1,5 +1,3 @@
-/* A lookup from the server's record to the words on Tasks and Activity. The type check holds every
- * value to having words; these hold the words. */
 import { describe, expect, it } from 'vitest';
 import { chores, doneOf, passes, startsSaid, type JobsPage } from './family';
 import { endSaid, lastSaid, stateOf, UP_TO_DATE, type TaskRecord } from './standing';
@@ -23,7 +21,6 @@ describe("a task's state", () => {
 	it.each([
 		[record({ state: 'working', running: 1 }), 'In progress', 'accent'],
 		[record({ state: 'working', running: 12 }), '12 in progress', 'accent'],
-		// Between two of its tasks it is still at work.
 		[record({ state: 'working', left: { coming: 40 } }), 'In progress', 'accent'],
 		[record({ state: 'due', waiting: 3 }), 'Queued', 'plain'],
 		[record(), UP_TO_DATE, 'good'],

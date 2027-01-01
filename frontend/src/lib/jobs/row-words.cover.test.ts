@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What canceling a task is said to call off. */
 import { expect, it } from 'vitest';
 import type { Job } from './family';
 import { consequenceFor } from './row-words';

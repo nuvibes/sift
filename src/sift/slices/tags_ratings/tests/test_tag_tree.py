@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tag tree: a tag filed under one other, a filter on a parent that takes in its branch, a
-tag's page that lists what is filed under it, and a loop that is refused before anything is written.
-"""
 
 from __future__ import annotations
 
@@ -63,8 +60,6 @@ def test_an_empty_part_of_takes_a_tag_back_to_the_top(client: TestClient) -> Non
 def test_a_filter_on_a_parent_takes_in_the_files_under_its_children(
     client: TestClient, library: Library
 ) -> None:
-    """The shared file carries only `Sunset`; asking for `Outdoors` finds it, and asking for
-    `Sunset` does not find the file that carries only `Outdoors`."""
     sign_in(client)
     outdoors = make_tag(client, "Outdoors")
     sunset = make_tag(client, "Sunset")
@@ -96,8 +91,6 @@ def test_a_tags_page_counts_and_lists_the_tags_filed_under_it(client: TestClient
 
 
 def test_a_loop_is_refused_and_leaves_the_tag_as_it_was(client: TestClient) -> None:
-    """Filing `Outdoors` under `Sunset` while `Sunset` is under `Outdoors` would make each the
-    other's ancestor. Refused before the rename in the same save is written."""
     sign_in(client)
     outdoors = make_tag(client, "Outdoors")
     sunset = make_tag(client, "Sunset")
@@ -116,8 +109,6 @@ def test_a_loop_is_refused_and_leaves_the_tag_as_it_was(client: TestClient) -> N
 def test_a_loop_made_after_the_check_is_still_refused_by_the_save(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The tree can change between the route's early check and the save (another save filing the
-    other way). The save asks again and refuses with the same sentence, so no loop is ever stored."""
     sign_in(client)
     outdoors = make_tag(client, "Outdoors")
     sunset = make_tag(client, "Sunset")
@@ -147,11 +138,7 @@ def test_deleting_a_parent_leaves_its_children_at_the_top(client: TestClient) ->
 
 
 async def test_a_library_from_before_the_tree_gains_the_parent_column_and_its_index() -> None:
-    """The step a library at catalog 70 takes: the column every tag then has, and its index.
-
-    The step itself, on the tags table alone: the walk on to the newest version reads tables a
-    lone tags table does not have."""
-    import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel (a test opening the scratch file it made)
+    import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel
 
     from sift.kernel.access.schema import file_tags_in_a_tree
 

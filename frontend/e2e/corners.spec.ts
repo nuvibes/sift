@@ -2,13 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * Corners, measured: a rounded box inside another takes the outer radius MINUS the gap, and the
- * gap is the same on all four sides. The gap is a layout fact, so the page is laid out and
- * measured. Pills, and anything inset by its parent's radius or more, are out of the rule.
- */
-
-/** One pixel, for sub-pixel layout and browser rounding. */
 const SLACK = 1;
 
 interface Offender {
@@ -20,11 +13,6 @@ interface Offender {
 	inset: number;
 }
 
-/**
- * Every nested rounded CORNER that is not concentric with the one it sits in, corner by corner:
- * only a child tucked into a corner (equally close to both edges, inside the outer radius) echoes
- * it. Measured against the nearest rounded ancestor, however deep.
- */
 async function offenders(page: Page): Promise<Offender[]> {
 	return page.evaluate((slack) => {
 		const PILL = 100;
@@ -75,7 +63,6 @@ async function offenders(page: Page): Promise<Offender[]> {
 
 			const inner = element.getBoundingClientRect();
 			const outer = parent.getBoundingClientRect();
-			// Per corner: the distance from the same corner of the box it is in.
 			const distances = [
 				[inner.left - outer.left, inner.top - outer.top],
 				[outer.right - inner.right, inner.top - outer.top],
@@ -89,16 +76,12 @@ async function offenders(page: Page): Promise<Offender[]> {
 				if (parentRadius <= 0 || parentRadius >= PILL) continue;
 				if (childRadius >= PILL) continue;
 				const [across, down] = distances[index];
-				// Overflowing the parent, or off one edge: not nested.
 				if (across < -slack || down < -slack) continue;
-				// Square into the corner, or the curves are unrelated.
 				if (Math.abs(across - down) > slack) continue;
 				const inset = Math.max(across, down);
-				// The outer curve has already finished.
 				if (inset >= parentRadius) continue;
 
 				const wanted = parentRadius - inset;
-				// A radius of half the box is a pill or a circle, not an echo of a corner.
 				if (wanted >= Math.min(inner.width, inner.height) / 2) continue;
 				if (Math.abs(childRadius - wanted) > slack) {
 					found.push({
@@ -128,8 +111,6 @@ function report(found: Offender[]): string {
 
 const SCREENS = ['/browse', '/collections', '/people', '/tags', '/sites', '/settings'];
 
-/** Rows on every wall, seeded: an empty wall passes, and an order-dependent gate gets muted. Every
- * mark is on, since a badge is a small nested box. */
 async function fillTheWalls(page: Page): Promise<void> {
 	const json = (body: unknown) => ({
 		status: 200,
@@ -177,15 +158,12 @@ test('every rounded box inside another one is concentric with it', async ({ page
 	}
 });
 
-/** One transparent pixel: enough for a browser to lay a real thumbnail out. */
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
 );
 
 test('including a grid with tiles on it, one of them picked', async ({ page }) => {
-	/* The tile is where the rule breaks most easily: a real thumbnail, then the tile picked, which
-	 * pulls the picture in behind the ring. */
 	await signInAsAdmin(page);
 
 	const items = [1, 2, 3, 4].map((n) => ({
@@ -223,7 +201,6 @@ test('including a grid with tiles on it, one of them picked', async ({ page }) =
 	let found = await offenders(page);
 	expect(found, `browse with tiles\n${report(found)}`).toEqual([]);
 
-	// And picked, which insets the picture inside the tile's own corner.
 	await tiles.first().click({ modifiers: ['ControlOrMeta'] });
 	await expect(page.getByRole('region', { name: 'Selection' })).toBeVisible();
 	found = await offenders(page);
@@ -231,12 +208,10 @@ test('including a grid with tiles on it, one of them picked', async ({ page }) =
 });
 
 test('and with the search box in use, which swaps what sits in its corner', async ({ page }) => {
-	/* The shortcut hint and the clear cross are never both drawn, and share one corner. */
 	await signInAsAdmin(page);
 	await page.goto('/browse');
 	await expect(page.locator('h1').first()).toBeVisible();
 
-	// A combobox: it owns a listbox, so `searchbox` matches nothing.
 	const box = page.getByRole('combobox', { name: 'Search' }).first();
 	await box.fill('something');
 	await expect(page.getByRole('button', { name: 'Clear the search' })).toBeVisible();
@@ -246,7 +221,6 @@ test('and with the search box in use, which swaps what sits in its corner', asyn
 });
 
 test('and the check can tell when one is not', async ({ page }) => {
-	/* The gate passes on an empty page, so a wrong corner is planted and must be found. */
 	await signInAsAdmin(page);
 	await page.goto('/browse');
 	await expect(page.locator('h1').first()).toBeVisible();
@@ -259,7 +233,6 @@ test('and the check can tell when one is not', async ({ page }) => {
 			'border-radius:20px;padding:8px;background:#000;z-index:9999';
 		const inner = document.createElement('div');
 		inner.className = 'corner-probe-inner';
-		// Concentric would be 20 - 8 = 12.
 		inner.style.cssText = 'width:100%;height:100%;border-radius:20px;background:#fff';
 		outer.appendChild(inner);
 		document.body.appendChild(outer);

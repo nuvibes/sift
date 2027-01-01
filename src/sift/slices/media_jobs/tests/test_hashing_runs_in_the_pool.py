@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The fingerprints' arithmetic and the index walk run in the preparation pool, never in the
-backend, where their pure Python would share the interpreter with every request being answered.
-
-Each is asked of the pool as a step (`kernel.ml.steps`); the answers are the functions' own.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +23,6 @@ pytestmark = pytest.mark.unit
 
 SOURCE = Path(__file__).resolve().parents[3]
 
-#: The pure-Python work, where it is defined, and the one module that may call it.
 RUN_IN_THE_POOL = {
     ("perceptual", "phash"): (
         "sift/kernel/content/perceptual.py",
@@ -43,7 +37,6 @@ RUN_IN_THE_POOL = {
 
 
 def _calls(path: Path) -> set[tuple[str, str]]:
-    """Each `module.function(...)` called, and each function imported by name from those two."""
     found = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if (
@@ -61,7 +54,6 @@ def _calls(path: Path) -> set[tuple[str, str]]:
 
 
 def test_the_pure_python_hashing_is_called_only_from_a_step_module() -> None:
-    """A later edit that calls one of these in a job handler again puts it back in the backend."""
     offenders = []
     for path in sorted(SOURCE.rglob("*.py")):
         relative = path.relative_to(SOURCE.parent).as_posix()
@@ -77,13 +69,10 @@ def test_the_pure_python_hashing_is_called_only_from_a_step_module() -> None:
     "step", [fingerprints.FRAME_HASHES, fingerprints.SCENE_HASH, probing.WORST_GAP]
 )
 def test_each_step_names_a_function_the_pool_can_import(step: steps.Step) -> None:
-    """The backend holds only a step's name; a typo would fail every file in the pool."""
     assert callable(getattr(importlib.import_module(step.module), step.function))
 
 
 class Asked:
-    """The pool, standing in: records each ask and gives the answer it was handed."""
-
     def __init__(self, answers: dict[str, Any]) -> None:
         self.answers = answers
         self.asked: list[tuple[str, Any, dict[str, Any]]] = []
@@ -98,7 +87,6 @@ class Asked:
 
 @pytest.fixture
 def here_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Any of the moved work run in this process fails the test."""
 
     def refused(*_: Any, **__: Any) -> Any:
         raise AssertionError("the backend did the pool's work itself")
@@ -138,7 +126,6 @@ async def test_no_frame_at_all_asks_nothing(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_a_refusal_the_step_raised_is_raised_here_as_its_own_kind(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame of the wrong length is a ValueError, as it was; any other failure stays as it is."""
     refused = steps.StepFailed("ValueError", "a 32x32 frame is 1024 bytes")
     monkeypatch.setattr(steps, "POOL", Asked({fingerprints.FRAME_HASHES.name: refused}))
     with pytest.raises(ValueError, match="1024 bytes"):
@@ -183,7 +170,6 @@ def test_the_steps_answer_exactly_what_the_functions_do(tmp_path: Path) -> None:
 
 
 def _bmp(pixels: np.ndarray) -> bytes:
-    """A 24-bit bottom-up BMP of these pixels, the form the stash-box stills are written in."""
     height, width = int(pixels.shape[0]), int(pixels.shape[1])
     stride = (width * 3 + 3) // 4 * 4
     rows = b"".join(
@@ -207,7 +193,6 @@ def _bmp(pixels: np.ndarray) -> bytes:
 async def test_a_still_that_cannot_be_read_is_raised_as_the_read_raised_it(
     here_refused: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The stash-box stills are read in the pool; a failed read is an OSError here, as it was."""
     pool = Asked({fingerprints.SCENE_HASH.name: {"unread": "[Errno 2] gone.bmp"}})
     monkeypatch.setattr(steps, "POOL", pool)
 
@@ -247,7 +232,6 @@ async def test_the_index_walk_is_asked_of_the_pool(
     pool.answers[probing.WORST_GAP.name] = {"gap": None}
     assert await probing._interleave_gap(source, "a") is None
 
-    # A file with no index to walk asks nothing.
     pool.asked.clear()
     for unread in (b"\x00", b"\x00\x00\x00\x08free"):
         video.write_bytes(unread)
@@ -261,7 +245,6 @@ INDEX = b"\x00\x00\x00\x10moov\x00\x00\x00\x08free"
 
 
 def _with_an_index(folder: Path) -> Path:
-    """A file whose index sits after its media, as most are written."""
     video = folder / "v.mp4"
     video.write_bytes(b"\x00\x00\x00\x0cmdatabcd" + INDEX)
     return video
@@ -270,8 +253,6 @@ def _with_an_index(folder: Path) -> Path:
 async def test_the_index_walk_holds_no_place_in_the_storages_lane(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The file is read in the lane and walked outside it: a preparation process slow to start
-    would otherwise keep a reader of the share waiting, and be called a share gone quiet."""
     here: ContextVar[bool] = ContextVar("here", default=False)
     in_the_lane: dict[str, bool] = {}
     real = mp4.index_box

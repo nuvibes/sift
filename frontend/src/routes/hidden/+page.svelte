@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Hidden: everything the vault is concealing, and the only place to look at it as a set. */
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -12,21 +11,17 @@
 	import UnlockButton from '$lib/components/vault/UnlockButton.svelte';
 	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 
-	/* Arriving here with no PIN asks for one immediately. */
 	$effect(() => {
 		if (vault.loaded && !vault.pinSet) vaultPrompt.ask();
 	});
 
-	/* Whether there is a PIN could not be read, so the page says that instead of loading for ever. */
 	let unread = $state(false);
 	onMount(() => {
 		if (!vault.loaded) vault.load().catch(() => (unread = true));
 	});
 
-	/* Constant, like Favorites and for the same reason: this screen IS the query. */
 	const QUERY = { hidden: 'true' };
 
-	/* The page's own search, the box every wall wears (`WallControls`), searching THIS screen. */
 	let term = $state(wordsIn(page.url));
 	const words = new WallWords();
 	const typedHere = $derived(wordsIn(page.url));
@@ -38,7 +33,6 @@
 		});
 	});
 
-	/* What an empty answer means, which depends on why it is empty. */
 	const empty = 'No hidden files yet.';
 </script>
 
@@ -59,17 +53,10 @@
 				bind:term
 				onsettled={(typed) => words.write(page.url, typed)}
 			/>
-			<!-- The way back, on the screen it applies to. The top bar keeps its own: that one is also
-			     the panic button and has to be reachable from wherever somebody is standing. -->
 			<UnlockButton />
 		{/snippet}
 	</AssetGrid>
 {:else}
-	<!--
-		Shut, this screen is one question and one answer, so it is drawn as one, rather than a grid
-		with a line telling you to go and use the control in the top bar, on the one screen whose
-		entire purpose is what is behind that control.
-	-->
 	<PageFrame>
 		{#snippet header()}
 			<PageHeader title="Hidden" icon="visibility_off" />

@@ -1,5 +1,3 @@
-/* The exact duplicates through their real store: what stands before the first answer and after a
- * read that fails, a page confirm the server refuses, and the ways into one file. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -30,7 +28,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 vi.mock('$lib/player/asset-view', () => ({ openAsset: mocks.open }));
-/* The bar that removes extra copies by itself is a screen of its own. */
 vi.mock('./ExtraCopiesBar.svelte', () => ({ default: () => ({}) }));
 
 const copy = (id: string, bytes: number) => ({

@@ -1,8 +1,3 @@
-/*
- * Removing extra copies by themselves: every change into a mode asks first, with the count, since
- * each starts a pass, and turning it off asks nothing.
- */
-
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading the moments of one file at the model's size, launched from a thread, never the loop."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ from sift.slices.semantic.embed import FRAME_SIZE
 
 log = get_logger(__name__)
 
-#: A guard against a hung decoder, not a budget for a slow disk.
 _FRAME_TIMEOUT = 60.0
 
 _WHOLE_FILE_TIMEOUT = 120.0
@@ -27,14 +25,11 @@ _WHOLE_FILE_TIMEOUT = 120.0
 
 @dataclass(frozen=True, slots=True)
 class Moment:
-    """One picture and where in the file it came from."""
-
     pixels: np.ndarray
     at_ms: int
 
 
 def moments_for(duration_ms: int) -> tuple[int, ...]:
-    """Which moments of a file of this length to describe: the kernel's one ladder."""
     return sampling.sample_frames(duration_ms)
 
 
@@ -42,19 +37,14 @@ FRAME_FILTER = f"scale={FRAME_SIZE}:{FRAME_SIZE}:flags=bilinear"
 FRAME_PIXELS = "rgb24"
 _FRAME_BYTES = FRAME_SIZE * FRAME_SIZE * 3
 
-#: A photo read for this pass alone may be opened reduced in the decoder down to four times the
-#: square on its shorter side, with the same scaler: the answers stay all but the same.
 READ_REDUCED_TO = 4 * FRAME_SIZE
 
 
 def moment_at(at_ms: int) -> media.Moment:
-    """Where a moment is taken from; a seek to zero would lose a still's only frame."""
     return media.Moment(seek=() if at_ms <= 0 else ("-ss", media.seconds(at_ms)))
 
 
 async def frame_requests(facts: media.FileFacts) -> list[media.FrameRequest]:
-    """What describing this file would ask for, so one task can read it once: a video's moments,
-    or a still's one square."""
     if facts.media_type == "image":
         moments: tuple[media.Moment, ...] = (pictures.STILL,)
     elif facts.media_type == "video":
@@ -74,14 +64,12 @@ async def frame_requests(facts: media.FileFacts) -> list[media.FrameRequest]:
 
 
 def frame_args(path: Path, at_ms: int, *, settings: Settings) -> list[str]:
-    """One moment, squashed to the square the model reads, built from `_video`'s pieces."""
     return media.raw_frame_args(
         path, moment_at(at_ms), filters=FRAME_FILTER, pixel_format=FRAME_PIXELS, settings=settings
     )
 
 
 def all_frames_args(path: Path, *, settings: Settings, stream: int = 0) -> list[str]:
-    """Every frame of a file, in order, from one read, for GIFs, which cannot be seeked."""
     return [
         settings.ffmpeg_path,
         *media.background_flags(settings),
@@ -101,7 +89,6 @@ def all_frames_args(path: Path, *, settings: Settings, stream: int = 0) -> list[
 
 
 def split(raw: media.Pixels) -> list[np.ndarray]:
-    """Cut a stream of raw colour bytes into whole pictures, dropping a trailing part."""
     stride = FRAME_SIZE * FRAME_SIZE * 3
     whole = len(raw) // stride
     return [
@@ -113,7 +100,6 @@ def split(raw: media.Pixels) -> list[np.ndarray]:
 
 
 def thin(count: int, wanted: int) -> list[int]:
-    """Which of a GIF's frames to keep, spread evenly across the whole of it."""
     if count <= wanted:
         return list(range(count))
     step = (count - 1) / (wanted - 1) if wanted > 1 else 0
@@ -121,14 +107,11 @@ def thin(count: int, wanted: int) -> list[int]:
 
 
 class Reader:
-    """Reads the moments of one file, in whichever way that kind of file is cheapest to read."""
-
     def __init__(self, settings: Settings, *, priority: Priority = Priority.BACKGROUND) -> None:
         self._settings = settings
         self._priority = priority
 
     async def read(self, path: Path, *, media_type: str, duration_ms: int) -> list[Moment]:
-        """Every moment worth describing in one file."""
         if media_type == "image":
             return [Moment(pixels=picture, at_ms=0) for picture in await self._single(path, 0)]
         if media_type == "gif":
@@ -136,7 +119,6 @@ class Reader:
         return await self._video(path, duration_ms)
 
     async def _video(self, path: Path, duration_ms: int) -> list[Moment]:
-        """Every moment of the ladder from one process, in order, None where one read nothing."""
         wanted = moments_for(duration_ms)
         pictures = await media.raw_moments(
             path,
@@ -152,11 +134,9 @@ class Reader:
         previous: np.ndarray | None = None
         for at_ms, raw in zip(wanted, pictures, strict=True):
             if raw is None:
-                # One unreadable moment is not an unreadable file: the pass carries on.
                 log.warning("semantic.frame.unreadable", at_ms=at_ms)
                 continue
             for picture in split(raw):
-                # Exact: a near test would lose a real cut between two static shots.
                 if previous is not None and np.array_equal(previous, picture):
                     continue
                 previous = picture
@@ -176,13 +156,11 @@ class Reader:
         if not pictures:
             return []
         wanted = max(1, len(moments_for(duration_ms)))
-        # Its position in the sequence, since a GIF carries no reliable per-frame timing here.
         return [
             Moment(pixels=pictures[index], at_ms=index) for index in thin(len(pictures), wanted)
         ]
 
     async def _single(self, path: Path, at_ms: int) -> list[np.ndarray]:
-        # A still the task already decoded for every pass is not decoded again.
         held = pictures.held(path, filters=FRAME_FILTER, pixel_format=FRAME_PIXELS)
         if held is not None:
             return split(held)

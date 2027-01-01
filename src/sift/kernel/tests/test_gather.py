@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pictures from many files read together (`ml.gather`).
-
-**Nothing waits for more.** A lone picture is read at once; a group only forms from what queued
-while the model was busy. **Each answer goes back to its own file**, and one bad picture fails its
-own file only. **A stopped job takes its pictures out**, and a long video holds one group at most.
-"""
 
 from __future__ import annotations
 
@@ -21,8 +15,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 
 class Model:
-    """Answers each picture with itself doubled; the first run can be held until released."""
-
     def __init__(self, *, size: int = GROUP, hold_first: bool = False) -> None:
         self.size = size
         self.runs: list[list[Any]] = []
@@ -43,7 +35,6 @@ class Model:
 
 
 async def _busy(model: Model, gatherer: Gatherer) -> asyncio.Task[list[Any]]:
-    """The model held on a first file's run, so what comes next queues."""
     first = asyncio.create_task(gatherer.ask(["first"]))
     await asyncio.to_thread(model.started.wait, EVENTUALLY_SECONDS)
     return first
@@ -75,7 +66,6 @@ async def test_pictures_queued_while_the_model_is_busy_go_in_one_run_and_back_to
 
 
 async def test_every_job_of_a_shared_run_is_told_what_made_it() -> None:
-    """The run goes under one job's context, whichever file asked first."""
 
     def run(pictures: list[Any]) -> list[Any]:
         time_left.made_with("a-model@nvidiax8")
@@ -178,8 +168,6 @@ async def test_a_long_video_holds_one_group_in_the_queue_at_most() -> None:
 
 
 class Cramped(Model):
-    """A card with room for `room` pictures in one run, refusing more for memory."""
-
     def __init__(self, room: int, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.room = room
@@ -280,8 +268,6 @@ async def test_a_file_stopped_while_its_group_is_read_takes_no_answer_from_it() 
 
 
 class HeldApart(Model):
-    """Holds the first file read on its own, after its group failed."""
-
     def __init__(self) -> None:
         super().__init__()
         self.apart = threading.Event()

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the library screens send and receive: ids, never paths, except where a folder is chosen."""
 
 from __future__ import annotations
 
@@ -15,36 +14,26 @@ class RootView(Wire):
     """A library root, as a screen is allowed to see it; the path only reaches an admin."""
 
     id: str
-    #: Read off the path every time, so a folder renamed on the host is never stale.
     name: str
     path: str
     kind: RootKind
     vault: bool
     created_at: int
-    #: The tree's four marks, read off this root's top folder. Filled for an admin only.
     shared: bool = False
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
     machine: str | None = None
     reachable: bool | None = None
-    #: The folder answered (here), its drive or share did not (silent), or the folder is gone
-    #: (missing).
     presence: Literal["here", "silent", "missing"] | None = None
-    #: Why Sift may not write in the folder, said for the person; None where it may, and where
-    #: `presence` already says what is wrong.
     cannot_write: str | None = None
-    #: A scan of it is waiting or under way, so folders inside it may still arrive.
     scanning: bool = False
-    #: Answered when it is shown again: the files that left it and stay hidden by themselves.
     still_hidden: int = 0
 
 
 class RootsView(Wire):
     roots: list[RootView]
-    #: Whether a folder in the asker's Hidden is not among them, Hidden being locked.
     hidden_left_out: bool = False
 
 
@@ -87,7 +76,6 @@ class RootRejectionsView(Wire):
     root_name: str
     rejections: list[RejectionView]
     rejections_total: int = 0
-    #: How many of `rejections_total` were removed from Sift, for the press that brings them back.
     removed_total: int = 0
 
 
@@ -120,7 +108,6 @@ class QuarantineView(Wire):
     keep_days: int = Field(
         description="How long a moved file is kept before it is removed. Zero means for ever."
     )
-    #: Whether files removed from Sift before Sift kept whose Hidden held them are left out.
     hidden_left_out: bool = False
 
 
@@ -129,7 +116,6 @@ class NewRoot(Wire):
 
     abs_path: str = Field(min_length=1)
     vault: bool = False
-    #: False adds the folder unread; no screen asks for it.
     scan: bool = True
 
 
@@ -172,12 +158,10 @@ class BrowseView(Wire):
     path: str
     entries: list[BrowseEntry]
     breadcrumb: list[BrowseEntry]
-    #: A count, never names, so a folder with only files does not read as empty.
     file_count: int = 0
     nothing_granted: bool
     writable: bool
     read_only_mount: bool
-    #: The files matching the names asked for (`files`), for a chooser of a file; else none.
     files: list[BrowseEntry] = Field(default=[])
 
 
@@ -188,21 +172,15 @@ class FolderView(Wire):
     root_id: str
     parent_id: str | None
     name: str
-    #: Names repeat, so this is shown beside a folder and sent to name one.
     rel_path: str = ""
-    #: Whether anybody can reach this folder, and whether decided here. Filled for an admin only.
     shared: bool = False
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
-    #: In the vault and listed because the vault is open.
     hidden: bool = False
-    #: Reaching every file under it. Filled for an admin only.
     keep_local: bool = False
     keep_from_swaps: bool = False
-    #: Asked of the disk only with `writable=true`.
     writable: bool | None = None
 
 
@@ -226,7 +204,6 @@ class FolderFacts(Wire):
     id: str
     file_count: int
     size_bytes: int
-    #: Absent for an empty folder, which sorts last both ways, and where `newest` was not asked.
     newest_at: int | None
 
 
@@ -240,19 +217,16 @@ class FolderProperties(Wire):
     """What a folder IS, for the properties panel. Admin-only; `created_at` absent where unreadable."""
 
     location: str
-    #: Over its files, each once, subfolders included.
     size_bytes: int
     file_count: int
     folder_count: int
     created_at: float | None
-    #: The copies present on disk under it, what deleting it removes: absent where not asked for.
     copies_on_disk: int | None
 
 
 class NewFolder(Wire):
     """Somewhere to put things, inside a library folder that was handed over read-write."""
 
-    #: Always inside another folder, which the permission was resolved against.
     parent_id: str
     name: str
 
@@ -261,7 +235,6 @@ class FolderChange(Wire):
     """Renaming a folder, moving it, or both. None leaves a field alone."""
 
     name: str | None = None
-    #: Inside the same library folder: between libraries permissions would change.
     parent_id: str | None = None
 
 
@@ -313,10 +286,8 @@ class FolderCheckView(Wire):
     other_size: int
     unknown: int
     sampled: int
-    #: None until the folder is checked: go, go knowingly, or not this place.
     verdict: Literal["go", "some_missing", "refused"] | None
     said: str
-    #: `said` as pieces, naming the file where there is one.
     said_pieces: list[HistoryPiece] = Field(default_factory=list)
     which: list[HistoryDetail] = Field(
         default=[],

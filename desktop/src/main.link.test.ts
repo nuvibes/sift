@@ -1,13 +1,8 @@
-/* What `main.ts` answers when the backend asks for an act only this shell can do, for an admin
- * on another computer (`shelllink.ts`): refused in words before anything stops, or answered
- * first and done after. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DataLocations } from './paths';
 import { boot, LIBRARY, OTHER, resetScene, scene, settle } from '../test/main-scene';
 
-/* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock('./permissions', () => ({ guardPermissions: vi.fn() }));
 vi.mock('./verbs', async (original) =>
 	(await import('../test/main-scene')).doubles.verbs(original)
@@ -227,7 +222,6 @@ describe('asked by the backend, for an admin on another computer', () => {
 			port: PORT
 		});
 
-		/* A restart that did not take: the setting moved and what is live did not, on both readers. */
 		scene.listenAnswer = false;
 		await (await scene.link.setSharing(false)).after?.();
 		expect(scene.link.sharing()).toMatchObject({ enabled: false, live: true });

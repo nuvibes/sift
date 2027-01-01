@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ledger of links, the undecided names, the studio questions, and a box's pictures."""
 
 from __future__ import annotations
 
@@ -67,7 +66,6 @@ async def linked_ledger(
     kind = _subject(subject) if subject else None
     names = {box.id: box.name for box in await service.boxes()}
     keys = await service.ledger_keys(subject=kind)
-    # Every row's subject in one scoped read per kind. See `shown_of`.
     seen = await shown_of(access, viewer, ((one.subject, one.local_id) for one in keys))
     shown = [one for one in keys if (one.subject, one.local_id) in seen]
     if start is not None:
@@ -92,8 +90,6 @@ async def linked_ledger(
                 box=names.get(one.box_id, one.box_id),
                 known_as=one.record.name,
                 fetched_at=one.fetched_at,
-                # The line the entity's own History says for this link, built once, so the tab
-                # and the record cannot come to two different accounts of one link.
                 said=pieces_of(
                     await service.what_it_filled(one, names.get(one.box_id, one.box_id), viewer)
                 ),
@@ -121,8 +117,6 @@ async def undecided(
     top. See `resume_at`. Paged over the names this user may be shown, as the ledger is.
     """
     keys = await service.undecided_keys()
-    # One scoped read per kind rather than one per row, since each Site resolved alone costs the
-    # whole Sites wall's counts. See `shown_of`.
     seen = await shown_of(access, viewer, keys)
     shown = [one for one in keys if one in seen]
     if start is not None:
@@ -247,8 +241,6 @@ async def picture(
     if got is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that picture.")
     body, kind = got
-    # A week. The address carries the picture's own identifier, so a different picture is a
-    # different address and nothing here can go stale into the wrong answer.
     return Response(
         content=body, media_type=kind, headers={"Cache-Control": "private, max-age=604800"}
     )

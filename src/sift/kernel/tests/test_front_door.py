@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the guard lets in from outside: which address, how far, and how fast."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ CALLER = "203.0.113.9"
 
 
 def outside(caller: str = CALLER, **more: str) -> dict[str, str]:
-    """The headers a tunnel adds for a caller on the internet."""
     return {
         "host": HOST,
         "x-forwarded-for": caller,
@@ -57,7 +55,6 @@ def app() -> FastAPI:
 
     made.add_middleware(BodyCap)
     made.add_middleware(Guard)
-    # As the server runs it: the caller's own address takes the place of the proxy's.
     made.add_middleware(ProxyHeadersMiddleware)
     return made
 
@@ -110,7 +107,6 @@ def test_a_browser_outside_still_keeps_the_programs_files(
         ("::1", {"host": "localhost"}, True),
         ("192.168.1.20", {"host": "sift.lan"}, False),
         ("127.0.0.1", {"host": "localhost", "x-forwarded-for": "192.168.1.20"}, False),
-        # A tunnel on this device that names nobody still names the public address.
         ("127.0.0.1", {"host": HOST}, False),
     ],
 )
@@ -124,9 +120,6 @@ def test_only_a_caller_with_nothing_in_between_is_on_sifts_own_device(
         "headers": [(name.encode(), value.encode()) for name, value in headers.items()],
     }
     assert front_door.on_sifts_own_device(Request(scope)) is expected
-
-
-# --- which address ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("host", ["", "other.example.com"])
@@ -220,9 +213,6 @@ def test_the_address_an_admin_types_is_read_as_a_host(typed: str, host: str | No
     assert host_from(typed) == host
 
 
-# --- where from ------------------------------------------------------------------------------
-
-
 def test_another_sites_page_may_not_write_or_open_a_socket(
     client: TestClient, door: FrontDoor
 ) -> None:
@@ -259,7 +249,6 @@ def test_at_home_a_write_another_site_sent_is_refused(
     assert (answer.status_code == 403) is refused
     if refused:
         assert answer.json()["detail"] == front_door.OTHER_SITE
-    # A read is a link anybody may follow.
     assert client.get("/api/loops", headers=headers).status_code == 200
 
 
@@ -272,7 +261,6 @@ def test_at_home_an_origin_an_operator_listed_may_write(app: FastAPI, client: Te
 def test_a_browser_on_the_public_page_is_outside_whatever_its_proxy_did_to_the_host(
     client: TestClient, door: FrontDoor
 ) -> None:
-    """A proxy that adds no header and sends its own Host leaves only the browser's word."""
     for said in ({"origin": f"https://{HOST}"}, {"referer": f"https://{HOST}/browse"}):
         assert client.post("/api/auth/login", headers=said).status_code == 404
 
@@ -286,12 +274,8 @@ def test_a_page_address_that_is_no_address_names_nobody(
 
 def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor) -> None:
     for forged in ("127.0.0.1", "192.168.1.2"):
-        # A proxy appends the address it saw to whatever the caller sent.
         sent = outside(**{"x-forwarded-for": f"{forged}, {CALLER}", "cf-connecting-ip": CALLER})
         assert client.post("/api/backup/restore", headers=sent).status_code == 403
-
-
-# --- how far ---------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -329,7 +313,6 @@ def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor
         ("POST", "/api/auth/again", Reach.OPEN),
         ("DELETE", "/api/auth/sessions/x", Reach.OPEN),
         ("POST", "/api/auth/sign-everyone-out", Reach.ASKS),
-        # A guest asks, and takes the ask back, from wherever they are; the swap itself stays home.
         ("POST", "/api/swap/requests", Reach.OPEN),
         ("POST", "/api/swap/requests/x/withdraw", Reach.OPEN),
         ("POST", "/api/swap/requests/", Reach.HOME),
@@ -357,12 +340,10 @@ def test_what_reaches_the_computer_is_refused_from_outside(
 def test_a_path_spelled_oddly_never_reaches_further(
     client: TestClient, door: FrontDoor, path: str
 ) -> None:
-    # A spelling no list knows is asked for the password, and no route answers to it.
     assert reach_of("POST", path) is not Reach.OPEN
 
 
 async def _write(app: FastAPI, path: str, *, method: str = "POST", away: bool = True) -> int:
-    """The status of a write to exactly this path, which a client would tidy before sending."""
     headers = outside() if away else {"host": "localhost"}
     said: list[int] = []
 
@@ -388,7 +369,6 @@ async def _write(app: FastAPI, path: str, *, method: str = "POST", away: bool = 
 
 @pytest.fixture
 def routed() -> FastAPI:
-    """An application laid out as Sift's is: routers inside routers, and a page for every read."""
     made, inner, outer = FastAPI(), APIRouter(prefix="/things"), APIRouter()
 
     @inner.post("/{thing_id}/rate")
@@ -432,16 +412,12 @@ async def test_a_line_break_after_a_path_does_not_hide_it_from_the_lists(
     assert await _write(app, "/api/logs\n", method=method, away=False) != 403
 
 
-# --- how fast --------------------------------------------------------------------------------
-
-
 def test_sign_ins_side_by_side_from_one_caller_are_limited(
     client: TestClient, door: FrontDoor
 ) -> None:
     answers = [client.post("/api/auth/login", headers=outside()).status_code for _ in range(20)]
     assert answers.count(200) == front_door.SIGN_IN_BURST
     assert set(answers[front_door.SIGN_IN_BURST :]) == {429}
-    # Somebody else, and the same person at home, are not held up.
     assert client.post("/api/auth/login", headers=outside("198.51.100.4")).status_code == 200
     assert client.post("/api/auth/login").status_code == 200
 
@@ -459,7 +435,6 @@ def test_sign_ins_from_many_callers_are_limited_together(
 def test_one_caller_knocking_without_pause_keeps_nobody_else_out(
     client: TestClient, door: FrontDoor
 ) -> None:
-    """What every caller shares is spent by requests let in, never by the ones refused."""
     for _ in range(front_door.SIGN_IN_ALL_BURST * 3):
         client.post("/api/auth/login", headers=outside())
     assert client.post("/api/auth/login", headers=outside("198.51.100.4")).status_code == 200
@@ -476,7 +451,6 @@ def test_writes_from_outside_are_limited_below_reads(client: TestClient, door: F
 
 
 def test_callers_through_a_proxy_on_another_machine_are_told_apart() -> None:
-    """The proxy's own last word, as anything before it is what the caller wrote."""
 
     def asking(peer: str, said: str) -> str:
         headers = [(b"x-forwarded-for", said.encode())]
@@ -487,7 +461,6 @@ def test_callers_through_a_proxy_on_another_machine_are_told_apart() -> None:
     assert asking("192.168.1.20", "203.0.113.9") == "203.0.113.9"
     assert asking("192.168.1.20", "198.51.100.7, 203.0.113.9") == "203.0.113.9"
     assert asking("192.168.1.20", "junk") == "192.168.1.20"
-    # A caller with an address of their own is never taken at their word.
     assert asking("203.0.113.9", "198.51.100.7") == "203.0.113.9"
 
 
@@ -542,7 +515,6 @@ def test_a_caller_is_kept_as_a_digest_and_an_ipv6_home_is_one_caller(app: FastAP
 
 
 async def test_one_caller_holds_only_so_many_requests_open(app: FastAPI, door: FrontDoor) -> None:
-    """A slow stream is one request for a long time, so the count in a second says nothing of it."""
     let_go = asyncio.Event()
     started = 0
 
@@ -585,9 +557,6 @@ async def test_one_caller_holds_only_so_many_requests_open(app: FastAPI, door: F
     assert door.open_now == {}
 
 
-# --- how large -------------------------------------------------------------------------------
-
-
 def _in_pieces(size: int) -> Iterator[bytes]:
     for _ in range(size // 1024):
         yield b"x" * 1024
@@ -601,7 +570,6 @@ def test_a_body_is_capped_as_it_arrives_not_as_it_was_declared(client: TestClien
 
 
 async def test_a_route_that_hides_the_stop_still_answers_too_large() -> None:
-    """A route that catches everything would answer as if the body had been whole."""
     said: list[int] = []
 
     async def hides(scope: Scope, receive: Receive, send: Send) -> None:
@@ -638,14 +606,10 @@ async def test_a_route_that_fails_on_its_own_is_not_called_too_large() -> None:
         await BodyCap(fails)(scope, nothing, sent)
 
 
-# --- the listener kept for a tunnel or proxy -------------------------------------------------
-
 OUTSIDE_PORT = 5172
 
 
 class _ArrivedOn:
-    """Sets the port a request came in on, as the server does from the socket."""
-
     def __init__(self, app: Any, port: int) -> None:
         self.app, self.port = app, port
 
@@ -663,7 +627,6 @@ def _arriving_on(app: FastAPI, port: int) -> TestClient:
 def test_a_request_on_the_outside_listener_is_from_outside_whatever_it_says_of_itself(
     app: FastAPI, door: FrontDoor
 ) -> None:
-    """A proxy that adds no header and names no public host is still judged as the outside."""
     silent = {"host": "localhost"}
     with _arriving_on(app, OUTSIDE_PORT) as client:
         assert client.get("/api/library", headers=silent).status_code == 404

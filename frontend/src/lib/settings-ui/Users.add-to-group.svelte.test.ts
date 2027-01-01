@@ -1,6 +1,3 @@
-/* Add to group, from the menu on a guest's row: the groups to choose from with the guest's own
- * ticked, a new one made by typing its name, and what is said when a write is refused. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import Users from './Users.svelte';
@@ -33,14 +30,12 @@ vi.mock('$lib/library/guest-groups', async (original) => ({
 	addToGroup: mocks.addToGroup,
 	takeOutOfGroup: mocks.takeOutOfGroup
 }));
-/* The list of groups under the guests has test files of its own. */
 vi.mock('./GuestGroups.svelte', () => ({ default: mocks.nothing }));
 vi.mock('./GuestRules.svelte', () => ({ default: mocks.nothing }));
 
 const WREN = { id: 'u2', username: 'wren', role: 'guest', disabled: false, signed_in: 0 };
 const HERON = { ...WREN, id: 'u3', username: 'heron' };
 
-/* Who is in each group, by the group's id. */
 let held: Record<string, { name: string; members: string[] }>;
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
@@ -60,7 +55,6 @@ async function settle() {
 	flushSync();
 }
 
-/** Open the menu on one guest's row and press Add to group. */
 async function ask(username = 'wren') {
 	host.querySelector<HTMLElement>(`[aria-label="More for ${username}"]`)?.click();
 	const item = await vi.waitFor(() => {

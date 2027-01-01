@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file sits, said to one viewer (`kernel.where`).
-
-An admin reads the full path, with the profile folder's name hidden when they ask; anyone else
-never reads an absolute path; a folder the viewer may not see, or one Hidden hides while it is
-shut, is "...". Paths are the server's own, so the expectations are built with its separator.
-"""
 
 from __future__ import annotations
 
@@ -72,7 +66,6 @@ def test_an_admin_who_asks_reads_the_profile_folder_as_redacted() -> None:
     assert _where(ADMIN, EVERY_FOLDER, profile=PROFILE) == _path(
         redacted, "2024", "Beach", "clip.mp4"
     )
-    # Found from the profile folder itself, and only inside it.
     elsewhere = str(PurePath("D:/Users/someone/x"))
     assert blurred(elsewhere, PROFILE) == elsewhere
     if sys.platform == "win32":
@@ -80,7 +73,6 @@ def test_an_admin_who_asks_reads_the_profile_folder_as_redacted() -> None:
 
 
 def test_a_guest_never_reads_an_absolute_path() -> None:
-    """The library folder's name where they may see it, and "..." for each run they may not."""
     assert _where(GUEST, EVERY_FOLDER, profile=PROFILE) == _path(
         "Library", "2024", "Beach", "clip.mp4"
     )
@@ -89,8 +81,6 @@ def test_a_guest_never_reads_an_absolute_path() -> None:
 
 
 def test_an_archive_is_named_to_a_reader_who_may_see_the_folder_it_sits_in() -> None:
-    """An archive has no folder row, so it is named by the folder holding it; a reader who may not
-    see that folder is never told the archive's name."""
     member, archive = "2024/Beach/day.zip/inside/clip.jpg", "2024/Beach/day.zip"
 
     def told(viewer: Viewer, folders: list[Folder], inside: str | None = archive) -> str:
@@ -103,14 +93,12 @@ def test_an_archive_is_named_to_a_reader_who_may_see_the_folder_it_sits_in() -> 
     assert told(ADMIN, EVERY_FOLDER, None) == _path(LIBRARY, "2024", "Beach", UNSEEN, "clip.jpg")
     sibling = [_folder(""), _folder("2024"), _folder("2024/Hills")]
     assert told(GUEST, sibling) == _path("Library", "2024", UNSEEN, "clip.jpg")
-    # An archive at the top of its library sits in the library's folder.
     assert said("top.zip/a.jpg", seen={""}, top="Lib", sep="/", archive="top.zip") == (
         "Lib/top.zip/a.jpg"
     )
     assert said("top.zip/a.jpg", seen=set(), top=None, sep="/", archive="top.zip") == (
         f"{UNSEEN}/a.jpg"
     )
-    # A plain file under the same name is told as before.
     assert said("2024/day.zip/a.jpg", seen={"", "2024"}, top="Lib", sep="/", archive="x.zip") == (
         f"Lib/2024/{UNSEEN}/a.jpg"
     )
@@ -119,15 +107,12 @@ def test_an_archive_is_named_to_a_reader_who_may_see_the_folder_it_sits_in() -> 
 def test_a_folder_hidden_hides_is_unseen_while_hidden_is_shut() -> None:
     shut = [_folder(""), _folder("2024", concealed=True), _folder("2024/Beach")]
     assert _where(ADMIN, shut) == _path(LIBRARY, UNSEEN, "Beach", "clip.mp4")
-    # A hidden library folder takes the absolute path with it.
     assert _where(ADMIN, [_folder("", concealed=True), *EVERY_FOLDER[1:]]) == _path(
         UNSEEN, "2024", "Beach", "clip.mp4"
     )
 
 
 def test_a_folder_hidden_hides_is_named_while_hidden_is_open() -> None:
-    """The access layer hands back a concealed folder to a viewer who opened Hidden, still marked
-    concealed; that viewer reads its name, as they read the files in it."""
     opened = Viewer(id="admin", role=Role.ADMIN, show_hidden=True)
     hidden = [_folder(""), _folder("2024", concealed=True), _folder("2024/Beach")]
     assert _where(opened, hidden) == _path(LIBRARY, "2024", "Beach", "clip.mp4")
@@ -145,8 +130,6 @@ def test_a_file_at_the_top_of_a_drive_has_one_separator() -> None:
 
 
 def test_a_folder_inside_its_library_is_said_only_as_far_as_it_is_seen() -> None:
-    """What a History move line names: the folders the reader may see, and one "..." for each run
-    of those they may not."""
     assert folder_said("clips/sealed/deep", seen={"", "clips"}) == f"clips/{UNSEEN}"
     assert folder_said("clips/sealed/open", seen={"clips", "clips/sealed/open"}) == (
         f"clips/{UNSEEN}/open"
@@ -165,8 +148,6 @@ def test_a_folder_is_told_whole_to_a_guest_only_where_every_part_is_seen() -> No
 
 
 class _Settings:
-    """A per-user setting store holding one answer."""
-
     def __init__(self, on: bool) -> None:
         self._on = on
 
@@ -177,7 +158,6 @@ class _Settings:
 async def test_only_an_admin_who_asks_has_their_profile_folder_blurred(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The one reading every place that says an absolute path shares, Settings > Folders included."""
     monkeypatch.setattr(where, "profile_folder", lambda: PROFILE)
 
     assert await where.profile_to_blur(ADMIN, cast(Any, _Settings(True))) == PROFILE
@@ -192,9 +172,6 @@ def test_the_profile_folder_is_the_home_of_the_account_sift_runs_as() -> None:
 def test_a_machine_that_cannot_say_whose_account_it_is_blurs_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Path.home()` raises where neither the environment nor the account database names a home
-    (a service account with no profile). Nothing is known to blur then, so nothing is, rather
-    than the page that asked failing over a courtesy."""
 
     def _no_home() -> PurePath:
         raise RuntimeError("Could not determine home directory.")
@@ -205,8 +182,6 @@ def test_a_machine_that_cannot_say_whose_account_it_is_blurs_nothing(
 
 
 class _Access:
-    """The folders one viewer may see, whatever library is asked for."""
-
     def __init__(self, folders: list[Folder]) -> None:
         self.asked: list[str | None] = []
         self._folders = folders
@@ -223,8 +198,6 @@ class _Access:
 
 
 class _Library:
-    """One library, at `LIBRARY`."""
-
     def __init__(self) -> None:
         self.read = False
 
@@ -254,8 +227,6 @@ async def test_an_admin_is_told_the_library_by_its_path_with_the_profile_blurred
 
 
 async def test_a_guest_is_told_no_folder_and_nothing_is_read_for_them() -> None:
-    """Neither the folders nor the absolute paths are fetched for a viewer who may never be told
-    one, so no later change to how the answer is assembled can leak one."""
     access, library = _Access(EVERY_FOLDER), _Library()
 
     said_to = await where.whereabouts(

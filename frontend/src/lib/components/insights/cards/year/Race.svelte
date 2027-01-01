@@ -1,16 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE YEAR'S TOP FIVE PEOPLE, MONTH BY MONTH, as a podium a month: the month's first in the
-	 * middle and highest, its second to the left, its third to the right, each her face, the months
-	 * in reading order. The five stand in a row over the months, each face with her name, so a face
-	 * on a podium is read without a table. A month with no time is a dot. Under each podium the
-	 * month and its first's time; the podium names its three and their times to assistive
-	 * technology. No tooltip a face: a podium of them near the card's foot set the page's
-	 * scrollbar flickering on and off without end.
-	 *
-	 * A face is the picture itself over her initial, not an `Avatar`: one person stands on up to
-	 * twelve podiums, and as many `Avatar`s of one address loading together hold the page.
-	 */
 	import { HistorySentence } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
 	import { wordsOf } from '$lib/components/insights/figures';
@@ -26,7 +14,6 @@
 
 	let { rows, chart }: Props = $props();
 
-	/* The faces that did not load, drawn as their initial. */
 	let failed = $state<ReadonlySet<string>>(new Set());
 
 	const people = $derived(new Map(rows.map((row) => [row.piece.id ?? '', row])));
@@ -40,7 +27,6 @@
 			});
 			return {
 				label: bar.label,
-				/* Second, first, third: the podium's order from the left. */
 				steps: [step(places[1], 2), step(places[0], 1), step(places[2], 3)],
 				ranked: places.map((id, at) => step(id, at + 1))
 			};
@@ -112,7 +98,6 @@
 </div>
 
 <style>
-	/* Within the room the card's words leave, never more: the months share what is left. */
 	.race {
 		display: flex;
 		flex: 1;
@@ -123,7 +108,6 @@
 		overflow: hidden;
 	}
 
-	/* The five, a face and a name each. */
 	.five {
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -168,7 +152,6 @@
 		gap: var(--space-1);
 	}
 
-	/* Three steps on one baseline, the first the highest. */
 	.podium {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -211,7 +194,6 @@
 		inline-size: calc(var(--list-cover) * 2 / 3);
 	}
 
-	/* The picture over the initial, both filling the round. */
 	.who-face > * {
 		grid-area: 1 / 1;
 	}
@@ -228,7 +210,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* A month nobody had time in: a dot where its podium would stand. */
 	.none {
 		margin-block: auto var(--space-2);
 		inline-size: var(--space-1);

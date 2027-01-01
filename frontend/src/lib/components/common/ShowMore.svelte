@@ -17,10 +17,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: it has no such primitive; this is two Buttons and a count.
-	 * Under a long list: "Show N more" adds as many as are drawn (N is what that press adds), "Show
-	 * fewer" goes back to the first few, and the count says how many of how many are drawn. Drawn
-	 * only where the list holds more than the first few. The count lives in `FirstFew`. */
+	/* WHY NOT BITS-UI: it has no such primitive; this is two Buttons and a count. */
 	import { tick } from 'svelte';
 
 	import { counted } from '$lib/entity/entity-counts';
@@ -29,12 +26,8 @@
 	import { nextStep, type Stepping } from './show-more.svelte';
 
 	interface Props {
-		/** The list's stepping: a `FirstFew`, or a store that reads its rows itself. */
 		of: Stepping;
-		/** What the rows are, plural ("devices"), said after the count; unset under a heading
-		 * that already names them. */
 		noun?: string;
-		/** Off where the count would crowd the list, as under a filter's values. */
 		count?: boolean;
 	}
 
@@ -52,7 +45,6 @@
 
 	async function more(): Promise<void> {
 		const asked = stepping.more();
-		// Busy only while a page is being read; a list held whole opens at once.
 		if (asked) {
 			busy = true;
 			try {
@@ -62,7 +54,6 @@
 			}
 		}
 		await tick();
-		// The last step took its own press away: the one left is Show fewer.
 		if (nextStep(stepping) === 0) press('fewer');
 	}
 
@@ -70,7 +61,6 @@
 		stepping.fewer();
 		await tick();
 		press('more');
-		// The list shrank under the pointer: bring its first few back into view above the presses.
 		if (row && !inView(row)) row.scrollIntoView?.({ block: 'end' });
 	}
 

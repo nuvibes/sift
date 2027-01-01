@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The statement ledger: what every screen and press asks of SQLite, priced in its steps.
-
-The synthetic library is built at two sizes and the real application is booted over each. Every
-screen's reads on open and every press on a handful of files are asked as the admin and as a
-guest, and the main passes run after them (`statement_passes`), with the budget hearing every statement (`StatementBudget.heard`), so each one comes back
-with SQLite's own count of its work: the same on any machine and under any load, the queue's
-claim included once it reads over a made queue (`_a_made_queue`). The record
-(`tests/gates/data/statement_ledger.json`) keeps, per SQLite version, each statement's steps at
-both sizes and, where it may grow, what it is priced by. How many times a request runs one is not
-kept: no rule holds it, and work paced by the clock runs it more often on a slower machine.
-"""
 
 from __future__ import annotations
 
@@ -51,22 +40,14 @@ from sift.testing.library import seed_claim
 from sift.testing.statement_plans import walked_by
 from sift.wiring import lifespan
 
-#: The two libraries every statement is priced on, and the seed both are built from.
 SIZES = (20_000, 80_000)
 SEED = 7
 
-#: A rise is a rise past this share of the record plus this many steps: room for the noise a
-#: boot's own rows bring, and none for a statement that started walking something new.
 RISE_SHARE = 0.10
 RISE_SLACK = 200
 
-#: How much a request statement may grow between the sizes when its record names no subject.
 HELD_GROWTH = 1.5
 
-#: What a statement may be priced by, and the growth each allows: a page holds; the rest grow
-#: with the library, which is four times bigger at the second size, and the largest Photo Set
-#: 6.2 times. `viewer` is the asking user's own rows (hearts, views, ratings, a guest's files),
-#: four times as many at the second size: held to them by `viewer_priced`.
 SUBJECTS = {
     "page": HELD_GROWTH,
     "file": 4.4,
@@ -77,18 +58,14 @@ SUBJECTS = {
     "viewer": 4.4,
 }
 
-#: The walk that prices `viewer`: the smaller library with its users' own rows as many times as
-#: the larger library has them, so the pair differs in the viewer's rows and not the library.
 VIEWER_ROWS = SIZES[1] / SIZES[0]
 
 RECORD = Path(__file__).resolve().parents[3] / "tests" / "gates" / "data" / "statement_ledger.json"
 
-#: The stage whose whole-library reads are allowed: the lane built for them.
 SWEEP = "db.sweep"
 
 _PASSWORD = "fixture-ledger"
 
-#: Which walked request a statement ran for; None outside one (a boot's or a timer's work).
 _DURING: ContextVar[str | None] = ContextVar("statement_ledger_during", default=None)
 
 _LABEL_HEADER = "x-statement-ledger"
@@ -96,35 +73,26 @@ _LABEL_HEADER = "x-statement-ledger"
 
 @dataclass
 class Seen:
-    """One statement over a walk at one size."""
-
     stage: str
     steps: int = 0
     count: int = 0
     requests: set[str] = field(default_factory=set)
     sql: str = ""
     params: Any = ()
-    #: The library-sized tables its plan walks end to end, with the values it bound.
     scans: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Walk:
-    """What one walk at one size found."""
-
     seen: dict[str, Seen]
     statuses: dict[str, int]
     library: FixtureLibrary
 
 
-#: The label of the boot's window: from the lifespan's start until it says `boot.ready`.
 BOOT = "boot"
 
 
 class _Heard(list[StatementRun]):
-    """The budget's ear: each run kept with the request it ran for, the rest dropped. The boot's
-    window closes at `boot.ready`; work started inside it and run after is not the boot's."""
-
     def __init__(self) -> None:
         super().__init__()
         self.by_request: list[tuple[str, StatementRun]] = []
@@ -137,8 +105,6 @@ class _Heard(list[StatementRun]):
 
 
 class _ReadySpy:
-    """The lifespan's logger, closing the boot's window when it says the application is ready."""
-
     def __init__(self, log: Any, heard: _Heard) -> None:
         self._log = log
         self._heard = heard
@@ -153,8 +119,6 @@ class _ReadySpy:
 
 
 class _Labelled:
-    """The application, told which walked request each call is, by a header the walk sends."""
-
     def __init__(self, app: Callable[..., Awaitable[None]]) -> None:
         self.app = app
 
@@ -173,8 +137,6 @@ class _Labelled:
 
 @dataclass(frozen=True)
 class Ask:
-    """One request of the walk: who asks, the label it is recorded under, and the request."""
-
     who: str
     label: str
     method: str
@@ -184,10 +146,6 @@ class Ask:
 
 @dataclass(frozen=True)
 class Named:
-    """What the walk types into a search, read off the built library: a folder's name, the names
-    of the person, tag and Photo Set it asks about, a file no face scan has looked at, and the
-    folder question it opens."""
-
     folder: str
     person: str
     tag: str
@@ -196,8 +154,6 @@ class Named:
     claim: str
 
 
-#: The rows carrying a tag themselves: one in this many of each kind's rows, in id order, carries
-#: the walk's tag. People grow with the library, so their rows do; the other kinds are fixed.
 OWN_TAG_EVERY = 8
 _OWN_TAGGED = (
     ("SELECT id FROM people ORDER BY id", "INSERT INTO person_tags VALUES (?, ?, 0)"),
@@ -205,7 +161,6 @@ _OWN_TAGGED = (
     ("SELECT id FROM collections ORDER BY id", "INSERT INTO collection_tags VALUES (?, ?, 0)"),
     ("SELECT id FROM photo_sets ORDER BY id", "INSERT INTO photo_set_tags VALUES (?, ?, 0)"),
 )
-#: The fullest folder no other folder's name holds, so the search matches one name at both sizes.
 _ONE_FOLDER = """
 SELECT f.name FROM folders f
  WHERE NOT EXISTS (SELECT 1 FROM folders o WHERE o.id <> f.id AND instr(o.name, f.name) > 0)
@@ -223,8 +178,6 @@ _UNSCANNED = (
 )
 
 
-#: The walk's folder question (an open claim on its folder), and the two open groups of faces
-#: under that folder.
 CLAIM = "01HX0000000000000000000C01"
 _GROUPS = ("01HX0000000000000000000G01", "01HX0000000000000000000G02")
 _UNDER = (
@@ -249,8 +202,6 @@ _A_FACE = (
 
 
 def _faces_under(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
-    """Faces to count under the walk's folder: two of its files in one open group and a third in
-    another, so the folder has a leading group and an odd file out."""
     files = [row[0] for row in connection.execute(_UNDER, (lib.folder,))]
     assert len(files) == 3, "the walk's folder holds fewer than three files"
     first, second = _GROUPS
@@ -266,8 +217,6 @@ def _faces_under(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
 
 
 def named(db_path: Path, lib: FixtureLibrary) -> Named:
-    """Give a share of every kind's rows the walk's tag of their own, then read the names the
-    walk searches for. Before the boot, so the application reads them as it would any row."""
     connection = sqlite3.connect(db_path)
     try:
         with connection:
@@ -276,7 +225,6 @@ def named(db_path: Path, lib: FixtureLibrary) -> Named:
                 connection.executemany(insert, [(one, lib.tag) for one in ids[::OWN_TAG_EVERY]])
             _faces_under(connection, lib)
         asked = {"person": lib.person, "tag": lib.tag, "photo_set": lib.photo_set}
-        # As the panel sends them: quoted into the query string.
         names = {
             kind: quote(str(connection.execute(sql, (asked[kind],)).fetchone()[0]))
             for kind, sql in _NAME_OF.items()
@@ -290,8 +238,6 @@ def named(db_path: Path, lib: FixtureLibrary) -> Named:
 
 
 def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, str]:
-    """What a screen reads on open, asked as the admin and as a guest alike: a file by id is one
-    the asker is shown."""
     asset, video = (lib.guest_asset, lib.guest_video) if who == "guest" else (lib.asset, lib.video)
     return {
         "GET /api/auth/me": "/api/auth/me",
@@ -335,7 +281,6 @@ def _everyones_reads(lib: FixtureLibrary, who: str, names: Named) -> dict[str, s
 
 
 def _tag_walls(lib: FixtureLibrary) -> dict[str, str]:
-    """A tag's own walls: the rows on its files, and the rows carrying it themselves."""
     page = f"tag={lib.tag}&sort=largest&limit=60&offset=0"
     return {
         "GET /api/people tag": f"/api/people?{page}",
@@ -346,8 +291,6 @@ def _tag_walls(lib: FixtureLibrary) -> dict[str, str]:
 
 
 def _searched_facets(lib: FixtureLibrary, names: Named) -> dict[str, str]:
-    """The Filter panel's typed search: the folder column from its kept counts and walked under
-    another filter, the stored named columns, per kind and under one person, and a wall's panel."""
     reads = {
         "GET /api/assets/facets match in": f"/api/assets/facets?facet=folder&match={names.folder}",
         "GET /api/assets/facets match in video": (
@@ -368,7 +311,6 @@ def _searched_facets(lib: FixtureLibrary, names: Named) -> dict[str, str]:
 
 
 def _file_reads(asset: str, video: str) -> dict[str, str]:
-    """What a file's own page reads, of a file the asker is shown."""
     return {
         "GET /api/assets/{id}": f"/api/assets/{asset}",
         "GET /api/assets/{id}/people": f"/api/assets/{asset}/people",
@@ -385,9 +327,6 @@ def _file_reads(asset: str, video: str) -> dict[str, str]:
 
 
 def _facet_reads(lib: FixtureLibrary) -> dict[str, str]:
-    """The Filter panel's reads: single columns, and its columns five together as it asks them,
-    the page it opens on and the next, the one with Sharing status, and the opening page on a
-    Username's wall."""
     reads = {
         f"GET /api/assets/facets {facet}": f"/api/assets/facets?facet={facet}"
         for facet in (
@@ -415,7 +354,6 @@ def _facet_reads(lib: FixtureLibrary) -> dict[str, str]:
 
 
 def _walls(lib: FixtureLibrary) -> dict[str, str]:
-    """The walls of files a screen opens on."""
     return {
         "GET /api/assets newest": "/api/assets?sort=newest&limit=100&offset=0",
         "GET /api/assets by name": "/api/assets?sort=name_az&limit=100&offset=0",
@@ -451,7 +389,6 @@ def _walls(lib: FixtureLibrary) -> dict[str, str]:
 
 
 def _admins_reads(lib: FixtureLibrary, names: Named) -> dict[str, str]:
-    """The screens only an admin has."""
     return {
         "GET /api/library/folders/facts": "/api/library/folders/facts",
         "GET /api/library/folders/facts?parent=": f"/api/library/folders/facts?parent={lib.folder}",
@@ -479,7 +416,6 @@ def _admins_reads(lib: FixtureLibrary, names: Named) -> dict[str, str]:
 
 
 def screens(lib: FixtureLibrary, names: Named) -> list[Ask]:
-    """What every screen reads on open, as the admin and as a guest, then every press."""
     asks = [
         Ask(who, label, "GET", path)
         for who in ("admin", "guest")
@@ -496,12 +432,10 @@ def _reads(reads: list[statement_asks.Read]) -> list[Ask]:
 
 
 def _typed(names: Named) -> dict[str, str]:
-    """The names an area's reads type, and the group of faces they open."""
     return {**asdict(names), "pile": _GROUPS[0]}
 
 
 def presses(lib: FixtureLibrary) -> list[Ask]:
-    """Every kind of press, on at most ten files, as the admin."""
     files = list(lib.press_files)
     one = files[0]
     gone = files[-2:]
@@ -552,7 +486,6 @@ def presses(lib: FixtureLibrary) -> list[Ask]:
 
 
 def _hidden_whole(lib: FixtureLibrary) -> tuple[tuple[str, str], ...]:
-    """One of each kind of thing a person hides with every file it reaches."""
     return (
         ("folders", lib.folder), ("tags", lib.tag),
         ("people", lib.person), ("collections", lib.collection), ("sites", lib.site),
@@ -572,16 +505,12 @@ def _hearing() -> Iterator[_Heard]:
 
 
 async def _nothing_left_behind(database: Database) -> None:
-    """Return once the work behind the start has ended. A close cuts the first count of the kept
-    presses short: the walked start then went on with it, before or after it said `boot.ready` as
-    the machine was slow or quick, and its pages were priced as a request's."""
     async with asyncio.timeout(BEHIND_SECONDS):
         await database.after_boot_settled()
         await database.left_behind()
 
 
 async def _settled(db_path: Path) -> None:
-    """What the areas' own rows owe the kept counts, folded before anything is measured."""
     database = Database(db_path, readers=1)
     await database.connect()
     try:
@@ -597,16 +526,12 @@ _HELD = PagePacer.held
 
 
 def as_if_quick(pacer: PagePacer, _held_ms: float, *, carried: int | None = None) -> None:
-    """`PagePacer.held` with every page timed at nothing: the same pages on any machine."""
     _HELD(pacer, 0.0, carried=carried)
 
 
 def walk(
     files: int, seed: int = SEED, directory: Path | None = None, viewer_rows: float = 1.0
 ) -> Walk:
-    """Build the library, boot the application over it, ask every request of the walk, and plan
-    each statement it ran with the values it bound. `viewer_rows` (`fixture_library`): the walk
-    that raises them prices what a viewer asks, so it runs no pass."""
     with tempfile.TemporaryDirectory(prefix="sift-ledger-", ignore_cleanup_errors=True) as scratch:
         where = directory or Path(scratch)
         db_path = where / "data" / DATABASE_FILENAME
@@ -615,7 +540,6 @@ def walk(
         statement_asks.seed(db_path, lib)
         asyncio.run(_settled(db_path))
         names = named(db_path, lib)
-        # The start's log is a file in this folder: held open, it keeps the folder on disk.
         with (
             root_handed_back(),
             _hearing() as heard,
@@ -623,15 +547,12 @@ def walk(
             pytest.MonkeyPatch.context() as patch,
         ):
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
-            # Pages sized by their hold would make the walk's figures depend on the machine.
             patch.setattr(visibility_refill, "PACED", visibility_refill.Paced.largest)
             patch.setattr(PagePacer, "held", as_if_quick)
             app = create_app()
             with TestClient(_Labelled(app)) as client:
-                # Inside the client, so its portal is open.
                 assert client.portal is not None
                 client.portal.call(_counted_behind_start, app)
-                # A settle is put off by the seconds gone since the last: the machine's, unless held.
                 held = time.time()
                 patch.setattr(part_of_app(app, QUEUE), "_clock", lambda: held)
                 who = _sign_in(db_path, lib)
@@ -642,7 +563,6 @@ def walk(
                 client.portal.call(
                     statement_steps.what_no_ask_reaches, app, lib, where / "data", _asked_for
                 )
-                # Before the passes, which leave the library changed.
                 asyncio.run(_ask_the_probe(where, lib))
                 statement_passes.faces_can_run(app, patch)
                 faces = _reads(statement_asks.faces(lib, _typed(names)))
@@ -677,8 +597,6 @@ def _answer(client: TestClient, who: dict[str, tuple[str, str]], ask: Ask) -> An
 def _answered(
     client: TestClient, who: dict[str, tuple[str, str]], asks: list[Ask]
 ) -> dict[str, int]:
-    """Ask each in turn, the work it leaves behind finished before the next, and say how each was
-    answered."""
     assert client.portal is not None
     statuses = {}
     for ask in asks:
@@ -687,18 +605,12 @@ def _answered(
     return statuses
 
 
-#: The work started behind `boot.ready` (`wiring.lifespan`): the statistics refresh, the catch-up.
 _BEHIND_START = frozenset({"db.statistics_owed", "boot.after_ready"})
 
-#: A read that makes a connection parse the schema.
 _SCHEMA_READ = "SELECT count(*) FROM sqlite_schema"
 
 
 async def _counted_behind_start(app: Any) -> None:
-    """Wait for the work behind the start, then have every connection read the schema. The
-    statistics refresh moves the schema cookie and plans change with the counts; and a connection
-    parses the schema on its first statement after the cookie moves, so which statement of the
-    walk pays for that would depend on timing."""
     behind = [task for task in asyncio.all_tasks() if task.get_name() in _BEHIND_START]
     await asyncio.gather(*behind, return_exceptions=True)
     database = part_of_app(app, DATABASE)
@@ -711,17 +623,13 @@ async def _counted_behind_start(app: Any) -> None:
         await writer.execute_fetchall(_SCHEMA_READ)
 
 
-#: Work waited for whoever started it, since a request may join what the start began.
 _BEHIND_ANSWER = frozenset(
     {visibility_refill.PAGES_TASK, workbench.SURVEY_TASK, ASKING_TASK, BUILD_TASK}
 )
-#: How long a request's work behind its answer may take before the walk fails and names it.
 BEHIND_SECONDS = 300.0
 
 
 def _is_behind(task: asyncio.Task[Any]) -> bool:
-    """Whether a walked request left this running. A task keeps the context it was started in, so
-    the request's label is on it with no name to know; what the start began runs on for good."""
     if task is asyncio.current_task():
         return False
     label = task.get_context().get(_DURING)
@@ -729,8 +637,6 @@ def _is_behind(task: asyncio.Task[Any]) -> bool:
 
 
 async def _behind_done() -> None:
-    """Wait for the work a request left running, so the next request never races it, the walk's
-    end never cuts it, and each statement is counted for the request that started it."""
     ends = time.monotonic() + BEHIND_SECONDS
     while behind := [task for task in asyncio.all_tasks() if _is_behind(task)]:
         await asyncio.wait(behind, timeout=max(0.0, ends - time.monotonic()))
@@ -748,8 +654,6 @@ def _asked_for(label: str) -> Iterator[None]:
         _DURING.reset(token)
 
 
-#: What a pass runs is priced apart, under the statement's name and this: a pass hands a statement
-#: far more rows than a screen does, and one price for both would let the screen's rise unseen.
 IN_A_PASS = "@pass"
 _A_PASS = "pass "
 
@@ -759,7 +663,6 @@ def _in_a_pass(kind: str) -> AbstractContextManager[None]:
 
 
 async def _ask_the_probe(where: Path, lib: FixtureLibrary) -> None:
-    """The scale probe's questions, each once, so its size holding is judged in steps here."""
     database = Database(lib.path, readers=1)
     await database.connect()
     try:
@@ -776,8 +679,6 @@ _LAST_SEEN_BEFORE = "UPDATE sessions SET last_seen_at = last_seen_at - ?"
 
 
 async def _seen_an_interval_ago(app: Any) -> None:
-    """Each user's first request then writes when it was seen. Left at now, that write is run only
-    by a walk slower than the interval, by whichever request passes it."""
     database = part_of_app(app, DATABASE)
     await database.execute(_LAST_SEEN_BEFORE, (SESSION_TOUCH_INTERVAL_SECONDS,))
 
@@ -810,9 +711,6 @@ def _tallied(runs: list[tuple[str, StatementRun]]) -> dict[str, Seen]:
     return seen
 
 
-# --- the record and the rules -------------------------------------------------------------------
-
-
 def version() -> str:
     return sqlite3.sqlite_version
 
@@ -825,7 +723,6 @@ def read_record(path: Path = RECORD) -> dict[str, Any]:
 
 
 def priced() -> set[str]:
-    """Every statement some walk ran, on a request or in a pass, for any version of SQLite."""
     return {name.removesuffix(IN_A_PASS) for block in read_record().values() for name in block}
 
 
@@ -837,7 +734,6 @@ def write_record(record: dict[str, Any], path: Path = RECORD) -> None:
 
 
 def entry(small: Seen | None, large: Seen | None) -> dict[str, Any]:
-    """A statement's record from what the two walks saw."""
     either = large or small
     assert either is not None
     sizes = {}
@@ -856,13 +752,10 @@ def entry(small: Seen | None, large: Seen | None) -> dict[str, Any]:
 
 
 def _boot_only(name: str, walks: dict[int, dict[str, Seen]]) -> bool:
-    """Run only before `boot.ready`: judged by `boot_scans` alone, since which of the boot's
-    housekeeping writes run depends on what the last run left."""
     return _requests(name, walks) == {BOOT}
 
 
 def unrecorded(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[str]:
-    """A statement the record has never seen: every new one is recorded on purpose."""
     names = {name for seen in walks.values() for name in seen if not _boot_only(name, walks)}
     return [
         f"{name}: a statement the ledger has never seen ({sorted(_requests(name, walks))[0]})."
@@ -872,7 +765,6 @@ def unrecorded(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> l
 
 
 def rises(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[str]:
-    """A recorded statement costing more than its record at either size, past the noise."""
     problems = []
     for size, seen in walks.items():
         for name, now in sorted(seen.items()):
@@ -889,7 +781,6 @@ def rises(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[s
 
 
 def growth(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[str]:
-    """A request statement whose steps grow with the library when its record names no subject."""
     problems = []
     small_walk, large_walk = (walks.get(size, {}) for size in SIZES)
     for name in sorted(set(small_walk) & set(large_walk)):
@@ -899,7 +790,6 @@ def growth(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[
         kept = recorded.get(name, {})
         allowed = SUBJECTS.get(kept.get("per", "page"), HELD_GROWTH)
         if "per" in kept:
-            # A priced statement may grow as fast as its record says, and no faster.
             was = [kept["steps"].get(str(size)) for size in SIZES]
             if None not in was:
                 allowed = max(allowed, was[1] / max(was[0], 1) * (1 + RISE_SHARE))
@@ -915,9 +805,6 @@ def growth(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[
 def viewer_priced(
     recorded: dict[str, Any], walks: dict[int, dict[str, Seen]], rowed: dict[str, Seen]
 ) -> list[str]:
-    """A statement priced by the viewer's own rows grows from the smaller library to the larger no
-    more than it grows on the smaller library alone given as many rows (`VIEWER_ROWS`): what it
-    costs is those rows and not the library."""
     problems = []
     small_walk, large_walk = (walks.get(size, {}) for size in SIZES)
     for name, kept in sorted(recorded.items()):
@@ -942,8 +829,6 @@ def _requests(name: str, walks: dict[int, dict[str, Seen]]) -> set[str]:
 
 
 def scans(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[str]:
-    """A request statement that walks a library-sized table end to end, off the sweep lane,
-    where its record does not already say it does."""
     problems = []
     for seen in walks.values():
         for name, one in sorted(seen.items()):
@@ -961,19 +846,14 @@ def scans(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[s
 
 @dataclass(frozen=True)
 class Raise:
-    """A rise or a new statement, recorded on purpose: the reason is kept beside the number."""
-
     why: str
     per: str | None = None
-    #: The reason is why it may run before `boot.ready` (`boot_why`), not why it costs more.
     boot: bool = False
 
 
 def updated(
     block: dict[str, Any], walks: dict[int, dict[str, Seen]], raised: dict[str, Raise]
 ) -> tuple[dict[str, Any], list[str]]:
-    """The record after these walks: a fall is written, a statement no longer run leaves, a rise,
-    a new statement or a new library walk only where `raised` names it. Returns what was refused."""
     small_walk, large_walk = (walks.get(size, {}) for size in SIZES)
     names = set(small_walk) | set(large_walk)
     found: dict[str, Any] = {}
@@ -1006,7 +886,6 @@ def _moved(
     allowed: Raise | None,
     refused: list[str],
 ) -> dict[str, Any]:
-    """One recorded statement brought to what was seen: down freely, up only on purpose."""
     moved = dict(kept)
     steps = dict(kept["steps"])
     for size, now in fresh["steps"].items():
@@ -1031,13 +910,10 @@ def _moved(
     return moved
 
 
-#: Why a statement in the first record grows or walks: it did before the ledger existed.
 STARTING_WHY = "costs this before the ledger: a debt on the record, not a decision"
 
 
 def first_block(walks: dict[int, dict[str, Seen]]) -> dict[str, Any]:
-    """The first record for a SQLite version: what the tree costs today, every statement that
-    grows with the library marked as priced by it, so the next change can only lower it."""
     small_walk, large_walk = (walks.get(size, {}) for size in SIZES)
     block: dict[str, Any] = {}
     for name in sorted(set(small_walk) | set(large_walk)):
@@ -1058,9 +934,6 @@ def first_block(walks: dict[int, dict[str, Seen]]) -> dict[str, Any]:
 
 
 def boot_scans(recorded: dict[str, Any], walks: dict[int, dict[str, Seen]]) -> list[str]:
-    """A statement between the lifespan's start and `boot.ready` that walks a library-sized table,
-    on any lane: the first screen waits for it. Moved after ready, or exempted with its reason
-    (`boot_why` in the record)."""
     problems = []
     for size, seen in walks.items():
         for name, one in sorted(seen.items()):

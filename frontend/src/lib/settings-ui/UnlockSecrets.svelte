@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Saved cookies and tunnels are sealed with a key that only exists while Sift is running. */
 	import { Panel, SectionHeading } from '$lib/components/common';
 	import UnlockField from './UnlockField.svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -7,8 +6,6 @@
 
 	let { onunlocked }: { onunlocked?: () => void } = $props();
 
-	/* Drawn only while they are locked, so a search or a link naming it at any other time is
-	   told there is nothing to unlock rather than that the row went missing. */
 	$effect(() =>
 		explainAbsentRows((key) =>
 			key === 'sites.unlock' && !session.secretsLocked
@@ -22,7 +19,6 @@
 	<section class="locked">
 		<Panel inset="lg">
 			<div class="inside">
-				<!-- The heading names all THREE things this unlocks, and that is not tidying. -->
 				<SectionHeading id="sites.unlock">
 					Unlock your saved keys, cookies and tunnels
 				</SectionHeading>
@@ -50,8 +46,6 @@
 		margin: 0 0 var(--space-4);
 	}
 
-	/* How wide this one box may grow, and nothing else: the focus ring is the global
-	   `:focus-visible` rule's. */
 	.locked :global(.input) {
 		inline-size: min(320px, 100%);
 	}

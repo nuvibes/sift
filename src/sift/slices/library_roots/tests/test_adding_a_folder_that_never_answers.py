@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder being added on a storage that stops answering is refused with a sentence in bounded
-time, and holds nothing else meanwhile."""
 
 from __future__ import annotations
 
@@ -26,13 +24,11 @@ from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
 
 GRANTS = "/api/library/grants"
 
-#: Longer than a refusal takes here, shorter than an unanswered call is left waiting.
 BOUNDED = 4.0
 
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """The application with no workers, so nothing else asks these folders anything."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
@@ -68,7 +64,6 @@ def _answers_again(disks: SilentDisk) -> None:
         time.sleep(0.01)
 
 
-#: Every way adding a folder asks its storage something, in the order it asks.
 QUESTIONS: dict[str, tuple[Any, str]] = {
     "where the path leads": (os.path, "realpath"),
     "whether it is a folder": (os.path, "isdir"),
@@ -138,7 +133,6 @@ def test_giving_and_moving_a_folder_that_never_answers_are_refused_the_same_way(
 
 
 def _checked(client: TestClient, old: Path, new: Path, root_id: str) -> str:
-    """A finished check of moving the library folders under `old` to `new`."""
     asked = {"old_start": str(old), "new_start": str(new), "root_ids": [root_id]}
     check_id = client.post(f"{ROOTS}/change-location/check", json=asked).json()["id"]
     until_here(
@@ -173,7 +167,6 @@ def test_changing_a_location_to_a_folder_that_never_answers_is_refused_the_same_
 def test_a_new_location_silent_about_being_written_to_holds_no_answer(
     client: TestClient, disks: SilentDisk, share: Path, tmp_path: Path
 ) -> None:
-    """The location has changed by then: the answer says so, and claims nothing about writing."""
     old = tmp_path / "old"
     (old / "clips").mkdir(parents=True)
     root = add_root(client, old / "clips")

@@ -1,4 +1,3 @@
-/* The second line of a row on Activity. */
 import { describe, expect, it } from 'vitest';
 import type { Job } from './family';
 import { doingOf, doingPieces, subjectOf } from './row-words';

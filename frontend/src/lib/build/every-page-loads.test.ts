@@ -1,6 +1,3 @@
-/* Every page that reads something before it can draw stands placeholders where its content will be
- * (`Loading`), and a new route says here which file draws them, or why it needs none. */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +14,6 @@ const CARDS = 'lib/components/entity/EntityGrid.svelte';
 const PANEL = 'lib/components/organize/PanelLoading.svelte';
 const DETAIL = 'lib/components/entity/DetailLoading.svelte';
 
-/** Which file draws each page's placeholders. */
 const DRAWN_BY: Record<string, readonly string[]> = {
 	browse: [WALL],
 	favorites: [WALL],
@@ -53,7 +49,6 @@ const DRAWN_BY: Record<string, readonly string[]> = {
 const FORM = 'a blank form';
 const BEFORE = 'a question asked before the library is open';
 const OWN = 'a board that draws its own filled blocks at their own sizes';
-/** The pages that need none, and why. */
 const NEEDS_NONE: Record<string, string> = {
 	'asset/[id]': 'the file itself, which the player draws',
 	theater: 'the player',
@@ -79,7 +74,6 @@ const NEEDS_NONE: Record<string, string> = {
 	start: BEFORE
 };
 
-/** Drawn the older way so far; a file leaves this list with the change that gives it its own. */
 const NOT_YET: readonly string[] = [];
 
 const files = Object.keys(import.meta.glob('../../**/*.{svelte,ts}')).map((path) =>
@@ -92,10 +86,8 @@ const routes = files
 	.map((where) => where.slice('routes/'.length, -'/+page.svelte'.length))
 	.filter((route) => route !== 'design');
 
-/** Drawn over whatever is on screen, by the shell and not by their route's own file. */
 const BY_THE_SHELL: readonly string[] = ['settings/[[section]]'];
 
-/** Every file a page can draw, through its imports. */
 function reaches(from: string): Set<string> {
 	const seen = new Set([from]);
 	for (const where of seen) {
@@ -113,7 +105,6 @@ function reaches(from: string): Set<string> {
 	return seen;
 }
 
-/** What is wrong with a file that should stand placeholders in the busy region. */
 function faultsIn(code: string): string[] {
 	const out = [];
 	if (!/<Loading\b/.test(code)) out.push('no Loading region');

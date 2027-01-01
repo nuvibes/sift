@@ -1,11 +1,3 @@
-/* The row at the top of every screen.
- *
- * One component rather than one per screen, since a header written where it is needed cannot see
- * the others. What is asserted here is the part that matters about that: one heading
- * per screen, at one level, with the page's own controls in one place, so a screen cannot quietly
- * grow a second idea of what a title is.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, type ComponentProps } from 'svelte';
 import PageHeader from './PageHeader.svelte';
@@ -16,7 +8,6 @@ let host: HTMLElement;
 
 afterEach(() => host?.remove());
 
-/** A snippet of plain markup, for standing in as a page's controls. */
 function markup(html: string) {
 	return createRawSnippet(() => ({ render: () => html }));
 }
@@ -40,8 +31,6 @@ describe('the title', () => {
 	});
 
 	it('steps down a level where the row is a section of a page rather than the page', () => {
-		/* Two `h1`s on one document leave a screen reader with two answers to "what is this page",
-		 * and an asset grid embedded under a person is not the one that should win. */
 		render({ title: "Mara's files", level: 2 });
 
 		expect(host.querySelector('h1')).toBeNull();
@@ -49,8 +38,6 @@ describe('the title', () => {
 	});
 
 	it("carries the rail's glyph, silently", () => {
-		// The heading beside it already names the page; an icon that repeats a word out loud is that
-		// word said twice to anybody listening.
 		render({ title: 'Tags', icon: 'shoppingmode' });
 
 		const icon = host.querySelector('h1 .icon');
@@ -74,7 +61,6 @@ describe('what sits beside it', () => {
 	});
 
 	it('and nothing at all when there is nothing to count', () => {
-		// A screen with nothing on it saying "0" is a screen telling somebody a number they can see.
 		render({ title: 'People', icon: 'person', count: 0 });
 
 		expect(host.querySelector('.count')).toBeNull();
@@ -91,15 +77,12 @@ describe('what sits beside it', () => {
 	});
 
 	it('keeping the controls region even when a screen has none', () => {
-		/* It is what pushes the title left and holds the row's height steady. Without it, a screen
-		 * with controls and a screen without sit at two heights and the title moves between them. */
 		render({ title: 'Profile', icon: 'account_circle' });
 
 		expect(host.querySelector('.controls')).not.toBeNull();
 	});
 
 	it('and putting a sentence under the title rather than on the page', () => {
-		// The gap between a title and its own sentence is not the gap between a header and a screen.
 		render({
 			title: 'Tags',
 			icon: 'shoppingmode',
@@ -110,11 +93,6 @@ describe('what sits beside it', () => {
 	});
 });
 
-/*
- * At a phone's width the controls take the line under the title, starting where it starts, in one
- * line; beside it they would wrap into a stack of right-aligned lines with the count between them.
- * The unit environment answers only a plain `screen` rule, so the phone rule is read as one.
- */
 describe("the header at a phone's width", () => {
 	afterEach(removeStyles);
 
@@ -129,16 +107,12 @@ describe("the header at a phone's width", () => {
 		const controls = host.querySelector('.controls') as HTMLElement;
 		expect(getComputedStyle(row).flexWrap).toBe('wrap');
 		expect(getComputedStyle(controls).flexBasis).toBe('100%');
-		// Packed to the end: the one right edge every phone control that acts ends at, so a form's
-		// header pair and its foot pair read as one.
 		expect(getComputedStyle(controls).justifyContent).toBe('flex-end');
 		expect(getComputedStyle(controls).flexWrap).toBe('wrap');
-		// The count stays on the title's line, before the controls.
 		expect(row.querySelector('.count')?.nextElementSibling).toBe(controls);
 	});
 });
 
-/* The unit environment answers only a plain `screen` rule, so the desk rule is read as one. */
 describe('a row of tabs with a search box beside it', () => {
 	afterEach(removeStyles);
 

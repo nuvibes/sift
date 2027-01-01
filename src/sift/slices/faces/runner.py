@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Running the face models on a device chosen when they are loaded: the kernel's machinery, with
-"Recognition" supplied as the subject of its sentences."""
 
 from __future__ import annotations
 
@@ -31,15 +29,12 @@ __all__ = [
 
 log = get_logger(__name__)
 
-#: How this feature names itself in a message about a device it cannot use.
 FEATURE = "Recognition"
 
-#: What the models are working on now, so the log of a lost device names its input.
 IN_FLIGHT: ContextVar[str | None] = ContextVar("faces_in_flight", default=None)
 
 
 def _said_the_input(loaded: Loaded, blob: np.ndarray | SharedBlock) -> None:
-    """The line a lost device leaves behind: the model, the shape it was handed, and the input."""
     log.error(
         "faces.device.lost_on",
         weight=loaded.weight.id,
@@ -50,13 +45,10 @@ def _said_the_input(loaded: Loaded, blob: np.ndarray | SharedBlock) -> None:
 
 
 def resolve_provider(device: str, hardware: HardwareReport, available: Sequence[str]) -> list[str]:
-    """Which runtime backend to load a face model on, or a failure explaining why not."""
     return _resolve_provider(device, hardware, available, feature=FEATURE)
 
 
 class Runner(_Runner):
-    """Holds the loaded face models. One per process, made when the feature is first used."""
-
     def __init__(
         self, settings: Settings, hardware: HardwareReport, *, device: str = "cpu"
     ) -> None:
@@ -83,15 +75,10 @@ class Runner(_Runner):
         *,
         outputs: Sequence[str] | None = None,
     ) -> list[SharedBlock]:
-        """`run`, with each output in a block the caller owns, as the model's own process answers
-        (`ChildRunner.run_shared`)."""
         return [SharedBlock.create(one) for one in self.run(loaded, blob, outputs=outputs)]
 
 
 class ChildRunner(_ChildRunner):
-    """The same models in a process of their own, below normal priority: what the service runs on
-    (`sift.kernel.ml.child`)."""
-
     def __init__(
         self, settings: Settings, hardware: HardwareReport, *, device: str = "cpu"
     ) -> None:
@@ -124,5 +111,4 @@ class ChildRunner(_ChildRunner):
             raise
 
 
-#: Either runner: the models are driven the same way whichever process holds them.
 RunnerLike = Runner | ChildRunner

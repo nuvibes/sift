@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read is given up when nothing has moved for a while, never because a total has passed: the
-first answer has its own allowance, a read moving however slowly completes, one given up keeps its
-place and its storage refuses new reads until it returns, and a tool killed while it reads and not
-gone does the same."""
 
 from __future__ import annotations
 
@@ -27,7 +23,6 @@ NAS = Storage(key="\\\\nas\\photos\\", remote=True)
 DISK = Storage(key="C:\\", remote=False)
 HUNG = Path("/nas/day/one.png")
 
-#: Short allowances, so a give-up costs a test a fraction of a second.
 FIRST = 0.4
 GAP = 0.2
 
@@ -49,7 +44,6 @@ def _known(monkeypatch: pytest.MonkeyPatch) -> Iterator[lanes.StorageLanes]:
 
 
 async def _until(done: object) -> None:
-    """Wait for `done()` to be true, for at most `EVENTUALLY_SECONDS`."""
     give_up = time.monotonic() + EVENTUALLY_SECONDS
     while not done():  # type: ignore[operator]
         assert time.monotonic() < give_up
@@ -88,8 +82,6 @@ async def test_the_first_answer_has_its_own_longer_allowance() -> None:
 
 
 class _PlayedTime:
-    """`time`, its monotonic clock moved only by the read; `looks` counts the waiting side's."""
-
     def __init__(self) -> None:
         self.now = 0.0
         self.looks = 0
@@ -111,7 +103,6 @@ async def test_a_slow_read_that_keeps_moving_completes_past_both_allowances(
     monkeypatch.setattr(lanes, "time", clock)
 
     def trickles(moved: lanes.Moved) -> str:
-        # Past both allowances by its own clock, and until the waiting side has looked past them.
         looked = clock.looks
         while clock.now < 3 * (FIRST + GAP) or clock.looks < looked + 4:
             clock.now += GAP / 4
@@ -218,8 +209,6 @@ async def test_a_tool_gone_at_its_kill_leaves_nothing_held(
 async def test_a_real_tool_past_its_limit_is_killed_and_its_storage_held_until_it_is_reaped(
     _known: lanes.StorageLanes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Python child sleeping stands in for a tool blocked in a read; with no time allowed for it
-    to be gone, the storage is held from its kill until it is reaped."""
     monkeypatch.setattr(lanes, "KILLED_GONE_SECONDS", 0.0)
     let_it_be_reaped = asyncio.Event()
     reaped = tools._reaped
@@ -294,7 +283,6 @@ async def test_an_uncapped_storage_given_up_is_refused_without_a_place_to_hold()
     finally:
         released.set()
     await _until(lambda: not lanes.stuck())
-    # No lane to give a place back to: only the clearing tells the work held for it.
     await _until(lambda: set(rooms) == {DISK.key})
     stop_hearing()
 

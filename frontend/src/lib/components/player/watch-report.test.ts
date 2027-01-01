@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LEAVING_WAIT_MS, WatchReport, type WatchPiece, type Watched } from './watch-report';
 
-/* A player whose post answers immediately, or, once `hold()` is called, only when `land()` says, so
-   a reply can land after the next file began. */
 function player() {
 	const pieces: WatchPiece[] = [];
 	let held = false;
@@ -32,7 +30,6 @@ function player() {
 	};
 }
 
-/* Count `ms` of watching on the report, by the clock the tick reads. */
 function watch(report: WatchReport, ms: number) {
 	const now = vi.spyOn(performance, 'now');
 	now.mockReturnValue(1000);
@@ -51,7 +48,6 @@ describe('a reply that lands after the next file began', () => {
 		const closing = report.closePass();
 		expect(pieces[0]?.watch_ms).toBe(5000);
 
-		// The next file: a new sitting, counted on its own before the first reply lands.
 		report.restart();
 		watch(report, 2000);
 		land();
@@ -60,7 +56,6 @@ describe('a reply that lands after the next file began', () => {
 		await report.report();
 		const next = pieces[1];
 		expect(next?.sitting).not.toBe(pieces[0]?.sitting);
-		// The whole 2,000 ms, not 2,000 less the last file's 5,000; nothing already reported.
 		expect(next?.watch_ms).toBe(2000);
 		expect(next?.already_reported_ms).toBeNull();
 		expect(next?.heat).toEqual({ '0': 2000 });
@@ -137,7 +132,6 @@ describe('the last piece of a file left for the next one', () => {
 });
 
 describe('pieces of one sitting that are on their way together', () => {
-	/* Each post waits for its own answer; the clock stands still but for what `spend` adds. */
 	function slow(viewAt = 0) {
 		let now = 1000;
 		let at = 4;
@@ -158,7 +152,6 @@ describe('pieces of one sitting that are on their way together', () => {
 			},
 			10
 		);
-		/** `ms` of watching; `to` is where a move by hand left the playhead meanwhile. */
 		const spend = (ms: number, to = at) => {
 			report.begin();
 			now += ms;

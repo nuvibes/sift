@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every job here shares: the payload's readers, a file's refusal, and the staged write."""
 
 from __future__ import annotations
 
@@ -31,11 +30,6 @@ log = get_logger(__name__)
 
 
 class Unusable(JobFailedPermanently):
-    """The file failed the gate (`reason` is the gate's), or the decoder returned nothing from it.
-
-    Permanent: a file that does not decode does not start decoding.
-    """
-
     def __init__(self, message: str, *, reason: Reason | None = None) -> None:
         super().__init__(message)
         self.reason = reason
@@ -46,21 +40,16 @@ class Unusable(JobFailedPermanently):
 
     @property
     def transient(self) -> bool:
-        """About a moment (a share away) rather than the bytes; the next scan clears it."""
         return self.reason is not None and self.reason in TRANSIENT_REASONS
 
 
 class NotReadYet(subprocess.SubprocessError):
-    """The file could not be read just now: tried again after the wait a tool's failure has."""
-
     for_a_person = True
 
 
 def with_tools_that_run(
     handler: Callable[[JobContext], Awaitable[None]], *, settings: Settings
 ) -> Callable[[JobContext], Awaitable[None]]:
-    """The handler, failed before it starts, in words, where the ffmpeg or ffprobe Sift found is a
-    launcher it cannot run. Asked first, so no file is marked unreadable for its tool's fault."""
 
     async def wrapped(context: JobContext) -> None:
         try:
@@ -75,13 +64,6 @@ def with_tools_that_run(
 def recording_verdicts(
     handler: Callable[[JobContext], Awaitable[None]], product: VerdictProduct
 ) -> Callable[[JobContext], Awaitable[None]]:
-    """The handler, with a file it cannot use refused once and written down as a verdict.
-
-    A refusal that means the BYTES are broken becomes an `Unusable` rather than a retry; anything
-    `refused_for_good` does not recognise keeps its retries, the mistake that is recoverable.
-    A read cut short is refused in the words a damaged file is, so it takes two refusals. A file
-    that could not be opened, or whose tool ran out of time, is refused on the job's last try only.
-    """
 
     async def wrapped(context: JobContext) -> None:
         try:
@@ -92,7 +74,6 @@ def recording_verdicts(
                     raise
                 log.info("file.looked_at_again", asset_id=_asset_id(context), reason=str(first))
                 await _read_to_its_end(context)
-                # Decoded afresh: frames a shared read prepared are the ones just refused.
                 with media.prepared(media.PreparedFrames()):
                     await _refusing_broken_bytes(handler, context)
         except Unusable as exc:
@@ -110,16 +91,12 @@ def recording_verdicts(
     return wrapped
 
 
-#: The refusals that say nothing of the bytes: a busy computer or a slow share gives both.
 _ABOUT_A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
 
-#: The refusals a read cut short is given too: bytes the decoder refused, and no frame at all.
 _MAY_BE_A_SHORT_READ = frozenset({None, Reason.NOT_DECODABLE})
 
 
 async def _read_to_its_end(context: JobContext) -> None:
-    """Read a picture whole, so a storage that fails says so in its own words. A video is not: it
-    may be many gigabytes, and its second look reads it afresh."""
     source = await media.resolve(context.content, _asset_id(context))
     if source.asset.media_type in (_IMAGE, _GIF):
         size = (await lanes.read(source.path, partial(os.stat, system_path(source.path)))).st_size
@@ -129,7 +106,6 @@ async def _read_to_its_end(context: JobContext) -> None:
 async def _refusing_broken_bytes(
     handler: Callable[[JobContext], Awaitable[None]], context: JobContext
 ) -> None:
-    """The handler, with a refusal that means the BYTES are broken turned into `Unusable`."""
     try:
         await handler(context)
     except FFmpegError as error:
@@ -140,14 +116,12 @@ async def _refusing_broken_bytes(
 
 
 def broken_bytes(error: FFmpegError) -> Unusable | None:
-    """The same refusal as an `Unusable`, or None where what the tool said is not about the bytes."""
     if not refused_for_good(str(error)):
         return None
     return undecodable(error)
 
 
 def undecodable(error: FFmpegError) -> Unusable:
-    """The refusal of a file the decoder refused, in its own words, or of a denied format."""
     kept = refused_format(str(error))
     if kept is not None:
         return Unusable(format_refused(kept), reason=Reason.FORMAT_NOT_PROCESSED)
@@ -155,8 +129,6 @@ def undecodable(error: FFmpegError) -> Unusable:
 
 
 def _made_for(kind: DerivativeKind, asset: Asset) -> bool:
-    """Whether this picture is ever made for this file: the rule every count of what is missing
-    carries, so a Generate never waits on a picture nothing will make. See `made_for`."""
     return made_for(kind, media_type=asset.media_type, duration_ms=asset.duration_ms)
 
 
@@ -166,14 +138,7 @@ def _let_go(staging: Path) -> None:
 
 
 async def _render(argv: list[str], destination: Path, *, reads: Path | None = None) -> None:
-    """Run an ffmpeg that writes a file, and leave nothing behind if it does not.
-
-    `reads` is the library file the command opens, so the read takes its storage's lane; the one
-    caller that only stitches tiles Sift wrote itself passes nothing.
-
-    Written beside the target and moved into place, so a worker killed halfway leaves no partial
-    file; the staging name keeps the extension because ffmpeg picks its format from it.
-    """
+    # quirk: ffmpeg picks the output format from the file's extension
     staging = destination.with_name(f".{destination.stem}.partial{destination.suffix}")
     argv = [*argv[:-1], tool_path(staging)]
     await asyncio.to_thread(os.makedirs, system_path(destination.parent), exist_ok=True)
@@ -181,8 +146,7 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         raise WaitingForSpace(_NO_ROOM)
     try:
         await ffmpeg.run(argv, reads=reads)
-        # ffmpeg can exit 0 having written nothing: a seek past the end of a file whose duration
-        # reads as zero, or whose only frames are unreadable, leaves no frame to save.
+        # quirk: ffmpeg can exit 0 having written nothing, as after a seek past the end of a file
         if not await asyncio.to_thread(os.path.exists, system_path(staging)):
             raise Unusable(
                 "Sift couldn't open that part of the file. The file may be incomplete, or its"
@@ -197,8 +161,6 @@ async def _render(argv: list[str], destination: Path, *, reads: Path | None = No
         await asyncio.to_thread(_let_go, staging)
 
 
-#: The free space a picture is not written below: the database shares the disk and must keep room
-#: to write, and a preview or a repackaged video can take hundreds of megabytes.
 ROOM_FLOOR = 1_000_000_000
 
 _NO_ROOM = (
@@ -209,7 +171,6 @@ _NO_ROOM = (
 
 
 def _free_bytes(folder: Path) -> int:
-    """Bytes free on the disk `folder` is on; blocking."""
     return shutil.disk_usage(system_path(folder)).free
 
 
@@ -222,10 +183,6 @@ def _asset_id(context: JobContext) -> str:
 
 
 def _at_ms(context: JobContext) -> int:
-    """The moment a still is wanted at, in milliseconds.
-
-    A number, never a string or a bool, because it is folded into the cache key.
-    """
     value = context.payload.get("at_ms")
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise JobLacksWhatItNeeds("This task needs to know which moment of the file to picture.")

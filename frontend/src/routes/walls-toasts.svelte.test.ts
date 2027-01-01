@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A press on one of the six walls, or on a Collection's own page, that fails in a toast: a fault in
- * Sift itself is said with its reference, and any other failure in the screen's own words. The
- * answers go through the real client and the real toasts. */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import type { Verb } from '$lib/components/common/verbs';
@@ -24,7 +21,6 @@ interface Presses {
 
 const at = vi.hoisted(() => ({
 	url: new URL('http://localhost/people'),
-	/* What the screen handed the card, the header, the drop, the picker and the bar. */
 	presses: null as unknown,
 	drop: null as unknown,
 	pick: null as unknown,
@@ -95,7 +91,6 @@ const stars: Press = {
 	own: "Sift couldn't save your rating",
 	press: () => presses().onrate(4)
 };
-/* The store answers a refused write as files left out, and throws where the press itself broke. */
 const dropped = (own: string, breaks: (why: Error) => void): Press => ({
 	what: 'files dropped on it',
 	own,
@@ -223,7 +218,6 @@ const SCREENS: Screen[] = [
 	}
 ];
 
-/* Which requests fail, and how. */
 let fails: (method: string, asked: URL) => boolean;
 let status: number;
 let drawn: ReturnType<typeof mount> | undefined;
@@ -238,7 +232,6 @@ const ROW = {
 };
 const FILE = { id: 'a1', media_type: 'image', width: 10, height: 10, original_filename: 'a.jpg' };
 
-/* The first page loads most of the client. */
 beforeAll(async () => {
 	for (const { load } of SCREENS) await load();
 }, 60_000);
@@ -286,7 +279,6 @@ async function open(screen: Screen, search = ''): Promise<void> {
 	drawn = mount((await screen.load()).default as Component, { target: document.body });
 }
 
-/** The one toast a press that failed leaves. */
 async function saidOf(press: () => unknown, answered: number) {
 	status = answered;
 	await press();

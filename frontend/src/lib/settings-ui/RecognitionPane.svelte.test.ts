@@ -1,5 +1,3 @@
-/* The one Recognition layout: Faces, Smart Search, Watermarks and Stash-boxes read the same way. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import recognitionNoteSource from './RecognitionNote.svelte?raw';
@@ -58,7 +56,6 @@ async function draw(props: Record<string, unknown>): Promise<void> {
 	flushSync();
 }
 
-/** The parts of the page, in the order they are drawn. */
 function order(): string[] {
 	return [...host.querySelectorAll('[data-part], .status, [data-task]')].map(
 		(one) =>
@@ -98,7 +95,6 @@ it("draws the task's When row, by the task's own address, only while the feature
 
 	if (drawn) unmount(drawn);
 	host.replaceChildren();
-	// With a row of its own still offered, so the group is drawn and only the When row is withheld.
 	await draw({
 		on: false,
 		task: 'smart-search',
@@ -106,7 +102,6 @@ it("draws the task's When row, by the task's own address, only while the feature
 		rows: said('<p data-part="rows">import people</p>')
 	});
 	expect(host.querySelector('[id="tasks.smart-search.when"]')).toBeNull();
-	// How thorough is a question about a feature that is running; off, it is not asked.
 	expect(order()).not.toContain('thorough');
 });
 
@@ -156,7 +151,6 @@ it("names the device by the menu's own label, so the line and the menu agree", (
 	expect(runningOn(entry, 'nvidia')).toBe('the NVIDIA GPU');
 	expect(runningOn(entry, 'amd', 'GPU')).toBe('the AMD GPU');
 	expect(runningOn(entry, 'cpu', 'CPU')).toBe('the CPU');
-	// A device the declaration has never heard of is still named, never dropped.
 	expect(runningOn(entry, 'npu')).toBe('the NPU');
 	expect(runningOn(entry, null)).toBe('');
 });
@@ -185,16 +179,12 @@ it('puts the status and what is in flight in one shaded box under the switch', a
 	expect(note?.querySelector('.status')?.textContent).toBe(
 		"On, but the models aren't downloaded yet."
 	);
-	// One box: the warning is part of it, and the rows that set it up are not.
 	expect(note?.querySelector('[data-part="work"]')).not.toBeNull();
 	expect(note?.querySelector('[data-part="setup"]')).toBeNull();
 	expect(note?.querySelector('.note')?.classList.contains('caution')).toBe(true);
 
-	// Shaded, and in the rows' measure: the ground is what makes it read as the switch's answer.
 	applyStyles(recognitionNoteSource, note);
 	try {
-		// The declarations that land on the box, read off the rules that match it: the unit
-		// environment resolves no custom property, so the token is read as it is written.
 		const landed = [...document.styleSheets]
 			.flatMap((sheet) => [...sheet.cssRules])
 			.filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)

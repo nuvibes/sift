@@ -1,5 +1,3 @@
-/* A settings row at a phone's width: the control goes under the name and its help, the whole
- * width of the row. */
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -15,7 +13,6 @@ import actionSource from './ActionRow.svelte?raw';
 const PHONE =
 	'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 
-/** The stylesheet as a window under the phone width applies it. */
 function atPhoneWidth(source: string): string {
 	expect(source, 'the row has no phone-width rule').toContain(PHONE);
 	return source.replaceAll(PHONE, '@media screen');
@@ -45,7 +42,6 @@ function labelled(props: { wide?: boolean; looseColumn?: boolean } = {}): HTMLEl
 	return document.body.querySelector<HTMLElement>('.row')!;
 }
 
-/** A row holding a switch, and a button beside it where asked. */
 function switched(beside = false): HTMLElement {
 	const children = createRawSnippet(() => ({
 		render: () => `<span>${beside ? '<button>Check now</button>' : ''}</span>`,
@@ -107,7 +103,6 @@ describe('a row whose one control is a switch', () => {
 		const row = drawAtPhone();
 		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr) auto auto');
 		expect(getComputedStyle(row).position).toBe('relative');
-		/* The ring is placed against the row: nothing between the two is positioned. */
 		expect(getComputedStyle(row.querySelector('.switch')!).position).toBe('static');
 		expect(getComputedStyle(row.querySelector('.control')!).position).not.toBe('relative');
 		expect(labelledSource).toMatch(/:global\(\.switch\)::before \{\s*inset: 0;/);

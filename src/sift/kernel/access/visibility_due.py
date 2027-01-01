@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How far the kept counts are from the rows for a reader who lost many files at once.
-
-A large loss moves the rows in its own write and leaves the counts to the pages after it
-(`visibility_settled`), its reader named in `visibility_owing`. These views are what the pages
-still owe that reader, by thing and by pair: `kept_counts` adds them to every read, so
-no count is above its rows and none starts again from nothing. They read as the fold does: a file
-whose members were read before they changed, or that waits on a move, gives back what the counts
-hold for it. The files already added up (`visibility_sums`) are one row a thing.
-
-A view may give a thing several rows, for the read to add up under its own reader and kind: the
-engine takes neither into a sum over another query, so a view summed here would be read whole for
-everybody. Each is as few SELECTs as it can be: the engine takes about a thousand in one statement, views
-and all, and a page of History reads fifty counts."""
 
 from __future__ import annotations
 
@@ -26,20 +13,14 @@ if TYPE_CHECKING:
     from sift.kernel.access.visibility_kinds import Counted
     from sift.kernel.db import Connection
 
-#: What every view here is named from: the views are dropped by it.
 PREFIX = "visibility_due_"
 LIBRARY = PREFIX + "library"
-#: Of every pair, and of the pairs one kind is a side of, by that kind.
 PAIRS = PREFIX + "of_pairs"
 PAIRS_WITH = PREFIX + "pairs_with_"
 ANY_KIND = PREFIX + "of_any"
-#: Of the things with a page, for a statement naming the kind by a row it reads; and of all of them
-#: but the folders, for one that goes over every thing in Hidden.
 THINGS = PREFIX + "of_things"
 NAMED = PREFIX + "of_named"
 
-#: The kinds a statement names by a value it binds or a row it reads (`kept_counts`): each thing
-#: with a page, a file's kind, and whether it carries one of anything.
 WITH_A_PAGE = frozenset(
     {"tag", "person", "collection", "photo_set", "song", "username", "site", "folder"}
 )
@@ -47,26 +28,18 @@ PRESENCE = "has_"
 
 
 def by_value(kind: str) -> bool:
-    """Whether a statement may name this kind by a value."""
     return kind in WITH_A_PAGE or kind == "media" or kind.startswith(PRESENCE)
 
 
-#: The files owed to each owing reader (`o`); or, for a reader the write left fewer files than it
-#: owes (`visibility_owing.theirs`), every file still theirs (`o`). One read of what is owed,
-#: theirs or nearly all of it: the + keeps the engine from sorting it into an index first.
 OWED = (
     "visibility_owing g CROSS JOIN visibility_owed o ON +o.user_id = g.user_id AND +o.owed = 1"
     " AND g.theirs = 0"
 )
 THEIRS = "visibility_owing g CROSS JOIN viewer_assets o ON o.user_id = g.user_id AND g.theirs = 1"
-#: The counts they have, which the files still theirs are read in place of.
 KEPT_OF_THEIRS = (
     "visibility_owing g CROSS JOIN viewer_entity_counts c ON c.user_id = g.user_id AND g.theirs = 1"
 )
-#: The files owed already added up by thing (`visibility_sums`), for a reader read from what is owed.
 SUMMED = "visibility_owing g CROSS JOIN {table} s ON s.user_id = g.user_id AND g.theirs = 0"
-# Beside each file owed: the answer the counts hold and the one now (`v`), and whether a touch read
-# its members before they changed (`r`).
 _FILES = OWED + (" LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id")
 _SIZED_FILES = _FILES + " LEFT JOIN assets a ON a.id = o.asset_id"
 _MARKED = (
@@ -77,8 +50,6 @@ _WAITS = " LEFT JOIN visibility_move_files w ON w.asset_id = o.asset_id"
 _IS_READ = "r.asset_id IS NOT NULL"
 _IS_APART = "(r.asset_id IS NOT NULL OR w.asset_id IS NOT NULL)"
 
-# How far one file moves the counts: a file read before gives only what it has now, and `b`, its
-# members as they were read, what the counts hold.
 _CHANGED = "(v.concealed IS NOT o.concealed OR <<APART>>)"
 _N = "((v.asset_id IS NOT NULL) - (o.concealed IS NOT NULL AND NOT <<APART>>))"
 _C = "(COALESCE(v.concealed, 0) - (NOT <<APART>>) * COALESCE(o.concealed, 0))"
@@ -93,8 +64,6 @@ _NAMES = ("N", "C", "B", "CB", "T", "CT")
 
 
 def _moves(apart: str, was: str, *, sized: bool, then: str | None = None) -> dict[str, str]:
-    """What one row moves of each number: as the file is, but as it was read where `was` holds, and
-    as it was before a move where `then` does."""
     n, c = vt._filled(_N, APART=apart), vt._filled(_C, APART=apart)
     now = (n, c, *((f"{n} * {_SIZE}", f"{c} * {_SIZE}", f"{n} * {_TIME}", f"{c} * {_TIME}")))
     read = [f"-b.{one}{two}" for one in ("n", "bytes", "ms") for two in ("", " * o.concealed")]
@@ -117,10 +86,6 @@ def _mark(one: Counted, own: frozenset[str]) -> str:
     return f"'#{one.kind if one.kind in own else ''}'"
 
 
-# --- the files still theirs ------------------------------------------------------------------------
-
-# What the counts are from the files a reader still has: each file once under each thing it is in,
-# less the counts as they are kept.
 _STILL = (
     " UNION ALL SELECT user_id, '<<KIND>>', object_id, 1, concealed, <<B>>, <<B>> * concealed,"
     " <<T>>, <<T>> * concealed FROM (SELECT <<DISTINCT>>g.user_id AS user_id, o.asset_id AS file,"
@@ -135,7 +100,6 @@ _LESS_KEPT = (
 
 
 def _still(one: Counted) -> str:
-    """Of one kind, for a reader read from the files still theirs."""
     return vt._filled(
         _STILL + _LESS_KEPT,
         KIND=one.kind,
@@ -150,9 +114,6 @@ def _still(one: Counted) -> str:
     )
 
 
-# --- one kind -------------------------------------------------------------------------------------
-
-# Of a kind kept in a table of its own: `t` 0 the members there, 1 those read before they changed.
 _ONE = (
     "SELECT g.user_id AS user_id, '<<KIND>>' AS kind, COALESCE(m.<<COLUMN>>, b.object_id)"  # noqa: S608
     " AS object_id, " + _MEASURES + " FROM <<FILES>><<MARKED>> CROSS JOIN json_each('[0,1]') t"
@@ -162,8 +123,6 @@ _ONE = (
     " WHERE CASE t.value WHEN 0 THEN m.asset_id IS NOT NULL AND <<CHANGED>> ELSE <<BEFORE>> END"
     " GROUP BY 1, 3"
 )
-# A Site's files: `t` 2 is as they were when each began to wait. The Sites are walked up once, as
-# they are (`at` 0) and as they were before each move a file waits since.
 _SITES = (
     "SELECT user_id, 'site' AS kind, object_id, n AS permitted, c AS concealed,"
     " b AS permitted_bytes, cb AS concealed_bytes, t AS permitted_ms, ct AS concealed_ms FROM ("
@@ -189,8 +148,6 @@ _SITES = (
     " ELSE up.site_id IS NOT NULL AND w.asset_id IS NOT NULL AND r.asset_id IS NULL"
     " AND o.concealed IS NOT NULL END)"
 )
-# Of any other kind: what each file moves by its members as they are, as they were read, and, of a
-# kind a move changes, as they were before it.
 _NOW = (
     "SELECT <<DISTINCT>>g.user_id AS user_id, o.asset_id AS asset_id, '<<KIND>>' AS kind,"
     " m.<<COLUMN>> AS object_id, <<N>> AS n, <<C>> AS c, <<B>> AS b, <<CB>> AS cb, <<T>> AS t,"
@@ -222,7 +179,6 @@ _COLUMNS = (
 
 
 def _summed(kinds: Sequence[Counted]) -> str:
-    """What is already added up of these kinds."""
     names = ", ".join("s." + name for name in _COLUMNS.split(", "))
     return (
         f" UNION ALL SELECT {names} FROM {SUMMED.format(table=visibility_sums.THINGS)}"  # noqa: S608
@@ -265,8 +221,6 @@ def _due_sites(one: Counted, own: frozenset[str]) -> str:
 
 
 def _sides(one: Counted, own: frozenset[str]) -> list[str]:
-    """What each owed file moves of the things of one kind it is in, as the members are and, of a
-    kind a move changes, as they were before it."""
     moved = visibility_moving.moved_by([one])
     apart = _IS_APART if moved else _IS_READ
     marks = {
@@ -291,7 +245,6 @@ def _side(template: str, n: str, c: str, one: Counted, **marks: str) -> str:
 
 
 def _due(one: Counted, own: frozenset[str]) -> str:
-    """What is owed of one kind, by reader and thing."""
     return _of_what_is_owed(one, own) + _still(one) + _summed([one])
 
 
@@ -305,24 +258,17 @@ def _of_what_is_owed(one: Counted, own: frozenset[str]) -> str:
 
 
 def _any_of(kinds: Sequence[Counted]) -> str:
-    """What is owed of the one of these kinds a read names: the engine leaves the others unread."""
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     return " UNION ALL ".join(f"SELECT {_COLUMNS} FROM {PREFIX}{one.kind}" for one in kinds)  # noqa: S608
 
 
 def _due_of(kinds: Sequence[Counted], own: frozenset[str]) -> str:
-    """What is owed of these kinds together, by reader, kind and thing."""
     plain = [one for one in kinds if _is_plain(one) and one.sized]
     others = [one for one in kinds if one not in plain]
     still = "".join(map(_still, plain))
     return _plain_together(plain, own) + still + _summed(plain) + " UNION ALL " + _any_of(others)
 
 
-# --- several kinds in one SELECT ------------------------------------------------------------------
-
-# One row of `k` a kind, or a pair of them, and the tables of those kinds alone reached through it;
-# its last row is the members read before they changed. Only a plain table: the engine would read
-# any other source whole, whatever the row of `k`.
 _AT = " LEFT JOIN <<TABLE>> <<AS>> ON k.value IN (<<ROWS>>) AND <<AS>>.asset_id = o.asset_id"
 _READ_ROW = "read"
 _READ_THERE = "k.value = 'read'"
@@ -336,7 +282,6 @@ _PLAIN = (
     " WHERE CASE k.value WHEN 'read' THEN <<BEFORE>>"
     " ELSE <<OBJECT0>> IS NOT NULL AND <<CHANGED>> END GROUP BY 1, 2, 3"
 )
-# The pair first and the files after it, so a read naming a side reads no file for the others.
 _PAIRS = (
     "SELECT g.user_id AS user_id, <<KIND0>> AS kind_a, <<OBJECT0>> AS id_a, <<KIND1>> AS kind_b,"
     " <<OBJECT1>> AS id_b, <<N>> AS permitted, <<C>> AS concealed"
@@ -349,7 +294,6 @@ _PAIRS = (
     " CROSS JOIN visibility_members bb ON bb.asset_id = o.asset_id AND bb.side = 0"
     " AND bb.kind IN (<<SECOND>>)"
     " WHERE b.kind || ' ' || bb.kind IN (<<PAIRED>>) AND o.concealed IS NOT NULL"
-    # The files still theirs, less the counts as they are kept.
     " UNION ALL SELECT g.user_id, <<KIND0>>, <<OBJECT0>>, <<KIND1>>, <<OBJECT1>>, 1, o.concealed"
     " FROM <<ROWS>> CROSS JOIN <<THEIRS>><<TABLES>>"
     " WHERE <<OBJECT0>> IS NOT NULL AND <<OBJECT1>> IS NOT NULL"
@@ -361,7 +305,6 @@ _PAIRS = (
 
 
 def _row(row: Sequence[Counted]) -> str:
-    """How `k` names a kind, or a pair of them."""
     return " ".join(one.kind for one in row)
 
 
@@ -370,8 +313,6 @@ def _rows(rows: Sequence[Sequence[Counted]], *more: str) -> str:
 
 
 def _together(rows: Sequence[Sequence[Counted]], own: frozenset[str]) -> dict[str, str]:
-    """`k`'s rows with the tables of their kinds, and what each names on each side: its kind and
-    the thing."""
     marks: dict[str, str] = {}
     joins = []
     for at in range(len(rows[0])):
@@ -410,8 +351,6 @@ def _plain_together(plain: Sequence[Counted], own: frozenset[str]) -> str:
 def _pairs_due(
     pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str], side: str | None = None
 ) -> str:
-    """What is owed of these pairs: neither side reads a fact a move changes. A pair is read whole
-    or not at all (`visibility_settled.kinds_over`), so its first side's mark answers for both."""
     each = [one for pair in pairs for one in pair]
     if visibility_moving.moved_by(each) or not all(map(_is_plain, each)):  # pragma: no cover
         raise RuntimeError("a pair of these kinds is not read from two tables of its own")
@@ -431,10 +370,6 @@ def _pairs_due(
     )
 
 
-# --- the library ----------------------------------------------------------------------------------
-
-# Moved with the rows (`visibility_owing`), so nothing is owed to it. Counts read from the files
-# still theirs hold the ones a refill has not come to, and so does the total beside them.
 _OF_LIBRARY = vt._filled(
     "SELECT g.user_id AS user_id, COUNT(*) AS permitted, SUM(o.concealed) AS concealed,"
     " SUM(<<SIZE>>) AS permitted_bytes, SUM(<<SIZE>> * o.concealed) AS concealed_bytes"
@@ -448,7 +383,6 @@ _OF_LIBRARY = vt._filled(
 def views(
     kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str]
 ) -> list[tuple[str, str]]:
-    """Every view by its name; `own` are the kinds a touch marks by themselves."""
     made = [(PREFIX + one.kind, _due(one, own)) for one in kinds]
     made += [
         (ANY_KIND, _any_of([one for one in kinds if by_value(one.kind)])),
@@ -467,28 +401,23 @@ _PRESENT = "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIK
 
 
 async def drop_views_but(connection: Connection, prefix: str, wanted: frozenset[str]) -> None:
-    """Drop every view named from `prefix` that is not `wanted`: one a step of an earlier build
-    sat on stays behind when its trigger is retired."""
     for row in await connection.execute_fetchall(_PRESENT, (prefix,)):
         name = str(row[0])
         if name not in wanted:
-            # A name read from the schema under the caller's own prefix, quoted.
             # nosemgrep: sift-no-string-built-sql
             await connection.execute('DROP VIEW "' + name.replace('"', '""') + '"')
 
 
 async def write_views(connection: Connection, wanted: Sequence[tuple[str, str]]) -> None:
-    """The views as this build has them: one that differs written again, one of no kind dropped."""
     made = {name: f"CREATE VIEW {name} AS {body}" for name, body in wanted}
     held = {
         str(row[0]): str(row[1]) for row in await connection.execute_fetchall(_PRESENT, (PREFIX,))
     }
     for name in held:
         if made.get(name) != held[name]:
-            # A name read from the schema under this module's own prefix, quoted.
             # nosemgrep: sift-no-string-built-sql
             await connection.execute('DROP VIEW "' + name.replace('"', '""') + '"')
     for name, statement in made.items():
         if held.get(name) != statement:
-            # nosemgrep: sift-no-string-built-sql (module constants)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute(statement)

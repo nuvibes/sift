@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Many moments of one file from one process, and the per-moment path it falls back to.
-
-Two kinds of test. The pure ones check the command that is built: one input per moment, each with
-its own seek, the frame-keeping chain on every input, chunks that fit a command line. The ones
-marked integration run the real ffmpeg on a clip built for the purpose and assert the batched
-answer is BYTE-IDENTICAL to the one-process-per-moment answer, which is the whole contract, since
-a fingerprint that is quietly different matches nothing and says nothing.
-"""
 
 from __future__ import annotations
 
@@ -36,7 +28,6 @@ def test_the_stream_names_one_input_per_moment_with_its_own_seek(settings: Setti
         SOURCE, _moments(3), filters="scale=32:32", pixel_format="gray", settings=settings
     )
     assert argv.count("-i") == 3
-    # The first moment is the beginning and is not seeked to; the other two are.
     assert argv[argv.index("-i") - 1] != "-ss"
     assert argv.count("-ss") == 2
     assert "2.000" in argv
@@ -49,7 +40,6 @@ def test_the_stream_keeps_exactly_the_first_frame_of_every_input(settings: Setti
     graph = argv[argv.index("-filter_complex") + 1]
     assert graph.count("trim=end_frame=1,setpts=PTS-STARTPTS,scale=32:32") == 4
     assert "concat=n=4:v=1:a=0[out]" in graph
-    # Without this the muxer sees four frames on one clock and keeps two of them.
     assert argv[argv.index("-fps_mode") + 1] == "passthrough"
     assert argv[-3:] == ["-f", "rawvideo", "pipe:1"]
 
@@ -75,8 +65,6 @@ def test_a_chunk_fits_the_command_line_and_shrinks_with_a_long_path() -> None:
     short = media.chunk_size(Path("c.mp4"), _moments(400))
     long = media.chunk_size(Path("S:/" + "a" * 500 + "/clip.mp4"), _moments(400))
     assert 1 <= long < short
-    # Never past the budget, whatever the path: the estimate is the path plus the seek plus a
-    # margin for the rest of the line, per input.
     assert long * (len("S:/" + "a" * 500 + "/clip.mp4") + 10) < media.COMMAND_LINE_BUDGET
 
 
@@ -84,20 +72,10 @@ def test_a_chunk_is_never_smaller_than_one_moment() -> None:
     assert media.chunk_size(Path("x" * 40_000), _moments(3)) == 1
 
 
-# --- a chunk also fits in memory -----------------------------------------------------------------
-#
-# Every seeked input is a decoder holding pictures at the file's full size, so a hundred inputs of
-# a 4K file in one process are tens of gigabytes, enough to starve the database behind them of
-# memory.
-
 UHD = media.Picture(width=3840, height=2160, bytes_per_pixel=1.5)
 
 
 def test_every_input_gets_the_thread_share_and_not_only_the_first(settings: Settings) -> None:
-    """An input option reaches the one input after it. With the share written once, before the
-    first input, every other decoder started a thread and a picture in flight per processor. A
-    seeked input has `SEEK_THREADS`, however many the tool may use: the inputs decode side by
-    side."""
     argv = media.raw_stream_args(
         SOURCE, _moments(3), filters="scale=32:32", pixel_format="gray", settings=settings
     )
@@ -119,7 +97,6 @@ def test_a_bigger_picture_or_a_deeper_one_fits_fewer_inputs() -> None:
     )
     assert full_hd >= 4 * uhd
     assert 1 <= deep < uhd
-    # A 4K H.264 input at two threads holds about 220 MB. The estimate is above it.
     assert media.input_bytes(UHD, threads=2) >= 220 * 2**20
     assert media.moments_in_memory(UHD, threads=2, budget=1) == 1
 
@@ -153,8 +130,6 @@ def test_the_picture_is_read_from_what_ffprobe_says(
 async def test_a_file_ffprobe_cannot_read_has_no_picture_and_is_asked_once_per_version(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refusal is an answer too: the read is then sized by its command line alone, and the same
-    version of the same file is not put to ffprobe again for every chunk of every pass."""
     source = tmp_path / "clip.mp4"
     source.write_bytes(b"not a video")
     asked: list[list[str]] = []
@@ -176,8 +151,6 @@ async def test_a_file_ffprobe_cannot_read_has_no_picture_and_is_asked_once_per_v
 async def test_the_pictures_remembered_are_bounded_and_the_oldest_is_forgotten_first(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A long pass over a big library must not hold one entry per file it ever read: past the
-    bound the oldest goes, and a file forgotten is simply asked about again."""
     asked: list[str] = []
 
     async def answers(argv: list[str], **_kwargs: object) -> dict[str, object]:
@@ -223,8 +196,6 @@ async def test_a_reading_the_probe_kept_spares_the_tool_and_a_gone_file_keeps_no
 async def test_a_read_is_cut_into_chunks_that_fit_the_memory_planned_for_it(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Seven moments of a 4K file with room for three decoders: three processes, of three, three
-    and one moment, never one process holding all seven."""
     log = tmp_path / "calls.txt"
     tool = stand_in_tool(
         tmp_path / "bin",
@@ -296,9 +267,6 @@ def test_no_moments_asks_for_nothing(settings: Settings) -> None:
 async def test_a_short_stream_is_read_again_one_moment_at_a_time(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """The one property that makes batching safe for a fingerprint: a moment that reads nothing
-    keeps its POSITION. The stand-in answers the batched command short and the per-moment command
-    per moment, with the second moment empty."""
     log = tmp_path / "calls.txt"
     tool = stand_in_tool(
         tmp_path / "bin",
@@ -327,7 +295,6 @@ async def test_a_short_stream_is_read_again_one_moment_at_a_time(
     )
     assert read == [b"\x07\x07", None, b"\x07\x07"]
     calls = log.read_text().split()
-    # One batched attempt with three inputs, then three single-input reads.
     assert calls == ["3", "1", "1", "1"]
 
 
@@ -419,9 +386,6 @@ async def test_a_refused_chunk_of_files_is_read_one_moment_at_a_time(
     )
     assert files == [into / "0000.jpg", into / "0001.jpg"]
     assert log.read_text().split() == ["2", "1", "1"]
-
-
-# --- the real tool: batched is the same bytes as one process per moment -----------------------------
 
 
 @pytest.fixture
@@ -520,7 +484,6 @@ async def test_the_files_are_byte_identical_to_one_process_per_moment(
 
 @pytest.mark.integration
 async def test_a_moment_past_the_end_keeps_its_place(clip: Path, settings: Settings) -> None:
-    """The twelve-second clip is asked about at fifty seconds in the middle of the run."""
     moments = [
         Moment(seek=("-ss", "1.000")),
         Moment(seek=("-ss", "50.000")),
@@ -542,8 +505,6 @@ async def test_a_moment_past_the_end_keeps_its_place(clip: Path, settings: Setti
 async def test_a_moment_the_tool_refuses_outright_is_none_in_its_place(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """The per-moment path carries on past one refusal, as reading the moments one at a time
-    does: a truncated tail is common and the rest is perfectly good."""
     tool = stand_in_tool(
         tmp_path / "bin",
         "ffmpeg",
@@ -576,8 +537,6 @@ async def test_a_moment_the_tool_refuses_outright_is_none_in_its_place(
 async def test_a_moment_the_storage_failed_to_read_is_raised_to_a_caller_that_tries_again(
     tmp_path: Path, settings: Settings, said: str, raised: bool
 ) -> None:
-    """Kept as None it would read as a file with no picture. Bytes no decoder reads are that, and
-    a caller that does not try again gets None for both."""
     tool = stand_in_tool(
         tmp_path / "bin",
         "ffmpeg",
@@ -627,9 +586,6 @@ async def test_a_moment_that_ran_out_of_time_is_raised_to_a_caller_that_tries_ag
         )
 
 
-# --- One decode for every moment of every consumer ------------------------------------------------
-
-
 def _raw(moments: Sequence[Moment]) -> media.RawFrames:
     return media.RawFrames(
         moments=tuple(moments),
@@ -645,13 +601,10 @@ def _files(moments: Sequence[Moment]) -> media.FrameFiles:
     )
 
 
-#: A stream timed in 1/12800 of a second, from a file whose timeline starts at zero.
 CLOCK = media.FrameClock(1, 12800, 0)
 
 
 def test_a_seeks_seconds_are_read_as_whole_microseconds_with_the_rest_dropped() -> None:
-    """As the tool reads `-ss`: six digits of fraction kept, any further one dropped, never
-    rounded, so a moment written as `18.060000000000002` is 18060000 microseconds."""
     assert media.microseconds_of("1.500") == 1_500_000
     assert media.microseconds_of("18.060000000000002") == 18_060_000
     assert media.microseconds_of("2.0779999999999998") == 2_077_999
@@ -662,7 +615,6 @@ def test_a_seeks_seconds_are_read_as_whole_microseconds_with_the_rest_dropped() 
 
 
 def test_the_clock_rounds_to_the_nearest_tick_a_half_away_from_zero() -> None:
-    """`av_rescale_q`'s rounding: 1/30 of a second is 426.67 ticks of 1/12800, so 427."""
     assert CLOCK.ticks(33_333) == 427
     assert CLOCK.ticks(-33_333) == -427
     half = media.FrameClock(1, 2, 0)
@@ -670,17 +622,12 @@ def test_the_clock_rounds_to_the_nearest_tick_a_half_away_from_zero() -> None:
 
 
 def test_a_file_that_starts_late_is_counted_from_its_start_rounded_twice() -> None:
-    """A seek is the file's start plus the moment, rounded; the decode counts from the start,
-    rounded on its own. The difference of the two roundings, not the rounded difference."""
     late = media.FrameClock(1, 1000, 1_400)
-    # 1.4 ms is 1 tick of a millisecond (rounded); 1.4 ms + 0.2 ms is 2 ticks. One tick in.
     assert late.at(200) == 1
     assert media.FrameClock(1, 1000, 0).at(200) == 0
 
 
 def test_the_select_keeps_exactly_the_frame_the_seek_stops_at() -> None:
-    """The first frame at or past the moment's tick; the first frame of the file has no frame
-    before it. No seek at all is the first frame decoded, whatever its time."""
     assert media.select_expression(Moment(seek=("-ss", "1.500")), CLOCK) == (
         "gte(pts\\,19200)*(isnan(prev_pts)+lt(prev_pts\\,19200))"
     )
@@ -748,8 +695,6 @@ def test_nothing_to_select_is_an_empty_graph() -> None:
 async def test_nothing_to_select_is_an_empty_store_and_no_launch(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """An empty graph is answered before the tool is named, so a tool that is not there does
-    not matter, and the answer is an empty store, not an error."""
     workspace = tmp_path / "once"
     workspace.mkdir()
     prepared = await media.decode_once(
@@ -764,7 +709,6 @@ async def test_nothing_to_select_is_an_empty_store_and_no_launch(
 
 
 def _timed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every file read as one whose frames are timed by `CLOCK`, without asking ffprobe."""
 
     async def reading(*_args: object, **_kwargs: object) -> media._Reading:
         return media._Reading(picture=None, stream=0, clock=CLOCK)
@@ -775,8 +719,6 @@ def _timed(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_a_file_whose_frames_cannot_be_timed_is_seeked_and_nothing_is_launched(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without the stream's ticks the exact frame cannot be named, and a fingerprint from a
-    neighbouring frame matches nothing: an empty store, so the consumers seek."""
 
     async def untimed(*_args: object, **_kwargs: object) -> media._Reading:
         return media._Reading(picture=None, stream=0, clock=None)
@@ -798,8 +740,6 @@ async def test_a_file_whose_frames_cannot_be_timed_is_seeked_and_nothing_is_laun
 async def test_a_command_line_past_the_budget_is_refused_before_the_tool_is_launched(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Over the budget, the refusal is this module's own error and the tool is never run: the
-    stand-in would succeed, and a success here would mean the budget was not checked."""
     _timed(monkeypatch)
     tool = stand_in_tool(tmp_path / "bin", "ffmpeg", "import sys; sys.exit(0)")
     monkeypatch.setattr(media, "COMMAND_LINE_BUDGET", 1)
@@ -818,8 +758,6 @@ async def test_a_command_line_past_the_budget_is_refused_before_the_tool_is_laun
 async def test_a_tool_that_cannot_be_started_is_a_media_error(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The consumers catch `FFmpegError` and seek instead; a tool that is not there must be
-    reported as one of those and not as the OS error underneath it."""
     _timed(monkeypatch)
     workspace = tmp_path / "once"
     workspace.mkdir()
@@ -833,14 +771,9 @@ async def test_a_tool_that_cannot_be_started_is_a_media_error(
         )
 
 
-# --- prepared frames are served without a launch ---------------------------------------------------
-
-
 async def test_prepared_raw_frames_are_served_without_launching_the_tool(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """A consumer whose ask matches what was planned gets its frames from the store; the tool is
-    never run. The stand-in refuses everything, so a launch would be a failure here."""
     tool = stand_in_tool(tmp_path / "bin", "ffmpeg", "import sys; sys.exit(1)")
     frames = media.PreparedFrames()
     request = _raw(_moments(3))
@@ -870,7 +803,7 @@ async def test_an_ask_that_was_not_prepared_seeks_as_before(
         read = await media.raw_moments(
             SOURCE,
             _moments(1),
-            filters="scale=1:2",  # a different filter: not what was prepared
+            filters="scale=1:2",
             pixel_format="gray",
             frame_bytes=2,
             settings=settings.model_copy(update={"ffmpeg_path": tool}),
@@ -882,8 +815,6 @@ async def test_an_ask_that_was_not_prepared_seeks_as_before(
 async def test_files_that_were_not_prepared_are_written_as_before(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """The files form of the same rule: a store that holds files for some OTHER ask (here a
-    different suffix) is not a match, and the moments are read from the tool."""
     tool = stand_in_tool(
         tmp_path / "bin",
         "ffmpeg",
@@ -902,7 +833,7 @@ async def test_files_that_were_not_prepared_are_written_as_before(
             SOURCE,
             _moments(1),
             into=into,
-            suffix=".jpg",  # a different suffix: not what was prepared
+            suffix=".jpg",
             filters="scale=160:-2",
             output=[],
             settings=settings.model_copy(update={"ffmpeg_path": tool}),
@@ -955,9 +886,6 @@ def test_outside_the_context_nothing_is_prepared() -> None:
     assert media._PREPARED.get() is None
 
 
-# --- the rule ---------------------------------------------------------------------------------------
-
-
 def _rates(
     *, decode_fps: float = 600.0, seek: float = 0.03, share: media.StorageRead | None = None
 ) -> media.ReadRates:
@@ -986,24 +914,17 @@ def _shape(
 
 
 def test_a_seek_is_priced_in_the_files_own_frames_by_its_codec() -> None:
-    """The rule's arithmetic on a local disk: one decode is every frame; seeking is the moments
-    times what one seek costs in that codec's frames. On the edge, seeking."""
     h264 = media.frames_per_seek("h264")
-    # 55 moments of H.264 cost 55 * 50 = 2750 frames: 2749 frames decode once, 2750 seek.
     assert h264 == 50
     assert _shape(seconds=2749, fps=1) is media.ReadShape.DECODE_ONCE
     assert _shape(seconds=2750, fps=1) is media.ReadShape.SEEK
-    # The same length in HEVC seeks at more than twice the frames, so it is still decoded once.
     assert media.frames_per_seek("hevc") > 2 * h264
     assert _shape(seconds=2750, fps=1, codec="hevc") is media.ReadShape.DECODE_ONCE
-    # The frame rate counts the frames to decode, and the seeks are what they were.
     assert _shape(seconds=54.98, fps=50) is media.ReadShape.DECODE_ONCE
     assert _shape(seconds=55.02, fps=50) is media.ReadShape.SEEK
 
 
 def test_a_short_clip_is_decoded_once_and_a_long_file_seeks_measured_or_not() -> None:
-    """The fingerprints' fifty-five moments: a ten second clip decodes once in every codec, an
-    hour seeks in every codec, and neither needs a machine that was ever measured."""
     for codec in ("h264", "hevc", "vp9", "av1", "vp8", "prores", None, "something-new"):
         assert _shape(seconds=10, codec=codec) is media.ReadShape.DECODE_ONCE
         assert _shape(seconds=3600, codec=codec) is media.ReadShape.SEEK
@@ -1016,21 +937,14 @@ def test_a_codec_not_named_is_priced_as_h264() -> None:
 
 
 def test_a_codec_of_keyframes_alone_seeks_where_a_long_gop_one_decodes() -> None:
-    """Thirty seconds at 60 fps is 1800 frames: ProRes seeks (55 * 27 = 1485), HEVC decodes."""
     assert _shape(seconds=30, fps=60, codec="prores") is media.ReadShape.SEEK
     assert _shape(seconds=30, fps=60, codec="hevc") is media.ReadShape.DECODE_ONCE
 
 
 def test_a_share_charges_each_seek_its_round_trip_and_the_decode_its_bytes() -> None:
-    """With a share both sides are seconds at the measured decode rate, scaled by pixels (1080p
-    is 2.25 of the 720p the rate is taken at)."""
     share = media.StorageRead(megabytes_per_second=80.0, seek_seconds=0.2)
-    # 120 s of H.264 seeks locally (3600 frames against 2750); on the share each of the 55
-    # seeks adds 0.2 s: 2750 * 2.25 / 600 + 11 = 21.3 s against 3600 * 2.25 / 600 = 13.5 s.
     assert _shape(seconds=120) is media.ReadShape.SEEK
     assert _shape(seconds=120, rates=_rates(share=share)) is media.ReadShape.DECODE_ONCE
-    # A file whose bytes take longer to move than the seeks cost is priced by the move: 4 GB at
-    # 80 MB/s is 50 s.
     assert (
         _shape(seconds=120, size_bytes=4 * 10**9, rates=_rates(share=share)) is media.ReadShape.SEEK
     )
@@ -1045,18 +959,12 @@ def test_a_share_whose_throughput_was_never_measured_charges_only_its_seeks() ->
 
 
 def test_measured_rates_price_both_sides_in_seconds_on_a_local_disk() -> None:
-    """A machine's own decode rate and seek time decide, not a frame count: a 208 s 1080p H.264
-    file whose strip and fingerprints ask 124 moments decodes in 4,990 frames, which the table
-    prices below 124 seeks (6,200 frames), while seeking it is 3.4 times quicker. At that
-    machine's own rates (568 frames a second, 36.7 ms a seek, at 720p) it seeks; a
-    ten second clip asking 75 moments is decoded once either way."""
     measured = _rates(decode_fps=568.4, seek=0.0367)
     assert _shape(moments=124, seconds=208.128, fps=23.976) is media.ReadShape.DECODE_ONCE
     assert _shape(moments=124, seconds=208.128, fps=23.976, rates=measured) is media.ReadShape.SEEK
     assert (
         _shape(moments=75, seconds=9.976, fps=29.97, rates=measured) is media.ReadShape.DECODE_ONCE
     )
-    # A codec that seeks dearer is priced so: HEVC's seek is 115 / 50 of H.264's.
     assert (
         _shape(moments=124, seconds=208.128, fps=23.976, codec="hevc", rates=measured)
         is media.ReadShape.DECODE_ONCE
@@ -1068,16 +976,10 @@ def test_a_file_with_no_timeline_or_no_moments_seeks() -> None:
     assert _shape(seconds=0) is media.ReadShape.SEEK
 
 
-# --- on the real tool -------------------------------------------------------------------------------
-
-
 @pytest.mark.integration
 async def test_one_decode_is_byte_identical_to_the_seek_form_for_every_consumer(
     clip: Path, tmp_path: Path, settings: Settings
 ) -> None:
-    """Raw pixels and image files, thirty moments each, from one decode of the twelve-second clip:
-    the same bytes the seek form produces, and a moment past the end None in its place, which is
-    also the case where the tool exits non-zero having written everything else."""
     raw_moments = [Moment(seek=() if i == 0 else ("-ss", f"{i * 0.37:.3f}")) for i in range(30)]
     file_moments = [Moment(seek=("-ss", f"{i * 0.9:.3f}")) for i in range(12)] + [
         Moment(seek=("-ss", "50.000"))
@@ -1136,9 +1038,6 @@ async def test_one_decode_is_byte_identical_to_the_seek_form_for_every_consumer(
 async def test_a_moment_inside_a_frame_is_the_frame_the_seek_stops_at(
     clip: Path, tmp_path: Path, settings: Settings
 ) -> None:
-    """Moments a few hundred microseconds past a frame, and seconds written to seventeen
-    digits: the seek stops at the NEXT frame, and a select by rounded seconds would keep the
-    one before it. The ticks name the same frame the seek does."""
     moments = [
         Moment(seek=("-ss", one))
         for one in ("0.0404", "0.4801", "1.0000001", "2.0779999999999998", "3.1599")
@@ -1166,8 +1065,6 @@ async def test_a_moment_inside_a_frame_is_the_frame_the_seek_stops_at(
 async def test_a_decode_that_produces_nothing_is_a_failure_the_consumers_recover_from(
     clip: Path, tmp_path: Path, settings: Settings
 ) -> None:
-    """Every moment past the end: no file at all, and that is an error rather than an empty
-    store that would read as 'every moment is None'."""
     workspace = tmp_path / "once"
     workspace.mkdir()
     past = [Moment(seek=("-ss", "50.000")), Moment(seek=("-ss", "60.000"))]
@@ -1181,10 +1078,6 @@ async def test_a_decode_that_produces_nothing_is_a_failure_the_consumers_recover
         )
 
 
-# --- a tile's stills: the still and its grey pixels from one read ----------------------------------
-
-#: A stand-in ffmpeg that writes every still and every grey frame it is asked for, except for the
-#: moments a test names: those it refuses outright (exit 1) or leaves half written.
 _STILLS_TOOL = """
 import sys
 from pathlib import Path
@@ -1255,7 +1148,6 @@ async def test_a_grey_frame_of_the_wrong_size_is_no_still_rather_than_a_misread_
 async def test_a_refused_chunk_of_stills_is_cut_a_moment_at_a_time_and_loses_only_its_bad_moment(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """One moment the tool cannot place costs that moment, not the two around it."""
     cut, calls = await _stills(tmp_path, settings, most=1, refused=("0001",))
 
     assert calls == ["3", "1", "1", "1"]
@@ -1311,12 +1203,7 @@ def test_the_stills_command_maps_the_moving_stream_to_both_outputs_of_every_mome
     assert argv[-5:] == ["-pix_fmt", "gray", "-f", "rawvideo", str(Path("/s/1.gray"))]
 
 
-# --- what one decode prepared, and who may take it -------------------------------------------------
-
-
 def test_a_store_holds_an_ask_only_where_every_one_of_its_moments_is_there(tmp_path: Path) -> None:
-    """`holds` is what keeps a product from launching a read of its own: one moment missing means
-    the ask is not held, for raw pixels and for files alike."""
     prepared = media.PreparedFrames()
     two, three = _moments(2), _moments(3)
     prepared.put_raw(SOURCE, _raw(two), [b"a", None])
@@ -1359,8 +1246,6 @@ def test_frames_are_prepared_for_what_runs_inside_and_for_nothing_after() -> Non
 def test_a_raw_frame_missing_or_cut_short_by_the_decode_is_none_in_its_place(
     tmp_path: Path,
 ) -> None:
-    """A moment past the end writes nothing and a frame cut short is not a frame: both read as
-    None, so the consumer seeks for that moment rather than fingerprinting half a picture."""
     moments = _moments(3)
     raw = _raw(moments)
     (tmp_path / "00-0000.raw").write_bytes(b"\x01" * raw.frame_bytes)
@@ -1396,8 +1281,6 @@ async def test_a_timed_file_with_nothing_selectable_launches_nothing(
 async def test_the_tiles_stills_are_served_from_one_decode_byte_for_byte(
     clip: Path, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`moments_to_stills` inside prepared frames launches nothing and hands back the stills and
-    grey levels the seeks cut, byte for byte."""
     moments = [Moment(seek=())] + [Moment(seek=("-ss", f"{i * 1.3:.3f}")) for i in range(1, 9)]
     still = media.FrameFiles(
         moments=tuple(moments),

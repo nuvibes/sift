@@ -1,4 +1,3 @@
-/* A count on a ranked list says what it counts. */
 import { expect, it } from 'vitest';
 import { figureWords, saidOf } from './figures';
 

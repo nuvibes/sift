@@ -1,16 +1,3 @@
-/*
- * A chip that carries a picture.
- *
- * The point of the picture being the chip's rather than the caller's is that a chip with a face and
- * a chip without are the same object and measure the same. jsdom lays nothing out, so the height
- * cannot be read here: what can be is the SHAPE. A pill of a screen's own, with a face sized by
- * hand and a cross floated over its corner, is wrong in two ways that are testable. The picture is
- * inside the chip's own
- * body, at no size of its own; the cross is a sibling of the link and never inside it.
- *
- * The height itself belongs to the stylesheet and to the gallery specimen, which is where a person
- * can see the row standing level.
- */
 import { readFileSync } from 'node:fs';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import chipSource from './Chip.svelte?raw';
@@ -18,10 +5,6 @@ import { resolve } from 'node:path';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/* The account's own answer to "stop asking before a cross removes something" lives on the server,
-   and the chip reads it through the shared interface state. Stood in for here rather than mocked at
-   the request: what is under test is what the chip does with each answer, and a component test that
-   reached the network would be testing the route. */
 const remembered = vi.hoisted(() => ({ skipped: false, stopped: 0 }));
 
 vi.mock('$lib/shell/interface-state.svelte', () => ({
@@ -34,7 +17,6 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 
 import Chip from './Chip.svelte';
 
-/** An invented name. Nobody real goes in a fixture. */
 const WHO = 'Marla Quist';
 
 const label = createRawSnippet(() => ({ render: () => `<span>${WHO}</span>` }));
@@ -84,16 +66,11 @@ describe('a chip with a picture', () => {
 
 		const shot = chip.querySelector('.shot');
 		expect(shot).not.toBeNull();
-		// Inside the body and not beside it: the body is what carries the chip's own height, so a
-		// picture outside it would be free to be any size, and the chip taller than the chips next
-		// to it.
 		expect(shot?.closest('.body')).not.toBeNull();
-		// And it names no size of its own. A number here would be the same fault written once more.
 		expect(shot?.getAttribute('style')).toBeNull();
 	});
 
 	it('is the same chip whether or not it has one', () => {
-		// The size class is what the height comes from, and a picture must not change it.
 		const bare = render({});
 		expect(bare.classList.contains('md')).toBe(true);
 		unmount(mounted as Record<string, unknown>);
@@ -106,9 +83,6 @@ describe('a chip with a picture', () => {
 	});
 
 	it('keeps the cross OUTSIDE the link, where a browser will leave it alone', () => {
-		// A button written inside an anchor is torn back out by the browser and the press lands on
-		// the wrong one of the two. The component avoids it by structure rather than by floating a
-		// button over the corner of the face.
 		const chip = render({
 			picture: { src: '/api/people/p-1/cover', name: WHO },
 			href: '/people/p-1',
@@ -124,11 +98,6 @@ describe('a chip with a picture', () => {
 });
 
 describe('a cross that asks first', () => {
-	/*
-	 * The cross is a small target a few pixels from the half that opens the thing, and what it does
-	 * (take a person off a file, a file out of a collection) is cheap to undo but hard to notice:
-	 * the chip is simply gone from a row of look-alikes.
-	 */
 	function cross(chip: HTMLElement): HTMLButtonElement {
 		const found = chip.querySelector<HTMLButtonElement>('.remove');
 		if (!found) throw new Error('the chip has no cross');
@@ -197,11 +166,6 @@ describe('a cross that asks first', () => {
 	});
 
 	it('puts the thing itself on the question, as a link to its own page', () => {
-		/*
-		 * The chips behind the sheet are under the veil, so the thing is drawn on the sheet as the
-		 * same chip that was pressed, and it opens: somebody unsure which Ada, or what a collection
-		 * holds, can check before answering.
-		 */
 		remembered.skipped = false;
 		const chip = render({
 			onremove: () => {},
@@ -215,13 +179,10 @@ describe('a cross that asks first', () => {
 		const opens = sheet?.querySelector<HTMLAnchorElement>('a[href="/people/p-1"]');
 		expect(opens, 'the thing on the question does not open').not.toBeNull();
 		expect(opens?.textContent).toContain(WHO);
-		// ...and it is not a second way to remove: the sheet's copy of the chip has no cross.
 		expect(sheet?.querySelector('.remove')).toBeNull();
 	});
 
 	it('leaves the question in words for a thing with no page to open', () => {
-		/* A filing whose site was deleted, which is the ordinary absence rather than a gap: there is
-		   nothing behind it to open and the only thing left to do with it is take it off. */
 		remembered.skipped = false;
 		const chip = render({
 			onremove: () => {},
@@ -237,8 +198,6 @@ describe('a cross that asks first', () => {
 	});
 
 	it('shuts the question when the link out of it is followed', async () => {
-		/* Answering is what somebody came to do, so going to look at the thing ABANDONS the question
-		   rather than leaving a sheet floating over whatever page opens. */
 		remembered.skipped = false;
 		const chip = render({
 			onremove: () => {},
@@ -253,8 +212,6 @@ describe('a cross that asks first', () => {
 		opens?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 		flushSync();
 
-		/* Waited for rather than read immediately: the sheet has an exit transition, so it is still in
-		   the document for a frame after it has been told to go. */
 		await vi.waitFor(() => {
 			flushSync();
 			expect(document.querySelector('[role="alertdialog"]')).toBeNull();
@@ -262,28 +219,15 @@ describe('a cross that asks first', () => {
 	});
 
 	it('holds no room for the cross at rest, so the name gets the whole chip', () => {
-		/*
-		 * The cross holds no room at rest, so a name is not ellipsized early to keep a gap for an
-		 * absent mark. The width comes back on hover and on focus, and `:focus-within` makes it
-		 * reachable by keyboard, which is why this is a width of nought and never `display: none`.
-		 */
 		const chip = render({ onremove: () => {}, removeLabel: 'Remove it' });
 		expect(cross(chip), 'the chip has no cross to hold room for').not.toBeNull();
 
-		/* Read off the SOURCE, because the styles are not in the document here: this runner compiles
-		   the component without the stylesheet vite would otherwise inject, so nothing rendered can
-		   say what the cross measures. The same arrangement `LooksLikeThis.svelte.test.ts` uses to
-		   hold two copies of one number equal. What is pinned is the shape rather than the spelling:
-		   a width of nought, and never `display: none`, which would put a control that a keyboard
-		   has to reach out of the layout entirely. */
 		const source = readFileSync(resolve('src/lib/components/common/Chip.svelte'), 'utf8');
 		const dressing = source
 			.slice(source.indexOf('\t.remove {', source.indexOf('</script>')))
-			// The comments say `display: none` in order to say why it is not used. Only the rules.
 			.replace(/\/\*[\s\S]*?\*\//g, '');
 		expect(dressing).toContain('inline-size: 0;');
 		expect(dressing).not.toContain('display: none');
-		// ...and it comes back on a pointer AND on a keyboard reaching anything inside the chip.
 		expect(dressing).toContain('.chip:focus-within .remove');
 	});
 
@@ -303,14 +247,6 @@ describe('a cross that asks first', () => {
 	});
 });
 
-/*
- * THE CHIP AS A DOOR, and the tone that says it is a place rather than a thing.
- *
- * The Add-a-tag control on an entity page is a chip at the end of the row of tags it adds to, so
- * it has to be the same object as the tags beside it and must not read as one of them. Two
- * properties carry that and both are testable here: the press is the MENU's, spread onto the chip's
- * own pressable body, and the line round it is dashed.
- */
 describe('a chip that opens a menu', () => {
 	it('spreads the menu wiring onto its own button rather than a span', () => {
 		const opened = vi.fn();
@@ -338,9 +274,6 @@ describe('a chip that opens a menu', () => {
 	});
 
 	it('draws the outline tone with a DASHED line, which is what says it is a slot', () => {
-		/* The distinction that earns a tone rather than a class: `quiet` is a solid outline and means
-		   the chip IS a thing, dashed means it is the place a thing goes. Read off the stylesheet,
-		   because jsdom does not apply a scoped rule to an element. */
 		const css = readFileSync(resolve('src/lib/components/common/Chip.svelte'), 'utf8');
 		const rule = css.slice(css.indexOf('.chip.outline {'));
 		expect(rule.slice(0, rule.indexOf('}'))).toContain('border-style: dashed');

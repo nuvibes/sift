@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every setting's label and help follow the rules a settings screen is written to.
-
-The registry's strings are declared across the slices and each is right on its own; what drifts is
-the SHAPE, which no single file shows. The rules: a label is at most 10 words, sentence case, and
-not a sentence; help is as short as it can be and still say what somebody new to Sift needs, two
-sentences and 56 words at most, with anything longer in `disclosure`, which the row folds away; help
-never opens by talking about the control itself, and neither says "my". The words, the limits and how each fault counts are
-`row_shape` in `data/vocabulary.json`, which the client's gate reads over the rows a pane draws.
-
-A row's shape is a ratchet per setting while the copy is rewritten: the faults each key has today
-are recorded in `data/settings_copy_baseline.json`, a new fault fails, and a fixed one fails until
-it is recorded, so the record only shrinks:
-
-    python -m tests.gates.test_settings_copy_reads_like_settings_copy --record
-"""
 
 from __future__ import annotations
 
@@ -24,28 +9,20 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every slice registers its settings)
+import sift.main  # noqa: F401
 from sift.kernel.settings_registry import registered_settings
 from tests.gates import vocabulary
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: The most words a label may have.
 LABEL_WORDS: int = vocabulary.row_shape()["label_words"]
 
-#: The faults each setting's row has today, which may only shrink.
 BASELINE = Path(__file__).resolve().parent / "data" / "settings_copy_baseline.json"
 
-#: Words capitalised wherever they appear: Sift's own nouns, brands, formats and acronyms
-#: (`proper_names` in `data/vocabulary.json`). Anything else capitalised mid-label is a label to
-#: rewrite.
 PROPER: frozenset[str] = vocabulary.proper_names()
 
-#: Names of more than one word, taken out of a label before its words are judged: "Photo Set" is
-#: one of Sift's objects, and neither "Photo" nor "Set" is a name alone.
 PROPER_PHRASES: tuple[str, ...] = vocabulary.proper_phrases()
 
-#: Ways of opening on the control instead of on what it does.
 ABOUT_ITSELF = (
     "this setting",
     "this option",
@@ -55,8 +32,6 @@ ABOUT_ITSELF = (
     "use this to",
 )
 
-#: Ways of naming a clock format, which no setting's help may do: `TimeField` shows the clock the
-#: READER's own device shows, so "Twenty-four hour clock" beside it would contradict the field.
 CLOCK_FORMATS = (
     "twenty-four hour",
     "twentyfour hour",
@@ -69,11 +44,8 @@ CLOCK_FORMATS = (
     "a.m./p.m.",
 )
 
-#: A sentence end followed by a space or the string's end: a version number carries a `.` too.
 _SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
 
-#: A word for counting. The typographic apostrophe is an escape: ruff's RUF001 refuses an ambiguous
-#: character in a string literal.
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'\u2019./+-]*")
 
 
@@ -86,13 +58,10 @@ def _words(text: str) -> list[str]:
 
 
 def _drawn() -> list[tuple[str, str, str]]:
-    """Every setting a person can read, as (key, label, help), `updates.dismissed_version` included:
-    its words reach a reader through the API and a settings search."""
     return [(key, one.label, one.help) for key, one in sorted(registered_settings().items())]
 
 
 def test_there_are_settings_to_check() -> None:
-    """A registry that failed to import reads like a registry with nothing wrong in it."""
     drawn = _drawn()
     assert len(drawn) > 100, f"only {len(drawn)} settings were registered, which cannot be right"
 
@@ -110,9 +79,6 @@ def test_a_label_is_short() -> None:
 
 
 def _is_a_name(word: str) -> bool:
-    """Whether a capitalised word may stand after the first one: a listed name, an acronym, or the
-    plural of either (`Save GIFs as`). The stem must be two letters or more, so `As` and `Is` are
-    not acronym plurals."""
     if word in PROPER or word.isupper():
         return True
     stem = word[:-1]
@@ -120,10 +86,8 @@ def _is_a_name(word: str) -> bool:
 
 
 def test_a_label_is_sentence_case() -> None:
-    """One initial capital, and after that only words that are capitals everywhere."""
     shouting = []
     for key, label, _ in _drawn():
-        # `vocabulary.not_sentence_case` is what the Organize queues' gate reads too.
         for word in vocabulary.not_sentence_case(label):
             shouting.append(f"{key}: {label!r} ({word!r})")
     assert not shouting, (
@@ -134,7 +98,6 @@ def test_a_label_is_sentence_case() -> None:
 
 
 def test_a_plural_acronym_is_a_name_and_a_plural_word_is_not() -> None:
-    """`_is_a_name`'s plural rule, with the cases that must still FAIL beside those that pass."""
     assert _is_a_name("GIF") and _is_a_name("GIFs")
     assert _is_a_name("ZIPs") and _is_a_name("Sites")
     assert not _is_a_name("Sets")
@@ -158,7 +121,6 @@ def test_a_label_is_not_a_sentence() -> None:
 
 
 def row_faults_now() -> dict[str, list[str]]:
-    """Each setting's counted row faults (`vocabulary.row_faults`; a suggestion is not counted)."""
     levels = vocabulary.row_shape()["levels"]
     found: dict[str, list[str]] = {}
     for key, label, text in _drawn():
@@ -175,7 +137,6 @@ def _recorded() -> dict[str, list[str]]:
 
 
 def _changes() -> tuple[list[str], list[str]]:
-    """`(new faults, fixed faults)` against the record."""
     now, kept = row_faults_now(), _recorded()
     new = [
         f"{key}: {fault}"
@@ -193,7 +154,6 @@ def _changes() -> tuple[list[str], list[str]]:
 
 
 def test_a_row_keeps_its_shape() -> None:
-    """Help is two sentences and 56 words at most; no "my"; no "Enable"."""
     new, fixed = _changes()
     assert not new, (
         "A setting's row has a fault it did not have (row_shape in data/vocabulary.json): help is "
@@ -208,7 +168,6 @@ def test_a_row_keeps_its_shape() -> None:
 
 
 def test_the_row_rule_reads_its_examples() -> None:
-    """`row_shape.examples`, which the client's reader proves too, and each pattern's two sentences."""
     for one in vocabulary.row_shape()["examples"]:
         assert sorted(vocabulary.row_faults(one["kind"], one["text"])) == sorted(one["faults"]), one
     for where, pattern, passes in vocabulary.every_pass():
@@ -218,7 +177,7 @@ def test_the_row_rule_reads_its_examples() -> None:
 def _record() -> int:
     new, _ = _changes() if BASELINE.is_file() else ([], [])
     if new:
-        print(  # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+        print(  # nosemgrep: sift-no-print-or-raw-logger
             "Not recorded: a row has a new fault.\n" + "\n".join(new)
         )
         return 1
@@ -235,7 +194,6 @@ def _record() -> int:
 
 
 def test_help_says_what_it_does_not_what_it_is() -> None:
-    """ "This setting lets you..." describes the control somebody is already looking at."""
     navel_gazing = [
         f"{key}: {phrase!r} in {text[:70]}..."
         for key, _, text in _drawn()
@@ -249,7 +207,6 @@ def test_help_says_what_it_does_not_what_it_is() -> None:
 
 
 def test_help_does_not_name_a_clock_format() -> None:
-    """A time of day is shown in the reader's own clock, so the help cannot promise one."""
     prescribing = [
         f"{key}: {phrase!r} in {text[:70]}..."
         for key, _, text in _drawn()
@@ -264,7 +221,6 @@ def test_help_does_not_name_a_clock_format() -> None:
 
 
 def test_the_checks_can_actually_fail() -> None:
-    """Each rule in front of a string whose answer is known: `1.3 GB` is one sentence, not three."""
     assert len(_words("Stop when free space drops below")) == 6
     assert len(_words("Stop when free space drops below this much")) == 8
 
@@ -287,19 +243,11 @@ def test_the_checks_can_actually_fail() -> None:
     assert not any(one in "In this machine's own time.".lower() for one in CLOCK_FORMATS)
 
 
-# --- THE FOLDED-AWAY DETAIL (`disclosure`)
-#
-# Reference material, so the help's two-sentence ceiling does not apply; the voice rules do, it is
-# written in sentences, and a ceiling keeps it from becoming a manual.
-
-#: A ceiling at the longest disclosure, the duplicate-finding explanation. Past it, the detail
-#: belongs on a page of its own.
 DISCLOSURE_SENTENCES = 4
 DISCLOSURE_WORDS = 120
 
 
 def _disclosed() -> list[tuple[str, str]]:
-    """Every registered setting's folded-away paragraph, as (key, text)."""
     return [
         (key, str(one.disclosure))
         for key, one in sorted(registered_settings().items())
@@ -308,7 +256,6 @@ def _disclosed() -> list[tuple[str, str]]:
 
 
 def disclosure_faults(text: str) -> list[str]:
-    """Why one disclosure breaks the shape, or nothing; the proof below runs the same code."""
     faults = [
         f"opens with {phrase!r}, which is about the control"
         for phrase in ABOUT_ITSELF
@@ -328,12 +275,10 @@ def disclosure_faults(text: str) -> list[str]:
 
 
 def test_there_are_disclosures_to_check() -> None:
-    """A reading that found none would pass the rule below."""
     assert len(_disclosed()) > 40, f"only {len(_disclosed())} disclosures, which cannot be right"
 
 
 def test_every_disclosure_has_the_shape() -> None:
-    """It says what happens, never what the control is; no clock format; sentences; not a manual."""
     faulty = [f"{key}: {fault}" for key, text in _disclosed() for fault in disclosure_faults(text)]
     assert not faulty, "A disclosure breaks the shape of settings copy.\n\n" + "\n".join(
         f"  {one}" for one in faulty
@@ -341,7 +286,6 @@ def test_every_disclosure_has_the_shape() -> None:
 
 
 def test_the_disclosure_checks_can_actually_fail() -> None:
-    """Each rule in front of a paragraph whose answer is known, and a paragraph that passes."""
     assert disclosure_faults("This option keeps the files.")
     assert disclosure_faults("Times are shown on a 24-hour clock.")
     assert disclosure_faults("Sift keeps the copy")

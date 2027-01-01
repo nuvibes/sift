@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Record something slow: starting and stopping, what the verdict says, the longest requests and
- * statements a few at a time, saving it as a file, and the earlier recordings. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -222,7 +220,6 @@ describe('the verdict', () => {
 		expect(drawn()).toEqual(new Set(['sift', 'system', 'others']));
 		expect(words(host)).toContain(COPY.system);
 
-		/* A recording made before Sift kept it. */
 		recorder.shown = recording({ id: 'rec2', samples: [sample(0, 20)] });
 		flushSync();
 		expect(drawn()).toEqual(new Set(['sift', 'others']));

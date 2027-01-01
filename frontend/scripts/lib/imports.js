@@ -1,5 +1,3 @@
-// What a source file imports from this tree, and everything it reaches that way.
-
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -8,7 +6,7 @@ import { SOURCE } from './tree.js';
 /** @type {Map<string, string[]>} */
 const importCache = new Map();
 
-/** The files a module imports from `$lib` or by a relative path. @type {(from: string, text: string) => string[]} */
+/** @type {(from: string, text: string) => string[]} */
 export function importsOf(from, text) {
 	const key = `${from}\n${text.length}`;
 	const known = importCache.get(key);
@@ -32,7 +30,7 @@ export function importsOf(from, text) {
 	return found;
 }
 
-/** `file` and all it reaches, at most `most` imports away. @type {(file: string, read: (path: string) => string, most?: number) => Set<string>} */
+/** @type {(file: string, read: (path: string) => string, most?: number) => Set<string>} */
 export function reached(file, read, most = Infinity) {
 	const seen = new Set([file]);
 	let wave = [file];

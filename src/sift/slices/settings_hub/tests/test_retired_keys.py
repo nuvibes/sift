@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A retired key is a way of asking about the setting that replaced it, never a second copy.
-
-Read through its successor and written into it, so an old caller, an old screen and a folder's own
-answer stored under the old key all reach the one stored value, and the settings screen, which
-draws the successor, lists the retired key only to send an old address to the new row.
-"""
 
 from __future__ import annotations
 
@@ -86,11 +80,6 @@ def test_a_retired_key_cannot_be_declared_again(retired: None) -> None:
 
 
 def test_a_retired_key_is_called_by_what_it_became(retired: None) -> None:
-    """A retired key has no label of its own, and a screen can still have to name one.
-
-    A folder's own answer is stored under the old key, so the per-folder page lists it, and read
-    off the registered rows alone it would list the raw key, because a retired key has no label.
-    """
     assert label_of(WHEN) == "Tidy up", "a registered key is called by its own label"
     assert label_of(OLD) == "Tidy up"
     assert label_of("nothing.declared") is None
@@ -122,15 +111,12 @@ def test_a_retired_key_is_called_by_what_it_became(retired: None) -> None:
         write=lambda value, current: tuple("work" if value else "press" for _ in current),
         why="a test's master over three Whens",
     )
-    # A master over several is called by every one of them, in order, as a sentence lists them.
     assert label_of("chores.all") == "Tidy up, Sweep and Dust"
 
 
 async def test_a_retired_per_user_key_reads_through_that_user_s_successor(
     service: SettingsService, users: Users, registered: None
 ) -> None:
-    """Per user as well as per app: an old screen asking for one person's value is answered from
-    that person's successor, never from anybody else's."""
     from sift.slices.settings_hub.tests.conftest import LOOP_KEY
 
     retire_setting(
@@ -158,7 +144,6 @@ async def test_a_retired_key_is_stored_when_what_it_became_is(
 async def test_sift_writes_settings_by_their_current_keys_only(
     service: SettingsService, retired: None
 ) -> None:
-    """Nothing of Sift's writes an old key, so one arriving at its own door is a mistake to say."""
     with pytest.raises(UnknownSetting, match="current keys only"):
         await service.apply_as_sift(
             {OLD: True}, via="benchmark", queue="settings.sift", title="t", detail="d"

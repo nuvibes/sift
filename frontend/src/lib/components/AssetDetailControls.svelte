@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* The heart, the stars and the O counter in the detail view, on the tile's own components. */
 	import {
 		Button,
 		ContextMenu,
@@ -13,21 +12,17 @@
 	import { judge, tally, type Subject } from '$lib/library/judgement.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* `Subject` plus the tally, which is written as an ACT (`tally`). */
 	type Props = Subject & { oCount?: number };
 
 	let { id, favorite, rating, oCount = 0 }: Props = $props();
 
-	/* The one state behind every heart and star. */
 	const judged = judge(() => ({ id, favorite, rating }));
 
 	const counted = tally(() => ({ id, o_count: oCount }));
-	/* The name says what the figure IS, or a screen reader hears a bare "0". */
 	const counterName = $derived(`O counter: ${counted.count}`);
 </script>
 
 <div class="detail-controls">
-	<!-- A phone's bar has no tooltips, so each mark there wears its word. -->
 	<Heart
 		favorite={judged.favorite}
 		onchange={judged.setFavorite}
@@ -41,10 +36,6 @@
 		label="This file"
 		words={phoneWidth.yes ? 'Rate' : undefined}
 	/>
-	<!--
-	The O counter: a quiet `Button` with a glyph and a number, drawn at nought too, pressed as the
-	heart is (`mark-press`). A press is one more; the right-click menu (a sheet on a phone) holds the rest.
-	-->
 	{#snippet oCounterRows()}
 		<ContextMenuGroup>
 			<ContextMenuItem label="One more" icon="water_drop" filled onselect={counted.more} />
@@ -105,7 +96,6 @@
 </div>
 
 <style>
-	/* No spacing of its own: the action row owns the gaps. */
 	.detail-controls {
 		display: flex;
 		flex-wrap: wrap;

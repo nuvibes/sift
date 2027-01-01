@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo Sets a person creates from chosen folders: one per folder, said per folder, and undone
-as one press that takes back only what it created."""
 
 from __future__ import annotations
 
@@ -27,7 +25,6 @@ ROUTE = "/api/photo-sets/from-folders"
 
 
 def _folder(client: TestClient, shoot: Shoot, name: str, kinds: tuple[str, ...]) -> str:
-    """Another folder in the same library holding one file of each kind given."""
     folder = new_id()
     statements: list[tuple[str, tuple[object, ...]]] = [
         (
@@ -81,7 +78,6 @@ def test_one_folder_becomes_a_set_of_its_photos_as_the_persons_own(
         "user",
         me,
     )
-    # Pictures only, in name order, and the first one is the cover.
     items = read(
         db_path(client),
         "SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? ORDER BY position",
@@ -137,7 +133,6 @@ def test_undo_deletes_exactly_the_sets_the_press_created(client: TestClient, sho
     assert undone.status_code == 200, undone.text
     assert (undone.json()["put_back"], undone.json()["of"]) == (2, 2)
     assert [one["id"] for one in _sets(client)] == [kept]
-    # The pictures are files, and stay.
     assert len(read(db_path(client), "SELECT id FROM assets")) == 4
 
 
@@ -151,7 +146,6 @@ def test_undo_leaves_a_set_changed_since_and_says_so(client: TestClient, shoot: 
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
 
     assert (undone["put_back"], undone["of"]) == (1, 2)
-    # By the name it has now, and a link to it.
     assert (
         undone["said"] == "The Photo Set the garden was changed since, so Sift kept the Photo Set."
     )
@@ -213,7 +207,6 @@ def test_the_sets_history_says_who_created_it_and_from_which_folder(
 
     assert events[0]["what"] == "You created the Photo Set shoot from the folder shoot"
     assert events[0]["actor"] == "you"
-    # The cover is the default one: nobody chose it, so no line says somebody did.
     assert [one["what"] for one in events[1:]] == ["You added 2 files to shoot"]
 
 
@@ -239,7 +232,6 @@ def test_a_guest_cannot_create_sets(client: TestClient, shoot: Shoot, tmp_path: 
 
 
 def test_two_sets_created_apart_are_two_lines_in_history() -> None:
-    # History folds receipts of one queue by their title, so the title names the set.
     one = by_hand._title([by_hand.Created("a", "harbour", "f1")])
     other = by_hand._title([by_hand.Created("b", "quay", "f2")])
     assert one == "Created the Photo Set harbour from a folder"
@@ -271,13 +263,11 @@ def test_undo_passes_over_a_set_already_deleted_by_hand(client: TestClient, shoo
 
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
 
-    # Not said as kept: there is nothing of it to keep.
     assert (undone["put_back"], undone["of"], undone["said"]) == (1, 2, None)
     assert _sets(client) == []
 
 
 def _undo_offered(client: TestClient, receipt: str) -> bool:
-    """Whether the press's line offers Undo, by what its button reads."""
     page = client.get("/api/ledger", params={"limit": 20}).json()
     line = next(one for one in page["items"] if one["id"] == receipt)
     return not line["receipt"]["reversed_at"] and not line["receipt"]["final"]
@@ -297,7 +287,6 @@ def test_history_offers_no_undo_once_every_set_of_the_press_is_deleted(
     assert client.delete(f"/api/photo-sets/{second}").status_code == 204
 
     assert not _undo_offered(client, receipt)
-    # Pressed from a page read before the delete, it undoes nothing and says so.
     undone = client.post(f"/api/workbench/decisions/{receipt}/undo").json()
     assert (undone["undone"], undone["put_back"], undone["of"]) == (False, 0, 2)
     assert not _undo_offered(client, receipt)
@@ -306,7 +295,6 @@ def test_history_offers_no_undo_once_every_set_of_the_press_is_deleted(
 def test_a_press_whose_sets_were_deleted_before_is_marked_once_and_no_other(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """A library from before a delete said so on the receipt: the step says it for it."""
     sign_in(client, "admin")
     garden = _folder(client, shoot, "garden", ("image",))
     gone = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
@@ -315,7 +303,6 @@ def test_a_press_whose_sets_were_deleted_before_is_marked_once_and_no_other(
     as_before = (
         "UPDATE workbench_decisions SET payload = json_remove(payload, '$.none_left') WHERE id = ?"
     )
-    # One receipt that cannot be read stands beside them: the step passes over it.
     pier = _folder(client, shoot, "pier", ("image",))
     unread = client.post(ROUTE, json={"folder_ids": [pier]}).json()["receipt"]
     not_a_record = "UPDATE workbench_decisions SET payload = 'not a record' WHERE id = ?"

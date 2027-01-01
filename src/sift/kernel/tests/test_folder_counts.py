@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's kept count is its wall's total: each file once, with a copy anywhere under the
-folder whatever that copy's status, per viewer. The tile, a move, the folder search and choosing
-the folder read the same number, after every kind of write."""
 
 from __future__ import annotations
 
@@ -32,14 +29,11 @@ pytestmark = pytest.mark.integration
 
 
 async def _wall(access: Repository, viewer: Viewer, folders: Sequence[str]) -> int:
-    """The total choosing these folders (`in:`) shows, nothing else asked."""
     asked = AssetFilter(where=AllOf((Where("folder", (0,)),)), folder_scope=(tuple(folders),))
     return (await access.visible_assets(viewer, limit=1, asset_filter=asked)).total
 
 
 async def _agrees(temp_db: Database, access: Repository, viewer: Viewer, world: World) -> None:
-    """Every folder's kept count is its wall's total, the search reads the same, and the whole
-    check finds nothing out of step."""
     folders = [world.top, world.mid, world.leaf, world.other]
     walls = {one: await _wall(access, viewer, [one]) for one in folders}
     kept = await access.folder_summaries(viewer, folders)
@@ -126,8 +120,6 @@ async def test_a_guests_share_and_a_hidden_folder_keep_the_count_true(
 async def test_a_guests_count_of_a_folder_is_their_own_walls_total(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """A subfolder restricted from them, a file a second share gives them too, and that file
-    hidden: the count is what choosing the folder shows them, Hidden locked and open."""
     guest = actors.guest
     await plain_files(temp_db, world.top, 3)
     await _copy(temp_db, world.loose, world.root, world.mid, "top/mid/loose.mp4")
@@ -159,8 +151,6 @@ async def test_a_guests_count_of_a_folder_is_their_own_walls_total(
 async def test_a_name_of_several_folders_counts_what_choosing_them_counts(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """Two folders of one name, a file under both, and a folder inside another of its name: the
-    search counts each file once, as choosing the name does."""
     second, inner = new_id(), new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
@@ -188,7 +178,6 @@ async def test_a_name_of_several_folders_counts_what_choosing_them_counts(
 async def test_a_name_spelled_two_ways_one_inside_the_other_counts_the_outer_folder(
     temp_db: Database, world: World, actors: Actors, access: Repository, whole: bool
 ) -> None:
-    """The files lie under the outer folder alone, and choosing the name shows them all."""
     inner = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
@@ -208,7 +197,6 @@ async def test_a_name_spelled_two_ways_one_inside_the_other_counts_the_outer_fol
 async def test_the_version_29_step_counts_every_folder_again(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """The step makes the counts from the rows, whatever they held, and can run again."""
     await _copy(temp_db, world.solo, world.root, world.mid, "top/mid/solo again.mp4")
     await temp_db.execute(
         "UPDATE viewer_entity_counts SET permitted = permitted + 5 WHERE kind = 'folder'"
@@ -223,7 +211,6 @@ async def test_the_version_29_step_counts_every_folder_again(
 async def test_the_search_under_a_filter_counts_what_the_filter_keeps(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """The Hidden screen and a folder already chosen narrow the files: the walk counts them."""
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     unlocked = replace(actors.admin, show_hidden=True)
     names = {"top": [world.top]}
@@ -237,9 +224,6 @@ async def test_the_search_under_a_filter_counts_what_the_filter_keeps(
 async def test_a_delete_warns_of_the_copies_on_disk_while_the_tile_counts_files(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """A file twice under the folder and a missing one: the tile says the files, each once and
-    the missing one too, as the wall does; a delete removes the two copies present, counted only
-    where the delete asks."""
     await _copy(temp_db, world.solo, world.root, world.mid, "top/mid/solo again.mp4")
     await temp_db.execute(
         "UPDATE asset_locations SET status = 'missing' WHERE asset_id = ? AND folder_id = ?",
@@ -291,7 +275,6 @@ async def test_what_a_folder_holds_costs_the_same_however_many_files_are_in_it(
 
 
 def test_a_copy_marked_missing_or_present_fires_no_count_trigger() -> None:
-    """No kept count reads a copy's status, so a scan that only marks copies costs no recount."""
     for _name, table, ddl in visibility.triggers():
         if table == "asset_locations":
             assert "status" not in ddl.split(" ON asset_locations")[0], ddl[:120]
@@ -304,8 +287,6 @@ async def test_an_order_by_size_reads_the_kept_counts_and_walks_no_file(
     access: Repository,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The facts an order reads agree with the properties; only an order by time walks the files,
-    for when the newest under each was imported."""
     folders = [
         one
         for one in await access.visible_folders(actors.admin)

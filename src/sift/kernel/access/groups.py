@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Named groups of guests. What a group is given is written out as each member's own grant, so
-`acl_grants` stays the one table the stored verdict reads."""
 
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ log = get_logger(__name__)
 
 COMPONENT = "access_group_grants"
 
-#: The folded name is unique, so two groups never differ by case alone.
 CREATE_GROUPS = """
 CREATE TABLE IF NOT EXISTS acl_groups (
   id          TEXT PRIMARY KEY,
@@ -38,8 +35,6 @@ CREATE TABLE IF NOT EXISTS acl_group_members (
 ) WITHOUT ROWID
 """
 
-#: What each group was given. The global grant names no object and is stored as ''. `made` is an id
-#: minted with the grant (a carried-down grant takes its carry's), which is what orders History.
 CREATE_GROUP_GRANTS = """
 CREATE TABLE IF NOT EXISTS acl_group_grants (
   group_id    TEXT NOT NULL REFERENCES acl_groups(id) ON DELETE CASCADE,
@@ -54,8 +49,6 @@ CREATE TABLE IF NOT EXISTS acl_group_grants (
 ) WITHOUT ROWID
 """
 
-#: The grants that stand only because a group gives them. A grant not listed was made to the user
-#: directly, which is what every other writer of `acl_grants` means.
 CREATE_BY_GROUP = """
 CREATE TABLE IF NOT EXISTS acl_grants_by_group (
   grant_id TEXT PRIMARY KEY REFERENCES acl_grants(id) ON DELETE CASCADE
@@ -75,14 +68,11 @@ _GIVES = """EXISTS (SELECT 1 FROM acl_group_members m
          WHERE {{WHICH}}m.user_id = a.subject_user_id AND gg.object_type = a.object_type
            AND gg.object_id = COALESCE(a.object_id, '') AND gg.effect = a.effect)"""
 
-#: Whether a group the grant row `a` names a member of gives that row.
 A_GROUP_GIVES = splice(_GIVES, WHICH="")
-#: The same, of every group but `:group`.
 ANOTHER_GROUP_GIVES = splice(_GIVES, WHICH="m.group_id <> :group AND ")
 
 _BY_GROUP_ONLY = "EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = a.id)"
 
-# A grant with no reason left goes: listed as a group's and given by none of the user's groups.
 _DROP_OF_USERS = splice(
     """
 DELETE FROM acl_grants AS a
@@ -114,7 +104,6 @@ RETURNING subject_user_id AS user_id
     GIVEN=A_GROUP_GIVES,
 )
 
-# What the groups give that no grant row says yet, a row per user and thing.
 _OWED = """
 SELECT DISTINCT m.user_id, gg.object_type, NULLIF(gg.object_id, '') AS object_id, gg.effect
   FROM acl_group_grants gg
@@ -132,8 +121,6 @@ SELECT DISTINCT m.user_id, gg.object_type, NULLIF(gg.object_id, '') AS object_id
  LIMIT :most
 """
 
-#: The shares a press writes while it holds the writer; the rest follow a page a write
-#: (`give_page`). A restrict is never left for a later page.
 FIRST_PAGE = 2
 MOST_PAGE = 500
 
@@ -170,15 +157,11 @@ RETURNING group_id
 """
 _DROP_GROUP = "DELETE FROM acl_groups WHERE id = ? RETURNING id"
 
-# The groups an object's going takes it from: their members' rows go with the object's own.
 _FORGET = "DELETE FROM acl_group_grants WHERE object_type = ? AND object_id = ?"
-#: `forget` for a page of files.
 FORGET_ITEMS = "DELETE FROM acl_group_grants WHERE object_type = 'item' AND object_id IN (?*)"
 
-# A grant made directly is no longer a group's alone.
 _MADE_DIRECT = "DELETE FROM acl_grants_by_group WHERE grant_id = ?"
 
-# A direct grant taken back where a group still gives it: the row stays, as the group's.
 KEEP_FOR_THE_GROUP = splice(
     """
 INSERT INTO acl_grants_by_group (grant_id)
@@ -200,8 +183,6 @@ DELETE FROM acl_grants AS a
 
 
 async def _taking(connection: Connection, statement: str, values: dict[str, object]) -> None:
-    """A statement that takes grants back. In a press that files what it defers, the files of a
-    large one are left to the pages it runs after its write (`visibility_withdrawing`)."""
     await connection.execute(visibility_deferred.MAY_PAGE_IF_DEFERRING)
     await connection.execute_fetchall(statement, values)
     await connection.execute(visibility_deferred.NO_PAGE)
@@ -221,9 +202,6 @@ async def _give_owed(
     only: str | None = None,
     most: int = -1,
 ) -> list[str]:
-    """Write each grant a group gives and no row says, listed as the group's: at most `most` of
-    them, of the effect `only` where given, a restrict before any share. Answers the user of each
-    row written."""
     kind, thing, effect = grant if grant is not None else (None, None, None)
     owed = list(
         await connection.execute_fetchall(
@@ -252,8 +230,6 @@ async def _give_owed(
 async def _give_first(
     connection: Connection, now: int, group_id: str, grant: tuple[str, str, str] | None = None
 ) -> None:
-    """What a press writes itself: every restrict the group owes, and the first few shares; of the
-    one `grant`, where given."""
     await connection.execute(visibility_deferred.MAY_PAGE_IF_DEFERRING)
     await _give_owed(connection, now, group=group_id, grant=grant, only="restrict")
     await connection.execute(visibility_deferred.NO_PAGE)
@@ -261,15 +237,12 @@ async def _give_first(
 
 
 async def give_page(connection: Connection, now: int, group_id: str, most: int) -> list[str]:
-    """The next shares a group owes its guests, `most` at the most: the user of each written."""
     return await _give_owed(connection, now, group=group_id, most=most)
 
 
 async def give(
     connection: Connection, group_id: str, kind: str, thing: str | None, effect: str, now: int
 ) -> list[str] | None:
-    """Give a group one thing, and each member with it. None when there is no such group; the
-    members otherwise, whether or not the group already had it."""
     spelled = thing or ""
     made = await connection.execute_fetchall(
         _ADD_GRANT,
@@ -291,8 +264,6 @@ async def give(
 async def take_back(
     connection: Connection, group_id: str, kind: str, thing: str | None, effect: str
 ) -> list[str]:
-    """Take one thing back from a group: a member keeps it only where it was also given to them
-    directly or by another group. Answers the members."""
     spelled = thing or ""
     values = {"group": group_id, "type": kind, "object": spelled, "effect": effect}
     await connection.execute_fetchall(_DROP_GRANT, values)
@@ -301,8 +272,6 @@ async def take_back(
 
 
 async def add_member(connection: Connection, group_id: str, user_id: str, now: int) -> bool:
-    """Put a guest in a group and give them what it holds. False for an admin, a user or a group
-    that is not there, and a guest already in it."""
     added = await connection.execute_fetchall(
         _ADD_MEMBER, {"group": group_id, "user": user_id, "now": now}
     )
@@ -313,8 +282,6 @@ async def add_member(connection: Connection, group_id: str, user_id: str, now: i
 
 
 async def remove_member(connection: Connection, group_id: str, user_id: str) -> bool:
-    """Take a guest out of a group, and from them everything only that group gave: every such row
-    goes in this one statement, so no grant of it outlives the write."""
     gone = await connection.execute_fetchall(_DROP_MEMBER, (group_id, user_id))
     if not list(gone):
         return False
@@ -323,8 +290,6 @@ async def remove_member(connection: Connection, group_id: str, user_id: str) -> 
 
 
 async def remove_group(connection: Connection, group_id: str) -> list[str] | None:
-    """Remove a group: everything is taken back from it. Answers who was in it, None for no such
-    group."""
     were = await members(connection, group_id)
     if not list(await connection.execute_fetchall(_DROP_GROUP, (group_id,))):
         return None
@@ -342,18 +307,14 @@ async def _is_group(connection: Connection, group_id: str) -> bool:
 
 
 async def forget(connection: Connection, kind: str, thing: str) -> None:
-    """Take a thing that is going from every group; its grant rows go with the object's own."""
     await connection.execute(_FORGET, (kind, thing))
 
 
 async def made_direct(connection: Connection, grant_id: str) -> None:
-    """A grant was made to its user directly: it stands whatever their groups do."""
     await connection.execute(_MADE_DIRECT, (grant_id,))
 
 
 async def keep_true(connection: Connection) -> None:
-    """Hold the grants to what the groups say, on every start: a group's row no group gives is
-    removed first, then a row a group gives and nothing says is written."""
     for table in ("acl_grants", "acl_groups", "users"):
         if not await table_exists(connection, table):
             return

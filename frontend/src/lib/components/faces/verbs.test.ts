@@ -1,7 +1,3 @@
-/*
- * The face surfaces' bars and menus cannot offer different things: the declaration, and the markup
- * drawing it through the shared renderers. The strip's `noMenu` is asserted, not skipped.
- */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { barVerbs, menuVerbs } from '$lib/components/common/verbs';
@@ -9,7 +5,6 @@ import { DISCARD_ICON, faceVerbs, pileVerbs, type FaceVerbHandlers } from './ver
 
 const NOTHING = () => {};
 
-/** A surface supporting everything, `showGroup` included, so no verb escapes the rules below. */
 const EVERYTHING: FaceVerbHandlers = {
 	showGroup: NOTHING,
 	name: NOTHING,
@@ -41,7 +36,6 @@ describe('the declared face verbs', () => {
 	});
 
 	it('draws Discard with the minus on a face and on a pile alike, never the Hide eye', () => {
-		// The Discard glyph is `remove`; `visibility_off` is Hide.
 		const discard = (verbs: { id: string; icon: string }[]) =>
 			verbs.find((verb) => verb.id === 'set-aside')?.icon;
 		expect(DISCARD_ICON).toBe('remove');
@@ -56,7 +50,6 @@ describe('the declared face verbs', () => {
 	});
 
 	it('gives the bar and the menu the same list', () => {
-		// Nothing is `singleOnly`, so the two surfaces are identical.
 		const all = faceVerbs(EVERYTHING);
 		expect(barVerbs(all).map((verb) => verb.id)).toEqual(menuVerbs(all).map((verb) => verb.id));
 	});
@@ -70,16 +63,13 @@ describe('the declared face verbs', () => {
 				faceVerbs({ ...EVERYTHING, who: 'Cassia Lynn' }).map((verb) => [verb.id, verb.label])
 			).get('undo')
 		).toBe('Clear the name Cassia Lynn');
-		// The id stays `show-group`: code addresses the row by it.
 		expect(labels.get('show-group')).toBe('Show the face group');
-		// A face deleted ceases to exist; the id stays `remove`.
 		expect(labels.get('remove')).toBe('Delete');
 	});
 });
 
 describe('the declared pile verbs', () => {
 	it('offers the naming row dim, saying where the naming is done', () => {
-		// Named against ONE group on its card, so the bar's row points there.
 		const [name] = pileVerbs({ nameElsewhere: 'Name a group from its card' });
 		expect(name.id).toBe('name');
 		expect(name.disabled).toBe(true);
@@ -107,16 +97,10 @@ describe('the declared pile verbs', () => {
 });
 
 describe('no face surface writes a verb of its own', () => {
-	/**
-	 * Every surface where a face or a pile has verbs. Not here: `MoveFacesDialog` (crops are
-	 * destinations), `FolderSuggestions` (three answers), `organize/Thumb` (a record with its own
-	 * Undo).
-	 */
 	const SURFACES: {
 		what: string;
 		path: string;
 		renderers: string[];
-		/** Why it answers a right-click with nothing of Sift's, asserted absent below. */
 		noMenu?: string;
 	}[] = [
 		{
@@ -137,7 +121,6 @@ describe('no face surface writes a verb of its own', () => {
 		{
 			what: 'the face strip under a file',
 			path: 'src/lib/components/FacesInThis.svelte',
-			// The LIST is the declared one, drawn as the card's buttons.
 			renderers: ['faceVerbs('],
 			noMenu:
 				'every verb this face has is a labelled button on its own card, so a menu offering the ' +
@@ -160,9 +143,7 @@ describe('no face surface writes a verb of its own', () => {
 	});
 
 	it.each(SURFACES)('$what answers a right-click at all', ({ path, noMenu }) => {
-		// Without the shared menu a face's right-click is the browser's.
 		const source = readFileSync(path, 'utf8');
-		// Anchored on what ENDS the tag: `<ContextMenuItem` would satisfy a plain match.
 		if (noMenu !== undefined) {
 			expect(source, noMenu).not.toMatch(/<ContextMenu[\s>]/);
 			return;
@@ -171,8 +152,6 @@ describe('no face surface writes a verb of its own', () => {
 	});
 
 	it('picks the thing under the pointer before opening on it', () => {
-		// The menu acts without picking, which on the pile would raise a form nobody could see.
-		// Read off the table, never by counting.
 		const withAMenu = SURFACES.filter((surface) => surface.noMenu === undefined);
 		expect(withAMenu.length).toBeGreaterThan(0);
 		for (const { path } of withAMenu) {
@@ -181,7 +160,6 @@ describe('no face surface writes a verb of its own', () => {
 	});
 
 	it('checks every face surface that draws a selection bar', () => {
-		// Every ActionBar over faces must be named above.
 		const bars = SURFACES.filter((surface) =>
 			readFileSync(surface.path, 'utf8').includes('<ActionBar')
 		);

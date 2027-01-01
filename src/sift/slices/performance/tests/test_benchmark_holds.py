@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A benchmark pressed while work runs, on the real queue, pool and ledger."""
 
 from __future__ import annotations
 
@@ -57,7 +56,6 @@ pytestmark = pytest.mark.integration
 
 WORK = "stand_in_picture"
 
-#: A tool that ends by itself, and one only a kill ends while the test looks.
 ENDS = "pass"
 STAYS = f"import time; time.sleep({HELD_SECONDS})"
 
@@ -135,7 +133,6 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
     stepped = SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic)
     for module in (ledger_module, ledger_estimates):
         monkeypatch.setattr(module, "time", stepped)
-    # A run here ends the tick its family drains: the gap a batch rides over is not this test's.
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
     pictures, holds = Pictures(), Holds()
     first = FirstBenchmark()
@@ -317,7 +314,6 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
     assert runner.progress is None
 
 
-#: Seconds each step took in a first benchmark on a share on a busy device, played 250 times faster.
 SCALE = 1 / 250
 TAKES = {1: 4.7, 2: 4.4, 4: 5.5, 8: 6.3, 12: 8.8, 16: 10.7}
 CLIP, DECODE, READ, WALK, REST = 3.0, 1.0, 2.2, 4.0, 836.0
@@ -326,9 +322,6 @@ SHARE = selftest.StorageToMeasure(storage="\\\\nas\\media\\", label="Clips", rem
 
 
 class Quiet:
-    """Nothing else running: a reading taken while other programs are busy is taken again, which
-    is not what these tests are about."""
-
     def busy(self) -> list[str]:
         return []
 
@@ -343,9 +336,6 @@ async def _played(seconds: float) -> None:
 
 
 class Played:
-    """A clock only the stand-in encodes move: encodes started together end together at the
-    slowest one's time, with no real sleep for a timer's step to stretch."""
-
     def __init__(self) -> None:
         self.base = time.monotonic()
         self.gone = 0.0
@@ -402,7 +392,6 @@ def _ladders_played(
 
 
 def _scaled(monkeypatch: pytest.MonkeyPatch) -> list[budget_module.Budget]:
-    """The run's fixed time and its grace, played as fast as the stages; the runs' clocks."""
     clocks: list[budget_module.Budget] = []
 
     def kept(*args: Any, **kwargs: Any) -> budget_module.Budget:
@@ -417,7 +406,6 @@ def _scaled(monkeypatch: pytest.MonkeyPatch) -> list[budget_module.Budget]:
 
 
 def _every_stage_ends_inside(clock: budget_module.Budget) -> bool:
-    """Each stage's own end, its grace included, is inside the run's fixed time."""
     assert clock.seconds == budget_module.WHOLE_SECONDS * SCALE and clock.stages
     return all(one.at + budget_module.GRACE_SECONDS <= clock.end() + 1e-6 for one in clock.stages)
 
@@ -429,8 +417,6 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The whole run, played faster, holds the folder no longer than its fixed time; the files
-    come in right after, and no second run follows at a quiet moment."""
     _ladders_played(monkeypatch, rest=False)
     clocks = _scaled(monkeypatch)
     store = await a_store(tmp_path)
@@ -543,7 +529,6 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
     try:
         await asyncio.wait_for(holds.measuring.wait(), EVENTUALLY_SECONDS)
         await job_queue.enqueue(WORK, requested_by="admin-1")
-        # Nothing lets the full run end before the last line, so the press did not wait for it.
         await _until(lambda: bool(pressed))
         assert pressed == [True]
         assert _run(first).said == f"{benchmark.ASKED_FOR} {benchmark.AGAIN}"
@@ -554,7 +539,6 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
         await pool.stop()
 
 
-#: Run A's GPU previews, each model and the combined run, each as one stage at its own length.
 GPU, COMBINED = 112.0, 80.0
 MODEL_STAGES = {"Faces": 203.0, "Smart Search": 240.0, "Watermarks": 8.0}
 
@@ -563,16 +547,12 @@ MODEL_STAGES = {"Faces": 203.0, "Smart Search": 240.0, "Watermarks": 8.0}
 async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_they_take(
     job_queue: JobQueue, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slower: float
 ) -> None:
-    """Every stage is on the one clock: however slow the device, the run ends inside its fixed
-    time, each part with an answer, and what was cut short is said and only suggested. The
-    encodes read a played clock: how wide a batch is worth is then the same on every machine."""
     played = Played()
     _ladders_played(monkeypatch, slower, rest=False, played=played)
     whole: list[float] = []
     clocks = _scaled(monkeypatch)
 
     async def deaf(seconds: float) -> None:
-        """A stage that never looks at its deadline: the backstop ends it."""
         await _played(seconds * slower)
         whole.append(seconds * slower)
 
@@ -666,6 +646,5 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
     assert played.gone > 0, "the encodes were read on the played clock"
     assert runner.card is not None, "the previews too"
     assert [one.name for one in runner.models] == list(MODEL_STAGES), "and every model"
-    # Models deaf to their deadline (these never look at it) are ended at their part's end.
     cut = [note for note in runner.notes if note.startswith("The benchmark ran out of time")]
     assert cut and runner.unsure, "what was cut short is said, and only suggested"

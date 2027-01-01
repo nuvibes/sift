@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shell's stop timeout is at least the backend's own grace for a running job.
-
-The shell asks the backend to stop and takes it after a timeout. The backend, asked, waits up to
-its own grace for a running job to finish before it lets go. A shell timeout shorter than that
-grace takes the process in the middle of the very wait that lets a job finish, so every quit
-during a long job is a hard stop dressed as a polite one. The two numbers live in two languages;
-this reads the shell's and holds it above the backend's.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +13,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 BACKEND_TS = Path(__file__).resolve().parents[2] / "desktop" / "src" / "backend.ts"
 
-#: Room for the database to close after the pool has let go.
 CLOSE_MARGIN_MS = 5_000
 
 _TIMEOUT = re.compile(r"^const STOP_TIMEOUT_MS = ([0-9_]+);", re.M)

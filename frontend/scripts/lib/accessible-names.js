@@ -1,44 +1,19 @@
-// What `check_accessible_names.js` holds every press to, as functions a test can drive.
-//
-// Two faults, read from markup with its comments taken out:
-//
-//   - a press with no name: a `<button>`, an `<a href>`, a `Pressable` or anything with
-//     `role="button"` whose children are only pictures (an `<img>`, a `<canvas>`, a `<video>`, an
-//     `<svg>`, an `Icon`) or nothing at all, and that carries no `aria-label`, `aria-labelledby` or
-//     `title`. A screen reader says "button" and nothing else.
-//   - a focus with no role: a plain element given a `tabindex` and a click handler and no `role`.
-//     A screen reader lands on it and cannot say what it is.
-//
-// A tag that spreads props (`{...rest}`) is not judged on its name: the spread may carry one, and
-// one with `aria-hidden="true"` is not read out at all. Words written as an expression (`{label}`,
-// `{@render children()}`) count as words, and so does a picture that names itself (an `Icon` with a
-// `label`, an `<img>` with an `alt`).
-
 import { tagEnd } from './button-glyphs.js';
 
-/** The presses read for a name. A component is read by its own name; an element by its tag. */
 const PRESSES = /<(button|a|Pressable|[a-z][a-z0-9-]*)\b/g;
 
-/** What draws a picture and no words. */
 const PICTURES = new Set(['img', 'canvas', 'video', 'svg', 'path', 'picture', 'source', 'Icon']);
 
-/** Elements that are a control by themselves, so a tabindex and a click on them need no role. */
 const NATIVE = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary', 'details']);
 
-/**
- * Whether the opening tag carries the attribute, written plainly or as the `{name}` shorthand.
- *
- * @param {string} tag
+/** @param {string} tag
  * @param {string} name
  */
 function has(tag, name) {
 	return new RegExp(String.raw`\s(${name}=|\{${name}\})`).test(tag);
 }
 
-/**
- * The words a press's children draw, and the tags they draw with.
- *
- * @param {string} children
+/** @param {string} children
  * @returns {{ words: string, tags: string[] }}
  */
 function read(children) {
@@ -51,7 +26,6 @@ function read(children) {
 		text += children.slice(at, match.index);
 		const tag = tagEnd(children, match.index);
 		const end = tag === null ? children.length : tag.end;
-		// A named picture names the press: an `Icon` given a `label`, an `<img>` given an `alt`.
 		const opening = children.slice(match.index, end);
 		const named = /\s(label|alt)=(?!"")/.test(opening) || /\s\{(label|alt)\}/.test(opening);
 		if (match[1] === '') tags.push(named ? 'named picture' : match[2]);
@@ -66,10 +40,7 @@ function read(children) {
 	return { words, tags };
 }
 
-/**
- * Where the element opened at `open` closes, counting nested elements of the same name.
- *
- * @param {string} code
+/** @param {string} code
  * @param {string} name
  * @param {number} from just past the opening tag
  */
@@ -88,10 +59,7 @@ function closeOf(code, name, from) {
 	return -1;
 }
 
-/**
- * Every fault in one file's markup.
- *
- * @param {string} code a component with its comments taken out
+/** @param {string} code a component with its comments taken out
  * @returns {{ unnamed: { line: number, what: string }[], roleless: { line: number, what: string }[], presses: number }}
  */
 export function accessibleNameFaultsIn(code) {
@@ -100,7 +68,6 @@ export function accessibleNameFaultsIn(code) {
 	/** @type {{ line: number, what: string }[]} */
 	const roleless = [];
 	let presses = 0;
-	// The markup only: a script block's `<a` in a string or a comparison is not a tag.
 	const markup = code.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, (block) =>
 		block.replace(/[^\n]/g, ' ')
 	);
@@ -126,7 +93,6 @@ export function accessibleNameFaultsIn(code) {
 
 		if (!isPress) continue;
 		presses++;
-		// A spread may carry the name; a press hidden from the reader has nothing to be named for.
 		if (/\{\.\.\./.test(opening) || /\saria-hidden="true"/.test(opening)) continue;
 		if (has(opening, 'aria-label') || has(opening, 'aria-labelledby') || has(opening, 'title')) {
 			continue;

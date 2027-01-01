@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables a file's identity lives in: `library` (where media sits) and `content` (what it is).
-
-`content` depends on `library`, as SQLite would only complain about a missing parent at insert."""
 
 from __future__ import annotations
 
@@ -19,13 +16,10 @@ CONTENT_VERSION = 43
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
 
-#: The sort key stored beside each file name, held by `tests/gates/test_one_ordering.py`.
 CONTENT_SORT_KEYS: tuple[tuple[str, str, str], ...] = (
     ("assets", "original_filename", "filename_sort"),
 )
 
-#: What a feature could not make for a file, and why, one row per file and product; `transient`
-#: marks a moment (a share away) that the next scan clears.
 _CREATE_FILE_VERDICTS = """
 CREATE TABLE IF NOT EXISTS file_verdicts (
   asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
@@ -38,12 +32,9 @@ CREATE TABLE IF NOT EXISTS file_verdicts (
 )
 """
 
-#: The count per product the Build sheet draws, and the exclusion every lacking predicate makes.
 _CREATE_FILE_VERDICTS_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_file_verdicts_product ON file_verdicts(product, transient)"
 )
-#: What ffprobe said about a file, compressed with every place-naming key stripped, kept so a new
-#: field is a migration rather than a pass over the library.
 _CREATE_ASSET_PROBES = """
 CREATE TABLE IF NOT EXISTS asset_probes (
   asset_id      TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
@@ -54,8 +45,6 @@ CREATE TABLE IF NOT EXISTS asset_probes (
 )
 """
 
-#: What a user thought, as it changed, since the state row keeps only today's value. No foreign
-#: key on the subject, as a deleted file stays in the history; the user's cascades.
 _CREATE_OPINIONS = """
 CREATE TABLE IF NOT EXISTS opinions (
   id           TEXT PRIMARY KEY,
@@ -69,14 +58,11 @@ CREATE TABLE IF NOT EXISTS opinions (
 )
 """
 
-#: One user's history in time order, and one subject's.
 _OPINION_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_opinions_user ON opinions(user_id, at)",
     "CREATE INDEX IF NOT EXISTS ix_opinions_subject ON opinions(subject_kind, subject_id, at)",
 )
 
-# No consent flag for changing files (the confirmation protects them) and no per-root opt-out
-# of the watcher (one library-wide setting).
 _CREATE_LIBRARY_ROOTS = """
 CREATE TABLE IF NOT EXISTS library_roots (
   id                  TEXT PRIMARY KEY,
@@ -87,8 +73,6 @@ CREATE TABLE IF NOT EXISTS library_roots (
 )
 """
 
-# A folder handed over through the system's own dialog, which no page can drive: the picker's
-# confinement. Permission to look only; changing is the filesystem's answer at the write.
 _CREATE_BROWSE_GRANTS = """
 CREATE TABLE IF NOT EXISTS browse_grants (
   id         TEXT PRIMARY KEY,
@@ -97,9 +81,6 @@ CREATE TABLE IF NOT EXISTS browse_grants (
 )
 """
 
-# `seen_mtime` makes the start catch-up cost folders rather than files; NULL means never recorded,
-# read as cannot be ruled out. A file rewritten in place does not move it (see `reconcile`).
-# The two marks are the catalog's (`access.schema_columns.mark_folders`).
 _CREATE_FOLDERS = """
 CREATE TABLE IF NOT EXISTS folders (
   id         TEXT PRIMARY KEY,
@@ -114,14 +95,9 @@ CREATE TABLE IF NOT EXISTS folders (
 )
 """
 
-_LIBRARY_INDEXES = (
-    # The folder tree walk every folder access check makes.
-    "CREATE INDEX IF NOT EXISTS ix_folders_parent ON folders(parent_id)",
-)
+_LIBRARY_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_folders_parent ON folders(parent_id)",)
 
 
-# Hiding a library or a folder, per user (screen protection, not access), a table each so
-# cascades from both sides clean up; sparse, an absent row reads as not hidden.
 _CREATE_ROOT_USER_STATE = """
 CREATE TABLE IF NOT EXISTS root_user_state (
   root_id    TEXT NOT NULL REFERENCES library_roots(id) ON DELETE CASCADE,
@@ -145,14 +121,11 @@ CREATE TABLE IF NOT EXISTS folder_user_state (
 """
 
 _LIBRARY_STATE_INDEXES = (
-    # One user's hidden set, partial as most rows are not hidden.
     "CREATE INDEX IF NOT EXISTS ix_rus_hidden ON root_user_state(user_id, hidden) WHERE hidden = 1",
     "CREATE INDEX IF NOT EXISTS ix_fus_hidden ON folder_user_state(user_id, hidden)"
     " WHERE hidden = 1",
 )
 
-# CHECKs repeat the enums, as SQLite takes no placeholder there; tests compare them. A NULL
-# probe column means not read yet, never zero.
 _CREATE_ASSETS = """
 CREATE TABLE IF NOT EXISTS assets (
   id                  TEXT PRIMARY KEY,
@@ -262,8 +235,6 @@ CREATE TABLE IF NOT EXISTS asset_locations (
 )
 """
 
-# `params` is NOT NULL so UNIQUE dedups, as SQLite treats NULLs as distinct; `content_hash` lets a
-# browser keep a copy; `recipe_version` is a column so a bump leaves addresses intact.
 _CREATE_DERIVATIVES = """
 CREATE TABLE IF NOT EXISTS derivatives (
   id             TEXT PRIMARY KEY,
@@ -281,13 +252,11 @@ CREATE TABLE IF NOT EXISTS derivatives (
 )
 """
 
-#: Content version 41: when a copy was last played, and the copies found without reading the rest.
 _ADD_PLAYED_AT = "ALTER TABLE derivatives ADD COLUMN played_at INTEGER"
 _INDEX_COPIES = (
     "CREATE INDEX IF NOT EXISTS ix_derivatives_copies ON derivatives(id) WHERE kind = 'remux'"
 )
 
-# The grid's orders, each ending in the id tiebreaker; the name index is on the ordered expression.
 _SORT_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_assets_added_id ON assets(added_at, id)",
     "CREATE INDEX IF NOT EXISTS ix_assets_name"
@@ -296,12 +265,10 @@ _SORT_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_assets_size ON assets(size_bytes, id)",
 )
 
-#: The files kept out of swaps, partial like `keep_local`.
 _INDEX_KEPT_FROM_SWAPS = (
     "CREATE INDEX IF NOT EXISTS ix_assets_kept_from_swaps ON assets(id) WHERE keep_from_swaps = 1"
 )
 
-#: Content version 30: indexes making each start question a seek rather than a walk.
 _START_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_assets_unread ON assets(added_at, id) WHERE probed_at IS NULL",
     "CREATE INDEX IF NOT EXISTS ix_assets_classified ON assets(classified_version)",
@@ -310,16 +277,11 @@ _START_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_assets_print_version ON assets(fingerprint_version)",
 )
 
-#: An update of a file marks it only when a column a count reads changes: a scan writing a file it
-#: already knows (`identity = excluded.identity`) leaves no mark for every press to fold.
 _MARK_ASSETS = backlog.marks("assets", "id", watched=backlog.COUNTED_ASSET_COLUMNS)
 
-#: A rebuilt picture or a verdict filed again marks the file only when a column a count reads
-#: changes: a pass redoing a file it already finished leaves no mark for every press to fold.
 _MARK_DERIVATIVES = backlog.marks("derivatives", watched=("asset_id", "kind", "recipe_version"))
 _MARK_VERDICTS = backlog.marks("file_verdicts", watched=("asset_id", "product", "transient"))
 
-#: Content version 31: the passes' counts as rows, and the marks each file write leaves for them.
 _BACKLOG = (
     *backlog.TABLES,
     *_MARK_ASSETS,
@@ -328,23 +290,18 @@ _BACKLOG = (
     *_MARK_VERDICTS,
 )
 
-#: Content version 33: the present copies of each file and their sizes, so the copies totals read
-#: the index alone instead of every location row.
 _INDEX_PRESENT_COPIES = (
     "CREATE INDEX IF NOT EXISTS ix_loc_present ON asset_locations(asset_id, size_bytes)"
     " WHERE status = 'present'"
 )
 
-#: Content version 40: the copies a scan found gone, so counting them reads them alone.
 _INDEX_MISSING_COPIES = (
     "CREATE INDEX IF NOT EXISTS ix_loc_missing ON asset_locations(asset_id, root_id)"
     " WHERE status = 'missing'"
 )
 
-#: Content version 34: each kind's files, which a count or a column under a kind reads alone.
 _INDEX_MEDIA = "CREATE INDEX IF NOT EXISTS ix_assets_media ON assets(media_type)"
 
-#: Content version 35: the near-duplicate groups kept per set of dials (`duplicate_groups`).
 _CREATE_DUPLICATE_GROUPS_KEPT = """
 CREATE TABLE IF NOT EXISTS duplicate_groups_kept (
   dials   TEXT PRIMARY KEY,
@@ -353,10 +310,6 @@ CREATE TABLE IF NOT EXISTS duplicate_groups_kept (
 )
 """
 
-#: Content version 36: the titles' trigram index, which a title term of three characters or more
-#: reads its candidates from (`constraints.TITLE_INDEXED`). Kept by triggers in the writing
-#: transaction, so it is never behind the table. Keyed through `asset_title_rows`, never
-#: `assets.rowid`, which a VACUUM may renumber; an empty title has no row.
 _CREATE_TITLE_ROWS = """
 CREATE TABLE IF NOT EXISTS asset_title_rows (
   fts_rowid INTEGER PRIMARY KEY,
@@ -385,7 +338,6 @@ _TITLE_TRIGGERS = (
     "CREATE TRIGGER IF NOT EXISTS asset_titles_removed AFTER DELETE ON assets"
     " BEGIN " + _TITLE_ROW_OUT + " END",
 )
-#: The index written whole from the table, for a library that had titles before it.
 _TITLE_REBUILD = (
     "DELETE FROM asset_titles_fts",
     "DELETE FROM asset_title_rows",
@@ -396,7 +348,6 @@ _TITLE_REBUILD = (
 )
 _TITLE_INDEX = (_CREATE_TITLE_ROWS, _CREATE_TITLE_INDEX, *_TITLE_TRIGGERS)
 
-#: A folder's files read from the index alone, and the few files in no folder row by rowid.
 FOLDER_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_loc_folder_files ON asset_locations(folder_id, asset_id)",
     "CREATE INDEX IF NOT EXISTS ix_loc_folderless ON asset_locations(folder_id)"
@@ -404,29 +355,22 @@ FOLDER_INDEXES = (
 )
 
 _CONTENT_INDEXES = (
-    # Near-duplicate search sorts on this.
     "CREATE INDEX IF NOT EXISTS ix_assets_phash ON assets(phash)",
     *_SORT_INDEXES,
     _INDEX_COPIES,
-    # Only rows still waiting to be re-identified.
     "CREATE INDEX IF NOT EXISTS ix_assets_legacy_identity"
     " ON assets(identity_version) WHERE identity_version = 0",
-    # The files kept local, partial on the one value asked.
     "CREATE INDEX IF NOT EXISTS ix_assets_kept_local ON assets(id) WHERE keep_local = 1",
     _INDEX_KEPT_FROM_SWAPS,
-    # Hover clips of another recipe, counted without touching the table.
     "CREATE INDEX IF NOT EXISTS ix_derivatives_preview ON derivatives(asset_id, params)"
     " WHERE kind = 'preview'",
-    # Every access check reads an asset's locations.
     "CREATE INDEX IF NOT EXISTS ix_loc_asset ON asset_locations(asset_id)",
     *FOLDER_INDEXES,
     _INDEX_PRESENT_COPIES,
     _INDEX_MISSING_COPIES,
-    # No index on `derivatives(asset_id)`: the UNIQUE index already leads with it.
 )
 
 
-# One row per person per asset touched, absent reading as defaults; a cleared rating is NULL.
 _CREATE_ASSET_USER_STATE = """
 CREATE TABLE IF NOT EXISTS asset_user_state (
   asset_id       TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
@@ -447,8 +391,6 @@ CREATE TABLE IF NOT EXISTS asset_user_state (
 )
 """
 
-# Which parts of a file each user played, a row per bucket incremented in SQL so two players
-# on one clip lose nothing; buckets are fractions of the file, never times.
 _CREATE_ASSET_REPLAY_HEAT = """
 CREATE TABLE IF NOT EXISTS asset_replay_heat (
   asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
@@ -461,25 +403,19 @@ CREATE TABLE IF NOT EXISTS asset_replay_heat (
 """
 
 _USER_STATE_INDEXES = (
-    # The history rail, partial as most rows were never played.
     "CREATE INDEX IF NOT EXISTS ix_aus_recent ON asset_user_state(user_id, last_viewed_at DESC)"
     " WHERE last_viewed_at IS NOT NULL",
-    # One person's favorites.
     "CREATE INDEX IF NOT EXISTS ix_aus_favorite ON asset_user_state(user_id, favorite)"
     " WHERE favorite = 1",
-    # One person's hidden files, partial for the same reason.
     "CREATE INDEX IF NOT EXISTS ix_aus_hidden ON asset_user_state(user_id, hidden)"
     " WHERE hidden = 1",
 )
 
-#: User state version 7: one person's rated files, which a rating column reads first.
 _INDEX_RATED = (
     "CREATE INDEX IF NOT EXISTS ix_aus_rated ON asset_user_state(user_id, rating)"
     " WHERE rating IS NOT NULL"
 )
 
-#: User state version 8: one person's rows in the order a sort by their own key reads them, the
-#: file last, so a page of Recently viewed, Most viewed or Highest O count stops at its last row.
 _INDEX_KEYED_ORDERS = (
     "CREATE INDEX IF NOT EXISTS ix_aus_viewed_order"
     " ON asset_user_state(user_id, last_viewed_at, asset_id) WHERE last_viewed_at IS NOT NULL",
@@ -488,25 +424,19 @@ _INDEX_KEYED_ORDERS = (
     " ON asset_user_state(user_id, o_count, asset_id) WHERE o_count != 0",
 )
 
-#: User state version 9: one person's resume points on files they never viewed, which `opened`
-#: takes in and the counts of what they viewed leave to be read with a column.
 _INDEX_HELD = (
     "CREATE INDEX IF NOT EXISTS ix_aus_held ON asset_user_state(user_id, asset_id)"
     " WHERE last_viewed_at IS NULL AND resume_ms IS NOT NULL"
 )
 
 
-#: Content version 26: drops an index nothing reads now.
 _DROP_STILLS_UNMEASURED_INDEX = "DROP INDEX IF EXISTS ix_assets_still_unmeasured"
 
-#: Content version 29: HEIF stills were read as one tile; their rows are read again whole.
 _REREAD_THE_HEIF_STILLS = (
     "UPDATE assets SET probed_at = NULL, phash = NULL WHERE media_type = 'image'"
     " AND COALESCE(mime, '') IN ('image/heic', 'image/avif')"
 )
 
-#: Content version 42: a blank fingerprint with no refusal beside it was a read that failed, not
-#: the file's own answer; the next pass looks again.
 _OFFER_THE_UNREAD_AGAIN = (
     "UPDATE assets SET phash = NULL, videohash = NULLIF(videohash, ''),"
     " oshash = NULLIF(oshash, ''), video_phash = NULLIF(video_phash, '')"
@@ -514,7 +444,6 @@ _OFFER_THE_UNREAD_AGAIN = (
     " WHERE v.asset_id = assets.id AND v.product = 'fingerprints' AND v.transient = 0)"
 )
 
-#: Content version 28: rows the classifier's second generation reads again, by MIME and extension.
 _RECLASSIFY_THE_WEBP_AND_HEIF_ROWS = (
     "UPDATE assets SET classified_version = 2 WHERE classified_version = 1"
     " AND COALESCE(mime, '') NOT IN ('image/webp', 'image/avif', 'image/heic')"
@@ -524,29 +453,19 @@ _RECLASSIFY_THE_WEBP_AND_HEIF_ROWS = (
     " AND lower(COALESCE(original_filename, '')) NOT LIKE '%.heif'"
 )
 
-#: Content version 27: animated AVIF hover clips cut from the still cover go, to be cut again.
 _DROP_AVIF_PREVIEWS_CUT_FROM_THE_COVER = (
     "DELETE FROM derivatives WHERE kind = 'preview' AND asset_id IN "
     "(SELECT id FROM assets WHERE media_type = 'gif' AND mime = 'image/avif')"
 )
 
-#: Content version 32: whether a browser draws a JPEG apart from its stored pixels (NULL never
-#: looked, 0 alike, 1 apart), written at the take-in from the head already read.
 _ADD_TURN_APART = "ALTER TABLE assets ADD COLUMN turn_apart INTEGER"
 
-#: Content version 25: the moment a tile's still was cut at.
 _ADD_STILL_AT = "ALTER TABLE assets ADD COLUMN still_at_ms INTEGER"
 
-#: Content version 24: "Do not swap" on a file, beside `keep_local`.
 _ADD_KEPT_FROM_SWAPS = "ALTER TABLE assets ADD COLUMN keep_from_swaps INTEGER NOT NULL DEFAULT 0"
 
-#: Content version 23: drops an index nothing reads now.
 _DROP_UNDEPTHED_INDEX = "DROP INDEX IF EXISTS ix_assets_undepthed"
 
-# A location's folder is the folder row at its parent path: the archive's parent for a picture
-# inside an archive. Held by the database, so no writer can leave a file outside a folder that
-# exists, whatever its status. A folder row made again takes its files back through
-# `files_in_folders.relink_soon`, paced, as one insert would hold the writer for every file in it.
 _PARENT_OF = (
     "(SELECT CASE WHEN instr(p, '/') = 0 THEN '' ELSE"
     " substr(p, 1, length(rtrim(p, replace(p, '/', ''))) - 1) END"
@@ -562,7 +481,6 @@ def _folder_of(row: str) -> str:
     )
 
 
-#: The folder a row of `asset_locations` belongs in, read in a statement over that table.
 FOLDER_OF_LOCATION = _folder_of("asset_locations")
 
 _TAKE_FOLDER = splice(
@@ -576,7 +494,6 @@ FOLDER_TRIGGERS = (
     "location_folder_changed",
 )
 
-#: Content version 37.
 FOLDER_TRIGGER_STATEMENTS = (
     splice(
         "CREATE TRIGGER IF NOT EXISTS location_folder_added AFTER INSERT ON asset_locations"
@@ -620,12 +537,8 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (34, (_INDEX_MEDIA,)),
     (35, (_CREATE_DUPLICATE_GROUPS_KEPT,)),
     (36, (*_TITLE_INDEX, *_TITLE_REBUILD)),
-    # Each file held in the folder row its path names; the files left outside one are linked
-    # behind the start (`files_in_folders.relink_in_background`).
     (37, FOLDER_TRIGGER_STATEMENTS),
-    # A file is marked only when a column a count reads changes (`backlog.COUNTED_ASSET_COLUMNS`).
     (38, ("DROP TRIGGER IF EXISTS backlog_assets_moved", _MARK_ASSETS[2])),
-    # The same narrowing for the pictures made and the verdicts filed.
     (
         39,
         (
@@ -662,14 +575,12 @@ async def initialize_content(connection: Connection, on_disk: int) -> None:
             *FOLDER_TRIGGER_STATEMENTS,
         ):
             await connection.execute(statement)
-    # Version 41, before its index; checked, as version 32's column below is.
     if 0 < on_disk < 41 and not await column_exists(connection, "derivatives", "played_at"):
         await connection.execute(_ADD_PLAYED_AT)
     for version, statements in _STEPS:
         if 0 < on_disk < version:
             for statement in statements:
                 await connection.execute(statement)
-    # Version 32; checked, since a library built at an earlier version by this tree's CREATE has it.
     if 0 < on_disk < 32 and not await column_exists(connection, "assets", "turn_apart"):
         await connection.execute(_ADD_TURN_APART)
 
@@ -702,8 +613,6 @@ register_schema_initializer(
     depends_on=[LIBRARY_COMPONENT],
     baseline=22,
 )
-# `users` is named in a foreign key without a dependency, as its component sits above this one;
-# SQLite resolves the parent at write time, and a test proves the cascade.
 register_schema_initializer(
     USER_STATE_COMPONENT,
     USER_STATE_VERSION,

@@ -43,6 +43,5 @@ it('never says the count of a run that ended before the switch was pressed', () 
 	const ended = { ...record(null, 240), state: 'idle' } as Record;
 	const pressed = { ...going(240), described: 0 };
 	expect(switchProgress(pressed, ended)).toEqual({ fraction: 0, line: '0 of 240 \u00b7 0%' });
-	// With nothing waiting it is this switch that ended.
 	expect(switchProgress({ ...going(0), described: 240 }, ended).fraction).toBe(1);
 });

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A crop is served from two reads, and to exactly the viewers the file's own question allows.
-
-`see_crop` reads the appearance with its clearest face in one seek and the file's scoped row once.
-The verdict it gives is held here against the reads it replaced, kept below as the oracle: the
-track, the file's row as its viewer may know it, `can_view`, and every face of the appearance.
-Every way a viewer can stand to a file is walked: an admin and a guest, shared and not, the file,
-its folder, its root or the person on it hidden, Hidden shut and open, and a hidden file absent or
-drawn as a locked tile.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +33,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _oracle(service: object, viewer: Viewer, track_id: str) -> tuple[bool, str] | None:
-    """The reads a crop was served from before: track, scoped row, `can_view`, every face."""
     store = service._store  # type: ignore[attr-defined]
     repository = service._repository  # type: ignore[attr-defined]
     track = await store.track(track_id)
@@ -66,7 +56,6 @@ async def _now(service: object, viewer: Viewer, track_id: str) -> tuple[bool, st
 
 
 def _viewers(user_id: str, role: str) -> list[Viewer]:
-    """One user in every standing a session can give them."""
     plain = Viewer(id=user_id, role=role)  # type: ignore[arg-type]
     return [
         dataclasses.replace(plain, show_hidden=shown, concealment=how)
@@ -113,7 +102,6 @@ def test_every_viewer_way_gets_the_verdict_the_old_reads_gave(
                 served += new is not None
                 refused += new is None
                 concealed += new is not None and new[0]
-    # The walk reached both answers, a concealed one among those served.
     assert walked == 5 * 3 * 4
     assert served and refused and concealed
     unknown = client.portal.call(_now, service, _viewers(admin, "admin")[0], NEVER_EXISTED)  # type: ignore[union-attr]
@@ -133,7 +121,6 @@ def test_a_refused_crop_answers_what_an_unknown_one_does(
 
     assert refused.status_code == unknown.status_code == 404
     assert refused.json() == unknown.json()
-    # A miss is never promised for a week: the crop may be found later.
     assert "max-age" not in refused.headers.get("cache-control", "")
 
 
@@ -154,7 +141,6 @@ def _steps(path: Path, track_id: str) -> int:
 
 
 def _grow(path: Path, asset_id: str, tracks: int) -> None:
-    """`tracks` more appearances on one file, three faces each."""
     rows_t: list[tuple[str, str]] = []
     rows_d: list[tuple[str, str, int, float]] = []
     for _ in range(tracks):
@@ -182,7 +168,6 @@ def _grow(path: Path, asset_id: str, tracks: int) -> None:
 def test_the_crop_read_costs_the_same_at_two_library_sizes(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """One appearance's crop is a seek by its key: ten times the faces, the same steps."""
     turn_on(client)
     sign_in(client, "admin")
     scene = Scene(client, tmp_path)
@@ -196,7 +181,6 @@ def test_the_crop_read_costs_the_same_at_two_library_sizes(
 
 
 def test_the_clearest_face_is_the_one_served(client: TestClient, tmp_path: Path) -> None:
-    """The highest quality, the lower id on a tie: `clearest`'s rule, read in SQL."""
     turn_on(client)
     admin = sign_in(client, "admin")
     scene = Scene(client, tmp_path)

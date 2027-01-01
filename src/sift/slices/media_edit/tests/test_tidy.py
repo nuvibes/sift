@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Compression samples whose job has been swept: counted before they are removed, and only those."""
 
 from __future__ import annotations
 
@@ -36,9 +35,6 @@ async def resources(tmp_path: Path) -> AsyncIterator[Resources]:
 async def test_a_sample_whose_job_is_gone_is_counted_and_removed_and_a_live_ones_is_kept(
     resources: Resources,
 ) -> None:
-    """A sample is served for as long as its job's row exists and never afterwards; the queue
-    sweeps the row a week on and nothing else sweeps the file. Only the file nothing can serve
-    goes."""
     directory = samples_directory(resources.settings)
     directory.mkdir(parents=True)
     live = await JobQueue(resources.database).enqueue("compress_sample", require_handler=False)
@@ -59,7 +55,6 @@ async def test_a_sample_whose_job_is_gone_is_counted_and_removed_and_a_live_ones
 async def test_a_folder_among_the_samples_is_neither_counted_nor_removed(
     resources: Resources,
 ) -> None:
-    """Only files are samples. Anything else in the directory is not Sift's to count or sweep."""
     directory = samples_directory(resources.settings)
     (directory / "not-a-sample").mkdir(parents=True)
     (directory / f"{new_id()}.mp4").write_bytes(b"x" * 5)
@@ -71,9 +66,6 @@ async def test_a_folder_among_the_samples_is_neither_counted_nor_removed(
 
 
 def test_a_sample_that_went_between_the_survey_and_the_sweep_is_nothing(tmp_path: Path) -> None:
-    """The listing is one moment and the sizing or the removal is another; a file that the
-    queue's own sweep, or a person, took in between is not an error, it is zero bytes freed and
-    one fewer removed."""
     gone = tmp_path / "gone.mp4"
     here = tmp_path / "here.mp4"
     here.write_bytes(b"x" * 7)

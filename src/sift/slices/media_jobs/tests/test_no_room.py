@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Activity says why work waits while the disk Sift works on is nearly full."""
 
 from __future__ import annotations
 

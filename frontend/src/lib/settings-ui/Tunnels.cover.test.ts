@@ -21,7 +21,6 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 });
 
-/** What resting on a control says of it, its heading first. */
 async function said(control: Element): Promise<string> {
 	control.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
 	return vi.waitFor(() => {
@@ -32,7 +31,6 @@ async function said(control: Element): Promise<string> {
 	});
 }
 
-/** A reader already holding its answers, which asks the server for nothing by itself. */
 function draw(items: Partial<Tunnel>[]): State {
 	const tunnels = new State();
 	tunnels.items = items.map((one, at) => ({

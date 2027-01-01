@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Privacy pane's words, and what somebody can type to find what the registry does not
- * describe. */
 import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Choose who can use Sift, how long you stay signed in, and when Hidden and Sift lock.',
 	hidden: {
-		/* Always drawn, never folded: Hidden hides, it does not encrypt. */
 		help: "Sift doesn't encrypt or move hidden files. It only keeps them off your screen until you enter your PIN.",
 		more: "Hidden protects you from someone looking at your screen. It doesn't affect what other users can see."
 	},
@@ -14,12 +11,9 @@ export const COPY = {
 		help: "Lock all of Sift, including Hidden, so nobody can use it while you're away.",
 		more: 'Locking Hidden only locks your hidden files.'
 	},
-	/** The block holding "Hide your profile folder in paths": how a file's full location reads. */
 	locations: {
 		heading: 'File locations'
 	},
-	/* Your own history of use: the switch that pauses it is the registry's row; clearing it is a
-	   press, behind a confirm naming what goes and what stays. */
 	yourHistory: {
 		heading: 'Your history',
 		clear: {
@@ -36,8 +30,6 @@ export const COPY = {
 			failed: "Sift couldn't clear your history. Try again."
 		}
 	},
-	/* Ends every sign-in but this browser's, and every invite link not yet used: behind a confirm
-	   naming both. */
 	everyone: {
 		label: 'Sign everyone out',
 		help: 'Sign out every other browser and device, and cancel unused invite links. Use this if someone else may have your password.',
@@ -49,7 +41,6 @@ export const COPY = {
 		done: 'Everyone else is signed out',
 		failed: "Sift couldn't sign everyone out. Try again."
 	},
-	/* Who can reach Sift: at the public address from outside, and on the home network. */
 	reaching: {
 		heading: 'Reaching Sift',
 		help: 'Choose which devices can connect to Sift, on your network and outside it.'
@@ -73,7 +64,6 @@ export const FAILED = {
 	unread: "Sift couldn't load failed sign-ins. Reload the page to try again."
 };
 
-/* A new key for what Sift keeps sealed, for after somebody else may have read the old one. */
 export const KEY = {
 	name: 'Key for saved cookies and keys',
 	help: 'Create a new key to protect your saved cookies, keys and tunnels. Use this if someone else may have seen the old one.',
@@ -100,7 +90,6 @@ export const SEARCHABLE: Searchable[] = [
 		admin: true,
 		keywords: 'failed sign in login attempts wrong password refused attack brute force'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: 'Sign-in',
 		section: 'privacy',

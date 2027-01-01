@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every column the panel can ask is read, alone and walked together with every other one, for
-every viewer, on the plain wall and on one that narrows: the walk's statement is well formed for
-each mix of columns, and a column read beside the others answers as it does alone."""
 
 from __future__ import annotations
 
@@ -9,7 +6,6 @@ from dataclasses import replace
 
 import pytest
 
-# The columns read tables of these components; importing a schema registers it for the library.
 import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.media_edit.schema

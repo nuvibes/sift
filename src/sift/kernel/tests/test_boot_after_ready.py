@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What waits for ready: the catch-up, then the workers, held for the first screen, then the
-hardware asked again; and the line that tells a desktop shell the server is listening."""
 
 from __future__ import annotations
 
@@ -48,8 +46,6 @@ class _Queue:
 
 
 class _Checked:
-    """A library whose start-up check has found it sound."""
-
     damage = SimpleNamespace(writing_stopped=False)
 
     def __init__(self) -> None:
@@ -97,7 +93,6 @@ def _parts(said: list[str]) -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def _no_stop_asked() -> Any:
-    """A stop asked by another test in this process would hold every worker here."""
     lifespan.STOP_ASKED.clear()
     yield
     lifespan.STOP_ASKED.clear()
@@ -315,9 +310,6 @@ def test_the_process_age_is_none_where_the_operating_system_will_not_say(
     assert sift_main.since_the_process_began_ms() is None
 
 
-#: What the start-up never waits for before the socket listens: the file's check, the owed work,
-#: the workers, the first-screen hold, the second hardware probe and the statistics refresh all
-#: run after ready.
 _AFTER_READY_ONLY = {
     "checked",
     "refresh_owed_statistics",
@@ -330,7 +322,6 @@ _AFTER_READY_ONLY = {
 
 
 def _awaited_before_ready() -> dict[str, set[str]]:
-    """Every name `start_up` awaits, through the lifespan's own functions it awaits, by caller."""
     import ast
 
     tree = ast.parse(Path(lifespan.__file__).read_text(encoding="utf-8"))
@@ -359,7 +350,6 @@ def _awaited_before_ready() -> dict[str, set[str]]:
 
 @pytest.mark.unit
 def test_sign_in_answers_before_the_heavy_start_up_work() -> None:
-    """The socket listens once `start_up` returns; nothing it awaits is the after-ready work."""
     awaited = _awaited_before_ready()
     assert {"_ground", "_build_features", "_before_the_workers"} <= set(awaited)
     waited = {(caller, name) for caller, names in awaited.items() for name in names}
@@ -423,7 +413,6 @@ def stop_asked() -> Any:
 async def test_a_stop_asked_before_the_workers_start_starts_none(
     said: list[str], stop_asked: Any
 ) -> None:
-    """The stop waits on every worker it finds started, so none is started once it is asked."""
     await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
 
     assert said == ["tell_settled", "catch_up"]
@@ -431,7 +420,6 @@ async def test_a_stop_asked_before_the_workers_start_starts_none(
 
 @pytest.mark.unit
 def test_running_requests_are_given_a_bounded_grace_at_a_stop() -> None:
-    """Unbounded, one slow read or one open stream holds the stop, and the shell kills at last."""
     settings = SimpleNamespace(host="127.0.0.1", port=5171)
     config = sift_main.server_config(settings)  # type: ignore[arg-type]
 
@@ -468,8 +456,6 @@ def test_a_restart_or_a_parent_letting_go_says_so_before_the_server_stops() -> N
 async def test_the_starts_reading_of_the_device_is_not_waited_for(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The first reading only begins the series: the start goes on with the standing verdict and
-    the reading lands behind it, in time for the pool's next look, which waits for it."""
     from sift.kernel import device_load
     from sift.wiring import workers
 

@@ -1,8 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: the filters bar's own editor for one typed filter, made of the shared
-	   panel, chooser and box. */
+	/* NOT ON THE GALLERY: the filters bar's own editor for one typed filter, made of the shared panel, chooser and box. */
 
-	/* One typed filter, edited where its chip stands: how it matches, and the values it names. */
 	import { Button, Panel, Select, TextInput } from '$lib/components/common';
 	import type { Rule } from '$lib/search/search.svelte';
 
@@ -13,8 +11,6 @@
 
 	let { rule = $bindable(), onapply }: Props = $props();
 
-	/* Offered only for a clause `rowFor` can write back unchanged. The ways a filter can match, in
-	   the query language's own values (`ruleText` spells a rule). */
 	const MATCHES = [
 		{ value: 'any', label: 'any of' },
 		{ value: 'all', label: 'all of' },
@@ -46,7 +42,6 @@
 </Panel>
 
 <style>
-	/* Wraps on a phone, where one line would squeeze the match's words away. */
 	.editor {
 		display: flex;
 		flex-wrap: wrap;

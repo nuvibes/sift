@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Work that puts itself back in the queue with a time on it is declared as a scheduled task.
-
-Recurring work is a `jobs` row with `run_after` set, so a machine switched off overnight runs it on
-waking; in the source it is an `enqueue` with a keyword, invisible. So a delayed, self-queued job
-type must be declared in `sift.kernel.jobs.schedules`, which lists what Sift does on a clock. The
-keyword is read, since a job cannot wait without it. `enqueue_when_settled` (a `delay`, waiting
-for a batch to stop) does not re-arm and is not a cadence; a job type computed at run time is
-listed and turns this red until somebody says which it is.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -18,16 +8,13 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every slice declares its schedules)
-from sift.kernel.jobs import schedules
+import sift.main  # noqa: F401
 from sift.kernel.jobs.schedules import scheduled_job_types
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: Calls that put work in the queue, as `test_no_dead_job_types` names them.
 _ENQUEUERS = frozenset({"enqueue", "enqueue_child", "enqueue_when_settled"})
 
-#: Delayed job types that are NOT a scheduled task, each with why: waiting is not recurring.
 NOT_A_SCHEDULE: dict[str, str] = {
     "face_subscription_check": (
         "one address's check, placed at random within the hour after the daily run of the "
@@ -36,7 +23,6 @@ NOT_A_SCHEDULE: dict[str, str] = {
     ),
 }
 
-#: Call sites whose job type is worked out at run time, by file, each with why it is not a schedule.
 COMPUTED_AND_NOT_A_SCHEDULE: dict[str, str] = {
     "kernel/jobs/clock.py": (
         "the one scheduler of every timed task. The type it queues is read off a DECLARED task "
@@ -46,7 +32,6 @@ COMPUTED_AND_NOT_A_SCHEDULE: dict[str, str] = {
 }
 
 
-#: The queue's own module, which implements waiting with `run_after` and is the MECHANISM.
 _THE_MECHANISM = "kernel/jobs/queue_enqueue.py"
 
 
@@ -60,7 +45,6 @@ def _source_root() -> Path:
 
 
 def delayed_enqueues(source: str) -> tuple[set[str], int]:
-    """The names enqueued WITH a `run_after`, and how many such calls could not be read."""
     names: set[str] = set()
     unreadable = 0
     for node in ast.walk(ast.parse(source)):
@@ -89,12 +73,10 @@ def delayed_enqueues(source: str) -> tuple[set[str], int]:
 
 
 def _module_name(path: Path) -> str:
-    """`src/sift/slices/backup/jobs.py` -> `sift.slices.backup.jobs`."""
     return ".".join(path.relative_to(_source_root().parent).with_suffix("").parts)
 
 
 def _delayed_across_the_tree() -> tuple[dict[str, str], list[str]]:
-    """Every delayed job type, where it was queued, and the files with a type chosen at run time."""
     root = _source_root()
     found: dict[str, str] = {}
     computed: list[str] = []
@@ -138,7 +120,6 @@ def test_every_delayed_job_type_is_a_declared_schedule() -> None:
 
 @pytest.mark.regression
 def test_nothing_delayed_is_queued_by_a_name_this_cannot_read() -> None:
-    """Nothing delayed is queued by a name this cannot read."""
     _delayed, computed = _delayed_across_the_tree()
     unread = [where for where in computed if where not in COMPUTED_AND_NOT_A_SCHEDULE]
 
@@ -152,7 +133,6 @@ def test_nothing_delayed_is_queued_by_a_name_this_cannot_read() -> None:
 
 
 def test_the_excuses_are_all_still_delayed_job_types() -> None:
-    """No excuse outlives what it excused."""
     delayed, computed = _delayed_across_the_tree()
     stale = sorted(set(NOT_A_SCHEDULE) - set(delayed))
     assert not stale, f"nothing queues these with a delay any more: {stale}"
@@ -160,36 +140,24 @@ def test_the_excuses_are_all_still_delayed_job_types() -> None:
     assert not forgotten, f"these files no longer queue a computed delayed job: {forgotten}"
 
 
-# --- the other way work runs on a clock: a loop of the process
-#
-# A timer the composition root starts is not a job. Each loop the lifespan starts is named by the
-# words the `schedules` note ("What is NOT declared here") lists it under, so an unlisted one is
-# red.
-
-#: The loops the lifespan starts, by task name, and the words the note lists each by.
 PROCESS_LOOPS: dict[str, str] = {
-    "db.log_keeper": "The write-ahead checkpoint",
-    "db.statistics_keeper": "the statistics refresh",
-    # Once, behind the start, when no schema step ran and so none refreshed the counts.
-    "db.statistics_owed": "the statistics refresh",
-    "insights.rollup": "slices/insights/rollup.py",
-    "tasks.keep_awake": "the keep-awake request",
-    "performance.when_quiet": "the look for a quiet moment",
-    "settings.applier": "the settings pushed onto the running process",
-    "boot.after_ready": "the work after ready",
-    "client.files": "the client's file list",
-    "jobs.say_time_left": "the time left said while a run lives",
-    "organize.keep_going": "the moves a stop left settled",
+    "db.log_keeper": "folds the write-ahead log while the process lives",
+    "db.statistics_keeper": "keeps the database's own statistics fresh",
+    "db.statistics_owed": "the same, once, when a start ran no schema step",
+    "insights.rollup": "a derived count whose only right time is soon",
+    "tasks.keep_awake": "holds the computer awake while work runs",
+    "performance.when_quiet": "looks for a quiet moment to measure in",
+    "settings.applier": "puts a changed setting onto the running process",
+    "boot.after_ready": "the work a start leaves until the first page is served",
+    "client.files": "lists the client's files once",
+    "jobs.say_time_left": "says the time left while a run lives",
+    "organize.keep_going": "settles the moves a stop left",
 }
 
-#: The lifespan, where the process's own loops are started.
 _COMPOSITION_ROOT = "wiring/lifespan.py"
 
 
 def loops_started(source: str) -> dict[str, int]:
-    """Every `asyncio.create_task(..., name="...")` with a literal name, and its line; a worker's
-    own
-    task has none."""
     found: dict[str, int] = {}
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
@@ -206,50 +174,34 @@ def loops_started(source: str) -> dict[str, int]:
     return found
 
 
-def not_declared_note() -> str:
-    """The note's "What is NOT declared here" section, its whitespace run together."""
-    text = schedules.__doc__ or ""
-    start = text.index("## What is NOT declared here")
-    end = text.index("\n## ", start + 1)
-    return " ".join(text[start:end].split())
-
-
-def unlisted_loops(started: dict[str, int], note: str) -> list[str]:
-    """The loops started that the note does not list, each with why."""
+def unlisted_loops(started: dict[str, int]) -> list[str]:
     unlisted = []
     for name, line in sorted(started.items()):
-        words = PROCESS_LOOPS.get(name)
-        if words is None:
+        if name not in PROCESS_LOOPS:
             unlisted.append(f"{name} ({_COMPOSITION_ROOT}:{line}) is not in PROCESS_LOOPS")
-        elif words not in note:
-            unlisted.append(f"{name}: the schedules note does not list {words!r}")
     return unlisted
 
 
 @pytest.mark.regression
-def test_every_loop_the_process_starts_is_listed_in_the_schedules_note() -> None:
+def test_every_loop_the_process_starts_says_why_it_is_no_task() -> None:
     source = (_source_root() / _COMPOSITION_ROOT).read_text(encoding="utf-8")
-    unlisted = unlisted_loops(loops_started(source), not_declared_note())
+    unlisted = unlisted_loops(loops_started(source))
     assert not unlisted, (
         "\nThese run on a clock inside the process, and nothing says why they are not scheduled\n"
         "tasks. Work on a clock that is not a job is invisible to the Scheduled tasks screen and to\n"
-        "the check above, so either make it a task, or name it in the `schedules` note's 'What is\n"
-        "NOT declared here' and here, with the words the note uses.\n\n  "
+        "the check above, so either make it a task, or say in PROCESS_LOOPS why it is none.\n\n  "
         + "\n  ".join(unlisted)
         + "\n"
     )
 
 
 def test_every_listed_loop_is_still_started() -> None:
-    """No listed loop has stopped being started."""
     source = (_source_root() / _COMPOSITION_ROOT).read_text(encoding="utf-8")
     stale = sorted(set(PROCESS_LOOPS) - set(loops_started(source)))
     assert not stale, f"the process no longer starts these: {stale}"
 
 
-def test_the_loop_check_refuses_an_unlisted_loop_and_accepts_the_adder_up() -> None:
-    """An unlisted clocked loop is refused and Insights' adder-up, listed by its module,
-    accepted."""
+def test_the_loop_check_refuses_an_unlisted_loop() -> None:
     source = textwrap.dedent("""
         folding = asyncio.create_task(keep_the_log_folded(db, stop), name="db.log_keeper")
         nightly = asyncio.create_task(back_up_every_night(db, stop), name="backup.nightly")
@@ -258,18 +210,12 @@ def test_the_loop_check_refuses_an_unlisted_loop_and_accepts_the_adder_up() -> N
     """)
     started = loops_started(source)
     assert set(started) == {"db.log_keeper", "backup.nightly", "insights.rollup"}
-    note = not_declared_note()
-    assert unlisted_loops(started, note) == [
+    assert unlisted_loops(started) == [
         f"backup.nightly ({_COMPOSITION_ROOT}:3) is not in PROCESS_LOOPS"
-    ]
-    assert "slices/insights/rollup.py" in note
-    assert unlisted_loops({"insights.rollup": 1}, "a note that names nothing") == [
-        "insights.rollup: the schedules note does not list 'slices/insights/rollup.py'"
     ]
 
 
 def test_the_check_sees_a_delayed_enqueue_and_ignores_an_ordinary_one() -> None:
-    """A delayed enqueue is seen and an ordinary one ignored."""
     source = textwrap.dedent("""
         await queue.enqueue(BACKUP_RUN, run_after=later)
         await queue.enqueue(THUMBNAIL, {"asset_id": one})

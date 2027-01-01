@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file a program has open as it is moved: waited for, then said as what it is. And the Undo a
-move of a few files is answered with."""
 
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ from sift.kernel import file_holders
 from sift.kernel.file_holders import Holder
 from sift.kernel.library_write import LibraryWriteRefused
 from sift.slices.organize import held
-from sift.slices.organize.tests.test_api import (  # noqa: F401 (fixtures)
+from sift.slices.organize.tests.test_api import (  # noqa: F401
     ASSET_ID,
     OTHER_FILE,
     RIGHT_FOLDER,
@@ -90,7 +88,6 @@ def test_one_still_open_stays_and_the_reason_says_whose_it_is(
     holders: list[Holder] | None,
     words: tuple[str, str],
 ) -> None:
-    """Asked of Windows where `holders` is None: this process is what has it open."""
     _soon(monkeypatch)
     if holders is not None:
 
@@ -135,7 +132,6 @@ def test_a_whole_selection_says_the_same_and_its_undo_waits_too(
 def test_a_wait_is_one_acts_and_not_each_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A thousand files another program has open do not each hold the act for the whole wait."""
     with held.waiting_for_held(0.3):
         patience = held._PATIENCE.get()
         assert patience is not None
@@ -181,7 +177,6 @@ def test_the_undo_of_a_move_takes_back_its_own_files_and_no_others(
     two_files: Path,
     library: Path,  # noqa: F811
 ) -> None:
-    """The line in History also holds what moved to that folder a moment before, which stays."""
     right = library / "right"
     first = _move(client, OTHER_FILE)
     again = _move(client, ASSET_ID)
@@ -195,7 +190,6 @@ def test_the_undo_of_a_move_takes_back_its_own_files_and_no_others(
     assert _undo(client, both["moves"]) == {"undone": 2, "of": 2, "said": None}
     assert list(right.iterdir()) == []
 
-    # What stayed has nothing to take back.
     assert _move(client, "01HX0000000000000000000099")["moves"] == []
 
 

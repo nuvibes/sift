@@ -1,11 +1,3 @@
-/*
- * What the preview control on the top bar says.
- *
- * The tooltip names what pressing would do, never the state the tiles are in, which would read
- * backwards on every press. And while everything visible is previewing it counts the tiles that
- * play, read off the walls as they scroll, never the ceiling ("Up to 48 play at a time" on a screen
- * of a dozen tiles reads as the count).
- */
 import { describe, expect, test } from 'vitest';
 import { flushSync } from 'svelte';
 import { gridAutoplay, previewWords } from './autoplay.svelte';
@@ -47,7 +39,6 @@ describe('how many previews are playing now', () => {
 		try {
 			expect(gridAutoplay.playing).toBe(7);
 
-			// A scroll takes two tiles out of view on the first wall.
 			first = 1;
 			flushSync();
 			expect(gridAutoplay.playing, 'the count did not follow the scroll').toBe(5);

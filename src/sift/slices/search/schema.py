@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The searches a person made, kept as their own box's memory and never as a query log."""
 
 from __future__ import annotations
 
@@ -20,7 +19,6 @@ log = get_logger(__name__)
 COMPONENT = "search_history"
 VERSION = 13
 
-# The box's memory: `subject` identifies the row (an id, or a value), `label` is only shown.
 _CREATE_SEARCH_HISTORY = """
 CREATE TABLE IF NOT EXISTS search_history (
   id         TEXT PRIMARY KEY,
@@ -33,16 +31,13 @@ CREATE TABLE IF NOT EXISTS search_history (
 """
 
 _INDEXES = (
-    # The only way this is ever read: one person's memory, most recent first.
     "CREATE INDEX IF NOT EXISTS ix_search_history_user ON search_history(user_id, created_at)",
-    # A repeat moves the existing row; unique per kind, since a tag and a folder can share a name.
     (
         "CREATE UNIQUE INDEX IF NOT EXISTS ux_search_history_subject "
         "ON search_history(user_id, kind, subject)"
     ),
 )
 
-# Searches a person chose to keep under a name, unique per wall; scoped as history is.
 _CREATE_SAVED_SEARCHES = """
 CREATE TABLE IF NOT EXISTS saved_searches (
   id         TEXT PRIMARY KEY,
@@ -56,16 +51,12 @@ CREATE TABLE IF NOT EXISTS saved_searches (
 )
 """
 
-# The wall a saved search opens: its word on the row, so a rename or an update keeps it and a
-# delete takes it; at most one search per user and wall.
 _ADD_OPENS_WALL = "ALTER TABLE saved_searches ADD COLUMN opens_wall TEXT"
 _ONE_OPENS_WALL = (
     "CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_searches_opens_wall"
     " ON saved_searches(user_id, opens_wall) WHERE opens_wall IS NOT NULL"
 )
 
-# Version 12 kept one mark per kind. A wall of things is its kind, so its mark carries over; the
-# file walls share one kind and no file wall ever read the mark, so theirs is dropped.
 _OPENS_WALL_FROM_MARK = (
     "UPDATE saved_searches SET opens_wall = kind WHERE opens_with = 1 AND kind <> 'asset'"
 )
@@ -78,7 +69,6 @@ _SAVED_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_saved_searches_user ON saved_searches(user_id, created_at)",
 )
 
-#: Every search that was run, appended, kept per user for ever unless the user or install says.
 _CREATE_SEARCH_EVENTS = """
 CREATE TABLE IF NOT EXISTS search_events (
   id          TEXT PRIMARY KEY,
@@ -98,7 +88,6 @@ _ADD_CLIENT = (
     ("client_kind", "ALTER TABLE search_events ADD COLUMN client_kind TEXT"),
 )
 
-#: A file opened from the wall a typed search narrowed; no key to `assets`, as a sitting has none.
 _CREATE_SEARCH_OPENS = """
 CREATE TABLE IF NOT EXISTS search_opens (
   id          TEXT PRIMARY KEY,
@@ -113,27 +102,20 @@ CREATE TABLE IF NOT EXISTS search_opens (
 """
 
 _OPEN_INDEXES = (
-    # One user's opens in time order, and an event's opens when it goes.
     "CREATE INDEX IF NOT EXISTS ix_search_opens_user ON search_opens(user_id, at)",
     "CREATE INDEX IF NOT EXISTS ix_search_opens_event ON search_opens(event_id)",
-    # Forget in the box names a search by its words: its record is found by them.
     "CREATE INDEX IF NOT EXISTS ix_search_events_subject ON search_events(user_id, subject)",
 )
 
-_EVENT_INDEXES = (
-    # One user's searches in time order, for the retention sweep and a recap alike.
-    "CREATE INDEX IF NOT EXISTS ix_search_events_user ON search_events(user_id, at)",
-)
+_EVENT_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_search_events_user ON search_events(user_id, at)",)
 
 
-#: Every name each entity field can be matched by, read only by the version 8 step.
 _NAMES_OF: dict[Field, str] = {
     Field.TAGS: "SELECT id, name FROM tags",
     Field.SITES: "SELECT id, name FROM sites",
     Field.COLLECTIONS: "SELECT id, name FROM collections",
     Field.PHOTO_SETS: "SELECT id, name FROM photo_sets",
     Field.SONGS: "SELECT id, name FROM songs",
-    # A one-time schema step reads every folder as the system, with no viewer to scope to.
     Field.IN: "SELECT id, name FROM folders UNION ALL SELECT id, rel_path AS name FROM folders",  # nosemgrep: sift-no-asset-sql-outside-kernel
     Field.PEOPLE: (
         "SELECT id, name FROM people"
@@ -142,7 +124,6 @@ _NAMES_OF: dict[Field, str] = {
     ),
 }
 
-#: Every rename the record holds for things a filter names, oldest first.
 _RENAMES = (
     "SELECT s.kind AS kind, s.subject_id AS id, d.payload AS payload"
     "  FROM workbench_decisions d"
@@ -151,7 +132,6 @@ _RENAMES = (
     "   AND s.kind IN ('tag', 'person', 'site', 'collection', 'photo_set', 'song')"
     " ORDER BY d.decided_at, d.id"
 )
-#: The names things were merged away under, and the survivor that took each in.
 _MERGES = (
     "SELECT d.object_kind AS kind, d.object_id AS id, s.name AS before"
     "  FROM workbench_decisions d"
@@ -173,7 +153,6 @@ _RENAMED_KIND: dict[str, Field] = {
 _KEPT_OVER_FILES = "SELECT id, query FROM saved_searches WHERE kind = 'asset'"
 _REWRITE_KEPT = "UPDATE saved_searches SET query = ? WHERE id = ?"
 
-#: OR IGNORE: a row already kept under that id is the same memory.
 _PICKED_BY_NAME = "SELECT id, kind, subject FROM search_history WHERE kind IN ('tags', 'in')"
 _REWRITE_PICKED = "UPDATE OR IGNORE search_history SET subject = ? WHERE id = ?"
 _PICKED_FIELD = {"tags": Field.TAGS, "in": Field.IN}
@@ -184,7 +163,6 @@ def _folded(name: str) -> str:
 
 
 async def _keep_by_id(connection: Connection) -> tuple[int, int]:
-    """Every saved filter over files rewritten from names to ids where a name names one thing."""
     kept = list(await connection.execute_fetchall(_KEPT_OVER_FILES))
     picked = list(await connection.execute_fetchall(_PICKED_BY_NAME))
     if not kept and not picked:
@@ -214,7 +192,6 @@ Owners = dict[Field, dict[str, set[str]]]
 
 
 async def _owners(connection: Connection, fields: set[Field]) -> tuple[Owners, Owners]:
-    """Every name these fields can be matched by, and the names things were renamed away from."""
     owners: Owners = {}
     for found in sorted(fields):
         by_name: dict[str, set[str]] = {}
@@ -226,8 +203,6 @@ async def _owners(connection: Connection, fields: set[Field]) -> tuple[Owners, O
 
 
 def _one_id(found: Field, value: str, owners: Owners, renamed: Owners) -> str | None:
-    """The one thing a name names across the library, or None where it names several or none."""
-    # A folder is also named by its path, typed with or without a slash at the end.
     key = _folded(value).strip("/") if found is Field.IN else _folded(value)
     ids = owners[found].get(key, set()) or renamed.get(found, {}).get(key, set())
     return next(iter(ids)) if len(ids) == 1 else None
@@ -236,7 +211,6 @@ def _one_id(found: Field, value: str, owners: Owners, renamed: Owners) -> str | 
 def _swaps(
     values: Mapping[Field, Mapping[str, set[str]]], owners: Owners, renamed: Owners
 ) -> tuple[dict[Field, dict[str, str]], int]:
-    """What to put in place of each name in one kept filter, and how many names stay as they are."""
     swaps: dict[Field, dict[str, str]] = {}
     left = 0
     for found, named in values.items():
@@ -251,14 +225,12 @@ def _swaps(
     return swaps, left
 
 
-#: The cells of saved Theater walls, brought forward by the version 9 step since the language is here.
 _HAS_CELLS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'theater_cells'"
 _CELLS = "SELECT arrangement_id, position, source FROM theater_cells WHERE source <> ''"
 _REWRITE_CELL = "UPDATE theater_cells SET source = ? WHERE arrangement_id = ? AND position = ?"
 
 
 async def _cells_by_id(connection: Connection) -> tuple[int, int]:
-    """Every saved Theater wall's cell, rewritten from names to ids where a name names one thing."""
     if not list(await connection.execute_fetchall(_HAS_CELLS)):
         return 0, 0
     cells = list(await connection.execute_fetchall(_CELLS))
@@ -283,7 +255,6 @@ async def _cells_by_id(connection: Connection) -> tuple[int, int]:
 async def _renamed_from(
     connection: Connection, owners: Mapping[Field, Mapping[str, set[str]]]
 ) -> dict[Field, dict[str, set[str]]]:
-    """The names things were renamed or merged away from, each with the one thing carrying it."""
     alive = {
         found: {key for ids in names.values() for key in ids} for found, names in owners.items()
     }
@@ -300,7 +271,6 @@ async def _renamed_from(
             continue
         if isinstance(before, str) and before.strip():
             followed.setdefault(found, {}).setdefault(_folded(before), set()).add(str(row["id"]))
-    # A thing merged away points a filter naming it at the thing that took it in.
     for row in await connection.execute_fetchall(_MERGES):
         found = _RENAMED_KIND[str(row["kind"])]
         name = str(row["before"]).strip()
@@ -318,7 +288,6 @@ def _named(found: Field, value: str, owners: Owners, renamed: Owners) -> bool:
 
 
 async def _refusals_respelled(connection: Connection) -> tuple[int, int]:
-    """Every saved Theater cell and saved filter holding an old refusal, respelled; each logged."""
     cells: list[Any] = []
     if list(await connection.execute_fetchall(_HAS_CELLS)):
         cells = [row for row in await connection.execute_fetchall(_CELLS) if ':"-' in row["source"]]
@@ -388,7 +357,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _client_and_opens(connection: Connection) -> None:
-    # Each column only where it is missing: a new library made them in the table above.
     for column, statement in _ADD_CLIENT:
         if not await column_exists(connection, "search_events", column):
             await connection.execute(statement)
@@ -406,7 +374,6 @@ async def _opens_wall(connection: Connection) -> None:
     await connection.execute(_ONE_OPENS_WALL)
 
 
-# The record of renames belongs to a slice this component must not require, so it is asked for.
 register_schema_initializer(
     COMPONENT,
     VERSION,

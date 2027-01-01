@@ -1,12 +1,3 @@
-/*
- * The layout arithmetic.
- *
- * Worth testing here rather than in a browser for a reason that is not just convenience: the test
- * environment has no layout engine at all, so a browser-based test of this would be measuring
- * nothing. These are pure numbers in and pure numbers out, which is the whole reason the algorithm
- * was written as a function rather than as something the component works out while rendering.
- */
-
 import { describe, expect, test } from 'vitest';
 import {
 	aspectOf,
@@ -32,8 +23,6 @@ describe('rows are justified', () => {
 		const items = Array.from({ length: 12 }, (_, index) => item(`a${index}`, 1600, 900));
 		const rows = justify(items, OPTIONS);
 
-		// Every row but the last is complete, and a complete row fills the width to the pixel. A
-		// row that is a few pixels short reads as a wobbling right-hand margin down the page.
 		for (const row of rows.slice(0, -1)) {
 			const used =
 				row.tiles.reduce((total, tile) => total + tile.width, 0) +
@@ -57,8 +46,6 @@ describe('rows are justified', () => {
 	});
 
 	test('proportions survive the layout, which is the point of it', () => {
-		// A vertical phone video and a wide screenshot, side by side. Neither is cropped and
-		// neither is padded: the widths differ instead.
 		const rows = justify([item('portrait', 1080, 1920), item('landscape', 1920, 1080)], {
 			...OPTIONS,
 			containerWidth: 2000
@@ -71,9 +58,6 @@ describe('rows are justified', () => {
 	});
 
 	test('the last row keeps its natural size instead of being stretched across the screen', () => {
-		// Thirteen identical items: twelve fill rows, one is left over. Stretching it would blow a
-		// single thumbnail up to the full width of the window, three times the size of everything
-		// above it, for no reason except that it was last.
 		const items = Array.from({ length: 13 }, (_, index) => item(`a${index}`, 1600, 900));
 		const rows = justify(items, OPTIONS);
 		const last = rows[rows.length - 1];
@@ -112,8 +96,6 @@ describe('an item nobody has measured yet', () => {
 	});
 
 	test('an absurd shape is clamped so it cannot squash a whole row', () => {
-		// One broken file reporting 10000x1 would otherwise take a row to itself and reduce it to a
-		// couple of pixels tall.
 		const aspect = aspectOf(item('broken', 10_000, 1));
 		expect(aspect).toBeLessThanOrEqual(5);
 
@@ -138,30 +120,15 @@ describe('row height follows the window', () => {
 	});
 });
 
-/*
- * No virtual window: a page is a couple of screenfuls (a bounded, small number of tiles), so
- * every row of it is in the document and the browser is left to scroll them. Paging by whole rows
- * is tested in `paging.test.ts`.
- */
-
 describe('how tall a row of tiles should be', () => {
-	/*
-	 * The rule the size slider MEANS, in one place.
-	 *
-	 * A constant row height on one screen would make the notch move Browse and do nothing there,
-	 * and that screen's rows the same height on a phone as on a 32-inch monitor, because the
-	 * window's own answer would not be asked for either. Two screens, one question, one answer.
-	 */
 	test('is the notch somebody chose, wherever they chose it', () => {
 		expect(targetRowHeight(260, 1600)).toBe(260);
-		// ...and the window has no say once a notch is chosen, which is the whole point of choosing.
 		expect(targetRowHeight(260, 360)).toBe(260);
 	});
 
 	test('is the window own answer while nobody has chosen', () => {
 		expect(targetRowHeight(null, 1600)).toBe(heightForWidth(1600));
 		expect(targetRowHeight(null, 360)).toBe(heightForWidth(360));
-		// Not a constant: the two ends of the ladder have to differ, or "responsive" means nothing.
 		expect(targetRowHeight(null, 1600)).not.toBe(targetRowHeight(null, 360));
 	});
 });
@@ -175,7 +142,6 @@ describe('a captioned wall keeps a line under every row', () => {
 	test('places each row below the one above, its line included', () => {
 		const wall = wallOf(two, 8, CAPTION_HEIGHT);
 		expect(wall.tiles[1].y).toBe(100 + CAPTION_HEIGHT + 8);
-		// The last row's line is inside the wall, so nothing below it is drawn over it.
 		expect(wall.height).toBe(100 + 90 + 2 * CAPTION_HEIGHT + 8);
 	});
 
@@ -187,7 +153,6 @@ describe('a captioned wall keeps a line under every row', () => {
 	test('divides a screen into whole rows with their lines, and answers the tiles alone', () => {
 		const tiles = snapRowHeight(180, 800, 8, CAPTION_HEIGHT);
 		const rows = rowsThatFit(800, tiles + CAPTION_HEIGHT, 8);
-		// Whole rows, lines and gutters fill the space with less than a row's worth left over.
 		const used = rows * (tiles + CAPTION_HEIGHT) + (rows - 1) * 8;
 		expect(used).toBeLessThanOrEqual(800);
 		expect(800 - used).toBeLessThan(rows + 1);

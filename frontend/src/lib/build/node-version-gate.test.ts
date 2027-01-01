@@ -1,8 +1,3 @@
-/**
- * The unit tests run on the Node.js version `.nvmrc` pins, or say why not and stop
- * (`scripts/lib/node-version.js`, asked by `scripts/unit_on_pinned_node.js` before any test).
- */
-
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -21,7 +16,6 @@ describe('the Node.js a unit run is on', () => {
 		const { refusal, warning } = nodeVerdict({ running, pinned, env: {} });
 
 		expect(warning).toBeUndefined();
-		// Which version this is, which is wanted, how to get it, and the way past.
 		expect(refusal).toContain(`Node.js ${running.slice(1)}`);
 		expect(refusal).toContain('nvm use 22.24.0');
 		expect(refusal).toContain(`${ANYWAY}=1`);

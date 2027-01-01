@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an admin's Hidden holds back from the presses on a page of App History, found from what is
-held back and never by asking the vault of every act: a press's stored totals less these are the
-line the walk of its acts gives, so a line costs the acts held back from it and not the press.
-"""
 
 from __future__ import annotations
 
@@ -24,8 +20,6 @@ from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
-# A file with no row of an admin's has no place, and those are kept: held as one that went would be.
-# While a filing of theirs may have one still to reach, Hidden is not walked at all (`files_to_walk`).
 _IN_NO_PLACE = splice(
     """SELECT p.asset_id AS id FROM placeless_assets p
    WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
@@ -48,7 +42,6 @@ hidden_assets AS MATERIALIZED (
     IN_NO_PLACE=_IN_NO_PLACE,
 )
 
-# The things but files an admin's Hidden holds, and whether a folder is in it.
 _HIDDEN_THINGS = splice(
     """
 hidden_named AS MATERIALIZED (
@@ -81,14 +74,6 @@ folders_held AS MATERIALIZED (SELECT 1 AS held WHERE :reveal = 0 AND {{ANY_HELD}
     KEPT=said_in_hidden(),
 )
 
-# What an admin's Hidden holds: files in it, with no row of theirs, or held by it as they went, and
-# people, tags, collections, Sites, Photo Sets, songs and folders in it, or held by it as they went
-# (`gone_from_hidden`). `held_back` is every act
-# that names one of these as a subject or as its object, or did before a merge (`merged_lines`), and, while a folder is in it, every act
-# that says one by its path alone (`held_places.UNPLACED_HELD`): a superset of the acts the vault
-# fails, so whoever reads it asks the vault again of what it holds and of nothing else. The objects
-# are sought by name: where most acts were done with nothing, the statistics say a scan is as good.
-# `actors` steps the index by its first column, so a queue's acts are sought and never scanned.
 _UNPLACED = splice(
     """actors AS (
   SELECT (SELECT MIN(actor_id) FROM workbench_decisions) AS id FROM folders_held
@@ -111,7 +96,6 @@ unplaced AS (
 )""",
     PATH_QUEUES=PATH_QUEUES,
 )
-# The acts named by path alone, and those of a file with no row, whichever read asks.
 _BY_NO_ROW = splice(
     """SELECT s.decision_id AS id, 1 AS file FROM hidden_assets h
      CROSS JOIN workbench_decision_subjects s ON s.kind = 'asset' AND s.subject_id = h.id
@@ -151,8 +135,6 @@ held_back AS MATERIALIZED (
     BY_NO_ROW=_BY_NO_ROW,
 )
 
-# The presses with an act done with or about one of the things `{{THINGS}}` holds, and of those the ones
-# every act of which is (`off`), told from two sums.
 _NAMED_IN = """named_in AS MATERIALIZED (
   SELECT 0 AS about, h.kind AS kind, h.id AS id, o.press_id AS press_id, o.acts AS acts
     FROM {{THINGS}} h
@@ -172,8 +154,6 @@ off AS MATERIALIZED (
    WHERE n.done_with >= w.acts OR n.named >= w.acts
 )"""
 
-# The same but for the files counted in by press (`history_held_presses`), the hidden things found
-# in the presses' own totals: an act is sought only of a press partly theirs.
 HELD_BACK_UNCOUNTED = splice(
     """
 hidden_assets AS MATERIALIZED (
@@ -206,8 +186,6 @@ held_back AS MATERIALIZED (
     BY_NO_ROW=_BY_NO_ROW,
 )
 
-# The presses a guest may not be told of whole for something but a file: what their Hidden holds by
-# name or by path, and the collections of other guests.
 PRESSES_NAMED = splice(
     """
 {{HIDDEN_THINGS}},
@@ -233,12 +211,8 @@ presses_named AS MATERIALIZED (
     NAMED_IN=splice(_NAMED_IN, THINGS="kept_from_guest"),
 )
 
-# Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: it names a
-# thing held as it went, or was done with a file in Hidden, or is about one where it is no press on
-# many files, which one file in sight is enough to show (`NOTHING_HIDDEN`). Any other is asked.
 HELD_SURELY = "(h.file = 2 OR (h.file = 1 AND d.touched IS NULL))"
 
-# Whether the file `{{FILE}}` is one `hidden_assets` holds, asked of that file alone.
 _FILE_HELD = """(NOT EXISTS (SELECT 1 FROM viewer_assets v
                     WHERE v.user_id = :viewer AND v.asset_id = {{FILE}}
                       AND (:reveal = 1 OR v.concealed = 0))
@@ -250,7 +224,6 @@ def _file_held(file: str) -> str:
 
 
 def _held(kind: str, thing: str) -> str:
-    """Whether a named thing may be one the vault holds, a folder no longer there included."""
     return splice(
         """CASE {{KIND}} WHEN 'asset' THEN {{FILE_HELD}}
        ELSE {{KIND}} || ':' || {{THING}} IN (SELECT kind || ':' || id FROM hidden_named)
@@ -262,10 +235,6 @@ def _held(kind: str, thing: str) -> str:
     )
 
 
-# The presses whose closing `t` the vault may fail, asked of each closing: with more files in Hidden
-# than presses, a walk of the closings costs less than one of the acts `held_back` finds. A closing
-# not here passes: it names one file at most, nothing it names is held, and nothing its press was
-# done with is. Read from indexes alone, so no act's row is read for a press in sight.
 _MAYBE_HELD = """
 {{HIDDEN_THINGS}},
 maybe_held AS MATERIALIZED (
@@ -287,7 +256,6 @@ maybe_held AS MATERIALIZED (
 
 
 def maybe_held(kept: str) -> str:
-    """`maybe_held` and what it reads, of the closings `t` the narrowing `kept` keeps."""
     return splice(
         _MAYBE_HELD,
         HIDDEN_THINGS=_HIDDEN_THINGS,
@@ -299,8 +267,6 @@ def maybe_held(kept: str) -> str:
     )
 
 
-# False only for an act the vault fails for certain, by a file in Hidden it is about: most of what a
-# large Hidden holds, told apart before the vault is asked.
 FILES_ALLOW = """(NOT EXISTS (SELECT 1 FROM workbench_decision_subjects f
                     CROSS JOIN viewer_assets fv
                        ON fv.user_id = :viewer AND fv.asset_id = f.subject_id AND fv.concealed = 1
@@ -310,10 +276,6 @@ FILES_ALLOW = """(NOT EXISTS (SELECT 1 FROM workbench_decision_subjects f
 _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
 
 
-# The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
-# per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
-# names that are in this admin's Hidden, which no line lists even where an act naming them is shown
-# (3), found from the acts that name them, all of which are in `near`. Part 0 carries its acts' ids.
 def _withheld_by(near: str) -> str:
     return splice(
         """
@@ -361,7 +323,6 @@ SELECT DISTINCT 3, n.press_id, 'asset', s.subject_id, 0, 0, 0,
     )
 
 
-# The acts held back near these presses, found from what is held back.
 _WITHHELD = _withheld_by(
     splice(
         """{{HELD_BACK}},
@@ -374,14 +335,11 @@ near AS MATERIALIZED (
         HELD_SURELY=HELD_SURELY,
     )
 )
-# The same acts as the page's own read found them, so what is held back is sought once a page.
 _WITHHELD_NEAR = _withheld_by("""near AS MATERIALIZED (
   SELECT d.id AS id, d.press_id AS press_id, json_extract(e.value, '$[1]') AS surely
     FROM json_each(:near) e CROSS JOIN workbench_decisions d ON d.id = json_extract(e.value, '$[0]')
    WHERE d.press_id IN (SELECT press_id FROM lines)
 )""")
-# The same acts, each act of these presses asked: a press on many files with one of them held is
-# among them though the vault passes it, since no line lists that file.
 _WITHHELD_AMONG = _withheld_by(
     splice(
         """near AS MATERIALIZED (
@@ -398,8 +356,6 @@ _WITHHELD_AMONG = _withheld_by(
     )
 )
 
-# An act of the presses asked about that this admin is told of: one not among those held back from
-# them (`:held`, a JSON list), so what follows asks nothing of the vault again.
 _TOLD = "AND d.id NOT IN (SELECT value FROM json_each(:held))"
 
 _WANTED = """
@@ -410,8 +366,6 @@ WITH wanted AS (
     FROM json_each(:wanted)
 )"""
 
-# A thing done with whose largest name a held act carried: whether an act this admin is told of
-# carries it too, which ends at the first one found; else the largest such name.
 _OBJECT_NAMES = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
@@ -428,8 +382,6 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
     TOLD=_TOLD,
 )
 
-# A thing about whose newest moment or largest name a held act carried: whether an act this admin is
-# told of carries it too (the moment a seek on the press, the name ending at the first one found).
 _SUBJECTS_KEPT = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
@@ -450,9 +402,6 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
     TOLD=_TOLD,
 )
 
-# A thing about whose newest act was held, or whose newest moment or largest name no act left
-# carries: summed again from the acts of its press
-# this admin is told of, read from the thing's side, so it costs the acts naming that one thing.
 _SUBJECTS_AGAIN = splice(
     """{{WANTED}}
 SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS name,
@@ -467,8 +416,6 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS 
     TOLD=_TOLD,
 )
 
-# The things of these presses summed again from the acts this admin is told of, each press walked
-# once: done with (part 0) and about (1).
 _AGAIN_BY_PRESS = splice(
     """
 SELECT 0 AS part, d.press_id AS press_id, d.object_kind AS kind, d.object_id AS thing,
@@ -496,8 +443,6 @@ Key = tuple[str, str]
 
 @dataclass(frozen=True, slots=True)
 class Subject:
-    """A thing a press was about as this admin is told of it: its acts, newest act and name."""
-
     acts: int
     at: int
     latest: str
@@ -506,9 +451,6 @@ class Subject:
 
 @dataclass(slots=True)
 class Withheld:
-    """What the vault holds back from one press: totals to take off, and every thing done with or
-    about whose stored row is no longer this admin's (None where none of it is left)."""
-
     acts: int = 0
     untold: int = 0
     standing: int = 0
@@ -517,20 +459,16 @@ class Withheld:
 
 
 def _larger(held: Any, kept: Any) -> bool:
-    """Whether a held act's largest value may have been the stored one (MAX ignores NULL)."""
     return held is not None and kept is not None and bool(held >= kept)
 
 
 @dataclass(slots=True)
 class _Asks:
-    """What the stored rows alone cannot settle: names, moments and things to read again."""
-
     names: list[list[object]] = field(default_factory=list)
     kept: list[list[object]] = field(default_factory=list)
     again: list[list[object]] = field(default_factory=list)
 
 
-#: About how many acts asked of the vault cost what finding the acts of one file in Hidden does.
 ACTS_A_FILE = 4
 
 _FILES_IN_HIDDEN = """
@@ -541,8 +479,6 @@ SELECT EXISTS (SELECT 1 FROM visibility_filing WHERE user_id = :viewer) AS filin
 
 
 async def files_to_walk(database: Database, values: Mapping[str, object]) -> int | None:
-    """How many files a walk of what this admin's Hidden holds starts from, or None where it would
-    miss some: a file a filing of theirs has yet to reach has no row, and is held."""
     (found,) = await database.fetch_all(_FILES_IN_HIDDEN, values)
     return None if found["filing"] else int(found["files"])
 
@@ -550,7 +486,6 @@ async def files_to_walk(database: Database, values: Mapping[str, object]) -> int
 async def acts_withheld(
     database: Database, values: Mapping[str, object], presses: Sequence[str], near: str
 ) -> Sequence[Row]:
-    """What the acts `near` names come to for each of `presses`: see `_withheld_by`."""
     bound = {**values, "presses": json.dumps(list(presses)), "near": near}
     return await database.fetch_all(_WITHHELD_NEAR, bound)
 
@@ -563,10 +498,6 @@ async def withheld(
     *,
     acts: int = 0,
 ) -> dict[str, Withheld]:
-    """What the vault holds back from each of `presses` for the admin `values` binds, by press.
-    `acts` is how many acts they hold: asked one by one where that costs less than a walk of Hidden.
-    `near` is every act held back from them where a read has found those: a JSON list, each its id
-    and whether that is certain (`HELD_SURELY`)."""
     if near == "[]":
         return {}
     if near is not None:
@@ -607,14 +538,12 @@ async def withheld(
             if not row["kept"]
         ]
     await _summed_again(database, told, asks.again, found)
-    # A file in Hidden is listed by no line, whatever else names it.
     for press, key in unlisted:
         found[press].subjects[key] = None
     return found
 
 
 def _object_held(one: Withheld, row: Row, asks: _Asks) -> None:
-    """A thing done with by held acts: what is left of it, and whether its name is to be asked."""
     key = (str(row["kind"]), str(row["thing"]))
     left = int(row["kept_acts"]) - int(row["acts"])
     one.objects[key] = (left, row["kept_name"]) if left > 0 else None
@@ -623,7 +552,6 @@ def _object_held(one: Withheld, row: Row, asks: _Asks) -> None:
 
 
 def _subject_held(one: Withheld, row: Row, asks: _Asks) -> None:
-    """A thing about held acts: what is left of it, and what of its stored row is to be asked."""
     press, key = str(row["press_id"]), (str(row["kind"]), str(row["thing"]))
     left = int(row["kept_acts"]) - int(row["acts"])
     if left <= 0:
@@ -641,15 +569,12 @@ def _subject_held(one: Withheld, row: Row, asks: _Asks) -> None:
         asks.kept.append([press, *key, name, at])
 
 
-#: The acts of a press read in the time one of its things is sought by the acts naming it.
 ACTS_A_THING = 100
 
 
 async def _walked_again(
     database: Database, held: str, asks: _Asks, found: dict[str, Withheld]
 ) -> None:
-    """The things asked about of each press that costs less walked once than sought thing by thing,
-    read again and taken off what is still to be asked."""
     wanted = {(str(one[0]), str(one[1]), str(one[2])) for one in (*asks.kept, *asks.again)}
     named = {(str(one[0]), str(one[1]), str(one[2])) for one in asks.names}
     things = Counter(one[0] for one in (*wanted, *named))
@@ -674,7 +599,6 @@ async def _walked_again(
 
 
 def _name_left(one: Withheld, key: Key, row: Row) -> None:
-    # Asked only of a thing with acts left.
     left = cast(tuple[int, str | None], one.objects[key])
     one.objects[key] = (left[0], None if row["name"] is None else str(row["name"]))
 

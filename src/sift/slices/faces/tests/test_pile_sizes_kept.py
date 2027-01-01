@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The groups waiting, kept per user by status and by size, equal the same rows worked out fresh
-from the stored counts after every kind of write, and the walls read off them answer as the
-reads over the stored counts do, for an admin, an admin whose vault holds a file back, and a
-guest."""
 
 from __future__ import annotations
 
@@ -21,7 +17,7 @@ from sift.slices.faces.schema_weak import RECOGNIZER
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -36,7 +32,6 @@ pytestmark = pytest.mark.integration
 _KEPT_SEEN = "SELECT user_id, pile_id, status, open, shut, weak FROM face_pile_seen"
 _KEPT_SIZES = "SELECT user_id, status, revealed, seen, piles FROM face_pile_sizes"
 
-#: The tables put back as version 59 left them: no mark, and none of what reads it.
 _BACK_TO_59 = (
     "DROP TRIGGER face_pile_seen_weak",
     "DROP TRIGGER face_pile_count_added",
@@ -47,7 +42,6 @@ _BACK_TO_59 = (
     "ALTER TABLE face_piles DROP COLUMN mostly_weak",
 )
 
-#: The bounds the review list reads its walls by: everything, over the floor, under it.
 _BOUNDS = ((1, 0), (3, 0), (1, 2), (2, 4))
 
 
@@ -56,7 +50,6 @@ async def _rows(database: Database, sql: str) -> list[tuple[object, ...]]:
 
 
 async def _agree(service: FaceService, database: Database, viewers: list[Viewer]) -> None:
-    """Kept equals fresh, and each wall read off the kept rows equals the read it replaces."""
     assert await _rows(database, _KEPT_SEEN) == await _rows(database, SEEN_NOW)
     assert await _rows(database, _KEPT_SIZES) == await _rows(database, SIZES_NOW)
     access = service._repository
@@ -71,7 +64,6 @@ async def _agree(service: FaceService, database: Database, viewers: list[Viewer]
                         viewer, status, limit=2, offset=offset, floor=floor, ceiling=ceiling
                     )
                     if not fresh[0]:
-                        # The old read's total rides on its rows, so a page past the end says 0.
                         fresh = (
                             fresh[0],
                             await access.waiting_pile_count(
@@ -105,7 +97,6 @@ async def test_the_kept_walls_follow_every_write(
             await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), faces, settings)
         )
     await _agree(service, temp_db, viewers)
-    # A face named, a face moved to another group, a group set aside and back, a group gone.
     ada = await make_person(temp_db, "Ada Lovelace")
     await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE id = ?", (ada, made[1][1][0]))
     await _agree(service, temp_db, viewers)
@@ -118,7 +109,6 @@ async def test_the_kept_walls_follow_every_write(
     await temp_db.execute("UPDATE face_piles SET status = 'open' WHERE id = ?", (made[3][0],))
     await temp_db.execute("DELETE FROM face_piles WHERE id = ?", (made[2][0],))
     await _agree(service, temp_db, viewers)
-    # The vault holding the file back from the admin.
     statement, parameters = hidden_row("asset", clip.asset.id, admin.id)
     await temp_db.execute(statement, parameters)
     await _agree(service, temp_db, viewers)
@@ -127,7 +117,6 @@ async def test_the_kept_walls_follow_every_write(
 
 
 async def _of(temp_db: Database, pile_id: str, *, strength: float, recognizer: str) -> None:
-    """The recognizer's answers to a group's faces, `strength` long, from `recognizer`."""
     await temp_db.execute(
         "UPDATE face_piles SET recognizer = ?, size ="
         " (SELECT COUNT(*) FROM face_tracks WHERE pile_id = face_piles.id) WHERE id = ?",
@@ -148,8 +137,6 @@ async def test_the_groups_that_are_mostly_not_faces_come_last(
     settings: Settings,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Last on every wall and at the same place by either read, still there and still counted; a
-    small group, one of another model and one never measured keep their places."""
     guest = await create_user(temp_db, Role.GUEST)
     sizes = {"weak": 14, "weaker": 12, "faces": 11, "unmeasured": 10, "other": 10, "small": 9}
     made = {
@@ -176,7 +163,6 @@ async def test_the_groups_that_are_mostly_not_faces_come_last(
     assert await _rows(temp_db, _KEPT_SEEN) == await _rows(temp_db, SEEN_NOW)
     await _agree(service, temp_db, [admin, guest])
 
-    # Named down to too few faces to say, it is one of the others again.
     ada = await make_person(temp_db, "Ada Lovelace")
     for track in made["weaker"][1][:4]:
         await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE id = ?", (ada, track))
@@ -223,8 +209,6 @@ async def test_a_trigger_dropped_is_put_back_and_the_rows_worked_out_again(
 async def test_a_page_of_groups_and_its_total_cost_the_same_however_many_groups_wait(
     service: FaceService, temp_db: Database
 ) -> None:
-    """The page walks the kept rows' index from the top and stops at its last row; the total sums
-    one row per size. Neither reads every group."""
     bound: dict[str, object] = {
         "viewer": "u",
         "reveal": 1,

@@ -2,13 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * The swap's steps as the Manifest against the real server: the host's Start with its picks
- * weighed into groups, the guest's offer with a tick per group and the after number, and the
- * transfer with the file crossing now. The sessions and the weigh are SERVED: a swap needs a
- * second Sift, and this is about what the screens draw and send.
- */
-
 function group(over: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
 		key: 'person:0',
@@ -127,7 +120,6 @@ test.describe('the swap as the Manifest', () => {
 			],
 			learns: { people: 1, aliases: 0, sites: 1, usernames: 6, faces: 14 }
 		});
-		// A person of this run's own to pick: the seed holds none.
 		const me = await (await page.request.get('/api/auth/me')).json();
 		const name = `e2e-swap-${Date.now()}`;
 		const made = await page.request.post('/api/people', {
@@ -139,7 +131,6 @@ test.describe('the swap as the Manifest', () => {
 		await page.getByRole('button', { name: 'Choose People' }).click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByRole('searchbox').fill(name);
-		// The picker's choices are pressable rows in its list.
 		await sheet.getByRole('list').getByRole('button', { name }).click();
 		await sheet.getByRole('button', { name: /^Add$/ }).click();
 		const list = page.getByRole('list', { name: 'What you are offering' });
@@ -297,7 +288,6 @@ test('a thousand picked files fold to a few chips, and more are shown a step at 
 	const chips = drawer.getByRole('button', { name: /^Remove clip-/ });
 	await expect(chips).toHaveCount(5);
 	await expect(drawer.getByText('5 of 1,000')).toBeVisible();
-	// The way to start it is in reach without scrolling past a thousand chips.
 	await expect(drawer.getByRole('tablist', { name: 'Send or receive' })).toBeInViewport();
 
 	await drawer.getByRole('button', { name: 'Show 5 more' }).click();

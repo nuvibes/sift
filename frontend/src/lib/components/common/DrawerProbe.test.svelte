@@ -7,7 +7,6 @@
 		beside?: boolean;
 		side?: DrawerSide;
 		onclose?: () => void;
-		/** A question opened from inside the sheet. */
 		asking?: boolean;
 	}
 

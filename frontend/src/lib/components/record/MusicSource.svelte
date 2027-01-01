@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * Where a file's song name came from, under its Music field: a Site's page, AcoustID, or
-	 * another file sharing the song (a link, or "another file" where this account may not see it).
-	 * A typed name draws nothing. Only a shared name can be undone: it is Sift's guess, and the
-	 * undo is the History line's own.
-	 */
 	import Button from '$lib/components/common/Button.svelte';
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import type { MusicFrom } from '$lib/player/music';

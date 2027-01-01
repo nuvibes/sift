@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A panel that reports a pager over as many rows as the test names, and nothing else: the
-	   `OnPaging` contract alone, so the route's half can be tested without a real queue. */
 	import { onDestroy } from 'svelte';
 
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';

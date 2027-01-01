@@ -1,12 +1,4 @@
 <script lang="ts">
-	/*
-	 * The host's token, to send to the other person, and the one sentence that goes beside it.
-	 *
-	 * The sentence is the SERVER's, drawn as it arrives: it is the one promise this screen makes
-	 * about what the token gives away, and it is pinned word for word where the token is made, so
-	 * the two cannot come to say different things. The token is text to copy (there is no picture
-	 * of it) because it travels over whatever the two people already talk on.
-	 */
 	import { Button, Empty, Panel } from '$lib/components/common';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -14,19 +6,14 @@
 
 	interface Props {
 		token: string;
-		/** The sentence the server sends with the token, word for word. */
 		sentence: string;
-		/** When the token stops working. */
 		expires?: number | null;
-		/** When the swap started, for how long it has waited. */
 		since?: number | null;
-		/** A line of what is known about them, once anything is. */
 		known?: string | null;
 	}
 
 	let { token, sentence, expires = null, since = null, known = null }: Props = $props();
 
-	/* A clock of this screen's own for the two times; nothing is asked of the server. */
 	let now = $state(Date.now() / 1000);
 	$effect(() => {
 		const timer = setInterval(() => (now = Date.now() / 1000), 1000);
@@ -63,7 +50,6 @@
 		margin: 0;
 	}
 
-	/* The token takes the room; Copy keeps its own width beside it. */
 	.box {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -71,8 +57,6 @@
 		gap: var(--space-3);
 	}
 
-	/* The token wraps anywhere: it is one word of about a hundred and twenty letters, and a box that
-	   refused to break it would push the Copy button off the side of a narrow window. */
 	.token {
 		margin: 0;
 		font: var(--text-data);

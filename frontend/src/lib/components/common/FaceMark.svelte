@@ -1,7 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts" module>
-	/* WHY NOT BITS-UI: the library has no mark, and there is nothing for it to have. This is a glyph
-	with a tooltip, with no focus or state. */
+	/* WHY NOT BITS-UI: the library has no mark, and there is nothing for it to have. */
 	import type { DesignEntry } from '$lib/design/entry';
 
 	export const design = {
@@ -14,20 +13,16 @@
 </script>
 
 <script lang="ts">
-	/* A face's one mark, the question, in the accent's text role. A named face wears none. */
 	import Icon from '$lib/components/Icon.svelte';
 	import Hint from './Hint.svelte';
 
 	interface Props {
-		/** `small` beside a name, `medium` on a card at the selection tick's size. */
 		size?: 'small' | 'medium';
-		/** Left out of what is read where the thing it sits on already says it. */
 		decorative?: boolean;
 	}
 
 	let { size = 'medium', decorative = false }: Props = $props();
 
-	/* The words every faces screen uses for the state. */
 	const WORDS = 'Needs your input';
 </script>
 
@@ -38,7 +33,6 @@
 </Hint>
 
 <style>
-	/* The glyph and a half-step round it; it takes the pointer back for its tooltip. */
 	.face-mark {
 		display: inline-grid;
 		place-items: center;

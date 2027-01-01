@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Picture preparation that has moved into a step process stays out of the backend's process.
-
-A job's cropping, fitting and aligning in the backend shares the interpreter's lock with every
-request being answered. Once a function has moved into a preparation step (`kernel.ml.steps`),
-it is named in `MOVED`, and its module in `STEP_MODULES`: the modules only a step process
-imports. Three rules hold them there:
-
-1. a moved function is called only from a step module;
-2. a moved function is defined in a step module;
-3. no other module of the application imports a step module (the backend names a step by a
-   string, `Step(module, function)`, which imports nothing).
-
-Tests are exempt: they run steps in their own process on purpose.
-"""
 
 from __future__ import annotations
 
@@ -26,7 +12,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: Each moved function, as `package.module.function`.
 MOVED: frozenset[str] = frozenset(
     {
         "sift.slices.watermarks.read.apply_tables",
@@ -60,7 +45,6 @@ MOVED: frozenset[str] = frozenset(
     }
 )
 
-#: Each module only a step process imports, as `package.module`.
 STEP_MODULES: frozenset[str] = frozenset(
     {
         "sift.slices.watermarks.prepare",
@@ -91,7 +75,6 @@ def production_files() -> list[Path]:
 
 
 def _names(tree: ast.AST, module: str) -> dict[str, str]:
-    """What each local name stands for, as a dotted name, from this source's imports."""
     names: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -112,7 +95,6 @@ def _names(tree: ast.AST, module: str) -> dict[str, str]:
 
 
 def _dotted(node: ast.expr, names: dict[str, str], module: str) -> str | None:
-    """The dotted name an expression like `read.stretch` or `stretch` stands for, or None."""
     attributes: list[str] = []
     while isinstance(node, ast.Attribute):
         attributes.append(node.attr)
@@ -124,7 +106,6 @@ def _dotted(node: ast.expr, names: dict[str, str], module: str) -> str | None:
 
 
 def calls_of_moved(source: str, module: str, moved: frozenset[str]) -> list[str]:
-    """Each call in this source of a moved function, by line."""
     tree = ast.parse(source)
     names = _names(tree, module)
     found: list[str] = []
@@ -137,7 +118,6 @@ def calls_of_moved(source: str, module: str, moved: frozenset[str]) -> list[str]
 
 
 def imports_of_step_modules(source: str, module: str, step_modules: frozenset[str]) -> list[str]:
-    """Each import in this source that reaches a step module."""
     tree = ast.parse(source)
     found: list[str] = []
     for name in set(_names(tree, module).values()):
@@ -187,8 +167,6 @@ def test_every_name_on_the_lists_exists_and_each_moved_function_lives_in_a_step_
         }
         assert function in defined, f"{name} is not defined in {module}"
 
-
-# --- the rule's own checks ------------------------------------------------------------------------
 
 _PLANTED = frozenset({"sift.slices.thing.prepare.fit"})
 _STEPS = frozenset({"sift.slices.thing.prepare"})

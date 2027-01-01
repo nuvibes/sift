@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A name on a file that a pass put there, not a face on the file, carries its origin's glyph in
- * the People chip and says the origin in the chip's name; a name a person or a face gave draws as
- * before.
- */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import FileBandRows from './FileBandRows.svelte';
@@ -11,7 +6,6 @@ import { FileBand } from './file-band.svelte';
 import { nameOrigin } from '$lib/people/origin';
 import { noServerAt } from '../../test-setup';
 
-/* The settings the shell reads on its own: nothing here is about them. */
 noServerAt('/api/settings/interface');
 
 let shown: ReturnType<typeof mount> | null = null;

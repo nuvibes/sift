@@ -1,38 +1,3 @@
-// Every primitive declares itself, no two claim one role, and the gallery draws each one by name.
-//
-// ## What this holds
-//
-// The primitives folder is the design system. Each primitive carries ONE typed declaration in its
-// own module script (`$lib/design/entry`): its name, where it sits, what it is for, what it is
-// built on, and which looks it has. The gallery reads the declarations to draw its index and each
-// section's header, so there is no second list to keep in step with the folder and the barrel. This
-// gate is what makes the declaration a rule rather than a habit:
-//
-//   1. Every `.svelte` under `lib/components/common/` (not a test, not a harness) declares itself,
-//      and the declaration is well-formed: a category from the list, a role that is a sentence, a
-//      basis in the one spelling.
-//   2. No two primitives claim the same ROLE. A second component with the same purpose is the
-//      first one written twice, and this is the only place in the tree that can say so before the
-//      copy has callers. (The hand-rolled ratchet counts copies OUTSIDE the primitives; this is the
-//      copy inside them.)
-//   3. The basis agrees with the file. `bits-ui:Name` is refused unless the file imports that name
-//      from the library, and a file importing the library must say so in its basis, so the
-//      declaration cannot describe a component that is built differently.
-//   4. The barrel exports every declared primitive.
-//   5. The gallery draws every declared primitive BY NAME (a `<Specimen of="Name">`) unless the
-//      file says `NOT ON THE GALLERY:` with a reason (a host that renders nothing; a singleton the
-//      layout already draws). Reachability through some other component's import is not enough:
-//      a primitive drawn only inside something else has no section, no header and no states of
-//      its own on the page.
-//
-// Every one of these is a hard ban: the count is zero on all five, and a ratchet at zero is a ban
-// with an extra file.
-//
-// ## Why the spelling of a basis is imported rather than copied
-//
-// `BASIS_PART` and `CATEGORIES` are read from `$lib/design/entry.ts` itself. Node strips the types
-// on the way in, so the gate and the type system hold one regex and one list, and cannot disagree.
-
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -44,19 +9,11 @@ const PRIMITIVES = join(SOURCE, 'lib', 'components', 'common');
 const BARREL = join(PRIMITIVES, 'index.ts');
 const GALLERY = join(SOURCE, 'routes', 'design', '+page.svelte');
 
-/** The written judgement for a primitive the gallery is not asked to draw. Same spelling as `check_bits_first.js`. */
 const DRAWS_NOTHING = 'NOT ON THE GALLERY:';
-/** Test-only harnesses and probes. Not interface. */
 const HARNESS = /(Harness|Probe)\.svelte$|\.test\.svelte$/;
 
-/** The declaration, as text. Only the literal is read; the types around it are Svelte's business. */
 const DECLARATION = /export const design = (\{[\s\S]*?\}) satisfies DesignEntry;/;
 
-/**
- * The literal, evaluated. It is a plain object of strings and string arrays written by hand in this
- * repository, read at build time, and `svelte-check` has already typed it, so evaluating it is
- * reading it. Anything that is not that shape is a complaint below, not a crash.
- */
 function parseDeclaration(literal) {
 	return new Function(`return (${literal});`)();
 }
@@ -112,7 +69,6 @@ for (const path of await everySvelteFile(PRIMITIVES)) {
 		}
 	}
 
-	// The basis against the file's imports, read from the code rather than from prose.
 	const code = withoutComments(source);
 	const imported = new Set(
 		[...code.matchAll(/import\s*\{([^}]+)\}\s*from\s*'bits-ui'/g)].flatMap((one) =>
@@ -132,7 +88,6 @@ for (const path of await everySvelteFile(PRIMITIVES)) {
 			);
 		}
 	}
-	// Portal and the utilities are plumbing, not what a component is built on.
 	const built = [...imported].filter(
 		(name) => !['Portal', 'BitsConfig', 'IsUsingKeyboard'].includes(name)
 	);
@@ -145,7 +100,6 @@ for (const path of await everySvelteFile(PRIMITIVES)) {
 	entries.push({ where, entry, exempt: source.includes(DRAWS_NOTHING) });
 }
 
-/* A scan that found nothing would pass, silently, forever. */
 if (entries.length < 40) {
 	console.error(
 		`\ndesign-entries: found only ${entries.length} primitives under src/lib/components/common.\n  That is too few to be right: the folder moved, or this gate is reading the wrong one.\n`
@@ -153,7 +107,6 @@ if (entries.length < 40) {
 	process.exit(1);
 }
 
-// 2. One role, one primitive.
 const byRole = new Map();
 for (const { where, entry } of entries) {
 	const key = String(entry.role)
@@ -170,7 +123,6 @@ for (const { where, entry } of entries) {
 	} else byRole.set(key, where);
 }
 
-// 4. The barrel names every one of them.
 const barrel = withoutComments(await readFile(BARREL, 'utf8'), { markup: false });
 const exported = new Set(
 	[...barrel.matchAll(/export \{ default as (\w+) \} from '\.\/(\w+)\.svelte'/g)].map(
@@ -185,12 +137,7 @@ for (const { where, entry } of entries) {
 	}
 }
 
-// 5. The gallery draws each by name, where the gallery is. It is kept in a separate repository
-//    (see .gitignore); a clone of this one has no gallery, and this half says so rather than
-//    passing in silence.
 const galleryHere = existsSync(GALLERY);
-/* Markup comments only. The page's script holds a `/*` inside a string, and blanking from there to
-   the next close would take most of the page with it, and a section is markup, not script. */
 const gallery = galleryHere
 	? withoutComments(await readFile(GALLERY, 'utf8'), { block: false, line: false })
 	: '';

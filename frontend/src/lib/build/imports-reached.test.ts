@@ -1,5 +1,3 @@
-/** What a page reaches through its imports, as the gates that ask "is this drawn there" read it. */
-
 import { describe, expect, it } from 'vitest';
 
 import { reached } from '../../../scripts/lib/imports.js';
@@ -8,7 +6,6 @@ const PAGE = 'routes/+page.svelte';
 const OWN = 'routes/tags/+page.svelte';
 const PART = 'lib/components/common/Loading.svelte';
 
-/** A tree of the given sources; the files named are real, since an import is looked up on disk. */
 const over = (files: Record<string, string>) => (path: string) => files[path] ?? '';
 
 describe('what a page reaches', () => {

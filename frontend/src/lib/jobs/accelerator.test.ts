@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The GPU support download, once it ends: the sentence the GPU pane keeps after the bar goes. */
-
 const apiGet = vi.hoisted(() => vi.fn());
 vi.mock('$lib/api/client', () => ({ api: { get: apiGet }, ApiError: class extends Error {} }));
 

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for collections.
-
-An admin edits the library's collections and a guest only their own, which nobody else is told
-of; every read is scoped, numbers included; every refusal is the 404 an unknown id gets; and adding
-a file moves nothing on disk.
-"""
 
 from __future__ import annotations
 
@@ -116,7 +110,6 @@ def _service(request: Request) -> CollectionService:
     return part_of(request, SERVICE)
 
 
-#: The contents route's own parameters; any other name in its address is the query language's.
 _OWN = frozenset({"limit", "offset", "sort", "seed", "meaning", "pinned_first"})
 
 
@@ -157,8 +150,6 @@ def _view(
 async def _marked(
     access: Repository, viewer: Viewer, collection: CollectionView
 ) -> CollectionSummary:
-    """One collection's row with its sharing mark, as the list of them draws it: a screen swaps
-    its row for this answer."""
     marks = await access.visible_marks(viewer, ObjectType.COLLECTION, [collection.id])
     return _view(
         collection, marks.get(collection.id), art=face_version(viewer.cache_stamp), viewer=viewer
@@ -168,7 +159,6 @@ async def _marked(
 def _item(
     view: AssetView, *, revealed: bool, state: AssetUserState | None = None
 ) -> CollectionItem:
-    """One row of a collection; `state` is this user's heart and stars, read once per page."""
     if view.concealed and not revealed:
         return CollectionItem(id=view.asset.id, media_type="", concealed=True)
     return CollectionItem(
@@ -190,7 +180,6 @@ def _item(
 async def _require_collection(
     access: Repository, viewer: Viewer, collection_id: str
 ) -> CollectionView:
-    """The collection, if this viewer may be shown it, else 404; a vaulted one even from admins."""
     collection = await access.visible_collection(viewer, collection_id)
     if collection is None:
         raise _missing()
@@ -200,8 +189,6 @@ async def _require_collection(
 async def _require_editable(
     access: Repository, viewer: Viewer, collection_id: str
 ) -> CollectionView:
-    """The collection, if this viewer may change it (`may_edit`), else the same 404: a guest is told
-    nothing of an admin's collection they may not change that they are not already shown."""
     collection = await _require_collection(access, viewer, collection_id)
     if not may_edit(viewer, collection):
         raise _missing()
@@ -209,8 +196,6 @@ async def _require_editable(
 
 
 class CollectionsNarrowing:
-    """What the collections on the wall are; `sharing` asked by a non-admin filters to nothing."""
-
     def __init__(
         self,
         mine: Annotated[list[str] | None, Query()] = None,
@@ -218,7 +203,6 @@ class CollectionsNarrowing:
         cover: Annotated[list[str] | None, Query()] = None,
         created: Annotated[list[str] | None, Query()] = None,
         sharing: Annotated[list[str] | None, Query()] = None,
-        # This viewer's own stars and heart, as on the file wall.
         rating: Annotated[list[str] | None, Query()] = None,
         fav: Annotated[list[str] | None, Query()] = None,
         added: Annotated[list[str] | None, Query()] = None,
@@ -235,7 +219,6 @@ class CollectionsNarrowing:
         }
 
     def of(self, viewer: Viewer) -> EntityNarrowing:
-        """The picks as the one conjunct the statement takes. See `EntityNarrowing`."""
         return EntityNarrowing.of("collection", self.picks, is_admin=viewer.is_admin)
 
 
@@ -263,7 +246,6 @@ async def list_collections(
     `prefix` narrows to names starting with what is typed. `from` starts the page at a row,
     resolved in this same list; one that resolves to nothing serves `near`, or the top.
     """
-    # Refused rather than quietly ignored. See the People wall for the whole of the reasoning.
     if sort not in ENTITY_SORT_KEYS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     narrowing = related_filter(
@@ -294,7 +276,6 @@ async def list_collections(
     marks = await access.visible_marks(
         viewer, ObjectType.COLLECTION, [collection.id for collection in page.items]
     )
-    # What each card draws beside its name, read for this page only. See `Repository.card_counts`.
     counts = await access.card_counts(
         viewer, "collection", [collection.id for collection in page.items]
     )
@@ -335,6 +316,7 @@ async def collection_facets(
 
     Declared before `/collections/{collection_id}`, which would otherwise read this as an id.
     """
+    # quirk: FastAPI matches routes in the order they are declared, so a parameter takes a word declared after it
     if not entity_askable("collection", facet, is_admin=viewer.is_admin, match=match):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown facet {facet!r}")
     counted = await access.collection_facets(
@@ -355,8 +337,6 @@ async def collection_facets(
     )
 
 
-#: Collections one guest may create: one every five seconds without pause, with a burst of sixty.
-#: Each is a row kept, so nobody creating them by hand meets it.
 COLLECTIONS_PER_SECOND, COLLECTIONS_BURST = 0.2, 60
 _COLLECTIONS_PACE: Part[Pace] = Part("collections_pace")
 
@@ -408,9 +388,7 @@ async def history_of_a_collection(
 ) -> HistoryPage:
     """What happened to this collection, oldest first; one this viewer may not see is a 404."""
     await _require_collection(access, viewer, collection_id)
-    # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    # A search is of the words, so it needs every line worded.
     page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_collection(
         database, viewer, collection_id, final_queues=final, bench=workbench, page=page
@@ -462,11 +440,10 @@ async def update_collection(
     """Rename a collection; the count and cover in the answer are read back, scoped."""
     await _require_editable(access, viewer, collection_id)
     if await service.rename(collection_id, body.name, actor=Actor.user(viewer.id)) is None:
-        raise _missing()  # pragma: no cover (resolved above, so the row is there)
+        raise _missing()  # pragma: no cover
     visible = await access.visible_collection(viewer, collection_id)
     if visible is None:
-        raise _missing()  # pragma: no cover (a rename cannot conceal anything)
-    # The name is indexed on exactly this collection's assets: a job rewrites them.
+        raise _missing()  # pragma: no cover
     await reindexer.queue_many(await service.members(collection_id))
     return await _marked(access, viewer, visible)
 
@@ -557,8 +534,7 @@ async def delete_collection(
         raise _missing()
     held = await service.delete(collection_id, actor=Actor.user(viewer.id))
     if held is None:
-        raise _missing()  # pragma: no cover (resolved above, so the row is there)
-    # Those assets only: a whole-library rebuild would hold the write lock for seconds.
+        raise _missing()  # pragma: no cover
     await reindexer.touched_many(held)
     await forgets.forget_gone("collection", collection_id, name=shelf.name, by=viewer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -577,7 +553,6 @@ async def collection_items(
     sort: Annotated[str | None, Query()] = None,
     seed: Annotated[int | None, Query(ge=0, le=SHUFFLE_MODULUS - 1)] = None,
     meaning: Annotated[bool | None, Query()] = None,
-    # Read off the raw address by the engine; declared so the API description names them.
     q: Annotated[str | None, Query()] = None,
     people: Annotated[list[str] | None, Query()] = None,
     tags: Annotated[list[str] | None, Query()] = None,
@@ -591,7 +566,6 @@ async def collection_items(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown sort {sort!r}")
     await _require_collection(access, viewer, collection_id)
     by_meaning = meaning if meaning is not None else sort == SIMILARITY
-    # Nothing asked costs no compile, which keeps the plain read exactly the read it was.
     asked = any(name not in _OWN for name in request.query_params)
     found = (
         await engine.narrow(
@@ -607,12 +581,10 @@ async def collection_items(
         offset=offset,
         collection_id=collection_id,
         asset_filter=narrowed,
-        # This wall honours the pin, and it offers the verb: the two are one fact.
         pinned_first=True,
         sort=ordering_for(sort, narrowed, by_meaning=by_meaning),
         seed=seed,
     )
-    # One statement for the page's hearts and stars, never about a concealed placeholder.
     named = [item.asset.id for item in page.items if viewer.show_hidden or not item.concealed]
     states = await state.states_of(named, viewer.id) if named else {}
     return CollectionContents(
@@ -660,7 +632,6 @@ async def edit_items(
                     collection_id, wanted, actor=Actor.user(viewer.id), gone=landed
                 )
             )
-            # Rewritten now, as one call.
             await reindexer.touched_many(wanted)
         return await naming_the_one(database, BulkWriteDone.after(actionable, changed), landed)
     except IntegrityError:
@@ -685,10 +656,9 @@ async def collection_cover(
 async def _collection_now(
     access: Repository, viewer: Viewer, collection_id: str
 ) -> CollectionSummary:
-    """The shelf's own row as both cover writes hand it back."""
     visible = await access.visible_collection(viewer, collection_id)
     if visible is None:
-        raise _missing()  # pragma: no cover (resolved above, and this edit cannot conceal it)
+        raise _missing()  # pragma: no cover
     return await _marked(access, viewer, visible)
 
 
@@ -724,9 +694,8 @@ async def set_cover(
         )
         is None
     ):
-        raise _missing()  # pragma: no cover (resolved above, so the row is there)
+        raise _missing()  # pragma: no cover
     await forget_displaced(pictures, before, after=kept)
-    # Queued, not rendered here; the client shows the file's own still until it lands.
     if body.asset_id is not None and body.at_ms is not None:
         await stills.wants_still(body.asset_id, body.at_ms)
     return await _collection_now(access, viewer, collection_id)
@@ -758,11 +727,7 @@ async def upload_collection_cover(
 async def _pointed(
     service: CollectionService, collection_id: str, upload_id: str, actor: Actor
 ) -> bool:
-    """`set_cover` answers with the row; `receive_cover` asks whether it landed."""
     return await service.set_cover(collection_id, None, None, upload_id, actor=actor) is not None
-
-
-# --- tags on a collection ---------------------------------------------------------------------
 
 
 @router.get("/collections/{collection_id}/tags")

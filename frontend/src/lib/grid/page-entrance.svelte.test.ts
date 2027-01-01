@@ -1,11 +1,3 @@
-/*
- * What a wall's entrance is keyed on: the page somebody asked for, never the answer's size.
- *
- * Both walls replay a fade and a small rise when their key changes. Keyed on the total, a task
- * running in the background (every library change re-reads the page on screen) would replay it
- * over the same page every time a count moved, which reads as the whole screen flashing.
- */
-
 import type { components } from '$lib/api/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,7 +98,6 @@ describe('the wall of files', () => {
 		await wall.loadAt({ sort: 'newest' }, { at: 0 });
 		const first = wall.showing;
 
-		// Anchored on the top file: two arrived above it, so the same page now starts further down.
 		mocked.get.mockResolvedValueOnce(files(['a1', 'a2', 'a3'], 5, 2) as never);
 		await wall.loadAt({ sort: 'newest' }, { from: 'a1', near: 0 }, { quiet: true });
 

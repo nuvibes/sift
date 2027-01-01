@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The fingerprint tier of "Similar to this" ranks only what the asker may see.
-
-A guest whose nearest matches are more hidden files than it ranks is still owed a full strip of
-their own, read the same number of times as if those files were not there.
-"""
 
 from __future__ import annotations
 
@@ -39,8 +34,6 @@ def flipped(base: int, bits: int, pick: random.Random) -> str:
 
 
 class Counted:
-    """The database, counting the reads made through it."""
-
     def __init__(self, database: Database) -> None:
         self.database = database
         self.reads = 0
@@ -82,8 +75,6 @@ class Library:
 
 @pytest.fixture
 async def library(temp_db: Database) -> Library:
-    """Each subject has visible files near it at 2 to 10 bits; the crowded one also has hidden
-    files 1 bit away, more than are ranked. The keeper is an admin whose vault holds those."""
     await temp_db.initialize_schema()
     pick = random.Random(7)
     guest = await create_user(temp_db, Role.GUEST)
@@ -133,7 +124,6 @@ async def library(temp_db: Database) -> Library:
     database: Any = counted
     no_content: Any = None
     finder = SimilarFinder(DuplicateReads(database), database)
-    # The copy read and held, so every ask below is measured against it.
     kept = prints_kept_for(database)
     await kept.near(database, "nobody")
     await kept.read_through()
@@ -195,7 +185,6 @@ async def test_the_reads_do_not_follow_what_is_hidden(library: Library, who: str
 
 
 async def test_an_admin_with_nothing_hidden_reads_no_viewer_files(library: Library) -> None:
-    """The copy's mark alone with the vault open, and one seek more with it shut."""
     shut, shut_reads = await _strip(library, library.admin, "crowded")
     shut_named = list(library.counted.named)
     unlocked, open_reads = await _strip(
@@ -205,5 +194,4 @@ async def test_an_admin_with_nothing_hidden_reads_no_viewer_files(library: Libra
     assert set(shut) <= set(library.hidden)
     assert shut == unlocked
     assert (shut_reads, open_reads) == (2, 1)
-    # The copy's mark, either way; the seek more is whether this admin hid anything.
     assert (shut_named, library.counted.named) == (["fetch_one", "fetch_one"], ["fetch_one"])

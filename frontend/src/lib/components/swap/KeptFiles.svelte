@@ -1,8 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads the files from a cut-off swap's own route. */
-	/*
-	 * What a cut-off swap leaves in place. One file here is named; several open to a list of them.
-	 */
 	import { HistorySentence } from '$lib/components/common';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { thingPiece, type ReceiptThing } from './receipt';
@@ -19,7 +16,6 @@
 	const id = $derived(session.id);
 	const single = $derived(kept.count === 1);
 
-	/* The one file by name, once read; until then, and where it can't be read, the count is said. */
 	let only = $state<ReceiptThing | null>(null);
 	$effect(() => {
 		only = null;

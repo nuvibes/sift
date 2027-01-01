@@ -1,38 +1,10 @@
-// What `check_menu_groups.js` refuses, as a function of one file's code (comments already taken
-// out), so the unit suite can hand it lines and watch it refuse them without planting anything in
-// the source tree.
-//
-// Four shapes, each a menu that is not divided the one way every menu is. A short menu is held to
-// its parts as a long one is: two rows of different kinds are two parts, and a line divides them.
-//
-// 1. A hand-placed line. `ContextMenuGroup` draws the line in front of a group and nothing else
-//    does, so a `<ContextMenuSeparator` written outside the primitives is a line somebody placed.
-// 2. A menu written as markup whose rows are of two kinds, in a file that draws no
-//    `<ContextMenuGroup`: a row that destroys (`destructive` on a `ContextMenuItem`) beside one
-//    that does not, or a setting (a `ContextMenuItem` given `checked`, a checkbox or radio row of
-//    the library's, or `RatingChoices`) beside a row that acts. A row whose `destructive` is worked
-//    out as it is drawn (`destructive={one.destructive}`) stands for rows of both kinds.
-// 3. A long menu written as markup with no groups: more than `MOST_UNGROUPED` rows in a file that
-//    draws no `<ContextMenuGroup`, whatever their kinds, since a menu that long has parts.
-// 4. A declared list with no groups: two or more verbs pushed onto one `Verb[]` (or written into
-//    one), any of which names no `group` and is not `destructive` (a destructive verb is placed
-//    last by being destructive), whatever the list's length. A verb handed over by name or by a
-//    call is not read here: its own literal is, where it is written.
-
-/** How many rows a markup menu may have with no group, when its rows are all of one kind. */
 export const MOST_UNGROUPED = 5;
 
-/** The fewest verbs a declared list has before each must say which part it belongs to. */
 export const FEWEST_PARTED = 2;
 
-/** The rows of one kind that make a setting rather than an act: a checkbox or a radio row. */
 const SETTING_ROW = /<(?:RatingChoices|ContextMenu\.(?:CheckboxItem|RadioItem|RadioGroup))\b/g;
 
-/**
- * The attributes of the tag that opens at `open`, up to the `>` that closes it, braces and strings
- * skipped (an attribute's expression can hold a `>`: `onselect={() => go()}`).
- *
- * @param {string} code
+/** @param {string} code
  * @param {number} open index of the `<`
  * @returns {string}
  */
@@ -54,11 +26,7 @@ function tagAt(code, open) {
 	return code.slice(open);
 }
 
-/**
- * What one `ContextMenuItem` row is: one that destroys, a setting, one that acts, or one whose
- * `destructive` is decided as it is drawn and so may be either.
- *
- * @param {string} tag
+/** @param {string} tag
  * @returns {'destroys' | 'setting' | 'acts' | 'either'}
  */
 function kindOf(tag) {
@@ -77,10 +45,7 @@ function lineOf(text, index) {
 	return text.slice(0, index).split('\n').length;
 }
 
-/**
- * The text between the bracket at `open` and the one that closes it, strings skipped.
- *
- * @param {string} code
+/** @param {string} code
  * @param {number} open index of the opening bracket
  * @returns {string | null}
  */
@@ -106,10 +71,7 @@ function balanced(code, open) {
 	return null;
 }
 
-/**
- * The top-level elements of an array literal's inside, split on the commas at depth zero.
- *
- * @param {string} inside
+/** @param {string} inside
  * @returns {string[]}
  */
 function elements(inside) {
@@ -137,17 +99,13 @@ function elements(inside) {
 	return out.map((one) => one.trim()).filter((one) => one !== '');
 }
 
-/** A verb handed over by name or by a call: its literal is elsewhere. */
 const BY_NAME = /^\.{0,3}[A-Za-z_$][\w$.]*\s*(?:\([\s\S]*\))?$/;
 
 /** @param {string} verb */
 const declaresItsPart = (verb) =>
 	BY_NAME.test(verb) || /\bgroup\s*:/.test(verb) || /\bdestructive\s*:\s*true\b/.test(verb);
 
-/**
- * Every fault in `code`, as `{ line, what }`, in line order.
- *
- * @param {string} code a file's code with its comments taken out
+/** @param {string} code a file's code with its comments taken out
  * @param {{ primitive?: boolean }} [where] `primitive` for a file in `lib/components/common/`,
  *   the only place a line may be drawn
  * @returns {{ line: number, what: string }[]}

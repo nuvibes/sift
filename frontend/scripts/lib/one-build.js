@@ -1,12 +1,8 @@
-// What `check_one_build.js` refuses, as a function of the built files (path from the output folder
-// to text; '' for a file that is not text), so the unit suite can hand it a made-up build.
-
 const SHELL = 'index.html';
 const VERSION = '_app/version.json';
 const IMMUTABLE = '_app/immutable/';
 const GLOBAL = /__sveltekit_[a-z0-9]+/g;
 const SHELL_VERSION = /\bversion:\s*"([^"]*)"/;
-/** A path in quotes or in a CSS url(): relative to the file, or absolute from the output's root. */
 const REFERENCE = /["'`(]((?:\.\.?\/|\/_app\/)[^"'`()\s?#]+\.[a-z0-9]+)(?=[?#]?[^"'`()\s]*["'`)])/g;
 
 /** @param {string} from @param {string} to */
@@ -43,8 +39,7 @@ function versions(files) {
 	return [];
 }
 
-/** Walks the imports from the shell; every file named must exist, and every immutable one be named.
- * @param {Map<string, string>} files */
+/** @param {Map<string, string>} files */
 function reach(files) {
 	const faults = [];
 	const reached = new Set([SHELL]);
@@ -67,8 +62,7 @@ function reach(files) {
 	return faults;
 }
 
-/** Every reason these files are not one build; empty when they are.
- * @param {Map<string, string>} files */
+/** @param {Map<string, string>} files */
 export function oneBuild(files) {
 	if (!files.has(SHELL)) return [`no ${SHELL}: nothing was built`];
 	const ids = globals(files);

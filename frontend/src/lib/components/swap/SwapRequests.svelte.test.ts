@@ -1,5 +1,3 @@
-/* Requests on the Swaps page: who asked and for which files by name, for the admin and the guest alike. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -36,7 +34,6 @@ vi.mock('$lib/swap/requests', async (real) => ({
 	sentBefore: held.sent,
 	sentToGuest: held.sentTo
 }));
-/* The chooser with a tunnel already chosen, unless a test takes it away. */
 const tunnel = vi.hoisted(() => ({ id: 'T1' }));
 vi.mock('$lib/components/swap/SwapTunnelChooser.svelte', () => ({
 	default: (_: unknown, props: { value: string }) => {

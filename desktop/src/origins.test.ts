@@ -1,5 +1,3 @@
-/* The shell's security boundary, tested as a boundary. */
-
 import { describe, expect, it } from 'vitest';
 
 import { ORIGIN as LOCAL_ORIGIN } from './backend';
@@ -40,8 +38,6 @@ describe('normaliseOrigin', () => {
 		expect(normaliseOrigin('https://sift.example.com')).toBe('https://sift.example.com');
 	});
 
-	/* file: is the one that matters. A file:// page granted the preload would be reading the disk
-	 * with the bridge attached, which is the whole boundary gone in one step. */
 	it.each(['file:///C:/Windows/System32/config', 'javascript:alert(1)', 'data:text/html,x'])(
 		'refuses %s',
 		(hostile) => {
@@ -65,7 +61,6 @@ describe('looksLikeSift', () => {
 		expect(looksLikeSift(401, marked, '{"detail":"sign in"}')).toBeNull();
 	});
 
-	/* The case that matters: some other program on the network answering 200. */
 	it('refuses a host that answers 200 without the mark', () => {
 		expect(looksLikeSift(200, new Headers(), '{"status":"ok"}')).toMatch(
 			/Sift isn't running at that address/
@@ -96,7 +91,6 @@ describe('trustedOrigins', () => {
 		);
 	});
 
-	/* A hand-edited settings file can hold anything. */
 	it('drops a saved row that is not an address, and keeps the others', () => {
 		const trusted = trustedOrigins(settings('file:///etc/passwd', 'http://good:5171'));
 		expect(trusted).toContain('http://good:5171');
@@ -115,7 +109,6 @@ describe('isTrusted', () => {
 		expect(isTrusted(settings(), `${LOCAL_ORIGIN}/browse`)).toBe(true);
 	});
 
-	/* The redirect case: same host, different port, and it is somebody else's server. */
 	it('refuses a different port on a trusted host', () => {
 		expect(isTrusted(settings('http://10.0.0.5:5171'), 'http://10.0.0.5:9000/')).toBe(false);
 	});
@@ -139,8 +132,6 @@ describe('the address a share is announced at', () => {
 	});
 });
 
-/* Plain http stays on the local network. Anywhere else, anyone on the way could change the page
-   the shell then gives part of its bridge to, so a server there needs https. */
 describe('plain http', () => {
 	it.each([
 		'http://10.0.0.5:5171',
@@ -171,8 +162,6 @@ describe('plain http', () => {
 		expect(plainHttpRefusal(origin)).not.toBeNull();
 	});
 
-	/* The URL parser writes an address given as a number or in hex as four decimals, so a
-	   spelling cannot slip a public address past the private ranges. */
 	it('reads an address the way the network will, whatever its spelling', () => {
 		expect(plainHttpRefusal('http://3405803783:5171')).not.toBeNull();
 		expect(plainHttpRefusal('http://0xc0.0xa8.1.1:5171')).toBeNull();
@@ -186,7 +175,6 @@ describe('plain http', () => {
 		expect(plainHttpRefusal('not an address')).toBe("That isn't a valid address.");
 	});
 
-	/* An address saved before the rule existed stops being trusted rather than lingering. */
 	it('drops a saved plain-http server outside the local network from the trusted set', () => {
 		const trusted = trustedOrigins(settings('http://sift.example.com', 'https://sift.example.com'));
 

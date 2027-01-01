@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The passes under Run task, for an account that may not have them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { loadRunNowGroups, runNowGroups } from './run-now.svelte';

@@ -32,7 +32,6 @@ vi.mock('$lib/library/changes.svelte', async () => ({
 	reloadOnLibraryChange: () => {}
 }));
 
-/* The row is named after its position, so the stand-in resolves an anchor as the server does. */
 function window(query: Record<string, unknown>): { offset: number; ids: string[] } {
 	const offset = query.from ? Number(String(query.from).replace('r', '')) : Number(query.offset);
 	const length = Math.max(0, Math.min(Number(query.limit), TOTAL - offset));

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Damage to the database file: found at start and wherever a statement meets it, fatal to every
-write from then on, and repaired into a fresh file with the damaged one kept."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ _ROWS = 3000
 
 
 def _build(path: Path) -> None:
-    """A small library-shaped file: one table and an index on it, the log folded in."""
     connection = sqlite3.connect(path)
     connection.execute("PRAGMA journal_mode=WAL")
     connection.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)")
@@ -53,7 +50,6 @@ def _build(path: Path) -> None:
 
 
 def _damage_an_index_page(path: Path, *, index: str = "ix_t_name") -> None:
-    """Scramble the cells of one leaf of `index`, as a lost write leaves a page."""
     connection = sqlite3.connect(path)
     root = connection.execute(
         "SELECT rootpage FROM sqlite_schema WHERE name = ?", (index,)
@@ -75,7 +71,6 @@ def _damage_an_index_page(path: Path, *, index: str = "ix_t_name") -> None:
 
 
 def _stopped(watch: DamageWatch) -> bool:
-    """Read afresh, past what an earlier assertion told the type checker."""
     return watch.writing_stopped
 
 
@@ -97,7 +92,6 @@ def test_only_sqlites_damage_reads_as_damage() -> None:
 
 @pytest.mark.unit
 def test_damage_is_read_from_the_code_whatever_the_words_say() -> None:
-    # 267 is the extended code of a damaged virtual table: 11 in its low byte.
     damaged, locked = sqlite3.DatabaseError("step failed"), sqlite3.DatabaseError("step failed")
     damaged.sqlite_errorcode, locked.sqlite_errorcode = 267, 261
 
@@ -152,8 +146,6 @@ def test_a_check_stopped_before_it_starts_reads_nothing(tmp_path: Path) -> None:
 def test_a_check_says_how_much_of_the_file_it_has_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A step a page while it reads the file, so what it says is a share of the file and only
-    grows; what follows has no length known ahead, and reads as all of it."""
     sound = tmp_path / "sound.sqlite3"
     _build(sound)
     monkeypatch.setattr(db_damage, "_CHECK_LOOK_STEPS", 1)
@@ -273,7 +265,6 @@ async def test_the_daily_check_asks_quiet_hours_and_holds_the_log_unless_overdue
         runs.append((reason, cap))
         if reason == "overdue":
             done.set()
-        # The first daily run gives way to the writes, so the next look runs it again.
         return reason == "open" or len(runs) > 2
 
     monkeypatch.setattr("sift.kernel.db.CHECK_LOOK_EVERY_SECONDS", 0.01)
@@ -317,7 +308,6 @@ async def test_an_overdue_check_that_gave_way_runs_uncapped_in_the_end(
         runs.append(cap)
         if cap is None:
             done.set()
-        # It gives way to the writes while it is capped.
         return cap is None
 
     monkeypatch.setattr("sift.kernel.db.CHECK_LOOK_EVERY_SECONDS", 0.01)
@@ -346,7 +336,6 @@ async def test_a_check_gives_way_once_the_log_passes_its_cap(
     async def held(check: QuickCheck, _watch: DamageWatch, *, reason: str) -> None:
         del reason
         await gave_way.wait()
-        # Given way, the next check is still free to run.
         assert await asyncio.to_thread(check.run) == []
 
     database = Database(tmp_path / "f.sqlite3")
@@ -356,7 +345,6 @@ async def test_a_check_gives_way_once_the_log_passes_its_cap(
         before = database._last_wrote
         await asyncio.sleep(0.02)
         await database.execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
-        # A write is what a quiet moment is measured from.
         assert database._last_wrote > before
         monkeypatch.setattr("sift.kernel.db.check_once", held)
         real = database._check.give_way
@@ -389,7 +377,6 @@ async def test_a_check_with_no_cap_is_never_interrupted(
     monkeypatch.setattr("sift.kernel.db.check_once", sound)
     assert await database._check_now("overdue", cap=None) is True
     monkeypatch.setattr("sift.kernel.db.check_once", failing)
-    # A check that fails outright counts as run: it is not retried at every look.
     assert await database._check_now("quiet", cap=db_damage.CHECK_LOG_CAP_BYTES) is True
 
 
@@ -427,7 +414,6 @@ async def test_damage_found_at_open_stops_writing_and_the_queue(damaged: Path) -
             await database.execute("INSERT INTO t (name) VALUES ('more')")
         with pytest.raises(LibraryDamaged):
             await database.fold_the_log_back()
-        # A file with no versions at all cannot be started on.
         with pytest.raises(LibraryDamaged):
             await database.initialize_schema()
         assert await JobQueue(database, clock=FakeClock(1000).now).claim("worker") is None
@@ -439,7 +425,6 @@ async def test_damage_found_at_open_stops_writing_and_the_queue(damaged: Path) -
 
 @pytest.mark.integration
 async def test_a_damaged_library_with_its_schema_current_still_starts(tmp_path: Path) -> None:
-    """Read as it stands: the start goes on, writes nothing, and starts no work after it."""
     database = Database(tmp_path / "current.sqlite3")
     await database.connect()
     try:
@@ -456,7 +441,6 @@ async def test_a_damaged_library_with_its_schema_current_still_starts(tmp_path: 
 async def test_a_last_id_that_cannot_be_read_neither_stops_the_start_nor_the_other_floors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A lost table costs its own component the floor under its ids, and nothing else."""
 
     async def notes(connection: Connection, _on_disk: int) -> None:
         await connection.execute("CREATE TABLE notes (id TEXT PRIMARY KEY)")
@@ -469,7 +453,6 @@ async def test_a_last_id_that_cannot_be_read_neither_stops_the_start_nor_the_oth
 
     register_schema_initializer("notes", 1, notes)
     register_schema_initializer("letters", 1, letters)
-    # The unreadable one is asked first, so the other's floor is set after it.
     monkeypatch.setattr(
         db_boot,
         "_LAST_IDS",
@@ -484,7 +467,6 @@ async def test_a_last_id_that_cannot_be_read_neither_stops_the_start_nor_the_oth
     await database.connect()
     try:
         await database.initialize_schema()
-        # Kept by a clock a day ahead of this one.
         kept = floor_at(int(time.time() * 1000) + 86_400_000)
         await database.execute("INSERT INTO letters (id) VALUES (?)", (kept,))
         await database.execute("DROP TABLE notes")
@@ -508,7 +490,6 @@ async def test_a_last_id_that_cannot_be_read_neither_stops_the_start_nor_the_oth
 async def test_damage_a_read_meets_stops_writing(
     damaged: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The check is not the only way to find it: the first statement that meets it says so."""
 
     async def never_done(_check: QuickCheck, _watch: DamageWatch, *, reason: str) -> None:
         del reason
@@ -578,7 +559,6 @@ async def test_the_keeper_copies_nothing_into_a_damaged_file(
 async def test_a_schema_step_waits_for_the_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Steps rewrite tables, so none is committed before the file is known sound."""
     answered = asyncio.Event()
     real = db_damage.check_once
 
@@ -612,7 +592,6 @@ async def test_a_schema_step_waits_for_the_check(
 async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The start screen asks, so a long check after an update does not read as a stuck start."""
     answered = asyncio.Event()
     real = db_damage.check_once
 
@@ -628,7 +607,6 @@ async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answer
         stepping = asyncio.create_task(database.initialize_schema())
         await until(checking_after_update, "the start said it is checking")
         assert not stepping.done()
-        # Nothing read yet, so nothing to say of how far it is.
         assert check_after_update_progress() is None
         answered.set()
         await asyncio.wait_for(stepping, timeout=EVENTUALLY_SECONDS)
@@ -641,7 +619,6 @@ async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answer
 async def test_the_file_is_being_checked_from_its_open_until_the_first_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What the task list reads to say why no work has begun."""
     answered = asyncio.Event()
     real = db_damage.check_once
 
@@ -745,7 +722,6 @@ def test_the_proof_refuses_a_damaged_or_changed_rebuild(tmp_path: Path) -> None:
     whole, astray = tmp_path / "whole.sqlite3", tmp_path / "astray.sqlite3"
     _build(whole)
     _build(astray)
-    # An index whose entries no longer match its table: what integrity_check exists to find.
     connection = sqlite3.connect(astray)
     connection.execute("PRAGMA writable_schema = ON")
     connection.execute(
@@ -782,7 +758,6 @@ def test_a_repair_never_writes_over_an_earlier_one(damaged: Path) -> None:
 
 
 def _scramble_a_leaf_of(path: Path, table: str) -> None:
-    """Scramble the cells of one leaf of `table` itself, not of an index on it."""
     _damage_an_index_page(path, index=table)
 
 
@@ -804,8 +779,6 @@ def test_a_table_whose_rows_cannot_be_read_is_named_and_nothing_moves(tmp_path: 
 def test_every_kind_of_table_comes_through_and_a_full_text_index_is_built_again(
     tmp_path: Path,
 ) -> None:
-    """A table without row ids, one numbering by AUTOINCREMENT, one with a computed column, a
-    trigger, a view and a full-text table whose own index is damaged: all whole after a repair."""
     path = tmp_path / "sift.sqlite3"
     connection = sqlite3.connect(path)
     connection.executescript(
@@ -871,8 +844,6 @@ def test_every_kind_of_table_comes_through_and_a_full_text_index_is_built_again(
 def test_a_virtual_table_of_another_module_keeps_its_rows_through_its_shadow_tables(
     tmp_path: Path,
 ) -> None:
-    """A virtual table that is not full-text (an R*Tree here, as a vector index elsewhere) is
-    written back as its schema row alone; its rows come through in its shadow tables."""
     path = tmp_path / "sift.sqlite3"
     connection = sqlite3.connect(path)
     connection.executescript(
@@ -1042,9 +1013,6 @@ def test_the_health_reading_says_whether_the_engine_has_the_fix() -> None:
     assert SqliteCapabilities("3.51.3", True, True).wal_reset_fixed
     assert not SqliteCapabilities("3.50.4", True, True).wal_reset_fixed
     assert not SqliteCapabilities("3.51", True, True).wal_reset_fixed
-
-
-# --- the set-aside copy ---------------------------------------------------------------------------
 
 
 def test_only_a_folder_a_repair_named_is_outlived_and_only_by_two_backups(tmp_path: Path) -> None:

@@ -1,11 +1,9 @@
-/* The list under a narrow search box is as wide as its rows, and kept inside the bar. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { searchBox, type Row } from '$lib/search/search.svelte';
 import SearchSuggestions from './SearchSuggestions.svelte';
 
-/* The bar runs from 60 to 1000 and pads its two ends by 10 and 20; the list is 400 wide. */
 const BAR = { left: 60, width: 940 };
 const WIDTH = 400;
 
@@ -41,7 +39,6 @@ beforeEach(() => {
 			}
 		}
 	);
-	/* The list is drawn where it stands plus whatever it has been moved by. */
 	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
 		this: HTMLElement
 	) {

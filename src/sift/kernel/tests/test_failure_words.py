@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A failed job's stored error, said in plain words by its kind; the tool's text never reaches them."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ from sift.kernel.tests.test_fetch import FAILURES, FakeResponse, FakeSession, Un
 from sift.slices.library_roots import jobs, walking
 from sift.slices.library_roots.walking import RootUnreachable
 
-#: Stored errors in the shapes the queue keeps them, each with the kind it is.
 STORED = [
     (
         "FFmpegError: ffmpeg.exe failed: [webp @ 0000028cd1b34ac0] image data not found",
@@ -71,7 +69,6 @@ def test_each_stored_error_is_said_by_its_kind(error: str, kind: str) -> None:
     assert in_plain_words(error) == found.words
 
 
-#: Each way a download fails, by the kind its words are.
 _DOWNLOADS = {
     fetch.REFUSED: "connection-refused",
     fetch.UNREACHED: "unreached",
@@ -170,8 +167,6 @@ def test_an_error_no_kind_knows_says_the_tool_failed_and_where_its_words_are() -
     ],
 )
 def test_a_handler_s_own_sentence_is_said_as_it_was_written(sentence: str) -> None:
-    """A handler that gave up wrote its words for a person (`JobFailedPermanently`), stored with no
-    kind's name in front; only an exception's or a tool's text is said as the tool failing."""
     assert kind_of(sentence) is None
     assert in_plain_words(sentence) == sentence.strip()
 
@@ -213,7 +208,6 @@ def test_a_sentence_for_a_person_is_stored_alone_whether_or_not_it_is_retried() 
 
 
 def test_a_tool_refused_as_a_launcher_is_said_whole_and_never_retried() -> None:
-    """Whatever error a feature wrapped it in, the row says the sentence and no retry is spent."""
     from sift.kernel import media, subprocess
     from sift.kernel.jobs.job_line import stored
     from sift.kernel.jobs.retrying import cannot_change
@@ -234,18 +228,12 @@ def test_no_plain_words_carry_a_tool_name_an_address_or_a_bracket() -> None:
             assert token not in words
 
 
-#: The source tree's features, where every pass that gives up on a file writes its code.
 _SLICES = Path(__file__).resolve().parents[2] / "slices"
 
-#: A code written as a literal where a pass gives up: `code="no_picture"`.
 _WRITTEN_CODE = re.compile(r'code="([a-z_]+)"')
 
 
 def test_every_code_a_pass_gives_up_with_has_words_of_its_own() -> None:
-    """A code with no line here is said by its stored reason's KIND, which is the fallback and not
-    the design: the gate's every reason, and every code a pass writes as a literal where it gives
-    up, has its own sentence. Read out of the source so a new code is caught the day it is written.
-    """
     written: set[str] = set()
     for path in _SLICES.rglob("*.py"):
         text = path.read_text(encoding="utf-8")
@@ -261,7 +249,6 @@ def test_a_left_out_file_is_said_by_its_code_and_never_by_the_tools_text() -> No
         "this file could not be decoded (ffmpeg.exe failed: [h264 @ 01ab] Invalid NAL unit size)"
     )
     assert why_left_out("not_decodable", stored) == "Sift couldn't open the file."
-    # A code nobody has worded yet is said by the stored reason's kind, never by the reason.
     assert why_left_out("a_new_code", stored) == in_plain_words(stored)
     assert "ffmpeg" not in why_left_out("a_new_code", stored)
     for words in VERDICT_WORDS.values():
@@ -272,8 +259,6 @@ def test_a_left_out_file_is_said_by_its_code_and_never_by_the_tools_text() -> No
 
 
 def test_an_exceptions_own_text_is_never_a_rows_one_line() -> None:
-    """Stored under its class's name it was written for whoever chases the fault, and it may hold
-    one of Sift's ids; so may a text too long to keep, whose start and that name were cut off."""
     old = "FolderIsGone: folder 01HX00000000000000000000B3 was removed before its scan ran"
     assert (kind_of(old) or KINDS[0]).name == "folder-removed"
     for stored in (
@@ -314,7 +299,6 @@ def test_a_refused_format_is_named_wherever_its_name_is_known() -> None:
     named = "This version of Sift doesn't support the CineForm format."
     assert why_left_out(code, "rejected", "CineForm") == named
     assert why_left_out(code, "[cfhd @ 01] Codec (cfhd) not on whitelist") == named
-    # What an import gave up with, and what a verdict keeps, are said as they were written.
     assert why_left_out(code, named) == named
     assert in_plain_words(f"Sift didn't import the file. {named}").endswith(named)
     assert in_one_line("FFmpegError: [cfhd @ 01] Codec (cfhd) not on whitelist") == named

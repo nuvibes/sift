@@ -2,14 +2,10 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* A page whose first questions, or whose own scripts, are lost or never answered: it asks again, or
- * says so. The page's clock is Playwright's, so the wait is passed rather than sat through. */
-
 const sentence = (page: Page) => page.getByRole('heading', { name: "Sift isn't responding" });
 const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
 const box = (page: Page) => page.getByLabel('Paste a link');
 
-/** Past the longest a page waits for what it cannot draw without. */
 const PAST_THE_WAIT = 20_000;
 
 test('one lost answer to who is signed in is asked again by itself', async ({ page }) => {
@@ -35,7 +31,6 @@ test('a server that is gone is said, after it was asked again', async ({ page })
 	await page.goto('/downloads');
 	await expect(sentence(page)).toBeVisible();
 	expect(asked).toBe(3);
-	// One message in the middle of the window, not a heading apart from what it heads.
 	const heading = (await sentence(page).boundingBox())!;
 	const press = (await again(page).boundingBox())!;
 	expect(press.y - (heading.y + heading.height)).toBeLessThan(120);
@@ -90,8 +85,6 @@ test('the sign-in form is drawn though its first question is never answered', as
 	await page.clock.install();
 	await page.route('**/api/auth/status', () => undefined);
 	await page.goto('/login');
-	// The question goes out with the page and the screen that waits on it is drawn a moment later:
-	// the clock is moved on until that wait has begun and ended.
 	await expect(async () => {
 		await page.clock.fastForward(PAST_THE_WAIT);
 		await expect(page.getByLabel('Username')).toBeVisible({ timeout: 500 });
@@ -100,8 +93,6 @@ test('the sign-in form is drawn though its first question is never answered', as
 
 const notLoaded = (page: Page) => page.getByRole('heading', { name: "Sift didn't load" });
 
-/* The page's own files by what they are for; the hash in each name is the build's. The root
- * layout is node 0. */
 for (const [what, files] of [
 	['the file it starts from', /\/_app\/immutable\/entry\/start\./],
 	['the app itself', /\/_app\/immutable\/entry\/app\./],

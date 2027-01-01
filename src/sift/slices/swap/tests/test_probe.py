@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel speed probe on loopback: a hosted sink counts what a send pushes, and takes only a
-connection that opens with its secret."""
 
 from __future__ import annotations
 
@@ -22,8 +20,6 @@ class _Hosting:
 
 
 class _Hoster:
-    """Hosts on loopback: the sink's own port is the public one."""
-
     def __init__(self) -> None:
         self.stopped: list[str] = []
 
@@ -45,8 +41,6 @@ async def _piped(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> 
 
 
 class Tunnel:
-    """A tunnel up on loopback: its proxy carries to this machine alone, whatever is asked."""
-
     def __init__(self) -> None:
         self.asked: list[str] = []
 
@@ -129,8 +123,6 @@ class _Refused(_Hoster):
 
 
 class _Proxied(Tunnel):
-    """A proxy address of a scheme the probe cannot dial through."""
-
     @contextlib.asynccontextmanager
     async def through(self, route: str | None) -> AsyncIterator[str | None]:
         yield "socks5://127.0.0.1:1"
@@ -186,8 +178,6 @@ async def test_a_sink_that_is_done_stops_counting_a_sender_still_sending() -> No
 @pytest.mark.asyncio
 @pytest.mark.regression
 async def test_a_send_with_no_tunnel_connects_to_nobody() -> None:
-    """The app's own router answers "no proxy" for the direct route. Dialed so, the other device
-    would see this one's own address."""
     probes = Probes(_Hoster(), EgressRouter({}))
     sink = await probes.host("t8", b"k" * 32, seconds=SECONDS_CAP)
     try:

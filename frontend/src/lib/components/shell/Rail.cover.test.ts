@@ -1,4 +1,3 @@
-/* The menu on a row of the rail: moving it, putting it away, and ending an arranging. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -22,7 +21,6 @@ import { DEFAULT_RAIL_ORDER } from './nav';
 import Rail from './Rail.svelte';
 import { rail } from './rail-state.svelte';
 
-/** Longer than the rows take to slide. */
 const SLID = 200;
 
 let host: HTMLElement;
@@ -50,7 +48,6 @@ const drawnOrder = () =>
 	[...host.querySelectorAll<HTMLElement>('a[data-rail-row]')].map((one) => one.dataset.railRow);
 const rows = () => [...document.querySelectorAll<HTMLElement>('.ui-menu [role="menuitem"]')];
 
-/** Opens one row's menu and finds a line of it. */
 async function line(id: string, label: string): Promise<HTMLElement> {
 	link(id)!
 		.closest('.row')!

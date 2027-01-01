@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files an admin's Hidden holds and those with no row of theirs, found without walking the library:
-the same ones as a walk of every file in every state the rows go through, and as cheap at four times
-the library."""
 
 from __future__ import annotations
 
@@ -23,13 +20,11 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-# What a page holds back of the files on record: found from what is kept, or asked of each file.
 _FOUND = splice(
     "WITH {{HIDDEN_ASSETS}} SELECT a.id AS id FROM hidden_assets h JOIN assets a ON a.id = h.id",
     HIDDEN_ASSETS=_HIDDEN_ASSETS,
 )
 _ASKED = splice("SELECT one.id AS id FROM assets one WHERE {{HELD}}", HELD=_file_held("one.id"))
-# A file with no row is held, but for one with no place left that was not hidden.
 _WALKED = """
 SELECT a.id AS id, r.asset_id IS NULL AS missing
   FROM assets a LEFT JOIN viewer_assets r ON r.user_id = :viewer AND r.asset_id = a.id
@@ -51,7 +46,6 @@ Library = tuple[FixtureLibrary, Database]
 async def library(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
-    """More files than a new admin is decided for in their press; the pages run here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(4_500, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -64,8 +58,6 @@ async def library(
 
 
 async def _same(database: Database, viewer: str) -> bool:
-    """Whether any file held is without a row, the page's answer held to a walk of every file: asked
-    of each while a filing of theirs is under way, and found from what is kept at any other time."""
     values = {"viewer": viewer, "reveal": 0, "admin": 1}
     rows = await database.fetch_all(_WALKED, {"viewer": viewer})
     walked = {str(row["id"]) for row in rows}
@@ -103,7 +95,6 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     lib, database = library
     assert not await _same(database, lib.admin)
 
-    # A file added with its place is decided in its write; one added without is placeless.
     await _file(database, lib, placed=True)
     assert not await _same(database, lib.admin)
     placeless = await _file(database, lib, placed=False)
@@ -116,13 +107,11 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
         (new_id(), placeless, lib.root),
     )
     assert not await _same(database, lib.admin)
-    # A file whose last place goes.
     await database.execute("DELETE FROM asset_locations WHERE asset_id = ?", (placeless,))
     assert await _same(database, lib.admin)
     await database.execute("DELETE FROM assets WHERE id = ?", (placeless,))
     assert not await _same(database, lib.admin)
 
-    # A new admin is filed after their press: missing rows until the last page, part way too.
     admin = new_id()
     await database.execute(
         "INSERT INTO users (id, username, password_hash, role, created_at)"
@@ -134,7 +123,6 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert await visibility_refill.next_page(database)
     assert await _filing(database, admin)
     assert await _same(database, admin)
-    # Stopped part way and opened again.
     await database.close()
     await database.connect()
     assert await _same(database, admin)
@@ -143,7 +131,6 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     assert not await _filing(database, admin)
     assert not await _same(database, admin)
 
-    # A hide and a show keep the admin's rows, whatever they leave owed.
     await hide(database, "root", lib.root, lib.admin)
     assert not await _same(database, lib.admin)
     while await visibility_refill.next_page(database):
@@ -154,7 +141,6 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
         await _same(database, lib.admin)
     assert not await _same(database, lib.admin)
 
-    # A filing of theirs with every row already there.
     await database.execute(_FILED, (lib.admin, lib.root))
     assert await _filing(database, lib.admin)
     assert not await _same(database, lib.admin)
@@ -164,8 +150,6 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
 
 
 async def _steps(lib: FixtureLibrary, *, filing: bool) -> int:
-    """What a page of a History with no acts steps through: with one file having no place, and with
-    a filing of the admin's whose files all have their row."""
     database = Database(lib.path, readers=1)
     await database.connect()
     try:

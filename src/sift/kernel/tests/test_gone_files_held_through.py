@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file deleted while a place above it, or something it belonged to, was in a User's Hidden is held
-through each of those: shown again, the last of them lets go of it, and put back it holds it again.
-A file hidden itself, or whose holder went, stays held whatever is shown."""
 
 from __future__ import annotations
 
@@ -9,7 +6,7 @@ from typing import NamedTuple
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer, gone_from_hidden
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.content import LibraryStore
@@ -24,7 +21,6 @@ FILE = "a-one"
 QUAY, TOP, TIDE, POOL, COVE = "r-quay", "f-top", "f-tide", "f-pool", "f-cove"
 FOLDERS = ((TOP, None, ""), (TIDE, TOP, "tide"), (POOL, TIDE, "tide/pool"), (COVE, TOP, "cove"))
 PLACES = {"folder": TIDE, "root": QUAY}
-#: What the file belongs to, one of each kind, and the statements that say so.
 BELONGS = {
     "person": ("p-one", "people", "asset_people", "person_id"),
     "tag": ("t-one", "tags", "asset_tags", "tag_id"),
@@ -50,7 +46,6 @@ class Library(NamedTuple):
         await self.hide(kind, hidden=False)
 
     async def go(self, way: str = "file") -> None:
-        """The file deleted with its copy, or after it: in the same write or some time later."""
         if way == "copy first":
             await self.db.execute("DELETE FROM asset_locations")
         async with self.db.write() as connection:
@@ -66,14 +61,12 @@ class Library(NamedTuple):
         )
 
     async def held(self) -> int | None:
-        """What is kept of the file for the User: None where nothing is."""
         row = await self.db.fetch_one(HELD, (self.admin.id, FILE))
         return None if row is None else int(row["held"])
 
 
 @pytest.fixture
 async def library(temp_db: Database, library_store: LibraryStore) -> Library:
-    """A file two folders deep that belongs to one thing of each kind."""
     admin = await create_user(temp_db, Role.ADMIN)
     async with temp_db.write() as connection:
         await connection.execute(
@@ -93,7 +86,7 @@ async def library(temp_db: Database, library_store: LibraryStore) -> Library:
         )
         for thing, table, _files, _column in BELONGS.values():
             await connection.execute(
-                # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+                # nosemgrep: sift-no-string-built-sql
                 f"INSERT INTO {table} (id, name, created_at) VALUES (?, 'Quillmere', 0)",  # noqa: S608
                 (thing,),
             )
@@ -110,7 +103,6 @@ async def library(temp_db: Database, library_store: LibraryStore) -> Library:
 
 
 async def _belongs(library: Library, *kinds: str) -> None:
-    """The file put in the thing of each of these kinds."""
     for kind in kinds:
         if kind == "site":
             await library.db.execute(
@@ -119,7 +111,7 @@ async def _belongs(library: Library, *kinds: str) -> None:
             continue
         thing, _table, files, column = BELONGS[kind]
         await library.db.execute(
-            # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+            # nosemgrep: sift-no-string-built-sql
             f"INSERT INTO {files} (asset_id, {column}) VALUES (?, ?)",  # noqa: S608
             (FILE, thing),
         )
@@ -171,7 +163,6 @@ async def test_a_file_hidden_itself_stays_held_whatever_is_shown(
 async def test_a_file_shown_while_it_has_no_copy_is_not_held_as_it_is_cleared(
     library: Library,
 ) -> None:
-    """And while it is still on record, nothing says it is one that went."""
     await library.hide("folder")
     await library.db.execute("DELETE FROM asset_locations")
     assert await library.held() == 0
@@ -194,7 +185,6 @@ async def test_a_file_found_again_in_another_hidden_folder_is_held_through_that_
     await library.placed(COVE, "cove/a.jpg")
     await hide(library.db, "folder", COVE, library.admin.id)
     await library.go(way)
-    # What held it before says nothing of it now.
     await library.hide("folder")
     await library.show("folder")
     assert await library.held() == 1
@@ -203,8 +193,6 @@ async def test_a_file_found_again_in_another_hidden_folder_is_held_through_that_
 
 
 async def test_a_file_found_again_in_the_open_keeps_the_hide_it_was_given(library: Library) -> None:
-    """Its copy in the hidden folder went while the file stayed, so the hide is the file's own: a
-    copy found in an open folder does not show it, and it is held as it goes."""
     await library.hide("folder")
     await library.db.execute("DELETE FROM asset_locations")
     await library.placed(COVE, "cove/a.jpg")
@@ -214,7 +202,6 @@ async def test_a_file_found_again_in_the_open_keeps_the_hide_it_was_given(librar
 
 @pytest.mark.parametrize("goes", ["folder", "library folder", "tag", "the hide of a tag"])
 async def test_a_holder_that_goes_was_not_shown_again(library: Library, goes: str) -> None:
-    """Nor is a hide taken away with no one showing the thing, as a merge does."""
     kind = {"library folder": "root", "the hide of a tag": "tag"}.get(goes, goes)
     await _belongs(library, "tag")
     await library.hide(kind)
@@ -231,11 +218,9 @@ async def test_a_holder_that_goes_was_not_shown_again(library: Library, goes: st
 
 
 async def test_a_library_folder_that_goes_takes_what_held_its_files(library: Library) -> None:
-    """Its files stay on record, and no hide left to take off held them."""
     await _belongs(library, "tag")
     for kind in ("root", "tag"):
         await library.hide(kind)
-    # Whichever of its hide and its copies SQLite comes to first: here the hide.
     await library.db.execute(
         "CREATE TRIGGER hide_first BEFORE DELETE ON asset_locations"
         " BEGIN DELETE FROM root_user_state; END"
@@ -247,7 +232,6 @@ async def test_a_library_folder_that_goes_takes_what_held_its_files(library: Lib
 
 
 async def test_a_file_in_hidden_through_nothing_that_is_there_stays_held(library: Library) -> None:
-    """A verdict nothing explains is kept: no show says it is over."""
     await library.db.execute("UPDATE viewer_assets SET concealed = 1")
     await library.go()
     await library.hide("folder")
@@ -306,7 +290,6 @@ async def test_history_names_the_file_again_once_nothing_that_held_it_is_in_hidd
 
 
 async def test_version_three_writes_the_library_folders_trigger_again(library: Library) -> None:
-    """What was kept of a file as an earlier library folder went goes with the next, if it is shown."""
     await library.db.execute("DROP TRIGGER gone_root_departs")
     async with library.db.write() as connection:
         await gone_from_hidden.initialize(connection, 2)

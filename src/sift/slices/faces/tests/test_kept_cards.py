@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Faces cards read kept figures, and each equals the same figure worked out fresh after every
-kind of write that can move it, for whoever is looking."""
 
 from __future__ import annotations
 
@@ -19,7 +17,7 @@ from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_kept import Near
 from sift.slices.faces.tests.conftest import make_person
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -35,10 +33,6 @@ pytestmark = pytest.mark.integration
 
 
 async def _agree(service: FaceService) -> list[Near]:
-    """What a read is answered from, after checking it is what working it out now gives.
-
-    The last working-out counts as cheap, so the read waits for one: what it cost is wall time,
-    and on a busy machine it would send the read down the path that answers the last kept."""
     service._near_cost = 0.0
     kept = await service.kept_near()
     assert sorted(kept, key=_key) == sorted(await service.near_worked_out(), key=_key)
@@ -60,14 +54,12 @@ async def test_the_kept_likenesses_follow_every_write_and_a_restart(
     ada = await make_person(temp_db, "Ada Lovelace")
     bryn = await make_person(temp_db, "Bryn Calloway")
     assert await _agree(service) == []
-    # A picture, then a group near it, a second group, a second person's picture.
     await pictures(store, service, ada, 0)
     near, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
     assert [(one.pile_id, one.person_id) for one in await _agree(service)] == [(near, ada)]
     other, _ = await group(temp_db, store, service, clip.asset.id, toward(a1=0.7), 4, settings)
     await pictures(store, service, bryn, 1)
     assert len(await _agree(service)) == 2
-    # The group's middle moved, the group set aside and back, a face named out of it.
     await temp_db.execute(
         "UPDATE face_piles SET centroid = (SELECT centroid FROM face_piles WHERE id = ?)"
         " WHERE id = ?",
@@ -79,10 +71,8 @@ async def test_the_kept_likenesses_follow_every_write_and_a_restart(
     await store.set_pile_status(other, PileStatus.OPEN)
     await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE id = ?", (bryn, faces[0]))
     assert [one.pile_id for one in await _agree(service)] == [other]
-    # Her pictures taken away.
     await temp_db.execute("DELETE FROM face_references WHERE person_id = ?", (bryn,))
     assert await _agree(service) == []
-    # A restart: nothing to work out, the same answer.
     await pictures(store, service, bryn, 1)
     kept = await _agree(service)
     again = FaceService(
@@ -96,7 +86,6 @@ async def test_the_kept_likenesses_follow_every_write_and_a_restart(
     )
     assert await again.refresh_near() is False
     assert await again.kept_near() == kept
-    # Moved while it was down: the first read after a start answers the kept rows immediately.
     restarted = FaceService(
         store=Store(temp_db, data_dir=settings.data_dir),
         content=service._content,
@@ -122,8 +111,6 @@ async def test_a_slow_working_out_runs_behind_the_read_and_lands(
     settings: Settings,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Where working the likenesses out costs more than a read may wait, the read answers the last
-    kept and the next one has the new: nothing is worked out on the read's time."""
     ada = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, ada, 0)
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
@@ -136,7 +123,6 @@ async def test_a_slow_working_out_runs_behind_the_read_and_lands(
     assert running is not None
     assert await running is True
     assert await service.kept_near() == []
-    # One behind at a time: a read while it runs starts no second (held running by its lock).
     await pictures(store, service, ada, 0)
     service._near_cost = 60.0
     async with service._near_lock:
@@ -174,7 +160,7 @@ async def test_a_group_named_whole_since_the_last_kept_is_dropped_before_its_fac
 
     monkeypatch.setattr(service._repository, "waiting_faces_of", counting)
 
-    async with service._near_lock:  # The last kept still holds both.
+    async with service._near_lock:
         cards, _total = await service.groups_that_may_be(admin, limit=50, offset=0)
         assert len(await store.near_rows()) == 2
 
@@ -185,7 +171,6 @@ async def test_a_group_named_whole_since_the_last_kept_is_dropped_before_its_fac
 
 
 async def _fresh_people(service: FaceService, viewer: Viewer) -> list[tuple[str, int]]:
-    """Who has a proposal this viewer may act on, and how many, read from every proposal."""
     rows = await service._store._db.fetch_all(
         "SELECT asset_id, person_id FROM face_tracks"
         " WHERE person_id IS NOT NULL AND attribution = 'suggested'"
@@ -252,7 +237,6 @@ async def test_a_person_s_place_is_her_surest_face_this_viewer_is_shown(
     other_clip: Ingested,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Her surest proposal is on a file hidden from this viewer: the next one places her."""
     ada = await make_person(temp_db, "Ada Lovelace")
     bryn = await make_person(temp_db, "Bryn Calloway")
     await _proposal(temp_db, other_clip.asset.id, ada, 0.9)
@@ -277,8 +261,6 @@ async def test_the_groups_sizes_are_the_two_counts_they_replace(
     settings: Settings,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Over and under the line in one read, equal to counting each side apart, for a viewer who
-    sees the groups and one whose vault holds a file back, and after a face is named."""
     repository = service._repository
 
     async def agree(viewer: Viewer) -> tuple[int, int]:
@@ -318,7 +300,6 @@ async def test_a_group_is_as_large_as_its_faces_a_viewer_sees_whatever_is_drawn(
     settings: Settings,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Two faces drawn of five: the card still says five."""
     pile, _faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), 5, settings)
     shown, _total = await service.piles(admin, PileStatus.OPEN, limit=2)
     assert [(one.id, one.size, len(one.faces)) for one in shown] == [(pile, 5, 2)]

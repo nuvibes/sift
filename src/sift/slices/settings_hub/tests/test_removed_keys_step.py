@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v17 step: a stored value for a key removed with nothing in its place goes.
-
-A downloaded gallery lands as files in its folder, so the switch that grouped one into a Photo Set
-was removed; its stored answer, the instance's or anybody's own, decides nothing and is dropped.
-Every other stored value stays as it was.
-"""
 
 from __future__ import annotations
 
@@ -15,10 +9,8 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 16
 
-#: Written out, never imported: the step must not move with the code.
 REMOVED = "download.photo_sets"
 KEPT = "download.remember"
 
@@ -40,7 +32,6 @@ async def _made(database: Database) -> None:
 async def _stored(database: Database) -> tuple[set[str], set[str]]:
     app = await database.fetch_all("SELECT key FROM app_settings")
     user = await database.fetch_all("SELECT key FROM user_settings")
-    # Of the two written here: a later step may store a value of its own.
     mine = {REMOVED, KEPT}
     return {str(row["key"]) for row in app} & mine, {str(row["key"]) for row in user} & mine
 

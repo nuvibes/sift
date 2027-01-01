@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Change location owes the rows after its switch: written down first, paid a page per
-write, paid before any scan, dropped when no change claims it; and which places are one place."""
 
 from __future__ import annotations
 
@@ -47,7 +45,6 @@ async def _owed(database: Database) -> int:
 
 
 async def _moved_without_paying(relocations: Relocations, root: Root, old: Path, new: Path) -> Root:
-    """A change whose paying is stopped before its first page: Sift stopped right after it."""
     check_id = await _checked(relocations, root, old, new)
     (moved,) = await relocations.apply(check_id, [root.id], go_on=False, moved_by=None)
     assert relocations.settling is not None
@@ -97,14 +94,12 @@ async def test_a_second_change_pays_the_first_and_owed_rows_no_change_claims_are
     owed = await _owed(temp_db)
     assert owed > 3
 
-    # Taking it back pays the first change's rows, then owes its own.
     back = await _checked(relocations, moved, new, old)
     await relocations.apply(back, [root.id], go_on=False, moved_by=None)
     assert relocations.settling is not None
     assert await relocations.settling > 0
     assert await _owed(temp_db) == 0
 
-    # Rows written for a change that never happened are dropped, never applied.
     times = await temp_db.fetch_all("SELECT mtime FROM asset_locations ORDER BY id")
     stray = (new_id(), root.id, "file", "Movies/p0.png", 411, 1, None, None, None)
     await relocation_owed.write_down(temp_db, [stray] * 7)
@@ -124,7 +119,6 @@ async def test_stash_files_waiting_under_a_moved_folder_wait_at_its_new_place(
     root, old = await _library(library_store, temp_db, tmp_path, scan)
     new = tmp_path / "new" / "Stash"
     shutil.copytree(old, new, copy_function=shutil.copy2)
-    # The Stash migration's own table where its part is loaded; the columns this reads otherwise.
     await temp_db.execute("DROP TABLE IF EXISTS stash_waiting_files")
     await temp_db.execute(_WAITING_TABLE)
     waiting = [
@@ -202,7 +196,6 @@ async def test_the_old_start_matches_whatever_its_case_and_a_drive_letter_its_sh
         (films.id, Path("\\\\NAS\\Stash\\Films"))
     ]
 
-    # A library folder added by its share, and an old start typed as the drive letter for it.
     def real(anchor: str) -> str:
         return str(tmp_path) + "\\" if anchor == "Y:\\" else anchor
 

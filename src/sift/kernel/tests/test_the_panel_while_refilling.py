@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The panel while a guest's kept counts refill (`visibility_refill`): a row may say fewer files
-than there are until the last page, never more."""
 
 from __future__ import annotations
 

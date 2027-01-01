@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The device id, the token, and the session's rows.
-
-The id and the token are pure functions, tested as such. The device key's minting, opening and
-reset, and the rows' one-way doors, are tested against a real database carrying Sift's schema.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +12,7 @@ from typing import Any
 import pytest
 
 import sift.slices.swap.schema
-import sift.slices.workbench.schema  # the ledger a swap's start and end go on
+import sift.slices.workbench.schema
 from sift.kernel.access import Role
 from sift.kernel.db import Database
 from sift.kernel.secret_store import SecretStore
@@ -27,12 +22,8 @@ from sift.testing.fixtures import create_user
 
 _NOW = 1_800_000_000
 _MASTER = b"\x07" * 32
-#: A host's id, from 20 raw bytes rather than a key: the token carries the bytes.
 _HOST_RAW = bytes(range(20))
 _HOST = device.id_from_bytes(_HOST_RAW)
-
-
-# --- the device id -----------------------------------------------------------------------------
 
 
 @pytest.mark.unit
@@ -41,7 +32,6 @@ def test_a_device_id_is_32_base32_characters_in_eight_fours() -> None:
     assert re.fullmatch(r"[A-Z2-7]{4}(-[A-Z2-7]{4}){7}", shown), shown
     assert len(shown.replace("-", "")) == 32
     assert device.id_from_bytes(device.id_bytes(shown)) == shown
-    # A different key is a different id; the same key is always the same one.
     assert device.device_id_of(bytes(range(1, 33))) != shown
     assert device.device_id_of(bytes(range(32))) == shown
 
@@ -58,28 +48,21 @@ def test_an_id_that_is_not_one_is_refused() -> None:
             device.id_bytes(bad)
 
 
-# --- the token ---------------------------------------------------------------------------------
-
-
 @pytest.mark.unit
 def test_a_token_round_trips_every_field() -> None:
     made = token.mint("8.8.4.4", 41234, _HOST, _NOW, secret=b"\x05" * 32, server="9.9.9.9")
     text = made.text
     assert re.fullmatch(r"[A-Z2-7]{4}(-[A-Z2-7]{1,4})+", text)
-    assert len(text.replace("-", "")) == 108  # 67 bytes of base32, unpadded
+    assert len(text.replace("-", "")) == 108
     read = token.parse(text.lower().replace("-", " - ") + "\n", _NOW + 60)
     assert read == made
     assert read.server == "9.9.9.9"
     assert read.expires == _NOW + token.LIFETIME_SECONDS
-    # The secret is left out of the repr, so a stray log of a token cannot print it.
     assert "secret" not in repr(read)
 
 
 @pytest.mark.unit
 def test_a_token_carries_its_endpoint_or_says_it_does_not_know() -> None:
-    """The host tunnel's server rides in the token as an address; one it cannot carry (none, a
-    name, an IPv6 or private address) is written as unknown, never refused, and reads back as
-    None."""
     for given, carried in (
         ("9.9.9.9", "9.9.9.9"),
         ("[9.9.9.9]", "9.9.9.9"),
@@ -96,8 +79,6 @@ def test_a_token_carries_its_endpoint_or_says_it_does_not_know() -> None:
 
 @pytest.mark.unit
 def test_a_token_of_another_version_says_which_side_to_update() -> None:
-    """Never read as one of this version: an older Sift's (version 1 without the server, version 2
-    with it) asks for the other person to update, a newer one's for this side to."""
     for older in (_packed_v1(), _packed(version=2)):
         with pytest.raises(token.TokenRefused) as refused:
             token.parse(older, _NOW)
@@ -121,7 +102,6 @@ def test_the_sentence_is_the_one_the_screen_shows() -> None:
 
 
 def _packed_v1(**fields: Any) -> str:
-    """A version 1 token, as Sift wrote it before the server was carried: 63 bytes."""
     text = _packed(version=1, **fields)
     raw = base64.b32decode(text + "=" * (-len(text) % 8))
     return base64.b32encode(raw[:63]).decode().rstrip("=")
@@ -219,7 +199,6 @@ def test_a_bad_token_is_refused_with_words(text: str, words: str) -> None:
 
 @pytest.mark.unit
 def test_a_good_packed_token_parses() -> None:
-    """The refusals above are refusals of THESE fields: the same packing with nothing wrong reads."""
     assert token.parse(_packed(), _NOW).port == 41234
     assert token.parse(_packed(), _NOW).server is None
     assert token.parse(_packed(bytes([9, 9, 9, 9])), _NOW).server == "9.9.9.9"
@@ -231,8 +210,6 @@ def test_a_host_cannot_mint_a_token_for_a_private_address() -> None:
         token.mint("100.64.0.9", 41234, _HOST, _NOW)
     with pytest.raises(ValueError):
         token.mint("8.8.4.4", 0, _HOST, _NOW)
-    # An address that is not an IPv4 address at all is refused in the same words, and a secret
-    # that is not thirty-two bytes is a bug in the caller rather than a token.
     with pytest.raises(
         token.TokenRefused,
         match=(
@@ -243,9 +220,6 @@ def test_a_host_cannot_mint_a_token_for_a_private_address() -> None:
         token.mint("tunnel.example", 41234, _HOST, _NOW)
     with pytest.raises(ValueError, match="32 bytes"):
         token.mint("8.8.4.4", 41234, _HOST, _NOW, secret=b"\x05" * 31)
-
-
-# --- the device key and the rows -----------------------------------------------------------------
 
 
 async def _database(tmp_path: Path) -> Database:
@@ -265,7 +239,6 @@ async def test_the_device_is_made_once_opened_and_reset(tmp_path: Path) -> None:
         assert await device.device_id(store) is None
         made = await device.ensure_device(store, secrets, _MASTER, now=_NOW)
         assert device.DEVICE_ID.match(made)
-        # Once: the id does not change on the next ask, with or without the key.
         assert await device.ensure_device(store, secrets, None) == made
         opened = await device.device_of(store, secrets, _MASTER)
         assert opened.id == made
@@ -276,7 +249,6 @@ async def test_the_device_is_made_once_opened_and_reset(tmp_path: Path) -> None:
         assert before is not None
         again = await device.reset(store, secrets, _MASTER, now=_NOW + 1)
         assert again != made
-        # The old key is forgotten, not left behind in the secrets table.
         assert await secrets.open(before.key_secret_id, _MASTER) is None
         assert (await device.device_of(store, secrets, _MASTER)).id == again
     finally:
@@ -296,8 +268,6 @@ async def test_a_session_ends_once_and_a_manifest_resumes(tmp_path: Path) -> Non
         assert await store.end(
             "01HOLDSESSION000000000001", state="failed", reason="lost", now=_NOW + 5
         )
-        # The start and the end are on the ledger, each in the transaction that wrote the row:
-        # who pressed, and Sift's account of how it ended.
         events = await database.fetch_all(
             "SELECT verb, actor_kind, actor_id, payload FROM workbench_decisions"
             " WHERE verb IN ('swap_started', 'swap_ended') ORDER BY id"
@@ -313,7 +283,6 @@ async def test_a_session_ends_once_and_a_manifest_resumes(tmp_path: Path) -> Non
             "reason": "lost",
             "files": 0,
         }
-        # THE FIRST END IS KEPT: a late end, or a late move, changes nothing.
         assert not await store.end(
             "01HOLDSESSION000000000001", state="done", reason="done", now=_NOW + 6
         )
@@ -339,7 +308,6 @@ async def test_a_session_ends_once_and_a_manifest_resumes(tmp_path: Path) -> Non
         assert kept is not None
         assert kept.done == (0, 2)
 
-        # A later session with the same device adopts it: the same bytes, so the same chunks.
         await store.create(
             "01HOLDSESSION000000000002", role="guest", started_at=_NOW + 10, started_by=who.id
         )
@@ -377,8 +345,6 @@ async def test_a_session_ends_once_and_a_manifest_resumes(tmp_path: Path) -> Non
 
 @pytest.mark.unit
 def test_a_stored_list_that_cannot_be_read_is_read_as_empty() -> None:
-    """A row can outlive the version that wrote it: a list a later reader cannot parse is nothing
-    chosen and nothing done, never a failed page."""
     from sift.slices.swap import store as store_module
 
     assert store_module._chosen("{not json") == []
@@ -463,15 +429,12 @@ def test_a_key_or_an_id_of_the_wrong_length_is_refused() -> None:
 async def test_two_first_presses_racing_keep_one_device_and_no_orphaned_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Both presses read no device and both mint; the row keeps the first, and the loser forgets
-    the key it sealed rather than leaving it in the secrets table."""
     database = await _database(tmp_path)
     try:
         store, secrets = SessionStore(database), SecretStore(database)
         first = await device.ensure_device(store, secrets, _MASTER, now=_NOW)
         (kept,) = await database.fetch_all("SELECT COUNT(*) AS n FROM secrets")
         real = store.device
-        # The loser's first read, made before the winner's insert landed; the row after that.
         stale_reads: list[None] = [None]
 
         async def stale() -> object:
@@ -500,7 +463,6 @@ async def test_a_device_key_that_is_locked_or_not_its_ids_is_not_handed_out(
             await device.device_of(store, secrets, None)
         assert "sealed" in sealed.value.why
 
-        # The row names another id than the key it holds: refused rather than signing as it.
         row = await store.device()
         assert row is not None
         await store.replace_device(device.device_id_of(bytes(32)), row.key_secret_id, _NOW)
@@ -519,7 +481,6 @@ async def test_a_reset_needs_the_keys_and_on_a_fresh_install_makes_the_first_id(
     database = await _database(tmp_path)
     try:
         store, secrets = SessionStore(database), SecretStore(database)
-        # A refusal like any other of a swap, so whichever route meets it says these words.
         with pytest.raises(device.SwapRefused) as locked:
             await device.reset(store, secrets, None)
         assert str(locked.value) == device.LOCKED
@@ -535,8 +496,6 @@ async def test_a_reset_needs_the_keys_and_on_a_fresh_install_makes_the_first_id(
 async def test_a_library_already_at_the_swap_tables_version_is_left_as_it_is(
     tmp_path: Path,
 ) -> None:
-    """Called directly, because the kernel would not call it at all in this case: the step told
-    the library is already at its version creates nothing, so a later shape is never overwritten."""
     database = await _database(tmp_path)
     try:
         await database.execute("DROP TABLE swap_manifests")

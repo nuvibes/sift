@@ -1,4 +1,3 @@
-/* In progress on the Swaps page: every swap that has not ended, as the server lists them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -83,7 +82,6 @@ it('names a swap by its guest or its device, and says which way, since when and 
 	expect(rows[2]).toMatch(
 		/^Attic \(.*\) You receive files\. You joined this Swap just now\. Sending files\./
 	);
-	/* The side that joined is told which way the files go only once it is connected. */
 	expect(rows[3]).not.toMatch(/You (send|receive)/);
 	expect(rows[4]).toContain('You each send files.');
 });

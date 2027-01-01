@@ -1,21 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The times somebody sat down, and the first and last minute of the day: the statements.
-
-Literals, each with the `k` opening written out; registered in `metrics.STATEMENTS`.
-"""
 
 from __future__ import annotations
 
-# A time somebody sat down: a sitting outside Theater, of any length, or the moment a wall began
-# to play, with no sitting ending and no wall beginning in the half hour before it. The look back
-# reaches into the day before, so the first sitting after midnight is judged as any other. A
-# wall's START is somebody pressing it; its cells cycling on is not somebody there, and a wall
-# left open with nothing playing is nobody at all: a wall is read as the moment its first cell
-# played (`until` is that moment, and nothing for its later cells). `before` is the latest
-# `until` of everything that began earlier, read in one pass over the sittings in time order.
-#
-# Every sitting, not only the views: a sitting-down that began with a file skipped past would
-# otherwise have that skip in the half hour before its first view, and count nothing.
 PICKUPS = """
 WITH k AS (
   SELECT CASE WHEN m.in_theater THEN 'theater' ELSE m.kind END AS kind,
@@ -52,7 +38,6 @@ SELECT '' AS key, COUNT(*) AS whole, SUM(hid) AS hidden FROM k HAVING COUNT(*) >
 """
 
 
-# The file a time somebody sat down began with. A wall's moment names no file.
 FIRST_OPENED_PERSON = """
 WITH k AS (
   SELECT CASE WHEN m.in_theater THEN 'theater' ELSE m.kind END AS kind,
@@ -131,17 +116,6 @@ SELECT kind AS key, COUNT(*) AS whole, SUM(hid) AS hidden FROM k WHERE kind <> '
 """
 
 
-# Minutes of the local day. `whole - hidden` is the minute over what is not hidden (see
-# `MINUTES`), so `hidden` is the difference between the two, which is negative for the earliest
-# start whenever the first sitting of the day was a hidden one.
-#
-# BOTH ARE ABOUT A TIME SOMEBODY SAT DOWN (`k`), never about one file opened inside one, and they
-# are MOMENTS, not amounts: the evening belongs to the day it started in, whole. An evening past
-# midnight goes on opening files after it, and counted per file the next day's "earliest start"
-# would be 00:00 on every day of a night owl's month. So the start is the first sitting-down that
-# BEGAN this day, and the finish is when the last thing from then on ended, followed past midnight
-# until the next time somebody sat down. A day whose only viewing ran on from the night before
-# began nothing, and has neither.
 EARLIEST_START = """
 WITH k AS (
   SELECT CASE WHEN m.in_theater THEN 'theater' ELSE m.kind END AS kind,
@@ -186,11 +160,6 @@ SELECT '' AS key, MIN(minute) AS whole,
 """
 
 
-# Past midnight the minute keeps counting (1440 is midnight at the end of this day). `f` is the
-# first sitting-down of this day; `n` the next time somebody sat down after this day ended, by the
-# same rule; the evening ends with the last sitting outside Theater from `f` up to `n` (where it
-# stopped accruing, `SITTING_CAP_MS`) or the last wall begun in it, never a wall's cells playing on.
-# Its files' vault state is asked with the day's own (`DAY_RAN_ON_FILES`).
 LATEST_FINISH = """
 WITH k AS (
   SELECT CASE WHEN m.in_theater THEN 'theater' ELSE m.kind END AS kind,

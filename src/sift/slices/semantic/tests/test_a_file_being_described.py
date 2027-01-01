@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A description and the record of it are one write, so no pass ever finds the one alone."""
 
 from __future__ import annotations
 
@@ -31,8 +30,6 @@ async def test_a_file_described_is_on_record_in_the_same_write(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Dropped between the two, a file would be marked as described and no search would ever find
-    it; refused with its record, it holds nothing."""
     service, preferences, _embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
     asset_id = await _an_asset(content_store, settings, tmp_path)

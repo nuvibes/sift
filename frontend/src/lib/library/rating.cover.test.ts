@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Which star a stored rating is showing. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { ratingScale } from './rating.svelte';
 

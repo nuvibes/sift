@@ -1,7 +1,3 @@
-/*
- * The size beside the count: quieter than it, outside the live region so a change is announced
- * once, and an older pick's size never shown beside a newer count, while still holding its room.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real queue and a real claim for the Build, with stand-in handlers: what is tested is what the
-Build asks for."""
 
 from __future__ import annotations
 
@@ -18,13 +16,11 @@ from sift.slices.importing.jobs import RUNS
 
 @pytest.fixture
 def capabilities(content_store: ContentStore, library_store: LibraryStore) -> SystemCapabilities:
-    """What a handler may do as the system."""
     return SystemCapabilities(content=content_store, library=library_store)
 
 
 @pytest.fixture
 def handlers(clean_handlers: None) -> None:
-    """Claim the job types this pass queues with no-op handlers, so the queue accepts them."""
 
     async def nothing(_context: JobContext) -> None:
         return None
@@ -40,8 +36,6 @@ def handlers(clean_handlers: None) -> None:
 def context_for(
     job_queue: JobQueue, capabilities: SystemCapabilities, handlers: None
 ) -> Callable[..., Awaitable[JobContext]]:
-    """A handler's context for a job really queued and claimed: progress, cancellation and fan-out
-    are fenced on the claim."""
 
     async def build(job_type: str, payload: dict[str, object], **options: Any) -> JobContext:
         job_id = await job_queue.enqueue(job_type, payload, **options)

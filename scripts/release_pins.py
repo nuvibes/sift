@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a release asks of the pin file before it builds: every library inside a shipped program has
-its licence and source recorded, and no advisory against a pinned version is unjudged."""
 
 from __future__ import annotations
 
@@ -10,12 +8,10 @@ import check_shipped_advisories
 import release_gates
 from release_common import MANIFEST, ReleaseFailed
 
-#: How many lines a refusal quotes before it counts the rest.
 QUOTED = 5
 
 
 def check_the_notices(manifest: Path = MANIFEST) -> None:
-    """Refuse a signed build while a library inside a shipped program has no licence or source."""
     missing = release_gates.unrecorded(release_gates.read_manifest(manifest))
     if missing:
         more = f" and {len(missing) - 8} more" if len(missing) > 8 else ""
@@ -26,8 +22,6 @@ def check_the_notices(manifest: Path = MANIFEST) -> None:
 
 
 def check_the_shipped_advisories() -> str:
-    """Refuse a release while an advisory is not judged, a line of the record of the judged ones
-    is stale, or the question could not be asked. Else how many were asked."""
     code, lines = check_shipped_advisories.judge(say=lambda _line: None)
     if code == 0:
         return lines[-1]

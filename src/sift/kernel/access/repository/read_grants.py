@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who may see what, as the sharing screens read it: the grants on a thing, the marks on a
-wall, where a file's sharing comes from and how far a grant reaches.
-"""
 
 from __future__ import annotations
 
@@ -37,10 +34,6 @@ from sift.kernel.db import Row, in_clause
 from sift.kernel.ids import is_id
 from sift.kernel.sql_splice import splice
 
-#: What each of these Sites' sharing comes to, counting every network above it: a label under a
-#: shared network IS shared. Per user before it is collapsed, since a restrict anywhere on the
-#: logical axis beats any share for that user. `shared_here` / `restricted_here` are the Site's OWN
-#: grants, the ones undone where somebody is standing. The ids bind as JSON.
 _SITE_MARKS = splice(
     """
 WITH
@@ -88,18 +81,11 @@ def _effective_mark(row: Row) -> GrantMark:
 
 
 class GrantReads(RepositoryCore):
-    """The reads of the grants themselves."""
-
     async def grantee(self, user_id: str) -> Viewer | None:
-        """The user a grant was made to, as a viewer, whether or not their sign-in is turned off:
-        for telling an admin what is set, never for answering a request, which is `load_viewer`'s."""
         row = await self._db.fetch_one(_GRANTEE, (user_id,))
         return None if row is None else Viewer(id=str(row["id"]), role=Role(row["role"]))
 
     async def grants_on(self, object_type: ObjectType, object_id: str | None) -> list[Grant]:
-        """Who this one object is shared with or restricted from, in the order it was decided: the
-        sharing panel, since a share nobody is shown cannot be revoked. The rows as stored; every
-        route that reaches this is an admin's."""
         self._check_object(object_type, object_id)
         rows = await self._db.fetch_all(_GRANTS_ON_OBJECT, (object_type.value, object_id))
         return [_grant_from_row(row) for row in rows]
@@ -107,12 +93,9 @@ class GrantReads(RepositoryCore):
     async def _grant_marks(
         self, object_type: ObjectType, object_ids: Sequence[str]
     ) -> dict[str, GrantMark]:
-        """Which of these objects have been shared or restricted, as one read for a screenful of
-        tiles; one with no grant is absent. Private, as `visible_marks` says."""
         wanted = [object_id for object_id in object_ids if is_id(object_id)]
         if not wanted:
             return {}
-        # The type comes first in the query text, so it is prepended to the expanded list.
         sql, values = in_clause(_GRANT_MARKS, wanted)
         rows = await self._db.fetch_all(sql, [object_type.value, *values])
         return {
@@ -129,13 +112,6 @@ class GrantReads(RepositoryCore):
     async def visible_marks(
         self, viewer: Viewer, object_type: ObjectType, object_ids: Sequence[str]
     ) -> dict[str, GrantMark]:
-        """Marks for whoever is allowed to be told about them, which is an admin and nobody else.
-
-        **The only way to ask**, so the rule is written once: a guest's screen already IS the
-        answer, and a badge would describe decisions not theirs to read. The reads behind it take
-        no viewer and are private so nothing can reach one by mistake. Files, folders and Sites
-        inherit from what is above them, so each has an effective read.
-        """
         if not viewer.is_admin or not object_ids:
             return {}
         if object_type is ObjectType.ITEM:
@@ -149,12 +125,9 @@ class GrantReads(RepositoryCore):
     async def grant_sources(
         self, object_type: ObjectType, object_id: str | None
     ) -> list[GrantSource]:
-        """Every grant that reaches this object, and what each one was made on, ordered by user:
-        "why is this shared when I never shared it". `grants_on` is only this exact row."""
         if object_type is ObjectType.ITEM:
             if not _is_object_id(object_id):
                 return []
-            # One id in the array the statement binds. See `TOUCHING_ASSETS`.
             rows = await self._db.fetch_all(
                 _GRANT_SOURCES_FOR_ASSET, {"asset_ids": json.dumps([object_id])}
             )
@@ -182,9 +155,6 @@ class GrantReads(RepositoryCore):
     async def vault_sources(
         self, viewer: Viewer, object_type: ObjectType, object_id: str | None
     ) -> list[VaultSource]:
-        """Everything this viewer has hidden that is concealing this, named: "why can I not see
-        this". Scoped to the viewer, since hiding is personal. An explanation, never a check; the
-        caller must have opened Hidden, as these names are what concealment keeps back."""
         if object_type is ObjectType.ITEM:
             if not _is_object_id(object_id):
                 return []
@@ -198,7 +168,6 @@ class GrantReads(RepositoryCore):
                 _VAULT_SOURCES_FOR_FOLDER, {"folder_id": object_id, "viewer": viewer.id}
             )
         elif object_id is None:
-            # Nothing can be concealed on everything in one go, so there is nothing to look for.
             return []
         else:
             rows = await self._db.fetch_all(
@@ -220,8 +189,6 @@ class GrantReads(RepositoryCore):
         ]
 
     async def _folder_marks(self, folder_ids: Sequence[str]) -> dict[str, GrantMark]:
-        """What each of these folders' sharing comes to, counting the folders above them: hollow
-        where the decision was made further up. Private, as `visible_marks` says."""
         wanted = [folder_id for folder_id in folder_ids if is_id(folder_id)]
         if not wanted:
             return {}
@@ -234,8 +201,6 @@ class GrantReads(RepositoryCore):
         }
 
     async def _site_marks(self, site_ids: Sequence[str]) -> dict[str, GrantMark]:
-        """What each of these Sites' sharing comes to, counting the networks above them: hollow
-        where the network decided. Private, as `visible_marks` says."""
         wanted = [site_id for site_id in site_ids if is_id(site_id)]
         if not wanted:
             return {}
@@ -243,21 +208,16 @@ class GrantReads(RepositoryCore):
             return {}
         rows = await self._db.fetch_all(_SITE_MARKS, {"site_ids": json.dumps(wanted)})
         marks = {str(row["object_id"]): _effective_mark(row) for row in rows}
-        # Nothing said about it is not a mark: the same shape `_grant_marks` returns.
         return {site_id: mark for site_id, mark in marks.items() if mark.shared or mark.restricted}
 
     async def _asset_marks(self, asset_ids: Sequence[str]) -> dict[str, GrantMark]:
-        """What each of these files' sharing comes to, counting every folder and tag above it: a
-        tile's badge. A file nothing reaches is absent. Private, as `visible_marks` says."""
         wanted = [asset_id for asset_id in asset_ids if is_id(asset_id)]
         if not wanted:
             return {}
-        # With no grant at all, the walk below would produce no rows.
         if await self._db.fetch_one(_ANY_GRANT_AT_ALL) is None:
             return {}
         rows = await self._db.fetch_all(_EFFECTIVE_ASSET_MARKS, {"asset_ids": json.dumps(wanted)})
         marks = {str(row["object_id"]): _effective_mark(row) for row in rows}
-        # Nothing said about it is not a mark, the shape `_grant_marks` returns.
         return {
             asset_id: mark for asset_id, mark in marks.items() if mark.shared or mark.restricted
         }

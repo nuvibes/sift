@@ -1,5 +1,3 @@
-/* The verbs a menu calls by name, and what a delete says for each kind of wall. */
-
 import { afterEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
@@ -112,7 +110,6 @@ it("keeps the pick when keeping one of them out of swaps is refused, marking onl
 		return { id: 't1', subject: 'tag', kept_out: true, kept_out_here: true };
 	});
 	const { verbs, clear } = wall('tag', [row('t1', 'marram'), row('t2', 'dunes')]);
-	// The menu has read where each stands before anybody can press the row.
 	expect(verbs.keptFromSwaps(['t1'])).toBe(false);
 	expect(verbs.keptFromSwaps(['t2'])).toBe(false);
 	await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));

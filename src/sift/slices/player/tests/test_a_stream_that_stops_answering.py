@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stream whose storage stops answering ends where it stopped rather than hanging the request,
-and its file is closed off the loop once the read still out returns."""
 
 from __future__ import annotations
 
@@ -21,8 +19,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
 class _Blocks(OpenedFile):
-    """A file whose second read blocks until released."""
-
     def __init__(self, path: Path, released: Released) -> None:
         super().__init__(path, os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0)))
         self.released = released
@@ -36,7 +32,6 @@ class _Blocks(OpenedFile):
         if self.reads > 1:
             self.released.wait(EVENTUALLY_SECONDS)
         self.reading = False
-        # The next read hangs; this one had the product's own wait.
         self.released.patience.short()
         return b"x" * wanted
 

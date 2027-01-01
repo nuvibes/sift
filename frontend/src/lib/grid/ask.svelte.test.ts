@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* When a page is read again: for another question or another start, and never for a new size of a
- * page that holds nothing. */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { api } from '$lib/api/client';
 import { Grid } from './grid.svelte';
@@ -20,7 +18,6 @@ function measured(): Grid {
 	return grid;
 }
 
-/** A library of this many files, all alike. */
 function holding(length: number): void {
 	get.mockImplementation((async (_path: string, options?: { query?: Record<string, unknown> }) => {
 		const { limit = 0, offset = 0 } = options?.query ?? {};

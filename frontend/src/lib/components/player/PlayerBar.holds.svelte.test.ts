@@ -1,10 +1,3 @@
-/* The bar holds its drawer and itself up while any menu drawn inside it is open.
- *
- * A menu is portalled out of the drawer, so the pointer moving onto it reads to the drawer as the
- * pointer having left. A bar told which menus to wait for, by name, would shut the drawer under a
- * menu left off that list. The probe's menu is on no list.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import PlayerBarMenuProbe from './PlayerBarMenuProbe.test.svelte';
@@ -98,7 +91,6 @@ describe('a menu inside the drawer', () => {
 			'not a floating menu'
 		).not.toBeNull();
 
-		// Onto the menu: the drawer is left first, then the pointer moves on the menu.
 		leaveDrawer();
 		menu.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 		expect(said.at(-1), 'the pointer on the menu left the bar on its clock').toBe('hold');

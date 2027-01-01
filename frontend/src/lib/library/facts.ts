@@ -1,13 +1,9 @@
-/* The one way a file's facts are written down. */
-
 import { lengthClock } from '$lib/shell/duration';
 
-/** The byte ladder, biggest last, each rung a thousand of the one before it. */
 export const BYTE_UNITS = ['B', 'kB', 'MB', 'GB', 'TB'];
 
 const UNITS = BYTE_UNITS;
 
-/** A size on disk, in whichever unit keeps it to three or four figures. */
 export function size(bytes: number | null | undefined): string | null {
 	if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return null;
 	let amount = bytes;
@@ -20,7 +16,6 @@ export function size(bytes: number | null | undefined): string | null {
 	return `${amount < 10 ? amount.toFixed(1) : Math.round(amount)} ${UNITS[step]}`;
 }
 
-/** A size on its way to a total, as a transfer draws it: `11.4 GB of 11.5 GB`. */
 export function sizeOf(
 	done: number | null | undefined,
 	total: number | null | undefined
@@ -41,20 +36,16 @@ export function sizeOf(
 	return `${tenth(done)} ${unit} of ${tenth(total as number)} ${unit}`;
 }
 
-/** How long a file runs, from milliseconds. Hours appear only when there are some: `4:07` for a
- * clip, `1:30:00` for a film. */
 export function length(ms: number | null | undefined): string | null {
 	if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null;
 	return lengthClock(ms / 1000);
 }
 
-/** Frames a second, to two places and without a trailing zero on a whole number. */
 export function rate(fps: number | null | undefined): string | null {
 	if (typeof fps !== 'number' || !Number.isFinite(fps) || fps <= 0) return null;
 	return `${Number(fps.toFixed(2))} fps`;
 }
 
-/** The shape of the picture, in pixels. */
 export function dimensions(
 	across: number | null | undefined,
 	down: number | null | undefined
@@ -64,8 +55,6 @@ export function dimensions(
 	return `${Math.round(across)} x ${Math.round(down)}`;
 }
 
-/* Written the way the encoders are named rather than the way ffmpeg spells them: `h264` is H.264
- * to everybody who has ever chosen it, and `av1` is AV1 rather than Av1. */
 const CODEC_NAMES: Record<string, string> = {
 	av1: 'AV1',
 	vp9: 'VP9',
@@ -86,14 +75,12 @@ const CODEC_NAMES: Record<string, string> = {
 	pcm_s16le: 'PCM'
 };
 
-/** One encoder, by the name the person who chose it knows it by. */
 export function codec(word: string | null | undefined): string | null {
 	if (typeof word !== 'string' || word.trim() === '') return null;
 	const cleaned = word.trim();
 	return CODEC_NAMES[cleaned.toLowerCase()] ?? cleaned;
 }
 
-/** How many bits each colour sample carries. Zero is not a depth. */
 export function depth(bits: number | null | undefined): string | null {
 	if (typeof bits !== 'number' || !Number.isFinite(bits) || bits <= 0) return null;
 	return `${Math.round(bits)}-bit`;

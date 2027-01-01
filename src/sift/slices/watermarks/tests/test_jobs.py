@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two background jobs, with the feature stood in for: each checks the switch first, and the
-model download's chunk callback and ticker meet."""
 
 from __future__ import annotations
 
@@ -20,17 +18,12 @@ pytestmark = [pytest.mark.anyio]
 
 @dataclass
 class Feature:
-    """Stands in for the service, recording what it was asked to do."""
-
     on: bool = True
     read: list[str] = field(default_factory=list)
     forced: list[bool] = field(default_factory=list)
-    #: The running byte count the stand-in transfer reports, chunk by chunk. Ten of them, so that
-    #: "it stopped part way" is a claim a test can measure.
     chunks: tuple[int, ...] = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
     expected: int = 100
     stopped_at: int | None = None
-    #: How many turns pass before the first byte: a connection being opened.
     warmup: int = 0
 
     async def enabled(self) -> bool:
@@ -67,7 +60,6 @@ class Context:
     queue: Queue = field(default_factory=Queue)
     payload: dict[str, Any] = field(default_factory=dict)
     reported: list[float] = field(default_factory=list)
-    #: Set to make `raise_if_canceled` raise, which is what a cancelled job looks like from inside.
     canceled: bool = False
 
     async def set_progress(self, value: float) -> None:
@@ -99,7 +91,6 @@ async def test_a_read_claimed_after_the_feature_was_switched_off_does_nothing() 
 
 
 async def test_a_download_claimed_after_the_feature_was_switched_off_fetches_nothing() -> None:
-    """The switch exists to prevent exactly this network call."""
     feature = Feature(on=False)
     context = Context()
 
@@ -112,8 +103,6 @@ async def test_a_download_claimed_after_the_feature_was_switched_off_fetches_not
 async def test_the_download_reports_where_it_got_to_and_finishes_at_the_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bar is fed from the ticker, so a download that published nothing until it finished
-    would be a silent bar for as long as the transfer took."""
     monkeypatch.setattr(jobs, "_PROGRESS_TICK", 0)
     feature = Feature()
     context = Context()
@@ -129,8 +118,6 @@ async def test_the_download_reports_where_it_got_to_and_finishes_at_the_end(
 async def test_the_models_arriving_release_the_files_parked_on_another_product(
     monkeypatch: pytest.MonkeyPatch, chunks: tuple[int, ...]
 ) -> None:
-    """A file's one task parked on the faces' models was tried with no watermark models here, so
-    it reads the file's watermark only if it runs again."""
     monkeypatch.setattr("sift.kernel.jobs.registered_product_carriers", lambda: {"makes_several"})
     feature = Feature(chunks=chunks)
     context = Context()
@@ -143,8 +130,6 @@ async def test_the_models_arriving_release_the_files_parked_on_another_product(
 async def test_nothing_is_published_before_the_first_byte_arrives(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no total known yet, a fraction would be a division by zero or a bar at a made-up
-    place. The tick passes, and the first real number is the first thing shown."""
     monkeypatch.setattr(jobs, "_PROGRESS_TICK", 0)
     context = Context()
 
@@ -154,8 +139,6 @@ async def test_nothing_is_published_before_the_first_byte_arrives(
 
 
 async def test_fetching_again_asks_for_files_already_on_disk() -> None:
-    """A model is called installed if it EXISTS; a damaged one is replaced by fetching again, which
-    nobody should have to do by deleting a file at a shell."""
     feature = Feature()
 
     await jobs.fetch_models(Context(payload={"again": True}), service=feature)  # type: ignore[arg-type]
@@ -166,8 +149,6 @@ async def test_fetching_again_asks_for_files_already_on_disk() -> None:
 async def test_cancelling_stops_the_transfer_rather_than_tearing_it_down(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Stopped by a flag the transfer reads, so the partial file it leaves is one the next attempt
-    can resume from: torn down mid-write, its length could not be trusted."""
     monkeypatch.setattr(jobs, "_PROGRESS_TICK", 0)
     feature = Feature()
 
@@ -179,8 +160,6 @@ async def test_cancelling_stops_the_transfer_rather_than_tearing_it_down(
 
 
 def test_both_jobs_are_registered_and_reading_is_part_of_identify(clean_handlers: None) -> None:
-    """Reading a watermark answers the same question the face pass does (who is this file from),
-    so it is one row on the screen with it rather than a second."""
     jobs.register_handlers(service=Feature())  # type: ignore[arg-type]
 
     registered = registered_handlers()

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Direct play: HTTP range requests, straight off the disk, with no ffmpeg anywhere near it.
-
-This is the majority path. Most files most browsers are asked to play, they can play, and the
-entire cost of serving them should be reading bytes. The first test in this file counts ffmpeg
-processes across a direct-play request and asserts there were none, because the day this route
-starts transcoding is the day the cheap path silently stops being cheap, and nothing else would
-notice.
-"""
 
 from __future__ import annotations
 
@@ -39,17 +31,7 @@ _ROUTES = importlib.import_module("sift.slices.player.router")
 _SERVICE = importlib.import_module("sift.slices.player.service")
 
 
-#: The process listing, per platform. Both produce `pid parent name`, one process a line.
-#:
-#: **`ps` DOES NOT EXIST ON WINDOWS**, which is a platform Sift ships on.
-#: `subprocess.run(check=False)` does not save this: a missing *executable* raises
-#: `FileNotFoundError` before any exit code exists to ignore. So the failure would not be a message
-#: about `ps`: it would be `[WinError 2] The system cannot find the file specified`, which reads
-#: like the media fixture is missing rather than the tool.
-#:
-#: PowerShell's `Win32_Process` is the equivalent because it is the only listing that carries the
-#: PARENT id. `tasklist` does not, and without the parent this cannot scope itself to its own
-#: process tree, which is the whole reason the helper exists.
+# quirk: Windows' tasklist does not say which process started another, where Win32_Process does
 _LISTING = (
     [
         "powershell.exe",
@@ -64,16 +46,9 @@ _LISTING = (
 
 
 def _own_ffmpeg_processes() -> int:
-    """How many ffmpeg processes *this* test's own process tree has.
-
-    Scoped to this process's descendants rather than to the whole machine, and that is not
-    tidiness. The suite runs across every core, so a machine-wide count is really a count of
-    whatever every other test happened to be doing at that instant: it would fail at random, and
-    (far worse) it could pass at random while the thing it guards was broken.
-    """
     try:
         listing = subprocess.run(_LISTING, capture_output=True, text=True, check=False)
-    except OSError as error:  # pragma: no cover - the tool is missing entirely
+    except OSError as error:  # pragma: no cover
         pytest.skip(f"no process listing on this platform: {error}")
 
     children: dict[int, list[int]] = {}
@@ -85,7 +60,6 @@ def _own_ffmpeg_processes() -> int:
         try:
             pid, parent = int(parts[0]), int(parts[1])
         except ValueError:
-            # A header row, or a name with a space in it that shifted the columns.
             continue
         name = parts[2]
         children.setdefault(parent, []).append(pid)
@@ -169,12 +143,6 @@ def test_a_clip_read_is_heard_as_playing_and_a_picture_is_not(
 
 
 def test_direct_play_spawns_no_ffmpeg(client: TestClient, library: Library) -> None:
-    """Direct play spawns nothing, asserted against the process table.
-
-    Counting processes rather than mocking, because what is being claimed is about the machine and
-    not about the code's intentions. A mock proves the function under test did not call the thing
-    the test knew to mock; the process table proves nothing was started at all.
-    """
     sign_in(client)
     asset_id = library.id_of("h264")
 
@@ -217,7 +185,6 @@ def test_a_range_request_comes_back_as_206_with_exactly_those_bytes(
 
 
 def test_a_mid_file_range_is_served_from_the_middle(client: TestClient, library: Library) -> None:
-    """Seeking. A player dragging the scrubber asks for a range from the middle of the file."""
     sign_in(client)
     asset_id = library.id_of("h264")
     source = next(library.media.glob("clips/h264-*.mp4"))
@@ -235,7 +202,6 @@ def test_a_mid_file_range_is_served_from_the_middle(client: TestClient, library:
 def test_an_open_ended_range_runs_to_the_end_of_the_file(
     client: TestClient, library: Library
 ) -> None:
-    """`bytes=N-` is what a player sends when it starts playing and does not know the length."""
     sign_in(client)
     asset_id = library.id_of("h264")
     source = next(library.media.glob("clips/h264-*.mp4"))
@@ -250,7 +216,6 @@ def test_an_open_ended_range_runs_to_the_end_of_the_file(
 
 
 def test_a_suffix_range_returns_the_last_bytes(client: TestClient, library: Library) -> None:
-    """`bytes=-N` is what a player sends hunting for an index in a file that is not faststart."""
     sign_in(client)
     asset_id = library.id_of("h264")
     source = next(library.media.glob("clips/h264-*.mp4"))
@@ -265,7 +230,6 @@ def test_a_suffix_range_returns_the_last_bytes(client: TestClient, library: Libr
 def test_a_range_that_runs_past_the_end_is_clamped_rather_than_refused(
     client: TestClient, library: Library
 ) -> None:
-    """Players routinely over-ask. The correct answer is what exists, not an error."""
     sign_in(client)
     asset_id = library.id_of("h264")
     source = next(library.media.glob("clips/h264-*.mp4"))
@@ -295,11 +259,6 @@ def test_a_range_starting_past_the_end_is_refused_with_416(
 
 
 def test_a_malformed_range_gets_the_whole_file(client: TestClient, library: Library) -> None:
-    """What the HTTP spec asks for: an unparseable Range is ignored, not an error.
-
-    The whole file is always a correct answer to a bad range, and refusing would break clients
-    that send something slightly odd.
-    """
     sign_in(client)
     asset_id = library.id_of("h264")
 
@@ -311,12 +270,6 @@ def test_a_malformed_range_gets_the_whole_file(client: TestClient, library: Libr
 def test_streamed_bytes_are_never_cached_anywhere_but_the_asking_browser(
     client: TestClient, library: Library
 ) -> None:
-    """`private` keeps it out of shared caches; `no-cache` forces revalidation.
-
-    Without the second, re-locking the vault would leave concealed video readable from the local
-    browser cache, on the same machine, by the next person to sit down at it, which is precisely
-    who concealment is for.
-    """
     sign_in(client)
     response = client.get(f"/api/assets/{library.id_of('h264')}/stream")
     assert response.headers["cache-control"] == "private, no-cache"
@@ -325,7 +278,6 @@ def test_streamed_bytes_are_never_cached_anywhere_but_the_asking_browser(
 def test_a_file_whose_bytes_have_gone_reads_as_missing(
     client: TestClient, library: Library
 ) -> None:
-    """The row says it is there and the disk disagrees: an unplugged drive, a deleted file."""
     sign_in(client)
     asset_id = library.id_of("h264")
     next(library.media.glob("clips/h264-*.mp4")).unlink()
@@ -336,12 +288,6 @@ def test_a_file_whose_bytes_have_gone_reads_as_missing(
 def test_an_open_ended_range_is_answered_with_a_bounded_piece_of_the_file(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A player asks for "everything from here". Committing to all of it is what gets abandoned.
-
-    The response says how much it carries and the player asks again, which it does anyway. Without
-    this, one response commits the server to the rest of a video and the browser hangs up after a
-    buffer's worth, leaving a read behind that nobody is waiting for.
-    """
     monkeypatch.setattr(tuning, "MAX_OPEN_RANGE_BYTES", 1024)
     sign_in(client)
     asset_id = library.id_of("h264")
@@ -357,7 +303,6 @@ def test_an_open_ended_range_is_answered_with_a_bounded_piece_of_the_file(
 def test_a_range_that_names_both_ends_is_answered_in_full(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Only the open-ended form is shortened. A range asked for exactly is answered exactly."""
     monkeypatch.setattr(tuning, "MAX_OPEN_RANGE_BYTES", 16)
     sign_in(client)
 
@@ -371,7 +316,6 @@ def test_a_range_that_names_both_ends_is_answered_in_full(
 def test_the_last_bytes_of_a_file_are_answered_in_full(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`bytes=-500` names its own length. It ends in a digit, not a dash, and is not shortened."""
     monkeypatch.setattr(tuning, "MAX_OPEN_RANGE_BYTES", 16)
     sign_in(client)
 
@@ -382,11 +326,7 @@ def test_the_last_bytes_of_a_file_are_answered_in_full(
     assert int(response.headers["content-length"]) == 500
 
 
-# --- a repaired copy ----------------------------------------------------------------------------
-
-
 def _repair(client: TestClient, asset_id: str, body: bytes) -> Path:
-    """Put a repaired copy in the cache, as the remux job would have."""
     cache_dir = Path(client.app.state.settings.cache_dir)  # type: ignore[attr-defined]
     relative = f"re/pa/{asset_id}-remux.mp4"
     repaired = cache_dir / relative
@@ -409,7 +349,6 @@ def _repair(client: TestClient, asset_id: str, body: bytes) -> Path:
 def test_a_repaired_copy_is_served_instead_of_the_original(
     client: TestClient, library: Library
 ) -> None:
-    """The whole point of building one. Without this the repair sits in the cache unread."""
     sign_in(client)
     asset_id = library.id_of("h264")
     body = b"repaired-bytes-standing-in-for-a-remuxed-file"
@@ -424,8 +363,6 @@ def test_a_repaired_copy_is_served_instead_of_the_original(
 def test_a_repaired_copy_is_announced_as_mp4_whatever_the_original_was(
     client: TestClient, library: Library
 ) -> None:
-    """A re-muxed Matroska file is an MP4. Sending the asset's own type would be a lie the browser
-    acts on: it picks a demuxer from this."""
     sign_in(client)
     asset_id = library.id_of("hevc_mkv")
     _repair(client, asset_id, b"repaired")
@@ -437,7 +374,6 @@ def test_a_repaired_copy_is_announced_as_mp4_whatever_the_original_was(
 
 
 def test_a_range_request_reads_from_the_repaired_copy(client: TestClient, library: Library) -> None:
-    """Seeking is the whole reason the repair exists, so the ranged path has to use it too."""
     sign_in(client)
     asset_id = library.id_of("h264")
     body = bytes(range(256)) * 4
@@ -453,7 +389,6 @@ def test_a_range_request_reads_from_the_repaired_copy(client: TestClient, librar
 def test_without_a_repaired_copy_the_original_is_still_served(
     client: TestClient, library: Library
 ) -> None:
-    """Almost every file. The lookup must not change what happens to them."""
     sign_in(client)
     asset_id = library.id_of("h264")
     original = (library.media / "clips").glob("h264-*")
@@ -474,7 +409,6 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     said: list[dict[str, object]] = []
 
     class Lanes:
-        # The deadline on each read is the real one: this records only what is opened and asked.
         StoppedAnswering = lanes.StoppedAnswering
         answer = staticmethod(lanes.answer)
 
@@ -522,8 +456,6 @@ def test_a_stream_gives_way_on_its_storage_while_its_bytes_are_read_and_says_slo
     parts = [float(str(slow[name])) for name in ("found_ms", "open_ms", "read_ms")]
     assert slow["remote"] is False and min(parts) >= 0
     assert abs(sum(parts) - float(str(slow["first_bytes_ms"]))) < 1
-    # Finding it in its three steps, slow where its viewer is asked about (before the version is
-    # chosen and again before its copies are listed), and the open, slow here too, on its own.
     steps = [float(str(slow[name])) for name in ("access_ms", "derivative_ms", "locate_ms")]
     assert min(steps) >= 0 and min(steps[0], steps[2]) >= 40 and parts[1] >= 50
     assert abs(sum(steps) - parts[0]) <= 0.2
@@ -545,7 +477,6 @@ def test_a_stream_with_quick_first_bytes_says_nothing(
 async def test_a_watched_stream_says_its_first_bytes_once(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The slow-bytes line is judged on the first chunk alone; the rest stream through."""
     said: list[object] = []
     monkeypatch.setattr(_SERVICE, "said_if_slow", lambda _path, marks: said.append(marks))
 

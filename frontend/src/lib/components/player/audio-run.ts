@@ -1,24 +1,12 @@
-/*
- * The Audio player has no picture to show, so a run it walks passes pictures by: a picture opened
- * there would turn it back into the panel.
- */
-
-/** How many pictures in a row are passed before the walk stops looking. */
 export const MOST_PASSED = 50;
 
-/** The next file along the walk from `from`, or null. */
 export type Onward = (from: string) => string | null | Promise<string | null>;
 
-/** What the walk needs of a file: its id and whether it is a clip. */
 interface Walked {
 	id: string;
 	media_type: string;
 }
 
-/**
- * The first clip from `id` on, stepping `onward` past every picture, or null where the walk runs
- * out, comes round to a picture it passed, or passes `MOST_PASSED`.
- */
 export async function firstClip<File extends Walked>(
 	id: string,
 	onward: Onward,

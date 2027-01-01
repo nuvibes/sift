@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The corner panel's keys: which presses it answers, and which it leaves alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { panelKeys } from './mini-keys';

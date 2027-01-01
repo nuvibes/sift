@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Clearing the entries whose files are gone from disk, in folders Sift still reads.
-
-A scan marks such a file missing and keeps its entry, since a file that was moved or a drive that
-was unplugged comes back. This is the other answer, for files somebody deleted on purpose. The
-count is `kernel.tidy.GoneFiles`; the task looks at the disk again before it removes each entry.
-"""
 
 from __future__ import annotations
 
@@ -34,48 +28,33 @@ from sift.slices.delete.whole_selection import Whole
 
 log = get_logger(__name__)
 
-#: How many files one step looks for on disk and removes, between two looks at whether to stop.
 PAGE = 50
 
-#: How many files are looked for at the same time: a share answers each in its own round trip.
 LOOKS = 8
 
-#: How often the running count is written while it looks.
 SAY_EVERY_SECONDS = 2.0
 
 
 def looking(looked: int, total: int) -> str:
-    """The count while it runs."""
     return f"Looked at {looked:,} of {_entries(total)}."
 
 
-#: The piles of `_Cleared.held` that are not a library folder's name.
 _REMOVED, _KEPT, _REFUSED = "/removed", "/kept", "/refused"
 
 
 @dataclass
 class _Cleared:
-    """What the task has come to so far."""
-
     removed: int = 0
-    #: Entries whose file is on the disk after all, or could not be proved gone.
     kept: int = 0
-    #: Entries left because the library folder did not answer, by its name.
     unanswered: Counter[str] = field(default_factory=Counter)
-    #: Entries this user may not remove.
     refused: int = 0
-    #: How many of each pile each person's Hidden held, by the pile: one of
-    #: the three above, or the library folder that did not answer.
     held: dict[str, Counter[str]] = field(default_factory=dict)
 
     def in_hidden(self, pile: str, held: Mapping[str, int]) -> None:
-        """Add to how many of a pile each person's Hidden held."""
         self.held.setdefault(pile, Counter()).update(held)
 
 
 class _Disk:
-    """What the disk says about the copies, each archive asked about once."""
-
     def __init__(self, content: ContentStore, roots: Sequence[Root]) -> None:
         self._content = content
         self._roots = {root.id: root for root in roots}
@@ -83,7 +62,6 @@ class _Disk:
         self._looks = asyncio.Semaphore(LOOKS)
 
     async def silent(self, locations: Sequence[Location]) -> set[str]:
-        """The library folders among these copies that do not answer now, or hold nothing."""
         found = set()
         for root_id in {one.root_id for one in locations}:
             root = self._roots.get(root_id)
@@ -96,7 +74,6 @@ class _Disk:
         return root_id if root is None else root.name
 
     async def all_gone(self, locations: Sequence[Location]) -> bool:
-        """Whether every one of these copies is proved gone. Anything short of that is a no."""
         async with self._looks:
             for one in locations:
                 try:
@@ -125,9 +102,6 @@ async def _answering(root_abs: Path) -> bool:
 
 
 def _answers(root_abs: Path) -> bool:
-    """Whether a library folder is there and holds anything. Blocking.
-
-    An empty one is how an unmounted drive looks from its mount point."""
     try:
         with os.scandir(system_path(root_abs)) as entries:
             return next(entries, None) is not None
@@ -143,8 +117,6 @@ async def clear_gone(
     library: LibraryStore,
     access: Repository,
 ) -> None:
-    """Remove every entry whose files are proved gone. Run again, it starts from what is left."""
-    # The vault open, as the count includes what is in it.
     actor = (
         None
         if context.job.requested_by is None
@@ -189,7 +161,6 @@ async def clear_gone(
             cleared.in_hidden(_REFUSED, await deleter.held_among([*done.kept]))
         await context.report_progress(min(1.0, looked / max(total, looked)))
         if time.monotonic() - said_at >= SAY_EVERY_SECONDS:
-            # The count beside the bar, on Maintenance and Activity, until the note says what it did.
             await context.set_note(looking(looked, max(total, looked)))
             said_at = time.monotonic()
     note = _note(cleared)
@@ -209,7 +180,6 @@ def _entries(count: int) -> str:
 
 
 def _note(cleared: _Cleared) -> list[Run]:
-    """What it did, and why anything stayed."""
 
     def pile(count: int, before: str, after: str, of: str) -> Counted:
         one, many = (f"{before} {{n}} {word}{after}" for word in ("entry", "entries"))
@@ -237,8 +207,6 @@ def register_handlers(
     access: Repository,
     whole: Whole | None = None,
 ) -> None:
-    """Claim the task that clears these. Called once, at boot, by whoever built the deleter.
-    `whole` reads a selection of everything a wall matched, for the large delete."""
 
     async def handle(context: JobContext) -> None:
         await clear_gone(context, deleter=deleter, content=content, library=library, access=access)
@@ -246,5 +214,4 @@ def register_handlers(
     register_handler(
         CLEAR_GONE, handle, name="Deleting records of files gone from disk", family=Family.OTHER
     )
-    # The large delete, built from the same deleter.
     task.register(deleter=deleter, access=access, whole=whole)

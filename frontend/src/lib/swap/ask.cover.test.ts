@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The question a guest is asked before a request goes, what is sent, and what is said after. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { goto } from '$app/navigation';
@@ -22,7 +21,6 @@ const file = (id: string, name: string | null = `${id}.mp4`) => ({
 	shared: true
 });
 
-/** A request as the server answers it: what it asks for, and how much of it waits already. */
 const sent = (items: object[], waiting = 0, total = items.length) => ({
 	id: 'r1',
 	state: 'waiting',
@@ -30,7 +28,6 @@ const sent = (items: object[], waiting = 0, total = items.length) => ({
 	already_waiting: waiting
 });
 
-/** What the one toast reads, and what its button does. */
 const said = () => wordsOf(show.mock.calls[0][0]);
 const follow = () => show.mock.calls[0][1]?.action?.run?.();
 

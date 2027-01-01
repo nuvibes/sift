@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture is never written onto a full disk: the job waits for room, its attempt handed back."""
 
 from __future__ import annotations
 

@@ -3,9 +3,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Select from './Select.svelte';
 
-/* A row that is read and never chosen: dimmed with its note, reached by the keys, and a press on
-   it, by pointer or by Enter, leaves the answer as it was. */
-
 let showing: Record<string, unknown> | null = null;
 let host: HTMLElement;
 
@@ -64,7 +61,6 @@ describe('an unavailable row', () => {
 		expect(greyed.textContent).toContain('a file is its own picture');
 		expect(greyed.getAttribute('aria-disabled')).toBe('true');
 		expect(greyed.hasAttribute('data-unavailable')).toBe(true);
-		// Not the library's disabled: that would take the row out of the keys' reach.
 		expect(greyed.hasAttribute('data-disabled')).toBe(false);
 	});
 
@@ -87,7 +83,6 @@ describe('an unavailable row', () => {
 			);
 			flushSync();
 		};
-		// The keys reach it: the arrow lands on the greyed row as on any other.
 		for (const name of ['ArrowDown', 'Home', 'ArrowDown']) key(name);
 		expect(row().hasAttribute('data-highlighted')).toBe(true);
 		key('Enter');

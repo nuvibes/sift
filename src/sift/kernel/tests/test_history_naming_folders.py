@@ -1,19 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What happened to one file, in order.
-
-The read joins seven sources never meant to be read together, so most of what can go wrong is a
-row in the wrong order, under the wrong actor or in the wrong time unit; each is asserted on a
-file that carries one of everything. The face tables keep MILLISECONDS where every other decision
-is in seconds, so a history that forgot to divide would sort every face event last.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: registering the tables a feature owns, so a kernel database has
-# them. The application always does (every install creates them whether or not the feature is
-# switched on), and the reads guarded on those tables have the other case proved by dropping them.
 import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.media_edit.schema
@@ -30,7 +20,6 @@ from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.anyio
 
-#: A fixed clock, so every assertion below is about order rather than about when the test ran.
 ADDED_AT = 1_700_000_000
 NAMED_AT = ADDED_AT + 100
 TAGGED_AT = ADDED_AT + 200
@@ -53,14 +42,10 @@ MOVE = "01HX0000000000000000000508"
 TRACK = "01HX0000000000000000000509"
 DECISION = "01HX0000000000000000000510"
 SOURCE = "01HX0000000000000000000511"
-#: The library every `make_file` file sits loose in. Its own root rather than `ROOT`, which the move
-#: tests write with a plain INSERT and would collide with.
 LIBRARY = "01HX0000000000000000000590"
 
 
 async def _named_from_folders(database: Database) -> None:
-    """The file in `Shoots/Neve`, and every folder above it answered as Neve Alder, the library's
-    own top included, written deepest first."""
     await make_file(database)
     await database.execute(
         "UPDATE asset_locations SET rel_path = 'Shoots/Neve/clip.mp4' WHERE asset_id = ?", (ASSET,)
@@ -80,8 +65,6 @@ async def _named_from_folders(database: Database) -> None:
 async def test_a_naming_folder_is_named_only_to_a_reader_who_may_see_it_all_the_way_down(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """Handed no folders, the read asks which the reader may see. A reader who may see `Shoots`
-    and not `Neve` inside it is told no folder at all, rather than the path's hidden half."""
     from sift.kernel.access.history_sources import naming_folders
 
     await _named_from_folders(temp_db)

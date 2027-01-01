@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A call made directly answers as one handed to a thread does, on the thread that asks, and every
-other task still gets its turn."""
 
 from __future__ import annotations
 

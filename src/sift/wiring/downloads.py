@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The downloader, the ways out of this machine, and the stash-boxes that share them."""
 
 from __future__ import annotations
 
@@ -46,7 +45,6 @@ def _build_stash_boxes_and_writers(
     secrets: download.SecretStore,
     egress: EgressRouter,
 ) -> None:
-    # The stash-boxes, beside downloads for the guarded connector, the secret store and `through`.
     provide(
         app,
         stash_boxes.SERVICE,
@@ -57,7 +55,6 @@ def _build_stash_boxes_and_writers(
         ),
     )
 
-    # What a stash-box's answer may write: the cross-slice shapes are built in `composition`.
     people_service = wiring.part_of_app(app, people.SERVICE)
     tag_service = wiring.part_of_app(app, tags_ratings.SERVICE)
     naming = LibraryNaming(store.database, tag_service)
@@ -86,7 +83,6 @@ def build_downloads(
     queue: JobQueue,
     master_keys: auth.MasterKeyStore,
 ) -> Downloads:
-    """The downloader and the ways out of this machine, with the search index's change seam."""
     reindexer = search.Reindexer(database=store.database, queue=queue)
     provide(app, wiring.REINDEXER, reindexer)
     hold_on(DeviceLost, seconds=LOST_DEVICE_HOLD_SECONDS)
@@ -94,13 +90,11 @@ def build_downloads(
     secrets = download.SecretStore(store.database)
     service = download.DownloadService(store.database, queue, secrets, reindexer, store.content)
 
-    # Tunnel configuration is sealed under an admin's key, so nothing runs before a password login.
     tunnels = TunnelStore(
         store.database,
         secrets,
         read_key=download.AdminMasterKey(store.database, master_keys).master_key,
     )
-    # Read per use from the tunnel store, so a settings change takes effect with nothing restarted.
     egress = EgressRouter(
         tunnels.processes,
         read_default=tunnels.default_route,
@@ -121,7 +115,6 @@ def build_downloads(
 def _downloader_for(
     store: download.SiteOptionStore,
 ) -> Callable[[str | None], Awaitable[str | None]]:
-    """A live reader for "which tool does this Site use", reusing the store's own fallback."""
 
     async def read(site_key: str | None) -> str | None:
         return (await store.resolve(site_key)).downloader
@@ -132,7 +125,6 @@ def _downloader_for(
 def _download_stores(
     app: FastAPI, settings: Settings, store: Storage
 ) -> tuple[download.progress.Registry, download.SiteOptionStore, download.ArtStore]:
-    # In memory only: after a restart nothing is in flight, and what was running is requeued.
     watching = download.progress.Registry()
     site_options = download.SiteOptionStore(store.database)
     site_art = download.ArtStore(
@@ -149,7 +141,6 @@ def _download_stores(
 
 
 async def _make_room(app: FastAPI, path: Path, wanted: int) -> Room | None:
-    """Room on a nearly full disk, asked of the mover when it is needed rather than at boot."""
     return await wiring.part_of_app(app, organize.MOVER).make_room(path, wanted)
 
 
@@ -160,14 +151,12 @@ def build_download_handlers(
     downloads: Downloads,
     hub: settings_hub.SettingsService,
 ) -> None:
-    """The downloader, after the import pipeline it hands each fetched file to; settings live."""
     watching, site_options, site_art = _download_stores(app, settings, store)
 
     download.register_handlers(
         service=downloads.service,
         downloader=download.Downloader(
             read_downloader=_downloader_for(site_options),
-            # Read fresh for each fetch, so a change reaches the next download.
             read_policy=partial(download.policy.read_policy, hub.get_app, hub.app_is_stored),
         ),
         import_file=partial(
@@ -180,11 +169,8 @@ def build_download_handlers(
         watching=watching,
         read_site_options=site_options.resolve,
         keep_art=download.art.keeper(site_art),
-        # One router for every caller, so a playlist lookup goes out the way its downloads do.
         router=downloads.egress,
-        # Read live: a disk that passed the check at the start can be full before the end.
         read_disk_floor=partial(hub.get_app, download.DISK_FLOOR_GB_KEY),
-        # Bound here: the drop kinds belong to six features, and only `composition` may name two.
         file_under=LibraryDropFiling(
             store.database,
             people=wiring.part_of_app(app, people.SERVICE),
@@ -194,6 +180,5 @@ def build_download_handlers(
             songs=wiring.part_of_app(app, songs.SERVICE),
             user_state=store.user_state,
         ).file_under,
-        # Finished files moved off a full disk by the folder rules, so the download waits for room.
         make_room=partial(_make_room, app),
     )

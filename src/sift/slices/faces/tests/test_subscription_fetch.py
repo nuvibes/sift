@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking an address for a facial fingerprints file: https only, public only, every redirect looked
-at, the answer capped in bytes and in time, and nothing about this library in the request.
-
-The stand-in publisher is 127.0.0.2, treated as public here as the download tests treat it; every
-other loopback address stays private. It speaks plain http, so the tests that reach it widen the
-schemes; the test of http itself does not.
-"""
 
 from __future__ import annotations
 
@@ -124,7 +117,6 @@ async def test_a_redirect_to_a_private_address_is_refused_and_never_followed() -
 
 @asynccontextmanager
 async def _plain(url: str) -> AsyncIterator[tuple[aiohttp.ClientSession, str | None]]:
-    """A session with no guard of its own, so what refuses is the vetting of each hop."""
     async with aiohttp.ClientSession() as session:
         yield session, None
 
@@ -159,8 +151,6 @@ async def test_a_public_redirect_is_followed_and_the_file_read() -> None:
 
 @pytest.mark.usefixtures("stand_in_is_public")
 async def test_the_request_carries_the_address_and_the_session_s_headers_and_nothing_else() -> None:
-    """The request line is the address as given; the headers are the session's own and the two
-    that ask whether the file changed. Nothing is built from this library."""
     seen: list[bytes] = []
     async with _server(PUBLIC, _answering(_FILE, seen)) as port:
         await _ask(
@@ -208,8 +198,6 @@ async def test_an_error_answer_is_said_with_its_number() -> None:
 async def test_a_body_past_the_cap_is_stopped_there_never_read_whole(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No length is declared, and the stand-in would send 64 MB: reading stops one chunk past
-    the cap."""
     monkeypatch.setattr(subscription_fetch, "MOST_BYTES", 1024 * 1024)
     sent: list[int] = [0]
 
@@ -320,7 +308,6 @@ async def test_an_address_that_only_redirects_is_given_up_after_the_last_hop() -
 
 @pytest.mark.usefixtures("stand_in_is_public")
 async def test_an_address_that_turned_private_after_the_vetting_is_refused_on_connecting() -> None:
-    """A name can answer a public address when it is vetted and a private one when it is asked."""
 
     async def looked_public(url: str, here: bool) -> None:
         return None

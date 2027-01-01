@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pass over facial fingerprints at its edges: faces it cannot compare, a switch turned off, a
-press landing while the pass runs, and History records it can no longer read."""
 
 from __future__ import annotations
 
@@ -11,7 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -50,8 +48,6 @@ ORLA = "Orla Tennant"
 
 
 def test_faces_it_cannot_compare_place_nobody() -> None:
-    """No faces, a block of faces somebody set aside, and another model's numbers: nothing to
-    stack, so nothing is placed and nothing fails."""
     held = held_from([_row("a", person_vector(1))], bar=0.6)
     hers = _face("t1", person_vector(1))
     elsewhere = ("t2", "file", None, None, "g", np.zeros(3, dtype="<f4").tobytes())
@@ -89,7 +85,6 @@ async def test_an_entry_makes_a_person_only_over_a_line_of_its_own(
     likeness: float,
     made: list[str],
 ) -> None:
-    """Higher than the line one face is named at: a wrong person costs more than a wrong name."""
     await service.import_pack(a_pack(people=[ORLA], faces_each=pictures))
     middle = np.mean([person_vector(0, variant) for variant in range(pictures)], axis=0)
     face = likeness * middle / np.linalg.norm(middle)
@@ -123,8 +118,6 @@ async def test_with_faces_off_the_pass_and_its_questions_do_nothing(
 async def test_a_group_is_asked_only_while_making_is_off_and_only_once_there_are_groups(
     service: FaceService, store: Store, clip: Ingested, preferences: FakePreferences
 ) -> None:
-    """While making people is on the pass makes them, so no group asks; with it off, no group
-    yet is no question."""
     await service.import_pack(a_pack(people=[ORLA]))
     await _faces(store, clip.asset.id, [person_vector(0)])
     await service.regroup(full=True)
@@ -166,8 +159,6 @@ async def test_an_entry_taken_while_the_pass_ran_is_not_given_again(
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Somebody pressed Yes on the group between the pass reading the entries and reaching this
-    one: she is made once, by them, and a second Yes finds nobody waiting."""
     await service.import_pack(a_pack(people=[ORLA]))
     await _faces(store, clip.asset.id, [person_vector(0)])
     admin = await create_user(temp_db, Role.ADMIN)
@@ -176,7 +167,6 @@ async def test_an_entry_taken_while_the_pass_ran_is_not_given_again(
 
     async def pressed_meanwhile(recognizer: str) -> list[Placement]:
         placements = await placed(recognizer)
-        # Once: the press reads the placements too, on its way to naming the faces.
         for one in placements if not pressed else ():
             pressed.append(one.entry_id)
             assert await service.make_person_from_entry(one.entry_id, by=admin.id) is not None
@@ -199,9 +189,6 @@ async def test_an_entry_a_press_took_between_the_read_and_the_write_is_written_o
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Yes pressed after the pass read the entry and before its write: the press makes her and
-    names her on the faces, and the pass's write finds the entry taken and writes nothing, not a
-    second namesake holding nothing."""
     await service.import_pack(a_pack(people=[ORLA]))
     (track,) = await _faces(store, clip.asset.id, [person_vector(0)])
     admin = await create_user(temp_db, Role.ADMIN)
@@ -232,8 +219,6 @@ async def test_a_name_another_import_gave_her_meanwhile_is_not_this_ones_to_undo
     clip: Ingested,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The receipt holds only the names this entry added, so its Undo never takes away a name
-    somebody else's write gave her between the check and the write."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     tamsin = await make_person(temp_db, "Tamsin")
@@ -394,7 +379,6 @@ def test_activity_says_who_was_given_fingerprints_and_how_many_wait_for_an_answe
 async def test_share_everyone_means_everybody_with_a_face_somebody_chose(
     service: FaceService, store: Store, temp_db: Database
 ) -> None:
-    """A starter is a stash-box's picture that only lets Sift ask, so it shares nobody."""
     chosen = await make_person(temp_db, "Tamsin Vale")
     started = await make_person(temp_db, ORLA)
     await _her_own(store, chosen, person_vector(0), pictures=1)

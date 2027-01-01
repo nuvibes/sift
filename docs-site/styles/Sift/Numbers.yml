@@ -1,5 +1,3 @@
-# Spell out one through nine, except a number used as a number or with a unit of measure. A
-# suggestion, because "the number 4 appears" is right and a regular expression cannot tell.
 extends: existence
 message: "Spell out '%s' unless it is a measurement or a number as a number."
 level: suggestion

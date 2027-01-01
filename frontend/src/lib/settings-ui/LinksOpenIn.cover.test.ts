@@ -13,7 +13,6 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 });
 
-/* jsdom has no pointer capture, and the menu releases it on the way down. */
 beforeAll(() => {
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture']) {
 		if (!(name in Element.prototype)) {

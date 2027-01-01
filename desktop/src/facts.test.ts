@@ -1,5 +1,3 @@
-/* The facts a report needs, read off this device and the bundled runtime. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';

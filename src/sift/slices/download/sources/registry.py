@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which tool fetches a given address, and what the address says about who made the media."""
 
 from __future__ import annotations
 
@@ -29,14 +28,11 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class ChoosableDownloader:
-    """One tool somebody may point a Site at by hand, and how to describe it."""
-
     value: str
     label: str
     help: str
 
 
-#: Derived from `Backend`, so a new tool cannot be runnable yet unchoosable.
 CHOOSABLE_DOWNLOADERS: tuple[ChoosableDownloader, ...] = (
     ChoosableDownloader(
         value="",
@@ -60,12 +56,10 @@ CHOOSABLE_DOWNLOADERS: tuple[ChoosableDownloader, ...] = (
 
 
 def is_a_downloader(value: str) -> bool:
-    """Whether a stored name is a tool Sift actually ships."""
     return any(one.value == value for one in CHOOSABLE_DOWNLOADERS if one.value)
 
 
 def chosen_backend(value: str | None) -> Backend | None:
-    """The tool a stored choice names, or None; an unknown name falls back rather than raising."""
     if not value:
         return None
     return next((backend for backend in Backend if backend.value == value), None)
@@ -73,14 +67,10 @@ def chosen_backend(value: str | None) -> Backend | None:
 
 @dataclass(frozen=True, slots=True)
 class Attribution:
-    """What a URL says about the media's origin. Either field may be absent."""
-
     site: str | None
     username: str | None
     username_is_a_person: bool = False
-    #: The site's standing fact, true for an unknown host: is the page worth asking for a creator.
     names_creators: bool = False
-    #: False for an unknown host: a track has no standard shape to read.
     names_music: bool = False
 
 
@@ -89,23 +79,19 @@ def _segments_of(url: str) -> list[str]:
 
 
 def match_site(url: str) -> SiteRecord | None:
-    """The catalog record for a URL's host, or None if nothing matches it."""
     return match(url)
 
 
 def backend_for(url: str) -> Backend:
-    """Which tool fetches this URL. A matched site names its own; everything else is yt-dlp's."""
     record = match(url)
     return record.backend if record is not None else Backend.YTDLP
 
 
 def fallback_backend_for(url: str) -> Backend | None:
-    """The second tool to try when the first finds nothing: neither reads both kinds."""
     record = match(url)
     return record.fallback_backend if record is not None else None
 
 
-#: Only the endings a household pastes; anything missed falls to the one-label rule.
 _TWO_LABEL_ENDINGS = frozenset(
     {
         "co.uk",
@@ -129,7 +115,6 @@ _TWO_LABEL_ENDINGS = frozenset(
 
 
 def _site_from_host(host: str) -> str | None:
-    """A display name for an unrecognized host: its registrable label, capitalised."""
     labels = [label for label in host.split(".") if label not in {"www", "m", "mobile"}]
     if len(labels) < 2:
         return None
@@ -139,7 +124,6 @@ def _site_from_host(host: str) -> str | None:
 
 
 def site_key(url: str) -> str | None:
-    """A site's stable key: the catalog's, else `@host`; never a colon, where scopes are cut."""
     record = match(url)
     if record is not None:
         return record.key
@@ -147,7 +131,6 @@ def site_key(url: str) -> str | None:
 
 
 def classify(url: str) -> Attribution:
-    """What a URL says about its media's origin: the site, and the username if present."""
     record = match(url)
     if record is None:
         return Attribution(

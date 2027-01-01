@@ -1,4 +1,3 @@
-/* Digits and symbols read as the letters they stand in for: `h0ll0wgrain` is Hollowgrain. */
 const LOOKALIKE: Record<string, string> = {
 	'0': 'o',
 	'1': 'i',
@@ -13,7 +12,6 @@ const LOOKALIKE: Record<string, string> = {
 	'!': 'i'
 };
 
-/* The likeness under which a name is not offered: a third of the runs, the usual trigram floor. */
 export const NEAR_ENOUGH = 0.3;
 
 function flatten(text: string): string {
@@ -30,7 +28,6 @@ function trigrams(text: string): Set<string> {
 	return held;
 }
 
-/** How alike two names are, 0 to 1: the runs of three they share over all the runs of both. */
 export function likeness(name: string, typed: string): number {
 	if (flatten(name).includes(flatten(typed))) return 1;
 	const mine = trigrams(name);
@@ -41,7 +38,6 @@ export function likeness(name: string, typed: string): number {
 	return either === 0 ? 0 : shared / either;
 }
 
-/** The nearest few of `people` to what was typed, nearest first, and none under the floor. */
 export function nearNames<T extends { name: string }>(people: readonly T[], typed: string): T[] {
 	if (!flatten(typed)) return [];
 	return people

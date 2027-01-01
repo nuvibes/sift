@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The adder-up: a day per piece, from where the User started, out of the way of pressed work."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
-#: Three days on, at noon: the day under test and the one after it are finished.
 LATER = at(12, day=DAY + timedelta(days=2))
 
 
@@ -44,7 +42,6 @@ async def test_it_adds_up_one_finished_day_per_piece_from_the_first_fact(world: 
     assert await rollup.add_up_one_day(world.db, now=LATER) is True
     assert await _progress(world) == DAY.isoformat()
     assert await _rows(world) == [(DAY.isoformat(), "viewed_ms", 60_000)]
-    # The next day had nothing in it: one read, no rows, and the progress still moves.
     assert await rollup.add_up_one_day(world.db, now=LATER) is True
     assert await _progress(world) == (DAY + timedelta(days=1)).isoformat()
     assert await rollup.add_up_one_day(world.db, now=LATER) is False
@@ -63,8 +60,6 @@ async def test_it_steps_aside_while_pressed_work_is_waiting(world: World) -> Non
             (f"job-{priority}", priority),
         )
 
-    # The question is the queue's own (`JobQueue.somebody_waiting`, beside its claim): the helper
-    # is handed that method and asks it before every piece.
     queue = JobQueue(world.db)
     await enqueue(BACKGROUND_PRIORITY)
     assert await queue.somebody_waiting() is False
@@ -109,8 +104,6 @@ async def test_a_stale_split_is_written_down_in_an_idle_piece(world: World) -> N
 
 
 async def test_a_stale_split_is_written_down_even_while_somebody_waits(world: World) -> None:
-    """Pressed work holds back the adding-up, never the split: a stale split is paid for by every
-    reader until it is written down, and a queue of identify jobs lasts hours."""
     clip = await world.add_file("video")
     await world.sit(clip, at(10), 60_000)
     stamp = await store.stamp_of(world.db, world.user)
@@ -152,8 +145,6 @@ async def test_the_makers_are_called_once_the_user_has_caught_up(world: World) -
     makers = (broken, make)
     while await rollup.add_up_one_day(world.db, now=LATER, after_day=makers):
         pass
-    # Two days were added up (the day and the one after it); the makers ran after the last only,
-    # and a failing maker did not stop the next one.
     assert called == [(world.user, (DAY + timedelta(days=1)).isoformat())]
 
 
@@ -169,7 +160,6 @@ async def test_an_idle_piece_adds_a_day_up_first_and_splits_only_once_nobody_is_
         pass
     await world.set_hidden(clip, True)
     await world.bump_stamp()
-    # Nobody is behind, so the piece is the stale split, and then there is nothing left.
     assert await rollup.one_piece(world.db, now=LATER) is True
     rows = await world.db.fetch_all(
         "SELECT hidden FROM insight_days WHERE user_id = ? AND metric = 'viewed_ms'",
@@ -180,8 +170,6 @@ async def test_an_idle_piece_adds_a_day_up_first_and_splits_only_once_nobody_is_
 
 
 async def test_the_loop_takes_a_piece_while_nobody_waits(world: World) -> None:
-    """A User made just now: the first piece meets them and writes down where their adding-up
-    starts, and the next finds nobody behind and nothing stale, so it takes nothing."""
     await world.run("UPDATE users SET created_at = ?", (int(time.time()),))
     asked: list[bool] = []
     stop = asyncio.Event()
@@ -235,8 +223,6 @@ async def test_a_stop_during_the_pause_ends_the_helper_without_another_piece(
     assert asked == []
 
 
-# --- a day that waits, and a day added up again --------------------------------------------------
-
 NEXT = DAY + timedelta(days=1)
 
 
@@ -253,8 +239,6 @@ async def _dirty(world: World) -> str | None:
 
 
 async def test_a_finished_day_waits_while_its_evening_is_still_going(world: World) -> None:
-    """A sitting from 23:50 that goes on reporting for a day and more: the day waits at 01:40,
-    and is added up as it stands once a day has passed since its end, still reporting."""
     clip = await world.add_file("video", length_ms=4 * 3_600_000)
     await _at_progress(world, (DAY - timedelta(days=1)).isoformat())
     await world.sit(clip, at(23, 50), 25 * 3_600_000)
@@ -274,8 +258,6 @@ async def test_a_quiet_day_is_added_up_without_waiting(world: World) -> None:
 
 
 async def test_a_sitting_reported_after_the_cut_adds_its_day_up_again(world: World) -> None:
-    """A sitting written on a day already added up marks that day; one on a day not reached yet
-    marks nothing. The day is added up again with it, and then nothing is left to do."""
     clip = await world.add_file("video")
     await _at_progress(world, DAY.isoformat())
     await world.sit(clip, at(10, 0, NEXT), 60_000)

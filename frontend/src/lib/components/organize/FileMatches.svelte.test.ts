@@ -1,19 +1,3 @@
-/* The one-file door into the stash-box pile, and the four ways an empty sheet can be empty.
- *
- * What is held here is the part somebody acts on. Two of them matter more than the rest.
- *
- * The first is `blocked`. An empty sheet would report a fact about the FILE (nobody recognised
- * it) when the real state may be that nothing could be asked at all. Those look identical on screen
- * and are opposite situations: one is finished, the other is a thing to go and fix. The four causes
- * are ordered from the most specific to the least because each makes the ones after it meaningless,
- * so the order is part of the answer rather than a tidiness.
- *
- * The second is the prune at the press. A name is ticked while its row is on the sheet and the row
- * is then taken out; sending the name anyway invents a row off the back of a match nobody agreed
- * to. The same guard exists in the pile and is asserted there; this is the copy on the file sheet,
- * held here so it is watched too.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { reactiveProps, words as wordsOn } from '$lib/design/testing.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -49,10 +33,6 @@ vi.mock('$lib/api/history', async (importOriginal) => ({
 	undoDecision: mocks.undoDecision
 }));
 
-/* The store, stood in for by one holding reactive state a test can assign to. Reactive and not a
-   plain array on purpose: `blocked` is a derivation over `items`, and a derivation whose source
-   never changes computes once and caches, which would make every one of the four causes below
-   report whatever the first read happened to see. */
 vi.mock('$lib/settings-ui/stash-boxes.svelte', async () => {
 	const { reactiveProps } = await import('$lib/design/testing.svelte');
 	const holder = reactiveProps({ items: [] as unknown[] });
@@ -70,7 +50,6 @@ vi.mock('$lib/settings-ui/stash-boxes.svelte', async () => {
 	};
 });
 
-/* The registry, so a field draws under its label rather than its column name. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -148,12 +127,6 @@ beforeEach(() => {
 	mocks.refuse.mockResolvedValue({ files: 1, fields: 0, created: 0, decision_id: 'd-2' });
 	mocks.enrichFiles.mockResolvedValue(null);
 	applied = 0;
-	/* Fake, for every test rather than for the three about the watch.
-	 *
-	 * Opening the sheet with nothing already held runs the watch (six looks a second apart) and
-	 * a test that does not wind that forward measures the spinner. Five of these read an empty
-	 * sheet's SENTENCE, which is only drawn once the looking has finished, so under real timers they
-	 * would all assert against "Asking each switched-on stash-box". */
 	vi.useFakeTimers();
 	host = document.createElement('div');
 	document.body.append(host);
@@ -163,7 +136,6 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = null;
 	host?.remove();
-	// The sheet is portalled to the end of the document, so it outlives the host it was written in.
 	document.body.innerHTML = '';
 	vi.useRealTimers();
 });
@@ -174,13 +146,10 @@ async function draw(assetId = 'a-1'): Promise<void> {
 		props: { open: true, assetId, onapplied: () => (applied += 1) } as never
 	}) as Record<string, unknown>;
 	flushSync();
-	// Past the whole watch. A sheet that has something waiting never reaches a timer at all; one
-	// that has not is six seconds of looking, and both have to be finished before anything is read.
 	await vi.advanceTimersByTimeAsync(20_000);
 	flushSync();
 }
 
-/** Everything on the sheet, which is drawn at the end of the document rather than in the host. */
 function said(): string {
 	return document.body.textContent ?? '';
 }
@@ -202,8 +171,6 @@ function named(startsWith: string): HTMLButtonElement {
 }
 
 it('shows what is already waiting without asking a stash-box again', async () => {
-	// A sweep may have found this days ago. Asking again to learn what is already known is a
-	// request to somebody else's service that nobody needed.
 	mocks.waitingFor.mockResolvedValue({ matches: [match()], total: 1 });
 
 	await draw();
@@ -221,8 +188,6 @@ it('queues the per-file job when nothing is waiting yet', async () => {
 });
 
 it('puts a refusal on the sheet rather than in a toast that slides over it', async () => {
-	// "Switched off in Settings" is the one answer somebody opening this needs, and a toast puts it
-	// on top of the sheet for three seconds and then takes it away.
 	mocks.enrichFiles.mockResolvedValue('Matching is switched off.');
 
 	await draw();
@@ -232,13 +197,10 @@ it('puts a refusal on the sheet rather than in a toast that slides over it', asy
 });
 
 it('gives up after six looks rather than spinning on a box that is down', async () => {
-	// A box that is slow or down produces nothing to wait for, so this stops and says plainly that
-	// nothing came back rather than turning the sheet into a spinner nobody can leave.
 	mocks.waitingFor.mockResolvedValue({ matches: [], total: 0 });
 
 	await draw();
 
-	// The first read is the one that checks what is already held; the six after it are the watch.
 	expect(mocks.waitingFor).toHaveBeenCalledTimes(7);
 });
 
@@ -277,8 +239,6 @@ it('says every box is turned off before it blames the file', async () => {
 });
 
 it('names the locked key first, because a key that will not open is not a box switched off', async () => {
-	// The most specific cause wins. A restart leaves every saved key sealed and nothing else wrong,
-	// and "add a key in Settings" sends somebody to type in one they already have.
 	mocks.boxes = [box({ has_key: true, key_ready: false })];
 
 	await draw();
@@ -298,14 +258,6 @@ it('counts the locked boxes rather than saying "the one" when there are several'
 	expect(said()).toContain('the keys for your 2 stash-boxes locked');
 });
 
-/* The last two causes are DISJOINT, and that is worth saying rather than re-deriving.
- *
- * "every key is locked" needs every switched-on box to HAVE a key; "no box has a key" needs none of
- * them to. They cannot both be true, so swapping those two lines changes no answer and a mutation
- * that swaps them survives, correctly. The order that IS load-bearing is the pair above them:
- * with no box switched on, `locked.length === on.length` is `0 === 0`, so the switched-off cause
- * has to come first or an install with everything turned off is told its keys are sealed. Both of
- * those are mutation-checked; these two are checked for what they SAY, which is all there is. */
 it('says a key is missing only when no box that is on has one', async () => {
 	mocks.boxes = [box({ has_key: false, key_ready: false })];
 
@@ -315,8 +267,6 @@ it('says a key is missing only when no box that is on has one', async () => {
 });
 
 it('blames nothing when a box could have been asked and simply did not know the file', async () => {
-	// One box on, keyed and open. The empty answer is then genuinely about the file, and a sentence
-	// about Settings would send somebody to fix something that is not broken.
 	mocks.boxes = [box()];
 
 	await draw();
@@ -352,8 +302,6 @@ it('counts the fields it would write and leaves the disagreements out of that nu
 });
 
 it('counts a field that names only new rows once one of them is ticked', async () => {
-	// Four new tags start unticked, and a tags field with nothing ticked writes nothing: the count
-	// above the button is the count the receipt will say.
 	const beach: Missing = { name: 'Beach', kind: 'tag' };
 	mocks.waitingFor.mockResolvedValue({
 		matches: [
@@ -414,8 +362,6 @@ it('will not apply when every row has been taken out', async () => {
 });
 
 it('invents nothing nobody ticked', async () => {
-	// Creating rows out of somebody else's vocabulary is the thing this feature refuses to do on
-	// its own, and the default answer to every name is no.
 	mocks.waitingFor.mockResolvedValue({ matches: [match({ creates: [jane, neve] })], total: 1 });
 	await draw();
 
@@ -444,8 +390,6 @@ it('sends the names that were ticked, and only those', async () => {
 });
 
 it('does not create a name whose only row was taken out of the press', async () => {
-	// The prune at the press. A name ticked while it was on offer, whose row then left, would
-	// otherwise invent a person off the back of a match nobody agreed to.
 	mocks.waitingFor.mockResolvedValue({
 		matches: [
 			match({ creates: [jane] }),
@@ -526,8 +470,6 @@ it('says what went wrong on the sheet when the write is refused', async () => {
 });
 
 it('refuses every row it was shown, not only the ones still ticked', async () => {
-	// "Discard" is an answer about the file, and a row taken out of the press is still a row this
-	// file was offered. Refusing only the ticked ones would leave the rest to be asked about again.
 	mocks.waitingFor.mockResolvedValue({
 		matches: [match(), match({ box_id: 'box-2', box_name: 'PMVStash' })],
 		total: 2
@@ -560,16 +502,12 @@ it('says what went wrong on the sheet when the refusal is refused', async () => 
 });
 
 it('offers no answers at all while there is nothing to answer about', async () => {
-	// The foot is drawn only once there are rows. Two buttons over an empty sheet would offer to
-	// apply nothing and to refuse nothing.
 	await draw();
 
 	expect(all().some((one) => (one.textContent ?? '').includes('Apply'))).toBe(false);
 });
 
 it('says what a box already matched and applied, never that nothing recognized the file', async () => {
-	/* Nothing waits for a file whose match was applied, so reading the waiting rows alone would say
-	   "No stash-box recognized this file" about a file a box had matched. */
 	mocks.answeredFor.mockResolvedValue({
 		matches: [match({ box_name: 'FansDB', state: 'applied', decided_at: 1_700_000_000 })],
 		total: 1
@@ -586,14 +524,10 @@ it('says what a box already matched and applied, never that nothing recognized t
 	flushSync();
 
 	expect(mocks.enrichFiles).toHaveBeenCalledWith(['a-1'], { quiet: true, again: true });
-	// Nothing new waiting afterwards: said, rather than the same sheet drawn again as if nothing
-	// had been pressed.
 	expect(said()).toContain("Sift looked this file up again and didn't find anything new.");
 });
 
 it("discards an answer already applied with the waiting answer's own press, and offers its Undo", async () => {
-	/* An applied answer can be taken back from this sheet, not only by undoing the apply from the
-	   stash-box page. */
 	const applied_ = match({ box_name: 'FansDB', state: 'applied', decided_at: 1_700_000_000 });
 	mocks.answeredFor.mockResolvedValue({ matches: [applied_], total: 1 });
 	mocks.undoDecision.mockResolvedValue({});

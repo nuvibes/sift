@@ -1,8 +1,3 @@
-/**
- * Whether the client on disk was built from the source on disk (`scripts/build_if_stale.js`): an
- * oldest-file rule never skips, since `vite build` copies `static/` with its old times.
- */
-
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,7 +46,6 @@ describe('when the built client is current', () => {
 	});
 
 	it('**skips it even when the output holds a file older than the source**', () => {
-		/* The whole fault: a copied `robots.txt` predates every source file. */
 		writeFileSync(join(source, 'app.ts'), 'x');
 		writeFileSync(join(output, 'robots.txt'), 'x');
 		writeFileSync(join(output, 'index.html'), 'x');
@@ -75,7 +69,6 @@ describe('when it is not', () => {
 	});
 
 	it('**builds when the last build did not finish**', async () => {
-		/* An interrupted build cannot have written the marker. */
 		writeFileSync(join(output, 'index.html'), 'x');
 		writeFileSync(join(source, 'app.ts'), 'x');
 		at(RECENT, join(output, 'index.html'), join(source, 'app.ts'));

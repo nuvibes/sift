@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A yes to a site folder files its files a paced page per write and settles the claim, with its
-receipt, in the last. A yes cut short between pages leaves the claim open with the first pages
-filed; the next yes files the rest, and its receipt names what that yes wrote."""
 
 from __future__ import annotations
 
@@ -13,7 +10,7 @@ import pytest
 
 import sift.slices.download.schema
 import sift.slices.faces.schema
-import sift.slices.watermarks.schema  # noqa: F401 (deleting a Site reads its tables)
+import sift.slices.watermarks.schema  # noqa: F401
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.db import Connection, Database
 from sift.slices.people.service import PeopleService
@@ -42,7 +39,6 @@ _ON = (
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(service_folders, "PRESS_FIRST_PAGE", PAGE)
     monkeypatch.setattr(service_folders, "PRESS_MOST_PAGE", PAGE)
-    # A slow write never shrinks the next page.
     monkeypatch.setattr(service_folders, "PRESS_HOLD_TARGET_MS", float("inf"))
 
 
@@ -68,7 +64,6 @@ async def test_a_yes_cut_short_is_finished_by_the_next_yes(
     writes.fail_at = 2
     with pytest.raises(RuntimeError):
         await service.confirm(admin, claim.id)
-    # The first page landed, and the claim is still asked.
     assert await count_of(temp_db, _FILED, ("QMTV",)) == PAGE
     assert await count_of(temp_db, _ON, ("Jane Doe",)) == PAGE
     assert [one.id for one in (await service.pending(admin)).items] == [claim.id]
@@ -79,7 +74,6 @@ async def test_a_yes_cut_short_is_finished_by_the_next_yes(
     assert await count_of(temp_db, _FILED, ("QMTV",)) == FILES
     assert await count_of(temp_db, _ON, ("Jane Doe",)) == FILES
     assert (await service.pending(admin)).items == []
-    # The receipt names what the second yes wrote: the files the first had not reached.
     assert applied.files == FILES - PAGE
     assert len(applied.written.filed) == FILES - PAGE
 
@@ -96,8 +90,6 @@ async def test_a_site_deleted_before_the_yes_settles_leaves_a_receipt_that_names
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pages and the receipt are separate writes, so somebody can delete the Site between the
-    last page and the receipt. The yes is still answered and recorded, linking no Site."""
     decisions = DecisionStore(temp_db)
     service = SuggestionService(
         store=store, access=access, faces=faces, preferences=preferences, recorder=decisions

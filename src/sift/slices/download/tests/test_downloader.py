@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The downloader seam: it picks a tool, runs it, and reads success or a plain failure from it.
-
-The tool itself is faked: these tests are about the dispatch and the interpretation, not about
-yt-dlp. A real subprocess is exercised where that matters, in the subprocess-runner tests.
-"""
 
 from __future__ import annotations
 
@@ -61,21 +56,17 @@ def test_the_last_lines_of_a_tools_output_are_where_its_reason_is() -> None:
 def test_logged_tool_output_keeps_the_url_and_removes_what_is_sensitive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A tool's output reaches the log through the ordinary redaction: the address stays (this is
-    an admin's own log, and which URL failed is the point of it), while the account name in a
-    home-directory path and any echoed cookie go."""
-    # The setting is one switch for the whole process, and an earlier test may have left it off.
     monkeypatch.setattr(log_module, "_redact_personal", True)
-    long_token = "x" * 40  # a token-shaped run; the redactor removes anything 32+ chars long
+    long_token = "x" * 40
     blob = (
         "ERROR: https://instagram.com/user/p/abc123 could not be fetched; "
         "wrote /home/kate/Downloads/clip.mp4; "
         f"stray token {long_token} in output"
     )
     out = str(redact(blob))
-    assert "https://instagram.com/user/p/abc123" in out  # the URL is kept
-    assert "kate" not in out, out  # the account name in the path is gone
-    assert long_token not in out  # a token or cookie the tool echoed is gone
+    assert "https://instagram.com/user/p/abc123" in out
+    assert "kate" not in out, out
+    assert long_token not in out
 
 
 def test_it_handles_http_but_not_other_schemes() -> None:
@@ -99,9 +90,6 @@ async def test_a_successful_fetch_returns_the_files(
 async def test_a_site_that_refuses_the_tools_own_client_is_fetched_as_a_browser(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pornhub's record says yt-dlp must connect the way a browser does (its own client gets 410
-    from every address, a tunnel included), and the command the downloader
-    runs says so. Another Site's command does not."""
     (tmp_path / "clip.mp4").write_bytes(b"data")
     seen: list[list[str]] = []
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", ""), seen))
@@ -117,9 +105,6 @@ async def test_a_site_that_refuses_the_tools_own_client_is_fetched_as_a_browser(
 async def test_a_tool_is_told_where_it_writes_so_its_temporary_files_go_there(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A killed one-file build leaves its unpacked runtime in the temporary directory;
-    told the download's own directory, the runner points the temporary directory in there and it
-    goes with the workspace. See `subproc.TOOL_TEMP`."""
     (tmp_path / "clip.mp4").write_bytes(b"data")
     told: list[object] = []
 
@@ -141,8 +126,8 @@ async def test_a_video_host_uses_ytdlp_and_x_uses_gallerydl(
     seen: list[list[str]] = []
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", ""), seen))
 
-    await Downloader().fetch("https://vimeo.com/12345", into=tmp_path)  # catch-all -> yt-dlp
-    await Downloader().fetch("https://x.com/a/status/1", into=tmp_path)  # X -> gallery-dl first
+    await Downloader().fetch("https://vimeo.com/12345", into=tmp_path)
+    await Downloader().fetch("https://x.com/a/status/1", into=tmp_path)
 
     assert seen[0][0] == YTDLP_BINARY
     assert seen[1][0] == GALLERYDL_BINARY
@@ -155,9 +140,7 @@ async def test_a_login_failure_becomes_login_required(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
     )
     with pytest.raises(LoginRequired, match=r"needs cookies to show this post\. Add cookies for"):
-        await Downloader().fetch(
-            "https://public.example/x", into=tmp_path
-        )  # catch-all -> subprocess
+        await Downloader().fetch("https://public.example/x", into=tmp_path)
 
 
 _PASSING = [
@@ -173,7 +156,6 @@ _PASSING = [
 def test_a_site_limiting_requests_or_in_trouble_is_retried_in_its_own_words(
     said: str, status: str
 ) -> None:
-    """Neither a login wanted nor a post removed: the next try, after a wait, can succeed."""
     failure = Downloader()._interpret("https://public.example/x", said, had_cookies=False)
 
     assert type(failure) is DownloadError
@@ -184,8 +166,6 @@ def test_a_site_limiting_requests_or_in_trouble_is_retried_in_its_own_words(
 async def test_a_tool_that_gave_up_on_a_silent_site_is_no_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The tool already spent its own retries, each a whole timeout, so the job must not run it
-    again. Only the last lines decide: a timeout it recovered from earlier is not the reason."""
     silent = "[download] Got error\nERROR: Unable to download webpage: The read operation timed out"
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(1, "", silent)))
     with pytest.raises(NoAnswer):
@@ -203,13 +183,6 @@ async def test_a_tool_that_gave_up_on_a_silent_site_is_no_answer(
 async def test_a_refusal_with_no_cookies_saved_is_a_wait_and_not_a_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refusal cookies get past, at the seam that decides it.
-
-    A site cookies help on, a 403, and nothing saved for it: the row is waiting, and the words say
-    the download carries on by itself rather than asking somebody to press the same button again.
-    `CookiesNeeded` is a `LoginRequired`, so the negative below pins the specific type: a handler
-    that catches the general one first would turn the wait into a failure.
-    """
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
     )
@@ -222,8 +195,6 @@ async def test_a_refusal_with_no_cookies_saved_is_a_wait_and_not_a_failure(
 async def test_an_age_gate_with_no_cookies_saved_waits_and_says_it_is_about_age(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The age wall waits as the login wall does, and the waiting row says WHY: proof of age, from
-    a browser that is signed in, not the general "needs cookies", which reads as a login."""
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: Sign in to confirm your age"))
     )
@@ -238,9 +209,6 @@ async def test_an_age_gate_with_no_cookies_saved_waits_and_says_it_is_about_age(
 async def test_a_refusal_with_cookies_saved_is_the_jar_being_turned_away(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same 403 on the same site, with a jar sent: there is nothing to wait for, so it is a
-    failure with its own code, and it is the signal the killswitch counts, because a jar that is
-    refused three times running is dead and must stop being sent."""
     cookie_health.reset()
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
@@ -267,8 +235,6 @@ async def test_a_refusal_with_cookies_saved_is_the_jar_being_turned_away(
 async def test_a_refusal_on_a_site_cookies_cannot_help_is_the_failure_it_always_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The wait is not for every 403. A site whose record says cookies do not help keeps the old
-    reading, because waiting for cookies nobody can produce is a row that never ends."""
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
     )
@@ -276,9 +242,7 @@ async def test_a_refusal_on_a_site_cookies_cannot_help_is_the_failure_it_always_
     async def nobody(_url: str, **_kwargs: object) -> None:
         return None
 
-    # Its uploader is asked of the Site itself, ahead of the tool.
     monkeypatch.setattr(redgifs, "resolve_username", nobody)
-    # RedGIFs: fetched by the tool, and its record says cookies do not help.
     with pytest.raises(LoginRequired) as caught:
         await Downloader().fetch("https://www.redgifs.com/watch/abc", into=tmp_path)
     assert not isinstance(caught.value, CookiesNeeded)
@@ -287,9 +251,6 @@ async def test_a_refusal_on_a_site_cookies_cannot_help_is_the_failure_it_always_
 async def test_a_site_that_requires_cookies_waits_for_them_before_anything_is_asked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Instagram pointed at a tool, with nothing saved: every post is refused to a guest there
-    (measured), so the download is held for cookies immediately (on the same door a refusal opens),
-    and no tool is started to fetch a login wall."""
     seen: list[list[str]] = []
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", ""), seen))
 
@@ -308,7 +269,6 @@ async def test_a_site_that_requires_cookies_waits_for_them_before_anything_is_as
 async def test_a_site_that_requires_cookies_runs_once_they_are_saved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same download with a jar saved goes ahead, and the jar reaches the tool."""
     out = tmp_path / "out"
     out.mkdir()
     (out / "clip.mp4").write_bytes(b"data")
@@ -329,8 +289,6 @@ async def test_a_site_that_requires_cookies_runs_once_they_are_saved(
 async def test_a_partial_site_is_not_held_for_cookies_it_may_not_need(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """YouTube is Partial: a public video downloads without cookies, so nothing waits up front and
-    the tool runs. Only a refusal makes it wait."""
     (tmp_path / "clip.mp4").write_bytes(b"data")
     seen: list[list[str]] = []
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", ""), seen))
@@ -351,8 +309,6 @@ async def test_a_missing_post_becomes_nothing_found(
 async def test_a_run_that_says_there_was_no_media_is_nothing_found_in_the_tools_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Words no reading recognises, which still say the post held nothing: not a run that merely
-    did not finish, and the tool's own line is kept as the one clue there is."""
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: No media in this post"))
     )
@@ -366,10 +322,6 @@ async def test_a_run_that_says_there_was_no_media_is_nothing_found_in_the_tools_
 async def test_a_410_is_recorded_once_with_the_site_and_the_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Pornhub address answered 410 Gone: the markers read nothing in it, so without the site's
-    reading it would be a plain run that did not finish, retried and stored as "try again in a
-    little while". A final answer is `NothingFound`, in the site's words, and on this site the words
-    are a refusal of how the tool connects, which a tunnel does not answer."""
     monkeypatch.setattr(
         subproc,
         "run",
@@ -394,7 +346,6 @@ async def test_a_410_is_recorded_once_with_the_site_and_the_code(
 async def test_a_tier_one_code_rides_after_the_types_own_words(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The code is never the thing a row loses: where the type's sentence wins, the code follows."""
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 400: Bad Request"))
     )
@@ -415,11 +366,6 @@ async def test_an_unclassifiable_failure_becomes_a_plain_download_error(
 async def test_an_unsupported_site_becomes_unsupported_url_not_a_retryable_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """yt-dlp's "Unsupported URL" is a permanent verdict (no downloader Sift ships can read the
-    site), so it becomes UnsupportedURL, which the job runner records without retrying, rather than
-    the generic DownloadError that would retry three times over with a "try again later" it could
-    never satisfy. UnsupportedURL is a DownloadError subtype, so the negative below is what pins the win:
-    the type is the specific one, and the wording does not promise a retry."""
     monkeypatch.setattr(
         subproc,
         "run",
@@ -428,8 +374,6 @@ async def test_an_unsupported_site_becomes_unsupported_url_not_a_retryable_error
     with pytest.raises(UnsupportedURL) as caught:
         await Downloader().fetch("https://public.example/x", into=tmp_path)
     assert "try again" not in str(caught.value).lower()
-    # Its own code, so the row is not filed with every other 403 and given the sentence written
-    # for one, which would invite adding cookies for a site nothing here can read with them.
     assert caught.value.code == "unsupported"
 
 
@@ -444,13 +388,6 @@ async def test_success_with_no_file_is_nothing_found(
 async def test_a_partial_left_by_a_pause_is_continued_rather_than_fetched_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What the seam does with bytes a paused run left in the workspace: it asks for the rest.
-
-    The staging name is what makes it safe, and it is why this asserts the SIZE rather than merely
-    that something was passed: the name is derived from the address, so the file found here is the
-    same item resumed and never a different one, and the number handed over is where the fetch is
-    to pick up from.
-    """
     item = ResolvedItem(
         index=0,
         url="https://cdn.example/clip.mp4",
@@ -481,14 +418,11 @@ async def test_a_partial_left_by_a_pause_is_continued_rather_than_fetched_again(
         return dest, 10
 
     monkeypatch.setattr(fetcher_mod, "fetch_to_file", fake_fetch)
-    # What a pause left behind, under the name this item stages as.
     (tmp_path / downloader_mod.stage_name(item)).write_bytes(b"aabbcc")
 
     await Downloader().fetch("https://site/a", into=tmp_path)
     assert asked == [6]
 
-    # And the known negative, in the same test because it is the same call: an empty workspace is
-    # every download that has not been paused, and it asks for the whole file.
     asked.clear()
     (tmp_path / downloader_mod.stage_name(item)).unlink()
     await Downloader().fetch("https://site/a", into=tmp_path)
@@ -498,8 +432,6 @@ async def test_a_partial_left_by_a_pause_is_continued_rather_than_fetched_again(
 async def test_a_direct_item_is_streamed_through_the_guarded_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """When a resolver returns a direct media address, the seam streams it over one guarded session
-    (never a subprocess), names the file for the item's position, and returns what was written."""
     item = ResolvedItem(
         index=0,
         url="https://cdn.example/clip.mp4",
@@ -518,7 +450,7 @@ async def test_a_direct_item_is_streamed_through_the_guarded_session(
 
     @contextlib.asynccontextmanager
     async def fake_session(**_kwargs: object) -> AsyncIterator[object]:
-        yield object()  # the guarded session; the fetch is faked below, so it is only a sentinel
+        yield object()
 
     monkeypatch.setattr(downloader_mod, "guarded_session", fake_session)
 
@@ -536,9 +468,6 @@ async def test_a_direct_item_is_streamed_through_the_guarded_session(
 
     fetched = await Downloader().fetch("https://site/a", into=tmp_path)
 
-    # Named for what it is, not `0.mp4`: `index` is the item's position in its source link and is 0
-    # for anything that is not a carousel, so staging by it would give every ordinary download the
-    # same name.
     assert fetched.files == [tmp_path / "clip.mp4"]
     assert fetched.files[0].read_bytes() == b"streamed"
     assert seen == {"url": "https://cdn.example/clip.mp4", "referer": "https://site/"}
@@ -547,10 +476,6 @@ async def test_a_direct_item_is_streamed_through_the_guarded_session(
 async def test_a_site_pointed_at_a_tool_skips_the_service_and_runs_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pointed at yt-dlp, TikTok skips the service and runs the tool.
-
-    The reader is asked for the SITE KEY the catalog resolved, never the address's host: Bunkr has
-    25 addresses and a choice made against one of them has to hold for all of them."""
     (tmp_path / "clip.mp4").write_bytes(b"data")
     seen: list[list[str]] = []
     asked: list[str | None] = []
@@ -570,7 +495,6 @@ async def test_a_site_pointed_at_a_tool_skips_the_service_and_runs_it(
 async def test_the_default_method_routes_tiktok_to_the_service(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With no reader wired (the default), TikTok goes to the service resolver."""
     called: dict[str, str] = {}
 
     async def fake_service(url: str, **_kwargs: object) -> ResolvedMedia:
@@ -581,14 +505,13 @@ async def test_the_default_method_routes_tiktok_to_the_service(
 
     fetched = await Downloader().fetch("https://www.tiktok.com/@a/video/1", into=tmp_path)
 
-    assert fetched.files == []  # the fake service returned no items
+    assert fetched.files == []
     assert called["url"] == "https://www.tiktok.com/@a/video/1"
 
 
 async def test_x_uses_gallerydl_when_it_finds_media(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """gallery-dl finds the images, so yt-dlp is never run."""
     seen: list[str] = []
 
     async def fake_run(argv: list[str], **_kw: object) -> SubprocessResult:
@@ -599,14 +522,13 @@ async def test_x_uses_gallerydl_when_it_finds_media(
     monkeypatch.setattr(subproc, "run", fake_run)
 
     fetched = await Downloader().fetch("https://x.com/quillmoss/status/1", into=tmp_path)
-    assert seen == [GALLERYDL_BINARY]  # the fallback tool was not needed
+    assert seen == [GALLERYDL_BINARY]
     assert fetched.files == [tmp_path / "img.jpg"]
 
 
 async def test_x_falls_back_to_ytdlp_when_gallerydl_finds_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """gallery-dl finds no images (a video post); yt-dlp then fetches the video."""
     seen: list[str] = []
 
     async def fake_run(argv: list[str], **_kw: object) -> SubprocessResult:
@@ -618,14 +540,14 @@ async def test_x_falls_back_to_ytdlp_when_gallerydl_finds_nothing(
     monkeypatch.setattr(subproc, "run", fake_run)
 
     fetched = await Downloader().fetch("https://x.com/quillmoss/status/1", into=tmp_path)
-    assert seen == [GALLERYDL_BINARY, YTDLP_BINARY]  # tried gallery-dl, then fell back
+    assert seen == [GALLERYDL_BINARY, YTDLP_BINARY]
     assert fetched.files == [tmp_path / "vid.mp4"]
 
 
 async def test_x_reports_nothing_found_when_both_tools_find_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", "")))  # neither writes
+    monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", "")))
     with pytest.raises(NothingFound):
         await Downloader().fetch("https://x.com/quillmoss/status/1", into=tmp_path)
 
@@ -633,7 +555,6 @@ async def test_x_reports_nothing_found_when_both_tools_find_nothing(
 async def test_x_does_not_fall_back_on_a_login_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A login problem the first tool hits will not be fixed by the second, so it does not retry."""
     seen: list[str] = []
 
     async def fake_run(argv: list[str], **_kw: object) -> SubprocessResult:
@@ -644,14 +565,10 @@ async def test_x_does_not_fall_back_on_a_login_failure(
 
     with pytest.raises(LoginRequired):
         await Downloader().fetch("https://x.com/quillmoss/status/1", into=tmp_path)
-    assert seen == [GALLERYDL_BINARY]  # the fallback was not tried
-
-
-# --- what a directly-fetched file is called -------------------------------------------------
+    assert seen == [GALLERYDL_BINARY]
 
 
 def _item(**over: object) -> ResolvedItem:
-    """A direct item, with the fields these cases vary."""
     fields: dict[str, object] = {
         "index": 0,
         "url": "https://cdn.example/a/holiday%20clip.mp4",
@@ -663,28 +580,16 @@ def _item(**over: object) -> ResolvedItem:
 
 
 def test_a_lone_download_is_not_called_zero() -> None:
-    """The staged name is not the index.
-
-    `index` is the item's position within its source link (0 for anything that is not a
-    carousel), so staging by it would name every ordinary download `0.mp4` and leave the library's
-    collision handling to number the rest: `0`, `0-1`, `0-2`.
-    """
-    # The address's last segment percent-decoded, its space kept (see the title case below).
     assert downloader_mod.stage_name(_item()) == "holiday clip.mp4"
 
 
 def test_the_name_a_resolver_supplied_is_used() -> None:
-    """Instagram and the site extractors work a real name out of the response, and it rides on the
-    item; that is the only name here that means anything."""
     assert downloader_mod.stage_name(_item(filename="Sunset At The Pier.MOV")) == (
         "Sunset At The Pier.mp4"
     )
 
 
 def test_a_title_keeps_its_spaces_and_brackets_for_the_name_template() -> None:
-    """`{name}` fills from the staged name, so a space turned into an underscore here would reach
-    the library as `creator - A_TITLE_IN_CAPITALS.mp4`. What can move a file is still refused, and
-    a space at either end is not kept."""
     assert downloader_mod.stage_name(_item(filename="A TITLE IN CAPITALS (4K).mp4")) == (
         "A TITLE IN CAPITALS (4K).mp4"
     )
@@ -694,26 +599,19 @@ def test_a_title_keeps_its_spaces_and_brackets_for_the_name_template() -> None:
 
 
 def test_the_extension_is_the_one_the_resolver_negotiated() -> None:
-    # Not the one the remote name claims. A `.jpg` on something that is really a video would
-    # otherwise ride through into the library and be wrong about itself forever.
     assert downloader_mod.stage_name(_item(filename="clip.jpg", ext=".mp4")).endswith(".mp4")
 
 
 def test_an_unnameable_address_gets_a_stable_digest() -> None:
-    """Opaque, but the same address twice is the same name, so a resumed job re-stages the file
-    it was already fetching rather than leaving a second copy beside it."""
     bare = _item(url="https://cdn.example/")
     first = downloader_mod.stage_name(bare)
     assert first == downloader_mod.stage_name(bare)
     assert first.endswith(".mp4")
     assert first != ".mp4"
-    # And a different address is a different name.
     assert first != downloader_mod.stage_name(_item(url="https://cdn.example/other/"))
 
 
 def test_the_index_disambiguates_a_carousel_and_nothing_else() -> None:
-    """The index earns its place only where it was ever needed: several photos in one post, which
-    a site may well give the same name. The lone item (every ordinary download) goes without."""
     assert downloader_mod.stage_name(_item(filename="photo.jpg", ext=".jpg")) == "photo.jpg"
     assert (
         downloader_mod.stage_name(_item(index=3, filename="photo.jpg", ext=".jpg")) == "photo-3.jpg"
@@ -732,9 +630,6 @@ def test_the_index_disambiguates_a_carousel_and_nothing_else() -> None:
     ],
 )
 def test_a_remote_name_can_only_ever_be_a_filename(hostile: str) -> None:
-    """The name comes from a remote site, so it is reduced to a permitted character set rather than
-    having known-bad sequences removed. The staged file has to land in the directory the caller
-    owns; a separator or a leading dot that got through would put it somewhere else, or hide it."""
     name = downloader_mod.stage_name(_item(filename=hostile))
 
     assert "/" not in name
@@ -748,8 +643,6 @@ def test_a_remote_name_can_only_ever_be_a_filename(hostile: str) -> None:
 async def test_an_item_already_recorded_is_not_fetched_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """What the per-item ledger is for. A link whose contents change is re-resolved every time, so
-    without this the second paste downloads the whole set again."""
     media = ResolvedMedia(
         site="Instagram",
         source_url="https://www.instagram.com/stories/highlights/1/",
@@ -791,9 +684,6 @@ async def test_an_item_already_recorded_is_not_fetched_again(
     assert list(result.item_keys.values()) == ["cdn/b"]
 
 
-# --- the Downloads settings reach Sift's own fetch and the time between tool runs --------------
-
-
 def _direct_media(*urls: str) -> ResolvedMedia:
     items = [
         ResolvedItem(index=n, url=url, media_type="video", ext=".mp4", referer="https://site/")
@@ -803,7 +693,6 @@ def _direct_media(*urls: str) -> ResolvedMedia:
 
 
 def _serve_direct(monkeypatch: pytest.MonkeyPatch, media: ResolvedMedia) -> dict[str, object]:
-    """Fake the resolver and the session; return what the session was opened with."""
     opened: dict[str, object] = {}
 
     async def fake_resolve(_url: str, **_kwargs: object) -> ResolvedMedia:
@@ -822,7 +711,6 @@ def _serve_direct(monkeypatch: pytest.MonkeyPatch, media: ResolvedMedia) -> dict
 async def test_the_downloads_settings_reach_the_direct_fetch_and_its_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The policy the settings were read into is the one the direct fetch AND its session get."""
     from dataclasses import replace
 
     from sift.slices.download.sources.tuning import POLICY, RunPolicy
@@ -873,8 +761,6 @@ async def test_a_file_the_size_settings_refuse_is_skipped_and_the_album_carries_
 async def test_a_file_gone_from_the_site_is_left_out_and_the_album_carries_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A dead file in a large album is that file left out, as the tools leave it; the other files
-    are still asked for and land. A file that merely did not finish still ends the run."""
     _serve_direct(
         monkeypatch,
         _direct_media(
@@ -898,7 +784,6 @@ async def test_a_file_gone_from_the_site_is_left_out_and_the_album_carries_on(
 
     assert len(asked) == 3
     assert len(fetched.files) == 2
-    # Said on the download's row, not only in the log: 2 of 3 files, and which was left out.
     assert fetched.offered == 3
     assert fetched.left_out == [LeftOut("gone.mp4", "Bunkr answered 404 Not Found.")]
 
@@ -925,9 +810,6 @@ def test_a_file_left_out_with_no_name_goes_by_its_number_and_never_by_its_addres
 async def test_a_signature_that_ran_out_is_signed_again_from_the_files_page(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The last files of a long album can be asked for after their signature has run out. The Site
-    refuses; the file's page is read again for a fresh address, which is fetched under the same
-    place and name; a refusal of a file that names no page keeps its meaning."""
     from dataclasses import replace
 
     stale = ResolvedItem(
@@ -978,7 +860,6 @@ async def test_a_signature_that_ran_out_is_signed_again_from_the_files_page(
     ]
     assert len(fetched.files) == 1
 
-    # No page to read again: the refusal stands.
     album.items[0] = replace(stale, refetch_url=None)
     asked.clear()
     with pytest.raises(NothingFound):
@@ -989,11 +870,8 @@ async def test_a_signature_that_ran_out_is_signed_again_from_the_files_page(
 @pytest.mark.parametrize(
     ("page_items", "fresh"),
     [
-        # The page offers several files: the one at the item's own place is the one signed again.
         ((3, 7), "https://cdn.example/7.mp4?token=new"),
-        # Several, and none at its place: the page no longer offers it, so the refusal stands.
         ((3, 4), None),
-        # The page will not be read at all: the refusal stands.
         (None, None),
     ],
 )
@@ -1083,7 +961,6 @@ async def test_a_download_of_only_refused_files_says_why_it_has_nothing(
 async def test_a_tool_run_told_too_many_requests_holds_the_next_run_to_that_site(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """yt-dlp has no option for the wait after a rate limit; Sift holds the NEXT run instead."""
     from sift.slices.download.sources import ratelimit
     from sift.slices.download.sources.tuning import POLICY
 
@@ -1104,7 +981,7 @@ async def test_a_tool_run_told_too_many_requests_holds_the_next_run_to_that_site
 
     with pytest.raises(DownloadError):
         await Downloader().fetch("https://public.example/x", into=tmp_path)
-    assert slept == []  # the refused run itself was not held
+    assert slept == []
 
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, "", "")))
     (tmp_path / "clip.mp4").write_bytes(b"x")
@@ -1115,9 +992,6 @@ async def test_a_tool_run_told_too_many_requests_holds_the_next_run_to_that_site
 async def test_the_readers_are_handed_the_downloads_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Site readers' page and API reads are paced, timed out and held after a rate limit by
-    the same settings as the transfer: the policy is read before the resolve
-    and handed to it, so the resolve never runs on settings nobody read."""
     from dataclasses import replace
 
     from sift.slices.download.sources.tuning import POLICY, RunPolicy
@@ -1134,7 +1008,6 @@ async def test_the_readers_are_handed_the_downloads_settings(
     async def read_policy() -> RunPolicy:
         return planted
 
-    # Nothing to fetch is not the point; what reached the resolve is.
     with contextlib.suppress(NothingFound):
         await Downloader(read_policy=read_policy).fetch("https://site/a", into=tmp_path)
 
@@ -1144,9 +1017,6 @@ async def test_the_readers_are_handed_the_downloads_settings(
 async def test_the_detailed_download_log_records_a_run_that_worked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With the detailed download log on, every run is recorded (the command it ran as, and what
-    the tool said), so the pace and the retries just chosen can be seen, successful runs included;
-    and none while it is off."""
     from dataclasses import replace
 
     from structlog.testing import capture_logs
@@ -1194,8 +1064,6 @@ def test_the_detailed_log_keeps_both_ends_of_a_long_run_and_counts_the_middle() 
 
 
 def test_a_tunnels_password_in_a_logged_command_is_removed_by_the_redaction() -> None:
-    """The command carries `--proxy` for a Site routed through a tunnel. Whatever credential that
-    address holds goes in every mode, and the rest of the command stays readable."""
     command = "yt-dlp --retries 0 --proxy socks5://sift:hunter2@127.0.0.1:1080 -- https://e.com/a"
 
     out = str(redact(command, "command"))
@@ -1208,9 +1076,6 @@ def test_a_tunnels_password_in_a_logged_command_is_removed_by_the_redaction() ->
 async def test_a_connection_the_proxy_refused_is_a_permanent_refusal_not_a_login_problem(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The refusal reaches the tool as a 403 and reads, in its words, like a site turning a login
-    away. Asked directly, the proxy says a connection into the private network was refused, and
-    that is what the failure is: permanent, and never a reason to replace a cookie jar."""
     from sift.kernel.public_net import Refusal, Traffic
     from sift.slices.download.sources import argv
     from sift.slices.download.sources.errors import PrivateNetworkRefused
@@ -1238,8 +1103,6 @@ async def test_a_connection_the_proxy_refused_is_a_permanent_refusal_not_a_login
     assert not isinstance(caught.value, LoginRequired)
 
 
-# The tools' own words for a file left out by the size options, as the vendored builds print them
-# (measured against a local file: both exit 0 and write nothing).
 _YTDLP_TOO_LARGE = (
     "[info] clip: Downloading 1 format(s): mp4\n\r[download] File is larger than max-filesize "
     "(300000 bytes > 102400 bytes). Aborting.\n"
@@ -1273,8 +1136,6 @@ _GALLERYDL_TOO_SMALL = (
 async def test_a_file_a_tool_skipped_for_its_size_says_the_skip_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stdout: str, stderr: str, sentence: str
 ) -> None:
-    """Not "nothing could be downloaded": the same sentence Sift's own fetch says, and final, and
-    the other tool is not tried, since it is held to the same size settings."""
     runs: list[list[str]] = []
     monkeypatch.setattr(subproc, "run", _returns(SubprocessResult(0, stdout, stderr), runs))
 
@@ -1293,8 +1154,6 @@ async def test_a_file_a_tool_skipped_for_its_size_says_the_skip_sentence(
     ],
 )
 def test_a_failure_read_from_its_code_alone_follows_the_types_words(tier: int, worded: str) -> None:
-    """Tier 1 is the status code and its phrase alone, said after the type's sentence; from tier
-    2 up the reading's own sentence says it all."""
     from sift.slices.download.sources.failures import Failure
 
     known = Failure(tier=tier, code="http-410", sentence="The server answered 410 Gone.")

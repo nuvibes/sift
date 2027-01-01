@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""While Hidden is locked, a delete's row on Activity counts no file that was in the reader's Hidden,
-and says no number where every file of it was. It counts them all once Hidden is open."""
 
 from __future__ import annotations
 
@@ -44,7 +42,6 @@ PIN = "UPDATE users SET pin_hash = 'x' WHERE id = ?"
 
 
 def _deleted(client: TestClient, library: Path, *hidden: str) -> None:
-    """Two files deleted with Hidden open, `hidden` of them in it."""
     user = sign_in(client, "admin")
     _seed_a_subtree(client, library)
     path = client.app.state.database.path  # type: ignore[attr-defined]
@@ -135,7 +132,6 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """While it waits, once it has run, and across a stop between two of its pages."""
     other = await create_user(temp_db, role=Role.ADMIN)
     ids = await _many(content_store, managed, 4)
     for one in ids[:2]:

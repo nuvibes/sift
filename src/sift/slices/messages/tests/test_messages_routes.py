@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The message routes against the app as it ships: each answers for the asker's own list alone.
-
-An id that is somebody else's, or about a thing taken back, answers exactly as one that never was:
-the same status, the same body, and the same work done, so no answer tells one from the other.
-"""
 
 from __future__ import annotations
 
@@ -64,7 +59,6 @@ def sign_in(client: TestClient, role: str, username: str) -> str:
 
 
 def post(client: TestClient, to: str, kind: Kind, about: Thing | None = None) -> None:
-    """A message written on a connection of this file's own, as the app's loop holds its own."""
 
     async def run() -> None:
         database = Database(_path(client), readers=1)
@@ -121,7 +115,6 @@ def test_a_page_is_a_few_at_a_time_newest_first(client: TestClient) -> None:
 
 
 def test_things_that_came_together_are_one_message_that_lists_each(client: TestClient) -> None:
-    """About guests, which an admin is shown with no file of theirs in the library."""
     guests = [sign_in(client, "guest", name) for name in ("oren", "ines")]
     admin = sign_in(client, "admin", "mira")
     for guest in guests:
@@ -142,7 +135,6 @@ def test_things_that_came_together_are_one_message_that_lists_each(client: TestC
 
 
 def _answers(client: TestClient, message_id: str) -> list[tuple[int, str]]:
-    """Every route that names one message, as status and body."""
     return [
         (r.status_code, r.text)
         for r in (
@@ -170,7 +162,6 @@ def test_another_users_id_answers_as_a_missing_one(client: TestClient) -> None:
 
 
 def test_a_message_about_a_thing_taken_away_answers_as_a_missing_one(client: TestClient) -> None:
-    """Written straight into the list, about a tag nobody shared: the read leaves it out."""
     guest = sign_in(client, "guest", "oren")
     post(client, guest, Kind.SHARED, Thing("tag", new_id()))
 
@@ -223,9 +214,6 @@ def test_the_steps_for_a_forged_id_are_the_steps_for_a_missing_one(client: TestC
     assert asyncio.run(steps(theirs)) == asyncio.run(steps(new_id()))
 
 
-# --- the live bus tells the one User whose list moved --------------------------------------------
-
-
 def test_a_message_rings_only_its_users_pages(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -240,13 +228,9 @@ def test_a_message_rings_only_its_users_pages(
     assert rung == [(Audience.of_user(guest), About.MESSAGES)] * 3
 
 
-# --- the place a request lands: a kind's answers on its row ---------------------------------------
-
-
 def test_a_kind_with_answers_offers_them_and_an_answer_reads_it(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A stand-in for a request: its kind offers Approve, and pressing it runs what was bound."""
     answered: list[str] = []
 
     async def approve(viewer: Any, message: messages.Stored) -> None:

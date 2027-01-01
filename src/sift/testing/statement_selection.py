@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kept selections the statement ledger's walk makes, reads, acts on and lets go.
-
-Everything the made library holds is selected twice, listed while the press waits and by the task,
-and one tag goes on two kept pages of it. The tag's cost is a page's: over the whole library the
-walk would take minutes to price the same statements. No page is sized by the clock, which would
-make its steps the machine's.
-"""
 
 from __future__ import annotations
 
@@ -24,22 +17,17 @@ from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.testing.fixture_library import FixtureLibrary
 from sift.testing.statement_passes import ended_done, work
 
-#: How many kept pages the tag goes on.
 _PAGES = 2
 _LESS_PAGES = "DELETE FROM selection_pages WHERE selection_id = ? AND page >= ?"
 _FEWER_FILES = "UPDATE selections SET files = ? WHERE id = ?"
-#: A tag no share or restrict names. One a guest was given shows them each file it lands on, and a
-#: file newly shown is read whole: its cost would follow who the made library was shared with.
 _GIVEN_TO_NOBODY = """
 SELECT id FROM tags WHERE id NOT IN (SELECT object_id FROM acl_grants WHERE object_type = 'tag')
  ORDER BY id LIMIT 1
 """
 _A_DAY_OLD = "UPDATE selections SET created_at = 0"
 
-#: The tasks run here.
 TASKS = (store.LIST_FILES, ACT_ON_SELECTION, SELECTIONS_PRUNE)
 
-#: The labels of what a screen asks here.
 SELECT, READ, CLEAR, TAG = (
     "POST /api/selections",
     "GET /api/selections/{id}",
@@ -55,7 +43,6 @@ def run(
     ask: Callable[..., Any],
     during: Callable[[str], AbstractContextManager[None]],
 ) -> None:
-    """Select, read, act, clear and prune, each asked as a screen asks it or run as a worker does."""
     assert client.portal is not None
     call = client.portal.call
 

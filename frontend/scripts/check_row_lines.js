@@ -1,36 +1,3 @@
-// A settings pane draws a line only BETWEEN two rows, and the group heading draws the only line
-// between two groups.
-//
-// ## The failure this is for
-//
-// A row that draws a line under itself, followed by a group heading that draws a line over itself,
-// is two hairlines a few dozen pixels apart with nothing between them: a double rule, on every
-// group boundary of every pane. It comes from two components each doing the right thing alone.
-//
-// ## The rule, as a stylesheet can hold it
-//
-// A hairline across a settings pane (a 1px solid border on an element's top or bottom edge) is
-// drawn in one of three ways, and nothing else:
-//
-//   - on the START edge of an element, under a sibling combinator (`+` or `~`), so it is only ever
-//     drawn when something comes before it: the row primitives' line between two rows;
-//   - on the END edge of an element whose last one is reset to no line in the same file
-//     (`li:last-child { border-block-end: 0 }`): the same shape, written the other way round;
-//   - on a table's cells, where the table owns its own lines.
-//
-// Anything else is a line that is drawn whether or not a row follows it, which is how a pane ends
-// up with two. The group heading's own line is `SectionHeading`'s, drawn through `Separator`
-// (a filled element, not a border), and is not a border this reads.
-//
-// ## What this cannot see
-//
-// Distance. It reads stylesheets, not a laid-out pane, so it holds the SHAPE that makes a double
-// rule impossible rather than measuring one. The rendered proof is the pane test beside
-// `ActionRow` (`row-lines.svelte.test.ts`), which walks a pane with the compiled stylesheets in
-// place and fails on two lines with no row between them.
-//
-// Run: node scripts/check_row_lines.js
-
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -42,40 +9,26 @@ const PRIMITIVES = [
 	join(SOURCE, 'lib', 'components', 'common', 'SectionHeading.svelte')
 ];
 
-/**
- * Files whose hairlines are not a pane's, with the reason.
- *
- * Each entry must keep excusing something (the file exists and draws at least one line this gate
- * would otherwise refuse), or the gate fails: an entry that changes no outcome cannot be told from
- * one that does.
- */
 const NOT_A_PANE = {
 	'lib/settings-ui/Appearance.svelte':
 		'the sidebar list draws its divider as a row of its own, a line with a word on it, which IS the line between two halves of that list'
 };
 
-/** How many files must be read before an answer is believed. */
 const AT_LEAST = 20;
 
 const HAIRLINE_PROPERTY =
 	/^(border-block-start|border-block-end|border-top|border-bottom|border-block)$/;
 
-/** A declaration that draws a thin solid line. */
 function drawsHairline(property, value) {
 	return (
 		HAIRLINE_PROPERTY.test(property) && /\bsolid\b/.test(value) && /(^|\s)(1px|thin)\b/.test(value)
 	);
 }
 
-/** A declaration that takes the line away again. */
 function clearsLine(value) {
 	return /^(0|none|0px)\b/.test(value.trim());
 }
 
-/**
- * The rules of one stylesheet as `{ selector, property, value }`, innermost blocks only, so a rule
- * inside `@media` is read with its own selector rather than the at-rule's.
- */
 export function declarationsOf(css) {
 	const found = [];
 	for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -91,7 +44,6 @@ export function declarationsOf(css) {
 	return found;
 }
 
-/** A selector list split at its top-level commas, so `:is(a, b)` stays one selector. */
 function selectorsIn(list) {
 	const parts = [];
 	let depth = 0;
@@ -108,7 +60,6 @@ function selectorsIn(list) {
 	return parts;
 }
 
-/** Why one hairline declaration is allowed, or null when it is the fault. */
 export function allowed(declaration, all) {
 	const { selector, property } = declaration;
 	for (const one of selectorsIn(selector)) {
@@ -132,10 +83,6 @@ export function allowed(declaration, all) {
 	return 'ok';
 }
 
-/*
- * The reading, proved against stylesheets whose answer is known before it is used on anything. A
- * reader that matched nothing would report a clean tree for ever.
- */
 const KNOWN = [
 	['.row { border-block-end: 1px solid var(--sift-line); }', 1],
 	['.row { border-top: 1px solid red; }', 1],

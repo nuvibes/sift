@@ -1,17 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A HEIC laid out the way a phone writes one: a grid of separately coded tiles.
-
-A phone camera does not code a photograph as one picture. It codes a grid of tiles (512 pixels
-square is usual) and adds one more item, the grid, which names the tiles in order
-and says how big the whole picture is. That grid item is the primary item. A reader that takes the
-first coded picture it finds gets one tile, and says the photograph is the size of that tile.
-
-No tool in the test environment writes such a file: libheif through pillow-heif writes a
-photograph as one coded picture, and ffmpeg writes no HEIF at all. So the tiles are coded one by
-one with pillow-heif, each as a file of its own, and their coded pictures are lifted out and put
-together here under a grid item, in the same boxes a phone uses. What comes out is decoded by
-libheif exactly as a phone's photograph is.
-"""
+# quirk: pillow-heif writes a photograph as one coded picture, and ffmpeg writes no HEIF at all
 
 from __future__ import annotations
 
@@ -21,8 +9,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-#: The colour of each tile, row by row: far enough apart that a decoder putting a tile in the
-#: wrong place, or reading only one of them, cannot be mistaken for one that did not.
 TILE_COLOURS: tuple[tuple[int, int, int], ...] = (
     (220, 30, 30),
     (30, 200, 30),
@@ -35,14 +21,11 @@ TILE_COLOURS: tuple[tuple[int, int, int], ...] = (
 
 @dataclass(frozen=True, slots=True)
 class _Coded:
-    """One tile's coded picture and the decoder setup it needs, lifted out of its own file."""
-
     config: bytes
     data: bytes
 
 
 def _boxes(body: bytes) -> list[tuple[str, bytes]]:
-    """The boxes laid end to end in `body`, as (type, payload) pairs."""
     found: list[tuple[str, bytes]] = []
     at = 0
     while at + 8 <= len(body):
@@ -67,7 +50,6 @@ def _uint(raw: bytes, at: int, size: int) -> int:
 
 
 def _coded_tile(heic: bytes) -> _Coded:
-    """The primary picture of a one-picture HEIC: its `hvcC` and its coded bytes."""
     top = _boxes(heic)
     meta = _boxes(_child(top, "meta")[4:])
     primary = struct.unpack(">H", _child(meta, "pitm")[4:6])[0]
@@ -85,8 +67,8 @@ def _coded_tile(heic: bytes) -> _Coded:
         item = _uint(iloc, at, 2 if version < 2 else 4)
         at += 2 if version < 2 else 4
         if version in (1, 2):
-            at += 2  # construction method
-        at += 2  # data reference index
+            at += 2
+        at += 2
         base = _uint(iloc, at, base_size)
         at += base_size
         extents = _uint(iloc, at, 2)
@@ -195,7 +177,6 @@ def grid_heic(
     columns: int = 3,
     colours: Sequence[tuple[int, int, int]] = TILE_COLOURS,
 ) -> Path:
-    """Write a HEIC of `rows` x `columns` tiles, each one flat colour, and return where it went."""
     import pillow_heif
     from PIL import Image
 

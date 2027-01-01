@@ -116,16 +116,16 @@ Use `UNIT_ANY_NODE=1` to run them on another version. The result may be differen
 
 ## Writing the code
 
-- **A comment says why the code is as it is**, in a short paragraph at most. What the code does is
-  the code's job. Measurements, the story of a change and the alternatives turned down go in the
-  commit message and the pull request, never in the tree. No dates, and no references to anything
-  outside this repository. `tests/gates/data/narration.json` lists the words the checks refuse.
-- **A docstring states what a thing is for**, and the reason behind it when that isn't obvious.
-- **A ratchet holds both.** `scripts/check_code_shape.py` (the server) and
+- **The code carries no comments and no docstrings.** Names and types say what it does, and a test
+  holds what has to stay true. Three things stay: what a tool reads (`noqa`, `type: ignore`, the
+  license line), the docstrings of routes and published models, because the API repeats them, and a
+  marked line where something outside Sift behaves oddly:
+  `# quirk: Windows refuses to rename a file another process holds open`. The reason for a change goes
+  in its commit message. `scripts/check_comments.py` and `frontend/scripts/check_comments.js` hold this.
+- **Length may only fall.** `scripts/check_code_shape.py` (the server) and
   `frontend/scripts/check_code_shape.js` (the browser client and the desktop app) record every file
-  whose comments are more than a quarter of its lines, every module over 800 lines of code (blank
-  lines, comments and docstrings are not counted, so they cost a full file no room), every Python
-  function over 80 lines and every test file over 2,000. They also record every function whose
+  over 800 lines of code (blank lines are not counted), every Python function over 80 lines and
+  every test file over 2,000. They also record every function whose
   cyclomatic complexity is over 10 in Python (counted as ruff's C901 counts it) or over 20 in
   TypeScript (branches, loops, catches, cases and short-circuits, each function by itself). A
   recorded number may only fall, and the hooks record a fall for you.

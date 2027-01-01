@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A filing asks for a default cover only when the file filed is a present picture: an entity with
-room holds no picture the rule could pick, so filing a video under it reads the file's own row and
-stops, where the pick would walk every filing the entity has. Step 99 brings the triggers to it."""
 
 from __future__ import annotations
 

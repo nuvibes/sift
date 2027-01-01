@@ -1,15 +1,3 @@
-/*
- * THE FALLBACK, which is the half of this that most browsers take.
- *
- * `ImageDecoder` is a secure-context feature: the desktop app loads `http://127.0.0.1:5171` and has
- * it, and a browser reaching Sift over plain http on a LAN address does not. So the contract that
- * matters here is the refusal: it has to be a clean "no" that the caller can draw an ordinary
- * `<img>` against, not a throw and not a half-started GIF.
- *
- * The playing half is stood in for below, because jsdom has no decoder and no `VideoFrame`. What
- * that cannot check is whether a real GIF actually stops where it is; that needs a real browser.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canDriveAnimations, driveAnimation } from './animation';
 
@@ -38,8 +26,6 @@ describe('a browser that cannot decode a GIF', () => {
 });
 
 describe('a browser that can', () => {
-	/* Stood in for. What is under test is this file's own sequence: read the header, draw the first
-	   frame even while held, say how big it is, and let go of everything afterwards. */
 	function decoderThatHolds(frames: number) {
 		const closed: string[] = [];
 		class FakeDecoder {
@@ -87,8 +73,6 @@ describe('a browser that can', () => {
 		made?.close();
 	});
 
-	/* Every frame is closed, and so is the decoder. A `VideoFrame` holds decoded pixels until it is
-	   closed, and a wall of nine GIFs leaks nine at a time. */
 	it('lets go of the decoder when the cell moves on', async () => {
 		const closed = decoderThatHolds(6);
 		const made = await driveAnimation('/api/assets/a/stream', document.createElement('canvas'), {
@@ -100,8 +84,6 @@ describe('a browser that can', () => {
 		expect(closed).toContain('decoder');
 	});
 
-	/* Setting a canvas's size throws its backing store away and allocates another, which a wall of
-	   GIFs would do for every frame of every cell; the size is set when it changes and not otherwise. */
 	it('keeps the canvas it has while the frames stay one size', async () => {
 		const closed = decoderThatHolds(6);
 		const canvas = document.createElement('canvas');
@@ -135,8 +117,6 @@ describe('a browser that can', () => {
 
 		expect(failed).toHaveBeenCalled();
 	});
-	/* One canvas, one GIF after the other: the first is ended while its file is still being read, so
-	   nobody holds its control yet, and what it drew then would stand over the next one. */
 	it.each(['its file', 'its header', 'its first frame'])(
 		'draws nothing and says nothing once ended while reading %s',
 		async (waits) => {

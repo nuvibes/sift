@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Change location from the plan to the change: the running check asked about on a timer, stopped,
- * the folders it refuses left out, and what a refusal says. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as client from '$lib/api/client';

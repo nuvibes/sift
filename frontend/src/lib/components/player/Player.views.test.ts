@@ -1,12 +1,6 @@
-/*
- * What the player REPORTS on its own: the sitting report. Facts, never conclusions:
- * `already_reported_ms: null` tells the server to judge a pass fresh.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 
-/** The server's threshold, handed over, never computed here. */
 const planFor = vi.fn(async (_id: string) => ({
 	route: 'direct',
 	reason: 'plays as it is',
@@ -29,7 +23,6 @@ vi.mock('$lib/player/playback', async () => {
 	};
 });
 
-/* Typed with its arguments, so `mock.calls` can be read. */
 const post = vi.fn(async (_path: string, _options?: unknown) => ({}) as unknown);
 vi.mock('$lib/api/client', () => ({
 	api: {
@@ -56,9 +49,7 @@ let clock = 0;
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	/* NOT zero: `accumulate` reads a zero tick as none. */
 	clock = 1_000;
-	// Watch time is from the wall clock, so the clock is what these tests drive.
 	vi.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 
@@ -77,7 +68,6 @@ async function watching({ seconds = 0, place }: { seconds?: number; place?: Sitt
 	}
 	const video = host.querySelector('video');
 	if (!video) throw new Error('no video element; the player drew: ' + host.innerHTML.slice(0, 400));
-	/* jsdom has no media pipeline, so a length is put on the element for the replay map. */
 	if (seconds > 0) {
 		Object.defineProperty(video, 'duration', { value: seconds, configurable: true });
 		video.dispatchEvent(new Event('loadedmetadata'));
@@ -88,7 +78,6 @@ async function watching({ seconds = 0, place }: { seconds?: number; place?: Sitt
 	return video;
 }
 
-/** Load-bearing: `sentMs` moves when a report LANDS. */
 async function settle() {
 	for (let turn = 0; turn < 6; turn++) {
 		await Promise.resolve();
@@ -103,7 +92,6 @@ async function watch(video: HTMLVideoElement, ms: number) {
 	await settle();
 }
 
-/** With the playhead moved, which places the time on the timeline. */
 async function watchTo(video: HTMLVideoElement, ms: number, atSeconds: number) {
 	clock += ms;
 	video.currentTime = atSeconds;
@@ -116,7 +104,7 @@ function heatTotal(body: Record<string, unknown>): number {
 	return Object.values((body.heat ?? {}) as Record<string, number>).reduce((a, b) => a + b, 0);
 }
 
-/** On repeat: jsdom never fires the second `play`, so the test does. */
+// quirk: jsdom fires no play event when a video on repeat starts again
 async function playThrough(video: HTMLVideoElement) {
 	video.dispatchEvent(new Event('ended'));
 	flushSync();
@@ -164,7 +152,6 @@ it('reports the crossing once, and not again on every tick after it', async () =
 	await watch(video, 1_000);
 	await watch(video, 1_000);
 
-	// `announced` is raised before the request, or every tick in the air earns a view.
 	expect(reports()).toHaveLength(1);
 	expect(reports()[0].already_reported_ms).toBeNull();
 });
@@ -176,7 +163,6 @@ it('starts a NEW pass when the file plays through, so a repeat is a second view'
 	await playThrough(video);
 	await watch(video, 3_000);
 
-	/* The second pass says `already_reported_ms: null`, so it counts a second view. */
 	const sent = reports();
 	expect(sent).toHaveLength(3);
 	expect(sent[1].already_reported_ms).toBe(3_000);
@@ -191,7 +177,6 @@ it('does NOT start a new pass when the closing report never landed', async () =>
 	await playThrough(video);
 	await watch(video, 3_000);
 
-	/* A failed request leaves the pass open: its time goes with the next piece. */
 	const sent = reports();
 	expect(sent[sent.length - 1].already_reported_ms).toBe(3_000);
 });
@@ -201,7 +186,6 @@ it('puts the time on the part of the timeline the playhead actually crossed', as
 
 	await watchTo(video, 3_000, 3);
 
-	/* The time landed on the slices the playhead crossed and no others. */
 	const map = (reports()[0].heat ?? {}) as Record<string, number>;
 	const slices = Object.keys(map).map(Number);
 	expect(slices.length).toBeGreaterThan(1);
@@ -211,7 +195,6 @@ it('puts the time on the part of the timeline the playhead actually crossed', as
 });
 
 it('takes off exactly what it sent, so a tick that lands mid-request is not thrown away', async () => {
-	/* A tick while a report is in the air: taking off exactly what went keeps it. */
 	const video = await watching({ seconds: 10 });
 
 	let land: (() => void) | null = null;
@@ -245,7 +228,6 @@ it('takes off exactly what it sent, so a tick that lands mid-request is not thro
 });
 
 it('names the sitting, and every piece of it carries the same name', async () => {
-	/* One sitting id across pieces; a repeat does not re-mint it. */
 	const video = await watching();
 
 	await watch(video, 3_000);
@@ -270,7 +252,6 @@ it('says where the sitting is happening on every piece of it', async () => {
 });
 
 it('counts the jumps, and charges each one to the piece it happened in', async () => {
-	/* A jump is a playhead moving much further than the time passed. */
 	const video = await watching({ seconds: 10 });
 
 	await watchTo(video, 3_000, 3);
@@ -279,7 +260,6 @@ it('counts the jumps, and charges each one to the piece it happened in', async (
 	await playThrough(video);
 
 	const sent = reports();
-	// Charged per PIECE.
 	expect(sent[0].seeks).toBe(0);
 	expect(sent[1].seeks).toBe(1);
 });
@@ -332,7 +312,6 @@ it('keeps the time at the speed it was played at', async () => {
 });
 
 it('does not read a pause as a jump', async () => {
-	/* A pause moves the playhead by nothing: not a seek. */
 	const video = await watching({ seconds: 10 });
 
 	await watchTo(video, 1_000, 1);

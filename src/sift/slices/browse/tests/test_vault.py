@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Concealed files, through the grid's own endpoints. Concealment is absence on the wire: not in
-the list, the count or the pages either side."""
 
 from __future__ import annotations
 
@@ -14,7 +12,6 @@ pytestmark = [pytest.mark.integration]
 
 
 def conceal(client: TestClient, asset_id: str) -> None:
-    """Hide one asset, for whoever is signed in."""
     hide_for_caller(client, "asset", asset_id)
 
 
@@ -31,7 +28,6 @@ def test_a_concealed_asset_is_absent_from_the_grid(client: TestClient, library: 
 
 
 def test_a_concealed_asset_is_absent_from_the_count(client: TestClient, library: Library) -> None:
-    """A concealed asset is absent from the count, not only the list."""
     sign_in(client, "admin")
     conceal(client, library.private)
 
@@ -39,8 +35,6 @@ def test_a_concealed_asset_is_absent_from_the_count(client: TestClient, library:
 
 
 def test_the_vault_conceals_from_the_admin_too(client: TestClient, library: Library) -> None:
-    """It is concealment from the room, not permission. The person it hides things from is the
-    person at the keyboard: that is the whole point of it."""
     sign_in(client, "admin")
     conceal(client, library.shared)
 
@@ -52,8 +46,6 @@ def test_the_vault_conceals_from_the_admin_too(client: TestClient, library: Libr
 def test_a_concealed_asset_serves_no_bytes_of_any_kind(
     client: TestClient, library: Library
 ) -> None:
-    """Detail, thumbnail, preview and original all refuse. Save-to-device answers 423 to the vault's
-    own user, who hid it; the three a screen asks for stay 404 (see `sift.kernel.reach`)."""
     give_derivative(client, library.shared)
     sign_in(client, "admin")
     conceal(client, library.shared)
@@ -70,7 +62,6 @@ def test_a_concealed_asset_serves_no_bytes_of_any_kind(
 def test_somebody_elses_vault_is_a_plain_404_and_never_the_423(
     client: TestClient, library: Library
 ) -> None:
-    """Somebody else's vault is a plain 404 on all four, never the 423: `conceals` is per user."""
     give_derivative(client, library.shared)
     sign_in(client, "admin")
     conceal(client, library.shared)
@@ -84,7 +75,6 @@ def test_somebody_elses_vault_is_a_plain_404_and_never_the_423(
 
 
 def test_concealing_a_folder_conceals_what_is_in_it(client: TestClient, library: Library) -> None:
-    """Vaulting is done to a folder far more often than to a file."""
     sign_in(client, "admin")
     conceal_folder(client, library.folder)
 
@@ -96,8 +86,6 @@ def test_concealing_a_folder_conceals_what_is_in_it(client: TestClient, library:
 def test_a_guest_never_sees_a_concealed_asset_even_when_it_is_shared_with_them(
     client: TestClient, library: Library
 ) -> None:
-    """The two axes are separate, and concealment is the one that wins. A share made before the
-    file was hidden does not survive hiding it."""
     guest = sign_in(client, "guest")
     share(client, library.shared, guest)
     conceal(client, library.shared)
@@ -109,7 +97,6 @@ def test_a_guest_never_sees_a_concealed_asset_even_when_it_is_shared_with_them(
 def test_an_unlocked_vault_shows_the_hidden_screen_real_tiles_not_locked_ones(
     client: TestClient, library: Library
 ) -> None:
-    """With the vault open the Hidden screen shows real tiles, not locked ones."""
     from sift.kernel.access import Role, Viewer
     from sift.slices.auth import current_viewer
 
@@ -135,7 +122,6 @@ def test_an_unlocked_vault_shows_the_hidden_screen_real_tiles_not_locked_ones(
 def test_a_tile_says_whether_the_concealment_is_on_the_file_itself(
     client: TestClient, library: Library
 ) -> None:
-    """A tile says whether the concealment is on the file itself (solid) or above it (hollow)."""
     from sift.kernel.access import Role, Viewer
     from sift.slices.auth import current_viewer
 
@@ -155,9 +141,7 @@ def test_a_tile_says_whether_the_concealment_is_on_the_file_itself(
     by_id = {item["id"]: item for item in body["items"]}
     assert set(by_id) == {library.shared, library.private}
 
-    # Everything under the folder is concealed...
     assert all(item["hidden"] for item in by_id.values())
-    # ...and exactly one of them says the switch is on the file.
     assert by_id[library.shared]["hidden_here"] is True
     assert by_id[library.private]["hidden_here"] is False
 
@@ -165,7 +149,6 @@ def test_a_tile_says_whether_the_concealment_is_on_the_file_itself(
 def test_paging_does_not_reveal_a_gap_where_a_concealed_file_was(
     client: TestClient, library: Library
 ) -> None:
-    """Pages are cut after the filter, so no short page shows where a concealed file was."""
     sign_in(client, "admin")
     conceal(client, library.shared)
 

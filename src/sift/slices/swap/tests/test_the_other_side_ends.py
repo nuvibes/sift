@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The side that sends ends the swap while the side that receives is still adding: every file
-received whole is added before the end is written, and the receipt keeps none back."""
 
 from __future__ import annotations
 
@@ -11,7 +9,7 @@ from typing import Any
 import pytest
 
 import sift.slices.swap.schema
-import sift.slices.workbench.schema  # noqa: F401 (the ledger a swap's start and end go on)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.slices.swap import receipt
 from sift.slices.swap import session as swap
 from sift.slices.swap.tests.test_session import (
@@ -52,7 +50,6 @@ async def test_their_end_adds_every_file_received_whole_before_it_is_written(
         stream.close()
         await _until(live.streams[number].done)
 
-        # Every file sent, one being added and two waiting their turn: the sender ends it.
         await control.send({"end": "ended"})
         await _until(lambda: live.ending)
         row = await rig.sessions.row(rig.id)

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No over one person's whole run of faces goes a page at a time: one write a page with the
-receipt in it, so a run cut half way leaves a line whose Undo puts back what it reached."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from typing import cast
 import pytest
 from structlog.testing import capture_logs
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
@@ -52,7 +49,6 @@ def written(service: FaceService, temp_db: Database) -> WorkbenchStore:
 
 @pytest.fixture
 async def bryn(temp_db: Database, store: Store, library: Root) -> str:
-    """Bryn Calloway named by Sift on one face in each of `FACES` files."""
     person = await make_person(temp_db, "Bryn Calloway")
     for asset_id in await many_files(temp_db, library, FACES):
         await temp_db.execute(
@@ -132,8 +128,6 @@ async def test_a_run_cut_half_way_leaves_a_receipt_that_undoes_what_it_did(
 
 
 class _Pressed:
-    """A task as its handler sees it: who pressed, what the press named, and what it reports."""
-
     def __init__(self, user_id: str, payload: dict[str, object]) -> None:
         self.pressed_by = user_id
         self.payload = payload

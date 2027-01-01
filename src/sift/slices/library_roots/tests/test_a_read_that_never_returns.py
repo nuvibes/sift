@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read that never returns: the scan gives it up, says so in its row, ends, and another storage's
-scan reads on while the blocked read is still out."""
 
 from __future__ import annotations
 
@@ -36,7 +34,6 @@ def _pictures(directory: Path, count: int) -> None:
 
 @pytest.fixture
 def hung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
-    """Every read under the hung share blocks until released; each library is its own storage."""
     share = tmp_path / "share"
     released = Released(Patience(monkeypatch))
     real = verify_ingress
@@ -81,7 +78,6 @@ async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_o
     assert row is not None and row.note == ("Sift lost its connection to 1 folder during the scan.")
     assert not hung.is_set(), "the read given up on is still blocked"
 
-    # The other storage answers, so it is given the product's own waits.
     hung.patience.own()
     second = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(second, settings=settings, service=service, reindexer=reindexer)

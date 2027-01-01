@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { chainHref, pileHref } from './addresses';
 import { canOpen, detailFor, itemMovedTo, movedAddress, movedTo, panelFor, wayIn } from './panels';
 
-/* Which component draws which queue, and where a card goes when it is pressed. */
-
 describe('which component draws a queue', () => {
 	it('knows the queues this build ships with', () => {
 		expect(panelFor('folders')).toBeDefined();
@@ -12,8 +10,6 @@ describe('which component draws a queue', () => {
 	});
 
 	it('draws every tab of the faces page', () => {
-		// The faces are one page of three tabs. The first queue is named for the group, so the
-		// board's Faces card opens `/organize/faces`.
 		expect(panelFor('faces')).toBeDefined();
 		expect(panelFor('faces-to-name')).toBeDefined();
 		expect(panelFor('known-people')).toBeDefined();
@@ -36,15 +32,9 @@ describe('which component draws a queue', () => {
 		expect(detailFor('faces-to-name')).toBeDefined();
 		expect(detailFor('discarded-faces')).toBeDefined();
 		expect(detailFor('known-people')).toBeDefined();
-		// And `to-check`, the older address of the one faces list, in the same position as the
-		// three below: an address somebody may still be holding.
 		expect(detailFor('to-check')).toBeDefined();
-		// And the addresses those replaced still DRAW, so a link from a receipt written last month
-		// opens rather than flickering through a redirect into an empty screen.
 		expect(detailFor('unidentified')).toBeDefined();
 		expect(detailFor('identified')).toBeDefined();
-		// A folder is answered where it sits, so opening one would be the same question with more
-		// space around it.
 		expect(detailFor('folders')).toBeUndefined();
 	});
 });
@@ -55,23 +45,17 @@ describe('where a card goes', () => {
 	});
 
 	it('opens the filename report at its own page', () => {
-		// It has a panel (the filings grouped by the username each was filed under), so the
-		// ordinary way in is the answer and the server declares nothing.
 		expect(panelFor('filenames')).toBeDefined();
 		expect(wayIn({ name: 'filenames', opens: null })).toBe('/organize/filenames');
 	});
 
 	it('opens a queue that declares an address THERE, panel or no panel', () => {
-		// Nothing ships declaring one today. The capability stays, because a report whose way in is
-		// genuinely a wall is a real shape.
 		expect(wayIn({ name: 'a-report', opens: '/browse?q=enriched%3Afilename' })).toBe(
 			'/browse?q=enriched%3Afilename'
 		);
 	});
 
 	it('prefers what the server declared over a panel this build happens to have', () => {
-		// Nothing declares both today. The day something does, the server saying where its card
-		// goes is the answer and an older client's panel is not.
 		expect(wayIn({ name: 'folders', opens: '/browse' })).toBe('/browse');
 	});
 
@@ -84,18 +68,13 @@ describe('where a card goes', () => {
 describe('the addresses held here rather than assembled by their callers', () => {
 	it('names one chain and one group of faces', () => {
 		expect(chainHref('k1')).toBe('/organize/duplicates/k1');
-		// One address whatever the group's status is: a group set aside and a group waiting are one
-		// list, with set-aside as a filter on it, so there is no second screen to send it to.
 		expect(pileHref({ id: 'p1' })).toBe('/organize/faces-to-name/p1');
 		expect(pileHref({ id: 'p1', status: 'ignored' })).toBe('/organize/faces-to-name/p1');
 	});
 });
 
 describe('a queue that has been renamed', () => {
-	/* An address outlives the screen it opened. */
 	it('sends each old address to the tab that holds what it held', () => {
-		// Not all of them to the front of the group: a link into the ignored groups that landed on
-		// the suggestions would be a redirect that works and is wrong.
 		expect(movedTo('unidentified')).toBe('faces-to-name');
 		expect(movedTo('handles')).toBe('usernames');
 		for (const discarded of ['ignored', 'ignored-faces', 'discarded-faces']) {
@@ -107,8 +86,6 @@ describe('a queue that has been renamed', () => {
 	});
 
 	it('sends the one list those three briefly became to the page they are tabs of', () => {
-		// `to-check` WAS all three, so there is no one tab it meant, and the group's own page is
-		// where those tabs are.
 		expect(movedTo('to-check')).toBe('faces');
 	});
 
@@ -117,17 +94,13 @@ describe('a queue that has been renamed', () => {
 	});
 
 	it('sends one item of that list to the tab that opens a pile', () => {
-		// An item of `to-check` is a pile; the group's own page has no item screen.
 		expect(itemMovedTo('to-check')).toBe('faces-to-name');
-		// Every other old name: the item goes where its queue goes.
 		expect(itemMovedTo('unidentified')).toBe('faces-to-name');
 		expect(itemMovedTo('identified')).toBe('known-people');
 		expect(itemMovedTo('folders')).toBeNull();
 	});
 
 	it('leaves every other queue exactly where it is', () => {
-		// The known positive: a queue that never moved must not be redirected to itself or anywhere
-		// else, and a name this build has never heard of is not a move either.
 		expect(movedAddress('folders', '?show=small')).toBeNull();
 		expect(movedTo('folders')).toBeNull();
 		expect(movedTo('faces')).toBeNull();

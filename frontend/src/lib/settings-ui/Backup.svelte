@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Backup. The paragraph at the top is not decoration and is not there to be tidied away. */
 	import { withinSentence } from '$lib/shell/within-sentence';
 	import { onMount } from 'svelte';
 	import {
@@ -47,13 +46,10 @@
 	import { sayWaiting } from '$lib/jobs/watch-download.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
-	/* The backup task, as its row on Tasks says its last run, so a reload still says it. */
 	const BACKUP_TASK = 'backup';
 
 	const view = backup;
-	/* The backup task's settings that mean something under its When now: How often, Time of day. */
 	const scheduleKeys = $derived(taskList.row(BACKUP_TASK)?.drawn_keys ?? []);
-	/* A save elsewhere or the task's own run holds its lock; any such work refuses a restore. */
 	const taskSaving = $derived(
 		recordOf(taskList.row(BACKUP_TASK), imports.tasks)?.state === 'working'
 	);
@@ -69,7 +65,6 @@
 					: GREYED.librariesBusy
 	);
 
-	/* The backups no rule keeps are listed only while there are any. */
 	const NONE_UNMARKED =
 		"The settings above keep every backup in the folder, so there's nothing to list here.";
 	$effect(() =>
@@ -79,8 +74,6 @@
 				: null
 		)
 	);
-	/* How often and Time of day, left out under the When chosen now, are still searched for and
-	   linked to: the When row is rung in their place, saying which answer hides them, as on Tasks. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			const task = taskList.row(BACKUP_TASK);
@@ -95,14 +88,10 @@
 		})
 	);
 
-	/* The Sift app on the computer running Sift shows the saved file in its folder; anywhere
-	   else reads the folder as text and is offered a copy. */
 	const showsFolder = bridge.canShowInFolder();
 
-	/* The rows' declarations; their values stay on the view, which saves all three on each change. */
 	const declarations = new SettingsPanel();
 
-	/* The kept figures, in the order they are read: days, weeks, months, then the floor. */
 	const FIGURES: [string, KeptFigure][] = [
 		['backup.keep_daily', 'daily'],
 		['backup.keep_weekly', 'weekly'],
@@ -120,8 +109,6 @@
 		void taskList.ensure();
 		void declarations.load();
 	});
-	/* The schedule, the folder and what the file holds are settings: moved in another window or
-	   by another admin, the pane follows. */
 	whenChanged(settingChanges, () => {
 		void view.load();
 		void view.loadContents();
@@ -129,9 +116,7 @@
 		void view.loadKeeping();
 	});
 
-	/* The automatic backups the saved figures keep; the ones saved by hand are listed below. */
 	const keptNow = $derived((view.keeping?.kept ?? []).filter((one) => one.reason !== 'by_hand'));
-	/* How many it listed, kept for the room its placeholder takes next time. */
 	const KEPT_ROWS = 'backup.kept';
 	const UNDER_ROOM = 'backup.under';
 	const keptRoom = rememberedRows(KEPT_ROWS, 0);
@@ -144,7 +129,6 @@
 		if (underBox && underBox.offsetHeight > 0) rememberRoom(UNDER_ROOM, underBox.offsetHeight);
 	});
 
-	/* The backup a Delete was pressed on, while its confirm is open. */
 	let deleting = $state<UnmarkedBackup | null>(null);
 	let deleteOpen = $state(false);
 
@@ -161,8 +145,6 @@
 		else if (view.problem) toasts.show(view.problem, { tone: 'error' });
 	}
 
-	/* The one switch about what the file holds. Written through the settings hub like every other
-	   switch, then the sizes are read again so the sentence below says what the next file holds. */
 	async function setIncludeDetected(next: unknown) {
 		await declarations.save(INCLUDE_DETECTED_KEY, Boolean(next));
 		await view.loadContents();
@@ -170,8 +152,6 @@
 
 	const sayBytes = (bytes: number): string => sizeSaid(bytes) ?? '';
 
-	/* One sentence, measured by the server off the request: what the next file holds beside the
-	   database. A folder not measured yet says so, never a nought. */
 	const holds = $derived.by(() => {
 		const taken = view.parts.filter((one) => one.included);
 		if (taken.length === 0) return '';
@@ -186,8 +166,6 @@
 			.join(', ');
 	});
 
-	/* While the server measures, read again each second until the figures are in; each answer is a
-	   new list, which sets the next read. */
 	const REREAD_MS = 1_000;
 	$effect(() => {
 		if (!view.measuring || !view.parts) return;
@@ -208,8 +186,6 @@
 </script>
 
 <section>
-	<!-- One sentence, and the one thing a person must know stays in it: the media files are not in
-	     a backup. What else a backup holds and how it comes back are folded under it. -->
 	<div class="lede">
 		<p>{COPY.lede[0]}<strong>{COPY.lede[1]}</strong>{COPY.lede[2]}</p>
 		<MoreAbout>
@@ -223,10 +199,7 @@
 		<p class="done" role="status">{view.done}</p>
 	{/if}
 
-	<!-- ------------------------------------------------------------------- export now -->
 	<SectionHeading id="backup.now">{COPY.now.name}</SectionHeading>
-	<!-- The press is a row like every act on a settings pane: what it does on the left, the button
-	     on the right, and the switch about what the file holds under it in the same group. -->
 	<SettingGroup>
 		<ActionRow
 			label={COPY.now.row}
@@ -285,16 +258,12 @@
 		{/if}
 	</SettingGroup>
 
-	<!-- -------------------------------------------------------------------- scheduled -->
 	<SectionHeading id="backup.automatic">{COPY.automatic}</SectionHeading>
 	{#if view.loading}
-		<!-- When, what the task draws under it, each count it keeps, and where: what stands here once read. -->
 		<Loading scope="part">
 			{#if declarations.loading}
 				<RowSkeleton look="setting" foot rows={FIGURES.length + scheduleKeys.length + 2} />
 			{:else}
-				<!-- Each row's name and help are known before the backups are read: they stand for
-				     real, and only what the read brings is on its way. -->
 				<SettingGroup>
 					<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" />
 					{#each [...scheduleKeys, ...FIGURES.map(([key]) => key), FOLDER_KEY] as key (key)}
@@ -302,7 +271,6 @@
 						{#if entry}
 							<LabelledRow label={entry.label ?? entry.key} help={entry.help ?? undefined}>
 								<Unread />
-								<!-- The line each of these rows says under itself once read. -->
 								{#snippet foot()}<Unread of="line" />{/snippet}
 							</LabelledRow>
 						{/if}
@@ -310,11 +278,6 @@
 				</SettingGroup>
 			{/if}
 		</Loading>
-		<!-- The heading under them is known before the backups are: it keeps its place, over as many
-		     rows as were listed when this browser last read them, or the one line that says none.
-		     Everything from it down to Restore stands as tall as it did then: the list, the advice
-		     about the disk and the backups Sift leaves alone come or not with the read, so their
-		     room is held and none of their words are drawn. -->
 		<div style:min-block-size={underRoom === null ? null : `${underRoom}px`}>
 			<SectionHeading>{COPY.kept.name}</SectionHeading>
 			{#if keptRoom > 0}
@@ -326,12 +289,8 @@
 			{/if}
 		</div>
 	{:else if !view.loaded}
-		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />
 	{:else}
-		<!-- When to run first, then what is about the file: how many to keep and where. The When
-		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks
-		     runs it and links here. The When's row says when the last one finished, once. -->
 		<SettingGroup>
 			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" />
 			{#each scheduleKeys as key (key)}
@@ -344,8 +303,6 @@
 					/>
 				{/if}
 			{/each}
-			<!-- About the file whatever the When, so never greyed by it. A lowered figure shows here
-			     until its Delete is pressed or cancelled. -->
 			{#each FIGURES as [key, field] (key)}
 				{@const entry = declarations.entry(key)}
 				{#if entry}
@@ -359,8 +316,6 @@
 			{/each}
 			{@const folder = declarations.entry(FOLDER_KEY)}
 			{#if folder}
-				<!-- Chosen by pointing at it, never typed: the folder picker, or in the application
-				     the operating system's own folder dialog. -->
 				<FolderChoice
 					entry={folder}
 					value={view.folder}
@@ -374,10 +329,8 @@
 		{#if view.pending && view.preview}
 			{@const preview = view.preview}
 			{@const days = preview.going.map((one) => onRecord(one.taken_at, { inline: true }))}
-			<!-- Before anything goes: how many, how large, and which, then the one press that does it. -->
 			<div class="going" role="region" aria-label={COPY.kept.name}>
 				{#if preview.readable}
-					<!-- The one destructive treatment every pane has: the row draws the press. -->
 					<ActionRow
 						label={COPY.kept.going(days, preview.going_bytes)}
 						help={COPY.kept.says}
@@ -410,16 +363,12 @@
 			{/if}
 
 			{#if view.besideSiftData}
-				<!-- True only because a chosen folder is confined to the folders Sift has been given, and
-			     kept out of the libraries in them (`BackupService.resolve_folder`). So the advice names
-			     where a folder is given, rather than suggesting one the save would refuse. -->
 				<p class="hint">
 					{COPY.besideData}
 				</p>
 			{/if}
 
 			{#if view.unmarked.length > 0}
-				<!-- The backups no rule takes: why the folder holds more than the number kept. -->
 				<SectionHeading id="backup.unmarked">{COPY.unmarked.name}</SectionHeading>
 				<p class="hint">{COPY.unmarked.says}</p>
 				<SettingGroup>
@@ -442,7 +391,6 @@
 		</div>
 	{/if}
 
-	<!-- ---------------------------------------------------------------------- restore -->
 	<SectionHeading id="backup.restore">{COPY.restore.name}</SectionHeading>
 	<SettingGroup>
 		<LabelledRow label={COPY.restore.row} help={COPY.restore.help}>
@@ -459,9 +407,6 @@
 		</LabelledRow>
 	</SettingGroup>
 
-	<!-- -------------------------------------------------------------- import a library -->
-	<!-- A backup or Stash imported as a library of its own, beside this one, rather than restored
-	     over it. Opening and creating libraries is on General. -->
 	<DatabaseSwitcher part="import" />
 </section>
 
@@ -504,21 +449,16 @@
 		font: var(--text-body);
 	}
 
-	/* Where the press put its file, under the row that made it, with the one way this device has
-	   to reach it on the right, as every act on a settings pane sits. */
 	.saved {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		/* On the row's own edges: the words start where the row's name does and the button ends
-		   where every button on the pane ends. */
 		padding: 0 0 var(--space-3);
 		color: var(--sift-ink-2);
 		font: var(--text-body-sm);
 	}
 
-	/* How far the task has got, under the row that started it. */
 	.saving {
 		margin: 0;
 		padding: 0 0 var(--space-3);
@@ -532,7 +472,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* What lowered figures would delete, under the figures, before anything is. */
 	.going {
 		display: grid;
 		gap: var(--space-2);

@@ -2,11 +2,6 @@ import { sayWindow } from '$lib/shell/when';
 import type { BadgeState } from '$lib/components/common/Badge.svelte';
 import type { IconName } from '$lib/design/icons';
 
-/* The words on a row of the downloads list. */
-
-// The status the ledger and its job settle on, said the one way the whole app says it.
-/* What the badge is told: the state, and the two things a screen may know better than the
-   state does. */
 export interface Mark {
 	state: BadgeState;
 	label?: string;
@@ -16,8 +11,6 @@ export interface Mark {
 
 export function badgeOf(status: string): Mark {
 	switch (status) {
-		/* A download is only ever blocked on COOKIES, so it says so and draws the waiting
-		   glyph rather than the general stop a job would. */
 		case 'blocked':
 			return {
 				state: 'blocked',
@@ -27,7 +20,6 @@ export function badgeOf(status: string): Mark {
 			};
 		case 'skipped':
 			return { state: 'skipped' };
-		/* A repeat, not a cancellation: the grey of a cancel, with its own reason and mark. */
 		case 'duplicate':
 			return {
 				state: 'canceled',
@@ -35,11 +27,6 @@ export function badgeOf(status: string): Mark {
 				icon: 'toll',
 				iconFilled: true
 			};
-		// Amber, not red. The download worked and the file was quarantined on the way in, so
-		// this is not something to try again: the same bytes would arrive and be quarantined
-		// again.
-		/* Nothing is overridden for a held row: "Paused" is the word the Jobs list says for the
-		   same state, and a second wording of it here would be the drift `Badge` exists to stop. */
 		case 'paused':
 		case 'quarantined':
 		case 'canceled':
@@ -53,7 +40,6 @@ export function badgeOf(status: string): Mark {
 	}
 }
 
-/** The host, for an address the server could not name at all. */
 export function domainOf(address: string | null | undefined): string | null {
 	if (!address) return null;
 	try {
@@ -63,7 +49,6 @@ export function domainOf(address: string | null | undefined): string | null {
 	}
 }
 
-/* Cut in the MIDDLE, so the extension survives. */
 const NAME_CEILING = 46;
 const NAME_TAIL = 14;
 
@@ -72,7 +57,6 @@ export function shorten(name: string): string {
 	return `${name.slice(0, NAME_CEILING - NAME_TAIL - 1)}\u2026${name.slice(-NAME_TAIL)}`;
 }
 
-/** The one estimate formatter's window, from the transfer's own rate. */
 export function howLong(seconds: number): string {
 	return `${sayWindow(seconds, seconds)} left`;
 }

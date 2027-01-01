@@ -1,6 +1,3 @@
-/* Maintenance over its real store: following a Cleanup task, what it says between two deletions,
- * how long quarantined files are kept, and where a link to a duplicates setting is sent. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { describeLastChecked } from '$lib/shell/updates.svelte';

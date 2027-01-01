@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a guest was not given answers exactly as what is not there, on every route that takes an id.
-
-A different status, or the same status with different words, would let somebody holding ids learn
-which of them name something. So a guest who has been given nothing asks every read in the matrix
-twice, once with the seeded ids and once with ids that name nothing, and the two answers must be
-the same status and the same body.
-"""
 
 from __future__ import annotations
 
@@ -22,17 +15,14 @@ pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
 _AN_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
 
-#: Shaped as an id, and naming nothing.
 NOTHING = "01HX0000000000000000000ZZZ"
 
 
 def unknown(params: dict[str, str]) -> dict[str, str]:
-    """The same parameters with every id swapped for one that names nothing."""
     return {name: NOTHING if _AN_ID.fullmatch(value) else value for name, value in params.items()}
 
 
 def reads_by_id() -> list[tuple[str, dict[str, str], dict[str, str]]]:
-    """Every read in the matrix whose address holds an id: its path, parameters and query."""
     return sorted(
         (
             (path, case.params, case.query)
@@ -46,7 +36,6 @@ def reads_by_id() -> list[tuple[str, dict[str, str], dict[str, str]]]:
 def told_apart(
     client: TestClient, reads: list[tuple[str, dict[str, str], dict[str, str]]]
 ) -> tuple[list[str], int]:
-    """The reads that answer a seeded id differently from an unknown one, and how many refused."""
     differing: list[str] = []
     refused = 0
     for path, params, query in reads:
@@ -67,7 +56,6 @@ def test_a_guest_given_nothing_cannot_tell_what_exists_from_what_does_not(
     own_library: TestClient,  # noqa: F811
 ) -> None:
     db_path = own_library.app.state.database.path  # type: ignore[attr-defined]
-    # A guest of their own, with no folder shared: the matrix's guest is given one.
     _user, token, csrf = establish_session(
         db_path, role="guest", username="given-nothing", password=MATRIX_PASSWORD
     )
@@ -93,7 +81,6 @@ def test_an_id_is_swapped_and_a_word_is_left() -> None:
 
 
 def test_a_route_that_says_which_ids_exist_is_caught() -> None:
-    """The gate's own proof: a 403 for what is there, and a 404 worded differently, both fail."""
     from fastapi import FastAPI, HTTPException
 
     there = "01HX0000000000000000000007"

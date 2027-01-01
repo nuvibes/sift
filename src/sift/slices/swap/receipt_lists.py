@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which things a receipt's counts stand for: the files refused, the People and Sites its Undo
-deleted, and the files the Undo left, each by name for whoever reads it.
-
-They are kept in the receipt's own JSON, capped, with how many there were. A deleted thing has no
-row left to ask, so its name is written down in the write that deletes it, with whose Hidden it was
-in; a file still here is called what it is called now. What a reader may not be shown is counted and
-never named. A receipt from before these were kept has none of them and says its counts alone.
-"""
 
 from __future__ import annotations
 
@@ -32,14 +24,11 @@ from sift.slices.swap.models import (
 )
 from sift.slices.swap.weight import names_shown
 
-#: The most of one count that is kept by name; the count itself is always whole.
 MOST_LISTED: Final = 500
 
-#: The deleted things, by the list each kind is in.
 DELETED: Final[Mapping[str, ReceiptWhich]] = {"person": "people", "site": "sites"}
 _Kind = Literal["asset", "person", "site"]
 _KIND: Final[Mapping[str, _Kind]] = {"people": "person", "sites": "site"}
-#: The files an Undo left where they were in the swap's folder: each pass finds them afresh.
 _LEFT: Final = ("in_use", "stuck", "changed")
 
 _READ = "SELECT undone_at, undo FROM swap_receipts WHERE session_id = ?"
@@ -51,14 +40,11 @@ _WRITE = (
 
 @dataclass(frozen=True, slots=True)
 class Lists:
-    """The lists a receipt's JSON holds, by the count each stands for."""
-
     rows: Mapping[str, Sequence[Any]] = field(default_factory=dict)
     totals: Mapping[str, int] = field(default_factory=dict)
 
 
 def read_json(text: object) -> dict[str, Any]:
-    """A receipt's JSON; nothing where it cannot be read."""
     try:
         value = json.loads(str(text or "{}"))
     except ValueError:
@@ -67,7 +53,6 @@ def read_json(text: object) -> dict[str, Any]:
 
 
 def lists_of(body: Mapping[str, Any], undo: Mapping[str, Any]) -> Lists:
-    """The lists in a receipt's body and in its Undo."""
     rows: dict[str, Sequence[Any]] = {}
     totals: dict[str, int] = {}
     if isinstance(body.get("refused_files"), list):
@@ -81,14 +66,9 @@ def lists_of(body: Mapping[str, Any], undo: Mapping[str, Any]) -> Lists:
     return Lists(rows, totals)
 
 
-# --- kept while the Undo runs ------------------------------------------------------------------
-
-
 async def hidden_from(
     database: Database, made: Mapping[str, Sequence[str]]
 ) -> dict[str, dict[str, list[str]]]:
-    """For each of these People and Sites, the Users whose Hidden it is in now, by kind and id: asked before the
-    files go, since a thing with no files left is in nobody's."""
     things = [(kind, one) for kind in DELETED for one in made.get(kind, ())]
     found: dict[str, dict[str, list[str]]] = {}
     for (kind, one), readers in (await holders_of(database, things)).items():
@@ -97,7 +77,6 @@ async def hidden_from(
 
 
 async def _undo_on(connection: Connection, session_id: str) -> tuple[bool, dict[str, Any]]:
-    """Whether the receipt says undone already, and its Undo as kept so far."""
     rows = list(await connection.execute_fetchall(_READ, (session_id,)))
     if not rows:
         return False, {}
@@ -111,8 +90,6 @@ async def _keep_on(connection: Connection, session_id: str, undo: Mapping[str, A
 async def open_on(
     connection: Connection, session_id: str, hidden: Mapping[str, Mapping[str, Sequence[str]]]
 ) -> None:
-    """An Undo begins: its lists are kept from here on, over those of an earlier Undo. One begun
-    before lists were kept has none opened, and stays counts alone."""
     _undone, undo = await _undo_on(connection, session_id)
     await _keep_on(
         connection, session_id, {**undo, "lists": undo.get("lists") or {}, "hidden": hidden}
@@ -122,7 +99,6 @@ async def open_on(
 async def deleting_on(
     connection: Connection, session_id: str, kind: str, ids: Sequence[str]
 ) -> None:
-    """Name these People or Sites on the receipt, in the write about to delete them."""
     which = DELETED.get(kind)
     if which is None or not ids:
         return
@@ -147,7 +123,6 @@ async def deleting_on(
 async def left_on(
     connection: Connection, session_id: str, left: Mapping[str, Collection[str]]
 ) -> None:
-    """The files a pass over the swap's folder left there, by why, in place of the last pass's."""
     _undone, undo = await _undo_on(connection, session_id)
     if "lists" not in undo:
         return
@@ -166,10 +141,6 @@ async def note_elsewhere(
     *,
     since: int,
 ) -> None:
-    """The swap's files that are in the library and not in its folder, before anything is removed:
-    `kept` where the library had the file before the swap, `moved` where the file has left the
-    folder since. Asked once: after a removal, a file whose other copy stays reads the same. A
-    later pass adds only what an earlier one left in the folder."""
     row = await database.fetch_one(_READ, (session_id,))
     undo = {} if row is None else read_json(row["undo"])
     lists = undo.get("lists")
@@ -193,7 +164,6 @@ async def note_elsewhere(
 async def _add_on(
     connection: Connection, session_id: str, found: Mapping[str, Sequence[str]]
 ) -> None:
-    """These files after the ones already in their lists, as far as each list keeps names."""
     _undone, undo = await _undo_on(connection, session_id)
     for which, ids in found.items():
         before = undo["lists"].get(which) or {"rows": [], "total": 0}
@@ -207,16 +177,11 @@ async def _add_on(
 
 
 async def finished_on(connection: Connection, session_id: str) -> dict[str, Any]:
-    """What of the Undo's JSON stays once it is over: the lists, beside the counts."""
     _undone, undo = await _undo_on(connection, session_id)
     return {"lists": undo["lists"]} if "lists" in undo else {}
 
 
-# --- read for whoever opens the receipt --------------------------------------------------------
-
-
 def _counts(refused: int, undo: ReceiptUndo | None, lists: Lists) -> dict[ReceiptWhich, int]:
-    """How many each list stands for, for the lists this receipt kept."""
     counts: dict[ReceiptWhich, int] = {"refused": refused}
     if undo is not None:
         stayed = {one: lists.totals.get(one, 0) for one in ("kept", "moved", "stuck")}
@@ -241,8 +206,6 @@ async def heads(
     refused: int,
     undo: ReceiptUndo | None,
 ) -> list[ReceiptListed]:
-    """Each count this receipt kept the things of: the one by name where it is one, and whether
-    there is a list to open where it is more."""
     counts = _counts(refused, undo, lists)
     ones: list[tuple[ReceiptWhich, Any]] = [
         (which, lists.rows[which][0])
@@ -270,7 +233,6 @@ async def page(
     offset: int,
     limit: int,
 ) -> ReceiptThings:
-    """A page of what one count stands for, as this reader may be told it."""
     count = _counts(refused, undo, lists).get(which, 0)
     rows = lists.rows.get(which, ()) if count else ()
     told = await _told(database, access, viewer, [(which, one) for one in rows])
@@ -289,7 +251,6 @@ async def _told(
     viewer: Viewer,
     rows: Sequence[tuple[ReceiptWhich, Any]],
 ) -> list[ReceiptThing]:
-    """Each row for this reader, its name left off where they may not be told it."""
     files = [str(one[0]) for which, one in rows if which not in _KIND and which != "refused"]
     names: Mapping[str, str | None] = {}
     there: Iterable[str] = ()
@@ -314,7 +275,6 @@ async def _told(
 
 
 def _kept_name(row: Sequence[Any], viewer: Viewer) -> str | None:
-    """What a deleted thing was called, unless it was in this reader's Hidden and that is locked."""
     if row[1] is None or not (viewer.show_hidden or viewer.id not in row[2]):
         return None
     return str(row[1])

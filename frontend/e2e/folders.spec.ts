@@ -2,12 +2,6 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * The folder view, where the faults are SILENT: the ordering's second request, the hover tally
- * asked once, the confirm sentence built from it, the row menu's trigger out of the Tab order,
- * the columns layout, the properties panel and the ground menu.
- */
-
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
@@ -15,7 +9,6 @@ const PIXEL = Buffer.from(
 
 const ROOTS = [{ id: 'r1', name: 'Media' }];
 
-/* Name order and every other order DISAGREE here, so an order silently not applied shows. */
 const FOLDERS = [
 	{
 		id: 'f1',
@@ -27,7 +20,6 @@ const FOLDERS = [
 	},
 	{ id: 'f2', name: 'Mike', path: '/media/Mike', rel_path: 'Mike', parent_id: null, root_id: 'r1' },
 	{ id: 'f3', name: 'Zulu', path: '/media/Zulu', rel_path: 'Zulu', parent_id: null, root_id: 'r1' },
-	/* Inside one, because Delete is withheld from a library folder. */
 	{
 		id: 'f4',
 		name: 'Holiday',
@@ -53,7 +45,6 @@ const PROPERTIES: Record<string, { file_count: number; folder_count: number }> =
 	f4: { file_count: 1954, folder_count: 7 }
 };
 
-/** Every request the folder view makes, so "asked once" and "not asked" are assertable. */
 type Served = { facts: string[]; properties: string[] };
 
 async function serveLibrary(page: Page): Promise<Served> {
@@ -75,7 +66,7 @@ async function serveLibrary(page: Page): Promise<Served> {
 			body: JSON.stringify({ roots: ROOTS })
 		})
 	);
-	/* Before the tree route: Playwright takes the LAST match, and both begin with its address. */
+	// quirk: Playwright gives a request to the last route that matches it
 	await page.route('**/api/library/folders/facts**', (route) => {
 		served.facts.push(route.request().url());
 		return route.fulfill({
@@ -118,8 +109,6 @@ async function openFolders(page: Page): Promise<Served> {
 	return served;
 }
 
-/** The folder names in drawn order, matched by accessible name: the raw text carries the icon
- * ligature, and a bare role query answers every name twice. */
 const NAMES = ['Alpha', 'Mike', 'Zulu'];
 
 async function order(page: Page): Promise<string[]> {
@@ -139,8 +128,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('opens in name order and asks nothing extra for it', async ({ page }) => {
-	/* The tree carries no counts, so the size and time orders make a request of their own, and
-	   name order must not. */
 	const served = await openFolders(page);
 
 	expect(await order(page)).toEqual(['Alpha', 'Mike', 'Zulu']);
@@ -151,8 +138,6 @@ test('choosing an order by size fetches the facts once and reorders on them', as
 	const served = await openFolders(page);
 
 	await page.getByRole('combobox', { name: /Sort by/ }).click();
-	/* An option in the app's chooser. "Most files": the same key orders folders by how many files
-	   are under each (`COUNTED_INSTEAD` in `sort-state.svelte.ts`). */
 	await page.getByRole('option', { name: 'Most files' }).click();
 
 	await expect.poll(() => order(page)).toEqual(['Zulu', 'Mike', 'Alpha']);
@@ -162,7 +147,6 @@ test('choosing an order by size fetches the facts once and reorders on them', as
 test('pointing at a folder asks what is in it ONCE, and asks nothing before that', async ({
 	page
 }) => {
-	/* Asked when a pointer first crosses the row, and never again for the same folder. */
 	const served = await openFolders(page);
 	expect(served.properties, 'a folder nobody has pointed at was asked about').toEqual([]);
 
@@ -170,7 +154,6 @@ test('pointing at a folder asks what is in it ONCE, and asks nothing before that
 	await alpha.hover();
 	await expect.poll(() => served.properties).toEqual(['f1']);
 
-	// Cached, so the second crossing asks nothing.
 	await page.getByRole('button', { name: 'Zulu', exact: true }).hover();
 	await expect.poll(() => served.properties).toEqual(['f1', 'f3']);
 	await alpha.hover();
@@ -184,8 +167,6 @@ test('pointing at a folder asks what is in it ONCE, and asks nothing before that
 test('the delete question carries the count, and the folder it is about is inside one', async ({
 	page
 }) => {
-	/* The confirm names the files ("This deletes 1,954 files"), asked for as it opens.
-	 * On a folder inside a library one: Delete is withheld from a library folder. */
 	const served = await openFolders(page);
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click();
 
@@ -204,7 +185,6 @@ test('the delete question carries the count, and the folder it is about is insid
 });
 
 test('a library folder is not offered Delete at all', async ({ page }) => {
-	/* Or the test above passes against a menu offering Delete everywhere. */
 	await openFolders(page);
 
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click({ button: 'right' });
@@ -216,8 +196,6 @@ test('a library folder is not offered Delete at all', async ({ page }) => {
 test('the row menu trigger cannot be reached by Tab, which is why it has no ring', async ({
 	page
 }) => {
-	/* Its ring is suppressed on the premise that no Tab lands on the wrapper, so the premise is
-	   asserted (see `ContextMenu`). */
 	await openFolders(page);
 
 	const trigger = page.locator('[data-context-menu-trigger].menu-wrap').first();
@@ -225,10 +203,6 @@ test('the row menu trigger cannot be reached by Tab, which is why it has no ring
 	await expect(trigger).toHaveAttribute('tabindex', '-1');
 });
 
-/* The columns layout, the properties panel and the ground menu need no real library: whether
- * the numbers are true of a disk is the server's to test. */
-
-/** Enough folders for more than one column, named to sort the way they are made. */
 const MANY = Array.from({ length: 24 }, (_, at) => ({
 	id: `m${at}`,
 	name: `Folder ${String(at).padStart(2, '0')}`,
@@ -238,9 +212,7 @@ const MANY = Array.from({ length: 24 }, (_, at) => ({
 	root_id: 'r1'
 }));
 
-/** How many distinct x positions the rows sit at. */
 async function columnsUsed(page: Page): Promise<number> {
-	/* `EntityBand` on a search result uses the same class. */
 	return page
 		.locator('.band')
 		.first()
@@ -254,7 +226,6 @@ async function columnsUsed(page: Page): Promise<number> {
 
 test('the columns view uses the width of the window and the list does not', async ({ page }) => {
 	await serveLibrary(page);
-	/* Registered last, so it wins. */
 	await page.route('**/api/library/folders', (route) =>
 		route.fulfill({
 			status: 200,
@@ -267,7 +238,6 @@ test('the columns view uses the width of the window and the list does not', asyn
 	await page.getByRole('button', { name: 'Folders' }).click();
 	await expect(page.getByRole('button', { name: 'Folder 00', exact: true })).toBeVisible();
 
-	/* A list puts every name at the same x. */
 	expect(await columnsUsed(page), 'the list view is already in columns').toBe(1);
 
 	await page.getByRole('button', { name: 'Show folders as columns' }).click();
@@ -283,7 +253,6 @@ test('a long name stays inside its column, cut short', async ({ page }) => {
 		...MANY[1],
 		name: 'a-folder-name-long-enough-to-run-past-one-column-of-the-list-and-into-the-next'
 	};
-	/* Registered last, so it wins. */
 	await page.route('**/api/library/folders', (route) =>
 		route.fulfill({
 			status: 200,
@@ -306,13 +275,11 @@ test('a long name stays inside its column, cut short', async ({ page }) => {
 });
 
 test('Properties says all six things about a folder, off the one request', async ({ page }) => {
-	/* All six: four come from the properties request, so a lost request still draws two. */
 	await openFolders(page);
 
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Properties' }).click();
 
-	/* By a row it must have; its title is the folder's own name. */
 	const sheet = page.getByRole('dialog').filter({ hasText: 'Size on disk' });
 	await expect(sheet).toBeVisible();
 
@@ -320,7 +287,6 @@ test('Properties says all six things about a folder, off the one request', async
 		await expect(sheet, `${name} is not one of the rows`).toContainText(name);
 	}
 
-	/* The fixture's `f1`; no creation time is drawn as words. */
 	await expect.poll(() => sheet.innerText()).toContain('/media/f1');
 	await expect(sheet).toContainText('1 File, 0 Folders');
 	await expect(sheet).toContainText('1.0 kB');
@@ -330,13 +296,10 @@ test('Properties says all six things about a folder, off the one request', async
 test('right-clicking the empty ground of the band offers what the folder itself can do', async ({
 	page
 }) => {
-	/* A press where there is no row, inside a folder: at the top there is nothing for Properties to
-	 * be about (`FolderGround`). */
 	await openFolders(page);
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Holiday', exact: true })).toBeVisible();
 
-	/* Found by asking the page: where the empty space is depends on the window. */
 	const ground = await page
 		.locator('.band-wrap')
 		.first()
@@ -359,7 +322,6 @@ test('right-clicking the empty ground of the band offers what the folder itself 
 	await expect(page.getByRole('menuitem', { name: 'Properties' })).toBeVisible();
 });
 
-/* Naming a folder as somebody is the only correction Sift can learn a MISS from. */
 test('naming a folder as somebody sends the correction for that folder', async ({ page }) => {
 	await openFolders(page);
 
@@ -371,13 +333,11 @@ test('naming a folder as somebody sends the correction for that folder', async (
 		});
 		await route.fulfill({ json: { files: 7, person_id: 'x1', name: 'Wren Halloway' } });
 	});
-	/* Somebody already in the library, so the pick is a pick. */
 	await page.route('**/api/people*', (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();
 		return route.fulfill({ json: { items: [{ id: 'x1', name: 'Wren Halloway' }], total: 1 } });
 	});
 
-	/* Person on a folder names the FOLDER, one correction rather than one per file. */
 	await page.getByRole('button', { name: 'Alpha', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Add to' }).hover();
 	await page.getByRole('menuitem', { name: 'Person', exact: true }).hover();
@@ -387,6 +347,5 @@ test('naming a folder as somebody sends the correction for that folder', async (
 	await expect.poll(() => sent.length).toBe(1);
 	expect(sent[0].id, 'the correction went to the wrong folder').toBe('f1');
 	expect(sent[0].body).toEqual({ name: 'Wren Halloway', kind: 'person' });
-	/* Seven, from the answer rather than from the rows on screen. */
 	await expect(page.getByText(/Added 7 files to\s+Wren Halloway/)).toBeVisible();
 });

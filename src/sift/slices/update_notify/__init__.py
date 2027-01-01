@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Updates: noticing a new version, and saying so; installing is the desktop app's."""
 
 from __future__ import annotations
 
@@ -20,7 +19,6 @@ from sift.slices.update_notify.service import (
 )
 from sift.slices.update_notify.version import is_newer, parse
 
-#: The check writes no History line: it changes nothing and runs often; Activity reads its job row.
 register_schedule(
     ScheduledTask(
         id="update-check",
@@ -34,7 +32,6 @@ register_schedule(
         set_in="updates",
         records_runs=False,
         shown=False,
-        # Updates and Info draws this When as one switch: the schedule, or Only when you press Run now.
         whens=(WHEN_WORK, WHEN_PRESS),
         when_label="Check for new versions automatically",
         when_help=(
@@ -44,9 +41,7 @@ register_schedule(
     )
 )
 
-# Retired into the update check's When; the key stays so an old screen is answered from it.
 
-# Written by the dismiss button, shown so a dismissed notice can be brought back.
 register_setting(
     key=DISMISSED_KEY,
     scope="app",

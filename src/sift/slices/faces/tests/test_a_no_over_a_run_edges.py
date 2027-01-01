@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A No where nothing is recording, where the faces have gone, and where starters stood down."""
 
 from __future__ import annotations
 
@@ -8,14 +7,14 @@ from collections.abc import Sequence
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.db import Connection, Database
 from sift.slices.faces.models import Origin as FaceOrigin
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import person_vector, reject_named
-from sift.slices.faces.tests.test_a_no_over_a_run import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_a_no_over_a_run import (  # noqa: F401
     FACES,
     _named,
     _receipts,

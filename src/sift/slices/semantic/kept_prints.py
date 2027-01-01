@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The hashes a file's Similar compares, held in memory and measured in one pass.
-
-Read once in the background on first use, then caught up before each ask from the changes the
-mirror's triggers number (`prints`): the files whose hashes moved since the copy last looked.
-Each hash is held as 64-bit words in a matrix per hash and length, so the distance from one file
-to every other is one XOR and bit count over the matrix. Where the copy does not fit the share
-of memory the copies may take (`kept.Allowance`), the mirror's indexes answer instead."""
 
 from __future__ import annotations
 
@@ -32,20 +25,16 @@ _WORD_HEX = 16
 
 _FIELDS = ("phash", "videohash")
 
-#: Beside each held hash, the slot of its file.
 _OWNER_BYTES = 8
 
 
 def _words(value: str) -> list[int]:
-    """A hex hash as 64-bit words, the first padded on the left, as `int(value, 16)` reads it."""
     padded = value.rjust(-(-len(value) // _WORD_HEX) * _WORD_HEX, "0")
     return [int(padded[at : at + _WORD_HEX], 16) for at in range(0, len(padded), _WORD_HEX)]
 
 
 @dataclass(slots=True)
 class _Group:
-    """One hash of one length: a row per file holding it, its words, and the file's slot."""
-
     length: int
     words: npt.NDArray[np.uint64]
     owners: npt.NDArray[np.int64]
@@ -82,8 +71,6 @@ class _Group:
     def within(
         self, value: str, among: npt.NDArray[np.int64] | None = None
     ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-        """The slots of the rows within the near edge of `value`, and their differing bits; only
-        `among` slots where given, chosen before any is looked at one by one."""
         size = self.size
         query = np.array(_words(value), np.uint64)
         bits = np.bitwise_count(self.words[:size] ^ query).sum(axis=1, dtype=np.int64)
@@ -100,16 +87,12 @@ class _Group:
 
 @dataclass(slots=True)
 class Held:
-    """Every fingerprinted file's two hashes; a slot per file, ids sorted as first read."""
-
     mark: int
     ids: npt.NDArray[np.bytes_]
     added: dict[str, int] = field(default_factory=dict)
     added_ids: list[str] = field(default_factory=list)
-    #: (hash, length) to its rows; and each slot's row in each, or nothing.
     groups: dict[tuple[str, int], _Group] = field(default_factory=dict)
     rows: dict[str, dict[int, tuple[int, int]]] = field(default_factory=dict)
-    #: Hashes that are not hex, compared one at a time as the comparison always has.
     odd: dict[str, dict[int, str]] = field(default_factory=dict)
 
     def slot(self, asset_id: str, *, make: bool = False) -> int | None:
@@ -164,8 +147,6 @@ class Held:
         return None if held is None else self.groups[name, held[0]].value(held[1])
 
     def near(self, asset_id: str, among: frozenset[str] | None = None) -> dict[str, float]:
-        """Every file within the near edge of this one, by share, as `similar._apart` measures;
-        only those `among` where given, so no other file costs anything."""
         slot = self.slot(asset_id)
         if slot is None:
             return {}
@@ -199,7 +180,6 @@ class Held:
         if group is None:
             return
         if form is None:
-            # A number that does not fit: each held value measured one at a time.
             for row in range(group.size):
                 owner = int(group.owners[row])
                 if owner >= 0 and (allowed is None or owner in allowed):
@@ -217,9 +197,6 @@ class Held:
 
 
 class KeptPrints:
-    """The one copy over one database; None from `near` until it is whole, or where it does not
-    fit, so the mirror answers."""
-
     kind = "prints"
 
     def __init__(self, allowance: Allowance) -> None:
@@ -228,21 +205,17 @@ class KeptPrints:
         self._held: Held | None = None
         self._loading: asyncio.Task[None] | None = None
         self._refused = False
-        # Set when the read is stopped, so the build on its thread stops with it.
         self._stopping = threading.Event()
 
     def start(self, database: Database) -> None:
-        """Begin reading the copy now, behind the start, so the first Similar finds it held."""
         self._load(database)
 
     async def read_through(self) -> None:
-        """Wait for a read under way, if one is."""
         loading = self._loading
         if loading is not None:
             await loading
 
     def reset(self) -> None:
-        """Drop the copy; the next ask reads it again."""
         with self._lock:
             self._held = None
             self._refused = False
@@ -251,7 +224,6 @@ class KeptPrints:
     async def near(
         self, database: Database, asset_id: str, among: frozenset[str] | None = None
     ) -> dict[str, float] | None:
-        """See `Held.near`; None until the copy is whole."""
         held = self._held
         if held is None:
             self._load(database)
@@ -284,17 +256,14 @@ class KeptPrints:
         if self._loading is not None or self._refused:
             return
         self._stopping = threading.Event()
-        # A fresh context: the read belongs to no request, and is timed as its own work.
         self._loading = asyncio.get_running_loop().create_task(
             self._read(database), name="similar.kept.read", context=contextvars.Context()
         )
-        # Not in the read itself: one stopped before its first step never runs.
         self._loading.add_done_callback(self._ended)
         database.stop_on_close(self._loading)
 
     async def _read(self, database: Database) -> None:
         table = prints.PrintsTable(database)
-        # As background work: each statement stands aside while a screen's own runs.
         cost = JobCost()
         try:
             with costing(cost):
@@ -325,7 +294,6 @@ class KeptPrints:
                 await database.execute(prints.FORGET_SEEN, (held.mark,))
             await table.fill()
         except Exception as failure:
-            # The mirror, or the whole read, answers instead.
             log.warning("similar.kept.unreadable", error=str(failure))
             self._refused = True
 
@@ -333,7 +301,6 @@ class KeptPrints:
         top = await database.fetch_one(prints.TOP)
         mark = 0 if top is None or top["top"] is None else int(top["top"])
         room = self.allowance.room(self.kind, {}, 1)
-        # Counted as held: each id, and each hash's digits at half a byte each.
         names: list[bytes] = []
         values: list[tuple[str | None, str | None]] = []
         after = ""
@@ -352,12 +319,11 @@ class KeptPrints:
         return await in_turn(_built, mark, names, values, self._stopping)
 
 
-#: How many files the build places between looks at whether it was stopped.
 BUILD_LOOKS_EVERY = 4096
 
 
 class BuildStopped(Exception):
-    """The build was stopped part way; the read that asked for it was stopped first."""
+    pass
 
 
 def _built(
@@ -366,8 +332,6 @@ def _built(
     values: list[tuple[str | None, str | None]],
     stopping: threading.Event | None = None,
 ) -> Held:
-    """The copy from the rows read; it ends early once `stopping` is set, so a stop never waits
-    on it."""
     width = max((len(one) for one in names), default=1)
     held = Held(mark=mark, ids=np.array(names, dtype=f"S{width}"))
     for slot, (phash, videohash) in enumerate(values):
@@ -379,7 +343,6 @@ def _built(
 
 
 def _apply(held: Held, changes: Sequence[Row]) -> None:
-    """The changes after the copy's mark, in mark order; one read twice is applied once."""
     for row in changes:
         mark = int(row["mark"])
         if mark <= held.mark:

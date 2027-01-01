@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tags, stars, hearts and pins over a selection Sift keeps: a task, one line in History, and never
-a file the asker may not see."""
 
 from __future__ import annotations
 
@@ -40,7 +38,6 @@ def _select(client: TestClient) -> dict[str, Any]:
 
 
 def _done(client: TestClient, selection_id: str, job_id: str) -> dict[str, Any]:
-    """The task once it has ended, as the bar follows it."""
 
     def ended() -> dict[str, Any] | None:
         task = client.get(f"/api/selections/{selection_id}").json()["task"]
@@ -81,7 +78,6 @@ def test_a_tag_over_everything_is_one_task_and_one_line_in_history(
         (tag,),
     )
     assert lines == [{"touched": 2}]
-    # Its line takes the whole press back.
     line = client.get("/api/ledger").json()["items"][0]
     assert "".join(one["text"] for one in line["pieces"]) == "You added the Tag dunes to 2 files"
     undone = client.post(f"/api/workbench/decisions/{line['id']}/undo", json={}).json()

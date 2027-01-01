@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many small files a move sends at once, found from how fast they go: one at first, wider only
-while clearly faster, narrower when the target gets slower, remembered per storage. The clock is
-fake and the files are numbers, so every window is exact."""
 
 from __future__ import annotations
 
@@ -33,7 +30,6 @@ def _paced(cap: int = flight.MOST_AT_ONCE) -> tuple[Pace, _Clock]:
 def _window(
     pace: Pace, clock: _Clock, rate: float, *, files: int = 16, seconds: float = 2.0
 ) -> int:
-    """Files landing evenly over `seconds` at `rate` bytes a second; the width after."""
     for _ in range(files):
         clock.now += seconds / files
         pace.landed(int(rate * seconds / files))
@@ -108,7 +104,6 @@ def test_a_cap_of_three_climbs_by_two_then_three() -> None:
 
 @pytest.fixture
 def storages(monkeypatch: pytest.MonkeyPatch) -> dict[str, int | None]:
-    """Two storages by the first folder of a path, and what a person set for shares."""
     set_for: dict[str, int | None] = {"nas": None}
     monkeypatch.setattr(flight, "_SETTLED", {})
     monkeypatch.setattr(lanes, "storage_for", lambda path: Storage(key=path.parts[0], remote=True))

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The session's routes, over HTTP in this test's own event loop: Start answers the token and its
-sentence, a tunnel that cannot host and a guest with no tunnel say the words, the session reads
-back, End ends it, and the device id is made once and reset.
-
-Who may call them is the authz matrix's (`tests/gates/test_authz_matrix.py`); here `require_admin`
-and the CSRF check are stood in for, so what is asserted is what an admitted press does.
-"""
 
 from __future__ import annotations
 
@@ -106,7 +99,6 @@ async def test_start_read_end_and_the_device(world: Any) -> None:
     reset = (await client.post("/api/swap/device/reset")).json()
     assert reset["device_id"] and reset["device_id"] != device["device_id"]
 
-    # A guest with no tunnel of its own is told so before anything is dialled.
     joined = await client.post(
         "/api/swap/join", json={"token": answer["token"], "dest_folder_id": "folder"}
     )
@@ -134,8 +126,6 @@ async def test_a_tunnel_that_cannot_host_says_the_words(world: Any, tmp_path: Pa
 async def test_with_the_keys_locked_the_device_is_not_made_and_cannot_be_reset(
     world: Any,
 ) -> None:
-    """The device key is sealed with the admin's password, so until it is entered there is no id
-    to show and none to reset, and the refusal says what to do rather than failing."""
     client, *_rest = world
     app = client._transport.app
     app.dependency_overrides[master_key] = lambda: None
@@ -189,8 +179,6 @@ async def test_a_token_from_another_device_joins_and_the_session_reads_back(worl
 
 
 async def test_a_join_refusal_names_the_part_of_the_form_it_is_about(world: Any) -> None:
-    """A token that does not read is the token's; a tunnel on the host's own server is the
-    Tunnel chooser's, so the form says it there and not under the token."""
     import os
     import time
 
@@ -223,8 +211,6 @@ async def test_a_join_refusal_names_the_part_of_the_form_it_is_about(world: Any)
 async def test_a_code_is_answered_only_where_there_is_one(
     world: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No such swap is the miss; a swap with no code yet is refused with the words; an answered
-    code reads the session back."""
     client, sessions, _hoster, _route = world
     body = {"chosen": [{"kind": "person", "id": "p1"}], "tunnel_id": "tunnel-host"}
     session_id = (await client.post("/api/swap/start", json=body)).json()["session_id"]
@@ -325,8 +311,6 @@ async def test_send_and_receive_is_refused_under_the_folder_until_a_folder_of_th
 async def test_two_saved_filters_are_refused_at_they_match_and_before_start_with_the_words(
     world: Any,
 ) -> None:
-    """The guest's They match in a swap both ways, and the weight before Start, take the same
-    picks Start does, and refuse two saved filters in the same words."""
     client, sessions, _hoster, _route = world
     body = {"chosen": [{"kind": "person", "id": "p1"}], "tunnel_id": "tunnel-host"}
     session_id = (await client.post("/api/swap/start", json=body)).json()["session_id"]
@@ -373,7 +357,6 @@ async def test_the_weight_of_an_answer_is_asked_of_its_own_session_and_refused_b
 
 
 async def _met(sessions: Any, session_id: str, at: int, **row: Any) -> None:
-    """A swap with DEVICE-ONE, ended."""
     await sessions.store.create(session_id, started_at=at, started_by="admin", **row)
     await sessions.store.move(session_id, "connected", peer_device="DEVICE-ONE")
     await sessions.store.end(session_id, state="done", reason="done", now=at + 1)
@@ -382,9 +365,6 @@ async def _met(sessions: Any, session_id: str, at: int, **row: Any) -> None:
 async def test_swap_again_starts_from_the_last_swap_with_that_device_and_only_for_it(
     world: Any,
 ) -> None:
-    """The way and the offer of the newest swap with the device, a guest's way turned round; never
-    the files picked. The start names the device and its name, and a device not in the list (never
-    met, or forgotten) has no Swap again."""
     client, sessions, _hoster, _route = world
     person = [{"kind": "person", "id": "p1"}]
     one_file = [{"kind": "asset", "id": "a1"}]

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The catalog's take-back doors, held on a kernel library.
-
-What one source filed on a file is read with every name it goes by, taken off only while it still
-carries that source, and told to whoever draws it. A row a source made and nothing else holds is a
-shell: removed with what its box brought, and put back whole by the Undo, which writes nothing
-over a row somebody wrote since and nothing whose parent has gone. What an Undo puts back is kept
-beside its receipt and goes with it.
-"""
 
 from __future__ import annotations
 
@@ -14,8 +6,6 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-# Imported for their side effect: the tables a stash-box, the faces and the downloads keep, which
-# hold or come with the rows these doors take back.
 import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.stash_boxes.schema
@@ -47,7 +37,6 @@ SOURCE = "stash_box"
 
 @pytest.fixture
 async def told() -> AsyncIterator[ChangeBus]:
-    """A bus the doors are heard on, put back afterwards so no later test collects them."""
     bus = ChangeBus()
     changes.listens(bus)
     yield bus
@@ -98,9 +87,8 @@ async def _holds_nothing(db: Database, kind: str, row_id: str) -> bool:
         return await holds_nothing_on(connection, kind, row_id)
 
 
-#: Every table a shell's removal touches here, each read whole and in one order.
 _WHOLE = {
-    table: f"SELECT * FROM {table} ORDER BY 1"  # noqa: S608 (the names written out just here)
+    table: f"SELECT * FROM {table} ORDER BY 1"  # noqa: S608
     for table in (
         "people",
         "people_aliases",
@@ -115,9 +103,6 @@ _WHOLE = {
 
 async def _whole(db: Database) -> list[list[dict[str, object]]]:
     return [[dict(row) for row in await db.fetch_all(statement)] for statement in _WHOLE.values()]
-
-
-# --- what a standing answer still says --------------------------------------------------------
 
 
 def test_a_standing_answer_keeps_a_row_it_names_by_any_of_its_names() -> None:
@@ -136,7 +121,6 @@ def test_a_standing_answer_keeps_a_row_it_names_by_any_of_its_names() -> None:
     )
     assert said.says(person) and said.says(tag) and said.says(handle) and said.says(nameless)
 
-    # The same names under the other kinds, the handle on another Site, and the Site unnamed: none.
     elsewhere = StillSaid(
         people=frozenset({"outside"}),
         tags=frozenset({"wren h"}),
@@ -146,12 +130,7 @@ def test_a_standing_answer_keeps_a_row_it_names_by_any_of_its_names() -> None:
     assert not any(elsewhere.says(row) for row in (person, tag, handle, nameless))
 
 
-# --- reading and taking off what a source filed -----------------------------------------------
-
-
 async def _filed_by_the_box(temp_db: Database, world: World) -> None:
-    """On `loose`: a person, a tag and a handle the box filed, a Site's nameless row it filed, a
-    handle on no Site, and the world's own rows, which nobody's source wrote."""
     await _box_person(temp_db, "p-wren", "Wren Halloway")
     await _run(
         temp_db,
@@ -239,7 +218,6 @@ async def test_what_a_source_filed_is_read_with_every_name_it_goes_by(
             "post-1",
         ),
     ]
-    # As an Undo keeps them: each join row whole, a post only where a username carries one.
     assert filed_rows(filed[:1] + filed[-1:]) == [
         {
             "table": "asset_people",
@@ -271,10 +249,7 @@ async def test_a_row_comes_off_only_while_it_still_carries_its_source_and_is_tol
     await _filed_by_the_box(temp_db, world)
     async with temp_db.write() as connection:
         filed = await filed_by_on(connection, world.loose, SOURCE)
-    # Somebody filed the tag again by hand between the read and the take-back: it stays.
     await _run(temp_db, "UPDATE asset_tags SET source = NULL WHERE tag_id = ?", ("t-out",))
-    # Told: whoever was shared her, and whoever holds the file through the tag that stays, whose
-    # own file lost what was filed on it. Not told: a guest the file was never shared with.
     sharer, bystander, stranger = (
         await create_user(temp_db, Role.GUEST),
         await create_user(temp_db, Role.GUEST),
@@ -310,14 +285,10 @@ async def test_a_row_comes_off_only_while_it_still_carries_its_source_and_is_tol
         == []
     )
 
-    # Asked again, nothing is left to take: nothing went, and nobody is told.
     async with temp_db.write() as connection:
         again = await take_off_filed_on(connection, filed)
     assert again == []
     assert window.take(as_admin=False).about == ()
-
-
-# --- what is a shell ----------------------------------------------------------------------------
 
 
 async def test_a_shell_is_a_row_a_source_made_that_nothing_holds(
@@ -335,10 +306,8 @@ async def test_a_shell_is_a_row_a_source_made_that_nothing_holds(
         " created_at) VALUES (?, 'p-wren', ?, ?, 0.9, ?, 'r', 1)",
         ("f-seed", "d-seed", b"\x00\x01", "seed"),
     )
-    # What the box brought holds nothing: her other name and her starter face.
     assert await _holds_nothing(temp_db, "person", "p-wren")
 
-    # A face somebody confirmed holds her, as a file filed under her does.
     await _run(
         temp_db,
         "INSERT INTO face_references (id, person_id, crop_digest, embedding, quality, origin, recognizer,"
@@ -347,7 +316,6 @@ async def test_a_shell_is_a_row_a_source_made_that_nothing_holds(
     )
     assert not await _holds_nothing(temp_db, "person", "p-wren")
 
-    # Not a shell at all: a kind with no shell, no id, a person somebody made, one with a note.
     assert not await _holds_nothing(temp_db, "collection", world.collection)
     assert not await _holds_nothing(temp_db, "person", "")
     assert not await _holds_nothing(temp_db, "person", world.person)
@@ -407,7 +375,6 @@ async def test_a_username_is_a_shell_only_while_named_and_unnumbered(
         "a Site's nameless row is its own"
     )
     assert not await _holds_nothing(temp_db, "username", "u-known")
-    # A Site is held by a username on it, and not by its nameless row while nothing is filed there.
     assert not await _holds_nothing(temp_db, "site", "s-store")
     await _run(temp_db, "DELETE FROM usernames WHERE id IN ('u-wren', 'u-known')")
     assert await _holds_nothing(temp_db, "site", "s-store")
@@ -422,7 +389,6 @@ async def test_a_username_is_a_shell_only_while_named_and_unnumbered(
 async def test_a_table_that_is_not_there_holds_nothing_and_brings_nothing(
     temp_db: Database, world: World
 ) -> None:
-    """A library whose ledger or a feature's tables are not there yet still answers."""
     _ = world
     await _box_tag(temp_db, "t-bare", "Bare")
     await _box_site(temp_db, "s-bare", "Barefront")
@@ -431,7 +397,6 @@ async def test_a_table_that_is_not_there_holds_nothing_and_brings_nothing(
     )
     for table in (
         "tag_stash_box_links",
-        # Before the rows it names, which its own delete takes with it.
         "workbench_decisions",
         "workbench_decision_subjects",
         "watermark_reads",
@@ -443,9 +408,6 @@ async def test_a_table_that_is_not_there_holds_nothing_and_brings_nothing(
     async with temp_db.write() as connection:
         kept = await remove_shell_on(connection, "tag", "t-bare")
     assert [one["table"] for one in kept] == ["tags", "tag_aliases"]
-
-
-# --- removing a shell and its Undo -------------------------------------------------------------
 
 
 async def test_a_shell_goes_with_what_its_box_brought_and_comes_back_whole(
@@ -473,7 +435,6 @@ async def test_a_shell_goes_with_what_its_box_brought_and_comes_back_whole(
         temp_db,
         "INSERT INTO site_art (scope, path, stored_at, username_id) VALUES ('art-1', 'a.jpg', 1, 'u-wren')",
     )
-    # Last edited long ago: her names and links landing above touched it, so it is set back here.
     await _run(temp_db, "UPDATE people SET edited_at = 77 WHERE id = 'p-wren'")
     await _run(temp_db, "UPDATE sites SET edited_at = 55 WHERE id = 's-store'")
     before = await _whole(temp_db)
@@ -485,7 +446,6 @@ async def test_a_shell_goes_with_what_its_box_brought_and_comes_back_whole(
         site = await remove_shell_on(connection, "site", "s-store")
 
     assert nobody == []
-    # The row whole first, then what came with it; a picture's bytes as hex, so JSON carries them.
     assert [one["table"] for one in person] == [
         "people",
         "face_references",
@@ -493,14 +453,12 @@ async def test_a_shell_goes_with_what_its_box_brought_and_comes_back_whole(
         "people_links",
     ]
     assert person[1]["row"]["embedding"] == {"$hex": "00ff"}  # type: ignore[index]
-    # A pointer the delete only clears is kept as the pointer, by the row's key.
     assert handle[1] == {
         "table": "site_art",
         "set": "username_id",
         "to": "u-wren",
         "key": {"scope": "art-1"},
     }
-    # A Site's nameless row goes with the Site rather than being left naming nothing.
     assert [one["table"] for one in site] == ["sites", "usernames"]
     after = await _whole(temp_db)
     assert [row["id"] for row in after[0]] == [world.person]
@@ -508,13 +466,11 @@ async def test_a_shell_goes_with_what_its_box_brought_and_comes_back_whole(
     assert [row["id"] for row in after[5]] == [world.username]
     assert after[6][0]["username_id"] is None
 
-    # Put back in the order taken, parents first; a person's names coming back are not an edit.
     async with temp_db.write() as connection:
         put = await put_back_on(connection, [*site, *person, *handle])
     assert put == len(site) + len(person) + len(handle)
     assert await _whole(temp_db) == before
 
-    # Pressed again, everything is there already: nothing is written twice.
     async with temp_db.write() as connection:
         assert await put_back_on(connection, [*site, *person, *handle]) == 0
 
@@ -533,24 +489,18 @@ async def test_an_undo_writes_nothing_it_was_not_given_room_for(
         "INSERT INTO site_art (scope, path, stored_at, username_id) VALUES ('art-2', 'b.jpg', 1, 'u-wren')",
     )
     kept: list[dict[str, object]] = [
-        # A table outside the take-back's own, and none at all.
         {"table": "users", "row": {"id": "u-1", "username": "x"}},
         {"row": {"id": "nothing"}},
-        # A row holding no column of its table.
         {"table": "tags", "row": {"nope": 1}},
-        # A file gone since: nothing to put her back on.
         {"table": "asset_people", "row": {"asset_id": "gone", "person_id": world.person}},
-        # A Site gone since: the handle comes back, under no Site.
         {
             "table": "usernames",
             "row": {"id": "u-adrift", "site_id": "s-gone", "name": "adrift", "created_at": 1},
         },
-        # Pointers: no key, a column the table lacks, a key the table lacks, and one re-pointed since.
         {"table": "site_art", "set": "username_id", "to": "u-wren"},
         {"table": "site_art", "set": "nope", "to": "u-wren", "key": {"scope": "art-1"}},
         {"table": "site_art", "set": "username_id", "to": "u-wren", "key": {"nope": "art-1"}},
         {"table": "site_art", "set": "username_id", "to": "u-other", "key": {"scope": "art-2"}},
-        # The one that has room: a pointer still clear.
         {"table": "site_art", "set": "username_id", "to": "u-wren", "key": {"scope": "art-1"}},
     ]
 
@@ -569,8 +519,6 @@ async def test_an_undo_writes_nothing_it_was_not_given_room_for(
 async def test_an_undo_refuses_a_row_pointing_at_a_parent_nobody_listed(
     temp_db: Database, world: World
 ) -> None:
-    """A table brought tomorrow, pointing somewhere the put-back was never told to look: a row that
-    names such a parent is refused rather than written blind, and one that names none comes back."""
     _ = world
     await _box_tag(temp_db, "t-out", "Outdoor")
     await _run(temp_db, "DROP TABLE IF EXISTS tag_stash_box_links")
@@ -596,9 +544,6 @@ async def test_an_undo_refuses_a_row_pointing_at_a_parent_nobody_listed(
     assert [tuple(row) for row in rows] == [("t-out", None)]
 
 
-# --- what is kept for an Undo -------------------------------------------------------------------
-
-
 async def test_what_a_receipt_keeps_comes_back_in_order_and_goes_with_it(
     temp_db: Database, world: World
 ) -> None:
@@ -610,7 +555,6 @@ async def test_what_a_receipt_keeps_comes_back_in_order_and_goes_with_it(
             [{"table": "tags", "row": {"id": "a"}}, {"table": "tags", "row": {"id": "b"}}],
         )
         await keep_for_undo_on(connection, "r-2", [{"table": "tags", "row": {"id": "c"}}])
-        # What only a damaged library holds: a row that is not JSON, and one that is not an object.
         await connection.execute(
             "INSERT INTO undo_rows (receipt_id, seq, row) VALUES ('r-1', 5, 'not json')"
         )
@@ -623,7 +567,6 @@ async def test_what_a_receipt_keeps_comes_back_in_order_and_goes_with_it(
     assert kept == [{"table": "tags", "row": {"id": "a"}}, {"table": "tags", "row": {"id": "b"}}]
     assert forgotten == []
 
-    # The receipt removed by any door takes what it kept with it.
     await _run(
         temp_db,
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at) VALUES ('r-2', 'q', 't', 'd', '{}', 1)",

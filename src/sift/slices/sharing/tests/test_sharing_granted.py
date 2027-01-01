@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one User has been granted, over HTTP: made through the panel, read back by kind, and
-refused to anyone but an admin."""
 
 from __future__ import annotations
 
@@ -44,7 +42,6 @@ def test_an_admin_reads_a_guests_grants_by_kind(client: TestClient, library: Lib
         ("folder", 0, 1),
         ("item", 1, 0),
     }
-    # The folder's restrict takes both clips, whatever else was shared.
     assert body["files"] == 0
 
     page = client.get(
@@ -95,7 +92,6 @@ def _shared_things(client: TestClient, guest: str, kind: str) -> list[dict[str, 
 
 
 def _share_and_hide(client: TestClient, library: Library, kind: str) -> tuple[str, str]:
-    """A guest shared one thing of this kind, which the admin asking then hid; the guest, the thing."""
     guest = sign_in(client, "guest")
     admin = sign_in(client, "admin")
     thing = library.first if kind == "item" else library.folder
@@ -117,7 +113,6 @@ def test_a_thing_in_the_admins_locked_hidden_is_listed_with_no_name_and_no_way_t
     (one,) = _shared_things(client, guest, kind)
 
     assert (one["id"], one["name"], one["within"], one["place"]) == (None, None, None, None)
-    # What the guest can see of it is the guest's own figure, and stays said.
     assert one["files"] == (2 if kind == "folder" else 1)
     kinds = client.get("/api/sharing/granted", params={"user": guest}).json()["kinds"]
     assert [(each["kind"], each["shared"]) for each in kinds] == [(kind, 1)]

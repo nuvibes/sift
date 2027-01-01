@@ -1,5 +1,3 @@
-/* What a download row says, and what it offers to do about it. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -25,17 +23,11 @@ function takeDown() {
 
 afterEach(takeDown);
 
-/* Every field, spelled out. A partial cast would compile and then hand the component `undefined`
-   where it reads a string, which fails as a blank row rather than as a missing field. */
 function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 	return {
-		// Where in the line a waiting row stands; null for every other state.
 		position: null,
-		// The job that runs it, for the Activity screen's link; null once nothing does.
 		job_id: null,
-		// The failure sentence the server chooses; null is what every row not failed carries.
 		sentence: null,
-		// Why a held download waits; null unless one is held.
 		waiting: null,
 		username: null,
 		asset_id: null,
@@ -47,7 +39,6 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 		error_code: null,
 		error_tier: null,
 		filename: 'clip.mp4',
-		// How many an album offered and lost for good; null on a row that lost none.
 		files_offered: null,
 		files_left_out: null,
 		left_out_name: null,
@@ -71,9 +62,6 @@ function item(status: string, known: Partial<DownloadItem> = {}): DownloadItem {
 	};
 }
 
-/* Every progress field, for the same reason the item above spells every one of its own out: a
-   partial literal compiles as a wider type and then hands the component `undefined` where it
-   reads a number, which fails as a blank figure rather than as a missing field. */
 function progress(known: Partial<NonNullable<DownloadItem['progress']>> = {}) {
 	return {
 		bytes_per_second: null,
@@ -87,8 +75,6 @@ function progress(known: Partial<NonNullable<DownloadItem['progress']>> = {}) {
 	};
 }
 
-/* Every handler, so a state's verbs are decided by the STATE rather than by which handler a test
-   remembered to pass. */
 const HANDLERS = {
 	oncookies: vi.fn(),
 	oncancel: vi.fn(),
@@ -114,7 +100,6 @@ function render(one: DownloadItem, more: Record<string, unknown> = {}) {
 	flushSync();
 }
 
-/** The glyph buttons on the row, by the name each one says out loud. */
 function glyphs(): string[] {
 	const actions = host.querySelector('.controls');
 	return [...(actions?.querySelectorAll('button[aria-label]') ?? [])]
@@ -122,20 +107,16 @@ function glyphs(): string[] {
 		.filter((name) => !name.startsWith('More for'));
 }
 
-/** The one verb with words on it: the fix, where the row has one. */
 function fix(): string | null {
 	const button = host.querySelector('.fix button');
 	return button ? words(button) : null;
 }
 
-/** The rows behind the three dots, which is where every verb has to be. */
 async function menu(): Promise<string[]> {
 	const more = host.querySelector('button.more') as HTMLButtonElement | null;
 	more?.click();
 	let rows: string[] = [];
 	await vi.waitFor(() => {
-		// The icon is a LIGATURE, so its glyph is a character of the row's own text: a private-use
-		// codepoint sitting in front of the words.
 		rows = [...document.querySelectorAll('[role="menuitem"]')].map((row) =>
 			(row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim()
 		);
@@ -151,8 +132,6 @@ function word(status: string): string {
 
 describe('the states the row says for itself, because it knows more than the state does', () => {
 	it.each([
-		// "Waiting for cookies", not "Waiting for login": Sift signs in to nothing and holds no
-		// account.
 		['blocked', 'Waiting for cookies'],
 		['skipped', 'Skipped'],
 		['duplicate', 'Already in library']
@@ -171,8 +150,6 @@ describe('the states whose word comes from Badge, so both screens say one thing'
 	it.each([
 		['queued', 'Queued'],
 		['running', 'In progress'],
-		// Not "Held", not "On hold": the jobs list says "Paused" for the same state, and a second
-		// wording here is exactly the drift the shared component exists to prevent.
 		['paused', 'Paused'],
 		['done', 'Done'],
 		['canceled', 'Canceled'],
@@ -184,8 +161,6 @@ describe('the states whose word comes from Badge, so both screens say one thing'
 });
 
 describe('a status this build has never heard of', () => {
-	/* Queued, not blank and not the raw word. A server one version ahead can send a status this
-	   build has no case for, and the row still has to say something a person can read. */
 	it('is drawn as queued rather than as nothing', () => {
 		expect(word('some_status_from_a_later_build')).toBe('Queued');
 	});
@@ -210,7 +185,6 @@ describe('the three marks this screen knows better than the state does', () => {
 	});
 
 	it('leaves the rest to Badge rather than restating them', () => {
-		// `canceled` here must be the SAME mark the jobs list draws for it.
 		expect(markOf('paused')).toBe(glyph('pause'));
 		expect(markOf('canceled')).toBe(glyph('stop_circle'));
 		expect(markOf('failed')).toBe(glyph('cancel'));
@@ -234,12 +208,9 @@ describe('how much has come', () => {
 	});
 });
 
-// The opened detail reads its own list; `DownloadDetail.svelte.test.ts` answers it.
 noServerAt('/api/downloads/one/files');
 
 describe('an album that landed without some of its files', () => {
-	/* One dead file does not fail the album, and the row, not only the log, says one was left
-	   out. */
 	it('says how many landed of how many, and how many were left out', () => {
 		render(item('done', { asset_id: 'a1', files_offered: 219, files_left_out: 1 }));
 		expect(words(host.querySelector('.left-out'))).toBe('218 of 219 files, 1 left out');
@@ -280,7 +251,6 @@ describe('an album that landed without some of its files', () => {
 });
 
 describe('a read after the file landed that its tunnel refused', () => {
-	// Each mount numbers its ids afresh; everything else is compared as drawn.
 	const drawn = () => host.innerHTML.replace(/bits-\w+/g, 'bits-n');
 	const said =
 		"Sift didn't read who posted the file. The tunnel Sweden is turned off, so nothing was sent. Turn the tunnel on in Settings > Sites and Tunnels, or choose another connection.";
@@ -329,7 +299,6 @@ describe('the name comes first, and it is cut in the middle', () => {
 	it('keeps the extension on a name too long for the row', () => {
 		render(item('running', { filename: `${'a'.repeat(90)}.mp4` }));
 		const drawn = words(host.querySelector('.named'));
-		// The cut is in the MIDDLE, so the end (which says what kind of file it is) survives.
 		expect(drawn.endsWith('.mp4')).toBe(true);
 		expect(drawn).toContain('\u2026');
 		expect(drawn.length).toBeLessThan(50);
@@ -353,16 +322,13 @@ describe('the name comes first, and it is cut in the middle', () => {
 
 describe('every state draws the verbs that state has', () => {
 	it.each([
-		/* The same two places on every live row: hold-or-let-go, then stop. */
 		['queued', {}, null, ['Pause', 'Cancel']],
 		['running', {}, null, ['Pause', 'Cancel']],
-		// Resume is the held row's fix, in words; the glyph pair is what is left of the live pair.
 		['paused', {}, 'Resume', ['Cancel', 'Copy link']],
 		['blocked', { site: 'example.test' }, 'Add cookies', ['Cancel', 'Copy link']],
 		['failed', {}, 'Try again', ['Copy link']],
 		['canceled', {}, 'Try again', ['Copy link']],
 		['skipped', {}, 'Download anyway', ['Copy link']],
-		// No fix at all: the NAME opens the file, and an Open button beside it would say it twice.
 		['duplicate', { asset_id: 'a1' }, null, ['Copy link']],
 		['done', { asset_id: 'a1' }, null, ['Copy link']],
 		['quarantined', {}, 'Open quarantine', ['Copy link']]
@@ -374,8 +340,6 @@ describe('every state draws the verbs that state has', () => {
 
 	it.each([
 		['blocked', { site: 'example.test' }, ['Add cookies', 'Cancel', 'Copy link']],
-		// Pause is not here: a blocked row is already stopped, waiting on a person rather than on
-		// the machine, so holding it would change nothing and hide what it is waiting for.
 		['queued', {}, ['Move to the front', 'Pause', 'Cancel', 'Copy link']],
 		['running', {}, ['Pause', 'Cancel', 'Copy link']],
 		['paused', {}, ['Resume', 'Cancel', 'Copy link']],
@@ -389,7 +353,6 @@ describe('every state draws the verbs that state has', () => {
 		['done', { asset_id: 'a1' }, ['Open', 'Copy link', 'Remove from the list']]
 	] as const)('%s offers the same list behind the three dots', async (status, known, expected) => {
 		render(item(status, known));
-		// The same rows, whatever order the menu's groups put them in.
 		expect([...(await menu())].sort()).toEqual([...expected].sort());
 	});
 
@@ -426,7 +389,6 @@ describe('every state draws the verbs that state has', () => {
 	});
 
 	it('asks for a mark the pack does not have once, and a row drawn after it does not ask', async () => {
-		/* The picture is loaded by `new Image()`, which here answers as the pack's 404 does. */
 		class Refused {
 			onload: (() => void) | null = null;
 			onerror: (() => void) | null = null;
@@ -448,14 +410,11 @@ describe('every state draws the verbs that state has', () => {
 		}
 	});
 
-	/* The Site's logo stands on nothing: no ground and no rounded tile behind it, the way a
-	   person's links draw theirs. */
 	it("draws the Site's mark bare, with no plate behind it", () => {
 		render(item('running', { url: 'https://www.example.test/watch/1', site: null }));
 		expect(host.querySelector('.mark .avatar')?.classList.contains('bare')).toBe(true);
 	});
 
-	/* The mark's square is its column's width, so the two cannot disagree. */
 	it("draws the Site's mark as a square as wide as its column", () => {
 		render(item('running', { url: 'https://www.example.test/watch/1', site: null }));
 		const mark = host.querySelector('.mark') as HTMLElement;
@@ -467,14 +426,12 @@ describe('every state draws the verbs that state has', () => {
 	});
 
 	it('never offers to take a running download off the list', async () => {
-		// It would still be running, with nothing on screen saying so.
 		render(item('running'));
 		expect(await menu()).not.toContain('Remove from the list');
 	});
 });
 
 describe('the fix on a narrow row', () => {
-	/* Under the name, the fix follows the facts it answers. */
 	it('stands after the facts on their line, not pushed to the far end', () => {
 		render(item('failed'), { narrow: true });
 		const fixCell = host.querySelector('.facts .fix') as HTMLElement;
@@ -489,8 +446,6 @@ describe('the fix on a narrow row', () => {
 });
 
 describe('the buttons and the menu cannot come apart', () => {
-	/* The property the whole shape rests on. Both surfaces read one declaration, so anything on
-	   the row has to be in the menu. */
 	it.each([
 		'queued',
 		'running',
@@ -511,8 +466,6 @@ describe('the buttons and the menu cannot come apart', () => {
 });
 
 describe('a download whose file has since been deleted', () => {
-	/* The row stays (it is history, and history of a file that is gone is still history), but
-	   nothing on it may pretend to lead anywhere. */
 	const deleted = () =>
 		item('done', {
 			filename: null,
@@ -545,8 +498,6 @@ describe('a download whose file has since been deleted', () => {
 });
 
 describe('cancelling asks only where something is lost', () => {
-	/* A waiting download has fetched nothing, so stopping it costs a click to start again and
-	   the page says so with a toast that undoes. */
 	function pressCancel() {
 		const button = [...host.querySelectorAll('button[aria-label]')].find(
 			(one) => one.getAttribute('aria-label') === 'Cancel'
@@ -597,21 +548,16 @@ describe('the tick', () => {
 		render(item('done', { asset_id: 'a1' }));
 		const box = host.querySelector('.tick button') as HTMLButtonElement;
 		box.click();
-		// And the press itself, so the list can read a held Shift and pick a range.
 		expect(HANDLERS.onselect).toHaveBeenCalledWith('one', true, expect.any(MouseEvent));
 	});
 
 	it('is not drawn at all where the list does not pick', () => {
-		/* The TRACK stays (an empty cell, so the columns of a list that does not pick stand
-		   where they do in one that does), and the box is not in it. */
 		render(item('done', { asset_id: 'a1' }), { onselect: undefined });
 		expect(host.querySelector('.tick')?.children.length).toBe(0);
 	});
 });
 
 describe('a download held where it stands', () => {
-	/* The three things a pause has to say, and the reason each one is here: the state, that the
-	   bytes survived it, and the way to let it go again. */
 	function paused(known: Partial<DownloadItem> = {}) {
 		return item('paused', {
 			progress: progress({ done_bytes: 148_000_000, total_bytes: 240_000_000 }),
@@ -623,14 +569,11 @@ describe('a download held where it stands', () => {
 		render(paused());
 		const fill = host.querySelector('.fill');
 		expect(host.querySelector('.track')?.className).toContain('paused');
-		// Not the sweep: an animation on a held row says the opposite of what the word says.
 		expect(fill?.className).not.toContain('indeterminate');
 		expect((fill as HTMLElement)?.style.inlineSize).toBe('61.66666666666667%');
 	});
 
 	it('draws no bar at all where nothing says how big the file is', () => {
-		// An empty grey track would be a claim that nought was fetched, rather than that the size
-		// is not known.
 		render(paused({ progress: null }));
 		expect(host.querySelector('.track')).toBeNull();
 	});
@@ -641,8 +584,6 @@ describe('a download held where it stands', () => {
 	});
 
 	it('says what is kept after a restart, when only the disk knows and the total is gone', () => {
-		// The server measures the job's workspace for a paused row the progress registry lost with
-		// the process, and has only the bytes: no total, so no bar, and the figure alone.
 		render(paused({ progress: progress({ done_bytes: 148_000_000 }) }));
 		expect(words(host.querySelector('.size'))).toBe('148 MB kept');
 		expect(host.querySelector('.track')).toBeNull();
@@ -655,10 +596,6 @@ describe('a download held where it stands', () => {
 });
 
 describe('where a waiting row is in the queue', () => {
-	/* Nothing without a position from the server: "next in line" on every one of forty rows
-	   would be false for thirty-nine of them. */
-	/* One plain name rather than a table of three, because the sweep that guards this rule finds
-	   a test by the words in its name and a `%i` in a title is not a name anything can look up. */
 	it('counts the rows in front of it, and names the first one', () => {
 		const at = (position: number) => {
 			render(item('queued', { position }));
@@ -676,8 +613,6 @@ describe('where a waiting row is in the queue', () => {
 });
 
 describe('P holds it, and lets it go again', () => {
-	/* From the ROW, which is the tab stop Tab lands on first: a key that only worked on the span
-	   holding the tick would pass a test pressed there while doing nothing on the row itself. */
 	function press(key: string, held: KeyboardEventInit = {}) {
 		const row = host.querySelector('div.row') as HTMLElement;
 		row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...held }));
@@ -701,7 +636,6 @@ describe('P holds it, and lets it go again', () => {
 	});
 
 	it('does nothing at all on a row that can do neither', () => {
-		// A press that quietly did the wrong thing would be worse than a press that does nothing.
 		HANDLERS.onpause.mockClear();
 		HANDLERS.onresume.mockClear();
 		render(item('done', { asset_id: 'a1' }));
@@ -758,8 +692,6 @@ describe('Delete, from the row itself', () => {
 
 describe('the bar', () => {
 	it('sweeps rather than sitting at zero while nothing has moved yet', () => {
-		// The silence before the first byte: the page is being fetched, a challenge answered, the
-		// formats listed.
 		render(item('running', { progress: null }));
 		expect(host.querySelector('.fill')?.className).toContain('indeterminate');
 	});
@@ -771,7 +703,6 @@ describe('the bar', () => {
 });
 
 describe('the line under the badge gives its moment on hover, like every other moment', () => {
-	/** The bubble over the line under the badge, or null where that line wears none. */
 	async function hoverUnder(): Promise<string | null> {
 		const line = host.querySelector<HTMLElement>('.when .second');
 		const wrap = line?.closest<HTMLElement>('.wrap');
@@ -812,7 +743,6 @@ describe("a row at a phone's width", () => {
 	});
 });
 
-/* The detail under an opened row is one cell of the row's subgrid. */
 describe('the detail under an opened row', () => {
 	it.each([false, true])('runs from the name to the end of the row (narrow %s)', (narrow) => {
 		render(item('failed', { url: 'https://cdn.example.test/attachments/1/2/clip.mp4' }), {
@@ -844,7 +774,6 @@ describe('a failed row, opened', () => {
 		expect(tryAgains()).toBe(1);
 		expect(host.querySelector('.opened')?.textContent).toContain(SAID);
 		expect(host.querySelector('.fix button')).toBeNull();
-		// The row keeps its facts in place of the sentence.
 		expect(host.querySelector('.under .where')?.textContent).toContain('Harbor');
 	});
 

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The recaps over HTTP: the list with its announcement, one opened, the cross, and another's.
-
-A small application carrying only this router and the database, with the sign-in and the cross-site
-check stood in for: those are the auth slice's, and who may call each route at all is proved by
-the authz matrix. What is under test here is what the routes answer: a User reads only their own,
-and somebody else's recap is the same 404 as one that never existed.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +30,6 @@ def preferences() -> Preferences:
 
 @pytest.fixture(autouse=True)
 def _october(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The day the recap is made, whatever day the test runs: a later year is said in its title."""
     monkeypatch.setattr(store, "local_today", lambda _now=None: OCTOBER_FIRST)
 
 
@@ -80,7 +72,6 @@ async def test_the_list_announces_it_and_opening_ends_that(
     body = opened.json()
     assert body["cards"][0]["kind"] == "headline"
     assert body["cards"][-1]["kind"] == "closing"
-    # The recipe (the whole figures) never crosses the wire.
     assert "recipe" not in opened.text
 
     after = (await client.get("/api/insights/recaps")).json()
@@ -144,7 +135,6 @@ async def test_a_reader_takes_a_person_out_of_their_recap_and_puts_her_back(
     assert taken.status_code == 200, taken.text
     assert "top_person" not in kinds(taken.json())
     kept = await store.recap(world.db, world.user, recap_id)
-    # Only what a card names is kept.
     assert kept is not None and kept.left_out == (HER,)
 
     back = await client.put(f"/api/insights/recaps/{recap_id}/left-out", json={"ids": []})

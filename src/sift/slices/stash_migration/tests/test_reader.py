@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading a Stash database: the copy, the version it must be, and what is counted and read."""
 
 from __future__ import annotations
 
 import os
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the reader's own connection type)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
@@ -44,7 +43,6 @@ def _read(tmp_path: Path, **made: Any) -> reader.Summary:
 
 
 def test_the_copy_can_be_read_from_another_thread(tmp_path: Path) -> None:
-    """A run reads the copy through the worker pool, which may hand each call its own thread."""
     copy = tmp_path / "copy.sqlite"
     reader.copy_in(make_stash(tmp_path / "stash.sqlite"), copy)
     connection = reader.open_copy(copy)
@@ -57,7 +55,6 @@ def test_the_copy_can_be_read_from_another_thread(tmp_path: Path) -> None:
 
 
 def _on_a_share(path: Path) -> Path:
-    """The same file by this computer's own share of its drive, as a mapped drive resolves to."""
     if os.name != "nt":
         pytest.skip("a share has an address of its own on Windows alone")
     shared = Path(rf"\\localhost\{path.drive[0]}$") / path.relative_to(path.anchor)
@@ -68,7 +65,6 @@ def _on_a_share(path: Path) -> Path:
 
 @pytest.mark.regression
 def test_a_stash_library_on_a_network_share_is_copied_and_read(tmp_path: Path) -> None:
-    """Its `file:` address named the server, which SQLite refuses."""
     source = _on_a_share(make_stash(tmp_path / "stash-go.sqlite"))
     copy = _on_a_share(tmp_path) / "copy.sqlite"
 
@@ -98,7 +94,6 @@ def test_a_copy_is_read_and_every_count_is_the_databases_own(tmp_path: Path) -> 
     assert (summary.images_in_zips, summary.galleries) == (1, 1)
     assert (summary.scenes_with_os, summary.scenes_viewed) == (1, 1)
     assert (summary.markers_with_an_end, summary.markers_without_an_end) == (2, 1)
-    # The zip is a file of the folder; the picture inside it is not counted as one.
     assert summary.folders == [reader.TopFolder(TOP, 4)]
     assert (summary.favorite_people, summary.favorite_sites, summary.favorite_tags) == (1, 1, 1)
     assert (summary.rated_people, summary.rated_sites) == (1, 1)
@@ -262,8 +257,6 @@ def _connection(tmp_path: Path, **made: Any) -> sqlite3.Connection:
 
 
 def test_what_sift_has_no_field_for_is_said_on_one_from_stash_line(tmp_path: Path) -> None:
-    """A director, organized, captions and a custom field on a scene; a weight and a custom field
-    on a person, after her own details: each said in plain words on one line, never dropped."""
     connection = _connection(tmp_path, extras=True)
     try:
         scene = next(one for one in reader.scenes(connection) if one.stash_id == 1)
@@ -277,7 +270,6 @@ def test_what_sift_has_no_field_for_is_said_on_one_from_stash_line(tmp_path: Pat
     assert person.fields["details"] == "Swims.\n\nFrom Stash: weight 55 kg; shoe: 38"
     assert person.fields["tags"] == [WORN_TAG]
     assert person.picture == IN_DATABASE
-    # Where it was stopped and how long it was watched in all, in milliseconds; never a date.
     assert (scene.resume_ms, scene.played_ms) == (42_500, 300_000)
 
 
@@ -301,8 +293,6 @@ def test_a_group_is_read_with_its_scenes_in_its_own_order(tmp_path: Path) -> Non
 
 
 def test_a_picture_is_read_from_the_database_or_from_the_blobs_folder(tmp_path: Path) -> None:
-    """Stash keeps a picture in its database or, set another way, as a file two folders deep by
-    its checksum; a checksum that is not plain hexadecimal names no path at all."""
     folder = blobs_folder(tmp_path / "blobs")
     connection = _connection(tmp_path, extras=True)
     try:
@@ -325,7 +315,6 @@ def test_a_picture_is_read_from_the_database_or_from_the_blobs_folder(tmp_path: 
 
 
 def _with(tmp_path: Path, *statements: str) -> sqlite3.Connection:
-    """The fixture with a few more rows written into Stash's own file before it is copied."""
     stash = make_stash(tmp_path / "stash-more.sqlite")
     written = sqlite3.connect(stash)
     try:
@@ -342,8 +331,6 @@ def _with(tmp_path: Path, *statements: str) -> sqlite3.Connection:
 def test_a_file_that_cannot_be_opened_or_is_no_database_is_refused_with_why(
     tmp_path: Path,
 ) -> None:
-    """The copy is the first thing a read does, so a missing file or one that is not a database
-    at all is refused there with a sentence a person can act on, never a raw database error."""
     with pytest.raises(reader.NotAStashDatabase, match="couldn't open"):
         reader.copy_in(tmp_path / "nowhere" / "stash.sqlite", tmp_path / "copy.sqlite")
     text = tmp_path / "notes.sqlite"
@@ -353,8 +340,6 @@ def test_a_file_that_cannot_be_opened_or_is_no_database_is_refused_with_why(
 
 
 def test_a_database_that_is_not_stashs_or_names_no_version_is_refused(tmp_path: Path) -> None:
-    """Stash's own database alone says its version in `schema_migrations`: one without the table
-    is another program's, and one with the table empty cannot be held to a version."""
     other = tmp_path / "other.sqlite"
     connection = sqlite3.connect(other)
     connection.execute("CREATE TABLE notes (text TEXT)")
@@ -377,8 +362,6 @@ def test_a_database_that_is_not_stashs_or_names_no_version_is_refused(tmp_path: 
 def test_an_empty_alias_or_custom_field_is_not_read_and_a_quoted_value_is_unwrapped(
     tmp_path: Path,
 ) -> None:
-    """Stash can keep an empty alias, a custom field with no name or no value, and a value kept
-    as a JSON string. None of the empty ones is said, and a JSON string is said as its words."""
     connection = _with(
         tmp_path,
         "INSERT INTO performer_aliases VALUES (2, '')",
@@ -397,8 +380,6 @@ def test_an_empty_alias_or_custom_field_is_not_read_and_a_quoted_value_is_unwrap
 
 
 def test_a_time_or_a_fingerprint_stash_kept_as_words_is_read_as_none() -> None:
-    """A damaged copy can hold text where Stash keeps a number: a time reads as no time and a
-    fingerprint as no fingerprint, rather than stopping the read."""
     assert reader._ms("soon") == 0
     assert reader.phash_hex("not a number") is None
 
@@ -406,8 +387,6 @@ def test_a_time_or_a_fingerprint_stash_kept_as_words_is_read_as_none() -> None:
 def test_a_picture_in_a_flattened_blobs_folder_is_found_and_one_in_neither_is_not(
     tmp_path: Path,
 ) -> None:
-    """Somebody may move every blob to the top of the folder; the top is tried after Stash's own
-    two folders deep. A checksum in neither place is no picture."""
     folder = tmp_path / "flat"
     folder.mkdir()
     (folder / IN_FOLDER).write_bytes(a_png())
@@ -422,8 +401,6 @@ def test_a_picture_in_a_flattened_blobs_folder_is_found_and_one_in_neither_is_no
 def test_a_stash_without_one_kind_of_stash_box_id_reads_none_of_that_kind(
     tmp_path: Path,
 ) -> None:
-    """An older Stash keeps stash-box ids for fewer kinds: a missing table is none, not a
-    failed read."""
     connection = _with(tmp_path, "DROP TABLE tag_stash_ids")
     try:
         assert reader.box_ids(connection, "tag") == []
@@ -448,7 +425,6 @@ def test_a_saved_filter_whose_criteria_are_not_json_reads_as_asking_nothing(
 
 
 def test_names_are_read_only_from_the_three_tables_that_hold_them(tmp_path: Path) -> None:
-    """The table is spelt into the statement, so anything but the three is refused outright."""
     connection = _connection(tmp_path)
     try:
         with pytest.raises(ValueError, match="scenes"):

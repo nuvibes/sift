@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A person's, a Site's, a tag's, a Photo Set's, a song's and a collection's page: an answer about
- * the one just left draws nothing on, writes nothing to and never walks away from the one open. */
 import {
 	afterEach,
 	beforeAll,
@@ -69,14 +67,12 @@ vi.mock('$lib/shell/navigation.svelte', async (importActual) => ({
 	...(await importActual<typeof import('$lib/shell/navigation.svelte')>()),
 	leaveFor: async (href: string) => void mocks.left.push(href)
 }));
-/* The chooser asks a stash-box; what is held here is what the page does once it has linked. */
 vi.mock('$lib/components/record/LinkToStashBox.svelte', () => ({
 	default: (_anchor: unknown, props: { onlinked: () => Promise<void> }) => {
 		mocks.linked = props.onlinked;
 	}
 }));
 
-/* The merge sheet counts what would move; what is held here is where the page goes after it. */
 vi.mock('$lib/components/entity/MergeEntities.svelte', () => ({
 	default: (_anchor: unknown, props: { onmerged: (into: string) => void }) => {
 		mocks.merged = props.onmerged;
@@ -106,13 +102,11 @@ const UNDER_COVER =
 
 let kind: string;
 let out: Out[];
-/** The reads kept waiting; every other one is answered or never needed. */
 let holding: RegExp | null;
 let answers: Record<string, unknown>;
 let drawn: ReturnType<typeof mount> | undefined;
 let show: MockInstance<typeof toasts.show>;
 
-/* Each record's form, down to what is changed in here. */
 const FIELDS = Object.fromEntries(
 	['person', 'site', 'tag', 'photo_set', 'song'].map((subject) => [
 		subject,
@@ -151,7 +145,6 @@ function waiting(at: string, options?: { body?: unknown }): Promise<unknown> {
 	});
 }
 
-/* The first page loads most of the client. */
 beforeAll(async () => {
 	for (const load of Object.values(PAGES)) await load();
 }, 60_000);
@@ -207,7 +200,6 @@ async function go(id: string): Promise<void> {
 	await settle();
 }
 
-/** Off this page by way of the wall, and onto another of its kind: this page is taken down. */
 async function leave(): Promise<void> {
 	unmount(drawn!);
 	drawn = undefined;
@@ -235,7 +227,6 @@ async function press(named: string): Promise<void> {
 	await settle();
 }
 
-/** The press that answers the question on screen. */
 async function confirm(named: string): Promise<void> {
 	const found = [...document.querySelectorAll<HTMLElement>('[role$="dialog"] button')].filter(
 		(one) => words(one) === named
@@ -251,7 +242,6 @@ async function type(box: HTMLInputElement | HTMLTextAreaElement, text: string): 
 	await settle();
 }
 
-/** The one request like this still out. */
 function sent(like: RegExp): Out {
 	const found = out.filter((one) => like.test(one.at));
 	if (found.length !== 1)
@@ -266,8 +256,6 @@ const heart = () =>
 const drawnAs = () => words(document.body);
 const spoken = () => show.mock.calls.map(([said]) => wordsOf(said));
 
-/** The two ways off a page: straight to another of its kind, which keeps the page's component, and
- *  by way of another screen, which takes it down. */
 const MOVES: [string, () => Promise<void>][] = [
 	['gone straight to', () => go('two')],
 	['by way of the wall', leave]
@@ -345,7 +333,6 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 
 describe.each(['people', 'songs', 'collections'])('%s: hiding the one just left', (which) => {
 	async function hide(): Promise<void> {
-		// The Collections wall is read again before its Hide is over.
 		answers['/collections'] = { items: [], total: 0 };
 		await open(which);
 		await press('Options');
@@ -534,7 +521,6 @@ describe.each(KINDS.filter((one) => one !== 'collections'))('%s: a record saved'
 		await go('two');
 		if (!form()) await press('Edit');
 		const writes: string[] = [];
-		// Every write of the save is answered in turn, whatever it goes on to send.
 		for (let turn = 0; turn < 6; turn += 1) {
 			for (const one of out.splice(0)) {
 				writes.push(one.at);

@@ -1,5 +1,3 @@
-/* The tag store: the parts that decide what the wall shows. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -19,7 +17,6 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/* The list route answers a page rather than an array, and the shape lives here once. */
 function page(items: Tag[], total = items.length, offset = 0) {
 	return { items, total, limit: 60, offset };
 }
@@ -34,7 +31,6 @@ function tag(overrides: Partial<Tag> = {}): Tag {
 		name: 'beach',
 		locked: false,
 		asset_count: 3,
-		/* Nought on a wall row: the tally is filled only by the route that answers about ONE tag. */
 		o_count: 0,
 		shared: false,
 		restricted: false,
@@ -49,7 +45,6 @@ function tag(overrides: Partial<Tag> = {}): Tag {
 		cover_frame: null,
 		art: null,
 		record: null,
-		// Off, which is what everything not deliberately kept local is.
 		keep_local: false,
 		keep_from_swaps: false,
 		...overrides
@@ -71,7 +66,6 @@ describe('one page of tags', () => {
 			query: { prefix: 'be', limit: 60, offset: 60, sort: 'name_az' }
 		});
 		expect(store.items).toEqual([tag()]);
-		// The total is the whole scoped list, not the row in hand.
 		expect(store.total).toBe(97);
 		expect(store.loaded).toBe(true);
 	});
@@ -90,8 +84,6 @@ describe('one page of tags', () => {
 	});
 
 	it('says so rather than showing a stale list when the load fails', async () => {
-		// Loaded once first, on purpose: without that the claim in the name is not exercised at
-		// all, because an empty list is what a store that never loaded already holds.
 		mocked.get.mockResolvedValueOnce(page([tag()]));
 		const store = new Tags();
 		await store.load();
@@ -124,8 +116,6 @@ describe('one page of tags', () => {
 	});
 
 	it('drops the total as well as the rows when the list is forgotten', async () => {
-		// The vault is what does this. A count held from while it was open describes a library that
-		// is not being shown any more, and a pager drawn from it offers pages that are not there.
 		mocked.get.mockResolvedValue(page([tag()], 12));
 		const store = new Tags();
 		await store.load();
@@ -144,8 +134,6 @@ describe('the heart and the stars', () => {
 		const store = new Tags();
 		await store.load();
 
-		// Deliberately not what was asked for. The row must take what the server ended up holding,
-		// which is the whole reason the write replies with a state at all.
 		mocked.put.mockResolvedValue({ favorite: true, rating: 4 });
 		await store.setFavorite('t1', true);
 
@@ -166,7 +154,6 @@ describe('the heart and the stars', () => {
 	});
 
 	it('leave the rest of the row alone', async () => {
-		// The reply carries two fields and the row carries nine.
 		mocked.get.mockResolvedValue(page([tag({ asset_count: 12 })]));
 		const store = new Tags();
 		await store.load();
@@ -211,15 +198,12 @@ describe('the orders this wall offers', () => {
 	});
 
 	it('carry no comparison, because the server does the ordering', () => {
-		// A comparison here would sort the rows in hand and call it the order of the library.
 		for (const order of TAG_ORDERS) expect(Object.keys(order).sort()).toEqual(['label', 'value']);
 	});
 });
 
 describe('making and unmaking', () => {
 	it('puts a new tag on the page AND moves the total with it', async () => {
-		/* The pager is drawn from the total and so is whether the wall believes it has anything
-		   on it at all. */
 		mocked.get.mockResolvedValue(page([], 0));
 		const store = new Tags();
 		await store.load();
@@ -245,7 +229,6 @@ describe('making and unmaking', () => {
 	});
 
 	it('and leaves the total alone for a row this page never held', async () => {
-		// Deleting from a menu over a row on another page.
 		mocked.get.mockResolvedValue(page([tag()], 41));
 		const store = new Tags();
 		await store.load();
@@ -259,8 +242,6 @@ describe('making and unmaking', () => {
 
 describe('a rename', () => {
 	it('sends the name alone, and reads nothing first', async () => {
-		/* A tag has no colour to carry, so a rename is one write with the name in it and nothing
-		   is read back first. */
 		mocked.get.mockResolvedValueOnce(page([tag({ id: 't1' })]));
 		const store = new Tags();
 		await store.load();
@@ -290,9 +271,6 @@ describe('a rename', () => {
 
 describe('a write while a page is still in the air', () => {
 	it('keeps the new tag rather than letting the older answer land on top of it', async () => {
-		/* The race that would lose the thing somebody had just made, and only ever under load:
-		   the page is asked for, the create lands first, and the page's own answer arrives
-		   afterwards and replaces the rows, including the one that had just been added. */
 		let release: (value: unknown) => void = () => {};
 		const inFlight = new Promise((resolve) => {
 			release = resolve;

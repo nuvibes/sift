@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How the pool's division is fed: its own minutes, the previews, and a person's ceilings."""
 
 from __future__ import annotations
 
@@ -19,8 +18,6 @@ pytestmark = pytest.mark.unit
 async def test_the_pool_divides_by_its_own_minutes_and_the_previews_with_the_rest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """On the shares while nothing is measured, the previews held by their number alone; once
-    three minutes are over, by what the pool's own minutes say, the previews divided too."""
     waiting = {media_jobs.PROBE: 99, library_roots.SCAN: 99, media_jobs.SPRITE: 99}
     asked: list[set[str]] = []
 

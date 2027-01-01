@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The benchmark's time left, from how long each stage took in this device's last full run: it
-falls as the run goes, a stage that overruns moves the end later by what it now owes. A device never
-fully run counts down to the run's own limit."""
 
 from __future__ import annotations
 

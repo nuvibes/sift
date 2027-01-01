@@ -1,4 +1,3 @@
-/* The groups on Maintenance, drawn. */
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -116,7 +115,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** Each group on the page, as its heading (or none) and the names of the rows it holds. */
 async function groups(): Promise<{ heading: string | null; rows: string[] }[]> {
 	drawn = mount(Maintenance, { target: document.body });
 	flushSync();
@@ -188,8 +186,6 @@ describe('the count row', () => {
 
 describe('the rows that delete', () => {
 	it('say how many as their value, and offer Delete, disabled at none', async () => {
-		/* The count is the row's value and the verb is always the verb; a disabled button worded
-		   as a sentence beside "None" would say the same thing twice. */
 		await groups();
 		const rows = [...document.querySelectorAll<HTMLElement>('.row')];
 		const stale = rows.find((one) => one.querySelector('.name')?.textContent === 'Stale previews');
@@ -197,7 +193,6 @@ describe('the rows that delete', () => {
 			(one) => one.querySelector('.name')?.textContent === 'Orphaned thumbnails'
 		);
 		expect(stale?.querySelector('.note')?.textContent).toBe('None');
-		// The count says what it counts, in the noun its tidying declares.
 		expect(orphans?.querySelector('.note')?.textContent).toBe('4 files');
 		expect(wordsOn(stale?.querySelector('button'))).toBe('Delete');
 		expect(stale?.querySelector('button')?.disabled).toBe(true);
@@ -241,7 +236,6 @@ describe('the rows that delete', () => {
 	});
 
 	it('keeps how long quarantined files are kept, and no When for the sweep', async () => {
-		/* The sweep is upkeep nobody times; the number of days is all a person sets about it. */
 		await groups();
 		await vi.waitFor(() =>
 			expect(document.querySelector('[id="quarantine.keep_days"]')).not.toBeNull()
@@ -250,8 +244,6 @@ describe('the rows that delete', () => {
 	});
 
 	it('says what quarantine is once, and ends on its own rows', async () => {
-		/* The row's help says what the folder is; the group's sentence says what to do about it,
-		   never the same sentence twice. */
 		await groups();
 		const row = await vi.waitFor(() => {
 			const found = document.querySelector<HTMLElement>('[id="quarantine.keep_days"]');
@@ -262,7 +254,6 @@ describe('the rows that delete', () => {
 		const lede = group?.querySelector('.lede')?.textContent ?? '';
 		expect(row.textContent).toContain('kept in a folder of their own');
 		expect(lede).not.toContain('kept in a folder of their own');
-		/* One fold on the group, holding what the row says and what the sweep does. */
 		const folds = [...(group?.querySelectorAll('details') ?? [])];
 		expect(folds.map((one) => one.querySelector('summary')?.textContent)).toEqual([
 			'More about this'
@@ -299,10 +290,8 @@ describe('a row whose entries were in library folders', () => {
 		);
 
 	it('says how many were in each, on the row and before the delete', async () => {
-		// The confirm says what is deleted and what goes with it; where, and what these are, under it.
 		ran.extra = [gone];
 		await groups();
-		// Which folders the count is in is folded under the row; the count stays beside Delete.
 		expect(row()?.querySelector('.fold details')?.textContent).toContain(
 			'69,768 in Pictures, 2 in Videos'
 		);

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Loop's own picture: the frame where it begins, filed under the moment so two Loops of one
-video are two pictures. The moment comes from the row, never the caller, and a picture not built
-yet says so."""
 
 from __future__ import annotations
 
@@ -30,7 +27,6 @@ VALUES (?, ?, 'thumb', ?, ?, 'deadbeef', 1)
 
 
 def build_still(client: TestClient, asset_id: str, at_ms: int, bytes_: bytes = b"a jpeg") -> None:
-    """Put a still on disk and a row in the table as the job would, at `derivative_relpath`."""
     relative = derivative_relpath(
         asset_id, DerivativeKind.THUMB, extension="jpg", params={"at_ms": at_ms}
     )
@@ -44,13 +40,9 @@ def build_still(client: TestClient, asset_id: str, at_ms: int, bytes_: bytes = b
     )
 
 
-# --- the moment is half of the key ---------------------------------------------------------
-
-
 def test_two_marks_of_one_video_ask_for_two_different_pictures(
     client: TestClient, videos: Videos
 ) -> None:
-    """A video's two Loops ask for two different pictures."""
     early = derivative_relpath(
         videos.shared, DerivativeKind.THUMB, extension="jpg", params={"at_ms": 1_000}
     )
@@ -58,13 +50,11 @@ def test_two_marks_of_one_video_ask_for_two_different_pictures(
         videos.shared, DerivativeKind.THUMB, extension="jpg", params={"at_ms": 40_000}
     )
     assert early != late
-    # And neither is the video's own still, which is filed under no parameters at all.
     plain = derivative_relpath(videos.shared, DerivativeKind.THUMB, extension="jpg")
     assert plain not in {early, late}
 
 
 def test_saving_a_mark_asks_for_its_still(client: TestClient, videos: Videos) -> None:
-    """Saving a Loop queues its still immediately."""
     sign_in(client)
     saved = mark(client, videos.shared, 6_000, 9_000)
     assert saved.status_code == 201, saved.text
@@ -81,16 +71,12 @@ def test_saving_a_mark_asks_for_its_still(client: TestClient, videos: Videos) ->
 
 
 def test_two_marks_at_one_moment_queue_one_job(client: TestClient, videos: Videos) -> None:
-    """A pair of Loops at one moment queue one job."""
     sign_in(client)
     assert mark(client, videos.shared, 2_000, 5_000).status_code == 201
     assert mark(client, videos.shared, 2_000, 8_000).status_code == 201
 
     queued = read(db_path(client), "SELECT id FROM jobs WHERE type = 'loop_thumbnail'")
     assert len(queued) == 1
-
-
-# --- serving it ------------------------------------------------------------------------------
 
 
 def test_the_marks_own_picture_is_served(client: TestClient, videos: Videos) -> None:
@@ -107,9 +93,6 @@ def test_the_marks_own_picture_is_served(client: TestClient, videos: Videos) -> 
 def test_a_mark_whose_picture_is_not_built_yet_is_a_404_and_says_so_on_the_row(
     client: TestClient, videos: Videos
 ) -> None:
-    """Both halves matter. The 404 is what the address does; `still: false` is what lets the tile
-    draw the video's own picture instead of requesting one that is not there and reading the refusal
-    as a broken image."""
     sign_in(client)
     saved = mark(client, videos.shared, 3_000, 7_000).json()
     assert saved["still"] is False
@@ -122,7 +105,6 @@ def test_a_mark_whose_picture_is_not_built_yet_is_a_404_and_says_so_on_the_row(
 def test_a_row_naming_a_path_outside_the_cache_is_a_miss_rather_than_an_error(
     client: TestClient, videos: Videos
 ) -> None:
-    """A row naming a path outside the cache is a miss."""
     sign_in(client)
     loop_id = mark(client, videos.shared, 3_000, 7_000).json()["id"]
     build_still(client, videos.shared, 3_000)
@@ -134,10 +116,8 @@ def test_a_row_naming_a_path_outside_the_cache_is_a_miss_rather_than_an_error(
 def test_the_video_having_a_still_does_not_mean_the_mark_does(
     client: TestClient, videos: Videos
 ) -> None:
-    """`thumb` answers for the video and `still` for this moment."""
     sign_in(client)
     saved = mark(client, videos.shared, 12_000, 15_000).json()
-    # The video's own still, at no particular moment.
     relative = derivative_relpath(videos.shared, DerivativeKind.THUMB, extension="jpg")
     cache = client.app.state.settings.cache_dir  # type: ignore[attr-defined]
     (cache / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -154,7 +134,6 @@ def test_the_video_having_a_still_does_not_mean_the_mark_does(
 
 
 def test_a_picture_of_a_video_you_may_not_see_is_a_404(client: TestClient, videos: Videos) -> None:
-    """A picture of a video the guest may not see is a 404, as for a Loop never made."""
     sign_in(client)
     loop_id = mark(client, videos.private, 3_000, 7_000).json()["id"]
     build_still(client, videos.private, 3_000)
@@ -166,7 +145,6 @@ def test_a_picture_of_a_video_you_may_not_see_is_a_404(client: TestClient, video
 def test_a_guest_shown_the_video_is_shown_the_marks_picture(
     client: TestClient, videos: Videos
 ) -> None:
-    """The other direction, or the test above would pass on a route that refused everybody."""
     admin = sign_in(client)
     loop_id = mark(client, videos.shared, 3_000, 7_000).json()["id"]
     build_still(client, videos.shared, 3_000, b"visible frame")
@@ -179,13 +157,9 @@ def test_a_guest_shown_the_video_is_shown_the_marks_picture(
     assert answer.content == b"visible frame"
 
 
-# --- catching up with marks that have no still yet -------------------------------------------
-
-
 def test_the_sweep_finds_marks_with_no_picture_and_skips_the_ones_that_have_one(
     client: TestClient, videos: Videos
 ) -> None:
-    """The sweep finds exactly the Loops with no picture, so it terminates."""
     sign_in(client)
     mark(client, videos.shared, 3_000, 7_000)
     mark(client, videos.shared, 20_000, 24_000)
@@ -197,7 +171,6 @@ def test_the_sweep_finds_marks_with_no_picture_and_skips_the_ones_that_have_one(
 
 
 async def _pending(service: LoopService) -> list[Row]:
-    """Read through a connection of this test's own. See the conftest on event loops."""
     database = Database(db_path_for(service), readers=1)
     await database.connect()
     try:
@@ -210,11 +183,7 @@ def db_path_for(service: LoopService) -> Path:
     return service._db.path
 
 
-# --- the sweep itself ----------------------------------------------------------------------------
-
-
 async def test_the_sweep_asks_for_a_picture_per_moment_it_found() -> None:
-    """The sweep handler asks for one picture per moment it found."""
     asked: list[tuple[str, int]] = []
 
     class _Found:
@@ -234,8 +203,6 @@ async def test_the_sweep_asks_for_a_picture_per_moment_it_found() -> None:
 
 
 async def test_a_sweep_that_found_nothing_asks_for_nothing() -> None:
-    """The state a library reaches and then stays in. Asked for at every boot, so a pass that did
-    work anyway would be work done for ever."""
     asked: list[tuple[str, int]] = []
 
     class _Empty:
@@ -251,16 +218,12 @@ async def test_a_sweep_that_found_nothing_asks_for_nothing() -> None:
 
 
 def _context() -> object:
-    """The job context, which this handler never reads."""
     return object()
 
 
 async def test_a_service_with_nobody_listening_asks_for_nothing_and_does_not_fall_over(
     tmp_path: Path,
 ) -> None:
-    """The composition root wires the queue in; a service built without one is what every test that
-    only wants the arithmetic gets. Failing to build a still is a mark wearing its video's own
-    picture."""
     database = Database(tmp_path / "loops.sqlite3", readers=1)
     await database.connect()
     try:

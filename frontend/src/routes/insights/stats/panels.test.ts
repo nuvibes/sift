@@ -1,5 +1,3 @@
-/* The Stats view's panels: a table each, in the board's families, with the address a tile opens. */
-
 import { describe, expect, it } from 'vitest';
 
 import type { InsightsBlock } from '$lib/components/insights/period';
@@ -147,7 +145,6 @@ describe('the Stats panels', () => {
 		expect(overview.defines.map((one) => one.label)).toEqual(['Viewed', 'Views']);
 		expect(chart.sentence).toBeNull();
 		expect(chart.defines.map((one) => one.label)).toEqual(['Viewed']);
-		/* A trend's bars are named by Overview's own. */
 		expect(overview.table?.labels).toEqual(['B1', 'B2']);
 	});
 

@@ -6,10 +6,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: listing.get }
 }));
 
-/* The picks an entity page's tabs gather, as the address carries them, and the Files address they
- * are spent on. Every function here is a string in and a string out, and every fault in them draws
- * perfectly: a pick that drops on a tab change, or a name the parser reads as two. */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -40,11 +36,6 @@ describe('which tabs pick', () => {
 		expect(pickFieldOf('loops')).toBeNull();
 		expect(pickFieldOf('sites_within')).toBeNull();
 	});
-
-	/*
-	 * A collection's page picks like every other: its Files tab reads the same five fields.
-	 * `pickFieldOf` takes no page kind, so the two cases above cover it.
-	 */
 });
 
 describe('reading and writing the picks', () => {
@@ -123,9 +114,6 @@ describe('writing a name as a filter value', () => {
 
 describe('the Files count while picks narrow the page', () => {
 	it('asks the same listing the Files tab reads, both narrowings joined, one row', async () => {
-		/*
-		 * The strip shows the scoped count, not the record's whole count, while picks are in force.
-		 */
 		const { narrowedFilesTotal } = await import('./picks');
 		listing.get.mockResolvedValue({ total: 7, items: [] });
 		const url = new URL('http://sift.local/people/p1?show=people&people=Jane+Else&tags=beach');

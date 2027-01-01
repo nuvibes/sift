@@ -1,15 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it reads the tunnels and weighs each answer on the server. The gallery draws its list, the Manifest with ticks (`a-swap-step-by-step`). */
-	/*
-	 * What the other device offered, as the Manifest, and the guest's answer to it: a tick per group
-	 * and per file, the after number on each row ("203 -> 612"), the files already here held back
-	 * with their two reasons apart, and what the ticks as they stand would bring, weighed by the
-	 * server after each change (`weighAnswer`), since which files a skip drops is the server's rule.
-	 *
-	 * A person skipped goes as its index (`skipped`), any other group by its key (`skipped_groups`),
-	 * and a single file by its key (`unticked`). A file that only looks like one here is listed
-	 * unticked, and a tick sends its key (`ticked`).
-	 */
+	/* NOT ON THE GALLERY: it reads the tunnels and weighs each answer on the server. */
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button, Panel, Hint } from '$lib/components/common';
@@ -44,10 +34,8 @@
 	let { session, busy = false, ontake }: Props = $props();
 
 	const groups = $derived<ManifestGroup[]>(session.manifest ?? []);
-	/* The offer's people by their place in it, for the files counted under two of them. */
 	const people = $derived(
 		new Map(
-			// A person with no name here is left out: the sentence says "another person" for them.
 			groups.flatMap((one) =>
 				one.kind === 'person' && one.index !== null && one.name !== null
 					? [[one.index, one.name] as const]
@@ -61,7 +49,6 @@
 		ticked: new SvelteSet<string>()
 	};
 
-	/* The answer, split as the take route reads it. */
 	function answer(): { skipped: number[]; unticked: string[]; groups: string[]; ticked: string[] } {
 		const people: number[] = [];
 		const others: string[] = [];
@@ -78,14 +65,12 @@
 		};
 	}
 
-	/* What everything not already here comes to, until a tick changes; then the server's weighing. */
 	const lacking = $derived({
 		files: session.offer?.files ?? groups.reduce((sum, one) => sum + one.to_take, 0),
 		bytes: session.offer?.bytes ?? 0
 	});
 	let weighed = $state<SwapWeight | null>(null);
 	let asked = 0;
-	/* Weighed always, the whole offer too: the answer's room is only the server's to read. */
 	$effect(() => {
 		const said = answer();
 		const mine = ++asked;
@@ -102,7 +87,6 @@
 	const room = $derived(weighed?.room ?? null);
 	const short = $derived(room !== null && !room.fits);
 
-	/* The rate the guest's tunnel last measured, for how long the ticked files take. */
 	let tunnels = $state<Tunnel[]>([]);
 	onMount(() => {
 		swapTunnels().then(
@@ -138,7 +122,6 @@
 		ontake(said.skipped, said.unticked, said.groups, said.ticked);
 	}
 
-	/* Every group skipped, sent as the answer: nothing comes. */
 	function skipAll(): void {
 		for (const group of groups) if (!group.left_out) choose.skipped.add(group.key);
 		take();

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A killswitch for saved cookies that have gone dead, and the health a screen shows for them.
-
-The switch is process memory, so a restart gives the cookies one more chance."""
 
 from __future__ import annotations
 
@@ -13,17 +10,13 @@ log = get_logger(__name__)
 SAVED = "saved"
 NEEDS_COOKIES = "needs_cookies"
 
-#: A date is the half a person can act on before anything fails.
 STATE_SAVED = "saved"
 STATE_ENDING_SOON = "ending_soon"
 STATE_EXPIRED = "expired"
-#: Client-only: the server has rows only for sites that have cookies.
 STATE_NONE = "none"
 
-#: A week: exporting again is a job for when somebody next sits down.
 ENDING_SOON_SECONDS = 7 * 24 * 60 * 60
 
-# A lone private post's 403 must not trip it; any success resets the streak.
 _TRIP_AT = 3
 
 
@@ -32,19 +25,17 @@ class _Health:
 
     def __init__(self) -> None:
         self.tripped = False
-        self.fails = 0  # consecutive auth failures, reset on any success
+        self.fails = 0
 
 
 _state: dict[str, _Health] = {}
 
 
 def reset() -> None:
-    """Forget every switch and streak: the state a fresh process starts in."""
     _state.clear()
 
 
 def site_key(host: str | None) -> str | None:
-    """The catalog's key for a hostname's site, every alias folded in; None if unknown."""
     record = catalog.match_host(host)
     return record.key if record is not None else None
 
@@ -54,13 +45,11 @@ def _health(key: str) -> _Health:
 
 
 def should_use_cookies(host: str | None) -> bool:
-    """Whether saved cookies may still be sent to `host`: until its switch has tripped."""
     key = site_key(host)
     return key is None or not _health(key).tripped
 
 
 def status_for(host: str | None) -> str | None:
-    """What this site's saved cookies should now be shown as, or None for an unknown site."""
     key = site_key(host)
     if key is None:
         return None
@@ -68,7 +57,6 @@ def status_for(host: str | None) -> str | None:
 
 
 def state_of(status: str | None, expires_last: int | None, now: int) -> str:
-    """What one saved connection is shown as, from its health and the LAST date in its jar."""
     if status == NEEDS_COOKIES:
         return STATE_EXPIRED
     if expires_last is None:
@@ -81,21 +69,18 @@ def state_of(status: str | None, expires_last: int | None, now: int) -> str:
 
 
 def clear_for_site(site: str) -> None:
-    """Forget a site's verdict, or a replaced export would never be sent."""
     record = catalog.by_site(site)
     if record is not None:
         _state.pop(record.key, None)
 
 
 def record_ok(host: str | None) -> None:
-    """A request carrying the cookies succeeded: clear the failure streak."""
     key = site_key(host)
     if key is not None:
         _health(key).fails = 0
 
 
 def record_auth_failure(host: str | None, *, detail: str = "") -> None:
-    """A request carrying the cookies failed on authentication; at the threshold it trips."""
     key = site_key(host)
     if key is None:
         return

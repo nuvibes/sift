@@ -1,4 +1,3 @@
-/* One glyph for a watermark, wherever one is drawn: the corner the mark sits in. */
 import { describe, expect, it } from 'vitest';
 
 import { markOf } from '$lib/components/common/history';

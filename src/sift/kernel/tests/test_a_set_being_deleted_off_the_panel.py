@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Filter panel's Photo Sets column, and its typed search, leave out a set being deleted, whose
-pictures are still being let go: off the counts kept by name, and off the files themselves."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ async def test_a_set_being_deleted_is_no_value_of_the_column(
 ) -> None:
     monkeypatch.setattr(bm, "RUN_FILLS", False)
     await _shared(temp_db, world, actors)
-    # Two of one name share a file, so the name stays with the files of the one staying.
     await _a_set(temp_db, "cove", world.solo)
     going = [
         await _a_set(temp_db, "cove", world.solo, world.twin),

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The sentences the copy checks are measured by (`data/copy_pairs.json`).
-
-A check that refuses a good sentence teaches people to write to the check. So each pair's `now` must
-pass every word list, every copy rule that fails a build and its kind's shape, and the number of
-`was` sentences at least one check refuses may only rise.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +21,6 @@ SHAPE = vocabulary.load()["message_shape"]
 
 
 def faults(kind: str, text: str) -> list[str]:
-    """Every check that refuses one sentence, a suggestion left out."""
     row = vocabulary.row_shape()
     found = [
         f"{check}: {hit}"

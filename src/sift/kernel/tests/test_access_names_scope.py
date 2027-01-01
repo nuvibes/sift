@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A name typed on a wall of things is tried, for anybody but an admin, only on what they may see."""
 
 from __future__ import annotations
 
@@ -23,11 +22,9 @@ from sift.testing.fixtures import Actors, World
 from sift.testing.library import _INSERT_SONG
 from sift.testing.steps import Counted
 
-#: The name every shared thing is given: it holds both words.
 _SHARED = "zqxv zqxw shared"
 _HIDDEN = 40
 
-#: Each wall, by the World's name for its shared thing, in `_RENAMED`'s order.
 _KINDS = {
     "tags": "tag",
     "people": "person",
@@ -68,7 +65,6 @@ _USERNAME = (
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database, world: World) -> World:
-    """One shared thing of each kind named `_SHARED`, beside many nobody shared named `zqxv`."""
     await carry_the_song(temp_db, world)
     for statement, wall in zip(_RENAMED, _KINDS, strict=True):
         await temp_db.execute(statement, (_SHARED, sort_key(_SHARED), _shared(world, wall)))
@@ -78,7 +74,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database, world: 
             await temp_db.execute(statement, (new_id(), name, sort_key(name), _EPOCH))
         await temp_db.execute(_USERNAME, (new_id(), world.site, name, sort_key(name), _EPOCH))
         await temp_db.execute(_INSERT_SONG, (new_id(), name, sort_key(name)))
-        # Half the people are found by their name, half by an alias alone.
         person = new_id()
         called = name if n % 2 else f"kept {n}"
         await temp_db.execute(_PERSON, (person, called, sort_key(called), _EPOCH))
@@ -94,7 +89,6 @@ async def _ids(page: Awaitable[Any]) -> list[str]:
 _Read = Callable[[Any, Viewer, str], Awaitable[list[str]]]
 _NO_STORE: Any = None
 
-#: Each wall's box, read as its route reads it.
 _WALLS: dict[str, _Read] = {
     "tags": lambda db, v, w: _ids(TagReads(db, _NO_STORE).list_tags(v, w, anywhere=True)),
     "people": lambda db, v, w: _ids(PeopleReads(db, _NO_STORE).suggest_people(v, w, anywhere=True)),
@@ -129,13 +123,11 @@ async def _steps(db: Database, read: _Read, viewer: Viewer, word: str) -> tuple[
 async def test_a_name_costs_a_guest_nothing_for_things_they_may_not_see(
     actors: Actors, library: World, temp_db: Database, wall: str
 ) -> None:
-    """`zqxv` also names forty hidden things, `zqxw` none: the same steps, the same one thing."""
     read = _WALLS[wall]
     many = await _steps(temp_db, read, actors.guest, "zqxv")
     one = await _steps(temp_db, read, actors.guest, "zqxw")
     assert many[1] == one[1] == [_shared(library, wall)]
     assert many[0] == one[0]
-    # The count sees the work: the admin's two answers differ.
     every = await _steps(temp_db, read, actors.admin, "zqxv")
     assert len(every[1]) > 1
     assert every[0] != (await _steps(temp_db, read, actors.admin, "zqxw"))[0]
@@ -144,7 +136,6 @@ async def test_a_name_costs_a_guest_nothing_for_things_they_may_not_see(
 async def test_a_name_in_a_query_costs_a_guest_nothing_for_people_they_may_not_see(
     actors: Actors, library: World, temp_db: Database
 ) -> None:
-    """A hidden person's exact name or alias, against a name nobody has."""
     hidden = [
         await _steps(temp_db, _resolved, actors.guest, term)
         for term in ("zqxv hidden 1", "zqxv alias 2", "zqxw hidden 1")

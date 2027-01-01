@@ -1,11 +1,6 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is drawn only while the server has found damage in its library's
-	   database, a condition that cannot be produced on demand. The `ShellBanner` it is made of is
-	   on the gallery. */
+	/* NOT ON THE GALLERY: it is drawn only while the server has found damage in its library's database, a condition that cannot be produced on demand. */
 
-	/* The one place the app says its library is damaged, and where an admin repairs it. Drawn for
-	 * everyone, on the sign-in screen too. It cannot be dismissed: the state lasts until the
-	 * library is repaired. Every sentence it says is in `SAID`. */
 	import { ShellBanner, Button } from '$lib/components/common';
 	import { ApiError } from '$lib/api/client';
 	import { writingStopped } from '$lib/shell/health';
@@ -32,7 +27,6 @@
 		} as Record<string, string>
 	};
 
-	/* Asked at load and once a minute while nothing runs; every second while a repair runs. */
 	const LOOK_EVERY_MS = 60_000;
 	const WATCH_EVERY_MS = 1_000;
 
@@ -41,7 +35,6 @@
 	let refused = $state<string | null>(null);
 	let pressing = $state(false);
 
-	/* The time left in the words every estimate uses; nothing at all while there is none. */
 	function left(seconds: number | null | undefined): string | null {
 		const said = sayWindow(seconds, seconds);
 		return said === NOT_ENOUGH_TO_SAY ? null : `${said.charAt(0).toLowerCase()}${said.slice(1)}`;

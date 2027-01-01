@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * A week's or a month's days as squares in rows of seven, each shaded by its time against this
-	 * person's own days, the brightest ringed and named under them. Every square says its day and
-	 * its figure under the pointer or the keyboard. A year's days are the calendar's (`Heatmap`).
-	 */
 	import { levels } from '$lib/components/charts/series';
 	import { Pointing } from '$lib/components/charts/pointing.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -26,12 +21,9 @@
 		ArrowUp: -7,
 		ArrowDown: 7
 	});
-	/* A week to a row, Monday first: the first day stands under its own weekday. */
 	const blank = $derived(days.length > 0 ? weekday(days[0].day) : 0);
-	/* As many weeks as there are rows: a holder short of room caps their height (`--days-high`). */
 	const weeks = $derived(Math.ceil((days.length + blank) / 7));
 
-	/** The weekday of an ISO day, Monday 0: a calendar day has no zone, so it is read as UTC. */
 	function weekday(iso: string): number {
 		const [year, month, day] = iso.split('-').map(Number);
 		return (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;

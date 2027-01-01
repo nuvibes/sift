@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A 136-second import of 36 files into a library whose Identify had 2,691 waiting for their task:
-while only the arriving files run, the time left is theirs."""
 
 from __future__ import annotations
 
@@ -30,18 +28,14 @@ from sift.slices.media_jobs.tests.replay import Clock
 
 pytestmark = pytest.mark.integration
 
-#: Seconds in, Identify's waiting and outstanding, and its run's files finished by then.
 POLLS = ((17, 2729, 30, 0), (33, 2727, 40, 2), (71, 2727, 24, 33))
 FINISHED = 136
 STANDING = 2691
-#: The modules whose clock prices a row.
 TIMED = (ledger_module, ledger_estimates, ledger_run, pooled, activity_families)
 
 
 @pytest.fixture(autouse=True)
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
-    """One clock for every module that prices a row, at the turn of a minute: a rate is kept by
-    the minute, so a figure read on the wall clock moves with the second it is read in."""
     stand_in = Clock()
     stand_in.now = 20.0
     assert stand_in.monotonic() % 60 == 0
@@ -57,7 +51,6 @@ async def _kept(_pause: Pause) -> None:
 
 
 def _unkept_holding() -> Holding:
-    """A pause nobody keeps: the fake pool reads none back."""
     return Holding(lambda: None, keep=_kept)
 
 
@@ -128,15 +121,9 @@ async def test_while_only_arriving_files_run_the_time_left_is_theirs(
         assert row.waiting_for_task == STANDING
         assert row.waiting == waiting
 
-    # With a pool and no rate of its own measured yet, the row says so rather than guess. The
-    # files finished above are a rate too, so the pool starts from none.
     book.throughput(Family.IDENTIFY).clear()
     before = await _identify(book, 2727, 24, pool=_Pool())
     assert (before.quick_seconds, before.time_unknown) == (None, FIRST_FILES)
-    # Thirty files in five minutes of work due, fed as the pool feeds it: a tick of fifteen busy
-    # seconds every fifteen seconds, three files of ten worker seconds each on every other one.
-    # The pass alone keeps the one worker busy at 0.1 tasks a second, so its 2,727 files take
-    # 27,270 seconds, and the row says the pass's own swing either side of that.
     for tick in range(1, 21):
         clock.now += 15.0
         book.throughput(Family.IDENTIFY).busy(clock.monotonic(), 15.0)
@@ -176,7 +163,6 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
     idle = await _identify(book, 2727, 0, **split)
     pressed = await _identify(book, 2727, 24, presses={Family.IDENTIFY: Presses(live=3)}, **split)
     running = await _identify(book, 2727, 24, queue=object(), live=carried, **split)
-    # A run somebody pressed, going beside the library's own work.
     beside = Presses(live=3, library=21)
     both = await _identify(book, 2727, 24, presses={Family.IDENTIFY: beside}, **split)
 
@@ -188,8 +174,6 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
 async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(
     temp_db: Database,
 ) -> None:
-    """Files no live job is about wait for their task's own run, running or not: a pass with
-    nothing outstanding and every waiting file among those starts nothing by itself."""
     register_handler("facing", _nothing, name="Facing", family=Family.IDENTIFY, by_itself=True)
     book = await _ledger(temp_db)
 
@@ -215,7 +199,6 @@ async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(
 async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_waiting(
     temp_db: Database, standing: dict[str, int], said: int
 ) -> None:
-    """A row whose lines are made for the same files says how many wait by those lines alone."""
     for name in ("preview", "sprite", "thumbnail"):
         register_handler(name, _nothing, name=name, family=Family.GENERATE, by_itself=True)
     book = await _ledger(temp_db)
@@ -230,15 +213,12 @@ async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_wait
     assert (row.waiting_files, row.waiting_for_task) == (5, said)
 
 
-#: What Generate has left of each type: a picture's thumbnail each, and strips for a few videos.
 PICTURES = 4000
 
 
 async def _generate_beside_a_read(
     book: Ledger, clock: Clock, strips: int, standing: Mapping[str, int]
 ) -> list[FamilyOfWork]:
-    """Generate's row each quarter minute of four beside a read of the same new files, two of its
-    thumbnails done a second, `strips` scrubbing previews left and none of them made."""
     register_handler(PROBE, _nothing, name="Reading", family=Family.SCAN, by_itself=True)
     for job_type in ("picturing", "stripping"):
         register_handler(job_type, _nothing, name=job_type, family=Family.GENERATE, by_itself=True)
@@ -281,8 +261,6 @@ async def _generate_beside_a_read(
 async def test_files_left_for_their_own_task_hold_no_time_back_from_the_files_running(
     temp_db: Database, clock: Clock
 ) -> None:
-    """The strips wait for a press, so no price of theirs is coming: the thumbnails running beside
-    the read are priced without them, at 3,520 files and two a second."""
     rows = await _generate_beside_a_read(
         await _ledger(temp_db), clock, strips=40, standing={"stripping": 40}
     )
@@ -298,7 +276,6 @@ async def test_a_type_with_too_few_files_ever_to_price_holds_no_time_back(
     monkeypatch.setattr(pooled, "SETTLE_AFTER", 120.0)
     rows = await _generate_beside_a_read(await _ledger(temp_db), clock, strips=4, standing={})
     assert rows[-1].quick_seconds is not None, rows[-1].time_unknown
-    # Two minutes to a rate, and two more for the cost of a task to settle.
     assert {row.quick_seconds for row in rows[:14]} == {None}
 
 

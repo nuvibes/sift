@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE FILES VIEWED MOST, LARGE: the first takes the top of the card, the rest share the room
-	 * under it, each its picture to its edges with its place over the corner and its name and views
-	 * over the foot, the name a way to the file.
-	 */
 	import { Avatar, HistorySentence } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
 	import { saidOf } from '$lib/components/insights/figures';
@@ -17,7 +12,6 @@
 	let { rows }: Props = $props();
 
 	const shown = $derived(rows.slice(0, 5));
-	/* A last tile left alone on its row takes the row. */
 	const alone = (index: number) => index === shown.length - 1 && index % 2 === 1;
 </script>
 
@@ -52,7 +46,6 @@
 		grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
 	}
 
-	/* Its one column never grows past it, or a long name would push its views out of sight. */
 	.tile {
 		position: relative;
 		display: grid;
@@ -67,14 +60,12 @@
 		grid-column: 1 / -1;
 	}
 
-	/* The picture fills its tile, whatever the tile's shape. */
 	.tile > :global(.avatar) {
 		grid-area: 1 / 1;
 		aspect-ratio: auto;
 		block-size: 100%;
 	}
 
-	/* Over the picture, which stands in its own layer: the place in heavy type on a scrim. */
 	.place {
 		position: relative;
 		grid-area: 1 / 1;
@@ -116,7 +107,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The first file's views read as its figure. */
 	.lead .views {
 		font: var(--text-h2);
 		color: var(--sift-accent-tint-1);

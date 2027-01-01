@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo Sets a person creates from the folders and ZIP files they chose: one set each, one receipt
-per press.
-
-The press writes its receipt and every set in one write and answers; a folder too large for that
-write is filled behind it by a task (`filling`). The acts that put the photos in are written under
-the receipt, so History says the press once. The receipt is what Undo reads: it names the sets
-the press created, and with their filling rows the acts written on them, so taking it back deletes
-exactly those sets and never one somebody has changed since. An Undo of many pictures is finished
-by a task (`deleting`), its sets off the walls from the press on."""
 
 from __future__ import annotations
 
@@ -47,38 +38,25 @@ from sift.slices.photo_sets.service_deleting import NONE_LEFT, delete_pacer
 
 log = get_logger(__name__)
 
-#: The receipts of these presses, and the name their Undo answers to.
 QUEUE = "photo-sets-created"
 
-#: Why a folder chosen was left without a set, in the words the client says them by.
 Why = Literal["already", "no_photos", "not_found"]
 
-#: The most photos a press puts in sets itself, in its one write, whole folders in the order given;
-#: a folder past what is left of it is filled by the task. A photo put in holds the writer about
-#: 3 ms, so 30 keep the write near the hold a press aims for.
 IN_THE_PRESS = 30
 
-#: The most an Undo deletes before it answers: a photo let go costs 1 to 2 ms, a set a few writes.
 UNDO_PHOTOS_IN_THE_PRESS = 200
 UNDO_SETS_IN_THE_PRESS = 10
 
-#: The set already over this folder, whoever made it: read inside the press's write, so no other
-#: press can create one between the read and the insert.
 _FOLDER_IS_A_SET = "SELECT 1 FROM photo_sets WHERE folder_id = ?"
 _ARCHIVE_IS_A_SET = "SELECT 1 FROM photo_sets WHERE archive_root_id = ? AND archive_rel_path = ?"
 
-#: The sets over these archives of one library, as the import keys them.
 _SETS_OF_ARCHIVES = (
     "SELECT id, archive_rel_path FROM photo_sets WHERE archive_root_id = ?"
     " AND archive_rel_path IN (SELECT value FROM json_each(?))"
 )
 
-#: The receipt's moment, which "changed since" is read from.
 _DECIDED_AT = "SELECT decided_at FROM workbench_decisions WHERE id = ?"
 
-#: Whether anybody changed the set after the press: an act this press did not write or a tag
-#: (which is not in the ledger), so Undo leaves it and says so. A share is asked of the access
-#: layer (`_changed_since`).
 _CHANGED_SINCE = """
 SELECT 1 FROM photo_sets ps
  WHERE ps.id = :set
@@ -92,7 +70,6 @@ SELECT 1 FROM photo_sets ps
                                          AND s.subject_id = ps.id))))
 """
 
-#: The most sets an Undo's sentence names of those it kept.
 MOST_KEPT_NAMED = 100
 
 _STILL_THERE = splice(
@@ -105,10 +82,8 @@ class Created:
     id: str
     name: str
     folder_id: str
-    #: The photos it takes in, and whether the task is still putting them in.
     pictures: int = 0
     filling: bool = False
-    #: The ZIP file's name in the folder, where the set was created from one.
     zip: str | None = None
 
 
@@ -117,7 +92,6 @@ class _Chosen:
     folder_id: str
     name: str
     stills: list[str]
-    #: A ZIP file's `(root_id, rel_path)` and its name, or None for the folder itself.
     archive: tuple[str, str] | None = None
     zip: str | None = None
 
@@ -132,16 +106,12 @@ class Left:
 
 @dataclass(frozen=True, slots=True)
 class Pressed:
-    """What one press came to: the sets, the folders left and why, and the receipt to undo."""
-
     created: tuple[Created, ...]
     left: tuple[Left, ...]
     receipt: str | None
 
 
 class SetsByHand:
-    """One Photo Set from each chosen folder, and the receipts that take them back."""
-
     name = QUEUE
     reversible = True
 
@@ -170,9 +140,6 @@ class SetsByHand:
         folder_ids: Sequence[str],
         zips: Sequence[tuple[str, str]] = (),
     ) -> Pressed:
-        """One set per folder, named after it, of the photos directly in it that this viewer may
-        change, and one per ZIP file, given as its folder and its name there, of the photos in it;
-        one already a set, with no photos, or out of reach is left and said."""
         chosen: list[_Chosen] = []
         left: list[Left] = []
         asked: list[tuple[str, str | None]] = [
@@ -195,7 +162,6 @@ class SetsByHand:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 fresh = await self._not_sets_yet(connection, chosen, left)
                 if fresh:
-                    # The receipt first: every act of the press is written under it.
                     receipt = await self._receipt_on(connection, viewer, fresh)
                     own = await self._create_on(connection, viewer, fresh, created, receipt)
                     await extend_receipt(
@@ -208,7 +174,6 @@ class SetsByHand:
         if any(one.filling for one in created):
             await self._filling.start(self._queue, by=viewer.id)
         log.info("photo_sets.created_by_hand", created=len(created), left=len(left))
-        # Said in the order chosen, whichever read or write left each one.
         place = {key: at for at, key in enumerate(asked)}
         left.sort(key=lambda one: place[(one.folder_id, one.zip)])
         return Pressed(tuple(created), tuple(left), receipt)
@@ -224,9 +189,6 @@ class SetsByHand:
         return _Chosen(folder_id, folder.name, stills)
 
     async def _zip_chosen(self, viewer: Viewer, folder_id: str, name: str) -> _Chosen | Left:
-        """The ZIP file of this name directly in the folder, named after it as an import names
-        one, with its photos on disk that this viewer may change. A file gone from the disk has
-        its photos marked missing, so it reads as gone, and so does one `zips_in` leaves out."""
         folder = None if "/" in name else await self._access.get_folder(viewer, folder_id)
         if folder is None:
             return Left(folder_id, name, "not_found", zip=name)
@@ -239,14 +201,10 @@ class SetsByHand:
         allowed = list((await self._access.actionable_of(viewer, stills)).allowed)
         if not allowed:
             return Left(folder_id, name, "no_photos", zip=name)
-        # Kept out before its folder left Sift, it is known by this folder's row from here on, which
-        # is what lets it in.
         await is_kept_out(self._db, self._content, *archive)
         return _Chosen(folder_id, PurePosixPath(name).stem, allowed, archive=archive, zip=name)
 
     async def zips_in(self, viewer: Viewer, folder_id: str) -> list[tuple[str, str | None]]:
-        """The ZIP files directly in a folder that this viewer is shown a picture of, by name,
-        each with the Photo Set it already is, where this viewer may see that set."""
         folder = await self._access.get_folder(viewer, folder_id)
         if folder is None:
             return []
@@ -268,7 +226,6 @@ class SetsByHand:
     async def _not_sets_yet(
         self, connection: Connection, chosen: Sequence[_Chosen], left: list[Left]
     ) -> list[_Chosen]:
-        """The folders and ZIP files chosen that no set is over yet; the others are left, said."""
         fresh: list[_Chosen] = []
         for one in chosen:
             if await self._already(connection, one):
@@ -285,9 +242,6 @@ class SetsByHand:
         created: list[Created],
         receipt: str,
     ) -> list[str]:
-        """Each set, in the press's one write: a folder within what is left of `IN_THE_PRESS` is
-        filled here, a larger one is written down for the task. Answers the acts written, each
-        under the press's receipt. The cover is the default one, since nobody chose it."""
         room = IN_THE_PRESS
         actor = Actor.user(viewer.id)
         acts: dict[str, str] = {}
@@ -332,7 +286,6 @@ class SetsByHand:
 
     @staticmethod
     async def _already(connection: Connection, one: _Chosen) -> bool:
-        """Whether a set is over this folder or ZIP file already, whoever made it."""
         if one.archive is None:
             found = await connection.execute_fetchall(_FOLDER_IS_A_SET, (one.folder_id,))
         else:
@@ -342,28 +295,23 @@ class SetsByHand:
     async def _receipt_on(
         self, connection: Connection, viewer: Viewer, chosen: Sequence[_Chosen]
     ) -> str:
-        """The press's receipt, before its sets: what it holds is written once they are there."""
         return await self._recorder.record_on(
             connection,
             queue=QUEUE,
             user_id=viewer.id,
-            # The fold reads the title: two sets are two lines, never one "2 times".
             title=_title(chosen),
             detail=", ".join(one.name for one in chosen[:3]),
             payload=_payload((), []),
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """No pictures: the line names the sets, and each set's page shows its own."""
         del viewer, payload
         return ()
 
     def is_final(self, payload: str) -> bool:
-        """No Undo where every set the press created has been deleted: it would undo nothing."""
         return bool(_held(payload).get(NONE_LEFT))
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
-        """Delete the sets the press created that nobody has changed since; their photos stay."""
         held = _held(payload)
         sets = held.get("sets", [])
         acts = [str(one) for one in held.get("acts", [])]
@@ -375,7 +323,6 @@ class SetsByHand:
             set_id = str(one.get("id") or "")
             if not set_id or await self._db.fetch_one(_STILL_THERE, (set_id,)) is None:
                 continue
-            # The act the task's pages wrote is the press's too, though the receipt came first.
             filled = await self._filling.act_of(set_id)
             own = json.dumps([*acts, filled] if filled else acts)
             if await self._changed_since(set_id, at, own):
@@ -390,20 +337,16 @@ class SetsByHand:
     async def _begin_page(
         self, viewer: Viewer, page: Sequence[str], zips: dict[str, ZipFile | None]
     ) -> float:
-        """One write of an Undo's first half; answers how long it held the writer."""
         actor = Actor.user(viewer.id)
         async with telling(self._db, whoever_sees("photo_set", *page), About.LIBRARY) as connection:
             began = time.monotonic()
             for one in page:
-                # The receipt, drawn as undone, is the line: no "deleted" beside it.
                 await self._service.begin_delete_on(
                     connection, one, actor=actor, recorded=False, kept_out=zips[one]
                 )
         return (time.monotonic() - began) * 1000
 
     async def _delete_all(self, viewer: Viewer, going: Sequence[str]) -> None:
-        """Every set taken off the walls in paced pages, then deleted here where they are few, by
-        the task where they are not."""
         zips = {one: await zip_of_set(self._db, self._content, one) for one in going}
         pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         start = 0
@@ -420,7 +363,6 @@ class SetsByHand:
             await deleting.start(self._queue, by=viewer.id)
 
     async def delete(self, viewer: Viewer, photo_set_id: str) -> None:
-        """Delete one set as its own act; a ZIP file's is not created again by the next scan."""
         kept_out = await zip_of_set(self._db, self._content, photo_set_id)
         await self._delete_now(viewer, photo_set_id, kept_out=kept_out)
 
@@ -433,8 +375,6 @@ class SetsByHand:
         kept_out: ZipFile | None = None,
         pacer: PagePacer | None = None,
     ) -> None:
-        """The delete inside the request. Once begun it is off the walls, so one that fails part
-        way goes to the task rather than waiting there for the next start."""
         try:
             await self._service.delete(
                 photo_set_id,
@@ -450,7 +390,6 @@ class SetsByHand:
             await deleting.start(self._queue, by=viewer.id)
 
     async def _changed_since(self, set_id: str, at: int, own: str) -> bool:
-        """Whether the set was shared, tagged or acted on by anything but its own press."""
         if await self._access.grants_on(ObjectType.PHOTO_SET, set_id):
             return True
         changed = await self._db.fetch_one(
@@ -459,7 +398,6 @@ class SetsByHand:
         return changed is not None
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """The History line of the press, for one set by its name and for several by their count."""
         sets = _held(recorded.payload).get("sets", [])
         if not sets:
             return None
@@ -474,7 +412,6 @@ class SetsByHand:
 
 
 def _payload(created: Sequence[Created], own: list[str]) -> str:
-    """The receipt as Undo reads it: the sets the press created and the acts written on them."""
     sets = [
         {"id": one.id, "name": one.name, "folder_id": one.folder_id}
         | ({} if one.zip is None else {"zip": one.zip})
@@ -491,7 +428,6 @@ def _title(created: Sequence[_Chosen | Created]) -> str:
 
 
 def _from(zips: Sequence[str | None]) -> str:
-    """Where the sets came from, by whether each had a ZIP file's name."""
     some = sum(1 for one in zips if one)
     if len(zips) == 1:
         return " from a .zip file" if some else " from a folder"
@@ -506,8 +442,6 @@ def _sets(count: int) -> str:
 
 
 def _kept_said(kept: Sequence[str], names: Mapping[str, str]) -> Line:
-    """Why Undo left some sets, or nothing where it took them all: each set by its name now, linked,
-    a long list folded, and by their count where this viewer may be told no name."""
     if not kept:
         return ()
     ending = "the Photo Set" if len(kept) == 1 else "the Photo Sets"
@@ -530,5 +464,4 @@ def _held(payload: str) -> dict[str, list[dict[str, str]]]:
     return found if isinstance(found, dict) else {}
 
 
-#: Held as a part so nothing imports this slice to reach it.
 BY_HAND: Part[SetsByHand] = Part("photo_sets_by_hand")

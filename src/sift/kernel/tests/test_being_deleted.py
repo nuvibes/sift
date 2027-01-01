@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The clause that leaves out a thing being deleted."""
 
 from __future__ import annotations
 

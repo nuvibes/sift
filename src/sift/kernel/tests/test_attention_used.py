@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person using Sift from any device steps background work back, as input on this computer does.
-
-The beat marks `USED`; the pool's next reconfigure reads it. Driven with a clock a test moves, so
-the minute is crossed in both directions without waiting for one.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +10,6 @@ from sift.kernel import attention
 from sift.kernel.attention import ATTENTION_SECONDS, Attention, Used
 from sift.kernel.config import Settings
 
-#: The module's own reading, kept before the suite's fixture swaps it for a stand-in.
 _SHARED = attention.ATTENTION
 
 

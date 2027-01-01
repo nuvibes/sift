@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every version stamp a table keeps is compared by a statement that decides what work is left.
-
-A stamp (a `*_version`, a model `revision`, an `algorithm` number) is written beside a result
-so that a better recipe can find the rows made by an older one. Written and never compared, raising
-it redoes nothing: every older row still counts as done and no count says otherwise. So each stamp
-column must appear in a read that treats an older value as still to do: compared with `<`, `<=`,
-`>=`, `<>`, `!=` or `IS NOT` against a bound value, or with `=` inside a `NOT EXISTS`, or against a
-number written into the statement.
-
-Read from the source rather than a database, like the other statement gates: the tables are the
-`CREATE TABLE` and `ADD COLUMN` statements in the tree, and the reads are every other statement.
-"""
 
 from __future__ import annotations
 
@@ -26,10 +14,8 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: What a stamp column is called.
 STAMP_NAME = re.compile(r"^(?:\w+_version|revision|algorithm)$")
 
-#: Stamps that are not about a result and so have nothing to compare, each with why.
 NOT_RESULTS: dict[tuple[str, str], str] = {
     ("semantic_indexed_by_set", "revision"): "semantic_indexed under the name its rebuild fills "
     "before it is renamed",
@@ -48,7 +34,6 @@ NOT_RESULTS: dict[tuple[str, str], str] = {
     "count compares watermark_scans.revision",
 }
 
-#: Stamps no count reads yet. Each is a fault; the gate fails when one is fixed and still listed.
 OWED: dict[tuple[str, str], str] = {}
 
 _CREATE = re.compile(
@@ -56,7 +41,6 @@ _CREATE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 _ADD_COLUMN = re.compile(r"ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(\w+)", re.IGNORECASE)
-#: The first word of each column definition: at the start of the body or after a comma.
 _COLUMN = re.compile(r"(?:^|,)\s*(\w+)\b")
 _BOUND = r"(?:\?|:\w+)"
 
@@ -72,7 +56,6 @@ def _modules() -> list[Path]:
 
 
 def stamps(sources: Iterable[str]) -> set[tuple[str, str]]:
-    """Every (table, column) whose column is named like a stamp, from the statements given."""
     found: set[tuple[str, str]] = set()
     for text in sources:
         for table, body in _CREATE.findall(text):
@@ -91,7 +74,6 @@ def _is_writer(statement: str) -> bool:
 
 
 def compared(table: str, column: str, statement: str) -> bool:
-    """Whether this statement reads `column` of `table` as a staleness test."""
     if _is_writer(statement) or not re.search(rf"\b{table}\b", statement):
         return False
     name = rf"(?:\b\w+\.)?\b{column}\b"
@@ -105,7 +87,6 @@ def compared(table: str, column: str, statement: str) -> bool:
 
 
 def uncompared(sources: list[str]) -> set[tuple[str, str]]:
-    """The stamps no statement among these compares."""
     return {
         (table, column)
         for table, column in stamps(sources)
@@ -138,7 +119,6 @@ def test_every_listed_stamp_exists() -> None:
 
 
 def test_the_gate_refuses_a_stamp_only_written() -> None:
-    """The known positive: a stamp written by a writer and counted without it is refused."""
     table = "CREATE TABLE IF NOT EXISTS widgets (id TEXT, recipe_version INTEGER NOT NULL)"
     write = "INSERT INTO widgets (id, recipe_version) VALUES (?, ?)"
     count = "SELECT COUNT(*) FROM widgets WHERE recipe_version = ?"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder's rule: one per folder, never one that would move a file a second time."""
 
 from __future__ import annotations
 
@@ -75,7 +74,6 @@ async def test_a_rule_that_would_move_a_file_twice_is_refused(
 ) -> None:
     libraries = {"managed": managed, "second": second_managed}
     rules = RuleStore(temp_db, library_store)
-    # A rule already there: `second/ruled` moves to `managed/other`.
     await rules.put(
         await _at(library_store, second_managed, "ruled"),
         await _at(library_store, managed, "other"),

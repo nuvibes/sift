@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The words a receipt saved that Sift no longer says, read as they are said now.
-
-A receipt's title and the line under it are stored, so an old one still says "Undo moves them back"
-or "this file". Each phrase here names one act exactly and says one thing now, so the reading can't
-change what a receipt says happened.
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,6 @@ from collections.abc import Callable
 
 
 def _said(one: str, many: str) -> Callable[[re.Match[str]], str]:
-    """The phrase with its pronoun said as the thing: one, or several."""
 
     def swap(found: re.Match[str]) -> str:
         word = found["w"]
@@ -28,13 +21,11 @@ _FILE = _said("the file", "the files")
 _GROUP = _said("the group", "the groups")
 
 _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
-    # First, since phrases below open on "Undo".
     (re.compile(r"\bTaking this back (?=[a-z])"), "Undo "),
     (
         re.compile(r"\bNo file is touched and nothing is deleted\."),
         "No files are changed or deleted.",
     ),
-    # --- faces: the two that name a file come before the ones that name a face
     (re.compile(r"\bThe face in (?P<w>it|them) is named as another person\b"), _FILE),
     (
         re.compile(r"(?<=named as another person\. )Undo puts (?P<who>.+?) on (?:it|them) again\b"),
@@ -124,7 +115,6 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         ),
         r"Sift won't suggest the \g<many> again",
     ),
-    # --- files
     (
         re.compile(r"\bwhich is identical to it on the fingerprint\b"),
         "which has the same fingerprint as the file",
@@ -156,7 +146,6 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         re.compile(r"\bwere kept, and these will not be raised again\b"),
         "were kept, and Sift won't suggest the files as duplicates again",
     ),
-    # --- a task's run and the benchmark's settings
     (re.compile(r"\b(?P<on>[Oo])n its schedule\b"), r"\g<on>n schedule"),
     (re.compile(r"\(it was (?P<value>[^()]+)\)"), r"(\g<value> before)"),
     (
@@ -201,7 +190,6 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
 
 
 def retired_words(text: str) -> str:
-    """A saved title or the line under it, with every retired phrase said the way it is now."""
     for shape, now in _RETIRED:
         text = shape.sub(now, text)
     return text

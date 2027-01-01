@@ -1,16 +1,3 @@
-// What `check_press_height.js` refuses, as a function of one file's code (comments already taken
-// out) and where the file is, so the unit suite can hand it lines and watch it refuse them.
-//
-// Every press is one height, `--control-height`, whatever its tone. The small height is a press
-// inside something that is itself small, and a press cannot ask for it: a holder in `KEPT` gives it
-// to what it draws (`PressSize size="small"`, or `givePressSize('small')`), and `Button` reads it.
-// So the refusals are the ways around that:
-//
-//   - a `size` handed to a press;
-//   - the small height given, or the small token read, by a file that is not a kept holder;
-//   - a settings row whose press is filled or a link, where only a typed form's Save is filled.
-
-/** The holders whose presses are small, as paths from `src`, each with what it is. */
 export const KEPT = {
 	'lib/components/common/Notice.svelte': 'a Notice',
 	'lib/tips/HintPress.svelte': 'the press a Hint hangs from',
@@ -21,24 +8,19 @@ export const KEPT = {
 	'lib/components/FacesInThis.svelte': "a face card's own presses"
 };
 
-/** The primitives that draw a press at the height they are given, and the token's home. */
 const DRAWS_THE_SIZE = [
 	'app.css',
 	'lib/components/common/Button.svelte',
 	'lib/components/common/MenuButton.svelte'
 ];
 
-/** A rule dressing a press (a `button`, a `.btn`) at a small height written as a number. */
 const LITERAL = /(^|\n)([^{}\n]*(?:\bbutton\b|\.btn\b)[^{}\n]*)\{([^}]*)\}/g;
 const SMALL_NUMBER = /(?:^|[;\s])(?:min-)?(?:block-size|height)\s*:\s*(?:3[0-4]px|2rem)\b/;
 
-/** A press's opening tag; an arrow function inside an attribute does not end it. */
 const PRESS = /<(Button|SplitButton|ChooseFile|MenuButton)\b((?:=>|[^>])*?)\/?>/g;
 
-/** The holders on a settings pane whose press is the row's act. */
 const ROW = /<(\/?)(LabelledRow|FieldRow|ActionRow|SettingRow|FormCard)\b/g;
 
-/** A snippet a pane hands to a row as its act, its press or its control. */
 const ACT = /\{#snippet\s+(?:act|actions|press|beside|control|trailing)\w*\s*\(/g;
 
 /** @param {string} text @param {number} index */
@@ -49,11 +31,7 @@ function lineOf(text, index) {
 /** @param {string} where */
 const isPane = (where) => where.startsWith('lib/settings-ui/') && where.endsWith('.svelte');
 
-/**
- * Each settings row's body, from its opening tag to its closing one, with any dialog inside it
- * blanked: a dialog's presses are the dialog's, not the row's.
- *
- * @param {string} code
+/** @param {string} code
  * @returns {{ start: number, body: string }[]}
  */
 function rowsIn(code) {
@@ -80,10 +58,7 @@ function rowsIn(code) {
 	return found;
 }
 
-/**
- * Every way around the one press height in one file.
- *
- * @param {string} code the file with its comments taken out
+/** @param {string} code the file with its comments taken out
  * @param {string} where its path from `src`
  * @returns {{ line: number, what: string }[]}
  */

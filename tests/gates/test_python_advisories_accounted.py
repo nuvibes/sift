@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An advisory the Python audit passes is written down once, with why and what ends it.
-
-Every run of pip-audit over the lock reads the same list, so a push, the weekly run and the local
-run pass the same ids and no command line carries an id of its own.
-"""
 
 from __future__ import annotations
 

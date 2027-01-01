@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each type has left that the runs going now will reach: the walks' unread files added, the
-files waiting for their own task taken off."""
 
 from __future__ import annotations
 
@@ -18,14 +16,10 @@ def with_unread(
     kinds: Mapping[str, Mapping[str, float]],
     unread: FilesToRead,
 ) -> tuple[dict[str, KindOfWork], dict[str, dict[str, float]]]:
-    """The read (key "") and each product after it with the walks' files not yet taken in added to
-    what it has left, to its total and to its mix, by the library's rule for an unread file
-    (`UNREAD_KINDS`). A file taken in leaves the walk's count as the library's starts counting it."""
     added = dict(work)
     mixed = {job_type: dict(mix) for job_type, mix in kinds.items()}
     for key, job_type in (("", PROBE), *PRODUCT_TYPES.items()):
         kind = work.get(job_type)
-        # A product switched off wants nothing and has no total; a new library's read has 0.
         if kind is None or kind.waiting is None or not (kind.total or job_type == PROBE):
             continue
         wanted = UNREAD_KINDS.get(key)
@@ -48,8 +42,6 @@ def less_standing(
     standing: Mapping[str, int],
     arriving: Mapping[str, Mapping[str, float]],
 ) -> tuple[dict[str, KindOfWork], dict[str, Mapping[str, float]]]:
-    """`work` without each type's files waiting for their own task, and `kinds` of those `arriving`.
-    Off their own type and no other: a type nothing makes now has no price to wait for."""
     coming = {
         one: kind
         if not kind.waiting or not standing.get(one)

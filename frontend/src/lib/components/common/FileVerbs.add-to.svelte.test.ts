@@ -1,16 +1,3 @@
-/*
- * Every door onto Add to opens one menu, and every list in it acts on everything the door is over.
- *
- * The selection bar's Add to, a file's own and the right-click menu's are one menu only while the
- * host hands every door the same rows with the same lists. A bar handed the rows without the lists
- * draws five rows that open nothing out, beside two doors whose rows open into the list.
- *
- * Mounted for real, because the fault would live in what the host hands each door, which no reading of
- * the declaration alone can see. Asserted, per door: the same six rows in the same order with the
- * same words and glyphs, the same list object behind each of the five places, and a pick through
- * the bar's list writes to every file picked through the same store call a pick on one file makes,
- * so the announce and the History line are the one act's. Nothing here names anything real.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,18 +72,15 @@ function doors(): Doors {
 	return handed;
 }
 
-/** The Add to the selection bar names, as `barShape` splits it for the bar to draw. */
 function barAddTo(all: Doors): Verb | undefined {
 	const shape = barShape(all.bar(PICKED));
 	return [...shape.named, ...(shape.door ? [shape.door] : [])].find((verb) => verb.id === 'add');
 }
 
-/** The Add to a file's own screen and the right-click menu draw, off `menu`. */
 function menuAddTo(all: Doors, ids: string[], subject?: string): Verb | undefined {
 	return all.menu(ids, subject).find((verb) => verb.id === 'add');
 }
 
-/** A row as a person reads it: its words, its glyph, and whether it opens out into a list. */
 function readAs(verb: Verb) {
 	return { id: verb.id, label: verb.label, icon: verb.icon, list: verb.pick !== undefined };
 }
@@ -131,7 +115,6 @@ describe('the three doors onto Add to open one menu', () => {
 			'Song',
 			'Favorites'
 		]);
-		// Every place opens out into its list on the bar, never as a row opening a sheet.
 		expect(rows?.filter((row) => row.list).map((row) => row.id)).toEqual([
 			'assign',
 			'site',
@@ -151,17 +134,11 @@ describe('the three doors onto Add to open one menu', () => {
 		for (const row of bar.filter((one) => one.pick)) {
 			const twin = menu.find((one) => one.id === row.id);
 			expect(twin?.pick, `${row.label} is one list on both doors`).toBe(row.pick);
-			// A press beside the list is the road back to a sheet of the bar's own.
 			expect(row.run, `${row.label} carries no second way in`).toBeUndefined();
 		}
 	});
 });
 
-/*
- * One pick through the BAR's list, over three files, per place: every file handed to the one store
- * call the same pick on ONE file makes (through a file's own Add to), so the write, its announce
- * and its History line are the single-file act's, over the set.
- */
 describe('a pick from the selection bar acts on the whole selection', () => {
 	const CHOICE = { id: 'thing-1', name: 'Marram' };
 
@@ -201,7 +178,6 @@ describe('a pick from the selection bar acts on the whole selection', () => {
 		}
 	];
 
-	/** The file ids a store call was handed, wherever the store takes them. */
 	const idsIn = (call: unknown[]): unknown =>
 		call.find((arg) => Array.isArray(arg) && arg.includes(ONE));
 
@@ -219,18 +195,15 @@ describe('a pick from the selection bar acts on the whole selection', () => {
 			expect(store).toHaveBeenCalledTimes(2);
 			expect(idsIn(store.mock.calls[0])).toEqual([ONE]);
 			expect(idsIn(store.mock.calls[1])).toEqual(PICKED);
-			// Said both times, by the one sentence table (`AssetActions.#landed`).
 			expect(vi.mocked(toasts.show)).toHaveBeenCalledTimes(2);
 		});
 	}
 });
 
-/* Unticking a person takes the name off the faces in the files too, so it is asked first. */
 describe('taking a person off a selection', () => {
 	const ADA = { id: 'p-ada', name: 'Ada Lovelace' };
 	const question = () => document.querySelector('[role="alertdialog"]');
 
-	/** The untick, over what the server says the faces are. */
 	function untick(ids: string[], found: object | Error) {
 		vi.mocked(api.post).mockReset();
 		if (found instanceof Error) vi.mocked(api.post).mockRejectedValue(found);

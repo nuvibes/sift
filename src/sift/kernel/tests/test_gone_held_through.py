@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder deleted while a place above it was in a User's Hidden is held through that place: shown
-again, it lets go of the folder unless another place above holds it too, and put back it holds it
-again. What was hidden itself, or went with what held it, stays held whatever is shown."""
 
 from __future__ import annotations
 
@@ -9,7 +6,7 @@ from typing import NamedTuple
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer, gone_from_hidden
 from sift.kernel.access.history_events import events_recent
 from sift.kernel.access.history_feed import presses_recent
@@ -21,7 +18,6 @@ from sift.testing.fixtures import create_user, hide
 pytestmark = pytest.mark.anyio
 
 ROOT, TOP, TIDE, POOL, REEF, BESIDE = "r", "f-top", "f-tide", "f-pool", "f-reef", "f-cove"
-#: Each folder with the one above it and its path.
 FOLDERS = (
     (TOP, None, ""),
     (TIDE, TOP, "tide"),
@@ -31,7 +27,6 @@ FOLDERS = (
 )
 PLACED = "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)"
 HELD = "SELECT thing_id FROM gone_from_hidden WHERE user_id = ? AND held = 1 ORDER BY thing_id"
-#: What a library from before the step has: the table of the holders and what writes it, not there.
 BEFORE_THE_STEP = (
     "DROP TABLE gone_held_through",
     "DROP TRIGGER gone_folder_departs",
@@ -58,7 +53,6 @@ class Library(NamedTuple):
         await self.db.execute("DELETE FROM folders WHERE id = ?", (folder,))
 
     async def held(self, viewer: Viewer | None = None) -> list[str]:
-        """Each folder gone that this User's Hidden holds."""
         rows = await self.db.fetch_all(HELD, ((viewer or self.admin).id,))
         return [str(row["thing_id"]) for row in rows]
 
@@ -69,7 +63,6 @@ class Library(NamedTuple):
 
 @pytest.fixture
 async def library(temp_db: Database) -> Library:
-    """A library folder with a folder three deep in it, and two admins."""
     await temp_db.initialize_schema()
     admin, other = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.ADMIN)
     await temp_db.execute(
@@ -91,7 +84,6 @@ async def test_a_place_shown_again_lets_go_of_the_folders_held_through_it_alone(
 
     await library.show(kind, place)
     assert await library.held() == []
-    # Put back, it holds what was under it again.
     await library.hide(kind, place)
     assert await library.held() == [POOL, REEF]
 
@@ -116,7 +108,6 @@ async def test_a_folder_held_through_two_places_is_let_go_of_with_the_last(
 async def test_a_place_hidden_after_the_delete_holds_what_was_under_it(
     library: Library, hidden_first: bool
 ) -> None:
-    """The folder was under it, so one above both shown again is not enough."""
     await library.hide("folder", TOP)
     if hidden_first:
         await library.hide("folder", TIDE)
@@ -154,7 +145,6 @@ async def test_one_under_a_hidden_folder_going_with_it_stays_held_and_the_others
 
 @pytest.mark.parametrize("goes", ["folder", "library folder"])
 async def test_a_holder_that_is_deleted_was_not_shown_again(library: Library, goes: str) -> None:
-    """Its hide goes with it, and nobody took it off."""
     await library.hide("folder", TIDE)
     await library.delete(POOL)
     if goes == "folder":
@@ -163,7 +153,6 @@ async def test_a_holder_that_is_deleted_was_not_shown_again(library: Library, go
         await library.db.execute("DELETE FROM library_roots WHERE id = ?", (ROOT,))
     assert not await library.db.fetch_all("SELECT 1 FROM folder_user_state")
     assert await library.held() == [POOL, REEF, TIDE]
-    # Whatever else above it is hidden and shown.
     if goes == "folder":
         await library.hide("folder", TOP)
         await library.show("folder", TOP)
@@ -186,7 +175,6 @@ async def test_one_users_hide_lets_go_of_nothing_in_another_s(library: Library) 
 async def test_a_folder_beside_the_one_in_hidden_is_not_held_as_it_goes(
     library: Library, kind: str
 ) -> None:
-    """Another folder, or another library folder, says nothing of this one."""
     if kind == "root":
         await library.db.execute(
             "INSERT INTO library_roots (id, name, abs_path, created_at)"
@@ -204,7 +192,6 @@ async def test_a_folder_beside_the_one_in_hidden_is_not_held_as_it_goes(
 
 
 async def test_one_kept_from_before_the_holders_were_stays_held(library: Library) -> None:
-    """The step finds nobody to ask what held it, and keeps on the private side."""
     before = "INSERT INTO gone_from_hidden (user_id, kind, thing_id) VALUES (?, 'folder', ?)"
     for statement in BEFORE_THE_STEP:
         await library.db.execute(statement)
@@ -225,7 +212,6 @@ async def test_one_kept_from_before_the_holders_were_stays_held(library: Library
 async def test_history_names_a_folder_again_once_nothing_above_it_is_in_hidden(
     library: Library,
 ) -> None:
-    """By its id: its name says nothing of where it was."""
     db = library.db
     async with db.write() as connection:
         await record_event(
@@ -252,7 +238,6 @@ async def test_history_names_a_folder_again_once_nothing_above_it_is_in_hidden(
 async def test_a_library_folder_in_hidden_holds_only_the_acts_of_folders_that_were_in_it(
     library: Library, hidden: str, shown: bool
 ) -> None:
-    """A folder gone with its library folder is held by that one's Hidden, and by no other's."""
     db = library.db
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r-two', 'Quay', '/q', 0)"

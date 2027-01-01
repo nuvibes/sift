@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No SQL names a table of kept counts but in `kept_counts` and in the modules that keep them.
-
-A count read past `kept_counts` could tell a reader how much is in Hidden. Read from the syntax
-tree: a text spliced, joined or formatted together is put together first, and a part only known
-when it runs may stand for any of the name.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +18,6 @@ SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 TABLES = frozenset(table.name for table in _TABLES.values())
 ONE_PLACE = "kernel/access/kept_counts.py"
 
-#: The modules that write the counts, make their tables or check them against the files.
 KEEPERS = {
     "kernel/access/visibility.py": "the steps between versions",
     "kernel/access/visibility_by_media.py": "the fill of the kinds counted after start-up",
@@ -46,25 +39,20 @@ KEEPERS = {
     "slices/faces/schema_waiting.py": "the groups of faces waiting, moved by the counts",
 }
 
-#: A whole text that is a table's name or holds one, and is no SQL.
 NOT_SQL = {
     "kernel/access/merged.py": {"viewer_entity_counts", "viewer_partner_counts"},
     "kernel/access/repository/read_file_counts.py": {"access.viewer_stats"},
     "slices/faces/schema.py": {"viewer_entity_counts"},
 }
 
-#: What a text cannot say until it runs: a value put in, or a template's marker.
 UNKNOWN = "\0"
 _MARKER = re.compile(r"\{\{\w+\}\}|<<\w+>>|\{[\w.]*\}")
-#: A quoted text kept, a comment dropped.
 _COMMENT = re.compile(r"('(?:[^']|'')*')|--[^\n\0]*")
 _WORD = re.compile(r"[\w\0]+")
-#: What part of a name says it may be one of the tables; `:viewer` with a text after it does not.
 _TELLS = ("viewer_", "_counts", "_totals", "_stats")
 
 
 def _constants(tree: ast.Module) -> dict[str, ast.expr]:
-    """Each name a module gives one value at its top level."""
     found: dict[str, ast.expr] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
@@ -79,7 +67,6 @@ def _constants(tree: ast.Module) -> dict[str, ast.expr]:
 
 
 def _text(node: ast.expr, constants: dict[str, ast.expr], depth: int = 0) -> str:
-    """The text an expression gives, `UNKNOWN` where only a run can say."""
     if isinstance(node, ast.Constant):
         return node.value if isinstance(node.value, str) else UNKNOWN
     if isinstance(node, ast.JoinedStr):
@@ -96,7 +83,6 @@ def _text(node: ast.expr, constants: dict[str, ast.expr], depth: int = 0) -> str
 
 
 def _names_one(text: str) -> bool:
-    """Whether a text names one of the tables, or could once its unknown parts are known."""
     shown = _COMMENT.sub(lambda found: found[1] or "", _MARKER.sub(UNKNOWN, text))
     for word in _WORD.findall(shown):
         if UNKNOWN not in word:
@@ -114,13 +100,11 @@ def _docstrings(tree: ast.Module) -> set[int]:
 
 
 def named_in(source: str) -> Iterator[tuple[int, str]]:
-    """Each text of a module naming one of the tables, with its line."""
     tree = ast.parse(source)
     constants, within = _constants(tree), _docstrings(tree)
     for node in ast.walk(tree):
         if id(node) in within or not isinstance(node, ast.Constant | ast.JoinedStr | ast.BinOp):
             continue
-        # The whole of a text put together, never its parts again.
         for child in ast.walk(node):
             if child is not node:
                 within.add(id(child))
@@ -134,7 +118,6 @@ def _read() -> dict[str, list[tuple[int, str]]]:
     found = {}
     for path in sorted(SOURCE.rglob("*.py")):
         name = path.relative_to(SOURCE).as_posix()
-        # `testing/` builds and checks made-up libraries; no reader is answered from it.
         if "tests" in path.parts or name.startswith("testing/"):
             continue
         texts = list(named_in(path.read_text(encoding="utf-8")))
@@ -158,7 +141,6 @@ def test_only_the_keepers_name_a_table_of_kept_counts() -> None:
 
 
 def _tables_text(source: str) -> set[str]:
-    """The names a keeper gives to text naming one of the tables."""
     constants = _constants(ast.parse(source))
     return {
         name
@@ -172,7 +154,6 @@ def _tables_text(source: str) -> set[str]:
 
 
 def borrowed_in(source: str, kept: dict[str, set[str]]) -> list[str]:
-    """What a module takes of the keepers' own SQL: imported by name, or read off the keeper."""
     tree = ast.parse(source)
     borrowed, modules = [], {}
     for node in ast.walk(tree):

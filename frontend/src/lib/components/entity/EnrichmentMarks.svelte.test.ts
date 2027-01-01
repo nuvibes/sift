@@ -1,10 +1,3 @@
-/*
- * The heart, the stars and the stash-box marks on an entity's page stand at one even spacing.
- *
- * The heart and the stars are controls, each a glyph in a box; in their row a mark takes a
- * control's box (`padded`), so every glyph is the same distance from the next. Read off the
- * stylesheets, because jsdom lays nothing out.
- */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import EnrichmentMarks from './EnrichmentMarks.svelte';
@@ -14,13 +7,10 @@ import { readFileSync } from 'node:fs';
 import ratingSource from '$lib/components/common/RatingChip.svelte?raw';
 import generated from '$lib/generated/icon-codepoints.json';
 
-/** The character the icon font draws for one glyph name, which is what `Icon` renders. */
 const codepoints = generated as Record<string, string>;
 
-/* The heart's box is the shared press's; read off the disk, since `?raw` CSS comes back empty. */
 const appCss = readFileSync('src/app.css', 'utf8');
 
-/** The value one rule of a stylesheet gives one property, or null where the rule does not. */
 function declared(source: string, selector: string, property: string): string | null {
 	const style = source.includes('<style>') ? source.slice(source.indexOf('<style>')) : source;
 	const at = style.indexOf(`${selector} {`);
@@ -68,8 +58,6 @@ it('draws the padded marks at the glyph size of the controls beside them', () =>
 });
 
 it('draws the Created by mark in the glyph and words of the act that made the row', () => {
-	// A tag Sift put on a file it compressed wears Compress; one on a file it edited wears Modify's
-	// drafting tools. With no act stored the pass's own general mark and words stay.
 	for (const [act, glyph, said] of [
 		['compress', 'compress', 'Created by Sift, while compressing files'],
 		['edit', 'design_services', 'Created by Sift, while editing files'],

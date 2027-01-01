@@ -1,13 +1,7 @@
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is no widget here. It is a bordered region holding a wrapping row of
-	   `SavedFilterButton` and one editing state; the behaviour is the library's. */
-	/* NOT ON THE GALLERY: this reads the one list of kept filters and writes to it, so a second live
-	   copy would act on the same rows. */
+	/* WHY NOT BITS-UI: there is no widget here. */
+	/* NOT ON THE GALLERY: this reads the one list of kept filters and writes to it, so a second live copy would act on the same rows. */
 
-	/*
-	 * The kept filters, at the foot of the filter panel. Editing one edits a draft that the facet
-	 * columns read and write (`Narrowing` in `FilterBar`), so the screen never moves.
-	 */
 	import { Button, Chip, Empty, SectionHeading } from '$lib/components/common';
 	import { ASSET_WALL, savedSearches, type SavedSearch } from '$lib/search/saved-searches.svelte';
 	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
@@ -22,21 +16,13 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
-		/** Which wall these belong to: a kept filter is spelled in its wall's own vocabulary. */
 		kind?: string;
-		/** The wall on screen, by its word, where a saved filter may open it; null elsewhere. */
 		wall?: string | null;
-		/** This wall's filter parameter names, so a draft reads in the wall's language. */
 		fields?: readonly string[];
-		/** What filters the screen now, for "update from current filters". */
 		current: string;
-		/** The one the screen is filtered by now, by id, or null. */
 		inForce?: string | null;
-		/** Put this query on whatever is being filtered; only pressing a kept filter does. */
 		onapply: (query: string) => void;
-		/** Whether the Edit row is offered; off where there are no columns to edit with. */
 		editable?: boolean;
-		/** The bar's own chip verbs, pointed at the draft; absent, the chips only describe. */
 		onflip?: (field: string, value: string) => void;
 		ondrop?: (field: string, value: string) => void;
 		onswitchmatch?: (field: string, value: string) => void;
@@ -55,32 +41,25 @@
 		onswitchmatch
 	}: Props = $props();
 
-	// The store holds the account's whole list; this wall's share is this line.
 	const keptHere = $derived(savedSearches.on(kind));
 
-	// Asked for only when the panel is open, not on every page load.
 	$effect(() => {
 		void savedSearches.ensure();
 	});
 
-	/** Which one is having its NAME changed, and to what; kept while its dialog goes. */
 	let renaming = $state.raw<SavedSearch | null>(null);
 	let renameOpen = $state(false);
 	let renameTo = $state('');
 
-	// Which write is in flight, shown so a slow save is not pressed again; also the re-entry guard.
 	let saving = $state(false);
 	let updating = $state<string | null>(null);
 
-	// Only this wall's draft: the columns above are spelled in this wall's vocabulary.
 	const editing = $derived(savedSearches.editing?.kind === kind ? savedSearches.editing : null);
 
-	/** The draft as chips, never the screen's filters. */
 	const holding = $derived(
 		fields ? partsOf(editing?.draft ?? '', fields) : partsOf(editing?.draft ?? '')
 	);
 
-	/* One chip per value, in the order the bar's own chips keep. */
 	const order = new ChipOrder();
 	const chips = $derived(order.lay(holding, (part) => part));
 
@@ -88,7 +67,6 @@
 		onapply(kept.query);
 	}
 
-	// Nothing navigates; the columns take the draft from here.
 	function beginEdit(kept: SavedSearch) {
 		savedSearches.editing = {
 			id: kept.id,
@@ -107,7 +85,6 @@
 		if (!was || saving) return;
 		saving = true;
 		try {
-			// The filter's own wall, carried on the draft, not read off the screen.
 			await savedSearches.update(was.name, was.draft, was.kind);
 		} catch (error) {
 			toasts.show(saveProblem(error, "Sift couldn't save the filter"), {
@@ -143,7 +120,6 @@
 		renameOpen = true;
 	}
 
-	/* The same name is a press, not an edit; a name already used is refused in the server's words. */
 	async function commitRename() {
 		const wanted = renameTo.trim();
 		if (!renaming || wanted === renaming.name) return;
@@ -190,7 +166,6 @@
 	<SectionHeading band>Saved filters</SectionHeading>
 
 	{#if keptHere.length === 0}
-		<!-- Names the control by its own tooltip, never by where it sits. -->
 		<Empty scope="block">
 			No saved filters yet. Select some filters, then click Add to saved filters{phoneWidth.yes
 				? ''
@@ -218,8 +193,6 @@
 	{/if}
 
 	{#if editing}
-		<!-- The edit sits inside the kept filters' box, below a rule, as its own region. -->
-		<!-- No `data-unfinished`: the draft is in the store, so the panel may shut on hover. -->
 		<div class="editing" role="group" aria-label="Editing a saved filter">
 			<SectionHeading band>Editing &ldquo;{editing.name}&rdquo;</SectionHeading>
 
@@ -233,7 +206,6 @@
 					{@const part = entry.from}
 					{@const one = entry.value}
 					{@const value = written(part)}
-					<!-- One chip per value, so one tag can be kept and another refused. -->
 					<li>
 						<FilterChip
 							field={part.field}
@@ -251,7 +223,6 @@
 				{/each}
 			</ul>
 
-			<!-- Cancel is closed off during the write, which would leave what is kept unknown. -->
 			<div class="decide">
 				<Button tone="ghost" disabled={momentary(saving)} onclick={stopEditing}>Cancel</Button>
 				<Button icon="save" busy={saving} onclick={() => void saveEdit()}>Save</Button>
@@ -271,7 +242,6 @@
 />
 
 <style>
-	/* A line round it makes these a set without a second ground on the panel's surface. */
 	.saved {
 		display: grid;
 		gap: var(--space-3);
@@ -289,7 +259,6 @@
 		list-style: none;
 	}
 
-	/* A rule, not a second box; negative margins run it the full width. */
 	.editing {
 		display: grid;
 		gap: var(--space-3);
@@ -298,7 +267,6 @@
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/* At the end, which is where this application puts the thing that finishes a question. */
 	.decide {
 		display: flex;
 		justify-content: flex-end;

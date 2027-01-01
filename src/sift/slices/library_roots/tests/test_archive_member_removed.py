@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A picture removed from Sift out of a ZIP stays removed, through every later scan.
-
-The archive still holds the picture and Sift does not rewrite it, so the scan is what has to
-remember: without that the next pass would take it in again under a new id, and the removal would
-be a press that did nothing. Driven through the real deleter and the real scan, on a real ZIP.
-"""
 
 from __future__ import annotations
 
@@ -68,7 +62,6 @@ async def _pictures(database: Database) -> dict[str, str]:
 
 
 async def _remembered(service: LibraryService, root_id: str) -> list[Row]:
-    """What the root is refusing, read as the Skipped screen's store reads it."""
     return await service._db.fetch_all(
         "SELECT * FROM scan_rejections WHERE root_id = ? ORDER BY rel_path LIMIT 10", (root_id,)
     )
@@ -85,9 +78,6 @@ async def test_a_picture_removed_from_sift_stays_gone_after_every_rescan(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Two rescans, not one: the first is where a sweep that could not find the remembered path on
-    disk would forget it, and the second is where the picture would then come back. The archive is
-    touched between them, since a picture carries its archive's age and must not return with it."""
     gallery(root_path / "shoot.zip", ["01.png", "02.png", "03.png"], tmp_path)
     await _scan(context_for, root, settings, service)
     before = await _pictures(temp_db)
@@ -119,8 +109,6 @@ async def test_try_again_under_skipped_brings_the_picture_back(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """The way back is the scanner's own: forgetting the refusal puts the picture in front of the
-    next scan, as for any file under Skipped."""
     gallery(root_path / "shoot.zip", ["01.png", "02.png"], tmp_path)
     await _scan(context_for, root, settings, service)
     await deleter.remove((await _pictures(temp_db))["shoot.zip/01.png"], mode="sift", actor=admin)

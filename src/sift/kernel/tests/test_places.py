@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The location door: every copy it makes has no place in it, the picture is the same bytes, the
-source is never written, and a file with no place is handed back untouched.
-
-Every fixture is made here, by Pillow, by ffmpeg or byte by byte, at an invented place: never a
-real photograph. The door reads structure and never decodes a picture, so a file of a few dozen
-bytes laid out by hand reaches every branch a camera's file would, and the broken ones no camera
-writes.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +16,6 @@ from PIL import Image, PngImagePlugin
 from sift.kernel import places, places_pictures
 from sift.kernel.config import vendored_tool
 
-#: An invented place: the seconds are what the byte checks look for.
 _SECONDS = 29.17
 _XMP = (
     b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-'
@@ -56,7 +47,6 @@ def _picture() -> Image.Image:
 
 
 def _seconds_bytes(data: bytes) -> bool:
-    """Whether the invented seconds are anywhere in `data`, as either byte order writes them."""
     return any(struct.pack(order + "II", 2917, 100) in data for order in "<>")
 
 
@@ -65,7 +55,6 @@ def _digest(path: Path) -> str:
 
 
 def _chunks(data: bytes, *, little: bool = False) -> dict[bytes, bytes]:
-    """A PNG's (big-endian, CRC) or a WebP's (little-endian) chunks by type, first of each."""
     found: dict[bytes, bytes] = {}
     at = 8 if not little else 12
     while at + 8 <= len(data):
@@ -79,9 +68,6 @@ def _chunks(data: bytes, *, little: bool = False) -> dict[bytes, bytes]:
             at += 12 + length
         found.setdefault(kind, body)
     return found
-
-
-# --- JPEG --------------------------------------------------------------------------------------
 
 
 def test_a_jpeg_loses_its_gps_directory_and_keeps_everything_else(tmp_path: Path) -> None:
@@ -99,7 +85,6 @@ def test_a_jpeg_loses_its_gps_directory_and_keeps_everything_else(tmp_path: Path
     assert copy.name == source.name
     assert not _seconds_bytes(after)
     assert len(after) == len(before)
-    # Only the EXIF block changed: the coded picture after it is the same bytes at the same place.
     scan = before.index(b"\xff\xda")
     assert after[scan:] == before[scan:]
     with Image.open(copy) as opened:
@@ -107,7 +92,6 @@ def test_a_jpeg_loses_its_gps_directory_and_keeps_everything_else(tmp_path: Path
         assert 0x8825 not in exif
         assert exif[0x0110] == "Model Q"
         assert exif[0x0112] == 6
-    # The source was read and never written.
     assert source.read_bytes() == before
     assert source.stat().st_mtime_ns == stamp
     assert places.places_in(copy) == 0
@@ -124,7 +108,6 @@ def test_a_jpeg_with_no_place_is_handed_back_and_nothing_is_written(tmp_path: Pa
 
 
 def test_an_exif_block_that_is_not_a_tiff_is_zeroed_where_it_lies(tmp_path: Path) -> None:
-    """It may hold a place and nothing can read it to say it does not."""
     buffer = io.BytesIO()
     _picture().save(buffer, "JPEG")
     plain = buffer.getvalue()
@@ -158,9 +141,6 @@ def test_a_jpeg_xmp_packet_loses_its_place_properties_at_the_same_length(tmp_pat
     assert b'xmp:CreatorTool="Maker Q"' in after
 
 
-# --- PNG, WebP, GIF ------------------------------------------------------------------------------
-
-
 def test_a_png_loses_its_exif_place_its_place_text_and_its_xmp_place(tmp_path: Path) -> None:
     source = tmp_path / "trip.png"
     info = PngImagePlugin.PngInfo()
@@ -178,7 +158,6 @@ def test_a_png_loses_its_exif_place_its_place_text_and_its_xmp_place(tmp_path: P
     assert not _seconds_bytes(after)
     assert b"GPS" not in after
     assert _chunks(after)[b"IDAT"] == _chunks(before)[b"IDAT"]
-    # The size a drag hands over before the copy exists is the copy's size, chunks gone and all.
     assert len(after) != len(before)
     assert places.size_without_places(source) == len(after)
     with Image.open(copy) as opened:
@@ -210,7 +189,6 @@ def test_a_gif_loses_an_xmp_extension_holding_a_place(tmp_path: Path) -> None:
     buffer = io.BytesIO()
     _picture().convert("P").save(buffer, "GIF")
     plain = buffer.getvalue()
-    # XMP in a GIF: the identifier, the packet as raw bytes, then the 258-byte magic trailer.
     trailer = b"\x01" + bytes(range(0xFF, -1, -1)) + b"\x00"
     extension = b"\x21\xff\x0bXMP DataXMP" + _XMP + trailer
     source = tmp_path / "trip.gif"
@@ -220,9 +198,6 @@ def test_a_gif_loses_an_xmp_extension_holding_a_place(tmp_path: Path) -> None:
 
     assert copy is not None
     assert copy.read_bytes() == plain
-
-
-# --- HEIC -----------------------------------------------------------------------------------------
 
 
 def test_a_heic_exif_item_loses_its_gps_directory(tmp_path: Path) -> None:
@@ -239,15 +214,11 @@ def test_a_heic_exif_item_loses_its_gps_directory(tmp_path: Path) -> None:
     assert not _seconds_bytes(after)
     assert len(after) == len(before)
     decoded = pillow_heif.open_heif(copy)
-    # Turned by the orientation the copy kept, as the original is.
     assert decoded.size == (24, 32)
     exif = Image.Exif()
     exif.load(decoded.info["exif"])
     assert 0x8825 not in exif
     assert exif[0x0110] == "Model Q"
-
-
-# --- video ----------------------------------------------------------------------------------------
 
 
 def _ffmpeg(*arguments: str) -> None:
@@ -303,7 +274,6 @@ def test_a_video_loses_its_location_tag_and_keeps_its_length_and_title(
     assert b"Kept title" in after
     assert len(after) == len(before)
     assert _digest(source) == hashlib.sha256(before).hexdigest()
-    # It still reads, and nothing it reports says where.
     answer = subprocess.run(
         [vendored_tool("ffprobe"), "-v", "error", "-show_format", "-show_streams", str(copy)],
         check=True,
@@ -322,9 +292,6 @@ def test_a_video_with_no_place_is_handed_back(tmp_path: Path) -> None:
     )
 
     assert places.remove_places(source, tmp_path / "scratch") is None
-
-
-# --- the door's own rules -----------------------------------------------------------------------
 
 
 def test_a_file_sift_built_itself_is_rewritten_where_it_lies(tmp_path: Path) -> None:
@@ -355,7 +322,6 @@ def test_a_picture_whose_tables_run_past_its_end_is_refused(tmp_path: Path) -> N
     source = tmp_path / "broken.jpg"
     _picture().save(source, exif=_exif())
     data = bytearray(source.read_bytes())
-    # The EXIF segment claims to run far past the file.
     at = data.index(b"Exif\x00\x00") - 2
     data[at : at + 2] = b"\xff\xf0"
     source.write_bytes(bytes(data))
@@ -383,9 +349,6 @@ def test_strip_places_drops_every_key_that_names_a_place() -> None:
     }
 
 
-# --- files made byte by byte ----------------------------------------------------------------------
-
-#: An invented place as a video writes it (ISO 6709).
 _PLACE = b"+48.8577+002.2950/"
 
 
@@ -404,9 +367,6 @@ def _tiff(
     gps_count: int = 2,
     seconds_at: int | None = None,
 ) -> bytes:
-    """An EXIF body: a first directory holding a camera model, an XMP packet when one is given and
-    the GPS pointer, then the GPS directory with the invented seconds among its values. The
-    keywords write a pointer or a count that does not match the block, as a broken writer does."""
     fields = [(0x0110, 2, b"Model Q\x00")]
     if xmp is not None:
         fields.append((0x02BC, 7, xmp))
@@ -445,7 +405,6 @@ def _first_directory(tiff: bytes) -> Image.Exif:
     return exif
 
 
-#: A scan with one stuffed byte in it, and the end of the picture.
 _SCAN = b"\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x12\x34\xff\x00\x56\xff\xd9"
 
 
@@ -461,8 +420,6 @@ def _exif_segment(tiff: bytes) -> bytes:
     return _segment(0xE1, b"Exif\x00\x00" + tiff)
 
 
-#: Where the EXIF body starts in `_jpeg(_exif_segment(...))`: the start marker, the segment's
-#: marker and length, then the `Exif` header.
 _TIFF_IN_JPEG = 2 + 4 + 6
 
 
@@ -486,13 +443,11 @@ def _ztext(keyword: str, compressed: bytes) -> bytes:
 
 
 def _itext(keyword: str, text: bytes) -> bytes:
-    """An international text chunk, compressed, with no language and no translated keyword."""
     body = b"\x01\x00" + b"\x00\x00" + zlib.compress(text)
     return _png_chunk(b"iTXt", keyword.encode("latin-1") + b"\x00" + body)
 
 
 def _raw_profile(kind: str, body: bytes) -> bytes:
-    """ImageMagick's text form of a profile: its name, its length, then its bytes in hex."""
     return f"\n{kind}\n{len(body):8d}\n".encode("ascii") + body.hex().encode("ascii") + b"\n"
 
 
@@ -501,10 +456,8 @@ def _webp(*chunks: bytes) -> bytes:
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
-#: A GIF's screen descriptor with no colour table, and one frame of one pixel.
 _GIF_HEAD = b"GIF89a" + struct.pack("<HH", 1, 1) + b"\x00\x00\x00"
 _GIF_FRAME = b"\x2c" + struct.pack("<HHHH", 0, 0, 1, 1) + b"\x00" + b"\x02\x02\x44\x01\x00"
-#: What follows an XMP packet in a GIF, so its bytes read as blocks that end.
 _GIF_XMP_TRAILER = b"\x01" + bytes(range(0xFF, -1, -1)) + b"\x00"
 
 
@@ -521,14 +474,11 @@ _FTYP = _box(b"ftyp", b"isom", bytes(4), b"isom")
 _HEIF_FTYP = _box(b"ftyp", b"heic", bytes(4), b"mif1heic")
 _XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
 _XYZ = _box(b"\xa9xyz", struct.pack(">HH", len(_PLACE), 0x15C7), _PLACE)
-#: Where the samples of a file laid out as `_FTYP + _box(b"mdat", samples) + moov` start.
 _SAMPLES_AT = len(_FTYP) + 8
-#: Two positions, one sample each.
 _SAMPLES = _PLACE + b"+48.8579+002.2952/"
 
 
 def _track(entry: bytes, *tables: bytes) -> bytes:
-    """A track whose one sample description is `entry`, with the sample tables given."""
     description = _full_box(b"stsd", struct.pack(">I", 1), entry)
     return _box(b"trak", _box(b"mdia", _box(b"minf", _box(b"stbl", description, *tables))))
 
@@ -573,7 +523,6 @@ def _infe(item: int, kind: bytes) -> bytes:
 
 
 def _iloc(*items: tuple[int, int, list[tuple[int, int]]], sizes: int = 0x44) -> bytes:
-    """A version 1 location table: four-byte offsets and lengths, no base offset, no index."""
     body = bytes((sizes, 0)) + struct.pack(">H", len(items))
     for item, method, spans in items:
         body += struct.pack(">HHHH", item, method, 0, len(spans))
@@ -581,9 +530,7 @@ def _iloc(*items: tuple[int, int, list[tuple[int, int]]], sizes: int = 0x44) -> 
     return _full_box(b"iloc", body, version=1)
 
 
-#: An Exif item: the offset to its TIFF header, then the header and the body.
 _EXIF_ITEM = struct.pack(">I", 6) + b"Exif\x00\x00" + _tiff()
-#: Where the data of a file laid out as `_HEIF_FTYP + _box(b"mdat", data) + meta` starts.
 _ITEMS_AT = len(_HEIF_FTYP) + 8
 
 
@@ -593,7 +540,6 @@ def _heif(*children: bytes, data: bytes = _EXIF_ITEM) -> bytes:
 
 
 def _exif_items(*items: tuple[int, int, list[tuple[int, int]]]) -> bytes:
-    """A HEIF whose location table is `items`, each one an Exif item."""
     kinds = _full_box(
         b"iinf", struct.pack(">H", len(items)), *(_infe(n, b"Exif") for n, _m, _s in items)
     )
@@ -611,7 +557,6 @@ def _ebml(ident: int, *children: bytes, size: bytes | None = None) -> bytes:
     return ident.to_bytes((ident.bit_length() + 7) // 8, "big") + size + body
 
 
-#: The size an element is written with when its writer did not know it yet.
 _OPEN = b"\x01" + b"\xff" * 7
 _MKV_HEAD = _ebml(0x1A45DFA3, _ebml(0x4282, b"matroska"))
 _CLUSTER = 0x1F43B675
@@ -635,8 +580,6 @@ def _tag_string(value: bytes) -> bytes:
 
 
 def _copied(tmp_path: Path, name: str, data: bytes) -> tuple[bytes, bytes]:
-    """The source's bytes and its copy's, after checking the copy is the same length, carries no
-    place a second reading finds, and left the source as it was."""
     source = _made(tmp_path, name, data)
     copy = places.remove_places(source, tmp_path / "scratch")
     assert copy is not None
@@ -645,9 +588,6 @@ def _copied(tmp_path: Path, name: str, data: bytes) -> tuple[bytes, bytes]:
     assert places.places_in(copy) == 0
     assert source.read_bytes() == data
     return data, after
-
-
-# --- EXIF, byte by byte ---------------------------------------------------------------------------
 
 
 def test_a_big_endian_exif_loses_its_gps_and_the_place_in_its_xmp(tmp_path: Path) -> None:
@@ -670,7 +610,6 @@ def test_an_xmp_packet_short_enough_to_sit_in_its_exif_entry_is_read_there(tmp_p
 
 
 def _xmp_past_block(tiff: bytearray) -> None:
-    # The XMP entry (the second) claims 999 bytes.
     struct.pack_into("<I", tiff, 10 + 12 + 4, 999)
 
 
@@ -714,7 +653,6 @@ def test_an_exif_body_cut_short_after_its_byte_order_is_zeroed(tmp_path: Path) -
 def test_a_gps_pointer_that_reaches_no_directory_is_still_taken_out(
     tmp_path: Path, pointer: int | None, count: int
 ) -> None:
-    """The pointer going is what matters: nothing reads a directory nothing points at."""
     tiff = _tiff(gps_pointer=pointer, gps_count=count)
 
     _before, after = _copied(tmp_path, "nowhere.jpg", _jpeg(_exif_segment(tiff)))
@@ -735,9 +673,6 @@ def test_a_gps_value_stored_past_the_block_leaves_the_rest_of_the_directory_zero
     start = _TIFF_IN_JPEG + directory
     assert after[start : start + 2 + 2 * 12 + 4] == bytes(2 + 2 * 12 + 4)
     assert 0x8825 not in _first_directory(after[_TIFF_IN_JPEG:])
-
-
-# --- JPEG, byte by byte ---------------------------------------------------------------------------
 
 
 def test_every_picture_of_a_multi_picture_jpeg_loses_its_gps(tmp_path: Path) -> None:
@@ -773,9 +708,6 @@ def test_an_app1_segment_of_another_kind_is_left_alone(tmp_path: Path) -> None:
     source = _made(tmp_path, "other.jpg", _jpeg(other, _exif_segment(_tiff(gps=False))))
 
     assert places.remove_places(source, tmp_path / "scratch") is None
-
-
-# --- PNG, WebP and GIF, byte by byte ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -845,9 +777,6 @@ def test_a_gif_keeps_a_comment_and_an_xmp_extension_with_no_place(tmp_path: Path
     source = _made(tmp_path, "kept.gif", _GIF_HEAD + comment + xmp + _GIF_FRAME + b"\x3b")
 
     assert places.remove_places(source, tmp_path / "scratch") is None
-
-
-# --- MP4 and MOV, byte by byte --------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -984,9 +913,6 @@ def test_a_track_that_is_not_positions_keeps_its_samples(tmp_path: Path, track: 
     assert places.remove_places(source, tmp_path / "scratch") is None
 
 
-# --- HEIF, byte by byte ---------------------------------------------------------------------------
-
-
 def test_a_heif_exif_item_and_an_xmp_item_in_its_idat_lose_their_places(tmp_path: Path) -> None:
     kinds = _full_box(
         b"iinf",
@@ -1018,9 +944,6 @@ def test_a_heif_meta_box_with_no_location_table_has_nothing_to_edit(tmp_path: Pa
     source = _made(tmp_path, "tableless.heic", _heif(kinds))
 
     assert places.remove_places(source, tmp_path / "scratch") is None
-
-
-# --- Matroska, byte by byte -----------------------------------------------------------------------
 
 
 def test_clusters_written_without_a_size_are_walked_past_to_the_tags(tmp_path: Path) -> None:
@@ -1056,9 +979,6 @@ def test_a_picture_attached_to_a_matroska_file_loses_its_gps(tmp_path: Path) -> 
 
     assert not _seconds_bytes(after)
     assert b"cover.jpg" in after
-
-
-# --- what the door refuses ------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -1205,7 +1125,6 @@ def test_a_file_cut_short_while_it_is_copied_is_refused_and_leaves_nothing(
 
     def plan_then_cut(path: Path) -> tuple[str, list[places_pictures._Splice]]:
         answer = planned(path)
-        # Something else cuts the file short between the reading and the copying.
         source.write_bytes(source.read_bytes()[:4])
         return answer
 
@@ -1218,7 +1137,6 @@ def test_a_file_cut_short_while_it_is_copied_is_refused_and_leaves_nothing(
 
 
 def _write_unchanged(source: Path, destination: Path, _splices: object) -> None:
-    """An edit that did not take: the copy is the source as it was."""
     destination.write_bytes(source.read_bytes())
 
 
@@ -1247,9 +1165,6 @@ def test_a_built_file_still_holding_a_place_after_its_edit_is_left_as_it_was(
     assert [one.name for one in tmp_path.iterdir()] == [built.name]
 
 
-# --- a motion photo's video, and the door in memory ---------------------------------------------
-
-#: What a motion photo's maker may write after its video: no box at all.
 _MAKERS_TRAILER = b"SEFH" + bytes(12)
 
 
@@ -1273,7 +1188,6 @@ def test_a_motion_photos_video_loses_its_place_too(tmp_path: Path) -> None:
 def test_bytes_that_only_look_like_a_video_after_a_still_are_not_read_as_one(
     tmp_path: Path,
 ) -> None:
-    # An `ftyp` with an impossible size, then one whose next box is not a box: neither is a video.
     data = _motion(
         b"\x00\x00\x00\x03ftypisom", b"\x00\x00\x00\x10ftypisom" + bytes(8) + b"\x01" * 8
     )

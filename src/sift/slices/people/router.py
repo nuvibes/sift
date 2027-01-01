@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Endpoints for People, Usernames and Sites, one module per screen.
-
-The three entities stay three; denied and missing are the same answer; nothing on disk moves. Each
-screen's module keeps its own router, and this one takes their routes in a fixed order, because a
-route with a literal path (`/people/facets`) has to come before the one with a parameter in the
-same place (`/people/{person_id}`).
-"""
 
 from __future__ import annotations
 

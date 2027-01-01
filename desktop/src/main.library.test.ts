@@ -1,7 +1,3 @@
-/* No way out of the dialog after Sift has stopped touches a library: every button, then every
- * answer of the two setup questions, over real folders holding stand-in libraries, with the real
- * folder checks and library functions. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -10,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { boot, resetScene, scene, settle, type Stub } from '../test/main-scene';
 
-/* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock('./permissions', () => ({ guardPermissions: vi.fn() }));
 vi.mock('./verbs', async (original) =>
 	(await import('../test/main-scene')).doubles.verbs(original)
@@ -60,7 +55,6 @@ vi.mock('./drives', async (original) => ({
 let root = '';
 let set = { dataDir: '', cacheDir: '' };
 
-/** Every file under the two libraries, with its bytes. */
 function snapshot(): Record<string, string> {
 	const found: Record<string, string> = {};
 	const walk = (dir: string): void => {
@@ -84,7 +78,6 @@ function library(dataDir: string, name: string): void {
 }
 
 async function started(where: { dataDir: string; cacheDir: string }): Promise<Stub> {
-	/* Opened before by this copy, so a folder without its database is a missing library. */
 	const libraries = [{ ...where, name: 'Library', lastOpened: 1 }];
 	return boot({ mode: 'standalone', ...where, libraries }, (stub) => {
 		stub.paths['appData'] = path.join(root, 'Roaming');
@@ -99,7 +92,6 @@ beforeEach(() => {
 		cacheDir: path.join(root, 'A', 'cache')
 	};
 	library(set.dataDir, 'the set-up library');
-	/* The default folder holds a library too, which the folder question offers as existing. */
 	library(path.join(root, 'Local', 'Sift', 'data'), 'the default library');
 });
 
@@ -159,7 +151,6 @@ describe("the dialog when the library isn't where it was set up", () => {
 		await settle();
 
 		const setup = scene.hooks.setup;
-		/* Closed without choosing, a new empty folder, the folder offered, then Back and both modes. */
 		electron.folderAnswers.push([]);
 		await setup.library(true, () => {});
 		electron.folderAnswers.push([path.join(root, 'New')]);

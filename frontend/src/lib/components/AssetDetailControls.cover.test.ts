@@ -1,5 +1,3 @@
-/* The heart, the rating and the O counter beside a file: what a press sends and what is shown. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -16,7 +14,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 import AssetDetailControls from './AssetDetailControls.svelte';
 import { phoneWidth } from './common/phone-width.svelte';
 
-/** What the server holds, changed by each write the way its own arithmetic would. */
 let held: { asset_id: string; favorite: boolean; rating: number | null; o_count: number };
 
 let host: HTMLElement;
@@ -61,7 +58,6 @@ async function draw(oCount: number): Promise<void> {
 
 const counter = () => host.querySelector<HTMLButtonElement>('button[aria-label^="O counter: "]')!;
 
-/** Open the counter's rows: the right button on a desktop, the press itself on a phone. */
 async function openRows(): Promise<void> {
 	if (phoneWidth.yes) pressWithMouse(counter());
 	else counter().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));

@@ -1,5 +1,3 @@
-/* The shell's composition: what `main.ts` does with the pieces every other file supplies. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -25,15 +23,12 @@ import {
 	type Stub
 } from '../test/main-scene';
 
-/* A sign-out removes the session cookie under both of its names. */
 const SIGNED_OUT = [
 	[LOCAL, 'sift_session'],
 	[LOCAL, '__Host-sift_session']
 ];
 
-/* The real session has permission handlers; the scene's stand-in does not. */
 vi.mock('./permissions', () => ({ guardPermissions: vi.fn() }));
-/* A mocked module outlives a reset, so the presses the kept verbs read are kept with them. */
 vi.mock('./gesture', (original) => original());
 vi.mock('./verbs', async (original) =>
 	(await import('../test/main-scene')).doubles.verbs(original)
@@ -89,7 +84,6 @@ describe('starting', () => {
 		});
 
 		expect(electron.appCalls.exit).toEqual([0]);
-		/* Had it asked, a copy already open would have made this run quit "successfully". */
 		expect(electron.appCalls.quit).toBe(0);
 		expect(electron.BrowserWindow.instances).toHaveLength(0);
 		expect(scene.order).not.toContain('verbs');
@@ -132,7 +126,6 @@ describe('starting', () => {
 
 		expect(options.show).toBe(false);
 		expect(options.titleBarStyle).toBe('hidden');
-		/* One number for the window and for the verb that repaints it. */
 		expect(options.titleBarOverlay.height).toBe(scene.hooks.titleBarHeight);
 		expect(options.webPreferences).toMatchObject({
 			nodeIntegration: false,
@@ -184,15 +177,12 @@ describe('first run', () => {
 			ok: true,
 			refusal: null
 		});
-		/* Each step said as it starts, for the screen: the folder checked, then Sift started there. */
 		expect(steps).toEqual(['checking', 'starting']);
 
 		expect(scene.backends[0]?.locations).toEqual(scene.offered.locations);
-		/* The stale sign-in goes, or every saved secret is quietly sealed behind a live session. */
 		expect(electron.cookiesRemoved).toEqual(SIGNED_OUT);
 		expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
 		expect(scene.uninstaller.at(-1)).toEqual(scene.offered.locations);
-		/* Recorded where a library is OPENED, so the switcher can go back to it. */
 		expect(lastSaved().libraries.map((one) => one.dataDir)).toEqual([
 			scene.offered.locations.dataDir
 		]);
@@ -214,7 +204,6 @@ describe('first run', () => {
 			refusal: "Sift doesn't have permission to save files in that folder."
 		});
 		expect(scene.backends).toHaveLength(0);
-		/* A refused folder was checked and nothing was started. */
 		expect(steps).toEqual(['checking']);
 	});
 
@@ -239,8 +228,6 @@ describe('first run', () => {
 	});
 });
 
-/* The shell's own log (`Settings > Activity > Log > This app`): every act a bug report needs is a
- * line in it, or "Copy for a bug report" carries nothing about the app. */
 describe("the shell's own log", () => {
 	function fieldsOf(event: string): Record<string, unknown> | undefined {
 		return scene.said.find(([said]) => said === event)?.[1];
@@ -329,8 +316,6 @@ describe('a copy set up for its own library', () => {
 		scene.startFailures.push(new Error('a library from a newer Sift'));
 		const electron = await boot({ mode: 'standalone', ...LIBRARY });
 
-		/* The chosen one was tried, stopped, and the one open last started in its place: a choice
-       about which library comes first never becomes a reason nothing opens. */
 		expect(scene.backends.map((one) => one.locations)).toEqual([OTHER, LIBRARY]);
 		expect(scene.backends[0]?.stopped).toBe(1);
 		expect(scene.logged).toContain('library.opening_refused');
@@ -535,7 +520,6 @@ describe('a copy set up for its own library', () => {
 		expect(scene.hooks.feedUrl()).toBe('https://updates.example/sift.json');
 	});
 
-	/* ONE feed: the backend's update check is handed the address this shell installs from. */
 	it('hands the backend the feed it installs updates from', async () => {
 		await boot({
 			mode: 'standalone',
@@ -590,9 +574,6 @@ describe('a copy set up for its own library', () => {
 		expect(scene.backends[0]?.stopped).toBe(1);
 	});
 
-	/* Restart is a quit and a fresh launch, in that order, with the backend stopped cleanly before
-     either: a relaunch asked for while the backend still held the database would start a copy
-     that finds it busy. */
 	it('restarts by stopping the backend, then asking for a fresh copy, then quitting', async () => {
 		const electron = await boot({ mode: 'standalone', ...LIBRARY });
 		let stoppedAtRelaunch: number | undefined;
@@ -619,7 +600,6 @@ describe('a copy pointed at another computer', () => {
 		expect(windowOf(electron).loaded).toEqual([SERVER]);
 		expect(lastSaved().lastServer).toBe(SERVER);
 		expect(scene.backends).toHaveLength(0);
-		/* The library is another computer's; nothing here may offer to delete it. */
 		expect(scene.uninstaller).toEqual([null]);
 		expect(scene.hooks.servers.problem()).toBeNull();
 	});
@@ -679,7 +659,6 @@ describe('a copy pointed at another computer', () => {
 		expect(scene.saved).toEqual([]);
 	});
 
-	/* Plain http outside the local network is refused before anything is sent to it. */
 	it('refuses a plain-http address outside the local network without asking it anything', async () => {
 		const electron = await boot({ mode: 'client' });
 
@@ -699,7 +678,6 @@ describe('a copy pointed at another computer', () => {
 		expect(scene.hooks.servers.problem()).toContain('https://');
 	});
 
-	/* Every window is watched for presses: without it, a remote page's Paste button never works. */
 	it('watches the window for presses', async () => {
 		const electron = await boot({ mode: 'client', lastServer: SERVER }, (stub) => {
 			stub.fetchAnswers.push(aSift(stub));
@@ -738,7 +716,6 @@ describe('a copy pointed at another computer', () => {
 		expect(lastSaved().lastServer).toBeNull();
 	});
 
-	/* A share a server was allowed to name is kept with that server, and goes when it does. */
 	it('keeps a share allowed for a server, and drops it when the server is forgotten', async () => {
 		const other = 'http://192.168.1.30:5171';
 		const share = '\\\\nas\\media';
@@ -870,7 +847,6 @@ describe('the settings the verbs read and write', () => {
 
 		scene.hooks.closing.keep(true);
 		expect(scene.trays).toHaveLength(2);
-		/* Idempotent: a second "on" does not stack a second icon in the notification area. */
 		scene.hooks.closing.keep(true);
 		expect(scene.trays).toHaveLength(2);
 	});
@@ -934,7 +910,6 @@ describe('moving the library', () => {
 	});
 });
 
-/** What the backend's reading says of a library an older Sift has to bring up to date first. */
 const TOO_OLD =
 	'This library was last opened by a version of Sift too old for this one to bring forward. ' +
 	'Open it once with an older Sift, then open it here. Nothing has been changed.';
@@ -989,8 +964,6 @@ describe('switching library', () => {
 		expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
 	});
 
-	/* THE SERVER'S SWITCH: a page (in a browser anywhere) asked the backend, which checked the
-	 * library, left a note and stopped asking to be restarted. */
 	it('starts on the library the server named when its backend stops asking to be restarted', async () => {
 		const electron = await boot({ mode: 'standalone', ...LIBRARY });
 		scene.note = OTHER;
@@ -1001,7 +974,6 @@ describe('switching library', () => {
 		expect(scene.notesTaken).toEqual([LIBRARY.dataDir]);
 		expect(scene.backends.at(-1)?.locations).toEqual(OTHER);
 		expect(lastSaved().dataDir).toBe(OTHER.dataDir);
-		/* Signed out, as every switch is: the master key belonged to the backend that stopped. */
 		expect(electron.cookiesRemoved).toHaveLength(4);
 		expect(windowOf(electron).loaded.at(-1)).toBe(LOCAL);
 	});
@@ -1133,7 +1105,6 @@ describe('switching library', () => {
 	it('adds a library through the file picker only, and refuses what the picker refuses', async () => {
 		const electron = await boot({ mode: 'standalone', ...LIBRARY });
 
-		/* Closing the picker is not a failure and has nothing to say. */
 		expect(await scene.hooks.libraries.add()).toEqual({
 			ok: false,
 			refusal: null
@@ -1146,7 +1117,6 @@ describe('switching library', () => {
 		});
 		scene.refusal = null;
 		scene.verdict = 'empty';
-		/* A database somebody has just CHOSEN is there; empty is an interrupted first start. */
 		electron.folderAnswers.push([`${OTHER.dataDir}\\sift.sqlite3`]);
 		expect(await scene.hooks.libraries.add()).toEqual({
 			ok: true,
@@ -1172,7 +1142,6 @@ describe('switching library', () => {
 	});
 
 	describe('a database file that is not a library of its own', () => {
-		/* Somewhere that is certainly not there, so the folder the plan names does not exist. */
 		const beside = () => path.join(os.tmpdir(), `sift-no-such-${process.pid}-${Date.now()}`);
 
 		it('says the folder it will make, makes it only on a yes, and opens the copy', async () => {
@@ -1193,7 +1162,6 @@ describe('switching library', () => {
 			);
 			expect(electron.dialogCalls[0]?.defaultId).toBe(0);
 			expect(scene.adopted).toEqual([[file, path.join(made, 'data')]]);
-			/* Asked, then copied, then stopped: nothing is stopped for a copy that was never made. */
 			expect(scene.order.indexOf('adopt')).toBeLessThan(scene.order.lastIndexOf('backend.stop'));
 			expect(scene.backends.at(-1)?.locations).toEqual({
 				dataDir: path.join(made, 'data'),
@@ -1333,7 +1301,6 @@ describe('the window', () => {
 			action: 'deny'
 		});
 
-		/* Only a web address leaves the application; anything else is dropped without a word. */
 		expect(electron.openedExternally).toEqual(['https://example.com/a']);
 	});
 
@@ -1409,7 +1376,6 @@ describe('the window', () => {
 		electron.appListeners.get('before-quit')?.();
 		close(event);
 		expect(prevented).toBe(1);
-		/* The way out stops the backend the clean way, so its log is folded. */
 		expect(scene.backends[0]?.stopped).toBe(1);
 	});
 
@@ -1497,7 +1463,6 @@ describe('saving a file without asking', () => {
 		fs.rmSync(folder, { recursive: true, force: true });
 	});
 
-	/** One save: where it was put, and its end, `done`, to say it finished. */
 	let finish: (state: string) => void = () => {};
 
 	function download(electron: Stub, name: string, from = `${LOCAL}/api/assets/a/stream`): string {
@@ -1524,7 +1489,6 @@ describe('saving a file without asking', () => {
 		return savedTo;
 	}
 
-	/* A file saved from another computer keeps Windows' mark of where it came from. */
 	it.runIf(process.platform === 'win32')(
 		'marks a finished save from another computer, and none from this one',
 		async () => {
@@ -1572,8 +1536,6 @@ describe('saving a file without asking', () => {
 		expect(download(electron, 'clip.mp4')).toBe(path.join(folder, 'clip (2).mp4'));
 	});
 
-	/* Bounded: a thousand copies is somebody holding a key down, and the hunt for a free name
-     stops there rather than running for as long as that took. */
 	it('stops counting at a thousand and hands back the name it was given', async () => {
 		const electron = await boot({
 			mode: 'standalone',
@@ -1600,9 +1562,6 @@ describe('saving a file without asking', () => {
 	});
 });
 
-/* Windows starting Sift at sign-in: the entry carries `--hidden`, and the start goes to the
-   notification area (where close-to-tray already puts the window) rather than in front of
-   whatever the person opened first. */
 describe('a start Windows made at sign-in', () => {
 	afterEach(() => {
 		process.argv = process.argv.filter((one) => one !== '--hidden');
@@ -1623,12 +1582,10 @@ describe('a start Windows made at sign-in', () => {
 		expect(window.shown).toBe(0);
 		expect(window.minimizes).toBe(0);
 
-		/* The icon is the way in, exactly as after a close. */
 		scene.trays[0]?.verbs.open();
 		expect(window.shown).toBe(1);
 	});
 
-	/* No icon to go to: hidden, it would be an application nobody could find. */
 	it('waits on the taskbar when close-to-tray is off', async () => {
 		process.argv.push('--hidden');
 		const electron = await boot({
@@ -1642,7 +1599,6 @@ describe('a start Windows made at sign-in', () => {
 		expect(window.minimizes).toBe(1);
 	});
 
-	/* A question hidden in the notification area is one nobody would ever answer. */
 	it('shows a first-run question whatever started it', async () => {
 		process.argv.push('--hidden');
 		const electron = await boot();
@@ -1651,7 +1607,6 @@ describe('a start Windows made at sign-in', () => {
 		expect(windowOf(electron).shown).toBe(1);
 	});
 
-	/* The sign-in start is spent by the first window it shows. */
 	it('shows the library a person has just answered their way to', async () => {
 		process.argv.push('--hidden');
 		const electron = await boot({
@@ -1678,7 +1633,6 @@ describe('a start Windows made at sign-in', () => {
 		expect(windowOf(electron).shown).toBe(1);
 	});
 
-	/* A checkout's executable is Electron's own: the switch main hands the verbs answers nothing. */
 	it('hands the verbs a switch that answers nothing from a checkout', async () => {
 		await boot({ mode: 'standalone', ...LIBRARY });
 
@@ -1731,7 +1685,6 @@ describe('the door at start', () => {
 
 		expect(door?.loaded[0]).toContain('/door?kind=sign-in');
 		expect(windowOf(electron).shown).toBe(1);
-		/* The server is up, and nothing is loaded under the door until somebody signs in through it. */
 		expect(scene.fetched).toEqual([`${LOCAL}/api/auth/status`]);
 		expect(windowOf(electron).loaded).toEqual([]);
 
@@ -1740,7 +1693,6 @@ describe('the door at start', () => {
 		expect(await press?.({ sender: door?.webContents }, 'alex', 'pw')).toEqual({ ok: true });
 		await settle();
 
-		/* Signed in already: the old sign-in went first, the new one is in the jar, then the page. */
 		expect(electron.cookiesRemoved).toEqual(SIGNED_OUT);
 		expect(electron.cookiesSet.map((one) => one.name)).toEqual(['sift_session']);
 		expect(windowOf(electron).loaded).toEqual([LOCAL]);
@@ -1756,7 +1708,6 @@ describe('the door at start', () => {
 	});
 
 	it('only says Sift is starting for a library never opened, a client, or first run', async () => {
-		/* The client and the first run know a library with somebody in it, and still ask nothing. */
 		for (const settings of [
 			{ mode: 'standalone' as const, ...LIBRARY },
 			{ mode: 'client' as const, ...LIBRARY, libraries: KNOWN },
@@ -1782,7 +1733,6 @@ describe('the door at start', () => {
 			[DOOR_START, null]
 		]);
 
-		/* The door gone, a late beat is told to nobody. */
 		door?.webContents.close();
 		scene.backends[0]?.beat({});
 		expect(heard()).toHaveLength(2);
@@ -1793,8 +1743,6 @@ describe('the door at start', () => {
 		const electron = await boot({ mode: 'standalone', ...LIBRARY, libraries: KNOWN }, atHome);
 		expect(windowOf(electron).loaded).toEqual([]);
 
-		/* Taken away by something else (here a page saying it painted): the library's own sign-in
-       is the way in, never a window waiting on a form nobody can see. */
 		const stage = electron.handlers.get('sift:windowStage');
 		await stage?.({ senderFrame: { url: `${SHELL}/start`, parent: null } }, 'painted', null);
 		await settle();

@@ -1,10 +1,3 @@
-/*
- * This tab offering its open player or Theater wall to the signed-in user's phone: it reports what
- * it does when that changes (and every `REPORT_EVERY_MS`), and a command arrives down the live
- * connection to be answered from the same table a key would be. The desktop app offers by
- * default, a browser tab only when switched on; one holding back says so (`/remote/quiet`).
- */
-
 import type { components } from '$lib/api/schema';
 import { api } from '$lib/api/client';
 import { bridge } from '$lib/bridge';
@@ -21,18 +14,14 @@ import {
 
 import type { RemoteCommand, RemoteScreens, ScreenReport } from './wire';
 
-/** The server's `REPORT_EVERY_SECONDS`: it lets a screen go after three are missed. */
 export const REPORT_EVERY_MS = 10_000;
 
 const LOOK_EVERY_MS = 1_000;
 
-/** How far a position may move past where playing took it before it is a seek. */
 const DRIFT_SECONDS = 2;
 
-/** Where this browser remembers its switch: a fact about the browser, not the user. */
 const THIS_BROWSER_KEY = 'sift.remote.this_browser';
 
-/** Where a player or wall stands: the server's shape, less what it adds on the way out. */
 export type ScreenState = Pick<
 	components['schemas']['ScreenOut'],
 	'playing' | 'position' | 'length' | 'file' | 'volume' | 'muted'
@@ -40,7 +29,6 @@ export type ScreenState = Pick<
 	Partial<Pick<components['schemas']['ScreenOut'], 'cells' | 'focused'>> &
 	Partial<Extras>;
 
-/** The drawer's state and lists in the report's fields; the phone dims what is not offered. */
 type Extras = Pick<
 	ScreenReport,
 	| 'repeat'
@@ -60,11 +48,9 @@ type Extras = Pick<
 	| 'cell_files'
 >;
 
-/** The server's `MOST_CHOICES` and its `Choice`: a longer list is cut, not refused. */
 const MOST_CHOICES = 32;
 const LONGEST_CHOICE = 80;
 
-/** A list cut to what the server takes; an empty name is dropped, as the server refuses it. */
 function choices(list: readonly string[] | undefined): string[] {
 	return (list ?? [])
 		.slice(0, MOST_CHOICES)
@@ -76,21 +62,15 @@ function place(at: number | null | undefined, among: readonly string[]): number 
 	return at === null || at === undefined || at < 0 || at >= among.length ? null : at;
 }
 
-/** What an open player or wall hands over when it offers itself. */
 export type Surface =
 	| { kind: 'player'; actions: Actions<PlayerAction>; state: () => ScreenState }
 	| { kind: 'theater'; actions: Actions<TheaterAction>; state: () => ScreenState };
 
-/** What a viewer's content hands up so the viewer can offer it. */
 export interface Offerable {
 	actions: Actions<PlayerAction>;
 	state: () => ScreenState;
 }
 
-/**
- * Offer a viewer (the popout, the mini player) to the phone: the viewer, not the video component,
- * so a photograph shown in it is offered too. Returns the withdrawal.
- */
 export function offerViewer(
 	showing: () => Offerable | null,
 	own: () => Actions<PlayerAction> = () => ({}),
@@ -115,21 +95,18 @@ export function offerViewer(
 	});
 }
 
-/** A screen's name, from `getRandomValues`: `randomUUID` needs a secure connection. */
 function mintScreen(): string {
 	const bytes = new Uint8Array(16);
 	crypto.getRandomValues(bytes);
 	return 'screen-' + Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** Asks whether the bridge is there at all: "controllable by default" is about the window. */
 function inTheApp(): boolean {
 	return bridge.isDesktop();
 }
 
-/** What the phone calls this screen; the app names its computer when the shell can tell. */
 export function labelFor(app: boolean, agent: string, machine: string | null = null): string {
-	/* An iPhone's own words say it is "like Mac OS X", so it is asked about before a Mac is. */
+	// quirk: An iPhone's user agent says it is like Mac OS X
 	const system = /Windows/.test(agent)
 		? 'Windows'
 		: /iPhone|iPad/.test(agent)
@@ -156,7 +133,6 @@ export function labelFor(app: boolean, agent: string, machine: string | null = n
 	return where === null ? what : `${what} on ${where}`;
 }
 
-/** The mark on a controlled screen: "Remote controlled", then the phones in their own names. */
 export function controlledWords(by: readonly string[]): string {
 	if (by.length === 0) return '';
 	const names = by.length === 1 ? by[0] : `${by.slice(0, -1).join(', ')} and ${by.at(-1)}`;
@@ -168,25 +144,18 @@ function seconds(value: number | null): number | null {
 }
 
 export class ScreenOffer {
-	/** This tab's screen; a reload is a new screen. */
 	readonly screen = mintScreen();
 
 	thisBrowser = $state(readStored(THIS_BROWSER_KEY) === 'on');
 
-	/**
-	 * The phones driving this screen, most recent first, read back from the phone's own list: a
-	 * command says nothing about which phone sent it.
-	 */
 	controlledBy = $state<string[]>([]);
 	controlledSurface = $state<Surface['kind'] | null>(null);
 
-	/** The surfaces open, the newest last; only the newest, on top, is offered. */
 	#surfaces: Surface[] = [];
 	#timer: ReturnType<typeof setInterval> | null = null;
 	#quietTimer: ReturnType<typeof setInterval> | null = null;
 	#saidQuiet = false;
 	#said: { report: string; position: number; playing: boolean; at: number } | null = null;
-	/** The last command acted on, said back so the phone knows it landed. */
 	#actedOn: string | null = null;
 	#machine: string | null = null;
 	#askedMachine = false;
@@ -205,7 +174,6 @@ export class ScreenOffer {
 		this.#now = now;
 		this.#agent = agent;
 		this.#machineName = machineName;
-		// Lives as long as the tab, so the plain subscription rather than the rune.
 		screenChanges.subscribe(() => {
 			if (this.#current() !== null) void this.#readControllers();
 		});
@@ -216,7 +184,6 @@ export class ScreenOffer {
 		try {
 			answer = await api.get<RemoteScreens>('/remote/screens');
 		} catch {
-			/* The mark keeps what it last knew until the next bell or report. */
 			return;
 		}
 		const mine = answer?.screens.find((one) => one.screen === this.screen);
@@ -253,7 +220,6 @@ export class ScreenOffer {
 		};
 	}
 
-	/** Commands from the live connection: only this screen's, and only by the surface on top. */
 	receive(commands: readonly RemoteCommand[]): void {
 		const surface = this.#current();
 		if (surface === null) return;
@@ -264,7 +230,6 @@ export class ScreenOffer {
 			this.#actedOn = command.id;
 			acted = true;
 		}
-		// Said immediately: the phone is waiting for exactly this.
 		if (acted) void this.look(true);
 	}
 
@@ -288,9 +253,7 @@ export class ScreenOffer {
 		this.controlledSurface = null;
 		if (this.#said === null) return;
 		this.#said = null;
-		void api.del(`/remote/screens/${this.screen}`).catch(() => {
-			// A screen not withdrawn is let go of when it stops reporting.
-		});
+		void api.del(`/remote/screens/${this.screen}`).catch(() => {});
 	}
 
 	#settleQuiet(): void {
@@ -306,21 +269,16 @@ export class ScreenOffer {
 		}
 		if (!this.#saidQuiet) return;
 		this.#saidQuiet = false;
-		void api.del(`/remote/quiet/${this.screen}`).catch(() => {
-			// The server stops counting a tab that stops saying so.
-		});
+		void api.del(`/remote/quiet/${this.screen}`).catch(() => {});
 	}
 
 	async #sayQuiet(): Promise<void> {
 		this.#saidQuiet = true;
 		try {
 			await api.put(`/remote/quiet/${this.screen}`);
-		} catch {
-			/* Said again on the next beat. */
-		}
+		} catch {}
 	}
 
-	/** Ask the shell once what this computer is called; an older shell answers null. */
 	#askMachine(): void {
 		if (this.#askedMachine || !this.#app()) return;
 		this.#askedMachine = true;
@@ -329,16 +287,14 @@ export class ScreenOffer {
 				this.#machine = name;
 				if (name !== null) void this.look(false);
 			})
-			.catch(() => {
-				// The label names the system, as it does in a browser.
-			});
+			.catch(() => {});
 	}
 
 	#report(surface: Surface, state: ScreenState): ScreenReport {
 		const app = this.#app();
-		const supports: RemoteAction[] = offerable(surface.actions)
-			/* Full screen needs a press made at the desk, so the phone is never offered it. */
-			.filter((action) => action !== 'player.fill');
+		const supports: RemoteAction[] = offerable(surface.actions).filter(
+			(action) => action !== 'player.fill'
+		);
 		return {
 			label: labelFor(app, this.#agent(), this.#machine),
 			surface: surface.kind,
@@ -379,7 +335,6 @@ export class ScreenOffer {
 		};
 	}
 
-	/** Read the surface and report when anything but the clock moved it, or a report is due. */
 	async look(now: boolean): Promise<void> {
 		const surface = this.#current();
 		if (surface === null) return;
@@ -401,9 +356,7 @@ export class ScreenOffer {
 		try {
 			await api.post(`/remote/screens/${this.screen}`, { body: report });
 			if (this.controlledBy.length > 0) void this.#readControllers();
-		} catch {
-			/* Kept as said, so a locked or signed-out session is not asked every second. */
-		}
+		} catch {}
 	}
 }
 

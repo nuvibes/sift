@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest is told once, a kind, when things come to be in what is already shared with them, and
-never by a share press, by their own Hidden, or of a thing they may not be shown."""
 
 from __future__ import annotations
 
@@ -10,7 +8,7 @@ from typing import Any
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 import sift.slices.messages.jobs as feature_jobs
 from sift.kernel import messages
 from sift.kernel.access import (
@@ -64,7 +62,6 @@ async def _files(database: Database, person: str, file: str) -> None:
 
 
 async def _told(database: Database, guest: Viewer, *, hidden_open: bool = False) -> list[Stored]:
-    """The guest's messages that things were added, as their list would hold them."""
     reader = Reader(user_id=guest.id, is_admin=False, hidden_open=hidden_open)
     found = await messages.shown(database, reader, limit=50)
     held = await messages.with_members(database, reader, found.messages)
@@ -91,7 +88,6 @@ async def test_a_person_named_under_a_shared_folder_is_told_once(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
     await _share(sharing, actors, world)
-    # The press says itself: the people already under the folder are not news.
     assert await tell_what_arrived(temp_db) == 0
     assert await _told(temp_db, actors.guest) == []
 
@@ -106,7 +102,6 @@ async def test_a_person_named_under_a_shared_folder_is_told_once(
     await _person(temp_db, "Cassia Lynn", world.solo)
     await _person(temp_db, "Esme Wrenfield", world.solo)
     assert await tell_what_arrived(temp_db) == 2
-    # Beside the one not read yet: one line, counted now.
     assert await _said(temp_db, actors.guest) == ["3 People were added to what's shared with you"]
     (three,) = await _told(temp_db, actors.guest)
     each = things_of(three, {}, await members_named(temp_db, (three,)))
@@ -134,7 +129,6 @@ async def test_a_message_read_is_followed_by_one_of_its_own(
     await _person(temp_db, "Juno Pellerin", world.twin)
     await tell_what_arrived(temp_db)
     reader = Reader(user_id=actors.guest.id, is_admin=False, hidden_open=False)
-    # The share's own message and this one.
     assert await messages.mark_all_read(temp_db, reader) == 2
 
     await _person(temp_db, "Cassia Lynn", world.solo)
@@ -144,9 +138,6 @@ async def test_a_message_read_is_followed_by_one_of_its_own(
         "Cassia Lynn was added to what's shared with you",
         "Juno Pellerin was added to what's shared with you",
     ]
-
-
-# --- what a guest must not learn -----------------------------------------------------------------
 
 
 async def test_a_person_in_the_guests_hidden_is_not_counted_until_it_is_open(
@@ -186,7 +177,6 @@ async def test_a_restrict_made_later_takes_the_person_out_of_the_line(
     await sharing.share(actors.admin, ObjectType.PERSON, juno, actors.guest.id, Effect.RESTRICT)
     assert await _told(temp_db, actors.guest) == []
 
-    # Taking the restrict away is a press, and says nothing new.
     await sharing.revoke(actors.admin, ObjectType.PERSON, juno, actors.guest.id, Effect.RESTRICT)
     assert await tell_what_arrived(temp_db) == 0
     assert len(await _told(temp_db, actors.guest)) == 1
@@ -230,7 +220,6 @@ async def test_a_person_who_came_and_went_before_the_pass_is_not_told(
 async def test_a_file_given_back_to_a_person_in_one_write_is_not_news(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """The count falls to nought and comes back: the person never left."""
     await _share(sharing, actors, world)
 
     async with temp_db.write() as connection:
@@ -246,7 +235,6 @@ async def test_a_file_given_back_to_a_person_in_one_write_is_not_news(
 async def test_a_guest_made_an_admin_and_a_guest_again_is_told_nothing(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """Their counts are dropped and made again: nothing of that is written down at all."""
     await _share(sharing, actors, world)
 
     for role in (Role.ADMIN, Role.GUEST):
@@ -301,9 +289,6 @@ async def test_a_second_guest_is_told_of_their_own_share_alone(
     assert await _told(temp_db, other) == []
 
 
-# --- the kinds -----------------------------------------------------------------------------------
-
-
 def test_the_kinds_are_the_things_a_share_names_that_have_a_page() -> None:
     assert set(visibility_arrivals.KINDS) == {one.value for one in LOGICAL_TYPES}
     assert set(visibility_arrivals.KINDS) == set(WALLS)
@@ -354,9 +339,6 @@ async def test_many_people_are_one_row_and_leave_the_other_unread_messages(
     assert [row["kind"] for row in rows] == ["added", "shared", "swap_approved"]
 
 
-# --- the pass ------------------------------------------------------------------------------------
-
-
 async def test_a_write_that_leaves_an_arrival_asks_for_the_pass_and_no_other_does(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
@@ -369,14 +351,11 @@ async def test_a_write_that_leaves_an_arrival_asks_for_the_pass_and_no_other_doe
     await _person(temp_db, "Juno Pellerin", world.twin)
     assert len(asked) == 1, "the Person's own row crosses nothing; their first file does"
 
-    # A later write that brings nothing does not ask again, though the first still waits: asked
-    # by every write, the pass would be put off for as long as anything wrote.
     await temp_db.execute("UPDATE people SET notes = 'x' WHERE name = 'Juno Pellerin'")
     assert len(asked) == 1
     await _person(temp_db, "Cassia Lynn", world.solo)
     assert len(asked) == 2
 
-    # A start asks again for what still waits.
     async with temp_db.write() as connection:
         await visibility_arrivals.ask_again(connection)
     assert len(asked) == 3
@@ -443,14 +422,12 @@ async def test_later_writes_on_a_running_queue_do_not_put_the_pass_off(
     juno = await _person(temp_db, "Juno Pellerin", world.twin)
     (first,) = await waiting()
 
-    # Half a minute on, the library is still writing: the pass keeps the time it was given.
     now = job_queue._now()
     monkeypatch.setattr(job_queue, "_now", lambda: now + 30)
     for note in ("a", "b", "c"):
         await temp_db.execute("UPDATE people SET notes = ? WHERE id = ?", (note, juno))
     assert await waiting() == [first]
 
-    # Something new is a reason to wait for the batch to end.
     await _person(temp_db, "Cassia Lynn", world.solo)
     (moved,) = await waiting()
     assert moved > first
@@ -505,7 +482,6 @@ async def test_a_person_being_deleted_leaves_the_line(
 async def test_each_kind_is_told_in_its_own_words_and_leads_to_its_page(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """Two of a kind, so the line counts them and links to where they are listed."""
     reader = Reader(user_id=actors.guest.id, is_admin=False, hidden_open=False)
     async with temp_db.write() as connection:
         for kind in visibility_arrivals.KINDS:
@@ -544,7 +520,6 @@ async def test_each_kind_is_told_in_its_own_words_and_leads_to_its_page(
 async def test_counts_dropped_and_counted_again_are_no_news(
     temp_db: Database, sharing: SharingService, actors: Actors, world: World
 ) -> None:
-    """As a refill does for a guest who lost many files: every count goes and comes back."""
     await _share(sharing, actors, world)
 
     async with temp_db.write() as connection:

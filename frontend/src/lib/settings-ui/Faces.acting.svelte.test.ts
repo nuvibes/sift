@@ -1,9 +1,3 @@
-/*
- * The presses on the Faces pane: the switch, grouping again, identifying every file again and
- * canceling it, downloading the models, deleting face data, and what the pane says while each
- * runs or after it fails.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words as wordsOn } from '$lib/design/testing.svelte';

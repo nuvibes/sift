@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Drawing an SVG from outside into a PNG, with nothing in it reaching anything.
-
-The renderer runs no script and has no network code, and it DOES read a file an `<image>` names by
-path: that was measured, which is why the document is rewritten before it is drawn. These hold the
-rewrite: a script and an address in the document are inert, a path to a file on this machine is
-never read, and what comes back is a PNG of the mark on a ground a JPEG can keep.
-"""
 
 from __future__ import annotations
 
@@ -33,8 +26,6 @@ def _size(png: bytes) -> tuple[int, int]:
 
 
 class _Listener:
-    """A socket on this machine that records whether anything ever connected to it."""
-
     def __init__(self) -> None:
         self.server = socket.socket()
         self.server.bind(("127.0.0.1", 0))
@@ -62,9 +53,6 @@ class _Listener:
 
 
 def test_a_script_and_an_outside_address_in_the_document_are_inert() -> None:
-    """The whole proof: a script, an `<image>` on an address, a filter picture, a `<use>`
-    of another document and a style `url(...)`, all pointing at a socket on this machine. The mark
-    is drawn and nothing ever connects."""
     listener = _Listener()
     where = f"http://127.0.0.1:{listener.port}"
     try:
@@ -89,13 +77,10 @@ def test_a_script_and_an_outside_address_in_the_document_are_inert() -> None:
 
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     assert not listener.connected
-    # The rectangle, which is inside the document, is what was drawn.
     assert _pixel(png, 500, 250)[:3] == (0x20, 0x40, 0x80)
 
 
 def test_a_file_on_this_machine_named_by_the_document_is_never_read(tmp_path: Path) -> None:
-    """Measured, not assumed: the renderer reads an absolute path an `<image>` names. A picture
-    carried inside the document is the only kind that survives the rewrite."""
     secret = tmp_path / "secret.svg"
     secret.write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
@@ -133,7 +118,6 @@ def test_a_picture_carried_inside_the_document_is_drawn() -> None:
 
 
 def test_a_light_mark_is_drawn_on_a_dark_ground_and_a_dark_one_on_white() -> None:
-    """A JPEG keeps no transparency: a white logo on white, or a black one on black, is no picture."""
     light = rasterise(
         b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
         b'<circle cx="5" cy="5" r="2" fill="#ffffff"/></svg>'
@@ -148,7 +132,6 @@ def test_a_light_mark_is_drawn_on_a_dark_ground_and_a_dark_one_on_white() -> Non
 
 
 def test_the_mark_is_drawn_with_its_longest_side_at_the_size_the_door_wants() -> None:
-    """A logo written at a few dozen pixels would reach the cover as a smudge."""
     wide = rasterise(
         b'<svg xmlns="http://www.w3.org/2000/svg" width="40px" height="10">'
         b'<rect width="40" height="10" fill="#333"/></svg>'
@@ -182,8 +165,6 @@ def test_an_svg_is_known_by_its_bytes_not_its_name() -> None:
 
 
 def test_a_width_of_nought_is_refused_rather_than_crashing_the_renderer() -> None:
-    """The renderer's binding panics on a size it cannot draw, and a panic passes every ordinary
-    handler: the door must answer with a refusal like any other bad picture."""
     with pytest.raises(SvgRefused, match="no size"):
         rasterise(
             b'<svg xmlns="http://www.w3.org/2000/svg" width="0" height="10">'
@@ -192,8 +173,6 @@ def test_a_width_of_nought_is_refused_rather_than_crashing_the_renderer() -> Non
 
 
 class _Renderer:
-    """The renderer's reading half, failing the way it is told to."""
-
     def __init__(self, failure: BaseException) -> None:
         failing = failure
 
@@ -222,7 +201,7 @@ def test_a_document_the_renderer_fails_on_is_refused_and_an_interrupt_is_not_swa
     mark = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5"/></svg>'
 
     class PanicException(BaseException):
-        """Named as the binding names its own, which no `except Exception` stops."""
+        pass
 
     for failure in (ValueError("unreadable"), PanicException("unreadable")):
         monkeypatch.setattr(resvg, "usvg", _Renderer(failure))
@@ -235,8 +214,6 @@ def test_a_document_the_renderer_fails_on_is_refused_and_an_interrupt_is_not_swa
 
 
 def test_a_document_too_large_once_its_entities_are_expanded_is_refused() -> None:
-    """The door caps the bytes it reads; an internal entity used many times can still expand a
-    small document into one too large to hand the renderer."""
     chunk = "x" * 100_000
     uses = "&big;" * 45
     raw = (
@@ -252,7 +229,6 @@ def test_a_document_too_large_once_its_entities_are_expanded_is_refused() -> Non
 
 @pytest.mark.parametrize("box", ["0 0 wide tall", "0 0 0 10", "0 0 -5 10", "0 0 inf 10"])
 def test_a_view_box_that_says_no_size_gives_way_to_the_width_and_height(box: str) -> None:
-    """Not four numbers, or no area: the width and height say the size instead."""
     png = rasterise(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" width="10" height="5">'
         '<rect width="10" height="10" fill="#333"/></svg>'.encode()
@@ -322,7 +298,6 @@ def test_a_drawing_larger_than_asked_is_refused_before_it_is_drawn(
 
 
 def _png(width: int, rows: list[tuple[int, bytes]], *, colour: int = 6) -> bytes:
-    """An 8-bit PNG of these rows, each written with the filter it is paired with."""
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return (
@@ -340,8 +315,6 @@ def _png(width: int, rows: list[tuple[int, bytes]], *, colour: int = 6) -> bytes
 
 
 def test_every_row_filter_a_png_may_use_is_undone() -> None:
-    """The lightness is read off the renderer's own PNG, whose rows may use any of the five
-    filters: one undone wrongly is a mark judged light or dark by noise."""
     pixel = bytes([10, 20, 30, 255])
     plain = pixel * 2
     rows = [

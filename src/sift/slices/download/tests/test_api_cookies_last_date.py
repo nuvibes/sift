@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A saved jar is judged by its last date: one cookie long run out beside one good for years is
-still a jar that works."""
 
 from __future__ import annotations
 

@@ -1,9 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads this library's real requests and opens real swaps. */
-	/*
-	 * Requests for a swap, a card each (`RequestCard`): a guest's own, or every guest's for an
-	 * admin, whose Approve goes through the tunnel chosen above the list.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -47,7 +43,6 @@
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 
 	interface Props {
-		/** The request a link leads to: brought into view, with what it asks for listed. */
 		request?: string | null;
 	}
 
@@ -62,7 +57,6 @@
 	let busy = $state<string | null>(null);
 	let tunnelId = $state('');
 	const held = $derived(admin ? every : mine);
-	/* The first few requests, then more by a press, read a page at a time. */
 	const listed = new FirstFew(() => held?.total ?? 0, {
 		held: () => held?.items.length ?? 0,
 		fetch: read
@@ -81,13 +75,9 @@
 		}
 	}
 	onMount(() => void read());
-	/* Rung for an answer, a new request or a withdrawal, and for the guest who asked when their
-	 * swap's token or code changes or the swap ends: a guest is never sent the jobs bell. */
 	whenChanged(messageChanges, () => void read());
-	/* For an admin, the swap a request opened moves on with the jobs. */
 	whenChanged(jobChanges, () => void read());
 
-	/* The link's request, looked for by the last read, and the one already brought into view. */
 	let looked = $state<string | null>(null);
 	let landed: string | null = null;
 	$effect(() => {
@@ -106,13 +96,11 @@
 		);
 	});
 
-	/* One past the first few stands first, so a link always lands on a card that is drawn. */
 	function ordered<T extends { id: string }>(rows: T[]): T[] {
 		const at = rows.findIndex((one) => one.id === request);
 		return at < FIRST_FEW ? rows : [rows[at], ...rows.slice(0, at), ...rows.slice(at + 1)];
 	}
 
-	/** Whether the act was done; one refused says why. */
 	async function press(id: string, act: () => Promise<unknown>): Promise<boolean> {
 		busy = id;
 		try {
@@ -128,7 +116,6 @@
 		}
 	}
 
-	/* The swap opened is shown, or only offered to an admin who has left the requests. */
 	async function approve({ id, guest_name }: SwapRequestRow, sendAgain: boolean): Promise<void> {
 		if (!tunnelId) {
 			toasts.show(REQUEST_WORDS.noTunnel, { tone: 'error' });
@@ -149,7 +136,6 @@
 			});
 	}
 
-	/* Named from the row as it was pressed: the list is read again before the toast shows. */
 	async function decline(row: SwapRequestRow): Promise<void> {
 		if (!(await press(row.id, () => declineRequest(row.id)))) return;
 		toasts.show(declinedToast(row), {
@@ -168,7 +154,6 @@
 		});
 	}
 
-	/* Read again with the list, so "how long ago" moves with it. */
 	let now = $state(Date.now() / 1000);
 </script>
 
@@ -246,7 +231,6 @@
 		gap: var(--space-4);
 	}
 
-	/* As many cards across as fit at a card's reading width, so a wide page is filled. */
 	.list {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--reading-measure)), 1fr));
@@ -257,7 +241,6 @@
 		list-style: none;
 	}
 
-	/* A choice, not a list: no wider than one card. */
 	.tunnel {
 		max-inline-size: var(--page-measure);
 	}

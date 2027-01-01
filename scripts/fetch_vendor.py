@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Fetch and verify the external binaries the Windows desktop application ships.
-
-Each archive in scripts/vendor_manifest.json is downloaded to vendor/_cache and its SHA-256
-checked before anything is unpacked into vendor/bin. There is no fallback to a `latest` build: a
-pinned URL that is gone is asked for at the mirror (`MIRROR`) under the same digest, and otherwise
-the fetch fails. Keep vendor/_cache backed up, so a pruned upstream build cannot stop a release.
-
-Usage:  python scripts/fetch_vendor.py [--verify-only | --build-missing [--wheel-by-contents]]
-"""
 
 from __future__ import annotations
 
@@ -40,24 +31,15 @@ MANIFEST = ROOT / "scripts" / "vendor_manifest.json"
 VENDOR = ROOT / "vendor"
 CACHE = VENDOR / "_cache"
 
-#: Where a pruned archive is still held: one pre-release's assets, each under its cached name.
 MIRROR = "https://github.com/nuvibes/sift/releases/download/vendor-archives/"
 
-#: How long one recipe may take: the tunnel client with an empty module cache downloads every
-#: module it is built from, and the wheel compiles two libraries.
 RECIPE_TIMEOUT_S = 3600
 
-#: The waits before a download refused for now is asked for again, and how long after the first
-#: try another may still begin.
 RETRY_WAITS_S = (5, 15, 30, 60)
 RETRY_WITHIN_S = 180
-#: The longest `Retry-After` that is honoured.
 RETRY_AFTER_MAX_S = 60
 
-#: A file or folder is written under its name plus this, then renamed into place, so a program
-#: started during a fetch finds the old release or the new one whole, never a file being written.
 STAGED = ".fetching"
-#: Where a program folder is moved while its replacement is renamed in.
 ASIDE = ".replaced"
 
 
@@ -70,11 +52,6 @@ def digest(path: Path) -> str:
 
 
 def fetch(url: str, dest: Path, expected: str) -> None:
-    """Download unless a cached copy already matches. Verify before returning, always.
-
-    A folder of archives fetched before (`VENDOR_SEED`) is copied from first, for a machine
-    with no cache of its own once upstream has pruned a pinned build; the digest check is the same.
-    """
     seed = os.environ.get("VENDOR_SEED")
     if not dest.exists() and seed and (Path(seed) / dest.name).is_file():
         print(f"    seeded  {dest.name}")
@@ -87,8 +64,6 @@ def fetch(url: str, dest: Path, expected: str) -> None:
         print(f"    cached copy has the WRONG hash, re-downloading  {dest.name}")
         dest.unlink()
 
-    # `urlopen` opens `file:` too, so a manifest edited to a local path would copy, hash and ship
-    # that file with every message still saying "downloading"; the scheme is checked first.
     if not url.startswith("https://"):
         raise SystemExit(f"\n  {url}\n  is not an https address. Refusing to fetch it.\n")
 
@@ -127,7 +102,6 @@ def fetch(url: str, dest: Path, expected: str) -> None:
 
 
 def _download(url: str, tmp: Path) -> None:
-    """One address into `tmp`, asked for again while the refusal is a temporary one."""
     print(f"    downloading  {url}")
     began = time.monotonic()
     for planned in (*RETRY_WAITS_S, None):
@@ -145,16 +119,15 @@ def _download(url: str, tmp: Path) -> None:
 
 
 def _download_once(url: str, tmp: Path) -> None:
-    with urllib.request.urlopen(url, timeout=120) as r, tmp.open("wb") as fh:  # noqa: S310 (https only)
+    with urllib.request.urlopen(url, timeout=120) as r, tmp.open("wb") as fh:  # noqa: S310
         shutil.copyfileobj(r, fh, length=1 << 20)
-        # A read by size ends quietly when the connection drops, with this much still owed.
+        # quirk: A read by size in Python's http client ends without an error when the connection drops
         owed = getattr(r, "length", None)
         if owed:
             raise http.client.IncompleteRead(b"", owed)
 
 
 def _temporary(exc: Exception) -> bool:
-    """A 5xx, a 429, a timeout or a dropped connection."""
     if isinstance(exc, urllib.error.HTTPError):
         return exc.code >= 500 or exc.code == 429
     cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
@@ -163,30 +136,23 @@ def _temporary(exc: Exception) -> bool:
 
 
 def _retry_after(exc: Exception) -> int:
-    """The seconds the server asked for, or 0 when it named none, a date or too many."""
     said = exc.headers.get("Retry-After", "") if isinstance(exc, urllib.error.HTTPError) else ""
     asked = int(said) if said.isascii() and said.isdigit() else 0
     return asked if asked <= RETRY_AFTER_MAX_S else 0
 
 
 def _members(archive: Path):
-    """The archive (a zip, a gzipped tar, or a bare executable) as (names, open one by name)."""
     if archive.suffix.lower() == ".exe":
         return contextlib.nullcontext(), [archive.name], lambda _name: archive.open("rb")
     if archive.name.endswith((".tar.gz", ".tgz")):
-        # The caller closes it: `unpack` below opens this in a `with`. It cannot be one here
-        # because what is returned is the archive AND two ways of reading it.
         bundle = tarfile.open(archive, "r:gz")  # noqa: SIM115
 
         def open_tar(name: str):
             member = bundle.getmember(name)
-            # A tar can carry symlinks, hard links and devices. Only a real file is ever copied out:
-            # `extractfile` answers None for the rest, and a link pointing outside the archive is
-            # precisely the thing this refuses to follow.
             if not member.isfile():
                 raise SystemExit(f"\n  {archive.name} member {name!r} is not a regular file\n")
             handle = bundle.extractfile(member)
-            if handle is None:  # pragma: no cover - isfile() already ruled this out
+            if handle is None:  # pragma: no cover
                 raise SystemExit(f"\n  {archive.name} member {name!r} could not be read\n")
             return handle
 
@@ -197,7 +163,6 @@ def _members(archive: Path):
 
 
 def copy_whole(src: Path, dest: Path) -> None:
-    """Copy beside `dest`, then rename over it."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     staged = dest.with_name(dest.name + STAGED)
     try:
@@ -208,7 +173,6 @@ def copy_whole(src: Path, dest: Path) -> None:
 
 
 def swap_in(staged: list[tuple[Path, Path]]) -> None:
-    """Rename each written file over its destination, all together once every one is written."""
     for done, (written, dest) in enumerate(staged):
         try:
             written.replace(dest)
@@ -226,7 +190,6 @@ def _shown(path: Path) -> str:
 
 
 def clear_leftovers() -> None:
-    """What a fetch stopped part way left staged or aside: vendor/bin ships as it is on disk."""
     for path in sorted(VENDOR.rglob(f"*{STAGED}")) + sorted(VENDOR.rglob(f"*{ASIDE}")):
         if path.is_dir():
             shutil.rmtree(path)
@@ -235,8 +198,7 @@ def clear_leftovers() -> None:
 
 
 def refuse_while_in_use(*, checking_only: bool) -> None:
-    """Stop before anything is replaced while a program in vendor/ is running: Windows will not
-    open one for writing, and a fetch stopped part way leaves a mixture of two releases."""
+    # quirk: Windows refuses to open a running program's file for writing
     held: list[Path] = []
     programs = [] if checking_only else sorted(VENDOR.rglob("*"))
     for path in programs:
@@ -256,7 +218,6 @@ def refuse_while_in_use(*, checking_only: bool) -> None:
 
 
 def _held_by(path: Path) -> str:
-    """Each program holding a file, by name and process id, and when it started."""
     found = []
     for one in asyncio.run(who_holds(path)) or ():
         started = started_at(one.pid)
@@ -266,7 +227,6 @@ def _held_by(path: Path) -> str:
 
 
 def unpack(archive: Path, mapping: dict[str, str]) -> None:
-    """Pull named members out by pattern; a destination ending in `/` takes every match."""
     bundle, names, open_member = _members(archive)
     staged: list[tuple[Path, Path]] = []
     try:
@@ -281,8 +241,6 @@ def unpack(archive: Path, mapping: dict[str, str]) -> None:
                         f"\n  {pattern!r} is ambiguous in {archive.name}: {hits[:5]}\n"
                     )
                 for hit in sorted(hits):
-                    # `PurePosixPath(...).name`, never the member's path: an archive can name a
-                    # member `../../anything`, and joining that onto the destination escapes it.
                     dest = (
                         VENDOR / dest_rel / PurePosixPath(hit).name if many else VENDOR / dest_rel
                     )
@@ -304,7 +262,6 @@ def _write_beside(open_member: Any, member: str, dest: Path) -> Path:
 
 
 def unpack_tree(archive: Path, mapping: dict[str, str]) -> None:
-    """Pull a whole folder out, layout kept, every path checked, the destination emptied first."""
     bundle, names, open_member = _members(archive)
     with bundle:
         for dest_rel, prefix in mapping.items():
@@ -315,8 +272,6 @@ def unpack_tree(archive: Path, mapping: dict[str, str]) -> None:
             hits = [n for n in names if n.startswith(prefix) and not n.endswith("/")]
             if not hits:
                 raise SystemExit(f"\n  {archive.name} contains no folder {prefix!r}\n")
-            # Every path is checked BEFORE anything is written or removed, so a refused archive
-            # leaves the folder exactly as the last good fetch left it.
             laid_out: list[tuple[str, tuple[str, ...]]] = []
             for hit in sorted(hits):
                 parts = PurePosixPath(hit[len(prefix) :]).parts
@@ -339,8 +294,6 @@ def unpack_tree(archive: Path, mapping: dict[str, str]) -> None:
 
 
 def _swap_folder(staging: Path, root: Path) -> None:
-    """The old folder aside, the new one in its place, then the old one gone: a folder that a
-    running program holds a file of cannot be moved, and the fetch stops with the old one in place."""
     aside = root.with_name(root.name + ASIDE)
     try:
         if root.exists():
@@ -358,11 +311,7 @@ def _swap_folder(staging: Path, root: Path) -> None:
 
 
 def check_ytdlp_finds_its_partners(ffmpeg_version: str | None) -> None:
-    """Ask the vendored yt-dlp which JavaScript engine and ffmpeg it finds beside it.
-
-    Without either it carries on quietly: no engine, or 360p downloads from a site that splits
-    picture and sound. So the fetch reads its debug header, not its exit code.
-    """
+    # quirk: yt-dlp goes on quietly, exit code and all, when it finds no JavaScript engine or ffmpeg beside it
     exe = VENDOR / "bin" / "yt-dlp.exe"
     if sys.platform != "win32" or not exe.exists():
         return
@@ -395,11 +344,6 @@ def check_ytdlp_finds_its_partners(ffmpeg_version: str | None) -> None:
 
 
 def check_ffmpeg_configuration(required: list[str]) -> None:
-    """A version string is not a capability. Ask the binary what it was built with.
-
-    An ffmpeg without libx264 is not a smaller ffmpeg, it is one that cannot produce Sift's
-    transcode ladder at all, and the failure would land on a user's machine, per clip, not here.
-    """
     exe = VENDOR / "bin" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
     if not exe.exists():
         raise SystemExit(f"\n  {exe} is missing.\n")
@@ -417,22 +361,16 @@ def check_ffmpeg_configuration(required: list[str]) -> None:
 
 
 def library_dlls(names: list[str]) -> list[str]:
-    """The DLLs a wheel carries, by file name, from the list of its members."""
     return sorted(PurePosixPath(name).name for name in names if name.lower().endswith(".dll"))
 
 
 def _listed(entry: dict[str, object], key: str) -> list[str]:
-    """A list of names from a manifest entry, lower-cased, and empty for anything that is not one."""
     listed = entry.get(key)
     return [str(one).lower() for one in listed] if isinstance(listed, list) else []
 
 
 def refused_in(dlls: list[str], wheel: dict[str, object]) -> list[str]:
-    """What a wheel carries that its manifest entry refuses, and what it should carry and does not.
-
-    Matched on the start of the DLL's name, because the packer that puts a library into a wheel
-    adds a hash to the name (`libx265-217-8a7f....dll`), and that part changes with every build.
-    """
+    # quirk: The packer that puts a DLL into a wheel adds a hash to its name, which changes with every build
     refuses = _listed(wheel, "refuses")
     carries = _listed(wheel, "carries")
     wrong = [dll for dll in dlls if any(dll.lower().startswith(one) for one in refuses)]
@@ -445,11 +383,6 @@ def refused_in(dlls: list[str], wheel: dict[str, object]) -> list[str]:
 
 
 def run_recipe(recipe: Path, env: dict[str, str]) -> None:
-    """Build something this repository builds, by its recipe, and stop the fetch if it fails.
-
-    What the recipe makes is not trusted for having been made here: the caller reads it exactly as
-    it reads a file that was already in vendor/, so a recipe that makes something else is refused.
-    """
     shown = recipe.relative_to(ROOT).as_posix()
     if recipe.suffix.lower() == ".bat":
         if sys.platform != "win32":
@@ -472,17 +405,11 @@ def check_wheel(
     build_missing: bool = False,
     by_contents: bool = False,
 ) -> None:
-    """A wheel the release installs in place of the published one: there, pinned, and whole.
-
-    `by_contents` holds it to its DLLs alone, for a CI compiler whose digest differs from the
-    release machine's.
-    """
     path = VENDOR / str(wheel["file"])
     recipe = ROOT / str(wheel["recipe"])
     seed = os.environ.get("VENDOR_SEED")
     seeded = Path(seed) / path.name if seed else None
     if not path.is_file() and seeded and seeded.is_file() and not verify_only:
-        # A seed is a copy of the pinned wheel, so any other is passed over and the recipe builds.
         if digest(seeded) == wheel["sha256"]:
             print(f"    seeded  {path.name}")
             copy_whole(seeded, path)
@@ -514,8 +441,6 @@ def check_wheel(
         )
     print(f"    verified  {path.name}")
     if not verify_only:
-        # The recipe and the files it reads ship beside the sources: the scripts that control
-        # compilation are part of the source a library under the LGPL travels with.
         dest = VENDOR / "bin" / "sources" / recipe.name
         copy_whole(recipe, dest)
         inputs = wheel.get("recipe_inputs")
@@ -525,7 +450,6 @@ def check_wheel(
 
 
 def fetch_extras(extras: list[dict[str, str]], *, verify_only: bool) -> None:
-    """The licence texts and source archives an entry ships beside what it describes."""
     for extra in extras:
         dest = VENDOR / extra["dest"]
         if not verify_only:
@@ -540,7 +464,6 @@ def fetch_extras(extras: list[dict[str, str]], *, verify_only: bool) -> None:
 def check_built(
     program: dict[str, object], *, verify_only: bool, build_missing: bool = False
 ) -> None:
-    """A program built here from its pinned source: there, and the file its recipe makes."""
     path = VENDOR / str(program["file"])
     build = f"python {program['recipe']}"
     if not path.is_file() and build_missing and not verify_only:
@@ -596,12 +519,10 @@ def main() -> int:
     for tool in manifest["tools"]:
         _one_tool(tool, verify_only=args.verify_only)
 
-    # The programs built here: checked, never fetched, and their licence texts beside them.
     for program in manifest.get("built", []):
         print(f"\n{program['name']} {program['version']} (built here)")
         check_built(program, verify_only=args.verify_only, build_missing=args.build_missing)
 
-    # The libraries inside a wheel the release installs: only their source travels.
     for library in manifest.get("libraries", []):
         print(f"\n{library['name']} {library['version']} (source)")
         fetch_extras(library.get("extra_files", []), verify_only=args.verify_only)
@@ -625,7 +546,6 @@ def main() -> int:
 
 
 def _one_tool(tool: dict[str, Any], *, verify_only: bool) -> None:
-    """One downloaded tool: fetched and unpacked, or with `verify_only` its archive checked."""
     print(f"\n{tool['name']} {tool['version']}")
     archive = CACHE / tool["archive"]
     if verify_only:
@@ -644,7 +564,6 @@ def _one_tool(tool: dict[str, Any], *, verify_only: bool) -> None:
 
 
 def _cached(archive: Path, expected: str) -> bool:
-    """Say whether the cache holds the archive and whether it is the pinned one."""
     if not archive.exists():
         print(f"    MISSING from the cache: {archive.name}")
         return False
@@ -654,8 +573,6 @@ def _cached(archive: Path, expected: str) -> bool:
 
 
 def fetch_cpp_runtime(entry: dict[str, Any] | None, *, verify_only: bool) -> None:
-    """Microsoft's C++ runtime package into the cache, for the release to carry. An unset pin is
-    said here and refused by the release, which is the step that needs it."""
     if entry is None:
         return
     print(f"\n{entry['name']} {entry['version']}")

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder can refuse new files and still let the ones in it go: a delete there is allowed."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ def _permission(target: Path, *change: str) -> None:
 
 @pytest.fixture
 def deny() -> Iterator[Callable[[Path, str], None]]:
-    """Take a right on one real folder or file from everybody, given back when the test ends."""
     denied: list[Path] = []
 
     def take(target: Path, rights: str) -> None:
@@ -121,7 +119,6 @@ async def test_the_question_counts_the_files_that_stay_and_no_others(
     admin: Viewer,
     deny: Callable[[Path, str], None],
 ) -> None:
-    """One file of a folder answered for all five: the question said all five go, and two stayed."""
     names = [f"clip{nth}.mp4" for nth in range(5)]
     ids = []
     for name in names:

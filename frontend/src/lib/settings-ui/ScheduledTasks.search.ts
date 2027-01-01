@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Tasks pane's words, and what somebody can type to find them. */
 import { counted } from '$lib/entity/entity-counts';
 import type { components } from '$lib/api/schema';
 import type { Searchable } from './search';
@@ -23,12 +22,9 @@ export const COPY = {
 		name: 'Other settings',
 		help: "Change task settings that don't belong to a task above."
 	},
-	/* The row, wherever it is drawn. */
 	when: {
 		choose: (title: string) => `When to run: ${title}`,
 		atQuiet: 'Run during quiet hours',
-		/* A row's menu: when it runs, the rarer ways to run it, and part of it. */
-		/** Each answer explained, by the server's value for it. */
 		notes: {
 			work: "Runs automatically when there's something to process, or at its scheduled time",
 			quiet: 'Only runs during quiet hours',
@@ -38,7 +34,6 @@ export const COPY = {
 		whenHeading: 'When to run',
 		parts: 'Parts to run',
 		folders: 'Folders to include',
-		/* The box over the parts and folders, the one every Add to list has. */
 		narrow: (title: string) => `Filter the parts of ${title}`,
 		nothingMatches: 'Nothing matches.',
 		runTicked: 'Run selected now',
@@ -48,16 +43,13 @@ export const COPY = {
 		dryStarted:
 			"Dry run started. This doesn't change anything. The results appear here when it's done.",
 		lastDry: (when: string) => `Dry run ${when}`,
-		/* A dry run going now, on the In progress chip: the chip's word, saying which run. */
 		dryRunning: 'Dry run in progress',
 		dryReport: 'What the dry run found',
 		lastDryFailed: (when: string) => `Dry run failed ${when}`,
 		mixed: 'Mixed',
 		off: 'Turned off.',
 		turnOn: 'Turn the feature on under',
-		/* A task whose schedule is another pane's: the row says where, before the link. */
 		setOn: 'Choose when this task runs in',
-		/* With how long it took where that is known, as Activity's Other tasks say it. */
 		last: {
 			done: (when, took) => (took ? `Last finished ${when}, ${took}` : `Last finished ${when}`),
 			partly: (when) => `Last finished ${when}, with some files left`,
@@ -70,18 +62,14 @@ export const COPY = {
 			(when: string, took: string | null) => string
 		>,
 		next: (when: string) => `Next ${when}`,
-		/* The count says what it counts: "3 runs queued". */
 		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
-		/* The lead of a sentence that ends in Activity, as a link: what was started, and the benchmark
-		   where the computer running Sift was never measured. */
 		started: (named: string | null, benchmarkFirst: boolean) =>
 			`Started${named ? ` for ${named}` : ''}. ${
 				benchmarkFirst
 					? 'The benchmark runs first. It only runs once and takes up to 10 minutes. '
 					: ''
 			}You can follow it in`,
-		/* The same press on Activity itself: the row, and the parts ticked in its menu. */
 		startedRow: (row: string, parts: string | null, benchmarkFirst: boolean) =>
 			`You started ${row}${parts ? ` for ${parts}` : ''}. ${
 				benchmarkFirst
@@ -89,10 +77,7 @@ export const COPY = {
 					: 'Its row shows the progress.'
 			}`,
 		pausedRow: (row: string) => `${row} is paused. Resume it to continue.`,
-		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
-		   sentence that ends in Activity, where Resume is. */
 		paused: "The task is in the queue, but it's paused. Resume it in",
-		/* The upkeep Activity does not list (the backup): its run is read on its own row. */
 		startedHere: "Started. The results appear here when it's done.",
 		nothingToDo: 'This task is up to date.',
 		startsAt: (at: string) =>
@@ -104,7 +89,6 @@ export const COPY = {
 } as const;
 
 export const SEARCHABLE: Searchable[] = [
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.quiet.heading,
 		key: 'tasks.quiet-hours',

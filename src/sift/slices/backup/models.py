@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the backup endpoints take and give back."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from sift.slices.backup.service import (
     MAX_KEEP_WEEKS,
 )
 
-#: Repeated from the setting's declaration: a body is checked before preferences are read.
 MAX_KEEP = 60
 
 MAX_FOLDER = 1024
@@ -22,14 +20,10 @@ MAX_FOLDER = 1024
 
 MAX_AT = 5
 
-#: A folder of backups holds a few hundred at most; past this a request is not from the screen.
 MAX_SHOWN = 10_000
 
 
 class KeptFigures(Wire):
-    """How many days, weeks and months keep their newest automatic backup, and the floor of newest
-    kept whatever their day. A day is never below one: the newest backup is always kept."""
-
     model_config = ConfigDict(extra="forbid")
 
     daily: int = Field(ge=1, le=MAX_KEEP_DAYS)
@@ -102,7 +96,6 @@ class UnmarkedBackupView(Wire):
     taken_at: int
     size_bytes: int
     saved: bool = False
-    #: Where it is, as the computer running Sift names it.
     path: str = ""
 
 
@@ -116,9 +109,7 @@ class UnmarkedBackupsView(Wire):
     """The backups no library's rule deletes, newest first, and what a Delete of one does."""
 
     backups: list[UnmarkedBackupView]
-    #: A network share or a removable drive has no bin.
     recycle_bin: bool
-    #: The backup folder they are in; empty when it cannot be reached.
     folder: str = ""
 
 
@@ -135,7 +126,6 @@ class ContentPart(Wire):
 
     name: str
     label: str
-    #: Null until the folder has been measured once.
     files: int | None
     bytes: int | None
     included: bool
@@ -145,11 +135,8 @@ class ContentsView(Wire):
     """What the next backup would hold beside the database. The screen says it in one sentence."""
 
     parts: list[ContentPart]
-    #: The folders are being measured now; a part's figures follow.
     measuring: bool
 
-
-# --- libraries ------------------------------------------------------------------------------
 
 MAX_ID = 64
 
@@ -224,8 +211,6 @@ class SwitchView(Wire):
 
     switching: bool
     library: str
-    #: The library was last opened by an older Sift, so its start checks it before bringing it
-    #: forward, which on a large library takes a while.
     checking: bool = False
 
 
@@ -233,7 +218,6 @@ class DuplicatePlan(Wire):
     """What the Duplicate form says before anything is pressed."""
 
     folder: str
-    #: None until the folders have been measured; `measuring` says a walk is under way.
     records_bytes: int | None
     pictures_bytes: int | None
     free_bytes: int

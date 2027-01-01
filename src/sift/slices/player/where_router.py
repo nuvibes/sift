@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where a file is on disk, for an admin's window to show it in the system's file manager.
-
-Apart from `/local-file`, which feeds a drag out of Sift and so names no path for a file that holds
-a place: showing a file in its folder takes nothing out, so it is answered for every file.
-"""
 
 from __future__ import annotations
 
@@ -27,10 +22,8 @@ class FileWhere(Wire):
     """Where one file is. Either may be None; the window decides which it can use."""
 
     path: str | None = None
-    """The absolute path, answered only to a caller on this computer."""
 
     shared_path: str | None = None
-    """The same file named so it means the same thing on any computer (a network share), or None."""
 
 
 @router.get("/assets/{asset_id}/where")
@@ -41,7 +34,6 @@ async def where_the_file_is(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FileWhere:
     """Where the file is, so the window can show it in its folder. Opens nothing."""
-    # As `/local-file`: a file held back by a shut vault is refused, and said so to its owner.
     asset = await access.open_asset(viewer, asset_id)
     if asset is None:
         raise await refuse_one(access, viewer, asset_id, _missing)

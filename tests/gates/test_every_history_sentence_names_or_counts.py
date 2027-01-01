@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every History sentence names the one thing it is about and links it, and counts several.
-
-Every act the ledger can hold is said about every kind of thing it can name, with one and with
-several, by the feed's builders and the pages'. Nothing here is a list of sentences: the acts are
-`ledger.VERBS` and the kinds are `SubjectKind`, so a new one is walked the day it is written.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +22,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 KINDS = sorted(get_args(SubjectKind))
 
-#: The kinds with nowhere to go, and why each has nowhere.
 NO_ADDRESS = {
     "shoot": "retired: only old lines name one",
     "box": "a stash-box is a row in Settings with no address of its own",
@@ -40,7 +33,6 @@ NO_ADDRESS = {
     "computer": "the computer Sift runs on",
 }
 
-#: A kind said before a count: "the group 2 groups of guests".
 _KIND_THEN_COUNT = re.compile(
     r"\b(?:the (?:"
     + "|".join(sorted({one for one, _many in KIND_WORDS.values()} | {"group"}, key=len)[::-1])
@@ -53,13 +45,10 @@ _COUNT = re.compile(r"\b2 ([\w -]+)")
 
 
 def named(kind: str, which: str) -> Piece:
-    """A thing with a name no sentence has in its own words, linked."""
     return thing(LINKED_KINDS.get(kind, kind), f"{kind}-{which}", f"Q{kind}{which}Z", href="/x")
 
 
 def faults(said: Said, given: list[tuple[str, Piece]], *, page: bool = False) -> Iterator[str]:
-    """What is wrong with one line about these things. A page's line links only the kinds a page
-    can be about something with (`LINKED_KINDS`); its counts are the thread's own to open."""
     words = text_of(said.pieces)
     if "{" in words or "}" in words:
         yield "a slot was left in"
@@ -127,7 +116,6 @@ def test_the_feed_names_one_and_counts_several() -> None:
                     object_kind=object_kind,
                     objects=objects[:1],
                 ),
-                # Of two things of one kind, only the subjects are the count's.
                 [*subjects, *(one for one in about if one[0] != kind)],
             ),
             "several of both": (
@@ -152,14 +140,11 @@ def test_the_feed_names_one_and_counts_several() -> None:
     assert not found, f"{len(found)} lines\n{_report(found)}"
 
 
-#: The things with a page and a History on it.
 PAGES = ("asset", "collection", "person", "photo_set", "site", "song", "tag")
 
 
 @pytest.mark.parametrize("page", PAGES)
 def test_a_page_names_the_other_thing_and_never_counts_it(page: str) -> None:
-    """Both ways round: the page's own thing as what the act was about, and as what it was done
-    with."""
     here = {"asset": say.VANTAGE_FILE, "person": say.VANTAGE_PERSON}.get(page, say.VANTAGE_ENTITY)
     own = named(page, "p")
     found: dict[str, str] = {}

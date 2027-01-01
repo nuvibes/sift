@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A size reads the same from the server as from the client's `facts.ts` `size`."""
 
 from __future__ import annotations
 

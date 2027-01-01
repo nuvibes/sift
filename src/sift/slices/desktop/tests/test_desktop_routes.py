@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The desktop routes, over HTTP, against a real application and a fake desktop app.
-
-The fake answers on 127.0.0.1 exactly where the real app's link would, with the same secret check,
-so what is proved is the whole ask: an admin's request reaches the app of the computer running
-Sift, a guest's never does, and a backend no app started says so rather than drawing a switch off.
-"""
 
 from __future__ import annotations
 
@@ -36,8 +30,6 @@ SECRET = "launch-secret-for-the-test"
 
 
 class FakeShell:
-    """What the desktop app's link answers, and every ask it heard."""
-
     def __init__(self) -> None:
         self.asked: list[tuple[str, str, Any]] = []
         self.starting = False
@@ -223,7 +215,6 @@ def _firewall_reads(fake: FakeShell) -> int:
 def test_the_firewall_is_answered_from_the_app_s_last_answer_without_asking_it_again(
     client: TestClient, shell: tuple[FakeShell, str]
 ) -> None:
-    """The app's read starts PowerShell, over a second each time: a screen never waits on it twice."""
     sign_in(client, "admin")
 
     first = client.get("/api/desktop/firewall").json()
@@ -236,7 +227,6 @@ def test_the_firewall_is_answered_from_the_app_s_last_answer_without_asking_it_a
 
 
 async def test_two_first_reads_together_ask_the_app_once() -> None:
-    """Two screens opening together: the second waits for the first's answer, not for its own."""
     kept = firewall_kept.KeptFirewall()
     release = asyncio.Event()
     asked = 0
@@ -337,7 +327,6 @@ def test_a_backend_no_app_started_says_so(tmp_path: Path, monkeypatch: pytest.Mo
 def test_an_app_that_does_not_answer_is_said_as_now(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A port nothing listens on: the app has gone, or its link closed.
     with TestClient(_app(tmp_path, monkeypatch, "http://127.0.0.1:9")) as client:
         sign_in(client, "admin")
 
@@ -350,7 +339,6 @@ def test_an_app_that_does_not_answer_is_said_as_now(
 def test_an_app_that_refuses_the_secret_is_no_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shell: tuple[FakeShell, str]
 ) -> None:
-    # Another launch's secret: the app refuses it, and the screen is told the app did not answer.
     monkeypatch.setenv("SIFT_SHELL_TOKEN", "a-secret-from-another-launch")
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
@@ -535,18 +523,13 @@ def test_every_act_is_no_answer_when_the_app_is_gone(
     get_settings.cache_clear()
 
 
-# --- what an act that changes the computer running Sift leaves in History ---------------------------
-
-
 def _feed(client: TestClient) -> list[tuple[str | None, str]]:
-    """The Settings feed, newest first, as (the act, its line) the admin reads it."""
     items = client.get("/api/ledger").json()["items"]
     return [(one["verb"], "".join(piece["text"] for piece in one["pieces"])) for one in items]
 
 
 @pytest.fixture
 def named(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The computer running Sift calls itself DESK-ONE, as the fake app there does."""
     monkeypatch.setattr("sift.kernel.machine_acts.machine_name", lambda: "DESK-ONE")
 
 
@@ -633,8 +616,6 @@ def test_start_with_windows_off_is_written_as_its_own_act(
 def test_an_act_the_app_refuses_or_a_read_writes_nothing(
     client: TestClient, shell: tuple[FakeShell, str], named: None
 ) -> None:
-    """Nothing changed there, so History has nothing to say: a refusal, an update with nothing
-    newer, a firewall nobody approved, and every read."""
     sign_in(client, "admin")
     shell[0].refusal = "That folder isn't empty. Choose an empty folder, or create a new folder."
     shell[0].update = {"ok": False, "reason": "none"}
@@ -699,7 +680,6 @@ def test_a_start_with_windows_that_windows_did_not_take_writes_nothing(
     assert [one for one in _feed(client) if one[0] in _ACTS] == []
 
 
-#: The verbs an act there writes, for the tests that look for their absence.
 _ACTS = {
     "sharing_turned_on",
     "sharing_turned_off",

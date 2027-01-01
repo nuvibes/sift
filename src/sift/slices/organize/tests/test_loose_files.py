@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files of a folder that changes location that the library has no row for: each copied, read
-back and named without overwriting, or left where it was with the sentence why."""
 
 from __future__ import annotations
 
@@ -61,7 +59,6 @@ def test_a_different_file_under_the_same_name_is_never_written_over(
 
 
 def _carried(old: Path, new: Path, kept: set[str]) -> tuple[int, int, str | None]:
-    """How many moved, how many stayed, and what is said of those."""
     moved, stayed = transfer.carry_loose(old, new, "t", kept)
     return moved, stayed.files, stayed.words()
 
@@ -83,7 +80,6 @@ def _unreadable(source: Path, staging: Path) -> tuple[int, str]:
     raise PermissionError(13, "Access is denied")
 
 
-#: What goes wrong, what is patched to make it, and the sentence the file stays with.
 FAILURES: dict[str, tuple[str, Any, str]] = {
     "a copy that reads back different": (
         "read_back",

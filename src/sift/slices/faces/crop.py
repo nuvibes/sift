@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning a face in a frame into the aligned square a recognizer was trained on.
-
-The transform carrying the five landmarks onto the standard ones is fitted and the picture
-resampled through it. Squares are encoded in one call per file, and stored compressed: the drift
-is far below anything decided here, at a fifth of the disk.
-"""
 
 from __future__ import annotations
 
@@ -20,12 +14,10 @@ from sift.kernel.media import run as run_tool
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Box
 
-#: A guard against a wedged encoder, not a budget.
 _ENCODE_TIMEOUT = 60.0
 
 CHIP_SIZE = 112
 
-#: Where the five landmarks sit in that square: the arrangement the recognizers were trained on.
 LANDMARK_TEMPLATE: tuple[tuple[float, float], ...] = (
     (38.2946, 51.6963),
     (73.5318, 51.5014),
@@ -36,26 +28,19 @@ LANDMARK_TEMPLATE: tuple[tuple[float, float], ...] = (
 
 
 class AlignmentError(ValueError):
-    """The landmarks cannot describe a face: all in one place, or not five of them."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class Aligned:
-    """The square a face was resampled into, and how much of it is really the picture: once the
-    edge is mirrored in, the invented part cannot be told apart."""
-
     chip: np.ndarray
     containment: float
-    """The fraction of the FACE that came from inside the frame. 1.0 is a face wholly cut from real
-    pixels; 0.5 means half of it is one edge pixel repeated. Measured over the middle of the square
-    rather than all of it. See `_CORE_MARGIN`."""
 
 
 _START = b"\xff\xd8\xff"
 
 
 def encode_args(count: int, size: int, quality: int, settings: Settings) -> list[str]:
-    """Arguments turning a run of aligned squares into stored pictures, one process per file."""
     return [
         settings.ffmpeg_path,
         *BASE_FLAGS,
@@ -80,7 +65,6 @@ def encode_args(count: int, size: int, quality: int, settings: Settings) -> list
 
 
 def split_encoded(stream: bytes) -> list[bytes]:
-    """Cut a run of stored pictures apart at each one's start marker."""
     starts = []
     position = stream.find(_START)
     while position != -1:
@@ -93,7 +77,6 @@ def split_encoded(stream: bytes) -> list[bytes]:
 
 
 async def encode(chips: Sequence[np.ndarray], settings: Settings) -> list[bytes]:
-    """Store a file's face pictures, one per square in order; a count mismatch is refused."""
     if not chips:
         return []
     size = chips[0].shape[0]
@@ -113,7 +96,6 @@ async def encode(chips: Sequence[np.ndarray], settings: Settings) -> list[bytes]
 
 
 def decode_args(count: int, settings: Settings) -> list[str]:
-    """Arguments turning a run of stored pictures back into squares, one process per file."""
     return [
         settings.ffmpeg_path,
         *BASE_FLAGS,
@@ -136,7 +118,6 @@ def decode_args(count: int, settings: Settings) -> list[str]:
 async def decode(
     pictures: Sequence[bytes], settings: Settings, *, size: int = CHIP_SIZE
 ) -> list[np.ndarray]:
-    """Read a file's stored face pictures back as squares, refusing a partial answer."""
     if not pictures:
         return []
     stream = await run_tool(
@@ -151,7 +132,6 @@ async def decode(
             f"asked for {len(pictures)} face squares and got {len(stream) // stride}; not "
             "describing any of them, because which square belongs to which face is no longer known"
         )
-    # `np.array` rather than `.copy()`, which the loop-blocking gate reads as a file copy.
     return [
         np.array(
             np.frombuffer(stream, dtype=np.uint8, count=stride, offset=index * stride), copy=True
@@ -161,12 +141,10 @@ async def decode(
 
 
 def digest(crop: bytes) -> str:
-    """The identity of a crop, as lowercase hex: the library's own hash."""
     return blake3(crop).hexdigest()
 
 
 def portrait(frame: np.ndarray, box: Box, *, margin: float = tuning.COVER_MARGIN) -> np.ndarray:
-    """A square picture of somebody cut from their frame, moved rather than shrunk at an edge."""
     height, width = frame.shape[:2]
     wanted = min(int(max(box.width, box.height) * (1.0 + 2.0 * margin)), height, width)
     wanted = max(wanted, 2)
@@ -179,7 +157,6 @@ def portrait(frame: np.ndarray, box: Box, *, margin: float = tuning.COVER_MARGIN
 
 
 def portrait_args(width: int, height: int, size: int, settings: Settings) -> list[str]:
-    """Arguments reducing one picture to at most `size` a side, never enlarging it."""
     return [
         settings.ffmpeg_path,
         *BASE_FLAGS,
@@ -206,7 +183,6 @@ def portrait_args(width: int, height: int, size: int, settings: Settings) -> lis
 
 
 async def encode_portrait(picture: np.ndarray, settings: Settings) -> bytes | None:
-    """Store one cover picture. None if the encoder produced nothing usable."""
     height, width = picture.shape[:2]
     argv = portrait_args(width, height, tuning.COVER_SIZE, settings)
     raw = np.ascontiguousarray(picture, dtype=np.uint8).tobytes()

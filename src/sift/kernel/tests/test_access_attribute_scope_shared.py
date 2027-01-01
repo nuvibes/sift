@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A thing on one shared file and on forty kept ones costs a guest what a thing on one shared file
-alone does: the filter follows only the guest's own files."""
 
 from __future__ import annotations
 
@@ -30,7 +28,6 @@ _LINK = {
 
 
 async def _on_the_shared_file(db: Database, key: str, shared: str) -> str:
-    """A new thing of this kind on this file alone; for a Site, through a username on it."""
     thing = new_id()
     if key == "people":
         await db.execute(

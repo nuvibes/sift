@@ -1,16 +1,10 @@
 <script lang="ts">
-	/*
-	 * The quiet mark in a picture's corner and what it says when reached, for the item detail and a
-	 * Theater cell. Inside the picture, since fullscreen paints nothing portalled. Never a warning
-	 * colour.
-	 */
 	import type { Snippet } from 'svelte';
 
 	import Button from '$lib/components/common/Button.svelte';
 
 	interface Props {
 		label: string;
-		/** Arbitrary markup, so a caller can link to the setting. */
 		children: Snippet;
 	}
 
@@ -23,7 +17,6 @@
 </div>
 
 <style>
-	/* `row-reverse`, so the words open INWARDS. */
 	.notice {
 		display: flex;
 		flex-direction: row-reverse;
@@ -31,7 +24,6 @@
 		gap: var(--space-2);
 	}
 
-	/* A disc for the glyph, at the one press height (the button's own square). */
 	.notice :global(.mark) {
 		flex: none;
 		transition:
@@ -52,7 +44,6 @@
 		color: var(--sift-ink);
 		font: var(--text-body-sm);
 		opacity: 0;
-		/* Not a hover target while invisible, or its width opens the panel by itself. */
 		pointer-events: none;
 		transform: translateY(calc(var(--space-1) * -1));
 		transition:

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Grouping faces that look alike, without being told who anybody is.
-
-Set to split rather than merge: two piles of one person is a merge away from right, one pile of
-two people files somebody under a stranger. Groups join on average likeness. Islands of faces
-linked by a close pair are grouped apart, and a merged group's likeness is a weighted average,
-which gives the plain version's answer far faster.
-"""
 
 from __future__ import annotations
 
@@ -20,20 +13,14 @@ from sift.slices.faces.models import Vector
 log = get_logger(__name__)
 
 
-#: Likeness values one block of the pair search holds, which bounds its memory (about 16 MB).
 _BLOCK_VALUES = 4_000_000
 
-#: An island this large means something matches too much, usually a bad crop, so it is logged.
 _LARGE_ISLAND = 4_000
 
 
 def pairs_above(
     vectors: Sequence[Vector] | np.ndarray, *, floor: float
 ) -> Iterator[tuple[int, int]]:
-    """Every pair of descriptions at least this alike, as positions into `vectors`, low first.
-
-    The swap point for an approximate index, should the library outgrow comparing everything.
-    """
     if len(vectors) == 0:
         return
     matrix = np.asarray(vectors, dtype=np.float32)
@@ -49,7 +36,6 @@ def pairs_above(
 
 
 def _islands(count: int, pairs: Iterator[tuple[int, int]]) -> list[list[int]]:
-    """The faces linked by at least one close pair, as islands in ascending order."""
     home = list(range(count))
 
     def root(index: int) -> int:
@@ -70,17 +56,11 @@ def _islands(count: int, pairs: Iterator[tuple[int, int]]) -> list[list[int]]:
 
 
 def _merge(likeness: np.ndarray, *, join_above: float, most: int | None) -> list[list[int]]:
-    """Join the closest pair of groups until none are close enough, over one block of likenesses.
-
-    A merge only lowers a likeness, so only groups pointing at the merged pair look again; ties go
-    to the lowest positions, as the plain version's did.
-    """
     count = len(likeness)
     groups: list[list[int]] = [[index] for index in range(count)]
     if count < 2:
         return groups
 
-    # Held wider than what came in: repeated averaging drifts, and candidates can be a hair apart.
     scores = np.array(likeness, dtype=np.float64, copy=True)
     np.fill_diagonal(scores, -np.inf)
     sizes = np.ones(count, dtype=np.float64)
@@ -98,7 +78,6 @@ def _merge(likeness: np.ndarray, *, join_above: float, most: int | None) -> list
         ranked = np.where(alive, strength, -np.inf)
         first = int(np.argmax(ranked))
         best = float(ranked[first])
-        # The lower position is the one that survives.
         found = int(closest[first])
         first, second = min(first, found), max(first, found)
 
@@ -132,11 +111,6 @@ def _merge(likeness: np.ndarray, *, join_above: float, most: int | None) -> list
 def agglomerate(
     vectors: Sequence[Vector] | np.ndarray, *, join_above: float, most: int | None = None
 ) -> list[list[int]]:
-    """Group descriptions by likeness, returning each group's member positions.
-
-    `most` caps the count by joining below the bar, which can cross islands, so that route compares
-    everything; it is only given one person's references.
-    """
     if len(vectors) == 0:
         return []
     matrix = np.asarray(vectors, dtype=np.float32)
@@ -163,14 +137,12 @@ def agglomerate(
 def pile_up(
     vectors: Sequence[Vector] | np.ndarray, *, join_above: float = tuning.PILE_JOIN
 ) -> list[list[int]]:
-    """Group unidentified faces into piles, splitting rather than merging when unsure."""
     return agglomerate(vectors, join_above=join_above)
 
 
 def nearest_pile(
     vector: Vector, centroids: Sequence[Vector], *, join_above: float = tuning.PILE_JOIN
 ) -> int | None:
-    """Which existing pile a new face belongs to, if any."""
     if not centroids:
         return None
     matrix = np.asarray(centroids, dtype=np.float32)
@@ -185,7 +157,6 @@ def nearest_piles(
     *,
     join_above: float = tuning.PILE_JOIN,
 ) -> list[int | None]:
-    """`nearest_pile` for a batch of new faces in one multiply."""
     if not vectors:
         return []
     if len(centroids) == 0:
@@ -204,13 +175,6 @@ def carry_identities(
     *,
     join_above: float = tuning.PILE_JOIN,
 ) -> dict[int, int]:
-    """Which old pile each rebuilt pile is, by its middle: current -> previous, best pairs first,
-    each side used once, so a rebuild keeps the screen's piles.
-
-    Only the pairs over the line can be chosen, so only they are put in order: tens of thousands
-    of piles on each side make hundreds of millions of pairs, nearly all far apart. Equal scores
-    go the later pair first, as the whole matrix sorted and read backwards puts them.
-    """
     if len(previous) == 0 or len(current) == 0:
         return {}
     scores = np.asarray(current, dtype=np.float32) @ np.asarray(previous, dtype=np.float32).T
@@ -227,5 +191,4 @@ def carry_identities(
 
 
 def worth_showing(size: int) -> bool:
-    """Whether a pile is worth putting in front of somebody: every one (`MIN_PILE_SIZE`)."""
     return size >= tuning.MIN_PILE_SIZE

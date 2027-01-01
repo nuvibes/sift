@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The request and response shapes for the download endpoints.
-
-Cookies are only accepted, never returned: no response has a field for them."""
 
 from __future__ import annotations
 
@@ -11,7 +8,6 @@ from pydantic import Field
 
 from sift.kernel.wire import DiskPath, Wire
 
-#: Closed: an unknown word would be a download that silently goes nowhere.
 AimedAt = Literal["person", "site", "collection", "tag", "photo_set", "song", "favorite"]
 
 
@@ -20,7 +16,6 @@ class SubmitDownloadRequest(Wire):
 
     url: str = Field(min_length=1, max_length=4096)
     dest_folder_id: str | None = None
-    #: Both halves or neither: either alone would fail silently inside a job.
     aimed_kind: AimedAt | None = None
     aimed_id: str | None = None
     remember: bool | None = None
@@ -34,7 +29,6 @@ class SubmittedDownload(Wire):
 
 MAX_PASTED_LINKS = 500
 
-#: Lines past `MAX_PASTED_LINKS` are handed back, not refused.
 MAX_PASTED_LINES = 5000
 
 
@@ -137,9 +131,7 @@ class DownloadItem(Wire):
     via_address: str | None = None
     site_name: str | None = None
     creator_scope: str | None = None
-    #: Exactly as pasted: what a link on the row points at.
     url: str | None = None
-    #: Signed-link expiry and signature off: what the row says, never a link target.
     shown_url: str | None = None
     filename: str | None = None
     size_bytes: int | None = None
@@ -151,14 +143,11 @@ class DownloadItem(Wire):
     sentence: str | None = None
     job_id: str | None = None
     position: int | None = None
-    #: The folder the job resolved, so a later setting does not move a running row.
     folder: DownloadFolder | None = None
     files_offered: int | None = None
     files_left_out: int | None = None
-    #: The first of the files left out; absent on a row from before Sift kept which they were.
     left_out_name: str | None = None
     reads_refused: str | None = None
-    #: Why a queued or running download is held, such as a disk too full; absent otherwise.
     waiting: str | None = None
 
 
@@ -185,7 +174,6 @@ class QueueSummary(Wire):
 class DownloadPlace(Wire):
     """Where one download stands in the newest-first list with nothing narrowed."""
 
-    #: Rows shown before it; None when the list does not hold it.
     before: int | None = None
 
 
@@ -232,7 +220,6 @@ class DownloadFiles(Wire):
     """Everything one paste put in the library, in the order it landed, and what it left out."""
 
     files: list[DownloadFile] = Field(default=[])
-    #: At most the first 100; the row's `files_left_out` counts every one.
     left_out: list[DownloadLeftOut] = Field(default=[])
 
 
@@ -252,7 +239,6 @@ class DownloadsPage(Wire):
     sites: list[DownloadSiteCount] = Field(default_factory=list)
 
 
-#: `none` is never returned: the client's word for a listed Site without Cookies.
 ConnectionState = Literal["saved", "ending_soon", "expired", "none"]
 
 
@@ -306,7 +292,6 @@ class ConnectionItem(Wire):
     status: str | None
     updated_at: int | None
     state: ConnectionState = "saved"
-    #: The date shown is the last: the first is usually a reissued clearance cookie.
     expires_at: int | None = None
     expires_last: int | None = None
     last_used_at: int | None = None

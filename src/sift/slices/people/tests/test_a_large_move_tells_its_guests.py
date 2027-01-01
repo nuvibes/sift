@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Site saved out of one shared with guests, its files taken a page a write: the write that
-records it tells whoever is still shown the Site, and does not sum what the pages left owed."""
 
 from __future__ import annotations
 
@@ -33,8 +31,6 @@ pytestmark = [pytest.mark.integration]
 
 
 class Heard(ChangeBus):
-    """A bus that keeps who each library change was told to."""
-
     def __init__(self) -> None:
         super().__init__()
         self.told: list[Audience] = []
@@ -66,7 +62,6 @@ async def _still_shown(one: Moving) -> frozenset[str]:
 
 
 def _steps_of_each_write(database: Database, monkeypatch: pytest.MonkeyPatch) -> list[int]:
-    """What each write from here on costs, in hundreds of steps."""
     written, costs = Database.write, []
 
     @asynccontextmanager
@@ -90,7 +85,6 @@ async def test_a_large_save_tells_who_could_see_the_site_and_sums_nothing_owed(
     moving: Moving, bus: Heard, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     database = moving.database
-    # One is shown the Site by itself, and one only a file that is not of it.
     (shown,) = await _guests(database, "site", moving.site, 1)
     (stranger,) = await _guests(database, "item", await _a_file_elsewhere(moving), 1)
     sockets = {one.id: bus.subscribe(one.id) for one in (*moving.guests, shown, stranger)}
@@ -105,12 +99,10 @@ async def test_a_large_save_tells_who_could_see_the_site_and_sums_nothing_owed(
 
     owed = await database.fetch_one("SELECT COUNT(*) AS n FROM visibility_owed WHERE owed = 1")
     assert owed is not None and owed["n"] == len(moving.files) * _FIVE
-    # About 30 a pair owed; summing them is about 800.
     assert costs[-1] * 100 / owed["n"] < 120, costs[-1] * 100 / owed["n"]
     still = await _still_shown(moving)
     assert shown.id in still and not still & {one.id for one in (*moving.guests, stranger)}
     assert bus.told[-1].every_admin and bus.told[-1].users == still
-    # Each who lost it was told by the last page of the take.
     assert {one for one, socket in sockets.items() if socket.take(as_admin=False)} == {
         shown.id,
         *(guest.id for guest in moving.guests),

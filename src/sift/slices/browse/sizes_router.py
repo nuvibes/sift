@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How big a selection of files is, for the bar that counts it."""
 
 from __future__ import annotations
 

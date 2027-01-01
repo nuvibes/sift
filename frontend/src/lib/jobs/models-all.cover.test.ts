@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* How the download of every model is said to have ended. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { modelsWatch } from './models-all.svelte';

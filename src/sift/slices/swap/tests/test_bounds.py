@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a partner can make this side hold or show: numbers, sizes, growth, text, and the staging
-folder left behind.
-
-A partner past the code is still only another install whose Sift could be anybody's build. So every
-number it sends is finite, a file's size is one a real file reaches, the files of a swap grow past
-their offered sizes by no more than stripping them can, every text a screen shows of it is clean,
-and what a session staged and no manifest names is gone at the next start.
-"""
 
 from __future__ import annotations
 
@@ -90,7 +82,6 @@ def test_every_text_of_the_partners_a_screen_shows_is_read_clean() -> None:
     assert OfferedSite(name=f"S{hidden}ite").name == "Site"
     faces = OfferedFaces(recognizer=f"model{hidden}-a", dimension=4)
     assert faces.recognizer == "model-a"
-    # A name with nothing left to show is not a name.
     for refused in (
         lambda: OfferedPerson(name=hidden),
         lambda: OfferedSite(name=hidden),
@@ -114,8 +105,6 @@ def test_a_file_header_grows_past_its_offer_by_no_more_than_stripping_can() -> N
 
 @pytest.mark.unit
 def test_the_files_of_a_swap_grow_past_their_offers_by_one_strips_room_all_told() -> None:
-    """Each file may grow by what a stream copy can need, but a swap of many files does not get
-    that room once per file."""
     receiving = _Receiving.__new__(_Receiving)
     wanted = 100 * 1024**2
     receiving.growth_left = swap_growth(wanted)
@@ -126,7 +115,7 @@ def test_the_files_of_a_swap_grow_past_their_offers_by_one_strips_room_all_told(
             receiving._charged(each)
             taken += each
     assert taken <= swap_growth(wanted) < taken + each
-    receiving._charged(-5)  # smaller than offered costs nothing
+    receiving._charged(-5)
     receiving._charged(0)
 
 
@@ -199,7 +188,6 @@ async def test_the_sweep_runs_with_the_restart_and_keeps_what_manifests_name(
 
 @pytest.mark.unit
 async def test_a_file_checked_or_failed_while_a_stream_waited_is_not_opened_again() -> None:
-    """A late header for a file another stream just finished: nothing is staged for it again."""
     receiving = _Receiving.__new__(_Receiving)
     receiving._opening = {}
     receiving.incoming = {}
@@ -214,8 +202,6 @@ async def test_a_file_checked_or_failed_while_a_stream_waited_is_not_opened_agai
 async def test_a_file_asked_for_only_past_hidden_is_let_go_and_never_landed(
     tmp_path: Path,
 ) -> None:
-    """It comes, its bytes check out, and it is done without a landing: the library keeps the one
-    copy it had in Hidden, and the staged copy is removed."""
     staged = tmp_path / "k1.part"
     staged.write_bytes(b"x")
     dropped: list[str] = []
@@ -259,7 +245,6 @@ async def test_a_file_asked_for_only_past_hidden_is_let_go_and_never_landed(
 
 @pytest.mark.unit
 def test_start_offers_send_receive_or_exchange() -> None:
-    """Send and Exchange offer something; Receive offers nothing and takes into a folder."""
     from sift.slices.swap.models import Chosen, StartSwap
 
     picked = [Chosen(kind="person", id="p")]
@@ -297,8 +282,6 @@ class _Said:
 
 @pytest.mark.unit
 async def test_a_stream_that_waited_its_turn_for_a_file_settled_meanwhile_opens_nothing() -> None:
-    """A file checked, or failed, by another stream while this one waited to open it: this
-    stream says which, and opens no map and stages nothing for it."""
     receiving = _Receiving.__new__(_Receiving)
     receiving.offer = Offer(files=[OfferedFile.model_validate({**_FILE, "key": k}) for k in "ab"])
     receiving.live = SimpleNamespace()  # type: ignore[assignment]

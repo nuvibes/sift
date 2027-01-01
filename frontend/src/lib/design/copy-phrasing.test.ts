@@ -1,18 +1,14 @@
-/* The phrasing check: the shapes of a sentence a person would not write, found in the strings
- * the client puts on screen and counted per file by `scripts/check_vocabulary.js`. */
 import { describe, expect, it } from 'vitest';
 
 import { copyIn } from '../../../scripts/lib/copy.js';
 import { compare } from '../../../scripts/check_vocabulary.js';
 import { HELD_AT_ZERO, offences } from '../../../scripts/lib/vocabulary.js';
 
-/** Every phrasing hit in one component, read the way the gate reads a file. */
 const hits = (markup: string) =>
 	copyIn(markup, 'lib/Planted.svelte').flatMap((one: { text: string }) =>
 		offences('phrasing', one.text, 'lib/Planted.svelte').map((hit) => hit.found)
 	);
 
-/** [a sentence of the refused shape, the same sentence rewritten] */
 const PAIRS: [string, string][] = [
 	[
 		'Made inside the folder you are in, on your disk and in your library together.',

@@ -1,19 +1,13 @@
-/* One component owns the dialog primitives: the library's dialog parts are imported in
- * `Modal` alone. Static: it reads the source, proving one door, not how it is drawn. */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-/** All of `src`, resolved from this file, since the runner starts from more than one place. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/** The one file allowed to import them, as a path from `src`. */
 const THE_DOOR = 'lib/components/common/Modal.svelte';
 
-/** Both primitives a modal sheet is built from. */
 const PRIMITIVES = ['Dialog', 'AlertDialog'];
 
 function everySourceFile(dir: string): string[] {
@@ -27,7 +21,6 @@ function everySourceFile(dir: string): string[] {
 	return found;
 }
 
-/** What a file takes out of the component library, by name. */
 function importsFromLibrary(source: string): string[] {
 	const taken: string[] = [];
 	for (const match of source.matchAll(/import\s+\{([^}]*)\}\s+from\s+['"]bits-ui['"]/g)) {
@@ -49,7 +42,6 @@ describe('the dialog primitives have one importer', () => {
 	}));
 
 	it('surveys the interface rather than an empty tree', () => {
-		// Or the check passes by finding nothing.
 		expect(files.length).toBeGreaterThan(100);
 		expect(files.some((file) => file.where === THE_DOOR)).toBe(true);
 	});
@@ -64,7 +56,6 @@ describe('the dialog primitives have one importer', () => {
 	});
 
 	it('is imported by Modal, so the rule above is not vacuous', () => {
-		// The other way round, so a missing door is caught too.
 		const door = files.find((file) => file.where === THE_DOOR);
 		expect(importsFromLibrary(door?.source ?? '')).toEqual(expect.arrayContaining(PRIMITIVES));
 	});

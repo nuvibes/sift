@@ -1,5 +1,3 @@
-/* The libraries this copy has opened, and what has to be true before it opens another. */
-
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -9,31 +7,19 @@ import { log } from './log';
 import { bundlePaths, type DataLocations } from './paths';
 import type { KnownLibrary } from './settings';
 
-/* The questions the backend answers without starting. */
 export const INSPECT_FLAG = '--inspect-library';
 export const BACK_UP_FLAG = '--back-up-library';
 export const ADOPT_FLAG = '--adopt-library';
 
-/** The name a library's own database has inside its data folder. `DATABASE_FILENAME` in db.py. */
 export const DATABASE_FILENAME = 'sift.sqlite3';
 
-/* The note a backend leaves in its own data folder, naming the library to start on, before it
- * stops asking to be started again. */
 export const SWITCH_NOTE = 'library-switch.json';
 
-/* The libraries folder's own mark, the folder's name beside a first library, and the key in the
- * mark naming the library chosen to open when Sift starts. */
 export const LIBRARIES_MARK = 'sift-libraries.json';
 export const LIBRARIES_FOLDER = 'libraries';
-/** Beside the data folder of a library kept in a folder of its own: the libraries folder it came
- * from. `LIBRARIES_HOME` in sift/kernel/config.py. */
 export const LIBRARIES_HOME = 'sift-libraries-home.json';
 export const OPENS_AT_START = 'opens_at_start';
 
-/** The folder libraries are made in, found from a library's data folder the way the backend finds
- * it (`libraries_folder` in sift/kernel/config.py): the folder two above a member's data folder
- * when it carries the mark, the marked folder a library kept on its own names, and `libraries`
- * beside the data folder otherwise. */
 export function librariesFolderOf(dataDir: string): string {
 	const above = path.dirname(path.dirname(dataDir));
 	if (fs.existsSync(path.join(above, LIBRARIES_MARK))) return above;
@@ -59,7 +45,6 @@ export function holdsLibrary(dataDir: string): boolean {
 	return fs.existsSync(path.join(dataDir, DATABASE_FILENAME));
 }
 
-/** The library chosen on the page to open when Sift starts, or null for "whichever opened last". */
 export function openingAtStart(dataDir: string): DataLocations | null {
 	let written: unknown;
 	try {
@@ -79,21 +64,15 @@ export function openingAtStart(dataDir: string): DataLocations | null {
 	return { dataDir: target, cacheDir: cache };
 }
 
-/* Long enough for a cold start of the interpreter on a slow disk (it imports every slice to fill
- * the schema registry) and short enough that a folder on a network share that has gone away does
- * not leave somebody looking at a dialog that never appears. */
 const ASK_TIMEOUT_MS = 60_000;
 
-/** What a library folder turns out to be. The same five words the backend answers with. */
 export type Verdict = 'empty' | 'current' | 'older' | 'newer' | 'unreadable' | 'unknown';
 
 export interface LibraryReport {
 	verdict: Verdict;
-	/** A sentence for a person, when there is one. Empty otherwise. */
 	detail: string;
 }
 
-/** Ask the backend what is in a folder, without opening it. */
 export async function inspectLibrary(
 	locations: DataLocations,
 	run: Runner = runBackend
@@ -101,7 +80,6 @@ export async function inspectLibrary(
 	return inspectPath(locations.dataDir, run);
 }
 
-/** Ask the backend what is in one database FILE, without opening it or making anything from it. */
 export async function inspectDatabase(
 	file: string,
 	run: Runner = runBackend
@@ -120,7 +98,6 @@ async function inspectPath(target: string, run: Runner): Promise<LibraryReport> 
 		verdict !== 'newer' &&
 		verdict !== 'unreadable'
 	) {
-		/* A backend one version ahead could answer a word this shell has never heard of. */
 		return { verdict: 'unknown', detail: '' };
 	}
 	return {
@@ -129,7 +106,6 @@ async function inspectPath(target: string, run: Runner): Promise<LibraryReport> 
 	};
 }
 
-/** Take a snapshot of a library's database beside it, and answer where it went. */
 export async function backUpLibrary(
 	locations: DataLocations,
 	run: Runner = runBackend
@@ -139,8 +115,6 @@ export async function backUpLibrary(
 	return answer.copy;
 }
 
-/** Copy a database file into a new library's data folder as its `sift.sqlite3`, and answer where
- * the copy went. */
 export async function adoptDatabase(
 	file: string,
 	locations: DataLocations,
@@ -151,7 +125,6 @@ export async function adoptDatabase(
 	return answer.database;
 }
 
-/** The library a backend asked to be started on, taken from the note it left, or null. */
 export function takeSwitchNote(dataDir: string): DataLocations | null {
 	const note = path.join(dataDir, SWITCH_NOTE);
 	let text: string;
@@ -162,10 +135,7 @@ export function takeSwitchNote(dataDir: string): DataLocations | null {
 	}
 	try {
 		fs.rmSync(note, { force: true });
-	} catch {
-		/* Read, and it will not go. The backend removes a note nothing acted on when it next
-		   starts on this library, which is the one moment it could do harm. */
-	}
+	} catch {}
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
@@ -180,12 +150,8 @@ export function takeSwitchNote(dataDir: string): DataLocations | null {
 	return { dataDir: target, cacheDir: cache };
 }
 
-/** How one of those questions is put. Swapped in tests; there is no second implementation. */
 export type Runner = (args: string[]) => Promise<Record<string, unknown> | null>;
 
-/* The same interpreter and the same flags the backend itself is started with: `-I` so a stray
- * `pip install --user` on the machine cannot override what Sift shipped, `-u` so the answer is
- * not left sitting in a buffer. */
 async function runBackend(args: string[]): Promise<Record<string, unknown> | null> {
 	const { python } = bundlePaths();
 	return new Promise((resolve) => {
@@ -210,9 +176,6 @@ async function runBackend(args: string[]): Promise<Record<string, unknown> | nul
 							: null
 					);
 				} catch {
-					/* Anything the interpreter printed before the answer (a deprecation warning
-					   from a dependency, a line from a slice at import) would otherwise make a
-					   perfectly good answer unparseable. */
 					log.warning('library.ask_unreadable', { args: args[0] });
 					resolve(null);
 				}
@@ -221,7 +184,6 @@ async function runBackend(args: string[]): Promise<Record<string, unknown> | nul
 	});
 }
 
-/** The last non-empty line of a program's output. */
 function lastLine(text: string): string {
 	const lines = text
 		.split('\n')
@@ -230,7 +192,6 @@ function lastLine(text: string): string {
 	return lines[lines.length - 1] ?? '';
 }
 
-/** The list with this library at the front, opened just now. */
 export function remembered(
 	known: readonly KnownLibrary[],
 	locations: DataLocations,
@@ -246,17 +207,14 @@ export function remembered(
 	return [entry, ...known.filter((one) => !sameFolder(one.dataDir, locations.dataDir))];
 }
 
-/** Take one library off the list. The one that is open cannot be taken off; the caller checks. */
 export function forgotten(known: readonly KnownLibrary[], dataDir: string): KnownLibrary[] {
 	return known.filter((one) => !sameFolder(one.dataDir, dataDir));
 }
 
-/** The entry for a folder, or null when this copy has never opened it. */
 export function find(known: readonly KnownLibrary[], dataDir: string): KnownLibrary | null {
 	return known.find((one) => sameFolder(one.dataDir, dataDir)) ?? null;
 }
 
-/** Whether two paths name the same folder. */
 export function sameFolder(a: string, b: string): boolean {
 	return normalise(a) === normalise(b);
 }
@@ -268,14 +226,12 @@ function normalise(folder: string): string {
 		.toLowerCase();
 }
 
-/** What to call a library on screen. */
 export function nameFor(dataDir: string): string {
 	const holding = path.dirname(path.normalize(dataDir));
 	const named = path.basename(holding);
 	return named === '' ? holding : named;
 }
 
-/** The two folders for a library root somebody pointed at, the same pair first run makes. */
 export function locationsUnder(root: string): DataLocations {
 	return {
 		dataDir: path.join(root, 'data'),
@@ -283,7 +239,6 @@ export function locationsUnder(root: string): DataLocations {
 	};
 }
 
-/** What choosing one database file means, decided from its NAME and the list alone. */
 export type DatabasePlan =
 	| { kind: 'library'; locations: DataLocations }
 	| {
@@ -305,8 +260,6 @@ export function planForDatabase(file: string, known: readonly KnownLibrary[]): D
 	}
 	if (name.toLowerCase() === DATABASE_FILENAME) {
 		const dataDir = path.dirname(file);
-		/* The cache this copy used for it before, when it has opened it; otherwise where Sift itself
-		 * puts one. */
 		const cacheDir = find(known, dataDir)?.cacheDir ?? cacheBeside(dataDir);
 		return { kind: 'library', locations: { dataDir, cacheDir } };
 	}
@@ -321,7 +274,6 @@ export function planForDatabase(file: string, known: readonly KnownLibrary[]): D
 	};
 }
 
-/** The cache folder for a data folder this copy has no record of. */
 function cacheBeside(dataDir: string): string {
 	const leaf = path.basename(dataDir);
 	const holding = path.dirname(dataDir);
@@ -329,13 +281,10 @@ function cacheBeside(dataDir: string): string {
 	return path.join(holding, `${leaf}-cache`);
 }
 
-/** Take back the folders an adoption made, when the copy into them failed. */
 export function unmakeEmpty(root: string, locations: DataLocations): void {
 	for (const folder of [locations.dataDir, locations.cacheDir, root]) {
 		try {
 			fs.rmdirSync(folder);
-		} catch {
-			/* Not there, or not empty. Either way there is nothing of ours to take back. */
-		}
+		} catch {}
 	}
 }

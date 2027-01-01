@@ -1,4 +1,3 @@
-/* Downloads by its address: an admin's screen, and for a guest the words that say so. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { session } from '$lib/shell/session.svelte';

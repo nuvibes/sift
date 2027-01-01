@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One User asking for many conversions at once does not make another wait behind all of them."""
 
 from __future__ import annotations
 
@@ -29,22 +28,17 @@ from sift.slices.player.tests.conftest import asset as an_asset
 
 pytestmark = pytest.mark.integration
 
-#: How long the stand-in for one segment's build takes.
 BUILD_SECONDS = 0.02
 
-#: Every quality of ten files, asked for together.
 FILES, QUALITIES = 10, 5
 
 
 class _InOrder:
-    """The queue as conversions meet it: built in the order asked, so many at a time."""
-
     def __init__(self, at_once: int) -> None:
         self._slots = asyncio.Semaphore(at_once)
         self._jobs: dict[str, JobState] = {}
         self._order: asyncio.Queue[str] = asyncio.Queue()
         self.most_waiting = 0
-        #: Each job's asset, and the jobs in the order their builds began.
         self.assets: dict[str, str] = {}
         self.began: list[str] = []
         self._building: set[asyncio.Future[None]] = set()
@@ -102,7 +96,6 @@ def _service(tmp_path: Path, queue: Any) -> PlayerService:
 
 
 async def _asked(service: PlayerService, who: str, file: int, height: int | None) -> float:
-    """Ask for one segment, and say how long the answer took."""
     plan = policy.Plan(route=policy.Route.TRANSCODE, reason="", scale_height=height)
     began = time.perf_counter()
     with pytest.raises(SegmentUnavailable, match="couldn't be produced"):
@@ -128,7 +121,6 @@ async def test_somebody_starting_to_play_waits_for_one_build_not_for_fifty(
 
     [mine] = [job for job, asset in queue.assets.items() if asset == "file-99"]
     ahead = queue.began.index(mine) - built
-    # Behind what one User may hold of the order, never behind all fifty.
     assert ahead <= segments_at_once(Encoder.CPU), f"{ahead} builds went first"
     assert queue.most_waiting <= 2
     assert all(took > 0 for took in await asyncio.gather(*flood))

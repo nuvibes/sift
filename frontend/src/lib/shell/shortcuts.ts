@@ -1,9 +1,3 @@
-/*
- * Every keyboard shortcut in Sift, declared once: call sites ask `matches(event, id)` and every
- * list is generated from here, so a sheet cannot disagree with the keys, and a binding can one day
- * be read in this one place. A widget's own keys are not shortcuts; Escape is here once.
- */
-
 import { dialogs } from '../tips/dialogs.svelte';
 
 export type ShortcutId =
@@ -68,33 +62,23 @@ export const AREAS = [
 	'Theater'
 ] as const;
 
-/* Not exported: every use is in this file (`public-surface.test.ts`). */
 type Area = (typeof AREAS)[number];
 
 export interface Shortcut {
 	id: ShortcutId;
-	/** Several spellings of one press; where case means two things, two shortcuts. */
 	keys: readonly string[];
-	/** Absent means it must NOT be held, nor Alt or Meta, so no browser combination is stolen. */
 	ctrl?: true;
-	/**
-	 * Undefined: not consulted; false: refused; true: required (redo, which Caps Lock cannot fake).
-	 */
 	shift?: boolean;
-	/** False nearly everywhere; the two locks fire while typing, needing Ctrl. */
 	whileTyping?: true;
-	/** Written out: `' '` reads as Space. */
 	shown: string;
 	does: string;
 	area: Area;
 }
 
-/** How a shortcut reads, for a tooltip, or null for an undeclared id. */
 export function keysFor(id: string): string | null {
 	return SHORTCUTS.find((one) => one.id === id)?.shown ?? null;
 }
 
-/** One key of a shortcut that spans several: the third cell's is the third. */
 export function keyAt(id: string, index: number): string | null {
 	return SHORTCUTS.find((one) => one.id === id)?.keys[index] ?? null;
 }
@@ -116,10 +100,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		does: 'Search your library',
 		area: 'Anywhere'
 	},
-	/*
-	 * The search field's switch: each arrow moves it the way it points; Shift is left for
-	 * selecting.
-	 */
 	{
 		id: 'search.byMeaning',
 		keys: ['ArrowLeft'],
@@ -257,7 +237,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		area: 'Watching something'
 	},
 	{
-		/* S on its own beside Ctrl + S: `matches` keeps the two apart. */
 		id: 'player.shuffle',
 		keys: ['s', 'S'],
 		shift: false,
@@ -274,10 +253,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		area: 'Watching something'
 	},
 	{
-		/*
-		 * The volume keys hang off a held M, as in Theater: the arrows already step; M settles on
-		 * release.
-		 */
 		id: 'player.louder',
 		keys: ['ArrowUp'],
 		shift: false,
@@ -310,7 +285,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		area: 'Watching something'
 	},
 	{
-		/* Ctrl and an arrow, as in Theater; Shift and an arrow is the screen around the player. */
 		id: 'player.previous',
 		keys: ['ArrowLeft'],
 		ctrl: true,
@@ -337,10 +311,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		area: 'Watching something'
 	},
 	{
-		/*
-		 * ONE ROW FOR FIVE VERBS: which a press is is `$lib/theater/taps`'s clock, not a key
-		 * declaration.
-		 */
 		id: 'theater.cell',
 		keys: ['1', '2', '3', '4'],
 		shown: '1 to 4',
@@ -354,7 +324,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		does: 'Control every cell, with the same shortcuts',
 		area: 'Theater'
 	},
-	/* What Ctrl + A is everywhere else, here: all of the wall. */
 	{
 		id: 'theater.selectAll',
 		keys: ['a', 'A'],
@@ -368,7 +337,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		id: 'theater.mute',
 		keys: ['m', 'M'],
 		shown: 'M',
-		/* Held, it becomes the modifier, so its own act is settled on release. */
 		does: 'Mute or unmute the selected cell. Hold M and use the arrow keys to change its volume',
 		area: 'Theater'
 	},
@@ -515,7 +483,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
 		does: 'Select everything on the page, or clear the selection',
 		area: 'Selecting'
 	},
-	/* In a filter list, where Ctrl + P has nothing to print. */
 	{
 		id: 'select.pin',
 		keys: ['p', 'P'],
@@ -536,14 +503,12 @@ export function shortcut(id: ShortcutId): Shortcut {
 	return found;
 }
 
-/** The areas that are a page, which an open dialog covers. */
 const BEHIND_A_DIALOG: ReadonlySet<Area> = new Set<Area>([
 	'Looking at a file',
 	'Watching something',
 	'Theater'
 ]);
 
-/** The one rule for what counts as a text box. */
 export function typingInto(target: EventTarget | null): boolean {
 	const element = target as HTMLElement | null;
 	if (!element?.tagName) return false;
@@ -551,9 +516,6 @@ export function typingInto(target: EventTarget | null): boolean {
 	return ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
 }
 
-/**
- * The key, the modifiers and typing, in one place; never `preventDefault`, which is the caller's.
- */
 export function matches(event: KeyboardEvent, id: ShortcutId): boolean {
 	const one = shortcut(id);
 	if (!one.keys.includes(event.key)) return false;
@@ -562,7 +524,6 @@ export function matches(event: KeyboardEvent, id: ShortcutId): boolean {
 	if (one.ctrl ? !held : held) return false;
 	if (one.shift !== undefined && one.shift !== event.shiftKey) return false;
 	if (!one.whileTyping && typingInto(event.target)) return false;
-	// A dialog is asking something: the page behind it takes no key until the dialog is answered.
 	if (BEHIND_A_DIALOG.has(one.area) && dialogs.open) return false;
 	return true;
 }
@@ -585,7 +546,6 @@ export function shortcutsIn(
 	return among.filter((one) => one.area === area);
 }
 
-/** Every area with shortcuts; taking the list makes the empty-area guard testable. */
 export function shortcutsByArea(
 	among: readonly Shortcut[] = SHORTCUTS
 ): { area: Area; shortcuts: readonly Shortcut[] }[] {
@@ -594,12 +554,6 @@ export function shortcutsByArea(
 	);
 }
 
-/*
- * ONE table of actions per surface, answering a key and the phone alike, so a verb only a phone
- * reaches cannot break unnoticed.
- */
-
-/** Shortcuts, plus what only a phone asks for. */
 export type PlayerAction =
 	| Extract<ShortcutId, `player.${string}`>
 	| 'player.seekTo'
@@ -626,15 +580,12 @@ export type TheaterAction =
 
 type SurfaceAction = PlayerAction | TheaterAction;
 
-/** `key` null means the phone; `value` is bounded by the server. */
 export type Asked = { key: KeyboardEvent; value: null } | { key: null; value: number | null };
 
-/** True when it acted, which takes the key from the browser. */
 export type Actions<A extends SurfaceAction> = { [Id in A]?: (asked: Asked) => boolean };
 
 type AnyActions = Actions<PlayerAction> | Actions<TheaterAction>;
 
-/** Held to the server's own list by a server-side test. */
 export const REMOTE_ACTIONS = [
 	'player.playPause',
 	'player.back',
@@ -682,9 +633,6 @@ export const REMOTE_ACTIONS = [
 
 export type RemoteAction = (typeof REMOTE_ACTIONS)[number];
 
-/**
- * Rows in table order, which tells shared letters apart; the browser's use is stopped once here.
- */
 export function pressed<A extends SurfaceAction>(event: KeyboardEvent, table: Actions<A>): boolean {
 	for (const [id, run] of Object.entries(table) as [A, (asked: Asked) => boolean][]) {
 		if (!BY_ID.has(id as ShortcutId)) continue;
@@ -696,13 +644,11 @@ export function pressed<A extends SurfaceAction>(event: KeyboardEvent, table: Ac
 	return false;
 }
 
-/** An unknown name is false: an older desktop may be asked for a newer verb. */
 export function commanded(table: AnyActions, action: string, value: number | null): boolean {
 	const run = (table as Record<string, ((asked: Asked) => boolean) | undefined>)[action];
 	return run !== undefined && run({ key: null, value });
 }
 
-/** Read off the table, so nothing is offered that is not answered. */
 export function offerable(table: AnyActions): RemoteAction[] {
 	const rows = new Set<string>(Object.keys(table));
 	return REMOTE_ACTIONS.filter((action) => rows.has(action));

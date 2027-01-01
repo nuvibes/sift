@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Loops wall asks a guest's typed name and tag only of Loops on files they may see."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ _TAG = "INSERT INTO tags (id, name, name_sort, created_at) VALUES (?, ?, ?, ?)"
 _TAGGED = "INSERT INTO loop_tags (loop_id, tag_id) VALUES (?, ?)"
 _NO_STORE: Any = None
 
-#: Planner statistics; the first two lead SQLite to read the Loops before `viewer_assets`.
 _SHAPES = {
     "ten_loops": ("10", "101742 20349 1"),
     "three_loops": ("3", "101742 20349 1"),
@@ -41,7 +39,6 @@ class _Library:
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database, world: World) -> _Library:
-    """One Loop the guest may see, carrying both tags; forty they may not, carrying one."""
     on_many, on_one = new_id(), new_id()
     for tag in (on_many, on_one):
         await temp_db.execute(_TAG, (tag, tag, sort_key(tag), _EPOCH))
@@ -96,7 +93,6 @@ async def _steps(
 async def test_a_guest_pays_nothing_for_loops_on_files_they_may_not_see(
     actors: Actors, library: _Library, temp_db: Database, shape: str, ask: str
 ) -> None:
-    """Forty hidden Loops answering the guest's word or tag cost exactly what none do."""
     await _shaped(temp_db, shape)
     many: dict[str, Any]
     one: dict[str, Any]
@@ -109,7 +105,6 @@ async def test_a_guest_pays_nothing_for_loops_on_files_they_may_not_see(
     none = await _steps(temp_db, actors.guest, **one)
     assert hidden[1] == none[1] == [library.shared]
     assert hidden[0] == none[0]
-    # The count sees the work: the admin's two answers differ.
     every = await _steps(temp_db, actors.admin, **many)
     assert len(every[1]) == _HIDDEN + 1
     assert every[0] != (await _steps(temp_db, actors.admin, **one))[0]
@@ -123,7 +118,6 @@ async def _more_loops(temp_db: Database, asset_id: str, count: int) -> None:
 async def test_a_page_reads_a_tiles_pictures_for_its_own_loops_alone(
     actors: Actors, library: _Library, temp_db: Database, world: World
 ) -> None:
-    """A Loop past the page costs its place in the order and the total, not a tile."""
     more = 120
     first = await _steps(temp_db, actors.admin, limit=1)
     await _more_loops(temp_db, world.loose, more)
@@ -136,8 +130,6 @@ async def test_a_page_reads_a_tiles_pictures_for_its_own_loops_alone(
 async def test_one_files_loops_cost_nothing_for_any_other_file(
     actors: Actors, library: _Library, temp_db: Database, world: World, shape: str
 ) -> None:
-    """Asked by the player for every file it opens. A guest pays the same for a file they may not
-    see however many Loops it holds."""
     await _shaped(temp_db, shape)
     for viewer, asset_id, shown in (
         (actors.admin, world.solo, [library.shared]),

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A facet's three declarations agree: the registry's `faceted=True` in `records.py`, the access
-layer's column to group by (`ENTITY_FACETS`, or the files wall's `FACETS`), and the parameters each
-wall's route declares, since FastAPI silently drops undeclared ones and answers over the whole
-population.
-
-Every faceted field has somewhere to be counted from; every `ENTITY_FACETS` entry names a faceted
-field or is a presence facet (`linked`, `cover`, `mine` and the like, which no record can hold);
-and every wall's route reads exactly the parameters its facets are keyed by.
-"""
 
 from __future__ import annotations
 
@@ -27,14 +18,8 @@ from sift.slices.tags_ratings.router import TagsNarrowing
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: A file facet carries the query language's word, since clicking a row writes that filter; this
-#: is the one that differs from its column.
 FILE_TOKENS = {"release_date": "released"}
 
-#: The facets that are not fields: questions about a ROW's relationships (a stash-box attached, a
-#: cover, whose it is, what is shared, which box made or enriched it and when one was last asked)
-#: that no form could fill.
-#: `disagrees` is not in the database at all: the reconcile slice works its ids out (`_disagrees`).
 PRESENCE = frozenset(
     {
         "linked",
@@ -49,14 +34,10 @@ PRESENCE = frozenset(
     }
 )
 
-#: Tags on a wall whose record declares no tag field, counted from their own tables
-#: (`collection_tags`, `photo_set_tags`).
 OWN_TAGS = frozenset({("collection", "tags"), ("photo_set", "tags")})
 
-#: Each viewer's own opinion of a row, kept per User beside it (`*_user_state`), not on its record.
 OPINIONS = frozenset({"rating", "fav"})
 
-#: The parameter declarations each wall's two routes read, by the noun the wall is of.
 NARROWINGS = {
     "person": PeopleNarrowing,
     "site": SitesNarrowing,
@@ -68,7 +49,6 @@ NARROWINGS = {
 
 
 def test_every_faceted_field_has_somewhere_to_be_counted_from() -> None:
-    """A flag with no column behind it is a dimension the panel asks for and the server refuses."""
     missing = []
     for one in every_field():
         if not one.faceted:
@@ -89,8 +69,6 @@ def test_every_faceted_field_has_somewhere_to_be_counted_from() -> None:
 
 
 def test_every_entity_facet_names_a_faceted_field_or_is_a_presence() -> None:
-    """An entity facet with no faceted field behind it is the drift a rename causes: a facet
-    grouping by a key that names nothing."""
     stray = []
     for noun, facets in ENTITY_FACETS.items():
         subject = Subject(noun) if noun in {one.value for one in Subject} else None
@@ -115,13 +93,10 @@ def test_every_entity_facet_names_a_faceted_field_or_is_a_presence() -> None:
 
 
 def test_every_wall_reads_exactly_the_parameters_its_facets_are_keyed_by() -> None:
-    """Each wall reads exactly its facets' parameters, or a chip changes the address and nothing
-    else."""
     apart = []
     for noun, narrowing in NARROWINGS.items():
         declared = set(inspect.signature(narrowing.__init__).parameters) - {"self"}
         carried = set(narrowing().picks)
-        # A span (`added`) is read as a parameter and never counted, so it is no facet.
         keyed = set(ENTITY_FACETS[noun]) | set(ENTITY_SPANS[noun])
         if declared != keyed:
             apart.append(f"{noun}: route reads {sorted(declared)}, facets are {sorted(keyed)}")

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""SQLite: the connections, the single-writer guard, and the door to the whole database layer.
-
-Everything Sift stores lives in one SQLite file in WAL mode. ONE WRITER: writes funnel through one
-connection behind an async lock, while WAL readers in a pool never block. EVERY FEATURE OWNS ITS
-TABLES: each registers an initializer (`db_schema`), run at boot in dependency order.
-"""
 
 from __future__ import annotations
 
@@ -242,7 +236,6 @@ from sift.kernel.log import get_logger, job_cost, report_write_block
 
 log = get_logger(__name__)
 
-#: Every name the database layer defines, so callers and gates read one door.
 __all__ = [
     "ANALYSED_TOGETHER",
     "CHECKPOINT_INTERVAL_SECONDS",
@@ -353,41 +346,28 @@ __all__ = [
     "time_a_point_read",
     "too_old_to_bring_forward",
 ]
-# How many read connections to open when nobody says: the fallback for a tool or a test without a
-# worker pool (the app sizes it with `readers_for`).
 DEFAULT_READERS = 4
 
-#: How long a close waits for an interrupted check to let go of the file.
 _CHECK_LET_GO_SECONDS = 10.0
 
-#: Spare read connections beyond the job workers, so an ordinary request never queues behind them.
 READER_HEADROOM = 4
 
-#: How long the first open of a file waits out a disk error, and its pauses between tries. A
-#: busy file is not waited out here: every connection already waits five seconds for a lock.
 FIRST_OPEN_WAIT_SECONDS = 5.0
 _FIRST_OPEN_PAUSE_SECONDS = 0.05
 _FIRST_OPEN_PAUSE_MOST_SECONDS = 1.0
-#: SQLITE_IOERR, the primary code in an extended code's low byte.
 _DISK_ERROR = 10
 
 
 def _gone_in_a_moment(error: sqlite3.Error) -> bool:
-    """Whether an open's error is a disk error that is not damage."""
     code = getattr(error, "sqlite_errorcode", None)
     return isinstance(code, int) and code & 0xFF == _DISK_ERROR and not is_damage(error)
 
 
 def readers_for(workers: int) -> int:
-    """How many read connections a pool of `workers` job workers needs: more than the workers,
-    which hold them, or every request from the browser queues behind background work."""
     return max(DEFAULT_READERS, workers + READER_HEADROOM)
 
 
 class Database(ReadPool, InlinePointReads, SchemaAtStart):
-    """The handle: one write connection behind a lock, plus a pool of readers. Kernel only: a
-    direct read of assets walks past the access layer's permission checks."""
-
     def __init__(self, path: Path, *, readers: int = DEFAULT_READERS) -> None:
         if readers < 1:
             raise ValueError("a database needs at least one read connection")
@@ -399,41 +379,27 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         self._waits_said = _WaitsSaid()
         self._write_lock = WriteTurn()
         self._read_pool: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
-        # Read connections open; up to `_readers`, those past the first few opened on first need.
         self._opened = 0
-        # Held while a read connection opens: one at a time (`_borrow`).
         self._opening = asyncio.Lock()
-        # The sweep lane: one connection of its own, never drawn from the pool above. See `sweep`.
         self._sweeper: aiosqlite.Connection | None = None
-        # Damage to the file, once seen, stops every write (`db_damage`); checked at start and daily.
         self.damage = DamageWatch()
         self._check = QuickCheck(path)
         self._checking: asyncio.Task[None] | None = None
-        # Set once the first check has an answer, whatever it is (`checked`).
         self._first_check = asyncio.Event()
-        # When a write block last ended, and whether quiet hours are open: when the daily check
-        # runs (`check_due`). None until the task settings declare them.
         self._last_wrote = time.monotonic()
         self._quiet: Callable[[], Coroutine[Any, Any, bool]] | None = None
         self._sweep_lock = asyncio.Lock()
         self._sweeping: str | None = None
         self._open_connections: list[aiosqlite.Connection] = []
         self._extensions: frozenset[str] = frozenset()
-        # The inline lane for point reads on a fast enough machine; None sends every read to a thread.
         self._point: Choosing | None = None
         self._point_thread: int | None = None
         self._point_read_seconds = float("inf")
-        # The cookie the inline connection last parsed at, and its parse in flight (`_inline`).
         self._point_cookie: int | None = None
         self._point_parsing: asyncio.Task[None] | None = None
-        # When the statistics were last refreshed, on the monotonic clock, since the wall clock moves.
         self._statistics_at = float("-inf")
-        # The `after_boot` work under way, stopped by `close`.
         self._after_boot: list[asyncio.Task[None]] = []
-        # Work over this database that no request waits on, stopped by `close` (`stop_on_close`).
         self._held_until_close: set[asyncio.Task[None]] = set()
-        # Set from the start of `close` until the next `connect`: a connection opened meanwhile
-        # is closed immediately, since nothing would close it later and its thread keeps a process up.
         self._closing = False
 
     @classmethod
@@ -441,10 +407,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         return cls(data_dir / DATABASE_FILENAME, readers=readers)
 
     async def connect(self, *, still_damaged: bool = False) -> None:
-        """Open the write connection and the read pool. Idempotent within a process.
-
-        `still_damaged` opens a file known damaged (a repair that failed) refusing writes immediately,
-        rather than once its check has read it through again."""
         if self._writer is not None:
             return
 
@@ -457,8 +419,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             self._read_pool.put_nowait(await self._open())
             self._opened += 1
         await self._decide_where_point_reads_run()
-        # Beside the start, never in front of it: a large file takes seconds to read through. A
-        # file opened again (a restore) is a file checked again.
         if not (still_damaged and self.damage.writing_stopped):
             self.damage = DamageWatch()
         self._check = QuickCheck(self.path)
@@ -475,17 +435,9 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
 
     @property
     def readers(self) -> int:
-        """How many read connections the pool may hold; past the first few, opened on need."""
         return self._readers
 
     async def resize_readers(self, wanted: int) -> bool:
-        """Make the read pool the right size for the worker count. True when it actually changed.
-
-        The worker count is a setting raised while the process runs, and a pool no bigger than the
-        workers leaves the browser nothing to borrow (`readers_for`). Growing raises the ceiling
-        `read` opens up to when every open one is out; shrinking waits for a connection to be
-        given back, so nothing in flight is closed.
-        """
         if self._writer is None:
             raise DatabaseError("the database is not open: call connect() first")
         if wanted < 1:
@@ -501,21 +453,16 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         return True
 
     async def _retire(self, connection: aiosqlite.Connection) -> None:
-        """Close a read connection nobody holds."""
         self._open_connections.remove(connection)
         _STEP_CELLS.pop(id(connection), None)
         await connection.close()
 
     @property
     def extensions(self) -> frozenset[str]:
-        """Which registered extensions actually loaded; a feature reports itself unavailable when
-        its name is absent. Empty before the database is open."""
         return self._extensions
 
     async def _first_open(self) -> aiosqlite.Connection:
-        """The writer, tried again for `FIRST_OPEN_WAIT_SECONDS` while the file answers a disk
-        error: Windows lets go of a killed process's files in its own time. Anything else, damage
-        above all, is raised at once; past the bound the last error is raised unchanged."""
+        # quirk: Windows lets go of a killed process's files in its own time
         began = time.monotonic()
         pause = _FIRST_OPEN_PAUSE_SECONDS
         tries = 0
@@ -544,8 +491,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
                 lambda: sqlite3.connect(path, factory=Choosing), _ITER_CHUNK
             )
         else:
-            # Every connection but the writer is read-only at the file: it can never write, nor
-            # checkpoint the log, even on close (`db_upkeep`).
             connection = await aiosqlite.connect(
                 _read_only_uri(self.path), uri=True, factory=Choosing
             )
@@ -554,8 +499,7 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             if self._closing:
                 raise DatabaseError("the database closed while a connection was being opened")
         except BaseException:
-            # Each connection's thread outlives its owner unless closed: one dropped here would
-            # hold the process open at its exit.
+            # quirk: An aiosqlite connection dropped without a close keeps its thread, which holds the process open
             with suppress(Exception):
                 await asyncio.shield(connection.close())
             raise
@@ -563,7 +507,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         return connection
 
     async def _set_up(self, connection: aiosqlite.Connection, *, writer: bool) -> None:
-        """The pragmas, counting and extensions every connection is opened with."""
         cell = _counting_cell(connection)
         if cell is not None:
             await connection.set_progress_handler(_step_counter(cell), STEP_EVERY)
@@ -572,28 +515,18 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         for pragma in PRAGMAS:
             await connection.execute(pragma)
         if writer:
-            # The writer's temporary tables are a statement's own and small; on disk each one is a
-            # file opened per statement, and a trigger's hundred statements a row paid for it
-            # (one row's update 5.35 ms against 1.27 in memory on a library of 100,000 files). A
-            # reader's sort over a whole library stays on disk: see `PRAGMAS`.
             await connection.execute("PRAGMA temp_store=MEMORY")
-            # A commit never copies the log back: inside the write block that copy holds every
-            # other write for seconds. The keeper copies it in a turn of its own (`db_upkeep`).
             await connection.execute("PRAGMA wal_autocheckpoint=0")
         await connection.commit()
         await self._load_extensions(connection)
 
     async def _load_extensions(self, connection: aiosqlite.Connection) -> None:
-        """Load every registered extension into one connection, and never fail the boot over it.
-        Loading is turned back off afterwards, always, so no later statement can load code."""
         if not _EXTENSIONS:
             return
 
         try:
             await connection.enable_load_extension(True)
         except (AttributeError, sqlite3.Error) as failure:
-            # Either half can be missing: a Python compiled without the method, or a SQLite
-            # compiled without the capability. One answer covers both, and it is not fatal.
             self._extensions = frozenset()
             log.warning("db.extensions_unavailable", detail=str(failure))
             return
@@ -613,11 +546,9 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         self._extensions = frozenset(loaded)
 
     def writer_is_held(self) -> bool:
-        """Whether a write block is open or waited for right now."""
         return self._write_lock.locked()
 
     def declare_quiet_hours(self, is_open: Callable[[], Coroutine[Any, Any, bool]]) -> None:
-        """Whether quiet hours are open now: where the daily check runs (`check_due`)."""
         self._quiet = is_open
 
     async def _quiet_now(self) -> bool | None:
@@ -630,8 +561,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             return None
 
     async def _keep_checking(self) -> None:
-        """Check the file now, then once a day at a quiet moment, until closed. Damage found stops
-        every write."""
         try:
             await self._check_now("open", cap=None)
         finally:
@@ -647,15 +576,12 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             )
             if reason is None:
                 continue
-            # Overdue holds back more of the log, and after a few times runs through whatever it
-            # does: a check is put off, never skipped.
             if await self._check_now(reason, cap=check_cap(reason, put_off)):
                 last, put_off = time.monotonic(), 0
             elif reason == "overdue":
                 put_off += 1
 
     async def _check_now(self, reason: str, *, cap: int | None) -> bool:
-        """One check; whether it finished. Past `cap` bytes of log it gives way to the writes."""
         watching = None if cap is None else asyncio.create_task(self._give_way_past(cap))
         try:
             return await check_once(self._check, self.damage, reason=reason) is not None
@@ -668,7 +594,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
                 await asyncio.gather(watching, return_exceptions=True)
 
     async def _give_way_past(self, cap: int) -> None:
-        """Interrupt the check in flight while the log stands at `cap` bytes or more."""
         while True:
             await asyncio.sleep(1.0)
             size = await asyncio.to_thread(_log_bytes, self.path)
@@ -677,27 +602,20 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
                 self._check.give_way()
 
     async def checked(self) -> None:
-        """Return once the first check of the open file has an answer: what holds writing work
-        and schema steps at start, while the screens are already served."""
         await self._first_check.wait()
 
     @property
     def being_checked(self) -> bool:
-        """Whether the first check of the open file is still reading it, which no work runs beside."""
         return self._checking is not None and not self._first_check.is_set()
 
     async def after_boot_settled(self) -> None:
-        """Return once the work started behind start-up (`after_boot`) has finished."""
         await asyncio.gather(*self._after_boot, return_exceptions=True)
 
     def stop_on_close(self, task: asyncio.Task[None]) -> None:
-        """Hold `task`, work over this database no request waits on, until it ends or `close`
-        stops it: left running, it would open a connection as the database closes."""
         self._held_until_close.add(task)
         task.add_done_callback(self._held_until_close.discard)
 
     async def left_behind(self) -> None:
-        """Return once no work held by `stop_on_close` is left, what it started in turn included."""
         while self._held_until_close:
             await asyncio.wait(set(self._held_until_close))
 
@@ -715,10 +633,7 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             self._checking.cancel()
             await asyncio.gather(self._checking, return_exceptions=True)
             self._checking = None
-        # Its connection let go of first, so the writer is the last connection open.
         await asyncio.to_thread(self._check.finished, _CHECK_LET_GO_SECONDS)
-        # The writer last: the last connection to close folds the log back, and it is the one
-        # connection that may.
         writer = self._writer
         for connection in self._open_connections:
             if connection is not writer:
@@ -734,8 +649,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             self._point_cookie = None
         if writer is not None and writer in self._open_connections:
             if not self.damage.writing_stopped:
-                # Folded here, not left to the close: a close after a read-only connection has
-                # read a file the writer never wrote to leaves the log and its index behind.
                 with suppress(sqlite3.Error):
                     await self._checkpoint("TRUNCATE")
             _STEP_CELLS.pop(id(writer), None)
@@ -754,12 +667,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
 
     @asynccontextmanager
     async def write(self) -> AsyncIterator[aiosqlite.Connection]:
-        """The single-writer guard. Every write goes through here, and only one runs at a time.
-
-        Commits on a clean exit and rolls back on an exception; keep the block short, as every
-        writer waits on it. Not reentrant, and it raises rather than hang for ever on a lock this
-        task holds. `after_commit` work runs once it closes cleanly, with the lock given up.
-        """
         connection = self._require_writer()
         if _IN_WRITE.get():
             raise DatabaseError(_INSIDE_A_WRITE)
@@ -768,7 +675,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         await screens_first(False)
         asked = time.perf_counter()
         async with self._write_lock:
-            # Again under the lock: damage found by the write before this one.
             self.damage.refuse()
             got = time.perf_counter()
             held = _IN_WRITE.set(True)
@@ -776,8 +682,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             counting = cast(_JudgedWriter, connection)
             counting.began_block()
             began = time.monotonic()
-            # Every write in the application queues behind this block: one that runs long is said
-            # while it runs, since a stalled application writes nothing else to the log.
             still_held: list[asyncio.TimerHandle] = []
             still_held.append(
                 asyncio.get_running_loop().call_later(
@@ -797,7 +701,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             except BaseException as failure:
                 self.damage.noticed(failure, source="write", statement=counting.last_statement)
                 await connection.rollback()
-                # Whatever was registered described a change that did not happen.
                 pending.clear()
                 raise
             finally:
@@ -812,15 +715,12 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
                     waited_ms = (got - asked) * 1000
                     self._holds_said.held(held_ms, counting, waited_ms, WRITE_HELD_SAY_SECONDS)
                     self._holds_minute.held(held_ms, counting)
-                # The wait behind other writers, which no statement's record can see.
                 cost = job_cost()
                 if cost is not None:
                     cost.wrote(asked, got, time.perf_counter())
                 report_write_block(asked, got, time.perf_counter())
                 self._waits_said.waited((got - asked) * 1000)
                 self._last_wrote = time.monotonic()
-        # Outside the lock, deliberately: the next writer is already free to start. Nothing here is
-        # allowed to take the write back, so a failure is reported and the rest still run.
         for work in pending:
             try:
                 work()
@@ -829,15 +729,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
 
     @asynccontextmanager
     async def sweep(self, what: str = "sweep") -> AsyncIterator[aiosqlite.Connection]:
-        """The lane for whole-library reads. One at a time, on a connection of its own.
-
-        The cost of a scan is rows crossing into Python, and it multiplies with every reader doing
-        it at the same time, so the passes that read a whole table take turns: more background
-        throughput AND far better interactive latency than no lane. Its own connection, so the
-        browser's pool is never held. Nothing slow may happen inside the block. `what` names the
-        pass for the health screen. The block always ends its transaction: in WAL a transaction left
-        open would hand the next pass an older picture of the library.
-        """
         if self._sweeper is None:
             raise DatabaseError("the database is not open: call connect() first")
         if _IN_SWEEP.get():
@@ -862,34 +753,25 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
 
     @property
     def sweeping(self) -> str | None:
-        """Which whole-library pass holds the lane right now, or None. Read by the health screen:
-        "the wait is eight seconds" is another question, and "a duplicate scan holds the lane" is
-        an answer."""
         return self._sweeping
 
     async def sweep_all(
         self, sql: str, params: Params = (), *, what: str = "sweep"
     ) -> list[aiosqlite.Row]:
-        """One whole-library read through the lane, the single-statement form of `sweep`."""
         _refuse_writes(sql)
         with _judged("db.sweep", sql, sql, params) as timing:
             async with self.sweep(what) as connection:
                 timing.acquired()
                 _ran_on(timing, connection)
                 rows = list(await connection.execute_fetchall(sql, params))
-                # How WIDE it was: a row count reads the same on an idle box and a loaded one.
                 timing.measured(rows=len(rows))
                 return rows
 
     async def execute(self, sql: str, params: Params = ()) -> None:
-        """Run one write statement and commit it."""
         with _judged("db.write", sql, sql, params) as timing:
             async with self.write() as connection:
-                # Everything before this was queueing behind whoever held the writer, and the wait
-                # is not the statement. See `Timing.acquired`.
                 timing.acquired()
                 _ran_on(timing, connection)
-                # The plain form: this statement is already judged, with its wait.
                 await aiosqlite.Connection.execute(connection, sql, params)
                 _ran_out(timing)
 
@@ -900,7 +782,6 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         sql: str,
         params: Params,
     ) -> T:
-        """An inline read, with damage it meets noticed as a pooled read's is (`read`)."""
         try:
             return read(inline, sql, params)
         except sqlite3.Error as failure:
@@ -915,26 +796,17 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         with _judged("db.read", statement, sql, params) as timing:
             if inline is not None:
                 _ran_on(timing, inline)
-                # No `acquired()`: nothing was queued for, so the whole of this is the work and
-                # splitting it into a wait and a run would report a wait that never happened.
                 rows = self._noticing(_all_rows, inline, sql, params)
                 timing.measured(rows=len(rows))
                 return rows
             async with self.read() as connection:
-                # Borrowing a connection can WAIT, and the wait is not the query.
                 timing.acquired()
                 _ran_on(timing, connection)
-                # One hop to the reader's thread, not three: each costs a turn of a busy loop. The
-                # rows read to the end reset the statement, so no read transaction is left open.
                 rows = list(await connection.execute_fetchall(sql, params))
-                # How WIDE it was: a row count reads the same on an idle box and a loaded one.
                 timing.measured(rows=len(rows))
                 return rows
 
     async def fetch_held(self, held: HeldRead, params: Params) -> list[Row]:
-        """A read whose rows are held once for all its parts (`db_held`), from one picture of the
-        library; judged as the one statement it answers as. Only the connection's own temporary
-        table is written: the library's file is open to it read-only."""
         await screens_first(_IN_WRITE.get())
         sql = held.sql
         _refuse_writes(sql)

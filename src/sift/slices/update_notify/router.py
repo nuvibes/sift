@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The update endpoints: admin-only, and neither can apply anything."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ class VersionReport(Wire):
     """What Sift is running. Empty string when run from a source tree with nothing installed."""
 
     version: str
-    #: Which client build this server would serve, finer than the version; empty with none built.
     build: str = ""
 
 

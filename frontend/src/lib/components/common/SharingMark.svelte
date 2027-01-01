@@ -11,10 +11,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: an icon with a label. There is no behaviour in it and bits-ui has no primitive for one. */
-	/* The badge saying something has been said about this, the same glyphs as a file's tile; a button
-	 * only where there is somewhere to open, as its tooltip promises. Restricted wins over shared.
-	 * */
+	/* WHY NOT BITS-UI: an icon with a label. */
 	import Icon from '$lib/components/Icon.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { HIDDEN_REST, HIDDEN_VERB, HIDDEN_WORDS, markFor } from '$lib/library/sharing-marks';
@@ -22,27 +19,20 @@
 	interface Props {
 		shared?: boolean;
 		restricted?: boolean;
-		/** Where it was decided; left out for a thing that inherits nothing. */
 		shared_here?: boolean;
 		restricted_here?: boolean;
-		/** Every guest it is shared with has sign-in turned off. */
 		guests_off?: boolean;
-		/** Only on a file, which always says where. */ file?: boolean;
-		/** What it is on, in the tooltip's words: "folder", "Tag". */ what?: string;
-		/** In the vault and listed anyway: its own glyph, as hiding is about nobody. */
+		file?: boolean;
+		what?: string;
 		hidden?: boolean;
-		/** Open the sharing panel on whatever this mark is about. Absent draws it as plain text. */
 		onopen?: () => void;
-		/** Open the Hidden panel from the crossed-out eye; absent, plain text. */
 		onhidden?: () => void;
-		/** Kept out of swaps: the "Don't swap" glyph in danger ink. */
 		refused?: 'local' | 'swap';
 	}
 
 	let {
 		shared = false,
 		restricted = false,
-		// Undefined, not false: that tells an inheritless thing apart (`markFor`).
 		shared_here = undefined,
 		restricted_here = undefined,
 		guests_off = false,
@@ -58,14 +48,12 @@
 		markFor({ shared, restricted, shared_here, restricted_here, guests_off }, { file, what })
 	);
 
-	/* The press stops here, so the wall under it does not move. */
 	function press(event: MouseEvent) {
 		event.preventDefault();
 		event.stopPropagation();
 		onopen?.();
 	}
 
-	/** The same swallowing, for the other glyph. See `press`. */
 	function pressHidden(event: MouseEvent) {
 		event.preventDefault();
 		event.stopPropagation();
@@ -146,9 +134,6 @@
 {/if}
 
 <style>
-	/* The sharing panel's colours. */
-
-	/* Side by side, never stacked. */
 	.marks {
 		display: inline-flex;
 		align-items: center;
@@ -156,7 +141,6 @@
 		flex: none;
 	}
 
-	/* Hidden in the plain ink, not an alarm. */
 	.mark.vaulted {
 		color: var(--sift-ink-2);
 	}
@@ -168,7 +152,6 @@
 		color: var(--sift-ok);
 	}
 
-	/* A button not drawn as one: a fact in a row of facts. */
 	button.mark {
 		padding: 0;
 		border: 0;
@@ -182,7 +165,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* A finger's reach on a phone through Pressable's ring. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		button.mark {
 			position: relative;

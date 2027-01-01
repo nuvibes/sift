@@ -1,4 +1,3 @@
-/* A tunnel chosen for a swap: the default first on both sides, and a choice for this swap alone. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

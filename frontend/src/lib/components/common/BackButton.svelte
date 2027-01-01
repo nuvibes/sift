@@ -11,17 +11,11 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: there is no back button in it. This is either a link or a button depending on
-	whether there is somewhere named to go; both are the site's own elements. */
+	/* WHY NOT BITS-UI: there is no back button in it. */
 
-	/* One step back: a link given `to`, else a button through history. A plain click on the link
-	 * steps back where that is the place it names (`returnTo`); the label is always written out. */
 	interface Props {
-		/** Where back IS. Absent makes this a button that returns through history instead. */
 		to?: string;
-		/** What is behind: "Settings", "People", "All faces". Written out, never just an arrow. */
 		label: string;
-		/** Called instead of navigating, for a surface that closes rather than moves: a modal view. */
 		onback?: () => void;
 	}
 
@@ -38,7 +32,6 @@
 		history.back();
 	}
 
-	/** A plain click on the link steps back where back is this place. See `returnTo`. */
 	function returnInstead(event: MouseEvent) {
 		if (to) returnTo(event, to);
 	}
@@ -57,7 +50,6 @@
 {/if}
 
 <style>
-	/* One rule for both elements, so link and button match. */
 	.back {
 		display: inline-flex;
 		align-items: center;
@@ -92,7 +84,6 @@
 		transition: none;
 	}
 
-	/* A finger's height on a phone. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.back {
 			min-block-size: var(--touch-target);

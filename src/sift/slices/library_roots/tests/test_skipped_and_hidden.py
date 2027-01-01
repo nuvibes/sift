@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""While Hidden is locked, Skipped neither lists nor counts a file that may have been in it: none
-removed from Sift that was, or that nobody can say of, none under a folder in it, and none whose own file is in it."""
 
 from __future__ import annotations
 
@@ -29,7 +27,6 @@ EVERY = ["keep/a.heic", "keep/tide/b.heic", "keeper.heic", "own.heic", "removed.
 
 @pytest.fixture
 def root(idle_client: TestClient, library: Path) -> str:
-    """A library folder with five skipped files: one removed from Sift, the rest unreadable."""
     client, path = idle_client, idle_client.app.state.database.path  # type: ignore[attr-defined]
     give_pin(path, sign_in(client, "admin"))
     made = str(add_root(client, library)["id"])
@@ -56,14 +53,12 @@ def _open(client: TestClient) -> None:
 
 
 def _listed(client: TestClient) -> list[str]:
-    """The list of skipped files, with its counts checked against it."""
     found = client.get(QUARANTINE).json()["left_alone"]
     paths = [one["rel_path"] for part in found for one in part["rejections"]]
     assert sum(one["rejections_total"] for one in found) == len(paths)
     removed = sum(one["removed_total"] for one in found)
     assert removed == sum(path == "removed.mp4" for path in paths)
     queues = client.get("/api/workbench", params={"only": "skipped"}).json()["queues"]
-    # Asked for by name, as a screen does, the count is waited for.
     (card,) = queues
     assert card["count"] == len(paths)
     return paths
@@ -77,7 +72,6 @@ def _left_out(client: TestClient) -> bool:
 def test_a_file_removed_before_its_id_was_kept_is_listed_with_hidden_open_alone(
     idle_client: TestClient, root: str
 ) -> None:
-    """While Hidden is locked, the answer says such files are left out."""
     assert _listed(idle_client) == EVERY[:4]
     assert _left_out(idle_client)
     _open(idle_client)
@@ -86,7 +80,6 @@ def test_a_file_removed_before_its_id_was_kept_is_listed_with_hidden_open_alone(
 
 
 def _removed_was(client: TestClient, file: str, *writes: tuple[str, tuple[object, ...]]) -> None:
-    """The file removed from Sift, as one whose id was kept."""
     write_rows(
         client.app.state.database.path,  # type: ignore[attr-defined]
         [
@@ -129,7 +122,6 @@ def test_the_answer_that_older_removals_were_never_hidden_lists_them(
 def test_with_none_removed_nothing_is_said_to_be_left_out(
     idle_client: TestClient, root: str
 ) -> None:
-    """The one removed is off the disk, so no list holds it."""
     write_rows(
         idle_client.app.state.database.path,  # type: ignore[attr-defined]
         [("UPDATE scan_rejections SET on_disk = 0 WHERE reason = 'removed_from_sift'", ())],
@@ -150,7 +142,6 @@ def test_with_no_pin_nothing_is_held_back(idle_client: TestClient, root: str) ->
 def test_a_folder_in_hidden_takes_its_skipped_files_and_those_below_it(
     idle_client: TestClient, root: str
 ) -> None:
-    """`keep/tide` has no row of its own, and `keeper.heic` only starts the same."""
     hide_for_caller(idle_client, "folder", KEEP)
     assert _listed(idle_client) == ["keeper.heic", "own.heic"]
     _open(idle_client)
@@ -196,7 +187,6 @@ def test_a_skipped_file_whose_own_entry_is_in_hidden_is_not_listed(
 def test_an_open_hidden_reads_every_folder_in_the_same_number_of_statements(
     idle_client: TestClient, tmp_path: Path, root: str, statements: list[str]
 ) -> None:
-    """Three more library folders, each with a skipped file, and not one statement more."""
     _open(idle_client)
     assert _listed(idle_client) == EVERY
 

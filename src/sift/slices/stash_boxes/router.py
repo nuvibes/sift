@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-box endpoints. Every one that touches the network is admin-only.
-
-Anything that makes Sift send a request to somebody else's service with a stored key is for an
-admin alone, and so is configuring a box.
-
-Reading the links already agreed for a subject is not: it reaches no network and spends no key.
-It is Sift's own table, part of a record, and shown to everybody who may see the page it is on.
-
-Nothing here writes to a stash-box. There is no route that edits, votes or submits a fingerprint,
-and there is nothing behind these that does either.
-
-One module per act keeps its own router, and this one takes their routes in a fixed order, the
-order they are matched in.
-"""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The cookies endpoints, driven against the real application: saving, reading back, checking."""
 
 from __future__ import annotations
 
@@ -22,19 +21,11 @@ pytestmark = [pytest.mark.integration]
 
 def test_saving_a_cookie_needs_a_password_login(client: TestClient) -> None:
     sign_in(client, "admin")
-    # A session with no master key in memory: a cookie-only resume, or before a password login.
     response = client.post("/api/site-connections", json={"site": "TikTok", "cookie": "c=1"})
     assert response.status_code == 409
 
 
 def test_saving_cookies_puts_a_waiting_download_back_in_the_line(client: TestClient) -> None:
-    """The other half of waiting for cookies: something has to end the wait.
-
-    A blocked job is waiting on a condition it cannot see change, so whatever changes it has to
-    say so: the same release signing in makes when the master key arrives. Without it, saving
-    the cookies somebody was just asked for would leave the row sitting at "Waiting for cookies"
-    until they found Try again, which is being asked twice for one thing.
-    """
     user_id = sign_in(client, "admin")
     client.app.state.master_keys.store(user_id, generate_master_key())  # type: ignore[attr-defined]
     download_id = client.post(
@@ -62,15 +53,11 @@ def test_a_saved_cookie_is_never_handed_back(client: TestClient) -> None:
     listing = client.get("/api/site-connections")
     assert listing.status_code == 200
     assert listing.json()[0]["site"] == "TikTok"
-    # The cookie is nowhere in the response, under any key.
     assert "top-secret" not in listing.text
     assert "cookie" not in listing.json()[0]
 
 
 def test_a_login_that_cannot_be_read_is_refused_where_it_is_pasted(client: TestClient) -> None:
-    """Not at the next download. The tools disagree about a malformed login and both end up
-    reporting it as the SITE wanting one, which sends a person to replace something that was fine.
-    """
     user_id = sign_in(client, "admin")
     client.app.state.master_keys.store(user_id, generate_master_key())  # type: ignore[attr-defined]
 
@@ -78,8 +65,8 @@ def test_a_login_that_cannot_be_read_is_refused_where_it_is_pasted(client: TestC
         "/api/site-connections", json={"site": "TikTok", "cookie": "not a login at all"}
     )
     assert refused.status_code == 400
-    assert "cookie" in refused.json()["detail"].lower()  # says what was expected
-    assert client.get("/api/site-connections").json() == []  # and nothing was stored
+    assert "cookie" in refused.json()["detail"].lower()
+    assert client.get("/api/site-connections").json() == []
 
 
 def test_what_was_understood_comes_back_without_any_of_the_login(client: TestClient) -> None:
@@ -94,9 +81,9 @@ def test_what_was_understood_comes_back_without_any_of_the_login(client: TestCli
     assert saved.status_code == 201
     body = saved.json()
     assert body["cookies"] == 2
-    assert body["domains"] == ["tiktok.com"]  # the site was worked out from the site
+    assert body["domains"] == ["tiktok.com"]
     assert body["expired"] is False
-    assert "top-secret" not in saved.text  # facts about the login, never the login
+    assert "top-secret" not in saved.text
 
 
 def test_a_connection_can_be_deleted(client: TestClient) -> None:
@@ -106,18 +93,11 @@ def test_a_connection_can_be_deleted(client: TestClient) -> None:
     connection_id = saved.json()["id"]
 
     assert client.delete(f"/api/site-connections/{connection_id}").status_code == 204
-    # Idempotent: a second delete is still fine.
     assert client.delete(f"/api/site-connections/{connection_id}").status_code == 204
     assert client.get("/api/site-connections").json() == []
 
 
 def test_reading_cookies_back_saves_nothing(client: TestClient) -> None:
-    """The read-back before Save. It describes the jar and leaves the database exactly as it was.
-
-    Asserted as an ABSENCE of a row rather than by counting writes, because the failure this guards
-    against is the route quietly becoming the save route: a preview that stored what it read would
-    look identical on screen and would seal a jar nobody had agreed to keep.
-    """
     _unlock(client)
 
     answer = client.post(
@@ -138,8 +118,6 @@ def test_reading_cookies_back_saves_nothing(client: TestClient) -> None:
 def test_reading_cookies_back_needs_no_key_and_refuses_what_it_cannot_read(
     client: TestClient,
 ) -> None:
-    """No master key, because there is nothing to seal: pasting the wrong file and being locked
-    are two separate problems and meeting both at the same time is how a form becomes a wall."""
     sign_in(client, "admin")
 
     assert (
@@ -156,12 +134,6 @@ def test_reading_cookies_back_needs_no_key_and_refuses_what_it_cannot_read(
 
 
 def test_a_saved_jar_is_shown_with_its_dates_and_its_state(client: TestClient) -> None:
-    """The row the cookies screen draws: the word, the last expiry, and nothing that was pasted.
-
-    Two saves rather than one, because `state` is the thing being tested and a single row could
-    pass by accident: a jar good for years and a jar that ran out last decade have to come back as
-    different words from the same list.
-    """
     _unlock(client)
     assert (
         client.post(
@@ -189,12 +161,6 @@ def test_a_saved_jar_is_shown_with_its_dates_and_its_state(client: TestClient) -
 def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Accepted, then refused, with the stored health following each answer.
-
-    The request itself is stood in for. What is under test is everything around it: that the saved
-    jar is unsealed and turned into a header, that the two answers produce the two sentences, and
-    that a refusal is written down where the cookies screen reads it.
-    """
     _unlock(client)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
@@ -223,7 +189,6 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     assert asked == ["sessionid=kept-secret"]
     checked = client.get("/api/site-connections").json()[0]
     assert checked["status"] == "saved"
-    # Unsealing the jar to ask the site is a use of it, and the screen says when it was last used.
     assert checked["last_used_at"] is not None
 
     async def turned_them_away(
@@ -242,15 +207,12 @@ def test_checking_cookies_says_what_the_site_said_and_writes_the_health(
     )
     shown = client.get("/api/site-connections").json()[0]
     assert shown["status"] == "needs_cookies"
-    # And the word the screen draws follows the health, whatever the dates say.
     assert shown["state"] == "expired"
 
 
 def test_checking_the_same_site_twice_in_a_minute_is_refused(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One request per site per minute. The answer cannot change faster than that, and the button
-    is easy to lean on: the site on the other end is the one that would pay for it."""
     _unlock(client)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
@@ -280,8 +242,6 @@ def test_checking_the_same_site_twice_in_a_minute_is_refused(
 def test_a_site_that_cannot_be_reached_is_not_a_verdict(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A network that was down for a second must never condemn a working jar of cookies. The health
-    written down is left exactly as it was, and the answer is a refusal rather than "turned away"."""
     _unlock(client)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
@@ -302,8 +262,6 @@ def test_a_site_that_cannot_be_reached_is_not_a_verdict(
 
 
 def test_checking_cookies_while_locked_asks_for_the_password_first(client: TestClient) -> None:
-    """The jar is sealed, and without the key there is nothing to send: the answer says how to get
-    the key, before anything is looked up or asked of a site."""
     sign_in(client, "admin")
 
     answer = client.post("/api/site-connections/01HXsomeid/check")
@@ -322,8 +280,6 @@ def test_checking_cookies_nobody_saved_is_not_found(client: TestClient) -> None:
 
 
 def test_cookies_for_a_site_sift_has_no_record_of_cannot_be_checked(client: TestClient) -> None:
-    """Cookies can be saved for any Site, and the check needs an address to ask, which only the
-    catalog knows. Refused by name rather than guessing a host from the Site's name."""
     _unlock(client)
     made = client.post(
         "/api/site-connections",
@@ -346,7 +302,6 @@ def test_cookies_for_a_site_sift_has_no_record_of_cannot_be_checked(client: Test
 def test_cookies_sealed_under_another_key_are_reported_unreadable(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A jar that will not open is said to be unreadable, and the site is not asked anything."""
     user_id = _unlock(client)
     made = client.post(
         "/api/site-connections", json={"site": "TikTok", "cookie": _exported(4_102_444_800)}
@@ -369,8 +324,6 @@ def test_cookies_sealed_under_another_key_are_reported_unreadable(
 def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A jar that opens and is not a cookies file (sealed by a Sift that read jars differently)
-    is answered with the sentence a paste of it would get, and nothing is sent."""
     from sift.slices.download.secrets import SecretStore
 
     user_id = sign_in(client, "admin")
@@ -404,8 +357,6 @@ def test_a_saved_jar_this_sift_cannot_read_is_refused_with_the_reason(
 def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A jar with nothing for the site's own host would ask with no cookies at all, which proves
-    only that the site serves its home page. Refused, naming the fix."""
     _unlock(client)
     made = client.post(
         "/api/site-connections",
@@ -428,8 +379,6 @@ def test_cookies_saved_for_another_host_are_not_sent_to_the_site(
 def test_a_page_the_same_with_and_without_the_cookies_proves_nothing_and_says_so(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Site that shows its front page to anybody answers made-up cookies as readily as real
-    ones: the Check says it cannot tell, says what to try, and leaves the stored health."""
     _unlock(client)
     made = client.post(
         "/api/site-connections",

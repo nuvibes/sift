@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Change location for a folder inside a library folder: it becomes a library folder of its own at
-the new place, and nothing changes but where its files are.
-
-Driven through the real scan and the real visibility read, between two places of one temporary
-disk told apart by answering the "same disk?" question no, so every file goes by the copy, the
-check and the repoint of a move to another disk. A stop is a `Killed` raised between two steps; the
-next start is `settle_moves` and the changer's `settle`.
-"""
 
 from __future__ import annotations
 
@@ -48,7 +40,6 @@ from sift.testing.together import Together
 pytestmark = pytest.mark.anyio
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
-#: What sits in the library folder: the folder that changes location is `trips/italy`.
 FILES = {
     "trips/italy/a.mp4": "accepted.mp4",
     "trips/italy/day2/b.png": "accepted.png",
@@ -57,7 +48,7 @@ FILES = {
 
 
 class Killed(BaseException):
-    """The process ended here."""
+    pass
 
 
 class _Task:
@@ -180,7 +171,6 @@ def scan(
 
 @pytest.fixture
 async def placed(root: Root, root_path: Path, tmp_path: Path, temp_db: Database, scan: Any) -> Any:
-    """The files, an archive of pictures and a file the library has no row for, scanned and read."""
     for rel_path, source in FILES.items():
         (root_path / rel_path).parent.mkdir(parents=True, exist_ok=True)
         (root_path / rel_path).write_bytes((CORPUS / source).read_bytes())
@@ -212,9 +202,6 @@ async def _under_italy(temp_db: Database, root: Root) -> list[str]:
 
 
 class _Guests:
-    """Who is shared what: the folder above, the library folder, the folder itself, a sibling, and
-    one shared the library folder but kept out of the folder above."""
-
     def __init__(self, users: dict[str, Viewer]) -> None:
         self.users = users
 
@@ -287,7 +274,6 @@ async def test_a_folder_changes_location_and_nothing_but_its_location_changes(
         (root.id, "probe", "later"),
     )
     target = tmp_path / "elsewhere" / "italy"
-    # New to moves: one file at a time; held at four: the two small files, oldest, go together.
     await temp_db.execute(
         "UPDATE asset_locations SET first_seen_at = 0 WHERE rel_path IN (?, ?)",
         ("trips/italy/a.mp4", "trips/italy/day2/b.png"),
@@ -310,12 +296,9 @@ async def test_a_folder_changes_location_and_nothing_but_its_location_changes(
     assert (target / "shoot.zip").is_file() and (target / "day2" / "b.png").is_file()
     assert not (root_path / "trips" / "italy").exists()
     assert (root_path / "trips" / "stays.jpg").is_file()
-    # The folder rows kept their ids, now the new library folder's.
     assert folders["trips/italy"] == (await library_store.root_folder(new.id)).id  # type: ignore[union-attr]
     assert folders["trips/italy/day2"] == (await library_store.folder_at(new.id, "day2")).id  # type: ignore[union-attr]
-    # Every guest sees exactly what they saw.
     assert await guests.seen(access, everything) == before
-    # The rule that reached it from above is its own now, to the same place.
     ruled = await temp_db.fetch_one(
         "SELECT r.target_folder_id FROM move_rules r WHERE r.folder_id = ?",
         (folders["trips/italy"],),
@@ -346,11 +329,9 @@ def _stop_after(real: Any) -> Any:
 
 
 async def _stop_in_the_write(connection: Connection, change: Any) -> None:
-    """The registration's write cut short after its grants and folders: none of it lands."""
     raise Killed
 
 
-#: Where the process is ended, what is patched, and the step the change is left at.
 STOPS: dict[str, tuple[Callable[[], tuple[Any, str, Any]], FolderStep]] = {
     "after the intent": (lambda: (rehoming, "register", _stop), FolderStep.INTENT),
     "inside the registration": (lambda: (None, "", _stop_in_the_write), FolderStep.INTENT),
@@ -403,17 +384,13 @@ async def test_a_stop_at_any_step_finishes_or_takes_back_and_no_scan_sees_a_file
     roots = await library_store.roots()
     assert len(roots) == (1 if step is FolderStep.INTENT else 2)
 
-    # Stopped between two steps: each file is seen once, each guest sees what they saw, and a
-    # scan of either library folder waits for the change instead of reading a folder half moved.
     await _where(temp_db)
     assert await guests.seen(access, everything) == before
     for one in roots:
         with pytest.raises(FolderMoving):
             await scan(one)
 
-    # The next start.
     await organizer.settle_moves()
-    # The task was lost with the process: the next start queues it again.
     await temp_db.execute("DELETE FROM jobs WHERE type = ?", (MOVE_FILES,))
     assert await mover.changer.settle() == 1
     assert await mover._queue.queued_payloads(MOVE_FILES) == [task.payload]
@@ -554,7 +531,6 @@ async def test_a_change_that_can_no_longer_be_made_is_taken_back_with_its_senten
 ) -> None:
     target = tmp_path / "elsewhere" / "italy"
     task = await _start(mover, library_store, root, target)
-    # Something arrived at the place between the press and the task.
     target.mkdir(parents=True)
     (target / "arrived.txt").write_text("x")
 
@@ -825,8 +801,6 @@ async def test_a_user_who_hid_the_library_folder_still_has_the_folder_hidden_aft
 
 
 def _read_only_under(directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The filesystem will not let Sift write under this folder: the one blocking predicate is
-    made to fail, since `chmod` is ignored on Windows."""
     real = check_folder_writable
 
     def refuse(candidate: Path, **options: Any) -> None:

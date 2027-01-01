@@ -1,8 +1,3 @@
-/**
- * What the page says when Sift's own scripts never start: drawn by the boot script, which has
- * already run by then and needs nothing else to have arrived.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +9,6 @@ import { DRAW_WAIT_MS } from './unreachable';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(resolve(HERE, '../../../static/theme-boot.js'), 'utf8');
 
-/** The script, run as the browser runs it: a plain script against this document. */
 const boot = () => new Function(source)();
 const lost = () => window.dispatchEvent(new Event('unhandledrejection'));
 const started = () => document.dispatchEvent(new Event('sift:started'));

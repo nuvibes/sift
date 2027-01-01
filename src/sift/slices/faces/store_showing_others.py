@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files filed for somebody while their faces say otherwise, as a viewer may be told them, and
-a name on such a file kept by a person's word."""
 
 from __future__ import annotations
 
@@ -21,16 +19,12 @@ from sift.slices.faces.store_tracks import TracksStore
 
 @dataclass(frozen=True, slots=True)
 class ShowingOthers:
-    """One file filed for a person whose faces say otherwise; `waits` while a face has no name."""
-
     asset_id: str
     person_id: str
     source: str
     waits: bool
 
 
-#: The kept rows on files this viewer is shown. CROSS JOIN: the kept rows drive, never the
-#: viewer's row for every file in the library.
 _SHOWN = """
 SELECT d.asset_id, d.person_id, d.source, d.waits
   FROM face_disagreements AS d
@@ -39,7 +33,6 @@ SELECT d.asset_id, d.person_id, d.source, d.waits
  ORDER BY d.person_id, d.asset_id
 """
 
-#: `_SHOWN` about one person, by `ix_face_disagreements_person`.
 _SHOWN_OF = """
 SELECT d.asset_id, d.person_id, d.source, d.waits
   FROM face_disagreements AS d
@@ -53,7 +46,6 @@ _KEEP = (
     " WHERE asset_id = ? AND person_id = ?"
 )
 
-# Only a row still standing by a person's word: a later answer about the file stands.
 _GIVE_BACK = (
     "UPDATE asset_people SET source = ?, decided_at = ?, box_id = ?"
     " WHERE asset_id = ? AND person_id = ? AND source IS NULL"
@@ -61,13 +53,9 @@ _GIVE_BACK = (
 
 
 class ShowingOthersStore(TracksStore):
-    """The rows of `face_disagreements` as a list reads them, and the No over them."""
-
     async def showing_others(
         self, viewer_id: str, *, person_id: str | None = None
     ) -> list[ShowingOthers]:
-        """Every file a pass filed for somebody while its faces say otherwise, on files this
-        viewer is shown; named a person, only theirs."""
         rows = await (
             self._db.fetch_all(_SHOWN, {"viewer": viewer_id})
             if person_id is None
@@ -92,9 +80,6 @@ class ShowingOthersStore(TracksStore):
         receipt: OnPage,
         now: int | None = None,
     ) -> list[FiledOff]:
-        """Make a pass's filing of a person on these files a person's own word, so no pass and no
-        question speaks of it again. Answers the rows as they were, for an Undo
-        (`give_filed_back`). A paced page of files a write, the caller's receipt in each."""
         wanted = list(dict.fromkeys(asset_ids))
         kept = [] if kept is None else kept
         now = int(time.time()) if now is None else now
@@ -119,7 +104,6 @@ class ShowingOthersStore(TracksStore):
         receipt: OnPage,
         before: Sequence[FiledOff],
     ) -> list[FiledOff]:
-        """One write of `keep_filed_by_word`, its receipt in it."""
         kept: list[FiledOff] = []
         async with self._db.write() as connection:
             for start in range(0, len(page), _PILES_PER_READ):
@@ -144,14 +128,11 @@ class ShowingOthersStore(TracksStore):
                         )
                     )
             if kept:
-                # Who is on a file has not moved; the counts of what a pass filed have.
                 announce(EVERY_ADMIN, About.LIBRARY)
                 await receipt(connection, [*before, *kept], kept)
         return kept
 
     async def give_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> list[str]:
-        """Undo `keep_filed_by_word`: each row a pass's again, as it was. Answers the files
-        reached. A paced page of rows a write."""
         back: list[str] = []
         pacer = PagePacer(FILED_FIRST, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         done = 0

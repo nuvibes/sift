@@ -1,5 +1,3 @@
-/* The machine's own setting changing under an open app, a list sliding into place, and a curve
- * too flat to solve the quick way. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const system = vi.hoisted(() => {
@@ -28,7 +26,6 @@ import {
 
 const stamped = () => document.documentElement.dataset.motion;
 
-/** The device's own switch is turned while the app is open. */
 function device(reduces: boolean): void {
 	if (!system.change) throw new Error('nothing listens to the device');
 	system.change({ matches: reduces });
@@ -102,7 +99,6 @@ describe('a rearranged list', () => {
 
 describe('a curve that is flat where it is asked about', () => {
 	it('is still solved, to the place the curve really is', () => {
-		/* Along x this curve is the cube of its parameter, so the answer can be worked out. */
 		const curve = bezier([0, 0, 0, 1]);
 		for (const x of [0.00005, 0.0001, 0.0002]) {
 			const t = Math.cbrt(x);

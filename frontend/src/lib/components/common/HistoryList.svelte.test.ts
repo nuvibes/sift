@@ -1,10 +1,3 @@
-/* A run of events as one thread.
- *
- * What the list owns, and therefore what is asserted here, is three things: the order it was given
- * is the order it draws, the spinner lands on the one row whose undo is in flight rather than on
- * every row together, and nothing at all is a sentence rather than an empty box.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -55,8 +48,6 @@ function render(props: Parameters<typeof HistoryList>[1]) {
 
 describe('the order', () => {
 	it('is the order it was given, because the server decided it', () => {
-		// A prop to flip it would be a second answer to which way time runs, and two screens would
-		// eventually disagree, the one thing a history may not be ambiguous about.
 		const { rows } = render({
 			events: [
 				event({ what: 'Added to the library.' }),
@@ -73,9 +64,6 @@ describe('the order', () => {
 	});
 
 	it('draws two events that happened at the same second as two rows', () => {
-		// The key is the kind, the time and the position together. Two events of one kind at one
-		// moment is an ordinary thing (a bulk press writes a row per file at one stamp) and a
-		// key that was only the two would collapse them into one.
 		const { rows } = render({
 			events: [
 				event({ kind: 'tagged', what: 'Tagged poolside.' }),
@@ -110,8 +98,6 @@ describe('nothing yet', () => {
 
 describe('an undo in flight', () => {
 	it('is drawn on the row that asked and on no other', () => {
-		// An id rather than a boolean: a history is a list, and a spinner on every row at the same
-		// time would say every one of them is being taken back.
 		const { rows } = render({
 			events: [
 				event({ kind: 'renamed', undo: { kind: 'move', id: 'm1' } }),

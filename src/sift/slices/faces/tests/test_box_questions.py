@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The question a stash-box's answer asks: the one face in a file a box put somebody on, offered as
-theirs where Sift has no picture of them to compare, and never named on it."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ import json
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the record)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -33,7 +31,7 @@ from sift.slices.faces.tests.conftest import (
 )
 from sift.slices.faces.tests.test_disagreements import FOLDER, ROOT, _filed
 from sift.slices.faces.tests.test_jobs import Context
-from sift.slices.faces.tests.test_service import (  # noqa: F401 (fixtures)
+from sift.slices.faces.tests.test_service import (  # noqa: F401
     Scripted,
     clip,
     install_reader,
@@ -46,7 +44,6 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 async def folder(temp_db: Database, service: FaceService) -> Database:
-    """The folder every file here sits in, as the Disagreements tests lay it out."""
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'Media', ?, 0)",
         (ROOT, "/library/media"),
@@ -86,7 +83,6 @@ async def _reference(temp_db: Database, service: FaceService, person: str, origi
 async def test_the_one_face_in_a_file_a_box_filed_is_asked_about_them_once(
     folder: Database, service: FaceService
 ) -> None:
-    """A question the box asks, never a name: Needs your input, not Confirmed or Recognized."""
     mia = await make_person(folder, "Mira Solvane")
     _asset, track = await _filed(folder, service, mia, person_vector(1), source="stash_box")
     assert await service.box_questions_owed()
@@ -96,7 +92,6 @@ async def test_the_one_face_in_a_file_a_box_filed_is_asked_about_them_once(
     assert await _state(folder, track) == (mia, Attribution.SUGGESTED.value, AskedBy.BOX.value)
     assert not await service.box_questions_owed()
     assert await service.ask_for_the_boxes() == 0
-    # A question is not a name: the file carries her because the box filed her, and no face does.
     claims = await folder.fetch_all("SELECT 1 FROM face_asset_people WHERE person_id = ?", (mia,))
     assert claims == []
 
@@ -104,8 +99,6 @@ async def test_the_one_face_in_a_file_a_box_filed_is_asked_about_them_once(
 async def test_a_face_the_answer_is_no_claim_about_is_never_asked(
     folder: Database, service: FaceService
 ) -> None:
-    """Two faces; two people the box named on one face; a folder's filing; somebody Sift has a
-    picture of (her own, or a starter in use); a face refused as her; a face set aside."""
     recognizer = (await service.configuration()).recognizer
     two_faces = await make_person(folder, "Mira Two")
     asset, _track = await _filed(folder, service, two_faces, person_vector(1), source="stash_box")
@@ -170,8 +163,6 @@ async def test_a_yes_teaches_and_a_no_holds(folder: Database, service: FaceServi
     await service.reject(said_no, no)
 
     assert (await _state(folder, said_yes))[1] == Attribution.CONFIRMED.value
-    # Remembered as hers against the face's own description: what files her pictures from it and
-    # names it again after a rescan.
     remembered = await folder.fetch_all(
         "SELECT 1 FROM face_confirmations WHERE person_id = ?", (yes,)
     )
@@ -183,9 +174,6 @@ async def test_a_yes_teaches_and_a_no_holds(folder: Database, service: FaceServi
 async def test_a_rematch_keeps_the_box_question_and_never_names_it_on_a_number(
     folder: Database, service: FaceService, store: Store
 ) -> None:
-    """With no picture of her there is nothing to judge it by, and it stands; with one that
-    matches the face outright it is still asked, never recognized: only the arithmetic's own
-    questions are."""
     person = await make_person(folder, "Mira Stands")
     other = await make_person(folder, "Kell Stands")
     _asset, track = await _filed(folder, service, person, person_vector(1), source="stash_box")
@@ -265,7 +253,6 @@ async def test_one_line_holds_every_face_asked_about_one_person_and_counts_the_f
 async def test_every_page_of_faces_owed_is_asked_about_not_only_the_first(
     folder: Database, service: FaceService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A full page says more may wait behind it, so the pass reads on until a short one."""
     from sift.slices.faces import service_box
 
     monkeypatch.setattr(service_box, "BOX_QUESTIONS_PAGE", 2)
@@ -373,7 +360,6 @@ async def test_a_scan_asks_the_box_question_about_a_file_a_box_already_filed(
     recognizer: FakeRecognizer,
     temp_db: Database,
 ) -> None:
-    """The box first, the scan after: the scan asks, as the enrichment's pass would have."""
     person = await make_person(temp_db, "Mira Scanned")
     await temp_db.execute(
         "INSERT INTO asset_people (asset_id, person_id, source, decided_at) "

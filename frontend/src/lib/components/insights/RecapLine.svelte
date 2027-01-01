@@ -1,18 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE QUIET LINE ON BROWSE'S HEADER: "Your September is ready", and a cross.
-	 *
-	 * Drawn in the header's own status place, beside the title, where Browse already says why the
-	 * wall may not be keeping up and how many files are arriving: the one slot a screen has for a
-	 * passing fact. Never a second bar above the wall, never a modal, never a sound.
-	 *
-	 * The same announcement as the card at the top of Insights, from the same list: opening the
-	 * recap or pressing the cross in either place ends it in both. The server picks it and stops
-	 * announcing it, so nothing here counts days.
-	 *
-	 * Draws nothing at all while there is nothing to announce, and nothing when the read failed:
-	 * a missing line is the same drawing as no recap.
-	 */
 	import { onMount } from 'svelte';
 
 	import { Button, Tooltip } from '$lib/components/common';
@@ -40,7 +26,6 @@
 {/if}
 
 <style>
-	/* The label face the header's other passing lines wear, so it reads as one of them. */
 	.line {
 		display: inline-flex;
 		align-items: center;

@@ -1,6 +1,3 @@
-/* The Smart Search pane when something is refused, what its three questions do once answered, and
- * the press that waits beside a switch-over on hold. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -8,7 +5,6 @@ import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte
 import { asTheFeed, jobChanges } from '$lib/library/changes.svelte';
 import { noServerAt, pressWithMouse } from '../../test-setup';
 
-// How the task stands is read with its When, and is no part of these tests.
 noServerAt('/api/jobs');
 import { drilldown } from './drilldown.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
@@ -47,7 +43,6 @@ vi.mock('$lib/search/semantic.svelte', async (original) => ({
 	switchSemanticNow: mocks.now,
 	stopSemanticSwitch: mocks.stop
 }));
-/* The runs each have their own test file: here, what the pane hands them. */
 vi.mock('$lib/jobs/semantic-runs.svelte', () => ({
 	availability: { refresh: mocks.refreshOffer },
 	modelFetch: {

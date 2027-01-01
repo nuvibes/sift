@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The History line a file gained when the answers applied on a picture match alone were taken back.
-
-The pass that took them back ran once and is retired; the lines it wrote are stored History and
-still read in their own words.
-"""
 
 from __future__ import annotations
 
@@ -72,9 +67,6 @@ def test_the_feed_says_how_many_files_a_take_back_was_about() -> None:
     )
 
 
-# --- the receipt's own line, on a page ------------------------------------------------------------
-
-
 def _receipt(payload: dict[str, object], *, page: tuple[str, str] | None) -> Recorded:
     return Recorded(
         id="r1",
@@ -120,8 +112,6 @@ def test_a_take_back_receipt_off_a_files_page_says_how_many_and_by_hand_gives_no
 
 
 def test_on_a_files_page_only_the_boxes_that_spoke_about_that_file_are_named() -> None:
-    """A take-back over many files names every box on the library's line, and on one file's page
-    only the boxes whose refused answer that file held: FansDB alone spoke about f2."""
     payload = {
         TOOK_BACK: PICTURE_ALONE,
         "boxes": ["FansDB", "PMVStash", "StashDB"],
@@ -144,7 +134,6 @@ def test_on_a_files_page_only_the_boxes_that_spoke_about_that_file_are_named() -
 
 
 def test_a_take_back_of_one_file_names_it_wherever_it_is_read() -> None:
-    """Off the file's own page, a take-back about one file names that file rather than "1 file"."""
     one = Recorded(
         id="r1",
         queue=NAME,

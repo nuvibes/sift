@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A failed download's row, worded when it is shown from the code it recorded and its site.
-
-A stored sentence keeps its words for good, however stale. Wherever a code was recorded the row
-says what this build knows about that code on that site now; the stored sentence stands only where
-no code was recorded.
-"""
 
 from __future__ import annotations
 
@@ -36,10 +30,6 @@ def test_a_row_with_no_code_keeps_its_stored_sentence() -> None:
 
 
 def test_a_row_with_no_code_whose_sentence_was_retired_says_it_as_it_is_stored_today() -> None:
-    """A row stored with the retired sentence ("The download did not finish. This is often
-    temporary", a double hyphen, "try it again in a little while.") has no code, so no reading, and
-    its stored words would keep their dash for good. A retired codeless sentence is said as the
-    same failure is stored now; any other codeless sentence still stands as it was stored."""
 
     def said(stored: str) -> str | None:
         return _failure_said(replace(_row(None, "https://example.com/a"), error=stored))

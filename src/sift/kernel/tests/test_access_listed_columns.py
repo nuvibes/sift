@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns few files have a value in (Duration, Failed, Network) list those
-files first, and a guest whose files carry nothing of a dimension is not walked for its column:
-the same answers the walk of every file gives, for every viewer, whatever the library's size."""
 
 from __future__ import annotations
 
@@ -32,8 +29,6 @@ _IMAGES = AssetFilter(where=Where("media_type", ("image",)))
 
 
 async def _carried(db: Database, access: Repository, actors: Actors, plain: int) -> dict[str, str]:
-    """A library where a few files have a length, a product that gave up on them, a decision of
-    their own, and a Site within a network or the network itself."""
     ids = await _library(db, plain=plain)
     network, own = new_id(), new_id()
     async with db.write() as c:
@@ -134,12 +129,10 @@ async def test_a_listed_column_costs_the_files_with_a_value(
 async def test_a_guest_is_not_walked_for_what_none_of_their_files_carry(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Their images are counted for the No rows, never walked; a tag on one brings the walk."""
     ids = await _library(temp_db, plain=0)
     await access.grant(ObjectType.FOLDER, ids["f1"], actors.guest.id, Effect.SHARE)
     async with temp_db.write() as c:
         for table in ("asset_tags", "collection_items"):
-            # The table is one of the two named above.
             # nosemgrep: sift-no-string-built-sql
             await c.execute(f"DELETE FROM {table}")  # noqa: S608
     await plain_files(temp_db, ids["f1"], 40)

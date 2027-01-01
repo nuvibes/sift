@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A wall's facet columns narrow by exactly what its page narrows by: on a Username's wall every
-count is the number of that wall's own files with the value, for an admin with the vault shut and
-open and for a guest."""
 
 from __future__ import annotations
 
@@ -30,8 +27,6 @@ _ASKED = ("media", "tags", "orientation", "resolution", "duration", "size", "fav
 
 
 def _dress(client: TestClient, library: Library) -> tuple[str, str]:
-    """A third file; a tag on every file; a Username on the shared file and the third. Returns the
-    Username and the third file."""
     third, tag, site, username = new_id(), new_id(), new_id(), new_id()
     write(
         db_path(client),
@@ -78,8 +73,6 @@ def _wall_total(client: TestClient, query: dict[str, str]) -> int:
 
 
 def _agrees_with_the_wall(client: TestClient, username: str) -> None:
-    """Each column's every count is the wall's own total under that value, and the one-column
-    form and the random draw narrow the same way."""
     wall = {"username": username}
     columns = _columns(client, wall)
     for facet, values in columns.items():

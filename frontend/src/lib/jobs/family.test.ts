@@ -13,8 +13,6 @@ import {
 } from './family';
 import { noEnd, passOf, range, record } from './testing-records';
 
-/* ONE ROW PER FAMILY: what a folded row says about the work under it. */
-
 let sequence = 0;
 
 function job(over: Partial<Job> = {}): Job {
@@ -22,7 +20,6 @@ function job(over: Partial<Job> = {}): Job {
 	return {
 		id: `job-${sequence}`,
 		parent_id: null,
-		// Where in the queue, for a job that is waiting; the server sends null once it has begun.
 		position: null,
 		type: 'download',
 		name: 'Downloading',
@@ -94,7 +91,6 @@ describe("a folded row's line", () => {
 });
 
 describe('the one state a folded row shows', () => {
-	/* FAILED WINS. A download reads done the moment its file lands; its steps can still fail. */
 	it("is the family's, so a failed step makes a finished download read failed", () => {
 		const top = job({
 			state: 'done',

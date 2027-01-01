@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A delete handed to a task, when the person who pressed it signs out before it ends. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -35,7 +34,6 @@ it('is asked about no more after a sign-out, and its toast and its hold on the f
 	expect(toasts.items).toEqual([]);
 	expect(filesLeaving.size).toBe(0);
 
-	/* The next delete is counted on its own, under a toast of its own. */
 	deletes.follow([{ jobId: 'job-2', ids: ['c'] }], 'sift');
 	expect(toasts.items.map((one) => one.message)).toEqual(['Removing 0 of 1 files from Sift']);
 	stopAccountScopedReaders();

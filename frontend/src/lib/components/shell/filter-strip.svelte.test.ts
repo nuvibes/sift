@@ -1,4 +1,3 @@
-/* The row of chips on a phone on its side: drawn by the frame on view, at the top of what scrolls. */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 

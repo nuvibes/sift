@@ -1,25 +1,18 @@
-/* A task's When has two doors: the list on Tasks, and the pane that owns the thing the task
- * does. */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 
 interface Owner {
 	pane: string;
 	task: string;
-	/** The id of the block holding the row, which the search entry names. */
 	block: string;
 	section: string;
 }
 
 const OWNERS: Owner[] = [
-	// Backup is not here: its schedule is changed on Backup and restore only, and its row on Tasks
-	// links there, since two copies of one control are how two screens come to disagree.
 	{ pane: 'Music', task: 'music', block: 'music.fingerprints', section: 'music' },
-	// And the lookup task's row, beside the switch that says whether anything may be sent.
 	{ pane: 'Music', task: 'music-lookup', block: 'music.acoustid-when', section: 'music' }
 ];
 
-/** The pane's markup, comments out: a rule that matched its own explanation would always pass. */
 function markupOf(pane: string): string {
 	const source = readFileSync(`src/lib/settings-ui/${pane}.svelte`, 'utf8');
 	return source.slice(source.indexOf('</script>')).replace(/<!--[\s\S]*?-->/g, '');
@@ -32,7 +25,6 @@ describe.each(OWNERS)('$pane', ({ pane, task, block, section }) => {
 		expect(at, `no block with id "${block}"`).toBeGreaterThan(-1);
 		const inside = markup.slice(at, markup.indexOf('</SettingGroup>', at));
 		expect(inside, 'the row is not in the block').toContain(`<TaskWhen task="${task}"`);
-		// Its words come from the pane's copy module, like every word the pane adds.
 		expect(inside).toMatch(new RegExp(`<TaskWhen task="${task}" label=\\{COPY\\.`));
 	});
 
@@ -45,8 +37,6 @@ describe.each(OWNERS)('$pane', ({ pane, task, block, section }) => {
 	});
 });
 
-/* Upkeep nobody times (the two prunes and the update check) runs on its default When and shows
- * in Activity; the server leaves it out of the task list, and no pane may draw a row for it. */
 const UNSHOWN = ['quarantine-prune', 'search-records-prune', 'update-check'];
 
 it('draws no row for upkeep nobody times, on any pane', () => {

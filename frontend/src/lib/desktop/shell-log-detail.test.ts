@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The desktop shell's log is told the Detail setting at start-up, not only once the Log pane has
-   been opened in a run. */
-
 const shellLogDetail = vi.fn(async (detailed: boolean, _hidePersonal: boolean) => detailed);
 let values = new Map<string, unknown>();
 let saved: ((batch: Record<string, unknown>) => void) | undefined;

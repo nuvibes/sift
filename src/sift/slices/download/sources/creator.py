@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading who made something off the page's schema.org metadata, when the address does not say.
-
-Only a Person, never the site's own name, and best effort: no failure here costs a file."""
 
 from __future__ import annotations
 
@@ -15,25 +12,20 @@ from sift.slices.download.sources.hosts import source_host
 from sift.slices.download.sources.page_tags import Tag, tags
 from sift.slices.download.sources.registry import classify, match_site
 
-#: The file is already on disk; the name is a bonus, not worth stalling the queue.
 _TIME_LIMIT = 12.0
 
 _READ = frozenset({"meta", "script"})
 _LD_JSON = "application/ld+json"
-#: What a tag read here holds in its own text; any other is passed over unread.
 _NAMING = ("ld+json", "og:url")
 
-#: An Article's author is a journalist, not the uploader a library files under.
 _MEDIA_TYPES = frozenset({"videoobject", "imageobject", "mediaobject", "audioobject"})
 
 _CREATOR_KEYS = ("creator", "author", "uploader")
 
-#: A name that long is a sentence the page put in the wrong field.
 _MAX_NAME = 64
 
 
 def _blocks(read: list[Tag]) -> list[Any]:
-    """Every JSON-LD block on the page, parsed, in document order, with the unparseable dropped."""
     found: list[Any] = []
     for tag in read:
         if tag.name == "script" and tag.attributes.get("type", "").strip().lower() == _LD_JSON:
@@ -43,7 +35,6 @@ def _blocks(read: list[Tag]) -> list[Any]:
 
 
 def _flatten(block: Any) -> list[dict[str, Any]]:
-    """Every object inside a block, `@graph` and bare lists included: publishers use all three."""
     if isinstance(block, list):
         return [item for entry in block for item in _flatten(entry)]
     if not isinstance(block, dict):
@@ -56,7 +47,6 @@ def _flatten(block: Any) -> list[dict[str, Any]]:
 
 
 def _types_of(node: dict[str, Any]) -> set[str]:
-    """The `@type` of a node, folded and always a set: it is legally a string or a list."""
     raw = node.get("@type")
     if isinstance(raw, str):
         return {raw.lower()}
@@ -66,7 +56,6 @@ def _types_of(node: dict[str, Any]) -> set[str]:
 
 
 def _person_name(value: Any) -> str | None:
-    """The name on an author value only if it is typed a Person; a bare string is unknown."""
     if isinstance(value, list):
         for entry in value:
             name = _person_name(entry)
@@ -80,7 +69,6 @@ def _person_name(value: Any) -> str | None:
 
 
 def _site_names(nodes: list[dict[str, Any]], url: str) -> set[str]:
-    """The names that are the site rather than a person: its Organization, and its own host."""
     names = {
         node["name"].strip().casefold()
         for node in nodes
@@ -96,7 +84,6 @@ def _site_names(nodes: list[dict[str, Any]], url: str) -> set[str]:
 
 
 def creator_in_page(html: str, *, url: str) -> str | None:
-    """The uploader's name from a page's schema.org metadata, else from its `og:url`, or None."""
     read = tags(html, _READ, naming=_NAMING)
     nodes = [node for block in _blocks(read) for node in _flatten(block)]
     forbidden = _site_names(nodes, url) if nodes else set()
@@ -114,7 +101,6 @@ def creator_in_page(html: str, *, url: str) -> str | None:
 
 
 def _creator_in_address(read: list[Tag], *, url: str) -> str | None:
-    """The uploader named by the page's own `og:url` on the same Site, if its users are people."""
     for tag in read:
         content = tag.attributes.get("content")
         if (
@@ -133,7 +119,6 @@ def _creator_in_address(read: list[Tag], *, url: str) -> str | None:
 
 
 async def creator_of(url: str, *, proxy: str | None = None) -> str | None:
-    """Fetch `url` through the guard and read the uploader's name off it. Never raises."""
     try:
         fetched = await curl.guarded_get(url, proxy=proxy, time_limit=_TIME_LIMIT)
     except Exception:

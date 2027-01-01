@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The GPU's previews, measured with the preview's own command: where it is not measured, the
-ladder and its stops, a width whose encodes fail, and the previews it advises."""
 
 from __future__ import annotations
 
@@ -66,8 +64,6 @@ class Quiet:
 
 
 async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurve:
-    """A ladder whose previews a second grow with the width up to `cap`, then stay there. A
-    preview cut from part of its pieces costs that part of a whole one's time."""
     clock = [0.0]
     whole = len(me.preview_pieces())
     cut: list[int] = given.get("cut", [])
@@ -75,7 +71,6 @@ async def _measure(tmp_path: Path, *, cap: int = 4, **given: Any) -> me.CardCurv
     async def encode(_preview: Any, *, index: int, **kwargs: Any) -> bool:
         part = (kwargs.get("pieces") or whole) / whole
         cut.append(kwargs.get("pieces") or whole)
-        # Width n takes n / min(n, cap) seconds in all: one second, then 1 / cap per preview.
         clock[0] += part * (1.0 if index == 0 else (0.0 if index < cap else 1 / cap))
         return index not in given.get("failing", ())
 
@@ -260,7 +255,6 @@ async def test_a_width_where_the_server_fell_behind_is_not_counted(tmp_path: Pat
     calls = [0]
 
     def stalls() -> int:
-        # Asked before and after each reading: it rises by two during the first at 2.
         calls[0] += 1
         return 0 if calls[0] <= 3 else 2
 
@@ -274,8 +268,6 @@ async def test_a_width_where_the_server_fell_behind_is_not_counted(tmp_path: Pat
 async def test_previews_are_counted_in_pieces_so_a_slow_card_reads_in_the_same_seconds(
     tmp_path: Path,
 ) -> None:
-    """Each batch is cut to about `CARD_UNIT_SECONDS`, and counted in whole previews' worth, so
-    the answer is the one whole previews give."""
     cut: list[int] = []
     curve = await _measure(tmp_path, cap=4, cut=cut)
     assert [round(level.throughput, 2) for level in curve.levels] == [1, 2, 3, 4, 4, 4]
@@ -303,7 +295,6 @@ def test_a_batch_is_sized_from_its_width_s_last_batch_or_a_narrower_one_s() -> N
     assert run.pieces_for(1) == me.CARD_FIRST_PIECES
     run.piece_seconds[1] = 0.25
     assert run.pieces_for(1) == 8 if whole >= 8 else whole
-    # Twice the width on a card shared evenly: half the pieces each.
     assert run.pieces_for(2) == max(me.CARD_FEWEST_PIECES, 4)
     run.piece_seconds[2] = 10.0
     assert run.pieces_for(2) == me.CARD_FEWEST_PIECES, "never fewer than the fewest"
@@ -313,9 +304,6 @@ def test_a_batch_is_sized_from_its_width_s_last_batch_or_a_narrower_one_s() -> N
 async def test_every_pass_at_every_width_builds_the_same_videos(
     tmp_path: Path, at_once: int
 ) -> None:
-    """The cause of the card's wide spreads: a reading drew whichever videos came next, so a narrow
-    width read a different few each time. Now a pass builds every video the same number of times,
-    from the first, at every width."""
     built: list[Path] = []
 
     async def encode(**kwargs: Any) -> bool:
@@ -325,7 +313,6 @@ async def test_every_pass_at_every_width_builds_the_same_videos(
     videos = tuple(me.Video(tmp_path / f"{n}.mkv", 30_000) for n in range(8))
     run = me._CardRun(encode, lambda: 0.0, lambda: 0.0, lambda: 0, Quiet, lambda: 0.0, videos)
     for left_at in (0, 5):
-        # Where a pass cut short by a failure left the turn: the next still starts from the first.
         built.clear()
         run.turn = left_at
         await run.work(at_once)
@@ -335,7 +322,6 @@ async def test_every_pass_at_every_width_builds_the_same_videos(
 
 
 async def test_the_previews_are_built_from_the_library_s_videos_in_turn(tmp_path: Path) -> None:
-    """Each preview from a library video, cut by its own length; every video used."""
     used: list[tuple[Path, int]] = []
     clock = [0.0]
 

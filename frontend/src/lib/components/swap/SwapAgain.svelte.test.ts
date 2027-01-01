@@ -4,12 +4,6 @@ import { flushSync, mount, unmount } from 'svelte';
 import SwapAgainStart from './SwapAgainStart.svelte';
 import { AGAIN } from './samples';
 
-/*
- * Swap again: the start from the last swap with one device, at once when its choices are
- * whole, else on Start's form, for that device only.
- */
-
-/* Start's own form reads tunnels, folders and saved filters: answered empty here. */
 vi.mock('$lib/api/client', async (real) => ({
 	...(await real<typeof import('$lib/api/client')>()),
 	api: { get: async () => [], post: async () => ({}) }

@@ -1,5 +1,3 @@
-/* Open in Explorer: an admin's, in the Sift app only, for one file that is not a locked tile. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const shown = vi.hoisted(() => vi.fn());

@@ -1,6 +1,3 @@
-/* A page's size is the screen's: never what the page brought back, or a page of tall clips would
- * resize itself on landing and be read again at the new size. */
-
 import { describe, expect, it } from 'vitest';
 import { Grid, type GridItem } from './grid.svelte';
 

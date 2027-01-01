@@ -1,6 +1,3 @@
-/* Which browser a link out of Sift opens in. Two of the three claims here are decided in the
- * markup, where no server test can see them. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import LinksOpenIn from './LinksOpenIn.svelte';

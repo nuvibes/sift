@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A sharing mark says when every guest a thing is shared with has sign-in turned off."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from sift.testing.fixtures import Actors, World, create_user
 
 pytestmark = pytest.mark.integration
 
-#: What is shared, and what the mark is read on: the thing itself, or something it holds.
 _READS = (
     (ObjectType.ITEM, "solo", ObjectType.ITEM, "solo"),
     (ObjectType.FOLDER, "leaf", ObjectType.ITEM, "twin"),
@@ -64,7 +62,6 @@ async def test_the_mark_says_so_only_once_every_guest_is_off(
     before = await mark()
     assert (before.shared, before.guests_off) == (True, True)
 
-    # A guest it is restricted from is nobody it is shared with, whether or not they can sign in.
     await access.grant(shared, world.object_id(holder), kept_out.id, Effect.RESTRICT)
     both = await mark()
     assert (both.shared, both.restricted, both.guests_off) == (True, True, True)
@@ -95,7 +92,6 @@ async def test_a_thing_only_restricted_never_says_it(
 async def test_a_share_a_restrict_beats_is_not_a_guest_it_reaches(
     access: Repository, actors: Actors, temp_db: Database, world: World
 ) -> None:
-    """The one guest who can sign in is kept out by a restrict, so nobody it reaches can."""
     kept_out = await create_user(temp_db, Role.GUEST)
     await access.grant(ObjectType.FOLDER, world.top, actors.guest.id, Effect.SHARE)
     await access.grant(ObjectType.FOLDER, world.top, kept_out.id, Effect.SHARE)

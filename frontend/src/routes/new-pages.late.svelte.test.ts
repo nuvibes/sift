@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Creating a thing and leaving before the answer: the thing is created and said by name, and the
- * person stays on the screen opened since. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { wordsOf } from '$lib/components/common/toast-pieces';
@@ -27,13 +25,11 @@ vi.mock('$app/state', () => ({
 }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true } }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
-/* Every page hands the shared form its own `create`. */
 vi.mock('$lib/components/entity/NewEntity.svelte', () => ({
 	default: (_anchor: unknown, props: { oncreate: typeof mocks.oncreate }) => {
 		mocks.oncreate = props.oncreate;
 	}
 }));
-/* What only a guest is shown, and the heaviest to load. */
 vi.mock('$lib/components/common', () => ({ Empty: () => {} }));
 vi.mock('$lib/components/shell/PageFrame.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/api/client', () => ({ api: { put: vi.fn(), post: mocks.cover, get: vi.fn() } }));

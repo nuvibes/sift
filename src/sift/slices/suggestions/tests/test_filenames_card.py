@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Enriched from filenames pile says beside its count: how many IDs are waiting, worded the
-way every screen writes a number, as a line of its own with the one place it is done.
-"""
 
 from __future__ import annotations
 
@@ -15,8 +12,6 @@ def test_a_count_the_card_does_say_has_its_thousands_separated() -> None:
 
 
 def test_the_ids_waiting_are_a_line_of_their_own_with_a_link() -> None:
-    """Not the tail of the advice: a thing to do on another screen, drawn as its own line with the
-    one place it is done."""
     assert "waiting" not in FILED_ADVICE
     one = _filed_aside(1)
     assert one is not None

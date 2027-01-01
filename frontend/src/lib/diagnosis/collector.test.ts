@@ -4,7 +4,6 @@ import * as client from '$lib/api/client';
 
 const ID = '01HX0000000000000000000001';
 
-/* A page whose every observer, listener and timer is counted, so Stop can be seen to let go. */
 function fakePage() {
 	let clock = 0;
 	const live = new Set<string>();
@@ -114,7 +113,6 @@ describe('the browser half of a recording', () => {
 		const fake = fakePage();
 		const collector = new Collector(fake.page);
 		collector.start([]);
-		// The scroll listener is the page's; drive the frame loop the way a scroll would start it.
 		(collector as unknown as { scrolled: () => void }).scrolled();
 		for (const at of [0, 16, 32, 32 + SLOW_FRAME_MS + 30, 32 + SLOW_FRAME_MS + 46]) {
 			fake.frames.shift()?.(at);

@@ -1,7 +1,3 @@
-/* A cell that carries a Loop: it starts at the Loop's start, goes round at its end whatever the
- * end rule says, moves between Loops of one file by a seek, and falls back to its filter when the
- * Loop is gone. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '$lib/api/client';
@@ -179,7 +175,6 @@ describe('moving between Loops', () => {
 
 	it('reaches another Loop of the same file by a seek, not a reload', async () => {
 		const cell = await handed('l1', 'l2');
-		// The element took the start, as the view does once it knows the file's length.
 		cell.resumeAt = null;
 		const seek = vi.fn();
 		const replay = vi.fn();
@@ -223,7 +218,6 @@ describe('moving between Loops', () => {
 	it('finds another handed Loop on Randomize, never a file', async () => {
 		const cell = await handed('l1', 'l3');
 		const before = cell.holds;
-		// A shuffle that keeps the order, so the Loop on screen would come first again.
 		const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
 
 		await cell.somethingElse();

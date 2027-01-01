@@ -1,6 +1,3 @@
-/* The moving dashed edge: it walks while somebody can see it, and stands still under reduced motion
-   and in a hidden tab. What moves, and that it never repaints the picture, is the stylesheet's,
-   read off the source since jsdom paints nothing. */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,7 +70,6 @@ describe('the edge on whatever is about to be acted on', () => {
 		expect(source).toContain('pointer-events: none;');
 		expect(css).toMatch(/--dur-march: \d{4,}ms;/);
 		expect(css).toContain('stroke-dashoffset: calc(-1 * var(--march-dash));');
-		// The line turns the corner of the thing it edges, which straight strips cannot.
 		expect(source).toContain('rx: max(0px, calc(var(--edge-radius) - var(--focus-width) / 2));');
 	});
 });

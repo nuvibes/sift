@@ -1,6 +1,3 @@
-/* How big the picked files are: asked once after a run of picks, never an older pick's answer,
- * and nothing at all when the server could not size every file asked about. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const post = vi.hoisted(() => vi.fn());
@@ -58,7 +55,6 @@ describe('the size of a pick', () => {
 
 	it('stops an older answer, which never lands beside a newer pick', async () => {
 		let late: (value: { size_bytes: number; counted: number }) => void = () => {};
-		/* An answer already on its way when it was stopped still arrives. */
 		post.mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {

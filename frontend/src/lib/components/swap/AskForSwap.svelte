@@ -1,10 +1,5 @@
 <script lang="ts">
-	/*
-	 * The one question before a guest's request for a swap is sent, whatever was asked for and from
-	 * whichever menu (`swapAsk`).
-	 * NOT ON THE GALLERY: it draws nothing until a guest presses Ask for a swap, and the dialog it
-	 * draws has its own entry.
-	 */
+	/* NOT ON THE GALLERY: it draws nothing until a guest presses Ask for a swap, and the dialog it draws has its own entry. */
 	import { ConfirmDialog, FirstFew, Fold, ShowMore } from '$lib/components/common';
 	import { swapAsk } from '$lib/swap/ask.svelte';
 	import { REQUEST_WORDS } from '$lib/swap/requests';
@@ -15,7 +10,6 @@
 	});
 </script>
 
-<!-- Names and no links: a file opened from here would leave the question behind it. -->
 {#snippet which()}
 	{#if swapAsk.asking.names.length > 1}
 		<Fold summary="Show which">

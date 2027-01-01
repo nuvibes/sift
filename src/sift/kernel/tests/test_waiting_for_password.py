@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job parked until somebody gives the password says so, is counted, and is announced.
-
-A restart keeps a session signed in and seals every saved key, so a run that needs one parks, and
-a screen that said only that it was blocked would leave it there unexplained. These hold the three
-things that make it visible: the sentence it is parked with, the count the shell's unlock bar
-follows, and the announcement that tells a window already open.
-"""
 
 from __future__ import annotations
 
@@ -32,13 +25,11 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
-#: Any id at all. What a queue write reaches is every admin, settled at the moment of sending.
 ANOTHER_WINDOW = "01HX00000000000000000WIN3"
 
 
 @pytest.fixture
 async def told(temp_db: Database) -> AsyncIterator[ChangeBus]:
-    """A bus the queue's writes are heard on, put back afterwards so no later test collects them."""
     bus = ChangeBus()
     changes.listens(bus)
     yield bus
@@ -46,7 +37,6 @@ async def told(temp_db: Database) -> AsyncIterator[ChangeBus]:
 
 
 async def _settle(queue: JobQueue) -> None:
-    """Wait until nothing is queued or running."""
     deadline = time.monotonic() + EVENTUALLY_SECONDS
     while time.monotonic() < deadline:
         counts = await queue.counts()
@@ -103,8 +93,6 @@ async def test_a_job_parked_for_the_password_is_counted_and_announced(
     assert job.attempts == 0, "a wait for the password spent an attempt"
     assert job.error == "Waiting for your password to unlock the stash-box keys."
     assert waits_for_password(job.error)
-    # The models' wait is parked too, and is not a wait for the password: the bar asks only for
-    # what the password releases.
     assert await job_queue.waiting_for_password() == {"starters": 1}
     assert About.JOBS in window.take(as_admin=True).about, (
         "a job parked for the password told no window, so the unlock bar waits for a reload"

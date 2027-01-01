@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The scan as a background job: claimed under the name the queue looks for, and doing what a
-scan does."""
 
 from __future__ import annotations
 
@@ -49,7 +47,6 @@ _NEAR = "0f0f0f0f0f0f0f0e"
 async def test_the_scan_is_claimed_under_the_name_the_queue_uses(
     service: DedupService, clean_handlers: None
 ) -> None:
-    """A job type nothing can execute is refused by the queue, so the name has to match."""
     register_handlers(service=service)
 
     assert DEDUP_SCAN in registered_handlers()
@@ -63,20 +60,14 @@ async def test_running_the_job_files_the_pairs(
     job_queue: JobQueue,
     clean_handlers: None,
 ) -> None:
-    """The handler does what a scan does, and reports itself finished."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
-    # Two photographs: a photograph and a video are never compared.
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_NEAR, second.asset.id))
 
-    # Registered first: the queue refuses a job type nothing can execute, which is the guard
-    # doing its job rather than something to work around.
     register_handlers(service=service)
     await job_queue.enqueue(DEDUP_SCAN, {})
 
-    # Claimed the way a worker claims it, so the job the handler is handed is a real queued job
-    # rather than one built by hand: the progress it reports has somewhere to go.
     claimed = await job_queue.claim("worker-one")
     assert claimed is not None
     await dedup_scan(
@@ -84,7 +75,6 @@ async def test_running_the_job_files_the_pairs(
     )
 
     assert len(await service.groups(dials())) == 1
-    # The run's own sentence, which the Tasks row and Organize's Duplicates bar say as the last run.
     noted = await temp_db.fetch_one("SELECT note FROM jobs WHERE id = ?", (claimed.id,))
     assert noted is not None and noted["note"] == "Found 1 new pairs to review."
 
@@ -92,8 +82,6 @@ async def test_running_the_job_files_the_pairs(
 async def test_the_plan_is_what_the_sweep_files_and_writes_nothing(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """A dry run asks `plan`, and the sweep files exactly its pairs: planned twice, nothing is
-    written; swept, the planned pair is filed; planned again, nothing is left to file."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
@@ -112,7 +100,6 @@ async def test_the_plan_is_what_the_sweep_files_and_writes_nothing(
 async def _a_pass(
     job_queue: JobQueue, service: DedupService, requested_by: str | None = None, **kwargs: Any
 ) -> str:
-    """One scan run the way a worker runs it; the note it left."""
     await job_queue.enqueue(DEDUP_SCAN, {}, requested_by=requested_by)
     claimed = await job_queue.claim("worker-one")
     assert claimed is not None and claimed.type == DEDUP_SCAN
@@ -143,9 +130,6 @@ async def test_a_settle_over_unchanged_fingerprints_reads_one_row_and_compares_n
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A whole-library read of every fingerprint costs over a second on a large library and a
-    comparison more; with no fingerprint written since the last scan neither happens. A
-    fingerprint changed, its version included, or a press, compares again."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
@@ -172,7 +156,6 @@ async def test_a_settle_over_unchanged_fingerprints_reads_one_row_and_compares_n
     assert compared == [2] and read == [2]
     assert await _a_pass(job_queue, service) == "Sift didn't find any new duplicates."
     assert compared == [2] and read == [2], "nothing changed: no fingerprint read, none compared"
-    # A write that moves nothing the scan compares is not a change.
     await temp_db.execute("UPDATE assets SET title = 'x' WHERE id = ?", (first.asset.id,))
     await _a_pass(job_queue, service)
     assert read == [2]
@@ -189,7 +172,6 @@ async def test_a_settle_over_unchanged_fingerprints_reads_one_row_and_compares_n
 async def test_the_marks_count_each_write_to_what_a_scan_compares_and_nothing_else(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """Kept by triggers on `assets`, so every writer counts, in the transaction of its write."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     before = await service.fingerprint_changes()
     await temp_db.execute("UPDATE assets SET title = 'x' WHERE id = ?", (first.asset.id,))
@@ -239,8 +221,6 @@ async def test_an_import_in_flight_puts_the_scan_off_and_its_end_compares_once(
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every fingerprint written asks for a settle; while the passes writing them still have work,
-    a settle reads nothing, compares nothing and asks again, so an import is compared once."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
     register_handlers(service=service)
@@ -322,14 +302,9 @@ async def test_a_scan_is_put_off_an_hour_at_most_and_a_press_never(
     assert compared == [1], "compared nothing: no fingerprint moved since the press"
 
 
-# --- the corners ------------------------------------------------------------------------------
-
-
 async def test_releasing_from_one_of_several_redundant_assets_finds_the_right_one(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any, recorder: Any
 ) -> None:
-    """Two files each sitting in two places. Releasing a copy of the second must not touch the
-    first, which is the case a loop over redundancies gets wrong by stopping early."""
     first = await add_file(managed, "a-one.mp4", "accepted.mp4")
     await add_file(managed, "a-two.mp4", "accepted.mp4")
     second = await add_file(managed, "b-one.jpg", "accepted.jpg")
@@ -351,7 +326,6 @@ async def test_releasing_from_one_of_several_redundant_assets_finds_the_right_on
 
 
 def test_a_video_fingerprint_of_the_wrong_width_is_not_comparable() -> None:
-    """A video fingerprint of the wrong width is not comparable, asserted at the comparison."""
     matcher = Matcher()
     full = "ab" * (VIDEO_HEX // 2)
     short = "ab" * ((VIDEO_HEX - 16) // 2)
@@ -362,14 +336,10 @@ def test_a_video_fingerprint_of_the_wrong_width_is_not_comparable() -> None:
 
 
 def test_two_videos_sharing_one_frame_are_looked_at_and_turned_down() -> None:
-    """Videos sharing one frame are compared and turned down."""
-    # Spread across the 64-bit space: sequential integers are all within a few bits.
     rng = random.Random(11)
     frames_a = [f"{rng.getrandbits(64):016x}" for _ in range(30)]
     frames_b = [frames_a[0]] + [f"{rng.getrandbits(64):016x}" for _ in range(29)]
 
-    # A third video sharing a frame with each of the others, so the comparison has to reject one
-    # candidate and carry on to the next rather than giving up at the first no.
     frames_c = [frames_a[1], frames_b[1]] + [f"{rng.getrandbits(64):016x}" for _ in range(28)]
 
     found = Matcher().find(
@@ -384,7 +354,6 @@ def test_two_videos_sharing_one_frame_are_looked_at_and_turned_down() -> None:
 
 
 def test_three_copies_of_one_video_produce_every_pair_between_them() -> None:
-    """Three copies of one video give every pair between them: each is a separate decision."""
     rng = random.Random(23)
     original = [f"{rng.getrandbits(64):016x}" for _ in range(30)]
 
@@ -401,8 +370,6 @@ def test_three_copies_of_one_video_produce_every_pair_between_them() -> None:
     videos = [original, re_encoded(1), re_encoded(2)]
     found = Matcher().find(
         [
-            # GIFs, because the thirty-frame comparison is the GIF one: a video is judged by a
-            # single number for the whole video.
             Fingerprint(name, f"digest-{name}", "gif", frames[0], "".join(frames))
             for name, frames in zip("abc", videos, strict=True)
         ]
@@ -412,7 +379,6 @@ def test_three_copies_of_one_video_produce_every_pair_between_them() -> None:
 
 
 def test_two_fingerprints_that_cannot_be_compared_do_not_agree() -> None:
-    """Fingerprints that cannot be compared do not agree, asserted at the comparison."""
     a_frame = "0123456789abcdef"
     a_video = a_frame * 30
 
@@ -420,12 +386,10 @@ def test_two_fingerprints_that_cannot_be_compared_do_not_agree() -> None:
     assert kept.tolist() == [0, 5], "only the frames of the right width that are hex are compared"
     assert words[:, 0].tolist() == [0x0123456789ABCDEF, 0x0123456789ABCDEF]
     assert Matcher()._frames_apart(a_frame, a_video) is None
-    # And the comparison it is standing in for still works on things that are comparable.
     assert Matcher()._frames_apart(a_video, a_video) == 0
 
 
 def test_two_videos_with_the_same_digest_never_become_a_pair() -> None:
-    """Two videos with the same digest never become a pair, as for stills."""
     rng = random.Random(31)
     frames = [f"{rng.getrandbits(64):016x}" for _ in range(30)]
     videohash = "".join(frames)
@@ -441,7 +405,6 @@ def test_two_videos_with_the_same_digest_never_become_a_pair() -> None:
 
 
 def test_each_refusal_gets_its_own_answer() -> None:
-    """Each refusal has its own status: 404 nothing there, 403 not allowed, 409 the disk says no."""
     from fastapi import status
 
     from sift.slices.dedup.router import _refusal
@@ -450,17 +413,14 @@ def test_each_refusal_gets_its_own_answer() -> None:
     assert _refusal(NotFound("gone")).status_code == status.HTTP_404_NOT_FOUND
     assert _refusal(NotAllowed("no")).status_code == status.HTTP_403_FORBIDDEN
     assert _refusal(RemovalRefused("read-only")).status_code == status.HTTP_409_CONFLICT
-    # The sentence survives: it is the only thing telling somebody which of the three happened.
     assert _refusal(RemovalRefused("that folder is read-only")).detail == "that folder is read-only"
 
 
 async def test_the_schema_is_not_rebuilt_over_answers_somebody_already_gave(
     temp_db: Database, service: DedupService, managed: Library, add_file: Any
 ) -> None:
-    """The initializer leaves a schema already at its version, and the dismissals in it, alone."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
-    # Two photographs: a photograph and a video are never compared.
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_NEAR, second.asset.id))
     await service.scan()
@@ -479,9 +439,6 @@ async def test_the_schema_is_not_rebuilt_over_answers_somebody_already_gave(
     assert (await service.get(candidate_id)).status == "dismissed"
 
 
-# --- the third kind of finding ----------------------------------------------------------------
-
-#: The table at version two, written out as somebody upgraded once really has it.
 _V2_CANDIDATES = """
 CREATE TABLE dedup_candidates (
   id         TEXT PRIMARY KEY,
@@ -512,8 +469,6 @@ CREATE TABLE dedup_candidates (
 
 
 class _Handed(DuplicateReads):
-    """Fingerprints handed straight to the service; the database, writer and job are real."""
-
     def __init__(self, database: Database, rows: list[Fingerprint]) -> None:
         super().__init__(database)
         self._rows = rows
@@ -527,8 +482,6 @@ class _Handed(DuplicateReads):
 async def test_the_comparison_leaves_the_event_loop(
     temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The comparison runs off the event loop: it is held until the loop has turned beside it.
-    A thousand videos spread over the 64-bit space, so nothing is filed."""
     await temp_db.initialize_schema()
     rng = random.Random(7)
     rows = [
@@ -549,7 +502,6 @@ async def test_the_comparison_leaves_the_event_loop(
 
     def held(matcher: Matcher, fingerprints: Any) -> Any:
         comparing.set()
-        # Only a turn of the loop from here sets it, so a comparison on the loop would never see one.
         assert turned.wait(EVENTUALLY_SECONDS), "the loop never turned while files were compared"
         return find(matcher, fingerprints)
 
@@ -563,7 +515,6 @@ async def test_the_comparison_leaves_the_event_loop(
 
 
 async def _in_a_folder(connection: Connection) -> None:
-    """Every file in one library folder: a file with no place left is in no group."""
     await connection.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at)"
         " VALUES ('root', 'Videos', '/library/videos', 1)"
@@ -577,8 +528,6 @@ async def _in_a_folder(connection: Connection) -> None:
 async def test_the_cluster_fold_leaves_the_event_loop(
     temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The cluster fold behind the Duplicates screen runs off the event loop, asserted on the
-    thread it ran on. Ten thousand real pairs behind the table's foreign keys, all plain pairs."""
     await temp_db.initialize_schema()
     pairs = 10_000
     async with temp_db.write() as connection:
@@ -603,8 +552,6 @@ async def test_the_cluster_fold_leaves_the_event_loop(
     service = DedupService(temp_db, DuplicateReads(temp_db), recorder, clock=clock.now)
 
     ran_on: list[str] = []
-    # The real fold from its own module: the service's copy of the name is an import, not an
-    # export, and mypy refuses to read one through the module that borrowed it.
     real = group_pairs
 
     def watched(*args: Any, **rest: Any) -> Any:
@@ -632,8 +579,6 @@ async def test_a_pair_filed_between_the_plan_and_the_write_is_not_counted_or_res
     add_file: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Another scan files the pair after this one planned it: this one counts nothing new and
-    leaves the row, and the answer somebody gave it, exactly as they are."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
@@ -655,8 +600,6 @@ async def test_a_pair_filed_between_the_plan_and_the_write_is_not_counted_or_res
 async def test_a_scan_files_its_pairs_a_batch_per_write_and_has_the_groups_ready(
     temp_db: Database, recorder: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Five alike pictures are ten pairs, filed two to a write, and a pair already answered keeps
-    its answer; the groups are ready again before anybody asks."""
     await temp_db.initialize_schema()
     names = [f"asset-{one}" for one in range(5)]
     async with temp_db.write() as connection:
@@ -687,7 +630,6 @@ async def test_a_scan_files_its_pairs_a_batch_per_write_and_has_the_groups_ready
     monkeypatch.setattr(service, "_file", counted)
     assert await service.groups(dials()) == []
 
-    # The pair already answered is planned again, as one filed by another scan meanwhile would be.
     planned = await service.plan()
     monkeypatch.setattr(service, "_planned", lambda _: _answered(planned, "asset-0", "asset-1"))
     assert await service.scan() == 9
@@ -727,9 +669,6 @@ async def test_a_trigger_gone_is_put_back_and_the_next_settle_compares_the_whole
     clean_handlers: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A rebuild of `assets` drops its triggers, and an uncounted write would otherwise read as
-    nothing changed for the life of the process: the settle checks them before it skips, puts
-    them back and compares everything; a boot puts them back too."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
@@ -763,8 +702,6 @@ async def test_a_new_identity_is_a_change_and_the_scan_files_what_a_whole_scan_f
     managed: Library,
     add_file: Any,
 ) -> None:
-    """A file found to hold other bytes is listed and counted like any fingerprint write, so the
-    scan of the files that changed compares it again: here against a pair since cleared."""
     first = await add_file(managed, "one.jpg", "accepted.jpg")
     second = await add_file(managed, "two.png", "accepted.png")
     await temp_db.execute("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, first.asset.id))
@@ -817,8 +754,6 @@ async def test_an_import_that_failed_or_was_canceled_puts_nothing_off(
 def test_gifs_sharing_a_frame_are_paired_a_share_at_a_time_with_the_same_pairs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame many GIFs share makes sides with the square of their number; past the bound the
-    GIFs are paired a share at a time, and the pairs are the ones a single pass finds."""
     import numpy as np
 
     rng = np.random.default_rng(11)

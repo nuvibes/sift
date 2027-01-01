@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Duplicate this library, and the rule it shares with importing one: a copy starts signed out."""
 
 from __future__ import annotations
 
@@ -45,8 +44,6 @@ MAKER = Viewer(id="maker-1", role=Role.ADMIN)
 
 @dataclass
 class Ran:
-    """A job context holding a payload and recording what the handler reports."""
-
     payload: dict[str, Any]
     progress: list[float] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -117,7 +114,6 @@ def _write(path: Path, content: bytes) -> None:
 
 @pytest.fixture
 def made_things(settings: Settings) -> None:
-    """One of each kind of folder a library holds beside its database."""
     data, cache = settings.data_dir, settings.cache_dir
     _write(data / "faces" / "references" / "confirmed.jpg", b"confirmed")
     _write(data / "faces" / "detected" / "found.jpg", b"found")
@@ -160,10 +156,8 @@ async def test_a_duplicate_carries_the_records_starts_signed_out_and_does_no_wor
     assert _count(database, "SELECT COUNT(*) FROM jobs WHERE state = 'canceled'") == 1
     assert (root / "data" / "faces" / "references" / "confirmed.jpg").read_bytes() == b"confirmed"
     assert (root / "cache" / "covers" / "uploaded.jpg").is_file()
-    # Without the pictures: nothing a scan makes again.
     assert not (root / "cache" / "AB").exists()
     assert not (root / "data" / "faces" / "detected").exists()
-    # The original is untouched, and nobody was switched anywhere.
     assert _count(prepared_db.path, "SELECT COUNT(*) FROM sessions") == 1
     assert supervisor.asked == []
     assert not (settings.data_dir / HANDOFF_FILENAME).exists()
@@ -196,8 +190,6 @@ async def test_the_pictures_come_along_when_asked_and_work_in_flight_never_does(
 async def test_the_plan_measures_the_pictures_apart_from_the_records(
     service: LibrariesService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The walk is held until the form has its first answer: a small folder is otherwise walked
-    # before that answer is put together.
     released = threading.Event()
     walked = sizes._measure
 
@@ -232,8 +224,6 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The form's figures may be minutes old: they let the press through, and the job, measuring
-    the room afresh before it copies anything, refuses in the press's own words."""
     register_library_handlers(service)
     databases: list[int] = []
     measure = copying._database_bytes
@@ -259,7 +249,6 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
     with pytest.raises(JobFailedPermanently) as refused:
         await _duplicate(service, "Copy", pictures=False)
     assert str(refused.value).startswith("The copy needs about ")
-    # The job's own measure of the database, which the press grew by writing the job down.
     (database,) = databases
     assert size_said(database + folders_told + grown + ROOM_TO_SPARE) in str(refused.value)
     assert not (service.folder / "Copy").exists()
@@ -268,8 +257,6 @@ async def test_a_duplicate_measures_afresh_never_from_the_forms_figures(
 async def test_a_walk_that_ends_inside_the_answer_is_still_said_to_be_measuring(
     service: LibrariesService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The form asks again only while it is told the folders are being measured: an answer with
-    no sizes and no measuring would leave it without them until it is opened again."""
     released = threading.Event()
     walked, sized = sizes._measure, copying._database_bytes
 
@@ -278,7 +265,6 @@ async def test_a_walk_that_ends_inside_the_answer_is_still_said_to_be_measuring(
         return walked(folder, stop)
 
     def ends_the_walk(path: Path) -> int:
-        # Read after the folders' figures: the walk is let go and ends before the answer is made.
         released.set()
         until = time.monotonic() + EVENTUALLY_SECONDS
         while service._sizes.measuring and time.monotonic() < until:
@@ -305,7 +291,6 @@ async def test_a_walk_that_ends_inside_the_answer_is_still_said_to_be_measuring(
 async def test_the_press_answers_while_the_folders_are_still_being_measured(
     service: LibrariesService, queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """However large the library, the press never walks it: the job measures before it copies."""
     register_library_handlers(service)
     released = threading.Event()
     walked = sizes._measure
@@ -319,7 +304,6 @@ async def test_the_press_answers_while_the_folders_are_still_being_measured(
 
     monkeypatch.setattr(sizes, "_measure", held_measure)
     monkeypatch.setattr(libraries, "_walk", no_walk)
-    # No room at all, but the sizes are not known whole: only the job may refuse.
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
     try:
         assert (await service.duplicate_plan())["measuring"] is True
@@ -381,7 +365,6 @@ async def test_the_handler_the_boot_registers_runs_the_duplicate(
 async def test_a_drive_without_room_is_refused(
     service: LibrariesService, queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With sizes measured and whole, the press refuses immediately; the job always checks again."""
     await service.duplicate_plan()
     await service._sizes.settled()
     monkeypatch.setattr(libraries, "_free_bytes", lambda _place: 0)
@@ -430,7 +413,6 @@ async def test_a_cancel_stops_the_copy_and_leaves_no_library_behind(
 async def test_an_imported_backup_starts_signed_out(
     service: LibrariesService, backup: BackupService, tmp_path: Path
 ) -> None:
-    """A backup carries the sign-ins live when it was taken; the library made from it must not."""
     exported = tmp_path / "exported.zip"
     await backup.export_to(exported)
     await service.import_file(exported, "Restored")

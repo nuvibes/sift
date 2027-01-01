@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Ask AcoustID which song a fingerprint is; only two minutes of it and the length are sent."""
 
 from __future__ import annotations
 
@@ -25,26 +24,22 @@ log = get_logger(__name__)
 ENDPOINT = "https://api.acoustid.org/v2/lookup"
 HOST = "api.acoustid.org"
 
-#: AcoustID allows three a second per key; this leaves room for an inexact clock.
+# quirk: AcoustID allows three requests a second for one key
 PACE_SECONDS = 0.4
 
 REFUSAL_BACKOFF_SECONDS = 60.0
 
 REQUEST_TIMEOUT_SECONDS = 20.0
 
-#: A cap on a machine Sift does not control.
 MAX_ANSWER_BYTES = 1 << 20
 
-#: The first two minutes: AcoustID keeps only the start of a song, so more buys nothing.
+# quirk: AcoustID keeps only the start of a song, about two minutes of it
 FIRST_VALUES = 948
 
-#: The recordings and their submission counts, which `choose` weighs.
 META = "recordings sources"
 
-#: Correct answers on real files score above this.
 FLOOR = 0.80
 
-#: AcoustID's documented example, so the Check sends nothing of the library.
 EXAMPLE_DURATION = 641
 EXAMPLE_FINGERPRINT = (
     "AQABz0qUkZK4oOfhL-CPc4e5C_wW2H2QH9uDL4cvoT8UNQ-eHtsE8cceeFJx-LiiHT-aPzhxoc-Opj_eI5d2hOFyMJRz"
@@ -69,21 +64,19 @@ EXAMPLE_FINGERPRINT = (
 
 
 class AcoustIDUnreachable(Exception):
-    """AcoustID could not be asked, or did not answer. The message is meant to be read."""
+    pass
 
 
 class AcoustIDRefused(AcoustIDUnreachable):
-    """AcoustID answered, and said no: too many requests, a key it does not accept, or an error."""
+    pass
 
 
-#: Chromaprint's constants (`fingerprint_compressor.cpp`).
 _MAX_NORMAL = 7
 _NORMAL_BITS = 3
 _EXCEPTION_BITS = 5
 
 
 def compress(values: Sequence[int], algorithm: int = 1) -> str:
-    """Chromaprint's compressed fingerprint (`FingerprintCompressor::Compress`) in base64."""
     normal: list[int] = []
     exceptions: list[int] = []
     previous = 0
@@ -112,7 +105,6 @@ def compress(values: Sequence[int], algorithm: int = 1) -> str:
 
 
 def _pack(values: Sequence[int], width: int) -> bytes:
-    """Values of `width` bits each, least-significant bit first into a continuous byte stream."""
     out = bytearray()
     held = 0
     bits = 0
@@ -131,21 +123,15 @@ def _pack(values: Sequence[int], width: int) -> bytes:
 
 @dataclass(frozen=True, slots=True)
 class Recording:
-    """One recording AcoustID lists under a result."""
-
     id: str
     title: str
     artists: str
-    #: None counts as one: a listed recording was submitted once.
     sources: int | None = None
-    #: One by one, since `artists` is joined and a name may hold a comma.
     artist_names: tuple[str, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True, slots=True)
 class Result:
-    """One fingerprint AcoustID matched, how well, and the recordings it is linked to."""
-
     id: str
     score: float
     recordings: tuple[Recording, ...]
@@ -153,15 +139,11 @@ class Result:
 
 @dataclass(frozen=True, slots=True)
 class LookupAnswer:
-    """What one lookup came back with. An empty tuple is a real answer: AcoustID knows nothing."""
-
     results: tuple[Result, ...]
 
 
 @dataclass(frozen=True, slots=True)
 class Chosen:
-    """The recording a lookup names, and the score of the best result that listed it."""
-
     recording_id: str
     title: str
     artists: str
@@ -170,12 +152,10 @@ class Chosen:
 
     @property
     def song(self) -> str:
-        """The name a file is given: "{title} - {artists}", the shape a Site's page gives."""
         return f"{self.title} - {self.artists}"
 
 
 def choose(results: Sequence[Result]) -> Chosen | None:
-    """The one song these results name, or None on a tie: a wrong name spreads to every pair."""
     listed: list[tuple[Result, Recording]] = [
         (result, recording)
         for result in results
@@ -221,7 +201,6 @@ def _folded(text: str) -> str:
 
 
 def _sole_most(counts: Counter[str]) -> str | None:
-    """The key with the highest count, or None when two share it."""
     ranked = counts.most_common(2)
     if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
         return None
@@ -229,7 +208,6 @@ def _sole_most(counts: Counter[str]) -> str | None:
 
 
 def _recording(rec: Mapping[str, Any]) -> Recording:
-    """One recording of an answer, its artists both joined and one by one."""
     names = tuple(
         str(artist.get("name"))
         for artist in rec.get("artists") or ()
@@ -245,7 +223,6 @@ def _recording(rec: Mapping[str, Any]) -> Recording:
 
 
 def answer_of(body: Mapping[str, Any]) -> LookupAnswer:
-    """AcoustID's JSON as a `LookupAnswer`; an unexpected shape reads as less, never an error."""
     if body.get("status") != "ok":
         problem = body.get("error")
         said = problem.get("message") if isinstance(problem, Mapping) else None
@@ -268,8 +245,6 @@ def answer_of(body: Mapping[str, Any]) -> LookupAnswer:
 
 
 class Session(Protocol):
-    """The one call a lookup makes of an aiohttp session. A test hands in its own."""
-
     def post(self, url: str, **kwargs: Any) -> AbstractAsyncContextManager[Any]: ...
 
 
@@ -282,7 +257,6 @@ async def lookup(
     proxy: str | None = None,
     on_refused: Callable[[float], None] | None = None,
 ) -> LookupAnswer:
-    """One gzipped lookup POST; the key goes in the body, and a 429 or 503 calls `on_refused`."""
     body = urlencode(
         {
             "client": key,
@@ -331,28 +305,22 @@ async def lookup(
 
 
 class SessionFactory(Protocol):
-    """Opens a session through the guarded connector handed in at boot; `proxy` reaches a tunnel."""
-
     def __call__(
         self, *, user_agent: str | None = None, proxy: str | None = None
     ) -> AbstractAsyncContextManager[Any]: ...
 
 
-#: Holds a route for one request and yields its proxy, or None; raises when the tunnel is down.
 RouteOpener = Callable[[str | None], AbstractAsyncContextManager[str | None]]
 
 
 @asynccontextmanager
 async def _no_tunnels(route: str | None) -> AsyncIterator[str | None]:
-    """The route opener when none is handed in: direct only, and a tunnel id refuses."""
     if route is not None:
         raise LookupError("no tunnels are available here")
     yield None
 
 
 class AcoustIDClient:
-    """Asks AcoustID at Sift's pace, through the chosen route; one limiter for the whole process."""
-
     def __init__(
         self,
         open_session: SessionFactory,
@@ -369,8 +337,6 @@ class AcoustIDClient:
     async def ask(
         self, key: str, fingerprint_b64: str, duration: int, *, route: str | None
     ) -> LookupAnswer:
-        """One paced lookup through `route`. Raises `AcoustIDUnreachable` (or `AcoustIDRefused`)."""
-        # Declared on every ask: `pace` never undoes a recorded back-off.
         self._limiter.pace(HOST, PACE_SECONDS)
         await self._limiter.acquire(HOST)
         async with (
@@ -387,7 +353,6 @@ class AcoustIDClient:
             )
 
     async def check(self, key: str, *, route: str | None) -> tuple[bool, str]:
-        """Whether this key works, by one lookup of AcoustID's example, and the sentence to show."""
         try:
             answer = await self.ask(key, EXAMPLE_FINGERPRINT, EXAMPLE_DURATION, route=route)
         except AcoustIDUnreachable as failure:
@@ -398,7 +363,6 @@ class AcoustIDClient:
 
     @asynccontextmanager
     async def _way_out(self, route: str | None) -> AsyncIterator[str | None]:
-        """Hold the route for one request; a down tunnel refuses rather than going direct."""
         async with AsyncExitStack() as stack:
             try:
                 proxy = await stack.enter_async_context(self._through(route))

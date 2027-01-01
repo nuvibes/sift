@@ -1,6 +1,3 @@
-/* The backend's output, one file per start: `backend.log` is the start running now and
- * `backend.log.1` to `.3` the ones before it, each at most MOST_BYTES. */
-
 import { app } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -13,7 +10,6 @@ export const KEEP = 4;
 
 const START = /"start":(\d+)/;
 
-/** The number on the first line of the file, which is the start that wrote it; 0 for none. */
 export function lastStart(at: string): number {
 	try {
 		const head = Buffer.alloc(512);
@@ -27,7 +23,6 @@ export function lastStart(at: string): number {
 	}
 }
 
-/** Every file one place older and the oldest gone; a file over the cap keeps only its end. */
 export function roll(at: string): void {
 	for (let older = KEEP - 2; older >= 1; older -= 1) {
 		if (fs.existsSync(`${at}.${older}`)) fs.renameSync(`${at}.${older}`, `${at}.${older + 1}`);
@@ -46,8 +41,6 @@ export function roll(at: string): void {
 	fs.rmSync(at, { force: true });
 }
 
-/* The start writing now. One that has ended keeps its file open for output still in the pipe, and
- * stops at the cap rather than rolling a file that is now another start's. */
 let newest: StartLog | null = null;
 
 export class StartLog {
@@ -67,9 +60,7 @@ export class StartLog {
 		try {
 			fs.mkdirSync(path.dirname(this.at), { recursive: true });
 			roll(this.at);
-		} catch {
-			/* Not rolled: appended to, rather than lost. */
-		}
+		} catch {}
 		try {
 			this.fd = fs.openSync(this.at, 'a');
 			this.written = fs.fstatSync(this.fd).size;
@@ -93,23 +84,18 @@ export class StartLog {
 		try {
 			fs.writeSync(this.fd, chunk);
 			this.written += chunk.length;
-		} catch {
-			/* A full disk is no reason for the backend to stop. */
-		}
+		} catch {}
 	}
 
 	close(): void {
 		if (this.fd === null) return;
 		try {
 			fs.closeSync(this.fd);
-		} catch {
-			/* already closed */
-		}
+		} catch {}
 		this.fd = null;
 	}
 }
 
-/** Begin a start's file, numbered one past the start before it. */
 export function openStart(
 	at: string = backendLogFile(),
 	version: string = app.getVersion()

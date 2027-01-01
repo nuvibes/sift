@@ -1,4 +1,3 @@
-/* Opening a file from a link or the corner, and the list it is stepped through when Shuffle is off. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pushState = vi.hoisted(() => vi.fn());
@@ -122,7 +121,6 @@ describe('the open file going away with Shuffle off', () => {
 });
 
 describe('Shuffle turned off on a file the list has to find', () => {
-	/** A list of three hundred, two held, whose shuffled order begins with `x`. */
 	function list(more: Partial<Continues>): Continues {
 		return {
 			from: 0,

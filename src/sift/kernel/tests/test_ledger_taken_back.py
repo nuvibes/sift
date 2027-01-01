@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What History may take back, and a press written a page at a time onto one act."""
 
 from __future__ import annotations
 
@@ -108,7 +107,6 @@ async def test_a_second_page_of_a_press_lands_on_the_first_pages_act(
         again = await record_press(
             connection, actor=actor, verb="linked", files=[world.twin], object=tag, into=first
         )
-        # An act of another verb is not this press's: the page starts its own.
         other = await record_press(
             connection, actor=actor, verb="unlinked", files=[world.loose], object=tag, into=first
         )

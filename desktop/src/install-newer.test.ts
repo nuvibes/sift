@@ -1,6 +1,3 @@
-/* One update at a time, from the page's Install or from another computer, and only the second
- * runs its installer with no window. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetElectronStub } from '../test/electron-stub';
@@ -69,7 +66,6 @@ describe('installNewer', () => {
 		await fromAfar;
 
 		expect(asked.hooks.map((hooks) => hooks.silent)).toEqual([false, true]);
-		/* A checkout (the stub is not packaged) is never updated by a release. */
 		expect(asked.hooks.map((hooks) => hooks.running)).toEqual([null, null]);
 	});
 });

@@ -1,6 +1,3 @@
-/* The Insights screen's own rules, apart from any drawing: a period is a place with an address, the
- * arrows step one day past the answer's ends, and a figure is worded by the statements' own rule. */
-
 import { describe, expect, it } from 'vitest';
 
 import { clockTime } from '$lib/shell/when';
@@ -92,9 +89,6 @@ describe('the arrows', () => {
 });
 
 describe("a figure, by the statements' own rule", () => {
-	/* The short form a length takes on a tile and in a counting card's in-between frames: the
-	   server's `figure_said`, pinned in `slices/insights/tests/test_arithmetic.py` to the same
-	   examples, and `$lib/shell/duration`'s `sayDuration`. */
 	it.each([
 		[41 * 3_600_000, '1 d 17 h'],
 		[85 * 60_000, '1 h 25 min'],
@@ -122,7 +116,6 @@ describe("a figure, by the statements' own rule", () => {
 	it('says a minute of the day as a clock, past midnight wrapping', () => {
 		expect(clockWords(430)).toBe('07:10');
 		expect(clockWords(1540)).toBe('01:40');
-		/* On a card, a time of day is on the reader's own clock, as every clock time a setting holds. */
 		expect(figureWords(430, 'minute_of_day')).toBe(clockTime('07:10'));
 		expect(figureWords(2_000_000, 'bytes')).toBe('2.0 MB');
 	});
@@ -156,7 +149,6 @@ describe('the words', () => {
 });
 
 describe('a block with nothing to draw', () => {
-	/* Opinions on a day with no rating and no star would draw its heading over nothing. */
 	const bare = {
 		id: 'opinions',
 		title: 'Opinions',

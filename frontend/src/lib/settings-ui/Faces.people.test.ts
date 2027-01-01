@@ -1,4 +1,3 @@
-/* The sentence over People Sift can recognize says who is on the list. */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 

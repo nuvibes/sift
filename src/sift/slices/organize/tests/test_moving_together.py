@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move task copies several small files at once, as many as its pace says: in the order they
-would have gone one at a time, never more than the target has room for together, and a stop with
-several part way settles every one of them. How the pace is found is `test_pace`.
-
-Two folders of one temporary disk, told apart by answering the "same disk?" question no, as in
-`test_moving`. The copies are watched at the one call that makes them.
-"""
 
 from __future__ import annotations
 
@@ -38,7 +31,7 @@ pytestmark = pytest.mark.anyio
 
 
 class Killed(BaseException):
-    """The process ended here."""
+    pass
 
 
 @pytest.fixture(autouse=True)
@@ -63,15 +56,12 @@ async def mover(
 
 
 def _held_at(monkeypatch: pytest.MonkeyPatch, width: int | None) -> None:
-    """Every storage new to moves; with `width`, every move held at it."""
     monkeypatch.setattr(flight, "_SETTLED", {})
     if width is not None:
         monkeypatch.setattr(moving, "pace_for", lambda inside: Pace(cap=width, width=width))
 
 
 class _Copies:
-    """Every copy made, each held until as many as a test expects are under way together."""
-
     def __init__(self, real: Callable[[Path, Path], tuple[int, str]]) -> None:
         self._real = real
         self.together = Together(1)
@@ -91,7 +81,6 @@ def copies(monkeypatch: pytest.MonkeyPatch) -> _Copies:
 async def _unique(
     content_store: ContentStore, settings: Settings, library: Library, names: Sequence[str]
 ) -> list[str]:
-    """Files of different bytes, indexed as a scan would; their location ids, in `names` order."""
     head = (CORPUS / "accepted.mp4").read_bytes()
     made = []
     for number, name in enumerate(names):
@@ -122,7 +111,6 @@ async def test_a_rules_small_files_go_together_oldest_first(
     copies.together = Together(4)
     names = [f"clip{number}.mp4" for number in range(8)]
     ids = await _unique(content_store, settings, managed, names)
-    # Arrived in the reverse of their names' order: that is the order they start in.
     async with temp_db.write() as connection:
         for seen, location_id in enumerate(reversed(ids)):
             await connection.execute(
@@ -183,7 +171,6 @@ async def test_files_in_flight_together_never_ask_for_more_room_than_the_target_
     copies.together = Together(2)
     await _unique(content_store, settings, managed, ["a.mp4", "b.mp4", "c.mp4", "d.mp4"])
     size = (managed.path / "a.mp4").stat().st_size
-    # Room for two of them and a half, however many are asked about at once.
     monkeypatch.setattr(transfer, "room_for", lambda directory, wanted: wanted <= size * 2.5)
     rule = await _rule(mover, library_store, managed, second_managed)
 
@@ -245,7 +232,7 @@ async def test_a_stop_with_three_files_at_three_steps_settles_every_one_at_the_n
     )
 
     def copy(source: Path, staging: Path) -> tuple[int, str]:
-        together.wait()  # all three are part way at once
+        together.wait()
         if source.name == "mid_copy.mp4":
             staging.write_bytes(source.read_bytes()[:100])
             raise Killed

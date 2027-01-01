@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * A list of DECLARED keys and what they do, for Theater's panel and Settings alike. `widest`
-	 * lays every key on the page unseen in the first row, so several lists share one key column.
-	 */
 	import type { Shortcut } from '$lib/shell/shortcuts';
 
 	interface Props {
@@ -15,7 +11,6 @@
 
 <dl>
 	{#each shortcuts as row, at (row.id)}
-		<!-- The sizer comes AFTER the key, so the cell's first baseline is the key's own line. -->
 		<dt>
 			{row.shown}{#if at === 0 && widest.length > 0}<span class="sizer" aria-hidden="true">
 					{#each widest as key, which (`${which}:${key}`)}<span>{key}</span>{/each}
@@ -34,7 +29,6 @@
 		margin: 0;
 	}
 
-	/* Width only: no height, no ink, out of the accessibility tree and find-in-page. */
 	.sizer {
 		display: block;
 		block-size: 0;

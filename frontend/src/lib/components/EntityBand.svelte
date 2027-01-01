@@ -1,10 +1,6 @@
 <script lang="ts">
 	import { Button, Chip, SectionHeading } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
-	/*
-	 * A plain word answers with the things it NAMES, above the files, for a BARE word only, in the
-	 * rail's sections and fixed order.
-	 */
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api/client';
 	import Icon from '$lib/components/Icon.svelte';
@@ -15,7 +11,6 @@
 	import type { GridItem } from '$lib/grid/grid.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { quoted } from '$lib/search/search.svelte';
-	/* The one rule for a thing's picture and page, never an address built here. */
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
 	import { pageOf, type EntityKind } from '$lib/entity/related.svelte';
 	import type { components } from '$lib/api/schema';
@@ -28,10 +23,6 @@
 
 	let { word }: Props = $props();
 
-	/*
-	 * `id` is what a cover is served at; the cover fields name which one, so the browser may keep
-	 * it.
-	 */
 	type Row = Pick<
 		components['schemas']['SuggestionOut'],
 		| 'field'
@@ -45,10 +36,6 @@
 		| 'icon'
 	>;
 
-	/*
-	 * The rail's sections, then Folders (a filtered view, no page); `kind` keys `entityPicture` and
-	 * `pageOf`.
-	 */
 	const SECTIONS: {
 		field: string;
 		label: string;
@@ -76,16 +63,13 @@
 		{ field: 'in', label: 'Folders', icon: 'folder', href: '/browse', kind: null }
 	];
 
-	/* FOUR a section, in a fixed 2x2, so the band is one shape. */
 	const PER_SECTION = 4;
 
 	let named = $state<Row[]>([]);
 
-	/* One counter each, so a slow answer cannot land on a new word. */
 	let namedGeneration = 0;
 	let heartedGeneration = 0;
 
-	/* Asked again when Hidden opens or shuts. */
 	let seeing = $state(0);
 	whenChanged(libraryChanges, () => (seeing += 1));
 
@@ -101,7 +85,6 @@
 				if (mine !== namedGeneration) return;
 				named = answer.items;
 			} catch {
-				// No band; the files below are still the answer.
 				if (mine !== namedGeneration) return;
 				named = [];
 			}
@@ -112,7 +95,6 @@
 		return named.filter((row) => row.field === field);
 	}
 
-	/* A chip goes to the thing's page; a folder keeps the filtered view. */
 	function rowHref(section: (typeof SECTIONS)[number], row: Row): string {
 		if (section.kind && row.id) return pageOf(section.kind, row.id);
 		return `/browse?q=${encodeURIComponent(`${section.field}:${quoted(row.value)}`)}`;
@@ -126,10 +108,6 @@
 		void goto(`${section.href}?q=${encodeURIComponent(word)}`);
 	}
 
-	/*
-	 * Favorites, as FILES matching the word, a shortcut into the answer; the grid below keeps them
-	 * too.
-	 */
 	const FAVOURITES = 8;
 	const STRIP_HEIGHT = 96;
 
@@ -142,7 +120,6 @@
 		void (async () => {
 			try {
 				const answer = await api.get<components['schemas']['AssetPageResponse']>('/assets', {
-					// The strip shows its eight and no figure, so the wall's total is not counted.
 					query: { q: `${asked} fav:yes`, limit: FAVOURITES, counted: 'false' }
 				});
 				if (mine !== heartedGeneration) return;
@@ -166,7 +143,6 @@
 	const anything = $derived(named.length > 0 || hearted.length > 0);
 </script>
 
-<!-- The popout's chip; the count rides in `trail`. -->
 {#snippet chip(section: (typeof SECTIONS)[number], row: Row)}
 	<Chip
 		tone="quiet"
@@ -183,7 +159,6 @@
 {/snippet}
 
 {#if anything}
-	<!-- A CEILING, a third of the height, scrolling inside it, so the files are not pushed off. -->
 	<div class="band-box">
 		<Scroller>
 			<section class="band" aria-label="Things called {word}">
@@ -198,9 +173,6 @@
 								{#each rows.slice(0, PER_SECTION) as row (row.value)}
 									<li>
 										{#if section.kind && row.id}
-											<!--
-											The same hover card as under the player, on a wrapper.
-											-->
 											<EntityPreview kind={section.kind} id={row.id} name={row.value} cover={row}>
 												{#snippet children({ props })}
 													<span {...props} class="hovered">
@@ -209,14 +181,12 @@
 												{/snippet}
 											</EntityPreview>
 										{:else}
-											<!-- A folder has no page, so no card. -->
 											{@render chip(section, row)}
 										{/if}
 									</li>
 								{/each}
 							</ul>
 							{#if rows.length > PER_SECTION}
-								<!-- A way to another screen, so its words say which. -->
 								<Button tone="quiet" onclick={() => seeAll(section)}>
 									Open in {section.field === 'in' ? 'Browse' : section.label}
 								</Button>
@@ -276,7 +246,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The cap is on the box that SCROLLS. */
 	.band-box > :global(.scroll-root) {
 		max-block-size: 33vh;
 	}
@@ -290,14 +259,12 @@
 		list-style: none;
 	}
 
-	/* A chip as wide as its name. */
 	li {
 		justify-self: start;
 		min-width: 0;
 		max-width: 100%;
 	}
 
-	/* A flex box, or an inline box rides a taller line. */
 	.hovered {
 		display: flex;
 		min-width: 0;

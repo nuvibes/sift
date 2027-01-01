@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '$lib/api/client';
 import { Refused, aboutQuarantined, explain, type Quarantined } from './refused.svelte';
 
-/* What Sift would not take, as the Maintenance screen sees it. */
-
 const fetchMock = vi.fn();
 
 const MOVED: Quarantined = {
@@ -108,10 +106,6 @@ describe('reading what was refused', () => {
 	});
 
 	it('says what went wrong and stays unloaded, rather than drawing an empty screen', async () => {
-		/* A failed read that left `loaded` true would draw "nothing was refused", which is the
-		   reassuring reading of silence, and the wrong one for a screen about files Sift rejected. */
-		/* Both reads are asked for together, so both are answered: queueing one leaves the other
-		   with no answer at all, which is a different failure from the one under test. */
 		answers(
 			{ ok: false, status: 500, body: { detail: 'the database is locked' } },
 			{ ok: false, status: 500, body: { detail: 'the database is locked' } }
@@ -166,7 +160,6 @@ describe('acting on one', () => {
 	});
 
 	it('escapes a name before putting it in the address', async () => {
-		/* The name is whatever is on disk and it goes into a URL. */
 		answers({ ok: true, body: {} }, { ok: true, body: QUARANTINE }, { ok: true, body: SAVES });
 		const view = new Refused();
 
@@ -252,14 +245,10 @@ describe('saying why in words rather than in the name of a rule', () => {
 	});
 
 	it('makes a reason it has never seen readable rather than printing the rule name', () => {
-		/* A reason added to the gate and not to the list is the ordinary way this goes stale,
-		   and the screen showing `some_new_rule` is worse than it showing "some new rule". */
 		expect(explain('some_new_rule', null)).toBe('Some new rule');
 	});
 
 	it('says a file with no note is unexplained once, not twice', () => {
-		/* Composing the unknowns would produce "Sift did not record why, from somewhere Sift did
-		   not record", which says the same thing twice and reads like a fault. */
 		const line = aboutQuarantined({ ...MOVED, explained: false }, 'last Tuesday');
 
 		expect(line).toBe("Sift didn't record why it quarantined this file. last Tuesday");

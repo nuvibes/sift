@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The system's proxy, read for Sift's own feeds: the environment, then a configuration script
-through Windows' own resolver, then the proxy set by hand. Windows is stood in for; the script
-test serves a real script on loopback and asks Windows itself, changing no setting."""
 
 from __future__ import annotations
 
@@ -45,8 +42,6 @@ class _NoScript(LookupError):
 
 @dataclass
 class FakeWindows:
-    """What Windows would say. `script` raises when it is an exception, as a missing one does."""
-
     script: str | LookupError | None = field(default_factory=_NoScript)
     by_hand: str | None = None
 
@@ -68,7 +63,6 @@ def test_the_environment_names_the_proxy(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_the_environment_once_set_is_the_whole_answer(monkeypatch: pytest.MonkeyPatch) -> None:
-    """As the HTTP client reads it: an http-only setting says nothing for an https feed."""
     monkeypatch.setenv("HTTP_PROXY", "http://proxy.example:3128")
     assert system_proxy_for("tools_feed", FEED, windows=FakeWindows(by_hand="other:1")) is None
 
@@ -173,9 +167,6 @@ def test_elsewhere_there_is_no_windows_setting() -> None:
     assert elsewhere.set_by_hand(FEED) is None
 
 
-# --- what Windows itself answers ---------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("listed", "first"),
     [
@@ -198,7 +189,6 @@ _SCRIPT = b"""function FindProxyForURL(url, host) {
 
 @pytest.fixture
 def served_script() -> Iterator[str]:
-    """A configuration script served on loopback, for Windows to fetch and run."""
 
     class Script(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -260,13 +250,10 @@ def test_the_settings_read_the_proxy_set_by_hand(monkeypatch: pytest.MonkeyPatch
 
 
 def test_the_users_own_setting_is_read_without_changing_it() -> None:
-    """Whatever this machine is set to, the read answers a string and leaves nothing behind."""
     assert isinstance(system_proxy_windows.script_address(), str)
 
 
 class _Refusing:
-    """WinHTTP as it answers when every call fails."""
-
     def __getattr__(self, _name: str) -> object:
         return lambda *_args: 0
 

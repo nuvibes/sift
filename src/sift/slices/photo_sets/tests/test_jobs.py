@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pass that takes a raised floor to the sets made before it moved."""
 
 from __future__ import annotations
 
@@ -22,8 +21,6 @@ from sift.slices.photo_sets.tests.test_derive import put
 
 
 class _Context:
-    """The three things the handler asks of its context, and nothing the queue would need."""
-
     def __init__(self) -> None:
         self.progress: list[float] = []
         self.note: str | None = None
@@ -43,7 +40,6 @@ class _Context:
 
 
 def _a_set(client: TestClient, *, origin: str, pictures: list[str]) -> str:
-    """A set written straight into the table, with the pictures it holds."""
     set_id = new_id()
     write(
         db_path(client),
@@ -65,8 +61,6 @@ def _a_set(client: TestClient, *, origin: str, pictures: list[str]) -> str:
 
 
 def _run(client: TestClient) -> _Context:
-    """Run the pass against this test's database, on a connection of its own. See the derive
-    tests for why the client's own loop cannot be borrowed for a write."""
     settings = client.app.state.settings  # type: ignore[attr-defined]
     context = _Context()
 
@@ -91,9 +85,6 @@ def _ids(client: TestClient) -> set[str]:
 def test_sets_sift_made_under_the_floor_are_dissolved_and_a_persons_are_not(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """When the floor rises, nothing else looks back at a set. What goes is only
-    what Sift made and only what is short; a set assembled by hand is somebody's whatever its
-    size, and the pictures themselves are never touched."""
     pictures = [put(client, shoot, f"{index:03}.jpg", "image") for index in range(3)]
     short = _a_set(client, origin="filename", pictures=pictures)
     theirs = _a_set(client, origin="manual", pictures=pictures)
@@ -124,7 +115,6 @@ def test_sets_sift_made_under_the_floor_are_dissolved_and_a_persons_are_not(
         "SELECT actor_kind, actor_id, payload FROM workbench_decisions WHERE verb = 'deleted'",
         (),
     )
-    # Sift, by the task that did it, and why: the line can say "fewer than 10 pictures".
     assert deleted == [
         {
             "actor_kind": "sift",
@@ -148,8 +138,6 @@ def test_a_library_at_the_floor_is_left_alone(client: TestClient, shoot: Shoot) 
 def test_a_long_dissolve_says_how_far_it_has_got_as_it_goes(
     client: TestClient, shoot: Shoot
 ) -> None:
-    """Every twenty-five sets it tells the queue how far it is and asks whether to stop, so a
-    library with thousands of short sets shows movement and can be cancelled partway."""
     picture = put(client, shoot, "000.jpg", "image")
     made = [_a_set(client, origin="filename", pictures=[picture]) for _ in range(26)]
 

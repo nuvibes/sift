@@ -1,19 +1,11 @@
 <script lang="ts">
-	/*
-	 * Every Organize list of cards, so a card is one width and every row one height on every wall.
-	 * `cards` is the wall's paging (`CardPaging.cards`), which measures a card here, so a page is
-	 * whole rows.
-	 */
 	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 
 	interface Props {
 		children: Snippet;
-		/** The wall's paging attachment, where the wall pages. */
 		cards?: Attachment<HTMLElement>;
-		/** The list's accessible name. */
 		label?: string;
-		/** The board's narrower column. */
 		board?: boolean;
 	}
 
@@ -25,7 +17,6 @@
 </ul>
 
 <style>
-	/* Every row the tallest card's height; `min()` keeps a narrow window from scrolling sideways. */
 	.wall {
 		--wall-column: var(--card-column-min);
 		display: grid;

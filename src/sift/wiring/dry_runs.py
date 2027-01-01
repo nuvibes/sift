@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dry runs of the tasks whose run decides and writes in one pass.
-
-Each feature splits its run into a plan (what it would do, worked out and written nowhere) and the
-run that carries that plan out, so a dry run and a real run cannot come to different answers. This
-turns each plan into what the task's row says. Here because it names files and folders for the
-person who pressed, which only the access layer can decide, and pairs each feature's plan with the
-task another declaration names.
-"""
 
 from __future__ import annotations
 
@@ -32,10 +24,8 @@ from sift.slices.stash_boxes.jobs import sweep_page
 from sift.slices.tasks.parts import FIRST_FILES
 from sift.wiring.built import Storage
 
-#: How many things a dry run names, before it says how many more there are.
 NAMED = 10
 
-#: What a dry run says for a feature that is not running in this process.
 NOT_HERE = "This feature isn't running here."
 
 
@@ -50,16 +40,12 @@ def _listed(names: Sequence[str]) -> str:
 
 
 class _DryRuns:
-    """The dry runs that decide and write in one pass, each feature read when its run runs."""
-
     def __init__(self, app: FastAPI, store: Storage, hub: settings_hub.SettingsService) -> None:
         self._app = app
         self._store = store
         self._hub = hub
 
     async def files_named(self, viewer: Viewer, asset_ids: Sequence[str]) -> tuple[str, ...]:
-        """The first files of these, in order, by name. Files this viewer cannot see are passed
-        over, never named."""
         names: list[str] = []
         wanted = list(dict.fromkeys(asset_ids))
         for start in range(0, len(wanted), NAMED * 5):
@@ -76,8 +62,6 @@ class _DryRuns:
     async def reads_named(
         self, viewer: Viewer, root_id: str, reads: Sequence[PlannedRead]
     ) -> list[str]:
-        """The names of the files a walk would read that this viewer may see. A file under a
-        folder they cannot see, or already recorded as a file they cannot see, is never named."""
         holders: dict[str, str] = {}
         for one in dict.fromkeys(read.folder for read in reads):
             row = await self._store.library.folder_at(root_id, one)
@@ -102,8 +86,6 @@ class _DryRuns:
         return names
 
     async def scan(self, only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
-        # A walk of each library folder asked for, planned by the steps the walk takes
-        # (`plan_scan`): what it would move, read and mark missing, with nothing written.
         service = wiring.part_of_app_or_none(self._app, library_roots.SERVICE)
         if service is None:
             return tasks.Plan(files=0, refusals=(NOT_HERE,))
@@ -155,7 +137,6 @@ class _DryRuns:
             lines.insert(3, tasks.PlanLine("Files back", returned))
         if archives:
             lines.insert(-1, tasks.PlanLine(".zip files to open", archives))
-        # The files it would read, or where it reads none, the files it would mark missing.
         to_read = new + changed + archives
         names = tuple(reading[:NAMED]) if to_read else await self.files_named(viewer, going)
         return tasks.Plan(
@@ -170,8 +151,6 @@ class _DryRuns:
         )
 
     async def duplicates(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
-        # Each feature is read when its dry run runs rather than when the tasks are built, and one
-        # that is not running here answers None.
         service = wiring.part_of_app_or_none(self._app, dedup.SERVICE)
         if service is None:
             return tasks.Plan(files=0, refusals=(NOT_HERE,))
@@ -236,9 +215,6 @@ class _DryRuns:
         )
 
     async def enrichment(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
-        # The press's own checks, in its order (see `build_tasks`' `enrich`), then the pages its
-        # sweep would walk. Asking is the work, so this says who would be asked about what and
-        # asks nobody.
         if not await self._hub.get_app(stash_boxes.SCAN_KEY):
             return tasks.Plan(files=0, refusals=(stash_boxes.ENRICHING_OFF,))
         service = wiring.part_of_app_or_none(self._app, stash_boxes.SERVICE)
@@ -275,8 +251,6 @@ class _DryRuns:
         )
 
     async def song_names(self, _only: tasks.Selection, viewer: Viewer) -> tasks.Plan:
-        # The press's own check, then the walk its run takes (`LookupStarter.plan`), with nothing
-        # queued: asking is the work, so this counts who would be asked about and sends nothing.
         lookups = wiring.part_of_app_or_none(self._app, music.LOOKUP_STARTER)
         if lookups is None:
             return tasks.Plan(files=0, refusals=(NOT_HERE,))
@@ -288,7 +262,6 @@ class _DryRuns:
             files=planned.files,
             lines=(
                 tasks.PlanLine("Files to ask about", planned.files),
-                # Said beside it, and never asked again: AcoustID answered these already.
                 tasks.PlanLine("Files AcoustID didn't know", await lookups.not_known()),
             ),
             names=await self.files_named(viewer, planned.first) if planned.files else (),
@@ -328,8 +301,6 @@ class _DryRuns:
 def dry_run_planners(
     app: FastAPI, store: Storage, hub: settings_hub.SettingsService
 ) -> dict[str, tasks.Planner]:
-    """The planners of Scan, Find duplicate files, Suggest People, the stash-box lookups, naming
-    songs with AcoustID and the automatic backup, by task id."""
     runs = _DryRuns(app, store, hub)
     return {
         "scan": runs.scan,

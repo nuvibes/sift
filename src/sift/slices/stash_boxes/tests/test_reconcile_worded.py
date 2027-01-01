@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A settled disagreement's line on the record, worded when shown from what it recorded.
-
-The stored titles kept their words for good: "Kept your answer for Ada Byron" about a person
-called something else (the title named the box's offer), and a detail printing the field's key
-with raw values: "breast_type: 'FAKE' became 'NATURAL'". Each receipt shape is worded here, the
-two older ones from the fixed formats their writer used.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +24,6 @@ def _receipt(payload: dict[str, object], *, title: str = "", detail: str = "") -
 
 
 def _words(worded: Worded | None) -> str:
-    """The pieces as a reader would say them, with every thing shown as `[kind:id]`."""
     assert worded is not None
 
     def one(piece: Piece) -> str:
@@ -177,8 +169,6 @@ def test_a_row_that_never_recorded_your_value_keeps_its_stored_title() -> None:
 
 
 def test_an_old_row_whose_values_are_not_literals_keeps_its_stored_title() -> None:
-    """The old detail printed each value with `repr`; one that does not read back as a literal is a
-    row that recorded nothing more, not a value to guess at."""
     for detail in ("birth_date: never quoted became also never quoted", "birth_date: 1 became"):
         said = _worded(
             _receipt(

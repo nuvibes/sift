@@ -1,5 +1,3 @@
-/* Between a press and its answer: the list being left is off the screen, and its count is not said
- * of the list being opened. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -42,7 +40,6 @@ type Show = keyof typeof LISTED;
 let host: HTMLElement;
 let panel: Record<string, unknown>;
 let pager: PagerProps | null;
-/** Each list asked for and not answered yet. */
 let owed: { answer: () => void; refuse: () => void }[];
 
 beforeEach(() => {

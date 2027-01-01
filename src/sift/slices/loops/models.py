@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Loops screens send and receive."""
 
 from __future__ import annotations
 
@@ -28,18 +27,14 @@ class LoopSummary(Wire):
     media_type: str = "video"
     width: int | None = None
     height: int | None = None
-    #: The loop's length, not the video's, under the name every tile draws its badge from.
     duration_ms: int | None = None
-    #: The opinion of the file `asset_id` names, shared with every loop cut from the same video.
     favorite: bool = False
     rating: int | None = None
     pinned: bool = False
     views: int = 0
     o_count: int = 0
-    #: Always None: a position in the source video would draw a wrong bar on the loop.
     resume_ms: int | None = None
     concealed: bool = False
-    #: What the shared tile reads, under `AssetSummary`'s names: a missing field draws no mark.
     hidden: bool = False
     hidden_here: bool = False
     unreachable: bool = False
@@ -47,7 +42,6 @@ class LoopSummary(Wire):
     restricted: bool = False
     shared_here: bool = False
     restricted_here: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
     thumb: bool = True
     preview: bool = False

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's declared fields and their actual columns, held to each other.
-
-The registry, the `people` table and `PROMOTED` (the pairing) must agree: a field with no column is
-an empty row for everybody, a column no field claims is data nothing shows. The fields left out of
-the pairing are named, each for its own reason: `name` and `details` are written by their own
-statement; `aliases`, `links` and `tags` are tables.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ from sift.slices.people.service import PROMOTED
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: Declared fields that are deliberately not promoted columns, and what each one is instead.
 _ELSEWHERE = {
     "name": "its own column, written by the statement that renames somebody",
     "details": "the `notes` column, written by the same statement",
@@ -43,13 +35,11 @@ def _schema() -> Path:
 
 
 def _people_columns() -> set[str]:
-    """Every column the `people` table has, from its CREATE and every ALTER in the schema source."""
     source = _schema().read_text(encoding="utf-8")
     columns: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
             continue
-        # A SQL comment inside the statement would otherwise run into the next column.
         text = " ".join(re.sub(r"--[^\n]*", "", node.value).split())
         if text.startswith("ALTER TABLE people ADD COLUMN "):
             columns.add(text.removeprefix("ALTER TABLE people ADD COLUMN ").split()[0])
@@ -88,7 +78,6 @@ def test_every_promoted_column_exists() -> None:
 
 
 def test_nothing_is_left_out_by_accident() -> None:
-    """Every name in the exception list is really a field."""
     declared = {one.key for one in fields_of(Subject.PERSON)}
     for key in _ELSEWHERE:
         assert key in declared, f"`{key}` is excused from needing a column and is not a field"

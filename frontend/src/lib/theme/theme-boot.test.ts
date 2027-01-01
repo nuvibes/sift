@@ -1,12 +1,3 @@
-/**
- * The boot script paints the first frame in the faces a person chose, even from an older copy.
- *
- * It runs before the module graph exists, so it cannot import the family-to-face table the store
- * reads, and a copy kept by hand is the copy that drifts. `scripts/write_theme_boot.js` writes the
- * table into it from `theme/carried-faces.json` on every `npm run fonts`; this holds the written
- * table to the file, and the script's answer to the store's.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,13 +26,11 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const styles = readFileSync(resolve(SRC, 'app.css'), 'utf8');
 const pageHtml = readFileSync(resolve(SRC, 'app.html'), 'utf8');
 
-/** A base's canvas colour, as the stylesheet names it. */
 const canvasOf = (base: string) =>
 	new RegExp(`^\\[data-base='${base}'\\] \\{[^}]*?--p-bg: ([^;]+);`, 'm').exec(styles)?.[1];
 
 const source = () => readFileSync(BOOT, 'utf8');
 
-/** The script, run as the browser runs it: a plain script against this document and storage. */
 const boot = () => new Function(source())();
 
 const stamped = () => ({
@@ -74,9 +63,6 @@ describe('the table written into the boot script', () => {
 });
 
 describe('the first frame', () => {
-	/* Every family in both roles and the older single `face`, each painted by the boot script and
-	   read by the store, which must agree: the store repaints a moment later, and any difference
-	   between the two is a flash. */
 	it.each([
 		[{ faceDisplay: 'grotesk', faceBody: 'grotesk' }, 'space-grotesk', 'inter'],
 		[{ faceDisplay: 'geist', faceBody: 'archivo' }, 'geist-mono', 'instrument-sans'],

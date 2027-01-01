@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The watermark models' download, once it ends: the sentence the Watermarks pane keeps after the
-   bar goes. */
-
 const asked = vi.hoisted(() => ({ status: vi.fn() }));
 vi.mock('$lib/api/client', () => ({
-	// The queue no longer lists the job: the run has ended, however it ended.
 	api: { get: vi.fn(async () => ({ jobs: [] })) },
 	ApiError: class extends Error {}
 }));

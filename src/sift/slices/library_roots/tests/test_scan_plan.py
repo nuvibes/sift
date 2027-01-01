@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A plan of a scan says what the scan would do, and writes nothing while it works it out.
-
-A scan moves folder rows before it decides anything about the files in them, so a plan that asked
-the rows the scan's questions without those moves would call every file in a renamed folder new
-and every old row gone. These hold the plan to the scan: the same disk, planned and then scanned,
-comes to the same folders moved, the same files read and the same files marked missing.
-"""
 
 from __future__ import annotations
 
@@ -32,12 +25,11 @@ _TABLES = ("folders", "asset_locations", "assets", "scan_rejections", "photo_set
 
 
 async def _state(database: Database) -> dict[str, list[tuple[object, ...]]]:
-    """Every row a scan could write, to prove a plan wrote none of them."""
     return {
         table: [
             tuple(row)
             # nosemgrep: sift-no-string-built-sql
-            for row in await database.fetch_all(f"SELECT * FROM {table} ORDER BY 1")  # noqa: S608 (a fixed list)
+            for row in await database.fetch_all(f"SELECT * FROM {table} ORDER BY 1")  # noqa: S608
         ]
         for table in _TABLES
     }
@@ -58,9 +50,6 @@ def _picture(path: Path, width: int) -> Path:
     return draw(path, f"testsrc2=size={width}x48:rate=1")
 
 
-# --- the moves, worked out without making them ----------------------------------------------------
-
-
 def test_a_folder_carried_along_under_its_parent_is_not_moved_again() -> None:
     moves, recorded = moved_folders._carried_out((("a", "x"), ("a/b", "x/b")), {"a", "a/b"})
 
@@ -69,7 +58,6 @@ def test_a_folder_carried_along_under_its_parent_is_not_moved_again() -> None:
 
 
 def test_a_move_onto_a_path_made_by_an_earlier_one_is_refused_as_the_store_refuses_it() -> None:
-    """`p` lands at `q/r`, which makes the chain `q` first, so `s/t` cannot then become `q`."""
     moves, recorded = moved_folders._carried_out((("p", "q/r"), ("s/t", "q")), {"p", "s", "s/t"})
 
     assert moves.pairs == (("p", "q/r"),)
@@ -85,9 +73,6 @@ def test_a_path_read_through_the_moves_comes_back_where_the_rows_hold_it() -> No
     assert moves.before("shooting/c.png") == "shooting/c.png"
 
 
-# --- the plan against the scan --------------------------------------------------------------------
-
-
 async def test_a_plan_writes_nothing_and_the_scan_then_does_what_it_said(
     context_for: Context,
     capabilities: SystemCapabilities,
@@ -98,11 +83,6 @@ async def test_a_plan_writes_nothing_and_the_scan_then_does_what_it_said(
     reindexer: RecordingReindexer,
     temp_db: Database,
 ) -> None:
-    """A renamed folder with a file changed and a file added in it, and a file deleted beside it.
-
-    Read without the moves, the four files that only moved would be four new files and the four
-    old rows four files gone; the plan says one new, one changed, one gone, and the scan agrees.
-    """
     for index, name in enumerate(("a", "b", "c", "d")):
         _picture(root_path / "holidays" / f"{name}.png", 64 + index * 8)
     _picture(root_path / "gone.png", 128)
@@ -151,8 +131,6 @@ async def test_a_plan_marks_missing_only_the_picture_taken_out_of_an_archive(
     reindexer: RecordingReindexer,
     tmp_path: Path,
 ) -> None:
-    """The take-in claims the pictures an archive's index lists, so the plan claims them too, and
-    the one picture no longer inside is the one file it would mark missing."""
     pictures = [_picture(tmp_path / "made" / f"{index}.png", 64 + index * 8) for index in range(3)]
     archive = root_path / "gallery.zip"
     with zipfile.ZipFile(archive, "w") as writing:
@@ -192,9 +170,6 @@ async def test_an_archive_that_cannot_be_read_claims_nothing_and_once_refused_is
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An archive whose index cannot be read is planned as the take-in treats it, claiming none of
-    its pictures, and the plan and the scan agree on what goes. A refused archive the same size and
-    age as when it was refused is not opened again by a plan, as the take-in does not open it."""
     pictures = [_picture(tmp_path / "made" / f"{index}.png", 64 + index * 8) for index in range(3)]
     archive = root_path / "gallery.zip"
     with zipfile.ZipFile(archive, "w") as writing:
@@ -258,8 +233,6 @@ async def test_a_plan_counts_every_file_and_names_only_the_first_and_a_new_folde
     service: LibraryService,
     reindexer: RecordingReindexer,
 ) -> None:
-    """The counts are whole and the lists stop at `first`. A file in a folder no row records yet is
-    seen by whoever may see the nearest recorded folder above it."""
     for index in range(3):
         _picture(root_path / f"{index}.png", 64 + index * 8)
     await _scan(context_for, root, settings, service, reindexer)
@@ -285,9 +258,6 @@ async def test_a_walk_that_did_not_list_the_library_plans_nothing_missing(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The folder answered and then its listing did not (a drive unplugged in between): a walk that
-    saw nothing is no evidence of what is gone, so nothing is planned missing, not even a file a
-    look at its own path would not find, and no folder moves."""
     _picture(root_path / "here.png", 64)
     await _scan(context_for, root, settings, service, reindexer)
     (root_path / "here.png").unlink()
@@ -311,9 +281,6 @@ async def test_a_folder_another_writer_lands_on_first_is_not_moved_and_is_said_i
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Between the plan and its moves something records a folder where a renamed one would land.
-    The move is not made, the scan goes on as it would without recognising the rename, and the
-    difference from the plan is logged rather than silent."""
     for index in range(3):
         _picture(root_path / "holidays" / f"{index}.png", 64 + index * 8)
     await _scan(context_for, root, settings, service, reindexer)
@@ -348,8 +315,6 @@ async def test_a_folder_made_in_sift_after_the_walk_listed_the_disk_keeps_its_ro
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The listing is older than the settling: a folder made in between is on the disk and in the
-    rows, and is not one that went."""
     _picture(root_path / "kept" / "0.png", 64)
     await _scan(context_for, root, settings, service, reindexer)
     top = await capabilities.library.root_folder(root.id)
@@ -370,8 +335,6 @@ async def test_a_folder_made_in_sift_after_the_walk_listed_the_disk_keeps_its_ro
 
 
 def test_a_folder_is_there_only_under_exactly_its_name(tmp_path: Path) -> None:
-    """A folder renamed in its letters' case alone still opens under the old name where names
-    ignore case, so the names are read from the listing."""
     (tmp_path / "Holidays" / "inner").mkdir(parents=True)
     (tmp_path / "a-file").write_bytes(b"x")
 

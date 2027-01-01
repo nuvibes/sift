@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The offer of a reload: taken, and forgotten for a page that starts over. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 const get = vi.hoisted(() => vi.fn());

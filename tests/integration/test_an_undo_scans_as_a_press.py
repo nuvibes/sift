@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Undo of copies removed from Sift scans their places as a press, in short writes."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ class _Queue:
 async def test_the_scan_is_asked_for_by_whoever_pressed_undo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # With Scan turned off a scan nobody asked for is refused, and the Undo stopped half done.
     monkeypatch.setattr(file_actions, "BROUGHT_BACK_PER_WRITE", 2)
     app, library, queue = FastAPI(), _Library(), _Queue()
     wiring.provide(app, library_roots.SERVICE, library)

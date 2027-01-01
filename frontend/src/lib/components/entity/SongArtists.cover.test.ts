@@ -1,4 +1,3 @@
-/* An artist pressed on a song: their name goes along, for the chip on the wall it opens. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { facetNameKnown, facetValueLabel } from '$lib/components/shell/facet-labels';

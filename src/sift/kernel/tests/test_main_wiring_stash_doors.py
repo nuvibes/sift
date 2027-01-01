@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The doors a Stash run writes through, as the composition root fills them in.
-
-A run brings another library's opinions, links and groupings across, and the rule every door keeps
-is the same: what is already here wins, so a run adds what is missing and never overwrites what
-somebody chose. Stand-ins answer for the features; what is under test is each door's decision.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +31,6 @@ ACTOR = Actor.sift("stash")
 
 
 class _Recorder:
-    """A feature's writer that records each call by name."""
-
     def __init__(self, **answers: Any) -> None:
         self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
         self._answers = answers
@@ -61,8 +53,6 @@ class _Recorder:
 
 
 class _Database:
-    """Answers each statement by its first word after FROM, with a row or nothing."""
-
     def __init__(self, rows: dict[str, dict[str, Any] | None]) -> None:
         self._rows = rows
 
@@ -78,9 +68,6 @@ def _parts(*pairs: tuple[Any, Any]) -> Any:
 
 def _access(viewer: object | None = SimpleNamespace(id="u1")) -> _Recorder:
     return _Recorder(load_viewer=viewer)
-
-
-# --- a moment kept as a Loop ------------------------------------------------------------------------
 
 
 async def test_a_moment_already_marked_or_on_a_file_that_is_gone_makes_no_loop() -> None:
@@ -117,9 +104,6 @@ async def test_a_moment_on_a_file_of_no_known_length_or_one_the_loops_refuse() -
     doors = _parts((loops.SERVICE, refusing), (wiring.CONTENT, content))
     assert not await doors.mark("a1", 4_000, 9_000, name=None, tag_ids=("t1",), created_by="u1")
     assert refusing.named("set_tag") == []
-
-
-# --- a heart and stars --------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -168,9 +152,6 @@ async def test_an_opinion_on_a_tag_for_somebody_no_longer_here_is_not_written() 
     assert tags.calls == []
 
 
-# --- a saved search -------------------------------------------------------------------------------
-
-
 async def test_a_search_is_kept_once_and_never_past_what_a_person_may_hold() -> None:
     kept = [SimpleNamespace(kind=ASSET_WALL, name="Beach days")]
     service = _Recorder(saved_searches=kept)
@@ -187,9 +168,6 @@ async def test_a_search_is_kept_once_and_never_past_what_a_person_may_hold() -> 
 
     nobody = _parts((wiring.ACCESS, _access(None)), (search.SERVICE, service))
     assert not await nobody.keep_search("gone", "Night", "night")
-
-
-# --- a stash-box id -------------------------------------------------------------------------------
 
 
 def _box(**fields: Any) -> Any:
@@ -255,9 +233,6 @@ async def test_a_files_stash_box_id_is_linked_through_the_scan_doors(
         )
         is Linked.NO_BOX
     )
-
-
-# --- groupings, pictures and a new library --------------------------------------------------------
 
 
 async def test_a_photo_set_or_collection_somebody_deleted_since_is_not_made_again() -> None:

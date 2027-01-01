@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every write that can reach the code deleting or moving files on disk asks for the password from
-outside, or is refused there, so a session taken away from home cannot empty the library. A route
-is found by what it is handed, not by its path, so a new one is held the day it is mounted."""
 
 from __future__ import annotations
 
@@ -28,10 +25,8 @@ from sift.testing.routes import leaf_routes
 
 pytestmark = pytest.mark.unit
 
-#: What deletes or moves a file on disk, as a route is handed it.
 REMOVERS = (Deleter, Organizer, DedupService, ExtraCopies)
 
-#: Writes handed one of those that never delete or move a file, and why.
 REACHES_NO_FILE: dict[tuple[str, str], str] = {
     ("POST", "/api/assets/delete/check"): "says what a delete would remove; removes nothing",
     ("POST", "/api/organize/rename/preview"): "says what a rename would be; renames nothing",
@@ -42,7 +37,6 @@ REACHES_NO_FILE: dict[tuple[str, str], str] = {
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The real application, for its route table only."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
@@ -62,7 +56,6 @@ def _returns(call: object) -> object:
 
 
 def _handed(dependant: Dependant) -> Iterator[object]:
-    """What a route is handed through its dependencies."""
     for one in dependant.dependencies:
         if one.call is not None:
             yield _returns(one.call)
@@ -70,7 +63,6 @@ def _handed(dependant: Dependant) -> Iterator[object]:
 
 
 def _fetched(endpoint: Callable[..., object]) -> Iterator[object]:
-    """What a route fetches for itself, by calling a function of its own module."""
     tree = ast.parse(textwrap.dedent(inspect.getsource(endpoint)))
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -93,8 +85,6 @@ def _removing_writes(app: FastAPI) -> set[tuple[str, str]]:
 
 def test_every_write_that_can_remove_or_move_a_file_asks_from_outside(app: FastAPI) -> None:
     removing = _removing_writes(app)
-    # The walk finds the routes it was written for, so a change in how they are handed their
-    # service cannot empty it.
     assert {
         ("DELETE", "/api/assets/{asset_id}"),
         ("DELETE", "/api/folders/{folder_id}"),

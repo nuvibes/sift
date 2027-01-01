@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Preparing a picture, reading a sentence, and getting both off the event loop.
-
-**The preparation IS the property the feature rests on.** A model fed pictures prepared the wrong
-way does not fail: it returns numbers, quickly, and ranks them confidently. It is ranking noise. So
-the square, the scaling and which output is read are all checked here rather than trusted.
-
-**The pooled output is taken by name.** Both models offer two, the wrong one is FIRST, and it is
-one row per patch rather than one per picture. Taking output zero produces a confident answer of
-entirely the wrong shape, and this is what stops it happening.
-
-**Everything crosses to a worker thread.** Running a model holds the interpreter for its whole
-duration, so a call made on the event loop stops the whole application for a tenth of a second per
-frame. Proved by watching the loop stay answerable while a description is in progress.
-"""
 
 from __future__ import annotations
 
@@ -59,9 +45,6 @@ def picture(value: int = 255) -> np.ndarray:
     return np.full((FRAME_SIZE, FRAME_SIZE, 3), value, dtype=np.uint8)
 
 
-# --- preparing a picture -----------------------------------------------------------------------
-
-
 def test_a_picture_becomes_a_batch_of_one_in_the_order_the_model_reads() -> None:
     prepared = picture_input(picture())
 
@@ -70,15 +53,12 @@ def test_a_picture_becomes_a_batch_of_one_in_the_order_the_model_reads() -> None
 
 
 def test_the_scaling_runs_from_minus_one_to_one() -> None:
-    """Not from zero to one. Half a step wrong in either direction is not an error, it is a slow
-    drift in the answers."""
     assert picture_input(picture(255))[0, 0, 0, 0] == pytest.approx(1.0)
     assert picture_input(picture(0))[0, 0, 0, 0] == pytest.approx(-1.0)
     assert picture_input(picture(128))[0, 0, 0, 0] == pytest.approx(0.00392, abs=1e-4)
 
 
 def test_a_picture_of_the_wrong_size_is_refused_rather_than_reshaped() -> None:
-    """Quietly resizing here would hide a decoder that stopped producing what it was asked for."""
     with pytest.raises(ValueError, match="224 by 224"):
         picture_input(np.zeros((10, 10, 3), dtype=np.uint8))
     with pytest.raises(ValueError, match="224 by 224"):
@@ -86,8 +66,6 @@ def test_a_picture_of_the_wrong_size_is_refused_rather_than_reshaped() -> None:
 
 
 def test_a_batch_is_prepared_to_the_bit_as_each_picture_is_by_the_published_steps() -> None:
-    """Prepared in place over the whole batch, every number is the one the published steps give
-    each picture on its own: a last-bit difference would be a different description."""
     frames = np.random.default_rng(5).integers(0, 256, (5, FRAME_SIZE, FRAME_SIZE, 3), np.uint8)
 
     def published(frame: np.ndarray) -> np.ndarray:
@@ -103,8 +81,6 @@ def test_a_batch_is_prepared_to_the_bit_as_each_picture_is_by_the_published_step
 
 
 def test_a_batch_step_answers_each_picture_to_the_bit_as_the_single_step_does() -> None:
-    """The batch's rows are scaled in the model's own numbers rather than through a list each:
-    the numbers that reach the index are the single step's, exactly."""
 
     def infer(weight: Any, blob: np.ndarray, outputs: Any = None) -> list[np.ndarray]:
         return [blob.reshape(len(blob), -1)[:, :768].copy()]
@@ -127,17 +103,10 @@ def test_numbers_are_scaled_to_unit_length_so_two_can_be_compared() -> None:
 
 
 def test_a_vector_of_nothing_comes_back_unchanged_rather_than_as_nonsense() -> None:
-    """It cannot come out of a real model, and dividing by its length is a division by zero. A
-    wrong answer is recoverable; a page of NaN is not readable at all."""
     assert to_unit_length(np.zeros(3)) == [0.0, 0.0, 0.0]
 
 
-# --- the models ----------------------------------------------------------------------------------
-
-
 class StubSession:
-    """Stands in for the inference runtime, which needs real model files and there are none."""
-
     def __init__(self, path: str, options: Any, providers: list[str], **kwargs: Any) -> None:
         self.path = path
         self.options = options
@@ -157,25 +126,18 @@ class StubSession:
             type("Output", (), {"name": "pooler_output"})(),
         ]
 
-    #: How long one call blocks for. Zero by default; the loop test sets it, because a model call
-    #: that returns instantly cannot show whether it was made on the event loop or off it.
     delay = 0.0
 
     def run(self, names: list[str], feed: dict[str, Any]) -> list[np.ndarray]:
         self.asked.append(names)
         if StubSession.delay:
-            # Synchronous on purpose. This is what a real model call is: compiled code holding the
-            # interpreter for its whole duration.
             time.sleep(StubSession.delay)
-        # Deliberately different shapes, so a test that read the wrong one could not pass.
         if names == ["pooler_output"]:
             return [np.array([[3.0, 4.0]], dtype=np.float32)]
         return [np.zeros((1, 196, 768), dtype=np.float32)]
 
 
 class StubVocabulary:
-    #: Every string the vocabulary was asked to read, in order. Class-level because the embedder
-    #: builds its own, so there is no instance here for a test to hold.
     handed: ClassVar[list[str]] = []
 
     def __init__(self, model_file: str) -> None:
@@ -191,7 +153,6 @@ class StubVocabulary:
 
 @pytest.fixture
 def installed(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every file of the standard set, on disk, with the digests the catalog expects."""
     StubVocabulary.handed = []
     import onnxruntime
 
@@ -241,15 +202,12 @@ def test_every_file_of_the_set_present_reads_as_installed(
 
 
 def test_a_fresh_embedder_has_nothing_broken_to_report(settings: Settings) -> None:
-    """The device's state is read off the runner, never assumed: nothing has died yet."""
     assert Embedder(settings, machine()).broken is None
 
 
 async def test_a_picture_is_described_from_the_pooled_output(
     settings: Settings, installed: None
 ) -> None:
-    """By name. The other output is first and is one row per patch, so taking output zero returns
-    a confident answer of entirely the wrong shape."""
     embedder = Embedder(settings, machine())
 
     described = await embedder.describe_pictures([picture()])
@@ -261,7 +219,6 @@ async def test_a_picture_is_described_from_the_pooled_output(
 async def test_each_picture_is_one_ask_of_the_step_and_nothing_is_prepared_here(
     settings: Settings, installed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The float input is built beside the model: this process sends the frame and runs nothing."""
     embedder = Embedder(settings, machine())
     runner: Any = embedder._runner
     asked: list[tuple[str, Any, dict[str, Any]]] = []
@@ -285,7 +242,6 @@ async def test_each_picture_is_one_ask_of_the_step_and_nothing_is_prepared_here(
 
 
 def test_a_batch_step_answers_each_picture_as_the_single_step_does() -> None:
-    """Row for row the same numbers, at unit length, in the order the pictures were stacked."""
 
     def infer(weight: Any, blob: np.ndarray, outputs: Any = None) -> list[np.ndarray]:
         assert weight.id == "standard.pictures"
@@ -304,8 +260,6 @@ def test_a_batch_step_answers_each_picture_as_the_single_step_does() -> None:
 
 
 class _Batching:
-    """A model process on `device` that records each ask and answers one row per picture."""
-
     def __init__(self, device: str) -> None:
         self.runs_on = device
         self.asked: list[tuple[str, int, str]] = []
@@ -314,7 +268,6 @@ class _Batching:
         return None
 
     def group_size(self, weight: Any) -> int:
-        """As before the benchmark has run."""
         return tuned.default(self.runs_on).rows
 
     def step(self, step: Any, picture: Any, params: dict[str, Any], **_: Any) -> dict[str, Any]:
@@ -338,9 +291,6 @@ class _Batching:
 async def test_pictures_go_in_groups_of_eight_on_a_card_only(
     settings: Settings, device: str, family: str, asks: list[tuple[str, int]]
 ) -> None:
-    """A group gains on either card (1.5 ms a picture at 8 against 3.4 on an RTX 5060 Ti, 2.3
-    against 5.0 on a 7800 XT); on the processor it gains nothing, and the int8 set's scales would
-    change with the group. Every picture's answer comes back in its own place."""
     embedder = Embedder(settings, machine(), family=family)
     runner = _Batching(device)
     embedder._runner = runner  # type: ignore[assignment]
@@ -355,7 +305,6 @@ async def test_pictures_go_in_groups_of_eight_on_a_card_only(
 async def test_pictures_of_several_files_described_together_go_in_one_run(
     settings: Settings,
 ) -> None:
-    """Files described side by side share the card's runs, and each gets its own numbers."""
     embedder = Embedder(settings, machine())
     runner = _Batching("nvidia")
     embedder._runner = runner  # type: ignore[assignment]
@@ -400,7 +349,6 @@ async def test_a_typed_query_is_described(settings: Settings, installed: None) -
 async def test_loading_the_word_model_ahead_is_the_load_a_query_uses(
     settings: Settings, installed: None
 ) -> None:
-    """Loaded through the same seam as a query's, so the query finds it and loads nothing."""
     embedder = Embedder(settings, machine())
     runner: Any = embedder._runner
 
@@ -415,8 +363,6 @@ async def test_loading_the_word_model_ahead_is_the_load_a_query_uses(
 def test_a_short_query_is_padded_to_the_length_the_model_reads(
     settings: Settings, installed: None
 ) -> None:
-    """The model has a fixed input length, and what fills a short one is the vocabulary's own
-    padding symbol, which the model was trained to expect in exactly that place."""
     embedder = Embedder(settings, machine())
 
     symbols = embedder._symbols("two words")
@@ -429,8 +375,6 @@ def test_a_short_query_is_padded_to_the_length_the_model_reads(
 def test_a_query_longer_than_the_model_reads_is_cut_rather_than_refused(
     settings: Settings, installed: None
 ) -> None:
-    """Somebody pasting a paragraph gets an answer about the beginning of it, which is better than
-    an error."""
     embedder = Embedder(settings, machine())
 
     symbols = embedder._symbols(" ".join(["word"] * 200))
@@ -441,13 +385,6 @@ def test_a_query_longer_than_the_model_reads_is_cut_rather_than_refused(
 def test_a_query_that_reaches_the_limit_still_ENDS_with_the_end_marker(
     settings: Settings, installed: None
 ) -> None:
-    """The cut is taken before the marker is added, so the one input long enough to need it is not
-    the one input that loses it.
-
-    Cutting after the marker (`[*encode(text), eos()][:MAX_SYMBOLS]`) drops it the moment the text
-    alone fills the length, and the model reads the last position, so the query it is handed ends
-    where the sentence happened to stop.
-    """
     embedder = Embedder(settings, machine())
 
     symbols = embedder._symbols(" ".join(["word"] * 200))
@@ -472,26 +409,12 @@ def test_a_query_that_reaches_the_limit_still_ENDS_with_the_end_marker(
 def test_a_typed_query_is_canonicalised_the_way_the_publisher_says(
     typed: str, prepared: str
 ) -> None:
-    """Lower case, punctuation out, runs of whitespace collapsed: what the model was trained on.
-
-    `tokenizer_config.json`, which ships beside the weights Sift pins by digest, carries
-    `do_lower_case: True`. A capitalised query does not merely rank differently: it collapses.
-    `Red Sports Car` can share NONE of its top twelve with `red sports car`, and unrelated
-    capitalised queries share most of their top twelve with each other: the words stop saying
-    anything.
-    """
     assert canonical(typed) == prepared
 
 
 def test_the_vocabulary_is_handed_the_canonical_text_and_not_what_was_typed(
     settings: Settings, installed: None
 ) -> None:
-    """The property that matters, asserted where it takes effect rather than on the helper.
-
-    `canonical` being right is not the same as its being CALLED, and a search box is not the place
-    for it either: this is a fact about what the model reads, so every caller has to pass through
-    it whether it knows the rule or not.
-    """
     embedder = Embedder(settings, machine())
 
     embedder._symbols("A Woman At The Beach!")
@@ -563,7 +486,6 @@ def test_a_vocabulary_that_raises_or_kills_its_process_leaves_the_server_answeri
     body: str,
     why: str,
 ) -> None:
-    """Read in a real model process, with a vocabulary library that fails as it loads."""
     from sift.kernel.ml import child as ml_child
     from sift.kernel.ml.runtime import DeviceUnavailable
     from sift.kernel.tests.test_child import CRASH, a_library
@@ -597,19 +519,10 @@ def test_the_device_and_the_set_are_readable_so_a_change_can_be_noticed(
 async def test_describing_a_picture_leaves_the_event_loop_answerable(
     settings: Settings, installed: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A call that holds the event loop shows up as a frozen screen rather than as anything a
-    check reports, and a model call is the likeliest one to do it.
-
-    The model here **really blocks**, for a fifth of a second, in the same synchronous way a real
-    one does. Something else on the loop counts how often it gets a turn during that. Made on the
-    loop, the count would be zero and this test would fail; made off it, the loop keeps running the
-    whole time.
-    """
     monkeypatch.setattr(StubSession, "delay", 0.05)
     embedder = Embedder(settings, machine())
 
     async def count_turns_during(work: Awaitable[object]) -> int:
-        """How many turns something else on the loop gets while `work` runs."""
         turns = 0
 
         async def heartbeat() -> None:
@@ -625,16 +538,7 @@ async def test_describing_a_picture_leaves_the_event_loop_answerable(
             beating.cancel()
         return turns
 
-    # What this machine's clock can deliver over the same stretch with nothing blocking at all.
-    #
-    # MEASURED RATHER THAN ASSUMED: a fixed count would be a number about a machine and not about
-    # the code. `asyncio.sleep(0.001)` really is a millisecond on Linux and is about fifteen on
-    # Windows, whose timer does not go finer, so the same correct behaviour counts two hundred-odd
-    # turns on one and a dozen on the other.
     baseline = await count_turns_during(asyncio.sleep(0.2))
     ticks = await count_turns_during(embedder.describe_pictures([picture() for _ in range(4)]))
 
-    # Four calls of 50 ms each is 200 ms of blocked thread. A loop that was free the whole time gets
-    # as many turns as an idle one; a held one gets none. Half is the line between the two, and it is
-    # nowhere near either: made on the loop this is zero.
     assert ticks >= baseline // 2, f"{ticks} turns against {baseline} with nothing blocking"

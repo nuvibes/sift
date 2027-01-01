@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The sharing endpoints, every one an admin route, reads included."""
 
 from __future__ import annotations
 
@@ -130,10 +129,8 @@ async def grant_sources(
     sources = await access.grant_sources(object_type, object_id)
     kept = await _carried(database, object_type, object_id, "restricted")
 
-    # Which of them decided the answer, asked of the resolver rather than a second copy of it.
     standing: dict[str, Effect] = {}
     for subject_user_id in {source.subject_user_id for source in sources}:
-        # `load_viewer` has no answer for a guest whose sign-in is off, and what is set still stands.
         subject = await access.grantee(subject_user_id)
         reaching = [one.effect for one in sources if one.subject_user_id == subject_user_id]
         reaches = subject is not None and await _reaches(
@@ -162,7 +159,6 @@ async def grant_sources(
 async def _carried(
     database: Database, object_type: ObjectType, object_id: str | None, held: str
 ) -> dict[str, CarriedResponse]:
-    """By User: the place a file left, where its own restrict or hide is one Sift kept."""
     if object_type is not ObjectType.ITEM or object_id is None:
         return {}
     return {
@@ -270,8 +266,6 @@ async def _reaches(
     object_id: str | None,
     reaching: list[Effect],
 ) -> bool:
-    """Whether this user can actually see the thing, asked of the resolver. A thing that is not a
-    file or a folder is decided by the grants `reaching` it, a Site's networks' among them."""
     if object_type is ObjectType.ITEM and object_id is not None:
         return await access.can_view(subject, object_id)
     if object_type is ObjectType.FOLDER and object_id is not None:
@@ -334,7 +328,6 @@ async def _started(
     *,
     back: bool,
 ) -> SelectionGrantStarted:
-    """Every file of a selection Sift keeps, handed to a task."""
     asked = {"subject_user_id": body.subject_user_id, "effect": body.effect.value, "back": back}
     return SelectionGrantStarted(job_id=await actions.start(admin, selection, SHARE, asked))
 
@@ -346,7 +339,6 @@ async def _of_many(
     *,
     back: bool,
 ) -> Pressed:
-    """A press on some things as a task's row says it: one is named, several are not."""
     thing = await service.task_name_of(*things[0]) if len(things) == 1 else None
     return Pressed(body.effect, back, a_guest(body.subject_user_id), thing)
 

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No row on Activity says an exception's class name or one of Sift's ids.
-
-A failure is stored under its class's name, which is what somebody chasing the fault needs. Every
-exception Sift defines is stored here as the queue stores it and read through each function a row's
-words come from, so a new one is held the day it is written.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-import sift.main  # noqa: F401 (imported so every feature's exceptions exist)
+import sift.main  # noqa: F401
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobHeld
 from sift.kernel.jobs.failure_words import in_one_line, in_plain_words, tools_words
@@ -47,10 +41,9 @@ def test_a_row_says_neither_its_class_nor_an_id(kind: type[BaseException]) -> No
     an_id = new_id()
     words = f"row {an_id} was refused by the {'x' * 40}"
     error = kind.__new__(kind, words)
-    if isinstance(error, HTTPException):  # its words are made from a status and a detail
+    if isinstance(error, HTTPException):
         HTTPException.__init__(error, 409, words)
     if written_for_a_person(error):
-        # A sentence is shown as written; what may stand in one is held where it is raised, below.
         assert in_one_line(stored(error)) == str(error)
         return
     for said in (stored(error), f"{stored(error)}\n  {stored(error)}"):
@@ -66,7 +59,6 @@ def _names_shown_as_written() -> set[str]:
 
 
 def _ids_in(node: ast.AST) -> list[str]:
-    """The ids an f-string anywhere under this node puts into words."""
     found = []
     for part in ast.walk(node):
         if isinstance(part, ast.FormattedValue):

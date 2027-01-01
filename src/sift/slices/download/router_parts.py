@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dependencies every download route module shares."""
 
 from __future__ import annotations
 
@@ -24,12 +23,10 @@ def _service(request: Request) -> DownloadService:
 
 
 def _egress(request: Request) -> EgressRouter:
-    """The router the download job uses, so a listing request goes out the way downloads do."""
     return part_of(request, EGRESS)
 
 
 async def _policy(request: Request) -> RunPolicy:
-    """What the tools are told, read live: a listing request is paced as a download would be."""
     return await read_policy(part_of(request, SETTINGS_HUB).get_app)
 
 

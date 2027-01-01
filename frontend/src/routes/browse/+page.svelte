@@ -1,10 +1,5 @@
 <script lang="ts">
-	/* WHY NO HOVER: the one hover rule here dresses the SHARED button, whose motion is its own: it
-	   transitions its background over --dur-instant for every tone. What this file changes is which
-	   shade the step lands on, not whether there is a step, and a second transition written here
-	   would be one rule kept in two files. */
-	/* Browse: the whole library, newest first. Everything that makes a grid a grid lives in the
-	 * component (see `$lib/components/AssetGrid`). */
+	/* WHY NO HOVER: the one hover rule here dresses the SHARED button, whose motion is its own: it transitions its background over --dur-instant for every tone. */
 	import { onMount, untrack } from 'svelte';
 	import { ANCHOR } from '$lib/grid/anchor';
 	import { bareWord, cleared, emptyFolderSays, filteredBy, questionIn } from './question';
@@ -50,35 +45,25 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
-	/* The explorer, as a MODE of this screen rather than a sheet over it. */
 	const EXPLORER = 'folders';
-
-	/* Everything in the address EXCEPT where in the results we are. */
 
 	const query = $derived(questionIn(page.url.searchParams, [EXPLORER]));
 
 	const exploring = $derived(page.url.searchParams.get(EXPLORER));
-	/** Where the explorer is: a folder's id, or null for the top of the library. */
 	const openFolder = $derived(exploring === null || exploring === '1' ? null : exploring);
 
-	/* The folders directly inside the open one, as the explorer found them. */
 	let insideThisOne = $state<string[]>([]);
 
-	/* What the wall is asked for: the files in THIS folder. */
 	const inFolder = $derived<Record<string, string>>(
 		openFolder === null ? {} : directContents({ ...query, in: openFolder })
 	);
 
-	/** The explorer, so the toolbar's New-folder button can ask it for one. */
 	let explorer = $state<FolderExplorer | null>(null);
 
-	/** How the folders are drawn. The control is on the toolbar; see `folderTools`. */
 	let view = $state<FolderView>('list');
 
-	/** Which order they are in. The control is the bar's own, published below. */
 	let folderSort = $state<string>(FOLDERS_DEFAULT_SORT);
 
-	/* WHAT THE TOP OF THE TREE OFFERS THE BAR ABOVE IT. */
 	const mine = Symbol('folder-view');
 
 	$effect(() => {
@@ -95,24 +80,15 @@
 
 	$effect(() => () => screenBar.release(mine));
 
-	/* How many folders are on screen at the top of the tree. */
 	let folderCount = $state<number | undefined>(undefined);
 
-	/* THE ONE THING TO DO ON AN EMPTY LIBRARY THAT HAS FOLDERS IN IT. */
 	const library = new Library();
 	let scanning = $state(false);
-	/* The task a first read is, on Tasks. */
 	const SCAN_TASK = 'scan';
 
-	/* AND THE ONE THING TO DO ON A LIBRARY WITH NO FOLDERS AT ALL: add one. */
 	const grants = new Grants();
 	const picker = new Picker();
 
-	/* ONCE, ON MOUNT, not in an `$effect`. `load` reads the roots and the folders it is about to
-	 * write. */
-	/* Whether faces are recognized, for the first read's one recommendation: a scan with the
-	 * face models downloaded and the switch on finds the people as it reads, and turning it on
-	 * later means a second pass over every file. */
 	const FACES_KEY = 'faces.enabled';
 	let facesOn = $state<boolean | null>(null);
 
@@ -121,13 +97,9 @@
 			const every = (await fetchSettings()).flatMap((section) => section.settings ?? []);
 			const found = every.find((one) => one.key === FACES_KEY);
 			if (found && typeof found.value === 'boolean') facesOn = found.value;
-		} catch {
-			// No recommendation rather than a wrong one.
-		}
+		} catch {}
 	}
 
-	/* The first look around is for a library with no folder yet; only this page has asked. Its first
-	   step hangs over the models offer, so it waits until that is off the screen. */
 	let modelsSettled = $state(false);
 	$effect(() => {
 		if (modelsSettled && isNewLibrary(library)) void guide.offer('tour.first_run');
@@ -136,17 +108,11 @@
 	onMount(() => {
 		void library.load();
 		if (session.isAdmin) void readFaces();
-		/* Not `grants.load()`: the offer reads only whether the machine's own dialog exists,
-		   which is no request at all, and asking a guest's browser for the grants is a refusal
-		   in the log on every visit. */
 	});
-	/* Read again when a setting moves, so the recommendation goes the moment faces are turned on. */
 	whenChanged(settingChanges, () => {
 		if (session.isAdmin) void readFaces();
 	});
 
-	/* The first read of a library is the Scan task's own press: Run now, or Run during quiet
-	 * hours. */
 	async function scanEverything(at: At) {
 		if (scanning) return;
 		scanning = true;
@@ -160,8 +126,6 @@
 	function explore(folderId: string | null) {
 		const address = new URL(page.url.href);
 		address.searchParams.set(EXPLORER, folderId ?? '1');
-		/* The position in the OLD folder's listing goes with it, but ONLY when the scope really
-		 * changed. */
 		if (folderId !== openFolder) address.searchParams.delete(ANCHOR);
 		void goto(`${address.pathname}${address.search}`, { reset: false });
 	}
@@ -172,7 +136,6 @@
 		void goto(`${address.pathname}${address.search}`, { reset: false });
 	}
 
-	/* The trail above the title, as far as the rows on screen can say. */
 	let trail = $state<{ id: string; name: string }[]>([]);
 	const crumbs = $derived<Crumb[]>([
 		{ label: 'Your folders', href: `${page.url.pathname}?${EXPLORER}=1` },
@@ -182,7 +145,6 @@
 		}))
 	]);
 
-	/* The strip belongs on the unfiltered library and nowhere else. */
 	const typedWords = $derived((query.q ?? '').trim());
 	const filters = $derived(filteredBy(query));
 	const filtered = $derived(typedWords !== '' || filters);
@@ -191,18 +153,9 @@
 		return kept ? `/browse?${kept}` : '/browse';
 	});
 
-	/* WHETHER THE LIBRARY HAS NEVER BEEN READ, which is not "this page came back empty". */
 	const unread = $derived(!filtered && library.roots.length > 0);
-	/* The first folder on a device never measured is held until the benchmark it queued has
-	   settled: nothing of it is read yet, so the wall says the server's sentence for that wait
-	   (`toasts-benchmark.svelte.ts`) and offers no Scan now under it. */
 	const held = $derived(unread ? benchmarkRun.held : null);
-	/* On a phone, where the scan stands while its folders have given no file: one waiting or going is
-	   said, and offers no second. */
 	let nothingFound = $state(false);
-	/* An empty wall says how the folders stand, so it hears them change in another tab: when it
-	   empties, and on each bell while it is empty. A wall with files says nothing of them, and an
-	   import's bells ask nothing here. */
 	const readFolders = () =>
 		session.isAdmin && nothingFound && !library.loading ? library.load() : undefined;
 	$effect(() => {
@@ -218,34 +171,23 @@
 	const scan = $derived(
 		asksOfScan ? scanSays(recordOf(taskList.row(SCAN_TASK), imports.tasks)) : null
 	);
-	/* The press waits for the answer, so a second scan is never offered in the moment before it. */
 	const scanUnread = $derived(
 		asksOfScan &&
 			(taskList.view === null || (imports.tasks === null && !imports.problem)) &&
 			!taskList.failed
 	);
-	/* No folders at all, on an account that could add one. See `AddFolder` above. */
 	const folderless = $derived(
 		!filtered && library.canManage && library.roots.length === 0 && !library.hiddenLeftOut
 	);
 
-	/* A plain word answers with the things it NAMES as well as with the files it appears in, and
-	 * that answer goes in the slot the strip occupies. */
 	const word = $derived(bareWord(query));
 	const bare = $derived(word !== '');
-
-	/* The folder browser, opened from a control beside the title. */
 </script>
 
 <svelte:head><title>Browse</title></svelte:head>
 
 {#if exploring !== null}
 	{#if openFolder === null}
-		<!-- THE TOP OF THE TREE HOLDS FOLDERS AND NOTHING ELSE. -->
-		<!--
-			`fillBody`, for the same reason the wall below sets it: the ground here is a place you can
-			ACT on.
-		-->
 		<PageFrame fillBody {crumbs}>
 			{#snippet header()}
 				<PageHeader
@@ -268,7 +210,6 @@
 			/>
 		</PageFrame>
 	{:else}
-		<!-- INSIDE A FOLDER: THE SAME WALL, SCOPED TO IT, not a different screen. -->
 		<AssetGrid
 			query={inFolder}
 			icon="browse"
@@ -293,8 +234,6 @@
 		</AssetGrid>
 	{/if}
 
-	<!-- Declared once and handed to both branches. Two copies of a header's controls is exactly how
-	     the two halves of a screen come to offer slightly different ones. -->
 	{#snippet backToTiles()}
 		<Tooltip label="Back to tiles">
 			<Button
@@ -310,10 +249,6 @@
 	{/snippet}
 
 	{#snippet folderGround()}
-		<!--
-			What right-clicking the empty space of the WALL offers, which is the same two verbs the
-			empty space of the folder band offers, because it is the same place.
-		-->
 		<FolderGround
 			onnew={() => explorer?.newFolder()}
 			onproperties={() => explorer?.showProperties()}
@@ -323,9 +258,7 @@
 
 	{#snippet folderTools()}
 		{#if session.isAdmin}
-			<!-- The same verb the band's background menu carries. -->
 			<Tooltip label="Create folder">
-				<!-- Outlined at rest and FILLED under the pointer, in the folder yellow. -->
 				<Button
 					tone="ghost"
 					class="new-folder"
@@ -335,10 +268,6 @@
 				/>
 			</Tooltip>
 		{/if}
-		<!--
-			How the FOLDERS are drawn, on the toolbar with the wall's own controls rather than on a bar
-			of its own above the band.
-		-->
 		<div class="views" role="group" aria-label="How to show the folders">
 			<Tooltip label="Show folders as a list">
 				<Button
@@ -370,12 +299,8 @@
 		</div>
 	{/snippet}
 {:else}
-	<!-- Mounted by the page and not inside AddFolder, which goes the moment the first folder lands:
-	     that moment is when this proposes where downloads go. -->
 	<DownloadFolderOffer {library} />
 
-	<!-- The first thing a new install's admin sees: every model in one press. Only while the library
-	     has no folder yet, or while a press runs; put off, it lives in Settings > Performance. -->
 	{#if !library.loading}
 		<ModelsOffer
 			placed="browse"
@@ -384,7 +309,6 @@
 		/>
 	{/if}
 
-	<!-- On a phone on its side it scrolls with the wall, which it would leave no height. -->
 	{#snippet named()}<EntityBand {word} />{/snippet}
 	{#if filtered && bare && !phoneWidth.sideways}{@render named()}{/if}
 
@@ -414,16 +338,10 @@
 						: undefined}
 	>
 		{#snippet notice()}
-			<!-- "Your September is ready" for a week after a recap is made, in the header's status
-			     place, the one slot for a passing fact, never a second bar above the wall. -->
 			<RecapLine />
 		{/snippet}
 		{#snippet beside()}
 			<Tooltip label="Show folders">
-				<!--
-					FILLED, like every other folder in the app: the disk picker in Settings, the rows
-					in the explorer this opens, the folder on a tile.
-				-->
 				<Button
 					tone="ghost"
 					class="folders"
@@ -437,9 +355,7 @@
 	</AssetGrid>
 {/if}
 
-<!-- A TOP-LEVEL snippet, handed over as a prop. -->
 {#snippet clearSearch()}
-	<!-- Clears what its words name; the order and the rest of the address stay. -->
 	<Button onclick={() => void goto(clearedTo)}>{clearWallSays(typedWords, filters)}</Button>
 {/snippet}
 
@@ -450,7 +366,6 @@
 {/snippet}
 
 {#snippet benchmarkWait()}
-	<!-- The held folder's wait: the benchmark's progress, and Skip. -->
 	<PerformanceHeld />
 {/snippet}
 
@@ -482,10 +397,6 @@
 					Settings > Tasks and Activity
 				</SettingLink>.
 			</p>
-			<!--
-				The switch first, linked where it is turned on: Import tasks, whose Identify page the link
-				opens on the switch, and which the Faces pane only points at.
-			-->
 			{#if facesOn === false}
 				<p class="scan-note">
 					To find the People in your files, turn on Use facial recognition in
@@ -499,8 +410,6 @@
 {/snippet}
 
 <style>
-	/* Pointing at New folder fills its glyph and turns it the warm folder yellow, the one colour
-	   in the application that means "folder", so the verb says what it is about to make. */
 	:global(.btn.new-folder:hover:not(:disabled)) {
 		color: var(--sift-folder);
 	}
@@ -509,7 +418,6 @@
 		font-variation-settings: 'FILL' 1;
 	}
 
-	/* The empty library's one call to action, centred under the sentence it answers. */
 	.scan-now {
 		display: flex;
 		flex-direction: column;
@@ -526,21 +434,15 @@
 		text-align: center;
 	}
 
-	/* The three folder-view buttons as one control, the way the bar's own groups are spaced. */
 	.views {
 		display: flex;
 		gap: var(--space-1);
 	}
 
-	/* The warm folder yellow the disk picker in Settings uses, so a folder is the same colour
-	   wherever one is drawn, and so this reads as a folder rather than as another grey tool. */
-	/* The warm folder yellow, which is the whole reason this rule survives: everything else
-	   about the control (the box, the corner, the hover, the focus ring) is the shared button's. */
 	:global(.btn.folders) {
 		color: var(--sift-folder);
 	}
 
-	/* The ground steps and the COLOUR does not. */
 	:global(.btn.folders:hover:not(:disabled)) {
 		background: var(--sift-surface-3);
 		color: var(--sift-folder);

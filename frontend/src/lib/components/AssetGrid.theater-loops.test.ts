@@ -1,7 +1,3 @@
-/*
- * Open in Theater on the Loops wall: the picked Loops are handed, each its own, where the files
- * they are cut from would have been one file twice.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -18,7 +14,6 @@ vi.mock('$lib/api/client', () => ({
 		get: vi.fn(async (path: string) => {
 			if (path === '/assets' || path === '/loops') {
 				const mark = path === '/loops';
-				/* Two Loops of one video, then one of another: on this wall a row is not a file. */
 				const rows = [
 					{ id: mark ? 'm0' : 'a0', asset_id: 'a0', start_ms: 0, end_ms: 4000 },
 					{ id: mark ? 'm1' : 'a1', asset_id: 'a0', start_ms: 5000, end_ms: 9000 },
@@ -139,8 +134,6 @@ function pick(...places: number[]): void {
 	}
 }
 
-/* Open in Theater is behind the arrow beside the bar's Play (`VerbButtons`), which opens on
-   pointerdown. */
 async function pressOpenInTheater(): Promise<void> {
 	const door = document.querySelector('.bar [aria-label="More ways to play"]');
 	if (!(door instanceof HTMLButtonElement)) throw new Error('Play has no arrow');
@@ -181,7 +174,6 @@ describe('Open in Theater', () => {
 		expect(hand).toHaveBeenCalledTimes(1);
 		expect(hand).toHaveBeenCalledWith(handedLoops(['m1', 'm0']));
 		expect(navigation.goto).toHaveBeenCalledWith('/theater');
-		// The bar leaves on a transition, so it is the tiles that say the pick was let go.
 		expect(host.querySelectorAll('.picked'), 'the selection was not let go').toHaveLength(0);
 	});
 

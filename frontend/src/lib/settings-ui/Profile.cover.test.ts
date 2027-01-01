@@ -1,6 +1,3 @@
-/* Profile's forms sent: a password, a PIN and a username that were taken, and what is said beside
- * which box when one was not. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -22,7 +19,6 @@ vi.mock('$lib/api/client', async (original) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 vi.mock('$lib/shell/sign-out', () => ({ signOut: mocks.signOut }));
-/* The groups with their own reads and their own test files, stood in for here. */
 vi.mock('./SignInCodes.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -39,7 +35,6 @@ const VIEWER = {
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-/* What the server says of the account now. */
 let pinSet: boolean;
 let username: string;
 
@@ -48,21 +43,18 @@ async function settle() {
 	flushSync();
 }
 
-/** One group of the pane, by the address its heading carries. */
 function group(id: string): HTMLElement {
 	const found = document.getElementById(id)?.closest<HTMLElement>('.group');
 	if (!found) throw new Error(`no group ${id}`);
 	return found;
 }
 
-/** The form in one group. */
 function form(id: string): HTMLFormElement {
 	const found = group(id).querySelector('form');
 	if (!found) throw new Error(`no form in ${id}`);
 	return found;
 }
 
-/** The box a label names, inside one form. */
 function box(id: string, label: string): HTMLInputElement {
 	const named = [...form(id).querySelectorAll('label')].find(
 		(one) => one.textContent?.trim() === label
@@ -86,7 +78,6 @@ async function save(id: string) {
 	await settle();
 }
 
-/** What is said under one box, announced as it appears. */
 const under = (id: string, label: string) =>
 	box(id, label).closest('.field-row')?.querySelector('[role="alert"]')?.textContent ?? null;
 

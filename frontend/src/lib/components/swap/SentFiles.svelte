@@ -1,9 +1,5 @@
 <script lang="ts">
-	/*
-	 * Files a guest was sent in earlier swaps, each with its picture, its name as a link and the
-	 * day it was sent: a first few, then more by a press, read a page at a time.
-	 * NOT ON THE GALLERY: it reads this library's own record of what was sent.
-	 */
+	/* NOT ON THE GALLERY: it reads this library's own record of what was sent. */
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import { ShowMore } from '$lib/components/common';
 	import { whenText } from '$lib/components/common/history';
@@ -14,11 +10,8 @@
 	import { REQUEST_WORDS, type SentBefore } from '$lib/swap/requests';
 
 	interface Props {
-		/** How many there are in all. */
 		total: number;
-		/** The page of them from `offset` on. */
 		read: (offset: number) => Promise<{ items: SentBefore[]; total: number }>;
-		/** The time the list was read, in seconds. */
 		now: number;
 	}
 

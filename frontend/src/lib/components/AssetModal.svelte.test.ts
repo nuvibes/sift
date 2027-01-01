@@ -1,10 +1,3 @@
-/*
- * Leaving the file panel is one step back, however many times the veil is pressed.
- *
- * Leaving is a step back in history and the panel stays drawn until that step lands, so every press
- * on the veil before then would be another step: a double click would close the panel AND leave the
- * screen it was opened over.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -77,8 +70,6 @@ describe('leaving the file panel', () => {
 	});
 
 	it('can still be left when the step back lands on another file', () => {
-		/* A file opened from inside the panel is a history entry of its own, so Back from it lands
-		   on the first file's panel, which has to close in its turn. */
 		const { props, onclose, veil } = open('file-two');
 
 		veil.click();

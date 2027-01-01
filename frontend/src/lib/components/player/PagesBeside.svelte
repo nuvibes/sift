@@ -18,7 +18,6 @@
 
 	interface Props {
 		pages: Pages;
-		/** The picture on the stage is up, so its neighbours may be asked for without queueing first. */
 		up: boolean;
 	}
 
@@ -38,7 +37,6 @@
 </div>
 
 <style>
-	/* Over the picture and what is said in its place, under the controls. */
 	.pages {
 		position: absolute;
 		inset: 0;

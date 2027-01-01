@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""When work may start: a task's When at the queue, the press that is never held, and the clock.
-
-Each rule here is one the Tasks model promises out loud, so each is held by a test that fails if it
-stops being true:
-
-* work nobody pressed for a task set to "In quiet hours" is not handed out while the range is shut,
-  and stops being handed out when it closes;
-* a press is never refused by a switch and never held by the range, and the pages and tasks it hands
-  out in its own family are the press too;
-* a press of "Run during quiet hours" waits for the range whatever the task is set to;
-* a timed task's next run is placed by one scheduler, moved by a change and taken back by
-  "Only when you press Run now";
-* a declared task's run writes its own line in the history, which is what its row reads.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 
-import sift.main  # noqa: F401 (every schema, the history's among them, is registered by it)
+import sift.main  # noqa: F401
 from sift.kernel import settings_registry
 from sift.kernel.db import Database
 from sift.kernel.jobs import (
@@ -54,8 +40,6 @@ def _noop(job_type: str) -> str:
 
 
 class Hold:
-    """Quiet hours as the queue asks them, set by the test."""
-
     def __init__(self) -> None:
         self.open = False
         self.types: frozenset[str] = frozenset({"quiet_work"})
@@ -77,9 +61,6 @@ async def _claim(queue: JobQueue) -> str | None:
     queue.forget_quiet_hours()
     job = await queue.claim(WORKER)
     return None if job is None else job.type
-
-
-# --- quiet hours at the claim --------------------------------------------------------------------
 
 
 async def test_work_nobody_pressed_waits_for_quiet_hours_and_pauses_when_they_close(
@@ -119,7 +100,6 @@ async def test_a_press_at_quiet_hours_waits_whatever_its_task_says(
 async def test_a_press_collapsing_onto_held_work_runs_it_now(
     held_queue: tuple[JobQueue, Hold],
 ) -> None:
-    """A press that collapses onto a row waiting for eleven at night must not wait with it."""
     queue, _hold = held_queue
     _noop("quiet_work")
     waiting = await queue.enqueue("quiet_work", {"folder": "a"}, dedupe=True)
@@ -131,8 +111,6 @@ async def test_a_press_collapsing_onto_held_work_runs_it_now(
 async def test_a_press_for_quiet_hours_puts_off_to_them_a_run_that_waits_for_changes(
     held_queue: tuple[JobQueue, Hold],
 ) -> None:
-    """The pass an import asked for waits a minute for the last file. A press of Run during quiet
-    hours, it said it had started, and ran in the minute; and a file more does not move it back."""
     queue, hold = held_queue
     _noop("any_work")
     waiting = await queue.enqueue_when_settled("any_work")
@@ -172,9 +150,6 @@ async def test_held_work_asks_for_none_of_the_machine(held_queue: tuple[JobQueue
     )
 
 
-# --- a press is never refused by a switch ---------------------------------------------------------
-
-
 async def test_a_switch_refuses_work_nobody_pressed_and_never_a_press(job_queue: JobQueue) -> None:
     _noop("walk")
 
@@ -209,9 +184,6 @@ async def test_a_pressed_pass_hands_its_press_to_its_own_family_only(job_queue: 
     assert (await job_queue.get(handed["other"])).timing is None  # type: ignore[union-attr]
 
 
-# --- the scheduler -----------------------------------------------------------------------------
-
-
 @pytest.fixture
 def task_registry() -> Iterator[None]:
     kept_tasks = dict(schedules._REGISTRY)
@@ -227,8 +199,6 @@ def task_registry() -> Iterator[None]:
 
 
 class Values:
-    """The settings a scheduler reads, held by the test."""
-
     def __init__(self) -> None:
         self.stored: dict[str, object] = {}
 
@@ -320,9 +290,6 @@ async def test_a_run_settling_places_the_next_from_when_it_ended(
 async def test_a_run_canceled_before_it_started_places_the_next_from_now_not_from_the_last_run(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A waiting run taken back never ran, so the next one is counted from the moment it was
-    taken back, not from the last run that finished: counted from that, a daily task whose
-    waiting run was cancelled an hour before it was due would be placed an hour from now."""
     _noop("tidy_up")
     task = _tidy()
     register_schedule(task)
@@ -338,9 +305,6 @@ async def test_a_run_canceled_before_it_started_places_the_next_from_now_not_fro
 
     waiting = await queue.list(job_type="tidy_up", state=JobState.QUEUED)
     assert [one.run_after for one in waiting.jobs] == [int(fake_clock.now()) + DAY]
-
-
-# --- the history line a task's run writes ---------------------------------------------------------
 
 
 async def test_a_declared_tasks_run_writes_its_line_in_the_history(job_queue: JobQueue) -> None:
@@ -369,8 +333,6 @@ async def test_a_declared_tasks_run_writes_its_line_in_the_history(job_queue: Jo
 async def test_upkeep_that_did_nothing_writes_no_line_and_one_that_did_writes_its_sentence(
     job_queue: JobQueue,
 ) -> None:
-    """A task declared to record only what it did: a run on its schedule that left no note is not
-    in History; one that left a note is, and so is one that failed."""
     _noop("tidy_up")
     job_queue.record_runs_of("tidy_up", task_id="tidy", title="Tidy up", only_what_it_did=True)
 
@@ -431,8 +393,6 @@ async def _waiting_at(queue: JobQueue, job_type: str) -> list[int | None]:
 async def test_a_task_that_is_not_there_or_not_timed_is_never_placed(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """Only a timed task has a clock: an id nobody declared, and a task that waits for work, are
-    answered with no moment and put nothing in the queue."""
     _noop("walk_up")
     register_schedule(_tidy("walk", "walk_up", every=None))
     queue, clock = await _scheduler(temp_db, fake_clock)
@@ -445,8 +405,6 @@ async def test_a_task_that_is_not_there_or_not_timed_is_never_placed(
 async def test_two_waiting_runs_of_one_schedule_are_put_back_to_one(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """However it happened (an older version, two boots racing), two of one schedule waiting is
-    one too many, and a reschedule leaves exactly one, at the moment worked out now."""
     _noop("tidy_up")
     register_schedule(_tidy())
     queue, clock = await _scheduler(temp_db, fake_clock)
@@ -463,8 +421,6 @@ async def test_two_waiting_runs_of_one_schedule_are_put_back_to_one(
 async def test_a_waiting_run_is_moved_to_the_moment_worked_out_now(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """Placed from the old answer, a waiting run would run once more at the old time: moving it is
-    what makes a change take effect on the next run rather than the one after."""
     _noop("tidy_up")
     register_schedule(_tidy())
     queue, clock = await _scheduler(temp_db, fake_clock)
@@ -480,8 +436,6 @@ async def test_a_waiting_run_is_moved_to_the_moment_worked_out_now(
 async def test_a_press_waiting_is_the_next_run_and_nothing_is_placed_beside_it(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """Somebody pressed Run now and it has not started: the run after it is placed once it has
-    settled, from when it ended, rather than queued behind it now."""
     _noop("tidy_up")
     register_schedule(_tidy())
     queue, clock = await _scheduler(temp_db, fake_clock)
@@ -496,9 +450,6 @@ async def test_a_press_waiting_is_the_next_run_and_nothing_is_placed_beside_it(
 async def test_a_press_running_is_the_run_and_nothing_is_placed_beside_it_until_it_settles(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A backup set to run on a schedule while a pressed one is running queues no second one
-    behind it, due immediately: a press under way counts, not only a press WAITING. A run under way
-    is the run; the next is placed when it settles, from when it ended."""
     _noop("tidy_up")
     register_schedule(_tidy())
     queue, clock = await _scheduler(temp_db, fake_clock)
@@ -537,8 +488,6 @@ async def test_a_change_to_a_setting_moves_only_the_tasks_that_read_it(
 async def test_at_boot_one_task_that_cannot_be_placed_does_not_stop_the_others(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A setting that fails to read is one task unscheduled and a line in the log, never every
-    other task unscheduled with it."""
     _noop("tidy_up")
     _noop("sweep_up")
 
@@ -573,9 +522,6 @@ async def test_a_job_that_is_gone_or_belongs_to_no_timed_task_places_nothing_whe
 async def test_with_no_since_the_next_run_is_counted_from_the_last_run_that_finished(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """The queue's own record of the task's runs is where the clock starts from when nobody says:
-    a daily task that last finished an hour ago runs again twenty-three hours from now, whatever
-    is running now."""
     _noop("tidy_up")
     task = _tidy()
     register_schedule(task)
@@ -586,7 +532,6 @@ async def test_with_no_since_the_next_run_is_counted_from_the_last_run_that_fini
     await queue.complete(job.id, WORKER)
     finished = int(fake_clock.now())
     fake_clock.advance(3600)
-    # And a press running now: a run still going is not the last one that ran.
     await queue.enqueue("tidy_up", {}, requested_by="someone")
     assert await queue.claim(WORKER) is not None
 
@@ -596,8 +541,6 @@ async def test_with_no_since_the_next_run_is_counted_from_the_last_run_that_fini
 async def test_a_slice_reaches_the_installed_scheduler_and_nothing_when_none_is(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A route that saves a schedule of its own says "that moved" through the one the composition
-    root installed; a process that never installed one schedules nothing."""
     from sift.kernel.jobs import clock as clock_module
 
     _noop("tidy_up")
@@ -618,8 +561,6 @@ async def test_a_slice_reaches_the_installed_scheduler_and_nothing_when_none_is(
 
 
 async def test_a_run_somebody_pressed_is_written_as_theirs(job_queue: JobQueue) -> None:
-    """A press by an account that still exists is that person's act on the record; the line says
-    who ran it rather than that Sift did."""
     from sift.kernel.access import Role
     from sift.testing.fixtures import create_user
 
@@ -641,7 +582,6 @@ async def test_a_run_somebody_pressed_is_written_as_theirs(job_queue: JobQueue) 
 
 
 async def test_a_pressed_run_is_not_called_automatic(job_queue: JobQueue) -> None:
-    """A task named for running by itself has another name for a run a person pressed."""
     from sift.kernel.access import Role
     from sift.testing.fixtures import create_user
 
@@ -668,20 +608,15 @@ async def test_a_pressed_run_is_not_called_automatic(job_queue: JobQueue) -> Non
     ]
 
 
-# --- a press never moves the schedule --------------------------------------------------------------
-
-#: Midnight UTC, 15 November 2023, the day the tests below start on (the suite's zone is UTC).
 _DAY_ONE = 1_700_006_400
 _HOUR = 3600
 
 
 def _at_three() -> ScheduledTask:
-    """A daily task at three in the afternoon, the shape of a backup on a schedule."""
     return _tidy(at=lambda _values: "15:00")
 
 
 async def _ran(queue: JobQueue, fake_clock: FakeClock, *, by: str | None, minutes: int = 5) -> None:
-    """One run of the task, pressed by `by` or started by the schedule (its waiting row)."""
     if by is not None:
         await queue.enqueue("tidy_up", {}, requested_by=by)
     job = await queue.claim(WORKER)
@@ -707,9 +642,6 @@ async def _the_schedule_ran_at_three_on_day_one(
 async def test_a_press_before_the_time_of_day_never_moves_the_next_run(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """ "Every day at 3 PM" means 3 PM. A press eleven hours before it, then a setting change, then
-    a boot: the next run is today's at each step. Counted from the press, the change and the boot
-    would put it off to tomorrow's."""
     queue, clock = await _the_schedule_ran_at_three_on_day_one(temp_db, fake_clock)
     today_at_three = _DAY_ONE + DAY + 15 * _HOUR
     fake_clock.advance(today_at_three - 11 * _HOUR - fake_clock.now())
@@ -728,8 +660,6 @@ async def test_a_press_before_the_time_of_day_never_moves_the_next_run(
 async def test_a_press_settling_with_nothing_waiting_places_the_schedules_own_next_run(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """With the waiting row gone (taken back, or never placed), the press settling places the next
-    run from the schedule's own last run, not from the press."""
     queue, _clock = await _the_schedule_ran_at_three_on_day_one(temp_db, fake_clock)
     today_at_three = _DAY_ONE + DAY + 15 * _HOUR
     await queue.withdraw_waiting("tidy_up")
@@ -743,8 +673,6 @@ async def test_a_press_settling_with_nothing_waiting_places_the_schedules_own_ne
 async def test_a_press_after_the_run_fell_due_is_the_catch_up(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A schedule that is behind runs immediately; a press made since it fell due was that run, so the
-    schedule goes on from the press rather than running a second one straight after it."""
     queue, clock = await _the_schedule_ran_at_three_on_day_one(temp_db, fake_clock)
     await queue.withdraw_waiting("tidy_up")
     fake_clock.advance(_DAY_ONE + 3 * DAY + 10 * _HOUR - fake_clock.now())
@@ -756,8 +684,6 @@ async def test_a_press_after_the_run_fell_due_is_the_catch_up(
 async def test_a_press_before_the_run_fell_due_is_not_the_catch_up(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """A press made before the schedule's run fell due was not that run: the schedule, behind,
-    runs immediately."""
     queue, clock = await _the_schedule_ran_at_three_on_day_one(temp_db, fake_clock)
     await queue.withdraw_waiting("tidy_up")
     fake_clock.advance(_DAY_ONE + 20 * _HOUR - fake_clock.now())
@@ -770,8 +696,6 @@ async def test_a_press_before_the_run_fell_due_is_not_the_catch_up(
 async def test_the_prune_keeps_the_schedules_last_run_behind_a_newer_press(
     temp_db: Database, task_registry: None, fake_clock: FakeClock
 ) -> None:
-    """The scheduler counts from the schedule's own last run, so the prune keeps it for as long as
-    it is that run, a newer press beside it; an older run of the schedule goes."""
     _noop("tidy_up")
     queue, _clock = await _scheduler(temp_db, fake_clock)
     await queue.enqueue("tidy_up", {})
@@ -796,13 +720,9 @@ async def test_who_started_a_run_is_one_of_three_answers(job_queue: JobQueue) ->
         await job_queue.last_finished_runs(["tidy_up"], started_by="somebody")
 
 
-# --- the second quiet hours open ----------------------------------------------------------------
-
-
 async def _opening_in(
     temp_db: Database, fake_clock: FakeClock, seconds: int, *types: str
 ) -> JobQueue:
-    """A queue whose quiet hours open so many seconds from now."""
     await temp_db.initialize_schema()
     queue = JobQueue(temp_db, clock=fake_clock.now)
     opens_at = int(fake_clock.now()) + seconds
@@ -818,8 +738,6 @@ async def _opening_in(
 async def test_work_due_as_quiet_hours_open_is_claimed_in_that_second(
     temp_db: Database, fake_clock: FakeClock
 ) -> None:
-    """The answer of a second before said closed; kept past the opening, the idle worker that woke
-    for this row finds nothing and sleeps its longest wait."""
     queue = await _opening_in(temp_db, fake_clock, 1, "sweep")
     due = int(fake_clock.now()) + 1
     await queue.enqueue("sweep", run_after=due, require_handler=False)
@@ -832,7 +750,6 @@ async def test_work_due_as_quiet_hours_open_is_claimed_in_that_second(
 async def test_an_idle_worker_waits_no_longer_than_until_quiet_hours_open(
     temp_db: Database, fake_clock: FakeClock
 ) -> None:
-    """For work held to them with no moment of its own, which nothing else says is due."""
     queue = await _opening_in(temp_db, fake_clock, 40, "sweep")
     await queue.enqueue("sweep", require_handler=False)
     assert await queue.claim("a worker") is None

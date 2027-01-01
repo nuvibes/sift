@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-#
-# Derived from cyberdrop-dl (GPL-3.0): the endpoints and page selectors below were followed from its
-# crawlers. See the package header and NOTICE.
-"""The per-site extractors: each `extract_*` takes `(url, session, ctx)`, returns files found."""
 
 from __future__ import annotations
 
@@ -34,26 +30,18 @@ from sift.slices.download.sources.sites.common import (
 )
 from sift.slices.download.sources.tuning import QUALITY_COMPATIBLE
 
-# Coomer/Kemono gate their JSON behind a quirky header: a plain `Accept: application/json` gets a 403
-# telling the client to use `text/css`. The body is still JSON, read via json.loads.
 _COOMER_ACCEPT = "text/css"
 
 _JPG5_DATA_SRC_RE = re.compile(r'data-src="([^"]+)"')
 
-#: The most a page read or API answer may take, whole; the timeout setting applies inside it.
 _PAGE_CEILING = 30.0
 _API_CEILING = 15.0
-#: Room inside a ceiling for the wait between requests, which is spent inside the request's own
-#: budget (the session paces as a request starts). The setting's own maximum, so the longest wait
-#: somebody can choose never eats a read's time.
 _PACE_ROOM = PACE_MS_MAX / 1000
 
-#: The most of a page or API answer read: far past any real one, short of filling memory.
 MAX_ANSWER_BYTES = 8 * 1024 * 1024
 
 
 async def _text(answer: aiohttp.ClientResponse) -> str:
-    """An answer's body as text, read no further than `MAX_ANSWER_BYTES`."""
     body = await read_capped(answer.content, MAX_ANSWER_BYTES)
     try:
         return body.decode(answer.charset or "utf-8", "replace")
@@ -62,7 +50,6 @@ async def _text(answer: aiohttp.ClientResponse) -> str:
 
 
 def _within(session: aiohttp.ClientSession, ceiling: float) -> aiohttp.ClientTimeout:
-    """A read's time budget: its own ceiling, with the session's connection timeout inside it."""
     stuck = session.timeout.sock_read
     if stuck is None:
         return aiohttp.ClientTimeout(total=ceiling)
@@ -74,49 +61,35 @@ def _within(session: aiohttp.ClientSession, ceiling: float) -> aiohttp.ClientTim
 _PIXELDRAIN_FILE = "https://pixeldrain.com/api/file/{item_id}"
 _PIXELDRAIN_LIST = "https://pixeldrain.com/api/list/{item_id}"
 _PIXELDRAIN_INFO = "https://pixeldrain.com/api/file/{item_id}/info"
-# Cyberdrop's API entrypoint for every cyberdrop domain (.cr/.me/.to), as cyberdrop-dl uses it.
 _CYBERDROP_API = "https://api.cyberdrop.cr/api"
 _GOFILE_API = "https://api.gofile.io"
 _GOFILE_LANG = "en-US"
-# A public constant from GoFile's own JavaScript (not a secret), and the 4-hour window the site-token
-# hash is keyed to. Both are cyberdrop-dl's values.
-_GOFILE_SALT = "g4f8fd9f12h14g"  # a public site constant, not a credential
+_GOFILE_SALT = "g4f8fd9f12h14g"
 _GOFILE_TOKEN_BUCKET_SEC = 14400
 _TURBOVID_PRIMARY = "https://turbovid.cr"
 _CYBERFILE_BASE = "https://cyberfile.me"
-# A CDN video URL embedded as a plain string in a PMVHaven Nuxt data array, and a broad HTML fallback.
 _PMV_VIDEO_RE = re.compile(
     r'^https?://[^\s"\'<>]+\.(?:mp4|m3u8|webm|mov|mkv)(?:\?[^\s"\'<>]*)?$', re.IGNORECASE
 )
 _PMV_FALLBACK_RE = re.compile(
     r'https?://[^\s"\'<>\[\]]+\.(?:mp4|m3u8|webm|mov)(?:\?[^\s"\'<>\[\]]*)?', re.IGNORECASE
 )
-# HQporner: a video page embeds a player page whose `<source>` tags are the quality ladder,
-# inside a JavaScript string, so their quotes arrive escaped.
 _HQPORNER_VIDEO_PATH_RE = re.compile(r"^/hdporn/\d+[^/]*\.html$")
-# The same player address the page's "alternative player" buttons pass to the site's own AJAX; read
-# when the iframe itself is missing.
 _HQPORNER_PLAYER_PARAM_RE = re.compile(r"""(?:alt|native)player\.php\?i=(//[^'"&\s]+)""")
 _HQPORNER_SOURCE_RE = re.compile(
     r"""<source\s+src=\\?["']([^"'\\]+)\\?["']\s+title=\\?["']([^"'\\]*)""", re.IGNORECASE
 )
 _HQPORNER_LABEL_HEIGHT_RE = re.compile(r"(\d{3,4})p")
 _HQPORNER_FILE_HEIGHT_RE = re.compile(r"/(\d{3,4})\.\w+$")
-# A cyberfile page calls showFileInformation(<id>); the id feeds a file_details AJAX whose HTML
-# carries an openUrl('...download_token=...') the download button fires.
 _CYBERFILE_FILEID_RE = re.compile(r"showFileInformation\((\d+)\)")
 _CYBERFILE_DL_RE = re.compile(r"""openUrl\(['"](https://[^'"]+?download_token=[^'"]+?)['"]\)""")
-# Bunkr hosts to retry a page against when one is DNS- or DDoS-blocked; the download/sign APIs; and the
-# headers those APIs gate on.
 _BUNKR_PAGE_HOSTS = ("bunkr.cr", "bunkr.site", "bunkr.ph")
 _BUNKR_DL_ENDPOINT = "https://dl.bunkr.cr/api/_001_v2"
 _BUNKR_SIGN_ENDPOINT = "https://glb-apisign.cdn.cr/sign"
 _BUNKR_API_HEADERS = {"Referer": "https://dl.bunkr.cr/", "Origin": "https://dl.bunkr.cr"}
-# `var name = "value";` (quoted or a bare expr) inside a file page's script.
 _BUNKR_JS_VAR_RE = re.compile(
     r"""var\s+(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^;]+);""", re.DOTALL
 )
-# window.albumFiles is a JS object literal (unquoted keys); fold the known keys into valid JSON.
 _BUNKR_FILE_FIELDS = (
     "id",
     "name",
@@ -132,8 +105,6 @@ _BUNKR_FILE_FIELDS = (
 
 
 def _attr(tag: Any, name: str) -> str | None:
-    """One BeautifulSoup attribute as a single string. An attribute can be a str, a list (multi-valued
-    like `class`), or absent, so this normalises to the first string or None."""
     value = tag.get(name)
     if isinstance(value, str):
         return value
@@ -143,7 +114,6 @@ def _attr(tag: Any, name: str) -> str | None:
 
 
 def _soup(html: str) -> BeautifulSoup:
-    # Imported here: the parser and its encoding detection are needed only once a page is read.
     from bs4 import BeautifulSoup
 
     return BeautifulSoup(html, "html.parser")
@@ -152,7 +122,6 @@ def _soup(html: str) -> BeautifulSoup:
 async def extract_pixeldrain(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A Pixeldrain file (`/u/<id>`) or list (`/l/<id>`), each named as uploaded, its ID kept."""
     segments = [segment for segment in urlsplit(url).path.split("/") if segment]
     if len(segments) < 2:
         return []
@@ -186,8 +155,6 @@ async def extract_pixeldrain(
 
 
 async def _pixeldrain_name(session: aiohttp.ClientSession, item_id: str) -> str | None:
-    """The name a Pixeldrain file was uploaded under, from its info. None on any failure at all:
-    the file downloads either way, and only its name falls back to the ID."""
     try:
         async with session.get(
             _PIXELDRAIN_INFO.format(item_id=item_id), timeout=_within(session, _API_CEILING)
@@ -201,7 +168,6 @@ async def _pixeldrain_name(session: aiohttp.ClientSession, item_id: str) -> str 
 
 
 def _name_in(entry: object) -> str | None:
-    """The `name` field of a Pixeldrain file entry, or None where it has none."""
     name = entry.get("name") if isinstance(entry, dict) else None
     return name if isinstance(name, str) and name.strip() else None
 
@@ -209,8 +175,6 @@ def _name_in(entry: object) -> str | None:
 async def extract_fapello(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A Fapello post page carries its media as plain `<img>`/`<video><source>` tags in the content
-    block; read their `src`."""
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
@@ -226,9 +190,6 @@ async def extract_fapello(
 async def extract_cyberdrop(
     url: str, session: aiohttp.ClientSession, ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A Cyberdrop file (`/f/` or `/e/`) resolves through the API in two steps: `file/info` for the
-    real name, then `file/auth` for the signed CDN address. An album (`/a/`) lists its files from the
-    page and resolves each the same way."""
     segments = [segment for segment in urlsplit(url).path.split("/") if segment]
     if len(segments) >= 2 and segments[0] in ("f", "e"):
         return await _cyberdrop_file(segments[1], session)
@@ -242,7 +203,7 @@ async def _cyberdrop_file(file_id: str, session: aiohttp.ClientSession) -> list[
     async with session.get(
         f"{_CYBERDROP_API}/file/info/{file_id}", timeout=_within(session, _API_CEILING)
     ) as r:
-        if r.ok:  # the name is best-effort; a miss leaves the filename to the hash rule
+        if r.ok:
             info = json.loads(await _text(r))
             if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"]:
                 name = info["name"]
@@ -274,8 +235,6 @@ async def _cyberdrop_album(
 async def extract_xbunkr(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """An XBunkr media host address is already direct. An album page lists its files as `a.image`
-    anchors whose `href` is the direct address."""
     if source_host(url).split(".")[0].startswith("media"):
         return [ExtractedFile(url)]
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
@@ -291,8 +250,6 @@ async def extract_xbunkr(
 
 
 def _jpg5_encrypted_blobs(soup: BeautifulSoup) -> list[str]:
-    """The obfuscated media blobs a JPG5 image page exposes: the download button's `href` first (the
-    canonical one), then every lazy image's `data-src`."""
     blobs: list[str] = []
     button = soup.select_one("a.btn-download")
     if button is not None:
@@ -309,8 +266,6 @@ def _jpg5_encrypted_blobs(soup: BeautifulSoup) -> list[str]:
 async def extract_jpg5(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A JPG5 image page hides the real address as base64+hex+XOR. Read it from the obfuscated script
-    if present, else from the download button / lazy image blobs, else from a plain image `src`."""
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []
@@ -335,9 +290,6 @@ async def extract_jpg5(
 
 
 def gofile_web_token(user_agent: str, api_token: str, *, now: float | None = None) -> str:
-    """GoFile's `X-Website-Token`: `sha256(ua::lang::token::bucket::salt)`, where the bucket is a
-    4-hour window. The user agent must be the one the contents request sends, or GoFile rejects it.
-    `now` is injectable so the value is tested without the clock."""
     moment = now if now is not None else time.time()
     bucket = int(moment // _GOFILE_TOKEN_BUCKET_SEC)
     raw = f"{user_agent}::{_GOFILE_LANG}::{api_token}::{bucket}::{_GOFILE_SALT}"
@@ -345,7 +297,6 @@ def gofile_web_token(user_agent: str, api_token: str, *, now: float | None = Non
 
 
 def _gofile_content_id(url: str) -> str | None:
-    """`gofile.io/d/<id>` or `gofile.io/<id>` -> the content id (a folder or a file)."""
     segments = [segment for segment in urlsplit(url).path.strip("/").split("/") if segment]
     if not segments:
         return None
@@ -353,15 +304,13 @@ def _gofile_content_id(url: str) -> str | None:
 
 
 def gofile_files(node: Any, cookie: str) -> list[ExtractedFile]:
-    """Every downloadable file under a GoFile content node: one file, or a folder whose `children`
-    are walked. Each file's CDN link needs the guest `accountToken` cookie, so it rides the item."""
     found: list[ExtractedFile] = []
     if not isinstance(node, dict):
         return found
     if node.get("type") == "file":
         link = node.get("link")
         if (not link or link == "overloaded") and isinstance(node.get("directLink"), str):
-            link = node["directLink"]  # the overloaded-node fallback
+            link = node["directLink"]
         if isinstance(link, str) and link:
             name = node.get("name")
             found.append(
@@ -378,8 +327,6 @@ def gofile_files(node: Any, cookie: str) -> list[ExtractedFile]:
 async def extract_gofile(
     url: str, session: aiohttp.ClientSession, ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """Resolve a GoFile folder or file: mint a guest token, compute the site-token from it, read the
-    contents API, then hand back each file's CDN link with the guest cookie it needs on the fetch."""
     content_id = _gofile_content_id(url)
     if not content_id:
         return []
@@ -406,9 +353,6 @@ async def extract_gofile(
             "page": "1",
         }
     )
-    # This request carries the account token. The API answers directly, so redirects are not
-    # followed: a redirect would send the Authorization header on to wherever it pointed, and the
-    # only reason to accept one from an API that does not use them is to have it lead somewhere else.
     async with session.get(
         f"{_GOFILE_API}/contents/{content_id}?{params}",
         headers=headers,
@@ -429,8 +373,6 @@ def _bunkr_meta_title(soup: BeautifulSoup) -> str | None:
 
 
 def _bunkr_js_vars(soup: BeautifulSoup) -> dict[str, str]:
-    """The `var jsCDN = "..."` block on a file page -> `{name: value}`, quotes stripped and escaped
-    slashes fixed. Empty when the page carries no such script (then the download API is used)."""
     for script in soup.find_all("script"):
         text = script.string or ""
         if "var jsCDN" in text:
@@ -444,8 +386,6 @@ def _bunkr_js_vars(soup: BeautifulSoup) -> dict[str, str]:
 async def _bunkr_fetch_page(
     session: aiohttp.ClientSession, url: str, *, advanced: bool = False
 ) -> BeautifulSoup | None:
-    """GET a Bunkr page, retrying across mirror hosts when one is blocked. `advanced` asks an album
-    page to inline its `window.albumFiles`."""
     parsed = urlsplit(url)
     primary = parsed.hostname or _BUNKR_PAGE_HOSTS[0]
     query = "?advanced=1" if advanced else (f"?{parsed.query}" if parsed.query else "")
@@ -461,7 +401,6 @@ async def _bunkr_fetch_page(
 
 
 async def _bunkr_sign(session: aiohttp.ClientSession, path: str) -> tuple[str, int] | None:
-    """Sign a CDN media path -> `(token, ex)` the download URL must carry."""
     try:
         async with session.get(
             f"{_BUNKR_SIGN_ENDPOINT}?{urlencode({'path': path})}",
@@ -480,8 +419,6 @@ async def _bunkr_sign(session: aiohttp.ClientSession, path: str) -> tuple[str, i
 async def _bunkr_api_download(
     session: aiohttp.ClientSession, file_id: str
 ) -> tuple[str, str | None] | None:
-    """The `_001_v2` download API: `{id}` -> `(cdn_url, original_filename)`, used when a file page
-    shows only a download button (no `jsCDN` var)."""
     try:
         async with session.post(
             _BUNKR_DL_ENDPOINT,
@@ -505,9 +442,6 @@ async def _bunkr_api_download(
 async def _bunkr_finalize(
     session: aiohttp.ClientSession, src: str, name: str | None, page: str
 ) -> list[ExtractedFile]:
-    """Sign a resolved CDN url and emit it as a named file, or nothing when signing fails (a
-    deleted or expired file). A signature lasts about two hours and a large album takes longer
-    than that to fetch, so each file keeps the `page` it was signed from, to be signed again."""
     base = src.split("?", 1)[0]
     signed = await _bunkr_sign(session, urlsplit(base).path)
     if signed is None:
@@ -519,8 +453,6 @@ async def _bunkr_finalize(
 
 
 async def _bunkr_file(url: str, session: aiohttp.ClientSession) -> list[ExtractedFile]:
-    """Resolve a single Bunkr file page to a signed CDN url, from the page's `jsCDN` var, or the
-    download API when only a download button is present."""
     soup = await _bunkr_fetch_page(session, url)
     if soup is None or "Server under maintenance" in soup.get_text():
         return []
@@ -537,8 +469,7 @@ async def _bunkr_file(url: str, session: aiohttp.ClientSession) -> list[Extracte
 
 
 def _bunkr_album_files(soup: BeautifulSoup) -> list[dict[str, Any]]:
-    """Parse the inline `window.albumFiles = [...]` JS array into dicts (unquoted keys folded to
-    JSON, cyberdrop-dl's translation)."""
+    # quirk: Bunkr's album page lists its files as a JavaScript array with unquoted keys, which is not JSON
     text = ""
     for script in soup.find_all("script"):
         body = script.string or ""
@@ -562,7 +493,6 @@ def _bunkr_album_files(soup: BeautifulSoup) -> list[dict[str, Any]]:
 async def _bunkr_album(
     url: str, session: aiohttp.ClientSession, report: Report = nowhere
 ) -> list[ExtractedFile]:
-    """An album's files from `window.albumFiles`, each signed by its file page, counted."""
     soup = await _bunkr_fetch_page(session, url, advanced=True)
     if soup is None:
         return []
@@ -573,8 +503,6 @@ async def _bunkr_album(
         if isinstance(entry.get("slug"), str) and entry.get("slug")
     ]
     found: list[ExtractedFile] = []
-    # Said before the first file rather than after it, so an album that is slow from the very start
-    # has a total on screen while it is still on its first request.
     report(Progress(done_files=0, total_files=len(entries)))
     for done, slug in enumerate(entries, start=1):
         found.extend(await _bunkr_file(f"{origin}/f/{slug}", session))
@@ -585,23 +513,20 @@ async def _bunkr_album(
 async def extract_bunkr(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """Resolve a Bunkr file, album, or internal download link to signed CDN addresses."""
     parsed = urlsplit(url)
     host = (parsed.hostname or "").lower()
     segments = [segment for segment in parsed.path.split("/") if segment]
     if not segments:
         return []
     scheme = parsed.scheme or "https"
-    # An internal download link (get./dl. host, /file/<id>) goes straight to the download API.
     if segments[0] == "file" and len(segments) >= 2 and (host.startswith(("get.", "dl."))):
         got = await _bunkr_api_download(session, segments[1])
         return await _bunkr_finalize(session, *got, url) if got else []
     if segments[0] == "a" and len(segments) >= 2:
         return await _bunkr_album(url, session, _ctx.report)
-    # File pages: /f/<slug>; /v /d /i are stream/redirect aliases of the same file.
     if segments[0] in ("f", "v", "d", "i") and len(segments) >= 2:
         return await _bunkr_file(f"{scheme}://{host}/f/{segments[-1]}", session)
-    if len(segments) == 1:  # a bare /<slug> stream redirect
+    if len(segments) == 1:
         return await _bunkr_file(f"{scheme}://{host}/f/{segments[0]}", session)
     return []
 
@@ -609,9 +534,7 @@ async def extract_bunkr(
 def _coomer_file(
     file_info: Any, fallback_base: str, servers: dict[str, str]
 ) -> ExtractedFile | None:
-    """Build a Coomer/Kemono CDN address + name from a file entry: `<server>/data<path>?f=<name>`. The
-    per-file server is null in the current API, so the real node comes from the `servers` registry;
-    when neither has it the main domain is used, which 302-redirects to a node."""
+    # quirk: Coomer's API gives a null server for each file, and its main domain redirects to the real one
     if not isinstance(file_info, dict):
         return None
     path = file_info.get("path")
@@ -625,8 +548,6 @@ def _coomer_file(
 
 
 def _coomer_server_registry(data: dict[str, Any]) -> dict[str, str]:
-    """Map each media `path` to its CDN `server` from the response's top-level preview/attachment/
-    video lists: the only place the current API carries the real per-path node."""
     servers: dict[str, str] = {}
     for key in ("previews", "attachments", "videos"):
         for item in data.get(key) or []:
@@ -639,8 +560,6 @@ def _coomer_server_registry(data: dict[str, Any]) -> dict[str, str]:
 
 
 def parse_coomer_post(post_data: Any, fallback_base: str) -> list[ExtractedFile]:
-    """Map a Coomer/Kemono post response to its file and attachments. Handles the current wrapped
-    shape (`{"post": {...}, "previews": [...]}`) and the legacy flat post-or-list shape."""
     if isinstance(post_data, dict) and "post" in post_data:
         servers = _coomer_server_registry(post_data)
         posts = [post_data.get("post")]
@@ -667,11 +586,9 @@ async def _coomer_like(
     cookie_domain: str,
     passthrough: tuple[str, ...],
 ) -> list[ExtractedFile]:
-    """The shared Coomer/Kemono flow: a direct CDN link passes through; a post URL is read from the
-    API (with the saved `session` cookie when one exists: an authed post needs it)."""
     parsed = urlsplit(url)
     if any(segment in parsed.path for segment in passthrough):
-        return [ExtractedFile(url)]  # already a direct CDN link
+        return [ExtractedFile(url)]
     segments = parsed.path.strip("/").split("/")
     if len(segments) < 5 or segments[-2] != "post":
         return []
@@ -681,8 +598,6 @@ async def _coomer_like(
     if session_cookie:
         headers["Cookie"] = f"session={session_cookie}"
     api_url = f"{api_base}/api/v1/{service}/user/{user_id}/post/{post_id}"
-    # When a saved login is present this request carries its session cookie. The API answers
-    # directly, so redirects are not followed: a redirect would carry the cookie on to another host.
     async with session.get(
         api_url, headers=headers, timeout=_within(session, _API_CEILING), allow_redirects=False
     ) as r:
@@ -719,8 +634,6 @@ async def extract_kemono(
 
 
 def find_pmvhaven_video(html: str) -> str | None:
-    """The CDN video URL on a PMVHaven page: the Nuxt data array first (URLs appear as plain strings),
-    then a broad HTML regex (the longest match, best quality) as a fallback."""
     soup = _soup(html)
     nuxt = soup.find("script", id="__NUXT_DATA__")
     if nuxt is not None:
@@ -737,8 +650,6 @@ def find_pmvhaven_video(html: str) -> str | None:
 
 
 def without_site_name(title: str, site: str) -> str:
-    """`title` less a closing " - <site>" (any case) that a page adds to its own. Read from the
-    end in steps: a pattern led by a run of spaces takes time squared in a long one."""
     text = title.rstrip()
     if text[-len(site) :].lower() != site.lower():
         return title
@@ -747,7 +658,6 @@ def without_site_name(title: str, site: str) -> str:
 
 
 def pmvhaven_title(html: str) -> str | None:
-    """The video's title from its page, less the Site's name: its stored file name is not one."""
     soup = _soup(html)
     title = soup.title.get_text(strip=True) if soup.title is not None else ""
     return without_site_name(title, "PMVHaven") or None
@@ -756,8 +666,6 @@ def pmvhaven_title(html: str) -> str | None:
 async def extract_pmvhaven(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A PMVHaven `/video/` page carries its CDN address in the Nuxt data; read it from the page,
-    and the video's title from the same page as the file's name (`pmvhaven_title`)."""
     if "/video/" not in urlsplit(url).path:
         return []
     headers = {"Referer": "https://pmvhaven.com/", "Accept-Language": "en-US,en;q=0.9"}
@@ -769,14 +677,11 @@ async def extract_pmvhaven(
     if not video:
         return []
     title = pmvhaven_title(html)
-    # The extension rides on the name, as HQporner's does, so a title with a dot in it is not cut
-    # at that dot when the name is turned into a file name.
     extension = PurePosixPath(urlsplit(video).path).suffix
     return [ExtractedFile(video, filename=f"{title}{extension}" if title else None, title=title)]
 
 
 def hqporner_player(html: str, page_url: str) -> str | None:
-    """The player page a HQporner video page embeds, as an absolute http(s) address, or None."""
     soup = _soup(html)
     frame = soup.select_one("#playerWrapper iframe[src]")
     src = _attr(frame, "src") if frame is not None else None
@@ -790,7 +695,6 @@ def hqporner_player(html: str, page_url: str) -> str | None:
 
 
 def hqporner_title(html: str) -> str | None:
-    """The video's name from its page: the `<title>` less the site's suffix, else the heading."""
     soup = _soup(html)
     title = soup.title.get_text(strip=True) if soup.title is not None else ""
     title = without_site_name(title, "HQporner.com")
@@ -803,7 +707,6 @@ def hqporner_title(html: str) -> str | None:
 def hqporner_best_source(
     html: str, player_url: str, quality: str = QUALITY_COMPATIBLE
 ) -> str | None:
-    """The rung of a HQporner player's ladder Video quality asks for, by label or file name."""
     rungs: list[tuple[int, str]] = []
     for src, label in _HQPORNER_SOURCE_RE.findall(html):
         address = urljoin(player_url, src)
@@ -819,10 +722,6 @@ def hqporner_best_source(
 async def extract_hqporner(
     url: str, session: aiohttp.ClientSession, ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A HQporner video page, read through its embedded player page; no tool reads the Site.
-
-    The player page is asked with the video page as Referer, or it answers 200 and nothing.
-    """
     if not _HQPORNER_VIDEO_PATH_RE.match(urlsplit(url).path):
         return []
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
@@ -841,14 +740,11 @@ async def extract_hqporner(
     if source is None:
         return []
     title = hqporner_title(page)
-    # The extension rides on the name so a title with a dot in it ("Part 2. The End") is not cut
-    # at that dot when the name is turned into a file name.
     extension = PurePosixPath(urlsplit(source).path).suffix
     return [ExtractedFile(source, filename=f"{title}{extension}" if title else None, title=title)]
 
 
 def parse_sign_response(data: Any) -> tuple[str, str] | None:
-    """A TurboVid `/api/sign` response -> `(signed_url, filename)`, or None when it names no URL."""
     if not isinstance(data, dict):
         return None
     signed = data.get("url")
@@ -859,7 +755,6 @@ def parse_sign_response(data: Any) -> tuple[str, str] | None:
 
 
 def turbovid_sign_origins(url: str) -> list[str]:
-    """Where a TurboVid file is signed: the pasted host, known to be up, then the primary."""
     own = source_origin(url).rstrip("/")
     return list(dict.fromkeys([own, _TURBOVID_PRIMARY]))
 
@@ -867,8 +762,6 @@ def turbovid_sign_origins(url: str) -> list[str]:
 async def _turbovid_sign(
     file_id: str, session: aiohttp.ClientSession, origins: Sequence[str]
 ) -> ExtractedFile | None:
-    """Sign one file on the first origin that answers. A host that is down, refuses, or cannot be
-    reached hands the question to the next rather than ending it."""
     for origin in origins:
         try:
             async with session.get(
@@ -889,8 +782,6 @@ async def _turbovid_sign(
 async def extract_turbovid(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """A TurboVid/Saint file (`/d/`, `/v/`, `/embed/`) is signed through the API; an album (`/a/`)
-    lists its files as table rows and signs each."""
     segments = [segment for segment in urlsplit(url).path.strip("/").split("/") if segment]
     origins = turbovid_sign_origins(url)
     if segments and segments[0] in ("d", "v", "embed"):
@@ -915,8 +806,6 @@ async def extract_turbovid(
 
 
 def parse_cyberfile_details(html: str) -> list[ExtractedFile]:
-    """The tokenised direct URL out of a cyberfile `file_details` blob: the `openUrl('...')` the
-    download button fires. The token is minted per request, so the address needs no cookie."""
     match = _CYBERFILE_DL_RE.search(html)
     if not match:
         return []
@@ -928,8 +817,6 @@ def parse_cyberfile_details(html: str) -> list[ExtractedFile]:
 async def extract_cyberfile(
     url: str, session: aiohttp.ClientSession, _ctx: ExtractContext
 ) -> list[ExtractedFile]:
-    """Resolve a cyberfile page: scrape its file id, POST it to the file_details AJAX, then read the
-    tokenised direct URL from the returned HTML."""
     async with session.get(url, timeout=_within(session, _PAGE_CEILING)) as r:
         if not r.ok:
             return []

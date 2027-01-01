@@ -1,8 +1,3 @@
-/*
- * Insights answers for the fit spec: one per period carrying every tile the board draws for it,
- * at its longest (five-row lists, long names, the widest figures), and one day below every floor.
- * Typed against the wire, so an answer the server could not send does not compile.
- */
 import type { components } from '../src/lib/api/schema';
 
 type Schemas = components['schemas'];
@@ -75,8 +70,6 @@ function block(id: string, title: string, over: Partial<Block> = {}): Block {
 }
 
 function quiet(id: string, title: string): Block {
-	// The server's own sentence (`NOT_ENOUGH`, slices/insights/statements.py): a shorter one here
-	// fits tiles that the real one does not.
 	return block(id, title, {
 		floor_reached: false,
 		statements: [line("There isn't enough activity in this period to show yet.")]
@@ -184,17 +177,12 @@ interface Shape {
 	period: Period;
 	from: string;
 	to: string;
-	/** The overview's bars. */
 	labels: readonly string[];
-	/** A year's days, sent as the overview's calendar. */
 	calendar?: number;
-	/** The days the visits tile draws. */
 	visitDays: number;
-	/** How a sentence names the period: "today", "this week". */
 	when: string;
 }
 
-/** The overview and the first screen's lists. */
 function viewing(shape: Shape): Block[] {
 	const viewed = figure('Viewed', 119 * MINUTE, 'ms', '1 hour 59 minutes');
 	const visits = figure('Visits', 12_345, 'count', '12,345');
@@ -265,7 +253,6 @@ function viewing(shape: Shape): Block[] {
 	return [overview, most];
 }
 
-/** The families' blocks. */
 function families(shape: Shape): Block[] {
 	const day = shape.period === 'day';
 	const byKind = block('by_kind', 'By kind', {
@@ -434,7 +421,6 @@ function families(shape: Shape): Block[] {
 	return [byKind, when, sittings, opinions, theater, organizing, arrived, machine];
 }
 
-/** The four blocks about using Sift itself. */
 function use(shape: Shape): Block[] {
 	const visits = block('use_visits', 'Time in Sift', {
 		statements: [line('12,345 visits to Sift, 1 hour 59 minutes in all.')],
@@ -540,7 +526,6 @@ function answer(shape: Shape): Page {
 	};
 }
 
-/** A day below every floor: each block its one line. */
 function belowEveryFloor(): Page {
 	const ids: [string, string][] = [
 		['overview', 'Overview'],

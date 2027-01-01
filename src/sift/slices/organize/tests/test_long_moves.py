@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move works in folders deeper than Windows' limit, and its scratch name is never the reason a
-file stays.
-
-The trees are real, and `short_paths` answers for a Windows with its long-path setting off, so these
-fail on any machine when a call is handed the ordinary form of a path."""
 
 from __future__ import annotations
 
@@ -37,17 +32,14 @@ pytestmark = pytest.mark.anyio
 
 windows = pytest.mark.skipif(os.name != "nt", reason="the limit is Windows' own")
 
-#: Two of these under a library folder are past the limit.
 DEEP = "d" * 120
 
 
 def _asked_by_its_calls_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    """That a path past the limit is refused before any call has tests of its own below."""
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
 
 
 def files_under(folder: Path) -> list[str]:
-    """Every file under a folder, at any depth."""
     top = system_tree(folder)
     return sorted(
         os.path.relpath(plain_path(os.path.join(here, name)), folder).replace("\\", "/")
@@ -88,7 +80,6 @@ async def test_a_file_moves_into_a_deep_folder_and_its_undo_brings_it_back(
 async def test_what_a_folder_holds_past_the_limit_goes_with_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The folder walked is a short path; only what is under it is long, and none of it is missed."""
     source, target = tmp_path / "from", tmp_path / "to"
     os.makedirs(system_tree(source / DEEP / DEEP))
     with open(system_tree(source / DEEP / DEEP / "notes.txt"), "wb") as writing:
@@ -103,9 +94,6 @@ async def test_what_a_folder_holds_past_the_limit_goes_with_it(
     assert files_under(target) == [f"{DEEP}/{DEEP}/notes.txt"]
     assert transfer.prune_empty(source)
     assert not os.path.lexists(system_path(source))
-
-
-# --- the scratch name -------------------------------------------------------------------------
 
 
 def test_a_scratch_name_is_fourteen_characters_whatever_the_file_is_called() -> None:
@@ -151,7 +139,6 @@ async def test_a_path_that_just_fits_is_moved_without_a_longer_one(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The fault as it was met: the file fits, and only the copy's scratch name did not."""
     name = "a" * 40 + ".mp4"
     ingested = await add_file(managed, name)
     folder = "f" * (FILE - len(str(second_managed.path / "x" / name)) + 1)
@@ -228,19 +215,13 @@ async def test_what_a_stop_left_is_cleared_under_its_new_name_and_its_old_one(
     assert files_under(managed.path) == ["a.mp4"]
 
 
-# --- a path too long to keep ------------------------------------------------------------------
-
-
 @pytest.fixture
 def off(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Windows opens no ordinary path past its limit."""
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
 
 
 @pytest.fixture
 def really_off() -> Iterator[None]:
-    """The whole test, its set-up included, in a process where Windows itself refuses a plain
-    path past the limit: what a PC with the setting off is."""
     with long_paths_really_off():
         yield
 
@@ -306,7 +287,6 @@ async def test_a_name_that_makes_the_path_too_long_is_refused_as_a_name(
 ) -> None:
     ingested = await add_file(managed, "a.mp4")
     room = FILE - len(str(managed.path)) - 1
-    # A name over 200 characters is refused as a name before its path is looked at.
     name = "n" * min(room, 196) + ".mp4"
     if len(name) <= room:
         pytest.skip("this temporary folder is too near the top of its disk for one name to do it")
@@ -350,7 +330,6 @@ async def test_a_copy_past_the_limit_is_refused_anywhere_else(
     off: None,
     drive_type: int | None,
 ) -> None:
-    """A share (4), a removable disk (2), or one Windows won't describe: none was tried."""
     os.makedirs(system_tree(managed.path / DEEP / DEEP))
     ingested = await add_file(managed, f"{DEEP}/{DEEP}/a.mp4")
     monkeypatch.setattr(mounts, "_drive_type", lambda _path: drive_type)
@@ -387,7 +366,6 @@ async def test_a_copy_whose_name_no_disk_takes_is_refused_on_any(
     add_file: Callable[..., Any],
     admin: Viewer,
 ) -> None:
-    """Windows counts such a character as two, so 130 of them are past the 255 a name may have."""
     ingested = await add_file(managed, "a.mp4")
 
     with pytest.raises(OrganizeRefused) as told:
@@ -428,7 +406,6 @@ async def test_undo_still_brings_a_file_back_to_a_path_past_the_limit(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It is where the file was, so Undo never refuses it for its length."""
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
     ingested = await add_file(managed, "a.mp4")
     folder = await _deep_folder(library_store, second_managed)

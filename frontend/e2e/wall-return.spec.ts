@@ -4,35 +4,11 @@ import { signInAsAdmin } from './admin';
 import { removePeople, seedPeople } from './seed';
 import { pressCrumb } from './trail';
 
-/*
- * Leaving a wall and coming back to it, and turning its page.
- *
- * 1. A wall's crumb press restores the page AND the scroll box. Two pages forward on People, the
- *    body scrolled, a person opened, the crumb "People" pressed: the same page and the same scroll
- *    as the browser's own Back gives. Parity with Back is the claim, not a raw offset, because
- *    Back restores through the page snapshot to the ANCHORED tile
- *    (`components/shell/page-scroll.ts`), which can differ from the pixel offset left. A test that
- *    asserted the raw offset would call a correct crumb wrong.
- *
- * 2. A page turn from the foot pager lands at the top of the scroll box.
- *
- * 3. Back keeps the page's SIZE. The window is taller than the box the wall scrolls in; at a height
- *    where the window holds one more row of cards than the box does, a wall measured against the
- *    window comes back with a page twice as long.
- *
- * The box that scrolls is `.frame-body` (`PageFrame`), never the window: `window.scrollY` is nought
- * on every wall, so a check on the window cannot fail.
- *
- * Real people through the real API, many enough that a page of them overflows the box, and removed
- * afterwards. Serial: the two tests share the seeded wall.
- */
-
 test.describe.configure({ mode: 'serial' });
 
 const STEM = `e2e-wall-${Date.now()}`;
 let seeded: string[] = [];
 
-/** Short enough that a page of cards overflows the body at the smallest notch. */
 const VIEW = { width: 1280, height: 640 };
 
 test.beforeAll(async ({ browser }) => {
@@ -54,7 +30,6 @@ test.beforeEach(async ({ page }) => {
 	await signInAsAdmin(page);
 });
 
-/** The pager's readout, "25-36", which is what "the same page" means to somebody looking. */
 async function range(page: Page): Promise<string> {
 	const where = page.locator('.frame-footer button.where .range');
 	await expect(where).toBeVisible();
@@ -65,7 +40,6 @@ async function scrollTop(page: Page): Promise<number> {
 	return page.evaluate(() => Math.round(document.querySelector('.frame-body')!.scrollTop));
 }
 
-/** Wait until the body's scroll position stops moving, and return it. */
 async function settledTop(page: Page): Promise<number> {
 	let last = -1;
 	for (let tries = 0; tries < 30; tries += 1) {
@@ -77,7 +51,6 @@ async function settledTop(page: Page): Promise<number> {
 	return last;
 }
 
-/** Wait until the pager's readout stops changing, and return it. */
 async function settledRange(page: Page): Promise<string> {
 	let last = '';
 	for (let tries = 0; tries < 30; tries += 1) {
@@ -96,7 +69,6 @@ async function scrollBodyTo(page: Page, y: number): Promise<number> {
 	return settledTop(page);
 }
 
-/** Two pages forward from the front of the People wall, with a body that can scroll. */
 async function twoPagesForward(page: Page): Promise<string> {
 	await page.goto('/people');
 	await expect(page.locator('.frame-body a[href^="/people/"]').first()).toBeVisible();
@@ -120,11 +92,7 @@ async function twoPagesForward(page: Page): Promise<string> {
 	return third;
 }
 
-/**
- * Open a person by the name on a card already on screen, so the click itself does not scroll the body.
- * Pressed at its middle by coordinates: Playwright's `click` scrolls an element into view first,
- * which would move the very position this journey is about.
- */
+// quirk: Playwright's click scrolls an element into view before it presses
 async function openVisiblePerson(page: Page): Promise<void> {
 	const href = await page.evaluate(() => {
 		const body = document.querySelector('.frame-body')!.getBoundingClientRect();
@@ -151,12 +119,9 @@ test("a wall's crumb brings back the page and the scroll, exactly as the browser
 	const scrolled = await scrollBodyTo(page, 400);
 	expect(scrolled, 'the body did not scroll').toBeGreaterThan(100);
 
-	// The reference: the browser's own Back.
 	await openVisiblePerson(page);
 	await page.goBack();
 	await expect(page).toHaveURL(/\/people(\?|$)/);
-	/* The pager reads the front until the anchored page lands, which a loaded machine can hold
-	   past the settle's two looks. */
 	await expect
 		.poll(() => range(page), { message: 'Back did not return to the page that was left' })
 		.toBe(left);
@@ -168,7 +133,6 @@ test("a wall's crumb brings back the page and the scroll, exactly as the browser
 		'Back did not keep the scroll either, so parity would prove nothing'
 	).toBeGreaterThan(0);
 
-	// The same journey through the crumb, from the same place.
 	await scrollBodyTo(page, 400);
 	await openVisiblePerson(page);
 	await pressCrumb(page, 'People');
@@ -218,7 +182,6 @@ test('Back returns a page as long as the one left, at a height where the window 
 		seen.around,
 		'the window is no taller than the box, so the two cannot differ'
 	).toBeGreaterThan(8);
-	// The window just fits `rows` rows; the box, shorter by what is around it, fits one fewer.
 	const rows = Math.max(2, Math.ceil((seen.around + seen.gap) / seen.row) + 1);
 	const tall = Math.ceil(rows * seen.row - seen.gap) + 2;
 	await page.setViewportSize({ width: VIEW.width, height: tall });
@@ -234,7 +197,6 @@ test('Back returns a page as long as the one left, at a height where the window 
 	await page.goBack();
 	await expect(page).toHaveURL(/\/people(\?|$)/);
 	await expect.poll(() => range(page)).toBe(left);
-	// A second, longer page lands a moment after the first: looked at past it.
 	await page.waitForTimeout(1500);
 	expect(await settledRange(page), 'the page grew after Back').toBe(left);
 	expect(await cards.count(), 'the page holds more cards after Back').toBe(held);

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The watermark jobs: read one file, and fetch the models; both do nothing while switched off."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ log = get_logger(__name__)
 WATERMARK_READ = "watermark_read"
 WATERMARK_FETCH_MODELS = "watermark_fetch_models"
 
-#: Per second, not per chunk, which would hold the write lock for the whole download.
 _PROGRESS_TICK = 1.0
 
 
@@ -31,7 +29,6 @@ async def read_one(context: JobContext, *, service: WatermarkService) -> None:
 
 
 async def fetch_models(context: JobContext, *, service: WatermarkService) -> None:
-    """Download the models; a ticker turns the callback counts into progress and cancellation."""
     if not await service.enabled():
         log.info("watermarks.job.skipped", job=WATERMARK_FETCH_MODELS, reason="switched off")
         return
@@ -53,7 +50,6 @@ async def fetch_models(context: JobContext, *, service: WatermarkService) -> Non
             try:
                 await context.raise_if_canceled()
             except BaseException:
-                # A flag, not a cancel, so the partial file is resumed next time.
                 stop = True
                 raise
 
@@ -77,7 +73,6 @@ def register_handlers(*, service: WatermarkService) -> None:
         WATERMARK_READ,
         lambda context: read_one(context, service=service),
         name="Reading a watermark",
-        # One Identify row with the face pass, with its own count line.
         family=Family.IDENTIFY,
         counts="files checked for watermarks",
         by_itself=True,

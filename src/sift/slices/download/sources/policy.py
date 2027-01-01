@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning the download preferences into the one policy a tool run is given, read per download.
-
-An unreadable stored value falls back to the default; a chosen zero is kept where it means none."""
 
 from __future__ import annotations
 
@@ -18,17 +15,14 @@ from sift.slices.download.sources.tuning import (
     RunPolicy,
 )
 
-#: A shape, not an import: a feature never imports a feature.
 SettingReader = Callable[[str], Awaitable[object]]
 StoredReader = Callable[[str], Awaitable[bool]]
 
 PolicyReader = Callable[[], Awaitable[RunPolicy]]
 
 
-#: Milliseconds: a preference holds whole numbers, and half a second matters.
 PACE_MS_KEY = "download.pace_ms"
 
-#: A read with a time ceiling leaves room for this (`sites.extractors._within`).
 PACE_MS_MAX = 10_000
 
 RETRIES_KEY = "download.retries"
@@ -46,11 +40,9 @@ VERBOSE_KEY = "download.verbose"
 
 QUALITY_KEY = "download.quality"
 
-#: Thousands, as `kernel.sizes` says a file's size beside this limit.
 _MEGABYTE = 1_000_000
 _KILOBYTE = 1024
 
-#: Each setting must mean one thing for a tool run and Sift's own fetch; `test_fetcher` holds both.
 LANDS_AT: dict[str, str] = {
     PACE_MS_KEY: "pacing.seconds_between_requests",
     RETRIES_KEY: "pacing.retries",
@@ -67,7 +59,6 @@ READ_OFF_A_SETTING: dict[str, str] = {"pacing.wait_chosen": BACKOFF_KEY}
 
 
 def _whole(stored: object, fallback: int) -> int:
-    """A stored whole number above zero, or the default: a zero timeout fails every download."""
     try:
         number = int(str(stored))
     except (TypeError, ValueError):
@@ -76,7 +67,6 @@ def _whole(stored: object, fallback: int) -> int:
 
 
 def _count(stored: object, fallback: int) -> int:
-    """A stored whole number where zero means none (a real choice), or the default."""
     try:
         number = int(str(stored))
     except (TypeError, ValueError):
@@ -85,7 +75,6 @@ def _count(stored: object, fallback: int) -> int:
 
 
 def _bound(stored: object) -> int | None:
-    """A limit in megabytes as a count of bytes, where zero and nonsense both mean no limit."""
     try:
         megabytes = int(str(stored))
     except (TypeError, ValueError):
@@ -94,7 +83,6 @@ def _bound(stored: object) -> int | None:
 
 
 async def read_policy(get_app: SettingReader, is_stored: StoredReader | None = None) -> RunPolicy:
-    """The policy for the next tool run; `is_stored` says whether the rate-limit wait was chosen."""
     quality = await get_app(QUALITY_KEY)
     wait_chosen = bool(await is_stored(BACKOFF_KEY)) if is_stored is not None else False
     bandwidth = _bound_kbps(await get_app(BANDWIDTH_KEY))
@@ -123,7 +111,6 @@ async def read_policy(get_app: SettingReader, is_stored: StoredReader | None = N
 
 
 def _bound_kbps(stored: object) -> int | None:
-    """A cap in kilobytes a second as bytes a second, where zero and nonsense both mean no cap."""
     try:
         kilobytes = int(str(stored))
     except (TypeError, ValueError):
@@ -131,7 +118,6 @@ def _bound_kbps(stored: object) -> int | None:
     return kilobytes * _KILOBYTE if kilobytes > 0 else None
 
 
-#: As the preferences declare them, so registration and fallbacks agree on "unset".
 DEFAULTS: dict[str, object] = {
     PACE_MS_KEY: int(PACING.seconds_between_requests * 1000),
     RETRIES_KEY: PACING.retries,

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A tip never draws over an open dialog, and is back where it was when the dialog closes. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 
@@ -56,7 +55,6 @@ it('stands aside while a dialog is open, keeps its step, and Escape there leaves
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	expect(guide.tour).toBe('tour.guest');
 
-	/* The Escape that closes the dialog reaches the window after the step is drawn again. */
 	const closing = new KeyboardEvent('keydown', { key: 'Escape' });
 	await new Promise((done) => setTimeout(done, 5));
 	(sheet as { open: boolean }).open = false;

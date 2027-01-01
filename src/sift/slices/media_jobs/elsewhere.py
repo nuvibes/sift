@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files of a pass that another pass's tasks do for it, and the time of a pass with some."""
 
 from __future__ import annotations
 
@@ -15,12 +14,9 @@ from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 @dataclass(slots=True)
 class Elsewhere:
-    """The files of a pass that another pass's tasks do for it, by type, and those tasks."""
-
     maker: Family
     files: dict[str, int] = field(default_factory=dict)
     tasks: dict[Task, int] = field(default_factory=dict)
-    #: The mean frames one of those tasks reads of its file, where known.
     frames: dict[Task, float] = field(default_factory=dict)
 
     @property
@@ -31,7 +27,6 @@ class Elsewhere:
 def less(
     work: Mapping[str, KindOfWork], elsewhere: Mapping[Family, Elsewhere]
 ) -> dict[str, KindOfWork]:
-    """`work` with each type's files left that its own tasks will do."""
     found = dict(work)
     for other in elsewhere.values():
         for job_type, n in other.files.items():
@@ -41,7 +36,6 @@ def less(
 
 
 def with_time(row: FamilyOfWork, estimate: Estimate) -> FamilyOfWork:
-    """`row` with this range."""
     return row.model_copy(
         update={
             "quick_seconds": estimate.quick_seconds,
@@ -53,7 +47,6 @@ def with_time(row: FamilyOfWork, estimate: Estimate) -> FamilyOfWork:
 
 
 def last_of(row: FamilyOfWork, ends: list[FamilyOfWork]) -> FamilyOfWork:
-    """`row` with the time of the last of `ends` to end, or with the reason of one that has none."""
     missing = next(
         (one for one in ends if one.quick_seconds is None or one.slow_seconds is None), None
     )

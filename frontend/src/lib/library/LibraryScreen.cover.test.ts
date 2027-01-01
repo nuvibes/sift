@@ -1,5 +1,3 @@
-/* Several library folders told one thing together, the sheets a folder's own menu opens, and the
- * folders a scan imports while a row stands open. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -125,7 +123,6 @@ const words = (at: Element | null | undefined) =>
 const said = () => vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one));
 const asked = (method: string, path: string) =>
 	sent.filter((one) => one.method === method && one.path === path);
-/* The things the sheet last asked about. */
 const sharedAbout = () =>
 	(
 		(asked('POST', '/sharing/on').at(-1)?.body as { things?: { object_id: string }[] } | undefined)
@@ -159,7 +156,6 @@ const row = (label: string) =>
 		(one) => words(one) === label
 	);
 
-/** Open the menu behind a button, up to the point one of its rows is drawn. */
 async function openMenu(door: string, holding: string) {
 	const button = buttonReading(door);
 	expect(button, `no button reading ${door}`).toBeDefined();

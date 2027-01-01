@@ -3,7 +3,6 @@
 
 	const HELD = Symbol('tab-held');
 
-	/** Whether this wall is the one `TabHold` is letting go: a held wall leaves the top bar alone. */
 	export function wallHeld(): () => boolean {
 		return getContext<(() => boolean) | undefined>(HELD) ?? (() => false);
 	}

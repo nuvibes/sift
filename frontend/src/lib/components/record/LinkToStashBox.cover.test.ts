@@ -1,5 +1,3 @@
-/* The look-up sheet's own search, the usernames already here, and where a refusal is said once the
- * sheet is gone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -31,12 +29,9 @@ const FOUND = {
 };
 
 let drawn: Record<string, unknown> | undefined;
-/** What each search was asked for, and what the next one throws. */
 let searched: unknown[];
 let refused: Error | null;
-/** The logo the entry's site ships with, where it has one. */
 let logo: string | null;
-/** How a take is answered; by default at once. */
 let take: () => Promise<unknown>;
 const taken: unknown[] = [];
 

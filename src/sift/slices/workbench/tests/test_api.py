@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The workbench endpoints, over HTTP, against a real application.
-
-Run this way rather than against the service because what is asserted here is the router's business
-and not the service's: who is refused, that the badge is its own cheap answer, and that a request
-naming a decision nobody made is turned down rather than quietly doing nothing.
-
-Deciding what the library says about the people in it is admin work, whole. A guest is refused
-outright rather than handed an empty board: a board answered with nothing still says which queues
-exist and how big each one is, and those are facts about the library.
-"""
 
 from __future__ import annotations
 
@@ -53,11 +43,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def write(path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> None:
-    """Seed through a connection of the test's own.
-
-    The client drives the application on its own event loop, and a write issued from this loop
-    would meet a lock held on that one.
-    """
 
     async def run() -> None:
         database = Database(path, readers=1)
@@ -87,12 +72,6 @@ def seed_decision(
     payload: str = "{}",
     title: str = "Reya Solberg — 47 files",
 ) -> str:
-    """One receipt in the record.
-
-    `title` is a parameter because a run of receipts saying the same thing is drawn as ONE row.
-    See `Store.folded`. A test that wants three rows has to seed three different sentences, which is
-    what three decisions about three folders look like.
-    """
     decision_id = new_id()
     write(
         db_path(client),
@@ -106,9 +85,6 @@ def seed_decision(
         ],
     )
     return decision_id
-
-
-# --- the refusals -----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -133,12 +109,7 @@ def test_a_guest_cannot_take_a_decision_back(client: TestClient) -> None:
     assert client.post(f"/api/workbench/decisions/{decision_id}/undo").status_code == 403
 
 
-# --- the board --------------------------------------------------------------------------------
-
-
 def settled_board(client: TestClient) -> dict[str, Any]:
-    """The board as its screen draws it: the board's answer, each pile not settled in it asked
-    again by `only`, which waits for that pile's current answer."""
     body: dict[str, Any] = client.get("/api/workbench").json()
     late = [one["name"] for one in body["queues"] if not one["settled"]]
     if late:
@@ -163,13 +134,10 @@ def test_the_board_lists_what_registered(client: TestClient) -> None:
 
     assert answer.status_code == 200
     body: dict[str, Any] = answer.json()
-    # Folder-led attribution needs nothing switched on, so it is always there. The face queues are
-    # absent on an install where recognition has never been turned on, which is this one.
     assert "folders" in {one["name"] for one in body["queues"]}
 
 
 def test_the_board_of_named_queues_answers_for_those_alone(client: TestClient) -> None:
-    """What a queue's page asks for when the library moves: its own queues, not every survey."""
     sign_in(client, "admin")
 
     body: dict[str, Any] = client.get(
@@ -180,8 +148,6 @@ def test_the_board_of_named_queues_answers_for_those_alone(client: TestClient) -
 
 
 def test_every_queue_says_what_deciding_one_means(client: TestClient) -> None:
-    """On screen, never in a tooltip. A bulk decision offered without saying what it does is a leap
-    of faith, and this screen's decisions are the largest in the application."""
     sign_in(client, "admin")
 
     body = settled_board(client)
@@ -192,16 +158,6 @@ def test_every_queue_says_what_deciding_one_means(client: TestClient) -> None:
 
 
 def test_every_queue_sends_both_wordings_of_what_its_number_counts(client: TestClient) -> None:
-    """The phrase for many and the phrase for one, together, on every card the board draws.
-
-    The card leads with the figure, so the phrase beside it is what says what was counted, and a
-    pile comes down to its LAST item on its way to being empty, which is the state it is looked at
-    in most, and "1 shoots to agree" or "1 groups that look alike" is wrong.
-
-    Asserted over the wire rather than over the survey, and that distinction is not a nicety: the
-    shell copies each field onto `QueueView` by hand, so a survey can carry both wordings while the
-    reply carries one, and `test_board.py`'s survey test stays green throughout.
-    """
     sign_in(client, "admin")
 
     body = settled_board(client)
@@ -216,8 +172,6 @@ def test_every_queue_sends_both_wordings_of_what_its_number_counts(client: TestC
 
 
 def test_the_board_carries_no_record_of_its_own(client: TestClient) -> None:
-    """What was decided is History's, narrowed to Decisions: one place to look. The board is the
-    work waiting, and the old record's address answers nothing of its own."""
     seed_decision(client)
     sign_in(client, "admin")
 
@@ -229,9 +183,6 @@ def test_the_board_carries_no_record_of_its_own(client: TestClient) -> None:
     assert client.get("/api/workbench/decisions").status_code in (404, 405)
 
 
-# --- taking one back ---------------------------------------------------------------------------
-
-
 def test_a_decision_nobody_made_is_a_404(client: TestClient) -> None:
     sign_in(client, "admin")
 
@@ -241,9 +192,6 @@ def test_a_decision_nobody_made_is_a_404(client: TestClient) -> None:
 
 
 def test_a_record_this_version_cannot_read_says_nothing_was_put_back(client: TestClient) -> None:
-    """Rather than failing the request. A record can outlive the version that wrote it, and a
-    payload missing a key it once had is a record that cannot be reversed, which is a different
-    thing from the undo being broken, and reads differently to whoever pressed it."""
     decision_id = seed_decision(client, payload="{}")
     sign_in(client, "admin")
 

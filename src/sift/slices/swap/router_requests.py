@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's requests for a swap, and an admin's answers to them.
-
-A guest asks, reads their own and withdraws one still waiting; every route reads only the asker's
-own, so an id that is somebody else's answers exactly as one that never was. An admin reads every
-request and approves or declines it. Each request names its files and things as its reader may see
-them, a page at a time, and to an admin which of its files the guest was sent before. Approve
-opens the swap through the one way a swap is opened, and is refused in the same words as Start
-when the tunnel cannot host it.
-"""
 
 from __future__ import annotations
 
@@ -45,14 +36,11 @@ router = APIRouter(tags=["swap"])
 
 REQUESTS: Part[SwapRequests] = Part("swap_requests")
 
-#: Said where Approve has no tunnel to open the swap through, as the Start screen says it.
 NO_TUNNELS = (
     "You need a tunnel for a Swap, so the other person can't see your IP address."
     " Import one in Settings > Sites and Tunnels."
 )
 
-#: Requests one guest may send: one every ten seconds without pause, with a burst of thirty. Each is
-#: a row kept and a message to every admin, so nobody asking by hand meets it.
 REQUESTS_PER_SECOND, REQUESTS_BURST = 0.1, 30
 _REQUESTS_PACE: Part[Pace] = Part("swap_requests_pace")
 
@@ -63,7 +51,6 @@ FileId = Annotated[str, Field(min_length=1, max_length=64)]
 UserId = Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[0-9A-Za-z]+$")]
 ThingKind = Literal["person", "site", "tag", "folder", "collection", "photo_set", "song"]
 
-#: `emptied` is a request an older Sift ended with nothing left to send; none is ended so now.
 State = Literal[
     "waiting", "expired", "withdrawn", "declined", "emptied", "open", "moving", "done", "ended"
 ]
@@ -157,8 +144,6 @@ class MySwapRequest(Wire):
     token: str | None = None
     token_expires: int | None = None
     code: str | None = None
-    #: On the answer to asking alone: how much of what was chosen already waited in another
-    #: request of the asker, and so is not in this one.
     already_waiting: int = 0
 
 
@@ -198,12 +183,10 @@ class SwapRequestRows(Wire):
 
 
 def the_requests(request: Request) -> SwapRequests:
-    """The requests' service, as a route is handed it."""
     return part_of(request, REQUESTS)
 
 
 def refusal(error: Exception) -> HTTPException:
-    """A request's refusal as the answer a screen shows."""
     if isinstance(error, RequestMissing):
         return HTTPException(status.HTTP_404_NOT_FOUND, NO_REQUEST)
     return HTTPException(status.HTTP_409_CONFLICT, str(error))
@@ -476,7 +459,6 @@ async def _approve(
 
 
 def default_cannot_host(name: str) -> str:
-    """Said where Approve has no chooser and the default tunnel cannot start a swap."""
     return (
         f"Your default tunnel, {name}, can't start a Swap. Approve this request on the Swaps "
         "screen, where you can choose another tunnel."
@@ -484,9 +466,6 @@ def default_cannot_host(name: str) -> str:
 
 
 async def host_tunnel(tunnels: TunnelStore, default: str | None = None) -> str | None:
-    """The tunnel a swap starts on where nobody chooses one: the default for swaps, else the
-    first that can host, else the first there is. A default that cannot host is refused by
-    name: another tunnel is never taken in its place unseen."""
     every = await tunnels.list()
     mine = next((one for one in every if one.id == default), None) if default else None
     if mine is not None:
@@ -506,9 +485,6 @@ def answers(
     key_of: Callable[[str], bytes | None],
     default: Callable[[], Awaitable[str | None]],
 ) -> tuple[Answer, Answer]:
-    """Approve and Decline as a message's row presses them, by the request the message is about.
-    Approve has no chooser there, so it opens through the tunnel Start would offer first, and
-    leaves out the files the guest was already sent."""
 
     async def approve(viewer: Viewer, request_id: str) -> None:
         tunnel_id = await host_tunnel(tunnels(), await default())

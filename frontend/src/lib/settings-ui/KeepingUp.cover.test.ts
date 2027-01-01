@@ -1,5 +1,3 @@
-/* What Sift is waiting on right now, and the figures as text for a bug report. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -61,7 +59,6 @@ async function draw(of: ServerHealth): Promise<void> {
 const verdict = () => host.querySelector('[data-testid="keeping-up-verdict"]')?.textContent?.trim();
 const copy = () =>
 	host.querySelector<HTMLButtonElement>(`button[aria-label="${COPY.report.copyLabel}"]`);
-/** The glyph on the button: a tick only once the figures are on the clipboard. */
 const glyph = () => copy()?.querySelector('[aria-hidden="true"]')?.outerHTML;
 
 it('names the longest of several things waiting right now, over anything in the past', async () => {

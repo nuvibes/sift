@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What signing out says when the server did not take it. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { ApiError, Unreachable } from '$lib/api/client';

@@ -1,5 +1,3 @@
-/* The People store: the parts that decide what a screen shows. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -19,7 +17,6 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/* The list route answers a page rather than an array. */
 function page(items: Person[], total = items.length) {
 	return { items, total, limit: 60, offset: 0 };
 }
@@ -40,22 +37,15 @@ function person(overrides: Partial<Person> = {}): Person {
 		cover_frame: null,
 		cover_track_id: null,
 		asset_count: 3,
-		// This account's own O tally over their files. Only the person's own page fills it, so
-		// nought is what a row off the wall carries.
 		o_count: 0,
 		merging: false,
 		favorite: false,
 		pinned: false,
-		// Off, which is what a person nobody has ticked is, and a real answer rather than an
-		// absence: the column refuses NULL, so the wall always has one to draw a mark from or not.
 		pmv_creator: false,
 		rating: null,
-		// Off, which is what everything not deliberately kept local is.
 		keep_local: false,
-		// And "Don't swap", the refusal's other mark, off for the same reason.
 		keep_from_swaps: false,
 		automatic: false,
-		// Which pass named them, where one did. Null is what a person doing it looks like.
 		source: null,
 		faces_claimed: 0,
 		named_faces: 0,
@@ -85,8 +75,6 @@ describe('the people list', () => {
 	});
 
 	it('says so rather than showing a stale list when the load fails', async () => {
-		// Loaded once first, on purpose. Without that the items assertion passes on a store that
-		// was never filled, and the stale-list claim in the name is not exercised at all.
 		mocked.get.mockResolvedValueOnce(page([person()]));
 		const store = new People();
 		await store.load();
@@ -99,8 +87,6 @@ describe('the people list', () => {
 	});
 
 	it('lets a newer response win over one that was slower', async () => {
-		// Typing quickly fires several searches. Without the generation counter the one that comes
-		// back last wins, which is not the one that was asked for last.
 		const store = new People();
 		let releaseFirst: (value: ReturnType<typeof page>) => void = () => {};
 		mocked.get
@@ -132,14 +118,10 @@ describe('the people list', () => {
 	});
 
 	it('asks the server again when somebody goes into the vault, rather than guessing', async () => {
-		/* Whether they leave the list has TWO answers and only the server holds them: with the
-		 * vault shut they are concealed from every route that names them, and with it open they
-		 * are still listed and simply marked. */
 		mocked.get.mockResolvedValue(page([person()]));
 		const store = new People();
 		await store.load();
 		mocked.put.mockResolvedValue(person({ vault: true }));
-		// The vault is shut, so the server stops listing them.
 		mocked.get.mockResolvedValue(page([]));
 
 		await store.update('p1', 'Jane Doe', true, null);
@@ -148,8 +130,6 @@ describe('the people list', () => {
 	});
 
 	it('hides somebody through their own route rather than through the admin edit', async () => {
-		/* Hiding has its own route. `update` carries the NAME and the record with it, and those
-		 * belong to the whole install, so that route is an admin's. */
 		mocked.get.mockResolvedValue(page([person()]));
 		const store = new People();
 		await store.load();
@@ -171,7 +151,6 @@ describe('the people list', () => {
 		const store = new People();
 		await store.load();
 		mocked.put.mockResolvedValue(person({ vault: true }));
-		// The vault is open, so they are still there, and now say so.
 		mocked.get.mockResolvedValue(page([person({ vault: true })]));
 
 		await store.update('p1', 'Jane Doe', true, null);
@@ -189,9 +168,6 @@ describe('the people list', () => {
 		await store.load('', 120, 60);
 
 		expect(mocked.get).toHaveBeenCalledWith('/people', {
-			/* 'largest' is what the wall opens in: the same order the server falls through to,
-			   under the name every wall in the app calls it: how much of the library each one
-			   accounts for, counted in FILES. */
 			query: { prefix: '', limit: '60', offset: '120', sort: 'largest' }
 		});
 	});
@@ -201,8 +177,6 @@ describe('the people list', () => {
 		const store = new People();
 
 		await store.load('', 0, 60, 'favorite');
-		// A reload triggered by something else (a share moving, the vault opening) passes no order
-		// at all.
 		await store.load();
 
 		expect(mocked.get).toHaveBeenLastCalledWith('/people', {
@@ -211,7 +185,6 @@ describe('the people list', () => {
 	});
 
 	it('holds the scoped total, which is what a paginator is drawn from', async () => {
-		// The page it holds is 60 rows and the wall has to say 600.
 		mocked.get.mockResolvedValue(page([person()], 600));
 		const store = new People();
 
@@ -221,7 +194,6 @@ describe('the people list', () => {
 	});
 
 	it('forgets the total along with the rows', async () => {
-		// Otherwise the vault shutting empties the wall and leaves a paginator over nothing.
 		mocked.get.mockResolvedValue(page([person()], 600));
 		const store = new People();
 		await store.load();
@@ -232,8 +204,6 @@ describe('the people list', () => {
 	});
 
 	it('keeps the count it already had when a name is edited', async () => {
-		// The server does not recount on an edit, so taking its zero would blank a number that was
-		// correct a moment ago.
 		mocked.get.mockResolvedValue(page([person({ asset_count: 7 })]));
 		const store = new People();
 		await store.load();
@@ -245,8 +215,6 @@ describe('the people list', () => {
 	});
 
 	it('asks the server who a term names rather than filtering what it holds', async () => {
-		// The store knows names. The server also knows the aliases somebody answers to, so a local
-		// filter would miss half the ways a person can be found.
 		mocked.get.mockResolvedValue({ term: 'JD', people: [person()] });
 		const store = new People();
 
@@ -269,8 +237,6 @@ describe('the people list', () => {
 
 describe('deleting a site', () => {
 	it('deletes a site without asking about usernames, because there are none to ask about', async () => {
-		// A username is not a thing anybody manages, so there is nothing for a confirmation to
-		// offer and nothing a refusal could tell them.
 		mocked.del.mockResolvedValue(undefined);
 		const store = new Sites();
 
@@ -281,8 +247,6 @@ describe('deleting a site', () => {
 });
 
 describe('the total, and the rows it has to agree with', () => {
-	/* The wall reads the total to decide whether it has anything on it at all, so a store that adds
-	   a row and leaves the total alone draws "Nobody yet" over the person somebody just made. */
 	it('moves with a person being made', async () => {
 		mocked.get.mockResolvedValue(page([], 0));
 		const store = new People();
@@ -331,7 +295,6 @@ describe('the total, and the rows it has to agree with', () => {
 });
 
 describe('the sites wall and a slow answer', () => {
-	/* The stale-response guard every list store carries. */
 	function site(overrides: Partial<Site> = {}): Site {
 		return {
 			id: 's1',
@@ -397,10 +360,8 @@ describe('the sites wall and a slow answer', () => {
 	});
 });
 
-/* WHAT THE WALL IS FILTERED BY, held on the store beside the order. */
 describe('the narrowing a wall was loaded with', () => {
 	it('sends every value of a repeated facet, not just the last', async () => {
-		/* Repeated keys are "either of these" to the entity routes. */
 		mocked.get.mockResolvedValue(page([person()]));
 		const store = new People();
 
@@ -412,8 +373,6 @@ describe('the narrowing a wall was loaded with', () => {
 	});
 
 	it('keeps it for a reload that was not told about it', async () => {
-		/* Changing the order is the call site this is for: it passes a page and an order and
-		   nothing else, and it must not quietly widen the wall underneath somebody. */
 		mocked.get.mockResolvedValue(page([person()]));
 		const store = new People();
 		await store.load('', 0, 60, 'largest', null, { linked: ['yes'] });
@@ -424,8 +383,6 @@ describe('the narrowing a wall was loaded with', () => {
 	});
 
 	it('cannot have its paging displaced by a facet of the same name', async () => {
-		/* The filtering is spread FIRST. Where the wall starts and how much of it is asked for
-		   are the store's to say; an address is not allowed a vote on either. */
 		mocked.get.mockResolvedValue(page([person()]));
 		const store = new People();
 

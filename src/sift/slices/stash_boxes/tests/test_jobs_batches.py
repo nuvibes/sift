@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The batch of names, the linking pass over what a box invented, and the pictures it owes.
-
-The second half of the jobs the pass is made of: what a batch came to, in the sentence the toast
-sends people to, and the follow-ups that link and picture the rows a box named.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +7,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's table registers itself)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import (
     JobBlocked,
@@ -78,27 +73,15 @@ pytestmark = pytest.mark.anyio
 
 
 class TestWhatABatchCameTo:
-    """The sentence the job list shows after Auto-enrich has run.
-
-    Without one, pressing Auto-enrich on a Site with twenty possible matches would queue a job,
-    run it, write nothing (correctly) and leave a finished green job with no explanation on it,
-    which reads as a button that does not work.
-    """
-
     def test_it_says_what_was_filled_in(self) -> None:
         assert "2 filled in" in _enriched(Counter({Outcome.WROTE: 2}))
 
     def test_more_than_one_match_says_so_and_says_what_to_do(self) -> None:
-        """The clause that closes the report. Declining IS the design (choosing between twenty
-        candidates is a judgement), but the person who pressed the button is owed the reason and
-        the next move, and `Enrich` is the next move."""
         said = _enriched(Counter({Outcome.AMBIGUOUS: 20}))
         assert "20 had more than one match" in said
         assert "Enrich" in said
 
     def test_a_name_nobody_has_is_a_different_sentence(self) -> None:
-        """Not the same event as too many matches, and it does not lead to the same place: nothing
-        to choose between means the name here is not the name the boxes file them under."""
         said = _enriched(Counter({Outcome.UNKNOWN: 3}))
         assert "not found" in said
         assert "more than one" not in said
@@ -111,12 +94,9 @@ class TestWhatABatchCameTo:
         assert said.startswith("1 filled in")
 
     def test_an_empty_batch_still_says_something(self) -> None:
-        """A note that is the empty string is a job with no note, which is the state this exists
-        to end."""
         assert _enriched(Counter()) == "There's nothing to look up."
 
     def test_only_the_two_that_need_nobody_count_as_settled(self) -> None:
-        """What the job reports as done, and what the queue is allowed to stop asking about."""
         assert Outcome.WROTE.settled and Outcome.LINKED.settled
         assert not Outcome.AMBIGUOUS.settled and not Outcome.UNKNOWN.settled
 
@@ -146,7 +126,6 @@ async def test_the_batch_asks_about_every_subject_it_was_given(
 async def test_a_key_left_in_an_older_payload_is_never_used(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """The key is the sealed store's, read as the job runs; a payload's is not trusted or needed."""
     entities = _Entities([Outcome.WROTE])
     context = await context_for(
         STASH_ENRICH,
@@ -161,8 +140,6 @@ async def test_a_key_left_in_an_older_payload_is_never_used(
 async def test_the_batch_says_what_it_came_to_where_the_toast_sends_people(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """A finished job saying nothing is worse than not looking: the toast sends people to the job
-    list, and a green job over an unchanged record is indistinguishable from a broken button."""
     entities = _Entities([Outcome.WROTE, Outcome.AMBIGUOUS])
     context = await context_for(
         STASH_ENRICH,
@@ -184,8 +161,6 @@ async def test_the_batch_says_what_it_came_to_where_the_toast_sends_people(
 async def test_a_subject_that_has_gone_is_skipped_rather_than_failing_the_batch(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """This runs behind somebody's back and the batch is worth finishing. A row with no id, no
-    name, a kind Sift has no word for, or a payload entry that is not a row at all, is dropped."""
     entities = _Entities()
     context = await context_for(
         STASH_ENRICH,
@@ -208,13 +183,6 @@ async def test_a_subject_that_has_gone_is_skipped_rather_than_failing_the_batch(
 async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """A batch is a list of separate questions, and one of them raising is a fact about that
-    subject alone.
-
-    Here a stash-box answers with an alias the person already holds in a different case and the
-    insert refuses it; the rest of the batch must still be asked, and the note must say which one
-    failed, since it is written after the loop.
-    """
     entities = _Entities(
         [Outcome.WROTE, RuntimeError("that alias is already there"), Outcome.LINKED]
     )
@@ -233,11 +201,9 @@ async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
 
     assert [one[1] for one in entities.asked] == ["p1", "p2", "p3"]
     note = str((await context.queue.get(context.job.id)).note)  # type: ignore[union-attr]
-    # The partial result is reported in full: what landed, and that one of them did not.
     assert "1 filled in" in note
     assert "1 already agreed" in note
     assert "Sift couldn't look up 1 Person. Settings > Tasks and Activity > Logs shows why." in note
-    # The one is kept by id, for the row to name to whoever may see her.
     said = (await context.queue.get(context.job.id)).payload["said"]  # type: ignore[union-attr]
     assert ["person", "p2", "1 Person"] in said["note"]
     assert "which" not in said
@@ -263,7 +229,6 @@ async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
 
     job = await context.queue.get(context.job.id)
     assert job is not None
-    # Nothing else happened, so nothing else is said.
     assert (
         job.note
         == "Sift couldn't look up 1 Site and 2 People. Settings > Tasks and Activity > Logs shows why."
@@ -275,10 +240,6 @@ async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
 async def test_sealed_keys_still_park_the_whole_batch(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """The one exception that must NOT be swallowed. `JobBlocked` says the keys are sealed, which
-    is true of every subject in the batch and of none of them in particular: the kernel parks the
-    job until somebody signs in, at no cost to its attempts. Counted as a subject that went wrong,
-    it would instead be a batch that quietly asked nobody anything."""
     entities = _Entities([JobBlocked("the stash-box keys are sealed")])
     context = await context_for(
         STASH_ENRICH,
@@ -312,12 +273,6 @@ async def test_a_batch_with_nothing_in_it_asks_nobody_and_still_says_so(
 async def test_the_pile_narrowed_to_one_file_holds_that_file_and_counts_only_it(
     service: StashBoxService, temp_db: Database, context_for: Callable[..., Awaitable[JobContext]]
 ) -> None:
-    """What the chooser on a file's own menu asks for.
-
-    Not a second method and not a filter applied afterwards: the pile is PAGED, so a file whose
-    match sits on page four would come back empty from a client-side filter and read as "nothing
-    found". Same order, same rules, narrowed in the query.
-    """
     adapter = _Adapter([_found(0.9, duration_ms=61_000)])
     await _a_box(service, adapter)
     await _a_file(temp_db, "a1")
@@ -346,8 +301,6 @@ async def test_the_pile_narrowed_to_one_file_holds_that_file_and_counts_only_it(
 async def test_a_file_nothing_was_found_for_has_an_empty_pile_of_its_own(
     service: StashBoxService, temp_db: Database, context_for: Callable[..., Awaitable[JobContext]]
 ) -> None:
-    # A count of nought rather than the whole pile's count, which would tell the sheet there was
-    # something waiting and then draw nothing.
     adapter = _Adapter([_found(0.9, duration_ms=61_000)])
     await _a_box(service, adapter)
     await _a_file(temp_db, "a1")
@@ -371,8 +324,6 @@ async def test_every_person_a_box_invented_and_never_linked_is_asked_of_that_box
     temp_db: Database,
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """The people a box made before 0.1.190: asked by name, of the box that made them and no
-    other, and the pass remembered, so a second run asks nobody."""
     box = await _people_a_box_invented(service, temp_db)
     entities = _Entities([Outcome.LINKED])
 
@@ -400,7 +351,6 @@ async def test_every_person_a_box_invented_and_never_linked_is_asked_of_that_box
 async def test_the_people_a_box_invented_are_only_those_still_unlinked(
     service: StashBoxService, temp_db: Database
 ) -> None:
-    """Idempotent before the pass is remembered: a person already linked is never asked again."""
     box = await _people_a_box_invented(service, temp_db)
 
     assert await service.any_invented_unlinked()
@@ -431,8 +381,6 @@ async def test_a_box_switched_off_leaves_its_inventions_owed_rather_than_done(
     temp_db: Database,
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """A box that is off asks nobody, so its pass is NOT remembered: its people wait for a sweep
-    with it switched on, while the box beside it, switched on, is asked and remembered."""
     box = await _people_a_box_invented(service, temp_db)
     other = await service.add(
         name="FansDB",
@@ -440,7 +388,6 @@ async def test_a_box_switched_off_leaves_its_inventions_owed_rather_than_done(
         api_key="a-real-key",
         master_key=A_KEY,
     )
-    # Invented for this file; see `tests/gates/data/names_cast.txt`.
     await temp_db.execute(
         "INSERT INTO people (id, name, created_at, created_by_kind, created_by_box_id)"
         " VALUES ('p-other', 'Ines Dray', 0, 'box', ?)",
@@ -477,12 +424,8 @@ async def test_every_site_a_box_made_and_never_linked_is_asked_of_that_box_once(
     temp_db: Database,
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """A studio or network a box named before its id was kept wears a letter until that box is
-    asked. The Site half of the pass asks it, is remembered apart from the people, and a box that
-    failed on one is not remembered, so the next pass asks it again."""
     box = await _people_a_box_invented(service, temp_db)
     await service.record_catch_up(invented_pass(box))
-    # Invented for this file; see `tests/gates/data/names_cast.txt`.
     for site_id, name, made_by in (
         ("s-bare", "Harbour Network", box),
         ("s-yours", "Quillhouse", None),
@@ -520,12 +463,6 @@ async def test_every_site_a_box_made_and_never_linked_is_asked_of_that_box_once(
 async def test_a_person_an_exact_match_invents_ends_linked_with_a_cover(
     service: StashBoxService, temp_db: Database, context_for: Callable[..., Awaitable[JobContext]]
 ) -> None:
-    """The whole of the row, end to end through the real service and the real kept match.
-
-    A person a confirmed match creates gets the same photograph a linked lookup brings: the box's
-    id is kept on the answer, survives being kept in Sift's own table, and the row the answer made
-    is linked by it the moment it is made, and the cover comes with the link.
-    """
     adapter = _KnowsHer()
     box = await _a_box(service, adapter)
     await _a_file(temp_db, "a1")
@@ -560,9 +497,6 @@ async def test_a_person_an_exact_match_invents_ends_linked_with_a_cover(
 async def test_a_batch_entry_carrying_the_boxs_id_is_linked_by_it_rather_than_searched(
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """What a confirmed page queues for the rows it invented: the box and that box's id, so the
-    job links them by it. An entry without one is searched by name as it always was, and an id
-    from a box this batch was told not to ask is not used: one press, one box."""
     entities = _Entities([Outcome.UNKNOWN, Outcome.UNKNOWN])
     context = await context_for(
         STASH_ENRICH,
@@ -585,9 +519,6 @@ async def test_a_batch_entry_carrying_the_boxs_id_is_linked_by_it_rather_than_se
 async def test_an_old_answer_read_as_a_creators_carries_the_studios_id_to_the_creator(
     service: StashBoxService, temp_db: Database
 ) -> None:
-    """A payload kept while a creators box's studios were read as sites carries the studio's id under
-    `site`. Read today the studio is the creator, so its id is the creator's. Left under `site`
-    it would name a row nothing makes, and the creator a confirmation invents would go unlinked."""
     service._adapter = _Adapter()  # type: ignore[assignment]
     box_id = await service.add(
         name="A creators box",
@@ -621,9 +552,6 @@ async def test_an_old_answer_read_as_a_creators_carries_the_studios_id_to_the_cr
 async def test_the_registered_file_question_can_link_what_it_invents(
     clean_handlers: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The scan is handed the enricher by the ONE place that registers it. Without it an exact match
-    applied by the unattended pass invents a person and never links her, and no test that calls
-    `scan` directly could tell: they hand it whatever they like."""
     import sift.slices.stash_boxes.jobs as jobs_module
     from sift.kernel.jobs import registered_handlers
 
@@ -645,14 +573,9 @@ async def test_the_registered_file_question_can_link_what_it_invents(
     assert seen.get("entities") is entities
 
 
-# --- kept local, and the apply word carried down a sweep --------------------------------------------
-
-
 async def test_a_file_kept_local_before_its_question_went_out_is_finished_and_says_why(
     service: StashBoxService, temp_db: Database, context_for: Callable[..., Awaitable[JobContext]]
 ) -> None:
-    """Marked kept local after the job was queued: the job is not a failure and asks nobody: the
-    decision is the answer, and the note says it rather than "no box had heard of it"."""
     from sift.kernel.access.catalog import set_kept_local_on
 
     adapter = _Adapter([_found(EXACT)])
@@ -676,8 +599,6 @@ async def test_a_sweep_pressed_with_its_apply_word_hands_it_to_every_child_and_t
     job_queue: JobQueue,
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> None:
-    """The press decides whether answers are accepted without asking, and it decides for the whole
-    run: each question queued and the page that carries on all say the same thing."""
     await _a_box(service, _Adapter())
     access = _Access([_Asset(f"a{n}") for n in range(10)])
     access.cap = 4
@@ -730,7 +651,6 @@ async def test_a_creator_username_that_lands_queues_the_boxs_picture_of_them(
 async def test_a_username_the_rules_did_not_write_queues_no_picture(
     service: StashBoxService, temp_db: Database, context_for: Callable[..., Awaitable[JobContext]]
 ) -> None:
-    """A rule that ignores usernames ignores their pictures too."""
     register_handler(STASH_CREATOR_PICTURE, _never_called, name="Keeping a picture")
     await _a_box(service, _Adapter([_a_creators_scene()]))
     await _a_file(temp_db, "a1")
@@ -750,7 +670,6 @@ async def test_a_username_the_rules_did_not_write_queues_no_picture(
 
 
 def test_a_username_without_the_boxs_id_is_owed_no_picture() -> None:
-    """With no id there is nothing to fetch the picture by, and a name search is not an answer."""
     assert creator_pictures_owed(_a_creators_scene(studio_id=None), box_id="b", asset_id="a") == []
 
 
@@ -813,8 +732,6 @@ async def test_the_picture_job_waits_for_the_keys_rather_than_asking_without_the
 
 
 class _NoStudioPicture(_Studios):
-    """A box that knows the studio and keeps no picture for it."""
-
     async def site(self, box: Box, remote_id: str) -> FoundRecord | None:
         self.studios.append(remote_id)
         return FoundRecord(
@@ -834,8 +751,6 @@ async def test_a_studio_picture_that_will_not_come_keeps_nothing(
     context_for: Callable[..., Awaitable[JobContext]],
     adapter: _Studios,
 ) -> None:
-    """A studio with no picture, or a box that does not answer, leaves the creator as they were:
-    nothing is kept and the job ends rather than failing."""
     register_handler(STASH_CREATOR_PICTURE, _never_called, name="Keeping a picture")
     box_id = await _a_box(service, adapter)
     await _a_file(temp_db, "a1")
@@ -899,7 +814,6 @@ class _QueueRefuses:
 async def test_a_picture_the_queue_will_not_take_is_let_go_and_one_owed_nothing_asks_nothing() -> (
     None
 ):
-    """The picture is extra: an answer that landed is never made to fail by it."""
     from sift.slices.stash_boxes.jobs import ask_for_creator_pictures
 
     refusing = _QueueRefuses()

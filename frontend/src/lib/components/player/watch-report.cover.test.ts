@@ -1,10 +1,8 @@
-/* Time watched is charged to the part of the file it was watched in. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { WatchReport, type WatchPiece } from './watch-report';
 
 afterEach(() => vi.restoreAllMocks());
 
-/** The map sent for one stretch of `ms`, over a file of 100 seconds in ten parts. */
 async function watched(from: number, to: number, ms: number) {
 	const pieces: WatchPiece[] = [];
 	let position = from;

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every read and write the face feature makes, and the only place that knows any SQL.
-
-**A face's numbers are stored**, which is why adding a person is arithmetic over data already
-held rather than a second read of every file. **A pass over one file replaces that file's previous
-results outright**, but what a person decided about a face (named, refused, set aside, grouped,
-removed) is remembered against its description and put back when a fresh face in the same file
-agrees closely (`ALREADY_DECIDED`). Every value is bound as a parameter: there is no ORM, and
-nothing here builds SQL by formatting a string.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +30,6 @@ from sift.slices.faces.store_refusals import RefusalsStore
 from sift.slices.faces.store_removals import RemovalsStore
 from sift.slices.faces.store_showing_others import ShowingOthersStore
 
-#: The names callers import from here, wherever in the store they are defined.
 __all__ = [
     "NAMES_THE_FILE",
     "PRODUCT",
@@ -72,4 +62,4 @@ class Store(
     PeopleStore,
     ModelsStore,
 ):
-    """The face tables, one part per subject, each standing on `PicturesStore`."""
+    pass

@@ -1,9 +1,3 @@
-/** What the greyed-control reader counts, and the ways a control answers for itself.
- *
- * `scripts/check_tips.js` holds every component to `scripts/lib/tips.js`: a greyed control says why
- * in a Hint, or its code names the press it is waiting on.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { greyedWithoutAHint, greys, sayTheirWhy } from '../../../scripts/lib/tips.js';

@@ -1,6 +1,3 @@
-/* The scrub line: the time so far at the line's start, the length at its end, no clock where there
- * is no playhead, and the clocks' room kept where a bar asks. */
-
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ScrubLine from './ScrubLine.svelte';

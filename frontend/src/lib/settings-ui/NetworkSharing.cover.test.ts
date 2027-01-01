@@ -1,5 +1,3 @@
-/* Turning network sharing on and off: what is said while Sift restarts, and what it says happened. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { Sharing } from '$lib/bridge';

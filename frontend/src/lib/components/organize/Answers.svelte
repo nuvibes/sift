@@ -2,43 +2,30 @@
 	import type { Snippet } from 'svelte';
 	import type { IconName } from '$lib/design/icons';
 
-	/** One answer to a question on Organize: its words, and what pressing it does. */
 	export interface Answer {
 		label: string;
-		/** What pressing it does. A press that goes somewhere is a `run` that navigates. */
 		run: () => void;
 		icon?: IconName;
-		/** Draw the glyph solid, as the verb it came from does. */
 		filled?: boolean;
-		/** Red in the menu: the answer destroys something. */
 		destructive?: boolean;
 		disabled?: boolean;
-		/** Why it is greyed, one sentence. */
 		why?: string;
 	}
 
-	/** An affirmative that opens a chooser first ("Add as Person"). */
 	export interface Door {
 		label: string;
 		icon?: IconName;
 		disabled?: boolean;
-		/** Why it is greyed, one sentence. */
 		why?: string;
-		/** What the button opens: a picker, or rows. */
 		menu: Snippet;
-		/** What the opened menu is called, for anybody who cannot see it. */
 		menuLabel: string;
-		/** Whether the menu scrolls its own contents: rows do, a picker that scrolls itself does not. */
 		scrolls?: boolean;
 	}
 
-	/** What the affirmative says while it is on its way, the same on every shape. */
 	export const ANSWERING = 'Answering\u2026';
 </script>
 
 <script lang="ts">
-	/* The answers to one Organize question: the affirmative is the button, the rest behind its
-	 * chevron, at the end of the row and the foot of what holds it. */
 	import {
 		Button,
 		ContextMenuGroup,
@@ -49,29 +36,21 @@
 	} from '$lib/components/common';
 
 	interface Props {
-		/** The affirmative: the answer the question expects. */
 		yes: Answer | Door;
-		/** Every other answer, in the order the question reads them. */
 		rest?: readonly Answer[];
-		/** Who or what the question is about, for the chevron's name: "More for Duplicates". */
 		about: string;
-		/** The affirmative is on its way: its words say so and nothing can be pressed. */
 		busy?: boolean;
-		/** Nothing here can be pressed (another answer on the screen is on its way). */
 		disabled?: boolean;
-		/** `secondary` for a row's answer under a card that has its own: one main action a card. */
 		tone?: 'primary' | 'secondary';
 	}
 
 	let { yes, rest = [], about, busy = false, disabled = false, tone = 'primary' }: Props = $props();
 
-	/* The two kinds of affirmative, told apart once so each branch below reads its own. */
 	const door = $derived('menu' in yes ? yes : null);
 	const act = $derived('menu' in yes ? null : yes);
 	const whyGreyed = $derived(yes.disabled ? (yes.why ?? '') : '');
 </script>
 
-<!-- The other answers in parts: decided here, then those that go somewhere, then destructive. -->
 {#snippet others()}
 	{@const destroys = rest.filter((one) => one.destructive)}
 	{@const goes = rest.filter((one) => !one.destructive && one.icon === 'arrow_forward')}
@@ -147,9 +126,6 @@
 </div>
 
 <style>
-	/*
-	 * At the row's end and the foot of its holder; inside a card, `--card-actions-justify` decides.
-	 */
 	.answers {
 		display: flex;
 		justify-content: var(--card-actions-justify, flex-end);

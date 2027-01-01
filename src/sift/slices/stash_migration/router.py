@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Stash routes. Admin only, and every one that changes anything is CSRF-guarded.
-
-A Stash library is brought into the library as a whole, the same kind of act as a restore, so a
-guest is refused before anything is read. The database is the file the admin chose in
-the desktop application's own file dialog, or Stash's folder picked in a browser, and either is
-confined to the folders Sift has been given, which is the rule the folder picker follows.
-"""
 
 from __future__ import annotations
 
@@ -49,7 +42,6 @@ async def last_read(
     return None if found is None else StashRead(**found)
 
 
-#: How many waiting rows a page holds when the caller does not say.
 WAITING_PAGE = 50
 
 

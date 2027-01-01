@@ -1,12 +1,3 @@
-/*
- * The three properties that decide whether the grid is usable at three thousand items.
- *
- * All three fail the same way: the grid still works, and gets slower the more there is of it,
- * so none of them shows up in a screenshot or in an assertion about what is on screen. They are
- * only ever caught by counting: how many observers, how many decoders, how many requests still in
- * flight after the tile that asked for them has gone.
- */
-
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	PreviewLoader,
@@ -16,7 +7,6 @@ import {
 	VISIBLE_POOL_CAP
 } from './viewport.svelte';
 
-/** A stand-in that counts how many of itself were constructed. */
 class FakeObserver {
 	static built = 0;
 	static instances: FakeObserver[] = [];
@@ -44,7 +34,6 @@ class FakeObserver {
 		this.observed.clear();
 	}
 
-	/** Drive a visibility change the way the browser would. */
 	fire(target: Element, isIntersecting: boolean, intersectionRatio = 1) {
 		this.#callback(
 			[{ target, isIntersecting, intersectionRatio } as IntersectionObserverEntry],
@@ -67,9 +56,6 @@ describe('two observers for the whole grid', () => {
 			watcher.watch(document.createElement('div'), () => {});
 		}
 
-		// The number that matters. One observer per tile is the natural thing to write and it is
-		// the reason grids stop scrolling smoothly: every one of them is re-checked against every
-		// scroll, and nothing about the result looks wrong until there are thousands.
 		expect(FakeObserver.built, 'a tile built its own observer').toBe(2);
 		expect(watcher.observerCount).toBe(2);
 		expect(watcher.watchedCount).toBe(100);
@@ -105,13 +91,6 @@ describe('two observers for the whole grid', () => {
 });
 
 describe('a slot goes to what is on the screen before the row below it', () => {
-	/*
-	 * The rank a tile claims a slot with is its share of the SCREEN. The observer that starts a
-	 * clip's fetch watches a row either side of the screen as well, and a tile anywhere in that row
-	 * is wholly inside its widened box: read from there, the row below the screen would rank as high
-	 * as the middle of it, and slots would play tiles nobody could see while tiles on the screen
-	 * showed their stills.
-	 */
 	function observers() {
 		const near = FakeObserver.instances.find((one) => one.margin !== '');
 		const seen = FakeObserver.instances.find((one) => one.margin === '');
@@ -153,8 +132,6 @@ describe('the video pool is capped', () => {
 		const pool = new VideoPool();
 		const granted: string[] = [];
 
-		// Twenty tiles on screen at the same time, which "play everything visible" makes ordinary
-		// on a large display. Twenty decoders is not ordinary: it is how a tab runs out of memory.
 		for (let index = 0; index < 20; index += 1) {
 			if (pool.claim(`asset-${index}`, index)) granted.push(`asset-${index}`);
 		}
@@ -166,7 +143,6 @@ describe('the video pool is capped', () => {
 	test('the tiles being looked at are the ones that get the slots', () => {
 		const pool = new VideoPool();
 
-		// Four weak claims fill it, then a strong one arrives.
 		for (let index = 0; index < VIDEO_POOL_CAP; index += 1) pool.claim(`edge-${index}`, 0.1);
 		pool.claim('centre', 0.9);
 
@@ -202,11 +178,6 @@ describe('the video pool is capped', () => {
 });
 
 describe('the cap changes when somebody asks for everything visible', () => {
-	/* "Preview everything visible" is supposed to mean everything visible, and against the resting
-	 * cap it would mean four, so on a screen of forty tiles, thirty-six would sit still and the
-	 * setting would look broken. Four is the number for a pool filling itself from scrolling, not for one that was
-	 * asked for. */
-
 	test('a raised cap lets a whole screenful play', () => {
 		const pool = new VideoPool();
 		pool.resize(VISIBLE_POOL_CAP);
@@ -226,8 +197,6 @@ describe('the cap changes when somebody asks for everything visible', () => {
 	});
 
 	test('lowering it stops the extra ones there and then', () => {
-		// Turning the setting off has to stop the videos it started. Waiting for the next claim
-		// would leave forty of them decoding until something happened to scroll.
 		const pool = new VideoPool();
 		pool.resize(VISIBLE_POOL_CAP);
 		for (let index = 0; index < 30; index += 1) pool.claim(`tile-${index}`, 0.5);
@@ -238,7 +207,6 @@ describe('the cap changes when somebody asks for everything visible', () => {
 	});
 
 	test('and keeps the strongest claims when it does', () => {
-		// The tiles in the middle of the screen, not whichever four were asked for first.
 		const pool = new VideoPool();
 		pool.resize(VISIBLE_POOL_CAP);
 		pool.claim('edge', 0.1);
@@ -259,7 +227,6 @@ describe('a preview stops being fetched when its tile leaves', () => {
 
 		const never = vi.fn((_url: string, init?: RequestInit) => {
 			seen = init?.signal ?? undefined;
-			// A request that never settles on its own, so the only way out is the abort.
 			return new Promise<Response>((_resolve, reject) => {
 				init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
 			});
@@ -284,7 +251,6 @@ describe('a preview stops being fetched when its tile leaves', () => {
 				})
 		);
 
-		// Two hundred tiles crossed in a couple of seconds, each cancelled as it went past.
 		const started = [];
 		for (let index = 0; index < 200; index += 1) {
 			started.push(loader.prefetch(`asset-${index}`, `/preview/${index}`, fetcher as never));
@@ -324,13 +290,6 @@ describe('a preview stops being fetched when its tile leaves', () => {
 });
 
 describe('a preview set aside because it was not built yet can be asked for again', () => {
-	/* A video's preview does not exist until the sprite job behind it finishes, so a tile that
-	 * comes on screen mid-scan answers 404 and is remembered as missing: otherwise every scroll
-	 * re-asks it and an image-heavy library spends a refused request per tile for ever. But
-	 * "missing" for the life of the loader would hide a sprite built after the tile was first
-	 * seen until the page was reloaded. `forget` is what the grid calls when work settles to let
-	 * it be asked once more.
-	 */
 	test('a 404 is remembered, then forgotten so the built clip loads', async () => {
 		vi.stubGlobal('URL', {
 			createObjectURL: () => 'blob:preview',
@@ -338,16 +297,13 @@ describe('a preview set aside because it was not built yet can be asked for agai
 		});
 
 		const loader = new PreviewLoader();
-		// Still being built when the tile first appears: 404, and the still picture stays.
 		const notYet = vi.fn(() => Promise.resolve({ ok: false } as Response));
 		await loader.prefetch('vid', '/preview/vid', notYet as never);
 		expect(loader.urlFor('vid')).toBeUndefined();
 
-		// Remembered as missing: asking again does not even reach the fetcher.
 		await loader.prefetch('vid', '/preview/vid', notYet as never);
 		expect(notYet).toHaveBeenCalledTimes(1);
 
-		// The sprite job has finished and work settled, so the miss is forgotten: now the clip loads.
 		loader.forget('vid');
 		const built = vi.fn(() =>
 			Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob(['clip'])) } as Response)
@@ -381,12 +337,6 @@ describe('a refused clip is remembered by its address', () => {
 });
 
 describe('loaded clips do not accumulate for ever', () => {
-	/*
-	 * A browser holds a blob until its URL is revoked. Without a bound, a long scroll through a
-	 * large library keeps every clip it ever fetched (a fifth of a megabyte each, thousands of
-	 * them), and the machine this is meant to stay smooth on is the first to notice. Nothing looks
-	 * wrong while it happens.
-	 */
 	function clipFetcher() {
 		return vi.fn(() =>
 			Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob(['clip'])) } as Response)
@@ -423,7 +373,6 @@ describe('loaded clips do not accumulate for ever', () => {
 		await loader.prefetch('keep', '/preview/keep', fetcher as never);
 		await loader.prefetch('b', '/preview/b', fetcher as never);
 		await loader.prefetch('c', '/preview/c', fetcher as never);
-		// Asking again is the grid saying it is still wanted.
 		await loader.prefetch('keep', '/preview/keep', fetcher as never);
 		await loader.prefetch('d', '/preview/d', fetcher as never);
 
@@ -432,11 +381,6 @@ describe('loaded clips do not accumulate for ever', () => {
 	});
 
 	test('a clip a tile on screen wants is never dropped, however many are on screen', async () => {
-		/*
-		 * A cache smaller than the screen would evict, with each clip that arrived, one that a visible
-		 * tile was playing, so "Preview everything visible" would light only some of what is in view.
-		 * The ceiling is for what has gone off the screen; what is on it stays.
-		 */
 		const revoked: string[] = [];
 		vi.stubGlobal('URL', {
 			createObjectURL: () => `blob:${Math.random()}`,
@@ -453,7 +397,6 @@ describe('loaded clips do not accumulate for ever', () => {
 		expect(loader.readyCount, 'a clip on screen was evicted').toBe(10);
 		expect(revoked).toEqual([]);
 
-		// Scrolled away: the next arrival reclaims down to the ceiling, oldest first.
 		onScreen.clear();
 		onScreen.add('next');
 		await loader.prefetch('next', '/preview/next', fetcher as never);
@@ -463,12 +406,6 @@ describe('loaded clips do not accumulate for ever', () => {
 	});
 
 	test('reading a clip does not change anything, because reads happen while drawing', async () => {
-		/*
-		 * The trap this guards: marking an entry as recently used on read is the obvious way to
-		 * write an LRU, and this one is read during render. Mutating reactive state there is a
-		 * re-render loop: the same shape as a grid fetching its first page for as long as the tab
-		 * is open.
-		 */
 		vi.stubGlobal('URL', {
 			createObjectURL: () => `blob:${Math.random()}`,
 			revokeObjectURL: () => {}
@@ -479,8 +416,6 @@ describe('loaded clips do not accumulate for ever', () => {
 		await loader.prefetch('first', '/preview/first', fetcher as never);
 		await loader.prefetch('second', '/preview/second', fetcher as never);
 
-		// Read the older one many times. If reading reordered the cache, the next insert would drop
-		// a different entry than it does here.
 		for (let index = 0; index < 10; index += 1) loader.urlFor('first');
 		await loader.prefetch('third', '/preview/third', fetcher as never);
 
@@ -490,9 +425,6 @@ describe('loaded clips do not accumulate for ever', () => {
 });
 
 describe('a clip built again is fetched again', () => {
-	/* A clip is held by the tile's id, and a rebuilt clip has a new address (its token is the
-	 * picture's digest). Held by id alone, the tile would go on playing the clip from before the
-	 * rebuild for as long as the tab was open, however many times the page was read. */
 	test('a new address for a held clip fetches it, and the old one is let go once it lands', async () => {
 		let made = 0;
 		const revoked: string[] = [];
@@ -518,8 +450,6 @@ describe('a clip built again is fetched again', () => {
 });
 
 describe('how many previews are moving', () => {
-	/* What the preview control's tooltip counts: the holders drawn playing, which is a slot AND the
-	 * clip in hand. A slot held for a clip still on its way is a still picture. */
 	test('counts the holders the question says are moving, and follows them as they leave', () => {
 		const pool = new VideoPool(VISIBLE_POOL_CAP);
 		for (const id of ['a', 'b', 'c']) pool.claim(id, 1);

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an earlier version's benchmark stored, put back on Automatic once, and what Automatic uses."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel import measured
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
@@ -29,20 +28,16 @@ READS, SHARE = selftest.SHARE_READS_KEY, faces.CORE_SHARE_KEY
 
 
 class Library:
-    """A library, its settings, and the rates an earlier version measured for this hardware."""
-
     def __init__(self, database: Database, tmp_path: Path, admin: Viewer) -> None:
         self.database, self.tmp_path, self.admin = database, tmp_path, admin
         self.hub = SettingsService(database)
 
     def started(self) -> tuple[RatesStore, SelfTestRunner]:
-        """The rates and the runner as a start of Sift makes them."""
         rates = RatesStore(self.database)
         return rates, a_runner(self.tmp_path, rates)
 
     async def measured(self, measurement: Measurement) -> None:
         kept = MachineRates.from_measurement(a_machine().profile, measurement, now=1)
-        # As the earlier version stored it: with no word of either.
         await RatesStore(self.database).save(replace(kept, numbers={}, unsure=None))
 
     async def benchmark_wrote(self, numbers: dict[str, int]) -> None:
@@ -91,7 +86,6 @@ def _advice() -> dict[str, int]:
 async def test_what_the_benchmark_wrote_goes_back_to_automatic_and_a_persons_number_stays(
     library: Library,
 ) -> None:
-    """The earlier form: two numbers the benchmark wrote, and a share set by hand since."""
     await library.measured(a_measurement())
     await library.benchmark_wrote({TASKS: 18, PREVIEWS: 8, SHARE: 12})
     await library.hub.apply(library.admin, {SHARE: 52})
@@ -108,7 +102,6 @@ async def test_the_step_runs_once_and_never_takes_a_number_set_after_it(library:
     await library.benchmark_wrote({TASKS: 18})
     assert await library.settle() == {TASKS: 18}
     lines = await library.receipts()
-    # Exactly the measured number, set by hand after the upgrade: theirs from now on.
     await library.hub.apply(library.admin, {TASKS: _advice()[TASKS]})
 
     assert await library.settle() == {}
@@ -144,7 +137,6 @@ async def test_a_number_the_benchmark_wrote_and_a_person_changed_since_stays(
 async def test_a_number_the_kept_result_is_unsure_of_is_still_what_automatic_uses(
     library: Library,
 ) -> None:
-    """The earlier number stands behind Automatic, so an upgrade changes how nothing runs."""
     unsure = replace(a_measurement(), chosen=2, why=choosing.TOO_CLOSE, sure=False, rounds=3)
     await library.measured(unsure)
     await library.benchmark_wrote({TASKS: 18})

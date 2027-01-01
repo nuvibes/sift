@@ -1,32 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Backup: export the library's records, keep the last few automatically, and put one back.
-
-What a backup holds is the database, and that is the whole of it. Tags, ratings, People,
-collections, settings and the fingerprints that tie them to files: those are what somebody spent
-their time on and the only thing here that cannot be made again. The media is not copied and is
-not meant to be: it is the user's own, it is usually far too large to keep a second copy of, and
-Sift only ever reads it. The thumbnails, previews and the search index are not copied either,
-because a scan rebuilds them from the media.
-
-That has to be said on the screen rather than merely be true. Somebody who believes their files
-are safe here, and then loses a drive, has been failed by the wording as surely as by a bug.
-
-Two ways to take one, both of them admin-only. **Export now** hands the file to the browser to
-save. **Scheduled** writes into a chosen folder on the machine, every few days at a time of day,
-keeping the last few and deleting the ones past that. The schedule is a few preferences rather
-than a table: a table with one row in it forever is not a schema.
-
-Importing this package declares those preferences. It registers no tables: backup reads the
-database and does not extend it.
-
-It also holds the LIBRARIES: making a new one, importing a backup as a new one, and switching the
-running server between them (`libraries`). Here rather than in a slice of its own because a new
-library made from an upload IS a restore into somewhere else, and the unpacking that does it is this
-slice's; a slice may not import another, and two copies of the unpacking would be two readings of
-one archive format. The switch itself is a clean stop and a start, asked of whatever supervises the
-process: which library is running is a fact about the process, not a preference stored inside one
-library, so this registers nothing for it either.
-"""
 
 from __future__ import annotations
 
@@ -86,35 +58,15 @@ from sift.slices.backup.service import (
     Workers,
 )
 
-#: The most backups the rotation will keep. A ceiling rather than a preference: these are copies of
-#: one database, and a number in the hundreds is a mistyped one rather than a plan.
 MAX_KEEP = 60
 
 
 def _folder_validator(value: Any) -> str:
-    """Check the shape of a destination folder, which is all that can be checked from here.
-
-    Whether the folder exists, sits inside a folder Sift has been given (and outside its libraries)
-    and can be written to are questions about a disk, and the answers change; they are asked at the
-    moment a backup is written and again when the schedule is saved. What is checked here is what cannot ever be right: a relative path, which
-    would be resolved against wherever Sift happens to be running, and a `..` segment, which is an
-    attempt to climb out of somewhere.
-
-    Empty means "Sift's own folder", which is the default and always works.
-    """
     if not isinstance(value, str):
         raise SettingError("Choose a folder.")
     folder = value.strip()
     if not folder:
         return ""
-    # Asked of the site rather than looked for at the front of the string. A leading slash is
-    # how POSIX spells an absolute path and is NOT how Windows spells one: `C:\\backups` does not
-    # start with a slash, so a check for one would refuse every valid folder there and the setting
-    # could not be saved at all. It is not merely a stricter rule either: on Windows a path that
-    # DOES begin with a slash is resolved against whichever drive happens to be current, which is
-    # exactly the thing this refuses a relative path for.
-    #
-    # `is_absolute` also accepts a UNC path, which is what a folder on another machine looks like.
     if not Path(folder).is_absolute():
         raise SettingError(
             "That isn't a full path. Enter the full path, starting with its drive or network share."
@@ -125,26 +77,18 @@ def _folder_validator(value: Any) -> str:
 
 
 def _clock_time(value: Any) -> str:
-    """A 24-hour clock time as `HH:MM`, refused with a sentence where it is not one."""
     try:
         return time_of_day(value)
     except ValueError as exc:
         raise SettingError(str(exc)) from exc
 
 
-# Filed with the other things that run on a clock rather than with the rest of Backup. The folder
-# and the number to keep stay on the Backup pane: they are about the FILE, and these two are the
-# only ones that answer "when". Drawn under the task's own row on Tasks, which already says
-# "Automatic backup" and what it saves, and only while its When starts it on its own
-# (`drawn_under` below), so neither help sentence has to name the When it needs.
 register_setting(
     key=EVERY_DAYS_KEY,
     scope="app",
     default=1,
     minimum=1,
     maximum=MAX_EVERY_DAYS,
-    # A count of days, so the screen offers it in days or in weeks through the one unit ladder
-    # every other count of days uses: "every N days or weeks" with no control of its own.
     unit="days",
     section="Scheduled tasks",
     label="How often",
@@ -166,8 +110,6 @@ register_setting(
 
 
 def _schedule_read(values: tuple[Any, ...]) -> str:
-    """The retired "How often", read from what answers it now: off while only a press runs the
-    backup, else weekly for a whole number of weeks and daily for anything else."""
     days, when = values
     if str(when) == WHEN_PRESS:
         return "off"
@@ -175,8 +117,6 @@ def _schedule_read(values: tuple[Any, ...]) -> str:
 
 
 def _schedule_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
-    """The retired "How often", written: off makes the backup press-only, daily and weekly set the
-    count of days and leave the When as it is (choosing a cadence never arms the schedule)."""
     days, when = current
     if value == "off":
         return (days, WHEN_PRESS)
@@ -187,9 +127,6 @@ def _schedule_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
     raise SettingError("Choose Off, Daily or Weekly.")
 
 
-# An older screen or script still reads and writes the three words; each is said through the
-# count of days and the When, which is where "off" is said: whether the backup starts on its own
-# is its When's alone.
 retire_setting(
     RETIRED_SCHEDULE_KEY,
     into=(EVERY_DAYS_KEY, when_key(TASK_ID)),
@@ -198,12 +135,6 @@ retire_setting(
     why="How often is a count of days and a time of day, and Off is the When's",
 )
 
-#: The backup, on the Tasks screen. Declared beside its settings so the two cannot drift: the row's
-#: cadence IS those settings' own rows. Only when pressed out of the box: where the file goes and
-#: how many to keep are worth a look before anything is written. On a schedule it runs at its
-#: time of day on the day it falls due; In quiet hours, as the range opens on that day. Each run
-#: writes its own line in the history, which is what answers "did my backup run" for longer than
-#: the job row's week.
 register_schedule(
     ScheduledTask(
         id=TASK_ID,
@@ -221,9 +152,6 @@ register_schedule(
     )
 )
 
-# Rotation matches only this library's own automatic names (`is_backup_filename`): a backup saved
-# by hand carries `SAVED_MARK`, and another library's carries another mark. Each figure keeps the
-# newest backup of a period (`retention`); a period with no backup uses up none of them.
 _NEVER_YOURS = (
     "Sift never deletes backups you saved yourself or backups of other libraries. It"
     " deletes older automatic backups after the next one."
@@ -267,9 +195,6 @@ register_setting(
     disclosure=_NEVER_YOURS,
 )
 
-#: The floor beside the three: one for a new library, the newest backup of all. A library from
-#: before the three carries its old count here (the settings step), so an update deletes nothing
-#: the count kept.
 register_setting(
     key=KEEP_KEY,
     scope="app",
@@ -284,13 +209,10 @@ register_setting(
 
 
 def _age_read(values: tuple[Any, ...]) -> int:
-    """The retired age rule, read as the days kept now."""
     return int(values[0])
 
 
 def _age_write(value: Any, current: tuple[Any, ...]) -> tuple[Any, ...]:
-    """The retired age rule, written: a number of days becomes the days kept; "never" (zero)
-    keeps what is set, since the days kept cannot be none."""
     try:
         days = int(value)
     except (TypeError, ValueError) as refused:

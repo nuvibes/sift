@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The review screen's reads, every one resolved against the user it is served to."""
 
 from __future__ import annotations
 
@@ -35,36 +34,19 @@ from sift.slices.suggestions.store import Claim
 
 
 def _a_face_to_show(group_id: str | None, odd: OddFilesOut) -> str | None:
-    """The picture for a claim: its own group's face, or the folder's biggest group as it stands.
-
-    **A claim keeps the group id it was made with, and groups do not survive being rebuilt.**
-    """
     return odd.portraits.get(group_id or "") or odd.portraits.get(odd.leading or "")
 
 
 class ScreenMixin(SuggestionBase):
-    """The questions, the outline and the filed list, scoped to who is looking."""
-
-    # --- the screen ----------------------------------------------------------------------------
-
     async def art_of(self, asset_ids: Sequence[str], *, stamp: int) -> dict[str, str | None]:
-        """The picture token for each of these files, so a card's stills may be kept."""
         return await art_of_files(self._store.database, asset_ids, stamp=stamp)
 
     async def pending(self, viewer: Viewer, *, limit: int = PAGE, offset: int = 0) -> Page:
-        """The questions still outstanding, resolved against whoever is asking.
-
-        **Scoped first, then paged**
-        """
         scoped = await self._scoped(viewer)
         begin = max(0, offset)
         shown = scoped[begin : begin + max(1, limit)]
-        # Folded once for the page: every claim on it is asked against the same people.
         names = fold_known(await self._store.people_names())
-        # The picture for each folder on the page: sorting a folder's files is asked for these
-        # and never for the whole list.
         covers = await self._access.folder_covers(viewer, [folder.id for _c, folder, _f in shown])
-        # Everything else a row asks, asked once for the page.
         odd = await self._faces.odd_files_out(
             viewer,
             list(dict.fromkeys(claim.folder_id for claim, _folder, _files in shown)),
@@ -93,10 +75,6 @@ class ScreenMixin(SuggestionBase):
         return Page(items=items, total=len(scoped))
 
     async def outline(self, viewer: Viewer, *, limit: int = PAGE) -> Outline:
-        """The front of the queue as a card draws it: the count and the stills.
-
-        **The same scoped list `pending` pages, and no row of it resolved.**
-        """
         scoped = await self._scoped(viewer)
         shown = scoped[: max(1, limit)]
         if not shown:
@@ -108,7 +86,6 @@ class ScreenMixin(SuggestionBase):
         )
 
     async def _scoped(self, viewer: Viewer) -> list[tuple[Claim, Folder, int]]:
-        """Every question still open that this user may be told about, in screen order."""
         claims = await self._store.pending(limit=MAX_OUTSTANDING, offset=0)
         folder_ids = [claim.folder_id for claim in claims]
         folders = await self._access.visible_folders_of(viewer, folder_ids)
@@ -123,7 +100,6 @@ class ScreenMixin(SuggestionBase):
         return scoped
 
     async def position_of(self, viewer: Viewer, claim_id: str) -> int | None:
-        """Where one question sits in the queue, counting from zero, or None."""
         for index, (claim, _folder, _files) in enumerate(await self._scoped(viewer)):
             if claim.id == claim_id:
                 return index
@@ -132,8 +108,6 @@ class ScreenMixin(SuggestionBase):
     async def odd_files(
         self, viewer: Viewer, claim_id: str, *, limit: int, offset: int
     ) -> OddFilesOut | None:
-        """A page of one question's odd files out that this user may see, in the row's order, and
-        how many there are; None for a question no longer open."""
         folders = {claim.id: claim.folder_id for claim, _f, _n in await self._scoped(viewer)}
         folder_id = folders.get(claim_id)
         if folder_id is None:
@@ -142,14 +116,10 @@ class ScreenMixin(SuggestionBase):
         return found[folder_id]
 
     async def visible_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> set[str]:
-        """Which of these files this user may be shown, for a caller outside this service."""
         return await self._access.visible_of(viewer, asset_ids)
 
     async def filed(self, viewer: Viewer) -> list[Filed]:
-        """What was filed without anybody being asked, as this user may be told about it."""
         scoped = await self._filed_scoped(viewer)
-        # One read for every count rather than one per row, and only for the rows this user may
-        # be told about. The count is the folder's own and this user's own (see `filed_counts`).
         counts = await self._access.filed_counts(
             viewer, [(folder.id, person.id) for folder, person in scoped]
         )
@@ -174,20 +144,15 @@ class ScreenMixin(SuggestionBase):
                     cover_at_ms=person.cover_at_ms,
                     cover_frame=person.cover_frame,
                     cover_track_id=person.cover_track_id,
-                    # No read: a person's token says how many times what this user may see has
-                    # changed and nothing about the picture, which is the whole of it (see
-                    # `face_version`, and the people router, which mints it the same way).
                     art=face_version(viewer.cache_stamp),
                 )
             )
         return out
 
     async def filed_total(self, viewer: Viewer) -> int:
-        """How many rows `filed` would hand this user, without counting the files under each."""
         return len(await self._filed_scoped(viewer))
 
     async def _filed_scoped(self, viewer: Viewer) -> list[tuple[Folder, PersonSuggestion]]:
-        """Every folder filed without asking that this user may be told about, with its person."""
         filed = await self._store.filed_without_asking()
         folders = await self._access.visible_folders_of(viewer, [one[0] for one in filed])
         people = await self._access.visible_people(viewer, [one[1] for one in filed])
@@ -202,14 +167,11 @@ class ScreenMixin(SuggestionBase):
 
 
 def _the_near_miss(claim: Claim, names: Sequence[KnownName]) -> str | None:
-    """The one person a claim's name nearly matches, or None for none or several."""
     nearly = near_misses(claim.proposed, names)
     return nearly[0] if len(nearly) == 1 else None
 
 
 def _looked(odd: OddFilesOut, files: int, *, looking: bool) -> FacesLooked:
-    """What the row may say of the faces: "none found" only where every file was looked at. Asked
-    as the row is drawn, since faces are turned on and read after the question was put."""
     if odd.looked_at >= files:
         return "read"
     return "not_yet" if looking else "off"
@@ -227,13 +189,8 @@ def _resolved(
     near_miss: str | None,
     filenames: Sequence[str],
 ) -> Proposal:
-    """One claim as this user may be told about it, out of what the page has already read.
-
-    A near miss is a NAME, and one this user may not be shown is not mentioned as a possible merge.
-    """
     per_file: tuple[str, ...] = ()
     if claim.kind == "site":
-        # One name however its files spell it: the first spelling seen stands for the rest.
         by_fold: dict[str, str] = {}
         for name in filenames:
             found = person_in_filename(name, after_prefix=True)

@@ -4,30 +4,19 @@ import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 import { filterButton, pinTheBar } from './filters-bar';
 
-/* Saving a set of filters under a name, against the real server: a saved search is per account
- * only if the server says so. */
-
-// Serial: they share one account, and one test's clean-up would wipe another's rows.
 test.describe.configure({ mode: 'serial' });
 
-/** There is nothing to keep until the screen is narrowed. */
 async function narrowedTo(page: Page, query: string) {
 	await page.goto(`/browse?q=${encodeURIComponent(query)}`);
 	await expect(page.getByRole('button', { name: 'Add to saved filters' })).toBeVisible();
 }
 
-/**
- * One save taken; asked for before the press and awaited after it. The POST pins the wait to THIS
- * save; the GET after it pins the store to having taken it. A GET alone can latch onto one already
- * in flight and return before the save is even sent.
- */
 function saveTaken(page: Page) {
 	const answered = (method: string) => (answer: Response) =>
 		answer.url().endsWith('/api/search/saved') && answer.request().method() === method;
 	return page.waitForResponse(answered('POST')).then(() => page.waitForResponse(answered('GET')));
 }
 
-/** Keep what is on screen under a name, waiting for the write rather than for the dialog. */
 async function keepAs(page: Page, called: string) {
 	await page.getByRole('button', { name: 'Add to saved filters' }).click();
 	await page.getByRole('dialog').getByLabel('Name').fill(called);
@@ -36,23 +25,18 @@ async function keepAs(page: Page, called: string) {
 	await taken;
 }
 
-/** The kept filters, at the foot of the Filter panel, opened by a press so they stay open. */
 async function keptList(page: Page) {
 	const list = page.getByRole('region', { name: 'Saved filters' });
 	if ((await list.count()) === 0) {
-		/* The bookmark's sheet first, or its veil swallows the press. */
 		await expect(page.getByRole('dialog')).toHaveCount(0);
-		/* Enabled first: straight after a `goto` the trigger is dimmed and a press does nothing. */
 		const filter = filterButton(page);
 		await expect(filter).toBeEnabled();
-		/* The trigger toggles, and the panel may already be open from the last call. */
 		if ((await filter.getAttribute('aria-expanded')) !== 'true') await filter.click();
 	}
 	await expect(list).toBeVisible();
 	return list;
 }
 
-/** The three-dot menu on one kept filter, opened. */
 async function menuFor(page: Page, name: string) {
 	const list = await keptList(page);
 	await list.getByRole('button', { name: `More for ${name}` }).click();
@@ -79,13 +63,10 @@ test('a set of filters can be kept, applied, and deleted', async ({ page }) => {
 	await narrowedTo(page, 'tags:beach');
 	await keepAs(page, 'Beach clips');
 
-	/* Exact: the row's own controls carry the search's name too. */
 	const kept = await keptList(page);
 	const row = kept.getByRole('button', { name: 'Beach clips', exact: true });
 	await expect(row).toBeVisible();
 
-	/* The address carries the filter as a NAMED PARAMETER, not inside `q` as it was typed: the
-	 * store moves it (`asNamedFilters`), and this is the one place that rewrite runs end to end. */
 	await page.goto('/browse');
 	await (await keptList(page)).getByRole('button', { name: 'Beach clips', exact: true }).click();
 	await expect(page).toHaveURL(/[?&]tags=beach/);
@@ -108,21 +89,17 @@ test('keeping one under a name already used replaces it rather than adding a sec
 		(await keptList(page)).getByRole('button', { name: 'My search', exact: true })
 	).toHaveCount(1);
 
-	// Same name, different filter.
 	await narrowedTo(page, 'tags:sunset');
 	await keepAs(page, 'My search');
 
-	/* Reloaded first: a replaced row looks identical, so the list is read back from the server. */
 	await page.reload();
 
 	const kept = await keptList(page);
 	await expect(kept.getByRole('button', { name: 'My search', exact: true })).toHaveCount(1);
 	await kept.getByRole('button', { name: 'My search', exact: true }).click();
-	// Named, not typed: see the first test.
 	await expect(page).toHaveURL(/[?&]tags=sunset/);
 });
 
-/** The dialog a kept filter is renamed in, opened from its menu. */
 async function renaming(page: Page, name: string): Promise<Locator> {
 	await (await menuFor(page, name)).getByRole('menuitem', { name: 'Rename' }).click();
 	const dialog = page.getByRole('alertdialog', { name: `Rename "${name}"?` });
@@ -172,14 +149,12 @@ test('a name another kept filter has is refused, and both keep their own', async
 });
 
 test('there is nothing to keep on a screen nobody has narrowed', async ({ page }) => {
-	/* An unnarrowed screen would keep "everything", so the control is absent. */
 	await page.goto('/browse');
 
 	await expect(page.getByRole('button', { name: 'Add to saved filters' })).toHaveCount(0);
 });
 
 test('what one account keeps is its own', async ({ page }) => {
-	// The scoping is the server's; this checks the list is this account's.
 	await narrowedTo(page, 'tags:beach');
 	await keepAs(page, 'Admin only');
 	const kept = await keptList(page);
@@ -189,11 +164,6 @@ test('what one account keeps is its own', async ({ page }) => {
 	await expect(kept.getByRole('button', { name: 'Admin only', exact: true })).toHaveCount(0);
 });
 
-/* EDITING ONE DOES NOT TOUCH THE SCREEN: an edit works on a draft, so every check below is about
- * what did NOT change. */
-
-/** What is narrowing the screen. A wall writes its paging cursor into the address on its own, so
- * that goes. */
 function narrowing(page: Page): string {
 	const params = new URL(page.url()).searchParams;
 	params.delete('from');
@@ -203,7 +173,6 @@ function narrowing(page: Page): string {
 	return params.toString();
 }
 
-/** Open the editor for one kept filter. */
 async function editorFor(page: Page, name: string) {
 	await (await menuFor(page, name)).getByRole('menuitem', { name: 'Edit' }).click();
 	const editing = page.getByRole('group', { name: 'Editing a saved filter' });
@@ -211,8 +180,6 @@ async function editorFor(page: Page, name: string) {
 	return editing;
 }
 
-/** The chips describing the SCREEN. The count is waited for first, or an empty row taken before
- * the bar is drawn would pass as unchanged. Non-ASCII goes: the cross is a ligature. */
 async function screenChips(page: Page, how_many: number): Promise<string[]> {
 	const chips = page.locator('.filters .chip');
 	await expect(chips).toHaveCount(how_many);
@@ -228,7 +195,6 @@ test('editing a kept filter leaves the screen exactly where it was', async ({ pa
 	await narrowedTo(page, 'tags:beach');
 	await keepAs(page, 'Runway clips');
 
-	/* Narrowed by something else, which opening an editor must not clear. */
 	await page.goto('/browse?media=video');
 	const narrowedBy = narrowing(page);
 	expect(await screenChips(page, 1)).toEqual(['media: Videos']);
@@ -241,11 +207,9 @@ test('editing a kept filter leaves the screen exactly where it was', async ({ pa
 	expect(await screenChips(page, 1), 'the row stopped describing the screen').toEqual([
 		'media: Videos'
 	]);
-	/* And the editor shows the FILTER: two sets of chips, each saying what it is for. */
 	await expect(editing.locator('.chip')).toHaveCount(1);
 	await expect(editing.locator('.chip')).toContainText('beach');
 
-	/* An emptied edit draws "Everything", so the word, not a count, says the drop landed. */
 	await pressCross(editing.locator('.chip').first());
 	await expect(editing.locator('.chip')).toHaveText('Everything');
 	await expect(editing.locator('.chip .remove')).toHaveCount(0);
@@ -262,8 +226,6 @@ test('editing a kept filter leaves the screen exactly where it was', async ({ pa
 	await expect(page, 'Cancel wrote the draft anyway').toHaveURL(/[?&]tags=beach/);
 });
 
-/** Press a chip's cross: it takes the pointer only while the chip is hovered, and a sliding sheet
-    moves it from under the pointer. */
 async function pressCross(chip: Locator): Promise<void> {
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		await stillFor(chip);
@@ -271,9 +233,7 @@ async function pressCross(chip: Locator): Promise<void> {
 		try {
 			await chip.locator('.remove').click({ timeout: 5_000 });
 			return;
-		} catch {
-			// Moved: once more from a still sheet.
-		}
+		} catch {}
 	}
 	await stillFor(chip);
 	await chip.hover();
@@ -283,7 +243,6 @@ async function pressCross(chip: Locator): Promise<void> {
 test('Save keeps the draft under the name, and still does not move the screen', async ({
 	page
 }) => {
-	/* The one place Save is pressed end to end. */
 	await page.goto('/browse?tags=beach&media=video');
 	await keepAs(page, 'Two things');
 
@@ -311,7 +270,6 @@ test('Save keeps the draft under the name, and still does not move the screen', 
 test('"Update from current filters" keeps what is on screen under an existing name', async ({
 	page
 }) => {
-	/* Reads the SCREEN rather than a draft, so it is a separate verb from Save. */
 	await narrowedTo(page, 'tags:beach');
 	await keepAs(page, 'Moving target');
 
@@ -330,15 +288,9 @@ test('"Update from current filters" keeps what is on screen under an existing na
 	await expect(page).not.toHaveURL(/[?&]tags=beach/);
 });
 
-/* A HOVER-OPENED PANEL FALLS SHUT, UNLESS A DIALOG IT OPENED IS OVER IT: the rename is one, and it
- * goes with the panel. A pressed panel is pinned. */
-
-/** The dwell before a trigger opens, plus room (`dwell()` in `ScreenMenus`). */
 const OPENS_AFTER_MS = 400;
-/** The grace before a left panel shuts, plus room (`leaving()` in `screen-bar`). */
 const SHUTS_AFTER_MS = 600;
 
-/** Opened by hover, so not pinned. */
 async function hoverOpen(page: Page) {
 	await filterButton(page).hover();
 	await page.waitForTimeout(OPENS_AFTER_MS);
@@ -355,7 +307,6 @@ test('a hover-opened panel shuts when you point away, and not while a name is ha
 
 	const list = page.getByRole('region', { name: 'Saved filters' });
 
-	/* The known positive: without it, a panel that never shuts passes the check below. */
 	await hoverOpen(page);
 	await page.mouse.move(0, 0);
 	await page.waitForTimeout(SHUTS_AFTER_MS);
@@ -378,11 +329,8 @@ test('a hover-opened panel shuts when you point away, and not while a name is ha
 test('an edit reorders the columns and does not overwrite the arrangement somebody set', async ({
 	page
 }) => {
-	/* An edit leads the columns with what the filter names, and must not overwrite an arrangement
-	 * set by hand. Only a real browser can set one: the chooser is a Select jsdom cannot drive. */
 	await page.goto('/browse?tags=beach');
 	await keepAs(page, 'Leads with people');
-	/* A dimension NOT in the opening five, so leading with it is visible. */
 	await page.goto('/browse?people=esmewrenfield');
 	await (
 		await menuFor(page, 'Leads with people')
@@ -390,9 +338,7 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 		.getByRole('menuitem', { name: 'Update from current filters' })
 		.click();
 
-	/* Per noun: the flat key is migrated into the file wall's. */
 	const arrangement = () => page.evaluate(() => localStorage.getItem('sift.filters.columns.asset'));
-	/* The caret is a ligature inside the text, so non-ASCII goes first. */
 	const headings = () =>
 		page
 			.locator('.column')
@@ -410,7 +356,6 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 	const byHand = await arrangement();
 	expect(byHand, 'nothing was written down, so this test cannot see it being kept').toBeTruthy();
 
-	/* People FIRST, as a position: it is in the opening five anyway, so membership is no proof. */
 	const editing = await editorFor(page, 'Leads with people');
 	await expect.poll(async () => (await headings())[0]).toBe('People');
 	expect(
@@ -424,7 +369,6 @@ test('an edit reorders the columns and does not overwrite the arrangement somebo
 	await keptList(page);
 
 	expect(await arrangement(), 'the hand-set arrangement did not survive an edit').toBe(byHand);
-	// Back at the front, where the editor had put People.
 	await expect.poll(async () => (await headings())[0]).toBe('Rating');
 });
 
@@ -447,12 +391,10 @@ test('a wall opens with the saved filter chosen for it, and no other wall does',
 		.click();
 	await taken;
 
-	/* Another wall of files keeps its own: the list is read there, and nothing is put on. */
 	await page.goto('/favorites');
 	await keptList(page);
 	await expect(page).not.toHaveURL(/[?&]tags=beach/);
 
-	/* Unpinned, the bar is out of sight and the lit control says which filter is on. */
 	await page.getByRole('button', { name: 'Unpin the filters bar' }).click();
 	await page.goto('/browse');
 	await expect(page).toHaveURL(/[?&]tags=beach/);

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Received files weighed against the free space where they are staged and where they land."""
 
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ _Usage = namedtuple("_Usage", "total used free")
 
 
 def _drives(monkeypatch: pytest.MonkeyPatch, free: dict[str, int], same: bool) -> None:
-    """Two folders on one drive or on two, each with the free space named for it."""
 
     def drive(place: Path) -> tuple[Path, int]:
         return place, 1 if same or place.name == "staging" else 2
@@ -40,8 +38,6 @@ def test_two_drives_each_need_what_they_hold_and_the_staging_one_the_copies_land
     sizes = [100 * _MB, 40 * _MB, 10 * _MB]
     _drives(monkeypatch, {"staging": 10_000 * _MB, "library": 10_000 * _MB}, same=False)
     room = transfer.room_for(sizes, staging=Path("staging"), landed=Path("library"), at_once=2)
-    # Both drives have plenty: the one with the least to spare is the staging one, which holds
-    # every file and two copies more of the two largest.
     assert room == transfer.Room(
         150 * _MB + 2 * 140 * _MB + transfer.ROOM_TO_SPARE, 10_000 * _MB, False
     )
@@ -125,8 +121,6 @@ async def test_the_room_names_the_library_folder_and_is_none_with_nothing_to_wei
 
 
 class _Answering:
-    """The answer to Take what you chose: an offer of two files and a room it is told."""
-
     def __init__(self, room: SwapRoom | None) -> None:
         loop = asyncio.get_running_loop()
         self.offer = SimpleNamespace(
@@ -175,8 +169,6 @@ def test_the_refusal_names_the_drive_short_of_space() -> None:
 
 
 class _AtTheTop(_Library):
-    """A library whose chosen folder is its root itself."""
-
     async def get_folder(self, folder_id: str) -> FolderRow | None:
         return FolderRow(folder_id, "r", None, "", "")
 

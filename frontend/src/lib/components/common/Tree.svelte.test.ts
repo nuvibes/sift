@@ -4,14 +4,6 @@ import { reactiveProps } from '$lib/design/testing.svelte';
 import Tree from './Tree.svelte';
 import type { TreeNode } from './tree';
 
-/* The tree from the keyboard, and the shape it says out loud.
- *
- * A folder tree is the one place in the app where the structure is the information, so the rows have
- * to carry it: what level each one is at, whether it opens, and whether it is the one being looked
- * at. None of that is visible from the fact that the folders are on screen and look right.
- */
-
-/* A row's menu, as the folder list gives it: one row, named for the folder. */
 const menuRows = createRawSnippet<[string, string]>((id, label) => ({
 	render: () => `<div role="menuitem" data-id="${id()}">Share ${label()}</div>`
 }));
@@ -32,8 +24,6 @@ let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
 
 afterEach(() => {
-	/* Unmounted, not just removed: a row's menu is portalled to the document, so a host taken away
-	   leaves an open menu behind for the next test to find. */
 	if (mounted) unmount(mounted);
 	mounted = null;
 	host?.remove();
@@ -82,7 +72,6 @@ describe('the rows', () => {
 	});
 
 	it('say how deep they are, counting from one', () => {
-		// aria-level is 1-based. Off by one here and a screen reader describes a flat list.
 		const { press, rows } = render();
 		press('ArrowRight');
 
@@ -94,7 +83,6 @@ describe('the rows', () => {
 		const [videos, photos] = rows();
 
 		expect(videos.getAttribute('aria-expanded')).toBe('false');
-		// Nothing inside it, so there is nothing to be closed, and no promise of a chevron.
 		expect(photos.hasAttribute('aria-expanded')).toBe(false);
 	});
 });
@@ -122,14 +110,11 @@ describe('the arrow keys', () => {
 		press('ArrowRight');
 		press('ArrowDown');
 
-		// Focus lands on the child, which is the next row, not on the next root, which is what a
-		// tree that walked its own data rather than the screen would do.
 		expect(document.activeElement?.id).toBe('tree-holiday');
 		expect(rows()[1].tabIndex).toBe(0);
 	});
 
 	it('is the only tab stop: the rest of the rows are not', () => {
-		// A library with four hundred folders must not be four hundred presses of tab to get past.
 		const { press, rows } = render();
 		press('ArrowRight');
 
@@ -138,19 +123,12 @@ describe('the arrow keys', () => {
 	});
 
 	it('still has a tab stop after the focused row is collapsed out of sight', () => {
-		// The way a tree locks the keyboard out of itself.
-		//
-		// Focus a child, then close its parent with the mouse. The row that was focused is not a row
-		// any more (it is inside a shut folder) so nothing carries the tab stop, and the tree
-		// becomes an element the keyboard cannot reach at all. Nothing looks wrong: the folders are
-		// on screen and the mouse still works.
 		const { rows, press } = render();
 		press('ArrowRight');
 
 		rows()[1].focus();
 		flushSync();
 
-		// The chevron on the parent, clicked the way a pointer would.
 		const chevron = rows()[0].querySelector('.chevron') as HTMLElement;
 		chevron.click();
 		flushSync();
@@ -184,10 +162,6 @@ describe('choosing a folder', () => {
 });
 
 describe("a row's menu", () => {
-	/*
-	 * The dots and the right button open the menu; a plain press opens the folder, the obvious act,
-	 * rather than being a third door to the menu.
-	 */
 	it('is not what a plain press opens', async () => {
 		const { rows } = render({ nodes, rowMenu: menuRows });
 
@@ -209,9 +183,7 @@ describe("a row's menu", () => {
 			expect(document.querySelector('[role="menu"]')).not.toBeNull();
 		});
 
-		/* Closed before the tree is torn down. The menu is portalled and settles its position after
-		   the fact; unmounting under an open one leaves that work reading a destroyed row, which
-		   Svelte reports on the NEXT test rather than this one. */
+		// quirk: The menu library places an open menu late, and Svelte reports its read of a destroyed row on the next test
 		document
 			.querySelector('[role="menu"]')
 			?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -263,7 +235,6 @@ describe('a press on a folder', () => {
 });
 
 describe("a row's sharing mark", () => {
-	/* A shared folder, so there is a mark to press at all. */
 	const marked: TreeNode[] = [
 		{ id: 'videos', label: 'Videos', shared: true, shared_here: true },
 		{ id: 'photos', label: 'Photos' }
@@ -283,9 +254,6 @@ describe("a row's sharing mark", () => {
 	});
 
 	it('does not also select the row it sits in', () => {
-		// The row is the click target for choosing a folder, and the mark is inside it. Without the
-		// press being stopped, opening the panel also moves what the whole screen is looking at,
-		// so the panel comes up over a grid that has just changed underneath it.
 		const { props } = render({ nodes: marked, onsharing: vi.fn() });
 
 		(host.querySelector('.mark-slot button') as HTMLElement).click();
@@ -295,7 +263,6 @@ describe("a row's sharing mark", () => {
 	});
 
 	it('is drawn as plain text where there is nothing to open', () => {
-		// A tree with nowhere to send this must not draw a control that says click and does nothing.
 		render({ nodes: marked });
 
 		expect(host.querySelector('.mark-slot')).not.toBeNull();
@@ -303,8 +270,6 @@ describe("a row's sharing mark", () => {
 	});
 
 	it('takes up no room on a folder nothing has been said about', () => {
-		// The row is a flex line with a gap between everything in it, so an empty slot is a visible
-		// hole, on every folder in the library, which is nearly all of them.
 		render({ nodes: marked, onsharing: vi.fn() });
 
 		const photos = host.querySelector('#tree-photos') as HTMLElement;

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The quiet answers: what a read says while recognition is off, about something that is not
-there, or when it is asked about nothing at all. Each is an answer a screen draws, so each is
-asserted as the value it is, never only reached."""
 
 from __future__ import annotations
 
@@ -27,11 +24,7 @@ from sift.testing.logs import uncached_log
 pytestmark = pytest.mark.integration
 
 
-# --- the seam the swap asks ----------------------------------------------------------------------
-
-
 async def test_the_packs_holding_somebody_s_faces_are_none_while_recognition_is_off() -> None:
-    """The swap's page asks on every visit; an install with the feature off answers none."""
 
     class Off:
         async def held_packs(self, person_id: str, name: str) -> list[str]:
@@ -48,8 +41,6 @@ async def test_the_packs_holding_somebody_s_faces_are_none_while_recognition_is_
 async def test_the_packs_holding_somebody_s_faces_are_those_with_one_she_lacks(
     service: FaceService, temp_db: Database
 ) -> None:
-    """A pack whose every face she already has as a reference holds nothing for her, so it is
-    not named; a pack with one she lacks is, by its own name."""
     known = await make_person(temp_db, "Bryn Calloway")
     assert await service.held_packs(known, "Bryn Calloway") == []
 
@@ -80,18 +71,12 @@ async def test_the_packs_holding_somebody_s_faces_are_refused_by_the_service_whi
         await service.held_packs(known, "Bryn Calloway")
 
 
-# --- off -----------------------------------------------------------------------------------------
-
-
 async def test_with_recognition_off_the_backlog_is_empty(
     service: FaceService, preferences: FakePreferences, temp_db: Database
 ) -> None:
     preferences.set(face_settings.ENABLED_KEY, False)
 
     assert await service.backlog() == (0, 0)
-
-
-# --- not there -----------------------------------------------------------------------------------
 
 
 async def test_a_face_that_is_not_there_is_neither_seen_nor_cut(
@@ -107,13 +92,8 @@ async def test_a_face_that_is_not_there_is_neither_seen_nor_cut(
 async def test_a_file_that_is_not_there_owes_no_look_and_one_never_looked_at_does(
     service: FaceService, clip: Ingested
 ) -> None:
-    """Absent is settled, like a file that cannot hold a face; a video nobody has looked at yet
-    is the one answer that says a look is owed."""
     assert await service.looked_at(new_id()) is True
     assert await service.looked_at(clip.asset.id) is False
-
-
-# --- asked about nothing -------------------------------------------------------------------------
 
 
 async def test_asked_about_no_groups_or_no_people_the_kept_reads_answer_nothing(
@@ -121,9 +101,6 @@ async def test_asked_about_no_groups_or_no_people_the_kept_reads_answer_nothing(
 ) -> None:
     assert await store.unnamed_files_of_piles([]) == {}
     assert await store.proposed_of([], each=5) == {}
-
-
-# --- a working-out behind the reads --------------------------------------------------------------
 
 
 async def test_a_working_out_that_failed_is_logged_and_one_that_was_cancelled_is_not(

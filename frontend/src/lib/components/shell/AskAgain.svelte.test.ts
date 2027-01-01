@@ -1,4 +1,3 @@
-/* The one dialog that takes the password again, for whatever request is waiting on it. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

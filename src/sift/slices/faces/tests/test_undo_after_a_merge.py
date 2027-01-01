@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a merge of people does to their faces: every one is counted and moves, and an Undo about
-somebody merged away since reaches the one kept, though its receipt names who the faces were of."""
 
 from __future__ import annotations
 
@@ -8,7 +6,6 @@ import json
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
@@ -23,7 +20,7 @@ from sift.slices.faces.service_fingerprints import FingerprintRecords
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person, person_vector
 from sift.slices.faces.tests.test_clear_groups import known
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     clip,
     group,
@@ -191,12 +188,10 @@ async def test_a_receipt_read_after_a_merge_names_the_one_kept_and_no_longer_say
     assert read["person_id"] == ada and read["made_person"] is True
     assert read["named_before"] == {"f1": [kept, "matched", 0.7]}
 
-    # The press made Ada, not the one she went into, whom its Undo must never remove.
     await _merge(temp_db, access, ada, kept)
     assert await _about_now(service, receipt) == {
         "person_id": kept,
         "named_before": {"f1": [kept, "matched", 0.7]},
     }
-    # Nothing to put back, and no merge: the receipt stays as written.
     assert await _about_now(service, {"person_id": kept}) == {"person_id": kept}
     assert await _about_now(service, {"person_id": ada}) == {"person_id": kept}

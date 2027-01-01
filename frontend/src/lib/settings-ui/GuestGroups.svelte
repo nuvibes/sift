@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Settings > Users > Groups of guests: each group with how many guests it holds; a row opens on
-	 * who is in it, the guests who could be added, its name and its removal. What a group is shared
-	 * is decided on the thing itself, with Share. */
 	import { onMount, untrack } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -50,7 +47,6 @@
 	}
 
 	interface Props {
-		/** Every guest, as the pane above lists them: who a group can hold. */
 		guests: Guest[];
 	}
 
@@ -68,7 +64,6 @@
 	let renameTo = $state('');
 	let renameError = $state<string | undefined>(undefined);
 
-	/* What a name was refused for is said about that name: another one typed takes it away. */
 	$effect(() => {
 		void newName;
 		untrack(() => (newError = undefined));
@@ -78,13 +73,11 @@
 		untrack(() => (renameError = undefined));
 	});
 	let removing = $state(false);
-	/* Which guests lose which, under the question; shut again each time it is asked. */
 	let showingLost = $state(false);
 	$effect(() => {
 		if (removing) untrack(() => (showingLost = false));
 	});
 
-	/* A new reader with each answer drawn, so a list on screen is read again after a change. */
 	const reader = (which: 'things' | 'losing') => {
 		const id = detail?.id ?? '';
 		return (limit: number, offset: number) => fetchGroupThings(id, which, limit, offset);
@@ -109,8 +102,6 @@
 		}
 	}
 
-	/* Draws a group as the server holds it. A new name being typed is kept: only a box still
-	   saying the old one follows it. */
 	function draw(answer: GroupDetail) {
 		if (detail === null || renameTo === detail.name) renameTo = answer.name;
 		detail = answer;
@@ -119,7 +110,6 @@
 	async function read(id: string) {
 		try {
 			const answer = await fetchGroup(id);
-			// Another group may have been opened since.
 			if (open !== id) return;
 			draw(answer);
 		} catch {
@@ -131,14 +121,12 @@
 
 	onMount(() => void load());
 
-	/* The bell this list rang itself, which it has already drawn. */
 	let rang = -1;
 	whenChanged(libraryChanges, () => {
 		if (libraryChanges.generation === rang) return;
 		void load();
 		if (open) void read(open);
 	});
-	/* A group created or renamed on another tab. */
 	whenChanged(settingChanges, () => void load());
 
 	function toggle(group: GuestGroup) {
@@ -157,9 +145,7 @@
 		return error instanceof ApiError && error.status === 409 ? GROUPS.nameTaken : undefined;
 	}
 
-	/* Run one write, then draw the list again and tell every screen that sharing moved. */
 	async function act(write: () => Promise<GroupDetail | void>, sorry: string) {
-		// One write at a time, so two presses cannot race.
 		if (busy) return;
 		busy = true;
 		try {
@@ -175,7 +161,6 @@
 		}
 	}
 
-	/** A change of who is in a group that left many files to a task says where the task is. */
 	async function followed(
 		write: Promise<GroupDetail & { job_id?: string | null }>,
 		verb: 'Added' | 'Removed',
@@ -224,14 +209,12 @@
 		try {
 			const answered = await renameGroup(id, name);
 			if (open === id) {
-				// Typed on since: that is the next name, not this one.
 				if (renameTo.trim() === name) renameTo = answered.name;
 				detail = answered;
 			}
 			await load();
 		} catch (error) {
 			const why = taken(error) ?? saveProblem(error, GROUPS.notRenamed);
-			// Said under the name it is about, or in a toast once that group is shut.
 			if (open === id) renameError = why;
 			else toasts.show(why, { tone: 'error', failure: error });
 		} finally {
@@ -467,14 +450,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Clear of the question above it and the buttons below. */
 	.lost {
 		margin-block: var(--space-2);
 	}
 
-	/* What a group's row opens on, under the row. */
-	/* The list stands on the pane's edges, past its sides: what a row opens on comes back in to
-	   them. */
 	.inside {
 		margin-block-start: var(--space-2);
 		padding-inline-start: var(--space-2);

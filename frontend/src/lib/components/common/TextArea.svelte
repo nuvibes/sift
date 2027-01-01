@@ -11,18 +11,13 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: a text area is the site's, for the reason `TextInput` gives: the library
-	   has nothing to add to typing several lines, and `app.css` dresses the element once. */
+	/* WHY NOT BITS-UI: a text area is the site's, for the reason `TextInput` gives: the library has nothing to add to typing several lines, and `app.css` dresses the element once. */
 
-	/* The one box for several lines. */
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
 
 	interface Props extends Omit<HTMLTextareaAttributes, 'value'> {
-		/** What has been typed. Bindable. */
 		value?: string;
-		/** The element, for a caller that has to focus it. Bindable. */
 		element?: HTMLTextAreaElement | null;
-		/** From a `Field`'s control snippet: what describes this box, and whether it is wrong. */
 		describedBy?: string;
 		invalid?: boolean;
 	}
@@ -46,7 +41,6 @@
 	{...rest}></textarea>
 
 <style>
-	/* `inline-size: 100%`: a textarea sizes by `cols`, not its column. */
 	.text-area {
 		inline-size: 100%;
 		min-inline-size: 0;

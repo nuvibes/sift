@@ -1,7 +1,3 @@
-// What `check_first_few.js` refuses in one file's code: a whole list opened by "Show all", a
-// list stepping by hand, and a second step size.
-
-/** Presses that begin "Show all" and open no list in place, with why. */
 export const SHOW_ALL_NAMED = {
 	'lib/components/organize/DuplicatesPanel.svelte':
 		'a filter: "Show all groups" turns back from the ones that need you, on the same list',
@@ -9,7 +5,6 @@ export const SHOW_ALL_NAMED = {
 		'a link to Browse, and its words say so: "Show all 124 in Browse"'
 };
 
-/** Files that may write the step words themselves, with why. */
 export const STEP_WORDS_NAMED = {
 	'lib/components/common/ShowMore.svelte': 'the one press under a list that opens in place',
 	'lib/components/common/Select.svelte':
@@ -38,7 +33,6 @@ const RULES = [
 		what: 'the step words written by hand ("Show N more", "Show fewer")',
 		pattern: /\bShow (?:\{[^}\n]*\}|\$\{[^}\n]*\}|\d[\d,]*) more\b|\bShow fewer\b/g,
 		named: STEP_WORDS_NAMED,
-		// The DESIGN GALLERY names the presses in its prose.
 		skip: /^routes\/design\//,
 		instead: 'hold the list in a FirstFew and put ShowMore under it'
 	},
@@ -50,7 +44,6 @@ const RULES = [
 	},
 	{
 		what: 'a step worked out by hand from FIRST_FEW',
-		// A number beside it is the second step size above.
 		pattern:
 			/(?<!\d\s*)\+=?\s*FIRST_FEW\b(?!\s*[*+]\s*\d)|\bFIRST_FEW\s*\+\s*[A-Za-z_$]|\bMath\.min\(\s*FIRST_FEW\b/g,
 		named: { 'lib/components/common/first-few.ts': 'where the step is worked out' },

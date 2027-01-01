@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything a wall matches, put on a song or taken off it: what the task does with each page."""
 
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ GONE: Final = "Sift couldn't find that Song. It may have been deleted."
 def register_actions(
     actions: Actions, *, service: SongService, access: Repository, reindexer: ReindexSeam
 ) -> None:
-    """Declare what may be done to a whole selection here. Called once, at start."""
 
     async def files(press: Press) -> Sequence[str]:
         song_id = press.asked["song_id"]

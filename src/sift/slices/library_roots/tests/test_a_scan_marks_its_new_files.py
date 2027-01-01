@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A scan counts no file new itself: each file it imports is handed to a probe marked new, which
-counts it new where it counts it as a file."""
 
 from __future__ import annotations
 
@@ -129,9 +127,6 @@ async def test_a_file_that_comes_back_is_finished_as_a_new_one_is(
     reindexer: RecordingReindexer,
     temp_db: Database,
 ) -> None:
-    """A folder removed and added again: its files are known and read, so no scan asked for
-    anything, and what they lacked waited for a press with every task set to As files are
-    imported. A copy of a file that never left is not one that came back."""
     draw(root_path / "one.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
     draw(root_path / "two.mp4", "testsrc=size=64x48:rate=5", VIDEO_SECONDS)
     asked: list[list[str]] = []

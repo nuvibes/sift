@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Staging uploaded bytes and queuing the import that takes them in.
-The job's payload carries a staging id, never a path, so a job cannot be pointed at any file."""
 
 from __future__ import annotations
 
@@ -23,7 +21,6 @@ from sift.slices.capture.pipeline import STAGING_DIR_NAME, safe_name
 log = get_logger(__name__)
 
 
-#: Where a file goes when nobody said; supplied at boot by the slice that stores that answer.
 DefaultDestination = Callable[[], Awaitable[str | None]]
 
 
@@ -32,8 +29,6 @@ async def _no_default() -> str | None:
 
 
 class CaptureService:
-    """Stages bytes and queues their import. One per application."""
-
     def __init__(
         self,
         library: LibraryStore,
@@ -45,12 +40,9 @@ class CaptureService:
         self._library = library
         self._queue = queue
         self._default_destination = default_destination
-        #: Inside the data directory, so a library root cannot overlap it.
         self._staging_root = staging_root
 
     async def resolve_destination(self, dest_folder_id: str | None) -> Destination:
-        """Where a file would go, resolved now so a bad target fails fast and the job carries the
-        answer."""
         chosen = dest_folder_id or await self._default_destination()
         return await resolve_destination(self._library, chosen)
 
@@ -62,7 +54,6 @@ class CaptureService:
         dest_folder_id: str | None,
         screenshot_of: str | None = None,
     ) -> str:
-        """Write an upload to the scratch directory and queue its import. Returns the job id."""
         destination = await self.resolve_destination(dest_folder_id)
 
         staging_id = new_id()
@@ -80,8 +71,6 @@ class CaptureService:
         return job_id
 
     async def _stage(self, upload: UploadFile, staging_id: str) -> Path:
-        """Stream an upload to disk under its own id, off the event loop; videos are too large to
-        read whole."""
         staging_dir = self._staging_root / staging_id
         await asyncio.to_thread(staging_dir.mkdir, parents=True, exist_ok=True)
         target = staging_dir / safe_name(upload.filename or "file")
@@ -102,5 +91,4 @@ class CaptureService:
         return data_dir / STAGING_DIR_NAME
 
 
-#: Staging and queuing an import.
 SERVICE: Part[CaptureService] = Part("capture")

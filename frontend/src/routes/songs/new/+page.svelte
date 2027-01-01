@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A song that does not exist yet. */
 	import { goto } from '$app/navigation';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
@@ -24,7 +23,6 @@
 			if (notes !== null) {
 				await api.put<Song>(`/songs/${made.id}/notes`, { body: { notes } });
 			}
-			// The picture LAST: there is nothing to put a cover on until the create has answered.
 			if (cover) {
 				const form = new FormData();
 				form.set('file', cover);

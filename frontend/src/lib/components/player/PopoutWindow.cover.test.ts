@@ -1,5 +1,3 @@
-/* The player's own window past its first file: the pictures and hidden files it holds, its keys,
- * the controls that wake with the pointer, and a file that is gone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -48,7 +46,6 @@ vi.mock('$lib/capture/copy-out', () => ({ saveToDevice, triggerDownload: vi.fn()
 const takeShot = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('$lib/player/snapshot', () => ({ takeShot }));
 
-/* The window's line to the page, stood in for: what it is told and what the page answers. */
 const line = vi.hoisted(() => ({
 	shown: [] as string[],
 	handedBack: [] as [string, number, boolean][],

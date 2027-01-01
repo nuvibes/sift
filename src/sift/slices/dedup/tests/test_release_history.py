@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An extra copy deleted from a folder in Hidden: no History page says that folder's path while
-Hidden is shut, for a receipt written now and for one stored with the path in its words."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ from sift.testing.auth import hide_for_caller
 pytestmark = pytest.mark.integration
 
 _EPOCH = 1_700_000_000
-#: The folder put in Hidden, the one above it and the one beside it.
 ABOVE, HELD, BESIDE = "Low Tide", "Low Tide/Sandbar Runways", "Harbor Lane"
 COPY = "pier-copy.mp4"
 
@@ -52,7 +49,6 @@ class Shelf(NamedTuple):
 
 @pytest.fixture
 def shelf(client: TestClient, tmp_path: Path) -> Shelf:
-    """One file kept at the top of a library folder, with a copy in each of the two folders."""
     top = tmp_path / "shelf"
     root, asset = new_id(), new_id()
     folders = {path: new_id() for path in ("", ABOVE, HELD, BESIDE)}
@@ -111,7 +107,6 @@ def shelf(client: TestClient, tmp_path: Path) -> Shelf:
 
 
 def _release(client: TestClient, asset: str, folder: str) -> None:
-    """The copy in this folder deleted from the disk, through the screen's own route."""
     copies = client.get("/api/reclaim").json()["assets"][0]["copies"]
     (going,) = [one for one in copies if Path(one["path"]).parent.name == Path(folder).name]
     answer = client.post(
@@ -122,7 +117,6 @@ def _release(client: TestClient, asset: str, folder: str) -> None:
 
 
 def _stored(client: TestClient, asset: str, path: str, *, at: int = _EPOCH) -> None:
-    """A receipt as it was written before the folder was one of the things it names."""
     one = new_id()
     write(
         db_path(client),
@@ -150,7 +144,6 @@ def _stored(client: TestClient, asset: str, path: str, *, at: int = _EPOCH) -> N
 
 
 def _pages(client: TestClient, asset: str, *, app_history: bool = True) -> list[str]:
-    """Every answer that can draw the line, whole, as text."""
     asked = [f"/api/assets/{asset}/history"]
     if app_history:
         asked += ["/api/ledger", "/api/ledger?decisions=true", "/api/ledger?kind=asset"]
@@ -166,7 +159,6 @@ def _open_hidden(client: TestClient, user_id: str, role: Role) -> None:
 
 
 def _hide(client: TestClient, shelf: Shelf, kind: str, path: str) -> None:
-    """The folder put in Hidden, with the file itself still shown for its other copy."""
     hide_for_caller(client, kind, shelf.root if kind == "root" else shelf.folders[path])
     write(db_path(client), [("UPDATE viewer_assets SET concealed = 0", ())])
 
@@ -176,7 +168,6 @@ def _put_there(client: TestClient, shelf: Shelf, folder: str, written: str) -> N
         _release(client, shelf.asset, folder)
     else:
         _stored(client, shelf.asset, f"{folder}/{COPY}")
-        # The copy the receipt says was deleted is off the record, as a delete leaves it.
         gone = "DELETE FROM asset_locations WHERE asset_id = ? AND rel_path = ?"
         write(db_path(client), [(gone, (shelf.asset, f"{folder}/{COPY}"))])
 
@@ -237,8 +228,6 @@ def test_a_folder_gone_since_is_still_held_by_the_one_above_it(
 def test_a_guest_reads_no_path_and_no_folder_they_are_not_given(
     client: TestClient, shelf: Shelf, written: str
 ) -> None:
-    """A folder a guest may see, with each one above it, is said by its own name; any other is "a
-    folder"."""
     sign_in(client, "admin")
     _put_there(client, shelf, HELD, written)
     guest = sign_in(client, "guest")

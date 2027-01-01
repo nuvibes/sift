@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns of the file wall as anybody but an admin reads them: every list a column reads is
-built from the viewer's own files or their own counts, so no read follows a file they are not
-shown. An admin's statements are `asset_facets`' own, untouched."""
 
 from __future__ import annotations
 
@@ -18,14 +15,12 @@ from sift.kernel.access.kept_counts import KEPT_READ
 from sift.kernel.access.repository.asset_facets import _UNDER, FACETS
 from sift.kernel.access.sites import NETWORK_OF, SITE_REACH, concealed_from_above
 
-#: When a box was last asked about one file, read from the file.
 _LAST_ASKED_OF = "(SELECT MAX(fxs.scanned_at) FROM stash_box_scans fxs WHERE fxs.asset_id = a.id)"
 
 
 def _enriched_among(files: str, file: str, whose: str) -> tuple[str, str]:
-    """The column of the ways a file was enriched, each listed from `files`, whose id is `file`."""
     return (
-        "\n  LEFT JOIN ("  # noqa: S608 (module constants only)
+        "\n  LEFT JOIN ("  # noqa: S608
         f"SELECT sb.asset_id, b.slug AS via FROM {files}"
         f" CROSS JOIN asset_stash_box_matches sb ON sb.asset_id = {file}"
         " CROSS JOIN stash_boxes b ON b.id = sb.box_id"
@@ -47,15 +42,8 @@ def _enriched_among(files: str, file: str, whose: str) -> tuple[str, str]:
     )
 
 
-#: The columns that read a list, each list built from the files a panel's walk kept (`kept`): it
-#: costs those files, and names none the viewer is not shown.
 WALKED_FACETS: dict[str, tuple[str, str]] = {"enriched": _enriched_among("kept fk", "fk.id", "")}
 
-#: The columns that read a list, for anybody but an admin: the same values, each list built from
-#: the viewer's own files (`fv`) or asked of the file, so no read follows a file they are not
-#: shown. A term led by `+` is tested on the rows a file's own links found: without it an index
-#: on that term may be read through instead, past every file's rows.
-#: `test_access_column_scope` holds each to the column an admin reads over the same files.
 THEIR_FACETS: dict[str, tuple[str, str]] = {
     "enriched": _enriched_among(THEIR_FILES, "fv.asset_id", "fv.user_id = :viewer AND "),
     "enrichment": (
@@ -63,7 +51,6 @@ THEIR_FACETS: dict[str, tuple[str, str]] = {
         "CASE WHEN " + THEIR_KEPT_LOCAL_HERE + " THEN 'local'"
         " WHEN " + _LAST_ASKED_OF + " IS NULL THEN 'never'" + ASKED_BANDS.format(at=_LAST_ASKED_OF),
     ),
-    # Each file's Site walked up to its network: the tree of Sites is never read whole.
     "network": (
         "\n  JOIN asset_usernames fxa ON fxa.asset_id = a.id"  # noqa: S608
         "\n  JOIN usernames fxc ON fxc.id = fxa.username_id"
@@ -82,10 +69,6 @@ THEIR_FACETS: dict[str, tuple[str, str]] = {
 }
 
 
-#: A name two rows share is counted from their files. An admin's statement lists each thing's files
-#: and asks which are shown. Anybody else's reads the files they are shown once, however many names
-#: are shared, and finds each one's things in `twins`: no row of a file they are not shown is read.
-#: With no name shared none is read: `EXISTS` asks first, since SQLite does not always stop there.
 _SHARED_NAMES = "FROM shared h CROSS JOIN counted s"
 _COUNTED_ONCE = ")\nSELECT facet_value, files FROM counted\n"
 _TWINS = """),
@@ -109,7 +92,6 @@ _THEIR_FILES_ONCE = (
     "\n WHERE EXISTS (SELECT 1 FROM twins) AND "
 )
 
-#: Under one Site or person, `_UNDER` lists every file there is under it: here each file is asked.
 _UNDER_ASKED: dict[str, str] = {
     "site": (
         "EXISTS (SELECT 1 FROM asset_usernames tu CROSS JOIN usernames tn ON tn.id = tu.username_id"  # noqa: S608
@@ -125,12 +107,10 @@ _UNDER_ASKED: dict[str, str] = {
 }
 
 
-#: Where a stored column goes over its counts.
 _COUNTS_AT = re.compile(f"FROM ({KEPT_READ}) c\n", re.S)
 
 
 def _shared_from_theirs(statement: str) -> str:
-    """The count of a name two rows share, read once from the viewer's own files."""
     turned, found = _MEMBERS_FIRST.subn(_THEIR_FILES_ONCE, statement)
     if found != 1 or turned.count(_COUNTED_ONCE) != 1:
         raise ValueError("a shared name's count is no longer written as this module reads it")
@@ -144,9 +124,6 @@ def _shared_from_theirs(statement: str) -> str:
 
 @cache
 def counts_first(statement: str) -> str:
-    """A stored column's statement for anybody but an admin: from their own count rows to the
-    thing each names, never from every thing the library holds to a count (`THEIR_FILES` says
-    why the one-row list leads)."""
     led = _COUNTS_AT.sub(r"FROM json_each('[0]') lead CROSS JOIN \1 c\n", statement)
     if _SHARED_NAMES in led:
         led = _shared_from_theirs(led)
@@ -154,16 +131,12 @@ def counts_first(statement: str) -> str:
 
 
 def walked_facet(facet: str, *, theirs: bool) -> tuple[str, str]:
-    """What a column joins and groups by as an arm over the files a walk kept."""
     return WALKED_FACETS.get(facet) or facet_of(facet, theirs=theirs)
 
 
 def stored_for(statement: str, *, theirs: bool) -> str:
-    """A stored column's statement as an admin reads it, or as anybody else does."""
     return counts_first(statement) if theirs else statement
 
 
 def facet_of(facet: str, *, theirs: bool) -> tuple[str, str]:
-    """What a column joins and groups by: `FACETS`, or for anybody but an admin its form that
-    reads no list of the library's (`THEIR_FACETS`)."""
     return THEIR_FACETS.get(facet, FACETS[facet]) if theirs else FACETS[facet]

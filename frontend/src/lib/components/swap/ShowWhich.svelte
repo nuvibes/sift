@@ -1,25 +1,14 @@
 <script lang="ts" generics="Row">
-	/*
-	 * NOT ON THE GALLERY: it reads its rows from a swap's own routes; its press and its list are
-	 * `Button` and `ShowMore`, which have their entries.
-	 */
-	/*
-	 * What a count on a swap's screen stands for: "Show which", then a first few, more by a press,
-	 * read a page at a time. Nothing is read until it is opened.
-	 */
+	/* NOT ON THE GALLERY: it reads its rows from a swap's own routes; its press and its list are `Button` and `ShowMore`, which have their entries. */
 	import type { Snippet } from 'svelte';
 	import { Button, FirstFew, ShowMore } from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { LIST_UNREAD } from './swap';
 
 	interface Props {
-		/** How many the count says. */
 		total: number;
-		/** The page of them from `offset` on. `listed` is how many can be named, where that may be
-		 *  fewer than the count, and `rest` says the others under the list. */
 		read: (offset: number) => Promise<{ files: Row[]; listed?: number; rest?: string[] }>;
 		row: Snippet<[Row]>;
-		/** What the rows are, plural. */
 		noun?: string;
 	}
 

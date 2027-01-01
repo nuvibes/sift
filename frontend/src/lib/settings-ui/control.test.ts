@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { choiceFor, controlFor, optionsFor, PERCENT } from './control';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 
-/* The rule this file guards is the reason there is one settings control chooser. */
-
 function entry(over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key: 'test.setting', value: undefined, ...over };
 }
@@ -27,7 +25,6 @@ describe('the control a setting gets', () => {
 
 	it('gives a fixed set of options a menu, whatever type the options are', () => {
 		expect(controlFor(entry({ default: 'cpu', choices: ['cpu', 'nvidia'] }))).toBe('menu');
-		// A number with choices is still a menu: a fixed set is a fixed set.
 		expect(controlFor(entry({ default: 1080, choices: [480, 720, 1080] }))).toBe('menu');
 	});
 
@@ -36,16 +33,12 @@ describe('the control a setting gets', () => {
 	});
 
 	it('gives a clock time a clock, read off the default and not off a list of keys', () => {
-		/* The quiet hours. As text boxes they would take `11pm` and `2300` with only a sentence
-		   underneath saying otherwise. */
 		expect(controlFor(entry({ default: '23:00' }))).toBe('time');
 		expect(controlFor(entry({ default: '07:00' }))).toBe('time');
 		expect(controlFor(entry({ default: '00:00' }))).toBe('time');
 	});
 
 	it('is not fooled by a string that merely has a colon in it', () => {
-		// Both halves matter: the hour has to be an hour and the minute a minute, or a template, a
-		// ratio and a network address would all arrive at a clock.
 		expect(controlFor(entry({ default: '24:00' }))).toBe('text');
 		expect(controlFor(entry({ default: '12:60' }))).toBe('text');
 		expect(controlFor(entry({ default: '16:9' }))).toBe('text');
@@ -53,15 +46,11 @@ describe('the control a setting gets', () => {
 	});
 
 	it('says so rather than guessing when it does not know', () => {
-		// The important half of the rule. Falling through to the nearest thing is exactly how a
-		// number would come to be drawn as a switch.
 		expect(controlFor(entry({ default: null }))).toBe('unknown');
 		expect(controlFor(entry({ default: [1, 2] }))).toBe('unknown');
 	});
 
 	it('reads the declared default, not the stored value', () => {
-		/* A stored value can be absent, and after a version change it can be a leftover of the
-		 * wrong type. */
 		expect(controlFor(entry({ default: 60, value: undefined }))).toBe('number');
 		expect(controlFor(entry({ default: 60, value: true }))).toBe('number');
 	});
@@ -69,7 +58,6 @@ describe('the control a setting gets', () => {
 
 describe('the slider', () => {
 	it('is what a percentage gets, and only a percentage', () => {
-		/* A range input fires `input` once per pixel of travel. */
 		expect(controlFor(entry({ default: 50, minimum: 0, maximum: 100, unit: PERCENT }))).toBe(
 			'slider'
 		);
@@ -94,7 +82,6 @@ describe('what a menu shows', () => {
 	});
 
 	it('falls back to the stored word when a name is missing, visibly', () => {
-		// Only reachable from a server older than this client.
 		const older = entry({ default: 'fully_gone', choices: ['fully_gone', 'placeholder'] });
 		expect(optionsFor(older)[0].label).toBe('fully_gone');
 	});
@@ -114,8 +101,6 @@ describe('what a menu shows', () => {
 });
 
 describe('the way back from an option to the choice', () => {
-	/* A menu's option is a string; the server checks the declared choice, typed, and refuses a
-	   number menu that sends "720". */
 	it('returns the declared choice in its declared type', () => {
 		const height = entry({ default: 1080, choices: [480, 720, 1080] });
 		expect(choiceFor(height, '720')).toBe(720);

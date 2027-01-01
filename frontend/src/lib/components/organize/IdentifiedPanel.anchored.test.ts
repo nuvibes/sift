@@ -25,7 +25,6 @@ vi.mock('$lib/people/faces.svelte', () => ({
 	IDENTIFIED_PEOPLE_PER_PAGE: 24,
 	identifiedPeople: vi.fn(async (query: Record<string, unknown>) => {
 		asks.push({ ...query });
-		// The row is named after its position, so the stand-in resolves an anchor as the server does.
 		const offset = query.from ? Number(String(query.from).replace('p', '')) : Number(query.offset);
 		const limit = Number(query.limit);
 		return {

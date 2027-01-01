@@ -1,4 +1,3 @@
-/* A folder's own import settings have one home, Folders: every older address lands there. */
 import { describe, expect, it } from 'vitest';
 
 import { resolveAddress, settingsPath } from './sections';

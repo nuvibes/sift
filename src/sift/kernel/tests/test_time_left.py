@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Time left priced as each family's own work at its own pace, the range, its words and its record."""
 
 from __future__ import annotations
 
@@ -45,8 +44,6 @@ def test_the_priced_part_leaves_out_a_kind_nobody_priced_and_says_so() -> None:
 
 
 def test_a_pass_goes_at_its_own_pace_and_then_at_its_share_of_the_reads_workers() -> None:
-    # 100 worker seconds at a half a second: 200 s alone; the read ends at 100 s with 50 left,
-    # which it then does at the half and the 2 the read hands it: 20 s more.
     assert time_left.after_the_read(100.0, 0.5, 100.0, 2.0) == 120.0
     assert time_left.after_the_read(40.0, 0.5, 100.0, 2.0) == 80.0
     assert time_left.after_the_read(100.0, 0.0, 100.0, 2.0) == 150.0
@@ -60,7 +57,6 @@ def test_a_read_with_no_price_or_no_pace_says_nothing() -> None:
 
 
 def test_a_read_bound_by_its_share_is_its_own_pace() -> None:
-    # 200 worker seconds at 2 a second: 100 s; all the work over 10 workers: 50 s.
     assert time_left.read_seconds(_job(pool_bound=False)) == 100.0
     assert time_left.read_seconds(_job(read_pace=20.0, passes={("preview", "video"): 3})) == 10.0
 
@@ -82,7 +78,6 @@ def test_a_rate_is_read_over_a_tenth_of_what_it_prices_within_the_minutes_held()
 
 
 def _worked(minutes: list[tuple[float, float]], *, at: float = 6000.0) -> time_left.Throughput:
-    """A family's minutes, oldest first, each as (busy seconds, items), the newest ending at `at`."""
     throughput = time_left.Throughput()
     for back, (busy, items) in zip(range(len(minutes) - 1, -1, -1), minutes, strict=True):
         clock = at - 60.0 * back
@@ -100,8 +95,6 @@ def test_no_rate_before_two_minutes_of_work_due_and_twenty_items_finished() -> N
 
 
 def test_no_rate_while_the_newest_minute_runs_twice_as_fast_as_any_before() -> None:
-    """A batch's pipeline filling: the newest minute 40 times the first, as a 6-minute import's
-    first figure said 3 to 9 hours."""
     assert _worked([(60.0, 1.0), (60.0, 40.0)]).rate(6000.0) is None
     assert _worked([(60.0, 1.0), (60.0, 30.0), (60.0, 50.0)]).rate(6000.0) is not None
 
@@ -131,8 +124,6 @@ def test_a_tick_counts_at_most_its_bound_and_old_minutes_age_out() -> None:
 
 
 def test_a_pass_s_own_tasks_after_one_at_a_time_have_a_pace_of_their_own() -> None:
-    """A catch-up's single worker says nothing of tasks that run on every one; and one such task
-    among ordinary ones changes no pace."""
     throughput = time_left.Throughput()
     for minute in range(5):
         for _tick in range(4):
@@ -169,7 +160,6 @@ def test_the_range_is_the_ratio_either_side() -> None:
         (400, 1000, (300, 1200)),
         (1000, 2000, (900, 2100)),
         (2000, 3500, (1800, 3600)),
-        # A low end of five minutes or more is never rounded to nothing.
         (400, 4000, (300, 7200)),
         (200, 4000, (0, 7200)),
         (8000, 20000, (7200, 21600)),
@@ -186,9 +176,7 @@ def test_the_window_is_rounded_out_as_the_words_are(
 def test_a_shown_range_counts_down_and_moves_only_when_the_figure_stayed_off() -> None:
     steady = Steady()
     assert steady.show("scan", 0.0, 100.0, 200.0) == (100.0, 200.0)
-    # Within the margin of what is shown by now: the shown range, counted down.
     assert steady.show("scan", 10.0, 95.0, 185.0) == (90.0, 190.0)
-    # Off, but not for a minute yet.
     assert steady.show("scan", 20.0, 200.0, 400.0) == (80.0, 180.0)
     assert steady.show("scan", 30.0, 72.0, 170.0) == (70.0, 170.0)
     assert steady.show("scan", 40.0, 200.0, 400.0) == (60.0, 160.0)
@@ -198,18 +186,15 @@ def test_a_shown_range_counts_down_and_moves_only_when_the_figure_stayed_off() -
 def test_a_range_counted_down_never_says_less_than_the_figure_s_slow_end() -> None:
     steady = Steady()
     assert steady.show("generate", 0.0, 49.0, 64.0) == (49.0, 64.0)
-    # Counted down to 58 the words would be "under a minute" over a figure reaching 65 s.
     quick, slow = steady.show("generate", 6.0, 50.0, 65.0)
     assert (quick, slow) == (50.0, 65.0)
     assert time_left.window_of(quick, slow) == (0, 300)
-    # Under a minute only once the slow end with its swing is.
     assert time_left.window_of(*steady.show("generate", 40.0, 30.0, 50.0)) == (0, 60)
 
 
 def test_a_figure_that_falls_moves_sooner_than_one_that_rises() -> None:
     steady = Steady()
     steady.show("scan", 0.0, 1000.0, 2000.0)
-    # Lower, off for half a minute: it moves; higher, off as long: it holds.
     assert steady.show("scan", 10.0, 700.0, 1400.0) == (990.0, 1990.0)
     assert steady.show("scan", 40.0, 700.0, 1400.0) == (700.0, 1400.0)
     assert steady.show("scan", 50.0, 1000.0, 1450.0) == (690.0, 1390.0)
@@ -217,8 +202,6 @@ def test_a_figure_that_falls_moves_sooner_than_one_that_rises() -> None:
 
 
 def test_a_range_whose_words_no_longer_hold_its_figure_moves_at_once() -> None:
-    """Shown at 980 s, then priced at 273 s: "About 10 to 25 minutes" would not hold its own
-    figure, so the new range is shown now, not held for the half minute a falling figure waits."""
     steady = Steady()
     steady.show("identify", 0.0, 980 / 1.3, 980 * 1.3)
     assert steady.show("identify", 25.0, 273 / 1.3, 273 * 1.3) == (273 / 1.3, 273 * 1.3)
@@ -227,8 +210,6 @@ def test_a_range_whose_words_no_longer_hold_its_figure_moves_at_once() -> None:
 
 
 def test_a_range_moves_one_step_a_minute_while_the_work_left_holds() -> None:
-    """3 to 9 hours, then a price four times higher on the same files left: it climbs a step at a
-    time, a minute apart, never the whole way in one move."""
     steady = Steady()
     hour = 3600.0
     assert steady.show("generate", 0.0, 3 * hour, 9 * hour, 15_000) == (3 * hour, 9 * hour)
@@ -245,7 +226,6 @@ def test_a_range_moves_one_step_a_minute_while_the_work_left_holds() -> None:
     )
     second = steady.show("generate", 122.0, 12 * hour, 24 * hour, 14_960)
     assert second == ((first[0] - 61) * step, (first[1] - 61) * step)
-    # Within a step of the figure: the figure itself.
     assert steady.show("generate", 183.0, second[0] - 61, second[1] - 61, 14_950) == (
         second[0] - 61,
         second[1] - 61,
@@ -253,8 +233,6 @@ def test_a_range_moves_one_step_a_minute_while_the_work_left_holds() -> None:
 
 
 def test_a_figure_more_than_a_step_outside_the_shown_range_moves_it_at_once() -> None:
-    """Shown 30 to 60 minutes; the files say 12 to 18: the end is outside the words by more than
-    a step, so the range moves now, not a step a minute; a figure within a step still waits."""
     steady = Steady()
     steady.show("identify", 0.0, 1800.0, 3600.0, 4000)
     assert steady.show("identify", 70.0, 720.0, 1080.0, 3990) == (720.0, 1080.0)
@@ -280,7 +258,6 @@ def test_a_range_moves_at_once_when_the_work_left_itself_changed() -> None:
     hour = 3600.0
     steady.show("generate", 0.0, 3 * hour, 9 * hour, 15_000)
     assert steady.show("generate", 5.0, 12 * hour, 24 * hour, 40_000) == (12 * hour, 24 * hour)
-    # Nothing told of the work left: the rule of the words alone.
     steady.forget("generate")
     steady.show("generate", 0.0, 3 * hour, 9 * hour)
     assert steady.show("generate", 5.0, 12 * hour, 24 * hour) == (12 * hour, 24 * hour)
@@ -298,17 +275,14 @@ def test_the_wait_for_a_rate_counts_down_never_rises_and_ends_in_one() -> None:
     throughput.busy(30.0, 15.0)
     throughput.busy(45.0, 15.0)
     throughput.done(45.0, 5)
-    # 30 busy seconds and 5 items: 90 more seconds for the two minutes, at 6 a minute 30 for 20.
     assert throughput.ready_in(45.0) == pytest.approx(90.0)
     throughput.busy(60.0, 15.0)
-    # Nothing finished in that quarter minute: a slower pace says longer, and is not believed.
     assert throughput.ready_in(60.0) == pytest.approx(75.0)
     for at in range(75, 135, 15):
         throughput.busy(float(at), 15.0)
     assert throughput.rate(120.0) is None
     assert throughput.ready_in(120.0) == pytest.approx(15.0)
     throughput.busy(135.0, 15.0)
-    # Five items, not twenty, when the wait it said runs out: quoted all the same.
     assert throughput.rate(135.0) is not None
     assert throughput.ready_in(135.0) == 0.0
     throughput.clear()
@@ -327,16 +301,13 @@ def test_a_read_from_a_share_is_priced_between_its_files_and_its_bytes() -> None
         bytes_pace=10e6,
         files_pace=2.5,
     )
-    # 400 s by its files, 100 s by its bytes.
     assert time_left.read_seconds(job) == pytest.approx(200.0)
     assert time_left.read_seconds(replace(job, pool_bound=True)) == 1000.0
     assert time_left.read_seconds(replace(job, read_bytes=None)) == 1000.0
 
 
 def test_what_is_left_at_the_reads_end_costs_what_it_does_with_no_read_beside_it() -> None:
-    # 1,000 worker seconds at 1 a second beside a 400 s read, 600 left, then at 1 + 2.
     assert time_left.after_the_read(1000.0, 1.0, 400.0, 2.0) == pytest.approx(600.0)
-    # The same items cost a fifth as much with no read beside them.
     assert time_left.after_the_read(1000.0, 1.0, 400.0, 2.0, 200.0) == pytest.approx(440.0)
     assert time_left.after_the_read(300.0, 1.0, 400.0, 2.0, 60.0) == pytest.approx(300.0)
 
@@ -351,9 +322,9 @@ def test_a_shown_range_that_ran_out_moves_immediately_and_a_forgotten_one_starts
 
 def test_a_run_is_scored_in_its_words_with_a_minute_either_side_and_by_third() -> None:
     said = [
-        Said(at=0, low=300, high=600, left=9),  # ends at 900: 300 s late, wrong
-        Said(at=300, low=300, high=600, left=6),  # 600 left: right
-        Said(at=600, low=0, high=240, left=3),  # 300 left: right within the minute
+        Said(at=0, low=300, high=600, left=9),
+        Said(at=300, low=300, high=600, left=6),
+        Said(at=600, low=0, high=240, left=3),
         Said(at=700, low=None, high=None, left=2, stalled=True),
         Said(at=800, low=None, high=None, left=1),
     ]
@@ -398,11 +369,8 @@ def test_a_held_range_counts_down_unchanged_until_it_runs_out() -> None:
 def test_true_bounds_stay_in_words_that_still_hold_them_and_move_at_once_when_not() -> None:
     steady = Steady()
     assert steady.contain("generate", 0.0, 400.0, 1400.0) == (400.0, 1400.0)
-    # Bounds inside "5 to 25 minutes" whose own words are the same: the words stay.
     assert steady.contain("generate", 120.0, 500.0, 1450.0) == (400.0, 1400.0)
-    # Held from the last ask: a figure dropping out next counts down from there.
     assert steady.held("generate", 130.0) == (390.0, 1390.0)
-    # A slow end past 25 minutes: the words move now.
     assert steady.contain("generate", 180.0, 600.0, 1700.0) == (600.0, 1700.0)
     assert steady.held("generate", 180.0) == (600.0, 1700.0)
 
@@ -410,10 +378,7 @@ def test_true_bounds_stay_in_words_that_still_hold_them_and_move_at_once_when_no
 def test_true_bounds_whose_words_are_narrower_inside_the_shown_ones_are_said() -> None:
     steady = Steady()
     assert steady.contain("generate", 0.0, 400.0, 1400.0) == (400.0, 1400.0)
-    # "10 to 20 minutes" sits inside "5 to 25 minutes": still true, and closer.
     assert steady.contain("generate", 120.0, 600.0, 1100.0) == (600.0, 1100.0)
-    # Narrower words that reach past the shown ones on one side are no narrowing: they move as
-    # bounds outside the words always have.
     assert steady.contain("generate", 180.0, 450.0, 1100.0) == (450.0, 1100.0)
 
 
@@ -428,8 +393,6 @@ def test_the_worker_seconds_over_the_newest_minutes_are_read_without_opening_one
 
 
 def test_the_newest_minute_is_read_whole_on_the_turn_of_a_minute() -> None:
-    """At the turn of a minute nothing has finished in the new one: the minute before is still
-    the newest evidence, or a pool busy all along reads as idle for one poll."""
     throughput = time_left.Throughput()
     throughput.done(70.0, 1.0, 0.0, 60.0)
     assert throughput.worked_over(120.0, 60.0) == (60.0, 60.0)
@@ -438,14 +401,11 @@ def test_the_newest_minute_is_read_whole_on_the_turn_of_a_minute() -> None:
 
 def test_a_figure_s_miss_is_how_far_the_last_hour_s_figures_put_the_end_from_it() -> None:
     steady = Steady()
-    # Said an hour's work at every minute of half an hour: the end moved back as fast as the clock.
     for minute in range(30):
         found = steady.missed("identify", 60.0 * minute, 3600.0, 100)
         assert (found == 1.0) is (minute < 10), "a figure under ten minutes old says nothing"
-    # By this one the end is where the first put it: the later ones missed by up to the half hour.
     end = steady.missed("identify", 1800.0, 1800.0, 100)
     assert 1.0 < end < (1800.0 + 1200.0 + 3600.0) / 3600.0
-    # Every figure twice what it comes to, and then every one half of it: as far off either way.
     for name, was in (("over", 7200.0), ("under", 1800.0)):
         steady.missed(name, 0.0, was, 100)
         assert steady.missed(name, 1200.0, 2400.0, 90) == pytest.approx(2.0)
@@ -496,7 +456,6 @@ def test_a_press_is_priced_by_its_own_tasks_once_a_round_of_them_has_ended() -> 
     own = pace.seconds({FILE: 100}, 100, 4, since=1000.0)
     assert own is not None and own[1] == 40
     assert own[0] == pytest.approx(250.0)
-    # What it holds of another task is not this one's cost.
     assert pace.seconds({LIGHT: 100}, 100, 4, since=1000.0) is None
     assert time_left.TaskPace().seconds({FILE: 100}, 100, 4, since=0.0) is None
 
@@ -519,7 +478,6 @@ def test_how_many_went_at_once_leaves_a_pause_out() -> None:
     paused = steady + [(ended + 500.0, seconds) for ended, seconds in steady]
     assert time_left.at_work(paused, 8) == pytest.approx(4.0)
     assert time_left.at_work(steady, 2) == 2.0, "never more than there are workers"
-    # Staggered, and too few to have a middle: the ones still going are allowed for.
     early = [(10.0 + n * 0.5, 10.0) for n in range(8)]
     assert time_left.at_work(early, 32) == pytest.approx(80 / 8.5)
     assert time_left.at_work([(1.0, 0.0)] * 3, 6) == 6.0
@@ -541,7 +499,6 @@ def test_the_few_with_no_price_are_a_share_of_all_the_press_has_had() -> None:
     prices = {FILE: 4.0}
     assert time_left.each_task({FILE: 390, LIGHT: 10}, prices, 8) is None
     assert time_left.each_task({FILE: 390, LIGHT: 10}, prices, 8, 1_000) == 4.0
-    # A kind the press has finished still prices the rest; more than a few never are.
     assert time_left.each_task({LIGHT: 10}, prices, 8, 1_000) == 4.0
     assert time_left.each_task({LIGHT: 30}, prices, 8, 1_000) is None
     assert time_left.each_task({LIGHT: 10}, {}, 8, 1_000) is None
@@ -555,17 +512,13 @@ def test_pictures_with_no_price_are_not_taken_at_what_the_videos_cost() -> None:
     assert apart == {video: 10.0}
     assert time_left.priced_part(left, apart) == (50.0, False)
     assert time_left.pictures_at_most(left, apart) == 2_000.0
-    # A few keep the price there is: waiting for one of their own would wait for their end. So
-    # does another kind of file, which nothing bounds.
     few = time_left.pictures_apart(prices, {video: 500.0, image: 4.0})
     assert few == {video: 10.0, image: 10.0}
     assert time_left.pictures_at_most({video: 500.0, image: 4.0}, few) is None
     gifs = {**left, ("scan", "gif"): 9.0}
     assert time_left.pictures_apart(prices, gifs) == {video: 10.0, ("scan", "gif"): 10.0}
-    # Videos after pictures: nothing says what one costs, and they stay as they were.
     pictures = {every: 1.0, image: 1.0}
     assert time_left.pictures_apart(pictures, left) == pictures
-    # Nor does anything say what a type nothing has finished costs.
     assert time_left.pictures_at_most({**left, ("other", "image"): 9.0}, apart) is None
 
 
@@ -586,7 +539,6 @@ def test_past_the_presses_kept_the_one_read_first_is_counted_afresh() -> None:
     assert [pace._ended_since(of, press, 0.0) for press in presses] == [20] * len(presses)
     for at in range(5):
         pace.done(FILE, 200.0 + at, 4.0)
-    # What was counted when a kept press was first read still counts, however late it is asked.
     assert [pace._ended_since(of, press, 1000.0) for press in presses[1:]] == [25] * (
         len(presses) - 1
     )
@@ -597,14 +549,11 @@ VIDEO, PICTURE, PREVIEW = ("thumbnail", "video"), ("thumbnail", "image"), ("prev
 
 
 def test_a_kind_the_minutes_would_price_below_nothing_keeps_its_live_price() -> None:
-    """Minutes with more of both kinds that took half as long: fitted alone, a video would give
-    time back."""
     prices = {VIDEO: 1.0, PICTURE: 0.05}
     minutes = [({VIDEO: 2, PICTURE: 600}, 60.0), ({VIDEO: 40, PICTURE: 1200}, 30.0)] * 90
     found = time_left.fitted_elapsed(minutes, prices)
     assert found is not None
     assert found.prices == pytest.approx(prices)
-    # The newest ten minutes: 660 worker seconds at the live prices, in 450 seconds.
     assert found.elapsed == pytest.approx({VIDEO: 450 / 660, PICTURE: 0.05 * 450 / 660})
 
 
@@ -623,7 +572,6 @@ def test_a_type_the_newest_minutes_had_none_of_is_priced_by_the_ones_that_did() 
 def test_an_item_that_took_next_to_nothing_leaves_the_other_prices_fitted(
     nearly_nothing: float,
 ) -> None:
-    """One such item in the newest minutes, beside a video that costs thousands of times more."""
     prices = {VIDEO: 14.0, PICTURE: 0.9, PREVIEW: nearly_nothing}
     mix = ((30, 80), (25, 180), (10, 400), (2, 600), (20, 300))
     minutes = [({VIDEO: v, PICTURE: p, PREVIEW: 0}, v * 1.75 + p * 0.09) for v, p in mix * 36]

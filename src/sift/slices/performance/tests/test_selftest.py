@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Working out what the machine can do, and what that means for the settings.
-
-The unit of work is injected, so these measure something instant and deterministic rather than
-really running a video encoder. What is being checked is the shape of the walk between levels and
-the reading of the curve, which is where every decision is: whether ffmpeg works is not this
-module's question and there is a conformance step in the image for it.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +33,6 @@ from sift.slices.performance.selftest import (
 
 
 def a_level(at_once: int, per_second: float, *, responsive: bool = True) -> Level:
-    """A level with a chosen throughput. `finished` is the count and `seconds` makes the rate."""
     return Level(
         at_once=at_once,
         seconds=at_once / per_second,
@@ -48,9 +40,6 @@ def a_level(at_once: int, per_second: float, *, responsive: bool = True) -> Leve
         worst_lag_seconds=0.0 if responsive else 1.0,
         worst_wait_seconds=0.0,
     )
-
-
-# --- reading the curve ---------------------------------------------------------------------------
 
 
 def test_a_machine_that_keeps_scaling_is_recommended_the_widest_level() -> None:
@@ -64,7 +53,6 @@ def test_a_machine_that_keeps_scaling_is_recommended_the_widest_level() -> None:
 
 
 def test_scaling_stops_where_more_at_once_stops_finishing_more() -> None:
-    """Four at the same time did no more work than two, so two is the answer."""
     measurement = Measurement(
         cores=16,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 2.05), a_level(8, 2.1)),
@@ -75,8 +63,6 @@ def test_scaling_stops_where_more_at_once_stops_finishing_more() -> None:
 
 
 def test_the_answer_is_the_smallest_level_within_five_percent_of_the_best() -> None:
-    """The whole curve decides, not one step against the next: a flat step before a real climb
-    does not stop the walk, and a level within the margin of the best is as good as the best."""
     climbs_late = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 1.02), a_level(4, 4.0)))
     near = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 1.9), a_level(4, 1.98)))
 
@@ -85,8 +71,6 @@ def test_the_answer_is_the_smallest_level_within_five_percent_of_the_best() -> N
 
 
 def test_a_level_that_made_the_app_unresponsive_is_never_the_answer() -> None:
-    """It finished the most work and it is still wrong: what was measured is a machine that stopped
-    answering, and nobody wants a library indexed at the cost of not being able to use it."""
     measurement = Measurement(
         cores=16,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 9.0, responsive=False)),
@@ -100,20 +84,13 @@ def test_a_measurement_that_failed_has_no_best_level() -> None:
     assert Measurement(cores=8, failed="the video encoder could not be run").best is None
 
 
-# --- what it recommends ---------------------------------------------------------------------------
-
-
 def test_a_failed_measurement_recommends_nothing() -> None:
-    """Half an answer from a test that did not run is worse than no answer, because it looks like
-    one, and the two call for opposite things from whoever reads it."""
     failed = Measurement(cores=8, failed="the video encoder could not be run")
 
     assert recommend(failed, current={}) == []
 
 
 def test_the_preview_cap_is_the_measured_level_itself() -> None:
-    """Encoding is what was measured, and building previews is the encoding. No derivation between
-    the number that was watched and the number that is suggested."""
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
 
     suggested = {one.key: one.suggested for one in recommend(measurement, current={})}
@@ -122,8 +99,6 @@ def test_the_preview_cap_is_the_measured_level_itself() -> None:
 
 
 def test_the_job_count_is_above_the_preview_cap_and_never_above_the_cores() -> None:
-    """A job is not always encoding, so more jobs than encodes is right. More jobs than cores is
-    not: past that they only take turns, and the disk is the thing that suffers."""
     measurement = Measurement(cores=6, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
 
     suggested = {one.key: one.suggested for one in recommend(measurement, current={})}
@@ -133,14 +108,6 @@ def test_the_job_count_is_above_the_preview_cap_and_never_above_the_cores() -> N
 
 
 def test_the_preview_cap_is_never_above_the_job_count_it_is_recommended_beside() -> None:
-    """The preview cap is never recommended above the job count.
-
-    Building a preview is a job and the cap is a per-type limit inside the worker pool, so a cap
-    above the worker count can never bind. A machine that keeps improving to the top of the ladder
-    measures a level equal to its thread count while the job count keeps one thread back.
-    """
-    # Sixteen threads, still improving at sixteen at the same time: the shape of a run on an eight-core
-    # machine with two threads a core.
     measurement = Measurement(
         cores=16,
         levels=(
@@ -159,18 +126,10 @@ def test_the_preview_cap_is_never_above_the_job_count_it_is_recommended_beside()
 
 
 def test_a_run_that_reached_the_top_of_the_ladder_says_so_rather_than_claiming_a_peak() -> None:
-    """The words have to follow the difference between a peak and a floor.
-
-    The ladder stops at one encode per thread, so a machine that keeps improving all the way up
-    finishes with the widest rung it was ever offered and nothing above it was ever run. Saying
-    "more than that finished no more work" there would be a claim about levels never measured.
-    """
     ceiling = Measurement(
         cores=8,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0), a_level(8, 8.0)),
     )
-    # Four at the same time did no more work than two, so the curve turned BEFORE the last rung run, which
-    # is a peak that was measured rather than a ladder that ran out.
     turned = Measurement(
         cores=16,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 2.1)),
@@ -250,8 +209,6 @@ def test_the_tasks_reason_says_why_the_number_is_what_it_is(
 
 
 def test_the_reasons_on_screen_never_use_two_hyphens() -> None:
-    """Read on the Performance pane, so never two hyphens for a dash: both shapes of run, as
-    the sentences are split between a ladder that ran out and a peak under the task count."""
     ceiling = Measurement(
         cores=8,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0), a_level(8, 8.0)),
@@ -265,8 +222,6 @@ def test_the_reasons_on_screen_never_use_two_hyphens() -> None:
 
 
 def test_the_numbers_are_called_threads_because_that_is_what_they_are() -> None:
-    """`cpu_count` is logical processors, which the Performance screen labels "Threads" above
-    these words, so these say threads too. Six threads, so the thread kept back is said."""
     measurement = Measurement(cores=6, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
 
     words = " ".join(one.reason for one in recommend(measurement, current={}))
@@ -276,9 +231,6 @@ def test_the_numbers_are_called_threads_because_that_is_what_they_are() -> None:
 
 
 def test_the_advice_says_device_and_task_as_the_screen_around_it_does() -> None:
-    """The Performance screen says "this device" and "Tasks at the same time", and these sentences are drawn
-    under it, so they use the same words. Both shapes of the curve, and both the margin and the
-    preview cap."""
     turned = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 2.1)))
     ceiling = Measurement(
         cores=8, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0), a_level(8, 8.0))
@@ -293,7 +245,6 @@ def test_the_advice_says_device_and_task_as_the_screen_around_it_does() -> None:
             assert " -- " not in said, said
 
 
-#: Throughput by width, peaking at the top, in the middle, at the first and falling behind at 16.
 SHAPES: dict[str, Callable[[int], tuple[float, bool]]] = {
     "keeps scaling": lambda at: (float(at), True),
     "peaks at 4": lambda at: (4.0 - abs(at - 4) / 8, True),
@@ -311,8 +262,6 @@ class Clock:
 
 
 def test_the_time_left_counts_down_to_the_fixed_end_and_never_climbs() -> None:
-    """The time left is the run's own clock to its fixed end: it falls by what passes, whatever
-    each stage takes, and a run with no end says nothing."""
     clock = Clock()
     budget = Budget(300.0, {"a": 60, "b": 40, "c": 200}, clock=clock)
     assert selftest_time.seconds_left(budget) == 300.0
@@ -333,8 +282,6 @@ def test_the_time_left_counts_down_to_the_fixed_end_and_never_climbs() -> None:
 
 
 def test_every_recommendation_names_a_setting_that_exists() -> None:
-    """The failure this is for is a recommendation nobody can apply: a key that looks right, has a
-    label and a reason beside it, and matches nothing on any screen."""
     import sift.slices.faces
     import sift.slices.performance  # noqa: F401
     from sift.kernel.settings_registry import get_registered
@@ -346,7 +293,6 @@ def test_every_recommendation_names_a_setting_that_exists() -> None:
 
 
 def test_a_recommendation_says_whether_a_person_set_another_number() -> None:
-    """The measured number and Automatic are both quiet; only another number stands beside it."""
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
     already = {one.key: one.suggested for one in recommend(measurement, current={})}
 
@@ -358,24 +304,18 @@ def test_a_recommendation_says_whether_a_person_set_another_number() -> None:
     assert all(one.differs for one in recommend(measurement, current=other))
 
 
-# --- taking the measurement ------------------------------------------------------------------------
-
-
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
 
 
 async def skip_decode(*_args: object, **_kwargs: object) -> selftest.Decode | None:
-    """A decoder measurement that measures nothing, for the tests about the encode ladder."""
     return None
 
 
 async def test_a_machine_with_no_working_encoder_says_so_rather_than_looking_slow(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The two are opposite conclusions ("leave the settings alone" and "turn everything down")
-    and a measurement of zero would be read as the second."""
 
     async def no_encoder(*args: object, **kwargs: object) -> Path:
         raise FFmpegError("ffmpeg: not found")
@@ -397,8 +337,6 @@ async def test_a_machine_with_no_working_encoder_says_so_rather_than_looking_slo
 async def test_each_level_is_judged_on_what_it_did_rather_than_on_the_history(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The readings are worst-since-start, so a machine that was already struggling before the test
-    began would otherwise have every level blamed for it and every answer be "turn it all down"."""
 
     async def build(into: Path, _settings: Settings) -> Path:
         return into / "source.mp4"
@@ -412,7 +350,7 @@ async def test_each_level_is_judged_on_what_it_did_rather_than_on_the_history(
         workspace=tmp_path,
         settings=settings,
         cores=64,
-        worst_lag=lambda: 9.0,  # already terrible, and never getting worse
+        worst_lag=lambda: 9.0,
         worst_wait=lambda: 0.0,
         levels=(1, 2),
         encode=encode,
@@ -424,8 +362,6 @@ async def test_each_level_is_judged_on_what_it_did_rather_than_on_the_history(
 
 
 def test_the_job_count_is_a_margin_over_what_was_measured_not_a_multiple() -> None:
-    """The job count is a margin over the measured level, never a multiple of it: a doubled level
-    would be one the test never ran."""
     measurement = Measurement(
         cores=24,
         levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0), a_level(8, 8.0)),
@@ -434,12 +370,10 @@ def test_the_job_count_is_a_margin_over_what_was_measured_not_a_multiple() -> No
     suggested = {one.key: one.suggested for one in recommend(measurement, current={})}
 
     assert suggested[selftest.GENERATION_LIMIT_KEY] == 8
-    assert suggested[selftest.WORKER_COUNT_KEY] == 12  # 8 measured, plus half of it as margin
+    assert suggested[selftest.WORKER_COUNT_KEY] == 12
 
 
 def test_the_job_count_always_leaves_a_core_for_everything_that_is_not_a_job() -> None:
-    """The same rule the automatic answer already follows. A machine given every core to jobs is one
-    whose interface stops answering while it indexes."""
     measurement = Measurement(cores=4, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
 
     suggested = {one.key: one.suggested for one in recommend(measurement, current={})}
@@ -448,37 +382,15 @@ def test_the_job_count_always_leaves_a_core_for_everything_that_is_not_a_job() -
 
 
 def test_the_measurement_is_long_enough_to_be_one() -> None:
-    """A clip much shorter than this makes a level mostly process start-up and the curve noise.
-
-    Each encode gets two threads rather than the whole machine, so the clip is real work.
-    """
     assert selftest.CLIP_SECONDS >= 5
 
 
 def test_widening_a_level_uses_more_of_the_machine() -> None:
-    """The property the whole measurement rests on.
-
-    Uncapped, one encode already fills a large machine and the curve flattens immediately, into a
-    recommendation far below what the machine can do. Capped at cores-over-level, every level
-    uses the whole machine, so throughput is near flat by construction and it would recommend 1.
-    Only a fixed share per encode makes "how many at the same time" the thing that varies.
-    """
     assert selftest.cores_in_use(1) < selftest.cores_in_use(4) < selftest.cores_in_use(16)
 
 
 def test_the_walk_stops_once_the_machine_is_thoroughly_oversubscribed() -> None:
-    """Past roughly twice the machine the curve has already flattened, and every further level is
-    slower for the same answer, on the machines least able to spare the time."""
-    assert selftest.cores_in_use(16) > 4 * 2  # a 4-core box would stop well before level 16
-
-
-# --- the two commands, against the ffmpeg that is really there ----------------------------------
-#
-# Everything above measures the walk between levels with the unit of work injected, which is the
-# right shape for the decisions. These two are the opposite half: the exact argument lists, run for
-# real, because an argument ffmpeg rejects is a self-test that reports a machine which cannot encode
-# rather than a command that was wrong. Shortened to something that finishes instantly: what is
-# being checked is that the commands are accepted and produce a file, not how fast the machine is.
+    assert selftest.cores_in_use(16) > 4 * 2
 
 
 @pytest.mark.integration
@@ -498,12 +410,6 @@ async def test_the_clip_every_level_encodes_is_really_built(
 async def test_one_unit_of_the_work_really_encodes(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Both thread caps go in, which is the part that reads as correct and can silently not be.
-
-    ffmpeg has more than one thread pool: the flag before the input caps decoding and the filter
-    graph, and the one in the output position caps the encoder, which is the pool doing the work
-    being measured. A build that refused either would report an unresponsive machine.
-    """
     monkeypatch.setattr(selftest, "CLIP_SECONDS", 1)
     monkeypatch.setattr(selftest, "CLIP_WIDTH", 160)
     monkeypatch.setattr(selftest, "CLIP_HEIGHT", 120)
@@ -512,8 +418,6 @@ async def test_one_unit_of_the_work_really_encodes(
     assert await selftest._encode_once(clip, tmp_path, 0, settings, threads=2) is True
     assert (tmp_path / "encoded-0.mp4").stat().st_size > 0
 
-    # And with no cap at all, which is the other side of the branch and the state a levels walk
-    # uses when nothing has said how many threads one encode may have.
     assert await selftest._encode_once(clip, tmp_path, 1, settings) is True
 
 
@@ -521,16 +425,12 @@ async def test_one_unit_of_the_work_really_encodes(
 async def test_an_encode_that_fails_is_an_answer_rather_than_a_crash(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """A level is allowed to contain work that did not finish: that is what the count is for. An
-    exception here would abandon the whole measurement over one unit of it."""
     missing = tmp_path / "there-is-no-such-clip.mp4"
 
     assert await selftest._encode_once(missing, tmp_path, 0, settings) is False
 
 
 def test_a_level_that_took_no_time_reports_no_throughput() -> None:
-    """Dividing by it is the obvious hazard; reporting an infinite rate is the interesting one:
-    it would win every comparison and be recommended."""
     assert a_level_of(seconds=0.0, finished=4).throughput == 0.0
     assert a_level_of(seconds=-1.0, finished=4).throughput == 0.0
 
@@ -543,9 +443,6 @@ def a_level_of(*, seconds: float, finished: int) -> Level:
         worst_lag_seconds=0.0,
         worst_wait_seconds=0.0,
     )
-
-
-# --- the storage half ------------------------------------------------------------------------------
 
 
 def a_storage_level(at_once: int, mb_per_second: float) -> selftest.StorageLevel:
@@ -561,12 +458,10 @@ def a_share(*levels: selftest.StorageLevel, remote: bool = True) -> selftest.Sto
 
 
 def test_a_level_that_took_no_time_has_no_rate() -> None:
-    """A clock that did not move is not an infinite share."""
     assert selftest.StorageLevel(at_once=1, seconds=0.0, bytes_read=1).megabytes_per_second == 0
 
 
 def test_the_share_recommendation_says_when_nothing_wider_was_tried() -> None:
-    """A share whose widest level tried was still its fastest has not been seen to collapse."""
     share = a_share(a_storage_level(1, 45), a_storage_level(2, 80))
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None and found.suggested == selftest_advice.AS_MEASURED
@@ -580,7 +475,6 @@ def test_a_share_that_keeps_delivering_more_is_read_to_its_widest_level() -> Non
 
 
 def test_a_share_that_collapses_is_read_at_the_level_before_the_collapse() -> None:
-    """The measurement this exists for: twelve readers delivered half of what two did."""
     curve = a_share(a_storage_level(1, 45), a_storage_level(2, 80), a_storage_level(4, 42))
     assert curve.best is not None and curve.best.at_once == 2
 
@@ -591,7 +485,6 @@ def test_a_share_that_stops_improving_is_not_pushed_wider() -> None:
 
 
 def test_a_share_that_climbs_within_the_margin_is_read_as_wide_as_it_loses_nothing() -> None:
-    """The fewest readers near the best rate are 2, and 8 read no worse: 8 are used, said so."""
     share = a_share(
         a_storage_level(1, 20),
         a_storage_level(2, 23),
@@ -619,7 +512,6 @@ def test_a_share_with_no_readings_has_no_readers_to_use() -> None:
 
 
 def test_a_share_that_really_fell_over_still_says_it_delivered_less() -> None:
-    """Four readers delivered half of what two did."""
     share = a_share(a_storage_level(1, 45), a_storage_level(2, 80), a_storage_level(4, 42))
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None
@@ -633,7 +525,6 @@ def test_a_share_that_could_not_be_measured_has_no_best_level() -> None:
 
 
 def test_each_share_keeps_its_own_number_and_a_set_number_is_advised_back_to_automatic() -> None:
-    """Each share is read at its own measured number, so one typed for all is the thing to undo."""
     strong = a_share(a_storage_level(1, 50), a_storage_level(2, 95), a_storage_level(4, 170))
     weak = selftest.StorageCurve(
         storage="\\\\old\\share\\",
@@ -692,9 +583,6 @@ def test_the_sample_takes_files_worth_seeking_into_within_a_bounded_walk(tmp_pat
 def test_the_sample_walk_stops_at_its_limit_and_steps_over_what_it_cannot_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bounded on entries looked at, not files found; a folder that went away between being
-    listed and being opened, an entry that cannot be read, and one that is neither a file nor a
-    folder are all stepped over rather than ending the walk."""
     import os
     from types import SimpleNamespace
 
@@ -747,12 +635,6 @@ def test_the_sample_walk_stops_at_its_limit_and_steps_over_what_it_cannot_read(
 async def test_a_level_reads_every_file_at_spread_places_and_steps_over_one_that_is_gone(
     tmp_path: Path,
 ) -> None:
-    """The real reader: each file is opened once, seeked `SEEKS_PER_FILE` times at places spread
-    across it, and the bytes that came back are the level's. A file gone since the sample was
-    taken is logged and left out rather than failing the level.
-
-    Two readers together, deliberately: a total added to across an await would keep one file's
-    bytes and lose the other's when two readers finish together, and one reader cannot show that."""
     files = [tmp_path / f"{index}.bin" for index in range(3)]
     for one in files:
         one.write_bytes(b"x" * (2 * selftest.BYTES_PER_SEEK + 4096))
@@ -766,7 +648,6 @@ async def test_a_level_reads_every_file_at_spread_places_and_steps_over_one_that
 
 
 async def test_a_level_wider_than_the_sample_is_not_tried() -> None:
-    """Eight readers over three files would be readers with nothing to read."""
     asked: list[int] = []
 
     async def read_level(files: list[Path], *, at_once: int, salt: int) -> selftest.StorageLevel:
@@ -789,7 +670,6 @@ async def test_a_level_wider_than_the_sample_is_not_tried() -> None:
 async def test_each_storage_measured_is_reported_as_it_lands(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """The screen draws the storages as each is measured, not after the last."""
     seen: list[Measurement] = []
 
     async def one_storage(
@@ -854,9 +734,6 @@ async def test_every_storage_is_measured_a_local_disk_too(
     assert measured == ["C:\\", "\\\\nas\\a\\"]
 
 
-# --- three runs, the middle one kept ------------------------------------------------------------
-
-
 def test_the_middle_of_a_few_readings_is_the_median() -> None:
     assert selftest.middle([3.0, 1.0, 2.0]) == 2.0
     assert selftest.middle([5.0, 1.0]) == 1.0, "the lower of two, never a made-up mean"
@@ -864,14 +741,9 @@ def test_the_middle_of_a_few_readings_is_the_median() -> None:
 
 
 def test_a_storage_level_prices_one_seek_for_one_reader() -> None:
-    """Two readers side by side for four seconds, twenty-four seeks between them: each reader
-    made twelve in four seconds, a third of a second each."""
     level = selftest.StorageLevel(at_once=2, seconds=4.0, bytes_read=24 << 20, seeks=24)
     assert level.seconds_per_seek == pytest.approx(1 / 3)
     assert selftest.StorageLevel(at_once=2, seconds=4.0, bytes_read=0).seconds_per_seek == 0.0
-
-
-# --- the decoder ---------------------------------------------------------------------------------
 
 
 async def test_a_decoder_that_cannot_run_is_no_rate_rather_than_a_slow_one(
@@ -923,7 +795,6 @@ async def test_the_decoder_is_measured_after_the_ladder_and_reported(
 
 @pytest.mark.integration
 async def test_the_decoder_and_a_seek_are_really_run(tmp_path: Path, settings: Settings) -> None:
-    """On the real tool: the clip is built, decoded, and seeked into, and the numbers are rates."""
     source = await selftest.build_clip(tmp_path, settings)
     found = await selftest.measure_decode(source, settings, repeats=1)
     assert found is not None
@@ -931,11 +802,7 @@ async def test_the_decoder_and_a_seek_are_really_run(tmp_path: Path, settings: S
     assert found.seek_seconds > 0
 
 
-# --- the curve's rule, the finer step and the spread ---------------------------------------------
-
-
 def his_storage_level(at_once: int, mb_per_second: float, per_seek: float) -> selftest.StorageLevel:
-    """A level read with real seeks, so its seconds per seek is the figure given."""
     seconds = 4.0
     seeks = round(seconds * at_once / per_seek)
     return selftest.StorageLevel(
@@ -944,8 +811,6 @@ def his_storage_level(at_once: int, mb_per_second: float, per_seek: float) -> se
 
 
 def test_the_rule_on_two_kept_runs_and_one_kept_share() -> None:
-    """Two runs of one device, idle and busy, and the share it read, as they were logged; the
-    old ratio of 1.15 gave 8 and 16 previews and 4 readers."""
     idle = Measurement(
         cores=24,
         levels=tuple(
@@ -1039,7 +904,6 @@ async def test_a_local_disk_is_not_measured_where_the_cache_cannot_be_passed(
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the unbuffered open is the Windows one")
 def test_an_uncached_read_reads_the_disk_unbuffered(tmp_path: Path) -> None:
-    """An unbuffered handle refuses a place off the sector boundary; a buffered one would not."""
     path = tmp_path / "big.bin"
     path.write_bytes(bytes(range(256)) * (3 << 14))
     assert uncached.read(path, [0, 1 << 20], 1 << 20) == 2 << 20
@@ -1081,8 +945,6 @@ def test_a_reading_kept_before_the_spread_existed_still_loads() -> None:
 
 
 async def test_a_kept_share_number_is_judged_again_by_todays_rule(tmp_path: Path) -> None:
-    """A number kept under the old ratio is read back as the curve now says, so the lanes and the
-    screen agree."""
     from sift.slices.performance.tests.test_runner import a_store
 
     curve = a_share(his_storage_level(1, 15.2, 0.07), his_storage_level(2, 22.0, 0.11))
@@ -1119,7 +981,6 @@ def test_a_storage_is_named_once_and_shortly_in_every_sentence_about_it() -> Non
 
 
 def test_a_number_every_share_measured_is_not_advised_back_to_automatic() -> None:
-    """Automatic would read each share at the number already set, so nothing would change today."""
     four = a_share(a_storage_level(2, 95), a_storage_level(4, 170), a_storage_level(8, 120))
     found = selftest.recommend_share_reads([four], current={selftest.SHARE_READS_KEY: 4})
     assert found is not None
@@ -1157,8 +1018,6 @@ def test_the_walk_keeps_a_spread_of_small_files_and_times_its_listing(tmp_path: 
 async def test_a_share_of_pictures_alone_still_gives_its_small_files_and_its_listing(
     tmp_path: Path,
 ) -> None:
-    """No file large enough to seek into: the seek ladder says so, the small files are read
-    whole, every byte of them, and the walk's listing rate is kept."""
     sizes = [selftest.SMALL_FLOOR_BYTES + 10 * index for index in range(3)]
     for index, size in enumerate(sizes):
         (tmp_path / f"p{index}.jpg").write_bytes(b"x" * size)
@@ -1219,13 +1078,7 @@ def test_the_small_files_and_the_listing_are_kept_with_the_rates() -> None:
     assert kept.storages[0].small is not None and kept.storages[0].small.files_per_second == 5.0
 
 
-# --- the widths read in turns ---------------------------------------------------------------------
-
-
 class Shaped:
-    """Encodes on a simulated device: a batch of `w` side by side takes `w / rate(w)` seconds on
-    `clock`, and Sift falls behind under the widths `behind` names."""
-
     def __init__(
         self,
         rate: Callable[[int], float],
@@ -1244,7 +1097,6 @@ class Shaped:
     async def encode(
         self, _s: Path, _i: Path, index: int, _st: Settings, _t: int, frames: int = 0
     ) -> bool:
-        """A batch of `frames` each: the time a whole clip would take, in proportion."""
         import asyncio
 
         self.batch.append(index)
@@ -1372,7 +1224,6 @@ async def test_a_width_where_sift_fell_behind_is_not_counted_nor_any_wider(
 async def test_a_reading_while_other_programs_were_busy_is_thrown_away_and_taken_again(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Before the first reading, quiet; after it, busy: that reading is not counted.
     shaped = Shaped(float, busy_from=[False, True])
     measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2))
     assert measured.chosen == 2
@@ -1478,12 +1329,7 @@ async def test_the_decoder_is_the_middle_of_its_readings(
     assert found.seek_seconds == pytest.approx(2.0 / len(selftest.SEEK_MOMENTS))
 
 
-# --- storages read in turns ----------------------------------------------------------------------
-
-
 class Reader:
-    """A storage's readings: `rates[w]` MB/s at `w` readers, `per_seek[w]` seconds a seek."""
-
     def __init__(self, rates: dict[int, float], per_seek: dict[int, float] | None = None) -> None:
         self.rates = rates
         self.per_seek = per_seek or {}
@@ -1540,7 +1386,6 @@ async def test_a_width_whose_seeks_pass_the_bound_is_not_counted_nor_any_wider()
 
 
 async def test_one_reading_with_slow_seeks_costs_a_fast_drive_no_reader() -> None:
-    """A stall while two readers were read left a fast drive at one reader until measured again."""
 
     class Stalls(Reader):
         async def __call__(
@@ -1618,9 +1463,6 @@ def test_the_places_of_one_file_never_repeat_from_one_salt_to_the_next() -> None
 
 
 def test_an_encode_batch_is_sized_in_frames_to_last_about_a_unit_here() -> None:
-    """The first batch takes a fixed few frames; each after is sized from what a frame took at
-    that width, or at the nearest narrower one with the extra encodes sharing the cores, and kept
-    between the fewest and a whole clip."""
     run = selftest._EncodeRun(
         run_one=lambda *_a: None,  # type: ignore[arg-type]
         source=Path("s"),
@@ -1645,8 +1487,6 @@ def test_an_encode_batch_is_sized_in_frames_to_last_about_a_unit_here() -> None:
 async def test_a_slow_device_reads_the_same_widths_on_short_batches(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A device twenty times slower: every batch is a few frames, not a whole clip, so a reading
-    lasts about the same time here as on a fast one, and the choice holds."""
     shaped = Shaped(lambda width: SHAPES["peaks at 4"](width)[0] / 20)
     measured = await measured_by(shaped, tmp_path, settings, monkeypatch, levels=(1, 2, 4, 8))
     assert measured.chosen == 4 and measured.sure, measured.why
@@ -1655,8 +1495,6 @@ async def test_a_slow_device_reads_the_same_widths_on_short_batches(
 
 
 def test_only_a_local_drive_measured_worse_wider_is_capped() -> None:
-    """A spinning disk reads less with four readers than with two: capped at two. A drive that
-    only stops gaining is not capped, and a share's number is the share's own rule."""
 
     def drive(*speeds: float, key: str = "D:\\", remote: bool = False) -> selftest.StorageCurve:
         levels = tuple(a_storage_level(at, mb) for at, mb in zip((1, 2, 4), speeds, strict=True))
@@ -1684,17 +1522,12 @@ def test_the_card_reads_no_wider_than_this_device_has_threads() -> None:
     assert measure_encoder.planned_previews(0, (2, 4)) == (2,), "never none"
 
 
-# --- the sample mirrors the library -------------------------------------------------------------
-
-
 def _seen(name: str, size: int, folder: str = "f") -> selftest_reads.Seen:
 
     return selftest_reads.Seen(Path(folder) / name, size, Path(name).suffix, folder)
 
 
 def test_a_lopsided_folder_gives_no_lopsided_sample(tmp_path: Path) -> None:
-    """A folder of five hundred phone photos beside a few folders of PNG, WebP and HEIC: the walk
-    takes a bounded part of any one folder, and the sample holds every format, from every folder."""
 
     dump = tmp_path / "phone"
     dump.mkdir()
@@ -1758,9 +1591,6 @@ def test_the_walk_stops_on_its_time_on_a_slow_share(tmp_path: Path) -> None:
     assert len(seen) < 5, "a listing past its seconds is not started"
 
 
-# --- photos inside archives ---------------------------------------------------------------------
-
-
 def _zip_of(path: Path, photos: int, *, size: int = 2048) -> Path:
     import zipfile
 
@@ -1774,8 +1604,6 @@ def _zip_of(path: Path, photos: int, *, size: int = 2048) -> Path:
 def test_photos_inside_archives_are_sampled_in_their_share_and_read_as_the_passes_read_them(
     tmp_path: Path,
 ) -> None:
-    """Two archives of forty photos beside ten loose ones: about eight in nine of the photos are
-    inside archives, and the sample holds them in that share, from both archives."""
     loose = tmp_path / "loose"
     loose.mkdir()
     for index in range(10):
@@ -1820,8 +1648,6 @@ def test_an_archive_sift_refuses_is_passed_over_and_a_broken_pull_is_a_failed_re
 
 
 async def test_the_chosen_readers_are_checked_on_photos_inside_archives(tmp_path: Path) -> None:
-    """Half the archived photos at the chosen width and half at half of it; the result says
-    whether the chosen number serves them too."""
     from sift.slices.performance.budget import Deadline
 
     read: list[tuple[int, int]] = []

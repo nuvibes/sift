@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files a hostile partner could send: one that unpacks to far more than it weighs, one that is
-nothing Sift knows, and fingerprints of a length nothing here has."""
 
 from __future__ import annotations
 
@@ -26,7 +24,6 @@ def _box(kind: bytes, payload: bytes) -> bytes:
 
 
 def _repeating(source: bytes, filler: int) -> bytes:
-    """The video with a table that names one stored picture `REPEATS` times."""
     tops = {kind: (at, head, end) for at, head, end, kind in _boxes(source, 0, len(source))}
     at, head, end = tops[b"mdat"]
     picture = source[at + head : end] + bytes(filler)
@@ -90,7 +87,6 @@ async def test_a_file_sift_does_not_know_goes_to_the_gate_never_whole_in_memory(
         raise AssertionError("the whole file was read into memory")
 
     monkeypatch.setattr(Path, "read_bytes", never)
-    # What `long_paths.read_bytes` opens a file by, whoever calls it.
     monkeypatch.setattr(long_paths, "open_whole", never)
     passed_on = await ingest.strip(source, into, stem="clip", settings=settings)
     assert passed_on == into / "clip.bin"

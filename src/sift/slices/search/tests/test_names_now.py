@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""`/search/names-now`: what things kept by id are called today, and nothing a viewer may not see.
-
-The picker's memory and the swap drawer keep ids, and draw them under the names this answers,
-so a rename reads immediately instead of when the thing is next picked.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +23,6 @@ def test_ids_are_answered_with_the_names_they_have_now(client: TestClient) -> No
     answer = client.get("/api/search/names-now", params={"kind": "tag", "id": [harbour, gone]})
 
     assert answer.status_code == 200, answer.text
-    # The id that names nothing is simply absent: gone and not-yours are one answer.
     assert answer.json() == {"items": [{"id": harbour, "name": "Quayside"}]}
 
 
@@ -53,7 +47,6 @@ def test_a_photo_set_and_a_song_are_answered_by_the_names_they_have_now(
 
 
 def test_more_ids_than_one_ask_may_name_are_refused(client: TestClient) -> None:
-    """A ceiling, so one request is never a walk of the library."""
     sign_in(client)
     many = [new_id() for _ in range(101)]
     assert (

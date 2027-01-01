@@ -3,13 +3,6 @@
 # requires-python = ">=3.13"
 # dependencies = ["semgrep==1.190.0"]
 # ///
-"""Semgrep at the one version this repository scans with, in an environment of its own.
-
-    python scripts/venv_tool.py semgrep scan --config semgrep/ --error
-
-The version is named above alone, and its pins stay out of `uv.lock`, which is what Sift ships. After
-changing it, run `uv lock --script scripts/tools/semgrep_pinned.py`; 1.179 has no Windows binary.
-"""
 
 from __future__ import annotations
 
@@ -22,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-#: What `semgrep --test` prints above each rule file it could not run, and then exits 0.
+# quirk: Semgrep's test run prints a message for a rule file it could not run and then exits 0
 UNRUN = "config files produced errors"
 
 SETTINGS = "SEMGREP_SETTINGS_FILE"
@@ -31,12 +24,11 @@ SELF_TEST = "--self-test-here"
 
 
 def verdict(code: int, said: str) -> int:
-    """The exit code of a rule self-test: a rule file that never ran is a failure."""
     return code or int(UNRUN in said)
 
 
 def settings_of_its_own() -> None:
-    """Semgrep replaces its settings as it starts, and Windows opens no file being replaced."""
+    # quirk: Semgrep replaces its settings file as it starts, and Windows opens no file while it is being replaced
     shared = Path(os.environ[SETTINGS])
     os.environ[SETTINGS] = str(shared.with_name(f"settings-{os.getpid()}.yml"))
 

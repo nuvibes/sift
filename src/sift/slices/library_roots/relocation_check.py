@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Before library folders change location: what the library knows, compared with what is at the
-new place. Folders are listed and never a file opened, except a small random sample read with the
-library's own fingerprint. Nothing is written until the change itself."""
 
 from __future__ import annotations
 
@@ -27,13 +24,10 @@ from sift.slices.library_roots.walking import _listings
 
 log = get_logger(__name__)
 
-#: How many files of each folder are opened and fingerprinted at the new place.
 SAMPLE_SIZE = 24
 
-#: The most files of each kind a check keeps to list: missing, and with another size.
 MOST_LISTED = 100
 
-#: Below this share of its files found, a folder is refused: the wrong folder, or a copy not done.
 FOUND_AT_LEAST = 0.5
 
 FolderState = Literal["waiting", "listing", "opening", "done", "canceled"]
@@ -47,19 +41,13 @@ _KNOWN_REFUSED = (
 
 @dataclass(slots=True)
 class Known:
-    """What the library knows of one folder's files, keyed by the path under the folder."""
-
     sizes: dict[str, int | None] = field(default_factory=dict)
-    #: The files whose pictures are inside them.
     archives: set[str] = field(default_factory=set)
-    #: The fingerprint of each plain file whose fingerprint is of the current kind.
     identities: dict[str, str] = field(default_factory=dict)
-    #: The files Sift has at each path, several for an archive and none for one it skipped.
     assets: dict[str, list[str]] = field(default_factory=dict)
 
 
 async def known_files(database: Database, library: LibraryStore, root_id: str) -> Known:
-    """What the library knows of one folder: an archive's pictures are one file, the archive."""
     known = Known()
     archive_sizes = {
         str(row["rel_path"]): int(row["size_bytes"])
@@ -84,23 +72,17 @@ async def known_files(database: Database, library: LibraryStore, root_id: str) -
 
 @dataclass(frozen=True, slots=True)
 class CheckedFile:
-    """One file that isn't as Sift knows it at the new place: its path under the folder, and every
-    file of Sift's it stands for, which says who may be shown it."""
-
     rel_path: str
     assets: tuple[str, ...]
 
 
 @dataclass(slots=True)
 class FolderCheck:
-    """One library folder's part of a check, read by the screen while it runs."""
-
     root_id: str
     name: str
     old_path: Path
     new_path: Path
     state: FolderState = "waiting"
-    #: Folders listed at the new place so far, and the files they held.
     folders_listed: int = 0
     files_found: int = 0
     known: int = 0
@@ -110,13 +92,9 @@ class FolderCheck:
     unknown: int = 0
     sampled: int = 0
     sample_differs: int = 0
-    #: Set when the new place could not be listed at all.
     unreadable: bool = False
-    #: What the change writes, from the listing: each file found as the library knows it (its size
-    #: and modified time there), and each folder's own time.
     seen: dict[str, tuple[int, int]] = field(default_factory=dict)
     archives: set[str] = field(default_factory=set)
-    #: The first of the files `missing` and `other_size` count.
     missing_files: list[CheckedFile] = field(default_factory=list)
     other_size_files: list[CheckedFile] = field(default_factory=list)
     folder_times: dict[str, float | None] = field(default_factory=dict)
@@ -133,12 +111,9 @@ class FolderCheck:
 
     @property
     def said(self) -> str:
-        """The result in plain words, with no file named."""
         return text_of(self.line())
 
     def line(self, missing: Piece | None = None, other_size: Piece | None = None) -> Line:
-        """The result for the screen, naming the one missing file and the one with another size
-        where they are handed in."""
         if self.state != "done" or self.verdict == "refused":
             return say_line(self._unfinished_or_refused())
         parts: list[Part] = [
@@ -196,7 +171,6 @@ class FolderCheck:
 
 
 def _all_there(known: int) -> str:
-    """Every file Sift knows of a folder found, in words that hold for none and for one."""
     if known == 0:
         return "Sift doesn't have any files from the folder."
     if known == 1:
@@ -210,11 +184,8 @@ def _files(count: int) -> str:
 
 @dataclass(slots=True)
 class Check:
-    """A check of several library folders' new places, run in the background."""
-
     id: str
     folders: list[FolderCheck]
-    #: What it was asked as, so the change made from it says the same.
     old_start: str
     new_start: str
     stop: threading.Event = field(default_factory=threading.Event)
@@ -234,7 +205,6 @@ def new_check(folders: Sequence[FolderCheck], *, old_start: str, new_start: str)
 
 
 async def run_check(database: Database, library: LibraryStore, check: Check) -> None:
-    """Every folder in turn; a cancel leaves the rest not checked."""
     try:
         for folder in check.folders:
             if check.stop.is_set():
@@ -301,8 +271,6 @@ def _list(files: list[CheckedFile], rel_path: str, known: Known) -> None:
 def _list_place(
     folder: FolderCheck, stop: threading.Event, moved: lanes.Moved | None = None
 ) -> dict[str, tuple[int, int]] | None:
-    """Every file worth reading under the new place with its size and modified time, as a scan
-    would see them; None when the place itself would not list. Blocking."""
     place = folder.new_path
     files: dict[str, tuple[int, int]] = {}
     looked = False
@@ -324,7 +292,6 @@ def _list_place(
 
 
 async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> None:
-    """A few files opened at the new place and fingerprinted as the library fingerprints them."""
     candidates = sorted(rel_path for rel_path in folder.seen if rel_path in known.identities)
     chosen = random.sample(candidates, min(SAMPLE_SIZE, len(candidates)))
     for rel_path in chosen:
@@ -335,7 +302,6 @@ async def _sample(folder: FolderCheck, known: Known, stop: threading.Event) -> N
         try:
             identity = await lanes.read(path, partial(_identity_settled, path, size))
         except (OSError, FileStillChanging):
-            # Gone or being written to since the listing: not evidence either way.
             continue
         except lanes.StoppedAnswering:
             folder.unreadable = True

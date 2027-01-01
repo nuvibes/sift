@@ -1,6 +1,3 @@
-/* Backup and restore over the pane's own state: what each row sends, what a refusal says, and a
- * restore that waits for its question. */
-
 import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -36,7 +33,6 @@ vi.mock('$lib/settings-ui/settings', async (original) => ({
 	fetchSettings: mocks.fetchSettings,
 	saveSettings: mocks.saveSettings
 }));
-/* The window's one view, made anew for each pane drawn here. */
 vi.mock('./backup-state.svelte', async (original) => {
 	const real = await original<typeof import('./backup-state.svelte')>();
 	return {
@@ -46,7 +42,6 @@ vi.mock('./backup-state.svelte', async (original) => {
 		}
 	};
 });
-/* Its own reads and its own test file; stood in for here. */
 vi.mock('./DatabaseSwitcher.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));
@@ -124,7 +119,6 @@ const contents = (included: boolean): ContentsView => ({
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
-/** Answer each read by its address: a value to hand back, or an error to refuse with. */
 function answering(answers: Record<string, unknown> = {}) {
 	const all: Record<string, unknown> = {
 		'/backup/schedule': SCHEDULE,
@@ -159,7 +153,6 @@ async function draw() {
 	await settle();
 }
 
-/** A control's words, without the icon drawn inside it. */
 function words(one: Element): string {
 	const copy = one.cloneNode(true) as Element;
 	for (const icon of copy.querySelectorAll('[aria-hidden="true"]')) icon.remove();
@@ -301,9 +294,7 @@ describe('automatic backups', () => {
 		});
 		await draw();
 		expect(host.querySelectorAll('.bone').length).toBeGreaterThan(0);
-		// As many rows as come: When, the four counts and the folder, and what the task draws.
 		expect(host.querySelectorAll('.unread').length).toBeGreaterThanOrEqual(2);
-		// A row's name is known before the read: it is in the page while the read is out.
 		expect(words(host)).toContain('Backup folder');
 		expect(words(host)).toContain(COPY.kept.name);
 		expect(document.getElementById('backup.folder')).toBeNull();

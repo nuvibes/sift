@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The task a Yes to a person's proposals runs as: it agrees, as the user who pressed, with exactly
-the faces the press reached, asks for the re-match when anything changed, says how many, and does
-nothing for a press nobody can act for."""
 
 from __future__ import annotations
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Removing extra copies, as a task: the pass a person starts by turning it on, and the run asked
-for once a scan or an import has settled, which judges only the copies first seen since."""
 
 from __future__ import annotations
 
@@ -25,17 +23,13 @@ from sift.slices.dedup.copies_pass import ExtraCopies, Mode, Tally
 
 log = get_logger(__name__)
 
-#: The task, by the name the queue knows it by.
 EXTRA_COPIES: Final = "extra_copies"
 
-#: The setting, and its three values; anything else reads as off.
 KEY: Final = "dedup.extra_copies"
 OFF: Final = "off"
 MODES: Final = (OFF, "sift", "disk")
 MODE_LABELS: Final = ("Off", "Remove from Sift", "Delete from disk")
 
-#: What a pass stopped partway has done, in the task's own folder: it names where copies were, and a
-#: job's payload never holds a path.
 _TALLY: Final = "tally.json"
 
 
@@ -44,12 +38,10 @@ class Viewers(Protocol):
 
 
 def title_of(mode: Mode) -> str:
-    """A pass's row, in the words of the mode it was turned on in."""
     return "Remove extra copies from Sift" if mode == "sift" else "Delete extra copies from disk"
 
 
 async def start(queue: JobQueue, mode: Mode, *, actor: Viewer) -> str:
-    """The pass over every file stored twice, as the press that turned it on asked for it."""
     return await queue.enqueue(
         EXTRA_COPIES,
         {"mode": mode, "title": title_of(mode)},
@@ -58,7 +50,6 @@ async def start(queue: JobQueue, mode: Mode, *, actor: Viewer) -> str:
 
 
 def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
-    """What a run did, in a sentence or two."""
     copies = f"{tally.removed:,} extra {'copy' if tally.removed == 1 else 'copies'}"
     if tally.removed == 0:
         said = "Sift didn't find any extra copies to remove."
@@ -75,7 +66,6 @@ def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
 
 
 def _read_tally(path: Path) -> Tally:
-    """What an earlier stretch of this pass did, or a fresh tally where none was kept."""
     try:
         return Tally.from_carried(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -85,8 +75,6 @@ def _read_tally(path: Path) -> Tally:
 async def extra_copies(
     context: JobContext, *, copies: ExtraCopies, viewers: Viewers, settings: SettingsSeam
 ) -> None:
-    """One run. Nothing is removed unless the mode turned on from the panel is still the setting,
-    and the person who turned it on is still an admin."""
     pressed = context.job.requested_by is not None
     armed = await copies.armed()
     if armed is None or await settings.get_app(KEY) != armed.mode:
@@ -131,7 +119,6 @@ async def extra_copies(
 
 
 def register(*, copies: ExtraCopies, viewers: Viewers, settings: SettingsSeam) -> None:
-    """Claim the task. Called once, at boot."""
 
     async def handle(context: JobContext) -> None:
         await extra_copies(context, copies=copies, viewers=viewers, settings=settings)
@@ -141,7 +128,6 @@ def register(*, copies: ExtraCopies, viewers: Viewers, settings: SettingsSeam) -
         handle,
         name="Removing extra copies",
         family=Family.OTHER,
-        # One at a time: two runs would judge the same copies.
         alone=True,
         urgency=BACKGROUND_PRIORITY,
     )

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A task a person pressed runs ahead of what Sift started, and no call site can forget it.
-
-The queue gives a request that names its presser and no urgency a press's own
-(`Enqueuing._admit`). What is left to get wrong at a call: leaving out who asked, naming an urgency
-beside the presser that puts the press back in the line, and handing out files at a pressed task's
-own urgency, which would let one press hold every other.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +11,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: A request of its own. A settle and a child say whose they are by where they are asked from.
 _REQUESTS = frozenset({"enqueue", "enqueue_many", "_enqueue"})
 
 

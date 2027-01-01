@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who is listening on a port here, and ending a process Sift itself left behind.
-
-Ownership is proved by a token on the command line by the caller, never by the port."""
 
 from __future__ import annotations
 
@@ -18,24 +15,19 @@ from sift.kernel.subprocess import SubprocessError, run
 
 log = get_logger(__name__)
 
-#: A loaded machine can take several seconds to start PowerShell.
 _LOOKUP_TIMEOUT = 15.0
 
-#: Decided at import, so the checker reads both platforms' halves.
 _ON_WINDOWS = sys.platform.startswith("win")
 
 
 @dataclass(frozen=True, slots=True)
 class PortHolder:
-    """A process listening on a port: its id, program name, and command line."""
-
     pid: int
     name: str
     command_line: str
 
 
 def _windows_query(port: int) -> str:
-    """The PowerShell program for one port, composed only from a checked integer; tab-separated."""
     return (
         f"$c = Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue "
         "| Select-Object -First 1; "
@@ -47,7 +39,6 @@ def _windows_query(port: int) -> str:
 
 
 def parse_windows(text: str) -> PortHolder | None:
-    """The holder out of what the PowerShell program printed, or None for nothing listening."""
     for line in text.splitlines():
         parts = line.rstrip("\r\n").split("\t", 2)
         if len(parts) < 2 or not parts[0].strip().isdecimal():
@@ -64,7 +55,6 @@ _SS_PROCESS = re.compile(r'users:\(\("([^"]+)",pid=(\d+)')
 
 
 def parse_ss(text: str) -> tuple[str, int] | None:
-    """The program name and id out of one `ss -ltnp` line, or None for nothing listening."""
     found = _SS_PROCESS.search(text)
     if found is None:
         return None
@@ -72,7 +62,6 @@ def parse_ss(text: str) -> tuple[str, int] | None:
 
 
 def _command_line_of(pid: int) -> str:
-    """How a process was started, from the process filesystem; empty when it cannot be read."""
     try:
         raw = Path(f"/proc/{pid}/cmdline").read_bytes()
     except OSError:
@@ -81,7 +70,6 @@ def _command_line_of(pid: int) -> str:
 
 
 async def holder_of(port: int) -> PortHolder | None:
-    """The process listening on this port, or None when nothing is or it cannot be told."""
     if not 0 < port < 65536:
         raise ValueError(f"{port} is not a port")
     try:
@@ -111,7 +99,6 @@ async def holder_of(port: int) -> PortHolder | None:
 
 
 async def end_process(pid: int) -> bool:
-    """End a process the caller proved is Sift's own by its token; True when accepted."""
     if pid <= 0:
         return False
     try:

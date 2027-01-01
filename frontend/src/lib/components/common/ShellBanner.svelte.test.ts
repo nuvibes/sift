@@ -1,9 +1,3 @@
-/* The quiet line across the top: the shape four notices share.
- *
- * One shape, because the notices are the same kind of object, and copies of a shape in each one
- * drift apart one padding value at a time.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, unmount } from 'svelte';
 
@@ -28,8 +22,6 @@ afterEach(() => {
 
 describe('what it announces', () => {
 	it('is a status, never an alert', () => {
-		/* None of these interrupts anything. An assertive announcement over whatever somebody was
-		   reading is what a banner about a version number should never do. */
 		const where = render();
 
 		expect(where.querySelector('[role="status"]')).toBeTruthy();
@@ -65,8 +57,6 @@ describe('what it draws', () => {
 
 describe('the component itself', () => {
 	it('is what the harness draws', () => {
-		// A guard on the harness rather than a claim about it: a harness that stopped importing the
-		// component would go on passing every assertion above against its own markup.
 		expect(ShellBannerProbe.toString()).not.toBe(ShellBanner.toString());
 		expect(typeof ShellBanner).toBe('function');
 	});

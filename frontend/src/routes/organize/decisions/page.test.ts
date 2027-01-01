@@ -1,4 +1,3 @@
-/* The decision record's old address: a redirect to History, showing the decisions alone. */
 import { describe, expect, it } from 'vitest';
 
 import { landingFor } from '$lib/jobs/tabs';

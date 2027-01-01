@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A question about the queue's live rows is a seek, never a read of the whole table.
-
-`jobs` keeps settled rows for a week, so it is large while few rows are live, and statistics taken
-on an empty queue make a walk look as cheap as a seek. The statements say otherwise
-(`unlikely(...)` on the live-state term) and `ix_jobs_by_type` starts from the type. The plans are
-read on a queue shaped as the statistics describe, after `ANALYZE` and before it, for every
-statement of `kernel/jobs/queue.py` naming a live state: no `SCAN` of the jobs table (a walk of a
-partial index that holds the live rows and no others reads only those, so it is allowed), and a
-question about one type never seeks a state's rows without the type beside it.
-"""
 
 from __future__ import annotations
 
@@ -27,52 +17,36 @@ from sift.kernel.jobs import schema as jobs_schema
 
 pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
-#: The states a row is live in: waiting, working, or held on something.
 LIVE_STATES = ("queued", "running", "blocked", "paused")
 
-#: A live state named in a statement's text.
 _NAMES_A_LIVE_STATE = re.compile(r"'(?:queued|running|blocked|paused)'")
 
-#: A whole statement, not a fragment one is built from (`_FOLDED`).
 _STATEMENT = re.compile(r"\s*(?:SELECT|WITH|UPDATE|DELETE|INSERT)\b", re.IGNORECASE)
 
-#: A statement over the jobs table, read or write.
 _OVER_JOBS = re.compile(r"\b(?:FROM|UPDATE|JOIN)\s+jobs\b", re.IGNORECASE)
 
-#: A term that makes the statement a question about some types: the type compared with a value, a
-#: list, or another table's column, at the top of a condition. The quiet-hours clause names types
-#: too (`timing IS NULL AND type IN ...`), as a rule about which rows wait, not as the question.
 _ABOUT_A_TYPE = re.compile(
     r"(?<!timing IS NULL )(?:\bWHERE|\bAND|\bON)\s+(?:\w+\.)?type\s*(?:=|IN\b)",
     re.IGNORECASE,
 )
 
-#: The names the jobs table answers to in a statement: itself and every alias given to it.
 _ALIASED = re.compile(r"\b(?:FROM|JOIN)\s+jobs(?:\s+AS)?\s+([A-Za-z_]\w*)", re.IGNORECASE)
 _NOT_AN_ALIAS = frozenset(
     {"on", "where", "group", "order", "limit", "union", "left", "join", "inner", "cross", "set"}
 )
 
-#: A placeholder by name, bound below.
 _NAMED = re.compile(r"(?<![:\w]):([A-Za-z_]\w*)")
 
-#: The settled rows the queue is filled with, by type: the shape of a library that has worked for
-#: a week. Several types, so a type is a fraction of the table, as it is on a real one.
 SETTLED_TYPES = ("probe", "thumbnail", "preview", "scan", "stash_box_scan", "generate_file")
 
 
-#: Statements that name a live state and read every row of their kind by design, each with why.
-#: A statement is added here with its reason or not at all.
 WHOLE_BY_DESIGN = {
-    # The tally of every family by the state its row shows: every top is a family on the page.
     "_FAMILY_TALLY_HEAD": "counts every top by its folded state, the page's tabs",
-    # The prune walks the settled and parked rows it deletes, a batch at a time.
     "_PRUNE_SETTLED": "reads one arm per state through its index; kept here because the gate would read `newer.type = old.type` as a question about one type",
 }
 
 
 def _statements_naming_a_live_state() -> dict[str, str]:
-    """Every module-level statement of the queue that names a live state, by its name."""
     found: dict[str, str] = {}
     for name, value in sorted(vars(queue).items()):
         if (
@@ -86,8 +60,6 @@ def _statements_naming_a_live_state() -> dict[str, str]:
     return found
 
 
-#: The statements named on purpose, whether or not their text names a live state today: each
-#: binds or implies one. Kept beside the ones found by reading, never instead of them.
 NAMED = (
     "_UNFINISHED_BY_TYPE",
     "_DEMAND_BY_TYPE",
@@ -103,8 +75,6 @@ NAMED = (
 
 
 def _composed() -> Iterator[tuple[str, str]]:
-    """The list's own statements for a live state: alone, of one type, of the tops only, and the
-    count of one type in every state, which is a range of the type's index."""
     for state in LIVE_STATES:
         for extra in ({}, {"job_type": "probe"}, {"tops_only": True}):
             params = {"state": state, **extra, "limit": 50, "offset": 0}
@@ -115,7 +85,6 @@ def _composed() -> Iterator[tuple[str, str]]:
 
 
 def _bindings(sql: str) -> tuple[str, Any]:
-    """The statement with one value for each placeholder: a JSON list where it is read as one."""
     text = sql.replace(IN_MARKER, "(?)")
     names = _NAMED.findall(text)
     if names:
@@ -133,8 +102,6 @@ def _bindings(sql: str) -> tuple[str, Any]:
 
 def _plan(connection: sqlite3.Connection, sql: str) -> list[str]:
     text, values = _bindings(sql)
-    # EXPLAIN QUERY PLAN takes a STATEMENT, not a value, so there is no placeholder to pass it
-    # through. The text is one of the queue's own module constants, read by this test.
     planned = connection.execute(
         "EXPLAIN QUERY PLAN " + text,  # nosemgrep: sift-no-string-built-sql
         values,
@@ -142,17 +109,14 @@ def _plan(connection: sqlite3.Connection, sql: str) -> list[str]:
     return [str(row[3]) for row in planned]
 
 
-#: A partial index that holds the live rows and no others: walking it reads the live rows only.
 _LIVE_ONLY_WHERE = re.compile(
     r"\bWHERE\s+state\s+IN\s*\(\s*'queued',\s*'running',\s*'blocked',\s*'paused'\s*\)\s*$",
     re.IGNORECASE,
 )
-#: The index a SCAN step reads, when it reads one.
 _SCANNED_INDEX = re.compile(r"\s+USING (?:COVERING )?INDEX (\w+)")
 
 
 def live_only_indexes(connection: sqlite3.Connection) -> frozenset[str]:
-    """The jobs table's partial indexes whose rows are exactly the live ones."""
     rows = connection.execute(
         "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'jobs'"
         " AND sql IS NOT NULL"
@@ -161,8 +125,6 @@ def live_only_indexes(connection: sqlite3.Connection) -> frozenset[str]:
 
 
 def faults(sql: str, plan: list[str], *, live_only: frozenset[str] = frozenset()) -> list[str]:
-    """What is wrong with this plan for this statement, as lines; none for a good one. A walk of
-    an index in `live_only` reads the live rows and nothing else, so it is not a walk of the table."""
     names = {"jobs"} | {
         alias for alias in _ALIASED.findall(sql) if alias.lower() not in _NOT_AN_ALIAS
     }
@@ -184,8 +146,6 @@ def faults(sql: str, plan: list[str], *, live_only: frozenset[str] = frozenset()
 
 
 class _Raw:
-    """A kernel connection over a plain one, for the schema's own steps."""
-
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
@@ -197,8 +157,6 @@ class _Raw:
 
 
 def _queue_database(*, analysed: bool = True) -> sqlite3.Connection:
-    """The jobs table with every index, settled rows then `ANALYZE` (when `analysed`) then the few
-    live ones, as the statistics find it."""
     connection = sqlite3.connect(":memory:")
     asyncio.run(jobs_schema.initialize(cast(Connection, _Raw(connection)), 0))
     rows: list[tuple[Any, ...]] = []
@@ -265,16 +223,12 @@ def test_no_question_about_live_rows_walks_the_table(analysed: bool) -> None:
 
 
 def test_the_statements_are_found_by_reading_the_module() -> None:
-    """The list is read from the module: a statement added tomorrow that names a live state is in
-    it without anybody adding it here, and the named ones are still statements of the queue."""
     found = _statements_naming_a_live_state()
     assert {"_EXCLUSIVE_HELD", "_LIVE_PAYLOADS", "_CLAIM"} <= set(found)
     assert all(isinstance(getattr(queue, name, None), str) for name in NAMED)
 
 
 def test_the_gate_sees_a_walk() -> None:
-    """The two shapes it refuses, planted: a scan of the table, and a type question answered from
-    a state's rows."""
     connection = _queue_database()
     try:
         scan = "SELECT type, COUNT(*) FROM jobs NOT INDEXED WHERE state = 'queued' GROUP BY type"

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Songs wall and its lookups, scoped to the viewer asking."""
 
 from __future__ import annotations
 
@@ -32,8 +31,6 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 
 
 class SongReads(RepositoryCore):
-    """The scoped reads of songs."""
-
     async def song_facets(
         self,
         viewer: Viewer,
@@ -46,7 +43,6 @@ class SongReads(RepositoryCore):
         narrowing: EntityNarrowing = NO_NARROWING,
         match: str | None = None,
     ) -> list[FacetCount]:
-        """What the songs on this wall are made of, along one dimension. See `people_facets`."""
         return await self._entity_facets(
             "song",
             facet,
@@ -63,8 +59,6 @@ class SongReads(RepositoryCore):
             ),
         )
 
-    # --- songs -----------------------------------------------------------------------------
-
     async def list_songs(
         self,
         viewer: Viewer,
@@ -78,8 +72,6 @@ class SongReads(RepositoryCore):
         narrowing: EntityNarrowing = NO_NARROWING,
         count_narrowed: bool = False,
     ) -> SongPage:
-        """One page of the songs this viewer may know about: the Photo Sets wall's read, over the
-        songs (`list_photo_sets` says what each argument means)."""
         if limit < 1:
             raise ValueError("a song list needs at least one row")
         limit = min(limit, MAX_PAGE_SIZE)
@@ -106,8 +98,6 @@ class SongReads(RepositoryCore):
         return SongPage(items=[_song_from_row(row) for row in rows], total=total)
 
     async def visible_song(self, viewer: Viewer, song_id: str) -> SongView | None:
-        """One song, if this viewer may be shown it. None means "no such song" and "not for you"
-        together, which is the only answer either should get (see `visible_collection`)."""
         if not _is_object_id(song_id):
             return None
         _where, bound = NO_FILTER.predicate()
@@ -135,7 +125,6 @@ class SongReads(RepositoryCore):
         asset_filter: AssetFilter = NO_FILTER,
         count_narrowed: bool = False,
     ) -> dict[str, object]:
-        """What the songs statement binds. One place; see `_photo_set_params`."""
         return {
             "viewer": viewer.id,
             "is_admin": 1 if viewer.is_admin else 0,
@@ -146,7 +135,6 @@ class SongReads(RepositoryCore):
             "song_id": song_id,
             "prefix": prefix,
             "like": _like_anywhere(prefix) if anywhere else _like_prefix(prefix),
-            # The shared orders, and the Music wall's own (`SONG_SORT_KEYS`).
             "entity_sort": sort if sort in SONG_SORT_KEYS else ENTITY_SORT_SEEN,
             "count_narrowed": 1 if count_narrowed else 0,
             "limit": limit,
@@ -165,8 +153,6 @@ class SongReads(RepositoryCore):
         narrowing: EntityNarrowing = NO_NARROWING,
         count_narrowed: bool = False,
     ) -> int | None:
-        """How far into the Music wall one song sits, counting from zero. None if it is not in it.
-        Every argument `list_songs` takes, for the reason `position_of_photo_set` gives."""
         if not _is_object_id(song_id):
             return None
         where, bound = asset_filter.predicate()
@@ -178,7 +164,6 @@ class SongReads(RepositoryCore):
                 **picked,
                 **self._song_params(
                     viewer,
-                    # Never one song: see `position_of_photo_set`.
                     song_id=None,
                     prefix=prefix,
                     anywhere=anywhere,

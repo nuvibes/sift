@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a Generate counts is what it makes, a stale reading is work, and a lost card holds a job.
-
-Three rules that decide whether a pass over a new library can reach nought and stay there: a count
-of missing pictures leaves out the files no picture of that kind is made for; a kept reading under
-an older version is still to do; and a job the machine cannot run just now waits without spending
-its attempts.
-"""
 
 from __future__ import annotations
 
@@ -35,7 +28,6 @@ pytestmark = pytest.mark.unit
 
 _EPOCH = 1_700_000_000
 
-#: One of each shape a file can have: a photo, a GIF, a video, and a video with no running time.
 _SHAPES = (("image", None), ("gif", 2000), ("video", 5000), ("video", 0))
 
 
@@ -75,11 +67,9 @@ async def test_a_picture_nothing_makes_is_never_counted_as_missing(
     term = lacks_derivative([kind])
     assert term is not None
 
-    # The count and the page name the same files as the rule.
     assert (await content_store.count_lacking([term])).files == len(wanted)
     assert await content_store.lacking_derivative(kind, list(files)) == wanted
 
-    # And made for every file it is made for, nought is left: a Generate can finish.
     for asset_id in wanted:
         await content_store.add_derivative(asset_id, kind, extension="jpg")
     assert (await content_store.count_lacking([term])).files == 0
@@ -119,14 +109,13 @@ async def test_a_jpeg_photograph_kept_before_the_browser_s_turn_is_looked_at_aga
     assert await content_store.assets_lacking_probe_rows(10) == [photograph]
     assert await content_store.probe_still_current(photograph)
     assert await content_store.assets_lacking_probe_rows(10) == []
-    # A file with no reading kept is read, never marked.
     assert not await content_store.probe_still_current(
         await _file(temp_db, library_root, "image", None)
     )
 
 
 class _CardStopped(Exception):
-    """Stands for the model process losing its graphics card."""
+    pass
 
 
 @pytest.mark.integration

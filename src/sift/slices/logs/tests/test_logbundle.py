@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The log archive: every log of both places, each line redacted, made with nothing that can crash."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ from sift.kernel import redaction
 
 pytestmark = pytest.mark.unit
 
-#: What each line plants, and the value that must not leave the machine with it.
 PLANTED = {
     "a spaced name in a traceback": (
         '  File "C:\\Users\\Esme Wrenfield\\AppData\\Local\\Sift\\client.py", line 703, in run',
@@ -133,7 +131,6 @@ def test_the_newest_of_a_place_is_kept_up_to_its_budget_from_a_whole_line(
     held = made_of([("library", tmp_path)])
 
     assert held["library/sift.log"] == "newest\n"
-    # 23 bytes left of 30: the cut lands inside "first line", which is dropped whole.
     assert held["library/sift.log.1"] == "second\nthird\n"
     assert "library/sift.log.2" not in held
     assert "library/sift.log.2: 8 bytes, newest 0 kept" in held["contents.txt"]

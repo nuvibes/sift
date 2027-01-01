@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The filter panel read all through a large merge: from the press to the end the one going is in
-no column and found by no search, and the one kept is never counted above the files it has."""
 
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ from sift.testing.fixtures import Actors, World, hide
 from sift.testing.writes import some_files
 
 FILES = 1_200
-#: What the one kept has of its own, half of it on files the one going has too.
 KEPT = 40
 HIDDEN = 30
 EVERY = 0.02
@@ -41,7 +38,6 @@ _SITE = "INSERT INTO sites (id, name) VALUES (?, ?)"
 _USERNAME = "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, ?, 0)"
 _FILED = "INSERT INTO asset_usernames (asset_id, username_id) VALUES (?, ?)"
 
-#: The files one is on, of those the viewer is shown with Hidden shut.
 _ROWS = {
     PERSON: (
         "SELECT COUNT(DISTINCT v.asset_id) AS n FROM asset_people l"
@@ -59,7 +55,6 @@ _COLUMN = {PERSON: "people", SITE: "sites"}
 
 
 async def _shelf(temp_db: Database, access: Repository, world: World, actors: Actors) -> list[str]:
-    """The files, each with a copy; some of them in the admin's Hidden, every one the guest's."""
     files = await some_files(temp_db, FILES + KEPT // 2)
     async with temp_db.write() as connection:
         await connection.executemany(
@@ -82,7 +77,6 @@ async def _two_people(temp_db: Database, files: list[str]) -> tuple[str, str]:
 
 
 async def _two_sites(temp_db: Database, files: list[str]) -> tuple[str, str]:
-    """A username on both Sites, whose files move in pages, and one that moves whole."""
     going, kept, twin, its_twin, alone = (new_id() for _ in range(5))
     async with temp_db.write() as connection:
         await connection.execute(_SITE, (going, "Bryn C"))
@@ -100,7 +94,6 @@ async def _two_sites(temp_db: Database, files: list[str]) -> tuple[str, str]:
 
 
 async def _settled(temp_db: Database) -> None:
-    """Nothing a write left owed is still to be counted."""
     while await visibility_refill.next_page(temp_db):
         pass
 
@@ -117,7 +110,6 @@ _BEGIN = {PERSON: merge_paged.begin_people, SITE: merge_paged.begin_sites}
 async def test_the_panel_offers_the_one_kept_alone_all_through_a_large_merge(
     temp_db: Database, access: Repository, world: World, actors: Actors, kind: str
 ) -> None:
-    # What a page leaves owed is counted behind it, as in a Sift that has started.
     await visibility_refill.remember(temp_db)
     files = await _shelf(temp_db, access, world, actors)
     going, kept = await _MAKE[kind](temp_db, files)
@@ -146,7 +138,6 @@ async def test_the_panel_offers_the_one_kept_alone_all_through_a_large_merge(
             ):
                 offered = named(read)
                 assert "Bryn C" not in offered
-                # Read after the count, and the one kept only gains files.
                 assert offered["Bryn Calloway"] <= await rows(viewer)
                 seen[viewer.id].append(offered["Bryn Calloway"])
 
@@ -168,7 +159,6 @@ async def test_the_panel_offers_the_one_kept_alone_all_through_a_large_merge(
         counts = seen[viewer.id]
         assert counts == sorted(counts), "the one kept lost files part way"
         assert counts[0] == KEPT and counts[-1] == whole == await rows(viewer)
-        # Read between two pages, not only at the ends.
         assert any(KEPT < one < whole for one in counts), counts
     async with temp_db.write() as connection:
         assert await visibility.differences(connection) == []
@@ -184,8 +174,6 @@ async def test_a_panel_read_before_the_press_is_read_again_for_a_guest_too(
     actors: Actors,
     kind: str,
 ) -> None:
-    """The answers kept for each User are let go by the press, not by the first page that moves
-    one of their files."""
     files = await _shelf(temp_db, access, world, actors)
     going, kept = await _MAKE[kind](temp_db, files)
     await _settled(temp_db)

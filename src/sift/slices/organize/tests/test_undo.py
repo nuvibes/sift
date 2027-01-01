@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a rename or a move back.
-
-Undo is the reason every operation is written down before it is done. A rename leaves nothing on
-disk that remembers what the file was called, so without the record there is no undo that
-could exist, and the record is only worth having if it survives the things that happen to a
-library afterwards.
-"""
 
 from __future__ import annotations
 
@@ -79,7 +72,6 @@ async def test_undo_puts_a_moved_file_back_in_its_folder(
 async def test_undoing_twice_is_refused(
     organizer: Organizer, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """An entry that has been taken back is still a record of something that happened."""
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     await organizer.undo(done.move_id, actor=admin)
@@ -91,12 +83,6 @@ async def test_undoing_twice_is_refused(
 async def test_undo_will_not_overwrite_something_that_took_the_old_name(
     organizer: Organizer, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """The one that matters. An undo that forced its way back would delete a file, silently.
-
-    Somebody renames a file, then puts something else at the old name, then presses undo. Forcing
-    the file home would destroy what is there: a deletion carried out by the button whose entire
-    job is to prevent one.
-    """
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     (managed.path / "clip.mp4").write_bytes(b"something else entirely")
@@ -113,11 +99,6 @@ async def test_undo_will_not_overwrite_something_that_took_the_old_name(
 async def test_a_refused_undo_can_still_be_undone_later(
     organizer: Organizer, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """The entry is marked only once the file is really back.
-
-    Marking it first would leave a record claiming to have been undone by an operation that then
-    refused, and no way to try again once the obstruction was cleared.
-    """
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     (managed.path / "clip.mp4").write_bytes(b"in the way")
@@ -138,7 +119,6 @@ async def test_undo_is_refused_in_a_library_that_is_no_longer_writable(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A library writable when the rename happened and read-only by the time undo is pressed."""
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
@@ -159,13 +139,6 @@ async def test_undoing_an_older_move_out_of_order_is_refused(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The one that quietly loses a name if it is allowed.
-
-    Renamed twice: a -> b -> c. Undoing the FIRST move would send the file to `a`, and undoing the
-    second would then send it to `b` (a name it only ever held in passing), with both records
-    marked undone and nothing left to take back. The name it started with becomes unreachable while
-    every step reports success. So an undo has to be the reverse of the last thing that happened.
-    """
     added = await add_file(managed, "a.mp4")
     first = await organizer.rename(added.asset.id, new_name="b.mp4", actor=admin)
     clock_free = await organizer.rename(added.asset.id, new_name="c.mp4", actor=admin)
@@ -176,11 +149,9 @@ async def test_undoing_an_older_move_out_of_order_is_refused(
     ):
         await organizer.undo(first.move_id, actor=admin)
 
-    # Untouched, and the newer move is still there to be taken back properly.
     assert (managed.path / "c.mp4").exists()
     assert await organizer.last_move(added.asset.id) == clock_free.move_id
 
-    # In the right order it all comes back, including the name it started with.
     await organizer.undo(clock_free.move_id, actor=admin)
     await organizer.undo(first.move_id, actor=admin)
 
@@ -195,7 +166,6 @@ async def test_undoing_an_older_move_out_of_order_is_refused(
 async def test_renaming_a_file_to_the_name_it_already_has_says_so(
     organizer: Organizer, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """Its own answer, not a collision with itself reported as a name being taken."""
     added = await add_file(managed, "clip.mp4")
 
     with pytest.raises(OrganizeRefused, match=r"The file already has that name."):
@@ -230,7 +200,6 @@ async def test_undoing_a_move_of_a_file_that_has_since_gone_is_refused(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The record outlives the file, deliberately, so this is an ordinary refusal not a crash."""
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     await content_store.remove_location(added.location.id)
@@ -248,11 +217,6 @@ async def test_the_record_outlives_the_account_that_made_it(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Removing a user must not take their history, or hold the user hostage to it.
-
-    A plain reference would refuse to delete the user at all; a cascade would delete the record.
-    Both are wrong, and this asserts the third thing: the entry stays, the attribution goes.
-    """
     added = await add_file(managed, "clip.mp4")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
@@ -266,11 +230,6 @@ async def test_the_record_outlives_the_account_that_made_it(
 async def test_the_latest_move_is_what_undo_would_take_back(
     organizer: Organizer, clock: FakeClock, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """Recency decides, and the clock moves between the two so it is recency being tested.
-
-    With both moves recorded at the same instant the ordering falls to the tiebreak on the id, and
-    the claim in the name would hold whether or not the time was consulted at all.
-    """
     added = await add_file(managed, "clip.mp4")
     first = await organizer.rename(added.asset.id, new_name="one.mp4", actor=admin)
     clock.advance(60)
@@ -289,9 +248,6 @@ async def test_an_asset_that_has_never_moved_has_nothing_to_undo(
     assert await organizer.last_move(added.asset.id) is None
 
 
-# --- between two library folders, and the records written before that was possible -----------
-
-
 async def test_undo_puts_a_file_moved_into_another_library_folder_back_in_the_first(
     organizer: Organizer,
     content_store: ContentStore,
@@ -302,8 +258,6 @@ async def test_undo_puts_a_file_moved_into_another_library_folder_back_in_the_fi
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Undone within the library folder it went to, the file would be looked for at its old path
-    there: refused when that is its own new place, or put somewhere it never was."""
     added = await add_file(managed, "clip.mp4")
     elsewhere = await library_store.root_folder(second_managed.root.id)
     done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
@@ -384,7 +338,6 @@ async def test_a_record_with_no_known_source_is_undone_where_it_landed_or_refuse
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Neither end of the old row names where the file came from: the destination is all there is."""
     added = await add_file(managed, "inbox/clip.mp4")
     elsewhere = await library_store.root_folder(second_managed.root.id)
     done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
@@ -415,7 +368,6 @@ async def test_undo_into_a_library_folder_that_was_removed_is_refused(
     added = await add_file(managed, "clip.mp4")
     elsewhere = await library_store.root_folder(second_managed.root.id)
     done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
-    # The root's own row, as its removal leaves it: the ledger line it also writes is not this test's.
     await temp_db.execute("DELETE FROM library_roots WHERE id = ?", (managed.root.id,))
 
     with pytest.raises(
@@ -473,7 +425,6 @@ async def test_undo_of_a_file_whose_contents_changed_since_is_refused(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The place now holds another file of the library's: putting that one back is not the undo."""
     added = await add_file(managed, "clip.mp4")
     other = await add_file(managed, "other.jpg", source="accepted.jpg")
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
@@ -516,8 +467,6 @@ async def test_the_record_says_where_the_file_came_from_after_that_folder_was_fo
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The folder's row is gone, so only the record names the library folder; the row comes back
-    as a scan would make it."""
     added = await add_file(managed, "inbox/clip.mp4")
     elsewhere = await library_store.root_folder(second_managed.root.id)
     done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
@@ -534,7 +483,6 @@ async def test_the_record_says_where_the_file_came_from_after_that_folder_was_fo
 
 
 async def test_the_step_to_version_5_adds_where_a_move_came_from_once(temp_db: Database) -> None:
-    """A library from before: its rows keep NULL there, which undo reads as described above."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE IF EXISTS file_moves")
         await connection.execute(
@@ -617,7 +565,6 @@ async def test_a_record_whose_folder_was_forgotten_is_read_where_it_landed(
 async def test_a_receipt_of_several_is_taken_back_with_the_last_of_them(
     organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """Each file of a batch undone on its own page: App History reads undone once none stands."""
     one = await add_file(managed, "one.mp4")
     two = await add_file(managed, "two.mkv", source="accepted.mkv")
     renamed = [
@@ -665,7 +612,6 @@ async def test_a_move_sift_makes_on_its_own_is_on_app_history_as_sifts(
 async def test_a_move_not_recorded_is_on_no_history(
     organizer: Organizer, temp_db: Database, managed: Library, add_file: Any
 ) -> None:
-    """A change of a library folder's location, which has its own line."""
     added = await add_file(managed, "clip.mp4")
     await organizer.move_to(
         added.location.id, root_id=managed.root.id, rel_path="sorted/clip.mp4", record=False
@@ -689,7 +635,7 @@ async def test_a_move_another_program_made_is_recorded_as_nobodys_and_can_be_und
             (after.rel_path, after.filename, after.id),
         )
         statement, values = moved_outside(before, after, 1_700_000_000)
-        # nosemgrep: sift-no-string-built-sql (the slice's own statement)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(statement, values)
 
     row = await temp_db.fetch_one("SELECT * FROM file_moves")

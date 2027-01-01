@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a person pressed runs ahead of what Sift started, and holds nobody else's press back."""
 
 from __future__ import annotations
 
@@ -132,7 +131,6 @@ async def test_a_press_put_back_keeps_its_place(job_queue: JobQueue, how: str) -
 async def test_a_pressed_pass_over_many_files_starves_neither_an_import_nor_a_press(
     job_queue: JobQueue,
 ) -> None:
-    """The pass itself starts first; its files take their turn behind the import's."""
     reads = await _an_import(job_queue, 3)
     run = await job_queue.enqueue("press", requested_by=PRESSER)
     job = await job_queue.claim(WORKER)

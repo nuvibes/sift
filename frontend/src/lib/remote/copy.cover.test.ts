@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the Remote calls each length in its two lists. */
 import { expect, it } from 'vitest';
 
 import { clipWords, TIMER_SECONDS, timerWords } from './copy';

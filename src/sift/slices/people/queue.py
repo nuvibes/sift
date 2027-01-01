@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usernames nobody has said who they belong to, as work waiting on somebody."""
 
 from __future__ import annotations
 
@@ -17,10 +16,8 @@ from sift.slices.people.service import JoinReceipt, PeopleService
 
 log = get_logger(__name__)
 
-#: Also the queue's address on the client.
 NAME = "usernames"
 
-#: Enough to recognise what a pile is about.
 PREVIEW = 4
 
 Touched = Callable[[Sequence[str]], Awaitable[None]]
@@ -29,7 +26,6 @@ Touched = Callable[[Sequence[str]], Awaitable[None]]
 class UsernameQueue:
     name = NAME
     title = "Usernames to assign"
-    #: What is left is undecidable by rule: two people answer to the spelling, or nobody does.
     band = Band.DECISION
     group = None
     group_title = None
@@ -39,24 +35,19 @@ class UsernameQueue:
     def __init__(self, service: PeopleService, access: Repository, *, touched: Touched) -> None:
         self._service = service
         self._access = access
-        # Required: an undo without it leaves the search index answering the person for the name.
         self._touched = touched
 
     async def available(self) -> bool:
-        """Whether this install has any username at all, so a scanned library shows no panel."""
         return await self._service.any_username()
 
     async def survey(self, viewer: Viewer) -> Summary:
-        # `name_candidates` is drawn per row, not on the card, and costs a subquery per row.
         page = await self._access.list_usernames(viewer, limit=PREVIEW, unattached=True)
-        # The newest file under each username this viewer may see; usernames carry no cover.
         newest = await self._access.newest_under_usernames(viewer, [one.id for one in page.items])
         return Summary(
             name=NAME,
             title=self.title,
             verb="usernames without a Person",
             verb_one="username without a Person",
-            # The two kinds of waiting are not counted apart: that is drawn per row.
             decision=(
                 "Choose the Person each username belongs to. Sift couldn't assign these because"
                 " two People share the name, or nobody has it yet."
@@ -69,7 +60,6 @@ class UsernameQueue:
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """A still from the username a decision was about, if this viewer may still be shown one."""
         recorded = _read(payload)
         username_id = str(recorded.get("username_id", ""))
         if not username_id:
@@ -83,8 +73,6 @@ class UsernameQueue:
         return (_still(newest[username_id], found),)
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool | Reversal:
-        """Take the join off: pointer, filed files and an alias it added; a person the join made
-        goes too where nothing else is kept for them, and the answer says which."""
         recorded = _read(payload)
         username_id = str(recorded.get("username_id", ""))
         if not username_id:
@@ -99,7 +87,7 @@ class UsernameQueue:
             alias=(person_id, alias_id) if person_id and alias_id else None,
             made=recorded.get(MADE_FOR_THIS) is True,
         )
-        if not undone:  # pragma: no cover (the username was resolved a few lines above)
+        if not undone:  # pragma: no cover
             return False
         files = await self._service.assets_of_username(username_id)
         if person_id:
@@ -111,8 +99,6 @@ class UsernameQueue:
 
 
 def join_receipt(recorder: Recorder, user_id: str, *, made: bool = False) -> JoinReceipt:
-    """The receipt a "Who is this?" answer writes, counted as a decision and undoable. `made`
-    says the answer is somebody new, whom its Undo removes where nothing else is kept for them."""
     return JoinReceipt(
         recorder=recorder,
         queue=NAME,
@@ -131,7 +117,6 @@ def join_receipt(recorder: Recorder, user_id: str, *, made: bool = False) -> Joi
 
 
 def _still(asset_id: str, username: UsernameSuggestion) -> Preview:
-    """A file under a username, pressed through to where the username goes."""
     return Preview(kind=ASSET, id=asset_id, href=username_opens(username.id, username.person_id))
 
 

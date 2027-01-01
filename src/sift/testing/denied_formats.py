@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Real files in the formats Sift keeps its tools from, made from a test pattern."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from pathlib import Path
 
 from sift.kernel.config import vendored_tool
 
-#: Each by its decoder: the file's name, and the format's.
 SAMPLES = {
     "cfhd": ("format CineForm.mov", "CineForm"),
     "dirac": ("format Dirac.mkv", "Dirac"),
@@ -22,7 +20,6 @@ _ENCODERS = {
 
 
 def make_sample(decoder: str, folder: Path) -> Path:
-    """Four frames of a test pattern that only `decoder` reads, in `folder`."""
     path = folder / SAMPLES[decoder][0]
     source = ["-f", "lavfi", "-i", "testsrc=size=160x120:rate=4:duration=1"]
     argv = [vendored_tool("ffmpeg"), "-v", "error", "-y", *source]

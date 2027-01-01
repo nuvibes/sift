@@ -1,12 +1,3 @@
-/*
- * The bare form of the checkbox: the mark without its box.
- *
- * The pick menu's flyout rows say what a selection is already on with a tick or a bar at the end of
- * the row, where a 16px bordered square would read as a second control. The bare form is that
- * drawing in its one home. What is held: it is a picture and not a control, it says each state with
- * the same classes as the box (so one set of rules draws both), and the pick menu carries no
- * drawing of its own.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
@@ -56,7 +47,6 @@ describe('a bare checkbox', () => {
 	});
 
 	it('keeps its place when off, so a column of them does not shift', () => {
-		// Present and invisible rather than absent: the element is there to hold the column.
 		expect(render('off').querySelector('.mark')).not.toBeNull();
 	});
 });

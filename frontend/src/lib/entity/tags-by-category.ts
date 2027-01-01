@@ -1,7 +1,3 @@
-/* The tags wall as one list grouped by category, read as a page of it: the server has no such order,
- * but it lists one category at a time and says how many each holds, so a page is taken out of the
- * categories it falls in. */
-
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { facetValueLabel } from '$lib/components/shell/facet-labels';
@@ -11,15 +7,12 @@ import type { Tag } from '$lib/entity/tags.svelte';
 type Facets = components['schemas']['FacetCounts'];
 type List = components['schemas']['TagList'];
 
-/** A tag as the wall lists it, with the category it stands under where the wall is grouped. */
 export type ListedTag = Tag & { category_group?: string };
 
-/** The most categories the server names in one answer; tags past them stand under none. */
 const MOST_CATEGORIES = 200;
 
 export const NO_CATEGORY = 'No category';
 
-/** Said as a name whatever it holds: a leading minus would refuse it. */
 const named = (value: string) => `"${value}"`;
 
 export async function pageByCategory(
@@ -33,8 +26,6 @@ export async function pageByCategory(
 		}),
 		api.get<List>('/tags', { query: { ...question, limit: 1, offset: 0 } })
 	]);
-	/* A row's place among the groups is not one the server can say, so an address's row opens at the
-	   place it had. */
 	const offset = 'from' in page ? (page.near ?? 0) : page.offset;
 	const categories = facets.values
 		.filter((one) => one.count > 0)

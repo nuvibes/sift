@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whether a piece of work runs on a file that has just arrived.
-
-Asked of every key the work depends on: the group's switch, the work's own, then the folder's word.
-"""
 
 from __future__ import annotations
 
@@ -27,8 +23,6 @@ SERVICE: Part[ImportPolicy] = Part("importing")
 
 
 class ImportPolicy:
-    """What runs when a file arrives, for the library and per folder; `gates` is built outside."""
-
     def __init__(
         self,
         *,
@@ -46,11 +40,9 @@ class ImportPolicy:
 
     @property
     def gates(self) -> Mapping[str, Sequence[str]]:
-        """Which keys govern which job. Read by the screen, so it can draw the same groups."""
         return self._gates
 
     def keys(self) -> tuple[str, ...]:
-        """Every key any piece of import work depends on, in no particular order and once each."""
         seen: dict[str, None] = {}
         for keys in self._gates.values():
             for key in keys:
@@ -58,18 +50,15 @@ class ImportPolicy:
         return tuple(seen)
 
     def overridable(self) -> tuple[str, ...]:
-        """Which of those a single folder may answer differently: never a feature's own consent."""
         gated = set(self.keys())
         return tuple(key for key in self._overridable if key in gated)
 
     async def allows(
         self, job_type: str, asset_id: str | None = None, *, pressed: bool = False
     ) -> bool:
-        """Whether this work should be started for this file; work nothing governs always is."""
         return await self.refused_by(job_type, asset_id, pressed=pressed) is None
 
     async def allowed_among(self, job_type: str, asset_ids: Sequence[str]) -> set[str]:
-        """Those of these files `allows` says yes to, their folders asked once for all of them."""
         keys = self._asked(job_type, pressed=False)
         if not keys:
             return set(asset_ids)
@@ -88,10 +77,6 @@ class ImportPolicy:
     async def refused_by(
         self, job_type: str, asset_id: str | None = None, *, pressed: bool = False
     ) -> str | None:
-        """The first switch that says no to this work for this file, or None.
-
-        A press skips the keys that only say whether work starts on its own (the Whens).
-        """
         keys = self._asked(job_type, pressed=pressed)
         if not keys:
             return None
@@ -99,7 +84,6 @@ class ImportPolicy:
         return await self._first_refusal(job_type, keys, overrides, asset_id=asset_id)
 
     async def allows_for_root(self, job_type: str, root_id: str) -> bool:
-        """Whether this work starts for a file arriving in this library root, before it is there."""
         keys = self._asked(job_type, pressed=False)
         if not keys:
             return True
@@ -108,7 +92,6 @@ class ImportPolicy:
         return refused is None
 
     def _asked(self, job_type: str, *, pressed: bool) -> tuple[str, ...]:
-        """The keys a work is asked about: all for an arrival, the WHAT keys for a press."""
         keys = self._gates.get(job_type, ())
         if pressed:
             return tuple(key for key in keys if get_retired(key) is None)
@@ -121,7 +104,6 @@ class ImportPolicy:
         overrides: Sequence[Mapping[str, object]],
         **about: str | None,
     ) -> str | None:
-        """The first of these keys the folders' answers (or the library's) say no to, or None."""
         for key in keys:
             if not await self._on(key, overrides):
                 log.info("importing.skipped", job=job_type, because=key, **about)
@@ -129,8 +111,6 @@ class ImportPolicy:
         return None
 
     async def wanted_anywhere(self, job_type: str) -> bool:
-        """Whether a press of this work is wanted for any file: each switch on, or turned on by a
-        folder."""
         for key in self._asked(job_type, pressed=True):
             if await self._settings.get_app(key):
                 continue
@@ -140,17 +120,10 @@ class ImportPolicy:
         return True
 
     async def folder_term(self, job_type: str, *, as_if_on: bool = False) -> Within | None:
-        """The files the folders' answers leave this work wanted for, as a press: outside those
-        refusing a switch that is on, inside those turning on one that is off. `as_if_on` reads
-        every switch as on.
-
-        None when no folder answers so, which `wanted_anywhere` tells from wanted nowhere.
-        """
         outside: list[list[str]] = []
         inside: list[list[str]] = []
         for key in self._asked(job_type, pressed=True):
             refusing, allowing = await self._roots.answering(key)
-            # The library's word matters only where a folder turns the switch on.
             if allowing and not as_if_on and not await self._settings.get_app(key):
                 inside.append(allowing)
             else:
@@ -158,8 +131,6 @@ class ImportPolicy:
         return wanted_by_both(wanted_outside(outside), wanted_inside(inside))
 
     async def _on(self, key: str, overrides: Sequence[Mapping[str, object]]) -> bool:
-        """One key's answer: allowed if EITHER folder holding the file allows it, a silent folder
-        answering with the library's word."""
         answered = [bool(one[key]) for one in overrides if key in one]
         if any(answered):
             return True
@@ -168,7 +139,6 @@ class ImportPolicy:
         return bool(await self._settings.get_app(key))
 
     async def _overrides_for(self, asset_id: str | None) -> list[Mapping[str, object]]:
-        """What every folder holding this file says, one per folder; `{}` follows the library."""
         if asset_id is None:
             return []
         places = await self._content.locations(asset_id)

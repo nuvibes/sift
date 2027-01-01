@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every list a recording keeps stops at its bound and says lines were left out."""
 
 from __future__ import annotations
 

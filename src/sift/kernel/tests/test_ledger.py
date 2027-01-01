@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ledger: one run per family, what it cost, and an estimate with memory.
-
-Against a real database, because the run is written through and read back, and because the
-estimate's memory is a row from a previous run.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +14,6 @@ from typing import Any, cast
 import pytest
 from structlog.testing import capture_logs
 
-# The `ran` event lands in the workbench's table, which the workbench slice registers.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import db as db_module
 from sift.kernel.db import Database
@@ -43,7 +37,6 @@ FAMILIES = {
 
 @pytest.fixture(autouse=True)
 def _a_run_ends_when_its_family_drains(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The run's own tests settle once; the batch's gap has tests of its own below."""
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
 
 
@@ -89,9 +82,6 @@ async def test_a_run_opens_with_the_first_job_and_closes_when_the_family_drains(
 
 
 async def test_housekeeping_is_a_run_and_is_not_a_pass(ledger: Ledger) -> None:
-    """A backup, a download and a transcode are work this install did, so they leave a run, under
-    `other`, and `other` is not in `LONG_PASSES`, so no screen draws it as a pass over the
-    library."""
     ledger.finished("backup_run", duration_ms=10, ok=True)
     await ledger.settle({}, settings={})
 
@@ -106,10 +96,10 @@ async def test_a_stage_is_filed_against_the_family_of_the_job_running_it(ledger:
     try:
         ledger.stage("probe.fingerprint", 120.0)
         ledger.stage("probe.fingerprint", 80.0)
-        ledger.stage("db.read", 5.0)  # every statement is timed; not the work
+        ledger.stage("db.read", 5.0)
     finally:
         CURRENT_FAMILY.reset(token)
-    ledger.stage("probe.metadata", 9.0)  # outside any job: nowhere to file it
+    ledger.stage("probe.metadata", 9.0)
     ledger.finished("probe", duration_ms=300, ok=True)
     await ledger.settle({}, settings={})
 
@@ -128,7 +118,6 @@ async def test_a_run_stopped_by_hand_says_so(ledger: Ledger) -> None:
 async def test_a_run_whose_work_is_all_done_is_not_stopped_by_a_cancel_of_everything(
     ledger: Ledger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A finished run waits out a gap before it closes; a press then ends the others only."""
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 120.0)
     ledger.started("face_scan")
     ledger.started("thumbnail")
@@ -153,7 +142,6 @@ async def test_a_run_the_scan_still_feeds_is_stopped_by_a_cancel_of_everything(
 
 
 async def test_a_single_cancel_stops_only_the_runs_of_what_it_cancelled(ledger: Ledger) -> None:
-    """Cancelling one Identify pass says nothing about a Generate run beside it."""
     ledger.started("face_scan")
     ledger.started("thumbnail")
     ledger.stopped_by_hand({"identify"})
@@ -165,7 +153,6 @@ async def test_a_single_cancel_stops_only_the_runs_of_what_it_cancelled(ledger: 
 def _hold_the_next_read(
     database: Database, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[asyncio.Event, asyncio.Event]:
-    """The next read waits: set when it is reached, and set by the test to let it go."""
     reached, let_go, read = asyncio.Event(), asyncio.Event(), database.fetch_all
 
     async def held(*asked: Any) -> Any:
@@ -190,7 +177,6 @@ async def test_two_passes_over_the_same_run_close_it_once(
         await reached.wait()
         assert ledger.open_run(Family.SCAN) is not None, "held before it closed the run"
         second = asyncio.create_task(ledger.settle({}, settings={}))
-        # The second's first step comes before the first's next one.
         let_go.set()
         ended = await asyncio.gather(first, second, return_exceptions=True)
 
@@ -204,7 +190,6 @@ async def test_two_passes_over_the_same_run_close_it_once(
 async def test_a_run_opened_during_a_pass_is_left_to_the_next(
     ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The counts a pass was handed are from before that run had any work."""
     reached, let_go = _hold_the_next_read(temp_db, monkeypatch)
     first = asyncio.create_task(ledger.settle({}, settings={"jobs together": 8}))
     await reached.wait()
@@ -261,10 +246,6 @@ async def test_a_run_whose_last_write_failed_is_written_by(
 
 
 async def test_a_job_about_many_files_counts_as_that_many(ledger: Ledger) -> None:
-    """A scan holding thousands of files is one job and thousands of files; the run counts the
-    files.
-
-    """
     ledger.finished("scan", duration_ms=1000.0, ok=True, units=174)
     run = ledger._open[Family.SCAN]
     assert run.jobs_done == 1
@@ -322,8 +303,6 @@ async def test_the_report_is_plain_text_a_person_can_paste(ledger: Ledger) -> No
 
 
 async def test_a_run_from_years_ago_is_still_there_after_a_restart(temp_db: Database) -> None:
-    """Runs are kept FOR EVER: nothing drops the machine's own record of the first import of a
-    library a quarter after it happened, with nobody told."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=FAMILIES)
     book.started("probe")
@@ -338,10 +317,6 @@ async def test_a_run_from_years_ago_is_still_there_after_a_restart(temp_db: Data
 
 
 async def test_a_job_in_no_family_still_leaves_a_run(temp_db: Database) -> None:
-    """A backup, a download, a transcode: none of them is one of the five long passes, and each
-    still leaves a record here, so the machine's own record of what it has been doing covers every
-    class of work. It is coarse (one `other` run for all of them) and it is not drawn as a pass; it
-    is written down."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=FAMILIES)
     book.finished("backup_run", duration_ms=1_500, ok=True, media_type="unknown", size_bytes=0)
@@ -354,8 +329,6 @@ async def test_a_job_in_no_family_still_leaves_a_run(temp_db: Database) -> None:
 
 
 async def test_the_table_is_left_alone_when_a_database_already_has_it(temp_db: Database) -> None:
-    """A database that has the table and its newest column gets neither the create nor the alter
-    again: adding a column twice is an error, so each step decides for itself."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await ledger_store.initialize(connection, on_disk=ledger_store.VERSION)
@@ -374,8 +347,6 @@ async def test_the_families_are_learned_from_the_registry_once_it_is_full(
 
 
 async def test_a_run_still_going_has_no_length_and_no_pace(ledger: Ledger) -> None:
-    """Read back mid-run, a row has no finished time, so nothing that divides by it is said: the
-    report says it is still going, and a kind counted with no files gets no per-file line."""
     ledger.finished("probe", duration_ms=10, ok=True, media_type="image", size_bytes=7, units=0)
     run = ledger.open_run(Family.SCAN)
     assert run is not None
@@ -428,8 +399,6 @@ async def test_the_report_says_how_long_in_the_unit_a_person_would(
 
 
 async def test_a_build_run_records_what_it_made_per_product(ledger: Ledger) -> None:
-    """A Build task times each product it makes as a stage named for it, and the run files that
-    under the product's own name: what the next Build is priced from."""
     ledger.started("identify")
     token = CURRENT_FAMILY.set(Family.IDENTIFY)
     try:
@@ -450,8 +419,6 @@ async def test_a_build_run_records_what_it_made_per_product(ledger: Ledger) -> N
 
 
 async def test_a_product_or_stage_with_no_run_to_file_it_under_is_let_go(ledger: Ledger) -> None:
-    """Outside any job there is no family; inside one whose family has no run open there is
-    nowhere to write. Neither opens a run of its own."""
     ledger.built("pictures", 10.0)
     token = CURRENT_FAMILY.set(Family.IDENTIFY)
     try:
@@ -481,7 +448,7 @@ async def test_a_busy_run_is_written_through_once_a_minute_and_not_on_every_tick
     ledger.started("probe")
     run = ledger.open_run(Family.SCAN)
     assert run is not None
-    run.last_flushed = time.monotonic()  # as if written a moment ago
+    run.last_flushed = time.monotonic()
     await ledger.settle({"probe": 1}, settings={})
     assert await ledger.recent() == []
 
@@ -494,13 +461,6 @@ async def test_a_busy_run_is_written_through_once_a_minute_and_not_on_every_tick
 async def test_the_end_of_a_pass_asks_for_the_statistics_to_be_refreshed(
     ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A whole-library pass is what moves the numbers the query planner chooses plans from, and
-    this is the one place that knows a pass has ENDED. Asked here rather than by each pass, so a
-    pass written later is covered without anybody remembering to cover it.
-
-    It does not ask while the family is still busy: the numbers move for as long as the pass runs,
-    so a refresh in the middle of one is work thrown away.
-    """
     asked: list[str] = []
 
     async def note(*, reason: str, every_table: bool = False, force: bool = False) -> bool:
@@ -517,14 +477,6 @@ async def test_the_end_of_a_pass_asks_for_the_statistics_to_be_refreshed(
     assert asked == ["pass:scan"]
 
 
-# --- what the card was doing while this ran -----------------------------------------------------
-#
-# A run is compared with another run, and the numbers mean nothing without the conditions they were
-# measured under. The graphics card is the largest of those conditions: a preview pass is several
-# times slower without it, so two runs of one family on one machine can differ by a factor that
-# nothing else in the row explains.
-
-
 async def test_a_run_records_what_the_card_was_doing(temp_db: Database) -> None:
     await temp_db.initialize_schema()
     said = ["on"]
@@ -539,12 +491,6 @@ async def test_a_run_records_what_the_card_was_doing(temp_db: Database) -> None:
 
 
 async def test_the_answer_is_re_read_on_every_write(temp_db: Database) -> None:
-    """The one value worth keeping is the one that CHANGES mid-run.
-
-    A card is given up on partway through a pass (three refusals in a row and Sift stops asking)
-    and that is exactly the moment somebody watching a pass get slower needs explained. Stamped when
-    the run opened, the row would say `on` for a run that spent most of itself on the processor.
-    """
     await temp_db.initialize_schema()
     said = ["on"]
     book = Ledger(temp_db, families_of=FAMILIES, accelerator=lambda: said[0])
@@ -566,8 +512,6 @@ async def test_the_answer_is_re_read_on_every_write(temp_db: Database) -> None:
 
 
 async def test_a_process_with_nothing_to_ask_claims_nothing(temp_db: Database) -> None:
-    """Empty is not `off`. `off` is a claim about the machine, and a build that wires no
-    accelerator at all has not made one."""
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of=FAMILIES)
     await book.start()
@@ -579,17 +523,9 @@ async def test_a_process_with_nothing_to_ask_claims_nothing(temp_db: Database) -
     assert row.accelerator == ""
 
 
-# --- the pace and the range, which replace the single newest run ------------------------------
-
-
 async def _job_rows(
     db: Database, job_type: str, *, costs: list[int], units: int = 1, started: int = 10_000
 ) -> None:
-    """Finished job rows costing exactly these seconds each, newest last.
-
-    Written straight into the table rather than through the queue: the pace read is about what the
-    rows SAY, and building each one through a claim and a finish would be a test of the queue.
-    """
     for n, cost in enumerate(costs):
         began = started + n * 100
         await db.execute(
@@ -602,10 +538,6 @@ async def _job_rows(
 async def test_the_pace_needs_a_sample_and_a_run_of_one_file_is_not_one(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """!! NOT THE SINGLE NEWEST FINISHED RUN OF THE FAMILY, with no minimum sample. A run is one
-    family's stretch of work, so an arriving file is a run of ONE file, and that file's clock would
-    price the whole library: an unchanging backlog would read days one moment and hours the next,
-    with no bulk work done."""
     await _job_rows(temp_db, "face_scan", costs=[20] * 19)
     assert await ledger.pace(Family.IDENTIFY, ["face_scan"]) is None
     assert await ledger.estimate(Family.IDENTIFY, ["face_scan"], left=92168, at_once=12) is None
@@ -618,11 +550,6 @@ async def test_the_pace_needs_a_sample_and_a_run_of_one_file_is_not_one(
 async def test_the_range_is_the_cheapest_and_dearest_stretch_divided_by_the_workers(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """Twenty items costing ten seconds each and twenty costing thirty: the cheapest stretch is ten
-    a file, the dearest thirty, and forty files at twelve at a time is between 33 and 100 seconds.
-
-    Not divided by one: the price of a file is what a worker spends on it, and twelve workers
-    spend it twelve at a time."""
     await _job_rows(temp_db, "face_scan", costs=[10] * 20 + [30] * 20)
     found = await ledger.pace(Family.IDENTIFY, ["face_scan"])
     assert found is not None
@@ -641,9 +568,6 @@ async def test_the_range_is_the_cheapest_and_dearest_stretch_divided_by_the_work
 async def test_a_few_dear_items_among_many_cheap_ones_are_inside_the_range(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """What the rest costs is a SUM, and a sum lands near the mean. A stretch of long videos among
-    photographs puts the mean far past the third quarter of single items, so a range quoted between
-    the quarters of single items would miss every such pass on the low side."""
     await _job_rows(temp_db, "face_scan", costs=[1] * 90 + [60] * 20 + [1] * 90)
     estimate = await ledger.estimate(Family.IDENTIFY, ["face_scan"], left=200, at_once=1)
     assert estimate is not None
@@ -665,9 +589,6 @@ async def test_a_young_run_is_priced_from_the_history(ledger: Ledger, temp_db: D
 async def test_a_job_that_carried_many_files_is_weighed_by_them(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """A scan's walk carries thousands of files, so its seconds divided by one would price every
-    file in the library at the cost of a whole walk, and counting it as ONE observation would let
-    a handful of walks outvote every file they found."""
     await _job_rows(temp_db, "scan", costs=[1000], units=100)
     found = await ledger.pace(Family.SCAN, ["scan"])
     assert found is not None
@@ -676,8 +597,6 @@ async def test_a_job_that_carried_many_files_is_weighed_by_them(
 
 
 async def test_a_settings_change_ends_the_sample(ledger: Ledger, temp_db: Database) -> None:
-    """A pace measured under the old numbers is not this machine's pace. The moment is noted on
-    the pool's own tick, which is the one place the live settings arrive."""
     now = int(time.time())
     await _job_rows(temp_db, "face_scan", costs=[20] * 30, started=now - 10_000)
     assert await ledger.pace(Family.IDENTIFY, ["face_scan"]) is not None
@@ -690,9 +609,6 @@ async def test_a_settings_change_ends_the_sample(ledger: Ledger, temp_db: Databa
 async def test_work_costing_under_a_second_is_priced_from_the_runs_instead(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """The job clock is whole SECONDS, so a hundred thousand thumbnails measured at nought is no
-    time at all, worse than saying nothing. The run record's worker time is to the millisecond
-    and stands in for exactly that case."""
     await _job_rows(temp_db, "thumbnail", costs=[0] * 40)
     assert await ledger.pace(Family.GENERATE, ["thumbnail"]) is None
 
@@ -709,8 +625,6 @@ async def test_work_costing_under_a_second_is_priced_from_the_runs_instead(
 async def test_a_pass_that_finishes_records_one_ran_event_with_its_counts(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """One `ran` event per finished pass, in the transaction that closes the row: the run as its
-    subject under the family's word, Sift as the actor, the run's counts in the payload."""
     ledger.started("probe")
     ledger.finished("probe", duration_ms=10, ok=True, media_type="video", size_bytes=7, arrived=1)
     ledger.finished("probe", duration_ms=10, ok=False, media_type="image", size_bytes=3)
@@ -727,7 +641,6 @@ async def test_a_pass_that_finishes_records_one_ran_event_with_its_counts(
     said = json.loads(event["payload"])
     assert said["family"] == "scan" and said["files"] == 2 and said["bytes"] == 10
     assert said["jobs_done"] == 1 and said["jobs_failed"] == 1
-    # And how many were new to the library, which a scan's line is read for (`JobContext.arrived`).
     assert said["new"] == 1
     (subject,) = await temp_db.fetch_all(
         "SELECT kind, subject_id, name FROM workbench_decision_subjects WHERE decision_id = ?",
@@ -739,9 +652,6 @@ async def test_a_pass_that_finishes_records_one_ran_event_with_its_counts(
 async def test_a_pass_somebody_pressed_is_ran_by_them_and_kept_on_the_row(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """A pass a person pressed names them. The run opened from a
-    job nobody asked for (a file arriving) and a press landed while it was draining: the press is
-    still what names the run, and a second person pressing after that does not take it over."""
     await _a_user(temp_db, "user-first")
     ledger.started("probe")
     ledger.started("scan", requested_by="user-first")
@@ -760,8 +670,6 @@ async def test_a_pass_somebody_pressed_is_ran_by_them_and_kept_on_the_row(
 async def test_a_pass_whose_presser_was_removed_is_ran_by_sift_and_still_closes(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """The event's user is a foreign key, so a user removed during an hours-long pass would
-    fail the closing transaction on every tick. The line says Sift; the row keeps the id."""
     ledger.started("scan", requested_by="user-gone")
     ledger.finished("scan", duration_ms=10, ok=True)
     await ledger.settle({"scan": 0}, settings={})
@@ -783,8 +691,6 @@ async def _a_user(database: Database, user_id: str) -> None:
 
 
 async def test_a_pass_nobody_pressed_is_ran_by_sift(ledger: Ledger, temp_db: Database) -> None:
-    """A run fed only by jobs that carry no requester (a schedule, a file arriving) is Sift's,
-    and the row says nobody rather than guessing."""
     ledger.started("thumbnail", requested_by=None)
     ledger.finished("thumbnail", duration_ms=10, ok=True)
     await ledger.settle({"thumbnail": 0}, settings={})
@@ -800,7 +706,6 @@ async def test_a_pass_nobody_pressed_is_ran_by_sift(ledger: Ledger, temp_db: Dat
 async def test_housekeeping_that_drains_records_no_ran_event(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """`other` is not a pass: a transcode per video opened would be a feed line per video."""
     ledger.started("backup_run")
     ledger.finished("backup_run", duration_ms=10, ok=True)
     await ledger.settle({"backup_run": 0}, settings={})
@@ -812,9 +717,6 @@ async def test_housekeeping_that_drains_records_no_ran_event(
 async def test_a_run_before_products_were_kept_answers_by_family_and_is_not_migrated(
     temp_db: Database,
 ) -> None:
-    """A run records which products it was for (`made_for`). Runs from before that are left as
-    they were (NULL, not an empty list), and still answer for their family, while a run known to
-    have been for other products does not."""
     await temp_db.initialize_schema()
     await temp_db.execute(
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at)"
@@ -830,7 +732,6 @@ async def test_a_run_before_products_were_kept_answers_by_family_and_is_not_migr
     assert faces is not None and faces.made_for == ("faces",)
     assert watermarks is not None and watermarks.id == "01OLDRUN", "the old run, by family"
     assert watermarks.made_for is None, "not migrated"
-    # The same asks in one statement answer in their order; a family never run is None.
     asked = [(["faces"], Family.IDENTIFY), (["watermarks"], Family.IDENTIFY), (["x"], Family.SCAN)]
     assert [run and run.id for run in await book.last_runs_for(asked)] == [
         faces.id,
@@ -841,11 +742,7 @@ async def test_a_run_before_products_were_kept_answers_by_family_and_is_not_migr
 
 
 async def test_a_runs_line_is_named_after_the_task_it_was_for(temp_db: Database) -> None:
-    """Music's press is a Generate-family run, and its line must not read "You ran Generate in 6 s:
-    192 files". A run is named after the task its products belong to, by the task registry's title;
-    one made for several tasks' products after the one pressed, else by its family; one that
-    recorded no product (as an older run did not), by family."""
-    import sift.main  # noqa: F401 (every task declared, so the registry has their titles)
+    import sift.main  # noqa: F401
     from sift.kernel.jobs.schedules import get_schedule
 
     await temp_db.initialize_schema()
@@ -894,10 +791,7 @@ async def test_a_runs_line_is_named_after_the_task_it_was_for(temp_db: Database)
 
 
 async def test_a_run_of_one_pass_of_a_task_is_named_that_pass(temp_db: Database) -> None:
-    """Generate's press makes pictures and fingerprints, two passes on Activity: a run of the
-    fingerprints alone is Fingerprint's line, and one of both is Generate's unless the press named
-    one."""
-    import sift.main  # noqa: F401 (every task declared, so the registry has their titles)
+    import sift.main  # noqa: F401
     from sift.kernel.jobs.schedules import get_schedule
 
     book = Ledger(temp_db, families_of={"generate_file": Family.GENERATE})
@@ -921,9 +815,6 @@ async def test_a_run_of_one_pass_of_a_task_is_named_that_pass(temp_db: Database)
     assert named("music") == music.title, "a task of one pass keeps its own title"
 
 
-# --- priced by media kind ---------------------------------------------------------------------
-
-
 async def _run_row(
     db: Database,
     *,
@@ -932,7 +823,6 @@ async def _run_row(
     started: int,
     stopped: bool = False,
 ) -> None:
-    """A finished Generate run written straight into the table; `files` is kind -> (items, ms)."""
     await db.execute(
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, stopped,"
         " jobs_done, worker_ms, files, profile) VALUES (?, 'generate', ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -953,8 +843,6 @@ async def _run_row(
 async def test_a_run_over_videos_is_not_priced_from_a_run_over_photos(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """Photographs at a twentieth of a second from the newest run, videos at six seconds from a
-    stopped one before it: each kind at its own price, a mix by its shares."""
     await _run_row(temp_db, files={"video": (30, 180_000)}, seconds=20, started=1_000, stopped=True)
     await _run_row(temp_db, files={"image": (200, 10_000)}, seconds=2, started=2_000)
 
@@ -983,8 +871,6 @@ async def _page_of_estimates(ledger: Ledger) -> list[object]:
 async def test_a_page_reads_the_kept_prices_and_they_say_what_the_runs_said(
     ledger: Ledger, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Prices are kept on the first tick and when a run closes; a page then reads one row set per
-    family, never the runs, and says what reading the runs said."""
     await _run_row(temp_db, files={"video": (30, 180_000)}, seconds=20, started=1_000, stopped=True)
     await _run_row(temp_db, files={"image": (200, 10_000)}, seconds=2, started=2_000)
     await _job_rows(temp_db, "face_scan", costs=[3] * 30)
@@ -1006,7 +892,6 @@ async def test_a_page_reads_the_kept_prices_and_they_say_what_the_runs_said(
     assert kept == walked
     assert walked[0] is not None and walked[2] is not None
     assert len(heard) == 3 and not [one for one in heard if "work_runs" in one], heard
-    # Work that is no long pass keeps no price: its estimate reads the runs, as before.
     assert await ledger.estimate(Family.OTHER, ["backup_run"], left=5, at_once=1) is None
     assert "work_prices" not in " ".join(heard[3:])
 
@@ -1017,7 +902,6 @@ async def test_a_library_from_before_kept_prices_prices_from_its_runs_at_the_ste
     await temp_db.initialize_schema()
     await temp_db.execute("DROP TABLE work_prices")
     await _run_row(temp_db, files={"image": (200, 10_000)}, seconds=2, started=2_000)
-    # Work that is no long pass (a download, a backup) is priced from its runs when asked.
     await temp_db.execute(
         "INSERT INTO work_runs (id, family, started_at, updated_at, finished_at, jobs_done,"
         " profile) VALUES ('other-run', 'other', 1, 2, 2, 1, 'abc123')"
@@ -1034,9 +918,6 @@ async def test_a_library_from_before_kept_prices_prices_from_its_runs_at_the_ste
 
 
 def test_a_priced_range_always_holds_its_own_mean() -> None:
-    """Twenty cheap items make the one whole stretch; the seven dear ones behind them are too few
-    for a stretch of their own and still carry the mean to eight and a half. A range of one second
-    to one second would leave its own middle out, so the slow end is the mean."""
     found = priced([(1.0, 20), (30.0, 7)])
     assert found is not None
     assert found.middle == pytest.approx(230 / 27)
@@ -1059,17 +940,12 @@ async def test_a_kind_nothing_has_priced_leaves_the_whole_unsaid(
 async def test_the_slow_end_divides_by_the_workers_the_runs_kept_busy(
     ledger: Ledger, temp_db: Database
 ) -> None:
-    """Sixty videos of six worker seconds each took ninety seconds on the clock: four workers busy,
-    not the twelve the pool has. The quick end assumes twelve, the slow end four."""
     await _run_row(temp_db, files={"video": (60, 360_000)}, seconds=90, started=1_000)
     found = await ledger.estimate(
         Family.GENERATE, ["thumbnail"], left=60, at_once=12, kinds={"video": 60}
     )
     assert found is not None
     assert (found.quick_seconds, found.slow_seconds) == (30, 90)
-
-
-# --- the smaller answers the estimate is built from ---------------------------------------------
 
 
 async def test_a_pace_asked_for_no_job_types_is_read_from_the_runs(ledger: Ledger) -> None:
@@ -1086,8 +962,6 @@ async def test_a_pace_asked_for_no_job_types_is_read_from_the_runs(ledger: Ledge
 async def test_runs_from_before_a_settings_change_or_that_timed_nothing_price_nothing(
     ledger: Ledger,
 ) -> None:
-    """A run under the old numbers is not this machine's pace now, and a run that finished no file
-    or spent no measured time has no price per file to give."""
     ledger.started("thumbnail")
     older = ledger.open_run(Family.GENERATE)
     assert older is not None
@@ -1098,7 +972,6 @@ async def test_runs_from_before_a_settings_change_or_that_timed_nothing_price_no
     await ledger.settle({}, settings={"jobs together": 12})
     ledger.finished("thumbnail", duration_ms=300, ok=True, media_type="video", units=0)
     await ledger.settle({}, settings={"jobs together": 12})
-    # Between the two runs, whichever way the machine's clock stepped.
     ledger._settings_changed_at = older.started_at + 1
 
     assert await ledger.pace(Family.GENERATE, []) is None
@@ -1107,13 +980,9 @@ async def test_runs_from_before_a_settings_change_or_that_timed_nothing_price_no
 async def test_each_kind_is_priced_from_the_newest_runs_that_did_enough_of_it(
     ledger: Ledger,
 ) -> None:
-    """The newest run's two hundred and fifty videos are enough on their own, so the older run's
-    are not read; a kind a run counted and did none of is not a price; and runs too small to fill
-    the workers say nothing about how many the work keeps busy."""
     ledger.finished("thumbnail", duration_ms=5_000, ok=True, media_type="video", units=10)
     older = ledger.open_run(Family.GENERATE)
     assert older is not None
-    # Earlier by a clear margin: a machine's clock can step backwards, and "newest" is by start.
     older.started_at -= 1000
     await ledger.settle({}, settings={})
     ledger.finished("thumbnail", duration_ms=250_000, ok=True, media_type="video", units=250)
@@ -1230,7 +1099,6 @@ async def test_nothing_left_is_no_estimate(ledger: Ledger) -> None:
 
 
 def test_estimate_the_history_floor_stays_twenty() -> None:
-    """Nineteen priced files are no pace."""
     assert ledger_module.FEWEST_ITEMS == 20
     assert priced([(1.0, 19)]) is None
     assert priced([(1.0, 20)]) is not None
@@ -1248,8 +1116,6 @@ async def test_only_the_runs_on_record_can_be_reported_on(ledger: Ledger) -> Non
 async def test_a_run_of_a_family_since_retired_is_reported_under_the_name_it_was_written_with(
     ledger: Ledger,
 ) -> None:
-    """A row outlives the code that wrote it: the report carries the stored word rather than
-    refusing the run."""
     from dataclasses import replace
 
     ledger.finished("probe", duration_ms=10, ok=True)
@@ -1279,7 +1145,6 @@ def test_a_quantile_is_a_cost_that_was_measured_weighted_by_items(
 async def test_a_run_mostly_stepped_back_is_kept_with_its_seconds_and_not_priced_from(
     ledger: Ledger,
 ) -> None:
-    """Its pace was a share's, so a price from it would read every later estimate dearer."""
     await ledger.settle({}, settings={}, stepped_back=True)
     ledger.started("thumbnail")
     shared = ledger.open_run(Family.GENERATE)
@@ -1333,7 +1198,6 @@ async def test_a_type_and_kind_is_priced_from_ten_items_and_a_settings_change_fo
     ledger.finished("scan", duration_ms=9000, ok=True, units=0)
     assert ledger.prices() == {}
     ledger.finished("thumbnail", duration_ms=4000, ok=True, media_type="video", units=4)
-    # 22 seconds over 13 files, four of them one task's.
     assert ledger.prices() == {("thumbnail", "video"): 22 / 13, ("thumbnail", ""): 22 / 13}
 
     await ledger.settle({"thumbnail": 1}, settings={"jobs together": 8})
@@ -1344,7 +1208,6 @@ async def test_a_type_and_kind_is_priced_from_ten_items_and_a_settings_change_fo
 async def test_a_pass_with_no_run_on_record_is_priced_from_what_it_has_finished(
     ledger: Ledger,
 ) -> None:
-    """Ten thousand done in a first pass, so nothing kept: the open run's own items price it."""
     kinds = {"video": 1.0}
     assert await ledger.estimate(Family.IDENTIFY, ["face_scan"], left=42_802, at_once=4) is None
     for _ in range(10_000):
@@ -1450,7 +1313,6 @@ async def test_a_live_run_keeps_what_it_said_once_a_minute(
     run.said_at -= 60
     await ledger.said(Family.SCAN, None, None, None, 30)
     assert (None, None, None, None, 30, 1) in await _said(temp_db)
-    # A rescan that found nothing has nothing left: done, not a minute stalled.
     run.said_at -= 60
     with capture_logs() as logs:
         await ledger.said(Family.SCAN, None, None, None, 0, files_left=0)
@@ -1505,9 +1367,7 @@ async def test_each_minute_said_is_a_log_line_with_its_figures_and_only_a_window
         False,
     )
     assert [one["at_least"] for one in lines] == [False, True, False]
-    # A floor and a row still measuring are no window to score the finish against.
     assert await _said(temp_db) == [(60, 100, 0, 300, 40, 0)]
-    # Nothing in it is a field the log's redaction blanks.
     assert all("[redacted]" not in json.dumps(one, default=str) for one in lines)
 
 
@@ -1584,7 +1444,7 @@ async def test_each_said_line_carries_the_runs_own_wall_seconds_a_file(ledger: L
 
 async def test_a_run_s_last_line_says_how_often_it_opened_the_same_file(ledger: Ledger) -> None:
     probe = cast(Job, SimpleNamespace(type="probe", payload={}))
-    ledger.opened(probe, "A", 1, "/lib/a.jpg")  # before any run: nobody's
+    ledger.opened(probe, "A", 1, "/lib/a.jpg")
     ledger.started("probe")
     for opens in (1, 2):
         ledger.opened(probe, "A", opens, "/lib/a.jpg")
@@ -1604,7 +1464,6 @@ async def test_a_run_is_scored_against_when_its_work_ended_not_when_its_batch_cl
     run = ledger.open_run(Family.SCAN)
     assert run is not None
     now = int(time.time())
-    # Said 600 s before the close, its window 300 to 420 s: the work ended 200 s before the close.
     await temp_db.execute(
         "INSERT INTO said_times VALUES (?, ?, NULL, NULL, 300, 420, 1, 0)", (run.id, now - 600)
     )
@@ -1660,8 +1519,6 @@ async def test_a_ledger_from_before_the_time_left_gets_its_column_and_table(
 
 
 class _Clock:
-    """Both of the ledger's clocks, moved by hand."""
-
     def __init__(self) -> None:
         self.now = 1_000.0
 
@@ -1685,17 +1542,14 @@ async def test_a_pass_is_one_run_through_its_gaps_and_while_the_read_feeds_it(
     first = ledger.open_run(Family.GENERATE)
     assert first is not None
 
-    # Drained for a minute while the read still has work due: the same run.
     clock.now += 60
     await ledger.settle({"probe": 5}, settings={})
     clock.now += 60
     await ledger.settle({"probe": 5}, settings={})
     assert ledger.open_run(Family.GENERATE) is first
-    # The read done too, and the gap not yet out: still the same run.
     clock.now += 60
     await ledger.settle({}, settings={})
     assert ledger.open_run(Family.GENERATE) is first
-    # Work again inside the gap keeps it.
     ledger.finished("thumbnail", duration_ms=1000, ok=True, media_type="image")
     await ledger.settle({"thumbnail": 1}, settings={})
     assert ledger.open_run(Family.GENERATE) is first
@@ -1706,7 +1560,6 @@ async def test_a_pass_is_one_run_through_its_gaps_and_while_the_read_feeds_it(
     await ledger.settle({}, settings={})
     assert ledger.open_run(Family.GENERATE) is None
     (run,) = [one for one in await ledger.recent() if one.family == "generate"]
-    # It ended when it last had work, not when the gap ran out.
     assert run.jobs_done == 2 and run.seconds == 210
 
 
@@ -1722,14 +1575,12 @@ async def test_the_rate_is_the_work_finished_over_the_time_it_had_work_due_acros
         clock.now += 3
         ledger.finished("thumbnail", duration_ms=6000, ok=True, media_type="image")
         await ledger.settle({"thumbnail": 1}, settings={"jobs together": 1})
-    # A run closed between does not start the rate again.
     await ledger.settle({}, settings={"jobs together": 1})
     assert ledger.open_run(Family.GENERATE) is None
     found = ledger.rate(Family.GENERATE)
     assert found is not None and found.per_second == pytest.approx(1 / 3)
     worked = ledger.rate(Family.GENERATE, time_left.WORK)
     assert worked is not None and worked.per_second == pytest.approx(2.0)
-    # A settings change: nothing measured before it is quoted.
     await ledger.settle({"thumbnail": 1}, settings={"jobs together": 2})
     assert ledger.rate(Family.GENERATE) is None
 
@@ -1737,8 +1588,6 @@ async def test_the_rate_is_the_work_finished_over_the_time_it_had_work_due_acros
 async def test_stepping_back_is_no_settings_change_to_the_pace(
     ledger: Ledger, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The pool's tick hands the ledger the settings at the FULL worker count: a step back to 2
-    of 8 workers left every price and pace measured so far standing (it cleared them before)."""
 
     from sift.kernel import attention, device_load
     from sift.slices import performance
@@ -1777,7 +1626,6 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
     config._accelerator = SimpleNamespace(encoder=None)  # type: ignore[assignment]
     config._queue = SimpleNamespace(due_by_type=due, passes_due=lambda _due: asyncio.sleep(0, {}))  # type: ignore[assignment]
     config._book = ledger
-    # A sound library: the tick settles the ledger.
     config._store = SimpleNamespace(database=SimpleNamespace(damage=DamageWatch()))  # type: ignore[assignment]
     config._resize_shared = shared  # type: ignore[method-assign, assignment]
     config._own_caps = no_caps  # type: ignore[method-assign, assignment]
@@ -1794,8 +1642,6 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
 
 
 async def test_an_items_price_with_no_read_beside_it_is_kept_apart(ledger: Ledger) -> None:
-    """A pass's items cost more while the read runs beside them: what they cost once it has ended
-    is kept apart, for the work left at its end."""
     await ledger.settle({"probe": 3, "thumbnail": 3}, settings={})
     ledger.started("thumbnail")
     for _ in range(10):
@@ -1811,9 +1657,6 @@ async def test_an_items_price_with_no_read_beside_it_is_kept_apart(ledger: Ledge
 async def test_a_row_with_no_line_of_its_own_is_written_down_as_the_screen_says_it(
     ledger: Ledger,
 ) -> None:
-    """A pass waiting behind another has no run and no `ledger.said`: its words go in a
-    `ledger.row` line on each change, once a minute while it has work, and not at all while it
-    has never had any."""
     words: dict[str, Any] = {"unknown": None, "quick": None, "slow": None, "waiting": 9}
     counts: dict[str, Any] = {"done": 1, "total": 10}
     with capture_logs() as logs:
@@ -1837,13 +1680,7 @@ async def test_a_row_with_no_line_of_its_own_is_written_down_as_the_screen_says_
     assert len(logs) == 1, "a row with no work is said once, when it changes"
 
 
-# --- prices made one way -----------------------------------------------------------------------
-
-
 def test_items_made_another_way_never_share_a_price_with_those_before(temp_db: Database) -> None:
-    """Faces on the GPU eight at a time, then on the processor one at a time, in the middle of a
-    pass: the price is the newest way's alone, quoted once enough of them were timed."""
-    # The prices are kept in memory: no table is read or written here.
     ledger = Ledger(
         temp_db, machine="a box", profile="abc123", version="0.1.0", families_of=FAMILIES
     )
@@ -1860,7 +1697,6 @@ def test_items_made_another_way_never_share_a_price_with_those_before(temp_db: D
     assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.9)
     assert ledger.prices()[("face_scan", time_left.ANY_KIND)] == pytest.approx(0.9)
 
-    # Work that ran no model leaves the way it was priced as it was.
     ledger.finished("face_scan", duration_ms=900, ok=True, media_type="image")
     assert ledger.prices()[("face_scan", "image")] == pytest.approx(0.9)
 
@@ -1940,7 +1776,6 @@ LIGHT_TASK = time_left.task_of("thumbnail", ["thumbnails"])
 
 
 async def test_a_press_keeps_its_times_when_only_some_files_run_a_model(ledger: Ledger) -> None:
-    """A reader runs only for a file the finder found text in: nothing was made another way."""
     finder, reader = "words.finder@cpux1", "words.reader@cpux1"
     for at in range(40):
         ledger.finished(
@@ -1965,8 +1800,6 @@ async def test_a_press_keeps_its_times_when_only_some_files_run_a_model(ledger: 
 
 
 async def test_a_press_whose_few_light_tasks_wait_last_keeps_its_range(ledger: Ledger) -> None:
-    """Ten tasks of a kind not timed yet, behind 990 of one that is: a few of the press at its
-    start, and still a few of it with 400 left and with those ten alone."""
 
     async def said(heavy: int) -> object:
         tasks = {FILE_TASK: heavy, LIGHT_TASK: 10} if heavy else {LIGHT_TASK: 10}

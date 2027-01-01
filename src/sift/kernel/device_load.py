@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How busy other programs keep this device, with Sift's own work taken out.
-
-So is the system's side: the kernel, interrupts and Windows' services read Sift's files and check
-its tools, and nothing tells that work from the same done for another program.
-
-Read on Windows on the worker pool's reconfigure; off elsewhere, as `kernel.attention` is.
-"""
 
 from __future__ import annotations
 
@@ -30,25 +23,14 @@ log = get_logger(__name__)
 
 Busy = Literal["processor", "graphics", "memory"]
 
-#: Other programs' share of the whole processor that counts as busy. A placeholder until measured.
 BUSY_PROCESSOR = 25.0
-#: Other programs' use of any one graphics engine that counts as busy. A placeholder until measured.
 BUSY_ENGINE = 30.0
-#: Other programs leave less than this share of the whole memory: free, or held by Sift. A
-#: placeholder until measured.
 LOW_MEMORY = 10.0
-#: Readings over a line in a row before it counts, so one spike never steps back.
 BUSY_READINGS = 2
-#: Two readings at least this far apart measure a load. A press wakes the pool early, and one
-#: program's start fills the moment since the last reading.
 LEAST_SECONDS = 1.0
-#: Quiet is under this fraction of each line (and memory this far clear of its floor).
 QUIET_FRACTION = 0.5
-#: How long quiet must hold before the work comes back: the same patience as for input.
 QUIET_SECONDS = ATTENTION_SECONDS
-#: While other programs are busy, one log line this often, so a long spell leaves a record to judge.
 SHADOW_EVERY = 60.0
-#: A graphics read slower than this is taken only every `ENGINE_EVERY` readings.
 SLOW_ENGINE_MS = 20.0
 ENGINE_EVERY = 3
 
@@ -57,18 +39,13 @@ _ENGINE = re.compile(r"pid_(\d+)_luid_(\w+?)_phys_(\d+)_eng_(\d+)_engtype_(.*)$"
 
 @dataclass(frozen=True, slots=True)
 class Load:
-    """One reading: shares of the device in percent, and what the reading itself cost."""
-
     processor: float
     own: float
     engines: dict[str, float] = field(default_factory=dict)
     memory_free: float = 100.0
-    #: What Sift's own processes hold of it.
     memory_own: float = 0.0
     cost_ms: float = 0.0
-    #: The system's side, in neither `processor` nor `own`.
     system: float = 0.0
-    #: Virtual machines, already in `processor`.
     machines: float = 0.0
 
     @property
@@ -77,7 +54,6 @@ class Load:
 
     @property
     def memory_left(self) -> float:
-        """What other programs leave: the memory free and what Sift holds itself."""
         return self.memory_free + self.memory_own
 
     def busy(self) -> list[Busy]:
@@ -114,8 +90,6 @@ class Load:
 
 
 def summed(loads: list[Load]) -> Load:
-    """Several readings as one: the processor's mean, each engine's peak, the memory where
-    other programs left the least."""
     engines: dict[str, float] = {}
     least = min(loads, key=lambda one: one.memory_left)
     for one in loads:
@@ -136,7 +110,6 @@ def summed(loads: list[Load]) -> Load:
 def others_engines(
     instances: Iterable[tuple[str, float]], own: frozenset[int] | set[int]
 ) -> dict[str, float]:
-    """Each engine type's busiest engine, counting only processes that are not Sift's."""
     per_engine: dict[tuple[str, str, str, str], float] = {}
     for name, value in instances:
         found = _ENGINE.search(name)
@@ -150,57 +123,38 @@ def others_engines(
     return busiest
 
 
-# --- the system's side ------------------------------------------------------------------------
-
-#: Processes' processor time so far, in 100 ns units, by id and creation: an id is used again.
 Times = dict[tuple[int, int], int]
 
 
 @dataclass(frozen=True, slots=True)
 class SystemSide:
-    """The processor time so far of interrupts, the system's processes and virtual machines."""
-
     interrupts: int
     processes: Times
     machines: Times = field(default_factory=dict)
 
 
 def used_since(last: Times, now: Times, own: set[int]) -> int:
-    """What these processes used between two readings, without Sift's own; a process not in the
-    last reading started since, so all its time is new."""
     return sum(max(0, used - last.get(key, 0)) for key, used in now.items() if key[0] not in own)
 
 
 def is_virtual_machine(*, threads: int, handles: int, user_time: int, parent: int) -> bool:
-    """Whether a process of the system's session carries a virtual machine's processors, which is a
-    program somebody runs: it runs threads, holds no handle, has no time of its own outside the
-    kernel, and was not started by the kernel."""
     return threads > 0 and handles == 0 and user_time == 0 and parent not in _KERNEL
 
 
-# --- the busiest other program ----------------------------------------------------------------
-
-#: What a program is to Sift, said in place of its name: started by Sift and missing from its own
-#: count, the one in front, or one behind it.
 Kind = Literal["started_by_sift", "in_front", "in_background"]
 
 
 class Program(NamedTuple):
-    """A process of this person's session: its processor time so far and what started it."""
-
     used: int
     parent: int
 
 
-#: The session's processes by id and creation: an id is used again.
 Programs = dict[tuple[int, int], Program]
 
 
 def busiest_other(
     last: Programs, now: Programs, own: set[int], front: int
 ) -> tuple[int, Kind] | None:
-    """The time the busiest process that is not counted as Sift's used between two listings, and
-    its kind; None where none used any."""
     used = {
         key: one.used - (last[key].used if key in last else 0)
         for key, one in now.items()
@@ -217,8 +171,6 @@ def busiest_other(
 
 
 def _started_by(key: tuple[int, int], own: set[int], parents: dict[int, tuple[int, int]]) -> bool:
-    """Whether one of `own` stands above this process. An id used again names a younger process
-    than the one it is said to have started, which ends the climb."""
     pid, created = key
     while True:
         above = parents[pid][1]
@@ -231,24 +183,16 @@ def _started_by(key: tuple[int, int], own: set[int], parents: dict[int, tuple[in
         pid, created = above, parents[above][0]
 
 
-# --- Sift's own processes besides the server and its tools ------------------------------------
-
-#: The model processes and the id each does its work under, weakly, so one dropped without
-#: `child_ended` is never kept alive.
 _CHILDREN: weakref.WeakKeyDictionary[subprocess.Popen[bytes], int] = weakref.WeakKeyDictionary()
-#: Processor time of model processes that have ended, in 100 ns units.
 _children_ended = 0
 
 
 def own_child(process: subprocess.Popen[bytes], pid: int | None = None) -> None:
-    """Count a long-running child of Sift's (the model process) as Sift's own work. `pid` is the id
-    it says it works under: a virtual environment's Python on Windows is a launcher, and the
-    interpreter it starts has an id of its own."""
+    # quirk: A virtual environment's Python on Windows is a launcher, and the interpreter it starts has another id
     _CHILDREN[process] = pid or int(getattr(process, "pid", 0))
 
 
 def child_ended(process: subprocess.Popen[bytes]) -> None:
-    """Keep an ended child's processor time, once, so its work does not vanish from the sum."""
     global _children_ended
     if process not in _CHILDREN:
         return
@@ -259,16 +203,10 @@ def child_ended(process: subprocess.Popen[bytes]) -> None:
 
 
 def _handle(process: subprocess.Popen[bytes]) -> int:
-    """The process handle `subprocess` holds, or 0 for something that is not a real child."""
     return int(getattr(process, "_handle", 0))
 
 
-# --- the Windows calls ------------------------------------------------------------------------
-
-
 class _Windows:
-    """The readings, typed. `pdh` is None where the graphics counters cannot be opened."""
-
     def __init__(self, kernel32: Any, pdh: Any, ntdll: Any, user32: Any = None) -> None:
         import ctypes
 
@@ -291,12 +229,10 @@ class _Windows:
         if self._pdh.PdhAddEnglishCounterW(self._query, path, 0, ctypes.byref(self._counter)):
             self._pdh.PdhCloseQuery(self._query)
             return False
-        # The first collect is the baseline the next one's rate is measured from.
         self._pdh.PdhCollectQueryData(self._query)
         return True
 
     def system_times(self) -> tuple[int, int]:
-        """The whole device's busy and total processor time, in 100 ns units, every core added."""
         import ctypes
 
         idle, kernel, user = ctypes.c_uint64(), ctypes.c_uint64(), ctypes.c_uint64()
@@ -305,7 +241,6 @@ class _Windows:
         return total - idle.value, total
 
     def process_time(self, handle: int) -> int:
-        """A process's processor time so far, in 100 ns units; 0 when it cannot be read."""
         import ctypes
 
         times = [ctypes.c_uint64() for _ in range(4)]
@@ -317,7 +252,6 @@ class _Windows:
         return self.process_time(self._k.GetCurrentProcess())
 
     def system_side(self) -> SystemSide | int:
-        """The system's side so far, or the error number where Windows refuses it."""
         import ctypes
 
         cores = (_structures()[2] * (os.cpu_count() or 1))()
@@ -345,7 +279,6 @@ class _Windows:
         return SystemSide(interrupts, processes, machines)
 
     def programs(self) -> Programs:
-        """The processes of the session Sift runs in; empty where Windows refuses it."""
         import ctypes
 
         mine = ctypes.c_ulong(0)
@@ -358,7 +291,6 @@ class _Windows:
         }
 
     def in_front(self) -> int:
-        """The id of the program whose window is in front, or 0."""
         import ctypes
 
         found = ctypes.c_ulong(0)
@@ -366,7 +298,6 @@ class _Windows:
         return int(found.value)
 
     def _listed(self) -> Iterator[Any]:
-        """The processes the buffer holds."""
         process = _structures()[3]
         at = 0
         while True:
@@ -377,9 +308,6 @@ class _Windows:
             at += one.NextEntryOffset
 
     def _ask_processes(self, of: int = 0) -> int:
-        """Fill the buffer with one session's processes, by default the system's (the kernel and
-        the services); the error number or 0. Listing every process costs thirty times as much as
-        that one."""
         import ctypes
 
         session = _structures()[4]
@@ -408,9 +336,6 @@ class _Windows:
         return float(100.0 * status.ullAvailPhys / status.ullTotalPhys)
 
     def memory_held(self, ids: Iterable[int]) -> float:
-        """The share of the device's memory these processes hold, each one's own pages: the lesser
-        of what it has in memory and what is private to it, so what they share is not counted once
-        for each. One that has ended, or may not be asked, holds nothing."""
         import ctypes
 
         status = _structures()[0]()
@@ -430,7 +355,6 @@ class _Windows:
         return float(100.0 * held / status.ullTotalPhys)
 
     def engines(self) -> list[tuple[str, float]] | None:
-        """Every graphics engine instance's use since the last call, or None where unreadable."""
         if self._pdh is None:
             return None
         import ctypes
@@ -458,27 +382,20 @@ class _Windows:
         ]
 
 
-#: `PROCESS_QUERY_LIMITED_INFORMATION`.
 _MAY_ASK = 0x1000
 _PDH_FMT_DOUBLE = 0x200
 _PDH_FMT_NOCAP100 = 0x8000
 
-#: `SystemProcessorPerformanceInformation`, `SystemSessionProcessInformation` and the refusal
-#: `STATUS_INFO_LENGTH_MISMATCH`.
 _PROCESSOR_TIMES = 8
 _SESSION_PROCESSES = 53
 _TOO_SMALL = 0xC0000004
-#: The ids of the idle process and the kernel.
 _KERNEL = (0, 4)
-#: The room for the system's processes and their threads, doubled while too small, up to a limit.
 _PROCESSES_BYTES = 1 << 19
 _PROCESSES_MOST = 1 << 24
 
 
 @cache
 def _structures() -> tuple[Any, Any, Any, Any, Any, Any]:
-    """The memory status, the counter item, one core's times, one process, the question for one
-    session's processes and one process's memory, made on first use: Windows' own types."""
     import ctypes
     from ctypes import wintypes
 
@@ -554,7 +471,7 @@ def _structures() -> tuple[Any, Any, Any, Any, Any, Any]:
 @cache
 def _windows() -> _Windows | None:
     if sys.platform != "win32":
-        return None  # pragma: no cover (the other operating system's branch)
+        return None  # pragma: no cover
     import ctypes
     from ctypes import wintypes
 
@@ -593,13 +510,12 @@ def _windows() -> _Windows | None:
 
 
 def _typed_pdh() -> Any:
-    """The performance counter library with the five calls typed, or None where it will not load."""
     import ctypes
     from ctypes import wintypes
 
     try:
         pdh: Any = ctypes.WinDLL("pdh")  # type: ignore[attr-defined, unused-ignore]
-    except OSError:  # pragma: no cover (every Windows since Vista has it)
+    except OSError:  # pragma: no cover
         return None
     handle = ctypes.c_void_p
     pdh.PdhOpenQueryW.argtypes = [wintypes.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(handle)]
@@ -629,15 +545,7 @@ def _typed_pdh() -> Any:
     return pdh
 
 
-# --- the reader and its rule ------------------------------------------------------------------
-
-
 class DeviceLoad:
-    """Reads the device each tick and says whether other programs are busy.
-
-    Logs, acting or not, when it would step back, each busy minute, and when it would come back.
-    """
-
     def __init__(
         self,
         api: Callable[[], Any] = _windows,
@@ -659,23 +567,17 @@ class DeviceLoad:
         self._since = 0.0
         self._next_line = 0.0
         self._minute: list[Load] = []
-        #: The last listing of the session's programs, and the device's time so far at it.
         self._programs: tuple[int, Programs] | None = None
         self._busiest: tuple[float, Kind] | None = None
-        #: How many tasks run now, for the log lines; set once there is a pool.
         self.tasks_running: Callable[[], int] | None = None
         self.busy = False
         self.over: list[Busy] = []
         self.latest: Load | None = None
 
     def read(self) -> Load | None:
-        """The load since the last reading; None on the first one, off Windows, and too soon after
-        the last (`LEAST_SECONDS`), which then stays the one to measure from."""
         return self._read(list(_CHILDREN))
 
     async def read_off_loop(self) -> Load | None:
-        """The same reading on a thread: the system's calls block for up to a second while every
-        core is busy, and the loop answers requests meanwhile."""
         children = list(_CHILDREN)
         return await asyncio.to_thread(self._read, children)
 
@@ -712,7 +614,6 @@ class DeviceLoad:
         span = total - last[1]
         sift = max(0, own - last[2])
         system = machines = others = 0
-        # Unsplit, the system's work for Sift would read as another program's, so none is counted.
         if side is not None and self._system is not None:
             system = max(0, self._system.interrupts - side.interrupts) + used_since(
                 side.processes, self._system.processes, own_ids
@@ -734,8 +635,6 @@ class DeviceLoad:
         return self.latest
 
     def _read_programs(self, api: Any, own: set[int], total: int) -> None:
-        """List the session's programs where a log line needs them: at a reading over a line, and
-        while busy once a minute. Dear beside the rest, so never while the device is quiet."""
         if self.busy:
             if self._clock() < self._next_line:
                 return
@@ -751,8 +650,6 @@ class DeviceLoad:
             self._busiest = min(100.0, 100.0 * found[0] / (total - last[0])), found[1]
 
     def _beside(self) -> dict[str, object]:
-        """What tells a true step back from a false one: the busiest other program's share and
-        kind, never its name, and how many tasks Sift runs."""
         said: dict[str, object] = {}
         found, self._busiest = self._busiest, None
         if found is not None:
@@ -783,11 +680,9 @@ class DeviceLoad:
         return self._engines
 
     def tick(self, *, acting: bool) -> bool:
-        """Read once and judge: True while other programs keep the device busy."""
         return self._judged(self.read(), acting=acting)
 
     async def tick_off_loop(self, *, acting: bool) -> bool:
-        """`tick`, with the reading taken off the loop."""
         return self._judged(await self.read_off_loop(), acting=acting)
 
     def _judged(self, load: Load | None, *, acting: bool) -> bool:

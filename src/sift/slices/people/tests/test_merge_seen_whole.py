@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large merge between two of its pages: a file names the one kept, person or Site, whether
-its page has landed or not, a run cut short ends as one never stopped, and the grants naming the
-one going are forgotten once its files have moved, never in the press."""
 
 from __future__ import annotations
 
@@ -48,10 +45,6 @@ async def _moved(_rows: int) -> None:
 
 
 class _Pair:
-    """Somebody on every file and somebody on the first two of them, one going into the other.
-    The one going was put on the last file by a pass, and on the first by a pass where the one
-    kept was put there by hand; on the second a pass put the one kept and a person the one going."""
-
     def __init__(self, service: PeopleService, admin: Any, going: str, kept: str) -> None:
         self.service = service
         self.admin = admin
@@ -83,12 +76,10 @@ async def _cut_after(
     monkeypatch: pytest.MonkeyPatch,
     pages: int,
 ) -> Writes:
-    """The press, then a run that stops once `pages` pages have landed."""
     await merge_paged.begin_people(
         database, losing=[pair.going], keeping=pair.kept, actor=pair.actor
     )
     writes = Writes(database, monkeypatch)
-    # The first write says whose Hidden held the one going.
     writes.fail_at = pages + 2
     with pytest.raises(RuntimeError):
         await merge_paged.carry_out(database, access, PERSON, pair.kept, moved=_moved)
@@ -105,14 +96,11 @@ async def test_a_file_names_the_one_kept_whether_its_page_has_landed_or_not(
 
     await _cut_after(temp_db, access, pair, monkeypatch, pages=1)
 
-    # One page landed: some files are still the one going's, and none says so.
     left = await temp_db.fetch_all(_ROWS_ON, (pair.going,))
     assert 0 < len(left) < FILES
     for one in files:
         named = [person.id for person in await pair.service.people_of(admin, one)]
         assert named == [pair.kept]
-    # A pass put the one going on the last file, so the one kept reads as put there by it; on
-    # the first file somebody put the one kept there by hand, and that stands.
     assert files[-1] in {str(row["asset_id"]) for row in left}
     last = await pair.service.automatic_on(files[-1])
     assert {who: one.source for who, one in last.items()} == {pair.kept: "filename"}
@@ -160,7 +148,6 @@ async def test_the_grants_of_the_one_going_are_forgotten_once_its_files_have_mov
         temp_db, losing=[pair.going], keeping=pair.kept, actor=pair.actor
     )
 
-    # The press is its one short write: a grant costs by the files it reaches, so it waits.
     assert writes.opened == 1
     assert await count_of(temp_db, _GRANTS_ON, (pair.going,)) == 1
     writes.opened = 0
@@ -176,7 +163,6 @@ async def test_the_grants_of_the_one_going_are_forgotten_once_its_files_have_mov
 
 
 async def _two_sites(database: Database) -> tuple[str, str, str, list[str]]:
-    """A Site shared with a guest, three files under its one username, and the Site kept."""
     guest = await create_user(database, Role.GUEST)
     going, kept, username = new_id(), new_id(), new_id()
     files = await some_files(database, 3)
@@ -206,7 +192,6 @@ async def test_a_site_going_is_read_as_the_one_kept_and_its_grants_go_with_the_t
 
     assert writes.opened == 1
     assert await count_of(temp_db, _GRANTS_ON, (going,)) == 1
-    # Nothing has moved yet, and the file already reads as filed under the Site kept.
     filed = await PeopleService(temp_db, access).filings_of(files[0])
     assert [(one.site_id, one.site_name, one.username_id) for one in filed] == [
         (kept, "betasite", username)
@@ -244,6 +229,5 @@ async def test_a_survivor_removed_part_way_leaves_the_one_going_its_grants(
 
     assert await merge_paged.carry_out(temp_db, access, PERSON, pair.kept, moved=_moved) == 0
 
-    # The merge did not happen, so the one going is as it was, shared as it was.
     assert await count_of(temp_db, _PEOPLE, (pair.going,)) == 1
     assert await count_of(temp_db, _GRANTS_ON, (pair.going,)) == 1

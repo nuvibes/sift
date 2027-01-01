@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Stash import files its rows under its own word, never a stash-box's, so nothing that takes
-back what a box filed (a refusal, a re-ask, the update's repairs) can reach them."""
 
 from __future__ import annotations
 
@@ -38,7 +36,6 @@ async def test_the_import_s_writer_files_under_its_own_word_and_the_box_s_under_
 
 
 def test_writers_with_no_file_writer_among_them_are_handed_back_as_they_are() -> None:
-    """An import with nothing to file a file by changes nothing about how rows are filed."""
     enricher = Enricher()
     assert filing_as(enricher, VIA_STASH_LIBRARY) is enricher
 

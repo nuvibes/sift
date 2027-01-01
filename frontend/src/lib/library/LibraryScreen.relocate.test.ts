@@ -1,4 +1,3 @@
-/* Change location from one library folder's menu acts on that folder alone. */
 import { expect, it } from 'vitest';
 
 import source from './LibraryScreen.svelte?raw';

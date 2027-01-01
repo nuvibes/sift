@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the tag and rating endpoints accept and send back."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ MAX_TAG_NAME = 64
 MAX_TAG_DESCRIPTION = 2000
 MAX_TAG_ALIASES = 50
 
-#: Bounds on one bulk call: an unbounded list would make one request hold the whole library.
 MAX_BULK_ASSETS = 500
 
 MAX_BULK_TAGS = 50
@@ -30,7 +28,6 @@ class CoverWrite(Wire):
 
     asset_id: str | None = None
     at_ms: int | None = Field(default=None, ge=0)
-    #: Only the upload that is already the cover, to reframe it; never beside `asset_id`.
     upload_id: str | None = None
     frame: CoverFrame | None = None
 
@@ -43,7 +40,6 @@ class TagView(Wire):
     asset_count: int = 0
     size_bytes: int | None = None
     o_count: int = 0
-    #: Absent alike for no cover and an unseen one, so a hidden file is not given away.
     cover_asset_id: str | None = None
     cover_upload_id: str | None = None
     cover_at_ms: int | None = None
@@ -51,7 +47,6 @@ class TagView(Wire):
     art: str | None = None
     shared: bool = False
     restricted: bool = False
-    #: Shared, and every guest it is shared with has sign-in turned off.
     guests_off: bool = False
     locked: bool = False
     record: ReaderRecord = None
@@ -85,8 +80,6 @@ class TagWrite(Wire):
     """Creating a tag, or renaming one."""
 
     name: str = Field(min_length=1, max_length=MAX_TAG_NAME)
-    #: Absent leaves a field alone, so a form that knows nothing of the description cannot destroy
-    #: it.
     description: str | None = Field(default=None, max_length=MAX_TAG_DESCRIPTION)
     category: str | None = Field(default=None, max_length=MAX_TAG_NAME)
     aliases: list[str] | None = Field(default=None, max_length=MAX_TAG_ALIASES)
@@ -95,7 +88,6 @@ class TagWrite(Wire):
     @field_validator("name")
     @classmethod
     def _tidy(cls, value: str) -> str:
-        """Trim the name and refuse one that could never be searched for."""
         return clean_name(value, what="a tag's name")
 
 
@@ -105,10 +97,7 @@ class TagAssignment(FilesAsked):
     asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     tag_ids: list[str] = Field(default=[], max_length=MAX_BULK_TAGS)
     add: bool = True
-    #: A typed name to put on the files too: the tag that has it, or a new one.
     new_name: str | None = Field(default=None, max_length=MAX_TAG_NAME)
-    #: What the requests before this one answered, where a press of many files is sent in several:
-    #: these files join the same lines in History, under the same Undo.
     decision_ids: list[str] = Field(default=[], max_length=MAX_BULK_TAGS)
 
     @field_validator("new_name")
@@ -130,17 +119,13 @@ class TagPut(Wire):
 
     id: str
     name: str
-    #: Whether the press created it.
     made: bool
 
 
 class TagsAssigned(FilesAddedStarted):
     """The reply of `TagAssignment`, with what the Undo of tags put on needs."""
 
-    #: One a tag put on, none where no file changed or tags were taken off. A task's are the lines
-    #: it leaves in History, each with its own Undo.
     decision_ids: list[str] = Field(default_factory=list)
-    #: Which tag `new_name` is; None where none was asked for or no file was in reach.
     tag: TagPut | None = None
 
 
@@ -150,7 +135,6 @@ class RatingWrite(Wire):
     rating: int | None = Field(default=None, ge=MIN_RATING, le=MAX_RATING)
 
 
-#: An act, not a new value: a value written back from two tabs would lose a press.
 O_UP = "up"
 O_DOWN = "down"
 O_RESET = "reset"

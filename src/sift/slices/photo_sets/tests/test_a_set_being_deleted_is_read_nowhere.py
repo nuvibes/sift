@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A set whose pictures are being let go, a page per write, is offered nowhere from the first page
-to the last, to an admin or a guest."""
 
 from __future__ import annotations
 
@@ -34,7 +32,7 @@ PAGE = 8
 
 
 class _APage(Exception):
-    """The delete, stopped between two pages."""
+    pass
 
 
 def _pictures(client: TestClient, shoot: Shoot) -> list[str]:
@@ -58,7 +56,6 @@ def _pictures(client: TestClient, shoot: Shoot) -> list[str]:
 
 
 def _one_page(client: TestClient, monkeypatch: pytest.MonkeyPatch, set_id: str, user: str) -> bool:
-    """Take the delete one page on; whether it is still under way."""
     app = client.app
     assert isinstance(app, FastAPI)
 
@@ -84,7 +81,6 @@ def _get(client: TestClient, path: str, **params: object) -> Any:
 
 
 def _answers(client: TestClient, picture: str, set_id: str) -> dict[str, object]:
-    """What the screens say of Photo Sets, by names and numbers."""
     wall = _get(client, "/api/photo-sets")
     on_file = _get(client, "/api/photo-sets", asset=picture)
     offered = _get(client, "/api/search/suggest", field="photo_sets", prefix="")
@@ -112,7 +108,6 @@ def test_every_page_of_a_delete_reads_as_though_the_set_were_gone(
     guest, token, csrf = establish_session(
         db_path(client), role="guest", username="sets-guest-reads", password=PASSWORD
     )
-    # Every picture, so the guest is shown the set until its delete begins.
     for asset in ids:
         share(client, asset, guest)
 

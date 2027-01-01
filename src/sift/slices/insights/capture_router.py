@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pages a User opened, reported by their client, and their own history cleared.
-
-Both routes are a signed-in User's own: a visit is written for whoever reports it and nobody else,
-and a clear clears the history of whoever presses it. There is no id in either that could name
-another User.
-"""
 
 from __future__ import annotations
 
@@ -27,8 +21,6 @@ from sift.slices.insights.capture_models import VisitsKept, VisitsReport
 
 router = APIRouter(tags=["insights"])
 
-#: How many visits one User may have written: a page every four seconds without pause, with a burst
-#: of two whole batches for a client that was away. Each is a row kept until they clear it.
 VISITS_PER_SECOND, VISITS_BURST = 0.25, 2 * MOST_PER_BATCH
 _PACE: Part[Pace] = Part("visits_pace")
 

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Similarity as an order: closest to the words of a Smart Search, or to the file a wall is like.
-
-Two decisions on the route, both with a right answer for every input. What a page is ordered by
-when nothing is named (a Smart Search reads closest to its words first), and whether the words are
-answered by the model (an order of Similarity to a FILE must not send its typed words there).
-"""
 
 from __future__ import annotations
 
@@ -24,8 +18,6 @@ RANKED = (("a", 0.1), ("b", 0.2))
 
 
 def test_a_smart_search_with_no_order_named_reads_closest_to_its_words_first() -> None:
-    """Closest match is the word index's score, which a file only the model named does not have:
-    as the default of a Smart Search it would read newest first."""
     words = AssetFilter(text="a red car", neighbours=RANKED)
 
     assert ordering_for(None, words, by_meaning=True) == SIMILARITY
@@ -51,7 +43,6 @@ def test_nothing_to_compare_with_is_the_ordinary_order() -> None:
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
-    """Whether each request's words were handed to the model, as the route decided it."""
     seen: list[bool] = []
     narrow = FilterCompiler.narrow
 
@@ -66,8 +57,6 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
 def test_similarity_to_a_file_keeps_its_words_a_search_for_the_words(
     client: TestClient, library: Library, asked: list[bool]
 ) -> None:
-    """`meaning=0` beside `sort=similarity` is a wall like a file with words typed on it: the
-    words are found as words, and the closeness is to the file."""
     sign_in(client, "admin")
 
     answer = client.get(

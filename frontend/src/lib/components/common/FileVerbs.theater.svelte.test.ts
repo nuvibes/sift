@@ -1,7 +1,3 @@
-/*
- * Open in Theater over picked files: the picks go to the wall in the order picked, carried in memory,
- * never in the address; pictures go with the rest and only a locked tile stays out.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

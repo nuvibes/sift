@@ -1,4 +1,3 @@
-/* A chooser as a phone's sheet, under the bar, and narrowed to nothing. */
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -30,7 +29,6 @@ let drawn: Record<string, unknown> | null = null;
 let props: Given;
 
 beforeEach(() => {
-	/* jsdom has no pointer capture, and the primitive releases it on the way down. */
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, {

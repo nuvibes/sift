@@ -1,20 +1,3 @@
-/*
- * What a file's own name said about where it came from, as the workbench draws it.
- *
- * Three things are held:
- *
- * - "See these files" goes to the person behind the username, or where nobody is, to the Files wall
- *   filtered with `?username=` (the set the pass filed these under, as a parameter), never a typed
- *   query that fills the search box with chips.
- * - A single file opens the popout over this screen; a bare anchor would run the `/asset/[id]`
- *   route, which tears the screen behind it down and leaves the panel with nothing underneath.
- * - A card's file list arrives folded with an expand control: the server sends up to two dozen rows
- *   per username and a page holds a dozen cards.
- *
- * Each is asserted as what somebody sees (an address, a prevented click, a row count) rather than
- * as the function producing it, because the markup can be wrong while the data behind it is right.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -43,7 +26,6 @@ vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.shown } }));
 import FilenamesPanel from './FilenamesPanel.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
-/** One file under a card, named the way a downloader names one. */
 function file(at: number): Record<string, unknown> {
 	return {
 		asset_id: `asset-${at}`,
@@ -58,7 +40,6 @@ function group(howMany: number, over: Record<string, unknown> = {}): Record<stri
 		username_id: 'a-1',
 		username: 'esmewrenfield',
 		site: 'SomeSite',
-		// The wire always carries it; null is a username nobody has said who is behind.
 		person_id: null,
 		files: howMany,
 		shown: Array.from({ length: howMany }, (_one, at) => file(at)),
@@ -90,7 +71,6 @@ async function draw(): Promise<void> {
 	flushSync();
 }
 
-/** A button of the card, by the words on it. */
 function press(words: string): void {
 	[...host.querySelectorAll<HTMLButtonElement>('button')]
 		.find((one) => one.textContent?.includes(words))
@@ -98,12 +78,10 @@ function press(words: string): void {
 	flushSync();
 }
 
-/** The row's fold control: its disclosure arrow, not the chevron beside Open. */
 function toggle(): HTMLButtonElement | null {
 	return host.querySelector<HTMLButtonElement>('.disclose button[aria-expanded]');
 }
 
-/* An answer behind the chevron beside Open: the menu opens on POINTERDOWN, its rows portalled. */
 async function answer(words: string): Promise<void> {
 	host
 		.querySelector('.split .trail button')
@@ -119,18 +97,11 @@ async function answer(words: string): Promise<void> {
 	for (let turn = 0; turn < 4; turn += 1) await tick();
 }
 
-/** The filename rows that are actually on screen. */
 function rows(): string[] {
 	return [...host.querySelectorAll('a.file')].map((one) => one.textContent?.trim() ?? '');
 }
 
 it("sends the way in to the username's own files rather than to a typed query", async () => {
-	/*
-	 * `/browse?q=...` is what fills the search box with chips, and it is also the wrong set:
-	 * `file_name:` matches text, so it catches another username whose files carry the same word and
-	 * misses a file of this one that has since been renamed. `?username=` is the filed set, as a
-	 * parameter.
-	 */
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 
 	await draw();
@@ -142,8 +113,6 @@ it("sends the way in to the username's own files rather than to a typed query", 
 });
 
 it('sends the way in to the person when somebody is behind the username', async () => {
-	// Every file under the username already counts under them, and their page is where the username
-	// is drawn: under the Site's card on their Sites tab.
 	mocks.filings.mockResolvedValue({
 		groups: [group(2, { person_id: 'p-9' })],
 		total: 1,
@@ -158,7 +127,6 @@ it('sends the way in to the person when somebody is behind the username', async 
 });
 
 it('makes the username itself a link to the same place, with the site beside it', async () => {
-	// One address for the two, so they cannot drift.
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 
 	await draw();
@@ -170,9 +138,6 @@ it('makes the username itself a link to the same place, with the site beside it'
 });
 
 it('opens a file where it stands instead of running the asset route', async () => {
-	/* The anchor keeps its address (middle-click and "copy link address" still work) and only a
-	   plain left click is taken. Without the handler the route runs, the wall behind is rebuilt and
-	   closing the panel lands on the library. */
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 
 	await draw();
@@ -187,7 +152,6 @@ it('opens a file where it stands instead of running the asset route', async () =
 });
 
 it('folds a long list away, and opens it when asked', async () => {
-	// Every row arrives as a still, a username, a count and the way in, at a row's height.
 	mocks.filings.mockResolvedValue({ groups: [group(6)], total: 1, offset: 0 });
 
 	await draw();
@@ -201,17 +165,12 @@ it('folds a long list away, and opens it when asked', async () => {
 	expect(rows()).toHaveLength(6);
 	expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
 
-	/* Shutting it is asserted on the CONTROL and not on the rows, and that is not a weaker check: the
-	   block leaves on the app's disclosure transition, so the rows are still in the document while it
-	   plays and a row count read here would be reading the outro. What a person is told is the state,
-	   and the state is what the next press acts on. */
 	toggle()?.click();
 	flushSync();
 	expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('arrives folded however short the list, one press from its files', async () => {
-	// A row is a row's height whatever its group holds; the files are one press further.
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 
 	await draw();
@@ -223,8 +182,6 @@ it('arrives folded however short the list, one press from its files', async () =
 });
 
 it('answers a row Yes by opening it, and No by taking the whole username back as one decision', async () => {
-	/* Yes is Open: a filing already made needs no yes. No is behind the chevron, and its one
-	   decision's Undo rides on the toast. */
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 	mocks.takeBack.mockResolvedValue({ files: 2, decision_id: 'decision-all' });
 
@@ -259,12 +216,6 @@ it('says so when a No finds nothing left to undo', async () => {
 });
 
 it('says the username is on the Site, in the words History uses', async () => {
-	/*
-	 * The sentence everywhere else in Sift is "<username> on <Site>" (see `lib/library/filings.ts`), and
-	 * the card's title says the same, not "quillmoss Instagram". Asserted on the text rather than
-	 * the function that builds it, because the function can be right while the markup drops a
-	 * space.
-	 */
 	mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });
 
 	await draw();
@@ -274,8 +225,6 @@ it('says the username is on the Site, in the words History uses', async () => {
 });
 
 it('stands a row with no still in the same columns as every other row', async () => {
-	/* A username the page has no file of to draw (its files unreachable) keeps its still's cell
-	   empty, so its count and its answers stand where the next row's do. */
 	mocks.filings.mockResolvedValue({
 		groups: [group(2), group(0, { username_id: 'a-2', username: 'orlafennimore', files: 9 })],
 		total: 2,
@@ -300,9 +249,6 @@ it('stands a row with no still in the same columns as every other row', async ()
 });
 
 it('stands the count and the answers under the name at a phone width, so the name keeps the row', async () => {
-	/* At 393 wide the four desktop tracks would leave the username 8 px, one letter per line,
-	   and Open would run off the right edge. On a phone the row is the still and the
-	   name, with the count and the answers on a line under the name. */
 	phoneWidth.yes = true;
 	try {
 		mocks.filings.mockResolvedValue({ groups: [group(2)], total: 1, offset: 0 });

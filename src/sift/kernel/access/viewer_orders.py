@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The keys a wall of files is sorted by, kept per viewer who is not an admin.
-
-A row per stored verdict of such a viewer, carrying the file's keys, and an index per order led by
-the viewer: a sorted page or a place on it walks that viewer's rows alone, so its cost follows what
-they may see and no other file. An admin holds no row and reads the library's own indexes. Kept by
-triggers on the verdict, the file, its last edit and the users, in the write that changes any of
-them; checked at every start after the verdict's own check.
-"""
 
 from __future__ import annotations
 
@@ -22,8 +14,6 @@ VERSION = 3
 
 TABLE = "viewer_order_keys"
 
-# No reference to the file: the verdict's row goes first and takes this one with it, and a
-# reference with no index led by the file would scan every row here for each file removed.
 _CREATE = """
 CREATE TABLE IF NOT EXISTS viewer_order_keys (
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -37,7 +27,6 @@ CREATE TABLE IF NOT EXISTS viewer_order_keys (
 ) WITHOUT ROWID
 """
 
-#: The index each order walks, by the key it leads with after the viewer.
 INDEXES: dict[str, str] = {
     "added_at": "ix_viewer_order_added",
     "name": "ix_viewer_order_name",
@@ -46,13 +35,9 @@ INDEXES: dict[str, str] = {
     "edited_at": "ix_viewer_order_edited",
 }
 
-#: How many of an id's last characters spread it over the shuffle, and the letters an id is made of.
 SPREAD_LETTERS = 5
 LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-#: A file's place among `32 ** SPREAD_LETTERS`, from its id's last characters, the last leading:
-#: files imported together differ there first, so they fall far apart. A letter not in `LETTERS`
-#: counts as the last of them.
 SPREAD = "|".join(
     f"((instr('{LETTERS}',substr(asset_id,-{n},1))-1&31)<<{5 * (SPREAD_LETTERS - n)})"
     for n in range(1, SPREAD_LETTERS + 1)
@@ -67,21 +52,18 @@ _CREATE_INDEXES = (
     " ON viewer_order_keys(user_id, duration_ms, asset_id)",
     "CREATE INDEX IF NOT EXISTS ix_viewer_order_size"
     " ON viewer_order_keys(user_id, size_bytes, asset_id)",
-    # Sparse, as the moments are: the Edited order walks the edited files and no others.
     "CREATE INDEX IF NOT EXISTS ix_viewer_order_edited"
     " ON viewer_order_keys(user_id, edited_at, added_at, asset_id) WHERE edited_at IS NOT NULL",
     f"CREATE INDEX IF NOT EXISTS {SHUFFLED_INDEX}"
     f" ON viewer_order_keys(user_id, ({SPREAD}), asset_id)",
 )
 
-#: A file's keys as the library's own orders read them (`asset_orders._ORDER_TAILS`).
 _KEYS = (
     "a.added_at, COALESCE(a.filename_sort, a.original_filename), a.duration_ms, a.size_bytes,"
     " (SELECT e.edited_at FROM asset_edits e WHERE e.asset_id = a.id)"
 )
 _COLUMNS = "user_id, asset_id, added_at, name, duration_ms, size_bytes, edited_at"
 
-#: The rows owed: one per verdict of a viewer who is not an admin.
 _EXPECTED = (
     f"SELECT v.user_id, v.asset_id, {_KEYS}"  # noqa: S608
     " FROM users u CROSS JOIN viewer_assets v ON v.user_id = u.id"
@@ -91,11 +73,9 @@ _FILL = f"INSERT INTO viewer_order_keys ({_COLUMNS}) {_EXPECTED}"
 _CLEAR = "DELETE FROM viewer_order_keys"
 
 _NOT_AN_ADMIN = "(SELECT u.role FROM users u WHERE u.id = {}) <> 'admin'"
-#: Every viewer's row for one file: a seek per viewer who is not an admin, shown the file or not.
 _ROWS_OF_FILE = "asset_id = {} AND user_id IN (SELECT u.id FROM users u WHERE u.role <> 'admin')"
 _SET_EDITED = "UPDATE viewer_order_keys SET edited_at = {} WHERE " + _ROWS_OF_FILE + ";"  # noqa: S608
 
-#: Name, table and text of each trigger.
 TRIGGERS: tuple[tuple[str, str, str], ...] = (
     (
         "viewer_orders_shown",
@@ -108,7 +88,6 @@ TRIGGERS: tuple[tuple[str, str, str], ...] = (
     (
         "viewer_orders_unshown",
         "viewer_assets",
-        # One the write listed is left for the pages.
         f"AFTER DELETE ON viewer_assets WHEN NOT {viewer_leftover.listed('OLD')}"  # noqa: S608
         " BEGIN DELETE FROM viewer_order_keys"
         " WHERE asset_id = OLD.asset_id AND user_id = OLD.user_id; END",
@@ -138,7 +117,6 @@ TRIGGERS: tuple[tuple[str, str, str], ...] = (
         "viewer_orders_edited_again",
         "asset_edits",
         "AFTER UPDATE ON asset_edits BEGIN "
-        # A moment moved to another file leaves the one it was on unedited.
         + _SET_EDITED.format("NULL", "OLD.asset_id AND OLD.asset_id <> NEW.asset_id")
         + " "
         + _SET_EDITED.format("NEW.edited_at", "NEW.asset_id")
@@ -172,8 +150,6 @@ _INDEXES_PRESENT = (
     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND tbl_name = 'viewer_order_keys'"
     " AND name LIKE 'ix_viewer_order_%'"
 )
-#: Viewers whose rows, but the ones left for the pages, are not as many as their verdicts, an admin
-#: owed none.
 _ROWS_OWED = (
     "SELECT COUNT(*) FROM users u WHERE"  # noqa: S608
     " (SELECT COUNT(*) FROM viewer_order_keys k WHERE k.user_id = u.id)"
@@ -185,7 +161,6 @@ _ROWS_OWED = (
     " ELSE (SELECT COUNT(*) FROM viewer_assets v WHERE v.user_id = u.id) END"
 )
 _ROW = f"SELECT {_COLUMNS} FROM viewer_order_keys"  # noqa: S608
-#: Every difference between the rows held and the rows written from the facts, a row each.
 _DIFFERENCES = (
     "SELECT 'missing' AS what, * FROM ("  # noqa: S608
     + _EXPECTED
@@ -215,7 +190,6 @@ async def _count(connection: Connection, statement: str) -> int:
 async def _write_triggers(connection: Connection) -> None:
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT)
     for row in rows:
-        # A name read from the schema under this module's own prefix; no value reaches the text.
         # nosemgrep: sift-no-string-built-sql
         await connection.execute('DROP TRIGGER IF EXISTS "' + str(row[0]).replace('"', '""') + '"')
     for name, _table, body in TRIGGERS:
@@ -223,10 +197,9 @@ async def _write_triggers(connection: Connection) -> None:
 
 
 async def rebuild(connection: Connection) -> int:
-    """Every row written whole from the verdict and the files; returns how many."""
     await connection.execute(_CREATE)
     await connection.execute(_CLEAR)
-    await connection.execute(_FILL)  # nosemgrep: sift-no-string-built-sql (module constants)
+    await connection.execute(_FILL)  # nosemgrep: sift-no-string-built-sql
     for index in _CREATE_INDEXES:
         await connection.execute(index)
     await _write_triggers(connection)
@@ -234,8 +207,7 @@ async def rebuild(connection: Connection) -> int:
 
 
 async def differences(connection: Connection) -> list[tuple[object, ...]]:
-    """Every row the keys lack or should not hold, keys and all."""
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     return [tuple(row) for row in await connection.execute_fetchall(_DIFFERENCES)]
 
 
@@ -244,7 +216,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         rows = await rebuild(connection)
         log.info("viewer_orders.built", rows=rows)
     if 0 < on_disk < 2:
-        # The same keys kept by other triggers: no row is written again.
         await _write_triggers(connection)
     if 0 < on_disk < 3:
         for index in _CREATE_INDEXES:
@@ -252,7 +223,6 @@ async def initialize(connection: Connection, on_disk: int) -> None:
 
 
 async def _out_of_step(connection: Connection) -> str:
-    """Why the keys cannot be trusted as they stand, or nothing."""
     present = {
         str(row[0]): _body_of(str(row[1]))
         for row in await connection.execute_fetchall(_TRIGGERS_PRESENT)
@@ -268,8 +238,6 @@ async def _out_of_step(connection: Connection) -> str:
 
 
 async def keep_true(connection: Connection) -> None:
-    """Every start: the triggers and indexes are this build's and each viewer who is not an admin
-    holds a row per verdict, or every row is written again."""
     for needed in ("viewer_assets", "asset_edits", TABLE):
         if not await table_exists(connection, needed):
             return

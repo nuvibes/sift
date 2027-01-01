@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The watermark endpoints; everything that spends anything is admin-only and names no asset."""
 
 from __future__ import annotations
 
@@ -36,8 +35,6 @@ def _off() -> HTTPException:
 
 
 async def _reading(queue: JobQueue) -> int:
-    """Identify's tasks outstanding, by family: a file arriving is read for its watermarks by the
-    one task that also scans its faces, never by a `watermark_read` of its own."""
     unfinished = await queue.unfinished_by_type()
     return sum(
         count for job_type, count in unfinished.items() if family_of(job_type) is Family.IDENTIFY

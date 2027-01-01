@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a recap sends, and what it keeps: the recipe holds wholes, so it never leaves the server."""
 
 from __future__ import annotations
 
@@ -63,7 +62,6 @@ class RecapCard(Wire):
     id: str
     kind: CardKind
     statement: list[HistoryPiece]
-    #: Empty on a card with no voice (an achievement), which leads with its statement.
     headline: list[HistoryPiece] = Field(default_factory=list)
     context: list[HistoryPiece] = Field(default_factory=list)
     figure: Figure | None = None
@@ -72,11 +70,8 @@ class RecapCard(Wire):
     chart: Chart | None = None
     calendar: Calendar | None = None
     figures: list[Figure] = Field(default_factory=list)
-    #: Empty on a `hidden` card, which says nothing about what it would have named.
     hidden_things: list[str] = Field(default_factory=list)
-    #: A locked tile, placeholder mode only; in Show nothing mode the card is absent.
     hidden: bool = False
-    #: OKLCH degrees of the period's most-viewed file; None for a grey or unshown one.
     accent_hue: int | None = None
     wall: Wall | None = None
 
@@ -85,10 +80,8 @@ class RecapHead(Wire):
     """A recap as a list names it."""
 
     id: str
-    #: 'day:YYYY-MM-DD' | 'week:2026-W39' | 'month:2026-09' | 'year:2026' | 'achievement:<name>'
     period: str
     title: str
-    #: Weeks all titled "Your week" are told apart by this alone.
     span: str = ""
     made_at: int
     seen_at: int | None = None
@@ -106,7 +99,6 @@ class Recap(Wire):
     made_at: int
     cards: list[RecapCard]
     first_day: str = ""
-    #: Null in Show nothing mode above all: only placeholder mode says something is hidden.
     hidden_line: str | None = None
 
 
@@ -118,18 +110,12 @@ class RecapList(Wire):
 
 
 class NamedThing(Wire):
-    """A thing a card names, as it was called when the card was built."""
-
-    #: One of History's link kinds: person, site.
     kind: str
     id: str
     name: str
 
 
 class Recipe(Wire):
-    """What a card was built from: the figures are frozen, the words said again when drawn."""
-
-    #: Whole figures; the hidden part is worked out when the recap is drawn.
     sources: dict[str, int] = Field(default_factory=dict)
     named: list[NamedThing] = Field(default_factory=list)
     compares: bool = False
@@ -137,14 +123,9 @@ class Recipe(Wire):
 
 
 class KeptRecipe(Wire):
-    """What a frozen card is drawn from, without what it said when it was made."""
-
     kind: CardKind
     recipe: Recipe | None = None
 
 
 class KeptCard(RecapCard, KeptRecipe):
-    """A card as frozen in `recaps.body`. `hidden_things` here is every id the card names."""
-
-    #: The file `accent_hue` was read from: a reader who may not be shown it is not given its hue.
     accent_of: str | None = None

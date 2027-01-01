@@ -1,5 +1,3 @@
-/* Files handed to the Theater in order: which cell takes which, and which a cell leaves out. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

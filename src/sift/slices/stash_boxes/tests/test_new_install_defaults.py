@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What stash-box enrichment starts as on a new install, once somebody turns it on."""
 
 from __future__ import annotations
 

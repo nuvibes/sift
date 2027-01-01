@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Asking AcoustID again about the files it did not know, and the artists an answer credits.
-
-The claims worth breaking the build over: a press of Ask again takes only the files AcoustID did
-not know and last asked more than `ASK_AGAIN_AFTER_DAYS` ago, counted before it starts, while one
-file's own Ask again takes it at any age; a file asked again keeps its earlier answer until the new
-one lands; an answer credits its artists, in AcoustID's order, on the song that is its recording
-where that song credits nobody yet; and the one-time step credits every answer already kept, once,
-with one History line.
-"""
 
 from __future__ import annotations
 
@@ -46,13 +37,11 @@ from sift.slices.music.tests.test_lookup import (
 
 pytestmark = [pytest.mark.integration]
 
-#: The moment these tests stand at, and a day.
 _NOW = 1_800_000_000
 _DAY = 86_400
 
 
 async def _not_known(names: NameStore, asset_id: str, *, days_ago: int) -> None:
-    """AcoustID answered this file with nothing it knew, so many days before now."""
     await names.keep_lookup(asset_id, LookupKept(status="nothing", lengths_sent=(187,)))
     await names.database.execute(
         "UPDATE music_lookups SET looked_up_at = ? WHERE asset_id = ?",
@@ -95,13 +84,10 @@ async def test_ask_again_takes_only_the_unknown_files_asked_long_enough_ago(
         with pytest.raises(LookupNotReady):
             await off.start_again(requested_by="u-1")
         assert (await off.plan_again()).files == 0
-        # Said beside the press whatever its age, and while the lookup is off.
         assert await off.not_known() == 2
         starter = LookupStarter(
             names, _Settings({LOOKUP_KEY: True}), enqueue=enqueue, clock=lambda: _NOW
         )
-        # Counted before anything starts: the file not known a month ago, never the one not known
-        # yesterday or the one AcoustID named.
         assert (await starter.plan_again()).files == 1
         assert await starter.start_again(requested_by="u-1") == ("walk", 1)
         [(job_type, payload, options)] = queued
@@ -116,7 +102,6 @@ async def test_ask_again_takes_only_the_unknown_files_asked_long_enough_ago(
         assert [(kind, child) for kind, child, _ in walk.children] == [
             ("music_lookup", {"asset_id": "pmv", "again": True})
         ]
-        # One file's own Ask again takes it at any age, and only a file AcoustID did not know.
         queued.clear()
         assert await starter.start_for_files(
             ["fresh", "named"], requested_by="u-1", again=True
@@ -125,9 +110,7 @@ async def test_ask_again_takes_only_the_unknown_files_asked_long_enough_ago(
             ["fresh"],
         )
         assert queued[0][1] == {"files": ["fresh"], "again": True}
-        # The lookup's own press never asks again.
         assert await starter.owed() == 0
-        # Asked again lately: nothing is waiting, and the press queues nothing.
         await _not_known(names, "pmv", days_ago=0)
         queued.clear()
         assert await starter.start_again(requested_by="u-1") == (None, 0)
@@ -140,9 +123,6 @@ async def test_ask_again_takes_only_the_unknown_files_asked_long_enough_ago(
 async def test_a_file_kept_local_since_it_was_not_known_is_never_asked_again(
     tmp_path: Path,
 ) -> None:
-    """Kept local means nothing about the file leaves this device: a file AcoustID did not know
-    long ago and that is kept local now is not counted by Ask again or in the "didn't know" line,
-    and a press queues nothing."""
     names = NameStore(await _library(tmp_path))
     queued: list[str] = []
 
@@ -170,8 +150,6 @@ async def test_a_file_kept_local_since_it_was_not_known_is_never_asked_again(
 
 @pytest.mark.asyncio
 async def test_a_file_named_while_its_ask_again_waited_is_not_asked(tmp_path: Path) -> None:
-    """Somebody names the song on a file while its Ask again is queued: when the lookup runs, the
-    file carries a song, and AcoustID is asked nothing about it."""
     database = await _library(tmp_path)
     names = NameStore(database)
     try:
@@ -197,12 +175,10 @@ async def test_a_file_asked_again_keeps_its_answer_until_the_new_one_lands(
     names = NameStore(database)
     try:
         await _not_known(names, "pmv", days_ago=40)
-        # Not asked again by a lookup that is not marked so: an answer stands.
         silent = _AcoustID({})
         task, _spread = await _task(database, silent, {LOOKUP_KEY: True})
         await task.run(_context())
         assert silent.asked == []
-        # Asked again, AcoustID still does not know it: the answer is kept anew, still nothing.
         context = _context()
         context.payload["again"] = True
         await task.run(context)
@@ -210,7 +186,6 @@ async def test_a_file_asked_again_keeps_its_answer_until_the_new_one_lands(
         assert kept is not None and kept.status == "nothing" and len(silent.asked) == 3
         row = await database.fetch_one("SELECT looked_up_at FROM music_lookups")
         assert row is not None and int(row["looked_up_at"]) != _NOW - 40 * _DAY
-        # Asked again and known now: the song is named on the file, its artists credited.
         recording = Recording(
             "rec-1", "Blue", "Marla Quist, Odo Venn", artist_names=("Marla Quist", "Odo Venn")
         )
@@ -235,8 +210,6 @@ async def test_a_file_asked_again_keeps_its_answer_until_the_new_one_lands(
 async def test_a_library_from_before_the_names_moved_onto_the_songs_drops_their_old_record(
     tmp_path: Path,
 ) -> None:
-    """The record of where a file's name came from lives on the songs now, so the old table goes
-    on the next boot of an older library, and a replay of the step finds nothing to drop."""
     database = await _library(tmp_path)
     try:
         await database.execute("CREATE TABLE music_names (asset_id TEXT PRIMARY KEY)")

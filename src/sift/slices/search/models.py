@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the search endpoints send back; results come from the grid's own address and page shape."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ class SuggestionOut(Wire):
     count: int | None = None
     field: str | None = None
     opens: str | None = None
-    #: Which thing this is: a name is not an identity, and looking it up again could disagree.
     id: str | None = None
     art: str | None = None
     cover_asset_id: str | None = None
@@ -46,7 +44,6 @@ class Suggestions(Wire):
     recent: list[RecentOut] = Field(default=[])
     replace_from: int | None = None
     matched_from: int | None = None
-    #: The query these were computed for, so a stale row cannot delete what was typed since.
     for_query: str = ""
 
 
@@ -103,7 +100,6 @@ class SavedSearchOut(Wire):
     query: str
     kind: str = "asset"
     named: list[KeptNameOut] = Field(default_factory=list)
-    #: The wall that opens with it, applied on arrival.
     opens_wall: str | None = None
 
 

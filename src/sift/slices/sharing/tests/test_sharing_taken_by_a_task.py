@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press that takes many files from a guest answers with the task that takes them, and one that
-takes a few is over when it answers. Every press that can, over HTTP."""
 
 from __future__ import annotations
 
@@ -38,7 +36,6 @@ FILES = visibility_deferred.DEFER_FROM + 100
 
 @pytest.fixture
 def many(client: TestClient, library: Library) -> Library:
-    """The library with enough files in its folder for a press on it to be a large one."""
     seeded: list[tuple[str, tuple[object, ...]]] = []
     for at in range(FILES):
         one, name = new_id(), f"clip{at:05}.mp4"
@@ -65,7 +62,6 @@ def _task(client: TestClient, job_id: str) -> dict[str, Any]:
 
 
 def _settled(client: TestClient, guest: str) -> tuple[int, list[Any]]:
-    """The files the guest is shown once nothing is owed, and how they stand against the facts."""
 
     async def read() -> tuple[int, list[Any]]:
         database = Database(db_path(client), readers=1)
@@ -156,7 +152,6 @@ def test_a_large_thing_taken_from_a_group_answers_with_its_task(
     left = ("Stop sharing with guest sharing-guest", "Stopped sharing with guest sharing-guest.")
     _taken(client, guest, answer["job_id"], *left)
 
-    # In a group that keeps the folder from them, a share of their own shows none of it.
     _press(client, "PUT", f"{GROUPS}/grants", {**given, "effect": "restrict"})
     _shared(client, guest, alone)
     answer = _press(client, "PUT", member, {"user_ids": [guest]})
@@ -170,7 +165,6 @@ def test_a_large_thing_taken_from_a_group_answers_with_its_task(
     _taken(client, guest, answer["job_id"], *kept)
 
     assert _press(client, "POST", "/api/sharing/revoke", alone)["job_id"] is not None
-    # Shared again while those files may still be going: a press that gives has no task.
     shared()
     gone = _press(client, "DELETE", f"{GROUPS}/{group}")
     _taken(
@@ -203,7 +197,6 @@ async def test_a_press_leaves_its_files_and_the_task_tells_the_guest_once_they_a
         with left_to_a_task() as left:
             await _alone(taking)
         assert left.users == {taking.guest.id}
-        # Answered on its grant alone: the files are still to go, and none of them comes back.
         assert await taking.rows() == whole
         assert await taking.service.grants_on(ObjectType.ROOT, taking.root) == []
         socket = bus.subscribe(taking.guest.id)
@@ -212,7 +205,6 @@ async def test_a_press_leaves_its_files_and_the_task_tells_the_guest_once_they_a
 
         assert await taking.rows() == taking.kept and await taking.wrong() == set()
         assert set(socket.take(as_admin=False).about) == {About.LIBRARY, About.TAKEN}
-        # Taken by the background pages before the task began: the guest hears of the end from it.
         await finish_taking(taking.database, left.users)
         assert set(socket.take(as_admin=False).about) == {About.LIBRARY, About.TAKEN}
     finally:

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No SQL reads a User's own words or sort keys but beside the rows of the files they are shown.
-
-A file taken from a User leaves both for a page after the write (`viewer_leftover`), so a read of
-either alone could find, count or place a file that is no longer theirs. The texts are read as
-`test_kept_counts_are_read_in_one_place` reads them, one spliced together put together first.
-"""
 
 from __future__ import annotations
 
@@ -28,28 +22,22 @@ from tests.gates.test_kept_counts_are_read_in_one_place import (
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
-#: The modules that keep the two tables: they write them, clear them and check them.
 KEEPERS = {
     "kernel/access/viewer_leftover.py": "what a take leaves, cleared a page at a time",
     "kernel/access/viewer_orders.py": "the sort keys",
     "kernel/access/viewer_words.py": "the words, and the one read of them, `matches`",
 }
 
-#: The statements that read either table, each driven by or joined to the User's rows.
 READERS = {
     "kernel/access/repository/assets.py": "a page of a wall, in one of the User's own orders",
     "kernel/access/repository/read_their_shuffles.py": "the front of a shuffle, off its own index",
 }
 
-#: What other modules take from the keepers: the read of the words with its join, a User's slot, the
-#: stamp that says the words changed, the names of the sort keys' indexes, and how a shuffle's key
-#: is spread. No text of a row.
 TAKEN = {"INDEXES", "SLOT_OF", "SPREAD", "STANDS_ON", "matches"}
 
 _ORDERS = re.compile(r"\bviewer_order_keys\b")
 _WORDS = re.compile(r"\bviewer_words_(?:\d+|\0|step_\w+)?")
 _THEIR_ROWS = re.compile(r"JOIN viewer_assets v ON v\.asset_id = a\.id AND v\.user_id = :viewer")
-#: How a search asks for the rows: of nothing while no file is waiting for its words to go.
 _WHILE_ANY_IS_LEFT = (
     "WHERE (NOT EXISTS (SELECT 1 FROM viewer_leftover LIMIT 1)"
     " OR EXISTS (SELECT 1 FROM viewer_assets v WHERE v.asset_id = w.asset_id AND v.user_id = "
@@ -63,7 +51,6 @@ def _names_one(text: str) -> bool:
 
 
 def named_in(source: str) -> Iterator[tuple[int, str]]:
-    """Each text of a module naming either table, with its line."""
     tree = ast.parse(source)
     constants, within = _constants(tree), _docstrings(tree)
     for node in ast.walk(tree):
@@ -130,7 +117,6 @@ def test_nothing_else_of_the_keepers_is_taken_by_another_module() -> None:
         and not name.startswith("testing/")
         for taken in _TAKES.findall(path.read_text(encoding="utf-8"))
         if taken not in TAKEN
-        # Making and checking the tables, a write's part and no answer to anybody.
         and taken not in {"rebuild", "differences", "keep_true", "initialize", "VERSION"}
     }
     assert not guilty, f"a text of the words or the sort keys read somewhere new: {guilty}"

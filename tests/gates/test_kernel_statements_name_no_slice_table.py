@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A kernel statement names no table a slice creates, past the pairs recorded today.
-
-The kernel is installed without any one slice, so a kernel statement over a slice's table fails
-on a database that slice never set up. The pairs that exist are in
-`data/kernel_slice_tables.json` and may only go: a new pair fails, and a pair that is gone fails
-until it is taken off the list:
-
-    python -m tests.gates.test_kernel_statements_name_no_slice_table --record
-"""
 
 from __future__ import annotations
 
@@ -43,7 +34,6 @@ def _sources(folder: Path) -> list[Path]:
 
 
 def _texts(path: Path) -> list[str]:
-    """Every string a file holds, but for its docstrings."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     said = {
         id(node.value)
@@ -67,12 +57,10 @@ def _created(folder: Path) -> set[str]:
 
 
 def slice_tables() -> set[str]:
-    """The tables only a slice creates."""
     return _created(SOURCE / "slices") - _created(SOURCE / "kernel")
 
 
 def pairs(kernel: Path = SOURCE / "kernel", tables: set[str] | None = None) -> dict[str, list[str]]:
-    """Per kernel file, the slice tables its statements name."""
     wanted = slice_tables() if tables is None else tables
     named = re.compile(r"\b(" + "|".join(sorted(map(re.escape, wanted))) + r")\b")
     found: dict[str, list[str]] = {}
@@ -113,7 +101,6 @@ def test_a_pair_that_is_gone_is_off_the_record() -> None:
 
 
 def test_the_search_finds_a_statement_and_skips_a_docstring(tmp_path: Path) -> None:
-    """The known positive: a statement over the table is found, prose about it is not."""
     kernel = tmp_path / "src" / "sift" / "kernel"
     kernel.mkdir(parents=True)
     (kernel / "reads.py").write_text(
@@ -144,4 +131,4 @@ if __name__ == "__main__":
         json.dumps({"_note": _NOTE, "pairs": now}, indent="\t") + "\n", encoding="utf-8"
     )
     said = f"{len(_flat(now))} pairs over {len(now)} files"
-    print(said)  # nosemgrep: sift-no-print-or-raw-logger (the record tool's own answer)
+    print(said)  # nosemgrep: sift-no-print-or-raw-logger

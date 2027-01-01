@@ -1,4 +1,3 @@
-/* The bar told that the pointer is on it, on its sound and on its transport. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import PlayerBar from './PlayerBar.svelte';
@@ -59,7 +58,6 @@ describe('the pointer', () => {
 		expect(said).toEqual(['hold']);
 		said.length = 0;
 		point('.volume', 'pointermove', true);
-		// Once from the sound and once from the bar it stands in.
 		expect(said).toEqual(['hold', 'hold']);
 	});
 

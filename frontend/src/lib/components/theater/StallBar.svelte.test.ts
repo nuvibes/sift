@@ -1,13 +1,3 @@
-/*
- * The wall's one bar, at the sizes and in the states a wall actually reaches: four cells, a cell
- * with nothing playing, and the wall changing shape while the bar is up.
- *
- * A cell's number is on the cell (`CellMarks`), so the bar holds All alone.
- *
- * Not here, because jsdom cannot answer it: the bar's height, which is layout, measured in a
- * browser.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -32,7 +22,6 @@ function draw(wall: Wall) {
 	return wall;
 }
 
-/** The presses that say which cell the bar controls, in the order they are drawn. */
 function pickers(): string[] {
 	return [
 		...host.querySelectorAll('[role="group"][aria-label="Which cell to control"] button')
@@ -60,8 +49,6 @@ it('holds only All, however many cells the wall has', () => {
 });
 
 it('is drawn for a cell with nothing playing at all', () => {
-	/* A wall opens with every cell empty and the bar comes up with it. It draws one cell's clock and
-	   one cell's transport, and neither exists yet, so this is the state the bar is in first. */
 	const wall = new Wall();
 	wall.setLayout('single');
 	draw(wall);
@@ -75,7 +62,6 @@ it('is drawn for a cell with nothing playing at all', () => {
 });
 
 it('is not drawn at all while there is no wall to control', () => {
-	// The positive control for the two above: a bar that always drew would satisfy every one.
 	const wall = new Wall();
 	wall.setLayout('single');
 	host = document.createElement('div');
@@ -120,7 +106,6 @@ it('marks the wall beside All while a phone drives it, and only then', async () 
 		'Remote controlled from Safari on an iPhone or iPad'
 	);
 
-	/* A phone driving a player in this tab is not driving the wall. */
 	screenOffer.controlledSurface = 'player';
 	flushSync();
 	expect(mark(), 'the phone is on a player').toBeNull();

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* A benchmark going: how far, the time left counted down every second, and the press that
-	   stops it (Skip on a first folder's wait; the Performance pane has its Cancel by its Run). */
 	import { faultOr } from '$lib/api/fault';
 	import { onDestroy } from 'svelte';
 	import { api } from '$lib/api/client';
@@ -10,24 +8,17 @@
 	import { COPY, RUN_SECONDS } from './Performance.search';
 
 	interface Props {
-		/** The server's time left; null while it cannot say. */
 		left: number | null | undefined;
-		/** That it is the most the run can take, on a device never fully run. */
 		most?: boolean;
-		/** The answer `left` came with, so the same figure said again still sets the count. */
 		read?: unknown;
-		/** The benchmark job, which the press cancels. */
 		jobId: string | null | undefined;
 		stop: 'cancel' | 'skip';
-		/** A bar of the run's time; off where the pane draws the rounds' own. */
 		bar?: boolean;
 		onstopped?: () => void;
 	}
 
 	let { left, most = false, read, jobId, stop, bar = true, onstopped }: Props = $props();
 
-	/* Counted down by this tab's clock between answers; each answer sets it again, so it moves
-	   up only by what the server corrects. */
 	let endsAt = $state<number | null>(null);
 	let now = $state(Date.now());
 	let stopping = $state(false);
@@ -43,7 +34,6 @@
 	const tick = setInterval(() => (now = Date.now()), 1000);
 	onDestroy(() => clearInterval(tick));
 
-	/* Never none while the run goes: past the estimate it is still under a minute. */
 	const seconds = $derived(endsAt === null ? null : Math.max(1, Math.ceil((endsAt - now) / 1000)));
 
 	async function press(): Promise<void> {
@@ -97,7 +87,6 @@
 		max-inline-size: var(--reading-measure);
 	}
 
-	/* The bar at the start, the press at the end of its row. */
 	.row {
 		display: flex;
 		align-items: center;

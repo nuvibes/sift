@@ -1,15 +1,3 @@
-/*
- * The four walls' bars and their right-click menus cannot come to offer different things.
- *
- * The same two halves the file grid's test has, and for the same reason: one of them cannot see
- * what the other catches:
- *
- * 1. The DECLARATION: every verb a wall hands a function for reaches both surfaces, except the
- *    ones that say in so many words that they only make sense pointed at one row.
- * 2. The MARKUP: the bar and every one of the four menus render the declaration through the two
- *    renderers and hand-write no rows of their own. This is the half that catches somebody adding
- *    an item straight into one wall's menu, so the menu grows a verb the bar never does.
- */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -24,7 +12,6 @@ import { EVERY_BOX } from '$lib/entity/enrichment.svelte';
 
 const NOTHING = () => {};
 
-/** The list of tags, answering nothing: the Tag row is the list itself on the bar and the menu. */
 const TAGS: VerbPick = {
 	kind: 'tag',
 	plural: 'tags',
@@ -32,7 +19,6 @@ const TAGS: VerbPick = {
 	pick: async () => 'landed'
 };
 
-/** A wall that supports everything, which is the People wall. */
 const EVERYTHING: EntityVerbHandlers = {
 	rename: NOTHING,
 	tag: TAGS,
@@ -58,11 +44,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 	});
 
 	it('offers Merge on BOTH surfaces, pointed at one row or at several', () => {
-		/* Somebody who has just selected the two rows they noticed are the same person must not
-		 * have to clear the selection, open one of them and find a button there. It is not
-		 * `singleOnly`: one row means "fold this into somebody I am about to pick" and several mean
-		 * "fold these into one of themselves", and both are the same act with the same guard.
-		 */
 		const all = entityVerbs({ isAdmin: true, handlers: EVERYTHING });
 
 		expect(menuVerbs(all).map((verb) => verb.id)).toContain('merge');
@@ -76,10 +57,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 	});
 
 	it('offers nothing a wall handed no function for', () => {
-		// The Tags wall: no heart, no stars, and a tag cannot carry a tag. What makes this worth
-		// asserting is that the ABSENCE has to reach both surfaces equally, which the next test
-		// covers: here it is only that a missing handler means a missing verb rather than a verb
-		// that does nothing when pressed.
 		const bare = entityVerbs({
 			isAdmin: true,
 			handlers: { rename: NOTHING, share: NOTHING, hide: NOTHING, remove: NOTHING }
@@ -90,7 +67,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 	it('gives the bar every verb except the ones that need one row', () => {
 		const all = entityVerbs({ isAdmin: true, handlers: EVERYTHING });
 		const bar = barVerbs(all).map((verb) => verb.id);
-		/* Doors opened on both sides: a verb inside Add to is still a verb the bar must reach. */
 		const menu = flatVerbs(menuVerbs(all)).map((verb) => verb.id);
 
 		expect([...menu].sort()).toEqual(
@@ -105,9 +81,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 				.map((verb) => verb.id)
 		);
 
-		// And the excuse itself is named, not merely present. Without this, keeping a verb off the
-		// bar is one word away: mark it `singleOnly` and the assertion above agrees with itself.
-		// One row only makes sense pointed at one thing, and it is this one.
 		expect(missing).toEqual(['rename']);
 	});
 
@@ -118,7 +91,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 			if (verb.singleOnly) continue;
 			expect(bar.has(verb.id), `${verb.id} is in the menu but not the bar`).toBe(true);
 		}
-		// Hiding is theirs; the three that change the library for everybody are not.
 		expect(asGuest.map((verb) => verb.id)).toContain('hide');
 		expect(asGuest.map((verb) => verb.id)).not.toContain('delete');
 		expect(asGuest.map((verb) => verb.id)).not.toContain('share');
@@ -126,8 +98,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 	});
 
 	it('puts the stars behind a press, the same as the file grid', () => {
-		// One shape everywhere: the rating is a single button in the bar, as on the file grid,
-		// rather than five inline stars in a strip that already carries six other verbs.
 		const rate = entityVerbs({ isAdmin: true, handlers: EVERYTHING }).find(
 			(verb) => verb.id === 'rate'
 		);
@@ -153,7 +123,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 	});
 
 	it('gives the heart a row of its own where there is nothing else to put the thing on', () => {
-		// A guest cannot tag, and a tag carries no tag: a door onto one row is a press for nothing.
 		const asGuest = entityVerbs({ isAdmin: false, handlers: EVERYTHING });
 		expect(asGuest.map((verb) => verb.id)).not.toContain('add');
 		expect(asGuest.find((verb) => verb.id === 'favorite')?.label).toBe('Add to favorites');
@@ -176,7 +145,6 @@ describe('the declared entity verbs reach both surfaces', () => {
 });
 
 describe('no wall writes a verb of its own', () => {
-	/** The bar, and the menu of each of the four walls. Named, so a new wall is a visible omission. */
 	const SURFACES: { what: string; path: string; renderer: string }[] = [
 		{
 			what: 'the shared bar',
@@ -208,8 +176,6 @@ describe('no wall writes a verb of its own', () => {
 
 	it.each(SURFACES.slice(1))('$what writes no menu row of its own', ({ path }) => {
 		const source = readFileSync(path, 'utf8');
-		// A hand-written row is the drift. There is deliberately no allowance for one: a verb one
-		// wall can offer and its bar cannot belongs in the declaration, with a reason on it.
 		expect(source, 'a row was written into this wall instead of declared as a verb').not.toMatch(
 			/<ContextMenuItem/
 		);
@@ -221,9 +187,6 @@ describe('no wall writes a verb of its own', () => {
 	});
 
 	it('checks every wall there is', () => {
-		// A list of surfaces beside the thing it describes drifts, and a short list is
-		// indistinguishable from a finished one. So it is checked against the walls that actually
-		// draw the shared bar: a fifth wall fails here until it is named above.
 		const walls = ['people', 'sites', 'collections', 'tags'].filter((name) =>
 			readFileSync(`src/routes/${name}/+page.svelte`, 'utf8').includes('<EntitySelectionBar')
 		);
@@ -231,18 +194,10 @@ describe('no wall writes a verb of its own', () => {
 	});
 });
 
-/*
- * The pin, which is the one verb in the list whose LABEL reverses.
- *
- * Hide does the same and is driven by a fact about the WALL (is it showing hidden rows); this one
- * is driven by a fact about the ROWS, which nothing but the caller can know. That difference is
- * where the wrong answer is easy to write, so it is what these check.
- */
 describe('the pin verb', () => {
 	const PINNABLE: EntityVerbHandlers = { pin: NOTHING };
 
 	it('is offered to everybody, not only an admin', () => {
-		// It is this account's own opinion and moves nobody else's screen, exactly like the heart.
 		const ids = entityVerbs({ isAdmin: false, handlers: PINNABLE }).map((verb) => verb.id);
 		expect(ids).toEqual(['pin']);
 	});
@@ -255,8 +210,6 @@ describe('the pin verb', () => {
 	});
 
 	it('turns the icon over with the label', () => {
-		/* A row reading "Unpin" beside the same pin the row above it uses for "Pin" is a row you have
-		   to read the words of. The pair exists in the icon set for this. */
 		expect(entityVerbs({ isAdmin: true, handlers: PINNABLE })[0].icon).toBe('keep');
 		expect(entityVerbs({ isAdmin: true, pinned: true, handlers: PINNABLE })[0].icon).toBe(
 			'keep_off'
@@ -281,10 +234,6 @@ describe('the pin verb', () => {
 	});
 });
 
-/*
- * Refused on the row rather than on the press: anything with enrichment disabled shows the
- * enrichment options greyed out.
- */
 describe('a subject kept local', () => {
 	const ENRICHING: EntityVerbHandlers = { enrich: NOTHING, lookUp: NOTHING, keepLocal: NOTHING };
 
@@ -374,13 +323,6 @@ describe("Don't swap", () => {
 });
 
 describe('Merge is on the bar rather than behind More', () => {
-	/*
-	 * Merge is drawn with one card selected: `barShape` names the primary rows and folds the rest
-	 * behind More, so without its flag Merge would be two presses away on a bar with room to spare.
-	 *
-	 * Held here rather than as a name inside `barShape`, which is one rule for every wall; a rule
-	 * that knows one verb's id is not a rule.
-	 */
 	it("names Merge among the bar's drawn verbs for an admin", () => {
 		const shape = barShape(entityVerbs({ isAdmin: true, handlers: EVERYTHING }));
 		expect(shape.named.map((verb) => verb.id)).toContain('merge');
@@ -388,8 +330,6 @@ describe('Merge is on the bar rather than behind More', () => {
 	});
 
 	it('offers it to nobody who cannot merge', () => {
-		// A guest has no merge handler at all, so there is nothing to name: the same rule that
-		// decides whether the verb exists decides whether the bar draws it.
 		const shape = barShape(entityVerbs({ isAdmin: false, handlers: EVERYTHING }));
 		expect(shape.named.map((verb) => verb.id)).not.toContain('merge');
 		expect(shape.rest.map((verb) => verb.id)).not.toContain('merge');

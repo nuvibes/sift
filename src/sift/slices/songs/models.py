@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Music page and a song's page send and receive; shaped like the Photo Sets models."""
 
 from __future__ import annotations
 
@@ -38,11 +37,8 @@ class SongSummary(Wire):
     cover_frame: CoverFrame | None = None
     art: str | None = None
     item_count: int = 0
-    #: None where an answer does not say.
     size_bytes: int | None = None
-    #: Filled only on the song's own page.
     o_count: int = 0
-    #: AcoustID's recording id, or None for a name from a Site's page or typed.
     recording_id: str | None = None
     notes: AdminNote = None
     created_at: int = 0
@@ -51,7 +47,6 @@ class SongSummary(Wire):
     pinned: bool = False
     counts: dict[str, int] = Field(default_factory=dict)
     locked: bool = False
-    #: Whether this viewer hid it.
     vault: bool = False
     artists: list[ArtistCredit] = Field(default_factory=list)
 
@@ -158,5 +153,4 @@ class SongsMerged(Wire):
     into_name: str
     from_names: list[str]
     files: int = 0
-    #: The task carrying out a large merge, begun and not yet done; None when it is done.
     job_id: str | None = None

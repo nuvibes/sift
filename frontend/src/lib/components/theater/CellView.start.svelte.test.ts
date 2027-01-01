@@ -1,5 +1,3 @@
-/* A cell reports how long its video took to start, with the sitting's first piece, once. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -88,7 +86,6 @@ function element(): HTMLVideoElement {
 	return host.querySelector('video') as HTMLVideoElement;
 }
 
-/** Every view report sent, by its body. */
 function reports(): Record<string, unknown>[] {
 	return vi
 		.mocked(api.post)
@@ -121,7 +118,6 @@ describe("a cell's start", () => {
 		show('a');
 		now += 830;
 		element().dispatchEvent(new Event('playing'));
-		// A stall and a second `playing` is not a second start.
 		now += 5_000;
 		element().dispatchEvent(new Event('waiting'));
 		element().dispatchEvent(new Event('playing'));
@@ -136,7 +132,6 @@ describe("a cell's start", () => {
 		now += 830;
 		element().dispatchEvent(new Event('playing'));
 		now += 5_000;
-		// A layout change draws the cell afresh; the file, and so the sitting, stay the same.
 		close();
 		mountOn(wall, cell);
 		now += 300;
@@ -165,7 +160,6 @@ describe("a cell's start", () => {
 		const { cell } = show('a');
 		now += 100;
 		element().dispatchEvent(new Event('playing'));
-		// The next file was found long ago (`Cell.#ahead`); it reaches the screen only now.
 		now += 60_000;
 		cell.playing = playable('b');
 		flushSync();

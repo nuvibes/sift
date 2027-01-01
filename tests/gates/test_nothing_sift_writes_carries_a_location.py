@@ -1,28 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Nothing Sift writes or sends carries where a file was made.
-
-A location is never kept in anything Sift stores, and every copy Sift makes or sends
-carries none; the originals in somebody's own folders are theirs and are never
-rewritten. `sift.kernel.places` is the one door that takes a place out of a file. This gate holds
-every way a file leaves or lands to it.
-
-## What is checked
-
-1. **Every route that hands a file out** (a `FileResponse`, a `StreamingResponse`, a subclass of
-   either, `serve_file`)
-   is in `HANDED_OUT`, and says either `DOOR` (and then its function really calls the door) or why
-   what it serves cannot carry a place. A new one fails here until somebody has said which.
-2. **Every copy into a place a file lands** (`shutil.copyfile`, `copy2`, `copyfileobj`, `move`) is
-   in `COPIED`, the same way.
-3. **The writers that land a file go through the door:** `import_file` (every download, upload,
-   paste, screenshot and swap), the write seam's `keep` (every file an edit produces) and the
-   swap's `strip` (every file sent).
-4. **The one function that rewrites a file where it lies** (`remove_places_from_own`) is called
-   from `keep` alone, which only ever holds the scratch file an operation built. No original in
-   anybody's library is ever handed to it.
-
-Tests are exempt: a test serving a file is describing a route, not handing anything out.
-"""
 
 from __future__ import annotations
 
@@ -36,7 +12,6 @@ pytestmark = pytest.mark.unit
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: A route that goes through the door.
 DOOR = "door"
 
 _ENCODED_STILL = (
@@ -54,16 +29,13 @@ _PILLOW_JPEG = (
     "JPEG with no EXIF block)"
 )
 
-#: Every function that hands a file out, and why it is safe.
 HANDED_OUT: dict[str, str] = {
     "slices/browse/saves_router.py::save_to_device": DOOR,
     "slices/backup/router.py::copy_of": (
         "Sift's own database, which keeps no place: a probe's answer is stored through "
         "strip_places and no column holds a location"
     ),
-    # The drag out of the window (the desktop shell fetches it) and Copy image (the clipboard).
     "slices/player/router.py::outgoing": DOOR,
-    # THE ONE ORIGINAL SERVED AS IT IS, and to an admin alone: anybody else is sent it blanked.
     "slices/player/router.py::_streamed": (
         "the original to an admin; to anybody else blanked where it lies (`places_served`) or the"
         " door's copy (`_the_copy`), and refused where neither can be sure"
@@ -94,7 +66,6 @@ HANDED_OUT: dict[str, str] = {
     "wiring/routes.py::build_routes.browser_client": "the app's own client files",
 }
 
-#: Every copy of a file's bytes into somewhere, and why it lands no place.
 COPIED: dict[str, str] = {
     "slices/organize/transfer.py::copy_checked": (
         "a library file's own bytes, moved to another of the library's own disks"
@@ -123,18 +94,14 @@ COPIED: dict[str, str] = {
     ),
 }
 
-#: The writers that land or send a file, and the door each must call.
 WRITERS: dict[str, str] = {
     "slices/capture/pipeline.py::import_file": "remove_places",
     "slices/organize/service.py::Organizer.keep": "remove_places_from_own",
     "slices/swap/transfer.py::_holds_a_place": "places_in",
-    # The swap's look: a file sent as it is, uncopied, only when the door finds no place in it.
     "slices/swap/transfer.py::_look": "places_in",
-    # Where the shell's drag finds a file: never the original's path when it holds a place.
     "slices/player/router.py::local_file": "size_without_places",
 }
 
-#: The only callers of the function that rewrites a file where it lies.
 REWRITES_IN_PLACE = {"slices/organize/service.py::Organizer.keep"}
 
 _SERVES = frozenset({"FileResponse", "StreamingResponse", "serve_file"})
@@ -162,7 +129,6 @@ def _is_shutil_move(call: ast.Call) -> bool:
 
 @cache
 def _trees() -> dict[str, ast.Module]:
-    """Every module of the source (not the tests), read once for the whole file."""
     return {
         path.relative_to(SOURCE).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
         for path in sorted(SOURCE.rglob("*.py"))
@@ -172,7 +138,6 @@ def _trees() -> dict[str, ast.Module]:
 
 @cache
 def _functions() -> dict[str, ast.AST]:
-    """Every function in the source (not the tests), by `path::Qualified.name`."""
     found: dict[str, ast.AST] = {}
     for rel, tree in _trees().items():
 
@@ -197,8 +162,6 @@ def _base(node: ast.expr) -> str | None:
 
 
 def _own_responses() -> dict[str, set[str]]:
-    """By file, the names that are a response class of Sift's own: a subclass of one in
-    `_SERVES`, where it is defined and where it is imported from there."""
     trees = _trees()
     module = {rel: "sift." + rel.removesuffix(".py").replace("/", ".") for rel in trees}
     defined: set[tuple[str | None, str]] = set()
@@ -231,7 +194,6 @@ def _own_responses() -> dict[str, set[str]]:
 
 
 def _own_calls(function: ast.AST) -> list[ast.Call]:
-    """The calls made in a function's own body, not in a function defined inside it."""
     calls: list[ast.Call] = []
 
     def visit(node: ast.AST) -> None:
@@ -301,9 +263,6 @@ def test_every_writer_that_lands_or_sends_a_file_calls_the_door() -> None:
     for key, door in WRITERS.items():
         assert key in functions, f"{key} is gone: find what lands or sends files now"
         assert _mentions(functions[key], door), f"{key} no longer calls places.{door}"
-    # The swap's strip reaches the door through its helper, and the only copy into a library
-    # folder is made by `import_file`, after the door, through the one helper that first asks
-    # whether the folder may change.
     assert any(
         isinstance(node, ast.Name) and node.id == "_holds_a_place"
         for node in ast.walk(functions["slices/swap/transfer.py::strip"])
@@ -335,8 +294,6 @@ def test_every_writer_that_lands_or_sends_a_file_calls_the_door() -> None:
 
 
 def test_only_keep_rewrites_a_file_where_it_lies() -> None:
-    """The door's one in-place rewrite is for the scratch file an edit built. An original in
-    somebody's library is never handed to it."""
     functions = _functions()
     callers = {
         key
@@ -348,9 +305,7 @@ def test_only_keep_rewrites_a_file_where_it_lies() -> None:
 
 
 def test_the_door_never_opens_what_it_reads_for_writing() -> None:
-    """Every `open` in the door that is not the copy's own exclusive create reads."""
     tree = ast.parse((SOURCE / "kernel" / "places.py").read_text(encoding="utf-8"))
-    # `path.open(mode)` and the whole-path `open_whole(path, mode)`: the mode is the last argument.
     modes = [
         call.args[-1].value
         for call in ast.walk(tree)

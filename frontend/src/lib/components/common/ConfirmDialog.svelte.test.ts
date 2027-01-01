@@ -3,13 +3,6 @@ import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import ConfirmDialog from './ConfirmDialog.svelte';
 
-/* The dialog that stands between someone and something they cannot undo.
- *
- * The thing being checked is that it says what will happen. A confirm that asks "Are you sure?"
- * teaches people that confirms are a key you press to continue, and the one that mattered gets the
- * same reflex as all the ones that did not.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {
@@ -34,8 +27,6 @@ function render(overrides: Partial<Parameters<typeof ConfirmDialog>[1]> = {}) {
 	mount(ConfirmDialog, { target: host, props });
 	flushSync();
 
-	// Portalled to the end of the document rather than rendered where it was written, so it is found
-	// from the body and not from the host.
 	return {
 		props,
 		onconfirm,
@@ -68,8 +59,6 @@ describe('what it says', () => {
 	});
 
 	it('interrupts on purpose, and says so', () => {
-		// alertdialog rather than dialog: this is not a panel that happens to be open, and a screen
-		// reader should treat it as the thing that just took over.
 		const { dialog } = render();
 
 		expect(dialog).not.toBeNull();
@@ -90,7 +79,6 @@ describe('confirming', () => {
 
 describe('cancelling', () => {
 	it('does not run the action', () => {
-		// The whole point. Getting this wrong deletes someone's files because they said no.
 		const { cancel, onconfirm } = render();
 
 		cancel.click();
@@ -119,8 +107,6 @@ describe('while closed', () => {
 
 describe('a non-destructive confirm', () => {
 	it('is not dressed as a destructive one', () => {
-		// Red is failure and destruction. A confirm for something reversible must not borrow the
-		// colour that means "this cannot be taken back".
 		const { confirm } = render({ destructive: false, confirmLabel: 'Move' });
 
 		expect(confirm.classList.contains('destructive')).toBe(false);

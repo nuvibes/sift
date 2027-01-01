@@ -2,7 +2,6 @@
 	import { counted as countedWords } from '$lib/entity/entity-counts';
 	import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 
-	/* "4 faces have been added to Wren Halloway", in the answer's own spelling; else the count. */
 	export function namedSaid(
 		changed: number,
 		person: { id: string | null; name: string | null } | null | undefined
@@ -19,12 +18,6 @@
 
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	/*
-	 * One pile of faces, in full, since the grouping splits rather than merges and a pile is
-	 * sometimes one person plus a stranger: every face, the usual picking, decisions over what is
-	 * picked. A face opens its file at that moment. The open and the discarded pile share this
-	 * screen.
-	 */
 	import { openAsset } from '$lib/player/asset-view';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
@@ -102,14 +95,12 @@
 	const pileId = $derived(page.params.id ?? '');
 	const here = stillHere(() => pileId);
 
-	/* Read from the pile, which knows, not from the route. */
 	let status = $state<PileStatus>('open');
 
 	let faces = $state<Sighting[]>([]);
 	let total = $state(0);
 	let loading = $state(true);
 	let missing = $state(false);
-	/* A failure that is NOT the group being gone (`isMissing`). */
 	let failed = $state(false);
 	const paging = new CardPaging(FACES_PER_PAGE, 'faces.group');
 
@@ -118,7 +109,6 @@
 
 	let naming = $state(false);
 	let aimed = $state<string | null>(null);
-	/* The ids the chosen verb was handed: a right-click aims without picking. */
 	let acting = $state<string[]>([]);
 	const strengths = new PickerStrengths();
 	let busy = $state(false);
@@ -128,13 +118,11 @@
 
 	const picked = $derived(selection.ordered(faces.map((face) => face.track_id)));
 
-	/* Naming and moving open something; Restore brings back the whole group, whatever is picked. */
 	const verbs = $derived(
 		faceVerbs({
 			name: (ids) => {
 				acting = ids;
 				pickTheAimed();
-				// The field lives on the bar, so this page's faces are picked first.
 				if (picked.length === 0) selection.toggleAll(onPage.filter((id) => ids.includes(id)));
 				naming = true;
 			},
@@ -144,12 +132,10 @@
 			remove: (ids) => ((acting = ids), (confirmRemove = true))
 		}).map((verb) => ({ ...verb, disabled: busy }))
 	);
-	/* "Add as Person" and Delete keep their words; the rest behind the door (`barShape`). */
 	const shape = $derived(barShape(verbs));
 
 	const onPage = $derived(faces.map((face) => face.track_id));
 
-	/* The header's control: each verb for the whole page or what is picked, in words. */
 	const pageRows = $derived<Verb[]>(
 		verbs.map((verb) => {
 			if (verb.id === 'restore') return verb;
@@ -195,7 +181,6 @@
 		})
 	);
 
-	/* The whole pile past the page: the ids read once, the verb run over them. */
 	async function overTheWholePile(verb: Verb) {
 		const of = pileId;
 		try {
@@ -210,16 +195,11 @@
 	function nameThese() {
 		const chosen = picked.length > 0 ? picked : onPage;
 		if (chosen.length === 0) return;
-		// The bar rises over a selection, so the faces are picked first.
 		if (picked.length === 0) selection.toggleAll(onPage);
 		acting = chosen;
 		naming = true;
 	}
 
-	/*
-	 * Right-clicking AIMS without picking; naming picks what was aimed at, since its field is in
-	 * the bar.
-	 */
 	function aimAt(trackId: string) {
 		aimed = selection.has(trackId) ? null : trackId;
 	}
@@ -231,7 +211,6 @@
 		aimed = null;
 	}
 
-	/* A page of the library's people from the server, with `total`. */
 	async function askPeople(typed: string): Promise<PickPage> {
 		const asking = people.choices(typed);
 		void strengths.read();
@@ -242,33 +221,24 @@
 		};
 	}
 
-	/**
-	 * Create, then name through `onpick`; the picker offers create only when no row has the name.
-	 */
 	function makePerson(named: string): Promise<PickChoice> {
 		return Promise.resolve(typedPerson(named));
 	}
 
-	/* Left for through `leaveFor`, which steps back to the list it was opened from, the small or
-	 * the discarded groups included. */
 	const home = '/organize/faces-to-name';
 
-	/* Where this wall was left (`$lib/grid/anchor`); `path` is captured once. */
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/** Through `land`, in the same step as the rows (`CardPaging.land`). */
 	function settle(at: number, first: string | null | undefined) {
 		paging.land(at);
 		rememberAnchor(address.url, path, first, at);
 	}
 
-	/* A group like somebody in a fingerprints file asks first whether to make them a person. */
 	let offer = $state<FingerprintOffer | null>(null);
 	let made = $state<FromFingerprints | null>(null);
 	const namesakes = new NamesakeQuestion();
 
-	/* Raised by each read, so a slower one cannot bring back an offer already answered. */
 	let offersAsked = 0;
 
 	async function readOffer() {
@@ -277,7 +247,6 @@
 		if (ask === offersAsked) offer = offers.get(pileId) ?? null;
 	}
 
-	/* Another group starts from nothing: no face, question, bar or dialog of the last one's. */
 	$effect(() => {
 		void pileId;
 		made = null;
@@ -335,7 +304,6 @@
 			if (page.answer) status = page.answer.group.status;
 			settle(page.offset, faces[0]?.track_id);
 		} catch (error) {
-			// Only a 404 says the group has gone.
 			missing = isMissing(error);
 			failed = !missing;
 			faces = [];
@@ -351,15 +319,12 @@
 		void paging.size;
 		if (arriving) {
 			arriving = false;
-			// UNTRACKED: this effect's own answer writes the address.
 			paging.arrive(untrack(() => anchorIn(address.url)));
 		}
 		selection.clear();
-		/* UNTRACKED: tracked, `land` clearing the anchor would ask again. */
 		untrack(() => void load());
 	});
 
-	/* ARRIVED HERE TO NAME THEM: `nameThese`, once, once the faces are on screen. */
 	let asked = false;
 
 	$effect(() => {
@@ -368,8 +333,6 @@
 		nameThese();
 	});
 
-	/** Re-read, never patched; what was LEFT OUT (vaulted faces) is said here once. A group other
-	 * than the one decided about (`of`) is left as it stands. */
 	async function afterDeciding(of: string, message: ToastWords, done: BulkWriteDone) {
 		toasts.show(message, { tone: 'success' });
 		announceSkipped(done, 'face');
@@ -419,10 +382,6 @@
 		}
 	}
 
-	/*
-	 * Merge into another group or split into a new one: the two mistakes a splitting grouping
-	 * makes.
-	 */
 	async function move(target: string | null) {
 		if (acting.length === 0) return;
 		const of = pileId;
@@ -443,7 +402,6 @@
 		}
 	}
 
-	/* No confirmation: this is the undo. */
 	async function bringBack() {
 		const of = pileId;
 		const group = thing(
@@ -484,12 +442,7 @@
 		}
 	}
 
-	/*
-	 * A plain click opens the file over this page, with no neighbours: faces are not a list of
-	 * files.
-	 */
 	function pressed(face: Sighting, event: MouseEvent) {
-		/* Read BEFORE the click is applied, or letting go of the last face opens the file. */
 		if (gesture.handled(face.track_id, event)) return;
 		openAsset(face.asset_id, [], face.picture_ms);
 	}
@@ -499,8 +452,6 @@
 
 <svelte:window
 	onkeydown={(event) => {
-		// Ctrl+Z takes back the last thing PICKED, Ctrl+Shift+Z picks it again. It touches no
-		// data and never reaches the server. See `TileGesture.undoKeys`.
 		if (gesture.undoKeys(event)) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -514,7 +465,6 @@
 	crumbs={organizeCrumbs(heldBoard.found?.queues ?? [], 'faces-to-name', 'A group of faces')}
 >
 	{#snippet header()}
-		<!-- No `controls`: the group's control is on its own row, above its faces. -->
 		<OrganizeHeader queue="faces-to-name" here="A group of faces"></OrganizeHeader>
 	{/snippet}
 	{#snippet footer()}
@@ -533,7 +483,6 @@
 		{/if}
 	{/snippet}
 
-	<!-- Only while nothing is on screen: a reload keeps what is drawn. -->
 	{#if loading && faces.length === 0}
 		<Loading>
 			<div aria-hidden="true" class="bar">
@@ -591,7 +540,6 @@
 					{/snippet}
 				</SplitButton>
 			{:else if status === 'ignored'}
-				<!-- A discarded group's way back, as its card on the wall. -->
 				<Button icon="history" disabled={momentary(busy)} onclick={() => void bringBack()}>
 					Restore
 				</Button>
@@ -649,7 +597,6 @@
 >
 	{#snippet actions()}
 		{#if naming}
-			<!-- The "Add to" selector; `bind:open` closes the naming; opens upwards. -->
 			<MenuButton
 				label="Name these faces"
 				words="Name"
@@ -674,7 +621,6 @@
 				</PickMenu>
 			</MenuButton>
 		{:else}
-			<!-- The declared list the menu draws too. -->
 			<VerbButtons verbs={shape.named} ids={picked} />
 		{/if}
 	{/snippet}
@@ -750,7 +696,6 @@
 		list-style: none;
 	}
 
-	/* `:global`: the class is handed to `Pressable`, which brings the reset and rings. */
 	.faces :global(.face) {
 		display: flex;
 		flex-direction: column;

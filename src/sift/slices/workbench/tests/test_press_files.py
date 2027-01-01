@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A press on many files reads as one line of the feed, counted by the files this admin may see,
-and its files are paged by `/ledger/{id}/files` under the same vault."""
 
 from __future__ import annotations
 
@@ -32,7 +30,6 @@ async def test_a_press_reads_as_one_counted_line_and_its_files_page_under_the_va
     viewer = Viewer(id=admin.id, role=Role.ADMIN)
     files = await some_files(temp_db, FILES)
     async with temp_db.write() as connection:
-        # The first file is in this admin's Hidden.
         await connection.executemany(
             "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, ?)",
             [(admin.id, one, int(at == 0)) for at, one in enumerate(files)],

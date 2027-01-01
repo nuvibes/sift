@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * A page about one thing moves the person only while they are still on it: every `goto` and
- * `leaveFor` under `routes/<kind>/[id]/`, and on the face group's screen, stands under an `if` that
- * asks `stillHere`'s answer. A page's own `$derived` id keeps its last value once the page is taken
- * down, so a comparison with it is always true there. The screens that act and then move on are
- * held to it in their async functions; elsewhere on them a move is the press itself.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +13,6 @@ const PAGES = [
 	'lib/components/faces/PileDetail.svelte'
 ];
 
-/** Screens that wait for an answer and then open another. */
 const ACTS = [
 	...['people', 'sites', 'tags', 'photo-sets', 'songs', 'collections'].map(
 		(kind) => `routes/${kind}/new/+page.svelte`
@@ -32,12 +24,10 @@ const ACTS = [
 
 const MOVES = /\b(?:goto|leaveFor|history\.(?:back|go))\(/g;
 
-/** The moves in `source` whose own statement asks nothing about where the person is. */
 export function unguarded(source: string): string[] {
 	const found: string[] = [];
 	for (const move of source.matchAll(MOVES)) {
 		const before = source.slice(0, move.index);
-		// A toast's own button is a new press.
 		if (/\brun: \(\) => (?:void )?$/.test(before)) continue;
 		const from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('}'));
 		if (!/\bif \([^;]*\bhere\([^;]*$/.test(before.slice(from + 1)))
@@ -46,7 +36,6 @@ export function unguarded(source: string): string[] {
 	return found;
 }
 
-/** Each async function at the top of a component's script, whole. */
 const asyncOf = (source: string) => source.match(/^\tasync function [^]*?^\t\}/gm) ?? [];
 
 describe('a screen that acts and then moves on', () => {

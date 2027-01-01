@@ -1,6 +1,3 @@
-/* The first read of a library carries its one recommendation: download the face models and turn
- * faces on before the scan, so the scan finds the people as it reads and no second pass is
- * needed. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -13,15 +10,11 @@ const scanNow = source.slice(
 describe('the first read', () => {
 	it('recommends the face models beside the Scan now press, linking to the switch', () => {
 		expect(scanNow).toContain("scanEverything('now')");
-		/* No link to the models' download: the Faces pane draws that row only once the switch is
-		   on, so a link to it from here, where faces are off, would land on nothing. */
 		expect(scanNow).not.toContain('faces.download');
 		expect(source).toMatch(/const FACES_KEY = 'faces\.enabled';/);
 	});
 
 	it('links the switch where it is turned on, not the Faces pane that only points there', () => {
-		/* The Faces pane draws a pointer row for the switch ("Change in Identify settings"); a
-		   link to that row would leave the reader one press short. */
 		expect(scanNow).toMatch(
 			/<SettingLink section="tasks" setting=\{FACES_KEY\}\s*>\s*Settings > Tasks and Activity > Import tasks\s*<\/SettingLink/
 		);

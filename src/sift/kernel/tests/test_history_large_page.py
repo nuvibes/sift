@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""App History answers its largest page however many things its lines name: more than one statement
-can bind."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ from sift.testing.library import write_rows
 pytestmark = pytest.mark.integration
 
 LINES = 200
-#: The files of the one press on many, and of each other line; together over the 32,766 SQLite binds.
 MANY, EACH = 7_000, 140
 
 
@@ -51,7 +48,6 @@ def test_the_largest_page_is_answered_with_more_files_than_a_statement_binds(
         db_path,
         [
             ("DELETE FROM workbench_decisions", ()),
-            # Each line is of its own tag and an hour from the next, so none folds with another.
             (
                 "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ?)"
                 " INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
@@ -68,7 +64,6 @@ def test_the_largest_page_is_answered_with_more_files_than_a_statement_binds(
                 " printf('Pier %d', i), 0 FROM n",
                 (MANY,),
             ),
-            # Each is in a place: one in none is told of as a file that went.
             ("DELETE FROM placeless_assets", ()),
             (
                 "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed)"
@@ -91,7 +86,6 @@ def test_the_largest_page_is_answered_with_more_files_than_a_statement_binds(
     assert answer.status_code == 200, answer.text
     items = answer.json()["items"]
     assert len(items) == LINES
-    # The oldest line's files are still there, so each is linked by its name.
     said = [one for one in items[-1]["pieces"] if one["kind"] == "asset"]
     said += [rest for one in items[-1]["pieces"] for rest in one["rest"]]
     assert said[0]["text"].startswith("Pier ")

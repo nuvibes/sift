@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Why a run failed: two lines of it, and a press for the rest where there is more. */
 	import type { Snippet } from 'svelte';
 
 	import { Button } from '$lib/components/common';
@@ -7,9 +6,7 @@
 	import { COPY } from './JobsScreen.search';
 
 	interface Props {
-		/** What the run was on, for the press's name. */
 		of: string;
-		/** The tool's own words, on the hover. */
 		hover?: string | null;
 		children: Snippet;
 	}
@@ -20,7 +17,6 @@
 	let open = $state(false);
 	let cut = $state(false);
 
-	/* Only the drawn text says whether two lines hold it, so it is asked at every width. */
 	$effect(() => {
 		if (!text || open) return;
 		const drawn = text;

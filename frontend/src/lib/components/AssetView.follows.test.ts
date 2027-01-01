@@ -1,10 +1,3 @@
-/*
- * The open file follows its own changes.
- *
- * A task finishing on it, or an answer applied to it, rings a bell that names a kind of thing and
- * never the file. The view re-reads its record on either bell and puts it on screen only when the
- * answer moved, so a bell about another file changes nothing here.
- */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,7 +24,6 @@ vi.mock('$lib/api/client', () => ({
 				throw Object.assign(new Error('gone'), { status: 404 });
 			if (path === '/collections' || path === '/photo-sets' || path === '/songs')
 				return { items: [] };
-			// The field registry the record grid reads on its first draw. See the record test.
 			if (path === '/records/fields') return { subjects: {} };
 			if (path.endsWith('/faces')) return { faces: [], looked: true };
 			if (/^\/assets\/[^/]+$/.test(path)) return structuredClone(served.detail);
@@ -44,8 +36,6 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
-/** The shape the detail route answers with, cut down to what this view reads. A photograph, so
- *  the still is drawn rather than the player. */
 function detail(over: Record<string, unknown> = {}) {
 	return {
 		id: 'a-1',
@@ -91,13 +81,11 @@ afterEach(() => {
 	host.remove();
 });
 
-/** How many times the people under the file were asked for: one of the band's lists. */
 function bandReads(): number {
 	return vi.mocked(api.get).mock.calls.filter(([path]) => String(path) === '/assets/a-1/people')
 		.length;
 }
 
-/** How many times the record itself was asked for. */
 function recordReads(): number {
 	return vi.mocked(api.get).mock.calls.filter(([path]) => /^\/assets\/[^/]+$/.test(String(path)))
 		.length;
@@ -161,7 +149,6 @@ describe('a bell while the file is open', () => {
 			flushSync();
 			if (recordReads() === before) throw new Error('the record was not asked again');
 		});
-		// Both bells, one read: they are settled together.
 		expect(recordReads() - before).toBe(1);
 		expect(onloaded.mock.calls.length, 'the same answer was put on screen again').toBe(told);
 	});
@@ -243,7 +230,6 @@ describe("the feed's bells while an import rings them every second", () => {
 				await vi.advanceTimersByTimeAsync(1000);
 			}
 			await vi.advanceTimersByTimeAsync(10_000);
-			// Once in each ten seconds of the minute, and at its end.
 			expect(bandReads() - band).toBeGreaterThanOrEqual(6);
 			expect(bandReads() - band, 'the band was read for every bell').toBeLessThanOrEqual(7);
 			expect(recordReads() - records, 'the record was read for every bell').toBeLessThanOrEqual(7);

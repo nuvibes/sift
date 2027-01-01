@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The GPU block on Performance: its words, and what somebody can type to find it. */
 import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 
@@ -14,7 +13,6 @@ export const COPY = {
 	ready:
 		'Ready. Choose the GPU in Faces, Smart Search and Watermarks. Each one has its own setting.',
 	missing: 'Your GPU driver is installed, but you still need to download GPU support.',
-	/* Why the download, folded under the row that starts it. */
 	why: "GPU support doesn't come with Sift, so facial recognition and Smart Search use the CPU until you download it. Updating Sift keeps it, and it doesn't replace anything on the computer running Sift.",
 	downloading: 'Downloading GPU support',
 	waiting: 'Queued',
@@ -37,14 +35,11 @@ export const COPY = {
 	remove: {
 		heading: 'GPU support',
 		failed: "Sift couldn't delete GPU support. Try again.",
-		/* What the group IS, said before the one act in it: the heading alone named a thing
-		   nobody had been told about. */
 		lede: 'GPU support lets facial recognition, Smart Search and watermark recognition use your GPU, which is faster. Without it, they use the CPU. Nothing else in Sift uses it.',
 		label: 'Delete GPU support',
 		help: 'Free up disk space. Facial recognition, Smart Search and watermark recognition use the CPU until you download GPU support again.',
 		action: 'Delete',
 		ask: 'Delete GPU support?',
-		/* The size only where the server gave one: it is what having GPU support back costs. */
 		consequence: (download: string | null) =>
 			'Facial recognition, Smart Search and watermark recognition use the CPU until you download ' +
 			`GPU support again.${download === null ? '' : ` The download is about ${download}.`}`,
@@ -74,7 +69,6 @@ export const SEARCHABLE: Searchable[] = [
 		keywords:
 			'gpu graphics card nvidia amd radeon cuda hardware acceleration faster recognition test card'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.test.label,
 		section: 'performance',

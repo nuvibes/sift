@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A filter on a thing or on what a person is like is tried, for anybody but an admin, only on
-their own files: its work never follows the files they may not see."""
 
 from __future__ import annotations
 
@@ -73,7 +71,6 @@ async def _person(db: Database, carries: str, height: int, born: str) -> str:
 
 @pytest.fixture
 async def library(access: Repository, actors: Actors, temp_db: Database) -> dict[str, Any]:
-    """Two files shared with the guest, beside forty kept ones carrying things of their own."""
     root, folder = new_id(), new_id()
     await temp_db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -129,7 +126,6 @@ async def library(access: Repository, actors: Actors, temp_db: Database) -> dict
 
 
 def _pairs(m: dict[str, Any]) -> dict[str, tuple[Node, Node]]:
-    """Each leaf with a value only kept files carry, beside a same-shape one nobody does."""
 
     def one(key: str, *values: object) -> Where:
         return Where(key, values)
@@ -159,7 +155,6 @@ def _filtered(node: Node, folder: str | None = None) -> AssetFilter:
 
 
 async def _steps(db: Database, viewer: Viewer, asked: AssetFilter) -> tuple[int, object]:
-    """The page, its total and a Filter column, as one count of steps and one answer."""
     counted = Counted(db.path)
     try:
         reads = FileReads(cast(Any, counted), cast(Any, None))
@@ -178,7 +173,6 @@ async def _steps(db: Database, viewer: Viewer, asked: AssetFilter) -> tuple[int,
 async def _same_for_a_guest(
     db: Database, actors: Actors, kept: AssetFilter, none: AssetFilter
 ) -> None:
-    """Equal for the guest; the admin, who may see the kept files, pays for them."""
     hidden, nobody = await _steps(db, actors.guest, kept), await _steps(db, actors.guest, none)
     assert hidden == nobody
     assert (await _steps(db, actors.admin, kept))[0] != (await _steps(db, actors.admin, none))[0]
@@ -235,7 +229,6 @@ _LARGE = (
 async def test_a_large_librarys_planner_builds_nothing_over_kept_files(
     actors: Actors, library: dict[str, Any], temp_db: Database, key: str
 ) -> None:
-    """A real library's statistics, under which SQLite builds filters over a joined table."""
     await temp_db.execute("ANALYZE")
     for table, index, stat in _LARGE:
         await temp_db.execute("DELETE FROM sqlite_stat1 WHERE tbl = ? AND idx = ?", (table, index))

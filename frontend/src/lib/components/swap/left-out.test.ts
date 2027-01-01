@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What keeps a file out of a swap, by name: one reason, two, more, and one with no name here. */
 import { describe, expect, it } from 'vitest';
 
 import { pieceOf, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';

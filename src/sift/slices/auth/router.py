@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The auth endpoints: first run, signing in and out, the password, the PIN and the users.
-
-Getting in from outside, invites and devices are `door_router`; who a request is, `sessions`.
-"""
 
 from __future__ import annotations
 
@@ -77,9 +73,6 @@ from sift.slices.auth.tuning import CLEAR_CACHE_ON_SIGN_OUT, CODE_LOCKOUT_SECOND
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-# --- Routes --------------------------------------------------------------------------------
-
-
 @router.get("/status")
 async def setup_status(
     service: Annotated[AuthService, Depends(service_of)],
@@ -124,7 +117,6 @@ async def setup(
     return await viewer_response(request, result)
 
 
-#: Marks a 401 that a sign-in code turns into a yes.
 CODE_ASKED = {"Sift-Code": "asked"}
 
 
@@ -161,8 +153,6 @@ async def login(
             "Too many wrong codes. Try again in 15 minutes.",
             headers=CODE_ASKED | {"Retry-After": str(CODE_LOCKOUT_SECONDS)},
         ) from exc
-    # An admin with no code set up is told nothing more than a wrong password is: the answer
-    # would say the password was right. Settings and the log say why.
     except (InvalidCredentials, OnlyFromHome) as exc:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Incorrect username or password."
@@ -173,7 +163,6 @@ async def login(
             str(exc),
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
-    # The session this browser arrived with, whoever's it was, ends with the new one begun.
     await service.logout(token_from(request))
     begin_session(request, response, settings, result, seconds)
     await service.signed_in_here(
@@ -194,7 +183,6 @@ async def logout(
     service: Annotated[AuthService, Depends(service_of)],
 ) -> Response:
     """Sign out, revoking the session in the database; reachable from a locked session."""
-    # `current_viewer` resolved a session, so the handle is there.
     await service.logout(token_from(request))
     forget_session_cookie(response)
     response.headers["Clear-Site-Data"] = CLEAR_CACHE_ON_SIGN_OUT
@@ -294,11 +282,6 @@ async def set_pin(
     except PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-# --- User management (admin) -----------------------------------------------------------------
-#
-# Admin routes acting on somebody else; the service refuses any user who is not a guest.
 
 
 def _user_response(
@@ -462,14 +445,10 @@ async def delete_user(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# --- the app lock ------------------------------------------------------------------------------
-
-#: Why the PIN was refused off the local network; the password always works.
 PIN_NEEDS_THE_LOCAL_NETWORK = "Your PIN only works on your own network. Use your password instead."
 
 
 def _over_the_local_network(request: Request) -> bool:
-    """Whether this request may be answered with a PIN. See `reached_over_the_local_network`."""
     return not came_from_outside(request) and reached_over_the_local_network(
         request.client.host if request.client is not None else None, request.headers.keys()
     )

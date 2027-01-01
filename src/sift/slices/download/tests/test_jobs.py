@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The download job, end to end, with the tool and the import pipeline faked at their seams.
-
-The seams are faked; nothing else is. The ledger is real, the ingress gate is real, the content
-store is real, and the master key is a real key. What is stubbed is the one thing a test must not
-do (reach the internet) and the one slice this one does not own, the import pipeline, which is
-run here by a fake that still puts every file through the real gate.
-"""
 
 from __future__ import annotations
 
@@ -56,7 +49,7 @@ from sift.slices.download.tests.jobs_support import (
     PausedMidFetch,
     PausedMidFetchReporting,
     _caps,
-    _no_real_guard,  # noqa: F401 (autouse)
+    _no_real_guard,  # noqa: F401
     _RecordingFiler,
     _RefusesWithoutCookies,
     _seed_download,
@@ -76,8 +69,6 @@ async def test_a_download_with_nowhere_to_land_fails_before_the_fetch(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """No folder named and none set for its Site: refused with the import's own sentence, and the
-    tool is never asked, so nothing is fetched only to be thrown away."""
     await _seed_download(temp_db, "d1", landing=False)
     fetcher = FakeFetcher(png_bytes())
 
@@ -105,7 +96,6 @@ async def test_a_download_whose_folder_has_gone_fails_before_the_fetch(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """A folder deleted since it was chosen for the Site is the same refusal, asked of the library."""
     await _seed_download(temp_db, "d1", landing=False)
     fetcher = FakeFetcher(png_bytes())
 
@@ -136,19 +126,11 @@ async def test_a_paused_download_keeps_what_arrived_and_settles_as_paused(
     make_context: MakeContext,
     workspaces: Workspaces,
 ) -> None:
-    """The whole of what a pause is worth: the bytes stay, and the job says so.
-
-    The partial is asserted to still be on disk after the handler has returned: the workspace is
-    the job's own, not a temporary directory the handler makes and unmakes, and the queue keeps a
-    paused job's.
-    """
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"},
         capabilities=_caps(content_store, library_store, key=None, workspaces=workspaces),
     )
-    # What the heartbeat does when somebody presses Pause, through the kernel's own seam rather
-    # than by replacing the method: the handler reads `stopping()` and this is what sets it.
     context.told_to_stop("pause")
     fetcher = PausedMidFetch(png_bytes()[:20])
 
@@ -163,8 +145,6 @@ async def test_a_paused_download_keeps_what_arrived_and_settles_as_paused(
     assert fetcher.wrote is not None
     assert fetcher.wrote.exists(), "the partial is still there for the resumed run to continue"
     assert fetcher.wrote.read_bytes() == png_bytes()[:20]
-    # Nothing was imported and nothing was called a failure: the row keeps whatever the route that
-    # asked for the pause wrote on it.
     assert (await _view(download_service, "d1")).status != "failed"
 
 
@@ -177,9 +157,6 @@ async def test_a_paused_download_keeps_its_figures_on_screen_without_a_rate(
     make_context: MakeContext,
     workspaces: Workspaces,
 ) -> None:
-    """A paused row still says what is kept ("20 of 226 bytes kept"), and nothing it says is about a
-    transfer that has stopped: no speed and no time left, which summed into the strip above the queue
-    would read as a download still running. Forgetting the row instead would draw it with no bar."""
     await _seed_download(temp_db, "d1")
     watching = progress.Registry()
     context = await make_context(
@@ -212,13 +189,6 @@ async def test_a_site_that_wants_cookies_nobody_saved_waits_rather_than_failing(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """The row waits and offers Add cookies; it does not fail and offer Try again.
-
-    Caught before the clause that records a permanent refusal, which is the whole of the risk:
-    `CookiesNeeded` is a `LoginRequired`, deliberately, so that a handler which does not know it
-    treats it as a login wall, and one that knows it but catches it second turns the wait
-    silently into a failure.
-    """
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
@@ -263,7 +233,6 @@ async def test_a_download_lands_and_is_attributed(
     assert view.site == "TikTok"
     assert view.username == "creator"
 
-    # The site, the username, and the link to the asset all exist.
     site = await temp_db.fetch_one("SELECT id FROM sites WHERE name = 'TikTok'")
     username = await temp_db.fetch_one("SELECT id FROM usernames WHERE name = 'creator'")
     assert site is not None and username is not None
@@ -273,9 +242,6 @@ async def test_a_download_lands_and_is_attributed(
     )
     assert link is not None
 
-    # The username is indexed text, and attribution happens AFTER the asset was imported. A catch-up
-    # landing between the two would index the asset without it, and nothing would revisit it until
-    # a rebuild: the same staleness as any other edit, through a narrower window.
     assert reindexer.touched_ids == [view.asset_id]
 
 
@@ -287,27 +253,12 @@ async def test_a_link_dropped_on_a_SITE_is_filed_under_it_AND_under_the_one_it_c
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """A drop adds. It replaces nothing.
-
-    A file can come from one Site and belong to another (a mirror, a cross-post, a re-upload),
-    so the address's site and the drop's are not rivals. And the costs are not comparable: an
-    extra filing is one row on the file that one press removes, while a dropped one is a fact
-    nothing else records, lost silently.
-
-    Four assertions together, and each alone would pass against something wrong: the address's site
-    recorded, the drop's Site asked for as well, the person still named, and a control with no
-    aim on it proving neither half is simply always there.
-    """
     await _seed_download(temp_db, "d1")
-    # A Site to aim at, which is not the one the address names.
     await temp_db.execute("INSERT INTO sites (id, name) VALUES (?, ?)", ("p-aimed", "Pmvhaven"))
     await temp_db.execute(
         "UPDATE downloads SET aimed_kind = 'site', aimed_id = ?, aimed_by = ? WHERE id = ?",
         ("p-aimed", "u1", "d1"),
     )
-    # The person the address names, already in the library. Seeded rather than relying on one being
-    # created: the job's `may_create_people` defaults to never, and an existing person matched by
-    # username is the ordinary case anyway.
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
         ("person-1", "creator", "creator"),
@@ -328,18 +279,13 @@ async def test_a_link_dropped_on_a_SITE_is_filed_under_it_AND_under_the_one_it_c
     view = await _view(download_service, "d1")
     assert view.status == "done"
     assert view.asset_id is not None
-    # The download's OWN row still records where the bytes came from.
     assert view.site == "TikTok"
 
-    # The address's answer, which a drop on a Site must not suppress.
     assert await _sites_on(temp_db, view.asset_id) == {"TikTok"}, (
         "a drop on a Site replaced the address's answer instead of joining it"
     )
-    # And the drop's answer, asked for as well rather than instead. Which table the filing writes is
-    # `test_composition.py`'s question; that it is ASKED FOR alongside the other is this one's.
     assert [(call["kind"], call["target_id"]) for call in filer.calls] == [("site", "p-aimed")]
 
-    # Who is untouched by any of it.
     people = await temp_db.fetch_all(
         "SELECT p.name FROM asset_people ap JOIN people p ON p.id = ap.person_id"
         " WHERE ap.asset_id = ?",
@@ -347,9 +293,6 @@ async def test_a_link_dropped_on_a_SITE_is_filed_under_it_AND_under_the_one_it_c
     )
     assert {str(row["name"]) for row in people} == {"creator"}
 
-    # THE CONTROL: the same fetch with no aim on it is filed under the address's site and nothing
-    # else. Without it the set above would pass just as well against a job that files everywhere.
-    # A different address, or the ledger recognises it and skips the fetch entirely.
     await _seed_download(temp_db, "d2", url="https://www.tiktok.com/@creator/video/2")
     plain = await make_context(
         {"download_id": "d2"}, capabilities=_caps(content_store, library_store, key=None)
@@ -375,8 +318,6 @@ async def test_a_download_is_stopped_when_the_disk_runs_low(
     make_context: MakeContext,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A fetch that would fill the disk is cut off, the ledger says why, and the tool is actually
-    stopped: the cancellation reaches the fetcher rather than leaving it running in the background."""
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
@@ -400,13 +341,12 @@ async def test_a_download_is_stopped_when_the_disk_runs_low(
         ) -> Fetched:
             nonlocal cancelled
             try:
-                await asyncio.sleep(30)  # never finishes on its own within the test
+                await asyncio.sleep(30)
             except asyncio.CancelledError:
                 cancelled = True
                 raise
-            return Fetched(files=[])  # pragma: no cover (the sleep is cancelled first)
+            return Fetched(files=[])  # pragma: no cover
 
-    # A full disk, checked almost immediately, so the guard trips before the fetch could complete.
     monkeypatch.setattr(attempt, "_DISK_CHECK_INTERVAL_SECONDS", 0.01)
     monkeypatch.setattr(attempt, "_free_bytes", lambda _path: 0)
 
@@ -436,8 +376,6 @@ async def test_the_room_to_leave_on_the_disk_is_the_number_on_downloads(
     floor_gb: int,
     stopped: bool,
 ) -> None:
-    """Six gigabytes free sits between the two numbers and above the starting five, so only the
-    stored number decides whether the fetch is cut off."""
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
@@ -494,9 +432,6 @@ async def test_a_re_dropped_link_is_skipped(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # An earlier, finished download of the same URL, and the file it produced, which is what makes
-    # it a copy somebody already has. A settled row whose asset has since been deleted is no longer
-    # a reason to skip: there is nothing left for the re-paste to be a duplicate of.
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a-earlier', 'h', 'video', 0)"
     )
@@ -519,7 +454,7 @@ async def test_a_re_dropped_link_is_skipped(
     )
 
     assert (await _view(download_service, "d1")).status == "skipped"
-    assert fetcher.calls == []  # nothing was fetched
+    assert fetcher.calls == []
 
 
 async def test_a_re_dropped_link_is_fetched_again_when_downloads_does_not_skip_repeats(
@@ -530,8 +465,6 @@ async def test_a_re_dropped_link_is_fetched_again_when_downloads_does_not_skip_r
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """The test above with the setting turned off on `Settings > Downloads` and no choice on the
-    paste: the setting is what decided the skip, so off, the link is fetched."""
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a-earlier', 'h', 'video', 0)"
     )
@@ -569,8 +502,6 @@ async def test_a_paste_that_chose_to_download_repeats_is_fetched_whatever_the_se
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """The page decides for THIS download. The same finished earlier row as the test above, the
-    setting still on, and a paste that turned the skip off for itself is fetched, not skipped."""
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a-earlier', 'h', 'video', 0)"
     )
@@ -609,8 +540,6 @@ async def test_a_collection_url_is_re_fetched_even_when_already_done(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # An Instagram story tray changes through the day, so a finished earlier run of the same URL must
-    # NOT skip it: it is fetched again, and repeats are caught per file by the library's dedup.
     story = "https://www.instagram.com/stories/someuser/"
     await temp_db.execute(
         "INSERT INTO downloads (id, url, url_hash, state, created_at) VALUES (?, ?, ?, 'done', 0)",
@@ -629,8 +558,8 @@ async def test_a_collection_url_is_re_fetched_even_when_already_done(
         import_file=real_import,
     )
 
-    assert (await _view(download_service, "d1")).status != "skipped"  # not skipped: re-resolved
-    assert len(fetcher.calls) == 1  # it actually fetched
+    assert (await _view(download_service, "d1")).status != "skipped"
+    assert len(fetcher.calls) == 1
 
 
 async def test_a_re_dropped_link_is_fetched_when_the_job_says_to_pass_the_ledger(
@@ -641,15 +570,6 @@ async def test_a_re_dropped_link_is_fetched_when_the_job_says_to_pass_the_ledger
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """The same set-up as the skip above, and the opposite answer, because of one payload flag.
-
-    Written against a ledger that WOULD skip it: an install where nothing had been fetched before
-    would fetch it either way, so the flag could be deleted and the test would still pass.
-
-    The earlier row needs its file as well as its state: a settled row whose asset has since been
-    deleted is no reason to skip, so without the file this would seed a row the ledger fetches
-    anyway and the flag would stop mattering.
-    """
     await temp_db.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES ('a-earlier', 'h', 'video', 0)"
     )
@@ -673,7 +593,7 @@ async def test_a_re_dropped_link_is_fetched_when_the_job_says_to_pass_the_ledger
     )
 
     assert (await _view(download_service, "d1")).status != "skipped"
-    assert len(fetcher.calls) == 1  # it really fetched
+    assert len(fetcher.calls) == 1
 
 
 async def test_passing_the_ledger_does_not_pass_the_address_check(
@@ -685,12 +605,6 @@ async def test_passing_the_ledger_does_not_pass_the_address_check(
     make_context: MakeContext,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The flag is a second opinion about one record, and nothing else gives way to it.
-
-    Worth its own test because "download it anyway" is exactly the shape of a control that grows
-    into a way past every other guard, and the address guard is the one that stops Sift being
-    pointed at a private network.
-    """
 
     async def refuse(_url: str, **_kwargs: object) -> None:
         raise UrlRejected("That link points to a private address.", reason="private_address")
@@ -725,8 +639,6 @@ async def test_a_download_that_adds_nothing_new_is_marked_a_duplicate(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # First download lands the media; a second of a different URL fetches the very same bytes, which
-    # the library already holds, so it settles as 'duplicate', not a fresh 'done'.
     await _seed_download(temp_db, "first", url="https://public.example/a")
     await _seed_download(temp_db, "second", url="https://public.example/b")
     caps = _caps(content_store, library_store, key=None)
@@ -736,12 +648,12 @@ async def test_a_download_that_adds_nothing_new_is_marked_a_duplicate(
         await download(
             context,
             service=download_service,
-            downloader=FakeFetcher(png_bytes()),  # identical bytes both times
+            downloader=FakeFetcher(png_bytes()),
             import_file=real_import,
         )
 
-    assert (await _view(download_service, "first")).status == "done"  # the media was new
-    assert (await _view(download_service, "second")).status == "duplicate"  # already in the library
+    assert (await _view(download_service, "first")).status == "done"
+    assert (await _view(download_service, "second")).status == "duplicate"
 
 
 async def test_a_download_with_one_new_file_among_duplicates_is_not_a_duplicate(
@@ -752,15 +664,13 @@ async def test_a_download_with_one_new_file_among_duplicates_is_not_a_duplicate(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # A carousel where one slide is already in the library but another is new added something, so it
-    # is a fresh 'done', not a 'duplicate': the whole-download flag must not be the last file's.
     red, green = png_bytes(b"\x00\xff\x00\x00"), png_bytes(b"\x00\x00\xff\x00")
     await _seed_download(temp_db, "first", url="https://public.example/a")
     await _seed_download(temp_db, "second", url="https://public.example/b")
     caps = _caps(content_store, library_store, key=None)
 
     context = await make_context({"download_id": "first"}, capabilities=caps)
-    await download(  # lands the red slide, so it is in the library
+    await download(
         context,
         service=download_service,
         downloader=FakeFetcher(red),
@@ -768,14 +678,14 @@ async def test_a_download_with_one_new_file_among_duplicates_is_not_a_duplicate(
     )
 
     context = await make_context({"download_id": "second"}, capabilities=caps)
-    await download(  # a new green slide then the already-held red one
+    await download(
         context,
         service=download_service,
         downloader=_TwoFileFetcher(green, red),
         import_file=real_import,
     )
 
-    assert (await _view(download_service, "second")).status == "done"  # the green slide was new
+    assert (await _view(download_service, "second")).status == "done"
 
 
 async def test_a_refused_address_fails_without_spawning_a_tool(
@@ -808,7 +718,7 @@ async def test_a_refused_address_fails_without_spawning_a_tool(
     view = await _view(download_service, "d1")
     assert view.status == "failed"
     assert view.error is not None and "private" in view.error
-    assert fetcher.calls == []  # the guard ran before any tool
+    assert fetcher.calls == []
 
 
 async def test_a_disguised_file_is_quarantined_and_no_asset_is_made(
@@ -820,7 +730,6 @@ async def test_a_disguised_file_is_quarantined_and_no_asset_is_made(
     make_context: MakeContext,
 ) -> None:
     await _seed_download(temp_db, "d1")
-    # A downloader that returns a file whose bytes are not the media its name claims.
     fetcher = FakeFetcher(b"this is not a video at all", filename="clip.mp4")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
@@ -834,8 +743,6 @@ async def test_a_disguised_file_is_quarantined_and_no_asset_is_made(
     )
 
     view = await _view(download_service, "d1")
-    # Quarantined, not failed: the download itself worked and the gate refused what was inside. A
-    # failure invites trying again, which fetches the same bytes and sets them aside again.
     assert view.status == "quarantined"
     assert view.error is not None and "quarantined" in view.error
     assert view.asset_id is None
@@ -855,7 +762,6 @@ async def test_a_truncated_download_retries_and_only_fails_when_exhausted(
     ) -> FakeOutcome:
         raise IngressRejected(Reason.NOT_DECODABLE)
 
-    # First attempt of three: the handler re-raises for a retry and leaves the ledger untouched.
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"},
@@ -871,7 +777,6 @@ async def test_a_truncated_download_retries_and_only_fails_when_exhausted(
         )
     assert (await _view(download_service, "d1")).status == "running"
 
-    # A single-attempt job: the last attempt records the plain failure before it re-raises.
     await _seed_download(temp_db, "d2", url="https://public.example/two")
     last = await make_context(
         {"download_id": "d2"},
@@ -900,7 +805,6 @@ async def test_a_login_needed_with_nobody_logged_in_blocks(
     master_key: bytes,
     admin_id: str,
 ) -> None:
-    # A saved TikTok login exists, but the key that opens it is absent (nobody logged in).
     await download_service.save_connection(
         site="TikTok", cookie="c=1", master_key=master_key, by=admin_id
     )
@@ -916,7 +820,6 @@ async def test_a_login_needed_with_nobody_logged_in_blocks(
             downloader=FakeFetcher(png_bytes()),
             import_file=real_import,
         )
-    # A wait, not a failure: the ledger is not marked failed.
     assert (await _view(download_service, "d1")).status != "failed"
 
 
@@ -946,7 +849,6 @@ async def test_a_login_needed_with_the_admin_logged_in_uses_the_cookie(
         import_file=real_import,
     )
 
-    # The cookie was decrypted and handed to the tool.
     assert fetcher.calls[0][1] is not None
     assert (await _view(download_service, "d1")).status == "done"
 
@@ -965,7 +867,6 @@ async def test_a_corrupt_saved_login_is_a_failure_not_a_wait(
         site="TikTok", cookie="c=1", master_key=master_key, by=admin_id
     )
     await _seed_download(temp_db, "d1")
-    # The key present is not the one the cookie was sealed with.
     from sift.slices.auth.crypto import generate_master_key
 
     context = await make_context(
@@ -993,8 +894,6 @@ async def test_a_corrupt_saved_login_is_a_failure_not_a_wait(
     [
         (LoginRequired("Instagram needs you to be logged in."), "logged in"),
         (NothingFound("nothing here"), "nothing"),
-        # A resolver or redirect handed back a private/internal address the fetcher refused: as
-        # permanent as an SSRF refusal on the pasted link itself.
         (
             UrlRejected("That link points to a private address.", reason="private_address"),
             "private",
@@ -1079,9 +978,7 @@ async def test_a_transient_fetch_error_retries(
             downloader=Flaky(),
             import_file=real_import,
         )
-    assert (
-        await _view(download_service, "d1")
-    ).status == "running"  # not failed; a retry is coming
+    assert (await _view(download_service, "d1")).status == "running"
 
 
 async def test_a_site_that_stopped_responding_ends_the_job_on_its_first_attempt(
@@ -1092,8 +989,6 @@ async def test_a_site_that_stopped_responding_ends_the_job_on_its_first_attempt(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """A Site that went quiet for the whole timeout is not tried again by the queue: every attempt
-    would sit through the same wait, so a dead Site would cost one wait per attempt."""
 
     class Silent:
         def handles(self, url: str) -> bool:
@@ -1137,8 +1032,6 @@ async def test_a_run_that_never_finished_is_recorded_with_what_the_site_said(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """On the last attempt a retryable failure is written with what was learned about it (a 521
-    from a server that was down keeps its code), not as one sentence every such failure shares."""
 
     class Down:
         def handles(self, url: str) -> bool:
@@ -1191,7 +1084,7 @@ async def test_a_vanished_download_row_is_a_no_op(
         service=download_service,
         downloader=FakeFetcher(png_bytes()),
         import_file=real_import,
-    )  # returns quietly
+    )
 
 
 async def test_a_download_with_no_username_still_lands(
@@ -1202,8 +1095,6 @@ async def test_a_download_with_no_username_still_lands(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # A public host with no username in its path: a site is guessed, there is no username, and the
-    # attribution step is skipped, but the media still lands.
     url = "https://public.example/clip"
     await _seed_download(temp_db, "d1", url=url)
     context = await make_context(
@@ -1228,7 +1119,6 @@ async def test_a_url_with_no_recognizable_site_still_lands(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    # A single-label host: no site is derived, so there is nothing to look a login up by.
     url = "http://internalhost/clip"
     await _seed_download(temp_db, "d1", url=url)
     context = await make_context(
@@ -1273,7 +1163,7 @@ async def test_a_connection_with_no_saved_secret_fetches_anonymously(
         import_file=real_import,
     )
     assert (await _view(download_service, "d1")).status == "done"
-    assert fetcher.calls[0][1] is None  # no cookie was used
+    assert fetcher.calls[0][1] is None
 
 
 async def test_register_handlers_claims_the_download_type(
@@ -1311,12 +1201,6 @@ async def test_a_payload_without_a_download_id_is_a_bug(
         )
 
 
-# --- the wire from a download to a Person -----------------------------------------------------
-#
-# These test the call, not the service behind it: a call that left every argument at its default
-# would make the whole feature do nothing while the service and the handler each read right.
-
-
 async def test_a_download_from_a_creator_site_files_itself_under_the_person(
     download_service: DownloadService,
     temp_db: Database,
@@ -1325,8 +1209,6 @@ async def test_a_download_from_a_creator_site_files_itself_under_the_person(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """The point of the whole thing: nobody types a name and the file is filed under whoever
-    posted it."""
 
     async def yes() -> bool:
         return True
@@ -1363,18 +1245,10 @@ async def test_the_uploader_the_resolver_named_is_used_when_the_address_names_no
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """Resolving a link often answers "who posted this" for an address that does not say.
-
-    YouTube's oEmbed names the channel behind a short link; RedGIFs' API names its uploader; an
-    Instagram story link carries the username after the route word. All of it is computed and put
-    on the resolved media; a seam that handed back only a list of paths would drop it, and the job
-    would attribute from the ADDRESS alone and file those downloads under their site and nobody.
-    """
 
     async def yes() -> bool:
         return True
 
-    # A post link with no username in it, which is what Instagram's own Copy Link produces.
     await _seed_download(temp_db, "d1", url="https://www.instagram.com/p/Abc123/")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
@@ -1390,7 +1264,6 @@ async def test_the_uploader_the_resolver_named_is_used_when_the_address_names_no
 
     view = await _view(download_service, "d1")
     assert view.username == "whoever"
-    # And HOW it was learned, which the row keeps because nothing can work it out afterwards.
     assert await _username_from(temp_db, "d1") == "resolver"
     person = await temp_db.fetch_one("SELECT id, name FROM people")
     assert person is not None, "the resolver named somebody and nobody was made"
@@ -1412,9 +1285,7 @@ async def test_the_address_wins_over_what_the_resolver_guessed(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """A username IN the address is believed over one the resolver worked out. Somebody pasting a
-    link chose that link, and a best-effort guess does not get to overrule it."""
-    await _seed_download(temp_db, "d1")  # .../@creator/video/1
+    await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"}, capabilities=_caps(content_store, library_store, key=None)
     )
@@ -1438,7 +1309,6 @@ async def test_a_download_creates_nobody_when_the_preference_says_not_to(
     real_import: RealImport,
     make_context: MakeContext,
 ) -> None:
-    """Off, the site and the username are still recorded and nobody is invented."""
 
     async def no() -> bool:
         return False
@@ -1461,9 +1331,6 @@ async def test_a_download_creates_nobody_when_the_preference_says_not_to(
 
 
 async def test_a_failure_nothing_foresaw_goes_through_untouched_and_writes_nothing() -> None:
-    """Written down as the download's failure it would read as something the tool reported. It
-    goes through as it is, and the queue's own retry and error record take it; nothing here so
-    much as reads the row (the stand-ins below would fail if anything did)."""
     unforeseen = RuntimeError("an error no branch names")
 
     with pytest.raises(RuntimeError) as raised:
@@ -1479,8 +1346,6 @@ async def test_a_failure_nothing_foresaw_goes_through_untouched_and_writes_nothi
 
 
 async def test_a_lookup_that_failed_for_now_is_retried_and_written_down_only_at_the_last() -> None:
-    """The network was down, not the address wrong: retried after the wait, and the row told the
-    network's sentence only once no try is left."""
     from types import SimpleNamespace
 
     from sift.slices.download.url_guard import LOOKUP_FAILED_FOR_NOW, LookupFailedForNow

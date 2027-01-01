@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The model process runs in a job of its own: it cannot outlive Sift, and its peak is read at its end."""
 
 from __future__ import annotations
 
@@ -45,9 +44,7 @@ async def test_the_model_process_and_the_interpreter_doing_its_work_are_in_one_j
         assert child is not None
         held = sp._job_of(child)
         assert held is not None, "the model process was started outside a job"
-        # The id the work is done under, which under a launcher is the launcher's child.
         assert runner._pid in _job_ids(_job_api(), held[1])
-        # Its processor time is the job's, with the tools'; never counted a second time.
         assert child not in device_load._CHILDREN
     finally:
         with capture_logs() as logs:
@@ -76,7 +73,6 @@ async def test_the_running_model_process_says_the_most_it_has_committed(settings
 async def test_a_model_process_with_no_job_says_no_memory(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What a system with no jobs answers: nothing, never nought."""
     monkeypatch.setattr(sp, "_job_api", lambda: None)
     store = WeightStore(settings, "probe")
     weight = await _example_model(store)

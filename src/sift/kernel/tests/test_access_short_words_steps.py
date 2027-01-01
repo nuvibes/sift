@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A word too short for the index, typed beside one the index holds, is tested on that word's
-matches alone: the page and its total cost steps with the files matched, not with the library."""
 
 from __future__ import annotations
 
@@ -41,7 +39,6 @@ async def _add(temp_db: Database, root_id: str, names: list[str], start: int) ->
 
 
 def _words(text: str) -> AllOf:
-    """The words as the search compiles them: the half the index holds, the half it does not."""
     halves = (("text_match", fts_match(text)), ("text_contains", fts_contains(text)))
     return AllOf(tuple(Where(key) for key, words in halves if words is not None))
 
@@ -87,10 +84,7 @@ async def test_a_short_word_beside_an_indexed_one_costs_with_the_matches(
     large, again, total = await asyncio.to_thread(_read, path, viewer, "harbour ab")
     alone_large, _, _ = await asyncio.to_thread(_read, path, viewer, "harbour")
     assert (again, total) == (shown, 15)
-    # The short word's own share: what it adds to the indexed word's read, nothing where it
-    # narrows that read by more than it costs.
     added, added_large = small - alone, large - alone_large
     assert added_large < 1.5 * max(added, 0) + 500, f"it added {added} steps, then {added_large}"
     if who == "admin":
-        # A guest's word is read over the files the guest may see (`per viewer` in the ledger).
         assert large < 1.5 * small, f"{small} steps over 330 files, {large} over 1,230"

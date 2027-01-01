@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Capture: the front door for bytes, routing every drop, paste, upload and link.
-
-One import pipeline serves every path, so the magic-byte gate fires in exactly one place.
-"""
 
 from __future__ import annotations
 

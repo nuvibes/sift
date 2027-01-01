@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Something being merged away is counted by no card and no wall's total from its mark on, for every
-kind it can be and every way a viewer and Hidden can stand; and the rule has one home."""
 
 from __future__ import annotations
 
@@ -39,12 +37,10 @@ async def _mark(database: Database, shelf: Shelf) -> None:
 async def test_no_card_and_no_total_counts_what_is_being_merged_away(
     kind: str, hidden: bool, temp_db: Database, access: Repository, actors: Actors
 ) -> None:
-    """`hidden`: the one going is in the admin's Hidden, and is taken off once and not twice."""
     shelf = await Shelf(temp_db, kind).build(files=6, kept=2, hidden=1, actors=actors)
     if hidden:
         await hide(temp_db, kind, shelf.going, actors.admin.id)
         await settled(temp_db)
-    # Shown one file, which the one going is not on: nothing of theirs changes.
     some = await create_user(temp_db, actors.guest.role)
     lent = new_id()
     await temp_db.execute(_TAG, (lent,))
@@ -65,7 +61,6 @@ async def test_no_card_and_no_total_counts_what_is_being_merged_away(
         expected |= {"person"} if kind != "person" else set()
         expected |= {"song"} if kind != "song" else set()
         assert fewer == (set() if unseen else expected), name
-        # The Sites wall's own panel: a network going is no value of Part of.
         parts = await access.site_facets(viewer, "parent")
         assert shelf.going not in {one.value for one in parts}
 
@@ -99,13 +94,11 @@ _COLLECTION = "INSERT INTO collections (id, name, owner_id, created_at) VALUES (
 _IN_IT = "INSERT INTO collection_items (asset_id, collection_id) VALUES (?, ?)"
 
 
-#: No statement reads the side going without naming its column, or the table it is in.
 _SPELLS_IT = re.compile(r"\blosing_id\b|\b(?:FROM|JOIN)\s+merging\b", re.IGNORECASE)
 
 
 @pytest.mark.unit
 def test_what_is_being_merged_away_is_read_in_one_module() -> None:
-    """Every other statement of the kernel's access takes the clause from `merging`."""
     home = Path(sift.kernel.access.__file__).parent
     spelled = {
         path.relative_to(home).as_posix()

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every statement Insights can say, built as pieces, read back and held to the eight rules.
-
-One row per KIND of statement, in `SAID`, which is what `statements.py` being one module of pure
-builders makes possible: the whole vocabulary is a table, and a rule checked over the table has no
-hole where somebody forgot to check one sentence. The example set is pinned word for word
-(`PINNED`), its people taken from the project's invented cast (`tests/gates/data/names_cast.txt`),
-because a name-shaped string in the tree must be on it.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +16,6 @@ from sift.slices.insights.statements import Moment, Named, period_of
 
 pytestmark = pytest.mark.unit
 
-#: Friday, 25 September 2026: every period below is read from here.
 TODAY = date(2026, 9, 25)
 
 SOMEBODY = "Neve Alder"
@@ -46,8 +37,6 @@ TODAY_ONLY = period_of("day", TODAY, TODAY, None)
 LAST_YEAR = period_of("year", date(2025, 6, 1), TODAY, None)
 EVER = period_of("all", TODAY, TODAY, date(2026, 3, 3))
 
-#: EVERY STATEMENT INSIGHTS CAN SAY, as (what it is, the line). Every public builder is here:
-#: `test_every_builder_is_in_the_table` fails for one that is not.
 SAID: tuple[tuple[str, say.Line | None], ...] = (
     (
         "headline, a closed month",
@@ -190,7 +179,6 @@ SAID: tuple[tuple[str, say.Line | None], ...] = (
     ("together, O", together.together("week", together.Pair("viewed", "o", 11, 0.65))),
 )
 
-#: THE EXAMPLE SET, WORD FOR WORD, pinned so the sentences cannot drift.
 PINNED = [
     (SAID[0][1], "You viewed 41 hours in August: 29 of videos, 9 of pictures, 3 of GIFs."),
     (SAID[9][1], "312 videos, 1,240 pictures and 96 GIFs, across 212 views."),
@@ -207,7 +195,6 @@ PINNED = [
         SAID[21][1],
         "Your earliest start was 07:10 on Tuesday, and your latest finish was 01:40 on Saturday.",
     ),
-    # Further lines, pinned so they cannot drift either.
     (
         SAID[1][1],
         "You viewed 12 hours this month so far: 8 of videos, 3 of pictures, 1 of GIFs.",
@@ -270,7 +257,6 @@ PINNED = [
 
 
 def said_as(what: str) -> say.Line | None:
-    """A line of `SAID` by what it is."""
     return next(line for one, line in SAID if one == what)
 
 
@@ -330,8 +316,6 @@ def test_the_statements_read_exactly(line: say.Line | None, words: str) -> None:
 
 @pytest.mark.parametrize(("what", "line"), SAID, ids=[one for one, _ in SAID])
 def test_every_statement_is_a_sentence_in_sifts_words(what: str, line: say.Line | None) -> None:
-    """Rules 5 and 7, and the house style: a sentence with its full stop, no decimal anywhere,
-    "viewed" and never "watched", American spelling, and no dash bolting a second idea on."""
     words = say.text_of(line or ())
     assert words, what
     assert words.endswith("."), f"{what}: {words}"
@@ -344,7 +328,6 @@ def test_every_statement_is_a_sentence_in_sifts_words(what: str, line: say.Line 
 
 
 def test_every_builder_is_in_the_table() -> None:
-    """A builder added and not listed in `SAID` fails here, so no sentence escapes the rules."""
     source = inspect.getsource(inspect.getmodule(test_every_builder_is_in_the_table))  # type: ignore[arg-type]
     table = source[source.index("SAID: tuple") : source.index("#: THE EXAMPLE SET")]
     modules = {"st": st, "statements_cards": statements_cards, "together": together}
@@ -364,7 +347,6 @@ def test_every_builder_is_in_the_table() -> None:
 
 
 def test_the_floors_are_the_plans() -> None:
-    """Rule 2: 10 sittings, 5 decisions, a share of no fewer than 10 things."""
     assert (st.SITTINGS_FLOOR, st.DECISIONS_FLOOR, st.SHARE_FLOOR) == (10, 5, 10)
     assert st.NOT_ENOUGH == "There isn't enough activity in this period to show yet."
 
@@ -389,7 +371,6 @@ def test_the_floors_are_the_plans() -> None:
     ],
 )
 def test_a_length_of_time_is_rounded_like_a_person(ms: int, said: str) -> None:
-    """Rule 5: minutes whole under an hour, hours whole from two, never a decimal."""
     assert st.duration(ms) == said
 
 
@@ -397,9 +378,6 @@ def test_a_length_of_time_is_rounded_like_a_person(ms: int, said: str) -> None:
     "ms", [2 * HOUR + MINUTE, 11 * HOUR + 37 * MINUTE, 41 * HOUR + 29 * MINUTE]
 )
 def test_a_sentence_and_the_figure_above_it_never_say_two_lengths(ms: int) -> None:
-    """A recap card says a length twice, "11 h 37 min" over "...: 12 hours.". Where the sentence's
-    whole hours drop the minutes the figure keeps, it says "about"; where the figure is whole hours
-    too, the two are the same number."""
     figure, sentence = st.duration_short(ms), st.duration(ms)
     if "min" in figure:
         assert sentence.startswith("about ")
@@ -419,7 +397,6 @@ def test_a_count_keeps_its_comma_and_says_about_past_a_hundred_thousand(
 
 
 def test_an_open_period_says_so_far_once_and_is_never_compared() -> None:
-    """Rule 3: "so far" on an open period's headline; no comparison where either side is open."""
     parts = {"video": 5 * HOUR}
     assert "so far" in say.text_of(st.viewed(THIS_MONTH, 5 * HOUR, parts))
     assert "so far" not in say.text_of(st.viewed(AUGUST, 5 * HOUR, parts))
@@ -428,7 +405,6 @@ def test_an_open_period_says_so_far_once_and_is_never_compared() -> None:
 
 
 def test_mostly_is_said_only_over_a_majority_of_enough_sessions() -> None:
-    """Rule 1: no adjective without its figure. "Mostly" means more than half, over at least ten."""
     assert "mostly" in say.text_of(st.theater(AUGUST, 5 * HOUR, WALL, 3 * HOUR, 10))
     assert "mostly" not in say.text_of(st.theater(AUGUST, 5 * HOUR, WALL, 3 * HOUR, 9))
     assert "mostly" not in say.text_of(st.theater(AUGUST, 6 * HOUR, WALL, 3 * HOUR, 20))
@@ -440,7 +416,6 @@ def test_a_share_of_fewer_than_ten_things_is_not_said() -> None:
 
 
 def test_every_named_thing_is_a_link_where_it_sits() -> None:
-    """The person and the wall are pieces with their kind and id, never words to search for."""
     person = st.most_viewed_person(THIS_MONTH, PERSON, HOUR, {"video": 1})
     (named,) = say.things_in(person)
     assert (named.kind, named.id, named.text) == ("person", "p1", SOMEBODY)
@@ -451,7 +426,6 @@ def test_every_named_thing_is_a_link_where_it_sits() -> None:
 
 
 def test_a_period_is_this_devices_calendar() -> None:
-    """A week is Monday to Sunday; a month its own days; "all" from the first recorded day."""
     week = period_of("week", TODAY, TODAY, None)
     assert (week.start, week.end) == (date(2026, 9, 21), date(2026, 9, 27))
     assert (THIS_MONTH.start, THIS_MONTH.end) == (date(2026, 9, 1), date(2026, 9, 30))
@@ -462,7 +436,6 @@ def test_a_period_is_this_devices_calendar() -> None:
 
 
 def test_a_day_and_a_week_are_named_from_where_today_stands() -> None:
-    """A day is today, yesterday, or its weekday and date; a week this, last, or the week of."""
     yesterday = period_of("day", date(2026, 9, 24), TODAY, None)
     tuesday = period_of("day", date(2026, 9, 22), TODAY, None)
     last_year = period_of("day", date(2025, 9, 22), TODAY, None)
@@ -504,14 +477,11 @@ def test_everything_has_no_period_before_it_and_an_unknown_span_is_refused() -> 
 
 
 def test_a_part_in_another_unit_than_the_whole_keeps_its_own_unit() -> None:
-    """ "3 hours: 2 of videos, 30 minutes of pictures": a bare 30 would read as 30 hours."""
     line = st.viewed(AUGUST, 3 * HOUR, {"video": 2 * HOUR, "image": 30 * MINUTE})
     assert say.text_of(line) == "You viewed 3 hours in August: 2 of videos, 30 minutes of pictures."
 
 
 def test_a_part_in_the_wholes_unit_after_one_in_minutes_says_its_hours() -> None:
-    """ "4 hours: 13 minutes of videos, 28 minutes of pictures, 3 in Theater" read the 3 as three
-    minutes: a bare figure is only bare while the whole's unit is the last one said."""
     line = st.viewed(
         AUGUST,
         3 * HOUR + 33 * MINUTE,
@@ -535,26 +505,21 @@ def test_two_closed_days_are_compared_with_the_day_before() -> None:
 
 
 def test_a_figure_of_nothing_says_nothing() -> None:
-    """Rule 2's other half: a zero is not a sentence, and neither is a busiest weekday of a
-    single day, which has no other day to be busier than."""
     assert st.opened(THIS_WEEK, 0) is None
     assert st.busiest_weekday(TODAY_ONLY, 4, HOUR, HOUR) is None
     assert st.busiest_weekday(AUGUST, 4, 0, HOUR) is None
     assert st.organized(THIS_MONTH, 0) is None
     assert st.opinions(0, 0) is None
     assert say.text_of(st.opinions(44, 0) or ()) == "You rated 44 files."
-    # The tallest bar of an empty chart, and a single day's, which has one bar to be tallest.
     assert st.biggest(AUGUST, date(2026, 8, 14), 0) is None
     assert st.biggest(TODAY_ONLY, TODAY, 5 * HOUR) is None
     assert st.most_from(SITE, 0) is None
-    # A single day's own start needs no day under it: it is that day.
     assert st.on_the_day(TODAY_ONLY, Moment(TODAY, 9 * 60)) is None
     assert statements_cards.downloaded(AUGUST, 0) is None
     assert statements_cards.theater_showed(AUGUST, 0) is None
 
 
 def test_an_hour_mark_is_the_hour_alone_on_either_clock() -> None:
-    """The mark under an hour's bar: short enough to stand a bar apart from the next."""
     assert [st.hour_mark(hour, "12") for hour in (0, 1, 11, 12, 13, 23)] == [
         "12 AM",
         "1 AM",
@@ -567,9 +532,6 @@ def test_an_hour_mark_is_the_hour_alone_on_either_clock() -> None:
 
 
 def test_a_figure_carries_its_words_by_the_statements_own_rule() -> None:
-    """A tile never reads "41.2 h": the figure's words are the server's, sent beside the number,
-    in the short form a measured length takes on a tile ("1 d 17 h" where a sentence says "41
-    hours"), and a time of day or a size is left to the screen."""
     from sift.slices.insights.models import Figure, NamedRow
 
     assert Figure(label="Viewed", value=148_000_000, unit="ms").said == "1 d 17 h"
@@ -581,8 +543,6 @@ def test_a_figure_carries_its_words_by_the_statements_own_rule() -> None:
     assert "said" in Figure(label="Viewed", value=0, unit="count").model_dump()
 
 
-#: The words that would say one measure caused another: a sentence putting two side by side says
-#: they happened together, never why.
 CAUSE_WORDS = ("because", "so", "led to", "made you", "thanks to", "due to")
 
 
@@ -590,13 +550,10 @@ CAUSE_WORDS = ("because", "so", "led to", "made you", "thanks to", "due to")
 def test_no_statement_says_one_thing_caused_another(what: str, line: say.Line | None) -> None:
     words = say.text_of(line or ()).lower()
     for cause in CAUSE_WORDS:
-        # "so far" is the open period's, a time and never a joiner.
         assert not re.search(rf"\b{cause}\b(?! far)", words), f"{what}: {cause!r} in {words}"
 
 
 def _labels_drawn(module: object) -> set[str]:
-    """Every figure label a module's source draws: `label="..."`, `figure("...")`,
-    `files_figure("...")`, and a definition asked for by name."""
     source = inspect.getsource(module)  # type: ignore[arg-type]
     found = set(re.findall(r'label="([^"]+)"', source))
     found |= set(re.findall(r'\.(?:files_)?figure\(\s*"([^"]+)"', source))
@@ -625,7 +582,6 @@ def _run(pattern: str) -> list[int]:
     return [int(one) for one in pattern.split()]
 
 
-#: Nine closed periods: Theater rising with starring, viewing against arrivals with no order.
 SERIES = {
     "theater": _run("1 2 3 4 5 6 7 8 9"),
     "starred": _run("2 1 4 3 6 5 8 7 9"),
@@ -667,7 +623,6 @@ def test_a_pair_of_the_top_person_names_them() -> None:
 
 
 def test_the_spans_together_reads_are_closed_and_whole() -> None:
-    """A month's days before today; a year's whole weeks; everything's whole months."""
     unit, days = together.closed_spans(THIS_MONTH)
     assert unit == "day" and len(days) == 24 and days[-1] == (date(2026, 9, 24),) * 2
     unit, weeks = together.closed_spans(period_of("year", TODAY, TODAY, None))

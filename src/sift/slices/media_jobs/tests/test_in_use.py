@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The beat a browser or the app sends while a person gives it input, driven against the real app."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ class _Clock:
 
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
-    """A fresh moment the route marks, on a clock the test holds still."""
     now = _Clock()
     monkeypatch.setattr(attention, "USED", attention.Used(clock=now))
     return now
@@ -69,7 +67,6 @@ def test_signed_out_the_beat_is_refused_and_marks_nothing(
     client: TestClient, clock: _Clock
 ) -> None:
     assert client.post(BEAT).status_code in (401, 403)
-    # A session Sift does not hold, with its own matching header: past the CSRF check, not in.
     client.cookies.set(SESSION_COOKIE_NAME, "a-session-that-ended")
     client.headers[CSRF_HEADER_NAME] = derive_csrf_token("a-session-that-ended")
     assert client.post(BEAT).status_code == 401
@@ -80,16 +77,13 @@ def test_a_guests_beat_is_answered_empty_marks_the_moment_and_logs_nothing(
     client: TestClient, clock: _Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _sign_in(client, "guest")
-    # The router module by name: the package binds `router` over it.
     for module in (attention, sys.modules["sift.slices.media_jobs.router"]):
         uncached_log(monkeypatch, module)
-    # A connection's first read parses the whole schema, and the database says so on any route.
     monkeypatch.setattr(log_module, "SLOW_LEVEL", "debug")
     with capture_logs() as logs:
         answer = client.post(BEAT)
     assert (answer.status_code, answer.content) == (204, b"")
     assert attention.USED.seconds_since() == 0.0
-    # The front door times every request in one line of its own; the beat adds none.
     said = [line for line in logs if line.get("event") != "http.request"]
     assert [line for line in said if line.get("log_level") != "debug"] == []
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files already here that a task set to start as files are imported never got to: taken up
-without a press, only by such a task, and only where nothing was made and nothing is coming."""
 
 from __future__ import annotations
 
@@ -59,8 +57,6 @@ NO_FILE = Lack("0")
 
 
 class Rig:
-    """A library with its products, each task's When as `starts`, and the folders' own answers."""
-
     def __init__(
         self,
         queue: JobQueue,
@@ -79,7 +75,6 @@ class Rig:
         self.products.pressed = self.older.pressed
 
     def start(self) -> OlderFiles:
-        """As a start of Sift makes it: nothing remembered but what the library holds."""
 
         async def begins(key: str) -> bool:
             return key in self.starts
@@ -108,14 +103,12 @@ class Rig:
         ]
 
     def offer(self, made: Made, **about: Any) -> Made:
-        """One product, whose task starts as files are imported unless `starts` is changed."""
         given: dict[str, Any] = {"governed_by": made.key, "never_made": EVERY_FILE, **about}
         self.products.register(replace(made.product(), **given))
         self.starts.add(made.key)
         return made
 
     async def runs(self) -> dict[str, dict[str, Any]]:
-        """Each run begun, by its type."""
         found = {}
         for one in await self.older.take_up():
             job = await self.queue.get(one)
@@ -175,8 +168,6 @@ async def test_a_run_begins_for_each_family_over_what_its_tasks_never_got_to(rig
 
 
 async def test_only_a_task_set_to_start_as_files_are_imported_begins_one(rig: Rig) -> None:
-    """One set to a press or to quiet hours does not; nor one with models missing, one whose
-    product names no such files, or one with none."""
 
     async def missing() -> str | None:
         return "Its models aren't here."
@@ -213,8 +204,6 @@ async def test_nothing_begins_where_every_file_was_made_once_or_no_switch_decide
 async def test_a_file_with_a_task_for_it_is_left_to_that_task(
     rig: Rig, context_for: ContextFor
 ) -> None:
-    """Waiting, landing or failed: a failed one keeps its Retry, and started again here it would
-    fail at every start. A task for another product is no task for this one."""
     waiting, landing, failed, other, refused = await rig.files("abcde")
     faces = {waiting, landing, failed, other, refused}
     rig.offer(Made("faces", faces, family=Family.IDENTIFY))
@@ -279,7 +268,6 @@ async def test_a_task_set_to_a_press_meanwhile_begins_nothing_more(
     await build_file(context, products=rig.products, older=rig.older)
     assert previews.built == [], "and what it had handed out makes nothing"
 
-    # The same task taken over by a press is the press's: made whatever the task is set to.
     context = await context_for(GENERATE_FILE, task, requested_by="somebody")
     await build_file(context, products=rig.products, older=rig.older)
     assert previews.built == [a]
@@ -351,7 +339,6 @@ async def test_a_cancel_stays_a_cancel_until_somebody_presses_run_now(rig: Rig) 
     job = await rig.queue.get(pressed)
     assert job is not None and job.state is JobState.QUEUED
 
-    # The press asked for the work again, and the task still starts as files are imported.
     [again] = await rig.start().take_up()
     assert (await _payload(rig, again))["products"] == ["previews"]
 
@@ -376,8 +363,6 @@ async def test_setting_the_task_again_asks_for_its_own_work_alone(rig: Rig) -> N
 
 
 async def test_one_files_cancel_holds_for_that_file(rig: Rig) -> None:
-    """Its run goes on, and the file is left alone while its canceled task is on record; the task
-    set again since has it looked at again."""
     a, b = await rig.files("ab")
     rig.offer(Made("previews", {a, b}))
     task = await rig.queue.enqueue(GENERATE_FILE, {"asset_id": a, "products": ["previews"]})
@@ -441,7 +426,6 @@ async def test_work_of_its_own_kind_canceled_is_its_products_work(rig: Rig) -> N
 
 
 async def test_looking_keeps_no_count_of_its_own(rig: Rig, temp_db: Database) -> None:
-    """The kept counts are a fixed number, given up oldest first: these pages read a press's."""
     [a] = await rig.files("a")
     rig.offer(Made("previews", {a}))
     await rig.content.lacking_page([replace(await _lack(rig), product="previews")], limit=1)
@@ -538,7 +522,6 @@ async def test_work_an_older_model_or_setting_did_is_not_never_made(
         "music": music.MusicStore(temp_db).never_fingerprinted(),
     }[product]
     old, new = await rig.files("ab")
-    # As a file is before its first task: these come fingerprinted.
     await temp_db.execute("UPDATE assets SET fingerprint_version = NULL")
 
     assert await rig.content.true_among(never, [old, new]) == {old, new}

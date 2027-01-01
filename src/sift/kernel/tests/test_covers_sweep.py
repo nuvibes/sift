@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The leftovers sweep and the covers kept in the cache: an uploaded cover is the only copy and is
-never offered, a cut a cover is drawn through is kept, and a cut no cover draws on is collected."""
 
 from __future__ import annotations
 
@@ -58,7 +56,6 @@ async def _tag(
 
 
 async def _a_still(resources: Resources, at_ms: int) -> tuple[str, Path]:
-    """A file whose still at `at_ms` is in the cache, as the cover route would serve it."""
     asset_id = new_id()
     await resources.database.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'video', ?)",
@@ -100,7 +97,6 @@ async def test_only_a_cut_no_cover_draws_on_is_collected(resources: Resources) -
 
 
 async def test_an_uploaded_cover_is_never_a_leftover(resources: Resources) -> None:
-    """With no frame at all: the upload is the only copy of the picture."""
     pictures = CoverPictures(resources.database, resources.settings)
     upload = await pictures.path_of(await pictures.receive(bytes_reader(_two_halves())))
 
@@ -128,8 +124,6 @@ async def test_a_cut_whose_scratch_was_swept_sends_the_whole(
 
 
 async def test_a_cover_with_nothing_to_cut_from_keeps_no_cut(resources: Resources) -> None:
-    """A window bound to another picture, a moment with no still yet, a still whose file has gone,
-    a still that names a place outside the cache, and an upload whose file has gone."""
     pictures = CoverPictures(resources.database, resources.settings)
     asset_id, _ = await _a_still(resources, at_ms=4000)
     await _tag(resources, _HALF, asset_id=asset_id, at_ms=9000)

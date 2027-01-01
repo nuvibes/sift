@@ -1,4 +1,3 @@
-/* The rail in one window while it is arranged in another. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -12,7 +11,6 @@ const HIDDEN = 'sift.rail.hidden';
 const get = vi.spyOn(api, 'get');
 const put = vi.spyOn(api, 'put');
 
-/** The shipped rail with People first. */
 const PEOPLE_FIRST = ['people', 'browse', ...DEFAULT_RAIL_ORDER.slice(2)];
 
 let account: Record<string, string> = {};
@@ -35,7 +33,6 @@ async function settle(): Promise<void> {
 	for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
 }
 
-/** An answer held back until the test lets it go. */
 function held<T>(): { promise: Promise<T>; answer: (value: T) => void } {
 	let answer: (value: T) => void = () => {};
 	const promise = new Promise<T>((resolve) => (answer = resolve));

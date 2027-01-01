@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A backup goes to a folder past Windows' limit, holds what lies past it, and comes back whole."""
 
 from __future__ import annotations
 

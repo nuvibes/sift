@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Playback pane's words, and what somebody can find on it that is not a registry setting. */
 import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Choose how videos and photos play in the players and Theater.',
 	cannotLoad: "Sift couldn't load these settings. Reload the page to try again.",
-	/* Theater's group. What a wall STARTS as; every cell can be changed on the wall itself. */
 	theater: 'Theater',
-	/** The first two groups: where a video is picked up again, and the copies made to play one. */
 	leftOff: 'Where you left off',
 	converted: 'Transcoded videos',
 	popout: 'Popout',
-	/* The drawer's Screenshot press. Both rows' words are the registry's; this is the group's. */
 	screenshots: 'Screenshots',
-	/* Why a search or a link lands on no row. The folder a saved screenshot goes to is an admin's
-	   choice, because it adds a file to the library; the three the player keeps are set by using it. */
 	folderIsAdmins:
 		'Only admins can save screenshots to a library folder. Sift downloads yours instead.',
 	onThePlayer: (label: string) =>
@@ -24,8 +18,6 @@ export const COPY = {
 		help: 'Keep videos playing in the mini player when you click a link that takes you out of the popout player.',
 		more: 'If you turn this off, the video stops. Pressing Escape or clicking outside the popout always stops the video.'
 	},
-	/* The phone as a remote. A fact about THIS browser, remembered in it, so it is not a registry
-	   setting: the same person may want the laptop on the sofa driven and the desk's tab left alone. */
 	remote: 'Remote',
 	thisBrowser: {
 		name: 'Let your phone control this browser',
@@ -52,7 +44,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.thisBrowser.help,
 		keywords: 'remote phone control cast pair tab browser laptop'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.leftOff,
 		section: 'playback',

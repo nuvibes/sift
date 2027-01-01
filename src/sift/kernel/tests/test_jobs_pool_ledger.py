@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pool around the queue: what the ledger is told, and that no handler knows one exists."""
 
 from __future__ import annotations
 
@@ -38,9 +37,6 @@ from sift.testing.fixtures import FakeClock, LibraryRoot
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
-# --- what the ledger is told: no handler knows a ledger exists -------------------------------
-
-
 @pytest.mark.integration
 async def test_a_pool_with_a_ledger_tells_it_what_each_job_was_about(
     job_queue: JobQueue,
@@ -49,8 +45,6 @@ async def test_a_pool_with_a_ledger_tells_it_what_each_job_was_about(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """One job about a video of a known size, saying it was about three files: the run opens with
-    it, and counts three video files of that many bytes."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
     units_seen: list[int] = []
 
@@ -101,7 +95,6 @@ async def test_a_video_is_priced_by_the_frames_read_of_it(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Twelve seconds of video are twelve frames of a face scan, and one of a thumbnail."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
     for job_type, family in (("face_scan", Family.IDENTIFY), ("thumbnail", Family.GENERATE)):
         register_handler(job_type, _nothing, name=job_type, family=family)
@@ -134,7 +127,6 @@ async def test_a_video_is_priced_by_the_frames_read_of_it(
 async def test_a_task_of_a_page_of_files_is_priced_a_file(
     job_queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Fifty files and the 200 frames read of them: not one file that took fifty files' time."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
 
     async def page(context: JobContext) -> None:
@@ -198,7 +190,6 @@ async def test_the_ledger_is_told_what_a_job_ended_with_only_once_it_will_not_be
     assert run is not None and run.jobs_failed == 3
     assert sorted(run.ended_with.values()) == [1, 1]
     assert any(words.startswith("Sift couldn't find a file it needed.") for words in run.ended_with)
-    # The file by id, once however often it was tried, and the walk that was about no one file.
     assert list(run.failures.files) == [clip.id] and run.failures.others.total() == 1
 
 
@@ -252,9 +243,6 @@ async def test_the_run_is_requested_by_the_user_on_the_job_and_children_carry_no
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pool hands the claimed job's `requested_by` to the ledger, so the run names the person;
-    the children the job hands out carry nobody, so another family's run is not named for a press
-    that was not of it."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
     children: list[str] = []
 
@@ -300,9 +288,6 @@ async def test_the_run_records_the_products_its_jobs_were_for(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pool hands the ledger what a claimed job was FOR: a carrier's payload products, and for
-    any other job the product its type is the maker of. So a run of the music product alone is
-    Fingerprint's, whatever type of task made it."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
 
     async def nothing(context: JobContext) -> None:
@@ -349,8 +334,6 @@ async def test_a_run_knows_what_its_jobs_and_its_press_are_for_while_they_run(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run serving several tasks is named in History by the one pressed, so the pool says what a
-    job is for as it starts, with who pressed it, and not only once it has ended."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
     told: list[tuple[set[str], set[str]]] = []
 
@@ -391,21 +374,12 @@ async def test_work_handed_to_another_job_of_the_same_family_is_not_work_done(
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A scan's walk says it is about the files it will read and then hands every one of them to a
-    probe, and a probe is the same family, so counting both would make one file two files of
-    progress, with the walk's whole count landing at the instant it ended. The walk here is about
-    five files and hands out four, so it did one.
-
-    The probes are counted too, one each, which is the half that belongs to the family's pace: what
-    a scan has LEFT is files nothing has read yet, and reading one is what takes it off that pile.
-    """
     monkeypatch.setattr(registry, "_FAMILIES", {})
 
     async def walk(context: JobContext) -> None:
         await context.set_units(5)
         for _ in range(4):
             await context.enqueue_child("probe")
-        # A thumbnail is another family's work: asking for one is not doing part of it.
         await context.enqueue_child("thumbnail")
 
     register_handler("scan", walk, name="Test walk", family=Family.SCAN)
@@ -429,8 +403,6 @@ async def test_work_handed_to_another_job_of_the_same_family_is_not_work_done(
 
     run = ledger.open_run(Family.SCAN)
     assert run is not None
-    # Five jobs ran in this family (the walk and its four probes), and the walk's five files are
-    # not five files of progress. One from the walk, four from the probes.
     assert run.jobs_done == 5
     assert run.files_total == 5
     built = ledger.open_run(Family.GENERATE)
@@ -445,9 +417,6 @@ async def test_a_file_the_store_cannot_say_anything_about_is_counted_with_no_kin
     library_store: LibraryStore,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A payload naming no file, one naming a file the store has no row for, and one naming a file
-    the store cannot read at all: every job is counted, as a file of no known kind, and the read
-    failing is never the job failing."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
     register_handler("probe", Recorder().handler, name="Test job", family=Family.SCAN)
     ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
@@ -488,15 +457,6 @@ async def test_a_file_the_store_cannot_say_anything_about_is_counted_with_no_kin
 
 
 async def test_the_payloads_still_in_the_queue_are_read_from_the_queue(temp_db: Database) -> None:
-    """What a run was ASKED for, read off the rows rather than remembered by whoever queued it.
-
-    The bar for a pass needs the products every live run of a family is making, and the pass queues
-    a page at a time, so a handler holding that in memory answers wrongly the moment the process
-    restarts, which is exactly when somebody looks. Reading the queue means the answer survives it.
-
-    Waiting, running AND blocked, because all three are runs that have not finished: a blocked job
-    left out would take its products off the denominator and the bar would jump.
-    """
     await temp_db.initialize_schema()
     queue = JobQueue(temp_db, clock=FakeClock(1000).now)
 
@@ -511,7 +471,6 @@ async def test_the_payloads_still_in_the_queue_are_read_from_the_queue(temp_db: 
     assert {tuple(one["products"]) for one in live} == {("thumbnails",), ("fingerprints",)}
     assert len(live) == 2, "the other family's run is on somebody else's bar"
     assert waiting != running
-    # A family nothing has queued is an empty list rather than an absence to guard against.
     assert await queue.live_payloads("nobody_queued_this") == []
 
 
@@ -530,7 +489,6 @@ async def test_a_task_under_way_while_its_model_loaded_sets_no_price(
     now = time.monotonic()
     monkeypatch.setattr(time_left, "_LOADED", {})
     time_left.loaded("faces.recognizer", now - 5)
-    # Another model's loading held nobody up here.
     time_left.loaded("clip.pictures", now)
     made = frozenset({"faces.recognizer@nvidiax8"})
     for _ in range(time_left.FEWEST_PRICED):

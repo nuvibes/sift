@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the workers did, said once a minute, and how often a run opened the same file.
-
-`jobs.minute` is one line a minute while jobs run: per job type what finished and failed, the
-median and slowest times, and where the time went (the same figures each `job.summary` carries,
-summed); for the pool, how many workers there were, the seconds they were busy and the seconds
-they sat idle by what they waited on. A run's `ledger.run_finished` carries `RunOpens.said`: how
-many files were opened once, twice, three times or more, and the ones opened most.
-"""
 
 from __future__ import annotations
 
@@ -22,10 +14,8 @@ from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
 
-#: How often the pool's minute is said.
 MINUTE_SECONDS = 60.0
 
-#: The figures of a job's summary that are summed per job type.
 SUMMED = (
     "writer_wait_ms",
     "writer_held_ms",
@@ -44,12 +34,8 @@ SUMMED = (
     "model_waits",
 )
 
-#: Times kept per job type for the median and the 95th percentile; past it the latest replace.
 KEPT_TIMES = 4096
 
-#: Why a worker was idle: everything paused, its loop failed, work waiting but none it could
-#: claim, work put off to a later moment, or nothing waiting at all. A claim held back by
-#: something it names is `held_<reason>` (`queue_claim.HELD_*`).
 PAUSED, FAILED, NOTHING, PUT_OFF, EMPTY = (
     "paused",
     "failed",
@@ -60,8 +46,6 @@ PAUSED, FAILED, NOTHING, PUT_OFF, EMPTY = (
 
 
 class Claimed(Protocol):
-    """What the minute asks of the queue: why its last claim took nothing, and its tallies."""
-
     claim_stopped: str | None
     held_by: dict[str, str]
 
@@ -69,7 +53,6 @@ class Claimed(Protocol):
 
 
 def where_raised(error: BaseException) -> str | None:
-    """The innermost frame of the error's traceback: its file under `sift`, its line, its function."""
     trace = error.__traceback__
     if trace is None:
         return None
@@ -83,14 +66,11 @@ def where_raised(error: BaseException) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class Pace:
-    """The workers running and the job's type's cap in force when it was claimed (None: none)."""
-
     workers: int
     cap: int | None
 
 
 def settled_as(outcome: str, *, paused: bool, state: JobState | None) -> str:
-    """The summary line's word for how a settled job ended."""
     if paused:
         return "paused"
     if state is not None:
@@ -130,8 +110,6 @@ class _Kind:
 
 
 class Minute:
-    """The pool's minute: fed by each worker as it idles and as each job ends."""
-
     def __init__(
         self, *, every: float = MINUTE_SECONDS, clock: Callable[[], float] = time.monotonic
     ) -> None:
@@ -141,10 +119,8 @@ class Minute:
         self._kinds: dict[str, _Kind] = {}
         self._idle: dict[str, float] = {}
         self._busy = 0.0
-        #: The rows of each kind waiting at the last read of the tallies, and when it was.
         self._queued: dict[str, int] = {}
         self._read_at: float | None = None
-        #: A line is being read for; a worker idling meanwhile leaves it to that one.
         self._saying = False
 
     def _kind(self, job_type: str) -> _Kind:
@@ -154,7 +130,6 @@ class Minute:
         return kind
 
     def idled(self, reason: str, seconds: float) -> None:
-        """A worker sat idle for `seconds` because of `reason`."""
         self._idle[reason] = self._idle.get(reason, 0.0) + max(0.0, seconds)
 
     def began(self, job_type: str) -> None:
@@ -163,7 +138,6 @@ class Minute:
         kind.peak = max(kind.peak, kind.running)
 
     def ended(self, job_type: str, outcome: str, summary: Mapping[str, Any]) -> None:
-        """A job of `job_type` ended as `outcome`, with its summary's figures."""
         kind = self._kind(job_type)
         kind.running = max(0, kind.running - 1)
         kind.outcomes[outcome] = kind.outcomes.get(outcome, 0) + 1
@@ -179,9 +153,6 @@ class Minute:
             kind.stages[stage] = kind.stages.get(stage, 0) + int(ms)
 
     def why(self, reason: str, queue: Claimed, due: float | None) -> str:
-        """Why a worker that claimed nothing sat idle: what the claim said held back the most
-        waiting rows, by the last minute's tallies; else work put off to a later moment; else the
-        queue empty."""
         if reason != NOTHING:
             return reason
         if queue.claim_stopped is not None:
@@ -207,8 +178,6 @@ class Minute:
                 self._saying = False
 
     async def _waiting(self, queue: Claimed) -> dict[str, dict[str, Any]]:
-        """The kinds with rows waiting, paused or blocked, from the kept tallies, each with what
-        the last claim said held it back; the waiting kinds are kept for `why`."""
         self._read_at = self._clock()
         try:
             tallies = await queue.counts_by_type()
@@ -229,7 +198,6 @@ class Minute:
         }
 
     async def say(self, workers: int, queue: Claimed, *, line: bool = True) -> None:
-        """The minute's line, when a job ran in it or work waited; the counts start again."""
         waiting = await self._waiting(queue)
         now = self._clock()
         seconds = now - self._since
@@ -249,7 +217,6 @@ class Minute:
         self._since = now
         self._busy = 0.0
         self._idle = {}
-        # A job still running keeps its count into the next minute.
         kept = {job_type: kind.running for job_type, kind in self._kinds.items() if kind.running}
         self._kinds = {}
         for job_type, running in kept.items():
@@ -257,14 +224,12 @@ class Minute:
             kind.running = kind.peak = running
 
     def so_far(self) -> SoFar:
-        """What this minute holds now, for the division (`jobs.pace`). Read only."""
         return SoFar(
             began=self._since,
             seconds=self._clock() - self._since,
             kinds={
                 job_type: KindSoFar(
                     finished=kind.outcomes.get("done", 0),
-                    # Past `KEPT_TIMES` the times are a sample of the jobs that ended.
                     wall_ms=sum(kind.times) * sum(kind.outcomes.values()) // len(kind.times),
                     peak_running=kind.peak,
                     writer_wait_ms=kind.summed["writer_wait_ms"],
@@ -280,8 +245,6 @@ class Minute:
 
 @dataclass(frozen=True, slots=True)
 class KindSoFar:
-    """One job type in the minute: the time of its jobs that ended, and what they waited for."""
-
     finished: int
     wall_ms: int
     peak_running: int
@@ -293,23 +256,17 @@ class KindSoFar:
 
 @dataclass(frozen=True, slots=True)
 class SoFar:
-    """A minute as it stands: when it began, how long it has run, and the kinds that ended jobs."""
-
     began: float
     seconds: float
     kinds: Mapping[str, KindSoFar]
 
 
-#: Files tallied per run before the rest are only counted, so a run's memory stays bounded.
 TALLIED_FILES = 500_000
 
-#: The files opened most, named in a run's last line.
 WORST_NAMED = 3
 
 
 class RunOpens:
-    """Per run, how many times each file was opened, and by which job types."""
-
     def __init__(self, *, most: int = TALLIED_FILES) -> None:
         self._most = most
         self._runs: dict[str, dict[str, int]] = {}
@@ -320,7 +277,6 @@ class RunOpens:
     def add(
         self, run: str, asset_id: str | None, job_type: str, opens: int, path: str | None
     ) -> None:
-        """A job of `run`'s family opened `asset_id`'s file `opens` times."""
         if not opens or asset_id is None:
             return
         kinds = self._by_kind.setdefault(run, {})
@@ -330,12 +286,10 @@ class RunOpens:
             self._untallied[run] = self._untallied.get(run, 0) + 1
             return
         count = tally[asset_id] = tally.get(asset_id, 0) + opens
-        # Only a file opened again keeps its path, so the memory follows the repeats.
         if count > 1 and path is not None:
             self._paths.setdefault(run, {})[asset_id] = path
 
     def said(self, run: str) -> dict[str, Any]:
-        """The run's tally for its last line, and forgotten here."""
         tally = self._runs.pop(run, {})
         paths = self._paths.pop(run, {})
         kinds = self._by_kind.pop(run, {})

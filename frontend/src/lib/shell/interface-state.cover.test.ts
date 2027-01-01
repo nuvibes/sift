@@ -1,4 +1,3 @@
-/* The account's answers about the interface, each kept under its own key and read back. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	askBeforeChipRemove,
@@ -23,7 +22,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	api: { get: mocks.get, put: mocks.put }
 }));
 
-/** The account's document as the server holds it, which a write changes. */
 let account: Record<string, string>;
 
 beforeEach(() => {
@@ -38,7 +36,6 @@ beforeEach(() => {
 		});
 });
 
-/** The page loaded afresh: nothing held but what the account says. */
 async function reopened() {
 	rereadInterfaceState();
 	await recallInterfaceState();

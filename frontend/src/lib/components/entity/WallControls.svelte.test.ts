@@ -1,11 +1,3 @@
-/*
- * The one row of controls above every entity wall.
- *
- * What is tested is the shape: the box says which wall it filters, nothing is pressable beside it,
- * and Add names the thing it makes. A wall that went back to a Find button would still render and
- * pass every other test.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -38,9 +30,6 @@ function draw(props: Record<string, unknown>): void {
 }
 
 function buttons(): string[] {
-	/* Only the letters. The Add wears an icon, and an icon is a LIGATURE inside the button's own
-	   text, so its glyph and the spacing around it are in `textContent` and `trim` does not touch
-	   them. The same reading the repository's own note about anchored icon text arrived at. */
 	return [...host.querySelectorAll('button')].map((one) =>
 		(one.textContent ?? '')
 			.replace(/[^\p{L}\p{N} ]/gu, '')
@@ -55,10 +44,6 @@ it('says which wall the box narrows', () => {
 });
 
 it('has nothing to press beside the box', () => {
-	/*
-	 * An empty box: the cross inside it appears only with words to take away (see the cross,
-	 * below), and there is no Find beside it.
-	 */
 	draw({});
 	expect(buttons()).toEqual([]);
 });
@@ -78,11 +63,6 @@ it('tells the wall on every keystroke, so typing is what narrows', () => {
 	expect(oninput).toHaveBeenCalled();
 });
 
-/*
- * The one settle timer every wall uses: the walls hand `onsettled` here rather than each keeping a
- * copy. Settled once typing pauses, trimmed; never written over words that reached the box some
- * other way in the pause.
- */
 it('settles once typing pauses, and never over words that arrived in the pause', () => {
 	vi.useFakeTimers();
 	try {
@@ -133,11 +113,6 @@ it('opens the add screen when Add is pressed', () => {
 	expect(onadd).toHaveBeenCalledOnce();
 });
 
-/*
- * The cross: the box is `NarrowBox`, so the walls get the same one Settings, Downloads and the
- * pickers have, and emptying it must filter the wall again, not leave the wall filtered under an
- * empty box.
- */
 it('empties the box with the cross, and tells the wall', () => {
 	const oninput = vi.fn();
 	draw({ oninput, term: 'qu' });
@@ -176,12 +151,6 @@ it('may narrow to ten letters on a short row, so a row of tabs beside it keeps o
 	);
 });
 
-/*
- * At a phone's width the Add keeps its place on the line and the box gives way.
- *
- * The unit environment answers only a plain `screen` rule, so the phone rule is read with its
- * condition swapped for it.
- */
 it('keeps the Add whole on a phone, the box taking what it leaves', () => {
 	draw({ onadd: () => {} });
 	const row = host.querySelector('.wall-controls') as HTMLElement;
@@ -199,10 +168,6 @@ it('keeps the Add whole on a phone, the box taking what it leaves', () => {
 });
 
 it('tells the bar the screen has a box of its own while it is drawn, and takes it back when it goes', () => {
-	/*
-	 * The top search box follows `q`, and this box writes its words there. While this box is drawn
-	 * the top box must read nothing from the address, or typing "nat" here writes "nat" there too.
-	 */
 	expect(screenBar.ownBox).toBe(false);
 	draw({});
 	expect(screenBar.ownBox).toBe(true);

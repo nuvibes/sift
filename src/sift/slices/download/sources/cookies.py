@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading pasted Cookies as they are saved, and describing them without showing them.
-
-Read here because the tools misreport a malformed jar as a sign-in problem."""
 
 from __future__ import annotations
 
@@ -14,33 +11,27 @@ from dataclasses import dataclass
 from http.cookiejar import Cookie, MozillaCookieJar
 from pathlib import Path
 
-#: One of the tools refuses a file without it.
 NETSCAPE_HEADER = "# Netscape HTTP Cookie File"
 
 _PAIR = re.compile(r"^\s*([^=;\s]+)=([^;]*)\s*$")
 
-#: The header form carries no expiry; a year is a real date that will not expire a working jar.
 _ASSUMED_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 
 class CookieInvalid(Exception):
-    """Pasted cookies could not be understood; the message says what was expected."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class CookieSummary:
-    """What was understood about a jar. Derived facts only, never any part of the cookies."""
-
     count: int
     domains: tuple[str, ...]
-    #: Never reported alone: the soonest expiry is usually a half-hour clearance cookie.
     expires_at: int | None
     expires_last: int | None
     expired: bool
 
 
 async def understand(text: str, *, domain: str | None = None) -> tuple[str, CookieSummary]:
-    """Turn pasted text into a cookies file the tools read, and describe it."""
     return await asyncio.to_thread(_understand, text, domain)
 
 
@@ -56,14 +47,12 @@ def _understand(text: str, domain: str | None) -> tuple[str, CookieSummary]:
 
 
 def _looks_like_a_header_string(body: str) -> bool:
-    """Whether this is the one-line `name=value; name=value` form; an exported file has tabs."""
     if "\t" in body or "\n" in body:
         return False
     return any(_PAIR.match(part) for part in body.split(";"))
 
 
 def _from_header_string(body: str, domain: str | None) -> str:
-    """Convert `name=value; name=value` into an exported file for one known site."""
     if not domain:
         raise CookieInvalid(
             "These cookies don't include the Site's name. Export a cookies file from the Site"
@@ -84,16 +73,13 @@ def _describe(body: str) -> CookieSummary:
 
 
 def _read(body: str) -> list[Cookie]:
-    """Every cookie in an exported file, the expired ones included."""
     with tempfile.TemporaryDirectory(prefix="sift-cookie-") as workspace:
         path = Path(workspace) / "cookies.txt"
         path.write_text(body, encoding="utf-8", newline="\n")
         jar = MozillaCookieJar(str(path))
         try:
-            # A bad line only warns, so emptiness is checked below instead.
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                # Otherwise a dead jar reads back as a smaller, healthy one.
                 jar.load(ignore_discard=True, ignore_expires=True)
         except Exception as exc:
             raise CookieInvalid(_expected_message()) from exc
@@ -116,7 +102,6 @@ def _summarize(cookies: list[Cookie]) -> CookieSummary:
 
 
 def header_for(body: str, host: str) -> str:
-    """The `Cookie:` header for one host, matched on a label boundary, expired cookies kept."""
     wanted = host.lower().lstrip(".")
     pairs = []
     for cookie in _read(body):

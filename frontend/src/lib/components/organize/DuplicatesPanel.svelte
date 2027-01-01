@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { counted, filesSaid, withCopies } from '$lib/entity/entity-counts';
-	/* Files that look alike, gathered into groups with the one Sift would keep marked: the rule
-	 * proposes, a person skims and confirms a page. The rule is a server setting; nothing is
-	 * deleted
-	 * without a confirm naming the count and the bytes. */
 	import {
 		Button,
 		Chip,
@@ -64,7 +60,6 @@
 
 	const view = new Maintenance();
 
-	/* The comparison's last run, from its row on Tasks. */
 	const DUPLICATES_TASK = 'duplicates';
 	const COMPARED: RunWords = {
 		ran: (when) => `Last checked for duplicates ${when}.`,
@@ -72,8 +67,6 @@
 		canceled: (when) => `The last check for duplicates was canceled ${when}.`
 	};
 
-	/* The three dials this screen owns, read together with the pile they govern; still settings,
-	 * saved through the same endpoint and heard from other windows. */
 	const KEEP_SETTING = 'dedup.keep';
 	const LEVEL_SETTING = 'dedup.level';
 	const GAP_SETTING = 'dedup.max_duration_gap_seconds';
@@ -81,38 +74,25 @@
 	let problem = $state<string | undefined>(undefined);
 	const stayed = new NotDeleted();
 
-	/* The server's page size: a group's height varies, so there is no row to measure. */
 	const PAGE = 24;
 
-	/* Paged as every Organize list, the page in the address by a row (`from`, `near`), so a queue
-	 * that empties still has a page to return to. */
 	const paging = new CardPaging(PAGE);
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/*
-	 * The filter to unsettled groups lives in the address, since it decides which list `from` is
-	 * in.
-	 */
 	const NARROW = 'show';
 	const NEEDS_YOU = 'needs-you';
 	const needsYou = $derived(address.url.searchParams.get(NARROW) === NEEDS_YOU);
 	let confirmOpen = $state(false);
-	/* What the delete being asked about is of, as it stood at the press: the list can be read again
-	 * under the question, which forgets the marks, and the answer is to what the question named. */
 	let deleting = $state.raw<Marked[]>([]);
-	/* Whether that is one group's own press, or the page's. */
 	let deletingOne = $state(false);
 	let dismissing = $state<Group | null>(null);
 	let dismissOpen = $state(false);
-	/* Which of its files are not on the disk, as the question was asked; null where unknown. */
 	let dismissGone = $state.raw<string[] | null>([]);
 	let carryOpen = $state(false);
 
-	/* The panel's own element, so a page turn scrolls back to the top. */
 	let panel = $state<HTMLElement | null>(null);
 
-	/** Where the pager goes: the frame's foot, drawn by the route. See `PagerProps`. */
 	let { onpaging }: { onpaging?: OnPaging } = $props();
 	$effect(() => {
 		onpaging?.(paging.asPager(view.groups.length, view.summary.total, 'groups'));
@@ -127,19 +107,15 @@
 		void paging.offset;
 		if (!panel) return;
 		const box = scrollParent(panel);
-		// jsdom has no `scrollTo`.
 		if (typeof box.scrollTo === 'function') box.scrollTo({ top: 0 });
 	});
 
-	/** The page on screen, its start written to the address only once it landed. */
 	async function load(): Promise<void> {
 		if (!(await view.fillGroups(paging, needsYou))) return;
 		const first = view.groups[0];
 		rememberAnchor(address.url, path, first ? keyOf(first) : null, paging.offset);
 	}
 
-	/* A page turned or the filter moved; the address's anchor is honoured once, a new filter starts at
-	   the top. */
 	let narrowedAt: boolean | null = null;
 	$effect(() => {
 		void paging.offset;
@@ -148,41 +124,32 @@
 		if (arriving) {
 			arriving = false;
 			narrowedAt = narrowed;
-			// UNTRACKED: this effect's own answer writes the address. See `IdentifiedPanel`.
 			paging.arrive(untrack(() => anchorIn(address.url)));
 		} else if (narrowed !== narrowedAt) {
 			narrowedAt = narrowed;
-			// A page other than the first is moved to the first, and that move is what reads it.
 			if (untrack(() => paging.restart())) return;
 		}
 		untrack(() => void load());
 	});
 
-	/* And on any library change or dial moved anywhere, through the settings endpoint's own bell, at
-	   the same place. */
 	whenChanged(libraryChanges, () => void load());
 	whenChanged(settingChanges, () => void load());
 
-	/* And what could be carried across copies, read once beside the list. */
 	$effect(() => {
 		void libraryChanges.generation;
 		void settingChanges.generation;
 		untrack(() => void view.loadCarry());
 	});
 
-	/** Read again after a verb: from the front when the question or page moved, else in place. */
 	async function reread(fromTheFront: boolean): Promise<void> {
-		// A move to the front is itself what reads the page.
 		if (fromTheFront && paging.restart()) return;
 		await load();
 	}
 
-	/** The queue, filtered to what no rule could settle or not: a new address, with no anchor. */
 	function narrowTo(on: boolean): void {
 		void goto(on ? `${path}?${NARROW}=${NEEDS_YOU}` : path, { reset: false });
 	}
 
-	/* Arrived pointing at one group from the board (`_group_anchor`); once per fragment. */
 	let revealed = '';
 
 	$effect(() => {
@@ -191,7 +158,6 @@
 		if (revealAnchored(wanted)) revealed = wanted;
 	});
 
-	/* A closer look: `openAsset` over this screen, Next and Previous stepping through the group. */
 	function look(group: Group, file: GroupFile) {
 		openAsset(
 			file.id,
@@ -199,20 +165,16 @@
 		);
 	}
 
-	/** A file's name in a sentence: its original name, or a short id, never nothing. */
 	function nameOf(file: GroupFile): string {
 		return file.original_filename || `the file with the ID ending ${file.id.slice(-6)}`;
 	}
 
-	/** How many copies of these files are on the disk: every one of them goes with its file. */
 	const copiesIn = (files: GroupFile[]) =>
 		files.reduce((total, one) => total + (one.copies ?? 1), 0);
 
-	/** What deleting these files would free, every copy counted; unknown sizes count as nothing. */
 	const freedBy = (files: GroupFile[]) =>
 		files.reduce((total, one) => total + (one.size_bytes ?? 0) * (one.copies ?? 1), 0);
 
-	/** The line over each group: how many files, how many would go, and what that frees. */
 	function shapeOf(group: Group): string {
 		const files = `${counted(group.files.length)} files`;
 		if (group.too_big) return `${files} chained together`;
@@ -224,8 +186,6 @@
 		return `${files}, ${gone} would be deleted, frees ${formatBytes(freedBy(going))}`;
 	}
 
-	/* Move a dial: save it and read from the start, as a dial changes what a group is; announced so
-	 * the board and the next tab recount. */
 	async function moveDial(key: string, value: string | number) {
 		try {
 			await saveSettings({ [key]: value });
@@ -237,23 +197,19 @@
 		}
 	}
 
-	/** These files as a toast names them, each a link. */
 	const linked = (files: GroupFile[]) => filesNamed(named(files));
 
-	/** Ask about deleting the other copies: of this group, or of every marked one on the page. */
 	function askToDelete(group: Group | null) {
 		deletingOne = group !== null;
 		deleting = group ? [view.markedIn(group)] : view.marked;
 		confirmOpen = true;
 	}
 
-	/** The file a group keeps, by name. */
 	function keptName({ group, keep }: Marked): string {
 		const kept = group.files.find((one) => one.id === keep);
 		return kept ? nameOf(kept) : '';
 	}
 
-	/** What a confirm did: the files by name only where every one of them went as asked. */
 	function deletedSaid(
 		{ removed, copies }: Outcome,
 		kept: GroupFile[],
@@ -285,12 +241,10 @@
 				.map((one) => ({ id: one.id, name: nameOf(one), where: one.where }))
 		);
 		if (outcome.removed > 0) toasts.show(deletedSaid(outcome, kept, going), { tone: 'success' });
-		// The same page: the groups after it have moved up into its place.
 		await reread(false);
 		answered.changed();
 	}
 
-	/** Ask about keeping all of a group, once it is known which of its files are on the disk. */
 	async function askToKeepAll(group: Group) {
 		const gone = await view.missingFrom(group);
 		if (left) return;
@@ -298,7 +252,6 @@
 		dismissOpen = true;
 	}
 
-	/** The files of the group being kept that are on the disk: only those are said to be kept. */
 	const keeping = $derived(
 		(dismissing?.files ?? []).filter((one) => dismissGone !== null && !dismissGone.includes(one.id))
 	);
@@ -340,20 +293,16 @@
 					: ["Sift won't suggest those files as duplicates again."];
 			decided(said, outcome.decision, {
 				after: async () => {
-					// Somebody who left, or moved the filter since, stays where they are.
 					if (left || needsYou !== narrowed) return;
-					// A page's only group took the page with it: back to that page from the one before.
 					const before = was - paging.offset;
 					if (alone && before > 0 && before <= paging.size) paging.goTo(was, was + 1);
 					else await load();
 				}
 			});
 		} else answered.changed();
-		// The same page: one group left it and the rest are still somebody's decision.
 		await reread(false);
 	}
 
-	/** Copy details from a copy that looks the same; nothing deleted, each write undoable. */
 	async function doCarry() {
 		const outcome = await view.carryEverywhere();
 		problem = typeof outcome === 'string' ? outcome : undefined;
@@ -369,8 +318,6 @@
 		);
 	}
 
-	/** What to say when a file to keep is not on the disk. A scan finds one that was moved; Keep
-	 * all answers for one that is gone, which a scan alone leaves on the list. */
 	function missingMessage(missing: GroupFile[]): string | undefined {
 		if (missing.length === 0) return undefined;
 		return missing.length === 1
@@ -378,7 +325,6 @@
 			: `${counted(missing.length)} files you want to keep aren't on your disk, so Sift didn't delete anything in their groups. If you moved them, scan their new folders in Browse, or choose Keep all to remove each group from this list.`;
 	}
 
-	/** What to say when a group had moved: not silence. */
 	function movedMessage(unknown: number): string | undefined {
 		if (unknown === 0) return undefined;
 		return unknown === 1
@@ -386,7 +332,6 @@
 			: `Sift skipped ${counted(unknown)} groups because they changed.`;
 	}
 
-	/** How many pairs the closeness setting is holding back, if any. */
 	const hidden = $derived(Math.max(0, view.summary.pendingTotal - view.summary.matching));
 
 	const chooser = $derived(view.summary.rules.map((one) => ({ value: one.key, label: one.label })));
@@ -395,11 +340,9 @@
 		view.summary.levels.map((one) => ({ value: one.key, label: one.label }))
 	);
 
-	/* The choices come with the first read of the groups, so neither dial is ready before it. */
 	const keepUnread = $derived(chooser.length === 0);
 	const alikeUnread = $derived(closeness.length === 0);
 
-	/* The sentence over the list carries the counts; the buttons are verbs with none. */
 	const standing = $derived.by(() => {
 		if (!view.loaded) return '';
 		const groups = `${counted(view.summary.total)} ${view.summary.total === 1 ? 'group' : 'groups'}`;
@@ -411,7 +354,6 @@
 			view.carry.files > 0
 				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} can copy details from a duplicate.`
 				: '';
-		// With no group there is nothing chosen to speak of: the empty list says so by itself.
 		if (view.summary.total === 0) return `${needs}${carry}`.trim();
 		return `${groups}. Sift chose which copy to keep in ${counted(view.summary.total - view.summary.needsYou)} of them.${needs}${carry}`;
 	});
@@ -447,9 +389,7 @@
 	/>
 	<NotDeletedList files={stayed.files} noun="files" why="The folder may be read-only." />
 
-	<!-- The bar over the list: the rule, the queue and the one press that settles this page. -->
 	<PanelBar>
-		<!-- The dials together, as they are read together. -->
 		<div class="dials">
 			<div class="dial">
 				<span class="dial-label">Keep</span>
@@ -473,7 +413,6 @@
 			</div>
 			<div class="dial">
 				<span class="dial-label">Length within</span>
-				<!-- Zero means lengths are not compared, said in the setting's own word. -->
 				{#if !view.loaded}<DialUnread />{:else}<NumberInput
 						value={Math.round((view.summary.maxDurationGapMs ?? 0) / 1000)}
 						min={0}
@@ -492,16 +431,11 @@
 		</p>
 		<div class="presses">
 			{#if view.summary.needsYou > 0}
-				<!-- A filter, not a second screen; the words say which of the two it shows. -->
 				<Button disabled={momentary(view.busy)} onclick={() => narrowTo(!needsYou)}>
 					{needsYou ? 'Show all groups' : 'Show groups that need your input'}
 				</Button>
 			{/if}
 			{#if view.carry.files > 0}
-				<!--
-				Copies that look the same, where one carries a person or a Site; the count is the whole
-				library's.
-				-->
 				<Button
 					icon="content_copy"
 					disabled={momentary(view.busy)}
@@ -510,7 +444,6 @@
 					Copy details
 				</Button>
 			{/if}
-			<!-- How many groups the press is about is said in the question it asks first. -->
 			<Hint
 				onlyWhy
 				heading="Delete other copies on this page"
@@ -527,9 +460,6 @@
 		</div>
 	</PanelBar>
 
-	<!--
-	What the reader needs before reading an empty list, each sentence naming its population.
-	-->
 	<div class="standing-facts">
 		{#if view.summary.awaitingFingerprint > 0}
 			<Note>
@@ -545,9 +475,6 @@
 				in this list. Sift does this in the background, and you can follow the task in Activity.
 			</Note>
 		{/if}
-		<!--
-		Files the decoder refused have no fingerprint and are counted apart; Generate retries them.
-		-->
 
 		{#if view.summary.cannotFingerprint > 0}
 			<Note tone="caution">
@@ -555,7 +482,6 @@
 					<AssetLink id={view.uncompared.id}>{view.uncompared.name}</AssetLink>
 					can't
 				{:else if view.summary.cannotFingerprint > 1}
-					<!-- The count opens the wall, which says under each why it was left out. -->
 					<a href={leftOutWall(UNCOMPARED)}>
 						<strong class="data">{counted(view.summary.cannotFingerprint)}</strong> files
 					</a>
@@ -570,9 +496,10 @@
 		{#if hidden > 0}
 			<Note>
 				<strong class="data">{counted(hidden)}</strong>
-				more {hidden === 1 ? 'group appears' : 'groups appear'} with a looser setting.
-				<!-- The dial is on this panel, not in Settings. -->
-				To see {hidden === 1 ? 'it' : 'them'}, change How similar duplicates must be.
+				more {hidden === 1 ? 'group appears' : 'groups appear'} with a looser setting. To see {hidden ===
+				1
+					? 'it'
+					: 'them'}, change How similar duplicates must be.
 			</Note>
 		{/if}
 		{#if view.summary.concealed > 0}
@@ -587,7 +514,6 @@
 	{#if view.loading && view.groups.length === 0}
 		<PanelLoading of="groups" />
 	{:else if !view.loaded}
-		<!-- Not "nothing to review": a failed read says nothing about the library. -->
 		<Problem
 			failure={view.failure}
 			message="Sift couldn't load duplicates. Reload the page to try again."
@@ -602,7 +528,6 @@
 				No duplicates with your current settings. Choose a looser setting for How similar duplicates
 				must be to see more.
 			{/if}
-			<!-- For a library that existed before Sift, where the scan never ran by itself. -->
 			{#snippet action()}
 				<Button
 					tone="ghost"
@@ -616,23 +541,16 @@
 		</Empty>
 	{:else}
 		<ul class="groups">
-			<!-- Keyed by method and smallest file (`keyOf`), since a GIF is grouped twice. -->
 			{#each view.groups as group (keyOf(group))}
 				{@const keep = view.keeperOf(group)}
-				<!-- Named so a board still can point at this group (`_group_anchor`). -->
 				<li id="group-{keyOf(group)}">
 					<DecisionCard unsettled={group.too_big}>
 						<header>
-							<!-- Not Badge: closeness is neither a job nor a severity. -->
 							<Chip>{describeCloseness(group)}</Chip>
 							<span class="shape data">{shapeOf(group)}</span>
 						</header>
 
 						{#if group.too_big}
-							<!--
-							A chain, not a group: its ends may look nothing alike; it opens on its
-							own screen.
-							-->
 							<p class="chain-note">
 								Each file in this chain is similar to the next one, but the first and last may look
 								completely different.
@@ -659,9 +577,6 @@
 											disabled={file.concealed}
 											aria-label="Open {nameOf(file)}"
 										>
-											<!--
-										`Thumb`, which leaves the ground for a missing still.
-										-->
 											<Thumb
 												kind="asset"
 												id={file.id}
@@ -676,9 +591,6 @@
 										<p class="unknown">Hidden. Unlock Hidden to see this file.</p>
 									{:else}
 										<p class="name"><FileName name={nameOf(file)} /></p>
-										<!--
-										Where it is, often the only thing telling copies apart.
-										-->
 										{#if file.where}
 											<p class="where"><PathText path={file.where} /></p>
 										{/if}
@@ -690,14 +602,10 @@
 									{/if}
 
 									{#if group.too_big}
-										<!-- Nothing to mark: see the caution above. -->
+
 									{:else if file.id === keep}
 										<p class="kept"><Icon name="check_circle" /> Keeping this one</p>
 									{:else}
-										<!--
-										The override writes nothing: mark a different file and
-										confirm the page.
-										-->
 										<div class="choose">
 											<Hint
 												onlyWhy
@@ -729,9 +637,6 @@
 						</div>
 
 						{#if !group.too_big && !group.files.some((one) => one.concealed)}
-							<!--
-							Not on a chain or a group with a vaulted file: the server refuses both.
-							-->
 							<footer>
 								<Button
 									tone="ghost"
@@ -799,7 +704,6 @@
 />
 
 <style>
-	/* The panel is what the closer look is positioned against, which is what keeps it inside. */
 	section {
 		position: relative;
 	}
@@ -844,7 +748,6 @@
 		margin-block-end: var(--space-4);
 	}
 
-	/* Machine facts line up in a column, so a stack of sizes can be read down rather than across. */
 	.data {
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;
@@ -882,18 +785,14 @@
 		font: var(--text-micro);
 	}
 
-	/* Every card of a group in one row where it fits at 120px, each at most 160px: `1fr` tracks
-	 * under a `--cards` ceiling, `auto-fit` so empty tracks collapse. */
 	.files {
 		display: grid;
-		/* One card's width, named once: the grid's ceiling and the tile's own height read it. */
 		--card: 160px;
 		grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
 		max-inline-size: calc(var(--cards) * var(--card) + (var(--cards) - 1) * var(--space-3));
 		gap: var(--space-3);
 	}
 
-	/* The "and N more" line is the group's foot, not a ninth card. */
 	.files > .more {
 		grid-column: 1 / -1;
 	}
@@ -905,14 +804,12 @@
 		min-inline-size: 0;
 	}
 
-	/* The keeper is marked on the file, which is what somebody skims for. */
 	.keeping {
 		outline: 2px solid var(--sift-accent);
 		outline-offset: var(--space-2);
 		border-radius: var(--radius-sm);
 	}
 
-	/* The outline on the picture, reserved transparent so it steps in; global, as Pressable's. */
 	.file :global(.preview img) {
 		outline: 2px solid transparent;
 		outline-offset: 2px;
@@ -924,7 +821,6 @@
 		outline-offset: 2px;
 	}
 
-	/* Square and uncropped, as nothing may be hidden when choosing a copy to delete. */
 	.file :global(img.whole) {
 		max-block-size: var(--card);
 	}
@@ -960,7 +856,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Words beside the tick, at a control's height. */
 	.kept {
 		display: flex;
 		align-items: center;
@@ -977,7 +872,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The presses of a group on one line at the tiles' foot. */
 	.choose {
 		display: flex;
 	}
@@ -987,7 +881,6 @@
 		margin-block-start: auto;
 	}
 
-	/* The tile's width inside its Hint. */
 	.file :global(.preview) {
 		inline-size: 100%;
 	}

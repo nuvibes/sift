@@ -1,11 +1,3 @@
-/*
- * The Settings panel's way out stands in a corner box the panel owns.
- *
- * Positioned on the button itself, it would be placed against the tooltip's wrapper (an inline box
- * with a position of its own and no width, at the panel's start), so it would sit outside the
- * panel's left edge, clipped: no visible close on any window, which on a phone is a pane that
- * cannot be left.
- */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -29,7 +21,6 @@ describe('the close corner', () => {
 		const close = style.match(/\.close-slot :global\(\.close\) \{[^}]*\}/)?.[0] ?? '';
 		expect(close).toContain('border:');
 		expect(close).not.toMatch(/border-radius/);
-		/* Its corner is the card's less the slot's inset, so the two curves are concentric. */
 		expect(style).toMatch(
 			/\.close-slot \{[^}]*--radius-md: calc\(var\(--radius-xl\) - var\(--space-4\)\)/
 		);

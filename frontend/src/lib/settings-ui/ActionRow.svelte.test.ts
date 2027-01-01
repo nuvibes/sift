@@ -1,5 +1,3 @@
-/* A row's button wears its act's glyph from the verb it is handed, so a verb that arrives from a
- * copy table (which the markup gate cannot read) still wears the same glyph as everywhere else. */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 
@@ -8,7 +6,6 @@ import ActionRow from './ActionRow.svelte';
 import source from './ActionRow.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
-/** The name of the glyph a button draws, read back from the character the icon font is given. */
 const names = new Map(
 	Object.entries(generated as Record<string, string>).map(([name, hex]) => [
 		String.fromCodePoint(parseInt(hex, 16)),

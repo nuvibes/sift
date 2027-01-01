@@ -1,8 +1,3 @@
-/*
- * The sharing panel with groups of guests in it: the groups under one heading and the
- * guests under another of the same weight, a guest's row says when they hold the thing through a group, and taking a
- * guest's own share off while a group still gives it says so and offers the press that does.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 
@@ -114,7 +109,6 @@ function said(row: HTMLElement | undefined): string {
 	return (row?.querySelector('.who')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** Each heading in the list of rows, with its rank and the names on the rows under it. */
 function sections(): [string, string, string[]][] {
 	const found: [string, string, string[]][] = [];
 	for (const one of document.querySelectorAll('.share-sheet .rows-box :is(h2, h3, h4, .row)')) {
@@ -181,7 +175,6 @@ describe('groups of guests on the sharing panel', () => {
 		expect(said(sam)).toBe(['sam', 'Shared', 'through Friends'].join(' '));
 		expect(lit(sam)).toEqual([]);
 		expect(said(sam)).not.toContain('itself');
-		// A guest nothing reaches says nothing of the group.
 		expect(said(rows()[3])).toBe('lee Not shared');
 	});
 
@@ -213,18 +206,15 @@ describe('groups of guests on the sharing panel', () => {
 		expect((still?.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
 			'sam still sees this through the group Friends. To stop that, remove sam from the group in User Management, or stop sharing with the whole group. Stop sharing with Friends'
 		);
-		// The word beside the name is still the truth: the group gives it.
 		expect(rows()[2].querySelector('.standing')?.textContent?.trim()).toBe('Shared');
 		await press(still ?? undefined, 'Stop sharing with Friends');
 		expect(rows()[2].querySelector('.still')).toBeNull();
-		// Both choices staged: the word says what Apply will leave.
 		expect(rows()[2].querySelector('.standing')?.textContent?.trim()).toBe('Not shared');
 		expect(lit(rows()[0])).toEqual([]);
 		await press(document.querySelector('.share-sheet') ?? undefined, 'Apply (2)');
 		await tick();
 		await tick();
 		expect(mocks.putGroup).toHaveBeenCalledWith(TARGET, 'g1', 'private', [GIVEN]);
-		// Their own grant alone is taken back: the row a group gives is the group's to take.
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'private', [grant(SAM, true)]);
 	});
 
@@ -233,7 +223,6 @@ describe('groups of guests on the sharing panel', () => {
 		await press(rows()[2].querySelector('.choices') ?? undefined, 'Share');
 		await press(document.querySelector('.share-sheet') ?? undefined, 'Apply (1)');
 		await tick();
-		// Pressed unlit, Share is a share of their own.
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'shared', []);
 	});
 

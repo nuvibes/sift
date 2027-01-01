@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The passes over a file, on its History over HTTP: drawn for whoever may see the file, and for
-nobody else.
-
-The lines themselves are proved in the kernel (`kernel/tests/test_history_every_pass.py`). What is
-proved here is the vault: AcoustID's answer and a pass that gave up are lines about one file, and a
-file in somebody's vault is not a file anybody else may be told has a History at all.
-"""
 
 from __future__ import annotations
 
@@ -58,8 +51,6 @@ def test_the_passes_are_drawn_for_whoever_may_see_the_file(
 def test_a_file_in_the_vault_or_not_shared_draws_none_of_them(
     client: TestClient, library: Library
 ) -> None:
-    """A guest the file was never shared with and the admin whose own Hidden holds it, shut, get the
-    404 a made-up id gets, without a line of its History."""
     _passes_on(client, library.private)
     sign_in(client, "guest")
     answer = client.get(f"/api/assets/{library.private}/history")
@@ -81,8 +72,6 @@ def test_a_file_in_the_vault_or_not_shared_draws_none_of_them(
 def test_a_files_history_answers_as_the_file_itself_does(
     client: TestClient, library: Library, role: str, concealment: Concealment
 ) -> None:
-    """One rule for both, for a file shown, one in Hidden, one not shared and one that is not there:
-    the same status and, where refused, the same words. A placeholder has no line to draw."""
     user_id = sign_in(client, role)
     if role == "guest":
         share(client, library.shared, user_id)

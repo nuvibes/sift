@@ -5,14 +5,6 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Field from './Field.svelte';
 import fieldSource from './Field.svelte?raw';
 
-/* The wiring, which is the whole reason this is a component rather than three elements.
- *
- * A label that is not attached to its control is a word floating next to a box: clicking it does
- * nothing, and a screen reader reaches an input with no name. Help and errors have the same problem
- * one step further along: they are on screen, and unless the control points at them they are not
- * said to anyone who cannot see them. None of that is visible when you look at the page.
- */
-
 const control = createRawSnippet<
 	[{ id: string; describedBy: string | undefined; invalid: boolean }]
 >((args) => ({
@@ -55,8 +47,6 @@ describe('the label', () => {
 	});
 
 	it('gives every field its own id, so two on a page do not collide', () => {
-		// Two fields with the same id means clicking the second label focuses the first field. A
-		// hardcoded id looks fine until a screen has two of anything.
 		const first = render({ label: 'One' });
 		const firstId = first.input.id;
 		first.input.closest('div')?.remove();
@@ -98,7 +88,6 @@ describe('an error', () => {
 	});
 
 	it('does not take the help away with it', () => {
-		// Both are said: the error is what to do now, the help is still what the field is for.
 		const { input, help, error } = render({
 			label: 'Folder',
 			help: 'Where Sift looks for media',

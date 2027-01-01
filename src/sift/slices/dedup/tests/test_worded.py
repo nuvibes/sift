@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An extra copy removed, worded when shown: who removed it, and a copy of which file.
-
-A stored title of "Deleted an extra copy" names nobody and no file, though the payload records the
-file; the line is worded from the payload when shown. The stored detail, which says the copy's own
-path, stays under the line.
-"""
 
 from __future__ import annotations
 
@@ -33,7 +27,6 @@ def test_the_file_is_named_and_the_path_stays_under_the_line() -> None:
 
 
 def test_a_record_this_version_cannot_read_keeps_its_stored_words() -> None:
-    """Unreadable or not an object: nothing to word it from, so the stored title stands."""
     unreadable = Recorded(
         id="01R", queue="copies", payload="{not json", title="", detail="", decided_at=0
     )
@@ -62,7 +55,6 @@ def _file(one: str, name: str | None = None) -> Named:
 
 
 def test_a_file_the_disk_kept_is_named_on_the_line_with_the_way_to_it() -> None:
-    """A receipt that says only how many stayed leaves nobody able to find them."""
     names: dict[str, str | None] = {"01A": "dunes.mp4", "01B": "dunes-copy.mp4", "01C": "dunes.mkv"}
     said = _group({"group": ["01A", "01B", "01C"], "kept": "01A", "removed": ["01B"]}, names)
     assert said is not None

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files already here that a task set to start as files are imported never got to.
-
-A file's work is handed out once, as the file is read. One read while the task was off, or before
-its models were here, is found by nothing else but a press.
-
-A cancel stays a cancel: work a person called off begins by itself again only once somebody presses
-Run now or sets its task again, and from then on at every start.
-"""
 
 from __future__ import annotations
 
@@ -39,28 +31,21 @@ from sift.slices.importing.store import CalledOff
 
 log = get_logger(__name__)
 
-#: The job that looks for them and starts a run where there are any.
 OLDER_FILES = "older_files"
 
 
 @dataclass(frozen=True, slots=True)
 class OlderFiles:
-    """Which files are owed what, and the runs over them."""
-
     products: ProductRegistry
     policy: Wanted
     content: ContentStore
     queue: JobQueue
-    #: Whether a product's task starts as files are imported: not at a press, nor in quiet hours.
     begins: Callable[[str], Awaitable[bool]]
-    #: Every library folder's id: the run is over them, so its figures are its own files.
     folders: Callable[[], Awaitable[Sequence[str]]]
     called_off: CalledOff
-    #: The settings that say whether and when a product's work begins: its task's When, a switch.
     set_by: Callable[[str], Collection[str]]
 
     async def take_up(self) -> list[str]:
-        """Start one run per family that has such files, behind all other work."""
         started = []
         folders = sorted(await self.folders())
         off, _again = await self.called_off.standing()
@@ -74,7 +59,6 @@ class OlderFiles:
             if not files:
                 continue
             payload = {"products": keys, "files": files, "roots": folders, "each": each}
-            # As for a file that lands, no benchmark is asked for first.
             payload |= {MEASURED_FIRST: True, OLDER: True}
             started.append(
                 await self.queue.enqueue(
@@ -85,9 +69,7 @@ class OlderFiles:
         return started
 
     async def page(self, context: JobContext, run_type: str, file_type: str) -> None:
-        """One page of such a run: a task per file, then the next page."""
         await context.set_units(0)
-        # Asked again on every page: a task set to a press meanwhile starts nothing more.
         keys = [key for key in context.payload["products"] if await self._still_starts(str(key))]
         folders = [str(one) for one in context.payload["roots"]]
         after = context.payload.get("after")
@@ -110,7 +92,6 @@ class OlderFiles:
         await context.set_note(handed_out(queued=queued, files=files, done=done))
 
     async def still_wanted(self, asset_id: str, keys: Sequence[str]) -> list[str]:
-        """What of a file's task is still to be made, asked as it runs."""
         wanted = []
         for key in keys:
             product = self.products.get(key)
@@ -124,7 +105,6 @@ class OlderFiles:
         return wanted
 
     async def call_off(self, job_types: set[str], products: set[str]) -> None:
-        """A person canceled a run, a pass or everything: what it took begins no more by itself."""
         taken = {
             one.key for one in self.products if one.key in products or one.governed_by in job_types
         }
@@ -133,17 +113,14 @@ class OlderFiles:
             log.info("importing.older.called_off", products=sorted(taken))
 
     async def pressed(self, keys: Collection[str]) -> None:
-        """Somebody pressed Run now for these."""
         await self.called_off.ask_again(keys)
 
     async def settings_saved(self, keys: Collection[str]) -> None:
-        """Somebody saved these settings: each product one of them speaks for is asked for again."""
         await self.called_off.ask_again(
             [one.key for one in self.products if set(self.set_by(one.key)) & set(keys)]
         )
 
     async def _starting(self, family: Family) -> list[str]:
-        """This family's products that start by themselves and can be made on this device now."""
         return [
             one.key
             for one in self.products
@@ -157,8 +134,6 @@ class OlderFiles:
         return product is not None and product.never_made is not None and await self.begins(key)
 
     async def _count(self, keys: list[str]) -> tuple[dict[str, int], int]:
-        """How many files are owed each product, and how many any, by the pages the run will walk:
-        those of the count a press keeps, so no count of its own is kept for this."""
         each = dict.fromkeys(keys, 0)
         files, after = 0, None
         while True:
@@ -173,8 +148,6 @@ class OlderFiles:
             after = walked.last
 
     async def _owed(self, keys: Sequence[str], asset_ids: Sequence[str]) -> Lacking:
-        """Which of these files were never made which products, are wanted by their folders'
-        switches, and have no task for it."""
         owed = Lacking()
         lacking = await lacking_on_page(self.products, keys, asset_ids, self.content)
         for key in keys:
@@ -195,8 +168,6 @@ class OlderFiles:
         never &= await self.policy.allowed_among(product.governed_by, sorted(never))
         kinds = [RUNS[product.family][1], product.governed_by]
         _off, again = await self.called_off.standing()
-        # A failed one keeps its Retry: started again here, it would fail at every start. And one
-        # file's own Cancel holds while its task is on record.
         tasks = [
             *await self.queue.live_for(kinds, sorted(never)),
             *await self.queue.stopped_for(
@@ -207,7 +178,6 @@ class OlderFiles:
 
 
 async def look(context: JobContext, *, older: OlderFiles) -> None:
-    """Start a run for each family with files its tasks never got to."""
     if saved := context.payload.get("settings"):
         await older.settings_saved(saved)
     await older.take_up()
@@ -215,8 +185,6 @@ async def look(context: JobContext, *, older: OlderFiles) -> None:
 
 
 async def ask(queue: JobQueue, *, settings: Collection[str] = ()) -> None:
-    """Have the older files looked for, once however many ask together; `settings` are those
-    somebody just saved."""
     payload = {"settings": sorted(settings)} if settings else {}
     await queue.enqueue_when_settled(
         OLDER_FILES, payload=payload, delay=0, priority=BACKGROUND_PRIORITY
@@ -230,6 +198,5 @@ def register_older_files(older: OlderFiles) -> None:
         name="Finding files that still need processing",
         needs_ready=False,
         alone=True,
-        # Upkeep nobody watches: the run it starts is what Activity shows.
         unlisted=True,
     )

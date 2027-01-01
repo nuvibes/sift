@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The self-test endpoints, with the measurement stood in for: who may ask, one run at a time,
-recommendations compared with settings as they are now, and the scratch directory removed."""
 
 from __future__ import annotations
 
@@ -47,16 +45,9 @@ async def _apart(*_args: object, **_kwargs: object) -> measure_together.Together
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """The real application, booted against temp directories.
-
-    The route reads the settings hub, the library and the watchdogs off `app.state`, so a hand-built
-    application would be a test of the stand-ins. Configured through the environment, which is the
-    path a real start-up takes.
-    """
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
-    # A planted measurement goes no further: no GPU ladder, no models, no combined run.
     monkeypatch.setattr(measure_encoder, "build_source", _no_clip)
     monkeypatch.setattr(measure_together, "run", _apart)
 
@@ -75,7 +66,6 @@ def _sign_in(client: TestClient, role: str) -> None:
 
 
 def _when_it_has_finished(client: TestClient) -> Any:
-    """Read the self-test back once the run it started has ended, waiting rather than sleeping."""
     deadline = time.monotonic() + 60
     while True:
         body = client.get("/api/performance/self-test").json()
@@ -86,7 +76,6 @@ def _when_it_has_finished(client: TestClient) -> Any:
 
 
 def _as_admin(client: TestClient) -> TestClient:
-    """Signed in with the CSRF header, through HTTP, since the client runs its own loop."""
     _sign_in(client, "admin")
     held = client.cookies.get(SESSION_COOKIE_NAME) or ""
     client.headers.update({CSRF_HEADER_NAME: derive_csrf_token(held)})
@@ -104,7 +93,6 @@ def a_level(at_once: int) -> Level:
 
 
 def a_finished_run() -> SelfTest:
-    """A run that has already happened, planted rather than measured."""
     return SelfTest(
         running=False,
         finished_at=1.0,
@@ -121,11 +109,7 @@ def a_finished_run() -> SelfTest:
     )
 
 
-# --- who may ask -----------------------------------------------------------------------------
-
-
 def test_a_guest_may_not_read_the_measurement(client: TestClient) -> None:
-    """Refused at the route, not only hidden in the client: it hands back instance-wide settings."""
     _sign_in(client, "guest")
 
     assert client.get("/api/performance/self-test").status_code == 403
@@ -143,39 +127,29 @@ def test_a_signed_out_caller_is_refused(client: TestClient) -> None:
     assert client.get("/api/performance/self-test").status_code == 401
 
 
-# --- before anything has run ------------------------------------------------------------------
-
-
 def test_an_instance_that_has_never_measured_says_so_rather_than_failing(
     client: TestClient,
 ) -> None:
-    """The run object is made on first use, so the first read must not be the one that breaks."""
     body = _as_admin(client).get("/api/performance/self-test").json()
 
     assert body["running"] is False
     assert body["finished"] is False
     assert body["measurement"] is None
     assert body["recommendations"] == []
-    # Nothing timed here: a whole run is said by its fixed limit, the drain inside it.
     assert body["whole_seconds"] == 600 and body["whole_timed"] is False
     assert body["step"] is None and body["seconds_left"] is None
 
 
 def test_a_process_that_queued_no_benchmark_of_its_own_says_none(client: TestClient) -> None:
-    """What every admin window's toasts read: nothing to say rather than a failure."""
     body = _as_admin(client).get("/api/performance/benchmark").json()
 
     assert body["state"] == "none" and body["job_id"] is None
     assert body["measured"] is False
 
 
-# --- starting -----------------------------------------------------------------------------------
-
-
 def test_starting_answers_at_once_and_leaves_the_work_running(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The request returns while the test is still going, or it would read as a hung server."""
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -191,7 +165,6 @@ def test_starting_answers_at_once_and_leaves_the_work_running(
 
     assert response.status_code == 202
     assert response.json()["running"] is True
-    # And reading it back while it is going says so rather than blocking on the run.
     assert signed_in.get("/api/performance/self-test").json()["running"] is True
 
     release.set()
@@ -200,11 +173,8 @@ def test_starting_answers_at_once_and_leaves_the_work_running(
 def test_a_second_request_joins_the_run_rather_than_starting_another(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A second press is not an error: it answers with the run already in flight."""
     runs = 0
     release = asyncio.Event()
-    # Set from the application's own loop and read from this thread, so it has to be a threading
-    # primitive rather than an `asyncio` one.
     started = threading.Event()
 
     async def counting(**_: object) -> Measurement:
@@ -218,7 +188,6 @@ def test_a_second_request_joins_the_run_rather_than_starting_another(
     signed_in = _as_admin(client)
 
     first = signed_in.post("/api/performance/self-test")
-    # Waited for: on a loaded machine the run may not have begun yet.
     assert started.wait(EVENTUALLY_SECONDS), "the first press never started a measurement"
 
     second = signed_in.post("/api/performance/self-test")
@@ -233,7 +202,6 @@ def test_a_second_request_joins_the_run_rather_than_starting_another(
 def test_a_finished_run_reports_what_it_measured(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The whole path, with only the encoder stood in for: start it, let it finish, read it back."""
 
     async def quick(**_: object) -> Measurement:
         return Measurement(cores=8, levels=(a_level(1), a_level(2)))
@@ -249,17 +217,12 @@ def test_a_finished_run_reports_what_it_measured(
     assert body["measurement"] is not None
     assert body["measurement"]["cores"] == 8
     assert [level["at_once"] for level in body["measurement"]["levels"]] == [1, 2]
-    # Something was recommended, which is the only reason the measurement is taken at all.
     assert body["recommendations"] != []
 
 
 def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The rungs finished so far are `progress`; `measurement` stays the last result until the run
-    ends, so a screen opened mid-run shows both, and a run not yet measuring shows no rungs."""
-    # The first rung waits for the press to have answered: the run starts as a task, which a
-    # loaded runner can get to before the answer is built.
     pressed_answered = asyncio.Event()
     release = asyncio.Event()
 
@@ -294,7 +257,6 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
 
     assert part_way is not None, "a rung that has been measured is visible before the end"
     assert [level["at_once"] for level in part_way["progress"]["levels"]] == [1]
-    # No full run was ever timed on this device, so its time left is the run's limit.
     assert part_way["step"] == "encoding" and part_way["whole_timed"] is False
     assert 0 < part_way["seconds_left"] <= part_way["whole_seconds"]
     cores = part_of_app(client.app, HARDWARE).cpu_count  # type: ignore[arg-type]
@@ -309,8 +271,6 @@ def test_a_run_in_flight_shows_its_rungs_apart_from_the_result_it_will_replace(
 def test_a_measurement_that_could_not_run_is_reported_as_such(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A test that could not run must not read as a machine that is slow. Those call for
-    completely different things from the person reading the screen."""
 
     async def refused(**_: object) -> Measurement:
         return Measurement(cores=8, failed="Sift could not build a clip to measure with.")
@@ -328,8 +288,6 @@ def test_a_measurement_that_could_not_run_is_reported_as_such(
 def test_the_scratch_directory_is_taken_away_even_when_the_run_fails(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """It writes clips into a directory of its own under the system temp area. Left behind on every
-    failure, a machine somebody measures a few times fills up with them."""
     seen: list[Path] = []
 
     async def noting(*, workspace: Path, **_: object) -> Measurement:
@@ -344,17 +302,12 @@ def test_the_scratch_directory_is_taken_away_even_when_the_run_fails(
 
     assert len(seen) == 1
     assert not seen[0].exists(), "the run left its scratch directory behind"
-    # And the run is not left claiming to still be going, which would refuse every later attempt.
     assert body["running"] is False
-
-
-# --- what a recommendation is compared against ----------------------------------------------------
 
 
 def test_a_recommendation_is_compared_against_the_setting_as_it_is_now(
     client: TestClient,
 ) -> None:
-    """A person's other number is said beside it; the measured one, or Automatic, is not."""
     signed_in = _as_admin(client)
     signed_in.app.state.self_test_runner.state = a_finished_run()  # type: ignore[attr-defined]
 
@@ -400,8 +353,6 @@ def test_the_gpus_previews_and_each_model_reach_the_screen(client: TestClient) -
 def test_a_setting_that_is_not_a_number_does_not_take_the_screen_down(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A value from a restored row that slipped the decoder falls back to what the run recorded,
-    rather than raising on a page whose whole job is to tell somebody how to fix their settings."""
     signed_in = _as_admin(client)
     signed_in.app.state.self_test_runner.state = a_finished_run()  # type: ignore[attr-defined]
     hub = signed_in.app.state.settings_hub  # type: ignore[attr-defined]
@@ -416,15 +367,7 @@ def test_a_setting_that_is_not_a_number_does_not_take_the_screen_down(
     assert body["recommendations"][0]["current"] == 0
 
 
-# --- what the shares are actually being read at -----------------------------------------------
-
-
 def test_the_screen_is_told_how_many_files_a_share_is_read_at_once(client: TestClient) -> None:
-    """The number the reads are running on, resolved on the server.
-
-    The setting holds zero for "automatic" and `resolve_share_reads` turns it into the real figure,
-    so the effective figure goes on the wire and never the raw one.
-    """
     signed_in = _as_admin(client)
 
     automatic = signed_in.get("/api/performance/self-test").json()
@@ -439,15 +382,7 @@ def test_the_screen_is_told_how_many_files_a_share_is_read_at_once(client: TestC
     assert chosen["share_reads_now"] == 5
 
 
-# --- the retired offer ---------------------------------------------------------------------------
-
-
 def test_the_offer_to_measure_is_retired(client: TestClient) -> None:
-    """`performance.tune_prompt` ("Offer to measure this device") is a removed setting.
-
-    A write to the key is refused as a key nobody declares, and the answer carries no `offer`
-    field for a screen to half-read.
-    """
     signed_in = _as_admin(client)
 
     assert "offer" not in signed_in.get("/api/performance/self-test").json()
@@ -455,16 +390,8 @@ def test_the_offer_to_measure_is_retired(client: TestClient) -> None:
     assert refused.status_code == 400, refused.text
 
 
-# --- what this machine is ----------------------------------------------------------------------
-
-
 @pytest.mark.starts_empty
 def test_the_machine_table_reports_what_the_startup_probe_found(client: TestClient) -> None:
-    """The Performance pane's table, read live from the hardware report rather than stored.
-
-    Asserted against the report's own answer rather than numbers written out here: the route must
-    describe the same machine the rest of the application sizes itself for.
-    """
     signed_in = _as_admin(client)
 
     response = signed_in.get("/api/performance/hardware")
@@ -497,20 +424,12 @@ def test_the_machine_table_says_which_card_sift_can_use(client: TestClient) -> N
 
 
 def test_the_machine_table_is_admin_only(client: TestClient) -> None:
-    """The make of the processor and the name of the card are how a stranger tells one machine
-    from another, which is why this is not part of the health answer."""
     _sign_in(client, "guest")
 
     assert client.get("/api/performance/hardware").status_code == 403
 
 
-# --- the scan history, one row per PASS ----------------------------------------------------------
-
-
 def test_a_finished_runs_report_can_be_read_by_an_admin_only(client: TestClient) -> None:
-    """The block of text a person copies. Seeded through the ledger the application built, so what
-    is read back is what a real run writes. A run says how many files a library holds and how long
-    this machine takes over them, and neither is a guest's business."""
 
     from sift.kernel.jobs.families import Family
     from sift.kernel.jobs.ledger import CURRENT_FAMILY
@@ -527,14 +446,10 @@ def test_a_finished_runs_report_can_be_read_by_an_admin_only(client: TestClient)
     run = book.open_run(Family.SCAN)
     assert run is not None
     run.started_at -= 120
-    # On the application's loop, through the client's portal: the ledger writes through the
-    # database's lock, which binds to the first loop that contends for it. `asyncio.run` would make
-    # a second loop, and once an earlier test has bound the lock the write here would be refused.
     portal = client.portal
     assert portal is not None
     portal.call(functools.partial(book.settle, {}, settings={"jobs at the same time": 4}))
 
-    # Probing's own family is recorded beside the scan; the scan is the run under test.
     row = next(one for one in portal.call(book.recent) if one.family == "scan")
     assert row.jobs_done == 1 and row.files_total == 1
 
@@ -553,8 +468,6 @@ def test_a_finished_runs_report_can_be_read_by_an_admin_only(client: TestClient)
 def test_a_run_of_a_family_this_build_no_longer_knows_reports_under_its_own_name(
     client: TestClient,
 ) -> None:
-    """A row outlives the code that wrote it: a family retired from the enum is still a run that
-    happened, and its report carries the name the row does rather than being refused."""
     from sift.kernel.jobs.families import Family
     from sift.kernel.wiring import LEDGER, part_of_app
 
@@ -579,9 +492,6 @@ def test_a_run_of_a_family_this_build_no_longer_knows_reports_under_its_own_name
 def test_a_restarted_screen_reads_back_the_kept_measurement_without_measuring(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The route's half of the recall: the kept reading for THIS machine is what the first read
-    after a start answers with, and nothing is measured to get it. `test_runner` proves the
-    runner recalls; this proves the read the Performance screen makes is what asks it to."""
     from sift.kernel.db import Database
     from sift.kernel.wiring import HARDWARE, part_of_app
     from sift.slices.performance.rates import MachineRates, RatesStore
@@ -603,7 +513,6 @@ def test_a_restarted_screen_reads_back_the_kept_measurement_without_measuring(
             await database.close()
 
     asyncio.run(keep())
-    # Written past the app's store, whose boot already cached "nothing measured".
     part_of_app(client.app, SELF_TEST_RUNNER)._rates._known.clear()  # type: ignore[arg-type]
     body = _as_admin(client).get("/api/performance/self-test").json()
 
@@ -616,7 +525,6 @@ def test_a_restarted_screen_reads_back_the_kept_measurement_without_measuring(
 def test_the_folders_on_each_storage_are_read_from_the_library_never_kept_with_the_run(
     client: TestClient,
 ) -> None:
-    """A folder removed since the run is not listed, and one added since is."""
     runner = part_of_app(client.app, SELF_TEST_RUNNER)  # type: ignore[arg-type]
     runner.state = a_finished_run()
     runner.state.measurement = Measurement(
@@ -642,7 +550,6 @@ def test_the_folders_on_each_storage_are_read_from_the_library_never_kept_with_t
 def test_each_storage_counts_its_folders_rather_than_leaving_the_names_to_be_split(
     client: TestClient,
 ) -> None:
-    """A folder named with a comma is still one folder."""
     runner = part_of_app(client.app, SELF_TEST_RUNNER)  # type: ignore[arg-type]
     runner.state = a_finished_run()
     runner.state.measurement = Measurement(
@@ -733,8 +640,6 @@ async def _kept_beside_the_app(client: TestClient, rates: MachineRates) -> None:
 def test_each_storage_shows_what_sift_achieves_against_what_it_can_give(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ceiling is the curve's best level; the achieved rate and the bytes are the lane's, read
-    now; a storage Sift has read nothing from since it started shows neither."""
     from sift.kernel import lanes
 
     class Reads:

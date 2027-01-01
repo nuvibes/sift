@@ -1,5 +1,3 @@
-/* One task's row, and the store both of its doors read. */
-
 import { held, range, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -10,9 +8,6 @@ import { wordsOf } from '$lib/components/common/toast-pieces';
 
 import type { TaskView, TasksView } from '$lib/jobs/tasks.svelte';
 
-/* Svelte itself is imported AFTER each test resets the module registry, beside the component:
-   the store is the app's one copy, so every test needs a fresh one, and a component compiled
-   against one copy of the runtime cannot be mounted by another (`effect_orphan`). */
 let svelte: typeof import('svelte');
 
 const mocks = vi.hoisted(() => ({
@@ -70,7 +65,6 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		dry: false,
 		dry_run: null,
 		dry_running: false,
-		// What one waiting row is, as the route says it (`ScheduledTask.unit`).
 		...({ unit: 'file', units: 'files' } as object),
 		...over
 	};
@@ -92,8 +86,6 @@ function list(...tasks: TaskView[]): TasksView {
 	};
 }
 
-/* The press's trailing half opens its menu the way a pointer does: the library opens on
-   pointerdown, not on click. */
 async function openMenu(): Promise<void> {
 	const buttons = host.querySelectorAll<HTMLButtonElement>('.press button');
 	const door = buttons[buttons.length - 1];
@@ -103,7 +95,6 @@ async function openMenu(): Promise<void> {
 	await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
 }
 
-/* A row of the open menu by its words, the glyph's ligature left out. */
 function item(named: string): HTMLElement {
 	const found = [
 		...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')
@@ -123,8 +114,6 @@ async function choose(named: string): Promise<void> {
 	svelte.flushSync();
 }
 
-/* The first import of the component compiles its whole graph, which can cost more than one
-   test's time limit. */
 beforeAll(async () => {
 	await import('./TaskWhen.svelte');
 }, 60_000);
@@ -150,8 +139,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/* A fresh store per test: the store is the app's one copy, so a module kept between tests would
-   hand the next one the last one's list. */
 async function draw(
 	answer: TasksView,
 	props: { task: string } & Record<string, unknown> = { task: 'faces' }
@@ -166,8 +153,6 @@ async function draw(
 }
 
 it('carries the When key as its address, before the list has even come back', async () => {
-	/* Activity's "Run in Tasks", a search result and Performance's pointer all ring this id, and
-	   a deep link must not race the request, so it is on the row from the first frame. */
 	mocks.get.mockReturnValue(new Promise(() => {}));
 	const { default: TaskWhen } = await import('./TaskWhen.svelte');
 	drawn = svelte.mount(TaskWhen, { target: host, props: { task: 'faces' } }) as Record<
@@ -218,7 +203,6 @@ it('says work that is not held is only queued', async () => {
 	expect(facts).not.toContain('quiet hours');
 });
 
-/* Never "1 queued": a number with nothing it counts. */
 it('says what a queued count counts, one run', async () => {
 	await draw(
 		list(task({ record: record({ state: 'working', waiting: 1 }), unit: 'run', units: 'runs' }))
@@ -262,7 +246,6 @@ it('changes the When through the ordinary settings write, and puts it back on a 
 });
 
 it('never has two reads of the list in the air, and never drops the last ring', async () => {
-	/* The queue rings many times a second while a scan runs. */
 	let release: (value: TasksView) => void = () => {};
 	mocks.get.mockImplementationOnce(() => new Promise<TasksView>((resolve) => (release = resolve)));
 	mocks.get.mockResolvedValue(list(task({ next_run: 7 })));
@@ -279,7 +262,6 @@ it('never has two reads of the list in the air, and never drops the last ring', 
 	expect(taskList.row('faces')?.next_run).toBe(7);
 });
 
-/* The music task as `/api/tasks` describes it, answering whichever When the server holds. */
 function music(when: string): TaskView {
 	return task({
 		id: 'music',
@@ -292,7 +274,6 @@ function music(when: string): TaskView {
 }
 
 it("draws the music task's When from the server's answer: press out of the box", async () => {
-	/* A fresh install answers "press" for music, and the row says so in the When's own words. */
 	await draw(list(music('press')), { task: 'music' });
 
 	expect(host.querySelector('[data-task="music"]')?.textContent).toContain(
@@ -301,8 +282,6 @@ it("draws the music task's When from the server's answer: press out of the box",
 });
 
 it("draws the music task's When from the answer, never from a default of the row's own", async () => {
-	/* An install somebody moved back to "work" reads that instead: the row has no answer of its
-	   own to fall back on, so what the server holds is what it says. */
 	await draw(list(music('work')), { task: 'music' });
 
 	const said = host.querySelector('[data-task="music"]')?.textContent ?? '';
@@ -311,8 +290,6 @@ it("draws the music task's When from the answer, never from a default of the row
 });
 
 it('says which switch is off and where to turn it on, and offers no press that would be refused', async () => {
-	/* A task whose feature is off does nothing, so its row says why: it names the switch and the
-	   pane, and the When stays live. */
 	await draw(list(task({ off: { key: 'faces.enabled', section: 'Identify' } })));
 
 	const said = host.querySelector('.facts .off')?.textContent?.replace(/\s+/g, ' ').trim();
@@ -325,9 +302,6 @@ it('says which switch is off and where to turn it on, and offers no press that w
 });
 
 it('says a run going now on the In progress chip, and not when the run before it ended', async () => {
-	/* Not a grey phrase among the facts: Activity's rows and Downloads draw the same state as the
-	   blue In progress chip, in that chip's own word. While a run is open, the last
-	   one's "Last finished 4 hours ago" is not the news. */
 	const last = {
 		ended_at: NOW - 4 * 3600,
 		outcome: 'done',
@@ -342,7 +316,6 @@ it('says a run going now on the In progress chip, and not when the run before it
 	expect(host.querySelector('.facts')?.textContent).not.toContain('Last finished');
 });
 
-/* A row with its press (Tasks), one on the pane that owns the task, and one that links there. */
 it.each([
 	{ task: 'faces' },
 	{ task: 'faces' },

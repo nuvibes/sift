@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The copy of a photograph a browser is given when it cannot draw the original.
-
-A phone's HEIC is drawn by Safari and by nothing else, so everywhere else the viewer falls back to
-the JPEG Sift makes of the whole picture when it reads the file. The route is bytes off a disk and
-is scoped exactly as the stream is: a copy of a picture is not a lesser secret than the picture.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +17,6 @@ NEVER_EXISTED = "01HX0000000000000000000099"
 
 
 def _copy(client: TestClient, asset_id: str, body: bytes, *, extension: str = "jpg") -> Path:
-    """Put a copy in the cache, as the read of a HEIF photograph would have."""
     cache_dir = Path(client.app.state.settings.cache_dir)  # type: ignore[attr-defined]
     relative = f"re/nd/{asset_id}/rendition.{extension}"
     made = cache_dir / relative
@@ -57,7 +50,6 @@ def test_the_copy_is_served_as_a_jpeg(client: TestClient, library: Library) -> N
 
 
 def test_a_file_with_no_copy_answers_as_a_miss(client: TestClient, library: Library) -> None:
-    """Nearly every file: a photograph a browser draws needs none, and a video is played."""
     sign_in(client)
 
     refused = client.get(f"/api/assets/{library.id_of('h264')}/rendition")
@@ -70,8 +62,6 @@ def test_a_file_with_no_copy_answers_as_a_miss(client: TestClient, library: Libr
 def test_an_animated_webps_decoder_copy_is_never_handed_to_a_picture(
     client: TestClient, library: Library
 ) -> None:
-    """The same kind of derivative is an animated WebP's MP4, made for the decoders. A picture
-    element handed an MP4 draws nothing, so only a JPEG is ever this route's answer."""
     sign_in(client)
     asset_id = library.id_of("h264")
     _copy(client, asset_id, b"an mp4 made for the decoders", extension="mp4")
@@ -104,8 +94,6 @@ def test_a_hidden_photographs_copy_is_hidden_with_it(client: TestClient, library
 def test_a_copy_whose_row_names_a_place_outside_the_cache_answers_as_a_miss(
     client: TestClient, library: Library
 ) -> None:
-    """A row from a restored backup or an older build can name a path that is not in the cache.
-    Nothing outside the cache is ever served, and the answer reads like any other miss."""
     sign_in(client)
     asset_id = library.id_of("h264")
     write(

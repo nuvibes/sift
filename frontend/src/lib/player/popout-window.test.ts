@@ -1,6 +1,3 @@
-/* The popout's own window and the page that opened it: the file handed over with its second, the
- * run walked by the page, and the file handed back where the window had got to. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/bridge', () => ({
@@ -38,7 +35,6 @@ import {
 	PageLink
 } from './popout-window';
 
-/* Two ends of one channel, delivering on the next turn as a real one does. */
 class End {
 	other: End | null = null;
 	onmessage: ((event: MessageEvent) => void) | null = null;

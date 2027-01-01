@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A screen's tab title never holds a name from the library.
-
-The title is shown in the tab strip and the window switcher and is kept in the browser's history,
-none of which Hidden can take a name back from: a person hidden tomorrow would still be named in
-yesterday's history. So a title is a screen's own fixed words. One written from data fails here
-until it is a literal, or is listed in `WORDS_ONLY` with what it holds.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +13,6 @@ CLIENT = Path(__file__).resolve().parents[2] / "frontend" / "src"
 
 _TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
 
-#: The titles written as an expression that holds only words of the program's own.
 WORDS_ONLY: dict[tuple[str, str], str] = {
     ("routes/insights/+page.svelte", "{INSIGHTS_WORDS.title}"): "the screen's name, a constant",
     ("routes/insights/stats/+page.svelte", "{STATS_WORDS.title}"): "the screen's name, a constant",
@@ -33,7 +25,6 @@ WORDS_ONLY: dict[tuple[str, str], str] = {
 
 
 def titles(root: Path) -> list[tuple[str, str]]:
-    """Every tab title a screen under `root` writes, with the file it is in."""
     found: list[tuple[str, str]] = []
     for path in sorted(root.rglob("*.svelte")):
         rel = path.relative_to(root).as_posix()
@@ -42,7 +33,6 @@ def titles(root: Path) -> list[tuple[str, str]]:
 
 
 def from_data(found: list[tuple[str, str]], words_only: dict[tuple[str, str], str]) -> list[str]:
-    """The titles written from something other than fixed words."""
     return [
         f"{rel}: <title>{said}</title>"
         for rel, said in found

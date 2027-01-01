@@ -1,5 +1,3 @@
-/* Where Sift keeps its own two folders, and moving them somewhere else. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import StorageFolders from './StorageFolders.svelte';
@@ -33,7 +31,6 @@ vi.mock('$lib/bridge', () => ({
 
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
-/* The computer running Sift, as the server describes it: nobody to ask, unless a test says so. */
 const readServerDesktop = vi.hoisted(() => vi.fn(async () => null as unknown));
 const readServerStorage = vi.hoisted(() => vi.fn());
 const moveServerStorage = vi.hoisted(() => vi.fn());
@@ -53,9 +50,6 @@ vi.mock('$lib/api/client', () => ({ ApiError: class extends Error {}, api: { get
 const REPORT = {
 	dataDir: 'D:\\Sift\\data',
 	cacheDir: 'D:\\Sift\\cache',
-	/* Round in the units the screen uses: `facts.size` counts in thousands, not in 1024s, so a
-	   fixture written in GiB would read as 3.2 GB and the assertion would be about arithmetic
-	   that has its own tests. */
 	dataBytes: 3_000_000_000,
 	cacheBytes: 512_000_000,
 	measuredAt: 1_700_000_000_000,
@@ -106,8 +100,6 @@ it('draws nothing in a browser, where the folders are on somebody else s compute
 	expect(storage).not.toHaveBeenCalled();
 });
 
-/* Where a file SAVED OUT of Sift lands: a folder on this device that nothing is imported from,
-   beside the two Sift keeps for itself. */
 it("draws where saved files go under Sift's own folders, where the shell can choose one", async () => {
 	canChooseDownloadFolder.mockReturnValue(true);
 	downloadFolder.mockResolvedValue({ path: 'D:\\Saved', chosen: true });
@@ -121,9 +113,6 @@ it("draws where saved files go under Sift's own folders, where the shell can cho
 	expect(text.indexOf('Generated files')).toBeLessThan(text.indexOf('Save files to'));
 });
 
-/* One row like its neighbours: the folder is the row's state, under its name and help, and the
-   presses stand alone in the control column, so a long path never pushes Choose onto a line of
-   its own above or below it. */
 it('draws Save files to as one row: the path under the words, the presses in the control column', async () => {
 	canChooseDownloadFolder.mockReturnValue(true);
 	downloadFolder.mockResolvedValue({ path: 'D:\\A folder with a long name\\Saved', chosen: true });
@@ -149,14 +138,10 @@ it('names both folders, what each is for, and how much is in it', async () => {
 	expect(host.textContent).toContain('Generated files');
 	expect(host.textContent).toContain(REPORT.dataDir);
 	expect(host.textContent).toContain(REPORT.cacheDir);
-	/* The sizes are the reason the row exists ("this drive is full" is the question being
-	   answered), so they are drawn rather than left to the folder name. */
 	expect(host.textContent).toContain('3.0 GB');
 	expect(host.textContent).toContain('512 MB');
 });
 
-/* A size not measured yet is the word and the working mark, never a 0 B; one measured is drawn
-   while a new walk runs. */
 it('says Measuring with no size yet, and draws the size it has while measuring again', async () => {
 	storage.mockResolvedValue({
 		...REPORT,
@@ -220,15 +205,11 @@ it('stops listening for progress when the pane goes', async () => {
 	expect(onStorageProgress).toHaveBeenCalledTimes(1);
 	expect(stop).not.toHaveBeenCalled();
 
-	/* A shell event handler left attached to an unmounted component writes into state nothing is
-	   drawing, which is why the listener is returned from `onMount` at all. */
 	await unmount(pane);
 
 	expect(stop).toHaveBeenCalledTimes(1);
 });
 
-/* Where the library is, and running setup again, are on General: the folders stay put whichever
-   way Sift is set up, so the Folders pane draws no way back to setup even where the shell has one. */
 it('leaves the way back to setup to General', async () => {
 	await draw();
 
@@ -238,9 +219,6 @@ it('leaves the way back to setup to General', async () => {
 	expect(forgetMode).not.toHaveBeenCalled();
 });
 
-/* From ANOTHER computer, where the Sift app on the computer running Sift answers through the
-   server: the same two rows about THAT computer's folders, and a move chosen in the server's own
-   folder browser over its drives. */
 const THERE = {
 	data_dir: 'C:\\Sift\\data',
 	cache_dir: 'C:\\Sift\\cache',

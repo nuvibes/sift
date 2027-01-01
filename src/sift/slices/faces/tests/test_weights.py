@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Obtaining the models, and proving what arrived is what was described.
-
-**No model file ships with Sift**, so all of this is about getting one safely: it never happens on
-its own, it resumes, it can be stopped, a local file is always an alternative, and nothing is used
-until its digest matches. That last one is not belt and braces: a truncated model file usually
-loads perfectly well and then returns numbers that are quietly wrong.
-"""
 
 from __future__ import annotations
 
@@ -37,12 +30,7 @@ def make_weight(tmp_path: Path, payload: bytes, member: str | None = None) -> We
     )
 
 
-# --- the catalog -------------------------------------------------------------------------------------
-
-
 def test_every_model_in_the_stash_box_names_a_licence_and_a_place_to_get_it() -> None:
-    """Adding one means reading that file's actual licence (vendor documentation is not a
-    licence) and recording it in the repo."""
     for weight in CATALOG.values():
         assert weight.licence
         assert weight.url.startswith("https://")
@@ -51,8 +39,6 @@ def test_every_model_in_the_stash_box_names_a_licence_and_a_place_to_get_it() ->
 
 
 def test_a_detector_and_a_recognizer_come_as_a_pair() -> None:
-    """They have to agree about where a face's features sit. Mixing two families measurably
-    degrades matching without anything erroring."""
     for family in ("accurate", "permissive"):
         detector, recognizer = weights.pairing(family)
         assert detector.role == "detector"
@@ -62,8 +48,6 @@ def test_a_detector_and_a_recognizer_come_as_a_pair() -> None:
 
 
 def test_the_download_is_counted_in_the_bytes_that_come_down() -> None:
-    """Not the 177 MB of models: the archives that come down for the default family are 416 MB,
-    and a bar drawn against the models would sit at 100% for the last 165 MB."""
     from sift.kernel.settings_registry import get_registered
     from sift.slices.faces.settings import ENABLED_KEY
 
@@ -84,9 +68,6 @@ def test_a_file_fetched_as_it_is_counts_as_itself() -> None:
 def test_the_recognizers_copy_under_its_old_spelling_goes_once_the_current_one_verifies(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A rename that moves the columns leaves the file: 174 MB nothing reads. Removed only once
-    the copy under the current name proves intact, because until then it is the one thing that
-    could put the library back."""
     directory = weights.store(settings).directory()
     directory.mkdir(parents=True)
     stale = directory / "accurate.recogniser.onnx"
@@ -113,19 +94,13 @@ def test_a_set_of_models_that_does_not_exist_is_refused() -> None:
 def test_models_live_where_a_container_being_recreated_will_not_lose_them(
     settings: Settings,
 ) -> None:
-    """In the device's one model store, which every library on the machine shares, and never under
-    the cache, which a clean empties. `models_folder` says where that store is and why."""
     assert weights.directory(settings) == settings.models_dir / weights.NAMESPACE
     assert not weights.directory(settings).is_relative_to(settings.cache_dir)
-
-
-# --- installing from a file --------------------------------------------------------------------------
 
 
 async def test_a_model_can_be_installed_from_a_file_the_operator_already_has(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """The offline answer, and the only one on a machine with no route out."""
     payload = b"a model, of sorts" * 100
     source = tmp_path / "model.onnx"
     source.write_bytes(payload)
@@ -186,9 +161,6 @@ async def test_an_archive_without_the_named_model_in_it_is_refused(
         await weights.install_from_file(settings, weight, archive)
 
 
-# --- proving what is on disk -------------------------------------------------------------------------
-
-
 def test_a_model_that_has_not_been_installed_is_reported_as_such(
     tmp_path: Path, settings: Settings
 ) -> None:
@@ -199,8 +171,6 @@ def test_a_model_that_has_not_been_installed_is_reported_as_such(
 async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """A truncated model usually loads and then returns numbers that are quietly wrong, so this is
-    checked before every load rather than only when it was installed."""
     payload = b"a model, of sorts" * 100
     source = tmp_path / "model.onnx"
     source.write_bytes(payload)
@@ -215,16 +185,12 @@ async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
 
 
 def test_the_digest_of_a_file_is_read_in_pieces(tmp_path: Path) -> None:
-    """A model is hundreds of megabytes; it does not have to fit in memory to be checked."""
     big = tmp_path / "big.bin"
     big.write_bytes(b"x" * (3 << 20))
 
     from sift.slices.faces.crop import digest as digest_of
 
     assert weights.digest_of(big) == digest_of(b"x" * (3 << 20))
-
-
-# --- downloading ---------------------------------------------------------------------------------------
 
 
 class FakeResponse:
@@ -246,8 +212,6 @@ class FakeResponse:
 
 
 class FakeSession:
-    """Answers one request from memory, and records what was asked for."""
-
     def __init__(self, response: FakeResponse) -> None:
         self.response = response
         self.headers: dict[str, str] = {}
@@ -279,8 +243,6 @@ async def test_a_model_is_downloaded_verified_and_put_in_place(
 async def test_an_interrupted_download_continues_from_where_it_stopped(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """Hundreds of megabytes: a connection dropping at ninety per cent must not mean starting
-    again."""
     payload = b"downloaded model" * 200
     weight = make_weight(tmp_path, payload)
     partial = weights.path_of(settings, weight).with_suffix(".part")
@@ -312,7 +274,6 @@ async def test_a_server_that_ignores_where_we_stopped_starts_the_file_again(
 async def test_a_download_can_be_stopped_and_leaves_something_to_continue_from(
     tmp_path: Path, settings: Settings
 ) -> None:
-    """Stopping is not a failure. What arrived stays, and the next attempt asks for the rest."""
     payload = b"downloaded model" * 200_000
     weight = make_weight(tmp_path, payload)
     session = FakeSession(FakeResponse(200, payload))

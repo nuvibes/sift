@@ -1,4 +1,3 @@
-/* Where a letter begins: a row the wall's own list names, and the place it says that row has. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const server = vi.hoisted(() => ({

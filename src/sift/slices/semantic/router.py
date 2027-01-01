@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The endpoints this feature has; the ones that spend anything are admin-only."""
 
 from __future__ import annotations
 
@@ -57,7 +56,6 @@ log = get_logger(__name__)
 
 router = APIRouter(tags=["semantic"])
 
-#: The most files one page of what holds the switch back names.
 HELD_BACK_PAGE = 100
 
 
@@ -73,7 +71,6 @@ def _off() -> HTTPException:
 
 
 async def _building(queue: JobQueue) -> int:
-    """How many of a Build's tasks are outstanding, by family rather than by job name."""
     unfinished = await queue.unfinished_by_type()
     return sum(
         count for job_type, count in unfinished.items() if family_of(job_type) is Family.IDENTIFY
@@ -104,7 +101,6 @@ async def read_status(
             counted=waiting is not None,
             waiting_files=waiting or 0,
             unread_files=await service.unread_count() if readiness.ready else 0,
-            # Asked of the queue: a stopped run leaves as many files undone as a running one.
             running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE) + await _building(queue),
             problem=readiness.problem,
             why=readiness.why,
@@ -130,8 +126,6 @@ async def _switch(
     request: Request,
     viewer: Viewer,
 ) -> SemanticSwitch | None:
-    """The switch-over's figures. Its time only before the press, from this device's own pace with
-    the new models: one under way is timed by its task's record (`media_jobs.activity_families`)."""
     state = await service.switch_state(viewer)
     if state is None:
         return None
@@ -140,7 +134,6 @@ async def _switch(
     lack = await service.switch_lack()
     left = await service.content.count_lacking_by_kind([lack], kept_only=True)
     prices = ledger.prices()
-    # A kind that keeps fewer workers busy takes more of the pass than its worker seconds say.
     found = ledger.fitted(
         Family.SEMANTIC, prices, time_left.PACE_AT_LEAST, SEMANTIC_DESCRIBE_BESIDE
     )
@@ -157,7 +150,6 @@ async def _switch(
         workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
         rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)
         low, high = time_left.measured(work, rate, workers)
-    # The check too: one queued walks or switches within minutes, so nothing waits for a press.
     running = await queue.outstanding(
         SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH, SEMANTIC_SWITCH_CHECK
     )
@@ -190,8 +182,6 @@ async def _switch(
 
 
 async def _switch_files(state: SwitchState, request: Request) -> tuple[int, int | None]:
-    """The files a switch-over has described and has left: its row's own count on Tasks and
-    Activity, of the whole library, so the two screens say the same two numbers."""
     ahead = wiring.part_or_none(request, wiring.WORK_AHEAD) if state.under_way else None
     if ahead is not None:
         counted = await ahead.counted(wait=False)
@@ -362,7 +352,6 @@ SIMILAR_PAGE = 24
 
 
 def _nothing_found() -> SimilarPage:
-    """One empty answer for an unknown id and an unseen file, so the two cannot be told apart."""
     return SimilarPage(tier=Tier.MATCHES.value)
 
 
@@ -402,7 +391,6 @@ async def find_similar(
                 unreachable=view.unreachable,
             )
             for view in page.items
-            # A concealed file is not offered as a lookalike while this user's Hidden is shut.
             if not (view.concealed and not viewer.show_hidden)
         ],
     )

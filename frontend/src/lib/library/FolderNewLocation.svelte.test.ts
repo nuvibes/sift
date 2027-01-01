@@ -1,10 +1,7 @@
-/* Move folder, for a folder inside a library folder: the place is sent, a refusal shown in
- * the server's own sentence, and the sheet closes once the task is queued. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 const post = vi.fn();
-/* The app's own folder dialog, offered in the folder sheet. */
 const chooseFolder = vi.fn();
 
 vi.mock('$lib/api/client', async (importOriginal) => ({
@@ -65,7 +62,6 @@ it('names the press that chooses the place by its own word and its field', () =>
 	);
 });
 
-/** Choose the place in the one folder sheet, through the app's own dialog, then change it. */
 async function submit(place: string): Promise<void> {
 	expect(document.querySelector('.folder-new-location input'), 'no path is typed').toBeNull();
 	chooseFolder.mockResolvedValue(place);

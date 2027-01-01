@@ -2,24 +2,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { ANSWERS } from './insights-fit-answers';
 
-/*
- * Every Insights tile fits its room at every width the board is read at: no tile blank, no two
- * of its lines of text over each other or over its drawing, no text cut at an edge, the headline
- * and the heavy number always drawn whole, and the page never wider than the window. Each answer
- * carries every tile its period can draw, at its longest.
- *
- * A text box is a line of a text node, as tall as its line rather than its glyphs. A box a
- * truncating element (an ellipsis or a line clamp) cuts across is drawn as cut on purpose; any
- * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture. A
- * sentence that is all its tile says is drawn whole; one naming something, which can be of any
- * length, is cut only where the tile has no room for one more line. A listed name is cut only
- * where neither its row nor its list has room for one more line.
- * On a phone such a tile is that sentence and no card: a line, whole, inside its tile.
- */
-
-/* The widths read: a phone, each column count, and 904 and 1480, where eight and twelve columns
-   draw their smallest tile. `FIT_SWEEP=from:to:step` reads every window width of that range
-   instead: how the tiles' thresholds are measured. */
 const SWEEP = process.env.FIT_SWEEP?.split(':').map(Number);
 const WIDTHS = SWEEP
 	? Array.from(
@@ -27,7 +9,6 @@ const WIDTHS = SWEEP
 			(_, at) => SWEEP[0] + at * SWEEP[2]
 		)
 	: [375, 480, 700, 904, 1024, 1210, 1280, 1480, 1600, 2286];
-/* The widest window drawn as a phone: the shell's own rule. */
 const PHONE = 767;
 const PIXEL =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -38,7 +19,6 @@ interface Fault {
 	what: string;
 }
 
-/* Runs in the page: every fault of every tile on the board. */
 function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 	type Box = { l: number; t: number; r: number; b: number };
 	const SLACK = 3;
@@ -65,11 +45,9 @@ function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 			at = at.parentElement;
 		return at;
 	};
-	/* The box as drawn: cut to every clipping box it is inside, or null where none of it shows. */
 	const shown = (raw: Box, from: Element, tile: Element): { box: Box; cut: boolean } | null => {
 		let box = { ...raw };
 		let cut = false;
-		// A box placed absolutely is clipped by its containing block and what holds that, only.
 		let holder: Element | null = null;
 		for (let at: Element | null = from; at && at !== tile; at = at.parentElement) {
 			const style = getComputedStyle(at);
@@ -261,8 +239,6 @@ for (const { name, answer } of ANSWERS) {
 		for (const width of WIDTHS) {
 			await page.setViewportSize({ width, height: 1400 });
 			await expect(page.locator('li.tile').first()).toBeVisible();
-			/* Every tile is its card, or its line on a phone; every card's second beat landed and every
-			   figure counted to its end. Asked at each width: a line becomes a card on the way up. */
 			await expect
 				.poll(() =>
 					page.evaluate(
@@ -284,7 +260,6 @@ for (const { name, answer } of ANSWERS) {
 				await document.fonts.ready;
 				for (let frame = 0; frame < 3; frame += 1)
 					await new Promise((done) => requestAnimationFrame(done));
-				// The tiles' arrival is a transition: measured mid-way, a tile reads as cut.
 				const running = document
 					.getAnimations()
 					.filter((one) => one.effect?.getComputedTiming().endTime !== Infinity);

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One-time code that was written to run until a release had shipped, and has been taken out.
-
-Code that carried a library across a change (moving models into the device's store, translating the
-addresses and words that moved to Sites, re-cutting black tiles, two once-only stash-box passes)
-runs at no start or request any more. Each is held here, so a revert or an older branch cannot bring
-one back unnoticed. History rows already stored, and a setting's older key read on import, are not
-leftovers.
-"""
 
 from __future__ import annotations
 
@@ -65,8 +57,6 @@ def test_the_two_one_time_stash_box_passes_are_not_run_at_a_start() -> None:
 
 
 def test_no_comment_sends_a_reader_to_a_retired_stash_box_pass() -> None:
-    """A comment naming a module that is gone sends the next reader looking for code that is not
-    there, and reads as if the pass still ran."""
     retired = ("stash_boxes.take_back", "stash_boxes.site_pictures")
     naming = [
         f"{path.relative_to(SOURCE)}: {name}"

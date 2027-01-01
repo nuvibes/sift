@@ -1,6 +1,3 @@
-/* The player alone in its own window: the file it was handed, from the second it was handed at; the
- * run asked of the page that opened it; and the file handed back, where it had got to, as it goes. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -65,14 +62,11 @@ vi.mock('$lib/bridge', () => ({
 	bridge: { closePopout: vi.fn(async () => true), isDesktop: () => true }
 }));
 
-/* The window's line to the page, stood in for: what it is told and what the page answers. */
 const line = vi.hoisted(() => ({
 	shown: [] as string[],
 	handedBack: [] as [string, number, boolean][],
 	asked: [] as [string, string][],
-	/** The files the page was told the server would not give. */
 	gone: [] as string[],
-	/** What it answers in turn, before `answer`. */
 	next: [] as (string | null)[],
 	answer: { to: null as string | null, around: { back: true, forward: true, goesOn: true } }
 }));

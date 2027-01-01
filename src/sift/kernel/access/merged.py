@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the record does when two things turn out to be one: the stores naming a thing by an id and a
-kind word follow it.
-
-An act that follows keeps its words, which name the one that went, so `merged_lines` keeps what each
-was of before: whoever's Hidden held that one is not told the act while theirs is locked.
-
-A merge of one with many acts moves them a page a write first (`follow_page`), and its last write
-takes what is left the same way.
-"""
 
 from __future__ import annotations
 
@@ -24,7 +15,6 @@ from sift.kernel.sql_splice import splice
 
 log = get_logger("sift.kernel.access.merged")
 
-#: A row per thing an act was of before a merge: an act that followed two merges has both.
 CREATE: Final = """
 CREATE TABLE IF NOT EXISTS merged_lines (
   kind        TEXT NOT NULL,
@@ -37,15 +27,12 @@ CREATE_INDEX: Final = (
     "CREATE INDEX IF NOT EXISTS ix_merged_lines_decision ON merged_lines(decision_id)"
 )
 
-#: Whether the act `d` was of a thing merged away that the viewer's Hidden held as it went.
 MERGED_HELD: Final = splice(
     """EXISTS (SELECT 1 FROM merged_lines was
                     WHERE was.decision_id = d.id AND {{HELD}})""",
     HELD=gone_held("was.kind", "was.thing_id"),
 )
 
-# Of the acts about the one going, those that follow it: the merge's own event never does, and an act
-# about both keeps a row for each.
 _ABOUT_FOLLOWS = """kind = :kind AND subject_id = :losing
    AND NOT EXISTS (SELECT 1 FROM workbench_decisions own
                     WHERE own.id = decision_id AND own.verb = 'merged')"""
@@ -69,16 +56,11 @@ _MOVE_DONE_WITH = (
     " SET object_id = :keeping, object_name = COALESCE(object_name, :name)"
 )
 
-#: Every store that names a person or a Site by an id and a kind word, with what a merge does to it,
-#: in order. The table rides along so a store this database lacks is skipped. The id follows; a name
-#: written stays as written, and the merge's own event is never re-pointed.
 FOLLOWS: tuple[tuple[str, str], ...] = (
-    # One row per ask, so all of them move.
     (
         "enrichment_runs",
         "UPDATE enrichment_runs SET local_id = :keeping WHERE subject = :kind AND local_id = :losing",
     ),
-    # The survivor's own wins where both have one.
     (
         "stash_box_kept",
         "UPDATE OR IGNORE stash_box_kept SET local_id = :keeping"
@@ -102,8 +84,6 @@ FOLLOWS: tuple[tuple[str, str], ...] = (
         "opinions",
         "UPDATE opinions SET subject_id = :keeping WHERE subject_kind = :kind AND subject_id = :losing",
     ),
-    # A saved filter or Theater cell holds ids inside its text (`slices/search/stored.py`), replaced
-    # where they stand.
     (
         "saved_searches",
         "UPDATE saved_searches SET query = replace(query, :losing, :keeping)"
@@ -116,7 +96,6 @@ FOLLOWS: tuple[tuple[str, str], ...] = (
     ),
 )
 
-#: The stores that also name a thing by an id and a kind word, and why a merge leaves each alone.
 NOT_FOLLOWED: Mapping[str, str] = {
     "visibility_members": (
         "What a file held per counted kind when a write first reached it, by the kind word the"
@@ -177,8 +156,6 @@ NOT_FOLLOWED: Mapping[str, str] = {
 async def follow(
     connection: Connection, *, kind: str, losing: str, keeping: str, name: str | None
 ) -> None:
-    """Re-point every kind-word store from the one going to the survivor, in the caller's
-    transaction."""
     bound = {"kind": kind, "losing": losing, "keeping": keeping, "name": name}
     present: dict[str, bool] = {}
     for table, statement in FOLLOWS:
@@ -188,17 +165,12 @@ async def follow(
             await connection.execute(statement, bound)
 
 
-# --- a page of the acts at a time -----------------------------------------------------------------
-
 _THESE = " AND rowid IN (SELECT value FROM json_each(:acts))"
-# The `+` keeps the planner off the index of what an act was done with, which holds more than the two
-# columns: by it each page would walk every act of the one going to find its own.
 _DONE_WITH_THESE = " WHERE +object_kind = :kind AND +object_id = :losing" + _THESE
 _NEXT_DONE_WITH = (
     "SELECT rowid FROM workbench_decisions"
     " WHERE object_kind = :kind AND object_id = :losing LIMIT :most"
 )
-# An act already about the one kept too has no row to move, so it is no page's.
 _NEXT_ABOUT = splice(
     """SELECT rowid FROM workbench_decision_subjects WHERE {{FOLLOWS}}
    AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects both
@@ -220,7 +192,6 @@ _RECORD_THERE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wo
 
 
 async def acts_of(database: Database, kind: str, losing: str) -> int:
-    """How many rows of the record name this one: what the pages below have to move."""
     if await database.fetch_one(_RECORD_THERE) is None:
         return 0
     (row,) = await database.fetch_all(_ACTS_OF, {"kind": kind, "losing": losing})
@@ -230,9 +201,6 @@ async def acts_of(database: Database, kind: str, losing: str) -> int:
 async def follow_page(
     connection: Connection, *, kind: str, losing: str, keeping: str, name: str | None, most: int
 ) -> int:
-    """At most `most` acts naming the one going re-pointed to the survivor, in the caller's
-    transaction, as `follow` re-points them all; how many, and 0 once none is left. The Hidden
-    that held the one going has to be on record by then (`gone_from_hidden.goes`)."""
     if not await table_exists(connection, "workbench_decisions"):
         return 0
     bound = {"kind": kind, "losing": losing, "keeping": keeping, "name": name, "most": most}
@@ -246,7 +214,6 @@ async def follow_page(
     return 0
 
 
-# A survivor deleted while its merge ran: the acts already re-pointed to it name the one going again.
 _NEXT_MOVED = (
     "SELECT decision_id FROM merged_lines WHERE kind = :kind AND thing_id = :losing LIMIT :most"
 )
@@ -265,8 +232,6 @@ _COME_BACK: Final = (
 async def come_back_page(
     connection: Connection, *, kind: str, losing: str, keeping: str, most: int
 ) -> int:
-    """At most `most` acts of the one that stays after all, taken back from the survivor that has
-    gone; how many, and 0 once none is left."""
     bound = {"kind": kind, "losing": losing, "keeping": keeping, "most": most}
     acts = [str(row[0]) for row in await connection.execute_fetchall(_NEXT_MOVED, bound)]
     if acts:
@@ -276,15 +241,9 @@ async def come_back_page(
 
 
 def tables_that_follow() -> frozenset[str]:
-    """Every store `follow` touches, for the check that holds the two lists to the schema."""
     return frozenset(table for table, _ in FOLLOWS)
 
 
-# --- the merges done before this was kept ---------------------------------------------------------
-
-# Each merge is on record with who went, into whom, and both names then. An act about the one kept is
-# known to be its own only by carrying its name, then or now: any other may have been of any that went
-# into it. An act with no name is its own, since a merge fills in the name of the one going.
 _NOT_ITS_OWN = """{{NAME}} IS NOT NULL
    AND ({{NAME}} IS m.went_name OR NOT ({{NAME}} IS m.kept_name OR {{NAME}} IS m.name_now))"""
 _MERGED_BEFORE = splice(

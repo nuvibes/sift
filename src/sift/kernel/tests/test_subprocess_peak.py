@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The most memory a tool committed, read from its own job when it ends, onto the job's line."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ async def _ran_once(argv: list[str]) -> dict[str, Any]:
 @windows_only
 @pytest.mark.parametrize("python", [REAL_PYTHON, sys.executable])
 async def test_a_tools_peak_is_what_it_committed_through_a_launcher_or_not(python: str) -> None:
-    """The venv's interpreter is a launcher whose real program is its child: the job holds both."""
     peak = (await _ran_once([python, "-c", _ALLOCATES]))["tool_peak_memory_mb"]
     assert _ALLOCATED_MIB <= peak < 2 * _ALLOCATED_MIB
 

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which rung fires, and the one number the whole feature's judgement rests on."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ from sift.slices.suggestions.naming import Reading
 
 class TestDominance:
     def test_at_the_threshold_it_is_dominance(self) -> None:
-        # Six of ten is exactly three fifths.
         assert dominant({"pile-a": 6, "pile-b": 4}, with_faces=10) == "pile-a"
 
     def test_below_the_threshold_it_is_not(self) -> None:
@@ -29,7 +27,6 @@ class TestDominance:
         assert dominant({"pile-a": 5, "pile-b": 4}, with_faces=10) is None
 
     def test_a_tiny_group_is_never_dominance(self) -> None:
-        # Two files agreeing out of two is every file that has a face, and still proves nothing.
         assert dominant({"pile-a": 2}, with_faces=2) is None
         assert DOMINANT_FLOOR == 3
 
@@ -44,31 +41,25 @@ class TestDominance:
         assert dominant({"pile-a": 9}, with_faces=0) is None
 
     def test_just_under_half_is_never_dominance_whatever_the_lead(self) -> None:
-        # 49 of 100 files with a face, and no other group at all.
         assert dominant({"pile-a": 49}, with_faces=100) is None
         assert dominant({"pile-a": 49, "pile-b": 1}, with_faces=100) is None
 
     def test_half_with_ten_times_the_runner_up_is_dominance(self) -> None:
         assert dominant({"pile-a": 50, "pile-b": 5}, with_faces=100) == "pile-a"
-        # No runner-up at all is the lead by definition.
         assert dominant({"pile-a": 50}, with_faces=100) == "pile-a"
         assert pytest.approx(0.5) == DOMINANT_SHARE_WITH_A_LEAD
         assert DOMINANT_LEAD == 10
 
     def test_half_with_nine_times_the_runner_up_is_not(self) -> None:
-        # 45 of 90 is exactly half, and 45 is nine times 5.
         assert dominant({"pile-a": 45, "pile-b": 5}, with_faces=90) is None
 
     def test_three_fifths_alone_needs_no_lead(self) -> None:
-        # Six of ten against four: one and a half times the runner-up, and still dominance.
         assert dominant({"pile-a": 6, "pile-b": 4}, with_faces=10) == "pile-a"
 
     def test_the_lead_road_keeps_the_floor(self) -> None:
-        # Two of four with nothing else: half and an unbeaten lead, and still two photographs.
         assert dominant({"pile-a": 2}, with_faces=4) is None
 
     def test_the_share_is_over_the_files_that_have_a_face(self) -> None:
-        # Forty-seven files, six of which are landscapes: forty-one have a face and all agree.
         assert dominant({"pile-a": 41}, with_faces=41) == "pile-a"
         assert pytest.approx(0.6) == DOMINANT_SHARE
 
@@ -85,8 +76,6 @@ class TestTheRungs:
             assert verdict.person_id == "person-1"
 
     def test_a_folder_named_for_somebody_else_is_not_given_to_the_faces_in_it(self) -> None:
-        """The folder's own name is another person's: unknown here, it files nobody silently;
-        known, the name decides (rung 2); a name refused as a person says nothing either way."""
         faces = FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8})
         unknown = decide(
             Reading(name="nadia vance"), faces, files=10, named_by=[], looking=True, rejected=False
@@ -111,7 +100,6 @@ class TestTheRungs:
     def test_a_folder_holding_somebody_elses_own_folder_is_not_given_away_by_its_faces(
         self,
     ) -> None:
-        """Rung 1 refuses, and the folder's own name still has its say: here it names nobody."""
         faces = FolderFaces(looked_at=10, with_faces=10, named={"person-1": 8})
         refused = decide(
             Reading(),

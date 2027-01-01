@@ -1,4 +1,3 @@
-/* What each answer to a suggestion sends, and what comes back. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -18,7 +17,6 @@ import {
 const get = vi.spyOn(api, 'get');
 const post = vi.spyOn(api, 'post');
 
-/** Whatever the server answers, handed on as it came. */
 const ANSWER = { decision_id: 'd1' };
 
 beforeEach(() => {

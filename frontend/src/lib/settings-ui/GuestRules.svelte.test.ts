@@ -1,5 +1,3 @@
-/* User Management > What guests can do: both guest rules and the door to the saved copies, reached
- * by every address they had on Privacy and Security. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
@@ -61,7 +59,6 @@ it('is reached at its home on User Management by every address it had on Privacy
 		section: 'users',
 		key: 'users.saved'
 	});
-	// User Management is an admin's section: the rules are never drawn for a guest.
 	const users = readFileSync('src/lib/settings-ui/Users.svelte', 'utf8');
 	expect(users).toContain('<GuestRules />');
 });

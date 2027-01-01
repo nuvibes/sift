@@ -1,7 +1,3 @@
-/* A person whose facial fingerprints are thin, said where they leave this library and where they
- * arrive: the chooser's band and words, the held count, the group's question, and the one colour
- * rule the chooser shares with the person's page. */
-
 import { describe, expect, it } from 'vitest';
 import type { PickChoice } from '$lib/components/common/verbs';
 import pickSource from '$lib/components/common/PickDialog.svelte?raw';
@@ -68,7 +64,6 @@ describe("a group's question", () => {
 	});
 });
 
-/** The three gradients a stylesheet draws, by band, as written. */
 function gradients(source: string, selector: (band: string) => RegExp): Record<string, string> {
 	const found: Record<string, string> = {};
 	for (const band of ['fair', 'good']) {
@@ -90,7 +85,6 @@ describe("the chooser's band and the person's page", () => {
 		);
 		expect(page.fair).toContain('linear-gradient');
 		expect(chooser).toEqual(page);
-		// The floor band and the orange it mixes, written in each.
 		const floor = /--band-orange: ([^;]+);[\s\S]*?background: (linear-gradient\([^;]+\));/;
 		expect(pickSource.match(floor)?.slice(1)).toEqual(pageSource.match(floor)?.slice(1));
 	});

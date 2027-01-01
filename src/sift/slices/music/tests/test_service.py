@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four ways one file's fingerprint ends, and the two that must never open anything.
-
-Against the real database and the real store; what is stood in for is the job's context, because
-what is being held here is which reads happen rather than how a worker hands a job over.
-"""
 
 from __future__ import annotations
 
@@ -30,8 +25,6 @@ INSERT INTO assets
   (id, identity, media_type, size_bytes, original_filename, added_at, acodec, probed_at)
 VALUES (?, ?, ?, 10, ?, ?, ?, 1)
 """
-#: A copy of a file, there to read. A file owes a fingerprint only while it has one (see
-#: `kernel.content.presence`), so every file here is given one.
 _COPY = (
     "INSERT INTO asset_locations"
     " (id, asset_id, root_id, folder_id, rel_path, filename, first_seen_at, last_seen_at)"
@@ -50,8 +43,6 @@ class _Asset:
 
 
 class _Content:
-    """The asset row, as the service reads it."""
-
     def __init__(self, assets: dict[str, _Asset]) -> None:
         self._assets = assets
 
@@ -60,8 +51,6 @@ class _Content:
 
 
 class _Context:
-    """A handler's context with the two things this service touches."""
-
     def __init__(self, payload: dict[str, Any], content: _Content) -> None:
         self.payload = payload
         self.content = content
@@ -110,8 +99,6 @@ def _kept(values: bytes) -> Kept:
 async def test_a_waiting_fingerprint_is_claimed_and_nothing_is_opened(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The whole point of reading at staging: the answer is already here, so the file on the share
-    is never touched. A launch from this path would be the days of reading this exists to avoid."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -137,8 +124,6 @@ async def test_a_waiting_fingerprint_is_claimed_and_nothing_is_opened(
 async def test_a_file_with_no_audio_is_written_down_without_a_launch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`acodec` is NULL for a photograph, a GIF and a silent video, and ffmpeg refuses the audio
-    map on all three. The empty row is what stops the file being offered again for ever."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -209,8 +194,6 @@ async def test_a_job_with_no_file_is_a_fault_rather_than_a_quiet_return(tmp_path
 async def test_the_switch_being_off_is_nothing_lacking_and_nothing_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Off, a Build must not count these files and must not read them: the same answer in both
-    places, which is what keeps the sheet's number and the pass describing one set."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store, on=False)
@@ -232,10 +215,6 @@ async def test_the_switch_being_off_is_nothing_lacking_and_nothing_read(
 async def test_a_folder_that_answered_no_is_honoured_file_by_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A root of material with no music in it can say no for itself, and the answer is asked of the
-    FILE. Asked of the library instead, a folder's answer would be accepted by the screen and
-    silently ignored by the work, which is the shape the import policy exists to make impossible.
-    """
     database = await _library(tmp_path)
     store = MusicStore(database)
 
@@ -243,7 +222,6 @@ async def test_a_folder_that_answered_no_is_honoured_file_by_file(
         raise AssertionError("this file's folder said no")
 
     async def allowed(job_type: str, asset_id: str | None = None) -> bool:
-        # On for the library, off for this one file, which is what a folder answering no is.
         return asset_id != "asset-1"
 
     monkeypatch.setattr(chromaprint, "read_whole_track", refuse)
@@ -263,15 +241,11 @@ async def test_what_a_page_lacks_is_what_has_no_row_yet(tmp_path: Path) -> None:
     service = _service(store)
     try:
         assert await service.lacking_among([]) == set()
-        # A silent file owes nothing, as the Build's count says: a page that handed it a task
-        # would read more files handed out than it counted.
         assert await service.lacking_among(["asset-1", "asset-2"]) == {"asset-1"}
         await store.keep("asset-1", _kept(b"\x01\x00\x00\x00"))
-        # Kept and not yet paired is still owed its pairing (v3); paired, it is not lacking.
         assert await service.lacking_among(["asset-1", "asset-2"]) == {"asset-1"}
         await store.settle("asset-1")
         assert await service.lacking_among(["asset-1", "asset-2"]) == set()
-        # And a file whose only copy is missing owes nothing any pass could do.
         await database.execute("DELETE FROM audio_fingerprints WHERE asset_id = 'asset-1'")
         assert await service.lacking_among(["asset-1"]) == {"asset-1"}
         await database.execute("UPDATE asset_locations SET status = 'missing' WHERE id = 'copy-1'")
@@ -282,13 +256,6 @@ async def test_what_a_page_lacks_is_what_has_no_row_yet(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_a_fingerprint_read_by_an_older_algorithm_is_owed_a_new_read(tmp_path: Path) -> None:
-    """The count, the page and the task agree about a row an older algorithm wrote.
-
-    The count's term says such a file still lacks its fingerprint; the page asked of a Run now has
-    to bind both of the term's values to say the same (bound one short, every Run now of the
-    music task would fail); and the task must not take the old row as an answer, or the file would
-    be handed out on every run and returned immediately without being read again.
-    """
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -313,7 +280,6 @@ async def test_a_run_sweeps_the_fingerprints_nothing_ever_claimed(tmp_path: Path
     store = MusicStore(database)
     service = _service(store)
     try:
-        # One stamped long ago, and one stamped now. A run drops the first and keeps the second.
         await store.keep_pending("identity-old", _kept(b"\x01\x00\x00\x00"))
         fresh = _kept(b"\x02\x00\x00\x00")
         await store.keep_pending("identity-fresh", replace(fresh, computed_at=int(time.time())))
@@ -328,8 +294,6 @@ async def test_a_run_sweeps_the_fingerprints_nothing_ever_claimed(tmp_path: Path
 async def test_a_file_with_audio_is_read_whole_and_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The ordinary path: nothing waiting at staging, the file has sound, so its readable copy is
-    read from end to end and what came back is the row."""
     from sift.slices.music import service as service_module
 
     database = await _library(tmp_path)
@@ -368,8 +332,6 @@ async def test_a_file_with_audio_is_read_whole_and_kept(
 async def test_a_file_that_cannot_be_reached_right_now_is_not_written_down(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, why: str
 ) -> None:
-    """An unreachable file is a moment, not an answer: an empty row would stop it ever being asked
-    again, so nothing is written and the next pass tries again."""
     from sift.kernel.media_sources import CopiesAway, MissingAsset
     from sift.slices.music import service as service_module
 
@@ -393,7 +355,6 @@ async def test_a_file_that_cannot_be_reached_right_now_is_not_written_down(
 async def test_a_file_gone_from_disk_ends_its_task_saying_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The task's end is what marks the file missing, so the next run is not owed work for it."""
     from sift.kernel.media_sources import CopiesGone
     from sift.slices.music import service as service_module
 
@@ -414,7 +375,6 @@ async def test_a_file_gone_from_disk_ends_its_task_saying_so(
 
 @pytest.mark.asyncio
 async def test_switched_on_the_lack_is_the_stores_own_term(tmp_path: Path) -> None:
-    """On, the Build's count takes this feature's term from the store, as the pass reads it."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     try:
@@ -424,7 +384,6 @@ async def test_switched_on_the_lack_is_the_stores_own_term(tmp_path: Path) -> No
 
 
 def _never_opened(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Both seams a read goes through, each refusing: a claim-only job may reach neither."""
     from sift.slices.music import service as service_module
 
     async def refuse(*args: object, **kwargs: object) -> Any:
@@ -444,7 +403,6 @@ def _claim_only(asset_id: str, assets: dict[str, _Asset]) -> JobContext:
 async def test_a_scans_follow_on_claims_what_staging_took(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The follow-on after a probe files a fingerprint taken at staging against its file."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -462,8 +420,6 @@ async def test_a_scans_follow_on_claims_what_staging_took(
 async def test_a_scans_follow_on_with_nothing_to_claim_never_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A scan finding a file is nobody asking for its music. With no fingerprint waiting the
-    file is left as it was (not read, not written down) for a press or the card."""
     database = await _library(tmp_path)
     store = MusicStore(database)
     service = _service(store)
@@ -477,8 +433,6 @@ async def test_a_scans_follow_on_with_nothing_to_claim_never_reads(
 
 
 class _Waiting:
-    """The two waiting reads, answering fixed numbers and writing down that they were asked."""
-
     def __init__(self) -> None:
         self.asked: list[str] = []
 
@@ -494,9 +448,6 @@ class _Waiting:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("on", [True, False])
 async def test_nothing_is_waiting_while_the_switch_is_off(on: bool) -> None:
-    """The card's number and whether it is drawn at all: the store's answer while the switch is on,
-    nought and no while it is off (nothing is going to be read, so nothing waits) and then the
-    store is not asked."""
     store = _Waiting()
     service = _service(cast(MusicStore, store), on=on)
 
@@ -506,8 +457,6 @@ async def test_nothing_is_waiting_while_the_switch_is_off(on: bool) -> None:
 
 
 class _Pairing:
-    """The pairing's reads and writes, over fingerprints held in a dict."""
-
     def __init__(
         self, held: dict[str, chromaprint.Fingerprint], candidates: list[Candidate]
     ) -> None:
@@ -556,9 +505,6 @@ async def test_a_file_gone_before_its_pairing_is_neither_paired_nor_settled() ->
 
 @pytest.mark.asyncio
 async def test_only_candidates_over_the_floor_with_a_fingerprint_to_compare_are_verified() -> None:
-    """A file sharing too few keys for its length is never read; one whose row went, or whose
-    fingerprint is empty, has nothing to compare. None of them is a pair, and the file is settled
-    with none."""
     silent = chromaprint.Fingerprint(
         algorithm=1, tool="ffmpeg", duration_ms=0, offset_ms=0, values=()
     )

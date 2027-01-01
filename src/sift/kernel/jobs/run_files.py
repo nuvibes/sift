@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files a page's runs name, and a run's report counts, read for one viewer: a file hidden from them is left out of the
-list of failures and of the count, and one deleted since is named with nowhere to go unless it was
-in their Hidden and Hidden is locked. The one file a run was about is named by the same rule. The
-files a run finished are kept by id alone, so one hidden is not listed and those deleted since are
-said by how many they are. While Hidden is
-locked the line's counts leave out the files in it, and a count that cannot is not said."""
 
 from __future__ import annotations
 
@@ -24,7 +18,6 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.jobs.ledger_report import RunTold
 
-#: Whether a User can have hidden anything: hiding asks for a PIN first.
 _CAN_HIDE = (
     "SELECT 1 FROM users u WHERE u.id = :viewer AND (u.pin_hash IS NOT NULL OR EXISTS"
     " (SELECT 1 FROM viewer_assets v WHERE v.user_id = u.id AND v.concealed = 1))"
@@ -38,12 +31,8 @@ async def files_among(
     found: Sequence[LedgerEvent],
     reported: Mapping[str, Mapping[str, int]],
 ) -> dict[str, say.RunFiles]:
-    """Each "ran" line's failures by its event's id, the one file each run over one file was about
-    and the files each other run finished. A run from before failures were kept says the reasons
-    its own record holds (`reported`), with no file under them."""
     ran = {one.id: say.payload_of(one.payload) for one in found if one.verb == "ran"}
     if not viewer.show_hidden:
-        # A locked tile says a file is there and not its name; these lines are names and counts.
         viewer = replace(viewer, concealment=Concealment.FULLY_GONE)
     counts = any(one.get("files") or one.get("jobs_failed") for one in ran.values())
     shut = counts and not viewer.show_hidden and await _can_hide(database, viewer)
@@ -87,8 +76,6 @@ async def files_among(
 async def told_of_run(
     database: Database, access: Repository | None, viewer: Viewer, run_id: str
 ) -> RunTold | None:
-    """What a run's report counts for this reader, the numbers its History line says to them; None
-    where that is the whole run. A run with no line (one still going, say) counts nothing."""
     if viewer.show_hidden or not await _can_hide(database, viewer):
         return None
     event = (await latest_events_of_entities(database, viewer, "run", [run_id])).get(run_id)
@@ -98,7 +85,6 @@ async def told_of_run(
     counted = line.counted if isinstance(line, RunListed) else None
     failed = line.failed.each if line.failed is not None else ()
     return RunTold(
-        # The one file it was about is one they are shown.
         files=_whole((say.payload_of(event.payload) if counted is None else counted).get("files")),
         failed={one.why: one.of_files or one.times for one in failed},
     )
@@ -106,9 +92,6 @@ async def told_of_run(
 
 @dataclass(frozen=True)
 class _Reader:
-    """Who a page is read for: the files it names they are shown, those still in the library, and
-    whether a count has to leave some out (Hidden is locked, and they can have hidden some)."""
-
     viewer: Viewer
     seen: Set[str]
     there: Set[str]
@@ -127,15 +110,11 @@ def _failed(
     reported: Mapping[str, Mapping[str, int]],
     reader: _Reader,
 ) -> say.Failures:
-    """What one run failed at, less the files this reader is not told of."""
     total, rows = say.failures_in(payload)
     if total is None:
         if reader.shut:
-            # Nothing says which files these were.
             return say.Failures(0)
         why = next((reported[one.id] for one in event.subjects if one.id in reported), {})
-        # Tries that were tried again are in the older count, and reasons a finished job noted
-        # are in the record: the smaller of the two is what the reasons account for.
         failed = int(str(payload.get("jobs_failed") or 0))
         failed = min(failed, sum(why.values())) if why else failed
         return say.Failures(failed, tuple(say.Failure(words, times=n) for words, n in why.items()))
@@ -170,8 +149,6 @@ def _past(
     total: int,
     viewer: Viewer,
 ) -> dict[str, int]:
-    """By reason, the failed files past those listed that this reader is not shown; every one of
-    them where the line does not say (`RunFailures.kept`), those under no listed reason as ""."""
     kept = payload.get("failed")
     past = kept.get("past") if isinstance(kept, Mapping) else None
     if isinstance(past, Mapping):
@@ -191,9 +168,6 @@ def _counted(
     one_file: bool,
     reader: _Reader,
 ) -> dict[str, int]:
-    """The line's counts for a reader whose Hidden is locked, by the keys the run kept them under:
-    less the files in Hidden now, less those past the list that were as the run ended; and nothing
-    where that is not known."""
     said = [key for key in ("files", "new") if key in payload]
     if one_file or done.hidden is None or _whole(done.hidden.get("unnamed")):
         return dict.fromkeys(said, 0)
@@ -202,7 +176,6 @@ def _counted(
     if isinstance(users, Mapping) and isinstance(mine := users.get(reader.viewer.id), list):
         files, new, places = mine[0], mine[1], frozenset(mine[2])
     for at, one in enumerate((*done.new, *done.files)):
-        # Gone since: as it was when the run ended.
         if one not in reader.seen and (one in reader.there or at in places):
             times = again.get(one) if isinstance(again, Mapping) else None
             n, times_new = times or (1, at < len(done.new))
@@ -212,8 +185,6 @@ def _counted(
 
 
 def _gone(done: _Done, reader: _Reader) -> int:
-    """How many of the files listed were deleted since. While Hidden is locked, those the line's
-    count leaves out (`_counted`) are left out here."""
     places: frozenset[int] = frozenset()
     if reader.shut:
         if done.hidden is None or _whole(done.hidden.get("unnamed")):
@@ -233,18 +204,14 @@ def _whole(value: object) -> int:
 
 @dataclass(frozen=True)
 class _Done:
-    """The files a run finished, by id, as `FilesDone.kept` wrote them."""
-
     new: tuple[str, ...] = ()
     files: tuple[str, ...] = ()
     more_new: bool = False
     more_files: bool = False
-    #: What each admin was not shown as it ended; None on a line from before that was kept.
     hidden: Mapping[str, object] | None = None
 
 
 def _done(payload: Mapping[str, object]) -> _Done:
-    """Nothing for a run from before they were kept."""
     each = payload.get("each")
     if not isinstance(each, Mapping):
         return _Done()
@@ -264,22 +231,16 @@ def _ids(part: object) -> tuple[tuple[str, ...], bool]:
 def _listed(
     ids: Sequence[str], seen: Set[str], called: Mapping[tuple[str, str], str]
 ) -> tuple[say.Piece, ...]:
-    """Those of these files the reader may be told of, by the names they have now."""
     return tuple(_piece(one, called.get(("asset", one)), gone=False) for one in ids if one in seen)
 
 
 @dataclass(frozen=True)
 class _Kept:
-    """A file as a run's line kept it: its id, its name then, and whose Hidden it was in."""
-
     id: str
     name: str | None
-    #: None on a line written before this was kept: nobody knows, so it counts as hidden.
     hidden_for: frozenset[str] | None
 
     def sayable_gone(self, viewer: Viewer) -> bool:
-        """Whether this file, deleted since, may be named to them: not one that was in their
-        Hidden while Hidden is locked."""
         if viewer.show_hidden:
             return True
         return self.hidden_for is not None and viewer.id not in self.hidden_for
@@ -297,7 +258,6 @@ def _kept(one: object) -> _Kept | None:
 
 
 def _only(payload: Mapping[str, object]) -> _Kept | None:
-    """The one file a run was about, as `OnlyFile.kept` wrote it."""
     return _kept(payload.get("only"))
 
 

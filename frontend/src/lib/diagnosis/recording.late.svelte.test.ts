@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A kept recording read slowly: the one pressed last is the one shown, and a recording started
- * since shows none. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { Collector } from './collector';

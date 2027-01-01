@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the cookies sheet says when part of a press is refused, and answers that land once the
- * sheet is on another Site. The cookies here are made up. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -95,7 +93,6 @@ async function press(label: RegExp): Promise<void> {
 	await settle();
 }
 
-/* A request that waits for the test. */
 function later() {
 	let land!: (value: unknown) => void;
 	let refuse!: (why: Error) => void;

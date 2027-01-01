@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Toaster from './Toaster.svelte';
-// The component's own text, for the one check that has to read the stylesheet: jsdom lays nothing out.
 import toasterSource from './Toaster.svelte?raw';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
@@ -10,8 +9,6 @@ import { place, thing } from '$lib/components/common/toast-pieces';
 
 const opened = vi.hoisted(() => vi.fn());
 vi.mock('$lib/settings-ui/settings-view', () => ({ openSettings: opened }));
-
-/* A download's mark moves and others stand still: which toasts carry the class. */
 
 let host: HTMLElement;
 let mounted: Record<string, unknown>;
@@ -43,7 +40,6 @@ describe('the mark that moves', () => {
 	});
 
 	it('does not move on the toast that says the fetch is over', () => {
-		// Nearly the same words, opposite meaning.
 		toasts.show('Downloaded. The file is in your downloads folder, ready to drag anywhere.');
 		flushSync();
 
@@ -58,7 +54,6 @@ describe('the mark that moves', () => {
 	});
 });
 
-/* A named thing is a real link inside the sentence, and the whole sentence is what is heard. */
 describe('a toast that names something', () => {
 	it('draws the thing as a link to its page, where it sits in the sentence', () => {
 		toasts.show(['3 files went into ', thing('collection', 'c1', 'Best of'), ' just now']);
@@ -118,11 +113,9 @@ describe('a toast that names something', () => {
 	});
 });
 
-/* A long word stays inside the toast, asserted on the stylesheet since jsdom has no layout. */
 describe('a long name', () => {
 	const NAME = `Instagram${'810000000_1000000000001'.repeat(4)}.mp4`.slice(0, 90);
 
-	/** One rule's body, comments removed so prose cannot stand in for the rule. */
 	function ruleOf(selector: string): string {
 		const styles = toasterSource.slice(toasterSource.lastIndexOf('<style>'));
 		const start = styles.indexOf(`\t${selector} {`);
@@ -140,7 +133,6 @@ describe('a long name', () => {
 
 	it('breaks inside the toast rather than running past its edge', () => {
 		const message = ruleOf('.message');
-		// The floor that lets the message be narrower than its longest word, and the break itself.
 		expect(message).toContain('min-inline-size: 0;');
 		expect(message).toContain('overflow-wrap: anywhere;');
 	});
@@ -160,7 +152,6 @@ describe('the foot of the window', () => {
 		expect(bottoms).toEqual([
 			'calc(var(--space-4) + var(--over))',
 			'calc(56px + var(--space-3) + var(--over))',
-			// While a sheet from the foot is up.
 			'auto'
 		]);
 	});
@@ -177,7 +168,6 @@ describe('a toast of a fault in Sift itself', () => {
 	const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
 	const SAID = `Something went wrong in Sift. Reference: ${REFERENCE}.`;
 	const press = () => host.querySelector<HTMLButtonElement>('.action');
-	/* Locked, so the toaster's own followers of an admin's downloads ask nothing here. */
 	const signedInAs = (role: Viewer['role']) => {
 		session.viewer = { id: 'u1', role, locked: true } as Viewer;
 	};

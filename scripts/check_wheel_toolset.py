@@ -1,16 +1,5 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Say whether every run-time package's binaries fit the C++ runtime the release carries.
-
-A binary linked with a newer toolset than the runtime carried beside it can fail as it loads, and
-the release build refuses one only at the end. Run when the lock changes, over the synced
-environment: it reads the files of each package the release installs (the lock's run-time set, the
-development tools left out) against the runtime version scripts/vendor_manifest.json pins.
-
-    python scripts/check_wheel_toolset.py
-
-Exit 0 when every binary fits, 1 when one is newer than the pin, 2 when the set cannot be read.
-"""
 
 from __future__ import annotations
 
@@ -25,7 +14,6 @@ from pathlib import Path
 from release_common import MANIFEST, ROOT
 from release_cpp import linked_newer_than
 
-#: The lock's run-time packages, as the release installs them.
 EXPORT = (
     "uv",
     "export",
@@ -42,7 +30,6 @@ def _normal(name: str) -> str:
 
 
 def runtime_names(exported: str) -> set[str]:
-    """The package names in a requirements export, normalised."""
     names = set()
     for line in exported.splitlines():
         found = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==", line.strip())
@@ -58,7 +45,6 @@ def _export() -> str:
 def runtime_files(
     names: set[str], installed: Iterable[metadata.Distribution] | None = None
 ) -> list[Path]:
-    """Every installed file of the named distributions."""
     files: list[Path] = []
     for dist in metadata.distributions() if installed is None else installed:
         if _normal(dist.metadata["Name"] or "") in names:

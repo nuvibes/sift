@@ -1,7 +1,3 @@
-/*
- * What counts as a phone, asked of windows by their size and pointer, and every stylesheet held to
- * the one spelling of the question.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -15,7 +11,6 @@ interface Window {
 	coarse: boolean;
 }
 
-/** A media query's answer for a window: `not`, `and`, brackets and the comma, as a browser reads. */
 function answers(query: string, { width, height, coarse }: Window): boolean {
 	const facts = query
 		.replace(/\(pointer: coarse\)/g, String(coarse))
@@ -100,7 +95,6 @@ describe('the reading script shares', () => {
 });
 
 describe('the stylesheets ask it in the same words', () => {
-	/* Being rewritten; each still asks by width alone. */
 	const NOT_YET = ['faces/WaitingForYou.svelte', 'organize/CardWall.svelte'];
 
 	it('and no other', () => {
@@ -116,7 +110,6 @@ describe('the stylesheets ask it in the same words', () => {
 			);
 
 		expect(asked.length).toBeGreaterThan(80);
-		/* The facet columns stack a little wider than a phone, and on every phone. */
 		const columns = PHONE_WIDTH.replace('767px', '900px');
 		const known = [PHONE_WIDTH, DESK_WIDTH, SIDEWAYS_PHONE, columns];
 		expect(asked.filter(({ query }) => !known.includes(query))).toEqual([]);

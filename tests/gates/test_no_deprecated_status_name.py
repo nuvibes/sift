@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No code names a status code by a name the framework has deprecated: each warns when read, and
-goes when the framework drops it. The list is the framework's own."""
 
 from __future__ import annotations
 

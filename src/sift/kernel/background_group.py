@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every background child held to one share of the processor, together, while Sift steps back.
-
-On Windows a job object goes around the children's own jobs. Its limit is the share less what
-Sift's own process uses, so the screens and the children come out of one budget.
-"""
 
 from __future__ import annotations
 
@@ -21,47 +16,35 @@ from sift.kernel.subprocess_jobs import (
     _set_rate,
 )
 
-#: Sift's own use is averaged over about this long, so one busy moment moves the limit little.
 SMOOTH_SECONDS = 15.0
 
-#: A limit within this of the one in force is left: hundredths of a percent of the machine.
 STEADY = 100
 
-#: A child that used less than this part of the time it was given is stuck, not slowed.
 QUIET = 0.005
 
 
 class BackgroundGroup:
-    """The job around the background children's jobs, made with the first of them."""
-
     def __init__(self) -> None:
         self._lock = Lock()
         self._job: int | None = None
         self._refusal_said = False
         self._rate: int | None = None
         self._among = 1
-        #: Asks a person waits on in the children now: no limit holds while there are any.
         self._answering = 0
 
     @property
     def holding(self) -> bool:
-        """Whether the background is held to a limit now."""
         return self._rate is not None
 
     @property
     def rate(self) -> int | None:
-        """The limit in force, in hundredths of a percent of the machine, or None."""
         return self._rate
 
     @property
     def among(self) -> int:
-        """How many workers' children share the limit in force; one while there is none. A child
-        may take this many times its limit by the clock (`Patience`)."""
         return self._among if self.holding else 1
 
     def take(self, handle: int) -> bool:
-        """Put a child in, before the job of its own. False where Windows refuses: its caller then
-        holds it alone."""
         api = _job_api()
         if api is None:
             return False
@@ -73,15 +56,12 @@ class BackgroundGroup:
             taken = self._job is not None and bool(api.AssignProcessToJobObject(self._job, handle))
             said, self._refusal_said = self._refusal_said, self._refusal_said or not taken
         if not taken and not said:
-            # Here, not at the top: a bare interpreter with no logging installed loads this.
             from sift.kernel.log import get_logger
 
             get_logger(__name__).warning("background.group_refused")
         return taken
 
     def hold(self, rate: int | None, *, among: int) -> bool:
-        """Hold everything inside, the children of `among` workers, to `rate`, running ones too,
-        or lift the limit (None). True when it moved."""
         with self._lock:
             self._among = max(1, among)
             now = self._rate
@@ -93,7 +73,6 @@ class BackgroundGroup:
 
     @contextlib.contextmanager
     def let_through(self, person: bool) -> Iterator[None]:
-        """Around an ask of a child: with `person`, somebody waits on it, and no limit holds."""
         if not person:
             yield
             return
@@ -129,13 +108,10 @@ def _made(api: Any) -> int | None:
     return None
 
 
-#: The one group.
 GROUP = BackgroundGroup()
 
 
 class OwnUse:
-    """How many cores Sift's own process uses, averaged over `SMOOTH_SECONDS`."""
-
     def __init__(
         self,
         *,
@@ -158,12 +134,6 @@ class OwnUse:
 
 
 class Patience:
-    """A child's time limit. While the group is held it counts the child's processor time, as a
-    child given a part of a core takes many times as long; one that used next to none is stuck.
-
-    The clock ends it too: the group has a core at least, so a child has one worker's part of a
-    core, and past its limit times the workers it is no longer the share that slows it."""
-
     def __init__(
         self,
         seconds: float,
@@ -181,7 +151,6 @@ class Patience:
         self._given = seconds
 
     def longer(self) -> float | None:
-        """The time given has passed: how many seconds more to give, or None for no more."""
         self._held = self._held or GROUP.holding
         self._among = max(self._among, GROUP.among)
         now = self._used()
@@ -192,6 +161,5 @@ class Patience:
         by_the_clock = self._started + self._limit * self._among - self._clock()
         if left <= 0 or by_the_clock <= 0:
             return None
-        # The whole limit each time: on a full machine a working child can go a second with nothing.
         self._given = min(self._limit, by_the_clock)
         return self._given

@@ -1,23 +1,5 @@
 <script lang="ts">
-	/*
-	 * Get to know Sift's learning paths: each path's name, the sentence that says what it teaches,
-	 * how far along it is, and its goals in order. Drawn by the Get to know Sift section of Settings.
-	 *
-	 * The feel of a habit-forming app and none of its machinery: short, one thing at a time,
-	 * progress you can see, a small celebration when a goal is reached, and no guilt. So there are
-	 * no points, no levels, no streak and no weekly chore, and nothing counts what was missed.
-	 *
-	 * It reads its own answer: the section holds only the sentence that says what it is for. A
-	 * failure draws one quiet line and nothing else is affected.
-	 *
-	 * Every path's sentence and every goal's help are the server's, drawn from their pieces; a
-	 * path's and a goal's names arrive whole. What is written here is the furniture: how far along
-	 * a path is. See `your-path.ts`.
-	 *
-	 * NOT ON THE GALLERY: it fetches on mount, so an entry for it would draw whatever the
-	 * library happened to hold rather than a fixed example. What it draws is on the gallery:
-	 * `PathSteps` for the goals, and `SectionHeading`, `ProgressBar`, `Problem` and `Skeleton`.
-	 */
+	/* NOT ON THE GALLERY: it fetches on mount, so an entry for it would draw whatever the library happened to hold rather than a fixed example. */
 	import { onMount } from 'svelte';
 
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
@@ -89,7 +71,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* The bar, and how many of the goals are done at its end. */
 	.progress {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;

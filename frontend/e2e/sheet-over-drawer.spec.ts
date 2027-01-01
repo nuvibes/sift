@@ -5,10 +5,6 @@ import { filterButton } from './filters-bar';
 import { csrfOf } from './seed';
 import { settled, stillFor } from './settled';
 
-/* What is opened from a sheet stands over that sheet: on a phone the Filter panel is a drawer from
- * the foot, and a dialog or a chooser opened from it takes the press. Pressed by position, since the
- * fault this guards is a layer in between taking a press meant for a button in plain sight. */
-
 const PHONES = [
 	{ width: 420, height: 900 },
 	{ width: 375, height: 812 }
@@ -24,7 +20,6 @@ test.beforeEach(async ({ page }) => {
 		await page.request.delete(`/api/search/saved/${id}`, { headers });
 });
 
-/** Press the middle of it with the mouse, after asking what is drawn there. */
 async function pressWhereItIs(page: Page, target: Locator): Promise<void> {
 	await target.scrollIntoViewIfNeeded();
 	const box = (await target.boundingBox())!;
@@ -68,7 +63,6 @@ for (const size of PHONES) {
 		const kept = panel.getByRole('region', { name: 'Saved filters' });
 		await expect(kept.getByRole('button', { name: 'Beach clips', exact: true })).toBeVisible();
 
-		/* The toast is over every menu until it goes, at the foot where this one opens. */
 		await page.getByRole('button', { name: 'Dismiss: Saved as "Beach clips"' }).click();
 		await pressWhereItIs(page, kept.getByRole('button', { name: 'More for Beach clips' }));
 		const menu = page.getByRole('menu');

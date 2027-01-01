@@ -1,13 +1,4 @@
 <script lang="ts">
-	/*
-	 * One request for a swap, the same card for the admin who answers it and the guest who sent it:
-	 * the picture, who asked for what by name, where it stands and since when, and what its
-	 * reader can press. A request names files and things (a person, a Site, a tag, a folder, a
-	 * Collection, a Photo Set, a song); several name the first and list the rest under Show each,
-	 * each thing with how many files of it are shared with the guest now. An admin is told which
-	 * of the files asked for the guest was sent before. The server names only what this reader
-	 * may see; every file opens in place and every thing is a link to its page.
-	 */
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import { Button, Checkbox, Panel, ShowMore, Tooltip } from '$lib/components/common';
 	import Fold from '$lib/components/common/Fold.svelte';
@@ -34,16 +25,12 @@
 	import SentFiles from './SentFiles.svelte';
 
 	interface Props {
-		/** The guest's own request, or an admin's row, which says who asked. */
 		request: MySwapRequest | SwapRequestRow;
-		/** The time the list was read, in seconds, so "how long ago" moves with it. */
 		now: number;
 		busy?: boolean;
-		/** A link led to this request: ringed, with everything it asks for listed. */
 		linked?: boolean;
 		onwithdraw?: () => void;
 		ondecline?: () => void;
-		/** Approve, and whether the files the guest was already sent go again. */
 		onapprove?: (sendAgain: boolean) => void;
 		onopenswap?: (sessionId: string) => void;
 		oncopy?: (token: string) => void;
@@ -66,7 +53,6 @@
 	const guest = $derived(row?.guest_name ?? null);
 	const total = $derived(request.files.total);
 
-	/* The pages of files read after the first, dropped when the request holds a different number. */
 	let further = $state<{ total: number; files: RequestedFile[] }>({ total: 0, files: [] });
 	const files = $derived.by(() => {
 		const first = request.files.items;
@@ -76,21 +62,16 @@
 	});
 	const steps = new FirstFew(() => total, { held: () => files.length, fetch: readMore });
 	const first = $derived(files[0]);
-	/* Two are both named; of more, the first is and the rest are counted. */
 	const second = $derived(total === 2 ? files[1] : undefined);
 	const unshared = $derived(row?.no_longer_shared ?? 0);
 	const lone = $derived(unshared === 1 ? files.find((file) => !file.shared) : undefined);
 	const isThing = (file: RequestedFile) => (file.kind ?? 'asset') !== 'asset';
-	/* "3 more things" where the request names any thing; files where it names files alone. */
 	const things = $derived(files.some(isThing));
-	/* Where a thing's page is, by History's own table of kinds. */
 	const pageOfThing = (file: RequestedFile) =>
 		hrefOf({ kind: file.kind ?? 'asset', id: file.id } as Parameters<typeof hrefOf>[0]);
 	const deleted = $derived(row?.deleted_things ?? 0);
 	const sent = $derived(row?.already_sent ?? 0);
-	/* Unticked: a file the guest was already sent stays behind unless this is ticked. */
 	let sendAgain = $state(false);
-	/* One file sent before is named, so it is read with the card; several wait for Show which. */
 	let sentOne = $state<SentBefore | null>(null);
 	$effect(() => {
 		const id = request.id;
@@ -117,7 +98,6 @@
 	}
 </script>
 
-<!-- A long name is cut short, and said whole on hover and on focus. -->
 {#snippet nameLink(file: RequestedFile)}<span class="name">
 		<Tooltip label={file.name ?? ''} stretch shrinks>
 			<span class="cut">
@@ -162,7 +142,6 @@
 	</span>
 {/snippet}
 
-<!-- Beside a thing: how many files of it are shared with the guest now. -->
 {#snippet holds(
 	file: RequestedFile
 )}{#if file.shared && file.files !== null && file.files !== undefined}<span class="note">
@@ -252,7 +231,6 @@
 		</div>
 
 		{#if total > 1}
-			<!-- Drawn again when a link leads here, since a fold starts open or shut. -->
 			{#key linked}
 				<Fold summary={REQUEST_WORDS.each} open={linked}>
 					<ul class="files">
@@ -331,7 +309,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* Never wider than the line it is on, so a long one is cut and nothing is pushed out. */
 	.name {
 		display: inline-flex;
 		max-inline-size: 100%;
@@ -404,7 +381,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The whole line is the tick's press. */
 	.again {
 		display: flex;
 		flex-basis: 100%;
@@ -413,7 +389,6 @@
 		min-block-size: var(--touch-target);
 	}
 
-	/* A narrow card has no room beside the words: the buttons go under them. */
 	@container (width < 560px) {
 		.head {
 			flex-wrap: wrap;

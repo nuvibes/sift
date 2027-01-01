@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Cancel all, with a swap still waiting for a worker."""
 
 from __future__ import annotations
 

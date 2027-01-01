@@ -11,11 +11,8 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: `<details>` is the site's disclosure and it is already right: open or
-	closed, on the keyboard, in the accessibility tree and found by find-in-page. */
+	/* WHY NOT BITS-UI: `<details>` is the site's disclosure and it is already right: open or closed, on the keyboard, in the accessibility tree and found by find-in-page. */
 
-	/* Reference material folded away under "More about this", or about the thing by name. A setting's
-	   own is, on a phone, an info press at its row's end, opening a sheet of the same words. */
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
 	import Modal from './Modal.svelte';
@@ -23,13 +20,9 @@
 	import { phoneWidth } from './phone-width.svelte';
 
 	interface Props {
-		/** What there is more to read about, where no heading beside it says so. */
 		about?: string;
-		/** A plain sentence, for the common case. */
 		text?: string;
-		/** The name of the setting whose row this ends: the title of a phone's sheet. */
 		row?: () => string;
-		/** Or markup, where the folded part has a link or a code span in it. */
 		children?: Snippet;
 	}
 
@@ -37,7 +30,6 @@
 
 	const words = $derived(`More about ${about}`);
 	let open = $state(false);
-	/* Read as it opens: a row's name can be markup, known once it is drawn. */
 	let heading = $state('');
 
 	function show(): void {
@@ -71,7 +63,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* A note after it stands as far below as this stands under what came before. */
 	.more + :global(.note) {
 		margin-block-start: var(--space-2);
 	}
@@ -81,10 +72,8 @@
 		color: var(--sift-ink-2);
 		border-radius: var(--radius-sm);
 		text-decoration: underline;
-		/* Underlined only on hover, from transparent (`check_hover_answers.js`). */
 		text-decoration-color: transparent;
 		text-underline-offset: 3px;
-		/* On the resting rule, so it steps both ways. */
 		transition:
 			color var(--dur-instant) var(--ease),
 			text-decoration-color var(--dur-instant) var(--ease);
@@ -97,7 +86,6 @@
 		}
 	}
 
-	/* A finger's height on a phone, the padding given back as margin; open, what follows is clear. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		summary {
 			padding-block: calc((var(--touch-target) - 1lh) / 2);

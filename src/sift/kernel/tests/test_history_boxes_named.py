@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a stash-box's run filled in, named from the box's kept answer and the record.
-
-A run writes down which fields a box filled and how many rows each list gained, never the values;
-the line reads the values back from the answer kept on the link and from the record as it is. Each
-case here is one shape of that reading: a link said by its site's address, a parent said as the
-Site it is, a list given for a single field, a value with no words, a run it cannot read, and the
-events the feed names.
-"""
 
 from __future__ import annotations
 
@@ -14,7 +6,6 @@ import json
 
 import pytest
 
-# Imported for their side effect: registering the stash-boxes' and the record's tables.
 import sift.slices.stash_boxes.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
@@ -68,7 +59,6 @@ async def db(temp_db: Database) -> Database:
 
 
 async def _answered(db: Database, subject: str, local_id: str, fields: object) -> None:
-    """The box's answer kept on the link, as the stash-box slice keeps it."""
     payload = fields if isinstance(fields, str) else json.dumps([{"fields": fields}])
     await db.execute(_ANSWER[subject], (local_id, BOX, payload))
 
@@ -78,7 +68,6 @@ def _said(field: FilledField) -> tuple[str, ...]:
 
 
 async def test_the_links_a_run_added_are_said_by_their_sites_address(db: Database) -> None:
-    """Only the rows added in the run's moment that the answer lists, by host without `www.`."""
     await _answered(db, "site", SITE, {"links": [], "accounts": [{"url": SHOP}, "not a page"]})
     for at, (url, when) in enumerate(((SHOP, AT), ("https://elsewhere.invalid/q", AT))):
         await db.execute(
@@ -127,8 +116,6 @@ async def test_a_parent_is_said_as_the_site_it_is_and_one_not_here_by_its_words(
 
 
 async def test_a_list_given_for_a_single_field_is_said_item_by_item(db: Database) -> None:
-    """Tattoos are one field of the record holding several words; agreement is the same words in
-    any order and case, and a record changed since is said as changed (and not as agreeing)."""
     await db.execute("UPDATE people SET tattoos = ? WHERE id = ?", ('["rose", "anchor"]', PERSON))
     await _answered(db, "person", PERSON, {"name": "Wrenna Sable", "tattoos": ["Anchor", "rose"]})
 
@@ -150,8 +137,6 @@ async def test_a_list_given_for_a_single_field_is_said_item_by_item(db: Database
 async def test_a_paragraph_or_a_value_with_no_words_is_said_by_its_field_alone(
     db: Database,
 ) -> None:
-    """A paragraph is never read out into a line, and a blank has nothing to read out; neither is
-    something the record can be said to agree with."""
     await _answered(db, "person", PERSON, {"details": "A long paragraph.", "measurements": ""})
 
     filled = await filled_named(
@@ -166,8 +151,6 @@ async def test_a_paragraph_or_a_value_with_no_words_is_said_by_its_field_alone(
 async def test_a_list_the_run_did_not_count_is_counted_from_the_rows_it_added(
     db: Database,
 ) -> None:
-    """A run that named its fields without counts: the rows added in its moment are the count. A
-    Site's usernames are not read from a run, so they are counted by the run's own number."""
     await _answered(db, "site", SITE, {"aliases": ["Quill House", "QH"]})
     for at, (alias, when) in enumerate((("Quill House", AT), ("QH", AT - 1000))):
         await db.execute(
@@ -197,8 +180,6 @@ async def test_a_run_or_an_answer_it_cannot_read_says_nothing_it_does_not_know(
 
 
 async def test_a_record_deleted_between_the_two_reads_holds_no_value(db: Database) -> None:
-    """The answer and the record are two reads; a record gone between them reads as holding
-    nothing rather than failing the page."""
     held = _Held(db, "site", "01HX0000000000000000000999")
     await held.load()
 

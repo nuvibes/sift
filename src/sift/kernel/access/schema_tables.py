@@ -1,14 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables a new library gets for identity, access and the catalog, as this build creates them."""
 
 from __future__ import annotations
 
 from sift.kernel.access import edited
 
-# No email column, so an install leaks one thing less. `cache_stamp` rides in every picture's
-# address, so raising it on any change to what this user may see makes every old address
-# unreachable. `renames` and `renames_since` rate-limit a guest's renames, so taken names cannot be
-# enumerated.
 _CREATE_USERS = """
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
@@ -27,8 +22,6 @@ CREATE TABLE IF NOT EXISTS users (
 )
 """
 
-# Values sealed under the master key, which only a user's password unwraps
-# (`kernel/secret_store.py`).
 _CREATE_SECRETS = """
 CREATE TABLE IF NOT EXISTS secrets (
   id         TEXT PRIMARY KEY,
@@ -40,10 +33,6 @@ CREATE TABLE IF NOT EXISTS secrets (
 """
 
 
-# `object_id` has no foreign key (it names one of several tables), so `Repository.forget_object()`
-# deletes the grants of a deleted object. A share and a restrict may both exist, and restrict wins.
-# `object_type` is a CHECK widened in place (`migrations.widen_a_check`), since every visibility
-# trigger names this table.
 _CREATE_ACL_GRANTS = """
 CREATE TABLE IF NOT EXISTS acl_grants (
   id              TEXT PRIMARY KEY,
@@ -59,8 +48,6 @@ CREATE TABLE IF NOT EXISTS acl_grants (
 """
 
 
-# Where a release can be found, as a list. Not `assets.download_url`, which is where Sift fetched
-# this copy.
 _CREATE_ASSET_LINKS = """
 CREATE TABLE IF NOT EXISTS asset_links (
   id         TEXT PRIMARY KEY,
@@ -73,8 +60,6 @@ CREATE TABLE IF NOT EXISTS asset_links (
 """
 
 
-#: `decided_at` is when each attribution was made, in seconds; NULL is before anything recorded it.
-#: `box_id` names the stash-box whose answer made the filing, with no key into `stash_boxes`.
 _CREATE_ASSET_PEOPLE = """
 CREATE TABLE IF NOT EXISTS asset_people (
   asset_id  TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
@@ -91,8 +76,6 @@ CREATE TABLE IF NOT EXISTS asset_people (
 """
 
 
-#: Somebody taking a person off a file, remembered, so a re-read of the folder does not put her
-#: back. Cleared when the same person is attributed again.
 _CREATE_ASSET_PERSON_REFUSALS = """
 CREATE TABLE IF NOT EXISTS asset_person_refusals (
   asset_id   TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
@@ -124,9 +107,6 @@ CREATE TABLE IF NOT EXISTS asset_tags (
 """
 
 
-#: A file's usernames: a grant naming a site reaches a file through its usernames. `post_id` is the
-#: post a pass read out of the file names (`suggestions.naming.one_post`); NULL for any other
-#: writer.
 _CREATE_ASSET_USERNAMES = """
 CREATE TABLE IF NOT EXISTS asset_usernames (
   asset_id    TEXT NOT NULL REFERENCES assets(id)    ON DELETE CASCADE,
@@ -147,9 +127,6 @@ CREATE TABLE IF NOT EXISTS asset_usernames (
 """
 
 
-# The full-text index over everything a file can be found by, here because the visibility statement
-# filters on it. Trigram, so a partial word matches; `asset_id UNINDEXED` because VACUUM may
-# renumber rowids.
 _CREATE_ASSETS_FTS = """
 CREATE VIRTUAL TABLE IF NOT EXISTS assets_fts USING fts5(
   asset_id UNINDEXED,
@@ -158,8 +135,6 @@ CREATE VIRTUAL TABLE IF NOT EXISTS assets_fts USING fts5(
 """
 
 
-# Which file each indexed row is: the FTS rowid is stable across VACUUM, and `asset_id` in the index
-# cannot be sought. A cache, rebuilt with the index.
 _CREATE_ASSETS_FTS_ROWS = """
 CREATE TABLE IF NOT EXISTS assets_fts_rows (
   asset_id TEXT PRIMARY KEY,
@@ -188,7 +163,6 @@ CREATE TABLE IF NOT EXISTS collection_tags (
 """
 
 
-# Per user, sparse, cascading from both sides: a foreign key cannot be polymorphic.
 _CREATE_COLLECTION_USER_STATE = """
 CREATE TABLE IF NOT EXISTS collection_user_state (
   collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
@@ -225,9 +199,6 @@ CREATE TABLE IF NOT EXISTS collections (
 """
 
 
-#: A cover picture somebody uploaded. The bytes are never stored: the row names Sift's own
-#: re-encoded JPEG (`kernel.covers.receive_cover_picture`), kept out of `assets` because no disk
-#: holds it. `rel_cache_path` is relative to the cache directory.
 _CREATE_COVER_PICTURES = """
 CREATE TABLE IF NOT EXISTS cover_pictures (
   id             TEXT PRIMARY KEY,
@@ -238,9 +209,6 @@ CREATE TABLE IF NOT EXISTS cover_pictures (
 """
 
 
-#: The last enrichment of one subject against one stash-box, replaced rather than appended;
-#: `automatic` says whether a person pressed it. No keys: the stash-box tables come up after this
-#: component, and the subject may be one of four tables.
 _CREATE_ENRICHMENT_RUNS = """
 CREATE TABLE IF NOT EXISTS enrichment_runs (
   id        TEXT PRIMARY KEY,
@@ -256,7 +224,6 @@ CREATE TABLE IF NOT EXISTS enrichment_runs (
 """
 
 
-# A loop carries its own tags but no people: the people in a moment are the people in the file.
 _CREATE_LOOP_TAGS = """
 CREATE TABLE IF NOT EXISTS loop_tags (
   loop_id TEXT NOT NULL REFERENCES loops(id) ON DELETE CASCADE,
@@ -267,8 +234,6 @@ CREATE TABLE IF NOT EXISTS loop_tags (
 """
 
 
-# --- loops: a stretch of one video, kept as a row so keeping one costs no disk. Who is
-# shown one is `loop_reach`; it has no grant of its own. A NULL maker is the machine's.
 _CREATE_LOOPS = """
 CREATE TABLE IF NOT EXISTS loops (
   id         TEXT PRIMARY KEY,
@@ -287,10 +252,6 @@ CREATE TABLE IF NOT EXISTS loops (
 """
 
 
-#: A cover is a frame of a file, a face found in that file, or an uploaded picture, never two.
-#: `created_by_*` say who made the row (a NULL user means the row does not say); the same columns
-#: are on sites, tags, collections and Photo Sets. `cover_cleared_at` and `cover_by_default` are
-#: `default_covers`'s.
 _CREATE_PEOPLE = """
 CREATE TABLE IF NOT EXISTS people (
   id             TEXT PRIMARY KEY,
@@ -332,8 +293,6 @@ CREATE TABLE IF NOT EXISTS people (
 """
 
 
-# The typed "also known as" list. NOCASE in the key folds only A-Z. No uniqueness across people: two
-# people can share a name.
 _CREATE_PEOPLE_ALIASES = """
 CREATE TABLE IF NOT EXISTS people_aliases (
   id        TEXT PRIMARY KEY,
@@ -348,8 +307,6 @@ CREATE TABLE IF NOT EXISTS people_aliases (
 """
 
 
-# Where somebody can be found. `site_id` is null where Sift does not recognize the site; the URL is
-# kept as given.
 _CREATE_PEOPLE_LINKS = """
 CREATE TABLE IF NOT EXISTS people_links (
   id          TEXT PRIMARY KEY,
@@ -363,7 +320,6 @@ CREATE TABLE IF NOT EXISTS people_links (
 """
 
 
-# The same `tags` table on people and sites, so there is one vocabulary.
 _CREATE_PERSON_TAGS = """
 CREATE TABLE IF NOT EXISTS person_tags (
   person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
@@ -374,8 +330,6 @@ CREATE TABLE IF NOT EXISTS person_tags (
 """
 
 
-# Per user, like the file's own: one table per kind, because a foreign key cannot be polymorphic and
-# the cascade keeps it clean.
 _CREATE_PERSON_USER_STATE = """
 CREATE TABLE IF NOT EXISTS person_user_state (
   person_id  TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
@@ -412,7 +366,6 @@ CREATE TABLE IF NOT EXISTS photo_set_tags (
 """
 
 
-# Per user and sparse, for the reason the other kinds' tables are.
 _CREATE_PHOTO_SET_USER_STATE = """
 CREATE TABLE IF NOT EXISTS photo_set_user_state (
   photo_set_id TEXT NOT NULL REFERENCES photo_sets(id) ON DELETE CASCADE,
@@ -428,8 +381,6 @@ CREATE TABLE IF NOT EXISTS photo_set_user_state (
 """
 
 
-# --- photo sets: pictures that arrived together, derived from where they came from rather than put
-# together by a person.
 _CREATE_PHOTO_SETS = """
 CREATE TABLE IF NOT EXISTS photo_sets (
   id             TEXT PRIMARY KEY,
@@ -468,8 +419,6 @@ CREATE TABLE IF NOT EXISTS photo_sets (
 """
 
 
-# --- songs: one piece of music and the files carrying it, every write through
-# `kernel/content/songs.py`. Hidden and shared like every thing with a page.
 _CREATE_SONGS = """
 CREATE TABLE IF NOT EXISTS songs (
   id                 TEXT PRIMARY KEY,
@@ -491,7 +440,6 @@ CREATE TABLE IF NOT EXISTS songs (
 )
 """
 
-# A file carries at most one song, so the file is the key. `source` NULL is a person's own hand.
 _CREATE_SONG_FILES = """
 CREATE TABLE IF NOT EXISTS song_files (
   asset_id      TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
@@ -517,7 +465,6 @@ CREATE TABLE IF NOT EXISTS song_user_state (
 )
 """
 
-#: One artist by name, case aside.
 _CREATE_ARTISTS = """
 CREATE TABLE IF NOT EXISTS artists (
   id                 TEXT PRIMARY KEY,
@@ -530,7 +477,6 @@ CREATE TABLE IF NOT EXISTS artists (
 )
 """
 
-#: A song's credits, in order. An artist goes with its last credit (`kernel/content/songs.py`).
 _CREATE_SONG_ARTISTS = """
 CREATE TABLE IF NOT EXISTS song_artists (
   song_id   TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
@@ -543,9 +489,6 @@ CREATE TABLE IF NOT EXISTS song_artists (
 """
 
 
-#: How many files the search index has not reached, kept by four triggers so the question needs no
-#: anti-join over every file. The map is written by plain INSERT: OR REPLACE would delete without
-#: firing a trigger.
 _CREATE_SEARCH_UNINDEXED = """
 CREATE TABLE IF NOT EXISTS search_unindexed (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -554,7 +497,6 @@ CREATE TABLE IF NOT EXISTS search_unindexed (
 """
 
 
-#: Other names a site goes by: searched, so rows, as a person's aliases are.
 _CREATE_SITE_ALIASES = """
 CREATE TABLE IF NOT EXISTS site_aliases (
   id          TEXT PRIMARY KEY,
@@ -569,7 +511,6 @@ CREATE TABLE IF NOT EXISTS site_aliases (
 """
 
 
-# Where a site can be found: a table of its own, as a person's links have.
 _CREATE_SITE_LINKS = """
 CREATE TABLE IF NOT EXISTS site_links (
   id          TEXT PRIMARY KEY,
@@ -607,7 +548,6 @@ CREATE TABLE IF NOT EXISTS site_user_state (
 """
 
 
-#: A Site: where files come from. `parent_id` is the network it hangs under.
 _CREATE_SITES = """
 CREATE TABLE IF NOT EXISTS sites (
   id    TEXT PRIMARY KEY,
@@ -694,7 +634,6 @@ CREATE TABLE IF NOT EXISTS tags (
 """
 
 
-#: A username: one person's name on one site.
 _CREATE_USERNAMES = """
 CREATE TABLE IF NOT EXISTS usernames (
   id           TEXT PRIMARY KEY,
@@ -733,7 +672,6 @@ CREATE TABLE IF NOT EXISTS usernames (
 """
 
 
-#: In the order they are made: a table another names in a foreign key first.
 _CATALOG_TABLES = (
     _CREATE_TAGS,
     _CREATE_ASSET_TAGS,
@@ -778,8 +716,6 @@ _CATALOG_TABLES = (
 )
 
 
-#: What an Undo puts back (catalog 83), beside the receipt rather than in its payload, which History
-#: reads whole. No key: the ledger is another component's.
 _CREATE_UNDO_ROWS = """
 CREATE TABLE IF NOT EXISTS undo_rows (
   receipt_id TEXT NOT NULL,

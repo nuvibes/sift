@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a receipt's counts stand for, by name: the files refused, the People and Sites an Undo
-deleted, and the files it left, against a real library. What a reader's Hidden holds is counted and
-never named, every list is capped with its count whole, and a receipt from before still reads."""
 
 from __future__ import annotations
 
@@ -31,7 +28,7 @@ from sift.slices.swap.models import (
     RefusedWhy,
 )
 from sift.slices.swap.store import SessionStore
-from sift.slices.swap.tests.test_ingest import (  # noqa: F401 (the landing's own fixtures)
+from sift.slices.swap.tests.test_ingest import (  # noqa: F401
     Lander,
     _received,
     _staged,
@@ -41,7 +38,7 @@ from sift.slices.swap.tests.test_ingest import (  # noqa: F401 (the landing's ow
     received_folder,
     session,
 )
-from sift.slices.swap.tests.test_receipt import (  # noqa: F401 (the Undo's own fixtures)
+from sift.slices.swap.tests.test_receipt import (  # noqa: F401
     _ended,
     _picture,
     _place_of,
@@ -49,7 +46,7 @@ from sift.slices.swap.tests.test_receipt import (  # noqa: F401 (the Undo's own 
     admin,
     remover,
 )
-from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
+from sift.slices.swap.tests.test_router import world  # noqa: F401
 from sift.slices.swap.tests.test_session import VIEWER
 from sift.testing.fixtures import create_user, hide
 
@@ -57,9 +54,6 @@ pytestmark = [pytest.mark.integration]
 
 
 class _Some:
-    """The delete feature's remover, with files another program holds open and files it cannot
-    delete."""
-
     def __init__(self, real: Deleter, held: set[str], stuck: set[str]) -> None:
         self.real, self.held, self.stuck = real, held, stuck
 
@@ -84,7 +78,6 @@ class _Some:
 
 
 async def _undone(row: Any, actor: Viewer, **parts: Any) -> receipt.Kept:
-    """The Undo from its press to its receipt, as the route and the task run it."""
     database = parts["database"]
     before = await receipt.read(database, row.id)
     assert await receipt.begin(database, row, actor_id=actor.id)
@@ -174,12 +167,10 @@ async def test_an_undo_names_what_it_deleted_and_what_it_left_and_why(
             "UPDATE asset_locations SET folder_id = ?, rel_path = ? WHERE asset_id = ?",
             (folder.id, f"Elsewhere/{key}.jpg", files[key]),
         )
-    # One was in the library before the swap; one was deleted by hand after it.
     await temp_db.execute("UPDATE assets SET added_at = 0 WHERE id = ?", (files["mine"],))
     await remover.remove(files["deleted"], mode="disk", actor=admin)
     with (await _place_of(content_store, library, files["edited"])).open("ab") as handle:
         handle.write(b"changed")
-    # The other admin can reach Cassia, and the file in use, only through Hidden.
     await hide(temp_db, "asset", files["cassia"], other.id)
     await hide(temp_db, "asset", files["held"], other.id)
     row = await _ended(temp_db, session.id)
@@ -220,7 +211,6 @@ async def test_an_undo_names_what_it_deleted_and_what_it_left_and_why(
     people = await _page(temp_db, access, admin, kept, "people")
     assert sorted(str(one.name) for one in people.things) == ["Bryn Calloway", "Cassia Lynn"]
 
-    # What the other admin's Hidden holds: counted, named only while it is open.
     locked = await _page(temp_db, access, other, kept, "people")
     assert [one.name for one in locked.things] == ["Bryn Calloway"]
     assert (locked.total, locked.withheld) == (1, 1)
@@ -231,7 +221,6 @@ async def test_an_undo_names_what_it_deleted_and_what_it_left_and_why(
     held = (await _heads(temp_db, access, opened, kept))["in_use"].one
     assert held is not None and held.id == files["held"]
 
-    # The file is let go: the second Undo takes it, and what the first said stands.
     again = await _undone(
         row,
         admin,
@@ -250,7 +239,6 @@ async def test_an_undo_names_what_it_deleted_and_what_it_left_and_why(
         "changed": 1,
         "gone": 1,
     }
-    # A file deleted since is still named, with nowhere to go.
     await temp_db.execute("DELETE FROM assets WHERE id = ?", (files["moved"],))
     moved = (await _heads(temp_db, access, admin, again))["moved"].one
     assert moved is not None and (moved.id, moved.gone) == (None, True)
@@ -263,7 +251,6 @@ async def test_a_list_is_capped_and_its_count_is_whole(
     admin: Viewer,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Deleting 5 People a page of two at a time, three kept by name: the count says five."""
     people = [f"p-{at}" for at in range(5)]
     async with temp_db.write() as connection:
         await connection.executemany(
@@ -294,8 +281,6 @@ async def test_an_undo_begun_before_names_were_kept_stays_counts_alone(
     access: Repository,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """The version before wrote the plan and no lists, so whose Hidden held whom was never asked:
-    nothing is named, and nothing fails."""
     await temp_db.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES ('p-0', 'p-0', 'p-0', 1)", ()
     )
@@ -318,7 +303,6 @@ async def test_an_undo_begun_before_names_were_kept_stays_counts_alone(
     assert await _heads(temp_db, access, admin, kept) == {}
     assert await _page(temp_db, access, admin, kept, "people") == ReceiptThings()
 
-    # Undone again by this version: which files the first left out of the folder is not known.
     assert await receipt.begin(temp_db, row, actor_id=admin.id)
     await receipt_lists.note_elsewhere(temp_db, access, admin, row.id, {"f"}, since=1)
     kept = await receipt.read(temp_db, row.id)
@@ -378,7 +362,6 @@ async def test_the_routes_say_the_refused_files_and_an_old_receipt_says_its_coun
     assert (before["refused"], before["listed"]) == (3, [])
     empty = await client.get("/api/swap/receipts/01HREFUSEDBEFORE/listed/refused")
     assert empty.json() == {"things": [], "total": 0, "withheld": 0, "unlisted": 0}
-    # An Undo of the version before: counts, and no lists beside them.
     await store.database.execute(
         "UPDATE swap_receipts SET undone_at = 5, undo = ? WHERE session_id = '01HREFUSEDBEFORE'",
         (json.dumps({"files": 4, "people": 1, "in_use": 2, "kept": 1}),),
@@ -386,7 +369,6 @@ async def test_the_routes_say_the_refused_files_and_an_old_receipt_says_its_coun
     undone = await said("01HREFUSEDBEFORE")
     assert undone["undo"]["people"] == 1 and undone["listed"] == []
 
-    # A list that is not one: the receipt opens all the same, and says the lists it can read.
     people = {"rows": [["p-gone", "Bryn Calloway", []]], "total": 1}
     lists = {"people": people, "sites": "Clipyard", "in_use": {"total": 2}}
     await store.database.execute(
@@ -401,7 +383,6 @@ async def test_the_routes_say_the_refused_files_and_an_old_receipt_says_its_coun
     for address in ("nope/listed/refused", "nope/listed/people"):
         assert (await client.get(f"/api/swap/receipts/{address}")).status_code == 404
     assert (await client.get("/api/swap/receipts/01HREFUSEDONE/listed/x")).status_code == 422
-    # Ended by a restart, with no receipt of its own: nothing to list.
     await store.create("01HNORECEIPT", role="guest", started_at=1, started_by=VIEWER)
     await store.end("01HNORECEIPT", state="ended", reason="lost", now=2)
     nothing = await client.get("/api/swap/receipts/01HNORECEIPT/listed/refused")

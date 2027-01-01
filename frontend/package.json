@@ -25,7 +25,7 @@
 		"gate:theme": "node scripts/check_dark_only.js",
 		"gate:offline": "node scripts/check_no_external_refs.js",
 		"gate:chrome": "node scripts/check_no_native_chrome.js",
-		"gate:narration": "node scripts/check_no_narration.js",
+		"gate:comments": "node scripts/check_comments.js",
 		"gate:dead-css": "node scripts/check_no_dead_css.js",
 		"gate:bits-first": "node scripts/check_bits_first.js",
 		"gate:handrolled": "node scripts/check_handrolled.js",

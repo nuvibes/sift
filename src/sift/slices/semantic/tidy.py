@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Descriptions of files no longer in the library, which no foreign key can reach."""
 
 from __future__ import annotations
 
@@ -15,8 +14,6 @@ log = get_logger(__name__)
 
 
 class OrphanedDescriptions:
-    """Descriptions held for files that have left the library."""
-
     name = "orphaned-descriptions"
     costly = False
     title = "Smart Search data for files you removed"
@@ -30,7 +27,6 @@ class OrphanedDescriptions:
         self._resources = resources
 
     async def _gone(self) -> list[str]:
-        """Which described files are not in the library any more, asked through the kernel."""
         held = await self._store.held_ids()
         if not held:
             return []
@@ -47,7 +43,6 @@ class OrphanedDescriptions:
             noun=self.noun,
             nouns=self.nouns,
             count=len(gone),
-            # Rows in a table, not files on disk, so no space is quoted.
             frees_bytes=None,
         )
 
@@ -58,8 +53,6 @@ class OrphanedDescriptions:
 
 
 class SupersededDescriptions:
-    """Descriptions from a Smart Search model no longer in use, unreachable by any search."""
-
     name = "superseded-descriptions"
     costly = False
     title = "Smart Search data from an old model"
@@ -74,12 +67,11 @@ class SupersededDescriptions:
         self._preferences = resources.preferences
 
     async def _kept(self) -> tuple[str, ...] | None:
-        """The revisions the library reads and writes beside it, or None, which removes nothing."""
         if self._preferences is None:
             return None
         try:
             return (await self._records.library_set()).kept
-        except WeightError:  # pragma: no cover - the row names only sets in the catalog
+        except WeightError:  # pragma: no cover
             log.warning("semantic.tidy.unknown_model")
             return None
 
@@ -93,7 +85,6 @@ class SupersededDescriptions:
             noun=self.noun,
             nouns=self.nouns,
             count=None if kept is None else await self._records.described_by_others(kept),
-            # Rows in a table, not files on disk. See `OrphanedDescriptions`.
             frees_bytes=None,
         )
 
@@ -110,8 +101,6 @@ class SupersededDescriptions:
 async def clear_other_sets(
     store: VectorStore, records: Records, kept: Sequence[str], written: Written | None = None
 ) -> int:
-    """Clear every set's numbers and records but `kept`'s, a batch a write; returns the frames.
-    The numbers first: a record outliving its numbers would count a file as described."""
     frames = 0
     for revision in await records.revisions_held():
         if revision in kept:

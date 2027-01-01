@@ -1,5 +1,3 @@
-/* What a finished download says, under each answer of `download.finished_message`, and the
-   listener that says it on every screen. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settings = vi.hoisted(() => ({ value: 'off' as unknown }));

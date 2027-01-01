@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes the vault's routes take and return."""
 
 from __future__ import annotations
 
@@ -30,12 +29,9 @@ class VaultWrite(Wire):
 class FolderVaultWritten(Wire):
     """What came of hiding a folder, or bringing it back."""
 
-    #: The files hidden by themselves since each left this folder, which showing it leaves hidden.
     still_hidden: int
 
 
-#: The most files one request may hide or bring back. The same ceiling every bulk write in Sift
-#: declares, repeated rather than imported because a slice may not import another slice.
 MAX_BULK_ASSETS = 500
 
 
@@ -54,7 +50,6 @@ class VaultMany(FilesAsked):
 class VaultManyWritten(BulkWriteStarted):
     """What came of hiding several files, or bringing them back."""
 
-    #: The files that changed, so an Undo moves no other; none for a whole selection, a task's.
     changed_ids: list[str] = Field(default_factory=list)
 
 

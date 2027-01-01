@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's own delete takes its answers and counts whole, so the rows the cascade takes after it move
-nothing: their triggers ask first whether the file is still there. The stored answers equal fresh
-ones after it, and after a row taken off a file that stays."""
 
 from __future__ import annotations
 
@@ -17,7 +14,6 @@ from sift.testing.writes import count_of
 
 __all__ = ["library"]
 
-#: The rows that go with a file and that a stored answer or count reads.
 _GO_WITH_A_FILE = ("asset_locations", "asset_people", "photo_set_items", "asset_usernames")
 
 
@@ -27,7 +23,6 @@ def test_every_trigger_on_a_row_that_goes_with_a_file_asks_whether_the_file_stay
         for name, _table, ddl in visibility.triggers()
         if re.search(r" DELETE ON (?!assets\b)", ddl)
         and name.startswith("vis_")
-        # A pair's AFTER half names no file: it settles what its BEFORE half staged.
         and (
             "OLD.asset_id" in ddl
             or ddl.endswith("visibility_step_rows (user_id) VALUES (NULL);\nEND")
@@ -44,7 +39,6 @@ async def test_files_that_go_with_all_they_carry_leave_every_answer_exact(librar
     named = "(SELECT value FROM json_each(?))"
     ids = json.dumps(going)
     async with database.write() as connection:
-        # Half of them viewed or hidden by themselves by the first guest.
         await connection.executemany(
             "INSERT INTO asset_user_state (asset_id, user_id, hidden, last_viewed_at, updated_at)"
             " VALUES (?, ?, ?, ?, 0)"

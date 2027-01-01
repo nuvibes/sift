@@ -1,14 +1,3 @@
-/* The timer that shuts Sift itself, and the one thing that has to be true before it may.
- *
- * The other triggers in this file shut Hidden, which is always reopenable: the worst a wrong one
- * costs is a PIN entry. This one shuts the session, and the only thing that reopens it is the PIN.
- * Fired against an account that has not set one, it is not a lock but a lockout: every attempt is
- * refused, and after a few of them the session is destroyed and the password is what comes back.
- *
- * So this file is about the guard rather than about the timer. The shortcut takes the same reading
- * and signs out instead, because a panic control has to do something; a quiet spell does not.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LockTriggers from './LockTriggers.svelte';
@@ -45,8 +34,6 @@ vi.mock('$lib/shell/vault-preferences', async (importOriginal) => ({
 	readVaultPreferences: async () => mocks.prefs
 }));
 
-/* Everything else off, so the only thing that can fire in a test here is the Sift lock. The two
- * settings under test are written by each test on top of this. */
 function quiet(): VaultPreferences {
 	return {
 		[CONCEALMENT_KEY]: 'fully_gone',
@@ -78,7 +65,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** Mount, and let the async read of the preferences inside `onMount` settle before the clock runs. */
 async function render(): Promise<void> {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -121,8 +107,6 @@ describe('the timer that locks Sift', () => {
 	});
 
 	it('does nothing at all for an account with no PIN', async () => {
-		/* The one this file exists for. Locking an account that has nothing to unlock with leaves it
-		 * at a door with no key, and a quiet spell is not a thing that should do that on its own. */
 		mocks.vault.pinSet = false;
 
 		await render();
@@ -132,8 +116,6 @@ describe('the timer that locks Sift', () => {
 	});
 
 	it('does nothing while the setting is off, PIN or no PIN', async () => {
-		/* The other half of the guard, and the reason the test above is not enough on its own: a
-		 * timer that never fired would also pass it. */
 		mocks.prefs[APP_LOCK_ENABLED_KEY] = false;
 
 		await render();
@@ -152,14 +134,7 @@ describe('the timer that locks Sift', () => {
 	});
 });
 
-/* --- watching a video is using Sift ------------------------------------------------------------ */
-
 describe('a quiet spell while something is playing', () => {
-	/* The fault this is for: the triggers in this file are keys, scrolling and the pointer, and
-	 * somebody watching a forty-minute film touches none of them. By every measure the timers have,
-	 * they have left, so without this the timer would fire, the shell would go to the lock screen,
-	 * and the film would go with it. A media application whose idle clock ignores playback is measuring the wrong thing. */
-
 	afterEach(() => {
 		while (watching.anything) watching.stopped();
 	});
@@ -185,8 +160,6 @@ describe('a quiet spell while something is playing', () => {
 	});
 
 	it('starts the clock from the moment it stops, not from before it started', async () => {
-		/* The half that a veto alone would get wrong, and the more dangerous half: a film that
-		 * ENDED must not leave both timers disarmed until somebody touches a key. */
 		watching.started();
 		await render();
 		await vi.advanceTimersByTimeAsync(30 * 60_000);
@@ -200,9 +173,6 @@ describe('a quiet spell while something is playing', () => {
 	});
 
 	it('goes on counting while two players are handing a clip between them', async () => {
-		/* A count, not a flag. The panel and the full-size view are both alive for an instant during
-		 * a handover, and a flag cleared by the first to stop reads as "nothing is playing" in
-		 * exactly that instant. */
 		watching.started();
 		watching.started();
 		await render();
@@ -215,11 +185,8 @@ describe('a quiet spell while something is playing', () => {
 	});
 });
 
-/* --- the triggers that shut Hidden, each read from `Settings > Privacy` ----------------------- */
-
 describe('the triggers that shut Hidden', () => {
 	beforeEach(() => {
-		// The Sift lock off, so only Hidden's triggers can act.
 		mocks.prefs = { ...quiet(), [APP_LOCK_ENABLED_KEY]: false };
 		mocks.vault.unlocked = true;
 	});
@@ -266,13 +233,6 @@ describe('the triggers that shut Hidden', () => {
 	});
 });
 
-/* --- keeping Hidden in use on the server while something plays ------------------------------- */
-
-/*
- * The server shuts Hidden by itself once no request has come for as long as Lock Hidden after
- * says. A clip already loaded asks nothing while it plays, so one light read goes while it does,
- * and only then: Hidden open, the setting not Never, something playing.
- */
 describe('while something plays with Hidden open', () => {
 	beforeEach(() => {
 		mocks.prefs = { ...quiet(), [APP_LOCK_ENABLED_KEY]: false, [LOCK_AFTER_IDLE_KEY]: 5 };
@@ -284,7 +244,6 @@ describe('while something plays with Hidden open', () => {
 		while (watching.anything) watching.stopped();
 	});
 
-	/** Reads of Hidden's state after the one every mount makes. */
 	function readsSinceMount(): number {
 		return mocks.vault.load.mock.calls.length - 1;
 	}
@@ -294,7 +253,6 @@ describe('while something plays with Hidden open', () => {
 		await render();
 		await vi.advanceTimersByTimeAsync(5 * 60_000);
 
-		// At least one read inside every stretch the setting allows, never one long silence.
 		expect(readsSinceMount()).toBeGreaterThanOrEqual(5);
 		expect(mocks.vault.lock).not.toHaveBeenCalled();
 	});

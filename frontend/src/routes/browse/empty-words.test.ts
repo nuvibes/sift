@@ -1,4 +1,3 @@
-/* An empty Browse names what emptied it, words, filters or both, and its press clears just that. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 

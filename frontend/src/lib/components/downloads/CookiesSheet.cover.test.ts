@@ -1,5 +1,3 @@
-/* The cookies sheet before there is any list of Sites, replacing what is saved, a file chosen
- * rather than dropped, and the steps for getting one. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A creator's own studio as her username: the repair, the question, the Undo, the next lookup.
-
-The rule is the kernel's and its cases are held there (`kernel/tests/test_creator_studios.py`).
-What is held here is what it does to a library: the catalog step moves a Site a box made of one
-creator's store to her username and says so once with an Undo that puts the Site back whole; a
-Site somebody filed a file under by hand keeps that file; a studio whose signs are thin is a
-question on the stash-box page, and both answers are remembered; and a lookup still running files
-the studio's next scene under her username rather than making the Site again.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +30,7 @@ from sift.kernel.vocabulary import VIA_UPDATE
 from sift.kernel.workbench import DOER, Band, Named, Recorded
 from sift.slices.stash_boxes.enrich import AssetWriter
 from sift.slices.stash_boxes.queue import StudioQueue
-from sift.slices.stash_boxes.service import StashBoxService  # noqa: F401  (its schema)
+from sift.slices.stash_boxes.service import StashBoxService  # noqa: F401
 from sift.slices.stash_boxes.studios import CreatorStudios
 from sift.testing.fixtures import create_user
 from sift.testing.writes import every_file_hidden
@@ -53,7 +44,6 @@ A_BOX = "box-1"
 HER_SITE = "site-her"
 ADMIN = Viewer(id="admin", role=Role.ADMIN)
 
-#: Everything a move touches, read whole, so "put back whole" is a comparison of two of these.
 TABLES = (
     "SELECT * FROM sites ORDER BY id",
     "SELECT * FROM site_aliases ORDER BY id",
@@ -81,7 +71,6 @@ async def _a_site(
     scenes: tuple[tuple[str, ...], ...] = (),
     by_hand: int = 0,
 ) -> None:
-    """A Site a box made, its names and links, and files the box filed under it with its answers."""
     async with db.write() as connection:
         await connection.execute(
             "INSERT INTO sites (id, name, name_sort, created_at, created_by_kind, created_by_via,"
@@ -185,7 +174,6 @@ async def test_the_repair_moves_her_store_to_her_username_with_one_line_and_an_u
     assert (username["site"], username["url"]) == ("ManyVids", STORE)
     assert username["person_id"] is not None, "her username is not said to be her"
     assert await _files_under(db, username["id"]) == 5
-    # The box that filed each one moves with it, so its lines still name the box.
     boxes = await db.fetch_all(
         "SELECT DISTINCT box_id FROM asset_usernames WHERE username_id = ?", (username["id"],)
     )
@@ -207,7 +195,6 @@ async def test_the_repair_moves_her_store_to_her_username_with_one_line_and_an_u
 async def test_whose_hidden_held_the_site_is_kept_as_it_goes_and_let_go_as_it_is_put_back(
     db: Database,
 ) -> None:
-    """Every file of it is in the admin's Hidden, which nothing says once they have moved."""
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 2 + (("Wren Halloway",),) * 2)
     await _repaired(db)
     admin = await create_user(db, Role.ADMIN)
@@ -314,7 +301,6 @@ async def test_yes_moves_a_question_to_her_username_as_the_repair_would(db: Data
 async def test_a_lookup_still_running_files_her_next_scene_under_her_username(
     db: Database,
 ) -> None:
-    """The Site is not made again: not from a scene that does not credit her, not from a kept one."""
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 3)
     await _repaired(db)
     filing, naming = _Filing(), _Naming(known={"ManyVids", "Wren Halloway"})
@@ -337,9 +323,6 @@ async def test_a_lookup_still_running_files_her_next_scene_under_her_username(
     assert filing.filed == []
     assert filing.usernames == [("ManyVids", "Esme-Wrenfield", STORE)]
     assert written.get("accounts") == 1 and "site" not in written
-
-
-# --- doubles --------------------------------------------------------------------------------------
 
 
 class _Access:
@@ -438,7 +421,6 @@ class _Reindex:
 
 
 async def test_catalog_80_is_the_step_that_moves_them(db: Database) -> None:
-    """A library at catalog 79 moves her store when the catalog is brought to 80."""
     from sift.kernel.access import schema
 
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 2)
@@ -451,9 +433,6 @@ async def test_catalog_80_is_the_step_that_moves_them(db: Database) -> None:
     assert await account_for(db, HER) is not None
 
 
-# --- the decision's line, worded when it is shown ---------------------------------------------
-
-
 def _recorded(payload: dict[str, object]) -> Recorded:
     return Recorded(
         id="r-1", queue=QUEUE, payload=json.dumps(payload), title="", detail="", decided_at=1
@@ -461,8 +440,6 @@ def _recorded(payload: dict[str, object]) -> Recorded:
 
 
 def test_a_move_is_worded_from_what_it_recorded_and_names_the_site_by_its_kind() -> None:
-    """The Site is gone once its files moved, so the line says it by the name it had, with its
-    kind before the name, and links the Site the username is on."""
     queue = StudioQueue(cast(Any, None), cast(Any, None))
 
     worded = queue.worded(
@@ -491,14 +468,12 @@ def test_a_kept_site_is_worded_and_an_unreadable_record_keeps_its_stored_title()
         Named(kind="site", id="s-2", recorded="Cedar Vale"),
         " as a Site",
     )
-    # Nothing to word a line from: the row keeps the title it was stored with.
     assert queue.worded(_recorded({"kind": "turned", "site_name": "Cedar Vale"})) is None
     assert queue.worded(_recorded({"kind": "kept"})) is None
     assert queue.worded(_recorded({})) is None
 
 
 async def test_a_repairs_line_draws_the_files_it_moved_that_the_reader_may_see() -> None:
-    """Each still links to its file, and a file the reader may not be shown is left out."""
 
     class _Shows:
         async def get_asset(self, viewer: Viewer, asset_id: str) -> object | None:
@@ -510,9 +485,6 @@ async def test_a_repairs_line_draws_the_files_it_moved_that_the_reader_may_see()
 
     assert [(one.id, one.href) for one in shown] == [("a1", "/asset/a1"), ("a2", "/asset/a2")]
     assert await queue.pictures_of(ADMIN, "{}") == ()
-
-
-# --- the edges of a move and of its Undo ---------------------------------------------------------
 
 
 async def _moved_payload(db: Database) -> str:
@@ -535,8 +507,6 @@ async def _files_on_site(db: Database, site_id: str) -> int:
 async def test_an_answer_about_another_studio_or_one_unreadable_is_a_file_but_not_a_scene(
     db: Database,
 ) -> None:
-    """The share is taken over scenes of THIS studio: an answer that names another studio, or that
-    cannot be read, must not count against her (or for her)."""
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 2)
     odd = ("not json", "[]", _scene(HER, site="Another Studio"))
     async with db.write() as connection:
@@ -565,7 +535,6 @@ async def test_an_answer_about_another_studio_or_one_unreadable_is_a_file_but_no
 
 
 async def test_a_site_gone_or_with_nothing_the_box_filed_has_nothing_to_move(db: Database) -> None:
-    """Even read as hers, a Site with no nameless row or no box filings moves nothing."""
     await _a_site(db, HER_SITE, HER)
     hers = read_studio(HER, [], [STORE], [[HER]])
     async with db.write() as connection:
@@ -594,9 +563,6 @@ async def test_a_site_gone_or_with_nothing_the_box_filed_has_nothing_to_move(db:
 async def test_her_username_already_on_the_store_is_used_and_undo_leaves_it_as_it_was(
     db: Database,
 ) -> None:
-    """Her username there is the one filed under (spelled as it is), the store Site is not given a
-    second address, a file already filed under her stays, and with no one person of the studio's
-    name nobody is said to be her. The Undo takes back only what the move did."""
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 3)
     async with db.write() as connection:
         await connection.execute("DELETE FROM people WHERE name = ?", (HER,))
@@ -678,7 +644,6 @@ async def test_undo_files_them_back_under_a_site_of_her_name_made_again_since(
             "INSERT INTO sites (id, name, name_sort, created_at) VALUES ('again', ?, ?, 9)",
             (HER, HER.casefold()),
         )
-        # Somebody else's username on the store the move made: the store stays for it.
         await connection.execute(
             "INSERT INTO usernames (id, site_id, name, name_sort, created_at)"
             " SELECT 'other', id, 'wren-halloway', 'wren-halloway', 9 FROM sites"
@@ -698,8 +663,6 @@ async def test_undo_files_them_back_under_a_site_of_her_name_made_again_since(
 async def test_a_site_somebody_shared_stays_and_a_table_never_made_is_passed_over(
     db: Database,
 ) -> None:
-    """A grant on the Site is something a person put on it, so the Site is not removed; a table
-    belonging to a feature this library never switched on is not asked about."""
     await _a_site(db, HER_SITE, HER, scenes=((HER,),) * 3)
     guest = await create_user(db, Role.GUEST)
     async with db.write() as connection:

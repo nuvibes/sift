@@ -1,40 +1,39 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The refusals the backup feature and its libraries make."""
 
 from __future__ import annotations
 
 
 class BackupError(Exception):
-    """Base for the refusals this feature makes, so a router can catch one thing."""
+    pass
 
 
 class NotABackup(BackupError):
-    """The file offered for restore is not a backup Sift wrote."""
+    pass
 
 
 class BackupTooNew(BackupError):
-    """The backup came from a newer Sift; migrating backwards would destroy the good copy."""
+    pass
 
 
 class BackupTooOld(BackupError):
-    """The backup came from a Sift too old for this one to bring forward; refused first."""
+    pass
 
 
 class DestinationRefused(BackupError):
-    """The folder chosen for scheduled backups cannot be written to."""
+    pass
 
 
 class Busy(BackupError):
-    """Work that copies, replaces or leaves this library is already running. Tried again later."""
+    pass
 
 
 class NotThere(BackupError):
-    """The backup a press named is not in the backup folder, or could not be moved from it."""
+    pass
 
 
 class NoRoomToUnpack(BackupError):
-    """The drive a backup would be unpacked onto has no room for what the archive holds."""
+    pass
 
 
 class SnapshotDamaged(BackupError):
-    """The copy of the library failed its check, so no backup was made of it."""
+    pass

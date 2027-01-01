@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Panel columns read off kept counts: a Has row behind a shut vault's placeholders, Usernames, and
-Created by. Each is the answer the files' own grouping gives, for every viewer, and flat: more files
-cost it nothing more."""
 
 from __future__ import annotations
 
@@ -57,7 +54,6 @@ def _ways(actors: Actors) -> list[Viewer]:
 async def test_a_has_row_behind_placeholders_is_the_walks_own(
     access: Repository, actors: Actors, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With a name of each kind hidden in turn, over every file, one kind and the hidden alone."""
     ids = await _library(temp_db, plain=20)
     viewer = _locked(actors)
     column = read_file_facets.FileFacets._column
@@ -152,9 +148,6 @@ async def test_the_panel_behind_placeholders_is_flat(
 async def test_a_column_read_from_its_links_lists_their_files_first(
     actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """Under images, the few files in a collection are listed from it, not looked for in every
-    image, whatever the planner is told about the tables: here while the counts kept per kind,
-    which read no file, are not yet whole."""
     ids = await _library(temp_db, plain=100)
     await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     async with temp_db.write() as c:
@@ -179,12 +172,8 @@ async def test_usernames_are_read_off_their_counts(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The walk's own answer for every viewer, one name on two Sites told apart only by case a
-    single row that counts a file under both once; with a Site hidden, and under No tags."""
     ids = await _library(temp_db, plain=100)
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
-    # The first of each pair on files with no tag, the second on a tagged one alone: whichever
-    # spelling the row takes, the tagged file is taken off it under No tags.
     twins = (
         ("TIDEWATER100", ("file1", "file2", "file15", "file16")),
         ("Reef", ("file13", "file14")),
@@ -227,7 +216,6 @@ async def test_usernames_are_read_off_their_counts(
     question = (tmp_path / "test.sqlite3", actors.admin, ["usernames"], NO_FILTER)
     small = await asyncio.to_thread(_panel_steps, *question)
     await plain_files(temp_db, ids["f1"], 400)
-    # More files under one name move its count, not what the column reads.
     async with temp_db.write() as c:
         await c.execute(
             "INSERT INTO asset_usernames (asset_id, username_id) SELECT id, ? FROM assets"
@@ -242,7 +230,6 @@ async def test_usernames_are_read_off_their_counts(
 async def test_who_made_a_file_is_the_walks_own_answer(
     access: Repository, actors: Actors, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file made each way, and one whose download began long after it was imported."""
     ids = await _library(temp_db, plain=20)
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
     await hide(temp_db, "tag", ids["tag_a"], actors.admin.id)
@@ -296,15 +283,12 @@ async def test_view_status_groups_only_the_files_part_way_through(
             (actors.admin.id,),
         )
     large = await asyncio.to_thread(_panel_steps, *question)
-    # Each opened file's own row is asked for a place to go back to; its file is not read.
     assert large - small < 8 * 400, f"{small} steps with none opened, {large} with 400"
 
 
 async def test_a_guests_columns_of_links_share_one_walk(
     access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
 ) -> None:
-    """A guest is read from their own files whatever a column links to, so once for them all: here
-    while the counts per kind that answer these two are not yet whole."""
     ids = await _library(temp_db, plain=20)
     await temp_db.execute("UPDATE visibility_by_link SET upto = '', done = 0")
     await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)

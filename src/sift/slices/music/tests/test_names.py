@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A song's name spreading through the files that share it, and taken back by its receipt.
-
-Against a real database carrying Sift's own schema: the rule that a name fills only an empty
-field is one SQL statement, and the refusal is read inside the same transaction as the write, so
-both are only proved by running them.
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's tables)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import history_of_asset
@@ -80,7 +74,6 @@ async def _receipts(database: Database) -> list[dict[str, object]]:
 
 @pytest.mark.asyncio
 async def test_a_named_file_gives_its_song_to_every_empty_file_in_its_group(tmp_path: Path) -> None:
-    """One hop through the pairs: b pairs with a, c pairs with b. d already has a song of its own."""
     database = await _library(
         tmp_path,
         {"a": "Blue - Marla Quist", "b": None, "c": None, "d": "Red - Juno Marsh"},
@@ -93,7 +86,6 @@ async def test_a_named_file_gives_its_song_to_every_empty_file_in_its_group(tmp_
         assert touched == named
         assert await _music(database, "b") == "Blue - Marla Quist"
         assert await _music(database, "c") == "Blue - Marla Quist"
-        # FILLS ONLY WHEN EMPTY: d kept its own.
         assert await _music(database, "d") == "Red - Juno Marsh"
         receipts = await _receipts(database)
         assert len(receipts) == 2
@@ -107,8 +99,6 @@ async def test_a_named_file_gives_its_song_to_every_empty_file_in_its_group(tmp_
         assert one["title"] == (
             "Sift named the Song Blue - Marla Quist on b.mp4, from the same music as a.mp4"
         )
-        # Where each name came from is the membership's own record now (`song_files`): both
-        # files are on a's song, carried from a.
         noted = await database.fetch_all(
             "SELECT asset_id, source, from_asset_id FROM song_files"
             " WHERE asset_id IN ('b', 'c') ORDER BY asset_id"
@@ -158,7 +148,6 @@ async def test_undo_takes_the_name_off_and_the_refusal_keeps_it_off(tmp_path: Pa
         assert await receipts.reverse(viewer, str(receipt["id"]), str(receipt["payload"]))
         assert await _music(database, "b") is None
         assert await database.fetch_one("SELECT 1 FROM song_files WHERE asset_id = 'b'") is None
-        # THE REFUSAL HOLDS: the next settle of the group does not name it again.
         assert await spreader.spread("a") == []
         assert await _music(database, "b") is None
     finally:
@@ -171,7 +160,6 @@ async def test_undo_leaves_a_name_somebody_typed_over_the_shared_one(tmp_path: P
     try:
         await _spreader(database).spread("a")
         (receipt,) = await _receipts(database)
-        # Somebody typed another song onto b, through the one door a typed song takes.
         async with database.write() as connection:
             await songs.choose(connection, "b", "Typed - Robin Vale", made=songs.UNSAID)
         viewer = Viewer(id="admin-1", role=Role.ADMIN)
@@ -208,8 +196,6 @@ def _recorded(payload: dict[str, object]) -> Recorded:
 
 
 def test_a_shared_name_is_worded_from_what_it_recorded_and_a_bare_receipt_keeps_its_title() -> None:
-    """The line names the song, the file and the file it came from as things, never the stored
-    words; a receipt that recorded no file cannot be worded and says so with None."""
     receipts = SharedNameReceipts.__new__(SharedNameReceipts)
     said = receipts.worded(_recorded({"asset": "a", "song": "Blue - Marla Quist", "from": "b"}))
     assert said is not None
@@ -230,7 +216,6 @@ def test_a_shared_name_is_worded_from_what_it_recorded_and_a_bare_receipt_keeps_
 async def test_a_settled_pairing_spreads_the_song_and_then_asks_whether_to_look_it_up(
     tmp_path: Path,
 ) -> None:
-    """In that order: a name that arrived through the group is one the lookup need not send."""
     database = await _library(tmp_path, {"a": "Blue - Marla Quist", "b": None}, [("a", "b")])
     asked: list[tuple[str, str | None]] = []
 
@@ -244,7 +229,6 @@ async def test_a_settled_pairing_spreads_the_song_and_then_asks_whether_to_look_
         await names.on_pairs_settled("a", [])
         assert asked == [("a", "Blue - Marla Quist")]
 
-        # With nothing after the spread, the spread is the whole of it.
         await _spreader(database).on_pairs_settled("b", [])
     finally:
         await database.close()
@@ -261,8 +245,6 @@ async def test_a_file_that_shares_its_song_with_nothing_names_nothing(tmp_path: 
 
 @pytest.mark.asyncio
 async def test_a_song_this_file_refused_is_not_taken_from_its_group(tmp_path: Path) -> None:
-    """The file would take the song most of its group carries, but somebody took that song off
-    it, and a refusal outranks the group. Nothing is named, on it or through it."""
     database = await _library(
         tmp_path,
         {"x": None, "p": "Blue - Marla Quist", "q": "Blue - Marla Quist", "y": None},
@@ -280,8 +262,6 @@ async def test_a_song_this_file_refused_is_not_taken_from_its_group(tmp_path: Pa
 
 @pytest.mark.asyncio
 async def test_a_song_that_cleans_to_nothing_is_never_given(tmp_path: Path) -> None:
-    """A stored name of nothing but control characters reads as a song to the group and as nothing
-    once cleaned: no file takes it and no receipt is written."""
     database = await _library(tmp_path, {"a": "\x07", "b": None}, [("a", "b")])
     try:
         assert await _spreader(database).spread("a") == []
@@ -295,8 +275,6 @@ async def test_a_song_that_cleans_to_nothing_is_never_given(tmp_path: Path) -> N
 async def test_a_field_holding_only_spaces_is_left_as_it_is_and_nothing_is_recorded(
     tmp_path: Path,
 ) -> None:
-    """Blank reads as no song to the group, but the name is written only into a field that holds
-    NOTHING, so the write is refused, and a line saying the file was named would be false."""
     database = await _library(tmp_path, {"a": "Blue - Marla Quist", "b": "   "}, [("a", "b")])
     try:
         assert await _spreader(database).spread("a") == []
@@ -325,8 +303,6 @@ async def test_a_shared_names_receipt_draws_no_picture_and_one_it_cannot_read_is
 async def test_the_file_a_song_was_shared_from_says_where_it_went(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """Its own page says the spread once, naming every file that took the name, with no Undo:
-    each Undo stays on the file that received the name. Taken back, that file leaves the line."""
     async with temp_db.write() as connection:
         await connection.execute(
             "UPDATE assets SET music = 'Blue - Marla Quist' WHERE id = ?", (world.solo,)
@@ -362,9 +338,6 @@ async def test_the_file_a_song_was_shared_from_says_where_it_went(
 async def test_a_song_taken_off_by_hand_is_never_named_again_until_put_back_by_hand(
     tmp_path: Path,
 ) -> None:
-    """The kernel's song door tells this feature what a person's hand means (`songs.on_hand`): a
-    song taken off a file by hand is a refusal the spread and the lookup keep; put back by hand,
-    the refusal goes; a song deleted takes itself off every file it held, the same way."""
     database = await _library(
         tmp_path, {"a": "Blue - Marla Quist", "b": None, "c": None}, [("a", "b"), ("a", "c")]
     )
@@ -384,15 +357,12 @@ async def test_a_song_taken_off_by_hand_is_never_named_again_until_put_back_by_h
         async with database.write() as connection:
             assert await songs.take_off(connection, "b", song_id)
         assert await refused() == [("b", "Blue - Marla Quist")]
-        # The group settles again: the name does not come back.
         assert await spreader.spread("a") == []
         assert await _music(database, "b") is None
-        # Put back by hand, it lands, and the refusal goes.
         async with database.write() as connection:
             assert await songs.put_on_by_hand(connection, "b", song_id)
         assert await _music(database, "b") == "Blue - Marla Quist"
         assert await refused() == []
-        # The song deleted: every file it held is taken off it, and none is named it again.
         async with database.write() as connection:
             assert sorted(await songs.let_go_of(connection, song_id)) == ["b", "c"]
             await connection.execute("DELETE FROM songs WHERE id = ?", (song_id,))

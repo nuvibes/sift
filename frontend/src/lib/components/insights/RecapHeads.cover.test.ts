@@ -1,4 +1,3 @@
-/* The recaps an account has: each with its days and its cards, and a way to the rest. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Every task once, in one table: its state, progress, time left, last run and When. */
 	import { onMount } from 'svelte';
 	import { ConfirmDialog, SectionHeading } from '$lib/components/common';
 	import { place, type ToastPiece } from '$lib/components/common/toast-pieces';
@@ -28,10 +27,8 @@
 
 	let { queue, groups, now, compact = false, onshowfailed }: Props = $props();
 
-	/* The rows a person opened or folded; any other opens where somebody has to act on it. */
 	let said = $state<Record<string, boolean>>({});
 
-	/* A link to a task that is a part of another opens the row it stands under. */
 	$effect(() => {
 		const released = groups.flatMap((group) =>
 			group.rows.flatMap((row) => {
@@ -43,20 +40,16 @@
 		return () => released.forEach((release) => release());
 	});
 
-	/* The library folders a scan can't read now. As work moves, one may answer again. */
 	let outOfReach = $state<ToastPiece[]>([]);
 	const FOLDERS = settingsPath(resolveAddress('library'));
 	async function readFolders(): Promise<void> {
 		try {
 			outOfReach = (await foldersOutOfReach()).map((folder) => place(folder.name, FOLDERS));
-		} catch {
-			// The row keeps what it last knew.
-		}
+		} catch {}
 	}
 	onMount(() => void readFolders());
 	whenChanged(jobChanges, new WalkingPace(readFolders));
 
-	/* The products' names, for the page that lists the files one of them can't be made for. */
 	const anyRefused = $derived(
 		groups.some((one) => one.rows.some((row) => Object.keys(row.refused).length > 0))
 	);
@@ -64,7 +57,6 @@
 		if (anyRefused) void leftOut.read();
 	});
 
-	/* A file several products gave up on is counted once. */
 	$effect(() => {
 		for (const row of groups.flatMap((one) => one.rows))
 			for (const one of [row, ...row.parts]) if (one.unmade) void leftOut.count(one.refused);
@@ -89,7 +81,6 @@
 		}
 	}
 
-	/** Forget what its products gave up on, so those files are offered again. Queues nothing. */
 	async function retry(row: TaskRow): Promise<void> {
 		try {
 			await retryBuild(Object.keys(row.refused));
@@ -164,7 +155,6 @@
 		border-block-start: 1px solid var(--sift-line);
 	}
 
-	/* The first group stands under the headings. */
 	:global(.heads) + .group {
 		padding-block-start: var(--space-3);
 	}

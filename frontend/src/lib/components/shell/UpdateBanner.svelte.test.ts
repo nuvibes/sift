@@ -19,9 +19,6 @@ const { notices } = await import('$lib/tips/notices.svelte');
 const { default: UpdateBanner } = await import('./UpdateBanner.svelte');
 type UpdateState = NonNullable<typeof updates.state>;
 
-/* What the update check says becomes a Notice, offered only when there is something to say, only
- * to somebody who can act on it, and never again once closed for that version. */
-
 const AVAILABLE: UpdateState = {
 	current_version: '1.4.0',
 	latest_version: '1.5.0',

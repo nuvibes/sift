@@ -1,26 +1,20 @@
-/* The verbs, and above all who is allowed to call them. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The addon is reached through `require(dragAddonFile())`, so pointing that at a stub is all it
- * takes: no module interception, and the real code path is exercised exactly as it ships. */
 const FAKE_ADDON = path.resolve(__dirname, '..', 'test', 'fake-drag-addon.cjs');
 vi.mock('./paths', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./paths')>()),
 	dragAddonFile: () => FAKE_ADDON
 }));
 
-/* The firewall module really starts PowerShell and really raises an elevation prompt. */
 vi.mock('./firewall', () => ({
 	firewallState: vi.fn(async (port: number) => `read:${port}` as unknown as string),
 	openFirewall: vi.fn(async (port: number) => `open:${port}` as unknown as string)
 }));
 
-/* The transfer runs in a second process in the application, and a test must never start one. */
 vi.mock('./transfers', () => ({
 	transfers: () => ({
 		start: async (
@@ -38,8 +32,6 @@ vi.mock('./transfers', () => ({
 	})
 }));
 
-/* The browser list really reads the Windows registry, and the answer is whatever happens to be
- * installed on the machine the test runs on. */
 const BROWSERS = [
 	{ id: 'C:\\Program Files\\Bluebird\\bluebird.exe', name: 'Bluebird' },
 	{ id: 'C:\\Program Files\\Kestrel\\kestrel.exe', name: 'Kestrel' }
@@ -48,7 +40,6 @@ vi.mock('./browsers', () => ({
 	installed: vi.fn(async () => BROWSERS)
 }));
 
-/* The log tail really reads the shell's own log file, wherever this machine keeps it. */
 const SHELL_LOG_ANSWER = {
 	lines: ['one line'],
 	path: 'C:\\Sift\\shell.log',
@@ -60,14 +51,11 @@ vi.mock('./log', async (importOriginal) => ({
 	tail: vi.fn(() => SHELL_LOG_ANSWER)
 }));
 
-/* Applying an update downloads an installer and runs it. */
 vi.mock('./update', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./update')>()),
 	applyUpdate: vi.fn(async () => ({ ok: true, version: '0.1.157' }))
 }));
 
-/* This machine's own network interfaces, so the address offered for a second computer is a
- * stated choice rather than whatever the test machine happens to have. */
 type StubInterface = { family: string; internal: boolean; address: string };
 const machineInterfaces: Record<string, StubInterface[] | undefined> = {};
 vi.mock('node:os', async (importOriginal) => ({
@@ -154,7 +142,6 @@ import { registerWindowStage } from './stage';
 
 const TRUSTED = 'http://127.0.0.1:5171';
 
-/* This machine's own Sift gets every verb; a saved server elsewhere only `REMOTE_VERBS`. */
 const localAt =
 	(origin: string) =>
 	(url: string): Reach | null =>
@@ -164,8 +151,6 @@ const remoteAt =
 	(url: string): Reach | null =>
 		url.startsWith(origin) ? 'remote' : null;
 
-/* A real folder of this file's own, because a client-mode drag really writes a file and a copy left
- * by another run in the stub's shared default would be dragged as already fetched. */
 let temp: string;
 
 beforeEach(() => {
@@ -193,14 +178,11 @@ describe('chooseFolder', () => {
 
 	it('works with a parent window as well as without one', async () => {
 		folderAnswers.push(['D:\\Media']);
-		/* The stub is a window in the ways `chooseFolder` uses one (it is handed straight to the
-		   dialog) and in none of the other 170-odd, so it is cast rather than completed. */
 		const parent = new BrowserWindow({}) as unknown as import('electron').BrowserWindow;
 		expect(await chooseFolder(parent)).toBe('D:\\Media');
 	});
 });
 
-/* The file dialog Migrate from Stash reads a database through: the folder dialog's shape. */
 describe('chooseFile', () => {
 	it('answers the file somebody picked, or nothing when cancelled', async () => {
 		folderAnswers.push(['D:\\Stash\\stash-go.sqlite']);
@@ -237,8 +219,6 @@ describe('the page asking', () => {
 		});
 	});
 
-	/* A trust check a shell was handed can be looser than a URL parser, and the shell's own pages
-	   have no origin: such a page may still ask the shell, never a server of its own. */
 	it.each(['not an address', 'data:text/plain,hello', 'about:blank'])(
 		'has no server to ask from %s, which has no origin, however trusted',
 		(url) => {
@@ -258,17 +238,14 @@ describe('the channel', () => {
 		expect(await ipcRenderer.invoke(CHOOSE_FOLDER)).toBe('D:\\Media');
 	});
 
-	/* The one that matters. */
 	it('refuses a page that has been navigated somewhere else', async () => {
 		sender.senderFrame = { url: 'https://example.com/anything', parent: null };
 		folderAnswers.push(['D:\\Media']);
 
 		expect(await ipcRenderer.invoke(CHOOSE_FOLDER)).toBeNull();
-		// And the dialog was never even opened, so nothing was shown to the person.
 		expect(folderAnswers.length).toBe(1);
 	});
 
-	/* A subframe is somebody else's document even when the page around it is Sift's. */
 	it('refuses a subframe of a trusted page', async () => {
 		sender.senderFrame = {
 			url: `${TRUSTED}/browse`,
@@ -287,10 +264,6 @@ describe('the channel', () => {
 	});
 });
 
-/* --- Taking a file out ------------------------------------------------------------------- */
-
-/* The OLE drag loop itself is not entered here: it needs a hand on a mouse. */
-
 const AN_ASSET = '01HX0000000000000000000007';
 
 describe('startDrag', () => {
@@ -298,13 +271,10 @@ describe('startDrag', () => {
 		sender.senderFrame = { url: 'https://example.com/anything', parent: null };
 
 		expect(await ipcRenderer.invoke(START_DRAG, AN_ASSET)).toBe('unavailable');
-		// Nothing was asked of the server either: the refusal is before the lookup, not after it.
 		expect(fetched).toEqual([]);
 		expect(addon.calls).toEqual([]);
 	});
 
-	/* The page passes an ID. Anything else is not a mistake to tolerate: it is the shape of a
-	 * call that was trying to name something other than an asset. */
 	it('refuses anything that is not an asset id', async () => {
 		for (const nonsense of ['', 42, null, { id: AN_ASSET }, ['a']]) {
 			expect(await ipcRenderer.invoke(START_DRAG, nonsense)).toBe('unavailable');
@@ -312,10 +282,7 @@ describe('startDrag', () => {
 		expect(fetched).toEqual([]);
 	});
 
-	/* THE ORIGIN COMES FROM THE ASKING PAGE, not from a value passed in. */
 	it('asks the server the page is actually talking to', async () => {
-		/* Re-wired for a DIFFERENT trusted origin, which is the whole point: nothing in the handler
-		 * names an address, so a shell pointed at another machine asks that machine. */
 		const another = 'http://192.168.1.9:5171';
 		registerVerbs(remoteAt(another));
 		sender.senderFrame = { url: `${another}/browse`, parent: null };
@@ -327,7 +294,6 @@ describe('startDrag', () => {
 		expect(fetched[0]).toBe(`http://192.168.1.9:5171/api/assets/${AN_ASSET}/local-file`);
 	});
 
-	/* A file on THIS machine is dragged where it lies. */
 	it('drags a local file by its path, and copies nothing', async () => {
 		fetchAnswers.push(
 			reply({
@@ -341,7 +307,6 @@ describe('startDrag', () => {
 		expect(addon.calls).toEqual([{ verb: 'startDrag', path: 'D:\\library\\clip.mp4' }]);
 	});
 
-	/* A PICTURE THAT SAYS WHERE IT WAS TAKEN IS NEVER DRAGGED AS IT IS. */
 	it('drags a copy without the place for a file that holds one, never its path', async () => {
 		fetchAnswers.push(
 			reply({
@@ -361,9 +326,6 @@ describe('startDrag', () => {
 		expect(started?.total).toBe(9);
 	});
 
-	/* A file on another machine is one gesture: the drag is entered straight away with a name, a
-	 * size and the file the download is being written into, and the receiving application reads
-	 * that file as it arrives. */
 	it('drags a file on another machine in ONE gesture, as a file still arriving', async () => {
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
 		fetchAnswers.push(reply('data'));
@@ -372,16 +334,12 @@ describe('startDrag', () => {
 
 		const started = addon.calls.at(-1);
 		expect(started?.verb).toBe('startStreamedDrag');
-		// The name the receiver shows, and the size its own progress bar is drawn from.
 		expect(started?.name).toBe('clip.mp4');
 		expect(started?.total).toBe(4);
-		// The file being written, and where it ends up.
 		expect(started?.partial).toMatch(/clip\.mp4\.partial$/);
 		expect(started?.finished).toMatch(/clip\.mp4$/);
 	});
 
-	/* The size is what a receiver draws its own progress from, and a wrong one is worse than none:
-	 * the descriptor simply leaves the size out when the server would not say. */
 	it('says the size is unknown rather than guessing at it', async () => {
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: null }));
 		fetchAnswers.push(reply('data'));
@@ -391,9 +349,6 @@ describe('startDrag', () => {
 		expect(addon.calls.at(-1)?.total).toBe(-1);
 	});
 
-	/* A LIBRARY ON A NETWORK SHARE. Both machines can see the file, so the second one hands over
-	   the path and nothing crosses the network: the same instant drag as on the machine Sift
-	   runs on. */
 	it('hands over the share path rather than fetching anything', async () => {
 		const onShare = path.join(temp, 'on-the-nas.mp4');
 		fs.writeFileSync(onShare, 'data');
@@ -414,8 +369,6 @@ describe('startDrag', () => {
 		});
 	});
 
-	/* A share this machine cannot reach, or one answering with a different file, must not be
-	   dragged: it falls back to fetching a copy, which is slower and certainly right. */
 	it('falls back to the streamed drag when the share is not reachable here', async () => {
 		fetchAnswers.push(
 			reply({
@@ -431,8 +384,6 @@ describe('startDrag', () => {
 		expect(addon.calls.at(-1)?.verb).toBe('startStreamedDrag');
 	});
 
-	/* Trusted and still not an address: a trust check a shell was handed can be looser than a
-	   URL parser, and the drag must not go on to build a request out of nothing. */
 	it('refuses a trusted page whose address has no origin, and asks nobody', async () => {
 		registerVerbs(() => 'local');
 		sender.senderFrame = { url: 'not an address', parent: null };
@@ -441,14 +392,11 @@ describe('startDrag', () => {
 		expect(fetched).toEqual([]);
 	});
 
-	/* The second drag of a clip that has already arrived is instant: the copy is dragged where
-	   it lies, and nothing is fetched again. */
 	it('drags a file already fetched from where it lies, without fetching it again', async () => {
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
 		await ipcRenderer.invoke(START_DRAG, AN_ASSET);
 		const first = addon.calls.at(-1);
 		expect(first?.verb).toBe('startStreamedDrag');
-		/* What the first drag's transfer leaves behind once it has finished. */
 		fs.mkdirSync(path.dirname(first?.finished ?? ''), { recursive: true });
 		fs.writeFileSync(first?.finished ?? '', 'data');
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
@@ -473,8 +421,6 @@ describe('startDrag', () => {
 		fetchAnswers.push(reply('data'));
 
 		await ipcRenderer.invoke(START_DRAG, AN_ASSET);
-		// The transfer is deliberately not awaited, so let it run to its end before reading what it
-		// announced.
 		await new Promise((settle) => setTimeout(settle, 10));
 
 		expect(sentToPage.at(-1)?.payload).toMatchObject({
@@ -483,8 +429,6 @@ describe('startDrag', () => {
 		});
 	});
 
-	/* A fetch outlives the window that started it. Without the check this asserts, a large file
-	 * with the window closed half way would throw on a WebContents that has gone. */
 	it('says nothing to a window that has closed', async () => {
 		senderIsDestroyed.value = true;
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
@@ -507,8 +451,6 @@ describe('readClipboard', () => {
 		});
 	});
 
-	/* An empty NativeImage still answers `toDataURL`, with a data URL of nothing, which the page
-	 * would then try to import as a file. `isEmpty` is what stops that. */
 	it('answers no picture rather than an empty one', () => {
 		expect(readClipboard().image).toBeNull();
 	});
@@ -552,14 +494,10 @@ describe('a picture onto the clipboard', () => {
 	});
 });
 
-/* --- A picture of the window ------------------------------------------------------------- */
-
-/** A NativeImage in the two ways the capture reads one. Empty when there are no bytes. */
 function pictureOf(bytes: number[]) {
 	return { isEmpty: () => bytes.length === 0, toPNG: () => Buffer.from(bytes) };
 }
 
-/** A window's contents in the two ways the capture uses one, recording the area it was asked for. */
 function capturable(answer: () => Promise<unknown>, zoom = 1) {
 	const asked: unknown[] = [];
 	return {
@@ -582,7 +520,6 @@ describe('captureWindow', () => {
 		expect(asked).toEqual([]);
 	});
 
-	/* The page measures in CSS pixels and the window in its own, which differ by the zoom. */
 	it('turns an area in the page into the same area of the window', async () => {
 		const { asked, contents } = capturable(async () => pictureOf([1]), 1.25);
 
@@ -643,10 +580,6 @@ describe('captureRect', () => {
 	});
 });
 
-/* --- A server on another computer ------------------------------------------------------- */
-
-/* A saved server is somebody else's program, and anything able to change a plain-http page on
-   the way here is too. */
 describe('a page served by another computer', () => {
 	const SERVER = 'http://192.168.1.20:5171';
 
@@ -680,7 +613,6 @@ describe('a page served by another computer', () => {
 				channels.SAVE_LOG_ARCHIVE,
 				channels.APPLY_UPDATE,
 				WINDOW_STAGE,
-				/* Shown only through a share of the home network this computer reaches. */
 				channels.SHOW_FILE,
 				channels.OPEN_POPOUT,
 				channels.CLOSE_POPOUT
@@ -691,13 +623,11 @@ describe('a page served by another computer', () => {
 		expect(verbsFor(null)).toEqual([]);
 	});
 
-	/* What the preload is told, from the address of the document it is loading into. */
 	it('tells the preload which verbs this page gets, by its address', () => {
 		expect(ipcRenderer.sendSync(BRIDGE_VERBS, `${SERVER}/browse`)).toEqual(verbsFor('remote'));
 		sender.senderFrame = { url: 'https://example.com/', parent: null };
 		expect(ipcRenderer.sendSync(BRIDGE_VERBS, 'https://example.com/')).toEqual([]);
 		expect(ipcRenderer.sendSync(BRIDGE_VERBS, 42)).toEqual([]);
-		/* An address the preload could not name is answered from the frame, and never widened by it. */
 		sender.senderFrame = { url: `${SERVER}/browse`, parent: null };
 		expect(ipcRenderer.sendSync(BRIDGE_VERBS, 'about:blank')).toEqual(verbsFor('remote'));
 		sender.senderFrame = {
@@ -710,7 +640,6 @@ describe('a page served by another computer', () => {
 		expect(ipcRenderer.sendSync(BRIDGE_VERBS, `${TRUSTED}/browse`)).toEqual(verbsFor('local'));
 	});
 
-	/* The preload leaving a method off is a convenience; this is the check. */
 	it('cannot reach a verb that acts on this machine, even by calling the channel', async () => {
 		const sharing = {
 			read: vi.fn(() => ({
@@ -791,7 +720,6 @@ describe('a page served by another computer', () => {
 		expect(setup.back).not.toHaveBeenCalled();
 		expect(servers.remember).not.toHaveBeenCalled();
 		expect(applyUpdate).not.toHaveBeenCalled();
-		// The folder dialog was never opened.
 		expect(folderAnswers.length).toBe(1);
 	});
 
@@ -813,8 +741,6 @@ describe('a page served by another computer', () => {
 		});
 	});
 
-	/* The close button is this window's own, changed only just after a press in it. Starting with
-	   Windows changes this computer, so a page from another one can neither read nor change it. */
 	it("keeps this window's close button, and never changes how this computer starts", async () => {
 		const closing = { keepRunning: vi.fn(() => false), keep: vi.fn() };
 		const startup = { read: vi.fn(() => false), write: vi.fn((on: boolean) => on) };
@@ -836,7 +762,6 @@ describe('a page served by another computer', () => {
 		expect(startup.read).not.toHaveBeenCalled();
 		expect(startup.write).not.toHaveBeenCalled();
 		expect(takeGesture(sender.sender as object)).toBe(true);
-		/* This computer's own page still does both. */
 		resetElectronStub();
 		registerVerbs(localAt(TRUSTED), { startup } as unknown as Parameters<typeof registerVerbs>[1]);
 		expect(await ipcRenderer.invoke(SET_START_WITH_WINDOWS, true)).toBe(true);
@@ -859,7 +784,6 @@ describe('a page served by another computer', () => {
 		expect(storage.forget).toHaveBeenCalledOnce();
 	});
 
-	/* A drag hands over a file or reaches a share: only from a press, like the clipboard. */
 	it('drags nothing without a press in the window, and asks nobody', async () => {
 		fetchAnswers.push(reply({ path: null, filename: 'clip.mp4', size_bytes: 4 }));
 
@@ -868,8 +792,6 @@ describe('a page served by another computer', () => {
 		expect(addon.calls).toHaveLength(0);
 	});
 
-	/* THE CLIPBOARD IS NEVER READ FOR A PAGE FROM ANOTHER COMPUTER, press or no press: a paste
-	   in the page hands it what was pasted, and nothing else is its to ask for. */
 	it('never reads the clipboard, even just after a press in the window', async () => {
 		clipboardContents.text = 'https://example.com/a';
 
@@ -880,7 +802,6 @@ describe('a page served by another computer', () => {
 		expect(takeGesture(sender.sender as object)).toBe(true);
 	});
 
-	/* A screenshot too: a page from elsewhere gets a picture of its own window only on a press. */
 	it('captures the window only just after a press in it, once per press', async () => {
 		const window = sender.sender as Record<string, unknown>;
 		window.getZoomFactor = () => 1;
@@ -896,7 +817,6 @@ describe('a page served by another computer', () => {
 		}
 	});
 
-	/* One press is one picture onto the clipboard: a frame drawn by the page, or the capture it took. */
 	it('writes the clipboard only on a press, or for the capture that press took', async () => {
 		const PNG = new Uint8Array([137, 80, 78, 71]);
 		const window = sender.sender as Record<string, unknown>;
@@ -907,7 +827,6 @@ describe('a page served by another computer', () => {
 			expect(await ipcRenderer.invoke(CAPTURE_WINDOW, null)).not.toBeNull();
 			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(true);
 			expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
-			/* A capture from longer ago than a press is good for is no longer this press's. */
 			const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000);
 			notePress(sender.sender as object);
 			expect(await ipcRenderer.invoke(CAPTURE_WINDOW, null)).not.toBeNull();
@@ -925,8 +844,6 @@ describe('a page served by another computer', () => {
 		expect(await ipcRenderer.invoke(channels.WRITE_CLIPBOARD, PNG)).toBe(false);
 	});
 
-	/* This copy's own update, for a copy behind the library it shows: no argument, so only a
-	   newer release its own feed signs, and only just after a press in the window. */
 	it('updates this copy only just after a press in the window, once per press', async () => {
 		vi.mocked(applyUpdate).mockClear();
 		expect(await ipcRenderer.invoke(APPLY_UPDATE)).toEqual({ ok: false, reason: 'failed' });
@@ -948,7 +865,6 @@ describe('a page served by another computer', () => {
 		expect(closing.keep).not.toHaveBeenCalled();
 	});
 
-	/* The server describes its own file; it never names one of this machine's. */
 	it('never drags a local path a remote server named', async () => {
 		notePress(sender.sender as object);
 		fetchAnswers.push(
@@ -1059,7 +975,6 @@ describe('which share paths a remote server may name', () => {
 	});
 });
 
-/* The page saying how far it has drawn: the opening frame goes on it, and the look rides along. */
 describe('the window stage', () => {
 	function armed(): [string, unknown, string][] {
 		resetElectronStub();

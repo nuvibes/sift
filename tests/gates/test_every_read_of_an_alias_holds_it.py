@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every statement that reads an alias of a person or a Site holds one that came out of Hidden.
-
-A merge leaves the name that goes as an alias, and that name may have been in a User's Hidden. A
-statement that returns an alias, or finds somebody by one, carries `alias_sources.alias_held`, as
-`{{HELD}}` or in the condition `not_by_held_alias`. The statements that tell nobody anything are in
-`READS_WITHIN`, each with its reason; a new one fails until it holds the alias or is put there.
-"""
 
 from __future__ import annotations
 
@@ -21,15 +14,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "sift"
 
 _TABLE = re.compile(r"\b(?:people_aliases|site_aliases)\b")
-#: A read of either table, beside a write of it, an index or its own declaration.
 _READS = re.compile(r"\b(?:FROM|JOIN)\s+(?:people_aliases|site_aliases)\b(?:\s+(?:AS\s+)?(\w+))?")
 _DELETES = re.compile(r"\bDELETE\s+FROM\s+(?:people_aliases|site_aliases)\b")
 _HOLDS = re.compile(r"NOT \{\{(?:\w+_)?HELD\}\}")
 
-#: Where the rule itself is, and where a merge writes the two tables.
 RULE = "kernel/access/alias_sources.py"
 
-#: What reads an alias and tells nobody of it: the file, words its statement holds, and why.
 READS_WITHIN: tuple[tuple[str, str, str], ...] = (
     (
         "kernel/access/catalog/people.py",
@@ -145,7 +135,6 @@ READS_WITHIN: tuple[tuple[str, str, str], ...] = (
 
 
 def _statements(path: Path) -> list[str]:
-    """Every string a file holds but its docstrings, a run of f-string parts as one."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     within = {
         id(part)
@@ -176,13 +165,11 @@ def _statements(path: Path) -> list[str]:
 
 
 def _of_one_read(statement: str, start: int) -> str:
-    """The statement from one read of the table to the next read of either, or its end."""
     following = _READS.search(statement, start + 1)
     return statement[start : following.start() if following else None]
 
 
 def readers(source: Path = SOURCE) -> list[tuple[str, str]]:
-    """Each statement, by its file, that reads an alias without the rule in it."""
     found = []
     for path in sorted(source.rglob("*.py")):
         name = path.relative_to(source).as_posix()

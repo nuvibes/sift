@@ -4,13 +4,6 @@ import { reactiveProps } from '$lib/design/testing.svelte';
 import DataRows, { checkColumns, tracksOf, touchTracksOf, type Column } from './DataRows.svelte';
 import ROWS from './DataRows.svelte?raw';
 
-/* That the component, not a function it happens to call, holds the order.
- *
- * The ordering itself is proven next door, on its own. This is the other half, and it is the half
- * that would fail silently: the rule can be right and simply never asked. Nothing about a list that
- * forgot to listen for a pointer looks wrong until a queue re-sorts under someone's hand.
- */
-
 interface Job {
 	id: string;
 }
@@ -21,9 +14,6 @@ const row = createRawSnippet<[Job]>((job) => ({
 	render: () => `<li data-id="${job().id}">${job().id}</li>`
 }));
 
-// The component is generic over its item, and mounting it from a test loses that: as a value rather
-// than a tag, there is nowhere for the item type to come from and it lands on `unknown`. Named here
-// with the type this test uses, so the props below are still checked rather than waved through.
 const Rows = DataRows as unknown as Component<{
 	items: readonly Job[];
 	key: (item: Job) => string;
@@ -44,9 +34,6 @@ function render(items: Job[]) {
 	const props = reactiveProps({ items, key, row, label: 'Jobs' });
 	mount(Rows, { target: host, props });
 
-	// Mounting queues the effects that attach the event handlers. Without this the list is on screen
-	// but is not listening yet, and an event dispatched here would land on nothing, which looks
-	// exactly like a component that ignores it.
 	flushSync();
 
 	return {
@@ -82,8 +69,6 @@ describe('while a pointer is over it', () => {
 	});
 
 	it('lets go when the pointer leaves, and the queue catches up', () => {
-		// The freeze is a pause, not a stop. Whatever happened while someone was reading lands the
-		// moment they are done, without them having to do anything to ask for it.
 		const { props, list, order } = render(jobs('a', 'b', 'c'));
 
 		list.dispatchEvent(new PointerEvent('pointerenter'));
@@ -98,9 +83,6 @@ describe('while a pointer is over it', () => {
 	});
 
 	it('does not re-take the snapshot on a second pointer event', () => {
-		// pointerenter can fire again while the pointer is still inside: crossing a child, mostly.
-		// Re-snapshotting there would take the order as it is NOW, which is the reorder the freeze was
-		// holding back, applied at exactly the wrong moment.
 		const { props, list, order } = render(jobs('a', 'b', 'c'));
 
 		list.dispatchEvent(new PointerEvent('pointerenter'));
@@ -126,9 +108,6 @@ describe('while the keyboard is in it', () => {
 	});
 
 	it('keeps holding while focus moves between its own rows', () => {
-		// Tabbing from one row to the next fires focusout. Letting go there would reorder the list
-		// under the keyboard mid-step, which is the thing being prevented, happening during the act
-		// of navigating.
 		const { props, list, order } = render(jobs('a', 'b', 'c'));
 
 		list.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -136,7 +115,6 @@ describe('while the keyboard is in it', () => {
 		flushSync();
 
 		const insideRow = list.querySelector('li') as HTMLElement;
-		// bubbles, because focusout does and the framework listens for it high up rather than here.
 		list.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: insideRow }));
 		flushSync();
 
@@ -172,8 +150,6 @@ describe('work that arrives while the list is held', () => {
 	});
 
 	it('lands where it belongs when a press inside the list is what brought it', () => {
-		// A press is the person's own act: a row opened out by its arrow puts its rows under it,
-		// never after the last row, which is where a held order puts what it has not seen.
 		const { props, list, order } = render(jobs('a', 'b'));
 
 		list.dispatchEvent(new PointerEvent('pointerenter'));
@@ -184,10 +160,6 @@ describe('work that arrives while the list is held', () => {
 		expect(order()).toEqual(['a', 'a1', 'b']);
 	});
 });
-
-/* ------------------------------------------------------------------------------------------------
- * COLUMNS DECLARED ONCE. The list owns the tracks; a row only hands its cells over.
- * ---------------------------------------------------------------------------------------------- */
 
 const Columned = DataRows as unknown as Component<{
 	items: readonly Job[];
@@ -222,7 +194,6 @@ describe('a list that declares its columns', () => {
 
 		expect(list.classList.contains('columned')).toBe(true);
 		expect(list.style.getPropertyValue('--data-tracks')).toBe('minmax(0, 3fr) 7rem minmax(0, 1fr)');
-		// With no hover to reveal them the actions are always showing, so there they stand in a track.
 		expect(list.style.getPropertyValue('--data-tracks-touch')).toBe(
 			'minmax(0, 3fr) 7rem minmax(0, 1fr) 8rem'
 		);
@@ -246,7 +217,6 @@ describe('a list that declares its columns', () => {
 		expect(list.querySelectorAll('.heads')).toHaveLength(1);
 		expect(heads.map((one) => one.textContent)).toEqual(['', 'Status', 'Done', '']);
 		expect(heads[2].classList.contains('end')).toBe(true);
-		// The empty heading over the actions is drawn only where they have a track.
 		expect(heads[3].classList.contains('rest')).toBe(false);
 		expect(ROWS.replace(/\s+/g, ' ')).toContain('.head.tail:not(.rest) { display: none; }');
 	});
@@ -280,7 +250,6 @@ describe('a list that declares its columns', () => {
 describe('a list on the pane edges', () => {
 	it('paints one line between two rows, and none over the line that holds a heading', () => {
 		const rule = ROWS.replace(/\s+/g, ' ');
-		// One mechanism: a second (a positioned line beside the painted one) would draw the line twice.
 		expect(rule).not.toContain('::before');
 		expect(rule).toContain(
 			'.rows.edges > :global(.line + .line:has(> .row.across, > .row-trigger > .row.across)) { background-image: none; }'

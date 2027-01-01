@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The storage lanes: a network share admits as many readers as the setting says, a local disk any.
-
-The property that matters is the cap holding under real concurrency, so the tests here run real
-coroutines through a real lane and count how many were inside together.
-"""
 
 from __future__ import annotations
 
@@ -29,8 +24,6 @@ DISK = Storage(key="C:\\", remote=False)
 
 @pytest.fixture(autouse=True)
 def _known_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """A path under `nas` is the share; anything else is the local disk. The operating system is
-    not asked, so the tests say the same thing on every machine."""
 
     def storage_for(path: Path) -> Storage:
         return NAS if "nas" in path.parts else DISK
@@ -47,8 +40,6 @@ _inside_now = 0
 async def _read(
     lanes: StorageLanes, path: Path, inside: list[int], hold: float | asyncio.Event = 0.02
 ) -> None:
-    """Read for a moment, noting how many readers were inside together, counted here rather than
-    read off the lane, because an uncapped lane counts nobody."""
     global _inside_now
     async with lanes.reading(path):
         _inside_now += 1
@@ -69,7 +60,6 @@ async def test_a_network_share_admits_only_as_many_readers_as_the_setting_says()
 
 
 async def test_a_reader_that_asked_to_go_first_is_admitted_before_the_others() -> None:
-    """On one share the scan's reads go ahead of the probes of the files it took in."""
     lanes = StorageLanes(network_reads_at_once=1)
     order: list[str] = []
     holder = asyncio.Event()
@@ -101,9 +91,6 @@ async def test_a_reader_that_asked_to_go_first_is_admitted_before_the_others() -
 
 
 async def test_an_ordinary_reader_has_every_fourth_place_while_readers_that_go_first_wait() -> None:
-    """A swap asks for places without a break for as long as it runs, and goes first. Strictly
-    first, a picture being made on the same share would wait behind the whole swap; so of the
-    places handed on while both kinds wait, every fourth goes to the oldest ordinary reader."""
     lanes = StorageLanes(network_reads_at_once=1)
     order: list[str] = []
 
@@ -121,8 +108,6 @@ async def test_an_ordinary_reader_has_every_fourth_place_while_readers_that_go_f
 
     await asyncio.gather(swap("s1"), swap("s2"), picture("p1"), picture("p2"))
 
-    # The first place is taken immediately; of the ones handed on while pictures wait, every fourth
-    # is a picture's, the older picture first, and each picture is in long before the swaps end.
     assert order.index("p1") == 4 and order.index("p2") == 8
     assert order.count("swap") == 8
     lane = lanes.lane_for(Path("/nas/a/x"))
@@ -130,12 +115,6 @@ async def test_an_ordinary_reader_has_every_fourth_place_while_readers_that_go_f
 
 
 async def test_a_reader_back_for_its_next_block_goes_behind_whoever_was_waiting() -> None:
-    """A place let go goes to the reader that has waited longest, not to the one that let it go.
-
-    A whole-file digest read a block at a time takes its place again for each block. Were the
-    place a reader let go free for it to take back immediately, two digests would hold both places
-    of a two-place share for their whole files, and every read queued behind them would wait for a
-    whole file (a swap's first pieces, many seconds at a time)."""
     lanes = StorageLanes(network_reads_at_once=1)
     order: list[str] = []
 
@@ -152,14 +131,12 @@ async def test_a_reader_back_for_its_next_block_goes_behind_whoever_was_waiting(
 
     await asyncio.gather(digest(), chunk("piece-1", 0.004), chunk("piece-2", 0.006))
 
-    # Oldest first: both pieces before the digest's next block, the one that asked first first.
     assert order == ["digest", "piece-1", "piece-2", "digest", "digest", "digest"]
     lane = lanes.lane_for(Path("/nas/a/x"))
     assert (lane.active, lane.waiting) == (0, 0)
 
 
 async def test_a_reader_given_up_while_waiting_hands_its_turn_on() -> None:
-    """A waiter cancelled in its queue holds nothing, and the next waiter is not skipped for it."""
     lanes = StorageLanes(network_reads_at_once=1)
     order: list[str] = []
     holder = asyncio.Event()
@@ -188,8 +165,6 @@ async def test_a_reader_given_up_while_waiting_hands_its_turn_on() -> None:
 
 
 async def test_a_reader_given_up_before_a_place_is_handed_on_is_passed_over() -> None:
-    """Given up and let go in the same moment, before the given-up reader has run: the place
-    goes to the next waiter, and nothing is handed to a reader that is no longer there."""
     lanes = StorageLanes(network_reads_at_once=1)
     lane = lanes.lane_for(Path("/nas/a/x"))
     await lane.take(False)
@@ -234,7 +209,7 @@ async def test_a_reader_given_up_as_its_place_arrives_passes_the_place_on() -> N
     given_up = asyncio.create_task(read("given-up"))
     after = asyncio.create_task(read("after"))
     await asyncio.sleep(0)
-    lane.give_back()  # handed to the first waiter, which has not run yet
+    lane.give_back()
     given_up.cancel()
     await asyncio.gather(after)
 
@@ -243,8 +218,6 @@ async def test_a_reader_given_up_as_its_place_arrives_passes_the_place_on() -> N
 
 
 async def test_a_whole_file_read_leaves_the_others_a_place_on_a_share() -> None:
-    """Two stream copies on a two-place share: the second waits for the first, and a read that
-    lets go block by block is never behind both."""
     lanes = StorageLanes(network_reads_at_once=2)
     lanes_module.install(lanes)
     lane = lanes.lane_for(Path("/nas/a/x"))
@@ -275,8 +248,6 @@ async def test_a_whole_file_read_leaves_the_others_a_place_on_a_share() -> None:
 
 
 async def test_a_whole_file_read_on_a_one_place_share_or_a_disk_still_reads() -> None:
-    """Never none: a one-place share lets one whole-file read in, a disk any number, and with no
-    lanes installed it costs nothing."""
     async with lanes_module.whole_file(Path("/nas/a/x")):
         pass
     lanes = StorageLanes(network_reads_at_once=1)
@@ -307,7 +278,7 @@ async def test_a_whole_file_read_waiting_is_let_in_by_a_wider_setting_or_gives_u
     handed = asyncio.create_task(lane.take_whole())
     waiting = asyncio.create_task(lane.take_whole())
     await asyncio.sleep(0)
-    lane.give_back_whole()  # handed to the first, which is given up before it runs
+    lane.give_back_whole()
     handed.cancel()
     await asyncio.wait_for(waiting, EVENTUALLY_SECONDS)
     assert handed.cancelled() and lane.whole == 1
@@ -342,7 +313,6 @@ async def test_a_local_disk_has_no_cap() -> None:
 
 
 async def test_two_shares_are_two_lanes() -> None:
-    """The cap is per storage, so a second server is not held back by the first."""
     other = Storage(key="\\\\other\\share\\", remote=True)
     lanes = StorageLanes(network_reads_at_once=1)
     lanes_module.storage_for = lambda path: other if "other" in path.parts else NAS
@@ -440,7 +410,6 @@ async def test_the_readings_split_the_wait_between_readers_that_went_first_and_t
 
 
 async def test_with_nothing_installed_every_read_goes_straight_through() -> None:
-    """A console tool, a migration and most tests install nothing; a read then costs nothing."""
     async with reading(Path("/nas/a")):
         pass
 
@@ -472,7 +441,6 @@ async def test_a_copy_sift_keeps_is_not_a_library_file_opened(
             pass
         async with reading(Path("/cache/old")):
             pass
-    # Kept to one: the older copy was let go, so its read counts again.
     assert cost.opens == 1 and cost.last_opened == str(Path("/cache/old"))
 
 
@@ -491,7 +459,6 @@ async def test_the_installed_lanes_are_the_ones_every_read_goes_through() -> Non
 
 
 async def test_the_setting_leaves_a_local_disk_alone() -> None:
-    """Only a share is capped; a local lane that already exists is not handed the share's limit."""
     lanes = StorageLanes(network_reads_at_once=2)
     local = lanes.lane_for(Path("/disk/a"))
     share = lanes.lane_for(Path("/nas/a"))
@@ -506,8 +473,6 @@ async def test_the_setting_leaves_a_local_disk_alone() -> None:
 async def test_a_wait_worth_reporting_is_reported(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The same quarter second the loop and the pools warn at; here every wait is worth it. Each
-    one is a line at Detailed; at Normal the minute's `lanes.state` counts them."""
     configure_logging("DEBUG")
     monkeypatch.setattr(lanes_module, "WAIT_WARN_SECONDS", 0.0)
     lanes = StorageLanes(network_reads_at_once=1)
@@ -525,8 +490,6 @@ async def test_a_wait_worth_reporting_is_reported(
 def test_which_storage_a_file_is_on_is_asked_of_its_folder_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real question, under the fixture that replaces it for every other test here. Asked per
-    read, so it is remembered rather than put to the operating system per read."""
     asked: list[Path] = []
 
     def storage_of(directory: Path) -> tuple[Storage, bool]:
@@ -552,7 +515,6 @@ def test_what_is_installed_can_be_read_back() -> None:
 
 
 async def test_a_reader_that_may_not_be_opening_a_file_at_all() -> None:
-    """A caller with no path holds no place; one with a path holds the same place `reading` would."""
     lanes = StorageLanes(network_reads_at_once=1)
     lanes_module.install(lanes)
     lane = lanes.lane_for(Path("/nas/x"))
@@ -638,7 +600,6 @@ async def test_every_fourth_place_goes_to_the_kinds_below_by_the_same_rule() -> 
 
 
 async def test_a_wait_for_a_place_is_filed_to_the_job_that_waited() -> None:
-    """On a share the wait for a place is most of a read's cost, and no stage can see it."""
     from sift.kernel.log import JobCost, costing
 
     lanes = StorageLanes(network_reads_at_once=1)
@@ -648,7 +609,6 @@ async def test_a_wait_for_a_place_is_filed_to_the_job_that_waited() -> None:
     async def hold() -> None:
         async with lanes.reading(Path("/nas/a/1")):
             first_in.set()
-            # From when the other read is waiting, so its whole wait is this long.
             await until(lambda: lanes.lane_for(Path("/nas/a/1")).waiting, "the second waiting")
             await asyncio.sleep(0.2)
 
@@ -665,11 +625,7 @@ async def test_a_wait_for_a_place_is_filed_to_the_job_that_waited() -> None:
     assert cost.summary()["storage_wait_ms"] >= 150
 
 
-# --- a scan somebody asked for, what a storage gives, and who holds a place ----------------------
-
-
 async def test_a_scan_somebody_asked_for_is_handed_a_place_before_a_walks_queued_reads() -> None:
-    """A moved folder's scan is handed the next place, ahead of every read a walk has queued."""
     lanes = StorageLanes(network_reads_at_once=1)
     lane = lanes.lane_for(Path("/nas/a/x"))
     await lane.take(lanes_module.ORDINARY)
@@ -735,7 +691,6 @@ async def test_what_a_share_gives_is_its_bytes_over_the_time_it_had_a_reader(
     async with lanes.reading(Path("/nas/a/1")):
         clock[0] += 90.0
         lanes_module.note_read(Path("/nas/a/1"), 180_000_000)
-        # Read while the reader is still in: the time so far counts.
         assert lane.achieved_megabytes_per_second == pytest.approx(2.0)
     clock[0] += 300.0
     lanes_module.note_read(Path("/disk/a"), 1)
@@ -744,7 +699,6 @@ async def test_what_a_share_gives_is_its_bytes_over_the_time_it_had_a_reader(
     assert lane.achieved_megabytes_per_second == pytest.approx(2.0)
     assert lane.as_dict()["achieved_mb_per_second"] == 2.0
     assert lane.as_dict()["bytes_read"] == 180_000_000
-    # Past the window, what was read then says nothing about now.
     clock[0] += lanes_module.ACHIEVED_MINUTES * 60.0
     lane.note_read(0)
     lane._count(nbytes=1)
@@ -768,9 +722,6 @@ async def test_a_reader_holds_its_storage_only_while_it_is_in_the_lane() -> None
 
 
 class _Said:
-    """The lane module's logger, standing in for it: a test that configures logging elsewhere has
-    the real one cached, which nothing can capture afterwards."""
-
     def __init__(self) -> None:
         self.lines: list[dict[str, object]] = []
 
@@ -855,8 +806,6 @@ async def test_a_long_read_is_counted_in_the_minutes_it_took(
 async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_until_it_closes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A stream is read straight off the share; while it is open, and a moment after, the import's
-    readers there have half the places, so its first bytes are not behind two whole files."""
     said_by = _Said()
     monkeypatch.setattr(lanes_module, "log", said_by)
     monkeypatch.setattr(lanes_module, "VIEWING_LINGERS_SECONDS", 0.05)
@@ -895,8 +844,6 @@ async def test_a_share_somebody_watches_from_gives_its_readers_one_place_of_two_
 async def test_a_stream_asked_for_gives_way_before_it_opens_and_a_later_ask_keeps_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The lane's clock is the test's, and each end of the giving way runs when the test says, as
-    # its timer would: no answer here depends on how fast the machine is.
     now = [1000.0]
     clock = SimpleNamespace(monotonic=lambda: now[0], perf_counter=time.perf_counter)
     monkeypatch.setattr(lanes_module, "time", clock)
@@ -962,8 +909,6 @@ async def test_a_local_drive_is_capped_only_where_more_readers_read_worse(
     limited: dict[str, int] | None,
     most: int,
 ) -> None:
-    """A local drive reads uncapped, unless the benchmark found it read worse with more readers
-    (its best number), or it was never measured and the system says it seeks (a spinning disk)."""
     lanes = StorageLanes(seek_penalty=lambda _storage: penalty)
     if measured is not None:
         await lanes.configure(network_reads_at_once=0, measured=measured, limited=limited)
@@ -975,7 +920,6 @@ async def test_a_local_drive_is_capped_only_where_more_readers_read_worse(
 
 
 async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
-    """Each storage is its own lane: a share full and waiting holds no place on a local drive."""
     lanes = StorageLanes(network_reads_at_once=1, seek_penalty=lambda _storage: False)
     release = asyncio.Event()
 
@@ -986,7 +930,6 @@ async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
     held = [asyncio.create_task(slow(index)) for index in range(4)]
     share = lanes.lane_for(Path("/nas/a/x"))
     await until(lambda: share.waiting == 3, "the share full and waiting")
-    # The share is let go only after this, so a read that waited for it would never get in.
     async with asyncio.timeout(EVENTUALLY_SECONDS), lanes.reading(Path("/disk/fast")):
         assert share.waiting == 3
     release.set()
@@ -994,7 +937,6 @@ async def test_a_full_slow_lane_never_holds_a_read_on_another_drive() -> None:
 
 
 def test_a_folder_s_lane_is_named_by_the_folder_itself(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A folder is asked about as it is, not by its parent as a file is."""
     asked: list[Path] = []
 
     def storage_of(directory: Path) -> tuple[Storage, bool]:
@@ -1004,7 +946,6 @@ def test_a_folder_s_lane_is_named_by_the_folder_itself(monkeypatch: pytest.Monke
     monkeypatch.setattr(storage_memory, "storage_of_known", storage_of)
     storage_memory.forget()
     try:
-        # A folder that is not there cannot be told to be on its parent's disk.
         folder = Path("/somewhere/shared")
         assert lanes_module.storage_key_of_folder(folder) == str(folder)
         assert asked[-1] == folder
@@ -1013,8 +954,6 @@ def test_a_folder_s_lane_is_named_by_the_folder_itself(monkeypatch: pytest.Monke
 
 
 async def test_a_full_share_turns_a_job_s_first_read_away_and_only_that_one() -> None:
-    """A job whose first read is on a full share gives way, named with the share; a job that
-    already read anything, on any storage, waits its turn instead."""
     lanes = StorageLanes(network_reads_at_once=1, seek_penalty=lambda _storage: False)
     lane = lanes.lane_for(Path("/nas/a/x"))
     await lane.take(lanes_module.ORDINARY)
@@ -1086,8 +1025,6 @@ async def test_outside_a_job_s_run_a_full_share_is_waited_for_not_given_way() ->
 async def test_a_full_lane_with_room_again_is_said_to_every_listener_until_one_stops(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A place given back on a full lane is said; a listener that fails is logged and the others
-    are still told; a stopped listener hears nothing more."""
     said_by = _Said()
     monkeypatch.setattr(lanes_module, "log", said_by)
     heard: list[str] = []
@@ -1119,8 +1056,6 @@ async def test_a_full_lane_with_room_again_is_said_to_every_listener_until_one_s
 
 
 async def test_a_lapsed_giving_way_says_the_room_it_made(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The second place of two comes back when a stream's giving way lapses: said to who waits for
-    room, as a place given back would be."""
     now = [1000.0]
     clock = SimpleNamespace(monotonic=lambda: now[0], perf_counter=time.perf_counter)
     monkeypatch.setattr(lanes_module, "time", clock)

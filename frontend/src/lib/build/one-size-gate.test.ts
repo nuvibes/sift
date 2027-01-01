@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What `check_one_size.js` finds, and what it leaves alone. */
 import { expect, it } from 'vitest';
 import { sizesDivided } from '../../../scripts/check_one_size.js';
 

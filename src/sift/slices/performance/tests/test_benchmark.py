@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The benchmark job, and what Sift runs by itself when a library folder is added."""
 
 from __future__ import annotations
 
@@ -92,16 +91,11 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_ben
 ROOTS = "/api/library/roots"
 
 
-# --- the trigger ---------------------------------------------------------------------------------
-
-
 async def _nothing(_context: JobContext) -> None:
     return None
 
 
 class Folders:
-    """How many library folders there are, as the trigger reads it."""
-
     def __init__(self, count: int) -> None:
         self.count = count
 
@@ -109,7 +103,6 @@ class Folders:
         return self.count
 
 
-#: A share the kept measurement has a number for, and one it does not (`a_measurement`).
 KNOWN_SHARE = "\\\\nas\\a\\"
 NEW_SHARE = "\\\\nas\\c\\"
 
@@ -179,7 +172,6 @@ async def test_a_second_folder_does_not_queue_it(tmp_path: Path, job_queue: JobQ
 
 
 async def test_a_measured_device_does_not_queue_it(tmp_path: Path, job_queue: JobQueue) -> None:
-    """A library restored with a measurement for this hardware is a measured device too."""
     trigger, _first = await a_trigger(
         tmp_path, job_queue, measured=True, on=KNOWN_SHARE, remote=True
     )
@@ -208,8 +200,6 @@ async def test_nobody_s_press_and_a_run_already_waiting_do_not_queue_it(
 async def test_a_folder_on_a_storage_never_measured_holds_its_scan_behind_a_run_of_it_alone(
     tmp_path: Path, job_queue: JobQueue, on: str, remote: bool, folders: int
 ) -> None:
-    """On a device measured before, the run of that storage alone comes first, with the queue to
-    itself; the folder's scan follows it (`ThenScan`), on what it measured."""
     trigger, first = await a_trigger(
         tmp_path, job_queue, folders=folders, measured=True, on=on, remote=remote
     )
@@ -251,14 +241,10 @@ async def test_a_press_queues_one_whole_run_even_behind_a_storage_run(
     assert await _waiting(job_queue, BENCHMARK) == 2
 
 
-# --- through the route: the order against the scan -----------------------------------------------
-
-
 @pytest.fixture
 def idle_app(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first_folder_benchmarks: None
 ) -> Iterator[TestClient]:
-    """The application with no workers, so what is WAITING in the queue can be read."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
@@ -297,7 +283,6 @@ def _queued(client: TestClient) -> list[tuple[str, str]]:
 def test_the_first_folder_s_scan_waits_behind_the_benchmark_and_a_second_s_does_not(
     idle_app: TestClient, tmp_path: Path
 ) -> None:
-    """The first folder's scan waits for the benchmark to settle; a second folder's doesn't."""
     _sign_in(idle_app, "admin")
     (tmp_path / "one").mkdir()
     (tmp_path / "two").mkdir()
@@ -315,7 +300,6 @@ def test_the_first_folder_s_scan_waits_behind_the_benchmark_and_a_second_s_does_
     test = idle_app.get("/api/performance/self-test").json()
     assert test["running"] and test["job_id"] == run["job_id"], "what the wait's Skip cancels"
 
-    # Skipped (the wait's Skip cancels the job): the first folder's own scan is queued now.
     cancelled = idle_app.post(f"/api/jobs/{run['job_id']}/cancel")
     assert cancelled.status_code == 204, cancelled.text
     assert [one for one in _queued(idle_app) if one[0] == "scan"] == [
@@ -352,12 +336,7 @@ def test_a_guest_cannot_add_a_folder_so_never_queues_it(
     assert idle_app.get("/api/performance/benchmark").status_code == 403
 
 
-# --- the run, the apply and the record ------------------------------------------------------------
-
-
 class Measures:
-    """A runner whose measurement is planted: what is checked is what the run does with it."""
-
     def __init__(self, measurement: Measurement | None) -> None:
         self.measurement = measurement
         self.state = selftest.SelfTest()
@@ -389,14 +368,13 @@ class Measures:
         return selftest.recommend(measurement, current=current)
 
     def use_measured(self) -> None:
-        """What was measured, behind Automatic, as the real runner puts it."""
         if self.measurement is None or self.measurement.failed or self.stood is not None:
             return
         found = self.recommend(self.measurement, current={})
         measured.install({one.key: one.suggested for one in found if one.key not in self.unsure})
 
     async def run(self, *, since: float | None = None) -> None:
-        self.parts.append(False)  # every run is the whole one
+        self.parts.append(False)
         self.state.measurement = self.measurement
         self.is_measured = self.measurement is not None and self.measurement.failed is None
         self.use_measured()
@@ -418,12 +396,10 @@ class Measures:
         return next((one for one in found if one.storage == storage), None)
 
 
-#: What Automatic uses here before anything is measured.
 ESTIMATED = 99
 
 
 def uses(stored: dict[str, int]) -> dict[str, int]:
-    """The numbers in force: what is stored, or behind Automatic what was measured."""
     return {key: one or measured.number(key) or ESTIMATED for key, one in stored.items()}
 
 
@@ -480,7 +456,6 @@ async def _in_force(hub: SettingsService) -> dict[str, int]:
 
 
 async def _an_earlier_receipt(hub: SettingsService) -> tuple[Changed, ...]:
-    """The line an earlier version's benchmark left in History: the numbers it wrote."""
     changes = tuple(
         Changed(key=one.key, label=one.label, before=0, after=one.suggested)
         for one in selftest.recommend(a_measurement(), current={})
@@ -565,7 +540,6 @@ def test_a_run_names_each_number_it_moved_with_the_one_before() -> None:
 
 
 async def test_the_receipt_is_worded_from_what_it_recorded(temp_db: Database) -> None:
-    """From the changes recorded, by each setting's name now; a row with none keeps its title."""
     await temp_db.initialize_schema()
     hub = SettingsService(temp_db)
     await _an_earlier_receipt(hub)
@@ -584,7 +558,6 @@ async def test_the_receipt_is_worded_from_what_it_recorded(temp_db: Database) ->
     doer, said = worded.said
     assert doer is DOER
     assert isinstance(said, str)
-    # By the name the setting has on Settings today, which is what a reader can go and find.
     assert said.startswith(" set tasks at the same time to ")
     assert "(automatic before)" in said
     assert said.endswith(" from the benchmark")
@@ -597,7 +570,6 @@ async def test_undo_puts_back_each_value_nobody_changed_since(temp_db: Database)
     hub = SettingsService(temp_db)
     await _an_earlier_receipt(hub)
     admin = await create_user(temp_db, Role.ADMIN)
-    # Somebody changes one of them by hand after the run: that value is theirs now.
     await hub.apply(admin, {selftest.GENERATION_LIMIT_KEY: 1})
     told: list[set[str]] = []
 
@@ -635,7 +607,6 @@ async def test_a_pressed_run_moves_automatic_too_and_leaves_the_toasts_alone(
 async def test_a_run_whose_earlier_result_stands_says_so_and_sets_nothing(
     temp_db: Database, job_queue: JobQueue, payload: dict[str, Any] | None, said: str
 ) -> None:
-    """The result on screen then is the earlier one: its advice is not this run's to apply."""
     runner = Measures(a_measurement())
     runner.stood = 1234
     _first, hub, go = await a_run(temp_db, job_queue, a_measurement(), runner, payload=payload)
@@ -659,7 +630,6 @@ async def test_a_pressed_run_that_could_not_measure_fails_with_why(
     assert str(raised.value) == benchmark.failed_sentence("the video encoder couldn't be run")
 
 
-#: What a new share reads at, sure: two readers serve it best.
 NEW_SHARE_LEVELS = (
     StorageLevel(at_once=1, seconds=2.0, bytes_read=20 << 20, seeks=12),
     StorageLevel(at_once=2, seconds=2.0, bytes_read=60 << 20, seeks=24),
@@ -745,8 +715,6 @@ async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
 async def test_a_storage_run_that_could_not_measure_says_why_reads_the_folder_and_tries_again(
     temp_db: Database, job_queue: JobQueue, curve: StorageCurve, why: str
 ) -> None:
-    """Never a failure: the folder's scan follows it on the usual numbers, and the storage is
-    handed to the next try (`StorageWatch.missed`)."""
     runner = Measures(_with(curve))
     first, hub, go = await a_run(
         temp_db,
@@ -842,7 +810,6 @@ async def test_a_storage_run_the_watch_asked_for_names_its_storage_and_holds_no_
 async def test_a_storage_run_pauses_what_is_running_and_starts_it_again_after(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    """The queue to itself, as a whole run has it: the task that heard the pause runs again."""
     register_handler(
         BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
     )
@@ -923,7 +890,7 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
 
 
 async def test_a_run_too_busy_to_measure_says_so(temp_db: Database, job_queue: JobQueue) -> None:
-    busy = Measurement(cores=8)  # nothing finished in time: no level to recommend from
+    busy = Measurement(cores=8)
     first, _hub, go = await a_run(temp_db, job_queue, busy)
 
     with pytest.raises(JobFailedPermanently):
@@ -936,7 +903,6 @@ async def test_a_run_too_busy_to_measure_says_so(temp_db: Database, job_queue: J
 async def test_a_device_measured_while_the_run_waited_is_not_measured_again(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    """A press on the Performance screen measured it first: the run says so and sets nothing."""
     measured = Measures(a_measurement())
     measured.is_measured = True
     first, hub, go = await a_run(temp_db, job_queue, None, runner=measured)
@@ -950,8 +916,6 @@ async def test_a_device_measured_while_the_run_waited_is_not_measured_again(
 
 
 class Raises(Measures):
-    """A runner whose measuring breaks part way, as an encoder that crashes would."""
-
     async def run(self, *, first_part: bool = False, since: float | None = None) -> None:
         raise RuntimeError("the encoder went away")
 
@@ -960,8 +924,6 @@ class Raises(Measures):
 async def test_a_run_that_broke_or_left_no_measurement_says_something_went_wrong(
     temp_db: Database, job_queue: JobQueue, runner: Measures
 ) -> None:
-    """Whether the measuring raised or simply came back with nothing, the run ends failed with a
-    sentence a person can act on, and nothing is set."""
     first, hub, go = await a_run(temp_db, job_queue, None, runner=runner)
 
     with pytest.raises(JobFailedPermanently) as raised:
@@ -991,7 +953,6 @@ async def test_a_run_whose_settings_already_suit_the_device_changes_nothing_and_
 
 
 async def test_a_run_that_is_no_longer_queued_starts_no_scan(job_queue: JobQueue) -> None:
-    """Cleared from Activity before it settled: there is no job to say which folder to read."""
     scans: list[tuple[str, str | None]] = []
 
     async def scan(root_id: str, by: str | None) -> None:
@@ -1005,8 +966,6 @@ async def test_a_run_that_is_no_longer_queued_starts_no_scan(job_queue: JobQueue
 async def test_a_receipt_this_build_cannot_read_is_left_with_its_stored_title(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    """A payload that is not JSON, values that are not, a setting this build does not know or a
-    value that is not a number: each is None, so History keeps the title written on the day."""
     hub = SettingsService(temp_db)
 
     async def notify(keys: set[str]) -> None:
@@ -1036,7 +995,6 @@ async def test_undo_with_every_value_changed_since_puts_nothing_back(temp_db: Da
     await _an_earlier_receipt(hub)
     admin = await create_user(temp_db, Role.ADMIN)
     line = (await _receipts(temp_db))[0]
-    # Each put back by hand to what it was, so none still says what Sift set.
     changed = {
         one["key"]: json.loads(one["before"]) for one in json.loads(line["payload"])["changes"]
     }
@@ -1075,7 +1033,6 @@ async def test_the_scan_follows_the_settled_run_named_for_who_added_the_folder(
 
 @pytest.mark.parametrize("by", ["a restart", "the watchdog"])
 async def test_a_folder_is_read_after_a_run_that_was_cut_off(job_queue: JobQueue, by: str) -> None:
-    """The run has one try: a start and the watchdog fail it, and the folder still gets its scan."""
     register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     await job_queue.enqueue(
         BENCHMARK, {"root_id": "root-1", "scan": True}, requested_by="admin-1", max_attempts=1
@@ -1088,7 +1045,6 @@ async def test_a_folder_is_read_after_a_run_that_was_cut_off(job_queue: JobQueue
 
     then = ThenScan(queue=job_queue, first=FirstBenchmark(), scan=scan)
     if by == "a restart":
-        # A start settles what the last one left before anything listens.
         await recover(job_queue)
         job_queue.listen_for_settled(BENCHMARK, then)
         await job_queue.tell_settled_at_start()
@@ -1103,7 +1059,6 @@ async def test_a_folder_is_read_after_a_run_that_was_cut_off(job_queue: JobQueue
 async def test_a_folder_added_without_a_scan_gets_none_after_the_run(
     job_queue: JobQueue,
 ) -> None:
-    """The setup steps add a folder without reading it yet; the benchmark does not read it either."""
     register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     job_id = await job_queue.enqueue(
         BENCHMARK, {"root_id": "root-1", "scan": False}, requested_by="admin-1"
@@ -1122,7 +1077,6 @@ async def test_a_folder_added_without_a_scan_gets_none_after_the_run(
 async def test_a_folder_is_read_after_a_skipped_run_and_not_after_everything_was_canceled(
     job_queue: JobQueue, everything: bool
 ) -> None:
-    """Cancel all takes a waiting scan, so it takes the one the run was holding too."""
     register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     job_id = await job_queue.enqueue(BENCHMARK, {"root_id": "root-1", "scan": True})
     scans: list[str] = []
@@ -1151,14 +1105,9 @@ async def test_a_folder_is_read_after_a_skipped_run_and_not_after_everything_was
     assert first.run.said == said
 
 
-# --- the queue to itself, and a real first folder with files -------------------------------------
-
-
 async def test_an_ordinary_job_queued_beside_a_running_benchmark_stays_queued(
     job_queue: JobQueue,
 ) -> None:
-    """The benchmark measures the machine, so nothing runs beside it: a job queued ahead of it
-    waits, and so does one queued while it runs, until it has settled."""
     register_handler(
         BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
     )
@@ -1184,7 +1133,6 @@ def _files(client: TestClient) -> int:
 
 
 def _worked(client: TestClient) -> dict[str, str]:
-    """Every job other than the benchmark that a worker has taken (running, done or failed), by id."""
     db = client.app.state.database.path  # type: ignore[attr-defined]
     with sqlite3.connect(db) as connection:  # nosemgrep: sift-no-database-driver-outside-kernel
         return {
@@ -1201,7 +1149,6 @@ def _worked(client: TestClient) -> dict[str, str]:
 def booted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first_folder_benchmarks: None
 ) -> Iterator[tuple[TestClient, threading.Event]]:
-    """The application with its workers, and a planted measurement the test lets end."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     get_settings.cache_clear()
@@ -1224,7 +1171,6 @@ def booted(
         try:
             yield client, release
         finally:
-            # Let the planted run end before the application stops, or a failing test waits on it.
             release.set()
     get_settings.cache_clear()
 
@@ -1241,8 +1187,6 @@ def _until(check: Callable[[], bool], seconds: float = 30) -> bool:
 def test_nothing_of_the_first_folder_is_read_until_the_benchmark_settles(
     booted: tuple[TestClient, threading.Event], tmp_path: Path
 ) -> None:
-    """The add also queues `library_reconcile`, which beside the benchmark would import the folder
-    under it and measure the device busy."""
     client, release = booted
     _sign_in(client, "admin")
     folder = tmp_path / "first"
@@ -1250,14 +1194,14 @@ def test_nothing_of_the_first_folder_is_read_until_the_benchmark_settles(
     for index in range(3):
         (folder / f"still-{index}.png").write_bytes(png_bytes(bytes([0, index, 7, 9])))
 
-    before = set(_worked(client))  # the boot's own upkeep, taken before the folder was added
+    before = set(_worked(client))
     added = client.post(ROOTS, json={"abs_path": str(folder)})
     assert added.status_code == 201, added.text
     assert _until(lambda: client.get("/api/performance/benchmark").json()["state"] == "running")
 
     held = client.get("/api/performance/benchmark").json()
     assert held["held"] == benchmark.HELD
-    time.sleep(2)  # long enough for a free worker to have taken the reconcile, were it allowed
+    time.sleep(2)
     assert _files(client) == 0, "nothing of the folder is read while the device is measured"
     beside = {key: one for key, one in _worked(client).items() if key not in before}
     assert beside == {}, "no job is taken beside the benchmark"
@@ -1268,14 +1212,9 @@ def test_nothing_of_the_first_folder_is_read_until_the_benchmark_settles(
     assert client.get("/api/performance/benchmark").json()["held"] is None
 
 
-# --- the queue drained ---------------------------------------------------------------------------
-
-
 async def test_a_run_pauses_what_is_running_and_starts_it_again_after(
     job_queue: JobQueue,
 ) -> None:
-    """A job that hears the pause stops and is started again after; one that does not is named,
-    and the seconds the run waited are kept."""
     register_handler(
         BENCHMARK, _nothing, name="Benchmarking the computer running Sift", exclusive=True
     )
@@ -1407,8 +1346,6 @@ async def test_a_run_with_nothing_running_waits_for_nothing(
 
     assert drained.asked == [] and drained.said() == [] and recorded.slept == []
 
-
-# --- a first folder's first part, and the full run once nothing waits ----------------------------
 
 WORK = "stand_in_task"
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder suggestions' own rows, plus unscoped reads of the library's shape through the
-kernel."""
 
 from __future__ import annotations
 
@@ -35,8 +33,6 @@ class Claim:
 
 @dataclass(frozen=True, slots=True)
 class NameFiling:
-    """One file's filing from its own name, whole, so a username's take-back can restore it."""
-
     asset_id: str
     source: str
     decided_at: int | None
@@ -61,18 +57,14 @@ def claim_from_row(row: Row) -> Claim:
 
 
 _SITE_NAMES = splice("SELECT s.name FROM sites s WHERE {{STAYS}}", STAYS=staying("'site'", "s.id"))
-#: The Sites a filing must tell.
 _SITE_OF_USERNAME = "SELECT site_id FROM usernames WHERE id = ?"
 _SITE_NAMED = "SELECT id FROM sites WHERE name = ?"
 
-# Every name, since "almost called this" cannot be asked of an index.
 _PEOPLE_NAMES = splice(
     "SELECT p.id, p.name FROM people p WHERE {{STAYS}}", STAYS=staying("'person'", "p.id")
 )
 
 _SIGNATURES = "SELECT folder_id, signature FROM folder_passes"
-#: Every folder a pass read, as `[folder_id, signature]` pairs, in one statement.
-#: `WHERE true` keeps the upsert's ON from reading as a join's.
 _WRITE_SIGNATURES = (
     "INSERT INTO folder_passes (folder_id, signature, scanned_at) "
     "SELECT value ->> 0, value ->> 1, ? FROM json_each(?) WHERE true "
@@ -88,18 +80,15 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
 ON CONFLICT(folder_id, name_key) DO NOTHING
 """
 
-# Pending claims follow the reader's current spelling; answered ones keep theirs.
 _RESPELL_PENDING_CLAIM = """
 UPDATE folder_claims SET proposed = ?
  WHERE folder_id = ? AND name_key = ? AND state = 'pending' AND proposed <> ?
 """
 
-# A claim in any state is not raised again.
 _CLAIMS_FOR_FOLDER = "SELECT * FROM folder_claims WHERE folder_id = ?"
 _CLAIM_BY_ID = "SELECT * FROM folder_claims WHERE id = ?"
 _EVERY_PENDING_CLAIM = "SELECT * FROM folder_claims WHERE state = 'pending'"
 
-# Pending only: an answered claim is somebody's word.
 _RETIRE_CLAIMS = (
     "DELETE FROM folder_claims WHERE state = 'pending' AND id IN (SELECT value FROM json_each(?))"
 )
@@ -113,7 +102,6 @@ _REJECT_NAME = (
 _REJECTED_NAMES = "SELECT name_key FROM claim_rejections"
 _FORGET_REJECTION = "DELETE FROM claim_rejections WHERE name_key = ?"
 
-# Reopening an open claim is nothing, and answers false.
 _REOPEN_CLAIM = (
     "UPDATE folder_claims SET state = 'pending', decided_at = NULL"
     " WHERE id = ? AND state != 'pending'"
@@ -126,7 +114,6 @@ _REMEMBER_FOLDER_PERSON = (
 _PEOPLE_OF_FOLDERS = "SELECT folder_id, person_id FROM folder_people"
 _FORGET_FOLDER_PERSON = "DELETE FROM folder_people WHERE folder_id = ? AND person_id = ?"
 
-# Only for a folder and person still here (see `schema._CREATE_FOLDER_REFUSALS`).
 _REFUSE_FOLDER_PERSON = (
     "INSERT INTO folder_refusals (folder_id, person_id, created_at) SELECT ?, ?, ? "
     "WHERE EXISTS (SELECT 1 FROM people WHERE id = ?) "
@@ -135,11 +122,9 @@ _REFUSE_FOLDER_PERSON = (
 _FOLDER_REFUSALS = "SELECT folder_id, person_id FROM folder_refusals"
 _FORGET_FOLDER_REFUSAL = "DELETE FROM folder_refusals WHERE folder_id = ? AND person_id = ?"
 _FOLDER_PERSON_STANDS = "SELECT 1 FROM folder_people WHERE folder_id = ? AND person_id = ?"
-#: Only rows a folder pass wrote.
 _FILED_BY_A_FOLDER = (
     "SELECT asset_id FROM asset_people WHERE person_id = ? AND source = ? AND asset_id IN (?*)"
 )
-#: Files carrying somebody else and not this person, whoever or whatever put them there.
 _CARRYING_OTHERS = (
     "SELECT DISTINCT o.asset_id AS asset_id FROM asset_people o "
     "WHERE o.person_id <> ? AND o.asset_id IN (?*) "
@@ -152,30 +137,25 @@ _SPELLINGS_OF_PERSON = (
 )
 _PERSON_NAME = "SELECT rtrim(name) AS name FROM people WHERE id = ?"
 
-# Site-answered folders have no `folder_people` row, so this carries them forward.
 _CONFIRMED_SITE_FOLDERS = (
     "SELECT folder_id FROM folder_claims WHERE kind = 'site' AND state = 'confirmed'"
 )
 
 
-#: Username, source word and the decision's files: each keeps the delete to what this pass wrote.
 _UNFILE_FILING = (
     "DELETE FROM asset_usernames WHERE username_id = ? AND source = ? AND asset_id IN (?*)"
 )
 
-#: The filename pass writes two words, and its decisions do not record which.
 _UNFILE_FROM_A_NAME = (
     "DELETE FROM asset_usernames WHERE username_id = ? AND source IN (?, ?) AND asset_id IN (?*)"
 )
 
-#: `DO NOTHING`: a database restored from before an undo can refuse twice.
 _REFUSE_FILENAME = (
     "INSERT INTO filename_refusals (asset_id, created_at) VALUES (?, ?) "
     "ON CONFLICT(asset_id) DO NOTHING"
 )
 _REFUSED_FILENAMES = "SELECT asset_id FROM filename_refusals"
 
-#: Replaced whole each pass.
 _FORGET_WAITING_NUMBERS = "DELETE FROM username_numbers_waiting"
 _REMEMBER_WAITING_NUMBER = (
     "INSERT INTO username_numbers_waiting (site, number, files, seen_at) VALUES (?, ?, ?, ?)"
@@ -183,7 +163,7 @@ _REMEMBER_WAITING_NUMBER = (
 _WAITING_NUMBERS = "SELECT site, number, files FROM username_numbers_waiting ORDER BY files DESC"
 _COUNT_WAITING_NUMBERS = "SELECT COUNT(*) AS total FROM username_numbers_waiting"
 
-#: Older SQLite builds cap a statement at 999 variables.
+# quirk: Older SQLite caps a statement at 999 bound values
 _UNFILE_AT_A_TIME = 500
 
 _FILED_FROM_A_NAME_UNDER = (
@@ -191,7 +171,6 @@ _FILED_FROM_A_NAME_UNDER = (
     "WHERE username_id = ? AND source IN (?, ?) ORDER BY asset_id"
 )
 
-#: `DO NOTHING`: a filing made since is newer and stands.
 _REFILE_FROM_A_NAME = (
     "INSERT INTO asset_usernames (asset_id, username_id, source, decided_at, post_id) "
     "VALUES (?, ?, ?, ?, ?) "
@@ -201,7 +180,6 @@ _REFILE_FROM_A_NAME = (
 _UNREFUSE_FILENAME = "DELETE FROM filename_refusals WHERE asset_id IN (?*)"
 
 
-#: Counted from `asset_people`: faces veto files, so the folder's size is not what was written.
 _FILED_WITHOUT_ASKING = """
 SELECT fp.folder_id AS folder_id, fp.person_id AS person_id
   FROM folder_people fp
@@ -261,7 +239,6 @@ class Store:
     async def sites_of_on(
         self, connection: Connection, *, usernames: Sequence[str] = (), named: Sequence[str] = ()
     ) -> set[str]:
-        """The Sites these Usernames are on and these names are, read inside a write."""
         found: set[str] = set()
         for username_id in usernames:
             for row in await connection.execute_fetchall(_SITE_OF_USERNAME, (username_id,)):
@@ -277,7 +254,6 @@ class Store:
         return [(str(row["id"]), str(row["name"])) for row in rows]
 
     async def people_names_on(self, connection: Connection) -> list[tuple[str, str]]:
-        """The same list on the caller's connection: the write guard is not reentrant."""
         rows = await (await connection.execute(_PEOPLE_NAMES)).fetchall()
         return [(str(row["id"]), str(row["name"])) for row in rows]
 
@@ -288,8 +264,6 @@ class Store:
     async def close_pass(
         self, *, retired: Sequence[str], signatures: Sequence[tuple[str, str]]
     ) -> int:
-        """Take back retired questions and record what was read, in one write of two statements
-        whatever their number; returns how many."""
         now = self._now()
         async with self._db.write() as connection:
             cursor = await connection.execute(_RETIRE_CLAIMS, (json.dumps(list(retired)),))
@@ -311,7 +285,6 @@ class Store:
         is_username: bool,
         evidence: str,
     ) -> int:
-        """File a claim; 0 when this folder already made it, re-spelling a pending one."""
         async with self._db.write() as connection:
             await connection.execute(
                 _RESPELL_PENDING_CLAIM, (proposed, folder_id, name_key, proposed)
@@ -351,7 +324,6 @@ class Store:
         return [claim_from_row(row) for row in rows]
 
     async def settle_on(self, connection: Connection, claim_id: str, state: str) -> bool:
-        """Move a claim off pending; False when it already moved, so two presses settle once."""
         cursor = await connection.execute(_SETTLE_CLAIM, (state, self._now(), claim_id, "pending"))
         return bool(cursor.rowcount)
 
@@ -363,7 +335,6 @@ class Store:
         await connection.execute(_REJECT_NAME, (name_key, self._now()))
 
     async def forget_rejection_on(self, connection: Connection, name_key: str) -> None:
-        """Take back a permanent no, putting a set-aside folder back on offer."""
         await connection.execute(_FORGET_REJECTION, (name_key,))
 
     async def rejected_names(self) -> set[str]:
@@ -381,7 +352,6 @@ class Store:
     async def refuse_folder_person_on(
         self, connection: Connection, *, folder_id: str, person_id: str
     ) -> bool:
-        """Refuse for good the pass filing this folder under this person; False if stood or gone."""
         if await self._tree.said_on(connection, folder_id) is None:
             return False
         cursor = await connection.execute(
@@ -409,7 +379,6 @@ class Store:
         return found
 
     async def carrying_others(self, person_id: str, asset_ids: Sequence[str]) -> set[str]:
-        """Of these files, the ones with somebody else on them and not this person."""
         wanted = list(asset_ids)
         found: set[str] = set()
         for at in range(0, len(wanted), _UNFILE_AT_A_TIME):
@@ -419,7 +388,6 @@ class Store:
         return found
 
     async def spellings_of(self, person_id: str) -> list[str]:
-        """This person's name and aliases."""
         rows = await self._db.fetch_all(_SPELLINGS_OF_PERSON, {"person": person_id})
         return [str(row["name"]) for row in rows]
 
@@ -440,7 +408,6 @@ class Store:
     async def forget_folder_person_on(
         self, connection: Connection, *, folder_id: str, person_id: str
     ) -> bool:
-        """Forget a standing answer, so the next pass does not put back what an undo removed."""
         cursor = await connection.execute(_FORGET_FOLDER_PERSON, (folder_id, person_id))
         return bool(cursor.rowcount)
 
@@ -449,14 +416,12 @@ class Store:
         return {str(row["folder_id"]) for row in rows}
 
     async def filed_without_asking(self) -> list[tuple[str, str]]:
-        """Every folder a pass filed under a person, newest first, as ids only."""
         rows = await self._db.fetch_all(_FILED_WITHOUT_ASKING)
         return [(str(r["folder_id"]), str(r["person_id"])) for r in rows]
 
     async def unfile_on(
         self, connection: Connection, *, username_id: str, source: str, asset_ids: Sequence[str]
     ) -> int:
-        """Remove the filings one decision wrote, in the caller's transaction; returns the count."""
         wanted = list(asset_ids)
         removed = 0
         for at in range(0, len(wanted), _UNFILE_AT_A_TIME):
@@ -474,7 +439,6 @@ class Store:
         sources: tuple[str, str],
         asset_ids: Sequence[str],
     ) -> int:
-        """Remove one filename decision's filings under either of the pass's two words."""
         wanted = list(asset_ids)
         removed = 0
         for at in range(0, len(wanted), _UNFILE_AT_A_TIME):
@@ -501,7 +465,6 @@ class Store:
     async def refile_from_a_name_on(
         self, connection: Connection, username_id: str, filings: Sequence[NameFiling]
     ) -> int:
-        """Write these filings back; rows for files or usernames deleted since are skipped."""
         written = 0
         for one in filings:
             try:
@@ -521,17 +484,14 @@ class Store:
             await connection.execute(statement, bound)
 
     async def refuse_filename_on(self, connection: Connection, asset_ids: Sequence[str]) -> None:
-        """Remember, in the undo's transaction, not to file these files from their names again."""
         now = self._now()
         await connection.executemany(_REFUSE_FILENAME, [(one, now) for one in asset_ids])
 
     async def refused_filenames(self) -> set[str]:
-        """Every file a filename filing was taken back from, read whole."""
         rows = await self._db.fetch_all(_REFUSED_FILENAMES)
         return {str(row["asset_id"]) for row in rows}
 
     async def remember_waiting_numbers(self, waiting: Sequence[tuple[str, str, int]]) -> None:
-        """Replace the username numbers this library cannot name, whole, in one transaction."""
         async with self.write() as connection:
             await connection.execute(_FORGET_WAITING_NUMBERS)
             if waiting:
@@ -557,5 +517,4 @@ class Store:
         return answered
 
     def write(self) -> AbstractAsyncContextManager[Connection]:
-        """The write guard, so the service can span this feature's tables and the stash-box's."""
         return self._db.write()

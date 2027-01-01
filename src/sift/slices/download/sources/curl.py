@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The guarded way a resolver reaches a service API over curl_cffi, as a browser at the TLS layer.
-
-The address is vetted just before, curl is held to the vetted address, and redirects are refused."""
 
 from __future__ import annotations
 
@@ -25,12 +22,10 @@ from sift.slices.download.url_guard import check_url
 _IMPERSONATE = "chrome"
 _DEFAULT_TIMEOUT = 30.0
 
-# Control bodies are kilobytes; past this a service is trying to exhaust memory.
 _MAX_BODY_BYTES = 8 * 1024 * 1024
 
 
 async def _read_body(response: Any) -> str:
-    """A response body as text, streamed and aborted past the ceiling."""
     body = bytearray()
     async for chunk in response.aiter_content():
         body.extend(chunk)
@@ -41,8 +36,6 @@ async def _read_body(response: Any) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Fetched:
-    """A finished request, its body read while the session was still open."""
-
     status_code: int
     headers: dict[str, str]
     text: str
@@ -59,7 +52,6 @@ async def guarded_get(
     time_limit: float = _DEFAULT_TIMEOUT,
     policy: RunPolicy | None = None,
 ) -> Fetched:
-    """Vet `url`, then GET it as an impersonated browser, never following a redirect."""
     held = pinned(url, await asyncio.to_thread(check_url, url, here=proxy is None))
     request_headers = ({"User-Agent": user_agent} if user_agent else {}) | (headers or {})
 
@@ -90,7 +82,6 @@ async def guarded_post(
     time_limit: float = _DEFAULT_TIMEOUT,
     policy: RunPolicy | None = None,
 ) -> Fetched:
-    """Vet `url`, then POST a form to it as an impersonated browser, never following a redirect."""
     held = pinned(url, await asyncio.to_thread(check_url, url, here=proxy is None))
     request_headers = ({"User-Agent": user_agent} if user_agent else {}) | (headers or {})
 
@@ -112,8 +103,6 @@ async def guarded_post(
 
 
 def pinned(url: str, addresses: tuple[str, ...]) -> dict[CurlOpt, Any]:
-    """The option that holds curl to the vetted addresses, so it never looks the name up itself.
-    Empty where nothing was looked up here, or the host is an address already."""
     parts = urlsplit(url)
     host = parts.hostname or ""
     if not addresses or literal_address(host) is not None:
@@ -124,7 +113,6 @@ def pinned(url: str, addresses: tuple[str, ...]) -> dict[CurlOpt, Any]:
 
 
 def budget(ceiling: float, policy: RunPolicy | None) -> float:
-    """How long one ask may take: the service's measured ceiling, raised by a longer timeout."""
     return ceiling if policy is None else max(ceiling, policy.pacing.timeout_seconds)
 
 
@@ -134,7 +122,6 @@ async def _asked_again(
     *,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> Fetched:
-    """One ask, and up to the retries more only when nothing came back; a status is the caller's."""
     asks_left = policy.pacing.retries if policy is not None else 0
     while True:
         try:

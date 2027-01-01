@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recap counted again after a correction, as History says it."""
 
 from __future__ import annotations
 
@@ -10,7 +9,6 @@ from sift.kernel.access.history_ledger import _EVENT_KINDS
 
 pytestmark = pytest.mark.unit
 
-#: A recap on Insights, named by the days it covers as its writer names it.
 RECAP = say.thing("recap", "r1", "September 2026 recap")
 
 

@@ -128,7 +128,6 @@ it.each([
 			expect(now.filter((verb) => verb.disabled).map((verb) => verb.id)).toEqual(greyed);
 			expect(now.filter((verb) => !verb.disabled).map((verb) => verb.id)).toEqual(offered);
 		});
-		// Several files are not asked one by one: each folder answers when the press reaches it.
 		expect(drawn(['f-otter', 'f-heron']).every((verb) => !verb.disabled)).toBe(true);
 	}
 );

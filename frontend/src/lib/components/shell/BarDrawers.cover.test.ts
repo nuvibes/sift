@@ -1,4 +1,3 @@
-/* What the filter bar's panels hold while they close, and what the phone's sheet offers. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pressWithMouse } from '../../../test-setup';
@@ -13,7 +12,6 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import { FILTERS_PANEL, screenBar, type SortChoice } from './screen-bar.svelte';
 
-/** The length of the close, after which what was shown lets go. */
 const CLOSED = 220;
 
 const facets = createRawSnippet(() => ({ render: () => '<p class="facets">the facets</p>' }));
@@ -37,7 +35,6 @@ let resized: ((height?: number) => void) | null = null;
 beforeEach(() => {
 	vi.useFakeTimers();
 	onsort.mockReset();
-	/* jsdom has no pointer capture, and the primitive releases it on the way down. */
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, {
@@ -47,7 +44,6 @@ beforeEach(() => {
 			});
 		}
 	}
-	/* jsdom lays nothing out, so the slot's size is told to whoever watches it. */
 	vi.stubGlobal(
 		'ResizeObserver',
 		class {
@@ -167,7 +163,6 @@ describe('the height of the drawer', () => {
 		resized?.(180);
 		expect(slot().style.minBlockSize, 'it shrank under the pointer').toBe('320px');
 
-		/* A browser that reports no box is measured instead. */
 		height.mockReturnValue(360);
 		resized?.();
 		expect(slot().style.minBlockSize).toBe('360px');

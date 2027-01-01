@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { disambiguate, recentFirst } from './folder-names';
 
-/* The fault this exists for: a library where every creator's folder holds an "Images", so the
-   Add panel's chooser would list nine rows all reading the same word. */
-
 describe('disambiguate', () => {
 	it('leaves a name nobody else has bare', () => {
 		const said = disambiguate([
@@ -20,7 +17,6 @@ describe('disambiguate', () => {
 			{ value: '3', label: 'Images', path: 'Kestrel/Images' }
 		]);
 		expect(said.map((one) => one.detail)).toEqual(['2025', '2024', 'Kestrel']);
-		// The label itself never changes: it is what somebody is looking for.
 		expect(said.every((one) => one.label === 'Images')).toBe(true);
 	});
 
@@ -29,7 +25,6 @@ describe('disambiguate', () => {
 			{ value: '1', label: 'Images', path: 'Juniper/2025/Images' },
 			{ value: '2', label: 'Images', path: 'Kestrel/2025/Images' }
 		]);
-		// "2025" is claimed by both, so each falls back to the segment above it.
 		expect(said.map((one) => one.detail)).toEqual(['Juniper/2025', 'Kestrel/2025']);
 	});
 
@@ -65,7 +60,6 @@ describe('disambiguate', () => {
 	});
 });
 
-/* The other half of a folder chooser: what it lists FIRST. */
 describe('recentFirst', () => {
 	const FOLDERS = [
 		{ value: 'c', label: 'Kestrel' },
@@ -88,17 +82,12 @@ describe('recentFirst', () => {
 	});
 
 	it('shows no more than it was told to, and the rest fall back into the alphabet', () => {
-		// A longer run of them starts to BE the list, in an order nobody can predict, above an
-		// alphabetical one they could, so the row somebody wants is in the middle of a different
-		// middle.
 		const listed = recentFirst(FOLDERS, ['a', 'c', 'b'], 1);
 
 		expect(listed.map((one) => one.label)).toEqual(['Juniper', 'Alder', 'Kestrel']);
 	});
 
 	it('skips a remembered id this list does not hold', () => {
-		// A folder can be removed from the library, or handed back read-only, long after somebody
-		// downloaded into it.
 		const listed = recentFirst(FOLDERS, ['gone', 'b'], 5);
 
 		expect(listed.map((one) => one.label)).toEqual(['Alder', 'Juniper', 'Kestrel']);

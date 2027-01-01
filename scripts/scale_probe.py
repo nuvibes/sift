@@ -35,12 +35,8 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.testing.fixture_library import FixtureLibrary, files_under, fixture_library, questions
 
-#: What one of a person's files costs the page that lists them (see the budget below).
 PER_MEMBER_MS = 0.012
 
-#: What one copy under a folder costs the share that reaches it (see the budget below): its
-#: verdict, its row and what its counts hold. A large share's counts follow its press, folded
-#: after it, so they are not in this price.
 PER_SHARED_FILE_MS = 0.06
 
 BUDGETS = {
@@ -50,21 +46,14 @@ BUDGETS = {
     "admin count, un-narrowed": 5.0,
     "guest page": 25.0,
     "point check (thumbnail)": 2.0,
-    # Bounded by the person's files, never by the library: the page walks their membership rows
-    # and sorts what it finds, which is the only walk whose cost does not depend on where in the
-    # order their files happen to sit. So this one is a per-member price, on top of the number here.
     "one person's files": 10.0,
     "people wall": 400.0,
     "tags wall": 400.0,
     "hide one file (trigger)": 20.0,
     "tag one file (trigger)": 20.0,
-    # Bounded by the copies under the folder, never by the library: every pair the share reaches
-    # is re-decided and its rows written, the cost of an answer that is stored. A per-copy price
-    # too, with the write lock held for the whole of it.
     "share a folder (trigger)": 200.0,
 }
 
-#: The questions priced per member, and what one member costs.
 PER_MEMBER = {
     "one person's files": PER_MEMBER_MS,
     "share a folder (trigger)": PER_SHARED_FILE_MS,
@@ -72,7 +61,6 @@ PER_MEMBER = {
 
 
 async def timed_read(read: Callable[[], Awaitable[object]], *, runs: int = 5) -> float:
-    """The best of `runs` goes at one read, in milliseconds."""
     best = float("inf")
     for _ in range(runs):
         started = time.perf_counter()
@@ -81,13 +69,10 @@ async def timed_read(read: Callable[[], Awaitable[object]], *, runs: int = 5) ->
     return best * 1000
 
 
-#: How long the build's own writes may take to reach the disk before the questions are asked.
 SETTLE_SECONDS = 120.0
 
 
 async def settle(database: Database, path: Path) -> None:
-    """Fold the log back and wait until the file stops moving: a question asked while the build's
-    gigabytes are still being written times the disk, not the question."""
     await database.fold_the_log_back()
     files = [path, path.with_name(path.name + "-wal")]
     sizes: list[int] = []
@@ -102,8 +87,6 @@ async def settle(database: Database, path: Path) -> None:
 
 @contextmanager
 def rolled_back(database: Database) -> Iterator[None]:
-    """Every write in the block rolled back where it would commit, so a write is timed three times
-    on the library as built."""
     writer: Any = database._require_writer()
     writer.commit = writer.rollback
     try:
@@ -113,8 +96,6 @@ def rolled_back(database: Database) -> Iterator[None]:
 
 
 async def measure(database: Database, access: Repository, lib: FixtureLibrary) -> dict[str, float]:
-    """Each question in milliseconds, after the build has settled: a read the best of five, a write
-    the best of three, each rolled back."""
     await settle(database, lib.path)
     asked = await questions(database, access, lib)
     found: dict[str, float] = {}

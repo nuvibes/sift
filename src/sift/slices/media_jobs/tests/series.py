@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Play a recorded day of a library's work through the ledger and Activity's rows: every job's
-start and end as the log had them, each family's counts as the screen read them once a minute,
-and the process's restarts. Nothing finished in it, so each time said is scored against the
-finish the real work after it points to."""
 
 from __future__ import annotations
 
@@ -24,23 +20,17 @@ from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import DATA, FAMILIES, TICK, WALKS, Clock, _nothing, _Pool
 
-#: Each family's types, the busiest first: where its queued jobs are counted.
 TYPES = {
     family: [one for one, whose in FAMILIES.items() if whose.value == family and one not in WALKS]
     for family in ("scan", "generate", "fingerprint", "identify", "semantic")
 }
 HOUR = 3600.0
-#: A job: when it was claimed and ended, its type, its seconds, whether it was done, and the media
-#: kind of its file (a recording that names none: a picture).
 Job = tuple[float, float, str, float, bool, str]
-#: The pool's workers where a recording does not say.
 WORKERS = 23
 
 
 @dataclass(frozen=True, slots=True)
 class Row:
-    """One family as the screen read it: its queue, what is left, and what the row said."""
-
     outstanding: int
     waiting: int
     running: int
@@ -53,23 +43,17 @@ class Row:
 @dataclass
 class Day:
     starts: list[float]
-    #: By end.
     jobs: list[Job]
     rows: dict[float, dict[str, Row]] = field(default_factory=dict)
-    #: At each read, each type's files left and done, and its total.
     kinds: dict[float, dict[str, tuple[int, int, int]]] = field(default_factory=dict)
-    #: At each read, each type's files left by media kind, where the recording counted them.
     media: dict[float, dict[str, dict[str, float]]] = field(default_factory=dict)
     workers: int = WORKERS
-    #: Stretches another pass had work due, whose jobs the recording does not hold: from, to, type.
     beside: list[tuple[float, float, str]] = field(default_factory=list)
 
     def ends(self, job_type: str) -> list[float]:
         return [end for _at, end, one, _took, ok, _kind in self.jobs if one == job_type and ok]
 
     def left(self, at: float, family: str) -> dict[str, int]:
-        """Each of the family's types' files left, its count grown in proportion to the family's
-        own (which held the walk's files not yet read)."""
         row, kinds = self.rows[at].get(family), self.kinds.get(at, {})
         mine = {one: kinds[one][0] for one in TYPES[family] if one in kinds}
         if row is None:
@@ -136,9 +120,6 @@ class Said:
 
 
 def _work(day: Day, at: float) -> tuple[dict[str, KindOfWork], dict[str, dict[str, int]]]:
-    """Each type's work as the page counted it, its files left grown in proportion to the
-    family's own count (which held the walk's files not yet read); the family's queue on its
-    busiest type."""
     rows, kinds = day.rows[at], day.kinds.get(at, {})
     work: dict[str, KindOfWork] = {}
     states: dict[str, dict[str, int]] = {}
@@ -159,7 +140,6 @@ def _work(day: Day, at: float) -> tuple[dict[str, KindOfWork], dict[str, dict[st
 
 
 def _events(day: Day) -> Iterator[tuple[float, str, Job | None]]:
-    """Restarts, claims, ends and reads, in order; a tick every `TICK` seconds."""
     events: list[tuple[float, int, str, Job | None]] = []
     events += [(at, 0, "start", None) for at in day.starts[1:]]
     events += [(job[0], 1, "claim", job) for job in day.jobs]
@@ -175,7 +155,6 @@ def _events(day: Day) -> Iterator[tuple[float, str, Job | None]]:
 
 
 async def play(day: Day, database: Database) -> list[Said]:
-    """The day through the ledger and `_families`, a fresh ledger and steadying at each restart."""
     for job_type, family in FAMILIES.items():
         register_handler(job_type, _nothing, name=job_type, family=family)
     clock = Clock()
@@ -188,7 +167,6 @@ async def play(day: Day, database: Database) -> list[Said]:
     )
     kept = [one["time"] for one in timed]
     steady = pooled._STEADY
-    # What an earlier play in this process left would move this one's figures.
     pooled.LAST_RAN.clear()
     pooled.FIRST_PRICED.clear()
     pooled.POOL_HELD[0] = False
@@ -217,7 +195,6 @@ async def play(day: Day, database: Database) -> list[Said]:
                 rows = day.rows[latest]
                 unfinished = {TYPES[f][0]: row.outstanding for f, row in rows.items()}
                 unfinished |= {one: 1 for since, to, one in day.beside if since <= at < to}
-                # Settings that never move: with none at all, every tick would price every run again.
                 await book.settle(unfinished, settings={"workers": day.workers})
             elif what == "read":
                 latest = at
@@ -230,7 +207,6 @@ async def play(day: Day, database: Database) -> list[Said]:
 
 
 async def _fresh(database: Database) -> ledger_module.Ledger:
-    """What a start of the process holds: the database's runs, and nothing in memory."""
     pooled._STEADY = time_left.Steady()
     book = ledger_module.Ledger(database, families_of=FAMILIES)
     await book.start()
@@ -269,7 +245,6 @@ async def _page(day: Day, at: float, book: ledger_module.Ledger) -> list[Said]:
 
 
 def recorded(day: Day) -> list[Said]:
-    """What the screen itself said at each read."""
     return [
         Said(at, family, row.quick, row.slow, False, None, row.waiting)
         for at, rows in sorted(day.rows.items())
@@ -278,9 +253,6 @@ def recorded(day: Day) -> list[Said]:
 
 
 def _projected(day: Day, ends: dict[str, list[float]], said: Said, over: float) -> float | None:
-    """When the work points to finishing from `said.at`: each type's files left at the pace the
-    next `over` seconds really went, the family done with its last type, a pass after the read no
-    sooner than the read; None where a type with files left finished none."""
 
     def at_pace(family: str) -> float | None:
         finish = 0.0
@@ -301,9 +273,6 @@ def _projected(day: Day, ends: dict[str, list[float]], said: Said, over: float) 
 
 
 def scored(day: Day, said: list[Said], over: float | None) -> dict[str, dict[str, float | None]]:
-    """Per family: reads with a time, and of those how often the finish the next `over` seconds
-    point to (None: to the end of the day) fell inside the window (a floor: above its time), its
-    width (slow end over quick end), and how far its quick end's finish moved an hour."""
     ends = {one: day.ends(one) for types in TYPES.values() for one in types}
     last = max(end for _at, end, _type, _took, _ok, _kind in day.jobs)
     out: dict[str, dict[str, float | None]] = {}

@@ -20,8 +20,6 @@
 </script>
 
 <script lang="ts">
-	/* Move folder, for a folder inside a library folder: it becomes a library folder of its
-	   own at the new location, its files moved there by a task. Nothing else about it changes. */
 	import { Button, Field, Problem, Hint } from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import MoreAbout from '$lib/components/common/MoreAbout.svelte';
@@ -33,9 +31,7 @@
 
 	interface Props {
 		open?: boolean;
-		/** The folder that moves. */
 		folder: { id: string; name: string } | null;
-		/** Told once the task is queued. */
 		onstarted?: () => void;
 	}
 
@@ -123,7 +119,6 @@
 	{/snippet}
 </Modal>
 
-<!-- An empty folder outside every library folder is usually elsewhere, so the drives come first. -->
 <FolderSheet
 	bind:this={sheet}
 	bind:open={choosing}
@@ -147,7 +142,6 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
-	/* The place, as long as it is, cut rather than widening the sheet. */
 	.chosen {
 		flex: 1;
 		min-inline-size: 0;

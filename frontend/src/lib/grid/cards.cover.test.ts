@@ -1,5 +1,3 @@
-/* A page whose remainder moved while it was asked for, the pager's presses, and a wall whose read
- * failed. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageAsk } from './anchor';
 import { CardPaging, fillHeld, type HeldWall, type Page } from './cards.svelte';
@@ -10,7 +8,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** A wall of 100 by 100 cards in a scrolling box of this size, measured once. */
 function measured(paging: CardPaging, width: number, height: number): void {
 	const box = document.body.appendChild(document.createElement('div'));
 	box.style.overflowY = 'auto';

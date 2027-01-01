@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Studio's address in a watermark: filed under the Studio's own name, the address kept as its
-alias, and only ever the whole address."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import sift.slices.download.schema
-import sift.slices.workbench.schema  # noqa: F401 (registers the ledger a username is written to)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.sites import host_key
 from sift.kernel.audience import Audience
 from sift.kernel.db import Database
@@ -78,7 +76,6 @@ async def test_each_studio_address_files_under_its_name_with_the_address_as_alia
         assert await _aliases(database, studio) == [host]
         assert await _kept(database, AN_ASSET) == (host, signatures.STUDIO, studio)
 
-        # Read again on another file: one Studio, one alias.
         await _settle(service, ANOTHER, [f"https://{host}/scenes"])
         assert [row["name"] for row in await database.fetch_all("SELECT name FROM sites")] == [
             studio
@@ -110,7 +107,6 @@ def test_a_studio_is_keyed_as_a_download_from_its_address_is(host: str, studio: 
     ],
 )
 async def test_an_address_not_whole_in_the_table_files_nothing(tmp_path: Path, line: str) -> None:
-    """A longer host, another ending or a near miss is another address, and no Studio."""
     assert signatures.mark_in(line) is None
     database = await _library(tmp_path)
     try:
@@ -135,7 +131,6 @@ def test_the_two_site_entries_read_as_they_did() -> None:
             username,
             True,
         )
-    # A Site's address beside a Studio's on one frame: the Site's, with its username, wins.
     both = signatures.best_mark(["blacked.com", "onlyfans.com/someone"])
     assert both is not None and both.site == "OnlyFans"
 
@@ -143,8 +138,6 @@ def test_the_two_site_entries_read_as_they_did() -> None:
 async def test_a_studio_filing_taken_back_tells_whoever_the_studio_is_shared_with(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A Studio a reading made is a Site like any other to a guest: shared with one, its Undo tells
-    that guest, as a Site's does."""
     database = await _library(tmp_path)
     try:
         service = _service(database, Receipts())

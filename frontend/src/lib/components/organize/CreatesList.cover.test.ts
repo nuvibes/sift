@@ -1,5 +1,3 @@
-/* The rows an answer would have to invent: nothing ticked to begin with, and each taken or left
- * alone, a kind at a time, or all together. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

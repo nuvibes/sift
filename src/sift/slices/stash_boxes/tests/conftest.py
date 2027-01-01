@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The fixtures the stash-box tests share: the running application, and the service and jobs."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's table registers itself)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -50,8 +49,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 
 @pytest.fixture
 def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The hosts the running application looked up: each is found nowhere, on this machine alone.
-    A press queues a job, and the application may carry it out before its test has ended."""
     asked: list[str] = []
 
     async def found_nowhere(_loop: object, host: str, port: int, **_: object) -> list[object]:
@@ -76,13 +73,6 @@ async def service(temp_db: Database) -> StashBoxService:
 
 @pytest.fixture
 def handlers(clean_handlers: None) -> None:
-    """Claim the two types, so the queue will take a job of either.
-
-    The handlers registered here are never the ones called: every test drives `scan` or `sweep`
-    itself with the stand-ins it needs. What registering buys is a queue that accepts the job at
-    all, and a job the queue really claimed: progress, notes and fan-out are all writes fenced on
-    that claim, and for a job the queue never heard of every one of them does nothing.
-    """
     register_handler(STASH_SCAN, _never_called, name="Asking a stash-box")
     register_handler(STASH_SWEEP, _never_called, name="Scanning the library")
     register_handler(STASH_ENRICH, _never_called, name="Asking about a batch")
@@ -93,12 +83,6 @@ def handlers(clean_handlers: None) -> None:
 def context_for(
     job_queue: JobQueue, content_store: object, library_store: object, handlers: None
 ) -> Callable[..., Awaitable[JobContext]]:
-    """A handler's context, for a job that is really queued and really claimed.
-
-    A hand-built job would be simpler and would quietly ruin every test using it: progress, notes
-    and fan-out are all writes fenced on the claim, and for a job the queue never heard of every one
-    of them does nothing at all.
-    """
 
     async def build(
         job_type: str, payload: dict[str, object], *, key: bytes | None = A_KEY

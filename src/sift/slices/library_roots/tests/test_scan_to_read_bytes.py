@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A walk keeps the bytes of the files it has still to read: whatever it writes, they are the sizes
-of those files summed afresh, so a read from a share is priced by what is left of it."""
 
 from __future__ import annotations
 
@@ -33,7 +31,6 @@ pytestmark = pytest.mark.usefixtures("handlers")
 
 @pytest.fixture
 def small_plan(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A plan checkpointed every three files, read one at a time in the walk's order."""
     monkeypatch.setattr(scan_pass, "PLAN_FROM", 1)
     monkeypatch.setattr(scan_pass, "PLAN_WRITE_BATCH", 3)
     monkeypatch.setattr(queue_plans, "PLAN_WRITE_BATCH", 2)
@@ -53,8 +50,6 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
     small_plan: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Listed, read, a file removed and a folder removed under the walk, then a restart: at each
-    write, the bytes kept against the sizes of the files decided for reading and not yet read."""
     written: list[tuple[int, int]] = []
     finished: set[str] = set()
     real_write = scan_pass._ScanPass.write_unread
@@ -82,7 +77,6 @@ async def test_the_bytes_left_are_summed_afresh_after_every_write(
     inner = [vars(scan_pass)["_take_in"]]
 
     async def removing(context: Any, item: Any, **options: Any) -> set[str]:
-        # The first file taken in: a later file and a folder go before the walk reaches them.
         if (root_path / "deep").exists():
             (root_path / names[-1]).unlink()
             shutil.rmtree(root_path / "deep")

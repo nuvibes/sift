@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a person's height is read on a new install."""
 
 from __future__ import annotations
 

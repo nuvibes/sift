@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""On Windows a folder is listed by the large-fetch call, and the walk learns exactly what
-`os.scandir` would have told it: the same files with the same sizes and times, the same folders,
-no junction followed, and a folder that will not list refused with the same error."""
 
 from __future__ import annotations
 
@@ -76,7 +73,7 @@ def test_a_folder_that_fails_part_way_through_its_listing_is_refused(
 
         @staticmethod
         def FindNextFileW(handle: object, data: object) -> int:
-            ctypes.set_last_error(59)  # an unexpected network error
+            ctypes.set_last_error(59)
             return 0
 
     monkeypatch.setattr(walking_windows, "_calls", lambda: _FailsAfterTheFirst)

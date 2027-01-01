@@ -1,11 +1,3 @@
-/* The scene the tests of `main.ts` set: a double of every module `main` composes, the state those
- * doubles close over, and the boot that imports `main` fresh against them.
- *
- * The state is kept on `globalThis` because every fresh import of `main` (after `vi.resetModules`)
- * imports this module fresh as well, and each copy has to read and write the same objects. A test
- * file names each double in its own `vi.mock`, which only a test file can do.
- */
-
 import { vi } from 'vitest';
 
 import type { LibraryCheck } from '../src/backend';
@@ -15,8 +7,6 @@ import type { ShellHooks } from '../src/verbs';
 
 type Original = <T>() => Promise<T>;
 
-/** Every hook `main` hands the verbs, as present: `main` wires all of them, and a test that found
- *  one missing would fail at the call, by name. */
 type Wired = { [K in keyof ShellHooks]-?: NonNullable<ShellHooks[K]> };
 
 const makeScene = () => ({
@@ -39,7 +29,6 @@ const makeScene = () => ({
 	}[],
 	note: null as DataLocations | null,
 	opening: null as DataLocations | null,
-	/* What Node's fetch was asked, and what it answers next. */
 	fetched: [] as string[],
 	answers: [] as Response[],
 	notesTaken: [] as string[],
@@ -203,7 +192,6 @@ export const doubles = {
 		const real = await importOriginal<typeof import('../src/shelllink')>();
 		return {
 			...real,
-			/* The acts `main` hands the link, kept so a test can ask them as the backend would. */
 			openShellLink: async (acts: import('../src/shelllink').ShellActs) => {
 				scene.link = acts;
 				return { url: 'http://127.0.0.1:1', token: 't', close: async () => {} };
@@ -214,7 +202,6 @@ export const doubles = {
 		const real = await importOriginal<typeof import('../src/machine')>();
 		return { ...real, machineName: () => 'STUDY-PC' };
 	},
-	/* Windows is never asked from a test: the doubles record the port and the scope they were handed. */
 	firewall: async (importOriginal: Original) => {
 		const real = await importOriginal<typeof import('../src/firewall')>();
 		return {
@@ -300,7 +287,6 @@ export const doubles = {
 			stop: (code: number) => void
 		) => {
 			if (!scene.smoke) return false;
-			/* An empty line, so the run's own output is not written into the test's. */
 			write('');
 			stop(0);
 			return scene.smoke;
@@ -365,20 +351,15 @@ export const OTHER: DataLocations = {
 
 export type Stub = typeof import('./electron-stub');
 
-/** A fresh `main`, started against `settings`. Answers the stub instance `main` itself holds. */
 export async function boot(
 	settings: Partial<DesktopSettings> = {},
 	before: (electron: Stub) => void = () => {}
 ): Promise<Stub> {
 	vi.resetModules();
-	/* Imported AFTER the reset, so it is the same fresh instance `main` is about to import through
-	   the alias, and the stub's lists are what the test reads back. */
 	const electron = await import('./electron-stub');
 	const { fresh } = await import('../src/settings');
 	electron.resetElectronStub();
 	scene.settings = { ...fresh(), ...settings };
-	/* Node's own fetch, which the door sends with, answered from the scene: a test never reaches a
-     real port, and the one Sift listens on least of all. */
 	vi.stubGlobal('fetch', async (url: string | URL) => {
 		scene.fetched.push(String(url));
 		const next = scene.answers.shift();
@@ -391,7 +372,6 @@ export async function boot(
 	return electron;
 }
 
-/** Let every promise `main` started run to the end. */
 export async function settle(): Promise<void> {
 	for (let turn = 0; turn < 30; turn += 1) await new Promise((done) => setImmediate(done));
 }
@@ -408,12 +388,10 @@ export function lastSaved(): DesktopSettings {
 	return saved;
 }
 
-/** A /health answer from a Sift: the mark on it is what makes it one. */
 export function aSift(electron: Stub, status = 200) {
 	return electron.reply({ status: 'ok' }, { status, headers: { 'x-sift': '1' } });
 }
 
-/** Every double back at its starting state, before each test. */
 export function resetScene(): void {
 	scene.saved = [];
 	scene.smoke = false;

@@ -1,11 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads and renames this install's real swap devices. */
-	/*
-	 * The Swaps page's devices you've swapped with: each device a swap met once both
-	 * people said the code matches, by the name given it here, with how often and when. A name is
-	 * this admin's own text and nothing the other device said. Rename and Forget wait behind the
-	 * three dots, as the device id's reset does; forgetting leaves History as it was.
-	 */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -43,9 +37,7 @@
 	let newName = $state('');
 	let forgetting = $state<SwapPartner | null>(null);
 	let confirming = $state(false);
-	/* Kept past the press, so the title holds its name while the dialog closes. */
 	let forgetName = $state('');
-	/* Read with the list: when each was last met, said against it. */
 	let now = $state(Math.floor(Date.now() / 1000));
 	let busy = $state(false);
 
@@ -98,7 +90,6 @@
 	const called = (partner: SwapPartner) =>
 		deviceWords(partner.name, partner.device) ?? partner.device;
 	const said = (at: number) => sayWhen(at, now);
-	/* The last met first, a few, then more by a press. */
 	const listed = new FirstFew(() => partners?.length ?? 0);
 </script>
 

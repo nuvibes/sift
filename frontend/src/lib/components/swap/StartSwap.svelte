@@ -4,11 +4,6 @@
 	import { thinChoice } from '$lib/people/thin-fingerprints';
 	import type { KnownPerson } from '$lib/people/faces.svelte';
 
-	/** A known person with the two marks the roster carries beside her picture. */
-
-	/** The facial fingerprints sheet's rows: people with a page and faces of their own, each drawn
-	 *  by their picture, refused by the same two marks as on the people sheet, and marked with
-	 *  their page's band where they have under twenty confirmed faces. */
 	export function fingerprintChoices(known: readonly KnownPerson[]) {
 		return known
 			.filter((one) => one.id && one.faces > 0)
@@ -17,40 +12,7 @@
 </script>
 
 <script lang="ts">
-	/* NOT ON THE GALLERY: its Start restarts a real tunnel with a listener and hands out a real token. The gallery draws the steps a session hands over instead (`a-swap-step-by-step`). */
-	/*
-	 * Start a swap: what to offer, whether stash-box ids go with it, and which tunnel it goes through.
-	 *
-	 * ## What can be offered, and through which pickers
-	 *
-	 * People, Sites, tags, collections and Photo Sets, chosen through the same sheet the "Add to"
-	 * verbs use, and at most one saved filter from the filters kept on the Files wall. And facial
-	 * fingerprints: the people this Sift can recognize, offered with no files, chosen from the same
-	 * list Settings > Faces shows. It is the one kind that is not a way of choosing files. What leaves is
-	 * decided by the host's own scoped read of those things when the codes match (nothing in the
-	 * vault, nothing kept local) so this screen names things and never lists files.
-	 *
-	 * A person, a Site or a tag that will not go (kept local, or kept out of swaps) is in the sheet,
-	 * so nobody wonders where they went, wearing the refused state with the reason on its row, and
-	 * a press on it ticks nothing (`refusedChoice`): the rule swap mode's walls hold for the same
-	 * thing on a card. The facial fingerprints sheet reads Settings > Faces' list, which carries the
-	 * same two marks as the person's People row, so somebody whose fingerprints will not go is
-	 * drawn refused there too.
-	 *
-	 * ## The tunnel and Start
-	 *
-	 * `SwapLaunch`, the same as swap mode's drawer: how a swap goes out is one question whichever
-	 * way its contents were chosen.
-	 *
-	 * ## Exchange, and the guest's own offer
-	 *
-	 * Start offers three ways: Send, what is chosen here; Receive, nothing chosen here, only what
-	 * they offer, taken into a folder; Exchange, both. `both` opens it on Exchange. Under Receive and
-	 * Exchange `SwapLaunch` asks where what comes back lands. With `pickOnly`, the pickers alone: the guest of an exchange
-	 * says what it sends them with the same pickers, on its code step, and its They match sends it
-	 * (`chosen` and `shareBoxes` are bound out; there is no Start). `initial` is what it picked in
-	 * swap mode before it pasted the token, which the pickers start from.
-	 */
+	/* NOT ON THE GALLERY: its Start restarts a real tunnel with a listener and hands out a real token. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount, untrack } from 'svelte';
 	import {
@@ -86,17 +48,12 @@
 
 	interface Props {
 		onstarted?: (started: SwapStarted) => void;
-		/** Exchange: they offer too, and what comes back lands in a folder chosen here. */
 		both?: boolean;
-		/** The pickers alone, for the guest's own offer: what is chosen is bound out. */
 		pickOnly?: boolean;
-		/** With `pickOnly`: they only receive, so this side only sends. */
 		sendsOnly?: boolean;
 		chosen?: Chosen[];
 		shareBoxes?: boolean;
-		/** What the pickers start with: picks made in swap mode before the token was pasted. */
 		initial?: readonly { kind: Exclude<Chosen['kind'], 'filter'>; id: string; name: string }[];
-		/** Swap again, where it could not start at once: the device, and the last swap's way. */
 		again?: SwapAgain | null;
 	}
 
@@ -115,12 +72,9 @@
 
 	interface Picker {
 		kind: EntityKind;
-		/** The button that opens the sheet. */
 		label: string;
-		/** What it chooses, as a phone's row reads. */
 		name: string;
 		title: string;
-		/** What the sheet says under its title: what offering these sends. */
 		subject: string;
 		placeholder: string;
 		icon: IconName;
@@ -130,7 +84,6 @@
 	const FILES_SUBJECT =
 		'The other person sees the files in what you choose after you both confirm the code. Hidden files are never included.';
 
-	/** The category's own line, under the pickers: what it offers, and what it does not. */
 	const FINGERPRINTS_LINE =
 		"Send facial fingerprints so the other person's Sift can recognize the same People. This doesn't include any files.";
 
@@ -199,14 +152,10 @@
 				"The other person can receive the facial fingerprints of the People you choose after you both confirm the code. This doesn't include any of their files.",
 			placeholder: "Person's name",
 			icon: 'face',
-			// Only people with a page of their own: a name a file is holding for has nothing here yet.
-			// Each drawn by the picture the rest of the app draws them by, as the people picker above
-			// draws them (`personRow`), rather than as a bare name, and refused by the same marks.
 			ask: async (typed) => fingerprintChoices((await knownPeople(typed)).items)
 		}
 	];
 
-	/** What Start starts. */
 	const WAYS: readonly { value: SwapWay; name: string; note: string }[] = [
 		{
 			value: 'send',
@@ -223,19 +172,15 @@
 	let way = $state<SwapWay>(untrack(() => again?.way ?? (both ? 'exchange' : 'send')));
 	const noun = $derived(way === 'exchange' ? 'exchange' : 'Swap');
 
-	/** What is offered so far, each with the name it was picked by: from the picks made in swap
-	 *  mode before, where there were any, once. */
 	let picked = $state<{ kind: EntityKind; id: string; name: string }[]>(
 		untrack(() => initial.map(({ kind, id, name }) => ({ kind, id, name })))
 	);
 	let filterId = $state('');
 	let problem = $state<string | null>(null);
 
-	/** The sheet that is open, and what it offers. */
 	let picking = $state<Picker | null>(null);
 	let sheetOpen = $state(false);
 	let choices = $state<PickChoice[]>([]);
-	/** Which opening an answer belongs to, so a slow one cannot fill the next sheet. */
 	let opening = 0;
 
 	async function open(picker: Picker): Promise<void> {
@@ -282,7 +227,6 @@
 		...picked.map((one) => ({ kind: one.kind, id: one.id })),
 		...(filterId ? [{ kind: 'filter' as const, id: filterId }] : [])
 	]);
-	/* Bound out for the guest's offer, which its They match sends. */
 	$effect(() => {
 		chosen = picks;
 	});
@@ -397,7 +341,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The Filter sheet's rows: what is chosen, and its values at the end of the line. */
 	.rows {
 		margin: 0;
 		padding: 0;

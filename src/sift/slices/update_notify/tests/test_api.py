@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The two endpoints over HTTP against a real application: who is refused and what a screen
-receives. Nothing reaches a network."""
 
 from __future__ import annotations
 
@@ -53,7 +51,6 @@ def sign_in(client: TestClient, role: str) -> str:
 
 
 def publish(client: TestClient, release: Release | None) -> None:
-    """Set what the last run of the check found; the route never fetches itself."""
 
     async def feed() -> Release | None:
         return release
@@ -64,8 +61,6 @@ def publish(client: TestClient, release: Release | None) -> None:
 
 
 def test_the_check_surfaces_the_release_notes_and_its_page(client: TestClient) -> None:
-    """What the Updates screen draws: the version, the notes, and the release's own page.
-    There is no command to paste: installing is the desktop application's, on a press."""
     sign_in(client, "admin")
     page = "https://releases.example/sift/tag/v99.0.0"
     publish(client, Release(version=NEWER, notes=NOTES, page=page))
@@ -80,8 +75,6 @@ def test_the_check_surfaces_the_release_notes_and_its_page(client: TestClient) -
 
 
 def test_with_no_network_the_check_answers_and_nothing_is_blocked(client: TestClient) -> None:
-    """Offline is the ordinary case, not the error case. Sift is usable with no outbound network at
-    all, so a check that cannot happen must produce an answer, not a failure."""
     sign_in(client, "admin")
     publish(client, None)
 
@@ -93,14 +86,11 @@ def test_with_no_network_the_check_answers_and_nothing_is_blocked(client: TestCl
     assert body["latest_version"] is None
     assert body["notes"] == ""
 
-    # And the rest of the application is untouched by it.
     assert client.get("/health").status_code == 200
     assert client.get("/api/settings").status_code == 200
 
 
 def test_repeated_checks_do_not_repeat_the_request(client: TestClient) -> None:
-    """A screen that polls must not turn into a request against a public endpoint at all: the
-    route reads what the task last found, and only the task fetches."""
     sign_in(client, "admin")
     calls = []
 
@@ -118,7 +108,6 @@ def test_repeated_checks_do_not_repeat_the_request(client: TestClient) -> None:
 
 
 def test_a_guest_may_not_check(client: TestClient) -> None:
-    """Reading is admin-only because it is what makes the server open an outbound connection."""
     sign_in(client, "guest")
 
     assert client.get("/api/update/check").status_code == 403
@@ -136,7 +125,6 @@ def test_dismissing_hides_the_notice_for_that_version_only(client: TestClient) -
 
     body = client.get("/api/update/check").json()
     assert body["dismissed"] is True
-    # Dismissed is not gone: the Updates section still says what is available.
     assert body["update_available"] is True
     assert body["latest_version"] == NEWER
 
@@ -158,38 +146,27 @@ def test_dismissing_needs_a_version(client: TestClient) -> None:
 
 
 def test_the_running_version_is_readable_by_any_account(client: TestClient) -> None:
-    """Any account may read the running version; it makes no outbound request."""
     sign_in(client, "guest")
 
     answer = client.get("/api/update/version")
 
     assert answer.status_code == 200
-    # A string either way. An install reports its version; a source tree with nothing installed
-    # reports the empty string rather than failing, because About has to draw something.
     assert isinstance(answer.json()["version"], str)
 
 
 def test_a_stranger_is_not_told_which_version_is_running(client: TestClient) -> None:
-    """A stranger is not told the running version, which names the flaws published against it."""
     assert client.get("/api/update/version").status_code == 401
 
 
 def test_there_is_no_route_that_applies_an_update(client: TestClient) -> None:
-    """No route applies, installs or upgrades anything: the backend only says what is out."""
     paths = client.app.openapi()["paths"]  # type: ignore[attr-defined]
     update_paths = {path for path in paths if path.startswith("/api/update")}
 
-    # `version` reads the installed package and does nothing else, so it is listed as safe.
     assert update_paths == {"/api/update/check", "/api/update/dismiss", "/api/update/version"}
 
-    # Across the whole API, not only under /update: an apply button added elsewhere would be the
-    # same mistake wearing a different address.
     for forbidden in ("upgrade", "self-update", "selfupdate", "reboot"):
         assert not any(forbidden in path for path in paths), forbidden
 
-    # One named exception: restarting the backend fetches, unpacks and runs nothing (it exists for
-    # the graphics card's second build of a loaded library). Its one argument is the computer's
-    # name, a bounded label, so it cannot be steered into acting.
     restarts = {path for path in paths if "restart" in path}
     assert restarts == {"/api/performance/restart"}, restarts
 

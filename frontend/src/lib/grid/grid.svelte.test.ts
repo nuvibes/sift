@@ -1,16 +1,8 @@
-/* Where the tile size is kept, and what is refused on the way back in.
- *
- * A `Grid` is built per screen, so a size held on the `Grid` alone would be thrown away by moving
- * the slider and then going anywhere: every tile snapping back, with nothing saying it would,
- * which reads as the control not working.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIZE_STEPS } from './justify';
 
 const KEY = 'sift.grid.rowHeight';
 
-/** A fresh copy of the module, so the size is read the way a new screen reads it. */
 async function freshGrid() {
 	vi.resetModules();
 	const { Grid } = await import('./grid.svelte');
@@ -39,9 +31,6 @@ describe('the size a new screen starts at', () => {
 	});
 
 	it('refusing a height no notch on the slider corresponds to', async () => {
-		/* Only a value the control could have produced. Anything else (another tab, an older
-		 * version, somebody in the console) would lay every row out to a height the size control
-		 * cannot then show as selected, so it reads as "not set" instead. */
 		localStorage.setItem(KEY, '199');
 
 		const grid = await freshGrid();
@@ -70,9 +59,6 @@ describe('choosing a size', () => {
 	});
 
 	it('and does not throw when the browser will not store anything', async () => {
-		// Private windows, a full quota and storage turned off all throw from `setItem`. A grid that
-		// stopped working because it could not write a preference down would be trading the feature
-		// for the memory of it.
 		vi.resetModules();
 		const { rememberSize } = await import('./grid.svelte');
 		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -92,7 +78,6 @@ describe('choosing a size', () => {
 });
 
 describe('a row the screen is no longer about', () => {
-	/** One item, only the fields this behaviour reads. */
 	function row(id: string, favorite: boolean) {
 		return {
 			id,
@@ -118,14 +103,9 @@ describe('a row the screen is no longer about', () => {
 			guests_off: false,
 			unreachable: false,
 			views: 0,
-			// Nowhere worth going back to. A row is a whole `AssetSummary`, so every field it
-			// declares is one this has to carry, and null is what the server sends for a file
-			// nobody is part-way through, which is all of them here.
 			resume_ms: null,
-			// Nothing counted, which is what every file in a library is until somebody presses it.
 			o_count: 0,
 			left_out: null,
-			// No swap refuses it: nothing is kept local or set to Don't swap here.
 			swap_refused: false
 		};
 	}
@@ -138,14 +118,11 @@ describe('a row the screen is no longer about', () => {
 	}
 
 	it('leaves immediately, and takes the total with it', async () => {
-		// Unfavouriting on the Favorites screen must take the tile away, not leave it until a
-		// reload.
 		const grid = await gridOf(row('a', true), row('b', true));
 
 		grid.setState('a', { favorite: false, rating: null }, (item) => item.favorite);
 
 		expect(grid.items.map((item) => item.id)).toEqual(['b']);
-		// A count that outlived the row would describe a set with one more thing in it than the page.
 		expect(grid.total).toBe(1);
 	});
 
@@ -160,7 +137,6 @@ describe('a row the screen is no longer about', () => {
 	});
 
 	it('and stays on a screen that asks no such question', async () => {
-		// Browse has no favorite filter, so taking a heart off changes the tile and nothing else.
 		const grid = await gridOf(row('a', true));
 
 		grid.setState('a', { favorite: false, rating: null });
@@ -181,14 +157,6 @@ describe('a row the screen is no longer about', () => {
 });
 
 describe('the stretch a row names when it is opened', () => {
-	/* One file drawn two ways is one of them being wrong.
-	 *
-	 * A loop cut as a clip covers the whole of itself. Opened from Browse it plays as an ordinary
-	 * two-second video; opened from the Loops wall with its bounds handed over, the SAME file would
-	 * arrive with the A-B pair armed across its entire bar (two handles pinned at the ends and a
-	 * marked-out region behind the scrubber), reading as a piece carved out of something longer,
-	 * which is exactly what it is not.
-	 */
 	async function stretch() {
 		vi.resetModules();
 		const { stretchOf } = await import('./grid.svelte');
@@ -215,8 +183,6 @@ describe('the stretch a row names when it is opened', () => {
 	it('is nothing for an ordinary file, which names no stretch and has no such field', async () => {
 		const stretchOf = await stretch();
 
-		// A wall of FILES sends no `whole` and no bounds, so both ends come back undefined, which
-		// is what every tile outside the Loops wall has always handed over.
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		expect(stretchOf({ id: 'a1' } as any)).toEqual({ at: undefined, until: undefined });
 	});
@@ -230,14 +196,12 @@ describe('a wall whose rows carry a name', () => {
 		const named = new Grid(LOOP_SOURCE);
 		const files = new Grid(ASSET_SOURCE);
 		for (const grid of [named, files]) {
-			// Tall enough for many rows, where a line left out of the count adds up to a whole row.
 			grid.containerWidth = 1200;
 			grid.screenHeight = 2000;
 		}
 
 		expect(named.caption).toBe(CAPTION_HEIGHT);
 		expect(files.caption).toBe(0);
-		// Rows, their lines and the gutters between them fit the screen, and nothing is cut.
 		const used = (grid: typeof named) =>
 			grid.rowsPerScreen * (grid.rowHeight + grid.caption) + (grid.rowsPerScreen - 1) * grid.gutter;
 		expect(used(named)).toBeLessThanOrEqual(2000);
@@ -245,9 +209,6 @@ describe('a wall whose rows carry a name', () => {
 	});
 
 	it('takes the line on a wall of files asked why each was left out, and only there', async () => {
-		/* The Importing pane's "24 files ... are left out" opens the Files wall filtered to them,
-		   and each says WHY on the line a mark's name is drawn on. Asked by the link, the wall has
-		   the line from its first page; typed into the box, the rows say it as they land. */
 		vi.resetModules();
 		const { Grid, ASSET_SOURCE } = await import('./grid.svelte');
 		const { CAPTION_HEIGHT } = await import('./justify');
@@ -263,7 +224,6 @@ describe('a wall whose rows carry a name', () => {
 		typed.items = [{ id: 'a1', left_out: "The file wouldn't open." } as any];
 		expect(typed.caption).toBe(CAPTION_HEIGHT);
 
-		// Not a wall of left-out files: excluding them, or any other filter, carries no line.
 		expect(asksWhyLeftOut({ left_out: '-thumbnails' })).toBe(false);
 		expect(asksWhyLeftOut({ tags: 'beach' })).toBe(false);
 		const plain = new Grid(ASSET_SOURCE);
@@ -274,8 +234,6 @@ describe('a wall whose rows carry a name', () => {
 });
 
 describe('what every row of a wall is by definition', () => {
-	/* The bar leaves a column out where every file on the wall has one value of it, and these two
-	   walls are the ones made of such a value: the hearted files and the files with a Loop. */
 	it('says Favorites is the hearted files and Loops the files with a Loop', async () => {
 		const { FAVORITES_SOURCE, LOOP_SOURCE, ASSET_SOURCE } = await import('./grid.svelte');
 

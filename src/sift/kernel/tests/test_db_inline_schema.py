@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The inline connection never parses the schema on the loop.
-
-A SQLite connection whose schema is behind the file's parses all of it again on its next statement,
-and the inline connection's statements run on the event loop. On a library carrying a lot of
-trigger text that parse holds every page and video, so the read that finds the schema moved goes to
-a thread and the parse is done on one.
-"""
 
 from __future__ import annotations
 

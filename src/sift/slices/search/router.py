@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The search endpoints: the dropdown, the parser, saved searches, and one user's history."""
 
 from __future__ import annotations
 
@@ -72,7 +71,6 @@ def _service(request: Request) -> SearchService:
 
 
 def _offered(row: Suggestion, *, field: str | None, art: str) -> SuggestionOut:
-    """One suggestion as the wire spells it, written once for every route that sends rows."""
     cover = row.cover
     return SuggestionOut(
         field=field,
@@ -112,7 +110,6 @@ async def suggest(
 
     caret = token_prefix(q)
     if caret is not None:
-        # Inside a token: that field only, said even with no matches so the box can draw the chip.
         matches = (
             await service.suggest(viewer, caret.field, caret.prefix)
             if caret.field in SUGGESTED_FIELDS
@@ -125,14 +122,10 @@ async def suggest(
             matches=[_offered(row, field=caret.field.value, art=art) for row in matches],
         )
 
-    # A bare word: filters, library names and recents, answered together as three groups.
     word = word_prefix(q)
     prefix = word.prefix if word else ""
-    # With no word being typed, a chosen filter is inserted at the end.
     at = word.at if word else len(q)
 
-    # The whole trailing run of words first, since names have spaces; the last word is asked only
-    # when the run matches nothing. Matched anywhere in a name, as people type the part they recall.
     phrase = phrase_prefix(q)
     across = (
         await service.suggest_across(viewer, phrase.prefix, anywhere=True)
@@ -182,7 +175,6 @@ async def named_by(
     )
 
 
-#: The kinds a screen keeps by id, in the screens' own words, each to the field that resolves it.
 _NAMED_KINDS: dict[str, Field] = {
     "tag": Field.TAGS,
     "person": Field.PEOPLE,
@@ -192,7 +184,6 @@ _NAMED_KINDS: dict[str, Field] = {
     "song": Field.SONGS,
 }
 
-#: A ceiling so one request is never a walk of the library.
 _MOST_NAMED = 100
 
 
@@ -227,7 +218,7 @@ async def parse_query(
     for leaf in parsed.leaves():
         if isinstance(leaf, Term):
             terms.setdefault(leaf.field.value, []).append(leaf.value)
-    assert viewer is not None  # noqa: S101 (the dependency refuses without one)
+    assert viewer is not None  # noqa: S101
     return ParsedQuery(
         text=parsed.text or "",
         clauses=[
@@ -239,7 +230,6 @@ async def parse_query(
                 present=clause.present,
                 match=clause.match.value,
             )
-            # Cut off, there is no clause to take off alone: the words come back as they were typed.
             for clause in (() if parsed.cut_off else clauses(parsed))
         ],
         problems=filter_problems(problems_in(parsed, now=int(time.time()))),
@@ -249,7 +239,6 @@ async def parse_query(
 
 
 def _remembered(row: Remembered) -> RecentOut:
-    """One row of the memory, on the wire; it is only ever shown through `suggest`."""
     return RecentOut(kind=row.kind, subject=row.subject, label=row.label)
 
 
@@ -267,7 +256,6 @@ async def remember_search(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Sift doesn't keep that kind of search in your history.",
         )
-    # The client it came from, and whether the person's search record is paused.
     client = client_of(request)
     keep_record = await keeps_history(part_of(request, SETTINGS_HUB), viewer.id)
     if body.kind == QUERY_KIND:
@@ -351,13 +339,11 @@ async def save_search(
     _: Annotated[None, Depends(csrf_protect)] = None,
 ) -> Response:
     """Keep a query under a name; saving under a used name replaces its query."""
-    # Only a wall that exists: a filter is offered back only on its own wall.
     if not is_a_wall(body.kind):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "You can't save a filter on this page.",
         )
-    # Kept, it would find nothing on any wall it is opened on.
     past = past_the_most(parse(QueryParams(body.query))) if body.kind == ASSET_WALL else None
     if past is not None:
         which, most = past
@@ -371,10 +357,8 @@ async def save_search(
     try:
         await service.save_search(viewer, body.name, body.query, body.kind)
     except TooMany as full:
-        # 409: the user's own state refuses it, not the request.
         raise HTTPException(status.HTTP_409_CONFLICT, str(full), headers=IN_WORDS) from full
     except ValueError as exc:
-        # A whitespace-only name trims to nothing in the service: a bad request, not a fault.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -391,7 +375,6 @@ async def rename_saved_search(
     try:
         renamed = await service.rename_saved_search(viewer, saved_id, body.name)
     except NameTaken as taken:
-        # This user already keeps a search under that name; merging would lose one.
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f'You already have a saved filter called "{taken}".',

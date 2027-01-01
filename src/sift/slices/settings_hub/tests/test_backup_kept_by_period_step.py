@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v20 step: backups are kept by day, week and month, and an update deletes nothing the old
-rule kept.
-
-The age rule's days become the days kept, and its "never" (zero) the count the library kept. The
-count itself stays as the floor of newest, seven where it was never chosen, which was its default.
-A new library stores none of it and takes the defaults.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,6 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 19
 
 

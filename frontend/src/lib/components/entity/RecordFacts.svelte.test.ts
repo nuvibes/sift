@@ -1,17 +1,9 @@
-/*
- * The labelled facts on an entity's record, beside the name: two columns declared once, so every
- * label starts one column and every value the next, whatever length each is.
- *
- * And only the labelled ones. Other names and links are drawn under the name by their shape; one
- * appearing here as well would be the same fact twice on one header.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { FieldDescription } from '$lib/entity/records.svelte';
 
 const mocks = vi.hoisted(() => ({ all: [] as FieldDescription[] }));
 
-/* A real registry with its one request replaced, as the summary's own test does. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -87,8 +79,6 @@ it('lays the labelled facts on two declared columns, a label and a value to each
 	expect(list?.classList.contains('columned')).toBe(true);
 	expect(list?.getAttribute('aria-label')).toBe('Facts about Ada Byron');
 	const rows = [...host.querySelectorAll('li')].filter((one) => !one.classList.contains('heads'));
-	// Only the labelled facts with something in them: no names, no links, no empty career, and
-	// nothing the panel keeps behind More.
 	expect(rows.map((one) => one.querySelector('.label')?.textContent)).toEqual([
 		'Nationality',
 		'Hair color'

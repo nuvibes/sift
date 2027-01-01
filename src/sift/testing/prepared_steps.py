@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test's new database is given a made library, instead of making one of its own.
-
-Bringing an empty file forward takes over a second and leaves the same library each time: every
-step, every invariant, the statistics. Each test process does it once, keeps what it left in
-memory, and gives it to each database a test brings forward from nothing. What follows runs as it
-does in the application: the inline connection's schema, and the work behind a start. The library
-an application starts on (`prepared_library`) has had them all too, and is not asked again.
-
-It is done for real where the file is not empty, where a test has registered a step of its own, and
-where the test stands something in for a name that the steps read (`names_read`), and where it is
-listening: to the statements run or to what is logged. A test about the steps themselves is marked
-`starts_empty`.
-"""
 
 from __future__ import annotations
 
@@ -46,23 +33,17 @@ class _State:
     made_of: MadeOf | None = None
     library: sqlite3.Connection | None = None
     read: NamesRead | None = None
-    #: What the last database without a copy was to be made of: the next test makes it first.
     wanted: MadeOf | None = None
-    #: How many databases were given the copy, for the test of this.
     given: int = 0
-    #: The connections a test hears every statement of.
     traced: weakref.WeakSet[Connection] = field(default_factory=weakref.WeakSet)
 
 
 STATE = _State()
 
-#: Set while a database that was given the copy finishes its start.
 _GIVEN: ContextVar[bool] = ContextVar("_GIVEN", default=False)
 
 
 def _stood_in(item: pytest.Item) -> bool:
-    """Whether the test has put something in the place of a name the steps read, or changed what
-    one of their dictionaries holds."""
     patch = getattr(item, "funcargs", {}).get("monkeypatch")
     read = STATE.read
     changed = [
@@ -77,8 +58,6 @@ def _stood_in(item: pytest.Item) -> bool:
 
 
 def _sifts_own(made_of: MadeOf) -> bool:
-    """Whether every step and invariant is the application's. One of a test's own is never run
-    here: the test counts its runs."""
     steps = [one.initialize for one in made_of.components.values()]
     return bool(steps) and all(
         step.__module__.startswith("sift.") and ".tests." not in step.__module__
@@ -87,8 +66,6 @@ def _sifts_own(made_of: MadeOf) -> bool:
 
 
 def marked() -> bool:
-    """Whether the test running now is to get everything a start does: one marked so, and the
-    database's own tests (`test_db*.py`), which are about the opening itself."""
     item = STATE.item
     if item is None or item.path.name.startswith("test_db"):
         return True
@@ -100,7 +77,6 @@ def _ordinary() -> bool:
 
 
 def _listened_to(connection: Connection) -> bool:
-    """Whether the test hears what is run on a connection, or what is logged."""
     return (
         statement_budget().heard is not None
         or connection in STATE.traced
@@ -113,7 +89,6 @@ _trace = Connection.set_trace_callback
 
 @functools.wraps(_trace)
 async def _traced(self: Connection, handler: Callable[[str], None]) -> None:
-    # None is how a listener is taken away, whatever the signature says.
     (STATE.traced.discard if handler is None else STATE.traced.add)(self)
     await _trace(self, handler)
 
@@ -123,7 +98,6 @@ _in_order = db_schema.invariants_in_order
 
 
 async def _make(made_of: MadeOf) -> None:
-    """Bring one library forward for real, without the work behind a start, and keep it."""
     behind = db_boot._AFTER_BOOT[:]
     db_boot._AFTER_BOOT.clear()
     try:
@@ -143,7 +117,6 @@ async def _make(made_of: MadeOf) -> None:
 
 
 async def _settled_already(database: Database) -> None:
-    """What follows the steps and the invariants, on a library that has had both."""
     await database.checked()
     settled = _GIVEN.set(True)
     try:
@@ -153,12 +126,10 @@ async def _settled_already(database: Database) -> None:
 
 
 async def _give(database: Database) -> None:
-    """Write the kept library over an empty one."""
     library = STATE.library
     assert library is not None
     async with database.write() as connection:
         await connection._execute(library.backup, connection._conn)  # type: ignore[no-untyped-call]
-        # Left on by the count of the tables that the steps made.
         await connection.execute(db_statistics._ANALYSIS_LIMIT)
     STATE.given += 1
 
@@ -197,7 +168,6 @@ _PATCH.setattr(db_boot, "invariants_in_order", _none_where_given)
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    """Make what the last test was without, before a fixture of this one stands anything in."""
     wanted, STATE.wanted, STATE.item = STATE.wanted, None, item
     if wanted is not None and wanted == registered_now():
         asyncio.run(_make(wanted))

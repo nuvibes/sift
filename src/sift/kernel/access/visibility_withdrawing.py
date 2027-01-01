@@ -1,23 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a move would hold the writer for is done before it, a page a write, and it is recorded after:
-the files it takes from Users taken, and the files earlier moves left waiting read where it cannot
-wait beside them.
-
-Its own write takes whatever a User still has of the files it moves, whoever makes it
-(`visibility_moving`); for several Users of a large Site that alone holds the writer for a second.
-So a press goes through `withdrawn_first`: the files are filed again for those Users before the
-first is taken, so a stop, or a move that is not made after all, gives them back in pages. A User
-sees less from the first page on, never more, and their screens are told once, by the last page.
-
-A large grant taken back, or a large restrict, goes the other way about (`pressed`): the grant's
-own write comes first, so every file decided from then on is decided without it and none comes
-back, and the pages take only what no other grant shows. The press answers after the last, or hands
-them to a task (`left_to_a_task`). A stop between pages is finished by the next start, before
-anything is served.
-
-A library folder's removal takes its files from everybody first (`root_taken_first`), and lets the
-counts settle while its places still say what they held: the delete then has nothing to decide.
-"""
 
 from __future__ import annotations
 
@@ -64,10 +45,7 @@ log = get_logger("sift.kernel.access.visibility")
 
 SITE, FOLDER = visibility_moving.SITE, visibility_moving.FOLDER
 
-#: The files whose pairs the move's own write is left to take: fewer hold it well inside its budget.
 TAKEN_IN_PLACE = 1_000
-#: The pairs of a file and a User the first page takes, before any was measured, and the most
-#: files one takes.
 FIRST_PAIRS = 4_000
 MOST_PAGE = 10_000
 
@@ -79,12 +57,10 @@ _STEP_ROW = re.compile(r"\bNEW\.(id|was|now|kept)\b")
 
 
 def _bound(text: str) -> str:
-    """A step's expression with its row's values bound by name."""
     return _STEP_ROW.sub(r":\1", text)
 
 
 def _reads(kind: str) -> tuple[str, str, str]:
-    """Whom a move tells, the files it takes from any of them, and the filing kept for each."""
     reads = visibility_moving.told_of(kind)
     whom = f"SELECT user_id FROM ({reads.told}) WHERE {reads.quiet}"  # noqa: S608
     files = (
@@ -117,7 +93,6 @@ _TAKE = (
 
 
 async def _moves(database: Database, kind: str, asked: dict[str, object]) -> bool:
-    """Whether the thing is there under another parent, which is kept in `asked`."""
     held = await database.fetch_one(_PARENT[kind], {"id": asked["id"]})
     if held is None or held["was"] == asked["now"]:
         return False
@@ -130,7 +105,6 @@ async def _reads_first(database: Database, kind: str, asked: dict[str, object]) 
 
 
 async def _told(database: Database, kind: str, asked: dict[str, object]) -> list[Row]:
-    """Users whose answers the move can change, kept in `asked` for the statements after."""
     users = await database.fetch_all(_READS[kind][0], asked)
     asked["users"] = json.dumps([str(row["user_id"]) for row in users])
     return users
@@ -156,12 +130,10 @@ async def _take(
             bound = {"users": asked["users"], "files": json.dumps(page)}
             bound |= {"kind": kind, "id": asked["id"]}
             for statement in _TAKE:
-                # nosemgrep: sift-no-string-built-sql (module constants)
+                # nosemgrep: sift-no-string-built-sql
                 await connection.execute(statement, bound)
             at += len(page)
             if at < len(files):
-                # A screen re-reads on the first ring and holds the rest for seconds: told of a
-                # part taken, it draws that part and is late to the whole.
                 answers_moved(theirs)
             else:
                 announce_taken(theirs)
@@ -182,8 +154,6 @@ async def _read_the_waiting(database: Database) -> None:
 
 
 async def waiting_read_first(database: Database) -> None:
-    """Before a write a folder or a library folder goes in, which reads every file a move left
-    waiting while it holds the writer: they are read here instead, a page a write."""
     if await database.fetch_one(visibility_moving.ANY_WAITING) is not None:
         await _read_the_waiting(database)
 
@@ -192,9 +162,6 @@ async def waiting_read_first(database: Database) -> None:
 async def withdrawn_first(
     database: Database, kind: str, object_id: str, parent_id: str | None
 ) -> AsyncIterator[None]:
-    """Around the write giving a Site or a folder another parent, once nothing can refuse it: the
-    files it takes from Users taken first, then the files other moves left waiting read, and no
-    page run meanwhile, which would give the taken ones back."""
     asked: dict[str, object] = {"id": object_id, "now": parent_id, "kept": 1}
     if not await _moves(database, kind, asked) or not (
         await _told(database, kind, asked) or await _reads_first(database, kind, asked)
@@ -202,7 +169,6 @@ async def withdrawn_first(
         yield
         return
     async with visibility_refill.no_page_runs(database):
-        # Read again: another press may have made the same move meanwhile.
         moves = await _moves(database, kind, asked)
         users = await _told(database, kind, asked) if moves else []
         rows = await database.fetch_all(_READS[kind][1], asked) if users else []
@@ -213,7 +179,6 @@ async def withdrawn_first(
                 await _read_the_waiting(database)
             yield
         if 0 < len(rows) < TAKEN_IN_PLACE:
-            # Taken by the write just made, which names nobody whose files it leaves owed.
             for about in (About.LIBRARY, About.TAKEN):
                 announce_now(Audience.of(users), about)
 
@@ -223,7 +188,6 @@ _THERE = (
     " WHERE e.asset_id = l.asset_id AND e.root_id <> :id) AS elsewhere"
     " FROM asset_locations l WHERE l.root_id = :id ORDER BY l.asset_id"
 )
-# What the counts hold of a file with a copy elsewhere, read before the write that takes this one.
 _READ_FIRST = (
     vt._CLEAR_PENDING,
     "INSERT INTO visibility_pending (user_id, asset_id) SELECT u.id, f.value"
@@ -247,8 +211,6 @@ _FILE_THE_ROOT = (
 async def _take_the_root(
     database: Database, root_id: str, files: Sequence[str], users: Sequence[Row]
 ) -> None:
-    """Every file taken from everybody, a page a write. Filed again for them before the first, so
-    a stop, or a removal not made after all, gives them back in pages."""
     top = await database.fetch_one(_TOP_FOLDER, {"id": root_id})
     whom = json.dumps([str(row["user_id"]) for row in users])
     asked = {"users": whom, "kind": FOLDER, "id": None if top is None else str(top["id"])}
@@ -266,7 +228,7 @@ async def _take_the_root(
             bound = asked | {"files": named}
             await gone_from_hidden.keep_files(connection, named)
             for statement in _TAKE:
-                # nosemgrep: sift-no-string-built-sql (module constants)
+                # nosemgrep: sift-no-string-built-sql
                 await connection.execute(statement, bound)
             at += len(page)
             answers_moved(theirs)
@@ -274,8 +236,6 @@ async def _take_the_root(
 
 
 async def _read_first(database: Database, files: Sequence[str]) -> None:
-    """Each of these files' counted members read, a page a write, and left owed: nothing of theirs
-    moves, so every count reads as it did."""
     pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
     at = 0
     while at < len(files):
@@ -284,16 +244,13 @@ async def _read_first(database: Database, files: Sequence[str]) -> None:
         async with database.write() as connection:
             began = time.monotonic()
             for statement in _READ_FIRST:
-                # nosemgrep: sift-no-string-built-sql (module constants)
+                # nosemgrep: sift-no-string-built-sql
                 await connection.execute(statement, page if ":files" in statement else {})
         pacer.held((time.monotonic() - began) * 1000)
 
 
 @asynccontextmanager
 async def root_taken_first(database: Database, root_id: str) -> AsyncIterator[None]:
-    """Around the write that deletes a library folder: the files it leaves with no place taken from
-    everybody first and their counts settled, and no page run meanwhile, which would give them
-    back. Whoever loses one sees less from the first page on, and is told once."""
     async with visibility_refill.no_page_runs(database):
         if await database.fetch_one(visibility_moving.ANY_WAITING) is not None:
             await _read_the_waiting(database)
@@ -312,7 +269,6 @@ async def root_taken_first(database: Database, root_id: str) -> AsyncIterator[No
 
 
 def taking_from(*user_ids: str) -> AbstractContextManager[None]:
-    """Around a press that takes files from these Users in several writes: each is told once."""
     users = NOBODY
     for user_id in user_ids:
         users |= Audience.of_user(user_id)
@@ -320,16 +276,12 @@ def taking_from(*user_ids: str) -> AbstractContextManager[None]:
 
 
 async def takes_later(connection: Connection, user_id: str) -> bool:
-    """Whether files are left to take from the User by `finish_taking`, which then tells them."""
     left = await connection.execute_fetchall(visibility_deferred.IS_TAKEN_FROM, (user_id,))
     return bool(left)
 
 
 @asynccontextmanager
 async def pressed(database: Database, user_id: str) -> AsyncIterator[Connection]:
-    """The write of a press that takes a grant back from a User or keeps a thing from them: the
-    files of a large one are taken in pages once it is made, before this ends. Never entered with
-    a write open."""
     with taking_from(user_id):
         async with database.write() as connection:
             await connection.execute(visibility_deferred.MAY_DEFER)
@@ -343,8 +295,6 @@ async def pressed(database: Database, user_id: str) -> AsyncIterator[Connection]
 
 @dataclass
 class Left:
-    """Whom a press left files to take from (`left_to_a_task`)."""
-
     users: frozenset[str] = frozenset()
 
 
@@ -353,8 +303,6 @@ _LEFT: ContextVar[Left | None] = ContextVar("sift_taking_left", default=None)
 
 @contextmanager
 def left_to_a_task() -> Iterator[Left]:
-    """Around a press whose caller hands what it leaves to a task: it answers after its own write,
-    and `finish_taking` says whom files are left to take from instead of taking them."""
     left = Left()
     token = _LEFT.set(left)
     try:
@@ -364,10 +312,6 @@ def left_to_a_task() -> Iterator[Left]:
 
 
 async def finish_taking(database: Database, users: Iterable[str] = ()) -> None:
-    """Return once no large narrowing has a file left to take: for the press that made one, or a
-    task that carries out many. A caller given up part way leaves the rest to the background
-    pages, which its write woke. `users` are told of the end wherever
-    the pages ran."""
     if (left := _LEFT.get()) is not None:
         theirs = Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
         left.users |= theirs.users

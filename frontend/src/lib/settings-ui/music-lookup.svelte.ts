@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Music lookup: naming a file's song by asking AcoustID, drawn on the Music section. */
 
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -15,19 +14,13 @@ type LookupState = components['schemas']['LookupState'];
 type LookupChecked = components['schemas']['LookupChecked'];
 type LookupPressed = components['schemas']['LookupPressed'];
 
-/** The switch, by the key the server declares it under. Off unless somebody turns it on. */
 export const LOOKUP_KEY = 'music.lookup';
-/** Which way the lookup goes out: a tunnel's id, or nothing for this device's own connection. */
 export const LOOKUP_ROUTE_KEY = 'music.lookup_route';
 
-/** The registered settings this card draws, so a pane that draws every setting it is sent can
- * leave them out. */
 const DRAWN_HERE: ReadonlySet<string> = new Set([LOOKUP_KEY, LOOKUP_ROUTE_KEY]);
 
-/** The words the card writes itself. The switch and the route carry the server's own. */
 export const COPY = {
 	heading: 'Song names',
-	/* Where the switch stands, in the Note under it. */
 	status: {
 		off: "Off. Sift doesn't send anything to AcoustID.",
 		noKey: 'On, but you need to add your AcoustID key below.',
@@ -36,48 +29,35 @@ export const COPY = {
 	},
 	key: {
 		label: 'AcoustID key',
-		/* Said while there is no key: what to type, and what happens to it. */
 		help: 'Enter your AcoustID application key. Sift encrypts it.',
 		save: 'Save',
-		/* Said once there is one. The key itself is never on this screen. */
 		kept: 'Sift encrypts your key.',
 		saved: 'Key saved',
 		locked: 'Key locked',
-		/* The same sentence a stash-box's locked key says, because it is the same state for the
-		   same reason: the key is sealed under a password the server forgets on restart. */
 		lockedSays:
 			'Your key is locked because Sift restarted. Enter your password in Unlock at the top of this page to use it again.',
-		/* The key stops existing on the server (its sealed copy is deleted), so Delete. */
 		delete: 'Delete key'
 	},
 	test: {
 		label: 'Test the key',
 		help: "Check that your key works. This doesn't send anything from your library.",
 		action: 'Test',
-		/* The mark a stash-box's Test puts up when it answered, for the same answer. */
 		worked: 'Connected'
 	},
 	loadFailed: "Sift couldn't load these settings. Reload the page to try again."
 } as const;
 
-/** Everything the card asks the server, and nothing else. See the header for why it is an object. */
 export interface LookupWire {
-	/** Whether it is on, whether a key is set and can be opened, and the route. */
 	read(): Promise<LookupState>;
-	/** The server's declarations of the switch and the route: their words, their defaults. */
 	declared(): Promise<SettingEntry[]>;
-	/** The ordinary settings write. */
 	save(values: Record<string, unknown>): Promise<void>;
 	setKey(key: string): Promise<LookupState>;
 	deleteKey(): Promise<LookupState>;
 	test(): Promise<LookupChecked>;
-	/** Ask AcoustID again about the files it did not know, last asked long enough ago. */
 	askAgain(): Promise<LookupPressed>;
 }
 
-/* Exported for the gallery's wire, which answers from memory but reads the declarations from here,
-   so the gallery draws the server's own sentence rather than a copy of it.
-   WHY NOT FOLLOWED: a store built once per screen. */
+/* WHY NOT FOLLOWED: a store built once per screen. */
 export const LIVE: LookupWire = {
 	read: () => api.get<LookupState>('/music/lookup'),
 	async declared() {
@@ -100,23 +80,16 @@ function said(error: unknown): string {
 
 export class MusicLookup {
 	readonly #wire: LookupWire;
-	/* Every read takes a number, and only the newest one's answer is kept. */
 	#reads = 0;
 
-	/** What the server said. Null until it has answered: nothing is claimed before then. */
 	state = $state<LookupState | null>(null);
-	/** The switch's and the route's declarations, by key. */
 	entries = $state<Record<string, SettingEntry>>({});
 	failed = $state(false);
-	/** What was caught, for the problem line. */
 	failure = $state<unknown>(null);
-	/** The last write that was refused, in the server's words. */
 	problem = $state<string | null>(null);
-	/** What the last test of the key came back with. Cleared whenever the key changes. */
 	tested = $state<LookupChecked | null>(null);
 	testing = $state(false);
 	busy = $state(false);
-	/** Whether Ask again is on its way to the server. */
 	asking = $state(false);
 
 	constructor(wire: LookupWire = LIVE) {
@@ -137,17 +110,14 @@ export class MusicLookup {
 		}
 	}
 
-	/** Turn the lookup on or off. Shown immediately, and put back if the server refuses. */
 	async turn(on: boolean): Promise<void> {
 		await this.#setting('on', LOOKUP_KEY, on);
 	}
 
-	/** Send the lookup through a tunnel, or `null` for this device's own connection. */
 	async route(route: string | null): Promise<void> {
 		await this.#setting('route', LOOKUP_ROUTE_KEY, route);
 	}
 
-	/** Seal a key. True when it was taken; the refusal is in `problem` otherwise. */
 	async setKey(key: string): Promise<boolean> {
 		return this.#key(() => this.#wire.setKey(key));
 	}
@@ -156,7 +126,6 @@ export class MusicLookup {
 		return this.#key(() => this.#wire.deleteKey());
 	}
 
-	/** Test the key against AcoustID's own example. What it said lands in `tested`. */
 	async test(): Promise<void> {
 		this.testing = true;
 		try {
@@ -168,7 +137,6 @@ export class MusicLookup {
 		}
 	}
 
-	/** Ask AcoustID again about the files it did not know. */
 	async askAgain(): Promise<{ said: string; ok: boolean }> {
 		this.asking = true;
 		try {
@@ -196,8 +164,6 @@ export class MusicLookup {
 		try {
 			await this.#wire.save({ [key]: value });
 		} catch (error) {
-			// Put it back. A control left where it was pushed after the write failed is a screen
-			// saying a thing is true when it is not.
 			if (this.state) this.state = { ...this.state, [field]: before };
 			this.problem = refusalOf(error);
 		}

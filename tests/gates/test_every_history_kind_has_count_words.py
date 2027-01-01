@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every kind of thing History can count has its words, so a folded line never says "4 things".
-
-A press of many acts is one line, its things counted by kind ("You deleted 4 backups"). The kinds
-are the ones an event may name (`SubjectKind`); a kind written with no words fell back to "thing".
-"""
 
 from __future__ import annotations
 
@@ -20,7 +15,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: A kind as a History writer spells it: a subject's, or a decision's object's.
 _WRITTEN = re.compile(r"""(?:LedgerSubject\(\s*kind|object_kind)\s*=\s*["']([a-z_]+)["']""")
 
 

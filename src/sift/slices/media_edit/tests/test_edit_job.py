@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an edit leaves on disk, and what the library knows about it afterwards.
-
-The same real write seam over a real filesystem the compression job is tested against, and the same
-stand-in for ffmpeg, for the same reason: what is under test is where the file ends up and what is
-recorded about it.
-
-Two of these are worth reading first: the one about a file in the vault, and the one about what a
-copy inherits. Neither would fail in a suite whose fixtures were all ordinary unhidden files, and
-both are faults a suite like that would miss.
-"""
 
 from __future__ import annotations
 
@@ -38,13 +28,6 @@ CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" /
 
 
 class FakeFfmpeg:
-    """Writes real, gate-passing bytes wherever the argument list says to.
-
-    It reads the destination out of the arguments rather than being told, so what builds them is
-    exercised for real: one that stopped putting the destination last would break these, which is
-    the correct outcome.
-    """
-
     def __init__(self, source: Path) -> None:
         self.source = source
         self.calls: list[list[str]] = []
@@ -52,8 +35,6 @@ class FakeFfmpeg:
     async def run(self, argv: list[str], **_: Any) -> bytes:
         self.calls.append(argv)
         destination = Path(argv[-1])
-        # Padded so the copy is never byte-identical to its original, which would make it the same
-        # asset in two places: a real case, handled deliberately, and not the one under test here.
         destination.write_bytes(
             self.source.read_bytes() + _padding(self.source, 32 * len(self.calls))
         )
@@ -61,11 +42,7 @@ class FakeFfmpeg:
 
 
 def _padding(source: Path, length: int) -> bytes:
-    """`length` bytes of filler the container itself allows after its last element, so a reader
-    of the built file (the place remover reads every Matroska element) meets a well-formed file:
-    a Void element in Matroska, a `free` box in the MP4 family, plain zeros elsewhere."""
     if source.suffix.lower() in (".mkv", ".webm"):
-        # The id, then the size as an eight-byte number: the one shape every length can take.
         return b"\xec\x01" + (length - 9).to_bytes(7, "big") + bytes(length - 9)
     if source.suffix.lower() in (".mp4", ".mov", ".m4v"):
         return length.to_bytes(4, "big") + b"free" + bytes(length - 8)
@@ -93,16 +70,10 @@ def reindexer() -> FakeReindexer:
 
 
 def step(**numbers: Any) -> dict[str, Any]:
-    """One operation, as it sits in a job's payload.
-
-    A Save carries a list of these, because several operations together produce one file rather than
-    one file each. Most of what is asserted here is one of them, which is still the ordinary case.
-    """
     return numbers
 
 
 async def claimed_edit(queue: JobQueue, **payload: Any) -> Job:
-    """A real queued job, really claimed, so the handler's cancellation check has a row to read."""
     job_id = await queue.enqueue("edit", payload)
     claimed = await queue.claim("test")
     assert claimed is not None and claimed.id == job_id
@@ -149,9 +120,6 @@ async def run_edit(
     )
 
 
-# --- the property the whole design exists to give -------------------------------------------------
-
-
 async def test_the_original_is_untouched_by_an_edit(
     managed: Library,
     add_file: Callable[..., Any],
@@ -167,12 +135,6 @@ async def test_the_original_is_untouched_by_an_edit(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """Phrased as the property rather than as a guard that fired.
-
-    The BYTES being unchanged says nothing was written over. The DIGEST being unchanged says the
-    library still recognizes it as the same file, which is what carries its tags, its rating, the
-    people on it and everything shared about it.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     on_disk = managed.path / "photo.jpg"
     before = on_disk.read_bytes()
@@ -284,9 +246,6 @@ async def test_a_name_already_taken_is_refused_and_the_file_there_survives(
     assert occupied.read_bytes() == b"something somebody else put here"
 
 
-# --- a file in the vault --------------------------------------------------------------------------
-
-
 async def test_a_file_in_the_vault_can_be_edited_at_all(
     managed: Library,
     add_file: Callable[..., Any],
@@ -302,14 +261,6 @@ async def test_a_file_in_the_vault_can_be_edited_at_all(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """A job has no session, so it rebuilds the user with the vault shut unless it says not to.
-
-    Without that, the job resolves the file through the user it is acting for, that
-    user comes back locked, and a concealed file is not there. What comes out is "There is no
-    such file" against a file somebody was looking at when they pressed the button.
-
-    And the copy has to arrive concealed too, which is the other half and the half nobody notices.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)"
@@ -341,9 +292,6 @@ async def test_a_file_in_the_vault_can_be_edited_at_all(
     assert await access.is_concealed(admin.id, located.asset_id)
 
 
-# --- the four things every copy owes ----------------------------------------------------------------
-
-
 async def test_the_copy_is_tagged_and_says_what_it_was_made_from(
     managed: Library,
     add_file: Callable[..., Any],
@@ -359,11 +307,6 @@ async def test_the_copy_is_tagged_and_says_what_it_was_made_from(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """Its own tag rather than the compression one: "made smaller" and "changed" are two questions.
-
-    The recorded operation is the verb somebody pressed, which is why a trim and a clip are apart in
-    the record even though the server does one thing for both.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     ffmpeg(CORPUS / "accepted.jpg")
@@ -390,7 +333,6 @@ async def test_the_copy_is_tagged_and_says_what_it_was_made_from(
         " WHERE at.asset_id = ?",
         (located.asset_id,),
     )
-    # A resize is the editor's act like every other operation it has.
     assert [(str(row["name"]), row["created_by_act"]) for row in tags] == [(EDITED_TAG, "edit")]
 
     row = await temp_db.fetch_one(
@@ -401,11 +343,8 @@ async def test_the_copy_is_tagged_and_says_what_it_was_made_from(
     assert row is not None
     assert str(row["source_asset_id"]) == original.asset.id
     assert str(row["operation"]) == "resize"
-    # An edit has no size target and no preset. Both columns exist for the other half of the slice.
     assert row["preset"] is None and row["target_bytes"] is None
 
-    # And the ledger's `produced` event, which outlives the row above: the copy as the subject, the
-    # original as the object, both NAMED, and the person who asked as the actor.
     produced = await temp_db.fetch_one(
         "SELECT d.actor_kind, d.actor_id, d.object_id, d.object_name, s.subject_id, s.name"
         " FROM workbench_decisions d JOIN workbench_decision_subjects s ON s.decision_id = d.id"
@@ -432,7 +371,6 @@ async def test_the_copy_and_its_original_are_not_offered_as_a_duplicate_pair(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """A crop of a photograph matches it by every measure duplicate detection has."""
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     ffmpeg(CORPUS / "accepted.jpg")
@@ -473,7 +411,6 @@ async def test_whatever_a_new_file_is_worth_starting_is_started(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """Named from outside, because this feature must not learn that thumbnails exist."""
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     ffmpeg(CORPUS / "accepted.jpg")
@@ -513,11 +450,6 @@ async def test_a_copy_whose_bytes_are_already_in_the_library_records_nothing(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An edit that produced bytes already in the library is a second place, not a new file.
-
-    Writing over what that asset already carries would be this feature editing a file it did not
-    make, so nothing is inherited, nothing is tagged and nothing is recorded.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     class Identical(FakeFfmpeg):
@@ -546,9 +478,6 @@ async def test_a_copy_whose_bytes_are_already_in_the_library_records_nothing(
     assert await temp_db.fetch_all("SELECT id FROM produced_files") == []
 
 
-# --- what goes wrong -----------------------------------------------------------------------------------
-
-
 async def test_an_encoder_that_writes_nothing_says_so_rather_than_failing_later(
     managed: Library,
     add_file: Callable[..., Any],
@@ -564,7 +493,6 @@ async def test_an_encoder_that_writes_nothing_says_so_rather_than_failing_later(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """ffmpeg can exit 0 and write nothing."""
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     async def writes_nothing(argv: list[str], **_: Any) -> bytes:
@@ -639,7 +567,6 @@ async def test_a_disk_with_no_room_is_refused_before_anything_is_written(
     job_queue: JobQueue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Filling somebody's media disk is worse than not editing: everything else writing to it fails."""
     import shutil
 
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
@@ -664,9 +591,6 @@ async def test_a_disk_with_no_room_is_refused_before_anything_is_written(
         )
 
 
-# --- the right command for the right file ---------------------------------------------------------------
-
-
 async def test_a_cut_is_built_as_a_copy_and_lands_in_the_source_container(
     managed: Library,
     add_file: Callable[..., Any],
@@ -682,12 +606,6 @@ async def test_a_cut_is_built_as_a_copy_and_lands_in_the_source_container(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """The job picks the command, and this is the assertion that it picked the right one.
-
-    A TRIM, deliberately. The two cuts are not the same command: a trim copies the packets, and a
-    clip re-encodes so the piece begins where it was marked. What this asserts is that a trim is
-    free.
-    """
     original = await add_file(managed, "video.mkv", source="accepted.mkv")
 
     fake = ffmpeg(CORPUS / "accepted.mkv")
@@ -729,23 +647,8 @@ async def test_a_gif_is_built_by_its_own_command_rather_than_as_a_cut(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """A GIF is NOT a cut with a different container on it, and the job is what has to know.
-
-    A cut writes the streams it was given: copied or re-encoded, but the same picture and the same
-    sound in the same shape. This rebuilds the picture at another rate and another size, with a
-    palette of its own, and throws the sound away because none of these formats can hold any. So it
-    is its own builder, chosen before the branch that decides how a cut is written.
-
-    The size caps the SHORT edge, which is why the shape is read from what probing recorded rather
-    than assumed: capping the width instead would give a landscape clip a third of the pixels of a
-    portrait one at the same setting.
-    """
     original = await add_file(managed, "video.mp4", source="accepted.mp4")
 
-    # WebP rather than the default GIF, and it is the FAKE that decides that rather than the
-    # feature: this one pads what it writes so a copy is never byte-identical to its original, and
-    # trailing bytes are exactly what a GIF's terminator rule refuses. The command under test is the
-    # same one for all three formats: only the muxer and the encoder differ.
     fake = ffmpeg(CORPUS / "accepted_animated.webp")
     await run_edit(
         asset_id=original.asset.id,
@@ -774,12 +677,6 @@ async def test_a_gif_is_built_by_its_own_command_rather_than_as_a_cut(
 async def test_a_payload_naming_an_edit_sift_does_not_know_is_refused(
     job_queue: JobQueue, content_store: ContentStore
 ) -> None:
-    """The job reads its own payload rather than trusting whatever wrote the row.
-
-    A row naming something this version has never heard of is one written by a different version.
-    It is answered as a sentence rather than as a validator's traceback, because what reads it is
-    somebody looking at a failed job.
-    """
     job = await claimed_edit(
         job_queue,
         asset_id="01HX0000000000000000000009",
@@ -797,7 +694,6 @@ async def test_a_payload_naming_an_edit_sift_does_not_know_is_refused(
     ("carried", "read"),
     [
         ({"gif_format": "webp"}, "webp"),
-        # A name the field no longer has is not read.
         ({"animation_format": "avif"}, "gif"),
         ({}, "gif"),
     ],
@@ -820,7 +716,6 @@ async def test_the_gif_format_is_read_from_its_one_name(
 async def test_a_payload_with_no_edits_in_it_at_all_is_refused(
     job_queue: JobQueue, content_store: ContentStore
 ) -> None:
-    """The list is the whole of what the job does, so an empty one is nothing to do."""
     job = await claimed_edit(
         job_queue,
         asset_id="01HX0000000000000000000009",
@@ -847,12 +742,6 @@ async def test_several_operations_become_one_chain_and_one_file(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """The point of a Save carrying a list: one run of the tool, one picture at the end of it.
-
-    Asked one operation at a time, a crop and then a turn would leave two files on the disk and the
-    first of them is something nobody wanted. The filters are asserted in order, because the order
-    is the difference between cropping the picture and cropping what the turn made of it.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     fake = ffmpeg(CORPUS / "accepted.jpg")
@@ -885,7 +774,6 @@ async def test_several_operations_become_one_chain_and_one_file(
         "SELECT operation FROM produced_files WHERE asset_id = ?", (located.asset_id,)
     )
     assert row is not None
-    # One row, and it says "edited" rather than naming one of the two things that were done.
     assert str(row["operation"]) == "edit"
 
 
@@ -904,12 +792,6 @@ async def test_a_photograph_a_camera_turned_is_put_upright_before_anything_else(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """The camera's note goes at the FRONT of the chain, and that is the whole of the fix.
-
-    A rectangle is dragged over the picture somebody can see. Put anywhere but first, the crop cuts
-    the stored picture instead, which is a real photograph, of the wrong part, with nothing on
-    screen saying so.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     fake = ffmpeg(CORPUS / "accepted.jpg")
@@ -950,13 +832,6 @@ async def test_the_extra_job_runs_ONLY_where_the_request_asked_for_it(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """The guard on "Save as Loop", and the one a test of the default alone would not catch.
-
-    `follow_on` is what EVERY produced file is worth starting; this is what only the ones that asked
-    for it get. Without the distinction, every crop, resize and trim anybody ever saved would put a
-    row on the Loops screen: a screen full of things nobody marked, and nothing anywhere saying
-    why.
-    """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     ffmpeg(CORPUS / "accepted.jpg")
@@ -997,8 +872,6 @@ async def test_the_extra_job_DOES_run_where_it_was_asked_for(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """The other half, and the two are worth having separately: a guard that never fires and a
-    guard that always fires look identical from one test."""
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
 
     ffmpeg(CORPUS / "accepted.jpg")
@@ -1039,16 +912,6 @@ async def test_the_extra_job_is_told_WHICH_PIECE_OF_WHAT_this_file_is(
     job_queue: JobQueue,
     ffmpeg: Callable[..., FakeFfmpeg],
 ) -> None:
-    """Three facts about the cut, and none of them can be recovered later.
-
-    How LONG, because the probing that measures a produced file is a sibling of this follow-on with
-    no ordering between them: ask the table and the answer is NULL about half the time. And WHICH
-    FILE and FROM WHERE, because a produced file carries no memory of the stretch it was: by
-    the time anything downstream runs it is simply a file with a duration.
-
-    They are plain facts about a cut and not loop vocabulary, which is the line this slice stays on:
-    it enqueues a job type it was handed and never learns what will be done with them.
-    """
     original = await add_file(managed, "video.mkv", source="accepted.mkv")
 
     ffmpeg(CORPUS / "accepted.mkv")

@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * What a tile's figures count, one hover away and held on a press: the server's sentence for
-	 * each (`defines`), the same mark the Stats panels and the figures of Insights wear.
-	 */
 	import { Button, HistorySentence, Tooltip } from '$lib/components/common';
 	import type { components } from '$lib/api/schema';
 	import { INSIGHTS_WORDS } from '$lib/components/insights/words';
@@ -41,7 +37,6 @@
 {/if}
 
 <style>
-	/* At the tile's top end, over the card: a press here is the mark's, not the tile's. */
 	.defines {
 		position: absolute;
 		inset-block-start: var(--space-2);
@@ -49,8 +44,6 @@
 		z-index: 1;
 	}
 
-	/* A tile this small has no room for the mark beside its figure (it covers the label up to 104 px
-	   wide); Stats says what counts. */
 	@container board-tile (width < 110px) {
 		.defines {
 			display: none;

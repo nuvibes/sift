@@ -1,11 +1,5 @@
 name: release-verify
 
-# A published release, checked from the outside the way somebody downloading it would meet it:
-# the files on the release page, the desktop shell's own signature check against the key compiled
-# into it, and the backend inside the installer answering with the version the tag names. Plus the
-# bill of materials of what that release ships, and that a whole run of the suite, the quick checks
-# with it, passed on the tree it was built from. Nothing here builds anything.
-
 on:
   release:
     types: [published]
@@ -16,22 +10,18 @@ on:
         required: true
         type: string
 
-# Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
 
-# One check of a tag at a time: a second waits, and never cancels the one that is reporting.
 concurrency:
   group: release-verify-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
-# Bash on every runner, Windows included, so one script reads the same everywhere.
 defaults:
   run:
     shell: bash
 
 jobs:
   verify:
-    # A version's release only: the pre-release that holds the pinned vendor archives is not one.
     if: (github.event.release.tag_name || inputs.tag) != 'vendor-archives'
     runs-on: windows-latest
     timeout-minutes: 30
@@ -40,7 +30,6 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      # The shell is compiled for its verifier only; the Electron binary is never started here.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -61,13 +50,10 @@ jobs:
           gh release download "$TAG" --dir "$RUNNER_TEMP/release" --pattern 'Sift-*-x64-setup.exe*'
           ls -l "$RUNNER_TEMP/release"
 
-      # The tag, the installer's name, the signed manifest and pyproject.toml name one version;
-      # both signatures verify against the shipped key; the installer hashes to what both name.
       - name: Signatures, hash and version agree
         run: node .github/scripts/verify_release.cjs "$RUNNER_TEMP/release" "$TAG"
 
-      # The installer's own payload, unpacked rather than installed so the runner's registry and
-      # Start menu are left alone: an NSIS installer holds the application as one 7-Zip archive.
+      # quirk: An NSIS installer holds the application as one 7-Zip archive inside it
       - name: Unpack the installer
         run: |
           set -euo pipefail
@@ -79,9 +65,6 @@ jobs:
           test -x "$RUNNER_TEMP/app/resources/runtime/python.exe" \
             || { echo "::error::the installer carries no runtime at resources/runtime"; exit 1; }
 
-      # Started the way the shell starts it (desktop/src/backend.ts), on a fresh data folder and a
-      # port of its own. The version route needs a session, so the first admin is created with a
-      # throwaway password first.
       - name: The backend it ships starts and names the tag's version
         run: |
           set -euo pipefail
@@ -114,10 +97,6 @@ jobs:
           test "$running" = "${TAG#v}" \
             || { echo "::error::the installed backend says $running, the tag ${TAG#v}"; exit 1; }
 
-  # A whole run of the suite passed on the tree the tag names. scripts/release.py refuses to
-  # publish one without; this asks again from outside, so a release made any other way fails here.
-  # The script is this workflow's own, not the tag's. A run from before whole runs were recorded
-  # counts for nothing here: start the suite by hand on the tag to check such a release again.
   passed:
     if: (github.event.release.tag_name || inputs.tag) != 'vendor-archives'
     runs-on: ubuntu-latest
@@ -138,7 +117,6 @@ jobs:
           commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
           python3 scripts/check_release_passed.py "$GITHUB_REPOSITORY" "$commit"
 
-  # What the release ships, resolved for Windows at the tagged tree, kept with the run.
   sbom:
     if: (github.event.release.tag_name || inputs.tag) != 'vendor-archives'
     runs-on: windows-latest

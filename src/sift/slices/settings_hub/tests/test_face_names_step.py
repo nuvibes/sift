@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v14 step: a stored font family becomes the face it meant, in each of the two roles.
-
-A family's name meant its display face on the main font's key and its text face on the secondary
-font's key. After the step each key holds a face of its own role by the face's own name, and the
-page wears exactly what it wore before. Nothing else on the table moves.
-"""
 
 from __future__ import annotations
 
@@ -15,16 +9,12 @@ from sift.slices.settings_hub.schema import initialize_settings
 
 pytestmark = [pytest.mark.integration]
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 13
 
-#: Written out, never imported: the step must not move with the code.
 MAIN = "appearance.theme_face_display"
 SECOND = "appearance.theme_face_body"
-#: A neighbour on the same table, which the step must not touch.
 KEPT = "appearance.theme_base"
 
-#: Every family in each role, and the face it meant there.
 MEANT = {
     MAIN: {
         "archivo": "archivo",
@@ -77,8 +67,6 @@ async def test_a_family_becomes_the_face_it_meant_in_both_roles(
 
 
 async def test_two_families_taken_apart_stay_apart(temp_db: Database) -> None:
-    """One family's main face over another's secondary face is carried half by half, and two
-    people's answers are each their own."""
     await _made(
         temp_db,
         (
@@ -97,7 +85,6 @@ async def test_two_families_taken_apart_stay_apart(temp_db: Database) -> None:
 
 
 async def test_a_face_already_named_is_left_alone(temp_db: Database) -> None:
-    """A library past the step holds face names, and running the carrying twice changes nothing."""
     await _made(temp_db, (("u1", MAIN, '"space-grotesk"'), ("u1", SECOND, '"dm-sans"')))
     assert await _stepped(temp_db) == {
         ("u1", MAIN): '"space-grotesk"',

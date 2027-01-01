@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * What one User has been granted, as Settings > User Management shows it: the kinds with their
- * counts, then each kind's things a page at a time, read only when its row is opened.
- */
 /* LIVE: followed by lib/settings-ui/UserGrants.svelte (the summary and the open kind, on the library bell) */
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -14,10 +10,8 @@ export type Granted = components['schemas']['GrantedReport'];
 export type GrantedThing = components['schemas']['GrantedThingResponse'];
 export type GrantEffect = components['schemas']['Effect'];
 
-/** How many things one page of a kind holds. */
 const GRANTED_PAGE = 50;
 
-/** Each kind a grant can be on, in the order the page lists them, by its words on screen. */
 export const GRANTED_KINDS: readonly {
 	kind: ShareableType;
 	one: string;
@@ -38,7 +32,6 @@ export function readGranted(user: string): Promise<Granted> {
 	return api.get<Granted>('/sharing/granted', { query: { user } });
 }
 
-/** What a group's thing is called: its name, or its kind for one gone or in a locked Hidden. */
 export function groupThingName(thing: { kind: ShareableType; name: string | null }): string {
 	if (thing.kind === 'global') return 'The whole library';
 	if (thing.name) return thing.name;
@@ -46,7 +39,6 @@ export function groupThingName(thing: { kind: ShareableType; name: string | null
 	return `A ${kind?.one ?? 'thing'}`;
 }
 
-/** Where a thing opens: its own page, a folder's place in Browse, a file's page. */
 export function grantedHref(
 	kind: ShareableType,
 	thing: { id: string | null; place: string | null }
@@ -65,18 +57,15 @@ export function grantedHref(
 	return null;
 }
 
-/** Where the last page of this many begins. */
 function lastPage(total: number): number {
 	return Math.max(0, Math.ceil(total / GRANTED_PAGE) - 1) * GRANTED_PAGE;
 }
 
-/** One kind's things for one User and one effect, a page at a time, from the first press. */
 export class GrantedList {
 	things = $state<GrantedThing[]>([]);
 	at = $state(0);
 	loaded = $state(false);
 	failed = $state(false);
-	/** What was caught, for the problem line. */
 	failure = $state<unknown>(null);
 
 	readonly #user: string;
@@ -103,7 +92,6 @@ export class GrantedList {
 		return this.#total() > GRANTED_PAGE;
 	}
 
-	/** The numbered pager under the list: each move asks the server for that page. */
 	get pager(): PagerProps {
 		const total = this.#total();
 		return {

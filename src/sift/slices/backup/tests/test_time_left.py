@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A backup on Activity: one row for every run, pressed or on its schedule, whose Time left comes
-from this run's own measured pace and from nothing before it."""
 
 from __future__ import annotations
 
@@ -28,7 +26,6 @@ class Clock:
 def test_backups_are_one_row_on_activity_tied_to_their_task() -> None:
     (chore,) = [one for one in HOUSEKEEPING if one.job_type == BACKUP_RUN]
     assert chore.task == TASK_ID
-    # Priced by its own run, never by the runs before it.
     assert not chore.priced
 
 
@@ -45,7 +42,6 @@ async def test_time_left_is_measured_in_this_run_and_calculating_until_then() ->
     assert pace.time_left() == OwnEstimate(), "too short a stretch to measure"
     clock.at += 9
     await pace.heard(0.3)
-    # 0.2 of it in 10 seconds: the 0.7 left takes 35.
     assert pace.time_left() == OwnEstimate(seconds=35)
     pace.ended()
     assert pace.time_left() == OwnEstimate()
@@ -76,7 +72,6 @@ async def test_a_run_tells_its_pace_and_activity_reads_it(
     ran = Ran(pressed=True)
     await run_backup(ran, service=service, pace=pace)  # type: ignore[arg-type]
 
-    # 0.4 in 4 seconds: the 0.4 left takes 4 more.
     assert seen == [OwnEstimate(seconds=4)]
     assert ran.progress[:2] == [0.2, 0.6], "the job's own progress is still told"
     assert own_estimate(BACKUP_RUN) == OwnEstimate(), "a finished run says no time"

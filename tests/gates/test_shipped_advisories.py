@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The advisory watch over the programs the installer ships, with OSV stood in for.
-
-`scripts/check_shipped_advisories.py` asks the network, so nothing here does: OSV's batch answer is
-made by each test. What is held: every shipped entry says how it is asked, an advisory against a
-pinned version fails the run and names it, none passes, and an unanswered question is never a pass.
-An advisory passes only by a line of the record, for the version that line names, while OSV still
-reports it.
-"""
 
 from __future__ import annotations
 
@@ -91,8 +83,6 @@ SMALL: dict[str, Any] = {
 
 
 class Osv:
-    """OSV's batch endpoint, answering from a table of advisory ids keyed by package or commit."""
-
     def __init__(self, advisories: dict[str, list[str]] | None = None) -> None:
         self.advisories = advisories or {}
         self.asked: list[dict[str, Any]] = []
@@ -113,7 +103,6 @@ class Osv:
         return json.dumps({"results": results}).encode("utf-8")
 
 
-#: A line of the record for the advisory the tests give `golang.org/x/net`.
 JUDGED = (
     "GO-2026-0001",
     "tunnel > golang.org/x/net",
@@ -194,7 +183,6 @@ def test_an_advisory_the_record_passes_for_that_version_does_not_fail_the_run(
 def test_a_line_passes_only_the_version_it_names(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The pin moved on from the version judged: the advisory is new again, and the line is dead."""
     osv = Osv({"golang.org/x/net@0.57.0": ["GO-2026-0001"]})
     older = (JUDGED[0], JUDGED[1], "v0.56.0", *JUDGED[3:])
 
@@ -210,7 +198,6 @@ def test_a_line_passes_only_the_version_it_names(
 def test_a_line_passes_only_the_thing_it_names(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The same id and the same version number, recorded for something else."""
     osv = Osv({"requests@2.34.2": ["GO-2026-0001"]})
     elsewhere = (JUDGED[0], JUDGED[1], "2.34.2", *JUDGED[3:])
 
@@ -265,7 +252,6 @@ def test_a_record_that_is_not_there_stops_the_run(
 
 
 def test_a_library_that_says_how_it_is_asked_is_asked_that_way(tmp_path: Path) -> None:
-    """Its source names the code's home, which is not the index OSV files it under."""
     inside = {
         "name": "Brotli",
         "version": "1.2.1",

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run of starter pictures in History, worded when shown: Sift did it, from which boxes, for whom.
-
-A stored title such as "Added 300 starter pictures from FansDB and StashDB for 90 people" names
-nobody doing it, on a person's page and in the feed.
-"""
 
 from __future__ import annotations
 
@@ -66,8 +61,6 @@ def test_an_older_run_reads_its_boxes_from_its_title_and_nothing_is_guessed() ->
 
 
 def test_on_one_persons_page_the_line_is_the_part_about_them() -> None:
-    """A person's page does not draw "Sift added 300 starter pictures from FansDB and StashDB for
-    90 people". On her page it is her part, named by the reader as "them"."""
     run = {"references": {"01P": ["a", "b", "c", "d"], "01Q": ["e"]}, "boxes": ["FansDB"]}
 
     hers = _worded(run, page=("person", "01P"))
@@ -80,12 +73,10 @@ def test_on_one_persons_page_the_line_is_the_part_about_them() -> None:
         " for ",
         Named(kind="person", id="01P"),
     )
-    # A run from several boxes kept no box per person, so her part names none rather than a guess.
     several = _worded({**run, "boxes": ["FansDB", "StashDB"]}, page=("person", "01P"))
     assert several is not None and " from " not in "".join(
         p for p in several.said if isinstance(p, str)
     )
-    # Somebody else's page, or a page the run did not add to, keeps the run's own line.
     elsewhere = _worded(run, page=("person", "01Z"))
     assert elsewhere is not None and "2 People" in elsewhere.said
 
@@ -98,8 +89,6 @@ def test_a_run_this_build_cannot_read_keeps_its_stored_title() -> None:
 
 
 class _Retiring:
-    """The feature, as the Undo reaches it: which starters it was asked to retire."""
-
     def __init__(self) -> None:
         self.retired: list[list[str]] = []
 
@@ -108,8 +97,6 @@ class _Retiring:
 
 
 async def test_undo_retires_every_starter_the_run_filed() -> None:
-    """Retired, as a "no" retires them: the rows stay, so the same pictures are not filed
-    again by the next link or press."""
     feature = _Retiring()
     records = StarterRecords(cast(Any, feature))
     payload = json.dumps({"references": {"01P": ["a", "b"], "01Q": ["c"]}})

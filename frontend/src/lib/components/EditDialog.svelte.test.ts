@@ -1,22 +1,3 @@
-/* What the editor panel promises, rendered rather than read off the source.
- *
- * Six claims are load-bearing here and none of them survive being checked by reading the file:
- *
- * 1. **What is offered depends on what kind of file it is.** A photograph is not trimmed and a
- *    video is not cropped, and the server refuses both, so a panel offering either is a button
- *    that cannot work.
- * 2. **It asks the server again every time anything changes**, including every frame of a drag.
- *    A panel answering from a first reply describes a rectangle nobody drew.
- * 3. **A refusal is shown and the button goes dead**, rather than the press being allowed and the
- *    failure arriving as a toast a moment later.
- * 4. **Dragging a handle produces the rectangle in the PICTURE's pixels**, not the ones on screen.
- *    Getting that conversion wrong is a crop that looks right and is not.
- * 5. **One Save carries everything that was done, in order.** Sent one at a time they would be one
- *    file each, and only the last would be the one anybody wanted.
- * 6. **The size it aims at is the picture as it is SEEN**, which for a photograph a camera turned
- *    is not the size Sift recorded.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { words } from '$lib/design/testing.svelte';
 import { flushSync, mount } from 'svelte';
@@ -30,7 +11,6 @@ const answers = vi.hoisted(() => ({
 	start: vi.fn()
 }));
 
-/* Where the file is stored: one place unless a test says otherwise. */
 const stored = vi.hoisted(() => ({ copies: [] as { location_id: string; path: string }[] }));
 vi.mock('$lib/organize/copies', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -65,8 +45,6 @@ function verdict(over: Partial<Record<string, unknown>> = {}) {
 	};
 }
 
-/* Whole files rather than the three or four fields each test leans on. A detail response carries
-   every one of these, so a fixture that carries fewer is a file the server never sends. */
 const A_PHOTOGRAPH: EditableAsset = {
 	id: 'a1',
 	media_type: 'image',
@@ -113,9 +91,6 @@ async function render(asset: EditableAsset = A_PHOTOGRAPH, mode: 'trim' | 'gif' 
 	return props;
 }
 
-/* The panel waits for the rectangle to hold still before it asks the server, so settling here is a
-   real wait rather than a few microtasks: without it every assertion about what was asked would be
-   made before anything had been. */
 const ASK_AFTER = 150;
 
 async function settle() {
@@ -153,7 +128,6 @@ function saveButton(): HTMLButtonElement | undefined {
 	) as HTMLButtonElement | undefined;
 }
 
-/** The last thing the server was asked about. */
 function asked(): {
 	steps: Record<string, unknown>[];
 	filename: string | null;
@@ -162,7 +136,6 @@ function asked(): {
 	return answers.preflight.mock.calls.at(-1)?.[1];
 }
 
-/** A handle on the crop rectangle, and the stage measured to a known size. */
 function grip(which: string): HTMLElement {
 	const stage = document.querySelector('figure') as HTMLElement;
 	stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
@@ -181,10 +154,6 @@ function drag(node: HTMLElement, to: { x: number; y: number }): void {
 
 describe('which door the panel was opened by', () => {
 	it('is named for what it does to this kind of file', async () => {
-		/*
-		 * "Modify" over a picture, not "Edit": much of the app uses "Edit" for renaming, and this
-		 * row sits right above Rename, so the two must not read as the same offer.
-		 */
 		await render(A_PHOTOGRAPH);
 		expect(onScreen()).toContain('Modify this picture');
 
@@ -194,9 +163,6 @@ describe('which door the panel was opened by', () => {
 	});
 
 	it('opens straight into making a GIF when that is the row that was pressed', async () => {
-		/* Create GIF is its own row, and this is what it buys: the panel arrives already on the
-		   GIF, rather than on Trim with a switch to find inside it. Asserted through what is
-		   SENT, which is the only thing that decides what comes out the other end. */
 		await render(A_VIDEO, 'gif');
 
 		expect(asked().steps[0].operation).toBe('gif');
@@ -231,7 +197,6 @@ describe('the editor panel', () => {
 				'Mirror down'
 			])
 		);
-		// There is no separate resize: a rectangle drawn freely is the same instruction.
 		expect(labels()).not.toEqual(expect.arrayContaining(['Resize', '5s', '15s']));
 	});
 
@@ -242,8 +207,6 @@ describe('the editor panel', () => {
 	});
 
 	it('shows the video itself, which is what the marks are drawn on', async () => {
-		// The frames are the real thing rather than a strip built after import, so a file added a
-		// moment ago is as editable as one that has been here a year.
 		await render(A_VIDEO);
 		const shown = document.querySelector('video');
 		expect(shown).not.toBeNull();
@@ -251,8 +214,6 @@ describe('the editor panel', () => {
 	});
 
 	it('asks nothing at all about a photograph nothing has been done to yet', async () => {
-		// There is no edit to ask about. Inventing one to ask with would name the copy after
-		// something nobody did.
 		await render(A_PHOTOGRAPH);
 		expect(answers.preflight).not.toHaveBeenCalled();
 		expect(saveButton()?.disabled).toBe(true);
@@ -292,9 +253,6 @@ describe('the editor panel', () => {
 	});
 
 	it('turns a handle dragged on screen into a rectangle in the picture own pixels', async () => {
-		/* The whole point of the conversion. The panel draws the picture at whatever width it has
-		   and the server is told about a rectangle in the 800 by 600 the photograph really is, so a
-		   handle dragged to the middle of a 400-pixel-wide element is 400 across in real pixels. */
 		await render(A_PHOTOGRAPH);
 		drag(grip('se'), { x: 200, y: 150 });
 		await settle();
@@ -309,7 +267,6 @@ describe('the editor panel', () => {
 		drag(grip('se'), { x: 5000, y: 5000 });
 		await settle();
 
-		// Still the whole picture, so there is nothing to crop and nothing is asked.
 		expect(answers.preflight).not.toHaveBeenCalled();
 	});
 
@@ -320,8 +277,6 @@ describe('the editor panel', () => {
 		press('Turn right');
 		await settle();
 
-		// The turn is applied to the picture first and the rectangle travels with it, so the
-		// rectangle that goes is the one drawn, turned, and it goes in one request.
 		expect(asked().steps).toEqual([
 			{ operation: 'rotate', turn: 'right' },
 			{ operation: 'crop', left: 300, top: 0, width: 300, height: 400 }
@@ -329,13 +284,6 @@ describe('the editor panel', () => {
 	});
 
 	it('aims at the picture as it is SEEN, not as it is stored', async () => {
-		/* A photograph a phone turned: stored 4000 by 3000 and drawn 3000 by 4000. The browser obeys
-		   the camera's note without being asked, so a panel aiming at the stored size draws its
-		   rectangle over one picture and cuts it out of another.
-
-		   Read off what is SENT rather than off a sentence: the rectangle that opens covers the
-		   whole picture, so it is taller than it is wide only if the frame the panel is working in
-		   is the turned one. */
 		answers.frame.mockResolvedValue({ asset_id: 'a1', width: 3000, height: 4000 });
 		await render({ ...A_PHOTOGRAPH, width: 4000, height: 3000 });
 		drag(grip('se'), { x: 200, y: 150 });
@@ -348,11 +296,6 @@ describe('the editor panel', () => {
 	});
 
 	it('reports the size the SERVER will really produce, not the one it sent', async () => {
-		/*
-		 * A crop lands on the picture's colour blocks whether anybody rounds it or not, so the
-		 * server rounds it and says so. The panel says the size once, in the line about what the
-		 * copy comes out as, rather than echoing its own numbers.
-		 */
 		answers.preflight.mockResolvedValue(
 			verdict({
 				left: 400,
@@ -389,8 +332,6 @@ describe('the editor panel', () => {
 	});
 
 	it('sends a typed name without an extension on it', async () => {
-		// The extension is decided by what the copy is encoded as rather than by anybody typing, and
-		// a perfectly good picture named `.txt` cannot be opened by name.
 		await render(A_VIDEO);
 		const field = document.querySelector('input[type="text"]') as HTMLInputElement;
 		field.value = 'the good one';
@@ -430,7 +371,6 @@ describe('the editor panel', () => {
 	});
 
 	it('keeps a length inside a video shorter than the length asked for', async () => {
-		// Ten minutes is the fixture; asking for a minute from the very end has to come back.
 		await render({ ...A_VIDEO, duration_ms: 8_000 });
 		press('60s');
 		await settle();

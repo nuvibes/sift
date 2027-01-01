@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE ONE COPY HELPER: words that copy themselves when pressed, with a tooltip saying Copy,
-	 * then Copied, then Copy again. `Pressable`, since its size is the text's; through `copyText`,
-	 * since plain http has no `navigator.clipboard`. A toast only when it fails.
-	 */
 	import type { Snippet } from 'svelte';
 	import { onDestroy } from 'svelte';
 
@@ -43,7 +38,6 @@
 	});
 </script>
 
-<!-- A finger opens no tooltip, so on a phone the word is shown for as long as it is true. -->
 <Tooltip label={copied ? 'Copied' : 'Copy'} staysOnPress held={copied && phoneWidth.yes} {shrinks}>
 	<Pressable
 		class="copyable {className}"
@@ -57,7 +51,6 @@
 </Tooltip>
 
 <style>
-	/* `:global`: the class is handed to `Pressable`. */
 	:global(.copyable) {
 		max-inline-size: 100%;
 		min-inline-size: 0;
@@ -66,7 +59,6 @@
 		text-align: start;
 	}
 
-	/* What it holds is text to copy, so a finger's hold may still select it. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(button.pressable.copyable) {
 			user-select: text;

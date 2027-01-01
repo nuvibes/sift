@@ -1,5 +1,3 @@
-/* What more there is to read about a setting: a fold under it, and on a phone a press at its row's
- * end that opens a sheet of the same words. */
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 

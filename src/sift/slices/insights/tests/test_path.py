@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Get to know Sift, judged from a library written by hand on a fixed clock.
-
-Every table is the application's own (the whole schema is built), and the Organize board is a real
-`Workbench` with stand-in piles.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +10,7 @@ from typing import cast
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Lacking, LibraryStore
@@ -35,7 +30,6 @@ from sift.slices.insights.recaps_models import RecapHead
 from sift.slices.insights.store import day_bounds, recaps_of, write_recap
 from sift.testing.fixtures import create_user
 
-#: A Wednesday, at noon on this device's clock.
 TODAY = date(2026, 9, 23)
 NOW = datetime(2026, 9, 23, 12, 0).timestamp()
 
@@ -46,8 +40,6 @@ def noon(day: date) -> int:
 
 @dataclass
 class Pile:
-    """One Organize pile, answering from values the test set."""
-
     name: str
     count: int
     band: Band = Band.DECISION
@@ -144,20 +136,15 @@ async def library(temp_db: Database, settings: Settings) -> Library:
 
 
 async def goals(library: Library, viewer: Viewer | None = None) -> dict[str, Goal]:
-    """Every goal the paths hold for this User, read the way the section reads them."""
     answer = await library.path.summary(viewer or library.admin)
     return {goal.id: goal for one in answer.paths for goal in one.goals}
 
 
 async def achieved(library: Library, viewer: Viewer | None = None) -> list[RecapHead]:
-    """Read the paths (which freezes what a page may judge), then the achievements now filed."""
     who = viewer or library.admin
     await library.path.summary(who)
     heads = [achievement_head(row) for row in await recaps_of(library.db, who.id)]
     return [head for head in heads if head is not None]
-
-
-# --- the paths ------------------------------------------------------------------------------------
 
 
 def test_every_goal_is_on_exactly_one_path_and_every_path_names_real_goals() -> None:
@@ -167,7 +154,6 @@ def test_every_goal_is_on_exactly_one_path_and_every_path_names_real_goals() -> 
 
 
 def test_the_paths_are_drawn_from_the_whole_app_and_never_only_from_organize() -> None:
-    """Organize is one path of several: most goals are done somewhere else in Sift."""
     by_id = {rule.id: rule for rule in GOALS}
     elsewhere = [
         name for one in PATHS for name in one.goals if not by_id[name].href.startswith("/organize")
@@ -214,9 +200,6 @@ async def test_a_guest_walks_only_the_paths_and_goals_a_guest_can_reach(library:
             ],
         )
     ]
-
-
-# --- the goals that are a first time -----------------------------------------------------------------
 
 
 async def test_every_first_time_goal_is_judged_from_the_record(library: Library) -> None:
@@ -293,9 +276,6 @@ async def test_a_decision_somebody_else_made_does_not_tick_this_users_goal(
     assert not (await goals(library))["name_face"].done
 
 
-# --- the achievements -----------------------------------------------------------------------------
-
-
 async def test_an_achievement_is_frozen_once_on_the_day_it_happened(library: Library) -> None:
     first = date(2025, 9, 1)
     await library.play(noon(first))
@@ -316,7 +296,6 @@ async def test_a_card_this_user_emptied_is_an_achievement(library: Library) -> N
     library.board.register(Pile("folders", 0, title="Folders to review"))
     library.board.register(Pile("shoots", 0))
     await library.decision("folders", noon(TODAY - timedelta(days=2)))
-    # Not judged until the board has answered once: the page never surveys it.
     assert await achieved(library) == []
     await library.board.board(library.admin)
 
@@ -324,7 +303,6 @@ async def test_a_card_this_user_emptied_is_an_achievement(library: Library) -> N
     assert [(head.period, head.span) for head in heads] == [
         ("achievement:queue_emptied", "September 21, 2026")
     ]
-    # Frozen: a later decision on another emptied card does not make a second one.
     await library.decision("shoots", noon(TODAY))
     again = await achieved(library)
     assert [head.id for head in again] == [head.id for head in heads]
@@ -333,7 +311,6 @@ async def test_a_card_this_user_emptied_is_an_achievement(library: Library) -> N
 async def test_a_card_still_waiting_or_emptied_by_nobody_here_is_passed_over(
     library: Library,
 ) -> None:
-    """Only an empty card this User decided on counts, wherever it sits on the board."""
     library.board.register(Pile("folders", 3))
     library.board.register(Pile("tags", 0))
     library.board.register(Pile("shoots", 0))
@@ -348,9 +325,6 @@ async def test_a_card_still_waiting_or_emptied_by_nobody_here_is_passed_over(
     ]
 
 
-# --- the board's cards, and the milestones in full ----------------------------------------------
-
-
 async def test_a_record_of_a_group_with_no_card_rides_on_nothing(library: Library) -> None:
     library.board.register(Pile("folders", 5))
     library.board.register(Pile("discarded", 9, band=Band.RECORD, group="nobody"))
@@ -361,9 +335,6 @@ async def test_a_record_of_a_group_with_no_card_rides_on_nothing(library: Librar
 async def test_a_groups_waiting_piles_join_the_first_ones_card_and_its_records_ride_on_it(
     library: Library,
 ) -> None:
-    """The board's own joining: the waiting piles of one group are one card under the first, their
-    counts added; a record of the group rides on that card uncounted; a pile with no group stands
-    alone however many others have none."""
     library.board.register(Pile("folders", 2, group="sorting", group_title="Sorting"))
     library.board.register(Pile("tags", 5))
     library.board.register(Pile("shoots", 3, group="sorting"))
@@ -381,8 +352,6 @@ async def test_a_groups_waiting_piles_join_the_first_ones_card_and_its_records_r
 
 @dataclass
 class ReceiptsOnly:
-    """A reverser with no card of its own, declaring the group whose card it records for."""
-
     name: str
     group: str | None
 
@@ -400,8 +369,6 @@ class ReceiptsOnly:
 async def test_a_decision_recorded_under_a_receipt_only_name_credits_its_groups_card(
     library: Library,
 ) -> None:
-    """Naming a group on the Faces card is recorded under a name that is no card: the card carries
-    that name once, a reverser of another group adds nothing, and emptying the card is credited."""
     library.board.register(Pile("faces", 0, group="faces"))
     library.board.register_reverser(ReceiptsOnly("identified", "faces"))
     library.board.register_reverser(ReceiptsOnly("elsewhere", "other"))
@@ -420,8 +387,6 @@ async def test_a_decision_recorded_under_a_receipt_only_name_credits_its_groups_
 
 
 async def test_only_the_achievements_the_paths_know_are_goals(library: Library) -> None:
-    """A period's recap and an achievement no longer awarded are in the same table; neither is
-    a goal, and neither marks one done."""
     await write_recap(library.db, library.admin.id, "month:2026-08", "[]")
     await write_recap(library.db, library.admin.id, "achievement:retired", "[]")
     assert await achieved(library) == []
@@ -429,7 +394,6 @@ async def test_only_the_achievements_the_paths_know_are_goals(library: Library) 
 
 
 async def named_faces(library: Library, faces: int, at: int, *, act: str = "named-groups") -> None:
-    """One press on the faces board that named `faces` faces, as the board writes it."""
     payload = json.dumps({"act": act, "track_ids": [f"t{one}" for one in range(faces)]})
     await library.run(
         "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload,"
@@ -450,7 +414,6 @@ async def test_a_faces_milestone_is_dated_the_day_the_count_crossed_it(library: 
         ("achievement:faces_100", "August 14, 2026"),
         ("achievement:faces_1000", "September 21, 2026"),
     }
-    # Both frozen: the next read judges nothing and files nothing.
     await library.path.summary(library.admin)
     rows = await library.db.fetch_all(
         "SELECT COUNT(*) AS n FROM recaps WHERE user_id = ?", (library.admin.id,)
@@ -469,8 +432,6 @@ async def test_a_first_sitting_on_the_29th_of_february_comes_round_on_the_1st_of
 
 
 async def test_a_year_not_yet_come_round_is_no_achievement(library: Library) -> None:
-    """A first sitting a day short of a year ago is not a year of Sift yet: nothing is filed, and
-    the goal is not done."""
     await library.play(noon(TODAY.replace(year=TODAY.year - 1) + timedelta(days=1)))
     assert await achieved(library) == []
     answer = await library.path.summary(library.admin)
@@ -486,10 +447,6 @@ async def test_a_card_emptied_by_somebody_else_is_not_this_users(library: Librar
 
 @dataclass
 class Counted:
-    """The two library counts the fingerprinted milestone reads, as the test sets them. The counts
-    themselves are the content model's, proved by its own suite; what is under test here is the
-    judgement made from them."""
-
     files: int
     lacking: int
     coming: int = 0
@@ -540,13 +497,11 @@ async def test_fingerprints_a_generate_run_made_date_the_day_they_were_done(
 async def test_every_file_fingerprinted_is_an_admins_and_only_when_it_is_true(
     library: Library,
 ) -> None:
-    # A file not read yet is a file not fingerprinted yet.
     for files, lacking, coming in ((0, 0, 0), (3, 1, 0), (3, 0, 2)):
         made = await path.make_due(
             library.db, library.admin.id, TODAY, content=counted(files, lacking, coming)
         )
         assert made == [], (files, lacking, coming)
     assert await path.make_due(library.db, library.guest.id, TODAY, content=counted(3, 0)) == []
-    # No fingerprinting run on record: dated the day it was noticed.
     whole = await path.library_fingerprinted(library.db, counted(3, 0), TODAY)
     assert whole is not None and whole.day == TODAY

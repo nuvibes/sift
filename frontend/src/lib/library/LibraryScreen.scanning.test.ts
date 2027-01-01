@@ -1,4 +1,3 @@
-/* An open library folder with nothing inside it yet, while a scan of it waits or runs. */
 import { expect, it } from 'vitest';
 
 import source from './LibraryScreen.svelte?raw';

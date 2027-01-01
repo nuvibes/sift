@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The small seams the composition root hands features that may not ask each other: a folder made a
-library folder of its own, room asked of the mover, the sets a start owes, the public address, who
-a session belongs to, and the storage each asset is read from."""
 
 from __future__ import annotations
 
@@ -47,9 +44,6 @@ from sift.wiring import catch_up, file_actions, imports, sign_in, swapping
 from sift.wiring.face_subscriptions import build_face_subscriptions
 
 pytestmark = pytest.mark.unit
-
-
-# --- a folder made a library folder of its own
 
 
 async def test_a_folder_made_its_own_library_folder_takes_its_import_answers_along(
@@ -103,8 +97,6 @@ async def test_a_folder_change_asks_whether_a_scan_holds_that_library_folder(
 
 
 class _QueueThatNames(_Queue):
-    """The queue, keeping who each type was last asked for by."""
-
     def __init__(self) -> None:
         super().__init__()
         self.asked_by: dict[str, str | None] = {}
@@ -137,11 +129,7 @@ async def test_a_folder_that_arrived_is_watched_and_scanned_once_every_file_is_t
     assert watcher.refreshed == int(watched)
     scans = [payload for job, payload in queue.enqueued if job == library_roots.SCAN]
     assert scans == ([{"root_id": "root-1"}] if finished else [])
-    # Asked for by whoever moved the folder, so it goes ahead of what Sift queued by itself.
     assert queue.asked_by.get(library_roots.SCAN) == ("someone" if finished else None)
-
-
-# --- room on a nearly full disk, asked of the mover
 
 
 async def test_room_for_a_download_is_asked_of_the_mover_when_it_is_needed(
@@ -165,9 +153,6 @@ async def test_room_for_a_download_is_asked_of_the_mover_when_it_is_needed(
 
     assert await downloads._make_room(app, tmp_path, 4096) is room
     assert asked == [(tmp_path, 4096)]
-
-
-# --- the Smart Search sets a start owes
 
 
 class _Meaning:
@@ -233,13 +218,9 @@ async def test_a_start_goes_on_with_the_new_models_unless_describing_runs_only_w
     assert resumed == [meaning] * asked
 
 
-# --- the public address and who a session belongs to
-
-
 async def test_saving_the_public_address_opens_the_front_door_to_it_and_keeps_its_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A changed address moves the door already standing, so the knocks it counted stay."""
     from fastapi import FastAPI
 
     from sift.kernel.front_door import FRONT_DOOR, PUBLIC_ADDRESS_KEY
@@ -277,14 +258,9 @@ async def test_a_session_locked_on_this_connection_belongs_to_nobody_before_its_
     assert found is None or found is viewer
 
 
-# --- the storage each asset is read from, for the pool's giving way
-
-
 async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The copy a job reads: the one in the cache, on no library storage, else the first present,
-    by its own folder's storage where that is known and its library folder's where not."""
     from sift.kernel import lanes, storage_memory
     from sift.kernel.content.identity_models import Location, LocationStatus
     from sift.kernel.content.library import Root, RootKind
@@ -343,12 +319,8 @@ async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
         "asked once, waited for once"
     )
 
-    # A storage named before keeps its name while the system is asked again.
     known.clear()
     assert await storages(["A1"]) == {"A1": share}
-
-
-# --- extra copies: the switch on the runs after a scan, and the Undo of a pass
 
 
 @pytest.mark.parametrize(("stored", "on"), [("off", False), ("sift", True), ("disk", True)])
@@ -404,9 +376,6 @@ async def test_an_undo_lets_the_copies_back_and_scans_each_library_folder_for_it
     ]
 
 
-# --- Approve and Decline, on the message about a guest's request
-
-
 async def test_an_answer_on_a_message_reaches_the_request_it_is_about(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -445,9 +414,6 @@ async def test_an_answer_on_a_message_reaches_the_request_it_is_about(
     assert answered == [("approve", "r1"), ("decline", "r1")]
 
 
-# --- a subscribed facial fingerprints file leaves the way a download does
-
-
 @pytest.mark.parametrize(
     ("route", "said"), [(DIRECT, UNREACHED), ("a-tunnel-that-is-down", NO_ROUTE)]
 )
@@ -458,8 +424,6 @@ async def test_a_subscribed_address_is_asked_through_the_downloads_way_out_or_no
     route: str,
     said: str,
 ) -> None:
-    """Direct with no resolver answering, it is a wait in words; a tunnel that is down never falls
-    back to asking directly."""
     from fastapi import FastAPI
 
     await temp_db.initialize_schema()

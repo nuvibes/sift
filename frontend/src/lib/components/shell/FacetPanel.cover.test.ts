@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Added column's days, which dimension each column shows, and a search the server refuses. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -17,7 +16,6 @@ import { facetCounts } from './facet-counts.svelte';
 import { pinnedFilterTypes, rememberPinnedFilterTypes } from '$lib/shell/interface-state.svelte';
 import FacetPanel from './FacetPanel.svelte';
 
-/* A pin is kept on the account, which is not what these are about. */
 noServerAt('/api/settings/interface');
 
 type Asked = { query?: { facet?: string | string[]; match?: string } };

@@ -1,13 +1,3 @@
-/*
- * One long press does one thing: it selects. The menu on a touch screen is behind the three dots,
- * and at a phone's width every menu is a sheet from the foot of the screen.
- *
- * Left to the library, a finger held on a tile would select it at 300 ms and then the menu
- * library's own touch hold would open a desktop dropdown over it at 700: two answers to one
- * press. The hold is `TileGesture`'s; these prove the menu does not answer it, by either of the
- * two ways a touch screen asks, and that a mouse and the keyboard still reach
- * it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -21,7 +11,6 @@ import ItemProbe from './ContextMenuItemProbe.test.svelte';
 import { phoneWidth } from './phone-width.svelte';
 import { keepFocusOnPress, refuseHoldsOnPictures, refusesTheHold, touchPress } from './menu-touch';
 
-/* jsdom has no pointer capture and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -44,8 +33,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** A pointer event of a given kind. `pointerType` is set on the instance, which every engine and
- *  jsdom's constructor agree on, whatever each does with the init dictionary. */
 function pointer(type: string, kind: string, init: MouseEventInit = {}): PointerEvent {
 	const event = new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, ...init });
 	Object.defineProperty(event, 'pointerType', { value: kind });
@@ -64,7 +51,6 @@ function tallMenu(holdOpens = false): HTMLElement {
 
 const openMenus = () => document.querySelectorAll('[role="menu"]').length;
 
-/* A finger drawn down (or up, given a negative travel) a sheet's head, quickly, as a stroke is. */
 function drawDown(target: Element, dy: number): void {
 	const at = (type: string, y: number) => {
 		const event = new PointerEvent(type, {
@@ -108,7 +94,6 @@ describe('a finger held on something with a menu', () => {
 	});
 
 	it('refuses one with no pointer type while a finger is still down', () => {
-		/* An engine that raises `contextmenu` as a plain mouse event: the press in progress answers. */
 		const trigger = tallMenu();
 		trigger.dispatchEvent(pointer('pointerdown', 'touch'));
 		const raised = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -120,8 +105,6 @@ describe('a finger held on something with a menu', () => {
 	});
 });
 
-/* A Theater cell: nothing there is selected by a hold and no three dots sit on it, so its hold is
-   the one way a finger reaches its controls (`holdOpens`). */
 describe('a finger held on a thing a hold cannot select', () => {
 	it('opens the menu', async () => {
 		const trigger = tallMenu(true);
@@ -144,7 +127,6 @@ describe('a mouse and the keyboard', () => {
 	it('still open it from the menu key once a finger has let go', async () => {
 		const trigger = tallMenu();
 		trigger.dispatchEvent(pointer('pointerdown', 'touch'));
-		/* Let go somewhere else entirely: the press ends on the window, not the trigger. */
 		window.dispatchEvent(pointer('pointerup', 'touch'));
 
 		trigger.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -169,15 +151,12 @@ describe('a mouse and the keyboard', () => {
 	});
 });
 
-/* Most pictures wear no menu of Sift's own (the viewer's, a cover, the mini player's), and there a
-   hold would raise the browser's, with its Download and Share. */
 describe('a hold on a picture with no menu', () => {
 	const add = (tag: string, ground = 'transparent') => {
 		const made = document.body.appendChild(document.createElement(tag));
 		made.style.backgroundColor = ground;
 		return made;
 	};
-	/* jsdom lays nothing out: what stands at the point, topmost first, is handed over. */
 	const stands = (...layers: Element[]) => {
 		document.elementsFromPoint = () => layers;
 	};
@@ -258,8 +237,7 @@ describe('at a phone width every menu is a sheet', () => {
 		expect(words(sheet!.querySelector('.menu-sheet-head'))).toBe('Actions');
 		expect(sheet!.getAttribute('role')).toBe('menu');
 
-		/* Placed by the stylesheet alone. jsdom resolves no logical inset, so the placement is read
-		   off the rule itself; the position is read off the element. */
+		// quirk: jsdom resolves no logical inset
 		applyStyles(contextMenuSource);
 		expect(getComputedStyle(sheet!).position).toBe('fixed');
 		expect(contextMenuSource).toMatch(
@@ -273,7 +251,6 @@ describe('at a phone width every menu is a sheet', () => {
 		document.body.append(host);
 		instance = mount(ItemProbe, { target: host, props: {} });
 		flushSync();
-		/* A tap: the library opens a touch trigger on the finger coming UP. */
 		const dots = host.querySelector('button');
 		dots?.dispatchEvent(pointer('pointerdown', 'touch'));
 		dots?.dispatchEvent(pointer('pointerup', 'touch'));
@@ -286,8 +263,6 @@ describe('at a phone width every menu is a sheet', () => {
 	});
 
 	it('does not let the tap that opened the sheet choose the row that lands under it', async () => {
-		/* More pressed over picked files would run a sharing verb on all of them, because the tap's
-		   click arrives after the sheet is drawn under the finger. */
 		phoneWidth.yes = true;
 		const host = document.createElement('div');
 		document.body.append(host);
@@ -308,7 +283,6 @@ describe('at a phone width every menu is a sheet', () => {
 		expect(document.querySelector('.ui-menu.menu-sheet'), 'the ghost tap chose a row').toBeTruthy();
 		expect(row().getAttribute('aria-checked')).toBe('false');
 
-		/* A real press in the sheet is chosen (a ticked row stays open and changes its tick). */
 		row().dispatchEvent(pointer('pointerdown', 'touch'));
 		row().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
 		flushSync();
@@ -316,7 +290,6 @@ describe('at a phone width every menu is a sheet', () => {
 	});
 
 	it('opens a row\u2019s own rows on a press, never on a mouse passing over', async () => {
-		/* They take the sheet's place, so opened in passing they were under the press on its way. */
 		phoneWidth.yes = true;
 		const host = document.createElement('div');
 		document.body.append(host);
@@ -339,10 +312,6 @@ describe('at a phone width every menu is a sheet', () => {
 	});
 
 	it('does not let a mouse or pen press that opened the sheet choose a row by letting go on it', async () => {
-		/* A mouse or a pen opens the door on the way DOWN, so the sheet is under the pointer before
-		   it comes up, and the library's row answers a `pointerup` it saw no press for by clicking
-		   itself (detail 0, which the click guard takes for the keyboard): More would open onto
-		   Rename, and a Theater cell's three dots would run Play. */
 		phoneWidth.yes = true;
 		const host = document.createElement('div');
 		document.body.append(host);
@@ -364,7 +333,6 @@ describe('at a phone width every menu is a sheet', () => {
 		).toBeTruthy();
 		expect(row().getAttribute('aria-checked')).toBe('false');
 
-		/* A press made in the sheet still chooses on its letting go. */
 		row().dispatchEvent(pointer('pointerdown', 'mouse'));
 		row().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
 		flushSync();

@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Migrate from Stash: name Stash's database file, read what is in it, and bring it into this
-	 * library as a task. */
 	import type { components } from '$lib/api/schema';
 	import { onMount, untrack } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -36,8 +34,6 @@
 
 	const COPY = PANE.switcher.stash;
 
-	/* The words for the pictures choice, the two counts it adds to the read, and the line that
-	 * links to what Stash attached to nothing. */
 	const MORE = {
 		pictures: 'Import pictures from Stash',
 		picturesHelp: (list: string) =>
@@ -57,54 +53,43 @@
 		unattached: (list: string, one: boolean) =>
 			`${list} ${one ? "doesn't" : "don't"} have any files in Stash. ${one ? 'It has' : 'They have'} Favorites, ratings or stash-box links, so review the list and delete what you don't want:`,
 		review: { people: 'People', sites: 'Sites', tags: 'Tags' },
-		/* One of each kind, for a count of one. */
 		reviewOne: { people: 'person', sites: 'Site', tags: 'Tag' }
 	} as const;
 
-	/** The walls a review opens, each filtered to what Stash attached to nothing. */
 	const UNATTACHED_WALL = {
 		people: '/people?created=stash_unattached',
 		sites: '/sites?created=stash_unattached',
 		tags: '/tags?created=stash_unattached'
 	} as const;
 
-	/** The files the chooser offers for Stash's database: its own name and the dated copies
-	 * Stash keeps beside it, any other database file, and the `config.yml` that names one. */
 	const STASH_FILES = ['stash-go.sqlite*', '*.sqlite', '*.sqlite3', '*.db', 'config.yml'];
 
-	/** The job type the server runs a Stash import as. `STASH_IMPORT` in the server's slice. */
 	const STASH_JOB = 'stash_import';
 
 	type StashRead = components['schemas']['StashRead'];
 	type WaitingPage = components['schemas']['StashWaitingPage'];
 	type WaitingRow = components['schemas']['StashWaitingRow'];
 
-	/** How many waiting files one read from the server holds. */
 	const WAITING_PAGE = 50;
 
 	let path = $state('');
 	let reading = $state(false);
 	let read = $state<StashRead | null>(null);
-	/* The folders the read matched by name, Stash's and this library's. */
 	const matched = $derived(Object.entries(read?.mapping ?? {}));
 	const matchedSteps = new FirstFew(() => matched.length);
 	let problem = $state<string | null>(null);
 	let asking = $state(false);
-	/** Asking for a new library: the name field and its press are drawn. */
 	let naming = $state(false);
 	let newName = $state<string>(COPY.defaultName);
 	let creating = $state(false);
 	let opening = $state<string | null>(null);
-	/** What waits for its file, as much of it as is read, from the first. */
 	let waiting = $state<Pick<WaitingPage, 'rows' | 'total'> | null>(null);
 	let waitingProblem = $state<string | null>(null);
-	/* A first few of what waits, and the next few a press; a page is read when a step needs it. */
 	const waitingSteps = new FirstFew(() => waiting?.total ?? 0, {
 		held: () => waiting?.rows.length ?? 0,
 		fetch: readWaiting
 	});
 
-	/** The first `wanted` of what waits, at least a page: a list somebody opened stays as far open. */
 	async function readWaiting(wanted: number): Promise<void> {
 		try {
 			const { items, total } = await readTo(
@@ -123,25 +108,19 @@
 			waitingProblem = said(error, COPY.cannotListWaiting);
 		}
 	}
-	/** Bring Stash's pictures of People, Sites and Tags, and the blobs folder where it needs one. */
 	let pictures = $state(true);
 	let blobs = $state('');
 
-	/* The folder the server offers is the starting value, once, so a folder somebody typed is
-	   never replaced by a later read of the same answer. */
 	$effect(() => {
 		const offered = read?.blobs ?? '';
 		if (offered !== '' && blobs === '') blobs = offered;
 	});
 
-	/** How the pictures come, as the two presses send it. */
 	function chosen(): components['schemas']['BringStash'] {
 		const on = offersPictures && pictures;
 		return { pictures: on, blobs: on && read?.blobs ? blobs.trim() || null : null };
 	}
 
-	/* The run's own words are the record's: when it ends the read is asked again, and the line
-	   under it then says what came across. */
 	const importing = new DownloadWatch(
 		STASH_JOB,
 		async () => {
@@ -153,7 +132,6 @@
 
 	const RAN = { ...runWords(), ran: COPY.ran };
 
-	/* The database the kept read came from names the row when the pane opens again. */
 	function namedBy(kept: StashRead | null): void {
 		if (path === '' && kept?.source) path = kept.source;
 	}
@@ -163,22 +141,16 @@
 			try {
 				read = await api.get<StashRead | null>('/stash-migration');
 				namedBy(read);
-			} catch {
-				/* Nothing read yet is the ordinary answer; the row still draws. */
-			}
+			} catch {}
 			await importing.resume();
 		})();
 	});
 
-	/* What waits moves when a landing brings a record across or a run replaces the list
-	   (`waiting.py`), which rings the settings bell: the read is asked again, and the list with it. */
 	whenChanged(settingChanges, () => {
 		void (async () => {
 			try {
 				read = await api.get<StashRead | null>('/stash-migration');
-			} catch {
-				/* The list already drawn stays; the next bell asks again. */
-			}
+			} catch {}
 		})();
 	});
 
@@ -186,17 +158,12 @@
 		return error instanceof ApiError ? (error.detail ?? error.message) : fallback;
 	}
 
-	/* The browser's way to choose: the chooser over the folders Sift has and this device, in a
-	   sheet. A folder found through the device, or the system's own dialog, is given to Sift by the
-	   choosing, as Add a folder does. */
 	const picker = new Picker();
 	const grants = new Grants();
 	let picking = $state(false);
 	let pressedAtTop = $state(false);
-	/** What the open sheet is choosing: Stash's database file, or the folder of its blobs. */
 	let pickingFor = $state<'database' | 'blobs'>('database');
 
-	/** The folder a path on the server is in, by either separator. */
 	function folderOf(chosen: string): string {
 		return chosen.slice(0, Math.max(chosen.lastIndexOf('/'), chosen.lastIndexOf('\\')));
 	}
@@ -212,7 +179,6 @@
 	async function choose() {
 		if (bridge.canChooseFile()) {
 			const chosen = await bridge.chooseFile();
-			// Closing the dialog without choosing is not an error and changes nothing.
 			if (chosen === null) return;
 			path = chosen;
 			await readIt(folderOf(chosen));
@@ -222,8 +188,6 @@
 		await openPicker(STASH_FILES);
 	}
 
-	/* The blobs folder the same way: the machine's own folder dialog in the desktop application,
-	   the folder picker in a browser. */
 	async function chooseBlobs() {
 		if (bridge.canChooseFolder()) {
 			const chosen = await bridge.chooseFolder();
@@ -236,10 +200,8 @@
 		await openPicker([]);
 	}
 
-	/* The database is a FILE, never a folder: several can sit in one folder. */
 	async function useChoice(event: SubmitEvent) {
 		event.preventDefault();
-		// The folder pressed last is the one taken, once it has opened.
 		if (picker.loading) return;
 		const database = pickingFor === 'database';
 		const chosen = database ? picker.file : picker.selected;
@@ -258,15 +220,11 @@
 		await readIt(found);
 	}
 
-	/** Read the database named; `given` is the folder it was found in outside the folders Sift has,
-	 * given to Sift first, as choosing it there says to. */
 	async function readIt(given?: string) {
 		const chosen = path.trim();
 		if (chosen === '') return;
 		reading = true;
 		problem = null;
-		/* A new read replaces the copy the last one left, so what it found is gone with it:
-		   offering to bring it in while this runs would ask for a file that is being written. */
 		read = null;
 		asking = false;
 		naming = false;
@@ -321,7 +279,6 @@
 
 	const n = (key: string): number => Number(read?.summary?.[key] ?? 0);
 
-	/* The counts, each a sentence of its own words, in the order a person checks them. */
 	const lines = $derived(
 		read === null
 			? []
@@ -347,7 +304,6 @@
 				]
 	);
 
-	/* "1,200 People, 150 Sites and 3 Tags", only the kinds that have any. */
 	function kinds(people: number, sites: number, tags: number): string {
 		const said = [
 			[people, MORE.reviewOne.people, MORE.review.people],
@@ -365,7 +321,6 @@
 		n('people_with_a_picture') + n('sites_with_a_picture') + n('tags_with_a_picture') > 0
 	);
 
-	/* What Stash attached to nothing, still here: each kind that has any, and its wall. */
 	const unattached = $derived(
 		(['people', 'sites', 'tags'] as const).filter((kind) => (read?.unattached?.[kind] ?? 0) > 0)
 	);
@@ -373,8 +328,6 @@
 		unattached.reduce((sum, kind) => sum + (read?.unattached?.[kind] ?? 0), 0)
 	);
 
-	/* The list is read again, as far as it is open, whenever the read says anything waits; a run
-	   under way replaces what waits, so nothing is drawn while one runs and it opens shut after. */
 	$effect(() => {
 		const total = read?.waiting ?? 0;
 		if (total === 0 || importing.running) {
@@ -385,8 +338,6 @@
 		void readWaiting(untrack(() => waiting?.rows.length ?? 0));
 	});
 
-	/* What waits on one file, each part a sentence of its own: its stars as this account draws
-	   them, its markers by title and where they start, then its People, Sites and Tags by name. */
 	function waitsOn(row: WaitingRow): string[] {
 		const parts: string[] = [];
 		const stars = ratingScale.shown(row.rating ?? null);
@@ -408,7 +359,6 @@
 	);
 </script>
 
-<!-- The row: the database chosen, the press that chooses it, and the press that reads it again. -->
 <div class="from-stash">
 	<LabelledRow id="backup.stash" label={COPY.name} help={COPY.help} disclosure={COPY.helpMore} wide>
 		{#snippet foot()}
@@ -492,13 +442,10 @@
 				</ul>
 			</Fold>
 			{#if read.ran}
-				<!-- A library that already came across says so, or the press reads as never pressed. -->
 				<p class="warning" role="status">
 					<LastRun run={read.ran} words={RAN} />
 				</p>
 				{#if unattached.length > 0}
-					<!-- What Stash attached to nothing, each kind one press from its own wall filtered
-					     to exactly those rows. -->
 					<p class="note">
 						{MORE.unattached(
 							kinds(
@@ -543,7 +490,6 @@
 				</div>
 			{/if}
 			{#if offersPictures}
-				<!-- The pictures ride with either press: a choice about what comes, asked before it. -->
 				<LabelledRow
 					label={MORE.pictures}
 					help={MORE.picturesHelp(
@@ -630,7 +576,6 @@
 		margin-block-start: var(--space-3);
 	}
 
-	/* The name and its two presses on one line, wrapping where a phone has no room for all three. */
 	.naming {
 		display: flex;
 		flex-wrap: wrap;
@@ -644,7 +589,6 @@
 		flex: 1 1 8rem;
 	}
 
-	/* The presses that answer what was read, at the edge every control ends on. */
 	.line {
 		display: flex;
 		flex-wrap: wrap;
@@ -667,13 +611,11 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The file or folder chosen, as long as it is, free to break anywhere. */
 	.chosen {
 		overflow-wrap: anywhere;
 		color: var(--sift-ink-2);
 	}
 
-	/* The folder sheet: the list, what to do with it, then its two presses at the far edge. */
 	.stash-folder {
 		display: flex;
 		flex-direction: column;
@@ -691,14 +633,11 @@
 		margin-inline-start: auto;
 	}
 
-	/* The one sentence here about what changes in this library, in the reader's own ink. */
 	.warning {
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink);
 	}
-	/* What waits: one entry per file, its name and kind on the first line, then each path Stash
-	   had it at, then what waits on it, in the row's small type. */
 	.waiting-rows {
 		display: flex;
 		flex-direction: column;
@@ -737,7 +676,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The pane's rows and the read-back under them, one column at the pane's own gap. */
 	.from-stash {
 		display: flex;
 		flex-direction: column;

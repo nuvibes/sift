@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One table: who saved a file onto their own machine, and when. An admin's to look back at.
-
-A record, not a control: anyone who can play a file can keep its bytes. Deleting a user takes their
-saves with it; deleting a file keeps the save and forgets which file it was.
-"""
 
 from __future__ import annotations
 
@@ -21,12 +16,8 @@ CREATE TABLE IF NOT EXISTS save_log (
 )
 """
 
-_INDEXES = (
-    # An admin-only view: one person's saves, most recent first.
-    "CREATE INDEX IF NOT EXISTS ix_save_user ON save_log(user_id, saved_at)",
-)
+_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_save_user ON save_log(user_id, saved_at)",)
 
-#: Version 2: a page of everybody's saves in its own order, and a deleted file's saves as a seek.
 _ADDED = (
     "CREATE INDEX IF NOT EXISTS ix_save_recent ON save_log(saved_at DESC, id DESC)",
     "CREATE INDEX IF NOT EXISTS ix_save_asset ON save_log(asset_id) WHERE asset_id IS NOT NULL",
@@ -43,8 +34,6 @@ async def initialize_save_log(connection: Connection, on_disk: int) -> None:
             await connection.execute(index)
 
 
-# `users` comes from the identity component and `assets` from content, so both are built before
-# these keys name them.
 register_schema_initializer(
     SAVE_LOG_COMPONENT,
     SAVE_LOG_VERSION,

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An import whose library folder stops answering part way: given up, tried again, and landed once,
-whatever the copy left waiting did in the end."""
 
 from __future__ import annotations
 
@@ -37,7 +35,6 @@ def disks(
     silent.release()
 
 
-#: Where the import stops: what hangs, and whether it does its work before it goes quiet.
 STEPS: dict[str, tuple[Any, str, bool]] = {
     "whether Sift may write there": (library_write, "check_folder_writable", False),
     "the room on the disk": (shutil, "disk_usage", False),

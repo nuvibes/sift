@@ -1,5 +1,3 @@
-/* An update asked from another computer: the same verified chain, and an installer with no window. */
-
 import { createHash, generateKeyPairSync, sign as signWith } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
@@ -20,8 +18,6 @@ vi.mock('./silent-install', async (original) => ({
 }));
 
 import { applyUpdate } from './update';
-
-/* --- the launcher itself ---------------------------------------------------------------------- */
 
 describe('startSilently', () => {
 	class FakeChild extends EventEmitter {
@@ -86,8 +82,6 @@ describe('startSilently', () => {
 		expect(await (await real())('C:/staging/setup.exe', thrownString)).toBe('refused');
 	});
 });
-
-/* --- the chain, launched silently ------------------------------------------------------------- */
 
 function aKeyPair() {
 	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -187,7 +181,6 @@ describe('applyUpdate, silent', () => {
 
 	it('installs nothing that is not strictly newer than this copy, silently or not', async () => {
 		for (const running of ['0.2.1', '0.2.2', 'not-a-version']) {
-			/* A refused release leaves its installer unread, so each round starts on an empty queue. */
 			fetchAnswers.length = 0;
 			const pair = aKeyPair();
 			queue(pair);

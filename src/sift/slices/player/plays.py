@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing a sitting down, and reading back what a file has been watched."""
 
 from __future__ import annotations
 
@@ -12,11 +11,8 @@ from sift.kernel.db import Connection, Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.use_history import register_clearing
 
-#: Which screen a sitting happened on; `schema.py`'s CHECK spells the same list, held by a test.
-#: Where the panel was opened from is `OpenedFrom`.
 Screen = Literal["panel", "corner", "theater"]
 
-#: The screen a panel was opened over; `link` is an address with nothing behind it.
 OpenedFrom = Literal[
     "library",
     "search",
@@ -39,43 +35,31 @@ OpenedFrom = Literal[
     "other",
 ]
 
-#: What the file was when watched, taken then, since a sitting outlives its file.
 Kind = Literal["video", "image", "gif"]
 
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """Where one sitting happened, written once with its first piece; NULL where never reported."""
-
     screen: Screen | None = None
     opened_from: OpenedFrom | None = None
     kind: Kind | None = None
-    #: The saved Loop it was opened from: an id no key reaches, since the sitting outlives the Loop.
     loop_id: str | None = None
     kept_filter_id: str | None = None
-    #: The Theater session, the `session` column of `theater_sessions`.
     theater_session: str | None = None
-    #: The one thing the screen behind the file was about, as `opened_from` names it.
     opened_from_id: str | None = None
-    #: The client the sitting happened on (`kernel/client.py`).
     device_id: str | None = None
     client_kind: str | None = None
 
 
 NOWHERE = Place()
 
-#: The most seeks one sitting keeps as pairs; `seeks` goes on counting past it.
 MOST_SEEKS = 64
 
-#: The most speeds one sitting keeps: a bound on what a browser can send.
 MOST_SPEEDS = 16
 
 
 @dataclass(frozen=True, slots=True)
 class Inside:
-    """What happened inside one piece of a sitting; None where the client did not say."""
-
-    #: Written by the first piece only.
     start_ms: int | None = None
     seek_log: tuple[tuple[int, int], ...] | None = None
     speeds: dict[float, int] | None = None
@@ -89,23 +73,18 @@ NOTHING_INSIDE = Inside()
 
 @dataclass(frozen=True, slots=True)
 class Named:
-    """One thing a sitting was about: its id and what it was called then."""
-
     id: str
     name: str
 
 
 @dataclass(frozen=True, slots=True)
 class About:
-    """Who and what the file carried when the sitting began, as this User could be shown it."""
-
     people: tuple[Named, ...] = ()
     tags: tuple[Named, ...] = ()
     sites: tuple[Named, ...] = ()
     song: Named | None = None
 
     def packed(self) -> str:
-        """The ids, as `plays.about` keeps them: a kind with nothing on it is left out."""
         lists = {"people": self.people, "tags": self.tags, "sites": self.sites}
         packed: dict[str, object] = {
             key: [one.id for one in got] for key, got in lists.items() if got
@@ -115,7 +94,6 @@ class About:
         return json.dumps(packed, separators=(",", ":"))
 
     def names(self) -> list[tuple[str, Named]]:
-        """Every thing named, with the kind `play_names` keeps it under."""
         named = [("person", one) for one in self.people]
         named += [("tag", one) for one in self.tags]
         named += [("site", one) for one in self.sites]
@@ -133,16 +111,13 @@ _RECORD = (
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 )
 
-#: One row by construction (the partial unique index in `schema.py`).
 _SITTING_SO_FAR = (
     "SELECT id, duration_ms, heat, seeks, seek_log, speeds FROM plays"
     " WHERE user_id = ? AND asset_id = ? AND sitting = ?"
 )
 
-#: Whether the route has to read what the file carries before the write.
 _SITTING_EXISTS = "SELECT 1 FROM plays WHERE user_id = ? AND asset_id = ? AND sitting = ?"
 
-#: One more piece: time and inside counts add, position replaces, `started_at` stays, magnified ORs.
 _EXTEND = (
     "UPDATE plays"
     " SET duration_ms = duration_ms + :watch_ms, ended_at_ms = :position_ms, heat = :heat,"
@@ -156,7 +131,6 @@ _EXTEND = (
     " WHERE id = :id"
 )
 
-#: A thing's name for this User, written only when not already their latest for it.
 _NOTE_NAME = (
     "INSERT INTO play_names (user_id, kind, ref, name, since)"
     " SELECT :user_id, :kind, :ref, :name, :since"
@@ -165,7 +139,6 @@ _NOTE_NAME = (
     "   ORDER BY since DESC, rowid DESC LIMIT 1), '') <> :name"
 )
 
-#: A User's part of their history, cleared on Privacy's Clear: sittings, names and Theater sessions.
 _CLEAR = (
     "DELETE FROM plays WHERE user_id = ?",
     "DELETE FROM play_names WHERE user_id = ?",
@@ -183,20 +156,16 @@ _MS_PER_SECOND = 1000
 
 @dataclass(frozen=True, slots=True)
 class Watched:
-    """How much of one file's viewing this user has behind it."""
-
     sittings: int
     watched_ms: int
     last_at: int | None
 
 
 def _heat_json(heat: dict[int, int]) -> str | None:
-    """The replay map as stored: sparse by slice index, NULL where there was none."""
     return json.dumps({str(index): ms for index, ms in sorted(heat.items())}) if heat else None
 
 
 def _merged_heat(stored: str | None, arriving: dict[int, int]) -> dict[int, int]:
-    """One sitting's replay map so far plus the arriving piece, added slice by slice."""
     merged: dict[int, int] = {}
     if stored:
         try:
@@ -210,12 +179,10 @@ def _merged_heat(stored: str | None, arriving: dict[int, int]) -> dict[int, int]
 
 
 def _rate_key(rate: float) -> str:
-    """A speed as `speeds` keys it: the shortest decimal, so 1.0 and 1 are one key."""
     return f"{rate:g}"
 
 
 def _merged_seeks(stored: str | None, arriving: tuple[tuple[int, int], ...] | None) -> str | None:
-    """The sitting's seeks so far plus this piece's, up to `MOST_SEEKS`; NULL until a piece says."""
     if arriving is None:
         return stored
     kept: list[list[int]] = []
@@ -230,7 +197,6 @@ def _merged_seeks(stored: str | None, arriving: tuple[tuple[int, int], ...] | No
 
 
 def _merged_speeds(stored: str | None, arriving: dict[float, int] | None) -> str | None:
-    """The time at each speed so far, plus this piece's, added speed by speed."""
     if arriving is None:
         return stored
     merged: dict[str, int] = {}
@@ -251,13 +217,10 @@ def _flag(value: bool | None) -> int | None:
 
 
 async def sitting_is_here(database: Database, user_id: str, asset_id: str, sitting: str) -> bool:
-    """Whether this sitting's first piece is already written, so a later piece is not the first."""
     return await database.fetch_one(_SITTING_EXISTS, (user_id, asset_id, sitting)) is not None
 
 
 async def clear_plays(connection: Connection, user_id: str) -> int:
-    """The player's part of clearing a User's history (`kernel/use_history.py`): their sittings and
-    the names kept for them. Answers how many rows went."""
     gone = 0
     for statement in _CLEAR:
         cursor = await connection.execute(statement, (user_id,))
@@ -281,10 +244,6 @@ async def record_play(
     inside: Inside = NOTHING_INSIDE,
     about: About | None = None,
 ) -> None:
-    """Write down one sitting, exactly as it was reported: facts only, the route draws conclusions.
-
-    A sitting in several pieces is one row; `started_at`, `place` and `about` come from the first.
-    """
     made_at = int(time.time())
     whole_ms = (already_reported_ms or 0) + watch_ms
     async with database.write() as connection:
@@ -395,17 +354,8 @@ async def _extend(
 
 
 async def plays_of_asset(database: Database, user_id: str, asset_id: str) -> Watched:
-    """How many sittings this user has had with one file, how long, and when last.
-
-    Per user, like the heart, the stars and the replay curve, and for the reason the curve gives:
-    what somebody else has watched is not a fact about the file.
-
-    Unscoped about the file, and safe for the same reason `history_of_asset` is: the route that asks
-    has already resolved it through a scoped read. Nothing here can name a second file, which is
-    what made the ledger's reads need a rule of their own.
-    """
     row = await database.fetch_one(_OF_ASSET, (asset_id, user_id))
-    if row is None:  # pragma: no cover (an aggregate always answers with one row)
+    if row is None:  # pragma: no cover
         return Watched(sittings=0, watched_ms=0, last_at=None)
     mapping = dict(row)
     return Watched(
@@ -415,6 +365,4 @@ async def plays_of_asset(database: Database, user_id: str, asset_id: str) -> Wat
     )
 
 
-# What the Privacy pane's Clear takes from the player: every sitting and the names kept for them.
-# Registered once, at import, as every part of the history is (`kernel/use_history.py`).
 register_clearing("player", clear_plays)

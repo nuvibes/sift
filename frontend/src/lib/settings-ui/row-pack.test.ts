@@ -1,4 +1,3 @@
-/* A control made of parts follows its row onto a phone. */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 

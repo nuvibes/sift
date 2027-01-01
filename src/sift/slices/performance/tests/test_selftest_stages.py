@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The self-test's stages where they end early or carry on, and the sentences a storage's number is
-given."""
 
 from __future__ import annotations
 
@@ -31,9 +29,6 @@ SHARE = "\\\\nas\\photos\\"
 
 def _level(at_once: int, megabytes: float, seeks: int = 100) -> StorageLevel:
     return StorageLevel(at_once=at_once, seconds=1.0, bytes_read=int(megabytes * 1e6), seeks=seeks)
-
-
-# --- the sentences --------------------------------------------------------------------------------
 
 
 def test_a_tie_or_a_number_it_could_not_tell_is_said_so() -> None:
@@ -80,9 +75,6 @@ def test_wider_is_worse_where_its_seeks_were_slow_and_unknown_without_an_answer(
     assert unread.best is None and not unread.worse_wider
 
 
-# --- reading wider --------------------------------------------------------------------------------
-
-
 async def test_a_wider_reading_that_could_not_tell_leaves_the_first_choice() -> None:
     asked: list[tuple[tuple[int, ...], int | None]] = []
     narrow = selftest.STORAGE_FIRST_WIDTHS
@@ -99,9 +91,6 @@ async def test_a_wider_reading_that_could_not_tell_leaves_the_first_choice() -> 
     assert [one[0] for one in asked] == [widths[:narrow], widths[narrow - 1 :]]
     assert (choice.chosen, choice.why, rounds) == (widths[narrow - 1], choosing.CLEAR, 5)
     assert set(figures) == {widths[narrow - 1], widths[-1]}
-
-
-# --- the encodes ----------------------------------------------------------------------------------
 
 
 async def test_an_encode_of_a_batch_stops_after_its_frames(
@@ -166,12 +155,7 @@ async def test_a_carried_on_run_keeps_its_encodes_and_decoder(
     assert (measured.chosen, measured.why, measured.decode) == (2, choosing.BUSY, decode)
 
 
-# --- the sample -----------------------------------------------------------------------------------
-
-
 def test_each_kind_s_share_of_the_sample_adds_up_to_what_was_wanted() -> None:
-    """Over many mixes: every kind first gets one, none more than it has, and the total is what
-    was wanted or all there is."""
     numbers = random.Random(5)
     for _ in range(500):
         found = {(f".k{at}", 0): numbers.randint(1, 40) for at in range(numbers.randint(1, 7))}
@@ -201,7 +185,6 @@ def test_one_archive_among_many_loose_photos_still_gives_the_sample_one_photo(
 async def test_a_disk_is_read_past_the_cache_where_a_share_cannot_be(
     monkeypatch: pytest.MonkeyPatch, remote: bool, past_the_cache: bool
 ) -> None:
-    """Where the system is not Windows: read from memory, a disk measures as fast as memory."""
     asked: list[bool] = []
 
     async def read_level(

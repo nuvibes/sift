@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What each kind of field writes into the draft: lists, addresses, a yes or no, a paragraph, a
- * height in feet and inches, and the tags. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -12,7 +10,6 @@ import { appearance } from '$lib/theme/appearance.svelte';
 import { noServerAt } from '../../../test-setup';
 import FieldEditor from './FieldEditor.svelte';
 
-/* A pick is remembered on the account, which this file is not about. */
 noServerAt('/api/settings/interface');
 
 let host: HTMLElement;

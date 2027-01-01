@@ -1,4 +1,3 @@
-/* What the whole window does with something held over it, and with it let go. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -44,7 +43,6 @@ function drag(type: string, kinds: string[] | null): DragEvent {
 
 const offered = () => document.querySelector('.overlay p')?.textContent ?? null;
 
-/** The offer fades, so it is gone a moment after it is withdrawn. */
 const gone = () =>
 	vi.waitFor(() => {
 		flushSync();

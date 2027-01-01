@@ -1,19 +1,3 @@
-/*
- * The one door every menu in the application opens through, and the four shapes it takes.
- *
- * It serves the Jobs screen's bulk actions without pretending they are file verbs, and takes a
- * trigger snippet so a `SplitButton`'s trailing half can be the door while staying the shared
- * Button.
- *
- * What is pinned is what each caller depends on and what would be silent if it went:
- *
- * - three dots at the end of a row, words where the door is not at the end of one, and neither when
- *   the caller draws its own trigger;
- * - the name, on the button and on the menu, since twenty rows all announced as "More" is the fault
- *   the `label` prop exists to end;
- * - `open` bindable, because a Settings folder row opens this door from a press on the row;
- * - `disabled`, because a row being rebuilt must not offer verbs against the old one.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { createRawSnippet } from 'svelte';
@@ -33,7 +17,6 @@ let host: HTMLElement;
 
 afterEach(() => {
 	host?.remove();
-	// The menu is portalled to the end of the document, so removing the host leaves it behind.
 	document.body.innerHTML = '';
 });
 
@@ -59,8 +42,6 @@ function door(): HTMLButtonElement {
 	return found;
 }
 
-/* The library opens on POINTERDOWN, not on click: sending both is one press that opens and
-   closes again, which reads in an assertion as a door that never opened. */
 function press(button: HTMLElement) {
 	button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
@@ -71,8 +52,6 @@ describe('the door', () => {
 		draw();
 
 		expect(door().getAttribute('aria-label')).toBe('More for orla');
-		/* An icon here is a LIGATURE (the glyph is a private-use character in the element's own
-		   text) so `readable` takes it out and what is left is the words. There are none. */
 		expect(readable(door()), 'the glyph door grew words').toBe('');
 	});
 
@@ -88,8 +67,6 @@ describe('the door', () => {
 	});
 
 	it('wears words where a floating glyph would say nothing', () => {
-		/* A file's own screen, an entity header, the Jobs screen: three dots beside a named button
-		   says nothing about what is behind them. */
 		draw({ words: 'Options' });
 
 		expect(door().textContent).toContain('Options');
@@ -101,7 +78,6 @@ describe('the door', () => {
 	});
 
 	it('offers nothing while it is unavailable', () => {
-		/* A row being rebuilt must not offer verbs against the row it was. */
 		draw({ disabled: true });
 		expect(door().disabled).toBe(true);
 	});
@@ -109,8 +85,6 @@ describe('the door', () => {
 
 describe('a trigger the caller draws', () => {
 	it('uses the caller-s element and draws no door of its own', () => {
-		/* The `SplitButton` case: the trailing half has to be the shared Button at the pair's own
-		   tone and size, or the two halves stop reading as one control. */
 		const trigger = createRawSnippet<[{ props: Record<string, unknown> }]>(() => ({
 			render: () => '<button type="button" data-mine="yes">mine</button>'
 		}));
@@ -124,8 +98,6 @@ describe('a trigger the caller draws', () => {
 
 describe('opening it', () => {
 	it('tells a caller holding the state each time it opens and closes', () => {
-		/* A list of rows keeping one menu open at a time by id reads this rather than binding, so a
-		   door that opened without saying so would leave the previous row-s menu up beside it. */
 		const onOpenChange = vi.fn();
 		draw({ onOpenChange });
 
@@ -137,9 +109,6 @@ describe('opening it', () => {
 	});
 
 	it('hands the open state back to a caller that bound it', () => {
-		/* A library folder in Settings has no screen of its own to go to, so a plain press anywhere
-		   on the row opens this, and the row has to be told when it closes, or it would think it
-		   is still open for ever. */
 		const props = draw();
 
 		press(door());
@@ -158,11 +127,6 @@ describe('opening it', () => {
 });
 
 describe('the menu it opens', () => {
-	/*
-	 * Every floating menu in the app is `.ui-menu`, and that surface has a ceiling so a long menu
-	 * does not run off the window. A ceiling alone would only clip the rows, so they go in the
-	 * shared scrolling region: the two halves are one change.
-	 */
 	it('puts its rows in the shared scrolling region', () => {
 		draw();
 		press(door());
@@ -181,8 +145,6 @@ describe('the three dots', () => {
 		draw();
 		applyStyles(source);
 
-		/* The facet panel's "View more" is the shared Button handed `more`, and the search box's
-		   "Show more" row is a button wearing it too. Neither is the door. */
 		const panel = document.createElement('div');
 		document.body.append(panel);
 		mount(Button, {
@@ -206,7 +168,6 @@ describe('the three dots', () => {
 });
 
 describe('where the menu opens', () => {
-	/* A short window: the library reads the viewport from the root element's client box. */
 	const WINDOW = { width: 1600, height: 1000 };
 
 	beforeEach(() => {
@@ -244,16 +205,12 @@ describe('where the menu opens', () => {
 	}
 
 	it('opens whole like the right-click menu, taking the room the library measures as its ceiling', async () => {
-		/* The same placement the right-click menu has, not a second copy of it: the room is the
-		   window's less the shared padding, and the ceiling is that room rather than the shared
-		   list ceiling, so a long menu flips upward and shows every row instead of scrolling. */
 		const menu = await opened();
 		const room = menu.parentElement?.style.getPropertyValue('--bits-floating-available-height');
 
 		expect(menu.classList.contains('whole'), 'the door opens at the shared list ceiling').toBe(
 			true
 		);
-		// The window less the shared padding at both ends, which the library keeps clear.
 		expect(room).toBe(`${WINDOW.height - 2 * WHOLE_MENU.collisionPadding}px`);
 		expect(getComputedStyle(menu).getPropertyValue('max-block-size')).toBe(
 			'var(--bits-floating-available-height, var(--menu-max-height))'
@@ -261,7 +218,6 @@ describe('where the menu opens', () => {
 	});
 
 	it('keeps the shared ceiling for a chooser that scrolls its own list', async () => {
-		/* A composed picker lists the library's things, as many as there are. */
 		const menu = await opened({ scrolls: false });
 
 		expect(menu.classList.contains('whole')).toBe(false);
@@ -270,17 +226,12 @@ describe('where the menu opens', () => {
 });
 
 describe('which side a chooser opens on', () => {
-	/* The side is the press's, read off the window when it opens. A chooser's rows arrive after it
-	   is placed, and its surface is capped at the room on the side it took, so the library's own
-	   flip never sees the list it is placing: Choose Person near the window's foot would open
-	   downwards with two rows showing and the whole screen above it free. */
 	const HEIGHT = 1000;
 	let was: number;
 
 	beforeEach(() => {
 		was = window.innerHeight;
 		Object.defineProperty(window, 'innerHeight', { configurable: true, value: HEIGHT });
-		/* The library reads the viewport from the root element's client box. */
 		const root = document.documentElement;
 		Object.defineProperty(root, 'clientWidth', { configurable: true, value: 1600 });
 		Object.defineProperty(root, 'clientHeight', { configurable: true, value: HEIGHT });
@@ -304,7 +255,6 @@ describe('which side a chooser opens on', () => {
 			() => {
 				const menu = document.querySelector<HTMLElement>('.ui-menu[data-side]');
 				expect(menu, 'the chooser never opened').toBeTruthy();
-				/* Placed once the library has measured the room on the side it took. */
 				const room = menu?.parentElement?.style.getPropertyValue(
 					'--bits-floating-available-height'
 				);

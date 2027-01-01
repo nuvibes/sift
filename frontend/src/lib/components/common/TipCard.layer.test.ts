@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The layers of what opens over the page: whatever can be opened from a surface is drawn over it. A
- * tip floats; a menu or a panel is opened by a press and draws over it. */
 import { readFileSync } from 'node:fs';
 
 import { expect, it } from 'vitest';

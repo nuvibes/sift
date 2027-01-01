@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The panel under most of a library: a column read as the stored one less the files the question
-leaves out, or on the stored count of the files lacking a dimension, is the column the files kept
-give, for every viewer, and it costs the files left out, not the library."""
 
 from __future__ import annotations
 
@@ -47,7 +44,6 @@ pytestmark = pytest.mark.integration
 
 __all__ = ["owed_library"]
 
-#: True of every file, and no stored count answers it: the same question asked of the files.
 _ALWAYS = Where("added_from", (0,))
 _MOST = (("image",), ("gif", "image"), ("gif", "image", "video"))
 _KINDS: list[Node] = [Where("media_type", kinds) for kinds in _MOST]
@@ -55,8 +51,6 @@ _NONE_OF: list[Node] = [Not(Where("has_" + dimension)) for dimension in PRESENCE
 
 
 async def _library(db: Database, access: Repository, actors: Actors) -> dict[str, str]:
-    """Mostly images: some of each kind carry one of everything under one of two names, the guest
-    is shown some of both and marked some, and the rest carry nothing."""
     root = new_id()
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, 'r', '/r', 0)",
@@ -80,7 +74,6 @@ async def _library(db: Database, access: Repository, actors: Actors) -> dict[str
                 " last_viewed_at, updated_at) VALUES (?, ?, 1, 2, 4, 5, 0)",
                 (asset_id, user),
             )
-    # Each kind measured its own way: a still has no length.
     for asset_id in images:
         await db.execute(
             "UPDATE assets SET media_type = 'image', duration_ms = NULL, width = 100, height = 300"
@@ -89,7 +82,6 @@ async def _library(db: Database, access: Repository, actors: Actors) -> dict[str
         )
     ids = {"image": images[4], "video": videos[2]}
     for kind, table in (("tag", "tags"), ("person", "people"), ("site", "sites")):
-        # The table is one of the three named above.
         # nosemgrep: sift-no-string-built-sql
         rows = await db.fetch_all(f"SELECT id FROM {table} WHERE name = 'lark'")  # noqa: S608
         ids[kind] = str(rows[0]["id"])
@@ -121,8 +113,6 @@ async def _agree(
     *,
     hidden_only: bool = False,
 ) -> dict[str, Any]:
-    """The panel's answer, equal to the one counted from the files kept, each way a file was
-    enriched listed over the library or the viewer's files."""
     told = await access.facet_columns(
         viewer, facets, asset_filter=AssetFilter(where=asked), hidden_only=hidden_only, limit=200
     )
@@ -141,7 +131,6 @@ async def _agree(
 
 
 def _heard(monkeypatch: pytest.MonkeyPatch, method: str) -> list[bool]:
-    """Whether each call of a reader's method decided for the stored counts."""
     used: list[bool] = []
     decides = getattr(read_file_facets.FileFacets, method)
 
@@ -162,8 +151,6 @@ async def test_every_column_is_the_one_its_files_give(
     monkeypatch: pytest.MonkeyPatch,
     asked: list[Node],
 ) -> None:
-    """For an admin and a guest shown some of the files, Hidden shut, open and as locked tiles;
-    with nothing hidden, then files, then a thing of every kind."""
     ids = await _library(temp_db, access, actors)
     used = _heard(monkeypatch, "_others" if asked is _KINDS else "_lacking_count")
     hiding = ((), ("image", "video"), tuple(one for one in ids if one not in ("image", "video")))
@@ -200,7 +187,6 @@ async def test_a_column_asked_alone_is_the_panels(
 async def test_counts_coming_back_are_not_read_for_files_left_out(
     access: Repository, actors: Actors, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """While a viewer's counts refill some read low and others do not: the files answer instead."""
     await _library(temp_db, access, actors)
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     for viewer in (actors.admin, actors.guest):
@@ -219,14 +205,11 @@ async def test_counts_coming_back_are_not_read_for_files_left_out(
 async def test_a_panel_is_exact_while_a_guest_is_owed_a_loss(
     owed_library: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A library folder taken from a guest: before any page of it is folded, and after some, no
-    column counts a file they no longer see."""
     lib, database, root = owed_library
     settings = Settings(data_dir=tmp_path / "data", cache_dir=tmp_path / "cache")
     access = Repository(database, ContentStore(database, settings))
     guest = Viewer(id=lib.guests[0], role=Role.GUEST)
     facets = ("orientation", "photo_sets", "songs", "enriched", "created", "fav", "usernames")
-    # Fewer than half are of any one kind here: two together leave the third out.
     asked = (Where("media_type", ("image", "video")), *_NONE_OF[:2])
     grant = new_id()
     await _pressed(database, _GRANT, (grant, "root", root, guest.id, "share"))
@@ -237,7 +220,6 @@ async def test_a_panel_is_exact_while_a_guest_is_owed_a_loss(
     used = _heard(monkeypatch, "_others")
     assert before != [await _agree(access, guest, facets, one, monkeypatch) for one in asked]
     assert any(used)
-    # A page gives back the files another share still shows: right at each, and never too many.
     for _ in range(3):
         assert await visibility_refill.next_page(database)
         for one in asked:
@@ -257,7 +239,6 @@ def _panel_steps(path: Path, viewer: Viewer, facets: Sequence[str], asked: Node)
         stepped.connection.close()
 
 
-#: What the panel's pages ask that a stored total, or the few files left out, can answer.
 _FLAT: dict[str, tuple[Node, tuple[str, ...]]] = {
     "most kinds": (_KINDS[0], ("photo_sets", "songs", "acodec", "orientation", "enriched")),
     "none of a dimension": (
@@ -279,7 +260,6 @@ async def test_a_panel_costs_the_files_left_out(
     wall: str,
     hidden: Concealment,
 ) -> None:
-    """Three hundred more images with nothing on them cost it nothing."""
     await _library(temp_db, access, actors)
     root = str((await temp_db.fetch_all("SELECT id FROM library_roots WHERE name = 'r'"))[0]["id"])
     asked, facets = _FLAT[wall]
@@ -295,7 +275,6 @@ async def test_a_panel_costs_the_files_left_out(
 async def test_the_ways_a_file_was_enriched_are_read_from_the_files_kept(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """Under a filter no count answers, files outside it that a folder named cost nothing."""
     await _library(temp_db, access, actors)
     root = str((await temp_db.fetch_all("SELECT id FROM library_roots WHERE name = 'r'"))[0]["id"])
     person = str((await temp_db.fetch_all("SELECT id FROM people WHERE name = 'wren'"))[0]["id"])
@@ -317,7 +296,6 @@ async def test_the_ways_a_file_was_enriched_are_read_from_the_files_kept(
 async def test_a_column_few_links_give_a_value_costs_the_links(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """Under most kinds, where fewer files carry a value than are left out, those are read."""
     await _library(temp_db, access, actors)
     root = str((await temp_db.fetch_all("SELECT id FROM library_roots WHERE name = 'r'"))[0]["id"])
     await _files(temp_db, root, 100, "image")

@@ -1,5 +1,3 @@
-/* The icons the app is allowed to use: the build cuts the icon font down to exactly these, and
- * `as const` makes a name that is not here a type error. What each means is `ICON_USES`. */
 export const ICON_NAMES = [
 	'palette',
 	'shield_person',

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The copy a file's Similar compares is read behind the start, so the first ask finds it held,
-and a stop during its build ends it at the build's next look."""
 
 from __future__ import annotations
 
@@ -43,7 +41,6 @@ def test_the_first_similar_after_the_start_finds_the_copy_held(tmp_path: Path) -
         database = part_of_app(client.app, DATABASE)  # type: ignore[arg-type]
         kept = prints_kept_for(database)
         deadline = time.monotonic() + 30
-        # The read holds the copy a moment before it ends, so both are waited for.
         while (kept._held is None or kept._loading is not None) and time.monotonic() < deadline:
             time.sleep(0.05)
         assert kept._held is not None, "the copy was not read behind the start"
@@ -85,7 +82,6 @@ async def test_a_stop_during_the_build_ends_it_at_its_next_look(
     kept.start(temp_db)
     await asyncio.to_thread(building.wait, EVENTUALLY_SECONDS)
 
-    # Stopped while the first file is being placed, and only then let on.
     await temp_db.close()
     stopped.set()
 

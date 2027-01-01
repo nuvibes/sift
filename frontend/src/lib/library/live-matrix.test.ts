@@ -1,6 +1,3 @@
-/* The live matrix as data: every screen is listed once, and every thing a screen shows is one the
- * server rings a bell for, so a row can never ask a screen to hear nothing. */
-
 import { describe, expect, it } from 'vitest';
 
 import { LIVE_MATRIX, THING_BELLS } from './live-matrix';

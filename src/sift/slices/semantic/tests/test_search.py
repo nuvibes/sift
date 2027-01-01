@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What crosses the boundary between the search box and the index, and what does not.
-
-**An answer, never a question.** A list of files and how far each sat from what was asked. The read
-that decides who may see what then orders by that list, without ever knowing there is a vector
-index, which is what keeps a pre-1.0 dependency swappable and the permission rules in one place.
-
-**None and empty are different answers and the difference matters.** None means this install cannot
-answer by meaning right now (switched off, no models, no add-on), and the caller falls back to
-the ordinary order. An empty list means the question WAS asked and nothing came near, which is a
-result and orders the page by nothing.
-
-**A file is never its own lookalike.** Every file is nearest to itself, and "this is like this" is
-not an answer to anything.
-"""
 
 from __future__ import annotations
 
@@ -33,8 +19,6 @@ ADMIN = Viewer(id="admin", role=Role.ADMIN)
 
 
 class Service:
-    """The feature, answering whatever the test set up."""
-
     def __init__(
         self,
         *,
@@ -90,11 +74,7 @@ def search(**kwargs: Any) -> tuple[SemanticSearch, Service]:
     return SemanticSearch(service), service  # type: ignore[arg-type]
 
 
-# --- words ---------------------------------------------------------------------------------
-
-
 async def test_only_the_last_few_queries_are_remembered() -> None:
-    """A vector per distinct query; the oldest go first."""
     from sift.slices.semantic.search import REMEMBERED
 
     finder, _service = search(query_vector=[1.0], found=[])
@@ -116,7 +96,6 @@ async def test_words_come_back_as_files_and_distances() -> None:
 
 
 async def test_an_install_that_cannot_answer_says_so_rather_than_nothing() -> None:
-    """None, not an empty list, which would order a page by nothing."""
     finder, _service = search(query_vector=None)
 
     assert await finder.neighbours("anything", asker=None) is None
@@ -126,9 +105,6 @@ async def test_a_question_that_matched_nothing_is_an_empty_answer() -> None:
     finder, _service = search(query_vector=[1.0], found=[])
 
     assert await finder.neighbours("anything", asker=None) == ()
-
-
-# --- a file --------------------------------------------------------------------------------
 
 
 async def test_a_file_comes_back_with_what_looks_like_it() -> None:
@@ -147,15 +123,12 @@ async def test_a_machine_that_cannot_hold_the_index_answers_none() -> None:
 
 
 async def test_a_file_the_pass_has_not_reached_answers_none() -> None:
-    """Not a failure: a fact about how far the background work has got. The caller falls back to
-    the tier that needs no index."""
     finder, _service = search(describes=[])
 
     assert await finder.like_asset("mine") is None
 
 
 async def test_more_candidates_are_asked_for_than_a_page_holds() -> None:
-    """The permission rules run afterwards, so a page's worth would come back short."""
     finder, service = search(query_vector=[1.0], found=[])
 
     await finder.neighbours("anything", asker=None)
@@ -163,12 +136,7 @@ async def test_more_candidates_are_asked_for_than_a_page_holds() -> None:
     assert service.asked_for == [200]
 
 
-# --- what is remembered between the grid's repeated questions ---------------------------------
-
-
 class Counting(Service):
-    """The stand-in again, counting how often the model is asked to describe words."""
-
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.described = 0
@@ -181,8 +149,6 @@ class Counting(Service):
 async def test_the_same_words_are_ranked_once_under_one_mark(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The grid asks the same question several times per search; the model and the index
-    answer it once while nothing has changed."""
     from sift.slices.semantic import search as module
 
     monkeypatch.setattr(module, "_settled", lambda: "m1")
@@ -193,7 +159,6 @@ async def test_the_same_words_are_ranked_once_under_one_mark(
     assert first == second == (("A", 0.1),)
     assert service.described == 1
     assert service.asked_for == [200]
-    # A deeper reach is a different ranking, but the same words: the index again, the model not.
     await searching.neighbours("red bikini", limit=400, asker=U)
     assert service.described == 1
     assert service.asked_for == [200, 400]
@@ -217,7 +182,6 @@ async def test_a_moved_mark_ranks_again_but_keeps_the_vector(
 async def test_a_changed_setting_describes_the_words_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Another model's numbers for the same words would compare as noise."""
     from sift.slices.semantic import search as module
 
     marks = iter(["m1", "m1", "m2", "m2"])
@@ -233,7 +197,6 @@ async def test_a_changed_setting_describes_the_words_again(
 async def test_only_settings_and_the_index_move_a_kept_ranking(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Anybody's other change leaves it standing, so a repeat search's speed says nothing."""
     from sift.slices.semantic import search as module
 
     asked: list[tuple[About, ...]] = []
@@ -254,7 +217,6 @@ async def test_only_settings_and_the_index_move_a_kept_ranking(
 async def test_nothing_is_kept_when_the_words_cannot_be_described(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A model that is not ready yet answers nothing, and the next ask gets to find out."""
     from sift.slices.semantic import search as module
 
     monkeypatch.setattr(module, "_settled", lambda: "m1")
@@ -269,7 +231,6 @@ async def test_nothing_is_kept_when_the_words_cannot_be_described(
 async def test_one_users_search_is_never_quick_for_another(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A quick answer would tell a guest that an admin just searched those words."""
     from sift.slices.semantic import search as module
 
     monkeypatch.setattr(module, "_settled", lambda: "m1")
@@ -337,7 +298,6 @@ async def test_the_asker_is_who_the_index_ranks_for() -> None:
 async def test_a_kept_ranking_never_outlives_what_the_asker_may_see(
     monkeypatch: pytest.MonkeyPatch, changed: dict[str, Any]
 ) -> None:
-    """Each moves what the asker may see without the mark moving, so each ranks again."""
     from dataclasses import replace
 
     from sift.slices.semantic import search as module
@@ -350,9 +310,6 @@ async def test_a_kept_ranking_never_outlives_what_the_asker_may_see(
     assert service.askers == [GUEST, replace(GUEST, **changed)]
 
 
-# --- whether there is anything to compare against at all ------------------------------------
-
-
 async def test_an_install_with_descriptions_can_answer() -> None:
     finder, service = search(anything=True)
 
@@ -361,22 +318,16 @@ async def test_an_install_with_descriptions_can_answer() -> None:
 
 
 async def test_an_install_that_has_described_nothing_cannot_answer() -> None:
-    """The index works and holds nothing the model in use put there: a new library, the feature
-    switched on this minute, or a model changed under the previous one's numbers."""
     finder, _service = search(anything=False)
 
     assert await finder.can_answer() is False
 
 
 async def test_a_machine_that_cannot_hold_the_index_cannot_answer() -> None:
-    """Asked BEFORE the index is read: on this machine there is nothing to read."""
     finder, service = search(supported=False, anything=True)
 
     assert await finder.can_answer() is False
     assert service.asked_anything == 0
-
-
-# --- many files together -------------------------------------------------------------------
 
 
 async def test_many_files_are_described_in_one_ask() -> None:
@@ -387,8 +338,6 @@ async def test_many_files_are_described_in_one_ask() -> None:
 
 
 async def test_a_machine_that_cannot_hold_the_index_describes_none_of_them() -> None:
-    """None, not an empty map: an empty map would read as "none of these files was described",
-    and the caller would go on asking file by file for answers that can never come."""
     finder, service = search(supported=False, describes=[0.6, 0.8])
 
     assert await finder.describe_many(["a", "b"]) is None
@@ -396,8 +345,6 @@ async def test_a_machine_that_cannot_hold_the_index_describes_none_of_them() -> 
 
 
 async def test_a_files_lookalikes_are_the_strip_s_answer_at_the_wall_s_length() -> None:
-    """A wall filtered by `like:` asks the question the strip under a file asks, for more of it, so
-    the wall holds what the strip draws."""
     finder, service = search(found=[Neighbour("b", 0, 0.2), Neighbour("c", 0, 0.3)])
 
     assert await finder.lookalikes("a", limit=7, asker=U) == (("b", 0.2), ("c", 0.3))

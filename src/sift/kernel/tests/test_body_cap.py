@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How large a body may be and how long it may take, at the level the server hands it over."""
 
 from __future__ import annotations
 
@@ -91,8 +90,6 @@ def _scope(app: FastAPI, path: str, *, outside: bool) -> Scope:
 
 
 async def _post(app: FastAPI, path: str, size: int, *, outside: bool) -> tuple[int, int, int]:
-    """Send a form of `size` bytes made as it is read, so only the server's memory is measured.
-    Answers the status, the bytes taken from the caller and the peak memory."""
     pieces = iter(
         [
             b"--" + _BOUNDARY + b'\r\nContent-Disposition: form-data; name="file"; '
@@ -202,7 +199,6 @@ class _Clock:
 
 
 async def _slow_body(pause: float, pieces: int, clock: _Clock) -> list[int]:
-    """A body that sends `pieces` of 1 KB, the clock moving `pause` seconds before each."""
     said: list[int] = []
     sent = 0
 
@@ -230,12 +226,10 @@ async def _slow_body(pause: float, pieces: int, clock: _Clock) -> list[int]:
 
 
 async def test_a_slow_phone_is_still_heard() -> None:
-    # 1 KB every half second, 200 KB in all: a very poor connection.
     assert await _slow_body(0.5, 200, _Clock()) == [200]
 
 
 async def test_a_body_trickled_slower_than_the_least_rate_is_ended() -> None:
-    # 1 KB every 2 seconds keeps every pause short but falls behind the least rate.
     assert await _slow_body(2.0, 900, _Clock()) == [408]
 
 
@@ -269,7 +263,6 @@ async def test_a_body_that_stops_arriving_is_ended(monkeypatch: pytest.MonkeyPat
 async def test_a_read_after_the_body_waits_as_long_as_the_answer_takes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A stream listens for the caller leaving for as long as it plays: that is no body."""
     monkeypatch.setattr(body_cap, "STALL_SECONDS", 0.01)
     messages: Iterator[Message] = iter(
         [{"type": "http.request", "body": b"", "more_body": False}, {"type": "http.disconnect"}]

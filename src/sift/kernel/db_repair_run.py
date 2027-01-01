@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The repair of the open library, asked for by an admin while Sift runs: every connection closed,
-`db_repair` run on the closed file, the library opened again, and Sift restarted when something
-supervises it, so every part starts as on any other day."""
 
 from __future__ import annotations
 
@@ -22,8 +19,6 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: Seconds per gigabyte of library for each step, as an 8.95 GB library on a solid-state disk takes
-#: them (114 s in all); a plain guide to the time left, never a promise.
 SECONDS_PER_GB = {"copying": 2.2, "rebuilding": 6.6, "proving": 3.9, "swapping": 0.1}
 
 State = Literal["idle", "running", "done", "failed"]
@@ -32,23 +27,18 @@ REPAIR: Part[RepairRun] = Part("library repair")
 
 
 class RepairRefused(RuntimeError):
-    """A repair that cannot start: one is running, nothing is damaged, or there is no room."""
+    pass
 
 
 @dataclass(frozen=True)
 class RepairState:
-    """What a screen shows of the repair."""
-
     state: State
     step: str | None = None
     seconds_left: int | None = None
-    #: What went wrong, for a repair that failed; the room it needs, for one refused for space.
     detail: str | None = None
 
 
 class RepairRun:
-    """One repair at a time of the library `database` holds open."""
-
     def __init__(
         self,
         database: Database,
@@ -82,8 +72,6 @@ class RepairRun:
         return max(0, round(max(0.0, this_one) + later))
 
     def start(self, by: str) -> None:
-        """Begin the repair, or raise `RepairRefused` with the sentence to show."""
-        # Here, not at the top: the repair is loaded only when a damaged library asks for it.
         from sift.kernel.db_repair import room_needed
 
         if self._state == "running":
@@ -116,8 +104,6 @@ class RepairRun:
         try:
             if self._stop_work is not None:
                 await self._stop_work()
-            # Readers were read-only and the writer refused every write since the damage: closing
-            # loses nothing, and the file is then the repair's alone.
             await database.close()
             repaired = False
             try:
@@ -130,8 +116,6 @@ class RepairRun:
             finally:
                 await database.connect(still_damaged=not repaired)
         except Exception as failed:
-            # A proof that failed (`RepairFailed`) moved nothing: the damaged library is still in
-            # place, open read-only as before.
             self._state, self._detail = "failed", str(failed)
             log.error("db.repair_failed", detail=str(failed))
             security_event("library.repair_failed", by=by)
@@ -145,11 +129,8 @@ class RepairRun:
             set_aside=done.set_aside.name,
         )
         security_event("library.repaired", by=by, set_aside=done.set_aside.name)
-        # Every part starts again as on any other day; with nothing to start Sift again, the
-        # library stays open and writes, and the workers wait for the next start.
         self._restart()
 
     async def wait(self) -> None:
-        """Until the repair in flight ends. For a caller that must not go on before it."""
         if self._task is not None:
             await self._task

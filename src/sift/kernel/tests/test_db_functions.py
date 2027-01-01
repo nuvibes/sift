@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every connection the kernel opens answers the same SQL functions: the writer, the readers and
-the inline point-read connection alike, so a statement reads the same wherever it runs."""
 
 from __future__ import annotations
 
@@ -14,7 +12,6 @@ from sift.testing.eventually import until
 
 pytestmark = [pytest.mark.unit, pytest.mark.usefixtures("clean_registry")]
 
-#: Folded by `casefold`, not by SQLite's own `lower()`, which stops at Z.
 _WORD = "\u00c9CLAIR Stra\u00dfe \u03a3\u039f\u03a6\u0399\u0391"
 
 

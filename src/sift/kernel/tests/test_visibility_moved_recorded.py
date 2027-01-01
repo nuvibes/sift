@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A move of many files that can change nobody's answer records the fact it changed and its files
-in its write, and moves their counts in pages: the write reads no member and decides no row, no
-User's rows differ after it or after any page, and after the last page, a write to a waiting file,
-a move put back, another move, a thing going, or a stop and a start, the stored answers are whole.
-A move a grant or a hide tells a User of takes that User's rows of the files in its write."""
 
 from __future__ import annotations
 
@@ -50,7 +45,6 @@ _Shown = set[tuple[str, str, int]]
 async def library(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
-    """A library with the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(2_400, 11, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -68,7 +62,6 @@ async def _differences(database: Database) -> list[tuple[str, str, str | None, i
 
 
 async def _rows_wrong(database: Database) -> set[str]:
-    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
     async with database.write() as connection:
         return {what for what, *_ in await visibility.row_differences(connection)}
 
@@ -93,9 +86,6 @@ _LEFT = {
 
 
 async def _nothing_left(database: Database) -> None:
-    """Between two writes nothing is listed, and a file waits, and a subtree's old ancestry is
-    kept, only while a move does, each file since a move that is kept. (A move put back whole waits
-    with no file until the next page lets it go, so its write stages nothing.)"""
     left = {name: await _number(database, sql) for name, sql in _LEFT.items()}
     assert left["listed"] == 0, left
     assert left["moves"] or left["waiting"] + left["ancestry kept"] == 0, left
@@ -111,7 +101,6 @@ async def _shown(database: Database) -> _Shown:
 
 
 def _small(size: int = 60) -> visibility_refill.Paced:
-    """Pages of a few files each, so a move takes several."""
     paced = visibility_refill.Paced()
     for name in ("filing", "refill", "fold"):
         setattr(paced, name, PagePacer(size, most=size, least=size))
@@ -124,8 +113,6 @@ async def _to_the_end(database: Database) -> None:
 
 
 async def _paged(database: Database, shown: _Shown) -> int:
-    """Every page, one write each: after each, every row is a fresh one and nobody's rows moved;
-    whole after the last. The pages taken."""
     paced, pages = _small(), 0
     while True:
         assert not await _rows_wrong(database) & _ROWS
@@ -143,8 +130,6 @@ async def _paged(database: Database, shown: _Shown) -> int:
 async def _recorded(
     database: Database, files: set[str], *, owed: frozenset[tuple[str, str]] = frozenset()
 ) -> None:
-    """The write recorded the move: exactly `files` wait, it read no member, and it owes exactly
-    the pairs (User, file) it took rows of (`owed`)."""
     assert await _waiting(database) == files
     pairs = await database.fetch_all("SELECT user_id, asset_id FROM visibility_owed")
     assert {(str(row["user_id"]), str(row["asset_id"])) for row in pairs} == owed
@@ -161,8 +146,6 @@ async def _site(database: Database, name: str) -> str:
 
 
 async def _username(database: Database) -> tuple[str, str, str, set[str]]:
-    """A Username of many files on a Site of its own, and another Site: no grant or hide names
-    either Site, so a move between them can change nobody's answer. Its files."""
     here, there = await _site(database, "moved-from"), await _site(database, "moved-to")
     username = new_id()
     async with database.write() as connection:
@@ -182,7 +165,6 @@ async def _username(database: Database) -> tuple[str, str, str, set[str]]:
     files = {str(row[0]) for row in rows}
     users = await _number(database, "SELECT COUNT(*) FROM users")
     assert len(files) * users >= visibility_settled.OWED_FROM
-    # Some of them shown to a guest and some not, so the counts of both are moved.
     guests = await _number(
         database,
         "SELECT COUNT(DISTINCT v.user_id) FROM viewer_assets v JOIN users u ON u.id = v.user_id"
@@ -204,7 +186,6 @@ async def test_a_username_given_another_site_nobody_is_told_of_waits_and_ends_ex
     await database.execute(_MOVE_USERNAME, (there, username))
     await _recorded(database, files)
     assert await _paged(database, shown) > 1
-    # And back, once nothing waits: recorded afresh.
     await database.execute(_MOVE_USERNAME, (here, username))
     await _recorded(database, files)
     assert await _paged(database, shown) > 1
@@ -225,8 +206,6 @@ async def test_a_site_given_a_parent_and_losing_it_waits_both_ways(library: Libr
 
 
 async def _folder(database: Database) -> tuple[str, str, str, set[str]]:
-    """A folder two deep under the fullest top folder holding its files, its parent and the top
-    folder: no grant or hide names the parent, the one folder a move to the top leaves."""
     top = await database.fetch_one(
         "SELECT l.folder_id AS id, l.root_id FROM asset_locations l"
         " JOIN folders f ON f.id = l.folder_id GROUP BY l.folder_id ORDER BY COUNT(*) DESC LIMIT 1"
@@ -287,11 +266,9 @@ async def test_a_move_put_back_between_pages_leaves_waiting_only_what_was_counte
         assert await visibility_refill.next_page(database, paced)
     counted = files - await _waiting(database)
     assert len(counted) == 120
-    # Put back: the files still waiting hold the old value again; the counted ones wait instead.
     await database.execute(move, (was, thing))
     await _recorded(database, counted)
     assert await _paged(database, shown) == 2
-    # Put back before any page: nothing is left to count.
     await database.execute(move, (now, thing))
     await database.execute(move, (was, thing))
     await _recorded(database, set())
@@ -303,7 +280,6 @@ async def test_a_write_to_a_waiting_file_counts_the_move_and_itself_once(library
     username, _here, there, _files = await _username(database)
     await database.execute(_MOVE_USERNAME, (there, username))
     assert await visibility_refill.next_page(database, _small())
-    # A waiting file some guest is not shown, so a share of it moves an answer.
     unseen = await database.fetch_one(
         "SELECT u.id, f.asset_id FROM users u, visibility_move_files f WHERE u.role = 'guest'"
         " AND NOT EXISTS (SELECT 1 FROM viewer_assets v WHERE v.user_id = u.id"
@@ -311,7 +287,6 @@ async def test_a_write_to_a_waiting_file_counts_the_move_and_itself_once(library
     )
     assert unseen is not None
     guest, shared = str(unseen["id"]), str(unseen["asset_id"])
-    # A waiting file with a person on it, given another: the Sites under each are counted.
     named = await database.fetch_one(
         "SELECT f.asset_id, (SELECT id FROM people WHERE id NOT IN (SELECT person_id"
         " FROM asset_people WHERE asset_id = f.asset_id) LIMIT 1) AS other"
@@ -322,7 +297,6 @@ async def test_a_write_to_a_waiting_file_counts_the_move_and_itself_once(library
     assert named is not None and named["other"] is not None
     filed = str(named["asset_id"])
     left, gone = sorted(await _waiting(database) - {shared, filed})[:2]
-    # A count over another table, the file leaving the Username, an answer, and the file going.
     await database.execute(
         "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (filed, str(named["other"]))
     )
@@ -338,8 +312,6 @@ async def test_a_write_to_a_waiting_file_counts_the_move_and_itself_once(library
 
 
 async def test_a_loop_put_on_a_waiting_file_is_read_by_its_write_s_fold(library: Library) -> None:
-    """No kind a Loop is counted by reads a table a move changes, so its touch reads them as they
-    are and calls nothing; the fold of its write reads the rest of the file as the counts hold it."""
     _lib, database = library
     steps = {name: ddl for name, _table, ddl in visibility.triggers()}
     assert "visibility_step_was" not in steps["vis_recompute_touch_loops"]
@@ -368,12 +340,10 @@ async def test_another_move_waits_beside_the_first(library: Library) -> None:
     username, here, there, files = await _username(database)
     await database.execute(_MOVE_USERNAME, (there, username))
     assert await visibility_refill.next_page(database, _small())
-    # The Site it left is given a parent: another move, of files that do not wait.
     above = await _site(database, "above")
     await database.execute(_MOVE_SITE, (above, there))
     assert await _kinds_waiting(database) == ["username", "site"]
     assert await _waiting(database) == files
-    # Read by neither write: the files counted for the first wait since the second.
     assert await _number(database, "SELECT COUNT(*) FROM visibility_members") == 0
     since = await database.fetch_all(
         "SELECT since, COUNT(*) FROM visibility_move_files GROUP BY since ORDER BY since"
@@ -381,7 +351,6 @@ async def test_another_move_waits_beside_the_first(library: Library) -> None:
     assert [tuple(row) for row in since] == [(1, _FILES - 60), (2, 60)]
     await _to_the_end(database)
     assert await _differences(database) == []
-    # A third value for the Username while its move waits is another move too.
     await database.execute(_MOVE_USERNAME, (here, username))
     assert await visibility_refill.next_page(database, _small())
     await database.execute(_MOVE_USERNAME, (above, username))
@@ -402,7 +371,6 @@ async def test_the_site_a_move_left_going_while_it_waits_ends_exact(library: Lib
     await database.execute(_MOVE_SITE, (None, site))
     assert await visibility_refill.next_page(database, _small())
     assert await _waiting(database)
-    # The parent it left goes: nothing may wait on a Site that can no longer be read.
     await database.execute("DELETE FROM sites WHERE id = ?", (parent,))
     assert await _waiting(database) == set()
     await _to_the_end(database)
@@ -443,7 +411,6 @@ async def test_files_touched_before_the_move_are_read_as_they_were(library: Libr
     lib, database = library
     username, _here, there, files = await _username(database)
     one = min(files)
-    # In the write that moves it, a file is tagged first: the write's fold reads the rest of it.
     async with database.write() as connection:
         await connection.execute(
             "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
@@ -453,8 +420,6 @@ async def test_files_touched_before_the_move_are_read_as_they_were(library: Libr
     assert await _waiting(database) == files - {one}
     await _to_the_end(database)
     assert await _differences(database) == []
-    # A write of many pairs owes its counts, read in part; then its files move, and a page reads
-    # the rest of each as it was.
     await database.execute(
         "DELETE FROM asset_tags WHERE tag_id = ? AND asset_id IN"
         " (SELECT asset_id FROM asset_usernames WHERE username_id = ?)",
@@ -491,7 +456,6 @@ async def test_a_move_of_few_files_is_counted_in_its_write(library: Library) -> 
     assert await _waiting(database) == set()
     await _nothing_left(database)
     assert await _differences(database) == []
-    # The Site of few files given a parent and losing it, the same.
     for parent in (here, None):
         await database.execute(_MOVE_SITE, (parent, there))
         assert await _waiting(database) == set()
@@ -514,7 +478,6 @@ async def test_a_folder_written_as_it_is_while_its_move_waits_moves_nothing(
     folder, _parent, top, files = await _folder(database)
     shown = await _shown(database)
     await database.execute(_MOVE_FOLDER, (top, folder))
-    # The scan's upsert of a folder that is there, and a write of the parent it has.
     await database.execute(_UPSERT_FOLDER, (new_id(), folder))
     await database.execute(_SAME_PARENT, (folder,))
     await _recorded(database, files)
@@ -542,7 +505,6 @@ async def test_a_file_put_in_another_folder_while_a_move_waits_is_counted_once(
         (elsewhere, min(files)),
     )
     await _nothing_left(database)
-    # What a move of the file between folders writes: its location's folder.
     await database.execute(
         "UPDATE asset_locations SET folder_id = ? WHERE asset_id = ?", (elsewhere, min(files))
     )
@@ -557,11 +519,8 @@ async def test_a_file_put_in_another_folder_while_a_move_waits_is_counted_once(
 async def test_a_folder_given_a_parent_in_another_library_folder_is_decided_in_its_write(
     library: Library, root_too: bool
 ) -> None:
-    """A share or a hide of a library folder is no grant on a folder, so a move that leaves the
-    root, or whose new parent is in another, is never one that waits."""
     _lib, database = library
     folder, parent, _top, _files = await _folder(database)
-    # Its parent made a top folder first, so the move leaves no folder a grant or a hide names.
     await database.execute(_MOVE_FOLDER, (None, parent))
     await _to_the_end(database)
     assert await _differences(database) == []
@@ -571,7 +530,6 @@ async def test_a_folder_given_a_parent_in_another_library_folder_is_decided_in_i
         (folder,),
     )
     assert other is not None
-    # A top folder there that no grant and no hide names.
     there, root = new_id(), str(other["id"])
     await database.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
@@ -622,7 +580,6 @@ async def test_two_moves_in_one_statement_wait_together_and_end_exact(
     await _to_the_end(database)
     assert await _differences(database) == []
     await _nothing_left(database)
-    # Both put back in one statement while both still wait.
     await database.execute(
         "UPDATE usernames SET site_id = ? WHERE id IN (?, ?)", (here, username, other)
     )
@@ -643,7 +600,6 @@ async def test_the_username_of_a_waiting_move_going_ends_the_move(library: Libra
     assert await visibility_refill.next_page(database, _small())
     assert await _waiting(database)
     await database.execute("DELETE FROM usernames WHERE id = ?", (username,))
-    # Nothing names a Username that is gone.
     assert await _waiting(database) == set()
     await _nothing_left(database)
     await _to_the_end(database)
@@ -654,8 +610,6 @@ _WRITES = re.compile(r"\b(?:INSERT(?: OR \w+)? INTO|UPDATE(?: OR \w+)?|DELETE FR
 
 
 def test_no_step_can_be_entered_while_it_runs() -> None:
-    """SQLite passes over a trigger that is already running (recursive triggers are off here),
-    silently: a step reached from inside itself would list files and never read them out."""
     on: dict[str, set[str]] = {}
     writes: dict[str, set[str]] = {}
     for name, table, ddl in visibility.triggers():
@@ -679,7 +633,6 @@ def test_no_step_can_be_entered_while_it_runs() -> None:
     assert moving <= set(writes)
     again = sorted(name for name in moving if name in reached(name))
     assert again == [], f"{again} can be reached from inside itself, and would be passed over"
-    # The steps a move's own step calls write no table a row trigger of a move sits on.
     rows = {"vis_usernames_site_before", "vis_sites_parent_before", "vis_folders_move"}
     for step in visibility_moving.MOVED.values():
         assert not reached("vis_recompute_" + step) & rows
@@ -695,14 +648,12 @@ async def test_the_folder_columns_check_waits_for_a_waiting_move(
     async def refill(stale: Database) -> None:
         refilled.append(stale)
 
-    # Called only where the check found the counts out of step and dropped them.
     monkeypatch.setattr(visibility_by_media, "fill_in_background", refill)
     folder, _parent, top, _files = await _folder(database)
     await database.execute(_MOVE_FOLDER, (top, folder))
     assert await database.fetch_all(visibility_settled.ANY_OWED)
     check = asyncio.create_task(visibility_by_media.check_columns(database))
     await asyncio.sleep(0.2)
-    # A recount now would differ from the counts the pages have not reached.
     assert not check.done()
     await _to_the_end(database)
     await asyncio.wait_for(check, 30)
@@ -790,7 +741,6 @@ async def test_a_stop_between_pages_is_paged_after_the_start_and_ends_exact(
     again = Database(lib.path, readers=1)
     await again.connect()
     try:
-        # The start holds no fold: what the stop left waits for the pages behind it.
         await again.initialize_schema()
         assert await _waiting(again) == waiting
         assert await again.fetch_one(visibility_refill.ANY_PAGE) is not None
@@ -803,14 +753,13 @@ async def test_a_stop_between_pages_is_paged_after_the_start_and_ends_exact(
 async def test_a_library_at_version_thirty_six_takes_the_recorded_moves_without_a_rebuild(
     temp_db: Database, world: World
 ) -> None:
-    """The version 37 step: the tables made and the triggers rewritten, every stored answer kept."""
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
         for table in ("visibility_move", "visibility_move_files", "visibility_was_list"):
-            # nosemgrep: sift-no-string-built-sql (a literal table name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute("DROP TABLE " + table)
         for step in ("was", "was_things", *visibility_moving.MOVED.values()):
-            # nosemgrep: sift-no-string-built-sql (a literal view name)
+            # nosemgrep: sift-no-string-built-sql
             await connection.execute("DROP VIEW visibility_step_" + step)
         await connection.execute("DELETE FROM viewer_stats")
         await visibility.initialize(connection, 36)
@@ -820,14 +769,12 @@ async def test_a_library_at_version_thirty_six_takes_the_recorded_moves_without_
                 "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis_%'"
             )
         }
-        # Not rebuilt: the totals taken away above are still gone.
         assert not await connection.execute_fetchall("SELECT 1 FROM viewer_stats")
         assert not await connection.execute_fetchall("SELECT 1 FROM visibility_move_files")
     built = {name: ddl for name, _table, ddl in visibility.triggers()}
     assert set(present) == set(built)
     assert "visibility_step_moved_site" in present["vis_sites_parent_before"]
     assert "visibility_step_was" in present["vis_recompute_touch"]
-    # Each move's step is called with the thing, the value it had and has, and its root kept.
     for step in visibility_moving.MOVED.values():
         columns = await temp_db.fetch_all(
             "SELECT name FROM pragma_table_info(?)", ("visibility_step_" + step,)
@@ -838,7 +785,6 @@ async def test_a_library_at_version_thirty_six_takes_the_recorded_moves_without_
 async def test_a_folder_removed_while_a_move_waits_reads_the_waiting_files_in_pages_first(
     library: Library, tmp_path: Path
 ) -> None:
-    """The write the folder goes in finds nothing waiting, so it holds the writer for itself alone."""
     _lib, database = library
     folder, parent, top, _files = await _folder(database)
     await database.execute(_MOVE_FOLDER, (top, folder))
@@ -871,7 +817,6 @@ async def test_a_folder_removed_while_a_move_waits_reads_the_waiting_files_in_pa
 async def test_a_thing_no_waiting_file_reads_through_goes_without_reading_any(
     library: Library, going: str
 ) -> None:
-    """An empty Site, or an empty folder while no folder's move waits, is on no waiting file's path."""
     _lib, database = library
     username, _first, second, files = await _username(database)
     aside, empty = await _site(database, "aside.example"), new_id()

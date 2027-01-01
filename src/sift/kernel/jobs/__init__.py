@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The job queue.
-
-Everything slow in Sift runs here, and the whole point of it is that it survives the power going
-out. A job is a row in the database before it is anything else; the process running it is
-disposable, and losing one costs at most the work done since it started.
-
-A feature uses two things:
-
-    register_handler("thumbnail", make_thumbnail, name="Generating thumbnail")  # at boot, once
-    await queue.enqueue("thumbnail", {"asset_id": asset_id})
-
-and never touches the `jobs` table itself. The kernel claims the row, calls the handler, times it,
-records what happened, and puts it back if the worker running it dies.
-
-Payloads carry ids, not paths: see `queue._check_payload`, which enforces it.
-"""
 
 from __future__ import annotations
 

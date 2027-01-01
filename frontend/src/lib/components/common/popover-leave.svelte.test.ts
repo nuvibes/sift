@@ -1,9 +1,3 @@
-/*
- * A panel opened by pointing goes away when the pointer leaves it, after a pick inside it as well
- * as before one. The library stops answering a leaving at the first press inside the panel, so on
- * its own a download folder picked from Add's list would leave the panel up until somebody pressed
- * elsewhere.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import {
@@ -48,7 +42,6 @@ function box(element: Element, left: number, top: number, width: number, height:
 		({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
 }
 
-/** A hover panel, up, watched; returns the close count and the teardown. */
 function watched(state: { asked?: boolean; hover?: boolean } = {}) {
 	const close = vi.fn();
 	const stop = $effect.root(() => {
@@ -100,7 +93,6 @@ describe('where the pointer is', () => {
 describe('a pointer leaving', () => {
 	it('closes the panel after a pick, once the pointer has been away for the delay', () => {
 		const { close, stop } = watched();
-		/* The pick: the chooser pressed, its list used, the focus back on the chooser. */
 		(panel.querySelector('#chooser') as HTMLButtonElement).focus();
 		move(list.querySelector('#option')!);
 		vi.advanceTimersByTime(LEAVE_MS * 2);
@@ -153,7 +145,6 @@ describe('a pointer leaving', () => {
 	});
 
 	it('holds while the pointer crosses the gap to the panel slowly, and not beside it', () => {
-		/* A control 40 wide, the panel 8 below it and wider. */
 		box(trigger, 100, 0, 40, 30);
 		box(panel, 0, 38, 320, 200);
 		const { close, stop } = watched();

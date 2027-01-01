@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A video's decoded and shown sizes, and the step that makes its pixels square."""
 
 from __future__ import annotations
 
@@ -67,7 +66,6 @@ def test_the_ratio_is_applied_before_the_quarter_turn(turn: int) -> None:
 
 
 def test_a_turn_is_found_behind_side_data_that_states_none() -> None:
-    """An HDR phone clip lists its light levels beside the matrix that turns it."""
     light = {"side_data_type": "Content light level metadata", "max_content": 1000}
     matrix = {"side_data_type": "Display Matrix", "rotation": -90}
     upright = {**_video("64:45"), "side_data_list": [light]}

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Whether a page still stands on what an act was asked about, read after the act: from a page that
- * was taken down, one that moved to another thing in place, and one being left. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -21,7 +19,6 @@ let anywhere: ReturnType<typeof stillHere>;
 let derivedId: () => string;
 let drawn: ReturnType<typeof mount> | undefined;
 
-/* A page as every one is set up: its id a `$derived` of the address. */
 function Page() {
 	const id = $derived(mocks.page.params.id);
 	derivedId = () => id;
@@ -63,7 +60,6 @@ it('is no once the page is taken down, whatever its id then reads as', () => {
 	drawn = undefined;
 	mocks.page.params = { id: 'two' };
 	flushSync();
-	// What makes a comparison with the page's own id useless here.
 	expect(derivedId()).toBe('one');
 	expect(here('one')).toBe(false);
 	expect(here.about('one')).toBe(false);
@@ -75,7 +71,6 @@ it('is no while a press to another screen is on its way, and yes through a chang
 	expect(here('one')).toBe(true);
 	going('/browse');
 	expect(here('one')).toBe(false);
-	// The press may come to nothing: what the page holds is still about it.
 	expect(here.about('one')).toBe(true);
 	expect(here.about('two')).toBe(false);
 	expect(anywhere()).toBe(false);

@@ -1,9 +1,3 @@
-/*
- * The chooser's last step frames the picture with the picture editor's own crop control. The
- * header's Reframe is proved in `EntityHeader.svelte.test.ts`; this is the other screen: every pick
- * ends in the framing step, and that step is `edit/CropStage` held to the cover's 3:4, whose frame
- * is what the page is handed.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -32,7 +26,6 @@ afterEach(() => {
 	host.remove();
 });
 
-/** Give the framing step's measuring picture a shape, as a browser would when it loads. */
 function pictureLoads(width: number, height: number): void {
 	const measure = document.body.querySelector<HTMLImageElement>('img.measure');
 	expect(measure, 'the framing step fetches the picture').not.toBeNull();
@@ -68,7 +61,6 @@ it('ends every pick in the editor crop, held to 3:4, and hands the page its fram
 		'no zoom slider of its own'
 	).toBeNull();
 
-	// An edge pulled in: the shape lock brings the height with it.
 	const edge = document.body.querySelector<HTMLElement>('[data-grip="e"]');
 	edge?.dispatchEvent(
 		new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true })

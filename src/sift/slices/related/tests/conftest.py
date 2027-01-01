@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library with one of everything in it, so a count can be wrong in a visible way.
-
-The world here is deliberately ASYMMETRIC. A fixture where every entity reaches the same number of
-things cannot fail a test about which number goes beside which word: every wrong answer is also a
-right one. So there are two people spread unevenly over two files, two tags one each, one site, one
-collection, one photo set and one mark, and no two numbers on a page are the same.
-
-Seeded through a connection of this file's own, for the reason every other slice's fixtures give: a
-write issued from the test's event loop meets a lock held on the application's and fails as "bound
-to a different event loop", which is not what any of these tests is about.
-"""
 
 from __future__ import annotations
 
@@ -46,13 +35,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 
 @dataclass(frozen=True, slots=True)
 class World:
-    """Everything the counts are taken over. See the module note on why it is lopsided.
-
-    `jane` is on both files; `rick` is on the video only. So Jane reaches two files and two tags
-    while Rick reaches one of each, and each of them is "seen with" exactly one other person,
-    which is only one number if the route has correctly dropped the person whose page it is.
-    """
-
     video: str
     photo: str
     jane: str
@@ -99,7 +81,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str:
-    """Become somebody, holding a PIN. Returns their user id."""
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"related-{role}-{who}", password=PASSWORD
     )
@@ -153,8 +134,6 @@ def world(client: TestClient, tmp_path: Path) -> World:
     statements += [
         ("INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)", (jane, "Jane", _EPOCH)),
         ("INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)", (rick, "Rick", _EPOCH)),
-        # Jane is on both files, Rick only on the video. That is what makes the two file counts
-        # differ, and what makes "seen with" a number that is not simply "how many people exist".
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (video, jane)),
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (photo, jane)),
         ("INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (video, rick)),

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who is shown a tag: an admin's read every tag; a guest one on a file shared with them, and not
-one they put in Hidden while it is shut."""
 
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ _SEEN = "SELECT t.id AS id FROM tags t WHERE t.id = :tag AND " + tag_seen("t.id"
 
 async def _seen(database: Database, viewer: Viewer | None, tag: str) -> bool:
     binds = {**tag_seen_binds(viewer), "tag": tag}
-    # nosemgrep: sift-no-string-built-sql (module constants)
+    # nosemgrep: sift-no-string-built-sql
     rows = await database.fetch_all(_SEEN, binds)
     return bool(rows)
 

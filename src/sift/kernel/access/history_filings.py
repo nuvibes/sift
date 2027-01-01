@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The lines of what is filed on one file (each person, tag and username, and who put it there),
-and the pane every source of that file's thread reads beside its own table."""
 
 from __future__ import annotations
 
@@ -33,13 +31,10 @@ from sift.kernel.db import Database, Row
 
 @dataclass(slots=True)
 class _Pane:
-    """What every source of one file's thread reads beside its own table, read once for the pane."""
-
     database: Database
     access: Repository
     viewer: Viewer
     asset_id: str
-    #: What the file is called on its own page (`history_receipts.files_called`).
     called: str
     present: set[str]
     here: set[str]
@@ -54,33 +49,25 @@ class _Pane:
     who: _Who
     lent: dict[tuple[str, str], Lent] = field(default_factory=dict)
     by_receipt: dict[tuple[str, str], str] = field(default_factory=dict)
-    #: Each folder the moves name, by (library, path), with its id (`folder_ids`), and the id of
-    #: the folder the file arrived in: a line links a folder by its id.
     folder_ids: Mapping[tuple[str, str], str] = field(default_factory=dict)
     arrival_folder_id: str | None = None
-    #: Each library folder the reader may see, by library, for a move to its top (`folders_on`).
     tops: Mapping[str, Piece] = field(default_factory=dict)
 
     @property
     def file(self) -> Piece:
-        """The pane's own file, by its name: what every line here says and the page does not link."""
         return say.thing("asset", self.asset_id, self.called)
 
 
-#: Every stash-box by its id, for naming the box a filing names (`box_id`).
 _BOX_NAMES = "SELECT id, name FROM stash_boxes"
 
 
 async def _box_names(pane: _Pane) -> dict[str, str]:
-    """Each stash-box's name by its id, or nothing on a library without the stash-box tables."""
     if "stash_boxes" not in pane.present:
         return {}
     return {str(row["id"]): str(row["name"]) for row in await pane.database.fetch_all(_BOX_NAMES)}
 
 
 def _actor_of_row(row: Row, boxes: Mapping[str, str]) -> tuple[Actor, str | None]:
-    """Who decided a filing row and what they are called: the stash-box BY NAME where the row
-    names the box (and the box is still there), else as `actor_of_source` says it."""
     source = None if row["source"] is None else str(row["source"])
     actor = actor_of_source(source)[0]
     if actor is Actor.STASH_BOX and row["box_id"] is not None:
@@ -89,7 +76,6 @@ def _actor_of_row(row: Row, boxes: Mapping[str, str]) -> tuple[Actor, str | None
 
 
 async def _named_events(pane: _Pane) -> list[Event]:
-    """A line per person named on the file."""
     database, access, viewer, asset_id = pane.database, pane.access, pane.viewer, pane.asset_id
     present, lent, by_receipt = (
         pane.present,
@@ -99,7 +85,6 @@ async def _named_events(pane: _Pane) -> list[Event]:
     events: list[Event] = []
     named_rows = await database.fetch_all(_NAMED, (asset_id,))
     boxes = await _box_names(pane)
-    # WHICH FOLDER a folder-read naming came from, so the line names it. Asked only for those rows.
     from_folders = (
         await naming_folders(
             database,
@@ -140,7 +125,6 @@ async def _named_events(pane: _Pane) -> list[Event]:
 
 
 async def _tagged_events(pane: _Pane) -> list[Event]:
-    """A line per tag on the file."""
     database, asset_id, lent, by_receipt = pane.database, pane.asset_id, pane.lent, pane.by_receipt
     events: list[Event] = []
     boxes = await _box_names(pane)
@@ -167,7 +151,6 @@ async def _tagged_events(pane: _Pane) -> list[Event]:
 
 
 async def _filed_events(pane: _Pane) -> list[Event]:
-    """A line per username the file is filed under."""
     database, asset_id, lent, by_receipt = pane.database, pane.asset_id, pane.lent, pane.by_receipt
     events: list[Event] = []
     boxes = await _box_names(pane)
@@ -177,8 +160,6 @@ async def _filed_events(pane: _Pane) -> list[Event]:
         site: Piece | str | None = _filed_site(row) or (
             None if row["site"] is None else str(row["site"])
         )
-        # The username is a thing with a way to it (its person, or the files under it,
-        # `sentences.username_opens`), as it is in the feed.
         username_id = str(row["username_id"])
         handle = str(row["name"] or "")
         username: Piece | str = (

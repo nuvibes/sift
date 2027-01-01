@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COPY } from './JobsScreen.search';
 
-/* The sentences of the Tasks page that count or name something. */
 describe('the words of the Tasks page', () => {
 	it('counts one task as one', () => {
 		expect(COPY.all.runs(1)).toBe('Start the 1 task that has work to do.');

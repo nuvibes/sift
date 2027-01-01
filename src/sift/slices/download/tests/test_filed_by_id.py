@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A download is filed under its Site and person by ID, and a renamed Site stays that Site.
-
-Joined by name, renaming a Site would break every row from it, and the next download from the
-site, looking the Site up by the catalog's name for it, would make a SECOND Site under the old name
-and could not find the cookies saved on the first. So the library remembers which Site each site
-files under (`download_sites`), and every download reads the Site's name through that.
-"""
 
 from __future__ import annotations
 
@@ -59,7 +52,6 @@ async def test_a_renamed_site_is_still_where_the_next_download_files_and_its_coo
     filed = await download_service.filed_as(_URL, attribution)
     assert filed.site == "Riverbend Clips"
     assert filed.username == attribution.username
-    # The cookies saved on the Site are found under the name it has now.
     found = await download_service.connection_for_site(filed.site)
     assert found is not None and found.secret_id is not None
 
@@ -122,7 +114,6 @@ async def test_a_finished_download_keeps_its_site_and_person_by_id(
 async def test_history_narrowed_to_sites_holds_a_file_downloaded_from_one(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """Narrowed by type, History reads what an event is about: a download is about its Site too."""
     admin = await create_user(temp_db, Role.ADMIN)
     download_id = new_id()
     await temp_db.execute(
@@ -155,8 +146,6 @@ async def test_history_narrowed_to_sites_holds_a_file_downloaded_from_one(
 
 
 async def test_the_step_fills_the_ids_and_the_sites_from_the_names(tmp_path: Path) -> None:
-    """Version 34, over rows kept by name: the Site and the person of each, and which Site each site
-    files under, the newest filing's where two differ."""
     database = Database(tmp_path / "at33.sqlite3")
     await database.connect()
     try:
@@ -199,10 +188,6 @@ async def test_the_step_fills_the_ids_and_the_sites_from_the_names(tmp_path: Pat
 async def test_the_step_files_a_site_renamed_before_it_by_the_record_of_its_rename(
     tmp_path: Path,
 ) -> None:
-    """Rows kept under a name a Site has since given up name nothing by it, so the record of
-    renames says which Site carried it. A name two Sites both carried, or a record that cannot
-    be read, files nothing rather than guessing; a row whose address names no site keeps its Site
-    and teaches no site where to file."""
     database = Database(tmp_path / "at33.sqlite3")
     await database.connect()
     try:
@@ -289,9 +274,6 @@ def test_a_sites_key_is_the_catalogs_or_the_host(address: str, key: str | None) 
 async def test_the_naming_preview_reads_a_renamed_sites_rows_under_its_name_now(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """The preview's real example is the newest download from the Site, found by the Site's id and
-    named with the Site's name now. By the word, a download made after the rename (which says the
-    new name) would be missed for an older one, and the example would name the Site as it was."""
     await download_service.attribute(
         asset_id=await _asset(temp_db), site="TikTok", username="riverbend", address=_URL
     )
@@ -311,7 +293,6 @@ async def test_the_naming_preview_reads_a_renamed_sites_rows_under_its_name_now(
     assert named is not None and (named.site, named.username) == ("Riverbend Clips", "harlowquin")
     assert await download_service.newest_creator("tiktok", "TikTok") == "harlowquin"
     assert await download_service.site_name_now("tiktok", "TikTok") == "Riverbend Clips"
-    # A site nothing has been filed from keeps the catalog's name and its rows by the word.
     assert await download_service.site_name_now("youtube", "YouTube") == "YouTube"
     assert await download_service.newest_named("youtube", "YouTube") is None
     assert await download_service.newest_creator("youtube", "YouTube") is None

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A whole group compared with a person ("these groups may be her"): asked, never attached.
-
-The review list's one question about several GROUPS together (`ToCheckKind.MAY_BE`): each unnamed
-group whose middle comes within `tuning.GROUP_ASK` of somebody's pictures, or that her folder
-proposes, on one card per person, closest first. Yes confirms the faces the card showed and names
-the rest of each group; No refuses every face of the groups as her, which outlasts a regrouping.
-Both write one receipt, and both are taken back by it.
-"""
 
 from __future__ import annotations
 
@@ -18,7 +10,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import Settings
@@ -46,8 +37,6 @@ from sift.testing.library import hidden_row
 
 pytestmark = pytest.mark.integration
 
-# The route suite's own fixtures (a booted application, a client signed into it, and the smallest
-# scene every faces route needs), taken by name so the wire is asked of the same app.
 app = routes.app
 client = routes.client
 scene = routes.scene
@@ -75,13 +64,11 @@ async def clip(content_store: ContentStore, library: Root, settings: Settings) -
 async def filed(
     content_store: ContentStore, library: Root, settings: Settings, temp_db: Database
 ) -> Ingested:
-    """A file inside a folder of its own, which is what a folder's proposal is about."""
     target = Path(str(library.abs_path)) / "clips" / "filed.mp4"
     target.parent.mkdir()
     target.write_bytes((CORPUS / "accepted.mp4").read_bytes())
     checked = verify_ingress(target, origin=Origin.SCAN, settings=settings)
     ingested = await content_store.ingest(checked, root_id=library.id, rel_path="clips/filed.mp4")
-    # The folder row a scan of the root would have made, and the file placed in it.
     folder = new_id()
     await temp_db.execute(
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, NULL, ?, ?)",
@@ -105,8 +92,6 @@ def axis(index: int) -> list[float]:
 
 
 def toward(**closeness: float) -> Vector:
-    """A description `closeness[axis]` of the way along each named axis (a0, a1, ...), the rest of
-    its length on an axis of its own, so its likeness to a person drawn on `a0` is exactly `a0`."""
     values = [0.0] * DIMENSION
     for name, amount in closeness.items():
         values[int(name[1:])] = amount
@@ -120,7 +105,6 @@ async def recognizer_of(service: FaceService) -> str:
 
 
 async def pictures(store: Store, service: FaceService, person_id: str, on: int) -> None:
-    """Give somebody a picture on one axis, which is what their gallery row then is."""
     await store.add_reference(
         person_id,
         vector=unit(axis(on)),
@@ -141,8 +125,6 @@ async def group(
     faces: int,
     settings: Settings,
 ) -> tuple[str, list[str]]:
-    """A group of `faces` unnamed faces on one file, each described by `middle`, with a picture
-    on the disk behind each: confirming one files it as a reference."""
     recognizer = await recognizer_of(service)
     await temp_db.execute(
         "INSERT INTO face_scans (asset_id, status, depth, coverage, frames_sampled, track_count, "
@@ -179,9 +161,6 @@ async def cards(service: FaceService, viewer: Viewer) -> list[ToCheckView]:
     return found
 
 
-# --- who is asked about --------------------------------------------------------------------------
-
-
 async def test_a_group_close_to_her_is_asked_about_closest_first_and_a_far_one_is_not(
     service: FaceService,
     store: Store,
@@ -190,8 +169,6 @@ async def test_a_group_close_to_her_is_asked_about_closest_first_and_a_far_one_i
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Every group over the line is offered and starts chosen, and the closest group leads; under
-    the line it is not on the card at all."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     near, _ = await group(temp_db, store, service, clip.asset.id, toward(a0=0.5), 3, settings)
@@ -220,8 +197,6 @@ async def test_a_group_of_two_is_not_compared(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Under `tuning.GROUP_AT_LEAST` a group's middle is one or two faces: the single-face scale,
-    which the ordinary match reads face by face."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.9), 2, settings)
@@ -254,8 +229,6 @@ async def test_a_group_mostly_refused_as_her_goes_to_the_next_closest(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Refused as her face by face is her answer already, and the refused person is removed BEFORE
-    the closest is chosen (the rule one face keeps), so the next one over the line is asked."""
     ada = await make_person(temp_db, "Ada Lovelace")
     bryn = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, ada, 0)
@@ -294,8 +267,6 @@ async def test_her_folders_group_joins_her_card_ticked_with_its_reason(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A folder's proposal is the second kind of reason on the same card, and it is ticked
-    whatever the group scores: the likeness line does not measure a folder."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     pile, _faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 3, settings)
@@ -314,9 +285,6 @@ async def test_her_folders_group_joins_her_card_ticked_with_its_reason(
     assert only.ticked is True
     assert [reason.kind for reason in only.reasons] == ["folder"]
     assert only.reasons[0].in_folder == 1
-
-
-# --- the two answers -----------------------------------------------------------------------------
 
 
 async def test_yes_confirms_the_faces_shown_names_the_rest_and_undo_groups_them_again(
@@ -350,9 +318,7 @@ async def test_yes_confirms_the_faces_shown_names_the_rest_and_undo_groups_them_
     assert receipt.title == "You said 1 group is Ada Lovelace"
     assert "Needs your input" not in receipt.detail
     assert "The other 3 faces in the group are named too" in receipt.detail
-    # The state is one word on every screen and receipt; who said so is the title's "You said".
     assert "are now Confirmed, and Sift" in receipt.detail
-    # What the re-match's grouping does next: the group, emptied by the press, goes.
     await store.drop_empty_piles()
 
     assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload) is True
@@ -373,8 +339,6 @@ async def test_naming_a_group_from_its_own_card_writes_the_receipt_a_yes_writes(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Naming a group under Unnamed faces writes the receipt a "these groups may be her" card
-    writes, not only History lines nobody can take back. Same act, same receipt, same Undo."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     person = await make_person(temp_db, "Ada Lovelace")
@@ -407,8 +371,6 @@ async def test_undo_of_an_older_yes_takes_back_the_faces_it_only_asked_about(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A receipt from when the rest of a group was asked about lists those faces as `offered`:
-    they go back to nobody, and one named since keeps its name."""
     person = await make_person(temp_db, "Ada Lovelace")
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.7), 4, settings)
     await service.confirm_many(faces[:1], person)
@@ -438,9 +400,6 @@ async def test_naming_faces_one_by_one_writes_a_record_for_the_user_and_undo_tak
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Naming faces on the popout (`confirm_many`) or confirming one (`confirm`) is recorded for
-    the User who pressed, under the queue the other face decisions use, with the track ids; and it
-    has a way back, like every other face decision."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     person = await make_person(temp_db, "Ada Lovelace")
@@ -495,8 +454,6 @@ async def test_yes_confirms_nothing_outside_the_groups_the_card_offers(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """The ids are narrowed, never trusted: a face of a group the card does not offer, sent under
-    a group it does, is not confirmed, and a group it does not offer names nothing."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     offered, faces = await group(
@@ -535,10 +492,8 @@ async def test_no_refuses_every_face_outlasts_a_regrouping_and_undo_asks_again(
     assert all(person in rejections.get(one, ()) for one in faces)
     assert all(one.person_id is None for one in (await store.tracks(faces)).values())
     assert await cards(service, admin) == []
-    # The group stays where it was, for somebody to say who it is.
     waiting, _total = await service.piles(admin, PileStatus.OPEN)
     assert [one.id for one in waiting] == [pile]
-    # Rebuilt from scratch, under whatever id: still not offered as her.
     await service.regroup(full=True)
     assert await cards(service, admin) == []
 
@@ -585,8 +540,6 @@ async def test_undoing_the_no_brings_her_folders_proposal_back(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """The refusal is what settled the proposal, so taking the refusal back puts the proposal back
-    under Needs your input with its folder reason, or the undo would be half done."""
     person = await make_person(temp_db, "Ada Lovelace")
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 3, settings)
     folder = await temp_db.fetch_one(
@@ -614,8 +567,6 @@ async def test_somebody_known_by_starters_alone_is_offered_with_the_stash_box_re
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A starter picture is a box's picture of her, not hers: a group that looks like it is offered
-    as "looks like FansDB's pictures", which is weaker evidence than looking like her own."""
     person = await make_person(temp_db, "Ada Lovelace")
     await store.add_reference(
         person,
@@ -636,7 +587,6 @@ async def test_somebody_known_by_starters_alone_is_offered_with_the_stash_box_re
         "stash-box",
         "stash-box",
     ]
-    # The box is named, so the card says "Compared with FansDB's pictures", never "a stash-box's".
     assert [reason.box_names for one in card.groups for reason in one.reasons] == [
         ("FansDB",),
         ("FansDB",),
@@ -653,8 +603,6 @@ async def test_a_likeness_kept_under_a_lower_line_is_not_offered(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The kept likenesses outlive a restart into a version with a higher line, and nothing about
-    them has moved: the line is read again with the cards."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.4), 3, settings)
@@ -666,9 +614,6 @@ async def test_a_likeness_kept_under_a_lower_line_is_not_offered(
     assert await cards(service, admin) == []
 
 
-# --- where the tier sits on the list -------------------------------------------------------------
-
-
 async def test_needs_your_input_reads_her_questions_then_the_groups_that_may_be_her(
     service: FaceService,
     store: Store,
@@ -677,8 +622,6 @@ async def test_needs_your_input_reads_her_questions_then_the_groups_that_may_be_
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Two tiers on one tab, paged by one offset and counted as one, and the board's card counts
-    them together."""
     ada = await make_person(temp_db, "Ada Lovelace")
     bryn = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, ada, 0)
@@ -704,7 +647,6 @@ async def test_needs_your_input_reads_her_questions_then_the_groups_that_may_be_
         ToCheckKind.PERSON
     ]
 
-    # The whole list pages the tiers by one offset, so the groups nobody has named start after it.
     stranger, _faces = await group(
         temp_db, store, service, clip.asset.id, toward(a3=0.9), tuning.STRANGER_FLOOR, settings
     )
@@ -716,13 +658,7 @@ async def test_needs_your_input_reads_her_questions_then_the_groups_that_may_be_
 
 
 def test_the_group_lines_sit_between_the_measured_populations() -> None:
-    """The measured bounds the two lines were chosen inside (see `tuning.GROUP_ASK`): above every
-    group measured as somebody else (0.307) and below every group measured as the person (0.600),
-    with the tick line no lower than the ask line."""
     assert 0.307 < tuning.GROUP_ASK <= tuning.GROUP_TICK < 0.600
-
-
-# --- what a card offers, and what a press may reach ------------------------------------------------
 
 
 async def _folder_of(temp_db: Database, asset_id: str) -> str:
@@ -741,9 +677,6 @@ async def test_the_boards_still_of_the_groups_that_may_be_her_opens_the_group_it
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """With no question standing about her own faces, the board's Faces card draws a still of the
-    groups that may be her, and pressing it opens the group the crop is from, not her page: those
-    faces are in a group, not on her page."""
     person = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, person, 1)
     pile, _faces = await group(temp_db, store, service, clip.asset.id, toward(a1=0.7), 3, settings)
@@ -762,8 +695,6 @@ async def test_her_folders_proposal_is_not_made_where_most_of_the_group_was_refu
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Refused face by face is her answer already, and a folder is weaker evidence than that answer:
-    the proposal stands in the table and is not offered."""
     person = await make_person(temp_db, "Ada Lovelace")
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 3, settings)
     folder = await _folder_of(temp_db, filed.asset.id)
@@ -784,9 +715,6 @@ async def test_two_groups_proposed_from_one_folder_are_each_said_and_one_from_an
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """The folder's files are asked once however many groups it proposed, and a proposal naming a
-    folder none of the group's files is in says nothing: a sentence counting none of them in it
-    would be a claim the folder cannot make."""
     ada = await make_person(temp_db, "Ada Lovelace")
     bryn = await make_person(temp_db, "Bryn Calloway")
     folder = await _folder_of(temp_db, filed.asset.id)
@@ -800,7 +728,6 @@ async def test_two_groups_proposed_from_one_folder_are_each_said_and_one_from_an
     first, _ = await group(temp_db, store, service, filed.asset.id, toward(a2=0.9), 3, settings)
     second, _ = await group(temp_db, store, service, filed.asset.id, toward(a3=0.9), 3, settings)
     outside, _ = await group(temp_db, store, service, filed.asset.id, toward(a4=0.9), 3, settings)
-    # A folder has one main face per person, so the two groups it names are two people's.
     for pile, who, where in (
         (first, ada, folder),
         (second, bryn, folder),
@@ -824,9 +751,6 @@ async def test_a_group_whose_every_file_is_kept_from_the_viewer_puts_nobody_on_a
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A card is its groups' faces: a group whose faces are all on a file in the shut vault draws
-    nothing, and a card with no group left to draw is not a card: it would name her beside a
-    file this viewer is not told exists."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
@@ -845,8 +769,6 @@ async def test_a_yes_or_a_no_about_somebody_this_viewer_may_not_be_told_about_ch
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """The answer "nothing changed" rather than a refusal, so a press cannot ask whether somebody
-    exists; and neither answer touches a face."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 3, settings)
@@ -887,9 +809,6 @@ async def test_a_yes_whose_faces_were_named_meanwhile_names_nothing_and_leaves_t
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Another press lands between the card being read and this one being written: its faces
-    already carry somebody, so this press names none of them, writes no receipt and settles no
-    proposal: the folder's question stays for the person who has not answered it."""
     person = await make_person(temp_db, "Ada Lovelace")
     other = await make_person(temp_db, "Bryn Calloway")
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 3, settings)
@@ -925,9 +844,6 @@ async def test_naming_a_group_face_that_already_carries_somebody_writes_nothing(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A face offered as somebody keeps its place in the group; naming it from the group's card
-    names nobody (a naming is for faces nobody is on), so no receipt claims a press that did
-    nothing."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     person = await make_person(temp_db, "Ada Lovelace")
@@ -995,9 +911,6 @@ async def test_undoing_a_yes_leaves_every_face_answered_since_as_it_now_stands(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Undo works from the receipt and never over a newer decision: a face confirmed by the press
-    and named as somebody else since is not this Undo's to take back, and one that took nothing
-    back asks for no regrouping."""
     person = await make_person(temp_db, "Ada Lovelace")
     other = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, person, 0)
@@ -1021,8 +934,6 @@ async def test_undoing_a_no_skips_a_face_named_since_and_forgets_one_left_in_no_
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A face named since carries a newer decision, so its refusal is left with it; a face whose
-    group has gone since is still nobody's, so its refusal is forgotten like the rest."""
     person = await make_person(temp_db, "Ada Lovelace")
     other = await make_person(temp_db, "Bryn Calloway")
     await pictures(store, service, person, 0)
@@ -1061,14 +972,9 @@ async def test_the_second_card_of_the_groups_tier_is_found_where_the_tab_draws_i
     assert await service.position_in_to_check(admin, new_id(), kind=ToCheckKind.MAY_BE) is None
 
 
-# --- over the wire -------------------------------------------------------------------------------
-
-
 def test_the_card_goes_over_the_wire_and_its_yes_names_the_faces_it_showed(
     client: TestClient, scene: Scene
 ) -> None:
-    """Needs your input asks for two tiers by repeating `kind`; a `may_be` card carries its groups,
-    each with its faces, its tick and its reasons. A Yes that names no faces is refused."""
     turn_on(client)
     sign_in(client, "admin")
     pile = make_pile(client, scene)
@@ -1120,12 +1026,7 @@ def test_the_card_goes_over_the_wire_and_its_yes_names_the_faces_it_showed(
     assert named.json()["decision_id"]
 
 
-# --- what an Undo of a naming takes back beyond its faces ----------------------------------------
-
-
 class _Asked:
-    """The work queue as an Undo meets it: what it was asked to run."""
-
     def __init__(self) -> None:
         self.asked: list[str] = []
 
@@ -1166,11 +1067,6 @@ async def test_a_naming_gives_the_whole_file_and_its_undo_takes_it_and_never_one
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Naming somebody with no picture gives them the whole file as their cover, never the face
-    (a cover nobody chose is the first picture filed under them); taking the name back takes the
-    file off them and the picture with it (here, no other file: nothing). A picture chosen for
-    somebody since the naming is a newer decision and stays."""
-    # A default cover is a picture, and the clip is a video.
     await temp_db.execute("UPDATE assets SET media_type = 'image' WHERE id = ?", (clip.asset.id,))
     written = WorkbenchStore(temp_db)
     service._recorder = written
@@ -1181,7 +1077,6 @@ async def test_a_naming_gives_the_whole_file_and_its_undo_takes_it_and_never_one
     await service.confirm_many(hers, ada, viewer=admin)
     await service.confirm_many(his, bryn, viewer=admin)
     assert await _cover(temp_db, ada) == (clip.asset.id, None, clip.asset.id)
-    # A picture chosen for him since: a chosen cover is no default.
     await temp_db.execute("UPDATE people SET cover_by_default = NULL WHERE id = ?", (bryn,))
 
     await _undo_every(service, written, admin)
@@ -1198,10 +1093,6 @@ async def test_sifts_own_match_gives_no_face_cover_and_an_older_receipts_undo_ta
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A re-match that recognizes somebody's first face gives them the whole file as a cover, never
-    the face, and its receipt names no cover. A receipt written before (when a match made the face
-    the cover) still takes that face off; a question gives nobody a cover."""
-    # A default cover is a picture, and the clip is a video.
     await temp_db.execute("UPDATE assets SET media_type = 'image' WHERE id = ?", (clip.asset.id,))
     written = WorkbenchStore(temp_db)
     service._recorder = written
@@ -1217,7 +1108,6 @@ async def test_sifts_own_match_gives_no_face_cover_and_an_older_receipts_undo_ta
     [receipt] = [one for one in (await written.recent(limit=5, offset=0))[0]]
     assert "cover" not in json.loads(receipt.payload)
 
-    # As a library from before catalog 79 holds it: the face made her cover, the receipt says so.
     await temp_db.execute(
         "UPDATE people SET cover_track_id = ?, cover_by_default = NULL WHERE id = ?",
         (faces[0], ada),
@@ -1236,9 +1126,6 @@ async def test_undoing_her_first_picture_of_her_own_brings_back_the_starters_it_
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Her first own picture retires the stash-box's starters; taking that naming back leaves her
-    with no picture of her own, so the starters are in use again. Somebody who has a picture of
-    her own by then keeps them retired: the rule that retired them still holds."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     recognizer = await recognizer_of(service)
@@ -1261,7 +1148,6 @@ async def test_undoing_her_first_picture_of_her_own_brings_back_the_starters_it_
     await service.confirm_many(faces[:1], ada, viewer=admin)
     await service.confirm_many(faces[1:], bryn, viewer=admin)
     assert await _retired(temp_db, starters[ada]) and await _retired(temp_db, starters[bryn])
-    # A picture of his own, filed by hand after the naming.
     await pictures(store, service, bryn, 1)
 
     await _undo_every(service, written, admin)
@@ -1279,8 +1165,6 @@ async def test_a_naming_that_files_no_picture_of_her_own_retires_no_starter_and_
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The face's picture cannot be read, so nothing of hers is filed and her starters stay in
-    use; the receipt names no starter, so its Undo has none to bring back."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     ada = await make_person(temp_db, "Ada Lovelace")
@@ -1318,8 +1202,6 @@ async def test_undoing_a_yes_puts_the_folder_proposal_it_accepted_back_to_asking
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A Yes settles the folder's proposal as accepted; taking the Yes back puts it back to asking,
-    the state it held before the press, for a group that outlives the Undo."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     ada = await make_person(temp_db, "Ada Lovelace")
@@ -1327,7 +1209,6 @@ async def test_undoing_a_yes_puts_the_folder_proposal_it_accepted_back_to_asking
     pile, faces = await group(temp_db, store, service, filed.asset.id, toward(a0=0.2), 4, settings)
     folder = await _folder_of(temp_db, filed.asset.id)
     await store.propose_pile(pile, ada, reason="folder", folder_id=folder, files=1, of_files=1)
-    # One face she already said is not her is neither confirmed nor named, so the group lives on.
     await store.reject(faces[3], ada)
 
     run = await service.confirm_groups(admin, ada, [pile], faces[:2])
@@ -1355,8 +1236,6 @@ async def test_an_undo_that_took_pictures_away_asks_for_a_rematch_and_one_that_t
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """Her gallery lost the pictures the naming filed, so the faces are compared again, as after
-    any change to somebody's pictures. An Undo that removed none has changed no gallery."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     ada = await make_person(temp_db, "Ada Lovelace")
@@ -1381,9 +1260,6 @@ async def test_undoing_a_naming_leaves_the_same_picture_filed_by_hand_before_it(
     settings: Settings,
     admin: Viewer,
 ) -> None:
-    """A picture is one reference row whoever filed it, so naming a face whose picture she already
-    held files nothing new. Its Undo removes the rows its press created, which here is none: the
-    picture filed by hand is that earlier decision's and stays."""
     written = WorkbenchStore(temp_db)
     service._recorder = written
     ada = await make_person(temp_db, "Ada Lovelace")

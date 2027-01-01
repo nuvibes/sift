@@ -1,6 +1,3 @@
-/** Who a pane draws a setting for, read from panes written for the purpose. See
- * `scripts/check_settings_search_fits_the_viewer.js`. */
-
 import { expect, it } from 'vitest';
 
 import {
@@ -11,7 +8,6 @@ import {
 
 const load = () => ({ COPY: { paths: 'File locations' } });
 
-/** Who `File locations` is drawn for: 'admin', 'everybody', or null where it is not drawn. */
 function who(markup: string, files: Record<string, string> = {}, script = ''): string | null {
 	const head = [
 		'<script lang="ts">',

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page of a thing's History words the lines it shows and no others, and says them as the whole
-thread does. A tag with 698 receipts worded every one of them to show 50."""
 
 from __future__ import annotations
 
@@ -19,11 +17,8 @@ from sift.slices.workbench.tests.test_worded import WordingQueue
 from sift.testing.fixtures import create_user
 
 RECEIPTS = 12
-#: Taken back since, so each has a second line said from the first one's words.
 TAKEN_BACK = (3, 8)
-#: Its area has no words for it, so its stored title is said with the file's name in it.
 STORED = 5
-#: It settled a stash-box answer, whose own line may fold into it.
 KEPT = 1
 
 
@@ -96,7 +91,6 @@ async def test_only_the_page_s_receipts_are_worded(
 
     lines = await history_of_tag(store.database, admin, tag_id, bench=workbench, page=PageOf(0, 4))
 
-    # The newest four: the two acts taken back, each said from its receipt, and the last two.
     assert [one.what for one in lines[-4:]] == [
         "You settled number 10",
         "You settled number 11",

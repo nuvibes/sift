@@ -1,19 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real application, a real database, and two files with real bytes on disk.
-
-These run over HTTP rather than against the service object. Attribution is a permission surface
-and a promise about the filesystem, and both of those live in the router, the dependencies and the
-access layer together. A test of the service alone would exercise the half that was never in
-question.
-
-The bytes on disk are not decoration. The load-bearing claim here is that assigning a person moves
-nothing, and the only way to assert that is to have something real to compare before and after.
-
-Everything is seeded through a connection of its own rather than the running app's handle. The
-test client drives the application on its own event loop, and a write issued from the test's loop
-meets a lock held on the app's, which fails as "bound to a different event loop" and has nothing
-to do with what is being tested.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +22,6 @@ _EPOCH = 1_700_000_000
 
 PASSWORD = "A-People-Test-Passw0rd!"
 
-#: Well-formed, and never minted. The control every refusal is compared against.
 NEVER_EXISTED = "01HX0000000000000000000099"
 
 _INSERT_ASSET = """
@@ -67,8 +51,6 @@ ON CONFLICT DO NOTHING
 
 @dataclass(frozen=True, slots=True)
 class Library:
-    """Two assets in one folder, and the ids needed to talk about them."""
-
     root: str
     folder: str
     shared: str
@@ -80,7 +62,6 @@ class Library:
 
 
 def write(db_path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> None:
-    """Run writes on a connection of this helper's own, on its own loop."""
 
     async def run() -> None:
         database = Database(db_path, readers=1)
@@ -96,7 +77,6 @@ def write(db_path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> No
 
 
 def read(db_path: Path, sql: str, params: tuple[object, ...] = ()) -> list[dict[str, object]]:
-    """Read back on a connection of this helper's own, for the same reason."""
 
     async def run() -> list[dict[str, object]]:
         database = Database(db_path, readers=1)
@@ -130,13 +110,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str:
-    """Become somebody, holding a PIN. Returns their user id.
-
-    The PIN is here because the vault refuses to conceal anything for a user without one:
-    there would be nothing to open it with again. That refusal is tested where it is enforced; a
-    test in this file that vaults something is asking what concealment does, not whether the
-    precondition holds, so the user arrives already able to meet it.
-    """
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"people-{role}-{who}", password=PASSWORD
     )
@@ -148,7 +121,6 @@ def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str
 
 @pytest.fixture
 def library(client: TestClient, tmp_path: Path) -> Library:
-    """A root with a folder and two assets in it, with real bytes on disk."""
     media = tmp_path / "media" / "clips"
     media.mkdir(parents=True, exist_ok=True)
 
@@ -196,20 +168,12 @@ def library(client: TestClient, tmp_path: Path) -> Library:
 
 
 def share(client: TestClient, asset_id: str, user_id: str) -> None:
-    """Share one asset with one person, at the item level."""
     write(db_path(client), [(_SHARE_ITEM, (new_id(), asset_id, user_id))])
 
 
 def grant_on(
     client: TestClient, object_type: str, object_id: str, user_id: str, effect: str = "share"
 ) -> None:
-    """Point a grant at an object, which is what makes forgetting one on delete matter.
-
-    Takes the kind the APPLICATION says, which is the kind the column holds: `acl_grants` was
-    rebuilt at the access component's version 4 so its CHECK names the same words the wire does.
-    This goes straight into the table rather than through the repository, so a kind the CHECK does
-    not name is refused here rather than anywhere friendlier.
-    """
     write(
         db_path(client),
         [(_GRANT_ON_OBJECT, (new_id(), object_type, object_id, user_id, effect))],
@@ -217,7 +181,6 @@ def grant_on(
 
 
 def grants_naming(client: TestClient, object_type: str, object_id: str) -> list[dict[str, object]]:
-    """Every grant on one object, read straight off the table, so it asks in the stored word."""
     return read(
         db_path(client),
         "SELECT * FROM acl_grants WHERE object_type = ? AND object_id = ?",
@@ -226,20 +189,12 @@ def grants_naming(client: TestClient, object_type: str, object_id: str) -> list[
 
 
 def make_person(client: TestClient, name: str, *, vault: bool = False) -> str:
-    """Create a person through the API and return their id. Signed in as an admin already."""
     response = client.post("/api/people", json={"name": name, "vault": vault})
     assert response.status_code == 201, response.text
     return str(response.json()["id"])
 
 
 def make_username(client: TestClient, site: str, name: str) -> str:
-    """Record where a file came from, the way a download does. Returns the row's id.
-
-    Written straight to the tables rather than through an endpoint, because there is none: a
-    username is an internal record of where a download came from, not an entity with screens of
-    its own. The record is searchable and is what the resolver joins: it is simply not something
-    anybody manages, so a test that needs one seeds it exactly as the downloader would.
-    """
     site_id, username_id = new_id(), new_id()
     write(
         db_path(client),

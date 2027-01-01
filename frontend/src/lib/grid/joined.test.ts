@@ -1,4 +1,3 @@
-/* The arithmetic of a wall whose pages are joined: rows from a seam, both ways. */
 import { describe, expect, it } from 'vitest';
 import { layJoined, lowered, movedSeam, roomAbove } from './joined';
 import { justify, wallOf, type Layable } from './justify';

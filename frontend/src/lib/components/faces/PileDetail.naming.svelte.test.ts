@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Naming the faces of one group from the bar's picker, as somebody here or somebody new, and
- * finding the faces to name: picking by a long press, turning the pages and the page's own menu.
- * The server's answers are faked.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -17,7 +12,6 @@ const server = vi.hoisted(() => ({
 	total: 3,
 	status: 'open',
 	refuses: false,
-	/** Held answers of the group's pages, by the offset asked for. */
 	held: new Map<number, Promise<void>>(),
 	tracks: null as null | (() => unknown)
 }));
@@ -52,7 +46,6 @@ const KNOWN = [
 	{ id: 'person-2', name: 'Bryn Calloway' }
 ];
 
-/** Three faces of the group, from the place asked for. */
 function group(offset: number) {
 	return {
 		group: {
@@ -168,7 +161,6 @@ async function press(one: HTMLElement) {
 	await settle();
 }
 
-/** The bar's Add as Person, and the picker's people once they are read. */
 async function openThePicker() {
 	const add = [...bar()!.querySelectorAll('button')].find((one) => words(one) === 'Add as Person');
 	await press(add!);
@@ -180,7 +172,6 @@ async function choose(name: string) {
 	await press(people().find((one) => words(one).includes(name))!);
 }
 
-/** One verb of the page's own menu, opened to its three choices. */
 async function pageMenu(verb: string) {
 	labeled('More choices for these faces').dispatchEvent(
 		new PointerEvent('pointerdown', { bubbles: true, button: 0 })

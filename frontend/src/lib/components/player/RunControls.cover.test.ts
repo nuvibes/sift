@@ -1,4 +1,3 @@
-/* What happens at the end of a file and the order of the run: pressed, or saying why not. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnel a guest joins through: switched on for the join and off again at its end, and
-checked against the server and the exit the token names."""
 
 from __future__ import annotations
 
@@ -21,15 +19,11 @@ log = get_logger("sift.slices.swap.session")
 
 
 class GuestTunnelMixin:
-    """The sessions' calls on the guest's own tunnel (`SwapSessions`)."""
-
     hoster: Hoster
     server_of: ServerOf
     exit_of: ExitOf
 
     async def _tunnel_ready(self, route: str, token: Token, master_key: bytes) -> bool:
-        """The tunnel to join through running and on another server than the token's: whether
-        joining switched it on (`_switch_on`). A refusal leaves it as it was found."""
         switched_on = await self._switch_on(route, master_key)
         try:
             if await self._same_server(route, token):
@@ -41,9 +35,6 @@ class GuestTunnelMixin:
         return switched_on
 
     async def _switch_on(self, route: str, master_key: bytes) -> bool:
-        """The tunnel to join through running, started here if it is off: True when joining started
-        it, so the session's end turns it off again. One that will not start refuses to join, in
-        the tunnel's own words and by its name, before any session exists."""
         tunnels = self.hoster
         if not isinstance(tunnels, Switch):
             return False
@@ -61,7 +52,6 @@ class GuestTunnelMixin:
         return not view.enabled
 
     async def switch_off(self, route: str, switched_on: bool) -> None:
-        """Turn off a tunnel joining turned on, as the session ends: it was off before."""
         tunnels = self.hoster
         if not switched_on or not isinstance(tunnels, Switch):
             return
@@ -71,13 +61,6 @@ class GuestTunnelMixin:
             log.warning("swap.tunnel_not_switched_off", detail=str(error))
 
     async def _same_server(self, route: str, token: Token) -> bool:
-        """Whether the guest's own tunnel is on the host's VPN server. Unknown (no answer in time,
-        or none at all) is not the same: the join goes ahead.
-
-        The server first: two configurations for one server leave from different exits, and a
-        dial between them is answered by the server all the same. The exit after it, for a token
-        whose server is unknown and for the same configuration on both sides. Both reads share
-        one wait (`EXIT_WAIT_SECONDS`), the tunnel's start included."""
         try:
             return await asyncio.wait_for(self._on_their_server(route, token), EXIT_WAIT_SECONDS)
         except (TimeoutError, TunnelError, OSError):

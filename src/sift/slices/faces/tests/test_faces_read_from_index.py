@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder reader's faces and scan statuses are read from an index alone (faces version 51).
-
-A page of suggestions asks about every file under its folders; each face read through the narrow
-file index fetched its row from the table, three times over. Version 51 widens that index to
-everything the read asks and indexes a scan's status by its file; a library behind takes the step.
-"""
 
 from __future__ import annotations
 
@@ -20,7 +14,6 @@ _INDEX = "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?"
 
 
 async def _plan(connection: Connection, statement: str, bound: list[object]) -> list[str]:
-    """On the connection that loaded the statistics."""
     return [
         str(row["detail"])
         # nosemgrep: sift-no-string-built-sql
@@ -28,7 +21,6 @@ async def _plan(connection: Connection, statement: str, bound: list[object]) -> 
     ]
 
 
-#: A real library's statistics for the two tables, as `ANALYZE` wrote them at 309,000 files.
 _STATISTICS = (
     ("face_scans", None, "309001"),
     ("face_scans", "sqlite_autoindex_face_scans_1", "309001 1"),
@@ -73,8 +65,6 @@ async def test_a_library_at_version_50_takes_the_wider_indexes(temp_db: Database
 async def test_the_faces_a_deleted_person_leaves_are_found_in_an_index_and_written_by_id(
     temp_db: Database,
 ) -> None:
-    """The look over every face happens before the write, which everything else that saves waits
-    for, and touches only the faces found."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         looked = await _plan(connection, store_tracks._LEFT_BY_A_DELETED_PERSON, [500])

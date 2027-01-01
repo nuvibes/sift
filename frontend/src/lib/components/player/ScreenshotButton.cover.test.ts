@@ -1,4 +1,3 @@
-/* Screenshot in a drawer: one press where only the frame can be taken, a menu of three in the app. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

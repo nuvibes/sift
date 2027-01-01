@@ -1,9 +1,3 @@
-/*
- * Running a search from the box, and choosing from its list by the keyboard and the pointer: the
- * words row, a match that opens its page, Show more, the recent rows and their Clear, taking chips
- * off, Select all and the box's own clear.
- */
-
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { goto } from '$app/navigation';
@@ -43,7 +37,6 @@ vi.mock('$lib/search/semantic.svelte', async (importOriginal) => ({
 let host: HTMLElement;
 let box: Record<string, unknown> | null = null;
 
-/** The server: suggestions empty, and a parse that reads `tags:beach` as one tag. */
 function answering() {
 	vi.mocked(api.get).mockImplementation(async (path: string, options?: unknown) => {
 		if (path === '/search/suggest') {
@@ -157,7 +150,6 @@ async function settle() {
 	}
 }
 
-/** A finished `tags:beach` chip, typed by hand and read by the parser on the space after it. */
 async function chipped() {
 	type('tags:beach');
 	key(' ');

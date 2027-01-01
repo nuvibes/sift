@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The field registry, served so no screen holds its own copy of a field to drift."""
 
 from __future__ import annotations
 

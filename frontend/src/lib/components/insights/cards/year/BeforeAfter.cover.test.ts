@@ -1,4 +1,3 @@
-/* Two months side by side, each part of a bar with its time where the pointer rests. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

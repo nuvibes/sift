@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Adding a folder to the library: the button, and the dialog behind it. Its last step, for a
-	   library with a folder already, offers the folder's Move finished files rule before the first
-	   scan starts; the step is one press to pass. */
 	import {
 		Button,
 		MoreAbout,
@@ -21,8 +18,6 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
-	/* In Settings it is one row of a pane: the name, its sentence and the press. `offer` is the
-	 * press alone, under the sentence of a page with no folders. */
 	let {
 		library,
 		grants,
@@ -39,14 +34,11 @@
 	const SAID = 'Add a folder Sift imports and processes media from.';
 
 	let addOpen = $state(false);
-	/* A refusal is about one folder: it goes when the picker stands somewhere else. */
 	let refused = $state<{ at: string | undefined; said: string } | undefined>(undefined);
 	const addError = $derived(
 		refused && picker.selected?.path === refused.at ? refused.said : undefined
 	);
 
-	/* The last step: the folder about to be added, and where its finished files would go. Skipped for
-	   the first library folder, with no other to move files to, which is known once they are read. */
 	const asksForRule = $derived(library.roots.length > 0 || library.hiddenLeftOut);
 	const targets = new Picker();
 	const rules = new MoveRules();
@@ -54,13 +46,10 @@
 	let timing = $state<Timing>('finished');
 	let checked = $state(true);
 	let ruleError = $state<string | null>(null);
-	/* Added and not read yet, while its rule is refused: read however the sheet is left. */
 	let unread = $state<string | null>(null);
-	/* The folder the rule was last tried with, from the list or from Explorer. */
 	let asked = '';
 	const busy = $derived(library.busy || rules.busy);
 
-	/* What the press would add, by its name: on a phone the open folder's name is not beside it. */
 	const adds = $derived(
 		asksForRule
 			? MOVE_COPY.next
@@ -69,7 +58,6 @@
 				: 'Add folder'
 	);
 
-	/* A folder just opened is read from its first row. */
 	let list = $state<HTMLElement | null>(null);
 	$effect(() => {
 		void picker.path;
@@ -79,8 +67,6 @@
 	async function openAdd() {
 		refused = undefined;
 		adding = null;
-		/* Opened fresh each time, on the folders in Sift, never on the drives it was left on. Nothing
-		   else opens the picker: a list that lands late would take it from under a folder chosen. */
 
 		picker.scope = 'granted';
 		await picker.openForSheet();
@@ -89,7 +75,6 @@
 
 	function add(event: SubmitEvent) {
 		event.preventDefault();
-		// The picker stands in a pressed folder only once it has opened: until then, the one above.
 		const chosen = picker.selected;
 		if (picker.loading || !chosen) return;
 		void chose(chosen.path, picker.scope === 'machine');
@@ -106,7 +91,6 @@
 		adding = { path, outside };
 	}
 
-	/* The folder is in the library before its rule is set, and read only once the rule is. */
 	async function addWithRule(set: 'put' | 'addTargetAndPut', target = targets.selected?.path) {
 		if (!adding || !target || busy) return;
 		asked = target;
@@ -121,7 +105,6 @@
 		if (ruleError === null) await finish();
 	}
 
-	/** Read what was added and close: with its rule, or without one. */
 	async function finish() {
 		const path = adding?.path;
 		const id = unread;
@@ -132,7 +115,6 @@
 		await library.readRoot(id, path);
 	}
 
-	/* Under the picker the folder was chosen in, not in a toast that slides away. */
 	function refuse(said: string) {
 		adding = null;
 		refused = { at: picker.selected?.path, said };
@@ -144,10 +126,6 @@
 
 	async function addPath(path: string, outside: boolean) {
 		refused = undefined;
-		/* A folder picked off the machine or in its dialog has never been handed over, so it is
-		   handed over here, silently, because the grant and the add read as one job to the person
-		   doing them, and `ensure` says nothing when the folder was already granted or sits inside
-		   one that was. */
 		if (outside) await grants.ensure(path);
 
 		const refusal = await library.addRoot(path);
@@ -191,7 +169,6 @@
 	{/if}
 </Modal>
 
-<!-- The rule's own second step (`MoveRules`), its details drawn once a folder is chosen. -->
 {#snippet ruleStep(path: string)}
 	<div class="add rule-step">
 		<Scroller viewportClass="rule-scroll">
@@ -262,11 +239,6 @@
 {/snippet}
 
 {#snippet folderStep()}
-	<!--
-		The picker IS the dialog, rather than a box inside a form: the thing you came here to do (point
-		at a folder) is the largest part of the screen, not the smallest part under a name field and
-		two paragraphs.
-	-->
 	<form onsubmit={add} class="add">
 		<Scroller viewportClass="add-scroll" onviewport={(element) => (list = element)}>
 			<div class="add-body">
@@ -289,10 +261,6 @@
 					{/if}
 				</div>
 
-				<!--
-					Only where the folder cannot be written, and only as a fact: there is no switch to
-					turn on.
-				-->
 				{#if picker.selected && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
@@ -324,7 +292,6 @@
 {/snippet}
 
 <style>
-	/* One size, whatever is inside it: tall enough for the rule's step whole, where the window is. */
 	:global(.add-sheet) {
 		display: flex;
 		flex-direction: column;
@@ -337,7 +304,6 @@
 		gap: var(--space-4);
 		margin-block-start: var(--space-5);
 		padding: var(--space-5);
-		/* The card's light, its edge under this transparent border (see `--sift-card`). */
 		background: var(--sift-card);
 		border: 1px solid transparent;
 		border-radius: var(--radius-lg);
@@ -346,7 +312,6 @@
 		min-block-size: 0;
 	}
 
-	/* The same four parts a Field draws, for a widget a Field cannot label. */
 	.field {
 		display: flex;
 		flex-direction: column;
@@ -365,7 +330,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The way back on a line of its own, so the two answers stand side by side. */
 	.rule-actions {
 		flex-wrap: wrap;
 	}
@@ -374,7 +338,6 @@
 		flex-basis: 100%;
 	}
 
-	/* What stands at the end of a line is clear of the scrollbar. */
 	.rule-step :global(.rule-scroll) {
 		padding-inline-end: var(--space-3);
 	}
@@ -385,30 +348,22 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The buttons stay put; only what is above them scrolls. */
 	.add-body {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
 	}
 
-	/* The region takes the flexible height. It is the thing that scrolls, so it is the thing
-	   that has to be told how much room it has. */
 	.add :global(.scroll-root) {
 		flex: 1;
 		min-block-size: 0;
 	}
 
-	/* The picker's own list height is declared ONCE, by the picker itself: `.picker
-	   :global(.scroll-root)` in `FolderPicker.svelte`. */
-
-	/* On a phone the sheet is the screen's height and the list its width, with no card between. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(.add-sheet) {
 			block-size: 100%;
 		}
 
-		/* The words at the end of a line stand clear of the scrollbar. */
 		:global(.add-scroll) {
 			padding-inline-end: var(--space-3);
 		}
@@ -421,7 +376,6 @@
 			max-inline-size: none;
 		}
 
-		/* A long name is cut in the press rather than pushing Cancel off the line. */
 		.adds {
 			display: block;
 			max-inline-size: 50vw;
@@ -431,9 +385,6 @@
 		}
 	}
 
-	/* The row of answers at the foot of the add dialog: apart from the scrolling body above
-	   them, and against the far end so the primary is where it is in every other sheet, not two
-	   buttons hard against the left edge under an unseparated body. */
 	.dialog-actions {
 		display: flex;
 		justify-content: flex-end;

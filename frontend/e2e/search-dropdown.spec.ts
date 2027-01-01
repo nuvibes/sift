@@ -18,9 +18,6 @@ test('Clear the search takes the words off the wall too, and keeps the caret', a
 	await expect(box).toHaveValue('zzq');
 });
 
-/* The RECENT group's Clear control sits in the heading and must not take the result rows' hover
- * slab, which a row-hover rule would draw on any `<button>` in a list item. */
-
 test('the recent Clear control is not styled as a result row', async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -31,7 +28,6 @@ test('the recent Clear control is not styled as a result row', async ({ page }) 
 			body: JSON.stringify({ items: [], total: 0, limit: 50, offset: 0 })
 		})
 	);
-	// Mocked, so a RECENT group with Clear is always there whatever the account's history.
 	await page.route('**/api/search/suggest*', (route) =>
 		route.fulfill({
 			status: 200,
@@ -58,14 +54,11 @@ test('the recent Clear control is not styled as a result row', async ({ page }) 
 	await expect(clear).toBeVisible();
 	await clear.hover();
 
-	// Transparent: it did not take the row highlight.
 	const bg = await clear.evaluate((el) => getComputedStyle(el).backgroundColor);
 	expect(bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent', `Clear lit up as a row: ${bg}`).toBe(
 		true
 	);
 
-	// And a real row DOES, so this is not passing because nothing highlights. Polled: the hover
-	// steps over `--dur-instant`, and an immediate read is where it starts from.
 	const row = page.locator('.popover li:not(.head) > button').first();
 	await row.hover();
 	await expect
@@ -78,28 +71,22 @@ test('the recent Clear control is not styled as a result row', async ({ page }) 
 test('a filter typed into the box becomes a chip, exclusions and choices included', async ({
 	page
 }) => {
-	/* The box makes chips of what is being typed, or a typed `OR` would serialise after the chips
-	 * and join nothing. The server does the reading. */
 	await signInAsAdmin(page);
 	await page.goto('/browse');
 
 	const box = page.getByRole('combobox', { name: 'Search' });
 
-	/* Typed key by key: `fill` skips the moment `-tags:` is recognized and the `-` is not. */
 	await box.click();
 	await box.pressSequentially('-tags:');
 
-	/* A pending chip cannot hold "and not", so an excluded field stays text. */
 	await box.pressSequentially('beach');
 	await box.press(' ');
 
-	// The `-` went into the chip.
 	await expect(box).toHaveValue('');
 
 	const chip = page.locator('.search .chip').first();
 	await expect(chip).toBeVisible();
 	await expect(chip).toContainText('not beach');
-	// Out of the text, or it would be in the query twice.
 	await expect(box).toHaveValue('');
 
 	await box.fill('tags:beach OR tags:sunset');
@@ -109,13 +96,8 @@ test('a filter typed into the box becomes a chip, exclusions and choices include
 });
 
 test('an exclusion built from the dropdown keeps its minus', async ({ page }) => {
-	/* A `-`, a space, then the field picked off the list: a chip for the field alone would drop the
-	 * exclusion. `-tags` in one run is not a token the server offers a filter for. */
 	await signInAsAdmin(page);
 
-	/* Answered here: for `- tag` the server's word starts after the minus, for `-` alone it does
-	 * not, and the rows look identical. The row for tags exists only for the right answer, so a
-	 * press landing early times out rather than emptying the box. */
 	await page.route('**/api/search/suggest*', (route) => {
 		const asked = new URL(route.request().url()).searchParams.get('q');
 		void route.fulfill({
@@ -145,8 +127,6 @@ test('an exclusion built from the dropdown keeps its minus', async ({ page }) =>
 
 	const box = page.getByRole('combobox', { name: 'Search' });
 
-	/* Filled in one go, not clicked or typed: each question is an answer the press could read out
-	 * of order, and this test is about what the box does with an answer. */
 	const answered = page.waitForResponse(
 		(one) =>
 			one.url().includes('/api/search/suggest') &&
@@ -161,7 +141,6 @@ test('an exclusion built from the dropdown keeps its minus', async ({ page }) =>
 	await expect(tagsFilter.first()).toBeVisible();
 	await tagsFilter.first().click();
 
-	/* The whole token stays text, written in canonical form with the space closed up. */
 	await expect(page.locator('.chip.pending')).toHaveCount(0);
 	await expect(box).toHaveValue('-tags:');
 
@@ -175,8 +154,6 @@ test('an exclusion built from the dropdown keeps its minus', async ({ page }) =>
 test('picking somebody out of the dropdown is remembered, and remembered as what they are', async ({
 	page
 }) => {
-	/* Going to a person is recorded in Recent as what the thing IS, never its address: a stored
-	 * route breaks the day it moves. */
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.route('**/api/assets?*', (route) =>
@@ -236,7 +213,6 @@ test('picking somebody out of the dropdown is remembered, and remembered as what
 test('a remembered person goes back to them, rather than searching for their name', async ({
 	page
 }) => {
-	// The row says Orla Fennimore, and pressing it means what it meant.
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.route('**/api/assets?*', (route) =>
@@ -275,7 +251,6 @@ test('a remembered person goes back to them, rather than searching for their nam
 	await page.getByRole('combobox', { name: 'Search' }).click();
 	await expect(page.locator('.popover')).toBeVisible();
 
-	/* It says it leaves before it is pressed, with the matches band's mark. */
 	const person = page.getByRole('option', { name: /Orla Fennimore/ });
 	const search = page.getByRole('option', { name: /sunset/ });
 	expect(await person.locator('.goes').count(), 'a remembered person did not say it leaves').toBe(
@@ -287,7 +262,6 @@ test('a remembered person goes back to them, rather than searching for their nam
 
 	await expect(page).toHaveURL(/\/people\/p9$/);
 
-	// The control: a remembered SEARCH still runs as a search.
 	await page.goto('/browse');
 	await page.getByRole('combobox', { name: 'Search' }).click();
 	await page.getByRole('option', { name: /sunset/ }).click();

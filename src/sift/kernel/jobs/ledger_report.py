@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run as the plain text a person copies: every line a fact the ledger's table holds."""
 
 from __future__ import annotations
 
@@ -16,9 +15,6 @@ from sift.kernel.when import stamp as machine_stamp
 
 @dataclass(frozen=True, slots=True)
 class RunTold:
-    """What a reader whose Hidden is locked is told of a run: its files less those in Hidden, 0
-    where Sift cannot know that, and by reason how many of the others failed."""
-
     files: int = 0
     failed: Mapping[str, int] = field(default_factory=dict)
 
@@ -36,12 +32,10 @@ def _took(seconds: int | None) -> str:
 _FAILED = {one.words for one in KINDS} | {OTHERWISE}
 
 
-#: A stored key SQL reads by, and what the report prints for it.
 _SETTING_SAID = {STEPPED_BACK: "seconds in eco mode"}
 
 
 def _label(family: str) -> str:
-    """A family retired from the enum still reports, under the name its row has."""
     try:
         return FAMILY_LABELS[Family(family)]
     except ValueError:
@@ -49,7 +43,6 @@ def _label(family: str) -> str:
 
 
 def _time_left_lines(scored: Mapping[str, object]) -> list[str]:
-    """How often a run's time left held its real finish, and how long it waited for other work."""
     lines = []
     if scored.get("right") is not None:
         lines.append(
@@ -63,7 +56,6 @@ def _time_left_lines(scored: Mapping[str, object]) -> list[str]:
 
 
 def _ended_lines(ended_with: Mapping[str, int]) -> list[str]:
-    """Why jobs failed, the most common reason first."""
     return [
         f"Why {n:,} failed: {words}"
         if words in _FAILED
@@ -73,8 +65,6 @@ def _ended_lines(ended_with: Mapping[str, int]) -> list[str]:
 
 
 def report_text(run: RunRecord, told: RunTold | None = None) -> str:
-    """A run as plain text to paste: every line a fact the table holds, in ASCII. For a reader
-    `told` less than the whole run, no size, pace or worker time: each gives the whole count back."""
     when = machine_stamp(run.started_at, "%Y-%m-%d %H:%M")
     lines = [
         f"Sift {run.version}, {_label(run.family)} run, {when}, took {_took(run.seconds)}"
@@ -101,9 +91,7 @@ def _kind_counted(n: int, kind: str) -> str:
 
 
 def _whole_run(run: RunRecord) -> list[str]:
-    """Every file, task and stage of it, and how fast each went."""
     lines = []
-    # A kind nobody named with no bytes is a job about no file (a walk): nothing to say of it.
     known = {k: one for k, one in run.files.items() if k != "unknown" or one.get("bytes")}
     kinds = ", ".join(
         f"{_kind_counted(int(one.get('n', 0)), kind)} ({size_said(int(one.get('bytes', 0)))})"

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A per-user value is read from the database once and held until a save moves it: every request
-asks for the vault's settings, and a save must still be seen by the very next read."""
 
 from __future__ import annotations
 
@@ -57,7 +55,6 @@ async def test_a_save_is_read_at_once_and_moves_no_other_user(
 async def test_a_read_a_save_overtook_keeps_nothing(
     service: SettingsService, users: Users, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A read that fetched the old value while a save committed answers it once, then lets go."""
     fetch_one = temp_db.fetch_one
     saved: list[bool] = []
 

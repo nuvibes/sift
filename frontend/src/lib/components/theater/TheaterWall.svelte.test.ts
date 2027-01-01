@@ -1,9 +1,3 @@
-/* THE WALL'S CELLS MOVE FROM THE BOX THEY STOOD IN TO THE ONE THE PAGE GIVES THEM, ON EACH FRAME.
- *
- * jsdom lays nothing out, so the cells' boxes are said here and the frames are stepped by hand;
- * `e2e` measures the pixels.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,13 +44,11 @@ function draw() {
 
 const PAGE = new DOMRect(233, 149, 1334, 727);
 const SCREEN = new DOMRect(0, 70, 1600, 830);
-/** Where the cells stand: in the page, or filling the screen. */
 let standing = PAGE;
 let filled = false;
 let now = 0;
 let frames: FrameRequestCallback[] = [];
 
-/** How the screen says it has been filled, or let go: the style first, then the browser's event. */
 function fills(yes: boolean) {
 	standing = yes ? SCREEN : PAGE;
 	filled = yes;
@@ -65,7 +57,6 @@ function fills(yes: boolean) {
 	flushSync();
 }
 
-/** The next frame, `ms` later. */
 function frameAfter(ms: number) {
 	now += ms;
 	const due = frames;
@@ -90,7 +81,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** The cells' box said, the screen's state said, and the frames held: for the screen-change tests. */
 function watchTheWall() {
 	standing = PAGE;
 	filled = false;
@@ -123,7 +113,6 @@ function watchTheWall() {
 	});
 }
 
-/** Where the cells are drawn, read back off the wall's own translate and scales. */
 function drawnAt(to: DOMRect) {
 	const frame = wallOf();
 	if (frame.style.scale === '') return to;
@@ -132,7 +121,6 @@ function drawnAt(to: DOMRect) {
 	return new DOMRect(to.left + x, to.top + y, to.width * sx, to.height * sy);
 }
 
-/* The Theater tour is offered while the wall waits for its start, when no cell draws anything. */
 describe('what the Theater tour points at', () => {
 	const steps = tourOf('tour.theater').steps.filter((step) => step.at !== 'filter');
 
@@ -167,7 +155,6 @@ describe('what the Theater tour points at', () => {
 });
 
 describe('the bar at the least width', () => {
-	/** Whether the wall keeps a band for its bar with its box this wide. */
 	function drawAt(width: number) {
 		vi.stubGlobal(
 			'ResizeObserver',
@@ -181,14 +168,11 @@ describe('the bar at the least width', () => {
 			return this.classList.contains('grid') ? width : 0;
 		});
 		draw();
-		/* The band the pictures leave for the bar: none where it is not drawn. A bar going away
-		   stays in jsdom, which runs no outro, so the band is what is read. */
 		return wallOf().style.getPropertyValue('--band') !== '0px';
 	}
 
 	afterEach(() => vi.unstubAllGlobals());
 
-	/* All and a phone's mark lead the bar now, where the cell numbers once took 112 px. */
 	it('draws the bar from 536 px, which the cell numbers once kept under 582', () => {
 		expect(drawAt(560), 'the bar still kept room for the cell numbers').toBe(true);
 	});
@@ -302,8 +286,6 @@ describe('the wall around a change of screen', () => {
 	});
 
 	it('follows where the page puts the cells on each frame, never the box it first saw', () => {
-		// A row folding on the way moves the cells under the wall; drawn from the first box, they
-		// would overshoot and come back.
 		draw();
 		fills(true);
 		standing = new DOMRect(0, 0, 1600, 900);
@@ -329,15 +311,6 @@ describe('the wall around a change of screen', () => {
 	});
 });
 
-/*
- * WHERE THE CHROME ANSWERS: the bands at the two edges, on every wall.
- *
- * Answering ANY movement anywhere would keep the bar up almost all the time, lying across the
- * bottom of several videos somebody is trying to watch. The band at the foot is where the bar actually is and where the hand goes to reach it.
- *
- * The wall's box is stubbed because jsdom lays nothing out: every rectangle is zero, so an
- * un-stubbed box puts every point inside both bands and the rule could not fail.
- */
 describe('what brings the wall\u2019s chrome up', () => {
 	const TALL = 800;
 
@@ -374,16 +347,12 @@ describe('what brings the wall\u2019s chrome up', () => {
 		expect(wallChrome.up, 'the bar did not answer the band it sits in').toBe(true);
 	});
 
-	/* Below the wall entirely is inside the band too: the wall stops short of the window by the
-	   page's own padding, and the handle drawn down there is on the SCREEN rather than on the wall. */
 	it('comes up below the wall as well as inside it', () => {
 		walled();
 		pointerAt(TALL + 40);
 		expect(wallChrome.up).toBe(true);
 	});
 
-	/* The top band stays, and it is not decoration: the shell's own bar lives up there and follows
-	   this same answer, so a wall that only answered the foot would hide the top bar out of reach. */
 	it('still answers the top, which is where the rest of the chrome is', () => {
 		walled();
 		pointerAt(20);
@@ -391,10 +360,6 @@ describe('what brings the wall\u2019s chrome up', () => {
 	});
 });
 
-/*
- * THE KEYBOARD IS SOMEBODY BEING THERE: Tab raises the bars and enters them, they hold while the
- * keyboard is in them, and `B` sends them away or brings them back.
- */
 describe('the keyboard and the wall\u2019s chrome', () => {
 	beforeEach(() => vi.useFakeTimers());
 	afterEach(() => vi.useRealTimers());
@@ -420,7 +385,6 @@ describe('the keyboard and the wall\u2019s chrome', () => {
 		draw();
 		press('Tab');
 		bar().querySelector<HTMLButtonElement>('button:not(:disabled)')!.focus();
-		// Focus is heard after the update it may land in (`focusMoved`).
 		await Promise.resolve();
 		flushSync();
 		vi.advanceTimersByTime(5000);
@@ -436,7 +400,6 @@ describe('the keyboard and the wall\u2019s chrome', () => {
 	});
 
 	it('leaves F to the screen change, which raises them once it lands', () => {
-		// Raised at the press, the band would still be easing in as the screen filled.
 		draw();
 		press('f');
 		expect(wallChrome.up).toBe(false);
@@ -451,17 +414,11 @@ describe('the keyboard and the wall\u2019s chrome', () => {
 	});
 });
 
-/*
- * The bar's band: held under the pictures by the grid while the bar is up, so the gap above the
- * bar is the top's 8px. jsdom lays
- * nothing out, so the classes and the sums are pinned and `e2e/theater.spec.ts` measures the pixels.
- */
 describe('the band the bar sits in', () => {
 	function gridOf() {
 		return host.querySelector('.grid') as HTMLElement;
 	}
 
-	/* jsdom measures every box at nought, so a pointer at y=0 is inside the top band. */
 	function reachTheTop() {
 		document.dispatchEvent(new MouseEvent('pointermove', { clientY: 0 }));
 		flushSync();
@@ -482,7 +439,6 @@ describe('the band the bar sits in', () => {
 		expect(gridOf().classList.contains('held'), 'the pictures ran under the bar').toBe(true);
 	});
 
-	/* What the page would lay out with as the grid's room is read: the classes it wore then. */
 	function laidOutWith(): string[] {
 		const seen: string[] = [];
 		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
@@ -539,10 +495,6 @@ describe('the band the bar sits in', () => {
 	});
 });
 
-/*
- * EVERY VIDEO THE WALL MOUNTS IS A CELL OF ITS GRID. Each holds one of the six connections a
- * browser opens to a server, so the count of mounted cells is the count of streams.
- */
 describe('the cells the wall mounts', () => {
 	it('mounts one cell per place of the layout, all inside the grid', () => {
 		const wall = draw();
@@ -557,16 +509,7 @@ describe('the cells the wall mounts', () => {
 	});
 });
 
-/*
- * A FEED TAKEN OFF THE WALL LEAVES THE OTHERS' PICTURES ALONE.
- *
- * The model half of this is pinned in `wall.test.ts`: the cells move rather than their settings
- * being copied along. This is the half only a DOM can answer: each cell is drawn under its own key,
- * so moving the object moves the ELEMENT with it rather than building a new one. A rebuilt `<video>`
- * has no source, no buffer and no playhead, and starts all over again from the beginning.
- */
 describe('closing one feed', () => {
-	/** A file, as a cell knows one. Enough for the cell to draw a picture for it. */
 	function file(id: string) {
 		return {
 			id,
@@ -620,15 +563,6 @@ describe('closing one feed', () => {
 	});
 });
 
-/*
- * The leftover is shared. The wall is aspect-true, so at most sizes it cannot use the whole box;
- * putting the whole remainder above the pictures would read as the cells having slid down the
- * screen, so it is centred. Pinned here because the stylesheet is the only place it exists and a
- * one-word edit would put it wrong.
- *
- * Read off the component's source: the rule is scoped, and asking the document would test whether
- * this runner injects styles rather than what the component says.
- */
 describe('where the wall puts what it cannot use', () => {
 	const source = readFileSync(
 		join(dirname(fileURLToPath(import.meta.url)), 'TheaterWall.svelte'),
@@ -636,10 +570,6 @@ describe('where the wall puts what it cannot use', () => {
 	);
 
 	it('centres the leftover, in every case', () => {
-		/*
-		 * Declarations only: the match is anchored to a line that is a declaration and nothing
-		 * else, so a rule named in a comment cannot satisfy it.
-		 */
 		const declared = [...source.matchAll(/^\s*align-content:\s*([a-z]+);\s*$/gm)].map(
 			(one) => one[1]
 		);
@@ -649,8 +579,6 @@ describe('where the wall puts what it cannot use', () => {
 	});
 });
 
-/* The Audio player standing at an end of the bar is the bar's company: a hand resting on it, or the
-   keyboard in it, holds the wall's chrome up as the bar itself does. */
 it('counts the Audio player beside the bar as one of the bars', () => {
 	const source = readFileSync(
 		join(dirname(fileURLToPath(import.meta.url)), 'TheaterWall.svelte'),

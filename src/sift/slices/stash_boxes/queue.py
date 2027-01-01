@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files a stash-box recognized, as a pile of answers to agree with a page at a time."""
 
 from __future__ import annotations
 
@@ -35,19 +34,16 @@ LINKED = "linked"
 UNDECIDED = "undecided"
 STASH_GROUP = "stash"
 
-#: Enough to recognise what a pile is about.
 PREVIEW = 4
 
 
 def _file_href(asset_id: str) -> str:
-    """The client address of one recognised file, which is what its row is judged against."""
     return f"/asset/{asset_id}"
 
 
 class TaggerQueue:
     name = NAME
     title = "Matches to review"
-    #: An offer to accept, not a question to weigh: a page settles in one press.
     band = Band.CLEANUP
     group = STASH_GROUP
     group_title = "Files recognized by a stash-box"
@@ -63,11 +59,9 @@ class TaggerQueue:
     ) -> None:
         self._service = service
         self._access = access
-        # Asked late: the enrichment is wired after the board.
         self._writer = writer or (lambda: None)
 
     async def available(self) -> bool:
-        """Whether the pass has ever found anything, so a never-scanned library shows no panel."""
         return await self._service.any_match()
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -86,14 +80,12 @@ class TaggerQueue:
                 "Possible matches from your stash-boxes. Sift doesn't save anything until you"
                 " confirm, one file or a whole page at a time."
             ),
-            # Must be a glyph the client ships: an unknown one breaks the whole board.
             icon="shoppingmode",
             count=total,
             preview=tuple(pictures[:PREVIEW]),
         )
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Stills from the files one decision was about, if this user may still be shown them."""
         pictures: list[Preview] = []
         for one in _read(payload).get("matches", [])[:PREVIEW]:
             asset_id = str(one.get("asset_id", "")) if isinstance(one, dict) else ""
@@ -103,7 +95,6 @@ class TaggerQueue:
         return tuple(pictures)
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Undo one decision: an applied answer comes off and asks again; a take-back returns."""
         recorded = _read(payload)
         writer = self._writer()
         if TOOK_BACK in recorded:
@@ -130,7 +121,6 @@ class TaggerQueue:
         return put_back > 0
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This decision's line, naming who, which boxes and the file."""
         page = recorded.page
         took = took_back_said(
             recorded.held(), page[1] if page is not None and page[0] == "asset" else None
@@ -171,7 +161,6 @@ class TaggerQueue:
 
 
 def _took_back_words(recorded: Recorded, boxes: list[str], why: str | None) -> tuple[Piece, ...]:
-    """A take-back's receipt as a line, about this file or about how many files."""
     files = [one for one in recorded.subjects if one.kind == "asset"]
     many = recorded.held().get("files")
     count = many if isinstance(many, int) else len(files)
@@ -208,7 +197,6 @@ def _read(payload: str) -> dict[str, Any]:
 async def name_of(
     access: Repository, viewer: Viewer, subject: Subject, local_id: str
 ) -> str | None:
-    """What this subject is called here for this viewer, or None where they may not see it."""
     if subject is Subject.PERSON:
         person = await access.visible_person(viewer, local_id)
         return None if person is None else person.name
@@ -222,7 +210,6 @@ async def name_of(
 async def shown_of(
     access: Repository, viewer: Viewer, subjects: Iterable[tuple[Subject, str]]
 ) -> set[tuple[Subject, str]]:
-    """Which of these subjects this viewer may be shown, one scoped read per kind, naming none."""
     wanted: dict[Subject, list[str]] = {}
     for subject, local_id in subjects:
         wanted.setdefault(subject, []).append(local_id)
@@ -238,15 +225,12 @@ async def shown_of(
 
 
 class LinkedQueue:
-    """Every person, site and tag a stash-box is agreed to know: a record tab, never a card."""
-
     name = LINKED
     title = "Enriched by a stash-box"
     band = Band.RECORD
     group = STASH_GROUP
     group_title = None
     purpose = None
-    #: A link comes off from the subject's own page.
     reversible = False
 
     def __init__(self, service: StashBoxService, access: Repository) -> None:
@@ -254,11 +238,9 @@ class LinkedQueue:
         self._access = access
 
     async def available(self) -> bool:
-        """Wherever the pile is."""
         return await self._service.any_match() or await self._service.any_link()
 
     async def survey(self, viewer: Viewer) -> Summary:
-        # Counted over what this viewer may be shown, as the page is.
         keys = await self._service.ledger_keys()
         seen = await shown_of(self._access, viewer, ((one.subject, one.local_id) for one in keys))
         return Summary(
@@ -282,8 +264,6 @@ class LinkedQueue:
 
 
 class UndecidedQueue:
-    """The names the unattended enrichment could not choose for, each opening the chooser."""
-
     name = UNDECIDED
     title = "Names with more than one entry"
     band = Band.RECORD
@@ -323,8 +303,6 @@ class UndecidedQueue:
 
 
 class StudioQueue:
-    """Sites a stash-box made that may be one creator's username: a tab with undoable answers."""
-
     name = STUDIOS
     title = "Sites that may be a username"
     band = Band.DECISION
@@ -338,7 +316,6 @@ class StudioQueue:
         self._access = access
 
     async def available(self) -> bool:
-        """Only while there is something to ask."""
         return bool(await self._studios.questions())
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -366,12 +343,10 @@ class StudioQueue:
         return tuple(pictures)
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Put one answer back from its receipt (`creator_studios.put_back`)."""
         _ = (viewer, receipt_id)
         return await self._studios.put_back(payload)
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """This decision's line, naming who, the Site and where the username is."""
         held = _read(recorded.payload)
         name = held.get("site_name")
         if not isinstance(name, str) or not name:

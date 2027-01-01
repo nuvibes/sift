@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stash-box version 20: what an applied answer left on its file when a box asked again turned
-it back into a question, taken back once, while a first question's file keeps its rows."""
 
 from __future__ import annotations
 
@@ -27,7 +25,6 @@ pytestmark = pytest.mark.anyio
 
 
 async def _asked(db: Database, *found: int) -> None:
-    """file-1's answer as a question again, after the box has answered about it `found` times."""
     await _refused_file(db)
     await db.execute(
         "UPDATE asset_stash_box_matches SET state = 'waiting', decided_at = NULL"

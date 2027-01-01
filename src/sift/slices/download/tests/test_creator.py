@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading the uploader off a page that does not put them in the address.
-
-The shapes below are the real ones, checked against live pages rather than imagined. The first is
-a site whose address is a title and an id, whose downloads would otherwise arrive filed under the
-site and nobody, and whose page carries a perfectly good `VideoObject` with a `creator` on it.
-"""
 
 from __future__ import annotations
 
@@ -13,9 +7,6 @@ import pytest
 from sift.slices.download.sources import curl as curl_mod
 from sift.slices.download.sources.creator import creator_in_page, creator_of
 
-# The shape a video page publishes: an Organization for the site, then the media object naming its
-# creator as a Person. Both blocks matter: the first is what stops the site's own name being read
-# as somebody's.
 REAL_SHAPE = """
 <html><head>
 <script type="application/ld+json">
@@ -42,14 +33,11 @@ def test_a_page_with_no_metadata_at_all_names_nobody() -> None:
 
 
 def test_a_block_that_is_not_json_is_stepped_over_rather_than_raising() -> None:
-    """One malformed block on a page must not cost the good one beside it."""
     broken = REAL_SHAPE.replace('{"@context":"https://schema.org","@type":"Organization"', "{oh no")
     assert creator_in_page(broken, url=SITE) == "quillmoss"
 
 
 def test_an_organization_author_is_not_a_person() -> None:
-    """The author of everything on a magazine's site is the magazine. Filing every file under a
-    Person named after the publisher is worse than filing them under nobody."""
     page = REAL_SHAPE.replace(
         '"@type":"Person","name":"quillmoss"', '"@type":"Organization","name":"quillmoss"'
     )
@@ -57,15 +45,11 @@ def test_an_organization_author_is_not_a_person() -> None:
 
 
 def test_a_person_named_after_the_site_is_refused() -> None:
-    """Some pages declare a Person whose name is the brand. It is caught by the Organization the
-    same page declares."""
     page = REAL_SHAPE.replace('"name":"quillmoss","url"', '"name":"PMVHaven","url"')
     assert creator_in_page(page, url=SITE) is None
 
 
 def test_a_person_named_after_the_host_is_refused_with_no_organization_block() -> None:
-    """And caught by the host when the page declares no organization at all, which is the case
-    the Organization check alone would miss."""
     page = """
     <script type="application/ld+json">
     {"@type":"VideoObject","creator":{"@type":"Person","name":"Pmvhaven"}}
@@ -75,8 +59,6 @@ def test_a_person_named_after_the_host_is_refused_with_no_organization_block() -
 
 
 def test_an_author_inside_a_graph_is_found() -> None:
-    """`@graph` is the third legal way to wrap these and is as common as the other two. A reader
-    that handles only the shape it first met works on one site and finds nothing on the next."""
     page = """
     <script type="application/ld+json">
     {"@context":"https://schema.org","@graph":[
@@ -88,8 +70,6 @@ def test_an_author_inside_a_graph_is_found() -> None:
 
 
 def test_a_bare_string_author_is_not_trusted() -> None:
-    """`"author": "Some Name"` has not said whether that is a human or the publication, and that
-    distinction is the whole guard. Unlabelled is unknown, not assumed."""
     page = """
     <script type="application/ld+json">
     {"@type":"VideoObject","author":"Some Name"}
@@ -99,8 +79,6 @@ def test_a_bare_string_author_is_not_trusted() -> None:
 
 
 def test_an_article_author_is_not_read() -> None:
-    """An Article has a journalist and a Product has a manufacturer. Neither is the sense of
-    "who made this" that a media library files things under."""
     page = """
     <script type="application/ld+json">
     {"@type":"NewsArticle","author":{"@type":"Person","name":"A Reporter"}}
@@ -130,9 +108,6 @@ def test_every_media_type_is_read(kind: str) -> None:
 
 
 def test_a_top_level_list_of_blocks_is_read_the_same_as_one_object() -> None:
-    """The second of the three legal wrappings. A page may publish a bare array where another
-    publishes one object, and both are correct: a reader that handles only one finds nothing on
-    the other and files the download under nobody."""
     page = """
     <script type="application/ld+json">
     [{"@type":"Organization","name":"Somewhere"},
@@ -143,8 +118,6 @@ def test_a_top_level_list_of_blocks_is_read_the_same_as_one_object() -> None:
 
 
 def test_something_that_is_not_an_object_at_all_is_passed_over() -> None:
-    """A list of strings, or a number where a node was expected. This is somebody else's markup and
-    it is regularly wrong, so anything that is not a node is skipped rather than reached into."""
     page = """
     <script type="application/ld+json">
     ["just a string", 7, {"@type":"VideoObject","creator":{"@type":"Person","name":"Ada"}}]
@@ -154,9 +127,6 @@ def test_something_that_is_not_an_object_at_all_is_passed_over() -> None:
 
 
 def test_a_type_written_as_a_list_is_read() -> None:
-    """`@type` is legally a string OR a list, and pages use both. A node typed
-    `["VideoObject", "Clip"]` is a video, and a reader that only understood the string form would
-    pass over it."""
     page = """
     <script type="application/ld+json">
     {"@type":["VideoObject","Clip"],"creator":{"@type":["Person","Thing"],"name":"Ada"}}
@@ -166,8 +136,6 @@ def test_a_type_written_as_a_list_is_read() -> None:
 
 
 def test_a_list_of_authors_takes_the_first_that_is_a_person() -> None:
-    """Pages name a studio and an uploader in one field. The Person is the one a library files
-    under, and it is not always first."""
     page = """
     <script type="application/ld+json">
     {"@type":"VideoObject","author":[
@@ -179,7 +147,6 @@ def test_a_list_of_authors_takes_the_first_that_is_a_person() -> None:
 
 
 def test_a_list_of_authors_with_no_person_in_it_names_nobody() -> None:
-    """The half that stops the test above passing on a reader that takes whatever is last."""
     page = """
     <script type="application/ld+json">
     {"@type":"VideoObject","author":[
@@ -191,17 +158,12 @@ def test_a_list_of_authors_with_no_person_in_it_names_nobody() -> None:
 
 
 def test_an_address_with_no_host_to_read_still_answers() -> None:
-    """The site's own name is normally excluded by its host. There is no host here, so there is
-    nothing to exclude, and the read must go on rather than fall over on the missing label."""
     page = """
     <script type="application/ld+json">
     {"@type":"VideoObject","creator":{"@type":"Person","name":"Ada"}}
     </script>
     """
     assert creator_in_page(page, url="not-a-url-at-all") == "Ada"
-
-
-# --- fetching the page, which is allowed to fail and never to raise --------------------------------
 
 
 class _Fetched:
@@ -233,8 +195,6 @@ async def test_a_page_that_answers_with_anything_but_success_names_nobody(
 async def test_a_page_that_will_not_be_fetched_at_all_names_nobody(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Swallowed on purpose, including the guard's own refusal. This decorates a download that has
-    already landed, and there is no failure of it worth surfacing to somebody who wanted the file."""
 
     async def guarded_get(url: str, **_: object) -> _Fetched:
         raise RuntimeError("the address resolves somewhere the server may not be pointed at")
@@ -244,8 +204,6 @@ async def test_a_page_that_will_not_be_fetched_at_all_names_nobody(
     assert await creator_of(SITE) is None
 
 
-# The head of a signed-out Instagram post page: no schema.org block, and its own address names the
-# account the bare link did not.
 INSTAGRAM_HEAD = """
 <html><head>
 <meta property="og:type" content="article" />
@@ -267,7 +225,6 @@ def test_a_page_address_on_another_site_or_naming_nobody_names_nobody() -> None:
     assert creator_in_page(elsewhere, url=BARE_POST) is None
     bare = INSTAGRAM_HEAD.replace("instagram.com/quillmoss/p/", "instagram.com/p/")
     assert creator_in_page(bare, url=BARE_POST) is None
-    # Reddit's username is a board, never a person.
     board = (
         '<meta content="https://www.reddit.com/r/somewhere/comments/1f3xk9a/" property="og:url">'
     )

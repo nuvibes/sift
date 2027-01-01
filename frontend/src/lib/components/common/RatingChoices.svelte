@@ -11,36 +11,26 @@
 </script>
 
 <script lang="ts">
-	/* The answers a rating can have, as a list to pick from, written once for the bar's flyout and
-	 * the right-click submenu; rows, so each shows the rating it sets. */
 	import { ContextMenu } from 'bits-ui';
 	import Separator from './Separator.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { ratingScale, starred } from '$lib/library/rating.svelte';
 
 	interface Props {
-		/** The rating everything being acted on shares, or null when they do not share one. */
 		rating: number | null;
-		/** Chosen. Null clears the rating, which is a different thing from zero: there is no zero. */
 		onpick: (rating: number | null) => void;
-		/** Rows of a menu, so a submenu hears the choice and closes. */
 		menu?: boolean;
 	}
 
 	let { rating, onpick, menu = false }: Props = $props();
 
-	/* Stored out of ten; the row count is the account's scale. */
 	const outOf = $derived(ratingScale.stars);
 	const STARS = $derived(Array.from({ length: outOf }, (_, index) => outOf - index));
 
-	/** The stored rating as a number of stars. Every comparison below is against this. */
 	const set = $derived(ratingScale.shown(rating));
 
-	/* No rating is a value no row carries. */
 	const chosen = $derived(set === null ? 'none' : String(set));
 </script>
-
-<!-- One star and the number, not a row of stars to count; the star fills to the chosen one. -->
 
 {#snippet face(value: number)}
 	<span class="row" aria-hidden="true">
@@ -49,7 +39,6 @@
 	</span>
 {/snippet}
 
-<!-- Menu rows, radio items, so the menu hears the choice. -->
 {#snippet menuRows()}
 	{#each STARS as value (value)}
 		<ContextMenu.RadioItem value={String(value)} textValue={starred(value)}>
@@ -67,8 +56,6 @@
 		</ContextMenu.RadioItem>
 	{/each}
 
-	<!-- Clearing is an action, after a separator element, which keeps the row's ground rounded. -->
-
 	{#if rating !== null}
 		<Separator />
 		<ContextMenu.Item onSelect={() => onpick(null)} textValue="No rating">
@@ -80,7 +67,6 @@
 {/snippet}
 
 {#if menu}
-	<!-- The group renders this element, so its geometry stays scoped here. -->
 	<ContextMenu.RadioGroup
 		value={chosen}
 		onValueChange={(next: string) => onpick(ratingScale.stored(Number(next)))}
@@ -106,7 +92,6 @@
 			</button>
 		{/each}
 
-		<!-- Only when there is a rating to take back. -->
 		{#if rating !== null}
 			<Separator />
 			<button type="button" class="choice" onclick={() => onpick(null)}> No rating </button>
@@ -115,7 +100,6 @@
 {/if}
 
 <style>
-	/* As wide as "No rating", with no floor (`fit`). */
 	.choices {
 		display: flex;
 		flex-direction: column;
@@ -129,7 +113,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		/* The menu's row inset. */
 		padding: var(--menu-row-padding);
 		border: 0;
 		border-radius: var(--menu-row-radius);
@@ -140,14 +123,12 @@
 		cursor: pointer;
 	}
 
-	/* `data-highlighted` shows where the keyboard is. */
 	.choice {
 		transition:
 			background var(--dur-instant) var(--ease),
 			color var(--dur-instant) var(--ease);
 	}
 
-	/* A finger's height on a phone. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.choice {
 			min-block-size: var(--touch-target);
@@ -166,7 +147,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* The one it already has, in the colour the stars are drawn in everywhere else. */
 	.choice.current {
 		color: var(--sift-star);
 	}
@@ -177,7 +157,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Tabular figures. */
 	.count {
 		font-variant-numeric: tabular-nums;
 	}

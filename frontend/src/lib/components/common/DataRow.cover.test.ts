@@ -16,7 +16,6 @@ afterEach(async () => {
 const IDS = ['f1', 'f2'];
 const DECLARED: Declared = { columns: [{ id: 'name', width: '1fr' }], actions: '8rem' };
 
-/** A row in declared columns, with one verb over the things it stands for. */
 function draw(run: (ids: string[]) => void): HTMLElement {
 	const host = document.body.appendChild(document.createElement('ul'));
 	drawn = mount(DataRow, {

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The ZIP files somebody took the Photo Set away from, which a scan would create one from again.
-
-Every scan offers each ZIP file it meets, unchanged ones too, so a set that went by Undo or Delete
-is remembered here as not wanted. A ZIP file is named by its folder's row and its file name, so it
-stays out when its folder moves, and by its folder's place on the disk, so it stays out when the
-folder leaves Sift and comes back; creating a set from it by hand lets it in again."""
 
 from __future__ import annotations
 
@@ -24,7 +18,6 @@ _KEEP = (
     " ON CONFLICT(zip_name, folder_id) DO UPDATE SET"
     " place = COALESCE(excluded.place, place)"
 )
-#: The row as a scan finds the ZIP file: its folder's row now, which a folder brought back has new.
 _FOUND_AT = (
     "UPDATE OR REPLACE photo_set_kept_out SET folder_id = ?, place = ?"
     " WHERE zip_name = ? AND folder_id = ?"
@@ -45,14 +38,12 @@ _ZIP_OF_SET = (
 class ZipFile:
     folder_id: str
     name: str
-    #: Its folder's place on the disk, for a folder that leaves Sift and comes back.
     place: str | None = None
 
 
 async def zip_of_set(
     database: Database, content: ContentStore, photo_set_id: str
 ) -> ZipFile | None:
-    """The ZIP file a set is over, or None for a set of anything else."""
     row = await database.fetch_one(_ZIP_OF_SET, (photo_set_id,))
     if row is None:
         return None
@@ -65,16 +56,12 @@ async def zip_of_set(
 
 
 async def _place_of(content: ContentStore, member: Location) -> str:
-    """The folder a ZIP file lies in, by its path, as this computer compares paths."""
     return os.path.normcase((await content.container_path_of(member)).parent)
 
 
 async def is_kept_out(
     database: Database, content: ContentStore, root_id: str, rel_path: str
 ) -> bool:
-    """Whether somebody took away the set of the ZIP file at this path: by its folder's row, or by
-    its place where the folder of that row has left Sift. Its row is brought up to date where the
-    folder moved or came back, and nothing is written otherwise."""
     name = PurePosixPath(rel_path).name
     rows = await database.fetch_all(_FOLDERS_KEEPING, (name,))
     if not rows:
@@ -100,7 +87,6 @@ async def is_kept_out(
 
 
 async def kept_out_on(connection: Connection, rel_path: str, folder_ids: Sequence[str]) -> bool:
-    """`is_kept_out` inside the write that would create the set, for a ZIP file in these folders."""
     asked = (PurePosixPath(rel_path).name, json.dumps(list(folder_ids)))
     return bool(list(await connection.execute_fetchall(_KEPT_OUT_OF, asked)))
 

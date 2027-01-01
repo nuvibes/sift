@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The repaired copy of a file whose audio sits too far from its video."""
 
 from __future__ import annotations
 
@@ -8,11 +7,6 @@ from pathlib import Path
 
 import pytest
 
-# A fingerprint write records an event through the ledger door, and the door writes into the
-# workbench's own table, so a database built without that component has nowhere to put it.
-# Imported for the registration, nothing else. Without it this module passes only when some
-# OTHER module collected in the same run happens to have imported it, and fails on its own;
-# the content suite carries the same line for the same reason.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import (
@@ -33,11 +27,7 @@ from sift.testing.fixtures import LibraryRoot
 pytestmark = [pytest.mark.integration]
 
 
-# --- remux ------------------------------------------------------------------------------------
-
-
 async def _measured(temp_db: Database, asset_id: str, gap: int) -> None:
-    """A file whose interleave was measured at `gap`, as the read writes it."""
     await temp_db.execute("UPDATE assets SET interleave_gap = ? WHERE id = ?", (gap, asset_id))
 
 
@@ -51,7 +41,6 @@ async def test_a_repaired_copy_lands_in_the_cache_and_the_library_gains_nothing(
     video: Path,
     temp_db: Database,
 ) -> None:
-    """The repair is a copy in the cache. The user's file is not rewritten, moved or touched."""
     before = video.read_bytes()
     listing = sorted(library_root.path.rglob("*"))
     await _measured(temp_db, ingested_video.asset.id, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
@@ -81,9 +70,6 @@ async def test_a_file_that_no_longer_needs_repair_is_not_copied(
     hardware: HardwareReport,
     temp_db: Database,
 ) -> None:
-    """The measurement can change between probing and this job reaching the front of the queue:
-    somebody may have replaced the file. Building a whole extra copy nothing will read is the waste
-    this avoids."""
     await _measured(temp_db, ingested_video.asset.id, tuning.MAX_INTERLEAVE_GAP_BYTES - 1)
 
     await jobs.remux(
@@ -102,7 +88,6 @@ async def test_an_unmeasured_file_is_not_copied(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """Unmeasured is not the same as bad. A file nobody has looked at is left alone."""
     await jobs.remux(
         await context_for("remux", {"asset_id": ingested_video.asset.id}),
         settings=settings,
@@ -120,11 +105,6 @@ async def test_probe_measures_a_badly_interleaved_file_and_leaves_its_copy_to_th
     hardware: HardwareReport,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The measurement is written; the copy is asked for by the player when the file is played.
-
-    The measurement is forced rather than fabricated on disk: ffmpeg re-interleaves cleanly
-    whatever it is fed, at every setting, so a genuinely bad file cannot be generated here.
-    """
     force_the_gap(monkeypatch, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
     context = await context_for("probe", {"asset_id": ingested_video.asset.id})
 
@@ -144,7 +124,6 @@ async def test_probe_starts_no_repair_for_a_well_made_file(
     settings: Settings,
     hardware: HardwareReport,
 ) -> None:
-    """Almost every file. A repair is a whole extra copy on disk and is not built speculatively."""
     context = await context_for("probe", {"asset_id": ingested_video.asset.id})
 
     await jobs.probe(context, settings=settings, hardware=hardware)
@@ -161,8 +140,6 @@ async def test_a_repair_its_switch_refuses_is_not_copied(
     hardware: HardwareReport,
     temp_db: Database,
 ) -> None:
-    """The repair asks its switch and the file's folder; a container's copy does not, as without
-    it the file does not play."""
     await _measured(temp_db, ingested_video.asset.id, tuning.MAX_INTERLEAVE_GAP_BYTES + 1)
     asked: list[tuple[str, str | None]] = []
 
@@ -193,8 +170,6 @@ async def test_a_repair_its_switch_refuses_is_not_copied(
     kinds = [d.kind for d in await content_store.derivatives(ingested_video.asset.id)]
     assert kinds == [DerivativeKind.REMUX]
 
-
-# --- copies nobody plays --------------------------------------------------------------------------
 
 _WEEKS = jobs.UNPLAYED_COPY_DAYS * 86_400
 
@@ -231,7 +206,6 @@ async def test_a_copy_nobody_plays_for_weeks_is_deleted_and_a_played_one_stays(
     await _created(temp_db, unplayed, old)
     await _created(temp_db, played, old)
     await content_store.copy_played(played)
-    # Created again since an old play: as fresh as its creation.
     await _created(temp_db, again, int(now), played=old)
     thumb = await content_store.add_derivative(unplayed, DerivativeKind.THUMB, extension="jpg")
     await temp_db.execute("UPDATE derivatives SET created_at = ? WHERE id = ?", (old, thumb.id))
@@ -241,7 +215,6 @@ async def test_a_copy_nobody_plays_for_weeks_is_deleted_and_a_played_one_stays(
 
     assert not unplayed_file.exists()
     assert context.noted == "Deleted 1 copy that nobody played for 7 days."
-    # Nothing left to delete: the run says nothing, and so writes no History line.
     again_context = await context_for(jobs.UNPLAYED_COPIES, {})
     await jobs.drop_unplayed_copies(again_context, now=now)
     assert again_context.noted is None
@@ -257,7 +230,6 @@ def test_the_copies_nobody_plays_are_looked_for_once_a_day_in_quiet_hours() -> N
 
     task = registered_schedules()["unplayed-copies"]
     assert task.every is not None and task.every({}) == 86_400
-    # The figure a person reads is the one the task deletes by.
     assert f"{jobs.UNPLAYED_COPY_DAYS} days" in task.explain
     assert jobs.UNPLAYED_COPY_DAYS == 7
     assert task.when_default == WHEN_QUIET and task.job_type == jobs.UNPLAYED_COPIES

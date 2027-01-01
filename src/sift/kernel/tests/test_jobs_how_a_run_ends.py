@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a run that did not fail ends, as its handler says it: done, with nothing to do, in part, or
-put off, which is no run at all."""
 
 from __future__ import annotations
 
@@ -8,7 +6,6 @@ from collections.abc import Callable
 
 import pytest
 
-# The lines a run writes in History are this table's.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.jobs import (
     Ended,
@@ -73,7 +70,6 @@ async def _claimed(queue: JobQueue, **more: object) -> str:
 async def test_a_run_put_off_is_its_own_row_again_and_no_run(
     job_queue: JobQueue,
 ) -> None:
-    """Neither done nor a line in History: it has not run."""
 
     async def handler(_context: JobContext) -> None:
         raise JobHeld("Waiting for the files.", retry_in=60, one_waits=True)
@@ -111,8 +107,6 @@ async def test_a_run_put_off_leaves_the_work_to_the_one_that_was_asked_for_meanw
 async def test_a_run_put_off_stays_where_the_one_waiting_does_not_stand_for_it(
     job_queue: JobQueue,
 ) -> None:
-    """Another request, a person's press, one with steps of its own, one that began a plan, and
-    any hold that does not say so."""
     noop_handler("work")
     other = await _claimed(job_queue)
     await job_queue.enqueue("work", {"other": True})

@@ -1,10 +1,3 @@
-/* One card of a recap: its sentence drawn from the server's pieces, and the locked tile.
- *
- * The rule held here is the vault's: a card the server marks `hidden` is a locked tile and draws
- * NOTHING it was handed, not its words, not its picture, even if words came with it. The server
- * sends such a card empty; this is the second lock on the same door, and the one a mutation that
- * "draws the card plainly while locked" has to get past.
- */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -106,7 +99,6 @@ describe('a locked tile', () => {
 });
 
 describe('a story card', () => {
-	/* Stood up 9:16 at the story's width, whatever the screen: on a phone it is the phone's width. */
 	it('is stood up as a story, and a card with the hours draws them as a skyline', () => {
 		const bars = Array.from({ length: 24 }, (_one, at) => ({
 			label: String(at).padStart(2, '0'),
@@ -117,11 +109,9 @@ describe('a story card', () => {
 		const drawn = draw(card({ cover: null, chart: { bars } as unknown as Card['chart'] }));
 		expect(drawn.querySelector('.card.pictured .skyline')).not.toBeNull();
 		expect(drawn.querySelector('.recap-card.story')).not.toBeNull();
-		// The tallest hour is lit and named over it, by the time it began.
 		expect(drawn.querySelectorAll('.skyline .tower')).toHaveLength(24);
 		expect(drawn.querySelector('.column.peak .tower')).not.toBeNull();
 		expect(drawn.querySelector('.skyline .named')?.textContent).toMatch(/^7:00/);
-		// The bars read their hours in the words the server sent for them, along the arrows.
 		const plot = drawn.querySelector('.skyline .plot') as HTMLElement;
 		plot.focus();
 		flushSync();
@@ -132,8 +122,6 @@ describe('a story card', () => {
 		expect(drawn.querySelector('.foot')?.textContent).toBe('September 2026 Sift');
 	});
 
-	/* The holder decides the width and the ratio the height, so every card of a deck is one size
-	   whatever it says; a width of its own content's would make a short card a small one. */
 	it("takes its holder's whole width at 9:16, never a width its words decide", () => {
 		expect(source).toMatch(/\.story \{[^}]*inline-size: 100%;[^}]*aspect-ratio: 9 \/ 16;/);
 		expect(source).toMatch(/\.story \{[^}]*container-type: inline-size;/);
@@ -146,8 +134,6 @@ describe('a story card', () => {
 	});
 
 	it("draws a cover through the picture that falls back to the thing's letter", () => {
-		/* A tag with no picture answers its cover address 404; every caller of that address draws a
-		   letter rather than the browser's broken-picture mark. */
 		const drawn = draw(card());
 		expect(drawn.querySelector('.is-face .avatar.face')).not.toBeNull();
 		expect(drawn.querySelector('.monogram')?.textContent?.trim()).toBe('E');
@@ -159,8 +145,6 @@ describe('a story card', () => {
 		expect(drawn.querySelector('.skyline')).toBeNull();
 	});
 
-	/* A Site's picture is its mark, square and drawn to its own edges: cut to a portrait's 3:4 it
-	   loses its top and foot. It is drawn whole on its own ground, as the Sites wall draws it. */
 	it("draws a Site's mark whole, a song's art square, a person's face round, a file filling", () => {
 		const site = draw(card({ kind: 'top_site', cover: '/api/sites/s1/cover' }));
 		expect(site.querySelector('.is-mark .avatar.mark')).not.toBeNull();
@@ -214,9 +198,6 @@ describe('the three sizes', () => {
 		);
 	});
 
-	/* Inside the card the page's sizes are restated in the card's own width, so a card 1080 wide
-	   is the card 360 wide three times over; each must equal the page's own at 360, or the deck's
-	   card and the page beside it are set in two scales. */
 	it("restates each page size it reads in the card's width, equal to the page's at 360", () => {
 		const css = readFileSync(resolve('src/app.css'), 'utf8');
 		const token = (name: string) => new RegExp(`\\n\\s*--${name}: ([^;]+);`).exec(css)?.[1] ?? '';
@@ -242,7 +223,6 @@ describe('the three sizes', () => {
 });
 
 describe("a tile's room", () => {
-	/* The rules a tile sheds by are a tile's alone: a story or a hero card never meets one. */
 	it('asks only the tile its size, and says every rule of a size query under .tile', () => {
 		const sources = [
 			source,

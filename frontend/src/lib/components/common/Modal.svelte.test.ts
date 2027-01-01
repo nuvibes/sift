@@ -3,15 +3,6 @@ import { createRawSnippet, flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import Modal from './Modal.svelte';
 
-/*
- * The one sheet every dialog in the app is built out of.
- *
- * Checked here: the heading and the sentence arrive on the sheet, a sheet's own class reaches the
- * element its stylesheet is keyed on, and the two flavours announce themselves differently. The
- * last is why this is a test: a plain and an insistent sheet look identical and differ only to
- * assistive technology.
- */
-
 let host: HTMLElement;
 
 afterEach(() => {
@@ -19,7 +10,6 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/** A snippet drawing one line, for the case where the sentence carries markup. */
 const written = createRawSnippet(() => ({
 	render: () => '<span>Everything inside it goes too.</span>'
 }));
@@ -43,8 +33,6 @@ function render(overrides: Record<string, unknown> = {}) {
 	mount(Modal, { target: host, props: props as never });
 	flushSync();
 
-	// Portalled to the end of the document rather than drawn where it was written, so everything is
-	// found from the body and not from the host.
 	return {
 		props,
 		sheet: document.querySelector('.sheet') as HTMLElement,
@@ -75,8 +63,6 @@ describe('what the sheet carries', () => {
 	it('leaves the sentence out entirely when there is none', () => {
 		render({ description: undefined });
 
-		// Absent, not empty. An empty paragraph still takes the space its margin asks for, and a
-		// sheet with a gap where a sentence is not is a sheet that looks like it failed to load one.
 		expect(document.querySelector('.consequence')).toBeNull();
 	});
 
@@ -88,10 +74,6 @@ describe('what the sheet carries', () => {
 });
 
 describe('the classes a sheet is dressed by', () => {
-	/* These matter more than they look. A sheet's own stylesheet is keyed on the extra class, and
-	   the element it lands on is drawn HERE rather than in the file holding those rules, so a
-	   class that failed to arrive would leave that sheet wearing only the shared chrome, at the
-	   shared width, with nothing anywhere to say so. */
 	it('puts the sheet class the caller asked for beside the shared one', () => {
 		const { sheet } = render({ sheetClass: 'pick-sheet' });
 
@@ -123,8 +105,6 @@ describe('the two flavours', () => {
 });
 
 describe('Escape', () => {
-	/* A real keypress, at the document, where the library listens for it. Cancelable because a
-	   browser's is, and preventing it is how a sheet says it answered the key itself. */
 	function escape() {
 		document.dispatchEvent(
 			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })

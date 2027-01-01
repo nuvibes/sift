@@ -1,73 +1,33 @@
-// The fence around the design system: the ways a new look could be drawn without a primitive, each
-// one either refused outright or counted and only ever allowed to fall.
-//
-// ## What this is for
-//
-// Each of these is a way to add a look to a screen that no shared component owns:
-//
-//   - a second library, or a platform mechanism the primitives already wrap (`<dialog>`, the
-//     `popover` attribute, `showModal`, a floating-position library): HARD BAN;
-//   - the headless library imported anywhere but the primitives folder, so a screen builds its
-//     own menu or dialog beside the shared one: HARD BAN;
-//   - a raw `<svg>` outside the brand marks and the two named in `DRAWN_LINES`: a ratchet;
-//   - a `@keyframes` of a screen's own, a literal duration on a transition, a literal length where
-//     a token exists, a box drawn by hand (radius, ground and an edge or an inset in one rule), an
-//     inline `style=` attribute: RATCHETS, each recorded at the number found and only ever lower.
-//     A length that is drawn to size is named, with its reason, in `lib/drawn-to-size.js`;
-//   - a route that never reaches `PageFrame`: a ratchet, with `WHY NOT FRAMED:` for the screen
-//     that genuinely is not a page (the file view, the theater's wall).
-//
-// ## Why ratchets and not bans, where the number is not zero
-//
-// The same reason `check_handrolled.js` gives: a gate that fails on two hundred files the day it is
-// written is weakened until it passes, and a weakened gate reports success. The number is the real
-// one, it may only fall, and every conversion locks its own progress in. The bans are the rules
-// whose number is zero, which is the one moment a ban costs nothing.
-//
-// Every rule reads the file's CODE: markup with its comments blanked, stylesheets with theirs.
-// `lib/tree.js` is the walk, the stripper and the ratchet. Nothing here is a second copy.
-
 import { readFile } from 'node:fs/promises';
 import { dirname, join, normalize, relative } from 'node:path';
 
 import { lengthsIn, metNothing, notNamed, sizesIn } from './lib/drawn-to-size.js';
 import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';
 
-/** The primitives, and the one folder that draws things on purpose. */
 const PRIMITIVES = 'lib/components/common/';
 const DRAWN_ON_PURPOSE = 'routes/design/';
-/** The brand marks are vectors and nothing else is. */
 const BRAND = 'lib/brand/';
-/** A plotted figure, and a dashed line that walks round corners: what no picture, icon or border
- * can draw. Each holds exactly one vector. */
 const DRAWN_LINES = [
 	'lib/components/common/TargetEdge.svelte',
 	'lib/components/player/ReplayCurve.svelte'
 ];
-/** The written judgement for a route that is not a page. */
 const NOT_A_PAGE = 'WHY NOT FRAMED:';
 
-/** The names in `DRAWN_TO_SIZE` that a declaration answered to, over the whole run. */
 const drawnToSize = new Set();
 const NAME_IT =
 	'\n    A thing drawn to size (a picture, a handle, where a list starts to scroll) is named in scripts/lib/drawn-to-size.js, with its reason.';
 
-/** The stylesheet of a component, comments blanked. Empty when it has none. */
 function styleOf(code) {
 	const found = code.match(/<style[^>]*>([\s\S]*?)<\/style>/);
 	return found ? found[1] : '';
 }
 
-/** The markup of a component: everything outside its script and style blocks. */
 function markupOf(code) {
 	return code
 		.replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')
 		.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '');
 }
 
-/**
- * The bans. Each finds every match in one file; one match is one complaint.
- */
 const BANS = [
 	{
 		id: 'mechanism',
@@ -115,9 +75,6 @@ const BANS = [
 	}
 ];
 
-/**
- * The ratchets. `find` returns how many instances a file holds, handed its code and its name.
- */
 const RATCHETS = [
 	{
 		id: 'svg',
@@ -157,14 +114,9 @@ const RATCHETS = [
 				const body = rule[1];
 				if (
 					/\bborder-radius\s*:/.test(body) &&
-					// A reset (`background: none`, `padding: 0`, `border: 0`) takes a look away: not a ground,
-					// an edge or an inset.
 					/\bbackground(?:-color)?\s*:(?!\s*(?:none|transparent|inherit|unset)\s*(?:;|$))/.test(
 						body
 					) &&
-					// An edge or an inset: `border`, `border-top` and the like, or a padding. Not
-					// `border-radius`, which is the radius already counted above: a rounded ground with
-					// no edge and no inset (a progress segment, a sliding highlight) is not a box.
 					/\b(?:padding(?:-[a-z]+)?|border(?!-radius)(?:-[a-z]+)?)\s*:(?!\s*(?:0|none)\s*(?:;|$))/.test(
 						body
 					)
@@ -186,11 +138,6 @@ const RATCHETS = [
 	}
 ];
 
-/**
- * A route reaches the frame if it, or any component it imports (however deep), renders `PageFrame`
- * or `DoorCard`: the two shapes a screen may wear. Followed through `$lib/` and
- * relative `.svelte` imports, the same way `check_bits_first.js` follows the gallery's.
- */
 async function reachesFrame(path, seen = new Set()) {
 	if (seen.has(path)) return false;
 	seen.add(path);
@@ -261,7 +208,6 @@ for (const path of await everySvelteFile(SOURCE)) {
 	}
 }
 
-/* A scan that found nothing would pass, silently, forever. */
 if (scanned < 200) {
 	console.error(
 		`\ndesign-fence: read only ${scanned} components under src/. That is too few to be right.\n`

@@ -1,5 +1,3 @@
-/* The one piece of judgement on the client side of sharing. */
-
 import { describe, expect, it, vi } from 'vitest';
 import * as client from '../api/client';
 import {
@@ -62,8 +60,6 @@ describe('what a changed sharing says', () => {
 
 describe('what one account currently holds', () => {
 	it('is private when nothing names them', () => {
-		// The default for everything in a library, and it is not the same as restricted: it means
-		// nobody has said anything, so a share made elsewhere could still reach this.
 		expect(standingOf([], 'sam')).toBe('private');
 	});
 
@@ -80,7 +76,6 @@ describe('what one account currently holds', () => {
 	});
 
 	it('is restricted when they hold BOTH, whichever order the rows arrive in', () => {
-		/* The whole model in one line. */
 		expect(standingOf([grant('sam', 'share'), grant('sam', 'restrict')], 'sam')).toBe('restricted');
 		expect(standingOf([grant('sam', 'restrict'), grant('sam', 'share')], 'sam')).toBe('restricted');
 	});
@@ -88,8 +83,6 @@ describe('what one account currently holds', () => {
 
 describe('whether one specific row exists', () => {
 	it('is not the same question as the resolved standing', () => {
-		/* The distinction the controls are lit from. Both rows exist, the resolved answer is
-		 * Restricted, and the share is still really stored. */
 		const both = [grant('sam', 'share'), grant('sam', 'restrict')];
 
 		expect(standingOf(both, 'sam')).toBe('restricted');
@@ -112,7 +105,6 @@ describe('one answer across several things together', () => {
 	});
 
 	it('is mixed when they do not', () => {
-		// A real answer rather than a failure to compute one.
 		expect(readingOf([[grant('sam', 'share')], []], 'sam')).toBe('mixed');
 	});
 
@@ -122,9 +114,6 @@ describe('one answer across several things together', () => {
 });
 
 describe('putting one account on one thing into a chosen state', () => {
-	/* `put` is "get to this state", not "toggle". The panel stages a decision and applies it later,
-	 * so what it holds at that point is the word somebody chose rather than the presses that got
-	 * them there. */
 	const target: ShareTarget = { type: 'item', id: 'a1', label: 'clip.mp4' };
 
 	it('writes the share when the answer is shared', async () => {
@@ -139,9 +128,6 @@ describe('putting one account on one thing into a chosen state', () => {
 	});
 
 	it('takes BOTH rows off when the answer is private, and only the ones that exist', async () => {
-		/* The one case that needs two calls. A share and a restrict can both be recorded on one
-		 * thing, and leaving either behind would make the row read Private over a grant that is
-		 * still there. Only the rows that exist, so Private on an untouched thing writes nothing. */
 		const posted: string[] = [];
 		vi.spyOn(client.api, 'post').mockImplementation(async (path, options) => {
 			posted.push(String((options?.body as { effect?: string })?.effect));

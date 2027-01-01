@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder a file's History names is linked by the folder's id, never by its path."""
 
 from __future__ import annotations
 

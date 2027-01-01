@@ -1,14 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE INSIGHTS BOARD: the period's tiles on a grid that takes the frame's whole width.
-	 *
-	 * Twelve columns, eight under 1200 px, four under 768, two under 480, counted in the board's own
-	 * width; a row is one column's width, so a 1x1 tile is square at every width. A tile is a
-	 * `RecapCard` at its tile size, so the board and a deck are the same cards. The grid packs each
-	 * tile into the first room it fits, in reading order. A tile is a press to its table on Stats
-	 * (`pressOnCard`, so a name inside it stays its own link), and the keyboard's way in is the
-	 * tile's own link, which draws the ring round the whole tile.
-	 */
 	import { HistorySentence, Skeleton } from '$lib/components/common';
 	import { pressOnCard } from '$lib/components/common/card-press';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -19,21 +9,15 @@
 
 	interface Props {
 		tiles: readonly Tile[];
-		/** The address of a block's table on Stats. */
 		statsAt: (block: string) => string;
-		/** The period's own files, the ground of the tiles that name none. */
 		ground?: readonly string[];
-		/** The last period's tiles while the next answer is on its way. */
 		stale?: boolean;
 	}
 
 	let { tiles, statsAt, ground = [], stale = false }: Props = $props();
 
-	/* The tiles about the whole period stand on its files; a tile with pictures of its own, on them. */
 	const GROUNDED = new Set(['headline', 'viewed']);
 
-	/* On a phone a tile that only says a sentence is that sentence's height, and a square with
-	   nothing to fill it is a short tile. */
 	const quiet = (tile: Tile) => phoneWidth.yes && tile.card !== null && onlySays(tile.card);
 	const shapeOf = (tile: Tile): Shape => {
 		if (!phoneWidth.yes || tile.shape !== '2x2') return tile.shape;
@@ -131,7 +115,6 @@
 		min-inline-size: 0;
 		min-block-size: 0;
 		border-radius: var(--radius-lg);
-		/* What a tile draws beside its card asks the tile's own size. */
 		container: board-tile / size;
 	}
 
@@ -156,9 +139,6 @@
 		--w: 6;
 	}
 
-	/* The four small figures stand as one square under the first screen's two rows, so the tiles
-	   after them pack without a hole: at the start on twelve columns; on eight, beside the top file
-	   and the Sites over the days. */
 	@container (width >= 1200px) {
 		.tile[data-slot='imported'] {
 			grid-area: 3 / 1;
@@ -203,7 +183,6 @@
 		}
 	}
 
-	/* Narrower than a tile: the whole width, and its rows shrink with it. */
 	@container (width < 768px) {
 		.tile[data-shape='6x2'] {
 			--w: 4;
@@ -219,7 +198,6 @@
 		}
 	}
 
-	/* On a phone each tile brings its own height, so one that only says a sentence is as tall as it. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		@container (width < 480px) {
 			.grid {
@@ -232,8 +210,6 @@
 				block-size: calc(var(--h) * var(--unit) + (var(--h) - 1) * var(--space-4));
 			}
 
-			/* A card of words and figures, or a square of rows, is as tall as they are: its tile stops being a box they
-			   are fitted to, so nothing in it is given up for room, and its type counts in its width. */
 			.tile:has(> :global(.recap-card:not([data-design], .hidden-card))),
 			.tile[data-shape='2x2']:has(> :global([data-design='list'])) {
 				--tile-by: inline-size;
@@ -245,7 +221,6 @@
 				block-size: auto;
 			}
 
-			/* A small tile's figure stands under what-counts, not beside it. */
 			.tile[data-shape='1x1']:has(:global(.defines)) > :global(.recap-card > .inside) {
 				padding-block-start: var(--space-10);
 			}
@@ -273,8 +248,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The tile's link: no room of its own and no press (a press on the tile hands itself on), but
-	   a stop for the keyboard, read out by its words. */
 	.open {
 		position: absolute;
 		inset: 0;
@@ -287,7 +260,6 @@
 		outline-offset: var(--focus-width);
 	}
 
-	/* The last period's tiles while the next are on their way: still readable, plainly not current. */
 	.stale {
 		opacity: 0.55;
 		transition: opacity var(--dur-instant) var(--ease);

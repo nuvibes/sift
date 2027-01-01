@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A download's note says the total the offer said, and never reads whole before it is."""
 
 from __future__ import annotations
 

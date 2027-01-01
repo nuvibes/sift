@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The arithmetic of grouping and re-matching the unnamed faces, run beside the server, away from
-the requests: each step takes every unnamed face's description as one block, a row per face
-(`sift.kernel.ml.steps`), and answers arrays. Nothing here reads the library or a setting."""
 
 from __future__ import annotations
 
@@ -15,9 +12,6 @@ from sift.slices.faces import clustering, matching
 
 
 def middle(block: np.ndarray) -> np.ndarray:
-    """The middle of some descriptions at unit length, to the last bit as `tracking.centroid` has
-    it: rows added in turn in float64, squares added by Python's `sum`, each value divided by the
-    length. As four-byte floats, as a middle is stored and compared."""
     total = np.zeros(block.shape[1], dtype=np.float64)
     for row in block:
         total += row
@@ -29,10 +23,6 @@ def middle(block: np.ndarray) -> np.ndarray:
 
 
 def grouped(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """Pile up the faces of `picture` (a row per face) and carry the old piles' identities.
-    `previous` holds the old piles' middles; `smallest` is the fewest faces a pile shown holds.
-    Answers `members` (every pile's face rows in turn), `sizes` (rows per pile), `middles` (a row
-    per pile) and `carried` (pairs of pile and old pile positions keeping the old identity)."""
     vectors = np.asarray(picture, dtype=np.float32)
     width = vectors.shape[1] if vectors.ndim == 2 else 0
     smallest = int(params["smallest"])
@@ -51,9 +41,6 @@ def grouped(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, 
 
 
 def matched(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, Any]:
-    """Each face of `picture` against the gallery (`people` naming its `vectors`), by
-    `matching.best_match`, with `rejected` (face row, people refused) pairs and nobody under
-    `floor`. Answers `best`, the matched person's gallery row or -1, and `confidence`."""
     faces = np.asarray(picture, dtype=np.float32)
     gallery = matching.Gallery(
         people=tuple(str(one) for one in params["people"]),
@@ -70,7 +57,6 @@ def matched(picture: Any, params: Mapping[str, Any], infer: Infer) -> dict[str, 
         )
         if match is None:
             continue
-        # A row of the person matched: the answer names her, not which of her rows won.
         best[row] = row_of[match.person_id]
         confidence[row] = match.confidence
     return {"best": best, "confidence": confidence}

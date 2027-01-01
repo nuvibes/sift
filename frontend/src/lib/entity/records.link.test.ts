@@ -1,4 +1,3 @@
-/* Where a record's value leads: the page of the thing it names, or nowhere. */
 import { describe, expect, it } from 'vitest';
 
 import { linkFor, type FieldDescription } from './records.svelte';

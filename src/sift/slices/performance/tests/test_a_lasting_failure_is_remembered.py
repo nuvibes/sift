@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What cannot be measured for a lasting reason is remembered with the library's folders: neither a
-Build nor the storage watch asks again until a folder is added, it is said once, and a press of Run
-now still runs it."""
 
 from __future__ import annotations
 
@@ -40,9 +37,7 @@ from sift.slices.performance.tests.test_runner import a_machine
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_benchmarks")]
 
-#: The one sentence a storage of small files is told about with.
 SAID = f"{NOT_MEASURED} {TOO_FEW_LARGE}."
-#: And one whose files Sift did not find this time.
 PASSING = f"{NOT_MEASURED} {TOO_FEW_FOUND}."
 
 
@@ -58,9 +53,6 @@ async def _remembered(library: Library) -> FailedRun | None:
 
 def _told(library: Library) -> int:
     return sum(NOT_MEASURED in said for said in library.first.ends)
-
-
-# --- a storage of small files --------------------------------------------------------------------
 
 
 async def test_three_small_files_are_measured_once_and_said_once(library: Library) -> None:
@@ -82,7 +74,6 @@ async def test_three_small_files_are_measured_once_and_said_once(library: Librar
 
 
 async def test_the_watch_s_own_run_of_it_is_said_once(library: Library) -> None:
-    """A device measured by a version that kept no storage's failure: one more run, and no more."""
     await library.add(library.folder("clips"))
     (one,) = await library.runner.storages()
     await library.runner._rates.remember_failed(a_machine().profile, None, one.storage)
@@ -142,9 +133,6 @@ async def test_run_now_asks_again_and_a_number_forgets_the_failure(library: Libr
 
     assert len(library.measured) == 3 and library.measured[2].failed is None
     assert await _remembered(library) is None
-
-
-# --- a passing failure ---------------------------------------------------------------------------
 
 
 async def test_a_storage_that_did_not_answer_is_tried_again(library: Library) -> None:
@@ -230,7 +218,6 @@ async def test_a_try_that_measures_is_said_and_a_later_failure_is_news_again(
 
 
 async def _tried_and_told(library: Library) -> tuple[Path, str]:
-    """A folder whose files are not found, tried by the watch and said once; and its storage."""
     clips = library.folder("clips")
     clips.rename(library.tmp_path / "away")
     await library.add(clips)
@@ -243,8 +230,6 @@ async def _tried_and_told(library: Library) -> tuple[Path, str]:
 async def test_a_folder_taken_away_and_added_again_is_answered_and_the_watch_stays_silent(
     library: Library,
 ) -> None:
-    """Adding a folder is always answered, with a reason said before too; the reason stays the
-    one kept, so the tries after it have nothing new to say."""
     clips, storage = await _tried_and_told(library)
     library.folders.clear()
     await library.watch.look()
@@ -262,8 +247,6 @@ async def test_a_folder_taken_away_and_added_again_is_answered_and_the_watch_sta
 async def test_a_silent_try_whose_folder_goes_meanwhile_ends_without_a_word(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The last folder there is removed while the run waits for other work to pause. The task's
-    row says there was nothing to measure; the toasts, told of the try before, hear nothing."""
     await _tried_and_told(library)
     said = library.first.run
     pause = library.queue.pause_waiting_for_benchmark
@@ -289,7 +272,6 @@ async def test_a_silent_try_whose_folder_goes_meanwhile_ends_without_a_word(
 async def test_reasons_kept_in_a_shape_sift_cannot_read_are_said_again(
     library: Library, temp_db: Database
 ) -> None:
-    """The measured numbers beside them stand; the reason is only told once more."""
     _clips, storage = await _tried_and_told(library)
     store = library.runner._rates
     kept = await store.load(a_machine().profile)
@@ -311,7 +293,6 @@ async def test_reasons_kept_in_a_shape_sift_cannot_read_are_said_again(
 
 
 async def test_a_storage_with_no_time_left_fails_in_passing() -> None:
-    """The stage's own answer where its time was used before a storage's turn."""
     one = selftest.StorageToMeasure("C:\\", "Clips", False, ())
     spent = Budget(0.0, {STORAGE: 1.0})
     curves = await selftest._read_storages(
@@ -338,9 +319,6 @@ async def test_a_passing_failure_is_never_remembered(
     await library.runner.measure_storage(one.storage)
 
     assert await _remembered(library) is None, "nor does an older one stand after it"
-
-
-# --- which walks another walk would only repeat --------------------------------------------------
 
 
 def _missed(roots: list[Path], **how: Any) -> list[Path]:
@@ -378,9 +356,6 @@ def test_a_walk_says_which_folders_another_walk_may_read(
     assert _missed([full / "a"]) == [full / "a"], "a root that is closed may be a lost sign-in"
     refused(OSError(errno.EIO, "gone away"))
     assert _missed([full]) == [full / "a"]
-
-
-# --- the whole run -------------------------------------------------------------------------------
 
 
 async def test_a_device_with_no_encoder_is_asked_about_once_until_a_folder_is_added(
@@ -425,9 +400,6 @@ async def test_a_whole_run_that_ran_out_of_time_is_asked_again(
     assert not await library.runner.answered()
 
 
-# --- the table -----------------------------------------------------------------------------------
-
-#: The table as version 3 made it: whole runs alone, one row a profile.
 _AT_VERSION_3 = """
 CREATE TABLE benchmark_failed (
   profile   TEXT PRIMARY KEY,

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A thing shared with a guest and taken from them, by each writer that can take it: right after
-the write no count of theirs, read as every screen reads it, is above the files they are shown.
-
-A count above its rows says files exist that the guest may not see. Cross-slice, as the rule is:
-the press, a merge and four deletes, each through its own service."""
 
 from __future__ import annotations
 
@@ -11,7 +6,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, visibility, visibility_refill
 from sift.kernel.access.visibility_settled import OWED_FROM
 from sift.kernel.db import Database
@@ -80,7 +75,6 @@ async def _moved(_rows: int) -> None:
 
 async def _delete_a_person(db: Database, access: Repository, actors: Actors) -> None:
     assert await PeopleService(db, access).delete_person(actors.admin, _GOING)
-    # More files than the press waits for: the rest goes as the task takes it.
     await deleting.carry_out(db, access, merge_paged.PERSON, _GOING, moved=_moved)
 
 
@@ -136,7 +130,6 @@ async def test_no_count_is_above_the_rows_right_after_the_files_are_taken(
         )
         await connection.executemany(_COPY, [(one, one, one, one) for one in files])
         await connection.executemany(_FILED[kind], [(one, _GOING) for one in files])
-    # One file is the guest's whatever is taken, by a share of its own.
     await access.grant(ObjectType.ITEM, files[0], guest, Effect.SHARE)
     await access.grant(kind, _GOING, guest, Effect.SHARE)
 
@@ -154,7 +147,6 @@ async def test_no_count_is_above_the_rows_right_after_the_files_are_taken(
         rows = await count_of(temp_db, _ROWS, (guest,))
         found.append((await _highest(temp_db, guest), rows))
 
-    # Read where the share goes too, before the write that takes the thing itself.
     forget = access.forget_object
 
     async def forgotten(object_type: ObjectType, object_id: str) -> None:

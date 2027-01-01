@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The live feed, driven against the real application.
-
-A WebSocket escapes the route table's check, the same-origin policy and per-request authorization,
-so each is tested by doing it. The emit side runs through real routes that change permissions,
-because what matters is that a write which moved somebody's view announces it.
-"""
 
 from __future__ import annotations
 
@@ -54,7 +48,6 @@ STATE = "/api/live"
 
 A_TAG = "01HX0000000000000000000T01"
 
-#: Long enough that a beat which was going to send something has had two chances to.
 QUIET_SECONDS = BEAT_SECONDS * 2.5
 
 
@@ -63,7 +56,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
-    # No workers: each test asks what one write announced, and housekeeping would add its own.
     async def _no_workers(self: WorkerPool) -> None: ...
 
     monkeypatch.setattr(WorkerPool, "start", _no_workers)
@@ -78,7 +70,6 @@ def client(app: FastAPI) -> Iterator[TestClient]:
 
 
 def sign_in(client: TestClient, role: str) -> str:
-    """A real user of this role, with a real session. Returns the user's id."""
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     user_id, token, csrf = establish_session(
         db_path, role=role, username=f"live-{role}", password="Live-Test-Passw0rd!"
@@ -97,15 +88,11 @@ def only(user_id: str) -> Audience:
 
 
 def messages_waiting(socket: object) -> int:
-    """How much this connection has been sent, without reading: a read that waits would hang on
-    "nothing" instead of failing."""
     waiting: int = socket._send_rx.statistics().current_buffer_used  # type: ignore[attr-defined]
     return waiting
 
 
 def a_tag_there_to_share(client: TestClient) -> str:
-    """A tag that exists, written straight to the database so the test's one write is the share.
-    Sharing an id nothing answers to is refused before any grant is made."""
     database = client.app.state.database  # type: ignore[attr-defined]
     portal = client.portal
     assert portal is not None, "the client is used inside its context, where its portal is open"
@@ -118,7 +105,6 @@ def a_tag_there_to_share(client: TestClient) -> str:
 
 
 def share_a_tag_with(client: TestClient, guest_id: str) -> int:
-    """An admin shares one thing with one guest, through the route the panel calls."""
     a_tag_there_to_share(client)
     answer = client.put(
         "/api/sharing",
@@ -133,23 +119,17 @@ def share_a_tag_with(client: TestClient, guest_id: str) -> int:
     return code
 
 
-# --- the emit side ------------------------------------------------------------------------------
-
-
 def test_sharing_something_tells_the_account_it_was_shared_with(client: TestClient) -> None:
-    """A share made by an admin is announced to the guest it was shared with, through the route."""
     guest_id = sign_in(client, "guest")
     sign_in(client, "admin")
     waiting = bus_of(client).subscribe(guest_id)
 
     assert share_a_tag_with(client, guest_id) == 200
 
-    # What they see moved, and a message about it is in their own list.
     assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES)
 
 
 def test_taking_a_share_back_tells_them_too(client: TestClient) -> None:
-    """Taking a share back is announced too: their screen may hold what they can no longer see."""
     guest_id = sign_in(client, "guest")
     sign_in(client, "admin")
     assert share_a_tag_with(client, guest_id) == 200
@@ -166,12 +146,10 @@ def test_taking_a_share_back_tells_them_too(client: TestClient) -> None:
     )
 
     assert taken_back.status_code == 200, taken_back.text
-    # The message about it goes with it.
     assert waiting.take(as_admin=True).about == (About.LIBRARY, About.MESSAGES, About.TAKEN)
 
 
 def test_a_share_with_somebody_else_says_nothing_to_a_bystander(client: TestClient) -> None:
-    """A share announces nothing to a bystander: even an empty message says something exists."""
     guest_id = sign_in(client, "guest")
     admin_id = sign_in(client, "admin")
     bystander = bus_of(client).subscribe(admin_id)
@@ -179,9 +157,6 @@ def test_a_share_with_somebody_else_says_nothing_to_a_bystander(client: TestClie
     assert share_a_tag_with(client, guest_id) == 200
 
     assert bystander.take(as_admin=True).about == ()
-
-
-# --- where a user stands --------------------------------------------------------------------------
 
 
 def test_the_plain_read_says_where_this_account_stands(client: TestClient) -> None:
@@ -195,7 +170,6 @@ def test_the_plain_read_says_where_this_account_stands(client: TestClient) -> No
 
 
 def test_the_mark_moves_when_something_of_theirs_does(client: TestClient) -> None:
-    """The mark a reconnecting browser compares against moves when something of theirs does."""
     guest_id = sign_in(client, "guest")
     before = client.get(STATE).json()["marker"]
 
@@ -207,7 +181,6 @@ def test_the_mark_moves_when_something_of_theirs_does(client: TestClient) -> Non
 
 
 def test_the_mark_moves_when_a_preference_changes(client: TestClient) -> None:
-    """A settings change moves the mark; a preference never raises the `cache_stamp`."""
     sign_in(client, "guest")
     before = client.get(STATE).json()["marker"]
 
@@ -218,7 +191,6 @@ def test_the_mark_moves_when_a_preference_changes(client: TestClient) -> None:
 
 
 def test_two_runs_of_the_application_never_share_a_mark(app: FastAPI) -> None:
-    """Each run of the application has its own mark, so a restart never reads as "nothing moved"."""
     first = ChangeBus()
     second = ChangeBus()
 
@@ -229,11 +201,7 @@ def test_nobody_signed_in_is_told_nothing(client: TestClient) -> None:
     assert client.get(STATE).status_code == 401
 
 
-# --- the socket ---------------------------------------------------------------------------------
-
-
 def test_a_guest_is_told_when_something_of_theirs_moves(client: TestClient) -> None:
-    """A guest is told when something of theirs moves."""
     guest_id = sign_in(client, "guest")
 
     with client.websocket_connect(STREAM) as socket:
@@ -245,7 +213,6 @@ def test_a_guest_is_told_when_something_of_theirs_moves(client: TestClient) -> N
 
 
 def _socket_of(client: TestClient, role: str, name: str) -> tuple[str, dict[str, str]]:
-    """A user with a session of their own, and the header a socket of theirs carries."""
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     user_id, token, _ = establish_session(
         db_path, role=role, username=name, password="Live-Test-Passw0rd!"
@@ -290,20 +257,16 @@ async def _a_file_nobody_was_given(database: Database) -> None:
 
 
 def _told(socket: Any) -> list[str]:
-    """What this connection was sent."""
     until_here(lambda: messages_waiting(socket), "something told")
     return sorted(socket.receive_json()["about"])
 
 
 def _told_nothing(socket: Any) -> bool:
-    """Whether two beats pass with nothing sent."""
     time.sleep(QUIET_SECONDS)
     return messages_waiting(socket) == 0
 
 
 def test_each_socket_is_sent_only_what_was_resolved_to_its_user(client: TestClient) -> None:
-    """Two guests and an admin listening: a change to a tag one guest is shown reaches that guest
-    and the admin; a file nobody was given reaches the admin alone."""
     database = client.app.state.database  # type: ignore[attr-defined]
     portal = client.portal
     assert portal is not None
@@ -345,7 +308,6 @@ def test_a_socket_with_no_session_is_refused(client: TestClient) -> None:
 
 
 def test_the_socket_closes_when_the_account_is_disabled(client: TestClient) -> None:
-    """Disabling an account closes its open socket, since permission is re-read on every beat."""
     guest_id = sign_in(client, "guest")
 
     with pytest.raises(WebSocketDisconnect), client.websocket_connect(STREAM) as socket:
@@ -358,7 +320,6 @@ def test_the_socket_closes_when_the_account_is_disabled(client: TestClient) -> N
 
 
 def test_a_socket_from_another_site_is_refused(client: TestClient) -> None:
-    """A socket from another site is refused: cross-site WebSocket hijacking."""
     sign_in(client, "guest")
 
     with (
@@ -376,12 +337,7 @@ def test_a_socket_from_sifts_own_page_is_allowed(client: TestClient) -> None:
         assert socket.receive_json()["about"] == ["library"]
 
 
-# --- coming back --------------------------------------------------------------------------------
-
-
 def test_a_browser_that_missed_something_is_told_to_re_read(client: TestClient) -> None:
-    """A browser that missed something is told to re-read, by comparing marks at the handshake
-    rather than replaying a buffer. What the message holds is the next test's."""
     sign_in(client, "guest")
 
     with client.websocket_connect(f"{STREAM}?since=never-this") as socket:
@@ -390,8 +346,6 @@ def test_a_browser_that_missed_something_is_told_to_re_read(client: TestClient) 
 
 
 def test_the_repair_covers_everything_a_screen_can_ask_about(client: TestClient) -> None:
-    """The repair names every subject a screen can ask about. `opinions` carries rows, so its repair
-    is `arrivals`; `remote` carries a phone's command, which must never replay."""
     sign_in(client, "guest")
 
     with client.websocket_connect(f"{STREAM}?since=never-this") as socket:
@@ -401,8 +355,6 @@ def test_the_repair_covers_everything_a_screen_can_ask_about(client: TestClient)
 
 
 def test_a_browser_is_repaired_once_and_not_on_every_beat(client: TestClient) -> None:
-    """The reconciliation happens once at the handshake, not on every beat, proved with a change
-    addressed to somebody else: anything after the first message is a wrong repair."""
     sign_in(client, "guest")
     stranger = "01HX000000000000000000STRA"
 
@@ -416,7 +368,6 @@ def test_a_browser_is_repaired_once_and_not_on_every_beat(client: TestClient) ->
 
 
 def test_an_idle_connection_that_missed_nothing_is_sent_nothing(client: TestClient) -> None:
-    """An idle connection that missed nothing is sent nothing, waited out over two beats."""
     sign_in(client, "guest")
     marker = client.get(STATE).json()["marker"]
 
@@ -428,7 +379,6 @@ def test_an_idle_connection_that_missed_nothing_is_sent_nothing(client: TestClie
 
 
 def test_a_first_connection_is_told_nothing_until_something_happens(client: TestClient) -> None:
-    """A fresh connection holds no mark, so it is told nothing until something happens."""
     guest_id = sign_in(client, "guest")
 
     with client.websocket_connect(STREAM) as socket:
@@ -441,8 +391,6 @@ def test_a_first_connection_is_told_nothing_until_something_happens(client: Test
 def test_a_guest_on_a_live_connection_is_not_told_what_only_an_admin_may_hear(
     client: TestClient,
 ) -> None:
-    """A guest is never told an admins-only subject. The bus holds no roles; the connection decides
-    on every beat."""
     sign_in(client, "guest")
     marker = client.get(STATE).json()["marker"]
 
@@ -456,7 +404,6 @@ def test_a_guest_on_a_live_connection_is_not_told_what_only_an_admin_may_hear(
 
 
 def test_an_admin_on_a_live_connection_is_told_it(client: TestClient) -> None:
-    """The positive control: an admin hears it, so the check above cannot pass with the feed off."""
     sign_in(client, "admin")
     marker = client.get(STATE).json()["marker"]
 
@@ -473,9 +420,6 @@ def test_an_admin_on_a_live_connection_is_told_it(client: TestClient) -> None:
 def test_an_old_count_told_with_the_last_word_is_put_right(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A costly count is answered from the one before: an import that ended with that answer left
-    its line up until something else moved. It is looked at again, told once where it moved, and
-    not looked at once nothing is under way."""
     left = [40, 40, 0]
     asked: list[int] = []
 
@@ -489,7 +433,6 @@ def test_an_old_count_told_with_the_last_word_is_put_right(
     with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
         time.sleep(QUIET_SECONDS)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
-        # Long enough for the word, the look that finds nothing new and the one that does.
         time.sleep(2 * QUIET_SECONDS)
         heard = [socket.receive_json() for _ in range(messages_waiting(socket))]
 
@@ -499,7 +442,6 @@ def test_an_old_count_told_with_the_last_word_is_put_right(
 
 
 def test_a_guest_is_brought_nothing_of_the_queue(client: TestClient) -> None:
-    """Back after a while, a guest is told to re-read everything, the queue's subject with it."""
     sign_in(client, "guest")
 
     with client.websocket_connect(f"{STREAM}?since=never-this") as socket:
@@ -553,11 +495,7 @@ def test_a_command_from_a_phone_does_not_wait_for_the_count(client: TestClient) 
     assert asked == []
 
 
-# --- the bounds ---------------------------------------------------------------------------------
-
-
 def test_too_many_connections_for_one_account_is_refused(client: TestClient) -> None:
-    """Too many connections for one account are refused; each costs a permission read a second."""
     guest_id = sign_in(client, "guest")
     bus = bus_of(client)
     for _ in range(MAX_CONNECTIONS_PER_USER):
@@ -568,7 +506,6 @@ def test_too_many_connections_for_one_account_is_refused(client: TestClient) -> 
 
 
 def test_one_under_the_limit_is_still_let_in(client: TestClient) -> None:
-    """One under the limit is let in, catching an off-by-one."""
     guest_id = sign_in(client, "guest")
     bus = bus_of(client)
     for _ in range(MAX_CONNECTIONS_PER_USER - 1):
@@ -580,8 +517,6 @@ def test_one_under_the_limit_is_still_let_in(client: TestClient) -> None:
 
 
 def test_the_plain_read_says_so_at_the_cap(client: TestClient) -> None:
-    """At the cap the plain read refuses with a retry, so a refused handshake (1006, like a dropped
-    network) does not send the client round in an endless loop."""
     guest_id = sign_in(client, "guest")
     bus = bus_of(client)
     for _ in range(MAX_CONNECTIONS_PER_USER):
@@ -590,12 +525,10 @@ def test_the_plain_read_says_so_at_the_cap(client: TestClient) -> None:
     refused = client.get(STATE)
 
     assert refused.status_code == 429
-    # Retry-after is for other clients; Sift's own carries its own pace.
     assert refused.headers["retry-after"] == str(FULL_AGAIN_SECONDS)
 
 
 def test_the_plain_read_is_answered_one_under_the_cap(client: TestClient) -> None:
-    """The positive control one under the cap, catching an off-by-one."""
     guest_id = sign_in(client, "guest")
     bus = bus_of(client)
     for _ in range(MAX_CONNECTIONS_PER_USER - 1):
@@ -605,7 +538,6 @@ def test_the_plain_read_is_answered_one_under_the_cap(client: TestClient) -> Non
 
 
 def test_a_closed_connection_gives_its_place_back(client: TestClient) -> None:
-    """A closed connection gives its place back, or reloads lock the user out."""
     guest_id = sign_in(client, "guest")
 
     with client.websocket_connect(STREAM):
@@ -615,8 +547,6 @@ def test_a_closed_connection_gives_its_place_back(client: TestClient) -> None:
 
 
 class _StuckReader:
-    """A connection whose send never finishes, as a frozen tab or a phone out of range does."""
-
     def __init__(self) -> None:
         self.closed_with: int | None = None
 
@@ -628,7 +558,6 @@ class _StuckReader:
 
 
 async def test_a_reader_that_cannot_keep_up_is_let_go() -> None:
-    """A reader that cannot keep up is closed; the client treats a close as "come back and ask"."""
     stuck = _StuckReader()
 
     kept_going = await _send(cast("WebSocket", stuck), LiveState(about=[], marker="1"))
@@ -638,8 +567,6 @@ async def test_a_reader_that_cannot_keep_up_is_let_go() -> None:
 
 
 class _VanishingReader:
-    """A transport torn down under a send: `WebSocketDisconnect` or the server's `RuntimeError`."""
-
     def __init__(self, failure: BaseException) -> None:
         self._failure = failure
         self.sends = 0
@@ -662,7 +589,6 @@ class _VanishingReader:
     ids=["a torn-down transport", "a close frame"],
 )
 async def test_a_client_that_vanishes_mid_send_ends_quietly(failure: BaseException) -> None:
-    """A tab closed mid-send ends quietly, including the `RuntimeError` shape."""
     gone = _VanishingReader(failure)
 
     kept_going = await _send(cast("WebSocket", gone), LiveState(about=[], marker="1"))
@@ -673,12 +599,9 @@ async def test_a_client_that_vanishes_mid_send_ends_quietly(failure: BaseExcepti
 
 
 def test_a_locked_session_is_refused(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A locked session is refused. A socket takes none of the routes' dependencies, so the lock is
-    checked here; it is set at the resolver."""
     sign_in(client, "admin")
 
     async def locked(_socket: object) -> object:
-        # A real viewer beside the lock, so only the lock can be what refuses.
         return SimpleNamespace(locked=True, viewer=Viewer(id="somebody", role=Role.ADMIN))
 
     monkeypatch.setattr(sys.modules["sift.slices.live.router"], "viewer_on", locked)
@@ -695,8 +618,6 @@ def test_a_locked_session_is_refused(client: TestClient, monkeypatch: pytest.Mon
 def test_a_session_locked_while_the_connection_is_open_is_let_go_on_the_next_beat(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A lock put on while the socket is open ends it on the next beat; the handshake check has
-    already passed by then."""
     sign_in(client, "admin")
     router = sys.modules["sift.slices.live.router"]
     answer_truthfully = router.viewer_on
@@ -712,7 +633,6 @@ def test_a_session_locked_while_the_connection_is_open_is_let_go_on_the_next_bea
 
     monkeypatch.setattr(router, "viewer_on", locked_after_the_handshake)
 
-    # Something to hear on every beat, so a connection not let go answers instead of hanging.
     with pytest.raises(WebSocketDisconnect) as ended, client.websocket_connect(STREAM) as socket:
         for _ in range(5):
             bus_of(client).publish(EVERY_ADMIN, About.LIBRARY)
@@ -723,15 +643,11 @@ def test_a_session_locked_while_the_connection_is_open_is_let_go_on_the_next_bea
 
 
 class _OneBeatSocket:
-    """A connection that exists only long enough to be spoken to once."""
-
     def __init__(self, bus: ChangeBus, *, dies_on_close: BaseException | None = None) -> None:
         self.app = SimpleNamespace(
             state=SimpleNamespace(settings=SimpleNamespace(cors_origins=()), changes=bus)
         )
         self.headers = {"origin": "http://testserver", "host": "testserver"}
-        # A mark that cannot be current, so the first beat has something to send. Publishing first
-        # would reach no subscription: the route subscribes inside.
         self.query_params: dict[str, str] = {"since": "not where this account stands"}
         self._dies_on_close = dies_on_close
         self.accepted = False
@@ -758,7 +674,6 @@ async def _run_until_it_stops(socket: _OneBeatSocket, *, allowed: bool) -> None:
             viewer=Viewer(id="somebody", role=Role.ADMIN),
         )
 
-    # Through `sys.modules`: the package binds `router` to the APIRouter, not the module.
     module = sys.modules["sift.slices.live.router"]
     original = getattr(module, "viewer_on")  # noqa: B009
     setattr(module, "viewer_on", found)  # noqa: B010
@@ -769,7 +684,6 @@ async def _run_until_it_stops(socket: _OneBeatSocket, *, allowed: bool) -> None:
 
 
 async def test_a_connection_that_cannot_be_sent_to_is_let_go() -> None:
-    """A connection that cannot be sent to is let go and its subscription released."""
     bus = ChangeBus()
     socket = _OneBeatSocket(bus)
 
@@ -788,7 +702,6 @@ async def test_a_connection_that_cannot_be_sent_to_is_let_go() -> None:
 async def test_a_client_already_gone_when_it_is_closed_on_is_not_an_error(
     how: BaseException,
 ) -> None:
-    """A client gone before the route closes on it is not an error."""
     socket = _OneBeatSocket(ChangeBus(), dies_on_close=how)
 
     await _run_until_it_stops(socket, allowed=False)
@@ -797,8 +710,6 @@ async def test_a_client_already_gone_when_it_is_closed_on_is_not_an_error(
 
 
 class _ClosedTabSocket(_OneBeatSocket):
-    """A quiet connection whose browser has gone; only reading the disconnect ends it."""
-
     def __init__(self, bus: ChangeBus) -> None:
         super().__init__(bus)
         self.query_params = {}
@@ -806,14 +717,11 @@ class _ClosedTabSocket(_OneBeatSocket):
 
     async def receive(self) -> dict[str, object]:
         self.receives += 1
-        # Yields first, as a real one does, so a looping beat cannot spin inside its deadline.
         await asyncio.sleep(0)
         return {"type": "websocket.disconnect", "code": 1001}
 
 
 async def test_a_tab_closed_on_a_quiet_connection_gives_its_place_back() -> None:
-    """A tab closed on a quiet connection gives its place back. The test client cancels the task on
-    exit; a real server only learns from reading the disconnect."""
     bus = ChangeBus()
     socket = _ClosedTabSocket(bus)
 
@@ -829,8 +737,6 @@ async def test_a_tab_closed_on_a_quiet_connection_gives_its_place_back() -> None
 
 
 class _SilentReader:
-    """A browser that is there and says nothing, which is every browser Sift has."""
-
     def __init__(self) -> None:
         self.receives = 0
 
@@ -841,8 +747,6 @@ class _SilentReader:
 
 
 class _TalkingReader:
-    """A browser that sends a frame, which no browser Sift has."""
-
     def __init__(self) -> None:
         self.receives = 0
 
@@ -853,7 +757,6 @@ class _TalkingReader:
 
 
 async def test_a_beat_with_nobody_saying_anything_waits_and_keeps_the_connection() -> None:
-    """The ordinary case: one beat's wait, and the loop goes round again."""
     quiet = _SilentReader()
 
     still_there = await _rest(cast("WebSocket", quiet), asyncio.Event())
@@ -863,8 +766,6 @@ async def test_a_beat_with_nobody_saying_anything_waits_and_keeps_the_connection
 
 
 async def test_a_client_that_sends_anything_at_all_is_finished() -> None:
-    """Any frame ends the connection: Sift's client sends none, and reading and dropping frames
-    would spin inside the timeout."""
     chatty = _TalkingReader()
 
     still_there = await _rest(cast("WebSocket", chatty), asyncio.Event())
@@ -873,11 +774,7 @@ async def test_a_client_that_sends_anything_at_all_is_finished() -> None:
     assert chatty.receives == 1, "it should have stopped on the first frame"
 
 
-# --- each user's own mark ---------------------------------------------------------------------
-
-
 def as_user(client: TestClient, role: str, name: str) -> str:
-    """A real user of this role with a real session, signed in on `client`. Returns the id."""
     db_path = client.app.state.database.path  # type: ignore[attr-defined]
     user_id, token, csrf = establish_session(
         db_path, role=role, username=name, password="Live-Test-Passw0rd!"
@@ -930,8 +827,6 @@ def test_an_admins_mark_moves_for_what_every_admin_is_told(client: TestClient) -
 
 
 def test_a_guest_back_after_others_acted_is_not_told_to_read_again(client: TestClient) -> None:
-    """The mark still finds a missed announcement: one to this guest is caught on return, and what
-    others were told while it was away is not."""
     other = as_user(client, "guest", "live-guest-b")
     guest = as_user(client, "guest", "live-guest-a")
     since = mark(client)

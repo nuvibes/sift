@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Synthetic recordings: the server's lines in the shapes the code writes them, fed to a window on
-a clock the test moves, and a browser half shaped as the client sends it."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ from sift.slices.diagnosis.capture import Window
 
 CID = "01HX00000000000000000000"
 
-#: The route templates these recordings' server declares.
 ROUTES = frozenset({"/api/assets", "/api/assets/{asset_id}", "/api/assets/{asset_id}/stream"})
 
 
@@ -54,7 +51,6 @@ class Scene:
         queued_ms: float = 0.0,
         status: int = 200,
     ) -> None:
-        """`main.time_every_request`'s line, written as the answer leaves; and the browser's."""
         self.line(
             at_ms + server_ms,
             {
@@ -91,7 +87,6 @@ class Scene:
         stage: str = "db.read",
         waited_ms: float = 0.0,
     ) -> None:
-        """`kernel.log.timing_hook`'s record for one statement, as `db_judged._judged` names it."""
         said: dict[str, Any] = {
             "event": "timing",
             "stage": stage,
@@ -114,7 +109,6 @@ class Scene:
         n: int | None = None,
         task: str | None = None,
     ) -> None:
-        """`Database.write` telling the sink, inside the context its own lines carry."""
         bound: dict[str, Any] = {}
         if n is not None:
             bound["correlation_id"] = cid(n)

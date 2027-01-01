@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The undo and select-all keys over a pick of folders inside a panel. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { Selection } from '$lib/components/common/selection.svelte';

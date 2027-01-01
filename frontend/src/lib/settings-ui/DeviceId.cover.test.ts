@@ -1,6 +1,3 @@
-/* The device id another Sift is shown: copying it, resetting it after a question, and what stands in
- * its place while there is none. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -42,7 +39,6 @@ async function draw(device: { device_id: string | null; locked: boolean }) {
 const more = () => host.querySelector<HTMLButtonElement>(`[aria-label="${COPY.more}"]`)!;
 const id = () => host.querySelector('.id')?.textContent;
 
-/** Choose the reset in the menu, as far as the question. */
 async function askToReset() {
 	pressWithMouse(more());
 	const item = await vi.waitFor(() => {

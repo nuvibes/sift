@@ -1,5 +1,3 @@
-/* Paging by whole ROWS, so every page is one size and the pager does not slide. */
-
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -23,7 +21,6 @@ function run(count: number, width: number, height: number, from = 0): Layable[] 
 	return Array.from({ length: count }, (_, index) => item(`i${from + index}`, width, height));
 }
 
-/* The application's own gap, so these assertions are about the grid Sift draws. */
 const GUTTER = GRID_GUTTER;
 
 describe('how many rows fit', () => {
@@ -34,7 +31,6 @@ describe('how many rows fit', () => {
 	});
 
 	test('a row that would be cut off is not counted', () => {
-		// One pixel short of four rows is three: half a row reads as "scroll for more".
 		expect(rowsThatFit(823, 200, GUTTER)).toBe(3);
 	});
 
@@ -47,7 +43,6 @@ describe('how many rows fit', () => {
 
 describe('snapping the row height', () => {
 	test('rows of the snapped height fill the space exactly, WHEN it snaps at all', () => {
-		/* Snapping adjusts, never overrules: the exact fill is asserted only where it moved. */
 		let snapped = 0;
 		for (const available of [640, 700, 800, 900, 1080, 1440]) {
 			for (const target of SIZE_STEPS) {
@@ -59,22 +54,16 @@ describe('snapping the row height', () => {
 				expect(Math.abs(available - used)).toBeLessThanOrEqual(rows);
 			}
 		}
-		// The positive control: a snap that never fired would satisfy every assertion above.
 		expect(snapped, 'nothing snapped at all, so nothing was checked').toBeGreaterThan(0);
 	});
 
 	test('it takes the nearer of the two row counts, not simply the one that fits', () => {
-		// Four rows of 194 is closer to 220 than three stretched to 261.
 		const height = snapRowHeight(220, 800, GUTTER);
 		expect(height).toBe(194);
 		expect(rowsThatFit(800, height, GUTTER)).toBe(4);
 	});
 
 	test('every notch on the ladder draws a DIFFERENT size, on every window worth using', () => {
-		/*
-		 * The top two notches must never draw identical tiles at any height: `SNAP_LIMIT` keeps
-		 * each in its own band.
-		 */
 		for (let available = 200; available <= 1400; available++) {
 			const heights = SIZE_STEPS.map((target) => snapRowHeight(target, available, GRID_GUTTER));
 			for (let i = 1; i < heights.length; i++) {
@@ -87,7 +76,6 @@ describe('snapping the row height', () => {
 	});
 
 	test('it never snaps below the size a thumbnail stops being recognisable at', () => {
-		// Not a wall of stamps.
 		expect(snapRowHeight(120, 200, GUTTER)).toBeGreaterThanOrEqual(80);
 	});
 
@@ -115,7 +103,6 @@ describe('filling a page with whole rows', () => {
 	});
 
 	test('the surplus is discarded, and `used` is what the next page starts after', () => {
-		// Everything fetched is not everything shown, or the rest would never be seen.
 		const items = run(40, 1600, 900);
 		const first = fillRows(items, { ...options, rows: 2 });
 		const rest = fillRows(items.slice(first.used), { ...options, rows: 2 });
@@ -141,7 +128,6 @@ describe('filling a page with whole rows', () => {
 	});
 
 	test('an exact fit with nothing left over is still full', () => {
-		// A page filled to the pixel by the last file is full.
 		const items = run(40, 1600, 900);
 		const three = fillRows(items, { ...options, rows: 3 });
 		const exact = fillRows(items.slice(0, three.used), { ...options, rows: 3 });
@@ -151,7 +137,6 @@ describe('filling a page with whole rows', () => {
 	});
 
 	test('mixed proportions change how many files a page holds, not how many rows', () => {
-		// Portrait clips pack more into a row; a page counted in files would vary in height.
 		const wide = fillRows(run(200, 1920, 1080), { ...options, rows: 4 });
 		const tall = fillRows(run(200, 1080, 1920), { ...options, rows: 4 });
 
@@ -161,7 +146,6 @@ describe('filling a page with whole rows', () => {
 	});
 
 	test('and the page height barely moves, though it is not identical to the pixel', () => {
-		/* Rows differ in height by a couple of percent, not by whole rows. */
 		const height = (filled: ReturnType<typeof fillRows>) =>
 			filled.rows.reduce((total, row) => total + row.height, 0) + GUTTER * (filled.rows.length - 1);
 
@@ -208,7 +192,6 @@ describe('how many files to ask for', () => {
 	});
 
 	test('a nonsense average does not produce a nonsense request', () => {
-		// A library mid-import can hand this something extreme.
 		const geometry = { containerWidth: 1600, rowHeight: 200 };
 		expect(itemsToFill(4, { ...geometry, averageAspect: 0 })).toBeLessThan(1000);
 		expect(itemsToFill(4, { ...geometry, averageAspect: 0.001 })).toBeLessThan(1000);

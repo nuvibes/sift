@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The hover clip: what plays while a pointer rests on a tile."""
 
 from __future__ import annotations
 
@@ -35,18 +34,10 @@ from sift.slices.media_jobs.shared import _asset_id, _made_for, _render, _size_o
 log = get_logger(__name__)
 
 
-#: Raised when a change to the ENCODER (its height, frame rate or quality in `tuning`) would make
-#: every stored preview the wrong thing; the chosen shape is in the recipe and looks after itself.
-#: Read from the kernel's declaration, which the lacking checks compare, and folded into `params`.
 PREVIEW_RECIPE_VERSION = RECIPE_VERSIONS[DerivativeKind.PREVIEW]
 
 
 def preview_recipe(shape: sampler.PreviewShape) -> dict[str, int]:
-    """What a preview was built from, as the derivative's own settings.
-
-    `derivatives` is unique on `(asset_id, kind, params)`, so previews built two ways are two rows
-    and two files and a stale one is something to ask for. Milliseconds, not the shape's name.
-    """
     return {
         "clip_ms": round(shape.total_seconds * 1000),
         "cut_ms": round(shape.segment_seconds * 1000),
@@ -62,19 +53,11 @@ async def preview(
     chosen_shape: ChosenShape | None = None,
     accelerator: Accelerator | None = None,
 ) -> None:
-    """The clip that plays while the cursor rests on a tile, built ahead of time and kept small.
-
-    A long file is a montage of moments spread across it; a file barely longer than the clip plays
-    from its beginning (`sampler.preview_segments` draws that line). A GIF previews as itself,
-    capped when it is very long: it is already a short silent loop.
-    """
     asset_id = _asset_id(context)
     store = context.content
     source = await resolve_decodable(store, asset_id, settings=settings)
 
     if not _made_for(DerivativeKind.PREVIEW, source.asset):
-        # A still does not move. There is nothing to preview, and an empty derivative row would be
-        # a promise of a file that is not there.
         return
 
     shape = sampler.preview_shape(
@@ -83,15 +66,11 @@ async def preview(
     pieces = _pieces_of(source.asset, shape)
     params = preview_recipe(shape)
 
-    # A fresh one where nothing was injected, with no memory between files. The shared one comes
-    # from the composition root, so a fault the player meets is one this stops paying for too.
     accel = accelerator if accelerator is not None else Accelerator(hardware)
     destination = store.derivative_path(
         asset_id, DerivativeKind.PREVIEW, extension="mp4", params=params
     )
 
-    # Which stream moves is asked only of a GIF-kind file: an animated AVIF or HEIF carries its
-    # still cover as a stream ahead of its frames, while a video's cover art sits after its picture.
     stream = (
         await _moving_stream(source.path, settings=settings)
         if source.asset.media_type == _GIF
@@ -127,11 +106,6 @@ async def preview(
 
 
 def _pieces_of(asset: Asset, shape: sampler.PreviewShape) -> tuple[sampler.Piece, ...]:
-    """The moments a file's hover clip is cut from, starting where its still was cut.
-
-    Across the PICTURE, not across the file: a montage spread over a file whose sound outlasts its
-    picture would put its last pieces where there is nothing to cut. See `sampler.picture_span`.
-    """
     span = sampler.picture_span(asset.duration_ms, asset.video_duration_ms)
     return from_the_still(sampler.preview_segments(span, shape), asset.still_at_ms or 0, span)
 
@@ -139,12 +113,6 @@ def _pieces_of(asset: Asset, shape: sampler.PreviewShape) -> tuple[sampler.Piece
 def from_the_still(
     pieces: Sequence[sampler.Piece], still_ms: int, span_ms: int
 ) -> tuple[sampler.Piece, ...]:
-    """The hover clip's pieces, the first moved to where the tile's still was cut.
-
-    A clip REPLACES the still in the same rectangle the moment a pointer lands, so a clip that
-    starts anywhere else makes the tile jump. A single piece is moved no further than still fits
-    inside the picture; a montage keeps its other pieces in order, less any the moved one overlaps.
-    """
     if still_ms <= 0 or not pieces:
         return tuple(pieces)
     first = pieces[0]
@@ -163,14 +131,7 @@ def from_the_still(
 async def _forget_older_previews(
     store: ContentStore, asset_id: str, params: Mapping[str, int]
 ) -> None:
-    """Remove this file's previous hover clips, now that its replacement is recorded.
-
-    **After the new row, never before**: until the replacement exists the old clip is the one every
-    tile is playing. A file that will not unlink is left: its row is gone, and the leftover sweep
-    finds a file nothing points at.
-    """
     for relative in await store.forget_superseded_previews(asset_id, params):
-        # Through the store, which resolves the path and refuses one that lands outside the cache.
         path = await store.derivative_at(relative)
         if path is None:
             continue
@@ -178,11 +139,8 @@ async def _forget_older_previews(
             await asyncio.to_thread(path.unlink)
 
 
-#: How much shorter than asked a preview may come out before it is worth saying so. Not zero: the
-#: last frame of a piece can land a fortieth of a second either side of its boundary.
 _PREVIEW_SHORTFALL = 0.9
 
-#: The movie header, whose duration is the clip's running time.
 _MVHD = b"mvhd"
 
 
@@ -196,12 +154,6 @@ async def _check_preview(
     settings: Settings,
     known_ms: int | None = None,
 ) -> None:
-    """Say so when the clip is not what was asked for. Never refuses one: a short clip still plays.
-
-    A container that declares more running time than it holds gives a short clip and an exit of 0.
-    A shortfall is measured against what the SOURCE's picture could supply: `known_ms`, the read's,
-    or a probe run only on a clip that came out short.
-    """
     asked_ms = sum(piece.length_ms for piece in pieces)
     seconds_of_clip = max(asked_ms, 1) / 1000
     ceiling = tuning.PREVIEW_MAX_BYTES_PER_SECOND * seconds_of_clip + tuning.PREVIEW_OVERHEAD_BYTES
@@ -231,20 +183,10 @@ async def _check_preview(
 
 
 def _cuttable_ms(pieces: Sequence[sampler.Piece], available_ms: int) -> int:
-    """How much of these moments a file holding this much picture could actually supply.
-
-    Per piece, because a montage whose picture stops early loses its LATER pieces whole while a
-    single piece simply runs out; clamping each to what is left where it starts covers both.
-    """
     return sum(max(0, min(piece.length_ms, available_ms - piece.start_ms)) for piece in pieces)
 
 
 def _clip_length_ms(destination: Path) -> int | None:
-    """How long the clip runs, from its movie header (`mvhd`), or None if that cannot be read.
-
-    Read from the index rather than by a tool: Sift wrote the clip. None rather than a raise: a
-    question about a preview must not be able to fail the preview.
-    """
     try:
         held = mp4.index_box(destination, destination.stat().st_size)
         header = None if held is None else mp4.find(held[0], held[1].body, held[1].end, _MVHD)
@@ -261,8 +203,6 @@ def _clip_length_ms(destination: Path) -> int | None:
 
 
 async def _picture_length_ms(source: Path, *, settings: Settings) -> int | None:
-    """How much PICTURE the source holds (see `Probed.video_duration_ms`), or None if that cannot
-    be read, for the reason `_clip_length_ms` gives."""
     try:
         payload = await ffmpeg.run_json(ffmpeg.probe_args(source, settings=settings), reads=source)
     except (ffmpeg.FFmpegError, ValueError, OSError):
@@ -271,8 +211,6 @@ async def _picture_length_ms(source: Path, *, settings: Settings) -> int | None:
 
 
 async def _moving_stream(source: Path, *, settings: Settings) -> int:
-    """Which of the source's video streams is the one that moves (see `Probed.picture_stream`).
-    Zero when that cannot be read, for the reason `_clip_length_ms` gives."""
     try:
         payload = await ffmpeg.run_json(ffmpeg.probe_args(source, settings=settings), reads=source)
     except (ffmpeg.FFmpegError, ValueError, OSError):
@@ -290,13 +228,6 @@ async def _encode_preview(
     settings: Settings,
     frame: tuple[int | None, int | None] | None = None,
 ) -> None:
-    """Encode the clip on the graphics card, and fall back to the processor if that does not work.
-
-    A card the report names can still fail, so a failed hardware path is a processor preview, never
-    none. The retry drops the hardware DECODER as well (a driver that will not encode will not
-    decode); that rule is `Accelerator.run`'s, shared with the player, as is sending a `frame` too
-    small for the card to the processor first.
-    """
 
     square = await square_pixels(source, settings=settings)
 
@@ -327,13 +258,6 @@ async def rebuild_previews(
     hardware: HardwareReport,
     chosen_shape: ChosenShape | None = None,
 ) -> None:
-    """Queue a fresh hover clip for every file whose one was built to a different recipe.
-
-    Nothing else revisits a built clip (a rescan skips an unchanged file), so without this pass a
-    new shape would reach only the files imported afterwards. One job per file, so the queue paces
-    and caps the encodes; `dedupe` makes running it twice harmless. A file with no clip at all is
-    not its business: a still, a video whose job has not run, or one previews are off for.
-    """
     shape = sampler.preview_shape(
         await chosen_shape() if chosen_shape is not None else sampler.DEFAULT_PREVIEW_SHAPE
     )

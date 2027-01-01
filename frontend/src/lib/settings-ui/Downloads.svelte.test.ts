@@ -7,10 +7,7 @@ import DrilldownPage from './DrilldownPage.svelte';
 import { drilldown } from './drilldown.svelte';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered on purpose: the naming preview, which this file does not draw. */
 noServerAt('/api/site-options/preview');
-
-/* Settings, Downloads: what is set ONCE about downloading. */
 
 const fetchSettings = vi.fn<() => Promise<SettingSection[]>>();
 
@@ -50,7 +47,6 @@ const DECLARED = [
 	row('download.retries', 'Retries per download', 3),
 	row('download.backoff_seconds', 'Wait after a rate limit', 60),
 	row('download.paused', 'Pause downloads', false),
-	// Registered later and named nowhere in the pane: it must still land on a screen.
 	row('download.someday', 'A setting nobody placed', false)
 ];
 
@@ -104,7 +100,6 @@ it('keeps the expert knobs one row away, on the More settings page', async () =>
 	for (const label of ['Downloads together', 'Wait between requests', 'Retries per download']) {
 		expect(words(host)).not.toContain(label);
 	}
-	// And never the pause, which is the queue's own control on the Downloads screen.
 	expect(words(host)).not.toContain('Pause downloads');
 
 	const more = [...host.querySelectorAll('button')].find((one) => words(one) === 'Edit');
@@ -140,7 +135,6 @@ it('opens the More settings page for a deep link to one of its rows', async () =
 	await draw();
 	expect(drilldown.reveal('download.retries')).toBe(true);
 	expect(drilldown.title).toBe('More settings');
-	// Including one nothing here names, which is claimed with the rest.
 	drilldown.close();
 	expect(drilldown.reveal('download.someday')).toBe(true);
 });

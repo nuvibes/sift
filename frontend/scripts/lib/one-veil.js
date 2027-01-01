@@ -1,19 +1,3 @@
-// What `check_one_veil.js` refuses, as a function of one file's code (comments already taken out)
-// and where the file is, so the unit suite can hand it lines and watch it refuse them.
-//
-// Three layers dim or stand in for what is behind them, and each is drawn in ONE place:
-//
-//   - the veil, the dimmed sheet behind a dialog or a panel: the `.veil` rule in `app.css`, worn
-//     by `Modal` and `Veil` only, on a layer only `Veil` names;
-//   - the drop offer, the light veil while something is held over the window: `DropOffer`;
-//   - the withheld face of a Hidden thing: `Withheld`, which is a face and not a layer.
-//
-// A component that writes the class `veil`, reads a veil's ground or layer, or blurs what is behind
-// it at the veil's strength is drawing one of these by hand. The class alone is enough to go
-// wrong: a card face named `veil` picks up the dialog's layer from `app.css` and rises over the
-// settings panel.
-
-/** Which files may say what, as paths from `src`. */
 const OWNERS = {
 	veilClass: ['lib/components/common/Modal.svelte', 'lib/components/common/Veil.svelte'],
 	veilLayer: ['lib/components/common/Veil.svelte'],
@@ -54,10 +38,7 @@ const RULES = [
 	}
 ];
 
-/**
- * Every hand-drawn veil in one file.
- *
- * @param {string} code the file with its comments taken out
+/** @param {string} code the file with its comments taken out
  * @param {string} where its path from `src`
  * @returns {{ line: number, what: string }[]}
  */

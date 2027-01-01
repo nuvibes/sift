@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Faces another feature named, made to teach, and groups it proposes, told to one viewer.
-
-A folder answer names a group inside its own transaction and cannot decode a picture there, so the
-rest of a confirmation arrives afterwards through `FaceService.teach`: references, the remembered
-decision, the People on the files. These are the real service and a real scanned face, because
-what is being proved is that the one path by which a face becomes a reference is the path taken.
-
-The proposal half is the review list's sentence ("41 of the 47 files in this group are in the
-folder"), counted as the viewer may see it, and absent when the person or the folder is not one
-they may be told about.
-"""
 
 from __future__ import annotations
 
@@ -109,12 +98,8 @@ async def test_a_face_a_folder_answer_named_teaches_and_an_undo_takes_it_back(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """Named inside the answer's transaction, then taught: the face becomes a reference, the
-    decision is remembered against its description so a rescan puts the name back, and the file
-    carries the person. An undo that put the face back to unnamed takes all three away."""
     clip = await _file_in(content_store, library_store, library, settings, "Her/one.mp4")
     track_id = await _one_face(service, store, detector, recognizer, clip.asset.id)
-    # What `name_group_recording` does inside the folder answer's transaction.
     await store.attribute(track_id, person, confidence=1.0, attribution=Attribution.CONFIRMED)
 
     assert await service.teach([track_id], person) == 1
@@ -123,7 +108,6 @@ async def test_a_face_a_folder_answer_named_teaches_and_an_undo_takes_it_back(
     assert await _remembered(temp_db, person) == 1
     assert await _people_of(temp_db, clip.asset.id) == {person}
 
-    # The undo's own transaction puts the face back first, then asks for the rest.
     await store.attribute(track_id, None, confidence=None, attribution=None)
     assert await service.unteach([track_id], person) == 1
 
@@ -144,8 +128,6 @@ async def test_only_a_face_still_carrying_the_person_is_taught_or_untaught(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """A face somebody renamed, or an undo reached first, is not this decision's to teach from,
-    and a face named AGAIN since keeps what that later naming filed."""
     clip = await _file_in(content_store, library_store, library, settings, "Her/one.mp4")
     track_id = await _one_face(service, store, detector, recognizer, clip.asset.id)
     somebody_else = await make_person(temp_db, "Talia Brandt")
@@ -173,8 +155,6 @@ async def test_taking_back_a_face_that_was_never_taught_takes_nothing(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """The count is of faces that lost something: one with no remembered decision and no picture
-    filed from it counts none."""
     clip = await _file_in(content_store, library_store, library, settings, "Her/one.mp4")
     track_id = await _one_face(service, store, detector, recognizer, clip.asset.id)
 
@@ -194,9 +174,6 @@ async def test_a_proposal_is_told_as_the_viewer_may_see_it(
     recognizer: FakeRecognizer,
     person: str,
 ) -> None:
-    """Counted when the list is read, over the files this viewer may see: the group's files in the
-    folder, and every file the group is in. A person the viewer may not be told about takes the
-    whole proposal with them: a sentence naming her is a statement that she exists."""
     inside = await _file_in(content_store, library_store, library, settings, "Her/one.mp4")
     outside = await _file_in(content_store, library_store, library, settings, "Other/two.mp4")
     first = await _one_face(service, store, detector, recognizer, inside.asset.id)
@@ -234,10 +211,6 @@ async def test_an_undo_after_a_rescan_takes_back_the_face_the_rescan_found(
     person: str,
     preferences: FakePreferences,
 ) -> None:
-    """A folder's Yes, then a rescan of one of its files, then Undo. The rescan finds the face again
-    under a new id and puts its remembered name back on it; an Undo naming only the old id would
-    leave that face named and its picture filed, and the re-match it asks for could then name many
-    more faces from that one picture. The face found again is the one taken back."""
     clip = await _file_in(content_store, library_store, library, settings, "Her/one.mp4")
     track_id = await _one_face(service, store, detector, recognizer, clip.asset.id)
     await store.attribute(track_id, person, confidence=1.0, attribution=Attribution.CONFIRMED)

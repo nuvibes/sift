@@ -1,7 +1,3 @@
-/*
- * A phone's wall, whose pages are one scroll: what is on screen is every file in order, and nothing
- * on screen moves when a page is joined, let go or read again.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -15,7 +11,6 @@ const server = vi.hoisted(() => ({
 	ids: [] as string[],
 	failing: false,
 	asked: [] as Record<string, unknown>[],
-	/* Queries kept waiting, and what lets them be answered. */
 	holds: null as ((query: Record<string, unknown>) => boolean) | null,
 	until: Promise.resolve()
 }));
@@ -68,7 +63,6 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
-/* The screen: 400 by 640, the wall under a header 100 tall. jsdom lays nothing out. */
 const HEADER = 100;
 let TALL = 640;
 const scrolled = new WeakMap<Element, number>();
@@ -90,7 +84,6 @@ beforeEach(() => {
 	define('offsetTop', function (this: HTMLElement) {
 		return this.classList.contains('wall') ? HEADER : 0;
 	});
-	/* Held to what there is to scroll, and its event a moment later, as a browser does. */
 	Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
 		configurable: true,
 		get(this: HTMLElement) {
@@ -167,7 +160,6 @@ async function leave() {
 	return kept;
 }
 
-/** Every tile on screen and how far down it stands. */
 function onScreen(): Map<string, number> {
 	const found = new Map<string, number>();
 	for (const tile of host.querySelectorAll<HTMLElement>('.placed')) {
@@ -179,7 +171,6 @@ function onScreen(): Map<string, number> {
 	return found;
 }
 
-/** The screen holds files in order with no gap, edge to edge below the header. */
 function whole() {
 	const tiles = [...onScreen()];
 	const numbers = tiles.map(([id]) => server.ids.indexOf(id));
@@ -191,7 +182,6 @@ function whole() {
 	return numbers[0];
 }
 
-/** Scroll by this much, and hold every file on screen to having moved by that and no more. */
 async function scrollBy(by: number) {
 	const box = scroller();
 	const was = box.scrollTop;
@@ -298,7 +288,6 @@ describe('a place in the wall', () => {
 		await settle();
 	}
 
-	/** Keep these queries waiting until the answer is let go. */
 	function hold(which: (query: Record<string, unknown>) => boolean): () => Promise<void> {
 		let release = () => {};
 		server.until = new Promise((done) => (release = done));
@@ -458,7 +447,6 @@ describe('a place in the wall', () => {
 });
 
 describe('a phone on its side', () => {
-	/* The words of the press, without the glyph it ends in. */
 	const said = () =>
 		host
 			.querySelector('.pager .where')

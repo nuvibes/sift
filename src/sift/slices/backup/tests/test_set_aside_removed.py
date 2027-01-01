@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A repair's set-aside database goes once two backups taken after it are kept, never sooner."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ async def test_the_set_aside_copy_goes_after_the_second_backup_taken_after_it(
     beside = prepared_db.path.parent
     now = fake_clock.now()
     repaired = _set_aside(beside, set_aside_name(now - 60))
-    # Written before it carried its offset: the machine's local time.
     legacy = datetime.fromtimestamp(now - 120).strftime("%Y-%m-%d-%H%M%S")
     older = _set_aside(beside, f"damaged-{legacy}")
     later = _set_aside(beside, set_aside_name(now + DAY + 60))
@@ -54,7 +52,6 @@ async def test_a_folder_that_cannot_be_read_after_the_backup_is_saved_ends_the_r
     fake_clock: FakeClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The backup is on disk by then: the tidy of old set-asides waits for the next run."""
     from sift.slices.backup import service
 
     repaired = _set_aside(prepared_db.path.parent, set_aside_name(fake_clock.now() - 60))

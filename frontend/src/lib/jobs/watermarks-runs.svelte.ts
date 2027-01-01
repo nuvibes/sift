@@ -1,5 +1,3 @@
-/* The model download, followed from outside any one screen. */
-
 import { ModelFetchWatch } from '$lib/jobs/model-fetch';
 import { FETCHING_MODELS, watermarkStatus } from '$lib/library/watermarks.svelte';
 

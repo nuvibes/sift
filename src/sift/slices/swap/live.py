@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A live session, either side: the watchdog, the stream ladder, and the connection both sides
-keep.
-
-## Cut off, and joined again
-
-A tunnel can drop under a swap: the host's hosting lost at a renewal, the guest's streams failing
-past `REDIAL_LIMIT`, or ten seconds of silence either way. None of those is anybody's End, so the
-session is not ended: it is CUT OFF. The row says so beside its step (`cut_off_at`), the
-connections go, and the task stays, waiting. The host keeps its listener, hosts again on the same
-tunnel as soon as the tunnel lets it (the token is remade if the port moved), and takes the same
-guest's hello again; the guest dials again every `RETRY_SECONDS`, and a Join with the same token
-dials immediately. Joined again, each side carries on from its step, resending what the other may not
-have heard (the offer, the answer), and a file part-way through resumes from the chunks the guest
-already verified. The wait is bounded by the token's own life: a session still cut off when the
-token runs out ends as `lost`. A person's End is never a cut: it ends the session on both sides.
-"""
 
 from __future__ import annotations
 
@@ -77,8 +61,6 @@ log = get_logger(__name__)
 
 
 class Watchdog:
-    """Silence from the other side, measured. `heard` on every frame; `silent` past the limit."""
-
     def __init__(
         self,
         seconds: float = WATCHDOG_SECONDS,
@@ -89,21 +71,16 @@ class Watchdog:
         self.busy_most = busy_most
         self._clock = clock
         self._last = clock()
-        #: The last frame that was more than a ping (`idle`).
         self._moved = self._last
-        #: The last time a side said it was landing what it received (`busy`), since `_moved`.
         self._busy: float | None = None
 
     def heard(self) -> None:
         self._last = self._moved = self._clock()
 
     def pinged(self) -> None:
-        """A ping: the other side is there, and has done nothing."""
         self._last = self._clock()
 
     def busy(self) -> None:
-        """A side is landing what it received: at work, up to `busy_most` past the last frame
-        that moved something. Says nothing of silence: the frame that carried it was a ping."""
         self._busy = self._clock()
 
     def idle(self, seconds: float) -> bool:
@@ -118,37 +95,13 @@ class Watchdog:
 
 @dataclass
 class Ladder:
-    """How many streams a transfer uses: eight, then one more each window while the TREND holds,
-    to thirty-two. The climb ends when more streams add nothing, and starts again when the line
-    gives more.
-
-    A tunnel's upload is bound per stream (a send window across the tunnel's round trip), so the
-    total grows with the count until the line or the tunnel is the limit, and a count past that
-    point adds nothing. A window's rate wobbles by half from one to the next on the same count, and
-    a session of mixed file sizes dips for a window whenever the host is between files, so no one
-    window is a verdict. Judged window by window, a climb that ended at the first window under nine
-    tenths of the best would end at the first wobble, a few windows in, and stay there for the rest
-    of the swap.
-
-    So the trend is the middle rate of the last `TREND_WINDOWS` windows, which one dip cannot move.
-    A trend within `TREND_HOLDS` of the best adds a stream; a lower one holds the count and waits.
-    Each stream added without a rise of `TREND_RISES` over the best counts toward
-    `STREAMS_WITHOUT_A_RISE`, and reaching it ends the climb: that many more streams carried nothing
-    more. A trend `TREND_RESUMES` over the best after that starts the climb again, since the line
-    (or the files) changed under it.
-    """
-
     streams: int = STREAMS_START
     climbing: bool = True
-    #: The best trend seen, in bits a second; the next one is judged against it.
     best: float | None = None
-    #: The last windows' rates, newest last, at most `TREND_WINDOWS`.
     rates: list[float] = field(default_factory=list)
-    #: Streams added since the trend last rose.
     flat: int = 0
 
     def window(self, rate: float) -> int:
-        """The rate of the window just ended, in bits a second; the streams to use now."""
         self.rates = [*self.rates, rate][-TREND_WINDOWS:]
         trend = sorted(self.rates)[len(self.rates) // 2]
         if self.best is None:
@@ -180,8 +133,6 @@ def _int_list(value: object, *, below: int) -> list[int]:
 
 
 def _wanted_indexes(offer: Offer, diff: Diff) -> list[int]:
-    """The diff's wanted keys as indexes into the offer, in the diff's order, each once. A key the
-    offer never named is a lie, and the whole diff is refused for it."""
     by_key = {entry.key: n for n, entry in enumerate(offer.files)}
     out: list[int] = []
     seen: set[int] = set()
@@ -197,75 +148,43 @@ def _wanted_indexes(offer: Offer, diff: Diff) -> list[int]:
 
 @dataclass(eq=False)
 class _Outgoing:
-    """One file the host has opened for sending, shared by every stream carrying a share of it."""
-
     index: int
     ready: Prepared
     count: int
-    #: The chunks no stream holds and the guest has not confirmed: what the next share is cut from.
     pool: set[int]
-    #: The chunks the guest confirmed, by an acknowledgement or its `have`.
     landed: set[int] = field(default_factory=set)
-    #: The shares on a stream now. The stripped copy stays until the last of them is over.
     holders: int = 0
-    #: How often each chunk was asked for again, across every stream.
     retries: dict[int, int] = field(default_factory=dict)
-    #: Each piece's digest as it was read to be sent, for the check at the end (`pieces`).
     pieces: dict[int, bytes] = field(default_factory=dict)
 
 
 @dataclass(eq=False)
 class _Incoming:
-    """One file the guest is receiving, shared by every stream carrying a share of it."""
-
     path: Path
     size: int
-    #: The whole file's digest, or the sender's version of it where the whole is checked at the end.
     digest: str
     count: int
-    #: The chunks not yet written and verified.
     missing: set[int]
-    #: How often each chunk arrived bad, across every stream.
     attempts: dict[int, int] = field(default_factory=dict)
-    #: A stream has taken the whole file's check: every other one says its share is done.
     checking: bool = False
-    #: The file failed: a stream still carrying a share of it turns it down.
     dropped: bool = False
-    #: The sender checks the whole after the last piece (`pieces`).
     once: bool = False
-    #: How many chunks the manifest holds as written down, and when (`owner.clock`) it was.
     recorded: int = 0
     recorded_at: float = 0.0
-    #: One record of the file at a time, so an older list never lands after a newer one.
     recording: asyncio.Lock = field(default_factory=asyncio.Lock)
-    #: One chunk written at a time, each only while it is still missing: a late chunk from a
-    #: stream that lost the race never writes into a file already checked, or recreates one
-    #: already landed and gone.
     writing: asyncio.Lock = field(default_factory=asyncio.Lock)
-    #: The record running beside the streams, waited out before a share's last word, and how many
-    #: chunks it was spawned to write down (so the next is not spawned for the same ones).
     record: asyncio.Task[Any] | None = None
     pending: int = 0
 
     def is_dropped(self) -> bool:
-        """Read afresh after every wait: another stream can drop the file meanwhile."""
         return self.dropped
 
 
-#: The live steps in the order a session passes through them: a row is only ever moved on.
 _STEP_ORDER = {"waiting": 0, "connected": 1, "offered": 2, "transferring": 3}
 
 
 class _Figures:
-    """One direction's files and figures: the offer, what was wanted, what has moved, its pace.
-
-    A session holds the figures of the direction from the host to the guest itself. A swap that
-    sends and receives holds the other direction's on `other_way` (see "Both ways"), and `back`
-    says which of the row's columns a direction writes (`schema.py`)."""
-
-    #: The direction from the guest to the host: the row's `back_` columns.
     back = False
-    #: The session this direction belongs to.
     live: _Live
 
     def _start_figures(self) -> None:
@@ -276,20 +195,12 @@ class _Figures:
         self.unsaved_bytes = 0
         self.window_bytes = 0
         self.rate_bps: int | None = None
-        #: What the estimate reads: the mean rate of the last `PACE_WINDOWS` windows, kept through
-        #: a minute that moved nothing, so a session that had a pace never goes back to having
-        #: none. A window that moves nothing comes near every swap's end (the last files checked
-        #: and landed while nothing is in flight), and a pace read from that one window would say
-        #: "Not enough to say yet" over the last of the swap.
         self.pace_bps: int | None = None
         self._recent: deque[int] = deque(maxlen=PACE_WINDOWS)
-        #: The last write of the bytes moved, while it may still be under way (see `flush`).
         self._writing: asyncio.Future[Any] | None = None
         self.done_files: set[int] = set()
         self.failed_files: set[int] = set()
-        #: Whether this direction's files are moving: what the Activity row's estimate waits for.
         self.transferring = False
-        #: When this direction's first and latest bytes moved (`owner.now`), or None before any.
         self.first_moved_at: int | None = None
         self.last_moved_at: int | None = None
 
@@ -308,7 +219,6 @@ class _Figures:
         self.window_bytes += count
 
     def roll(self, seconds: float) -> None:
-        """The window just ended: its rate, and the pace the estimate reads."""
         moved, self.window_bytes = self.window_bytes, 0
         self.rate_bps = int(moved * 8 / seconds)
         self._recent.append(self.rate_bps)
@@ -317,12 +227,6 @@ class _Figures:
             self.pace_bps = pace
 
     async def flush(self) -> None:
-        """Write the bytes moved since the last window, so the row is exact at the end.
-
-        The write is a task of its own, shielded: the end stops the window's loop wherever it is,
-        and a write stopped part-way loses a whole window's bytes from the row (a guest's row
-        reading two thirds of a file it landed whole). `end` waits for it before its own last
-        flush, so the bytes are written once."""
         if self.unsaved_bytes:
             moved, self.unsaved_bytes = self.unsaved_bytes, 0
             write = asyncio.ensure_future(
@@ -333,8 +237,6 @@ class _Figures:
 
 
 class _Live(AddedFacts, _Figures):
-    """What one session holds in memory while it runs. Never written anywhere as it is."""
-
     role = ""
 
     def __init__(self, owner: SwapSessions, session_id: str, secret: bytes) -> None:
@@ -344,9 +246,7 @@ class _Live(AddedFacts, _Figures):
         self.owner = owner
         self.id = session_id
         self.short_id = session_id[-8:]
-        #: `owner.clock` at the cut: the two waits after a cut count from it.
         self.cut_clock = 0.0
-        #: The row's `started_at`: the ceiling on its rejoin window counts from it.
         self.started_at = owner.now()
         self.secret = secret
         self.job_id: str | None = None
@@ -357,15 +257,11 @@ class _Live(AddedFacts, _Figures):
         self.peer: str | None = None
         self.control: Conn | None = None
         self.ended = asyncio.Event()
-        #: Set once the end is written down: the row, the log line, the listener gone. The task
-        #: returns only after this, so a settled task never sits beside a row that is still live.
         self.finished = asyncio.Event()
         self.reason: str | None = None
         self.watchdog = Watchdog(owner.watchdog_seconds, owner.clock)
         self.armed = False
-        #: The other direction of a swap that sends and receives, or None for a swap one way.
         self.other_way: _BackSending | _BackReceiving | None = None
-        #: The furthest step the row has been moved to (`advance`).
         self.step = "waiting"
         self._measuring = False
         self.tasks: set[asyncio.Task[Any]] = set()
@@ -373,27 +269,17 @@ class _Live(AddedFacts, _Figures):
         self._ending = asyncio.Lock()
         self.words = LastWords(self)
         self.connected: asyncio.Future[None] = loop.create_future()
-        #: This side's They match, and the other side's, said on the control (`{"matched": 1}`).
-        #: They don't match ends the session there and then.
         self.code_matched: asyncio.Future[None] = loop.create_future()
         self.peer_matched: asyncio.Future[None] = loop.create_future()
-        #: The key every connection after the joining one is locked with (`handshake.py`).
         self.session_key: bytes | None = None
-        #: When a tunnel cut the session off, or None while it is not (see "Cut off").
         self.cut_at: int | None = None
-        #: Set whenever the session is joined again, for a send waiting out a cut.
         self.resumed = asyncio.Event()
         self._ping: asyncio.Task[Any] | None = None
         self._waiting_out = False
-        #: When the first file moved, how often a tunnel cut the session off, and, on a guest
-        #: cut off, when it dials again on its own: for the screen and the receipt.
         self.moving_since: int | None = None
         self.cut_offs = 0
         self.retry_at: int | None = None
-        #: Each cut joined again, from its start to the join (`owner.now`).
         self.cut_spans: list[tuple[int, int]] = []
-
-    # --- plumbing ------------------------------------------------------------------------------
 
     def spawn(self, work: Awaitable[Any], name: str) -> asyncio.Task[Any]:
         task: asyncio.Task[Any] = asyncio.ensure_future(work)
@@ -403,7 +289,6 @@ class _Live(AddedFacts, _Figures):
         return task
 
     async def until(self, future: asyncio.Future[Any]) -> bool:
-        """Wait for `future` or the end, whichever is first. Whether it was the future."""
         ender = asyncio.ensure_future(self.ended.wait())
         try:
             await asyncio.wait({future, ender}, return_when=asyncio.FIRST_COMPLETED)
@@ -423,12 +308,10 @@ class _Live(AddedFacts, _Figures):
 
     @property
     def expires(self) -> int:
-        """When the token runs out."""
-        raise NotImplementedError  # pragma: no cover (each side has its own)
+        raise NotImplementedError  # pragma: no cover
 
     @property
     def waits_until(self) -> int:
-        """When this session, cut off, stops waiting to be joined again (`rejoin_until`)."""
         if self.cut_at is None:
             return self.expires
         return rejoin_until(
@@ -439,46 +322,36 @@ class _Live(AddedFacts, _Figures):
         )
 
     def flows(self) -> list[_Figures]:
-        """Every direction this session carries: one, or two in a swap that sends and receives."""
         return [self] if self.other_way is None else [self, self.other_way]
 
     @property
     def moving(self) -> bool:
-        """Whether files are moving either way."""
         return any(flow.transferring for flow in self.flows())
 
     def sending_half(self) -> _Sending | None:
-        """The direction this side sends, if it sends."""
-        return None  # pragma: no cover (each side has its own)
+        return None  # pragma: no cover
 
     def receiving_half(self) -> _Receiving | None:
-        """The direction this side receives, if it receives."""
-        return None  # pragma: no cover (each side has its own)
+        return None  # pragma: no cover
 
     async def say(self, note: str) -> None:
-        """What the task's row on Activity says about where the session stands."""
         if self.context is not None:
             with contextlib.suppress(Exception):
                 await self.context.set_note(note)
 
     async def advance(self, step: str) -> None:
-        """Move the row on to `step`, and never back: in a swap that sends and receives each
-        direction reaches each step on its own, and the row says the furthest."""
         if _STEP_ORDER[step] <= _STEP_ORDER[self.step]:
             return
         self.step = step
         await self.owner.store.move(self.id, step)
 
     def start_measuring(self) -> None:
-        """The windows' loop, once, from the first direction whose files move."""
         if not self._measuring:
             self._measuring = True
             self.moving_since = self.owner.now()
             self.spawn(self.measure(), "measure")
 
     async def both_ways(self, sending: Awaitable[bool], receiving: Awaitable[bool]) -> bool:
-        """The two directions together. True once both are complete; a failure in either is the
-        session's, as it is in a swap one way."""
         tasks = [self.spawn(sending, "send"), self.spawn(receiving, "receive")]
         await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
         for task in tasks:
@@ -488,12 +361,7 @@ class _Live(AddedFacts, _Figures):
                     raise error
         return all(task.done() and not task.cancelled() and task.result() for task in tasks)
 
-    # --- cut off, and joined again ----------------------------------------------------------------
-
     async def cut(self, why: str, error: BaseException | None = None) -> None:
-        """A tunnel cut the session off. It is NOT ended: the step is kept, the connections go,
-        and the session waits for the same token to join again until the token runs out. `why`
-        is the path that cut it (`CUT_*`), and `error` what that path met, if anything."""
         if self.ended.is_set() or self.cut_at is not None:
             return
         self.cut_at = self.owner.now()
@@ -502,8 +370,7 @@ class _Live(AddedFacts, _Figures):
         self.armed = False
         self.resumed.clear()
         self.retry_at = self.cut_at if self.role == "guest" else None
-        # The ping goes with the connection it pings on: a write on a closed lock is no error, so
-        # it would go on every two seconds until the end, said only by asyncio's own warning.
+        # quirk: A write on a closed connection is no error in asyncio, only a warning in its log
         ping, self._ping = self._ping, None
         if ping is not None:
             ping.cancel()
@@ -512,9 +379,7 @@ class _Live(AddedFacts, _Figures):
             control.close()
         for conn in list(self.conns):
             conn.close()
-        # A read on a connection the tunnel took can wait out a TLS shutdown nobody answers: the
-        # streams are stopped rather than left holding a file until then. Joined again, new ones
-        # take up what they held, from the chunks already verified.
+        # quirk: A read in asyncio can wait out a TLS shutdown that the other side never answers
         mine = asyncio.current_task()
         for task in self.streaming():
             if task is not mine and not task.done():
@@ -534,15 +399,12 @@ class _Live(AddedFacts, _Figures):
             self.spawn(self.wait_out_the_token(), "expiry")
         await self.on_cut()
 
-    async def on_cut(self) -> None:
-        """What a side does to be reachable again: the host hosts, the guest dials."""
+    async def on_cut(self) -> None: ...
 
     def streaming(self) -> list[asyncio.Task[Any]]:
-        """The tasks carrying files, stopped by a cut."""
-        return []  # pragma: no cover (each side has its own)
+        return []  # pragma: no cover
 
     async def wait_out_the_token(self) -> None:
-        """A session still cut off when its wait runs out ends as lost: nobody can join it now."""
         while True:
             await asyncio.sleep(
                 max(0.0, min(self.owner.retry_seconds, self.waits_until - self.owner.now()))
@@ -553,9 +415,6 @@ class _Live(AddedFacts, _Figures):
                 return
 
     async def resume(self, control: Conn) -> None:
-        """The same session, joined again on a new control connection: armed, pinged, carrying on
-        from the step the row kept. The row first, so nothing reads the session as joined again
-        while its row still says cut off."""
         await self.owner.store.rejoined(self.id)
         if self.cut_at is not None:
             self.cut_spans.append((self.cut_at, self.owner.now()))
@@ -573,9 +432,6 @@ class _Live(AddedFacts, _Figures):
         log.info("swap.rejoined", swap=self.short_id, role=self.role)
 
     async def say_again(self, conn: Conn) -> None:
-        """Joined again: what the other side may never have heard, said once more. This side's
-        offer while no answer to it has come, this side's answer to theirs, and its done. The
-        other side takes the first of each it hears."""
         if self.code_matched.done():
             conn.open_up()
             await conn.send({"matched": 1})
@@ -596,7 +452,6 @@ class _Live(AddedFacts, _Figures):
             await conn.send({"bye": 1})
 
     async def send_control(self, message: Mapping[str, Any]) -> bool:
-        """Send on the control connection, waiting out a cut. False once the session has ended."""
         while not self.ended.is_set():
             control = self.control
             if control is None:
@@ -615,18 +470,13 @@ class _Live(AddedFacts, _Figures):
                     await self.cut(CUT_SEND_FAILED, error)
         return False
 
-    # --- the end -------------------------------------------------------------------------------
-
     async def end(self, reason: str, *, tell: bool = True) -> None:
-        """End the session once, whoever asks first. Tells the other side where it can, tears the
-        connections and the listener down, and writes the row."""
         if reason not in _STATE_OF:
             raise ValueError(f"{reason!r} is not a reason a session ends for")
         async with self._ending:
             if self.reason is not None:
                 return
             if self.words.finishing:
-                # Everything landed on both sides: nothing left can be ended or lost.
                 reason = REASON_DONE
             self.reason = reason
         control = self.control
@@ -650,13 +500,9 @@ class _Live(AddedFacts, _Figures):
         await self.write_the_end(reason)
 
     async def add_the_rest(self) -> None:
-        """What this side holds of the files it was receiving, kept or added, after the end."""
         receiving = self.receiving_half()
         if receiving is not None:
-            # What arrived of a file part-way through, for a later swap with the same device.
             await receiving.record_all()
-            # Every file received whole is added before the end is written (`land_the_rest`);
-            # whatever goes wrong there, the end goes on, and what was not added stays staged.
             try:
                 await receiving.land_the_rest()
             except Exception as error:
@@ -665,7 +511,6 @@ class _Live(AddedFacts, _Figures):
                 )
 
     async def write_the_end(self, reason: str) -> None:
-        """The figures, the receipt and the row, and the session gone from memory."""
         for flow in self.flows():
             if flow._writing is not None:
                 with contextlib.suppress(Exception):
@@ -673,12 +518,9 @@ class _Live(AddedFacts, _Figures):
             await flow.flush()
         sending = self.sending_half()
         if sending is not None and sending.answered:
-            # A count the end stopped on its way to the row, and files the last word named.
             await self.owner.store.set_sent_files(
                 self.id, len(sending.done_files), back=sending.back
             )
-        # The receipt before the row: a row read as ended always has its receipt beside it, so a
-        # screen that shows it once never has to look again.
         await self.keep_receipt()
         await self.owner.store.end(
             self.id, state=_STATE_OF[reason], reason=reason, now=self.owner.now()
@@ -712,8 +554,6 @@ class _Live(AddedFacts, _Figures):
         )
 
     async def keep_receipt(self) -> None:
-        """The receipt, written as the session ends. A failure costs the receipt's groups, never
-        the end: the row alone still reads as one."""
         try:
             await receipt.keep(
                 self.owner.store.database, self.id, receipt.body_of(self), self.owner.now()
@@ -735,7 +575,6 @@ class _Live(AddedFacts, _Figures):
         await self._stop()
 
     async def stop_carrying(self) -> None:
-        """Every stream and loop stopped, the control connection still read and pinged on."""
         await self._stop(self.words.listener, self._ping)
 
     async def _stop(self, *kept: asyncio.Task[Any] | None) -> None:
@@ -748,12 +587,7 @@ class _Live(AddedFacts, _Figures):
         if others:
             await asyncio.wait(others, timeout=5.0)
 
-    # --- the common loops ----------------------------------------------------------------------
-    # Each loop runs in a task of `tasks` and runs until the end cancels it (`teardown`); a loop that
-    # calls the end itself returns right after. So none of them checks for the end as it goes round.
-
     async def watch(self) -> None:
-        """Ten seconds of silence from the other side cuts the session off."""
         while True:
             await asyncio.sleep(min(0.5, self.watchdog.seconds / 4))
             if self.armed and self.watchdog.silent():
@@ -761,9 +595,7 @@ class _Live(AddedFacts, _Figures):
                 await self.cut(CUT_SILENT)
                 continue
             if self.landing_now():
-                # This side's own landing is work, under the same ceiling as the other's.
                 self.watchdog.busy()
-            # Cut off, nothing can move: that wait is the token's (`wait_out_the_token`).
             if self.cut_at is not None:
                 continue
             if self.waiting_on_them() and self.watchdog.idle(self.owner.idle_seconds):
@@ -772,13 +604,10 @@ class _Live(AddedFacts, _Figures):
                 return
 
     def landing_now(self) -> bool:
-        """Whether this side has every file it wanted and is still landing them."""
         receiving = self.receiving_half()
         return receiving is not None and receiving.all_resolved.done() and not receiving.said_done
 
     def waiting_on_them(self) -> bool:
-        """Whether what happens next is the other side's to do: this side's person has compared
-        the code and, where an offer came, answered it."""
         if not self.connected.done() or not self.code_matched.done():
             return False
         receiving = self.receiving_half()
@@ -791,9 +620,6 @@ class _Live(AddedFacts, _Figures):
                 await control.send(self.ping_frame())
 
     async def measure(self) -> None:
-        """Each window: the rates to the row, the progress to the task, and the guest's ladders.
-        A direction's window is read only while its files move, so a pace is never the mean of
-        windows from before it started."""
         while True:
             await asyncio.sleep(self.owner.rate_window)
             flows = self.flows()
@@ -811,11 +637,9 @@ class _Live(AddedFacts, _Figures):
                     )
             await self.on_window()
 
-    async def on_window(self) -> None:
-        """What a side does at the end of each window, beyond writing it down."""
+    async def on_window(self) -> None: ...
 
     async def listen(self, conn: Conn) -> None:
-        """The control connection's reader: every frame is heard; an end, a lie or a drop ends."""
         self.words.listener = asyncio.current_task()
         try:
             while True:
@@ -836,12 +660,8 @@ class _Live(AddedFacts, _Figures):
                 if not self.words.hear(frame):
                     await self.on_message(frame)
         except ProtocolError:
-            # A lie is not a tunnel dropping: the peer said what a Sift does not, and is not waited
-            # for. An end already under way keeps its own reason (`end` takes the first).
             await self.end(LOST, tell=False)
         except (asyncio.IncompleteReadError, ConnectionError, OSError, TimeoutError) as error:
-            # Only the connection the session is on now: one a cut or a rejoin has already put
-            # aside says nothing about the session when it closes.
             if not self.ended.is_set() and not self.closing_is_expected() and conn is self.control:
                 await self.cut(CUT_CONTROL_CLOSED, error)
 
@@ -853,10 +673,6 @@ class _Live(AddedFacts, _Figures):
         self.heard_added(frame.get("added"))
 
     async def on_message(self, frame: Mapping[str, Any]) -> None:
-        """A control message. The words mean the same whichever side sends them: `offer` is what
-        the sender offers, `diff` its answer to this side's offer, and `done` that everything it
-        wanted from this side has landed. A word for a direction this side does not have is
-        passed over, as an unknown word is."""
         sending, receiving = self.sending_half(), self.receiving_half()
         if frame.get("matched") == 1:
             self.settle(self.peer_matched, None)
@@ -867,14 +683,11 @@ class _Live(AddedFacts, _Figures):
             if sending is not None:
                 self.settle(sending.diff_in, frame["diff"])
         elif "done" in frame and sending is not None:
-            # Its count is the files it added; an older Sift says the same number as `received`.
             said = frame["done"] if isinstance(frame["done"], dict) else {}
             self.heard_added(said.get("added", said.get("received")))
             self.settle(sending.done_in, None)
 
     async def matched_here(self) -> None:
-        """This side's They match: its control takes messages of any length from now, and the
-        other side is told, through a cut if there is one."""
         if self.code_matched.done():
             return
         self.settle(self.code_matched, None)
@@ -883,8 +696,6 @@ class _Live(AddedFacts, _Figures):
         self.spawn(self.send_control({"matched": 1}), "matched")
 
     def closing_is_expected(self) -> bool:
-        """Whether the other side closing the control connection now is the end it said it was:
-        it said done, and this side has nothing left it waits for."""
         if self.words.bye_in.is_set():
             return True
         sending, receiving = self.sending_half(), self.receiving_half()
@@ -898,7 +709,7 @@ class _Live(AddedFacts, _Figures):
         self.peer = peer
         self.step = "connected"
         await self.owner.store.move(self.id, "connected", peer_device=peer)
-        if self.context is not None:  # pragma: no branch (attached before any hello is taken)
+        if self.context is not None:  # pragma: no branch
             with contextlib.suppress(Exception):
                 await self.context.set_note(f"Swap with device {peer}")
         self.watchdog.heard()
@@ -909,8 +720,6 @@ class _Live(AddedFacts, _Figures):
         self.settle(self.connected, None)
 
     async def _remember_when_matched(self, peer: str) -> None:
-        """The device is kept once both people have said the code matches, and never before:
-        a device met only by a token is not one this side knows (`store.remember_partner`)."""
         if not await self.until(self.code_matched) or not await self.until(self.peer_matched):
             return
         try:
@@ -918,7 +727,7 @@ class _Live(AddedFacts, _Figures):
         except Exception as error:
             log.warning("swap.partner_not_kept", swap=self.short_id, error=type(error).__name__)
 
-    async def drive(self) -> None:  # pragma: no cover (each side has its own)
+    async def drive(self) -> None:  # pragma: no cover
         raise NotImplementedError
 
 
@@ -930,5 +739,4 @@ def _looked_at(task: asyncio.Task[Any]) -> None:
         task.exception()
 
 
-#: Removing a staged file or a stripped copy: the slice's one remover, in `transfer.py`.
 _remove = transfer.remove

@@ -1,4 +1,3 @@
-/* What a press of Run now tells somebody: where to follow the run it started. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wordsOf, type ToastWords } from '$lib/components/common/toast-pieces';
 
@@ -44,7 +43,6 @@ describe('the toast after Run now', () => {
 		mocks.answer = answered(true);
 		await pressTask('duplicates', 'now');
 		expect(mocks.shown.map(wordsOf)).toEqual(['Started. You can follow it in Activity.']);
-		// Activity is the way to it, not a word.
 		expect(mocks.shown[0]).toContainEqual(
 			expect.objectContaining({ href: '/settings/tasks?show=now' })
 		);
@@ -132,7 +130,6 @@ describe('the toast after Run during quiet hours', () => {
 	});
 
 	it('says the range is on now when the server says the run does not wait, whatever this clock reads', async () => {
-		// A start a minute ahead of this browser's clock is two clocks apart, not a run that waits.
 		mocks.answer = {
 			...answered(true),
 			starts_at: Math.floor(Date.now() / 1000) + 60,
@@ -153,7 +150,6 @@ describe('what a When is called', () => {
 		expect(whenLabel('quiet', 'During quiet hours', quiet)).toBe(
 			'During quiet hours (11 PM to 7 AM)'
 		);
-		// Minutes that are not nought are kept.
 		expect(whenLabel('quiet', 'During quiet hours', { starts: '22:30', ends: '06:00' })).toBe(
 			'During quiet hours (10:30 PM to 6 AM)'
 		);

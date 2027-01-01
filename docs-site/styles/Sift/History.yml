@@ -1,5 +1,3 @@
-# No dates and no histories in the docs: a page says what Sift does, never what it did or when it
-# changed. The changelog holds what changed.
 extends: existence
 message: "'%s' tells a history or a date. Say what Sift does; the changelog says what changed."
 level: error

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files filed for somebody while their faces say otherwise, and the two answers over a run of
-them: the name taken off, or kept by the person's word. Nothing is decided without a press."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ from sift.slices.faces.service_disagreements import DisagreementsMixin
 from sift.slices.faces.store import FiledOff
 from sift.slices.faces.store_showing_others import ShowingOthers
 
-#: On a receipt whose rows stayed on their files as a person's word (`keep_showing_others`).
 KEPT_BY_WORD = "kept-by-word"
 
 
@@ -29,9 +26,6 @@ def _files(count: int) -> str:
 
 
 class _Answered:
-    """One answer's receipt, written in the write of its first page and extended in each after,
-    so a stop between two pages leaves every file it reached on a receipt with its way back."""
-
     def __init__(
         self, recorder: Recorder | None, viewer: Viewer, person_id: str, name: str, *, kept: bool
     ) -> None:
@@ -81,7 +75,6 @@ class _Answered:
             connection, self.id, title=title, payload=payload, subjects=subjects
         ):
             return
-        # Rung on the receipt's own commit, so a re-read tab finds it.
         announce(EVERY_ADMIN, About.LIBRARY)
         self.id = await self._recorder.record_on(
             connection,
@@ -95,10 +88,7 @@ class _Answered:
 
 
 class ShowingOthersMixin(DisagreementsMixin):
-    """What a list of such files reads, and its Yes and its No over the files a press names."""
-
     async def showing_others(self, viewer: Viewer) -> list[ShowingOthers]:
-        """Every such file this viewer may be told about, by person and file."""
         if not await self.enabled():
             return []
         rows = await self._store.showing_others(viewer.id)
@@ -108,8 +98,6 @@ class ShowingOthersMixin(DisagreementsMixin):
         return [row for row in rows if row.person_id in named]
 
     async def _asked(self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]) -> list[str]:
-        """The files of a press still asked about: narrowed against the rows, never trusted, and
-        none where a face has no name yet."""
         if not await self.enabled() or not await self.may_see_person(viewer, person_id):
             return []
         wanted = set(asset_ids)
@@ -119,7 +107,6 @@ class ShowingOthersMixin(DisagreementsMixin):
     async def take_off_showing_others(
         self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
     ) -> RunAnswered:
-        """Yes: the person comes off these files and stays off, with one receipt."""
         asked = await self._asked(viewer, person_id, asset_ids)
         if not asked:
             return RunAnswered(changed=0)
@@ -138,7 +125,6 @@ class ShowingOthersMixin(DisagreementsMixin):
     async def keep_showing_others(
         self, viewer: Viewer, person_id: str, asset_ids: Sequence[str]
     ) -> RunAnswered:
-        """No: the person stays on these files by the viewer's word, with one receipt."""
         asked = await self._asked(viewer, person_id, asset_ids)
         if not asked:
             return RunAnswered(changed=0)
@@ -150,5 +136,4 @@ class ShowingOthersMixin(DisagreementsMixin):
         return RunAnswered(changed=len(kept), decision_id=receipt.id)
 
     async def give_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> int:
-        """Undo a No: each name a pass's again. How many files it reached."""
         return len(await self._store.give_filed_back(person_id, rows))

@@ -1,25 +1,5 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Ask OSV about every program the installer ships, and every library inside one, at its pinned version.
-
-The locked Python and npm packages have their own audits; the programs in scripts/vendor_manifest.json
-do not, and an advisory can land against a pinned version nobody has touched. Each top-level entry
-says how OSV is asked about it (`advisories`: an ecosystem and package name, a source commit, or why
-it cannot be asked); a library listed in an entry's `inside` is asked about by its PyPI or Go name,
-or by commit, where the pin records one. Each request carries a public name and version and nothing
-else. Everything that cannot be asked is printed with the reason, never skipped.
-
-    python scripts/check_shipped_advisories.py
-
-An advisory judged and passed for now is one line of scripts/shipped_advisories_accounted.tsv: its
-id, what it ships in as the table prints it, the pinned version it was judged at, why, and what takes
-the line out. A line passes its id for that version only, and a line OSV no longer reports, or whose
-version is no longer the pinned one, fails the run, so the record cannot outlive what it describes.
-
-Exit 0 when nothing is reported, 1 when an advisory names a pinned version or a line of the record
-is stale, 2 when OSV could not be asked (nothing is known, which is not a pass), 3 when an entry
-does not say how it is asked or the record cannot be read.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "scripts" / "vendor_manifest.json"
 ACCOUNTED = ROOT / "scripts" / "shipped_advisories_accounted.tsv"
 
-#: OSV's batch query: up to a thousand questions in one request.
 OSV_BATCH = "https://api.osv.dev/v1/querybatch"
 BATCH = 1000
 ASK_SECONDS = 60
@@ -49,17 +28,15 @@ _CRATES = "https://static.crates.io/crates/"
 
 
 class Unanswered(Exception):
-    """OSV could not be asked, or answered with something that is not an answer."""
+    pass
 
 
 class Unsaid(Exception):
-    """An entry of the pin file does not say how OSV is asked about it, or the record is unreadable."""
+    pass
 
 
 @dataclass(frozen=True)
 class Judged:
-    """One line of the record: an advisory passed for one pinned version of one thing."""
-
     ident: str
     what: str
     version: str
@@ -89,7 +66,7 @@ class Ask:
 
 
 def _pypi_version(version: str) -> str:
-    """PyPI's normal form: a date version's leading zeros dropped (2026.08.19 is 2026.8.19)."""
+    # quirk: PyPI drops the leading zeros of a date version, so 2026.08.19 is 2026.8.19 there
     return ".".join(str(int(part)) if part.isdigit() else part for part in version.split("."))
 
 
@@ -120,7 +97,6 @@ def _inside_ask(shipped_in: str, library: dict[str, Any], go: bool) -> Ask:
     source = str(library.get("source", ""))
     said = library.get("advisories")
     if isinstance(said, dict):
-        # A library whose source is not the index OSV files it under says so itself.
         asked = _entry_ask(name, version, said)
         return Ask(shipped_in, name, version, asked.query, asked.reason)
     if _COMMIT.fullmatch(version):
@@ -147,7 +123,6 @@ def _inside_ask(shipped_in: str, library: dict[str, Any], go: bool) -> Ask:
 
 
 def asks(manifest: dict[str, Any]) -> list[Ask]:
-    """Every question, in the order the pin file lists what ships."""
     found: list[Ask] = []
     sections = ("tools", "built", "libraries", "wheels")
     for entry in (one for section in sections for one in manifest.get(section, [])):
@@ -164,7 +139,7 @@ def asks(manifest: dict[str, Any]) -> list[Ask]:
 
 
 def _post(address: str, body: bytes) -> bytes:
-    request = urllib.request.Request(  # noqa: S310 (the address is the https constant above)
+    request = urllib.request.Request(  # noqa: S310
         address, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
     with urllib.request.urlopen(request, timeout=ASK_SECONDS) as answer:  # noqa: S310
@@ -174,7 +149,6 @@ def _post(address: str, body: bytes) -> bytes:
 def answers(
     questions: list[dict[str, Any]], post: Callable[[str, bytes], bytes]
 ) -> list[list[str]]:
-    """The advisory ids OSV names for each question, in order."""
     ids: list[list[str]] = []
     for start in range(0, len(questions), BATCH):
         chunk = questions[start : start + BATCH]
@@ -192,7 +166,6 @@ def answers(
 
 
 def accounted(path: Path) -> list[Judged]:
-    """The record's lines. A line that is not five filled columns stops the run."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError as error:
@@ -214,8 +187,6 @@ def accounted(path: Path) -> list[Judged]:
 def report(
     asked: Iterable[Ask], found: list[list[str]], judged: list[Judged], say: Callable[[str], None]
 ) -> list[str]:
-    """Say the table; hand back one line per advisory not judged and per line of the record that
-    no longer holds."""
     reported: list[str] = []
     met: set[Judged] = set()
     pinned: set[tuple[str, str]] = set()
@@ -251,7 +222,6 @@ def judge(
     accounted_path: Path = ACCOUNTED,
     say: Callable[[str], None] = print,
 ) -> tuple[int, list[str]]:
-    """The exit code, and the lines that say why: the table itself goes to `say`."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     try:
         asked = asks(manifest)

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one step a library at the faces baseline takes: two indexes a new library already has.
-
-A library brought up through the steps before the baseline never received the index Insights adds
-a day's faces up by, or the one the review list reads open groups by, while a new library gets both.
-Version 34 makes them where they are missing.
-"""
 
 from __future__ import annotations
 
@@ -22,12 +16,10 @@ _INDEXES = "SELECT name FROM sqlite_master WHERE type = 'index'"
 
 
 async def _parents(connection: Connection) -> None:
-    """The tables from other components the face tables name or mark into, as narrow as can be."""
     for statement in backlog.TABLES:
         await connection.execute(statement)
     await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
     await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY)")
-    # The files' people, which the kept disagreements are worked out from.
     await connection.execute(
         "CREATE TABLE asset_people (asset_id TEXT NOT NULL, person_id TEXT NOT NULL,"
         " source TEXT, PRIMARY KEY (asset_id, person_id))"
@@ -54,7 +46,6 @@ async def test_a_library_at_the_baseline_without_them_gains_them(temp_db: Databa
             await connection.execute(statement)
         assert not _OWED & await _indexes(connection)
 
-        # The baseline itself, which is what version 34's step is written for.
         await faces_schema.initialize(connection, on_disk=33)
 
         assert await _indexes(connection) >= _OWED
@@ -80,13 +71,10 @@ async def _scan_columns(connection: Connection) -> set[str]:
 async def test_a_library_before_35_gains_the_refusal_reasons_and_a_new_one_has_them(
     temp_db: Database,
 ) -> None:
-    """A scan's refusals told apart by reason, and the size of the biggest face too small: NULL on
-    every row already there, which the History line reads as "not known"."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await faces_schema.initialize(connection, on_disk=0)
         assert await _scan_columns(connection) >= _REASONS
-        # Each drop written out: the schema is data nobody types, so no statement is built.
         for statement in _DROP_REASONS:
             await connection.execute(statement)
         assert not _REASONS & await _scan_columns(connection)
@@ -96,8 +84,6 @@ async def test_a_library_before_35_gains_the_refusal_reasons_and_a_new_one_has_t
         assert await _scan_columns(connection) >= _REASONS
 
 
-#: `face_tracks` as a library that gained `asked_by` by adding the column holds it: the shape the
-#: version 36 step meets on a library older than the baseline's own CREATE.
 _TRACKS_AT_35 = (
     "CREATE TABLE face_tracks (id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, started_ms INTEGER"
     " NOT NULL, ended_ms INTEGER NOT NULL, seen_in INTEGER NOT NULL, quality REAL NOT NULL,"
@@ -113,8 +99,6 @@ _A_TRACK = (
 async def test_a_library_before_36_lets_a_stash_box_ask_and_nothing_else_new(
     temp_db: Database,
 ) -> None:
-    """The CHECK on who asked widens to the stash-box in the stored definition; a word it does
-    not name is still refused, and the step taken twice changes nothing."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await faces_schema.initialize(connection, on_disk=0)
@@ -142,9 +126,6 @@ _A_REFERENCE = (
 async def test_a_library_before_37_lets_a_recognized_face_be_a_reference_and_nothing_else_new(
     temp_db: Database,
 ) -> None:
-    """The CHECK on a reference's origin widens to a face Sift recognized, in the stored
-    definition; a word it does not name is still refused, and the step taken twice changes
-    nothing."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await connection.execute("INSERT INTO people (id) VALUES ('p')")
@@ -169,7 +150,6 @@ async def test_a_library_before_37_lets_a_recognized_face_be_a_reference_and_not
 async def test_a_library_before_38_gains_a_declined_entry_and_twice_is_once(
     temp_db: Database,
 ) -> None:
-    """Every older entry reads as never declined: the column comes in empty."""
     columns = "SELECT name FROM pragma_table_info('pack_entries')"
     async with temp_db.write() as connection:
         await _parents(connection)
@@ -186,7 +166,6 @@ async def test_a_library_before_38_gains_a_declined_entry_and_twice_is_once(
 async def test_a_library_before_39_gains_an_entrys_folder_and_count_and_twice_is_once(
     temp_db: Database,
 ) -> None:
-    """Every older entry reads as its pack's name and as a count nobody gave: both come in empty."""
     columns = "SELECT name FROM pragma_table_info('pack_entries')"
     async with temp_db.write() as connection:
         await _parents(connection)
@@ -208,7 +187,6 @@ _AN_ANSWER = (
 
 
 async def test_a_library_before_56_gains_the_answers_about_two_people(temp_db: Database) -> None:
-    """One answer to two people, their ids in order, and no word but the one that is stored."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
@@ -234,7 +212,6 @@ async def test_a_library_before_56_gains_the_answers_about_two_people(temp_db: D
 
 
 async def test_a_library_before_58_gains_the_names_a_switch_took_off(temp_db: Database) -> None:
-    """Empty: an older Sift kept none, so there is nothing to say about a switch it made."""
     async with temp_db.write() as connection:
         await _parents(connection)
         await faces_schema.initialize(connection, on_disk=0)

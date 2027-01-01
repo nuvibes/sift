@@ -1,6 +1,3 @@
-/* The Appearance pane's own rows: what each choice saves, what a refusal says, and where a link to
- * a row that is not drawn lands. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { RAIL_DIVIDER } from '$lib/components/shell/nav';
@@ -43,7 +40,6 @@ vi.mock('$lib/grid/tile-marks.svelte', async (original) => {
 	real.tileMarks.load = async () => {};
 	return real;
 });
-/* The tile picture has its own test file. */
 vi.mock('./TileMarksPicture.svelte', async () => ({
 	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
 }));

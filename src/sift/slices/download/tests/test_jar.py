@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The saved cookies as a file: closed to every other account, gone when the run ends, and gone
-at the next start where a run was cut short."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ off_windows = pytest.mark.skipif(os.name == "nt", reason="a mode says nothing on
 
 
 def _may_open(path: Path) -> list[str]:
-    """Each account the file's access list names, with what it grants, as `icacls` prints it."""
     listed = subprocess.run(
         [r"C:\Windows\System32\icacls.exe", str(path)],
         capture_output=True,
@@ -36,10 +33,8 @@ def _may_open(path: Path) -> list[str]:
 
 @on_windows
 def test_only_the_account_sift_runs_as_may_open_the_file(tmp_path: Path) -> None:
-    """The attack: another account on the computer reads the file while a download runs."""
     beside = tmp_path / "beside.txt"
     beside.write_text("an ordinary file", encoding="utf-8")
-    # The folder hands its rights down to an ordinary file, to more than one account.
     assert len(_may_open(beside)) > 1
 
     written = jar.write(tmp_path, "a saved sign-in")

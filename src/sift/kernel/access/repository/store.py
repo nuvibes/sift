@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The repository itself: one object, and every scoped read in Sift goes through it.
-
-The reads live one module per thing read (`read_files`, `read_people`, ...); what is here is the
-one object they make up, so there is one object that knows who is asking, and the writes that
-change what one user may see.
-"""
 
 from __future__ import annotations
 
@@ -70,11 +64,6 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class Named:
-    """A thing an event is about, as the record keeps it: its kind, its id, what it was CALLED.
-
-    The name is a snapshot, never a lookup: a revoked grant or a vaulted file resolves to nothing.
-    """
-
     kind: str
     id: str
     name: str | None = None
@@ -82,26 +71,15 @@ class Named:
 
 @dataclass(frozen=True, slots=True)
 class Recording:
-    """One ledger event, to be written in the same transaction as the change beside it.
-
-    Plain strings, which `_write_for` turns into the ledger's own types; a kind spelled wrong is
-    caught there at run time.
-    """
-
-    #: The signed-in user who took the act. Every recording made here is somebody's: a pass
-    #: does not conceal a file or share one.
     user_id: str
     verb: str
     subjects: tuple[Named, ...]
     object: Named | None = None
-    #: The moment of the press it is an act of, where that press writes over several pages.
     at: int | None = None
 
 
-#: The record of a group write, built from the guests it reached; None records nothing.
 Said = Callable[[list[str]], Recording | None]
 
-#: `MAX_PAGE_SIZE` is re-exported from `kernel.paging`, where the routes' ceiling is the same fact.
 __all__ = ["MAX_PAGE_SIZE", "Repository"]
 
 
@@ -121,20 +99,7 @@ class Repository(
     GuestGroups,
     WaitingReads,
 ):
-    """The permission-scoped read path. One per database.
-
-    Held on the application rather than reached for through a global, so a test can hand it a
-    different database instead of reaching in to swap one out.
-    """
-
     async def set_asset_vault(self, viewer: Viewer, asset_id: str, *, vault: bool) -> bool:
-        """Put one file in the vault or take it back out. False if there is nothing to write to.
-
-        False is "not there" and "not yours" alike, or it would confirm a hidden file exists. Only
-        an unlocked vault resolves a concealed row here, as `open_asset`: a placeholder is a way of
-        looking, and a write from behind it would be the reveal. So taking a file back out needs no
-        rule of its own: whoever resolves it has proved the PIN.
-        """
         row = await self._one(viewer, asset_id, reveal=1 if viewer.show_hidden else 0)
         if row is None:
             self._log_denied(viewer, asset_id)
@@ -151,7 +116,6 @@ class Repository(
                     "now": now,
                 },
             )
-            # One already so is neither written nor recorded, as in a press on several.
             if list(changed):
                 event = Recording(
                     user_id=viewer.id,
@@ -165,14 +129,6 @@ class Repository(
     async def set_asset_vault_many(
         self, viewer: Viewer, asset_ids: Sequence[str], *, vault: bool, at: int | None = None
     ) -> tuple[Actionable, list[str]]:
-        """Put a selection in the vault or take it back out. Answers what it was allowed to touch,
-        and the files it changed: one already so is neither written nor recorded. `at` is the
-        moment of a press this is one page of, so History tells the press as one.
-
-        The list form of the write above, resolving the selection itself through `actionable_of`
-        (the resolution IS the permission), so it allows exactly what the single write would. The
-        `Actionable` says why the rest were left out.
-        """
         actionable = await self.actionable_of(viewer, asset_ids)
         if not actionable.allowed:
             return actionable, []
@@ -191,8 +147,6 @@ class Repository(
             moved = {str(row["asset_id"]) for row in rows}
             changed = [one for one in actionable.allowed if one in moved]
             if changed:
-                # One event per file, since a file's own page asks when THIS file went out of
-                # sight. No names: the files still exist.
                 events = [
                     Recording(
                         user_id=viewer.id,
@@ -207,11 +161,6 @@ class Repository(
         return actionable, changed
 
     async def set_folder_vault(self, viewer: Viewer, folder_id: str, *, vault: bool) -> bool:
-        """The same, for a folder, which carries everything under it.
-
-        One write covers a tree, every copy of every file under it. Resolved through the folder
-        query with `reveal` closed, for the reason the one above gives.
-        """
         if not _is_object_id(folder_id):
             return False
         rows = await self._db.fetch_all(
@@ -242,7 +191,6 @@ class Repository(
                 "hidden_at": now if vault else None,
                 "now": now,
             },
-            # The FOLDER, not everything under it: the folder was the act.
             events=[
                 Recording(
                     user_id=viewer.id,
@@ -250,7 +198,6 @@ class Repository(
                     subjects=(Named("folder", folder_id, str(rows[0]["name"])),),
                 )
             ],
-            # And as this user's own opinion, which outlives `hidden_at` being cleared on a reveal.
             opinion=OpinionWrite(
                 user_id=viewer.id,
                 subject_kind="folder",
@@ -271,12 +218,6 @@ class Repository(
         *,
         event: Recording | None = None,
     ) -> Grant:
-        """Share or restrict one object for one person.
-
-        Re-granting returns the existing row: the control says the state, so pressing it twice is
-        not an error. `event` is what somebody DID, built by the sharing feature, which knows the
-        user's name; optional, since arranging permissions is not an act.
-        """
         self._check_object(object_type, object_id)
 
         write = self._pressed(subject_user_id, taking=effect is Effect.RESTRICT)
@@ -305,14 +246,7 @@ class Repository(
         *,
         event: Recording | None = None,
     ) -> None:
-        """Take one grant back. `event` is the record of it (see `grant` for why it is optional).
-
-        The row is deleted, so the record is the only trace the share was made. Where a group the
-        user is in still gives it, the row stays as the group's.
-        """
         self._check_object(object_type, object_id)
-        # The one that most has to be atomic. Taking a share away and leaving that user's
-        # pictures reachable from their own browser is the revoke not having happened.
         write = self._pressed(subject_user_id, taking=effect is Effect.SHARE)
         async with write or self._db.write() as connection:
             await take_grant(connection, object_type, object_id, subject_user_id, effect)
@@ -334,22 +268,15 @@ class Repository(
     async def keep_what_folders_held(
         self, folder_ids: Sequence[str], *, root_id: str | None = None
     ) -> None:
-        """Before these folders' rows go with files still on record under them (`folders_gone`)."""
         await folders_gone.keep_held(self._db, folder_ids, root_id=root_id)
 
     async def forget_object(self, object_type: ObjectType, object_id: str) -> None:
-        """Drop every grant naming an object that is being deleted.
-
-        `acl_grants.object_id` can carry no foreign key, so nothing cascades: deleting an object
-        without calling this leaves grants applying to whatever next has that id.
-        """
         self._check_object(object_type, object_id)
         async with self._db.write() as connection:
             named = await connection.execute_fetchall(
                 _DELETE_OBJECT_GRANTS, (object_type.value, object_id)
             )
             await groups.forget(connection, object_type.value, object_id)
-            # Only the users a grant named see differently once it goes; nobody else is told.
             told = NOBODY
             for user_id in sorted({str(row["subject_user_id"]) for row in named}):
                 told = told | await bump_cache_stamp(connection, user_id)
@@ -357,12 +284,6 @@ class Repository(
                 announce_taken(told)
 
     async def forget_items(self, asset_ids: Sequence[str]) -> None:
-        """Drop every grant naming files that have ended, in one write; none where no grant does.
-
-        The batch form of `forget_object` for the one kind of object that ends in bulk. No picture
-        counter is raised: the files are gone from every listing already, and the counter is for
-        concealment (see `remove_asset_if_unplaced` for why a delete does not raise it).
-        """
         files = json.dumps([one for one in dict.fromkeys(asset_ids) if _is_object_id(one)])
         rows = await self._db.fetch_all(_ITEMS_GRANTED, {"files": files})
         wanted = [str(row["object_id"]) for row in rows]
@@ -384,8 +305,6 @@ class Repository(
         *,
         said: Said | None = None,
     ) -> list[str] | None:
-        """Share or restrict one object for a group, which is for each guest in it. Answers the
-        guests, None for no such group."""
         self._check_object(object_type, object_id)
 
         async def give(connection: Connection, now: int) -> list[str] | None:
@@ -407,8 +326,6 @@ class Repository(
         *,
         said: Said | None = None,
     ) -> list[str]:
-        """Take one grant back from a group. A guest keeps it only where it was also made to them
-        or to another group they are in."""
         self._check_object(object_type, object_id)
 
         async def take(connection: Connection, now: int) -> list[str]:
@@ -422,8 +339,6 @@ class Repository(
     async def add_to_group(
         self, group_id: str, user_ids: Sequence[str], *, said: Said | None = None
     ) -> list[str]:
-        """Put guests in a group, each given what it holds. Answers the ones added: never an
-        admin, nor a guest already in it."""
         restricts = False
 
         async def add(connection: Connection, now: int) -> list[str]:
@@ -443,7 +358,6 @@ class Repository(
     async def take_out_of_group(
         self, group_id: str, user_ids: Sequence[str], *, said: Said | None = None
     ) -> list[str]:
-        """Take guests out of a group. What only the group gave them is gone in the same write."""
 
         async def take(connection: Connection, now: int) -> list[str]:
             del now
@@ -456,7 +370,6 @@ class Repository(
         return await self._write_for_groups(take, said, taken=lambda: True) or []
 
     async def create_group_by(self, user_id: str, name: str) -> GuestGroup:
-        """`create_group`, with its line in History."""
 
         async def wrote(connection: Connection, made: GuestGroup) -> None:
             line = Recording(
@@ -467,7 +380,6 @@ class Repository(
         return await self.create_group(name, wrote=wrote)
 
     async def rename_group_by(self, user_id: str, group_id: str, name: str) -> bool:
-        """`rename_group`, with its line in History: the name it has, and the one it had."""
 
         async def wrote(connection: Connection, was: str, now: str) -> None:
             line = Recording(
@@ -481,8 +393,6 @@ class Repository(
         return await self.rename_group(group_id, name, wrote=wrote)
 
     async def remove_group(self, group_id: str, *, said: Said | None = None) -> list[str] | None:
-        """Remove a group and take back everything it was given. Answers who was in it, None for
-        no such group."""
 
         async def remove(connection: Connection, now: int) -> list[str] | None:
             del now
@@ -491,8 +401,6 @@ class Repository(
         return await self._write_for_groups(remove, said, taken=lambda: True)
 
     async def give_the_rest(self, group_id: str) -> None:
-        """The shares a press left owed its guests, a page a write, each sized by what the last
-        held the writer for. A stop part way leaves the rest to the next start."""
         pacer = PagePacer(groups.FIRST_PAGE, most=groups.MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
         asked = pacer.size
         given = [group_id] * asked
@@ -516,8 +424,6 @@ class Repository(
         *,
         taken: Callable[[], bool],
     ) -> list[str] | None:
-        """One write of the group rules, the record `said` makes of whom it reached, and the
-        note for each of them. `taken`, asked once it has run: whether it can take from them."""
         async with self._db.write() as connection:
             reached = await change(connection, self._now())
             if reached is None:
@@ -544,13 +450,6 @@ class Repository(
         opinion: OpinionWrite,
         write: AbstractAsyncContextManager[Connection],
     ) -> None:
-        """A write that changes what one user may see, and the note that says so. `write` is the
-        write it is made in.
-
-        One transaction, so no window leaves old pictures readable after the change. `events` ride
-        in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
-        statement, because after the upsert nothing remembers the value it replaced.
-        """
         async with write as connection:
             before = await opinion_before(
                 connection,
@@ -587,8 +486,6 @@ async def make_grant(
     effect: Effect,
     now: int,
 ) -> Row:
-    """One grant made to a user directly, in the caller's write: the row there already, or a new
-    one. The caller checks the object and tells the user."""
     values = (new_id(), object_type.value, object_id, user_id, effect.value, now)
     [row] = await connection.execute_fetchall(_INSERT_GRANT, values)
     await groups.made_direct(connection, str(row["id"]))
@@ -602,8 +499,6 @@ async def take_grant(
     user_id: str,
     effect: Effect,
 ) -> None:
-    """One grant taken back, in the caller's write. Where a group the user is in still gives it,
-    the row stays as the group's."""
     named = {
         "type": object_type.value,
         "object": object_id,
@@ -615,7 +510,6 @@ async def take_grant(
 
 
 async def _record(connection: Connection, events: Sequence[Recording]) -> None:
-    """Write each event down, on the connection of the change it is the record of."""
     for one in events:
         await record_event(
             connection,

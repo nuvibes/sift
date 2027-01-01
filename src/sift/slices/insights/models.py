@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Insights page as it crosses the wire; every figure is worded on the server, never twice."""
 
 from __future__ import annotations
 
@@ -22,11 +21,9 @@ class Figure(Wire):
     label: str
     value: int
     unit: Unit
-    #: 0 whenever the vault is locked: a locked page says nothing about what it left out.
     hidden_part: int = 0
     caption: list[HistoryPiece] = Field(default_factory=list)
     trend: list[int] = Field(default_factory=list)
-    #: By its label unless the caller names it, for a label two blocks use differently.
     defines: list[HistoryPiece] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -54,7 +51,6 @@ class BarPart(Wire):
 
     kind: str
     value: int
-    #: Filled by the `Chart`, which knows the unit.
     said: str = ""
 
 
@@ -72,13 +68,11 @@ class Chart(Wire):
     kind: Literal["bars", "share"] = "bars"
     unit: Unit
     bars: list[Bar]
-    #: The bar still counting, while the period holds it.
     today: int | None = None
     caption: list[HistoryPiece] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _words(self) -> Chart:
-        """Every bar and part said in this chart's unit, so the screen words no figure itself."""
         for bar in self.bars:
             for part in bar.parts:
                 part.said = figure_said(part.value, self.unit)
@@ -102,7 +96,6 @@ class Calendar(Wire):
 
     @model_validator(mode="after")
     def _words(self) -> Calendar:
-        """Every day said in this calendar's unit, as a chart's bars are."""
         for day in self.days:
             day.said = figure_said(day.value, self.unit)
         return self
@@ -120,7 +113,6 @@ COVERS: Mapping[str, str] = {
 
 
 def cover_of(kind: str, key: str) -> str | None:
-    """The address a thing's picture is served at, or None for a kind with no picture."""
     template = COVERS.get(kind)
     return None if template is None else template.format(quote(key, safe=""))
 
@@ -162,7 +154,6 @@ class InsightsBlock(Wire):
     title: str
     floor_reached: bool
     statements: list[list[HistoryPiece]]
-    #: The overview's tiles in the recap's voice, past its floor; none where nothing is true yet.
     voices: list[BlockVoice] = Field(default_factory=list)
     figures: list[Figure] = Field(default_factory=list)
     chart: Chart | None = None

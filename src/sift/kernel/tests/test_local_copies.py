@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The local copies a share's bytes are read into once, and the caches that keep them.
-
-A copy is kept while its file still has work queued, and while a reader may be opening it: a cache
-that drops either sends the next pass back to the share, or fails it between its resolve and its
-read. Neither may grow without bound, so both give way past a ceiling.
-"""
 
 from __future__ import annotations
 
@@ -41,9 +35,8 @@ def _nothing_handed_out() -> None:
 
 @pytest.fixture
 def thumbnails(clean_handlers: None) -> str:
-    """A job type that reads a file, registered for the queue to accept it."""
 
-    async def nothing(_context: JobContext) -> None:  # pragma: no cover (never run)
+    async def nothing(_context: JobContext) -> None:  # pragma: no cover
         return None
 
     register_handler("thumbnail", nothing, name="Test job")
@@ -92,7 +85,7 @@ def test_a_file_that_grows_while_it_is_copied_leaves_nothing(
         if len(asked) == 1:
             return found
         values = list(found)
-        values[6] += 1  # st_size, as a writer appending would leave it
+        values[6] += 1
         return os.stat_result(
             values,
             {
@@ -140,13 +133,10 @@ def test_an_archive_opened_once_gives_every_member_and_stays_open(tmp_path: Path
 def test_a_picture_written_again_over_a_good_copy_never_leaves_it_half_written(
     tmp_path: Path,
 ) -> None:
-    """Two pulls of one picture meet when a reader asks for it while another is pulling it out: the
-    second writes beside the first and renames, so a reader of the first never sees a part."""
     good = b"G" * 64
     archive = tmp_path / "set.zip"
     with zipfile.ZipFile(archive, "w") as writing:
         writing.writestr("a.jpg", b"A" * 64)
-    # The index says 64 bytes; the stored bytes are cut short, as a share that drops mid-read does.
     raw = bytearray(archive.read_bytes())
     at = raw.index(b"A" * 64)
     raw[at + 10 : at + 64] = b""
@@ -180,8 +170,6 @@ def test_a_member_missing_from_an_archive_opened_once_is_refused(tmp_path: Path)
 def test_a_cache_folder_that_goes_as_it_is_made_is_asked_for_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The keeper removes a picture's folder with its last picture, so a pull of that picture at that
-    moment can find its folder going: asked again, not refused as outside the cache."""
     archive = _zip(tmp_path / "set.zip", {"a.jpg": b"A" * 5})
     cache = tmp_path / "cache"
     real = confine
@@ -228,9 +216,6 @@ def test_a_folder_that_keeps_going_is_refused_in_the_end(
         extract_member(archive, "a.jpg", tmp_path / "c" / "a.jpg", cache_dir=tmp_path / "c")
 
 
-# --- the caches' keeper ---------------------------------------------------------------------
-
-
 def _held(cache: Path, asset: str, size: int, when: int) -> Path:
     path = cache / asset / "001.jpg"
     path.parent.mkdir(parents=True)
@@ -246,8 +231,6 @@ async def test_a_copy_whose_file_still_has_work_queued_is_kept_over_the_budget(
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A cache at its cap that drops a copy with work still owed sends that work back to the share
-    for the same bytes: such a copy is the one worth keeping."""
     monkeypatch.setattr(ContentStore, "ARCHIVE_CACHE_BUDGET", 1_000)
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
     owed = _held(cache, "owed", 400, 1_500_000_000)
@@ -304,7 +287,6 @@ async def test_a_cache_is_walked_when_its_counted_bytes_say_over_budget_and_once
 
     monkeypatch.setattr(identity_local_copies, "_cached", counted_listing)
 
-    # Over budget with nothing but owed copies: walked, then not again within the minute.
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, new)
     idle = _held(cache, "idle", 400, 1_600_000_000)
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, idle)
@@ -315,7 +297,6 @@ async def test_a_cache_is_walked_when_its_counted_bytes_say_over_budget_and_once
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 500, idle)
     assert len(walks) == 2 and not new.exists(), "walked again, the free copy dropped"
 
-    # Under a wider budget: a copy that keeps the counted bytes under it is never walked for.
     small = _held(cache, "small", 10, 1_800_000_000)
     await content_store._keep(ContentStore.ARCHIVE_CACHE, 5_000, small)
     smaller = _held(cache, "smaller", 10, 1_900_000_000)
@@ -331,8 +312,6 @@ async def test_a_cache_that_had_to_drop_owed_copies_files_no_take_in_copy_for_a_
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A take-in's copy is owed work at the end of every queue: in a cache already dropping copies
-    owed work, it would only be dropped before its passes come, or push out one they reach sooner."""
     monkeypatch.setattr(identity_local_copies, "OWED_CEILING_TIMES", 1)
     monkeypatch.setattr(ContentStore, "ARCHIVE_CACHE_BUDGET", 500)
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
@@ -384,8 +363,6 @@ async def test_a_walk_that_drops_the_free_copies_and_leaves_owed_ones_over_budge
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Judged from what the drop left, not from what was there before it: a folder of free and owed
-    copies is walked once, and the next copies filed wait for the minute instead of a walk each."""
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
     idle = _held(cache, "idle", 100, 1_400_000_000)
     for name in ("owed-1", "owed-2"):
@@ -417,7 +394,6 @@ async def test_which_copies_are_owed_is_asked_of_the_queue_at_most_twice_a_minut
     assert await content_store._work_owed(["a", "b"]) == frozenset({"a"})
     await job_queue.enqueue(thumbnails, {"asset_id": "b"})
 
-    # The answer stands; an asset it was not asked about counts as owed until it is.
     assert await content_store._work_owed(["a", "b", "c"]) == frozenset({"a", "c"})
     content_store._owed_answer = (float("-inf"), frozenset(), frozenset())
     assert await content_store._work_owed(["a", "b", "c"]) == frozenset({"a", "b"})
@@ -471,14 +447,9 @@ def test_the_ceiling_follows_the_free_space(
     assert identity_local_copies._owed_ceiling(tmp_path, 10_000) == 10_000
 
 
-# --- the copy kept, and read in place of the share ------------------------------------------
-
-
 async def test_a_kept_copy_is_what_every_pass_resolves_to(
     content_store: ContentStore, library_root: LibraryRoot, settings: Any, tmp_path: Path
 ) -> None:
-    """Both of a Source's paths: the probe re-verifies `original` and decodes `path`, and neither
-    may go back to the share once the take-in has the bytes."""
     target = place("accepted.jpg", library_root, "pictures/one.jpg")
     ingested = await content_store.ingest(
         checked(target, settings), root_id=library_root.id, rel_path="pictures/one.jpg"
@@ -551,8 +522,6 @@ def test_no_copy_is_found_in_a_folder_of_parts_alone(tmp_path: Path) -> None:
 async def test_a_starts_tidy_removes_the_take_ins_scratch_and_keeps_the_copies(
     content_store: ContentStore,
 ) -> None:
-    """A process stopped during a copy or an archive's take-in leaves its scratch folder; the
-    next start removes it, and the kept copies the passes read stay."""
     incoming = content_store._settings.cache_dir / "incoming"
     for name in ("copy-abc", "archive-def"):
         (incoming / name).mkdir(parents=True)
@@ -574,8 +543,6 @@ async def test_a_start_with_no_scratch_yet_tidies_nothing(tmp_path: Path) -> Non
 async def test_a_full_cache_is_walked_once_per_tenth_of_its_budget_not_once_per_copy(
     content_store: ContentStore, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A walk over budget leaves the folder at its low-water mark: the copies filed after it are
-    counted, not walked for, until they fill the gap again."""
     cache = settings.cache_dir / ContentStore.ARCHIVE_CACHE
     for index in range(100):
         _held(cache, f"old{index:03d}", 100, 1_500_000_000 + index)

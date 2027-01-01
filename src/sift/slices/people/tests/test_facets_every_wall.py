@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns every wall of things shares with the file wall: Rating and Favorites, each the
-viewer's own; a person's Usernames; and the Nationality column searched by the codes it holds."""
 
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ _OPINION = (
 _FILED = "INSERT INTO asset_usernames (asset_id, username_id, source) VALUES (?, ?, 'manual')"
 _OWNED = "UPDATE usernames SET person_id = ? WHERE id = ?"
 
-#: Every wall of things, by the path of its counts.
 WALLS = ("people", "sites", "tags", "collections", "photo-sets", "songs")
 _OWN = ("rating", "fav")
 
@@ -39,15 +36,12 @@ def _facets(client: TestClient, noun: str, facet: str, **params: object) -> list
 def test_every_wall_of_things_counts_the_viewers_own_rating_and_favorites(
     client: TestClient,
 ) -> None:
-    """Each wall answers both columns; an empty library has nothing in either."""
     sign_in(client)
     answers = {(noun, facet): _facets(client, noun, facet) for noun in WALLS for facet in _OWN}
     assert {asked: got for asked, got in answers.items() if got} == {}
 
 
 def test_rating_and_favorites_are_the_viewers_own(client: TestClient, library: Library) -> None:
-    """A heart or stars another User gave are not this viewer's, and a person they may not see is
-    counted under neither."""
     admin = sign_in(client)
     seen = make_person(client, "Neve Arbor")
     other = make_person(client, "Wren Halloway")
@@ -81,7 +75,6 @@ def test_rating_and_favorites_are_the_viewers_own(client: TestClient, library: L
 def test_a_persons_usernames_count_only_where_the_guest_sees_the_username(
     client: TestClient, library: Library
 ) -> None:
-    """Has usernames is a yes only for a username on a file this guest may see."""
     sign_in(client)
     seen = make_person(client, "Neve Arbor")
     held = make_person(client, "Wren Halloway")
@@ -109,8 +102,6 @@ def test_a_persons_usernames_count_only_where_the_guest_sees_the_username(
 def test_a_networks_usernames_count_only_where_the_guest_sees_one(
     client: TestClient, library: Library
 ) -> None:
-    """A network the guest reaches through a Site within it is not said to have usernames when
-    every username of its own is on a file the guest may not see."""
     sign_in(client)
     within = make_username(client, "Lumen Clips", "neve-shown")
     own = make_username(client, "Lumen", "lumen-hidden")
@@ -138,8 +129,6 @@ def test_a_networks_usernames_count_only_where_the_guest_sees_one(
 def test_the_nationality_box_finds_a_country_by_its_codes(
     client: TestClient, library: Library
 ) -> None:
-    """The column is asked for the codes whose names were typed; it answers only those, counted as
-    the column counts them, and a guest only from the people they may see."""
     sign_in(client)
     people = [make_person(client, name) for name in ("Neve Arbor", "Wren Halloway", "Cass Ivory")]
     assign(client, [library.shared], people[:2])
@@ -165,7 +154,6 @@ def test_the_nationality_box_finds_a_country_by_its_codes(
 
 
 def test_codes_are_taken_only_by_a_column_of_codes(client: TestClient) -> None:
-    """A column whose values are not codes refuses them, and so does a list past every country."""
     sign_in(client)
     refused = client.get("/api/people/facets", params={"facet": "hair_color", "among": ["X"]})
     assert refused.status_code == 422

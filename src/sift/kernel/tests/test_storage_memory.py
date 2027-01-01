@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which storage a folder is on, asked of the system once per storage rather than once per folder."""
 
 from __future__ import annotations
 
@@ -14,13 +13,11 @@ import pytest
 from sift.kernel import storage_memory
 from sift.kernel.content.mounts import Storage
 
-#: What the stand-in system says of a path, where a test sets it; its drive, local, otherwise.
 ANSWERS: dict[str, Storage] = {}
 
 
 @pytest.fixture
 def asked(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Path]]:
-    """Every folder the system is asked about."""
     said: list[Path] = []
 
     def storage_of_known(path: Path) -> tuple[Storage, bool]:
@@ -62,7 +59,6 @@ def test_a_folder_that_is_a_link_is_asked_of_the_system_itself(
     try:
         os.symlink(elsewhere, linked, target_is_directory=True)
     except OSError:
-        # A junction needs no privilege on Windows, where a symbolic link does.
         if sys.platform != "win32":
             raise
         import _winapi
@@ -174,8 +170,6 @@ def test_the_memory_starts_again_once_it_is_full(
 def test_a_folder_that_is_not_there_is_asked_of_the_system_itself(
     tmp_path: Path, asked: list[Path]
 ) -> None:
-    """Nothing can be told from a folder that cannot be looked at, so its parent's answer is not
-    taken for it."""
     storage_memory.storage_of_folder(str(tmp_path))
     before = len(asked)
     gone = tmp_path / "gone"
@@ -187,7 +181,6 @@ def test_a_folder_that_is_not_there_is_asked_of_the_system_itself(
 def test_a_folder_on_another_device_than_its_parent_is_asked_of_the_system_itself(
     tmp_path: Path, asked: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A mount point: the folder is there, is no link, and is another volume all the same."""
     mounted = tmp_path / "mounted"
     mounted.mkdir()
     storage_memory.storage_of_folder(str(tmp_path))

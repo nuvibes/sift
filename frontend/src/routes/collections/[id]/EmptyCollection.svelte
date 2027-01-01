@@ -1,9 +1,7 @@
 <script lang="ts">
-	/* A Collection with no file to draw: the picks left none, or none was ever added. */
 	import { Empty } from '$lib/components/common';
 
 	interface Props {
-		/** Something is picked on the page. */
 		narrowed: boolean;
 	}
 

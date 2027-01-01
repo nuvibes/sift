@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the tidyings count, and what they remove.
-
-Everything here is irreversible, so the tests are written around the two properties that make it
-safe rather than around the deletions themselves: a survey removes nothing, and a run removes only
-what the survey counted. A tidying that removed a little more than it said would pass any test that
-only checked the count went down.
-"""
 
 from __future__ import annotations
 
@@ -61,7 +54,6 @@ async def resources(tmp_path: Path) -> AsyncIterator[Resources]:
 
 
 async def _asset(resources: Resources, *, placed: bool) -> str:
-    """One asset, optionally in a folder. Unplaced is what "stranded" means."""
     asset_id = new_id()
     await resources.database.execute(
         "INSERT INTO assets (id, identity, media_type, added_at) VALUES (?, ?, 'image', ?)",
@@ -91,15 +83,9 @@ def _named(found: list[tidy.Leftovers], name: str) -> tidy.Leftovers:
     return next(one for one in found if one.name == name)
 
 
-# --- the registry -----------------------------------------------------------------------------
-
-
 async def test_a_record_stranded_by_a_folder_removed_lately_is_not_offered_yet(
     resources: Resources,
 ) -> None:
-    """Removing a folder promises that adding it back brings everything with it. The card keeps
-    that promise by leaving a strand alone for a while; an old one, or one with no moment kept,
-    is offered as it always was."""
     fresh = await _asset(resources, placed=False)
     old = await _asset(resources, placed=False)
     undated = await _asset(resources, placed=False)
@@ -124,7 +110,6 @@ async def test_a_record_stranded_by_a_folder_removed_lately_is_not_offered_yet(
 
 
 def test_a_name_cannot_be_claimed_twice() -> None:
-    """An override would silently replace somebody else's tidying with yours."""
     with pytest.raises(ValueError, match="already registered"):
         register_tidying("stranded-assets", StrandedAssets)
 
@@ -136,18 +121,9 @@ def test_the_registry_cannot_be_edited_through_the_reader() -> None:
 
 
 def test_rows_are_tidied_before_the_files_they_named(resources: Resources) -> None:
-    """Order is load-bearing, not alphabetical.
-
-    Removing a row strands the file it named, so the row tidyings run first and the file ones pick
-    up what they leave. Alphabetical order would put the file sweep first and leave the stranded
-    files for a second pass nobody would know to make.
-    """
     order = [tidying.name for tidying in build_all(resources)]
     assert order.index("stranded-assets") < order.index("leftover-derivatives")
     assert order.index("settled-failures") < order.index("leftover-derivatives")
-
-
-# --- assets with nowhere left to be -----------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -164,14 +140,11 @@ async def test_an_asset_with_no_location_is_counted(resources: Resources) -> Non
     found = await StrandedAssets(resources).survey()
 
     assert found.count == 1
-    # Not a disk figure. The bytes are somebody's file, wherever it went; what is being removed is
-    # Sift's record of it.
     assert found.frees_bytes is None
 
 
 @pytest.mark.asyncio
 async def test_looking_removes_nothing(resources: Resources) -> None:
-    """The whole reason survey and run are separate calls."""
     await _asset(resources, placed=False)
 
     await survey_all(resources)
@@ -194,11 +167,6 @@ async def test_only_the_stranded_are_removed(resources: Resources) -> None:
 
 @pytest.mark.asyncio
 async def test_removing_a_stranded_asset_takes_its_grants(resources: Resources) -> None:
-    """A grant names its object by id with nothing behind it, so nothing cascades one away.
-
-    Left behind it goes on applying to whatever is issued that id next, which is the shape of
-    leak that hands somebody a file nobody shared with them.
-    """
     from sift.kernel.access import ObjectType, Repository
 
     asset_id = await _asset(resources, placed=False)
@@ -224,12 +192,6 @@ async def test_removing_a_stranded_asset_takes_its_grants(resources: Resources) 
 async def test_an_asset_that_comes_back_between_looking_and_removing_is_left(
     resources: Resources, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A drive plugged back in, or a scan finishing, in the gap between the two.
-
-    The content store answers whether the row actually went, and everything after hangs off that
-    answer rather than off the delete having been attempted, so an asset that is placed again is
-    left whole, grants included.
-    """
     from sift.kernel.access import ObjectType, Repository
 
     asset_id = await _asset(resources, placed=False)
@@ -254,9 +216,6 @@ async def test_an_asset_that_comes_back_between_looking_and_removing_is_left(
 
     access = Repository(resources.database, ContentStore(resources.database, resources.settings))
     assert len(await access.grants_on(ObjectType.ITEM, asset_id)) == 1
-
-
-# --- pictures nothing points at ---------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -292,7 +251,6 @@ async def test_a_file_no_row_names_is_counted_and_removed(resources: Resources) 
 async def test_the_cache_is_compared_off_the_event_loop(
     resources: Resources, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every request waits while the loop is busy, and a large cache takes seconds to compare."""
     compared_on: list[int] = []
     real = tidy.unrecorded
 
@@ -320,7 +278,6 @@ def test_only_what_is_plainly_in_the_cache_and_unnamed_is_found(tmp_path: Path) 
 
 
 def test_only_the_folders_derivatives_and_covers_are_written_to_are_swept(tmp_path: Path) -> None:
-    """Every other folder under the cache holds work in progress and has its own keeper."""
     cache, apart = tmp_path / "cache", tmp_path / "cache" / "transcode"
     theirs = [
         cache / "incoming" / "upload" / "staged.jpg",
@@ -337,8 +294,6 @@ def test_only_the_folders_derivatives_and_covers_are_written_to_are_swept(tmp_pa
 
 
 class _Switch:
-    """The preferences, answering the repair switch and nothing else."""
-
     def __init__(self, *, on: bool) -> None:
         self._on = on
 
@@ -351,7 +306,6 @@ class _Switch:
 
 
 async def _repackaged(resources: Resources) -> tuple[Path, Path]:
-    """One repackaged copy and one thumbnail beside it, both on disk."""
     from sift.kernel.content import DerivativeKind
 
     asset_id = await _asset(resources, placed=True)
@@ -373,8 +327,6 @@ async def _repackaged(resources: Resources) -> tuple[Path, Path]:
 async def test_repackaged_copies_are_offered_for_deleting_while_the_repair_is_off(
     resources: Resources,
 ) -> None:
-    """Turning the repair off keeps every copy; this is the place that gives the space back, and
-    it takes the repackaged copies and nothing else."""
     copy, thumb = await _repackaged(resources)
     off = Resources(resources.database, resources.settings, preferences=_Switch(on=False))
 
@@ -390,15 +342,12 @@ async def test_repackaged_copies_are_offered_for_deleting_while_the_repair_is_of
 
 @pytest.mark.asyncio
 async def test_repackaged_copies_are_in_use_while_the_repair_is_on(resources: Resources) -> None:
-    """On, a repaired copy is what plays, and deleting it would leave the file stuttering until the
-    switch went off and on again. Nothing is offered and a run removes nothing."""
     copy, _thumb = await _repackaged(resources)
     on = Resources(resources.database, resources.settings, preferences=_Switch(on=True))
 
     assert (await RepackagedCopies(on).survey()).count == 0
     assert await RepackagedCopies(on).run() == 0
     assert copy.exists()
-    # And with no preferences to read, no count at all rather than every copy.
     assert (await RepackagedCopies(resources).survey()).count is None
     assert await RepackagedCopies(resources).run() == 0
     assert copy.exists()
@@ -406,11 +355,6 @@ async def test_repackaged_copies_are_in_use_while_the_repair_is_on(resources: Re
 
 @pytest.mark.asyncio
 async def test_the_transcode_cache_is_left_alone(resources: Resources) -> None:
-    """Its files have no rows here and never will.
-
-    Sweeping them from this side would delete segments out from under somebody watching a video:
-    the transcode cache has its own lifetime and its own cap.
-    """
     segment = resources.settings.transcode_cache_dir / "session" / "0.ts"
     segment.parent.mkdir(parents=True, exist_ok=True)
     segment.write_bytes(b"a segment")
@@ -422,7 +366,6 @@ async def test_the_transcode_cache_is_left_alone(resources: Resources) -> None:
 
 @pytest.mark.asyncio
 async def test_an_absent_cache_is_not_an_error(resources: Resources, tmp_path: Path) -> None:
-    """A new install has not made one yet."""
     settings = Settings(data_dir=resources.settings.data_dir, cache_dir=tmp_path / "never-made")
     elsewhere = Resources(database=resources.database, settings=settings)
 
@@ -430,7 +373,6 @@ async def test_an_absent_cache_is_not_an_error(resources: Resources, tmp_path: P
 
 
 def test_a_file_that_vanishes_while_being_measured_is_skipped(tmp_path: Path) -> None:
-    """Between listing and measuring, which is a real window on a live install."""
     gone = tmp_path / "gone.jpg"
 
     assert tidy.size_of([gone]) == 0
@@ -443,7 +385,6 @@ def test_a_file_already_removed_counts_as_removed(tmp_path: Path) -> None:
 def test_a_file_that_will_not_unlink_is_reported_not_counted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A read-only directory is the ordinary cause. The rest of the sweep still runs."""
     stubborn = tmp_path / "stubborn.jpg"
     stubborn.write_bytes(b"x")
     fine = tmp_path / "fine.jpg"
@@ -461,9 +402,6 @@ def test_a_file_that_will_not_unlink_is_reported_not_counted(
     assert tidy.remove_files([stubborn, fine]) == 1
     assert stubborn.exists()
     assert not fine.exists()
-
-
-# --- jobs that will not be retried ----------------------------------------------------------------
 
 
 async def _job(resources: Resources, state: str) -> str:
@@ -498,11 +436,6 @@ async def test_clearing_failures_leaves_everything_else(resources: Resources) ->
 
 @pytest.mark.asyncio
 async def test_a_survey_of_everything_names_each_one(resources: Resources) -> None:
-    """The screen reads this list. Every entry has to say what it is without being looked up.
-
-    A superset rather than an exact set: which tidyings exist depends on which slices this process
-    has imported, and the kernel is not the place that decides that.
-    """
     found = await survey_all(resources)
 
     assert {one.name for one in found} >= {
@@ -512,9 +445,7 @@ async def test_a_survey_of_everything_names_each_one(resources: Resources) -> No
     }
     for one in found:
         assert one.title and one.detail
-        # The confirm says this beside the count, in its two sentences: one sentence, no more.
         assert one.lost.endswith(".") and ". " not in one.lost, one.lost
-        # The count on screen says its noun, and only the tidying knows what it counts.
         assert one.noun and one.nouns and one.noun != one.nouns
         assert one.count in (0, None)
     assert (_named(found, "settled-failures").noun, _named(found, "settled-failures").nouns) == (
@@ -522,17 +453,11 @@ async def test_a_survey_of_everything_names_each_one(resources: Resources) -> No
         "tasks",
     )
     assert _named(found, "settled-failures").frees_bytes is None
-    # The one that reads the disk has not been surveyed, and says so rather than saying zero.
     assert _named(found, "leftover-derivatives").count is None
     assert _named(found, "leftover-derivatives").surveyed_at is None
 
 
-# --- a count that reads the disk is kept from a survey, not taken on every look -----------------
-
-
 class _Walks:
-    """A costly tidying that records how often it read the disk."""
-
     name = "walks-the-disk"
     costly = True
     title = "Something on disk"
@@ -568,9 +493,6 @@ _WALKED: list[str] = []
 async def test_a_costly_count_is_read_from_the_last_survey_and_never_taken_on_a_look(
     resources: Resources,
 ) -> None:
-    """The Maintenance screen reads `survey_all` on every open. Reading the cache directory of a
-    large library there can take half a minute, so a costly tidying answers with what the last
-    survey kept, and until there has been one, with no count at all rather than a zero."""
     _WALKED.clear()
     walks = _Walks(resources)
 
@@ -592,8 +514,6 @@ async def test_a_costly_count_is_read_from_the_last_survey_and_never_taken_on_a_
 async def test_the_survey_job_takes_every_costly_count_and_no_cheap_one(
     resources: Resources,
 ) -> None:
-    """The cheap ones answer live and are not kept: a kept row for one would be a second answer
-    to a question the screen already asks directly."""
     surveyed = {one.name for one in await survey_costly(resources)}
     costly = {one.name for one in build_all(resources) if one.costly}
     assert surveyed == costly
@@ -602,21 +522,10 @@ async def test_the_survey_job_takes_every_costly_count_and_no_cheap_one(
     assert kept.count == 0 and kept.surveyed_at is not None
 
 
-# --- which of a feature's remembered ids are still files ---------------------------------------
-
-
 @pytest.mark.asyncio
 async def test_the_kernel_answers_which_remembered_ids_are_still_files(
     resources: Resources,
 ) -> None:
-    """Here rather than in the tidying that needs it, and that placement is the point.
-
-    A feature keeping its own table of asset ids has no way to be told when a file is deleted (a
-    virtual table takes no foreign key, so nothing cascades) and it has to ask. But a query
-    against the assets table from inside a feature is refused by a gate, and rightly: that table
-    carries permissions and the store that reads it checks nothing. A tidying is a maintenance
-    question rather than a viewer's, so the answer lives on this side of the seam.
-    """
     here = await _asset(resources, placed=True)
 
     alive = await tidy.existing_asset_ids(resources, [here, "01HX0000000000000000000ZZZ"])
@@ -632,8 +541,6 @@ async def test_asking_about_nothing_asks_the_database_nothing(resources: Resourc
 async def test_the_kernel_answers_which_remembered_job_ids_are_still_queued(
     resources: Resources,
 ) -> None:
-    """For the reason the asset question is answered here: a feature naming its scratch after a
-    job cannot be told when the queue sweeps the row, and the jobs table is the kernel's."""
     queue = JobQueue(resources.database)
     here = await queue.enqueue("tidy-test", {}, require_handler=False)
 
@@ -649,7 +556,6 @@ async def test_asking_about_no_jobs_asks_the_database_nothing(resources: Resourc
 async def test_a_database_already_at_this_version_has_its_survey_table_left_alone(
     resources: Resources,
 ) -> None:
-    """The initializer is told what is on disk and builds only what is missing from it."""
     async with resources.database.write() as connection:
         await connection.execute(
             "INSERT INTO tidy_surveys (name, count, frees_bytes, surveyed_at) "
@@ -665,7 +571,6 @@ async def test_a_database_already_at_this_version_has_its_survey_table_left_alon
 async def test_files_gone_from_disk_are_counted_and_left_to_their_task(
     resources: Resources,
 ) -> None:
-    """The count reads rows alone; removing them needs the disk, so it is a task's."""
     assert (await GoneFiles(resources).survey()).count == 0
     one = await _asset(resources, placed=True)
     await resources.database.execute(
@@ -685,7 +590,6 @@ async def test_files_gone_from_disk_are_counted_and_left_to_their_task(
 async def test_only_a_file_with_no_copy_left_is_named_by_its_last_one(
     resources: Resources, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The places of the rest are not read."""
     here, gone, nowhere = [
         await _asset(resources, placed=True),
         await _asset(resources, placed=True),
@@ -721,7 +625,6 @@ def test_a_kept_count_is_too_old_to_delete_from_after_an_hour() -> None:
     assert not tidy.is_stale(counted(_EPOCH), now=limit)
     assert tidy.is_stale(counted(_EPOCH), now=limit + 1)
     assert not tidy.is_stale(counted(None), now=limit + 1), "counted just now"
-    # Against the clock, where no moment is handed.
     assert tidy.is_stale(counted(_EPOCH))
     assert not tidy.is_stale(counted(int(time.time())))
 

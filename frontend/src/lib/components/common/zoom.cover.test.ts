@@ -1,4 +1,3 @@
-/* Taking back the first half of a double press, so the picture is as it was before it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Zoomable } from './zoom.svelte';
@@ -9,7 +8,6 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	view = new Zoomable();
 	const picture = document.createElement('img');
-	/* 400 by 300 at fit, its middle at 200, 150, growing as it is magnified. */
 	picture.getBoundingClientRect = () =>
 		new DOMRect(200 - 200 * view.zoom, 150 - 150 * view.zoom, 400 * view.zoom, 300 * view.zoom);
 	view.watch(picture);
@@ -87,7 +85,6 @@ it('forgets a drag at the next press, at fit too', () => {
 });
 
 describe('fingers on a phone', () => {
-	/* A 400 by 800 frame, the picture twice as wide as tall: 400 by 200 at fit, its middle 200, 400. */
 	let picture: HTMLElement;
 
 	function draw(element: HTMLElement, own: { width: number; height: number } | null) {
@@ -117,7 +114,6 @@ describe('fingers on a phone', () => {
 	it('scales the picture as the two part, about the point between them', () => {
 		pinch([250, 350], [200, 400]);
 		expect(view.zoom).toBe(2);
-		/* 100 right of the middle at fit is 200 right of it at twice the size, so it moves 100 back. */
 		expect(view.offset).toBe('-100px 0px');
 	});
 
@@ -133,7 +129,6 @@ describe('fingers on a phone', () => {
 		view.doubleTap({ clientX: 200, clientY: 400 });
 		view.touch(finger(1, 200, 400));
 		view.touchMove(finger(1, 900, 700));
-		/* 1000 by 500 in 400 by 800: 300 to spare across, none down. */
 		expect(view.offset).toBe('300px 0px');
 	});
 

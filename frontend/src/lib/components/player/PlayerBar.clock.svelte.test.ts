@@ -1,6 +1,3 @@
-/* The bar's clock and File info's Length are one length: the bar's half rounds as the record does,
- * and a finished file's playhead reads that length rather than a second short of it. */
-
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import PlayerBar from './PlayerBar.svelte';
@@ -35,7 +32,6 @@ function clockAt(position: number, duration: number): string {
 		}
 	});
 	flushSync();
-	/* The two ends of the scrub line, read as the one reading they were. */
 	const end = (which: string) =>
 		(host.querySelector(`.scrub-line .time.${which}`)?.textContent ?? '').trim();
 	return `${end('start')} / ${end('end')}`;

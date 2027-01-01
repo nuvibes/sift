@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The docs site's API reference, written from the OpenAPI file the server publishes."""
 
 from __future__ import annotations
 

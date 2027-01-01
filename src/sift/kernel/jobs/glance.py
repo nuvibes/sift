@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The few facts about the queue every admin's page draws, whatever it shows: small enough to travel
-with the live connection's word that the queue moved, so no page asks for them as tasks run."""
 
 from __future__ import annotations
 

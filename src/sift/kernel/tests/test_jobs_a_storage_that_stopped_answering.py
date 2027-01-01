@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A job whose read was given up is held, not failed: back in the line with its attempt handed
-back and its storage named, passed over while the storage is not answering, and run again once the
-read still out returns, woken by that and nothing else."""
 
 from __future__ import annotations
 
@@ -91,9 +88,6 @@ async def test_a_job_whose_read_stopped_answering_is_held_and_runs_once_it_answe
 async def test_stopping_with_a_read_still_out_does_not_wait_for_it(
     job_queue: JobQueue, share: lanes.StorageLanes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A thread blocked on a share cannot be stopped: the pool's stop, past its grace, leaves it
-    out holding its place, and the process's own exit is cut short past
-    `main.LEFTOVER_THREADS_SECONDS`."""
     released = threading.Event()
     started = threading.Event()
 

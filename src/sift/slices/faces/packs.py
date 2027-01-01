@@ -1,28 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sharing a curated set of reference faces, and taking one in.
-
-**Nobody writes a manifest.** Everything Sift can work out (the model, the counts, the dates, the
-digests, the quality of each picture) it works out. What is left is what no program can derive:
-the other names a person is known by, and links to where their content is. Those come from an
-optional spreadsheet dropped beside the folders, in the same four columns a list of people already
-has, and a set with no spreadsheet is perfectly valid.
-
-**Scope: people, their other names, their links, and reference faces. Nothing else.** Tags and
-collections were considered for the same container and deliberately left out. Do not generalise it.
-
-Two properties, and they are mechanics rather than intentions:
-
-**Importing the same pack twice writes nothing the second time.** Every reference is keyed by the
-identity of its picture. A *later edition* replaces what the earlier one brought: an edition is a
-later file from the same library (`Pack.library`), or of the same name from a file that names none.
-
-**Descriptions by default, pictures only if the maintainer opts in.** A description cannot be turned
-back into a photograph of somebody, so a pack of numbers hands on far less about real people than a
-pack of pictures does. The cost is that a pack is bound to the model that made it, so the manifest
-says which, and **a pack made by a different model is refused rather than silently compared**.
-Numbers from two different models are not merely less accurate together; they are meaningless
-together, and the failure would look like poor matching rather than like a mistake.
-"""
 
 from __future__ import annotations
 
@@ -39,22 +15,16 @@ from blake3 import blake3
 from sift.slices.faces import recognize
 from sift.slices.faces.models import Vector
 
-#: The format's own version, so a file from a much newer Sift is refused rather than half-read.
-#: Version 2 added `PackedPerson.confirmed`, version 3 `Pack.library`.
 FORMAT = 3
 
-#: Every version this Sift reads.
 READABLE = frozenset({1, 2, 3})
 
-#: The longest library id a file is believed about; anything longer is read as no id.
 LIBRARY_ID_MAX = 64
 
 MANIFEST = "manifest.json"
 VECTORS = "vectors.bin"
 PICTURES = "pictures"
 
-#: What a file may unpack to: its fingerprints and pictures barely compress, so a file that
-#: claims far more than this is built to fill memory.
 _UNPACKED_FLOOR = 64 * 1024 * 1024
 _UNPACKED_PER_BYTE = 16
 
@@ -62,18 +32,14 @@ TOO_LARGE = "This file is too large to be a facial fingerprints file, so Sift di
 
 
 class PackError(Exception):
-    """A pack cannot be read, or does not belong here. The message is written to be shown, in the
-    words the screen uses: a pack is "a file of facial fingerprints" to anybody reading it."""
+    pass
 
 
-#: What every file that is not one of these is told.
 NOT_ONE = "That isn't a facial fingerprints file."
 
 
 @dataclass(frozen=True, slots=True)
 class PackedFace:
-    """One reference face inside a pack."""
-
     digest: str
     quality: float
     vector: Vector
@@ -82,28 +48,21 @@ class PackedFace:
 
 @dataclass(frozen=True, slots=True)
 class PackedPerson:
-    """One person inside a pack."""
-
     name: str
     aliases: tuple[str, ...]
     links: tuple[str, ...]
     faces: tuple[PackedFace, ...]
-    #: How many confirmed faces they had in the library the file was made from, so the side that
-    #: takes it in can say how surely they will be recognized. None from a file that never said.
     confirmed: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Pack:
-    """A whole pack, read into memory. They are small: a few thousand descriptions is megabytes."""
-
     name: str
     version: str
     recognizer: str
     dimension: int
     people: tuple[PackedPerson, ...]
     digest: str
-    #: The id of the library that made the file, None from a file that never said.
     library: str | None = None
 
     @property
@@ -121,12 +80,6 @@ def build(
     include_pictures: bool,
     library: str | None = None,
 ) -> bytes:
-    """Write a pack.
-
-    The descriptions go in one block in the order the manifest lists them rather than one entry per
-    face: a few thousand of them as text would be several times the size and would have to be parsed
-    number by number.
-    """
     manifest: dict[str, Any] = {
         "format": FORMAT,
         "name": name,
@@ -170,11 +123,6 @@ def build(
 
 
 def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pack:
-    """Read a pack, refusing one made by another model before anything is unpacked.
-
-    `other_model` lets a swap's pictured faces through, to be described again here
-    (`PacksMixin.import_pack`); a file chosen on the Faces pane never asks for it.
-    """
     try:
         bundle = zipfile.ZipFile(BytesIO(raw))
     except zipfile.BadZipFile as error:
@@ -246,8 +194,6 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
 
 
 class _Unpacked:
-    """A pack's members read by name, refused once what they say they unpack to passes `most`."""
-
     def __init__(self, bundle: zipfile.ZipFile, *, most: int) -> None:
         self._bundle = bundle
         self._left = most
@@ -257,7 +203,6 @@ class _Unpacked:
         if size > self._left:
             raise PackError(TOO_LARGE)
         self._left -= size
-        # The reader stops at the size the member declares, so the declaration is the bound.
         return self._bundle.read(name)
 
 
@@ -274,7 +219,6 @@ def _manifest(unpacked: _Unpacked) -> dict[str, Any]:
 
 
 def _library(manifest: dict[str, Any]) -> str | None:
-    """The library id a version 3 file gave, or None; an older file is keyed by its name."""
     value = manifest.get("library")
     if int(manifest.get("format") or 0) < 3 or not isinstance(value, str):
         return None
@@ -283,7 +227,6 @@ def _library(manifest: dict[str, Any]) -> str | None:
 
 
 def _count(value: object) -> int | None:
-    """A count a file gave, or None where it gave none or something that is not one."""
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None
     return value

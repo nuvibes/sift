@@ -1,5 +1,3 @@
-/* A screen that is a panel is ONLY ever a panel. */
-
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +7,8 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ROUTES = join(SOURCE, 'routes');
 
-/** What a panel draws, which therefore belongs to the panel and to nothing else. */
 const PANEL_CONTENT = ['AssetView', 'SettingsShell', 'SettingsPane'];
 
-/** The routes that exist only to put a panel up, and the function each has to call to do it. */
 const PANEL_ROUTES: Record<string, string> = {
 	'asset/[id]/+page.svelte': 'enterAsset',
 	'settings/[[section]]/+page.svelte': 'enterSettings'
@@ -57,8 +53,6 @@ describe('screens that are panels', () => {
 	});
 });
 
-/* ...AND NOTHING LINKS TO ONE WITH A BARE ANCHOR. */
-
 function svelteFilesUnder(directory: string): string[] {
 	const found: string[] = [];
 	for (const entry of readdirSync(directory)) {
@@ -70,11 +64,9 @@ function svelteFilesUnder(directory: string): string[] {
 	return found;
 }
 
-/** Every anchor's own start tag, so the check is PER LINK rather than per file. */
 function anchorTags(source: string): string[] {
 	const tags: string[] = [];
 	for (let at = source.indexOf('<a'); at !== -1; at = source.indexOf('<a', at + 2)) {
-		// `<article`, `<aside`: the tag name has to actually end here.
 		if (/[A-Za-z-]/.test(source[at + 2] ?? '')) continue;
 		let depth = 0;
 		let end = at;
@@ -90,12 +82,10 @@ function anchorTags(source: string): string[] {
 	return tags;
 }
 
-/** Whether one anchor's start tag points at an asset. */
 function linksToAnAsset(tag: string): boolean {
 	return /href=[{"`][^]*?\/assets?\//.test(tag);
 }
 
-/** The rule an asset link has to apply, on the anchor itself. */
 const OPENS_IT_PROPERLY = 'openAssetInstead';
 
 const MARKUP = svelteFilesUnder(SOURCE).filter(

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's place while files are owed to the kept totals, or while a total moves under the count: a
-place counted from the far end of a wall takes the total only where it is the wall's own, so it is
-the ranked place at every page of a share, and a page opened at it is served."""
 
 from __future__ import annotations
 
@@ -28,7 +25,6 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.built_library import Built
 
-#: More than a press decides in its write.
 _FILES = visibility_deferred.DEFER_FROM + 600
 _SORTS = ("newest", "name_az", "largest")
 _OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1"
@@ -44,7 +40,6 @@ Library = tuple[Database, Repository, Viewer, Viewer]
 async def library(
     built_library: Built, tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Library]:
-    """A library, its admin, and a guest shown none of it."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(6_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -70,7 +65,6 @@ async def _ranked(access: Repository, viewer: Viewer, asset_id: str, **asked: An
 
 
 async def _same_places(database: Database, access: Repository, viewer: Viewer) -> int:
-    """Files along the viewer's wall, each at its ranked place in every order, and its page."""
     rows = await database.fetch_all(
         "SELECT asset_id FROM viewer_assets WHERE user_id = ? ORDER BY asset_id", (viewer.id,)
     )
@@ -136,7 +130,6 @@ async def test_an_admins_place_while_a_large_import_is_owed(library: Library) ->
 
 @pytest.fixture
 def after_total(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[[], Awaitable[None]]], None]:
-    """Runs a write once, after the next place has read its total and before it counts."""
 
     def arrange(write: Callable[[], Awaitable[None]]) -> None:
         real, left = Repository._page_total, [write]
@@ -173,18 +166,15 @@ async def test_a_total_that_moves_under_the_count_is_not_counted_from(
         assert await database.fetch_one(_OWED) is None
 
     after_total(write)
-    # Near the end, so it is counted from there; the files come after it.
     assert await access.position_of(guest, first[-2], sort="newest") == len(first) - 2
 
 
 async def test_a_place_before_the_first_row_is_counted_again(
     library: Library, after_total: Callable[[Callable[[], Awaitable[None]]], None]
 ) -> None:
-    """A filter's own total moves with no kept total moved."""
     database, access, admin, _guest = library
     rows = await database.fetch_all("SELECT id FROM assets ORDER BY added_at DESC, id DESC")
     ids = [str(row["id"]) for row in rows]
-    # The last files of the library, so the place is counted from the end.
     kept, more = ids[-40:-37], ids[-37:]
     tag = new_id()
     async with database.write() as connection:

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A re-match's look at the names Sift gave: one that no longer clears the rule that gave it
-becomes a question, once; and what a switch of the recognition model took off is said."""
 
 from __future__ import annotations
 
@@ -20,27 +18,14 @@ from sift.slices.faces.store_records import SetAside, SiftNamed
 
 log = get_logger("sift.slices.faces.service_matching")
 
-#: How many of Sift's names one read holds: about 40 MB of descriptions.
 _NAMES_A_READ = 20_000
 
-#: How far under the line that gave a name a face may sit and keep it. A person's pictures move
-#: by a few hundredths whenever Sift learns; without the gap one pass names a face at the line
-#: and the next asks about it.
 HOLDS_WITHIN = 0.05
 
 
 def under_her_line(
     named: SiftNamed, gallery: matching.Gallery, counts: Mapping[str, int], setting: float
 ) -> list[tuple[int, float]]:
-    """The rows of `named` whose face is well under her own line today (`HOLDS_WITHIN`), each
-    with its likeness to her.
-
-    Her line is `tuning.bar_for` with no look-alike counted: two people alike are asked about once,
-    as a pair. Left standing: everybody where a match may only ask (`ALWAYS_ASK`, starters alone),
-    anybody with no picture this model described, and a face named with its group while the
-    group's middle is still near `tuning.GROUP_NAME` or the group is gone.
-    """
-    # Imported here: the face service names numpy only for signatures.
     import numpy as np
 
     if setting >= tuning.ALWAYS_ASK:
@@ -71,12 +56,7 @@ def under_her_line(
 
 
 class RecheckingMixin(TakingBackMixin):
-    """Asking about a name of Sift's own that its rule no longer gives."""
-
     async def _ask_about_names_again(self, configured: Configured) -> tuple[int, float]:
-        """Step 4 of a re-match: the names that no longer hold become questions, on one receipt a
-        person. How many, and the seconds it took. Read after the pass has learned, so a name is
-        judged by the pictures the next pass will compare with."""
         started = time.perf_counter()
         held = await self._references_for(configured.groups, configured.recognizer)
         unsure = await self._names_no_longer_clear(configured, held.gallery, held.counts)
@@ -88,14 +68,6 @@ class RecheckingMixin(TakingBackMixin):
         return taken_back, time.perf_counter() - started
 
     async def say_which_names_went(self) -> int:
-        """Write a line a person for the names a switch of the recognition model took off and the
-        match after it did not give again. How many names that was.
-
-        Nothing until every file and picture is measured by the model now set: a match between two
-        pages of the switch compares with pictures only half measured. A face named again, or
-        answered as not that person, has nothing to say. One the switch had to delete, or a scan
-        meanwhile found no more, is said on a line of its own, with no Undo.
-        """
         recognizer = (await self.configuration()).recognizer
         held = await self._store.names_set_aside()
         if (
@@ -127,8 +99,6 @@ class RecheckingMixin(TakingBackMixin):
         return said
 
     async def _record_not_named_again(self, person_id: str, faces: Mapping[str, SetAside]) -> None:
-        """The line for the names the new model did not give again. No score goes on it: the one
-        each face had was the model before's, which this one's lines would misread."""
         name = await self._store.person_name(person_id)
         if name is None:
             return
@@ -149,7 +119,6 @@ class RecheckingMixin(TakingBackMixin):
     async def _record_gone(
         self, person_id: str, faces: Mapping[str, SetAside], *, picture_gone: bool
     ) -> None:
-        """The line for the named faces that are no longer there to name."""
         name = await self._store.person_name(person_id)
         if name is None:
             return
@@ -178,14 +147,6 @@ class RecheckingMixin(TakingBackMixin):
     async def _names_no_longer_clear(
         self, configured: Configured, gallery: matching.Gallery, counts: Mapping[str, int]
     ) -> dict[str, list[tuple[str, str, float | None]]]:
-        """Every face Sift named, against the rule that named it.
-
-        The rule is the one a face arriving today meets: `tuning.CORROBORATED_CONFIDENCE` where
-        a pass filed the file under her, her own line otherwise (`under_her_line`). One well
-        under it becomes a question `AskedBy.UNSURE`, which no re-match names or withdraws, so a
-        face is taken back once. Never a name somebody gave. Returns per person the face, its
-        file and the confidence it was named at: what `_record_no_longer_sure` writes down.
-        """
         unsure: dict[str, list[tuple[str, str, float | None]]] = {}
         after = ""
         while True:
@@ -205,7 +166,6 @@ class RecheckingMixin(TakingBackMixin):
                 if own < tuning.CORROBORATED_CONFIDENCE - HOLDS_WITHIN
                 or named.people[at] not in filed.get(named.asset_ids[at], ())
             }
-            # Read again beside the write: a name somebody gave meanwhile is theirs.
             now = await self._store.tracks(list(fails))
             landed = await self._store.restate(
                 [

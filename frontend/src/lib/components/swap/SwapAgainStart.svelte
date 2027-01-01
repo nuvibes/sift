@@ -1,10 +1,5 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: it reads and starts real swaps. */
-	/*
-	 * Swap again with one device: the way and the offer of the last swap with it, started at once
-	 * when they are whole (`againReady`), for that device only. Where something is missing (a
-	 * single file was all it offered, or the tunnel is gone) Start opens on that way, for the rest.
-	 */
 	import { onMount } from 'svelte';
 	import { ApiError } from '$lib/api/client';
 	import { Empty, Problem } from '$lib/components/common';

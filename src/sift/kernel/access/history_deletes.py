@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a delete's line in App History may say of each thing it ended: that thing's own clause where
-one press deleted several kinds, and the files a deleted person was on, by the names they have now."""
 
 from __future__ import annotations
 
@@ -27,8 +25,6 @@ from sift.kernel.sql_splice import splice
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_feed import Press
 
-# The payload of the act of each press that deleted one thing (`:things`, `[top, kind, id]`, `top` the
-# press's newest act): a seek on the thing's own acts.
 _THEIR_DELETES = """
 SELECT json_extract(j.value, '$[0]') AS top, s.kind AS kind, d.payload AS payload
   FROM json_each(:things) j
@@ -39,7 +35,6 @@ SELECT json_extract(j.value, '$[0]') AS top, s.kind AS kind, d.payload AS payloa
  WHERE d.verb = 'deleted' AND d.press_id = t.press_id
 """
 
-# Which of these files are still here, and whether this viewer may be told of each.
 _TOLD_OF = """
 SELECT a.id AS id,
        EXISTS (SELECT 1 FROM viewer_assets v
@@ -48,9 +43,6 @@ SELECT a.id AS id,
   FROM json_each(:files) j CROSS JOIN assets a ON a.id = j.value
 """
 
-# Over each press of files deleted from the disk (`:presses`, each by its newest act): the copies
-# that went beyond the first of each file, and the files that stay in Sift. Only the acts that say
-# either are read past their own row, and those this viewer is told of are summed.
 _COPIES_OF = splice(
     """
 SELECT j.value AS top, SUM(MAX(COALESCE(json_extract(d.payload, '$.copies'), 1) - 1, 0)) AS extra,
@@ -70,8 +62,6 @@ type _Payload = Mapping[str, object]
 
 
 def _alone(press: Press) -> list[tuple[str, str]]:
-    """The one thing of each kind that a press of several kinds deleted. A press that deleted files
-    names the files alone, and several of a kind are counted, with no clause of one of them."""
     counts = press.subject_counts
     if press.event.verb != "deleted" or len(counts) < 2 or "asset" in counts:
         return []
@@ -81,7 +71,6 @@ def _alone(press: Press) -> list[tuple[str, str]]:
 async def _each_payload(
     database: Database, presses: Sequence[Press]
 ) -> dict[str, dict[str, _Payload]]:
-    """What each thing deleted alone of its kind kept of its delete, by press and kind."""
     asked = [[press.event.id, *thing] for press in presses for thing in _alone(press)]
     if not asked:
         return {}
@@ -99,7 +88,6 @@ def _files_of(payload: _Payload) -> list[str]:
 def _with_files(
     payload: _Payload, told: Mapping[str, bool], names: Mapping[tuple[str, str], str]
 ) -> _Payload:
-    """The payload with its files by name, and counting none that this viewer may not be told of."""
     files = _files_of(payload)
     count = payload.get(WAS_ON)
     if not files or not isinstance(count, int):
@@ -115,7 +103,6 @@ def _with_files(
 
 
 def _off_the_disk(press: Press) -> bool:
-    """Whether this line is of several files deleted from the disk."""
     return (
         press.event.verb == "deleted"
         and press.folded > 1
@@ -127,8 +114,6 @@ def _off_the_disk(press: Press) -> bool:
 async def _copies_told(
     database: Database, viewer: Viewer, presses: Sequence[Press]
 ) -> dict[str, _Payload]:
-    """What each line of several files deleted from the disk says of their copies: how many went,
-    and how many of the files stay in Sift, as this viewer is told of them."""
     asked = {press.event.id: press for press in presses if _off_the_disk(press)}
     if not asked:
         return {}
@@ -144,13 +129,11 @@ async def _copies_told(
         extra, stay = (0, 0) if row is None else (int(row["extra"]), int(row["elsewhere"]))
         newest = say.payload_of(press.event.payload)
         files = press.subject_counts["asset"]
-        # The newest act's own numbers are of its one file.
         told[key] = {**newest, COPIES: files + extra, ELSEWHERE: stay}
     return told
 
 
 async def deletes_told(database: Database, viewer: Viewer, presses: Sequence[Press]) -> list[Press]:
-    """A page's deletes, each carrying what its line says of the things it ended."""
     each = await _each_payload(database, presses)
     alone = {
         press.event.id: say.payload_of(press.event.payload)

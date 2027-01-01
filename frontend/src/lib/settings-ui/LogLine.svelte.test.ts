@@ -1,5 +1,3 @@
-/* A log line is read whole: cut at its column's end with an ellipsis, nothing past
- * `route=/downloads/glanc...` could be read. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -8,7 +6,6 @@ import LogLine, { fields, rest } from './LogLine.svelte';
 import lineSource from './LogLine.svelte?raw';
 import listSource from './ApplicationLog.svelte?raw';
 
-/* A long request, as the server writes one: the tail is the part a cut line hid. */
 const PATH = '/downloads/glance/01J8ZQ4W3N7V5K2M6P8R9T0X1Y/pieces/that-go-on-past-the-column';
 const RAW = JSON.stringify({
 	timestamp: '2026-09-30T19:21:04.117Z',
@@ -42,7 +39,6 @@ const css = (compile(lineSource, { filename: 'LogLine.svelte', css: 'external' }
 	.replace(/\.svelte-[a-z0-9]+/g, '')
 	.replace(/\s+/g, ' ');
 
-/** Every rule whose selector names `name`, joined. */
 function rulesFor(name: string): string {
 	return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
 		.filter(([, selector]) => selector.split(/[\s,>]+/).includes(name))

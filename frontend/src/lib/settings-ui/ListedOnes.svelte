@@ -1,6 +1,4 @@
 <script lang="ts" module>
-	/** One thing on the page: by its name, which opens it, and why it is listed where that is known.
-	 * One with no name is a file this user may not see; one with no id has nowhere to go. */
 	export interface ListedOne {
 		key: string;
 		id: string | null;
@@ -8,7 +6,6 @@
 		why?: string | null;
 	}
 
-	/** What one read of the page answers: how many there are, and the ones read. */
 	export interface ListedPage {
 		total: number;
 		items: ListedOne[];
@@ -16,7 +13,6 @@
 </script>
 
 <script lang="ts">
-	/* The things a count counts, on a page of their own: the press on the count opens it. */
 	import type { Snippet } from 'svelte';
 	import {
 		AssetLink,
@@ -36,9 +32,7 @@
 	import { drilldown } from './drilldown.svelte';
 
 	interface Props {
-		/** The page's title, which also names its list. */
 		title: string;
-		/** The page's crumb in a settings path. */
 		door: string;
 		kind: 'asset' | 'folder';
 		load: (limit: number, offset: number) => Promise<ListedPage>;
@@ -49,7 +43,6 @@
 	let { title, door, kind, load, tone = 'link', children }: Props = $props();
 
 	/* LIVE: nothing moves it (read each time the page opens; the count that opens it is re-read) */
-	/* How many one read asks for; the page draws a few at a time of them. */
 	const READ = 50;
 
 	let items = $state<ListedOne[] | null>(null);
@@ -69,8 +62,6 @@
 		const held = items ?? [];
 		try {
 			const answer = await load(READ, held.length);
-			/* What left the list between two reads shifts the rest: a row already held is not drawn
-			   twice, and a read that finds no more is the end of the list. */
 			const known = new Set(held.map((one) => one.key));
 			items = [...held, ...answer.items.filter((one) => !known.has(one.key))];
 			total = answer.items.length > 0 ? answer.total : items.length;
@@ -119,7 +110,6 @@
 {/snippet}
 
 <style>
-	/* The name, and why under it, one step down. */
 	.subject {
 		display: flex;
 		flex-direction: column;

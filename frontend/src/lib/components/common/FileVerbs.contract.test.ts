@@ -1,19 +1,13 @@
-/* One place declares what can be done to a file, one writes it, one calls it: the verb list is
- * built in one file, each changing endpoint has named callers, and a shared component has two
- * users. Static: it proves one caller, not a right one. */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-/** All of `src`, resolved from this file, since the runner starts from more than one place. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 const HOST = 'lib/components/common/FileVerbs.svelte';
 
-/** Every endpoint that changes a file and who may ask for it, each with its reason. */
 const WRITES: { endpoint: string; pattern: RegExp; callers: Record<string, string> }[] = [
 	{
 		endpoint: 'rename a file',
@@ -55,7 +49,6 @@ const WRITES: { endpoint: string; pattern: RegExp; callers: Record<string, strin
 	}
 ];
 
-/** What a file imports off the shared index: an import is the only mention that is a use. */
 function barrelNames(source: string): Set<string> {
 	const names = new Set<string>();
 	for (const clause of source.matchAll(
@@ -89,12 +82,10 @@ const files = everySourceFile(SOURCE)
 		where: relative(SOURCE, path).split('\\').join('/'),
 		source: readFileSync(path, 'utf8')
 	}))
-	// The schema and tests name endpoints without calling them.
 	.filter((file) => file.where !== 'lib/api/schema.d.ts' && !file.where.endsWith('.test.ts'));
 
 describe('the file verbs are declared and wired in one place', () => {
 	it('surveys the interface rather than an empty tree', () => {
-		// Or every rule passes by finding nothing.
 		expect(files.length).toBeGreaterThan(100);
 		expect(files.some((file) => file.where === HOST)).toBe(true);
 	});
@@ -103,7 +94,6 @@ describe('the file verbs are declared and wired in one place', () => {
 		const building = files
 			.filter((file) => /\bfileVerbs\s*\(/.test(file.source))
 			.map((file) => file.where)
-			// The module that defines it, and the host that calls it.
 			.filter((where) => where !== 'lib/grid/verbs.ts');
 
 		expect(building).toEqual([HOST]);
@@ -134,7 +124,6 @@ describe('every endpoint that changes a file has a named caller', () => {
 	}
 
 	it('names a reason against every caller', () => {
-		// A blank reason is how an allowlist turns into a record.
 		for (const write of WRITES) {
 			for (const [caller, reason] of Object.entries(write.callers)) {
 				expect(reason.length, `${write.endpoint} -> ${caller}`).toBeGreaterThan(20);
@@ -143,7 +132,6 @@ describe('every endpoint that changes a file has a named caller', () => {
 	});
 });
 
-/** Shared components that rightly have one user, each with why. */
 const ONE_USER_IS_RIGHT: Record<string, string> = {
 	'EditMarks.svelte':
 		"the one cross and tick inside the box of a value edited where it stands, which today is a file's record; a second value edited in place comes through here, so the two cannot drift",
@@ -175,16 +163,13 @@ const ONE_USER_IS_RIGHT: Record<string, string> = {
 		'drawn by ContextMenuGroup at the head of every group and by nothing else: a line placed by hand is what check_menu_groups.js refuses, so its one user is the rule rather than a gap, and the separator stays its own file so the gallery can show the line itself',
 	'PictureViewer.svelte':
 		'reached through EntityHeader, which is the header EVERY entity page draws, so a second direct user would be a page opening a picture without the header that owns the one it is showing; it is a flavour of Modal rather than a layout of its own, which is why it sits beside Modal and not beside the header'
-	/* TagChip, PickMenu and RowMenu have more than one user, so the ordinary rule covers them. */
 };
 
 describe('a shared component has more than one user', () => {
-	/* Something in `common/` claims more than one screen wants it. */
 	const shared = files.filter(
 		(file) =>
 			file.where.startsWith('lib/components/common/') &&
 			file.where.endsWith('.svelte') &&
-			/* A `.test.svelte` is a harness with one user by definition. */
 			!file.where.endsWith('.test.svelte')
 	);
 
@@ -193,10 +178,6 @@ describe('a shared component has more than one user', () => {
 	});
 
 	it('leaves out harnesses and nothing else', () => {
-		/*
-		 * Narrowing a check cannot fail, so this holds the exclusion to exactly harnesses, and
-		 * some.
-		 */
 		const everySvelte = files.filter(
 			(file) => file.where.startsWith('lib/components/common/') && file.where.endsWith('.svelte')
 		);
@@ -211,7 +192,6 @@ describe('a shared component has more than one user', () => {
 	});
 
 	it('excuses nothing that is not there', () => {
-		// An excuse for a deleted name would pass to whatever takes it next.
 		const names = shared.map((component) => component.where.split('/').pop());
 		for (const excused of Object.keys(ONE_USER_IS_RIGHT)) {
 			expect(names, `${excused} is excused but is not here`).toContain(excused);
@@ -225,13 +205,9 @@ describe('a shared component has more than one user', () => {
 			const users = files
 				.filter((file) => file.where !== component.where)
 				.filter((file) => {
-					// By path or by name off the index; the index itself is not a use.
 					if (file.where === 'lib/components/common/index.ts') return false;
-					// Nor the gallery, which draws everything and would excuse every entry.
 					if (file.where.startsWith('routes/design/')) return false;
-					// Nor a test harness.
 					if (file.where.endsWith('.test.svelte')) return false;
-					/* A boundary on the path, or `Tabs.svelte` would match `MobileTabs.svelte`. */
 					return (
 						new RegExp(`\\b${stem}\\.svelte`).test(file.source) ||
 						barrelNames(file.source).has(stem)
@@ -241,7 +217,6 @@ describe('a shared component has more than one user', () => {
 
 			const excused = ONE_USER_IS_RIGHT[name];
 			if (excused) {
-				// An excused component with a second user, or none, fails.
 				expect(users.length, `${stem}: ${excused}`).toBe(1);
 				return;
 			}
@@ -253,31 +228,24 @@ describe('a shared component has more than one user', () => {
 	}
 });
 
-/** Bars over picked files that are not library files, so no file verb can act on them, each with why. */
 const NOT_LIBRARY_FILES: Record<string, string> = {
 	'lib/components/organize/SkippedPanel.svelte':
 		'its rows are paths on disk that Sift left out (a folder and a path, no asset id), and Try again only forgets the refusal'
 };
 
-/* The bar a wall raises over picked files (`noun="file"`) draws the declared verbs. */
 describe('a bar raised over picked files draws the declared verbs', () => {
 	const walls = files
-		// Not the gallery, which draws the bar as a specimen.
 		.filter((file) => !file.where.startsWith('routes/design/'))
-		// A `.test.svelte` is a harness that mounts a bar so a test can drive it; it is not a wall.
 		.filter((file) => !file.where.endsWith('.test.svelte'))
-		// The bar's own noun, not a page search's.
 		.filter((file) => /<ActionBar\b[^>]*\bnoun=(?:"file"|\{picks\})/s.test(file.source))
 		.map((file) => file.where)
 		.sort();
 
 	it('finds the walls, so the rule below is not vacuous', () => {
-		// Named, so a rename that finds none fails.
 		expect(walls).toContain('lib/components/AssetGrid.svelte');
 	});
 
 	it('excuses only bars that are here, each with a reason', () => {
-		// An excuse for a bar that is gone would pass to whatever takes the name next.
 		for (const [excused, reason] of Object.entries(NOT_LIBRARY_FILES)) {
 			expect(walls, `${excused} is excused but raises no bar over files`).toContain(excused);
 			expect(reason.length, excused).toBeGreaterThan(20);
@@ -288,13 +256,11 @@ describe('a bar raised over picked files draws the declared verbs', () => {
 		it(`${where} draws its bar from the verbs`, () => {
 			const source = files.find((file) => file.where === where)?.source ?? '';
 			if (NOT_LIBRARY_FILES[where]) {
-				// Excused rows carry no asset id; a file verb or its host here means the excuse is stale.
 				expect(/<VerbButtons[\s/>]|<FileVerbs[\s/>]/.test(source), NOT_LIBRARY_FILES[where]).toBe(
 					false
 				);
 				return;
 			}
-			// The tag, not a prefix that a lookalike name contains.
 			expect(/<VerbButtons[\s/>]/.test(source), 'a bar over files with no VerbButtons in it').toBe(
 				true
 			);

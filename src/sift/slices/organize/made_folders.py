@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders a rule's move creates on the way to its target, which the move's Undo removes."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ from sift.slices.organize.asking import ask
 
 log = get_logger(__name__)
 
-#: The payload key of the folders above a moved file that Sift created.
 MADE = "made"
 
 _MADE_BY_SIFT = """
@@ -44,17 +42,13 @@ _RULED = "SELECT folder_id, target_folder_id FROM move_rules"
 
 
 class MadeFolders:
-    """What Sift created at a target, told to each receipt and removed by an Undo."""
-
     def __init__(self, database: Database, library: LibraryStore, access: Repository) -> None:
         self._db = database
         self._library = library
         self._access = access
-        #: Whether Sift created a folder, by its library folder and path, once it was asked.
         self._known: dict[tuple[str, str], bool] = {}
 
     async def create(self, root: Root, folder: str) -> tuple[str, ...]:
-        """Create the folder and those above it that are missing; which of them all are Sift's."""
         base = Path(root.abs_path)
         above = _with_those_above(folder)
         missing = await ask(base, partial(_missing, base, above))
@@ -74,12 +68,10 @@ class MadeFolders:
         return known
 
     async def on_the_way_of(self, asset_id: str, move_id: str) -> list[str]:
-        """The folders of Sift's that a recorded move of this file went into."""
         rows = await self._db.fetch_all(_MADE_ON_THE_WAY, (asset_id, MOVE_QUEUE, move_id))
         return [str(row["path"]) for row in rows]
 
     async def remove(self, root: Root, paths: Collection[str]) -> int:
-        """Remove those the disk says are empty, deepest first; how many went."""
         ruled = {str(one) for row in await self._db.fetch_all(_RULED) for one in tuple(row)}
         gone = 0
         try:
@@ -90,7 +82,6 @@ class MadeFolders:
         return gone
 
     async def _remove_one(self, root: Root, path: str, ruled: Collection[str]) -> bool:
-        """Remove one folder that is empty and has no rule and no sharing of its own."""
         base = Path(root.abs_path)
         row = await self._library.folder_at(root.id, path)
         if row is not None and (
@@ -111,5 +102,4 @@ def _with_those_above(folder: str) -> list[str]:
 
 
 def _missing(base: Path, paths: list[str]) -> list[str]:
-    """Blocking."""
     return [one for one in paths if not os.path.isdir(system_path(base / one))]

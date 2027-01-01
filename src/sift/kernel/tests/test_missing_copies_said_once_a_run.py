@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A run over files whose copies are gone says so in one line with the count; each file's own line
-is at debug."""
 
 from __future__ import annotations
 

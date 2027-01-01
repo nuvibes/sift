@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""More areas of the statement ledger's walk (`statement_asks`): Loops, what is stored twice, the
-stash-boxes, Import and Backup.
-
-Not asked: a route that puts its question to a stash-box, which the walk has none of.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +14,6 @@ _BOX = "01HX0000000000000000000B01"
 _LOOP = "01HX0000000000000000000L01"
 _GUESTS_LOOP = "01HX0000000000000000000L02"
 
-#: A row for each so many of a library's files or names, so each list grows with the library.
 _EVERY = 50
 
 _MADE_BOX = (
@@ -60,7 +54,6 @@ INSERT INTO stash_box_undecided (subject, local_id, candidates, seen_at)
 SELECT 'person', id, 2, 0 FROM people WHERE rowid % 4 = 1
 """
 
-#: Who asks, what the ask is called, and its path.
 Read = tuple[str, str, str]
 
 _PAGE = "limit=50&offset=0"
@@ -68,7 +61,6 @@ _PAGE = "limit=50&offset=0"
 _EVERY_LOOP = "reads every Loop for one page of them"
 _EVERY_ANSWER = "reads every answer the stash-boxes gave for one page of them"
 
-#: This module's part of `statement_asks.OWED`.
 OWED: Mapping[str, str] = {
     **{
         f"{who} GET /api/loops{narrowed}": _EVERY_LOOP
@@ -86,7 +78,6 @@ OWED: Mapping[str, str] = {
 
 
 def _answer(subject: Subject) -> str:
-    """What the box is held to have said of one thing."""
     return as_json(
         [
             FoundRecord(
@@ -103,7 +94,6 @@ def _answer(subject: Subject) -> str:
 
 
 def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
-    """A stash-box with what it said of a share of the library, loops, and files stored twice."""
     connection.execute(_MADE_BOX, (_BOX,))
     for subject, one in (
         (Subject.PERSON, lib.person),
@@ -119,12 +109,10 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
     connection.execute(_MADE_LOOP, (_GUESTS_LOOP, lib.guest_video, lib.guests[0]))
     connection.execute(_MORE_LOOPS, (lib.admin, _EVERY))
     connection.execute(_TAGGED_LOOPS, (lib.tag,))
-    # A few at any size: many in one write are a large move, which every later read would wait out.
     connection.execute(_SECOND_COPIES, (json.dumps([lib.asset, lib.video, lib.guest_asset]),))
 
 
 def loops(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """The Loops page as it opens, sorted, searched and narrowed, and one Loop."""
     found = []
     for who, one, video in (
         ("admin", _LOOP, lib.video),
@@ -147,7 +135,6 @@ def loops(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def stored_twice(_lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """Files kept in more than one place, by hand and by the automatic rule."""
     asked = {
         "GET /api/reclaim": f"/api/reclaim?{_PAGE}",
         "GET /api/reclaim/automatic": f"/api/reclaim/automatic?{_PAGE}",
@@ -157,7 +144,6 @@ def stored_twice(_lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def stash_boxes(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """What the stash-boxes said, as Sift kept it: what waits, what is linked, and one record's."""
     asked = {
         "GET /api/stash-boxes/matches": f"/api/stash-boxes/matches?{_PAGE}",
         "GET /api/stash-boxes/matches answered": (
@@ -181,7 +167,6 @@ def stash_boxes(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
 
 
 def import_and_backup(_lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
-    """Import's settings and the Backup page."""
     return [
         ("admin", f"GET {path}", path)
         for path in (

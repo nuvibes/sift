@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each kind of recap card's voice reads from its figures: the words for its slots, and the
-stories those figures tell. See `recaps_voice`."""
 
 from __future__ import annotations
 
@@ -50,13 +48,10 @@ _DAY = 24 * _HOUR
 
 _KINDS = (*statements.KINDS, THEATER)
 
-#: What each kind of time is called where a line names what most of it went on.
 _LEADS = {"video": "videos", "image": "pictures", "gif": "GIFs", THEATER: "Theater"}
 
-#: What each kind is called where a line sets two of them side by side.
 _KIND_NAMES = {"video": "videos", "image": "pictures", "gif": "GIFs", THEATER: "Theater"}
 
-#: How much viewing makes a long period, by kind.
 _LONG = {
     PeriodKind.DAY: 4 * _HOUR,
     PeriodKind.WEEK: 15 * _HOUR,
@@ -70,7 +65,6 @@ def _story(*pairs: tuple[str, bool]) -> frozenset[str]:
 
 
 def _words(slots: Mapping[str, Slot | None]) -> dict[str, Slot]:
-    """The slots with words in them: one left empty keeps its phrasings from being chosen."""
     return {name: value for name, value in slots.items() if value}
 
 
@@ -84,7 +78,6 @@ def _long(total: int) -> str | None:
 
 
 def _a_length(ms: int) -> bool:
-    """Whether a part is long enough to be said as a length rather than "under a minute"."""
     return 2 * ms >= _MINUTE
 
 
@@ -115,7 +108,6 @@ def _headline(card: Card) -> Facts | None:
     return Facts(
         slots,
         _story(
-            # Each names a second part by its length, so that part has to have one.
             ("theater", 2 * parts[THEATER] >= total and _a_length(total - parts[THEATER])),
             ("video", 5 * parts["video"] >= 3 * total and _a_length(parts["image"])),
             ("pictures", 5 * parts["image"] >= 3 * total and _a_length(parts["video"])),
@@ -152,7 +144,6 @@ def _compared(card: Card) -> Facts | None:
 
 
 def _crowned(kind: str, prefix: str) -> Callable[[Card], Facts | None]:
-    """A card crowning one person, Site, tag or song: its time, and its share of everything."""
 
     def read(card: Card) -> Facts | None:
         one = named_of(card, kind)
@@ -223,12 +214,10 @@ def _moments(card: Card, metric: str) -> list[tuple[int, str]]:
 
 
 def _minute(period: Period, at: datetime) -> int:
-    """A moment's minute of the period's first day: past 1439 for a day's own late finish."""
     return (at.date() - period.first).days * 24 * 60 + at.hour * 60 + at.minute
 
 
 def _at(card: Card, at: datetime) -> tuple[str, str]:
-    """(where a moment sits in a line, the shorter form for a headline)."""
     clock = statements.clock(at.hour * 60 + at.minute, card.period.hours)
     if card.is_day:
         return clock, clock
@@ -286,7 +275,6 @@ def _first_last(card: Card) -> Facts | None:
 
 
 def _top(card: Card, metric: str, keys: tuple[str, ...]) -> tuple[int, int] | None:
-    """The key with the most, as a number, and its figure; the earliest on a tie."""
     best: tuple[int, int] | None = None
     for key in keys:
         value = card.figures.get(metric + key, 0)
@@ -452,7 +440,6 @@ def _closing(card: Card) -> Facts | None:
 
 
 def _file(card: Card, metric: str) -> tuple[str, int, str] | None:
-    """(the file's kind, its figure, its id) for the card that names one file."""
     for name in card.recipe.sources:
         if _parts(name)[1] == metric and card.figures.get(name, 0) > 0:
             kind, asset = split_file_key(_parts(name)[2])
@@ -532,7 +519,6 @@ def _session(card: Card) -> Facts | None:
 
 
 def _counted(noun: str, nouns: str, metric: str, big: int) -> Callable[[Card], Facts | None]:
-    """A card that counts one thing: downloads, or the files a wall showed."""
 
     def read(card: Card) -> Facts | None:
         n = sum(
@@ -560,7 +546,6 @@ def _counted(noun: str, nouns: str, metric: str, big: int) -> Callable[[Card], F
     return read
 
 
-#: Each measure Alongside pairs, as a line names it.
 _MEASURES = {
     "theater": "Theater",
     "starred": "favorites",
@@ -668,7 +653,6 @@ def _race(card: Card) -> Facts | None:
 
 
 def _streak(days: list[tuple[date, int]]) -> tuple[date, date] | None:
-    """The longest run of days with something viewed, the earliest on a tie."""
     best: tuple[date, date] | None = None
     start: date | None = None
     for day, value in days:
@@ -737,7 +721,6 @@ def _weekdays(viewed: list[tuple[date, int]]) -> dict[str, Slot | None]:
     return {"weekday": statements.WEEKDAYS[best], "weekday_share": found}
 
 
-#: Each kind's facts, by the kind of card.
 FACTS: Mapping[str, Callable[[Card], Facts | None]] = {
     "headline": _headline,
     "compared": _compared,
@@ -775,8 +758,6 @@ def voice(
     period: Period,
     today: date,
 ) -> Voice | None:
-    """What a card of this kind leads with, over these figures; None for a kind with no voice.
-    A period that has not ended yet says only what its days so far make true."""
     read = FACTS.get(kind)
     if read is None:
         return None

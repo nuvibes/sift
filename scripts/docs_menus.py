@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every menu item, verb, Sort and Filter choice, and the docs page that has to explain it.
-
-Read from the client's own declarations: the folder menu (`library/folder-verbs.ts`), the walls'
-verbs (`components/entity/verbs.ts`, offered per kind as `KIND_FACTS` allows), the player's acts
-(`lib/player/acts.ts`), the Sort choices (`grid/sort-state.svelte.ts`) and the Filter facets
-(`components/shell/filter-types.ts`). A label missing from its page is counted by `check_docs.py`.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +14,6 @@ _TERNARY = re.compile(
 )
 _ACT = re.compile(r"^\s*(\w+):\s*'([^']+)',?\s*$", re.M)
 _KIND = re.compile(r"^\t(\w+): \{(.*?)^\t\}", re.M | re.S)
-#: Which verb a wall offers only when its kind says so, and the field that says it.
 _NEEDS = {
     "Tag": "tagWall",
     "Enrich": "enrichAs",
@@ -31,7 +23,6 @@ _NEEDS = {
     "Merge": "mergeable",
 }
 
-#: The rows of a kind the Files wall can be filtered by, named in FILTERED_AS.
 _FILTERING = ("Add to filter", "Add any of your selection", "Add all of your selection")
 
 
@@ -95,7 +86,6 @@ def _player() -> dict[str, list[str]]:
 
 
 def declared() -> dict[str, list[str]]:
-    """Each page and the labels it has to explain, in the order they are declared."""
     found: dict[str, list[str]] = {}
 
     def add(page: str, labels: list[str]) -> None:
@@ -126,7 +116,6 @@ def declared() -> dict[str, list[str]]:
 def missing(
     site: dict[str, str], wanted: dict[str, list[str]] | None = None
 ) -> dict[str, list[str]]:
-    """The labels each page does not mention yet."""
     found = {}
     for page, labels in (declared() if wanted is None else wanted).items():
         text = site.get(page, "")

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes a swap puts on the wire and on its screens."""
 
 from __future__ import annotations
 
@@ -10,10 +9,6 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 from sift.kernel.text import clean_stored_text
 from sift.kernel.wire import PastThe, Wire
 
-# The offer: a closed list of fields, each bounded since a peer can lie (see the offer gate test).
-
-#: What a host can offer: an entity, one file, a folder with everything under it, a saved filter,
-#: or a person's facial fingerprints.
 ChosenKind = Literal[
     "person",
     "site",
@@ -27,23 +22,18 @@ ChosenKind = Literal[
     "facial_fingerprints",
 ]
 
-#: The kinds of file a swap moves, in the words `assets.media_type` already uses.
 FileKind = Literal["video", "image", "gif"]
 
-#: As many files as a wall lets a person select at once.
 MAX_CHOSEN = 1000
 
-#: Bounds the guest's memory against a peer's lie, not any real library.
 MAX_OFFER_FILES = 200_000
 
 MAX_OFFER_PEOPLE = 5_000
 
-#: The best by quality: a match by face is only a suggestion, and a few dozen answer it.
 MAX_FACES_PER_PERSON = 64
 
 MAX_NAMES_PER_PERSON = 64
 
-#: Long enough for anything real, short enough that a peer cannot send a novel as a name.
 _TEXT = 300
 
 MAX_SONG_NAME = _TEXT
@@ -52,16 +42,12 @@ _VECTOR = 12_000
 
 MAX_PICTURE_TEXT = 200_000
 
-#: Past this the rest go as numbers alone, so the offer stays one message.
 MAX_OFFER_PICTURES = 16 * 1024 * 1024
 
-#: The largest file a swap moves. A receiver keeps a map of a file's missing chunks in memory,
-#: so a peer's size is held to one a real video reaches, not one a number can.
 MAX_FILE_SIZE = 256 * 1024**3
 
 
 def _clean(value: str) -> str:
-    """A peer's text as a screen may show it: no control or direction characters."""
     return clean_stored_text(value)
 
 
@@ -81,16 +67,12 @@ def _clean_all(values: list[str]) -> list[str]:
 
 
 class _Strict(Wire):
-    """A shape read from a peer: nothing undeclared, nothing unbounded, no number that is not
-    finite."""
-
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class Chosen(_Strict):
     """One thing the host offers: an entity by id, or one saved filter by its id."""
 
-    # Frozen, so two picks of the same thing are one: `chosen_list` folds them by value.
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     kind: ChosenKind
@@ -98,7 +80,6 @@ class Chosen(_Strict):
 
 
 def chosen_list(raw: object) -> tuple[Chosen, ...]:
-    """What a request says was chosen, checked; raises `ValueError` with a sentence to show."""
     if not isinstance(raw, list):
         raise ValueError("Choose what to offer.")
     if len(raw) > MAX_CHOSEN:
@@ -110,8 +91,6 @@ def chosen_list(raw: object) -> tuple[Chosen, ...]:
 
 
 class OfferedFace(_Strict):
-    """One facial fingerprint, and its picture only when the two sides' face models differ."""
-
     digest: str = Field(max_length=128)
     quality: float
     vector: str = Field(max_length=_VECTOR)
@@ -119,12 +98,9 @@ class OfferedFace(_Strict):
 
 
 class OfferedFaces(_Strict):
-    """A person's face descriptions, and the model that made them; two models never compare."""
-
     recognizer: str = Field(max_length=_TEXT)
     dimension: int = Field(ge=1, le=2048)
     faces: list[OfferedFace] = Field(default=[], max_length=MAX_FACES_PER_PERSON)
-    #: Sent only to a side whose hello said it takes it (`Offer.as_sent`).
     confirmed: int | None = Field(default=None, ge=0, le=100_000_000)
 
     @field_validator("recognizer")
@@ -134,8 +110,6 @@ class OfferedFaces(_Strict):
 
 
 class OfferedPerson(_Strict):
-    """A person the host offered, as the guest needs them to match or to add them."""
-
     name: str = Field(min_length=1, max_length=_TEXT)
     aliases: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
     boxes: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
@@ -159,8 +133,6 @@ class OfferedPerson(_Strict):
 
 
 class OfferedSite(_Strict):
-    """A Site a file in the offer was filed under. Its name, never its address."""
-
     name: str = Field(min_length=1, max_length=_TEXT)
 
     @field_validator("name")
@@ -170,11 +142,8 @@ class OfferedSite(_Strict):
 
 
 class OfferedSong(_Strict):
-    """A file's song: its name, its artists, and the AcoustID recording it is."""
-
     name: str = Field(min_length=1, max_length=MAX_SONG_NAME)
     artists: list[str] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
-    #: Held to a ceiling rather than a pattern, so a recording written another way is still read.
     recording: str | None = Field(default=None, max_length=64)
 
     @field_validator("name")
@@ -195,29 +164,22 @@ class OfferedSong(_Strict):
 
 
 class OfferedFile(_Strict):
-    """One file the host offers, as much as the guest needs to decide whether it wants it."""
-
-    #: The host's own id for the file, opaque to the guest.
     key: str = Field(min_length=1, max_length=64)
     oshash: str | None = Field(default=None, max_length=64)
     size: int = Field(ge=0, le=MAX_FILE_SIZE)
     identity: str = Field(min_length=1, max_length=128)
     video_phash: str | None = Field(default=None, max_length=64)
-    #: Picture only: without it no picture could be recognized as already held.
     phash: str | None = Field(default=None, max_length=64)
-    #: Two installs compare fingerprints only when this agrees.
     fingerprint_version: int | None = None
     duration_ms: int | None = Field(default=None, ge=0)
     kind: FileKind
     width: int | None = Field(default=None, ge=0)
     height: int | None = Field(default=None, ge=0)
     title: str = Field(min_length=1, max_length=_TEXT * 2)
-    #: The leaf alone, numbered on a clash; None where the host has no name for it.
     name: str | None = Field(default=None, max_length=255)
     site: str | None = Field(default=None, max_length=_TEXT)
     username: str | None = Field(default=None, max_length=_TEXT)
     people: list[int] = Field(default=[], max_length=MAX_NAMES_PER_PERSON)
-    #: Sent only to a guest whose hello said it takes songs: an older install refuses the field.
     song: OfferedSong | None = None
 
     @field_validator("title")
@@ -232,15 +194,12 @@ class OfferedFile(_Strict):
 
 
 class Offer(_Strict):
-    """What the host offers, whole. See the section's heading for what it may carry."""
-
     files: list[OfferedFile] = Field(default=[], max_length=MAX_OFFER_FILES)
     people: list[OfferedPerson] = Field(default=[], max_length=MAX_OFFER_PEOPLE)
     sites: list[OfferedSite] = Field(default=[], max_length=MAX_OFFER_PEOPLE)
 
     @model_validator(mode="after")
     def _consistent(self) -> Offer:
-        """Every person index names a person, and every key names one file."""
         count = len(self.people)
         if any(index < 0 or index >= count for one in self.files for index in one.people):
             raise ValueError("a file in the offer names a person the offer does not list")
@@ -249,7 +208,6 @@ class Offer(_Strict):
         return self
 
     def as_sent(self, *, songs: bool, counts: bool = False) -> dict[str, Any]:
-        """The offer as it goes on the wire, less what the other side's hello did not take."""
         exclude: dict[str, Any] = {}
         if not songs:
             exclude["files"] = {"__all__": {"song"}}
@@ -259,14 +217,10 @@ class Offer(_Strict):
 
 
 class Diff(_Strict):
-    """What the guest answers the offer with: the files it wants, and who each person is here."""
-
     wanted: list[str] = Field(default=[], max_length=MAX_OFFER_FILES)
-    #: Defaulted, so an answer from an install that still sends it is accepted and ignored.
     people: dict[int, str | None] = Field(default={})
 
     def for_the_other_side(self) -> Diff:
-        """The answer as it is SENT: the wanted keys and nothing else."""
         return Diff(wanted=list(self.wanted))
 
     @model_validator(mode="after")
@@ -323,11 +277,8 @@ class PersonRow(Wire):
     matched_by: MatchedBy | None = None
 
 
-#: A group of an offer, in the order Sift files things: People, Sites, Collections, Photo Sets,
-#: Songs, then the files under none of them.
 GroupKind = Literal["person", "site", "collection", "photo_set", "songs", "loose"]
 
-#: Where a group stands, as this side knows it: the client draws its own ticks before Take.
 GroupState = Literal[
     "offered",
     "taking",
@@ -340,10 +291,8 @@ GroupState = Literal[
     "left_out",
 ]
 
-#: Why an offered file is already here: the exact file, or the same picture by its fingerprint.
 HeldAs = Literal["same", "look"]
 
-#: How many of a group's files ride on the session view; the rest are a page each on request.
 GROUP_SAMPLE = 5
 
 
@@ -409,17 +358,11 @@ class OfferScreen(Wire):
     files: int = 0
     bytes: int = 0
     shared: int = 0
-    #: The one file of `shared`, where it is one; more are a page each on request.
     shared_file: SharedFile | None = None
     unfiled_files: int = 0
     unfiled_bytes: int = 0
     held: list[HeldFile] = Field(default=[])
-    #: Files with no fingerprint to compare: those offered, and the videos here still waiting for
-    #: one where a video is offered. A lookalike among them goes unmarked.
     uncompared: int = 0
-
-
-# The session: the token is answered only to the host who pressed Start, and only once.
 
 
 class StartSwap(Wire):
@@ -433,7 +376,6 @@ class StartSwap(Wire):
     two_way: bool = False
     receive: bool = False
     dest_folder_id: str | None = Field(default=None, min_length=1, max_length=64)
-    #: Swap again: the one device met before that may join; any other is refused.
     for_device: str | None = Field(default=None, min_length=1, max_length=64)
 
     @model_validator(mode="after")
@@ -446,7 +388,6 @@ class StartSwap(Wire):
 
     @property
     def takes(self) -> bool:
-        """Whether this side takes files: an exchange, or a swap that only receives."""
         return self.two_way or self.receive
 
 
@@ -457,7 +398,6 @@ class SwapStarted(Wire):
     token: str
     sentence: str
     expires: int
-    #: Swap again: the device this token is for, and the name this side gave it.
     for_device: str | None = None
     for_name: str | None = None
 
@@ -482,11 +422,9 @@ class CodeAnswer(Wire):
     share_boxes: bool = True
 
 
-#: `cut_off` is a live session a tunnel cut off, waiting for the same token to join again.
 SessionState = Literal[
     "waiting", "connected", "offered", "transferring", "cut_off", "done", "ended", "failed"
 ]
-#: The same, of a swap that has not ended.
 LiveState = Literal["waiting", "connected", "offered", "transferring", "cut_off"]
 
 
@@ -501,13 +439,8 @@ class SwapDirection(Wire):
     rate_bps: int | None = None
     moving: bool = False
     received_files: int | None = None
-    #: The streams carrying this direction now.
     streams: int | None = None
-    #: Of its files, how many the side receiving them has added to its library; None where that
-    #: side has said no count (an older Sift).
     added_files: int | None = None
-    #: The side receiving it has added every file it wanted (or refused it): the screen says its
-    #: total, not a rate. Every file sent is not yet done: they are added after.
     done: bool = False
 
 
@@ -521,7 +454,6 @@ class CrossingNow(Wire):
 
 RefusedWhy = Literal["bytes", "strip", "landing"]
 
-#: How many refused files the session view names; `refused_count` says how many there were.
 MAX_REFUSED_NAMED = 50
 
 
@@ -565,43 +497,28 @@ class SwapSession(Wire):
     offer: OfferScreen | None = None
     rejoin_until: int | None = None
     two_way: bool = False
-    #: In a swap one way from the guest to the host, what this side does: the host only
-    #: receives, the guest only sends. Null for an exchange and the ordinary one way.
     only: Literal["send", "receive"] | None = None
     answered: bool = False
     sending: SwapDirection | None = None
     receiving: SwapDirection | None = None
-    #: The groups of what this side receives (the guest's, from the offer) or, on the side that
-    #: only sends, of what it offered.
     manifest: list[ManifestGroup] | None = None
     now: CrossingNow | None = None
     streams: int | None = None
-    #: When the first file moved, in seconds since the epoch.
     moving_since: int | None = None
-    #: When the token runs out: the host's, while there is one to show.
     token_expires: int | None = None
     peer_name: str | None = None
-    #: Swap again: the one device this host's token is for, and the name given it here.
     for_device: str | None = None
     for_name: str | None = None
-    #: Earlier swaps with the same device that moved a file or finished.
     swapped_before: int | None = None
     tunnel_name: str | None = None
     refused: list[RefusedFile] = Field(default=[])
     refused_count: int = 0
-    #: What has landed so far and stays, whatever happens next.
     kept_files: int = 0
     kept_bytes: int = 0
-    #: The guest, cut off: when it dials again on its own.
     retry_at: int | None = None
-    #: The guest, cut off: the token pasted last reached nothing, and no dial has begun since.
     token_missed: bool = False
-    #: Of the files this side sent (a swap one way, on the host), how many the other side says it
-    #: has added; None where it has said no count. On the guest, the files it added.
     added_files: int | None = None
-    #: The side receiving has added every file it wanted: only then is the swap finished.
     finished: bool = False
-    #: Ended, and still adding the files received whole before the receipt is written.
     ending: bool = False
 
 
@@ -690,7 +607,6 @@ class SwapWeight(Wire):
     bytes: int = 0
     left_out: list[LeftOut] = Field(default=[])
     left_out_other: int = 0
-    #: The one file of `left_out_other`, where it is one; more are a page each on request.
     left_out_file: KeptOutFile | None = None
     groups: list[ManifestGroup] = Field(default=[])
     learns: Learns | None = None
@@ -720,17 +636,12 @@ class SwapDevice(Wire):
     locked: bool = False
 
 
-# The screens: the answer is bounded by the offer it answers.
-
-
 class TakeOffer(Wire):
     """The guest's answer to the offer screen: the people it skipped and the files it unticked."""
 
     skipped: list[int] = Field(default=[], max_length=MAX_OFFER_PEOPLE)
     unticked: list[str] = Field(default=[], max_length=MAX_OFFER_FILES)
-    #: Files that only look like one here, ticked to come anyway (unticked by default).
     ticked: list[str] = Field(default=[], max_length=MAX_OFFER_FILES)
-    #: Whole groups skipped, by their manifest key.
     skipped_groups: list[str] = Field(default=[], max_length=2 * MAX_OFFER_PEOPLE + 2)
 
     @model_validator(mode="after")
@@ -749,7 +660,6 @@ class SwapTunnel(Wire):
     name: str
     can_host: bool | None = None
     endpoint: str | None = None
-    #: The rate the last swap through it measured, in bits a second.
     rate_bps: int | None = None
 
 
@@ -833,7 +743,6 @@ class HeldFaces(Wire):
     devices: list[HeldFrom] = Field(default=[])
 
 
-#: The longest name a met device may be given.
 PARTNER_NAME_MOST = 60
 
 
@@ -854,7 +763,6 @@ class SwapAgain(Wire):
 
     device: str
     name: str | None = None
-    #: This side's way: `send` offers, `receive` only takes, `exchange` does both.
     way: Literal["send", "receive", "exchange"]
     chosen: list[Chosen] = Field(default=[])
     dest_folder_id: str | None = None
@@ -871,8 +779,6 @@ class PartnerName(Wire):
     def _clean_given(cls, value: str | None) -> str | None:
         return _clean_or_none(None if value is None else value.strip())
 
-
-# The receipt: one per side, written when a swap ends, read back from History.
 
 ReceiptWay = Literal["landed", "sent"]
 FiledAs = Literal["created", "added"]
@@ -917,17 +823,11 @@ class ReceiptUndo(Wire):
     from_disk: bool = False
     people: int = 0
     sites: int = 0
-    #: Files another program held open, left for a later Undo.
     in_use: int = 0
-    #: Files the swap landed that the Undo leaves: they were already in the library.
     kept: int = 0
-    #: Files the Undo leaves because they changed on the disk since they landed.
     changed: int = 0
 
 
-#: What a receipt's counts stand for: the files refused; the People and Sites the Undo deleted; and
-#: the files it left, which were in use, in the library before the swap, moved out of the swap's
-#: folder, not Sift's to delete, or changed since. `gone` were no longer in the library.
 ReceiptWhich = Literal[
     "refused", "people", "sites", "in_use", "kept", "moved", "stuck", "changed", "gone"
 ]
@@ -988,19 +888,14 @@ class SwapReceipt(Wire):
     bytes: int = 0
     back_files: int = 0
     back_bytes: int = 0
-    #: Bytes a second over `moving`; with `back_`, the other way's over its own.
     rate: float | None = None
     back_rate: float | None = None
-    #: Seconds the files moved, from the first byte to the last, less the time cut off.
     moving: int | None = None
     back_moving: int | None = None
-    #: Seconds from the start of the session to its first byte.
     waited: int | None = None
     tunnel: str | None = None
     cut_offs: int = 0
-    #: Seconds the session spent cut off.
     cut_seconds: int = 0
-    #: Files received here whole that the end came before they were added to the library.
     not_kept: int = 0
     folder: ReceiptFolder | None = None
     groups: list[ReceiptGroup] = Field(default=[])
@@ -1009,10 +904,7 @@ class SwapReceipt(Wire):
     held: int = 0
     undo: ReceiptUndo | None = None
     can_undo: bool = False
-    #: An Undo of it is under way, as a task: from its press until the receipt says undone.
     undoing: bool = False
-    #: Of the files this side sent, how many the other side said it had added by the end; None
-    #: where it said no count. More may be added there after: its own end adds what it received.
     added: int | None = None
     listed: list[ReceiptListed] = Field(default=[])
 
@@ -1027,12 +919,9 @@ class RunningSwap(Wire):
     two_way: bool = False
     only: Literal["send", "receive"] | None = None
     state: LiveState
-    #: The other device, or before it joins, the one a Swap again is for.
     device: str | None = None
     device_name: str | None = None
-    #: The guest whose request opened it.
     guest_name: str | None = None
-    #: Cut off: until when it can be joined again, and when this side next tries.
     rejoin_until: int | None = None
     retry_at: int | None = None
 
@@ -1056,7 +945,6 @@ class PastSwap(Wire):
     only: Literal["send", "receive"] | None = None
     device: str | None = None
     device_name: str | None = None
-    #: From the host to the guest, and with `back_` from the guest to the host.
     files: int = 0
     bytes: int = 0
     back_files: int = 0

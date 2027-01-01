@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Many small sets deleted together keep one pace: no write lets go of more pictures than fit the
-time a write may hold the writer, and what one set cost sizes the next one's pages."""
 
 from __future__ import annotations
 
@@ -32,19 +30,15 @@ from sift.slices.photo_sets.tests.conftest import (
 from sift.slices.photo_sets.tests.test_deleted_in_pages import _pictures
 from sift.slices.photo_sets.tests.test_undo_finished_by_the_task import _Context
 
-#: What a picture let go of costs on a busy machine.
 SLOW_MS = 13.0
 
 ROUTE = "/api/photo-sets/from-folders"
 
 
 class _SlowWriter:
-    """A writer on a clock of its own, which only a picture let go of moves on."""
-
     def __init__(self, each_ms: float) -> None:
         self.each_ms = each_ms
         self.now = 0.0
-        #: Each write that let pictures go: how many it asked for, and how many went.
         self.pages: list[tuple[int, int]] = []
 
     @property
@@ -60,8 +54,6 @@ class _SlowWriter:
 
 
 class _Timed:
-    """The real connection, its statements passed by the slow writer."""
-
     def __init__(self, connection: Any, writer: _SlowWriter) -> None:
         self._connection = connection
         self._writer = writer
@@ -134,7 +126,6 @@ def test_an_undo_of_many_small_sets_never_holds_the_writer_past_its_aim(
 def test_a_slow_first_set_makes_the_next_sets_page_smaller(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each set goes whole in a page it does not fill, which is a measure all the same."""
     me = sign_in(client, "admin")
     sets = _sets_of(client, _pictures(client, shoot), each=4, many=3)
     writer = _slowed(monkeypatch, 40.0)

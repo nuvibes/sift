@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Create a Photo Set of each chosen folder and ZIP file: one press, one set each, one toast that
- * says what was created and why any was left, and an Undo that takes back only what this press made. */
 
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -13,10 +11,8 @@ import { foldersSaid, namesOf } from './folders-picked';
 
 type Pressed = components['schemas']['SetsFromFolders'];
 type Left = components['schemas']['FolderLeft'];
-/** A ZIP file of pictures in a folder, by that folder and its name there. */
 export type Zip = components['schemas']['ZipInFolder'];
 
-/** The row, the same for one folder and for several: each becomes a set of its own. */
 export function createSetVerb(run: () => void): Verb {
 	return {
 		id: 'create-set',
@@ -29,14 +25,12 @@ export function createSetVerb(run: () => void): Verb {
 
 type Words = (string | ToastPiece)[];
 
-/** "the Photo Set Beach", its name a piece that opens it; "3 Photo Sets". */
 function setsSaid(created: Pressed['created']): Words {
 	if (created.length !== 1) return [`${counted(created.length)} Photo Sets`];
 	const [one] = created;
 	return ['the Photo Set ', thing('photo_set', one.id, one.name)];
 }
 
-/** The sentences a press's left folders earn, one reason at a time, each without its full stop. */
 export function leftSaid(left: readonly Left[]): string[] {
 	const by = (why: Left['why']) => left.filter((one) => one.why === why);
 	const named = (some: Left[]) =>
@@ -82,7 +76,6 @@ export function leftSaid(left: readonly Left[]): string[] {
 	return out;
 }
 
-/** "Adding 6,000 pictures to the Photo Set": where the press left pictures to be put in behind it. */
 function fillingSaid(created: Pressed['created']): Words[] {
 	const filling = created.filter((one) => one.filling);
 	if (filling.length === 0) return [];
@@ -92,13 +85,11 @@ function fillingSaid(created: Pressed['created']): Words[] {
 	return [[`Adding ${said} to ${sets}`]];
 }
 
-/** Sentences as one toast: a lone sentence takes no full stop, several take one each. */
 function inSentences(sentences: readonly Words[]): Words {
 	if (sentences.length === 1) return sentences[0];
 	return sentences.flatMap((one, at) => [...one, at < sentences.length - 1 ? '. ' : '.']);
 }
 
-/** What the press came to, in one toast, with Undo while anything was created. */
 export function tellCreated(pressed: Pressed, onundone: () => void): void {
 	const left = leftSaid(pressed.left).map((one) => [one]);
 	if (pressed.created.length === 0 || pressed.receipt === null) {
@@ -126,7 +117,6 @@ async function undo(receipt: string, made: number, onundone: () => void): Promis
 	}
 }
 
-/** Press it: one set of each folder and ZIP file that can be one, said once. */
 export async function createSetsFrom(
 	ids: readonly string[],
 	onchanged: () => void,
@@ -147,12 +137,10 @@ export async function createSetsFrom(
 	}
 }
 
-/** How a ZIP file is picked among a folder's folders: its name, which is one file in that folder. */
 export function zipKey(zip: Zip): string {
 	return `zip:${zip.name}`;
 }
 
-/** The ZIP files of pictures directly in one folder. An admin's, as creating a set is. */
 export async function zipsIn(folderId: string): Promise<Zip[]> {
 	const said = await api.get<components['schemas']['ZipsInFolder']>('/photo-sets/zips', {
 		query: { folder: folderId }

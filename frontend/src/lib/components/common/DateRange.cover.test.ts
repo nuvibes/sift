@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A span of days, picked off the calendar or typed in the box, handed back as plain days. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
@@ -34,7 +33,6 @@ function draw(value?: DaySpan) {
 const field = () => document.querySelector<HTMLElement>('.date-field')!;
 const calendar = () => document.querySelector<HTMLElement>('.date-content');
 
-/** What the box says for each end, in year, month, day order. */
 function ends(): (string | undefined)[] {
 	const said = (part: string) =>
 		[...field().querySelectorAll(`[data-segment="${part}"]`)].map((one) => words(one));

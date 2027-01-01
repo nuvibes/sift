@@ -1,5 +1,3 @@
-/* The batch rename sheet: it shows the server's plan before anything moves, asks again when the
- * words or the clash rule change, and renames only on the press, with one Undo for the batch. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import batchRenameSource from './BatchRename.svelte?raw';
@@ -36,8 +34,6 @@ vi.mock('$lib/organize/organize.svelte', async (importOriginal) => ({
 
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: calls.toast } }));
 
-/* The clash chooser is a listbox that needs a layout jsdom does not have; replaced by something
-   that hands a value back the way choosing one does. */
 const picker = vi.hoisted(() => ({
 	props: null as { value: string; onValueChange?: (value: string) => void } | null
 }));
@@ -135,7 +131,6 @@ describe('the plan, before anything moves', () => {
 });
 
 describe('the words follow the count', () => {
-	/* One file is named, never "Each file gets a name" and "New names". */
 	it('speaks of one file and one name when it renames one', async () => {
 		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), total: 1 }));
 		await render(['a1']);
@@ -155,7 +150,6 @@ describe('the words follow the count', () => {
 		expect(sheet.textContent).not.toMatch(/this file/i);
 	});
 
-	/* One file starting from "{name} {n}" would be offered "clip 1.mp4" for a rename. */
 	it('starts one file from its own name and offers no place in a batch', async () => {
 		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), total: 1 }));
 		await render(['a1']);
@@ -174,7 +168,6 @@ describe('the words follow the count', () => {
 		expect(sheet.querySelector('label')?.textContent?.trim()).toBe('New names');
 	});
 
-	/* "Press a word..." must not sit against the first chip with no gap. */
 	it('stands the words off the help above them by the field gap', async () => {
 		await render();
 		const words = document.querySelector('.words') as HTMLElement;
@@ -214,7 +207,6 @@ describe('the press', () => {
 	});
 });
 
-/* One file stored in more than one folder: the question Move and Compress ask, before any plan. */
 describe('which copy', () => {
 	const COPIES = [
 		{ location_id: 'l1', path: 'C:\\Media\\one.mp4', reason: null },

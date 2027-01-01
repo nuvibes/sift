@@ -1,12 +1,9 @@
-/* Where the three Recognition features stand, on Identify's page, each linked to its own pane. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered: what the shared settings listeners read again on the bell. */
 noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({
@@ -160,7 +157,6 @@ async function draw(
 	flushSync();
 }
 
-/** The rows and the boxes, in the order drawn: `row:<its link>:<On or Off>` or `note:<line>`. */
 function order(): string[] {
 	return [...host.querySelectorAll('.state, .recognition-note .status')].map((one) => {
 		if (!one.matches('.state')) return `note:${one.textContent?.trim() ?? ''}`;

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Names for the jobs dashboard: what a file and a library folder are called, by id.
-
-Beside the tables, as only the kernel writes SQL against them."""
 
 from __future__ import annotations
 
@@ -25,7 +22,6 @@ _ROOT_NAMES = "SELECT id, name FROM library_roots WHERE id IN (?*)"
 
 
 async def names_for_assets(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:
-    """The filename each asset is known by, for the ids that still exist."""
     if not asset_ids:
         return {}
     query, params = in_clause(_ASSET_NAMES, list(asset_ids))
@@ -33,7 +29,6 @@ async def names_for_assets(database: Database, asset_ids: Sequence[str]) -> dict
 
 
 async def names_for_roots(database: Database, root_ids: Sequence[str]) -> dict[str, str]:
-    """What each library folder is called. Same shape, and the same reason, as the assets above."""
     if not root_ids:
         return {}
     query, params = in_clause(_ROOT_NAMES, list(root_ids))

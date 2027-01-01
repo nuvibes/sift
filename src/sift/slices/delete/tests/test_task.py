@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large delete as a task: small writes, a stop that leaves nothing half done, and its count."""
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ def context_of(
     admin: Viewer,
     clean_handlers: None,
 ) -> Callable[..., Any]:
-    """A claimed delete task, as the press hands it on, with a workspace of its own."""
     gone.register_handlers(
         deleter=deleter, content=content_store, library=library_store, access=access
     )
@@ -136,7 +134,6 @@ async def test_a_page_of_many_files_is_written_in_more_than_one_write(
 
 
 async def _many(content: ContentStore, library: Library, count: int) -> list[str]:
-    """`count` files, each with bytes of its own, so each is a file and not a copy of another."""
     ids = []
     for nth in range(count):
         target = library.path / f"many{nth}.mp4"
@@ -179,9 +176,6 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     job_queue: JobQueue,
     managed: Library,
 ) -> None:
-    """Sift stopped between the unlink and the write that forgets it: the next stretch finds the
-    copy on its list and not on the disk, so it went. A copy not on the list that is not there
-    moved, and keeps its entry."""
     ids = await _many(content_store, managed, 2)
     ours_list = await content_store.locations(ids[0])
     moved_list = await content_store.locations(ids[1])
@@ -211,8 +205,6 @@ async def test_a_second_stop_still_knows_what_the_first_stretch_unlinked(
     managed: Library,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The list a stretch was handed stays on the disk until the task is done, whatever page it
-    writes down next."""
     ids = await _many(content_store, managed, PAGE_FILES + 1)
     last = await content_store.locations(ids[-1])
     (managed.path / last[0].filename).unlink()
@@ -243,7 +235,6 @@ async def test_a_page_whose_files_lost_their_last_copy_since_is_counted_and_ends
     admin: Viewer,
     temp_db: Database,
 ) -> None:
-    """Checked as allowed, then forgotten by a scan before their page was reached."""
     ids = await _many(content_store, managed, 2)
     await temp_db.execute("DELETE FROM asset_locations")
     tally = service._Tally(0, 0, None, None, False)
@@ -260,7 +251,6 @@ async def test_the_journal_lists_the_copies_before_any_goes(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The list is on the disk before the first unlink, and cleared once the write has landed."""
     ids = await _many(content_store, managed, 3)
     written: list[list[str]] = []
     seen_at_unlink: list[int] = []
@@ -431,7 +421,6 @@ async def test_the_row_counts_the_files_that_went_while_the_task_runs(
 
 
 async def _stored_twice(library: Library, content: ContentStore) -> list[str]:
-    """Forty files, the first of them in three places and the second in two."""
     ids = await _many(content, library, 40)
     for nth, more in ((0, 2), (1, 1)):
         body = (library.path / f"many{nth}.mp4").read_bytes()
@@ -453,7 +442,6 @@ async def test_the_note_counts_every_copy_that_left_the_disk(
     admin: Viewer,
     managed: Library,
 ) -> None:
-    """And what a reader's locked Hidden held is left out of the copies as out of the files."""
     ids = await _stored_twice(managed, content_store)
     await temp_db.execute(*hidden_row("asset", ids[0], admin.id))
     await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
@@ -505,7 +493,6 @@ async def test_the_copies_of_a_page_cut_short_are_counted_by_the_next_run(
     admin: Viewer,
     managed: Library,
 ) -> None:
-    """The page was written down with its copies before the first of them went."""
     ids = await _stored_twice(managed, content_store)
     context = await context_of(ids)
     so_far = {"page": ids[:3], "page_extra": await deleter.extra_copies_of(ids[:3])}

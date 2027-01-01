@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How each file came to be enriched, off the counts kept of it: what the files themselves give, for
-every way a viewer and a vault can stand and after every write that moves it, a stash-box's by its
-own path; reading no file; and brought into a library from before it was kept."""
 
 from __future__ import annotations
 
@@ -82,8 +79,6 @@ async def library(
     actors: Actors,
     context_for: Callable[..., Awaitable[JobContext]],
 ) -> _Library:
-    """Twelve files, one or more under every way: 0 and 1 answered by three boxes, one of them with
-    no word, and applied; 2 answered and waiting; 11 enriched by nothing."""
     from sift.kernel.secret_store import SecretStore
 
     files = sorted(new_id() for _ in range(_FILES))
@@ -183,13 +178,11 @@ async def _sent(db: Database, viewer: Viewer, asked: AssetFilter) -> list[str]:
 
 
 async def _walks(db: Database, viewer: Viewer) -> bool:
-    """Whether the column read the files, or only what is kept of them."""
     sent = await _sent(db, viewer, AssetFilter())
     return any("stash_boxes" in one or "face_tracks" in one for one in sent)
 
 
 async def _changed_by(db: Database, sql: str, params: tuple[object, ...]) -> int:
-    """How many rows one write changes, its triggers' own among them."""
     async with db.write() as connection:
         before = connection.total_changes
         await connection.execute(sql, params)
@@ -214,7 +207,6 @@ async def test_every_reader_is_told_what_their_files_say(
     assert not [one for one in _ways(actors) if await _walks(temp_db, one)]
     await _agree(access, actors, "as built")
     await _nothing_differs(temp_db)
-    # A file only a box with no word answered has nobody to be told under.
     for box in ("known", "other"):
         await library.service.forget(library.boxes[box])
     await bm.fill_in_background(temp_db)
@@ -225,8 +217,6 @@ async def test_every_reader_is_told_what_their_files_say(
 async def test_nobody_asking_of_files_without_people_reads_a_list_of_the_librarys(
     actors: Actors, temp_db: Database, library: _Library
 ) -> None:
-    """Few files carry a person, so an admin's column is the kept one less those files', listed
-    from those files alone; a guest's is their own files'."""
     lacking = AssetFilter(where=Not(Where("has_people")))
     whole = "FROM asset_people ep2 WHERE ep2.source"
     for viewer, listed in ((actors.admin, "ep2.asset_id = fk.id"), (actors.guest, "ep2.asset_id")):
@@ -269,8 +259,6 @@ async def test_a_box_taken_away_or_renamed_is_never_told_by_its_old_word(
     library: _Library,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The counts go stale in the box's own write, are read by nobody until filled again, and are
-    then true. A box nothing was applied from makes nothing stale."""
     monkeypatch.setattr(bm, "RUN_FILLS", False)
     unused = await library.service.add(
         name="unused", endpoint="https://unused.example/graphql", api_key=None, master_key=A_KEY
@@ -341,7 +329,6 @@ async def test_the_counts_follow_every_other_way(
 async def test_an_answer_nobody_applied_moves_no_count(
     temp_db: Database, library: _Library
 ) -> None:
-    """A scan writes one a file, so it must cost its own row and nothing else."""
     put = (
         "INSERT INTO asset_stash_box_matches"
         " (asset_id, box_id, remote_id, payload, grade, state, found_at)"
@@ -373,7 +360,6 @@ async def test_no_count_is_above_the_rows_while_a_large_share_is_taken(
         await connection.executemany(_PERSON_ON, [(one, "bryn", "folder") for one in more])
 
     async def sampled(viewer: Viewer) -> bool:
-        """The column as it stands, never above the files; whether any is owed."""
         counted = "SELECT COUNT(*) AS n FROM viewer_assets WHERE user_id = ?"
         rows = await temp_db.fetch_one(counted, (viewer.id,))
         assert rows is not None
@@ -411,15 +397,13 @@ async def test_no_count_is_above_the_rows_while_a_large_share_is_taken(
 
 
 def _back_to(path: Path, version: int, *, whole: bool) -> None:
-    """The library as version 40 left it: no count of how a file was enriched, nor a mark of its
-    fill, and the triggers of the time (dropped here, as the step writes them all anew)."""
     connection = sqlite3.connect(path)
     try:
         for name, _table, _ddl in visibility.triggers():
             connection.execute(f"DROP TRIGGER {name}")  # nosemgrep: sift-no-string-built-sql
         connection.execute("DROP TABLE visibility_by_enriched")
         for table in ("viewer_entity_counts", "viewer_wall_totals"):
-            # nosemgrep: sift-no-string-built-sql (the test's own statements and names)
+            # nosemgrep: sift-no-string-built-sql
             connection.execute(f"DELETE FROM {table} WHERE kind = 'enriched'")  # noqa: S608
         if not whole:
             connection.execute("UPDATE visibility_by_link SET upto = '', done = 0")

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deciding whether the server may fetch a URL: the early SSRF answer, before a tool runs.
-
-Every resolved address and every redirect hop must be public; the tool proxy guards the rest."""
 
 from __future__ import annotations
 
@@ -26,7 +23,6 @@ from sift.kernel.public_net import (
 
 log = get_logger(__name__)
 
-#: A longer chain is broken or trying to exhaust the check.
 MAX_REDIRECT_HOPS = 10
 
 _REDIRECT_TIMEOUT = aiohttp.ClientTimeout(total=10.0)
@@ -37,15 +33,13 @@ Follower = Callable[[str], Awaitable[str | None]]
 
 
 class LookupFailedForNow(Exception):
-    """The name could not be looked up because the network or its resolver is not answering: a
-    wait for the network, never a verdict on the address."""
+    pass
 
 
 LOOKUP_FAILED_FOR_NOW = (
     "Sift couldn't look up that address. Your network may be down, so Sift tries again shortly."
 )
 
-#: A resolver's "try later" answers: POSIX's, then Windows' own numbers for the same two.
 _FOR_NOW = frozenset(
     code
     for code in (
@@ -57,13 +51,10 @@ _FOR_NOW = frozenset(
     if code is not None
 )
 
-#: Documentation addresses: a datagram socket's connect to one asks the routing table only and
-#: sends nothing.
 _NO_ONE = (("192.0.2.1", socket.AF_INET), ("2001:db8::1", socket.AF_INET6))
 
 
 def _has_a_route() -> bool:
-    """Whether this machine has any way out to the internet at all; nothing leaves it."""
     for address, family in _NO_ONE:
         try:
             with socket.socket(family, socket.SOCK_DGRAM) as probe:
@@ -75,8 +66,6 @@ def _has_a_route() -> bool:
 
 
 def _resolve(host: str) -> list[str]:
-    """Every address a host resolves to. Raises `UrlRejected` if it does not resolve at all, and
-    `LookupFailedForNow` where the resolver or the network is what failed. Blocking."""
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:
@@ -89,7 +78,6 @@ def _resolve(host: str) -> list[str]:
     return [str(info[4][0]) for info in infos]
 
 
-#: What a download refusal says, by `UrlRejected.reason`.
 _REFUSED = {
     "scheme": "Sift only downloads http and https links.",
     "no_host": "That isn't a valid link.",
@@ -98,8 +86,6 @@ _REFUSED = {
 
 
 def _check_address(url: str, *, here: bool = True) -> tuple[str, ...]:
-    """Check a URL's scheme and every address its host offers; not `here`, only literal ones.
-    Returns the addresses looked up here and passed, for the fetch to connect to and no other."""
     passed: list[str] = []
 
     def offered(host: str) -> list[str]:
@@ -113,13 +99,11 @@ def _check_address(url: str, *, here: bool = True) -> tuple[str, ...]:
 
 
 def _refuse(url: str, reason: str, message: str) -> NoReturn:
-    """Log the refusal as a redacted security event and raise. The URL never enters the log."""
     security_event("ssrf_blocked", reason=reason, host=hashed(url))
     raise UrlRejected(message, reason=reason)
 
 
 async def next_hop(session: aiohttp.ClientSession, url: str) -> str | None:
-    """Where a URL redirects, asked with a HEAD on the download's own session; None if not."""
     try:
         async with session.head(url, allow_redirects=False, timeout=_REDIRECT_TIMEOUT) as answer:
             if answer.status not in _REDIRECT_STATUSES:
@@ -133,7 +117,6 @@ async def next_hop(session: aiohttp.ClientSession, url: str) -> str | None:
 async def guard_url(
     url: str, *, follow: Follower, here: bool = True, max_hops: int = MAX_REDIRECT_HOPS
 ) -> None:
-    """Refuse a URL the server must not fetch, checking every redirect hop the same way."""
     await vet_url(url, here=here)
 
     current = url
@@ -148,21 +131,16 @@ async def guard_url(
 
 
 def check_url(url: str, *, here: bool = True) -> tuple[str, ...]:
-    """Refuse a URL by scheme and resolved address, for a caller that never follows redirects, and
-    return the addresses it looked up and passed (none through a tunnel, which resolves the name).
-    Blocking where it resolves: from the event loop, `vet_url`."""
     return _check_address(url, here=here)
 
 
 async def vet_url(url: str, *, here: bool = True) -> tuple[str, ...]:
-    """`check_url` on a thread, so a resolver that is not answering never holds the event loop."""
     if here:
         return await asyncio.to_thread(_check_address, url, here=here)
     return _check_address(url, here=here)
 
 
 def confine_to(root: Path, candidate: Path) -> Path:
-    """Return `candidate` resolved, proved inside `root`: a tool's file name is untrusted."""
     try:
         return confine(root, candidate)
     except PathEscape:

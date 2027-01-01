@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* ONE FIRST PAGE on the People wall. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Wall from './+page.svelte';
 import { PEOPLE_PER_PAGE, people } from '$lib/people/people.svelte';
@@ -7,9 +6,6 @@ import { MEASURED, SHORT, wallHarness } from '$lib/design/testing-walls';
 import { session } from '$lib/shell/session.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 
-/* The cold link names row 8 of the 17: the first request, at the unmeasured size, answers rows 8
- * to 16, nine of them, and when the first card measures they are trimmed to the 8 of the middle
- * page, which row 8 begins. */
 const NAMED = MEASURED;
 
 const server = vi.hoisted(() => ({ asks: [] as Record<string, unknown>[], whole: 0, held: false }));
@@ -23,7 +19,6 @@ vi.mock('$lib/api/client', () => ({
 			if (path !== '/people' || query.prefix) return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
 			if (server.held) return new Promise(() => {});
-			// The server resolves a row into its position in the scoped, ordered list.
 			const named = String(query.from ?? '');
 			const offset = named ? Number(named.replace('one', '')) : Number(query.offset ?? 0);
 			const limit = Number(query.limit ?? 24);
@@ -69,7 +64,6 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
 	replaceState: vi.fn((url: string) => {
 		router.replaced.push(url);
-		// The half that matters: the bar moves, and `page.url` does not.
 		window.history.replaceState({}, '', url);
 	})
 }));
@@ -102,7 +96,6 @@ describe('the People wall asks for its first page once', () => {
 	it('asks at the measured size on the next visit, and only once', async () => {
 		server.whole = SHORT;
 		await measuredWall('/people');
-		// The rows go with the wall (`leave`), or the next visit measures a held card immediately.
 		leave();
 		await wall('/people');
 		expect(server.asks.map((ask) => Number(ask.limit))).toEqual([MEASURED]);
@@ -117,7 +110,6 @@ describe('the People wall asks for its first page once', () => {
 	});
 });
 
-/* THE CARD'S COVER ADDRESS CARRIES THE ROW'S MOMENT AND TOKEN. */
 describe('the People wall hands each card its cover moment', () => {
 	it("puts the row's moment and token on the cover's address", async () => {
 		const host = await wall('/people');

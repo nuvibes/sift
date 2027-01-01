@@ -1,5 +1,3 @@
-/* Turning sharing on at the computer running Sift, and a request that never reached it. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

@@ -1,6 +1,4 @@
 /* LIVE: followed by lib/components/organize/ExtraCopiesBar.svelte (re-read on libraryChanges) */
-/* Removing extra copies by themselves, as the exact duplicates panel draws it: the setting, the
- * count a confirm names before it is turned on, and what the last pass did and left. */
 import { api, ApiError } from '$lib/api/client';
 import { readTo } from '$lib/api/read-to';
 import type { components } from '$lib/api/schema';
@@ -12,7 +10,6 @@ export type ExtraCopiesCount = components['schemas']['ExtraCopiesCount'];
 export type Mode = ExtraCopiesView['mode'];
 type LeftCopy = components['schemas']['LeftCopyView'];
 
-/* Why a copy stayed, said after its count. */
 const STAYED: Record<string, string> = {
 	read_only: 'in a read-only folder',
 	storage_unknown: "on a disk Sift couldn't identify",
@@ -37,12 +34,10 @@ function files(n: number): string {
 	return `${counted(n)} ${n === 1 ? 'file' : 'files'}`;
 }
 
-/** The confirm's title, by the mode being turned on. */
 export function askTitle(mode: Mode): string {
 	return mode === 'disk' ? 'Delete extra copies from disk?' : 'Remove extra copies from Sift?';
 }
 
-/** The confirm's two sentences: what goes now and later, and whether it can come back. */
 export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
 	const later =
 		mode === 'disk'
@@ -60,7 +55,6 @@ export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
 		: `${what} ${one ? 'is' : 'are'} removed from Sift now. Sift also removes extra copies it finds later. ${later}`;
 }
 
-/** Folded under the confirm: which copy stays, and that every copy is checked first. */
 export function askMore(mode: Mode): string {
 	const read =
 		mode === 'disk'
@@ -73,7 +67,6 @@ export function askLabel(mode: Mode): string {
 	return mode === 'disk' ? 'Delete from disk' : 'Remove from Sift';
 }
 
-/** What the last pass did, in one sentence, and why any copy stayed. */
 export function lastPassSaid(view: ExtraCopiesView): string {
 	const last = view.last;
 	if (!last) return '';
@@ -91,7 +84,6 @@ function refusalOf(error: unknown, otherwise: string): string {
 	return error instanceof ApiError && error.detail ? error.detail : otherwise;
 }
 
-/** The fewest copies one read asks for. */
 const LEFT_A_PAGE = 20;
 
 export class ExtraCopies {
@@ -100,12 +92,10 @@ export class ExtraCopies {
 	busy = $state(false);
 	problem = $state<string | undefined>(undefined);
 
-	/** What it does now, and the copies left as far as the list was read before. */
 	load(): Promise<void> {
 		return this.#read(this.left.length, "Sift couldn't load the extra copies settings.");
 	}
 
-	/** The first `wanted` copies left, for a list opened further. */
 	more(wanted: number): Promise<void> {
 		return this.#read(wanted, "Sift couldn't load the list of copies it kept.");
 	}
@@ -130,7 +120,6 @@ export class ExtraCopies {
 		}
 	}
 
-	/** Added up a page at a time, so no one ask holds the server long. */
 	async count(): Promise<ExtraCopiesCount | null> {
 		this.busy = true;
 		try {

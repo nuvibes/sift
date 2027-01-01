@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What went wrong with a download, in three tiers.
-
-Tier 1 is the status code and its standard phrase; tier 2 what HTTP has no code for; tier 3
-a Site's own walls, recognised from the tool's words per Site where somebody tested them.
-Every sentence names the Site and the code; what a code means on one Site is on its record.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +9,6 @@ from http import HTTPStatus
 from sift.slices.download.sources.registry import classify as attribute
 from sift.slices.download.sources.sites.catalog import Meaning, SiteRecord, Wall, match
 
-#: Statuses whose standard phrase does not help, or that no standard names.
 NAMED_CODES: dict[int, str] = {
     419: "the page expired before the download started",
     509: "the Site has used all of its bandwidth",
@@ -32,8 +25,6 @@ NAMED_CODES: dict[int, str] = {
     " automated downloads",
 }
 
-#: What a standard code means for a download; not 403, which means different things
-#: on different Sites. "Try again" only where it is true.
 STATUS_MEANS: dict[int, str] = {
     401: "the Site only shows this file when you're signed in",
     404: "there's nothing at that link. The post was deleted or never existed",
@@ -47,21 +38,15 @@ STATUS_MEANS: dict[int, str] = {
     504: "the Site isn't working properly. Try again later",
 }
 
-#: Final statuses: asking again gets the same answer, so they are not retried.
 _FINAL_STATUSES = frozenset({404, 410})
 
-#: Refusals of who or where the request is from: the ones a tunnel may answer.
 _LOOKS_LIKE_A_WALL = frozenset({403, 451, 530, 999})
 
-#: The refusals a jar of cookies answers, where the Site is one cookies help on;
-#: an age gate is lifted by a signed-in browser's jar like the others.
 COOKIES_ANSWER: frozenset[str] = frozenset({"wall-login", "wall-age", "http-401", "http-403"})
 
-#: Codes the reader one layer up assigns, declared here so each is minted once.
 CODE_UNSUPPORTED = "unsupported"
 CODE_COOKIES_REFUSED = "cookies-refused"
 CODE_NO_ANSWER = "no-answer"
-#: An address Sift's own reader does not read; nothing was asked of the Site.
 CODE_ADDRESS_NOT_READ = "address-not-read"
 INTERPRETED_CODES: frozenset[str] = frozenset(
     {CODE_UNSUPPORTED, CODE_COOKIES_REFUSED, CODE_NO_ANSWER, CODE_ADDRESS_NOT_READ}
@@ -70,30 +55,20 @@ INTERPRETED_CODES: frozenset[str] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class Failure:
-    """One failure, classified: a stable `code` for search, and the `sentence` a person reads."""
-
-    #: 1, 2 or 3: how far to trust the sentence.
     tier: int
     code: str
     sentence: str
-    #: Whether a tunnel would fix it; the caller knows whether the Site went out directly.
     a_tunnel_would_help: bool = False
-    #: Whether cookies get past this here; whether any are saved is the caller's to know.
     cookies_would_help: bool = False
-    #: The code in words as given ("410 Gone"), so a row never loses it.
     said: str | None = None
     final: bool = False
 
 
-#: Read from the tools' output: the response itself is gone by then.
 _STATUS = re.compile(
     r"\bHTTP Error (\d{3})\b|\b(\d{3}):? (?:Client|Server) Error\b|\bstatus[= ](\d{3})\b"
-    # gallery-dl's own: HttpError: '429 Too Many Requests' for '<address>'.
     r"|\bHttpError: '(\d{3}) "
 )
 
-#: Tier 2 conditions that are not statuses; the flag is true only where the failure is
-#: about where the request came from. `{site}` is filled in by `classify`.
 _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "ddos-guard",
@@ -128,7 +103,6 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
         False,
     ),
     (
-        # A redirect to the front page is a refusal reported as a redirect.
         "sent-to-the-front-page",
         r"redirection detected|redirected to (?:the )?(?:home|front) ?page",
         "The Site opened its home page instead of the video. The video may be deleted or"
@@ -149,8 +123,6 @@ _CONDITION_PATTERNS = tuple(
 )
 
 
-#: The reasons the tools name in their own words, read before the status that rides with them.
-#: Region and age write a Site wall's codes, at tier 2: (code, pattern, meaning, final, tunnel).
 _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
     (
         "wall-region",
@@ -158,7 +130,6 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         r"blocked (?:in|from) your (?:country|region)",
         "the Site blocks this file in your region. Select a tunnel for the Site",
         False,
-        # The meaning already says a tunnel gets past it.
         False,
     ),
     (
@@ -192,7 +163,6 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         False,
     ),
     (
-        # Not "too many requests": a 429 present is read as the status.
         "rate-limited",
         r"rate.?limit",
         "the Site limits how many requests you can make. Try again in a few minutes",
@@ -200,7 +170,6 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         False,
     ),
     (
-        # The page changed or the video went; not final, since an updated tool reads a changed page.
         "unreadable-page",
         r"unable to extract|please report this issue",
         "Sift couldn't find the video on the page. The page changed, or the video was deleted",
@@ -214,14 +183,10 @@ _TOOL_REASON_PATTERNS = tuple(
     for code, pattern, meaning, final, tunnel in _TOOL_REASONS
 )
 
-#: Each tool's failure line; only the part after the extractor and the id is the reason.
 _YTDLP_ERROR = re.compile(r"^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[\w-]+:\s+)?(.+)$", re.MULTILINE)
 _GALLERYDL_ERROR = re.compile(r"^\[[\w.-]+\]\[error\]\s*(.+)$", re.MULTILINE)
-#: Cut before quoting, with all that follows: yt-dlp's bracketed cause, its report-this line. Found
-#: without the space before them, which a pattern would scan again from every space in a run.
 _CAUSED_BY = re.compile(r"\(caused by ", re.IGNORECASE)
 _REPORT_THIS = re.compile(r"please report this issue|use --cookies|confirm you are on", re.I)
-#: Cut before quoting: an address, a path.
 _CUT = (
     re.compile(r"https?://\S+"),
     re.compile(r"'?[A-Za-z]:[\\/][^'\n]*'?"),
@@ -231,7 +196,6 @@ _QUOTE_LIMIT = 90
 
 
 def classify(url: str, output: str) -> Failure | None:
-    """What a tool's output says went wrong, the most specific reading first."""
     record = match(url)
     site = attribute(url).site or "The Site"
     wall = _wall(record, output)
@@ -278,7 +242,6 @@ def classify(url: str, output: str) -> Failure | None:
 
 
 def explain_status(url: str, status: int) -> Failure:
-    """What a status code means for a download from this address, however it reached Sift."""
     record = match(url)
     site = attribute(url).site or "The Site"
     code = f"http-{status}"
@@ -293,7 +256,6 @@ def explain_status(url: str, status: int) -> Failure:
         + (
             f": {meaning}." if meaning else ", not a standard code." if said == str(status) else "."
         ),
-        # The Site's own reading decides the tunnel either way.
         a_tunnel_would_help=(
             here.a_tunnel_would_help if here is not None else status in _LOOKS_LIKE_A_WALL
         ),
@@ -304,7 +266,6 @@ def explain_status(url: str, status: int) -> Failure:
 
 
 def reading_now(url: str, code: str | None) -> Failure | None:
-    """What a failure recorded with this code says now, from the code and Site; None if unknown."""
     if not code:
         return None
     if code.startswith("http-"):
@@ -344,7 +305,6 @@ def reading_now(url: str, code: str | None) -> Failure | None:
 
 
 def _wall_reading(record: SiteRecord | None, code: str) -> Failure | None:
-    """A recorded wall code read as this Site's own wall of that kind, or None."""
     for wall in record.walls if record is not None else ():
         if f"wall-{wall.kind}" == code:
             return Failure(
@@ -358,7 +318,6 @@ def _wall_reading(record: SiteRecord | None, code: str) -> Failure | None:
 
 
 def _meaning_on(record: SiteRecord | None, code: str) -> Meaning | None:
-    """What this code means on this site, if the site's record says. See `Meaning`."""
     if record is None:
         return None
     for entry in record.failure_words:
@@ -368,12 +327,10 @@ def _meaning_on(record: SiteRecord | None, code: str) -> Meaning | None:
 
 
 def _named(site: str, meaning: str, said: str | None) -> str:
-    """A named reason as a sentence: the site, what it means, and the tool's own words for it."""
     return f"{site}: {meaning}" + (f" ({said})." if said else ".")
 
 
 def _before(words: str, pattern: re.Pattern[str], *, marks: str = "") -> str:
-    """`words` up to where `pattern` is first found, less the spaces and one of `marks` before it."""
     found = pattern.search(words)
     if found is None:
         return words
@@ -382,7 +339,6 @@ def _before(words: str, pattern: re.Pattern[str], *, marks: str = "") -> str:
 
 
 def tool_words(output: str) -> str | None:
-    """The tool's own last words for why it stopped, cut of addresses and paths and kept short."""
     found: tuple[int, str, str] | None = None
     for tool, pattern in (("yt-dlp", _YTDLP_ERROR), ("gallery-dl", _GALLERYDL_ERROR)):
         for hit in pattern.finditer(output):
@@ -403,12 +359,10 @@ def tool_words(output: str) -> str | None:
 
 
 def _cookies_would_help(record: SiteRecord | None, code: str) -> bool:
-    """Whether cookies answer this refusal here: the code and the record must both say so."""
     return record is not None and record.cookies_help and code in COOKIES_ANSWER
 
 
 def _wall(record: SiteRecord | None, output: str) -> Wall | None:
-    """The site's own refusal, if it is one this site is known to give."""
     if record is None:
         return None
     for wall in record.walls:
@@ -424,11 +378,10 @@ def _status(output: str) -> int | None:
     for group in found.groups():
         if group:
             return int(group)
-    return None  # pragma: no cover (a match always fills exactly one of the groups)
+    return None  # pragma: no cover
 
 
 def _status_words(status: int) -> str:
-    """The code and its standard phrase ("410 Gone"), or the number alone where none is standard."""
     try:
         named = HTTPStatus(status)
     except ValueError:

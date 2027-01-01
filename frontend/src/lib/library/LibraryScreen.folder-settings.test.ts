@@ -1,5 +1,3 @@
-/* A folder's own import settings are reached from Folders: each folder's menu, and the group under
- * the list. */
 import { expect, it } from 'vitest';
 
 import source from './LibraryScreen.svelte?raw';

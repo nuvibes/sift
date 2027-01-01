@@ -5,13 +5,9 @@ import { updates, type UpdateState } from '$lib/shell/updates.svelte';
 import Updates from './Updates.svelte';
 import { COPY } from './Updates.search';
 
-/* Who is looking. The check is an admin's; the foot is everybody's. */
 const viewer = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: viewer }));
 
-/* The update check's row is the task's own, read from the shared task list; nothing here fetches. */
-/* An install asked of the computer running Sift waits for its next run; the wait itself is
-   `follow-switch`'s own, and here it simply has not ended. */
 const followSwitch = vi.hoisted(() => vi.fn(() => new Promise<boolean>(() => {})));
 vi.mock('./follow-switch', () => ({ followSwitch }));
 vi.mock('$lib/shell/health', async (actual) => ({
@@ -30,9 +26,6 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 	},
 	pressTask: vi.fn(async () => true)
 }));
-
-/* What the Updates section actually puts in front of somebody: the versions, the notes drawn as
- * text rather than markup, and the one button that installs, offered only where it can. */
 
 let host: HTMLElement;
 
@@ -62,12 +55,10 @@ const NOTHING_KNOWN: UpdateState = {
 };
 
 function show(state: UpdateState) {
-	// The foot's version comes from the public endpoint, answered here.
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
 		if (path === '/update/version') return { version: '1.4.0' } as never;
 		throw new Error('offline');
 	});
-	// The section reads the shared instance, so the state is put there rather than fetched.
 	vi.spyOn(updates, 'load').mockImplementation(async () => {
 		updates.state = state;
 		updates.loaded = true;
@@ -96,22 +87,16 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-/* WHEN Sift checks is the update check task's When, upkeep that runs on its own in the
-   background, so no pane draws a row for it; WHETHER it checks is the one switch further down. */
 it("draws no row for the update check's When, which runs on its own in the background", () => {
 	show(NOTHING_KNOWN);
 	expect(host.querySelector('[id="tasks.update-check.when"]')).toBeNull();
 	expect(host.querySelector('#updates\\.when')).toBeNull();
 });
 
-/* THE FOOT. The licence is not decoration: Sift is AGPL-3.0, which asks a network service to
-   offer its source to the people who use it, so the terms stay one press away for everybody, a
-   guest included. */
 describe('the foot', () => {
 	it('names the licence, the source and the notices, after everything else', () => {
 		show(NOTHING_KNOWN);
 
-		// The address is on each block, which is what a search result rings.
 		const version = host.querySelector('#updates\\.version');
 		const license = host.querySelector('#updates\\.license')?.closest('section');
 		expect(version, 'the block the Version search result rings').not.toBeNull();
@@ -122,7 +107,6 @@ describe('the foot', () => {
 		);
 		expect(links).toContain('https://www.gnu.org/licenses/agpl-3.0.html');
 		expect(links.some((href) => href?.endsWith('/NOTICE'))).toBe(true);
-		// Last on the pane: nothing an admin sets comes after the terms.
 		const blocks = [...host.querySelectorAll('[id]')].map((one) => one.id);
 		expect(blocks.indexOf('updates.license')).toBeGreaterThan(
 			blocks.indexOf('updates.download_tools')
@@ -148,8 +132,6 @@ describe('the foot', () => {
 		expect(text()).toContain(COPY.license.name);
 	});
 
-	/* On a client there are two copies of Sift in play, the library's and the one in front of
-	   you, and they update separately. */
 	it('names the library and this device separately on a client, and one version otherwise', async () => {
 		viewer.isAdmin = false;
 		const two = Promise.resolve('1.3.0');
@@ -178,8 +160,6 @@ describe('the foot', () => {
 	});
 });
 
-/* The download tools' versions and the yt-dlp check live here: "is what Sift runs up to date" is
-   this pane's question. */
 it('draws the download tools and their check under the update', () => {
 	show(NOTHING_KNOWN);
 	expect(text()).toContain('Download tools');
@@ -199,7 +179,6 @@ describe('when an update is available', () => {
 		expect(text()).toContain('Faster thumbnails.');
 	});
 
-	/* A safe subset of Markdown, drawn as text nodes: a heading, bold, a list. */
 	it('draws the notes as a small Markdown subset, with no markup of their own', () => {
 		show(AVAILABLE);
 		const notes = host.querySelector('.notes-body');
@@ -223,8 +202,6 @@ describe('when an update is available', () => {
 		expect(host.querySelector('.notes-body')?.textContent).toContain('elsewhere');
 	});
 
-	/* Anywhere but the desktop app on the device running this library, the button would install
-	   on the wrong machine or on none, so the screen says where to go instead. */
 	it('says where to install it when this window cannot', () => {
 		show(AVAILABLE);
 
@@ -248,8 +225,6 @@ describe('when an update is available', () => {
 		);
 	});
 
-	/* From ANOTHER computer, where the Sift app on the computer running Sift answers through the
-	   server: the same one button, installing THERE, whose installer opens on that computer. */
 	function showThere(answer: { ok: boolean; version: string | null; reason: string | null }) {
 		const post = vi.spyOn(api, 'post').mockResolvedValue(answer as never);
 		vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
@@ -280,7 +255,6 @@ describe('when an update is available', () => {
 		flushSync();
 	}
 
-	/* The confirm before anything is asked of that computer, answered Install. */
 	async function confirmThere() {
 		await settleThere();
 		[...document.body.querySelectorAll('button')]
@@ -333,8 +307,6 @@ describe('when an update is available', () => {
 
 describe('when nothing is known', () => {
 	it('says only when it last checked, once there is a last check to show', () => {
-		/* "Sift hasn't been able to check" over "Last checked 2 hours ago" would say two things
-		   about one check. */
 		show({ ...NOTHING_KNOWN, last_checked: Math.floor(Date.now() / 1000) - 7200 });
 
 		expect(text()).toContain('Last checked');
@@ -346,7 +318,6 @@ describe('when nothing is known', () => {
 
 		expect(text()).toContain("Sift couldn't check for updates.");
 		expect(text()).toContain('Everything else still works');
-		// Nothing to install: no install section at all.
 		expect(text()).not.toContain('How to update');
 	});
 
@@ -366,21 +337,17 @@ describe('when the running version is the newest', () => {
 	});
 });
 
-/* TWO COMPUTERS, AND WHICH NUMBER BELONGS TO WHICH. */
 describe('when the application and the library are different computers', () => {
 	afterEach(() => {
 		delete window.sift;
 	});
 
-	/* THESE WAIT ON THE ANSWER RATHER THAN ON THE SCREEN, and the difference is not pedantry. */
 	async function settled(answer: Promise<string | null>): Promise<void> {
 		await answer;
-		// The component's own `.then` is queued behind this one; let it run, then apply its effect.
 		await Promise.resolve();
 		flushSync();
 	}
 
-	/* An ANSWER means there are two computers: the shell gives one only in client mode. */
 	it('names both, and says which is which', async () => {
 		const answer = Promise.resolve('1.3.0');
 		window.sift = { shellVersion: () => answer };
@@ -402,7 +369,6 @@ describe('when the application and the library are different computers', () => {
 		expect(text()).toContain('Updating here only updates this device');
 	});
 
-	/* BOTH NUMBERS EVEN WHEN THEY AGREE, the case a comparison would get wrong. */
 	it('names both even when the two agree', async () => {
 		const answer = Promise.resolve('1.4.0');
 		window.sift = { shellVersion: () => answer };
@@ -413,9 +379,6 @@ describe('when the application and the library are different computers', () => {
 		expect(text()).toContain('another device');
 	});
 
-	/* THE VERDICT IS THIS COPY'S. The state's own verdict is the library's machine against the
-	 * feed, so a client behind that machine would read "the newest version" from a number that was
-	 * never its own. */
 	it('says a newer version is available for a copy behind the library it shows', async () => {
 		const answer = Promise.resolve('0.2.0');
 		window.sift = { shellVersion: () => answer };
@@ -432,8 +395,6 @@ describe('when the application and the library are different computers', () => {
 		expect(text()).not.toContain('Sift is up to date.');
 	});
 
-	/* The download is offered to THIS copy, on this device, even with the library's own computer
-	   current; and a current copy never offers to install the library's update here. */
 	it('offers this copy the download when it is behind the library, installing here', async () => {
 		const answer = Promise.resolve('0.2.2');
 		const applyUpdate = vi.fn(async () => ({ ok: true, version: '0.2.3' }));
@@ -476,7 +437,6 @@ describe('when the application and the library are different computers', () => {
 		expect(text()).not.toContain('is available');
 	});
 
-	/* The known negative. */
 	it('says it once where there is only one computer', async () => {
 		const answer = Promise.resolve(null);
 		window.sift = { shellVersion: () => answer };
@@ -487,7 +447,6 @@ describe('when the application and the library are different computers', () => {
 		expect(text()).not.toContain('another device');
 	});
 
-	/* A browser has no copy of its own to be out of date. */
 	it('says nothing about a second computer in a browser', async () => {
 		const answer = Promise.resolve(null);
 		show(NOTHING_KNOWN);
@@ -498,7 +457,6 @@ describe('when the application and the library are different computers', () => {
 	});
 });
 
-/* ONE PLAIN SWITCH over the one request Sift makes on its own. */
 describe('the update switch', () => {
 	function withWhen(when: string) {
 		const put = vi.spyOn(api, 'put').mockResolvedValue(undefined as never);
@@ -555,8 +513,6 @@ describe('the update switch', () => {
 	});
 
 	it('waits on Check now until Last checked moves, not until the answer is read again', async () => {
-		// The bell rings as the run is queued too, and that re-read hands back the old time in a
-		// new object.
 		withWhen('press');
 		await settled();
 		const now = [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
@@ -631,7 +587,6 @@ describe('the release notes of the version that runs', () => {
 	});
 });
 
-/* A link to a row the pane leaves out says why rather than that the setting moved. */
 describe('a link to a row that is not drawn', () => {
 	it('says no notice is hidden, and that there are no release notes to show yet', async () => {
 		show(NOTHING_KNOWN);

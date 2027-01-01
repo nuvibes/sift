@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person's strength is the library's own rate, and Sift files no more of its own picks of her
-than pictures people gave."""
 
 from __future__ import annotations
 
@@ -10,7 +8,7 @@ from typing import Any
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the receipts' table)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository, Role
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -24,7 +22,7 @@ from sift.slices.faces.store import Store
 from sift.slices.faces.store_strength import Counted
 from sift.slices.faces.tests.conftest import person_vector
 from sift.slices.faces.tests.test_learning_edges import _appearances
-from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401 (fixtures)
+from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401
     library,
     picture,
 )
@@ -121,7 +119,6 @@ async def test_a_viewers_counts_of_everybody_read_no_face_and_leave_out_what_the
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The numbers are the ones her own page counts face by face, from the kept counts."""
     admin = await create_user(temp_db, Role.ADMIN)
     opened = replace(admin, show_hidden=True)
     await _reference(store, person, FaceOrigin.ADDED, 0)
@@ -175,7 +172,6 @@ async def test_the_pictures_a_person_gave_are_counted_whatever_way_they_came(
 
     assert await store.given_reference_counts(recognizer="test-recognizer") == {person: 3}
     assert await store.given_reference_counts(recognizer="another") == {}
-    # One pick is held already.
     made = await store.add_recognized_references(person, faces, recognizer="test-recognizer")
     assert list(made) == ["track 0", "track 1"]
     assert await store.picks_over_cap() == []
@@ -223,7 +219,6 @@ async def test_a_retired_pick_is_final_in_history() -> None:
 async def test_picks_already_gone_when_their_turn_comes_take_nothing_and_say_nothing(
     service: FaceService, person: str, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Another write took them between the count and this one: no History line about none."""
     service._recorder = WorkbenchStore(temp_db)
 
     async def over() -> list[tuple[str, int]]:

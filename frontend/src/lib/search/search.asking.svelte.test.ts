@@ -1,6 +1,3 @@
-/* What the search box asks the server as somebody types: how often, for which words, and what is
- * stopped when a newer keystroke makes it useless. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Call {
@@ -11,7 +8,6 @@ interface Call {
 
 const sent = vi.hoisted(() => ({
 	calls: [] as Call[],
-	/* Holds every answer back until the test lets them go. */
 	gate: null as Promise<void> | null
 }));
 
@@ -45,7 +41,6 @@ afterEach(() => {
 	sent.gate = null;
 });
 
-/* A word typed a letter at a time, `gap` ms between keys, then left alone. */
 async function typeWord(box: InstanceType<typeof SearchBox>, word: string, gap: number) {
 	for (let at = 1; at <= word.length; at++) {
 		box.suggest(word.slice(0, at));

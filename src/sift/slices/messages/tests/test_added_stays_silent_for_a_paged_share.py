@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A share or a role decided in pages after its press tells a guest of nothing added, however
-many things its pages bring; once the last page is done, a new person is told again."""
 
 from __future__ import annotations
 
@@ -9,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import (
     Effect,
     ObjectType,
@@ -37,8 +35,6 @@ Library = tuple[FixtureLibrary, Database, SharingService, str, str]
 async def library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Library]:
-    """A root one guest sees none of, of more files than a share decides in its press; the pages
-    run here, not behind the press."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
@@ -78,7 +74,6 @@ async def _people(database: Database, guest: str) -> int:
 
 
 async def _every_page(database: Database, guest: str) -> None:
-    """Every page a press left owed, with nothing recorded for the guest at any of them."""
     paced = visibility_refill.Paced()
     while await visibility_refill.next_page(database, paced):
         assert not await _count(
@@ -180,8 +175,6 @@ async def test_nothing_is_taken_while_a_page_is_left(library: Library) -> None:
 async def test_a_share_stopped_between_its_pages_is_taken_up_and_the_guest_is_told_again(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sift closed with pages left: the guest stays named until the next start's pages are done,
-    and no longer."""
     lib, database, service, guest, root = library
 
     async def nothing() -> None:
@@ -212,7 +205,6 @@ async def test_a_share_stopped_between_its_pages_is_taken_up_and_the_guest_is_to
 async def test_a_guest_left_named_with_no_page_owed_is_let_go_by_the_next_write(
     library: Library,
 ) -> None:
-    """However a name came to be left, it cannot outlive the first write that finds no page."""
     lib, database, _service, _guest, _root = library
     await database.execute("INSERT INTO visibility_granting (user_id) VALUES (?)", (lib.guests[0],))
 

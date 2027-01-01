@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The slice's schema: what a new library gets, and that a library at this version is left alone.
-
-The kernel records the declared version once an initializer returns, whatever it did, so a step
-that runs when it should not is a table rebuilt under a running install.
-"""
 
 from __future__ import annotations
 
@@ -27,8 +22,6 @@ pytestmark = pytest.mark.anyio
 
 
 async def _named_by_id(connection: Connection) -> None:
-    """The two columns the step to 34 added, which every library past it holds, and the tables
-    they name."""
     await connection.execute("CREATE TABLE sites (id TEXT PRIMARY KEY)")
     await connection.execute("CREATE TABLE people (id TEXT PRIMARY KEY)")
     for statement in _BY_ID:
@@ -39,7 +32,6 @@ _TABLES = "SELECT name FROM sqlite_master WHERE type = 'table'"
 
 
 async def _bare(tmp_path: Path, name: str) -> Database:
-    """A database with nothing in it: the shared fixture has already run every initializer."""
     database = Database(tmp_path / f"{name}.sqlite3")
     await database.connect()
     return database
@@ -54,8 +46,6 @@ async def test_a_new_database_gets_every_table(tmp_path: Path) -> None:
     try:
         async with database.write() as connection:
             await initialize_download(connection, 0)
-        # `secrets` is not here: it is the kernel's, since more than one slice needs sealed values.
-        # Nor are the tunnels and their routes, which are the kernel component `tunnels`'s.
         tables = await _table_names(database)
         assert {
             "downloads",
@@ -70,8 +60,6 @@ async def test_a_new_database_gets_every_table(tmp_path: Path) -> None:
 
 
 async def test_a_database_already_at_this_version_is_left_alone(tmp_path: Path) -> None:
-    """Nothing runs at all. That the tables are absent afterwards is what proves the step is
-    guarded rather than merely idempotent."""
     database = await _bare(tmp_path, "current")
     try:
         async with database.write() as connection:
@@ -82,8 +70,6 @@ async def test_a_database_already_at_this_version_is_left_alone(tmp_path: Path) 
 
 
 def test_username_from_agrees_with_its_column() -> None:
-    """The list is written twice, the service's type and the column's CHECK, and this keeps it one
-    list: a source added to one and not the other is a write the database refuses."""
     spelled = "CHECK(username_from IN ({}))".format(
         ",".join(f"'{value}'" for value in get_args(UsernameFrom))
     )
@@ -93,14 +79,11 @@ def test_username_from_agrees_with_its_column() -> None:
 async def test_the_step_to_33_adds_who_asked_and_leaves_older_rows_unasked(
     tmp_path: Path,
 ) -> None:
-    """v33 writes who asked for a download. A row from before names nobody, and the column's
-    key is the users table's, so a removed user's rows keep their downloads."""
     from sift.slices.download.schema import _LEFT_OUT, _NAMED_FROM
 
     database = await _bare(tmp_path, "at32")
     try:
         async with database.write() as connection:
-            # The tables its keys name, which the kernel's components own.
             for owner in (
                 "CREATE TABLE folders (id TEXT PRIMARY KEY)",
                 "CREATE TABLE assets (id TEXT PRIMARY KEY)",
@@ -126,7 +109,6 @@ async def test_the_step_to_33_adds_who_asked_and_leaves_older_rows_unasked(
         await database.close()
 
 
-#: A creator's picture as version 34 kept it: under the site's key and the name, as words.
 _ART_AT_34 = (
     "CREATE TABLE site_art (scope TEXT PRIMARY KEY, path TEXT NOT NULL, stored_at INTEGER NOT NULL)"
 )
@@ -137,8 +119,6 @@ _USERNAMES = "CREATE TABLE usernames (id TEXT PRIMARY KEY, site_id TEXT, name TE
 async def test_the_step_to_35_links_a_creators_picture_to_its_username(
     tmp_path: Path, usernames_kept: bool, linked: str | None
 ) -> None:
-    """The picture of a creator gets the id of the username its scope names, a site's own picture
-    gets none, and a database with no usernames table still gets the column."""
     database = await _bare(tmp_path, "at34")
     try:
         async with database.write() as connection:
@@ -253,7 +233,6 @@ async def test_the_step_to_41_adds_which_files_were_left_out_and_leaves_older_ro
 async def test_the_step_to_42_finds_a_files_downloads_and_when_they_ended_by_an_index(
     tmp_path: Path,
 ) -> None:
-    """A delete reads the items by their file, as their reference to it is kept true."""
     database = await _bare(tmp_path, "at41")
     try:
         async with database.write() as connection:

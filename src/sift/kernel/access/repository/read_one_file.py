@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One file for one viewer, behind the per-file check: its path, its derivatives, its marks."""
 
 from __future__ import annotations
 
@@ -43,27 +42,17 @@ from sift.kernel.serving import art_version
 
 @dataclass(frozen=True, slots=True)
 class FileRecord:
-    """A file's own page: the file, where its bytes sit and what its first present copy is
-    called now. No places and no name for a file this viewer sees only as a placeholder."""
-
     view: AssetView
     locations: tuple[Location, ...] = ()
     name_on_disk: str | None = None
 
 
-#: The five ways a file is enriched, in the order the screen draws them. The filter's own words.
 _ENRICHED_NAMES = ("stash", "faces", "folder", "filename", "watermark")
-# From the predicate table, so this and the `enriched:` filter cannot disagree. Module constants
-# only, and the one value binds, which the S608 rule cannot see through a `join`.
 _ENRICHED_COLUMNS = ", ".join(
     f"{PREDICATES[f'enriched_{way}']} AS {way}" for way in _ENRICHED_NAMES
 )
 _ENRICHED_WAYS = f"SELECT {_ENRICHED_COLUMNS} FROM assets a WHERE a.id = ?"  # noqa: S608
 
-#: WHICH stash-box recognised this file, a row per box: only the APPLIED matches, as
-#: `enriched_stash` reads, since a waiting or refused match wrote nothing. Newest decision first, so
-#: the first name is the one said where only one fits; the name breaks a tie. The name is what the
-#: mark says, the `slug` what it is painted in (null for a box Sift has never heard of).
 _ENRICHED_BOXES = """
 SELECT sb.name AS name, sb.slug AS slug
   FROM asset_stash_box_matches sm
@@ -73,7 +62,6 @@ SELECT sb.name AS name, sb.slug AS slug
 """
 
 
-#: The boxes the file's own filings name (`box_id`), for a file whose filings outlived its answer.
 _FILING_BOXES = """
 SELECT sb.name AS name, sb.slug AS slug
   FROM stash_boxes sb
@@ -87,15 +75,7 @@ SELECT sb.name AS name, sb.slug AS slug
 
 
 class OneFileReads(RepositoryCore):
-    """The scoped reads of one file."""
-
     async def enriched_by(self, asset_id: str) -> list[Enrichment]:
-        """Which of the ways wrote to this file, and for a stash-box, which box.
-
-        The predicates the `enriched:` filter reads, asked of one row, so a file's marks agree with
-        the count that found it. Unscoped: the route has already resolved the file through the
-        scoped read. A file two boxes recognised carries two entries, each naming its box.
-        """
         if not _is_object_id(asset_id):
             return []
         statement = _ENRICHED_WAYS
@@ -111,10 +91,6 @@ class OneFileReads(RepositoryCore):
             if way != "stash":
                 found.append(Enrichment(via=way))
                 continue
-            # Asked only once the predicate says a box did something. A stash-box filing with no
-            # applied match behind it is named by the box the filing names, and drawn unnamed
-            # where it names none, never dropped, or the marks would disagree with the
-            # `enriched:stash` count.
             boxes = await self._db.fetch_all(_ENRICHED_BOXES, (asset_id,))
             if not boxes:
                 boxes = await self._db.fetch_all(_FILING_BOXES, (asset_id,) * 3)
@@ -131,8 +107,6 @@ class OneFileReads(RepositoryCore):
         return found
 
     async def get_asset(self, viewer: Viewer, asset_id: str) -> AssetView | None:
-        """The asset, if this viewer may know it exists. None is "not allowed" and "not there"
-        alike: a 403 would confirm that it exists, so both are the 404 a made-up id gets."""
         row = await self._one(viewer, asset_id, reveal=self._reveal_existence(viewer))
         if row is None:
             self._log_denied(viewer, asset_id)
@@ -140,11 +114,6 @@ class OneFileReads(RepositoryCore):
         return _asset_view(row, viewer)
 
     async def file_record(self, viewer: Viewer, asset_id: str) -> FileRecord | None:
-        """`get_asset`, `locations` and `names_on_disk` behind ONE check, for the file's page.
-
-        A file this viewer may have the bytes of is one the first check already answered: either
-        not concealed, or concealed with the vault open, which is `open_asset`'s own question.
-        """
         view = await self.get_asset(viewer, asset_id)
         if view is None:
             return None
@@ -158,8 +127,6 @@ class OneFileReads(RepositoryCore):
         )
 
     async def open_asset(self, viewer: Viewer, asset_id: str) -> Asset | None:
-        """The asset, if this viewer may have its bytes: never a concealed one, even where its
-        placeholder is on the grid."""
         row = await self._one(viewer, asset_id, reveal=1 if viewer.show_hidden else 0)
         if row is None:
             self._log_denied(viewer, asset_id)
@@ -167,38 +134,23 @@ class OneFileReads(RepositoryCore):
         return asset_from_row(row)
 
     async def can_view(self, viewer: Viewer, asset_id: str) -> bool:
-        """Whether this viewer may have the asset's content."""
         return await self.open_asset(viewer, asset_id) is not None
 
     async def is_concealed(self, user_id: str, asset_id: str) -> bool:
-        """Whether this user is being kept from the asset by the vault, rather than by a grant: only
-        a concealment is a property a copy of the file should acquire.
-
-        Asked twice, vault locked and then open; a file that appears only when it opens was
-        concealed. A user id rather than a viewer, so no caller can pass one with the vault already
-        open. No denial is logged: this is Sift comparing two of its own rows.
-        """
         plain = await self.load_viewer(user_id)
         if plain is None:
-            # No such user, or a disabled one. There is nobody for it to be concealed from.
             return False
         if await self._one(plain, asset_id, reveal=0) is not None:
             return False
         return await self._one(plain, asset_id, reveal=1) is not None
 
     async def locations(self, viewer: Viewer, asset_id: str) -> list[Location]:
-        """Where the asset's bytes sit, for a viewer allowed to have them; empty for anyone else.
-        `locate` turns one into a file."""
         if await self.open_asset(viewer, asset_id) is None:
             return []
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
         return [location_from_row(row) for row in rows]
 
     async def locate(self, viewer: Viewer, asset_id: str) -> Path | None:
-        """The file to serve for an asset this viewer may have, or None: the scoped way from an
-        asset to a path, so no slice needs the content store. The first present copy that can be
-        read wins, so an archive that is gone or unreadable passes to the next copy; None is "not
-        allowed" and "nowhere to read it" alike."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
@@ -214,9 +166,6 @@ class OneFileReads(RepositoryCore):
     async def open_to_watch(
         self, viewer: Viewer, asset_id: str, *, listed: list[float] | None = None
     ) -> OpenedFile | None:
-        """`locate`, with the file opened: its check, its size and its bytes are one open. A copy
-        that does not open passes to the next. The caller closes it (`OpenedFile.let_go`).
-        `listed` is given the moment the copies were read, before any path is checked."""
         if await self.open_asset(viewer, asset_id) is None:
             return None
         rows = await self._db.fetch_all(_LOCATIONS_OF_ASSET, (asset_id,))
@@ -239,9 +188,6 @@ class OneFileReads(RepositoryCore):
         *,
         params: Mapping[str, Any] | None = None,
     ) -> Path | None:
-        """The thumbnail, preview or sprite to serve, or None. Scoped by `open_asset`, as `locate`
-        is, since a picture of a file says what it is: a placeholder gets no art. None is also a
-        derivative not built yet, alike, or the answer would say which assets exist."""
         served = await self.serve_derivative(viewer, asset_id, kind, params=params)
         return served.path if served is not None else None
 
@@ -253,8 +199,6 @@ class OneFileReads(RepositoryCore):
         *,
         params: Mapping[str, Any] | None = None,
     ) -> ServedDerivative | None:
-        """The same picture, with what a response has to know to say how long it may be kept; the
-        concealment flag off the row the check returned, never a second question."""
         return await self._served(
             viewer, asset_id, _DERIVATIVE_OF_ASSET, (asset_id, kind.value, params_key(params))
         )
@@ -262,10 +206,6 @@ class OneFileReads(RepositoryCore):
     async def serve_newest_derivative(
         self, viewer: Viewer, asset_id: str, kind: DerivativeKind
     ) -> ServedDerivative | None:
-        """The most recently built picture of this kind, whatever settings built it: for a recipe
-        that can change (a hover clip's length), so the old one plays until its replacement lands.
-        Only where any version is a valid answer, never for a rendition whose settings say what it
-        IS."""
         return await self._served(
             viewer, asset_id, _BEST_DERIVATIVE_OF_ASSET, (asset_id, kind.value)
         )
@@ -277,7 +217,6 @@ class OneFileReads(RepositoryCore):
         statement: Any,
         arguments: tuple[Any, ...],
     ) -> ServedDerivative | None:
-        """The shared half of the two questions above: scope, find, and describe the caching rule."""
         row = await self._one(viewer, asset_id, reveal=1 if viewer.show_hidden else 0)
         if row is None:
             self._log_denied(viewer, asset_id)
@@ -288,8 +227,6 @@ class OneFileReads(RepositoryCore):
         path = await self._content.derivative_at(found["rel_cache_path"])
         if path is None:
             return None
-        # The token is the asset's, but whether THIS picture may be kept is this picture's: one with
-        # no recorded digest is not named by the token, so it gets the careful rule.
         keepable = found["content_hash"] is not None
         return ServedDerivative(
             path=path,

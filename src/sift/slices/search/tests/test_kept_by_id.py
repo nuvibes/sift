@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A saved filter is kept by id, reads back under today's names, and survives a rename.
-
-Kept by name, a tag renamed from one name to another would leave every saved filter asking for the
-old name, which names nothing, so the filter would match no file and its chip would go on reading
-the old name. Each test here renames or deletes the thing a filter names and asks the two
-questions: what the filter reads as, and what it finds.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +35,6 @@ def _stored(client: TestClient) -> str:
 
 
 def test_every_entity_field_takes_an_id(client: TestClient, world: World) -> None:
-    """The id form finds exactly what the name form finds, for all six things a filter names."""
     sign_in(client, "admin")
     for field, key in (
         ("tags", world.tag_beach),
@@ -80,7 +72,6 @@ def test_a_saved_filter_is_stored_by_id_and_read_back_by_name(
 def test_a_rename_is_read_back_under_the_new_name_and_still_matches(
     client: TestClient, world: World
 ) -> None:
-    """Renamed after it was kept, the filter says and finds the new name."""
     sign_in(client, "admin")
     client.post("/api/search/saved", json={"name": "Playlist", "query": "tags=beach&in=holiday"})
     write(
@@ -102,7 +93,6 @@ def test_a_thing_deleted_since_reads_as_gone_and_matches_nothing(
     write(db_path(client), [("DELETE FROM tags WHERE id = ?", (world.tag_beach,))])
 
     kept = _kept(client)
-    # The id stays where it was, and the note says nothing answers to it any more.
     assert world.tag_beach in str(kept["query"])
     assert kept["named"] == [{"field": "tags", "value": world.tag_beach, "name": None}]
     assert found(client, tags=world.tag_beach) == ([], 0)
@@ -117,7 +107,6 @@ def test_a_name_that_names_nothing_is_kept_and_noted(client: TestClient, world: 
 
 
 def test_a_shared_name_is_kept_as_the_name(client: TestClient, world: World) -> None:
-    """Two people called the same thing: the filter meant both, so it is not narrowed to one."""
     sign_in(client, "admin")
     twin = new_id()
     write(
@@ -144,7 +133,6 @@ def test_typed_filters_in_q_are_kept_by_id_too(client: TestClient, world: World)
 
 
 def test_a_filter_kept_on_another_wall_is_left_as_it_was(client: TestClient, world: World) -> None:
-    """Those walls write ids already; their words are not the query language's."""
     sign_in(client, "admin")
     client.post(
         "/api/search/saved", json={"name": "People", "query": "tags=beach", "kind": "person"}
@@ -156,7 +144,6 @@ def test_a_filter_kept_on_another_wall_is_left_as_it_was(client: TestClient, wor
 def test_the_version_eight_step_rewrites_kept_filters_from_names_to_ids(
     client: TestClient, world: World
 ) -> None:
-    """Filters kept before the step: one by a name one thing has, one by a name nothing has."""
     admin = sign_in(client, "admin")
     write(
         db_path(client),
@@ -200,19 +187,14 @@ def test_swapping_leaves_a_filter_with_nothing_to_swap_exactly_as_written() -> N
     assert swapped(written, {Field.TAGS: {}}) == written
     assert swapped("q=just+words", {Field.TAGS: {"x": "y"}}) == "q=just+words"
     assert entity_values("tags=none&people=-any|Ann") == {Field.PEOPLE: {"Ann": {"people"}}}
-    # A quoted value of nothing but spaces names no tag.
     assert entity_values("q=tags%3A%22++%22") == {}
     assert swapped('tags=-"a,b"|c', {Field.TAGS: {"a,b": "ID"}}) == "tags=-ID%7Cc"
 
 
 def test_a_value_swapped_back_to_a_name_holding_a_separator_is_quoted() -> None:
     assert swapped("tags=ID", {Field.TAGS: {"ID": "a|b"}}) == "tags=%22a%7Cb%22"
-    # A name beginning with a minus is quoted, or the parameter would read as refusing it.
     assert swapped("tags=ID", {Field.TAGS: {"ID": "-raw"}}) == "tags=%22-raw%22"
     assert swapped("tags=-ID", {Field.TAGS: {"ID": "-raw"}}) == "tags=-%22-raw%22"
-
-
-# --- the box's memory of what was picked ---------------------------------------------------------
 
 
 def _pick(client: TestClient, kind: str, subject: str, label: str) -> None:
@@ -291,8 +273,6 @@ def test_the_step_keeps_a_picked_folder_by_id(client: TestClient, world: World) 
 def test_the_step_follows_a_name_the_record_says_was_renamed_away(
     client: TestClient, world: World
 ) -> None:
-    """A tag renamed BEFORE filters were kept by id: its old name names
-    nothing; the record of the rename says which tag had it, and the filter follows it."""
     admin = sign_in(client, "admin")
     decision = new_id()
     write(
@@ -333,8 +313,6 @@ def test_the_step_follows_a_name_the_record_says_was_renamed_away(
 def test_the_step_follows_a_name_the_record_says_was_merged_away(
     client: TestClient, world: World
 ) -> None:
-    """A Site merged into another before filters were kept by id: its name names nothing, and the
-    record of the merge says which Site took it in, so the filter follows the survivor."""
     admin = sign_in(client, "admin")
     decision = new_id()
     write(
@@ -394,9 +372,6 @@ def _cells(client: TestClient) -> list[str]:
 def test_the_version_nine_step_keeps_each_theater_cell_by_id(
     client: TestClient, world: World
 ) -> None:
-    """A saved Theater wall keeps each cell as typed text. The step rewrites a name that names one
-    thing, through a negation, an either-or and a presence alike; a name naming nothing, and an id
-    already kept, are left as they were written."""
     admin = sign_in(client, "admin")
     wall = new_id()
     sources = (
@@ -432,7 +407,6 @@ def test_the_version_nine_step_keeps_each_theater_cell_by_id(
         "tags:Harbourside",
         f"tags:{world.tag_city}",
     ]
-    # Twice is once.
     _step(client, 8)
     assert _cells(client)[0] == f"-people:{world.person} tags:{world.tag_beach}"
 
@@ -440,8 +414,6 @@ def test_the_version_nine_step_keeps_each_theater_cell_by_id(
 def test_the_record_of_renames_is_followed_only_where_it_says_something_of_a_thing_still_here(
     client: TestClient, world: World
 ) -> None:
-    """A rename whose record cannot be read, says no name, or is about a thing gone or a kind the
-    kept filters do not name is passed over; so is a merge into a thing no longer here."""
     admin = sign_in(client, "admin")
     statements: list[tuple[str, tuple[object, ...]]] = [
         (
@@ -449,7 +421,6 @@ def test_the_record_of_renames_is_followed_only_where_it_says_something_of_a_thi
             " VALUES (?, ?, 'asset', 'Kept', 'tags=Harbour&in=holiday', 0)",
             (new_id(), admin),
         ),
-        # A library's own top folder has no name and no path, and names nothing a filter says.
         (
             "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
             " SELECT ?, root_id, NULL, '', '' FROM folders WHERE id = ?",
@@ -522,8 +493,6 @@ def test_a_song_is_found_by_its_name_and_by_its_id(client: TestClient, world: Wo
 def test_typed_text_is_kept_by_id_and_read_back_under_todays_names(
     client: TestClient, world: World
 ) -> None:
-    """The typed form a Theater cell keeps: each name that names one thing kept as its id, and
-    read back under the name it has now, through a negation, an either-or and a presence."""
     from sift.kernel.access import Repository, Role
     from sift.kernel.config import get_settings
     from sift.kernel.content import ContentStore
@@ -541,7 +510,6 @@ def test_typed_text_is_kept_by_id_and_read_back_under_todays_names(
             compiler = FilterCompiler(access)
             viewer = await create_user(database, Role.ADMIN)
             nothing = await compiler.kept(viewer, []) + await compiler.shown(viewer, [])
-            # Kept by id already: nothing to look up.
             assert await compiler.kept(viewer, [f"people:{world.person}"]) == [
                 f"people:{world.person}"
             ]
@@ -587,8 +555,6 @@ def test_the_dropdown_offers_a_song_by_any_word_of_its_name(
 def test_the_version_eleven_step_puts_an_old_refusal_back_on_the_token(
     client: TestClient, world: World
 ) -> None:
-    """A refused value once written inside the quotes is respelled where only its name names
-    something; a name that begins with a minus, or one naming nothing, is left as written."""
     admin = sign_in(client, "admin")
     wall, kept, plain = new_id(), new_id(), new_id()
     sources = (
@@ -642,7 +608,6 @@ def test_the_version_eleven_step_puts_an_old_refusal_back_on_the_token(
     assert str(untouched[0]["query"]) == "q=tags%3A%22-nowhere%22", (
         "a name nothing has: left as it is"
     )
-    # Twice is once.
     _step(client, 10)
     assert _cells(client)[0] == "-in:holiday media:video"
 
@@ -665,7 +630,6 @@ async def test_a_database_with_no_theater_walls_has_no_cells_to_bring_forward(
 def test_an_old_refusal_sent_to_be_kept_is_respelled_and_a_filter_with_none_is_untouched(
     client: TestClient, world: World
 ) -> None:
-    """A page opened before an update still sends the refusal inside the quotes."""
     sign_in(client, "admin")
     old = {"name": "Old", "kind": "asset", "query": "q=tags%3A%22-beach%22&media=video"}
     assert client.post("/api/search/saved", json=old).status_code == 204

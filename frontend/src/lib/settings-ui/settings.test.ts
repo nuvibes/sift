@@ -1,5 +1,3 @@
-/* Reading preferences out of the shape the server actually sends. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -19,7 +17,6 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/** What `GET /settings` really answers with: sections in a list, entries inside each one. */
 const ANSWER = {
 	sections: [
 		{ name: 'Library', settings: [] },
@@ -63,9 +60,6 @@ describe('reading', () => {
 	});
 
 	it('survives a section that carries no list of its own', async () => {
-		// An empty section arrives as `{name}` with no `settings` in some answers, and flattening
-		// straight through it throws a TypeError that takes the whole settings screen down, from a
-		// section that has nothing in it, which is the most ordinary state there is.
 		mocked.get.mockResolvedValue({
 			sections: [{ name: 'Library' }, { name: 'Privacy', settings: [{ key: 'k', value: 1 }] }]
 		});
@@ -106,7 +100,6 @@ describe('a page load', () => {
 
 		expect(mocked.get).toHaveBeenCalledTimes(1);
 		expect((answers[0] as Map<string, unknown>).get('playback.loop_mode')).toBe('loop_all');
-		// Each caller has its own copy.
 		const [one, other] = await Promise.all([fetchSettings(), fetchSettings()]);
 		expect(one).not.toBe(other);
 		expect(one).toEqual(other);
@@ -120,8 +113,6 @@ describe('a page load', () => {
 		await fetchSettingValues();
 		expect(mocked.get).toHaveBeenCalledTimes(2);
 
-		// The save begins while the first read is still in the air, and the read asked for after it
-		// must not be handed the answer from before it.
 		const before = fetchSettingValues();
 		const saving = saveSettings({ 'playback.loop_mode': 'loop_one' });
 		const after = fetchSettingValues();
@@ -144,7 +135,6 @@ describe('the session copy', () => {
 			const again = await fetchSettingValues();
 			expect(mocked.get).toHaveBeenCalledTimes(1);
 			expect(again.get('vault.lock_on_blur')).toBe(true);
-			// A copy each: a caller that changes what it was handed must not change the next one's.
 			again.set('vault.lock_on_blur', false);
 			expect((await fetchSettingValues()).get('vault.lock_on_blur')).toBe(true);
 
@@ -156,7 +146,6 @@ describe('the session copy', () => {
 			await fetchSettingValues();
 			expect(mocked.get).toHaveBeenCalledTimes(3);
 
-			// Nobody signed in: nothing is kept for nobody.
 			signedInAs(null);
 			await fetchSettingValues();
 			await fetchSettingValues();
@@ -188,7 +177,6 @@ describe('the session copy', () => {
 			const sections = await fetchSettings();
 			expect(mocked.get).toHaveBeenCalledTimes(1);
 			expect(sections.map((one) => one.name)).toEqual(['Library', 'Privacy', 'Playback']);
-			// A copy each, here too.
 			sections[1].settings[0].value = 'changed';
 			expect((await fetchSettings())[1].settings[0].value).toBe('placeholder');
 			expect(mocked.get).toHaveBeenCalledTimes(1);
@@ -228,7 +216,6 @@ describe('writing', () => {
 });
 
 describe('being told a setting moved somewhere else', () => {
-	/* The whole point of the mechanism. */
 	it('re-reads and hands the values to the watchers', async () => {
 		const told = vi.fn();
 		onSettingsSaved(told);
@@ -240,7 +227,6 @@ describe('being told a setting moved somewhere else', () => {
 		expect(told.mock.calls[0][0]['vault.lock_on_blur']).toBe(true);
 	});
 
-	/* A read that was in the air when a save began describes the state BEFORE that save. */
 	it('drops a read that a save overtook while it was in the air', async () => {
 		const told = vi.fn();
 		onSettingsSaved(told);
@@ -254,15 +240,10 @@ describe('being told a setting moved somewhere else', () => {
 		const afterTheSave = told.mock.calls.length;
 
 		answer(ANSWER);
-		/* A macrotask, not two microtask ticks: the answer travels through `api.get`, then
-		 * `fetchSettings`, then `fetchSettingValues`, then the `.then`, and a count of ticks that
-		 * is one short reads exactly like a guard that worked. */
 		await new Promise((settled) => setTimeout(settled, 0));
 
-		// The save's own call still counts: that one is not stale. The read behind it does not.
 		expect(told.mock.calls.length).toBe(afterTheSave);
 
-		/* THE KNOWN POSITIVE. */
 		mocked.get.mockResolvedValue(ANSWER);
 		settingChanges.changed();
 		await vi.waitFor(() => expect(told.mock.calls.length).toBe(afterTheSave + 1));

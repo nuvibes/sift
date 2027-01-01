@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Resolving an Instagram post, reel or story through the instasave service, never an account.
-
-Media is fetched through instasave's proxy links, which outlive Instagram's signed ones."""
+# quirk: Instagram's signed media links expire before the proxy links instasave gives
 
 from __future__ import annotations
 
@@ -43,7 +41,6 @@ INSTASAVE_ORIGIN = "https://instasave.website"
 INSTASAVE_SITE = "https://instasave.website/"
 INSTASAVE_STORY_SITE = "https://instasave.website/instagram-stories-downloader"
 INSTASAVE_HOST = "instasave.website"
-#: instasave gates its proxy CDN links on its own origin.
 INSTASAVE_REFERER = "https://instasave.website/"
 _TIMEOUT = 45.0
 
@@ -54,11 +51,9 @@ _USERNAME_RE = re.compile(
 )
 _STORIES_RE = re.compile(r"instagram\.com/stories/([A-Za-z0-9._]{1,30})", re.IGNORECASE)
 _CANON_RE = re.compile(r"/(p|reel|reels|tv)/([A-Za-z0-9_-]+)", re.IGNORECASE)
-# A reel is one video, so instasave's cover image beside it is dropped.
 _SINGLE_VIDEO_RE = re.compile(r"instagram\.com/(?:[^/?#]+/)?(?:reel|reels|tv)/", re.IGNORECASE)
 _STORY_ID_RE = re.compile(r"instagram\.com/stories/[A-Za-z0-9._]{1,30}/(\d+)", re.IGNORECASE)
 
-# Both clear on a retry; a 404's body simply holds no links.
 _TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
 _MAX_ATTEMPTS = 3
 _BACKOFF_CAP_SEC = 8.0
@@ -66,12 +61,10 @@ _ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 
 
 def handles(url: str) -> bool:
-    """Whether this is an Instagram link this resolver owns."""
     return host_matches(source_host(url), _INSTAGRAM_HOSTS)
 
 
 def _stories_username(url: str) -> str | None:
-    """The username a stories link posts to the story endpoint; None for `highlights`."""
     match = _STORIES_RE.search(url)
     if match is None:
         return None
@@ -80,12 +73,10 @@ def _stories_username(url: str) -> str | None:
 
 
 def is_instagram_story(url: str) -> bool:
-    """Whether this is a story tray, whose contents change, so never a repeat by its URL."""
     return _stories_username(url) is not None
 
 
 def _username_from_url(source_url: str) -> str | None:
-    """The uploader from the URL, or None."""
     match = _USERNAME_RE.search(source_url)
     if match:
         return match.group(1)
@@ -93,7 +84,6 @@ def _username_from_url(source_url: str) -> str | None:
 
 
 def _canonicalize(url: str) -> str:
-    """A clean `/reel/<id>/` for instasave, which fails on `/<user>/reel/<id>`; else unchanged."""
     match = _CANON_RE.search(url)
     if match is None:
         return url
@@ -104,7 +94,6 @@ def _canonicalize(url: str) -> str:
 
 
 def _post_code(url: str) -> str | None:
-    """The post's own code, or one story's number, from the link; None for a whole tray."""
     match = _CANON_RE.search(url)
     if match is not None:
         return match.group(2)
@@ -117,14 +106,12 @@ def _is_single_video_post(url: str) -> bool:
 
 
 def _decode_js_escapes(text: str) -> str:
-    """Decode the JS string-literal escapes instasave wraps its response in."""
     text = re.sub(r"\\x([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), text)
     text = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m.group(1), 16)), text)
     return text.replace("\\/", "/").replace('\\"', '"').replace("\\'", "'")
 
 
 def _decode_jwt_payload(jwt: str) -> dict[str, object] | None:
-    """The JWT's payload segment as JSON, or None if the token is not well formed."""
     parts = jwt.split(".")
     if len(parts) < 2:
         return None
@@ -133,13 +120,12 @@ def _decode_jwt_payload(jwt: str) -> dict[str, object] | None:
     try:
         raw = base64.urlsafe_b64decode(payload_b64 + pad)
         data = json.loads(raw)
-    except ValueError:  # binascii.Error and json.JSONDecodeError both subclass this
+    except ValueError:
         return None
     return data if isinstance(data, dict) else None
 
 
 def _download_links(html: str) -> list[str]:
-    """Every proxy link in a Download anchor: a video's cover appears only as a thumbnail."""
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html, "html.parser")
@@ -152,7 +138,6 @@ def _download_links(html: str) -> list[str]:
 
 
 def _classify(filename: str | None, direct_url: str | None) -> tuple[MediaType, str]:
-    """A media type and extension from the JWT filename, then the CDN URL; video if unknown."""
     for candidate in (filename, direct_url):
         if not candidate:
             continue
@@ -163,7 +148,6 @@ def _classify(filename: str | None, direct_url: str | None) -> tuple[MediaType, 
 
 
 def _own_brand_off(filename: str | None) -> str | None:
-    """The service's own name taken off the front of the file name it supplied."""
     if not filename:
         return filename
     cleaned = filename.lstrip("._-/ ")
@@ -175,7 +159,6 @@ def _own_brand_off(filename: str | None) -> str | None:
 
 
 def _media_key(direct_url: str | None, token: str) -> str:
-    """A name for one item that means the same tomorrow: the signed CDN URL without its query."""
     if direct_url:
         split = urlsplit(direct_url)
         if split.path:
@@ -184,7 +167,6 @@ def _media_key(direct_url: str | None, token: str) -> str:
 
 
 def _videos_only(items: list[ResolvedItem]) -> list[ResolvedItem]:
-    """Keep the videos and renumber them 0..n, so the staged names have no gap."""
     return [
         replace(item, index=new_index)
         for new_index, item in enumerate(one for one in items if one.media_type == "video")
@@ -192,7 +174,7 @@ def _videos_only(items: list[ResolvedItem]) -> list[ResolvedItem]:
 
 
 def _without_video_covers(items: list[ResolvedItem]) -> list[ResolvedItem]:
-    """Drop each image listed right before a video in a story: instasave puts its cover there."""
+    # quirk: instasave lists a story video's cover picture as an item of its own, right before the video
     keep = [
         item
         for position, item in enumerate(items)
@@ -206,10 +188,8 @@ def _without_video_covers(items: list[ResolvedItem]) -> list[ResolvedItem]:
 
 
 def parse_instasave_response(body: str, source_url: str) -> ResolvedMedia:
-    """Map an instasave response body to `ResolvedMedia`; `NothingFound` when it has no links."""
     decoded = _decode_js_escapes(body)
 
-    # instasave's markup is not a contract: with no anchors, read loosely and warn.
     links = _download_links(decoded)
     read_exactly = bool(links)
     if not read_exactly:
@@ -245,7 +225,6 @@ def parse_instasave_response(body: str, source_url: str) -> ResolvedMedia:
                 media_key=key,
             )
         )
-    # Only on the loose path: these rules drop images by position.
     if not read_exactly:
         if _is_single_video_post(source_url) and any(one.media_type == "video" for one in items):
             items = _videos_only(items)
@@ -273,10 +252,9 @@ async def _post_instasave(
     proxy: str | None = None,
     policy: RunPolicy | None = None,
 ) -> ResolvedMedia:
-    """POST to instasave and parse the body, waiting out a 429 or 5xx with the shared backoff."""
     headers = {"Accept": _ACCEPT, "Origin": INSTASAVE_ORIGIN, "Referer": referer}
     for attempt in range(_MAX_ATTEMPTS):
-        await LIMITER.acquire(INSTASAVE_HOST)  # also waits out a prior 429's backoff
+        await LIMITER.acquire(INSTASAVE_HOST)
         if prewarm:
             with contextlib.suppress(Exception):
                 await curl.guarded_get(referer, proxy=proxy, time_limit=_TIMEOUT, policy=policy)
@@ -306,7 +284,6 @@ async def _post_instasave(
 async def resolve_instagram(
     url: str, *, proxy: str | None = None, policy: RunPolicy | None = None
 ) -> ResolvedMedia:
-    """Resolve an Instagram post, reel or story via instasave; a whole profile is refused."""
     username = _stories_username(url)
     if username is not None:
         return await _post_instasave(
@@ -318,7 +295,6 @@ async def resolve_instagram(
             referer=INSTASAVE_STORY_SITE,
             prewarm=True,
         )
-    # A profile or a tab is not one item; instasave would answer empty, which reads as a bug.
     if _CANON_RE.search(url) is None and _STORIES_RE.search(url) is None:
         raise UnsupportedURL(
             "Sift can't download a whole Instagram profile. Paste a link to a single post or"

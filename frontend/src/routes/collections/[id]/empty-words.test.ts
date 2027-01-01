@@ -1,4 +1,3 @@
-/* A collection's empty wall names what emptied it, words, bar filters or both, and its press too. */
 import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 

@@ -1,18 +1,10 @@
 <script lang="ts">
-	/*
-	 * Theater's own controls on the shared bar: a component, since a snippet would be styled where
-	 * rendered.
-	 */
 	import { Button } from '$lib/components/common';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { showing } from '$lib/theater/wall.svelte';
 	import { ACTS, keyOf } from '$lib/player/acts';
 
 	interface Props {
-		/**
-		 * On the top bar it is the bar's own; beside the cell chip while filled, it comes from
-		 * here.
-		 */
 		pauseToo?: boolean;
 	}
 
@@ -21,7 +13,6 @@
 	const wall = $derived(showing.wall);
 </script>
 
-<!-- No play control: the top bar draws one on every screen. -->
 {#if wall}
 	{#if pauseToo}
 		<Tooltip
@@ -49,7 +40,4 @@
 			onclick={() => wall.toggleMaster()}
 		/>
 	</Tooltip>
-	<!-- No Screenshot: it is one cell's, in its drawer. -->
 {/if}
-
-<!-- The ways out are on the wall's own scrub bar; this row is not drawn while the wall fills. -->

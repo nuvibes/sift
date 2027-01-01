@@ -1,1 +1,2 @@
-<!-- Stands in for a child a test does not draw. -->
+<script lang="ts">
+</script>

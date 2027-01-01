@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files whose music has never been read, as a pile on Organize; nothing reads them unasked."""
 
 from __future__ import annotations
 
@@ -18,24 +17,19 @@ PRODUCT = "music"
 
 TASK = "music"
 
-#: Handed in by the composition root: the count spans the library.
 Waiting = Callable[[Viewer], Awaitable[int]]
 
-#: The cheap library-wide question, asked before the scoped count.
 AnyWaiting = Callable[[], Awaitable[bool]]
 
 
 class MusicQueue:
     name = QUEUE
     title = "Music"
-    #: Machine time and network against a library is a judgement only a person makes.
     band = Band.DECISION
     group = None
     group_title = None
     purpose = "Use music recognition to match Songs to your files."
-    #: A run is stopped on Activity, like every run.
     reversible = False
-    #: Surveyed on every read; the count is one row of a kept total (see `Moves`).
     moved_by = None
 
     def __init__(self, *, waiting: Waiting, any_waiting: AnyWaiting) -> None:
@@ -43,15 +37,12 @@ class MusicQueue:
         self._any_waiting = any_waiting
 
     async def available(self) -> bool:
-        """Always: the pile stands at zero when nothing is waiting."""
         return True
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
-        """Nothing: the answers are about the library, not about any file."""
         return ()
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> bool:
-        """Nothing; `reversible` says so before anybody is offered the button."""
         return False
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -67,6 +58,5 @@ class MusicQueue:
             ),
             icon="music_note_2",
             count=files,
-            # About the whole library, so it opens the task's row rather than a list of files.
             opens=f"/settings/tasks#{when_key(TASK)}",
         )

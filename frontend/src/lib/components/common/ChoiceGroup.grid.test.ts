@@ -1,4 +1,3 @@
-/* No card stands on a row of its own: four are one row or two of two, six are three to a row. */
 import { expect, it } from 'vitest';
 import { compile } from 'svelte/compiler';
 import source from './ChoiceGroup.svelte?raw';

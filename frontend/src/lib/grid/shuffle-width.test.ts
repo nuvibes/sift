@@ -8,11 +8,6 @@ function page(width: number | null): Answered {
 	return { items: [], total: 0, limit: 60, offset: 0, shuffle_width: width } as unknown as Answered;
 }
 
-/*
- * A shuffle's width follows the library, so a walk whose later pages took the width as it stands
- * would be a different permutation once files arrived: rows repeated and rows lost. The first
- * answer's width is sent back with the seed on every later ask.
- */
 describe('the width a shuffle is walked at', () => {
 	it('is sent with every later ask of the same shuffle, as the first page said it', () => {
 		const query = { sort: 'random', seed: '101' };

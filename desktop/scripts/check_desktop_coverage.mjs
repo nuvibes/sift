@@ -1,33 +1,3 @@
-// What the desktop shell's tests actually reach, and it may only get better.
-//
-// ## Why this is a ratchet and not a 100% gate
-//
-// New Electron main-process code cannot be held at 100% from the start without tests that execute
-// lines and assert nothing, which is worse than no test because it reads as covered. So this
-// measures the direction of travel, and permits only one direction.
-//
-// ## Three numbers, and the first one is the point
-//
-// `untouched` is how many files no test reaches at all. A file with NO test reads exactly like a
-// file whose tests all pass. It may only go DOWN.
-//
-// `lines` is the share of lines the tests execute, and `uncovered_lines` the count of lines they do
-// not. A regression is the share falling AND the count rising together: code arriving with
-// thinner tests than the rest; either moving alone is not one (deleting a well-covered file lowers
-// the share and adds no untested line). The comparison is the client's, imported from
-// `frontend/scripts/lib/coverage-ratchet.js` so the two ratchets cannot disagree about what a
-// regression is. The pair is the weaker half of the gate (a file can be half-covered by a test
-// that asserts nothing), so it is here to stop a silent slide rather than to be aimed at.
-//
-// Any move that is not a regression is recorded in the same commit: the next run is compared
-// against the record, and a record one number out of date lets a real regression through.
-//
-// ## What a zero here means
-//
-// No test reaches the file. main.test.ts imports `main.ts` against doubles of everything it
-// composes; what only a real Electron can show (the window's options taking effect, the process
-// lifecycle) is walked by driving the installed application.
-
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,9 +26,6 @@ try {
 
 const files = Object.entries(summary).filter(([path]) => path !== 'total');
 
-/* A report that measured nothing would pass forever. The floor is low but not zero: a count of
-   one or two means `all: true` came out of vitest.config.mts and only imported files are in the
-   report. */
 if (files.length < 5) {
 	console.error(
 		`\ndesktop-coverage: the report holds only ${files.length} files.\n` +
@@ -116,9 +83,6 @@ if (complaints.length > 0) {
 	process.exit(1);
 }
 
-/* A move that is not a regression is recorded rather than passed on. Slack left in a ratchet is
-   what the next regression spends, and a record one number out of date is measured against a pair
-   that no longer exists (see `coverage-ratchet.js`). */
 if (verdict.worse.length > 0 || verdict.better.length > 0) {
 	if (process.env.SIFT_RECORD_COVERAGE === '1' || process.argv.includes('--record')) {
 		const next = { ...baseline, ...measured };

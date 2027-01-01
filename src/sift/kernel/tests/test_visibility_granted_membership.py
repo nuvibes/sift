@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file given to or taken from a tag, a person or a collection that somebody is shared, kept
-from or hides: its row reads the counts over that one table and records the file, and every
-User's answer for it is decided once, when the write ends. Whatever a long run of writes does, the
-stored answers and every count equal fresh ones after each; a guest is shown exactly the files the
-rule gives them; nothing in a write reads an answer still undecided; and such a filing costs near
-what a plain one does."""
 
 from __future__ import annotations
 
@@ -102,7 +96,6 @@ _FILES = "SELECT id FROM assets ORDER BY id"
 _FOLDERS = "SELECT id FROM folders ORDER BY id"
 _GONE = "DELETE FROM assets WHERE id = ?"
 
-#: What a write may leave behind for the next one: nothing.
 _SCRATCH = (
     "SELECT 'pending', COUNT(*) FROM visibility_pending"
     " UNION ALL SELECT 'places', COUNT(*) FROM visibility_places"
@@ -125,13 +118,11 @@ _KINDS = ("tag", "person", "collection")
 
 
 class _Stopped(Exception):
-    """Raised inside a write to roll it back."""
+    pass
 
 
 @dataclass
 class _Run:
-    """One seeded run over a library: its draws, and the ids it makes."""
-
     lib: FixtureLibrary
     database: Database
     rng: random.Random
@@ -147,7 +138,6 @@ class _Run:
         return [str(row[0]) for row in await self.database.fetch_all(sql)]
 
     async def one_change(self) -> list[_Statement]:
-        """One change of the kind a person makes, as the statements that make it."""
         rng, kind = self.rng, self.rng.choice(_KINDS)
         files = await self.ids(_FILES)
         things = await self.ids(_THINGS[kind])
@@ -207,7 +197,6 @@ class _Run:
         return []
 
     async def one_write(self) -> tuple[str, list[_Statement]]:
-        """The next write: one change, several in one write, or one stopped half way."""
         draw = self.rng.random()
         if draw < 0.55:
             return "one", await self.one_change()
@@ -215,8 +204,6 @@ class _Run:
         removed: set[Any] = set()
         for _ in range(self.rng.randrange(2, 9)):
             for sql, params in await self.one_change():
-                # Each is drawn from the library as it stood: one naming a thing or a file an
-                # earlier change of this write removed, or drawn twice, is left out.
                 if removed.isdisjoint(params) and (sql, params) not in statements:
                     statements.append((sql, params))
                 if sql == _GONE or sql in _UNMAKE.values():
@@ -245,9 +232,6 @@ async def _exact(database: Database, said: str) -> None:
 
 
 async def _set_up(run: _Run) -> None:
-    """A guest with an item share, one with a folder share, one kept from a tag, one kept from a
-    person, and things hidden by a guest and by the admin; the library's own grants give each
-    guest whole roots, a tag, a person and a collection."""
     lib, database, rng = run.lib, run.database, run.rng
     files, folders = await run.ids(_FILES), await run.ids(_FOLDERS)
     tags, people = await run.ids(_THINGS["tag"]), await run.ids(_THINGS["person"])
@@ -269,7 +253,6 @@ async def _set_up(run: _Run) -> None:
     await _exact(database, f"seed {run.seed}, set up")
 
 
-#: Each seed's writes; the eight seeds make 2,080.
 WRITES = 260
 
 
@@ -277,11 +260,7 @@ WRITES = 260
 async def test_every_write_of_a_long_run_ends_as_a_fresh_count_would(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed: int
 ) -> None:
-    """Filings, un-filings, moves, shares, restricts, hides, things and files made and removed,
-    several in one write and writes stopped half way: after every one of them the stored answers,
-    every count and the scratch tables are what a rebuild from the facts gives."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    # Counted in the write itself, as a small one is.
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
     lib = await fixture_library(140, seed, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
@@ -314,9 +293,6 @@ async def test_every_write_of_a_long_run_ends_as_a_fresh_count_would(
         await database.close()
 
 
-# --- what a guest is shown
-
-
 async def _shown(access: Repository, viewer: Viewer, files: Sequence[str]) -> set[str]:
     return await access.visible_of(viewer, list(files))
 
@@ -324,7 +300,6 @@ async def _shown(access: Repository, viewer: Viewer, files: Sequence[str]) -> se
 async def _more_files(
     database: Database, world: World, how_many: int, media: str = "video"
 ) -> list[str]:
-    """Files in the second root, each with a copy there: no grant of the first root reaches them."""
     made = []
     for index in range(how_many):
         asset_id = f"FILE{index:022d}"
@@ -347,9 +322,6 @@ async def _more_files(
 async def test_a_guest_is_shown_exactly_the_files_filed_under_what_they_are_shared(
     temp_db: Database, access: Repository, world: World, actors: Actors, kind: str
 ) -> None:
-    """Six files nobody shared; three filed, in one write, under a thing the guest is shared: the
-    guest is shown those three and no other. One taken back in a later write is not shown again,
-    and one moved to another file takes the showing with it."""
     files = await _more_files(temp_db, world, 6)
     thing = "THING" + kind.upper().ljust(21, "0")
     await temp_db.execute(_MAKE[kind], (thing, "shared " + kind, "shared " + kind))
@@ -372,9 +344,6 @@ async def test_a_guest_is_shown_exactly_the_files_filed_under_what_they_are_shar
 async def test_a_file_filed_under_what_a_guest_hides_or_is_kept_from_leaves_their_wall(
     temp_db: Database, access: Repository, world: World, actors: Actors, kind: str
 ) -> None:
-    """The guest is shared the whole root. Two files filed under a thing they hide go behind
-    Hidden for them alone: gone with it shut, back with it open. Two filed under a thing they are
-    kept from are shown to them in neither. Taken off again, each comes back."""
     files = await _more_files(temp_db, world, 6)
     await temp_db.execute(
         _GRANT, ("GRANT" + "0" * 21, "root", world.root_two, actors.guest.id, "share")
@@ -405,8 +374,6 @@ async def test_a_file_filed_under_what_a_guest_hides_or_is_kept_from_leaves_thei
 async def test_a_write_stopped_after_a_filing_leaves_nothing_for_the_next(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A filing under a shared tag, then the write fails: the guest is shown nothing more, the
-    scratch tables are empty, and the next write's counts are exact."""
     files = await _more_files(temp_db, world, 4)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     before = await _stored(temp_db)
@@ -433,16 +400,12 @@ _AROUND = (
 async def test_a_filing_on_both_sides_of_a_refill_ends_exact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> None:
-    """While a User's counts are being made again a page at a time, files on each side of the
-    page reached are given a tag somebody is shared, kept from or hides, and some taken back:
-    once the pages are through, every answer and count is a fresh one."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
     await database.connect()
     try:
         await database.initialize_schema()
-        # An admin made a guest and an admin again is filed, then counted, from nothing.
         for role in ("guest", "admin"):
             await database.execute("UPDATE users SET role = ? WHERE id = ?", (role, lib.admin))
         reached = None
@@ -475,16 +438,12 @@ async def test_a_filing_on_both_sides_of_a_refill_ends_exact(
         await database.close()
 
 
-# --- nothing in a write reads an answer still undecided
-
 _ANSWER = "SELECT concealed FROM viewer_assets WHERE user_id = ? AND asset_id = ?"
 
 
 async def test_the_commit_hook_decides_what_a_filing_left(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """Inside the write the file is recorded and the guest's answer not yet there; the hook that
-    moves the counts decides it first, and leaves nothing recorded and nothing to fold."""
     (file,) = await _more_files(temp_db, world, 1)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     async with temp_db.write() as connection:
@@ -502,8 +461,6 @@ async def test_the_commit_hook_decides_what_a_filing_left(
 async def test_a_role_given_after_a_filing_in_the_same_write_ends_exact(
     temp_db: Database, access: Repository, world: World, actors: Actors
 ) -> None:
-    """A role given rebuilds its User and folds what the write touched so far, the filing's
-    members with it. The answers decided at the end are recorded again, so their counts move."""
     files = await _more_files(temp_db, world, 3)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     other = await create_user(temp_db, Role.GUEST)
@@ -520,9 +477,6 @@ async def test_a_role_given_after_a_filing_in_the_same_write_ends_exact(
 async def test_a_cover_is_picked_from_the_decided_answers(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """Two pictures put in an empty collection in the write that files the first under a tag the
-    admin hides. The collection's cover is the one nobody hides, and nothing is left owed: the
-    pick made when the write ends reads the answers that write decided."""
     first, second = await _more_files(temp_db, world, 2, media="image")
     shelf = "SHELF" + "0" * 21
     await temp_db.execute(_MAKE["collection"], (shelf, "shelf", "shelf"))
@@ -540,7 +494,6 @@ async def test_a_cover_is_picked_from_the_decided_answers(
 async def test_a_pick_asked_for_inside_a_write_decides_the_answers_first(
     temp_db: Database, world: World, actors: Actors, pick: str
 ) -> None:
-    """A merge asks for a pick before its write ends: the filing it made is decided by then."""
     (file,) = await _more_files(temp_db, world, 1, media="image")
     await hide(temp_db, "tag", world.tag, actors.guest.id)
     await temp_db.execute(
@@ -561,8 +514,6 @@ async def test_a_pick_asked_for_inside_a_write_decides_the_answers_first(
 async def test_a_filing_committed_round_the_hook_is_decided_at_the_next_start(
     temp_db: Database, access: Repository, world: World, actors: Actors, tmp_path: Path
 ) -> None:
-    """A commit made on a connection of its own runs no hook, so its filing stays recorded and the
-    guest is not shown the file. The check every start runs decides it before anything reads."""
     files = await _more_files(temp_db, world, 2)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     execute_blocking(tmp_path / "test.sqlite3", _FILE["tag"], (files[0], world.tag))
@@ -592,16 +543,12 @@ async def test_the_version_32_step_makes_the_table_and_rewrites_the_triggers(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A library at 31 has no table to record a filing in and three triggers a filing where this
-    build has one. The step makes the table, takes the retired names away, rebuilds no answer,
-    and run again does nothing."""
     files = await _more_files(temp_db, world, 2)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     retired = "vis_asset_tags_insert_plain"
     async with temp_db.write() as connection:
         await connection.execute("DROP TRIGGER vis_asset_tags_insert_before")
         await connection.execute(_A_RETIRED_TRIGGER)
-    # Opened again, as a start is: a connection asks once whether the table is there.
     await temp_db.close()
     execute_blocking(tmp_path / "test.sqlite3", "DROP TABLE visibility_undecided")
     await temp_db.connect()
@@ -634,9 +581,6 @@ async def test_the_version_33_step_makes_the_list_a_fold_reads_and_rewrites_the_
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A library at 32 has no table for a fold to list the files it reads again, and a fold that
-    reads none. The step makes the table and writes the fold that fills it, rebuilds no answer,
-    and run again does nothing; the fold after it leaves the list empty."""
     files = await _more_files(temp_db, world, 2)
     await temp_db.execute(_GRANT, ("GRANT" + "0" * 21, "tag", world.tag, actors.guest.id, "share"))
     async with temp_db.write() as connection:
@@ -660,8 +604,6 @@ async def test_the_version_33_step_makes_the_list_a_fold_reads_and_rewrites_the_
     await _exact(temp_db, "after the step")
 
 
-# --- what it costs
-
 _MOST_OVER_PLAIN = 1.8
 _MOST_OF_EVERY_COUNT = 0.6
 _SITE = "INSERT INTO sites (id, name, name_sort, created_at) VALUES (?, 'a site', 'a site', 0)"
@@ -678,7 +620,6 @@ _NEW_GUEST = (
 
 
 async def _steps(tmp_path: Path, built_library: Built, how: str) -> tuple[int, int]:
-    """The steps of one write giving a new tag to 50 files, and of one taking it off them."""
     heard: list[StatementRun] = []
     lib = await built_library(900, 3, tmp_path / f"{how}.sqlite3")
     statement_budget().heard = heard
@@ -688,7 +629,6 @@ async def _steps(tmp_path: Path, built_library: Built, how: str) -> tuple[int, i
         await database.initialize_schema()
         tag, nobody = "TAG" + how.upper().ljust(23, "0"), "USER" + "0" * 22
         await database.execute(_MAKE["tag"], (tag, how, how))
-        # A guest shown no file, so no answer moves and the filing's own cost is what is left.
         await database.execute(_NEW_GUEST, (nobody,))
         if how == "restrict":
             await database.execute(_GRANT, ("GRANT" + "0" * 21, "tag", tag, nobody, how))
@@ -698,7 +638,6 @@ async def _steps(tmp_path: Path, built_library: Built, how: str) -> tuple[int, i
         counted = []
         statements = (_FILE["tag"], _UNFILE["tag"])
         if how == "username":
-            # A filing whose row reads every count of its file, to hold the others against.
             await database.execute(_SITE, (tag,))
             await database.execute(_USERNAME, (tag, tag))
             statements = _FILE_USERNAME, _UNFILE_USERNAME
@@ -718,10 +657,7 @@ async def _steps(tmp_path: Path, built_library: Built, how: str) -> tuple[int, i
 async def test_a_filing_under_a_granted_or_hidden_tag_costs_near_a_plain_one(
     tmp_path: Path, built_library: Built, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The write reads the counts over the tags alone, whatever the tag: one somebody is kept
-    from or hides costs deciding its files' answers once on top, not every count of each file."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    # Counted in the write itself, as a small one is.
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
     plain, every = (
         await _steps(tmp_path, built_library, "plain"),

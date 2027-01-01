@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The download ledger, Site logins and what one Site does differently.
-
-No comment goes inside a `CREATE TABLE`: SQLite keeps it after its column is dropped.
-"""
+# quirk: SQLite keeps a comment inside CREATE TABLE after the column it describes is dropped
 
 from __future__ import annotations
 
@@ -18,12 +15,6 @@ DOWNLOAD_COMPONENT = "download"
 DOWNLOAD_VERSION = 42
 
 
-# `state` has no 'blocked': waiting for cookies is the job's state; `paused` survives a restart.
-# `folder_id` is the folder the job resolved, with no key, so a removed folder is not re-answered.
-# `username_from` is how the username was learned (`service.UsernameFrom`, held equal by a test).
-# `error` is plain and redacted: no URL, no path. `via` and `via_address` record the way out taken.
-# `hidden_at` is Remove from the list, the row kept for the ledger; an ending clears `seen_at`.
-# `remember` is one paste's choice, on the row so a retry keeps it; NULL follows the setting.
 _CREATE_DOWNLOADS = """
 CREATE TABLE IF NOT EXISTS downloads (
   id             TEXT PRIMARY KEY,
@@ -68,8 +59,6 @@ CREATE TABLE IF NOT EXISTS downloads (
 )
 """
 
-# `expires_at` and `expires_last` are what was read of the jar at saving; `expires_last` is the
-# date somebody can act on. `last_used_at` is written at the unseal, which is the use. No cookie.
 _CREATE_SITE_CONNECTIONS = """
 CREATE TABLE IF NOT EXISTS site_connections (
   id           TEXT PRIMARY KEY,
@@ -83,9 +72,6 @@ CREATE TABLE IF NOT EXISTS site_connections (
 )
 """
 
-# One row per item fetched from a link whose contents change (a story tray), so only new items
-# are fetched. `media_key` is the item's path, not its signed address; a row is written once its
-# file has landed, and `asset_id` clears with the file so it can be fetched again.
 _CREATE_DOWNLOAD_ITEMS = """
 CREATE TABLE IF NOT EXISTS download_items (
   url_hash   TEXT NOT NULL,
@@ -96,8 +82,6 @@ CREATE TABLE IF NOT EXISTS download_items (
 )
 """
 
-# What one Site does differently, apart from its route, plus the reserved scope for everything,
-# shaped like `tunnel_routes`. `dest_folder_id` names an existing folder: Sift builds no tree.
 _CREATE_SITE_OPTIONS = """
 CREATE TABLE IF NOT EXISTS site_options (
   scope          TEXT PRIMARY KEY,
@@ -112,8 +96,6 @@ CREATE TABLE IF NOT EXISTS site_options (
 )
 """
 
-# The picture a Site is shown with, fetched once: not a cover, so a chosen cover is never
-# replaced. `path` is relative to the cache directory, and a missing file reads as no picture.
 _CREATE_SITE_ART = """
 CREATE TABLE IF NOT EXISTS site_art (
   scope       TEXT PRIMARY KEY,
@@ -128,14 +110,12 @@ _ART_USERNAME_INDEX = "CREATE INDEX IF NOT EXISTS ix_site_art_username ON site_a
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_downloads_urlhash ON downloads(url_hash)",
     "CREATE INDEX IF NOT EXISTS ix_downloads_job ON downloads(job_id)",
-    # Where a file came from, for its History; only rows that name a file.
     "CREATE INDEX IF NOT EXISTS ix_downloads_asset ON downloads(asset_id) WHERE asset_id IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS ix_site_connections_site ON site_connections(site_id)",
     _ART_USERNAME_INDEX,
 )
 
 
-# Version 31: what the last file was named from, for the naming preview's real example.
 _NAMED_FROM = (
     "ALTER TABLE downloads ADD COLUMN post_id TEXT",
     "ALTER TABLE downloads ADD COLUMN title TEXT",
@@ -144,21 +124,17 @@ _NAMED_FROM = (
 )
 
 
-# Version 32: how many files a link offered and how many were left out for good.
 _LEFT_OUT = (
     "ALTER TABLE downloads ADD COLUMN files_offered INTEGER",
     "ALTER TABLE downloads ADD COLUMN files_left_out INTEGER",
 )
 
 
-# Version 33: who asked for the download, for the file's History; NULL once the user is gone.
 _REQUESTED_BY = (
     "ALTER TABLE downloads ADD COLUMN requested_by TEXT REFERENCES users(id) ON DELETE SET NULL",
 )
 
 
-# Version 34: a download names its Site and person by id, since a link by name broke on a rename;
-# `download_sites` keeps the Site each site files under.
 _BY_ID = (
     "ALTER TABLE downloads ADD COLUMN site_id TEXT REFERENCES sites(id) ON DELETE SET NULL",
     "ALTER TABLE downloads ADD COLUMN person_id TEXT REFERENCES people(id) ON DELETE SET NULL",
@@ -174,7 +150,6 @@ CREATE TABLE IF NOT EXISTS download_sites (
     "CREATE INDEX IF NOT EXISTS ix_download_sites_site ON download_sites(site_id)",
 )
 
-# Filled once by name; a name two people share is left empty.
 _FILL_SITES = (
     "UPDATE downloads SET site_id = (SELECT s.id FROM sites s WHERE s.name = downloads.site)"
     " WHERE site IS NOT NULL AND site_id IS NULL"
@@ -189,7 +164,6 @@ UPDATE downloads SET person_id = COALESCE(
    HAVING COUNT(*) = 1))
  WHERE username IS NOT NULL AND person_id IS NULL
 """
-#: Renames before this step, from a slice this component must not require.
 _HAS_RECORD = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbench_decisions'"
 _SITE_RENAMES = (
     "SELECT s.subject_id AS id, d.payload AS payload"
@@ -207,7 +181,6 @@ _KEEP_KEY = (
     " ON CONFLICT(key) DO NOTHING"
 )
 _COUNT = "SELECT COUNT(site_id) AS sites, COUNT(person_id) AS people FROM downloads"
-#: Asked anyway, so a database built for one step's test is brought forward too.
 _HAS_CATALOG = (
     "SELECT COUNT(*) AS held FROM sqlite_master"
     " WHERE type = 'table' AND name IN ('sites', 'people', 'usernames')"
@@ -221,7 +194,6 @@ async def _by_id(connection: Connection) -> None:
 
 
 async def _fill_by_id(connection: Connection) -> None:
-    """Fill the ids from the names once, and the Site each site files under from the rows."""
     if int(next(iter(await connection.execute_fetchall(_HAS_CATALOG)))["held"]) < 3:
         return
     await connection.execute(_FILL_SITES)
@@ -239,7 +211,6 @@ async def _fill_by_id(connection: Connection) -> None:
             if len(ids) == 1:
                 await connection.execute(_FILL_RENAMED, (next(iter(ids)), row["site"]))
     await connection.execute(_FILL_PEOPLE)
-    # Newest first: the Site a site was filed under last is the one it files under next.
     keys = 0
     seen: set[str] = set()
     for row in await connection.execute_fetchall(_FILED):
@@ -258,7 +229,6 @@ async def _fill_by_id(connection: Connection) -> None:
     )
 
 
-# Version 35: a creator's picture keeps the id of its username (see `art.py`).
 _ART_BY_ID = (
     "ALTER TABLE site_art ADD COLUMN username_id TEXT REFERENCES usernames(id) ON DELETE SET NULL",
     _ART_USERNAME_INDEX,
@@ -278,7 +248,6 @@ _HAS_ART = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'site_ar
 
 
 async def _art_by_id(connection: Connection) -> None:
-    # An older step's test database may have no such table.
     if not list(await connection.execute_fetchall(_HAS_ART)):
         return
     for statement in _ART_BY_ID:
@@ -294,7 +263,6 @@ async def _fill_art(connection: Connection) -> None:
     log.info("download.art_by_id", linked=int(counted["linked"]), kept=int(counted["kept"]))
 
 
-# Version 36: a row whose file was deleted leads to the same file fetched again from the same link.
 _RELINK = """
 UPDATE downloads SET asset_id = (
   SELECT e.asset_id FROM downloads e
@@ -314,14 +282,12 @@ _HAS_ASSETS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'asse
 
 
 async def _relink(connection: Connection) -> None:
-    # An older step's test database may have no such table.
     if not list(await connection.execute_fetchall(_HAS_ASSETS)):
         return
     relinked = list(await connection.execute_fetchall(_RELINK))
     log.info("download.relinked_to_the_same_link", rows=len(relinked))
 
 
-# Version 37: nothing groups a gallery now, so the column goes.
 _DROPS_PHOTO_SETS = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'photo_sets'"
 _DROP_PHOTO_SETS = "ALTER TABLE downloads DROP COLUMN photo_sets"
 
@@ -331,7 +297,6 @@ async def _drop_photo_sets(connection: Connection) -> None:
         await connection.execute(_DROP_PHOTO_SETS)
 
 
-# Version 38: the reads after a landed file that its tunnel refused (`attempt.Reach.said`).
 _HAS_READS_REFUSED = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'reads_refused'"
 _READS_REFUSED = "ALTER TABLE downloads ADD COLUMN reads_refused TEXT"
 
@@ -341,7 +306,6 @@ async def _add_reads_refused(connection: Connection) -> None:
         await connection.execute(_READS_REFUSED)
 
 
-# Version 39: why a queued or running download is waiting (a full disk), cleared when it runs.
 _HAS_WAITING = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'waiting'"
 _WAITING = "ALTER TABLE downloads ADD COLUMN waiting TEXT"
 
@@ -351,15 +315,12 @@ async def _add_waiting(connection: Connection) -> None:
         await connection.execute(_WAITING)
 
 
-#: Who a row names, read by an index: a person or a Site let go is asked of it, and its delete
-#: checks it.
 POINTER_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_downloads_person ON downloads(person_id)",
     "CREATE INDEX IF NOT EXISTS ix_downloads_site ON downloads(site_id)",
 )
 
 
-# Version 41: which files were left out and why, as `service_ledger.mark_done` writes the list.
 _HAS_LEFT_OUT_FILES = "SELECT 1 FROM pragma_table_info('downloads') WHERE name = 'left_out_files'"
 _LEFT_OUT_FILES = "ALTER TABLE downloads ADD COLUMN left_out_files TEXT"
 
@@ -369,8 +330,6 @@ async def _add_left_out_files(connection: Connection) -> None:
         await connection.execute(_LEFT_OUT_FILES)
 
 
-#: Version 42. A file's delete asks which items name it, and Insights when downloads ended: each
-#: read every row there is.
 FILE_AND_END_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_download_items_asset ON download_items(asset_id)"
     " WHERE asset_id IS NOT NULL",
@@ -404,7 +363,6 @@ async def initialize_download(connection: Connection, on_disk: int) -> None:
 
 
 async def _later_steps(connection: Connection, on_disk: int) -> None:
-    """The steps from version 34 on, each a function of its own."""
     if 0 < on_disk < 34:
         await _by_id(connection)
     if 0 < on_disk < 35:
@@ -425,7 +383,6 @@ async def _later_steps(connection: Connection, on_disk: int) -> None:
         await _add_indexes(connection, FILE_AND_END_INDEXES)
 
 
-# The tables these keys name are built first.
 register_schema_initializer(
     DOWNLOAD_COMPONENT,
     DOWNLOAD_VERSION,

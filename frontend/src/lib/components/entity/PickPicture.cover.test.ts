@@ -1,7 +1,3 @@
-/*
- * Choosing a moment of a clip as the picture: the frame shown while the slider moves, the frame
- * handed over, and a clip whose strip of frames has not been built.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -14,7 +10,6 @@ vi.mock('$lib/api/client', () => ({
 import PickPicture from './PickPicture.svelte';
 import { words } from '$lib/design/testing.svelte';
 
-/* Ten frames of a ninety second clip, five to a row, each 320 by 180 in the strip. */
 const STRIP = {
 	columns: 5,
 	rows: 2,
@@ -31,7 +26,6 @@ const onpick = vi.fn(async (_id: string, _at: number | null, _frame: unknown) =>
 
 beforeEach(() => {
 	onpick.mockClear();
-	// The stage is drawn as wide as its box, which nothing lays out here.
 	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
 	host = document.body.appendChild(document.createElement('div'));
 });
@@ -56,7 +50,6 @@ const button = (label: string) =>
 		(each) => (each.getAttribute('aria-label') ?? words(each)) === label
 	)!;
 
-/** Open the chooser on one clip and press it. */
 async function pressClip(sprite: object | null) {
 	get.mockImplementation(async (path: string) =>
 		path === '/assets'
@@ -98,7 +91,6 @@ describe('a clip with its strip of frames', () => {
 		expect(one('img.still').getAttribute('src')).toContain(STILL);
 		expect(one('figure.frame')).toBeNull();
 
-		// The seventh frame: the second one of the second row.
 		slideTo(60_000);
 
 		const frame = one<HTMLElement>('figure.frame');
@@ -155,7 +147,6 @@ describe('a clip whose strip has not been built', () => {
 		);
 
 		press('Choose this frame');
-		// There is no frame of that moment to draw, so the file's own picture is framed.
 		expect(one('img.measure').getAttribute('src')).toContain(STILL);
 		loads(one('img.measure'), 1600, 900);
 		press('Choose this picture');

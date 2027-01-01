@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A download that fills its disk waits while finished files move off it, keeping what arrived,
-and carries on after; where they move only when asked it ends saying so."""
 
 from __future__ import annotations
 
@@ -24,7 +22,7 @@ from sift.slices.download.sources.resolved import Fetched
 from sift.slices.download.tests.conftest import MakeContext, RealImport
 from sift.slices.download.tests.jobs_support import (
     _caps,
-    _no_real_guard,  # noqa: F401 (autouse)
+    _no_real_guard,  # noqa: F401
     _seed_download,
     _view,
 )
@@ -36,8 +34,6 @@ ASK = "They move only when you click Move now."
 
 
 class _Halfway:
-    """Writes half a file, then waits for the rest; a second run finds the half it left."""
-
     def __init__(self) -> None:
         self.found: list[list[str]] = []
 
@@ -57,7 +53,7 @@ class _Halfway:
         self.found.append(sorted(one.name for one in into.iterdir()))
         (into / "part").write_bytes(b"half")
         await asyncio.sleep(30)
-        return Fetched(files=[])  # pragma: no cover (the full disk stops it first)
+        return Fetched(files=[])  # pragma: no cover
 
 
 async def _full_disk_run(
@@ -122,10 +118,8 @@ async def test_a_download_waits_for_room_keeping_what_arrived_and_carries_on(
     held, failed = ended
     assert isinstance(held, JobHeld) and str(held) == MOVING
     assert held.retry_in == attempt.ROOM_WAIT_SECONDS
-    # The second run starts from the half the first one left.
     assert fetcher.found == [[], ["part"]]
     assert asked[0][1] == _MIN_FREE_DISK_BYTES and asked[0][0].name == asked[1][0].name
-    # With nothing left to move, a full disk ends the download as it always did.
     assert isinstance(failed, JobFailedPermanently)
     assert "disk" in ((await _view(download_service, "d1")).error or "").lower()
 
@@ -157,7 +151,6 @@ async def test_a_held_download_says_why_on_its_row_until_it_runs_again(
     assert view.waiting == MOVING
     page = await download_service.list_downloads(limit=10)
     assert [row.waiting for row in page.downloads] == [MOVING]
-    # The row the screen reads says it while it waits its turn, and not once it has ended.
     assert _item(replace(view, status="queued")).waiting == MOVING
     assert _item(replace(view, status="failed")).waiting is None
     await download_service.mark_running("d1")

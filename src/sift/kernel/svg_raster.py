@@ -1,11 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Turning an SVG from outside into a PNG in memory, with nothing in it reaching anything.
-
-The cover door's ffmpeg has no SVG decoder, so the mark is drawn here into a PNG that then goes
-through the door. resvg reads a file an `<image>` names, so the document is rewritten first: no
-script or `foreignObject`, and no reference that points outside it. A light mark is drawn on a
-dark ground, anything else on white, since a JPEG has no transparency.
-"""
+# quirk: resvg reads any file that an image element in the drawing names
 
 from __future__ import annotations
 
@@ -18,20 +12,15 @@ from xml.etree import ElementTree
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 
-#: The longest side the mark is drawn at, above the door's 720 high; the door does the rest.
 LONGEST_SIDE = 1024
 
-#: The longest side of the small drawing the mark's lightness is read from.
 LOOK_SIDE = 64
 
-#: The most text a rewritten document may be: what an internal entity can expand into.
 _MAX_TEXT = 4 * 1024 * 1024
 
-#: The grounds, as RGBA; the dark one is near Sift's darkest surface.
 _WHITE = (255, 255, 255, 255)
 _DARK = (32, 34, 38, 255)
 
-#: Above this mean lightness (0 to 1) of what was drawn, the mark is a light one.
 _LIGHT_MARK = 0.6
 
 _DROPPED = frozenset({"script", "foreignObject"})
@@ -42,11 +31,10 @@ _NUMBER = re.compile(r"((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*([A-Za-z%]*)
 
 
 class SvgRefused(ValueError):
-    """The bytes are not an SVG this can draw, or it drew nothing."""
+    pass
 
 
 def looks_like_svg(raw: bytes) -> bool:
-    """Whether the start of these bytes is an SVG document, never judged by a name or a type."""
     head = raw[:4096].lstrip(b"\xef\xbb\xbf \t\r\n")
     if not head.startswith(b"<"):
         return False
@@ -54,9 +42,7 @@ def looks_like_svg(raw: bytes) -> bool:
 
 
 def rasterise(raw: bytes) -> bytes:
-    """The PNG an SVG draws, on a ground chosen from the mark; blocking. Raises `SvgRefused`."""
     root = _made_safe(raw)
-    # Looked at small, then drawn at full size once on the ground that chose.
     lightness = _mean_lightness(_drawn(root, LOOK_SIDE, ground=None))
     if lightness is None:
         raise SvgRefused("it draws nothing")
@@ -66,7 +52,6 @@ def rasterise(raw: bytes) -> bytes:
 def _drawn(
     root: ElementTree.Element, longest: int, *, ground: tuple[int, int, int, int] | None
 ) -> bytes:
-    """The document drawn with its longest side at `longest`, on `ground` or on nothing."""
     from resvg import render, usvg
 
     _sized(root, longest)
@@ -74,22 +59,18 @@ def _drawn(
     if len(text) > _MAX_TEXT:
         raise SvgRefused("it's too large once read")
     options = usvg.Options.default()
-    # System fonts only; no folder is given to resolve a name against.
     options.load_system_fonts()
     try:
         tree = usvg.Tree.from_str(text, options)
     except BaseException as failure:
-        # The binding panics (a BaseException no handler above this door would stop) where it
-        # cannot read a document, a width of nought among them; an interrupt still goes on up.
         if not isinstance(failure, Exception) and type(failure).__name__ != "PanicException":
             raise
         raise SvgRefused("the renderer couldn't read it") from failure
     width, height = tree.int_size()
-    if width <= 0 or height <= 0:  # pragma: no cover (a parsed tree is at least one pixel each way)
+    if width <= 0 or height <= 0:  # pragma: no cover
         raise SvgRefused("it has no size")
     if max(width, height) > longest:
         raise SvgRefused("it's too large to draw")
-    # The affine is row-major: x' = a*x + b*y + c, y' = d*x + e*y + f.
     identity = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
     if ground is None:
         return bytes(render(tree, identity))
@@ -97,15 +78,12 @@ def _drawn(
 
 
 def _made_safe(raw: bytes) -> ElementTree.Element:
-    """The document with nothing in it that points outside it."""
     try:
         source = raw.decode("utf-8-sig")
     except UnicodeDecodeError as failure:
         raise SvgRefused("it isn't text") from failure
     try:
-        # The standard parser fetches no external entity and no DTD, and the expat under it
-        # refuses a runaway expansion of an internal one.
-        root = ElementTree.fromstring(source)  # noqa: S314 (see the comment above)
+        root = ElementTree.fromstring(source)  # noqa: S314
     except ElementTree.ParseError as failure:
         raise SvgRefused("it isn't well-formed") from failure
     if root.tag != f"{{{SVG_NS}}}svg":
@@ -118,7 +96,6 @@ def _made_safe(raw: bytes) -> ElementTree.Element:
     return root
 
 
-#: How deep a drawing may nest: far past any real one, and short of where reading it would fail.
 MOST_DEPTH = 100
 
 
@@ -136,7 +113,6 @@ def _local(tag: object) -> str:
 
 
 def _strip(parent: ElementTree.Element) -> None:
-    """Remove, in place, everything under `parent` that could reach outside the document."""
     for child in list(parent):
         name = _local(child.tag)
         if name in _DROPPED or (name == "style" and _reaches_out(child.text or "")):
@@ -164,15 +140,12 @@ def _strip(parent: ElementTree.Element) -> None:
 
 
 def _reaches_out(value: str) -> bool:
-    """Whether a style or an attribute names something outside the document."""
     if "@import" in value.lower():
         return True
     return any(not target.startswith("#") for target in _URL.findall(value))
 
 
 def _sized(root: ElementTree.Element, longest: int) -> None:
-    """Size the mark with its longest side at `longest`, from its view box or else its width and
-    height, writing a view box where there is none; `SvgRefused` where neither gives a size."""
     width, height = _box_size(root.get("viewBox"))
     if width is None or height is None:
         width, height = _length(root.get("width")), _length(root.get("height"))
@@ -185,7 +158,6 @@ def _sized(root: ElementTree.Element, longest: int) -> None:
 
 
 def _box_size(box: str | None) -> tuple[float | None, float | None]:
-    """The width and height a view box gives, or Nones where it is missing or gives no area."""
     try:
         _x, _y, width, height = (float(one) for one in (box or "").replace(",", " ").split())
     except ValueError:
@@ -193,7 +165,6 @@ def _box_size(box: str | None) -> tuple[float | None, float | None]:
     return (width, height) if _usable(width) and _usable(height) else (None, None)
 
 
-#: User units (CSS pixels) per unit; a percentage needs a viewport the document doesn't have.
 _UNITS = {
     "": 1.0,
     "px": 1.0,
@@ -207,12 +178,10 @@ _UNITS = {
     "ex": 8.0,
 }
 
-#: Far longer than any length written by hand or by a drawing program.
 _LONGEST_LENGTH = 64
 
 
 def _length(value: str | None) -> float | None:
-    """A width or height in user units, or None for a missing, relative or unusable one."""
     if value is None or len(value) > _LONGEST_LENGTH:
         return None
     found = _NUMBER.fullmatch(value.strip())
@@ -227,7 +196,6 @@ def _usable(length: float) -> bool:
 
 
 def _mean_lightness(png: bytes) -> float | None:
-    """The mean lightness (0 to 1) of the renderer's own PNG, weighted by opacity; None if empty."""
     width, _height, rows = _rgba_rows(png)
     weight = 0.0
     total = 0.0
@@ -242,7 +210,6 @@ def _mean_lightness(png: bytes) -> float | None:
 
 
 def _rgba_rows(png: bytes) -> tuple[int, int, list[bytes]]:
-    """The unfiltered rows of an 8-bit RGBA PNG. Raises `SvgRefused` for anything else."""
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         raise SvgRefused("the renderer answered with no picture")
     at, width, height, packed = 8, 0, 0, bytearray()
@@ -270,7 +237,6 @@ def _rgba_rows(png: bytes) -> tuple[int, int, list[bytes]]:
 
 
 def _unfilter(filtering: int, line: bytearray, previous: bytearray, stride: int) -> None:
-    """Undo one row's PNG filter in place, against the row before it."""
     for x in range(stride):
         left = line[x - 4] if x >= 4 else 0
         up = previous[x]

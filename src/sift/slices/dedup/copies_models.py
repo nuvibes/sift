@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the exact duplicates panel is sent about removing extra copies by themselves."""
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ class LeftCopyView(Wire):
     location_id: str
     asset_id: str
     reason: str
-    #: The whole path as this admin is shown it; null where it cannot be said.
     path: str | None
 
 

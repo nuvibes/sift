@@ -5,23 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { MEDIA } from './own';
 
-/*
- * Seeding through the real API, and taking it away again.
- *
- * The e2e server starts on an empty temporary library (`serve.mjs`), so a journey that needs people
- * or collections makes them itself, through the same endpoints the screens use, and removes them in
- * its own teardown. Nothing here writes to a database directly: a row the API would refuse is a row
- * no user could have, and a journey proven over it proves nothing.
- */
-
-/** The CSRF token this browser's session must echo on a state-changing request. */
 export async function csrfOf(page: Page): Promise<string> {
 	const me = await page.request.get('/api/auth/me');
 	expect(me.ok(), 'not signed in').toBeTruthy();
 	return String((await me.json()).csrf_token);
 }
 
-/** Make `count` people named `<stem>-<nnn>` (zero-padded so the names sort as numbers do). */
 export async function seedPeople(page: Page, stem: string, count: number): Promise<string[]> {
 	const token = await csrfOf(page);
 	const ids: string[] = [];
@@ -36,7 +25,6 @@ export async function seedPeople(page: Page, stem: string, count: number): Promi
 	return ids;
 }
 
-/** Remove people this spec made. A 404 is fine: the journey may have removed one itself. */
 export async function removePeople(page: Page, ids: string[]): Promise<void> {
 	const token = await csrfOf(page);
 	for (const id of ids) {
@@ -47,7 +35,6 @@ export async function removePeople(page: Page, ids: string[]): Promise<void> {
 	}
 }
 
-/** Make one collection and return its id. */
 export async function seedCollection(page: Page, name: string): Promise<string> {
 	const made = await page.request.post('/api/collections', {
 		data: { name },
@@ -57,7 +44,6 @@ export async function seedCollection(page: Page, name: string): Promise<string> 
 	return String((await made.json()).id);
 }
 
-/** Remove collections this spec made. A 404 is fine: the journey may have removed one itself. */
 export async function removeCollections(page: Page, ids: string[]): Promise<void> {
 	const token = await csrfOf(page);
 	for (const id of ids) {
@@ -68,11 +54,6 @@ export async function removeCollections(page: Page, ids: string[]): Promise<void
 	}
 }
 
-/**
- * Write keys of this account's interface state (`/api/settings/interface`), the document the rail
- * order and the pickers' recent picks live in. Written as the client writes them: each value a
- * string, JSON where the key holds a list.
- */
 export async function writeInterfaceState(
 	page: Page,
 	state: Record<string, string>
@@ -84,15 +65,6 @@ export async function writeInterfaceState(
 	expect(put.ok(), `could not write the interface state: ${await put.text()}`).toBeTruthy();
 }
 
-/*
- * REAL FILES, for a journey that needs the server to hold a file: its history, its people.
- *
- * Written into the media area `serve.mjs` points the folder picker at (this worker's own, `MEDIA`
- * in `own.ts`), added as a library folder through the API with its scan on, and
- * waited for until the files are in the library. Each copy of the fixture photo gets a distinct
- * tail after the image data, so the copies are distinct files to the library rather than one file
- * found several times; a decoder stops at the image's end marker and never reads the tail.
- */
 export { MEDIA };
 const PHOTO = fileURLToPath(
 	new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
@@ -120,7 +92,6 @@ export async function seedPhotos(page: Page, folder: string, count: number): Pro
 	return watchFolder(page, directory, count);
 }
 
-/** Add a folder of the media area to the library and wait for its `count` files to be in it. */
 export async function watchFolder(
 	page: Page,
 	directory: string,
@@ -138,7 +109,6 @@ export async function watchFolder(
 	await expect
 		.poll(
 			async () => {
-				// This folder's own files: the library is shared with every other test running.
 				const tree = await page.request.get(`/api/library/folders?root=${rootId}`);
 				if (!tree.ok()) return -1;
 				const folders = ((await tree.json()).folders ?? []) as Folder[];
@@ -156,14 +126,6 @@ export async function watchFolder(
 	return { rootId, directory, assetIds };
 }
 
-/**
- * Stop the benchmark a first library folder starts, so the folder is read immediately.
- *
- * The e2e server is a device nobody has measured, so the first folder added to its library queues
- * the benchmark and holds the folder's scan behind it for minutes. A journey about files is not
- * about that, so it does what a person may do on Activity: stop the run, which lets the scan go.
- * The Python suite declines the same reaction (`no_benchmark_on_a_first_folder`).
- */
 export async function skipTheFirstFolderBenchmark(page: Page): Promise<void> {
 	const answer = await page.request.get('/api/jobs?limit=50');
 	expect(answer.ok(), `could not read the queue: ${await answer.text()}`).toBeTruthy();
@@ -182,7 +144,6 @@ export async function skipTheFirstFolderBenchmark(page: Page): Promise<void> {
 	}
 }
 
-/** Stop watching a seeded folder and delete it from the media area. */
 export async function removePhotos(page: Page, seeded: SeededFolder): Promise<void> {
 	const gone = await page.request.delete(`/api/library/roots/${seeded.rootId}`, {
 		headers: { 'x-csrf-token': await csrfOf(page) }
@@ -191,16 +152,11 @@ export async function removePhotos(page: Page, seeded: SeededFolder): Promise<vo
 	await removeFolder(seeded.directory);
 }
 
-/**
- * Delete a folder the server was given, waiting out a file it still has open: Windows refuses the
- * removal until that read ends. Each try waits 250 ms longer than the last, about 14 s in all. Not
- * `rmSync`, which throws on that refusal without retrying.
- */
+// quirk: Node's rmSync throws without a retry on a file that Windows holds open
 export async function removeFolder(directory: string): Promise<void> {
 	await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
 }
 
-/** Put people on files, as the file menu's Person picker does. */
 export async function namePeopleOn(
 	page: Page,
 	assetIds: string[],

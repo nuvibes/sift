@@ -1,4 +1,3 @@
-/* Whether a finger is the main pointer, read as the page opens and followed as it changes. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => {

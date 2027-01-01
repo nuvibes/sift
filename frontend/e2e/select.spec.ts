@@ -1,4 +1,3 @@
-/* The shared `Select`, via the Sort chooser: its list is portalled, out of a unit test's sight. */
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
@@ -39,7 +38,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the list is drawn OUTSIDE the bar that asked for it', async ({ page }) => {
-	/* Portalled, or the bar's row would clip the list. */
 	await trigger(page).click();
 	const list = page.getByRole('listbox');
 	await expect(list).toBeVisible();
@@ -91,8 +89,6 @@ test('leaving without choosing changes nothing', async ({ page }) => {
 test('the list stays up while the pointer crosses the gap under the bar slowly', async ({
 	page
 }) => {
-	/* Opened by pointing, then reached at walking pace: the gap between the bar and the list is the
-	 * way to it, not a leave. */
 	const box = await trigger(page).boundingBox();
 	if (!box) throw new Error('the Sort chooser is not drawn');
 	const x = box.x + box.width / 2;
@@ -101,13 +97,11 @@ test('the list stays up while the pointer crosses the gap under the bar slowly',
 	const list = page.getByRole('listbox');
 	await expect(list).toBeVisible();
 
-	// The list slides out from under the bar: its place is read once it has stopped.
 	await stillFor(list, 400);
 	const top = (await list.boundingBox())?.y ?? 0;
 	expect(top, 'the list touches the bar, so there is no gap to cross').toBeGreaterThan(
 		box.y + box.height
 	);
-	// Two pixels a step, 90 ms a step: several times the grace a leave is given.
 	for (let y = box.y + box.height - 1; y <= top + 12; y += 2) {
 		await page.mouse.move(x, y);
 		await page.waitForTimeout(90);
@@ -115,7 +109,6 @@ test('the list stays up while the pointer crosses the gap under the bar slowly',
 	await page.waitForTimeout(600);
 	await expect(list, 'the list shut while the pointer was on its way to it').toBeVisible();
 
-	// Away from both, it shuts.
 	await page.mouse.move(x + 500, top + 300);
 	await expect(list).toBeHidden();
 });

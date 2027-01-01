@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Three columns of the file wall read through what a file carries: Career start through the
-people on it, Usernames through what it is filed under, Artists through its song. Each row selects
-what it counted, the searched column finds a name past the rows shown, and a guest is never
-offered, counted or matched a value that sits only on a file they may not open."""
 
 from __future__ import annotations
 
@@ -96,7 +92,6 @@ def test_career_start_counts_what_the_filter_returns(client: TestClient, library
     assert _reachable(client, "career:15") == 0
 
     _as_guest(client, library)
-    # The 2019 start is only on a file this guest may not open: neither offered nor found.
     assert _column(client, "career") == {"2015": 1}
     assert _reachable(client, "career:2019") == 0
 

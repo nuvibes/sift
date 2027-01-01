@@ -1,16 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How long the day was viewed, its sittings, its hours and its Theater walls: the statements.
-
-Literals, each with the openings it needs written out in full (`metrics`, "One statement per
-metric"); `test_metrics.py` holds every copy of an opening identical. Registered in
-`metrics.STATEMENTS`.
-"""
 
 from __future__ import annotations
 
-#: Every Theater wall's played stretches this day, one row each (`session, a, b, hid, began, wall`):
-#: the union of its cells' plays. Read once a day and bound as `:walls`, a list of these rows, by
-#: every statement here that counts Theater.
 DAY_WALLS = """
 WITH c AS MATERIALIZED (
   SELECT COALESCE(q.theater_session, '') AS session, q.started_at,
@@ -182,12 +173,6 @@ SELECT kind AS key, COUNT(*) AS whole, SUM(hid) AS hidden FROM s WHERE began GRO
 """
 
 
-# The hours of this device's clock a sitting's time fell in, each given its own part of it: every
-# stretch is already cut to the day, and laid from the top of the clock hour it began in, so an
-# evening in Theater from 22:00 to 01:00 is an hour in each of 22 and 23 here and an hour at 00 on
-# the next day, and 24 bars never hold more than the day's hours. A wall's time is laid by the
-# stretches its cells played, not by its opening. A slot is named by its own local hour, as the
-# clock on the wall did.
 VIEWED_MS_HOUR = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -232,8 +217,7 @@ SELECT strftime('%H', slot, 'unixepoch', 'localtime') AS key,
 """
 
 
-# Monday is 0, as Python counts; SQLite's `%w` counts from Sunday. Every amount is already cut
-# to the day, so the whole day falls under its own weekday.
+# quirk: SQLite's %w counts the days of the week from Sunday, where Python counts from Monday
 VIEWED_MS_WEEKDAY = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms
@@ -300,8 +284,6 @@ SELECT wall AS key, SUM(ms) AS whole, SUM(ms * hid) AS hidden FROM w GROUP BY wa
 """
 
 
-# The files a wall's cells showed long enough to be views, by the Saved Layout (empty for none):
-# kept apart from `files_viewed`, which a wall cycling hundreds of clips would otherwise swamp.
 THEATER_FILES = """
 WITH v AS (
   SELECT *, MAX(0, b - a) AS ms

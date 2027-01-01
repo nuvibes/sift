@@ -1,17 +1,6 @@
 <script lang="ts">
-	/* DRESSED BY: KeptPill (the pill, the bubble, the three dots and the right-click are all its:
-	   this file declares what a saved FILTER's verbs are and what its bubble draws). */
+	/* DRESSED BY: KeptPill (the pill, the bubble, the three dots and the right-click are all its: */
 
-	/*
-	 * One kept filter, as a pill.
-	 *
-	 * How it looks and behaves is `KeptPill`, shared with saved walls, which are the same object: a
-	 * named piece of setting-up somebody keeps, presses to put on, and otherwise renames, updates
-	 * or deletes.
-	 *
-	 * What stays here is what is about filters: the four verbs, and a filter's bubble drawing the
-	 * bar's own chips, one per value as the bar does, so none is cut short.
-	 */
 	import KeptPill from '$lib/components/common/KeptPill.svelte';
 	import FilterChip from './FilterChip.svelte';
 	import { partsOf } from '$lib/search/query-parts';
@@ -25,13 +14,9 @@
 		onedit?: (kept: SavedSearch) => void;
 		onrename?: (kept: SavedSearch) => void;
 		onremove?: (kept: SavedSearch) => void;
-		/** Open this page with it, or stop. */
 		onopenwith?: (kept: SavedSearch) => void;
-		/** Whether the page on screen opens with it now. */
 		opens?: boolean;
-		/** Whether it is what filters the screen now. */
 		applied?: boolean;
-		/** A write against this one is in flight. See `KeptPill.busy`, which is what draws it. */
 		busy?: boolean;
 	}
 
@@ -50,12 +35,6 @@
 
 	const parts = $derived(partsOf(kept.query));
 
-	/*
-	 * Whether it was kept on ONE USERNAME's wall (`?username=`). Not a word of the query language, so
-	 * `partsOf` does not read it, and a filter holding only a username would otherwise describe
-	 * itself as "Everything". Said as "one username" rather than by name: the kept query holds the
-	 * id and nothing else, and the wall it opens names the username on its own chip.
-	 */
 	const onAUsername = $derived(new URLSearchParams(kept.query).has('username'));
 
 	const verbs = $derived.by(() => {
@@ -115,10 +94,6 @@
 	});
 </script>
 
-<!-- The funnel before the name, the mark this application uses for filtering wherever it appears
-     (the bar's control, a theater cell's own filter, and the things somebody kept). A row of pills
-     reading `r4t`, `gym`, `223` says nothing about what sort of thing they are; one glyph in front
-     of each says it for all of them. -->
 <KeptPill
 	id={kept.id}
 	name={kept.name}

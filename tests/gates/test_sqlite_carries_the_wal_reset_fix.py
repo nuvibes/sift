@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The SQLite this interpreter runs carries the write-ahead log reset fix.
-
-Every SQLite from 3.7.0 to 3.51.2 can lose part of a committed transaction (see `db_engine`). The
-suite runs on the interpreter a build ships, so an engine without the fix fails here, by name,
-rather than reaching a library.
-"""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-/* One button that opens Hidden with the PIN and shuts it with nothing. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recognized face that a rescan scores under its line: a name somebody gave stays, and one Sift
-gave becomes a question with a receipt, never a face with nobody on it and nothing said."""
 
 from __future__ import annotations
 
@@ -9,7 +7,6 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-# For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Ingested
@@ -42,8 +39,6 @@ library = test_service.library
 
 Rescan = Callable[[], Awaitable[StoredTrack]]
 
-#: What the face is like against her picture: under the line for her name but over the line for
-#: asking, and under both.
 WONDERS, NOTHING = 0.5, 0.2
 
 
@@ -69,7 +64,6 @@ async def rescan(
     person: str,
     written: WorkbenchStore,
 ) -> Rescan:
-    """The clip's one face recognized as her by a first scan, and the press that scans it again."""
     frame = await _one_face_named_by_a_scan(service, store, clip, detector, recognizer, person)
 
     async def again() -> StoredTrack:
@@ -82,7 +76,6 @@ async def rescan(
 
 
 def _like(score: float) -> Vector:
-    """A picture the face scores `score` against (it is described as `person_vector(0)`)."""
     return unit([score, 0.0, (1 - score**2) ** 0.5, *[0.0] * 5])
 
 
@@ -189,8 +182,6 @@ async def test_the_undo_reaches_a_face_that_lost_its_question_and_never_one_answ
     written: WorkbenchStore,
     admin: Viewer,
 ) -> None:
-    """A re-match keeps the question; the Undo reaches a face with no question left; a No, or
-    another name, stops it."""
     await _only_picture(store, temp_db, person, NOTHING)
     now = await rescan()
     (receipt,) = await _no_longer_sure(written)
@@ -247,7 +238,6 @@ async def test_a_no_wins_over_the_name_that_was_there(
     written: WorkbenchStore,
     giver: NamedBy,
 ) -> None:
-    """Somebody said this face of the file is not her, so no older name is put back over it."""
     await _given_by(temp_db, giver)
     await temp_db.execute(
         "INSERT INTO face_rejected (id, asset_id, person_id, embedding, recognizer, created_at)"
@@ -322,7 +312,6 @@ async def test_a_name_sift_gave_leaves_a_line_when_a_rescan_asks_about_somebody_
     written: WorkbenchStore,
     admin: Viewer,
 ) -> None:
-    """The person is off the file and no naming says so, so the name has a line of its own."""
     await _only_picture(store, temp_db, person, NOTHING)
     other = await make_person(temp_db, "Orla Tennant")
     await _only_picture(store, temp_db, other, WONDERS)
@@ -341,8 +330,6 @@ async def test_a_name_sift_gave_leaves_a_line_when_a_rescan_asks_about_somebody_
 async def test_who_asked_long_ago_does_not_turn_a_recognized_face_into_a_question(
     rescan: Rescan, temp_db: Database, person: str
 ) -> None:
-    """The word for who asked stays on a face once it is answered, and is read beside a question
-    alone."""
     await temp_db.execute("UPDATE face_tracks SET asked_by = 'undone'")
     now = await rescan()
     assert (now.person_id, now.attribution) == (person, Attribution.MATCHED)
@@ -357,7 +344,6 @@ async def test_the_question_a_rescan_asks_stands_through_a_re_match_and_another_
     rescan: Rescan,
     score: float,
 ) -> None:
-    """Under the line for asking too: a name Sift took back is never dropped unasked."""
     await _only_picture(store, temp_db, person, score)
     asked = await rescan()
 

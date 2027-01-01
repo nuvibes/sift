@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The model process's errors as bytes: a native library's wide-character lines beside the
-worker's own records, each relayed as what it is."""
 
 from __future__ import annotations
 
@@ -35,8 +33,6 @@ _RECORD = b'{"event": "ml.device.lost", "level": "error", "detail": "CUDA failur
 
 
 def test_a_record_after_a_wide_line_is_still_a_record(heard: _Heard) -> None:
-    """A wide line's last NUL lands at the head of the next line when the pipe is split at its
-    newlines; the record behind it keeps its own event."""
     said = _wide("CUDA failure 999: unknown error\r\n") + _RECORD
     ml_child.relay(io.BytesIO(said), 3)
 
@@ -65,7 +61,6 @@ def test_a_line_with_a_byte_order_mark_is_read_as_wide(heard: _Heard) -> None:
 
 
 def test_a_marked_line_with_no_latin_letter_is_read_as_its_words(heard: _Heard) -> None:
-    """Only its mark says it is wide: no letter of it holds the NUL a Latin one does."""
     words = "\u30e1\u30e2\u30ea\u4e0d\u8db3"
     ml_child.relay(io.BytesIO(b"\xff\xfe" + _wide(words + "\n") + _RECORD), 3)
 

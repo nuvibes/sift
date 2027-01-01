@@ -4,9 +4,6 @@ import { signInAsAdmin } from './admin';
 import { reread } from './routes';
 import { stillFor } from './settled';
 
-/* What a new install shows first, where one thing on the screen could cover another. */
-
-/** A library with no folder, the models suggested, and an account that has closed no tour. */
 async function brandNew(page: Page): Promise<void> {
 	await page.route('**/api/library/roots', (route) => route.fulfill({ json: { roots: [] } }));
 	const piece = { key: 'faces', feature: 'Faces', purpose: 'Finds the faces in your library.' };
@@ -23,7 +20,6 @@ async function brandNew(page: Page): Promise<void> {
 		delete body.state['seen.tour.first_run'];
 		await route.fulfill({ response: answer, json: body });
 	});
-	// Not now is kept from the server the other specs share.
 	await page.route('**/api/settings', (route) =>
 		route.request().method() === 'PUT' ? route.fulfill({ status: 204 }) : route.fallback()
 	);
@@ -37,7 +33,6 @@ for (const width of [2286, 1280]) {
 		await page.goto('/browse');
 		const offer = page.getByRole('button', { name: 'Download the models' });
 		await expect(offer).toBeVisible();
-		// The tour asks the server first, so a step comes a moment after the page.
 		await stillFor(offer, 800);
 
 		const covered = await page.evaluate(() => {

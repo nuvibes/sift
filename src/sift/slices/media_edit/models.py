@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the compression panel sends and what it gets back, answered per file."""
 
 from __future__ import annotations
 
@@ -16,13 +15,10 @@ class CompressRequest(Wire):
     """What to compress, and to what: a size target, a compatibility target, or both."""
 
     asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
-    #: None asks only for compatibility.
     preset: Preset | None = None
     custom_target_mb: int | None = Field(default=None, ge=1)
     compatibility: bool = False
-    #: Go ahead on files Sift has said cannot meet the target.
     force: bool = False
-    #: Which copy the smaller one is saved next to, for one file stored in more than one place.
     location_id: str | None = None
 
     @model_validator(mode="after")
@@ -47,14 +43,10 @@ class FileVerdict(Wire):
     predicted_bytes: int | None = None
     smallest_reachable_bytes: int | None = None
     reason: str | None = None
-    #: Already meets the target and already plays anywhere.
     copy_only: bool = False
-    #: Container changed, streams copied.
     rewrap_only: bool = False
-    #: The one case where the sound is touched at all.
     converts_audio: bool = False
     estimate_unsure: bool = False
-    #: Not something this can act on at all; the verb should not have been offered.
     skip_reason: str | None = None
 
 
@@ -67,7 +59,6 @@ class Preflight(Wire):
     unreachable_count: int
     copy_only_count: int
     audio_conversion_count: int
-    #: The smallest target every file here could meet, offered beside the warning.
     suggested_target_bytes: int | None = None
 
 
@@ -83,7 +74,6 @@ class SampleStarted(Wire):
     """The job building a few seconds to look at, and what turns their size into the whole copy's."""
 
     job_id: str
-    #: How many times longer the file is; None where that can't be told.
     whole_over_sample: float | None = None
     sound_bytes: int = 0
 
@@ -92,20 +82,16 @@ class EditStep(Wire):
     """One thing to do to the picture, measured in the picture as it is SEEN."""
 
     operation: Operation
-    #: Crop only: the rectangle to keep, from the top left.
     left: int | None = Field(default=None, ge=0)
     top: int | None = Field(default=None, ge=0)
     width: int | None = Field(default=None, ge=1)
     height: int | None = Field(default=None, ge=1)
-    #: Rotate only; a mirror is one of these.
     turn: Turn | None = None
-    #: Trim and clip, in milliseconds.
     start_ms: int | None = Field(default=None, ge=0)
     duration_ms: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _has_what_it_needs(self) -> EditStep:
-        """Refuse a step that names an operation and not the numbers it runs on."""
         if self.operation is Operation.CROP and None in (
             self.left,
             self.top,
@@ -126,18 +112,12 @@ class EditRequest(Wire):
     """One Save of one file: ordered steps that produce one copy, or nothing if any is refused."""
 
     steps: list[EditStep] = Field(min_length=1, max_length=MAX_EDIT_STEPS)
-    #: The stem only; the extension follows what the copy is encoded as.
     filename: str | None = Field(default=None, max_length=MAX_FILENAME_LENGTH)
-    #: Which copy the new file is saved beside, for a file stored in more than one place.
     location_id: str | None = None
-    #: Also mark the produced file as a Loop. A flag, never a job name, so a caller cannot pick the
-    #: handler.
     as_loop: bool = False
 
     @model_validator(mode="after")
     def _a_cut_travels_alone(self) -> EditRequest:
-        """A cut copies packets and a filter needs decoded frames, so a cut is the whole request or
-        none of it."""
         cuts = [step for step in self.steps if step.operation in ON_MOVING]
         if cuts and len(self.steps) > 1:
             raise ValueError("a trim or a clip is done on its own")
@@ -159,22 +139,16 @@ class EditVerdict(Wire):
     allowed: bool
     reason: str | None = None
     output_filename: str | None = None
-    #: Set for one format only: a HEIC comes back as a JPEG.
     converted_from: str | None = None
-    #: Saving costs a generation of quality.
     lossy: bool = False
-    #: Crops only: the rectangle really cut, rounded to what the picture's colour blocks allow.
     left: int | None = None
     top: int | None = None
     width: int | None = None
     height: int | None = None
-    #: The picture as it is SEEN, which everything above is measured against.
     frame_width: int | None = None
     frame_height: int | None = None
-    #: The copy's size after every step.
     result_width: int | None = None
     result_height: int | None = None
-    #: Cuts only: a stream copy may start early, at the nearest frame that stands alone. Never late.
     approximate_start: bool = False
 
 

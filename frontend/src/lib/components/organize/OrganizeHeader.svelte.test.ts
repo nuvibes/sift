@@ -1,7 +1,3 @@
-/*
- * Every title under Organize wears a glyph: the one a screen names, or its queue's own. A detail
- * screen (a group, a may-be review) names its queue and no glyph, and wears the queue's.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -132,7 +128,6 @@ it('draws no line of tabs on a phone where one is all that is left', () => {
 	expect(tabs('duplicates')).toEqual([]);
 });
 
-/* The board not read yet, as a queue opened by its address finds it. */
 async function unreadBoard(): Promise<{ answer: () => Promise<void>; restore: () => void }> {
 	const { heldBoard } = await import('$lib/organize/organize.svelte');
 	const held = heldBoard as unknown as { found: unknown; ensure: () => Promise<void> };
@@ -172,7 +167,6 @@ it('keeps the room its tabs and its sentence took when this browser last read th
 	localStorage.clear();
 	drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
 	flushSync();
-	// Two numbers of pixels and nothing else: how tall its tabs and its sentence stood.
 	expect(localStorage.getItem('sift.room.organize.head.faces')).toMatch(/^\d+,\d+,\d+$/);
 	void unmount(drawn);
 	localStorage.setItem('sift.room.organize.head.faces', `88,61,${window.innerWidth}`);
@@ -181,7 +175,6 @@ it('keeps the room its tabs and its sentence took when this browser last read th
 	try {
 		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
 		flushSync();
-		// Its room, and no tab of the last visit drawn from the hint.
 		expect(document.body.querySelector('.tab-line .strip')).not.toBeNull();
 		expect(document.body.querySelector<HTMLElement>('.tab-line')?.style.minBlockSize).toBe('88px');
 		expect(document.body.querySelector<HTMLElement>('p.lede')?.style.minBlockSize).toBe('61px');

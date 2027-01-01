@@ -1,16 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The Files wall of the files a product gave up on says, under each tile, WHY.
- *
- * The Importing pane's "24 files couldn't have thumbnails generated and are left out" opens
- * `/browse?left_out=thumbnails`, which answers which 24; this is the half that answers why. The
- * server sends the why in plain words on each row (`left_out`); the wall draws it on the line a
- * mark's name is drawn on, part of the row's height, so the wall still pages by whole rows. Every
- * other wall of files has no line at all.
- *
- * The layout is arithmetic over the container's width, and jsdom reports every width as zero, so
- * the width and height are stubbed, as the Loops wall's own caption test stubs them.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { CAPTION_HEIGHT } from '$lib/grid/justify';

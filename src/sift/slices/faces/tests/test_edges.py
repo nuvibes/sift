@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The paths that only run when something has gone wrong, or is unusual.
-
-Kept together rather than scattered because they share a shape: each one is a decision about what
-to do when the ordinary case does not apply, and each was a deliberate choice rather than a
-fallthrough.
-"""
 
 from __future__ import annotations
 
@@ -15,8 +9,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-# Registered for its tables, not for a name: forgetting everything records a ledger event, and the
-# ledger lives in the workbench component (`test_store.py` does the same).
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
@@ -58,7 +50,6 @@ CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" /
 
 
 async def import_folder(service: FaceService, root: Path) -> list[PersonReport]:
-    """A folder of folders taken in one person at a time, as the folder import task reads one."""
     folders = await asyncio.to_thread(folders_in, root)
     return [await service.import_person_folder(folder, source=root.name) for folder in folders]
 
@@ -78,12 +69,7 @@ async def picture(content_store: ContentStore, library: Root, settings: Settings
     return await content_store.ingest(checked, root_id=library.id, rel_path="still.jpg")
 
 
-# --- loading a model -----------------------------------------------------------------------------------
-
-
 class StubSession:
-    """Stands in for the inference runtime, which needs a real model file and there is none."""
-
     def __init__(self, path: str, options: Any, providers: list[str], **kwargs: Any) -> None:
         self.path = path
         self.options = options
@@ -146,8 +132,6 @@ async def test_a_model_is_verified_before_it_is_loaded_and_loaded_only_once(
 async def test_inference_is_kept_to_one_thread_per_model(
     settings: Settings, hardware: HardwareReport, tmp_path: Path, stub_runtime: None
 ) -> None:
-    """The work arrives as a queue already running several files together, so a model that spawned a
-    thread per core would have every worker fighting every other worker for the same processor."""
     payload = b"a model" * 100
     source = tmp_path / "model.onnx"
     source.write_bytes(payload)
@@ -174,14 +158,9 @@ async def test_inference_is_kept_to_one_thread_per_model(
     assert loaded.session.options.inter_op_num_threads == 1
 
 
-# --- the service's unusual paths -------------------------------------------------------------------------
-
-
 async def test_a_file_that_cannot_contain_a_face_is_not_looked_at(
     service: FaceService, content_store: ContentStore, library: Root, settings: Settings
 ) -> None:
-    """An audio-only file has no pictures in it. Reported as having no faces rather than treated as
-    a failure, because nothing is wrong with it."""
     target = Path(str(library.abs_path)) / "sound.mp4"
     target.write_bytes((CORPUS / "audio_only.mp4").read_bytes())
     checked = verify_ingress(target, origin=Origin.SCAN, settings=settings)
@@ -193,8 +172,6 @@ async def test_a_file_that_cannot_contain_a_face_is_not_looked_at(
 async def test_asking_whether_the_models_are_ready_says_no_until_they_are_obtained(
     service: FaceService,
 ) -> None:
-    """No model ships with Sift, so this is the ordinary state of a fresh install with the feature
-    just switched on."""
     assert await service.ready() is False
 
 
@@ -219,8 +196,6 @@ async def test_grouping_with_no_unnamed_faces_leaves_no_piles(
 
 
 async def test_setting_aside_a_pile_that_does_not_exist_says_so(service: FaceService) -> None:
-    # None rather than False: setting one aside answers with the record it wrote, and there is no
-    # record when there was nothing to set aside.
     assert await service.ignore("no-such-pile") is None
     assert await service.restore("no-such-pile") is False
 
@@ -254,11 +229,6 @@ async def test_deleting_everything_goes_through_the_service_too(
 async def test_a_deeper_look_samples_more_densely_and_leaves_the_quality_bar_alone(
     service: FaceService,
 ) -> None:
-    """Depth is about how many moments get looked at, and about nothing else.
-
-    Lowering the bar as well would make a deeper look also believe more: faces at half the size
-    the recognizer reads, upscaled, described from detail that was not there.
-    """
     shallow = await service.configuration()
     deeper = _with_depth(shallow, Depth.DEEP)
 
@@ -269,13 +239,6 @@ async def test_a_deeper_look_samples_more_densely_and_leaves_the_quality_bar_alo
 async def test_asking_for_a_deep_look_on_a_deep_install_is_not_twice_as_deep(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """Asking for what is already happening changes nothing.
-
-    The settings say how hard to look; a request about one file says the same thing in a different
-    place. Deriving the bar from the setting rather than from the last bar is what keeps the two
-    from stacking: stacked, a second deep request would halve an already-halved bar and accept
-    faces nothing can be recognized from.
-    """
     preferences.set(face_settings.EFFORT_KEY, "deep")
     already_deep = await service.configuration()
 
@@ -288,8 +251,6 @@ async def test_asking_for_a_deep_look_on_a_deep_install_is_not_twice_as_deep(
 async def test_asking_for_a_fast_look_on_a_deep_install_gets_the_fast_bar_back(
     service: FaceService, preferences: FakePreferences
 ) -> None:
-    """The other direction, which the same mistake breaks the other way round: a value derived
-    from an already-relaxed one can be loosened but never tightened again."""
     preferences.set(face_settings.EFFORT_KEY, "deep")
     deep = await service.configuration()
     preferences.set(face_settings.EFFORT_KEY, "balanced")
@@ -305,16 +266,11 @@ async def test_asking_for_a_fast_look_on_a_deep_install_gets_the_fast_bar_back(
 async def test_the_tuning_that_produced_a_result_is_recorded_beside_it(
     service: FaceService,
 ) -> None:
-    """Two files scanned under different quality bars are not comparable, and without this there
-    would be no way to tell which of them is stale after a change."""
     configured = await service.configuration()
     other = _with_depth(configured, Depth.DEEP)
 
     assert configured.digest != other.digest
     assert len(configured.digest) == 8
-
-
-# --- reference import --------------------------------------------------------------------------------------
 
 
 async def test_a_folder_of_folders_is_held_as_fingerprints_whoever_its_names_are(
@@ -329,9 +285,6 @@ async def test_a_folder_of_folders_is_held_as_fingerprints_whoever_its_names_are
     person = await make_person(temp_db, "Ada Lovelace")
     recognizer.rule = Looks()
     frame = noisy_frame(400, 400, seed=2)
-    # Comfortably above the smallest usable face and well short of the size at which a face stops
-    # scoring better for being bigger, so what the audit measures is a real number rather than the
-    # top of the scale, which is what makes the quality assertion below say anything.
     box = draw_face(frame, x=80, y=80, size=120)
     detector.placed = {0: [(box, 0.9)]}
 
@@ -355,15 +308,12 @@ async def test_a_folder_of_folders_is_held_as_fingerprints_whoever_its_names_are
     reports = await import_folder(service, root)
 
     assert [report.name for report in reports] == ["Ada Lovelace", "Nobody At All"]
-    # A folder's name gives nobody anything: Ada here has the name and none of its faces.
     assert [report.person_id for report in reports] == [None, None]
     assert await store.references(person) == []
     held = {str(row["name"]): str(row["id"]) for row in await store.unclaimed_entries()}
     assert set(held) == {"Ada Lovelace", "Nobody At All"}
     kept = await store.entry_faces(held["Ada Lovelace"])
     assert len(kept) == 2
-    # What the audit measured about each picture, kept. A column that reads the same on every row
-    # is a column that tells whoever exports these nothing about the faces in them.
     assert sorted(float(face["quality"]) for face in kept) == sorted(
         candidate.quality for candidate in reports[0].usable
     )
@@ -379,11 +329,6 @@ async def test_importing_the_same_folder_twice_adds_nothing_the_second_time(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Somebody who imports six hundred folders WILL do it again. It must cost nothing.
-
-    Keyed on the identity of each picture, so the second run finds every reference already held,
-    and the count it reports is what happened rather than what was attempted.
-    """
     person = await make_person(temp_db, "Ada Lovelace")
     recognizer.rule = Looks()
     frame = noisy_frame(400, 400, seed=2)
@@ -423,11 +368,6 @@ async def test_a_folder_naming_nobody_is_reported_and_the_rest_still_import(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """One bad folder out of six hundred must never sink the run, and must be NAMED.
-
-    "Something went wrong with one of your folders" is not a sentence anybody can act on. Every
-    folder comes back, whether it worked or not, with which one it was.
-    """
     person = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 400, seed=2)
     box = draw_face(frame, x=80, y=80, size=120)
@@ -463,7 +403,6 @@ async def test_a_folder_with_nothing_usable_holds_nothing(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """A name with no face to recognize it by is no entry: the pass could never place it."""
     detector.placed = {}
 
     folder = tmp_path / "references" / "Nothing Here"
@@ -479,9 +418,6 @@ async def test_a_folder_with_nothing_usable_holds_nothing(
 
     assert (reports[0].added, reports[0].person_id) == (0, None)
     assert await store.unclaimed_entries() == []
-
-
-# --- reading pictures ---------------------------------------------------------------------------------------
 
 
 async def test_a_decoder_that_will_not_start_is_reported_as_a_media_failure(
@@ -522,7 +458,6 @@ async def test_a_gif_with_nothing_readable_in_it_yields_nothing(
 async def test_an_empty_picture_file_comes_back_as_nothing(
     settings: Settings, tmp_path: Path
 ) -> None:
-    """Nothing to decode is an answer of nothing, not an error that sinks the import."""
     empty = tmp_path / "empty.jpg"
     empty.write_bytes(b"")
 
@@ -542,9 +477,6 @@ async def test_a_picture_the_decoder_refuses_comes_back_as_nothing(
     assert await frames_module.decode_image(target, settings) is None
 
 
-# --- following faces -----------------------------------------------------------------------------------------
-
-
 def test_two_boxes_with_no_size_between_them_are_not_the_same_face() -> None:
     nothing = Detection(
         box=Box(x=0, y=0, width=0, height=0), score=0.9, landmarks=(), timestamp_ms=0
@@ -554,8 +486,6 @@ def test_two_boxes_with_no_size_between_them_are_not_the_same_face() -> None:
 
 
 def test_a_face_that_moved_out_of_its_own_box_starts_a_second_run() -> None:
-    """Not abandoned: the two runs are joined afterwards by what the faces look like, which is
-    evidence about who they are rather than about where they were."""
     first = Detection(
         box=Box(x=0, y=0, width=60, height=60), score=0.9, landmarks=(), timestamp_ms=0
     )
@@ -592,9 +522,6 @@ def test_joining_runs_that_have_nothing_described_yet_leaves_nothing() -> None:
     assert tracking.merge([]) == []
 
 
-# --- a pass over a file --------------------------------------------------------------------------------------
-
-
 def test_a_pass_that_planned_to_look_at_nothing_reports_full_coverage() -> None:
     outcome = Outcome(appearances=(), frames_examined=0, frames_planned=0, stopped_early=False)
 
@@ -604,8 +531,6 @@ def test_a_pass_that_planned_to_look_at_nothing_reports_full_coverage() -> None:
 async def test_a_pass_stops_when_it_has_spent_its_budget(
     detector: FakeDetector, recognizer: FakeRecognizer
 ) -> None:
-    """A limit stops one very long or very large file taking a share of the queue out of all
-    proportion to the others."""
 
     class Slow:
         async def stream(self, path, **_: object):  # type: ignore[no-untyped-def]
@@ -631,11 +556,7 @@ async def test_a_pass_stops_when_it_has_spent_its_budget(
     assert outcome.frames_examined == 1
 
 
-# --- the last few corners ---------------------------------------------------------------------------------
-
-
 def test_grouping_stops_when_every_pair_has_been_joined() -> None:
-    """One description cannot be grouped with anything, so there is nothing left to try."""
     assert clustering.agglomerate([person_vector(0)], join_above=0.5) == [[0]]
 
 
@@ -690,7 +611,6 @@ def test_a_spreadsheet_without_the_optional_columns_still_reads(tmp_path: Path) 
 
 
 def test_a_picture_that_was_refused_is_not_compared_with_the_ones_that_passed() -> None:
-    """The near-duplicate check looks only at what could actually become a reference."""
     from sift.slices.faces.models import Finding
     from sift.slices.faces.references import Candidate, PersonReport
 
@@ -709,8 +629,6 @@ def test_a_picture_that_was_refused_is_not_compared_with_the_ones_that_passed() 
 async def test_a_run_whose_frame_has_been_let_go_is_skipped_rather_than_crashing(
     detector: FakeDetector, recognizer: FakeRecognizer
 ) -> None:
-    """Frames are held only while a pass is reading them; a run naming one that is gone contributes
-    nothing rather than taking the file down with it."""
     from sift.slices.faces.pipeline import Bar, Pipeline, _Tally
 
     pipeline = Pipeline(
@@ -734,8 +652,6 @@ async def test_a_run_whose_frame_has_been_let_go_is_skipped_rather_than_crashing
 
 
 def test_two_faces_in_one_frame_each_continue_their_own_run() -> None:
-    """Each face may continue at most one run and each run may be continued by at most one face, so
-    two people crossing produce two runs rather than a tangle."""
 
     def at(x: int, stamp: int) -> Detection:
         return Detection(
@@ -755,8 +671,6 @@ def test_two_faces_in_one_frame_each_continue_their_own_run() -> None:
 async def test_a_face_in_a_pile_somebody_set_aside_is_not_matched_again(
     service: FaceService, store: Store, temp_db: Database, picture: Ingested
 ) -> None:
-    """Setting a pile aside means what it says: those faces stop being offered, including when
-    somebody new is added afterwards."""
     from sift.slices.faces.models import PileStatus
 
     person = await make_person(temp_db, "Ada Lovelace")
@@ -779,7 +693,6 @@ async def test_a_face_in_a_pile_somebody_set_aside_is_not_matched_again(
 async def test_a_face_whose_picture_has_been_lost_does_not_become_a_reference(
     service: FaceService, store: Store, temp_db: Database, picture: Ingested
 ) -> None:
-    """The picture is what a reference is; without it there is nothing to add."""
     person = await make_person(temp_db, "Ada Lovelace")
     track_ids = await _record_two(store, picture.asset.id)
     for face in await store.faces_of(track_ids[0]):
@@ -796,8 +709,6 @@ async def test_importing_a_pack_matches_nothing_inside_the_request(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The route asks the queue for one re-match afterwards, and the service does not also match
-    the whole library inside the request while the person who pressed the button waits."""
     await make_person(temp_db, "Ada Lovelace")
 
     async def not_here() -> int:
@@ -886,7 +797,6 @@ async def _record_two(store: Store, asset_id: str) -> list[str]:
 async def test_a_deeper_look_at_one_file_can_be_asked_for(
     service: FaceService, picture: Ingested, detector: FakeDetector, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read from the density, which is what depth now changes. See `Bar.of`."""
     seen: list[float] = []
     original = Pipeline.run
 
@@ -914,9 +824,6 @@ async def test_the_pair_of_models_is_built_once_and_reused(
     stub_runtime: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The device is resolved when the models are loaded rather than decided when the image was
-    built, which is what makes adding a second kind of accelerator one more implementation rather
-    than a second way of installing Sift."""
     for weight in weights.pairing("accurate"):
         payload = f"model {weight.id}".encode() * 100
         source = tmp_path / f"{weight.id}.onnx"
@@ -967,8 +874,6 @@ async def test_loading_the_models_leaves_the_loop_free(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Starting the model process and loading the pair is a wait on another process. Waited on
-    the loop, every page and video stopped for as long, once per scan that loaded them."""
     built = FaceService(
         store=store,
         content=content_store,
@@ -989,7 +894,6 @@ async def test_loading_the_models_leaves_the_loop_free(
 
 
 def test_a_face_already_claimed_by_one_run_does_not_claim_it_again() -> None:
-    """Two faces close together, each continuing its own run rather than both taking the first."""
 
     def at(x: int, stamp: int) -> Detection:
         return Detection(
@@ -1005,8 +909,6 @@ def test_a_face_already_claimed_by_one_run_does_not_claim_it_again() -> None:
 
 
 def test_a_face_that_matched_nobody_is_left_alone_rather_than_attached_to_the_best_guess() -> None:
-    """Below the offering line, Sift says nothing at all: a suggestion list that includes
-    everything half-noticed is a list nobody reads to the end."""
     from sift.slices.faces import matching
     from sift.slices.faces.models import Reference
 
@@ -1037,7 +939,6 @@ def test_a_persons_description_that_cancels_out_is_left_as_it_is() -> None:
 
 
 def test_a_pack_with_pictures_asked_for_but_none_to_include_writes_none() -> None:
-    """A person whose references are numbers only, exported by somebody who asked for pictures."""
     import zipfile
     from io import BytesIO
 
@@ -1090,7 +991,6 @@ async def test_a_person_with_enough_good_pictures_is_not_reported_as_short(
         return frame
 
     monkeypatch.setattr("sift.slices.faces.frames.decode_image", decode)
-    # Each picture describes to its own direction, so none is a near-duplicate of another.
     recognizer.rule = Looks()
 
     report = await Auditor(settings, detector, recognizer).person(folder)  # type: ignore[arg-type]
@@ -1099,8 +999,6 @@ async def test_a_person_with_enough_good_pictures_is_not_reported_as_short(
 
 
 async def test_bringing_the_schema_up_to_date_twice_changes_nothing(temp_db: Database) -> None:
-    """A component records the version it reached, so a second boot does not run the first one's
-    statements again."""
     from sift.slices.faces import schema
 
     await temp_db.initialize_schema()
@@ -1112,8 +1010,6 @@ async def test_bringing_the_schema_up_to_date_twice_changes_nothing(temp_db: Dat
 
 
 async def _columns(temp_db: Database, table: str) -> str:
-    """How one of the three tables spells the column, as one word. Three literal statements against
-    three literal names, because no SQL here is assembled from a value."""
     statement = {
         "scans": "PRAGMA table_info(face_scans)",
         "packs": "PRAGMA table_info(face_packs)",
@@ -1154,7 +1050,6 @@ async def test_a_file_with_no_unnamed_faces_contributes_nothing_to_match_against
 
 
 def test_boxes_that_all_overlap_are_reduced_to_one_without_running_out_of_candidates() -> None:
-    """The loop ends because nothing is left rather than because the last one was reached."""
     from sift.slices.faces.fitting import suppress
 
     boxes = np.array([[0.0, 0.0, 50.0, 50.0], [1.0, 1.0, 51.0, 51.0], [2.0, 2.0, 52.0, 52.0]])
@@ -1164,7 +1059,6 @@ def test_boxes_that_all_overlap_are_reduced_to_one_without_running_out_of_candid
 
 
 def test_a_scale_looked_at_twice_reuses_the_positions_worked_out_the_first_time() -> None:
-    """They never change, and working them out is a grid the size of the input."""
     from sift.slices.faces import fitting
 
     first = fitting._grid(640, 8, 2)
@@ -1177,7 +1071,6 @@ def test_a_scale_looked_at_twice_reuses_the_positions_worked_out_the_first_time(
 async def test_a_face_that_matches_nobody_leaves_no_attribution_behind(
     service: FaceService, store: Store, temp_db: Database, picture: Ingested
 ) -> None:
-    """A gallery with somebody in it, and a face that is not them."""
     person = await make_person(temp_db, "Ada Lovelace")
     await store.add_reference(
         person,
@@ -1197,8 +1090,6 @@ async def test_a_face_that_matches_nobody_leaves_no_attribution_behind(
 async def test_several_pictures_of_one_appearance_yield_one_description_to_match_against(
     store: Store, picture: Ingested
 ) -> None:
-    """The clearest view of somebody is the one most likely to be recognized, so one per appearance
-    rather than all of them."""
     from sift.slices.faces.models import Appearance, Described, Quality
 
     faces = tuple(
@@ -1243,8 +1134,6 @@ async def test_importing_a_folder_matches_nothing_inside_the_request(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The route queues the one pass afterwards, and the service neither places the folder nor
-    matches inline, so a folder of pictures is matched once."""
     person = await make_person(temp_db, "Ada Lovelace")
     frame = noisy_frame(400, 400, seed=8)
     box = draw_face(frame, x=80, y=80, size=240)
@@ -1277,12 +1166,6 @@ async def test_importing_a_folder_matches_nothing_inside_the_request(
 
 
 async def test_the_recognition_seam_is_quiet_when_the_feature_is_off(temp_db: Database) -> None:
-    """Not having turned recognition on is not an error.
-
-    The slice that creates People asks this on every create. With the feature off the service
-    refuses (correctly, it refuses everything), and a refusal here would stop somebody being
-    added at all, on an install that has nothing to do with faces.
-    """
     from sift.slices.faces.service import Recognition
 
     class Off:
@@ -1305,7 +1188,6 @@ async def test_the_recognition_seam_is_quiet_when_the_feature_is_off(temp_db: Da
 async def test_the_recognition_seam_passes_the_answer_through_when_it_is_on(
     temp_db: Database,
 ) -> None:
-    """The other half. A seam that always answered zero would pass the test above."""
     from sift.slices.faces.service import Recognition
 
     class On:
@@ -1326,8 +1208,6 @@ async def test_the_recognition_seam_passes_the_answer_through_when_it_is_on(
 
 
 async def test_a_claim_that_gave_faces_asks_for_the_library_to_be_matched_again() -> None:
-    """New references change who the unnamed faces look like, so a claim that gave any asks for
-    the re-match, once, and a claim that gave none asks for nothing."""
     from sift.slices.faces.jobs import FACE_REMATCH
     from sift.slices.faces.service import Recognition
 
@@ -1360,13 +1240,6 @@ async def test_a_folder_naming_nobody_is_held_rather_than_thrown_away(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The same rule the pack import follows, and for the same reason.
-
-    Reading six hundred folders is the expensive part. Discarding what came out of one because
-    nobody by that name exists yet means doing that work again the day somebody adds them, so it
-    is held, and adding them later claims it. Asserted through `claim_for`, which is the route the
-    application takes when a person is created, rather than by reading the holding table.
-    """
     frame = noisy_frame(400, 400, seed=2)
     box = draw_face(frame, x=80, y=80, size=120)
     detector.placed = {0: [(box, 0.9)]}
@@ -1388,16 +1261,12 @@ async def test_a_folder_naming_nobody_is_held_rather_than_thrown_away(
     reports = await import_folder(service, tmp_path / "references")
     assert reports[0].person_id is None, "nobody was invented"
 
-    # Running it again writes nothing: the entry is matched on the name and each face on the
-    # identity of its picture. Without this, re-importing a folder of 600 doubles what is held.
     await import_folder(service, tmp_path / "references")
 
     person = await make_person(temp_db, "Nobody Yet")
     arrived = await service.claim_for(person, "Nobody Yet")
     assert arrived == 1, "adding the Person did not claim what the folder was holding"
     assert len(await store.references(person)) == 1
-    # A FOLDER's face, and it says so, though the folder's faces are held in the same place a
-    # pack's are: the claim is the last moment the difference exists.
     (origin,) = await temp_db.fetch_all(
         "SELECT origin FROM face_references WHERE person_id = ?", (person,)
     )
@@ -1407,11 +1276,6 @@ async def test_a_folder_naming_nobody_is_held_rather_than_thrown_away(
 async def test_a_face_with_no_stored_picture_still_has_its_cover_collected(
     store: Store, picture: Ingested, temp_db: Database
 ) -> None:
-    """A track whose detections have gone, which is what a half-finished pass leaves behind.
-
-    Its cover is named after the track rather than recorded anywhere, so the only thing that knows
-    to collect it is the track, and a rescan that skipped it would leak a picture per track.
-    """
     track_id = new_id()
     await temp_db.execute(
         "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality, "

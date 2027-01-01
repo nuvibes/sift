@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The rating column reads the files this user rated, which are few, not every file a filter
-keeps; its index on (user, rating) is made new and by the version 7 step of the user state."""
 
 from __future__ import annotations
 
@@ -79,14 +77,12 @@ async def test_the_rating_column_reads_the_rated_files_alone(
     videos = AssetFilter(where=Where("media_type", ("video",)))
     taken: list[int] = []
     for size in (2_000, 8_000):
-        # The library grows by photos; the videos the filter keeps are the three rated.
         await add([f"f{n:05}" for n in range(len(taken) * 2_000, size)], "image")
         statements.clear()
         column = await access.facet_counts(actors.admin, "rating", asset_filter=videos)
         assert [(one.value, one.count) for one in column] == [("3", 2), ("8", 1)]
         sql, bound = next(one for one in statements if "facet_value" in one[0])
         taken.append(_steps(tmp_path / "test.sqlite3", sql, bound))
-    # Four times the library, the same three rated videos: the steps barely move.
     assert taken[1] < taken[0] * 3 // 2, taken
 
 

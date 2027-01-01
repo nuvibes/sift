@@ -1,20 +1,9 @@
-/*
- * The phone's list of screens, and whether a press landed.
- *
- * What would be silent if it broke: a position read off the wall clock (which can step backwards),
- * a screen that went quiet staying pressable until somebody reloads,
- * the picked screen hopping to whichever desk spoke last, a phone back from the background showing
- * a stale list, a refusal swallowed, and a press the screen never heard looking like one on its way.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, api } from '$lib/api/client';
 
 import { RemoteList } from './screens.svelte';
 
-// The store's own two numbers, pinned here rather than exported: five seconds for a screen to
-// report a press back, and the one line it says when none came.
 const ANSWER_MS = 5_000;
 const NO_ANSWER = "The screen didn't respond. It may be asleep or closed.";
 import type { RemoteScreens, ScreenOut } from './wire';
@@ -28,7 +17,6 @@ const mocked = vi.mocked(api);
 
 let clock = 0;
 
-/** What a screen says about its drawer and lists when it has none. */
 const NOTHING_MORE = {
 	repeat: null,
 	shuffle: null,
@@ -207,8 +195,6 @@ describe('a press', () => {
 	});
 
 	it('takes the line away once that screen speaks again, since it is not asleep after all', async () => {
-		/* Otherwise the line stands under a card that has just reported a new
-		   position, until the next press. */
 		answering(aScreen());
 		mocked.post.mockResolvedValue({ id: 'c-1' });
 		const list = aList();
@@ -218,7 +204,6 @@ describe('a press', () => {
 		list.tick();
 		expect(list.problem).toBe(NO_ANSWER);
 
-		// A read that only repeats what the screen said before the press gave up changes nothing.
 		answering(aScreen({ heard_seconds_ago: (ANSWER_MS + 1_000) / 1000 }));
 		await list.load();
 		expect(list.problem).toBe(NO_ANSWER);
@@ -306,7 +291,6 @@ describe('saying which screen this phone drives', () => {
 		expect(holds()).toEqual([`PUT /remote/screens/screen-a/controllers/${phone}`]);
 		expect(mocked.put.mock.calls[0][1]).toEqual({ body: { label: 'Chrome on Android' } });
 
-		/* A re-read inside the renewal time says nothing again; one past it renews. */
 		await list.load();
 		expect(holds()).toHaveLength(1);
 		clock += 10_000;

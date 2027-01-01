@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A saved filter goes with the last thing it named, and one that holds anything else stays."""
 
 from __future__ import annotations
 
@@ -28,7 +27,6 @@ def _kept(client: TestClient) -> dict[str, dict[str, object]]:
 
 
 def _lines(client: TestClient) -> list[str]:
-    """Every line the History feed says about a saved filter, as it reads."""
     items = client.get("/api/ledger", params={"kind": "saved_filter"}).json()["items"]
     return ["".join(piece["text"] for piece in one["pieces"]) for one in items]
 

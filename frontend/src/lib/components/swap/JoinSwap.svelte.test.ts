@@ -1,8 +1,3 @@
-/*
- * Join a swap: the tunnel this side dials through is chosen beside Join, in the open, with the
- * server it is on; the one chosen last time is offered first and a new choice is remembered; the
- * join carries the chosen tunnel; and the form says where the files will land.
- */
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -42,7 +37,6 @@ vi.mock('$lib/library/destinations.svelte', () => ({
 	}
 }));
 
-/* jsdom has no pointer capture, and the select primitive releases it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -107,16 +101,13 @@ describe('Join a Swap', () => {
 		await vi.waitFor(() =>
 			expect(where.querySelector('[aria-label="Tunnel"]')?.textContent).toContain('Harbor exit')
 		);
-		// The server, as Sites and Tunnels shows it: named, with its first part plain.
 		expect(where.textContent).toContain('Tunnel server');
 		expect(where.textContent).toContain('198');
 
-		// What this side needs, said under the choice.
 		expect(where.textContent).toContain(
 			'You can use any working tunnel to join, including one from a free VPN plan. Only the person who starts the Swap needs port forwarding.'
 		);
 
-		// Only the tunnels this library has, each by its name.
 		expect(api.swapTunnels).toHaveBeenCalledTimes(1);
 		expect(joined).not.toHaveBeenCalled();
 	});
@@ -159,8 +150,6 @@ describe('Join a Swap', () => {
 		expect(alerts[0].closest('.gone')).toBeNull();
 	});
 
-	/* The fix for a tunnel on the host's own server is the Tunnel chooser, so that is where it is
-	 * said, and the token box it has nothing to do with stays as it was. */
 	it('says a refusal about the tunnel under the Tunnel chooser, not under the token', async () => {
 		const SAME =
 			"Your tunnel and the other person's tunnel use the same VPN server. Choose a tunnel on another VPN server.";
@@ -204,8 +193,6 @@ describe('Join a Swap', () => {
 	});
 });
 
-/** The form drawn with a token pasted, a folder and a tunnel (where there is one) chosen: ready to
- * join. */
 async function filledIn(tunnel = true): Promise<HTMLElement> {
 	const where = draw();
 	if (tunnel) {

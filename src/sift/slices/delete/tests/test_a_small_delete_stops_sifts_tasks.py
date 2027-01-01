@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete whose press waits for its answer stops Sift's own tasks on its files, as one handed to a
-task does, and still says so of a file something else keeps open."""
 
 from __future__ import annotations
 
@@ -28,8 +26,6 @@ pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration
 
 
 class Reading:
-    """The files a task or a player has open, by name."""
-
     def __init__(self) -> None:
         self.by_a_task: set[str] = set()
         self.by_a_player: set[str] = set()
@@ -94,7 +90,6 @@ async def filed(
     job_queue: JobQueue,
     reading: Reading,
 ) -> tuple[str, str]:
-    """A file in a folder, with a task of Sift's to run on it."""
     assert not reading.runs
     folder = await library_store.upsert_folder(managed.root.id, "harbor")
     stored = await add_file(managed, "harbor/clip.mp4", folder_id=folder.id)
@@ -152,7 +147,6 @@ async def test_several_open_files_share_one_wait(
     reading: Reading,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sift's own task on one lets go; the four a player has open are given up on together."""
     monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 1.0)
     held = []
     for name in ("accepted.jpg", "accepted.png", "accepted.webp", "accepted.gif"):

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every test file pytest would collect is run by the suite: by a coverage gate, in the job for the
-files no gate names (`ungated`), or in the one that runs a file alone (`authz`).
-
-The coverage gates are the suite's test run, and a gate runs only the paths it names. A new test
-file is in no gate until somebody names it, and a file nothing runs is a test that passes by not
-existing. So the rest is read off the gates themselves, and what the gates hand pytest is held here
-to what they say they name.
-"""
 
 from __future__ import annotations
 
@@ -42,7 +34,6 @@ def _bash(script: str) -> list[str]:
 
 
 def _asked(gated: str) -> subprocess.CompletedProcess[bytes]:
-    """`shard_tests.py --ungated` as the workflow runs it, given the gates' paths."""
     return subprocess.run(
         [sys.executable, str(SHARDS), "--ungated"], input=gated.encode(), capture_output=True
     )
@@ -59,14 +50,11 @@ def shards() -> ModuleType:
 
 @pytest.fixture(scope="module")
 def named() -> list[str]:
-    """The paths the gates say they name."""
     return _bash("bash scripts/coverage_gates.sh --paths")
 
 
 @pytest.fixture(scope="module")
 def handed(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
-    """What every gate hands pytest, with uv replaced by a line for each path. A gate in parts asks
-    the real dealer for its share, so what is read is the parts' files and not the whole's."""
     folder = tmp_path_factory.mktemp("gates").as_posix()
     return _bash(
         f'cd "{REPO.as_posix()}"; . scripts/coverage_gates.sh; '
@@ -80,7 +68,6 @@ def handed(tmp_path_factory: pytest.TempPathFactory) -> list[str]:
 
 
 def _files_of(paths: list[str], collected: list[str]) -> set[str]:
-    """The test files pytest collects for these paths: a file is itself, a folder all it holds."""
     found = set()
     for path in set(paths):
         inside = {one for one in collected if one == path or one.startswith(f"{path}/")}
@@ -92,7 +79,6 @@ def _files_of(paths: list[str], collected: list[str]) -> set[str]:
 def test_every_test_file_is_in_a_gate_or_among_the_rest(
     shards: ModuleType, handed: list[str]
 ) -> None:
-    """A file in none of the three is a test that never runs."""
     collected = shards.collected_files()
     assert len(collected) > 300, f"only {len(collected)} test files: the reader stopped reading"
     gated = _files_of(handed, collected)
@@ -111,7 +97,6 @@ def test_every_test_file_is_in_a_gate_or_among_the_rest(
 def test_the_gates_run_the_paths_they_say_they_name(
     shards: ModuleType, named: list[str], handed: list[str]
 ) -> None:
-    """A path said and not run would leave its files to nobody."""
     collected = shards.collected_files()
     assert _files_of(named, collected) == _files_of(handed, collected)
 
@@ -123,13 +108,11 @@ def test_a_new_test_file_is_among_the_rest_until_a_gate_names_it(
     inside = "src/sift/slices/browse/tests/test_nobody_named_yet.py"
     assert "src/sift/slices/browse/tests" in named
     assert shards.ungated([beside, inside], named) == [beside]
-    # A folder's name that another's begins with holds nothing of the other's.
     assert shards.ungated(["src/a_b/test_x.py"], ["src/a"]) == ["src/a_b/test_x.py"]
 
 
 @pytest.mark.parametrize("gated", ["", "src/sift/no_such_folder/tests\n"], ids=["none", "gone"])
 def test_a_list_of_paths_that_cannot_be_read_runs_nothing(gated: str) -> None:
-    """Read as no gate at all, it would run the whole suite in the job for the rest."""
     said = _asked(gated)
     assert said.returncode == 1 and not said.stdout
 

@@ -1,4 +1,3 @@
-/* A dialog at a phone's width: a sheet from the foot, which Back closes as Escape does. */
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -104,8 +103,6 @@ describe('a dialog on a phone', () => {
 describe('where the focus lands on a phone', () => {
 	const search = holding('<p><input type="search" /></p>');
 
-	/* jsdom lays nothing out, so the library finds no box to focus: whether it was left to is read
-	   off the event. */
 	async function arrival(more: Record<string, unknown>): Promise<Event> {
 		const heard = vi.fn();
 		show({ onOpenAutoFocus: heard, ...more });

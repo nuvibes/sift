@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo sets: the pictures that arrived together, from a ZIP file, a post or a folder you chose."""
 
 from __future__ import annotations
 
@@ -25,9 +24,6 @@ from sift.slices.photo_sets.service import (
 )
 from sift.slices.photo_sets.whole_selection import register_actions
 
-# A folder becomes a set when a person chooses it, and nothing proposes sets from loose pictures.
-# Declared removed so History lines about the three switches still name them; their stored values
-# are dropped by the settings schema.
 remove_setting(
     "photo_sets.from_folders",
     label="Create Photo Sets from folders",  # nosemgrep: sift-no-asset-sql-outside-kernel
@@ -40,7 +36,6 @@ remove_setting(
 )
 remove_setting(when_key("shoots"), label="Find shoots", why="Sift no longer looks for shoots.")
 
-#: Whether a ZIP of pictures becomes a photo set; its pictures are indexed either way.
 ARCHIVE_SETS_KEY = "photo_sets.from_archives"
 
 register_setting(

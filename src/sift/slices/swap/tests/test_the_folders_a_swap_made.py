@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folders a swap made, read back from the swap's record for the folder pass.
-
-The pass that reads folder names for people must never give the swap's folder, its `People` or its
-`Sites` to one person, and must read each person's folder under `People` by its name. It knows
-those folders only through this read, so the read is held to the folders the landing really makes
-(`ingest.folder_name`) and to nothing else, a folder somebody named `Swap-...` by hand included.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +38,6 @@ async def library(temp_db: Database, library_store: LibraryStore, tmp_path: Path
 
 
 def _where(person: str | None, site: str | None, dest: str) -> str:
-    """Where the landing puts a file of this person, or of this Site, or of neither."""
     here = LandingSession(id=SESSION, peer_device="peer", dest_folder_id=dest, wanted=frozenset())
     taken = [ArrivingPerson(name=person)] if person else []
     received = Received(key="k", staged=Path("x"), digest="", title="", site=site)
@@ -61,7 +53,6 @@ async def test_the_swaps_folder_its_people_and_its_sites_are_containers_and_each
     await sessions.create(
         SESSION, role="guest", started_at=0, started_by=admin.id, dest_folder_id=received.id
     )
-    # A swap that landed nothing made no folder, and a session that only sent chose none.
     await sessions.create(
         OTHER_SESSION, role="guest", started_at=0, started_by=admin.id, dest_folder_id=received.id
     )
@@ -75,17 +66,14 @@ async def test_the_swaps_folder_its_people_and_its_sites_are_containers_and_each
     top = await library_store.upsert_folder(
         library.id, f"Received/{_where(None, None, received.id)}"
     )
-    # What the landing records as it makes the swap's folder.
     here = LandingSession(
         id=SESSION, peer_device="peer", dest_folder_id=received.id, wanted=frozenset()
     )
     await record_folder(temp_db, here, top.id)
     people = await library_store.upsert_folder(library.id, f"{top.rel_path}/People")
     sites = await library_store.upsert_folder(library.id, f"{top.rel_path}/Sites")
-    # Folders somebody made: one called like a swap's anywhere else, and one beside the swap's.
     await library_store.upsert_folder(library.id, f"Elsewhere/{top.name}")
     await library_store.upsert_folder(library.id, "Received/Swap-NOTASWAP")
-    # And one a person made inside a person's folder, which the landing never makes.
     await library_store.upsert_folder(library.id, f"{top.rel_path}/People/Nadia Vance/Extras")
 
     made = await folders_made(temp_db)
@@ -108,8 +96,6 @@ async def test_a_library_with_no_swap_has_no_swap_folders(
 async def test_a_swap_s_folder_renamed_is_still_the_swap_s(
     temp_db: Database, library_store: LibraryStore, library: Root
 ) -> None:
-    """Known by the id the landing kept, so a person renaming it takes nothing away; and a second
-    landing never moves what the first one recorded."""
     received = await library_store.upsert_folder(library.id, "Received")
     admin = await create_user(temp_db, Role.ADMIN)
     await SessionStore(temp_db).create(
@@ -141,8 +127,6 @@ async def test_a_swap_s_folder_renamed_is_still_the_swap_s(
 async def test_a_session_landed_before_the_record_is_known_by_its_folder_s_name_once(
     temp_db: Database, library_store: LibraryStore, library: Root
 ) -> None:
-    """Swap 4: a session that landed files before the column keeps its folder, found once by the
-    name the landing gave it; a session whose folder was renamed before then stays unknown."""
     from sift.slices.swap.schema import initialize
 
     received = await library_store.upsert_folder(library.id, "Received")
@@ -166,8 +150,6 @@ async def test_a_session_landed_before_the_record_is_known_by_its_folder_s_name_
 async def test_a_swap_s_folder_deleted_since_is_gone_from_the_answer(
     temp_db: Database, library_store: LibraryStore, library: Root
 ) -> None:
-    """The record keeps the id of a folder somebody has deleted since: nothing is made of it, and
-    another swap's folder is still read."""
     received = await library_store.upsert_folder(library.id, "Received")
     admin = await create_user(temp_db, Role.ADMIN)
     sessions = SessionStore(temp_db)

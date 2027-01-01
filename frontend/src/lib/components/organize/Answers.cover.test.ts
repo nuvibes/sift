@@ -1,4 +1,3 @@
-/* An affirmative that opens a chooser and has no other answer beside it: one button, no chevron. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import Answers, { type Door } from './Answers.svelte';

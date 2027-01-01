@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Making a guest, and everything an admin can do to one afterwards.
-
-Over real HTTP, because the whole point of this surface is that it is the way a second user
-comes into being in a running Sift. Everything underneath it (the roles, the grants, the
-disabled flag) is tested where it lives, so what these tests
-are about is the door: that it opens for an admin, that it does not open for a guest, and that what
-comes out the other side is a user somebody can really sign in as.
-"""
 
 from __future__ import annotations
 
@@ -37,8 +29,6 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     get_settings.cache_clear()
     with TestClient(create_app()) as c:
         app = c.app
-        # The floor hashing parameters, so a suite that signs in many times is not paced by a
-        # deliberately expensive function. Still a real Argon2id hash.
         app.state.auth = AuthService(  # type: ignore[attr-defined]
             app.state.database,  # type: ignore[attr-defined]
             hasher=Hasher(resolve_argon2_params(None)),
@@ -55,7 +45,6 @@ def _csrf(client: TestClient) -> dict[str, str]:
 
 
 def _session_of(client: TestClient) -> str:
-    """The session handle this client is currently holding, so a test can put it back later."""
     return str(client.cookies.get(SESSION_COOKIE_NAME))
 
 
@@ -65,7 +54,6 @@ def _become(client: TestClient, session: str) -> None:
 
 
 def _admin(client: TestClient) -> None:
-    """Create the one admin and leave the client signed in as them."""
     response = client.post("/api/auth/setup", json={"username": "kate", "password": PASSWORD})
     assert response.status_code == 201, response.text
 
@@ -81,7 +69,6 @@ def _make_guest(client: TestClient, username: str = "sam", password: str = GUEST
 
 
 def _sign_in(client: TestClient, username: str, password: str) -> int:
-    """Sign the client in as somebody, dropping whoever it was before. Returns the status."""
     client.cookies.clear()
     return int(
         client.post(
@@ -90,12 +77,7 @@ def _sign_in(client: TestClient, username: str, password: str) -> int:
     )
 
 
-# --- the door itself ----------------------------------------------------------------------------
-
-
 def test_an_admin_creates_a_guest_who_can_then_sign_in(client: TestClient) -> None:
-    """The whole feature in one test: without this endpoint there is no way for a second user to
-    come into being, so guest would be a role nobody could ever hold."""
     _admin(client)
 
     created = client.post(
@@ -113,8 +95,6 @@ def test_an_admin_creates_a_guest_who_can_then_sign_in(client: TestClient) -> No
 
 
 def test_a_guest_changes_the_password_the_admin_chose(client: TestClient) -> None:
-    """Not forced, offered. An admin picks a first password and says it out loud; changing it is
-    the guest's own decision, made with the password they already have."""
     _admin(client)
     _make_guest(client)
     allowed = client.put(
@@ -137,8 +117,6 @@ def test_a_guest_changes_the_password_the_admin_chose(client: TestClient) -> Non
 
 
 def test_a_guest_whose_admin_manages_the_sign_in_still_creates_a_pin(client: TestClient) -> None:
-    """The PIN opens the guest's own Hidden and nothing else, so it is not the admin's to hold:
-    without one, hiding is refused with no way out. The sign-in itself stays the admin's."""
     _admin(client)
     _make_guest(client)
     _sign_in(client, "sam", GUEST_PASSWORD)
@@ -158,7 +136,6 @@ def test_a_guest_whose_admin_manages_the_sign_in_still_creates_a_pin(client: Tes
         headers=_csrf(client),
     )
     assert made.status_code == 204, made.text
-    # Past the PIN: now the answer is about the person, who is nobody.
     assert client.put("/api/people/nobody/vault", **hide).status_code == 404
     changed = client.put(
         "/api/auth/pin",
@@ -181,8 +158,6 @@ def test_a_guest_whose_admin_manages_the_sign_in_still_creates_a_pin(client: Tes
 
 
 def test_a_name_that_is_already_an_account_is_refused_by_name(client: TestClient) -> None:
-    """Said plainly rather than fudged. This is not a login screen: an admin can see the list of
-    users on the same page, so pretending the name might be free helps nobody."""
     _admin(client)
     _make_guest(client)
 
@@ -196,8 +171,6 @@ def test_a_name_that_is_already_an_account_is_refused_by_name(client: TestClient
 
 
 def test_a_name_that_differs_only_in_case_is_the_same_account(client: TestClient) -> None:
-    """The column folds case, so Sam and sam are one person. Refusing here is what stops two rows
-    being made that the login could then not tell apart."""
     _admin(client)
     _make_guest(client)
 
@@ -211,7 +184,6 @@ def test_a_name_that_differs_only_in_case_is_the_same_account(client: TestClient
 
 
 def test_a_blank_username_is_refused(client: TestClient) -> None:
-    """Spaces are not a name, and a user whose name cannot be typed cannot be signed in to."""
     _admin(client)
 
     response = client.post(
@@ -226,8 +198,6 @@ def test_a_blank_username_is_refused(client: TestClient) -> None:
 def test_a_guests_first_password_meets_the_same_policy_as_anybody_elses(
     client: TestClient,
 ) -> None:
-    """An admin choosing somebody else's password is exactly the case where a weak one gets
-    chosen: it is not the chooser who has to live with it."""
     _admin(client)
 
     response = client.post(
@@ -239,12 +209,7 @@ def test_a_guests_first_password_meets_the_same_policy_as_anybody_elses(
     assert response.status_code == 422
 
 
-# --- what an admin can do to a guest ------------------------------------------------------------
-
-
 def test_the_account_list_names_everybody_including_the_admin(client: TestClient) -> None:
-    """An admin is listed even though nothing here can act on them. Leaving them out would make
-    this list disagree with the sharing screen, which has to name every user there is."""
     _admin(client)
     _make_guest(client)
 
@@ -273,8 +238,6 @@ def test_disabling_a_guest_stops_them_signing_in(client: TestClient) -> None:
 
 
 def test_disabling_ends_a_session_the_guest_already_had(client: TestClient) -> None:
-    """The dangerous half. Refusing the next sign-in does nothing for somebody who is signed in
-    right now, on a browser that will not ask again for a month."""
     _admin(client)
     guest_id = _make_guest(client)
     admin_csrf = _csrf(client)
@@ -298,15 +261,6 @@ def test_disabling_ends_a_session_the_guest_already_had(client: TestClient) -> N
 def test_a_session_disabling_ended_does_not_come_back_when_the_account_does(
     client: TestClient,
 ) -> None:
-    """The half that the live re-read does not give for free, and the reason the sessions are
-    dropped rather than merely refused.
-
-    Refusing every request while the flag is set would look identical on screen. The difference
-    shows up on the way back: without dropping the rows, turning the user on again silently
-    restores whatever browser was left open and still holding the old cookie, so somebody
-    disabled on Friday and re-enabled on Monday is signed in on a machine nobody thought about.
-    Signing in again gets them back; the abandoned cookie does not.
-    """
     _admin(client)
     guest_id = _make_guest(client)
     admin_csrf = _csrf(client)
@@ -364,8 +318,6 @@ def test_an_admin_resets_a_forgotten_guest_password(client: TestClient) -> None:
 
 
 def test_a_reset_ends_the_sessions_the_old_password_opened(client: TestClient) -> None:
-    """A reset is what an admin does when they think somebody else has the password. A session
-    that password already opened surviving it would make the reset a gesture."""
     _admin(client)
     guest_id = _make_guest(client)
     admin_csrf = _csrf(client)
@@ -409,12 +361,7 @@ def test_deleting_a_guest_removes_the_account(client: TestClient) -> None:
     assert _sign_in(client, "sam", GUEST_PASSWORD) == 401
 
 
-# --- what an admin cannot do --------------------------------------------------------------------
-
-
 def test_an_admin_account_cannot_be_disabled_from_here(client: TestClient) -> None:
-    """The rule that stands in for three. There is one admin, so refusing every admin refuses
-    locking yourself out, deleting yourself, and removing the last way into the instance."""
     _admin(client)
     admin_id = client.get("/api/auth/me").json()["id"]
 
@@ -439,9 +386,6 @@ def test_an_admin_account_cannot_be_deleted_from_here(client: TestClient) -> Non
 
 
 def test_an_admin_password_cannot_be_reset_from_here(client: TestClient) -> None:
-    """Resetting a password without the old one is only safe for a user who holds no wrapped
-    key. An admin holds one, and replacing it blind would throw away their saved site logins,
-    which the console tool does only after saying so in as many words."""
     _admin(client)
     admin_id = client.get("/api/auth/me").json()["id"]
 
@@ -458,8 +402,6 @@ def test_an_admin_password_cannot_be_reset_from_here(client: TestClient) -> None
 def test_an_account_that_does_not_exist_is_missing_rather_than_refused(
     client: TestClient,
 ) -> None:
-    """A 404 and a 403 are different answers on purpose, and there is no oracle in telling them
-    apart here: only an admin can ask, and they can list every user on the instance."""
     _admin(client)
     nowhere = "01HX0000000000000000000404"
     csrf = _csrf(client)
@@ -482,11 +424,6 @@ def test_an_account_that_does_not_exist_is_missing_rather_than_refused(
 
 
 def test_a_guest_cannot_reach_any_of_it(client: TestClient) -> None:
-    """The control is here, not in the screen that does not draw the buttons.
-
-    Every one of these is a request a guest would have to make deliberately, which is the shape
-    the refusal has to hold against.
-    """
     _admin(client)
     guest_id = _make_guest(client)
     _sign_in(client, "sam", GUEST_PASSWORD)
@@ -521,9 +458,6 @@ def test_a_guest_cannot_reach_any_of_it(client: TestClient) -> None:
 def test_me_names_the_run_of_the_server_to_an_admin_only(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The unlock bar's Not now holds across a reload and not across a restart, and the page tells
-    the two apart by `boot`: the same word in one process, a different one in the next. An admin's
-    bar reads it, so only an admin is told, as `/health` tells only an admin."""
     from sift.kernel import lifecycle
 
     _admin(client)

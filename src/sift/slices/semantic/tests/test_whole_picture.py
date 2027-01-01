@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The look again at HEIF photographs described from one tile of them.
-
-A description is timed in milliseconds and the whole-picture copy in seconds, so the cases here
-sit a few SECONDS either side of the copy: a comparison that forgot to bring the copy's time to
-milliseconds reads every description as newer than every copy, and the photo described from a
-tile would never be described again.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +20,6 @@ MODEL = "siglip2-new"
 
 
 async def seed(database: Database, asset_id: str, mime: str) -> None:
-    """One photograph in the library, of this type."""
     await database.execute(
         "INSERT INTO assets (id, identity, media_type, mime, size_bytes, added_at) "
         "VALUES (?, ?, 'image', ?, 1, 1700000000)",
@@ -69,15 +61,12 @@ async def tiles(temp_db: Database, content_store: ContentStore) -> WholePicture:
 
 
 async def copied_at(content: ContentStore, asset_id: str) -> int:
-    """When this photo's whole-picture copy was written, in seconds."""
     return dict(await content.heif_stills())[asset_id] or 0
 
 
 async def test_a_heif_photo_described_before_its_copy_is_described_again_and_one_after_is_not(
     temp_db: Database, content_store: ContentStore, tiles: WholePicture
 ) -> None:
-    """Described before the copy, or with no copy yet: one tile. Described after: the whole
-    picture. A photo that is not HEIF, or not described at all, is never on the list."""
     records = Records(temp_db)
     ids = {name: new_id() for name in ("before", "after", "no-copy", "unread", "jpeg")}
     for name in ("before", "after", "no-copy", "unread"):
@@ -104,12 +93,10 @@ async def test_a_heif_photo_described_before_its_copy_is_described_again_and_one
         (semantic_jobs.SEMANTIC_DESCRIBE, {"asset_id": asset_id}) for asset_id in stale
     ]
     assert context.note is not None and context.note.startswith("2 photos queued")
-    # Taken back, so the describing job's own guard has nothing on record to stop it.
     assert await records.described(ids["before"], MODEL) is None
     assert await records.described(ids["no-copy"], MODEL) is None
     assert await records.described(ids["after"], MODEL) is not None
     assert await records.described(ids["jpeg"], MODEL) is not None
-    # And the pass ends: nothing described from a tile is left for the next start.
     assert await tiles.tile_pass_owed() is False
 
 

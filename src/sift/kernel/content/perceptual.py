@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fingerprints that survive a re-encode, by structure rather than bytes.
-
-The values are stored, so a golden test pins them: a change here silently stops every match."""
 
 from __future__ import annotations
 
@@ -13,29 +10,22 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import numpy as np
 
-#: Which generation of these fingerprints a stored value is; raise it whenever any hash changes,
-#: so old rows are found by a pass instead of a re-decode. One number for all four hashes.
 FINGERPRINT_VERSION = 1
 
-#: Large enough that the corner carries structure, small enough that the transform is trivial.
 HASH_FRAME_SIZE = 32
 
-#: Eight squared, less the brightness term, is the hash's 63 bits.
 HASH_CORNER_SIZE = 8
 
 PHASH_BITS = HASH_CORNER_SIZE * HASH_CORNER_SIZE - 1
 
 _HEX_WIDTH = (PHASH_BITS + 7) // 8 * 2
 
-#: Bits one frame may differ by and still be the same picture: short of unrelated photographs.
 NEAR_FRAME_BITS = 11
 
-#: The same edge as a share of the bits, so it reads alike of one frame and of a video's thirty.
 NEAR_SHARE = NEAR_FRAME_BITS / (_HEX_WIDTH * 4)
 
 
 def _cosine_table(size: int, corner: int) -> tuple[tuple[float, ...], ...]:
-    """The transform's constants, built once: cos((2x+1) * u * pi / 2N)."""
     return tuple(
         tuple(math.cos((2 * x + 1) * u * math.pi / (2 * size)) for x in range(size))
         for u in range(corner)
@@ -46,9 +36,6 @@ _COSINES = _cosine_table(HASH_FRAME_SIZE, HASH_CORNER_SIZE)
 
 
 def phash(frame: bytes, *, size: int = HASH_FRAME_SIZE) -> str:
-    """The fingerprint of one frame of grayscale pixels: the coarse DCT corner, median-split.
-
-    The brightness term is dropped, so frames lit alike do not match for it."""
     expected = size * size
     if len(frame) != expected:
         raise ValueError(f"a {size}x{size} frame is {expected} bytes, and this one is {len(frame)}")
@@ -57,7 +44,6 @@ def phash(frame: bytes, *, size: int = HASH_FRAME_SIZE) -> str:
 
     rows = [frame[offset : offset + size] for offset in range(0, expected, size)]
 
-    # Separable: rows, then columns, a fraction of the direct form's work.
     by_row = [
         [sum(pixel * cosines[x] for x, pixel in enumerate(row)) for cosines in _COSINES]
         for row in rows
@@ -77,14 +63,12 @@ def phash(frame: bytes, *, size: int = HASH_FRAME_SIZE) -> str:
 
 
 def videohash(frame_hashes: Sequence[str]) -> str | None:
-    """A video's fingerprint: its frames' fingerprints joined, so differing bits measure it."""
     if not frame_hashes:
         return None
     return "".join(frame_hashes)
 
 
 def distance(first: str, second: str) -> int | None:
-    """How many bits differ, or None when the lengths differ and the question does not apply."""
     if len(first) != len(second) or not first:
         return None
     try:
@@ -94,7 +78,6 @@ def distance(first: str, second: str) -> int | None:
 
 
 def apart(first: str, second: str) -> float | None:
-    """The share of bits that differ, 0 to 1, so a frame and a video can be ranked alike."""
     bits = distance(first, second)
     if bits is None:
         return None
@@ -108,9 +91,6 @@ def _median(values: list[float]) -> float:
         return ordered[middle]
     return (ordered[middle - 1] + ordered[middle]) / 2
 
-
-# The fingerprint public stash-boxes share, transcribed bit for bit, oddities included: never
-# improve it, as a better answer is a different number. A golden value pins it.
 
 SCENE_COLUMNS = 5
 SCENE_ROWS = 5
@@ -126,12 +106,10 @@ _SCENE_CORNER = 8
 
 
 def scene_duration(seconds: float) -> float:
-    """The running time in hundredths of a second, rounding half away from zero as others do."""
     return math.floor(seconds * 100 + 0.5) / 100
 
 
 def scene_frame_times(seconds: float) -> tuple[float, ...]:
-    """The twenty-five moments the grid is built from, in seconds, neither clamped nor deduped."""
     duration = scene_duration(seconds)
     offset = _SCENE_EDGE * duration
     step = (_SCENE_SPAN * duration) / float(SCENE_FRAMES)
@@ -139,8 +117,7 @@ def scene_frame_times(seconds: float) -> tuple[float, ...]:
 
 
 def _decode_bmp(data: bytes) -> np.ndarray:
-    """One still as ffmpeg's uncompressed 24-bit bitmap, as (h, w, 3) RGB; a JPEG would vary."""
-    # Lazy: numpy is heavy at boot, and a second import under a test plugin makes it refuse.
+    # quirk: numpy is slow to import and refuses a second import in one process
     import numpy as np
 
     offset = struct.unpack_from("<I", data, 10)[0]
@@ -155,14 +132,11 @@ def _decode_bmp(data: bytes) -> np.ndarray:
     rows = flat.reshape(height, stride)[:, : width * 3].reshape(height, width, 3)
     if upside_down:
         rows = rows[::-1]
-    # Blue first in the bitmap, and later steps need a contiguous array.
     picture: np.ndarray = np.ascontiguousarray(rows[:, :, ::-1])
     return picture
 
 
 def _grid(shots: Sequence[bytes]) -> np.ndarray:
-    """The stills laid out 5 across and 5 down, on an opaque canvas."""
-    # Lazy: numpy is heavy at boot, and a second import under a test plugin makes it refuse.
     import numpy as np
 
     pictures = [_decode_bmp(shot) for shot in shots]
@@ -171,7 +145,6 @@ def _grid(shots: Sequence[bytes]) -> np.ndarray:
     for index, picture in enumerate(pictures):
         left = width * (index % SCENE_COLUMNS)
         top = height * (index // SCENE_ROWS)
-        # Clipped like the reference, so a resolution change mid-file does not raise.
         tall = min(picture.shape[0], canvas.shape[0] - top)
         wide = min(picture.shape[1], canvas.shape[1] - left)
         canvas[top : top + tall, left : left + wide, :3] = picture[:tall, :wide]
@@ -180,8 +153,6 @@ def _grid(shots: Sequence[bytes]) -> np.ndarray:
 
 
 def _shrink_weights(count: int, scale: float) -> tuple[np.ndarray, np.ndarray]:
-    """One axis's triangle-filter weights out of 256, truncated as the reference truncates."""
-    # Lazy: numpy is heavy at boot, and a second import under a test plugin makes it refuse.
     import numpy as np
 
     length = 2 * int(max(math.ceil(scale), 1))
@@ -201,8 +172,6 @@ def _shrink_weights(count: int, scale: float) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _shrink_axis(source: np.ndarray, weights: np.ndarray, starts: np.ndarray) -> np.ndarray:
-    """Shrink along the second axis and transpose, as the reference's two passes do."""
-    # Lazy: numpy is heavy at boot, and a second import under a test plugin makes it refuse.
     import numpy as np
 
     taps = weights.shape[1]
@@ -216,13 +185,11 @@ def _shrink_axis(source: np.ndarray, weights: np.ndarray, starts: np.ndarray) ->
 
 
 def _shrink_to_square(canvas: np.ndarray) -> np.ndarray:
-    """The grid reduced to 64x64."""
     height, width = canvas.shape[:2]
     across = _shrink_axis(canvas, *_shrink_weights(_SCENE_SIZE, width / _SCENE_SIZE))
     return _shrink_axis(across, *_shrink_weights(_SCENE_SIZE, height / _SCENE_SIZE))
 
 
-# Written out, as a cosine differing in its last bit between machines changes the fingerprint.
 _DCT64_DIVISORS = (
     1.9993976373924083,
     1.9945809133573804,
@@ -299,7 +266,6 @@ def _transform(
     divisors: tuple[float, ...],
     half_step: Callable[[list[float]], None],
 ) -> None:
-    """One halving step of the transform in place, in the reference's order of additions."""
     size = len(values)
     half = size // 2
     temp = [0.0] * size
@@ -355,7 +321,6 @@ def _transform64(values: list[float]) -> None:
 
 
 def _selected_median(values: Sequence[float]) -> float:
-    """The reference's threshold step for step: a quick-select averaged with its left neighbour."""
     sequence = list(values)
     low, high = 0, len(sequence) - 1
     middle = len(sequence) // 2
@@ -363,7 +328,6 @@ def _selected_median(values: Sequence[float]) -> float:
         return sequence[middle]
 
     while low < high:
-        # Halved separately and then added, which picks the reference's pivot.
         pivot = low // 2 + high // 2
         pivot_value = sequence[pivot]
         store = low
@@ -384,8 +348,6 @@ def _selected_median(values: Sequence[float]) -> float:
 
 
 def _square_hash(square: np.ndarray) -> str:
-    """The fingerprint of the 64x64 square, as sixteen hex characters."""
-    # Lazy: numpy is heavy at boot, and a second import under a test plugin makes it refuse.
     import numpy as np
 
     grey = (
@@ -408,13 +370,11 @@ def _square_hash(square: np.ndarray) -> str:
     bits = 0
     for index, value in enumerate(corner):
         if value > threshold:
-            # The first coefficient is the highest bit, the reverse of `phash`.
             bits |= 1 << (64 - index - 1)
     return f"{bits:016x}"
 
 
 def video_phash(shots: Sequence[bytes]) -> str | None:
-    """A whole video's fingerprint from twenty-five stills, or None if any is missing."""
     if len(shots) != SCENE_FRAMES or not all(shots):
         return None
     return _square_hash(_shrink_to_square(_grid(shots)))

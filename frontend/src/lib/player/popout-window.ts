@@ -1,9 +1,3 @@
-/*
- * The popout as a window of its own in the Sift app, kept above other windows. The page that opened
- * it keeps the run: the window asks it for the next file over a channel both share, and hands its
- * file back, where it had got to, as it closes. A browser has no such window and offers none.
- */
-
 import { api, isMissing } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { bridge, type PopoutHand } from '$lib/bridge';
@@ -20,19 +14,16 @@ import { passBy } from './not-given';
 
 const POPOUT_CHANNEL = 'sift.popout-window';
 
-/** How long the window waits on the page before it takes the page to be gone. */
 export const ASK_MS = 3000;
 
 export type Hand = PopoutHand;
 
-/** Whether there is a file either side, and whether the run moves on at the end of this one. */
 export interface Around {
 	back: boolean;
 	forward: boolean;
 	goesOn: boolean;
 }
 
-/** What the end of a file asks of the run: whether pictures count, and whether it wraps. */
 interface EndRule {
 	pictures: boolean;
 	wraps: boolean;
@@ -48,7 +39,6 @@ type Message =
 
 const ASKS: readonly string[] = ['forward', 'back', 'on', 'around'];
 
-/* Checked, not cast: anything on the channel is read as untrusted. */
 function isMessage(data: unknown): data is Message {
 	if (typeof data !== 'object' || data === null) return false;
 	const m = data as Record<string, unknown>;
@@ -69,20 +59,13 @@ function isMessage(data: unknown): data is Message {
 	return false;
 }
 
-/* --- The page's half ------------------------------------------------------------------------ */
-
-/** The file the window last said it shows; null while there is no window. */
 let shown: string | null = null;
 
-/** Whether this page can put the player in a window of its own. */
 export function offersWindow(): boolean {
 	return bridge.canKeepOnTop();
 }
 
-/** Hand the file to a window kept on top; the panel here closes once the window has it. */
 export async function keepOnTop(hand: Hand): Promise<boolean> {
-	/* Named before the window loads: a window already open hands its old file back as it moves on,
-	   and only the file it now shows is taken back. */
 	const before = shown;
 	shown = hand.asset;
 	const opened = await bridge.openPopout(hand);
@@ -94,7 +77,6 @@ export async function keepOnTop(hand: Hand): Promise<boolean> {
 	return true;
 }
 
-/** Answer the window for as long as this page is up; returns how to stop. */
 export function answerTheWindow(channel?: BroadcastChannel): () => void {
 	if (channel === undefined && (!offersWindow() || typeof BroadcastChannel === 'undefined'))
 		return () => undefined;
@@ -113,7 +95,6 @@ async function heard(line: BroadcastChannel, data: unknown): Promise<void> {
 	} else if (data.kind === 'ask') line.postMessage(await answer(data));
 }
 
-/** The window's file back in the corner, where the window had got to. */
 async function takeBack(asset: string, at: number, paused: boolean): Promise<void> {
 	try {
 		const file = await api.get<components['schemas']['AssetDetail']>(
@@ -124,9 +105,7 @@ async function takeBack(asset: string, at: number, paused: boolean): Promise<voi
 			width: window.innerWidth,
 			height: window.innerHeight
 		});
-	} catch {
-		/* Gone meanwhile: nothing comes back. */
-	}
+	} catch {}
 }
 
 async function answer(asked: Extract<Message, { kind: 'ask' }>): Promise<Message> {
@@ -148,7 +127,6 @@ function aroundOf(id: string, rule: EndRule): Around {
 	};
 }
 
-/** The window closed when the vault now hides its file, as the corner panel veils its own. */
 export async function closeWhatTheVaultHidesInTheWindow(): Promise<void> {
 	const held = shown;
 	if (held === null) return;
@@ -162,9 +140,6 @@ export async function closeWhatTheVaultHidesInTheWindow(): Promise<void> {
 	}
 }
 
-/* --- The window's half ---------------------------------------------------------------------- */
-
-/** The window's line to the page that opened it. */
 export class PageLink {
 	#line: BroadcastChannel;
 	#waiting = new Map<number, (answer: { to: string | null; around: Around }) => void>();
@@ -180,18 +155,14 @@ export class PageLink {
 		};
 	}
 
-	/** Tell the page which file the window shows, so it knows what the vault may hide. */
 	showing(asset: string): void {
 		this.#line.postMessage({ kind: 'where', asset } satisfies Message);
 	}
 
-	/** Hand the file back to the page, where it had got to. */
 	handBack(asset: string, at: number, paused: boolean): void {
 		this.#line.postMessage({ kind: 'back', asset, at, paused } satisfies Message);
 	}
 
-	/** The page's answer, or null when no page answers in time. `gone` is a file the server would
-	 * not give, which the page takes out of the run first. */
 	ask(
 		what: Asked,
 		from: string,

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading the queue: pages, a family's steps, what is still to come, task runs and the live rows."""
 
 from __future__ import annotations
 
@@ -37,15 +36,7 @@ from sift.testing.fixtures import FakeClock
 pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
-# --- reading the queue a page at a time ------------------------------------------------------
-#
-# The one paged read of the queue there is. It lives here rather than in the screen that draws it
-# because the table is the kernel's, and a feature reaching into it directly is how two ideas of
-# what a job is start to exist.
-
-
 async def test_a_page_is_newest_first(job_queue: JobQueue) -> None:
-    """A queue is read to find out what is happening now, and that is at the end."""
     first = await job_queue.enqueue("probe", {"n": 1}, require_handler=False)
     second = await job_queue.enqueue("probe", {"n": 2}, require_handler=False)
     third = await job_queue.enqueue("probe", {"n": 3}, require_handler=False)
@@ -57,14 +48,6 @@ async def test_a_page_is_newest_first(job_queue: JobQueue) -> None:
 
 
 async def test_the_queue_keeps_its_order_when_the_clock_steps_back(temp_db: Database) -> None:
-    """Every order the queue has is by id, so a clock that steps backwards reorders nothing.
-
-    The clock here goes back five seconds before each job, which is what a machine correcting its
-    time does: each job is written after the one before it with a `created_at` before it. Ordered by
-    that column, the list would put the newest last, a family's steps would come backwards and the
-    claim would take the newest job first. The ids are minted under a floor that never goes down,
-    so they hold.
-    """
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -87,7 +70,7 @@ async def test_the_queue_keeps_its_order_when_the_clock_steps_back(temp_db: Data
 async def test_a_page_can_be_filtered(job_queue: JobQueue) -> None:
     queued = await job_queue.enqueue("probe", {}, require_handler=False)
     thumbnail = await job_queue.enqueue("thumbnail", {}, require_handler=False)
-    await job_queue.claim(WORKER)  # the oldest: `queued` is now running
+    await job_queue.claim(WORKER)
 
     assert [job.id for job in (await job_queue.list(job_type="thumbnail")).jobs] == [thumbnail]
     assert [job.id for job in (await job_queue.list(state=JobState.RUNNING)).jobs] == [queued]
@@ -95,7 +78,6 @@ async def test_a_page_can_be_filtered(job_queue: JobQueue) -> None:
 
 
 async def test_a_page_nobody_wants_counted_says_only_the_rows_on_it(job_queue: JobQueue) -> None:
-    """How the one failed row is found when the page drawn lacks it: the rows, and no count."""
     first, second = [
         await job_queue.enqueue("probe", {"n": n}, require_handler=False) for n in range(2)
     ]
@@ -111,11 +93,6 @@ async def test_a_page_nobody_wants_counted_says_only_the_rows_on_it(job_queue: J
 
 
 async def test_an_omitted_filter_matches_everything(job_queue: JobQueue) -> None:
-    """No filter is the ordinary request here, so a missing one is a wildcard on purpose.
-
-    Worth stating out loud because the same shape on a single-object read is a bug: an absent
-    request parameter arrives as None, and there it would match any row rather than none.
-    """
     await job_queue.enqueue("probe", {}, require_handler=False)
     await job_queue.enqueue("thumbnail", {}, require_handler=False)
 
@@ -137,7 +114,6 @@ async def test_a_page_can_be_filtered_to_one_parents_children(job_queue: JobQueu
 async def test_a_parents_page_leaving_out_the_upkeep_counts_only_what_it_lists(
     job_queue: JobQueue,
 ) -> None:
-    """A page the tallies cannot price is counted, and the left-out types come off that count."""
     parent = await job_queue.enqueue("probe", {}, require_handler=False)
     shown = await job_queue.enqueue("thumbnail", {}, parent_id=parent, require_handler=False)
     for _ in range(2):
@@ -161,8 +137,6 @@ async def test_the_total_describes_the_filter_and_not_the_page(job_queue: JobQue
 
 
 async def test_a_page_past_the_end_still_knows_the_total(job_queue: JobQueue) -> None:
-    """The count rides on a row, so an empty page would otherwise claim the queue held nothing,
-    contradicting the pages that led someone to ask for this one."""
     for _ in range(3):
         await job_queue.enqueue("probe", {}, require_handler=False)
 
@@ -179,14 +153,12 @@ async def test_an_empty_queue_is_empty_rather_than_a_mistake(job_queue: JobQueue
 
 
 async def test_a_page_is_capped_however_much_is_asked_for(job_queue: JobQueue) -> None:
-    """The dashboard reads this over a socket every time anything moves, so an unbounded limit is
-    a way to make the server do unbounded work per request."""
     for _ in range(5):
         await job_queue.enqueue("probe", {}, require_handler=False)
 
     page = await job_queue.list(limit=MAX_PAGE_SIZE + 5_000)
 
-    assert len(page.jobs) == 5  # everything there is, and no error
+    assert len(page.jobs) == 5
 
 
 async def test_a_page_that_could_never_hold_anything_is_a_bug(job_queue: JobQueue) -> None:
@@ -198,22 +170,12 @@ async def test_a_page_that_could_never_hold_anything_is_a_bug(job_queue: JobQueu
 
 @pytest.mark.integration
 async def test_asking_whether_work_is_already_happening(job_queue: JobQueue) -> None:
-    """`is_live` is the counterpart to `dedupe`, and it answers a different question.
-
-    Dedupe is asked by somebody who has decided to queue something and does not want two of it, so
-    it deliberately ignores a job already running: that one may have passed the change being
-    reported. This is asked by somebody deciding whether to queue at all, and there a running job is
-    the best possible answer: it is about to record exactly what the caller wants recorded.
-    """
     handler = noop_handler()
 
     assert await job_queue.is_live(handler, {"asset_id": "a"}) is False
 
     queued = await job_queue.enqueue(handler, {"asset_id": "a"})
     assert await job_queue.is_live(handler, {"asset_id": "a"}) is True
-    # A different payload is different work, and identity is the serialised payload rather than a
-    # comparison of dictionaries read back, which would agree until two differed only in key
-    # order.
     assert await job_queue.is_live(handler, {"asset_id": "b"}) is False
 
     await job_queue.claim(WORKER)
@@ -221,7 +183,6 @@ async def test_asking_whether_work_is_already_happening(job_queue: JobQueue) -> 
         "a job under way is still work that is happening"
     )
 
-    # Leaving that one out, only another identical one counts.
     assert await job_queue.is_live(handler, {"asset_id": "a"}, besides=queued) is False
     other = await job_queue.enqueue(handler, {"asset_id": "a"})
     assert await job_queue.is_live(handler, {"asset_id": "a"}, besides=queued) is True
@@ -231,19 +192,10 @@ async def test_asking_whether_work_is_already_happening(job_queue: JobQueue) -> 
     assert await job_queue.is_live(handler, {"asset_id": "a"}) is False
 
 
-# --- how much of a kind of work is still to happen -------------------------------------------
-
-
 @pytest.mark.integration
 async def test_outstanding_counts_only_the_work_that_has_not_happened(
     job_queue: JobQueue,
 ) -> None:
-    """The question a progress bar has to ask, and the reason it exists.
-
-    "There is work left" and "there is work left AND something is doing it" look identical from a
-    count of unfinished FILES: a run stopped halfway leaves exactly as many undone as a run still
-    going. Only the queue can tell them apart.
-    """
     noop_handler("sweep")
 
     for number in range(1, 5):
@@ -251,7 +203,6 @@ async def test_outstanding_counts_only_the_work_that_has_not_happened(
 
     assert await job_queue.outstanding("sweep") == 4
 
-    # Claimed and still going: outstanding, which is the whole distinction this exists to make.
     running = await job_queue.claim(WORKER)
     assert running is not None
     assert await job_queue.outstanding("sweep") == 4
@@ -265,7 +216,6 @@ async def test_outstanding_counts_only_the_work_that_has_not_happened(
     assert waiting is not None
     assert await job_queue.cancel(waiting.id) == [waiting.id]
 
-    # One running and one still queued. Neither has been done.
     assert await job_queue.outstanding("sweep") == 2
 
 
@@ -273,8 +223,6 @@ async def test_outstanding_counts_only_the_work_that_has_not_happened(
 async def test_outstanding_counts_a_blocked_job_as_work_that_will_happen(
     job_queue: JobQueue,
 ) -> None:
-    """A job waiting on something is not a job that has been done. Counting it as finished is how a
-    bar reaches the end while the work is still parked."""
     noop_handler("sweep")
     job_id = await job_queue.enqueue("sweep", {"n": 1})
 
@@ -289,9 +237,6 @@ async def test_outstanding_counts_a_blocked_job_as_work_that_will_happen(
 
 @pytest.mark.integration
 async def test_outstanding_answers_across_several_types_together(job_queue: JobQueue) -> None:
-    """A feature's progress is the whole of its own work, which is more than one kind of job: the
-    pass that queues, and the pieces it queued. Asking per type and adding up would be two round
-    trips and two moments, and the second could disagree with the first."""
     noop_handler("sweep")
     noop_handler("describe")
     noop_handler("somebody_else")
@@ -302,7 +247,6 @@ async def test_outstanding_answers_across_several_types_together(job_queue: JobQ
     await job_queue.enqueue("somebody_else", {"n": 1})
 
     assert await job_queue.outstanding("sweep", "describe") == 3
-    # And another feature's queue is not this feature's progress.
     assert await job_queue.outstanding("sweep") == 1
 
 
@@ -310,8 +254,6 @@ async def test_outstanding_answers_across_several_types_together(job_queue: JobQ
 async def test_asking_about_no_types_at_all_is_nothing_rather_than_everything(
     job_queue: JobQueue,
 ) -> None:
-    """The dangerous default. An empty list read as "no filter" would count the whole machine's
-    queue as this feature's work, and every bar in the app would follow every import."""
     noop_handler("sweep")
     await job_queue.enqueue("sweep", {"n": 1})
 
@@ -328,11 +270,6 @@ async def test_a_type_nothing_has_ever_queued_is_zero(job_queue: JobQueue) -> No
 
 @pytest.mark.integration
 async def test_unfinished_work_is_counted_per_type_in_one_question(job_queue: JobQueue) -> None:
-    """What the machine's budget divides on, and it is read every few seconds.
-
-    One query however many kinds of work exist: asking per type would be a round trip each and a
-    different moment each, so the shares would be divided on a picture that never existed.
-    """
     noop_handler("sweep")
     noop_handler("describe")
 
@@ -345,11 +282,6 @@ async def test_unfinished_work_is_counted_per_type_in_one_question(job_queue: Jo
 
 @pytest.mark.integration
 async def test_work_that_has_happened_stops_being_counted(job_queue: JobQueue) -> None:
-    """A type whose queue has drained is absent rather than zero, and a type still running counts.
-
-    The distinction is the whole of what the budget divides on: a kind of work with nothing left
-    wants none of the machine, and one whose only job is claimed and going wants all it can have.
-    """
     noop_handler("sweep")
     await job_queue.enqueue("sweep", {"n": 1})
     await job_queue.enqueue("sweep", {"n": 2})
@@ -369,8 +301,6 @@ async def test_work_that_has_happened_stops_being_counted(job_queue: JobQueue) -
 
 @pytest.mark.integration
 async def test_a_blocked_job_still_wants_the_machine(job_queue: JobQueue) -> None:
-    """Work waiting on something is work that will happen. Dropping it here would take a feature's
-    share away the moment one of its jobs parked, and it would never get it back."""
     noop_handler("sweep")
     job_id = await job_queue.enqueue("sweep", {"n": 1})
     claimed = await job_queue.claim(WORKER)
@@ -385,13 +315,6 @@ async def test_an_empty_queue_answers_nothing_rather_than_failing(job_queue: Job
     assert await job_queue.unfinished_by_type() == {}
 
 
-# --- a family: a top row and everything it started, however deep ----------------------------------
-#
-# A download is one row that starts a probe that starts seven steps, and Activity folds that into
-# one row. These say what the fold reads: which family a row is in, how its steps are counted, and
-# the one state the folded row shows: above all, that folding can never hide a failure.
-
-
 async def _family_of(queue: JobQueue, job_id: str) -> str | None:
     row = await queue._db.fetch_one("SELECT root_id FROM jobs WHERE id = ?", (job_id,))
     assert row is not None
@@ -401,11 +324,6 @@ async def _family_of(queue: JobQueue, job_id: str) -> str | None:
 
 @pytest.mark.integration
 async def test_every_row_names_the_top_of_its_family_however_deep(job_queue: JobQueue) -> None:
-    """Three levels, which is a download's real shape: the download, its probe, the probe's steps.
-
-    A family read one level down would count a download as one step (its probe), while every
-    thumbnail and Smart Search step under the probe was still to come.
-    """
     kind = noop_handler()
     top = await job_queue.enqueue(kind, {"download_id": "D"})
     probe = await job_queue.enqueue(kind, {"asset_id": "A"}, parent_id=top)
@@ -418,8 +336,6 @@ async def test_every_row_names_the_top_of_its_family_however_deep(job_queue: Job
 
 @pytest.mark.integration
 async def test_a_family_is_counted_by_state_and_the_top_is_not_a_step(job_queue: JobQueue) -> None:
-    """The top is done the moment it has handed its work out, which is exactly why its own state
-    says nothing about its steps: they are counted apart from it."""
     kind = noop_handler()
     top = await job_queue.enqueue(kind, {"download_id": "D"})
     probe = await job_queue.enqueue(kind, {"asset_id": "A"}, parent_id=top)
@@ -436,7 +352,6 @@ async def test_a_family_is_counted_by_state_and_the_top_is_not_a_step(job_queue:
 
 @pytest.mark.integration
 async def test_a_top_that_started_nothing_or_is_not_there_has_no_steps(job_queue: JobQueue) -> None:
-    """Asked of a job that has been cleared, which is ordinary: an answer of nothing, not an error."""
     lone = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
     gone = new_id()
 
@@ -450,8 +365,6 @@ async def test_a_top_that_started_nothing_or_is_not_there_has_no_steps(job_queue
 async def test_a_count_stops_at_the_cap_and_says_so(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A whole-library scan's family is the library several times over; counting it exactly on every
-    refresh is a walk of all of it. The count stops, and says it is a floor."""
     monkeypatch.setattr(queue_pages, "STEP_COUNT_CAP", 2)
     kind = noop_handler()
     top = await job_queue.enqueue(kind, {"root_id": "R"})
@@ -465,7 +378,6 @@ async def test_a_count_stops_at_the_cap_and_says_so(
 
 
 def test_a_failed_step_makes_the_folded_row_failed_once_the_rest_have_ended() -> None:
-    """One file of a folder's thousand is no reason to call the folder's run failed while it goes on."""
     assert folded_state(JobState.DONE, {"failed": 1, "done": 7}) is JobState.FAILED
     assert folded_state(JobState.DONE, {"failed": 1, "running": 1, "done": 6}) is JobState.RUNNING
     assert folded_state(JobState.DONE, {"failed": 1, "queued": 6}) is JobState.QUEUED
@@ -476,7 +388,6 @@ def test_a_failed_step_makes_the_folded_row_failed_once_the_rest_have_ended() ->
 
 
 def test_a_family_reads_canceled_only_when_its_top_was_called_off() -> None:
-    """A finished download with one step somebody canceled is a finished download."""
     assert folded_state(JobState.DONE, {"canceled": 1, "done": 7}) is JobState.DONE
     assert folded_state(JobState.CANCELED, {"canceled": 8}) is JobState.CANCELED
     assert folded_state(JobState.DONE, {"done": 8}) is JobState.DONE
@@ -486,8 +397,6 @@ def test_a_family_reads_canceled_only_when_its_top_was_called_off() -> None:
 async def test_a_family_names_its_file_only_when_its_steps_agree_on_one(
     job_queue: JobQueue,
 ) -> None:
-    """A download's own payload names the download; its steps name the file it made. A scan's
-    steps name hundreds, and naming the first of them would put a wrong name on the row."""
     kind = noop_handler()
     download = await job_queue.enqueue(kind, {"download_id": "D"})
     probe = await job_queue.enqueue(kind, {"asset_id": "A"}, parent_id=download)
@@ -501,7 +410,6 @@ async def test_a_family_names_its_file_only_when_its_steps_agree_on_one(
 
 @pytest.mark.integration
 async def test_a_folded_page_is_a_page_of_families(job_queue: JobQueue) -> None:
-    """Fifty rows of downloads, not the six whose eight steps each fill a flat page."""
     kind = noop_handler()
     tops = [await job_queue.enqueue(kind, {"download_id": str(index)}) for index in range(2)]
     for top in tops:
@@ -520,9 +428,6 @@ async def test_a_folded_page_is_a_page_of_families(job_queue: JobQueue) -> None:
 async def test_a_page_of_families_counts_each_once_under_the_state_its_row_shows(
     job_queue: JobQueue,
 ) -> None:
-    """Every pairing of a top's own state with a step's, the step two levels down: the tally and a
-    state's page read `_FOLDED` in SQL, and each agrees with `folded_state` for every family. Each
-    family is under exactly one state, so the states add up to the families listed."""
     kind = noop_handler()
     expected: dict[str, list[str]] = {}
     for own in JobState:
@@ -554,7 +459,6 @@ async def test_a_page_of_families_counts_each_once_under_the_state_its_row_shows
         assert sorted(job.id for job in page.jobs) == sorted(tops), state
         assert page.total == len(tops), state
         assert page.by_state == every.by_state, "a state's page narrowed its own tally"
-    # A row's own state and a folded one are two questions, and a page of rows has no fold.
     with pytest.raises(ValueError):
         await job_queue.list(folded=JobState.FAILED)
     with pytest.raises(ValueError):
@@ -566,12 +470,6 @@ async def test_a_page_of_families_counts_each_once_under_the_state_its_row_shows
 async def test_work_that_runs_by_itself_is_quiet_only_where_it_heads_its_own_row(
     job_queue: JobQueue,
 ) -> None:
-    """A row of arrival work nobody pressed is left off the list while it waits, runs or is done.
-
-    The other five are the cases that keep it honest: the same work as a step of somebody's run,
-    pressed by somebody, failed, or canceled is listed, and a type not named quiet is untouched.
-    The total and the tally by state say the rows drawn, and naming the type reads them all.
-    """
     quiet = "fingerprint_stash_box"
     done = await job_queue.enqueue(quiet, {}, require_handler=False)
     await _state(job_queue, done, "done")
@@ -596,7 +494,6 @@ async def test_work_that_runs_by_itself_is_quiet_only_where_it_heads_its_own_row
     assert (await job_queue.list(state=JobState.DONE, quiet=[quiet])).total == 2
     assert await job_queue.quiet_by_state([quiet]) == {"done": 1, "queued": 1}
     assert await job_queue.quiet_by_state([]) == {}
-    # Not asked to be quiet, nothing is; and asked for by type, every row of it is read.
     assert (await job_queue.list()).total == 7
     assert (await job_queue.list(job_type=quiet)).total == 6
     assert waiting not in listed and done not in listed
@@ -604,7 +501,6 @@ async def test_work_that_runs_by_itself_is_quiet_only_where_it_heads_its_own_row
 
 @pytest.mark.integration
 async def test_a_page_can_be_kept_to_the_types_named(job_queue: JobQueue) -> None:
-    """The list's "Runs from older versions": only the rows of the types named, and none for an empty list."""
     gone = await job_queue.enqueue("face_asked_only", {}, require_handler=False)
     await job_queue.enqueue("thumbnail", {}, require_handler=False)
 
@@ -638,20 +534,7 @@ async def test_a_page_of_steps_refuses_a_window_that_is_not_one(
         await job_queue.steps(new_id(), limit=limit, offset=offset)
 
 
-# --- what is still to come, per kind ------------------------------------------------------------
-#
-# `WorkAhead` is the denominator every progress bar on the Jobs screen divides by. It is registered
-# from the composition root, so these ask it directly; each of the three properties below is a
-# wrong answer a bar would otherwise draw.
-
-
 async def test_a_counter_that_fails_is_left_out_rather_than_counted_as_nothing() -> None:
-    """The one wrong answer that looks like good news.
-
-    Zero means "nothing left to do". A feature switched off, mid-migration or simply broken would
-    otherwise report the library finished, and a bar reading 100% is the last thing anybody
-    investigates.
-    """
     ahead = WorkAhead()
 
     async def counts() -> int:
@@ -667,8 +550,6 @@ async def test_a_counter_that_fails_is_left_out_rather_than_counted_as_nothing()
 
 
 async def test_an_answer_is_reused_rather_than_recounted_on_every_ask() -> None:
-    """A count costs real time, and asked several times a second during an import it is spent
-    watching a number that moves slowly. The dashboard re-reads whenever the queue moves."""
     asked = 0
 
     async def counts() -> int:
@@ -683,20 +564,14 @@ async def test_an_answer_is_reused_rather_than_recounted_on_every_ask() -> None:
     assert await ahead.waiting() == {"thumbnail": 1}
     assert asked == 1, "the counter was asked again inside its own freshness window"
 
-    # And an answer handed out is a copy: a caller that edits it cannot change what the next one is
-    # told, which a shared dict would allow.
     answer = await ahead.waiting()
     answer["thumbnail"] = 999
     assert await ahead.waiting() == {"thumbnail": 1}
 
 
 async def test_a_stale_answer_is_counted_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The other half of the window, so the reuse above cannot be a counter asked exactly once. The
-    stale answer is handed out as it stands and counted again behind the read, so the new count is
-    what the read after it is told."""
     from sift.kernel.jobs import work_ahead
 
-    # A clock that stands still: a count then costs nothing, and a window of nought is always over.
     monkeypatch.setattr(work_ahead, "monotonic", lambda: 1000.0)
     asked = 0
 
@@ -716,8 +591,6 @@ async def test_a_stale_answer_is_counted_again(monkeypatch: pytest.MonkeyPatch) 
 
 
 async def test_registering_a_kind_twice_replaces_it() -> None:
-    """A composition root may build a feature more than once in a test, and two counters for one
-    kind would be one of them answering at random."""
     ahead = WorkAhead(fresh_for=0.0)
 
     async def first() -> int:
@@ -733,8 +606,6 @@ async def test_registering_a_kind_twice_replaces_it() -> None:
 
 
 async def test_a_counter_that_answers_below_zero_is_read_as_nothing_left() -> None:
-    """A count is an anti-join and cannot be negative, so a negative one is a broken counter rather
-    than a fact. Floored instead of trusted: a negative denominator draws a bar past its end."""
     ahead = WorkAhead(fresh_for=0.0)
 
     async def wrong() -> int:
@@ -746,22 +617,16 @@ async def test_a_counter_that_answers_below_zero_is_read_as_nothing_left() -> No
 
 
 def test_a_run_is_fixed_when_it_begins_so_the_number_cannot_go_backwards() -> None:
-    """A total counted in a moving window whose start moved forward as the oldest jobs finished
-    would let finished work fall out of the far end and the numerator shrink while the machine was
-    working: an "x of total" that keeps resetting."""
     ahead = WorkAhead()
 
     begun = ahead.run_of("thumbnail", left=100, done_already=0, busy=True)
     assert (begun.total, begun.done, begun.left) == (100, 0, 100)
 
-    # Forty land. The size is the size it was, and `done` is derived by subtraction from a number
-    # that only falls, so it cannot go backwards however the queue is counted.
     later = ahead.run_of("thumbnail", left=60, done_already=0, busy=True)
     assert (later.total, later.done, later.left) == (100, 40, 60)
 
 
 def test_a_screen_opened_halfway_through_shows_the_run_rather_than_its_second_half() -> None:
-    """The size is taken once, from what is left plus what the queue says is already done."""
     ahead = WorkAhead()
 
     run = ahead.run_of("thumbnail", left=30, done_already=70, busy=True)
@@ -770,7 +635,6 @@ def test_a_screen_opened_halfway_through_shows_the_run_rather_than_its_second_ha
 
 
 def test_files_arriving_mid_run_lengthen_it_rather_than_over_counting_what_is_done() -> None:
-    """A total below what is left would report more done than there ever was."""
     ahead = WorkAhead()
 
     ahead.run_of("thumbnail", left=100, done_already=0, busy=True)
@@ -780,23 +644,17 @@ def test_files_arriving_mid_run_lengthen_it_rather_than_over_counting_what_is_do
 
 
 def test_a_kind_that_is_not_busy_has_no_run_and_is_measured_fresh_next_time() -> None:
-    """Otherwise the next run is measured against a batch that finished hours ago."""
     ahead = WorkAhead()
     ahead.run_of("thumbnail", left=100, done_already=0, busy=True)
 
     idle = ahead.run_of("thumbnail", left=12, done_already=0, busy=False)
     assert (idle.total, idle.done, idle.left) == (12, 0, 12)
 
-    # And the forgotten size is not remembered by the next run.
     again = ahead.run_of("thumbnail", left=12, done_already=0, busy=True)
     assert again.total == 12
 
 
-# --- three reads on the queue, asked on their own -----------------------------------------------
-
-
 async def test_asking_about_no_families_asks_nothing(job_queue: JobQueue) -> None:
-    """An empty page folds to nothing, without a statement built over an empty list."""
     assert await job_queue.step_counts([]) == {}
     assert await job_queue.family_files([]) == {}
 
@@ -804,22 +662,11 @@ async def test_asking_about_no_families_asks_nothing(job_queue: JobQueue) -> Non
 async def test_a_kind_with_failures_reports_them_beside_what_it_finished(
     temp_db: Database,
 ) -> None:
-    """The third arm of the tally. A kind whose failures were not counted would read as a kind
-    with less work in it than it has."""
-    # One second for both jobs: a run begins at its oldest waiting job's second, and a job made
-    # the second before it belongs to no run (the test below).
     clock = FakeClock()
     job_queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
     kind = noop_handler("probe")
     job_id = await job_queue.enqueue(kind, {"n": 1})
-    # A SECOND JOB, LEFT QUEUED, and it is what makes the run exist at all: `since` is None when
-    # nothing is outstanding, and then every kind's run is empty on purpose: the screen says so
-    # rather than drawing bars for work that finished days ago.
-    #
-    # Under a LATER-SORTING kind, so the tally has a row after the failed one whichever way the
-    # grouping comes back. One kind's `failed` and `queued` would be two rows in an order nothing
-    # promises, and a test that only passes when the failure is not last is a flaky test.
     await job_queue.enqueue(noop_handler("vacuum"), {"n": 2})
     worker = new_id()
     claimed = await job_queue.claim(worker)
@@ -835,8 +682,6 @@ async def test_a_kind_with_failures_reports_them_beside_what_it_finished(
 async def test_a_failure_made_before_the_runs_oldest_waiting_job_is_in_the_tally_and_no_run(
     temp_db: Database,
 ) -> None:
-    """A run is what was asked for since its oldest waiting job, to the second: a job made a
-    second earlier and failed is counted for good, and is no part of this run's bar."""
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -858,19 +703,9 @@ async def test_a_failure_made_before_the_runs_oldest_waiting_job_is_in_the_tally
 async def test_a_cancelled_job_is_counted_in_the_tally_and_in_no_run(
     job_queue: JobQueue,
 ) -> None:
-    """The state the run counters deliberately have no arm for.
-
-    Cancelled is not outstanding, not done and not failed: it is work that was asked for and then
-    unasked, and adding it to any of the three would make a bar report progress that never
-    happened. It still belongs in the raw tally, because "how many rows of this kind are there" is
-    a different question from "how is this run going", and a stop leaves a library-sized heap of
-    them, which is exactly what the Jobs screen is being asked about at that moment.
-    """
     kind = noop_handler("probe")
     stopped = await job_queue.enqueue(kind, {"n": 1})
     await job_queue.cancel(stopped)
-    # Outstanding work under a later-sorting kind, so the run exists and the cancelled row is not
-    # the last one the tally walks.
     await job_queue.enqueue(noop_handler("vacuum"), {"n": 2})
 
     summary = await job_queue.work_summary()
@@ -884,20 +719,12 @@ async def test_a_cancelled_job_is_counted_in_the_tally_and_in_no_run(
 async def test_clearing_cancelled_jobs_when_there_are_none_removes_nothing(
     job_queue: JobQueue,
 ) -> None:
-    """The loop's own exit. It runs up to fifty thousand batches so a request cannot become one
-    that never returns, and the first empty batch is what ends it."""
     assert (await job_queue.clear_canceled()).rows == 0
 
 
 async def test_clearing_stops_at_its_ceiling_rather_than_becoming_a_request_that_never_returns(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The other way out of that loop, and the reason the ceiling is there.
-
-    Fifty thousand batches is far past any real library, so reaching it needs the ceiling lowered
-    rather than a library built: what is being pinned is that the loop ENDS on the count, not the
-    count itself. Left uncovered it would be a guarantee nothing had ever taken.
-    """
     kind = noop_handler()
     for n in range(3):
         job_id = await job_queue.enqueue(kind, {"n": n})
@@ -906,7 +733,6 @@ async def test_clearing_stops_at_its_ceiling_rather_than_becoming_a_request_that
 
     removed = await job_queue.clear_canceled(batch=1)
 
-    # One pass, one row, and it returned rather than going round until the heap was gone.
     assert removed.rows == 1
     assert (await job_queue.clear_canceled()).rows == 2
 
@@ -914,8 +740,6 @@ async def test_clearing_stops_at_its_ceiling_rather_than_becoming_a_request_that
 async def test_the_tally_by_kind_splits_the_same_counts_one_way_further(
     job_queue: JobQueue,
 ) -> None:
-    """What anything summarising "how far through is Sift" divides by. One query over the whole
-    table, because a count of the fifty rows on a screen is a fact about the screen."""
     kind = noop_handler()
     await job_queue.enqueue(kind, {"n": 1})
     await job_queue.enqueue(kind, {"n": 2})
@@ -925,27 +749,11 @@ async def test_the_tally_by_kind_splits_the_same_counts_one_way_further(
     assert tally[kind][JobState.QUEUED.value] == 2
 
 
-# --- the runs of a scheduled task ----------------------------------------------------------
-#
-# The Scheduled tasks screen draws the last few runs of each task, and the job row is the only
-# record that says WHICH task ran: the work ledger keeps one run per FAMILY, and every scheduled
-# task's job is in the same `other` family as every download and transcode. So these guard the
-# two facts that record has to carry: when the work actually began, and whose it was.
-
-
 @pytest.mark.integration
 async def test_a_claim_writes_down_when_the_work_began(temp_db: Database) -> None:
-    """`created_at` is when it was ASKED FOR, and for recurring work that is a cadence early.
-
-    A backup's row is written when the previous backup finishes, so a weekly one is created seven
-    days before it runs. Nothing else on the row moves at the claim (`updated_at` moves again on
-    every progress report), so without this the table cannot say how long any job took.
-    """
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
-    # The type these tests enqueue, registered here rather than borrowed from another test's
-    # registration.
     noop_handler("backup_run")
 
     await queue.enqueue("backup_run")
@@ -959,12 +767,9 @@ async def test_a_claim_writes_down_when_the_work_began(temp_db: Database) -> Non
 
 @pytest.mark.integration
 async def test_one_tasks_runs_are_not_another_tasks(temp_db: Database) -> None:
-    """The whole reason this reads job rows rather than the work ledger's runs."""
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
-    # The type these tests enqueue, registered here rather than borrowed from another test's
-    # registration.
     noop_handler("backup_run")
     noop_handler("quarantine_prune")
 
@@ -989,7 +794,6 @@ async def test_one_tasks_runs_are_not_another_tasks(temp_db: Database) -> None:
 async def test_only_the_newest_few_runs_come_back_and_the_total_says_how_many(
     temp_db: Database,
 ) -> None:
-    """Newest first, capped, with the true count beside it, so "and N more" is not a guess."""
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -1011,12 +815,9 @@ async def test_only_the_newest_few_runs_come_back_and_the_total_says_how_many(
 
 @pytest.mark.integration
 async def test_a_run_still_going_has_no_duration(temp_db: Database) -> None:
-    """Null rather than "nought seconds", which on the screen would read as a run that did nothing."""
     clock = FakeClock()
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
-    # The type these tests enqueue, registered here rather than borrowed from another test's
-    # registration.
     noop_handler("backup_run")
 
     await queue.enqueue("backup_run")
@@ -1033,10 +834,6 @@ async def test_a_run_still_going_has_no_duration(temp_db: Database) -> None:
 
 @pytest.mark.integration
 async def test_a_waiting_row_taken_back_is_not_a_run(job_queue: JobQueue) -> None:
-    """A weekly task switched off withdraws its waiting row; switched on again, the next run must
-    not be placed from the withdrawal, nor Activity show it as the last run. A row that never
-    started is not a run: the runs of a type are what ran, or is running, and nothing that was only
-    waiting."""
     noop_handler("backup_run")
 
     await job_queue.enqueue("backup_run")
@@ -1051,16 +848,10 @@ async def test_a_task_nothing_has_run_is_absent_rather_than_empty(job_queue: Job
     assert await job_queue.task_runs([]) == {}
 
 
-# --- the live rows, counted by the queue rather than read one payload at a time ------------------
-
-
 @pytest.mark.integration
 async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files(
     job_queue: JobQueue,
 ) -> None:
-    """A run's thousands of tasks name a handful of product lists: the queue answers them grouped,
-    and the files they are about as a column, with nothing parsed per row and nothing settled
-    counted. A held row says so; a payload whose file is not a name is left out."""
     for asset, products in (("a-1", ["faces"]), ("a-2", ["faces"]), ("a-3", ["faces", "meaning"])):
         await job_queue.enqueue(
             "identify_file", {"asset_id": asset, "products": products}, require_handler=False
@@ -1107,11 +898,6 @@ async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files
 async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_reads_whole(
     job_queue: JobQueue,
 ) -> None:
-    """Run task over two files is two rows named for the presser, each about a file, and what a
-    pressed row hands out is the press's work too. A pass over the library is topped by a page
-    about no file, and a file arriving names nobody: neither is a press. Every row of the presses
-    since a moment reads back live or finished, so their bar is done of total; a cancelled one
-    and an older press are not in it."""
     older = await job_queue.enqueue(
         "identify_file",
         {"asset_id": "a-0", "products": ["faces"]},
@@ -1119,7 +905,6 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
         requested_by="u1",
     )
     async with job_queue._writing() as connection:
-        # Made ten minutes before the others, as its id would say.
         await connection.execute(
             "UPDATE jobs SET state = 'done', id = ?, root_id = ? WHERE id = ?",
             (floor_at(1_000), floor_at(1_000), older),
@@ -1149,7 +934,6 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
         require_handler=False,
     )
     await job_queue.enqueue("face_scan", {"asset_id": "c-1"}, require_handler=False)
-    # A task's Run now over one library folder: its page names the folder, and its tasks are its.
     narrowed = await job_queue.enqueue(
         "identify",
         {"products": ["faces"], "files": 2, "roots": ["r-1"]},
@@ -1224,14 +1008,11 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
     assert await job_queue.live_tops([]) == []
 
 
-#: The table as it was before version 15, with none of its indexes.
 _BEFORE_THE_WALKS_KINDS = jobs_schema._CREATE_TABLE.replace(",\n  to_read      TEXT", "")
 
 
 @pytest.mark.integration
 async def test_a_queue_from_before_the_type_indexes_gets_them_at_boot(temp_db: Database) -> None:
-    """Version 13: a library at 12 is given the two indexes the live questions read through, and
-    keeps its rows; a new one is made with them."""
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE IF EXISTS jobs")
         await connection.execute(_BEFORE_THE_WALKS_KINDS)  # nosemgrep: sift-no-string-built-sql
@@ -1253,9 +1034,6 @@ async def test_a_queue_from_before_the_type_indexes_gets_them_at_boot(temp_db: D
 
 @pytest.mark.integration
 async def test_a_page_of_one_type_seeks_each_state_and_walks_no_table(job_queue: JobQueue) -> None:
-    """The Tasks page of one kind with no state is a seek of `ix_jobs_by_type` per state, joined
-    newest first; the walk of every row newest first read the whole table for a kind with fewer
-    rows than a page."""
     from sift.kernel.jobs.queue_pages import _list_page
 
     common, rare = noop_handler("common"), noop_handler("rare")
@@ -1278,9 +1056,6 @@ async def test_a_page_of_one_type_seeks_each_state_and_walks_no_table(job_queue:
     assert sum("ix_jobs_by_type" in line for line in plan) == len(JobState), plan
 
 
-# --- what each kind of work has outstanding, for the budget and the Tasks rows -------------------
-
-
 async def test_the_live_rows_of_each_kind_are_counted_by_state_and_finished_ones_are_not(
     job_queue: JobQueue,
 ) -> None:
@@ -1301,8 +1076,6 @@ async def test_the_live_rows_of_each_kind_are_counted_by_state_and_finished_ones
 
 
 async def test_work_due_now_leaves_out_a_run_set_for_later(temp_db: Database) -> None:
-    """The work ledger closes a family's run when nothing of it is due, so a timed task's next
-    run, queued for tomorrow, must not keep today's run open."""
     clock = FakeClock(1_000)
     queue = JobQueue(temp_db, clock=clock.now)
     await temp_db.initialize_schema()
@@ -1320,8 +1093,6 @@ async def test_work_due_now_leaves_out_a_run_set_for_later(temp_db: Database) ->
 async def test_a_page_leaving_out_the_upkeep_leaves_it_out_of_the_total_too(
     job_queue: JobQueue,
 ) -> None:
-    """Activity does not list the background upkeep, and a total that still counted it would
-    promise rows the list never draws."""
     probe = noop_handler()
     prune = noop_handler("prune")
     shown = await job_queue.enqueue(probe, {"n": 1})
@@ -1333,7 +1104,6 @@ async def test_a_page_leaving_out_the_upkeep_leaves_it_out_of_the_total_too(
     assert [job.id for job in page.jobs] == [shown]
     assert page.total == 1
     assert (await job_queue.list()).total == 3
-    # A page among named types reads the tallies of the named types it keeps: the same answer.
     among = await job_queue.list(leaving_out=[prune], among=[probe, prune])
     assert [job.id for job in among.jobs] == [shown] and among.total == 1
 
@@ -1341,8 +1111,6 @@ async def test_a_page_leaving_out_the_upkeep_leaves_it_out_of_the_total_too(
 async def test_a_page_among_named_types_takes_its_total_from_the_tallies(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Tasks page asks for the failed and finished runs of each pass on every refresh; their
-    totals come from the tallies kept by type and state, never a count of the queue's history."""
     probe, scan = noop_handler(), noop_handler("scan")
     for n in range(3):
         await job_queue.enqueue(probe, {"n": n})
@@ -1371,7 +1139,6 @@ async def test_the_top_of_a_job_that_is_gone_is_nothing(job_queue: JobQueue) -> 
 def test_a_kind_of_work_that_says_its_own_time_left_is_asked_and_one_that_does_not_is_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Work that is not priced (a swap waits on another person) says where it stands itself."""
     monkeypatch.setattr(families, "_OWN_ESTIMATES", {})
     families.estimate_itself("swapping", lambda: families.OwnEstimate(seconds=90))
 
@@ -1389,9 +1156,6 @@ def test_the_products_a_grouped_row_names_are_read_and_anything_else_names_none(
     assert queue_rows._products_named(stored) == named
 
 
-# --- what the walks still have to read --------------------------------------------------------
-
-
 async def _walk(
     queue: JobQueue, payload: dict[str, object], *, units: int, to_read: str | None
 ) -> str:
@@ -1406,8 +1170,6 @@ async def _walk(
 async def test_what_a_walk_has_left_is_the_later_of_its_progress_and_its_hand_out(
     job_queue: JobQueue,
 ) -> None:
-    """Each is written on its own beat and both only fall: the older one counted files already handed
-    out a second time, beside the library's own count of them."""
     handed_out = await _walk(job_queue, {"root_id": "r-1"}, units=500, to_read='{"image": 200}')
     read = await _walk(job_queue, {"root_id": "r-2"}, units=500, to_read='{"video": 500}')
     async with job_queue._db.write() as connection:
@@ -1422,8 +1184,6 @@ async def test_what_a_walk_has_left_is_the_later_of_its_progress_and_its_hand_ou
 
 
 async def test_two_walks_of_one_folder_have_the_same_files_to_read(job_queue: JobQueue) -> None:
-    """A pressed scan of a library folder and the one its watch started for the part that changed both
-    count the new files, which stood in the total twice."""
     await _walk(job_queue, {"root_id": "r-1"}, units=500, to_read='{"image": 500, "bytes": 5000}')
     part: dict[str, object] = {"root_id": "r-1", "folder_id": "f-1"}
     await _walk(job_queue, part, units=474, to_read='{"image": 474, "bytes": 4740}')
@@ -1478,7 +1238,6 @@ async def test_a_walk_put_back_with_words_is_not_a_folder_about_to_be_counted(
 async def test_a_walk_quiet_hours_hold_back_is_not_a_folder_about_to_be_counted(
     job_queue: JobQueue,
 ) -> None:
-    """Held until they open, and its count with it: another pass's time is not kept waiting."""
     from sift.kernel.jobs.switchboard import QuietHold
 
     hold = [QuietHold(open=False, types=frozenset({"walk"}))]
@@ -1502,7 +1261,6 @@ async def test_a_walk_quiet_hours_hold_back_is_not_a_folder_about_to_be_counted(
 async def test_a_walk_nobody_timed_counts_while_closed_hours_hold_other_work(
     job_queue: JobQueue,
 ) -> None:
-    """Closed hours that hold other kinds of work say nothing of a walk nobody timed."""
     from sift.kernel.jobs.switchboard import QuietHold
 
     async def quiet() -> QuietHold:
@@ -1518,7 +1276,6 @@ async def test_a_walk_nobody_timed_counts_while_closed_hours_hold_other_work(
 async def test_each_uncounted_walk_counts_once_and_one_quiet_hours_do_not_hold_is_among_them(
     job_queue: JobQueue,
 ) -> None:
-    """Closed hours that hold other kinds of work say nothing of a walk nobody timed."""
     from sift.kernel.jobs.switchboard import QuietHold
 
     async def quiet() -> QuietHold:
@@ -1558,7 +1315,6 @@ async def test_the_bytes_a_walk_kept_are_its_files_left_and_one_kept_none_adds_n
     assert (unread.bytes, unread.sized) == (4000.0, 40.0)
     assert await job_queue.set_to_read(sized, {"video": 10, "image": 30}, nbytes=-5)
     assert (await job_queue.files_to_read(["walk"])).bytes == 0.0
-    # Half read: half its bytes and half its files are left.
     assert await job_queue.set_to_read(sized, {"video": 10, "image": 30}, nbytes=4000)
     async with job_queue._db.write() as connection:
         await connection.execute(
@@ -1618,8 +1374,6 @@ async def test_a_queue_from_before_the_walks_kinds_gets_the_column_and_keeps_its
 async def test_a_quiet_top_with_a_failed_step_stays_listed_with_its_failure(
     job_queue: JobQueue,
 ) -> None:
-    """Folding never hides a failure: a family Sift started by itself is left off the list until
-    a step of it fails, and its newest failure names the step's type, words and file."""
     quiet = "scan_count"
     top = await job_queue.enqueue(quiet, {}, require_handler=False)
     await _state(job_queue, top, "done")
@@ -1644,9 +1398,6 @@ async def test_a_quiet_top_with_a_failed_step_stays_listed_with_its_failure(
 async def test_a_read_of_a_long_queue_is_kept_by_its_cost_and_a_cheap_one_never(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Tasks screen polls reads of every live row; at a long queue each costs a second, so it
-    is kept for ten times its cost and shared by callers asking together, while a cheap read is
-    read every time and stays exact."""
     kept_from = 0.1
     monkeypatch.setattr(queue_core, "KEPT_FROM_SECONDS", kept_from)
     reads: list[int] = []
@@ -1670,8 +1421,6 @@ async def test_a_read_of_a_long_queue_is_kept_by_its_cost_and_a_cheap_one_never(
 async def test_the_rows_put_off_are_read_with_their_words_and_their_folder(
     job_queue: JobQueue,
 ) -> None:
-    """A walk whose folder does not answer is put back for a while with that sentence; a run
-    somebody set for later has no words; a row due now is not put off."""
     walked = await job_queue.enqueue("scan", {"root_id": "R1"}, require_handler=False)
     await job_queue.enqueue("scan", {"root_id": "R2"}, require_handler=False)
     claimed = await job_queue.claim(WORKER)
@@ -1730,8 +1479,6 @@ async def test_the_rows_a_worker_has_are_counted_apart_from_the_ones_waiting(
 async def test_a_press_s_videos_are_one_line_with_their_lengths(
     job_queue: JobQueue, temp_db: Database
 ) -> None:
-    """Three videos of two lengths and a picture pressed: two lines, the videos' with how many of
-    each length, so their time is read from the frames they have."""
     for n, (kind, long) in enumerate(
         (("video", 4000), ("video", 4000), ("video", 12000), ("image", None))
     ):
@@ -1761,8 +1508,6 @@ def test_rows_that_name_the_same_products_are_parked_where_they_are_blocked() ->
 async def test_a_stopped_task_is_told_with_its_payload_and_not_before_its_cancel_moment(
     job_queue: JobQueue,
 ) -> None:
-    """A file's failed or canceled task is found by it: a cancel only from its own moment on, so an
-    older cancel already told of does not answer again."""
     failed = await job_queue.enqueue("make_a_thing", {"asset_id": "a-1"}, require_handler=False)
     canceled = await job_queue.enqueue("make_a_thing", {"asset_id": "a-2"}, require_handler=False)
     await job_queue._db.execute(
@@ -1778,7 +1523,6 @@ async def test_a_stopped_task_is_told_with_its_payload_and_not_before_its_cancel
         ("make_a_thing", "a-2"),
     }
 
-    # The cancel's own moment is already past: only the failure is told again.
     later = await job_queue.stopped_for(["make_a_thing"], ["a-1", "a-2"], canceled_after=200)
     assert {row["payload"]["asset_id"] for row in later} == {"a-1"}
     assert await job_queue.stopped_for([], ["a-1"], canceled_after=0) == []

@@ -11,19 +11,14 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: a label, its control and its help text, laid out. bits-ui's Label is a passthrough to the
-	   site <label>, which already ties itself to the control it names. */
+	/* WHY NOT BITS-UI: a label, its control and its help text, laid out. */
 	import type { Snippet } from 'svelte';
 
 	interface Props {
 		label: string;
-		/** What a person needs to fill this in, always visible under the control. */
 		help?: string;
-		/** What to do about it, set on blur or submit, never per keystroke. */
 		error?: string;
-		/** Take the label off the screen but not out of the accessible tree. */
 		hideLabel?: boolean;
-		/** The input, select, textarea or switch. It is handed the wiring it has to carry. */
 		control: Snippet<[{ id: string; describedBy: string | undefined; invalid: boolean }]>;
 	}
 
@@ -34,7 +29,6 @@
 	const helpId = `${id}-help`;
 	const errorId = `${id}-error`;
 
-	// Both the error and the help, when both are there.
 	const describedBy = $derived(
 		[help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined
 	);
@@ -51,7 +45,6 @@
 		<p class="help" id={helpId}>{help}</p>
 	{/if}
 
-	<!-- Announced when it appears, because the person who needs it may have already moved on. -->
 	{#if error}
 		<p class="error" id={errorId} role="alert">{error}</p>
 	{/if}
@@ -64,7 +57,6 @@
 		gap: var(--space-2);
 	}
 
-	/* A switch sits at its label's right end, by :has, so no pane must remember it. */
 	.field:has(.control :global(.switch)) {
 		display: grid;
 		grid-template-columns: 1fr auto;
@@ -73,7 +65,6 @@
 		row-gap: var(--space-1);
 	}
 
-	/* The help runs full width under both. */
 	.field:has(.control :global(.switch)) .label {
 		grid-column: 1;
 	}
@@ -110,8 +101,6 @@
 		color: var(--sift-bad-text);
 	}
 
-	/* Width only: a control in a field fills the column (the look is app.css's); the app's select
-	   is as wide as its widest answer. Global, as the control is the caller's snippet. */
 	.control :global(input:not([type='checkbox'], [type='radio'])),
 	.control :global(select),
 	.control :global(textarea) {

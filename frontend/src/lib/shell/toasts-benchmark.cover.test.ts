@@ -1,5 +1,3 @@
-/* A run said by its toasts: the one still going makes way for its end, a bell during a read is not
- * lost, and the folder a run holds back. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
 	BenchmarkToasts,

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The naming words, as the kernel keeps them for every feature that names files.
-
-What a download makes of them is tested in the download slice; this is the part both features
-lean on: the number a taken name gets, and a template carried in a form no check reads as a path.
-"""
 
 from __future__ import annotations
 

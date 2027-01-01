@@ -2,11 +2,6 @@
 	import { untrack } from 'svelte';
 	import { Button, Problem, SectionHeading } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
-	/*
-	 * Who can see this, and the two ways of changing it, for any kind of thing or selection. Not
-	 * shared is no row; Shared hands it over; Restricted promises never. Nothing is written until
-	 * Apply, and the server decides everything.
-	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import UserManagementLink from '$lib/components/UserManagementLink.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -68,23 +63,18 @@
 	interface Props {
 		open?: boolean;
 		targets: ShareTarget[];
-		/** Only on an Apply that wrote something; cancelling keeps the caller's selection. */
 		onapplied?: () => void;
 	}
 
 	let { open = $bindable(false), targets, onapplied }: Props = $props();
 
-	/* Opened from a settings pane too, and its headings name no setting. */
 	noPlace();
 
 	let users = $state<ShareableUser[]>([]);
 	let recorded = $state<Grant[][]>([]);
-	/* Every grant that REACHES the thing, asked only for one thing. */
 	let sources = $state<GrantSource[]>([]);
-	/* What is CONCEALING it; empty means nothing, or a shut vault that names nothing. */
 	let concealing = $state<VaultSource[]>([]);
 	let staged = $state<Record<string, Standing>>({});
-	/* The groups of guests, what each holds on each thing, and the choices not yet applied. */
 	let groups = $state<GuestGroup[]>([]);
 	let groupRecorded = $state<GroupGrant[][]>([]);
 	let groupStaged = $state<Record<string, Standing>>({});
@@ -97,16 +87,12 @@
 	let unhiding = $state<string | null>(null);
 	let within = $state(0);
 
-	/* Guests only: an admin is past every rule, and the server refuses such a grant. */
 	const guests = $derived(users.filter((user) => user.role === 'guest'));
 	const subject = $derived(subjectOf(targets));
-	/* What the panel is open on, by value: a page's read again of the same things clears no choice. */
 	const about = $derived(JSON.stringify(targets.map(({ type, id }) => [type, id])));
 	const changes = $derived(Object.keys(staged).length + Object.keys(groupStaged).length);
-	/* What was made to each guest themselves: the two buttons on a guest's row set only that. */
 	const direct = $derived(recorded.map((grants) => grants.filter(isDirect)));
 
-	/* Two lists are told apart by a heading each; guests alone need none. */
 	const sectioned = $derived(groups.length > 0 || groupsFailed);
 
 	const SAID: Record<Reading, string> = {
@@ -126,7 +112,6 @@
 			loading = true;
 			failed = false;
 			staged = {};
-			// Cleared on the way in, or the hidden block would describe the last thing.
 			concealing = [];
 			try {
 				const [everybody, current, from, hiddenBy] = await Promise.all([
@@ -135,7 +120,6 @@
 					opened.length === 1 ? fetchSources(opened[0]) : Promise.resolve([]),
 					opened.length === 1 ? fetchVaultSources(opened[0]) : Promise.resolve([])
 				]);
-				// Opened on something else since: these are the last thing's.
 				if (about !== asked) return;
 				users = everybody;
 				recorded = current;
@@ -149,7 +133,6 @@
 		})();
 	});
 
-	/* The groups, read apart so they cannot fail the panel; a failure is said in their place. */
 	async function readGroups(opened: ShareTarget[]) {
 		const asked = about;
 		try {
@@ -172,7 +155,6 @@
 		void readGroups(untrack(() => targets));
 	});
 
-	/* The bell this panel rang itself, which it has already drawn. */
 	let rang = -1;
 	whenChanged(libraryChanges, () => {
 		const opened = targets;
@@ -195,12 +177,9 @@
 				if (!same(sources, from)) sources = from;
 				if (!same(concealing, hiddenBy)) concealing = hiddenBy;
 			})
-			.catch(() => {
-				// The panel as drawn stays.
-			});
+			.catch(() => {});
 	});
 
-	/* A guest's sign-in turned on or off rings the settings bell alone. */
 	whenChanged(settingChanges, () => {
 		const asked = about;
 		if (!open) return;
@@ -208,15 +187,9 @@
 			.then((everybody) => {
 				if (about === asked) users = everybody;
 			})
-			.catch(() => {
-				// The panel as drawn stays.
-			});
+			.catch(() => {});
 	});
 
-	/*
-	 * The Sites within ONE site (`sites_within`, the tab's own number); its own effect, so it
-	 * cannot fail the panel.
-	 */
 	$effect(() => {
 		const only = targets.length === 1 && targets[0].type === 'site' ? targets[0].id : null;
 		if (!open || !only) {
@@ -232,12 +205,10 @@
 		};
 	});
 
-	/** What is recorded ON the thing, which is what the two buttons change. */
 	function localReading(user: ShareableUser): Reading {
 		return staged[user.id] ?? readingOf(direct, user.id);
 	}
 
-	/** What a group holds on the thing, the staged choice first. */
 	function groupReading(group: GuestGroup): Reading {
 		return groupStaged[group.id] ?? groupReadingOf(groupRecorded, group.id);
 	}
@@ -247,7 +218,6 @@
 	}
 
 	function setGroup(group: GuestGroup, desired: Standing) {
-		// Nothing is chosen while the last choices are being written.
 		if (saving) return;
 		const next = { ...groupStaged };
 		if (desired === groupReadingOf(groupRecorded, group.id)) delete next[group.id];
@@ -255,17 +225,12 @@
 		groupStaged = next;
 	}
 
-	/** The groups that give this guest the thing, with what each gives, as recorded. */
 	function through(user: ShareableUser): { group_id: string; name: string; effect: Effect }[] {
 		return (recorded[0] ?? [])
 			.filter((grant) => grant.subject_user_id === user.id)
 			.flatMap((grant) => throughOf(grant).map((one) => ({ ...one, effect: grant.effect })));
 	}
 
-	/**
-	 * The groups a guest still sees the thing through once the share made to them is taken off:
-	 * that press alone would change nothing they see.
-	 */
 	function stillThrough(user: ShareableUser): { group_id: string; name: string }[] {
 		if (staged[user.id] !== 'private' || readingOf(direct, user.id) !== 'shared') return [];
 		return through(user).filter(
@@ -277,11 +242,9 @@
 		groupStaged = { ...groupStaged, [groupId]: 'private' };
 	}
 
-	/** The word beside the name: the outcome, counting everything above; the staged choice wins. */
 	function reading(user: ShareableUser): Reading {
 		const chosen = staged[user.id];
 		if (chosen === 'shared' || chosen === 'restricted') return chosen;
-		/* Taking the local decision off leaves whatever reaches it from elsewhere. */
 		if (chosen === 'private') return elsewhere(user);
 		const decisive = sources.find((source) => source.subject_user_id === user.id && source.decides);
 		if (decisive) return decisive.effect === 'restrict' ? 'restricted' : 'shared';
@@ -294,10 +257,8 @@
 		return null;
 	}
 
-	/** The resolver's ladder less its first rung, as a preview. */
 	function elsewhere(user: ShareableUser): Reading {
 		const reaching = sources.filter((source) => source.subject_user_id === user.id && !source.here);
-		/* A group's choice not yet applied counts as it will stand. */
 		const given = through(user).flatMap((one) => {
 			const chosen = groupStaged[one.group_id];
 			if (chosen === undefined) return [{ effect: one.effect }];
@@ -309,7 +270,6 @@
 		return 'private';
 	}
 
-	/** Restricts first; every grant that reaches the file is listed. */
 	function reasons(user: ShareableUser): SharingReason[] {
 		const kind = targets[0]?.type ?? 'item';
 		const chosen = staged[user.id];
@@ -318,67 +278,55 @@
 			(recorded[0] ?? []).find(
 				(grant) => grant.subject_user_id === user.id && grant.effect === source.effect
 			);
-		return (
-			sources
-				.filter((source) => source.subject_user_id === user.id)
-				/* A staged decision replaces the line describing the current one. */
-				.filter((source) => !(chosen !== undefined && source.here))
-				/* A grant on the thing itself that only a group gives is said by its group below. */
-				.filter((source) => !(source.here && held(source) && !isDirect(held(source) as Grant)))
-				// In force first, then narrowest-first: the resolver's order.
-				.sort((a, b) => Number(b.decides) - Number(a.decides) || breadthOf(a) - breadthOf(b))
-				.map((source) => {
-					const decides = chosen === undefined ? source.decides : source.effect === decisive;
-					const words = sourceLabel(source, kind);
-					return {
-						effect: source.effect,
-						verb: source.effect === 'restrict' ? 'Restricted' : 'Shared',
-						lead: words.lead,
-						name: words.name,
-						...opens(words, source),
-						here: source.here,
-						decides,
-						why: decides ? '' : beatenBy(source)
-					};
-				})
-				.concat(
-					through(user).map((one) => ({
-						effect: one.effect,
-						verb: one.effect === 'restrict' ? 'Restricted' : 'Shared',
-						lead: `through ${one.name}`,
-						name: null,
-						type: kind,
-						id: null,
-						here: false,
-						decides: one.effect === decisive,
-						why:
-							one.effect === decisive
-								? ''
-								: 'This has no effect, because Restricted always overrides Shared'
-					}))
-				)
-		);
+		return sources
+			.filter((source) => source.subject_user_id === user.id)
+			.filter((source) => !(chosen !== undefined && source.here))
+			.filter((source) => !(source.here && held(source) && !isDirect(held(source) as Grant)))
+			.sort((a, b) => Number(b.decides) - Number(a.decides) || breadthOf(a) - breadthOf(b))
+			.map((source) => {
+				const decides = chosen === undefined ? source.decides : source.effect === decisive;
+				const words = sourceLabel(source, kind);
+				return {
+					effect: source.effect,
+					verb: source.effect === 'restrict' ? 'Restricted' : 'Shared',
+					lead: words.lead,
+					name: words.name,
+					...opens(words, source),
+					here: source.here,
+					decides,
+					why: decides ? '' : beatenBy(source)
+				};
+			})
+			.concat(
+				through(user).map((one) => ({
+					effect: one.effect,
+					verb: one.effect === 'restrict' ? 'Restricted' : 'Shared',
+					lead: `through ${one.name}`,
+					name: null,
+					type: kind,
+					id: null,
+					here: false,
+					decides: one.effect === decisive,
+					why:
+						one.effect === decisive
+							? ''
+							: 'This has no effect, because Restricted always overrides Shared'
+				}))
+			);
 	}
 
-	/**
-	 * Three states on two buttons: pressing the lit one turns it off; both together is never
-	 * offered.
-	 */
 	function choose(user: ShareableUser, word: Standing) {
-		// Against what is recorded HERE, not the resolved answer.
 		setGuest(user, localReading(user) === word ? 'private' : word);
 	}
 
 	function setGuest(user: ShareableUser, desired: Standing) {
 		const stored = readingOf(direct, user.id);
-		// Choosing back what is recorded is not a change.
 		const next = { ...staged };
 		if (desired === stored) delete next[user.id];
 		else next[user.id] = desired;
 		staged = next;
 	}
 
-	/** Out of the vault from the line naming it, immediately: it is not a grant to stage. */
 	async function takeOut(source: VaultSource) {
 		unhiding = source.source_id;
 		try {
@@ -424,7 +372,6 @@
 						: await putAll(targets, subjectUserId, desired, direct);
 				task = handed || task;
 			}
-			// Tiles' badges and who sees what both move.
 			libraryChanges.changed();
 			const who = {
 				groups: groups.filter((one) => one.id in groupStaged),
@@ -434,7 +381,6 @@
 			staged = {};
 			groupStaged = {};
 			open = false;
-			// Said out loud: nothing on this screen moves.
 			toasts.show(said, { tone: 'success' });
 			onapplied?.();
 		} catch (error) {
@@ -448,7 +394,6 @@
 	}
 </script>
 
-<!-- A link where the thing has a page (`sourceHref`), closing the panel on the way. -->
 {#snippet named(type: ShareableType, id: string | null, label: string)}
 	{@const href = sourceHref(type, id)}
 	{#if href}
@@ -463,14 +408,9 @@
 {/snippet}
 
 {#snippet whys(word: Reading, given: SharingReason[])}
-	<!-- POSITION in the key: neither words nor names are unique. -->
 	{#each given as reason, at (`${at}:${reason.verb}${reason.lead}${reason.name ?? ''}`)}
 		{#if reason.decides}
 			<span class="reason">
-				<!--
-				Weight on the verb and the name, never a whole red line. The
-				verb the line above already says is not said again.
-				-->
 				{#if reason.verb.toLowerCase() !== word}
 					<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
 				{/if}
@@ -499,8 +439,6 @@
 			This guest can't see anything because their sign-in is off. Turn it on in {@render management()}.
 		</p>
 	{/if}
-	<!-- Taking off their own share while a group still gives it changes nothing
-	     they see: said under the row, with the press that does. -->
 	{#each stillThrough(user) as one (one.group_id)}
 		<p class="still">
 			<span>
@@ -517,7 +455,6 @@
 	{/each}
 {/snippet}
 
-<!-- The groups and the guests, each a name, its standing in words, and Share and Restrict. -->
 {#snippet rows()}
 	{#if sectioned}
 		<SectionHeading level={3}>Groups</SectionHeading>
@@ -571,10 +508,8 @@
 				{@const restricted = local === 'restricted'}
 				{@const reachedShare = !shared && word === 'shared'}
 				{@const reachedRestrict = !restricted && word === 'restricted'}
-				<!-- Recorded here and BEATEN by something that outranks it. -->
 				{@const beatenShare = shared && word !== 'shared'}
 				{@const beatenRestrict = restricted && word !== 'restricted'}
-				<!-- The word is the OUTCOME; the buttons are what is set HERE. -->
 				<li class="row">
 					<span class="who">
 						<span class="name">{user.username}</span>
@@ -616,7 +551,6 @@
 
 {#snippet answers()}
 	<div class="buttons">
-		<!-- ONE BUTTON when there is nothing to decide. -->
 		{#if nothingToDecide}
 			<Button tone="primary" onclick={cancel}>Close</Button>
 		{:else}
@@ -642,10 +576,6 @@
 	scrolls={phoneWidth.yes}
 	footer={phoneWidth.yes ? answers : undefined}
 >
-	<!--
-	What is hiding this from YOU, above the rows because it outranks them; solid where it is on this
-	very thing.
-	-->
 	{#if concealing.length > 0}
 		<ul class="hidden-by">
 			{#each concealing as source, at (`${at}:${source.source_type}:${source.source_id ?? ''}`)}
@@ -661,7 +591,6 @@
 						{/if}
 					</span>
 					{#if canUnhide(source)}
-						<!-- On each line: unhiding the folder is not unhiding the file. -->
 						<Button
 							icon="visibility"
 							disabled={momentary(unhiding !== null)}
@@ -676,7 +605,6 @@
 		</ul>
 	{/if}
 
-	<!-- What else a Site's decision covers: the Sites within it. -->
 	{#if includesSitesWithin(within)}
 		<p class="reaches">
 			<Icon name="hub" size={16} />
@@ -692,14 +620,11 @@
 			message="Sift couldn't load your guests. Close this panel and open it again."
 		/>
 	{:else if guests.length === 0 && groups.length === 0}
-		<!-- No guests is the ordinary state: said as a fact. -->
 		<p class="note">
 			You don't have any guests yet. Add one in
 			{@render management()}to share with them.
 		</p>
 	{:else}
-		<!-- ONE list for every width, so a phone's presses are a wide window's. A phone's sheet is
-		     the one thing that scrolls there, so the list is not a scroller of its own. -->
 		{#if phoneWidth.yes}
 			{@render rows()}
 		{:else}
@@ -708,7 +633,6 @@
 			</div>
 		{/if}
 
-		<!-- The same rows at every width; a phone folds the long explanation under them. -->
 		<SharingHelp folded={phoneWidth.yes} {subject} several={targets.length > 1} />
 	{/if}
 
@@ -717,12 +641,9 @@
 
 <style>
 	:global(.share-sheet) {
-		/* The width only; `.sheet` clamps it (app.css). */
 		--sheet-inline: 460px;
 	}
 
-	/* The room under the list is outside the box that scrolls, so its last row in view stops short
-	   of the note as the end of the list does. */
 	.rows-box {
 		margin-block-end: var(--space-4);
 	}
@@ -731,13 +652,10 @@
 		margin-block-end: 0;
 	}
 
-	/* The bar floats over the content: room for it, as every sheet's scrolling body has
-	   (`.sheet-scroll-view` in app.css). */
 	.rows-box :global([data-scroll-area-viewport]) {
 		padding-inline-end: var(--space-3);
 	}
 
-	/* The cap on the box that SCROLLS, anchored to `.rows-box`; on the `<ul>` it would spill. */
 	.rows-box :global(.scroll-root) {
 		max-block-size: 40vh;
 	}
@@ -756,13 +674,10 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		/* The names start where their heading does. */
 		padding-block: var(--space-2);
 		flex-wrap: wrap;
 	}
 
-	/* Every row gives its words the same room, so the presses sit at the right of each or under
-	   each, never one row one way and the next the other. */
 	.who {
 		display: flex;
 		flex-direction: column;
@@ -784,15 +699,11 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Beaten: no green "Shared" on a line doing nothing. */
-	/* How many guests a group holds, quieter than the name. */
 	.kind {
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
 	}
 
-	/* A share that stays through a group, under the reasons: the sentence, then its press. */
-	/* Under the row, its whole width: the sentence, then the press that ends it. */
 	.still {
 		flex: 1 0 100%;
 		display: flex;
@@ -804,7 +715,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* Under the row too, the sentence alone. */
 	.signin-off {
 		flex: 1 0 100%;
 		margin: 0;
@@ -812,7 +722,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* The link's reach on a phone, which the end of the list would cut. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.signin-off {
 			padding-block-end: var(--space-2);
@@ -825,7 +734,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* What is hiding this, a fact rather than a control, above the users. */
 	.hidden-by {
 		display: flex;
 		flex-direction: column;
@@ -855,7 +763,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* The thing pointed at carries the weight, not the verb, which never varies. */
 	.named {
 		font-weight: 600;
 		color: var(--sift-ink);
@@ -877,7 +784,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* A quiet way out, pushed over by the sentence growing. */
 	.said {
 		display: inline-flex;
 		align-items: baseline;
@@ -917,12 +823,10 @@
 		flex: none;
 	}
 
-	/* One width for both, so the row does not jump; `:global` for the shared button. */
 	.choices :global(.choice) {
 		min-inline-size: var(--choice-width);
 	}
 
-	/* In force from elsewhere: a tint, since this button does not undo it. */
 	.choices :global(.choice.reached) {
 		border-color: var(--sift-accent);
 		background: var(--sift-accent-bg);
@@ -941,7 +845,6 @@
 		color: var(--primary-foreground);
 	}
 
-	/* The label token for this fill: 3.29:1. */
 	.choices :global(.choice.restrict[aria-pressed='true']) {
 		background: var(--sift-bad);
 		color: var(--destructive-foreground);

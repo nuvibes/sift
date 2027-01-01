@@ -1,5 +1,3 @@
-/* The maths of framing a cover: the window stays the box's shape, stays inside the picture, and
- * names itself on the address the same way the server does. */
 import { describe, expect, it } from 'vitest';
 import { coverUrl, wholeCoverUrl } from '$lib/entity/art';
 import {
@@ -22,10 +20,8 @@ import {
 } from '$lib/entity/cover-frame';
 import { dragged, fitted, moved, shaped } from '$lib/edit/geometry';
 
-/** A landscape still, 16:9, the commonest picture a cover is chosen from. */
 const WIDE = 16 / 9;
 
-/** The window's shape in PIXELS (what the box sees), which is the ratio it must keep. */
 function shapeOf(frame: Frame, aspect: number): number {
 	return (frame.w * aspect) / frame.h;
 }
@@ -67,14 +63,11 @@ describe('the window', () => {
 });
 
 describe("the handshake with the picture editor's crop control", () => {
-	/* The window is dragged by `edit/CropStage` and the editor's own arithmetic, on a box in the
-	   units `coverSpace` lends it. */
 	const space = coverSpace(WIDE);
 
 	it("lends square units, ten thousand tall, so the editor's ratio lock is the box shape", () => {
 		expect(space.height).toBe(10000);
 		expect(space.width).toBe(Math.round(10000 * WIDE));
-		// The editor's own "largest of this shape" is the cover's centred window, near enough.
 		const box = fitted(space, COVER_RATIO);
 		expect(sameFrame(windowOf(box, space), centred(WIDE, COVER_RATIO))).toBe(true);
 	});
@@ -112,7 +105,6 @@ describe("the handshake with the picture editor's crop control", () => {
 		const held = atLeast(tiny, was, WIDE, COVER_RATIO);
 		expect(zoomOf(held, WIDE, COVER_RATIO)).toBeCloseTo(MAX_ZOOM, 2);
 		expect([held.x, held.y]).toEqual([was.x, 0]);
-		// Dragged from the top-left corner, the bottom-right stays put.
 		const fromCorner: Frame = { x: 0.5, y: 0.9, w: 0.01, h: 0.01 * (WIDE / COVER_RATIO) };
 		const pinned = atLeast(
 			{ ...fromCorner, x: was.x + was.w - fromCorner.w, y: 1 - fromCorner.h },
@@ -122,7 +114,6 @@ describe("the handshake with the picture editor's crop control", () => {
 		);
 		expect(pinned.x + pinned.w).toBeCloseTo(was.x + was.w, 3);
 		expect(pinned.y + pinned.h).toBeCloseTo(1, 3);
-		// A window already large enough is untouched.
 		expect(atLeast(was, was, WIDE, COVER_RATIO)).toBe(was);
 	});
 });
@@ -135,8 +126,6 @@ describe('what is saved', () => {
 	});
 
 	it('opens a stored window exactly where it was', () => {
-		// Exactly: re-made from its centre and zoom it came back a ten-thousandth off, so an editor
-		// opened and saved untouched recorded a reframe nobody made.
 		const stored = framed(WIDE, COVER_RATIO, 2, 0.3, 0.6);
 		expect(opening(stored, WIDE, COVER_RATIO)).toEqual(stored);
 	});
@@ -177,7 +166,6 @@ describe('the address', () => {
 	const frame: Frame = { x: 0.125, y: 0, w: 0.5, h: 0.6667 };
 
 	it('is the server token, digit for digit', () => {
-		// `kernel/cover_frame.py CoverFrame.token` for the same four numbers.
 		expect(frameToken(frame)).toBe('f1250-0-5000-6667');
 	});
 

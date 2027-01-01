@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A list of values reaches a statement through `in_clause` alone, and whole.
-
-An engine binds only so many values in one statement, and a list that grows with the library
-passes that. `in_clause` binds a long list as one value, so two things undo it: a caller that keeps
-its statement and binds the list itself, and a row of marks written out by hand.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +13,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
-#: Marks written out by hand, counted per file, each with what bounds them.
 BY_HAND: Mapping[str, tuple[int, str]] = {
     "kernel/db_hooks.py": (1, "the one place"),
     "kernel/access/catalog/take_back.py": (1, "one mark a column of a row"),
@@ -35,7 +28,6 @@ def _sources() -> Iterator[tuple[str, ast.Module]]:
 
 
 def _kept_whole(tree: ast.Module) -> Iterator[int]:
-    """The line of each `in_clause` call whose answer is not kept as the statement and its values."""
     held: dict[int, ast.AST] = {}
     for parent in ast.walk(tree):
         for child in ast.iter_child_nodes(parent):
@@ -59,7 +51,6 @@ def _kept_whole(tree: ast.Module) -> Iterator[int]:
 
 
 def _marks_by_hand(tree: ast.Module) -> Iterator[int]:
-    """The line of each row of `?` built outside `in_clause`: a join or a repeat of the mark."""
     for node in ast.walk(tree):
         match node:
             case ast.Call(func=ast.Attribute(attr="join"), args=[inner]) if any(

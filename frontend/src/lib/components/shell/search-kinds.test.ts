@@ -1,12 +1,3 @@
-/*
- * Every kind of row the search list can draw has a glyph and a word for it.
- *
- * The list draws a row for every field of the query language (a filter row, or a match inside a
- * token), for a remembered search, a file, the words themselves and Show more. The word is the
- * glyph's tooltip and its name to a screen reader, and a kind missing from the table draws a
- * glyph that says nothing to anybody who does not know the shape. The field list is
- * read from the server's own declaration, so a field added there without a word here fails here.
- */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +8,6 @@ import { FILE_KIND, MORE_KIND, ROW_KINDS, WORDS_KIND, kindOf, rowKind } from './
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** The tokens `filter_fields.py` declares on `Field`, in the order it declares them. */
 function serverFields(): string[] {
 	const source = readFileSync(
 		join(here, '../../../../../src/sift/slices/search/filter_fields.py'),

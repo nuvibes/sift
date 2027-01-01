@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Closing Change location, or finding the folders again, while an answer is on its way: the old
- * new place's plan, check and refusal never come back, and Change is never lit for it. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -13,7 +11,6 @@ type Land = (answer: unknown) => void;
 
 let landing: Record<string, Land>;
 
-/* Every request waits for the test, by its verb and the last part of its address. */
 function waiting(verb: 'get' | 'post' | 'del'): void {
 	vi.spyOn(api, verb).mockImplementation(((path: string) => {
 		const which = `${verb} ${path.split('/').at(-1)}`;

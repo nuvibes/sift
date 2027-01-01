@@ -1,4 +1,3 @@
-/* The filters on a phone: a row each, and one filter's values in place of the rows. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 

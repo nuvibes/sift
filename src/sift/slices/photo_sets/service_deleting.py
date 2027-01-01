@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deleting a photo set: begun in one write that takes it off the walls, its pictures let go a page
-per write, and the set itself last."""
 
 from __future__ import annotations
 
@@ -20,17 +18,12 @@ from sift.kernel.vocabulary import Subject
 from sift.slices.photo_sets.kept_out import ZipFile, keep_out_on
 from sift.slices.photo_sets.service_base import PhotoSetServiceBase
 
-#: The pictures a delete's first write lets go of. Nothing is timed yet, and on a busy machine one
-#: picture can hold the writer 13 ms, so it is small; each page that fills doubles it at most.
 DELETE_FIRST_PAGE = 5
 
-#: What a press's receipt holds once every set it created has been deleted.
 NONE_LEFT = "none_left"
 
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
 _STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
-#: Kept until the set goes, by cascade (`kernel/access/photo_sets_deleting`); a delete taken up again
-#: keeps what was first asked.
 _KEEP_DELETING = (
     "INSERT INTO photo_set_deleting"
     " (photo_set_id, actor_kind, actor_id, recorded, under_floor, started_at)"
@@ -41,12 +34,10 @@ _DELETING_LEFT = (
     "SELECT photo_set_id, actor_kind, actor_id, recorded, under_floor FROM photo_set_deleting"
     " ORDER BY started_at, photo_set_id"
 )
-#: Its folder or ZIP file is free from the first write, so a set can be created over it again.
 _LET_GO_OF_SOURCE = (
     "UPDATE photo_sets SET folder_id = NULL, archive_root_id = NULL, archive_rel_path = NULL"
     " WHERE id = ?"
 )
-#: The press that created the set, while its receipt still offers Undo.
 _PRESS_OF = (
     "SELECT d.id AS id, d.title AS title, d.payload AS payload FROM photo_set_filling f"
     " JOIN workbench_decisions d ON d.id = f.receipt_id"
@@ -73,7 +64,6 @@ _EMPTY_PAGE = (
 
 
 async def _none_left_on(connection: Connection, press: Row) -> None:
-    """Written on the press's receipt once no set it created stands, so no Undo is offered."""
     try:
         held = json.loads(press["payload"])
         sets = json.dumps([one["id"] for one in held["sets"]])
@@ -91,14 +81,10 @@ async def _none_left_on(connection: Connection, press: Row) -> None:
 
 
 def delete_pacer() -> PagePacer:
-    """The pace of a delete's pages. Sets deleted together share one, so each set's pages are
-    sized by what the sets before it held the writer for."""
     return PagePacer(DELETE_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
 
 
 class DeletingMixin(PhotoSetServiceBase):
-    """The delete, and what is left of the ones begun."""
-
     async def delete(
         self,
         photo_set_id: str,
@@ -109,13 +95,7 @@ class DeletingMixin(PhotoSetServiceBase):
         kept_out: ZipFile | None = None,
         pacer: PagePacer | None = None,
     ) -> None:
-        """Delete the set and the grants naming it; pictures untouched. `under_floor` says why;
-        `recorded=False` where the caller's own receipt is the line, as an Undo's is; `kept_out`
-        is the ZIP file no scan creates a set from again; `pacer` is the one the sets deleted
-        together share (`delete_pacer`)."""
-        # Read before the row goes: afterwards there is no name left anywhere to write down.
         was_called = await self._name_of(photo_set_id)
-        # First, so no page lands while the set empties, and a stop part way is finished later.
         async with self._db.write() as connection:
             await self.begin_delete_on(
                 connection,
@@ -152,10 +132,7 @@ class DeletingMixin(PhotoSetServiceBase):
         recorded: bool = True,
         kept_out: ZipFile | None = None,
     ) -> None:
-        """A delete's first write, inside the caller's: from here on the set is off every wall and
-        `delete`, now or by the task (`deleting`), finishes it."""
         await gone_from_hidden.keep(connection, "photo_set", photo_set_id)
-        # Read before its row goes: nothing else says which press created the set.
         presses = list(await connection.execute_fetchall(_PRESS_OF, (photo_set_id,)))
         await connection.execute(_STOP_FILLING, (photo_set_id,))
         await connection.execute(
@@ -172,21 +149,17 @@ class DeletingMixin(PhotoSetServiceBase):
         return await self._db.fetch_one(_BEING_DELETED, (photo_set_id,)) is not None
 
     async def pictures_in(self, photo_set_ids: Sequence[str]) -> int:
-        """How many pictures these sets hold between them, unscoped."""
         (row,) = await self._db.fetch_all(_PICTURES_IN, (json.dumps(list(photo_set_ids)),))
         return int(row["n"])
 
     async def pictures_left_to_let_go(self) -> int:
-        """How many pictures the sets being deleted still hold."""
         (row,) = await self._db.fetch_all(_PICTURES_LEFT, ())
         return int(row["n"])
 
     async def deleting_left(self) -> list[Row]:
-        """The deletes begun and not finished, oldest first, as each was asked (`deleting`)."""
         return list(await self._db.fetch_all(_DELETING_LEFT, ()))
 
     async def _empty(self, photo_set_id: str, pacer: PagePacer) -> None:
-        """The set's pictures let go a paced page per write, as its deletion would let them go."""
         while True:
             size = pacer.size
             async with telling(

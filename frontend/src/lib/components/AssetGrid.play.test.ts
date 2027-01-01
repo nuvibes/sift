@@ -1,7 +1,3 @@
-/*
- * Play over a pick of the whole question: every pick in the wall's order, read past the page, each
- * marked whether it runs, and the pick kept while a file is open over the wall.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -31,7 +27,6 @@ vi.mock('$lib/api/client', () => ({
 				return {
 					items: Array.from({ length: count }, (_, each) => ({
 						id: `a${offset + each}`,
-						/* Every third one a photograph, so the pick past the page carries both. */
 						media_type: (offset + each) % 3 === 2 ? 'image' : 'video',
 						width: 1920,
 						height: 1080,
@@ -178,7 +173,6 @@ describe('Play over the whole question', () => {
 			runs: (MOST_SELECTED - 1) % 3 !== 2
 		});
 		expect(among[MOST_SELECTED - 2]).toEqual({ id: `a${MOST_SELECTED - 2}`, runs: false });
-		// The address holds the file alone, never the list: nothing here wrote one.
 		expect(at.url.search).toBe('');
 	});
 

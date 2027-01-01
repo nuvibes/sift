@@ -1,9 +1,4 @@
 <script lang="ts">
-	/*
-	 * FileVerbs, mounted, with the verbs it hands its children passed straight out to the test, so
-	 * a test can press the rows of each door (the selection bar's, a file's own, the right-click
-	 * menu's) without opening a menu the unit environment cannot draw.
-	 */
 	import FileVerbs from './FileVerbs.svelte';
 	import type { Selection } from './selection.svelte';
 	import type { Verb } from './verbs';

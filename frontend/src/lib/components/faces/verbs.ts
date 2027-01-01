@@ -1,16 +1,8 @@
-/*
- * The things that can be done to a face, and to a pile of them: a crop is not the file, so the file
- * verbs are not inherited. Delete, not Remove, because the face ceases to exist; the id stays
- * `remove`.
- */
-
 import type { Verb } from '$lib/components/common/verbs';
 import type { IconName } from '$lib/design/icons';
 
-/** Also named by the server (`queue.py`), held together by `test_declared_icons.py`. */
 export const DISCARD_ICON: IconName = 'remove';
 
-/** One sentence each, for the card's tooltip and the question each press asks; keyed by id. */
 export const ONE_FACE_SAYS: Readonly<Record<'set-aside' | 'remove', string>> = {
 	'set-aside': 'Stop Sift from asking who this is. You can restore the face in Discarded groups.',
 	remove:
@@ -22,31 +14,23 @@ export function oneFaceSays(id: string): string | undefined {
 }
 
 export interface FaceVerbHandlers {
-	/** Only where the face has a pile: the rest of the faces Sift thinks match it. */
 	showGroup?: (ids: string[]) => void;
-	/** Opens the naming field. */
 	name?: (ids: string[]) => void;
-	/** Only where a name nobody has confirmed sits on the face, matched as well as suggested. */
 	agree?: (ids: string[]) => void;
 	undo?: (ids: string[]) => void;
-	/** Unset where the faces carry different names. */
 	who?: string;
 	move?: (ids: string[]) => void;
 	setAside?: (ids: string[]) => void;
 	restore?: (ids: string[]) => void;
-	/** Deletes the FACE; the file is not touched. */
 	remove?: (ids: string[]) => void;
 }
 
-/** A verb with no handler is not offered. */
 export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 	const verbs: Verb[] = [];
 
-	// No Open: pressing a face opens its file. The group is a different destination.
 	if (handlers.showGroup) {
 		verbs.push({
 			id: 'show-group',
-			// The id is unchanged: code and tests address the row by it.
 			label: 'Show the face group',
 			icon: 'inbox',
 			group: 'open',
@@ -64,7 +48,6 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 			run: handlers.name
 		});
 	}
-	// The words say what the press does to a name, and whose, so the undo is not read as Delete.
 	if (handlers.agree) {
 		verbs.push({
 			id: 'agree',
@@ -93,7 +76,6 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 			run: handlers.move
 		});
 	}
-	// One row wearing two words, with the minus glyph: a discarded face is not hidden.
 	if (handlers.setAside) {
 		verbs.push({
 			id: 'set-aside',
@@ -128,15 +110,12 @@ export function faceVerbs(handlers: FaceVerbHandlers): Verb[] {
 
 interface PileVerbHandlers {
 	name?: (ids: string[]) => void;
-	/** Offer the naming row dimmed, with where naming is done as its `why`. */
 	nameElsewhere?: string;
-	/** The stored status is still `ignored` (`queue.py`). */
 	setAside?: (ids: string[]) => void;
 	restore?: (ids: string[]) => void;
 	remove?: (ids: string[]) => void;
 }
 
-/** A pile wall may hand over BOTH and dim one, so its bar keeps its shape across tabs. */
 export function pileVerbs(handlers: PileVerbHandlers): Verb[] {
 	const verbs: Verb[] = [];
 

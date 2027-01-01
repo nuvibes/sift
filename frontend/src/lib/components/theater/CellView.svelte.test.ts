@@ -1,16 +1,3 @@
-/* A cell letting go of its stream, which is the one promise on this screen with a real budget behind
- * it.
- *
- * Four long-lived media streams leave two connections for everything else the same origin serves,
- * and a browser keeps the socket for an element that has merely been hidden. So a cell that stops
- * showing a video has to say so, and the case that is easy to miss is a PHOTOGRAPH, because a
- * still replaces the video element rather than changing its source. The picture goes, and without
- * this the stream behind it does not.
- *
- * It is tested by mounting, because it is a fact about the component's effects rather than about the
- * cell: the cell has already moved on, correctly, in every one of these.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 const detach = vi.fn();
-/** Every time the element is handed a plan: a new file, or a stalled one asked for again. */
 const attached = vi.fn();
 
 vi.mock('$lib/player/playback', async () => {
@@ -35,7 +21,6 @@ vi.mock('$lib/player/playback', async () => {
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) },
-	/* The still view asks whether a file it could not draw is there: it is. */
 	fetchInSession: vi.fn(async () => ({ ok: true }))
 }));
 
@@ -51,7 +36,6 @@ import { STALL_MS, STALLED_WORDS } from '$lib/theater/stall';
 import { REPAIRED_WORDS } from '$lib/player/facts';
 import { CHOOSE_WORDS } from './CellSays.svelte';
 
-/** A plan, as the server answers for a file that plays as it is. */
 const PLAN = {
 	route: 'direct' as const,
 	reason: '',
@@ -87,7 +71,6 @@ function playable(id: string, kind: string): Playable {
 let host: HTMLElement;
 let running: Record<string, unknown>;
 
-/** A cell already showing something, drawn into the document. */
 function show(kind: string) {
 	const wall = new Wall();
 	const cell = wall.all[0];
@@ -118,11 +101,7 @@ function show(kind: string) {
 beforeEach(() => {
 	detach.mockClear();
 	attached.mockClear();
-	// A single press waits out the double-click interval before it acts, so these run on a clock the
-	// test moves rather than on the wall one.
 	vi.useFakeTimers();
-	// jsdom implements `play` as a stub that returns nothing, and the component treats the promise
-	// every real engine hands back as the thing to catch a refusal on.
 	vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
 });
 
@@ -193,8 +172,6 @@ describe('a file the element refuses', () => {
 
 describe('letting go of the stream', () => {
 	it('lets go when the cell moves to a photograph', () => {
-		/* The leak. A still has no video element, so an effect that returned early when there was
-		 * none would never detach what came before it: the picture gone and the socket not. */
 		const { cell } = show('video');
 		expect(host.querySelector('video')).not.toBeNull();
 
@@ -237,19 +214,8 @@ describe('what the element is told', () => {
 });
 
 describe('pressing the picture', () => {
-	/*
-	 * A press chooses this cell and does nothing else; a double fills the screen, having chosen it.
-	 *
-	 * Every control on the screen acts on the chosen cell (the bar at the foot of a filled wall,
-	 * the filter panel, the number keys, the mute), and pressing the picture is the obvious way to
-	 * say which one is meant, so it must not do something else instead, such as play and pause.
-	 *
-	 * There is no delay separating a press from a double: choosing twice is choosing, so the two do
-	 * not fight and there is nothing to disambiguate. A cell lights the instant it is pressed.
-	 */
 	function press(video: HTMLElement, times: number) {
-		// `bubbles` because Svelte delegates the common events at the root of the app: an event that
-		// does not bubble reaches nothing, and the test passes against a component doing nothing.
+		// quirk: Svelte delegates common events to the root, so a test event that does not bubble reaches no handler
 		video.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: times }));
 		if (times > 1) video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 	}
@@ -271,8 +237,6 @@ describe('pressing the picture', () => {
 	});
 
 	it('chooses it with no delay at all', () => {
-		// Nothing is scheduled, so the answer is there before any double-click timer could have
-		// run.
 		const { wall } = show('video');
 		wall.focused = 1;
 		const video = host.querySelector('video') as HTMLVideoElement;
@@ -323,7 +287,6 @@ describe('pressing the picture', () => {
 	});
 });
 
-/** The picture in the cell arrives with a size, which jsdom never gives one. */
 function pictureLoads(): void {
 	const image = host.querySelector('.still img') as HTMLImageElement;
 	Object.defineProperty(image, 'naturalWidth', { value: 600, configurable: true });
@@ -333,7 +296,6 @@ function pictureLoads(): void {
 }
 
 describe('a photograph on a cell', () => {
-	/* Shown, playing, and told apart from what the cell does about it. */
 	function showing() {
 		const { wall, cell } = show('image');
 		const ended = vi.spyOn(cell, 'ended').mockResolvedValue(undefined);
@@ -486,13 +448,6 @@ describe('the shape the player measured', () => {
 });
 
 describe('the facts panel', () => {
-	/* Its whole point is that it is not a panel of its own: a cell draws the PLAYER's panel, over
-	 * the picture, in the same corner, saying the same things in the same words. What is checked
-	 * here is the wiring: that the control opens it, that it is the shared component and not a
-	 * second copy, and that the lines about the file are filled from what the cell fetched. The
-	 * sentences themselves are checked in `facts.test.ts`. */
-
-	/** The lines the player shows, in the order it shows them. */
 	const SHARED = [
 		'Aspect ratio',
 		'Bit depth',
@@ -509,17 +464,6 @@ describe('the facts panel', () => {
 		'Size on disk'
 	];
 
-	/*
-	 * Opened by asking the cell, which is where the answer lives.
-	 *
-	 * A cell has no bar of its own (there is one for the whole wall), so the control and the panel
-	 * are in two different components, and the state that joins them is on the cell. This tests the
-	 * half this component owns: given the answer, does it draw the player's panel. Whether the
-	 * control on the bar writes that answer is the bar's to prove.
-	 *
-	 * It also catches a piece of state kept in each component, which would light the button on the
-	 * bar while the panel never appeared.
-	 */
 	function open(cell: Cell) {
 		cell.factsOpen = true;
 		flushSync();
@@ -580,10 +524,7 @@ describe('the facts panel', () => {
 			Container: 'mkv',
 			Dimensions: '1920 x 1080',
 			'Frame rate': '60 fps',
-			// The whole reason the words are shared: not `transcode` said at somebody.
 			Playback: 'Transcoding',
-			// Twelve million bytes is 12 MB, not 11: a panel dividing by 1024 and writing `MB` would
-			// be one more copy of the arithmetic the shared words hold once.
 			'Size on disk': '12 MB'
 		});
 	});
@@ -602,17 +543,6 @@ describe('the facts panel', () => {
 });
 
 describe('pressing a cell with nothing in it', () => {
-	/*
-	 * A cell that is not playing anything is still a cell, and is chosen the same way.
-	 *
-	 * The sentence a cell shows when it has nothing to draw is an overlay at `inset: 0`, so on a
-	 * cell with no picture it is the only thing under the pointer. If it swallowed presses, the one
-	 * rectangle on the wall a person most wants to press (it is showing nothing, so they want to
-	 * change where it draws from) would be the one that could not be chosen at all.
-	 *
-	 * Every state that draws the overlay is covered, not only `nothing_here`: the rule is about the
-	 * overlay itself.
-	 */
 	function nothing(state: 'nothing_here' | 'empty' | 'stopped' | 'failed') {
 		const wall = new Wall();
 		const cell = wall.all[0];
@@ -639,7 +569,6 @@ describe('pressing a cell with nothing in it', () => {
 		return { wall, cell };
 	}
 
-	/** The overlay's own control. */
 	function sentence(): HTMLElement {
 		const button = host.querySelector('button.say-press');
 		if (!button) throw new Error('the cell drew no pressable overlay');
@@ -691,12 +620,6 @@ describe('pressing a cell with nothing in it', () => {
 	});
 
 	it('gives the cell the shape the WALL assumes, so it has a width to be pressed in', () => {
-		/*
-		 * A cell with no picture must not be drawn zero pixels wide, or the press has nothing to
-		 * land on: everything inside it is absolutely positioned, so `inline-size: auto` has no
-		 * content to measure. `ASSUMED` is what `fit.ts` uses for a cell that cannot say its shape,
-		 * so what is pinned is the two halves agreeing rather than the number.
-		 */
 		nothing('nothing_here');
 		const cell = host.querySelector('section.cell') as HTMLElement;
 		expect(cell.style.getPropertyValue('--shape'), 'an empty cell was left with no shape').toBe(
@@ -718,8 +641,6 @@ describe('pressing a cell with nothing in it', () => {
 	});
 
 	it('is a real button, so the keyboard reaches it', () => {
-		// Why it is a button rather than a click handler on the words: a wall driven by the keys has
-		// to be able to reach a cell showing nothing, and only a focusable control can be reached.
 		nothing('nothing_here');
 		expect(sentence().tagName).toBe('BUTTON');
 	});
@@ -739,13 +660,6 @@ describe('pressing a cell with nothing in it', () => {
 });
 
 describe('the mark saying this cell is being converted', () => {
-	/* A wall is four to nine pictures together, and converting one of them costs the machine
-	 * something for every second it plays. Which cell is doing it is the fact worth having per cell:
-	 * four at the same time is why the whole wall struggles, and without the mark nothing on screen says which.
-	 *
-	 * The mark is deliberately NOT drawn for every file with something to explain. It is drawn for
-	 * the one path that is doing work right now. */
-
 	function mark() {
 		return host.querySelector('[aria-label^="Why "]');
 	}
@@ -759,8 +673,6 @@ describe('the mark saying this cell is being converted', () => {
 	});
 
 	it('says what the SERVER said, not a sentence of its own', () => {
-		// One decision, one explanation. A sentence written in the cell would be free to drift from
-		// the one the facts panel shows two lines below it.
 		const { cell } = show('video');
 		cell.plan = { ...PLAN, route: 'transcode', reason: "Your browser can't play H265." };
 		flushSync();
@@ -777,10 +689,6 @@ describe('the mark saying this cell is being converted', () => {
 	});
 
 	it("says so on a cell playing a repackaged copy, in the server's words", () => {
-		/*
-		 * The rule is one for every picture: any path that is not direct play says why, and the
-		 * mark is quiet enough to say it.
-		 */
 		const { cell } = show('video');
 		cell.plan = {
 			...PLAN,
@@ -795,15 +703,10 @@ describe('the mark saying this cell is being converted', () => {
 	});
 
 	it('IS there for a file whose sound is stored far from its picture', () => {
-		/*
-		 * A corrected copy costs nothing per second, but Sift is doing something about this
-		 * particular file, and the wall says so. Rare enough to be a mark rather than noise.
-		 */
 		const { cell } = show('video');
 		cell.plan = {
 			...PLAN,
 			route: 'remux',
-			// The server's own sentence for a repaired copy (`_COPY_REASON` in the player's policy).
 			reason: REPAIRED_WORDS
 		};
 		cell.repair = 'repaired';
@@ -863,16 +766,10 @@ describe('the mark saying this cell is being converted', () => {
 });
 
 describe('handing the wall between hosts', () => {
-	/* Sending the wall to the corner panel unmounts the cells on the screen and mounts new ones in
-	   the panel, and the way back does the same in reverse, so without this every clip would start
-	   from the beginning both ways. A cell's position is the cell's: written back as the element goes, picked up by
-	   the next element the moment it knows how long the file is. */
 	it('comes back where it was: a handoff at 12 s resumes at 12 s', () => {
 		const { wall, cell } = show('video');
 		const first = host.querySelector('video') as HTMLVideoElement;
 		first.currentTime = 12;
-		// The element says where it is on every tick, and the cell writes it down; the handoff reads
-		// the cell rather than an element that is already going.
 		first.dispatchEvent(new Event('timeupdate'));
 
 		void unmount(running);
@@ -912,12 +809,6 @@ describe('handing the wall between hosts', () => {
 });
 
 describe('what a cell records about the picture it showed', () => {
-	/*
-	 * A PHOTOGRAPH AND A GIF ARE SITTINGS TOO. Timing begun on the video element's `playing` event
-	 * alone would miss them, since a picture is drawn in an `<img>` that never fires it, so every
-	 * picture and every GIF a wall showed would be shown to nobody as far as the record went, and
-	 * that cannot be filled in afterwards.
-	 */
 	function sittings() {
 		return vi
 			.mocked(api.post)
@@ -948,7 +839,6 @@ describe('what a cell records about the picture it showed', () => {
 	}
 
 	it('does not count the time a held wall sat with a picture on it', () => {
-		/* A picture loads whether or not the wall is stopped, and a wall OPENS stopped. */
 		vi.mocked(api.post).mockClear();
 		let clock = 1_000;
 		vi.spyOn(performance, 'now').mockImplementation(() => clock);
@@ -965,8 +855,6 @@ describe('what a cell records about the picture it showed', () => {
 });
 
 describe('a GIF on a cell', () => {
-	/* A wall opens held, so a GIF arrives into a cell that is already stopped. How it is stopped is the
-	   still view's, and tested there. */
 	it('stands still while the wall is paused, and moves when it is played', () => {
 		const { wall } = show('gif');
 		const image = () => host.querySelector('.still img') as HTMLImageElement;
@@ -1001,13 +889,7 @@ describe('a GIF on a cell', () => {
 	});
 });
 
-/*
- * What an empty cell says, which is three different things. "Choose what plays here" is right for a
- * cell somebody left empty, wrong for a cell the wall has not finished choosing for, and unsaid on a
- * wall waiting for its start, whose opening state speaks for every cell.
- */
 describe('a cell with nothing in it', () => {
-	/** An empty cell, drawn into the document. */
 	function empty(chosen: () => void = () => {}) {
 		const wall = new Wall();
 		const cell = wall.all[0];
@@ -1050,7 +932,6 @@ describe('a cell with nothing in it', () => {
 		flushSync();
 		expect(chose, 'a press on an empty cell opened nothing').toBe(1);
 		expect(wall.focused, 'the panel opened on another cell').toBe(0);
-		/* A real button, so Enter and Space press it as the browser does, with no chrome of its own. */
 		expect(press?.tagName).toBe('BUTTON');
 		expect(press?.getAttribute('aria-label')).toBe(`${CHOOSE_WORDS}, cell 1`);
 	});
@@ -1079,13 +960,6 @@ describe('a cell with nothing in it', () => {
 	});
 });
 
-/*
- * THE WAITING FILTER'S MARK SAYS WHAT IT IS, and is not a control.
- *
- * Words living only in its accessible name could not be read by somebody looking at the picture,
- * and a disc reads as a button. It says so on hover, through the shared tooltip, and it is
- * nothing anybody can press or tab to.
- */
 describe('the mark of a filter waiting for the file to end', () => {
 	function waiting() {
 		const drawn = show('video');
@@ -1116,12 +990,6 @@ describe('the mark of a filter waiting for the file to end', () => {
 	});
 });
 
-/*
- * The chosen cell's edge is drawn over the picture: an `outline` on the section would be painted
- * under the stage, a positioned box with its own ground that fills the cell. jsdom paints nothing,
- * so what is pinned is where the mark is: inside the stage, as a layer of its own, beside the
- * aiming mark.
- */
 describe("the chosen cell's edge", () => {
 	it('is a layer inside the stage, lit on the chosen cell only', () => {
 		const { wall } = show('video');
@@ -1143,7 +1011,6 @@ describe("the chosen cell's edge", () => {
 	});
 
 	it('goes with the chrome, and is drawn for a pointed-at or aimed-at cell too', () => {
-		/* The rule, read off the source: one edge for every reason, so two never walk out of step. */
 		const here = dirname(fileURLToPath(import.meta.url));
 		const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8');
 		expect(source).toContain('const edged = $derived(aimed || hovered || (chosen && !quiet));');
@@ -1163,13 +1030,8 @@ describe("the chosen cell's edge", () => {
 	});
 });
 
-/*
- * A picture that stops arriving. A stalled stream fires `waiting` or `stalled` and then nothing (no
- * `ended`, no `error`), so without a listener a cell would sit on its last frame. jsdom cannot
- * stall a stream, so the events are sent by hand and the clock is the test's.
- */
 describe('a picture that stops arriving', () => {
-	/** A cell playing, with its element saying it is not paused: jsdom's always says it is. */
+	// quirk: jsdom's video element always says it is paused
 	function playingCell() {
 		const shown = show('video');
 		shown.wall.paused = false;
@@ -1195,8 +1057,6 @@ describe('a picture that stops arriving', () => {
 		expect(reconnecting, 'a file moved meanwhile was not asked about').toHaveBeenCalledTimes(1);
 		expect(failed).not.toHaveBeenCalled();
 
-		/* No second event: a fresh request that never gets a byte may say nothing at all, so the
-		   second chance ends on its own clock. */
 		vi.advanceTimersByTime(STALL_MS);
 		expect(failed, 'a file that stalled twice left the cell frozen').toHaveBeenCalledWith(
 			STALLED_WORDS
@@ -1248,8 +1108,6 @@ describe('a picture that stops arriving', () => {
 });
 
 describe("a cell's sound mark", () => {
-	/* Read from the stylesheet: jsdom lays nothing out, and what is under test is the shape and
-	   the corner two rules give two marks. */
 	const here = dirname(fileURLToPath(import.meta.url));
 	const source = readFileSync(join(here, 'CellMarks.svelte'), 'utf8').replace(/\t/g, '');
 	const rule = (selector: string): string => {
@@ -1270,7 +1128,6 @@ describe("a cell's sound mark", () => {
 		);
 	});
 
-	/* That the number takes the place is asserted on the drawn cell (`CellMarks.svelte.test.ts`). */
 	it('puts a cell number beside the square clear of it, never under it', () => {
 		const beside = rule('.at.beside');
 		const mark = rule('.hearing,\n.waits');

@@ -1,6 +1,3 @@
-/* A first read that failed is said in the list's own place and nowhere else: the panes that drew
- * the store's problem at the top as well said one failure twice. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '$lib/api/client';
 import { Backup } from './backup-state.svelte';

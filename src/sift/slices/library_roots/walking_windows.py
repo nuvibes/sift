@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One folder listed by Windows' own large-fetch call, for the walk.
-
-`os.scandir` asks for a folder a small buffer at a time; on a network share each buffer is a round
-trip. `FIND_FIRST_EX_LARGE_FETCH` asks for larger ones. The answer carries the same find data
-`scandir` reads its size and modification time from, so the walk learns exactly what it did.
-"""
+# quirk: os.scandir asks for a folder a small buffer at a time, and on a share each one is a round trip
 
 from __future__ import annotations
 
@@ -23,22 +18,16 @@ _LARGE_FETCH = 2
 _NO_MORE_FILES = 18
 _DIRECTORY = 0x10
 _REPARSE_POINT = 0x400
-#: A symbolic link and a junction: `scandir`'s walk descends neither nor reads them as files.
 _LINKS = frozenset({0xA000000C, 0xA0000003})
-#: 1601 to 1970, in the 100-nanosecond steps a FILETIME counts.
 _EPOCH_STEPS = 116_444_736_000_000_000
 
 
 class Found(NamedTuple):
-    """A file's size and modification time, as `os.stat_result` names them."""
-
     st_size: int
     st_mtime_ns: int
 
 
 class Entry(NamedTuple):
-    """One name in a folder: a folder to descend, or a file with what its listing said of it."""
-
     name: str
     is_directory: bool
     found: Found
@@ -46,7 +35,6 @@ class Entry(NamedTuple):
 
 @cache
 def _calls() -> Any:
-    """kernel32's three find calls, typed."""
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
     data = ctypes.POINTER(wintypes.WIN32_FIND_DATAW)
     kernel32.FindFirstFileExW.restype = wintypes.HANDLE
@@ -71,8 +59,6 @@ def _refused(directory: str) -> OSError:
 
 
 def entries(directory: str) -> Iterator[Entry]:
-    """Every name in one folder but links and junctions, in the order Windows lists them. Raises
-    `OSError` as `os.scandir` does when the folder will not list."""
     kernel32 = _calls()
     data = wintypes.WIN32_FIND_DATAW()
     handle = kernel32.FindFirstFileExW(

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What is in the library: files, tags, People, sites, collections, and Loops."""
 
 from __future__ import annotations
 
@@ -24,8 +23,6 @@ from sift.wiring.built import Storage
 
 
 def build_catalog(app: FastAPI, store: Storage) -> library_roots.LibraryService:
-    """The reads and writes over what is in the library, each handed the resolver."""
-    # Removing a root drops the grants naming its folders first: nothing cascades them.
     library_service = library_roots.LibraryService(store.database, store.library, store.access)
     provide(app, library_roots.SERVICE, library_service)
 
@@ -44,8 +41,6 @@ def build_catalog(app: FastAPI, store: Storage) -> library_roots.LibraryService:
 
 
 class _Stills:
-    """What renders a still of one moment, deduped, for everything that wants one."""
-
     def __init__(self, queue: JobQueue) -> None:
         self._queue = queue
 
@@ -59,7 +54,6 @@ class _Stills:
 
 
 def build_loops(app: FastAPI, store: Storage, queue: JobQueue) -> loops.LoopService:
-    """Loops, the one catalog service that has to reach the queue, so its own step."""
 
     stills = _Stills(queue)
     provide(app, wiring.STILLS, stills)
@@ -70,13 +64,9 @@ def build_loops(app: FastAPI, store: Storage, queue: JobQueue) -> loops.LoopServ
 
 
 async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
-    """The tasks that carry out a large merge of people, Sites or songs, or a large delete of
-    people or Sites, claimed once the search index can be told; one a stop cut short is handed back
-    to its task, and nothing is written where none is under way."""
     reindexer = wiring.part_of_app(app, wiring.REINDEXER)
 
     async def recognized(person_id: str) -> None:
-        # Asked for as a merge ends: the face feature is built after this.
         await wiring.part_of_app(app, wiring.RECOGNITION).merged(person_id)
 
     people.register_handlers(
@@ -88,7 +78,6 @@ async def build_merges(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     )
 
     async def released() -> None:
-        # Asked for as a delete ends: the face feature is built after this.
         await wiring.part_of_app(app, wiring.RECOGNITION).released()
 
     people.register_deletes(

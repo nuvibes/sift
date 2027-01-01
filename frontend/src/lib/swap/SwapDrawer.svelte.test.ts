@@ -1,15 +1,9 @@
-/*
- * The drawer's picks are the chips the player's Enrichment rows draw: the entity's picture, a link
- * to its page, the hover card around it. A file's chip opens the file. And the way out says both
- * things it does.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async () => []),
-		// The weigh answers as the server does: a figure, and nothing left out.
 		post: vi.fn(async (path: string) =>
 			path === '/swap/weigh' ? { files: 1, bytes: 1, left_out: [], left_out_other: 0 } : {}
 		)
@@ -128,8 +122,6 @@ it('says the way out deselects everything too', () => {
 });
 
 it('asks nothing of the server while swap mode has never been entered', () => {
-	/* Mounted on every page, shut: its doors must not ask the tunnels and the download folders at
-	   each load, and a guest (who cannot swap) must not be refused in the console. */
 	vi.mocked(api.get).mockClear();
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -143,14 +135,10 @@ it('asks nothing of the server while swap mode has never been entered', () => {
 	expect(document.body.textContent).toContain('Start the Swap');
 	swapMode.leave();
 	flushSync();
-	// Kept once drawn, so the drawer closes with its doors still in it.
 	expect(document.body.textContent).toContain('Start the Swap');
 });
 
 it('draws each pick under the name it has now, not the one it was picked under', async () => {
-	/* A pick keeps its id and a copy of its name, and the copy lives as long as the tab: a tag
-	   renamed on its own page would go on reading its old name here. The drawer asks what each is
-	   called now and draws that. */
 	vi.mocked(api.get).mockImplementation(async (path: string) =>
 		path === '/search/names-now' ? { items: [{ id: 't1', name: 'quayside' }] } : []
 	);
@@ -163,8 +151,6 @@ it('draws each pick under the name it has now, not the one it was picked under',
 });
 
 it('weighs one pick once and reads the tunnels once when it opens', async () => {
-	/* `Tabs` draws every pane of its row, so a form in each of Send, Receive and Exchange would each
-	   weigh the picks and read the tunnels. Only the pane on show is drawn, and it asks once. */
 	vi.useFakeTimers();
 	try {
 		vi.mocked(api.get).mockClear();

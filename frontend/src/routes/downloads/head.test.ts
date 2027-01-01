@@ -1,17 +1,12 @@
-/* The head of the downloads screen, and what is not under it. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-// Read from the project root, which is where vitest runs.
 const source = readFileSync('src/routes/downloads/+page.svelte', 'utf8');
 
-/** The markup, with its comments and the style block taken out: a rule that matched its own
- *  explanation would pass for as long as the explanation mentioned the thing it forbids. */
 const markup = source
 	.slice(source.indexOf('</script>'), source.lastIndexOf('<style>'))
 	.replace(/<!--[\s\S]*?-->/g, '');
 
-/** The head's controls: what sits beside the title, and nothing else. */
 const controls = (() => {
 	const start = markup.indexOf('{#snippet controls()}');
 	return start < 0 ? '' : markup.slice(start, markup.indexOf('</PageHeader>', start));
@@ -22,13 +17,10 @@ describe('the head', () => {
 		expect(controls).toContain("'Pause the queue'");
 		expect(controls).toContain("'Resume the queue'");
 		expect(controls).toContain('setPaused(!paused)');
-		// Beside, not instead of: the Options holds the doors, the cookies one opening the sheet.
 		expect(controls).toContain('<DownloadOptions');
 		expect(controls).toContain('oncookies={() => openCookies(null)}');
 	});
 
-	/* The three doors and the two choices are rows behind one press, as on an entity page: none
-	   of them is a control of its own on the page. */
 	it('draws none of the five as a control of its own', () => {
 		for (const said of ['Edit cookies', 'Open settings', 'Start or join a swap']) {
 			expect(markup).not.toContain(said);
@@ -51,7 +43,6 @@ describe('there is no summary strip', () => {
 		expect(markup).not.toMatch(/QueueStrip/);
 	});
 
-	/* With no strip, the milestones still need a voice. */
 	it('still says the milestones aloud, in exactly one live region', () => {
 		expect(markup.split('aria-live=').length - 1).toBe(1);
 		expect(markup).toMatch(/aria-live="polite">\{announced\}/);
@@ -60,8 +51,6 @@ describe('there is no summary strip', () => {
 });
 
 describe('the page actions', () => {
-	/* One header-action look: the queue's verb is the Options door's kind of button (the shared
-	   button at its own tone, as an entity page's Edit beside its Options), so neither is louder. */
 	it('are all one kind of button', () => {
 		const buttons = [...controls.matchAll(/<Button\b[^>]*>/g)].map((one) => one[0]);
 		expect(buttons.length).toBe(1);
@@ -72,7 +61,6 @@ describe('the page actions', () => {
 });
 
 describe('the head on a phone', () => {
-	/* Two presses, so one line under the title from its start: a two-column grid is for four. */
 	const style = source.slice(source.lastIndexOf('<style>'));
 
 	it('lays the Options and the queue verb on one line under the title', () => {

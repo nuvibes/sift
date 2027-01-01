@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stash-box endpoints, over HTTP, against a real application: links, the ledger, the undecided names and kept pictures.
-
-Nothing here reaches a network: the adapter on the running application is replaced, so what is
-asserted is which questions the routes would ask and what they hand back.
-"""
 
 from __future__ import annotations
 
@@ -39,20 +34,11 @@ pytestmark = pytest.mark.integration
 def test_what_has_been_agreed_is_readable_by_anybody_looking_at_the_page(
     client: TestClient,
 ) -> None:
-    """The one route in this file that is not admin-only, and the one that reaches no network. A
-    record is shown to everybody looking at the page; asking a service anything spends a stored
-    key, and that stays admin-only.
-
-    A guest gets 404 here for a person nothing visible came from, which is the scoping rule doing
-    its job, not an admin check. 403 would be the check, and that is the difference this asserts.
-    """
     sign_in(client, "admin")
     person = a_person(client)
 
     assert client.get(f"/api/stash-boxes/links/person/{person}").json() == {
         "links": [],
-        # No box made them; the request above did, so the maker is the user asking, with no pass
-        # beside it because a person is not one.
         "made_by": {
             "kind": "you",
             "via": None,
@@ -77,16 +63,12 @@ def test_reading_the_links_of_a_subject_nobody_may_see_is_a_404(client: TestClie
 
 
 def test_a_kind_of_subject_that_cannot_be_linked_is_refused(client: TestClient) -> None:
-    """404 for a kind nothing can be linked to, and 404 for a subject that was never minted: the
-    same answer to both, so a link route cannot become a way to ask whether something exists."""
     sign_in(client, "admin")
 
     assert client.get("/api/stash-boxes/links/widget/01HX0000000000000000000009").status_code == 404
 
 
 def test_searching_by_name_asks_every_switched_on_box(client: TestClient) -> None:
-    """Nothing is written. This is the question; the answer is a list of candidates with a picture
-    and a count beside each, so a person can tell two people of the same name apart."""
     sign_in(client, "admin")
     add_a_box(client)
     adapter = stand_in(client)
@@ -108,15 +90,9 @@ def test_searching_by_name_asks_every_switched_on_box(client: TestClient) -> Non
     assert [one["name"] for one in records] == ["Jane Doe"]
 
 
-# --- agreeing that a box's entry is one of ours ------------------------------------------------------
-
-
 def test_a_link_is_written_from_a_fresh_read_and_can_be_taken_back(
     client: TestClient,
 ) -> None:
-    """The record is fetched FRESH by id rather than taken from whichever search answer was on
-    screen: a search answer is a match on a name and may be a month old; a link is somebody saying
-    "this is them", and what is worth keeping under that statement is what the service says now."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -148,11 +124,6 @@ def test_a_link_is_written_from_a_fresh_read_and_can_be_taken_back(
 def test_a_link_to_an_entry_the_box_does_not_know_is_refused_rather_than_written(
     client: TestClient,
 ) -> None:
-    """A box that was asked and holds no such entry writes nothing, and says that is what happened.
-
-    "Could not be asked" and "does not know that entry" have opposite next moves. This is the
-    second: the box answered, so it is a 404 naming the box, and the sentence says to pick again.
-    """
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -174,8 +145,6 @@ def test_a_link_to_an_entry_the_box_does_not_know_is_refused_rather_than_written
 def test_a_link_to_a_box_that_cannot_be_asked_says_why_in_the_boxs_own_words(
     client: TestClient,
 ) -> None:
-    """The FIRST cause, apart from the second: the box was never reached, so nothing is known
-    about the entry at all: a 502 carrying the adapter's own sentence, never the other one."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -189,8 +158,6 @@ def test_a_link_to_a_box_that_cannot_be_asked_says_why_in_the_boxs_own_words(
 
 
 def test_asking_a_box_again_about_something_already_linked(client: TestClient) -> None:
-    """By hand, never on a timer. The cache beside it expires after thirty days and this does not
-    wait for that."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -218,8 +185,6 @@ def test_refreshing_or_forgetting_a_link_that_is_not_there_is_a_404(client: Test
 
 
 def test_a_link_to_a_site_or_a_tag_is_scoped_the_way_a_person_is(client: TestClient) -> None:
-    """Three kinds of subject and one rule. 404 for one this user may not be shown and 404 for
-    one that was never minted, so none of these becomes a way to ask whether something exists."""
     sign_in(client, "admin")
     box = add_a_box(client)
     gone = "01HX0000000000000000000009"
@@ -248,15 +213,7 @@ def test_linking_through_a_box_nobody_configured_is_a_404(client: TestClient) ->
     assert refused.status_code == 404
 
 
-# --- the ledger, and the names nobody could choose for -------------------------------------------
-#
-# The one part of this slice a signed-in guest may read, so what they leave out for that guest is
-# the whole of their scoping.
-
-
 def test_the_ledger_lists_what_a_box_has_been_agreed_to_know(client: TestClient) -> None:
-    """A RECORD, not a decision: what Auto-enrich and Enrich have written, newest first, with which
-    box said it and when. Read from Sift's own tables and never from the network."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = _linked_person(client, box, image_url=None)
@@ -267,20 +224,12 @@ def test_the_ledger_lists_what_a_box_has_been_agreed_to_know(client: TestClient)
         ("person", person, "StashDB")
     ]
     assert body["total"] == 1
-    # The name the BOX goes by, beside the name this library uses: the two can differ, and the
-    # row says both rather than making somebody guess which it is showing.
     assert body["items"][0]["known_as"] == "Jane"
 
 
 def test_the_ledger_tells_no_account_apart_from_filled_nothing_and_says_what_was_filled(
     client: TestClient,
 ) -> None:
-    """Null and empty are two answers, and the ledger keeps them apart.
-
-    A link with no recorded run must not read "filled nothing in". Planted here through the same
-    routes the chooser uses: a bare link (no account), a take of nothing (filled nothing), and a
-    take of a real field (said by name).
-    """
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -299,8 +248,6 @@ def test_the_ledger_tells_no_account_apart_from_filled_nothing_and_says_what_was
         client.put(f"/api/stash-boxes/links/person/{person}/{box}", json={"remote_id": "r1"})
     ).status_code == 200
 
-    # A bare link: a run with no list, which is Sift keeping no account of fields. The line is the
-    # only account on the wire: no list of words rides beside it for a client to build its own.
     row = client.get("/api/stash-boxes/linked").json()["items"][0]
     assert "wrote" not in row
     assert _ledger_line(client).endswith("was linked without filling anything in")
@@ -312,7 +259,6 @@ def test_the_ledger_tells_no_account_apart_from_filled_nothing_and_says_what_was
     assert took_nothing.json() == {"fields": 0}
     assert _ledger_line(client).endswith("was linked and had nothing new to fill in")
 
-    # A key the kept answer does not offer is ignored rather than written from the body.
     took = client.post(
         f"/api/stash-boxes/links/person/{person}/{box}/take",
         json={"keys": ["birth_date", "height_cm"]},
@@ -329,9 +275,6 @@ def test_the_ledger_tells_no_account_apart_from_filled_nothing_and_says_what_was
 def test_the_ledger_line_names_what_a_box_filled_in_and_what_changed_since(
     client: TestClient,
 ) -> None:
-    """A link's line names each field WITH ITS VALUE, never a bare
-    count, and a value changed by hand afterwards says so; a link made before runs were recorded
-    says exactly that and what the record agrees with it on, never "no record"."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client, "Wrenna Sable")
@@ -359,13 +302,11 @@ def test_the_ledger_line_names_what_a_box_filled_in_and_what_changed_since(
     assert took.status_code == 200, took.text
     assert _ledger_line(client) == f"{name} filled in birthdate (1991-02-02) and gender (Female)"
 
-    # Changed afterwards: the box's part stays said, and so does the change.
     _write(db_path(client), [("UPDATE people SET gender = 'MALE' WHERE id = ?", (person,))])
     assert _ledger_line(client) == (
         f"{name} filled in birthdate (1991-02-02) and gender (Female, since changed)"
     )
 
-    # A link older than the run record: when, and what agrees today, never "no record".
     _write(db_path(client), [("DELETE FROM enrichment_runs WHERE local_id = ?", (person,))])
     line = _ledger_line(client)
     assert line == (
@@ -375,8 +316,6 @@ def test_the_ledger_line_names_what_a_box_filled_in_and_what_changed_since(
 
 
 def test_taking_fields_needs_a_link_first_and_is_refused_to_a_guest(client: TestClient) -> None:
-    """The values come from what was KEPT with the link, so with no link there is nothing to take;
-    and writing a record is an admin's act, as every other write in this slice is."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -394,7 +333,6 @@ def test_taking_fields_needs_a_link_first_and_is_refused_to_a_guest(client: Test
 
 
 def test_the_ledger_narrows_to_one_kind(client: TestClient) -> None:
-    """Three kinds share the page, so the column that says which is also the one to narrow by."""
     sign_in(client, "admin")
     box = add_a_box(client)
     _linked_person(client, box, image_url=None)
@@ -404,13 +342,6 @@ def test_the_ledger_narrows_to_one_kind(client: TestClient) -> None:
 
 
 def test_a_TAG_this_account_may_not_see_is_left_off_the_ledger_too(client: TestClient) -> None:
-    """The same rule for the other two kinds, and it is a DIFFERENT read.
-
-    A person is resolved through the people wall; a site and a tag through their own. The row names
-    the subject either way, so a guest who may not be shown a tag must not be shown the fact that a
-    box knows it, and a subject routed through the wrong read would come back visible to somebody
-    it should not.
-    """
     admin = sign_in(client, "admin")
     box = add_a_box(client)
     tag = _a_tag(client)
@@ -430,11 +361,6 @@ def test_a_TAG_this_account_may_not_see_is_left_off_the_ledger_too(client: TestC
 
 
 def test_a_subject_this_account_may_not_see_is_left_off_the_ledger(client: TestClient) -> None:
-    """The row names a PERSON. A guest who may not be shown them must not be shown the fact that a
-    box knows them either (which is a statement about that person, made on a page they are
-    supposed to be absent from), and the totals beside the list count only what it may hold, so
-    they do not say how many rows were left off either.
-    """
     admin = sign_in(client, "admin")
     box = add_a_box(client)
     person = _linked_person(client, box, image_url=None)
@@ -452,7 +378,6 @@ def test_a_subject_this_account_may_not_see_is_left_off_the_ledger(client: TestC
 def test_the_names_nobody_could_choose_for_are_a_list_rather_than_a_number(
     client: TestClient,
 ) -> None:
-    """A declined name is a row on a list to work from, not only a number in a job's note."""
     sign_in(client, "admin")
     person = a_person(client)
     write_undecided(client, "person", person, candidates=2)
@@ -468,10 +393,6 @@ def test_the_names_nobody_could_choose_for_are_a_list_rather_than_a_number(
 def test_the_undecided_list_opens_at_its_row_and_where_it_was_once_that_row_is_decided(
     client: TestClient,
 ) -> None:
-    """`from` names the row a page began at, the way every list in Organize keeps its page in its
-    address. Choosing for that name takes it off the list (the ordinary way the row goes), and
-    then `near`, where it was, is the page served: the rows after it have closed up, so the same
-    place is the same page. Serving the top instead would be page one after every decision."""
     sign_in(client, "admin")
     names = sorted(
         a_person(client, name) for name in ("Bryn Calloway", "Cassia Lynn", "Elina Sorrel")
@@ -503,7 +424,6 @@ def test_the_undecided_list_opens_at_its_row_and_where_it_was_once_that_row_is_d
 def test_a_name_this_account_may_not_see_is_left_off_the_undecided_list(
     client: TestClient,
 ) -> None:
-    """Same rule as the ledger beside it, and the same reason: the row IS a person."""
     admin = sign_in(client, "admin")
     person = a_person(client)
     write_undecided(client, "person", person, candidates=2)
@@ -517,9 +437,6 @@ def test_a_name_this_account_may_not_see_is_left_off_the_undecided_list(
 def test_a_page_of_either_list_holds_its_size_of_what_this_account_may_see(
     client: TestClient,
 ) -> None:
-    """A row this account may not see is stepped over before the page is cut, not after: a page
-    of one is never empty while rows remain, the total counts what the pages hold, and a row's
-    place is counted among the rows shown."""
     admin = sign_in(client, "admin")
     box = add_a_box(client)
     people = sorted(_linked_person(client, box, image_url=None) for _ in range(3))
@@ -546,12 +463,6 @@ def test_a_page_of_either_list_holds_its_size_of_what_this_account_may_see(
 
 
 def test_keeping_a_picture_reads_the_address_out_of_sifts_own_copy(client: TestClient) -> None:
-    """The address never comes out of the request.
-
-    What the browser holds is Sift's own proxy address for the picture; handing that back is an
-    address on the wrong host, which the adapter refuses. So the body names the subject and the
-    picture is looked up in what this box already said.
-    """
     sign_in(client, "admin")
     box = add_a_box(client)
     person = _linked_person(client, box, image_url="https://stashdb.example/jane.png")
@@ -570,12 +481,9 @@ def test_keeping_a_picture_reads_the_address_out_of_sifts_own_copy(client: TestC
 
     assert answer.status_code == 204, answer.text
     assert asked == ["https://stashdb.example/jane.png"]
-    # And it is the person's COVER (the one picture every wall draws them by), not a file in a
-    # cache no screen reads. See `SubjectCovers`.
     cover = client.get(f"/api/people/{person}/cover")
     assert cover.status_code == 200, cover.text
     assert cover.headers["content-type"].startswith("image/")
-    # By the user who pressed it, naming the box: "Cover set to StashDB's picture".
     (said,) = _read(
         db_path(client),
         "SELECT actor_kind, payload FROM workbench_decisions"
@@ -613,7 +521,6 @@ def test_keeping_a_picture_for_somebody_who_is_not_there_is_a_404(client: TestCl
 def test_keeping_a_picture_from_a_box_that_is_not_linked_to_them_is_a_404(
     client: TestClient,
 ) -> None:
-    """ "This box is not linked to that" is the honest answer, and it is what the sweep gets."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -660,7 +567,6 @@ def test_a_picture_that_will_not_come_back_is_a_404_rather_than_a_kept_blank(
 
 
 def test_bytes_that_are_not_a_picture_are_refused_rather_than_filed(client: TestClient) -> None:
-    """A login wall saved under a `.png` is a broken image on every screen that name appears on."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = _linked_person(client, box, image_url="https://stashdb.example/jane.png")
@@ -679,8 +585,6 @@ def test_bytes_that_are_not_a_picture_are_refused_rather_than_filed(client: Test
 
 
 def test_a_picture_is_kept_under_a_sites_own_name_too(client: TestClient) -> None:
-    """The subject is resolved through the read that knows what kind of thing it is, and the
-    picture lands on THAT kind's cover column."""
     sign_in(client, "admin")
     box = add_a_box(client)
     site = _a_site(client)
@@ -742,15 +646,9 @@ def test_a_picture_is_kept_under_a_tags_own_name_too(client: TestClient) -> None
     assert client.get(f"/api/tags/{tag}/cover").status_code == 200
 
 
-# --- every press about something kept local, and the reads beside it ------------------------------
-
-
 def test_every_press_that_would_ask_about_or_apply_to_a_person_kept_local_is_refused_kept_local(
     client: TestClient,
 ) -> None:
-    """The chooser's search, a link, a refresh and keeping a box's picture as the cover: each
-    answers the door's sentence with a 409 (never a 500, never a quiet 200), and no box is
-    asked anything."""
     from sift.slices.stash_boxes.service import KEPT_LOCAL
 
     sign_in(client, "admin")
@@ -813,7 +711,6 @@ def test_what_is_held_and_taking_fields_answer_404_for_a_record_nobody_may_see(
 def test_a_kind_this_build_has_no_writer_for_holds_nothing_to_show(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A 404 in words, not a KeyError, where the composition handed in no writer for the kind."""
     from sift.kernel import wiring
 
     sign_in(client, "admin")
@@ -888,9 +785,6 @@ def test_a_record_whose_writer_lists_no_aliases_is_answered_as_it_stands(
 def test_a_kept_link_carries_the_boxs_own_page_for_the_entry(
     client: TestClient,
 ) -> None:
-    """What the record's stash-box section presses through to, on the one route every viewer
-    reads. Worked out on the server (see `entry_page`), so the screen never builds an address on a
-    box. A box whose pages Sift does not know carries none, and its id is drawn as text."""
     sign_in(client, "admin")
     known = client.post(
         "/api/stash-boxes",
@@ -915,15 +809,9 @@ def test_a_kept_link_carries_the_boxs_own_page_for_the_entry(
     ]
 
 
-# --- which box gave a field ----------------------------------------------------------------------
-
-
 def test_a_link_says_which_fields_its_box_gave_from_the_runs_written_at_the_time(
     client: TestClient,
 ) -> None:
-    """The record's hover says "From <box>, fetched <when>" and the band says what each box filled
-    in: both read `gave`, worked out from the runs written with each write. A list is merged from
-    every box that answered, so it is never one box's."""
     sign_in(client, "admin")
     box = add_a_box(client)
     person = a_person(client)
@@ -955,8 +843,6 @@ def test_a_link_says_which_fields_its_box_gave_from_the_runs_written_at_the_time
 
 
 def test_a_value_typed_over_a_boxs_is_no_longer_said_to_be_from_it() -> None:
-    """The runs say which box WROTE a field last; the value held now says whether that is still
-    where it came from."""
     from sift.slices.stash_boxes.router import _still_given
     from sift.slices.stash_boxes.service import Linked
 
@@ -984,7 +870,6 @@ def test_a_value_typed_over_a_boxs_is_no_longer_said_to_be_from_it() -> None:
 def test_a_studio_that_may_be_a_person_is_asked_and_answered_over_http(
     client: TestClient,
 ) -> None:
-    """The question's page, its Yes with the receipt an Undo is pressed on, and the Undo itself."""
     from sift.testing.library import write_rows
 
     sign_in(client, "admin")
@@ -1063,7 +948,6 @@ def test_a_studio_that_may_be_a_person_is_asked_and_answered_over_http(
         "site-9"
     ]
 
-    # No: it stays a Site, said so, and is not asked about again; neither answer can follow it.
     no = client.post("/api/stash-boxes/creator-sites/site-9/site")
     assert no.status_code == 200, no.text
     assert no.json()["said"] == "Esme Wrenfield stays a Site"

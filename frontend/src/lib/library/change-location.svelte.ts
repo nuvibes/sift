@@ -1,7 +1,4 @@
 /* LIVE: nothing moves it (a running check is asked again on a timer, and the dialog reads the last change each time it opens) */
-/* Change location: the library folders under an old place, the check of the new one, and the
- * change. The shapes follow the server's `LocationPlanView`, `LocationCheckView`,
- * `LocationChanged` and `LastLocationChange`. */
 
 import { api, ApiError, request } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -16,14 +13,12 @@ type LastChange = components['schemas']['LastLocationChange'];
 
 const BASE = '/library/roots/change-location';
 
-/** How often a running check is asked about. */
 export const POLL_MS = 700;
 
 export class ChangeLocation {
 	oldStart = $state('');
 	newStart = $state('');
 	planned = $state<PlannedFolder[] | null>(null);
-	/** The folders that will change, by root id. */
 	chosen = $state<string[]>([]);
 	check = $state<LocationCheck | null>(null);
 	goOn = $state(false);
@@ -31,10 +26,8 @@ export class ChangeLocation {
 	refusal = $state<string | null>(null);
 	last = $state<LastChange | null>(null);
 	private timer: ReturnType<typeof setTimeout> | null = null;
-	/* Raised by `stop`, so an answer asked for before it is dropped. */
 	private generation = 0;
 
-	/** Whether the chosen folders may change now: checked, none refused, missing files agreed. */
 	ready = $derived.by(() => {
 		const check = this.check;
 		if (!check || check.state !== 'done') return false;
@@ -43,7 +36,6 @@ export class ChangeLocation {
 		return this.goOn || !chosen.some((one) => one.verdict === 'some_missing');
 	});
 
-	/** Whether any chosen folder has files missing at the new place. */
 	someMissing = $derived(
 		(this.check?.folders ?? []).some(
 			(one) => this.chosen.includes(one.root_id) && one.verdict === 'some_missing'
@@ -58,7 +50,6 @@ export class ChangeLocation {
 		}
 	}
 
-	/** The library folders under the old place, each with where it would be. */
 	async plan(preselect?: string[]): Promise<void> {
 		this.stop();
 		this.check = null;
@@ -112,7 +103,6 @@ export class ChangeLocation {
 		}, POLL_MS);
 	}
 
-	/** A folder the check refused is left out, so the rest may still change. */
 	private dropRefused(): void {
 		const refused = (this.check?.folders ?? [])
 			.filter((one) => one.verdict === 'refused')
@@ -129,13 +119,10 @@ export class ChangeLocation {
 		try {
 			await api.del(`${BASE}/check/${id}`);
 			left = await api.get<LocationCheck>(`${BASE}/check/${id}`);
-		} catch {
-			// Nothing to show of a check that cannot be read again.
-		}
+		} catch {}
 		if (current()) this.check = left;
 	}
 
-	/** Change the location of the chosen folders; the server's notes, or null when refused. */
 	async change(): Promise<LocationChanged | null> {
 		const check = this.check;
 		if (!check) return null;
@@ -148,7 +135,6 @@ export class ChangeLocation {
 		return changed;
 	}
 
-	/** Undo the last change: the same folders, from where they are now back to where they were. */
 	async undo(): Promise<void> {
 		const last = this.last;
 		if (!last) return;
@@ -157,7 +143,6 @@ export class ChangeLocation {
 		await this.plan(last.root_ids);
 	}
 
-	/** Ask no more, and keep no answer still on its way. */
 	stop(): void {
 		if (this.timer !== null) clearTimeout(this.timer);
 		this.timer = null;
@@ -165,7 +150,6 @@ export class ChangeLocation {
 		this.busy = false;
 	}
 
-	/** Whether nothing has stopped the store since this was called. */
 	private sitting(): () => boolean {
 		const mine = this.generation;
 		return () => mine === this.generation;
@@ -190,13 +174,10 @@ function refusalOf(error: unknown): string {
 	return UNREACHABLE;
 }
 
-/** Opened from one library folder's menu: that folder's own place, and that folder alone. */
 export function oneFolder(root: { id: string; path: string }): { from: string; picked: string[] } {
 	return { from: root.path, picked: [root.id] };
 }
 
-/** The places a library folder can be named by: its own path, then each folder above it, up to
- * the drive, the share or the root. Chosen rather than typed, since only these can find it. */
 export function startsOf(path: string): string[] {
 	const share = /^(\\\\[^\\]+\\[^\\]+)/.exec(path)?.[1];
 	const drive = /^([A-Za-z]:\\)/.exec(path)?.[1];

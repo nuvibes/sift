@@ -1,5 +1,3 @@
-/* The names to choose an entry for: a list or a record that could not be read, and a name that
- * leaves once its entry is chosen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
@@ -21,7 +19,6 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: { get: mocks.get }
 }));
-/* The chooser has tests of its own; what it is handed, and what it says back, is this list's. */
 vi.mock('$lib/components/record/LinkToStashBox.svelte', () => ({
 	default: (_at: unknown, props: unknown) => {
 		mocks.sheet = props;
@@ -33,7 +30,6 @@ const sheet = () => mocks.sheet as Sheet | null;
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
-/** The names the server holds, and what a read of the list or of a record throws. */
 let names: string[];
 let listFails: boolean;
 let recordFails: boolean;

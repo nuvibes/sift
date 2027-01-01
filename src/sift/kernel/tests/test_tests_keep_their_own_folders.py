@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test never reaches the folders Sift uses by default."""
 
 from __future__ import annotations
 
@@ -27,8 +26,6 @@ def test_every_default_folder_is_replaced_for_the_session() -> None:
 def test_a_temporary_folder_nobody_names_a_place_for_goes_with_the_session(
     tmp_path: Path,
 ) -> None:
-    """What a test makes and leaves is under the one folder the session removes when it ends;
-    pytest's own, which keeps the last few runs to be looked at, is not."""
     made = Path(tempfile.mkdtemp())
     assert any(own_folders.inside(made, root) for root in own_folders._ROOTS)
     assert not any(own_folders.inside(tmp_path, root) for root in own_folders._ROOTS)

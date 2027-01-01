@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How one session went: the pages of a recap's longest session, in the order they were opened.
-
-Read when the card is drawn, from the visits themselves, and named through the access layer as
-the vault shut: a page about something hidden is left out of the path whoever reads it, open vault
-or not, so the card never names something hidden and may always be saved; a page the reader may
-not be shown, and a thing since gone, go with it. The rest is each page as a link: a person's, a
-Site's, a wall, Settings.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +21,6 @@ from sift.slices.insights.statements import Named, named
 
 router = APIRouter(tags=["insights"])
 
-#: The most pages a path draws: the first few and the last, with how many fell between.
 FIRST, LAST = 5, 2
 
 _VISITS = """
@@ -38,8 +29,6 @@ SELECT place, ref, hidden, opened_at_ms FROM page_visits
  ORDER BY opened_at_ms, id
 """
 
-#: The walls, by the word a visit keeps, with the screen's own name and address. Not Hidden: a
-#: visit there says the reader has something hidden.
 _WALLS: dict[str, tuple[str, str]] = {
     "library": ("Browse", "/browse"),
     "search": ("Search", "/browse"),
@@ -73,12 +62,10 @@ class SessionStep(Wire):
 
 class SessionPath(Wire):
     steps: list[SessionStep]
-    #: The pages between the first few and the last, not drawn.
     more: int = 0
 
 
 def _place(place: str, ref: str) -> HistoryPiece | None:
-    """A page about a place rather than a thing: its name and address, or None for one unknown."""
     if place == "wall":
         found = _WALLS.get(ref)
     elif place == "insights":
@@ -104,7 +91,6 @@ async def _piece(access: Repository, viewer: Viewer, place: str, ref: str) -> Hi
 
 
 def session_of(body: str) -> str | None:
-    """The session a recap's session card is about, from the figure it keeps."""
     for card in kept_cards(body):
         if card.kind == "session" and card.recipe is not None:
             for name in card.recipe.sources:

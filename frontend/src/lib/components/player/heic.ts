@@ -1,20 +1,13 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/*
- * Whether this browser draws a phone's HEIC, asked once per tab: of `ImageDecoder` where there is
- * one, else by drawing an eight-pixel sample held here (plain http withholds the decoder), so no
- * request is spent. A no draws the copy immediately; with no answer the original is tried first.
- */
+// quirk: A page served over plain http has no ImageDecoder
 
-/** `undefined` until asked, `null` where the browser cannot say. */
 let known: boolean | null | undefined;
 let asking: Promise<boolean | null> | null = null;
 
-/** The answer so far, without asking. */
 export function drawsHeicNow(): boolean | null | undefined {
 	return known;
 }
 
-/** Ask, once; every caller after the first shares the one answer. */
 export function drawsHeic(): Promise<boolean | null> {
 	asking ??= (async () => {
 		const decoder = globalThis.ImageDecoder;
@@ -33,7 +26,6 @@ export function drawsHeic(): Promise<boolean | null> {
 	return asking;
 }
 
-/** An eight-pixel HEIC, so a browser can be asked by drawing one. */
 const SAMPLE = [
 	'AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAXxtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAA',
 	'AAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAABoAABAAAAAAAAACYAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAA',
@@ -46,7 +38,6 @@ const SAMPLE = [
 
 const SAMPLE_WAIT_MS = 2000;
 
-/** True drawn, false refused, null no answer in time. */
 function drawsSample(): Promise<boolean | null> {
 	if (typeof Image === 'undefined') return Promise.resolve(null);
 	return new Promise((settle) => {
@@ -62,7 +53,6 @@ function drawsSample(): Promise<boolean | null> {
 	});
 }
 
-/** Forget the answer, for a test that stands in another browser. */
 export function forgetHeic(): void {
 	known = undefined;
 	asking = null;

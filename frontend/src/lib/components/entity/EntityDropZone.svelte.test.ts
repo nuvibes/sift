@@ -1,4 +1,3 @@
-/* A link dropped on an entity page is fetched, and fetching is an admin's: a guest is not offered it. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

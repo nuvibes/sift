@@ -1,5 +1,3 @@
-/* Privacy and Security: who can reach Sift (the public address, and network sharing with what
- * Windows lets through) is one group here; what every guest may do is on User Management. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { COPY } from './Privacy.search';
@@ -22,7 +20,6 @@ describe('the Privacy pane', () => {
 		const sharing = drawn.indexOf('<NetworkSharing continues={session.isAdmin} />');
 		expect(reaching).toBeGreaterThan(-1);
 		expect(sharing).toBeGreaterThan(reaching);
-		// Nothing between the close of Reaching Sift and the switch but the admin guard's end.
 		const between = drawn.slice(drawn.indexOf('</SettingGroup>', reaching), sharing);
 		expect(between.replace(/\s+/g, ' ').trim()).toBe('</SettingGroup> {/if}');
 		expect(drawn).not.toContain('<TaskWhen');
@@ -47,7 +44,6 @@ describe('the Privacy pane', () => {
 		expect(keep).toBeGreaterThan(-1);
 		expect(searches).toBeGreaterThan(keep);
 		expect(clear).toBeGreaterThan(searches);
-		// The install's rule stays an admin's inside the group everybody has.
 		expect(inside.slice(keep, searches)).toContain('{#if session.isAdmin}');
 		expect(resolveAddress('privacy', 'privacy.search_history')).toEqual({
 			section: 'privacy',
@@ -88,7 +84,6 @@ describe('the outer door', () => {
 		const signIn = groupAt(drawn, 'heading="Sign-in"');
 		expect(signIn).toContain('SESSION_DAYS_KEY');
 		expect(signIn).not.toContain('PUBLIC_ADDRESS_KEY');
-		// Both groups are an admin's: the guard opens before Sign-in and closes after Reaching Sift.
 		const guard = drawn.lastIndexOf('{#if session.isAdmin}', drawn.indexOf('heading="Sign-in"'));
 		expect(guard).toBeGreaterThan(-1);
 		expect(resolveAddress('general', 'privacy.network_sharing')).toEqual({
@@ -98,8 +93,6 @@ describe('the outer door', () => {
 	});
 });
 
-/* SIGN EVERYONE OUT: an admin's, beside Failed sign-ins, behind a confirm that says what it does.
- * From outside the server asks for the password first, and the client's own dialog asks it. */
 describe('signing everyone out', () => {
 	function signIn(): string {
 		const drawn = markup();

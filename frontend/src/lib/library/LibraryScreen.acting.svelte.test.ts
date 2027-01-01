@@ -1,7 +1,3 @@
-/* The library folders on the Library pane: what each row says about where its folder is, opening
- * one out, its menu's Scan now and Remove, picking one, the empty and failed screens, and the
- * preferences registered into the section. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -57,7 +53,6 @@ function json(body: unknown, status = 200): Response {
 	});
 }
 
-/** The server: the roots and folders a test names, and whatever it answers on top. */
 function serving(
 	roots: unknown[],
 	folders: unknown[] = [TOP, INNER],
@@ -228,7 +223,6 @@ describe('where each library folder is', () => {
 		serving([root({ kind: 'nas', reachable: null })]);
 		await open();
 		expect(badge()).toBe('On a network drive. Sift is checking the connection.');
-		// The colour of an answer waits for the answer.
 		expect(host!.querySelector('.badge[aria-label]')?.classList.contains('local')).toBe(true);
 		void unmount(mounted!);
 

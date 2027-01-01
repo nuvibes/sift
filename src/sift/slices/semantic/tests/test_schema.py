@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What this feature records about the library, and what it deliberately does not.
-
-The table here is the resumable half: which files have been described, by which model, and when.
-The numbers themselves live somewhere else, in a table type that arrives with an add-on, and the
-point of this file is that **boot does not touch that table at all**. An install whose SQLite
-cannot load the add-on has to start normally and lose one feature, so nothing at boot may depend on
-it being there.
-
-The model revision is stored per file for a reason that does not announce itself: numbers from two
-different models are not comparable, and mixing them does not fail. It returns wrong neighbours,
-quietly, forever. So a file described by a model that is no longer the configured one is stale, and
-this row is how that is known without re-reading anything.
-"""
 
 from __future__ import annotations
 
@@ -34,7 +21,6 @@ async def test_the_record_of_what_has_been_described_is_made_at_boot(temp_db: Da
 
 
 async def test_the_vector_table_is_not_made_at_boot(temp_db: Database) -> None:
-    """Boot must not depend on an add-on that some machines cannot load."""
     await temp_db.initialize_schema()
 
     assert (
@@ -72,8 +58,6 @@ async def test_bringing_the_schema_up_a_second_time_does_nothing(temp_db: Databa
 
 
 async def test_a_described_file_is_forgotten_when_the_file_is(temp_db: Database) -> None:
-    """The row is about an asset. When the asset goes, a row saying it was described is a claim
-    about something that no longer exists."""
     await temp_db.initialize_schema()
     await _seed_asset(temp_db, "asset1")
     await _mark_described(temp_db, "asset1")
@@ -84,8 +68,6 @@ async def test_a_described_file_is_forgotten_when_the_file_is(temp_db: Database)
 
 
 async def test_a_database_already_at_this_version_is_left_alone(temp_db: Database) -> None:
-    """Called directly, because the kernel does not call an initializer whose version already
-    matches, so this is what would happen if a later version ever did."""
     await temp_db.initialize_schema()
     await _seed_asset(temp_db, "asset1")
     await _mark_described(temp_db, "asset1")
@@ -98,7 +80,6 @@ async def test_a_database_already_at_this_version_is_left_alone(temp_db: Databas
 
 
 async def test_a_record_cannot_name_a_file_that_does_not_exist(temp_db: Database) -> None:
-    """The index is derived from the library, so a row about nothing is not a state worth having."""
     await temp_db.initialize_schema()
 
     with pytest.raises(IntegrityError):
@@ -108,7 +89,6 @@ async def test_a_record_cannot_name_a_file_that_does_not_exist(temp_db: Database
 async def test_an_index_described_before_the_keys_is_keyed_when_the_library_opens(
     temp_db: Database,
 ) -> None:
-    """The step that adds the keys fills them from the frames already held."""
     from sift.slices.semantic.store import DIMENSION, VectorStore
 
     await temp_db.initialize_schema()
@@ -175,7 +155,6 @@ async def test_the_counts_follow_every_record_and_every_frame(temp_db: Database)
 async def test_a_file_that_leaves_with_its_numbers_held_is_kept_as_unrecorded(
     temp_db: Database,
 ) -> None:
-    """Its record goes with it and its numbers cannot: the one row Maintenance asks about."""
     await temp_db.initialize_schema()
     for one in ("gone", "kept", "unread"):
         await _seed_asset(temp_db, one)
@@ -218,9 +197,6 @@ async def test_an_index_described_before_the_counts_is_counted_when_the_library_
     assert await _unrecorded(temp_db) == ["b"]
 
 
-# --- an older library ends as a new one does ---------------------------------------------------
-
-#: The tables keyed by file alone, as versions 1 to 7 made them.
 _INDEXED_BY_FILE = (
     """
 CREATE TABLE semantic_indexed (
@@ -239,7 +215,6 @@ CREATE TABLE semantic_file_keys (
   revision TEXT NOT NULL
 )
 """
-#: The triggers on those two tables, as version 5 made them.
 _TRIGGERS_BY_FILE = (
     """
 CREATE TRIGGER semantic_counts_file_added AFTER INSERT ON semantic_indexed BEGIN
@@ -293,14 +268,11 @@ _SINCE_VERSION_2 = (
 
 
 async def _made(database: Database) -> dict[str, str]:
-    """Every table, index and trigger of this feature with its text, but for the vector tables,
-    which are made on first use."""
     rows = await database.fetch_all(
         "SELECT type, name, COALESCE(sql, '') AS sql FROM sqlite_master"
         " WHERE (tbl_name GLOB 'semantic_*' OR name GLOB '*similar_print*')"
         " AND NOT (name GLOB '*semantic_frames*' OR name GLOB '*semantic_files*')"
     )
-    # A renamed table's name is written in quotes.
     return {
         f"{row['type']} {row['name']}": " ".join(str(row["sql"]).replace('"', "").split())
         for row in rows
@@ -384,7 +356,6 @@ async def test_a_version_7_library_ends_as_a_new_one_does(temp_db: Database) -> 
     assert [tuple(row) for row in record] == [("a", "r1", 3, 1700000000)]
     files = await temp_db.fetch_all("SELECT file, asset_id FROM semantic_file_keys ORDER BY file")
     assert [tuple(row) for row in files] == [(1, "a"), (2, "b")]
-    # Described by a second set, then forgotten under the first: still on record.
     await _mark_described(temp_db, "a", revision="r2")
     await temp_db.execute("DELETE FROM semantic_indexed WHERE revision = 'r1'")
     assert await _unrecorded(temp_db) == ["b"]

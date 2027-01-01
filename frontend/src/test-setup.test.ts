@@ -1,9 +1,3 @@
-/* The one filter in `test-setup.ts`, put to a stack of each kind.
- *
- * A console filter is the classic silent gate: broken open it hides every warning in the suite and
- * reports nothing, and the run still passes. So the predicate is asked about a warning it must drop
- * and about three it must not, and the file it lives in is the file the whole suite loads.
- */
 import { mount } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,11 +12,9 @@ import {
 	stopTimers
 } from './test-setup';
 
-/** What the framework actually passes to `console.warn` in a development build. */
 const DERIVED_INERT =
 	'%c[svelte] derived_inert\n%cReading a derived belonging to a now-destroyed effect may result in stale values';
 
-/** A real stack, shortened: a library timer landing after the component was unmounted. */
 const LIBRARY_TIMER = [
 	'Error',
 	'    at Module.derived_inert (/work/sift/frontend/node_modules/svelte/src/internal/client/warnings.js:82:16)',
@@ -31,7 +23,6 @@ const LIBRARY_TIMER = [
 	'    at listOnTimeout (node:internal/timers:605:17)'
 ].join('\n');
 
-/** The same warning, raised while one of our own components is on the stack. */
 const OUR_COMPONENT = [
 	'Error',
 	'    at Module.derived_inert (/work/sift/frontend/node_modules/svelte/src/internal/client/warnings.js:82:16)',
@@ -54,11 +45,6 @@ describe('the library teardown filter', () => {
 	});
 
 	it('is not defeated by its own frame, which is in every stack it reads', () => {
-		/* The regression this file exists for as much as the filter does. The stack is taken inside
-		   the replacement, so this file is always the innermost frame, and it sits under
-		   `frontend/src` like any component. Counted as our code, the filter suppresses nothing and
-		   the suite goes on printing every warning, which looks exactly like a filter that has not
-		   been written yet. */
 		const withOurOwnFrame = [
 			'Error',
 			'    at console.warn (/work/sift/frontend/src/test-setup.ts:171:38)',
@@ -81,9 +67,7 @@ describe('the network guard', () => {
 		await expect(fetch('http://localhost/api/loops')).rejects.toThrow(
 			`${NETWORK_REFUSED}: GET http://localhost/api/loops`
 		);
-		// What `afterEach` does: the refusal was kept, so the client swallowing it changes nothing.
 		expect(() => refuseStrays()).toThrow(/GET http:\/\/localhost\/api\/loops/);
-		// And it forgets once said, so the next test starts clean.
 		expect(() => refuseStrays()).not.toThrow();
 	});
 
@@ -93,9 +77,7 @@ describe('the network guard', () => {
 			'Nothing is listening in this test'
 		);
 		await expect(fetch('/api/insights/path')).rejects.toBeInstanceOf(TypeError);
-		// Not kept: the file said it leaves this one unanswered.
 		expect(() => refuseStrays()).not.toThrow();
-		// A neighbouring address is still refused and still told.
 		await expect(fetch('http://localhost:3000/api/insights')).rejects.toThrow(NETWORK_REFUSED);
 		expect(() => refuseStrays()).toThrow(/GET http:\/\/localhost:3000\/api\/insights$/m);
 	});

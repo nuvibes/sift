@@ -1,8 +1,5 @@
-/* The libraries this copy has opened, and what is asked of a folder before it is opened. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* The runner of last resort really starts a Python. */
 const ran: {
 	file: string;
 	args: string[];
@@ -93,8 +90,6 @@ describe('the list of libraries', () => {
 		expect(list[0]?.lastOpened).toBe(3);
 	});
 
-	/* Windows is case-insensitive, so a comparison that said otherwise would put one library in the
-	 * list twice and then offer to switch to the one already open. */
 	it('treats a differently spelled path as the same folder', () => {
 		const list = remembered(
 			remembered([], HERE, 1),
@@ -150,8 +145,6 @@ describe('asking what is in a folder', () => {
 		}
 	});
 
-	/* A THIRD OUTCOME, not folded into `unreadable`, and the difference is the whole point:
-	 * `unreadable` is a folder that is not a library, and `unknown` is Sift failing to look. */
 	it('answers unknown when the question could not be put at all', async () => {
 		const { run } = answering(null);
 		expect((await inspectLibrary(HERE, run)).verdict).toBe('unknown');
@@ -180,7 +173,6 @@ describe('the copy made before an upgrade', () => {
 		expect(asked).toEqual([[BACK_UP_FLAG, THERE.dataDir]]);
 	});
 
-	/* Null is a REFUSAL to the caller, not a detail. */
 	it('answers null when the copy could not be made, however the failure arrived', async () => {
 		expect(await backUpLibrary(THERE, answering(null).run)).toBeNull();
 		expect(await backUpLibrary(THERE, answering({ ok: false, detail: 'no room' }).run)).toBeNull();
@@ -188,7 +180,6 @@ describe('the copy made before an upgrade', () => {
 	});
 });
 
-/* How the question is actually put, when nobody hands in a runner. */
 describe('the runner of last resort', () => {
 	beforeEach(() => {
 		ran.length = 0;
@@ -205,8 +196,6 @@ describe('the runner of last resort', () => {
 		expect(ran[0]?.args.slice(-4)).toEqual(['-m', 'sift.main', INSPECT_FLAG, HERE.dataDir]);
 	});
 
-	/* No window, and a timeout: a folder on a network share that has gone away must not leave
-     somebody looking at a dialog that never arrives. */
 	it('hides the console window and gives up rather than waiting for ever', async () => {
 		answer.stdout = '{"verdict": "empty", "detail": ""}';
 
@@ -227,7 +216,6 @@ describe('the runner of last resort', () => {
 		});
 	});
 
-	/* "I could not look" rather than "that is not a library". */
 	it('answers unknown when the interpreter could not be run at all', async () => {
 		answer.error = new Error('no such file');
 		answer.stdout = '';
@@ -254,8 +242,6 @@ describe('the runner of last resort', () => {
 		});
 	});
 
-	/* Valid JSON that is not an object. `null` and a bare number both parse, and reading a verdict
-     off either would be reading a property of something that has none. */
 	it('answers unknown for JSON that is not an answer', async () => {
 		answer.stdout = '5';
 
@@ -279,7 +265,6 @@ describe('what choosing a database file means', () => {
 			kind: 'library',
 			locations: THERE
 		});
-		/* Windows names are not case-sensitive, so neither is this. */
 		expect(planForDatabase('D:\\Archive\\data\\SIFT.SQLITE3', []).kind).toBe('library');
 	});
 
@@ -291,8 +276,6 @@ describe('what choosing a database file means', () => {
 		});
 	});
 
-	/* A folder not called `data` is one somebody chose, and the folder above it could be a whole
-	 * drive. The cache goes beside the folder, named after it, never loose in the drive's root. */
 	it('never spills a cache into the folder above one somebody chose', () => {
 		expect(planForDatabase('E:\\Kept\\sift.sqlite3', [])).toEqual({
 			kind: 'library',
@@ -300,8 +283,6 @@ describe('what choosing a database file means', () => {
 		});
 	});
 
-	/* A backup copy is the file somebody kept to go back to, so it is never opened
-	 * (and so never migrated) in place: a library folder named after it is made beside it. */
 	it('makes a library folder beside any other database, named after the file', () => {
 		const file = 'D:\\Backups\\sift-before-upgrade-20260901-120000.sqlite3';
 		expect(planForDatabase(file, [])).toEqual({
@@ -367,7 +348,6 @@ describe('taking back the folders a failed copy made', () => {
 	});
 });
 
-/* The note a backend leaves when a switch was asked for on the page. */
 describe('the switch note', () => {
 	function folderWith(note: string | null): string {
 		const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sift-note-'));
@@ -388,7 +368,6 @@ describe('the switch note', () => {
 			cacheDir: path.join(target, 'cache')
 		});
 		expect(fs.existsSync(path.join(dataDir, SWITCH_NOTE))).toBe(false);
-		/* Taken once: the next restart of this library is an ordinary one. */
 		expect(takeSwitchNote(dataDir)).toBeNull();
 	});
 
@@ -407,7 +386,6 @@ describe('the switch note', () => {
 	});
 });
 
-/* THE PIN the comment beside the flags promises. */
 describe('the words the backend answers to', () => {
 	const REPO = path.resolve(__dirname, '..', '..');
 	const main = fs.readFileSync(path.join(REPO, 'src', 'sift', 'main.py'), 'utf8');
@@ -445,7 +423,6 @@ describe('the words the backend answers to', () => {
 	});
 });
 
-/* The library chosen on the page to open when Sift starts, read from a real libraries folder. */
 describe('the library that opens at start', () => {
 	function aFolder(chosen: unknown, withDatabase = true): { first: string; chosenData: string } {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sift-opening-'));
@@ -501,7 +478,6 @@ describe('the library that opens at start', () => {
 
 	it('is nothing when nothing was chosen, or the chosen library has gone', () => {
 		expect(openingAtStart(aFolder(undefined).first)).toBeNull();
-		/* A library that has never had a libraries folder at all: the mark is not there to read. */
 		expect(
 			openingAtStart(path.join(os.tmpdir(), `sift-no-mark-${process.pid}-${Date.now()}`))
 		).toBeNull();

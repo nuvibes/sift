@@ -13,11 +13,6 @@
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	/*
-	 * The piles of faces nobody named, and the discarded ones: one list under two statuses. Naming
-	 * a pile is one question for many sightings; Discard is not a delete. Every number is the
-	 * server's.
-	 */
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { onDestroy } from 'svelte';
 	import { page as address } from '$app/state';
@@ -71,12 +66,8 @@
 	interface Props {
 		status: PileStatus;
 		onpaging?: OnPaging;
-		/**
-		 * Groups read by a host (the review list); this draws them and asks the host to re-read.
-		 */
 		supplied?: FaceGroup[] | null;
 		onreload?: () => Promise<void> | void;
-		/** The host draws one empty state for its whole list. */
 		quiet?: boolean;
 		measure?: Attachment<HTMLElement>;
 	}
@@ -86,7 +77,6 @@
 	const handed = $derived(supplied !== null);
 
 	$effect(() => {
-		// A handed list's pager is the host's.
 		if (!handed) onpaging?.(paging.asPager(groups.length, total, 'groups'));
 	});
 	onDestroy(() => onpaging?.(null));
@@ -96,24 +86,15 @@
 	let loading = $state(true);
 	let failed = $state(false);
 
-	/* Paged by whole rows of the window, like every wall. */
 	const paging = new CardPaging(PILES_PER_PAGE, 'faces.groups');
 	let total = $state(0);
 	let busy = $state(false);
-	/*
-	 * The groups the open question is about, whichever menu or bar it was pressed on. Deleting has
-	 * its own dialog: a reversible sentence must not confirm a permanent act.
-	 */
 	let asking = $state<FaceGroup[]>([]);
 	let confirmOpen = $state(false);
 	let removeOpen = $state(false);
 	let aimed = $state<string | null>(null);
 	const strengths = new PickerStrengths();
 
-	/*
-	 * A page of the library's people from the server, with `total`, so a match past the wall is
-	 * found.
-	 */
 	async function askPeople(typed: string): Promise<PickPage> {
 		const asking = people.choices(typed);
 		void strengths.read();
@@ -124,17 +105,14 @@
 		};
 	}
 
-	/* Where this wall was left, in the address (`$lib/grid/anchor`); `path` is captured once. */
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/** Through `land`, in the same step as the rows (`CardPaging.land`). */
 	function settle(at: number, first: string | null | undefined) {
 		paging.land(at);
 		rememberAnchor(address.url, path, first, at);
 	}
 
-	/* Ours, or the host's re-read, which brings the counts back into step. */
 	async function load() {
 		if (handed) {
 			await onreload?.();
@@ -167,7 +145,6 @@
 		}
 	}
 
-	/* A new status starts at the top. */
 	$effect(() => {
 		void status;
 		untrack(() => {
@@ -175,26 +152,18 @@
 		});
 	});
 
-	/* `paging.size` too: a taller window holds more rows. */
 	$effect(() => {
 		void status;
 		void paging.offset;
 		void paging.size;
-		// A handed list is read by its host.
 		if (handed) return;
 		if (arriving) {
 			arriving = false;
-			// UNTRACKED: this effect's own answer writes the address.
 			paging.arrive(untrack(() => anchorIn(address.url)));
 		}
-		/* UNTRACKED: tracked, `land` clearing the anchor would ask again. */
 		untrack(() => void load());
 	});
 
-	/*
-	 * Watching `loaded` alone: watching `loading` too loops as fast as the machine can go on a
-	 * refusal.
-	 */
 	$effect(() => {
 		const stale = !people.loaded;
 		untrack(() => {
@@ -202,10 +171,6 @@
 		});
 	});
 
-	/*
-	 * Groups that look like somebody in a fingerprints file, asked about while that is off; open
-	 * tab only.
-	 */
 	let offers = $state<Map<string, FingerprintOffer>>(new Map());
 	let madeHere = $state<Map<string, FromFingerprints>>(new Map());
 	const namesakes = new NamesakeQuestion();
@@ -219,7 +184,6 @@
 		untrack(() => void readOffers());
 	});
 
-	/* A share moving changes every pile's size; a handed list is reloaded by its host. */
 	reloadOnLibraryChange(() => {
 		void readOffers();
 		if (!handed) void load();
@@ -242,10 +206,6 @@
 		}
 	}
 
-	/**
-	 * Naming a pile names every face in it as that person, in one write (`/faces/name`,
-	 * `whole_group`); a vaulted face is skipped and counted.
-	 */
 	async function name(group: FaceGroup, who: PickChoice) {
 		busy = true;
 		try {
@@ -263,25 +223,15 @@
 		}
 	}
 
-	/**
-	 * Create and pick, as every picker does; the picker offers create only when no row has the
-	 * name.
-	 */
 	function makePerson(named: string): Promise<PickChoice> {
 		return Promise.resolve(typedPerson(named));
 	}
 
-	/*
-	 * The shared selection gesture: a long press starts it, and clicks are caught on the way DOWN.
-	 */
 	const selection = new Selection();
 	const selecting = $derived(selection.count > 0);
 	const gesture = new TileGesture(selection, () => groups.map((group) => group.id));
 	const picked = $derived(selection.ordered(groups.map((group) => group.id)));
 
-	/*
-	 * Both answers always built, one dimmed, so the bar keeps its shape; naming points at the card.
-	 */
 	const menuIds = $derived(aimed ? [aimed] : picked);
 	const one = $derived(menuIds.length === 1);
 	const verbs = $derived(
@@ -311,12 +261,10 @@
 	);
 	const shape = $derived(barShape(verbs));
 
-	/* Right-clicking a group that is not picked picks it. */
 	function aimAt(groupId: string) {
 		aimed = selection.has(groupId) ? null : groupId;
 	}
 
-	/* A page turn or a new tab lets go of the selection. */
 	$effect(() => {
 		void status;
 		void paging.offset;
@@ -328,7 +276,6 @@
 	}
 
 	function onEscape(event: KeyboardEvent) {
-		// Picks only (`TileGesture.undoKeys`); no data.
 		if (gesture.undoKeys(event)) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -372,7 +319,6 @@
 				{ tone: 'error' }
 			);
 		}
-		// Undoable, those that went before a refusal included; permanent means no scan raises them.
 		if (decisions.length > 0) {
 			decided(
 				decisions.length === 1
@@ -407,7 +353,6 @@
 		removeOpen = true;
 	}
 
-	/* Who the one group asked about looks like; nobody for several. */
 	const looksLike = $derived(asking.length === 1 ? offers.get(asking[0].id)?.name : undefined);
 	const discarding = $derived(discardGroupsAsks(asking.length, looksLike));
 	const deleting = $derived(
@@ -418,10 +363,8 @@
 		)
 	);
 
-	/** The most faces one request may name (the server's `MAX_FACES_PER_DECISION`). */
 	const FACES_A_REQUEST = 500;
 
-	/** Forget every face in these groups, the ones past each card's few included; no file is touched. */
 	async function removeAll(chosen: FaceGroup[]) {
 		if (chosen.length === 0 || busy) return;
 		busy = true;
@@ -437,7 +380,6 @@
 			for (let at = 0; at < tracks.length; at += FACES_A_REQUEST) {
 				announceSkipped(await removeFaces(tracks.slice(at, at + FACES_A_REQUEST)), 'face');
 			}
-			// No Undo: the server records no decision for a removal.
 			decided(tracks.length === 1 ? 'That face is deleted' : 'Those faces are deleted', null, {
 				after: load
 			});
@@ -461,7 +403,6 @@
 			: `${counted(group.size)} faces that look like one Person`;
 	}
 
-	/* The declared pile verbs behind the chevron, each asking its own confirmation. */
 	function rarer(group: FaceGroup): Answer[] {
 		return pileVerbs({
 			setAside: askToDiscard,
@@ -478,10 +419,8 @@
 
 <svelte:window onkeydown={onEscape} />
 
-<!-- The shared bar every wall of tiles uses; the count is of piles. -->
 <ActionBar count={picked.length} noun="group" onclear={() => selection.clear()}>
 	{#snippet actions()}
-		<!-- The same bar on both tabs; naming dimmed and pointing at the card. -->
 		<VerbButtons verbs={shape.named} ids={picked} />
 	{/snippet}
 	{#snippet overflow()}
@@ -489,7 +428,6 @@
 	{/snippet}
 </ActionBar>
 
-<!-- Only while nothing is on screen: a reload keeps what is drawn. -->
 {#if !handed && loading && groups.length === 0}
 	<Loading>
 		<CardWall>
@@ -501,7 +439,7 @@
 {:else if failed}
 	<Problem message="Sift couldn't load those groups." />
 {:else if groups.length === 0 && quiet}
-	<!-- Nothing: the host draws one empty state for the whole list. -->
+
 {:else if groups.length === 0}
 	<Empty scope="block">
 		{status === 'open'
@@ -514,7 +452,6 @@
 			{@const offer = status === 'open' ? offers.get(group.id) : undefined}
 			{@const made = madeHere.get(group.id)}
 			<li>
-				<!-- `DecisionCard`'s shape: the crops, "Who is this?", the answers. -->
 				{#snippet asked()}
 					{#if made?.joined}
 						Added these faces to <a href={pageOf('person', made.id)}>{made.name}</a>
@@ -529,7 +466,7 @@
 				{#snippet said()}{groupSays(group)}{/snippet}
 				{#snippet answered()}
 					{#if made}
-						<!-- Answered: the link in the question is the way on. -->
+
 					{:else if offer}
 						<Answers
 							yes={{
@@ -569,10 +506,6 @@
 						/>
 					{/if}
 				{/snippet}
-				<!--
-				`PickMenu` behind the button, portalled, so a right-click there reaches the
-				browser's own menu.
-				-->
 				{#snippet picker()}
 					<PickMenu
 						label="Add as Person"
@@ -589,10 +522,6 @@
 						{/snippet}
 					</PickMenu>
 				{/snippet}
-				<!--
-				The thumbnails link into the whole pile, Discarded too; the menu answers anywhere on
-				the card.
-				-->
 				<ContextMenu
 					label="Actions for this group"
 					triggerClass="group-trigger"
@@ -646,7 +575,6 @@
 />
 
 <style>
-	/* No box of its own, as `DataRow`'s `.row-trigger`. */
 	:global(.group-trigger) {
 		display: contents;
 	}

@@ -1,4 +1,3 @@
-/* Text copied and pasted through a browser that allows it, and a picture that does not decode. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyPicture, copyText, readClipboard } from './clipboard';
 

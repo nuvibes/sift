@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the `plays` table promises: a watch history that outlives the file, and one row a sitting.
-
-Built on two hand-written parent tables rather than the whole schema, so the test is about this
-table's keys and constraints and nothing else.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +22,6 @@ GONE = "01HX0000000000000000000903"
 
 
 async def _library(connection: Connection) -> None:
-    """One user, two files, the plays table, and a sitting with each file."""
     await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
     await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, title TEXT)")
     await player_schema.initialize_player(connection, on_disk=0)
@@ -53,13 +47,10 @@ async def test_a_sitting_outlives_the_file_it_was_about(temp_db: Database) -> No
 
         await connection.execute("DELETE FROM assets WHERE id = ?", (GONE,))
 
-        # Both rows. The one about a file that is gone is what "you watched 240 hours this year"
-        # is made of, and the file being tidied away does not unwatch it.
         assert await _ids(connection) == ["play-kept", "play-orphan"]
 
 
 async def test_removing_the_user_still_takes_its_history(temp_db: Database) -> None:
-    """A user removed is the deliberate forget, so that key cascades."""
     async with temp_db.write() as connection:
         await _library(connection)
 
@@ -69,12 +60,6 @@ async def test_removing_the_user_still_takes_its_history(temp_db: Database) -> N
 
 
 async def test_one_sitting_of_one_file_cannot_become_two_rows(temp_db: Database) -> None:
-    """The unique index, which is what makes "one row per sitting" a property rather than a habit.
-
-    Scoped to the user and the file as well, so the three things a repeated id could otherwise
-    damage are each checked: the same sitting twice is refused, the same id on a second FILE is an
-    ordinary row, and the same id from a second USER is an ordinary row.
-    """
     async with temp_db.write() as connection:
         await _library(connection)
         await connection.execute("INSERT INTO users (id, name) VALUES ('other', 'guest')")
@@ -115,19 +100,12 @@ async def test_a_screen_the_list_does_not_name_is_refused_by_the_column(
 
 
 def _listed(stored: str, column: str) -> tuple[str, ...]:
-    """The values a column's CHECK names, read out of the table's stored definition."""
     found = re.search(rf"CHECK\s*\(\s*{column}\s+IN\s*\(([^)]*)\)", stored)
     assert found, f"no CHECK on {column}"
     return tuple(value.strip().strip("'") for value in found.group(1).split(","))
 
 
 async def test_the_columns_agree_with_the_wire(temp_db: Database) -> None:
-    """Each list is written twice, once for the report and once in the column's CHECK, and this is
-    what keeps them one list. A value added to the report and not to the column would be a report
-    the database refuses; one added to the column alone would be a value nothing sends.
-
-    The kind is held to the library's own media types as well, since that is what it is copied from.
-    """
     async with temp_db.write() as connection:
         await _library(connection)
         rows = list(
@@ -144,7 +122,6 @@ async def test_the_columns_agree_with_the_wire(temp_db: Database) -> None:
 
 
 async def test_a_second_boot_leaves_the_history_alone(temp_db: Database) -> None:
-    """The arm every boot after the first takes."""
     async with temp_db.write() as connection:
         await _library(connection)
 
@@ -155,8 +132,6 @@ async def test_a_second_boot_leaves_the_history_alone(temp_db: Database) -> None
 
 
 def _as_version_six() -> str:
-    """The table as version 6 left it: without the version 7 columns, and with the opened-from
-    list before a folder and Insights were on it."""
     statement = player_schema._CREATE_PLAYS
     cut = statement.index("\n  -- Version 7.")
     return (statement[:cut].rstrip(",") + "\n)\n").replace(
@@ -167,8 +142,6 @@ def _as_version_six() -> str:
 async def test_version_seven_adds_what_a_sitting_keeps_and_reads_an_old_one_as_unrecorded(
     temp_db: Database,
 ) -> None:
-    """A library from before version 7 gains the columns, the wider list and the names table; its
-    sittings read NULL in every new column, which is "not recorded", and nothing else moves."""
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
         await connection.execute(_as_version_six())
@@ -200,14 +173,12 @@ async def test_version_seven_adds_what_a_sitting_keeps_and_reads_an_old_one_as_u
 async def test_version_six_lets_a_library_from_before_it_record_a_sitting_opened_from_a_song(
     temp_db: Database,
 ) -> None:
-    """A library from before version 6 refuses `song` as where a file was opened from until the
-    list is widened; its sittings stay as they were."""
     as_version_five = _as_version_six().replace(
         player_schema._OPENED_FROM_NOW, player_schema._OPENED_FROM_WAS
     )
     async with temp_db.write() as connection:
         await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
-        # nosemgrep: sift-no-string-built-sql (the test's own text of an older schema)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute(as_version_five)
         await connection.execute("INSERT INTO users (id, name) VALUES (?, 'admin')", (MINE,))
         await connection.execute(

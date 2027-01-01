@@ -1,8 +1,3 @@
-/**
- * What `scripts/check_toast_stops.js` reads out of a toast and refuses, driven with source made
- * for it: the messages a call can say, the punctuation rules, and a name said as words.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {

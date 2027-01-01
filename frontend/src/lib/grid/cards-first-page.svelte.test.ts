@@ -1,21 +1,9 @@
-/*
- * ONE FIRST PAGE: what a wall of cards asks the server for when it arrives.
- *
- * A wall that asks at the count it uses before anything is measured, and then again, whole, at the
- * measured size, asks for its first page twice on every visit, because each visit is a new wall.
- *
- * Two halves, both driven here through `fill`, which is what the walls call:
- * - the FIRST visit asks once, and then either trims what it holds or asks for the remainder only;
- * - a LATER visit to the same wall asks once, at the size it measured last time.
- */
-
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { PageAsk } from './anchor';
 import { CardPaging, fillHeld, forgetMeasurements, type HeldWall } from './cards.svelte';
 
-/** A list of this many rows, on a stand-in server that writes down every request. */
 function server(length: number) {
 	const rows = Array.from({ length }, (_, at) => `row-${at}`);
 	const asks: PageAsk[] = [];
@@ -30,10 +18,6 @@ function server(length: number) {
 	};
 }
 
-/**
- * A wall on a page, measured through the attachment and a stand-in ResizeObserver: the path the
- * app takes. The box is ten cards wide; `draws(n)` and `observes(n)` make it `n` rows of cards tall.
- */
 function wall(paging: CardPaging) {
 	const box = document.createElement('div');
 	box.style.overflowY = 'auto';
@@ -60,12 +44,10 @@ function wall(paging: CardPaging) {
 	};
 
 	return {
-		/** The first card drew: the attachment runs and reads the box. */
 		draws(rowsTall: number) {
 			height = rowsTall * 100;
 			paging.cards(cards);
 		},
-		/** The browser laid the page out again and the observer says so. */
 		observes(rowsTall: number) {
 			height = rowsTall * 100;
 			deliver?.();
@@ -134,9 +116,6 @@ describe('the first visit asks for its first page once', () => {
 	});
 
 	it('asks once for the remainder when the size moves twice while it is on its way', async () => {
-		/* As on the face groups wall: the attachment reads a box a frame stale (larger), then the
-		   observer the real one. The second size is inside the first remainder, so it waits for that answer and
-		   cuts it, rather than asking a third time. */
 		const list = server(500);
 		const paging = new CardPaging(60, 'test.twice');
 		const first = await paging.fill('', () => [], list.ask, list.read);
@@ -232,9 +211,6 @@ describe('what still asks for the whole page', () => {
 
 describe('called from the effect that draws the wall', () => {
 	it('does not make that effect depend on the rows it hands in', async () => {
-		/* Every wall calls `fill` from the effect watching the page's size and place, and then writes
-		   the rows it gets back. Were the rows read tracked, each answer would start the effect again
-		   and the wall would ask for ever, hanging the test. */
 		const list = server(500);
 		const paging = new CardPaging(10);
 		const shown = $state({ rows: [] as string[] });
@@ -246,7 +222,6 @@ describe('called from the effect that draws the wall', () => {
 				void paging
 					.fill('', () => shown.rows, list.ask, list.read)
 					.then((page) => {
-						// Capped, so a fault FAILS here instead of asking for ever and hanging.
 						if (page && runs < 3) shown.rows = page.rows;
 					});
 			});
@@ -303,15 +278,7 @@ describe('an overtaken read', () => {
 	});
 });
 
-/*
- * AN ANCHORED ARRIVAL ASKS ONCE. The page is asked for by a row, and only the answer says where
- * that row is, so the offset moves AFTER the rows land, and every wall watches the offset. Moved
- * plainly, the wall's effect would run again, find the same question at the same size, and ask for
- * the page it had just been handed. `land` moves it so the next `fill` answers from the rows held:
- * the NEXT one only.
- */
 describe('landing an anchored page', () => {
-	/** A server that resolves a row named `row-N` to offset N. */
 	function anchored(length: number) {
 		const rows = Array.from({ length }, (_, at) => `row-${at}`);
 		const asks: PageAsk[] = [];
@@ -366,7 +333,6 @@ describe('landing an anchored page', () => {
 		const first = await paging.fill('', () => held, stand.ask, stand.read);
 		held = first?.rows ?? [];
 		paging.land(first?.offset ?? 0);
-		// Later: the turn that landed the page is over.
 		await Promise.resolve();
 		await paging.fill('', () => held, stand.ask, stand.read);
 		expect(stand.asks).toHaveLength(2);
@@ -374,9 +340,6 @@ describe('landing an anchored page', () => {
 });
 
 describe('a store filled through `fillHeld`', () => {
-	/* A landing or a trim asks nothing, and must not say "Looking..." for a frame anyway: every wall
-	   swaps its cards for the loading line, so the wall would blink away and back for a request
-	   that never went. */
 	it('says it is looking only while a request is actually out', async () => {
 		const paging = new CardPaging(100);
 		const stand = server(1000);
@@ -398,7 +361,6 @@ describe('a store filled through `fillHeld`', () => {
 		expect(seen).toEqual([true]);
 		expect(store.loading).toBe(false);
 
-		// The same page again at a smaller size: trimmed from the rows held, nothing asked.
 		const view = wall(paging);
 		view.draws(1);
 		let raised = false;
@@ -424,16 +386,7 @@ describe('a store filled through `fillHeld`', () => {
 	});
 });
 
-/*
- * THE ROW THE ADDRESS NAMES IS GONE. Discarding the group that was a page's first card takes it off
- * the list, and it is exactly the row the address names, so the address carries the offset it
- * was at (`near`) as well, and the server serves that page when the row is gone. Two things are the
- * wall's to get right: sending `near` beside the row, and a `near` that now sits past the end of a
- * list that shrank. Most walls count with a window over the page's own rows, so a page past the end
- * says its list holds NOTHING, and the wall would draw "No ... waiting" over a list with cards in it.
- */
 describe('coming back to a page whose first card is gone', () => {
-	/** A server that has lost `gone`, serves `near` for it, and counts like a window: 0 past the end. */
 	function shrunk(length: number) {
 		const rows = Array.from({ length }, (_, at) => `row-${at}`);
 		const asks: PageAsk[] = [];
@@ -462,7 +415,6 @@ describe('coming back to a page whose first card is gone', () => {
 	});
 
 	it('steps a page past the end back to the last page, though its count said nothing', async () => {
-		/* The last page held one card, and it was the one discarded: `near` is now the length. */
 		const paging = new CardPaging(10);
 		const stand = shrunk(25);
 		paging.arrive({ from: 'gone', near: 25 });

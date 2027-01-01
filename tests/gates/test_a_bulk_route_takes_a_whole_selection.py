@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every model that lists files takes a kept selection in the list's place, or says why it can't.
-
-A wall's selection can be every file its filters match, which no list of ids in a request can be.
-An action that takes only ids is one a person finds stops at a number, so a new model with
-`asset_ids` fails here until it is built on `FilesAsked`, or is named below with its reason.
-"""
 
 from __future__ import annotations
 
@@ -12,27 +6,24 @@ from collections.abc import Iterable, Iterator
 
 import pytest
 
-import sift.main  # noqa: F401 (imported so every slice's models are declared)
+import sift.main  # noqa: F401
 from sift.kernel.selections import FilesAsked
 from sift.kernel.wire import Wire
 
 pytestmark = [pytest.mark.gate]
 
-#: An action whose size is held down by what it does, which its row in the menu says.
 CAPPED: dict[str, str] = {
     "media_edit.models.CompressRequest": "each file is a new file and a task of its own",
     "organize.models.RenameBatchRequest": "the sheet shows every name before it is given",
     "swap.router_requests.AskForSwap": "a guest's request, which an admin reads through",
 }
 
-#: Not an action on a selection: a question a screen asks of the files it has, or an answer.
 NOT_AN_ACTION: dict[str, str] = {
     "delete.router.DeleteFollowed": "the files of a delete that a screen still shows",
     "faces.models_http.NamingAsk": "the faces of the files a person was just taken off",
     "insights.keep_router.KeptList": "an answer: the files of a Collection offered by a recap",
 }
 
-#: Actions that take ids alone so far.
 IDS_ALONE: dict[str, str] = {
     "importing.models.RunNowRequest": "a run is handed out a file at a time as it is pressed",
     "music.router.LookupFiles": "each file is a question to AcoustID, asked a few a second",

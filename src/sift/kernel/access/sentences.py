@@ -1,45 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every sentence a history says, built as PIECES, and the address each thing it names lives at.
-
-## One sentence per act, on every screen
-
-One act must not be said four ways (one on the file, another in App History, a third on a
-decision's card), and a browser building its own
-wording from a word table of its own drifts from the server's. So there is one builder per act,
-here, and every screen is handed what it builds: a file's thread, a person's, a tag's, a Site's, a
-Collection's and a Photo Set's, App History and Recent decisions. Every screen says the same names.
-A page's own thing is a piece with its kind and id too, and the browser draws that one name with
-no link.
-
-## Pieces, not a string and a list of names to search it for
-
-A line is a tuple of `Piece`s: plain words, and words that stand for a thing (a person, a file, a
-tag, a count of files) carrying the kind, the id and where pressing it goes. Each builder places
-each thing where it sits, so nothing downstream ever looks for a name inside the words: a search
-that would link every "d" in "Added to d" to a Collection called `d`. The browser draws the pieces
-and builds nothing.
-
-## The bar
-
-Short, simple sentences: specific, plain and clear. And three rules:
-
-  * THE ACTOR FIRST, ACTIVE VOICE: "You added ...", "Sift filed ...", "StashDB filled in ...". No
-    name sits beside the time, because the line says who. Where the record names
-    nobody (a table that stores what was decided and not who decided it), the line is passive
-    and says so, rather than guessing "You" on an install with a second user.
-  * ONE WORD PER ACT (the History word table): recognized; "Removed ... from"; Unhid; "Turned off /
-    on stash-box lookups"; Kept private from; Discarded; Undone; Generated; "Indexed for Smart
-    Search"; task; ID.
-  * NO DASH BOLTING A SECOND FACT ONTO A LINE. Not "Asked StashDB", a dash, "nothing matched": the
-    second fact is said in the sentence ("Sift asked StashDB and nothing matched").
-
-## Why the addresses are written HERE, on the server
-
-A link's `href` is a screen in the client, and this module is the one place that knows them. They
-are the SAME addresses the filter bar writes when somebody clicks a facet row (a person's files
-are `?people=<name>`, a folder is `?in=<path>`), so a history line and a click land on one list,
-and a fault in the facet grammar is fixed there for both.
-"""
 
 from __future__ import annotations
 

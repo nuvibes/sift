@@ -1,6 +1,3 @@
-/* The Playback pane's hand-drawn rows: where a screenshot is saved, what leaving the popout does,
- * and what a link to a row that is not drawn is told. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { GREYED } from '$lib/tips/greyed';
@@ -48,7 +45,6 @@ vi.mock('$lib/shell/interface-state.svelte', async (original) => ({
 const SCREENSHOT = 'playback.screenshot';
 const FOLDER = 'playback.screenshot_folder';
 
-/** The pane's settings, a screenshot being copied or saved. */
 const entries = (screenshot: 'copy' | 'save'): SettingEntry[] => [
 	{
 		key: SCREENSHOT,

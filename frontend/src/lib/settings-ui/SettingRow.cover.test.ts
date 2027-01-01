@@ -1,6 +1,3 @@
-/* A setting's row by the kind of control it gets: what a drag, a typed time or typed words hand
- * back, and what a greyed or unknown setting says. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';

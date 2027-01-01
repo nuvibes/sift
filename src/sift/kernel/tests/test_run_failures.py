@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files a run's own History line keeps as it ends: those it gave up on, and its only one."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from typing import Any
 
 import pytest
 
-# Registers `workbench_decisions`, the table a line is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
@@ -41,7 +39,6 @@ async def test_a_run_keeps_the_files_it_gave_up_on_and_why(
     await temp_db.initialize_schema()
     ledger = Ledger(temp_db, families_of={"probe": Family.SCAN})
     beach, dune = await _file(temp_db, "beach.mp4"), await _file(temp_db, "dune.mp4")
-    # A try that is tried again is counted as a try and is no file's failure.
     ledger.finished("probe", duration_ms=1, ok=False, asset_id=beach)
     for one in (beach, dune, dune):
         ledger.finished("probe", duration_ms=1, ok=False, failed_with=UNREADABLE, asset_id=one)
@@ -76,7 +73,6 @@ async def test_a_run_that_failed_on_very_many_keeps_the_newest_and_counts_them_a
 async def _run_of(
     database: Database, monkeypatch: pytest.MonkeyPatch, jobs: list[tuple[str | None, int]]
 ) -> dict[str, Any]:
-    """The payload of a run whose jobs finished this many files each, about this file."""
     ledger = Ledger(database, families_of={"probe": Family.SCAN})
     for asset_id, units in jobs:
         ledger.finished("probe", duration_ms=1, ok=True, asset_id=asset_id, units=units)
@@ -92,7 +88,6 @@ async def test_a_run_over_one_file_keeps_which(
 ) -> None:
     await temp_db.initialize_schema()
     beach = await _file(temp_db, "beach.mp4")
-    # The walk that found it finished no file.
     kept = await _run_of(temp_db, monkeypatch, [(None, 0), (beach, 1)])
     assert (kept["files"], kept["only"]) == (1, [beach, "beach.mp4", []])
 
@@ -100,7 +95,6 @@ async def test_a_run_over_one_file_keeps_which(
 async def test_a_kept_file_says_whose_hidden_it_is_in(
     temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file deleted later has no row left to ask, so the line keeps it."""
     await temp_db.initialize_schema()
     beach = await _file(temp_db, "beach.mp4")
     for user in ("u1", "u2"):
@@ -120,7 +114,6 @@ async def test_a_kept_file_says_whose_hidden_it_is_in(
 async def test_files_named_in_a_receipt_each_say_whose_hidden_they_are_in(
     temp_db: Database, content_store: ContentStore
 ) -> None:
-    """A receipt is shown by these: a hidden file named without its user would be named to others."""
     await temp_db.initialize_schema()
     beach, dune = await _file(temp_db, "beach.mp4"), await _file(temp_db, "dune.mp4")
     await temp_db.execute(
@@ -158,7 +151,6 @@ async def test_work_that_may_have_been_about_another_file_names_none(
 async def test_a_run_keeps_which_files_it_finished_and_which_were_new(
     temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """By id alone, the newest first, each once: a second job about a new file leaves it new."""
     await temp_db.initialize_schema()
     ledger = Ledger(temp_db, families_of={"probe": Family.SCAN, "capture": Family.SCAN})
     beach, dune, cove = [await _file(temp_db, f"{one}.mp4") for one in ("beach", "dune", "cove")]
@@ -180,7 +172,6 @@ async def test_a_run_keeps_which_files_it_finished_and_which_were_new(
 
 
 async def _shown_to(database: Database, user: str, role: str, files: dict[str, int]) -> None:
-    """A User and their verdict on each file: 1 in their Hidden, 0 shown."""
     await database.execute(
         "INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, 'x', ?, 0)",
         (user, user, role),
@@ -195,7 +186,6 @@ async def _shown_to(database: Database, user: str, role: str, files: dict[str, i
 async def test_a_run_keeps_by_admin_how_many_of_its_files_they_were_not_shown(
     temp_db: Database, content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Past the list by number, on it by place. A guest is refused the record, so none is kept."""
     await temp_db.initialize_schema()
     monkeypatch.setattr(run_failures, "DONE_KEPT", 2)
     a, b, c, d, e = [await _file(temp_db, f"{one}.mp4") for one in "abcde"]
@@ -206,7 +196,6 @@ async def test_a_run_keeps_by_admin_how_many_of_its_files_they_were_not_shown(
     for one, new in ((a, 1), (a, 0), (b, 0), (c, 0), (d, 0), (e, 1)):
         ledger.finished("probe", duration_ms=1, ok=True, asset_id=one, arrived=new)
         await ledger.settle({"probe": 1}, settings={})
-        # Asked about on the timer, so a long run holds one tick's files.
         assert ledger._open[Family.SCAN].done.let_go == []
     ledger.finished("probe", duration_ms=1, ok=True, units=2)
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0)
@@ -236,7 +225,6 @@ async def test_a_file_gone_before_it_was_asked_about_is_kept_as_not_shown(
 
 
 async def test_the_files_let_go_are_asked_about_as_the_run_goes(monkeypatch: Any) -> None:
-    """In statements of a bounded length; what is let go during one is asked about next."""
     monkeypatch.setattr(run_failures, "DONE_KEPT", 1)
     monkeypatch.setattr(run_failures, "ASKED_TOGETHER", 2)
     done, asked = FilesDone(), []
@@ -261,7 +249,6 @@ async def test_the_files_let_go_are_asked_about_as_the_run_goes(monkeypatch: Any
     done.add("g", 1, new=False)
     assert [one for one, _counted in done.let_go] == ["e", "f"]
     await done.ended(read)
-    # `e` and `f` were let go, and `g` had no room beside the one new file.
     assert done.hidden == {"unnamed": 0, "again": {}, "users": {"u": [6, 3, [0]]}}
     before = done.hidden
     await done.ended(read)
@@ -269,7 +256,6 @@ async def test_the_files_let_go_are_asked_about_as_the_run_goes(monkeypatch: Any
 
 
 async def test_a_run_outside_the_long_passes_holds_no_files(temp_db: Database) -> None:
-    """It writes no line, so what it let go would only pile up."""
     ledger = Ledger(temp_db, families_of={})
     ledger.finished("transcode", duration_ms=1, ok=True, asset_id="a")
     assert ledger._open[Family.OTHER].done == FilesDone()

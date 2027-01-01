@@ -1,43 +1,4 @@
 #!/usr/bin/env node
-/*
- * The server's shapes are described ONCE, by the server.
- *
- * ## The failure this is for
- *
- * The client's request and response types are generated from the schema the server itself produces
- * (`openapi.json`, regenerated and diffed in CI), so an endpoint that changes cannot land without
- * the types changing with it. What defeats that is the interface writing the same shapes out again
- * by hand beside the generated ones, and then reading its own copy.
- *
- * A hand-written copy does not fail when the server moves. It goes quietly wrong: a field declared
- * always present that the server sends only sometimes, a row missing fields the server has been
- * sending for weeks. The types agree with themselves, the tests pass, and the screens are wrong.
- *
- * ## The rule
- *
- * Two rules, and they are deliberately different in kind.
- *
- * **A shape the server already has is not written out again.** Any exported or local object type in
- * the client whose field names are a subset of some schema's fields, with at least MEANINGFUL_SIZE
- * of them, is that schema written twice. Write `components['schemas']['X']`, or `Pick<...>` of it
- * when a screen genuinely wants a narrower slice. Both stay correct by construction, and a `Pick`
- * of a field the server removes is a build error rather than a screen that stops filling in.
- *
- * **A request never names its own answer inline.** `api.get<{ items: Row[] }>(...)` describes a
- * reply in the one place nothing checks it. It is a bright line with no judgement in it: the type
- * argument must be a NAME, so that what it names can be looked at.
- *
- * ## Why the size threshold, and why it is not lower
- *
- * Two fields collide by accident. `{ id, name }` is half the schemas in the document and also every
- * dropdown row anybody has ever written; refusing it would mean arguing about coincidences instead
- * of fixing copies. Three is where a match stops being luck: across the client, three-field matches
- * are few and nearly all real, two-field matches are many and mostly coincidence.
- *
- * The small ones are not left unguarded. They are caught by the second rule instead, which does not
- * care how many fields there are: a two-field reply written inline at the call is refused for being
- * inline, whatever it says.
- */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -50,15 +11,8 @@ const ROOT = join(HERE, '..');
 const SOURCE = join(ROOT, 'src');
 const SCHEMA = join(ROOT, 'openapi.json');
 
-/** Below this many fields, a match is as likely to be a coincidence as a copy. See the note above. */
 const MEANINGFUL_SIZE = 3;
 
-/**
- * Types that match a schema by accident, each with the reason it is not a copy.
- *
- * Every entry here is a claim somebody can check by opening the file: the fields line up with a
- * schema and mean something else. Nothing goes on this list to make the gate pass.
- */
 const COINCIDENCES = [
 	{
 		where: 'lib/grid/cards.svelte.ts',
@@ -140,7 +94,6 @@ const COINCIDENCES = [
 	}
 ];
 
-/** The one file that IS the generated schema, and the client that reads it. */
 const GENERATED = ['lib/api/schema.d.ts'];
 
 function* walk(where) {
@@ -154,7 +107,6 @@ function* walk(where) {
 	}
 }
 
-/** The script half of a Svelte file, or the whole of a TypeScript one. */
 function scriptOf(path, text) {
 	if (!path.endsWith('.svelte')) return text;
 	const blocks = [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
@@ -172,7 +124,6 @@ for (const [name, schema] of Object.entries(spec.components?.schemas ?? {})) {
 	if (fields.size >= MEANINGFUL_SIZE) schemas.set(name, fields);
 }
 
-/** The schema this type is a copy of, if it is a copy of one. */
 function copyOf(fields) {
 	if (fields.size < MEANINGFUL_SIZE) return null;
 	for (const [name, theirs] of schemas) {
@@ -224,8 +175,6 @@ for (const path of walk(SOURCE)) {
 			}
 		}
 
-		/* A reply described where the request is made. The shape of the type argument is the whole
-		   test: a name is fine wherever it points, because a name can be followed. */
 		if (
 			ts.isCallExpression(node) &&
 			ts.isPropertyAccessExpression(node.expression) &&

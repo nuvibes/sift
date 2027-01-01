@@ -1,10 +1,5 @@
 <script lang="ts">
-	/*
-	 * Who a song credits, in order, each a press opening the Music wall filtered by `artists=` (the
-	 * id; the name goes to `rememberFacetNames` for the chip). A card keeps its empty line.
-	 * NOT ON THE GALLERY: it draws only inside a song's card (`EntityCard`'s `byline`) and a song's
-	 * header.
-	 */
+	/* NOT ON THE GALLERY: it draws only inside a song's card (`EntityCard`'s `byline`) and a song's header. */
 	import { rememberFacetNames } from '$lib/components/shell/facet-labels';
 	import { ContextMenu, VerbMenuItems } from '$lib/components/common';
 	import { menuVerbs } from '$lib/components/common/verbs';
@@ -14,7 +9,6 @@
 
 	interface Props {
 		artists: readonly components['schemas']['ArtistCredit'][];
-		/** Under a card, quieter and on one line; on a song's page, the body's size. */
 		size?: 'card' | 'page';
 	}
 
@@ -35,7 +29,6 @@
 	</a>
 {/snippet}
 
-<!-- An artist's right-click is its own and stops there, not opening the card's menu. -->
 {#if artists.length > 0}
 	<div class="artists {size}">
 		{#each artists as one, at (one.id)}{@const verbs = artistVerbs(
@@ -66,7 +59,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* Under a card: one line, cut with an ellipsis. */
 	.card {
 		font: var(--text-body-sm);
 		white-space: nowrap;
@@ -78,7 +70,6 @@
 		font: var(--text-body);
 	}
 
-	/* The trigger stays in the line, its whitespace no space before a comma. */
 	.artists :global(.song-artist-door),
 	.door {
 		display: inline-flex;
@@ -89,14 +80,12 @@
 		text-decoration: none;
 	}
 
-	/* Ink, not ground: a word with no box steps its ink on hover, as every link does. */
 	.artists a:hover {
 		color: var(--sift-ink);
 		text-decoration: underline;
 		transition: color var(--dur-instant) var(--ease);
 	}
 
-	/* The card name's own focus mark, so the two links on one card answer the keyboard alike. */
 	.artists a:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a task finds where its file left the library or moved while it waited or ran."""
 
 from __future__ import annotations
 
@@ -41,17 +40,12 @@ if TYPE_CHECKING:
 
 log = get_logger("sift.kernel.jobs.queue")
 
-#: What a task about a file that has left the library says.
 NOT_IN_THE_LIBRARY = "The file isn't in your library anymore."
 
-#: What one says whose file is not on its disk any more, though Sift still lists it.
 NOT_ON_ITS_DISK = "Sift couldn't find the file. It may have been moved, renamed or deleted."
 
-#: How many tasks one write lets go of.
 LET_GO_TOGETHER = 500
 
-# The live states word for word, so the live rows' index by file (`ix_jobs_live_asset`) serves it.
-# `_LET_GO` leaves the running ones, which end by themselves, finding no file.
 _WAITING_FOR = """
 SELECT id FROM jobs INDEXED BY ix_jobs_live_asset
  WHERE json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))
@@ -59,7 +53,6 @@ SELECT id FROM jobs INDEXED BY ix_jobs_live_asset
    AND type NOT IN (SELECT value FROM json_each(?))
 """
 
-# The waiting tasks about a file, and which.
 _WAITING_FOR_FILES = """
 SELECT id, json_extract(payload, '$.asset_id') AS asset_id FROM jobs INDEXED BY ix_jobs_live_asset
  WHERE json_extract(payload, '$.asset_id') IS NOT NULL
@@ -68,8 +61,6 @@ SELECT id, json_extract(payload, '$.asset_id') AS asset_id FROM jobs INDEXED BY 
    AND type NOT IN (SELECT value FROM json_each(?))
 """
 
-# The walks waiting for a library folder, and the folder inside it each names. One that began has a
-# plan and files it took in: it is left to end by itself, finding no folder.
 _WAITING_WALKS = """
 SELECT id, json_extract(payload, '$.root_id') AS root, json_extract(payload, '$.folder_id') AS folder
   FROM jobs
@@ -78,8 +69,6 @@ SELECT id, json_extract(payload, '$.root_id') AS root, json_extract(payload, '$.
    AND NOT EXISTS (SELECT 1 FROM job_plan p WHERE p.job_id = jobs.id)
 """
 
-# Removed rather than canceled: a canceled row says a person stopped it, and Retry brings it back.
-# Never one with steps of its own, which the cascade would take while they run.
 _LET_GO = """
 DELETE FROM jobs
  WHERE id IN (?*)
@@ -97,15 +86,11 @@ DELETE FROM jobs
 """
 
 
-#: The files whose copies a delete is taking off the disk in this process now, by id: gone from the
-#: disk a moment before Sift forgets them.
 _BEING_DELETED: Counter[str] = Counter()
 
 
 @contextmanager
 def being_deleted(asset_ids: Iterable[str]) -> Iterator[None]:
-    """While a delete takes these files off the disk and forgets them: a task about one of them
-    that finds no file has nothing left to work on, and didn't fail."""
     these = list(asset_ids)
     _BEING_DELETED.update(these)
     try:
@@ -117,16 +102,11 @@ def being_deleted(asset_ids: Iterable[str]) -> Iterator[None]:
                 del _BEING_DELETED[one]
 
 
-#: The files and folders this process is moving on their disk now, by library folder and path: at
-#: their new place a moment before the library says so.
 _BEING_MOVED: Counter[tuple[str, str]] = Counter()
 
 
 @contextmanager
 def being_moved(root_id: str, rel_path: str) -> Iterator[Callable[[], None]]:
-    """While a file or folder leaves this path and the library is told where it went: no task opens
-    a file under it, and calling what this yields stops the tasks that have one open. Each starts
-    again once the move is over (`held_if_moved`)."""
     _BEING_MOVED[root_id, rel_path] += 1
     try:
         yield partial(_let_go_of_path, root_id, rel_path)
@@ -137,7 +117,6 @@ def being_moved(root_id: str, rel_path: str) -> Iterator[Callable[[], None]]:
 
 
 def on_its_way(root_id: str, rel_path: str) -> bool:
-    """Whether this path, or a folder above it, is being moved on its disk now."""
     return any(root_id == root and _under(rel_path, moving) for root, moving in _BEING_MOVED)
 
 
@@ -145,31 +124,24 @@ def _under(rel_path: str, path: str) -> bool:
     return f"{rel_path}/".startswith(f"{path}/")
 
 
-#: What a task says that starts again because its file moved, and when it does.
 MOVED_MEANWHILE = "The file moved while this task was running, so Sift is starting the task again."
 _MOVED_WAIT = 1.0
 
 
 @dataclass(eq=False, slots=True)
 class _Reading:
-    """One task's run: the file it is about, and where it was told its latest files are."""
-
     asset_id: object
     runner: asyncio.Task[object] | None
     places: deque[Location] = field(default_factory=lambda: deque(maxlen=64))
-    #: A move stopped it.
     stopped: bool = False
 
 
 _FOUND_AT: ContextVar[_Reading | None] = ContextVar("found_at", default=None)
 
-#: The runs going on in this process now.
 _READINGS: set[_Reading] = set()
 
 
 def found_at(location: Location) -> None:
-    """The running task is about to read the file here. One about a file that is on its way to
-    another path is held instead."""
     reading = _FOUND_AT.get()
     if reading is None:
         return
@@ -179,7 +151,6 @@ def found_at(location: Location) -> None:
 
 
 def _let_go_of_path(root_id: str, rel_path: str) -> None:
-    """Stop the tasks that read their file under this path, but for the one asking."""
     asking = asyncio.current_task()
     for one in _READINGS:
         if one.stopped or one.runner is None or one.runner is asking:
@@ -196,9 +167,6 @@ def _let_go_of_path(root_id: str, rel_path: str) -> None:
 
 @asynccontextmanager
 async def held_if_moved(content: ContentStore | None, job: Job) -> AsyncIterator[None]:
-    """A task's run. One about a file that is at another path by now than where the task read it, or
-    on its way to one, or that a move stopped, does not fail: it is held a moment and runs again
-    from there."""
     asset_id = job.payload.get("asset_id")
     reading = _Reading(asset_id, asyncio.current_task())
     token = _FOUND_AT.set(reading)
@@ -206,7 +174,6 @@ async def held_if_moved(content: ContentStore | None, job: Job) -> AsyncIterator
     try:
         yield
     except asyncio.CancelledError as stopped:
-        # Stopped by a move alone, not by a person or the pool as well.
         if not reading.stopped or reading.runner is None or reading.runner.uncancel() > 0:
             raise
         log.info("job.stopped_for_a_move", job_id=job.id)
@@ -224,7 +191,6 @@ async def held_if_moved(content: ContentStore | None, job: Job) -> AsyncIterator
 
 
 async def _moved_from(content: ContentStore, places: Sequence[Location]) -> bool:
-    """Whether a copy read at one of these places is no longer there, as far as the library says."""
     try:
         for before in places:
             now = await content.location(before.id)
@@ -232,7 +198,6 @@ async def _moved_from(content: ContentStore, places: Sequence[Location]) -> bool
             if now is not None and ((now.root_id, now.rel_path) != there or _moving(now)):
                 return True
     except Exception:
-        # The failure stands where the library cannot be asked.
         log.exception("job.file_unasked")
     return False
 
@@ -242,12 +207,10 @@ def _moving(location: Location) -> bool:
 
 
 def _on_disk(location: Location) -> str:
-    """The file that holds this copy: the archive, for a picture in one."""
     return location.archive_rel_path or location.rel_path
 
 
 def _ends_otherwise(error: BaseException) -> bool:
-    """Whether a task ended by this waits, was stopped or had nothing to do, rather than failed."""
     return (
         isinstance(
             error,
@@ -258,9 +221,6 @@ def _ends_otherwise(error: BaseException) -> bool:
 
 
 async def _went(content: ContentStore, asset_id: str) -> str | None:
-    """What a task says of a file that has left the library, that a delete is taking off the disk,
-    or whose every copy is marked missing; None for one that is there."""
-    # Here, not at the top: the content store loads this package.
     from sift.kernel.content import LocationStatus
 
     if await content.get(asset_id) is None:
@@ -280,9 +240,6 @@ async def _went(content: ContentStore, asset_id: str) -> str | None:
 async def ended_with_its_file(
     content: ContentStore, job: Job, error: BaseException
 ) -> Ended | None:
-    """How a task about one file ends where it was about to fail and that file has left the library
-    or its disk, whatever the failure said (a decode cut short, a row that is not there): there is
-    nothing left to fail about, or to try again. None for any other."""
     asset_id = job.payload.get("asset_id")
     if not isinstance(asset_id, str) or job.type in outliving_job_types() or _ends_otherwise(error):
         return None
@@ -294,8 +251,6 @@ async def ended_with_its_file(
 
 
 class ForgetWaitingTasks:
-    """Letting go of the tasks that wait for a file, once the file has left the library."""
-
     name = "waiting-tasks"
 
     tables = ("jobs",)
@@ -314,8 +269,6 @@ class ForgetWaitingTasks:
 
 
 async def let_walks_go(database: Database) -> int:
-    """Let go of the walks waiting for a folder that has left the library; how many."""
-    # Here, not at the top: the content store loads this package.
     from sift.kernel.content.library import folders_still_here
 
     types = json.dumps(sorted(folder_job_types()))
@@ -331,10 +284,6 @@ async def let_walks_go(database: Database) -> int:
 
 
 async def let_placeless_go(database: Database) -> int:
-    """Let go of the tasks waiting for files that no library folder holds any more; how many. One
-    that is queued ends by itself as it starts; one blocked for what isn't here, or paused, has no
-    start to find out at."""
-    # Here, not at the top: the content store loads this package.
     from sift.kernel.content.library import files_still_placed
 
     outliving = (json.dumps(sorted(outliving_job_types())),)
@@ -350,7 +299,6 @@ async def let_placeless_go(database: Database) -> int:
 
 
 async def _let_go(database: Database, waiting: Sequence[str]) -> int:
-    """Take these waiting tasks out of the queue, a few to a write; how many still waited."""
     gone = 0
     for start in range(0, len(waiting), LET_GO_TOGETHER):
         sql, params = in_clause(_LET_GO, waiting[start : start + LET_GO_TOGETHER])
@@ -362,8 +310,6 @@ async def _let_go(database: Database, waiting: Sequence[str]) -> int:
 
 
 async def _lighten(connection: Connection, taken: Sequence[Row]) -> None:
-    """The runs these tasks were steps of, less what they weighed, so each still reaches its end;
-    a press left with no file goes."""
     if not taken:
         return
     sql, params = in_clause(_TOPS, sorted({str(row["root_id"]) for row in taken}))

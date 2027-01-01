@@ -1,5 +1,3 @@
-/* Whether this library answers the rest of the network. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import NetworkSharing from './NetworkSharing.svelte';
@@ -48,7 +46,6 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-/** What the pane says, with the markup's own line breaks taken out. */
 function said(): string {
 	return (host.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -77,8 +74,6 @@ it('draws nothing on a client pointed at somebody else s library', async () => {
 	expect(host.textContent).not.toContain('Share this library on your network');
 });
 
-/* What turning it on sets off is said BEFORE the press: the restart, and Windows' own prompt for
-   the port. */
 it('says what Windows will ask before sharing is turned on, and only then', async () => {
 	sharing.mockResolvedValue(state({ enabled: false, live: false, address: null }));
 	await draw();
@@ -104,7 +99,6 @@ it('shows the address to type on the other computer once it is being shared', as
 });
 
 it('covers the machine part of it until somebody asks, and shows the scheme either way', async () => {
-	/* The address of the machine holding the library, on a pane that stays open. */
 	await draw();
 
 	const reveal = host.querySelector('button[aria-pressed]');
@@ -153,8 +147,6 @@ it('does not ask Windows about the firewall while nothing is being shared', asyn
 	expect(firewall).not.toHaveBeenCalled();
 });
 
-/* Windows files a new network as Public unless somebody says otherwise, and a rule on private
- * networks only opens nothing there. */
 it('says the network is public when the rule does not reach it, and offers the wider rule', async () => {
 	firewall.mockResolvedValue({ state: 'open', networks: ['Public'], scope: 'private' });
 	openFirewall.mockResolvedValue({ state: 'open', networks: ['Public'], scope: 'any' });

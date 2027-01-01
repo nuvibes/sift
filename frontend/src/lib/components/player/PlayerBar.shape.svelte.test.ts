@@ -1,6 +1,3 @@
-/* The bar keeps one shape: the drawer's button and the step pair are drawn whatever the caller
- * hands over, dimmed with a reason, except where a finger's swipe steps instead. */
-
 import { afterEach, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import PlayerBar from './PlayerBar.svelte';
@@ -56,7 +53,6 @@ it('stands the transport first on a row with nothing to lead with', () => {
 	expect(row.firstElementChild?.classList.contains('middle')).toBe(true);
 });
 
-/* Theater's numbers follow the transport, in the tab order as on screen; a player's lead leads. */
 it("stands a lead after the transport on Theater's bar, and before it elsewhere", () => {
 	const lead = createRawSnippet(() => ({ render: () => '<span class="numbers"></span>' }));
 	draw({ lead, variant: 'theater', shuffle: undefined, repeat: undefined });
@@ -96,7 +92,6 @@ it("holds a clock's height on the scrub line with no clock, except on a compact 
 	expect(host.querySelector('.scrub-line')?.classList.contains('steady')).toBe(false);
 });
 
-/* Beside the clocks the row stands under the timeline, its outer buttons flush with its ends. */
 it('stands the row under the timeline wherever the scrub line keeps its clocks', () => {
 	const under = () => host.querySelector('.player-bar')?.classList.contains('under-line');
 	const again = (props: Record<string, unknown>) => {
@@ -114,7 +109,6 @@ it('stands the row under the timeline wherever the scrub line keeps its clocks',
 	expect(again({})).toBe(false);
 });
 
-/* A row that wants more than the whole bar keeps the bar's own edges and gives way inside them. */
 it('leaves the timeline for a row wider than the whole bar, and comes back when it fits', () => {
 	const real = globalThis.ResizeObserver;
 	const read: Array<() => void> = [];
@@ -148,7 +142,6 @@ it('leaves the timeline for a row wider than the whole bar, and comes back when 
 	}
 });
 
-/* Told what the rest of the row takes, so the lead can fold before the row gives way. */
 it('hands its lead the width the rest of the row takes beside it', () => {
 	const real = globalThis.ResizeObserver;
 	const read: Array<() => void> = [];

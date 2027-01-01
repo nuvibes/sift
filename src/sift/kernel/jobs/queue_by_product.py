@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a pause of a pass leaves free among the tasks that carry several passes' products.
-
-One task a file makes what several passes want, so a paused pass holds such a task by its products:
-only where every one of them is paused. The rest are looked up off the write lock and handed to the
-claim by id, as the held ones before them may be a whole library's."""
 
 from __future__ import annotations
 
@@ -16,9 +11,7 @@ from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY
 from sift.kernel.lanes import full_storages
 
-#: How many free tasks one look finds: a look walks the held ones before them.
 FREE_AT_ONCE = 200
-#: How old, in seconds, the last look may be: a task canceled since is still among what it found.
 FREE_FRESH_FOR_SECONDS = 5
 
 _FREE_OF_THE_PAUSE = """
@@ -40,15 +33,9 @@ SELECT id, type, priority FROM jobs INDEXED BY ix_jobs_by_type
 
 @dataclass(frozen=True, slots=True)
 class HeldByProduct:
-    """A pause of products, as a claim takes it."""
-
-    #: The products held, or None where none is.
     products: str | None = None
-    #: The paused types whose tasks are held by their products alone.
     types: frozenset[str] = frozenset()
-    #: The types whose tasks that name no product are held: what they would make is paused.
     unnamed: tuple[str, ...] = ()
-    #: The tasks of `types` that are free, the first to be claimed first: id, type, urgency.
     free: tuple[tuple[str, str, int], ...] = ()
 
 
@@ -56,10 +43,7 @@ NOTHING_BY_PRODUCT = HeldByProduct()
 
 
 class ByProduct(SwitchboardReads):
-    """The queue's look at what a pause of products holds and leaves."""
-
     async def held_by_product(self, pause: Pause, not_ready: Collection[str] = ()) -> HeldByProduct:
-        """What this pause holds by products, and the tasks of a paused type it leaves free."""
         if not pause.products:
             return NOTHING_BY_PRODUCT
         from sift.kernel.jobs.registry import made_by, registered_product_carriers
@@ -81,7 +65,6 @@ class ByProduct(SwitchboardReads):
     async def demand_by_type(
         self, kinds: Collection[str], *, most: int, pause: Pause, unnamed: Collection[str] = ()
     ) -> tuple[dict[str, int], dict[str, int]]:
-        """The demand by type, with the tasks of a paused pass its pause leaves free."""
         held = await self.held_by_product(pause, await self._not_ready_types())
         first, behind = await super().demand_by_type(
             kinds, most=most, pause=pause, unnamed={*unnamed, *held.unnamed}
@@ -119,7 +102,6 @@ class ByProduct(SwitchboardReads):
         return found
 
     def _took_a_free_one(self, job_id: str) -> None:
-        """A task the last look found was claimed: the last of them asks for another look."""
         if self._free_seen is not None:
             at, key, found = self._free_seen
             left = tuple(one for one in found if one[0] != job_id)

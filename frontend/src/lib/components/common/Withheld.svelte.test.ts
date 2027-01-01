@@ -1,10 +1,3 @@
-/*
- * A Hidden thing's face reads as out of focus, and its Hidden mark stays sharp.
- *
- * A blur of a flat fill draws a flat fill, which reads as a picture that failed to load. So the
- * ground carries the frost (made-up patches of light and shade, nothing of any file) and the blur
- * is on that layer alone, never on the mark drawn over it.
- */
 import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { compile } from 'svelte/compiler';
@@ -15,7 +8,6 @@ import source from './Withheld.svelte?raw';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** The global stylesheet, where the frost is declared. */
 const tokens = readFileSync(resolve('src/app.css'), 'utf8');
 
 let host: HTMLElement;
@@ -28,7 +20,6 @@ afterEach(() => {
 	removeStyles();
 });
 
-/** The compiled rules of this component, as `selector { body }` pairs, scoping class dropped. */
 function rules(): { selector: string; body: string }[] {
 	const css = (
 		compile(source, { filename: 'Withheld.svelte', css: 'external' }).css?.code ?? ''
@@ -45,7 +36,6 @@ it('blurs the frosted ground on a layer under the mark, and nothing else', () =>
 
 	expect(ground?.body).toMatch(/filter:\s*blur\(var\(--blur-glass\)\)/);
 	expect(ground?.body).toMatch(/background:\s*var\(--frost-picture\),\s*var\(--sift-surface-3\)/);
-	// Past the box by the blur's reach, so the edge does not fade to what is behind the face.
 	expect(ground?.body).toMatch(/inset:\s*calc\(var\(--blur-glass\) \* -3\)/);
 	for (const rule of all.filter((one) => one !== ground)) {
 		expect(rule.body, rule.selector).not.toMatch(/filter\s*:/);

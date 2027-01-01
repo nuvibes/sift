@@ -1,8 +1,3 @@
-/*
- * The four tours, each a few steps over real controls. A step is anchored by the `data-tip`
- * attribute its control carries, never by text or position, and a test fails when one is gone.
- * A tour is shown once per User and started again from Get to know Sift.
- */
 import type { IconName } from '$lib/design/icons';
 import type { TipSide } from '$lib/components/common/tip-place';
 import { swapMode } from '$lib/swap/mode.svelte';
@@ -10,7 +5,6 @@ import { swapMode } from '$lib/swap/mode.svelte';
 export type TourId = 'tour.first_run' | 'tour.guest' | 'tour.first_swap' | 'tour.theater';
 
 export interface TourStep {
-	/** The `data-tip` of the control it points at. */
 	at: string;
 	mark: IconName;
 	heading: string;
@@ -20,17 +14,11 @@ export interface TourStep {
 
 export interface Tour {
 	id: TourId;
-	/** Its name where tours are listed. */
 	name: string;
-	/** Whose tour it is: an admin's or a guest's. */
 	who: 'admin' | 'guest';
-	/** Where it runs: it starts on this page, once. */
 	page: string;
-	/** Off while the screen it walks is being rebuilt; on, it is offered. */
 	on: boolean;
-	/** Its page offers it, where only the page knows it applies; the shell never does. */
 	pageOffers?: true;
-	/** Brings up what it walks when it is started again, where its page alone does not. */
 	opens?: () => void;
 	steps: readonly TourStep[];
 }
@@ -42,7 +30,6 @@ export const TOURS: readonly Tour[] = [
 		who: 'admin',
 		page: '/browse',
 		on: true,
-		// For a library with no folder yet: somebody with files in it is not shown where Add is.
 		pageOffers: true,
 		steps: [
 			{
@@ -105,7 +92,6 @@ export const TOURS: readonly Tour[] = [
 		who: 'admin',
 		page: '/browse',
 		on: true,
-		// Offered by swap mode's drawer the first time it opens; the code needs a running tunnel.
 		pageOffers: true,
 		opens: () => swapMode.review(),
 		steps: [
@@ -130,7 +116,6 @@ export const TOURS: readonly Tour[] = [
 		who: 'admin',
 		page: '/theater',
 		on: true,
-		// Offered by the wall's opening state, the one moment somebody is new to it.
 		pageOffers: true,
 		steps: [
 			{
@@ -140,7 +125,6 @@ export const TOURS: readonly Tour[] = [
 				sentence: 'Play random files, files you selected or a Saved Layout.'
 			},
 			{
-				// The bar stands for the cells, which draw nothing until the wall starts.
 				at: 'theater-bar',
 				mark: 'casino',
 				heading: "A cell's controls",
@@ -171,21 +155,18 @@ export const TOURS: readonly Tour[] = [
 	}
 ];
 
-/** A tour by its id. */
 export function tourOf(id: TourId): Tour {
 	const found = TOURS.find((one) => one.id === id);
 	if (!found) throw new Error(`no tour named ${id}`);
 	return found;
 }
 
-/** The tours the shell offers on a page to an admin or a guest: every one its page does not. */
 export function shellOffers(who: Tour['who'], page: string): TourId[] {
 	return TOURS.filter(
 		(tour) => tour.on && !tour.pageOffers && tour.who === who && tour.page === page
 	).map((tour) => tour.id);
 }
 
-/** What Browse knows of the library once it has asked. */
 interface LibraryAsked {
 	loading: boolean;
 	failed: string | null;
@@ -194,7 +175,6 @@ interface LibraryAsked {
 	hiddenLeftOut?: boolean;
 }
 
-/** A library its admin has put no folder in yet: where the first look around is for. */
 export function isNewLibrary(library: LibraryAsked): boolean {
 	return (
 		!library.loading &&
@@ -205,7 +185,6 @@ export function isNewLibrary(library: LibraryAsked): boolean {
 	);
 }
 
-/** Whether a panel is open over the page a tour walks: a file's view, or Settings. */
 export function standsAside(state: { asset?: string; settings?: string }): boolean {
 	return state.asset !== undefined || state.settings !== undefined;
 }

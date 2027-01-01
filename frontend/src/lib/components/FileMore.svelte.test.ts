@@ -1,4 +1,3 @@
-/* The last press on a phone's bar under a file: More, or the one verb it would hold. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

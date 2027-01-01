@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Subscribing to a facial fingerprints file at an address: listing, adding, pausing, checking now
-and removing. Admin-only, as everything that changes who Sift can recognize is."""
 
 from __future__ import annotations
 

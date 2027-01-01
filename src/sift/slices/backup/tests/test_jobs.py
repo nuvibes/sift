@@ -1,14 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The schedule, which is a row in the queue rather than a timer, placed by the one scheduler.
-
-The property worth proving is the one a timer does not have: a machine that was off when the
-backup was due comes back to a job whose moment has passed and runs it, rather than to a timer
-that never fired and a night with no backup and nothing anywhere saying so.
-
-The next run is placed by `kernel.jobs.clock.TaskClock`, not by the backup: every timed task's is.
-These tests drive it with the backup's own declaration, so they prove the backup's schedule rather
-than the clock's arithmetic (which `kernel/tests/test_task_clock.py` holds).
-"""
 
 from __future__ import annotations
 
@@ -50,20 +40,15 @@ DAY = 24 * 3600
 
 
 def placed(since: float, days: int, at: str = DEFAULT_AT) -> int:
-    """Where a backup on a schedule that last ended at `since` runs next: at its time of day on
-    the day it falls due, up to half a day early (`quiet_hours.due_at`)."""
     every = days * DAY
     return next_clock_time(at, int(since) + every - min(12 * 3600, every // 2))
 
 
 class Ran:
-    """A job context that records the progress a handler reports, for a run pressed or not."""
-
     def __init__(self, *, pressed: bool = False, by: str | None = None) -> None:
         self.progress: list[float] = []
         self.notes: list[str] = []
         self.job = SimpleNamespace(timing="now" if pressed else None)
-        #: Who pressed it (`JobContext.pressed_by`): None for a run nobody pressed.
         self.pressed_by = by
 
     async def set_progress(self, fraction: float) -> None:
@@ -81,13 +66,11 @@ class Ran:
 
 @pytest.fixture
 async def queue(prepared_db: Database, fake_clock: FakeClock) -> JobQueue:
-    """On the same clock as the backup service, so "is this job's time yet" means what it says."""
     return JobQueue(prepared_db, clock=fake_clock.now)
 
 
 @pytest.fixture
 def clock(queue: JobQueue, preferences: SettingsService, fake_clock: FakeClock) -> TaskClock:
-    """The scheduler, reading the real settings, with quiet hours at their defaults."""
 
     async def quiet_range() -> tuple[str, str]:
         return "23:00", "07:00"
@@ -117,8 +100,6 @@ async def test_a_run_writes_a_backup_and_leaves_its_next_run_to_the_scheduler(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """The backup does not queue its own successor: a second writer of that row would let a
-    schedule change leave the old moment in place."""
     await turn_on(preferences, actors, elsewhere)
     register_handlers(service=backup, queue=queue)
 
@@ -127,7 +108,6 @@ async def test_a_run_writes_a_backup_and_leaves_its_next_run_to_the_scheduler(
 
     (saved,) = list(elsewhere.iterdir())
     assert (await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)).total == 0
-    # The run's own sentence names the file it saved, never its path.
     assert ran.notes == [ON_SCHEDULE, f"Saved {saved.name} on schedule."]
 
 
@@ -153,8 +133,6 @@ async def test_a_pressed_run_backs_up_whatever_the_schedule_says(
     preferences: SettingsService,
     actors: Actors,
 ) -> None:
-    """Run now on a backup set to Only when you press Run now is somebody asking for a backup now, and it
-    must not return having saved nothing."""
     await preferences.apply(actors.admin, {WHEN: "press", FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
 
@@ -162,7 +140,6 @@ async def test_a_pressed_run_backs_up_whatever_the_schedule_says(
     await run_backup(ran, service=backup)  # type: ignore[arg-type]
 
     (saved,) = list(elsewhere.iterdir())
-    # Told apart on Activity from a run on its schedule, while it runs and after.
     assert ran.notes == [BY_HAND, f"Saved {saved.name} by hand."]
     assert BACKUP_RUN not in unlisted_job_types()
 
@@ -175,9 +152,6 @@ async def test_a_pressed_run_is_kept_as_a_backup_saved_by_hand_and_deletes_nothi
     actors: Actors,
     fake_clock: FakeClock,
 ) -> None:
-    """A backup somebody pressed for is theirs: its name carries the saved mark, so neither the
-    count nor the age rule ever takes it, and the press itself rotates no automatic backup away.
-    A run nobody pressed, in the same folder, is an automatic one and still rotates."""
     await turn_on(preferences, actors, elsewhere, keep=1)
     register_handlers(service=backup, queue=queue)
     library = await backup.library_mark()
@@ -191,7 +165,6 @@ async def test_a_pressed_run_is_kept_as_a_backup_saved_by_hand_and_deletes_nothi
     (pressed,) = [one for one in elsewhere.iterdir() if one != automatic]
     assert SAVED_MARK in pressed.name
     assert not is_backup_filename(pressed.name, library=library)
-    # Keeping one, and the press took nothing: the automatic backup before it is still there.
     assert automatic.exists()
 
     fake_clock.advance(60)
@@ -211,9 +184,6 @@ async def test_run_now_is_said_on_history_as_the_person_s_saved_backup_and_a_sch
     prepared_db: Database,
     fake_clock: FakeClock,
 ) -> None:
-    """The task's Run now writes the line the pane's Save a backup writes: who saved which backup
-    and the folder it went to. A run nobody pressed, and a press by a user removed since, say
-    nothing there."""
     await turn_on(preferences, actors, elsewhere, keep=5)
     register_handlers(service=backup, queue=queue)
 
@@ -241,11 +211,8 @@ async def test_a_backup_missed_while_the_machine_was_off_is_claimable_the_moment
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """The reason the schedule is a row and not a timer: a week with nothing running, and a worker
-    claims it immediately rather than waiting for another day."""
     await turn_on(preferences, actors, elsewhere)
     register_handlers(service=backup, queue=queue)
-    # A run on record, so the next is on the day after it rather than due immediately.
     moment = await clock.ensure("backup", since=int(fake_clock.now()))
     assert moment == placed(fake_clock.now(), 1)
     assert moment > fake_clock.now()
@@ -279,7 +246,6 @@ async def test_a_second_schedule_is_not_queued_beside_a_pending_one(
 async def test_nothing_is_queued_while_the_schedule_is_off(
     backup: BackupService, queue: JobQueue, clock: TaskClock
 ) -> None:
-    """A job on the screen for work nobody asked for is a job somebody has to wonder about."""
     register_handlers(service=backup, queue=queue)
 
     assert await clock.ensure("backup") is None
@@ -312,11 +278,8 @@ async def test_changing_the_schedule_moves_the_waiting_run_and_off_takes_it_back
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """Daily to weekly moves the waiting run, and Off does not leave it queued to wake up and log
-    "off". A change reschedules; Off (and Only when you press Run now) leaves nothing waiting."""
     await turn_on(preferences, actors, elsewhere)
     register_handlers(service=backup, queue=queue)
-    # One run that really ended now, through the queue: its settling places the next, a day on.
     await queue.enqueue(BACKUP_RUN, {})
     ran = await queue.claim("a-worker")
     assert ran is not None
@@ -342,7 +305,6 @@ async def test_changing_the_schedule_moves_the_waiting_run_and_off_takes_it_back
     await clock.reschedule("backup")
     assert (await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)).total == 0
 
-    # The retired "How often" still answers Off, through the When it went to.
     await preferences.apply(actors.admin, {WHEN: "work"})
     await preferences.apply(actors.admin, {"backup.schedule": "off"})
     assert await preferences.get_app(WHEN) == "press"
@@ -353,7 +315,6 @@ async def test_changing_the_schedule_moves_the_waiting_run_and_off_takes_it_back
 async def test_the_handler_is_claimed_before_anything_can_queue_one(
     backup: BackupService, queue: JobQueue
 ) -> None:
-    """The queue refuses a job type nothing can execute, so registration comes first."""
     register_handlers(service=backup, queue=queue)
     assert BACKUP_RUN in registered_handlers()
 
@@ -365,7 +326,6 @@ async def test_the_registered_handler_really_takes_a_backup(
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """Registration wires the real service through, rather than a handler that does nothing."""
     await turn_on(preferences, actors, elsewhere)
     register_handlers(service=backup, queue=queue)
 

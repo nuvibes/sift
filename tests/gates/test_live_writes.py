@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A write to a person, a tag, a collection or a Loop tells every user who could be drawing it.
-
-A guest draws these through whatever they were given, so a write announced to the admins alone
-leaves the guest's screen showing the answer from before it. Each write kind is performed here on a
-real database with the change bus listening, and `data/live_writes.json` says who must hear it, so
-a writer narrowed back to the admins fails by name. A user given nothing is never told.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-# For its side effect: the whole app's tables and triggers, whichever tests ran before.
 import sift.main  # noqa: F401
 from sift.kernel import changes
 from sift.kernel.access import Effect, ObjectType, Repository, Role, by_user
@@ -34,11 +26,8 @@ pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
 RECORD = Path(__file__).resolve().parent / "data" / "live_writes.json"
 
-#: Who hears a write, by the record's word: (an admin, a user given something, given nothing).
 REACH = {
-    # Told to whoever is shown the thing or the file: the bench's guest is given one person.
     "admins+shared": (True, True, False),
-    # The same rule for a thing the guest is not shown: a collection, a person or a tag just made.
     "admins+shown": (True, False, False),
 }
 
@@ -60,9 +49,6 @@ class Bench:
 
 
 class LastWord(ChangeBus):
-    """Keeps only a write's last announcement: an earlier one can be read before the write lands,
-    as a delete's grants are forgotten, and told to everyone, before its row goes."""
-
     def publish(self, audience: Audience, about: About, *, picture: bool = False) -> None:
         for one in self._everyone():
             one.take(as_admin=True)
@@ -89,9 +75,6 @@ def bench(temp_db: Database, access: Repository, actors: Actors, world: World) -
         collections=CollectionService(temp_db, access),
         loops=LoopService(temp_db),
     )
-
-
-# Each returns the write to watch, after writing whatever it needs first.
 
 
 async def _person_created(b: Bench) -> Write:
@@ -295,7 +278,6 @@ def _record() -> list[dict[str, str]]:
 async def _listeners(
     bus: ChangeBus, temp_db: Database, access: Repository, b: Bench
 ) -> tuple[Subscription, Subscription, Subscription]:
-    """An admin, a guest given one person, and a guest given nothing, each with a connection."""
     await access.grant(ObjectType.PERSON, b.world.person, b.actors.guest.id, Effect.SHARE)
     stranger = await create_user(temp_db, Role.GUEST)
     return (
@@ -306,7 +288,6 @@ async def _listeners(
 
 
 def _heard(bus: ChangeBus, about: About, *listening: Subscription) -> tuple[bool, ...]:
-    """Who heard, as a beat reads it."""
     admin, *others = listening
     return (
         about in admin.take(as_admin=True).about,
@@ -341,8 +322,6 @@ async def test_every_write_reaches_whoever_the_record_says(
 async def test_forgetting_a_loop_tells_its_maker_while_their_counts_are_made_again(
     bus: ChangeBus, temp_db: Database, access: Repository, bench: Bench
 ) -> None:
-    """While a User's counts are made again in pages, a write to a file no page has reached moves
-    none of theirs: their other screens still hear that their own Loop went."""
     maker = await create_user(temp_db, Role.GUEST)
     await access.grant(ObjectType.PERSON, bench.world.person, maker.id, Effect.SHARE)
     loop = await bench.loops.create(
@@ -353,7 +332,6 @@ async def test_forgetting_a_loop_tells_its_maker_while_their_counts_are_made_aga
         created_by=maker.id,
         duration_ms=None,
     )
-    # What a press that takes many files from a User calls, in a library too small to call it.
     await temp_db.execute("INSERT INTO visibility_step_refill (user_id) VALUES (?)", (maker.id,))
     listening = bus.subscribe(bench.actors.admin.id), bus.subscribe(maker.id)
 

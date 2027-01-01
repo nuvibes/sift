@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An archive under a folder's rule moves to the rule's target as one file, every picture indexed
-from it repointed in the same write, once every one of them is finished.
-
-Driven through the real scan, on a real ZIP, between two library folders told apart by answering
-the "same disk?" question no, so the move is the copy, the check and the repoint of a real move to
-another disk. A stop is a `Killed` raised between two steps; the next start is `settle_moves`. A
-scan of both library folders runs at every stop: no picture may be seen missing or twice.
-"""
 
 from __future__ import annotations
 
@@ -46,7 +38,7 @@ PICTURES = ["01.png", "02.png", "03.png"]
 
 
 class Killed(BaseException):
-    """The process ended here."""
+    pass
 
 
 class _Owed:
@@ -58,8 +50,6 @@ class _Owed:
 
 
 class _Task:
-    """The job's context as the task reads it."""
-
     def __init__(self, payload: dict[str, Any]) -> None:
         self.job = SimpleNamespace(requested_by=None)
         self.payload = payload
@@ -88,7 +78,6 @@ def two_disks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 async def far(library_store: LibraryStore, tmp_path: Path) -> Root:
-    """The library folder on the slow disk the rule moves to."""
     directory = tmp_path / "far"
     directory.mkdir()
     return await library_store.create_root(name="Kept", abs_path=directory)
@@ -160,8 +149,6 @@ def scan(
 async def shoot(
     root: Root, root_path: Path, tmp_path: Path, temp_db: Database, scan: Any
 ) -> dict[str, str]:
-    """A ZIP of three pictures in `set/`, taken in whole and read since, so nothing is queued for
-    them: each picture's path, by asset id."""
     gallery(root_path / "set" / "shoot.zip", PICTURES, tmp_path)
     await scan(root)
     await _all_read(temp_db)
@@ -169,7 +156,6 @@ async def shoot(
 
 
 async def _all_read(temp_db: Database) -> None:
-    """The probes a scan hands out, as having run."""
     await temp_db.execute("UPDATE assets SET probed_at = 1")
     await temp_db.execute("DELETE FROM jobs WHERE type = ?", (taking_in.PROBE,))
 
@@ -187,7 +173,6 @@ async def _rule(mover: Mover, library_store: LibraryStore, root: Root, far: Root
 
 
 async def _seen_once_each(temp_db: Database, ids: Sequence[str]) -> list[tuple[str, str, str]]:
-    """Every location, as (asset, library folder, status): one per picture, or a scan doubled one."""
     rows = await temp_db.fetch_all(
         "SELECT asset_id, root_id, status FROM asset_locations ORDER BY asset_id"
     )
@@ -234,12 +219,10 @@ async def test_an_archive_moves_whole_once_every_picture_in_it_is_finished(
     await scan(root)
     await scan(far)
     assert {one[1] for one in await _seen_once_each(temp_db, list(shoot))} == {far.id}
-    # What the scan remembered of the archive went with it: it is not opened again.
     assert opened == []
 
 
 async def _attach(temp_db: Database, asset: str) -> None:
-    """A person, a tag and a Loop on one picture."""
     async with temp_db.write() as connection:
         await connection.execute(
             "INSERT INTO people (id, name, created_at) VALUES ('p1', 'Rowan Vale', 1)"
@@ -274,7 +257,6 @@ async def _attached(temp_db: Database, asset: str) -> tuple[list[str], list[str]
 
 @pytest.fixture
 def opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Every archive a scan opens."""
     seen: list[Path] = []
 
     def counting(archive: Path, *, wanted: frozenset[str]) -> object:
@@ -344,7 +326,6 @@ def _stop_after(real: Any) -> Any:
     return wrapped
 
 
-#: Where the process is ended, the step the row is left at, and where the archive ends up.
 STOPS: dict[str, tuple[Callable[[], tuple[str, Any]], Step, str]] = {
     "after the intent": (lambda: ("copy_checked", _stop), Step.INTENT, "first"),
     "after the copy": (
@@ -385,7 +366,6 @@ async def test_a_stop_at_any_step_of_an_archive_move_loses_and_doubles_no_pictur
     [left] = await TransferStore(temp_db).open()
     assert left.step is step and left.archive
 
-    # A scan of either library folder between two steps sees every picture once, where it is.
     await scan(root)
     await scan(far)
     await _seen_once_each(temp_db, list(shoot))
@@ -394,7 +374,6 @@ async def test_a_stop_at_any_step_of_an_archive_move_loses_and_doubles_no_pictur
     opened.clear()
     await scan(root)
     await scan(far)
-    # Finished or taken back, the archive is where the scan's memory of it is: not opened again.
     assert opened == []
 
     first = root_path / "set" / "shoot.zip"
@@ -417,7 +396,6 @@ async def test_the_first_archive_is_kept_while_its_pictures_do_not_name_the_targ
     root_path: Path,
     far: Root,
 ) -> None:
-    """Put back meanwhile: the copy the library names is never the one removed."""
     rule = await _rule(mover, library_store, root, far)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Transferer, "_remove_first", _stop)

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An admin's session used from outside the home network is told no path on the computer running
-Sift and not its name, by any read. Every GET route is asked over a small library that holds paths
-wherever Sift keeps one; a route that does not answer is excused by name, with the reason."""
 
 from __future__ import annotations
 
@@ -53,22 +50,17 @@ from tests.gates.test_authz_matrix import MATRIX, fill, seed_the_library
 
 pytestmark = [pytest.mark.gate, pytest.mark.integration]
 
-#: The name the computer running Sift goes by here, in no seeded name or path.
 MACHINE = "frontdeskpcs"
 
-#: Written on a Windows drive and on a share, whatever system runs the suite.
 ON_A_DRIVE = "Q:\\Attic Shelf\\Sunday Clips"
 ON_A_SHARE = "\\\\nas\\Reels\\Sunday Clips"
 
-#: A drive letter with its colon and a slash, not the end of a web address's scheme; a share's two
-#: backslashes and a name.
 _A_PATH = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:(?:\\|/(?!/))|(?<!\\)\\\\[^\\\s]")
 
 A_SWAP = "01HX00000000000000000000W7"
 A_REQUEST = "01HX00000000000000000000W8"
 A_SELECTION = "01HX00000000000000000000W9"
 
-#: What a press on one file is recorded with, and where its page lists it.
 A_THING_WITH_A_PRESS: dict[SubjectKind, str] = {
     "collection": A_COLLECTION,
     "photo_set": A_PHOTO_SET,
@@ -82,7 +74,6 @@ PRESSED_AT = {
     "song": "/api/songs/",
 }
 
-#: One scan's run on a person: a receipt a file, which the person's page folds into one line.
 A_RUN = ("01HX00000000000000000000R1", "01HX00000000000000000000R2")
 _MATCHED = (
     "INSERT INTO workbench_decisions (id, queue, user_id, title, detail, payload, decided_at,"
@@ -94,7 +85,6 @@ _MATCHED_ON = (
     "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id) VALUES (?, ?, ?)"
 )
 
-#: What the route gate leaves out of an address, where the route needs it to answer.
 QUERIES: dict[str, dict[str, str]] = {
     "/api/people/resolve": {"term": "Ada"},
     "/api/search/names-now": {"kind": "person", "id": A_PERSON},
@@ -103,7 +93,6 @@ QUERIES: dict[str, dict[str, str]] = {
     "/api/sharing/sources": {"object_type": "folder", "object_id": A_FOLDER},
 }
 
-#: A seeded row for a route the route gate asks about one that is not there.
 NAMED: dict[str, dict[str, str]] = {
     "/api/selections/{selection_id}": {"selection_id": A_SELECTION},
     "/api/swap/keep-out/{subject}/{local_id}": {"local_id": A_PERSON},
@@ -112,7 +101,6 @@ NAMED: dict[str, dict[str, str]] = {
     "/api/swap/requests/{request_id}/sent": {"request_id": A_REQUEST},
 }
 
-#: What an admin at home is told of the seeded paths and the name.
 TOLD_AT_HOME = (
     "/api/assets/{asset_id}",
     "/api/assets/{asset_id}/organize",
@@ -127,7 +115,6 @@ TOLD_AT_HOME = (
     "/api/tasks",
 )
 
-#: Routes that answer neither a page nor the home-only refusal, and why.
 FACES_OFF = "refused in a fixed sentence while face recognition is off, and it needs a model"
 EXCUSED: dict[str, str] = {
     "/api/assets/{asset_id}/hls/{segment}": "a piece of a video as the encoder writes it",
@@ -149,7 +136,6 @@ EXCUSED: dict[str, str] = {
 
 
 def _holding_paths(db_path: Path, tmp_path: Path) -> None:
-    """The library of the route gate, and a path in every place Sift keeps one."""
     seed_the_library(db_path, tmp_path)
     set_app_setting(db_path, "backup.folder", json.dumps(ON_A_DRIVE))
     set_app_setting(db_path, "network.public_address", json.dumps("sift.example.com"))
@@ -193,8 +179,6 @@ def _holding_paths(db_path: Path, tmp_path: Path) -> None:
 
 
 def _acted(db_path: Path, user_id: str) -> dict[str, str]:
-    """History lines that quote the computer's name and a folder on it, and a press on one file
-    for each thing whose page lists such a press, by the thing's kind."""
     presses: dict[str, str] = {}
 
     async def run() -> None:
@@ -247,7 +231,6 @@ def _acted(db_path: Path, user_id: str) -> dict[str, str]:
 
 @pytest.fixture
 def signed_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """An admin signed in on an app whose public address is set."""
     monkeypatch.setattr(socket, "gethostname", lambda: MACHINE)
     no_internet(monkeypatch)
     with booted(tmp_path, _holding_paths) as client:
@@ -269,7 +252,6 @@ def signed_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestC
 
 
 def _measured(client: TestClient) -> None:
-    """A finished self-test, whose answer has a storage to name."""
     runner = part_of_app(client.app, SELF_TEST_RUNNER)  # type: ignore[arg-type]
     drive = ON_A_DRIVE[:3]
     runner.state = SelfTest(
@@ -282,8 +264,6 @@ def _measured(client: TestClient) -> None:
 
 
 def _of_their_own(db_path: Path, user_id: str) -> None:
-    """An admin's own screenshot folder, recap, request for files, and a wall's files selected
-    with the last task on them failed."""
     write_rows(
         db_path,
         [
@@ -316,7 +296,6 @@ def _of_their_own(db_path: Path, user_id: str) -> None:
 
 
 def _asked(path: str, presses: dict[str, str]) -> str:
-    """The address asked for a route: the route gate's own, or one that reaches a seeded row."""
     case = MATRIX[("GET", path)]
     params, query = dict(case.params), {**case.query, **QUERIES.get(path, {})}
     if "session_id" in params and "/swap/" in path:
@@ -333,7 +312,6 @@ def _asked(path: str, presses: dict[str, str]) -> str:
 
 
 def _texts(held: object) -> Iterator[str]:
-    """Every text in an answer, keys included."""
     if isinstance(held, str):
         yield held
     elif isinstance(held, dict):
@@ -346,13 +324,11 @@ def _texts(held: object) -> Iterator[str]:
 
 
 def carried(body: bytes, kind: str, base: Path) -> list[str]:
-    """What an answer says of the computer running Sift: a path on it, or its name."""
     if kind.startswith("application/json"):
         texts = list(_texts(json.loads(body)))
     elif kind.startswith("text/"):
         texts = [body.decode("utf-8", "replace")]
     else:
-        # A picture's bytes can spell a drive by chance, and never the folder or the name.
         texts = [body.decode("latin-1")]
         return [one for one in (str(base), MACHINE) if any(one in text for text in texts)]
     roots = {str(base).casefold(), base.as_posix().casefold()}
@@ -387,7 +363,6 @@ def test_no_read_tells_an_admin_outside_a_path_or_the_computers_name(
         if answer.status_code != 200 and not refused:
             silent[path] = answer.status_code
     assert not told, f"told to an admin outside: {json.dumps(told, indent=1)}"
-    # The build has a client where somebody built one.
     silent.setdefault("/{path:path}", 503)
     assert set(silent) == set(EXCUSED), (
         f"unaudited and not excused: { {one: silent[one] for one in sorted(set(silent) - set(EXCUSED))} }; "
@@ -396,7 +371,6 @@ def test_no_read_tells_an_admin_outside_a_path_or_the_computers_name(
 
 
 def test_the_same_admin_at_home_is_told_it(signed_in: TestClient, tmp_path: Path) -> None:
-    """What the walk above looks for is there to be found, and home loses none of it."""
     untold = []
     for path in TOLD_AT_HOME:
         answer = signed_in.get(_asked(path, signed_in.presses))

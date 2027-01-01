@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A request's write goes before the jobs' writes already waiting for the writer."""
 
 from __future__ import annotations
 
@@ -42,7 +41,6 @@ async def test_a_requests_write_waits_out_one_write_not_the_line(temp_db: Databa
     waited = await asyncio.create_task(_a_requests_write(temp_db, order))
     await asyncio.gather(*jobs)
 
-    # Behind the write running when it asked, ahead of the eleven waiting.
     assert order.index("request") == 1
     assert waited < 3 * HOLD
     assert sorted(order) == sorted(["request", *(f"job{n}" for n in range(JOBS))])
@@ -133,7 +131,6 @@ async def test_a_turn_handed_to_a_waiter_cancelled_in_that_moment_is_passed_on()
         first = asyncio.create_task(takes("first"))
         second = asyncio.create_task(takes("second"))
         await asyncio.sleep(0)
-    # The turn is `first`'s now, and `first` has not run yet.
     first.cancel()
     await second
     with pytest.raises(asyncio.CancelledError):
@@ -144,8 +141,6 @@ async def test_a_turn_handed_to_a_waiter_cancelled_in_that_moment_is_passed_on()
 
 
 async def _press_beside_a_job(writes: int) -> list[str]:
-    """A press of `writes` writes with a moment between each, beside a job that writes again and
-    again and is waiting for the turn at every one of them."""
     turn = WriteTurn()
     order: list[str] = []
 
@@ -169,13 +164,11 @@ async def _press_beside_a_job(writes: int) -> list[str]:
     await asyncio.sleep(HOLD / 10)
     await asyncio.create_task(press())
     await going
-    # From the press's first write on: how many of the job's ran before it depends on the clock.
     return order[order.index("press") :]
 
 
 async def test_a_presss_writes_run_together_past_a_job_that_waits() -> None:
     order = await _press_beside_a_job(4)
-    # All four before the job writes again.
     assert order[:5] == ["press", "press", "press", "press", "job"], order
 
 

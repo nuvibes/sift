@@ -1,21 +1,17 @@
-/* The Log's pinned day never stands over a line, and its filter stands in the controls column. */
 import { describe, expect, it } from 'vitest';
 import { compile } from 'svelte/compiler';
 
 import source from './ApplicationLog.svelte?raw';
 import lineSource from './LogLine.svelte?raw';
 
-/** A component's compiled stylesheet, its scoping hashes taken out. */
 function styles(code: string, filename: string): string {
 	return (compile(code, { filename, css: 'external' }).css?.code ?? '')
 		.replace(/\.svelte-[a-z0-9]+/g, '')
 		.replace(/\s+/g, ' ');
 }
 
-/* The list's own rules, and the rules of the line it draws (`LogLine`), read as one sheet. */
 const css = `${styles(source, 'ApplicationLog.svelte')} ${styles(lineSource, 'LogLine.svelte')}`;
 
-/** The declarations of the first rule whose selector is exactly `selector`. */
 function rule(selector: string): string {
 	const at = css.indexOf(`${selector} {`);
 	expect(at, `no ${selector} rule`).toBeGreaterThan(-1);
@@ -42,8 +38,6 @@ describe('the pinned day', () => {
 	});
 
 	it('sizes the time column in the line s own figures to the widest time', () => {
-		/* "12:58:54.332 AM" measures 103px in the data face, where one figure is 8px: 13
-		   figures. */
 		const line = rule('.line');
 		expect(line).toMatch(/--log-time: 14ch/);
 		expect(line).toMatch(/grid-template-columns: var\(--log-time\) /);

@@ -1,11 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Labelling a pasted YouTube link with its channel's username, for attribution.
-
-The media still downloads through yt-dlp; this only reads the channel's @username, best-effort, from
-YouTube's anonymous oEmbed endpoint: the same public metadata yt-dlp sees, with no key or login.
-Any failure leaves the download unlabelled rather than blocking it. The oEmbed API rejects a supplied
-user agent, so the guarded request sends none and lets the impersonation set it.
-"""
+# quirk: YouTube's oEmbed API refuses a request that is given a user agent
 
 from __future__ import annotations
 
@@ -23,22 +17,16 @@ from sift.slices.download.sources.tuning import RunPolicy
 _OEMBED_URL = "https://www.youtube.com/oembed"
 _WATCH_URL = "https://www.youtube.com/watch?v={vid}"
 _YOUTUBE_HOSTS = hosts_of("youtube")
-# A YouTube video id is exactly 11 chars of [A-Za-z0-9_-].
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-# First path segments whose next segment is the video id (`/shorts/<id>` etc.).
 _ID_PATH_MARKERS = frozenset({"shorts", "embed", "v", "live"})
-# The channel's @username inside oEmbed's `author_url` (`.../@Name`).
 _AUTHOR_USERNAME_RE = re.compile(r"/@([A-Za-z0-9._-]+)")
 
 
 def handles(url: str) -> bool:
-    """Whether this is a YouTube link this resolver labels (suffix/exact host match)."""
     return host_matches(source_host(url), _YOUTUBE_HOSTS)
 
 
 def extract_video_id(url: str) -> str | None:
-    """The 11-char video id from any YouTube link form: `/shorts/<id>`, `youtu.be/<id>`,
-    `watch?v=<id>`, `/embed|/v|/live/<id>`. None for a channel or playlist URL. Pure."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     segments = [segment for segment in parts.path.split("/") if segment]
@@ -53,8 +41,6 @@ def extract_video_id(url: str) -> str | None:
 
 
 def channel_from_oembed(data: Any) -> str | None:
-    """The channel's username from an oEmbed body: the `@name` in `author_url` (canonical), else the
-    `author_name` display name for a legacy channel whose oEmbed has no username."""
     if not isinstance(data, dict):
         return None
     author_url = data.get("author_url")
@@ -69,9 +55,6 @@ def channel_from_oembed(data: Any) -> str | None:
 async def resolve_username(
     url: str, *, proxy: str | None = None, policy: RunPolicy | None = None
 ) -> str | None:
-    """The channel's username for a pasted YouTube link, or None when the URL carries no video id or
-    the
-    lookup fails. Best-effort: any error is swallowed so a download is never blocked by it."""
     video_id = extract_video_id(url)
     if video_id is None:
         return None

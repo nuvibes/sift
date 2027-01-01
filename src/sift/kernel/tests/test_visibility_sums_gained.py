@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a large share still owes the counts is added up on a reader and counted a batch a write:
-after each, every count is that of the files counted so far."""
 
 from __future__ import annotations
 
@@ -43,12 +41,10 @@ class _PutBack(Exception):
 
 
 async def _counted_so_far(database: Database) -> None:
-    """Every count, wall total and folder's newest against the rows, less those still owed."""
     found: list[object] = []
 
     async def compared(connection: Connection) -> None:
         await connection.execute(_NOT_COUNTED)
-        # The rows just let go are missing, and nothing else is wrong.
         differ = await visibility.differences(connection)
         found.extend(one for one in differ if one[0] != "missing")
         raise _PutBack
@@ -60,7 +56,6 @@ async def _counted_so_far(database: Database) -> None:
 
 
 async def _shared(library: Library, guest: str, *, roots: int = 1) -> None:
-    """The largest roots shared with a guest and their files filed, none of them counted."""
     _lib, database, _root = library
     await database.execute("DELETE FROM acl_grants WHERE subject_user_id = ?", (guest,))
     await _pages_end(database)
@@ -84,7 +79,6 @@ async def test_every_count_is_that_of_the_files_counted_so_far(library: Library)
         owed, batches = left, batches + 1
         await _counted_so_far(database)
     assert batches > 2 and owed == 0
-    # Counted, and not kept apart to be counted later.
     assert await _sums(database) == 0
     await _ends_true(database)
 
@@ -126,7 +120,6 @@ async def test_a_file_changed_between_the_read_and_the_write_is_counted_once(
     batch = await _looked(database, 600)
     assert batch.gained
     await _change(library, change, 280)
-    # Those stay owed, and none of them is counted as it was.
     assert not await _kept(database, batch)
     while (again := await visibility_sums.read_batch(database, 600)) is not None:
         assert await _kept(database, again)
@@ -135,7 +128,6 @@ async def test_a_file_changed_between_the_read_and_the_write_is_counted_once(
 
 
 async def test_a_file_imported_again_meanwhile_throws_the_batch_away(library: Library) -> None:
-    """Its import time puts it first in its folder, which nothing owed says."""
     lib, database, _root = library
     await _shared(library, lib.guests[0])
     batch = await _looked(database, 600)
@@ -163,7 +155,6 @@ async def test_files_gained_then_lost_before_they_are_counted(
             "DELETE FROM acl_grants WHERE subject_user_id = ? AND object_id = ?", (guest, root)
         )
     assert not await _kept(database, first)
-    # Counted, a file taken back would read as still theirs.
     [read] = await database.fetch_all(
         "SELECT COUNT(*) AS n FROM viewer_entity_counts c WHERE c.user_id = ? AND c.permitted > 0"
         " AND c.kind = 'media' AND c.permitted > (SELECT COUNT(*) FROM viewer_assets v"
@@ -178,7 +169,6 @@ async def test_files_gained_then_lost_before_they_are_counted(
 
 
 async def test_a_reader_owed_a_loss_and_a_gain_reads_exact_through_both(library: Library) -> None:
-    """What was lost is added up first and still kept apart as the gain is counted."""
     lib, database, root = library
     guest = lib.guests[0]
     await _shared(library, guest)
@@ -203,7 +193,6 @@ async def test_a_reader_owed_a_loss_and_a_gain_reads_exact_through_both(library:
 async def test_files_one_reader_gains_and_another_loses_are_counted_for_both(
     library: Library,
 ) -> None:
-    """One batch of both, whose sums take a thing's last file off one of them."""
     lib, database, root = library
     await _shared(library, lib.guests[0])
     await database.execute(*hidden_row("root", root, lib.admin))
@@ -244,7 +233,6 @@ async def test_nobody_whose_files_are_being_counted_from_the_first_is_added_up(
     await _shared(library, guest)
     batch = await _looked(database, 300)
     assert batch.gained
-    # The pairs stand as they were read, so nothing but the first count refuses them.
     await database.execute(
         "INSERT INTO visibility_refill (user_id, after) VALUES (?, '~')", (guest,)
     )

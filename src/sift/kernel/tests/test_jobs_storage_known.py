@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A waiting job names its file's storage, so the claim passes over what a full lane holds back,
-background work has its turn whatever waits before it, and a place freed there wakes a worker."""
 
 from __future__ import annotations
 
@@ -37,13 +35,11 @@ pytestmark = pytest.mark.usefixtures("clean_handlers")
 NAS = Storage(key="\\\\nas\\slow\\", remote=True)
 DISK = Storage(key="D:\\", remote=False)
 
-#: The workers of the field's shape, a desktop's.
 WORKERS = 18
 
 
 @pytest.fixture
 def two_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[StorageLanes]:
-    """A share that reads one file at a time, and a drive that reads two."""
     monkeypatch.setattr(
         lanes_module, "storage_for", lambda path: NAS if "nas" in path.parts else DISK
     )
@@ -54,7 +50,6 @@ def two_storages(monkeypatch: pytest.MonkeyPatch) -> Iterator[StorageLanes]:
 
 
 async def by_name(asset_ids: Sequence[str]) -> dict[str, str | None]:
-    """The share's files start S, the drive's F, one read from the cache C; any other is unknown."""
     keys = {"S": NAS.key, "F": DISK.key, "C": None}
     return {one: keys[one[0]] for one in asset_ids if one[0] in keys}
 
@@ -88,9 +83,6 @@ async def _running(pool: WorkerPool) -> AsyncIterator[None]:
 async def test_a_long_line_behind_a_full_share_costs_a_claim_each_only_while_learning(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """Two thousand of a full share's files first in line, three hundred of a drive's after them
-    and background work last: the drive's are all read, the hand-backs are what the workers claimed
-    before the first of them, and the background is reached in its turn."""
     reads: list[str] = []
 
     async def read(context: JobContext) -> None:
@@ -133,13 +125,11 @@ async def test_a_long_line_behind_a_full_share_costs_a_claim_each_only_while_lea
         handed_back = len(gave)
         assert not [one for one in reads if one[0] == "S"]
         assert job_queue.held_by.get("identify") == HELD_LANE, "the log names the full lane"
-    # Each worker may hand back one of each kind before the first says its kind reads its file.
     assert handed_back <= 3 * WORKERS, f"{handed_back} claims handed back of {len(claimed)}"
     assert BACKGROUND_PRIORITY in claimed[: WORKERS + BACKGROUND_TURN], "the background's turn"
 
 
 async def test_a_claim_reads_as_much_however_long_the_line_is(job_queue: JobQueue) -> None:
-    """The steps of one claim with two storages' rows waiting, one full, some put off to later."""
     kinds = [noop_handler(f"kind_{n}") for n in range(4)]
     job_queue.storages_of = by_name
 
@@ -161,7 +151,7 @@ async def test_a_claim_reads_as_much_however_long_the_line_is(job_queue: JobQueu
                     assert list(await connection.execute_fetchall(_CLAIM, asked))
                 finally:
                     await connection.set_progress_handler(None, 1)  # type: ignore[arg-type]
-                raise ZeroDivisionError  # the claim is rolled back
+                raise ZeroDivisionError
         return taken
 
     async def grow(start: int, end: int) -> None:
@@ -169,7 +159,6 @@ async def test_a_claim_reads_as_much_however_long_the_line_is(job_queue: JobQueu
             await job_queue.enqueue_many(
                 kind, [{"asset_id": f"{'SFU'[n % 3]}{n:05d}"} for n in range(start, end)]
             )
-        # All of the drive's files but the last of each kind are put off to later.
         async with job_queue._db.write() as connection:
             await connection.execute(
                 "UPDATE jobs SET run_after = 1000000"
@@ -221,7 +210,6 @@ async def test_a_lookup_that_fails_never_fails_the_enqueue(job_queue: JobQueue) 
 async def test_only_a_kind_that_reads_its_file_waits_for_its_storage(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Asking a stash-box about a file on a full share opens nothing there, so it is not held."""
     job_queue.storages_of = by_name
     reads, asks = noop_handler("probe"), noop_handler("look_up")
     for n in range(3):
@@ -240,7 +228,6 @@ async def test_only_a_kind_that_reads_its_file_waits_for_its_storage(
 async def test_the_best_row_of_a_freed_storage_goes_first(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """More urgent work on a full share is not overtaken for its place by less urgent work there."""
     job_queue.storages_of = by_name
     kind, other = noop_handler("probe"), noop_handler("thumb")
     job_queue.reads_its_file = {kind, other}
@@ -257,7 +244,6 @@ async def test_the_best_row_of_a_freed_storage_goes_first(
 async def test_background_work_has_one_claim_in_a_few_and_never_before_a_press(
     job_queue: JobQueue, stored: bool
 ) -> None:
-    """One kind holds all three urgencies, so its background rows are behind its own better ones."""
     if stored:
         job_queue.storages_of = by_name
     kind = noop_handler("probe")
@@ -273,7 +259,6 @@ async def test_background_work_has_one_claim_in_a_few_and_never_before_a_press(
     ordinary = ["o"] * (BACKGROUND_TURN - 1)
     assert order == ["p", "p", *ordinary, "b", *ordinary, "b"]
 
-    # A press that lands on the background's turn still goes first, and the turn is kept.
     job_queue._since_background = BACKGROUND_TURN - 1
     await job_queue.enqueue(kind, {"asset_id": "Fp9"}, priority=WAITED_ON_PRIORITY)
     assert [str(await _claimed(job_queue))[1] for _ in range(2)] == ["p", "b"]
@@ -295,8 +280,6 @@ async def test_background_work_that_gave_way_keeps_its_turn(job_queue: JobQueue)
 async def test_every_place_freed_wakes_a_worker_while_rows_wait_for_it(
     job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Three places come back one after another with every worker idle for a minute: three jobs
-    run together, so the second and third places woke a worker as the first did."""
     monkeypatch.setattr(lanes_module, "storage_for", lambda _path: NAS)
     lanes = StorageLanes(network_reads_at_once=3)
     lanes_module.install(lanes)
@@ -331,7 +314,6 @@ async def test_every_place_freed_wakes_a_worker_while_rows_wait_for_it(
 async def test_a_running_job_waits_in_a_lane_by_its_own_priority(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """Three jobs past their first read wait for the share's one place: the most urgent has it."""
     order: list[str] = []
 
     async def read(context: JobContext) -> None:
@@ -354,9 +336,6 @@ async def test_a_running_job_waits_in_a_lane_by_its_own_priority(
         await until(lambda: len(order) == 3, "all three read")
         await lane.take(lanes_module.ORDINARY)
     assert order[0] == "c"
-
-
-# --- the walk that keeps the storages true
 
 
 async def _rows(queue: JobQueue, assets: Sequence[str]) -> None:

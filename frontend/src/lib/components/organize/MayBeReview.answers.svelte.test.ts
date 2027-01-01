@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* One group reviewed face by face: refusing the whole of it, an answer that did not land, a group
- * answered elsewhere, and turning its pages. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -70,14 +68,12 @@ const group = (count: number, total = count, first = 0) => ({
 	total
 });
 
-/* The server's own pages of a group of `count`, without the faces answered No as this person. */
 function serve(count: number): void {
 	const no = new Set<string>();
 	mocks.rejectFace.mockImplementation(async (id: string) => {
 		no.add(id);
 		return { changed: 1, decision_id: `no-${id}` };
 	});
-	/* What the shared message does with a press on its Undo. */
 	mocks.decided.mockImplementation((_said, id: string | null, options) => {
 		undo = async () => {
 			no.delete(String(id).slice('no-'.length));
@@ -428,7 +424,6 @@ describe('a group longer than a page', () => {
 		expect(crops()).toBe(2);
 		expect(heading()).toBe('2 faces that could be Wren Halloway');
 
-		/* A read asked for before the last No, and answered after it, holds that face. */
 		const landing: ((answer: unknown) => void)[] = [];
 		mocks.faceGroup.mockImplementation(
 			() => new Promise((land: (answer: unknown) => void) => landing.push(land))

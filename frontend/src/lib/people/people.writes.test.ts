@@ -1,5 +1,3 @@
-/* The People and Sites stores' writes: what each sends, and what the list on screen does after. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';

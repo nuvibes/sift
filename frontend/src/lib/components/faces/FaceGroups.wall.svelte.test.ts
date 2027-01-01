@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The wall of face groups around its cards: the groups its host hands it, picking by the keys and
- * by a long press, a page turned before the last one answered, an empty wall, and what is said
- * when a read, a restore or a new person fails. The reads and writes are faked.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

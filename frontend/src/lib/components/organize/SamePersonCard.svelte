@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* "Are X and Y the same person?": two people whose pictures are alike, side by side. Yes opens
-	 * the merge sheet, which stores nothing until it is confirmed; No is kept with an Undo. */
 	import FaceCovers from '$lib/components/faces/FaceCovers.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
@@ -10,11 +8,8 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
-		/** The `pair` card: the two people are `pair`, and `best` is how alike they are. */
 		card: ToCheckItem;
-		/** Some card on the list is answering, so none may be pressed. */
 		busy: boolean;
-		/** This card is the one answering. */
 		answering: boolean;
 		onsame: () => void;
 		ondifferent: () => void;
@@ -29,7 +24,6 @@
 			"If they're the same Person, you can merge them."
 	);
 
-	/** The faces named as one of them, to look through. */
 	function facesHref(id: string): string {
 		return `/organize/known-people/${encodeURIComponent(id)}?via=faces`;
 	}
@@ -47,7 +41,6 @@
 					label={`Review the faces named ${person.name}`}
 				/>
 			{:else}
-				<!-- Known from pictures alone, so their own picture stands where the faces would. -->
 				<div class="alone">
 					<Avatar {...drawnBy('person', person)} name={person.name} lazy />
 				</div>
@@ -77,14 +70,12 @@
 </DecisionCard>
 
 <style>
-	/* The strip's six columns shared by two, apart enough that one's faces never read as the other's. */
 	.two {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-4);
 	}
 
-	/* As tall as two rows of crops: two of the block's three columns, and square. */
 	.alone {
 		inline-size: calc((200% - var(--space-1)) / 3);
 	}

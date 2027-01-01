@@ -1,9 +1,3 @@
-/*
- * What a new order costs the page: the wall mounts the tiles near the screen, not the whole page,
- * so a sort that brings a different page builds a screenful or two of tiles rather than every
- * tile of four. Counted as nodes added to the document, which is what the browser has to build
- * and later collect. jsdom's boxes are stubbed to a 1200 by 900 window.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -52,7 +46,6 @@ vi.mock('$app/state', () => ({
 let host: HTMLElement;
 let drawn: Record<string, unknown> | null = null;
 
-/* Small landscape files: many to a row, so a page of four screenfuls holds hundreds. */
 function files(count: number) {
 	return Array.from({ length: count }, (_, index) => ({
 		id: `f${String(index).padStart(4, '0')}`,
@@ -110,14 +103,12 @@ function tileCount(): number {
 	return host.querySelectorAll(`[${TILE_ID}]`).length;
 }
 
-/* Where each mounted tile sits down the wall, read off its placement. */
 function tops(): number[] {
 	return [...host.querySelectorAll<HTMLElement>(`[${TILE_ID}]`)].map((one) =>
 		Number(/translate3d\([^,]+,\s*([\d.]+)px/.exec(one.style.transform)?.[1] ?? NaN)
 	);
 }
 
-/* Every node, comments and text included: the browser builds and collects all of them. */
 function added(records: MutationRecord[]): number {
 	let count = 0;
 	for (const record of records) {
@@ -130,7 +121,6 @@ function added(records: MutationRecord[]): number {
 	return count;
 }
 
-/* The page's own tile count, from the pager's range ("1-140 of 600"). */
 function pageSize(): number {
 	const said = /1\s*[-\u2013]\s*([\d,]+)\s+of/.exec(host.textContent ?? '');
 	return Number((said?.[1] ?? '0').replace(/,/g, ''));
@@ -148,7 +138,6 @@ describe('a page of the wall', () => {
 			3 * 900
 		);
 		expect(page, 'the pager never said the page size').toBeGreaterThan(100);
-		// A screenful and half of one below it, out of four.
 		expect(Math.max(...tops())).toBeLessThanOrEqual(900 * 1.5);
 		expect(tileCount()).toBeLessThan(page / 2);
 		expect(tileCount()).toBeGreaterThan(0);
@@ -161,7 +150,6 @@ describe('a page of the wall', () => {
 		const scroller = wallBox.closest('.frame-body') ?? wallBox.parentElement?.parentElement;
 		expect(scroller, 'no scrolling box was found').toBeTruthy();
 
-		// Scrolled 2,000 pixels down the wall: its top is that far above the box's.
 		wallBox.getBoundingClientRect = () => ({ top: -2000 }) as DOMRect;
 		let box: Element | null = wallBox.parentElement;
 		while (box) {
@@ -193,7 +181,6 @@ describe('a page of the wall', () => {
 		watch.disconnect();
 
 		expect(host.querySelector(`[${TILE_ID}="f0599"]`), 'the new order never landed').not.toBeNull();
-		// About 68 nodes a tile here; the whole page would be `page` tiles of them.
 		const perTile = built / tileCount();
 		expect(perTile, 'the measure counted nothing').toBeGreaterThan(10);
 		expect(built).toBeLessThan((page * perTile) / 2);

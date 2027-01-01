@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The compression and edit endpoints, all admin-only.
-A route naming an asset settles visibility first, so it never confirms a hidden file exists."""
 
 from __future__ import annotations
 
@@ -52,7 +50,6 @@ def _editor(request: Request) -> EditService:
 
 
 def _refusal(error: Exception) -> HTTPException:
-    """A refusal from the service as the right status. The vault answers 423, see `kernel.reach`."""
     if isinstance(error, StoppedAnswering):
         return HTTPException(status.HTTP_409_CONFLICT, NOT_ANSWERING)
     if isinstance(error, ConcealedByVault):
@@ -102,7 +99,6 @@ async def sample(
     body: CompressRequest | None = None,
 ) -> SampleStarted:
     """Encode a few seconds so the quality can be looked at before the whole file is committed to."""
-    # Optional body, so a caller who may not touch the asset is not told their JSON was malformed.
     try:
         wanted = body or CompressRequest(asset_ids=[asset_id], compatibility=True)
         return await service.sample(asset_id, wanted, viewer=viewer)
@@ -132,7 +128,6 @@ async def edit_preflight(
 ) -> EditVerdict:
     """What this edit would produce, before it produces it. Re-asked as the numbers change."""
     try:
-        # Who is asking, before what they asked.
         await editor.settle(asset_id, viewer=viewer)
         if body is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Choose at least one edit first.")
@@ -176,10 +171,8 @@ async def read_sample(
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
     if job.state in (JobState.FAILED, JobState.CANCELED):
         raise HTTPException(status.HTTP_410_GONE, "Sift couldn't create that preview.")
-    # Until its task ends, the file on disk is a part of the sample.
     if job.state is not JobState.DONE or not await asyncio.to_thread(path.is_file):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That sample isn't ready, or has already been deleted."
         )
-    # A sample is thrown away; nothing worth caching.
     return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "no-store"})

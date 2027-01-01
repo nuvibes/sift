@@ -1,5 +1,3 @@
-/* The wall being left stays until the new one has finished coming in, and never waits on a
- * spinner, which has no end. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
@@ -42,7 +40,6 @@ async function settle() {
 	flushSync();
 }
 
-/** The people wall chosen and answered, over the files wall. */
 async function turn() {
 	const props = reactiveProps({
 		tab: 'files',

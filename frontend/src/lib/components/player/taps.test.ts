@@ -1,4 +1,3 @@
-/* Which taps are counted together. */
 import { expect, it } from 'vitest';
 
 import { TAP_AGAIN_MS, Taps } from './taps';

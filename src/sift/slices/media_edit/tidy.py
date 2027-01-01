@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Compression samples whose job has been swept.
-
-A sample is a few seconds of a file encoded the way a compression would be, written under Sift's
-own cache and named after the job that made it. It is served for as long as that job's row exists
-and never afterwards (the route refuses a sample whose job it cannot find) and the queue sweeps
-a settled job a week after it was made. Nothing else sweeps the file it named: without this,
-samples would sit under `cache/compress-samples` for as long as the cache directory existed.
-
-Registered as a tidying so it obeys the two rules that hold for all of them: it says what it would
-remove before removing anything, and it does not run on its own. What it removes is a file nothing
-can serve, made in seconds from a file that is still in the library.
-"""
 
 from __future__ import annotations
 
@@ -27,8 +15,6 @@ log = get_logger(__name__)
 
 
 class StrandedSamples:
-    """Compression samples whose job has been swept, and which nothing can serve."""
-
     name = "stranded-samples"
     costly = False
     title = "Leftover compression previews"
@@ -42,7 +28,6 @@ class StrandedSamples:
         self._directory = samples_directory(resources.settings)
 
     def _listed(self) -> dict[str, Path]:
-        """Every sample on the disk, by the job id it is named after."""
         try:
             entries = listed(self._directory)
         except OSError:
@@ -93,7 +78,6 @@ def _remove_all(paths: list[Path]) -> int:
     removed = 0
     for path in paths:
         try:
-            # Sift's own scratch, under Sift's own cache, named after a job that no longer exists.
             os.unlink(system_path(path))  # nosemgrep: sift-no-file-removal-outside-delete-trash
             removed += 1
         except OSError:

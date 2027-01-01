@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The names Sift's own code read while a block ran: what a stand-in has to be one of to matter to it."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ _SIFT = "sift."
 
 
 def owner(target: object) -> str:
-    """The module a module, a class or an object is of."""
     if isinstance(target, ModuleType):
         return target.__name__
     return target.__module__ if isinstance(target, type) else type(target).__module__
@@ -24,17 +22,11 @@ def owner(target: object) -> str:
 
 @dataclass
 class NamesRead:
-    """Every name in the code that ran, read on the way it took or not."""
-
-    #: A module's own, by the module that read it.
     _own: set[tuple[str, str]] = field(default_factory=set)
-    #: Read off a module, a class or an object, whichever it was.
     _of_another: set[str] = field(default_factory=set)
-    #: The modules whose code ran, and those of everything it named.
     _reached: set[str] = field(default_factory=set)
 
     def read(self, target: object, name: str) -> bool:
-        """Whether that code could have read `name` off `target`."""
         where = owner(target)
         if isinstance(target, ModuleType) and (where, name) in self._own:
             return True
@@ -43,7 +35,6 @@ class NamesRead:
         )
 
     def read_from(self, held: object) -> bool:
-        """Whether that code could have read this, a dictionary say, by a module's name for it."""
         names = [
             (module, name)
             for where, module in list(sys.modules.items())
@@ -68,14 +59,12 @@ class NamesRead:
 
 @contextmanager
 def names_read() -> Iterator[NamesRead]:
-    """Filled once the block ends, from every function that began in it, on any thread."""
     watching = sys.monitoring
     tool = next(number for number in (4, 3, 5, 2) if watching.get_tool(number) is None)
     ran: dict[CodeType, str] = {}
 
     def began(code: CodeType, _offset: int) -> None:
         module = sys._getframe(1).f_globals.get("__name__", "")
-        # A module's own body reads the names it defines, and it ran because nothing had asked yet.
         if module.startswith(_SIFT) and code.co_name != "<module>":
             ran[code] = module
 

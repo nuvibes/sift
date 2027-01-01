@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files stored more than once, kept as rows by the writes that change their copies.
-
-The exact-duplicates list, its position lookup and its totals would otherwise group every copy in
-the library on each read. A trigger on every write that adds, removes or changes a present copy
-works that one file out again from its own copies, in the write's own transaction, so the list is
-as long as the files on it and the totals are one row.
-"""
 
 from __future__ import annotations
 
@@ -35,8 +28,6 @@ CREATE TABLE IF NOT EXISTS stored_twice_totals (
 """
 
 
-#: One file worked out again from its present copies; `SUM - MAX` matches
-#: `Redundancy.reclaimable_bytes`.
 _AGAIN = """
   DELETE FROM stored_twice WHERE asset_id = {{ASSET}};
   INSERT INTO stored_twice (asset_id, extra)
@@ -88,7 +79,6 @@ _TRIGGERS = (
     " WHERE id = 1; END",
 )
 
-#: Every file stored more than once, grouped afresh from the present copies' index.
 FILLED = """
 SELECT asset_id, COALESCE(SUM(size_bytes), 0) - COALESCE(MAX(size_bytes), 0)
   FROM asset_locations
@@ -96,7 +86,6 @@ SELECT asset_id, COALESCE(SUM(size_bytes), 0) - COALESCE(MAX(size_bytes), 0)
  GROUP BY asset_id
 HAVING COUNT(*) > 1"""
 
-#: The list and its totals taken afresh: when the tables are made, and when a trigger was missing.
 _FILL = (
     "DELETE FROM stored_twice",
     "INSERT OR REPLACE INTO stored_twice_totals (id, assets, reclaimable) VALUES (1, 0, 0)",
@@ -108,10 +97,8 @@ SELECT json_group_array(name) FROM sqlite_master
  WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))
 """
 
-#: The files on the list, one page of them by id.
 PAGE = "SELECT asset_id FROM stored_twice ORDER BY asset_id LIMIT :limit OFFSET :offset"
 
-#: How many listed files sort before one, or no row when that file is not listed.
 POSITION = """
 SELECT (SELECT COUNT(*) FROM stored_twice WHERE asset_id < :asset_id) AS at
  WHERE EXISTS (SELECT 1 FROM stored_twice WHERE asset_id = :asset_id)
@@ -121,8 +108,7 @@ TOTALS = "SELECT assets, reclaimable FROM stored_twice_totals WHERE id = 1"
 
 
 async def keep_the_list(connection: Connection) -> None:
-    """On every boot: a rebuild of `asset_locations` drops its triggers, and the writes made while
-    one was gone were not kept, so the triggers are put back and the list taken afresh."""
+    # quirk: SQLite drops a table's triggers with the table, so a rebuild of a table loses them
     rows = list(await connection.execute_fetchall(_PRESENT, (json.dumps(TRIGGERS),)))
     there = set(json.loads(str(rows[0][0]) if rows else "[]"))
     if there >= set(TRIGGERS):

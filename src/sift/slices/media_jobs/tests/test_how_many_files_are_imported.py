@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many files are being imported, which is what the line over a wall says."""
 
 from __future__ import annotations
 
@@ -46,14 +45,12 @@ async def _queued(queue: JobQueue, kind: str, file: str | None = None, **more: o
 @pytest.mark.usefixtures("scans")
 async def test_a_file_is_counted_once_and_only_on_its_way_in(job_queue: JobQueue) -> None:
     assert await _count(job_queue) == 0
-    # A scan reads one file while another has its pictures to be created, two tasks of them.
     scan = await _queued(job_queue, "scan")
     await _queued(job_queue, "probe", "a", parent_id=scan)
     read = await _queued(job_queue, "probe", "b", parent_id=scan)
     await _queued(job_queue, "thumbnail", "b", parent_id=read)
     await _queued(job_queue, "preview", "b", parent_id=read)
     assert await _count(job_queue) == 2
-    # An import is one file, by itself and then by its first step.
     dropped = await _queued(job_queue, "import")
     assert await _count(job_queue) == 3
     await _queued(job_queue, "probe", "c", parent_id=dropped)
@@ -62,14 +59,12 @@ async def test_a_file_is_counted_once_and_only_on_its_way_in(job_queue: JobQueue
 
 @pytest.mark.usefixtures("scans")
 async def test_what_is_not_being_imported_is_not_counted(job_queue: JobQueue) -> None:
-    # A picture created again on its own or by a press, a file read again, what a file's faces are.
     await _queued(job_queue, "thumbnail", "a")
     press = await _queued(job_queue, "rebuild_thumbnails")
     await _queued(job_queue, "thumbnail", "b", parent_id=press)
     await _queued(job_queue, "probe", "c")
     scan = await _queued(job_queue, "scan")
     await _queued(job_queue, "face_scan", "d", parent_id=scan)
-    # Upkeep due tomorrow, and a download that is tried again in an hour.
     later = int(time.time()) + 3600
     await _queued(job_queue, "face_subscriptions", run_after=later)
     await _queued(job_queue, "download", run_after=later)
@@ -80,8 +75,6 @@ async def test_what_is_not_being_imported_is_not_counted(job_queue: JobQueue) ->
 async def test_the_files_a_scan_has_still_to_read_are_counted_with_them_and_once(
     job_queue: JobQueue,
 ) -> None:
-    """A walk of 1,200 files hands 200 of them out: they are counted as handed out, never also as
-    unread. The count of the unread was one taken seconds before, and 2,401 files read 2,789."""
     scan = await _queued(job_queue, "scan")
     await job_queue.set_to_read(scan, {"image": 1100, "video": 100}, nbytes=9_000_000)
     assert await _count(job_queue) == 1200
@@ -95,8 +88,6 @@ async def test_the_files_a_scan_has_still_to_read_are_counted_with_them_and_once
 async def test_a_hand_out_moves_the_files_from_one_count_to_the_other_in_one_write(
     job_queue: JobQueue,
 ) -> None:
-    """Between two writes a hundred of 600 files were in neither count: the line fell to 500 and
-    came back."""
     scan = await _queued(job_queue, "scan")
     await job_queue.set_to_read(scan, {"image": 3})
     beside = job_queue.to_read_write(scan, {"image": 1}, worker_id=None, nbytes=None)
@@ -120,7 +111,6 @@ async def test_a_hand_out_moves_the_files_from_one_count_to_the_other_in_one_wri
 def test_the_page_says_it_for_a_scan_that_reads_and_not_for_one_paused(
     client: TestClient,
 ) -> None:
-    """Ten videos and 30 pictures still to read; then every task is paused."""
     database = client.app.state.database  # type: ignore[attr-defined]
     assert client.portal is not None
     walk = "01HX0000000000000000000079"

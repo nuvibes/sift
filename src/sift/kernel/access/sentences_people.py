@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The lines a person's thread and an entity's thread say."""
 
 from __future__ import annotations
 
@@ -24,11 +23,8 @@ from sift.kernel.access.sentences_songs import SONG_FROM_ACOUSTID, SONG_FROM_SAM
 from sift.kernel.access.sentences_things import with_its_kind
 from sift.kernel.access.sentences_who import _active, from_pass
 
-# --- a person's own thread -----------------------------------------------------------------------
-
 
 def person_added(by: str | None, person: Part, via: object = None) -> Line:
-    """A person arriving: who added them, and the task that read the name where Sift did."""
     tail = from_pass(via) if by == SIFT else ""
     return _active(
         by,
@@ -45,11 +41,6 @@ def named_on(
     *,
     whom: Piece,
 ) -> Line:
-    """Who put `whom` on a run of files, and where the name was read.
-
-    `count` is the number of files, a way to exactly those files, and `folders` the ones answered
-    for that the reader may be told.
-    """
     if by is None:
         return said(whom, " was named on ", count)
     where: Part = None
@@ -65,22 +56,18 @@ def named_on(
 
 
 def faces_agreed(count: Part, faces_count: int, whom: Piece) -> Line:
-    """Faces somebody confirmed as `whom`. No user recorded, so passive."""
     return said(count, f" {_were(faces_count)} confirmed as ", whom)
 
 
 def faces_refused(faces_count: int, whom: Piece) -> Line:
-    """Faces somebody said are not `whom`. No wall of them to go to, so no link."""
     return said(f"{counted_faces(faces_count)} {_were(faces_count)} marked as not ", whom)
 
 
 def taught_by(faces_count: int, whom: Piece) -> Line:
-    """The faces Sift now recognizes `whom` by."""
     return said("Sift learned to recognize ", whom, f" from {counted_faces(faces_count)}")
 
 
 def ruled_out_of(count: Part, whom: Piece) -> Line:
-    """Files somebody said `whom` is not in. No user recorded, so passive."""
     return said(whom, " was marked as not in ", count)
 
 
@@ -94,13 +81,6 @@ def box_line(
     named: Sequence[FilledField] | None = None,
     by: str | None = None,
 ) -> tuple[str, Line]:
-    """A stash-box that knows this thing, what its press filled in, and WHO the line is about.
-
-    Returns the actor's word beside the line: a press that filled something is the box's act, a
-    bare link the linking person's or Sift's. Past `MOST_FIELDS` the fields are counted and listed
-    under the line (`filled_folded`); `again` is a re-ask; `named` is the fields with their values;
-    `by` is who pressed as this viewer is told it; where no record says, nobody is named.
-    """
     linker = by if pressed else SIFT if pressed is False else None
     it = with_its_kind(whom.kind, whom)
     if again and not filled:
@@ -120,21 +100,12 @@ def box_line(
 
 
 def filled_folded(filled: Sequence[str] | None) -> str | None:
-    """The phrase a box's line counts its fields in, or None where the line names them instead.
-
-    One answer for two readers: the sentence and the heading of the fold under it, so the count in
-    the line and the heading over the list cannot come to disagree.
-    """
     if filled is None or len(filled) <= MOST_FIELDS:
         return None
     return f"{many(len(filled))} details"
 
 
 def box_filled_named(box: str, fields: Sequence[FilledField] | None) -> Line:
-    """What one box filled in, every field NAMED WITH ITS VALUES, for a list of links whose rows
-    already name the thing: "FansDB filled in 7 aliases (Ada, Bea, ...), gender (Female) and
-    breast type (Natural)". A run that filled nothing says so; None is a bare link, which fills
-    nothing because filling is a separate act."""
     if fields is None:
         return said(f"{box} was linked without filling anything in")
     if not fields:
@@ -145,23 +116,14 @@ def box_filled_named(box: str, fields: Sequence[FilledField] | None) -> Line:
 def linked_before_recorded(
     box: str, matching: Sequence[FilledField], whom: Piece | None = None
 ) -> Line:
-    """A link made before Sift recorded the answer, said as exactly that, and which
-    of the record's values agree with the box today: agreement, not a claim of who wrote them.
-    `whom` is the thing linked, left out only in a list whose rows are headed by it."""
     to = said(" to ", with_its_kind(whom.kind, whom)) if whom is not None else None
     line = said(f"{box} was linked", to, " before Sift recorded the answer")
     if not matching:
         return line
-    # "The record" is the machinery's word, and a History line never says it: the box is the
-    # subject, and it still agrees on these today.
     return said(line, ", and agrees on ", filled_fields(matching))
 
 
-# --- an entity's own thread ----------------------------------------------------------------------
-
-
 def entity_added(by: str | None, entity: Part, how: Part = "") -> Line:
-    """A tag or a Site arriving: "Sift added poolside to the library from a folder name"."""
     return _active(
         by,
         said("added ", entity, " to the library", how),
@@ -170,13 +132,10 @@ def entity_added(by: str | None, entity: Part, how: Part = "") -> Line:
 
 
 def entity_created(by: str | None, entity: Part, how: Part = "") -> Line:
-    """A Collection or a Photo Set being made: "Sift created Beach from a download"."""
     return _active(by, said("created ", entity, how), said(entity, " was created", how))
 
 
 def members_added(by: str | None, own: Piece, what: Part, count: int, how: Part = "") -> Line:
-    """Files put in a Collection or a Photo Set: "Sift added 6 files to the Collection
-    from a folder", or "photo.jpg was added to ..." where the row records nobody."""
     into = with_its_kind(own.kind, own)
     return _active(
         by,
@@ -188,14 +147,6 @@ def members_added(by: str | None, own: Piece, what: Part, count: int, how: Part 
 def song_named_here(
     by: str | None, own: Piece, what: Part, count: int, source: str | None, origin: Part
 ) -> Line:
-    """Files a song was named on, on the song's page, in the family every song's naming is said in
-    (`_song_line`): "Sift named the song Tidewater on 3 files from AcoustID". A name somebody chose
-    by hand records nobody, so it is said without an actor.
-
-    `source` is the membership's (`kernel/content/songs.py`); `origin` the file a name carried from
-    the same music came from, already scoped by the caller (None where this viewer may not see it,
-    which reads "another file").
-    """
     song = with_its_kind("song", own)
     if source == "acoustid":
         return said(by or SIFT, " named ", song, " on ", what, SONG_FROM_ACOUSTID)
@@ -218,7 +169,6 @@ def song_named_here(
 def put_on(
     by: str | None, own: Piece, source: str | None, count: Part, file_count: int = 1
 ) -> Line:
-    """Who put a tag on a run of files, and which task decided it."""
     tail = "" if source in (None, "stash_box") else from_pass(source, file_count)
     tag = with_its_kind("tag", own)
     return _active(
@@ -231,7 +181,6 @@ def put_on(
 def filed_under(
     by: str | None, own: Piece, source: str | None, count: Part, file_count: int
 ) -> Line:
-    """Who filed a run of files under a Site, and which task decided it."""
     if source == "folder" and by == SIFT:
         return said("Sift filed ", count, " under ", own, " from folder names")
     tail = "" if source in (None, "stash_box") else from_pass(source, file_count)
@@ -245,8 +194,6 @@ def filed_under(
 def usernames_added(
     by: str | None, own: Piece, names: Sequence[Piece], how: str = "", *, untold: bool = False
 ) -> Line:
-    """The usernames added to a Site in one day, BY NAME, folded past `FEED_MOST`, and how they
-    arrived where recorded. `by` None is passive; `untold` counts backfilled arrivals."""
     one = len(names) == 1
     what = said("the username " if one else "the usernames ", listed([(n,) for n in names]))
     if untold:

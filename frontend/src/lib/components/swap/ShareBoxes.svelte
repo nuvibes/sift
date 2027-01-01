@@ -1,9 +1,5 @@
 <script lang="ts">
-	/*
-	 * NOT ON THE GALLERY: one tick with its line, drawn inside the two forms that start a swap, and
-	 * `Checkbox` has its own entry.
-	 */
-	/* Whether a swap's offer carries stash-box ids, and what that is for. */
+	/* NOT ON THE GALLERY: one tick with its line, drawn inside the two forms that start a swap, and `Checkbox` has its own entry. */
 	import { Checkbox } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
@@ -15,7 +11,6 @@
 </script>
 
 <div class="share">
-	<!-- On a phone the whole line is the tick's press. -->
 	<svelte:element this={phoneWidth.yes ? 'label' : 'span'} class="ticked">
 		<Checkbox
 			state={on ? 'on' : 'off'}

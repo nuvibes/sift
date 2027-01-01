@@ -1,14 +1,3 @@
-/*
- * A menu that has done what it was opened for closes, the whole chain of it, and the selection it
- * acted on lets go; a multi-pick keeps both until its menu closes; a refused pick keeps the
- * selection for another try.
- *
- * Two halves. Read from the source: the only rows that may hold a menu open after a press are the
- * declared ones, and every menu root that draws a caller's rows tells them when it closes, so a new
- * row or a new root is covered or fails here. Mounted for real: a list drawn through `RowMenu` (the
- * selection bar's door) answers `finished` once, after the menu closed and a pick landed, and
- * never for a refusal. Timers are faked, as in `PickMenu.svelte.test.ts`, which says why.
- */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +10,6 @@ import { api } from '$lib/api/client';
 import { forgetUse } from '$lib/search/frequent.svelte';
 import type { PickChoice, PickLanded, Verb } from './verbs';
 
-/* What the reads answer, by path: the lookups the file host asks before its rows can be drawn. */
 const GETS = vi.hoisted((): Record<string, unknown> => ({
 	'/stash-boxes': { boxes: [] },
 	'/music/lookup': { source: 'songs', label: 'Songs', ready: true },
@@ -66,12 +54,6 @@ const FILES = everySvelteFile(SOURCE).map((path) => ({
 	text: readFileSync(path, 'utf8')
 }));
 
-/*
- * The rows that stay open after a press, each with why. A row of the library closes its menu on
- * select unless its handler refuses the select (`preventDefault` in `onSelect`) or says
- * `closeOnSelect={false}`, and a press the library never sees (a right press, a Shift press)
- * cannot close it either.
- */
 const STAYS_OPEN: Record<string, string> = {
 	'lib/components/common/ContextMenuItem.svelte':
 		'a switch row: its tick is the state, and the menu stays to flip it back (DESIGN 9.8)',
@@ -79,7 +61,6 @@ const STAYS_OPEN: Record<string, string> = {
 		'the multi-pick: a right press or Shift and a left press acts and stays for the next pick; a plain press acts and closes'
 };
 
-/** Whether a file holds a menu open after a press, by any of the three ways above. */
 function holdsOpen(text: string): boolean {
 	const refusesSelect = [...text.matchAll(/onSelect=\{/g)].some((at) =>
 		text.slice(at.index, at.index + 240).includes('preventDefault')
@@ -88,7 +69,6 @@ function holdsOpen(text: string): boolean {
 	return refusesSelect || staysOnContextMenu || /closeOnSelect=\{?\s*false/.test(text);
 }
 
-/* The menu roots that draw rows a caller hands them, and so must say when they close. */
 const ROOTS = /<(?:ContextMenu|DropdownMenu)\.Root\b/;
 const OWN_ROWS: Record<string, string> = {
 	'lib/components/common/NumberInput.svelte':
@@ -104,7 +84,6 @@ describe('which menus stay open after a press', () => {
 	it('the multi-pick says how to pick more than one, and a plain press still closes', () => {
 		const pick = FILES.find((file) => file.name.endsWith('common/PickMenu.svelte'))?.text ?? '';
 		expect(pick).toContain('Right-click or Shift+click to select more than one');
-		// The plain press is the library's select, left to close the menu.
 		expect(pick).toMatch(/onSelect=\{\(\) => choose\(choice\)\}/);
 	});
 
@@ -121,8 +100,6 @@ describe('which menus stay open after a press', () => {
 		}
 	});
 });
-
-/* --- mounted: the bar's door, the list in it, and what `finished` is told ------------------- */
 
 const ROWS = [
 	{ id: 'c-amber', name: 'Amber' },
@@ -152,7 +129,6 @@ async function settle(): Promise<void> {
 	flushSync();
 }
 
-/** The bar's door with one list in it, opened onto the list. */
 async function openList(landed: PickLanded, finished: () => void): Promise<void> {
 	takeDown();
 	const verbs: Verb[] = [
@@ -233,7 +209,6 @@ describe('a list in the selection bar', () => {
 		await settle();
 		expect(menuIsOpen()).toBe(true);
 		expect(finished).not.toHaveBeenCalled();
-		// Closed from its door, as a press outside it closes it.
 		document.querySelector<HTMLElement>('[data-dropdown-menu-trigger]')?.click();
 		flushSync();
 		await settle();
@@ -241,8 +216,6 @@ describe('a list in the selection bar', () => {
 		expect(finished).toHaveBeenCalledTimes(1);
 	});
 });
-
-/* --- the hosts: every list a selection's verbs offer lets that selection go when finished ---- */
 
 describe('the lists a selection offers let it go', () => {
 	it("every list on the file bar and the file menu clears the bar's selection", async () => {
@@ -284,13 +257,6 @@ describe('the lists a selection offers let it go', () => {
 	});
 });
 
-/* --- acts that answer: the selection lets go when they worked and stays when they did not --- */
-
-/*
- * Every press on the file bar, by what follows it. A new verb that is in neither list fails the
- * first test, so where it leaves the selection is decided rather than inherited.
- */
-/* Auto-enrich's rows (every box, one box, the song lookup) are `enrich-...`; Run task's are `run-now:...`. */
 const ANSWERS = ['enrich', 'enrich-', 'keep-local', 'keep-from-swaps', 'run-now:'];
 const OTHERWISE: Record<string, string> = {
 	add: 'a door; its lists let go through `lettingGo`',

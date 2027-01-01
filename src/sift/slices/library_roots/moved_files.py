@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files that moved: one known by its name, size and age is given its new place without a read."""
 
 from __future__ import annotations
 
@@ -24,22 +23,12 @@ if TYPE_CHECKING:
 
 _NANOSECONDS_PER_SECOND = 1_000_000_000
 
-#: Files looked at together, ahead of the one whose turn it is, so those that moved share a write.
-#: Far under what a restart decides again past its checkpoint (`scan_pass.RECHECKED`).
 LOOKED_AT_TOGETHER = 200
 
-#: Moved files placed in the first write; the next ones are sized by `PagePacer`.
 FIRST_PAGE = 8
 
 
 class MovedFiles:
-    """The files one pass settles from the rows because they moved: `paths`, none of them opened.
-
-    `expect` says which files the pass will read, in order; `placed` answers for one, and settles
-    the files after it in the same go. `record` is the organizer's record of a move, `folders` the
-    pass's folder rows, `beat` its heartbeat, `unjudged` the prefixes it leaves alone, read as they
-    grow."""
-
     def __init__(
         self,
         context: JobContext,
@@ -67,15 +56,12 @@ class MovedFiles:
         self._ahead.update(files)
 
     async def placed(self, rel_path: str) -> bool:
-        """Whether this file is one Sift holds that left its recorded place, now recorded here instead."""
         async with self._looking:
             while rel_path in self._ahead:
                 await self._look_ahead()
         return rel_path in self.paths
 
     async def _look_ahead(self) -> None:
-        """Settle the next files from the rows, those that moved placed in as few writes as the
-        writer's pace allows."""
         quiet = tuple(self._unjudged)
         files = [
             self._ahead.popitem(last=False)
@@ -89,7 +75,6 @@ class MovedFiles:
         if not asked:
             return
         moved: list[MovedFile] = []
-        # The disk is asked about as many at once as the pass reads.
         width = max(1, lanes.reads_at_once(asked[0][1].path))
         for start in range(0, len(asked), width):
             await self._beat()
@@ -104,10 +89,6 @@ class MovedFiles:
     async def _moved(
         self, rel_path: str, item: Walked, recorded: Sequence[Location]
     ) -> MovedFile | None:
-        """This file as one to place, or None for one to read.
-
-        Sure or not at all: one file alone is recorded under this name, size and age, it was read
-        whole before, and a place it was at is empty. Anything less is read, and its bytes say."""
         content = self._context.content
         if len({one.asset_id for one in recorded}) != 1:
             return None
@@ -144,10 +125,8 @@ class MovedFiles:
 
 
 def _age(item: Walked) -> int:
-    """A walked file's age as a location records it, in whole seconds."""
     return item.mtime_ns // _NANOSECONDS_PER_SECOND
 
 
 def _last_seen(one: Location) -> tuple[bool, int, str]:
-    """Where a file was last of all the places it left, in order: one not yet marked missing first."""
     return one.status == LocationStatus.PRESENT, one.last_seen_at, one.id

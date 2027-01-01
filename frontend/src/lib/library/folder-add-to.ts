@@ -1,4 +1,3 @@
-/* Add to, opened on a FOLDER: the declared door, aimed at every file the folder holds. */
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
@@ -12,14 +11,12 @@ type Page = Pick<components['schemas']['AssetPageResponse'], 'total'> & {
 	items: { id: string }[];
 };
 
-/** A folder holding more files than one press takes. Carries the count, for the sentence. */
 class TooManyFiles extends Error {
 	constructor(readonly total: number) {
 		super(`${counted(total)} files`);
 	}
 }
 
-/** Every file under this folder, read a page at a time. */
 export async function filesUnder(folderId: string): Promise<string[]> {
 	const ids: string[] = [];
 	let total = Infinity;
@@ -35,10 +32,8 @@ export async function filesUnder(folderId: string): Promise<string[]> {
 	return ids;
 }
 
-/** A folder with nothing in it to add. */
 class EmptyFolder extends Error {}
 
-/** Say why a row wrote nothing. One sentence per reason, naming the folder. */
 function refused(name: string | ToastPiece, why: unknown): void {
 	if (why instanceof TooManyFiles) {
 		toasts.show(
@@ -57,16 +52,13 @@ function refused(name: string | ToastPiece, why: unknown): void {
 	toasts.show(["Sift couldn't load the files in ", name], { tone: 'error', failure: why });
 }
 
-/** The two places a folder is NAMED as, by the row's id in the declaration (`grid/verbs.ts`). */
 const NAMES_THE_FOLDER: Readonly<Record<string, 'person' | 'site'>> = {
 	assign: 'person',
 	site: 'site'
 };
 
-/** Name a folder as a person or a Site, as the pick on Add to > Person or > Site. */
 type NameFolder = (kind: 'person' | 'site', choice: PickChoice) => Promise<PickLanded>;
 
-/** The folder's own naming, through the route "Who is this?" */
 export function namingFolder(folderId: string): NameFolder {
 	return async (kind, choice) => {
 		try {
@@ -84,7 +76,6 @@ export function namingFolder(folderId: string): NameFolder {
 	};
 }
 
-/** The declared Add to, with every row aimed at the files under one folder. */
 export function overFolder(
 	door: Verb,
 	folder: string | { id: string; name: string },
@@ -107,7 +98,6 @@ export function overFolder(
 		return reading;
 	}
 
-	/** One write over the folder's files, or the reason it wrote nothing. */
 	async function over(write: (ids: string[]) => Promise<PickLanded>): Promise<PickLanded> {
 		let ids: string[];
 		try {
@@ -127,8 +117,6 @@ export function overFolder(
 			...(unpick ? { unpick: (_ids, choice) => over((ids) => unpick(ids, choice)) } : {}),
 			...(already
 				? {
-						// What the folder's files are already on. Unknown draws no marks, which is
-						// what a picker with no answer draws anyway; the reason is said by a pick.
 						already: async () => {
 							try {
 								return await already(await read());
@@ -146,8 +134,6 @@ export function overFolder(
 		children: door.children?.map((row) => {
 			const naming = NAMES_THE_FOLDER[row.id];
 			if (row.pick && naming && nameFolder) {
-				/* The folder's own act: no ceiling, nothing to take off per file (its decision in
-				   History is the way back), and no marks read from a capped list of its files. */
 				const { kind, plural, ask, create } = row.pick;
 				return {
 					...row,

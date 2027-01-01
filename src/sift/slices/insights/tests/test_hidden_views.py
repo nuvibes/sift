@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A day whose files moved in or out of Hidden is split again from the views of its hidden files
-alone, and reads exactly as if the whole day were counted again."""
 
 from __future__ import annotations
 
@@ -44,8 +42,6 @@ async def _kept(world: World) -> list[DayRow]:
 
 
 async def _counted_whole(world: World, stored: Sequence[DayRow]) -> list[DayRow]:
-    """The stored rows with the hidden part every statement gives over the whole of its day; one
-    with no answer keeps its own. A day's first and last file are hidden as their files are."""
     out: list[DayRow] = []
     for day in DAYS:
         counted = {
@@ -100,8 +96,6 @@ async def _hide_thing(world: World, kind: str, thing: str, hidden: bool) -> None
 
 
 async def _busy_days(world: World, draw: random.Random) -> list[str]:
-    """Six days of sittings in and out of Theater, some past midnight, some too short to be a view,
-    over files of two people and two tags."""
     files = [await world.add_file(draw.choice(("video", "image"))) for _ in range(16)]
     for n, one in enumerate(files):
         await _link(world, "person", f"p-{n % 3}", one)
@@ -123,9 +117,6 @@ async def _busy_days(world: World, draw: random.Random) -> list[str]:
 
 @pytest.mark.parametrize("seed", range(6))
 async def test_a_hide_reads_as_if_every_day_were_counted_whole(world: World, seed: int) -> None:
-    """A file, a folder's files, a person with their files and one without, a tag, all of it
-    hidden and shown again, a link taken away and a file deleted, the split written down between
-    some of them."""
     draw = random.Random(seed)
     files = await _busy_days(world, draw)
     await _file_days(world)
@@ -165,8 +156,6 @@ async def test_a_hide_reads_as_if_every_day_were_counted_whole(world: World, see
 
 
 async def test_a_day_read_again_costs_its_hidden_files_and_not_its_views(world: World) -> None:
-    """Six hundred views and one of them hidden, then none: every figure from under a quarter of
-    the steps of the whole day counted."""
     clips = [await world.add_file("video") for _ in range(20)]
     for n in range(600):
         await world.sit(clips[n % 19], at(9) + n * 30, 30_000)
@@ -187,8 +176,6 @@ async def test_a_day_read_again_costs_its_hidden_files_and_not_its_views(world: 
 async def test_a_later_file_of_the_day_hidden_afterwards_is_not_its_first_shown_one(
     world: World,
 ) -> None:
-    """The day's first file is in Hidden as the day is filed, so the first shown one is kept beside
-    it; hidden as well since, that one's row is hidden with it."""
     first, second, third = [await world.add_file("video") for _ in range(3)]
     for hour, one in ((9, first), (10, second), (11, third)):
         await world.sit(one, at(hour), MINUTE)
@@ -202,8 +189,6 @@ async def test_a_later_file_of_the_day_hidden_afterwards_is_not_its_first_shown_
 
 
 async def test_a_day_the_rule_before_split_wrong_is_split_again_by_the_helper(world: World) -> None:
-    """The rule before left the later-hidden file's row shown beside a mark that stands, so nothing
-    reads the day as moved: the helper splits it once more and writes the rule it used."""
     first, second, third = [await world.add_file("video") for _ in range(3)]
     for hour, one in ((9, first), (10, second), (11, third)):
         await world.sit(one, at(hour), MINUTE)
@@ -258,8 +243,6 @@ async def test_a_day_whose_sittings_were_cleared_keeps_what_was_hidden_of_it(wor
 
 
 async def _wall(world: World, cells: Sequence[tuple[str, int, int]]) -> tuple[Counted, int, int]:
-    """One wall of cells (file, start, ms), filed with nothing hidden: what the split asked once
-    the first cell's file is hidden, and the wall's time and hidden part."""
     await world.wall("s-1", cells[0][1], None)
     for file, start, ms in cells:
         await world.sit(file, start, ms, screen="theater", theater_session="s-1")
@@ -282,8 +265,6 @@ async def test_a_wall_a_shown_file_played_on_is_not_read(world: World) -> None:
 
 
 async def test_a_wall_whose_shown_file_played_the_day_before_is_hidden(world: World) -> None:
-    """The shown cell ran out before midnight, so what is left of the wall this day is hidden; one
-    that never played counts for nothing either."""
     hidden, shown = await world.add_file("video"), await world.add_file("video")
     start, _ = day_bounds(DAY)
     cells = [
@@ -297,8 +278,6 @@ async def test_a_wall_whose_shown_file_played_the_day_before_is_hidden(world: Wo
 
 
 def test_which_figures_the_hidden_views_give() -> None:
-    """A figure held to them reads the day's views; those keyed by a thing a User can hide are the
-    ones that ask whether they have."""
     texts = {name: str(one) for name, one in m.STATEMENTS.items()}
     assert {name for name in m.FROM_HIDDEN_VIEWS if ":views" not in texts[name]} == set()
     assert m.FROM_WALLS | m.KEYED_BY_SITTINGS | m.BY_HIDEABLE_THING <= m.FROM_HIDDEN_VIEWS

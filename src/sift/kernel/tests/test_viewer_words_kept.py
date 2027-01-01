@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The viewers' own word indexes over time: a file removed leaves no row in any of them, and who
-is lent a freed index never follows the clock."""
 
 from __future__ import annotations
 
@@ -57,10 +55,8 @@ async def _file(db: Database, root_id: str, name: str) -> str:
 
 
 async def _held(db: Database, asset_id: str) -> list[int]:
-    """How many rows each of the indexes holds for one file."""
     found = []
     for statement in _HOLDING:
-        # One of sixteen texts written above, each over a table the module names.
         # nosemgrep: sift-no-string-built-sql
         row = await db.fetch_one(statement, (asset_id,))
         assert row is not None
@@ -98,8 +94,6 @@ async def test_a_file_removed_leaves_no_row_in_any_viewers_index(
 
 
 async def _two_waiting(db: Database) -> list[str]:
-    """Every index lent and two viewers waiting, the one made first given the later time: a clock
-    that stepped back between the two."""
     while len(await db.fetch_all(_WAITING)) < 2:
         await create_user(db, Role.GUEST)
     first, second = (str(row["id"]) for row in await db.fetch_all(_WAITING))
@@ -138,7 +132,6 @@ async def test_indexes_written_again_are_lent_by_id_whatever_the_clock_said(
 
 
 async def _shared(access: Repository, db: Database, viewer: str, count: int) -> list[str]:
-    """That many files, their words not indexed yet, each shared with the viewer."""
     root_id = new_id()
     await db.execute(
         "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES (?, ?, ?, ?)",
@@ -151,7 +144,6 @@ async def _shared(access: Repository, db: Database, viewer: str, count: int) -> 
 
 
 async def _steps_a_row_taken(connection: Connection, viewer: str, rows: int) -> float:
-    """Every row of a viewer taken, and undone; counted the second time, once it is prepared."""
     steps = 0
 
     def step() -> int:
@@ -175,8 +167,6 @@ async def _steps_a_row_taken(connection: Connection, viewer: str, rows: int) -> 
 async def test_a_row_taken_opens_its_own_viewers_index_alone(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """What the index adds to taking a row, against the same rows once the viewer holds none: a
-    statement for each of the sixteen indexes adds over 350 steps a row."""
     guest = actors.guest.id
     files = await _shared(access, temp_db, guest, 40)
     async with temp_db.write() as connection:
@@ -217,7 +207,6 @@ _READ = ", ".join(f"f.{column}" for column in viewer_words.COLUMNS)
 
 
 def _of_version_1(name: str, head: str, body: str) -> tuple[str, str]:
-    """A row's trigger as version 1 wrote it: a statement for each index, run for every row."""
     each = " ".join(
         body.replace("<<T>>", viewer_words.table(slot)).replace("<<N>>", str(slot)) + ";"
         for slot in range(1, viewer_words.SLOTS + 1)
@@ -257,8 +246,6 @@ async def _found(access: Repository, viewer: Viewer) -> set[str]:
 async def test_a_viewer_is_shown_the_same_words_whichever_triggers_keep_them(
     access: Repository, actors: Actors, temp_db: Database, kept_by: str
 ) -> None:
-    """A viewer holding an index and one holding none, each given and then losing a file with
-    words indexed and a file with none, which asks nothing of any index."""
     holds, waits = actors.guest, await create_user(temp_db, Role.GUEST)
     while await temp_db.fetch_one(_WAITING) is None:
         waits = await create_user(temp_db, Role.GUEST)
@@ -302,13 +289,11 @@ async def test_a_viewer_is_shown_the_same_words_whichever_triggers_keep_them(
 async def test_a_row_taken_from_a_viewer_with_no_index_costs_the_guard_alone(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """Handed to the step as well, each row adds over 20 steps more."""
     guest = actors.guest.id
     files = await _shared(access, temp_db, guest, 40)
     async with temp_db.write() as connection:
         await connection.execute("DELETE FROM viewer_word_slots")
         guarded = await _steps_a_row_taken(connection, guest, len(files))
-    # In a write of its own: a schema change undone to a savepoint is read again whole, and counted.
     await temp_db.execute("DROP TRIGGER viewer_words_unshown")
     async with temp_db.write() as connection:
         away = await _steps_a_row_taken(connection, guest, len(files))
@@ -319,7 +304,6 @@ async def test_a_row_taken_from_a_viewer_with_no_index_costs_the_guard_alone(
 async def test_a_viewer_waiting_for_an_index_finds_their_own_files_by_the_words(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """More viewers than indexes: one with none is answered from their own rows, unranked."""
     waiting = Viewer(id=(await _two_waiting(temp_db))[-1], role=Role.GUEST)
     files = await _shared(access, temp_db, waiting.id, 2)
     (root,) = await temp_db.fetch_all("SELECT id FROM library_roots")

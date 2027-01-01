@@ -1,12 +1,9 @@
-/* Arranging the sidebar and surviving a reload: the arrangement is read from browser storage
- * before the first frame, which only a real page load can show. */
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
 import { agreed, settled } from './settled';
 import { rewrite } from './routes';
 
-/* A drag that ends with no drop leaves nothing in a photograph: keep the recording. */
 test.use({ trace: 'retain-on-failure' });
 
 const ORDER = 'sift.rail.order';
@@ -17,25 +14,20 @@ const shown = (page: Page) =>
 		.locator('nav.rail a.item')
 		.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
 
-/** The rail has drawn: the shell mounts in the browser, so an early query finds nothing. */
 const drawn = (page: Page) => expect(page.locator('nav.rail a.item').first()).toBeVisible();
 
-/* A row's centre: arranging rows wiggle about it, so they never report themselves at rest. */
 async function centre(page: Page, name: string): Promise<{ x: number; y: number }> {
 	const box = (await page.getByRole('link', { name, exact: true }).boundingBox())!;
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Arranging, with the menu's closing `PageShield` gone so a press reaches the rail. */
 async function arranging(page: Page): Promise<void> {
 	await expect(page.locator('nav.rail .put-away').first()).toBeVisible();
 	await expect(page.locator('.page-shield')).toHaveCount(0);
 }
 
-/** Each test's copy of the account's arrangement, the one `ownRail` answers with. */
 const accounts = new WeakMap<Page, Record<string, string | null>>();
 
-/** Plant an arrangement on the account and in the browser, the account's copy being the truth. */
 async function remember(page: Page, order: string | null, hidden: string | null): Promise<void> {
 	Object.assign(accounts.get(page) ?? {}, { 'rail.order': order, 'rail.hidden': hidden });
 	await page.addInitScript(
@@ -49,8 +41,6 @@ async function remember(page: Page, order: string | null, hidden: string | null)
 	);
 }
 
-/* Each test answers the account's arrangement itself: every spec shares one account, so a
- * real write leaks into the next test. Kept across requests for the reload tests. */
 async function ownRail(page: Page): Promise<void> {
 	const held: Record<string, string | null> = await tipsSeen(page);
 	accounts.set(page, held);
@@ -76,12 +66,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a row moved with the keyboard stays moved', async ({ page }) => {
-	// The keyboard path: a reorder only a mouse can do is half a feature.
 	await page.goto('/browse');
 	await drawn(page);
 
 	const before = await shown(page);
-	// Read, not written down, so a change to the default does not fail this.
 	const startedAt = before.indexOf('/collections');
 	expect(startedAt, 'Collections is not on the shipped rail').toBeGreaterThan(0);
 
@@ -128,7 +116,6 @@ test('a row put away stays away, and comes back from Appearance', async ({ page 
 	await page.reload();
 	await expect(page.locator('nav.rail a[href="/tags"]')).toHaveCount(0);
 
-	// The only way back for a row that is off the sidebar.
 	await page.goto('/settings/appearance');
 	await page.getByRole('switch', { name: 'Show Tags in the sidebar' }).click();
 
@@ -143,12 +130,10 @@ test('Settings cannot be put away, because it is the way back', async ({ page })
 	await page.keyboard.press('Escape');
 
 	await page.goto('/settings/appearance');
-	// No switch: a control that removes the way back is not offered.
 	await expect(page.getByRole('switch', { name: 'Show Settings in the sidebar' })).toHaveCount(0);
 });
 
 test('reset puts back both the order and everything hidden', async ({ page }) => {
-	// Read off an untouched rail, so a new row does not fail a working reset.
 	await page.goto('/browse');
 	await drawn(page);
 	const shipped = await shown(page);
@@ -160,7 +145,6 @@ test('reset puts back both the order and everything hidden', async ({ page }) =>
 	);
 	await page.goto('/settings/appearance');
 
-	// Known positive: the planted arrangement is on screen.
 	await expect.poll(async () => (await shown(page))[0]).toBe('/tags');
 
 	await page
@@ -173,7 +157,6 @@ test('reset puts back both the order and everything hidden', async ({ page }) =>
 });
 
 test('nothing on the sidebar can be dragged until rearranging is asked for', async ({ page }) => {
-	// A browser drags an anchor by default; plain links get picked up by a drifting click.
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -188,8 +171,6 @@ test('nothing on the sidebar can be dragged until rearranging is asked for', asy
 test('the first painted sidebar is the stored one, never a default corrected afterwards', async ({
 	page
 }) => {
-	/* Exactly one arrangement is ever painted: stored in the browser, it is ready before the first
-	 * frame. Built from the shipped rail, so the store's repair leaves it whole. */
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -205,7 +186,6 @@ test('the first painted sidebar is the stored one, never a default corrected aft
 	const below = await rowsIn('nav.rail .footer a[data-rail-row]');
 	expect(above.length, 'nothing above the rule to rearrange').toBeGreaterThan(1);
 
-	// A real rearrangement, different from the shipped order.
 	const rotated = [above[above.length - 1], ...above.slice(0, -1)];
 	const arrangement = [...rotated.map((row) => row.id), '--', ...below.map((row) => row.id)];
 	const first = rotated[0];
@@ -231,7 +211,6 @@ test('the first painted sidebar is the stored one, never a default corrected aft
 
 	const painted = await page.evaluate(() => (window as unknown as { painted: string[] }).painted);
 
-	// Only complete arrangements count: the rail is built one row at a time.
 	const stored = [...rotated, ...below].map((row) => row.href).join(',');
 	const drawnRows = above.length + below.length;
 	const complete = painted.filter((order) => order.split(',').length === drawnRows);
@@ -243,7 +222,6 @@ test('the first painted sidebar is the stored one, never a default corrected aft
 test('Recently viewed put back at the bottom stays there, whatever an older copy in the browser says', async ({
 	page
 }) => {
-	// In the shipped order the account stores nothing, and an older window must not override that.
 	await page.goto('/browse');
 	await drawn(page);
 	const shipped = await shown(page);
@@ -282,7 +260,6 @@ test('Recently viewed put back at the bottom stays there, whatever an older copy
 });
 
 test('holding a row down starts rearranging, and does not follow the link', async ({ page }) => {
-	// A long press to arrange ends in a click, and it must not navigate.
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -295,7 +272,6 @@ test('holding a row down starts rearranging, and does not follow the link', asyn
 	await page.mouse.up();
 
 	await expect(page.locator('nav.rail .put-away').first()).toBeVisible();
-	// The path only: the grid writes `?from=` into the query on its own.
 	expect(new URL(page.url()).pathname).toBe('/browse');
 });
 
@@ -312,7 +288,6 @@ test('and a row dragged onto another lands where it was dropped, and stays there
 	const from = await centre(page, 'Tags');
 	const target = (await page.getByRole('link', { name: 'Browse', exact: true }).boundingBox())!;
 
-	// The upper half of Browse puts it above, not below.
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.25, {
@@ -328,7 +303,6 @@ test('and a row dragged onto another lands where it was dropped, and stays there
 });
 
 test('picking a row up and putting it straight back leaves it where it was', async ({ page }) => {
-	// A drop on its own row is consumed, or the region below would move the row to the end.
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -348,14 +322,11 @@ test('picking a row up and putting it straight back leaves it where it was', asy
 });
 
 test('a row below the rule can be walked back above it, press after press', async ({ page }) => {
-	// Pressed again and again: a row that crosses the rule is rebuilt, and focus must follow it.
 	await page.goto('/browse');
 	await drawn(page);
 
-	// Settings ships below the rule and cannot be put away.
 	await page.getByRole('link', { name: 'Settings', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
-	// The closing menu hands focus back on its way out, so the row takes it after.
 	await arranging(page);
 	await page.getByRole('link', { name: 'Settings', exact: true }).focus();
 	await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeFocused();
@@ -371,7 +342,6 @@ test('a row below the rule can be walked back above it, press after press', asyn
 });
 
 test('the empty space above the rule takes a drop', async ({ page }) => {
-	// The gap under the top half is a drop zone; the taller window leaves blank space there.
 	await page.setViewportSize({ width: 1400, height: 1024 });
 	await page.goto('/browse');
 	await drawn(page);
@@ -380,7 +350,6 @@ test('the empty space above the rule takes a drop', async ({ page }) => {
 	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await arranging(page);
 
-	// The group reaches past its last row, or there is no blank space to aim at.
 	const group = (await page.locator('nav.rail .group:not(.footer)').boundingBox())!;
 	const rows = page.locator('nav.rail .group:not(.footer) a.item');
 	const last = (await rows.last().boundingBox())!;
@@ -403,8 +372,6 @@ test('the empty space above the rule takes a drop', async ({ page }) => {
 	expect(settingsAt, 'settings did not come back above the rule').toBeLessThan(dividerAt);
 });
 
-/* Each landing is wobbled 12px before letting go: past any travel threshold, inside a
- * forty-pixel band, and moving rows move the zone under the pointer. */
 const WOBBLE = 12;
 
 const inFooter = (page: Page) =>
@@ -418,7 +385,6 @@ async function startArranging(page: Page, row: string): Promise<void> {
 	await arranging(page);
 }
 
-/** Until every row and zone holds still. Only with a row in the air: until then the rows wiggle. */
 async function railAtRest(page: Page): Promise<void> {
 	await agreed(page, () =>
 		page.locator('nav.rail :is(.row, .zone)').evaluateAll((parts) =>
@@ -430,7 +396,6 @@ async function railAtRest(page: Page): Promise<void> {
 	);
 }
 
-/** Pick `row` up, carry it to a point, tremble, and let go over `lit` if one is named. */
 async function dragTo(
 	page: Page,
 	row: string,
@@ -441,7 +406,6 @@ async function dragTo(
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(to.x, to.y, { steps: 12 });
-	// A drag the browser never started ends with no drop, and reads as a drop that did nothing.
 	await expect(page.locator('nav.rail.carrying'), 'the row is in the air').toBeVisible();
 	await railAtRest(page);
 	await page.mouse.move(to.x, to.y + WOBBLE, { steps: 2 });
@@ -450,7 +414,6 @@ async function dragTo(
 	await page.mouse.up();
 }
 
-/** The middle of the tallest stretch of `group` that holds nothing: no row, no button. */
 async function emptySpaceOf(group: Locator): Promise<{ x: number; y: number; height: number }> {
 	return group.evaluate((el) => {
 		const box = el.getBoundingClientRect();
@@ -478,7 +441,6 @@ test('a row dropped in the band between the halves stays just below the rule', a
 	const band = (await page.locator('nav.rail .zone.between').boundingBox())!;
 	await dragTo(page, 'Tags', { x: band.x + band.width / 2, y: band.y + band.height / 2 });
 
-	// First below the rule, never the end of the bottom half.
 	await expect.poll(async () => (await inFooter(page))[0]).toBe('/tags');
 
 	await page.reload();
@@ -489,8 +451,6 @@ test('a row dropped in the band between the halves stays just below the rule', a
 test('the drop zones can be reached by a pointer even while the page is inert', async ({
 	page
 }) => {
-	/* The drop zones stay hit-testable: the menu that starts arranging leaves `pointer-events:
-	 * none` on the body for a moment, and the zones are plain divs. */
 	await page.setViewportSize({ width: 1400, height: 1024 });
 	await page.goto('/browse');
 	await drawn(page);
@@ -498,7 +458,6 @@ test('the drop zones can be reached by a pointer even while the page is inert', 
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
 	await expect(page.locator('nav.rail .put-away').first()).toBeVisible();
-	// The menu's clear sheet is waited out; the body's `pointer-events: none` may not linger.
 	await expect(page.locator('.page-shield')).toHaveCount(0);
 
 	const reach = await page.evaluate(() => {
@@ -518,7 +477,6 @@ test('the drop zones can be reached by a pointer even while the page is inert', 
 });
 
 test('a drop in the gap BETWEEN two zones still lands somewhere', async ({ page }) => {
-	// The gaps between zones belong to a zone, or a drop there springs back.
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -535,13 +493,11 @@ test('a drop in the gap BETWEEN two zones still lands somewhere', async ({ page 
 test('a row dropped in the empty space of a half stays at the end of that half', async ({
 	page
 }) => {
-	// A row landing at the end of the bottom half moves the band under a still hand.
 	await page.goto('/browse');
 	await drawn(page);
 
 	await startArranging(page, 'Browse');
 
-	// Under the last row are Cancel and Done, so the space is found, not assumed.
 	const footer = page.locator('nav.rail .footer');
 	const space = await emptySpaceOf(footer);
 	expect(space.height, 'the bottom half has room that is nothing else').toBeGreaterThan(4);
@@ -553,11 +509,9 @@ test('a row dropped in the empty space of a half stays at the end of that half',
 });
 
 test('the drop zones do not change size while a row is in the air', async ({ page }) => {
-	// A lit zone may change colour, never its size: the hand is already aiming at it.
 	await page.goto('/browse');
 	await drawn(page);
 
-	// The row already first below the rule, so landing it reflows nothing.
 	const below = await inFooter(page);
 	const firstBelow = below[0];
 	const label = await page.locator(`nav.rail a[href="${firstBelow}"] .label`).innerText();
@@ -565,7 +519,6 @@ test('the drop zones do not change size while a row is in the air', async ({ pag
 	await startArranging(page, label);
 
 	const band = page.locator('nav.rail .zone.between');
-	// Layout room, not the painted box: the lit band is scaled by paint.
 	const room = () =>
 		band.evaluate((el) => ({
 			height: (el as HTMLElement).offsetHeight,
@@ -590,7 +543,6 @@ test('the drop zones do not change size while a row is in the air', async ({ pag
 });
 
 test('the rows move while a row is being dragged, not when it is let go', async ({ page }) => {
-	// The arrangement follows the pointer during the drag; where it ends is the drop test above.
 	await page.goto('/browse');
 	await drawn(page);
 
@@ -605,7 +557,6 @@ test('the rows move while a row is being dragged, not when it is let go', async 
 	const from = await centre(page, 'Tags');
 	const target = (await page.getByRole('link', { name: 'Browse', exact: true }).boundingBox())!;
 
-	// A tenth down: a quarter is the edge of the dead band, and the rows wiggle.
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.1, {
@@ -622,7 +573,6 @@ test('the rows move while a row is being dragged, not when it is let go', async 
 });
 
 test('the sidebar can be rearranged from Appearance as well', async ({ page }) => {
-	// The one screen that lists hidden rows too, with the rule as a row.
 	await page.goto('/settings/appearance');
 	await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
 
@@ -635,7 +585,6 @@ test('the sidebar can be rearranged from Appearance as well', async ({ page }) =
 	const second = before[1];
 	expect(second, 'not enough rows to rearrange').toBeTruthy();
 
-	// Alt with an arrow is the keyboard's drag.
 	await page.locator('.rows li').nth(1).locator('.handle').focus();
 	await page.keyboard.press('Alt+ArrowUp');
 
@@ -652,7 +601,6 @@ for (const height of [460, 900])
 	}) => {
 		await page.setViewportSize({ width: 1400, height });
 		let eco = false;
-		// The live connection brings the same figures as the server has them.
 		await page.routeWebSocket('**/api/live/stream**', () => {});
 		await page.route('**/api/jobs/glance', (route) =>
 			rewrite<{ running: number; stepping_back: boolean; turbo_mode: boolean }>(route, (body) => {

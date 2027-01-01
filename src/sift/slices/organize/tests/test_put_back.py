@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An Undo of a rule's move lasts, and takes the folders the move created at its target."""
 
 from __future__ import annotations
 
@@ -42,8 +41,6 @@ def disks(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 class _Task:
-    """The job's context as a rule's run reads it."""
-
     def __init__(self, rule: Rule, *, by: str | None) -> None:
         self.job = SimpleNamespace(requested_by=by)
         self.payload: dict[str, Any] = {"rule_id": rule.id}
@@ -76,7 +73,6 @@ async def made(
     access: Repository,
     clock: FakeClock,
 ) -> Make:
-    """A mover and its organizer, as each start of Sift builds them."""
     await temp_db.initialize_schema()
 
     def make() -> tuple[Mover, Organizer]:
@@ -124,7 +120,6 @@ async def _run(mover: Mover, rule: Rule, *, by: str | None = None) -> Ended | No
 
 
 async def _undo_all(database: Database, organizer: Organizer, admin: Viewer) -> str | None:
-    """Undo every file's line, newest first, as App History does; what the last one said."""
     said = None
     for line in reversed(await _lines(database)):
         receipts = MoveReceipts(organizer, touched=_untold)
@@ -133,7 +128,6 @@ async def _undo_all(database: Database, organizer: Organizer, admin: Viewer) -> 
 
 
 async def _lines(database: Database) -> list[Any]:
-    """The files' own lines of App History."""
     return list(
         await database.fetch_all(
             "SELECT * FROM workbench_decisions WHERE queue = ? AND verb = 'moved' ORDER BY id",
@@ -159,16 +153,12 @@ async def undone(
     admin: Viewer,
     add_file: Any,
 ) -> Any:
-    """One file the rule moved and an Undo put back."""
     added = await add_file(managed, "in/a/b/one.mp4")
     await _run(start[0], rule)
     assert _files(managed.path) == []
     await _undo_all(temp_db, start[1], admin)
     assert _files(managed.path) == ["in/a/b/one.mp4"]
     return added
-
-
-# --- the rule leaves it ------------------------------------------------------------------------
 
 
 async def test_the_rules_next_look_takes_nothing_an_undo_put_back(
@@ -228,7 +218,6 @@ async def test_a_time_still_to_come_is_no_change(
     clock: FakeClock,
     undone: Any,
 ) -> None:
-    """A camera whose clock is ahead."""
     await _written_to(temp_db, undone, clock.now() + 9_000)
     assert await start[0].look() == 0
 
@@ -236,7 +225,6 @@ async def test_a_time_still_to_come_is_no_change(
 async def test_another_file_under_the_same_name_is_taken(
     start: tuple[Mover, Organizer], rule: Rule, managed: Library, undone: Any, add_file: Any
 ) -> None:
-    """Other bytes, whatever their time: the scan gives them another id."""
     await add_file(managed, "in/a/b/one.mp4", source="accepted.mkv")
 
     assert await start[0].look() == 1
@@ -283,9 +271,6 @@ async def test_a_new_name_is_no_change(
     assert await start[0].look() == 0
 
 
-# --- Move now takes it --------------------------------------------------------------------------
-
-
 async def test_move_now_takes_it_and_an_undo_of_that_lasts_as_well(
     start: tuple[Mover, Organizer],
     rule: Rule,
@@ -317,7 +302,6 @@ async def test_a_press_while_the_rules_own_task_waits_is_not_lost(
     add_file: Any,
     undone: Any,
 ) -> None:
-    """The press joins the task that is queued already, which nobody asked for."""
     await add_file(managed, "in/two.jpg", source="accepted.jpg")
     assert await start[0].look() == 1
     await start[0].press(rule.id, by=admin.id)
@@ -376,9 +360,6 @@ async def test_a_pressed_run_that_gives_way_goes_on_as_pressed(
     assert _files(managed.path) == []
 
 
-# --- what the Undo leaves and says --------------------------------------------------------------
-
-
 async def test_every_file_a_rule_moves_has_its_line_in_app_history(
     start: tuple[Mover, Organizer],
     rule: Rule,
@@ -434,7 +415,6 @@ async def test_the_emptied_folders_line_is_undone_with_the_last_of_its_files(
     admin: Viewer,
     add_file: Any,
 ) -> None:
-    """Else it offers an Undo with nothing left to put back."""
     await add_file(managed, "in/a/one.mp4")
     await add_file(managed, "in/b/two.jpg", source="accepted.jpg")
     await _run(start[0], rule)
@@ -488,7 +468,6 @@ async def test_the_last_file_out_takes_the_folder_whoever_was_first_in(
     admin: Viewer,
     add_file: Any,
 ) -> None:
-    """Also over a restart between the two moves."""
     first = await add_file(managed, "in/a/one.mp4")
     await _run(start[0], rule)
     mover, organizer = made()

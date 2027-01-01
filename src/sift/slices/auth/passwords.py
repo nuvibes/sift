@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What makes a password and a PIN acceptable: length, variety, and not in the breach list.
-
-The breach list ships with Sift and is checked offline: a floor, not a promise."""
 
 from __future__ import annotations
 
@@ -17,19 +14,16 @@ from sift.slices.auth.tuning import (
     PIN_DIGITS,
 )
 
-# The ~100k most common breached passwords (SecLists, MIT), plain text so it stays greppable.
 _BREACH_LIST = "common_passwords.txt"
 
-# Any non-letter, non-digit, non-space counts as a symbol.
 _SYMBOLS_EXCLUDED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 
 
 class PasswordPolicyError(ValueError):
-    """A password or PIN that does not meet the policy. The message is safe to show a user."""
+    pass
 
 
 def _parse_breach_list(text: str) -> frozenset[str]:
-    """The list lower-cased and deduplicated; empty raises, as it would pass every password."""
     words = frozenset(line.strip().lower() for line in text.splitlines() if line.strip())
     if not words:
         raise RuntimeError(
@@ -41,7 +35,6 @@ def _parse_breach_list(text: str) -> frozenset[str]:
 
 @functools.lru_cache(maxsize=1)
 def _breached() -> frozenset[str]:
-    """The bundled breach list, loaded once. Raises if it is missing or empty (see above)."""
     try:
         text = (resources.files("sift.slices.auth.data") / _BREACH_LIST).read_text("utf-8")
     except (FileNotFoundError, ModuleNotFoundError) as exc:
@@ -52,25 +45,21 @@ def _breached() -> frozenset[str]:
     return _parse_breach_list(text)
 
 
-#: Folded before the lookup: a substitution leaves the word recognizable to a cracker too.
 _LEET = str.maketrans(
     {"4": "a", "@": "a", "3": "e", "1": "i", "!": "i", "0": "o", "5": "s", "$": "s", "7": "t"}
 )
 
 
 def _variants(password: str) -> tuple[str, ...]:
-    """The forms worth looking up: as typed, trailing decoration off, and leet undone."""
     lowered = password.lower()
     trimmed = lowered.rstrip("!@#$%^&*()-_=+.,?/\\|~`'\"[]{}<>:; ")
     forms = {lowered, trimmed}
     for one in (lowered, trimmed):
         forms.add(one.translate(_LEET))
-    # All-punctuation trims to empty, which must never be looked up.
     return tuple(form for form in forms if form)
 
 
 def is_breached(password: str) -> bool:
-    """Whether the password, or an obvious dressing-up of one, is in the bundled leak list."""
     known = _breached()
     return any(form in known for form in _variants(password))
 
@@ -84,12 +73,11 @@ def _character_classes(password: str) -> tuple[bool, bool, bool, bool]:
 
 
 def holds_line_break(text: str) -> bool:
-    """Whether it holds a CR or LF: all that a browser drops from a single-line field."""
+    # quirk: A browser drops a CR or LF from what is put in a single-line field
     return "\n" in text or "\r" in text
 
 
 def validate_password(password: str) -> None:
-    """Accept a password that meets the policy; raise PasswordPolicyError with a specific reason."""
     if holds_line_break(password):
         raise PasswordPolicyError("A password can't contain a line break.")
     if len(password) < PASSWORD_MIN_LENGTH:
@@ -117,7 +105,6 @@ def validate_password(password: str) -> None:
 
 
 def validate_pin(pin: str) -> None:
-    """A new PIN is exactly `PIN_DIGITS` digits; checked only where one is set."""
     if not pin.isdecimal():
         raise PasswordPolicyError("A PIN can only contain numbers.")
     if len(pin) != PIN_DIGITS:
@@ -126,27 +113,22 @@ def validate_pin(pin: str) -> None:
         raise PasswordPolicyError("That PIN is too easy to guess. Choose another one.")
 
 
-#: The commonest PINs that are neither one digit repeated nor a straight run.
 _COMMON_PINS = frozenset(
     {"121212", "123123", "112233", "123321", "159753", "147258", "696969", "101010", "131313"}
 )
 
 
 def is_trivial_pin(pin: str) -> bool:
-    """One digit throughout, a straight run up or down, or one of the commonest PINs."""
     steps = {(int(b) - int(a)) % 10 for a, b in itertools.pairwise(pin)}
     return (len(steps) <= 1 and steps <= {0, 1, 9}) or pin in _COMMON_PINS
 
 
-#: Without l, I, 1, o, O and 0, since it is read off one screen and typed into another.
 _GENERATED_ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-#: Symbols any keyboard layout types and a shell needs no quoting for.
 _GENERATED_SYMBOLS = "!@#$%^&*-_=+"
 
 
 def generated_password() -> str:
-    """A strong password composed to pass the policy, and still checked against it."""
     length = GENERATED_PASSWORD_LENGTH
     characters = [
         secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ"),
@@ -155,7 +137,6 @@ def generated_password() -> str:
         secrets.choice(_GENERATED_SYMBOLS),
     ]
     characters += [secrets.choice(_GENERATED_ALPHABET) for _ in range(length - len(characters))]
-    # Not `random.shuffle`: a seeded shuffle would leak structure.
     secrets.SystemRandom().shuffle(characters)
     password = "".join(characters)
     validate_password(password)
@@ -163,6 +144,5 @@ def generated_password() -> str:
 
 
 def generated_username() -> str:
-    """A readable name for an invented user; the caller retries until it is free."""
     number = secrets.randbelow(10_000)
     return f"guest-{number:04d}"

@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What History says about a swap: its two ends on the feed, a file it imported, one swap's
-arrivals folded apart from another's, and that no line can say where the other side was.
-
-The words are `kernel/access/sentences.py`'s (`swap_started`, `swap_ended`, `added_by`, the fold's
-tail); the fold key is `kernel/access/history_events.py`'s. They live in the kernel and read only
-the ledger's payload, so the one thing this slice owns about them is the vocabulary they are keyed
-by (the reasons a session ends and the two sides), which is why the table is held to it here.
-"""
 
 from __future__ import annotations
 
@@ -15,7 +7,7 @@ from collections.abc import Mapping
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (registers the ledger's tables)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access import sentences as say
 from sift.kernel.access.history import history_of_asset
@@ -31,7 +23,6 @@ from sift.slices.swap.store import SessionStore, peer_devices
 from sift.slices.workbench.router import ledger
 from sift.testing.fixtures import Actors, World
 
-#: The other install, as its device id is shown. Two, for the fold.
 DEVICE = "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567"
 OTHER_DEVICE = "WXYZ-2345-6734-5673-4567-ABCD-EFGH-IJKL"
 
@@ -53,7 +44,6 @@ def _ended(role: str, reason: str, files: int | None = None, device: str | None 
 
 
 def _both(role: str, reason: str, files: int, back: int) -> str:
-    """The end of a swap that sends and receives: `files` crossed to the guest, `back` to the host."""
     payload: dict[str, object] = {
         "role": role,
         "reason": reason,
@@ -64,11 +54,7 @@ def _both(role: str, reason: str, files: int, back: int) -> str:
     return _feed("swap_ended", payload, task=VIA_SWAP)
 
 
-# --- the words ------------------------------------------------------------------------------------
-
-
 def test_a_swap_waiting_for_a_token_and_the_port_its_provider_gave_have_their_words() -> None:
-    """Neither says a port or an address: the payload holds neither."""
     on = {"role": "host", "device": DEVICE}
     assert _feed("swap_waiting", on, task=VIA_SWAP) == (
         f"The Swap with device {DEVICE} lost the connection and is waiting for a new token"
@@ -89,8 +75,6 @@ def test_a_swap_waiting_for_a_token_and_the_port_its_provider_gave_have_their_wo
 
 
 def test_every_way_a_swap_ends_has_its_words() -> None:
-    """Both ways: a reason the session can write and this table cannot say reads only "ended"; a
-    reason here the session never writes is a sentence nothing can reach."""
     assert set(say.SWAP_ENDED) == set(REASONS)
 
 
@@ -119,7 +103,6 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
             _ended("guest", "lost", 0),
             f"The Swap with device {DEVICE} lost the connection with nothing received",
         ),
-        # The host's session before anybody joined has no other device to name.
         (_ended("host", "lost", None, None), "The Swap lost the connection with nothing sent"),
         (
             _ended("guest", "refused", 0),
@@ -135,7 +118,6 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
                 "different device answered"
             ),
         ),
-        # Nobody joined in time, and a guest's token had been used: never "lost".
         (
             _ended("host", "expired", None, None),
             "The Swap ended with nothing sent, because nobody joined in time",
@@ -148,8 +130,6 @@ def test_every_way_a_swap_ends_has_its_words() -> None:
             ),
         ),
         (_ended("host", "a reason from a later build", 3), f"The Swap with device {DEVICE} ended"),
-        # A swap that sends and receives is an exchange, and says both counts, from the side whose
-        # record it is.
         (
             _both("host", "done", 38, 4),
             f"The exchange with device {DEVICE} ended: 38 files sent and 4 received",
@@ -216,8 +196,6 @@ def test_the_swap_lines_read_exactly(said: str, expected: str) -> None:
 
 
 def test_the_device_is_said_only_on_an_arrival_by_swap() -> None:
-    """The tail belongs to the swap's own arrival: a file another task added keeps its own words,
-    whatever its payload happens to hold."""
     payload = {"device": DEVICE}
     assert _feed("added", payload, task="folder", subjects=[("asset", FILE)]) == (
         "Sift added holiday.mp4 to the library from a folder name"
@@ -227,11 +205,6 @@ def test_the_device_is_said_only_on_an_arrival_by_swap() -> None:
     )
 
 
-# --- nothing about where the other side is ---------------------------------------------------------
-
-#: What a swap knows and must never say on History: the address the other side was reached at, the
-#: port, the token, its secret, the six-character code and the session's own id. A writer that put
-#: any of them in a payload by mistake must still not get it onto a line.
 _NEVER = {
     "address": "203.0.113.77",
     "public_ipv4": "198.51.100.23",
@@ -283,11 +256,7 @@ def test_no_swap_line_says_an_address_a_port_the_token_the_code_or_the_session(
         leaked = [key for key, value in _NEVER.items() if value in words]
         assert not leaked, f"{words!r} says the {leaked}"
         assert "address" not in words.lower() and "token" not in words.lower(), words
-    # The known positive: the device the lines exist to name is said.
     assert any(DEVICE in words for words in _every_swap_line(payload))
-
-
-# --- the fold, and the file's own page ------------------------------------------------------------
 
 
 async def _arrived(database: Database, asset_id: str, device: str, session: str) -> str:
@@ -317,8 +286,6 @@ async def _swap_event(database: Database, verb: str, user_id: str, payload: obje
 async def test_one_swap_s_arrivals_fold_apart_from_another_s(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """Two swaps landing in the same minute are two lines, each naming its own device: the fold's
-    key holds the session. And each end of a swap is its own line, never folded with the next."""
     for asset in (world.solo, world.twin):
         await _arrived(temp_db, asset, DEVICE, "7Q4K2M9X")
     await _arrived(temp_db, world.loose, OTHER_DEVICE, "3HV8C1RT")
@@ -333,7 +300,6 @@ async def test_one_swap_s_arrivals_fold_apart_from_another_s(
     assert arrivals == [1, 3]
     assert [one.folded for one in presses if one.event.verb == "swap_started"] == [1, 1]
 
-    # Through the feed's own route, which hands the builders the task and the newest payload.
     page = await ledger(
         database=temp_db, bench=Workbench(), runs=Ledger(temp_db), viewer=actors.admin
     )
@@ -353,7 +319,6 @@ async def test_a_file_that_arrived_by_swap_says_the_device_on_its_own_page(
 
     thread = await history_of_asset(temp_db, access, actors.admin, world.solo)
 
-    # The `added` event is the arrival line's, and is not drawn a second time.
     arrivals = [say.text_of(one.pieces) for one in thread if one.kind == "added"]
     assert arrivals == [f"Sift added solo.mp4 to the library by Swap from device {DEVICE}"]
 
@@ -366,7 +331,6 @@ async def test_a_file_no_task_recorded_arriving_keeps_its_name_line(
     thread = await history_of_asset(temp_db, access, actors.admin, world.solo)
 
     arrivals = [say.text_of(one.pieces) for one in thread if one.kind == "added"]
-    # An arrival says its folder, as every arrival line does.
     assert arrivals == ["Sift added solo.mp4 to the library from top/mid/leaf"]
 
 
@@ -375,7 +339,6 @@ async def test_a_file_no_task_recorded_arriving_keeps_its_name_line(
 async def test_an_exchange_started_says_so_in_history_and_a_swap_one_way_does_not(
     temp_db: Database, actors: Actors
 ) -> None:
-    """The row's start writes the History line in its own transaction: an exchange's says so."""
     store = SessionStore(temp_db)
     await store.create(
         "01HEXCHANGESTARTED0000001",

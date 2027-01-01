@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A rule set to its end: when its files go, a refusal said in the sheet, and a folder to move to
-   that is not in the library yet. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -26,7 +24,6 @@ const rule = (id: string) => ({
 	said: null,
 	waiting: false
 });
-/* The two library folders, or the inside of one of them. */
 function listing(path = '') {
 	const top = [
 		{ name: 'Fast', path: FROM },
@@ -81,7 +78,6 @@ async function pick(name: string): Promise<void> {
 	flushSync();
 }
 
-/** The sheet's press back a step; the list's Back goes up a folder. */
 function backAStep(): void {
 	[...sheet()!.querySelectorAll<HTMLButtonElement>('.buttons button')]
 		.find((one) => words(one) === MOVE_COPY.back)!
@@ -89,13 +85,11 @@ function backAStep(): void {
 	flushSync();
 }
 
-/** The folder the sheet's picker stands in, once it has opened. */
 function standing(): string {
 	expect(sheet()!.querySelector('[aria-busy="true"]')).toBeNull();
 	return words(sheet()!.querySelector('.crumbs [aria-current]'));
 }
 
-/** To the second step, with the folder to move to picked. */
 async function chooseBoth(): Promise<void> {
 	await press(MOVE_COPY.add);
 	await pick('Fast');
@@ -133,7 +127,6 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-/** What a greyed press says for itself with the pointer over it. */
 async function whyGreyed(label: string): Promise<void> {
 	await until(() => expect(button(label)?.disabled).toBe(true));
 	button(label)!.parentElement!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));

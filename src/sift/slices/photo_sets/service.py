@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Photo-set writes, unscoped, ordered, and possibly derived, and the reads they check against."""
 
 from __future__ import annotations
 
@@ -49,40 +48,32 @@ from sift.slices.photo_sets.service_opinions import OpinionsMixin
 
 
 class UnknownItem(ValueError):
-    """An asset id that names nothing, or nothing this viewer may put in a set."""
+    pass
 
 
 class CannotTakeBack(ValueError):
-    """An act History offered to take back that the set as it is now refuses; the words say why."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class TakenBack:
-    """What one Undo from a set's History put back: which sort of act, and how much of it.
-
-    `cover_was` is the cover the Undo replaced, so the route drops an upload nothing names now."""
-
     photo_set_id: str
     sort: str
     put_back: int = 0
     of: int = 0
     cover_was: ChosenCover | None = None
     still: tuple[str, int] | None = None
-    #: For files: "linked" where the act put them in, "unlinked" where it took them out.
     verb: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class PhotoSet:
-    """A set as the table holds it, unscoped. What a screen is shown is `PhotoSetView`."""
-
     id: str
     name: str
     cover_asset_id: str | None
     origin: str
     origin_url: str | None
     folder_id: str | None
-    #: The archive it was derived from, so a rescan finds the set it made last time.
     archive_root_id: str | None
     archive_rel_path: str | None
     notes: str | None
@@ -104,14 +95,11 @@ def photo_set_from_row(row) -> PhotoSet:  # type: ignore[no-untyped-def]
     )
 
 
-#: Pictures put in per write, the page sized by what the last one held the writer for.
 ADD_FIRST_PAGE = 50
 ADD_MOST_PAGE = 2000
-#: A removal is a press: pages sized for a press's hold, not a background add's.
 REMOVE_FIRST_PAGE = PRESS_FIRST_PAGE
 REMOVE_MOST_PAGE = PRESS_MOST_PAGE
 
-#: Who made it and which pass are both read off `origin`, so no second answer can disagree.
 _INSERT = """
 INSERT INTO photo_sets
   (id, name, name_sort, cover_asset_id, origin, origin_url, folder_id,
@@ -121,23 +109,17 @@ VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *
 """
 
-# Names are not unique: two sets can both be called "beach".
 _RENAME = "UPDATE photo_sets SET name = ?, name_sort = ? WHERE id = ? RETURNING *"
 _SET_NOTES = "UPDATE photo_sets SET notes = ? WHERE id = ? RETURNING *"
-# The moment is written with the file, always: one write, both columns, or neither.
-#: The file a cover names and which moment of it; visibility is settled either side of this.
 _CHOSEN_COVER = (
     "SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame FROM photo_sets WHERE id = ?"
 )
 
-#: One statement writes every cover pointer, so an entity can only ever have one cover.
 _SET_COVER = (
     "UPDATE photo_sets SET cover_asset_id = ?, cover_at_ms = ?, cover_upload_id = ?, cover_frame = ?,"
     " cover_cleared_at = ?, cover_by_default = NULL WHERE id = ? RETURNING *"
 )
 
-# What Undo reads and writes (`schema`): the details or cover an edit replaced, the places of the
-# files a press took out.
 _NOTES_NOW = "SELECT notes FROM photo_sets WHERE id = ?"
 _COVER_NOW = (
     "SELECT cover_asset_id, cover_at_ms, cover_upload_id, cover_frame, cover_cleared_at,"
@@ -162,7 +144,6 @@ _IN_SET = "SELECT 1 FROM photo_set_items WHERE photo_set_id = ? AND asset_id = ?
 _PRESS_FILES = (
     "SELECT subject_id FROM workbench_decision_subjects WHERE decision_id = ? AND kind = 'asset'"
 )
-#: One act of the ledger not taken back, and the set it is about, as object or as subject.
 _ACT = """
 SELECT d.verb AS verb, d.payload AS payload, d.object_kind AS object_kind, d.decided_at AS at,
        CASE WHEN d.object_kind = 'photo_set' THEN d.object_id
@@ -171,7 +152,6 @@ SELECT d.verb AS verb, d.payload AS payload, d.object_kind AS object_kind, d.dec
   FROM workbench_decisions d
  WHERE d.id = ? AND d.queue = ? AND d.reversed_at IS NULL
 """
-#: Every standing act on the set from that moment on, to find whether it is still its sort's newest.
 _SINCE = """
 SELECT d.id AS id, d.verb AS verb, d.payload AS payload, d.object_kind AS object_kind,
        d.decided_at AS at
@@ -183,18 +163,15 @@ SELECT d.id AS id, d.verb AS verb, d.payload AS payload, d.object_kind AS object
                     WHERE s.decision_id = d.id AND s.kind = 'photo_set' AND s.subject_id = :set))
 """
 _CLAIM = "UPDATE workbench_decisions SET reversed_at = ? WHERE id = ? AND reversed_at IS NULL"
-#: Files an Undo puts back or takes out per write.
 _UNDO_PAGE = 500
 
 
 def _with_kept(payload: str | None) -> str:
-    """An edit's payload, flagged as having kept what it replaced."""
     held = json.loads(payload) if payload else {}
     held[BEFORE_KEPT] = 1
     return json.dumps(held)
 
 
-# Correlated, not grouped: a set whose files have all gone has no row to group yet must answer.
 _UNDER_FLOOR = (
     "SELECT ps.id AS id FROM photo_sets ps WHERE ps.origin != 'manual'"
     " AND ps.created_by_kind IS NOT 'user'"
@@ -204,12 +181,10 @@ _UNDER_FLOOR = (
 
 _ONE = "SELECT * FROM photo_sets WHERE id = ?"
 
-#: `MAX + 1`, not a count: a removal leaves a gap a count would hand out twice.
 _NEXT_POSITION = (
     "SELECT COALESCE(MAX(position), -1) + 1 AS next FROM photo_set_items WHERE photo_set_id = ?"
 )
 
-#: `added_at` is bound, never defaulted: a NULL would read as a row from before the column.
 _ADD_ITEM = """
 INSERT INTO photo_set_items (photo_set_id, asset_id, position, added_at)
 VALUES (?, ?, ?, ?)
@@ -218,14 +193,12 @@ ON CONFLICT(photo_set_id, asset_id) DO NOTHING
 _REMOVE_ITEM = "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id = ?"
 _SET_POSITION = "UPDATE photo_set_items SET position = ? WHERE photo_set_id = ? AND asset_id = ?"
 
-# Library and path together: two libraries can hold the same archive path.
 _BY_ARCHIVE = """
 SELECT * FROM photo_sets
  WHERE archive_root_id = ? AND archive_rel_path = ?
  LIMIT 1
 """
 
-#: An unlinked set holding most of these pictures: a library taken out and added back.
 _ORPHAN_HOLDING = splice(
     """
 SELECT ps.*,
@@ -245,7 +218,6 @@ SELECT ps.*,
     STANDS=not_being_deleted("ps.id"),
 )
 
-#: The set holding every one of these pictures where they are most of it, fullest then oldest.
 _HOLDING = splice(
     """
 SELECT ps.id AS id,
@@ -263,7 +235,6 @@ HAVING shared = ? AND shared * 2 > held
     STANDS=not_being_deleted("ps.id"),
 )
 
-#: Guarded on still being an orphan, so a racing pass cannot move a set just tied.
 _TIE_TO_ARCHIVE = (
     "UPDATE photo_sets SET archive_root_id = ?, archive_rel_path = ?"
     " WHERE id = ? AND archive_root_id IS NULL RETURNING *"
@@ -271,8 +242,6 @@ _TIE_TO_ARCHIVE = (
 
 
 class PhotoSetService(OpinionsMixin, DeletingMixin):
-    """Photo-set writes, given the access layer for grants on delete and the stamp on hide."""
-
     async def create(
         self,
         name: str,
@@ -284,8 +253,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         archive_rel_path: str | None = None,
         by_user: str | None = None,
     ) -> PhotoSet:
-        """A new, empty set; the database refuses a second set over the same folder or archive.
-        `by_user` is the person who asked for it, whatever it was created from."""
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             return await self.create_on(
                 connection,
@@ -310,7 +277,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         archive_rel_path: str | None = None,
         by_user: str | None = None,
     ) -> PhotoSet:
-        """`create` inside the caller's write, which tells every admin."""
         by_hand = origin == "manual" or by_user is not None
         rows = list(
             await connection.execute_fetchall(
@@ -325,7 +291,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                     archive_root_id,
                     archive_rel_path,
                     self._now(),
-                    # See `_INSERT`: the origin answers which pass, a person's press who.
                     "user" if by_hand else "sift",
                     None if by_hand else origin,
                     by_user if by_hand else None,
@@ -335,7 +300,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return photo_set_from_row(rows[0])
 
     async def rename(self, photo_set_id: str, name: str, *, actor: Actor) -> PhotoSet | None:
-        """Rename, recording the old name; None when there is no such grouping."""
         was_called = await self._name_of(photo_set_id)
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
@@ -354,7 +318,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return photo_set_from_row(rows[0]) if rows else None
 
     async def rename_back(self, event_id: str) -> PhotoSet | None:
-        """Take a rename back from History; None where that rename cannot be taken back."""
         named: list[str] = []
         told = whoever_sees_once_named("photo_set", named)
         async with telling(self._db, told, About.LIBRARY) as connection:
@@ -373,10 +336,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return photo_set_from_row(rows[0])
 
     async def take_back(self, event_id: str) -> TakenBack | None:
-        """Undo one act from the set's History, the newest standing one of its sort only.
-
-        None where there is no such act, it was taken back already, or one of its sort came since.
-        Raises `CannotTakeBack` where the set as it is now refuses it."""
         act = await self._db.fetch_one(_ACT, (event_id, LEDGER_QUEUE))
         if act is None or act["photo_set_id"] is None:
             return None
@@ -410,8 +369,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return bool(mine) and max(mine)[1] == event_id
 
     async def _files_back(self, event_id: str, photo_set_id: str, verb: str) -> TakenBack | None:
-        """Files put in come out where still there; files taken out go back to their places, where
-        still in the library. A page per write; the act is claimed in the first, so twice is once."""
         files = [
             str(row["subject_id"]) for row in await self._db.fetch_all(_PRESS_FILES, (event_id,))
         ]
@@ -458,7 +415,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         places: dict[str, int | None],
         now: int,
     ) -> int:
-        # A file with no place kept (taken out before places were kept) goes at the end.
         row = await (await connection.execute(_NEXT_POSITION, (photo_set_id,))).fetchone()
         end = int(row["next"]) if row else 0
         back = 0
@@ -471,12 +427,10 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                     await connection.execute(_ADD_ITEM, (photo_set_id, asset_id, at, now))
                 ).rowcount
             except IntegrityError:
-                # Deleted since: no file left for the row to name, so it stays out.
                 continue
         return back
 
     async def _edit_back(self, event_id: str, photo_set_id: str, sort: str) -> TakenBack | None:
-        """The details or the cover an edit replaced, put back from where they were kept."""
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
         ) as connection:
@@ -522,7 +476,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
     async def set_notes(
         self, photo_set_id: str, notes: str | None, *, actor: Actor
     ) -> PhotoSet | None:
-        """Write the note somebody typed on it. None when there is no such grouping."""
         named = await self._name_of(photo_set_id)
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
@@ -537,7 +490,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                     subject=Subject(kind="photo_set", id=photo_set_id, name=named),
                     payload=_with_kept(json.dumps({"field": "notes"})),
                 )
-                # Kept apart from the line, which a guest may read; Undo puts it back.
                 await connection.execute(
                     _KEEP_BEFORE,
                     (event_id, photo_set_id, "notes", was[0]["notes"] if was else None),
@@ -545,9 +497,8 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return photo_set_from_row(rows[0]) if rows else None
 
     async def chosen_cover(self, photo_set_id: str) -> ChosenCover:
-        """What this set is drawn as: an uploaded picture, or a file and a moment of it."""
         row = await self._db.fetch_one(_CHOSEN_COVER, (photo_set_id,))
-        if row is None:  # pragma: no cover (the route resolved the set a line ago)
+        if row is None:  # pragma: no cover
             return ChosenCover()
         return chosen_from_row(row)
 
@@ -564,7 +515,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         async with telling(
             self._db, whoever_sees("photo_set", photo_set_id), About.LIBRARY
         ) as connection:
-            # The cover as it was, so a new window on the same picture reads as a reframe.
             was = list(await connection.execute_fetchall(_CHOSEN_COVER, (photo_set_id,)))
             columns = list(await connection.execute_fetchall(_COVER_NOW, (photo_set_id,)))
             change = cover_change(
@@ -582,9 +532,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                 )
             )
             if rows:
-                # An uploaded picture is dropped once replaced, so only a file or none comes back.
                 kept = bool(columns) and columns[0]["cover_upload_id"] is None
-                # The still is the object, so a chosen cover shows on the file's own pane too.
                 event_id = await record_event(
                     connection,
                     actor=actor,
@@ -601,7 +549,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return photo_set_from_row(rows[0]) if rows else None
 
     async def under_floor(self, floor: int) -> list[str]:
-        """The sets Sift made under the floor, oldest first; never one a person assembled."""
         rows = await self._db.fetch_all(_UNDER_FLOOR, (floor,))
         return [str(row["id"]) for row in rows]
 
@@ -614,17 +561,11 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         landed: list[str] | None = None,
         acts: dict[str, str] | None = None,
     ) -> int:
-        """Put pictures in, at the end, in order; returns how many rows were new, and gives
-        `landed` each picture they are. A paced page per write: an archive or a folder can bring
-        thousands, and each picture is an act too. `acts`, the one act of the add, is kept by a
-        caller whose add is several calls."""
         added = 0
         named = await self._name_of(photo_set_id)
         wanted = list(asset_ids)
-        # One moment for the whole add.
         now = self._now()
         pacer = PagePacer(ADD_FIRST_PAGE, most=ADD_MOST_PAGE)
-        # One act for the whole add, each page adding the files it wrote.
         acts = {} if acts is None else acts
         start = 0
         while start < len(wanted):
@@ -648,8 +589,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         acts: dict[str, str],
         which: list[str] | None,
     ) -> tuple[int, float]:
-        """One write of `add`: the rows, the files that landed added to the add's one act, the
-        stamps. Answers how many landed and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             landed = await self.add_on(
@@ -677,9 +616,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         under: str | None = None,
         which: list[str] | None = None,
     ) -> int:
-        """One page of `add` inside the caller's write: the rows, their act, the stamps. `under`
-        is the receipt of the press that asked, where it wrote one; `which` is given each picture
-        that landed."""
         landed = await self._add_rows(
             connection, photo_set_id, asset_ids, now, actor, named, acts, under
         )
@@ -709,7 +645,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             if cursor.rowcount:
                 position += 1
                 landed.append(asset_id)
-        # Only a row that landed is an act; this one act is the only record of when.
         if landed:
             acts[photo_set_id] = await record_press(
                 connection,
@@ -731,8 +666,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         gone: list[str] | None = None,
         acts: dict[str, str] | None = None,
     ) -> int:
-        """Take pictures out, recording each removal, a paced page per write. Returns how many
-        rows went, and gives `gone` each picture they were; `acts` as `add` takes it."""
         removed = 0
         named = await self._name_of(photo_set_id)
         wanted = list(asset_ids)
@@ -765,8 +698,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         named: str | None,
         acts: dict[str, str],
     ) -> tuple[list[str], Audience]:
-        """One page of `remove`: the rows, the files that went added to the press's one act
-        (`acts`), the stamps; which went and who to tell."""
         gone: dict[str, int | None] = {}
         for asset_id in asset_ids:
             took = list(await connection.execute_fetchall(_TAKE_OUT, (photo_set_id, asset_id)))
@@ -782,7 +713,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             object=Object(kind="photo_set", id=photo_set_id, name=named),
             into=acts.get(photo_set_id),
         )
-        # Where each stood, so Undo puts it back in its place.
         await connection.executemany(
             _KEEP_PLACE,
             [(acts[photo_set_id], photo_set_id, one, at) for one, at in gone.items()],
@@ -798,8 +728,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         asset_ids: Sequence[str],
         folders: Callable[[], Awaitable[Sequence[str]]],
     ) -> tuple[PhotoSet, int] | None:
-        """Make or fill in the set over one archive's pictures, keyed on library and path; None for
-        an archive kept out. `folders` is asked for the archive's folders when it has no set."""
         existing = await self._db.fetch_one(_BY_ARCHIVE, (root_id, rel_path))
         if existing is not None:
             photo_set = photo_set_from_row(existing)
@@ -818,8 +746,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         asset_ids: Sequence[str],
         folder_ids: Sequence[str],
     ) -> PhotoSet | None:
-        """The set tied or created, or the one a racing grouping made first. Whether the archive is
-        kept out is asked in the same write: an Undo since the scan asked has the last word."""
         orphans = [
             await self._orphan(origin, asset_ids) for origin in ("archive", VIA_STASH_LIBRARY)
         ]
@@ -830,7 +756,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
                 for orphan in filter(None, orphans):
                     tie = (root_id, rel_path, orphan)
                     rows = list(await connection.execute_fetchall(_TIE_TO_ARCHIVE, tie))
-                    if rows:  # pragma: no branch (another pass tied it since it was read)
+                    if rows:  # pragma: no branch
                         return photo_set_from_row(rows[0])
                 return await self.create_on(
                     connection,
@@ -846,7 +772,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             return photo_set_from_row(existing)
 
     async def holding(self, asset_ids: Sequence[str]) -> str | None:
-        """The set that already holds every one of these pictures, where they are most of it."""
         wanted = list(dict.fromkeys(asset_ids))
         if not wanted:
             return None
@@ -854,7 +779,6 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         return None if found is None else str(found["id"])
 
     async def _orphan(self, origin: str, asset_ids: Sequence[str]) -> str | None:
-        """The set this rule made before its folder or library went, to tie to where it is now."""
         found = await self._db.fetch_one(_ORPHAN_HOLDING, (origin, json.dumps(list(asset_ids))))
         if found is None:
             return None
@@ -866,15 +790,12 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
     async def _fill(
         self, photo_set: PhotoSet, asset_ids: Sequence[str], *, via: str
     ) -> tuple[PhotoSet, int]:
-        """Put the pictures in and give a coverless set its first one, for the archive rule."""
         added = await self.add(photo_set.id, list(asset_ids), actor=Actor.sift(via))
         if added and photo_set.cover_asset_id is None and asset_ids:
-            # Only when there is no cover: a chosen one is a decision and this is a default.
             updated = await self.set_cover(photo_set.id, asset_ids[0], actor=Actor.sift(via))
-            if updated is not None:  # pragma: no cover (the set was written a moment ago)
+            if updated is not None:  # pragma: no cover
                 photo_set = updated
         return photo_set, added
 
 
-#: Held as a part so nothing imports this slice to reach it.
 SERVICE: Part[PhotoSetService] = Part("photo_sets")

@@ -1,5 +1,3 @@
-/* A scan of the whole library, followed to its end: what is left, what it could not read, and
- * what is said once it is over. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { components } from '$lib/api/schema';
@@ -25,7 +23,6 @@ const page = (id: string, at: number, more: Partial<Page> = {}): Page => ({
 
 const REASON = 'The drive was unplugged.';
 
-/** The queue as the server holds it, each part of it refusable. */
 let pages: Page[] = [];
 let queued: () => number;
 let running: () => number;
@@ -70,7 +67,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** Follows the run from its first page and lets this many readings of it land. */
 async function follow(readings = 1): Promise<void> {
 	sweep.follow('p1');
 	await vi.advanceTimersByTimeAsync(TICK * readings);

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Long work is given up for one question left unanswered, never for its length, and of two
-storages only the one that stopped is held stuck."""
 
 from __future__ import annotations
 
@@ -26,7 +24,6 @@ ALLOWED = 0.2
 
 @pytest.fixture
 def released(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
-    """Each top folder under the test's own is a storage; what blocks, blocks until this is set."""
 
     def storage(path: Path) -> Storage:
         named = next((one for one in ("here", "there") if one in path.parts), "else")
@@ -108,7 +105,6 @@ async def test_work_that_asks_nothing_is_never_given_up(
 async def test_a_slow_copy_whose_every_read_is_answered_is_never_given_up(
     released: threading.Event, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Each read answers inside the limit and all of them together take longer than it."""
     allowed = 1.0
     monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", allowed)
     monkeypatch.setattr(lanes, "NO_PROGRESS_SECONDS", allowed)

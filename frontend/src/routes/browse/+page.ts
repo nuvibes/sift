@@ -1,6 +1,5 @@
 import { redirect } from '@sveltejs/kit';
 
-/* THE OLD WORD IN THE ADDRESS, moved to the new one. */
 export function load({ url }: { url: URL }): Record<string, never> {
 	const old = url.searchParams.get('account');
 	if (old === null) return {};

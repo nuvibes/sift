@@ -1,5 +1,3 @@
-/* Who Sift can already recognize, as Settings > Faces lists them: searched by name, a first few
- * at a time, read a page at a time as the steps reach it. */
 import { untrack } from 'svelte';
 
 import { readTo } from '$lib/api/read-to';
@@ -11,7 +9,6 @@ const KNOWN_PAGE = 50;
 export class KnownList {
 	people = $state<KnownPerson[]>([]);
 	total = $state(0);
-	/** Of everyone matching, the ones the export carries. */
 	shareable = $state(0);
 	loaded = $state(false);
 	failed = $state(false);
@@ -25,9 +22,7 @@ export class KnownList {
 	#for = '';
 	#ask: AbortController | null = null;
 
-	/** A keystroke stops the read before it; new words start at the first few again. */
 	async read(words: string): Promise<void> {
-		// Untracked: a caller's effect must not come to depend on the list this read writes.
 		const held = untrack(() => {
 			if (words !== this.#for) this.steps.fewer();
 			return words === this.#for ? this.people.length : 0;

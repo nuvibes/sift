@@ -11,8 +11,6 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 const NOTHING = { files: 0, asset_id: null, name: null };
 
-/* What a screen is told, given what the queue answered with. */
-
 type Row = Pick<
 	components['schemas']['JobView'],
 	'id' | 'parent_id' | 'type' | 'state' | 'run_after' | 'subject_id'
@@ -25,8 +23,6 @@ function job(
 	parent: string | null = null,
 	subject: string | null = null
 ): Row {
-	/* `run_after` is sent on every job (null on one that may be taken now), so a row without it
-	   is a row the queue could not have answered with. */
 	return { id, parent_id: parent, type, state, run_after: null, subject_id: subject };
 }
 
@@ -34,18 +30,15 @@ function push(...jobs: Row[]) {
 	imports.apply({ jobs });
 }
 
-/** One reading of the queue's few numbers: so many tasks bringing something new, so many scans. */
 function glance(arriving: number, scanning = 0) {
 	imports.glanceAtQueue(glanceOf({ arriving, scanning }));
 }
 
 beforeEach(() => {
-	// A module singleton, so each test starts it from nothing.
 	push();
 	push();
 	glance(0);
 	imports.settled = 0;
-	// The Downloads row's facts are their own read, which a push does not touch. Reset them here.
 	imports.glance(NOTHING_TO_GLANCE_AT);
 });
 
@@ -80,8 +73,6 @@ describe('the files arriving, which is what "Importing N files" says', () => {
 	});
 
 	it('follows every beat of the feed, and ends with the import, asking nothing', async () => {
-		/* The page of tasks is read once in ten seconds: a line counted from it stood at 60 files
-		   for three seconds after the import was over, and missed one small file altogether. */
 		vi.useFakeTimers();
 		const get = vi.spyOn(api, 'get').mockResolvedValue(undefined as never);
 		const mine = new Imports();
@@ -140,8 +131,6 @@ describe('downloads, counted apart for their own indicator', () => {
 		expect(imports.downloading).toBe(2);
 	});
 
-	/* The queue's page is the newest fifty jobs of every kind, so a download can scroll off it
-	   behind a few seconds of background work while it still waits. */
 	it('is not moved by a page of the work queue', () => {
 		imports.glance({ ...NOTHING_TO_GLANCE_AT, downloading: 1 });
 		push(job('a', 'download', 'running'), job('b', 'download', 'queued'));
@@ -166,8 +155,6 @@ describe('downloads, counted apart for their own indicator', () => {
 });
 
 describe('how many Sites are asking for cookies', () => {
-	/* The rail's Downloads item wears this, in the warning colour, beside the spinner, and it is
-	   the same number the Downloads screen's Edit cookies row wears. */
 	it('counts a download stopped waiting for cookies', () => {
 		imports.glance({ ...NOTHING_TO_GLANCE_AT, waiting_for_cookies: 1 });
 		expect(imports.waitingForCookies).toBe(1);
@@ -202,8 +189,6 @@ describe('the Downloads status light', () => {
 		expect(imports.downloadStatus).toBe('error');
 	});
 
-	/* Marked on the rows, so the dot is out in every window and a reload does not bring it back:
-	   a memory held in one window would come back on every restart, or never light at all. */
 	it('goes out immediately when seen, and the rows are told', async () => {
 		const post = vi.spyOn(api, 'post').mockResolvedValue(undefined);
 		imports.glance({ ...NOTHING_TO_GLANCE_AT, landed_unseen: 2, failed_unseen: 1 });
@@ -227,7 +212,6 @@ describe('telling a screen to re-ask', () => {
 	});
 
 	it('stays quiet while work is only being taken on', () => {
-		/* A file being accepted is not a file that can be drawn. */
 		glance(1);
 		glance(2);
 
@@ -235,9 +219,6 @@ describe('telling a screen to re-ask', () => {
 	});
 
 	it('re-asks when a scan finishes, since a re-added folder links files with no arriving work', () => {
-		/* Adding a folder Sift already knows links its files back into view but enqueues no
-		 * probe, so without this the grid would never hear the catalog had changed and the files
-		 * would stay off it until a reload. */
 		imports.settled = 0;
 
 		glance(0, 1);
@@ -250,9 +231,6 @@ describe('telling a screen to re-ask', () => {
 
 describe('whether one file is done with', () => {
 	it('is false for a job nobody has seen yet, not true', () => {
-		/* The important one. This is asked the instant a file is accepted (before the queue's
-		 * next push carries it), and "not currently in flight" is indistinguishable from
-		 * "already finished" at that moment. */
 		expect(imports.landed('never-seen')).toBe(false);
 	});
 
@@ -263,8 +241,6 @@ describe('whether one file is done with', () => {
 	});
 
 	it('is TRUE once the import is done, even though its thumbnail is not', () => {
-		/* The library row exists as soon as the import finishes, so the grid already draws a
-		 * real tile for the file, shimmering, because it has no picture yet. */
 		push(job('import-1', 'import', 'done'), job('thumb-1', 'thumbnail', 'running', 'import-1'));
 
 		expect(imports.landed('import-1')).toBe(true);
@@ -352,7 +328,6 @@ describe('the read after the queue goes quiet', () => {
 		}
 	});
 
-	/* Sign out with the settling read still due: the login page must not draw a refused GET /jobs. */
 	it('asks the queue nothing after signing out, not even the read it had due', async () => {
 		vi.useFakeTimers();
 		try {

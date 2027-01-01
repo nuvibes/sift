@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where each copy of a file sits, and what that folder's name claims, as the folder pass reads it.
-
-A copy whose folder is gone from the tree still has its path: it is read from that path, so a
-folder whose files have all gone missing is judged as it was when they were there.
-"""
 
 from __future__ import annotations
 
@@ -23,15 +18,12 @@ Place = tuple[str, str]
 
 @dataclass
 class Places:
-    """The library's folders, read once, and the claims read from them as they are asked for."""
-
     store: Store
     known: Sequence[KnownName]
     sites: Sequence[str]
     rejected: set[str]
     by_place: Mapping[Place, str]
     root_names: Mapping[str, str]
-    #: Each person's name and aliases, by person.
     spellings: Mapping[str, Sequence[str]]
     _ids: dict[str, Place] = field(default_factory=dict)
     _claims: dict[Place, FolderClaim | None] = field(default_factory=dict)
@@ -61,7 +53,6 @@ class Places:
         return self.by_place.get(place)
 
     def nearest_folder(self, place: Place) -> str | None:
-        """The folder at this place, or the nearest one above it still in the tree."""
         root_id, rel_path = place
         while True:
             found = self.by_place.get((root_id, rel_path))
@@ -70,13 +61,11 @@ class Places:
             rel_path = posixpath.dirname(rel_path)
 
     def chain_of(self, place: Place) -> tuple[str, ...]:
-        """The folder names from the library's own folder down to this place."""
         root_id, rel_path = place
         root = self.root_names.get(root_id, "")
         return (root, *rel_path.split("/")) if rel_path else (root,)
 
     async def claim_of(self, row: Row) -> FolderClaim | None:
-        """What the folder holding one copy of a file claims; None where nothing can be read."""
         folder_id = row["folder_id"]
         place = self.place_of(str(folder_id)) if folder_id is not None else None
         if place is None:
@@ -96,7 +85,6 @@ class Places:
         reading = read_chain(chain, sites=self.sites, known=self.known)
         about = place
         if 0 <= reading.depth < len(chain):
-            # The folder the name is about, as the pass files it (`_claiming_folder`).
             wanted = (place[0], "/".join(chain[1 : reading.depth + 1]))
             if wanted in self.by_place or place not in self.by_place:
                 about, chain = wanted, chain[: reading.depth + 1]
@@ -104,7 +92,6 @@ class Places:
         names = [one for one in (people_in(said, known=self.known) if said else []) if one]
         names = [one for one in names if fold(one) not in self.rejected]
         if names and all(account_shaped(one) for one in names):
-            # An account name says whose it is only by spelling somebody's name inside it.
             spelled_in = frozenset(
                 person_id
                 for person_id, spelled in self.spellings.items()

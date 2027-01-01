@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files a stash-box recognized, as a panel on the Organize board.
-
-The judgement is not one a threshold can settle, and that is why this is a queue at all: everything
-a rule COULD decide has already been thrown away: a fingerprint that matched nothing leaves no
-row, a fuzzy answer with fifty entries in it is discarded as the no it really is, and an answer
-whose length disagrees is graded down before it reaches here.
-
-Two rules carry the file. A card only draws stills the user looking at it may be shown, which is
-a scoped read on a screen full of ids; and taking a decision back puts the QUESTIONS among the
-questions rather than putting values back, because a field a stash-box filled in is Sift's own from
-the moment it landed and may have been corrected since.
-"""
 
 from __future__ import annotations
 
@@ -19,7 +7,7 @@ from collections.abc import Mapping
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (a take-back writes a receipt)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.records import FoundRecord, Subject
@@ -58,8 +46,6 @@ class _Adapter:
 
 
 class _Access:
-    """What this user may be shown. `hidden` is what it may not."""
-
     def __init__(self, hidden: set[str] | None = None) -> None:
         self.hidden = hidden or set()
         self.asked: list[str] = []
@@ -93,13 +79,9 @@ async def _recognised(service: StashBoxService, temp_db: Database, *asset_ids: s
         await service.scan_one(asset_id, HASHES, A_KEY, length_ms=None, tolerance_ms=0)
 
 
-# --- whether the panel is drawn at all ----------------------------------------------------------
-
-
 async def test_a_library_that_has_never_been_scanned_is_offered_no_panel(
     temp_db: Database,
 ) -> None:
-    """An empty panel reads as a feature that does not work rather than as one nobody has run."""
     service = await _service(temp_db)
     await _a_box(service)
 
@@ -109,7 +91,6 @@ async def test_a_library_that_has_never_been_scanned_is_offered_no_panel(
 async def test_a_library_that_has_answered_everything_keeps_its_panel(
     temp_db: Database,
 ) -> None:
-    """At zero, which is the state this screen is trying to reach and is worth showing."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _recognised(service, temp_db, "a1")
@@ -121,8 +102,6 @@ async def test_a_library_that_has_answered_everything_keeps_its_panel(
 
 
 async def test_one_files_settled_answers_are_its_own(temp_db: Database) -> None:
-    """The chooser on one file reads the settled half for THAT file, so a file a box already
-    matched says what matched rather than that nothing recognized it."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _recognised(service, temp_db, "a1", "a2")
@@ -137,9 +116,6 @@ async def test_one_files_settled_answers_are_its_own(temp_db: Database) -> None:
     assert {one.asset_id for one in everything} == {"a1", "a2"}
 
 
-# --- the card -----------------------------------------------------------------------------------
-
-
 async def test_the_card_draws_a_still_from_each_file_it_is_about(temp_db: Database) -> None:
     service = await _service(temp_db)
     await _a_box(service)
@@ -151,9 +127,6 @@ async def test_the_card_draws_a_still_from_each_file_it_is_about(temp_db: Databa
     assert survey.count == 2
     assert [one.id for one in survey.preview] == ["a1", "a2"]
     assert {one.kind for one in survey.preview} == {ASSET}
-    # A SCREEN, not the API path that reads the file. Both begin with a slash and the two address
-    # spaces are told apart by where they sit, so the wrong one would be a link to nothing; this is
-    # the address the queue's own rows already use.
     assert [one.href for one in survey.preview] == ["/asset/a1", "/asset/a2"]
 
 
@@ -171,7 +144,6 @@ async def test_a_still_this_account_may_not_be_shown_is_left_off_the_card(
 
 
 async def test_a_card_draws_no_more_stills_than_it_has_room_for(temp_db: Database) -> None:
-    """Enough to recognise what a pile is about; not a gallery."""
     service = await _service(temp_db)
     await _a_box(service)
     await _recognised(service, temp_db, *[f"a{n}" for n in range(PREVIEW + 3)])
@@ -181,14 +153,9 @@ async def test_a_card_draws_no_more_stills_than_it_has_room_for(temp_db: Databas
     assert len(survey.preview) == PREVIEW
 
 
-# --- what one decision was about ------------------------------------------------------------------
-
-
 async def test_the_stills_from_one_decision_are_scoped_when_they_are_drawn(
     temp_db: Database,
 ) -> None:
-    """Scoped through the resolver rather than trusted from the record: a file restricted since the
-    decision is one this user may no longer see, and having agreed to it is not a licence."""
     service = await _service(temp_db)
     queue = TaggerQueue(service, _Access(hidden={"a2"}))  # type: ignore[arg-type]
     payload = json.dumps(
@@ -198,8 +165,6 @@ async def test_the_stills_from_one_decision_are_scoped_when_they_are_drawn(
     pictures = await queue.pictures_of(ADMIN, payload)
 
     assert [one.id for one in pictures] == ["a1"]
-    # The record's stills are addressed the same way the card's are: one function, so a press in
-    # the record and a press on the board cannot land in two different address spaces.
     assert [one.href for one in pictures] == ["/asset/a1"]
 
 
@@ -213,15 +178,9 @@ async def test_a_record_that_cannot_be_read_draws_nothing_rather_than_failing(
         assert await queue.pictures_of(ADMIN, payload) == ()
 
 
-# --- taking a decision back -----------------------------------------------------------------------
-
-
 async def test_an_undo_puts_the_questions_back_rather_than_the_values(
     temp_db: Database,
 ) -> None:
-    """The QUESTION comes back: each file returns to the pile. What the answer wrote comes off
-    with it, but only while it is still what the answer said (`test_taken_back.py`): a title
-    corrected since it was imported is somebody's own and stays."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _recognised(service, temp_db, "a1")
@@ -229,7 +188,6 @@ async def test_an_undo_puts_the_questions_back_rather_than_the_values(
     assert (await service.waiting(limit=0))[1] == 0
     queue = TaggerQueue(service, _Access())  # type: ignore[arg-type]
 
-    # A real user: what the undo takes off is a receipt of its own, and a receipt names one.
     admin = await create_user(temp_db, Role.ADMIN)
     put_back = await queue.reverse(
         admin, "r1", json.dumps({"matches": [{"asset_id": "a1", "box_id": box}]})
@@ -259,15 +217,12 @@ async def test_an_undo_of_a_file_this_account_may_not_see_puts_it_back_for_nobod
 async def test_an_undo_of_several_puts_back_the_ones_it_can(
     temp_db: Database,
 ) -> None:
-    """A decision covers a page, and by the time it is taken back some of what it named can be
-    gone. Putting back what is still there beats refusing the whole undo."""
     service = await _service(temp_db)
     box = await _a_box(service)
     await _recognised(service, temp_db, "a1")
     await service.settle("a1", box, applied=True)
     queue = TaggerQueue(service, _Access())  # type: ignore[arg-type]
 
-    # A real user: what the undo takes off is a receipt of its own, and a receipt names one.
     admin = await create_user(temp_db, Role.ADMIN)
     put_back = await queue.reverse(
         admin,
@@ -276,7 +231,6 @@ async def test_an_undo_of_several_puts_back_the_ones_it_can(
             {
                 "matches": [
                     {"asset_id": "a1", "box_id": box},
-                    # Never settled, so there is nothing to put back for this one.
                     {"asset_id": "a1", "box_id": "another-box"},
                 ]
             }
@@ -290,9 +244,6 @@ async def test_an_undo_of_several_puts_back_the_ones_it_can(
 async def test_a_record_missing_a_field_it_once_had_is_a_decision_that_cannot_be_reversed(
     temp_db: Database,
 ) -> None:
-    """Every field is reached for rather than assumed. A record can outlive the version that wrote
-    it, and "nothing was put back" is the honest reading, where reaching straight in would fail
-    the request and read as the undo being broken."""
     service = await _service(temp_db)
     queue = TaggerQueue(service, _Access())  # type: ignore[arg-type]
 
@@ -306,8 +257,6 @@ async def test_a_record_missing_a_field_it_once_had_is_a_decision_that_cannot_be
 
 
 async def test_what_is_shown_is_asked_once_per_kind_and_names_nothing() -> None:
-    """A person, a Site and a tag each by their own batched read; one this viewer may not see is
-    absent."""
     from sift.slices.stash_boxes.queue import shown_of
 
     asked: list[tuple[str, list[str]]] = []

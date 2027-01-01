@@ -1,25 +1,3 @@
-/* Near-duplicate review, as the workbench draws it.
- *
- * Three things here are decided in the markup and nowhere else, and every one of them is a sentence
- * somebody acts on.
- *
- * The first is what an empty list MEANS. There are several completely different reasons the queue
- * can be empty (the library is clean, the closeness dial is hiding groups, half the library has
- * never been fingerprinted) and all of them draw the same blank screen. Left unsaid, the
- * reassuring reading is the one people take, and it is the wrong one.
- *
- * The second is the sentence in front of the page confirm. It names how many groups it covers, how
- * many files it would permanently delete and what that frees, and it is the only thing on this
- * screen that cannot be taken back.
- *
- * The third is the mark. The whole inversion this screen exists for is that somebody SKIMS what a
- * rule chose rather than choosing from scratch, so which file is lit, and that an override moves
- * it, is the behaviour, not decoration.
- *
- * The store underneath is replaced by a plain object: what it does with the network is tested where
- * it lives, and what is left to prove here is what the screen says about what it holds.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import duplicatesPanelSource from './DuplicatesPanel.svelte?raw';
@@ -27,13 +5,6 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { BLANK_PICTURE } from '$lib/people/faces.svelte';
 import type { Group, GroupFile, Marked, Outcome } from '$lib/settings-ui/maintenance-state.svelte';
 
-/* The store, stood in for, and the seam that lets a test arrange one.
- *
- * Hoisted because `vi.mock`'s factory is lifted above everything else in the file, so anything the
- * factory closes over has to exist before the module graph is built. `arrange` is the hook a test
- * fills in; `built` is what the panel actually constructed, so an assertion can reach the same
- * object the markup is reading.
- */
 const shared = vi.hoisted(() => {
 	const nothing: Outcome = {
 		settled: 0,
@@ -47,8 +18,6 @@ const shared = vi.hoisted(() => {
 	};
 	const confirmMarked = vi.fn(async (_marked: Marked[]) => nothing);
 	const dismissGroup = vi.fn(async (_group: Group) => nothing);
-	/* Reads nothing, so no page lands: false, which is what the panel reads as "nothing to write
-	   into the address". */
 	const fillGroups = vi.fn(async (_paging: unknown, _needsYou: boolean) => false);
 	const loadCarry = vi.fn(async () => {});
 	const carryEverywhere = vi.fn(async () => ({ files: 0 }));
@@ -87,17 +56,12 @@ const shared = vi.hoisted(() => {
 		loading = false;
 		problem: string | null = null;
 		busy = false;
-		/* Nothing to carry unless a test says otherwise, which is what an ordinary library looks
-		   like: the offer only exists where two bit-for-bit copies disagree about what is known
-		   of them. */
 		carry = { groups: 0, files: 0 };
 
 		constructor() {
 			shared.arrange(this);
 			shared.built.push(this);
 		}
-		/* The real ones, because they are what the tick on screen and the press agree through:
-		   a stub for them would make the mark a fact about the test rather than about the screen. */
 		keeperOf(group: Group): string | null {
 			const key = group.files[0]?.id ?? '';
 			const mine = this.chosen[key];
@@ -147,13 +111,10 @@ type FakeMaintenance = InstanceType<typeof shared.FakeMaintenance>;
 
 vi.mock('$lib/settings-ui/maintenance-state.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/settings-ui/maintenance-state.svelte')>();
-	// The formatters are the real ones. They are what turns a byte count into the words on the
-	// card, and a stub for them would be a test of the stub.
 	return { ...real, Maintenance: shared.FakeMaintenance };
 });
 
 vi.mock('$lib/organize/organize.svelte', () => ({ answered: { changed: vi.fn() } }));
-/* The comparison's last run is read from its row on Tasks; a test fills it where it asks. */
 const compared = vi.hoisted(() => ({
 	last: null as null | { ended_at: number; outcome: string; said: string | null }
 }));
@@ -170,10 +131,6 @@ vi.mock('$lib/settings-ui/settings-view', () => ({
 	openSettings: vi.fn(),
 	openSettingsInstead: () => () => {}
 }));
-/* Built ON the real module rather than instead of it, so an export nobody here thought about is
-   still the real one. `$lib/library/rating` calls `onSettingsSaved` at import time, three components deep
-   from this one, and a stand-in short of one export fails the whole suite with an error about
-   rating scales. */
 vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
 	saveSettings: vi.fn()
@@ -226,19 +183,6 @@ function draw(arrange: (one: FakeMaintenance) => void): HTMLElement {
 	return host;
 }
 
-/** Take the panel down between two arrangements in one test.
- *
- * An open confirm is dismissed FIRST, and that is not tidiness. A dialog is portalled to the end of
- * the document, so it outlives `host.remove()`, and tearing the panel down under it leaves the
- * dialog reading a `$derived` whose owner has gone, which Svelte reports as `derived_inert` and
- * which would put a stale sentence in front of somebody for a frame. Pressing Cancel is what a
- * person does, and it is the only thing here that closes it.
- *
- * It does not silence it entirely: a sheet closes on a TRANSITION, so it is still mounted when
- * the flush returns, and the warning survives for the one test that leaves a destructive confirm
- * open. Pressing Escape as well raises more of them rather than fewer, so Cancel alone is
- * pressed.
- */
 function undraw(): void {
 	for (const one of document.body.querySelectorAll('button')) {
 		if (one.textContent?.trim() === 'Cancel') one.click();
@@ -249,7 +193,6 @@ function undraw(): void {
 	host?.remove();
 }
 
-/** Press a button by what it says. */
 function press(shown: HTMLElement, words: string): void {
 	const button = [...shown.querySelectorAll('button')].find((one) =>
 		one.textContent?.includes(words)
@@ -313,8 +256,6 @@ describe('what an empty list means', () => {
 		expect(link?.getAttribute('href')).toContain('f7');
 	});
 
-	/* Work that will NOT happen, said apart from work in flight. Folded into the count above, an
-	   empty queue with fifty unreadable files in the library reads as a clean library. */
 	it('says how many files can never be compared at all', () => {
 		const shown = draw((one) => {
 			one.summary.cannotFingerprint = 5;
@@ -350,7 +291,6 @@ describe('what an empty list means', () => {
 	});
 
 	it('says nothing about uncomparable files when every file can be compared', () => {
-		// The known negative. A control explaining something that did not happen is noise.
 		const shown = draw(() => {});
 
 		expect(shown.textContent).not.toContain("can't be compared");
@@ -367,8 +307,6 @@ describe('what an empty list means', () => {
 	});
 
 	it('says nothing about hidden pairs when the setting hides none', () => {
-		/* `pendingTotal - matching` can only be read as a count of what is held back when it is
-		   positive. A negative one drawn raw would say "-2 more pairs are waiting". */
 		const shown = draw((one) => {
 			one.summary.pendingTotal = 2;
 			one.summary.matching = 5;
@@ -400,8 +338,6 @@ describe('what an empty list means', () => {
 	});
 
 	it('does not say the library is clean when the read failed', () => {
-		/* A request that failed says nothing about the library, and "nothing to review" is the
-		   reassuring reading of silence. */
 		const shown = draw((one) => {
 			one.loaded = false;
 			one.loading = false;
@@ -414,9 +350,6 @@ describe('what an empty list means', () => {
 
 describe('the mark, which is the whole inversion', () => {
 	it('carries all three dials, and each writes its own setting', async () => {
-		/* A dial and the pile it governs are read together, so they are here, beside the pile, and
-		   each one still writes through the ordinary settings endpoint, which is what makes a change
-		   made in another window reach this one. */
 		const shown = draw((one) => {
 			one.groups = [group()];
 		});
@@ -434,7 +367,6 @@ describe('the mark, which is the whole inversion', () => {
 		});
 
 		expect(shown.textContent).toContain('Keeping this one');
-		// And the other file offers to take its place rather than offering to be deleted.
 		expect(shown.textContent).toContain('Keep this one instead');
 	});
 
@@ -450,10 +382,6 @@ describe('the mark, which is the whole inversion', () => {
 	});
 
 	it('draws both of two groups that share their smallest file', () => {
-		/* A GIF is fingerprinted twice, so the same two files are a group under `videohash` and a
-		   group under `video_phash`. Keyed by the file alone, Svelte throws on the duplicate key and
-		   the whole list draws NOTHING, with the bar above it still reporting the real counts, which
-		   makes it look like a loading screen. */
 		const shown = draw((one) => {
 			one.groups = [
 				group({ method: 'videohash', distance: 0 }),
@@ -462,9 +390,6 @@ describe('the mark, which is the whole inversion', () => {
 		});
 
 		expect(shown.querySelectorAll('.groups > li')).toHaveLength(2);
-		/* Both say "Looks the same", which is the likeness vocabulary doing its job: the two are
-		   equally alike and the METHOD that measured them is not something a reader has to decode.
-		   What is under test here is that both cards are DRAWN, which the count above is. */
 		expect(shown.querySelectorAll('.groups header .chip')).toHaveLength(2);
 	});
 
@@ -491,8 +416,6 @@ describe('the mark, which is the whole inversion', () => {
 	});
 
 	it('offers nothing at all on a chain, and says the answer is a tighter dial', () => {
-		/* A component past the cap is a chain of pairs whose two ends may look nothing alike, so
-		   there is no keeper anybody could vouch for, and the useful action is the setting. */
 		const shown = draw((one) => {
 			one.groups = [
 				group({ files: [file('a'), file('b'), file('c')], keeper: null, too_big: true })
@@ -502,16 +425,10 @@ describe('the mark, which is the whole inversion', () => {
 		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
 			'Each file in this chain is similar to the next one, but the first and last may look completely different'
 		);
-		// The dial is named as it is drawn above, on this panel. Settings does not draw it, so a
-		// link there would land on a pane without it.
 		expect(shown.textContent).toContain('choose a stricter setting');
 		expect(shown.querySelector('a[href*="dedup.level"]')).toBeNull();
-		// And a way to look at all of it on a screen of its own, which is what a chain is FOR.
 		expect(shown.querySelector('a[href^="/organize/duplicates/"]')).not.toBeNull();
 		expect(shown.textContent).not.toContain('Keep this one instead');
-		/* Nor "they are different", which the SERVER refuses on a chain, so offering it would be a
-		   button that did nothing: the confirm opens, is answered, and the group stays exactly
-		   where it was. */
 		expect(shown.textContent).not.toContain('Keep all');
 	});
 
@@ -530,10 +447,6 @@ describe('the mark, which is the whole inversion', () => {
 	});
 
 	it('draws a locked file as the hidden mark, and asks the server for no picture of it', () => {
-		/*
-		 * The hidden copy's tile must not ask for a still the server refuses, which would draw the
-		 * browser's torn-page glyph on every visit.
-		 */
 		const shown = draw((one) => {
 			one.groups = [
 				group({
@@ -550,11 +463,6 @@ describe('the mark, which is the whole inversion', () => {
 	});
 
 	it('opens the PLAYER on a thumbnail, with the group as what it can step through', () => {
-		/* An overlay of its own, positioned against the panel, is fine at two thumbnails tall and
-		   wrong at twenty-four groups, where `inset: 0` centres the picture thousands of pixels down
-		   and a press appears to do nothing; and it would show a still of what is usually a video.
-		   Handing the group in is what makes the shared opener right here rather than merely shared:
-		   Next steps between the files being compared, which is the question this screen asks. */
 		const shown = draw((one) => {
 			one.groups = [group({ files: [file('a'), file('b', { media_type: 'image' })] })];
 		});
@@ -598,7 +506,6 @@ describe('the sentence in front of the page confirm', () => {
 					files: [file('c', { size_bytes: 5000 }), file('d', { size_bytes: 3000 })],
 					keeper: 'c'
 				}),
-				// Neither of these is in the press: one nothing chose in, one a chain.
 				group({ files: [file('e'), file('f')], keeper: null }),
 				group({ files: [file('g'), file('h')], keeper: null, too_big: true })
 			];
@@ -614,7 +521,6 @@ describe('the sentence in front of the page confirm', () => {
 	});
 
 	it('counts only the groups it would act on, in the question the button asks', () => {
-		/* A count is the sentence's, not the button's: the button is a verb. */
 		const shown = draw((one) => {
 			one.groups = [group(), group({ files: [file('c'), file('d')], keeper: null })];
 		});
@@ -625,8 +531,6 @@ describe('the sentence in front of the page confirm', () => {
 	});
 
 	it('deletes nothing merely by being asked about', () => {
-		/* The confirm is a question. Nothing may go until it is answered, which is the whole reason
-		   there is one. */
 		const shown = draw((one) => {
 			one.groups = [group()];
 		});
@@ -695,9 +599,6 @@ describe('the ones that need a person', () => {
 });
 
 describe('copying details to the duplicates', () => {
-	/* Not the exact-copies queue next door. Identical BYTES are one file in several places and
-	   already share everything recorded about them; this is the file that merely looks the same,
-	   bit for bit on the fingerprint, and knows nothing about itself. */
 	it('says how many files would gain something before anything is pressed', () => {
 		const shown = draw((one) => {
 			one.groups = [group()];
@@ -753,8 +654,6 @@ describe('saying these are different', () => {
 		expect(dismissGroup).not.toHaveBeenCalled();
 	});
 
-	/* The server refuses a group holding a file this session may not look at, so the press would
-	   do nothing and say nothing. */
 	it('offers no Keep all on a group holding a file in a locked vault', () => {
 		const shown = draw((one) => {
 			one.groups = [
@@ -813,9 +712,6 @@ describe('a library that was already there when Sift was installed', () => {
 });
 
 it('asks for each still by the address that names it, so a second visit asks nothing', () => {
-	/* A bare `/thumb` is answered the careful way: one conditional request per tile on every
-	   visit. With the token the browser keeps it; without
-	   one the address stays bare, which is slower and never wrong. */
 	const shown = draw((one) => {
 		one.groups = [group({ files: [file('a', { art: 'tok1' }), file('b')] })];
 	});
@@ -838,8 +734,6 @@ it('leaves the picture ground where a still cannot be drawn, not a broken pictur
 });
 
 describe('the tiles of one group', () => {
-	/* The keep press stands at the tile's foot, so a group's presses make one line whether a name
-	   took one line or two; and a name wraps between its words, not in the middle of one. */
 	it('puts every keep press at the foot of its tile', async () => {
 		const shown = draw((one) => {
 			one.groups = [group()];
@@ -850,14 +744,11 @@ describe('the tiles of one group', () => {
 		applyStyles(duplicatesPanelSource, press.closest('.file'));
 		expect(getComputedStyle(press).marginBlockStart).toBe('auto');
 		expect(getComputedStyle(kept).marginBlockStart).toBe('auto');
-		// The keeping mark is a control's height, so its words share the keep press's line.
 		expect(getComputedStyle(kept).getPropertyValue('min-block-size')).toBe('var(--control-height)');
 		removeStyles();
 		undraw();
 	});
 
-	/* A track with a fixed 160-pixel maximum makes the browser count columns at 160, so the
-	   eighth card of a group in a row a little narrower than eight of them wraps alone. */
 	it('lays every card of a group in one row, counting columns at the smallest card', async () => {
 		const eight = Array.from({ length: 8 }, (_, n) => file(`asset-${n}`));
 		const shown = draw((one) => {
@@ -869,7 +760,6 @@ describe('the tiles of one group', () => {
 		expect(files.style.getPropertyValue('--cards')).toBe('8');
 		const style = getComputedStyle(files);
 		expect(style.gridTemplateColumns).toBe('repeat(auto-fit, minmax(min(120px, 100%), 1fr))');
-		// The ceiling is the card count times one card's width, named once on the grid.
 		expect(style.getPropertyValue('--card')).toBe('160px');
 		expect(style.getPropertyValue('max-inline-size')).toContain('var(--cards) * var(--card)');
 		removeStyles();

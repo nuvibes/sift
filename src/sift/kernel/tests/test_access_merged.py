@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A merge re-points the stores that name the one going by a kind word, where each store is there.
-
-A store a feature keeps is absent from a process that never registered the feature, and a merge
-there must pass it over rather than fail on a table that is not there. What each act was of before
-is kept as it is re-pointed, and read once off History for the merges done before that.
-"""
 
 from __future__ import annotations
 
@@ -14,7 +8,6 @@ from typing import Any
 
 import pytest
 
-# Imported for its side effect: registering the record's tables, so a kernel database has them.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import (
     Role,
@@ -53,7 +46,6 @@ async def person(database: Database, person_id: str, name: str) -> None:
 
 
 async def event(database: Database, decision_id: str, verb: str, subject: str) -> None:
-    """One act on the record about one person, naming nobody."""
     await database.execute(
         "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb)"
         " VALUES (?, 'ledger', 't', '', '{}', ?, ?)",
@@ -69,7 +61,6 @@ async def event(database: Database, decision_id: str, verb: str, subject: str) -
 async def test_a_store_that_is_not_there_is_passed_over(temp_db: Database, access: object) -> None:
     await person(temp_db, KEPT, "Jane Roe")
     await event(temp_db, TAGGED, "tagged", GONE)
-    # A store a slice keeps, and a process that never registered the slice has no such table.
     assert "stash_box_undecided" in {table for table, _ in FOLLOWS}
     await temp_db.execute("DROP TABLE IF EXISTS stash_box_undecided")
 
@@ -80,14 +71,12 @@ async def test_a_store_that_is_not_there_is_passed_over(temp_db: Database, acces
         "SELECT subject_id, name FROM workbench_decision_subjects WHERE decision_id = ?",
         (TAGGED,),
     )
-    # The id follows the survivor, and a row that wrote no name is given the name of the one going.
     assert [(row["subject_id"], row["name"]) for row in moved] == [(KEPT, "Neve Alder")]
 
 
 KEPT_LINES = "SELECT thing_id, decision_id FROM merged_lines WHERE kind = ?"
 HIDDEN = "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known) VALUES (?, ?, ?, ?)"
 NAMELESS = "UPDATE workbench_decision_subjects SET name = NULL WHERE decision_id = ?"
-#: What a start finds of a library whose merges were done before this was kept.
 BACK_BEFORE_IT = (
     "DROP TABLE merged_lines",
     "DELETE FROM schema_version WHERE component = 'merged_lines'",
@@ -105,8 +94,6 @@ GONE_NOW = {"person": "DELETE FROM people WHERE id = ?", "site": "DELETE FROM si
 
 
 class Record:
-    """People or Sites in one library, each act on them, and what an admin is told."""
-
     def __init__(self, db: Database, admin: Viewer, kind: str) -> None:
         self.db, self.admin, self.kind = db, admin, kind
 
@@ -115,7 +102,6 @@ class Record:
         return key
 
     async def act(self, thing: str, name: str, *, done_with: bool = False) -> str:
-        """One act about the thing, or done with it."""
         this = {"kind": self.kind, "id": thing, "name": name}
         async with self.db.write() as connection:
             return str(
@@ -167,8 +153,6 @@ async def record(temp_db: Database, access: object, request: pytest.FixtureReque
 async def test_an_act_of_one_merged_away_is_held_from_whose_hidden_held_it(
     record: Record, older: bool, known: int
 ) -> None:
-    """The same where the merge was done before this was kept, and where nobody can say whether it
-    was in Hidden."""
     kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
     about = await record.act(gone, "Nadia Vance")
     done_with = await record.act(gone, "Nadia Vance", done_with=True)
@@ -186,7 +170,6 @@ async def test_an_act_of_one_merged_away_is_held_from_whose_hidden_held_it(
     assert {one.id for one in page} == own
     assert await record.told(replace(record.admin, show_hidden=True)) == everything
     assert await record.told(await create_user(record.db, Role.ADMIN)) == everything
-    # An act that goes takes what was kept of it.
     await record.db.execute("DELETE FROM workbench_decisions WHERE id = ?", (about,))
     assert await record.kept() == {(gone, done_with)}
 
@@ -194,8 +177,6 @@ async def test_an_act_of_one_merged_away_is_held_from_whose_hidden_held_it(
 async def test_an_older_act_whose_name_tells_nothing_is_held_with_the_one_that_went(
     record: Record,
 ) -> None:
-    """History has who went into whom and both names then. A name neither of them has now may have
-    been either's, so it is held; the kept one's name, then or now, is its own, and so is no name."""
     kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
     unsure = await record.act(gone, "Jane Doe")
     own, unnamed = await record.act(kept, "Neve Arbor"), await record.act(kept, "Neve Arbor")
@@ -209,7 +190,6 @@ async def test_an_older_act_whose_name_tells_nothing_is_held_with_the_one_that_w
 
 
 async def test_an_older_act_is_held_with_each_it_may_have_been_of(record: Record) -> None:
-    """One merged into another that was merged in its turn: the first merge names the second."""
     last, middle = await record.create("Ada Byron"), await record.create("Neve Arbor")
     gone = await record.create("Nadia Vance")
     first, second = await record.act(gone, "Nadia Vance"), await record.act(middle, "Neve Arbor")
@@ -236,7 +216,6 @@ async def test_two_of_one_name_merged_leave_no_act_known_to_be_the_kept_ones(
 
 
 async def test_a_page_costs_no_more_for_the_acts_of_merges_nobody_hid(record: Record) -> None:
-    """What is held back is sought from what went from Hidden, never by walking what merges moved."""
     kept, gone = await record.create("Neve Arbor"), await record.create("Nadia Vance")
     await record.db.execute(HIDDEN, (record.admin.id, record.kind, gone, 1))
     act = await record.act(gone, "Nadia Vance")
@@ -257,7 +236,6 @@ async def test_a_page_costs_no_more_for_the_acts_of_merges_nobody_hid(record: Re
     assert await steps() < few + 200
 
 
-#: Acts done with one thing, each far enough from the last to be a press of its own.
 DONE_WITH = """
 WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < :acts)
 INSERT INTO workbench_decisions
@@ -268,8 +246,6 @@ SELECT :thing || '-' || i, 'ledger', 't', '', '{}', :at + i * 1000000, 'linked',
 
 
 async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(record: Record) -> None:
-    """A page that walks every act of the one going to find its own holds each save longer the
-    longer its History is."""
     kept, page = await record.create("Neve Arbor"), 20
     steps = 0
 
@@ -298,7 +274,6 @@ async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(recor
         going[acts] = await record.create(f"Nadia Vance {at}")
         bound = {"acts": acts + page, "thing": going[acts], "kind": record.kind, "at": at * 10**10}
         await record.db.execute(DONE_WITH, bound)
-    # A statement prepared on the way is counted too, so a page of each comes first.
     for thing in going.values():
         await cost(thing)
     few, many = await cost(going[200]), await cost(going[2000])
@@ -306,7 +281,6 @@ async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(recor
     assert many < few * 1.02, f"{few} steps with 200 acts left, {many} with 2,000"
 
 
-#: The files those acts were on, one each, as a press on many files records them.
 ON_FILES = """
 INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)
 SELECT id, 'asset', 'file-' || id FROM workbench_decisions WHERE object_id = ?
@@ -317,7 +291,6 @@ ONE_PRESS = DONE_WITH.replace("i * 1000000", "i")
 async def test_a_merge_of_one_long_press_costs_its_acts_and_never_their_square(
     record: Record,
 ) -> None:
-    """Each act that left a press had the press summed again, so ten times the acts cost a hundred."""
     kept = await record.create("Neve Arbor")
     steps = 0
 
@@ -330,7 +303,7 @@ async def test_a_merge_of_one_long_press_costs_its_acts_and_never_their_square(
         nonlocal steps
         going = await record.create(f"Nadia Vance {acts}")
         bound = {"acts": acts, "thing": going, "kind": record.kind, "at": at}
-        # nosemgrep: sift-no-string-built-sql (a module constant with one word replaced)
+        # nosemgrep: sift-no-string-built-sql
         await record.db.execute(ONE_PRESS, bound)
         await record.db.execute(ON_FILES, (going,))
         writer: Any = record.db._require_writer()
@@ -354,7 +327,6 @@ async def test_a_merge_of_one_long_press_costs_its_acts_and_never_their_square(
     assert many < few * 15, f"{few} hundred steps with 60 acts, {many} with 600"
 
 
-#: Acts of one press, each on a file and about the one going.
 ABOUT = """
 INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)
 SELECT id, :kind, :thing, 'N' FROM workbench_decisions WHERE object_id = :tag ORDER BY decided_at
@@ -364,9 +336,6 @@ SELECT id, :kind, :thing, 'N' FROM workbench_decisions WHERE object_id = :tag OR
 async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(
     record: Record, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A page that sums a whole press again holds each save longer the longer the press is."""
-    # What the acts below leave owed is settled before a page is counted: in a task of its own, its
-    # saves would be counted as the page's.
     behind = (history_seen_presses, history_held_presses)
     for kept_of in behind:
         monkeypatch.setattr(kept_of, "RUN_PAGES", False)
@@ -382,7 +351,7 @@ async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(
         nonlocal steps
         going, tag = await record.create(f"Nadia Vance {acts}"), f"tag{acts}"
         bound = {"acts": acts, "thing": tag, "kind": "tag", "at": at}
-        # nosemgrep: sift-no-string-built-sql (a module constant with one word replaced)
+        # nosemgrep: sift-no-string-built-sql
         await record.db.execute(ONE_PRESS, bound)
         await record.db.execute(ABOUT, {"kind": record.kind, "thing": going, "tag": tag})
         for kept_of in behind:
@@ -406,7 +375,6 @@ async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(
                 await writer.set_progress_handler(None, 1)
             assert moved == page
             assert await totals_differences(record.db) == []
-            # The first page also prepares its statements.
             most = max(most, steps if turn else 0)
         return most
 
@@ -418,8 +386,6 @@ async def test_a_page_of_a_merge_costs_the_same_however_long_the_press(
 async def test_a_library_that_keeps_no_record_has_no_act_to_move(
     temp_db: Database, access: object
 ) -> None:
-    """The record is a feature's own table: without it a merge has nothing to page through, and
-    the lines kept of merges start empty."""
     await without_the_record(temp_db)
     await temp_db.execute("DROP TABLE merged_lines")
 
@@ -437,7 +403,6 @@ async def test_a_library_that_keeps_no_record_has_no_act_to_move(
 async def test_the_writer_is_left_free_after_a_page_only_where_the_page_held_it(
     monkeypatch: pytest.MonkeyPatch, held: float, pauses: int
 ) -> None:
-    """A page whose writes held the writer for nothing is followed immediately by the next."""
     slept: list[float] = []
     moved: list[int] = []
 

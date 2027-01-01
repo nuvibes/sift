@@ -1,4 +1,3 @@
-/* A person's page on its way, and one on no file yet. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { session } from '$lib/shell/session.svelte';

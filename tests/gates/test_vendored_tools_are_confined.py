@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every program the Windows release ships is listed here by what it reads, and each one handed a
-library file is planned confined: a new tool is refused until it is listed."""
 
 from __future__ import annotations
 
@@ -16,10 +14,8 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "scripts" / "vendor_manifest.json"
 
-#: Programs that read files anybody can put in a library: always planned confined.
 READS_LIBRARY_FILES = frozenset({"ffmpeg", "ffprobe", "webpinfo", "anim_dump"})
 
-#: Programs that read the internet and are not confined yet, each with what holds it instead.
 NOT_CONFINED = {
     "yt-dlp": "options allow-listed, config and plugins off, every address through the tool proxy",
     "gallery-dl": "options allow-listed, config off, every address through the tool proxy",
@@ -29,7 +25,6 @@ NOT_CONFINED = {
 
 
 def _shipped() -> set[str]:
-    """The programs the release lays out in vendor/bin, by name without `.exe`."""
     return {found.group(1).lower() for found in _IN_BIN.finditer(MANIFEST.read_text("utf-8"))}
 
 

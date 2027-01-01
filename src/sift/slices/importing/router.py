@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Importing screen's own endpoints. Admin-only, and the server is what says so.
-
-Two things live here that the settings hub cannot answer: what one folder says differently, which
-is not a declared setting and has no scope the registry understands, and how far behind the library
-has fallen, which is a count over the derivatives table rather than a stored value.
-
-Turning a switch on or off still goes through the settings hub like every other setting. There is
-no second way to write one here, because a write has to check the key exists, that the value fits
-its type and that this user may set it: three rules that come to differ the moment they are
-written twice.
-"""
 
 from __future__ import annotations
 
@@ -66,8 +55,6 @@ log = get_logger(__name__)
 
 router = APIRouter(tags=["importing"], prefix="/importing")
 
-#: The press on a file or a selection, addressed under the files it is about rather than under this
-#: screen: it is made from a file's menu and a wall's selection bar, and never from Importing.
 files_router = APIRouter(tags=["importing"], prefix="/assets")
 
 
@@ -83,14 +70,10 @@ def _products(request: Request) -> ProductRegistry:
     return part_of(request, PRODUCTS)
 
 
-#: The name the ledger files the worker count under. `sift/wiring/workers.py` puts it into every
-#: run's settings under exactly this key when it reconfigures the pool.
 JOBS_AT_ONCE = "jobs together"
 
 
 def _runs_that_made(runs: Sequence[RunRecord], key: str) -> list[RunRecord]:
-    """The runs of this sample that made this product, newest first, until they hold
-    `PACE_OVER_ITEMS` of its files: the pace as it is now, not the history."""
     made: list[RunRecord] = []
     files = 0
     for run in runs:
@@ -196,8 +179,6 @@ async def build_sheet(
     work takes is Activity's figure for the passes, not priced here. The per-file figure is
     WORKER time on this machine's newest run that made the product.
     """
-    # The product's OWN family's runs (Generate's for a picture, Identify's for faces), since
-    # the two are timed apart.
     sample: dict[Family, list[RunRecord]] = {}
     for family in RUNS:
         sample[family] = await ledger.recent_runs(family)
@@ -241,8 +222,6 @@ async def build_sheet(
 async def refused_by_product(
     access: Repository, content: ContentStore, products: ProductRegistry, viewer: Viewer
 ) -> dict[str, int]:
-    """Each product's files it gave up on, of those with any, as the wall its line opens counts
-    them (`left_out:<product>`, for this viewer), so the line and the wall say one number."""
     given_up = await content.products_given_up_on()
     counted = {
         product.key: await access.count_visible(
@@ -297,36 +276,12 @@ async def start_runs(
     at: str = AT_NOW,
     roots: Sequence[str] | None = None,
 ) -> tuple[int, list[str]]:
-    """Start one run per family these products belong to. Answers the files lacking and the runs.
-
-    THE ONE BODY of every press that goes over the library for products: the Build sheet and a
-    task's Run now | Run during quiet hours. A family with
-    nothing lacking starts no run: a Generate run over a library that needs no pictures walks it
-    to find nothing, and shows on the Activity screen as work somebody is waiting on.
-
-    A PRESS RUNS WHATEVER THE TASK'S WHEN SAYS. `at` is marked on the run and handed to every page
-    and task it gives out (`JobContext.enqueue_child`): `now` runs immediately at the urgency of the
-    person waiting; `quiet` waits for quiet hours and pauses when they close, at the ordinary
-    priority, because nobody is sitting in front of it and it should not step in front of whatever
-    is. Both name the person who pressed, so the pass says who started it.
-
-    `roots` runs it over some library folders only: counted over them, and carried in the run's
-    payload so every page walks only them. None is the whole library, and its payload has no
-    `roots` key at all, so a whole run is the same row whoever asks for it.
-    """
     within = None if roots is None else sorted(set(roots))
     if requested_by is not None and within is None:
         await products.pressed(keys)
-    # THE PRESS COUNTS NOTHING ITSELF: the kept counts answer, or the run's first page
-    # weighs it (`jobs.WEIGHED_AS_WALKED`); a count not kept yet is built behind the answer, so a
-    # press never waits on a walk of the library. Nothing lacking, where that is known, starts
-    # no run; where it is not, the run's first page says so.
     total = await count_lacking_kept(products, content, keys, roots=within)
     if total is not None and total.files == 0:
         return 0, []
-    # One run per family the ticked products belong to. The pane asks for Generate and Identify
-    # separately, so this is usually one run; a request naming both gets both, each weighed by
-    # its own files.
     job_ids: list[str] = []
     known = 0
     for family, (run_type, _file_type) in RUNS.items():
@@ -348,12 +303,6 @@ async def start_runs(
             known += counted.files
         if within is not None:
             payload["roots"] = within
-            # WHAT THE RUN IS OVER, PER PRODUCT: the count the task's dry run over the same folders
-            # states, taken by the same question at the press. Activity draws the run's lines
-            # from it (done of this), so the bar and the dry run cannot disagree, and a run over
-            # one folder is not drawn with the library's figures. A whole run carries none: the
-            # library's own counts are its figures. Not kept yet, it starts at nought until
-            # the first page weighs it.
             each = counted.each if counted is not None else {}
             payload["each"] = {key: each.get(key, 0) for key in mine}
         job_ids.append(
@@ -394,34 +343,16 @@ async def retry_build(
     return RetryResult(forgotten=forgotten)
 
 
-# --- "Run task" on a file or a selection --------------------------------------------------------
-
-
-#: WHAT A STAGE'S EVERY-PASS PRESS IS DOING, as the head of its sentence: "Identifying 12 files:
-#: faces, meaning, watermarks." The stage's own verb, beside the label Settings gives its press
-#: ("Identify now"): a stage missing here says its label, which is plainer and still true.
 _STAGE_DOING: dict[Family, str] = {
     Family.SCAN: "Scanning",
     Family.GENERATE: "Generating",
     Family.IDENTIFY: "Identifying",
 }
 
-#: How a stage's every-pass press is named in a request: the stage, and this. A pass's own key is a
-#: product's or a reading's and never holds a colon, so the two cannot be mistaken for each other.
 _EVERY = ":all"
 
 
 def _run_now_groups(products: ProductRegistry) -> list[tuple[Family, list[Reading | Product]]]:
-    """The passes a press can start, grouped by the Importing stage that owns them, in its order.
-
-    READ FROM THE DECLARATIONS THE PANE ALREADY DRAWS: the products are the rows the Generate and
-    Identify stages count, under the same labels, and the readings are what Scan means for one
-    file. Nothing here lists a pass, so a product registered tomorrow is offered by the same line
-    that puts it on the sheet, and every one of them is per file by construction, because a
-    product's maker is handed exactly one file's task (`jobs.build_file`). The same list is what a
-    stage's every-pass press expands into, so "Identify all" cannot come to mean a different set
-    from the rows drawn under it.
-    """
     readings: list[Reading | Product] = list(products.readings())
     groups: list[tuple[Family, list[Reading | Product]]] = [(Family.SCAN, readings)]
     for family in RUNS:
@@ -441,7 +372,6 @@ def _pass_named(products: ProductRegistry, key: str) -> Reading | Product | None
 def _stage_named(
     products: ProductRegistry, key: str
 ) -> tuple[Family, list[Reading | Product]] | None:
-    """The stage a request's `<stage>:all` names, and every pass under it, or None."""
     for family, passes in _run_now_groups(products):
         if key == f"{family.value}{_EVERY}":
             return family, passes
@@ -482,13 +412,11 @@ def _files(count: int) -> str:
 
 
 def _switch_label(key: str) -> str:
-    """A switch as Settings names it, for the sentence that says it is what refused a press."""
     declared = get_registered(key)
     return declared.label if declared is not None else key
 
 
 def _left_out(*, total: int, waiting: int, had: int, refused: int, switch: str) -> list[str]:
-    """What a press left out and why, one clause each, in the words the toast says."""
     one = total == 1
     parts: list[str] = []
     if waiting:
@@ -509,12 +437,6 @@ def _left_out(*, total: int, waiting: int, had: int, refused: int, switch: str) 
 
 @dataclass(frozen=True, slots=True)
 class _Pressed:
-    """What one pass did for the files of one press: which it queued, and which it left out why.
-
-    Sets of files rather than counts, so a stage's every-pass press can say how many FILES it
-    touched (a file handed three passes is one file), by a union rather than a sum.
-    """
-
     chosen: Reading | Product
     queued: list[str]
     waiting: frozenset[str] = frozenset()
@@ -522,8 +444,6 @@ class _Pressed:
     refused: frozenset[str] = frozenset()
     switch: str = ""
     problem: str | None = None
-    """Why the pass cannot run on this machine at all just now (`Product.cannot_run`). Set, nothing
-    else is: no file was looked at and nothing was queued."""
 
     def left_out(self, total: int) -> list[str]:
         return _left_out(
@@ -543,19 +463,15 @@ async def _press_one(
     policy: ImportPolicy,
     presser: str,
 ) -> _Pressed:
-    """Queue one pass for these visible files, the way Importing would: the one body of a press."""
     if isinstance(chosen, Product) and chosen.cannot_run is not None:
         problem = await chosen.cannot_run()
         if problem is not None:
             return _Pressed(chosen=chosen, queued=[], problem=problem)
 
     async def landing_makes(asset_id: str, _key: str) -> bool:
-        # A file's landing task makes this pass where the switches let its own job start, asked
-        # the arrival way, as the task asks when it runs.
         governed = chosen.governed_by if isinstance(chosen, Product) else None
         return governed is not None and await policy.allows(governed, asset_id)
 
-    # What is already coming; the part still waiting is pulled forward to this press.
     coming = await take_over(
         queue,
         _live_types(chosen),
@@ -594,7 +510,6 @@ async def _press_one(
             had = frozenset(asset_id for asset_id in left if asset_id not in lacking)
             left = [asset_id for asset_id in left if asset_id in lacking]
 
-    # One write for the whole press, each file still collapsing onto an identical waiting task.
     tasks = _tasks_of(chosen, left)
     await queue.enqueue_many(
         chosen.job_type if isinstance(chosen, Reading) else RUNS[chosen.family][1],
@@ -614,7 +529,6 @@ async def _press_one(
 
 
 def _live_types(chosen: Reading | Product) -> list[str]:
-    """Every queue type that would answer for this pass on a file."""
     if isinstance(chosen, Reading):
         live_types = [chosen.job_type]
     else:
@@ -637,14 +551,10 @@ def _tasks_of(chosen: Reading | Product, left: list[str]) -> list[dict[str, obje
 
 
 def _in_a_sentence(label: str) -> str:
-    """A pass's label inside a sentence: lower case, except a name."""
     return label if label == "Smart Search" else label.lower()
 
 
 async def _unreadable(content: ContentStore, wanted: list[str]) -> set[str]:
-    """The files of a press whose read gave up for good: a pass queued for one would end having
-    made nothing (`read_gave_up`). A press of nothing else is refused, one file in the read's own
-    sentence."""
     found: dict[str, str] = {}
     for asset_id in await content.verdicted_among(VerdictProduct.PROBE, wanted):
         why = await read_gave_up(content, asset_id)
@@ -662,9 +572,6 @@ async def _unreadable(content: ContentStore, wanted: list[str]) -> set[str]:
 
 
 def _stage_said(family: Family, total: int, pressed: list[_Pressed]) -> tuple[list[str], str]:
-    """The every-pass press's sentence: the stage's verb over the files, the passes it queued,
-    then one sentence per pass that left files out or could not run, naming the pass and why,
-    as a single pass's press names it. Returns the files queued and the sentence."""
     queued = sorted({asset_id for one in pressed for asset_id in one.queued})
     ran = [_in_a_sentence(one.chosen.label) for one in pressed if one.queued]
     notes: list[str] = []

@@ -1,5 +1,3 @@
-/* What a folder's menu opens and sends from the explorer, the count shown on the way past one, its
- * picture, and the ZIP files beside it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -113,7 +111,6 @@ async function open(props: ComponentProps<typeof FolderExplorer> = {}, last = ZI
 	return mounted;
 }
 
-/** A row of the menu opened last: the ground under a tile has a menu of its own. */
 const row = (label: string) =>
 	[
 		...([...document.querySelectorAll('[role="menu"]')]
@@ -121,7 +118,6 @@ const row = (label: string) =>
 			?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 	].find((one) => words(one) === label);
 
-/* The things the sheet last asked about. */
 const sharedAbout = () =>
 	(
 		(asked('POST', '/sharing/on').at(-1)?.body as { things?: { object_id: string }[] } | undefined)

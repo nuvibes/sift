@@ -1,4 +1,3 @@
-/* The window a wall is drawn through, followed from the attachment that is handed its box. */
 import { describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { WallWindow } from './wall-window.svelte';
@@ -33,7 +32,6 @@ it('goes on following one box as its view moves, so no listener misses a scroll'
 });
 
 describe('the focus, as the tiles are laid again', () => {
-	/** A wall of one tile, `lay` standing where the list moves its tiles. */
 	function wallOf(lay: (box: HTMLElement, tile: HTMLElement) => void) {
 		const box = document.createElement('div');
 		const tile = document.createElement('button');
@@ -71,7 +69,6 @@ describe('the focus, as the tiles are laid again', () => {
 		};
 	}
 
-	/** Moved as a browser moves it: what it says of the focus comes in the middle of the move. */
 	function moved(box: HTMLElement, tile: HTMLElement): void {
 		tile.dispatchEvent(new FocusEvent('blur'));
 		tile.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
@@ -84,7 +81,6 @@ describe('the focus, as the tiles are laid again', () => {
 		expect(at.left).not.toHaveBeenCalled();
 		expect(document.activeElement).toBe(at.tile);
 
-		// Left by a person, it is told.
 		at.elsewhere.focus();
 		expect(at.left).toHaveBeenCalledTimes(2);
 		at.end();

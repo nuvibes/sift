@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The whole-install record over HTTP: who may read it, what a line carries, and what it does not.
-
-Run against a real application rather than against the kernel read next door, because what is
-asserted here is the ROUTE's business: who is refused, what the wire shape says, that a name comes
-with the way to the thing it names, and that a name whose thing is gone comes with nothing. The
-read's own rules (the vault, the order, the filtering) are the kernel's and are proved there.
-
-The events are seeded as rows rather than written through `record_event`, deliberately: this file
-is about what a page of the record LOOKS like from outside, and going through the door would make
-every case here fail when the door's rules change for reasons that have nothing to do with the feed.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +28,6 @@ pytestmark = pytest.mark.integration
 
 PASSWORD = "A-Ledger-Test-Passw0rd!"
 
-#: A person nobody ever seeded, so an event naming them is an event whose subject is gone.
 NEVER_THERE = "01HX00000000000000000GONE1"
 
 
@@ -58,23 +46,12 @@ def client(app: FastAPI) -> Iterator[TestClient]:
         yield running
 
 
-#: The boot's own lines. The scheduler places the two clean-ups' first runs at the same time
-#: (`sift.wiring.tasks.build_tasks`), and each of those tasks records its run, so a feed these tests
-#: read can carry a "Sift ran Delete old search history" line the test did not seed (the update
-#: check the start queues writes none: its declaration says why): newest, since the seeded events are dated, and present or
-#: not by how fast the worker got to it. They are
-#: taken out here rather than switched off, because the switch is a setting in the database the
-#: boot creates, and because the lines are the app's real behaviour: what these tests are about is
-#: the events they seed, and a page that has one more line than they wrote is still that page.
-#: A SET, because more than one clean-up records its run, and a one-task filter would let the
-#: other through as a line nobody seeded.
 THE_BOOT_S_OWN_RUNS = frozenset(
     ("run", task) for task in ("quarantine-prune", "search-records-prune")
 )
 
 
 def ledger(client: TestClient, params: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The feed as the route answers it, less the boot's own run lines (see above)."""
     body: dict[str, Any] = client.get("/api/ledger", params=params).json()
     kept = [
         one
@@ -89,11 +66,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def write(path: Path, statements: list[tuple[str, tuple[object, ...]]]) -> None:
-    """Seed through a connection of the test's own.
-
-    The client drives the application on its own event loop, and a write issued from this loop
-    would meet a lock held on that one.
-    """
 
     async def run() -> None:
         database = Database(path, readers=1)
@@ -138,7 +110,6 @@ def seed_event(
     reversed_at: int | None = None,
     payload: str = "{}",
 ) -> str:
-    """One event in the record, exactly as the door would have written it."""
     event_id = new_id()
     statements: list[tuple[str, tuple[object, ...]]] = [
         (
@@ -178,25 +149,15 @@ def sign_in(client: TestClient, role: str) -> str:
     return user_id
 
 
-# --- who may read it --------------------------------------------------------------------------
-
-
 def test_a_guest_is_refused_the_whole_install_record(client: TestClient) -> None:
-    """Refused outright rather than filtered. This is every user's acts, every pass and every
-    file in one list, and no filter of it would be a guest's own record: what a guest may be
-    told about their own files is a file's history, at its own address."""
     sign_in(client, "guest")
 
     assert client.get("/api/ledger").status_code == 403
-    # A press's files are the record's too: a guest pages them from a page they may open.
     assert client.get(f"/api/ledger/{new_id()}/files").status_code == 403
 
 
 def test_nobody_at_all_is_turned_away_before_the_read(client: TestClient) -> None:
     assert client.get("/api/ledger").status_code == 401
-
-
-# --- what a line carries ----------------------------------------------------------------------
 
 
 def test_an_event_carries_the_verb_the_names_and_the_way_to_them(client: TestClient) -> None:
@@ -222,12 +183,8 @@ def test_an_event_carries_the_verb_the_names_and_the_way_to_them(client: TestCli
         "id": "01HX000000000000000PERSON1",
         "name": "Ilva Brennan",
         "href": "/people/01HX000000000000000PERSON1",
-        # Named on the row, so nothing was looked up and there is nothing to say about it having
-        # gone: that word is for a subject with no snapshot at all. See `_thing`.
         "gone": False,
     }
-    # The NAME at the time, off the row. A file that has since been deleted still says what it was
-    # called, which is the whole reason the snapshot is stored.
     assert one["subjects"][0]["name"] == "beach-day.mp4"
 
 
@@ -242,7 +199,6 @@ def test_a_guest_added_is_a_guest_and_nothing_added_to_the_library(client: TestC
 
 
 def test_several_things_of_a_kind_each_say_it_where_one_kept_no_name(client: TestClient) -> None:
-    """ "the tags a tag that was deleted and dunes" would say the kind twice."""
     dunes = ("tag", "01HX00000000000000000TAG01", "dunes")
     seed_event(client, verb="hidden", subjects=(dunes, ("tag", NEVER_THERE, None)))
     sign_in(client, "admin")
@@ -254,8 +210,6 @@ def test_several_things_of_a_kind_each_say_it_where_one_kept_no_name(client: Tes
 
 
 def test_a_subject_that_is_gone_has_a_name_and_no_address(client: TestClient) -> None:
-    """The line still says who it was. It does not offer a link that lands on "no such person",
-    which reads as a broken screen rather than as a library that has moved on."""
     seed_event(
         client,
         verb="deleted",
@@ -270,9 +224,6 @@ def test_a_subject_that_is_gone_has_a_name_and_no_address(client: TestClient) ->
 
 
 def test_a_nameless_subject_is_named_by_what_it_is_called_now(client: TestClient) -> None:
-    """A row from before names were snapshotted carries none, and drawn bare it would say "Linked
-    a file to Ilva Brennan": a category where a name belongs. A nameless subject that is still in
-    the library is named live, which is the one thing the row cannot answer for itself."""
     seed_person(db_path(client), "01HX000000000000000PERSON2", "Ilva Brennan")
     seed_event(
         client,
@@ -291,9 +242,6 @@ def test_a_nameless_subject_is_named_by_what_it_is_called_now(client: TestClient
 def test_a_nameless_subject_that_is_gone_says_so_rather_than_naming_its_kind(
     client: TestClient,
 ) -> None:
-    """The other silence, and the other sentence. Nothing was written down, Sift can look this kind
-    up, and it is not there, so the line says it has gone rather than "a file", which reads as
-    though one were still on a shelf somewhere."""
     seed_event(client, verb="deleted", subjects=(("asset", NEVER_THERE, None),))
     sign_in(client, "admin")
 
@@ -304,10 +252,6 @@ def test_a_nameless_subject_that_is_gone_says_so_rather_than_naming_its_kind(
 
 
 def test_a_delete_that_named_no_file_still_names_what_it_did_name(client: TestClient) -> None:
-    """A Photo Set that Sift dissolves writes a delete whose only subject is the grouping. The feed
-    prefers the file a delete ended (naming the people and tags it was on would say they were
-    deleted too), but that is a preference and not a filter: otherwise these read "Deleted
-    something", which is the record refusing to say what it had just thrown away."""
     seed_event(
         client,
         verb="deleted",
@@ -321,8 +265,6 @@ def test_a_delete_that_named_no_file_still_names_what_it_did_name(client: TestCl
 
 
 def test_a_setting_opens_its_own_row_and_a_key_with_no_row_gets_no_link(client: TestClient) -> None:
-    """A registered setting has a place (its row in Settings); a key the registry no longer knows
-    has none, and is plain words rather than a link to a pane that would not ring anything."""
     seed_event(
         client,
         verb="edited",
@@ -335,15 +277,10 @@ def test_a_setting_opens_its_own_row_and_a_key_with_no_row_gets_no_link(client: 
 
     one = ledger(client)["items"][0]
 
-    # A set: the line orders its things its own way, and the order is not the subject here.
     assert {thing["href"] for thing in one["subjects"]} == {"/settings/logs#logs.detail", None}
 
 
 def test_a_setting_is_named_by_what_it_is_called_now(client: TestClient) -> None:
-    """The one kind read live rather than off the row: a setting cannot be renamed or deleted, its
-    label is copy, and older rows snapshotted the key. A key the registry does not know is drawn as
-    its snapshot: the key itself on those old rows, and the writer's words on a setting that was
-    never a registered one (a Site's name template)."""
     key, setting = next(iter(registered_settings().items()))
     seed_event(
         client,
@@ -366,10 +303,6 @@ def test_a_setting_is_named_by_what_it_is_called_now(client: TestClient) -> None
 def test_a_removed_setting_is_named_as_it_was_last_called_and_its_values_are_not_read(
     client: TestClient,
 ) -> None:
-    """A key taken out with nothing in its place (`settings_registry.Removed`) is named by the
-    label it last had and said to be gone, never by a snapshot holding an older word ("You changed
-    Offer to measure this machine 2 times, ending at done"). Its values meant something to a
-    control that is gone, so none is read back."""
     admin = sign_in(client, "admin")
     seed_event(
         client,
@@ -391,8 +324,6 @@ def test_a_removed_setting_is_named_as_it_was_last_called_and_its_values_are_not
 
 
 def test_a_pass_that_ran_is_named_by_its_family_and_has_no_address(client: TestClient) -> None:
-    """A `ran` event is about the run (`work_runs`), which has no page: the feed names it by the
-    family's word the writer snapshotted, and links it nowhere."""
     seed_event(client, verb="ran", subjects=(("run", "01HX00000000000000000RUN01", "Scan"),))
     sign_in(client, "admin")
 
@@ -411,9 +342,6 @@ def test_a_pass_that_ran_is_named_by_its_family_and_has_no_address(client: TestC
 
 
 def test_only_a_ran_line_about_a_run_on_record_offers_its_report(client: TestClient) -> None:
-    """A pass over the library is a run on record and its line opens the run's report. A task's own
-    run line (a backup) names the TASK under the same subject kind and has no report, so it
-    offers none."""
     write(
         db_path(client),
         [
@@ -439,9 +367,6 @@ def test_only_a_ran_line_about_a_run_on_record_offers_its_report(client: TestCli
 def test_a_folder_is_addressed_by_its_id_as_the_folder_browser_opens_it(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """A folder is the Files wall filtered to it, and `in:` takes its id: the one value that names
-    exactly one folder, and what the folder browser writes. Never the PATH: a path is relative to
-    its library folder, and two library folders each holding "Shoots/2025" both answer to it."""
     root_id, top_id, folder_id = new_id(), new_id(), new_id()
     seed_root(db_path(client), root_id, folder_id=top_id, path=tmp_path / "ledger-root")
     seed_folder(
@@ -459,8 +384,6 @@ def test_a_folder_is_addressed_by_its_id_as_the_folder_browser_opens_it(
 def test_a_library_folders_own_folder_links_to_itself_and_never_to_an_empty_in(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Sharing a whole library folder names its own folder, whose path is EMPTY, so a path-built
-    link would read `/browse?in=`, which names nothing. By its id it opens that library folder."""
     root_id, top_id = new_id(), new_id()
     seed_root(db_path(client), root_id, folder_id=top_id, path=tmp_path / "shared-root")
     seed_event(client, verb="scanned", count=3, subjects=(("folder", top_id, "Videos"),))
@@ -475,9 +398,6 @@ def test_a_library_folders_own_folder_links_to_itself_and_never_to_an_empty_in(
 def test_a_username_opens_its_person_or_the_files_under_it_and_never_a_page_of_its_own(
     client: TestClient,
 ) -> None:
-    """A username has no page. A line naming one goes to whoever it belongs to, and where
-    nobody has been said for it, to Browse filtered to its files: the address the Browse route
-    reads as `username`."""
     site, alone, claimed, person = new_id(), new_id(), new_id(), new_id()
     seed_site(db_path(client), site, "Seeded Site")
     seed_username(db_path(client), alone, site, "nobodys_handle")
@@ -503,7 +423,6 @@ def test_a_username_opens_its_person_or_the_files_under_it_and_never_a_page_of_i
 
 
 def seed_download(client: TestClient, download_id: str, *, hidden: bool) -> None:
-    """One row on the downloads queue, removed from the list or not."""
     write(
         db_path(client),
         [
@@ -517,11 +436,6 @@ def seed_download(client: TestClient, download_id: str, *, hidden: bool) -> None
 
 
 def test_a_download_is_addressed_by_the_queue_that_holds_it(client: TestClient) -> None:
-    """The second kind with no page of its own, and the only one that is not in the library.
-
-    A download that failed produced no file, so the queue row IS the thing, and the address is
-    the Downloads screen with that row picked out, the same shape a folder's is.
-    """
     download_id = new_id()
     seed_download(client, download_id, hidden=False)
     seed_event(
@@ -537,9 +451,6 @@ def test_a_download_is_addressed_by_the_queue_that_holds_it(client: TestClient) 
 
 
 def test_a_removed_download_is_named_and_never_linked(client: TestClient) -> None:
-    """Remove from the list keeps the row (it is what stops a re-pasted link being fetched twice),
-    and the queue has no way to show it again. A link to it would land on a page that does not
-    draw it, which reads as a broken screen; the name is drawn as the plain words it already is."""
     download_id = new_id()
     seed_download(client, download_id, hidden=True)
     seed_event(
@@ -556,9 +467,6 @@ def test_a_removed_download_is_named_and_never_linked(client: TestClient) -> Non
 
 
 def test_who_did_it_is_named_now_rather_than_snapshotted(client: TestClient) -> None:
-    """The opposite rule from a subject's, and deliberately: a user renamed last week is the
-    same user, and a feed calling them by an old name answers "who did this" with a name nobody
-    recognises."""
     admin = sign_in(client, "admin")
     seed_event(
         client,
@@ -603,12 +511,7 @@ def test_sift_needs_no_lookup_and_says_which_pass_on_the_row(client: TestClient)
     assert one["actor"]["name"] is None
 
 
-# --- a receipt, where there was one -------------------------------------------------------------
-
-
 def test_only_a_judgement_carries_a_receipt(client: TestClient) -> None:
-    """Its presence is what says a row can be taken back. Everything else in the record is an act
-    that has happened and has no card on the Organize board."""
     seed_event(client, queue="ledger", subjects=(("asset", "a1", "one.mp4"),))
     seed_event(
         client,
@@ -630,10 +533,6 @@ def test_only_a_judgement_carries_a_receipt(client: TestClient) -> None:
 def test_a_decision_says_the_words_its_card_says_and_a_fold_keeps_its_count(
     client: TestClient,
 ) -> None:
-    """A decision in the feed is worded the way its decision card words it: doer first, its thing
-    by the name it has now, rather than by its stored title, which has no doer ("Created a Photo
-    Set for Cassia Lynn") and may say names that have changed since. A fold of them keeps its count
-    after the line; a receipt its area cannot word keeps its title."""
     admin = sign_in(client, "admin")
     shoot = json.dumps(
         {"kind": "shoot", "photo_set_id": NEVER_THERE, "name": "Cassia Lynn", "assets": ["a", "b"]}
@@ -677,10 +576,6 @@ def test_a_decision_says_the_words_its_card_says_and_a_fold_keeps_its_count(
 def test_a_decision_recorded_under_another_verb_says_its_cards_words_and_its_fold_its_own(
     client: TestClient,
 ) -> None:
-    """A filing is recorded as `filed` and a face match as `linked`, each a receipt with a decision
-    card. One of them alone says the card's words, never the feed's own line beside a
-    card that says it another way; a task's FOLD of them spans different things, so it keeps the
-    feed's own line rather than one receipt's words with a count."""
     sign_in(client, "admin")
     filed: dict[str, Any] = {
         "queue": "filenames",
@@ -725,8 +620,6 @@ def test_a_decision_recorded_under_another_verb_says_its_cards_words_and_its_fol
 def test_a_yes_on_a_folder_says_what_else_it_wrote_under_its_line(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """The line names the person and the folder; what else the press wrote (a person added, the
-    other folders of that name answered) is the line under it, which the feed carries."""
     admin = sign_in(client, "admin")
     person_id, root_id, top_id, folder_id = new_id(), new_id(), new_id(), new_id()
     seed_person(db_path(client), person_id, "Reya Solberg")
@@ -764,9 +657,6 @@ def test_a_yes_on_a_folder_says_what_else_it_wrote_under_its_line(
 
 
 def test_a_thing_gone_since_is_said_so_except_by_the_act_that_ended_it(client: TestClient) -> None:
-    """A cover chosen for a Photo Set deleted since must not say "... as the cover of the Photo
-    Set Cassia Lynn" as if it were there, beside worded lines saying "(since deleted)" about the
-    same set. One rule for both; the delete itself names it bare."""
     seed_event(
         client,
         verb="edited",
@@ -791,13 +681,7 @@ def test_a_thing_gone_since_is_said_so_except_by_the_act_that_ended_it(client: T
     assert "(since" not in deleted
 
 
-# --- paging and filtering -----------------------------------------------------------------------
-
-
 def test_the_record_is_paged_and_says_how_much_there_is(client: TestClient) -> None:
-    """Three presses, spaced wider than the fold's gap so none of them folds into another, and
-    filtered to their verb: the boot's own run lines land on the first page, where `ledger` can
-    take them out, but they would still be counted in the total of a later one."""
     for each in range(3):
         seed_event(
             client, at=1_760_000_000 + each * 120, subjects=(("asset", f"a{each}", "one.mp4"),)
@@ -834,8 +718,6 @@ def test_it_narrows_to_one_kind_of_thing(client: TestClient) -> None:
 
 
 def test_it_narrows_to_the_decisions_a_queue_can_take_back(client: TestClient) -> None:
-    """Organize's answers and Sift's own filings, each with its receipt, and nothing written
-    straight to the record: the whole of what was decided, as one narrowing of the one feed."""
     seed_event(client, queue="ledger", subjects=(("asset", "a1", "one.mp4"),))
     seed_event(
         client,
@@ -858,15 +740,12 @@ def test_it_narrows_to_the_decisions_a_queue_can_take_back(client: TestClient) -
     assert body["total"] == 2
     assert {one["subjects"][0]["id"] for one in body["items"]} == {"a2", "a3"}
     assert all(one["receipt"] is not None for one in body["items"])
-    # Unnarrowed, the act with no receipt is there too: the narrowing is what took it out.
     assert ledger(client)["total"] == 3
 
 
 def test_a_word_neither_vocabulary_knows_matches_nothing_rather_than_being_refused(
     client: TestClient,
 ) -> None:
-    """The two lists live in the kernel, and a copy of them here would be a second opinion about
-    what a verb is. An unknown word is an empty answer, which is what it honestly means."""
     seed_event(client, subjects=(("asset", "a1", "one.mp4"),))
     sign_in(client, "admin")
 
@@ -877,11 +756,8 @@ def test_a_word_neither_vocabulary_knows_matches_nothing_rather_than_being_refus
 
 
 def test_the_total_counts_the_same_set_the_page_is_cut_from(client: TestClient) -> None:
-    """A total counting a different set is worse than none: it is a Show more offered when there is
-    nothing more, or withheld when there is."""
     for each in range(3):
         seed_event(
-            # Two minutes apart: within a minute the feed folds them into ONE line.
             client,
             verb="added",
             at=1_760_000_000 + each * 120,
@@ -897,8 +773,6 @@ def test_the_total_counts_the_same_set_the_page_is_cut_from(client: TestClient) 
 
 
 def test_a_stash_box_press_names_the_values_it_filled_in(client: TestClient) -> None:
-    """The feed says WHAT a box filled in, value by value, as the
-    person's own History does, read from the box's kept answer and the record now."""
     person = "01HX000000000000000PERSON7"
     box = "01HX0000000000000000BOX007"
     seed_person(db_path(client), person, "Wren Halloway")
@@ -939,9 +813,6 @@ def test_a_stash_box_press_names_the_values_it_filled_in(client: TestClient) -> 
 
 
 def test_a_press_that_links_and_fills_in_is_said_by_its_fill(client: TestClient) -> None:
-    """Linking and filling in at one press write a bare link and the fill in the same second. Read
-    as two acts the fold would say "filled in 1 person from FansDB", naming nothing filled; the
-    press is said by the act that recorded what it filled in."""
     person = "01HX000000000000000PERSON8"
     box = "01HX0000000000000000BOX008"
     seed_person(db_path(client), person, "Wren Halloway")
@@ -984,8 +855,6 @@ def test_a_press_that_links_and_fills_in_is_said_by_its_fill(client: TestClient)
 
 
 def test_a_press_of_two_acts_on_two_people_stays_one_folded_line(client: TestClient) -> None:
-    """Two acts in one press are one act only where they are about one thing: a box filling in two
-    people is two acts, and the line counts both rather than naming one of them."""
     box = "01HX0000000000000000BOX010"
     people = (
         ("01HX00000000000000PERSON10", "Wren Halloway"),
@@ -1034,9 +903,6 @@ def test_a_press_of_two_acts_on_two_people_stays_one_folded_line(client: TestCli
 def test_a_press_of_two_acts_on_one_thing_names_it(
     client: TestClient, payloads: tuple[str, str], line: str
 ) -> None:
-    """A press whose two acts both recorded what they filled (an answer applied twice over), or
-    neither did, must not fold to "filled in 1 person from FansDB" and name nothing. It is one
-    act, said by the newer."""
     person = "01HX000000000000000PERSON9"
     box = "01HX0000000000000000BOX009"
     seed_person(db_path(client), person, "Wren Halloway")
@@ -1077,7 +943,6 @@ def test_a_press_of_two_acts_on_one_thing_names_it(
 
 
 def test_a_filing_taken_off_on_a_stash_box_answer_names_the_box(client: TestClient) -> None:
-    """The removal names no box; the take-back it was part of does, so the line says which."""
     seed_event(
         client,
         verb="removed",
@@ -1110,9 +975,6 @@ def test_a_filing_taken_off_on_a_stash_box_answer_names_the_box(client: TestClie
     assert len(lines) == 1
     assert lines[0].startswith("Sift removed the Tag poolside")
     assert lines[0].endswith(" from FansDB's answer")
-
-
-# --- what a run failed at ---------------------------------------------------------------------
 
 
 def seed_named_file(client: TestClient, name: str) -> str:
@@ -1162,8 +1024,6 @@ def ran_line(client: TestClient) -> tuple[dict[str, Any], str]:
 
 
 def test_a_count_of_failures_opens_to_each_file_and_why(client: TestClient) -> None:
-    """ "8 files, 6 failed" had nothing to open. A file hidden from whoever asks is in neither the
-    list nor the count, and one deleted since is named with nowhere to go."""
     sign_in(client, "admin")
     beach, dune = (seed_named_file(client, one) for one in ("beach.mp4", "dune.mp4"))
     hidden = seed_named_file(client, "sealed.mp4")
@@ -1258,9 +1118,6 @@ def test_a_run_with_no_reason_on_record_says_so(client: TestClient) -> None:
     ]
 
 
-# --- the files a run finished -----------------------------------------------------------------
-
-
 def seed_run_over(
     client: TestClient,
     *,
@@ -1348,7 +1205,6 @@ def test_a_hidden_file_is_neither_listed_nor_counted_while_hidden_is_locked(
 
 
 def test_other_is_not_said_where_every_new_file_is_hidden(client: TestClient) -> None:
-    """ "1 other file" alone would say there is one the reader is not shown."""
     sign_in(client, "admin")
     beach, sealed = (seed_named_file(client, one) for one in ("beach.mp4", "sealed.mp4"))
     hide_for_caller(client, "asset", sealed)
@@ -1398,9 +1254,6 @@ def test_a_run_from_before_its_files_were_kept_reads_as_it_did(
     assert line["detail"] == []
 
 
-# --- the one file a line is about -------------------------------------------------------------
-
-
 def seed_run_over_one(client: TestClient, asset_id: str, name: str, **more: Any) -> None:
     seed_run(client, {"files": 1, "only": [asset_id, name], **more})
 
@@ -1441,7 +1294,6 @@ def test_a_run_over_a_hidden_file_neither_counts_nor_names_it(client: TestClient
 
 
 def test_a_run_over_a_file_deleted_since_is_counted(client: TestClient) -> None:
-    """Whether it was hidden went with it, so its name is not said."""
     sign_in(client, "admin")
     seed_run_over_one(client, NEVER_THERE, "gone.mp4")
 
@@ -1452,7 +1304,6 @@ def test_a_run_over_a_file_deleted_since_is_counted(client: TestClient) -> None:
 
 
 def seed_gone_failure(client: TestClient, hidden_for: list[str] | None) -> None:
-    """A run that failed on one file deleted since, kept with whose Hidden it was in."""
     kept: list[object] = [NEVER_THERE, "gone.mp4"]
     if hidden_for is not None:
         kept.append(hidden_for)
@@ -1505,7 +1356,6 @@ def test_a_deleted_file_that_was_hidden_is_named_once_hidden_is_unlocked(
 
 
 def seed_rename(client: TestClient, admin: str, files: dict[str, tuple[str, str]]) -> None:
-    """A batch rename's receipt: each file's id with its old name and its new one."""
     seed_event(
         client,
         queue="batch-rename",
@@ -1523,7 +1373,6 @@ def seed_rename(client: TestClient, admin: str, files: dict[str, tuple[str, str]
 
 def test_a_rename_of_one_file_says_both_names_and_links_it(client: TestClient) -> None:
     admin = sign_in(client, "admin")
-    # Titled since: the line still says the name the rename gave.
     beach = seed_named_file(client, "beach.mp4")
     write(db_path(client), [("UPDATE assets SET title = 'Dusk' WHERE id = ?", (beach,))])
     seed_rename(client, admin, {beach: ("IMG_1.mp4", "beach.mp4")})
@@ -1564,11 +1413,7 @@ def test_a_rename_of_a_hidden_file_is_on_no_line(client: TestClient) -> None:
     assert "sealed" not in said and "IMG_1" not in said
 
 
-# --- what a press wrote under its receipt -----------------------------------------------------
-
-
 def seed_photos(client: TestClient, folders: dict[str, int], at: Path) -> dict[str, list[str]]:
-    """One library of folders holding this many photos each; each folder's id, then its files'."""
     root_id, top_id = new_id(), new_id()
     seed_root(db_path(client), root_id, folder_id=top_id, path=at)
     held: dict[str, list[str]] = {}
@@ -1606,8 +1451,6 @@ def create_sets(client: TestClient, folder_ids: list[str]) -> dict[str, Any]:
 def test_a_receipts_line_opens_to_what_its_press_wrote_under_it(
     client: TestClient, tmp_path: Path
 ) -> None:
-    """Photo Sets created from two folders are one line, and its "Show each" lists both sets and
-    every photo put in them, each a way to itself; the photos are on no line of their own."""
     sign_in(client, "admin")
     held = seed_photos(client, {"harbour": 1, "quay": 2}, tmp_path / "library")
     made = create_sets(client, [files[0] for files in held.values()])
@@ -1631,8 +1474,6 @@ def test_a_receipts_line_opens_to_what_its_press_wrote_under_it(
 def test_a_receipt_over_more_files_than_a_page_lists_one_page_and_pages_the_rest(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The line carries how many files there are, and the page after the ones it lists holds the
-    rest of them, none twice."""
     monkeypatch.setattr("sift.slices.photo_sets.by_hand.IN_THE_PRESS", FEED_FOLD_SHOWN + 2)
     sign_in(client, "admin")
     ((folder_id, *photos),) = seed_photos(
@@ -1652,12 +1493,7 @@ def test_a_receipt_over_more_files_than_a_page_lists_one_page_and_pages_the_rest
     assert sorted([*listed, *(one["id"] for one in rest["items"])]) == sorted(photos)
 
 
-# --- the computer running Sift ----------------------------------------------------------------
-
-
 def test_the_computer_running_sift_is_named_at_home_and_never_outside(client: TestClient) -> None:
-    """It has no page to open and is never gone. A session used from the internet is not told what
-    the computer is called, by its name or by the id that holds it."""
     admin = sign_in(client, "admin")
     seed_event(
         client,

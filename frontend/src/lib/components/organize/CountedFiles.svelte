@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* The files a question over a page of duplicate groups counts, by name: the ones that go and the
-	 * ones that stay, folded until asked for. */
 	import { HistorySentence } from '$lib/components/common';
 
 	interface Named {
@@ -11,7 +9,6 @@
 	interface Props {
 		going: Named[];
 		kept: Named[];
-		/** A file was followed: it opens over this screen, so the question shuts. */
 		onfollowed: () => void;
 	}
 
@@ -20,8 +17,6 @@
 	const links = (files: Named[]) =>
 		files.map(({ id, name }) => ({ kind: 'asset', id, name, href: `/asset/${id}`, gone: false }));
 
-	/* Neither is an `asset` group: `HistorySentence` keeps one set of steps for all of those, and
-	 * these two lists open separately. */
 	const lists = $derived([
 		{ kind: 'going', words: 'Files Sift deletes permanently', entries: links(going) },
 		{ kind: 'kept', words: 'Files Sift keeps', entries: links(kept) }

@@ -1,4 +1,3 @@
-/* An answer taken back: the question returns, and the page re-reads a record that was written. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

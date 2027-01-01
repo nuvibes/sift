@@ -1,4 +1,3 @@
-/* When tiles may be put into a wall, for whoever is looking at it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 

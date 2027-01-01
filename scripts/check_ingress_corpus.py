@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Run the ingress gate over the whole fixture corpus and report any disagreement.
-
-The unit tests run against whatever ffprobe resolves where they run. This puts the whole corpus
-through the gate with the one the installer ships, the build in vendor/bin, which Sift's own
-settings find in a checkout as they do in an installed copy. A decoder check verified against a
-decoder nobody runs proves nothing about the decoder everybody runs.
-
-The verdict comes from the filename: anything whose name begins with `accepted` must get in, and
-everything else must not. A prefix rather than `accepted.<extension>` because one extension can hold
-more than one format: a `.webp` is a still or an animation and they take different paths.
-
-    python scripts/check_ingress_corpus.py <corpus-directory>
-"""
 
 from __future__ import annotations
 
@@ -26,14 +13,12 @@ from sift.kernel.ingress import IngressRejected, Origin, verify_decodable, verif
 
 
 def stage(source: Path, work: Path) -> Path:
-    """A copy to work on. The gate moves what it rejects, and the corpus is the checkout's own."""
     scratch = work / source.name
     shutil.copy(source, scratch)
     return scratch
 
 
 async def verdict(source: Path, settings: Settings, work: Path) -> tuple[bool, str]:
-    """Whether the gate lets this file in, and what it said about it."""
     candidate = stage(source, work)
     try:
         result = verify_ingress(candidate, origin=Origin.DOWNLOAD, settings=settings)

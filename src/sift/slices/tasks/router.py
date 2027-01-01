@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tasks: every one of them with its When, and the one door for running one.
-
-Two routes, both admin-only. A task's When and quiet hours are ordinary settings and are written
-through the settings route: the row IS the setting's own row, so there is no second path to the
-stored value. What this adds is the read the Tasks screen and each owning pane draw from, and Run
-now | Run during quiet hours, which every other button that starts the same work is meant to point at.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +37,6 @@ def _service(request: Request) -> TasksService:
 
 
 def _pause(request: Request) -> Pause:
-    """What is paused now; nothing where no workers run."""
     pool = part_or_none(request, wiring.POOL)
     return Pause() if pool is None else pool.holding.pause
 
@@ -296,7 +288,6 @@ class RanAll(Wire):
 
 
 def _switched_off(state: TaskState) -> SwitchedOff | None:
-    """Where the switch that turned a task's feature off is, or None while it is on."""
     declared = get_registered(state.task.switch) if state.switched_off else None
     return None if declared is None else SwitchedOff(key=declared.key, section=declared.section)
 
@@ -346,7 +337,6 @@ async def read_tasks(
     A task declared unshown (the prunes, the update check) runs and is recorded like any other and
     is left out here, so no pane can draw a When for it.
     """
-    # Every setting the screen asks, read once for it.
     async with one_reading():
         return await _tasks(viewer, service, _pause(request))
 

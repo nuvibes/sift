@@ -1,13 +1,4 @@
 <script lang="ts">
-	/*
-	 * Every person, site and tag a stash-box has been agreed to know: the record tab beside the
-	 * pile of files a box recognised.
-	 *
-	 * A record, not a decision. Auto-enrich and Enrich write a link and fill what is blank, and
-	 * this lists what they have done. Paged like every long list in Sift, newest first, with the
-	 * pager in the frame's foot; a glyph on each row says which kind of thing it is, and the kind
-	 * can be filtered to. A link comes off from the record itself.
-	 */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { DataRow, DataRows, Empty, Problem, Select } from '$lib/components/common';
@@ -30,34 +21,22 @@
 
 	const PAGE = 50;
 
-	/** Where the pager goes: the frame's foot, drawn by the route. See `PagerProps`. */
 	let { onpaging }: { onpaging?: OnPaging } = $props();
 
 	let items = $state<Linked[]>([]);
 	let total = $state(0);
 
-	/*
-	 * Which page: the same paging every list in Organize has (`CardPaging`), with the link the page
-	 * starts at written into the address as `from` (and where it was, `near`), so the way back from
-	 * a person, a Site or a tag lands on this page again. See `DuplicatesPanel`.
-	 */
 	const paging = new CardPaging(PAGE);
 	const path = address.url.pathname;
 	let arriving = true;
 
-	/* Which kind is showing: in the address, as the tagger's state is, because it decides which
-	   list the row in `from` is a place in. Held in memory it would be lost on the way back. */
 	const KIND = 'kind';
 	const subject = $derived(kindIn(address.url));
 
 	function kindIn(url: ReadonlyURL): string {
 		const kind = url.searchParams.get(KIND) ?? '';
-		// Own keys only: `in` would take `toString` from an address for a kind.
 		return Object.hasOwn(KINDS, kind) ? kind : '';
 	}
-	/* Files carrying an answer somebody agreed to: the other half of what the boxes enriched.
-	   Said here because the Browse column counts FILES and this tab lists SUBJECTS, and the two
-	   numbers read as a disagreement until the screen says which is which. */
 	let files = $state(0);
 	let loading = $state(true);
 	let failed = $state(false);
@@ -71,7 +50,6 @@
 				kind,
 				() => items,
 				(query) => {
-					// Only when a request goes out: a landing asks nothing.
 					loading = true;
 					return api.get<components['schemas']['LinkedLedger']>('/stash-boxes/linked', {
 						query: { subject: kind, ...asked(query) }
@@ -79,12 +57,10 @@
 				},
 				(ledger) => ({ rows: ledger.items, total: ledger.total, offset: ledger.offset ?? 0 })
 			);
-			// Overtaken by a newer read, which finishes this one's work.
 			if (page === null) return;
 			items = page.rows;
 			total = page.total;
 			if (page.answer) files = page.answer.files;
-			// In the same synchronous turn as the rows. See `CardPaging.land`.
 			paging.land(page.offset);
 			const first = items[0];
 			rememberAnchor(address.url, path, first ? key(first) : null, page.offset);
@@ -95,8 +71,6 @@
 		}
 	}
 
-	/* A page turned, or the kind moved. The anchor in the address is honoured once, on arrival;
-	   another kind is another list, so it starts at its top with no anchor carried across. */
 	let kindAt: string | null = null;
 	$effect(() => {
 		void paging.offset;
@@ -108,16 +82,13 @@
 			paging.arrive(untrack(() => anchorIn(address.url)));
 		} else if (kind !== kindAt) {
 			kindAt = kind;
-			// A page other than the first is moved to the first, and that move is what reads it.
 			if (untrack(() => paging.restart())) return;
 		}
 		untrack(() => void load());
 	});
 
-	/* And again, at the same place, whenever the library's shape changes underneath. */
 	whenChanged(libraryChanges, () => void load());
 
-	/** Another kind: a new address, with no anchor. */
 	function showKind(kind: string): void {
 		void goto(kind ? `${path}?${KIND}=${encodeURIComponent(kind)}` : path, {
 			reset: false
@@ -129,7 +100,6 @@
 	});
 	onDestroy(() => onpaging?.(null));
 
-	/** The three kinds, with where each one's page is and the glyph its wall wears. */
 	const KINDS: Record<string, { wall: string; icon: IconName; word: string }> = {
 		person: { wall: 'people', icon: 'person', word: 'Person' },
 		site: { wall: 'sites', icon: 'public', word: 'Site' },
@@ -143,8 +113,6 @@
 		{ value: 'tag', label: 'Tags' }
 	];
 
-	/** Which rows have been opened out, by the same key the list is drawn on. One screen's
-	 *  arrangement while somebody reads it, not a preference. */
 	let opened = $state<Set<string>>(new Set());
 
 	function key(one: Linked): string {
@@ -158,15 +126,6 @@
 		else next.add(id);
 		opened = next;
 	}
-
-	/*
-	 * What the enrichment filled in is the SERVER'S line (`said`), drawn as History draws every
-	 * line: each field with the value it took, the aliases, usernames and tags by name, a username
-	 * or a tag as a way to its page, a long list folded at five. The browser builds no sentence
-	 * (`kernel/access/sentences.py`), so this tab and the record's own History say one thing. A link
-	 * made before Sift recorded what a box fills in says exactly that, and what the record agrees
-	 * with it on today.
-	 */
 </script>
 
 <section>
@@ -205,8 +164,6 @@
 						ontoggle={() => toggle(one)}
 						toggleLabel="what {one.box} wrote to {one.name}"
 					>
-						<!-- One line, centred on itself: the glyph has no text of its own, so on the
-						     text's baseline it would ride three pixels above the name beside it. -->
 						<span class="named">
 							<Tooltip label={kind.word}>
 								<span class="kind" role="img" aria-label={kind.word}>
@@ -219,13 +176,9 @@
 							{/if}
 						</span>
 						{#snippet trailing()}
-							<!-- When the box last answered is a record, so it says the day; the hover gives
-							     the whole moment. -->
 							<Tooltip label={exactly(one.fetched_at)}>
 								<span class="data">{one.box} &middot; {onRecord(one.fetched_at)}</span>
 							</Tooltip>
-							<!-- The caret is `DataRow`'s own, at the end of the row, where every list that
-							     folds draws it. -->
 						{/snippet}
 						{#snippet expansion()}
 							{#if opened.has(key(one))}
@@ -285,8 +238,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Under the row that opened it, indented to the width the row's own glyph takes, so what a
-	   box wrote reads as belonging to the link above rather than as a line of its own. */
 	.wrote {
 		margin: 0 0 var(--space-2) var(--space-5);
 		color: var(--sift-ink-2);

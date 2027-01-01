@@ -1,8 +1,3 @@
-/*
- * Signing in as somebody else throws away the last account's preferences: the desktop page never
- * reloads, so what matters is that asking again really asks the server again.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -23,7 +18,6 @@ vi.mock('$lib/settings-ui/settings', () => ({
 
 const asked = vi.mocked(fetchSettingValues);
 
-/** Named here too, so a new store has to be added twice. */
 const STORES = [
 	{ name: 'theme', store: theme },
 	{ name: 'the star scale', store: ratingScale },
@@ -32,17 +26,12 @@ const STORES = [
 ];
 
 beforeEach(() => {
-	/* Module singletons: a satisfied memo left by one test would make the next `load()` a no-op. */
 	forgetAccountScopedPreferences();
 	asked.mockClear();
 	asked.mockResolvedValue(new Map<string, unknown>());
 });
 
 describe('reading what belongs to an account', () => {
-	/*
-	 * Every store forgotten is also read on the way in, asserted per store so a missing one is
-	 * named.
-	 */
 	it.each(STORES)('asks the server for $name', async ({ store }) => {
 		loadAccountScopedPreferences();
 		await store.load();
@@ -69,7 +58,6 @@ describe('reading what belongs to an account', () => {
 	});
 
 	it('reads which system a measurement is read in, which no wall of people asks for', async () => {
-		/* The one store with nothing else loading it: nothing asks here but the module. */
 		asked.mockResolvedValue(new Map<string, unknown>([['appearance.units', 'imperial']]));
 
 		loadAccountScopedPreferences();
@@ -93,7 +81,6 @@ describe('forgetting what belongs to an account', () => {
 	});
 
 	it('leaves nothing of the last account on the screen while the next read is in flight', async () => {
-		// The gap before the new answer lands shows a fresh install, not the last person's choices.
 		asked.mockResolvedValue(
 			new Map<string, unknown>([
 				['appearance.theme_base', 'chrome'],
@@ -114,7 +101,6 @@ describe('forgetting what belongs to an account', () => {
 	});
 
 	it('does not let the last account read land after the change', async () => {
-		// A read in the air when the account changed must not land.
 		let answer: (values: Map<string, unknown>) => void = () => {};
 		asked.mockReturnValue(
 			new Promise<Map<string, unknown>>((resolve) => {

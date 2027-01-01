@@ -1,11 +1,4 @@
 <script lang="ts">
-	/*
-	 * On the DESIGN GALLERY with a stand-in list per state.
-	 *
-	 * The envelope: the signed-in User's own messages, its badge the unread count (none at nought).
-	 * A press opens the panel, and on a phone a sheet; the pointer resting on it names it. A phone
-	 * has no envelope: `row` is the same door as a line of More.
-	 */
 	import { Button, Popover, Pressable, Tooltip } from '$lib/components/common';
 	import { inbox as live, type InboxLike } from '$lib/messages/inbox.svelte';
 	import MessagesPanel from '$lib/messages/MessagesPanel.svelte';
@@ -14,10 +7,8 @@
 	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
-		/** Whose list: the live one, or a stand-in on the gallery. */
 		inbox?: InboxLike;
 		open?: boolean;
-		/** Drawn as a row of a list, with its name in words. */
 		row?: boolean;
 	}
 
@@ -88,7 +79,6 @@
 		display: inline-flex;
 	}
 
-	/* The count over the envelope's corner. It takes no press: the envelope under it does. */
 	.corner {
 		position: absolute;
 		inset-block-start: 0;
@@ -96,12 +86,10 @@
 		pointer-events: none;
 	}
 
-	/* A grid, so the press is as wide as the list it stands in. */
 	.place {
 		display: grid;
 	}
 
-	/* The line a list of places draws (`DestinationList`). */
 	.go {
 		display: flex;
 		align-items: center;

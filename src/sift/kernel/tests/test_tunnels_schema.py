@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tunnels' tables, as the kernel's: what a new library gets, and that one at this version is
-left alone.
-"""
 
 from __future__ import annotations
 
@@ -35,9 +32,6 @@ async def test_a_new_library_gets_the_tables_in_todays_shape(temp_db: Database) 
 async def test_a_library_already_at_this_version_is_left_exactly_as_it_is(
     temp_db: Database,
 ) -> None:
-    """Called directly, because the kernel would not call it at all in this case: a step told the
-    library is already at its version creates nothing, so a later version's shape is never
-    overwritten by this one's. A table missing on purpose stays missing."""
     await temp_db.initialize_schema()
     await temp_db.execute("DROP TABLE tunnel_routes")
 

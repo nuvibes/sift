@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A recording on the wire: what the browser sends on Stop, bounded, and what comes back."""
 
 from __future__ import annotations
 
@@ -9,11 +8,9 @@ from pydantic import Field
 
 from sift.kernel.wire import Wire
 
-#: Every figure a browser sends is a duration or a size inside a five-minute window.
 Ms = Annotated[float, Field(ge=0, le=3_600_000)]
 Count = Annotated[int, Field(ge=0, le=10_000_000)]
 
-#: What the browser may send; past these the recording is refused, never cut silently.
 MOST_REQUESTS = 3000
 MOST_LONG_TASKS = 1000
 MOST_VIDEOS = 8
@@ -87,7 +84,6 @@ class BrowserHalf(Wire):
 
 
 class RecordingStop(Wire):
-    #: None when this browser was not the one that pressed Start.
     browser: BrowserHalf | None = None
 
 
@@ -95,7 +91,6 @@ class RecordingStarted(Wire):
     id: str
     started_at: str
     most_seconds: float
-    #: Every route template the server declares, so the browser names a request by its template.
     routes: list[str]
 
 
@@ -103,7 +98,6 @@ class RecordingRunning(Wire):
     id: str
     started_at: str
     seconds_left: float
-    #: Closed after five minutes, waiting for the browser that pressed Start to send its half.
     ended_by_itself: bool
 
 
@@ -162,12 +156,9 @@ class RecordedSample(Wire):
     at_ms: float
     processor_sift: float | None = None
     processor_others: float | None = None
-    #: The system's side: the kernel, interrupts and the system's own services, in neither of the
-    #: two above. None in a recording made before Sift kept it.
     processor_system: float | None = None
     engine_others: float | None = None
     memory_free: float | None = None
-    #: What Sift's own processes hold of it. None in a recording made before Sift kept it.
     memory_sift: float | None = None
     workers: int | None = None
     stepping_back: bool = False

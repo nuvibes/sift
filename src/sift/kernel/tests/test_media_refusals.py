@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a tool's refusal means, and that a moment lost to a failed read raises where asked."""
 
 from __future__ import annotations
 

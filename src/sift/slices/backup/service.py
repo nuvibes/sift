@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking a snapshot of the database, keeping the last few, and putting one back.
-
-A backup is a zip of a manifest, the database and the two folders Sift cannot rebuild. The
-snapshot is `VACUUM INTO`, never a file copy: in WAL mode a copied file misses the newest writes.
-A restore keeps the old database aside and renames the new one over it, so one is always on disk.
-"""
 
 from __future__ import annotations
 
@@ -83,56 +77,39 @@ from sift.slices.backup.unpacking import (
 
 log = get_logger(__name__)
 
-#: The preferences kept in the settings hub; a few choices need no table of their own.
 EVERY_DAYS_KEY = "backup.every_days"
 AT_KEY = "backup.at"
-#: The floor: this many of the newest automatic backups are kept whatever their day.
 KEEP_KEY = "backup.keep"
-#: The retired age rule, answered by `DAILY_KEY` now.
 KEEP_DAYS_KEY = "backup.keep_days"
-#: How many days, weeks and months keep their newest automatic backup.
 DAILY_KEY = "backup.keep_daily"
 WEEKLY_KEY = "backup.keep_weekly"
 MONTHLY_KEY = "backup.keep_monthly"
 FOLDER_KEY = "backup.folder"
-#: Off by default: a Build makes them again, and they swell a backup a hundredfold.
 INCLUDE_DETECTED_KEY = "backup.include_detected_faces"
 
-#: The retired "How often", carried into `EVERY_DAYS_KEY` by the settings step.
 RETIRED_SCHEDULE_KEY = "backup.schedule"
 
-#: Said wherever a chosen folder is one Sift cannot write in.
 NOT_WRITABLE = (
     "Sift can't save files in that folder. It's read-only or belongs to another"
     " Windows user. Choose another folder."
 )
 
-#: The task's address on the Tasks screen, and the one its When is stored under.
 TASK_ID = "backup"
 
-#: A day, in seconds: what `EVERY_DAYS_KEY` is counted in.
 DAY_SECONDS = 24 * 3600
-#: A ceiling: a backup more than a year apart is a mistyped number.
 MAX_EVERY_DAYS = 365
-#: Three in the morning: the hour a machine left on is least likely to be in use.
 DEFAULT_AT = "03:00"
-#: A week of dailies, a month of weeklies and half a year of monthlies: fifteen backups at most on
-#: a daily schedule, about five times the database at the measured compression.
 DEFAULT_DAILY = 7
 DEFAULT_WEEKLY = 4
 DEFAULT_MONTHLY = 6
-#: Ten years of each, the ceiling the retired age rule had.
 MAX_KEEP_DAYS = 3650
 MAX_KEEP_WEEKS = 520
 MAX_KEEP_MONTHS = 120
 
-#: The backup format's own version (1 a bare database, 2 the archive), not the app's.
 FORMAT_VERSION = 2
 
-#: What tells a restore this is a Sift backup, and which version wrote it; dropped once adopted.
 MANIFEST_TABLE = "backup_manifest"
 
-# Written out rather than built: built query text is how somebody later builds it from a variable.
 _CREATE_MANIFEST = """
 CREATE TABLE backup_manifest (
   format_version INTEGER NOT NULL,
@@ -144,26 +121,20 @@ _INSERT_MANIFEST = (
     "INSERT INTO backup_manifest (format_version, app_version, created_at) VALUES (?, ?, ?)"
 )
 _READ_MANIFEST = "SELECT format_version, app_version, created_at FROM backup_manifest"
-#: Whether the user a saved backup's line names is still there: the ledger keys its user.
 _USER_THERE = "SELECT 1 FROM users WHERE id = ?"
 _DROP_MANIFEST = "DROP TABLE IF EXISTS backup_manifest"
 
-#: Whether the user who pressed Restore is a user of the library that came back.
 _A_USER_HERE = "SELECT 1 FROM users WHERE id = ?"
 
 
-#: On every database from outside: its views and triggers may use only harmless functions.
 _DISTRUST_SCHEMA = "PRAGMA trusted_schema=OFF"
 
 
-#: The undo for the last restore, replaced by the next one.
 SUPERSEDED_SUFFIX = ".superseded"
 
-#: Beside the database, so the swap is a rename within one filesystem.
 INCOMING_SUFFIX = ".incoming"
 
 
-#: The four kinds of that work, by the word `BackupService.exclusively` is handed.
 BACKING_UP = "backup"
 RESTORING = "restore"
 DUPLICATING = "duplicate"
@@ -171,7 +142,6 @@ SWITCHING = "switch"
 DELETING = "delete"
 PRUNING = "prune"
 
-#: One sentence each, naming the work running and what to do.
 BUSY = {
     BACKING_UP: "Sift is saving a backup. Try again when it's done.",
     RESTORING: "Sift is restoring a backup. Try again when it's done.",
@@ -184,27 +154,21 @@ BUSY = {
 
 @dataclass(frozen=True, slots=True)
 class BackupPlan:
-    """What a backup now would do: the file it would write, then the older ones it would delete."""
-
     file: Path
     drop: tuple[Path, ...]
 
 
 class Workers(Protocol):
-    """The worker pool, as much as a restore needs to stop and start it."""
-
     async def start(self) -> None: ...
 
     async def stop(self) -> None: ...
 
 
 def _size_of(path: Path) -> int:
-    """The size of a file, off the event loop."""
     return os.stat(system_path(path)).st_size
 
 
 def _size_or_none(path: Path) -> int:
-    """A file's size, or nought for one already gone. Blocking."""
     try:
         return os.stat(system_path(path)).st_size
     except OSError:
@@ -212,7 +176,6 @@ def _size_or_none(path: Path) -> int:
 
 
 def _swap_folder(live: Path, incoming: Path) -> None:
-    """Put `incoming` where `live` is, renaming what was there aside as the undo."""
     superseded = live.with_name(live.name + SUPERSEDED_SUFFIX)
     if os.path.exists(system_path(superseded)):
         shutil.rmtree(system_path(superseded), ignore_errors=True)
@@ -223,23 +186,19 @@ def _swap_folder(live: Path, incoming: Path) -> None:
 
 
 def _let_go(file: Path) -> None:
-    """Remove a file of Sift's own, where it is still there. Blocking."""
     with suppress(FileNotFoundError):
         os.unlink(system_path(file))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def _listing(folder: Path) -> list[Path]:
-    """What is in a folder, as a list, off the event loop."""
     return [one for one, _entry in listed(folder)]
 
 
 def _resolved(chosen: str) -> Path:
-    """A typed folder as an absolute path (a `~` expanded); a disk read, so off the loop."""
     return real_path(Path(chosen).expanduser())
 
 
 def carried_in(data_dir: Path, cache_dir: Path) -> tuple[Carried, ...]:
-    """The folders a backup carries, laid out in one library's two directories."""
     return (
         Carried(
             "faces/references", "Faces Sift learned from", data_dir / "faces" / "references", True
@@ -250,7 +209,6 @@ def carried_in(data_dir: Path, cache_dir: Path) -> tuple[Carried, ...]:
 
 
 def drop_manifest(database: Path) -> None:
-    """Take the backup's own stamp out of a database that is becoming a library. Blocking."""
     connection = sqlite3.connect(system_path(database))
     try:
         connection.execute(_DISTRUST_SCHEMA)
@@ -261,8 +219,6 @@ def drop_manifest(database: Path) -> None:
 
 
 class BackupService:
-    """Snapshots, rotation and restore; it holds the database, which a restore reopens."""
-
     def __init__(
         self,
         database: Database,
@@ -276,48 +232,36 @@ class BackupService:
         on_restored: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._db = database
-        # Told once a restored library is open, so what is read from settings at a start is
-        # read again from the settings that came back.
         self._on_restored = on_restored
         self._settings = settings
         self._read = read_setting
         self._write = write_settings
         self._workers = workers
         self._clock = clock
-        # The granted folders and the libraries decide where a backup folder may be.
         self._library = library if library is not None else LibraryStore(database, settings)
-        # One piece of whole-library work at a time; one event loop, so no interleaving.
         self._exclusive = asyncio.Lock()
         self._working: str | None = None
-        # A press's check and its queueing, one press at a time, so two presses make one backup.
         self.pressing = asyncio.Lock()
-        # Read once: the data folder cannot change under a running process.
         self._mark: str | None = None
-        # The carried folders' sizes, walked off every request.
         self.sizes = CarriedSizes(self.carried, database, clock)
 
     async def library_mark(self) -> str:
-        """The mark this library's backups are named with. See `mark_of_library`."""
         if self._mark is None:
             self._mark = await asyncio.to_thread(mark_of_library, self._settings.data_dir)
         return self._mark
 
     @property
     def working(self) -> str | None:
-        """The whole-library work running now, by its word (`BACKING_UP` and the rest), or None."""
         return self._working
 
     def refusal_while_busy(self) -> str | None:
-        """The sentence a request would be refused with right now, or None when nothing runs."""
         return None if self._working is None else BUSY[self._working]
 
     @asynccontextmanager
     async def exclusively(self, what: str) -> AsyncIterator[None]:
-        """Run one piece of whole-library work, refused with `Busy` while another runs."""
         if self._exclusive.locked():
             raise Busy(BUSY.get(self._working or "", BUSY[BACKING_UP]))
         async with self._exclusive:
-            # Its start and end are a settings change, so every admin's open Backup pane re-reads.
             self._working = what
             announce_now(EVERY_ADMIN, About.SETTINGS)
             try:
@@ -327,27 +271,19 @@ class BackupService:
                 announce_now(EVERY_ADMIN, About.SETTINGS)
 
     def now(self) -> float:
-        """The clock this feature runs on. Taken from here so a test can move time."""
         return self._clock()
 
     async def setting(self, key: str) -> Any:
-        """One of this feature's preferences, read fresh. The screen shows what the job will use."""
         return await self._read(key)
 
-    # --- what rides along ---------------------------------------------------------------------
-
     def carried(self) -> tuple[Carried, ...]:
-        """The folders a backup can carry; the detected faces only when asked."""
         return carried_in(self._settings.data_dir, self._settings.cache_dir)
 
     async def _going_in(self) -> list[Carried]:
-        """The folders the next export takes: every one that always goes, and the rest as set."""
         detected = bool(await self._read(INCLUDE_DETECTED_KEY))
         return [one for one in self.carried() if one.always or detected]
 
     async def contents(self) -> list[dict[str, Any]]:
-        """What the next backup would hold beside the database, with the sizes known now; a folder
-        not walked yet has none. Never walks: it starts the walk when a figure is missing or old."""
         going = {one.name for one in await self._going_in()}
         self.sizes.ask()
         listed: list[dict[str, Any]] = []
@@ -364,8 +300,6 @@ class BackupService:
             )
         return listed
 
-    # --- taking one --------------------------------------------------------------------------
-
     async def export_to(
         self,
         destination: Path,
@@ -373,8 +307,6 @@ class BackupService:
         report: Callable[[float], Awaitable[None]] | None = None,
         stopped: Callable[[], bool] | None = None,
     ) -> None:
-        """Write one archive to `destination`, which must not exist. `report` hears the share of
-        bytes packed; `stopped` asked true ends it with `PackingStopped` and nothing left behind."""
         snapshot = destination.with_name(destination.name + ".snapshot")
         await self.snapshot_into(snapshot)
         try:
@@ -401,9 +333,6 @@ class BackupService:
         )
 
     async def snapshot_into(self, target: Path) -> None:
-        """A consistent copy of the live database at `target`, by `VACUUM INTO` beside the writer
-        (`vacuum_into`), checked whole before anything keeps it: a backup is what a damaged
-        library is restored from."""
         await asyncio.to_thread(vacuum_into, self._db.path, target)
         problems = await asyncio.to_thread(QuickCheck(target).run)
         if problems:
@@ -415,7 +344,6 @@ class BackupService:
             )
 
     async def _stamp(self, path: Path) -> None:
-        """Record what wrote this file inside it, where it cannot be separated from it."""
         async with aiosqlite.connect(system_path(path)) as connection:
             await connection.execute(_CREATE_MANIFEST)
             await connection.execute(
@@ -423,19 +351,14 @@ class BackupService:
             )
             await connection.commit()
 
-    # --- the scheduled one -------------------------------------------------------------------
-
     async def destination(self) -> Path:
-        """The backup folder, proven writable and made if missing; a chosen one must be granted."""
         return await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""), ensuring=True)
 
     async def in_a_library_folder(self, folder: Path) -> bool:
-        """Whether a resolved folder is, or is inside, a folder Sift reads media from."""
         libraries = [Path(root.abs_path) for root in await self._library.roots()]
         return any(folder == library or library in folder.parents for library in libraries)
 
     async def resolve_folder(self, chosen: str, *, ensuring: bool = False) -> Path:
-        """The folder a setting names, proven usable and outside every library."""
         chosen = chosen.strip()
         if not chosen:
             folder = self._settings.data_dir / "backups"
@@ -459,15 +382,10 @@ class BackupService:
         return folder
 
     async def folders_in_use(self) -> list[Path]:
-        """The chosen backup folder, for its grant; none when backups stay beside the data."""
         chosen = str(await self._read(FOLDER_KEY) or "").strip()
         return [await asyncio.to_thread(_resolved, chosen)] if chosen else []
 
     async def plan(self, *, ensuring: bool = False, pressed: bool = False) -> BackupPlan:
-        """The file a backup now would write and the older ones it would delete; raises if refused.
-
-        A pressed run is saved by hand: no rule deletes it, and it deletes nothing.
-        """
         if ensuring:
             folder = await self.destination()
         else:
@@ -486,7 +404,6 @@ class BackupService:
         report: Callable[[float], Awaitable[None]] | None = None,
         stopped: Callable[[], bool] | None = None,
     ) -> Path:
-        """Take a backup and then rotate, never before; a pressed run rotates nothing."""
         async with self.exclusively(BACKING_UP):
             planned = await self.plan(ensuring=True, pressed=pressed)
             await self.export_to(planned.file, report=report, stopped=stopped)
@@ -496,12 +413,10 @@ class BackupService:
         return planned.file
 
     async def record_saved(self, saved: Path, user_id: str) -> None:
-        """Say on History that this user saved this backup, and where."""
         taken = moment_in_name(saved.name) or self._clock()
         async with self._db.write() as connection:
             if not await connection.execute_fetchall(_USER_THERE, (user_id,)):
                 return
-            # The History feed on every admin's open tab re-reads on the library bell.
             announce(EVERY_ADMIN, About.LIBRARY)
             await record_event(
                 connection,
@@ -511,10 +426,7 @@ class BackupService:
                 payload=json.dumps({"folder": str(saved.parent)}),
             )
 
-    # --- which are kept ----------------------------------------------------------------------
-
     async def tiers(self) -> Tiers:
-        """The saved figures: days, weeks and months kept, and the floor of newest."""
         return Tiers(
             daily=int(await self._read(DAILY_KEY)),
             weekly=int(await self._read(WEEKLY_KEY)),
@@ -523,20 +435,16 @@ class BackupService:
         )
 
     async def keeping(self, tiers: Tiers) -> Keeping:
-        """What these figures keep and delete in the backup folder now; nothing at all while the
-        folder cannot be reached or read whole."""
         folder = await self.folder_now()
         if folder is None:
             return Keeping(folder="", readable=False, kept=(), going=())
         return await self._keeping_in(folder, tiers)
 
     async def _keeping_in(self, folder: Path, tiers: Tiers, *, adding: str = "") -> Keeping:
-        """The one answer behind the preview, the press and the schedule's own rotation."""
         library = await self.library_mark()
         try:
             listed = await asyncio.to_thread(dated_in, folder, library)
         except OSError as unread:
-            # Half a listing would make the rule delete what it cannot see the newer copies of.
             log.warning("backup.rotation_skipped", reason=type(unread).__name__)
             return Keeping(folder=str(folder), readable=False, kept=(), going=())
         if adding:
@@ -544,8 +452,6 @@ class BackupService:
         return keeping_of(str(folder), listed, tiers)
 
     async def prune(self, by: Viewer, tiers: Tiers, shown: Sequence[str]) -> Keeping:
-        """Save these figures and delete what they let go now, only if that is what the screen
-        showed; refused while a backup, a restore or other whole-library work runs."""
         async with self.exclusively(PRUNING):
             keeping = await self.keeping(tiers)
             if not keeping.readable:
@@ -571,14 +477,12 @@ class BackupService:
         return await self.keeping(tiers)
 
     async def _drop(self, stale: Sequence[Path], *, by: Actor) -> None:
-        """Delete these backups, each on History once it is gone, and log the count and bytes."""
         freed = 0
         for entry in stale:
             taken = await asyncio.to_thread(_taken_at, entry)
             freed += await asyncio.to_thread(_size_or_none, entry)
             await asyncio.to_thread(_let_go, entry)
             async with self._db.write() as connection:
-                # The History feed on every admin's open tab re-reads on the library bell.
                 announce(EVERY_ADMIN, About.LIBRARY)
                 await record_event(
                     connection,
@@ -592,15 +496,12 @@ class BackupService:
             log.info("backup.rotated", removed=len(stale), bytes=freed)
 
     async def _drop_set_asides(self, folder: Path) -> None:
-        """A repair's set-aside database, removed once two backups taken after it are kept here."""
-        # Here, not at the top: the repair is loaded only when something asks about one.
         from sift.kernel.db_repair import outlived_set_asides
 
         library = await self.library_mark()
         try:
             listed = await asyncio.to_thread(_listing, folder)
         except OSError as unread:
-            # The backup is saved; a set-aside kept one run longer costs only its space.
             log.warning("backup.set_asides_kept", reason=type(unread).__name__)
             return
         taken = [
@@ -615,24 +516,19 @@ class BackupService:
             await asyncio.to_thread(shutil.rmtree, system_path(aside), True)
             log.info("backup.set_aside_removed", name=aside.name)
 
-    # --- the backups no library's rule takes ---------------------------------------------------
-
     async def folder_now(self) -> Path | None:
-        """The backup folder as set, or None while it cannot be reached."""
         try:
             return await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
         except DestinationRefused:
             return None
 
     async def unmarked(self) -> list[UnmarkedBackup]:
-        """The backups in the backup folder no rule deletes, newest first."""
         folder = await self.folder_now()
         if folder is None:
             return []
         return await asyncio.to_thread(_unmarked_in, folder, await self.library_mark())
 
     async def recycles(self) -> bool:
-        """Whether a backup deleted from the backup folder goes to a Recycle Bin."""
         try:
             folder = await self.resolve_folder(str(await self._read(FOLDER_KEY) or ""))
         except DestinationRefused:
@@ -640,7 +536,6 @@ class BackupService:
         return await asyncio.to_thread(recycle.has_recycle_bin, folder)
 
     async def left_alone_file(self, name: str) -> Path:
-        """The file of one backup the list shows, by its name only."""
         listed = {one.name for one in await self.unmarked()}
         if name not in listed:
             raise NotThere("That backup isn't in the backup folder anymore.")
@@ -648,7 +543,6 @@ class BackupService:
         return folder / name
 
     async def delete_unmarked(self, name: str, by: Viewer) -> bool:
-        """Delete one listed backup by name, to a Recycle Bin where there is one; True if so."""
         listed = {one.name: one for one in await self.unmarked()}
         chosen = listed.get(name)
         if chosen is None:
@@ -680,7 +574,6 @@ class BackupService:
         return binned
 
     async def folder_refusal(self, chosen: Any) -> str | None:
-        """Why `backup.folder` may not be this, or None: the same check as `resolve_folder`."""
         try:
             await self.resolve_folder(str(chosen or ""))
         except DestinationRefused as refused:
@@ -688,7 +581,6 @@ class BackupService:
         return None
 
     async def starts_on_its_own(self) -> bool:
-        """Whether the backup's When lets it start without a press. The When alone decides it."""
         return str(await self._read(when_key(TASK_ID))) != WHEN_PRESS
 
     async def set_schedule(
@@ -700,8 +592,6 @@ class BackupService:
         every_days: int | None = None,
         at: str | None = None,
     ) -> None:
-        """Save the preferences, the folder proved first; values only when given. `figures` are
-        the kept counts by their keys."""
         if await self.starts_on_its_own():
             await self.resolve_folder(folder)
         values: dict[str, Any] = {FOLDER_KEY: folder, **(figures or {})}
@@ -710,13 +600,9 @@ class BackupService:
         if at is not None:
             values[AT_KEY] = at
         await self._write(actor, values)
-        # The folder just left may have been its grant's last use.
         await self._library.release_unused_grants()
 
-    # --- files this feature holds for the length of one request ------------------------------
-
     async def staged(self) -> Path:
-        """A path in Sift's own directory for a file that lives only while a request runs."""
         staging = self._settings.data_dir / "backup-staging"
         await asyncio.to_thread(os.makedirs, system_path(staging), exist_ok=True)
         return staging / f"{new_id()}{FILENAME_SUFFIX}"
@@ -725,13 +611,9 @@ class BackupService:
         await asyncio.to_thread(shutil.rmtree, system_path(path), True)
 
     async def discard(self, path: Path) -> None:
-        """Drop a staged file this module made, once its request is done."""
         await asyncio.to_thread(_let_go, path)
 
-    # --- putting one back --------------------------------------------------------------------
-
     async def inspect(self, source: Path) -> dict[str, Any]:
-        """What a candidate file says about itself; refused before anything moves."""
         if not await asyncio.to_thread(is_backup_archive, source):
             described = await self._inspect_database(source)
             described["carried"] = []
@@ -787,7 +669,6 @@ class BackupService:
 
     @staticmethod
     def _refuse_if_newer(versions: dict[str, int]) -> None:
-        """Refuse a backup written by a newer Sift: tables moved on, or a feature unknown here."""
         components = registered_components()
         for name, on_file in sorted(versions.items()):
             known = components.get(name)
@@ -798,7 +679,6 @@ class BackupService:
                 )
 
     async def unpack_into(self, source: Path, data_dir: Path, cache_dir: Path) -> dict[str, Any]:
-        """Make a new library's database and folders from a backup, leaving the live one alone."""
         manifest = await self.inspect(source)
         database = data_dir / DATABASE_MEMBER
         if await asyncio.to_thread(os.path.exists, system_path(database)):
@@ -822,8 +702,6 @@ class BackupService:
         *,
         signed_in: Callable[[], Awaitable[None]] | None = None,
     ) -> dict[str, Any]:
-        """Adopt a backup as the live database, then bring its schema up to date. `signed_in`
-        settles who is signed in to the library that came back, before any work starts on it."""
         async with self.exclusively(RESTORING):
             return await self._restore(source, by, signed_in)
 
@@ -844,7 +722,6 @@ class BackupService:
         else:
             await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(incoming))
         await self._say_never_hidden_in(incoming, by)
-        # Assembled before anything stops, so every refusal comes while the application runs.
         folders: list[tuple[Path, Path]] = []
         for one in self.carried():
             if one.name not in manifest["carried"]:
@@ -865,9 +742,8 @@ class BackupService:
             await self._workers.stop()
         await self._db.close()
 
-        # Copied, not moved, so the database is never absent; the rename after is atomic.
         await asyncio.to_thread(shutil.copyfile, system_path(live), system_path(superseded))
-        # A stale write-ahead log would be replayed over the new file.
+        # quirk: SQLite replays a write-ahead log left beside a new file into that file
         for suffix in ("-wal", "-shm"):
             await asyncio.to_thread(_let_go, live.with_name(live.name + suffix))
         await asyncio.to_thread(os.replace, system_path(incoming), system_path(live))
@@ -889,8 +765,6 @@ class BackupService:
         return manifest
 
     async def _say_never_hidden_in(self, incoming: Path, by: Viewer | None) -> None:
-        """The answer this library was given, in the file before it is live: a stop at any moment
-        leaves no library without it."""
         said_at = await gone_from_hidden.said_never_hidden(self._db)
         if said_at is not None and by is not None:
             await asyncio.to_thread(gone_from_hidden.say_in_a_copy, incoming, said_at, by.id)
@@ -901,7 +775,6 @@ class BackupService:
         by: Viewer | None,
         signed_in: Callable[[], Awaitable[None]] | None,
     ) -> None:
-        """Who is signed in, the History line, and what is read from settings, before work starts."""
         if signed_in is not None:
             await signed_in()
         await self._record_restored(manifest, by)
@@ -909,10 +782,8 @@ class BackupService:
             await self._on_restored()
 
     async def _record_restored(self, manifest: dict[str, Any], by: Viewer | None) -> None:
-        """Say on the restored library's History that it came back, and from which day."""
         known = by is not None and await self._db.fetch_one(_A_USER_HERE, (by.id,)) is not None
         async with self._db.write() as connection:
-            # Every open screen redraws the library that came back.
             announce(EVERY_ADMIN, About.LIBRARY)
             await record_restored(
                 connection,
@@ -922,7 +793,6 @@ class BackupService:
 
 
 async def record_restored(connection: Connection, manifest: dict[str, Any], actor: Actor) -> None:
-    """The line a library says when it came back from a backup, on the caller's connection."""
     await record_event(
         connection,
         actor=actor,
@@ -938,5 +808,4 @@ async def record_restored(connection: Connection, manifest: dict[str, Any], acto
     )
 
 
-#: Snapshots of the database.
 SERVICE: Part[BackupService] = Part("backup")

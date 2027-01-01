@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stash-box picture is fetched through redirects; a redirect to this machine fetches nothing.
-
-The adapter is given the session it is wired with, and the servers are real, on loopback."""
 
 from __future__ import annotations
 
@@ -35,7 +32,6 @@ async def _answering(host: str, answer: bytes) -> tuple[asyncio.Server, int, lis
 async def test_a_box_that_redirects_its_picture_to_this_machine_gets_nothing(
     monkeypatch: pytest.MonkeyPatch, inner: str
 ) -> None:
-    # The stand-in for the box's public host is 127.0.0.2; every other loopback address is private.
     monkeypatch.setattr(
         net,
         "address_is_public",

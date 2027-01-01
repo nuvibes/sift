@@ -1,4 +1,3 @@
-/* The People page before anybody is added: one sentence, and one Add person. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Wall from './+page.svelte';

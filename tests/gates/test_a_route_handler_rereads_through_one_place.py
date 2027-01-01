@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A browser test's route handler reads the server's own answer through one function.
-
-`route.fetch()` shares kept-open connections with every other read of the run, and the server
-closes one that has gone unused. A read that picks one up as it closes fails with ECONNRESET, once
-in many runs and only under load. `reread` in frontend/e2e/routes.ts asks again for that error;
-a handler that calls `route.fetch` itself does not.
-"""
 
 from __future__ import annotations
 
@@ -20,12 +13,10 @@ REPO = Path(__file__).resolve().parents[2]
 E2E = REPO / "frontend" / "e2e"
 ONE_PLACE = E2E / "routes.ts"
 
-#: A call of `fetch` on anything: a route under any name.
 _FETCH = re.compile(r"\.fetch\(")
 
 
 def bare(folder: Path, one_place: Path) -> list[str]:
-    """Each line outside `one_place` that reads through `fetch` itself."""
     found = []
     for path in sorted(folder.rglob("*.ts")):
         if path == one_place:

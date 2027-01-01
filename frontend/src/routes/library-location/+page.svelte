@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* The second question, and the last one before there is a backend: where does Sift keep its
-	 * own two folders? */
 	import { onMount } from 'svelte';
 
 	import { BackButton, Button, DoorCard, Note, Problem } from '$lib/components/common';
@@ -10,16 +8,11 @@
 	const inTheApp = bridge.canSetUp();
 
 	let suggested = $state<{ path: string; existing: boolean } | null>(null);
-	/* Which press is being answered: the pressed button turns, and the page says what the press is
-	 * waiting on from the moment it is made. */
 	let pressed = $state<'keep' | 'pick' | 'back' | null>(null);
-	/* The step the shell says it has reached, once it says one: the folder being checked, then
-	 * Sift starting there. */
 	let step = $state<SetupStep | null>(null);
 	const busy = $derived(pressed !== null);
 	let problem = $state<string | null>(null);
 
-	/* What the page says while a press is being answered. */
 	const waiting = $derived(
 		pressed === null || pressed === 'back'
 			? null
@@ -46,7 +39,6 @@
 		pressed = 'back';
 		problem = null;
 		const settled = await bridge.setupBack();
-		/* Nothing is put back on `ok`: the shell is already drawing the question before this one. */
 		if (settled.ok) return;
 		problem = settled.refusal;
 		pressed = null;
@@ -58,8 +50,6 @@
 		step = null;
 		problem = null;
 		const settled = await bridge.chooseLibrary(pick);
-		/* Nothing is put back on `ok`: the shell is already starting the backend and loading the
-		 * library, and re-enabling the buttons would offer a second press on a window about to go. */
 		if (settled.ok) return;
 		problem = settled.refusal;
 		pressed = null;
@@ -75,13 +65,8 @@
 	<DoorCard heading="Sift data">
 		<Problem message={problem} />
 
-		<!--
-			The same quiet aside the mode cards put after a name, saying the same thing about this
-			folder: it is the one offered, and it is not the only one allowed.
-		-->
 		<p class="offered">{suggested?.existing ? '(Your existing library)' : '(Default)'}</p>
 
-		<!-- The path itself, in the machine face the rest of the app uses for a path. -->
 		<p class="where data">{suggested?.path ?? 'Checking for a library you already have\u2026'}</p>
 
 		{#if suggested?.existing}
@@ -98,7 +83,6 @@
 
 		<Note>This doesn't move or change your photos and videos.</Note>
 
-		<!-- The pressed button keeps its words and turns (`busy`); the others only stop answering. -->
 		<Button
 			tone="primary"
 			busy={pressed === 'keep'}
@@ -116,12 +100,8 @@
 			Choose a different folder
 		</Button>
 		{#if waiting}
-			<!-- `status`, so a screen reader hears what is being waited on as well as seeing it. -->
 			<p class="explain" role="status">{waiting}</p>
 		{/if}
-		<!-- Back to the mode question, through `onback` rather than through history: the shell unsays
-		     the answer that led here and draws the screen that asks it again, where a history step
-		     would show a stale copy of a screen whose answer is still saved. -->
 		<BackButton label="How Sift runs" onback={() => void goBack()} />
 	</DoorCard>
 {:else}
@@ -137,7 +117,6 @@
 {/if}
 
 <style>
-	/* The path, on the recessed ground so it reads as a value rather than as more prose. */
 	.where {
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
@@ -147,8 +126,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The aside above the path, in the two tokens the mode cards' own "(most common)" is drawn
-	   from. */
 	.offered {
 		margin: 0;
 		font: var(--text-label);

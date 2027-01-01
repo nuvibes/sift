@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A collection's Files tab searched by the query language, in the collection's own order."""
 
 from __future__ import annotations
 
@@ -32,8 +31,6 @@ VALUES (?, ?, 'video', 1920, 1080, 4000, 10, ?, ?)
 
 
 def _index(client: TestClient) -> None:
-    """Write the word index and catch the counts up the way the app does, on a connection of this
-    helper's own."""
 
     async def run() -> None:
         database = Database(db_path(client), readers=1)
@@ -48,7 +45,6 @@ def _index(client: TestClient) -> None:
 
 
 def _long_collection(client: TestClient, library: Library, count: int) -> tuple[str, list[str]]:
-    """A collection of `count` files, each made a second after the one before."""
     collection_id = make_collection(client, "Long reel")
     names = [
         "lantern dusk" if n == 7 else "harbour lantern" if n == 230 else f"clip {n:03d}"
@@ -84,7 +80,6 @@ def _long_collection(client: TestClient, library: Library, count: int) -> tuple[
 def test_words_find_a_match_past_the_two_hundredth_in_the_order_asked(
     client: TestClient, library: Library
 ) -> None:
-    """The screen holds 200 rows; the words are answered over the whole collection, paged."""
     sign_in(client)
     collection_id, ids = _long_collection(client, library, 250)
     address = f"/api/collections/{collection_id}/items"
@@ -102,7 +97,6 @@ def test_words_find_a_match_past_the_two_hundredth_in_the_order_asked(
 
 
 def test_a_typed_field_narrows_as_a_pick_does(client: TestClient, library: Library) -> None:
-    """`tags:` typed in the box is the language's, read by the same parser as the picks beside it."""
     sign_in(client)
     collection_id = make_collection(client, "Best of")
     edit_items(client, collection_id, library.all_ids)
@@ -130,8 +124,6 @@ def test_a_typed_field_narrows_as_a_pick_does(client: TestClient, library: Libra
 def test_a_guest_searching_learns_nothing_of_a_file_not_shared(
     client: TestClient, library: Library
 ) -> None:
-    """Not by the total under words that match only what was not shared, and no row carries a
-    stored place to count by."""
     guest = sign_in(client, "guest")
     sign_in(client)
     collection_id = make_collection(client, "Mixtape")

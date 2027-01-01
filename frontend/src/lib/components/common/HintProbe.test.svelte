@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A harness for `Hint`: its child is a snippet, which a test file cannot write. */
 	import Hint from './Hint.svelte';
 
 	let { disabled = false }: { disabled?: boolean } = $props();

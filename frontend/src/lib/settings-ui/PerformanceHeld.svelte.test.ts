@@ -1,5 +1,3 @@
-/* A first folder held for the benchmark: Skip is offered while the run goes on, pressing it
- * cancels the run's job, and the wall goes once the run has stopped, so the import goes on. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

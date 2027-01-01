@@ -1,7 +1,3 @@
-/*
- * The drawer: shut is out of sight and out of reach, open slides in; over the page it stands on the
- * shield and a press outside or Escape closes it; beside the page it leaves the page live.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -68,7 +64,6 @@ describe('Drawer', () => {
 		flushSync();
 		expect(onclose).not.toHaveBeenCalled();
 
-		// What a press on the page lands on: the shield covers it.
 		document
 			.querySelector('.page-shield')!
 			.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -130,7 +125,6 @@ describe('Drawer', () => {
 	});
 });
 
-/* A finger drawn down (or up) the head: down and up again immediately, as a quick stroke is. */
 function stroke(target: Element, dy: number, pointerType = 'touch', dx = 0) {
 	const at = (type: string, x: number, y: number) =>
 		target.dispatchEvent(

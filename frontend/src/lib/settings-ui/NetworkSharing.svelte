@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* Whether this library answers the rest of the network, and what Windows has to allow for
-	 * it. */
 	import { onMount } from 'svelte';
 	import { Button, Empty, Modal, MoreAbout, Note, Panel, Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -15,7 +13,6 @@
 	import { momentary } from '$lib/tips/greyed';
 
 	interface Props {
-		/** Continue the group above (Reaching Sift) rather than stand under a heading of its own. */
 		continues?: boolean;
 	}
 
@@ -23,27 +20,21 @@
 
 	let shared = $state<Sharing | null>(null);
 	let sharingBusy = $state(false);
-	/* Which way it is going, kept for the sheet that says so. */
 	let sharingTo = $state(false);
 
-	/* The same rule the button below asks Windows to make, for somebody who would rather run it
-	 * themselves, or whose machine could not be asked. */
 	const firewallCommand = $derived(
 		'New-NetFirewallRule -DisplayName "Sift" -Direction Inbound ' +
 			`-LocalPort ${shared?.port ?? ''} -Protocol TCP -Action Allow -Profile Private -RemoteAddress LocalSubnet`
 	);
 
-	/* Whether Windows is letting anything through, and whether we are in the middle of asking. */
 	let firewall = $state<FirewallReport>({ state: 'unknown', networks: null, scope: null });
 
-	/* The rule is there and the network the machine is on is one it does not reach. */
 	const blockedByCategory = $derived(
 		firewall.state === 'open' &&
 			firewall.scope === 'private' &&
 			(firewall.networks?.includes('Public') ?? false)
 	);
 	let openingFirewall = $state(false);
-	/* Set when the button was pressed and the port is still shut. */
 	let firewallRefused = $state(false);
 
 	async function readFirewall() {
@@ -51,8 +42,6 @@
 		firewall = await bridge.firewall();
 	}
 
-	/* The prompt is Windows' own, so this can take as long as somebody takes to answer it, and
-	 * what comes back is the state afterwards rather than whether they said yes. */
 	async function openFirewall(scope: FirewallScope = 'private') {
 		openingFirewall = true;
 		try {
@@ -78,14 +67,11 @@
 		}
 	});
 
-	/* Flipping this STOPS AND STARTS Sift's server, so it takes a few seconds and it is awaited. */
 	async function setShared(on: boolean) {
 		sharingTo = on;
 		sharingBusy = true;
 		try {
 			shared = await bridge.setSharing(on);
-			/* Said as an outcome, not as a promise. The sheet above says what is happening; this
-			   says what happened, and it is the only part somebody reads after looking away. */
 			const live = shared?.live ?? on;
 			toasts.show(
 				live === on
@@ -111,7 +97,6 @@
 	}
 </script>
 
-<!-- WHAT IS HAPPENING, SAID THE INSTANT IT STARTS. -->
 <Modal
 	open={sharingBusy}
 	held
@@ -149,7 +134,6 @@
 			{/if}
 
 			{#if shared.enabled && shared.address}
-				<!-- COVERED UNTIL IT IS ASKED FOR, and Copy is what makes that reasonable. -->
 				<LabelledRow
 					label="Address"
 					help="Install Sift on the other device, choose Another device during setup, and enter this address."
@@ -169,12 +153,8 @@
 		</SettingGroup>
 
 		{#if sharingBusy}
-			<!-- The sheet above is what somebody is actually looking at. -->
 			<p class="note">Restarting Sift to change network sharing.</p>
 		{:else if shared.enabled !== shared.live}
-			<!--
-				THE GAP BETWEEN THE SETTING AND WHAT IS ACTUALLY LISTENING, said in BOTH directions.
-			-->
 			<p class="note" class:warn={!shared.enabled}>
 				{#if shared.enabled}
 					Sift couldn't turn on network sharing. Close Sift and open it again.
@@ -184,9 +164,7 @@
 				{/if}
 			</p>
 		{:else if shared.enabled}
-			<!-- THE SECOND THING THAT HAS TO BE TRUE, and it is not the switch above. -->
 			{#if blockedByCategory}
-				<!-- The rule is there and reads as open; the network is not one it reaches. -->
 				<p class="note">
 					Windows has your network set to <strong>public</strong>, so it keeps port {shared.port} closed.
 					If this is your own network, change it to private in Windows (Settings, Network &amp; internet,
@@ -252,15 +230,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The spinner and its sentence on one line, which is what makes the sentence the label for
-	   the spinner rather than a paragraph that happens to sit near one. */
-	/* Read in the warning colour, not the quiet one. */
 	.note.warn {
 		color: var(--sift-warn);
 	}
 
-	/* The last thing in the sharing block is a note, and a note has no bottom margin, so the
-	   next heading on the screen would sit directly on it with nothing between them. */
 	.sharing {
 		margin-block-end: var(--space-8);
 	}
@@ -269,8 +242,6 @@
 		margin-block-start: var(--space-2);
 	}
 
-	/* A command somebody copies. The data face, so it cannot be mistaken for prose, and it wraps
-	   rather than scrolls: a line you have to drag sideways to read is a line you mistype. */
 	.command {
 		margin: 0;
 		min-inline-size: 0;
@@ -280,8 +251,6 @@
 		word-break: break-word;
 	}
 
-	/* An address is a machine fact, so it takes the data face like every other one, and the row
-	   holds it beside the button that copies it rather than under it. */
 	.address {
 		margin-inline-end: var(--space-3);
 	}

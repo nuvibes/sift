@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The C++ runtime (Microsoft's) a release carries beside its interpreter."""
 
 from __future__ import annotations
 
@@ -13,10 +12,8 @@ from typing import Any
 
 from release_common import MANIFEST, ROOT, ReleaseFailed, _sha256
 
-#: Where scripts/fetch_vendor.py keeps the archives it has verified.
 CACHE = ROOT / "vendor" / "_cache"
 
-#: The Visual C++ runtime carried beside the interpreter, where Windows looks before System32.
 CPP_RUNTIME = (
     "concrt140.dll",
     "msvcp140.dll",
@@ -27,7 +24,6 @@ CPP_RUNTIME = (
 )
 
 
-#: Carried too where the source has them, at its version: a library may import any of them.
 CPP_COMPANIONS = (
     "msvcp140_atomic_wait.dll",
     "msvcp140_codecvt_ids.dll",
@@ -37,7 +33,6 @@ CPP_COMPANIONS = (
 
 
 def file_version(path: Path) -> str | None:
-    """A Windows file's version from its fixed version block, or None where it has none."""
     data = path.read_bytes()
     at = data.find(b"\xbd\x04\xef\xfe")
     if at < 0 or len(data) < at + 16:
@@ -51,7 +46,6 @@ def _parts(version: str) -> tuple[int, ...]:
 
 
 def whole_cpp_runtime(folder: Path) -> str | None:
-    """The one version all of CPP_RUNTIME, and every companion present, carries in `folder`."""
     versions = {
         file_version(folder / name) if (folder / name).is_file() else None for name in CPP_RUNTIME
     }
@@ -61,7 +55,6 @@ def whole_cpp_runtime(folder: Path) -> str | None:
 
 
 def cpp_runtime_pin(manifest: Path = MANIFEST) -> dict[str, Any]:
-    """The pinned runtime's entry, refused while its address or digest is not recorded."""
     entry = json.loads(manifest.read_text(encoding="utf-8")).get("cpp_runtime")
     if not isinstance(entry, dict):
         raise ReleaseFailed("scripts/vendor_manifest.json pins no C++ runtime (cpp_runtime).")
@@ -75,7 +68,6 @@ def cpp_runtime_pin(manifest: Path = MANIFEST) -> dict[str, Any]:
 
 
 def _members(bundle: zipfile.ZipFile, folder: str) -> dict[str, str]:
-    """Each runtime file's member in the one folder of the archive that `folder` matches."""
     wanted = {name.lower(): name for name in CPP_RUNTIME + CPP_COMPANIONS}
     found: dict[str, str] = {}
     parents: set[str] = set()
@@ -96,7 +88,6 @@ def _members(bundle: zipfile.ZipFile, folder: str) -> dict[str, str]:
 
 
 def carry_the_cpp_runtime(into: Path, manifest: Path = MANIFEST, cache: Path = CACHE) -> str:
-    """The pinned C++ runtime, from its verified archive, beside the interpreter."""
     pin = cpp_runtime_pin(manifest)
     archive = cache / str(pin["archive"])
     if not archive.is_file():
@@ -130,7 +121,6 @@ def carry_the_cpp_runtime(into: Path, manifest: Path = MANIFEST, cache: Path = C
 
 
 def linker_version(path: Path) -> tuple[int, int] | None:
-    """The toolset a Windows binary was linked with, from its PE optional header; None if not one."""
     with path.open("rb") as handle:
         head = handle.read(0x40)
         if len(head) < 0x40 or head[:2] != b"MZ":
@@ -141,18 +131,15 @@ def linker_version(path: Path) -> tuple[int, int] | None:
 
 
 def newest_linked(folder: Path) -> tuple[tuple[int, int], Path] | None:
-    """The newest toolset any bundled binary was linked with; an older linker cannot raise it."""
     return newest_of(folder.rglob("*"))
 
 
 def newest_of(paths: Iterable[Path]) -> tuple[tuple[int, int], Path] | None:
-    """The newest toolset any of these binaries was linked with."""
     linked = [(linker_version(one), one) for one in paths if one.suffix.lower() in (".pyd", ".dll")]
     found = [(version, one) for version, one in linked if version is not None]
     return max(found) if found else None
 
 
 def linked_newer_than(paths: Iterable[Path], runtime: str) -> tuple[tuple[int, int], Path] | None:
-    """The newest toolset any of these binaries was linked with, where it is newer than `runtime`."""
     newest = newest_of(paths)
     return newest if newest is not None and _parts(runtime)[:2] < newest[0] else None

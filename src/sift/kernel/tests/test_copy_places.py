@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every user is shown at each extra copy's place: one answer a folder, given to each copy."""
 
 from __future__ import annotations
 
@@ -55,7 +54,6 @@ async def test_each_copy_is_given_what_its_own_folder_says_to_every_user(
     said: dict[str, str] = {}
     for place, ids in held.items():
         for one in ids:
-            # Asked alone, a copy's place is the only one read: nothing of another reaches it.
             assert (await reads.sharing([one]))[one] == together[one]
         (said[place],) = {together[one] for one in ids}
 
@@ -63,7 +61,6 @@ async def test_each_copy_is_given_what_its_own_folder_says_to_every_user(
         return dict(one.split(":") for one in said[place].split(","))
 
     admin, guest = actors.admin.id, actors.guest.id
-    # Three figures a user: refused there, given it there, hidden there.
     assert of("top") == of("no folder") == {admin: "000", guest: "000"}
     assert of("mid") == {admin: "000", guest: "010"}
     assert of("leaf")[guest][0] == "1"

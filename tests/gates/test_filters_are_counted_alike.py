@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The filter panel counts a search's filters exactly as the server does.
-
-The panel stops at the last filter a search can hold, so a count of its own that differed would
-stop a person early, or let them past into a search the server refuses. `filter-limit.test.ts` runs
-the same cases through the client.
-"""
 
 from __future__ import annotations
 

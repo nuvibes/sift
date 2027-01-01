@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	/* The tile the last press landed on, for the phone viewer to grow out of, kept for a moment. */
 	let pressed: { tile: Element; at: number } | null = null;
 
 	const PRESS_OPENS_MS = 1000;
@@ -26,7 +25,6 @@
 	import { counted } from '$lib/entity/entity-counts';
 	import Copyable from '$lib/components/record/Copyable.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
-	/* An asset opened over the grid: the veil, the focus, Escape, and closing back in history. */
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { keystrokeIsUnanswered } from '$lib/shell/layers';
 	import { fromPlace } from '$lib/shell/motion.svelte';
@@ -70,22 +68,16 @@
 
 	let leftFrom: string | null = null;
 
-	/* FINISHED WITH: Escape, the veil, the last file deleted (`dismissingAsset`). */
 	function dismiss(): void {
-		/* Once per file: a double press on the veil would step back twice. */
 		if (leftFrom === id) return;
 		leftFrom = id;
 		dismissingAsset();
 		onclose();
 	}
 
-	/*
-	 * Asked of `asset-view`, which the corner player reads too; empty when not opened from a list.
-	 */
 	const forward = $derived(canStepForward(id));
 	const back = $derived(canStepBack(id));
 	const place = $derived(placeInList(id));
-	/* Answerable without a request, since it decides whether the player gets an advance handler. */
 	const playOn = $derived(runGoesOn(id, { pictures: dwell.pictures }));
 
 	async function nextInRun(): Promise<string> {
@@ -112,12 +104,8 @@
 		});
 	}
 
-	/* For the dialog's name. */
 	let named = $state<string | null>(null);
 
-	/*
-	 * A phone's viewer grows out of the pressed tile and back into it while that tile is on screen.
-	 */
 	const openedOn = untrack(() => id);
 	const tile = takePressedTile();
 
@@ -143,10 +131,8 @@
 				});
 	}
 
-	/* How far a finger has taken the whole viewer aside, the wall showing behind it. */
 	let pulled = $state(0);
 
-	/* A phone's step arrives from the side it came from (`stepArrival`). */
 	let stepping: { to: string; way: SwipeWay } | null = null;
 
 	function stepped(to: string | null, way: SwipeWay, carried = false): boolean {
@@ -170,10 +156,8 @@
 	}
 
 	onMount(() => {
-		// Wanted before the first clip in a run ends.
 		void dwell.load();
 		const returnTo = document.activeElement as HTMLElement | null;
-		// Only a tile reached by keyboard gets its focus ring back.
 		const openedByKeyboard = returnTo?.matches?.(':focus-visible') ?? false;
 		dialog?.focus();
 		return () => {
@@ -204,9 +188,6 @@
 		}
 	}
 
-	/**
-	 * The open file was deleted: forward, back, or out (`stepAwayFrom`, read before the row drops).
-	 */
 	async function gone(deleted: string) {
 		const to = await stepAwayFrom(deleted);
 		if (to === null) {
@@ -219,7 +200,6 @@
 
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
-			// A sheet over the viewer answers Escape itself (`keystrokeIsUnanswered`).
 			if (!keystrokeIsUnanswered(event)) return;
 			dismiss();
 			return;
@@ -230,7 +210,6 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<!-- The veil is a button, so clicking away closes and it is announced as dismissable. -->
 <Veil label={ACTS.close} layer="asset" onclose={dismiss} />
 
 <div
@@ -245,7 +224,6 @@
 	bind:this={dialog}
 	transition:comes
 >
-	<!-- NOT keyed on the id: replacing the element would end fullscreen on Next. -->
 	{#if phoneWidth.yes}
 		<div class="head">
 			<Tooltip label={ACTS.close}>
@@ -260,7 +238,6 @@
 		</div>
 	{/if}
 	<Scroller>
-		<!-- A gutter, since `Scroller`'s bar floats over the content. -->
 		<div class="body">
 			<AssetView
 				{id}
@@ -293,27 +270,18 @@
 	.sheet {
 		position: fixed;
 		z-index: var(--z-asset-sheet);
-		/*
-		 * Level with the line under the top bar, below the desktop title strip (`--window-chrome`).
-		 */
 		--sheet-top: calc(var(--window-chrome) + var(--space-2) + var(--topbar-height) + 1px);
 		inset: var(--sheet-top) 50% auto auto;
 		translate: 50% 0;
 		--sheet-width: min(1125px, 94vw);
 		width: var(--sheet-width);
 		max-height: calc(100dvh - var(--sheet-top) - var(--space-2));
-		/*
-		 * The stage is 16:9 of the width it gets, derived, or every video letterboxes; capped on a
-		 * short window.
-		 */
 		--sheet-gutter: var(--scroll-bar);
-		/* A whole pixel, so the rounded clip does not end inside one. */
 		--stage-height: round(
 			down,
 			min(75vh, calc((var(--sheet-width) - 2 * var(--space-4) - var(--sheet-gutter)) * 9 / 16)),
 			1px
 		);
-		/* One `1fr` row, so the region inside has a definite height. */
 		display: grid;
 		grid-template-rows: minmax(0, 1fr);
 		padding: var(--space-4);
@@ -323,12 +291,10 @@
 		box-shadow: var(--elev-3);
 	}
 
-	/* No ring on the sheet itself: any key would light one around the whole dialog. */
 	.sheet:focus-visible {
 		box-shadow: var(--elev-3);
 	}
 
-	/* A phone: the whole screen, inside the safe areas; the stage sized from the window. */
 	.sheet.fills {
 		inset: 0;
 		translate: none;
@@ -344,7 +310,6 @@
 		--stage-height: var(--phone-stage-height);
 	}
 
-	/* Let go of early, it eases back; under the finger it keeps up. */
 	.sheet.fills:not(.pulled) {
 		transition: translate var(--dur-fast) var(--ease);
 	}
@@ -364,7 +329,6 @@
 			visibility var(--dur-fast) var(--ease);
 	}
 
-	/* A tap on a picture leaves it alone on the screen, in the place it stood. */
 	.sheet.fills:has(:global(.stage[data-alone])) .head,
 	.sheet.fills:has(:global(.stage[data-alone])) :global(.acts.fills) {
 		opacity: 0;
@@ -384,14 +348,12 @@
 		padding-inline: var(--space-2);
 	}
 
-	/* Shrinks with the strip, so the name in it can cut with an ellipsis. */
 	.title {
 		display: flex;
 		flex: 1 1 0;
 		min-inline-size: 0;
 	}
 
-	/* Whole beside a name that gives way, its figures as wide as each other as the run is stepped. */
 	.place {
 		flex: none;
 		padding-inline-end: var(--space-2);
@@ -400,7 +362,6 @@
 		color: var(--sift-ink-2);
 	}
 
-	/* Its reach is its own height (`.head button`), since a cut name would clip a ring round it. */
 	.title :global(.filename) {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -409,8 +370,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* A phone on its side: the picture has the whole height, and the strip and the file's bar share
-	   one line over its top edge, which goes when a clip's controls go. Seven presses to the bar. */
 	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
 		.sheet.fills {
 			grid-template-rows: minmax(0, 1fr);
@@ -422,7 +381,6 @@
 			grid-area: 1 / 1;
 		}
 
-		/* After the picture in the paint order, before it in the reading order. */
 		.head {
 			z-index: 1;
 			align-self: start;
@@ -453,6 +411,4 @@
 			inset-block-start: calc(var(--topbar-height) + var(--space-2));
 		}
 	}
-
-	/* On the arc: i = r * (1 - 1/sqrt(2)), six pixels at r = 20. */
 </style>

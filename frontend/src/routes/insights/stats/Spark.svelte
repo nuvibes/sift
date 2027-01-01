@@ -1,17 +1,11 @@
 <script lang="ts">
-	/*
-	 * A figure's trend drawn small in its row: a bar per day, hour or month on one baseline, each
-	 * with its tooltip saying when and how much. One tab stop; the arrows walk the bars (`Pointing`).
-	 */
 	import { Pointing } from '$lib/components/charts/pointing.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	interface Props {
 		values: readonly number[];
-		/** What each bar is: "Mon", "12 AM", "Oct". */
 		labels: readonly string[];
 		format: (value: number) => string;
-		/** What the trend is of, to assistive technology. */
 		label: string;
 	}
 

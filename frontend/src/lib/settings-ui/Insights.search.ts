@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Insights pane's words, and what somebody can type to find it. */
 import type { Searchable } from './search';
 
-/** The recap switches, a period each, in the order the rows are drawn. */
 export const RECAP_KEYS = [
 	'insights.recap_day',
 	'insights.recap_week',

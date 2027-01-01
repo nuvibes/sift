@@ -1,5 +1,3 @@
-/* What the benchmark Sift runs by itself on the first library folder says, and the listener that
-   says it from the jobs bell in every admin window. */
 import { describe, expect, it, vi } from 'vitest';
 
 const opened = vi.hoisted(() => ({ calls: [] as unknown[][] }));
@@ -100,7 +98,6 @@ describe('the listener', () => {
 		expect(said.map((one) => one.message)).toEqual([RUNNING]);
 		await listener.look();
 		expect(said.map((one) => one.message)).toEqual([RUNNING, SET]);
-		// The end takes the place of the running toast.
 		expect(unsaid).toEqual([1]);
 	});
 

@@ -1,5 +1,3 @@
-/* The update chain, and above all the check that makes it safe to run anything at all. */
-
 import { generateKeyPairSync, sign as signWith } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
@@ -15,8 +13,6 @@ import {
 	trustedKeys
 } from './update';
 
-/* A minisign key, in the published form: two bytes naming the algorithm, eight of key id, then
- * the raw Ed25519 key. */
 function aKeyPair() {
 	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 	const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(12);
@@ -46,7 +42,6 @@ describe('signatureIsGood', () => {
 		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, pair), pair.published)).toBe(true);
 	});
 
-	/* The one that matters most: the file was changed after it was signed. */
 	it('refuses when a single byte of the content differs', () => {
 		const pair = aKeyPair();
 		const signature = signatureFile(CONTENT, pair);
@@ -85,8 +80,6 @@ describe('signatureIsGood', () => {
 		);
 	});
 
-	/* A PREHASHED minisign signature (algorithm "ED") signs a BLAKE2b digest of the file, not
-	 * the file. */
 	it('refuses a prehashed signature', () => {
 		const pair = aKeyPair();
 		const prehashed = signatureFile(CONTENT, pair, { algorithm: 'ED' });
@@ -103,8 +96,6 @@ describe('signatureIsGood', () => {
 		expect(signatureIsGood(CONTENT, wrongId, pair.published)).toBe(false);
 	});
 
-	/* Malformed input is ordinary, not exceptional: a truncated download, an HTML error page saved
-	 * as a .minisig, an empty file. None of them may throw out of here. */
 	it('refuses rubbish without throwing', () => {
 		const pair = aKeyPair();
 		for (const rubbish of ['', 'untrusted comment: only\n', 'a\nnot base64 !!!\n', 'a\nAAAA\n']) {
@@ -112,7 +103,6 @@ describe('signatureIsGood', () => {
 		}
 	});
 
-	/* A key with the right id and a damaged body is a refusal too, never a throw out of here. */
 	it('refuses when the key itself cannot be read', () => {
 		const pair = aKeyPair();
 		const damaged = Buffer.concat([Buffer.from('Ed'), pair.keyId, Buffer.alloc(3)]).toString(
@@ -122,15 +112,11 @@ describe('signatureIsGood', () => {
 		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, pair), damaged)).toBe(false);
 	});
 
-	/* The default is the shipped key. A refactor that made the parameter required, or defaulted it
-	 * to something else, would leave every call site passing nothing and verifying against nothing. */
 	it('defaults to the key compiled into the application', () => {
-		/* That the constant is a minisign public key, and not that it is a particular one. */
 		expect(PUBLIC_KEY_BASE64.startsWith('RW')).toBe(true);
 		expect(Buffer.from(PUBLIC_KEY_BASE64, 'base64')).toHaveLength(42);
 
 		const pair = aKeyPair();
-		// Signed by a key that is NOT Sift's, checked with the default: must be refused.
 		expect(signatureIsGood(CONTENT, signatureFile(CONTENT, pair))).toBe(false);
 	});
 });
@@ -183,8 +169,6 @@ describe('compareVersions', () => {
 });
 
 describe('the feed address', () => {
-	/* One address, the same on every installation, with nothing appended: the request the shell
-	   and the backend make says nothing about the machine making it. */
 	it('is fixed, https and carries nothing about this installation', () => {
 		const url = new URL(DEFAULT_FEED_URL);
 		expect(url.protocol).toBe('https:');
@@ -201,8 +185,6 @@ describe('the feed address', () => {
 		);
 	});
 });
-
-/* --- the whole chain ------------------------------------------------------------------------- */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -351,7 +333,6 @@ describe('applyUpdate', () => {
 		expect(openedPaths).toEqual([]);
 	});
 
-	/* THE ONE THAT MATTERS. A manifest signed by somebody else must never reach a launch. */
 	it('launches nothing when the signature is not this key', async () => {
 		queue(INSTALLER, aKeyPair());
 
@@ -363,8 +344,6 @@ describe('applyUpdate', () => {
 		expect(openedPaths).toEqual([]);
 	});
 
-	/* NO ROLLING BACK. Every old release carries a genuine signature, so a feed serving one is
-	   refused on its version: at or below the running one is nothing to install. */
 	it.each([
 		['the same version', '0.2.1', '0.2.1'],
 		['an older version', '0.2.0', '0.2.1']
@@ -398,7 +377,6 @@ describe('applyUpdate', () => {
 		});
 	});
 
-	/* A checkout has no version, and a release installed over one is not an update of anything. */
 	it('installs nothing where the running version is not known', async () => {
 		const pair = aKeyPair();
 		queue(INSTALLER, pair);
@@ -410,8 +388,6 @@ describe('applyUpdate', () => {
 		expect(openedPaths).toEqual([]);
 	});
 
-	/* The feed's tag is not signed. It has to say what the signed manifest says, or the version
-	   a person was shown is not the version that would install. */
 	it('launches nothing when the tag and the signed version disagree', async () => {
 		const pair = aKeyPair();
 		queue(INSTALLER, pair, { tag: 'v9.9.9' });
@@ -423,7 +399,6 @@ describe('applyUpdate', () => {
 		expect(openedPaths).toEqual([]);
 	});
 
-	/* A signature that is genuine over a manifest naming a DIFFERENT installer's hash. */
 	it('launches nothing, and keeps nothing, when the bytes do not match the hash', async () => {
 		const pair = aKeyPair();
 		queue(Buffer.from('something else entirely'), pair, {
@@ -436,12 +411,10 @@ describe('applyUpdate', () => {
 
 		expect(outcome).toEqual({ ok: false, reason: 'unverified' });
 		expect(openedPaths).toEqual([]);
-		// And it is gone, rather than sitting in a temp folder for somebody to double-click.
 		const staged = nodePath.join(temp, 'sift-update');
 		expect(fs.existsSync(staged) ? fs.readdirSync(staged) : []).toEqual([]);
 	});
 
-	/* The connection dropping half way through the installer: what arrived is not kept to be run. */
 	it('launches nothing, and keeps nothing, when the installer stops arriving', async () => {
 		const pair = aKeyPair();
 		const described = manifest(INSTALLER);
@@ -464,13 +437,11 @@ describe('applyUpdate', () => {
 
 		expect(outcome).toEqual({ ok: false, reason: 'unreachable' });
 		expect(openedPaths).toEqual([]);
-		/* Not only at the moment it gives up: an open still on its way must not put the file back. */
 		await new Promise((resolve) => setTimeout(resolve, 150));
 		const staged = nodePath.join(temp, 'sift-update');
 		expect(fs.existsSync(staged) ? fs.readdirSync(staged) : []).toEqual([]);
 	});
 
-	/* A build made without the signing key carries no manifest, and is never installed. */
 	it('says the release is incomplete when it carries no signed manifest', async () => {
 		const feed = releaseFeed();
 		feed.assets = feed.assets.filter((asset) => !asset.name.includes('manifest'));
@@ -526,9 +497,6 @@ describe('applyUpdate', () => {
 	});
 });
 
-/* --- what is refused, and the sentence a person reads for it ---------------------------------- */
-
-/* The words the Updates pane shows for each refusal, read from the client so the two cannot part. */
 const CLIENT_COPY = nodePath.join(
 	__dirname,
 	'..',
@@ -706,7 +674,6 @@ describe('an update that is not a newer, signed, whole release of Sift', () => {
 		}
 	);
 
-	/* The same feed with the genuine pieces is installed, so each refusal above is its own fault. */
 	it('installs the genuine release those cases were made from', async () => {
 		const sift = aKeyPair();
 		serve({

@@ -1,11 +1,8 @@
-/* Support for the tests, and only for the tests. */
-
 import { compile } from 'svelte/compiler';
 
 const compiled = new Map<string, string>();
 const added: HTMLStyleElement[] = [];
 
-/** Add the stylesheet `source` compiles to, as the last one in the document. */
 export function applyStyles(source: string, scope?: Element | null): void {
 	let css = compiled.get(source);
 	if (css === undefined) {
@@ -31,7 +28,6 @@ export function applyStyles(source: string, scope?: Element | null): void {
 	added.push(sheet);
 }
 
-/** Take every stylesheet `applyStyles` added out of the document again. */
 export function removeStyles(): void {
 	for (const sheet of added.splice(0)) sheet.remove();
 }

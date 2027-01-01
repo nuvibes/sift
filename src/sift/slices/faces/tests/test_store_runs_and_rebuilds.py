@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Where faces are kept, who may see one, and what deleting really deletes.
-
-The visibility test is the one that matters here. **A face crop is a fragment of the file it came
-from, so being shown one asks exactly the question being shown the file asks**, and it asks it of
-the same rule, rather than of a second copy of that rule which would drift and turn this surface
-into the way around the first one.
-"""
 
 from __future__ import annotations
 
@@ -13,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-# For its side effect: registering the table the ledger is written to, so a slice test's
-# database has it. Registration happens at import and the fixtures migrate at setup.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import (
@@ -44,8 +35,6 @@ async def test_the_floor_pass_is_owed_only_for_a_face_todays_floor_accepts(
     library: Root,
     settings: Settings,
 ) -> None:
-    """What a start asks before it queues the floor pass, read against the floor configured now:
-    a face refused under it is refused again, so that file is no reason to run."""
     floor = (await service.configuration()).bar.min_pixels
     assert floor < MIN_PIXELS, "the configured floor is under the one earlier scans took"
     target = Path(str(library.abs_path)) / "floor.mp4"
@@ -66,16 +55,12 @@ async def test_the_floor_pass_is_owed_only_for_a_face_todays_floor_accepts(
 async def test_a_library_without_the_record_has_no_run_standing_to_take_back(
     store: Store, temp_db: Database
 ) -> None:
-    """The record's tables belong to another part of Sift; where they are not, an Undo of a
-    naming finds nothing to take back rather than failing on a table that is not there."""
     await without_the_record(temp_db)
 
     assert await store.standing_recognitions("01HX00000000000000PERSON1", "") == []
 
 
 async def test_an_ask_about_no_files_answers_none(store: Store) -> None:
-    """An empty list names no file, so it is answered as none, not with a statement SQLite cannot
-    parse."""
     assert await store.scanned_at_of([]) == {}
     assert await store.box_questions("test-recognizer", most=5, asset_ids=[]) == []
 
@@ -83,8 +68,6 @@ async def test_an_ask_about_no_files_answers_none(store: Store) -> None:
 async def test_a_rebuild_that_leaves_a_groups_faces_in_no_group_drops_its_proposal(
     store: Store, temp_db: Database, clip: Ingested
 ) -> None:
-    """The arithmetic put none of the proposed group's faces in a group: there is no pile for the
-    question to follow, so it goes rather than land on a group it was never about."""
     faces = await record(store, clip.asset.id, 3, distinct=True)
     (old,) = await store.replace_piles([(person_vector(0), faces[:2])])
     person = await make_person(temp_db, "Esme Wrenfield")

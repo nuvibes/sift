@@ -1,4 +1,3 @@
-/* The top few of something: led by the first, numbered under it, each bar its share of the top. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

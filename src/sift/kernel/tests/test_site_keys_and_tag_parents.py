@@ -1,15 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two things an import files by: the Site a site key files under, and a tag's one parent.
-
-The keys live in the download feature's table, so a library that never had downloads files no
-key and remembers none. A parent an import gives a tag is refused where it would make a loop.
-"""
 
 from __future__ import annotations
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger a filing is recorded in)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Repository
 from sift.kernel.access.sites import keep_site_key_on, site_for_key_on, site_names_for_keys_on
 from sift.kernel.access.tag_tree import file_under_if_unfiled
@@ -37,7 +32,6 @@ async def test_a_library_with_no_downloads_files_no_site_key_and_keeps_none(
 async def test_a_parent_that_would_make_a_loop_is_refused_and_files_nothing(
     temp_db: Database, access: Repository
 ) -> None:
-    """A tag is not its own parent, and not filed under a tag already somewhere under it."""
     await temp_db.execute(
         "INSERT INTO tags (id, name, name_sort, created_at)"
         " VALUES ('outdoors', 'Outdoors', 'outdoors', 0)"

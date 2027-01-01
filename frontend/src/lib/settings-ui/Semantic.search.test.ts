@@ -1,5 +1,3 @@
-/* The Smart Search status line: described, not described, and the files not read yet. */
-
 import { expect, it } from 'vitest';
 import { semanticStatusLine } from './Semantic.search';
 

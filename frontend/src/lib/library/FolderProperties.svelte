@@ -1,5 +1,4 @@
 <script lang="ts" module>
-	/** "1,954 Files": a grouped number and an agreeing plural, as a properties panel writes it. */
 	export function countOf(many: number, what: string): string {
 		return `${many.toLocaleString()} ${many === 1 ? what : `${what}s`}`;
 	}
@@ -15,15 +14,11 @@
 	import type { components } from '$lib/api/schema';
 
 	interface Props {
-		/** The one request for a folder's properties, which its caller also keeps the answer of. */
 		propertiesOf: (folder: Folder) => Promise<components['schemas']['FolderProperties']>;
 	}
 
 	let { propertiesOf }: Props = $props();
 
-	/* WHAT A FOLDER IS: the panel a file manager opens on right-click, from one request
-	 * (`/library/folders/{id}/properties`) so count and size describe one moment. */
-	/* `onDisk`, not `facts`, which is the imported formatter's name. */
 	let about = $state<Folder | null>(null);
 	let onDisk = $state<components['schemas']['FolderProperties'] | null>(null);
 	let factsFailed = $state(false);
@@ -34,15 +29,12 @@
 		factsFailed = false;
 		try {
 			const said = await propertiesOf(folder);
-			// Still the folder the panel is open on, or a slow answer would land under another name.
 			if (about?.id === folder.id) onDisk = said;
 		} catch {
-			// A guest, or a folder whose disk moved: the two rows still true are drawn.
 			if (about?.id === folder.id) factsFailed = true;
 		}
 	}
 
-	/** The facts, as rows, keyed for `DataRows`, which holds a list under the pointer. */
 	const aboutFacts = $derived.by(() => {
 		const folder = about;
 		if (folder === null) return [];
@@ -82,13 +74,11 @@
 		];
 	});
 
-	/** When it was made, in the reader's own zone. Seconds from the server, milliseconds to `Date`. */
 	function onDay(seconds: number): string {
 		return onRecord(seconds);
 	}
 </script>
 
-<!-- What this folder is: the shared sheet and row list every "here are some facts" surface uses. -->
 <Modal
 	open={about !== null}
 	onOpenChange={(open) => {
@@ -110,8 +100,6 @@
 </Modal>
 
 <style>
-	/* Wider than a sheet's default, for a full path and a size written twice, which would
-	   otherwise wrap under their labels. */
 	:global(.folder-facts) {
 		--sheet-inline: 34rem;
 	}

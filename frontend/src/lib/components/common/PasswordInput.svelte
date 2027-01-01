@@ -11,10 +11,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: bits-ui has no password field: PinInput is a different control for a different job. The
-	box is the site's <input>; what is added is the reveal, which is a button beside it. */
-	/* A password box with a reveal: no password in Sift can be recovered, so a typo matters. The
-	 * reveal starts off, never persists, and names the state it moves to. */
+	/* WHY NOT BITS-UI: bits-ui has no password field: PinInput is a different control for a different job. */
 	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
@@ -22,7 +19,6 @@
 		id?: string;
 		describedBy?: string;
 		invalid?: boolean;
-		/** `new-password` on anything being chosen, `current-password` on a sign-in. */
 		autocomplete?: 'new-password' | 'current-password' | 'off';
 		placeholder?: string;
 		name?: string;
@@ -42,7 +38,7 @@
 </script>
 
 <div class="password">
-	<!-- `type` set by hand: Svelte refuses `bind:value` with a dynamic type. -->
+	<!-- quirk: Svelte refuses bind:value on an input with a dynamic type -->
 	<input
 		{id}
 		{name}
@@ -73,7 +69,6 @@
 		display: block;
 	}
 
-	/* The box dresses itself as Field would, so it is right outside one too. */
 	input:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);
@@ -96,8 +91,6 @@
 			color var(--dur-instant) var(--ease);
 	}
 
-	/* It grows rather than gaining a ground. */
-	/* A finger's width on a phone for the reveal. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.reveal {
 			inline-size: var(--touch-target);
@@ -108,7 +101,6 @@
 		}
 	}
 
-	/* The box fills its column, so the reveal stands inside it, and what is typed stops before it. */
 	input {
 		inline-size: 100%;
 		padding-inline-end: var(--space-8);

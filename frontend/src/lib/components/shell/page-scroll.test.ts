@@ -1,16 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keptBy, pageScroll, scrollingBody } from './page-scroll';
 
-/* Putting a screen back where it was left.
- *
- * Listening for `scroll` events cannot tell a person scrolling from a screen being torn down, so
- * a wall left far down would come back near the top. This module is asked by the router at two exact moments and at no other, so there is no traffic to tell apart;
- * what these tests pin is that it survives the two things that happen around those moments. The
- * returning screen has NOTHING IN IT when the position arrives, and the media wall sets its own box
- * back to nought once its first page lands.
- */
-
-/** A box with a size, because jsdom lays nothing out and every one of these reads as nought. */
 function box(parent: ParentNode, { view = 800, content = 3000, top = 0 } = {}) {
 	const element = document.createElement('div');
 	parent.appendChild(element);
@@ -30,14 +20,12 @@ function box(parent: ParentNode, { view = 800, content = 3000, top = 0 } = {}) {
 	});
 	return {
 		element,
-		/** What a screen looks like before its first answer arrives: a box with nothing in it. */
 		empty: () => {
 			scrollHeight = view;
 		},
 		fill: () => {
 			scrollHeight = content;
 		},
-		/** Part of the answer, for a screen that is still filling. */
 		grow: (height: number) => {
 			scrollHeight = height;
 		}
@@ -47,7 +35,6 @@ function box(parent: ParentNode, { view = 800, content = 3000, top = 0 } = {}) {
 let frames: FrameRequestCallback[] = [];
 let clock = 0;
 
-/** Run whatever asked for the next frame, once. */
 function frame(ms = 16) {
 	clock += ms;
 	const due = frames;
@@ -69,7 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	pageScroll.restore(0); // ends anything still holding, so one test cannot reach into the next
+	pageScroll.restore(0);
 	document.body.replaceChildren();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
@@ -88,8 +75,6 @@ describe('what the router is told', () => {
 	});
 
 	it('answers the INNERMOST box when a screen draws a frame inside a frame', () => {
-		/* `/organize/[queue]` does exactly this: the page draws one and the panel it chooses draws
-		   another. The inner one is what a person scrolled; the outer one is holding it still. */
 		const outer = box(document.body, { top: 0 });
 		const inner = box(outer.element, { top: 250 });
 		scrollingBody(outer.element);
@@ -123,7 +108,7 @@ describe('putting a position back', () => {
 
 		pageScroll.restore(406);
 		frame();
-		expect(wall.element.scrollTop).toBe(0); // nothing to scroll yet
+		expect(wall.element.scrollTop).toBe(0);
 
 		wall.fill();
 		frame();
@@ -131,8 +116,6 @@ describe('putting a position back', () => {
 	});
 
 	it('holds it against a screen that sets its own box back to the top', () => {
-		/* The media wall does this on purpose (a page you have just turned to belongs at the top)
-		   and it does it AFTER its first answer lands, which is after the position arrives. */
 		const wall = box(document.body, { top: 0 });
 		scrollingBody(wall.element);
 
@@ -146,21 +129,16 @@ describe('putting a position back', () => {
 	});
 
 	it('keeps waiting while the screen is still filling, however slow the answer is', () => {
-		/*
-		 * A busy machine: a wall left at the bottom must come back all the way there, even while
-		 * the rows under it are still arriving. The clock is for a screen whose content is not
-		 * coming, so anything arriving restarts it.
-		 */
 		const wall = box(document.body, { top: 0 });
 		wall.empty();
 		scrollingBody(wall.element);
 
 		pageScroll.restore(406);
 		frame(1000);
-		wall.grow(1000); // 200 of range: taller, and still not enough
+		wall.grow(1000);
 		frame(1000);
 		wall.grow(1100);
-		frame(1000); // three seconds in, which a fixed deadline would have given up on twice over
+		frame(1000);
 
 		wall.fill();
 		frame();
@@ -168,15 +146,13 @@ describe('putting a position back', () => {
 	});
 
 	it('gives up when a screen stops growing without ever being tall enough', () => {
-		/* The other half of the rule above, and the one that stops a hold living for ever: a screen
-		   that will never have the room for the position it is being asked about. */
 		const wall = box(document.body, { top: 0 });
 		wall.empty();
 		scrollingBody(wall.element);
 
 		pageScroll.restore(406);
 		frame(100);
-		frame(1600); // a second and a half with nothing arriving
+		frame(1600);
 
 		wall.fill();
 		frame();
@@ -246,9 +222,6 @@ describe('putting a position back', () => {
 	);
 
 	it('reports the position it is still putting back, not the nought it is sitting at', () => {
-		/* A wall rewrites its own address as you turn pages, and that is a navigation, so a capture
-		   can land in the middle of a restore. Answering with the live box would record the top of
-		   the screen as the place this entry was left. */
 		const wall = box(document.body, { top: 0 });
 		wall.empty();
 		scrollingBody(wall.element);

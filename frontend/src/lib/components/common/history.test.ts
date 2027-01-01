@@ -1,8 +1,3 @@
-/*
- * Where a history sentence's names go, and which mark a row wears: pure functions over what the
- * server sent, wrong in a way nobody notices, since a mark that fell back to its kind still draws.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -28,15 +23,10 @@ describe('where a named thing lives', () => {
 		expect(hrefOf(link({ kind: 'site', id: 'pf1' }))).toBe('/sites/pf1');
 		expect(hrefOf(link({ kind: 'tag', id: 't1' }))).toBe('/tags/t1');
 		expect(hrefOf(link({ kind: 'collection', id: 'c1' }))).toBe('/collections/c1');
-		// The one address a hand-written path gets wrong: the kind says `photo_set` and the page
-		// says `photo-sets`.
 		expect(hrefOf(link({ kind: 'photo_set', id: 's1' }))).toBe('/photo-sets/s1');
 	});
 
 	it('never sends a username to a page of its own, which no longer exists', () => {
-		// A username is stored and is not a place. The server names where its link goes (the person
-		// behind it, or its files) and that address wins; without one, the fallback is the files
-		// posted under the username, which exist for every username.
 		expect(hrefOf(link({ kind: 'username', id: 'ac 1' }))).toBe('/browse?username=ac%201');
 		expect(
 			hrefOf(
@@ -57,10 +47,6 @@ describe('where a named thing lives', () => {
 	});
 
 	it("is the server's own address where the line hands one over", () => {
-		// A NUMBER is not a thing with a page, it is a SET, and the only place that knows which set
-		// a line counted is the read that counted it. So the server sends the address and this
-		// prefers it; building one here out of an id would be a second vocabulary for the query
-		// language, drifting quietly the day a facet is renamed.
 		expect(
 			hrefOf(
 				link({
@@ -75,30 +61,22 @@ describe('where a named thing lives', () => {
 	});
 
 	it('takes the address over the page even for a kind that has one', () => {
-		// The filtered wall a line counted is not the same list as the thing's own page, and the
-		// server is the half that knows which was meant.
 		expect(hrefOf(link({ kind: 'person', id: 'p1', href: '/browse?people=Ada%20Lumen' }))).toBe(
 			'/browse?people=Ada%20Lumen'
 		);
 	});
 
 	it('is nothing at all for one of those that arrives without one', () => {
-		// There is no page of "some files" to fall back to, so the row draws the number as the plain
-		// words it already was rather than as a link somewhere that does not exist.
 		expect(hrefOf(link({ kind: 'files', id: 'p1', name: '1,200 files' }))).toBeNull();
 	});
 
 	it('is nothing at all for a kind this build has no page for', () => {
-		// An older client meeting a newer server is the ordinary case for a self-hosted app. The row
-		// draws the plain words it already had rather than a link somewhere it cannot name.
 		expect(hrefOf(link({ kind: 'something_later' }))).toBeNull();
 	});
 });
 
 describe('the mark', () => {
 	it('says WHICH of the three ways it arrived, when the row can say', () => {
-		// Read from the `enriched:` filter's own table, so a mark on a row and the filter that finds
-		// that row cannot come to mean different things.
 		expect(markOf('named', 'folder')).toBe('folder_supervised');
 		expect(markOf('tagged', 'stash')).toBe('inventory_2');
 		expect(markOf('face_run', 'faces')).toBe('familiar_face_and_zone');
@@ -115,7 +93,6 @@ describe('the mark', () => {
 	});
 
 	it("wears the act's own glyph and words on a tag Sift made for a copy", () => {
-		// The glyph the act's verb wears on a file's menu, the one its Created by line wears too.
 		expect(markOf('added', 'produced', 'compress')).toBe('compress');
 		expect(markOf('added', 'produced', 'edit')).toBe('design_services');
 		expect(markWords({ via: 'produced', how: 'compress', means: 'x', actor: 'sift' })).toBe(
@@ -124,7 +101,6 @@ describe('the mark', () => {
 		expect(markWords({ via: 'produced', how: 'edit', means: 'x', actor: 'sift' })).toBe(
 			'Sift, while editing files'
 		);
-		// No act kept: the pass's general mark and words.
 		expect(markOf('added', 'produced', null)).toBe('auto_fix_high');
 		expect(markWords({ via: 'produced', means: 'x', actor: 'sift' })).toBe(
 			'Sift, while creating a copy'
@@ -132,8 +108,6 @@ describe('the mark', () => {
 	});
 
 	it('says WHICH VERB made a copy, the same way at both ends of the row', () => {
-		// The editor's own marks: the scissors on a trimmed copy are the scissors on the button that
-		// trimmed it, and the direction the row is read from changes the sentence and not the mark.
 		expect(markOf('copied_into', null, 'trim')).toBe('content_cut');
 		expect(markOf('copied_from', null, 'trim')).toBe('content_cut');
 		expect(markOf('copied_into', null, 'compress')).toBe('compress');
@@ -141,8 +115,6 @@ describe('the mark', () => {
 	});
 
 	it('falls back to the copy glyph for a verb this build has no mark for', () => {
-		// `edit` is several verbs together and `resize` has no glyph that is not a crop. Both are
-		// still copies, which is what the fallback says.
 		expect(markOf('copied_into', null, 'edit')).toBe('file_copy');
 		expect(markOf('copied_from', null, 'resize')).toBe('file_copy');
 		expect(markOf('copied_into', null, null)).toBe('file_copy');
@@ -155,8 +127,6 @@ describe('the mark', () => {
 
 describe('where a group of unnamed faces goes', () => {
 	it('is the pile screen in the organizer, which is where a name is put to one', () => {
-		// A group of faces has no entity page: it has a place in the organizer, and that place is
-		// what somebody wants when a history says a face was found here and cannot say whose.
 		expect(hrefOf(link({ kind: 'face_pile', id: 'g1', name: 'a face' }))).toBe(
 			'/organize/faces-to-name/g1'
 		);
@@ -165,15 +135,12 @@ describe('where a group of unnamed faces goes', () => {
 
 describe('a field a stash-box filled in', () => {
 	it('is a chip with nothing to press, under the mark an edit wears', () => {
-		// "FansDB filled in 10 details" opens to the ten; a field of the record has no page.
 		expect(hrefOf(link({ kind: 'field', id: 'birthdate', name: 'birthdate' }))).toBeNull();
 		expect(markOfLinkKind('field')).toBe('edit');
 	});
 });
 
 describe('what a mark means, in words', () => {
-	/* The KIND's words are the server's (`means`), sent beside the line; what the client still
-	   answers is a task's mark, whose words come from the same facet table as its glyph. */
 	it("reads a task's words out of the same table its glyph came from", () => {
 		expect(markWords({ via: 'folder', means: 'A person named in a file', actor: 'sift' })).toBe(
 			'Sift, from a folder name'
@@ -232,7 +199,6 @@ describe('where one piece of a line goes', () => {
 });
 
 describe('when a line that stands for a run happened', () => {
-	/* Noon, local, so both ends of a short run sit on one day whatever zone the suite runs in. */
 	const noon = new Date(2026, 8, 12, 12, 0, 0).getTime() / 1000;
 
 	it('says the span with the date once, from the first of the run to the last', () => {

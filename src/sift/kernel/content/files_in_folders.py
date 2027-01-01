@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every file linked to the folder its path names: the triggers put back at a start, and the paced
-relink of what they missed."""
 
 from __future__ import annotations
 
@@ -27,13 +25,11 @@ SELECT json_group_array(name) FROM sqlite_master
  WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))
 """
 
-#: Locations outside the folder row their path names: zero whenever the triggers hold.
 _FOLDERLESS = splice(
     "SELECT COUNT(*) FROM asset_locations WHERE folder_id IS NULL AND {{FOLDER}} IS NOT NULL",
     FOLDER=FOLDER_OF_LOCATION,
 )
 
-# Keyset by rowid over `ix_loc_folderless`, so each page reads only folderless rows.
 _FOLDERLESS_PAGE = """
 SELECT rowid FROM asset_locations
  WHERE folder_id IS NULL AND rowid > ?
@@ -41,7 +37,6 @@ SELECT rowid FROM asset_locations
  LIMIT ?
 """
 
-# The same under one folder just made: its files, found by path, whatever their status.
 _FOLDERLESS_UNDER_PAGE = """
 SELECT rowid FROM asset_locations
  WHERE root_id = ? AND folder_id IS NULL AND rel_path > ? AND rel_path < ? AND rowid > ?
@@ -60,13 +55,12 @@ RELINK_MOST = 2000
 
 
 async def folderless(connection: Connection) -> int:
-    """How many locations sit outside the folder row their path names. The self-check: zero."""
     rows = list(await connection.execute_fetchall(_FOLDERLESS))
     return int(rows[0][0])
 
 
 async def keep_files_in_their_folders(connection: Connection) -> None:
-    """On every boot: a rebuild of a table drops its triggers, so any missing is put back."""
+    # quirk: SQLite drops a table's triggers with the table, so a rebuild of a table loses them
     rows = list(
         await connection.execute_fetchall(_TRIGGERS_PRESENT, (json.dumps(FOLDER_TRIGGERS),))
     )
@@ -78,7 +72,6 @@ async def keep_files_in_their_folders(connection: Connection) -> None:
         await connection.execute(statement)
 
 
-#: Where folderless files are looked for: one folder's path in a root, or None for the library.
 Scope = tuple[str, str] | None
 
 _OWED: weakref.WeakKeyDictionary[Database, list[Scope]] = weakref.WeakKeyDictionary()
@@ -88,8 +81,6 @@ _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.Weak
 async def relink_page(
     connection: Connection, after: int, size: int, scope: Scope = None
 ) -> tuple[int, int] | None:
-    """One page of folderless locations given their folder: `(last rowid read, rows linked)`, or
-    None once none are left past `after`."""
     if scope is None:
         rows = list(await connection.execute_fetchall(_FOLDERLESS_PAGE, (after, size)))
     else:
@@ -107,7 +98,6 @@ async def relink_page(
 
 
 def relink_soon(database: Database, scope: Scope) -> None:
-    """Owe a relink of `scope`, and start the paced pages unless they are running already."""
     _OWED.setdefault(database, []).append(scope)
     running = _RUNNING.get(database)
     if running is None or running.done():
@@ -117,20 +107,16 @@ def relink_soon(database: Database, scope: Scope) -> None:
 
 
 async def relink_settled(database: Database) -> None:
-    """Wait for the pages owed so far to finish: for a caller that must read the result."""
     while (running := _RUNNING.get(database)) is not None and not running.done():
         await running
 
 
 async def relink_in_background(database: Database) -> None:
-    """After start-up: every location left outside the folder its path names is linked to it.
-    What the triggers hold from now on, this mends in what came before."""
     relink_soon(database, None)
     await relink_settled(database)
 
 
 async def _relink_owed(database: Database) -> None:
-    """Each owed scope a paced page per write, announced, until none is owed."""
     linked = 0
     pacer = PagePacer(RELINK_FIRST_PAGE, most=RELINK_MOST)
     try:
@@ -141,7 +127,6 @@ async def _relink_owed(database: Database) -> None:
                     began = time.monotonic()
                     page = await relink_page(connection, after, pacer.size, scope)
                     if page is not None and page[1]:
-                        # A folder's wall gains these files, as when a file arrives.
                         announce_arrival()
                 if page is None:
                     break
@@ -149,7 +134,6 @@ async def _relink_owed(database: Database) -> None:
                 pacer.held((time.monotonic() - began) * 1000)
                 await asyncio.sleep(pacer.pause)
     except Exception:
-        # The next start goes over them again.
         _OWED.pop(database, None)
         log.exception("library.relink_stopped")
         return

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The board's week in the recap's voice while it is still going: only what its days so far
-make true, only the reader's own days, the hidden part out while locked."""
 
 from __future__ import annotations
 
@@ -20,11 +18,9 @@ from sift.slices.insights.tests.test_api import HOUR, SETTLED, as_, block, said
 
 pytestmark = pytest.mark.unit
 
-# The page's own app, client, library, people and preferences.
 app, client, library, people = api.app, api.client, api.library, api.people
 preferences, board = api.preferences, api.board
 
-#: A Wednesday; the week runs Monday the 14th to Sunday the 20th, the one before from the 7th.
 WEDNESDAY = date(2026, 12, 16)
 MONDAY, TUESDAY, WEEK_BEFORE = WEDNESDAY - timedelta(2), WEDNESDAY - timedelta(1), date(2026, 12, 7)
 
@@ -91,7 +87,6 @@ async def test_a_week_so_far_leads_with_its_voice_and_compares_only_once_ended(
 
     assert said(voices["headline"]["headline"]) == "A Theater week"
     assert said(voices["headline"]["context"])
-    # The week before was lighter, but a week is compared with it only once both have ended.
     assert "compared" not in voices
 
 
@@ -104,7 +99,6 @@ async def test_today_says_it_is_past_its_usual_only_once_it_is(
     today: int,
     said_as: str | None,
 ) -> None:
-    """A day past its usual stays past it; a quiet morning may not be a quiet day."""
     reader = replace(people["admin"], show_hidden=True)
     before = {WEDNESDAY - timedelta(days=back): viewing(2, sittings=1) for back in range(1, 15)}
     await days(temp_db, reader.id, {**before, WEDNESDAY: viewing(today, sittings=12)}, WEDNESDAY)

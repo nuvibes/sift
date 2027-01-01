@@ -1,9 +1,3 @@
-/** What the card-fill gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_card_fill.js` holds every card to the card's ground (`--sift-card`) and every
- * other ground in the card tone to a named reason, and the shell's screen to the page's light.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The task registry: one When per task, what it refuses at declaration, and quiet hours' clock.
-
-The refusals matter more than they look. Every one of them is a mistake that would otherwise reach
-a screen as a row nobody can act on: a task nothing can run, a task naming a setting that does not
-exist, a When nobody can choose. Caught here, the failure is at the declaration that caused it.
-"""
 
 from __future__ import annotations
 
@@ -13,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every slice declares its tasks)
+import sift.main  # noqa: F401
 from sift.kernel import settings_registry
 from sift.kernel.jobs import schedules
 from sift.kernel.jobs.quiet_hours import (
@@ -47,7 +41,6 @@ DAY = 24 * 3600
 
 @pytest.fixture
 def clean_registry() -> Iterator[None]:
-    """Declarations made by a test are taken back: the task AND the When it registered."""
     kept_tasks = dict(schedules._REGISTRY)
     kept_settings = dict(settings_registry._REGISTRY)
     kept_retired = dict(settings_registry._RETIRED)
@@ -74,11 +67,7 @@ def _task(**changes: object) -> ScheduledTask:
     return ScheduledTask(**fields)  # type: ignore[arg-type]
 
 
-# --- what the registry refuses ------------------------------------------------------------------
-
-
 def test_a_task_nothing_can_run_is_refused(clean_registry: None) -> None:
-    """Run now is the one thing every row offers, and a task with no job has nothing to queue."""
     with pytest.raises(ScheduleError, match="nothing could run it"):
         register_schedule(_task(job_type=None))
 
@@ -107,14 +96,11 @@ def test_a_when_the_task_does_not_offer_cannot_be_its_default(clean_registry: No
 def test_a_task_with_nothing_to_draw_its_row_from_is_refused(
     clean_registry: None, changes: dict[str, object], refusal: str
 ) -> None:
-    """Each of these is a row on the Tasks screen with a blank where its name or its line goes, or
-    a When nobody can choose, refused at the declaration rather than drawn."""
     with pytest.raises(ScheduleError, match=refusal):
         register_schedule(_task(**changes))
 
 
 def test_a_task_that_waits_for_work_has_no_interval() -> None:
-    """Only a timed task has seconds between runs; one that waits for work is placed by the work."""
     assert _task().interval({}) is None
 
 
@@ -125,8 +111,6 @@ def test_a_task_cannot_be_declared_twice(clean_registry: None) -> None:
 
 
 def test_declaring_a_task_registers_its_when_as_a_setting(clean_registry: None) -> None:
-    """ONE setting per task, and the declaration makes it: the Tasks screen and the owning pane
-    draw the same row, and there is no second path to the stored value."""
     register_schedule(_task(when_default=WHEN_QUIET))
     declared = get_registered(when_key("nightly-tidying"))
     assert declared is not None
@@ -141,9 +125,6 @@ def test_declaring_a_task_registers_its_when_as_a_setting(clean_registry: None) 
 
 
 def test_the_first_when_is_named_for_what_starts_the_task() -> None:
-    """One stored value, two names: a task that waits for files starts "As files are imported", a timed
-    one "On a schedule". Never with its interval beside it: a longer answer would make one task's
-    choice wider than every other row's and push its press onto a second line."""
     tasks = registered_schedules()
     assert tasks["generate"].when_labels({})[WHEN_WORK] == "As files are imported"
     assert tasks["scan"].cadence({}) == "As files are imported"
@@ -160,31 +141,20 @@ def test_the_first_when_is_named_for_what_starts_the_task() -> None:
 
 
 def test_a_new_library_generates_as_files_arrive() -> None:
-    """The default a value never written reads as: a new library gets its pictures with nothing
-    pressed. Music stays press-only."""
     tasks = registered_schedules()
     assert tasks["generate"].when({}) == WHEN_WORK
     assert tasks["scan"].when({}) == WHEN_WORK
     assert tasks["music"].when({}) == WHEN_PRESS
-    # A value somebody wrote is what they wrote, whatever the default.
     assert tasks["generate"].when({when_key("generate"): WHEN_PRESS}) == WHEN_PRESS
 
 
 def test_identify_runs_as_files_arrive_once_its_switch_is_on() -> None:
-    """Identify's three switches stay off out of the box; their When says when they run once
-    somebody turns one on, and a switch turned on means as files arrive unless somebody chose
-    another answer, so one default is enough."""
     tasks = registered_schedules()
     for identify in ("faces", "smart-search", "watermarks"):
         assert tasks[identify].when({}) == WHEN_WORK, identify
 
 
-# --- what the declared tasks say ----------------------------------------------------------------
-
-
 def test_every_task_the_plan_names_is_declared_with_a_when() -> None:
-    """Scan, Generate, recognition, Smart Search, music fingerprints, duplicates, suggestions,
-    the stash-box lookups, the backup, the two clean-ups and the update check."""
     expected = {
         "scan",
         "generate",
@@ -207,8 +177,6 @@ def test_every_task_the_plan_names_is_declared_with_a_when() -> None:
 
 
 def test_the_identify_stage_reads_its_three_whens_and_writes_all_of_them() -> None:
-    """Identify's When is a reading, never a stored value of its own: the three tasks' shared
-    answer or mixed, and an answer chosen for it lands on every one of them."""
     identify = registered_schedules()["identify"]
     three = tuple(when_key(one) for one in ("faces", "smart-search", "watermarks"))
     assert get_registered(identify.when_key) is None, "a stored Identify When could disagree"
@@ -221,7 +189,6 @@ def test_the_identify_stage_reads_its_three_whens_and_writes_all_of_them() -> No
         master.write(WHEN_MIXED, (WHEN_QUIET, WHEN_WORK, WHEN_QUIET))
     assert identify.when({identify.when_key: WHEN_MIXED}) == WHEN_MIXED
     assert identify.cadence({identify.when_key: WHEN_MIXED}) == "Mixed"
-    # A task that is not a reading never answers mixed, whatever is stored.
     assert registered_schedules()["scan"].when({when_key("scan"): WHEN_MIXED}) == WHEN_WORK
 
 
@@ -234,8 +201,6 @@ def test_the_three_stages_name_their_press_and_every_other_task_says_run_now() -
 
 
 def test_upkeep_nobody_times_is_on_no_pane_and_still_has_its_when() -> None:
-    """The prunes and the update check keep a When at its default and run on it; they are left
-    out of what a pane draws."""
     unshown = {task.id for task in registered_schedules().values() if not task.shown}
     assert unshown == {
         "face-subscriptions",
@@ -274,9 +239,6 @@ def test_a_press_only_task_is_off_and_says_when_it_runs() -> None:
     assert backup.cadence({**daily, backup.when_key: WHEN_QUIET}) == "Every day, during quiet hours"
     assert backup.is_on({**daily, backup.when_key: WHEN_PRESS}) is False
     assert backup.cadence({**daily, backup.when_key: WHEN_PRESS}) == "Only when you click Run now"
-    # Asked with the task starting on its own: a press-only task says so whatever its interval,
-    # and the interval's own words are what this reads. The time of day is never in them: the
-    # row's next run already says the moment.
     said = {
         days: backup.cadence({EVERY_DAYS_KEY: days, AT_KEY: "04:30", backup.when_key: WHEN_WORK})
         for days in (1, 3, 7, 14, 10)
@@ -299,8 +261,6 @@ def test_an_interval_shorter_than_a_day_is_said_in_hours_and_never_as_none() -> 
 
 
 def test_a_row_is_drawn_only_under_the_whens_it_means_something_under() -> None:
-    """A time of day means nothing while only a press runs the task, so the screen is told the
-    rows to draw for the When chosen now and keeps no copy of this rule."""
     task = _task(
         setting_keys=(EVERY_DAYS_KEY, AT_KEY),
         drawn_under={AT_KEY: (WHEN_WORK,)},
@@ -353,8 +313,6 @@ def test_every_timed_task_is_a_recurring_job_the_gate_knows() -> None:
 
 
 def test_every_old_switch_reads_through_its_tasks_when() -> None:
-    """The on/off switches are retired into the Whens: read as anything but press-only, written as
-    press-only for off, and "on" keeps quiet hours where they were chosen."""
     retired = get_retired("importing.generate")
     assert retired is not None and retired.into == (when_key("generate"),)
     assert retired.read((WHEN_PRESS,)) is False
@@ -366,25 +324,18 @@ def test_every_old_switch_reads_through_its_tasks_when() -> None:
     assert master is not None and len(master.into) == 3
     assert master.read((WHEN_PRESS, WHEN_PRESS, WHEN_WORK)) is True
     assert master.read((WHEN_PRESS, WHEN_PRESS, WHEN_PRESS)) is False
-    # The two hours recognition once kept are removed keys now, named by History and read by nothing.
     assert get_retired("faces.nightly_from") is None
     assert get_removed("faces.nightly_from") is not None
     assert get_removed("faces.nightly_until") is not None
 
 
-# --- quiet hours' clock -------------------------------------------------------------------------
-
-
 def _at(when: str, *, days: int = 0) -> int:
-    """A moment today (or `days` from today), in the device's own time."""
     hours, minutes = when.split(":")
     moment = datetime.now().replace(hour=int(hours), minute=int(minutes), second=0, microsecond=0)
     return int(moment.timestamp()) + days * DAY
 
 
 def test_a_clock_time_nobody_can_read_falls_back_and_then_to_midnight() -> None:
-    """The validator keeps these out; a value from before it, read anyway, is the default hour and
-    never an error on the path every claim takes."""
     from datetime import time
 
     from sift.kernel.jobs.quiet_hours import DEFAULT_FROM, clock
@@ -395,8 +346,6 @@ def test_a_clock_time_nobody_can_read_falls_back_and_then_to_midnight() -> None:
 
 
 def test_the_range_closes_at_its_end_today_or_tomorrow() -> None:
-    """Asked at two in the morning the range shuts at seven that morning; asked at eight, it shuts
-    at seven the next."""
     early = int(datetime(2026, 3, 10, 2, 0).timestamp())
     late = int(datetime(2026, 3, 10, 8, 0).timestamp())
 
@@ -411,8 +360,6 @@ def test_a_range_through_midnight_is_open_either_side_of_it() -> None:
 
 
 def test_equal_ends_are_the_whole_day_never_none_of_it() -> None:
-    """Somebody who set both to the same hour meant always; never would hold every quiet-hours task
-    back for good with nothing saying why."""
     assert is_open("02:00", "02:00", _at("14:00"))
     assert next_closing("02:00", "02:00", _at("14:00")) is None
 
@@ -432,8 +379,6 @@ def test_a_timed_task_as_soon_as_there_is_work_runs_its_interval_after_the_last(
 
 
 def test_a_nightly_task_runs_at_the_next_opening_on_the_day_it_falls_due() -> None:
-    """Finished at 23:05, a daily task runs at tomorrow's 23:00, not the opening after it, which
-    is what a plain "one day after" would reach."""
     since = _at("23:05")
     due = due_at(when=WHEN_QUIET, every=DAY, since=since, now=since, start="23:00", end="07:00")
     assert due == _at("23:00", days=1)
@@ -454,7 +399,6 @@ def test_a_task_that_fell_due_while_the_device_was_off_runs_now() -> None:
 
 
 def test_a_daily_task_at_a_time_of_day_runs_then_on_the_day_after_its_last_run() -> None:
-    """Finished at 03:05, a daily backup at 03:00 runs at tomorrow's 03:00, not the day after."""
     since = _at("03:05")
     due = due_at(
         when=WHEN_WORK, every=DAY, since=since, now=since, start="23:00", end="07:00", at="03:00"
@@ -463,8 +407,6 @@ def test_a_daily_task_at_a_time_of_day_runs_then_on_the_day_after_its_last_run()
 
 
 def test_a_time_of_day_is_never_less_than_half_the_interval_after_the_last_run() -> None:
-    """Pressed at 01:00, a daily backup at 14:30 still runs at 14:30 that day (13.5 hours on, the
-    half-day allowance quiet hours take); pressed at 03:00, it waits for tomorrow's."""
     early = _at("01:00")
     due = due_at(
         when=WHEN_WORK, every=DAY, since=early, now=early, start="23:00", end="07:00", at="14:30"
@@ -498,8 +440,6 @@ def test_a_time_of_day_missed_while_the_device_was_off_runs_now() -> None:
 
 
 def test_a_task_that_never_ran_waits_for_its_time_of_day_and_quiet_hours_ignore_it() -> None:
-    """Chosen this afternoon for three in the morning means tonight, not this minute. In quiet
-    hours the range's opening is the time."""
     now = _at("14:00")
     first = due_at(
         when=WHEN_WORK, every=DAY, since=None, now=now, start="23:00", end="07:00", at="03:00"

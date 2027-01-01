@@ -1,5 +1,3 @@
-/* The pages a finger drags: where the file is carried, how a turn ends, what covers the stage, and
- * the two ways across. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';

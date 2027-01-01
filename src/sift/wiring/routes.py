@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The routes: the health answer, every slice's router, and the browser client."""
 
 from __future__ import annotations
 
@@ -64,31 +63,24 @@ from sift.slices import (
     workbench,
 )
 
-# Every slice router mounts under this so a page and an endpoint never share a name; /health is
-# outside it.
 API_PREFIX = "/api"
 
 
 def _database_reading(request: Request) -> dict[str, Any]:
-    # Connections: a held one reads healthy on both the loop and the thread pool.
     reads = wiring.part_of(request, wiring.READS)
     database = wiring.part_of(request, wiring.DATABASE)
     return {
         "worst_wait_seconds": round(reads.worst_wait_seconds, 3),
         "full_count": reads.full_count,
         "waiting_seconds": round(reads.waiting_seconds, 3),
-        # What is holding the one-at-a-time lane, by the name of the pass.
         "sweeping": reads.holding,
         "readers": database.readers,
-        # Which of two ways this install answers a single-row lookup, timed at start-up
-        # (`time_a_point_read`).
         "point_reads": "inline" if database.point_reads_inline else "threaded",
         "point_read_us": round(database.point_read_seconds * 1_000_000, 1),
     }
 
 
 def _health_detail(request: Request) -> dict[str, Any]:
-    """The admin's half of the health answer: the hardware and how well it is keeping up."""
     report = wiring.part_of(request, wiring.HARDWARE)
     sqlite = wiring.part_of(request, wiring.SQLITE)
     watchdog = wiring.part_of(request, wiring.WATCHDOG)
@@ -97,12 +89,10 @@ def _health_detail(request: Request) -> dict[str, Any]:
     backlog = wiring.part_of(request, wiring.BACKLOG)
     slowest = wiring.part_of(request, wiring.SLOWEST)
     widest = wiring.part_of(request, wiring.WIDEST)
-    # The workers really running and the caps in force, as the pool converges on the settings.
     pool = wiring.part_of(request, wiring.POOL)
     return {
         "status": "ok",
         "workers": {"running": pool.concurrency, "limits": dict(pool.limits)},
-        # Which run of the server this is, so a screen can tell a restart has happened; admin only.
         "boot": lifecycle.BOOT_ID,
         "hardware": report.as_dict(),
         "sqlite": sqlite.as_dict(),
@@ -115,26 +105,20 @@ def _health_detail(request: Request) -> dict[str, Any]:
             "full_count": threads.full_count,
             "waiting_seconds": round(threads.waiting_seconds, 3),
         },
-        # Each is named by its drive or share.
         "storage": named_by_path_told(storage.readings()),
         "database": _database_reading(request),
-        # `worst` is the loop's worst wait; `latest` is what it is now.
         "loop_queue": {
             "worst_seconds": round(backlog.worst_seconds, 3),
             "latest_seconds": round(backlog.latest_seconds, 3),
             "over_count": backlog.over_count,
         },
-        # Ordered by total: the fault is a cheap thing done far too often.
         "slowest_work": slowest.worst(),
-        # Ranked by the widest single read: a wide read is a fault in one statement.
         "widest_reads": widest.widest(),
-        # Tool runs that were to start confined and ran with Sift's own rights; None off Windows.
         "confinement": subprocess_confine.readings(),
     }
 
 
 def _mount_slices(app: FastAPI) -> None:
-    # Slice routers mount here, one line each, under the single prefix (see API_PREFIX).
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(auth.door_router, prefix=API_PREFIX)
     app.include_router(settings_hub.router, prefix=API_PREFIX)
@@ -194,7 +178,6 @@ def _mount_slices(app: FastAPI) -> None:
     app.include_router(performance.router, prefix=API_PREFIX)
     app.include_router(desktop.router, prefix=API_PREFIX)
     app.include_router(workbench.router, prefix=API_PREFIX)
-    # The whole-install record, at an address of its own.
     app.include_router(workbench.ledger_router, prefix=API_PREFIX)
 
 
@@ -212,7 +195,6 @@ class RepairView(Wire):
 
 
 def build_routes(app: FastAPI) -> None:
-    """Every route the application answers, in the order they are matched; the client is last."""
 
     @app.get("/health")
     async def health(
@@ -256,23 +238,17 @@ def build_routes(app: FastAPI) -> None:
 
     _mount_slices(app)
 
-    # The browser client, last, as a declared route rather than an unseen mount.
     @app.get("/{path:path}", include_in_schema=False)
     async def browser_client(path: str, request: Request) -> Response:
-        # An unknown /api path gets an API answer, never the client's HTML with a 200.
         if path == "api" or path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "Not found."})
 
-        # A lookup in the build's own file list: nothing about the request touches the disk here.
         asset = client.asset_for(path, await client.files())
         if asset is None:
-            # Nobody built the client, ordinary in a checkout: 503, since the address is fine and
-            # the app missing.
             return JSONResponse(
                 status_code=503,
                 content={"detail": "The browser client isn't built. The API is at /api."},
             )
-        # Revalidated on every load, so "unchanged" saves the file; the page shell is never kept.
         return await serve_file(
             request,
             asset,

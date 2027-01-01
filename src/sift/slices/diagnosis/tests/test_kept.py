@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Kept recordings stay few, and the copy that leaves carries no name, place or secret."""
 
 from __future__ import annotations
 
@@ -14,8 +13,6 @@ from sift.slices.diagnosis.models import BrowserHalf
 from sift.slices.diagnosis.router import OTHER_ROUTE, by_template
 from sift.slices.diagnosis.tests.scene import Scene, cid
 
-#: One of each thing a recording must never carry, planted wherever a value could be text. The
-#: e-mail and the token are put together here, so no line of this file reads as a leak.
 PLANTED = (
     "holiday-at-the-lake.mp4",
     "//nas/first/Videos",
@@ -33,7 +30,6 @@ def planted_scene() -> Scene:
     scene = Scene()
     words = " ".join(PLANTED)
     for at, value in enumerate(PLANTED):
-        # Every field of every line the window reads, given a planted value instead of its own.
         scene.line(
             at,
             {
@@ -119,7 +115,6 @@ def test_the_export_hides_names_whatever_the_logs_own_setting(monkeypatch: objec
     scene = Scene()
     scene.request(1, at_ms=0.0, server_ms=1500.0, route="/api/assets/{asset_id}")
     document = scene.document()
-    # A route template that somehow named a home folder is still reduced on the way out.
     document["server"]["requests"][cid(1)]["route"] = "/" + "home/Bryn Calloway/clip"
     assert "Calloway" not in kept.exported(document)
 

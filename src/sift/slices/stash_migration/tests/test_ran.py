@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the screen is told about the run over the last read."""
 
 from __future__ import annotations
 
@@ -37,9 +36,6 @@ def test_a_run_that_said_nothing_still_says_when() -> None:
 
 
 def test_the_sentence_names_only_what_came_and_says_what_waits_for_its_files() -> None:
-    """Nothing lands without its file: the markers that stayed behind do not ask for another run;
-    they wait with their files, and so do the People,
-    Sites and Tags only those files carry, and the list is on the screen below the sentence."""
     tally = Tally(
         scenes=10,
         scenes_matched=8,
@@ -61,8 +57,6 @@ def test_the_sentence_names_only_what_came_and_says_what_waits_for_its_files() -
 
 
 def test_the_sentences_say_imported_the_importing_pane_s_word() -> None:
-    """Import, Importing and Imported are the screen's words for files arriving (the vocabulary's
-    banned words say which phrase they replace)."""
     tally = Tally(scenes=3, scenes_matched=2, images=4, images_matched=1, people=5, sites=2, tags=2)
     assert _said(tally).startswith(
         "Imported 2 of 3 files and 1 of 4 pictures, with 5 People, 2 Sites and 2 Tags."
@@ -86,6 +80,4 @@ def test_one_of_a_kind_is_said_as_one() -> None:
 
 
 def test_a_landing_with_no_loops_says_no_loops() -> None:
-    """The landing's sentence names Loops only when some came with the files, so a pass that
-    brought none never says it brought zero."""
     assert _said_landed(1, Tally()) == "Imported what Stash kept for 1 newly imported file."

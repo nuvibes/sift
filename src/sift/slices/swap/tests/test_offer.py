@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The host's offer: what was chosen becomes which files, what may travel, and the titles.
-
-The failure worth guarding here is a WIDE one. An offer that forgot a rule does not fail: it
-sends somebody a file from the vault, or one the host said never leaves this device, and the screen
-looks exactly as it would have anyway. So every test that proves something is left out also proves
-the same read reaches the file beside it: an empty answer proves nothing unless something was there.
-"""
 
 from __future__ import annotations
 
@@ -16,8 +9,8 @@ from typing import Any
 import pytest
 from starlette.datastructures import QueryParams
 
-import sift.slices.search.schema  # registers the table saved filters are kept in
-import sift.slices.stash_boxes.schema  # noqa: F401 (registers the stash-box link tables)
+import sift.slices.search.schema
+import sift.slices.stash_boxes.schema  # noqa: F401
 from sift.kernel.access import AssetFilter, Repository, Role, Viewer
 from sift.kernel.content import songs
 from sift.kernel.content.identity import Asset
@@ -49,8 +42,6 @@ _EPOCH = 1_700_000_000
 
 
 class _NoFilters:
-    """A host with no saved filters."""
-
     async def saved_filter(self, viewer: Viewer, saved_id: str) -> AssetFilter | None:
         return None
 
@@ -59,9 +50,6 @@ class _NoFilters:
 
 
 class _SavedFilters:
-    """The search feature's saved filters, parsed by its own compiler: the shape the composition
-    root wires."""
-
     def __init__(self, database: Database, access: Repository) -> None:
         compiler = FilterCompiler(access)
         self._service = SearchService(database, access, compiler)
@@ -116,13 +104,6 @@ async def _asset(
 
 @pytest.fixture
 async def library(temp_db: Database, access: Repository) -> Library:
-    """Nine files: one reached by each kind of chosen thing, and four the rules must leave out.
-
-    `person` is on `p1` and `p2`, `site` reaches `s1`, `tag` is on `t1`, `collection` holds `c1`,
-    `photo_set` holds `ps1`. `stray` is reached by nothing. `vaulted` is in the host's Hidden and
-    reached by nothing; `local` is under the person and kept local by its own switch; `local_tag` is
-    under the person and under a tag that is kept local.
-    """
     admin = await create_user(temp_db, Role.ADMIN)
     db = temp_db
     await db.execute(
@@ -243,9 +224,7 @@ async def test_each_kind_reaches_its_files_and_the_union_reaches_them_all(librar
 
 
 async def test_a_file_in_hidden_is_offered_whatever_the_session_unlocked(library: Library) -> None:
-    """Hidden governs what a screen shows, never what a swap sends: "Do not swap" does."""
     ids = library.ids
-    # Hidden really is shut for this session: the wall does not show the file.
     assert ids["vaulted"] not in await library.access.assets_of(library.admin, [ids["vaulted"]])
     picked = [Chosen(kind="asset", id=ids["vaulted"])]
     assert await _names(library, picked) == {"vaulted"}
@@ -258,8 +237,6 @@ async def test_a_file_in_hidden_is_offered_whatever_the_session_unlocked(library
 async def test_the_weight_of_the_picks_is_the_offers_own_read_and_hidden_adds_too(
     library: Library,
 ) -> None:
-    """What the sender is told it will send is what the offer would hold: the same files, each
-    once, a file in Hidden among them whatever the session unlocked."""
     ids = library.ids
     await library.db.execute("UPDATE assets SET size_bytes = 1500000000 WHERE id = ?", (ids["p1"],))
     await library.db.execute(
@@ -270,7 +247,6 @@ async def test_the_weight_of_the_picks_is_the_offers_own_read_and_hidden_adds_to
     site = Chosen(kind="site", id=ids["site"])
 
     assert await weigh(library.access, _NoFilters(), unlocked, [person]) == (2, 1_500_000_100)
-    # `p1` is under the person and the Site: counted once.
     assert await weigh(library.access, _NoFilters(), unlocked, [person, site]) == (3, 1_500_000_200)
     assert await weigh(library.access, _NoFilters(), unlocked, []) == (0, 0)
     vaulted = Chosen(kind="asset", id=ids["vaulted"])
@@ -283,7 +259,6 @@ async def test_a_kept_local_file_is_left_out_by_its_own_switch_or_a_tag_above_it
     library: Library,
 ) -> None:
     ids = library.ids
-    # Both are reachable when the rule does not apply: on the person's own wall.
     seen = await library.access.assets_of(library.admin, [ids["local"], ids["local_tag"]])
     assert set(seen) == {ids["local"], ids["local_tag"]}
     chosen = [Chosen(kind="person", id=ids["person"])]
@@ -295,8 +270,6 @@ async def test_a_kept_local_file_is_left_out_by_its_own_switch_or_a_tag_above_it
 async def test_a_file_marked_do_not_swap_is_never_offered_by_its_own_mark_or_one_above_it(
     library: Library,
 ) -> None:
-    """The file's own mark, the tag on it and the Site it is filed under: each keeps it out, and
-    the same read reaches the files beside it, so an empty answer is not the proof."""
     ids, db = library.ids, library.db
     chosen = [Chosen(kind="person", id=ids["person"]), Chosen(kind="tag", id=ids["tag"])]
     assert await _names(library, chosen) == {"p1", "p2", "t1"}
@@ -305,13 +278,11 @@ async def test_a_file_marked_do_not_swap_is_never_offered_by_its_own_mark_or_one
     await db.execute("UPDATE tags SET keep_from_swaps = 1 WHERE id = ?", (ids["tag"],))
     assert await _names(library, chosen) == {"p1"}
 
-    # A Site marked keeps out the file filed under it, whoever it was chosen through.
     await db.execute("UPDATE sites SET keep_from_swaps = 1 WHERE id = ?", (ids["site"],))
     assert await _names(library, chosen) == set()
 
 
 async def test_a_person_marked_do_not_swap_is_neither_offered_nor_named(library: Library) -> None:
-    """Their files are left out, so their name has no file to travel with, and it does not."""
     ids, db = library.ids, library.db
     chosen = [Chosen(kind="person", id=ids["person"]), Chosen(kind="tag", id=ids["tag"])]
     before = await files_of(library.access, db, _NoFilters(), library.admin, chosen)
@@ -329,13 +300,10 @@ async def test_a_person_marked_do_not_swap_is_neither_offered_nor_named(library:
 async def test_one_file_picked_in_swap_mode_offers_that_file(library: Library) -> None:
     ids = library.ids
     assert await _names(library, [Chosen(kind="asset", id=ids["stray"])]) == {"stray"}
-    # And a file in Hidden by being picked, Hidden being no door of a swap.
     assert await _names(library, [Chosen(kind="asset", id=ids["vaulted"])]) == {"vaulted"}
 
 
 async def test_a_heic_or_avif_is_offered_like_any_other_picture(library: Library) -> None:
-    """Their location items are taken out on the way (`transfer.strip_heif`), so they are offered
-    as every other picture is, rather than left out."""
     ids, db = library.ids, library.db
     chosen = [Chosen(kind="person", id=ids["person"])]
     await db.execute("UPDATE assets SET mime = 'image/heic' WHERE id = ?", (ids["p2"],))
@@ -346,8 +314,6 @@ async def test_a_heic_or_avif_is_offered_like_any_other_picture(library: Library
 async def test_a_format_this_device_cannot_strip_is_never_offered(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every format Sift takes has a strip today, so the list is empty; a format added without one
-    is left out of the offer the day it is added, never sent with whatever it carries."""
     from sift.slices.swap import offer as offer_module
 
     ids, db = library.ids, library.db
@@ -374,7 +340,6 @@ async def test_a_saved_filter_is_the_search_features_own_parse(library: Library)
         [Chosen(kind="filter", id=saved_id), Chosen(kind="collection", id=ids["collection"])],
     )
     assert {library.name_of(one.asset.id) for one in picked.files} == {"t1", "c1"}
-    # Somebody else's id names nothing.
     other = await create_user(library.db, Role.ADMIN)
     none = await files_of(
         library.access, library.db, search, other, [Chosen(kind="filter", id=saved_id)]
@@ -411,7 +376,6 @@ async def test_the_offer_carries_the_person_the_site_and_the_titles(library: Lib
     assert by_key["p1"].username == "northlight_clips"
     assert by_key["p1"].people == [0] and by_key["s1"].people == []
     assert by_key["p2"].phash == "fedcba9876543210" and by_key["p2"].video_phash is None
-    # Off, the stash-box ids stay here.
     kept = await offer_for(
         library.access, library.db, _NoFilters(), library.admin, chosen, share_boxes=False
     )
@@ -437,15 +401,12 @@ async def test_a_files_song_travels_with_it_and_only_to_a_side_that_takes_songs(
         {"name": "Harbour Lights", "artists": [], "recording": "rec-1"},
         None,
     ]
-    # To an install from before songs travelled: no `song` key at all, which it would refuse.
     older = offer.as_sent(songs=False)
     assert all("song" not in one for one in older["files"])
     assert models.Offer.model_validate(older).files[0].song is None
 
 
 async def test_a_songs_artists_travel_and_a_hidden_song_does_too(library: Library) -> None:
-    """The artists a song credits ride with it, in order; and a song the admin hid travels with
-    Hidden shut (`Repository.visible_song`, read with Hidden open)."""
     ids = library.ids
     async with library.db.write() as connection:
         song_id = await songs.name_song_on(
@@ -505,7 +466,6 @@ def _asset_row(asset_id: str, media_type: str, added: int) -> Asset:
 
 
 def test_titles_count_in_the_first_offered_persons_set() -> None:
-    """A file under two people is titled under the first and counted in both people's sets."""
     first, second = (
         PersonFacts(id="pa", name="Juno Pellerin"),
         PersonFacts(id="pb", name="Orla Tennant"),
@@ -535,8 +495,6 @@ def test_titles_count_in_the_first_offered_persons_set() -> None:
 
 
 def test_the_offer_carries_each_files_own_name_and_only_the_name() -> None:
-    """The wire carries the name a file has on the host's disk, so the guest lands it under it; a
-    folder in front of it is cut off before it is offered, and a file with none offers none."""
     selection = Selection(
         files=(
             Offered(asset=_asset_row("a1", "video", 1), name="beach day (2).mp4"),
@@ -552,13 +510,10 @@ def test_the_offer_carries_each_files_own_name_and_only_the_name() -> None:
         "x.png",
         None,
     ]
-    # And across the wire as the guest reads it: the same names, through the strict shapes.
     again = models.Offer.model_validate(offer.model_dump(mode="json"))
     assert [one.name for one in again.files] == [one.name for one in offer.files]
 
 
-#: Everything the offer may carry, by class. A field added to any of these has to be argued for
-#: here, which is the point: this is the list of facts one library tells another.
 _ALLOWED: dict[type[Wire], set[str]] = {
     models.Offer: {"files", "people", "sites"},
     models.OfferedFile: {
@@ -577,23 +532,17 @@ _ALLOWED: dict[type[Wire], set[str]] = {
         "site",
         "username",
         "people",
-        # The file's own name on disk, the leaf alone, so it lands under it (the rule: a received
-        # file keeps its own name). Never a folder or a path: `_leaf` cuts one off before it is offered.
         "name",
-        # The file's song, to a side whose hello said it takes one (`Offer.as_sent`).
         "song",
     },
     models.OfferedSong: {"name", "artists", "recording"},
     models.OfferedPerson: {"name", "aliases", "boxes", "faces"},
-    # How many confirmed faces the host has of them, to a side whose hello takes it.
     models.OfferedFaces: {"recognizer", "dimension", "faces", "confirmed"},
-    # The picture travels only when the two sides' face models differ (`FaceDescriptions`).
     models.OfferedFace: {"digest", "quality", "vector", "picture"},
     models.OfferedSite: {"name"},
     models.Diff: {"wanted", "people"},
 }
 
-#: What must never cross, whatever it is called on a class.
 _FORBIDDEN = ("url", "path", "filename", "rating", "note", "history", "folder", "address")
 
 
@@ -615,10 +564,10 @@ def test_the_offer_refuses_what_a_lying_peer_might_send() -> None:
     }
     assert models.Offer.model_validate(good).files[0].people == [0]
     for bad in (
-        {**good, "people": []},  # an index into nobody
-        {**good, "files": [*good["files"], *good["files"]]},  # one key twice
-        {**good, "extra": 1},  # a field nobody declared
-        {**good, "files": [{**good["files"][0], "path": "/x"}]},  # a path smuggled in
+        {**good, "people": []},
+        {**good, "files": [*good["files"], *good["files"]]},
+        {**good, "extra": 1},
+        {**good, "files": [{**good["files"][0], "path": "/x"}]},
     ):
         with pytest.raises(ValueError):
             models.Offer.model_validate(bad)
@@ -647,10 +596,7 @@ def test_face_descriptions_travel_as_the_pack_stores_them_best_first() -> None:
     )
     assert isinstance(described, OfferedFaces)
     assert [one.digest for one in described.faces] == ["high", "low"]
-    # Little-endian four-byte floats, base64: 0.5 and -0.5.
     assert described.faces[0].vector == "AAAAPwAAAL8="
-    # Every reference handed in counts as confirmed, the one another model wrote included: the
-    # number the person's page bands, of which the best travel.
     assert described.confirmed == 3
 
 
@@ -668,7 +614,6 @@ def test_a_persons_confirmed_count_is_left_out_for_a_side_that_does_not_take_it(
     older = offer.as_sent(songs=True)
     assert "confirmed" not in older["people"][0]["faces"]
     assert older["people"][1]["faces"] is None
-    # What an older install reads back is an offer it declares every key of.
     assert models.Offer.model_validate(older).people[0].faces is not None
 
 
@@ -712,8 +657,6 @@ def test_taking_an_offer_names_only_places_and_keys_the_offer_could_hold() -> No
 
 
 async def test_a_host_whose_account_is_gone_offers_nothing(library: Library) -> None:
-    """Nobody to read as (the user removed or disabled since the swap was started), and so
-    nothing is offered rather than everything."""
     gone = Viewer(id=new_id(), role=Role.ADMIN)
 
     picked = await files_of(
@@ -730,8 +673,6 @@ async def test_a_host_whose_account_is_gone_offers_nothing(library: Library) -> 
 async def test_a_saved_filter_reaching_past_one_page_is_read_to_its_end(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The filter is read a wall's page at a time, seeking past the last file: with a page of one
-    file, a full page asks for the next, and the file it reaches arrives once."""
     from sift.slices.swap import offer as offer_module
 
     monkeypatch.setattr(offer_module, "MAX_PAGE_SIZE", 1)
@@ -754,9 +695,6 @@ async def test_a_saved_filter_reaching_past_one_page_is_read_to_its_end(
 
 
 class _Described:
-    """The face feature, as the offer asks it: two fingerprints for whoever is asked about, and
-    their pictures when the guest named another model. Records what it was asked."""
-
     def __init__(self, *, nobody: frozenset[str] = frozenset()) -> None:
         self.asked: list[tuple[list[str], str | None]] = []
         self._nobody = nobody
@@ -789,7 +727,6 @@ async def _somebody(library: Library, name: str) -> str:
 
 
 async def test_facial_fingerprints_offer_the_person_with_no_files(library: Library) -> None:
-    """The category a file-only swap lacks: the person, their names and fingerprints, no file."""
     ada = await _somebody(library, "Ada Example")
     chosen = [Chosen(kind="facial_fingerprints", id=ada)]
     offer = await offer_for(
@@ -799,13 +736,10 @@ async def test_facial_fingerprints_offer_the_person_with_no_files(library: Libra
     assert [one.name for one in offer.people] == ["Ada Example"]
     faces = offer.people[0].faces
     assert faces is not None and [one.digest for one in faces.faces] == ["a", "b"]
-    # The models agree (the guest named none), so the numbers go alone.
     assert all(one.picture is None for one in faces.faces)
 
 
 async def test_facial_fingerprints_pass_the_same_doors_a_person_does(library: Library) -> None:
-    """Never somebody kept from swaps or kept local, never one with nothing to send, and a person
-    offered through a file is named once. Hidden is not one of the doors."""
     ids, db = library.ids, library.db
     kept = await _somebody(library, "Bea Sample")
     local = await _somebody(library, "Ava Example")
@@ -836,7 +770,6 @@ async def test_facial_fingerprints_pass_the_same_doors_a_person_does(library: Li
 async def test_a_person_in_hidden_is_offered_and_do_not_swap_keeps_them_home(
     library: Library,
 ) -> None:
-    """Hidden is not what keeps a person out of a swap: "Do not swap" is."""
     ids, db = library.ids, library.db
     await hide(db, "person", ids["person"], library.admin.id)
     chosen = [Chosen(kind="person", id=ids["person"])]
@@ -903,9 +836,6 @@ def test_pictures_past_the_offers_budget_go_as_numbers_alone(
 async def test_a_chosen_song_offers_the_files_that_carry_it_hidden_or_not(
     library: Library,
 ) -> None:
-    """A song is a thing a swap can pick, through the grammar's own `songs:` leaf: its files,
-    weighed as the offer reads them. A song the sender hid offers the same, Hidden being no door
-    of a swap."""
     ids = library.ids
     async with library.db.write() as connection:
         song_id = await songs.name_song_on(
@@ -913,7 +843,6 @@ async def test_a_chosen_song_offers_the_files_that_carry_it_hidden_or_not(
         )
         assert song_id is not None
         await songs.put_on_by_hand(connection, ids["c1"], song_id)
-        # And a file of the song kept local by its own switch: never offered.
         await songs.put_on_by_hand(connection, ids["local"], song_id)
     chosen = [Chosen(kind="song", id=song_id)]
     assert await _names(library, chosen) == {"t1", "c1"}
@@ -925,7 +854,6 @@ async def test_a_chosen_song_offers_the_files_that_carry_it_hidden_or_not(
 
 
 async def test_a_fingerprints_pick_of_somebody_gone_names_nobody(library: Library) -> None:
-    """A pick carried from a screen after the person went: nothing to name, nothing refused."""
     chosen = [Chosen(kind="facial_fingerprints", id="01NOBODY000000000000000000")]
     after = await files_of(library.access, library.db, _NoFilters(), library.admin, chosen)
     assert after.files == () and after.people == ()

@@ -1,27 +1,11 @@
-/*
- * The file's record: which rows it draws, and when.
- *
- * One rule is under test here and it is the one that cannot be seen when it breaks. A file's record
- * declares thirty-odd machine facts and most files answer a handful, so the panel beside the
- * lookalikes would be mostly dashes, and `onlyFilled` takes the empty ones out WHILE THE CELLS ARE
- * VALUES and puts every one of them back the moment the cells are boxes. Both halves matter: with
- * the second one broken, the form can only edit what is already filled in, which is a form that
- * cannot be used to fill anything in. Nothing about that is visible in a screenshot of either mode
- * on its own.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldDescription } from '$lib/entity/records.svelte';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 
 const mocks = vi.hoisted(() => ({
-	/* The registry, stood in for. The real one memoises a request for the session, so a component
-	   test using it would be testing whatever the case before it left behind. */
 	all: [] as FieldDescription[]
 }));
 
-/* A real registry with its one request replaced, rather than an object shaped like one: the same
-   shape `RecordView.svelte.test.ts` uses, and for the same reason: which fields a record draws is
-   then answered by the class under test's own rules rather than by a double that drifts. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -79,7 +63,6 @@ function draw(values: Record<string, unknown>, props: Record<string, unknown> = 
 	flushSync();
 }
 
-/** Every row on screen, by its label. */
 function labels(): string[] {
 	return [...host.querySelectorAll('dt')].map((one) => one.textContent?.trim() ?? '');
 }
@@ -97,8 +80,6 @@ describe('only what the file actually answers', () => {
 	});
 
 	it('draws every field, empty ones included, when it is not asked to', () => {
-		/* The other half of the branch, so a test that passes because nothing renders at all cannot
-		   be mistaken for this one working. This is what every entity record does. */
 		mocks.all = [
 			field({ key: 'container', label: 'Container' }),
 			field({ key: 'title', label: 'Title' })
@@ -110,8 +91,6 @@ describe('only what the file actually answers', () => {
 	});
 
 	it('puts every field back the moment the cells are boxes', () => {
-		/* The half that is invisible when it breaks: a field somebody cannot see is a field they
-		   cannot fill in, so a form that hid the empty ones could never be used to fill one. */
 		mocks.all = [
 			field({ key: 'container', label: 'Container' }),
 			field({ key: 'title', label: 'Title' })
@@ -123,8 +102,6 @@ describe('only what the file actually answers', () => {
 	});
 
 	it('counts an empty list and a blank string as nothing, and a nought as something', () => {
-		/* A nought is an answer. Dropping it would hide "0 views" and "0 chapters" on exactly the
-		   files where that is the fact somebody came to read. */
 		mocks.all = [
 			field({ key: 'aliases', label: 'Aliases', kind: 'names' }),
 			field({ key: 'title', label: 'Title' }),
@@ -146,9 +123,6 @@ describe('only what the file actually answers', () => {
 });
 
 describe('the facts a kind of file actually has', () => {
-	/* ffprobe reads a PNG or a JPEG as a one-frame video stream, so a still arrives carrying a
-	   video codec and a frame rate of 25: neither of which is true of the photograph. The stored
-	   facts stay; the record is what must not repeat them. */
 	function measured(): FieldDescription[] {
 		return [
 			field({ key: 'container', label: 'Container', group: 'media', editable: false }),
@@ -191,8 +165,6 @@ describe('the facts a kind of file actually has', () => {
 	});
 
 	it('keeps every field for a record that is not a file at all', () => {
-		/* A person, a Site, a photo set: no media type, so nothing is hidden. A field named `fps`
-		   on some other subject is not this rule's business. */
 		mocks.all = measured();
 
 		draw({ container: 'jpeg', vcodec: 'mjpeg', fps: 25 }, { group: 'media', onlyFilled: true });
@@ -202,9 +174,6 @@ describe('the facts a kind of file actually has', () => {
 });
 
 describe('the two halves of a file record', () => {
-	/* The split is the REGISTRY's mark and never a list in the component, which is why `group` is on
-	   the declaration: a field added next year lands in the half it declares
-	   rather than in whichever one a list here happened to hold. */
 	function both(): FieldDescription[] {
 		return [
 			field({ key: 'title', label: 'Title', group: 'record' }),
@@ -229,8 +198,6 @@ describe('the two halves of a file record', () => {
 	});
 
 	it('draws both halves when it is asked for neither', () => {
-		/* Every record but a file's: a person has one half, and asking that page to name it would be
-		   asking it to know about a split that does not apply to it. */
 		mocks.all = both();
 
 		draw({ title: 'A clip', container: 'mp4' });
@@ -239,8 +206,6 @@ describe('the two halves of a file record', () => {
 	});
 
 	it('keeps a field whose half this build has never heard of', () => {
-		/* An older client meeting a newer server. A group nothing here knows is drawn with the rest
-		   of the record, because a field in neither pane is a field that has disappeared. */
 		mocks.all = [field({ key: 'mood', label: 'Mood', group: 'whatever-comes-next' })];
 
 		draw({ mood: 'sunny' }, { group: 'record' });
@@ -251,9 +216,6 @@ describe('the two halves of a file record', () => {
 
 describe('an empty field that invites one', () => {
 	it('offers Add where there is nothing, and names the field out loud', () => {
-		/* The point of drawing the empty rows at all: what can be filled in is visible without
-		   pressing Edit first. The word alone on screen, the field's name in the announcement:
-		   otherwise a screen reader hears the fifth "Add" in a grid of them. */
 		mocks.all = [field({ key: 'title', label: 'Title' })];
 
 		draw({ title: null }, { onadd: () => undefined });
@@ -275,8 +237,6 @@ describe('an empty field that invites one', () => {
 	});
 
 	it('leaves a filled field and an unwritable one alone', () => {
-		/* Two things that must not offer it: a value somebody already wrote, and a fact no form can
-		   change: an Add against a file size is an invitation nothing could honour. */
 		mocks.all = [
 			field({ key: 'title', label: 'Title' }),
 			field({ key: 'size_bytes', label: 'Size', editable: false })
@@ -288,8 +248,6 @@ describe('an empty field that invites one', () => {
 	});
 
 	it('opens that one field alone, with the cross and the tick inside its box', async () => {
-		/* Not the whole form: somebody pressing Add against one field asked to fill in one. The tick
-		   saves that one field and sends nothing else, so no stale value is written back. */
 		mocks.all = [field({ key: 'title', label: 'Title' }), field({ key: 'music', label: 'Music' })];
 		const saved: Record<string, unknown>[] = [];
 		draw(
@@ -339,8 +297,6 @@ describe('an empty field that invites one', () => {
 	});
 
 	it('puts the cursor in the box the press asked for', () => {
-		/* Half a promise otherwise: somebody presses Add on the third field and the form opens with
-		   nothing focused, which is the same number of presses as Edit and worse. */
 		mocks.all = [field({ key: 'title', label: 'Title' }), field({ key: 'music', label: 'Music' })];
 
 		draw({ title: null, music: null }, { editing: true, focusField: 'music' });
@@ -350,11 +306,6 @@ describe('an empty field that invites one', () => {
 	});
 });
 
-/*
- * A LINE UNDER ONE FIELD'S VALUE, drawn by the caller: where a file's song name came from, under
- * its Music. Inside that field's own cell, so it reads as about that value and not the record; and
- * only while the record is READ, because under a box it would describe a value no longer on screen.
- */
 describe('a line under one field', () => {
 	const under = createRawSnippet<[FieldDescription]>((one) => ({
 		render: () =>

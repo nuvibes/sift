@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag put on or taken off many files is written a paced page of files per write, so a dropped
-link of thousands never holds the one writer for long, and a run cut short is finished by the
-next."""
 
 from __future__ import annotations
 
@@ -22,7 +19,6 @@ pytestmark = [pytest.mark.integration]
 FILES = 7
 PAGE = 2
 _ON = "SELECT COUNT(*) AS n FROM asset_tags WHERE tag_id = ?"
-# The files the acts of a verb name: one act per press, every file it wrote a subject of it.
 _NAMED = (
     "SELECT COUNT(*) AS n FROM workbench_decision_subjects s"
     " JOIN workbench_decisions d ON d.id = s.decision_id WHERE d.verb = ? AND s.kind = 'asset'"
@@ -33,7 +29,6 @@ _TOUCHED = "SELECT COALESCE(MIN(touched), 0) AS n FROM workbench_decisions WHERE
 
 @pytest.fixture(autouse=True)
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same pages however slow the disk: a slow write would shrink the next one."""
     monkeypatch.setattr(
         tags, "PagePacer", lambda _first, **_more: PagePacer(PAGE, most=PAGE, least=PAGE)
     )
@@ -53,7 +48,6 @@ async def test_a_tag_on_many_files_is_a_write_per_page_and_resumes(
     with pytest.raises(RuntimeError):
         await service.assign(files, [tag.id], add=True, actor=actor)
     assert await count_of(temp_db, _ON, (tag.id,)) == PAGE
-    # Cut short: its one act names the files it wrote and counts them, no more.
     assert await count_of(temp_db, _NAMED, ("linked",)) == PAGE
     assert await count_of(temp_db, _TOUCHED, ("linked",)) == PAGE
 
@@ -67,7 +61,6 @@ async def test_a_tag_on_many_files_is_a_write_per_page_and_resumes(
     assert await service.assign(files, [tag.id], add=False, actor=actor) == FILES
     assert await count_of(temp_db, _ON, (tag.id,)) == 0
     assert await count_of(temp_db, _NAMED, ("unlinked",)) == FILES
-    # Each press is one act, however many pages it took.
     assert await count_of(temp_db, _ACTS, ("linked",)) == 2
     assert await count_of(temp_db, _ACTS, ("unlinked",)) == 1
     assert await count_of(temp_db, _TOUCHED, ("unlinked",)) == FILES

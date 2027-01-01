@@ -9,8 +9,6 @@ import { movable } from '$lib/library/movable.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { COPY } from './NamingTemplate.search';
 
-/* What downloaded files are called and where they land. */
-
 const get = vi.fn();
 const put = vi.fn();
 const post = vi.fn();
@@ -31,8 +29,6 @@ vi.mock('$lib/api/client', async () => {
 
 let host: HTMLElement;
 
-/* The four words every download fills, then `creator` where the Site names a person, then the
-   Site's own: the shape `/supported-sites` sends as `name_words`. */
 const EVERY = ['site', 'name', 'date', 'time'];
 
 const SITES = [
@@ -59,7 +55,6 @@ const SITES = [
 	}
 ];
 
-/** What the server holds. `sites` is what has been given its own answer, which starts empty. */
 function stored(sites: unknown[] = []) {
 	return {
 		default: {
@@ -78,7 +73,6 @@ function stored(sites: unknown[] = []) {
 			id: 'The post ID',
 			posted: 'The posting date'
 		},
-		// Required on the wire, so a double without it is a double the server can never produce.
 		downloaders: [
 			{ value: '', label: 'Sift', help: 'Whatever suits the Site.' },
 			{ value: 'ytdlp', label: 'yt-dlp', help: 'Reads a great many video sites.' },
@@ -103,7 +97,6 @@ async function render(sites: unknown[] = []) {
 	get.mockImplementation((path: string) => {
 		if (path === '/site-options') return Promise.resolve(stored(sites));
 		if (path === '/supported-sites') return Promise.resolve(SITES);
-		// The writable-folder list, asked for by the destination chooser.
 		return Promise.resolve({ roots: [], folders: [] });
 	});
 	host = document.createElement('div');
@@ -117,7 +110,6 @@ async function render(sites: unknown[] = []) {
 	return host;
 }
 
-/* By its accessible name, not by "the first one on the screen". */
 function templateBox(
 	label = "Filename template for Sites that aren't officially supported by Sift"
 ): HTMLInputElement {
@@ -132,7 +124,6 @@ function button(label: string): HTMLButtonElement | undefined {
 	) as HTMLButtonElement | undefined;
 }
 
-/* One row, three answers, and a write that carries ALL of them. */
 const A_SITE_WITH_ITS_OWN = [
 	{ scope: 'pornhub', naming: '{name}', dest_folder_id: 'f2', downloader: 'ytdlp' }
 ];
@@ -161,8 +152,6 @@ describe('saving one Site', () => {
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
 		await tick();
 
-		// Empty means the default, which is a null and not an empty string, and the other
-		// two answers survive it.
 		expect(put).toHaveBeenCalledWith('/site-options/pornhub', {
 			body: { naming: null, dest_folder_id: 'f2', downloader: 'ytdlp' }
 		});
@@ -179,7 +168,6 @@ describe('per site', () => {
 	it('lists a site that does, by name rather than by key', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: null }]);
 
-		// Read off the row itself rather than off the whole panel.
 		const named = [...host.querySelectorAll('.sites summary')].map((one) =>
 			one.textContent?.trim()
 		);
@@ -190,10 +178,8 @@ describe('per site', () => {
 	it('writes both fields when one of them is edited', async () => {
 		await render([{ scope: 'youtube', naming: '{name}', dest_folder_id: 'f2' }]);
 
-		// By its accessible name, not "the second one on the screen".
 		const box = templateBox('Filename template');
 		box.value = '{site}';
-		// `input` before `blur`, which is what a browser does and what the two tests above model.
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		box.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
 		await tick();
@@ -209,7 +195,6 @@ describe('per site', () => {
 		button("Remove this Site's settings")?.click();
 		await tick();
 
-		// The endpoint this row is the one caller of.
 		expect(del).toHaveBeenCalledWith('/site-options/youtube', undefined);
 	});
 
@@ -234,8 +219,6 @@ describe('per site', () => {
 	});
 });
 
-/* THE FOLDER ROW WITH NOTHING SET. "Sift" there would look like a folder called Sift, and there
-   is none: with no folder set a download has nowhere to land. */
 describe('the download folder, not set', () => {
 	it('says each download asks, and names no folder', async () => {
 		get.mockImplementation((path: string) => {
@@ -259,7 +242,6 @@ describe('the download folder, not set', () => {
 		const row = host.querySelector('[aria-label="Download folder"]');
 		expect(row?.textContent).toContain('Not set. Choose a folder for each download.');
 		expect(row?.textContent?.trim()).not.toBe('Sift');
-		/* A sentence, so the press beside it goes under it before it is cut. */
 		expect(row?.closest('.folder')?.classList.contains('unset')).toBe(true);
 		expect(readFileSync('src/lib/settings-ui/NamingTemplate.svelte', 'utf8')).toMatch(
 			/\.folder\.unset \{\s*flex-wrap: wrap;/
@@ -304,8 +286,6 @@ describe('the download folder, when the folders are not read', () => {
 	});
 });
 
-/* THE DEFAULT DOWNLOADS FOLDER, SET FROM ANYWHERE, not only from the folders already in a
-   library. */
 describe('the default download folder', () => {
 	it('is named for what it is, and each Site follows it rather than a row above', async () => {
 		await render();
@@ -367,7 +347,6 @@ describe('the default download folder', () => {
 		}
 
 		button('Choose a folder')?.click();
-		// The one folder sheet, and in the app this computer's own dialog from it.
 		const explorer = () =>
 			[...document.querySelectorAll('button')].find((one) =>
 				one.textContent?.includes('Choose in Explorer')
@@ -391,8 +370,6 @@ describe('the default download folder', () => {
 	});
 });
 
-/* One Site's card, by the name on it, so a control inside it is never confused with the same
-   control on the box for other addresses above. */
 function card(name: string): HTMLElement {
 	const found = [...host.querySelectorAll<HTMLElement>('.sites li')].find(
 		(one) => one.querySelector('summary')?.textContent?.trim() === name
@@ -405,14 +382,12 @@ function words(within: HTMLElement): string[] {
 	return [...within.querySelectorAll('.token')].map((one) => one.textContent ?? '');
 }
 
-/* The select primitive captures the pointer, which jsdom does not implement. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
 	}
 }
 
-/** Choose a ready-made name on a card's presets row: a choice on the row, like every setting. */
 function presetIn(within: HTMLElement, label: string): void {
 	const trigger = within.querySelector<HTMLElement>('.ui-select[aria-label^="Filename templates"]');
 	if (!trigger) throw new Error('no presets choice');
@@ -424,7 +399,6 @@ function presetIn(within: HTMLElement, label: string): void {
 	open(item.closest('.ui-select-item'));
 }
 
-/** Press as a pointer does: the primitive opens and picks on pointer events, not on click alone. */
 function open(element: Element | null | undefined): void {
 	pressWithMouse(element);
 	flushSync();
@@ -438,7 +412,6 @@ function pressIn(within: HTMLElement, label: string): void {
 	found.click();
 }
 
-/* THE RULE FOR EVERY ADDRESS SIFT HAS NO SITE FOR. Stored, it has to be drawn. */
 describe('the box for other addresses', () => {
 	it('is drawn with what it covers and an example of its name', async () => {
 		await render();
@@ -456,9 +429,6 @@ describe('the box for other addresses', () => {
 });
 
 describe('the example while typing', () => {
-	/* The box asks for an example on every keystroke, and answers need not come back in the
-	   order they were asked: with the first answer held back, the box could read `{site} x` and
-	   the line under it "A file would be called {". */
 	it('shows the answer to what is in the box, not an older answer that arrived last', async () => {
 		await render();
 		const held: ((answer: { example: string }) => void)[] = [];
@@ -478,7 +448,6 @@ describe('the example while typing', () => {
 		}
 		expect(held).toHaveLength(3);
 
-		// The newest answer first, then the two older ones: one an answer, one a refusal.
 		held[2]({ example: 'Example x' });
 		await tick();
 		held[0]({ example: '{' });
@@ -530,7 +499,6 @@ describe('a Site row', () => {
 		const discord = words(card('Discord'));
 		expect(discord).not.toContain('{creator}');
 		expect(discord).toContain('{posted}');
-		// Nor a pattern built on it.
 		const trigger = card('Discord').querySelector<HTMLElement>(
 			'.ui-select[aria-label^="Filename templates"]'
 		);
@@ -542,7 +510,6 @@ describe('a Site row', () => {
 		expect(offeredPresets).not.toContain('Creator - name');
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
-		// The box for other addresses still offers it: the page read can name a creator there.
 		expect(words(host)).toContain('{creator}');
 	});
 
@@ -570,7 +537,6 @@ describe('a Site row', () => {
 		});
 		expect(card('YouTube').textContent).toContain('Keeps the original filename from YouTube.');
 
-		// And Sift's name is one press back, as no rule rather than as a copy of it.
 		presetIn(card('YouTube'), "Sift's default template");
 		await tick();
 		expect(put).toHaveBeenLastCalledWith('/site-options/youtube', {
@@ -609,8 +575,6 @@ describe('a Site row', () => {
 	});
 });
 
-/* The ready-made names are a row of the pane with one choice, never a strip of buttons under a
-   paragraph, and the choice reads which answer is in force. */
 describe('the name presets', () => {
 	it('are one choice on a row, reading the answer in force', async () => {
 		await render([{ scope: 'youtube', naming: '{site} - {name}', dest_folder_id: null }]);
@@ -674,7 +638,6 @@ it('takes the notice away once a re-read succeeds after one that failed', async 
 });
 
 describe('a Site just given a card, with nothing saved for it yet', () => {
-	/* The Sites Sift can download from, which are the ones the chooser offers. */
 	const offered = SITES.map((site) => ({ ...site, supported: true }));
 	const answers = (sites: unknown[] = []) =>
 		get.mockImplementation((path: string) => {
@@ -720,7 +683,6 @@ describe('a Site just given a card, with nothing saved for it yet', () => {
 		await readAgain();
 		expect(cards()).toEqual(['Discord']);
 
-		// The server holds it, then another window puts it back to the default.
 		answers([{ scope: 'discord', naming: null, dest_folder_id: 'f1', downloader: null }]);
 		await readAgain();
 		expect(cards()).toEqual(['Discord']);

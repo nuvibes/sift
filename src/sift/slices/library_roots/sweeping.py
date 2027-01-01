@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a walk records about the folders it saw, and the files it did not find."""
 
 from __future__ import annotations
 
@@ -32,20 +31,13 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-#: How many files the sweep found gone are marked missing in one write: a moved folder of 300 was
-#: 300 writes, each waiting its turn at the writer behind every walk under way.
 MARKED_TOGETHER = 200
 
 
-#: A file as both sides can describe it: its name, and its size where known. `None` for a picture
-#: indexed out of an archive: the walk lists the archive, so the two agree on the name alone.
 _Item = tuple[str, int | None]
 
 
 def _parent_of(rel_path: str) -> str:
-    """What holds this path, with the library's own folder spelled the way it is stored.
-
-    Split as text, for a path a walk or a row spells: this runs once for every file of a walk."""
     parent, slash, _name = rel_path.rpartition("/")
     return parent if slash else ROOT_REL_PATH
 
@@ -53,12 +45,6 @@ def _parent_of(rel_path: str) -> str:
 async def _recorded_in(
     context: _Rows, folder: FolderRow, refused: Mapping[str, set[_Item]]
 ) -> set[_Item]:
-    """What Sift believes is directly inside one folder, in the shape a listing comes back in.
-
-    A picture indexed out of an archive is reported as the ARCHIVE, once, with no size. A file the
-    scan REFUSED is in it too, by the name and size the refusal recorded: Sift knows it is there,
-    and left out the catch-up would name it for a scan again after every change to its folder.
-    `refused` is `_refusals_by_folder` of the root's refusals, read once by the caller."""
     found: set[_Item] = set(refused.get(folder.rel_path, ()))
     for location in await context.library.locations_in_folder(folder.id):
         if location.inside_an_archive and location.archive_rel_path is not None:
@@ -69,7 +55,6 @@ async def _recorded_in(
 
 
 def _refusals_by_folder(refused: Mapping[str, tuple[int, int]]) -> dict[str, set[_Item]]:
-    """A root's refusals, as `rejections_of_root` returns them, filed by the folder holding each."""
     filed: dict[str, set[_Item]] = {}
     for rel_path, (size, _mtime_ns) in refused.items():
         filed.setdefault(_parent_of(rel_path), set()).add((PurePosixPath(rel_path).name, size))
@@ -79,12 +64,7 @@ def _refusals_by_folder(refused: Mapping[str, tuple[int, int]]) -> dict[str, set
 async def _record_what_was_seen(
     context: JobContext, *, root_id: str, under: str, walk: Walk, unjudged: Iterable[str] = ()
 ) -> None:
-    """Store each walked directory's timestamp against its folder row.
-
-    A directory the walk could not stat records NULL, "cannot be ruled out": the next pass looks again."""
     for rel_dir, seen_at in walk.mtimes.items():
-        # The walk reports directories relative to where it started; folder rows are relative to the
-        # root. `.` is the directory the walk began in, which is `under` itself.
         here = under if rel_dir == "." else (subtree_prefix(under) + rel_dir)
         if (here + "/").startswith(tuple(unjudged)):
             seen_at = None
@@ -100,9 +80,6 @@ async def _record_what_was_seen(
 async def _folder_for(
     context: JobContext, root_id: str, rel_path: str, folders: dict[str, str] | None = None
 ) -> str:
-    """The folder row a file lives in, and every folder above it, created if need be.
-
-    `folders` remembers the answer per directory for the length of a pass."""
     parent = str(Path(rel_path).parent.as_posix())
     if folders is not None and parent in folders:
         return folders[parent]
@@ -114,7 +91,6 @@ async def _folder_for(
             raise LookupError(f"library root {root_id} has no folder row")
         folder_id = top.id
     else:
-        # A read first: the row usually exists, and an upsert of one is still a write.
         row = await context.library.folder_at(root_id, parent)
         if row is None:
             row = await context.library.upsert_folder(root_id, check_rel_path(parent))
@@ -134,18 +110,10 @@ async def _sweep(
     only: list[str] | None = None,
     unjudged: Iterable[str] = (),
 ) -> None:
-    """Mark what the walk did not find as missing. The asset survives.
-
-    An asset whose every copy is missing comes back, with its tags, the moment its bytes turn up
-    anywhere Sift can read. `still_there` is the correctness guard: a file the walk did not mention
-    is looked for, and only one really absent is marked. `under` is about cost, not safety: it
-    filters the rows read to the folder scanned. Do not remove `still_there` because the scope
-    overlaps it. The rows are `_missing`'s answer, which a dry run counts; this marks them."""
     gone = 0
     found: list[str] = []
 
     def unless_canceled() -> None:
-        # Read off the last heartbeat, so it costs nothing per row; what is marked stays marked.
         if context.called_off():
             raise JobCanceled(f"job {context.job.id} was called off during its sweep")
 
@@ -163,8 +131,6 @@ async def _sweep(
         if len(found) >= MARKED_TOGETHER:
             gone += await context.content.mark_many_missing(found)
             found.clear()
-    # Counted by what the writes say they did: two passes over one root may read the same rows,
-    # and the count is of this pass's own marks.
     if found:
         gone += await context.content.mark_many_missing(found)
 
@@ -184,17 +150,9 @@ async def _missing(
     unjudged: Iterable[str] = (),
     between_rows: Callable[[], None] = lambda: None,
 ) -> AsyncIterator[Location]:
-    """Every row a sweep would mark missing, a page of rows at a time. Writes nothing.
-
-    A page at a time, never the whole library held at the same time. `moves` is for a plan: each row
-    is judged at the path the moves would give it, which is where the walk saw its file.
-    `between_rows` is asked before each row, and ends the walk by raising."""
-    # A pass of named files concludes nothing about a row it was not handed.
     examined = None if only is None else set(only)
     skipped = tuple(unjudged)
-    # A folder that is gone answers for every file in it: a question each took most of the pass.
     folders_gone: dict[str, bool] = {}
-    # The iterator yields only rows the library believes present.
     async for location in rows.library.iter_locations_in_root(root_id, under=under):
         between_rows()
         where = moves.of(location)
@@ -210,8 +168,6 @@ async def _missing(
         if not folders_gone[folder] and await still_there.still_there(
             rows.content, where, root_abs
         ):
-            # The walk did not see it, but it is there (a folder that became unreadable mid-pass):
-            # marking it missing would take a file off the grid that sits on the disk.
             continue
         yield location
 
@@ -227,14 +183,8 @@ async def _forget_gone_refusals(
     only: list[str] | None,
     unjudged: Iterable[str] = (),
 ) -> None:
-    """Forget the refusal of a file that is no longer there: the sweep's twin, for the files a scan
-    said no to. A refusal nothing removed would be named for a scan again by the catch-up after
-    every change to its folder. Only a definite "not there" forgets one, and a scan of named files
-    concludes nothing about a path it was not handed."""
     examined = None if only is None else set(only)
     scope = subtree_prefix(under)
-    # A picture removed from Sift is remembered INSIDE an archive, there while its archive is
-    # (`remember_removed`); nothing under a folder that would not answer is judged.
     kept = tuple(path + "/" for path in walked if is_archive(Path(path))) + tuple(unjudged)
     unlisted = [
         rel_path
@@ -259,8 +209,6 @@ async def _forget_gone_refusals(
 def _definitely_gone(
     root_abs: Path, rel_paths: Sequence[str], moved: lanes.Moved | None = None
 ) -> list[str]:
-    """Which of these paths are certainly not there. Blocking: one `stat` each, over what may be
-    a share. Refused, unreachable or escaping the root all answer "cannot say", never "gone"."""
     gone: list[str] = []
     for rel_path in rel_paths:
         if _given_up(moved, (root_abs / rel_path).parent):
@@ -275,11 +223,6 @@ def _definitely_gone(
 
 
 def _was_examined(location: Location, examined: set[str]) -> bool:
-    """Whether this pass really looked at the file behind one row.
-
-    The paths a pass is handed are FILES ON THE DISK: a picture out of an archive is recorded at
-    `gallery.zip/inside.jpg` and what was named is `gallery.zip`. Looking at the archive IS looking
-    at its pictures; `still_there.member_still_there` then concludes about each one."""
     if location.rel_path in examined:
         return True
     return location.archive_rel_path is not None and location.archive_rel_path in examined

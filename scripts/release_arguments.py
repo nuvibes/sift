@@ -1,17 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The command line of `release.py`: its flags, and which of them go together."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-#: Not a `SIFT_` name: the application refuses to start beside a `SIFT_` variable it does not know.
 TOOLS_DIR_VARIABLE = "RELEASE_TOOLS_DIR"
 
 
 def arguments(argv: list[str] | None) -> argparse.Namespace:
-    """The command line, refused where two flags contradict each other."""
     parser = argparse.ArgumentParser(description="Build one Sift installer.")
     parser.add_argument(
         "--skip-vendor",
@@ -57,7 +54,6 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
         help=f"the folder a release tool not on PATH is found in (else {TOOLS_DIR_VARIABLE})",
     )
     args = parser.parse_args(argv)
-    # Beside --publish it is still only the question: a launcher that always publishes can ask it.
     asking = {"check_suite", "publish", "tools_dir"}
     if args.check_suite and {name for name, given in vars(args).items() if given} - asking:
         parser.error("--check-suite only asks; nothing goes with it but --publish")

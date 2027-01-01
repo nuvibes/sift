@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A selection shared with a group is one request, and leaves what a press on each thing leaves."""
 
 from __future__ import annotations
 
@@ -30,7 +29,6 @@ Pair = tuple[str, list[str]]
 
 
 def _group(client: TestClient, name: str, *usernames: str) -> Pair:
-    """A group and its guests; the client is left signed in as the admin."""
     guests = [sign_in(client, "guest", username=one) for one in usernames]
     sign_in(client, "admin")
     group = str(client.post("/api/sharing/groups", json={"name": name}).json()["id"])
@@ -46,8 +44,6 @@ def _both(
     *,
     back: bool = False,
 ) -> None:
-    """The same press on two groups, a request a thing for the first and one for the second: what
-    each holds, what is left of each guest and what History was told are the same."""
     (one_by_one, theirs), (together, others) = pairs
     method, path = ("POST", "/revoke") if back else ("PUT", "")
     begun = len(_events(client, 0))
@@ -70,7 +66,6 @@ def test_a_selection_leaves_what_a_press_on_each_thing_leaves(
 ) -> None:
     pairs = (_group(client, "Friends", "ada", "kip"), _group(client, "Cousins", "ivo", "mae"))
     things = _things(library, reach)
-    # One guest of each was given the tag directly too: it stays theirs whatever the group does.
     for guest in (pairs[0][1][0], pairs[1][1][0]):
         body = {"object_type": "tag", "object_id": library.tag, "effect": "share"}
         client.put("/api/sharing", json={**body, "subject_user_id": guest})
@@ -172,8 +167,6 @@ def test_it_is_one_write_until_it_holds_the_writer_too_long(
 def test_who_is_told_of_a_press_on_a_group(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A guest with files still to be taken is told their library moved, and that things went once
-    they have; a group with nobody in it tells nobody."""
     group, guests = _group(client, "Friends", "ada")
     empty, _nobody = _group(client, "Nobody yet")
     thing = {"object_type": "tag", "object_id": library.tag}

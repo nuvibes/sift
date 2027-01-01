@@ -1,8 +1,3 @@
-/*
- * Every picker of people, Sites, tags, collections or Photo Sets draws rows by `pickRow` (or
- * `personRow`, `siteRow`). Static: it proves each picker asks the rule, not that the rule is right.
- */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,18 +8,15 @@ const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const OFFERS_A_PICK = /<PickDialog\b|<PickMenu\b|\bask: async\b|\bchoices: /;
 
-/** The stores the five kinds are read from, and `knownPeople`. */
 const READS_A_KIND =
 	/from '\$lib\/(entity\/tags|people\/people|library\/collections|library\/photo-sets|people\/faces)\.svelte'/;
 
 const ASKS_THE_RULE = /from '\$lib\/(entity\/entity-picture|people\/person-row|entity\/site-row)'/;
 
-/** A row of a name and an id alone, which drops the picture; an `as` on the id too. */
 const NAME_ONLY_ROW = /\(\{\s*id:\s*[\w.]+\.id(?:\s+as\s+\w+)?,\s*name:\s*[\w.]+\.name\s*\}\)/;
 
 const HAND_BUILT_PICTURE = /\bpicture:\s*\{|\bsrc:\s*(coverUrl|faceCoverUrl)\(/;
 
-/** The DESIGN GALLERY is a separate checkout. */
 const NOT_SURVEYED = ['routes/design/'];
 
 function sources(directory: string): string[] {

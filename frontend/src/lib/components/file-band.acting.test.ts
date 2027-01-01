@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the band under a picture draws, and taking the file out of each thing it belongs to: the
- * row goes on the press, with one write. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -108,7 +106,6 @@ describe('what a file belongs to', () => {
 
 const row = (kind: Membership['kind'], id: string) => ({ kind, id, name: id }) as Membership;
 
-/* Each cross on the band: the press, what is left of its list, and the write it sends first. */
 const CROSSES: [
 	string,
 	(band: FileBand) => Promise<void>,
@@ -178,7 +175,6 @@ describe('taking a person off the file', () => {
 	const ADA = { id: 'p1', name: 'Ada Byron' };
 	const FILE = { id: 'f1', name: 'pier.mp4' };
 
-	/** The band with somebody either side of her, and what the server answers her removal. */
 	async function pressed(answer: object): Promise<FileBand> {
 		const three = [{ id: 'p0', name: 'Bo' }, ADA, { id: 'p2', name: 'Cy' }];
 		let on = three;
@@ -208,7 +204,6 @@ describe('taking a person off the file', () => {
 		const band = await pressed({});
 		expect(ids(band.people)).toEqual(['p0', 'p2']);
 		expect(words()).toBe('pier.mp4 was removed from Ada Byron');
-		// The faces under the picture read again on this bell.
 		expect(libraryChanges.generation).toBe(rang + 1);
 
 		vi.mocked(toasts.show).mock.calls[0][1]?.action?.run();

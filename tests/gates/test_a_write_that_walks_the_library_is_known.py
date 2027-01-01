@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A write that reads a library-sized table end to end is priced or has its reason here.
-
-One connection writes, so everything else that saves waits for as long as such a write runs. The
-statement ledger prices what a screen or a press asks and never sees a write only a task or a
-start makes. This finds those without running them: every whole statement a module holds, a
-function hands over or a builder puts together, planned by SQLite over an empty library.
-
-Not found: a statement put together inside a method, one over a table only its feature makes as
-it runs, and a trigger's body. Reads are not asked here: one that takes every row goes through the
-lane (`test_whole_library_reads_use_the_lane`).
-"""
 
 from __future__ import annotations
 
@@ -31,13 +20,11 @@ from tests.gates import test_every_statement_has_room_on_this_engine as statemen
 pytestmark = pytest.mark.gate
 
 _WRITES = re.compile(r"\s*(?:WITH\b.*?\b)?(INSERT|REPLACE|UPDATE|DELETE)\b", re.DOTALL)
-#: A label's place in a table of statements, and what a builder was asked with.
 _AT = re.compile(r"\[.*|\(.*")
 
 _AT_START = "a schema step or a repair at start: it runs once, before anything else saves"
 _REBUILT = "the stored answers rebuilt whole by a schema step at start, before anything else saves"
 
-#: Each such write by where it is and what it writes, with why it may walk.
 KNOWN: Mapping[str, str] = {
     "kernel.access.gone_from_hidden._FILES_WITH_NO_PLACE insert:gone_from_hidden": _AT_START,
     "kernel.access.history_held_presses._OWE_DIFFERENCES insert:workbench_held_owed": _AT_START,
@@ -59,7 +46,6 @@ KNOWN: Mapping[str, str] = {
 
 
 def _handed_over(source: str) -> Iterator[tuple[str, str]]:
-    """Each whole statement written inside a function, with the function's name."""
     for one in ast.walk(ast.parse(source)):
         if isinstance(one, ast.FunctionDef | ast.AsyncFunctionDef):
             for node in ast.walk(one):
@@ -68,7 +54,6 @@ def _handed_over(source: str) -> Iterator[tuple[str, str]]:
 
 
 def _writes() -> tuple[set[tuple[str, str]], list[HeldRead]]:
-    """Every whole write in the source with where it is, and the held reads a few fill."""
     modules = statements._modules()
     made, tables = statements.built(modules)
     found = {(_AT.sub("", at), sql) for at, sql in (statements.held(modules) | made).items()}
@@ -87,8 +72,6 @@ def _writes() -> tuple[set[tuple[str, str]], list[HeldRead]]:
 
 
 def _walked(connection: sqlite3.Connection, sql: str) -> list[str]:
-    """The library-sized tables a write reads end to end; none where it compiles on no library."""
-    # Sift's own text: compiled, never run.
     try:
         plan = connection.execute(
             "EXPLAIN QUERY PLAN " + sql,  # nosemgrep: sift-no-string-built-sql
@@ -107,7 +90,6 @@ def _walked(connection: sqlite3.Connection, sql: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 def library(tmp_path_factory: pytest.TempPathFactory) -> Iterator[sqlite3.Connection]:
-    """An empty library, open to compile statements on."""
     path = asyncio.run(statements._library(tmp_path_factory.mktemp("writes")))
     connection = sqlite3.connect(path, cached_statements=0)
     register(connection)

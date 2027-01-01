@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The whole-install record (the App History tab of Tasks and Activity), its words, and what
- * somebody can type to find it. */
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -11,8 +9,6 @@ export const COPY = {
 	},
 	type: { label: 'Type', help: 'Filter by the type of item.' },
 	action: { label: 'Action', help: 'Filter by what happened.' },
-	/* Everything, or only the decisions: what was decided on Organize and what Sift filed by
-	   itself, each with its Undo. */
 	show: {
 		label: 'Show',
 		help: 'Show everything, or only decisions you can undo.',
@@ -29,29 +25,21 @@ export const COPY = {
 	list: 'Library history, newest first',
 	undoing: 'Undoing\u2026',
 	undo: 'Undo',
-	/* A folded line's Undo: every decision the press it stands for took. */
 	undoAll: 'Undo all',
-	/* And the question it asks first: a press nobody can see the effect of before pressing would
-	   put back thousands of filings on one click. */
 	undoAllAsk: (standing: number) =>
 		standing === 1 ? 'Undo this decision?' : `Undo ${standing.toLocaleString()} decisions?`,
 	undoAllSays: "This undoes each decision separately. Decisions you already undid don't change.",
-	/* The words a decision card's own Undo all answers with, so one act reads one way. */
 	undoneAll: (undone: number, of: number) =>
 		undone === of ? 'All undone' : `${(of - undone).toLocaleString()} already undone`,
-	/* A `ran` line's report, opened under it. */
 	showReport: 'Show report',
 	hideReport: 'Hide report',
 	copyReport: 'Copy report',
 	copied: 'Copied',
-	/* Beside the report and never in it: the text is copied and passed on. */
 	hiddenLeftOut: 'Unlock Hidden to include what you hid.',
 	cannotReport: "Sift couldn't load that report. Try again.",
-	/* A swap's line opens the receipt the swap left, under it. */
 	showReceipt: 'Show receipt',
 	hideReceipt: 'Hide receipt',
 	blocked: 'Your browser blocked copying. Select the report and copy it yourself.',
-	/* The two lists that folded into this one, as the narrowings they became. */
 	saved: {
 		name: 'Saved to a device',
 		help: 'See which files someone saved to their own device.'
@@ -102,7 +90,6 @@ export const SEARCHABLE: Searchable[] = [
 		keywords:
 			'scan generate identify fingerprint smart search history benchmark speed slow import duration timing runs report copy share compare passes'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.show.label,
 		section: 'tasks',

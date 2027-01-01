@@ -1,16 +1,11 @@
-/* A press on a settings pane sits in a row's control column, on the right, with the row's name
- * and its sentence on the left: never a button at the pane's left edge under a paragraph. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-/** The pane's markup, comments out, so a note about the rule is not read as the rule. */
 function markupOf(pane: string): string {
 	const source = readFileSync(`src/lib/settings-ui/${pane}.svelte`, 'utf8');
 	return source.slice(source.lastIndexOf('</script>')).replace(/<!--[\s\S]*?-->/g, '');
 }
 
-/** Whether the text at `at` is inside a row: an `ActionRow` tag not yet closed, or a
- *  `LabelledRow` whose control column it is in. */
 function insideARow(markup: string, at: number): boolean {
 	const action = markup.lastIndexOf('<ActionRow', at);
 	if (action > -1 && !markup.slice(action, at).includes('/>')) return true;
@@ -47,8 +42,6 @@ describe.each(PRESSES)('$pane', ({ pane, press }) => {
 });
 
 it("draws a stash-box card's verbs through the shared row, never in a head of its own", () => {
-	/* The card is a `DataRow`: the verbs come from one declared list, opened from the three-dot
-	   menu and from a right-click, with the switch at the row's end. */
 	const markup = markupOf('StashBoxes');
 	const row = markup.indexOf('<DataRow verbs={boxVerbs(box)}');
 	const marks = markup.indexOf('<div class="marks">');
@@ -58,15 +51,12 @@ it("draws a stash-box card's verbs through the shared row, never in a head of it
 	expect(markup.includes('<div class="verbs">')).toBe(false);
 });
 
-/* ONE PRESS HEIGHT: a press inside a settings row or a pane's form names no size; the row
- * decides it (see `press-size`). */
 const PANE_FILES = import.meta.glob(['./*.svelte', '!./*.test.svelte'], {
 	query: '?raw',
 	import: 'default',
 	eager: true
 });
 
-/** Every `LabelledRow` and `FormCard` element in a pane's markup, whole, with its opening tag. */
 function holders(markup: string): { open: string; body: string }[] {
 	const found: { open: string; body: string }[] = [];
 	const tag = /<(\/?)(LabelledRow|FormCard)\b/g;
@@ -86,7 +76,6 @@ function holders(markup: string): { open: string; body: string }[] {
 	return found;
 }
 
-/** A press's opening tag; an arrow function inside an attribute does not end it. */
 const PRESS = /<(Button|ChooseFile|SplitButton)\b((?:=>|[^>])*?)\/?>/g;
 
 it('leaves the size of every press in a row or a form to the row', () => {

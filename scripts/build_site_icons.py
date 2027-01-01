@@ -1,21 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build the site-icon pack that ships with Sift: one logo per site, fetched once, by hand.
-
-    # Everything, with the stash-boxes (asks for an admin password, never written or logged;
-    # SIFT_ICON_PASSWORD is read instead for an unattended rerun):
-    cmd.exe /c "cd /d <checkout> && set SIFT_DATA_DIR=<a library's data folder>&& \\
-        .venv\\Scripts\\python.exe scripts\\build_site_icons.py"
-    # Redo every icon already in the pack, no password:
-    .venv\\Scripts\\python.exe scripts\\build_site_icons.py --without-stash-boxes
-    # Redo one or a few:            ... build_site_icons.py --without-stash-boxes --only onlyfans,x
-    # What each icon came from:     ... build_site_icons.py --report
-    # Look at every icon:           ... build_site_icons.py --contact-sheet out.png --per-sheet 60
-
-A maintainer's script: nothing in Sift runs it. Look at the contact sheet before committing the
-pack: a wrong logo is worse than none, and nothing in the bytes can tell one from the right one.
-The pack holds every site the downloader supports, the sites the stash-boxes list, their
-top-level studios above a file-count floor, and the sites named by hand.
-"""
 
 from __future__ import annotations
 
@@ -84,7 +67,6 @@ from site_icon_sources import (  # noqa: E402
 
 from sift.kernel.site_icons import ICON_PIXELS, ICONS_DIR, MANIFEST  # noqa: E402
 
-#: Read from this module by the tests, though only a sibling uses them.
 __all__ = [
     "OG_SQUARENESS",
     "declared_icons",
@@ -100,7 +82,6 @@ __all__ = [
 
 
 def _renderer(node: str | None) -> art.Renderer:
-    """Chromium, through the Playwright the client's tests already install."""
     playwright = REPO / "frontend" / "node_modules" / "playwright" / "index.mjs"
     if not playwright.is_file():
         raise SystemExit(f"no Playwright at {playwright}: run `npm ci` in frontend first")
@@ -111,12 +92,10 @@ def _renderer(node: str | None) -> art.Renderer:
 
 
 def entry_for(one: Candidate, made: Made, fetched_at: str) -> dict[str, object]:
-    """One manifest entry: who the site is, and everything about where its picture came from."""
     return {
         "slug": one.slug,
         "name": one.name,
         "hosts": sorted(one.hosts),
-        # Only where there are any; `site_icons` reads a missing key as none.
         **({"aliases": sorted(one.aliases)} if one.aliases else {}),
         "source": one.source,
         "studio_id": one.studio_id,
@@ -133,19 +112,16 @@ def entry_for(one: Candidate, made: Made, fetched_at: str) -> dict[str, object]:
     }
 
 
-#: Refusals by a rule rather than by the network: a partial run drops the held entry.
 _RULE_REFUSALS = ("a photograph rather than a mark", "a banner rather than a mark")
 
 
 def _slugs(asked: str) -> set[str]:
-    """The slugs `--only` names: comma or space separated, or `@file` for a long list."""
     if asked.startswith("@"):
         asked = Path(asked[1:]).read_text("utf-8")
     return {word.strip() for word in re.split(r"[,\s]+", asked) if word.strip()}
 
 
 def report() -> int:
-    """What every icon came from, from the manifest alone. No network, no keys."""
     held = json.loads(MANIFEST.read_text("utf-8"))
     icons = held.get("icons", [])
     print(f"{'slug':34} {'picture':22} {'px':>5} {'quality':7} plate tile tone")
@@ -167,14 +143,12 @@ def report() -> int:
     return 0
 
 
-#: Each mark's ground by its recorded `tone`, the same answer the client's tiles give.
 SHEET_GROUNDS = {"light": "#1f2228", "dark": "#eceef1", "colour": "#2b2e35"}
 
 
 def contact_sheet(
     out: Path, renderer: art.Renderer, *, only: set[str], per_sheet: int
 ) -> list[Path]:
-    """Every icon at 96 pixels with its slug under it, twelve to a row, a `low` one in red."""
     held = json.loads(MANIFEST.read_text("utf-8"))
     icons = [one for one in held.get("icons", []) if not only or one["slug"] in only]
     icons.sort(key=lambda one: str(one["slug"]))
@@ -281,7 +255,6 @@ def _ask_the_boxes(
         layers.append(box_sites(box, pace))
         pictures.labels.update(label_images(box, pace, layers[1]))
         if args.keep_studios:
-            # The pack's studios and their logos, without the per-network file counts.
             pictures.studios.update(studio_images(box, pace))
             pictures.learn(layers[-1])
         else:
@@ -297,7 +270,6 @@ def _wanted(args: argparse.Namespace, held: dict[str, Any]) -> list[Candidate]:
     print(f"  Sift's own catalog: {len(layers[0])} sites")
     print(f"  named by hand: {len(layers[1])} sites")
     data_dir = Path(os.environ.get("SIFT_DATA_DIR", ""))
-    # Working state, beside the file-count cache and never in the repository.
     pictures = BoxPictures(
         args.pictures
         or (
@@ -312,7 +284,6 @@ def _wanted(args: argparse.Namespace, held: dict[str, Any]) -> list[Candidate]:
     if not args.without_stash_boxes:
         _ask_the_boxes(args, data_dir, layers, pictures, held)
     else:
-        # A partial run rebuilds what the pack holds and never drops an entry.
         layers.append(held_sites(held))
         print(f"  held in the pack: {len(layers[-1])} sites (no stash-box asked)")
     wanted = merge(layers)
@@ -322,7 +293,6 @@ def _wanted(args: argparse.Namespace, held: dict[str, Any]) -> list[Candidate]:
 
 
 def _name_the_slugs(wanted: list[Candidate], held: dict[str, Any]) -> None:
-    # Slugs are stable, so a rebuild does not rename files for no reason.
     held_slug = {
         str(host): str(entry["slug"])
         for entry in [*held.get("icons", []), *held.get("withheld", [])]
@@ -330,7 +300,6 @@ def _name_the_slugs(wanted: list[Candidate], held: dict[str, Any]) -> None:
     }
     taken: dict[str, str] = {slug: slug for slug, *_ in catalog.LINK_KINDS}
     for one in wanted:
-        # A join keeps the name of the site it was joined into.
         kept = held_slug.get(one.host) or next(
             (held_slug[h] for h in sorted(one.hosts) if h in held_slug), None
         )
@@ -345,8 +314,6 @@ def _name_the_slugs(wanted: list[Candidate], held: dict[str, Any]) -> None:
 
 @dataclass
 class _SetAside:
-    """What a run sets aside before it fetches anything, and what it still makes."""
-
     withheld: list[dict[str, object]]
     kept_back: set[str]
     kept_back_hosts: set[str]
@@ -354,7 +321,6 @@ class _SetAside:
 
 
 def _set_aside(wanted: list[Candidate]) -> tuple[list[Candidate], _SetAside]:
-    # Over the whole list, not the `--only` part, so a site is never withheld and shipped.
     aside = [(one, reason) for one in wanted if (reason := withheld_reason(one)) is not None]
     withheld = sorted(
         (withheld_entry(one, reason) for one, reason in aside), key=lambda one: str(one["slug"])
@@ -362,7 +328,6 @@ def _set_aside(wanted: list[Candidate]) -> tuple[list[Candidate], _SetAside]:
     kept_back = {one.slug for one, _ in aside}
     kept_back_hosts = {host for one, _ in aside for host in one.hosts}
     wanted = [one for one in wanted if one.slug not in kept_back]
-    # Read before `--only` narrows the list: a slug no layer makes any more has left the pack.
     still_made = {one.slug for one in wanted}
     print(f"{len(withheld)} withheld: no picture ships for them")
     return wanted, _SetAside(withheld, kept_back, kept_back_hosts, still_made)
@@ -414,7 +379,6 @@ def _fetch_all(
 
 def _write_icon(one: Candidate, made: Made | None) -> None:
     if made is not None:
-        # Moved into place, so a build that dies mid-write never leaves a truncated PNG.
         destination = ICONS_DIR / f"{one.slug}.png"
         working = destination.with_name(f"{one.slug}.new.png")
         working.write_bytes(art.encode_png(made.icon.rgba))
@@ -427,17 +391,13 @@ def _carry_forward(
     held: dict[str, Any],
     aside: _SetAside,
 ) -> list[dict[str, str]]:
-    """A partial run: what it touched wins, and everything it did not consider is kept."""
-    # A site that timed out today has not stopped having yesterday's logo...
     seen = {str(one["slug"]) for one in entries}
-    # ...unless a rule refused the very kind of source that logo came from (`_LAST_RESORT`).
     refused = {m["host"] for m in missing if any(rule in m["why"] for rule in _RULE_REFUSALS)}
     entries += [
         one
         for one in held.get("icons", [])
         if isinstance(one, dict)
         and str(one.get("slug")) not in seen
-        # An entry withheld now leaves the pack on the next run of any size.
         and str(one.get("slug")) not in aside.kept_back
         and str(one.get("slug")) in aside.still_made
         and not (
@@ -445,13 +405,11 @@ def _carry_forward(
             and refused & {str(host) for host in one.get("hosts") or []}
         )
     ]
-    # A picture no entry names is one nothing can serve.
     surviving = {str(one["slug"]) for one in entries}
     for one in held.get("icons", []):
         if isinstance(one, dict) and str(one.get("slug")) not in surviving:
             (ICONS_DIR / f"{one['slug']}.png").unlink(missing_ok=True)
     answered = {host for one in entries for host in one.get("hosts", [])}  # type: ignore[attr-defined]
-    # Said once: this run's reason replaces the held one for the same host.
     missing = [m for m in missing if m["host"] not in answered]
     fresh = {m["host"] for m in missing}
     missing += [
@@ -482,21 +440,17 @@ def _write_manifest(
                     "(CC0); `picture` and `picture_url` on each entry say which. A site that would "
                     "rather Sift did not ship its mark should say so and it will be taken out."
                 ),
-                # A SIZE, not a cap: every icon is exactly this square.
                 "pixels": ICON_PIXELS,
                 "file_floor": SCENE_FLOOR,
                 "icons": entries,
                 "missing": missing,
-                # Known, and deliberately pictureless: see `catalog.WITHHELD_WHY`.
                 "withheld": withheld,
             },
-            # Two, which is what the committed manifest is in, so a one-icon change reads as one.
             indent=2,
             sort_keys=False,
         )
         + "\n",
         encoding="utf-8",
-        # `write_text` translates on Windows, and the repository is LF.
         newline="\n",
     )
 
@@ -523,7 +477,6 @@ def main() -> int:
     if only or args.limit:
         missing = _carry_forward(entries, missing, held, aside)
     else:
-        # A whole build owns the directory: a picture no entry names cannot be served.
         named = {str(one["slug"]) for one in entries}
         for stale in ICONS_DIR.glob("*.png"):
             if stale.stem not in named:

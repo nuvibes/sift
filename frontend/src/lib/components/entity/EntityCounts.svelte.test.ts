@@ -1,7 +1,3 @@
-/*
- * The row of numbers on an entity's cards: what the "+n" at its end says aloud, and the worded
- * figures of the hover card.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -88,9 +84,6 @@ describe('the worded figures', () => {
 });
 
 describe('a row with nothing to count', () => {
-	/* A card whose row is empty would stand shorter than the cards beside it if the row's floor
-	   were a line of the card's text, while a cell is a line of the figure's text plus the link's
-	   padding. The strut is built from the cell's own two measures. */
 	it('holds the height of a cell, built from the same line and padding', () => {
 		const host = draw({ cells: [], fold: '/sites/s-1' });
 		const nav = host.querySelector('nav') as HTMLElement;

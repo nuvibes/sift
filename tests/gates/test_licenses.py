@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The license scan rejects an incompatible dependency, and is clean on the real tree.
-
-Sift is AGPL-3.0 and the scan is what keeps a dependency under an incompatible license from
-shipping unnoticed. A scan that cannot fail would pass silently the day one did, so the failing
-cases are asserted here alongside the clean one.
-"""
 
 from __future__ import annotations
 
@@ -34,8 +28,6 @@ def _run(sbom: dict[str, object], tmp_path: Path) -> subprocess.CompletedProcess
 
 
 def test_an_incompatible_license_fails_the_scan(tmp_path: Path) -> None:
-    """GPL-2.0-only has no "or later" clause and cannot be combined with GPLv3-family code, so it
-    cannot ship inside an AGPL-3.0 work."""
     result = _run(
         {
             "components": [
@@ -54,8 +46,6 @@ def test_an_incompatible_license_fails_the_scan(tmp_path: Path) -> None:
 
 
 def test_an_undeclared_license_fails_the_scan(tmp_path: Path) -> None:
-    """Fail closed: a package that declares no license and is not a reviewed exception is a failure,
-    because unrecognized and incompatible are indistinguishable from a distance."""
     result = _run(
         {"components": [{"name": "silent", "version": "1.0", "licenses": []}]},
         tmp_path,
@@ -83,8 +73,6 @@ def test_a_nonfree_license_is_named_as_incompatible(tmp_path: Path) -> None:
 
 
 def test_permissive_and_choice_licenses_pass(tmp_path: Path) -> None:
-    """The other direction: a permissive id, a free-text classifier, and an OR expression are all
-    compatible, so a bill made only of them passes."""
     result = _run(
         {
             "components": [
@@ -113,9 +101,6 @@ def _cyclonedx_available() -> bool:
 
 @pytest.mark.integration
 def test_the_real_dependency_tree_is_license_clean(tmp_path: Path) -> None:
-    """Generate the bill of materials from the actual environment and scan it. This is what proves
-    the tree really is clean, and that the reviewed exceptions still cover the packages that declare
-    no license of their own."""
     if not _cyclonedx_available():
         if os.environ.get("CI"):
             pytest.fail("cyclonedx-bom is not installed in CI; the license scan would not run")

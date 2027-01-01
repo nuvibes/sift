@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pool's minute line and a run's tally of files opened (`kernel/jobs/rollup.py`)."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(autouse=True)
 def _fresh_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The module's logger as nothing has used it, so a capture sees its lines in any order."""
     uncached_log(monkeypatch, rollup)
 
 
@@ -34,8 +32,6 @@ def _summary(wall: int, **figures: object) -> dict[str, object]:
 
 
 class Queue:
-    """What the minute asks of the queue."""
-
     def __init__(self, tallies: dict[str, dict[str, int]] | None = None) -> None:
         self.claim_stopped: str | None = None
         self.held_by: dict[str, str] = {}
@@ -53,17 +49,16 @@ async def test_an_idle_worker_says_why_from_the_claim_and_the_minute_s_tallies()
     clock = Clock()
     minute = Minute(every=60, clock=clock)
     queue = Queue({"probe": {"queued": 5}, "faces": {"paused": 2}, "music": {"blocked": 1}})
-    assert minute.why(NOTHING, queue, None) == EMPTY  # nothing read yet
-    await minute.say_if_due(2, queue)  # the first idle reads the tallies, says nothing
+    assert minute.why(NOTHING, queue, None) == EMPTY
+    await minute.say_if_due(2, queue)
     assert queue.reads == 1
     await minute.say_if_due(2, queue)
     assert queue.reads == 1, "the tallies are read once a minute, not per idle poll"
     assert minute.why(PAUSED, queue, None) == PAUSED
-    assert minute.why(NOTHING, queue, None) == NOTHING  # work waits, the claim named no hold
+    assert minute.why(NOTHING, queue, None) == NOTHING
     assert minute.why(NOTHING, queue, 5.0) == PUT_OFF
     queue.held_by = {"probe": "cap", "scan": "not_ready"}
     assert minute.why(NOTHING, queue, 5.0) == "held_cap"
-    # The reason the most rows wait on, not the one the most kinds do.
     minute._queued = {"probe": 5, "faces": 1, "music": 1}
     queue.held_by = {"probe": "lane_full", "faces": "cap", "music": "cap"}
     assert minute.why(NOTHING, queue, None) == "held_lane_full"
@@ -137,7 +132,6 @@ async def test_the_minute_so_far_is_read_without_ending_it() -> None:
         "probe", "gave_way", _summary(20, storage_wait_ms=7, step_wait_ms=3, model_wait_ms=2)
     )
     clock.now = 12
-    # A kind still in its first job has nothing to read yet; the screens are not in it.
     probe = rollup.KindSoFar(
         1, 120, 1, writer_wait_ms=5, storage_wait_ms=7, step_wait_ms=3, model_wait_ms=2
     )

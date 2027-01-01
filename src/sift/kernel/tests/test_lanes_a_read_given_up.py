@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read given up on: its storage refuses new reads at once and keeps the place taken until the
-blocked thread returns; every other storage reads on."""
 
 from __future__ import annotations
 

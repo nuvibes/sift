@@ -1,10 +1,5 @@
 <script lang="ts">
 	import { webHref } from '$lib/shell/web-href';
-	/*
-	 * One value, drawn the way its declared type says. The arithmetic is `$lib/library/facts` and
-	 * `$lib/shell/measure`; the units preference is read here so no surface can forget it. A
-	 * missing value is a dash, never a blank.
-	 */
 	import { Chip, ChipRow } from '$lib/components/common';
 	import { entityPicture } from '$lib/components/EntityPreview.svelte';
 	import { linkMarks } from '$lib/entity/entity-picture';
@@ -22,12 +17,7 @@
 	interface Props {
 		kind: FieldKind;
 		value: unknown;
-		/**
-		 * Where it names something with a page of its own (`linkFor`); the address and the picture
-		 * together.
-		 */
 		link?: RecordLink | null;
-		/** A value that leads somewhere stays a link: one press cannot open and copy. */
 		copyable?: boolean;
 	}
 
@@ -35,12 +25,8 @@
 
 	const NOTHING = '—';
 
-	/* Link marks that answered 404, taken out so a failed `<img>` leaves no gap. */
 	const unmarked = new SvelteSet<string>();
 
-	/*
-	 * A value a stash-box sent with no field here: by `name` or `id`, else JSON, which is honest.
-	 */
 	function plainly(what: unknown): string {
 		if (what === null || what === undefined) return NOTHING;
 		if (Array.isArray(what)) {
@@ -58,14 +44,12 @@
 		return String(what);
 	}
 
-	/* A `date` is a CALENDAR day (`calendarDay`); a `timestamp` a moment, held in seconds. */
 	function seconds(held: unknown): number | null {
 		if (typeof held === 'number') return held;
 		const parsed = Date.parse(String(held));
 		return Number.isNaN(parsed) ? null : parsed / 1000;
 	}
 
-	/* A dash where `facts` will not vouch for a number; anything else is drawn as it came. */
 	function drawn(written: string | null): string {
 		if (written !== null) return written;
 		return typeof value === 'number' ? NOTHING : String(value);
@@ -100,7 +84,6 @@
 					? (facts.dimensions(value[0] as number, value[1] as number) ?? NOTHING)
 					: String(value);
 			case 'codec':
-				// From the table the stats panel reads, so one fact has one spelling.
 				return facts.codec(String(value)) ?? String(value);
 			case 'depth':
 				return drawn(facts.depth(value as number));
@@ -112,18 +95,14 @@
 	function wordedText(): string {
 		switch (kind) {
 			case 'word':
-				// "Blonde", never `BLONDE` (`$lib/entity/constant-word`).
 				return constantSaid(value);
 			case 'country':
-				// An unknown code comes back as itself, so a wrong value shows.
 				return countryName(value);
 			case 'length':
 				return typeof value === 'number' ? height(value, appearance.units) : String(value);
 			case 'year':
-				// Not a number formatter, which would draw 1991 as "1,991".
 				return String(value);
 			case 'flag':
-				// A flag is answered for everybody, never the dash; `false`, 0 and "0" are No.
 				return value === false || value === 0 || value === '0' ? 'No' : 'Yes';
 			default:
 				return String(value);
@@ -132,22 +111,14 @@
 </script>
 
 {#if empty}
-	<!-- An empty list is nothing, as an empty box is. -->
 	<span class="unset">{NOTHING}</span>
 {:else if link}
-	<!--
-	First: where the row leads matters more than its stored type. A chip, a noun with a page.
-	-->
 	<Chip tone="quiet" href={link.href} picture={entityPicture(link.kind, link.id, text)}>
 		{text}
 	</Chip>
 {:else if kind === 'names'}
-	<!-- The `<li>` is the caller's: `ChipRow` is a real list. -->
 	<ChipRow label="Values">
-		<!--
-		POSITION in every key: a stash-box's list may repeat a string, and a duplicate key is a hard
-		error.
-		-->
+		<!-- quirk: A stash-box's list may repeat a string, and Svelte throws on a repeated each key -->
 		{#each list as one, at (`${at}:${String(one)}`)}<li><Chip>{String(one)}</Chip></li>{/each}
 	</ChipRow>
 {:else if kind === 'tags'}
@@ -165,11 +136,6 @@
 			{@const site = (one as { site_name?: string | null }).site_name ?? null}
 			{@const mark = linkMarks(url, site).find((address) => !unmarked.has(address))}
 			<li>
-				<!--
-				`noreferrer` keeps this install's address from the site. The site's mark before the
-				words,
-				decorative and dropped when it fails (`linkMarks`).
-				-->
 				<a href={webHref(url)} target="_blank" rel="noopener noreferrer external">
 					{#if mark}<img
 							class="mark"
@@ -184,11 +150,6 @@
 		{/each}
 	</ul>
 {:else if kind === 'link'}
-	<!--
-	One address, wrapping inside a `<span>`; the whole of it in the app's tooltip (`title` is
-	refused)
-	and `aria-label`. `shrinks`, so the clipped line can reach its ellipsis.
-	-->
 	<Tooltip label={String(value)} placement="top" shrinks>
 		<span class="one-link" aria-label={String(value)}>
 			<a href={webHref(String(value))} target="_blank" rel="noopener noreferrer external">
@@ -197,7 +158,6 @@
 		</span>
 	</Tooltip>
 {:else if kind === 'sources'}
-	<!-- Read-only by declaration: the look-up sheet is where links are kept and forgotten. -->
 	<ul class="sources">
 		{#each list as one, at (`${at}:${String((one as { box_id?: string }).box_id ?? one)}`)}
 			{@const held = one as {
@@ -213,10 +173,6 @@
 						<span class="when">asked {onRecord(held.fetched_at, { inline: true })}</span>
 					</Tooltip>
 				{/if}
-				<!--
-				Under ITS box's name and key, untranslated: a value with no field of Sift's has no
-				word of Sift's.
-				-->
 				{#if said.length > 0}
 					<dl class="said">
 						{#each said as [key, what] (key)}
@@ -255,7 +211,6 @@
 		font: var(--text-body);
 	}
 
-	/* An UNSET VALUE, said quietly. */
 	.unset {
 		color: var(--sift-ink-3);
 	}
@@ -266,7 +221,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* The data face: no ligatures, no reordering of a filename. */
 	.exact {
 		font: var(--text-data);
 		overflow-wrap: anywhere;
@@ -281,12 +235,10 @@
 		gap: var(--space-1);
 	}
 
-	/* Ink and hover are `app.css`'s; an address has no spaces, so it may break anywhere. */
 	.links a {
 		overflow-wrap: anywhere;
 	}
 
-	/* A row a finger tall each on a phone; the clipped one gives its padding back. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.links {
 			gap: 0;
@@ -311,9 +263,6 @@
 		}
 	}
 
-	/*
-	 * The site's mark, `1lh` tall, inline on the first line so the address still wraps as before.
-	 */
 	.links .mark {
 		display: inline-block;
 		inline-size: 1lh;
@@ -332,7 +281,6 @@
 		gap: var(--space-1);
 	}
 
-	/* A footnote to the box's line, quieter and indented. */
 	.said {
 		margin: var(--space-1) 0 0;
 		display: grid;
@@ -369,7 +317,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* ONE line, clipped: a wrapped download address would move the page on Edit. */
 	.one-link {
 		display: block;
 		min-inline-size: 0;

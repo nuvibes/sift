@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder past Windows' limit is scanned, watched, caught up and browsed as any other."""
 
 from __future__ import annotations
 

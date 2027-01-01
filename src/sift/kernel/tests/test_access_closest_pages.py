@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page in Closest match order read from its words: the files, the order and the total of the
-walk that sorts every match, for a narrow filter beside broad words at the price of the filter."""
 
 from __future__ import annotations
 
@@ -10,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-import sift.kernel.selections.schema  # noqa: F401 (a selection's pages are read)
+import sift.kernel.selections.schema  # noqa: F401
 from sift.kernel.access import (
     RELEVANCE,
     AllOf,
@@ -35,7 +33,6 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-#: Files holding the word, and as many as a fifth of them that do not.
 _FILES = 60
 _PLAIN = 12
 
@@ -66,7 +63,6 @@ async def _more(db: Database, root_id: str, names: list[str], start: int) -> lis
 
 
 def _names(count: int, start: int = 0) -> list[str]:
-    """Names holding the word once or twice, so scores tie and differ, a few with a short word."""
     return [
         f"harbour {'harbour ' if n % 2 else ''}{'zq ' if n % 7 == 0 else ''}{n:05d}.mp4"
         for n in range(start, start + count)
@@ -120,7 +116,6 @@ async def library(
     for asset_id in (*made[:45], *plain[:5]):
         await access.grant(ObjectType.ITEM, asset_id, actors.guest.id, Effect.SHARE)
     for viewer in (actors.admin, actors.guest):
-        # The guest's marks reach past what is shared with them.
         await _mark(temp_db, viewer, [*made[3:50:6], plain[1]])
     return {"made": made, "plain": plain, "tag": tag}
 
@@ -151,7 +146,6 @@ async def _page(
 async def _same(
     monkeypatch: pytest.MonkeyPatch, db: Database, viewer: Viewer, asked: AssetFilter, **more: Any
 ) -> tuple[tuple[int, int, list[str]], Counted]:
-    """The page, checked against the walk that sorts every match."""
 
     async def walked(*_: Any, **__: Any) -> None:
         return None
@@ -290,8 +284,6 @@ async def test_a_viewer_with_no_counts_is_shown_nothing(
 async def test_a_narrow_filter_beside_broad_words_does_not_pay_for_the_words(
     actors: Actors, temp_db: Database, root: str, analysed: bool
 ) -> None:
-    """The same few favorites beside words matching four times the files: nothing more where there
-    are none, and a glance at each match, never its score or its file, where there are some."""
 
     async def strip(beside: Node) -> int:
         asked = _asked(beside)
@@ -317,7 +309,6 @@ async def test_a_narrow_filter_beside_broad_words_does_not_pay_for_the_words(
 async def test_a_page_of_broad_words_reads_few_of_their_files(
     actors: Actors, temp_db: Database, root: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Names of many lengths, so few files tie with the nearest.
     await _more(temp_db, root, [f"harbour {'x' * (n % 199)} {n}.mp4" for n in range(300)], 0)
     await index_assets(temp_db, rebuild=True)
     _, counted = await _same(monkeypatch, temp_db, actors.admin, _asked(), limit=5)
@@ -333,7 +324,6 @@ async def test_a_page_of_broad_words_reads_few_of_their_files(
 async def test_a_guests_files_they_are_not_shown_cost_them_nothing(
     access: Repository, actors: Actors, temp_db: Database, root: str
 ) -> None:
-    """The word in many files kept from them, or in none more, takes a guest the same steps."""
     shared = await _more(temp_db, root, _names(20), 0)
     await index_assets(temp_db, rebuild=True)
     for asset_id in shared:

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two libraries pointed at one backup folder each keep their own last few.
-
-A duplicate and an imported library start out pointed wherever their original was, and somebody
-may point two libraries at one folder on purpose. Rotation deletes only the backups THIS library
-made, recognised by the mark in their names, so neither library can take the other's.
-"""
 
 from __future__ import annotations
 
@@ -32,8 +26,6 @@ async def test_rotation_never_deletes_another_librarys_backups_in_a_shared_folde
     elsewhere: Path,
     actors: Actors,
 ) -> None:
-    """The other library's backups are OLDER than every one this library writes, which is exactly
-    what a rotation counting the whole folder would delete first."""
     theirs = "ba9876543210"
     assert await backup.library_mark() != theirs
     other = [
@@ -64,8 +56,6 @@ def test_a_library_keeps_its_mark_and_a_second_library_gets_its_own(tmp_path: Pa
 
 
 def test_a_library_copied_by_hand_stops_sharing_its_originals_mark(tmp_path: Path) -> None:
-    """The mark file travels with a folder somebody copies; the copy must not rotate the
-    original's backups, so a mark written for another folder is made again."""
     original = tmp_path / "original" / "data"
     mark = mark_of_library(original)
     copied = tmp_path / "copied" / "data"
@@ -76,8 +66,6 @@ def test_a_library_copied_by_hand_stops_sharing_its_originals_mark(tmp_path: Pat
 
 
 def test_a_mark_that_is_not_one_is_made_again(tmp_path: Path) -> None:
-    """The mark goes into backup names that rotation matches; a damaged one would put a name on
-    a backup that rotation can never recognise again, so it is replaced, never carried."""
     data_dir = tmp_path / "library" / "data"
     data_dir.mkdir(parents=True)
     here = os.path.normcase(os.path.abspath(data_dir))

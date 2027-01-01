@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""App History with Hidden shut: a folded line read from its press's stored totals less what the
-admin's Hidden holds back is the line the walk of its acts gives, after every write that can hide or
-show an act's subject; it costs what is held back and not the press; a guest reads none of it."""
 
 from __future__ import annotations
 
@@ -40,7 +37,6 @@ def _id(n: int) -> str:
 
 @pytest.fixture
 async def record(temp_db: Database) -> Database:
-    """An admin with a row of each of `FILES` files, five people and three tags."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute(
@@ -71,9 +67,6 @@ async def record(temp_db: Database) -> Database:
 
 
 async def _press(db: Database, acts: int, *, first: int = 0, at: int = AT) -> None:
-    """`acts` filings by one task a second apart: each done with one of five people, about a file
-    of its own, a file it shares with the next act, a tag and the next person. Past `FILES` the
-    files are gone from the library, which an admin is told of."""
     async with db.write() as connection:
         for n in range(first, first + acts):
             await connection.execute(
@@ -84,7 +77,6 @@ async def _press(db: Database, acts: int, *, first: int = 0, at: int = AT) -> No
             )
             for kind, subject, name in (
                 ("asset", f"a{n:04d}", f"A{n:04d}"),
-                # Named apart by the two acts about it, the later one's name the larger.
                 ("asset", f"a{n // 2 + 150:04d}", f"A{n // 2 + 150:04d} {n % 2}"),
                 ("tag", f"t{n % 3}", f"T{n % 3}"),
                 ("person", f"p{(n + 1) % 5}", f"P{(n + 1) % 5}"),
@@ -97,7 +89,6 @@ async def _press(db: Database, acts: int, *, first: int = 0, at: int = AT) -> No
 
 
 async def _many_files(db: Database, first: int, at: int) -> None:
-    """Two presses on many files, a minute apart: each shown while any file it names is."""
     async with db.write() as connection:
         for n, files in ((first, (0, 1, 2)), (first + 1, (3, 4))):
             await connection.execute(
@@ -151,7 +142,6 @@ KINDS = (None, "asset", "person", "tag", "folder")
 
 
 async def _shown(db: Database, viewer: Viewer, kind: str | None) -> int:
-    """How many presses the feed holds, every act of the record asked of the vault."""
     values = {"viewer": viewer.id, "reveal": int(viewer.show_hidden), "admin": 1, "kind": kind}
     row = await db.fetch_one(
         _SHOWN_PRESSES, {**values, "verb": None, "decisions": 0, "ledger": "ledger"}
@@ -161,15 +151,12 @@ async def _shown(db: Database, viewer: Viewer, kind: str | None) -> int:
 
 
 def _nothing_kept(patch: pytest.MonkeyPatch) -> None:
-    """The page read from what Hidden holds itself, as while a file is still to be counted."""
     for narrowed in ("", "_KIND"):
         patch.setattr(history_feed_pages, f"_KEPT{narrowed}_PAGE", "SELECT 0 AS total WHERE 0")
         patch.setattr(history_feed_pages, f"_KEPT{narrowed}_TOTAL", "SELECT NULL AS total")
 
 
 async def _same_as_walked(db: Database) -> None:
-    """The page read each way, whichever its size would choose, and narrowed to each kind, verb and
-    to receipts alone."""
     assert await totals_differences(db) == []
     assert await held_differences(db) == []
     for viewer in (ADMIN, replace(ADMIN, show_hidden=True)):
@@ -207,14 +194,11 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
     await _many_files(record, 5_000, AT + 50_000)
     await _same_as_walked(record)
     movers = (
-        # A file in Hidden, then the file the press's newest act was about.
         "UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'",
         "UPDATE viewer_assets SET concealed = 1 WHERE asset_id IN ('a0259', 'a0279')",
-        # Every file one press on many files names, then one of them out again.
         "UPDATE viewer_assets SET concealed = 1 WHERE asset_id IN ('a0003', 'a0004')",
         "UPDATE viewer_assets SET concealed = 0 WHERE asset_id = 'a0004'",
         "UPDATE viewer_assets SET concealed = 0 WHERE asset_id = 'a0010'",
-        # A person the acts are about, then one they were done with, then a tag, in Hidden.
         "INSERT INTO person_user_state (person_id, user_id, hidden, updated_at)"
         " VALUES ('p3', :admin, 1, 0)",
         "INSERT INTO person_user_state (person_id, user_id, hidden, updated_at)"
@@ -222,13 +206,10 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
         "INSERT INTO tag_user_state (tag_id, user_id, hidden, updated_at)"
         " VALUES ('t2', :admin, 1, 0)",
         "DELETE FROM person_user_state WHERE person_id = 'p3'",
-        # Every file of a tag in Hidden: its counts cross.
         "INSERT INTO viewer_entity_counts (user_id, kind, object_id, permitted, concealed)"
         " VALUES (:admin, 'tag', 't0', 4, 4)",
-        # A file gone from the library, and one with no row of this admin's.
         "DELETE FROM assets WHERE id = 'a0020'",
         "DELETE FROM viewer_assets WHERE asset_id = 'a0030'",
-        # The larger name a thing was done with carried only by acts held back.
         "UPDATE workbench_decisions SET object_name = 'zz' WHERE object_id = 'p3'"
         " AND id IN (SELECT decision_id FROM workbench_decision_subjects"
         " WHERE subject_id IN ('a0259', 'a0279'))",
@@ -236,7 +217,6 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
     for mover in movers:
         await record.execute(mover, {"admin": ADMIN.id} if ":admin" in mover else ())
         await _same_as_walked(record)
-    # An act arriving about a file in Hidden, and a file in Hidden arriving on an older act.
     await _press(record, 2, first=260, at=AT + 260)
     await record.execute(
         "UPDATE viewer_assets SET concealed = 1 WHERE asset_id IN ('a0261', 'a0280')"
@@ -248,8 +228,6 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
         (_id(100),),
     )
     await _same_as_walked(record)
-    # Two tags of one moment, told apart by their latest act, which is held back; then a tag whose
-    # newest moment is held back while its latest act by id is not.
     acts = (
         (9_000, AT + 300, ("a0290", "tx")),
         (262, AT + 300, ("a0291", "tx", "ty")),
@@ -282,8 +260,6 @@ async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
         await _same_as_walked(record)
 
 
-#: Presses of one act, each held back in one way alone, and one that is not: what each was done
-#: with, and what it was about.
 HELD_ONE_WAY: dict[str, tuple[str | None, tuple[tuple[str, str], ...]]] = {
     "nothing held": ("p1", (("asset", "a0001"),)),
     "done with a person in Hidden": ("p4", ()),
@@ -342,7 +318,6 @@ async def test_a_press_held_back_in_one_way_alone_is_off_the_page(record: Databa
         await _same_as_walked(record)
     ((line,), total) = await presses_recent(record, ADMIN)
     assert (total, line.event.id) == (1, _id(0))
-    # A press on many files is shown while any of them may be.
     await record.execute("UPDATE workbench_decisions SET touched = 2 WHERE id = ?", (two_files,))
     await _same_as_walked(record)
     assert (await presses_recent(record, ADMIN))[1] == 2
@@ -352,8 +327,6 @@ async def test_a_press_held_back_in_one_way_alone_is_off_the_page(record: Databa
 async def test_the_way_a_page_is_read_is_the_one_that_costs_less(
     record: Database, filing: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The closings where Hidden holds more files than there are presses, or while a filing of the
-    admin's may leave one of its files without a row; what Hidden holds everywhere else."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     if not filing:
         _nothing_kept(monkeypatch)
@@ -377,7 +350,6 @@ async def test_the_way_a_page_is_read_is_the_one_that_costs_less(
 
 
 async def _cost(db: Database, holding: str, kind: str | None = None) -> int:
-    """The engine steps of the page's one statement holding `holding`."""
     counted = Counted(db.path)
     try:
         await presses_recent(cast(Database, counted), ADMIN, kind=kind)
@@ -394,7 +366,6 @@ async def _cost(db: Database, holding: str, kind: str | None = None) -> int:
 async def test_what_hidden_holds_is_sought_and_not_walked_for_each_press(
     record: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every press is asked whether a thing it names is in Hidden: each by a seek."""
     _nothing_kept(monkeypatch)
     for n in range(60):
         await _press(record, 1, first=n, at=AT + n * 9_000)
@@ -432,7 +403,6 @@ async def test_a_kind_costs_its_presses_and_never_their_acts(
 async def test_a_kind_asks_the_vault_only_of_presses_hidden_holds_an_act_of(
     record: Database,
 ) -> None:
-    """A press in sight costs its place in the count, and one act in Hidden is still off the page."""
     await record.execute("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'")
 
     async def steps(first: int, presses: int) -> int:
@@ -446,7 +416,6 @@ async def test_a_kind_asks_the_vault_only_of_presses_hidden_holds_an_act_of(
 
 
 async def _page_steps(db: Database, kind: str | None, *, limit: int = DEFAULT_LIMIT) -> int:
-    """The engine steps of every statement of one page."""
     counted = Counted(db.path)
     try:
         await presses_recent(cast(Database, counted), ADMIN, kind=kind, limit=limit)
@@ -459,8 +428,6 @@ async def _page_steps(db: Database, kind: str | None, *, limit: int = DEFAULT_LI
 async def test_a_long_press_partly_in_hidden_costs_its_acts_once(
     record: Database, kind: str | None
 ) -> None:
-    """Every thing it was done with has an act in sight and one held back: each is read again from
-    one walk of the press, never a walk of the press for each."""
 
     async def steps(acts: int) -> int:
         await record.execute("DELETE FROM workbench_decisions")
@@ -492,7 +459,6 @@ async def test_a_long_press_partly_in_hidden_costs_its_acts_once(
 async def test_a_press_held_back_by_what_it_was_done_with_alone_is_off_the_page(
     record: Database,
 ) -> None:
-    """Its acts name nothing in Hidden; the person they were done with is."""
     await _press(record, 3)
     await record.execute("DELETE FROM workbench_decision_subjects WHERE kind = 'person'")
     await _many_files(record, 5_000, AT + 50_000)
@@ -511,7 +477,6 @@ async def test_a_press_held_back_by_what_it_was_done_with_alone_is_off_the_page(
 
 
 async def test_a_folder_in_hidden_leaves_the_line_the_walk_gives(record: Database) -> None:
-    """A press some acts of which name a folder: one there, one gone, and one said by its path."""
     folders = (("f0", None, "", "Shelf"), ("f1", "f0", "Low Tide", "Low Tide"))
     async with record.write() as connection:
         await connection.execute(
@@ -552,7 +517,6 @@ async def test_a_folder_in_hidden_leaves_the_line_the_walk_gives(record: Databas
 
 
 async def _steps(db: Database, viewer: Viewer) -> tuple[int, list[str]]:
-    """What one page costs, on a connection opened while the budget hears, as only such counts."""
     heard: list[StatementRun] = []
     budget = statement_budget()
     budget.heard = heard
@@ -588,10 +552,8 @@ async def test_a_guest_reads_no_stored_total_and_is_told_nothing_by_one(record: 
     await record.execute("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'")
     steps, statements = await _steps(record, guest)
     lines = [_line(one) for one in (await presses_recent(record, guest))[0]]
-    # Only the page looks there, for which presses to ask the vault of; no line's count or name.
     stored = [sql for sql in statements if "workbench_press_" in sql]
     assert stored and all("workbench_seen_presses" in sql for sql in stored)
-    # Its twin: the same record with every stored total wrong.
     await record.execute("UPDATE workbench_press_totals SET acts = acts + 7, kinds = '{}'")
     await record.execute("UPDATE workbench_press_objects SET acts = acts + 7, name = 'other'")
     assert (await _steps(record, guest))[0] == steps

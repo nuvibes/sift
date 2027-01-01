@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What went before a table was kept is written into it by the step that adds the table, and only
-then: run again, it would write back what has been answered or let go since."""
 
 from __future__ import annotations
 
@@ -8,7 +6,7 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, gone_from_hidden, merged
 from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import Actor, Object, record_event
@@ -24,7 +22,6 @@ GONE = "01HX0000000000000000000703"
 
 @pytest.fixture
 async def library(temp_db: Database) -> Database:
-    """A User, and one person merged into another before either table was kept."""
     await temp_db.initialize_schema()
     admin = await create_user(temp_db, Role.ADMIN)
     await temp_db.execute(
@@ -79,7 +76,6 @@ async def test_a_library_already_at_the_version_is_not_filled_again(
 async def test_a_library_that_keeps_no_record_has_only_its_files_to_go_by(
     library: Database,
 ) -> None:
-    """The record is a feature's own table: without it nothing that went is known by name."""
     await without_the_record(library)
 
     async with library.write() as connection:
@@ -91,7 +87,6 @@ async def test_a_library_that_keeps_no_record_has_only_its_files_to_go_by(
 
 
 async def test_a_start_on_a_library_that_lost_the_table_does_not_stop(library: Database) -> None:
-    """A damaged library can record the version and hold no table: the start goes on."""
     async with library.write() as connection:
         await connection.execute("DROP TABLE gone_from_hidden")
         await gone_from_hidden.keep_true(connection)

@@ -1,11 +1,3 @@
-/* A shape, drawn as the shape.
- *
- * Words do not say what a wall will look like: "One above two" and "Two above one" are one word
- * apart and describe opposite pictures. What matters about this component is that the picture is
- * built from the SAME `grid-template` the wall itself is drawn with, so it cannot come to disagree
- * with what choosing it produces, and that there is one block per place.
- */
-
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import LayoutGlyph from './LayoutGlyph.svelte';
@@ -49,8 +41,6 @@ it('is laid out by the same template the wall uses, not a second table of pictur
 });
 
 it('sets the shape through the CSSOM rather than as a style attribute', () => {
-	// The policy this app is served under refuses inline styles, and it refuses them silently, so
-	// a glyph written that way draws as the fallback and nothing anywhere says why.
 	draw('grid');
 
 	const glyph = host.querySelector('.glyph') as HTMLElement;
@@ -60,7 +50,5 @@ it('sets the shape through the CSSOM rather than as a style attribute', () => {
 it('is hidden from a screen reader, because it is a picture of what the words beside it say', () => {
 	draw('grid');
 
-	// The ROOT of whatever it draws, rather than a named box inside it: hiding an inner element
-	// and leaving the outer one announced is exactly the fault this is here to catch.
 	expect(host.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
 });

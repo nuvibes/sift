@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The decisions Get to know Sift asks about are found by a seek, never by walking an actor's past.
-
-One admin can stand behind hundreds of thousands of decisions; a goal not reached yet would walk
-every one of them on each read of the page.
-"""
 
 from __future__ import annotations
 
@@ -35,7 +30,6 @@ async def test_each_decision_goal_seeks_its_queue_or_verb(temp_db: Database) -> 
             plan = [
                 str(row[3])
                 for row in await connection.execute_fetchall(
-                    # EXPLAIN takes a statement, not a value, so there is no placeholder for it.
                     "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
                     bound,
                 )

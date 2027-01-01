@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag's history, over HTTP.
-
-The read is proved in the kernel beside the tables it gathers. What is proved here is what only the
-route decides: that a tag this user may not be shown answers the same 404 an id that was never
-minted gets, that the limit is a bounded query parameter, and that the reply carries every field a
-client was promised, because a field that quietly stopped being sent is a link nothing draws and no
-failure anywhere.
-"""
 
 from __future__ import annotations
 
@@ -88,7 +80,6 @@ def test_the_newest_rename_is_undone_from_history_and_only_that_one(client: Test
     older = str(first["undo"]["id"])
     assert client.put(f"/api/tags/{tag}", json={"name": "seaside"}).status_code == 200
 
-    # Only the newest offers it, and the older one is refused, so "lakeside" is never lost.
     offered = [one["undo"] for one in _renames(client, tag) if one["undo"]]
     assert len(offered) == 1 and offered[0]["id"] != older
     assert client.post(f"/api/tags/renames/{older}/undo").status_code == 404
@@ -110,7 +101,6 @@ def test_a_rename_back_to_a_name_taken_since_is_refused(client: TestClient) -> N
     undo = str(renamed["undo"]["id"])
     refused = client.post(f"/api/tags/renames/{undo}/undo")
     assert refused.status_code == 409
-    # The words a rename on the wall says for a name in use, said as they stand.
     assert refused.json()["detail"] == 'You already have a Tag called "poolside"'
     assert refused.headers.get("Sift-Said") == "words"
     assert client.get(f"/api/tags/{tag}").json()["name"] == "lakeside"

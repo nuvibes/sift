@@ -7,20 +7,12 @@ import { rewrite } from './routes';
 import { removePeople, seedPeople } from './seed';
 import { agreed, settled } from './settled';
 
-/*
- * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, a pull
- * at the top of a list stays in the list, a stroke up or down the viewer turns to the next file and
- * one across closes it or opens Info, one tap leaves a picture alone, and every press on the pager, the file's bar and the
- * sharing panel can be reached. The library is intercepted, so the files are the same each run.
- */
-
 const PHONES = [
 	{ width: 412, height: 915 },
 	{ width: 360, height: 800 }
 ] as const;
 
 const FINGER = 48;
-/** How tall a phone's browser toolbar is. */
 const TOOLBAR = 56;
 
 const REAL_MP4 = readFileSync(
@@ -55,7 +47,6 @@ const PHOTO = {
 	original_filename: 'photo.jpg'
 };
 
-/** One file on the wall, of a library of several pages. */
 async function serve(page: Page, file: typeof CLIP | typeof PHOTO): Promise<void> {
 	const json = (body: unknown) => ({
 		status: 200,
@@ -106,10 +97,7 @@ async function openTheFile(page: Page, file: typeof CLIP | typeof PHOTO): Promis
 	return picture.first();
 }
 
-/**
- * Raise a `contextmenu` on whatever is drawn at the middle of the picture, and answer whether the
- * app refused it. Raised by hand: a long touch sent to this browser raises none, as a phone's does.
- */
+// quirk: A long touch that Playwright sends raises no contextmenu event
 async function refused(picture: Locator, pointerType: 'touch' | 'mouse'): Promise<boolean> {
 	return picture.evaluate((element, kind) => {
 		const box = element.getBoundingClientRect();
@@ -128,7 +116,6 @@ async function refused(picture: Locator, pointerType: 'touch' | 'mouse'): Promis
 	}, pointerType);
 }
 
-/** A phone's dialog stands on the foot of the window, all its width, under a head with a Close. */
 async function fromTheFoot(
 	page: Page,
 	sheet: Locator,
@@ -146,7 +133,6 @@ async function fromTheFoot(
 	expect(close.width, 'Close is narrower than a finger').toBeGreaterThanOrEqual(FINGER);
 }
 
-/** The buttons of a bar that a finger cannot press all over: covered, cut or off the screen. */
 async function unreachable(bar: Locator): Promise<string[]> {
 	return bar.evaluate((element) => {
 		const lost: string[] = [];
@@ -185,7 +171,6 @@ for (const file of [PHOTO, CLIP]) {
 	}) => {
 		const picture = await openTheFile(page, file);
 		expect(await refused(picture, 'touch'), 'the viewer let the browser menu up').toBe(true);
-		// A mouse's right-click opens the file's own menu in the browser's place, and a hold does not.
 		const menu = page.getByRole('menu');
 		await expect(menu).toHaveCount(0);
 		expect(await refused(picture, 'mouse'), "the browser's menu came up over ours").toBe(true);
@@ -193,7 +178,6 @@ for (const file of [PHOTO, CLIP]) {
 		await page.keyboard.press('Escape');
 		await expect(menu).toHaveCount(0);
 
-		// A tap on a picture puts its controls away, so only a clip's are asked for by one.
 		if (file.media_type === 'video') await picture.tap();
 		await page.getByRole('button', { name: 'Full screen', exact: true }).tap();
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
@@ -244,7 +228,6 @@ test('a word that acts is pressed on its own line, with another on the line belo
 	const drawn = page.locator('button.btn:has(> .label)').first();
 	await expect(drawn).toBeAttached();
 	const met = await drawn.evaluate((button) => {
-		// Two presses dressed as links by the button's own styles, each in a line of its own.
 		const block = document.createElement('div');
 		block.style.cssText = 'position: fixed; inset: 200px auto auto 40px; z-index: 9999;';
 		const words = ['upper', 'lower'].map((name) => {
@@ -280,7 +263,6 @@ test('Save stays over the keyboard while a PIN is typed', async ({ page }) => {
 	await page.getByRole('button', { name: 'Create a PIN to use Hidden' }).click();
 	const sheet = page.locator('.sheet');
 	await settled(sheet);
-	// The window gives way to the keyboard, which leaves about half of it.
 	const left = 480;
 	await page.setViewportSize({ width: PHONES[1].width, height: left });
 	await agreed(page, () => sheet.boundingBox());
@@ -297,7 +279,6 @@ test('Save stays over the keyboard while a PIN is typed', async ({ page }) => {
 });
 
 test('a pull past the top of a list stays in the app', async ({ page }) => {
-	// The browser's own pull to refresh is a phone's; what turns it off is read here.
 	await serve(page, PHOTO);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -330,8 +311,6 @@ for (const phone of PHONES) {
 				await page.setViewportSize({ width: phone.width, height });
 				await expect.poll(past, `the frame at ${height} high`).toEqual([0, 0, 0]);
 			}
-			/* A phone's browser can keep an old answer to a viewport unit, which this one never does:
-			   the frame is held to the page's own height instead. */
 			const asked = await page.evaluate(() =>
 				[...document.styleSheets]
 					.flatMap((sheet) => [...sheet.cssRules])
@@ -354,7 +333,6 @@ for (const phone of PHONES) {
 			await shot(page, `docked-pager-${phone.width}`);
 			const pager = page.getByRole('navigation', { name: 'Pages' });
 			await expect(pager).toBeVisible();
-			// The pages are one scroll here, so the line that says where it stands is the one press.
 			await expect(pager.getByRole('button')).toHaveCount(1);
 			await expect(pager.locator('button.where .range')).toHaveText(/^\d+ to \d+$/);
 			expect(await unreachable(pager)).toEqual([]);
@@ -363,10 +341,8 @@ for (const phone of PHONES) {
 	});
 }
 
-/** Another file under `file` on the wall, for the viewer to turn to. */
 const AFTER = { ...PHOTO, id: 'p3', original_filename: 'after.jpg' };
 
-/** Two pictures on the wall, the first of the library, with the first of them open. */
 async function openTheFirstOfTwo(page: Page): Promise<void> {
 	await serve(page, AFTER);
 	await serve(page, PHOTO);
@@ -387,7 +363,6 @@ async function openTheFirstOfTwo(page: Page): Promise<void> {
 const viewer = (page: Page) => page.getByRole('dialog').first();
 const named = (page: Page) => page.locator('.sheet > .head .title');
 
-/** One finger drawn over the middle of the picture by so much, slowly enough to be no flick. */
 async function draw(page: Page, x: number, y: number): Promise<void> {
 	const { width, height } = page.viewportSize()!;
 	const from = { x: width / 2 - x / 2, y: height / 2 - y / 2 };
@@ -417,7 +392,6 @@ test('a stroke up turns to the next file and one down to the one before', async 
 	await draw(page, 0, 400);
 	await expect(named(page)).toHaveText('photo.jpg');
 
-	// Nothing is before the first: it gives a little and goes back, and the viewer stays.
 	await draw(page, 0, 400);
 	await expect(page).toHaveURL(/\/asset\/p2$/);
 	await expect(viewer(page)).toBeVisible();
@@ -441,7 +415,6 @@ test('one tap leaves a picture alone on the screen, and the next brings the rest
 	page
 }) => {
 	const picture = await openTheFile(page, PHOTO);
-	// It grows out of its tile as it opens.
 	await settled(page.locator('.sheet').first());
 	const round = [
 		page.locator('.sheet > .head'),
@@ -466,7 +439,6 @@ for (const width of [412, 360, 320]) {
 		await openTheFile(page, PHOTO);
 		await settled(page.locator('.sheet').first());
 		const bar = page.locator('.stage .player-bar');
-		// Neither the position track nor the sound, which a still can never use.
 		await expect(bar.getByRole('slider')).toHaveCount(0);
 		await shot(page, `still-bar-${width}`);
 		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
@@ -511,7 +483,6 @@ for (const width of [412, 360, 320]) {
 		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
 			buttons.map((button) => {
 				const { left, right, width: wide, height } = button.getBoundingClientRect();
-				// Less the glyph, which is a letter of the icon font's own.
 				const words = button
 					.textContent!.replace(/\p{Co}/gu, '')
 					.replace(/\s+/g, ' ')
@@ -519,14 +490,11 @@ for (const width of [412, 360, 320]) {
 				return { name: words, left, right, wide, height };
 			})
 		);
-		// The words, all but the counter's figure, give way to the glyphs where a column cannot hold
-		// one, and are still there to be read out.
 		const clipped = await bar
 			.locator('.words, .label')
 			.evaluateAll((words) => words.map((word) => getComputedStyle(word).clipPath !== 'none'));
 		const narrow = width <= 350;
 		expect(clipped).toEqual([narrow, narrow, false, narrow, narrow, narrow, narrow]);
-		// Each glyph wears its word: a finger has no tooltip to read one from.
 		expect(boxes.map((one) => one.name.replace(/^5 /, ''))).toEqual([
 			'Favorite',
 			'Rate',
@@ -560,7 +528,6 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 		await page.setViewportSize(size);
 		const phone = size.width < 768;
 		const [id] = await seedPeople(page, `e2e-shared-${Date.now()}`, 1);
-		// One guest, whose sign-in is off: the row that names User Management.
 		await page.route('**/api/sharing/users', (route) =>
 			route.fulfill({
 				status: 200,
@@ -588,8 +555,6 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			}
 			await shot(page, `sharing-link-${size.width}`);
 
-			// A choice not applied is asked about, and kept by staying.
-			// The same press at every width: a phone's row is a wide window's.
 			const share = panel.getByRole('button', { name: 'Share', exact: true });
 			if (phone)
 				expect(await reach(share), 'Share is a press too small').toBeGreaterThanOrEqual(FINGER);
@@ -604,7 +569,6 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await expect(question).toBeHidden();
 			await expect(panel.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
 
-			// Escape takes the newest layer alone: the panel under the question stays.
 			await link.click();
 			await expect(question).toBeVisible();
 			await page.keyboard.press('Escape');
@@ -619,7 +583,6 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await expect(heading).toBeVisible();
 			await agreed(page, () => heading.boundingBox());
 			await shot(page, `sharing-followed-${size.width}`);
-			// Settings answers a press: nothing of the panel is left over it.
 			await page.getByLabel('Username').first().click({ timeout: 5000 });
 		} finally {
 			await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -628,7 +591,6 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 	});
 }
 
-/** A finger put down on `on`, drawn `dy` down in steps, slowly enough to be a drag, and let go. */
 async function drag(page: Page, on: Locator, dy: number): Promise<void> {
 	const box = (await on.boundingBox())!;
 	const x = Math.round(box.x + box.width / 2);
@@ -738,7 +700,6 @@ test('the row that removes a file is never the nearest to the thumb', async ({ p
 	await shot(page, 'remove-question');
 });
 
-/** How tall the box around a link is that a finger can press, ring included. */
 async function reach(link: Locator): Promise<number> {
 	return link.evaluate((element) => {
 		const box = element.getClientRects()[0];
@@ -746,20 +707,17 @@ async function reach(link: Locator): Promise<number> {
 		const middle = box.top + box.height / 2;
 		let tall = 0;
 		for (let y = middle - 40; y <= middle + 40; y += 0.5) {
-			// The link's words are a span of their own, over its ring.
 			if (element.contains(document.elementFromPoint(x, y))) tall += 0.5;
 		}
 		return tall;
 	});
 }
 
-/** A photograph for a person to look at, when the run names a folder for them. */
 async function shot(page: Page, name: string): Promise<void> {
 	const folder = process.env.E2E_LOOKS;
 	if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
 }
 
-/* A file with every status a tile can mark. */
 const MARKED = { ...PHOTO, views: 12, hidden: true, hidden_here: true, pinned: true };
 
 test('a tile is its picture: no mark, one tap opens it, and nothing is left showing', async ({
@@ -777,7 +735,6 @@ test('a tile is its picture: no mark, one tap opens it, and nothing is left show
 
 	await page.goBack();
 	await expect(page.locator('.stage')).toHaveCount(0);
-	// The finger's press is still this browser's hover: it lifts nothing and reveals nothing.
 	const tile = frame.locator('.tile');
 	await expect(tile).toHaveCSS('box-shadow', 'none');
 	await expect(tile).toHaveCSS('translate', 'none');
@@ -794,7 +751,6 @@ test.describe('a touch screen too wide to be a phone', () => {
 		await page.goto('/browse');
 		const frame = page.locator('.tile-frame').first();
 		await expect(frame.locator('img')).toBeVisible();
-		// No pointer will come to reveal them, and a press that did would be spent on the reveal.
 		const waiting = frame.locator('.tile-mark-on-hover');
 		expect(await waiting.count()).toBeGreaterThan(0);
 		for (const mark of await waiting.all()) await expect(mark).toHaveCSS('opacity', '1');

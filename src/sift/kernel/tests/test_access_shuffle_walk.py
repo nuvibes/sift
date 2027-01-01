@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A shuffled page read position by position is the sorted shuffle, and costs about a page; a short
-search term is tested only on the files the rest of the filter keeps."""
 
 from __future__ import annotations
 
@@ -28,7 +26,6 @@ from sift.testing.steps import Counted
 
 
 async def _shelf(database: Database, world: World, how_many: int) -> dict[str, str]:
-    """Files alternating video and image, each with a copy, by id to their kind."""
     kinds: dict[str, str] = {}
     for index in range(how_many):
         asset_id = new_id()
@@ -74,7 +71,6 @@ async def test_a_walked_shuffle_is_the_sorted_shuffle(
     monkeypatch: pytest.MonkeyPatch,
     seed: int,
 ) -> None:
-    """Every file once, in the sorted order, a page at any offset or after any row, filtered or not."""
     kinds = await _shelf(temp_db, world, 45)
     every = await _page(access, actors, monkeypatch, walked=True, seed=seed, limit=200)
     assert len(every) == len(set(every)) >= len(kinds)
@@ -113,15 +109,12 @@ async def test_a_walked_shuffle_is_the_sorted_shuffle(
 
 
 def test_a_walked_page_is_put_in_its_shuffles_order_whatever_order_it_came_in() -> None:
-    """The walk's statement asks the planner for no order (an ORDER BY sorts the page through a
-    temporary tree on some engines): the rows are put in order by the position each was read at."""
     came = [{SHUFFLED_AT: position, "id": f"f{position}"} for position in (9, 2, 14, 3)]
     assert [row["id"] for row in shuffled_rows(came)] == ["f2", "f3", "f9", "f14"]
     assert "ORDER BY" not in shuffled_query("1 = 1").rsplit(")", 1)[-1]
 
 
 def test_a_wide_wall_walks_and_a_narrow_one_sorts() -> None:
-    """The library's own shape: a page of sixty of 313,000 walks; a few thousand files sort."""
     assert walks_positions(313_178, 60, 19)
     assert walks_positions(23_299, 60, 19)
     assert walks_positions(250_000, 60, 20)
@@ -132,7 +125,6 @@ def test_a_wide_wall_walks_and_a_narrow_one_sorts() -> None:
 async def _page_steps(
     database: Database, actors: Actors, asset_filter: AssetFilter, **asked: Any
 ) -> int:
-    """The steps of the most expensive statement one page takes."""
     counted = Counted(database.path)
     try:
         await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(
@@ -146,8 +138,6 @@ async def _page_steps(
 async def test_a_shuffled_page_reads_about_a_page(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """On a library a page is a small share of, the shuffle reads the page, not the library: its
-    walk costs about what the newest page costs, where a sort reads every file."""
     await _shelf(temp_db, world, 400)
     newest = await _page_steps(temp_db, actors, AssetFilter(), sort="newest", limit=10)
     shuffled = await _page_steps(temp_db, actors, AssetFilter(), sort="random", seed=3, limit=10)
@@ -157,7 +147,6 @@ async def test_a_shuffled_page_reads_about_a_page(
 async def test_the_walk_seeks_each_row_and_scans_none(
     access: Repository, temp_db: Database
 ) -> None:
-    """The walk's plan reads `assets` and the verdict by key only."""
     connection = sqlite3.connect(temp_db.path)
     try:
         plan = connection.execute(
@@ -187,16 +176,12 @@ async def test_the_walk_seeks_each_row_and_scans_none(
         steps
     )
     assert any("rowid=?" in step for step in steps), steps
-    # The page's positions come in order from the ordered walk, never from a sort of the walk:
-    # a sort would read every position, and an unordered walk could put another page together.
     assert not [step for step in steps if "TEMP B-TREE" in step], steps
 
 
 async def test_a_short_term_is_tested_only_on_what_the_rest_keeps(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Under a narrowing condition a short term reads the narrowed files, alone one pass; both
-    answer the same files."""
     kinds = await _shelf(temp_db, world, 300)
     await index_assets(temp_db, rebuild=True)
     asked = AllOf((Where("assets", tuple(sorted(kinds)[:6])), Where("text_contains")))
@@ -214,8 +199,6 @@ async def test_a_short_term_is_tested_only_on_what_the_rest_keeps(
 async def test_a_column_few_files_carry_is_read_from_its_links(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Under a kind, a column most files carry reads the kind's files; one a handful carry reads
-    its own links, which the kind's list would make a walk of every file of that kind."""
     kinds = await _shelf(temp_db, world, 60)
     tag = new_id()
     await temp_db.execute(
@@ -227,9 +210,6 @@ async def test_a_column_few_files_carry_is_read_from_its_links(
         (image, tag),
     )
     images = AssetFilter(where=Where("media_type", ("image",)))
-    # While the counts kept per kind are filled, the folders column reads the kind's list; once
-    # they are whole, it reads those counts and no file. Its own are filled with the folder
-    # column's other kinds.
     for whole in (False, True):
         await temp_db.execute("UPDATE visibility_by_media SET done = ?", (int(whole),))
         await temp_db.execute("UPDATE visibility_by_column SET done = ?", (int(whole),))
@@ -249,7 +229,6 @@ async def test_a_column_few_files_carry_is_read_from_its_links(
 async def _counts(
     database: Database, actors: Actors, asset_filter: AssetFilter, **asked: Any
 ) -> tuple[int, int, int]:
-    """A page's total and bytes, and how many count statements it took."""
     counted = Counted(database.path)
     try:
         page = await FileReads(cast(Any, counted), cast(Any, None)).visible_assets(
@@ -264,8 +243,6 @@ async def _counts(
 async def test_a_short_first_page_is_its_own_total(
     actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A first page that comes back short counts nothing more, and says what a count says; a page
-    asked for no total counts nothing at all."""
     kinds = await _shelf(temp_db, world, 45)
     await temp_db.execute("UPDATE assets SET size_bytes = rowid * 10")
     chosen = tuple(asset_id for asset_id, kind in kinds.items() if kind == "video")
@@ -285,8 +262,6 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Stills, most of the shelf: their people and folders read as every file's less the videos'
-    say what the stills' own count says, ties in the same order; with the videos left out alone."""
     kinds = await _shelf(temp_db, world, 60)
     folders = []
     for name in ("alpha", "Alpha", "beta"):
@@ -303,7 +278,6 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
             "INSERT INTO people (id, name, created_at) VALUES (?, ?, 0)", (person, name)
         )
         people.append(person)
-    # The stills split evenly, the videos all on one side: a tie the whole column does not have.
     stills_first = sorted(kinds, key=lambda asset_id: (kinds[asset_id] != "image", asset_id))
     for n, asset_id in enumerate(stills_first):
         side = n % 2 if kinds[asset_id] == "image" else 0
@@ -317,9 +291,6 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
             (asset_id, people[side if n % 5 else 2]),
         )
     stills = AssetFilter(where=Where("media_type", ("image",)))
-    # The whole less the rest is how the people column of most kinds is read while the counts
-    # kept per kind are filled; once whole, those counts answer, the same. The folder column's
-    # whole is filled with its counts per kind, so meanwhile it is walked, the same.
     await temp_db.execute("UPDATE visibility_by_media SET done = 0")
     await temp_db.execute("UPDATE visibility_by_column SET done = 0")
     taken = 0
@@ -367,9 +338,6 @@ async def test_a_column_of_most_kinds_is_the_whole_less_the_rest(
 async def test_a_shuffle_walked_while_the_library_passes_a_power_of_two_is_one_permutation(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A walk continued from its last row with the width its first page said brings every file
-    there when it began, each once, however many arrive between its pages; read by a reader that
-    never saw the walk begin, as after a restart."""
     await _shelf(temp_db, world, 12)
     (library,) = await temp_db.fetch_all("SELECT MAX(rowid) AS n FROM assets")
     assert int(library["n"]) < 16
@@ -410,9 +378,6 @@ async def test_a_shuffle_walked_while_the_library_passes_a_power_of_two_is_one_p
 async def test_a_deep_page_begins_at_its_first_row_and_walks_only_itself(
     actors: Actors, world: World, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Deep in a wall a shuffled page is the same page however it is found, and where its first
-    row sits is keyed in memory: the walk reads about a page, where sorting or walking from the top
-    reads every file before it."""
     await _shelf(temp_db, world, 400)
     images = AssetFilter(where=Where("media_type", ("image",)))
     reads = FileReads(temp_db, cast(Any, None))
@@ -436,9 +401,6 @@ async def test_a_deep_page_begins_at_its_first_row_and_walks_only_itself(
 async def test_a_place_counted_in_memory_settles_a_shared_key_by_the_id(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """With a width carried from before the library passed a power of two, files past it share a
-    key with one inside it, and the order puts them by id: a place counted in memory agrees with
-    the order sorted by the engine, file for file."""
     await _shelf(temp_db, world, 40)
     every = [str(row["id"]) for row in await temp_db.fetch_all("SELECT id FROM assets")]
     asked: dict[str, Any] = {"sort": "random", "seed": 3, "shuffle_width": 4}
@@ -452,8 +414,6 @@ async def test_a_place_counted_in_memory_settles_a_shared_key_by_the_id(
 async def test_a_viewer_who_sees_a_small_part_sorts_from_their_own_verdicts(
     world: World, temp_db: Database
 ) -> None:
-    """Where no index holds the order, a read of every kept file walks the side it starts from
-    whole: the viewer's verdicts when they see a small part of the library, never the library."""
     assert sorted_drive(7_000, 313_000) == "verdict"
     assert sorted_drive(313_000, 313_000) == "library"
     assert sorted_drive(70_000, 313_000) == "verdict"

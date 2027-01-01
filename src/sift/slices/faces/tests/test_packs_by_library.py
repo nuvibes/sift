@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A facial fingerprints file is an edition of an earlier one from the same library, never of one
-that merely shares its name."""
 
 from __future__ import annotations
 

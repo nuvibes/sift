@@ -1,13 +1,11 @@
 <script lang="ts">
 	interface Props {
-		/** Rendered height in px. Vector, so any value is sharp. */
 		height: number;
 	}
 
 	let { height }: Props = $props();
 </script>
 
-<!-- The lockup. The mark is the "s", so the word beside it is "ift", never "sift". -->
 <svg
 	style:height="{height}px"
 	fill="currentColor"

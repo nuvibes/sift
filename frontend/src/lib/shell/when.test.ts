@@ -19,16 +19,9 @@ import {
 	timeOfDay
 } from './when';
 
-/* The ladder reads the same in both directions, which is the whole reason it is one function.
-   Written as pairs on purpose: a threshold that moves has to move for the past and the future
-   together, and a test that checked only one half would let them drift. */
-
 const NOW = 1_700_000_000;
 
 describe('sayAgo', () => {
-	/* A backup that has just finished must not read "Last ran any moment" for half a minute: the
-	   row's clock ticks every thirty seconds, so the moment it ended can be ahead of the "now"
-	   it is read against. */
 	it('says a past moment as past even when the clock beside it is behind it', () => {
 		expect(sayAgo(NOW + 20, NOW)).toBe('just now');
 		expect(sayAgo(NOW, NOW)).toBe('just now');
@@ -91,11 +84,6 @@ describe('exactly', () => {
 	});
 });
 
-/* Every moment below is built from LOCAL parts, so the day each one falls on is the same in every
-   zone the suite runs in. The fault these guard against is exactly a day that moves with the
-   zone. And each expectation is built from the formatter's own smaller pieces rather than a
-   literal "3:04 PM", so the suite does not hard-code one locale's spelling while still pinning the
-   SHAPE. (Two cases do assume a locale that writes the day before the time, as English does.) */
 const local = (month: number, day: number, hour: number, minute = 0) =>
 	new Date(2026, month - 1, day, hour, minute).getTime() / 1000;
 const AFTERNOON = local(9, 25, 18);
@@ -169,7 +157,6 @@ describe('a day', () => {
 	});
 
 	it('reads a calendar day from its parts, so it is the same day in every zone', () => {
-		/* `new Date('1991-07-09')` is midnight UTC: the EIGHTH everywhere west of Greenwich. */
 		expect(calendarDay('1991-07-09')).toBe(dayOf(new Date(1991, 6, 9).getTime() / 1000));
 		expect(calendarDay('1991-07-09')).toContain('9');
 	});
@@ -179,8 +166,6 @@ describe('a day', () => {
 	});
 
 	it('heads a run of records once per day, wherever the day changes', () => {
-		/* The Log's lines, oldest first, crossing two midnights: the case a time of day alone
-		   read as one evening. A line with no moment heads nothing and does not end its day. */
 		const run = [local(9, 12, 9), local(9, 12, 23), local(9, 24, 23), null, local(9, 25, 1)];
 
 		expect(dayStarts(run, AFTERNOON)).toEqual([
@@ -257,9 +242,6 @@ describe("the server machine's zone, never the browser's", () => {
 		clock.reset();
 	});
 
-	/* 23:30 on 15 September on a server in New York is 03:30 on the 16th in UTC and 12:30 on the
-	   16th in Tokyo. Two server zones are asked about, so the test reads the same whatever zone the
-	   machine running it is in. */
 	const lateEvening = Date.UTC(2026, 8, 16, 3, 30) / 1000;
 
 	it('writes the day a moment fell on in the server zone', () => {
@@ -296,7 +278,6 @@ describe("the server machine's zone, never the browser's", () => {
 
 	it('counts a day that holds a clock change as one day', () => {
 		clock.takeZone('America/New_York');
-		/* The clocks go back at 2 AM on 1 November 2026 there: that day is 25 hours long. */
 		const saturdayNoon = Date.UTC(2026, 9, 31, 16) / 1000;
 		const sundayNoon = Date.UTC(2026, 10, 1, 17) / 1000;
 		expect(dayHeading(saturdayNoon, sundayNoon)).toBe('Yesterday');
@@ -337,7 +318,6 @@ describe('sayWindow', () => {
 	const HOUR = 3600;
 	const DAY = 86_400;
 
-	/* The shapes the rule names, each from the bounds that should produce it. */
 	it('says a range in one unit, both ends rounded out to a step that grows with the wait', () => {
 		expect(sayWindow(20, 50)).toBe('under a minute');
 		expect(sayWindow(70, 4 * MINUTE)).toBe('under 5 minutes');
@@ -354,9 +334,6 @@ describe('sayWindow', () => {
 		expect(sayWindow(2 * HOUR, 2 * HOUR)).toBe('about 2 hours');
 	});
 
-	/* The figures of one night, before and after: "about 125 minutes to 4 days" put minutes beside
-	   days, and "495 minutes to 13 days" too. Activity sends its figure over 1.3 to its figure
-	   times 1.3. */
 	it("always says the low end: in its own unit where it is nothing in the high end's", () => {
 		expect(sayWindow(12 * HOUR, 27 * HOUR)).toBe('about 12 to 27 hours');
 		expect(sayWindow(125 * MINUTE, 4 * DAY)).toBe('about 2 hours to 4 days');
@@ -365,13 +342,10 @@ describe('sayWindow', () => {
 		expect(sayWindow(20 * MINUTE, 5 * HOUR)).toBe('about 20 minutes to 5 hours');
 		expect(sayWindow(57 * MINUTE, 3 * DAY)).toBe('about 55 minutes to 3 days');
 		expect(sayWindow(2.5 * DAY, 9 * DAY)).toBe('about 2 to 9 days');
-		/* Only a low end under the smallest step is nothing. */
 		expect(sayWindow(3 * MINUTE, 5 * HOUR)).toBe('under 5 hours');
 		expect(sayWindow(0, 4 * DAY)).toBe('under 4 days');
 	});
 
-	/* The scored window (`time_left.window_of`: the high end rounded up on its band's step, the low
-	   end down, and never to nothing from five minutes) lies inside what the words say. */
 	it('says words that hold the window the estimate is scored against', () => {
 		expect(sayWindow(125 * MINUTE, 4 * DAY)).toMatch(/^about 2 hours/);
 		expect(sayWindow(7 * MINUTE, 3 * HOUR)).toBe('about 5 minutes to 3 hours');

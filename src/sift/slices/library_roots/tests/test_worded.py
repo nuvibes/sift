@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A skipped file let through, worded when shown: who asked, and which file.
-
-A stored title of "Asked Sift to look at a skipped file again" names nobody and no file, though the payload
-records its path; the line is worded from the payload when shown.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +34,6 @@ def test_a_file_at_the_top_of_a_library_folder_names_no_folder() -> None:
 
 
 def test_files_that_may_not_be_named_are_still_said_with_who_asked() -> None:
-    """The receipt of a press on files in Hidden lists none of them, and says how many."""
     several = _worded({"brought_back": 1200, "files": [], "roots": [], "unlisted": 1200})
     assert several is not None
     assert several.said == (DOER, " asked Sift to include 1,200 skipped files in the next scan")
@@ -54,7 +48,6 @@ def test_a_record_with_no_path_keeps_its_stored_title() -> None:
 
 
 def test_a_record_that_cannot_be_read_keeps_its_stored_title() -> None:
-    """A payload that is not JSON, or JSON that is not a record, names no file."""
     for payload in ("{not json", json.dumps(["Images/beach-walk.jpg"])):
         recorded = Recorded(
             id="01R", queue="skipped", payload=payload, title="", detail="", decided_at=0

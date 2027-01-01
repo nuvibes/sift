@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Hiding a file splits again only the days that count it: each day keeps a mark of the files it
-counts that were not shown when its split was worked out, and a day whose mark stands keeps its
-split."""
 
 from __future__ import annotations
 
@@ -30,7 +27,6 @@ LATER = at(12, day=DAY + timedelta(days=40))
 
 
 async def _file_days(world: World, last: date = NEXT) -> None:
-    """Add up every day from `DAY` to `last` the way the helper does."""
     stamp = await store.stamp_of(world.db, world.user)
     day = DAY
     while day <= last:
@@ -46,8 +42,6 @@ async def _hide(world: World, asset_id: str, hidden: bool = True) -> None:
 
 
 class _Asked:
-    """The database, keeping the statements asked of it."""
-
     def __init__(self, db: Database) -> None:
         self.db = db
         self.asked: list[str] = []
@@ -111,7 +105,6 @@ async def test_only_the_day_a_hidden_file_was_viewed_is_counted_again(world: Wor
         (NEXT.isoformat(), "viewed_ms"): 0,
     }
     assert asked.asked.count(DAY_PLAYS) == 1
-    # Shown again, both days are as they were filed.
     await _hide(world, first, hidden=False)
     asked = _Asked(world.db)
     assert set((await _read(asked, world, ["viewed_ms"])).values()) == {0}
@@ -214,8 +207,6 @@ async def test_a_day_with_nothing_in_it_is_filed_without_marks(world: World) -> 
 
 
 async def test_a_hide_costs_the_days_it_touched(world: World) -> None:
-    """Twelve days of sittings and one file of one day hidden: under a third of the steps of
-    counting every day again."""
     days = [DAY + timedelta(days=n) for n in range(12)]
     clips = [await world.add_file("video") for _ in days]
     for clip, day in zip(clips, days, strict=True):
@@ -239,9 +230,6 @@ async def test_a_hide_costs_the_days_it_touched(world: World) -> None:
 async def test_every_figure_reads_as_if_every_day_were_counted_again(
     world: World, seed: int
 ) -> None:
-    """Files hidden and shown at random over days of sittings, walls, opinions, downloads and
-    filings, a person hidden and a file deleted among them: every hidden part is the one the whole
-    day counted again gives, and the helper writes the same down."""
     draw = random.Random(seed)
     days = [DAY + timedelta(days=n) for n in range(5)]
     files = [await world.add_file(draw.choice(("video", "image"))) for _ in range(14)]
@@ -287,7 +275,6 @@ async def test_every_figure_reads_as_if_every_day_were_counted_again(
             await world.hide_person("p-1", True)
             await world.bump_stamp()
         elif turn == 6:
-            # A day's stored rows decide what a gone file was, so the helper settles them first.
             while await rollup.split_stale_days(world.db):
                 pass
             assert await stored() == await whole_days()
@@ -332,8 +319,6 @@ async def test_the_helper_settles_every_day_nothing_moved_in_together(world: Wor
     before = await _marks(world)
     await _hide(world, clips[2])
 
-    # The first day imported every file, so its files added move and nothing else of it does. The
-    # day before the hidden file's has it among the files its evening could run on into.
     assert await rollup.split_stale_days(world.db) is True
     moved = {day.isoformat() for day in days[1:3]}
     assert await _stale_days(world) == moved
@@ -404,13 +389,10 @@ async def test_the_helper_gives_an_older_day_its_marks_once(world: World) -> Non
     assert await _marks(world) == marks
     rows = await world.db.fetch_all("SELECT hidden FROM insight_days WHERE metric = 'viewed_ms'")
     assert [row["hidden"] for row in rows] == [0, 0]
-    # Two days marked, the third look finds none, and no turn after it looks again.
     assert looked == 3
 
 
 async def test_the_decisions_of_every_day_are_read_once(world: World) -> None:
-    """A decision on each of six days, about two files in turn: hiding one leaves its days'
-    decisions out, day by day, from one read of them all."""
     days = [DAY + timedelta(days=n) for n in range(6)]
     kept, private = await world.add_file("image"), await world.add_file("image")
     for n, day in enumerate(days):
@@ -428,13 +410,10 @@ async def test_the_decisions_of_every_day_are_read_once(world: World) -> None:
         for metric in ("decided", "decided:queue")
     }
     assert [asked.asked.count(one) for one in (DECIDED, DECIDED_QUEUE)] == [1, 1]
-    # A day split since the hide is not asked about again.
     assert [len(json.loads(p["days"])) for p in asked.bound if "days" in p] == [3, 3]
 
 
 async def test_the_files_that_arrived_on_every_day_are_read_once(world: World) -> None:
-    """A file on each of six days, one of them hidden since: its day alone counts one hidden, from
-    one read of them all."""
     days = [DAY + timedelta(days=n) for n in range(6)]
     files = [await world.add_file("image") for _ in days]
     for file, day in zip(files, days, strict=True):
@@ -450,7 +429,6 @@ async def test_the_files_that_arrived_on_every_day_are_read_once(world: World) -
 async def test_a_reader_of_named_figures_is_given_no_other_of_a_day_that_stands(
     world: World,
 ) -> None:
-    """A day whose split is behind gives every row, since they are split again together."""
     file = await world.add_file("image")
     for person in ("p-one", "p-two"):
         await world.person_on(file, person)

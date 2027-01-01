@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A folder's Properties: when it was made, what is left where the disk cannot be read, and the
- * panel closed or moved to another folder while an answer is on its way. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

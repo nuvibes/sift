@@ -1,4 +1,3 @@
-/* A GIF Sift plays itself: stopped on the frame shown, started again, and ended by a bad frame. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const answers = vi.hoisted(() => ({ fetchInSession: vi.fn() }));
@@ -11,9 +10,7 @@ const FRAMES = 3;
 let decoded: number[] = [];
 let released: string[] = [];
 let given: unknown[] = [];
-/** How long each frame holds, in microseconds, as the decoder says it. */
 let holds: number | null = 40_000;
-/** The frame that will not decode, and the one whose decode waits to be let go. */
 let bad = -1;
 let slow: { frame: number; go: () => void } | null = null;
 let track: { frameCount: number } | null = { frameCount: FRAMES };

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The boot checks the catalog keeps pass over a database with no files under it.
-
-Each puts back what a rebuild of another component's table can take away, and each is guarded on
-that table being there: the schema tests build a catalog with nothing under it, and a check that
-named a missing table would stop the boot rather than skip.
-"""
 
 from __future__ import annotations
 
@@ -36,10 +30,7 @@ async def test_the_boot_checks_leave_a_database_with_no_files_under_it_alone(
 
 
 async def test_the_steps_that_add_marks_and_box_columns_give_what_they_promise() -> None:
-    """Steps 72, 87 and 88 on the bare tables they reach: each column and index they promise, and
-    a second run of 87 and 88 over a library that has them changes nothing. The catalog is at 88
-    or past it, so a library that took them under `schema` is not asked to take them again."""
-    import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel (a test opening the scratch file it made)
+    import aiosqlite  # nosemgrep: sift-no-database-driver-outside-kernel
 
     from sift.kernel.access import schema_columns
     from sift.kernel.access.schema import CATALOG_VERSION

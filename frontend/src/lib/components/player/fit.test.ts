@@ -1,7 +1,3 @@
-/*
- * Whatever a frame holds is fitted: video, picture, and the `<canvas>` a GIF is drawn on where it
- * can be held still. Read from the source, comments out: jsdom lays nothing out.
- */
 import { describe, expect, it } from 'vitest';
 import stageSource from './MediaStage.svelte?raw';
 import cornerSource from './MiniPlayer.svelte?raw';
@@ -53,7 +49,6 @@ describe('the things the frames hold', () => {
 	});
 
 	it('leaves the fit to the stage in a Theater cell, rather than a second copy of it', () => {
-		/* A cell sits inside a stage, so a rule of its own would be a second answer. */
 		expect(fitRules(cellSource)).toHaveLength(0);
 	});
 });

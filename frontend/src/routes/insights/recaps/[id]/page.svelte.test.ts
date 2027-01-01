@@ -1,11 +1,3 @@
-/* One recap, a run of cards down the page.
- *
- * What is held: the cards are a story read one at a time in the order sent, the closing card last,
- * Later and Earlier turning them; under it is the way to the same period on Insights; a card's
- * figure is drawn large with its sentence under it; a
- * locked tile is drawn as one; the placeholder mode's one line is said; and an address with no recap
- * behind it says so without saying why (the same answer for a recap a locked vault leaves out).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -190,7 +182,6 @@ describe('the cards', () => {
 			})
 		);
 		await draw();
-		// Each through the one card, which draws its own picture (its own tests hold the designs).
 		expect(inView().querySelector('.recap-card')?.getAttribute('data-card')).toBe('top_five');
 		expect(inView().textContent).toContain('Elina Sorrel');
 		await later();
@@ -202,10 +193,6 @@ describe('the cards', () => {
 		expect(inView().querySelector('.foot')?.textContent).toContain('September 2026');
 	});
 
-	/* Every card one size so Later stands still: the story is one definite width, its list one
-	   column the whole of it, and the card that width (its own test holds 9:16). Centring the list's
-	   items would let each card's words decide its width again. A layout this runner cannot
-	   measure; the pinned browser suite reads the sizes. */
 	it('stands every card in one width, whatever it says', () => {
 		const rule = (name: string) =>
 			new RegExp(`\\n\\t\\.${name} \\{([^}]*)\\}`).exec(source)?.[1] ?? '';
@@ -288,7 +275,6 @@ describe('saving the deck', () => {
 		expect(host.querySelector('.left-out')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
 			'You can save 3 of 4 cards. 1 names something hidden.'
 		);
-		// The first card out of the set.
 		(host.querySelector('.deck-saves [role="checkbox"]') as HTMLElement).click();
 		flushSync();
 		press('Save 2 as pictures');
@@ -297,7 +283,6 @@ describe('saving the deck', () => {
 			'recap-month-2026-09-3.png',
 			'recap-month-2026-09-4.png'
 		]);
-		// Untyped, so the clipboard refuses each and it lands as a file.
 		expect(saving.deliver.mock.calls.every(([picture]) => (picture as Blob).type === '')).toBe(
 			true
 		);
@@ -343,7 +328,6 @@ describe('saving the deck', () => {
 		expect(laid[0]).toMatch(/recap-card tile/);
 		expect(laid[0]).toMatch(/\bstage\b.*\bsquare\b/);
 		expect(host.querySelector('.stage .recap-card')).toBeNull();
-		// Off again, the picture is the card on screen, 9:16.
 		square.click();
 		flushSync();
 		press('Save as picture');

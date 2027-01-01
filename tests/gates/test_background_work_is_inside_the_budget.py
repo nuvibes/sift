@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Refuses background work outside the share of the processor it is held to in eco mode.
-
-Work put on a thread either waits (on storage, a tool or another process) or computes in this
-process. What waits costs nothing meanwhile. What computes goes through `threads.in_turn`, or in
-eco mode every such thread takes a core of its own while it waits for the interpreter.
-
-`asyncio.to_thread(work)` is therefore taken only where `work` can be seen to wait: a call of the
-standard library that waits, a function that reaches one, in whichever module it is written, or
-one marked `@waits_on_storage`.
-
-A process is started through the tool runner, which puts a background one in the group held to the
-share (`kernel.background_group`).
-"""
 
 from __future__ import annotations
 
@@ -27,8 +14,6 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: The standard library's calls that wait, by name. A name an in-memory object shares counts only
-#: on its module (`ON_ITS_MODULE`).
 WAITS = frozenset(
     {
         "open", "read_bytes", "read_text", "write_bytes", "write_text",
@@ -45,14 +30,11 @@ WAITS = frozenset(
     }
 )  # fmt: skip
 ON_ITS_MODULE = {"copy": "shutil", "replace": "os", "remove": "os", "connect": "sqlite3"}
-#: Handles and processes given to a thread directly.
 ON_A_HANDLE = frozenset({"write", "read", "close", "wait", "cleanup", "replace"})
 
 MARKER = "waits_on_storage"
-#: Where threads are handed out: the one module that may put unnamed work on one.
 HANDS_OUT = "sift.kernel.threads"
 
-#: Pools of threads of their own, and what each does there. Everything else uses the shared pool.
 OWN_THREADS = {
     "sift.kernel.threads": "the two pools",
     "sift.kernel.media_stills": "waits on the photo decoders",
@@ -62,7 +44,6 @@ OWN_THREADS = {
 }
 
 _CALLERS_READ = "a read or write its callers hand it, by its own contract"
-#: Work the source cannot name where it is put on a thread, and what it is.
 HANDED_ON = {
     ("sift.kernel.lanes", "question"): _CALLERS_READ,
     ("sift.kernel.lanes", "work"): _CALLERS_READ,
@@ -84,8 +65,6 @@ HANDED_ON = {
     ("sift.kernel.diagnostics", "self._clock"): "nothing: timed to see how soon a thread is free",
 }
 
-#: Every place that starts a process. A tool started with `Priority.BACKGROUND` goes in the group
-#: in `_contain`; a new place starts its child through the tool runner instead of being listed.
 STARTS = {
     ("sift.kernel.subprocess", "Popen"): "the tool runner, which contains what it starts",
     ("sift.kernel.subprocess", "create_subprocess_exec"): "the same, for a tool read as it runs",
@@ -102,7 +81,6 @@ _STARTERS = frozenset(name for _, name in STARTS) - {"run"} | {
 
 
 def _starts(name: str, module: _Module) -> list[tuple[str, str, int]]:
-    """Each call that starts a process: its module, the call's name and its line."""
     found = []
     for node in ast.walk(module.tree):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name | ast.Attribute):
@@ -121,18 +99,14 @@ def _starts(name: str, module: _Module) -> list[tuple[str, str, int]]:
 @dataclass
 class _Module:
     tree: ast.Module
-    #: Each function's calls, by its name.
     functions: dict[str, list[ast.expr]] = field(default_factory=dict)
-    #: A name here to the module and function it is, or the module alone.
     imports: dict[str, tuple[str, str | None]] = field(default_factory=dict)
 
 
 @dataclass
 class _Tree:
     modules: dict[str, _Module] = field(default_factory=dict)
-    #: (module, function) known to wait.
     waits: set[tuple[str, str]] = field(default_factory=set)
-    #: Every function of a name, for a call on an object whose class the source does not show.
     named: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
 
     def add(self, name: str, source: str) -> None:
@@ -159,7 +133,6 @@ class _Tree:
         self.modules[name] = module
 
     def settle(self) -> None:
-        """Follow the calls until no further function is found to wait."""
         grown = True
         while grown:
             grown = False
@@ -177,7 +150,6 @@ class _Tree:
         )
 
     def _function(self, module: str, name: str) -> tuple[str, str] | None:
-        """Where a function named in a module is written, through any re-export."""
         for _ in range(5):
             held = self.modules.get(module)
             if held is None:
@@ -191,7 +163,6 @@ class _Tree:
         return None
 
     def waiting(self, module: str, callee: ast.expr) -> bool:
-        """Whether calling this waits, as it can be read from the source."""
         if isinstance(callee, ast.Name):
             found = self._function(module, callee.id)
             if found is not None:
@@ -214,8 +185,6 @@ class _Tree:
         return name in WAITS or self._every_one_waits(module, name)
 
     def _every_one_waits(self, module: str, name: str) -> bool:
-        """Whether each function this could be waits: those of the name in the modules this one
-        imports from, else in this one, else anywhere."""
         named = self.named.get(name, set())
         near: set[str] = set()
         for inside, what in self.modules[module].imports.values():
@@ -263,7 +232,6 @@ class _Tree:
 def _same_as(
     value: ast.expr, imports: dict[str, tuple[str, str | None]]
 ) -> tuple[str, str | None] | None:
-    """What `name = value` names again, where the value is an imported function."""
     if isinstance(value, ast.Name):
         return imports.get(value.id)
     if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name):
@@ -274,7 +242,6 @@ def _same_as(
 
 
 def _only_declares(node: ast.FunctionDef) -> bool:
-    """A protocol's method: no body of its own."""
     last = node.body[-1]
     return isinstance(last, ast.Expr) and isinstance(last.value, ast.Constant)
 
@@ -290,7 +257,6 @@ def _last(node: ast.expr) -> str | None:
 
 
 def _runs(body: ast.AST, *, everything: bool = False) -> list[ast.AST]:
-    """What a function runs itself, top to bottom: not the coroutines it only defines."""
     found: list[ast.AST] = [body]
     for child in ast.iter_child_nodes(body):
         if everything or not isinstance(child, ast.AsyncFunctionDef):
@@ -339,9 +305,6 @@ def test_every_process_is_started_where_the_group_can_take_it() -> None:
 
 
 def test_only_the_tunnel_and_the_question_of_devices_run_outside_the_group() -> None:
-    """Each contained child says whether it is background work, and two are not: the tunnel, which
-    people's connections go through, and the child asked which devices there are, a few seconds of
-    work that a person or a held queue waits on."""
     told = {
         (name, ast.unparse(keyword.value))
         for name, module in _shipped().modules.items()
@@ -392,8 +355,6 @@ def test_the_check_sees_a_process_started_elsewhere() -> None:
 
 
 def test_the_check_sees_what_computes_and_passes_what_waits() -> None:
-    """The green above is for the right reason: both halves, through a module's own helper and one
-    imported from another."""
     tree = _read(
         reader="from sift.kernel.threads import waits_on_storage\n"
         "def load(path):\n    return path.read_bytes()\n"

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What the row's menus do when pressed, pointed at and left, and which choice reaches the screen. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type Component } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
@@ -14,7 +13,6 @@ import {
 	type SortChoice
 } from './screen-bar.svelte';
 
-/* jsdom has no pointer capture, and the primitives release it on the way down. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -24,7 +22,6 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 const SCREEN = Symbol('a screen under the bar');
 const LAYOUT = 'layout';
 const WALLS = 'walls';
-/* Longer than the pause before pointing opens anything. */
 const DWELL_MS = 200;
 
 const onSort = vi.fn();
@@ -83,7 +80,6 @@ it('lights Filter while anything filters the screen, and says what', () => {
 	screenBar.filtersOn = { count: 7, saved: null };
 	flushSync();
 	expect(now()).toEqual(['Filter, 7 filters on', true]);
-	// Its outline alone: a filled glyph is the panel being open.
 	expect(filter().querySelector('.icon')?.classList.contains('filled')).toBe(false);
 
 	screenBar.filtersOn = { count: 1, saved: null };
@@ -170,7 +166,6 @@ describe('a press on the row', () => {
 			trigger(name).click();
 			wait(DWELL_MS);
 			expect(screenBar.open).toBe(id);
-			/* Pressed open, so leaving does not shut it, as it would one opened by pointing. */
 			send(row(), 'mouseleave', false);
 			wait(LEAVE_MS * 2);
 			expect(screenBar.open).toBe(id);

@@ -1,12 +1,3 @@
-/* Where a stash-box disagrees, one field at a time.
- *
- * Two values and two buttons. What the tests hold is the pair of things a reader could not check
- * for themselves: that keeping YOURS is sent as a decision rather than quietly dropped (the list
- * is worked out on every read, so a row that was not settled comes straight back) and that a
- * field is named from the record registry rather than by its column name, which is what stops the
- * screen reading `birth_date` at somebody.
- */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -24,8 +15,6 @@ vi.mock('$lib/entity/reconcile.svelte', async (importOriginal) => ({
 	settle: mocks.settle
 }));
 
-/* The registry, stood in for by a real one whose single request is replaced. See the record
-   components' tests for why an object shaped like one drifts. */
 vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/entity/records.svelte')>();
 	class Standing extends real.Fields {
@@ -77,10 +66,6 @@ afterEach(() => {
 async function draw(onchange?: (waiting: number) => void, onwritten?: () => void): Promise<void> {
 	drawn = mount(ReconcilePanel, {
 		target: host,
-		/*
-		 * It draws one record's disagreements, so it must be told which: the record is the only
-		 * thing that answers its questions.
-		 */
 		props: { subject: 'person', localId: 'p-1', onchange, onwritten }
 	}) as Record<string, unknown>;
 	flushSync();
@@ -89,7 +74,6 @@ async function draw(onchange?: (waiting: number) => void, onwritten?: () => void
 	flushSync();
 }
 
-/** Press a button on the row whose field reads `field`. */
 function pressIn(field: string, label: string): void {
 	const line = [...host.querySelectorAll('tbody tr')].find(
 		(one) => one.querySelector('th')?.textContent?.trim() === field
@@ -122,11 +106,6 @@ it('draws both answers on the row, so the question can be read without opening a
 });
 
 it('puts the whole question on ONE row, so it reads at the height of a history row', async () => {
-	/*
-	 * The shape, held rather than the pixels: one element per disagreement carrying all six things,
-	 * rather than a stack of boxes. The height follows from that and from the row's own inset, and
-	 * the pixels are measured in a real engine.
-	 */
 	mocks.labels = [{ subject: 'person', key: 'birth_date', label: 'Birthdate' }];
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 
@@ -139,21 +118,10 @@ it('puts the whole question on ONE row, so it reads at the height of a history r
 	expect(only.textContent).toContain('1990-01-01');
 	expect(only.textContent).toContain('1991-02-02');
 	expect(only.querySelectorAll('button')).toHaveLength(2);
-	// Cells, not boxes. A list or a nested table inside the row would be a card under another name,
-	// and the height would go with it.
 	expect(only.querySelectorAll('ul, ol, table')).toHaveLength(0);
 });
 
 it('lines the same field up under the same heading on every row', async () => {
-	/*
-	 * Why this is a table: a flex line sizes every cell to its own content, so with several
-	 * disagreements each fact would begin at a different x.
-	 *
-	 * jsdom lays nothing out, so the x is measured in a real engine. What a test can hold is what
-	 * the alignment follows from: a declared column per fact, in one order, with every row filling
-	 * the same five in the same order. A row that dropped or added a cell is the only way a table's
-	 * columns go ragged, and that is what this catches.
-	 */
 	mocks.labels = [{ subject: 'person', key: 'birth_date', label: 'Birthdate' }];
 	mocks.disagreementsOf.mockResolvedValue([
 		row(),
@@ -164,20 +132,16 @@ it('lines the same field up under the same heading on every row', async () => {
 	await draw();
 
 	const headings = [...host.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim());
-	// The last column is the two answers, and it carries no word: both buttons say what they do.
 	expect(headings).toEqual(['Field', 'Stash-box', 'Yours', 'Theirs', '']);
 
 	const rows = [...host.querySelectorAll('tbody tr')];
 	expect(rows).toHaveLength(3);
 	for (const one of rows) expect(one.querySelectorAll('th, td')).toHaveLength(headings.length);
 
-	// And the words are said once, at the top, rather than beside every value.
 	expect(host.querySelectorAll('tbody')[0].textContent).not.toContain('Yours');
 });
 
 it('calls a field what the record calls it, not what the column is called', async () => {
-	// The registry is where every other record surface reads its labels, and a screen that spelled
-	// them itself would be a second vocabulary the day a field is renamed.
 	mocks.labels = [{ subject: 'person', key: 'birth_date', label: 'Birthdate' }];
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 
@@ -187,8 +151,6 @@ it('calls a field what the record calls it, not what the column is called', asyn
 });
 
 it('falls back to the key when this server has never described that field', async () => {
-	// An older server, or a field added since. A row with no name at all is worse than a row with a
-	// technical one.
 	mocks.disagreementsOf.mockResolvedValue([row({ key: 'invented_later' })]);
 
 	await draw();
@@ -197,7 +159,6 @@ it('falls back to the key when this server has never described that field', asyn
 });
 
 it('says a value nobody filled in, rather than leaving half the comparison blank', async () => {
-	// A blank half of a two-column comparison reads as a missing row, not as an empty field.
 	mocks.disagreementsOf.mockResolvedValue([row({ mine: null })]);
 
 	await draw();
@@ -206,7 +167,6 @@ it('says a value nobody filled in, rather than leaving half the comparison blank
 });
 
 it("draws a box's constant in the server's words, the ones its History line uses", async () => {
-	// The line recording this answer says "Fake" and "Natural", and so does the table.
 	mocks.disagreementsOf.mockResolvedValue([
 		row({
 			key: 'breast_type',
@@ -232,8 +192,6 @@ it('reads a list as its entries rather than as a shape', async () => {
 });
 
 it('sends the decision even when the answer is to keep what is already there', async () => {
-	// The one that looks skippable. Nothing is written either way, but the row only leaves the
-	// pile because the server was told, and the pile is worked out on every read.
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 	await draw();
 
@@ -252,8 +210,6 @@ it('sends the other answer when that is the one pressed', async () => {
 });
 
 it('reads the pile again once one has been settled', async () => {
-	// Settling one field can change another: two boxes can disagree about the same value, and a list
-	// left as it was would offer a question that has just been answered.
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 	await draw();
 	mocks.disagreementsOf.mockClear();
@@ -266,12 +222,6 @@ it('reads the pile again once one has been settled', async () => {
 });
 
 it('draws nothing at all when this record has no disagreement', async () => {
-	/*
-	 * No "Nothing disagrees." line: this sits at the top of the History tab of every person, site
-	 * and tag, and most records are never linked to a box, so that sentence would be a line about a
-	 * feature on almost every page. The block draws its heading only when there is something, so
-	 * silence here makes the whole thing disappear.
-	 */
 	await draw();
 
 	expect(host.textContent?.trim()).toBe('');
@@ -286,12 +236,6 @@ it('says so when the pile could not be read', async () => {
 });
 
 it('keeps the other rows on screen while it reloads after a decision', async () => {
-	/*
-	 * Answering a question re-reads the list, and the panel must not draw "Looking..." over
-	 * everything while it does, or the screen blinks for every answer. `EntityGrid` draws its
-	 * skeleton only when there is nothing on screen yet, and these panels do the same. The row
-	 * pressed leaves immediately (see below); the one beside it stays.
-	 */
 	mocks.labels = [
 		{ subject: 'person', key: 'birth_date', label: 'Born' },
 		{ subject: 'person', key: 'height', label: 'Height' }
@@ -300,8 +244,6 @@ it('keeps the other rows on screen while it reloads after a decision', async () 
 	await draw();
 	expect(host.textContent).toContain('Born');
 
-	// The reload after the decision never finishes, so what is drawn is what a person sees while
-	// they wait.
 	mocks.disagreementsOf.mockReturnValue(new Promise(() => {}));
 	pressIn('Born', 'Keep yours');
 	await tick();
@@ -313,10 +255,6 @@ it('keeps the other rows on screen while it reloads after a decision', async () 
 });
 
 it('takes the row away THE MOMENT it is pressed, before the server has answered', async () => {
-	/*
-	 * The row must leave as soon as a choice is pressed, not after the server and a re-read with
-	 * every button disabled. The server here never answers at all.
-	 */
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 	const told: number[] = [];
 	await draw((waiting) => told.push(waiting));
@@ -363,8 +301,6 @@ it('puts the row back where it stood when the server refuses it, and says so', a
 });
 
 it('does not bring a pressed row back from a read that answers before its write lands', async () => {
-	// Height is pressed and its write never lands; Born is pressed and lands immediately, which
-	// reads the rows again, and the server, not having Height's answer yet, still lists it.
 	mocks.disagreementsOf.mockResolvedValue([row(), row({ key: 'height', mine: 160, theirs: 165 })]);
 	await draw();
 	mocks.settle.mockReturnValueOnce(new Promise(() => {}));
@@ -389,7 +325,6 @@ it('signs for the answer with the Undo toast and the decided signal, once the wr
 	mocks.settle.mockReturnValue(new Promise((yes) => (land = yes)));
 
 	press('Keep yours');
-	// Not before: a History thread re-read now would read the history without this answer in it.
 	expect(answered.stamp).toBe(before);
 
 	land({ files: 0, fields: 0, created: 0, decision_id: 'd-1' });
@@ -450,10 +385,6 @@ it('does not, when keeping yours wrote nothing', async () => {
 });
 
 it('draws nothing at all while it waits, because it draws nothing when there is nothing', async () => {
-	/*
-	 * No skeleton lines: a skeleton promises space is about to be filled, and this block is absent
-	 * by default (most records are linked to no box), so the promise would almost always be false.
-	 */
 	let answer: (rows: Disagreement[]) => void = () => {};
 	mocks.disagreementsOf.mockReturnValue(
 		new Promise<Disagreement[]>((resolve) => {
@@ -475,11 +406,6 @@ it('draws nothing at all while it waits, because it draws nothing when there is 
 });
 
 it('asks about THIS record and nothing else', async () => {
-	/*
-	 * The server answers the narrow question, per record, rather than this reading the whole
-	 * library's list and filtering it, which would cost tens of seconds per page view to draw a few rows.
-	 * It builds both lists from the one rule.
-	 */
 	mocks.disagreementsOf.mockResolvedValue([]);
 
 	await draw();
@@ -492,16 +418,9 @@ it('but a real failure is still reported', async () => {
 
 	await draw();
 
-	// `problemFrom` says the one-liner for anything that is not the server's own sentence, which is
-	// what a reader sees; what matters here is that the block is NOT silent about it.
 	expect(host.textContent).toContain("Sift couldn't save your answer. Try again.");
 });
 
-/*
- * How many are waiting is reported in every case. Two things count what is in this panel, the line
- * above it and the mark beside the History tab, so a read that failed must not leave the rows empty
- * and the number untouched ("One field a stash-box disagrees with" over nothing).
- */
 async function drawTelling(): Promise<ReturnType<typeof vi.fn>> {
 	const told = vi.fn();
 	drawn = mount(ReconcilePanel, {

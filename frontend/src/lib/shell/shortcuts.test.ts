@@ -1,12 +1,3 @@
-/*
- * The one declaration of every shortcut, and the matching that reads it.
- *
- * What is worth proving here is not that a comparison works. It is the three properties the app
- * depends on: that a press reaches exactly one shortcut and not its neighbour, that the modifier
- * rules are the ones each call site needs, and that anything showing a LIST is showing the same
- * declarations the keys are read from, which is the whole reason this exists.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { MOST_CELLS } from '../theater/layouts';
@@ -101,14 +92,6 @@ describe('which press is which shortcut', () => {
 		expect(matches(press('Z', { ctrlKey: true, shiftKey: true }), 'select.undo')).toBe(false);
 	});
 
-	/*
-	 * The two mutes are told apart by CTRL, not by the letter.
-	 *
-	 * `m` and `Shift + M` is the shape every "one and all of them" pair in this app takes, except
-	 * that Theater's `m` is also the modifier for the volume keys, and a shortcut whose plain form
-	 * is a HELD key cannot also have a shifted form somebody is meant to reach while holding it.
-	 * Ctrl is what the rest of Theater uses for "all of them", beside Ctrl + Space.
-	 */
 	it("tells Theater's two mutes apart by whether Ctrl is held", () => {
 		expect(matches(press('m'), 'theater.mute')).toBe(true);
 		expect(matches(press('m', { ctrlKey: true }), 'theater.mute')).toBe(false);
@@ -116,10 +99,6 @@ describe('which press is which shortcut', () => {
 		expect(matches(press('M'), 'theater.mute'), 'the shifted letter is the same key').toBe(true);
 	});
 
-	/*
-	 * The arrows mean one thing on their own and another with Ctrl, and the pair must never both
-	 * answer: five seconds and a whole file are not a difference somebody can undo by pressing again.
-	 */
 	it("tells Theater's steps apart by whether Ctrl is held", () => {
 		expect(matches(press('ArrowRight'), 'theater.forward')).toBe(true);
 		expect(matches(press('ArrowRight'), 'theater.next')).toBe(false);
@@ -152,7 +131,6 @@ describe('which press is which shortcut', () => {
 	});
 });
 
-/* Ctrl and an arrow is the file either side whatever is on screen; only a clip seeks on a bare one. */
 describe('which press steps to the file either side', () => {
 	const still = { clip: false, clipSteps: false };
 	it.each(['a picture', 'a GIF'])('steps on %s with Ctrl, Shift or a bare arrow', () => {
@@ -227,14 +205,6 @@ describe('a dialog is answered before the page behind it takes a key', () => {
 
 describe('the numbers a declaration writes out', () => {
 	it('offers exactly as many cell keys as a wall can hold', () => {
-		/*
-		 * The one number in these declarations that is a copy of something else, and it is written
-		 * out in three places: the ceiling itself, the pattern the keys are tested against, and the
-		 * "1 to 4" a list prints. That is the shape this whole module exists to stop, and the gate
-		 * cannot see it: a key nobody can reach is not an UNDECLARED shortcut, it is a declared
-		 * one that has quietly stopped being true. A hand-written "1 to 9" beside code taking 1 to
-		 * 4 is the same fault the other way round.
-		 */
 		const cells = shortcut('theater.cell');
 
 		expect(cells.keys).toHaveLength(MOST_CELLS);
@@ -245,16 +215,8 @@ describe('the numbers a declaration writes out', () => {
 
 describe('what a list of them is built from', () => {
 	it('is the same declarations the keys are read from', () => {
-		/*
-		 * The load-bearing one: what a list shows has to come out of the same place `matches`
-		 * reads. A hand-written list beside the code that reads the keys drifts ("1 to 9" while
-		 * the code takes 1 to 4).
-		 */
 		for (const one of shortcutsIn('Theater')) {
 			expect(SHORTCUTS).toContain(one);
-			/* Every modifier the declaration names, not only shift. Pressing shift alone would
-			   press a shortcut declaring `ctrl` WITHOUT it, and the check that a declaration
-			   answers to its own key would silently stop covering those. */
 			const held = { shiftKey: one.shift === true, ctrlKey: one.ctrl === true };
 			expect(matches(press(one.keys[0], held), one.id), one.id).toBe(true);
 		}
@@ -274,16 +236,6 @@ describe('what a list of them is built from', () => {
 	});
 
 	it('leaves out an area with nothing in it, rather than drawing a heading over nothing', () => {
-		/*
-		 * THE GUARD AGAINST AN EMPTY AREA, checked directly.
-		 *
-		 * All five declared areas have keys, so against the real list removing the `.filter`
-		 * changes nothing, and the moment the filter matters is the moment an area is declared
-		 * before its keys are: a heading over an empty list.
-		 *
-		 * `shortcutsByArea` takes the list it groups, defaulting to the real one. Handed a list
-		 * missing an area entirely, the answer must be missing that area too.
-		 */
 		const withoutTheater = SHORTCUTS.filter((one) => one.area !== 'Theater');
 		const areas = shortcutsByArea(withoutTheater).map((group) => group.area);
 
@@ -315,7 +267,6 @@ describe('one table of actions, answering the keyboard and the phone', () => {
 	it('asks the rows in the order written, so a shared key goes to the first that acts', () => {
 		const heard: string[] = [];
 		const holding = { m: true };
-		// Cancelable, as a real key press is: an event that is not ignores `preventDefault`.
 		const up = press('ArrowUp', { cancelable: true });
 		expect(pressed(up, aTable(heard, holding))).toBe(true);
 		expect(up.defaultPrevented).toBe(true);
@@ -351,9 +302,6 @@ describe('one table of actions, answering the keyboard and the phone', () => {
 	it('names every remote verb as a surface verb, shortcut or not', () => {
 		const declared = new Set<string>(SHORTCUTS.map((one) => one.id));
 		const withoutKeys = REMOTE_ACTIONS.filter((action) => !declared.has(action));
-		// The phone's own presses: a slider's value, the two the still viewer offers that the
-		// keyboard answers through the record instead, and the drawers' presses that have no letter
-		// and the wall's two lists.
 		expect(withoutKeys).toEqual([
 			'player.seekTo',
 			'player.volumeTo',

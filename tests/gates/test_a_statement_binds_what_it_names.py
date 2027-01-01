@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An INSERT that names more columns than it binds fails at the moment somebody presses a button.
-
-SQLite checks a statement only when it runs, so a column added to an `INSERT` without its `?` is an
-ordinary string until the request that uses it. This compares the count of named columns with the
-`VALUES (...)` items, as text; a wrong value bound is a slice test's business. `INSERT ... SELECT`
-is skipped.
-"""
 
 from __future__ import annotations
 
@@ -19,15 +12,12 @@ pytestmark = [pytest.mark.gate, pytest.mark.unit]
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "src" / "sift"
 
-#: Adjacent string literals joined, so a statement split across lines reads as one.
 _JOINED = re.compile(r'"\s*\n\s*"')
 
 _HEAD = re.compile(r"INSERT (?:OR (?:IGNORE|REPLACE) )?INTO \w+\s*\(", re.S)
 
 
 def _balanced(text: str, opened: int) -> tuple[str, int] | None:
-    """The text inside the parenthesis opening at `opened`, and where it closes: counted, since a
-    VALUES list may hold `(SELECT id FROM sites WHERE name = ?)`."""
     depth, quoted = 0, False
     for i in range(opened, len(text)):
         if text[i] == "'":
@@ -44,8 +34,6 @@ def _balanced(text: str, opened: int) -> tuple[str, int] | None:
 
 
 def _count(names: str) -> int:
-    """How many items a comma-separated list holds, ignoring commas inside a nested call or a
-    quoted literal (`'[1, 2]'` is one value)."""
     items, depth, quoted, current = 0, 0, False, ""
     for ch in names:
         if ch == "'":
@@ -73,8 +61,6 @@ def test_every_insert_binds_as_many_values_as_it_names_columns() -> None:
             column_text, after = names
             rest = text[after + 1 : after + 40]
             if not re.match(r"\s*VALUES\s*\(", rest):
-                # `INSERT ... SELECT`, or a statement whose VALUES is built elsewhere. Its arity is
-                # the SELECT's business and is not a thing this can read.
                 continue
             opened = text.index("(", after + 1)
             binding = _balanced(text, opened)

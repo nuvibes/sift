@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Read the marks off a library: an exact address files the copy under its site, anything less is
-only recorded."""
 
 from __future__ import annotations
 
@@ -38,13 +36,10 @@ from sift.slices.watermarks.store import Read, Store
 
 log = get_logger(__name__)
 
-#: Also how a verdict of this pass is filed, so a file given up on leaves the count.
 PRODUCT = "watermarks"
 
-#: Also what `enriched:watermark` searches and the file's mark is drawn from.
 FROM_WATERMARK = "watermark"
 
-#: What an Undo reaches these filings through.
 QUEUE = "watermarks"
 
 _HOSTS: dict[str, str] = {
@@ -58,13 +53,10 @@ async def _every_folder_wants_it() -> Within | None:
 
 
 class SettingsReader(Protocol):
-    """Reading a global preference; handed in, since a feature may not import another."""
-
     async def get_app(self, key: str) -> Any: ...
 
 
 def _locked(viewer: Viewer | None) -> str | None:
-    """The user whose hidden files a count leaves out: a viewer with Hidden locked."""
     return None if viewer is None or viewer.show_hidden else viewer.id
 
 
@@ -95,7 +87,6 @@ class WatermarkService:
 
     @property
     def settings(self) -> Settings:
-        """Read by the routes to say which files are on disk."""
         return self._settings
 
     @property
@@ -109,7 +100,6 @@ class WatermarkService:
         return str(await self._preferences.get_app(watermark_settings.DEVICE_KEY))
 
     async def models(self) -> Reader:
-        """The loaded models, rebuilt when the device changes since it is baked into the session."""
         device = await self.device()
         if self._reader is not None and self._device and self._device != device:
             self._reader.unload()
@@ -120,13 +110,11 @@ class WatermarkService:
         return self._reader
 
     def release(self) -> None:
-        """Give back the models' memory, as switching the feature off does."""
         if self._reader is not None:
             self._reader.unload()
             self._reader = None
 
     async def ready(self) -> tuple[bool, str | None]:
-        """Whether a pass would do anything, and the sentence saying why not."""
         if not await self.enabled():
             return False, None
         models = await self.models()
@@ -140,7 +128,6 @@ class WatermarkService:
     async def install_models(
         self, *, progress: Progress | None = None, force: bool = False
     ) -> list[str]:
-        """Fetch what is missing; returns what it installed."""
         store = weights.store(self._settings)
         installed = []
         for weight in weights.working_set():
@@ -151,21 +138,15 @@ class WatermarkService:
         return installed
 
     async def read_files(self, viewer: Viewer | None = None) -> int:
-        """Files read; for a viewer with Hidden locked, less their hidden files."""
         return await self._store.read_count(weights.REVISION, less_hidden_of=_locked(viewer))
 
     async def marks_found(self, viewer: Viewer | None = None) -> int:
         return await self._store.found_count(less_hidden_of=_locked(viewer))
 
     def follow_folders(self, within: Callable[[], Awaitable[Within | None]]) -> None:
-        """Where the folders' answers come from: a file only in a folder refusing this read is
-        not one a pass will open."""
         self._within = within
 
     async def waiting(self) -> int | None:
-        """Exactly the read files a pass would still open, off the library's kept counts: None
-        while they are being built, rather than a walk of every file on every poll. The term is
-        the pass's own (`importing.count_lacking`): given up on and refused by a folder left out."""
         lack = replace(
             self._store.lack(weights.REVISION), product=PRODUCT, within=await self._within()
         )
@@ -173,17 +154,12 @@ class WatermarkService:
         return None if counted is None else counted.each[0]
 
     async def unread(self) -> int:
-        """How many unread files will want a reading, which `waiting` cannot see."""
         return await self._unread.get()
 
-    # No "is this switched on" here: the import policy answers that for arriving files.
-
     def never_read(self) -> Lack:
-        """The files never read for a watermark, by any models."""
         return self._store.never_read()
 
     async def lack(self) -> Lack | None:
-        """Files with no reading yet, as one catch-up term; None while nothing will be read."""
         allowed, _ = await self.ready()
         if not allowed:
             return None
@@ -196,11 +172,9 @@ class WatermarkService:
         return await self._store.unread_among(weights.REVISION, asset_ids)
 
     async def forget_reads(self) -> int:
-        """Throw away what was read, leaving the filings standing."""
         return await self._store.forget_everything()
 
     async def visible_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> set[str]:
-        """Which of these files this user may be shown, by the read that decides visibility."""
         allowed = set()
         for asset_id in asset_ids:
             if await self._repository.can_view(viewer, asset_id):
@@ -208,7 +182,6 @@ class WatermarkService:
         return allowed
 
     async def read_asset(self, asset_id: str) -> Read | None:
-        """Read one file's mark, file what is certain and record the look; None for no mark."""
         allowed, _ = await self.ready()
         if not allowed:
             return None
@@ -220,7 +193,6 @@ class WatermarkService:
         asset = source.asset
         if not asset.width or not asset.height:
             if asset.probed_at is not None:
-                # The reader found no picture; no later pass does better, so it is given up on.
                 await self._content.record_verdict(
                     asset_id,
                     PRODUCT,
@@ -228,7 +200,6 @@ class WatermarkService:
                     reason="This file doesn't contain a picture Sift can check for a watermark.",
                 )
                 log.info("watermarks.gave_up", asset_id=asset_id, code="no_picture")
-            # Never probed: left for the next scan to probe.
             return None
 
         try:
@@ -241,7 +212,6 @@ class WatermarkService:
                 settings=self._settings,
             )
         except media.FFmpegError as error:
-            # Damaged bytes do not mend: one verdict, in the decoder's words, and no retry.
             if not refused_for_good(str(error)):
                 raise
             code = "no_frame" if asset.media_type != "video" else "no_frame_decoded"
@@ -252,7 +222,6 @@ class WatermarkService:
             log.info("watermarks.gave_up", asset_id=asset_id, code=code, detail=str(error))
             return None
         models = await self.models()
-        # A dead device is raised: the job fails once, the file stays unread.
         lines = await models.read_frame(stacked)
         read_text = [line.text for line in lines]
         mark = signatures.best_mark(read_text)
@@ -261,7 +230,6 @@ class WatermarkService:
             found = Read(
                 text=mark.text,
                 kind=mark.kind,
-                # Empty for a channel or a bare username (see `schema.py`).
                 site=mark.site or "",
                 username=mark.username,
                 confidence=_confidence_of(lines),
@@ -287,7 +255,6 @@ class WatermarkService:
         found: Read | None,
         tags: Sequence[str],
     ) -> None:
-        """Everything one reading writes, in one transaction; tags first, apart from any filing."""
         async with self._store.write() as connection:
             await self._store.remember_on(
                 connection,
@@ -304,7 +271,6 @@ class WatermarkService:
                 await self._store.clear_read_on(connection, asset_id)
                 return
             await self._store.record_on(connection, asset_id=asset_id, read=found)
-            # Asks for a site, not a kind: a NOTICE carries one too.
             named_site = ""
             if mark.site is not None and mark.exact:
                 named_site = await self._file(
@@ -323,7 +289,6 @@ class WatermarkService:
             await self._store.name_site_on(connection, asset_id, named_site)
 
     async def _site_now(self, connection: Connection, site: str) -> tuple[str, str | None]:
-        """The current name of the Site this site files under, found by host key so renames hold."""
         host = _HOSTS.get(site)
         key = host_key(host) if host is not None else None
         if key is not None:
@@ -341,8 +306,6 @@ class WatermarkService:
         username: str | None,
         alias: str | None = None,
     ) -> str:
-        """File under the mark's site and a matching username, or none; returns the Site's name.
-        A Studio's address is kept as its alias, so a search for either finds it."""
         site, key = await self._site_now(connection, site)
         known = await self._store.usernames_on(connection, site)
         named = signatures.nearest_username(username, known) if username is not None else None
@@ -352,7 +315,6 @@ class WatermarkService:
                 asset_ids=[asset_id],
                 site=site,
                 source=FROM_WATERMARK,
-                # Created by this pass, with the same word the filing carries.
                 made=catalog.by_sift(VIA_WATERMARK),
             )
             if key is not None:
@@ -374,7 +336,6 @@ class WatermarkService:
                 connection, asset_id=asset_id, username_id=username_id, source=FROM_WATERMARK
             )
             if not wrote:
-                # Filed already: no receipt, so Undo cannot delete someone else's filing.
                 return site
             where = f"{named} on {site}"
         await self._receipt(
@@ -389,17 +350,14 @@ class WatermarkService:
     async def _attribute_bare_username(
         self, connection: Connection, *, asset_id: str, username: str
     ) -> None:
-        """File under a bare `@name` only where one site alone has that username; invent nothing."""
         where = await self._store.sites_with_username(connection, username)
         if len(where) != 1:
-            # None or several: a coin toss, so nothing is filed.
             return
         site, username_id, named = where[0]
         wrote = await catalog.link_username_to_asset_on(
             connection, asset_id=asset_id, username_id=username_id, source=FROM_WATERMARK
         )
         if not wrote:
-            # Filed already: no receipt for a row this pass did not write.
             return
         await self._receipt(
             connection,
@@ -418,10 +376,8 @@ class WatermarkService:
         username_id: str | None,
         site: str,
     ) -> None:
-        """One receipt per file, so one misread file can be undone alone."""
         if self._recorder is None:
             return
-        # The object is what it was filed under, so the pane folds receipt and filing together.
         under = (
             username_id
             if username_id is not None
@@ -435,7 +391,6 @@ class WatermarkService:
             queue=QUEUE,
             user_id=None,
             via=VIA_WATERMARK,
-            # Unnamed, the line is said in the passive: no word stands in for the name.
             title=(
                 f"Added {name} to {where} from a watermark"
                 if name
@@ -445,7 +400,6 @@ class WatermarkService:
                 f"Sift read {where} from a watermark on {name or 'the picture'}, and added the "
                 "file there."
             ),
-            # The site travels too, to find its "poster unknown" row on Undo.
             payload=json.dumps(
                 {
                     "kind": "filed",
@@ -455,7 +409,6 @@ class WatermarkService:
                 }
             ),
             subjects=[Subject(kind="asset", id=asset_id)],
-            # The ledger's words, as the file-name pass says them.
             verb="filed",
             object=(
                 None
@@ -469,7 +422,6 @@ class WatermarkService:
     async def take_back(
         self, *, username_id: str | None, site: str | None, asset_ids: Sequence[str]
     ) -> bool:
-        """Undo one filing and refuse it again; the site and the username stay."""
         if not asset_ids:
             return False
         async with self._store.write() as connection:
@@ -494,7 +446,6 @@ class WatermarkService:
 
 
 def _confidence_of(lines: Sequence[Any]) -> float:
-    """The reader's confidence on the line the mark was found in, not an average."""
     return max(
         (line.confidence for line in lines if signatures.mark_in(line.text) is not None),
         default=0.0,

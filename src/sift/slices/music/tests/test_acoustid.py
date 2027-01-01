@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The AcoustID adapter: the compressed fingerprint, the choice among answers, the request, the pace.
-
-No network, ever: every request goes to a session this file stands up, and what it records is the
-request that WOULD have left.
-
-`compress` is proved two ways. Against AcoustID's documented example (in the tree), by decoding it
-with an independent reader written here and compressing the values back. And against thirteen
-calibration pairs where a machine holds a copy (see `calibration`): each
-`<name>.first120.b64` was written by ffmpeg's own chromaprint muxer, and the raw file beside it by
-the exact launch Sift makes, so compressing the raw's first N values (N read from the b64's own
-header) must give the muxer's bytes exactly. The tree ships no fingerprints, so that test SKIPS
-elsewhere and says so.
-"""
 
 from __future__ import annotations
 
@@ -43,13 +30,10 @@ from sift.slices.music.acoustid import (
 )
 from sift.slices.music.tests import calibration
 
-#: Where the calibration fingerprints are, on a machine that has them. See `calibration`.
 CALIBRATION = calibration.folder()
 
 
 def _decompress(text: str) -> tuple[int, list[int]]:
-    """AcoustID's compressed form read back, written independently of `compress` (a reader, not a
-    writer): the header, the three-bit stream up to one 0 per value, the five-bit stream after it."""
     data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
     algorithm, count, body = data[0], int.from_bytes(data[1:4], "big"), data[4:]
 
@@ -107,10 +91,7 @@ def test_compress_matches_ffmpegs_own_muxer_byte_for_byte(b64: Path) -> None:
 
 
 def test_the_first_two_minutes_are_the_count_the_muxer_wrote() -> None:
-    """The ten full-length files' first120 headers all say 948; the lookup sends that many."""
-    long_ones = [
-        path for path in _calibration_pairs() if path.name[0] in "LP"
-    ]  # the full-length files, not the clips
+    long_ones = [path for path in _calibration_pairs() if path.name[0] in "LP"]
     for path in long_ones:
         header = base64.urlsafe_b64decode(path.read_text().strip()[:8])
         assert int.from_bytes(header[1:4], "big") == FIRST_VALUES
@@ -120,9 +101,6 @@ def test_compress_of_nothing_is_a_header_and_a_word_out_of_range_is_refused() ->
     assert base64.urlsafe_b64decode(compress([]) + "==") == b"\x01\x00\x00\x00"
     with pytest.raises(ValueError, match="32-bit"):
         compress([1 << 32])
-
-
-# --- choose: one test per rule ---------------------------------------------------------------------
 
 
 def _rec(rid: str, title: str, artists: str, sources: int | None = None) -> Recording:
@@ -137,8 +115,6 @@ def test_choose_ignores_every_result_under_the_floor() -> None:
 
 
 def test_choose_names_the_artists_who_appear_most() -> None:
-    """As AcoustID answers a real file: one result listing four recordings by the singers, one by a
-    DJ."""
     result = Result(
         id="r",
         score=0.83,
@@ -156,9 +132,6 @@ def test_choose_names_the_artists_who_appear_most() -> None:
 
 
 def test_choose_settles_the_artists_before_it_looks_at_titles() -> None:
-    """Two titles by the artists who appear most, against one title listed twice by another: the
-    artists win first (three to two), then their commoner title. Weighed by title first, the two
-    would tie at two and nothing would be named."""
     result = Result(
         id="r",
         score=0.9,
@@ -221,9 +194,6 @@ def test_an_error_answer_is_a_refusal_and_a_shape_it_does_not_know_is_read_as_le
     assert choose(read.results) is None
 
 
-# --- the request, the refusal, the pace -----------------------------------------------------------
-
-
 class _Answer:
     def __init__(self, status: int, body: bytes, headers: dict[str, str] | None = None) -> None:
         self.status = status
@@ -236,8 +206,6 @@ class _Answer:
 
 
 class _Session:
-    """Records every POST and answers with what it was given. Nothing leaves the process."""
-
     def __init__(self, answers: list[_Answer]) -> None:
         self.answers = answers
         self.sent: list[dict[str, Any]] = []
@@ -280,8 +248,6 @@ async def test_a_429_backs_the_host_off_and_refuses() -> None:
 
 
 class _Raising:
-    """A context that refuses on the way in, as a tunnel that is down or a connection that fails."""
-
     def __init__(self, failure: Exception) -> None:
         self._failure = failure
 
@@ -365,8 +331,6 @@ async def test_a_network_failure_is_said_in_sifts_words() -> None:
 
 
 def test_a_score_that_is_not_a_number_is_read_as_no_score() -> None:
-    """Read as less, never as an error: a result that says nothing usable about its score is one
-    that clears no floor."""
     read = answer_of({"status": "ok", "results": [{"id": "r", "score": "high", "recordings": []}]})
     assert [(one.id, one.score) for one in read.results] == [("r", 0.0)]
 
@@ -400,16 +364,12 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
     ids=["too-long", "not-json", "not-text", "not-an-object"],
 )
 async def test_an_answer_that_is_not_one_is_refused_as_unreachable(body: bytes, said: str) -> None:
-    """Too long to be an answer, not JSON, not text, or JSON of the wrong shape: each is AcoustID
-    failing to answer, never a song."""
     with pytest.raises(AcoustIDUnreachable, match=said):
         await acoustid.lookup(_Session([_Answer(200, body)]), "k", "AQAB", 187)
 
 
 @pytest.mark.asyncio
 async def test_a_tunnel_named_where_there_are_none_refuses_and_nothing_is_sent() -> None:
-    """A client given no way to open tunnels still refuses a route rather than going direct: the
-    route exists so AcoustID does not see this device's own address."""
     session = _Session([])
     with pytest.raises(
         AcoustIDRefused,
@@ -424,8 +384,6 @@ async def test_a_tunnel_named_where_there_are_none_refuses_and_nothing_is_sent()
 
 @pytest.mark.asyncio
 async def test_the_check_says_why_a_key_could_not_be_proved() -> None:
-    """Unreachable is said in Sift's words; an answer naming nothing for its own example is a key
-    that did not work."""
     unreachable = _Session([_Answer(200, b"not json")])
     ok, said = await _client(unreachable, _Clock()).check("k", route=None)
     assert ok is False

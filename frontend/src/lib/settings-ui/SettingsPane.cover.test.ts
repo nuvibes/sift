@@ -1,6 +1,3 @@
-/* Which pane each Settings address draws, under which title, and what an address this account may
- * not open says instead. Every pane has its own test file, so each is a name here. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SettingsPane from './SettingsPane.svelte';
@@ -8,7 +5,6 @@ import { SETTINGS_SECTIONS } from './sections';
 
 const { session, pane } = vi.hoisted(() => ({
 	session: { isAdmin: true },
-	/* A component that draws only the name of the pane it stands for. */
 	pane: (name: string) => (anchor: Comment) => {
 		const drawn = document.createElement('p');
 		drawn.className = 'the-pane';
@@ -44,7 +40,6 @@ vi.mock('./Backup.svelte', () => ({ default: pane('Backup') }));
 vi.mock('./Updates.svelte', () => ({ default: pane('Updates') }));
 vi.mock('./Documentation.svelte', () => ({ default: pane('Documentation') }));
 
-/** Every section's address, and the pane it draws. */
 const PANES: Record<string, string> = {
 	library: 'LibraryScreen',
 	tasks: 'JobsScreen',

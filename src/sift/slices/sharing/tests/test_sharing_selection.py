@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A selection shared with a guest is one request, and leaves what a press on each thing leaves."""
 
 from __future__ import annotations
 
@@ -31,7 +30,6 @@ _EVENTS = (
     " FROM workbench_decisions d JOIN workbench_decision_subjects s ON s.decision_id = d.id"
     " WHERE d.verb IN ('shared', 'unshared', 'restricted', 'unrestricted') ORDER BY d.id"
 )
-#: What each message is about, one that holds several things by each of them.
 _MESSAGES = (
     "SELECT m.kind, m.about_kind, COALESCE(t.about_id, m.about_id) AS about FROM messages m"
     " LEFT JOIN message_things t ON t.message_id = m.id"
@@ -67,7 +65,6 @@ def _things(library: Library, reach: Reach) -> list[dict[str, str | None]]:
 
 
 def _left(client: TestClient, guest: str) -> tuple[list[tuple[Any, ...]], ...]:
-    """What a press leaves of one guest: grants, messages and the files they may see."""
     return tuple(_read(client, sql, guest) for sql in (_GRANTS, _MESSAGES, _SEEN))
 
 
@@ -83,8 +80,6 @@ def _both(
     *,
     back: bool = False,
 ) -> None:
-    """The same press for two guests, a request a thing for the first and one for the second: what
-    is left of each, and what History was told, is the same."""
     one_by_one, together = guests
     method, path = ("POST", "/revoke") if back else ("PUT", "")
     begun = len(_events(client, 0))
@@ -95,7 +90,6 @@ def _both(
     sent = {"things": things, "subject_user_id": together, "effect": effect}
     answer = client.request(method, f"{SELECTION}{path}", json=sent)
     assert answer.status_code == 200, answer.text
-    # The files are one act of the press, written before its other things.
     assert sorted(_events(client, begun + len(told)), key=str) == sorted(told, key=str)
     assert len(told) == len(things)
     assert _left(client, one_by_one) == _left(client, together)
@@ -110,7 +104,6 @@ def test_a_selection_leaves_what_a_press_on_each_thing_leaves(
     _both(client, things, guests, "share")
     _grants, messages, seen = _left(client, guests[1])
     assert (len(messages), len(seen)) == (len(things), 2), "a message a thing, and both files"
-    # Restricting replaces each share, and sharing again each restrict.
     _both(client, things[:5], guests, "restrict")
     assert _left(client, guests[1])[2] == []
     _both(client, things[:5], guests, "restrict", back=True)
@@ -121,7 +114,6 @@ def test_a_selection_leaves_what_a_press_on_each_thing_leaves(
 def test_a_group_a_guest_is_in_keeps_what_it_gives(
     client: TestClient, library: Library, reach: Reach
 ) -> None:
-    """Taken back from the guest, a thing their group was given stays, as the group's."""
     guests = (sign_in(client, "guest", username="ada"), sign_in(client, "guest", username="kip"))
     sign_in(client, "admin")
     group = client.post("/api/sharing/groups", json={"name": "Friends"}).json()["id"]

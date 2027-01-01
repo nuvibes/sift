@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What runs beside the database's own work: the fills behind start-up, the quiet hours the daily
-check asks, and the consistent copy a backup takes."""
 
 from __future__ import annotations
 
@@ -97,7 +95,6 @@ def test_a_copy_holds_every_row_of_the_open_library(tmp_path: Path) -> None:
     connection.executemany("INSERT INTO t (id) VALUES (?)", [(n,) for n in range(50)])
     connection.commit()
     try:
-        # Written while the source stays open, its last write still in the log.
         vacuum_into(source, target)
     finally:
         connection.close()
@@ -141,7 +138,6 @@ async def test_the_keeper_copies_nothing_into_a_damaged_file(
     database.damage.found(source="test", detail="malformed")
     began = time.monotonic()
     try:
-        # A tenth of a second is twenty of the keeper's looks.
         await _kept_until(
             database, lambda: time.monotonic() - began > 0.1, interval=0.01, look=0.005
         )
@@ -202,7 +198,6 @@ async def test_a_fold_a_write_came_before_is_offered_again(
     monkeypatch.setattr(db_writer, "_log_bytes", size)
     try:
         await _kept_until(database, lambda: len(offered) > 1, interval=0.005, look=0.005)
-        # Offered at every look, and never measured after: nothing was folded to measure.
         assert len(measured) == len(offered)
     finally:
         await database.close()

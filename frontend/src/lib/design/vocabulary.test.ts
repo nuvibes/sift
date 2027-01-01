@@ -30,24 +30,18 @@ import {
 } from '../../../scripts/lib/vocabulary.js';
 import { compare, heldAtZero } from '../../../scripts/check_vocabulary.js';
 
-/* One name per thing, and the name for where media came from is "Site". */
-
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** The word the app uses, and the words that must not stand in for it. */
 const CORRECT = 'Site';
 const SITE_WORDS = loadVocabulary()
 	.wrong_words.filter((entry: { instead: string }) => /^Sites?$/.test(entry.instead))
 	.map((entry: { word: string }) => entry.word);
 const FORBIDDEN = new RegExp(`^(?:${SITE_WORDS.join('|')})$`, 'i');
 
-/** Props whose value IS a name shown to somebody. */
 const NAMING_PROPS = ['label', 'noun', 'title', 'heading', 'deleteWord', 'what'];
 
-/** `label: 'Platforms'` and `noun="platforms"` alike: literal or attribute, either quote. */
 const NAMED = new RegExp(`\\b(${NAMING_PROPS.join('|')})\\s*[:=]\\s*['"]([^'"]*)['"]`, 'g');
 
-/** A heading whose entire contents are one bare word. */
 const BARE_HEADING = /<h[1-6][^>]*>\s*([A-Za-z]+)\s*<\/h[1-6]>/g;
 
 function filesUnder(directory: string): string[] {
@@ -58,15 +52,12 @@ function filesUnder(directory: string): string[] {
 			if (entry !== 'node_modules') found.push(...filesUnder(path));
 			continue;
 		}
-		// The generated client description is not written by anybody, and a test double is not a
-		// screen.
 		if (entry === 'schema.d.ts' || entry.includes('.test.')) continue;
 		if (entry.endsWith('.svelte') || entry.endsWith('.ts')) found.push(path);
 	}
 	return found;
 }
 
-/** Every `prop: 'value'` naming pair in one file, with the line it is on. */
 function namesIn(source: string): { prop: string; value: string; line: number }[] {
 	const found: { prop: string; value: string; line: number }[] = [];
 	for (const match of source.matchAll(NAMED)) {
@@ -111,14 +102,8 @@ describe('where media came from is called a Site, everywhere it is named', () =>
 	});
 });
 
-/* AND THE THING A SITE WANTS BEFORE IT WILL SHOW ITS FILES IS CALLED COOKIES. */
-
-/** The screens whose whole subject is what a Site wants before it hands over a file, read from
- *  the vocabulary file's `scopes`, the same list the Python gate reads. */
 const COOKIE_SCREENS: string[] = scope('cookie_screens');
 
-/** The words that may not name anything on them: the vocabulary's cookie-screen words that are
- * one word long (the phrases are the Python gate's, which reads sentences). */
 const COOKIE_WORDS: string[] = loadVocabulary()
 	.scoped_wrong_words.filter(
 		(entry: { scope: string; word: string }) =>
@@ -163,11 +148,8 @@ describe('what a Site wants before it shows its files is called cookies', () => 
 	});
 });
 
-/* A HEADING THAT WAS RENAMED STAYS RENAMED. The strip of files a model finds alike under a
- * file's record is headed "Similar to this", not "Looks like this". */
 const RETIRED_HEADINGS: { old: string; now: string }[] = loadVocabulary().retired_headings;
 
-/** Every place `heading` stands alone as a quoted string or as an element's whole text. */
 function wholeStringsIn(source: string, heading: string): number[] {
 	const exact = new RegExp(`(['"\`>])\\s*${heading}\\s*(['"\`<])`, 'g');
 	return [...source.matchAll(exact)].map(
@@ -202,7 +184,6 @@ describe('a renamed heading is not written again', () => {
 	}
 });
 
-/* THE ONE LIST, READ THE SAME WAY ON BOTH SIDES. */
 describe('the vocabulary file is read the same way here as in Python', () => {
 	it('matches every entry to its own example', () => {
 		const missed = everyExample()
@@ -259,7 +240,6 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 		expect(offences('contractions', 'Could not load the log.')).toEqual([
 			{ found: 'Could not', instead: "couldn't" }
 		]);
-		// "It is not" is one offence, the "is not", not two.
 		expect(offences('contractions', 'It is not saved').map((one) => one.found)).toEqual(['is not']);
 		expect(offences('contractions', 'WHEN seen IS NOT NULL THEN 1')).toEqual([]);
 		expect(offences('contractions', 'Leave it where it is.')).toEqual([]);
@@ -304,8 +284,6 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 		]) {
 			expect(offences('wrong_words', right), right).toEqual([]);
 		}
-		/* A class, a stored kind compared in code and a function name are not copy; the words
-		   between the tags are. */
 		const svelte = `<script lang="ts">
 	let { kind }: { kind: string } = $props();
 	const still = kind === 'animation';
@@ -348,8 +326,6 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 			'Turn on previews',
 			'Keep all 3 files',
 			'Save',
-			// Take is accepting what another source offers (Take theirs, Take these); the wrong
-			// word is taking something OFF, which `verbs.replaces` sends to Remove.
 			'Take theirs'
 		]) {
 			expect(startsWithAVerb(label, 'lib/components/organize/ReconcilePanel.svelte'), label).toBe(
@@ -362,7 +338,6 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 	});
 });
 
-/* THE WIDENED READER SEES WHAT A NARROWER ONE CANNOT, AND NOTHING THAT IS NOT COPY. */
 describe('the copy reader reads every string a person sees, and only those', () => {
 	const read = (source: string, where = 'lib/X.svelte') =>
 		copyIn(source, where).map((one: { text: string }) => one.text);
@@ -383,7 +358,6 @@ describe('the copy reader reads every string a person sees, and only those', () 
 			'Settle it',
 			'Take it'
 		]);
-		// The same markup with no way to read the module falls back to reading the expression as data.
 		expect(copyIn(svelte, 'lib/settings-ui/X.svelte').some((one) => one.control)).toBe(false);
 	});
 
@@ -435,8 +409,6 @@ describe('the copy reader reads every string a person sees, and only those', () 
 	});
 
 	it('reads a value of words and substitutions as one string, never its last word alone', () => {
-		/* "Move {entry} up" read as "Move" and a bare "up" would have the verb check refuse the
-		   "up": the value is one label with a gap where the substitution is. */
 		const svelte = `<Button aria-label="Move {entry} up" onclick={go} />
 <Button aria-label="{count} more" onclick={go} />`;
 		const controls = copyIn(svelte, 'lib/X.svelte')
@@ -446,8 +418,6 @@ describe('the copy reader reads every string a person sees, and only those', () 
 	});
 
 	it('reads every string in a copy module, however short, and nothing beside it', () => {
-		/* A pane's words moved into its copy module must not leave the word checks: 'Tonight'
-		   under a key that names no words, and one word long, would be read by nobody. */
 		const module = `export const COPY = { title: 'Tasks', run: { action: 'Generate', short: 'Tonight', late: 'tonight' } } as const;
 const other = { mode: 'Tonight', late: 'tonight' };`;
 		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual([
@@ -459,8 +429,6 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 	});
 
 	it('reads a sentence in a copy module under a name that is never copy elsewhere', () => {
-		/* `size` is a style word on a button, and a sentence about a download's size in a pane's
-		   words; an address under `section` stays an address. */
 		const module = `export const COPY = { size: 'The download is a few hundred megabytes.', section: 'performance' };`;
 		expect(read(module, 'lib/settings-ui/X.search.ts')).toEqual([
 			'The download is a few hundred megabytes.'
@@ -484,7 +452,6 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 			copyIn(source, where).flatMap((one: { text: string }) =>
 				offences('wrong_words', one.text, where).map((hit: { found: string }) => hit.found)
 			);
-		// Words assigned into the state a screen draws, and a prop's default.
 		expect(caught(`let problem = ''; problem = 'That performer is gone.';`, 'lib/x.ts')).toEqual([
 			'performer'
 		]);
@@ -492,17 +459,14 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 		expect(caught(`function f(hint = 'Performer') { return hint; }`, 'lib/x.ts')).toEqual([
 			'Performer'
 		]);
-		// One small word, which only the name it is held under says is on screen.
 		expect(caught(`let { noun = 'performer' } = $props();`, 'lib/x.ts')).toEqual(['performer']);
 		expect(caught(`function f(hint = 'performer') { return hint; }`, 'lib/x.ts')).toEqual([
 			'performer'
 		]);
 		expect(caught(`let { icon = 'Performer' } = $props();`, 'lib/x.ts')).toEqual([]);
-		// A handler in the markup.
 		expect(caught(`<Button onclick={() => toasts.show('Performer added')}>Go</Button>`)).toEqual([
 			'Performer'
 		]);
-		// The other arm of a ternary, whose words alone are too few to tell it by.
 		for (const asked of ['n === 1', 'kept']) {
 			expect(
 				caught(`const t = ${asked} ? 'it stays' : 'performers stay';`, 'lib/x.ts'),
@@ -510,14 +474,12 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 			).toEqual(['performers']);
 		}
 		expect(caught(`const t = kept ? 'grid' : 'performers stay';`, 'lib/x.ts')).toEqual([]);
-		// A sentence with a \`name\` or a size in it.
 		expect(
 			caught(
 				`const u = { where: 'The bar draws \`autoplay\` on a performer at 14px.' };`,
 				'lib/x.ts'
 			)
 		).toEqual(['performer']);
-		// And still no style, mode or class: a canvas setting and a ternary of class names.
 		expect(
 			copyIn(
 				`context.textBaseline = 'alphabetic'; const c = on ? 'grid wide' : 'small'; const s = 'inset 0 0 4px';`,
@@ -538,7 +500,6 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 					'performer'
 				]);
 			}
-			// The same word under a key that holds a wire value is not on screen.
 			expect(caught(`const KINDS = { person: { wire: 'Performer' } };`)).toEqual([]);
 		});
 
@@ -552,7 +513,6 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 				}
 			}
 			expect(caught(`place('Activity', 'performer');`)).toEqual([]);
-			// Another function of the name, handed the states it counts.
 			expect(caught(`many('blocked', 'performer');`)).toEqual([]);
 			expect(caught(`lookUp(n, 'performer');`)).toEqual([]);
 		});
@@ -613,7 +573,6 @@ describe('three full stops are held at zero, not ratcheted', () => {
 	});
 
 	it('reads a run of markup text that is only numbers and an arrow', () => {
-		// "12 -> 12" has no word in it, and a reader that wanted two letters never met the arrow.
 		const texts = copyIn('<p>{a} -&gt; {b}</p>', 'lib/X.svelte').map((one) => one.text);
 		expect(texts.some((one) => one.includes('->'))).toBe(true);
 	});
@@ -692,10 +651,8 @@ describe('a count before the word it counts goes through counted()', () => {
 		]);
 		expect(found('<strong>{names.length}</strong>')).toEqual(['<strong>{names.length}</strong>']);
 		expect(found('<span class="count">{counted(row.count)}</span>')).toEqual([]);
-		// Already words, or not a count: a pre-grouped "1,200 of 5,000", a star, copy.
 		expect(found('<span class="pass-count">{line.part.count}</span>')).toEqual([]);
 		expect(found('<span class="count">{value}</span>')).toEqual([]);
-		// A note is a sentence with its count already grouped inside it, in the figure's tabular class.
 		expect(found('<span class="count">{scanNote}</span>')).toEqual([]);
 		expect(found('<th>{COPY.report.total}</th>')).toEqual([]);
 	});
@@ -709,7 +666,6 @@ describe('a count before the word it counts goes through counted()', () => {
 			1
 		);
 		expect(found('`${counted(count)} ${many}`')).toEqual([]);
-		// Attributes, a phrase already said, and a unit are not a count of things.
 		expect(found('<Chip {size} {shape} {tone} />')).toEqual([]);
 		expect(found("`${files} ${single ? 'was' : 'were'} tagged`")).toEqual([]);
 		expect(found("`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`")).toEqual([]);
@@ -753,7 +709,6 @@ describe('a control whose label names no act is not read as one', () => {
 			controls(`<Button aria-label="A picture has one size" disabled />
 <Button aria-label="Open the file" onclick={go} />`)
 		).toEqual(['Open the file']);
-		// The same label on a control that can be pressed is read, and refused.
 		expect(controls(`<Button aria-label="A picture has one size" onclick={go} />`)).toEqual([
 			'A picture has one size'
 		]);
@@ -790,12 +745,10 @@ export const top = [{ id: 'all', label: 'All stash-boxes', run: () => go() }];`;
 				.filter(({ parent }) => startsWithAVerb(parent))
 				.map(({ name }) => name);
 		try {
-			// Under a verb-led parent: its rows are the verb's objects; the top-level row is counted.
 			readRowsOf(
 				parents(`const v = { label: 'Auto-enrich', ...(n ? { children: boxRows() } : {}) };`)
 			);
 			expect(read()).toEqual([4]);
-			// Under a parent that names no act: both rows are counted.
 			readRowsOf(parents(`const v = { label: 'Boxes', children: boxRows() };`));
 			expect(read()).toEqual([2, 4]);
 		} finally {
@@ -823,8 +776,6 @@ describe('a busy state is the control mid-press, not what it does', () => {
 });
 
 it('reads a word trailing full stops as words, not as a dotted name', () => {
-	/* "Saving..." taken for an identifier would never be read, so neither the ellipsis rule nor
-	   the verb rule could see it. */
 	const texts = copyIn("export const COPY = { busy: 'Saving...' };", 'lib/x.ts', () => null).map(
 		(one) => one.text
 	);

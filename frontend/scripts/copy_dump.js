@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Every string a person reads in the client and in the desktop shell, as JSON, for
-// `scripts/check_copy.py`, which writes them out for Vale. Read by `lib/copy.js`, the reader the
-// client's copy gates share, so Vale sees exactly the strings those gates see.
-//
-//     node scripts/copy_dump.js > copy.json
-//
-// Prints `[{ path, line, text, kind, control }]`, `path` from the repository root. Tests, generated
-// declarations and the component gallery are left out, as `check_vocabulary.js` leaves them out.
 
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -39,7 +31,6 @@ for (const path of [
 ]) {
 	const where = relative(REPO, path).replaceAll('\\', '/');
 	if (skipped(where)) continue;
-	// `lib/copy.js` and the client gates name a file from `frontend/src`; the shell's by its own.
 	const named = where.startsWith('frontend/src/')
 		? relative(SOURCE, path).replaceAll('\\', '/')
 		: where;

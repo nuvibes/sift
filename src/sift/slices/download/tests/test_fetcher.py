@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The direct fetcher: it streams one media address to a file and bounds the transfer.
-
-The session is faked: these tests are about the stall floor, the extension sniff and the partial-
-file cleanup, not about aiohttp's wire behaviour. The guarded session that vets and pins the address
-is tested in test_net.
-"""
 
 from __future__ import annotations
 
@@ -27,9 +21,6 @@ from sift.slices.download.url_guard import MAX_REDIRECT_HOPS, UrlRejected
 
 @pytest.fixture(autouse=True)
 def _stub_check_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stub the address guard to a no-op. The session here is faked, so there is nothing real to
-    resolve; the guard itself is exercised against real resolution in test_url_guard and test_net.
-    The SSRF tests below override this to make it refuse."""
     monkeypatch.setattr(fetcher, "check_url", lambda _url, **_k: None)
 
 
@@ -72,8 +63,6 @@ class _Response:
 
 
 class _Session:
-    """Captures the request and hands back a scripted response."""
-
     def __init__(self, response: _Response) -> None:
         self._response = response
         self.calls: list[tuple[str, dict[str, str]]] = []
@@ -86,8 +75,6 @@ class _Session:
 
 
 class _SeqSession:
-    """Hands back a scripted sequence of responses, one per request; the last one repeats."""
-
     def __init__(self, responses: list[_Response]) -> None:
         self._responses = responses
         self.calls: list[tuple[str, dict[str, str]]] = []
@@ -123,13 +110,6 @@ async def test_a_successful_fetch_writes_the_bytes_and_reports_the_count(tmp_pat
 
 
 async def test_a_paused_download_asks_for_the_rest_and_appends_it(tmp_path: Path) -> None:
-    """What resuming a plain direct fetch IS: a `Range` header and an append.
-
-    The header is asserted as well as the bytes because the two can disagree in the one way that
-    matters: appending without having asked for a range writes the whole file onto the end of the
-    part already there, and the result is a file that is longer than the original and plays as
-    nothing.
-    """
     session = _Session(_Response(chunks=[b"ccc"], status=206))
     dest = tmp_path / "clip.mp4"
     dest.write_bytes(b"aabb")
@@ -141,16 +121,10 @@ async def test_a_paused_download_asks_for_the_rest_and_appends_it(tmp_path: Path
     assert session.calls[0][1]["Range"] == "bytes=4-"
     assert final == dest
     assert dest.read_bytes() == b"aabbccc"
-    # What is ON DISK, resumed bytes included, so an album's running total stays right.
     assert on_disk == 7
 
 
 async def test_a_site_that_ignores_the_range_is_written_from_the_start(tmp_path: Path) -> None:
-    """A site is not obliged to agree, and the answer is what decides it, not the ask.
-
-    Trusting the ask here is the corruption above: a 200 is the whole file, so appending it to the
-    part already on disk produces four bytes of rubbish in front of a perfectly good download.
-    """
     session = _Session(_Response(chunks=[b"whole"], status=200))
     dest = tmp_path / "clip.mp4"
     dest.write_bytes(b"aabb")
@@ -166,11 +140,6 @@ async def test_a_site_that_ignores_the_range_is_written_from_the_start(tmp_path:
 async def test_a_site_saying_there_is_nothing_past_that_point_leaves_the_file_alone(
     tmp_path: Path,
 ) -> None:
-    """416 means the file was already whole: the pause landed on the last byte.
-
-    Read before `raise_for_status`, deliberately: left to it, the one answer that means "you
-    already have it" becomes a failure, and the failure path deletes the file it is about.
-    """
     session = _Session(_Response(chunks=[], status=416, status_exc=FetchFailed("refused")))
     dest = tmp_path / "clip.mp4"
     dest.write_bytes(b"aabb")
@@ -184,8 +153,6 @@ async def test_a_site_saying_there_is_nothing_past_that_point_leaves_the_file_al
 
 
 async def test_an_ordinary_fetch_asks_for_no_range_at_all(tmp_path: Path) -> None:
-    """The known negative: nothing is resumed unless something was paused, so the header is absent
-    on every other download and a site that handles ranges badly never sees one."""
     session = _fake(chunks=[b"aaa"])
 
     await fetcher.fetch_to_file(
@@ -199,7 +166,7 @@ async def test_an_extensionless_dest_gets_its_extension_from_the_content_type(
     tmp_path: Path,
 ) -> None:
     session = _fake(chunks=[b"data"], headers={"Content-Type": "image/jpeg; charset=binary"})
-    dest = tmp_path / "0"  # a Pixeldrain-style extensionless address
+    dest = tmp_path / "0"
 
     final, _ = await fetcher.fetch_to_file(
         _as_session(session), url="https://pixeldrain.com/api/file/x", dest=dest
@@ -210,14 +177,14 @@ async def test_an_extensionless_dest_gets_its_extension_from_the_content_type(
 
 
 async def test_an_extensionless_dest_with_no_content_type_stays_bare(tmp_path: Path) -> None:
-    session = _fake(chunks=[b"data"])  # no Content-Type header at all
+    session = _fake(chunks=[b"data"])
     dest = tmp_path / "0"
 
     final, _ = await fetcher.fetch_to_file(
         _as_session(session), url="https://cdn.example/x", dest=dest
     )
 
-    assert final == dest  # nothing to sniff, so the name is unchanged
+    assert final == dest
 
 
 async def test_an_unknown_content_type_leaves_the_name_alone(tmp_path: Path) -> None:
@@ -228,15 +195,11 @@ async def test_an_unknown_content_type_leaves_the_name_alone(tmp_path: Path) -> 
         _as_session(session), url="https://cdn.example/x", dest=dest
     )
 
-    assert final == dest  # no confident extension, so the name is unchanged
+    assert final == dest
 
 
 async def test_a_crawling_transfer_is_abandoned_after_the_grace(tmp_path: Path) -> None:
-    # started at 0, first read reported at 31s with only a few bytes -> below the throughput floor.
-    #
-    # Handed in rather than patched over `time.monotonic`: asyncio's scheduler reads that same
-    # function, so a fake clock installed globally would be drained by the event loop before the
-    # transfer ever asks it the time, and the test would look like a broken stall detector.
+    # quirk: asyncio's scheduler reads time.monotonic too, so a fake clock patched over it is used up by the event loop
     values = iter([0.0, 31.0])
     session = _fake(chunks=[b"tiny", b"more"])
     dest = tmp_path / "slow.mp4"
@@ -253,8 +216,6 @@ async def test_a_crawling_transfer_is_abandoned_after_the_grace(tmp_path: Path) 
 
 
 class _Silent:
-    """A request the Site never answers: entering it times out before any header arrives."""
-
     async def __aenter__(self) -> _Response:
         raise aiohttp.ConnectionTimeoutError("connect timed out")
 
@@ -263,8 +224,6 @@ class _Silent:
 
 
 class _BadCertificate:
-    """A request whose TLS handshake fails on the certificate, the same answer however often."""
-
     async def __aenter__(self) -> _Response:
         key = SimpleNamespace(host="cdn.example", port=443, ssl=True)
         raise aiohttp.ClientSSLError(cast("Any", key), OSError(1, "certificate verify failed"))
@@ -274,8 +233,6 @@ class _BadCertificate:
 
 
 class _Refused:
-    """A request whose connection is refused immediately, which costs nothing to ask again."""
-
     async def __aenter__(self) -> _Response:
         raise aiohttp.ClientConnectionError("refused")
 
@@ -286,8 +243,6 @@ class _Refused:
 async def test_a_site_that_never_answers_costs_one_wait_whatever_the_retry_count(
     tmp_path: Path,
 ) -> None:
-    """Every ask of a silent Site costs the whole timeout, so it is asked once and the fetch ends
-    as `NoAnswer`, which the job does not retry either."""
     session = _SeqSession([_Silent()])  # type: ignore[list-item]
     dest = tmp_path / "a.mp4"
     with pytest.raises(NoAnswer) as caught:
@@ -360,8 +315,6 @@ async def test_a_refused_connection_is_asked_again_immediately_up_to_the_retry_c
 async def test_a_bad_certificate_is_not_asked_again_whatever_the_retry_count(
     tmp_path: Path,
 ) -> None:
-    """A TLS failure is a connection error to aiohttp, and the one kind of it asking again cannot
-    change: the certificate is the same on the next ask."""
     session = _SeqSession([_BadCertificate(), _Response(chunks=[b"ok"])])  # type: ignore[list-item]
     dest = tmp_path / "a.mp4"
     with pytest.raises(FetchFailed):
@@ -376,8 +329,6 @@ async def test_a_bad_certificate_is_not_asked_again_whatever_the_retry_count(
 
 
 async def test_a_healthy_transfer_past_the_grace_is_not_abandoned(tmp_path: Path) -> None:
-    # Past the grace (31s) but moving at ~64 KB/s (above the floor), so the check passes and the
-    # transfer runs to the end rather than being abandoned.
     values = iter([0.0, 31.0, 32.0])
     session = _fake(chunks=[b"a" * 2_000_000, b"b" * 16])
     dest = tmp_path / "big-but-live.mp4"
@@ -398,7 +349,6 @@ async def test_an_http_error_becomes_a_fetch_failure(tmp_path: Path) -> None:
 
 
 def _answered(status: int) -> aiohttp.ClientResponseError:
-    """What `raise_for_status` raises for a server that answered with this code."""
     from multidict import CIMultiDict, CIMultiDictProxy
     from yarl import URL
 
@@ -408,8 +358,6 @@ def _answered(status: int) -> aiohttp.ClientResponseError:
 
 
 async def test_a_file_the_host_says_is_gone_is_final_and_says_the_code(tmp_path: Path) -> None:
-    """The server answered, with a code, and the code is the reason: a 404 on
-    a file is not "often temporary", and three attempts at it learn nothing."""
     session = _fake(chunks=[], status_exc=_answered(404))
     with pytest.raises(NothingFound) as caught:
         await fetcher.fetch_to_file(
@@ -436,7 +384,7 @@ async def test_a_dropped_connection_mid_stream_is_a_fetch_failure(tmp_path: Path
 
     with pytest.raises(FetchFailed):
         await fetcher.fetch_to_file(_as_session(session), url="https://cdn/x", dest=dest)
-    assert not dest.exists()  # nothing half-written survives
+    assert not dest.exists()
 
 
 async def test_the_request_carries_referer_accept_and_cookie_only_when_given(
@@ -460,7 +408,7 @@ async def test_the_request_carries_referer_accept_and_cookie_only_when_given(
 
     bare = _fake(chunks=[b"x"])
     await fetcher.fetch_to_file(_as_session(bare), url="https://cdn/x", dest=tmp_path / "b.mp4")
-    assert bare.calls[-1][1] == {}  # no referer, no negotiation headers
+    assert bare.calls[-1][1] == {}
 
 
 async def test_a_redirect_is_followed_by_hand_to_its_target(tmp_path: Path) -> None:
@@ -478,7 +426,7 @@ async def test_a_redirect_is_followed_by_hand_to_its_target(tmp_path: Path) -> N
     assert written == 4
     assert out.read_bytes() == b"body"
     assert session.calls[0][0] == "https://cdn.example/start"
-    assert session.calls[1][0] == "https://cdn.example/final.mp4"  # the redirect target
+    assert session.calls[1][0] == "https://cdn.example/final.mp4"
 
 
 async def test_a_relative_redirect_location_is_resolved_against_the_current_url(
@@ -495,7 +443,7 @@ async def test_a_relative_redirect_location_is_resolved_against_the_current_url(
 
 
 async def test_a_redirect_without_a_location_is_a_fetch_failure(tmp_path: Path) -> None:
-    session = _SeqSession([_Response(chunks=[], status=302)])  # 3xx, but no Location header
+    session = _SeqSession([_Response(chunks=[], status=302)])
     with pytest.raises(FetchFailed):
         await fetcher.fetch_to_file(
             _as_session(session), url="https://cdn/x", dest=tmp_path / "a.mp4"
@@ -504,7 +452,7 @@ async def test_a_redirect_without_a_location_is_a_fetch_failure(tmp_path: Path) 
 
 async def test_a_redirect_chain_past_the_cap_is_a_fetch_failure(tmp_path: Path) -> None:
     always = _Response(chunks=[], status=302, headers={"Location": "https://cdn/next"})
-    session = _SeqSession([always])  # one response, reused: an endless redirect loop
+    session = _SeqSession([always])
     with pytest.raises(FetchFailed):
         await fetcher.fetch_to_file(
             _as_session(session), url="https://cdn/x", dest=tmp_path / "a.mp4"
@@ -526,7 +474,7 @@ async def test_a_blocked_initial_address_is_refused_before_any_socket_opens(
         await fetcher.fetch_to_file(
             _as_session(session), url="http://169.254.169.254/", dest=tmp_path / "a.mp4"
         )
-    assert session.calls == []  # never even asked the session to connect
+    assert session.calls == []
 
 
 async def test_a_redirect_target_is_revalidated_and_can_be_refused(
@@ -547,19 +495,10 @@ async def test_a_redirect_target_is_revalidated_and_can_be_refused(
         await fetcher.fetch_to_file(
             _as_session(session), url="https://cdn/start", dest=tmp_path / "a.mp4"
         )
-    assert seen == ["https://cdn/start", "http://169.254.169.254/meta"]  # both hops vetted
-
-
-# --- the Downloads settings on Sift's own fetch -------------------------------------------------
-#
-# Most Sites are fetched by Sift itself rather than by the two tools. Every test below plants a
-# value and watches it bite on the transfer; the gate at the end holds every policy value to having
-# one of these and a tool option, so a setting cannot reach one side only without a test failing.
+    assert seen == ["https://cdn/start", "http://169.254.169.254/meta"]
 
 
 class _Time:
-    """A clock and a sleep that move together, so a wait is counted rather than waited out."""
-
     def __init__(self) -> None:
         self.now = 0.0
         self.slept = 0.0
@@ -594,8 +533,6 @@ def _policy(
 
 
 class _CountedContent(_Content):
-    """Content that counts how many chunks were actually read off it."""
-
     def __init__(self, chunks: list[bytes], raise_exc: Exception | None = None) -> None:
         super().__init__(chunks, raise_exc)
         self.read = 0
@@ -616,8 +553,6 @@ def _counted(chunks: list[bytes], **kw: object) -> tuple[_Response, _CountedCont
 
 
 class _TimedSession(_SeqSession):
-    """Also keeps the time budget each request was given."""
-
     def __init__(self, responses: list[_Response]) -> None:
         super().__init__(responses)
         self.timeouts: list[object] = []
@@ -649,11 +584,6 @@ _MIB = 1024 * 1024
 async def test_a_speed_limit_holds_a_two_megabyte_file_to_about_ten_seconds(
     tmp_path: Path,
 ) -> None:
-    """The limit, counted rather than waited: 2 MB at 200 KB/s.
-
-    A second's worth goes immediately (the bucket starts full) and the rest is earned at the limit,
-    so (2048 - 200) / 200 = 9.24 s. A limit that reached only the tools would make this 0 s.
-    """
     time_ = _Time()
     session = _SeqSession([_Response(chunks=[b"x" * (64 * _KIB)] * 32)])
 
@@ -689,12 +619,8 @@ async def test_with_no_speed_limit_the_read_loop_never_waits(tmp_path: Path) -> 
 async def test_a_speed_limit_below_the_crawl_floor_is_not_abandoned_as_a_crawl(
     tmp_path: Path,
 ) -> None:
-    """20 KB/s is a choice, and the crawl floor (~50 KB/s after 30 s) would kill it as a dead CDN.
-
-    Under a limit the floor is half the limit, so a transfer somebody slowed down runs to the end.
-    """
     time_ = _Time()
-    session = _SeqSession([_Response(chunks=[b"x" * (16 * _KIB)] * 64)])  # 1 MiB, ~50 s at 20 KB/s
+    session = _SeqSession([_Response(chunks=[b"x" * (16 * _KIB)] * 64)])
 
     _final, written = await fetcher.fetch_to_file(
         _as_session(session),
@@ -706,7 +632,7 @@ async def test_a_speed_limit_below_the_crawl_floor_is_not_abandoned_as_a_crawl(
     )
 
     assert written == _MIB
-    assert time_.now > 30.0  # past the grace, so the floor was really consulted
+    assert time_.now > 30.0
 
 
 async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_written(
@@ -727,7 +653,6 @@ async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_wri
         "Sift skipped this file because it's 50 MB, which is larger than your "
         "maximum file size of 10 MB."
     )
-    # Final, like the tools' own skip: the same file is the same size on the next attempt.
     assert isinstance(caught.value, NothingFound)
     assert content.read == 0
     assert not dest.exists()
@@ -736,7 +661,7 @@ async def test_a_declared_size_above_the_ceiling_is_refused_before_a_byte_is_wri
 async def test_a_stream_that_states_no_size_is_cut_off_once_it_passes_the_ceiling(
     tmp_path: Path,
 ) -> None:
-    response, content = _counted([b"x" * 500_001] * 10)  # no Content-Length at all
+    response, content = _counted([b"x" * 500_001] * 10)
     dest = tmp_path / "unsized.mp4"
 
     with pytest.raises(fetcher.Skipped) as caught:
@@ -750,7 +675,7 @@ async def test_a_stream_that_states_no_size_is_cut_off_once_it_passes_the_ceilin
     assert str(caught.value) == (
         "Sift stopped this download at 1.0 MB, because your maximum file size is 1.0 MB."
     )
-    assert content.read == 2  # two halves and a byte is past 1 MB: nothing after is read
+    assert content.read == 2
     assert not dest.exists()
 
 
@@ -789,7 +714,6 @@ async def test_a_file_that_states_no_size_and_arrives_below_the_floor_is_not_kep
 
 
 async def test_a_file_inside_both_bounds_is_kept(tmp_path: Path) -> None:
-    """The known negative: bounds that allow the file change nothing about it."""
     session = _SeqSession([_Response(chunks=[b"x" * 500], headers={"Content-Length": "500"})])
     _final, written = await fetcher.fetch_to_file(
         _as_session(session),
@@ -943,14 +867,13 @@ async def test_a_rate_limit_with_no_retries_left_still_holds_the_host_for_the_ne
         )
     assert caught.value.code == "http-429"
 
-    await limiter.acquire("cdn.example")  # what the next download from that host does first
+    await limiter.acquire("cdn.example")
     assert time_.slept == 45.0
 
 
 async def test_a_downloads_session_is_paced_and_timed_by_its_policy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The wait between requests is the SESSION's, because it spans every request of a download."""
     from sift.slices.download.sources import net, ratelimit
 
     made: list[float] = []
@@ -968,12 +891,11 @@ async def test_a_downloads_session_is_paced_and_timed_by_its_policy(
     assert made == [1.25]
 
     made.clear()
-    async with net.guarded_session() as session:  # not a download: unpaced
+    async with net.guarded_session() as session:
         assert session.timeout.sock_read is None
     assert made == []
 
 
-#: Each policy value, and the test above that proves it bites on Sift's own fetch.
 _A_4K_LADDER = (
     "<video>"
     '<source src=\\"//cdn.example/v/360.mp4\\" title=\\"360p\\">'
@@ -985,11 +907,6 @@ _A_4K_LADDER = (
 
 
 def test_video_quality_picks_the_rung_sifts_own_readers_take() -> None:
-    """ "Best compatible" is the tallest rung at or under 1080p; "Best available" the tallest.
-
-    Proved on a player's ladder Sift reads itself, and on the rule every such reader shares: the
-    setting reaches the reader through the download's policy (`sites.resolve_site`).
-    """
     from sift.slices.download.sources.sites.common import pick_rung
     from sift.slices.download.sources.sites.extractors import hqporner_best_source
     from sift.slices.download.sources.tuning import QUALITY_BEST, QUALITY_COMPATIBLE
@@ -999,15 +916,11 @@ def test_video_quality_picks_the_rung_sifts_own_readers_take() -> None:
     best = hqporner_best_source(_A_4K_LADDER, player, QUALITY_BEST)
     assert compatible == "https://cdn.example/v/1080.mp4"
     assert best == "https://cdn.example/v/2160.mp4"
-    # Every rung taller than asked: the nearest one, not the tallest.
     assert pick_rung([(2160, "a"), (1440, "b")], QUALITY_COMPATIBLE) == "b"
     assert pick_rung([], QUALITY_BEST) is None
 
 
 def test_the_default_wait_raises_no_middlemans_floor() -> None:
-    """A middleman service's measured backoff is raised only by a wait somebody CHOSE. The default
-    reads the same number as a chosen sixty, so the policy carries whether it was chosen, and at
-    the default a five-second floor stays five."""
     from dataclasses import replace
 
     from sift.slices.download.sources.ratelimit import middleman_backoff
@@ -1026,8 +939,6 @@ def test_the_default_wait_raises_no_middlemans_floor() -> None:
 
 
 async def test_the_policy_says_whether_the_wait_was_chosen() -> None:
-    """`read_policy` asks the store whether the wait holds a chosen value; without a store nothing
-    counts as chosen."""
     from sift.slices.download.sources.policy import BACKOFF_KEY, read_policy
 
     async def get_app(_key: str) -> object:
@@ -1060,7 +971,6 @@ SIFTS_OWN_PROOF: dict[str, Callable[..., object]] = {
 
 
 def _leaves(value: object, prefix: str = "") -> set[str]:
-    """Every value on the policy, by its dotted path."""
     if not is_dataclass(value):
         return {prefix}
     found: set[str] = set()
@@ -1083,7 +993,6 @@ def _gaps(
     exempt: dict[str, str],
     read_off: dict[str, str],
 ) -> list[str]:
-    """Every way a download setting fails to reach both kinds of download, in words."""
     problems: list[str] = []
     problems += [
         f"{key}: declared in policy.py and not in LANDS_AT" for key in keys - lands_at.keys()
@@ -1092,8 +1001,6 @@ def _gaps(
         f"{path}: on the policy and read from no setting"
         for path in leaves - set(lands_at.values()) - read_off.keys()
     ]
-    # A value read off another setting's store: that setting must be one the table holds, and what
-    # the value changes in Sift's own fetch must be proved like any setting's.
     for path, key in read_off.items():
         if key not in lands_at:
             problems.append(f"{path}: read off {key}, which is not in LANDS_AT")
@@ -1102,7 +1009,6 @@ def _gaps(
     by_path = {concern.value: concern for concern in concerns}
     for key, path in lands_at.items():
         concern = by_path.get(path)
-        # Quality is a sort rather than a flag (`argv._SORT_BY_QUALITY`), pinned in test_argv.
         if concern is None and path != "quality":
             problems.append(f"{key}: no tool is told it (not in argv.CONCERNS)")
         tool_cannot = concern is not None and None in (concern.ytdlp, concern.gallerydl)
@@ -1141,17 +1047,10 @@ def _the_real_gaps(**planted: object) -> list[str]:
 
 
 def test_every_download_setting_reaches_the_tools_and_sifts_own_fetch() -> None:
-    """THE GATE: one setting, one meaning, on every Site.
-
-    Each setting `policy.py` reads must land on the policy, be told to the tools (or be applied by
-    Sift around a tool with no option for it), and be proved to bite on Sift's own fetch, or be
-    named in `fetcher.NOT_FOR_SIFTS_OWN_FETCH` with the reason.
-    """
     assert _the_real_gaps() == []
 
 
 def test_the_gate_refuses_a_setting_that_reaches_one_side_only() -> None:
-    """The planted-key self-test: a gate that cannot fail proves nothing."""
     planted_key = {**policy.LANDS_AT, "download.planted": "pacing.planted"}
     gaps = _the_real_gaps(
         keys=_keys_declared_in(vars(policy)) | {"download.planted"},
@@ -1161,7 +1060,6 @@ def test_the_gate_refuses_a_setting_that_reaches_one_side_only() -> None:
     assert "download.planted: no tool is told it (not in argv.CONCERNS)" in gaps
     assert "download.planted: nothing proves it reaches Sift's own fetch" in gaps
 
-    # A key declared and never mapped, and a proof dropped, are both named.
     unmapped = _the_real_gaps(keys=_keys_declared_in(vars(policy)) | {"download.forgotten"})
     assert unmapped == ["download.forgotten: declared in policy.py and not in LANDS_AT"]
     unproved = dict(SIFTS_OWN_PROOF)
@@ -1169,12 +1067,9 @@ def test_the_gate_refuses_a_setting_that_reaches_one_side_only() -> None:
     assert _the_real_gaps(proofs=unproved) == [
         f"{policy.BANDWIDTH_KEY}: nothing proves it reaches Sift's own fetch"
     ]
-    # A tool with no option for a value, and nothing applying it around the run, is named too.
     assert _the_real_gaps(around_the_tool=frozenset()) == [
         f"{policy.BACKOFF_KEY}: a tool has no option and Sift does not apply it around the run"
     ]
-    # A value read off a setting is held to that setting and to a proof, and one read off nothing
-    # is a value on the policy that no setting feeds.
     assert _the_real_gaps(read_off={"pacing.wait_chosen": "download.gone"}) == [
         "pacing.wait_chosen: read off download.gone, which is not in LANDS_AT"
     ]

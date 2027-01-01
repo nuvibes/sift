@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Library folders at new places, together: the rows of `LibraryStore.relocate_roots`.
-
-The switch writes only the folders' own rows, a handful, in one transaction. The sizes and modified
-times found at the new place follow a page per write (`write_times`), so a scan after them finds
-every file as it was and reads none, and no write holds the library's one writer for long."""
 
 from __future__ import annotations
 
@@ -33,14 +28,9 @@ log = get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class NewTimes:
-    """What the new place holds for one library folder, as a scan would see it: one page."""
-
     root_id: str
-    #: (rel_path, size, modified second) of each plain file found the size the rows record.
     files: Sequence[tuple[str, int, int]] = ()
-    #: (rel_path, modified second) of each archive whose pictures the rows hold.
     archives: Sequence[tuple[str, int]] = ()
-    #: (rel_path, modified time) of each folder listed there; "" is the library folder itself.
     folders: Sequence[tuple[str, float | None]] = field(default_factory=tuple)
 
 
@@ -48,7 +38,6 @@ _ROOTS = "SELECT * FROM library_roots ORDER BY id"
 _RELOCATE_ROOT = (
     "UPDATE library_roots SET name = ?, abs_path = ?, kind = ? WHERE id = ? RETURNING *"
 )
-#: A path no folder can have, held for a moment while libraries change places.
 _PARKED = "\x00moving:"
 _PARK_ROOT = "UPDATE library_roots SET abs_path = ? WHERE id = ?"
 _RENAME_ROOT_FOLDER = "UPDATE folders SET name = ? WHERE root_id = ? AND parent_id IS NULL"
@@ -71,13 +60,10 @@ SELECT l.asset_id, l.rel_path, l.size_bytes, l.archive_rel_path, a.identity, a.i
 
 
 async def known(database: Database, root_id: str) -> list[Row]:
-    """Each place a file has in one library: the file, its path, size, the archive it is inside, if
-    any, and the fingerprint of what it holds."""
     return await database.fetch_all(_KNOWN, (root_id,))
 
 
 def refuse_overlaps(paths: Mapping[str, Path], names: Mapping[str, str]) -> None:
-    """Refuse a set of library folders where two are the same or one is inside another."""
     ordered = sorted(paths.items(), key=lambda pair: (len(pair[1].parts), str(pair[1])))
     for at, (one_id, one) in enumerate(ordered):
         for other_id, other in ordered[at + 1 :]:
@@ -101,8 +87,6 @@ async def relocate(
     *,
     inside: Callable[[Connection], Awaitable[None]] | None = None,
 ) -> list[Root]:
-    """Every rule adding a folder keeps, asked of the state AFTER the change, so two libraries may
-    trade places; then the paths and the caller's own rows (`inside`) in ONE transaction."""
     resolved: dict[str, tuple[Path, RootKind]] = {}
     for root_id, (path, kind) in moves.items():
         resolved[root_id] = (await usable_directory(path, settings), kind)
@@ -115,7 +99,6 @@ async def relocate(
         after.update({root_id: path for root_id, (path, _) in resolved.items()})
         refuse_overlaps(after, {root_id: str(row["name"]) for root_id, row in rows.items()})
 
-        # Parked first, so two libraries trading places never hold one path at the same time.
         for root_id in resolved:
             await connection.execute(_PARK_ROOT, (_PARKED + root_id, root_id))
         moved: list[Root] = []
@@ -127,7 +110,6 @@ async def relocate(
                 )
             )
             root = root_from_row(written[0])
-            # The library's own folder row is named after the directory, so it moves with it.
             await connection.execute(_RENAME_ROOT_FOLDER, (root.name, root_id))
             moved.append(root)
         if inside is not None:
@@ -143,8 +125,6 @@ async def write_times(
     *,
     inside: Callable[[Connection], Awaitable[None]],
 ) -> None:
-    """One page of what a new place holds, written onto the rows of its files with the caller's own
-    rows (`inside`) in one write. Written again, it changes nothing."""
     async with database.write() as connection:
         await connection.executemany(
             _FILE_TIME,

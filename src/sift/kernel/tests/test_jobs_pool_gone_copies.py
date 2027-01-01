@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pool and a copy a task found gone: marked before the task ends, said when it cannot be."""
 
 from __future__ import annotations
 
@@ -36,7 +35,6 @@ pytestmark = pytest.mark.usefixtures("clean_handlers")
 
 
 async def _a_file_gone_from_the_disk(content: ContentStore, root: LibraryRoot) -> Location:
-    """A recorded copy that is not on the disk, in a folder that still holds something."""
     (root.path / "other.mp4").write_bytes(b"x")
     asset, _new = await content.upsert_asset(digest="gone", media=ALLOWED_MEDIA[0], size_bytes=1)
     return await content.add_location(
@@ -52,7 +50,6 @@ async def test_a_copy_a_task_found_gone_is_marked_missing_before_the_task_ends(
     library_root: LibraryRoot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The run's next page is claimed once the task has ended, and would be owed the file again."""
     copy = await _a_file_gone_from_the_disk(content_store, library_root)
     as_it_ended: list[LocationStatus] = []
     complete = job_queue.complete
@@ -139,8 +136,6 @@ async def test_a_task_whose_file_is_removed_under_it_ends_with_it_whatever_it_wa
     file_stays: bool,
     ends: str | None,
 ) -> None:
-    """Its picture was half read when the file was removed: the task did not fail, and is not tried
-    again. One whose file is still here fails as before."""
     copy = await _a_file_gone_from_the_disk(content_store, library_root)
 
     async def loses_its_file(context: JobContext) -> None:
@@ -191,8 +186,6 @@ async def test_a_task_that_outlives_its_file_and_a_wait_of_any_task_are_left_as_
 async def test_a_task_that_finds_no_file_while_a_delete_takes_it_did_not_fail(
     job_queue: JobQueue, content_store: ContentStore, library_root: LibraryRoot
 ) -> None:
-    """The file leaves the disk a moment before Sift forgets it: four thumbnails and four
-    fingerprints of 400 files deleted from disk failed, and the row was red."""
 
     async def nothing(_context: JobContext) -> None:
         return None

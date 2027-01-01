@@ -11,18 +11,13 @@
 </script>
 
 <script lang="ts">
-	/* The group ChoiceCards are picked from: the library's RadioGroup, for one value and arrow keys;
-	 * the layout is the group's, never dressed from outside. */
 	import type { Snippet } from 'svelte';
 	import { RadioGroup } from 'bits-ui';
 
 	interface Props {
-		/** Which one is chosen. Bindable. */
 		value?: string;
 		onchange?: (value: string) => void;
-		/** Names the group for a screen reader: "Background", "What to do with these files". */
 		label: string;
-		/** Cards in a wrapping grid (the default), stacked in one column, or small in one row. */
 		layout?: 'grid' | 'column' | 'swatches';
 		disabled?: boolean;
 		children: Snippet;
@@ -69,9 +64,6 @@
 		gap: var(--space-2);
 	}
 
-	/* No card left on a row of its own: four are one row where the group is wide (the share turns
-	   negative past 72rem) and two of two elsewhere, six are three to a row; global, as the cards
-	   are the caller's. */
 	.choices.grid:has(> :global(:nth-child(4):last-child)) {
 		grid-template-columns: repeat(
 			auto-fit,

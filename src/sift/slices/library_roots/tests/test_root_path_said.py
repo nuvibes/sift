@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A library folder's path on Settings > Folders is said by the rule every other path is
-(`kernel.where`): with the profile folder's name taken out when the viewer's own setting says
-to hide it."""
 
 from __future__ import annotations
 

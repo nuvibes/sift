@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One seeked read of each moment for every consumer of a file."""
 
 from __future__ import annotations
 
@@ -73,8 +72,6 @@ async def test_each_ask_gets_its_own_seeks_pixels_from_one_read(
 async def test_only_whole_asks_are_prepared_and_a_refusal_is_said(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A moment past the end leaves its ask to read alone; an ask naming a moment twice reads it
-    once; a line past the budget and a tool that will not run are refusals."""
     clip = _clip(settings, tmp_path / "clip.mp4")
     whole = _ask("scale=16:16", 16, 1.0, 1.0)
     past = _ask("scale=8:8", 8, 1.0, 35.0)
@@ -104,7 +101,6 @@ async def test_only_whole_asks_are_prepared_and_a_refusal_is_said(
 async def test_a_tool_refused_as_a_launcher_is_not_a_moment_that_went_missing(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch, moments: tuple[float, ...]
 ) -> None:
-    """Any other refusal leaves a moment empty; this one is the tool's, so it reaches the task."""
     refused = tools._launcher("ffmpeg")
 
     async def capture(*_: Any, **__: Any) -> bytes:

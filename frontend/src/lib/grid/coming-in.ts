@@ -1,45 +1,26 @@
-/*
- * Files put into a page while somebody looks at it: which of an answer waits, and how the rows are
- * laid so the ones on screen stay as they are.
- */
 import type { Filled, JustifyOptions, LaidOutRow, Layable } from './justify';
 import { layJoined, movedSeam } from './joined';
 
-/** Who is looking at a wall, asked as a read nobody pressed for lands. */
 export interface WallReader {
-	/** The first row on screen, which stays as it is with all under it; 0 at the top of the page, while
-	 *  half of its first row shows. */
 	row(): number;
-	/** Whether tiles may be put in now. */
 	readonly still: boolean;
-	/** Whether something is picked: no file held is let go, or its pick would go with it. */
 	picking(): boolean;
-	/** An answer's new files were left out. `short`: it no longer reached what must stay. */
 	left(short: boolean): void;
-	/** Files came in, so many of them never on this wall before (a file put back is not new), and the
-	 *  rows on screen now stand this much further down. */
 	cameIn(files: number, by: number): void;
 }
 
-/** A page as it is drawn. */
 interface Drawn<T extends Layable> {
 	items: readonly T[];
 	rows: readonly LaidOutRow[];
-	/** The first file laid downwards; those before it are laid upwards. */
 	seam: number;
 }
 
-/** The files that would stand before one already held. */
 export function newcomers<T extends Layable>(held: readonly T[], answer: readonly T[]): T[] {
 	const had = new Set(held.map((item) => item.id));
 	const last = answer.findLastIndex((item) => had.has(item.id));
 	return (last === -1 ? answer : answer.slice(0, last)).filter((item) => !had.has(item.id));
 }
 
-/**
- * What an answer says of the files held, with nothing put between them, reordered or reshaped; null
- * where it does none of it. A held file the answer passes over is gone from the page.
- */
 export function withoutNewcomers<T extends Layable>(
 	held: readonly T[],
 	answer: readonly T[]
@@ -66,10 +47,6 @@ function firstOf<T extends Layable>(page: Drawn<T>, row: number): number {
 	return id === undefined ? -1 : page.items.findIndex((item) => item.id === id);
 }
 
-/**
- * Where the rows are laid from once the page holds `after`: from the row looked at, so it and every
- * one under it stay whole. At the top it is the second row, so one file alone joins the first.
- */
 export function seamFor<T extends Layable>(
 	page: Drawn<T>,
 	row: number,
@@ -86,7 +63,6 @@ export function seamFor<T extends Layable>(
 	return asWas ? movedSeam(page.items, page.seam, after) % after.length : now;
 }
 
-/** The last file of a drawn row still there, or the nearest one before it. */
 export function lastKept<T extends Layable>(
 	page: Drawn<T>,
 	row: number,
@@ -101,22 +77,17 @@ export function lastKept<T extends Layable>(
 
 interface PageShape extends JustifyOptions {
 	seam: number;
-	/** A page is this many rows, or as many more as reach `until`. */
 	rows: number;
 	until: string | null;
-	/** Whether the last file held is the list's last. */
 	last: boolean;
 }
 
-/** A turned page laid from its seam: whole rows, the files past them the next page's. */
 export function layPage(items: readonly Layable[], shape: PageShape): Filled {
 	const from = (seam: number) => layJoined(items, { ...shape, seam, first: true }).rows;
 	let laid = from(shape.seam);
-	/* Files taken off since can leave the first row too few to fill it. */
 	if (shape.seam > 0 && laid.length > 1 && !laid[0].filled) laid = from(0);
 	const reaches = laid.findIndex((row) => row.tiles.some((tile) => tile.id === shape.until)) + 1;
 	const wanted = Math.max(1, shape.rows, reaches);
-	/* One row left at the end of the list is never a page of its own. */
 	const rows = shape.last && laid.length === wanted + 1 ? laid : laid.slice(0, wanted);
 	const used = rows.reduce((total, row) => total + row.tiles.length, 0);
 	return { rows, used, full: rows.length >= shape.rows, skipped: 0 };

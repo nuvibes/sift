@@ -1,12 +1,6 @@
 <script lang="ts">
-	/* DRESSED BY: .ui-menu (ContextMenu owns the surface these rows are drawn on, and
-	   ContextMenuItem owns the row: this file declares what the rows SAY and hands them over). */
+	/* DRESSED BY: .ui-menu (ContextMenu owns the surface these rows are drawn on, and */
 
-	/*
-	 * Everything a cell can be told to do, as rows for the app's one `ContextMenu`, portalled into
-	 * the fullscreen box so it is painted there. No control sits on a cell, so this is where a cell's
-	 * own controls are found; the three most pressed come first.
-	 */
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import { FileVerbs, Selection, VerbMenuItems } from '$lib/components/common';
@@ -41,7 +35,6 @@
 		index: number;
 		onpick: () => void;
 		ontimer: () => void;
-		/** Fill the window with the wall, as a double press on the cell does. */
 		onfullscreen?: () => void;
 	}
 
@@ -50,18 +43,12 @@
 	const silent = $derived(wall.masterMuted || cell.muted);
 	const held = $derived(cell.paused || wall.paused);
 
-	/* Save is the shared verb, through `FileVerbs`: the browser's own menu is refused on a cell. */
 	const playing = $derived(cell.playing);
 
-	/* Where a cell's file can be put, from the same declaration every menu grows it from. */
 	const nothingPicked = new Selection();
 
 	const showing = $derived(playing ? [playing] : []);
 
-	/*
-	 * The cell's copy moves on write, guarded on the id since the run advances
-	 * (`Surroundings.setState`).
-	 */
 	function remember(id: string, state: OpinionPatch): void {
 		const file = cell.playing;
 		if (!file || file.id !== id) return;
@@ -69,10 +56,8 @@
 		file.rating = state.rating;
 	}
 
-	/* The file's name, through `copyText`, with a toast since the menu closes on the press. */
 	const filename = $derived(playing?.original_filename?.trim() ?? '');
 
-	/* The loop's ends, as the bar's mark does: set at where the cell is playing now. */
 	const mine = $derived(playing !== null && cell.loop.owns(playing.id));
 	const markLabel = $derived(mine ? cell.loop.nextAction : 'Set the loop start');
 
@@ -80,7 +65,6 @@
 		if (cell.playing !== null) cell.loop.mark(cell.playing.id, cell.position);
 	}
 
-	/* Offered once both ends are marked, as the bar's Save as Loop is pressable then. */
 	const savable = $derived(mine && cell.loop.running);
 
 	async function saveLoop(): Promise<void> {
@@ -96,7 +80,6 @@
 		});
 	}
 
-	/* Clip, Screenshot and Quality: the drawer's own acts on this cell, offered while they apply. */
 	const clippable = $derived(playing?.media_type === 'video');
 	const pictured = $derived(playing !== null && cell.shot !== null);
 	const shots = shotsOffered();
@@ -116,12 +99,10 @@
 
 	async function copyFilename(name: string): Promise<void> {
 		if (await copyText(name)) toasts.show('Filename copied', { tone: 'success' });
-		// Nothing landed, and silence would read as it having worked.
 		else toasts.show("Sift couldn't copy the filename", { tone: 'error' });
 	}
 </script>
 
-<!-- The three most pressed, then transport, sound, what the cell plays, the file, the wall. -->
 <ContextMenuGroup>
 	<ContextMenuItem
 		label={ACTS.randomize}
@@ -183,8 +164,6 @@
 		label={held ? ACTS.play : ACTS.pause}
 		icon={held ? 'play_arrow' : 'pause'}
 		onselect={() => {
-			// The wall's own hold wins over a cell's: pressing play while everything is stopped means
-			// start, and starting one cell out of a stopped wall is not a thing to guess at.
 			if (wall.paused) wall.togglePause();
 			else cell.paused = !cell.paused;
 		}}
@@ -207,7 +186,6 @@
 	/>
 </ContextMenuGroup>
 
-<!-- The bar's drawer, for a cell nobody has chosen yet: the end, the order, the loop, the facts. -->
 <ContextMenuGroup>
 	<ContextMenuItem
 		label={loopModeLabel(nextLoopMode(cell.endBehaviour))}
@@ -246,7 +224,6 @@
 			/>
 		{/each}
 	</ContextMenuItem>
-	<!-- A submenu: a run of near-identical rows belongs under the one thing they share. -->
 	<ContextMenuItem label="Shape" icon="aspect_ratio">
 		{#each ASPECTS as choice (choice.id)}
 			<ContextMenuItem
@@ -269,7 +246,6 @@
 			{@const rating = all.find((one) => one.id === 'rate')}
 			<ContextMenuGroup>
 				{#if addTo}
-					<!-- The declared door, drawn by the one renderer every Add to uses. -->
 					<VerbMenuItems verbs={[addTo]} ids={on} subjectId={playing.id} />
 				{/if}
 				<ContextMenuItem
@@ -290,7 +266,6 @@
 	</FileVerbs>
 {/if}
 
-<!-- Growing the wall from the cell's own menu; dimmed at the largest layout rather than hidden. -->
 <ContextMenuGroup>
 	<ContextMenuItem
 		label="Add a cell"

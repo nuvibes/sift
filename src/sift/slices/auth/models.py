@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shapes that cross the wire; password policy lives once, in the service."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ from pydantic import Field
 from sift.kernel.when import zone_name
 from sift.kernel.wire import Wire
 
-# The NOCASE column folds case, so "Kate" and "kate" are one user.
 _Username = Field(min_length=1, max_length=64)
 _Password = Field(min_length=1, max_length=1024)
 _Pin = Field(min_length=1, max_length=32)
@@ -22,7 +20,6 @@ class SetupRequest(Wire):
 class LoginRequest(Wire):
     username: str = _Username
     password: str = _Password
-    #: Six digits from an authenticator app, or a backup code, where one is asked for.
     code: str | None = Field(default=None, max_length=32)
 
 
@@ -44,9 +41,7 @@ class AgainState(Wire):
 class MasterKeyChanged(Wire):
     """What changing the master key did."""
 
-    #: Saved secrets sealed again under the new key.
     sealed: int
-    #: Saved secrets the old key did not open, left as they were.
     unreadable: int
 
 
@@ -81,16 +76,13 @@ class SignedInResponse(Wire):
     since: int
     last_seen: int
     current: bool
-    #: Begun from outside the local network.
     outside: bool = False
-    #: What the browser said it is, "Chrome on Windows"; null where it did not say.
     name: str | None = None
 
 
 class FailedHour(Wire):
     """An hour with sign-ins refused from outside the local network."""
 
-    #: When the hour began.
     at: int
     tries: int
 
@@ -100,10 +92,8 @@ class FailedSignInsResponse(Wire):
 
     tries: int
     outside: int
-    #: Refused at the code, the password being right.
     password_right: int
     last_at: int | None
-    #: What `outside` counts, newest first.
     outside_hours: list[FailedHour]
 
 
@@ -140,7 +130,6 @@ class PasswordChangeRequest(Wire):
 
 class PinSetRequest(Wire):
     pin: str = _Pin
-    # Re-proved, so an unattended unlocked screen cannot plant a PIN.
     current_password: str = _Password
 
 
@@ -193,9 +182,7 @@ class UserResponse(Wire):
     role: str
     disabled: bool
     created_at: int
-    #: How many devices are signed in as them now.
     signed_in: int = 0
-    #: When their unused invite link stops working; null with none waiting.
     invite_ends_at: int | None = None
 
 
@@ -216,7 +203,6 @@ class ViewerResponse(Wire):
     can_save_to_device: bool
     secrets_locked: bool = False
     pin_unlock_offered: bool = False
-    #: Reached from off the local network, where some things ask more or are refused.
     outside: bool = False
     may_change_sign_in: bool = True
     locked: bool = False

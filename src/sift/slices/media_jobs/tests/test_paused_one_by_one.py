@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass whose sub-tasks and carrier were paused one by one: nothing of it will start, so it says
-Paused, not that it waits for the passes running beside it."""
 
 from __future__ import annotations
 
@@ -42,7 +40,6 @@ async def _nothing(_context: object) -> None:
 
 def _register() -> None:
     register_handler("spotting", _nothing, name="Spotting", family=Family.IDENTIFY)
-    # A sub-task with nothing to do and not paused: the pass's own Pause was never pressed.
     register_handler("matching", _nothing, name="Matching", family=Family.IDENTIFY)
     register_handler(
         "spotting_file",
@@ -103,8 +100,6 @@ async def test_a_pass_with_one_task_free_is_not_said_paused(temp_db: Database) -
 async def test_a_pass_held_by_another_pass_s_carrier_is_not_said_paused(
     temp_db: Database,
 ) -> None:
-    """Smart Search's files wait in Identify's carrier: its own Resume would not start that, so the
-    pause is Identify's to say."""
     _register()
     register_handler("describing", _nothing, name="Describing", family=Family.SEMANTIC)
     register_handler("clearing", _nothing, name="Clearing", family=Family.SEMANTIC)

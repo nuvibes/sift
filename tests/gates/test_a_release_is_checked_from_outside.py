@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""After a release is published, a workflow asks whether its tree passed the whole suite.
-
-scripts/release.py refuses to publish a tree that did not pass, and that holds only for a release
-made by that script. The check from outside is the same rule asked again of whatever was
-published, so the two cannot disagree. A push runs only what its change can reach, so a green run
-is not enough: held here is that only a run that ran everything, was started by somebody who may
-write here and finished green counts, on the very tree the release was built from.
-"""
 
 from __future__ import annotations
 
@@ -44,8 +36,6 @@ def check(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 
 
 class GitHub:
-    """Answers the reads of one repository that holds one run, and one record of it."""
-
     def __init__(self, run: dict[str, Any] | None = None, record: str = f"whole-run-{TREE}"):
         self.run = {
             "id": 7,
@@ -61,7 +51,6 @@ class GitHub:
         self.others: dict[int, dict[str, Any]] = {}
 
     def also(self, run: int, began: str, **changed: Any) -> GitHub:
-        """One more whole run of the same tree, with its record."""
         self.run.setdefault("run_started_at", "2026-01-02T00:00:00Z")
         self.others[run] = {**self.run, "id": run, "run_started_at": began, **changed}
         return self
@@ -88,7 +77,6 @@ def test_a_tree_the_whole_suite_passed_is_a_pass(
     check: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert check.not_passed("o/r", COMMIT, GitHub()) is None
-    # GitHub may name the workflow with the branch it was read from.
     named = GitHub({"path": ".github/workflows/suite.yml@refs/heads/main", "event": "schedule"})
     assert check.not_passed("o/r", COMMIT, named) is None
     monkeypatch.setattr(check.whole_runs, "ask_github", GitHub())
@@ -137,7 +125,6 @@ def test_anything_but_a_whole_green_run_of_this_tree_is_refused(
 
 
 def test_the_newest_whole_run_of_a_tree_speaks_for_it(check: ModuleType) -> None:
-    """Whichever GitHub lists first, and only a run of the suite started here counts as one."""
     runs = check.whole_runs
     later = "https://github.com/o/r/actions/runs/9"
     red_then_green = GitHub({"conclusion": "failure"}).also(
@@ -148,7 +135,6 @@ def test_the_newest_whole_run_of_a_tree_speaks_for_it(check: ModuleType) -> None
     assert runs.passed("o/r", TREE, green_then_red) is None
     earlier_red = GitHub().also(5, "2026-01-01T00:00:00Z", conclusion="failure")
     assert runs.passed("o/r", TREE, earlier_red) == RUN
-    # A pull request's later red artifact is no run of the suite: it cannot refuse a release.
     not_ours = GitHub().also(9, "2026-01-03T00:00:00Z", conclusion="failure", event="pull_request")
     assert runs.passed("o/r", TREE, not_ours) == RUN
 
@@ -156,7 +142,6 @@ def test_the_newest_whole_run_of_a_tree_speaks_for_it(check: ModuleType) -> None
 def test_the_last_whole_run_is_the_newest_that_left_a_record(
     check: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A green run with no record ran a part, and the next push is compared with an older one."""
     runs = check.whole_runs
     assert runs.last("o/r", GitHub()) == COMMIT
     assert runs.last("o/r", GitHub(record="outcomes-e2e")) is None

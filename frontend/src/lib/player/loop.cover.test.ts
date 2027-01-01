@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Marking a second loop on a clip whose first was cleared. */
 import { expect, it } from 'vitest';
 import { Loop } from './loop.svelte';
 

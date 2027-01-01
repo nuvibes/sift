@@ -43,8 +43,6 @@ from typing import Any
 
 import numpy as np
 
-#: Each model the press installs: its feature's corner, the shape it is handed, and its bar.
-#: The first size is how many items one run reads.
 MODELS: dict[str, tuple[str, tuple[int, ...], str]] = {
     "accurate.detector": ("faces", (1, 3, 640, 640), "map"),
     "accurate.recognizer": ("faces", (8, 3, 112, 112), "faces"),
@@ -72,8 +70,6 @@ def _catalog() -> dict[str, Any]:
 
 
 def _plain(error: BaseException) -> str:
-    """A runtime's failure as one short line a console can show: its own message is pages of
-    diagnostics, sometimes in characters the console cannot print."""
     first = next((line for line in str(error).splitlines() if line.strip()), type(error).__name__)
     text = first.encode("ascii", "replace").decode("ascii")
     return text if len(text) <= 200 else text[:197] + "..."
@@ -89,7 +85,6 @@ def _adapter(index: int | None) -> Any:
 
 
 def child(device: str, data: str | None, items: int, out: Path, adapter: int | None) -> int:
-    """Run every installed model on one device and keep the outputs and the times."""
     from sift.kernel import hardware
     from sift.kernel.ml import runtime, session
     from sift.kernel.ml.weights import WeightStore
@@ -115,7 +110,6 @@ def child(device: str, data: str | None, items: int, out: Path, adapter: int | N
             runner = runtime.Runner(store, report, device=device, feature=weight_id)
             loaded = runner.load(weight)
             declared = loaded.session.get_inputs()[0]
-            # The model's own fixed sizes win; a size it leaves open takes the one above.
             sized = tuple(
                 size if isinstance(size, int) and size > 0 else (shape[i] if i < len(shape) else 1)
                 for i, size in enumerate(declared.shape)
@@ -125,12 +119,12 @@ def child(device: str, data: str | None, items: int, out: Path, adapter: int | N
                 blob = generator.integers(1, 1000, size=sized, dtype=np.int64)
             else:
                 blob = generator.standard_normal(sized).astype(np.float32)
-            runner.run(loaded, blob)  # the first run compiles; not timed
+            runner.run(loaded, blob)
             started = time.perf_counter()
             for _ in range(items):
                 outputs = runner.run(loaded, blob)
             seconds = (time.perf_counter() - started) / items / sized[0]
-        except Exception as error:  # said in words, and the next model is tried
+        except Exception as error:
             found[weight_id] = {"failed": _plain(error)}
             continue
         found[weight_id] = {
@@ -161,7 +155,6 @@ def _agree(bar: str, cpu: np.ndarray, gpu: np.ndarray) -> tuple[bool, str]:
 
 
 def _run(device: str, args: argparse.Namespace, folder: str) -> tuple[dict[str, Any], Any]:
-    """One device's pass, in a process of its own; its own output is kept, never printed."""
     out = Path(folder) / f"{device}.npz"
     argv = [sys.executable, "-I", __file__, "--items", str(args.items)]
     argv += ["--data", args.data] if args.data else []
@@ -225,7 +218,7 @@ def main() -> int:
         )
         for key in sorted(one for one in cpu_out if one.startswith(f"{weight_id}|")):
             if bar == "meaning" and not key.endswith("|1"):
-                continue  # Smart Search reads the pooled output only
+                continue
             ok, said = _agree(bar, cpu_out[key], gpu_out[key])
             failed += not ok
             line += f"\n    output {key.split('|')[1]}: {'agrees' if ok else 'DISAGREES'}, {said}"

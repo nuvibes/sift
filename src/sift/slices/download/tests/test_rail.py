@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Downloads row on the rail says, read from the download rows.
-
-Read from the rows rather than the newest fifty jobs of every kind, where a download that
-scrolled off that page behind a few seconds of background work would never light the dot when it
-ended, and a download waiting behind a paused queue would turn the glyph as if it were fetching.
-These hold the rail to the rows: an ending lights the dot until somebody looks, a retry that ends
-lights it again, and nothing that cannot start turns anything.
-"""
 
 from __future__ import annotations
 
@@ -49,11 +41,9 @@ async def test_an_ending_lights_the_rail_until_it_is_seen_and_a_retry_lights_it_
     assert await download_service.rail(paused=False) == RailFacts(1, 0, 0, 0)
     assert await download_service.mark_seen() == 0, "nothing new is nothing to announce"
 
-    # The one still fetching was marked too, and loses nothing by it: its ending is the news.
     await download_service.mark_failed("d1", error="The download did not finish.")
     assert await download_service.rail(paused=False) == RailFacts(0, 0, 0, 1)
 
-    # Tried again and failed again: a second ending, so the dot comes back.
     await download_service.mark_seen()
     assert await download_service.retry("d2")
     await download_service.mark_failed("d2", error="That address could not be found.")
@@ -84,7 +74,6 @@ async def test_waiting_for_cookies_is_read_off_the_job_and_does_not_turn_the_gly
 
 
 async def _parked(db: Database, download_id: str, error: str) -> None:
-    """Parked the way the kernel parks a job whose Site needs cookies."""
     await db.execute(
         "UPDATE jobs SET state = 'blocked', error = ?"
         " WHERE id = (SELECT job_id FROM downloads WHERE id = ?)",
@@ -112,7 +101,6 @@ async def test_each_waiting_site_is_named_once_the_most_downloads_first(
 async def test_an_address_with_no_site_in_it_is_counted_and_named_nowhere(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """A row whose address has no scheme names no host, so no Site can be asked for its cookies."""
     nameless = await download_service.submit_url(url="https://clips.example/1")
     await _parked(temp_db, nameless, "It needs cookies.")
     await temp_db.execute("UPDATE downloads SET url = 'clips' WHERE id = ?", (nameless,))

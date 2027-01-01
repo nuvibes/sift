@@ -1,16 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Registers the shared fixtures for the whole test session.
-
-Slice tests live next to the slice they cover (`kernel/tests/`, `slices/<name>/tests/`), which
-puts them out of reach of a conftest further up the tree. Registering it as a plugin here makes
-one set of fixtures available everywhere, so a slice never has to grow its own copy.
-
-The fixtures live in `sift.testing`, not `sift.tests`: it holds no tests, only the helpers the
-tests are built from. A package named `tests` that contains none is a trap for the next reader.
-
-`--outcomes DIR` lists the tests that failed, and those `--reruns` passed with what they first said,
-and how long each test file took.
-"""
 
 import uuid
 from pathlib import Path
@@ -57,7 +45,6 @@ def pytest_collectreport(report: pytest.CollectReport) -> None:
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    # Every phase of every try: what the file cost the run, which is what a shard is dealt by.
     file = report.nodeid.partition("::")[0]
     _seconds[file] = _seconds.get(file, 0.0) + report.duration
     if report.outcome == "rerun":
@@ -68,10 +55,6 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """One set of files a session, under a name of its own: several sessions share a folder.
-
-    A parallel run's workers report to the session that started them, and only that one writes.
-    """
     where = session.config.getoption("--outcomes")
     if not where or hasattr(session.config, "workerinput"):
         return

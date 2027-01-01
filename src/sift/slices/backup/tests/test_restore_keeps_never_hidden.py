@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The answer that nothing gone before it was kept was ever hidden outlives a restore: a backup from
-before it, whichever version saved it, comes back with it, and another library's does not."""
 
 from __future__ import annotations
 
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (a backup's file, changed)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 from pathlib import Path
 
 import pytest
@@ -28,13 +26,12 @@ NAMED = (
 
 
 def _from_before_it_was_kept(backup: Path) -> None:
-    """Take out of a backup's file what the version that first kept this added to it."""
     file = sqlite3.connect(backup)
     names = file.execute(
         "SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%gone_from_hidden%'"
     ).fetchall()
     for (name,) in names:
-        # nosemgrep: sift-no-string-built-sql (a trigger's name, read from this file's schema)
+        # nosemgrep: sift-no-string-built-sql
         file.execute(f"DROP TRIGGER {name}")
     file.execute("DROP TABLE gone_from_hidden")
     file.execute("DROP TABLE gone_never_hidden")
@@ -78,7 +75,6 @@ async def test_a_backup_from_before_the_answer_comes_back_with_it(
     if not older:
         known = await prepared_db.fetch_all("SELECT 1 FROM gone_from_hidden WHERE known = 1")
         assert known, "what is known is held whatever was said of the rest"
-    # Restored once more from the same file, it is not asked for again.
     await backup.restore(saved, actors.admin)
     assert (await _not_known(prepared_db) == 0) is answered
 
@@ -97,7 +93,6 @@ async def test_a_backup_that_holds_the_answer_keeps_it_where_the_library_running
 async def test_another_librarys_backup_is_not_given_the_answer(
     backup: BackupService, prepared_db: Database, actors: Actors, tmp_path: Path
 ) -> None:
-    """Nobody said anything of what went from that one."""
     for statement in NAMED:
         await prepared_db.execute(statement)
     saved = tmp_path / "saved.sqlite3"

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Bringing a Stash library in, over HTTP, into a library holding two of its three files.
-
-A real application: the writers, the lookups and the task are the ones a run uses, and what is
-asserted is what a person would find afterwards, read back from the database.
-"""
 
 from __future__ import annotations
 
@@ -90,7 +85,6 @@ def _read(path: Path, sql: str, params: tuple[object, ...] = ()) -> list[tuple[o
 
 @pytest.fixture(autouse=True)
 def no_box_answers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The stash-box Stash's ids came from can't be found, so every link is one not asked."""
 
     async def resolve(_self: GuardedResolver, host: str, *_: Any, **_options: Any) -> Any:
         assert host == urlsplit(BOX).hostname
@@ -110,8 +104,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 
 @pytest.fixture
 def doors_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The application with the run's doors in hand, whether or not the composition root has
-    handed them in yet; `test_the_application_hands_the_run_its_doors` holds the root to it."""
     from sift.wiring.stash_doors import stash_doors
 
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
@@ -218,7 +210,6 @@ def test_a_stash_library_comes_across_onto_the_files_this_library_holds(
         )
     }
     assert tagged == {(first, "Beach"), (first, "Evening")}
-    # Filed under the import's own word, so nothing that takes back a stash-box's rows reaches them.
     for table in ("asset_people", "asset_tags", "asset_usernames"):
         assert _read(
             database,
@@ -232,7 +223,6 @@ def test_a_stash_library_comes_across_onto_the_files_this_library_holds(
     assert _read(database, "SELECT title FROM assets WHERE id = ?", (second,)) == [
         ("Found by its hash",)
     ]
-    # Every row it made says it came from a Stash library, never from a stash-box's answer.
     for table in ("people", "sites", "tags"):
         assert set(
             _read(database, f"SELECT created_by_kind, created_by_via FROM {table}")  # noqa: S608
@@ -252,9 +242,6 @@ def _signed_in(client: TestClient) -> tuple[Path, str]:
 def _library(
     database: Path, given: Path, clips: Path, *, pictures: int = 0
 ) -> tuple[str, str, str]:
-    """This library: the folder Stash scans, the scene here by place, the scene by its hash and
-    the picture inside the zip, and the first `pictures` of the fixture's gallery where Stash has
-    them. Answers the three files' ids."""
     root, folder, first, second, zipped = (new_id() for _ in range(5))
     held: list[tuple[str, tuple[object, ...]]] = []
     for number in range(1, pictures + 1):
@@ -346,10 +333,7 @@ def test_markers_opinions_filters_zips_and_ids_come_across_through_their_own_doo
         assert _finished(database, started.json()["job_id"])[0] == "done"
         report = json.loads((tmp_path / "data" / FOLDER / REPORT_NAME).read_text(encoding="utf-8"))
 
-    # Every door was there, so nothing is said to be left undone.
     assert report["not_done"] == []
-    # The stretch keeps its ends; the moment runs twenty seconds and says where it came from; the
-    # marker on a scene this library lacks is counted, never made.
     marks = _read(
         database,
         "SELECT l.start_ms, l.end_ms, l.name, group_concat(t.name, '|') FROM loops l"
@@ -364,7 +348,6 @@ def test_markers_opinions_filters_zips_and_ids_come_across_through_their_own_doo
     assert set(str(marks[0][3]).split("|")) == {"Evening", MOMENT_TAG}
     assert set(str(marks[1][3]).split("|")) == {"Outdoors", "Beach"}
     assert (report["marks"], report["marks_from_moments"], report["marks_not_here"]) == (2, 1, 1)
-    # Hearts and stars land on whoever pressed Run.
     assert _read(
         database,
         "SELECT p.name, s.favorite, s.rating FROM person_user_state s"
@@ -382,7 +365,6 @@ def test_markers_opinions_filters_zips_and_ids_come_across_through_their_own_doo
         " WHERE s.user_id = ? AND s.favorite = 1",
         (user_id,),
     ) == [("Beach",)]
-    # The scene filter came across in Sift's words; the other two are named with the reason.
     assert _read(
         database, "SELECT name, query FROM saved_searches WHERE user_id = ?", (user_id,)
     ) == [("Beach days", 'media:video rating:6+ tags:"Beach"')]
@@ -390,11 +372,9 @@ def test_markers_opinions_filters_zips_and_ids_come_across_through_their_own_doo
         "Not organized (organized)",
         "Favorite people (a filter over performers)",
     ]
-    # The picture in the zip is the one this library reads from the zip.
     assert report["zip_pictures_matched"] == 1
     assert report["images_in_zips"] == 0
     assert zipped
-    # The box here cannot be reached, so the person, the Site and the scene are not asked.
     assert report["links"] == {"not_asked": 2}
     assert report["file_links"] == {"not_asked": 1}
     assert report["scene_box_ids"] == 1
@@ -432,7 +412,6 @@ def test_a_new_library_is_seeded_with_the_folders_the_copy_and_the_waiting_run(
     assert _read(fresh, "SELECT name, abs_path FROM library_roots") == [
         ("Clips", str(clips.resolve()))
     ]
-    # Only the grant that holds a folder goes with it.
     assert _read(fresh, "SELECT abs_path FROM browse_grants") == [(str(clips.resolve()),)]
     assert _read(fresh, "SELECT type, state, requested_by FROM jobs") == [
         (STASH_IMPORT, "queued", user_id)
@@ -446,8 +425,7 @@ def test_a_new_library_is_seeded_with_the_folders_the_copy_and_the_waiting_run(
 def test_the_run_in_a_new_library_waits_for_its_first_scan(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def nobody(_pool: WorkerPool) -> None:
-        """A worker that took a scan would leave work of its own behind."""
+    async def nobody(_pool: WorkerPool) -> None: ...
 
     monkeypatch.setattr(WorkerPool, "start", nobody)
     given = tmp_path / "given"
@@ -475,12 +453,9 @@ def test_the_run_in_a_new_library_waits_for_its_first_scan(
                 return str(held)
             return "ran"
 
-        # First look: nothing asked yet, so the Scan task is asked for and the run waits.
         assert portal.call(wait).startswith("Waiting")
         asked = _read(database, "SELECT id FROM jobs WHERE type = 'library_scan'")
         assert len(asked) == 1
-        # A scan still waiting in the line holds the run; once nothing of the scan is outstanding
-        # the run goes ahead, once.
         _run_sql(database, [("UPDATE jobs SET state = 'canceled' WHERE id = ?", (asked[0][0],))])
         waiting = portal.call(
             lambda: queue.enqueue("library_scan", {}, run_after=int(time.time()) + 3600)
@@ -493,7 +468,6 @@ def test_the_run_in_a_new_library_waits_for_its_first_scan(
 
 
 def _brought_in(client: TestClient, database: Path) -> dict[str, Any]:
-    """One run over the last read, to its end. Answers the run's report."""
     started = client.post("/api/stash-migration/run")
     assert started.status_code == 202, started.text
     assert _finished(database, started.json()["job_id"])[0] == "done"
@@ -502,8 +476,6 @@ def _brought_in(client: TestClient, database: Path) -> dict[str, Any]:
     return report
 
 
-#: What a run keeps about itself, which a second run adds to by being a second run.
-#: The queue's tallies move too when work an earlier run left behind it ends.
 _THE_RUNS_OWN = (
     "jobs",
     "job_tallies",
@@ -513,19 +485,14 @@ _THE_RUNS_OWN = (
     "sqlite_sequence",
 )
 
-#: What the library still has to do, tallied from the rows counted here whenever the Tasks page or
-#: the clock behind a live run asks: between two readings or not, whatever the run did.
 _THE_TALLY = "backlog_"
 
-#: The ledger, counted without the one line each finished task writes about itself ("ran"), which
-#: is the run's own record in the same sense as the tables above.
 _LEDGER = {
     "workbench_decisions": "SELECT COUNT(*) FROM workbench_decisions WHERE verb != 'ran'",
     "workbench_decision_subjects": (
         "SELECT COUNT(*) FROM workbench_decision_subjects s JOIN workbench_decisions d"
         " ON d.id = s.decision_id WHERE d.verb != 'ran'"
     ),
-    # The presses' totals mirror the decisions, so a run's own line is left out of them the same way.
     "workbench_press_objects": (
         "SELECT COUNT(*) FROM workbench_press_objects p WHERE EXISTS (SELECT 1 FROM"
         " workbench_decisions d WHERE d.press_id = p.press_id AND d.verb != 'ran')"
@@ -538,8 +505,6 @@ _LEDGER = {
 
 
 def _counts(database: Path) -> dict[str, int]:
-    """How many rows every table of the library holds, but the queue's record of the runs and the
-    tally. One connection for every table: opening one per table costs more than the whole run."""
 
     async def run() -> dict[str, int]:
         opened = Database(database, readers=1)
@@ -555,7 +520,6 @@ def _counts(database: Path) -> dict[str, int]:
             ]
             counted: dict[str, int] = {}
             for name in names:
-                # Every name comes out of the database's own catalog, never from a caller.
                 sql = f'SELECT COUNT(*) FROM "{name}"'  # noqa: S608  # nosemgrep: sift-no-string-built-sql
                 # nosemgrep: sift-no-string-built-sql
                 row = await opened.fetch_one(_LEDGER.get(name, sql))
@@ -576,8 +540,6 @@ def _differ(before: dict[str, int], after: dict[str, int]) -> dict[str, tuple[in
 
 
 def test_a_task_that_ends_between_two_counts_is_not_counted(tmp_path: Path) -> None:
-    """A run leaves work behind it, a Loop's still for one, that may end before or after the next
-    count. The queue's tally keeps a row for each state a kind of work was ever in."""
     database = tmp_path / "sift.sqlite3"
 
     async def made() -> None:
@@ -621,10 +583,7 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
         assert client.post("/api/stash-migration/read", json={"path": str(stash)}).is_success
         report = _brought_in(client, database)
         read = client.get("/api/stash-migration").json()
-        # The read names the database it came from, so the pane opened later says what it shows.
         assert read["source"] == str(stash)
-        # Each wall lists exactly what Stash attached to nothing, and counts it as its own row of
-        # Created by, which the Sift row then leaves out, so the rows still add up to the wall.
         walls = {
             wall: {
                 str(row["name"])
@@ -650,9 +609,6 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
         page = client.get("/api/stash-migration/waiting", params={"limit": 1}).json()
         rest = client.get("/api/stash-migration/waiting", params={"offset": 1}).json()
 
-    # The person, the Site and the tag only the missing scene carries did not come across; the
-    # network and the parent tag came with what is filed under them; the person, the Site and the
-    # tag Stash attaches to nothing came across whole, counted apart and marked for the walls.
     names = {
         table: {str(row[0]) for row in _read(database, f"SELECT name FROM {table}")}  # noqa: S608
         for table in ("people", "sites", "tags")
@@ -675,10 +631,8 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
     assert walls == {"people": {ALONE_PERSON}, "sites": {ALONE_SITE}, "tags": {ALONE_TAG}}
     for wall in ("people", "sites", "tags"):
         assert counted[wall]["stash_unattached"] == 1, wall
-        # Created by splits what Sift made by the task that made it; `sift` narrows to all of it.
         by_sift = sum(n for via, n in counted[wall].items() if via != "stash_unattached")
         assert by_sift == sift_made[wall], wall
-    # With everything Stash kept on her: the heart, the stars and the stash-box id.
     assert _read(
         database,
         "SELECT s.favorite, s.rating FROM person_user_state s JOIN people p ON p.id = s.person_id"
@@ -699,7 +653,6 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
     assert (
         "Sift imports the details of each file after you import the file. See the list in Settings > Backup and restore > Migrate from Stash."
     ) in said
-    # The screen's list: every waiting scene by name and by Stash's path, with what waits on it.
     assert read["waiting"] == 2 and page["total"] == 2 and len(page["rows"]) == 1
     scene = page["rows"][0]
     assert (scene["kind"], scene["label"], scene["paths"]) == (
@@ -732,7 +685,6 @@ def test_a_second_run_adds_nothing_twice(doors_app: FastAPI, tmp_path: Path) -> 
         second = _brought_in(client, database)
         after_two = _counts(database)
 
-    # The first run made something of every kind the test counts, so equal counts mean something.
     made = {
         "people",
         "people_aliases",
@@ -770,8 +722,6 @@ def test_a_gallery_whose_pictures_are_a_set_here_already_becomes_that_set(
         _library(database, given, clips, pictures=10)
         assert client.post("/api/stash-migration/read", json={"path": str(stash)}).is_success
         first = _brought_in(client, database)
-        # The set the first run made stands for one a zip or a folder made here before Stash was
-        # read: the run keeps no note of it, so only the pictures can say it is the same shoot.
         _run_sql(database, [("DELETE FROM stash_galleries", ())])
         second = _brought_in(client, database)
         sets = _read(database, "SELECT COUNT(*) FROM photo_sets")
@@ -815,7 +765,6 @@ def test_a_read_taken_before_its_folder_was_added_lands_every_picture_held_at_th
         )
         read = client.post("/api/stash-migration/read", json={"path": str(stash)})
         assert read.is_success and read.json()["mapping"] == {}
-        # The folder is added, and its files indexed, after the read and before the run.
         _library(database, tmp_path / "granted later", clips, pictures=12)
         ((root, folder),) = _read(database, "SELECT root_id, id FROM folders")
         _run_sql(database, _picture_here(str(root), str(folder), "still.jpg"))
@@ -849,8 +798,6 @@ def test_a_waiting_scene_lands_once_when_its_file_arrives(
         _library(database, given, clips)
         assert client.post("/api/stash-migration/read", json={"path": str(stash)}).is_success
         _brought_in(client, database)
-        # The file arrives elsewhere and under another name: only its video fingerprint says what
-        # it is.
         _run_sql(
             database,
             [
@@ -874,8 +821,6 @@ def test_a_waiting_scene_lands_once_when_its_file_arrives(
         _brought_in(client, database)
         after_third_run = _counts(database)
 
-    # Everything the scene carried is on the file: its record, its People, Site and Tags (made
-    # now, from what Stash kept of them), its Loop, and the rating and O count of whoever ran it.
     assert _read(database, "SELECT title FROM assets WHERE id = ?", (arrived,)) == [
         ("Waiting on the roof",)
     ]
@@ -907,10 +852,8 @@ def test_a_waiting_scene_lands_once_when_its_file_arrives(
         "SELECT rating, o_count FROM asset_user_state WHERE asset_id = ? AND user_id = ?",
         (arrived, user_id),
     ) == [(9, 1)]
-    # Applied once: the row and its People, Site and Tag no longer wait; the picture still does.
     assert _read(database, "SELECT kind FROM stash_waiting") == [("picture",)]
     assert _read(database, "SELECT COUNT(*) FROM stash_waiting_entities") == [(0,)]
-    # And nothing moves after that: the pass again, then a third run of the migration.
     assert _differ(after_landing, after_again) == {}
     assert _differ(after_landing, after_third_run) == {}
 
@@ -918,10 +861,6 @@ def test_a_waiting_scene_lands_once_when_its_file_arrives(
 def test_resume_groups_pictures_and_the_from_stash_line_come_across_once(
     doors_app: FastAPI, tmp_path: Path
 ) -> None:
-    """What the tool brings besides the records: where a scene was stopped and how long it was
-    watched (never a date), a group as a Collection in its own order, the pictures of People and
-    Sites as their covers (from the database and from the blobs folder, through the cover door),
-    and one "From Stash:" line for what Sift has no field for. A second run adds none of it again."""
     given = tmp_path / "given"
     stash = make_stash(given / "stash-go.sqlite", extras=True)
     blobs = blobs_folder(given / "blobs")
@@ -932,7 +871,6 @@ def test_resume_groups_pictures_and_the_from_stash_line_come_across_once(
         first, second, _zipped = _library(database, given, clips)
         read = client.post("/api/stash-migration/read", json={"path": str(stash)})
         assert read.is_success, read.text
-        # The folder beside the database is offered, since one picture is kept as a file.
         assert read.json()["blobs"] == str(given / "blobs")
         chosen = {"pictures": True, "blobs": str(blobs)}
         started = client.post("/api/stash-migration/run", json=chosen)
@@ -941,7 +879,6 @@ def test_resume_groups_pictures_and_the_from_stash_line_come_across_once(
         report = json.loads((tmp_path / "data" / FOLDER / REPORT_NAME).read_text(encoding="utf-8"))
         again = client.post("/api/stash-migration/run", json=chosen)
         assert _finished(database, again.json()["job_id"])[0] == "done"
-        # A blobs folder outside every folder Sift was given is refused before anything runs.
         outside = client.post(
             "/api/stash-migration/run", json={"pictures": True, "blobs": str(tmp_path / "else")}
         )
@@ -964,7 +901,6 @@ def test_resume_groups_pictures_and_the_from_stash_line_come_across_once(
         "SELECT t.name FROM person_tags pt JOIN tags t ON t.id = pt.tag_id"
         " JOIN people p ON p.id = pt.person_id WHERE p.name = 'Jane Doe'",
     ) == [(WORN_TAG,)]
-    # One Collection, owned by whoever pressed Run, holding the group's scenes.
     assert sorted(
         _read(
             database,
@@ -973,7 +909,6 @@ def test_resume_groups_pictures_and_the_from_stash_line_come_across_once(
         )
     ) == sorted([(GROUP, user_id, second), (GROUP, user_id, first)])
     assert report["collections"] == 1
-    # Her picture from the database and the Site's from the blobs folder, each re-encoded.
     covered = _read(
         database,
         "SELECT name FROM people WHERE cover_upload_id IS NOT NULL"

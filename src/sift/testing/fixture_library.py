@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A synthetic library of any size, shaped like a real one in its counts and ratios.
-
-The real schema through the real migrations, then rows in the proportions a lived-in library has:
-a few roots and a long-tailed folder spread, people on two files in three with one person on a
-tenth of them, tags, Photo Sets, Sites and Usernames, songs, jobs, faces, the Smart Search index,
-audio fingerprints, plays, Organize decisions, duplicate pairs, one admin and five guests who each
-see about a fifth. Names come from the invented cast. The same seed builds the same library.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import sift.main  # noqa: F401 (every component registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer, visibility
 from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
 from sift.kernel.access.repository.assets import (
@@ -34,13 +26,11 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 
-#: What one file brings with it, per file, as a library of about a hundred thousand has them.
 LOCATIONS_PER_FILE = 1.16
 FOLDERS_PER_FILE = 146 / 102_579
 PEOPLE_PER_FILE = 887 / 102_579
 FILES_WITH_A_PERSON = 0.68
 SECOND_PERSON = 0.03
-#: The most-filed person's share of every person link.
 TOP_PERSON_SHARE = 0.116
 TAG_LINKS_PER_FILE = 1_827 / 102_579
 PHOTO_SET_LINKS_PER_FILE = 70_692 / 102_579
@@ -57,8 +47,6 @@ SEMANTIC_POOLED_PER_FILE = 3_913 / 102_579
 FINGERPRINTED_PER_FILE = 409 / 102_579
 KEYS_PER_FINGERPRINT = 980
 DERIVATIVES_PER_FILE = 1.10
-#: One file in this many is still to be read, as a library is between two imports: with none read,
-#: the two indexes that hold only such files held them all, and what counts them read every file.
 UNREAD_ONE_IN = 50
 PLAYS_PER_FILE = 4_109 / 102_579
 DECISIONS_PER_FILE = 44_907 / 102_579
@@ -74,17 +62,13 @@ SITES = 54
 USERNAMES = 107
 SONGS = 99
 GUESTS = 5
-#: What each guest is shared, as a share of the library's files.
 GUEST_SHARE = 0.2
-#: The library folder that holds `one_root` of the files. No guest is shared it.
 ONE_ROOT = 3
 
-#: Every row is dated from this moment, so the same seed gives the same rows.
 EPOCH = 1_700_000_000
 
 _ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-#: A face description's width, as packed 32-bit floats.
 _EMBEDDING_FLOATS = 512
 
 _CAST = Path(__file__).resolve().parents[3] / "tests" / "gates" / "data" / "names_cast.txt"
@@ -92,13 +76,10 @@ _CAST = Path(__file__).resolve().parents[3] / "tests" / "gates" / "data" / "name
 
 @dataclass(frozen=True)
 class FixtureLibrary:
-    """What was built, and the ids a walk or a probe asks about."""
-
     path: Path
     files: int
     admin: str
     guests: tuple[str, ...]
-    #: The most-filed person, and one with a single file.
     person: str
     small_person: str
     tag: str
@@ -109,23 +90,16 @@ class FixtureLibrary:
     site: str
     username: str
     song: str
-    #: The first file built, and a video.
     asset: str
     video: str
-    #: The first file the first guest may see, and a video they may: their reads by id are priced
-    #: on a file they are shown, not on the refusal.
     guest_asset: str
     guest_video: str
-    #: Ten files every press is tried on, half shown to the first guest and half not, at every
-    #: size: a press costs by the answers it moves. And a person to merge into `small_person`.
     press_files: tuple[str, ...]
     merged_person: str
     build_seconds: float
 
 
 class _Ids:
-    """ULID-shaped ids drawn from the seed: ordered by the build, never by the clock."""
-
     def __init__(self, rng: random.Random) -> None:
         self._rng = rng
         self._made = 0
@@ -146,14 +120,11 @@ def _encode(value: int, length: int) -> str:
 
 
 def _cast() -> list[str]:
-    """The invented names, and only those."""
     lines = _CAST.read_text(encoding="utf-8").splitlines()
     return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
 
 
 class _Weighted:
-    """A draw from fixed weights, by bisection over their running total."""
-
     def __init__(self, rng: random.Random, weights: Sequence[float]) -> None:
         self._rng = rng
         self._totals: list[float] = []
@@ -178,7 +149,6 @@ def _scaled(files: int, per_file: float, *, least: int = 1) -> int:
     return max(least, round(files * per_file))
 
 
-#: How many distinct face descriptions the library draws from: enough to differ, cheap to build.
 _EMBEDDINGS = 64
 
 
@@ -191,8 +161,6 @@ def _embeddings(rng: random.Random) -> list[bytes]:
 
 @dataclass
 class _Rows:
-    """Every insert, by statement, in the order the foreign keys need."""
-
     batches: list[tuple[str, list[tuple[Any, ...]]]]
 
     def add(self, sql: str, rows: list[tuple[Any, ...]]) -> None:
@@ -202,23 +170,18 @@ class _Rows:
 
 @dataclass
 class _Build:
-    """The seed's draws and the rows so far, which every phase of the plan shares."""
-
     files: int
     rng: random.Random
     new: _Ids
     rows: _Rows
     described: list[bytes]
-    #: How many times the usual rows of the signed-in users' own the library carries: the admin's
-    #: hearts, views and ratings, and the share of the files each guest is shown.
     viewer_rows: float = 1.0
-    #: The share of the files in one library folder; 0 deals them over all of them alike.
     one_root: float = 0.0
 
     def catalog(self, table: str, count: int, word: str) -> list[str]:
         ids = [self.new() for _ in range(count)]
         self.rows.add(
-            f"INSERT INTO {table} (id, name, created_at, name_sort) VALUES (?, ?, ?, ?)",  # noqa: S608 (module constants)
+            f"INSERT INTO {table} (id, name, created_at, name_sort) VALUES (?, ?, ?, ?)",  # noqa: S608
             [(i, f"{word} {n}", EPOCH, sort_key(f"{word} {n}")) for n, i in enumerate(ids)],
         )
         return ids
@@ -273,8 +236,7 @@ class _Files:
 def _plan(
     files: int, seed: int, viewer_rows: float = 1.0, one_root: float = 0.0
 ) -> tuple[_Rows, dict[str, Any]]:
-    """Every row of the library, decided before anything is written."""
-    rng = random.Random(seed)  # noqa: S311 (reproducible, not secret)
+    rng = random.Random(seed)  # noqa: S311
     new = _Ids(rng)
     names = _cast()
     build = _Build(files, rng, new, _Rows([]), _embeddings(rng), viewer_rows, one_root)
@@ -290,7 +252,6 @@ def _plan(
 
 
 def _folders(build: _Build) -> _Tree:
-    """Users, roots, and folders one to four deep under each root's top one, median three."""
     new, rng, rows = build.new, build.rng, build.rows
     admin = new()
     guests = [new() for _ in range(GUESTS)]
@@ -325,7 +286,6 @@ def _folders(build: _Build) -> _Tree:
         "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
         folders,
     )
-    # Files per folder: median a third of the mean, the largest about ten times the median.
     weights = _lognormal(rng, folder_count, 1.3)
     if build.one_root:
         held = sum(weights[ONE_ROOT::ROOTS])
@@ -430,7 +390,6 @@ def _files(build: _Build, seed: int, tree: _Tree, catalogs: _Catalogs) -> _Files
 
 
 def _read(at: int) -> tuple[int, int | None]:
-    """A file's identity version and when it was read: neither yet for one in `UNREAD_ONE_IN`."""
     return (0, None) if at % UNREAD_ONE_IN == 0 else (1, EPOCH)
 
 
@@ -493,7 +452,6 @@ def _links(
 
 
 def _jobs_and_faces(build: _Build, catalogs: _Catalogs, asset_ids: list[str]) -> None:
-    """Jobs as a library's history reads, and faces: scans, tracks, detections, references."""
     new, rng, rows = build.new, build.rng, build.rows
     people, person_pick, described = catalogs.people, catalogs.person_pick, build.described
     job_rows = []
@@ -635,8 +593,6 @@ def _decisions(build: _Build, admin: str, people: list[str], asset_ids: list[str
 def _grants(
     build: _Build, tree: _Tree, catalogs: _Catalogs, locations: list[tuple[Any, ...]]
 ) -> None:
-    """Each guest is shared whole roots until about a fifth of the files, a few things besides,
-    and one folder kept from them: a grant table of about forty-five rows."""
     new, roots = build.new, tree.roots
     root_files: dict[str, int] = {root: 0 for root in roots}
     for row in locations:
@@ -704,12 +660,10 @@ def _chosen(
     }
 
 
-#: The share of the library under the folder a share is tried on, so it grows with the library.
 SHARED_FOLDER_SHARE = 1 / 36
 
 
 def _shared_folder(folders: list[_Folder], locations: list[tuple[Any, ...]]) -> str:
-    """The folder whose tree holds nearest a thirty-sixth of the copies."""
     parent = {fid: up for fid, _root, up, _rel, _name in folders}
     under: dict[str, int] = dict.fromkeys(parent, 0)
     for row in locations:
@@ -724,10 +678,6 @@ def _shared_folder(folders: list[_Folder], locations: list[tuple[Any, ...]]) -> 
 async def fixture_library(
     files: int, seed: int, into: Path, viewer_rows: float = 1.0, one_root: float = 0.0
 ) -> FixtureLibrary:
-    """Build a library of `files` files at `into` (a database file): the schema by its own
-    migrations, every row by the plan above, the stored answers by the backfill. `viewer_rows`
-    multiplies the users' own rows alone, and `one_root` is the share of the files in one library
-    folder: a few thousand files then hold a folder past the size a press of many files defers at."""
     started = time.perf_counter()
     rows, ids = await asyncio.to_thread(_plan, files, seed, viewer_rows, one_root)
     database = Database(into, readers=1)
@@ -735,14 +685,10 @@ async def fixture_library(
     try:
         await database.initialize_schema()
         async with database.write() as connection:
-            # Without the triggers: a bulk build re-decides once at the end, as the backfill does.
             await visibility._drop_triggers(connection)
             for sql, batch in rows.batches:
                 await connection.executemany(sql, batch)
             await visibility.refresh_everything(connection)
-        # The start's own checks, as a library a Sift has closed has had them: the rebuild above
-        # wrote triggers outside a start, and a check that orders them would otherwise rewrite
-        # them on the first start of every walk.
         await database.initialize_schema()
         await database.refresh_statistics(reason="fixture", every_table=True, force=True)
         guest = ids["guests"][0]
@@ -764,7 +710,6 @@ async def fixture_library(
     )
 
 
-#: The first file of a kind one user is shown.
 _SHOWN_TO = (
     "SELECT va.asset_id FROM viewer_assets va JOIN assets a ON a.id = va.asset_id"
     " WHERE va.user_id = ? AND va.concealed = 0 AND a.media_type LIKE ?"
@@ -772,10 +717,8 @@ _SHOWN_TO = (
 )
 
 
-#: How many of the press files the first guest is shown, and how many not.
 PRESS_SHOWN = 5
 
-# The first files built, past the ones read by id, and whether the first guest is shown each.
 _PRESS_POOL = (
     "SELECT a.id, va.asset_id IS NOT NULL AS shown FROM assets a"
     " LEFT JOIN viewer_assets va ON va.user_id = ? AND va.asset_id = a.id"
@@ -792,9 +735,6 @@ def _pressed(pool: Sequence[Any]) -> tuple[str, ...]:
     return tuple(str(row["id"]) for row in pool if row["id"] in picked)
 
 
-# --- the questions that must not grow with the library ------------------------------------------
-
-#: A question: a name and the read or write it makes, run once per call.
 Question = Callable[[], Awaitable[object]]
 
 
@@ -835,9 +775,6 @@ def _there[T](found: T | None, what: str) -> T:
 async def questions(
     database: Database, access: Repository, lib: FixtureLibrary
 ) -> dict[str, Question]:
-    """The reads a page, a count, a thumbnail and a wall make, and the three writes the triggers
-    answer, each bound as the application binds it. Asked by the scale probe in milliseconds and
-    by the statement ledger in steps; the writes last, since they change the library."""
     return {**await _reads(database, access, lib), **_writes(database, lib)}
 
 
@@ -929,7 +866,6 @@ def _writes(database: Database, lib: FixtureLibrary) -> dict[str, Question]:
 
 
 async def files_under(database: Database, lib: FixtureLibrary) -> dict[str, int]:
-    """What the two per-member questions are priced by: the person's files, the folder's copies."""
     person = await database.fetch_one(
         "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?", (lib.person,)
     )

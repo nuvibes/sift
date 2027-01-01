@@ -1,15 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/*
- * A swap's receipt, opened from the line History keeps for it: the heavy number, the groups and how
- * each was filed, then Undo this Swap, which asks once and then says what it removed. An Undo that
- * met files another program held open says so and is pressed again for those.
- *
- * The e2e server has one library and no second Sift to swap with, so the line and the receipt are
- * the server's shapes answered here; the removal itself is the server's own tests'.
- */
-
 const NOW = Math.floor(Date.now() / 1000);
 
 function words(text: string) {
@@ -170,7 +161,6 @@ test('a swap ended, its receipt read from History, and Undo pressed', async ({ p
 	);
 	expect(undos).toBe(1);
 
-	// Again, for the two that were in use: the question names only those.
 	await card.getByRole('button', { name: 'Undo this Swap' }).click();
 	await expect(dialog).toContainText('2 files are removed from your library');
 	await dialog.getByRole('button', { name: 'Undo this Swap' }).click();

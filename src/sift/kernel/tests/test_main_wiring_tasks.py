@@ -1,14 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Run now and what a start queues, and the swap's seams, as the composition root wires them."""
 
 from __future__ import annotations
 
 import inspect
 import re
-
-# The NAME only, never a connection, for the same reason `wiring/lifespan.py` carries this. `sqlite3.Error`
-# is what the settings converger catches, and the test below proves that arm is load-bearing by
-# raising one; nothing here opens a database.
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,8 +39,6 @@ from sift.wiring import (
     swapping,
 )
 from sift.wiring import tasks as task_wiring
-
-# --- Run now, and what a start queues ------------------------------------------------------------
 
 
 class _Product:
@@ -85,8 +78,7 @@ class _TasksQueue:
         self.enqueued.append((job_type, payload, kwargs))
         return f"job-{len(self.enqueued)}"
 
-    def record_runs_of(self, job_type: str, *, task_id: str, title: str, **_more: Any) -> None:
-        """The tasks whose runs are written down as their own lines; nothing here reads them."""
+    def record_runs_of(self, job_type: str, *, task_id: str, title: str, **_more: Any) -> None: ...
 
 
 class _Book:
@@ -108,8 +100,6 @@ class _Boxes:
 
 
 class _Database:
-    """A sound library: keeps what its daily check is told about the quiet hours."""
-
     def __init__(self) -> None:
         self.quiet_open: Any = None
         self.damage = DamageWatch()
@@ -128,7 +118,6 @@ async def _built_tasks(
     parts: dict[str, Any] | None = None,
     store: Any = None,
 ) -> tuple[dict[str, Any], _TasksQueue]:
-    """Run the tasks' assembly with every part stood in, and keep what it handed the service."""
     handed: dict[str, Any] = {}
 
     class _Service:
@@ -157,8 +146,6 @@ async def _built_tasks(
             self.ensured.append((task_id, since, move))
 
     monkeypatch.setattr(update_notify, "register_handlers", lambda **_kw: None)
-    # The dry run's handler goes on the process-wide registry, which refuses a second claim: one
-    # assembly per test, so each one stands the registration in.
     monkeypatch.setattr(tasks, "register_handlers", lambda *_a: None)
     monkeypatch.setattr(task_wiring, "TaskClock", _Clock)
     monkeypatch.setattr(task_wiring, "install_task_clock", lambda _clock: None)
@@ -202,8 +189,6 @@ _PRESSER = Viewer(id="u1", role=Role.ADMIN)
 async def test_run_now_builds_only_the_products_that_can_run_and_says_why_when_none_can(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A product that cannot run is left out of the Build and its sentence is kept for the case
-    where nothing could; a product the registry does not hold is passed over."""
     from sift.kernel.jobs.quiet_hours import AT_NOW
 
     started = _runs_started(monkeypatch)
@@ -229,7 +214,6 @@ async def test_run_now_builds_only_the_products_that_can_run_and_says_why_when_n
     assert await starters["smart-search"](AT_NOW, _PRESSER) == ["run-meaning"]
     with pytest.raises(tasks.TaskRefused, match=re.escape("Recognition needs its models.")):
         await starters["faces"](AT_NOW, _PRESSER)
-    # Nothing registered for watermarks: no refusal to give, and nothing to build.
     assert await starters["watermarks"](AT_NOW, _PRESSER) == []
     assert started == [["thumbnails"], ["meaning"], []]
 
@@ -263,7 +247,6 @@ async def test_run_now_for_smart_search_also_carries_on_a_switch_over_at_rest(
 async def test_describing_with_the_new_models_keeps_to_the_when_of_describing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A start hands thousands of files out by itself: with quiet hours chosen, they wait."""
     handed, _queue = await _built_tasks(monkeypatch, _Hub(), products=_Products())
 
     governed = set(handed["governs"]["smart-search"])
@@ -273,7 +256,6 @@ async def test_describing_with_the_new_models_keeps_to_the_when_of_describing(
 async def test_run_now_for_enrichment_is_refused_while_off_or_with_nobody_to_ask(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Started, it would answer "Started" and walk the library asking nobody."""
     from sift.kernel.jobs.quiet_hours import AT_NOW
 
     handed, queue = await _built_tasks(
@@ -298,8 +280,6 @@ async def test_run_now_for_enrichment_is_refused_while_off_or_with_nobody_to_ask
 async def test_run_now_for_enrichment_queues_a_pressed_sweep_of_the_box_it_resolves_to(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A press carries the box and applies certain matches (without them a Run now would run as an
-    unattended sweep), and names its presser and no urgency, which is the queue's to give."""
     from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 
     async def the_auto_box(_hub: object, _named: str | None) -> str:
@@ -409,7 +389,6 @@ async def test_the_tasks_read_their_folders_and_load_a_dry_runs_viewer_through_t
     assert await handed["folders"]() == [tasks.TaskPart(key="r1", label="Home", path="C:/Home")]
     assert await handed["viewer_for"]("u1") is _PRESSER
     assert await handed["viewer_for"]("gone") is None
-    # The library's daily check is told when the quiet hours are open, by the tasks' own answer.
     assert await store.database.quiet_open() is False
     handed["quiet_open_now"] = True
     assert await store.database.quiet_open() is True
@@ -418,9 +397,6 @@ async def test_the_tasks_read_their_folders_and_load_a_dry_runs_viewer_through_t
 async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it_meets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Named in the order the pass's pages walk, a file the viewer cannot see or with no place
-    passed over, and no page read past the last name needed. The pages are the pass's own pages
-    of the files lacking (`lacking_files_page`), never a walk of the library."""
     monkeypatch.setattr(task_wiring, "NAMED", 3)
     pages = {
         None: SimpleNamespace(ids=["a0", "a1", "a2", "a3"], last="a3", done=False),
@@ -468,7 +444,6 @@ async def test_a_builds_dry_run_counts_what_can_run_and_names_the_first_files_it
     assert planned.names == ("a0.mp4", "b0.mp4", "b1.mp4")
     assert walked == [None, "a3"]
 
-    # Lacking files fewer than a page: its one page is the end of the walk, named or not.
     pages[None] = SimpleNamespace(ids=["a0", "a1"], last="a1", done=True)
     walked.clear()
     planned = await builds.plan_of("thumbs")(tasks.EVERYTHING, _PRESSER)
@@ -498,10 +473,6 @@ async def test_a_builds_dry_run_with_nothing_lacking_names_nothing_and_walks_not
 async def test_a_start_checks_for_an_update_only_when_the_check_starts_on_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without a check at start, the banner says nothing of a release for hours after every
-    restart; press-only, a start asks for none. The check is the schedule's own run moved to now,
-    never a second row beside it. And the history learns each task's products from the same
-    declaration its Run now builds from, when there is a history to learn them."""
     from sift.kernel.jobs.quiet_hours import WHEN_PRESS
     from sift.kernel.jobs.schedules import when_key
 
@@ -517,9 +488,6 @@ async def test_a_start_checks_for_an_update_only_when_the_check_starts_on_its_ow
     assert pressed.enqueued == []
     assert handed["clock"].ensured == []
     assert handed["ledger"] is None
-
-
-# --- the swap's seams ----------------------------------------------------------------------------
 
 
 class _SwapAccess:
@@ -541,14 +509,12 @@ class _SwapAccess:
         return Path("/library") / key
 
 
-#: The database the swap is assembled over: one that may be written.
 _DATABASE = SimpleNamespace(damage=SimpleNamespace(writing_stopped=False))
 
 
 async def _swap_seams(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, access: _SwapAccess
 ) -> dict[str, Any]:
-    """Assemble the swap with its parts stood in, and keep the three seams it hands the session."""
     seams: dict[str, Any] = {}
 
     class _Sessions:
@@ -605,7 +571,6 @@ async def test_the_swap_offer_is_read_through_the_access_layer_and_the_search_co
 
     monkeypatch.setattr(swap_offer, "offer_for", offer_for)
 
-    # An Undo a stop cut short is handed back as the swap is assembled.
     assert seams["resumed"] is True
     assert await seams["make_offer"](_PRESSER, ["chosen"], True, "theirs") == "the offer"
     assert asked == [
@@ -616,8 +581,6 @@ async def test_the_swap_offer_is_read_through_the_access_layer_and_the_search_co
 async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The guest's reading of what this library already holds is a fact about the library, read as
-    an admin with the vault shut, and a device with no admin to read it as cannot receive one."""
     for access in (_SwapAccess(admin=None), _SwapAccess(admin="admin-1")):
         seams = await _swap_seams(monkeypatch, tmp_path, access)
         with pytest.raises(
@@ -672,8 +635,6 @@ async def test_a_swap_is_assessed_as_an_admin_or_refused_when_there_is_none(
 async def test_a_swapped_file_is_located_for_the_viewer_as_loaded_now_or_not_at_all(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Loaded afresh, so the vault is shut whatever the session held; a viewer who is gone finds
-    nothing."""
     fresh = Viewer(id="u1", role=Role.ADMIN)
     access = _SwapAccess(viewers={"u1": fresh})
     seams = await _swap_seams(monkeypatch, tmp_path, access)
@@ -684,9 +645,6 @@ async def test_a_swapped_file_is_located_for_the_viewer_as_loaded_now_or_not_at_
 
 
 def test_the_pool_settings_key_is_the_one_the_importing_screen_reads() -> None:
-    """`sift/wiring/workers.py` writes the pool's concurrency into every run's settings under the
-    key the Importing screen reads back; both spell it through the one name the importing slice
-    exports, so a boot cannot fail on a name the package does not carry."""
     from sift.slices import importing
     from sift.wiring import workers
 
@@ -695,8 +653,6 @@ def test_the_pool_settings_key_is_the_one_the_importing_screen_reads() -> None:
 
 
 async def test_a_swap_goes_through_the_default_chosen_for_swaps_and_never_another() -> None:
-    """The downloads' route is not a swap's: with no default chosen for swaps, a guest's dial
-    goes out directly."""
     chosen = swapping._default_tunnel(cast(Any, _Hub(**{swap.DEFAULT_TUNNEL_KEY: "t1"})))
     unchosen = swapping._default_tunnel(cast(Any, _Hub(**{swap.DEFAULT_TUNNEL_KEY: ""})))
 

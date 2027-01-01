@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { Picker, READING_AFTER_MS, SLOW_AFTER_MS, type Listing } from './picker.svelte';
 
-/* Walking the picker. */
-
 const originalFetch = globalThis.fetch;
 
 function listing(over: Partial<Listing> = {}): Listing {
@@ -23,11 +21,8 @@ function listing(over: Partial<Listing> = {}): Listing {
 	};
 }
 
-/** Answers every browse request with the listing for whichever path was asked for. */
 function serve(byPath: Record<string, Listing>, fallback = listing()) {
 	const mock = vi.fn(async (url: URL | RequestInfo): Promise<Response> => {
-		// The empty string is the request with NO path: the list of granted folders, which is what
-		// the server answers when it is asked for nothing.
 		const asked = new URL(String(url), 'http://sift.test').searchParams.get('path') ?? '';
 		return new Response(JSON.stringify(byPath[asked] ?? fallback), {
 			status: 200,
@@ -38,7 +33,6 @@ function serve(byPath: Record<string, Listing>, fallback = listing()) {
 	return mock;
 }
 
-/** The `path` parameter each browse request carried, in order. */
 function askedFor(mock: ReturnType<typeof vi.fn>): (string | null)[] {
 	return mock.mock.calls.map((call) =>
 		new URL(String(call[0]), 'http://sift.test').searchParams.get('path')
@@ -86,7 +80,6 @@ describe('opening', () => {
 
 		await picker.open('/media/my videos #2');
 
-		// Read back off the query string, which is the thing that would have broken.
 		expect(askedFor(fetched)).toEqual(['/media/my videos #2']);
 	});
 });
@@ -123,8 +116,6 @@ describe('what is selected', () => {
 
 describe('going back', () => {
 	it('has nowhere to go at the list of granted folders', async () => {
-		/* The top of the picker is that list, and the server answers it with no breadcrumb at all:
-		 * it is not a folder, so it has no parent and nothing above it to draw. */
 		serve({}, listing({ path: '', breadcrumb: [], entries: [{ name: 'media', path: '/media' }] }));
 		const picker = new Picker();
 
@@ -135,8 +126,6 @@ describe('going back', () => {
 	});
 
 	it('goes from the outermost granted folder back to the list of them', async () => {
-		/* One crumb means standing IN a granted folder, whose parent is not a folder Sift may
-		 * look in, so back means the request with no path at all, not a parent crumb. */
 		const top = listing({ path: '', breadcrumb: [], entries: [{ name: 'media', path: '/media' }] });
 		const inside = listing({ path: '/media', breadcrumb: [{ name: 'media', path: '/media' }] });
 		const fetched = serve({ '/media': inside }, top);
@@ -147,11 +136,9 @@ describe('going back', () => {
 		await picker.up();
 
 		expect(picker.atTopLevel).toBe(true);
-		// No `path` at all, which is how the list of granted folders is asked for.
 		expect(askedFor(fetched).at(-1)).toBeNull();
 	});
 
-	/* A granted folder can be indexed as it stands. */
 	it('lets the granted folder itself be chosen', async () => {
 		const inside = listing({ path: '/media', breadcrumb: [{ name: 'media', path: '/media' }] });
 		serve({ '/media': inside });
@@ -292,9 +279,6 @@ describe('when the server refuses', () => {
 
 describe('what is in the folder that the list does not show', () => {
 	it('carries the file count, so a folder of media is not drawn as an empty box', async () => {
-		/* The picker lists folders and never files, which is what stops it being a way to read
-		 * somebody's filenames, and which would make a folder full of media look exactly like an
-		 * empty one. */
 		serve({}, listing({ entries: [], file_count: 42 }));
 		const picker = new Picker();
 
@@ -313,9 +297,7 @@ describe('what is in the folder that the list does not show', () => {
 	});
 });
 
-/* Which set of folders is being walked. */
 describe('the scope', () => {
-	/** Every scope a run of requests asked for, in order. */
 	function scopesFrom(mock: ReturnType<typeof serve>): (string | null)[] {
 		return mock.mock.calls.map((call) =>
 			new URL(String(call[0]), 'http://sift.test').searchParams.get('scope')
@@ -345,7 +327,6 @@ describe('the scope', () => {
 		expect(scopesFrom(mock)).toEqual(['machine', 'machine', 'machine']);
 	});
 
-	/* Ticking a folder asks about that one folder, only to learn whether Sift may write in it. */
 	it('asks about a ticked folder in the scope it was ticked in', async () => {
 		const mock = serve({});
 		const picker = new Picker();
@@ -356,10 +337,6 @@ describe('the scope', () => {
 		expect(scopesFrom(mock).at(-1)).toBe('machine');
 	});
 
-	/* A FAILED WRITE-CHECK IS NOT A READ-ONLY FOLDER, and drawing them the same way would state
-	 * a fact about somebody's disk that Sift did not have: a greyed switch and "handed to Sift
-	 * as read-only, so Sift cannot change anything in it" over a folder with full write access,
-	 * while a cancelled check was all that happened. */
 	it('records a check that never answered as unknown, not as read-only', async () => {
 		globalThis.fetch = vi.fn(async () => {
 			throw new TypeError('Failed to fetch');
@@ -373,10 +350,7 @@ describe('the scope', () => {
 		expect(picker.chosen[0].checked).toBe(false);
 	});
 
-	/* THE TICK IS THE PRESS, NOT THE ANSWER TO IT. */
 	it('ticks the folder the moment it is pressed, before the write-check answers', async () => {
-		// A function from the start, not a null: the type checker cannot see the assignment inside
-		// the closure below, and narrows a `| null` to `null` at the call.
 		let answer: () => void = () => {};
 		globalThis.fetch = vi.fn(async () => {
 			await new Promise<void>((settle) => (answer = settle));
@@ -391,7 +365,6 @@ describe('the scope', () => {
 		await Promise.resolve();
 
 		expect(picker.isChosen('D:\\clips')).toBe(true);
-		// Nothing is claimed about the folder until the question has an answer. See `Chosen.checked`.
 		expect(picker.chosen[0].checked).toBe(false);
 
 		answer();
@@ -412,8 +385,6 @@ describe('the scope', () => {
 		expect(picker.chosen[0].checked).toBe(true);
 	});
 
-	/* The two sets do not overlap in any way a breadcrumb could survive, so switching goes back
-	   to the top. */
 	it('goes back to the top when the scope changes', async () => {
 		const mock = serve({});
 		const picker = new Picker();
@@ -504,7 +475,6 @@ describe('a listing that comes late', () => {
 });
 
 describe('a listing that is late', () => {
-	/** A server holding every answer until it is told to give it. */
 	function held(answer = listing()) {
 		let give: () => void = () => {};
 		globalThis.fetch = vi.fn(

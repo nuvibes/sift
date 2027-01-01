@@ -1,5 +1,3 @@
-/* Something taken from this account while a wall's page is on its way, with the real client under
-   the wall: only the network is stood in for, so a read joined to an older one is seen. */
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,7 +25,6 @@ const page = (...ids: string[]) =>
 
 const network = globalThis.fetch;
 let stop: (() => void) | undefined;
-/* Each request sent, answered by the test. */
 let sent: ((...ids: string[]) => void)[] = [];
 
 beforeEach(() => {
@@ -47,7 +44,6 @@ afterEach(() => {
 
 const settled = () => new Promise((done) => setTimeout(done, 0));
 
-/** A wall as a screen mounts one: its catch-up following the library's bell. */
 function mounted(remember: () => void = () => undefined) {
 	const grid = new Grid();
 	grid.containerWidth = 1000;
@@ -119,7 +115,6 @@ describe('something taken while a page is on its way, below the client', () => {
 			await vi.advanceTimersByTimeAsync(TAKEN_EVERY_MS);
 		}
 		expect(grid.items, 'every page was dropped for the next taking').toHaveLength(1);
-		// The first page is never drawn: it was sent before the first taking.
 		expect(grid.items[0]!.id).not.toBe('file-1');
 	});
 

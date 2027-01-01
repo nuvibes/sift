@@ -1,4 +1,3 @@
-/* A picture that cannot be drawn: a glyph in its place, never an empty square. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import Thumb from './Thumb.svelte';

@@ -1,4 +1,3 @@
-/* An admin repairing a damaged library from the banner that says it is one. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large narrowing takes the user's rows of every file it reaches away in its press, so nothing
-it hid is read after the press; the files another grant still shows are filed again after it, a
-page at a time, and the stored answers end equal to fresh ones."""
 
 from __future__ import annotations
 
@@ -38,7 +35,6 @@ _GRANT = (
 async def library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built_library: Built
 ) -> AsyncIterator[Library]:
-    """A root one guest sees none of, of more files than a narrowing decides in its press."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     lib = await built_library(7_000, 7, tmp_path / "library.sqlite3", one_root=0.75)
     database = Database(lib.path, readers=1)
@@ -61,7 +57,6 @@ async def library(
 
 
 async def _pressed(database: Database, statement: str, values: tuple[object, ...]) -> None:
-    """One write as the sharing press makes it: a caller that files what it defers."""
     async with database.write() as connection:
         await connection.execute(visibility_deferred.MAY_DEFER)
         await connection.execute(statement, values)
@@ -69,8 +64,6 @@ async def _pressed(database: Database, statement: str, values: tuple[object, ...
 
 
 async def _paged(database: Database) -> int:
-    """Every page a press left owed (filing, refill, fold), as the application runs them after
-    it; how many writes that took."""
     writes = 0
     while await visibility_refill.next_page(database):
         writes += 1
@@ -92,13 +85,11 @@ async def _wrong(database: Database) -> set[str]:
 
 
 async def _rows_wrong(database: Database) -> set[str]:
-    """Of the stored rows alone: `missing`, `extra`, or neither. No count is read."""
     async with database.write() as connection:
         return {what for what, *_ in await visibility.row_differences(connection)}
 
 
 async def _listed(repository: Repository, viewer: Viewer) -> set[str]:
-    """Every file the guest's browse list pages through."""
     seen: set[str] = set()
     after: str | None = None
     while True:
@@ -128,7 +119,6 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
     _lib, database, repository, guest, root = library
     viewer = Viewer(id=guest, role=Role.GUEST)
     folder, in_folder = await _a_folder_under(database, root)
-    # The folder shared on its own, decided in its write; the root shared through the press.
     await database.execute(_GRANT, (new_id(), "folder", folder, guest, "share"))
     before = await _seen_under(database, guest, root)
     assert before & in_folder, "the folder shows files of its own"
@@ -139,8 +129,6 @@ async def test_a_large_unshare_hides_at_once_and_files_back_what_another_grant_s
     assert len(shown) >= visibility_deferred.DEFER_FROM and await _wrong(database) == set()
 
     await _pressed(database, "DELETE FROM acl_grants WHERE id = ?", (grant,))
-    # Immediately, before any page: no file row, no file served, no list holding a file taken back,
-    # and every count of the guest's read as their rows are, none dropped.
     assert await counts_read.apart(database, guest) == {}
     assert not await database.fetch_all("SELECT 1 FROM visibility_refill")
     no_file_row = await _seen_under(database, guest, root) == set()

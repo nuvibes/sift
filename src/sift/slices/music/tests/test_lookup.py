@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The AcoustID lookup as a task: when it sends nothing, the lengths it tries, what it keeps.
-
-Against a real database; AcoustID is a client this file stands in for, so what is held here is
-which requests WOULD have left and what the library says afterwards. No network.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +11,7 @@ from typing import Any, cast
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's tables)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import db as db_module
 from sift.kernel.db import Database, statement_name
 from sift.kernel.jobs import JobBlocked, JobContext, JobFailedPermanently
@@ -60,8 +55,6 @@ INSERT INTO audio_fingerprints
 VALUES (?, 1, 'ffmpeg', ?, 0, ?, 1)
 """
 
-#: `music_lookup_key` belongs to the music schema; where it is absent the test stands it up itself
-#: so the rest can be proved. `test_the_key_table_ships` below is what says whether it ships.
 _KEY_TABLE = """
 CREATE TABLE IF NOT EXISTS music_lookup_key (
   id        INTEGER PRIMARY KEY CHECK (id = 1),
@@ -110,8 +103,6 @@ class _Context:
 
 
 class _Walk:
-    """The context a press's walk is handed: its own row, and the children it queues under it."""
-
     def __init__(self, *, priority: int = 7) -> None:
         self.job = SimpleNamespace(priority=priority, payload={})
         self.hands_out_at = priority
@@ -130,13 +121,10 @@ class _Walk:
         self.progress.append(value)
 
 
-#: The settings of an install that allowed the lookup and chose As files arrive for its task.
 _ARRIVING = {LOOKUP_KEY: True, when_key(LOOKUP_TASK): WHEN_WORK}
 
 
 class _AcoustID:
-    """Answers each length from a table; records every ask. Stands where the client would send."""
-
     def __init__(self, answers: dict[int, LookupAnswer | Exception]) -> None:
         self.answers = answers
         self.asked: list[tuple[str, int, str | None]] = []
@@ -202,8 +190,6 @@ def _context(*, master: bytes | None = _MASTER, duration_ms: int = 187_000) -> J
 
 
 def test_the_lengths_are_the_files_own_then_thirteen_either_side() -> None:
-    """A late answer can come 13 s over the file's length (187 s -> 200 s); AcoustID reaches
-    7 s either side of what it is sent, so three lookups cover 20 s either way."""
     assert LENGTH_STEPS == (0, -13, 13)
     assert lengths_for(187_000) == (187, 174, 200)
     assert lengths_for(10_400) == (10, 23)
@@ -275,16 +261,13 @@ async def test_the_lengths_are_tried_in_order_and_the_first_name_stops_them(tmp_
         )
         row = await database.fetch_one("SELECT music FROM assets WHERE id = 'pmv'")
         assert row is not None and row["music"] == "Blue - Marla Quist"
-        # The file is on the recording's song, which says AcoustID put it there (`song_files`).
         source = await database.fetch_one(
             "SELECT f.source, s.recording_id FROM song_files f JOIN songs s ON s.id = f.song_id"
             " WHERE f.asset_id = 'pmv'"
         )
         assert source is not None
         assert (source["source"], source["recording_id"]) == ("acoustid", "rec-1")
-        # And the name goes on to the files sharing the song.
         assert spread == ["pmv"]
-        # One answer kept is one answer: the file is not asked about again.
         assert not await NameStore(database).wants_lookup("pmv", shortest_ms=SHORTEST_MS)
     finally:
         await database.close()
@@ -319,7 +302,6 @@ async def test_nothing_named_is_kept_as_nothing_and_a_refusal_as_a_refusal(tmp_p
             await task.run(_context())
         kept = await NameStore(database).lookup_of("pmv")
         assert kept is not None and (kept.status, kept.lengths_sent) == ("refused", (187,))
-        # A refusal is asked again; an answer is not.
         assert await NameStore(database).wants_lookup("pmv", shortest_ms=SHORTEST_MS)
     finally:
         await database.close()
@@ -341,12 +323,10 @@ async def test_the_starter_queues_only_with_the_switch_a_key_and_a_file_worth_as
         off = LookupStarter(names, _Settings({**_ARRIVING, LOOKUP_KEY: False}), enqueue=enqueue)
         assert not await off.consider("pmv")
         on = LookupStarter(names, _Settings(_ARRIVING), enqueue=enqueue)
-        assert not await on.consider("pmv")  # no key yet
+        assert not await on.consider("pmv")
         await LookupSettings(
             names, SecretStore(database), cast(AcoustIDClient, None), _Settings({})
         ).set_key("k", _MASTER)
-        # The switch and a key say what MAY be sent; the lookup task's When says when. Pressed only,
-        # or never chosen, a settling pairing queues nothing.
         for unchosen in ({LOOKUP_KEY: True}, {**_ARRIVING, when_key(LOOKUP_TASK): WHEN_PRESS}):
             pressed_only = LookupStarter(names, _Settings(unchosen), enqueue=enqueue)
             assert not await pressed_only.starts_on_its_own()
@@ -355,12 +335,12 @@ async def test_the_starter_queues_only_with_the_switch_a_key_and_a_file_worth_as
         assert await on.consider("pmv")
         assert queued[0][0] == ("music_lookup", {"asset_id": "pmv"})
         await database.execute("UPDATE assets SET duration_ms = 12000 WHERE id = 'pmv'")
-        assert not await on.consider("pmv")  # a clip is not worth a request
+        assert not await on.consider("pmv")
         await database.execute(
             "UPDATE assets SET duration_ms = 187000, music = 'Blue - Marla Quist' WHERE id = 'pmv'"
         )
-        assert not await on.consider("pmv")  # a file that carries a song already
-        assert not await on.consider("gone")  # nor a file that is not there
+        assert not await on.consider("pmv")
+        assert not await on.consider("gone")
     finally:
         await database.close()
 
@@ -369,17 +349,11 @@ async def test_the_starter_queues_only_with_the_switch_a_key_and_a_file_worth_as
 async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_up_on_a_press(
     tmp_path: Path,
 ) -> None:
-    """A library fingerprinted first and allowed the lookup afterwards would have nothing that ever
-    asked about it: a file is considered where its pairing settles, once. The count says how many
-    are owed, and only the catch-up's press queues them, through the same question a settling
-    pairing asks, so a file with a song, a clip, or one already answered is left alone."""
     database = await _library(tmp_path)
     values = struct.pack("<3I", 1, 2, 3)
     async with database.write() as connection:
-        # Owed, like `pmv`.
         await connection.execute(_ASSET, ("pmv-2", "i-2", "two.mp4", _EPOCH, 200_000, None))
         await connection.execute(_FINGERPRINT, ("pmv-2", 197_000, values))
-        # A song already on it; a clip; a fingerprint with nothing in it.
         await connection.execute(_ASSET, ("sung", "i-3", "three.mp4", _EPOCH, 200_000, "Blue"))
         await connection.execute(_FINGERPRINT, ("sung", 197_000, values))
         await connection.execute(_ASSET, ("clip", "i-4", "four.mp4", _EPOCH, 12_000, None))
@@ -395,13 +369,11 @@ async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_
     try:
         names = NameStore(database)
         off = LookupStarter(names, _Settings({LOOKUP_KEY: False}), enqueue=enqueue)
-        # Pressed only (no When chosen): a press is still a press.
         on = LookupStarter(names, _Settings({LOOKUP_KEY: True}), enqueue=enqueue)
 
         async def press(starter: LookupStarter) -> str | None:
             return await starter.start_catch_up(at="now", requested_by="user-1")
 
-        # Nothing is owed, and nothing starts, while nothing could be asked: refused in words.
         assert await on.owed() == 0
         assert await on.cannot_run() == NOT_READY
         with pytest.raises(LookupNotReady, match="Turn on Name Songs with AcoustID"):
@@ -419,8 +391,6 @@ async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_
         assert await press(on) == "job"
         assert queued == [("music_lookup_catch_up", {})]
         queued.clear()
-        # THE WALK QUEUES EACH LOOKUP UNDER ITSELF, so each carries the press, and nothing through
-        # the starter's own enqueue, which is the unpressed door a settling pairing uses.
         walk = _Walk(priority=3)
         await on.catch_up(cast(JobContext, walk))
         assert queued == []
@@ -432,7 +402,6 @@ async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_
         assert (planned.files, planned.first) == (2, ("pmv",))
         assert (await off.plan(first=5)).files == 0
 
-        # An answer kept takes a file off the count.
         await database.execute(
             "INSERT INTO music_lookups (asset_id, looked_up_at, lengths_sent, status)"
             " VALUES ('pmv', 1, '[187]', 'nothing')"
@@ -451,7 +420,7 @@ async def test_the_key_is_sealed_replaced_and_removed_and_never_read_back(tmp_pa
         await lookup.set_key("first", _MASTER)
         first = await names.key_id()
         await lookup.set_key("second", _MASTER)
-        assert await secrets.open(str(first), _MASTER) is None  # the old one is forgotten
+        assert await secrets.open(str(first), _MASTER) is None
         state = await lookup.state(_MASTER)
         assert state == {"on": False, "key_set": True, "key_ready": True, "route": None}
         assert "second" not in repr(state)
@@ -464,7 +433,6 @@ async def test_the_key_is_sealed_replaced_and_removed_and_never_read_back(tmp_pa
 
 @pytest.mark.asyncio
 async def test_the_key_table_ships(tmp_path: Path) -> None:
-    """The music schema carries `music_lookup_key`; the fixture above only stands it up until then."""
     database = Database(tmp_path / "schema.sqlite3")
     await database.connect()
     await database.initialize_schema()
@@ -481,10 +449,6 @@ async def test_the_key_table_ships(tmp_path: Path) -> None:
 async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
     tmp_path: Path,
 ) -> None:
-    """AcoustID as an Enrich choice: the lookup task pressed for THOSE files, as one walk carrying
-    them, each lookup its child. A file with a song, one AcoustID already answered (a song it did
-    not know is never asked again by a press), and one that is not a song are left out; and the
-    press is refused in words while the lookup is off or has no key, as every press is."""
     database = await _library(tmp_path)
     values = struct.pack("<3I", 1, 2, 3)
     async with database.write() as connection:
@@ -510,7 +474,6 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
         answer = await starter.start_for_files(["pmv", "sung", "known", "pmv"], requested_by="u-1")
         assert answer == ("job", ["pmv"])
         [(job_type, payload, options)] = queued
-        # One walk, carrying the files and the press (who asked), never the library's walk.
         assert (job_type, payload) == ("music_lookup_catch_up", {"files": ["pmv"]})
         assert options["requested_by"] == "u-1"
         walk = _Walk(priority=3)
@@ -519,7 +482,6 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
         assert [(one, child["asset_id"]) for one, child, _ in walk.children] == [
             ("music_lookup", "pmv")
         ]
-        # Nothing here wants a lookup: nothing is queued, and the press says so.
         queued.clear()
         assert await starter.start_for_files(["sung", "known"], requested_by="u-1") == (None, [])
         assert queued == []
@@ -529,8 +491,6 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
 
 @pytest.mark.asyncio
 async def test_a_page_of_owed_files_leaves_out_one_that_carries_a_song(tmp_path: Path) -> None:
-    """The page itself, before any file on it is weighed: a file that carries a song comes off it,
-    asked of the kernel, and the next page still starts after the last id read."""
     database = await _library(tmp_path)
     async with database.write() as connection:
         await connection.execute(_ASSET, ("sung", "i-3", "three.mp4", _EPOCH, 200_000, "Blue"))
@@ -543,8 +503,6 @@ async def test_a_page_of_owed_files_leaves_out_one_that_carries_a_song(tmp_path:
 
 
 async def test_a_file_kept_local_is_never_queued_nor_caught_up(tmp_path: Path) -> None:
-    """The starter keeps the promise the task keeps: nothing about a file kept local leaves this
-    device, so it is not even queued, by a settling pairing or by the catch-up."""
     database = await _library(tmp_path)
     queued: list[str] = []
 
@@ -584,8 +542,6 @@ async def test_a_lookup_queued_without_its_file_is_a_bug_and_says_so(tmp_path: P
 
 @pytest.mark.asyncio
 async def test_a_key_that_will_not_open_sends_nothing(tmp_path: Path) -> None:
-    """Sealed under another password (a restored backup, say): nothing is sent and nothing is
-    kept, so the file is asked about again once the key is entered."""
     database = await _library(tmp_path)
     client = _AcoustID({187: _named()})
     try:
@@ -627,8 +583,6 @@ async def test_a_file_whose_fingerprint_holds_nothing_sends_nothing(tmp_path: Pa
 
 @pytest.mark.asyncio
 async def test_a_fingerprint_gone_before_the_lookup_runs_sends_nothing(tmp_path: Path) -> None:
-    """The row said a lookup was wanted; by the time the job runs the fingerprint is gone (re-made
-    under another algorithm, its file deleted). Nothing to send, and nothing to raise about."""
     database = await _library(tmp_path)
     client = _AcoustID({187: _named()})
 
@@ -648,9 +602,6 @@ async def test_a_fingerprint_gone_before_the_lookup_runs_sends_nothing(tmp_path:
 async def test_a_song_taken_off_the_file_while_acoustid_was_asked_is_not_put_back(
     tmp_path: Path,
 ) -> None:
-    """The refusal is read inside the write, so one made while the answer was on its way still
-    holds. The answer is kept (the file is not asked about again), but the name is not written
-    and goes to no other file: a person's No outranks AcoustID's Yes."""
     database = await _library(tmp_path)
 
     class _RefusedMeanwhile(_AcoustID):
@@ -673,7 +624,6 @@ async def test_a_song_taken_off_the_file_while_acoustid_was_asked_is_not_put_bac
 
 
 def test_the_lookup_and_its_catch_up_are_claimed_under_their_names() -> None:
-    """The catch-up walks one at a time: a second press while one runs would queue nothing new."""
 
     from sift.kernel.jobs.worker_pool import (
         registered_alone,
@@ -712,8 +662,6 @@ async def test_an_empty_key_is_refused_and_forgetting_no_key_says_there_was_none
 
 
 class _Checks:
-    """The client's key check, answering yes and writing down which key and route it was handed."""
-
     def __init__(self) -> None:
         self.checked: list[tuple[str, str | None]] = []
 
@@ -726,8 +674,6 @@ class _Checks:
 async def test_checking_the_key_says_why_it_cannot_be_checked_and_otherwise_asks(
     tmp_path: Path,
 ) -> None:
-    """No key, a key locked since a restart, a key that will not open: each is a sentence and
-    nothing is sent. An open key is checked through the route the lookup would use."""
     database = await _library(tmp_path)
     client = _Checks()
     try:
@@ -765,16 +711,12 @@ def test_the_route_is_a_tunnels_id_or_nothing_for_direct(given: object, stored: 
 
 @pytest.mark.parametrize("given", [7, "x" * 65, "tunnel 1", "tunnel/1"])
 def test_a_route_that_cannot_be_a_tunnels_id_is_refused(given: object) -> None:
-    """Checked for shape only: whether the tunnel exists is asked when a lookup goes out."""
     from sift.kernel.settings_registry import SettingError, get_registered
 
     setting = get_registered(LOOKUP_ROUTE_KEY)
     assert setting is not None
     with pytest.raises(SettingError):
         setting.validate(given)
-
-
-# --- what a press still owes, and who is told when an answer lands --------------------------------
 
 
 _KEEP_ANSWER = (
@@ -790,9 +732,6 @@ _KEEP_ANSWER = (
 async def test_an_answer_is_asked_and_answered_and_only_a_failed_ask_is_owed_again(
     tmp_path: Path, status: str, owed: bool
 ) -> None:
-    """A file AcoustID named, or did not know, was asked and answered: it is not in the count,
-    the walk does not ask it again, and the dry run does not plan it. Not known is said apart. A
-    refusal or a failure is no answer, and stays owed until an ask gets one."""
     database = await _library(tmp_path)
     try:
         names = NameStore(database)
@@ -814,7 +753,6 @@ async def test_an_answer_is_asked_and_answered_and_only_a_failed_ask_is_owed_aga
         assert await starter.owed() == expected
         assert planned.files == expected and len(walk.children) == expected
         assert await starter.not_known() == (1 if status == "nothing" else 0)
-        # A press with nothing left to ask queues nothing, and says so through the task's press.
         started = await starter.start_catch_up(at="now", requested_by="user-1")
         assert (started is not None) is owed
         assert queued == (["music_lookup_catch_up"] if owed else [])
@@ -824,8 +762,6 @@ async def test_an_answer_is_asked_and_answered_and_only_a_failed_ask_is_owed_aga
 
 @pytest.mark.asyncio
 async def test_a_file_kept_local_is_not_counted_as_owed(tmp_path: Path) -> None:
-    """The count is the walk's own answer: a file kept local is never asked about, so it is never
-    in "no song yet", and a press over it alone has nothing to ask."""
     database = await _library(tmp_path)
     try:
         names = NameStore(database)
@@ -850,8 +786,6 @@ async def _never(*args: Any, **kwargs: Any) -> str:  # pragma: no cover
 async def test_every_answer_kept_is_told_to_every_admin_on_the_works_bell(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str
 ) -> None:
-    """The Music pane's counts and the task's row follow the work's bell, so every answer kept
-    rings it: a song named, and a file AcoustID did not know, which rings nothing else."""
     from sift.kernel import changes
     from sift.kernel.audience import EVERY_ADMIN
     from sift.kernel.changes import About
@@ -874,7 +808,6 @@ async def test_every_answer_kept_is_told_to_every_admin_on_the_works_bell(
         await database.close()
 
 
-#: Still asked of the kernel one file at a time: Don't enrich.
 _PER_FILE_IN_THE_KERNEL = {"catalog.kept_local_over"}
 
 
@@ -882,7 +815,6 @@ _PER_FILE_IN_THE_KERNEL = {"catalog.kept_local_over"}
 async def test_the_counts_beside_the_lookup_ask_a_page_in_the_same_number_of_statements(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The Music pane's owed and not-known counts: three times the files, no statement more."""
     seen: list[str] = []
     real = db_module._judged
 
@@ -926,7 +858,6 @@ async def test_the_counts_beside_the_lookup_ask_a_page_in_the_same_number_of_sta
             ours = [one for one in seen if one not in _PER_FILE_IN_THE_KERNEL]
             return len(ours), (owed, again.not_known, again.files)
 
-        # The fills behind start-up read too: done before anything is counted.
         await database.after_boot_settled()
         few, answer = await counts_after(3)
         assert answer == (4, 3, 3), "the library's own file is owed too"

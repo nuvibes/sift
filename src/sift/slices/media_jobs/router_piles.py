@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The presses on a whole pile of tasks; each answers how many, and the task where it was one."""
 
 from __future__ import annotations
 
@@ -32,7 +31,6 @@ def _names_it(
     access: Annotated[Repository | None, Depends(_access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> _NamesIt:
-    """How a press on a whole pile names the one task it took, for this viewer."""
     return lambda job: _task_named(database, job, Shown(access, viewer))
 
 
@@ -119,7 +117,6 @@ async def cancel_everything(
     Nothing is deleted, and the next scan of a folder picks up what was never read. Nothing to stop
     is a success with a zero.
     """
-    # Told first, so the runs this press ends are recorded as stopped by hand.
     ledger.stopped_by_hand()
     runs, one = await unfinished_now(queue)
     took = await queue.cancel_everything()

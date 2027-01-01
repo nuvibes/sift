@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the workbench routes hand back."""
 
 from __future__ import annotations
 
@@ -59,9 +58,7 @@ class QueueView(Wire):
         ),
     )
     verb: str = ""
-    #: The same phrase about one, sent beside `verb`: only the card knows the number it draws.
     verb_one: str = ""
-    #: A string, not an enum: a client meeting a new band falls back rather than throwing.
     band: str
     group: str | None = None
     group_title: str | None = Field(
@@ -97,7 +94,6 @@ class QueueView(Wire):
             "with its link. Null on almost every queue. See `kernel.workbench.Aside`."
         ),
     )
-    #: Sent so the browser holds no second copy of which bands are work.
     pending: bool
     opens: str | None = Field(
         default=None,
@@ -123,7 +119,6 @@ class UndoneView(Wire):
     put_back: int = 0
     of: int = 0
     said: str | None = None
-    #: `said` as pieces, each thing it names a link. Empty where it names nothing.
     pieces: list[HistoryPiece] = Field(default_factory=list)
 
 
@@ -132,11 +127,7 @@ class UndoneFoldView(Wire):
 
     undone: int = 0
     of: int = 0
-    #: What every one of them said, where they all went back and said the same.
     said: str | None = None
-
-
-# The ledger feed: events, most with nothing to undo, a receipt only where there is one.
 
 
 class LedgerActorView(Wire):
@@ -154,7 +145,6 @@ class LedgerThingView(Wire):
     id: str
     name: str | None = None
     href: str | None = None
-    #: Nothing is left of this one, which only the server can tell from a nameless kind.
     gone: bool = False
 
 
@@ -176,7 +166,6 @@ class LedgerReceiptView(Wire):
     title: MayQuoteAPath
     detail: MayQuoteAPath
     reversed_at: int | None = None
-    #: Asked of the registry when read, so a queue that becomes reversible says so about old rows.
     final: bool = False
     taken_back: str | None = None
 
@@ -185,7 +174,6 @@ class LedgerEventView(Wire):
     """One thing that happened, as the feed draws it."""
 
     id: str
-    #: The order is the id's (a ULID), since a wall clock is not guaranteed to move forwards.
     at: int
     actor: LedgerActorView
     verb: str | None = None
@@ -200,7 +188,6 @@ class LedgerEventView(Wire):
         ),
     )
     receipt: LedgerReceiptView | None = None
-    #: Built on the server by `sentences.feed_line`: a second copy of these words would drift.
     pieces: list[HistoryPiece] = Field(default=[])
     detail: list[LedgerDetail] = Field(default=[])
     more: str = Field(
@@ -211,11 +198,8 @@ class LedgerEventView(Wire):
             "folded line, whose acts each wrote their own."
         ),
     )
-    #: `more` as pieces, so a thing named under a line links as one in the line does.
     more_pieces: list[HistoryPiece] = Field(default=[])
-    #: How many acts this line stands for; its id, moment and receipt are the newest act's.
     folded: int = 1
-    #: The press's oldest act, which a client recognises the line by as it grows.
     first: str = ""
     standing: int = 0
     files: int | None = Field(
@@ -249,7 +233,6 @@ class LedgerEventView(Wire):
 class PressFilesPage(Wire):
     """A page of the files one press on many files named, those this viewer may see."""
 
-    #: Each file as a "Show each" entry draws it: the name its line uses and the way to it.
     items: list[HistoryLink] = Field(default=[])
     total: int = 0
     offset: int = 0
@@ -260,5 +243,4 @@ class LedgerPage(Wire):
 
     items: list[LedgerEventView] = Field(default=[])
     total: int = 0
-    #: Echoed back so a reply arriving out of order is never drawn as the current page.
     offset: int = 0

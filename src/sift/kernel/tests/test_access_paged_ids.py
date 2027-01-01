@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A page under an order no index walks sorts the ids, then reads its own rows: the same answer."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ _NOTHING_FILTERED = "\n1"
 
 _SORTED_FIRST = sorted(SORT_KEYS - assets._INDEX_ORDERED)
 
-#: (favorite, rating, o_count, view_count, pinned) per file, ties on purpose.
 _OPINIONS = [
     (1, 5, 3, 2, 0),
     (0, 5, 3, 2, 1),
@@ -28,7 +26,6 @@ _OPINIONS = [
 
 
 async def _shelf(temp_db: Database, world: World, actors: Actors) -> None:
-    """Twelve files over both roots, with the admin's opinions on some and the guest's on others."""
     for index in range(12):
         asset_id = new_id()
         root = world.root if index % 2 else world.root_two
@@ -62,12 +59,10 @@ async def _page(
 
 
 def test_an_order_no_index_walks_sorts_ids_before_it_reads_a_column() -> None:
-    """The sorted read carries only the id; the columns are read for the page's rows alone."""
     for sort in SORT_KEYS:
         page = assets_query(sort, _NOTHING_FILTERED, arranged=False, counted=False)
         ids, _, columns = page.partition("\nSELECT a.*,")
         if sort in _SORTED_FIRST:
-            # A ranked sort carries its scores beside the id (`assets._ranked_page`).
             sorted_ids = (
                 "paged(paged_id, rl_score, sm_score) AS (\nSELECT merged.id,"
                 if sort in assets._MERGED_ORDERS
@@ -92,8 +87,6 @@ async def test_a_page_read_from_its_ids_is_the_page_read_in_one_statement(
     monkeypatch: pytest.MonkeyPatch,
     sort: str,
 ) -> None:
-    """The same rows in the same order, with the same total and position, page by page, for an
-    admin and for a guest who may see one root, with and without the pin."""
     await _shelf(temp_db, world, actors)
     await access.grant(ObjectType.ROOT, world.root, actors.guest.id, Effect.SHARE)
     for viewer in (actors.admin, actors.guest):

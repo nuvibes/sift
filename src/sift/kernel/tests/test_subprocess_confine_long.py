@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tool stays confined when its output is named past Windows' limit, in either form of a path."""
 
 from __future__ import annotations
 
@@ -54,7 +53,6 @@ def _names(folder: Path) -> list[str]:
 
 
 def _low_may_write(path: Path) -> bool:
-    """Whether a confined child of Sift's own Python can add to the file."""
     with confine.confining():
         done = std.run(
             [
@@ -70,9 +68,6 @@ def _low_may_write(path: Path) -> bool:
 async def _draw(to: str, *more: str) -> sp.SubprocessResult:
     source = ["-f", "lavfi", "-i", "testsrc=size=64x64:rate=5", "-t", "1"]
     return await sp.run([FFMPEG, "-v", "error", *source, *more, to], time_limit=60)
-
-
-# --- what a share is --------------------------------------------------------------------------
 
 
 @windows
@@ -112,9 +107,6 @@ def test_a_link_to_a_share_is_followed_past_the_limit(
     monkeypatch.setattr(confine, "real_path", followed)
     assert confine.is_remote(folder / "a.jpg")
     assert asked == [folder]
-
-
-# --- a run ------------------------------------------------------------------------------------
 
 
 @windows
@@ -171,7 +163,6 @@ async def test_an_output_that_fits_is_staged_where_its_staging_does_not(
 @windows
 @with_vendored
 async def test_an_extended_output_whose_name_ends_in_a_dot_is_not_written(tmp_path: Path) -> None:
-    """Windows drops that dot from an ordinary path, so the file opened to the tool is another."""
     folder = tmp_path / "out"
     folder.mkdir()
     done = await _draw(f"\\\\?\\{folder}\\still.jpg.", "-frames:v", "1", "-f", "mjpeg")
@@ -199,7 +190,6 @@ def test_a_deep_output_is_open_to_a_confined_tool_only_while_it_runs(
 def test_a_staged_output_is_known_in_either_form(
     monkeypatch: pytest.MonkeyPatch, modify_only: Path, state: confine._State, off: None
 ) -> None:
-    """The caller names what is written in one form and the argument carries the other."""
     out = _deep(modify_only) / "a.jpg"
     monkeypatch.setattr(confine, "available", lambda *_: True)
     chosen, confined, opened = confine.prepare(

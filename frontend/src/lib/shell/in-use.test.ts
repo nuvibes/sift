@@ -1,5 +1,3 @@
-/* The beat a page sends while a person gives it input: after input only, at most every 20 seconds. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sent = vi.hoisted(() => ({ paths: [] as string[] }));
@@ -64,7 +62,6 @@ describe('the beat', () => {
 		expect(beats()).toBe(1);
 		vi.advanceTimersByTime(IN_USE_EVERY_MS - 19_000);
 		expect(beats()).toBe(2);
-		// Input stops: one rest passes with nothing heard, and nothing more is sent.
 		vi.advanceTimersByTime(TEN_MINUTES);
 		expect(beats()).toBe(2);
 	});

@@ -1,7 +1,3 @@
-/*
- * A sweep across a wall in swap mode picks for the swap: the hand's rules are `TileGesture`'s,
- * what they paint is the swap's picks, and the wall's own selection is never touched.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Selection } from '$lib/components/common/selection.svelte';
@@ -18,7 +14,6 @@ const ROWS: SwapRow[] = [
 const order = () => ROWS.map((row) => row.id);
 const heldFiles = () => swapMode.picks.filter((one) => one.kind === 'asset').map((one) => one.id);
 
-/* The tile under the pointer, by x: one tile per hundred pixels. */
 let tiles: HTMLElement[] = [];
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -58,7 +53,6 @@ describe('a sweep in swap mode', () => {
 		move(350);
 		lift();
 
-		// r3 is Hidden: crossed, and not picked, as a press on it never is.
 		expect(heldFiles()).toEqual(['f1', 'f2', 'f4']);
 		expect(wall.count).toBe(0);
 	});
@@ -83,7 +77,6 @@ describe('a sweep in swap mode', () => {
 		const picks = new SwapSelection(() => ROWS);
 		const gesture = new TileGesture(picks, order);
 
-		// Something on screen is picked, so the press sweeps immediately, with no hold.
 		press(gesture, 'r1', 50, picks);
 		move(150);
 		lift();

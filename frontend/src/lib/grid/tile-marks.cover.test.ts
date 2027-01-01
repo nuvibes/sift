@@ -1,4 +1,3 @@
-/* A tile's mark chosen in Settings: on the walls at once, and put back where it was refused. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ALWAYS, NEVER, ON_HOVER, RATING_MARK, tileMarks, VIEWS_MARK } from './tile-marks.svelte';
 

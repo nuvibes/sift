@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A signed or published release is built from a pushed commit and nothing else.
-
-Read against a real repository made for the test, with a bare one standing in for the remote, so
-the two questions are asked of git exactly as a release asks them: a change nobody committed, and
-a HEAD that is not on `origin/main`. A build for this device only warns.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +34,6 @@ def _git(where: Path, *args: str) -> None:
 
 @pytest.fixture
 def pushed(tmp_path: Path) -> Path:
-    """A clone whose HEAD is exactly what its origin's main holds, and nothing changed."""
     origin, work = tmp_path / "origin.git", tmp_path / "work"
     _git(tmp_path, "init", "--bare", "-b", "main", str(origin))
     _git(tmp_path, "init", "-b", "main", str(work))
@@ -96,8 +89,6 @@ def test_a_build_for_this_device_only_warns(
 def test_the_upgrade_fixture_the_build_writes_is_not_a_change_nobody_committed(
     pushed: Path,
 ) -> None:
-    """A build replaces the last release's fixture with this one's; a run after it, `--no-build`
-    or a second try at the signature, meets that tree and must not refuse it."""
     release = _load()
     data = pushed / "tests" / "integration" / "data"
     data.mkdir(parents=True)

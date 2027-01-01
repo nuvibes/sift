@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Skipped card says, where Try again is chosen, what a removed file comes back without, and
-the sheet it is removed in says the same."""
 
 from __future__ import annotations
 

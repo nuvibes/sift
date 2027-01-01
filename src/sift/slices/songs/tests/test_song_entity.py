@@ -1,13 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A song as a thing of its own, over HTTP: Hidden and sharing, its artists, and a Music tab.
-
-The claims worth breaking the build over: a song somebody hid is gone from every read of theirs
-(the wall, the page, its cover, its History, the files that carry it, the Music tab of every other
-page) until the vault is open, and the panel that says why a file is hidden names it; a song shared
-with a guest hands over the files that carry it; a song credits its artists in order, as rows the
-Music wall narrows, sorts and counts by, a rename of an artist reaches every song and the song's
-name is never touched; and every page but a Photo Set's counts the songs its files carry.
-"""
 
 from __future__ import annotations
 
@@ -40,9 +31,6 @@ def _files(client: TestClient, song_id: str) -> list[str]:
     return sorted(item["id"] for item in answer.json()["items"])
 
 
-# --- Hidden ------------------------------------------------------------------------------------
-
-
 def test_a_hidden_song_is_gone_from_every_read_and_takes_its_files_with_it(
     client: TestClient, clips: Clips
 ) -> None:
@@ -51,17 +39,12 @@ def test_a_hidden_song_is_gone_from_every_read_and_takes_its_files_with_it(
     named_by_acoustid(client, clips.second, "Blue - Marla Quist")
     assert _files(client, song) == sorted([clips.first, clips.second])
     assert client.put(f"/api/songs/{song}/vault", json={"vault": True}).status_code == 204
-    # The vault is shut: the song is no row on the wall, no page, no cover, no History, no tab.
     assert _ids(client) == []
     for address in ("", "/cover", "/history", "/made-by"):
         assert client.get(f"/api/songs/{song}{address}").status_code == 404, address
     assert "history" not in client.get(f"/api/related/song/{song}").json()
-    # And the files that carry it are concealed with it, as a hidden Photo Set's pictures are.
     assert _files(client, song) == []
-    # Sealed while the vault is shut: a 204 where a 404 belongs would say the song is there.
     assert client.put(f"/api/songs/{song}/vault", json={"vault": False}).status_code == 404
-    # Opened, the song is back with its files, and the panel that says why a file is hidden (which
-    # answers only while Hidden is open) names the song.
     assert client.post("/api/vault/unlock", json={"pin": TEST_PIN}).status_code == 200
     assert _ids(client) == [song]
     assert _files(client, song) == sorted([clips.first, clips.second])
@@ -91,9 +74,6 @@ def test_a_hidden_song_leaves_the_music_tab_of_every_other_page(
     assert _ids(client, collection=collection) == []
 
 
-# --- sharing -----------------------------------------------------------------------------------
-
-
 def test_a_song_shared_with_a_guest_hands_over_the_files_that_carry_it(
     client: TestClient, clips: Clips
 ) -> None:
@@ -105,13 +85,11 @@ def test_a_song_shared_with_a_guest_hands_over_the_files_that_carry_it(
     shared = client.put("/api/sharing", json=body)
     assert shared.status_code == 200, shared.text
     assert [one["subject_user_id"] for one in shared.json()["grants"]] == [guest]
-    # The sharing facet counts it, for an admin.
     facet = client.get("/api/songs/facets", params={"facet": "sharing"}).json()
     assert facet["values"] == [{"value": "shared", "count": 1, "label": None}]
     sign_in(client, "guest")
     assert _ids(client) == [song]
     assert _files(client, song) == sorted([clips.first, clips.second])
-    # A file the share does not reach stays out of sight.
     assert client.get(f"/api/assets/{clips.third}").status_code == 404
 
 
@@ -124,9 +102,6 @@ def test_a_deleted_song_takes_its_grants_with_it(client: TestClient, clips: Clip
     assert client.delete(f"/api/songs/{song}").status_code == 204
     left = read(db_path(client), "SELECT id FROM acl_grants WHERE object_type = 'song'")
     assert left == []
-
-
-# --- artists -----------------------------------------------------------------------------------
 
 
 def test_a_song_credits_its_artists_in_order_and_keeps_its_name(
@@ -143,7 +118,6 @@ def test_a_song_credits_its_artists_in_order_and_keeps_its_name(
     assert answer.json()["name"] == "Blue - Marla Quist, Odo Venn"
     client.put(f"/api/songs/{green}/artists", json={"names": ["Odo Venn"]})
     odo = next(one["id"] for one in answer.json()["artists"] if one["name"] == "Odo Venn")
-    # The wall narrows by one artist, sorts by the first credited, and counts along them.
     assert sorted(_ids(client, artists=odo)) == sorted([blue, green])
     counted = client.get("/api/songs/facets", params={"facet": "artists"}).json()["values"]
     assert {(one["label"], one["count"]) for one in counted} == {
@@ -151,7 +125,6 @@ def test_a_song_credits_its_artists_in_order_and_keeps_its_name(
         ("Odo Venn", 2),
     }
     assert _ids(client, sort="artist") == [blue, green]
-    # The History line says what changed.
     lines = [line["what"] for line in client.get(f"/api/songs/{blue}/history").json()["items"]]
     assert lines[-1] == "You edited the artists of Blue - Marla Quist, Odo Venn", lines
 
@@ -165,23 +138,17 @@ def test_an_artist_renamed_reaches_every_song_and_an_uncredited_artist_goes(
     client.put(f"/api/songs/{blue}/artists", json={"names": ["Odo Ven"]})
     client.put(f"/api/songs/{green}/artists", json={"names": ["Odo Venn", "Ilsa Moor"]})
     typo = client.get(f"/api/songs/{blue}").json()["artists"][0]["id"]
-    # Renamed to a name another artist has: the two are one artist, credited once on each song.
     assert client.put(f"/api/artists/{typo}", json={"name": "Odo Venn"}).status_code == 204
     names = {one["name"] for one in client.get(f"/api/songs/{blue}").json()["artists"]}
     assert names == {"Odo Venn"}
-    # The box finds a song by an artist it credits, though the song's name does not say her.
     assert _ids(client, prefix="ilsa", anywhere="true") == [green]
-    # Taken off the only song crediting her, an artist is gone.
     client.put(f"/api/songs/{green}/artists", json={"names": ["Odo Venn"]})
     left = read(db_path(client), "SELECT name FROM artists ORDER BY name")
     assert left == [{"name": "Odo Venn"}]
-    # An artist this viewer may be shown no song of answers what one that never was answers.
     assert client.put(f"/api/artists/{typo}", json={"name": "Anything"}).status_code == 404
 
 
 def test_an_artists_name_longer_than_a_songs_is_refused(client: TestClient, clips: Clips) -> None:
-    """An artist's name is held to the length a song's name is, and a refused list leaves the
-    song's artists as they were."""
     sign_in(client)
     song = named_by_acoustid(client, clips.first, "Blue")
     client.put(f"/api/songs/{song}/artists", json={"names": ["Odo Venn"]})
@@ -201,9 +168,6 @@ def test_only_an_admin_credits_an_artist(client: TestClient, clips: Clips) -> No
     assert client.put(f"/api/songs/{song}/artists", json={"names": ["X"]}).status_code == 403
 
 
-# --- the Music tab on every page, and a song's own tabs ---------------------------------------
-
-
 def test_a_songs_page_counts_every_tab_but_photo_sets(client: TestClient, clips: Clips) -> None:
     sign_in(client)
     song = named_by_acoustid(client, clips.first, "Blue")
@@ -212,10 +176,8 @@ def test_a_songs_page_counts_every_tab_but_photo_sets(client: TestClient, clips:
     counts = client.get(f"/api/related/song/{song}").json()
     assert counts["files"] == 1 and counts["collections"] == 1 and counts["loops"] == 0
     assert counts["photo_sets"] is None and counts["songs"] is None
-    # The Collections wall narrowed to the song is the tab's own list.
     listed = client.get("/api/collections", params={"song": song}).json()["items"]
     assert [one["id"] for one in listed] == [collection]
-    # And the collection's card counts the song it holds.
     card = client.get("/api/collections").json()["items"][0]["counts"]
     assert card["songs"] == 1
 
@@ -223,8 +185,6 @@ def test_a_songs_page_counts_every_tab_but_photo_sets(client: TestClient, clips:
 def test_a_song_picked_on_a_music_tab_narrows_the_files_tab_of_every_page(
     client: TestClient, clips: Clips
 ) -> None:
-    """A Collection's Files tab takes `songs` as it takes people and tags; a person's, a tag's and
-    a Site's Files tab is the files wall, whose own grammar takes `songs` already."""
     sign_in(client)
     blue = named_by_acoustid(client, clips.first, "Blue")
     collection = client.post("/api/collections", json={"name": "Evening"}).json()["id"]

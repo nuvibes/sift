@@ -1,5 +1,3 @@
-/* The strip of files sharing a song under the pointer: its arrows, there only while there is more
- * that way, and the clip of a video pointed at. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SameMusic from './SameMusic.svelte';
@@ -25,7 +23,6 @@ function file(id: string, media_type: SameMusicFile['media_type'] = 'video'): Sa
 	};
 }
 
-/* Four tiles of 200 in a strip 300 wide: the end is at 500, three moves away. */
 const TILE = 200;
 const WIDE = 800;
 const BOX = 300;
@@ -39,7 +36,6 @@ beforeEach(() => {
 	vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(WIDE);
 	vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(BOX);
 	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(TILE);
-	/* A clip answered "not ok" keeps this out of the blob machinery. */
 	vi.stubGlobal('fetch', async (address: RequestInfo | URL) => {
 		asked.push(String(address));
 		return { ok: false } as Response;
@@ -81,7 +77,6 @@ function strip(): HTMLElement {
 }
 
 function pointer(on: Element | null, type: string) {
-	// Entering and leaving do not bubble in a browser; a press does.
 	on?.dispatchEvent(
 		new PointerEvent(type, { bubbles: type === 'pointerdown' || type === 'pointerup' })
 	);

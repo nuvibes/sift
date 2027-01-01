@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The receiving side of a swap: one file from another install, through the one import path."""
 
 from __future__ import annotations
 
@@ -57,32 +56,20 @@ from sift.slices.swap import leftovers, models, store, transfer
 log = get_logger(__name__)
 
 
-# --- what landing is handed -------------------------------------------------------------------
-
-
 @dataclass(frozen=True, slots=True)
 class LandingSession:
-    """What landing needs to know about the session a file arrived in, and nothing more."""
-
-    #: The session's id; its last eight characters are the short id History shows.
     id: str
-    #: The other install's device id, never an address.
     peer_device: str
     dest_folder_id: str
-    #: The keys the guest asked for; any other file is refused before anything reads it.
     wanted: frozenset[str]
 
     @property
     def short_id(self) -> str:
-        """The last eight characters of the id: what History and the log call a session."""
         return self.id[-8:]
 
 
 @dataclass(frozen=True, slots=True)
 class OfferedFace:
-    """One facial fingerprint sent for a person, with its face picture when the models differ."""
-
-    #: Keyed by the picture's digest, so the same face offered twice is held once.
     digest: str
     quality: float
     vector: bytes
@@ -91,8 +78,6 @@ class OfferedFace:
 
 @dataclass(frozen=True, slots=True)
 class OfferedFaces:
-    """A person's face descriptions and the recognition model that made them."""
-
     recognizer: str
     dimension: int
     faces: tuple[OfferedFace, ...]
@@ -101,8 +86,6 @@ class OfferedFaces:
 
 @dataclass(frozen=True, slots=True)
 class ArrivingPerson:
-    """One offered person on the file, with the guest's Take or Skip and their match here."""
-
     name: str
     aliases: tuple[str, ...] = ()
     taken: bool = True
@@ -112,8 +95,6 @@ class ArrivingPerson:
 
 @dataclass(frozen=True, slots=True)
 class ArrivingSong:
-    """The song a file was offered with: its name, its artists and its AcoustID recording."""
-
     name: str
     artists: tuple[str, ...] = ()
     recording: str | None = None
@@ -121,32 +102,21 @@ class ArrivingSong:
 
 @dataclass(frozen=True, slots=True)
 class Received:
-    """One file whose every piece has arrived and been checked, waiting in the workspace."""
-
     key: str
-    #: Sift's own workspace copy; the session removes it, never landing.
     staged: Path
     digest: str
     title: str
-    #: By name, never an address.
     site: str | None = None
     username: str | None = None
     people: tuple[ArrivingPerson, ...] = ()
-    #: The leaf of the sender's own name; None means "Swapped file".
     name: str | None = None
     song: ArrivingSong | None = None
-    #: `digest` was read from these staged bytes by the session that wrote them, after the last
-    #: chunk: the landing does not read them again for it.
     checked: bool = False
-    #: The sender's identity for its own copy. The strip changes the bytes, so what lands has
-    #: another; kept beside the landing so the next offer of that copy is known (`diff`).
     identity: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Landed:
-    """What landing one file did."""
-
     asset_id: str
     location_id: str
     was_duplicate: bool
@@ -154,17 +124,12 @@ class Landed:
     people: tuple[str, ...] = ()
     created: tuple[str, ...] = ()
     faces_held: int = 0
-    #: Each taken person as filed: the name they were offered by, who they are here, and whether
-    #: this landing made them; for the receipt.
     named: tuple[tuple[str, str, bool], ...] = ()
-    #: The Site the file was filed under here, and its faces held, by person.
     site_id: str | None = None
     faces_by_person: tuple[tuple[str, int], ...] = ()
 
 
 class Refused(Exception):
-    """This file does not land; the session counts it as failed and goes on."""
-
     def __init__(self, reason: str) -> None:
         super().__init__(f"refused: {reason}")
         self.reason = reason
@@ -172,11 +137,7 @@ class Refused(Exception):
 
 UNWANTED: Final = "unwanted"
 DIGEST: Final = "digest"
-#: Unstrippable, so not let in carrying what the strip would have removed.
 STRIP: Final = "strip"
-
-
-# --- from the offer, as the session holds it ----------------------------------------------------
 
 
 def received_from_offer(
@@ -189,7 +150,6 @@ def received_from_offer(
     digest: str,
     checked: bool = False,
 ) -> Received:
-    """The session's view of one received file, read through the offer's own wire shapes."""
     entry = models.OfferedFile.model_validate(file)
     arriving: list[ArrivingPerson] = []
     for index in entry.people:
@@ -229,7 +189,6 @@ def received_from_offer(
 
 
 def _faces_of(offered: models.OfferedFaces | None) -> OfferedFaces | None:
-    """The descriptions decoded, each one that does not decode left out alone."""
     if offered is None:
         return None
     faces: list[OfferedFace] = []
@@ -255,12 +214,10 @@ def _faces_of(offered: models.OfferedFaces | None) -> OfferedFaces | None:
     )
 
 
-#: A face picture is a JPEG square, refused before a decoder sees anything else.
 _JPEG = b"\xff\xd8\xff"
 
 
 def _picture_of(text: str | None) -> bytes | None:
-    """A face picture from the offer, or None when it does not decode as a JPEG."""
     if not text:
         return None
     try:
@@ -270,12 +227,7 @@ def _picture_of(text: str | None) -> bytes | None:
     return picture if picture.startswith(_JPEG) else None
 
 
-# --- the two doors this slice may not open itself ---------------------------------------------
-
-
 class ImportFile(Protocol):
-    """The one import pipeline, capture's `import_file`, handed in at boot."""
-
     async def __call__(
         self,
         *,
@@ -287,14 +239,10 @@ class ImportFile(Protocol):
     ) -> ImportOutcome: ...
 
 
-#: A landed file is read ahead of any pass's backlog, a press's included: the next swap recognises
-#: it only once it has its fingerprint, and the person who took it is waiting to see it.
 LANDED_PRIORITY: Final = WAITED_ON_PRIORITY - 1
 
 
 class ImportOutcome(Protocol):
-    """What the import pipeline reports. Read structurally."""
-
     @property
     def asset_id(self) -> str: ...
     @property
@@ -304,11 +252,7 @@ class ImportOutcome(Protocol):
 
 
 class FaceHolding(Protocol):
-    """The face feature's pack import, the one door into those rows, bound at boot."""
-
-    async def recognizer(self) -> str | None:
-        """The recognition model this install uses, or None when faces are off or not set up."""
-        ...
+    async def recognizer(self) -> str | None: ...
 
     async def hold(
         self,
@@ -320,16 +264,10 @@ class FaceHolding(Protocol):
         faces: Sequence[OfferedFace],
         suggest_only: bool = False,
         confirmed: int | None = None,
-    ) -> int:
-        """Take in one person's descriptions as pack `pack`, idempotently; returns how many."""
-        ...
-
-
-# --- landing one file -------------------------------------------------------------------------
+    ) -> int: ...
 
 
 async def _refuse_unless_as_offered(session: LandingSession, received: Received) -> None:
-    """What the guest did not ask for is never read; bytes that are not the offered file go back."""
     if received.key not in session.wanted:
         log.warning("swap.file_refused", swap=session.short_id, reason=UNWANTED)
         raise Refused(UNWANTED)
@@ -353,7 +291,6 @@ async def land(
     faces: FaceHolding | None,
     settings: Settings,
 ) -> Landed:
-    """Land one received file; raises `Refused`, `IngressRejected` or `NoDestination` if not."""
     await _refuse_unless_as_offered(session, received)
     taken = [person for person in received.people if person.taken]
     scratch = await asyncio.to_thread(
@@ -371,14 +308,11 @@ async def land(
         except StripError as error:
             log.warning("swap.file_refused", swap=session.short_id, reason=STRIP)
             raise Refused(STRIP) from error
-        # Only once there is a file, so a refusal leaves no empty folder behind.
         folder = await _folder_for(
             ctx.library, session.dest_folder_id, folder_name(received, taken, session=session)
         )
-        # The swap's own folder, recorded by id (`record_folder`).
         top = await _folder_for(ctx.library, session.dest_folder_id, swap_folder(session))
         await record_folder(database, session, top.id)
-        # Before the copy: what is about to land, finished with the file's lines (`_file_it`).
         await leftovers.intend(database, session.id, received.key, folder.id, stripped)
         outcome = await import_file(
             path=stripped,
@@ -391,7 +325,6 @@ async def land(
         await asyncio.to_thread(scratch.cleanup)
 
     filed, site_id = await _file_it(session, received, taken, outcome.asset_id, database)
-    # The People and Username are indexed text written after the import, so the index is told again.
     await reindexer.touched(outcome.asset_id)
     by_person = await _hold_faces(session, filed, faces)
     held = sum(by_person.values())
@@ -423,11 +356,8 @@ async def land(
 
 @dataclass(frozen=True, slots=True)
 class _Filed:
-    """One taken person as they now stand in this library, and what they were offered with."""
-
     offered: ArrivingPerson
     person_id: str
-    #: The name their faces are held under here, so the face feature finds this person.
     name: str
     created: bool
 
@@ -439,8 +369,6 @@ async def _file_it(
     asset_id: str,
     database: Database,
 ) -> tuple[list[_Filed], str | None]:
-    """The People, Site, Username, arrival and count in one transaction, each marked as by swap.
-    The people filed, and the Site the file went under."""
     made = by_sift(VIA_SWAP)
     filed: list[_Filed] = []
     site_id: str | None = None
@@ -455,7 +383,6 @@ async def _file_it(
             name = await store.person_name_on(connection, person_id) or person.name
             filed.append(_Filed(person, person_id, name, is_new))
             if is_new:
-                # Their first file is their picture, or a new person is a wall of initials.
                 await give_person_a_cover_on(connection, person_id=person_id, asset_id=asset_id)
 
         site = (received.site or "").strip()
@@ -482,7 +409,6 @@ async def _file_it(
             actor=Actor.sift(VIA_SWAP),
             verb="added",
             subject=Subject(kind="asset", id=asset_id),
-            # The device and the session, and nothing else the other side said.
             payload=json.dumps({"device": session.peer_device, "session": session.short_id}),
         )
         await store.count_landed_on(connection, session.id)
@@ -492,9 +418,6 @@ async def _file_it(
 
 SONG_SOURCE: Final = VIA_SWAP
 
-#: The identity the file was offered under by the device that sent it, against what it landed
-#: as; that device's latest landing wins. Another device's word about the same identity is its
-#: own row, never this one.
 _LANDED_AS: Final = (
     "INSERT INTO swap_landed_as (device, identity, asset_id, landed_at) VALUES (?, ?, ?, ?)"
     " ON CONFLICT (device, identity) DO UPDATE SET asset_id = excluded.asset_id,"
@@ -505,7 +428,6 @@ _LANDED_AS: Final = (
 async def _put_song_on(
     connection: Connection, session: LandingSession, asset_id: str, song: ArrivingSong | None
 ) -> str | None:
-    """Put the song the file came with on it (`songs.name_song_on`), only where it has none."""
     if song is None:
         return None
     song_id = await songs.name_song_on(
@@ -534,7 +456,6 @@ async def _put_song_on(
 
 
 async def _person_for(connection: Connection, person: ArrivingPerson) -> tuple[str | None, bool]:
-    """Who this offered person is here, and whether this call made them."""
     if (
         person.local_id is not None
         and await store.person_name_on(connection, person.local_id) is not None
@@ -556,8 +477,6 @@ async def _person_for(connection: Connection, person: ArrivingPerson) -> tuple[s
 
 
 async def _file_people(database: Database, arriving: Sequence[ArrivingPerson]) -> list[_Filed]:
-    """Who each offered person is here, made where nobody is, each once: a paced page a write,
-    so an offer of thousands never holds the writer for all of them."""
     filed: list[_Filed] = []
     taken: set[str] = set()
     pacer = PagePacer(FINGERPRINTS_FIRST, most=FINGERPRINTS_MOST)
@@ -583,8 +502,6 @@ async def _file_people(database: Database, arriving: Sequence[ArrivingPerson]) -
 async def _hold_faces(
     session: LandingSession, filed: Sequence[_Filed], faces: FaceHolding | None
 ) -> dict[str, int]:
-    """Hold each taken person's fingerprints through the pack import; never fails the landing.
-    How many were held, by person."""
     offered_faces = [
         (one, one.offered.faces)
         for one in filed
@@ -619,19 +536,14 @@ async def _hold_faces(
                 confirmed=offered.confirmed,
             )
         except Exception as error:
-            # See the docstring: the file is in, and this never takes it back out.
             log.warning("swap.faces_not_held", swap=session.short_id, reason=type(error).__name__)
     return added
 
 
 def _usable_here(offered: OfferedFaces, here: str) -> tuple[OfferedFace, ...]:
-    """The faces this install can use: all when the models agree, else only those with a picture."""
     if offered.recognizer == here:
         return offered.faces
     return tuple(face for face in offered.faces if face.picture is not None)
-
-
-# --- the people offered for their facial fingerprints alone -----------------------------------
 
 
 async def land_fingerprints(
@@ -643,7 +555,6 @@ async def land_fingerprints(
     database: Database,
     faces: FaceHolding | None,
 ) -> int:
-    """Land the people offered for their fingerprints alone; returns how many were taken in."""
     if faces is None:
         return 0
     on_a_file = {index for one in offer.files for index in one.people}
@@ -684,14 +595,9 @@ async def land_fingerprints(
     return held
 
 
-# --- where it goes, and what it is called -----------------------------------------------------
-
-
-#: The same set capture's own cleaner keeps, so what is chosen here is what lands.
 _NOT_KEPT = re.compile(r"[^A-Za-z0-9 ()._\-]")
 _LONGEST_FOLDER = 100
 
-#: People the first write of an offer's fingerprints weighs; later writes are sized by `PagePacer`.
 FINGERPRINTS_FIRST = 50
 FINGERPRINTS_MOST = 2_000
 _LONGEST_STEM = 120
@@ -702,7 +608,6 @@ _FALLBACK_STEM: Final = "Swapped file"
 
 
 def _segment(text: str, *, longest: int, comma_as_dash: bool = True) -> str:
-    """A name from the other side as one safe path segment, or "" when nothing is left."""
     folded = "".join(
         character
         for character in unicodedata.normalize(
@@ -719,14 +624,12 @@ def _segment(text: str, *, longest: int, comma_as_dash: bool = True) -> str:
 
 
 def swap_folder(session: LandingSession) -> str:
-    """The one folder everything this swap brings goes under: `Swap-<short id>`."""
     return f"{SWAP_FOLDER}-{session.short_id}"
 
 
 def folder_name(
     received: Received, taken: Sequence[ArrivingPerson], *, session: LandingSession
 ) -> str:
-    """Where under the destination: the swap's folder, then the first taken person's or Site's."""
     parent = swap_folder(session)
     for kind, candidate in (
         *((PEOPLE_FOLDER, person.name) for person in taken[:1]),
@@ -739,26 +642,21 @@ def folder_name(
 
 
 def file_stem(received: Received) -> str:
-    """The file's name without its extension: the sender's own name for it, else "Swapped file"."""
-    # `_segment` already applied the kernel's name rule; the leaf only.
     leaf = PurePosixPath((received.name or "").replace("\\", "/")).name
     stem = PurePosixPath(leaf).stem
     return _segment(stem, longest=_LONGEST_STEM, comma_as_dash=False) or _FALLBACK_STEM
 
 
 def file_suffix(received: Received) -> str | None:
-    """The sender's extension as written, or None: kept only where the bytes are that kind."""
     suffix = PurePosixPath((received.name or "").replace("\\", "/")).suffix
     return suffix if re.fullmatch(r"\.[A-Za-z0-9]{1,8}", suffix) else None
 
 
-#: Written once by the first file landed; every later one finds it by a read.
 _FOLDER_KNOWN: Final = "SELECT folder_id FROM swap_sessions WHERE id = ?"
 _RECORD_FOLDER: Final = "UPDATE swap_sessions SET folder_id = ? WHERE id = ? AND folder_id IS NULL"
 
 
 async def record_folder(database: Database, session: LandingSession, folder_id: str) -> None:
-    """Keep the id of the folder this swap made on the session's row, for the folder pass."""
     known = await database.fetch_one(_FOLDER_KNOWN, (session.id,))
     if known is not None and known["folder_id"] is not None:
         return
@@ -767,7 +665,6 @@ async def record_folder(database: Database, session: LandingSession, folder_id: 
 
 
 async def _folder_for(library: LibraryStore, dest_folder_id: str, name: str) -> FolderRow:
-    """The named folder inside the destination, made if it is not there."""
     destination = await library.get_folder(dest_folder_id)
     if destination is None:
         raise NoDestination("Sift couldn't find that folder. Choose another folder.")
@@ -775,13 +672,10 @@ async def _folder_for(library: LibraryStore, dest_folder_id: str, name: str) -> 
     return await library.upsert_folder(destination.root_id, rel_path)
 
 
-# --- the whole digest ---------------------------------------------------------------------------
-
 _DIGEST_CHUNK = 4 * 1024 * 1024
 
 
 def whole_digest(path: Path) -> str:
-    """The BLAKE3 of the whole file, hex. Blocking."""
     hasher = blake3()
     with open_whole(path, "rb") as handle:
         while chunk := handle.read(_DIGEST_CHUNK):
@@ -789,35 +683,28 @@ def whole_digest(path: Path) -> str:
     return hasher.hexdigest()
 
 
-# The strip, again: the sender's own `transfer.strip`, run a second time on this side.
-
-
 class StripError(Exception):
-    """A file could not be stripped. It does not land."""
+    pass
 
 
 def _extension(media_type: MediaType) -> str:
-    """The extension a stripped file is written with: its own name's where it has one."""
     own = f".{media_type.name}"
     return own if own in media_type.extensions else sorted(media_type.extensions)[0]
 
 
 def _what_it_is(path: Path) -> MediaType | None:
-    """What the bytes are, read the way the gate reads them. Blocking."""
     head, tail, _ = read_ends(path)
     outcome = classify(head, tail)
     return outcome if isinstance(outcome, MediaType) else None
 
 
 def _named(source: Path, target: Path) -> Path:
-    """Give the stripped copy its landing name in the strip's own scratch directory. Blocking."""
     # nosemgrep: sift-no-file-removal-outside-delete-trash
     os.replace(system_path(source), system_path(target))
     return target
 
 
 def _copied(source: Path, target: Path) -> Path:
-    """The staged bytes, copied unchanged under the landing name, a block at a time. Blocking."""
     shutil.copyfile(system_path(source), system_path(target))
     return target
 
@@ -825,7 +712,6 @@ def _copied(source: Path, target: Path) -> Path:
 async def strip(
     source: Path, into: Path, *, stem: str, settings: Settings, suffix: str | None = None
 ) -> Path:
-    """Strip `source` again into `into/<stem>.<ext>`; a refused type passes on to the gate."""
     media_type = await asyncio.to_thread(_what_it_is, source)
     if media_type is None:
         return await asyncio.to_thread(_copied, source, into / f"{stem}.bin")

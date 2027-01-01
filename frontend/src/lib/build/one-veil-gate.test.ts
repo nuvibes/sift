@@ -1,9 +1,3 @@
-/** What the one-veil gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_one_veil.js` holds the dimmed sheet, the drop offer and the withheld face to the
- * one component that draws each.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { handDrawnVeilsIn } from '../../../scripts/lib/one-veil.js';

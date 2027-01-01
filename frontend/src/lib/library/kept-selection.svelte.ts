@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Everything a wall matches, as one selection the server keeps: the page holds its id, how many
- * files are in it and which were unticked, and follows the task each action over it is. */
 
 import { api, ApiError, type ApiPath } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -12,25 +10,18 @@ import { accountTurn } from '$lib/shell/account-scoped';
 import { session } from '$lib/shell/session.svelte';
 import { toasts, type ToastTone } from '$lib/shell/toasts.svelte';
 
-/** The most files that can be unticked: the server's `MOST_UNTICKED`. */
 export const MOST_UNTICKED = 10_000;
 
-/** The longest name of a wall the server takes. */
 const WALL_LENGTH = 200;
 
-/** This page's own mark: the server keeps one selection a wall, and another tab on the same wall is
- * another wall, or selecting there would let go what is selected here. */
 const THIS_PAGE = [...crypto.getRandomValues(new Uint8Array(6))]
 	.map((one) => one.toString(16).padStart(2, '0'))
 	.join('');
 
-/** How often a selection still being listed is asked whether it is ready. */
 const LISTED_EVERY_MS = 500;
 
-/** How often the task over a selection is asked how far it has got. */
 export const FOLLOWED_EVERY_MS = 1500;
 
-/** The questions in a row that may go unanswered before a task is lost track of. */
 const MOST_MISSED = 5;
 
 type KeptAnswer = components['schemas']['SelectionView'];
@@ -38,7 +29,6 @@ type TaskOverAll = components['schemas']['SelectionTask'];
 
 const ENDED: readonly string[] = ['done', 'failed', 'canceled'];
 
-/** Every id the server gives is one of these, in the order they were given out. */
 const SERVER_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 const wait = (ms: number) => new Promise((resume) => setTimeout(resume, ms));
@@ -53,12 +43,10 @@ export class KeptSelection {
 	readonly id: string;
 	files = $state(0);
 	state = $state<KeptAnswer['state']>('listing');
-	/** How many of its files were in Hidden as it was made; null where Hidden was locked. */
 	readonly hidden: number | null;
 
 	#following = 0;
 	#letGo = false;
-	/* An Undo on screen acts on it again: until one does, only the day's own clearing deletes it. */
 	#undoable = false;
 
 	private constructor(answer: KeptAnswer) {
@@ -67,7 +55,6 @@ export class KeptSelection {
 		this.#take(answer);
 	}
 
-	/** Have the server keep every file this wall's question matches. */
 	static async make(
 		query: Record<string, string | readonly string[]>,
 		wall: string
@@ -84,12 +71,10 @@ export class KeptSelection {
 		this.state = answer.state;
 	}
 
-	/** Whether a file can be in it: one imported since it was made is not. */
 	mayHold(id: string): boolean {
 		return !(SERVER_ID.test(id) && SERVER_ID.test(this.id)) || id < this.id;
 	}
 
-	/** Resolves once its files are listed; false where they could not be, or nobody waits now. */
 	async listed(): Promise<boolean> {
 		const turn = accountTurn();
 		let missed = 0;
@@ -107,8 +92,6 @@ export class KeptSelection {
 		return this.state === 'ready';
 	}
 
-	/** Whether the server still has it: a newer one of this wall in this tab takes its place once no
-	 * task is at it, and it keeps only the newest few. */
 	async stillKept(): Promise<boolean> {
 		try {
 			await api.get<KeptAnswer>(addressOf(this.id));
@@ -118,8 +101,6 @@ export class KeptSelection {
 		}
 	}
 
-	/** Nobody has it selected any more. A task at it is still followed through it, so it is deleted
-	 * once that ends. */
 	letGo(): void {
 		if (this.#letGo) return;
 		this.#letGo = true;
@@ -128,12 +109,9 @@ export class KeptSelection {
 
 	#deleteWhenDone(): void {
 		if (!this.#letGo || this.#following > 0 || this.#undoable) return;
-		// One already gone, or not reached, goes with the day's own clearing.
 		void api.del(addressOf(this.id)).catch(() => undefined);
 	}
 
-	/** Send an action, and follow the task it is handed to. The server deletes the files of a selection
-	 * let go that no task has, so it is not told while the action is on its way. */
 	async act(
 		send: () => Promise<{ job_id?: string | null }>,
 		files: number,
@@ -149,15 +127,12 @@ export class KeptSelection {
 		}
 	}
 
-	/* Follow the task an action was handed to, from the app rather than a screen: one toast until
-	 * it ends, then every wall reads again. */
 	async #follow(jobId: string, files: number, { wording, undo }: Told = {}): Promise<void> {
 		this.#following += 1;
 		const turn = accountTurn();
 		const toast = toasts.show(SENT, {
 			progress: { value: 0, max: files },
 			action: { label: 'Dismiss', run: () => {} },
-			// Stopping a task is an admin's.
 			...(session.isAdmin ? { close: { label: 'Cancel', run: () => void cancel(jobId) } } : {})
 		});
 		const ended = await this.#ended(jobId, turn, (task) =>
@@ -187,7 +162,6 @@ export class KeptSelection {
 		else if (tone === 'error') toasts.show(words, { tone });
 	}
 
-	/** The task once it has ended, or null where it can no longer be asked about. */
 	async #ended(
 		jobId: string,
 		turn: number,
@@ -198,7 +172,6 @@ export class KeptSelection {
 			await wait(FOLLOWED_EVERY_MS);
 			if (turn !== accountTurn()) return null;
 			try {
-				/* By its own id: another action may have the selection the moment this one ends. */
 				const { task } = await api.get<KeptAnswer>(addressOf(this.id), {
 					query: { task: jobId }
 				});
@@ -214,22 +187,17 @@ export class KeptSelection {
 	}
 }
 
-/** How the one who pressed is told of their task. */
 export interface Told {
-	/** What its note says once it has ended, where the row every admin reads says less. */
 	wording?: (note: string) => string;
-	/** What takes it back, for an act that History does not. */
 	undo?: () => void;
 }
 
 const SENT = 'Working on the files you selected';
 
 async function cancel(jobId: string): Promise<void> {
-	// A task that ended meanwhile has nothing to stop, which is what was asked.
 	await api.post(`/jobs/${jobId}/cancel`).catch(() => undefined);
 }
 
-/** What a task that has not ended says after its name: how far it is, and that it is paused. */
 function howFar({ state, note }: TaskOverAll): string {
 	if (state !== 'paused') return note ?? '';
 	return note ? `Paused. ${note}` : 'Paused';
@@ -252,11 +220,9 @@ function outcome(task: TaskOverAll | null): { words: string; tone: ToastTone } {
 	return { words: task.note || task.title, tone: 'success' };
 }
 
-/** A kept selection as a verb is handed it: which one, what was unticked, and how many are left. */
 export class Everything {
 	readonly kept: KeptSelection;
 	readonly asked: Extract<FilesAsked, { selection: unknown }>['selection'];
-	/** How many files an action over it is for. */
 	readonly count: number;
 
 	constructor(kept: KeptSelection, unticked: ReadonlySet<string>) {
@@ -265,7 +231,6 @@ export class Everything {
 		this.count = kept.files - unticked.size;
 	}
 
-	/** How many of them Hidden holds: every one, none, or some; unknown while it is locked. */
 	get inHidden(): 'all' | 'none' | 'some' | 'unknown' {
 		const { hidden, files } = this.kept;
 		if (hidden === null) return 'unknown';

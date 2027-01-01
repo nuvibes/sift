@@ -1,13 +1,3 @@
-/* The phone's motion: what comes and goes at a phone's width, and how.
- *
- * A sheet from the foot rises out of that edge and sinks back into it, one pace quicker; a
- * Settings section pushed over More comes in from the trailing edge and goes back out to it; the
- * viewer grows out of the tile it was opened from and shrinks back into it; a step through the run
- * arrives from the side it was sent to. Under reduced motion every one of them is a fade in place.
- * The scripted halves are driven here; the stylesheet halves are read, since a test document has
- * no stylesheet to run them in.
- */
-
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +72,6 @@ describe('the viewer and the tile it was opened from', () => {
 		const opening = fromPlace(placed({}), { from: () => tile })({ direction: 'in' });
 
 		expect(opening.duration, 'The one movement at the slow pace.').toBe(320);
-		// The tile's centre is (50, 50); the viewer's is (200, 400).
 		expect(opening.css(0, 1)).toBe('opacity: 0; transform: translate(-150px, -350px) scale(0.25)');
 		expect(opening.css(1, 0)).toBe('opacity: 1; transform: translate(0px, 0px) scale(1)');
 	});

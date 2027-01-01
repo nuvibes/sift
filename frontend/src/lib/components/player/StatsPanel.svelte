@@ -6,11 +6,6 @@
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	/*
-	 * The facts, in the corner of the picture, for the player and a Theater cell alike: inside the
-	 * picture because fullscreen paints nothing portalled. What the FILE is, then what is happening
-	 * to it. A cell adds its own two lines last.
-	 */
 	import {
 		bitrate,
 		bufferedAhead,
@@ -33,18 +28,12 @@
 		plan?: PlaybackPlan | null;
 		position: number;
 		duration: number;
-		/**
-		 * Read off the element, which changes without telling Svelte; re-read on each position
-		 * tick.
-		 */
 		media?: HTMLVideoElement | null;
 		playingWide?: number;
 		playingTall?: number;
 		source?: string | null;
 		state?: string | null;
-		/** "Photo" or "GIF"; absent in the player. */
 		kind?: string | null;
-		/** Leave out the playback lines, rather than rows of "Unknown" over a picture. */
 		still?: boolean;
 		label?: string;
 	}
@@ -58,17 +47,14 @@
 		playingWide = 0,
 		playingTall = 0,
 		source = null,
-		/* Renamed on the way in: a variable called `state` shadows the `$state` rune. */
 		state: cellState = null,
 		kind = null,
 		still = false,
 		label = ACTS.stats
 	}: Props = $props();
 
-	/* The element's own length first; the server's until the metadata lands. */
 	const seconds = $derived(duration > 0 ? duration : (plan?.duration_ms ?? 0) / 1000);
 
-	/* Every line as data, so the list can be counted and copied. */
 	const rows = $derived([
 		{ name: 'Aspect ratio', value: ratio(file) },
 		{ name: 'Bit depth', value: depth(file) },
@@ -81,7 +67,6 @@
 		{ name: 'Dimensions', value: dimensions(file?.width, file?.height) },
 		...(still ? [] : [{ name: 'Frame rate', value: rate(file) }]),
 		...(kind ? [{ name: 'Kind', value: kind }] : []),
-		/* A length rounds, as the record's does; the clock below is a playhead and floors. */
 		...(still ? [] : [{ name: 'Length', value: length(seconds * 1000) ?? 'Unknown' }]),
 		...(still ? [] : [{ name: 'Playback', value: playingAs(plan?.route, plan?.copy_kind) }]),
 		...(still
@@ -102,10 +87,6 @@
 		...(cellState !== null ? [{ name: 'State', value: cellState }] : [])
 	]);
 
-	/*
-	 * The whole panel as text, off `rows`, through `copyText` (no `navigator.clipboard` over plain
-	 * http). The tooltip says "Copied" and then goes back to the control's name.
-	 */
 	let copied = $state(false);
 	let copiedFor: ReturnType<typeof setTimeout> | null = null;
 	const COPIED_MS = 1600;
@@ -113,7 +94,6 @@
 	async function copyReadings(): Promise<void> {
 		const landed = await copyText(rows.map((row) => `${row.name}: ${row.value}`).join('\n'));
 		if (!landed) {
-			// Nothing is on the clipboard, so "Copied" would be a lie.
 			toasts.show("Sift couldn't copy the stats", { tone: 'error' });
 			return;
 		}
@@ -128,14 +108,9 @@
 </script>
 
 <aside class="stats" aria-label={label}>
-	<!-- `Readout`'s rows, alphabetical: the panel is a reference somebody scans for one line. -->
 	<Scroller>
 		<Readout facts={rows} />
 	</Scroller>
-	<!--
-	At the foot, at the START of its line: a named exception to actions on the right, because the
-	column is read down a left-hand edge of names.
-	-->
 	<div class="foot">
 		<Tooltip label={copied ? 'Copied' : 'Copy'} staysOnPress>
 			<Button
@@ -149,10 +124,6 @@
 </aside>
 
 <style>
-	/*
-	 * Tabular figures, so the ticking position does not jitter. Capped to the picture both ways,
-	 * the readings wrapping and scrolling inside (`check_capped_scroller.js`).
-	 */
 	.stats {
 		position: absolute;
 		inset: var(--space-3) auto auto var(--space-3);

@@ -1,24 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The watermark pane's own words, and its search entries built from the same objects, so a row
- * on the pane and the result a search finds cannot say two different things. */
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/estimating';
 import type { WatermarkStatus } from '$lib/library/watermarks.svelte';
 
-/** The feature itself: the switch, where it stands, and when it runs. */
 const READ_WATERMARKS = {
 	name: 'Recognize watermarks',
 	help: 'Use watermark recognition to find out which Site a file came from.'
 };
 
-/** Deleting what the scan found, so the next scan checks every file again. */
 export const WATERMARK_RESULTS = {
 	name: 'Watermark results',
 	help: 'Delete the watermark results, so the next scan checks every file again.'
 };
 
-/** The words the pane writes itself: the status line, the page one level in, and the download. */
 export const COPY = {
 	lede: 'Use watermark recognition to find out which Site a file came from.',
 	status: {
@@ -46,7 +41,6 @@ export const COPY = {
 		downloading: 'Downloading\u2026',
 		bar: 'Downloading the models',
 		again: 'Download the models again',
-		/** The press beside that row: the row already names what it downloads. */
 		againPress: 'Download',
 		againHelp: 'Only do this if a file is damaged.',
 		couldNotStart:
@@ -58,8 +52,6 @@ export const COPY = {
 	}
 } as const;
 
-/** Where reading stands, in one line under its switch, shared with the Recognition switches on
- * Importing. */
 export function watermarksStatusLine(
 	status: WatermarkStatus | null,
 	enabled: boolean,
@@ -72,7 +64,6 @@ export function watermarksStatusLine(
 	return [
 		COPY.status.ready(device),
 		COPY.status.counts(status.read_files, status.marks_found),
-		/* No figure yet while the library's kept counts are built: never "Every file is scanned". */
 		status.counted === false
 			? `${COUNTING_THE_LIBRARY}.`
 			: status.waiting_files > 0
@@ -97,8 +88,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.more.help,
 		keywords: 'watermark device gpu cpu models download again advanced expert'
 	},
-	/* On the page behind More settings, filed under it: the page claims it, so it opens the page
-	   and rings the row. */
 	{
 		name: COPY.models.again,
 		key: 'watermarks.models',
@@ -113,7 +102,6 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'watermarks',
 		keywords: 'reset clear delete forget start over watermark reread'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.models.heading,
 		section: 'watermarks',

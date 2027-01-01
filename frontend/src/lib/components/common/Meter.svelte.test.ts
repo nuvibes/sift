@@ -1,8 +1,3 @@
-/*
- * A meter is a reading with a name, and it says so to a screen reader as a METER, not as progress,
- * which only ever grows. The one check a unit test can make of the primitive: the role, the range
- * and the value reach the element, and the fill is the caller's when they hand one in.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

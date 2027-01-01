@@ -1,9 +1,3 @@
-/*
- * Trim and Create GIF at a phone's width: not offered. Both are the editor's timeline, a strip of
- * frames with two handles dragged to the frame, and a finger over a strip that narrow covers the
- * very frame it is choosing. A picture's Modify and every file's Compress are another question and
- * stay; the phone's width is the one thing that differs between the two halves of each case.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { clipEditsOffered, fileVerbs } from './verbs';
@@ -12,7 +6,6 @@ const NOTHING = () => undefined;
 const A_CLIP = { media_type: 'video', favorite: false, concealed: false };
 const A_PHOTOGRAPH = { media_type: 'image', favorite: false, concealed: false };
 
-/* Every handler present, so a row is left out only by the rule under test. */
 const HANDLERS = new Proxy({}, { get: () => NOTHING }) as Parameters<
 	typeof fileVerbs
 >[0]['handlers'];

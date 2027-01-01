@@ -4,9 +4,6 @@ import { rewrite } from './routes';
 import { removePhotos, seedPhotos } from './seed';
 import { test } from './test';
 
-/* Everything a wall matches, over real files: the server keeps the selection, and its task acts on
- * the files. Only the wall's total is made up, as the offer waits for more than 1,000. */
-
 const FILES = 5;
 
 const bar = (page: Page) => page.getByRole('region', { name: 'Selection' });
@@ -48,14 +45,12 @@ test('a task acts on every file that matches, less the one unticked', async ({ p
 		await bar(page).getByRole('button', { name: 'Add to' }).click();
 		await page.getByRole('menuitem', { name: 'Favorites' }).click();
 		await expect(bar(page)).toBeHidden();
-		// The task takes the next free worker, and the photos' own import may hold them all.
 		await expect(page.locator('.toast .message')).toHaveText(
 			`Updated Favorites for ${FILES - 1} files`,
 			{ timeout: 60_000 }
 		);
 		expect((await held()).filter((one) => one.favorite)).toHaveLength(FILES - 1);
 
-		/* A tag on all of them is ticked, and a press on it takes it off all of them. */
 		const name = `low sun ${Date.now()}`;
 		await everything();
 		await bar(page).getByRole('button', { name: 'Add to' }).click();

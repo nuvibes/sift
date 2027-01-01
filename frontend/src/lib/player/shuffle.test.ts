@@ -1,5 +1,3 @@
-/* The one shuffle, which a Theater cell and the player's Shuffle both read. */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { shuffled } from './shuffle';
@@ -21,8 +19,6 @@ describe('shuffling', () => {
 	});
 
 	it('really moves things, rather than handing the list back in its own order', () => {
-		// Zero every draw: Fisher-Yates then swaps each slot with the first, which rotates the list.
-		// A version that forgot to swap would hand back a-b-c-d unchanged.
 		vi.spyOn(Math, 'random').mockReturnValue(0);
 		expect(shuffled(['a', 'b', 'c', 'd'])).toEqual(['b', 'c', 'd', 'a']);
 	});

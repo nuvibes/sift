@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What each Site does differently: its naming rule, folder and downloader."""
 
 from __future__ import annotations
 
@@ -95,7 +94,6 @@ async def set_site_options(
     _refuse_a_creator_nobody_fills(scope, body.naming)
     if body.dest_folder_id is not None:
         await _check_downloads_can_land_there(library, body.dest_folder_id)
-    # A tool name nothing runs would be stored, shown back and ignored.
     if body.downloader is not None and not is_a_downloader(body.downloader):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "Sift doesn't have a downloader by that name."
@@ -112,7 +110,6 @@ async def set_site_options(
 
 
 async def _folder_words(library: LibraryStore, folder_ids: Iterable[str | None]) -> dict[str, str]:
-    """Each named folder's path in the library, for the setting's History line."""
     words: dict[str, str] = {}
     for folder_id in {one for one in folder_ids if one}:
         folder = await library.get_folder(folder_id)
@@ -122,7 +119,6 @@ async def _folder_words(library: LibraryStore, folder_ids: Iterable[str | None])
 
 
 def _refuse_a_creator_nobody_fills(scope: str, template: str | None) -> None:
-    """Refuse `{creator}` in the rule of a Site that never says who posted."""
     record = catalog.by_key(scope)
     if record is None or "creator" in words_filled(record) or not template:
         return
@@ -137,7 +133,6 @@ def _refuse_a_creator_nobody_fills(scope: str, template: str | None) -> None:
 
 
 async def _check_downloads_can_land_there(library: LibraryStore, folder_id: str) -> None:
-    """That the folder exists and its library was handed over read-write."""
     folder = await library.get_folder(folder_id)
     if folder is None:
         raise HTTPException(
@@ -191,7 +186,6 @@ async def preview_name(
     _refuse_a_creator_nobody_fills(body.scope or OPTIONS_DEFAULT, body.naming)
     record = catalog.by_key(body.scope) if body.scope else None
     facts = _example_facts(record)
-    # A real example from this library where there is one, under the Site's name now.
     if record is not None:
         facts = replace(facts, site=await service.site_name_now(record.key, record.site))
         named = await service.newest_named(record.key, record.site)
@@ -205,14 +199,11 @@ async def preview_name(
 
 
 class _Example(NamedTuple):
-    """One Site's made-up download, as far as its own shape goes."""
-
     name: str
     id: str | None = None
     title: str | None = None
 
 
-#: An invented download per Site, in its own shape; a test holds every Site to an entry.
 _EXAMPLES: dict[str, _Example] = {
     "tiktok": _Example("3f9a1c7e5b2d", "7401234567890123456", "A post caption"),
     "youtube": _Example("A_video_title", "aB3dE5fG7hJ", "A video title"),
@@ -242,7 +233,6 @@ _EXAMPLES: dict[str, _Example] = {
     "imgur": _Example("k7Qp2Zx", "k7Qp2Zx", "A post title"),
 }
 
-#: An address Sift has no Site for, where every word can fill.
 _ANY_ADDRESS = naming.Facts(
     site="Vimeo",
     username="someone",
@@ -254,7 +244,6 @@ _ANY_ADDRESS = naming.Facts(
 
 
 def _example_facts(record: SiteRecord | None) -> naming.Facts:
-    """The made-up download a preview fills, each word only where the Site can fill it."""
     if record is None:
         return _ANY_ADDRESS
     shape = _EXAMPLES.get(record.key, _Example(_ANY_ADDRESS.original))

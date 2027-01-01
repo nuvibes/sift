@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""`?asset=` on the photo-set list: which sets hold this one picture.
-
-The file's own screen draws a chip per set it is in, and this is the one question that answers it
-without walking every set's items. The same leaf the walls narrow by, reached by name.
-"""
 
 from __future__ import annotations
 

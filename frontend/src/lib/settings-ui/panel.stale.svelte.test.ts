@@ -1,16 +1,13 @@
-/* A switch pressed keeps its new state: a re-read asked before the write landed answers the old one. */
 import { describe, expect, it, vi } from 'vitest';
 
 const served = vi.hoisted(() => ({
 	value: false,
 	reads: 0,
-	/* Holds the next read's answer until the test lets it go, as a slow re-read would be. */
 	gate: null as Promise<void> | null
 }));
 
 vi.mock('$lib/settings-ui/settings', () => ({
 	fetchSettings: vi.fn(async () => {
-		/* Another setting moves on every read, so no answer is the same as the one drawn. */
 		served.reads += 1;
 		const answer = [
 			{
@@ -54,7 +51,6 @@ describe('a re-read that left before a write', () => {
 		await stale;
 		expect(panel.value('player.resume')).toBe(true);
 
-		/* A read asked after the write lands takes what the server says. */
 		served.value = false;
 		await panel.load();
 		expect(panel.value('player.resume')).toBe(false);

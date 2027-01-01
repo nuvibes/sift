@@ -1,21 +1,4 @@
-// The rule `check_glyph_reach.js` holds every component to, as functions a test can drive.
-//
-// A glyph inside a button wears the button's own ink, so a destructive button turns red, glyph and
-// word together, and nothing else tints it. A rule that colours `.icon` through a DESCENDANT
-// combinator (`.list :global(.icon)`) colours every glyph under that element, including the glyph
-// of a button somebody later puts in the row: a Remove whose cross comes out amber because the row
-// tinted its folder mark. A button cannot defend its glyph against such a rule, because the two
-// selectors weigh the same and the order stylesheets load in decides.
-//
-// So a rule that sets a glyph's colour names the glyph it means by a CHILD combinator
-// (`.list > li > :global(.icon)`), which cannot reach inside a button, or it is on the list below.
-
-/**
- * Rules that colour a glyph through a descendant combinator and are tolerated until they name
- * their glyph by a child combinator, by `file|selector`. An entry that no longer occurs fails the
- * gate until it is removed, so the list can only shrink. A new reach is never added here.
- *
- * @type {ReadonlyMap<string, string>}
+/** @type {ReadonlyMap<string, string>}
  */
 export const KNOWN_GLYPH_REACHES = new Map([
 	['lib/components/common/KeptPill.svelte|.kept .name .icon', 'the pill holds no button'],
@@ -25,13 +8,9 @@ export const KNOWN_GLYPH_REACHES = new Map([
 	['lib/settings-ui/SettingsTitle.svelte|.settings-title .icon', 'a heading holds no button']
 ]);
 
-/** A declaration that sets the glyph's ink. `background-color` and `border-color` are not it. */
 const INK = /(?:^|[;{\s])(?:color|fill)\s*:/;
 
-/**
- * The selector with every `:global(...)` unwrapped to what is inside it, whitespace folded.
- *
- * @param {string} selector
+/** @param {string} selector
  * @returns {string}
  */
 export function unwrapGlobal(selector) {
@@ -57,10 +36,7 @@ export function unwrapGlobal(selector) {
 		.trim();
 }
 
-/**
- * The selectors of a list, split only at its top-level commas (not inside `:is()` or `:not()`).
- *
- * @param {string} list
+/** @param {string} list
  * @returns {string[]}
  */
 export function splitSelectors(list) {
@@ -80,11 +56,7 @@ export function splitSelectors(list) {
 	return parts.map((one) => one.trim()).filter(Boolean);
 }
 
-/**
- * Whether a selector (already unwrapped) reaches a glyph through a descendant combinator: its last
- * compound names the class `icon`, and the combinator in front of that compound is a space.
- *
- * @param {string} selector
+/** @param {string} selector
  * @returns {boolean}
  */
 export function reachesGlyph(selector) {
@@ -113,11 +85,7 @@ export function reachesGlyph(selector) {
  * @typedef {{ file: string, selector: string }} Reach
  */
 
-/**
- * Every rule in a set of components that sets a glyph's ink through a descendant combinator.
- * Comments must already be taken out of `text`.
- *
- * @param {Source[]} sources
+/** @param {Source[]} sources
  * @returns {Reach[]}
  */
 export function glyphReaches(sources) {
@@ -137,10 +105,7 @@ export function glyphReaches(sources) {
 	return found;
 }
 
-/**
- * The reaches not yet on the known list, and the known entries that no longer occur.
- *
- * @param {Reach[]} reaches
+/** @param {Reach[]} reaches
  * @param {ReadonlyMap<string, string>} [known]
  * @returns {{ fresh: Reach[], stale: string[] }}
  */

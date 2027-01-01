@@ -1,5 +1,3 @@
-/* The placeholders a loading page stands on: one busy region, and pieces that keep still and quiet. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount, type Component } from 'svelte';
 
@@ -188,12 +186,10 @@ it('keeps a part exactly as tall as it last stood while it is read again, and no
 	expect(waiting.querySelector<HTMLElement>('div')?.style.blockSize).toBe('412px');
 	if (drawn) void unmount(drawn);
 
-	// Read: as tall as what stands in it.
 	const read = draw(HeldRoom, { what: 'some.part', waiting: false, children });
 	expect(read.querySelector<HTMLElement>('div')?.style.blockSize).toBe('');
 	if (drawn) void unmount(drawn);
 
-	// Nothing kept, or kept at another width: as tall as what stands in it.
 	localStorage.setItem('sift.room.some.part', `412,${window.innerWidth + 400}`);
 	const stale = draw(HeldRoom, { what: 'some.part', waiting: true, children });
 	expect(stale.querySelector<HTMLElement>('div')?.style.blockSize).toBe('');

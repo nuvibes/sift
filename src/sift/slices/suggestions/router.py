@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder review routes; admin-only, and every row is still resolved against this admin."""
 
 from __future__ import annotations
 
@@ -62,7 +61,6 @@ async def list_suggestions(
         at = await service.position_of(viewer, start)
         offset = resume_at(at, near)
     page = await service.pending(viewer, limit=limit, offset=offset)
-    # Cache tokens for the page's stills, asked once for the page.
     art = await service.art_of(
         [
             asset_id
@@ -133,7 +131,6 @@ async def filed(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FiledList:
     """What was filed under somebody without anybody being asked."""
-    # `asdict`, not `vars`: these dataclasses have slots and no `__dict__`.
     return FiledList(filed=[FiledView(**asdict(one)) for one in await service.filed(viewer)])
 
 

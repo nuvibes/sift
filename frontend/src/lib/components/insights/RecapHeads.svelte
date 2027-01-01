@@ -1,28 +1,11 @@
 <script lang="ts">
-	/*
-	 * THE RECAPS THIS ACCOUNT HAS, newest first, each a way to open it.
-	 *
-	 * Drawn in two places: the Recaps block on Insights, where it names the newest few and a way to
-	 * the rest, and the recaps screen, where it names them all. One component, so the two cannot
-	 * come to draw a recap differently.
-	 *
-	 * A row is the title, the days it covers and how many cards it has: the span is what tells one
-	 * "Your week" from the next (a day's is titled by its weekday, "Your Tuesday"), and the count is the count this reader will be shown now, which the
-	 * server works out for the vault as it stands. A recap a locked vault leaves out is simply not in
-	 * the list.
-	 */
 	import { onMount } from 'svelte';
 
 	import { Empty } from '$lib/components/common';
 	import { recapShelf } from '$lib/library/recaps.svelte';
 
 	interface Props {
-		/** How many to name, newest first; the rest are one link away. Absent: every one. */
 		limit?: number;
-		/**
-		 * Whether the list is the whole screen (the recaps screen) or a band of a fuller one (the
-		 * Recaps block on Insights, under its own heading). Its empty state is drawn to match.
-		 */
 		scope?: 'page' | 'block';
 	}
 
@@ -37,9 +20,6 @@
 </script>
 
 {#if recapShelf.loaded && shown.length === 0}
-	<!-- A block draws its sentence alone, so there the sentence carries what the page's title says. -->
-	<!-- Two literal scopes rather than one passed in: the scope gate reads the word, and the two
-	     draw differently (a page carries the glyph and title, a block its sentence alone). -->
 	{#if scope === 'page'}
 		<Empty scope="page" icon="event_repeat" title="No recaps yet">
 			Sift creates a recap for each day, week, month and year with at least ten views.
@@ -79,8 +59,6 @@
 		list-style: none;
 	}
 
-	/* A row is the way in: it answers the pointer with the state layer on its surface, not on its
-	   ink alone. */
 	.head {
 		display: flex;
 		flex-wrap: wrap;

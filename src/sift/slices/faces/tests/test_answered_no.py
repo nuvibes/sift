@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A face answered No as somebody is not asked about as them again: gone from the group's review,
-its count and the card's, and still in the group for somebody to name. A count is only ever taken
-down by the faces the asking viewer may see."""
 
 from __future__ import annotations
 
@@ -10,7 +7,6 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
-# For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
 from sift.kernel.config import Settings
@@ -23,7 +19,7 @@ from sift.slices.faces.store import Store
 from sift.slices.faces.tests import test_routes as routes
 from sift.slices.faces.tests.conftest import make_person
 from sift.slices.faces.tests.test_drawn_past_the_vault import _faces_on
-from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401 (fixtures, by name)
+from sift.slices.faces.tests.test_groups_may_be import (  # noqa: F401
     admin,
     cards,
     clip,
@@ -60,7 +56,6 @@ async def _answered(
     *,
     faces: int = 3,
 ) -> tuple[str, str, list[str]]:
-    """A person, a group that may be them, and its faces in the order its page lists them."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     pile, _tracks = await group(temp_db, store, service, asset_id, toward(a0=0.8), faces, settings)
@@ -100,7 +95,6 @@ async def test_a_face_answered_no_leaves_the_card_and_the_review_and_stays_in_it
     assert card.groups[0].size == 2
     assert [face.track_id for face in card.groups[0].faces] == faces[1:]
     assert await _review(service, admin, pile, person) == (2, faces[1:])
-    # The No is about one person: the group's own screen and anybody else's review ask of all.
     assert await _review(service, admin, pile, None) == (3, faces)
     assert await _review(service, admin, pile, other) == (3, faces)
 
@@ -130,7 +124,6 @@ async def test_a_group_answered_no_throughout_is_reviewed_and_not_missing(
     settings: Settings,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """The group is still there and still this viewer's to see; nothing in it is left to ask."""
     person, pile, faces = await _answered(temp_db, store, service, clip.asset.id, settings)
     for track_id in faces:
         await service.reject(track_id, person)
@@ -148,9 +141,6 @@ async def test_a_refused_face_behind_the_vault_is_not_taken_off_a_count(
     other_clip: Ingested,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """With the vault shut the card counts the three faces outside it: two would say that a face
-    not shown had been answered. Its own first faces are held back and one of the rest refused,
-    so the card is drawn from what is left of the whole group."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     middle = toward(a0=0.8)
@@ -181,8 +171,6 @@ async def test_a_group_with_nothing_left_for_this_viewer_has_no_card(
     other_clip: Ingested,
     admin: Viewer,  # noqa: F811
 ) -> None:
-    """Every face outside the vault is answered, and those behind it are not this viewer's to be
-    asked about while it is shut."""
     person = await make_person(temp_db, "Ada Lovelace")
     await pictures(store, service, person, 0)
     middle = toward(a0=0.8)
@@ -264,7 +252,6 @@ async def test_a_yes_still_names_a_face_once_most_of_its_group_was_answered_no(
     person, pile, faces = await _answered(temp_db, store, service, clip.asset.id, settings)
     await service.reject(faces[0], person)
     await service.reject(faces[1], person)
-    # Two of three refused: the card is gone, and the review page is still open on the third.
     assert await cards(service, admin) == []
     assert await _review(service, admin, pile, person) == (1, faces[2:])
 
@@ -294,11 +281,7 @@ async def test_a_no_to_the_rest_still_lands_once_most_of_its_group_was_answered_
     assert await store.refused_tracks([pile], person) == set(faces)
 
 
-# --- over the wire ---------------------------------------------------------------------------------
-
-
 def _two_faces(client: TestClient, scene: Scene) -> tuple[str, str]:
-    """A group with one more face than the scene's own: the group and that face."""
     pile, second = make_pile(client, scene), new_id()
     write(
         db_path(client),
@@ -328,7 +311,6 @@ def test_the_page_leaves_out_what_was_answered_no_only_where_a_person_is_asked_a
 
     assert read({}) == (2, 0, [scene.track, second])
     assert read({"person": scene.person}) == (1, 0, [second])
-    # A named row is found in the same list the page is cut from.
     assert read({"limit": 1, "from": second}) == (2, 1, [second])
     assert read({"limit": 1, "from": second, "person": scene.person}) == (1, 0, [second])
 
@@ -336,7 +318,6 @@ def test_the_page_leaves_out_what_was_answered_no_only_where_a_person_is_asked_a
 def test_a_person_this_admin_may_not_see_is_the_same_miss_as_nobody(
     client: TestClient, scene: Scene
 ) -> None:
-    """A smaller count would say that somebody had answered about a person kept from them."""
     turn_on(client)
     signed = sign_in(client)
     pile = make_pile(client, scene)

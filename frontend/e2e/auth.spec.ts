@@ -4,22 +4,17 @@ import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
 import { forward, reread } from './routes';
 import { csrfOf, removeCollections } from './seed';
 
-/* Signing in through the real form. The specs share a server, so the fresh-instance branch is not
- * tested; a second setup being refused is. */
-
 test('a signed-out visitor is sent to sign in rather than to a screen that will not load', async ({
 	page
 }) => {
 	await page.context().clearCookies();
 	await page.goto('/browse');
 
-	// Either screen, depending on whether an account exists yet; never the empty grid.
 	await expect(page).toHaveURL(/\/(login|setup)$/);
 	await expect(page.getByRole('button', { name: /Sign in|Create account/ })).toBeVisible();
 });
 
 test('the sign-in screen is not wrapped in the application', async ({ page }) => {
-	// No shell around the form. A combobox, not a searchbox: it owns a listbox of suggestions.
 	await page.context().clearCookies();
 	await page.goto('/login');
 
@@ -32,7 +27,6 @@ test('signing in through the form lands on the grid', async ({ page }) => {
 	await page.context().clearCookies();
 
 	await page.goto('/login');
-	// Pressed again while busy: every spec signs in as this account.
 	await signInByForm(page, ADMIN, PASSWORD);
 	await expect(page).toHaveURL('/browse');
 	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -46,13 +40,11 @@ test('an answer from before the sign-in does not send the page back to sign in',
 	await page.goto('/login');
 	await expect(page.getByLabel('Username')).toBeVisible();
 
-	// The window coming to the front asks who this is; the server's 401 is held until signed in.
 	let release = (): void => {};
 	const signedIn = new Promise<void>((done) => (release = done));
 	let held = false;
 	const refused = new Promise<number>((said) =>
-		// Never `times: 1`: Playwright stops intercepting as the answer goes out, and the page's next
-		// ask, sent at that moment, can be left unanswered.
+		// quirk: Playwright stops a route with a count as its last answer goes out, and the page's next ask can hang
 		page.route('**/api/auth/me', async (route) => {
 			if (held) return route.continue();
 			held = true;
@@ -69,7 +61,6 @@ test('an answer from before the sign-in does not send the page back to sign in',
 	await expect(page).toHaveURL('/browse');
 	const wentTo: string[] = [];
 	page.on('framenavigated', (frame) => wentTo.push(new URL(frame.url()).pathname));
-	// Asked again with the new session, or the page leaves for the sign-in screen.
 	const next = Promise.race([
 		page.waitForResponse((answer) => answer.url().endsWith('/api/auth/me') && answer.ok()),
 		page.waitForURL('**/login')
@@ -81,8 +72,6 @@ test('an answer from before the sign-in does not send the page back to sign in',
 });
 
 test('the shared sign-in leaves a browser that is already signed in alone', async ({ page }) => {
-	/* A new sign-in ends the session before it, and a page still open on that one goes to /login
-	   over whatever the test opens next. */
 	const session = async () =>
 		(await page.context().cookies()).find((cookie) => cookie.name === 'sift_session')?.value;
 	await signInAsAdmin(page);
@@ -103,7 +92,6 @@ test('a wrong password says so without saying which half was wrong', async ({ pa
 
 	const alert = page.getByRole('alert');
 	await expect(alert).toBeVisible();
-	// It must not reveal which usernames exist.
 	await expect(alert).not.toContainText(/no such|unknown user|does not exist/i);
 	await expect(page).toHaveURL('/login');
 });
@@ -126,10 +114,6 @@ test('signing in is what makes the grid reachable', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Browse' })).toBeVisible();
 });
 
-/* Two tabs of one browser share its session, and what one does to it refuses what the other sent
- * before or sends after. The write is one that shows if it happened twice. */
-
-/** What another tab does to the session, and how the next write from the first tab is refused. */
 const FROM_THE_OTHER_TAB = [
 	{
 		does: 'gives the password again',
@@ -167,7 +151,6 @@ for (const { does, act, next } of FROM_THE_OTHER_TAB) {
 				const first = answers.length === 0;
 				sent.resolve();
 				if (first && held) await moved.promise;
-				// As it left the page: its cookie and its token are those of that moment.
 				const answer = await forward(route);
 				answers.push(answer.status());
 				await route.fulfill({ response: answer });

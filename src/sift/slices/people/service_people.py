@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The person's record: made, changed, hidden, deleted, and the aliases, links, marks and cover on it."""
 
 from __future__ import annotations
 
@@ -70,10 +69,6 @@ log = get_logger(__name__)
 
 
 class PersonRecordMixin(PeopleBase):
-    """Writes and reads one person's own record."""
-
-    # --- people -------------------------------------------------------------------------
-
     async def list_people(
         self,
         viewer: Viewer,
@@ -87,7 +82,6 @@ class PersonRecordMixin(PeopleBase):
         narrowing: EntityNarrowing = NO_NARROWING,
         count_narrowed: bool = False,
     ) -> PeoplePage:
-        """One page of the people list, scoped, with the scoped total."""
         return await self._access.suggest_people(
             viewer,
             prefix,
@@ -103,7 +97,6 @@ class PersonRecordMixin(PeopleBase):
     async def create_person(
         self, viewer: Viewer, name: str, *, vault: bool = False, notes: str | None
     ) -> Person:
-        """Add somebody, optionally straight out of sight."""
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             rows = list(
                 await connection.execute_fetchall(
@@ -126,9 +119,6 @@ class PersonRecordMixin(PeopleBase):
     async def person_for_a_press(
         self, viewer: Viewer, name: str, *, make: bool
     ) -> tuple[Person | None, bool]:
-        """Whoever this viewer is shown under a typed name, else somebody new where `make`, and
-        whether they are. A name comes before another name, and one two people share names neither.
-        Somebody new has no line of their own: the press is their line."""
         shown = [
             person
             for person_id in await people_named(self._db, name, viewer)
@@ -160,16 +150,9 @@ class PersonRecordMixin(PeopleBase):
         notes: str | None,
         record: Mapping[str, object] | None = None,
     ) -> Person | None:
-        """Write a person's name, their details, and (when one is given) their whole record."""
         before = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))
         was_called = None if before is None else str(before["name"])
-        # WHAT THIS SAVE MOVES, by the record's own keys, so the History line can name it: the form
-        # sends every field on every press, and a line must say exactly what happened, not "Edited"
-        # alone. Read before the write, compared after it; a key whose value is what it already was
-        # is not an edit.
         held = await self.person_record(person_id) if before is not None else {}
-        # What this user had already decided about hiding them. The form sends the checkbox on
-        # every save, so re-asserting it is most of what reaches here (see the vault write below).
         was_vaulted = before is not None and bool(before["vault"])
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
@@ -187,10 +170,6 @@ class PersonRecordMixin(PeopleBase):
                         _UPDATE_PERSON_RECORD, (*_record_params(record), person_id)
                     )
                 )
-            # A rename is its own word and the rest is an edit, because they are read differently:
-            # "Ilva Brennan was renamed" needs the name it had, and that name is the one thing a
-            # row overwritten in place cannot give back. The subject carries the NEW name and the
-            # payload the old one, so a reader has both without a second lookup.
             moved = [
                 key
                 for key, value in (record or {}).items()
@@ -212,17 +191,11 @@ class PersonRecordMixin(PeopleBase):
                     )
                 ),
             )
-        # ONLY when it moves. The record editor sends `vault` on every save, and re-writing the same
-        # concealment on every rename would append an opinion saying what somebody decided about
-        # hiding them, which a rename is not. A press that changes nothing still records, exactly as
-        # the heart on a file does; a save that was never about the vault does not reach the writer
-        # at all.
         if vault != was_vaulted:
             await self.set_person_vault(viewer, person_id, vault=vault)
         return replace(_unscoped_person(rows[0]), vault=vault)
 
     async def set_person_vault(self, viewer: Viewer, person_id: str, *, vault: bool) -> None:
-        """Hide somebody, or bring them back, for this user only."""
         now = self._now()
         await self._write_for(
             viewer.id,
@@ -233,22 +206,13 @@ class PersonRecordMixin(PeopleBase):
         )
 
     async def delete_person(self, viewer: Viewer, person_id: str) -> bool:
-        """Delete a person, their aliases, their assignments, and every grant that named them.
-
-        They are gone to every reader once this returns. With more files than a press waits for,
-        the rest is left marked (`merging.deleting`) for `deleting_task`.
-        """
         return await self._delete("person", person_id, viewer)
 
     async def get_person(self, viewer: Viewer, person_id: str) -> Person | None:
         row = await self._db.fetch_one(_PERSON_BY_ID, (viewer.id, person_id))
         return person_from_row(row) if row else None
 
-    # --- aliases ------------------------------------------------------------------------
-
     async def add_alias(self, person_id: str, alias: str, *, by: Viewer | None = None) -> Alias:
-        """Add an explicit "also known as". One this person already has, held from `by`, is added as
-        any other is: `by` cannot be told of it."""
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
@@ -267,26 +231,21 @@ class PersonRecordMixin(PeopleBase):
         return Alias(id=row["id"], person_id=row["person_id"], alias=row["alias"])
 
     async def ensure_alias(self, person_id: str, alias: str) -> Alias | None:
-        """Make sure this person answers to that spelling. None if they already did."""
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
             return await self._ensure_alias_on(connection, person_id, alias)
 
     async def remove_alias(self, person_id: str, alias_id: str, *, actor: Actor) -> bool:
-        """Both ids, so an alias can only be removed through the person it belongs to."""
         name = await self._person_name(person_id)
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
             return await self._remove_alias_on(connection, person_id, alias_id, name, actor=actor)
 
-    # --- links ---------------------------------------------------------------------------
-
     async def add_link(
         self, person_id: str, url: str, *, site_id: str | None = None, label: str | None = None
     ) -> Link | None:
-        """Record somewhere this person can be found. None if they already hold that address."""
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
         ) as connection:
@@ -301,7 +260,6 @@ class PersonRecordMixin(PeopleBase):
         return await self._one_link(str(rows[0]["id"]))
 
     async def remove_link(self, person_id: str, link_id: str, *, actor: Actor) -> bool:
-        """Both ids, so a link can only be removed through the person it belongs to."""
         name = await self._person_name(person_id)
         async with telling(
             self._db, whoever_sees("person", person_id), About.LIBRARY
@@ -332,17 +290,13 @@ class PersonRecordMixin(PeopleBase):
         return None if row is None else _link_from_row(row)
 
     async def aliases_of(self, person_id: str, viewer: Viewer | None = None) -> list[Alias]:
-        """This person's aliases, without any held from `viewer`."""
         bound = {**alias_sources.reader(viewer), "person": person_id}
         rows = await self._db.fetch_all(_ALIASES_OF_PERSON, bound)
         return [Alias(id=row["id"], person_id=row["person_id"], alias=row["alias"]) for row in rows]
 
-    # --- what a viewer thinks of a person or a site ---------------------------------
-
     async def set_person_favorite(
         self, person_id: str, user_id: str, favorite: bool
     ) -> EntityState:
-        """Heart a person, or take the heart off. This viewer's, not the person's."""
         rows = await self._write_mine(
             user_id,
             _SET_PERSON_FAVORITE,
@@ -355,7 +309,6 @@ class PersonRecordMixin(PeopleBase):
     async def set_person_rating(
         self, person_id: str, user_id: str, rating: int | None
     ) -> EntityState:
-        """Set stars, or clear them with None."""
         _check_rating(rating)
         rows = await self._write_mine(
             user_id,
@@ -366,11 +319,7 @@ class PersonRecordMixin(PeopleBase):
         )
         return _state_from_row(rows[0])
 
-    # --- tags on a person or a site -------------------------------------------------
-
     async def tags_of_person(self, person_id: str, viewer: Viewer | None = None) -> list[Row]:
-        """The tags on one person the viewer may be shown, as rows: a tag's shape is the tags
-        slice's."""
         return await self._db.fetch_all(
             _TAGS_OF_PERSON,
             {"subject": person_id} | tag_seen_binds(viewer),
@@ -386,8 +335,6 @@ class PersonRecordMixin(PeopleBase):
                 _UNTAG_PERSON, (person_id, tag_id), kind="person", of=person_id
             )
 
-    # --- the picture a person or a site is shown as ---------------------------------
-
     async def set_person_cover(
         self,
         person_id: str,
@@ -399,7 +346,6 @@ class PersonRecordMixin(PeopleBase):
         box: Object | None = None,
         frame: CoverFrame | None = None,
     ) -> bool:
-        """Point a person at the still they are drawn as, and optionally at which moment of it."""
         return await self._cover_set(
             _SET_PERSON_COVER,
             _PERSON_COVER,
@@ -411,17 +357,15 @@ class PersonRecordMixin(PeopleBase):
         )
 
     async def chosen_cover(self, kind: str, entity_id: str) -> ChosenCover:
-        """What a cover names, for one of the two kinds here."""
         statement = {
             "person": _PERSON_COVER,
             "site": _SITE_COVER,
         }[kind]
         row = await self._db.fetch_one(statement, (entity_id,))
-        if row is None:  # pragma: no cover (the route resolved the entity a line ago)
+        if row is None:  # pragma: no cover
             return ChosenCover()
         return chosen_from_row(row)
 
     async def person_record(self, person_id: str) -> dict[str, object]:
-        """A person's record fields, by field key, including the two that are not promoted columns."""
         row = await self._db.fetch_one("SELECT * FROM people WHERE id = ?", (person_id,))
         return {} if row is None else _held_from_row(row)

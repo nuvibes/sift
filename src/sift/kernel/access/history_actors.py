@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who did an act, as a History line may name them; another user's name only to an admin."""
 
 from __future__ import annotations
 
@@ -15,8 +14,6 @@ from sift.kernel.db import Database, Row, in_clause
 
 @dataclass(frozen=True, slots=True)
 class _Who:
-    """Turning a user id into an actor for one viewer; another user is named only to an admin."""
-
     viewer: Viewer
     names: Mapping[str, str]
 
@@ -35,8 +32,6 @@ MADE_BY_BOX = "SELECT name AS name FROM stash_boxes WHERE id = ?"
 async def made_by(
     database: Database, viewer: Viewer, row: Row, *, boxes: bool
 ) -> tuple[Actor, str | None]:
-    """Who made a person, a site or a tag, from the maker columns, by name: the stash-box where
-    `boxes` are installed, or another User's Username, to an admin alone."""
     kind = row["created_by_kind"]
     if kind == "user":
         maker = None if row["created_by_user_id"] is None else str(row["created_by_user_id"])
@@ -47,14 +42,11 @@ async def made_by(
         found = None if box is None else await database.fetch_one(MADE_BY_BOX, (str(box),))
         return Actor.STASH_BOX, None if found is None else str(found["name"]) or None
     if kind == "sift":
-        # The pass word, not the row, or `_sift_from` finds no pass.
         return Actor.SIFT, _sift_from(row["created_by_via"])
     return Actor.SOMEBODY, None
 
 
 def actor_of_source(source: str | None, box: str | None = None) -> tuple[Actor, str | None]:
-    """Who decided a row that carries a source word: NULL is somebody, `box` a stash-box, anything
-    else a pass."""
     if source is None:
         return Actor.SOMEBODY, None
     if source == "stash_box":
@@ -63,20 +55,16 @@ def actor_of_source(source: str | None, box: str | None = None) -> tuple[Actor, 
 
 
 def _actor_name_of_source(source: str | None) -> str | None:
-    """What a link row's actor is called: Sift and the pass that decided it."""
     return _sift_from(source) if actor_of_source(source)[0] is Actor.SIFT else None
 
 
 def _via_of_source(source: str | None) -> str | None:
-    """Which way a row arrived, by the `enriched:` filter's word; an unknown word answers None."""
     if source == "stash_box":
         return "stash"
     if source == "folder":
         return "folder"
     if source == "filename":
         return "filename"
-    # `metadata` is the filename pass reading the pictures' own fields: other evidence, so its own
-    # word.
     if source == "metadata":
         return "metadata"
     if source == "watermark":
@@ -85,7 +73,6 @@ def _via_of_source(source: str | None) -> str | None:
 
 
 async def _names_of(database: Database, user_ids: Sequence[str]) -> dict[str, str]:
-    """What each of those users is called. Only the ones an event actually names."""
     wanted = sorted({one for one in user_ids if one})
     if not wanted:
         return {}
@@ -97,8 +84,6 @@ async def _names_of(database: Database, user_ids: Sequence[str]) -> dict[str, st
 def _actor_of_act(
     kind: str | None, actor_id: str | None, user_id: str | None, who: _Who
 ) -> tuple[Actor, str | None]:
-    """Who took one act, from the ledger's actor; a row from before the ledger is its user's or
-    Sift's."""
     if kind is None and user_id is not None:
         return who.of(user_id)
     if kind == "user":

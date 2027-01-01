@@ -1,5 +1,3 @@
-/* The one rule that makes an entity page stop looking like it reloaded itself. */
-
 import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +9,6 @@ interface Row {
 	name: string;
 }
 
-/** A fetch whose answers are handed over by the test, one at a time. */
 function pending() {
 	const waiting: { id: string; settle: (row: Row) => void; fail: (error: unknown) => void }[] = [];
 	const fetch = (id: string) =>
@@ -51,7 +48,6 @@ describe('re-reading the SAME subject', () => {
 
 		void subject.load('one');
 
-		// The whole of the rule. A placeholder here would read as a page reload.
 		expect(subject.settling).toBe(false);
 		expect(subject.value).toEqual({ id: 'one', name: 'Ada' });
 
@@ -85,7 +81,6 @@ describe('moving to a DIFFERENT subject', () => {
 
 		void subject.load('one');
 		void subject.load('two');
-		// The slow one lands second, and it is the one nobody is looking at any more.
 		waiting[1].settle({ id: 'two', name: 'Grace' });
 		await Promise.resolve();
 		await Promise.resolve();
@@ -119,8 +114,6 @@ describe('what a failure says', () => {
 	});
 
 	it('stops saying it could not be read once it can be', async () => {
-		// Cleared on success: a page that failed once and then read perfectly well must not go on
-		// saying so.
 		const { fetch, waiting } = pending();
 		const subject = new EntitySubject<Row>(fetch);
 
@@ -152,8 +145,6 @@ describe('no subject at all', () => {
 	});
 
 	it('does not count an empty address as the subject already on screen', async () => {
-		// `#shown` has to be cleared with the row, or coming back to the same person after a blank
-		// address would keep the placeholder down and show nothing.
 		const { fetch, waiting } = pending();
 		const subject = new EntitySubject<Row>(fetch);
 

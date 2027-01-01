@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The landing takes several verified files together, and a person's first file alone."""
 
 from __future__ import annotations
 
@@ -23,8 +22,6 @@ _SESSION = "01HLANDINGTOGETHER0000001"
 
 
 class _Library:
-    """A destination folder in a root at `abs_path`, or none at all."""
-
     def __init__(self, abs_path: str | None) -> None:
         self.abs_path = abs_path
 
@@ -46,8 +43,6 @@ class _Store:
 
 
 class _Side(_Receiving):
-    """The receiving half alone, wanting every file offered; `people[n]` names file n's people."""
-
     def __init__(self, land: Any, people: list[list[int]], context: Any) -> None:
         self._start_figures()
         self.store = _Store()
@@ -85,8 +80,6 @@ class _Side(_Receiving):
 
 
 class _Landing:
-    """A landing that holds each file until it is let go, and keeps what ran beside what."""
-
     def __init__(self) -> None:
         self.running: set[str] = set()
         self.most = 0
@@ -179,13 +172,11 @@ async def test_with_nowhere_to_read_the_number_from_files_land_one_at_a_time(
 async def test_a_persons_first_file_lands_alone_and_the_rest_of_theirs_together(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Who a person is here and their faces are settled by their first file, never by two together."""
     monkeypatch.setattr(lanes, "reads_at_once", lambda path: 4)
     land = _Landing()
     side = _Side(land, [[0], [0], [0, 1], [1]], SimpleNamespace(library=_Library(str(tmp_path))))
     landing = await _started(side, tmp_path)
     try:
-        # File 0 settles person 0; file 2 waits on it holding no claim, so file 3 settles person 1.
         assert land.running == {"k0", "k3"}
         land.let_go("k0")
         await _settle()

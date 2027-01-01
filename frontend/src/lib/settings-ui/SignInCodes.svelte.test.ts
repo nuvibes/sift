@@ -1,4 +1,3 @@
-/* Sign-in codes on Profile: set up from a scanned code, backup codes shown once, turned off. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

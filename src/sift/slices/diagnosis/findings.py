@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The verdict: a fixed set of named findings, each said only when its own evidence is there.
-
-A finding claims part of the time a person waited, and is ranked by that share. Where only the
-time ties two things together, its sentence says "at the same time", never "because"."""
 
 from __future__ import annotations
 
@@ -16,16 +12,12 @@ from sift.kernel.diagnostics import BACKLOG_WARN_SECONDS, LAG_WARN_SECONDS
 from sift.kernel.jobs.registry import job_name
 from sift.slices.diagnosis.evidence import Request, Waited, overlaps
 
-#: A request's time is the network's when at least this share of it was spent outside the server.
 NETWORK_SHARE = 0.5
 
-#: Sift's own share of the processor that counts as using the whole device.
 SIFT_BUSY_PROCESSOR = 75.0
 
-#: A video dropping at least this share of its frames, with no stall, could not decode in time.
 DROPPED_SHARE = 0.1
 
-#: Below this share explained, the verdict says most of the wait is not explained.
 EXPLAINED_ENOUGH = 0.5
 
 PERFORMANCE = "performance"
@@ -43,7 +35,6 @@ class Finding:
 
 
 def took(ms: float) -> str:
-    """A duration as a person reads it."""
     if ms < 1000:
         return f"{round(ms)} ms"
     return f"{ms / 1000:.1f} seconds"
@@ -58,7 +49,6 @@ class Facts:
     document: dict[str, Any]
     requests: list[Request]
     waited: Waited
-    #: What each slow request has left to explain inside the server once a finding claims some.
     rest: dict[int, float]
 
     @property
@@ -77,7 +67,6 @@ class Facts:
         return [one for one in self.server.get("events", []) if one["event"] in names]
 
     def claim_rest(self, one: Request, ms: float) -> float:
-        """Take up to `ms` of what this request has left to explain; what was taken."""
         left = self.rest.get(id(one), 0.0)
         taken = min(left, max(0.0, ms))
         self.rest[id(one)] = left - taken
@@ -85,7 +74,6 @@ class Facts:
 
 
 def connection_measured(facts: Facts) -> str | None:
-    """The way to Sift as the recorder timed it: a browser's own word for it is a coarse class."""
     probe = facts.browser.get("probe") or {}
     latency = probe.get("latency_ms") or []
     rate = probe.get("megabytes_per_second")
@@ -148,7 +136,6 @@ def slow_statement(facts: Facts) -> Finding | None:
 
 
 def _holders(facts: Facts, began: float, ended: float) -> dict[str, float]:
-    """Which tasks held the writer while a write waited for it, and for how long of the wait."""
     held: dict[str, float] = {}
     for block in facts.server.get("writes", []):
         task = block.get("task")
@@ -193,7 +180,6 @@ def writer_held(facts: Facts) -> Finding | None:
 
 
 def _claim_over(facts: Facts, spans: list[tuple[float, float]]) -> tuple[float, int]:
-    """The slow requests' unexplained server time inside the spans, and how many it touched."""
     claimed, touched = 0.0, 0
     for one in facts.slow:
         common = sum(overlaps(one, began, ended) for began, ended in spans)
@@ -237,7 +223,6 @@ def loop_behind(facts: Facts) -> Finding | None:
 def _sample_spans(
     facts: Facts, test: Callable[[dict[str, Any]], bool]
 ) -> list[tuple[float, float]]:
-    """Each matching one-second reading as the second before it."""
     return [
         (one["at_ms"] - 1000.0, one["at_ms"])
         for one in facts.server.get("samples", [])
@@ -317,8 +302,6 @@ def _memory_low(one: dict[str, Any]) -> bool:
 
 
 def memory_low(facts: Facts) -> Finding | None:
-    """Memory nearly full with no other program over its bar. It can be Sift's own, so the figure
-    says what Sift held of it at the fullest reading, where the recording kept that."""
     spans = _sample_spans(facts, _memory_low)
     if not spans:
         return None

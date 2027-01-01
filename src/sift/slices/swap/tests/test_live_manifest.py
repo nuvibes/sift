@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The manifest of a running swap, on both sides, and the receipt each side keeps at its end.
-
-Real sessions against a hand-written other side (`test_session`'s rigs): the screen's rows fill in
-as the offer is read, the answer is given, the files cross and land, and what was kept at the end
-is read back as the receipt."""
 
 from __future__ import annotations
 
@@ -31,7 +26,6 @@ FILES = {"a": b"the first small file", "b": b"the second small file", "c": b"a t
 
 
 def _filed_offer() -> Offer:
-    """The rig's three files, one under a person, one under a Site, one loose."""
     return Offer(
         people=[OfferedPerson(name="Bryn Calloway")],
         sites=[OfferedSite(name="Northlight Media")],
@@ -88,7 +82,6 @@ async def test_the_guest_manifest_fills_in_and_its_receipt_is_kept(tmp_path: Any
         rig.offer = _filed_offer()
         control = await rig.connected()
         sessions = rig.sessions
-        # Before the offer there is nothing to draw, nor a page to read.
         extras = sessions.extras(rig.id)
         assert extras is not None and extras.manifest is None and extras.streams is None
         with pytest.raises(SwapRefused):
@@ -123,11 +116,8 @@ async def test_the_guest_manifest_fills_in_and_its_receipt_is_kept(tmp_path: Any
         assert landed["site:0"].state == "waiting"
         view = await _session_view(sessions, rig.id)
         assert view.manifest is not None and view.kept_files == 1
-        # The device's earlier swaps are read once a session and kept while it runs.
         assert sessions.said[rig.id] == (0, None)
         assert (await _session_view(sessions, rig.id)).swapped_before == 0
-        # The refused file before the last: once every file is resolved the swap ends, and its
-        # screen's facts go with it.
         await _send_whole(stream, 2, FILES["c"])
         await _until(lambda: len(rig_live(rig).refusals) == 1)
         refused = sessions.extras(rig.id)
@@ -157,8 +147,6 @@ def rig_live(rig: Any) -> Any:
 
 
 class _Shown:
-    """The library's access, as far as a list of names reads it: `x-b` is in Hidden."""
-
     async def assets_of(self, _viewer: object, asset_ids: Any) -> dict[str, Any]:
         return {
             one: SimpleNamespace(
@@ -174,7 +162,6 @@ class _Shown:
 
 @pytest.mark.unit
 async def test_the_files_added_so_far_are_listed_by_name_and_hidden_ones_never() -> None:
-    """In the order they landed; one only Hidden holds keeps its place and says nothing."""
     landed = {
         index: Landed(asset_id=key, location_id="l", was_duplicate=False, folder_id="f")
         for index, key in ((1, "x-b"), (0, "x-a"))
@@ -204,7 +191,6 @@ async def test_the_files_added_so_far_are_listed_by_name_and_hidden_ones_never()
 @_needs_psk
 async def test_a_skipped_group_is_kept_on_the_guests_receipt(tmp_path: Any) -> None:
     async def landing(session: Any, received: Any, *, ctx: Any) -> object:
-        # Filed under nobody here: no person, no Site.
         return Landed(
             asset_id=f"x-{received.key}", location_id="l", was_duplicate=False, folder_id="f"
         )
@@ -255,7 +241,6 @@ async def test_the_host_manifest_reads_taking_and_sent_and_its_receipt_says_sent
         assert (
             taking.manifest[0].state in ("taking", "crossing") and taking.manifest[0].to_take == 1
         )
-        # A file open for sending, on one stream: what the screen names as crossing now.
         live = rig.live
         live.outgoing[0] = object()  # type: ignore[assignment]
         carrying = asyncio.ensure_future(asyncio.sleep(30))

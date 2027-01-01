@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file another program moved is at its new place alone, and its History says where it went."""
 
 from __future__ import annotations
 
@@ -44,7 +43,6 @@ async def admin(temp_db: Database) -> Viewer:
 
 @pytest.fixture
 async def library(share: object, admin: Viewer, scan: Scan, root_path: Path) -> Path:
-    """One file in `a`, and a file that stays in each of three folders."""
     put(root_path / "a" / NAME)
     for n, folder in enumerate("abc"):
         put(root_path / folder / "stays.jpg", more=bytes([n]) * (n + 1))
@@ -58,7 +56,6 @@ def move(root_path: Path, was: str, now: str) -> None:
 
 
 async def places(temp_db: Database) -> dict[str, str]:
-    """Where the file is recorded, and whether it is said to be there."""
     found = await everywhere(temp_db)
     return {path: status for path, (_, status) in found.items() if path.endswith(NAME)}
 
@@ -141,7 +138,6 @@ async def test_a_file_whose_old_library_folder_does_not_answer_keeps_its_place_t
     content_store: ContentStore,
     tmp_path: Path,
 ) -> None:
-    """A drive unplugged, and one whose mount point is left empty."""
     drive = tmp_path / "drive"
     put(drive / NAME)
     second = await library_store.create_root(name="Drive", abs_path=drive)
@@ -168,7 +164,6 @@ async def test_a_file_whose_old_library_folder_does_not_answer_keeps_its_place_t
 
 
 async def leftovers(content_store: ContentStore, root: Root, asset_id: str, *folders: str) -> None:
-    """The places an earlier version left missing behind a file it placed without a read."""
     here = (await content_store.locations(asset_id))[0]
     for folder in folders:
         old = await content_store.add_location(
@@ -197,13 +192,11 @@ async def test_the_next_move_takes_the_places_an_earlier_version_left_behind(
 async def test_a_scan_ends_no_file_with_every_place_missing(
     library: Path, scan: Scan, temp_db: Database, content_store: ContentStore, root: Root
 ) -> None:
-    """It cannot be told from a file somebody moved out of the library for a while."""
     asset_id = await the_file(temp_db)
     await leftovers(content_store, root, asset_id, "b")
     (library / "a" / NAME).unlink()
     await scan()
     assert await places(temp_db) == {f"a/{NAME}": "missing", f"b/{NAME}": "missing"}
-    # Back anywhere, it is the same file, there alone.
     (library / "d").mkdir()
     put(library / "d" / NAME)
     await scan("d")
@@ -224,7 +217,6 @@ async def test_a_file_moved_out_of_a_hidden_folder_stays_hidden(
     library_store: LibraryStore,
     root: Root,
 ) -> None:
-    """Another program's move shows nobody a file that was kept from them."""
     asset_id = await the_file(temp_db)
     await hide(temp_db, "folder", await folder_id(library_store, root, "a"), admin.id)
     move(library, "a", "b")

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One table: a row for every sitting somebody spent with a file, kept for ever.
-
-Not in the ledger: a play is a measurement, not an act. No file key: a sitting outlives its file.
-A sitting arriving in pieces is one row by its `sitting` id; `play_names` keeps names once each.
-"""
 
 from __future__ import annotations
 
@@ -13,8 +8,6 @@ from sift.kernel.migrations import check_allows, column_exists, widen_a_check
 COMPONENT = "player"
 VERSION = 7
 
-# `asset_id` carries no key: a sitting outlives its file. The CHECK lists are written out so a
-# schema means the same everywhere; a test holds them equal to the wire.
 _CREATE_PLAYS = """
 CREATE TABLE IF NOT EXISTS plays (
   id              TEXT PRIMARY KEY,
@@ -64,7 +57,6 @@ CREATE TABLE IF NOT EXISTS plays (
 )
 """
 
-#: Version 7: the name each thing a sitting was about had, once per name, per User.
 _CREATE_PLAY_NAMES = """
 CREATE TABLE IF NOT EXISTS play_names (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -75,12 +67,10 @@ CREATE TABLE IF NOT EXISTS play_names (
 )
 """
 
-#: The name a thing had at a moment: the latest row at or before it, for one User.
 _PLAY_NAMES_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_play_names_ref ON play_names(user_id, kind, ref, since)"
 )
 
-#: The columns version 7 adds where they are missing.
 _ADD_V7 = (
     ("opened_from_id", "ALTER TABLE plays ADD COLUMN opened_from_id TEXT"),
     ("start_ms", "ALTER TABLE plays ADD COLUMN start_ms INTEGER"),
@@ -96,9 +86,7 @@ _ADD_V7 = (
 
 _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_plays_asset ON plays(asset_id, started_at)",
-    # A person's year, which the stats screens walk.
     "CREATE INDEX IF NOT EXISTS ix_plays_user ON plays(user_id, started_at)",
-    # One row per sitting, scoped to user and file since the id is minted in a browser.
     "CREATE UNIQUE INDEX IF NOT EXISTS ux_plays_sitting"
     " ON plays(user_id, asset_id, sitting) WHERE sitting IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS ix_plays_theater_session"
@@ -106,11 +94,9 @@ _INDEXES = (
 )
 
 
-#: Version 6 adds `song` to `opened_from`; the fragment is the exact text versions 1 to 5 wrote.
 _OPENED_FROM_WAS = "'collection','photo_set','organize'"
 _OPENED_FROM_NOW = "'collection','photo_set','song','organize'"
 
-#: Version 7 adds folders and Insights; older rows keep `library` and `other`.
 _OPENED_FROM_V6 = "'link','other'"
 _OPENED_FROM_V7 = "'link','folder','insights','other'"
 

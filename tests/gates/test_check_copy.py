@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The copy gate (`scripts/check_copy.py`), held to the faults it exists to catch.
-
-Each part in front of a case whose answer is known: the changelog stops at the first published
-section, a line written for Vale maps back to its source, a rise fails and a fall is noticed, an
-unplaced server sentence is listed and a log line is not, and every copy rule catches its example
-and passes its passing sentence, in Python here and in Vale when Vale is installed.
-"""
 
 from __future__ import annotations
 
@@ -79,8 +72,6 @@ def _finding(path: str, level: str, rule: str = "Sift.Fluff") -> check_copy.Find
 
 
 def test_any_error_or_warning_fails_and_a_suggestion_never_does() -> None:
-    """Held at zero: one warning anywhere fails, listed by its file. A suggestion, and a settings
-    row's shape (counted by the settings gates), never fail this one."""
     quiet = [_finding("a.py", "suggestion"), _finding("a.py", "error", "row.help_words")]
     assert check_copy.gate(quiet, []) == []
     complaints = check_copy.gate([*quiet, _finding("b.py", "warning")], [])
@@ -106,8 +97,6 @@ def f(log, x):
 
 
 def test_the_server_reader_reads_a_sentence_wherever_it_sits() -> None:
-    """A returned sentence and a refusal of Sift's own are copy; a field's docstring, an API
-    description, a sweep's name, SQL and a builtin exception's message are not."""
     source = '''
 class Row:
     size: int
@@ -156,7 +145,6 @@ def test_every_copy_rule_catches_its_example_and_passes_its_passing_sentence() -
 
 @pytest.mark.skipif(check_docs.vale_binary() is None, reason="Vale is not installed here")
 def test_vale_reads_each_rule_as_python_does() -> None:
-    """The proof `check_copy.py` runs every time, and a planted miss it must report."""
     with tempfile.TemporaryDirectory() as scratch:
         _, misses = check_copy.written_out(Path(scratch), set())
     assert misses == []
@@ -169,7 +157,6 @@ def test_vale_reads_each_rule_as_python_does() -> None:
     ]
 
 
-#: The narrowed docs rules, each with a sentence it must still catch and one it must now pass.
 NARROWED: tuple[tuple[str, str, str], ...] = (
     (
         "Sift.ColonAsides",

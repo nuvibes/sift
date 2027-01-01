@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The v37 step: a download row no longer carries a paste's answer to grouping a gallery.
-
-A downloaded gallery lands as files in its folder, so the column that held that answer goes. Every
-row stays, with everything else it carried, and the step finds nothing to do on a table made after
-it or when it runs a second time.
-"""
 
 from __future__ import annotations
 
@@ -12,7 +6,6 @@ from sift.kernel.db import Database
 from sift.slices.download.schema import initialize_download
 from sift.slices.download.service import DownloadService
 
-#: The version this step upgrades from, written out: it describes a database in the world.
 BEFORE = 36
 
 _COLUMNS = "SELECT name FROM pragma_table_info('downloads')"
@@ -23,7 +16,6 @@ async def _columns(db: Database) -> set[str]:
 
 
 async def _as_before(db: Database) -> None:
-    """The table as a library made before the step has it: the column, and a row answering it."""
     await db.execute(
         "ALTER TABLE downloads ADD COLUMN photo_sets INTEGER CHECK(photo_sets IN (0,1))"
     )
@@ -36,7 +28,6 @@ async def _as_before(db: Database) -> None:
 async def test_the_step_drops_the_column_and_keeps_every_row(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """The service is asked for only so the library's tables are built."""
     del download_service
     await _as_before(temp_db)
     async with temp_db.write() as connection:

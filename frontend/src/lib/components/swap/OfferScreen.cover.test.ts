@@ -1,4 +1,3 @@
-/* Who an offered person is here, and an answer whose weighing was refused. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

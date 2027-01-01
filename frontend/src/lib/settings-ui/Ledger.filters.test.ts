@@ -1,4 +1,3 @@
-/* App History's three filters are one line of choosers over the list, not three settings rows. */
 import { expect, it } from 'vitest';
 
 import source from './Ledger.svelte?raw';
@@ -16,12 +15,10 @@ it('draws Type, Action and Show as one line of choosers, no settings row among t
 });
 
 it('keeps the addresses the narrowed doors land on, and says each help on the hover', () => {
-	// Written out on the element, where the settings search's gate reads each address.
 	expect(bar).toContain('<span id="activity.runs">');
 	expect(bar).toContain('<span id="activity.decisions">');
 	for (const said of ['type', 'action', 'show']) {
 		expect(bar).toContain(`<Tooltip label={COPY.${said}.help}>`);
 	}
-	// "Everything, or only the decisions, each with its Undo" still reaches the reader.
 	expect(COPY.show.help).toContain('only decisions you can undo');
 });

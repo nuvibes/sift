@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* One folder answering differently from the rest of the library. */
 	import { onMount } from 'svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import {
@@ -24,8 +23,6 @@
 	import { COPY } from './ImportingFolders.search';
 
 	interface Props {
-		/** Drawn on Tasks, where the group used to be: one row saying how many folders answer for
-		 *  themselves, with a link to Folders, where they are set. */
 		pointer?: boolean;
 	}
 
@@ -45,13 +42,10 @@
 	let helps = $state<Record<string, string>>({});
 	let open = $state<string | null>(null);
 	let loaded = $state(false);
-	/* Answered, read or not: until then the group says nothing about how many folders there are. */
 	let asked = $state(false);
-	/* The first few folders, and the next few a press. */
 	const steps = new FirstFew(() => folders.length);
 
 	onMount(() => void load());
-	/* A folder's answer changed on another tab: the settings bell (`importing.store`). */
 	whenChanged(settingChanges, () => void load());
 
 	async function load() {
@@ -63,14 +57,11 @@
 			helps = answered.helps ?? {};
 			loaded = true;
 		} catch {
-			// Left empty.
 		} finally {
 			asked = true;
 		}
 	}
 
-	/* The server's words for each key on a folder's page: for a key retired into a task's When, what
-	   a folder's answer does (only what happens as a file arrives), declared where it was retired. */
 	function labelFor(key: string): string {
 		return labels[key] ?? key;
 	}
@@ -80,7 +71,6 @@
 		return folder.answers[key] ? 'on' : 'off';
 	}
 
-	/** How many switches this folder answers for itself. What its row says without opening it. */
 	function differences(folder: FolderAnswers): number {
 		return Object.keys(folder.answers).length;
 	}
@@ -90,8 +80,6 @@
 		const next: Record<string, boolean | null> = {
 			[key]: choice === FOLLOW ? null : choice === 'on'
 		};
-		// Shown immediately and put back on a refusal, the same way the pane's own switches are: a
-		// control that waits for the server before moving reads as broken on a slow disk.
 		if (choice === FOLLOW) delete folder.answers[key];
 		else folder.answers[key] = choice === 'on';
 		folders = [...folders];
@@ -111,14 +99,12 @@
 		drilldown.open(folder.name, page, COPY.edit);
 	}
 
-	/** Open one library folder's page by its root, as its menu on Folders does. */
 	export async function editRoot(rootId: string): Promise<void> {
 		if (!loaded) await load();
 		const folder = folders.find((one) => one.root_id === rootId);
 		if (folder) edit(folder);
 	}
 
-	/** What this folder answers for itself, by the settings' names. */
 	function ownOf(folder: FolderAnswers): string {
 		const named = (on: boolean) =>
 			Object.keys(folder.answers)
@@ -127,8 +113,6 @@
 		return COPY.own(named(true), named(false));
 	}
 
-	/* The folders that answer something for themselves, each the way to where that is set: what the
-	   row on Tasks says. */
 	const FOLDERS_ROW = settingsPath(resolveAddress('library', 'importing.folders'));
 	const answering = $derived(
 		loaded
@@ -138,8 +122,6 @@
 			: null
 	);
 
-	/* The folder being edited, read out of the list rather than copied into a field of its own,
-	   so an answer saved on the sub-page is the same object the row behind it reads. */
 	const editing = $derived(folders.find((one) => one.root_id === open) ?? null);
 </script>
 
@@ -176,8 +158,6 @@
 		</SettingLink>
 	</LabelledRow>
 {:else}
-	<!-- Always drawn, so its address lands on a library with no folders yet; a first few folders,
-	     so the folder list above still reads first. -->
 	<SettingGroup id="importing.folders" heading={COPY.heading} help={COPY.intro}>
 		{#if !asked}
 			<Loading scope="part"><RowSkeleton look="setting" rows={1} /></Loading>

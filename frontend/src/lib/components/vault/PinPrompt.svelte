@@ -1,18 +1,8 @@
 <script lang="ts">
 	import { faultOr } from '$lib/api/fault';
 	import { Button, PinBox, Hint } from '$lib/components/common';
-	/*
-	 * NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the
-	 * same reason as the app's one toast host and its settings panel. The layout owns it so any
-	 * screen can raise it (an Unlock button on a "some of these are in Hidden" message,
-	 * for one). A second instance on the gallery would be a second listener to `vaultPrompt`, and a
-	 * PIN box opening because somebody scrolled past a design page is the wrong kind of surprise.
-	 */
+	/* NOT ON THE GALLERY: one of these exists, in the layout, for the whole application, for the same reason as the app's one toast host and its settings panel. */
 
-	/*
-	 * The PIN box: asked every time, even with the vault open; insistent, since it asks for a
-	 * credential.
-	 */
 	import Modal from '$lib/components/common/Modal.svelte';
 	import CreatePin from './CreatePin.svelte';
 	import { motion } from '$lib/shell/motion.svelte';
@@ -22,7 +12,6 @@
 	interface Props {
 		open?: boolean;
 		onunlocked?: () => void;
-		/** The act waiting on the PIN ("Undo hiding"), said as the title (`vaultPrompt.opened`). */
 		reason?: string | null;
 	}
 
@@ -49,7 +38,6 @@
 
 	let sheet = $state<HTMLElement | null>(null);
 
-	/* A refusal shakes the box, from script so every refusal shakes; still under reduced motion. */
 	function refuse() {
 		if (!sheet || motion.reduced) return;
 		sheet.animate(
@@ -64,7 +52,6 @@
 		);
 	}
 
-	// Cleared on the way in, so no PIN sits on screen.
 	$effect(() => {
 		if (open) {
 			pin = '';
@@ -82,7 +69,6 @@
 		try {
 			failure = await vault.unlock(pin);
 		} catch (caught) {
-			// Not a refusal: without this the box stays disabled with no message.
 			error = faultOr(caught, "Sift couldn't be reached. Try again.");
 			pin = '';
 			working = false;
@@ -106,7 +92,6 @@
 	}
 </script>
 
-<!-- `onOpenAutoFocus` puts focus in the field; `bind:sheet` is for the shake. -->
 <Modal
 	bind:open
 	bind:sheet
@@ -128,15 +113,12 @@
 				disabled={momentary(working)}
 			/>
 
-			<!-- Announced as it appears: a form-field error, not the shared `Problem`. -->
 			{#if error}
 				<p class="error" role="alert">{error}</p>
 			{/if}
 
 			<div class="buttons">
-				<!--
-				`type="button"`, or Enter in the field would press Cancel, the form's first button.
-				-->
+				<!-- quirk: Enter in a field presses the form's first button, unless that button has type="button" -->
 				<Cancel type="button" class="cancel">Cancel</Cancel>
 				<Hint onlyWhy heading="Show" sentence={pin.length > 0 ? '' : GREYED.noPin}>
 					<Button tone="primary" type="submit" disabled={working || pin.length === 0}>
@@ -148,12 +130,9 @@
 	{/snippet}
 </Modal>
 
-<!-- Its twin for somebody with no PIN (`vaultPrompt.ask`). -->
 <CreatePin />
 
 <style>
-	/* The dialog's own classes are dressed once in `app.css`; the PIN cells are `PinBox`'s. */
-
 	.error {
 		margin: var(--space-2) 0 0;
 		font: var(--text-body-sm);

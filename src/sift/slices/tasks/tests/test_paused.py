@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which tasks say Paused, and that Activity says the same of the same work: both answers read from
-the running application over the same pauses and the same queue."""
 
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ __all__ = ["app", "client"]
 
 pytestmark = [pytest.mark.integration]
 
-#: The tasks that are one row of Activity's housekeeping.
 CHORES = ("backup", "duplicates", "suggestions", "enrichment")
 RECOGNITION = ("identify", "faces", "smart-search", "watermarks")
 
@@ -33,7 +30,6 @@ def _file(job_type: str, *products: str) -> Row:
 
 
 def _ready(client: TestClient, ready: bool = True) -> None:
-    """Every feature a task belongs to turned on, and recognition able to run here or not."""
     off = [one["off"]["key"] for one in client.get(TASKS).json()["tasks"] if one["off"]]
     saved = client.put("/api/settings", json={"values": dict.fromkeys(off, True)})
     assert saved.status_code == 204, saved.text
@@ -55,8 +51,6 @@ def _queue(client: TestClient, rows: list[Row], *, running: bool = False) -> Non
     for job_type, payload in rows:
         portal.call(partial(queue.enqueue, job_type, payload, at="now"))
     if running:
-        # Written, not claimed: a claim keeps for a few seconds the answer from before `_ready`,
-        # that recognition can't run here, and passes its rows over.
         portal.call(
             database.execute,
             "UPDATE jobs SET state = 'running', claimed_by = 'worker-1',"
@@ -70,7 +64,6 @@ def _held(record: dict[str, Any]) -> str | None:
 
 
 def _says_paused(row: dict[str, Any], page: dict[str, Any]) -> bool:
-    """Whether a card's line says Paused: its row of Activity, or its own parts of one."""
     chores = {one["job_type"]: one for one in page["housekeeping"]}
     found = page["families"].get(row["key"]) or chores[row["key"]]
     if not row["parts"]:
@@ -82,7 +75,6 @@ def _says_paused(row: dict[str, Any], page: dict[str, Any]) -> bool:
 
 
 def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
-    """The tasks with a line that says Paused, and the page of Activity those lines are read off."""
     page = counted_page(client)
     tasks = client.get(TASKS).json()["tasks"]
     paused = {
@@ -220,8 +212,6 @@ def test_with_every_task_paused_every_row_says_so(client: TestClient, rows: list
 def test_a_run_already_going_is_not_said_paused_and_a_passs_files_in_hand_are(
     client: TestClient,
 ) -> None:
-    """A backup under way ends whatever is paused after it began. A pass goes on to its next file
-    only at Resume, so it says Paused while the one in hand finishes."""
     sign_in(client, "admin")
     _ready(client)
     _queue(client, [("backup_run", {}), _file("face_scan")], running=True)

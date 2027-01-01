@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One run's recognitions of one person, as one line on the person's History."""
 
 from __future__ import annotations
 
@@ -17,17 +16,14 @@ from sift.kernel.access.sentences_things import files_listed
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row
 
-if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
+if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.workbench import Workbench
 
-#: The door a run's Undo goes through: every match of the person the run made, each by its own.
 UNDO_RUN: Final = "recognized_run"
 
 
 @dataclass(frozen=True, slots=True)
 class Run:
-    """The matches one run made of one person, newest first, all standing or all taken back."""
-
     rows: tuple[Row, ...]
 
     @property
@@ -44,20 +40,12 @@ class Run:
 
 
 class PersonRuns(Protocol):
-    """Where the runs are read: the record's own slice, handed over on the board."""
+    async def of_person(self, database: Database, viewer: Viewer, person_id: str) -> list[Run]: ...
 
-    async def of_person(self, database: Database, viewer: Viewer, person_id: str) -> list[Run]:
-        """The runs that matched this person on more than one file."""
-        ...
-
-    async def of_event(self, database: Database, viewer: Viewer, event_id: str) -> list[str]:
-        """The standing matches a folded line stands for, by one of them, newest first."""
-        ...
+    async def of_event(self, database: Database, viewer: Viewer, event_id: str) -> list[str]: ...
 
 
 async def run_names(database: Database, runs: Sequence[Run]) -> dict[str, list[str]]:
-    """Every file's name each folded line stands for, by the line's receipt: what a search of the
-    person's History looks through beyond the files a line lists. One read for the page."""
     if not runs:
         return {}
     named = await files_of_decisions(database, [row for run in runs for row in run.rows])
@@ -74,8 +62,6 @@ async def run_names(database: Database, runs: Sequence[Run]) -> dict[str, list[s
 async def run_files(
     database: Database, runs: Sequence[Run], event_id: str, *, offset: int
 ) -> tuple[list[Link], int]:
-    """A page of the files a folded line counts, and how many it counts; nothing for an act that
-    is no run's among these."""
     found = [one for one in runs if event_id in one.ids]
     if not found:
         return [], 0
@@ -84,7 +70,6 @@ async def run_files(
 
 
 async def _listed(database: Database, run: Run, *, offset: int = 0) -> list[Link]:
-    """One page of a run's files, newest first, a file that has gone by the name it had."""
     wanted = run.files[offset : offset + PRESS_FILES_PAGE]
     first = {str(row["asset_id"]): row for row in reversed(run.rows)}
     named = await files_of_decisions(database, [first[one] for one in wanted])
@@ -101,7 +86,6 @@ async def _listed(database: Database, run: Run, *, offset: int = 0) -> list[Link
 
 
 def _offered(run: Run, viewer: Viewer, final: frozenset[str], bench: Workbench | None) -> bool:
-    """Whether every match of the run can still be taken back by this viewer."""
     if not viewer.is_admin:
         return False
     for row in run.rows:
@@ -122,7 +106,6 @@ async def run_lines(
     final: frozenset[str],
     bench: Workbench | None,
 ) -> list[Event]:
-    """Each run as its one line, and the line that says it was taken back where it was."""
     person_id = own.id or ""
     sures = await face_sures(database, [(file, person_id) for run in runs for file in run.files])
     events: list[Event] = []

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The session cookie has two names by how the request came: over HTTPS one that a browser lets
-no other host of the same domain set, and the plain one at home. A session is kept across."""
 
 from __future__ import annotations
 
@@ -41,7 +39,6 @@ def _ask(
     cookies: dict[str, str] | None = None,
     body: Any = None,
 ) -> Any:
-    """One request with exactly the cookies given, as a browser sends them over this scheme."""
     headers = from_outside() if https else {}
     if cookies:
         headers["cookie"] = "; ".join(f"{name}={value}" for name, value in cookies.items())
@@ -53,7 +50,6 @@ def _ask(
 
 
 def _set(answer: Any) -> dict[str, str]:
-    """Each cookie an answer sets, by name, with its attributes, lower-cased."""
     return {
         said.partition("=")[0]: said.partition("=")[2].lower()
         for said in answer.headers.get_list("set-cookie")
@@ -78,7 +74,6 @@ def admin_at_home(app: TestClient) -> str:
 
 @pytest.fixture
 def guest_outside(app: TestClient, admin_at_home: str) -> str:
-    """A guest signed in over HTTPS: the session an attacker of their own would hold."""
     home = {SESSION_COOKIE_NAME: admin_at_home}
     body = {"username": "visitor", "password": GUEST}
     assert _ask(app, "POST", "/auth/users", https=False, cookies=home, body=body).status_code == 201
@@ -103,10 +98,8 @@ def test_over_https_the_cookie_is_one_no_other_host_can_set(
         app, "POST", "/auth/login", https=True, body={"username": "visitor", "password": GUEST}
     )
     given = _set(signed)[SECURE_SESSION_COOKIE_NAME]
-    # What the prefix demands of a browser before it keeps the cookie at all.
     assert "secure" in given and "path=/" in given and "domain" not in given
     assert "httponly" in given and "samesite=lax" in given
-    # And the plain name is taken away, so one session is never carried under two names.
     assert "max-age=0" in _set(signed)[SESSION_COOKIE_NAME]
     me = _ask(
         app, "GET", "/auth/me", https=True, cookies={SECURE_SESSION_COOKIE_NAME: guest_outside}
@@ -117,8 +110,6 @@ def test_over_https_the_cookie_is_one_no_other_host_can_set(
 def test_a_cookie_planted_under_the_plain_name_does_not_replace_the_session(
     app: TestClient, admin_at_home: str, guest_outside: str
 ) -> None:
-    """The attack: another host of the same domain sets `sift_session` to a session of its own
-    choosing, to have the person act inside it. The browser sends both cookies."""
     again = _ask(
         app, "POST", "/auth/login", https=True, body={"username": "visitor", "password": GUEST}
     )
@@ -128,7 +119,6 @@ def test_a_cookie_planted_under_the_plain_name_does_not_replace_the_session(
 
     assert _ask(app, "POST", "/auth/logout", https=True, cookies=victim).status_code == 204
 
-    # The victim's own session is the one that ended; the planted one was never read.
     own = _ask(
         app, "GET", "/auth/me", https=True, cookies={SECURE_SESSION_COOKIE_NAME: guest_outside}
     )
@@ -139,7 +129,6 @@ def test_a_cookie_planted_under_the_plain_name_does_not_replace_the_session(
 def test_a_session_begun_under_the_plain_name_is_kept_and_moved_over_https(
     app: TestClient, admin_at_home: str, guest_outside: str
 ) -> None:
-    """A browser still holding the plain name from before the change stays signed in."""
     kept = {SESSION_COOKIE_NAME: guest_outside}
 
     me = _ask(app, "GET", "/auth/me", https=True, cookies=kept)
@@ -147,7 +136,6 @@ def test_a_session_begun_under_the_plain_name_is_kept_and_moved_over_https(
     assert (me.status_code, me.json()["username"]) == (200, "visitor")
     assert _value(me, SECURE_SESSION_COOKIE_NAME) == guest_outside
     assert "max-age=0" in _set(me)[SESSION_COOKIE_NAME]
-    # Nothing is moved at home, or for a browser that has the name already.
     home = _ask(app, "GET", "/auth/me", https=False, cookies={SESSION_COOKIE_NAME: admin_at_home})
     assert home.status_code == 200 and not _set(home).get(SECURE_SESSION_COOKIE_NAME)
     held = _ask(

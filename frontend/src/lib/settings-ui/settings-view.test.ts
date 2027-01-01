@@ -9,7 +9,6 @@ vi.mock('$app/navigation', () => ({
 	replaceState: (...args: unknown[]) => replaceState(...args)
 }));
 
-/* The panel reads `page.state` to carry `direct` from one section to the next. */
 const pageState: { direct?: boolean } = {};
 const address = { path: '/settings/privacy' };
 vi.mock('$app/state', () => ({
@@ -23,7 +22,6 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
-/* The hunt for the row is its own module with its own test; here it is only asked the right key. */
 const revealSetting = vi.fn<(key: string) => Promise<boolean>>(async () => true);
 vi.mock('$lib/settings-ui/settings-anchor.svelte', () => ({
 	revealSetting: (key: string) => revealSetting(key)
@@ -36,8 +34,6 @@ const {
 	SETTINGS_LIST_ON_A_PHONE,
 	showSettingsSection
 } = await import('./settings-view');
-
-/* Opening settings without leaving the screen you were on. */
 
 beforeEach(() => {
 	pushState.mockClear();
@@ -67,8 +63,6 @@ describe('opening the panel', () => {
 	});
 
 	it('replaces rather than pushes when moving between sections', () => {
-		/* Six sections looked at is six presses of Back before somebody is returned to the grid
-		 * they opened settings from. */
 		showSettingsSection('backup');
 
 		expect(replaceState).toHaveBeenCalledWith('/settings/backup', { settings: 'backup' });
@@ -100,7 +94,6 @@ describe('a click on a settings link', () => {
 		['a middle click', { button: 1 }]
 	] as const) {
 		it(`leaves ${name} alone, because it asked for something this window cannot give`, () => {
-			/* Every one of these means "open it somewhere else". */
 			const event = click(over);
 
 			openSettingsInstead(event);
@@ -119,7 +112,6 @@ describe('a click on a settings link', () => {
 	});
 });
 
-/* Landing on a settings address COLD, which is the case that has no screen behind it. */
 describe('an address landed on cold', () => {
 	it('opens the panel with nothing behind it, and says so', () => {
 		enterSettings('playback');
@@ -131,7 +123,6 @@ describe('an address landed on cold', () => {
 	});
 
 	it('keeps the row it arrived with in the address, so a refresh rings it again', () => {
-		// `''` resolves to this address WITHOUT its fragment, and the fragment is the row.
 		window.history.replaceState(null, '', '/settings/performance#performance.keeping_up');
 
 		enterSettings('performance', 'performance.keeping_up');
@@ -148,8 +139,6 @@ describe('an address landed on cold', () => {
 	});
 
 	it('carries that forward when somebody walks to another section', () => {
-		// Walking between sections does not put a screen behind the panel, so a panel opened cold
-		// is still one after five of them, and closing it still has to go to the library.
 		pageState.direct = true;
 		showSettingsSection('privacy');
 
@@ -160,7 +149,6 @@ describe('an address landed on cold', () => {
 	});
 
 	it('and does not invent it for a panel opened from inside the app', () => {
-		// The other value, because a flag that is always true is a flag that says nothing.
 		pageState.direct = undefined;
 		showSettingsSection('privacy');
 
@@ -171,7 +159,6 @@ describe('an address landed on cold', () => {
 	});
 });
 
-/* EVERY DOOR THROUGH THE ONE RESOLVER. */
 describe('an old address, through any door', () => {
 	it('a link to a retired section opens the section that inherited it, keeping the row', () => {
 		openSettings('theater', 'theater.layout');
@@ -209,8 +196,6 @@ describe('an old address, through any door', () => {
 	});
 });
 
-/* On a phone the list of sections is a screen of its own (More), because there is room for the
- * list or a section and never both. */
 describe('Settings with no section, on a phone', () => {
 	function atWidth(phone: boolean) {
 		vi.stubGlobal('matchMedia', (query: string) => ({ matches: phone, media: query }));

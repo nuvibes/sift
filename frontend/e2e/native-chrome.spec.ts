@@ -6,36 +6,23 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { SETTINGS_SECTIONS } from '../src/lib/settings-ui/sections';
 
-/*
- * Nothing on screen wears the browser's own look. The static gate (`check_no_native_chrome.js`)
- * cannot answer this: a snippet's control is dressed by the file that WRITES it, so the running
- * page is measured. An undressed control shows as Arial or monospace, 13.3333px, an outset or
- * inset border, or a pale grey background.
- */
-
-/* The faces as `generated/fonts.css` declares them; "Variable" is part of the family name. */
 const FACES = ['Archivo Variable', 'Instrument Sans Variable', 'Material Symbols Rounded'];
 
-/** The size a control comes out at when nobody has said. */
 const BROWSER_DEFAULT_SIZE = '13.3333px';
 
-/** What one undressed control looked like, and where. */
 interface Offence {
 	where: string;
 	what: string;
 	why: string[];
 }
 
-/* Run inside the page, so it closes over nothing from out here. */
 async function nativeChromeOn(page: Page, where: string): Promise<Offence[]> {
 	return (await scan(page, where)).offences;
 }
 
-/** The scan, with a count of what the screen drew: an empty screen passes every absence check. */
 async function scan(page: Page, where: string): Promise<{ offences: Offence[] }> {
 	return page.evaluate(
 		({ where, FACES, BROWSER_DEFAULT_SIZE }) => {
-			// A range slider and a checkbox draw no glyphs, so their face is not visible.
 			const TEXTUAL = new Set(['BUTTON', 'SELECT', 'TEXTAREA', 'SUMMARY']);
 			const TEXT_INPUTS = new Set([
 				'text',
@@ -58,7 +45,6 @@ async function scan(page: Page, where: string): Promise<{ offences: Offence[] }>
 				return style.visibility !== 'hidden' && style.opacity !== '0';
 			};
 
-			/** A readable path to the thing, for a failure message somebody has to act on. */
 			const nameOf = (el: Element) => {
 				const bits = [el.tagName.toLowerCase()];
 				const type = el.getAttribute('type');
@@ -80,14 +66,10 @@ async function scan(page: Page, where: string): Promise<{ offences: Offence[] }>
 				const style = getComputedStyle(el);
 				const why: string[] = [];
 
-				/* A direct text node: an icon-only button's own family is never drawn. */
 				const speaks = [...el.childNodes].some(
 					(node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''
 				);
 
-				/* And the words have to be visible: bits-ui's `PinInput` keeps one transparent
-				 * monospace input over its cells, opacity 1 so it takes the keystrokes, and nothing
-				 * of it is rendered. */
 				const inked = !/^rgba\(.*,\s*0\)$/.test(style.color);
 
 				const textual =
@@ -103,7 +85,6 @@ async function scan(page: Page, where: string): Promise<{ offences: Offence[] }>
 					}
 				}
 
-				// Every side: a control can be dressed on three and left on the fourth.
 				for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
 					const kind = style[`border${side}Style` as 'borderTopStyle'];
 					if (kind === 'outset' || kind === 'inset') {
@@ -111,7 +92,6 @@ async function scan(page: Page, where: string): Promise<{ offences: Offence[] }>
 					}
 				}
 
-				/* Dark only, so a pale control is the browser's. Luminance, not two exact greys. */
 				const rgb = /rgba?\(([^)]+)\)/.exec(style.backgroundColor);
 				if (rgb) {
 					const [r, g, b, a = '1'] = rgb[1].split(',').map((piece) => parseFloat(piece));
@@ -130,7 +110,6 @@ async function scan(page: Page, where: string): Promise<{ offences: Offence[] }>
 	);
 }
 
-/** Wait until the pane has stopped drawing controls. See the settings loop for why. */
 async function settled(page: Page): Promise<void> {
 	const controls = page.locator('.pane').first().locator('button, input, select, textarea');
 	let before = -1;
@@ -154,8 +133,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the detector notices a control nobody dressed', async ({ page }) => {
-	/* The gate's own test: a scan that matches nothing also returns an empty list, so a planted
-	 * bare button must be found. */
 	await page.goto('/browse');
 
 	await page.evaluate(() => {
@@ -172,8 +149,6 @@ test('the detector notices a control nobody dressed', async ({ page }) => {
 	expect(caught[0].why.join(' ')).toContain('outset');
 });
 
-/* Every top-level route is in one of these two lists, and the test below fails if not: a new
- * route is either walked or skipped with the reason written down. */
 const SCREENS = [
 	'/browse',
 	'/favorites',
@@ -183,23 +158,18 @@ const SCREENS = [
 	'/recent',
 	'/organize',
 	'/organize/known-people',
-	/* `/organize/to-check` redirects to a tab of the faces page. */
 	'/organize/faces-to-name',
 	'/organize/folders',
 	'/sites',
 	'/downloads',
 	'/hidden',
 	'/theater',
-	/* Photo sets and loops: a route that is not in one of these lists fails the check below. */
 	'/photo-sets',
 	'/loops',
-	/* Its recaps open at `/insights/recaps/<id>`, inside this folder. */
 	'/insights',
-	/* The steps of a swap are reached only through a real session, so only its two doors here. */
 	'/swap',
 	'/songs',
 	'/more'
-	/* A username has no page: it is drawn on its person's and its Site's pages, checked above. */
 ];
 
 const NOT_CHECKED_HERE: Record<string, string> = {
@@ -243,12 +213,8 @@ const NOT_CHECKED_HERE: Record<string, string> = {
 		' rail, no session, and the same DoorCard, ChoiceCard and Button that /connect is checked with'
 };
 
-/* The fewest controls inside `main` (the rail is everywhere) for a screen's silence to mean
- * anything. One: Hidden with the vault shut is a single button, and the seeding does the rest. */
 const FEWEST_CONTROLS = 1;
 
-/* Content for the screens that are otherwise empty, mocked because the dressing is a property
- * of the markup. `thumb: true` matters: an importing tile has no controls. */
 async function fillTheThinScreens(page: Page): Promise<void> {
 	const json = (body: unknown) => ({
 		status: 200,
@@ -299,7 +265,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 		attribution: null
 	});
 
-	/* The board every Organize screen reads: a queue missing from it draws one sentence. */
 	const queue = (name: string, title: string, rest: Record<string, unknown> = {}) => ({
 		name,
 		title,
@@ -318,8 +283,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 		[
 			'**/api/workbench',
 			{
-				/* The queues this build has. `faces` names the group; `faces-to-name` and
-				   `known-people` are tabs of the same page. */
 				queues: [
 					queue('folders', 'Folders that look like somebody'),
 					queue('faces', 'Needs your input', { group: 'faces', group_title: 'Faces' }),
@@ -335,12 +298,10 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 				decided: 0
 			}
 		],
-		/* A page, `{items, total}`, not a bare list. */
 		['**/api/collections*', { items: [entity('c1', 'A collection')], total: 1, offset: 0 }],
 		['**/api/sites*', { items: [entity('s1', 'A site')], total: 1, offset: 0 }],
 		['**/api/photo-sets*', { items: [entity('ps1', 'A shoot')], total: 1, limit: 60, offset: 0 }],
 		[
-			// A mark is a tile of its film, so it carries the film's id and shape.
 			'**/api/loops*',
 			{
 				items: [
@@ -366,7 +327,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 			}
 		],
 		[
-			/* The groups the To name tab reads. */
 			'**/api/faces/to-check*',
 			{
 				items: [
@@ -390,12 +350,10 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 			{
 				groups: [{ id: 'g1', status: 'open', size: 2, faces: [face('f1'), face('f2')] }],
 				total: 1,
-				// Without it the pager reads NaN.
 				offset: 0
 			}
 		],
 		[
-			// Named: one with no person is drawn without the control that acts on it.
 			'**/api/faces/identified*',
 			{
 				items: [
@@ -406,7 +364,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 			}
 		],
 		[
-			// A different address: `*` in a glob stops at a slash.
 			'**/api/faces/identified/people*',
 			{
 				people: [
@@ -455,7 +412,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 			}
 		],
 		[
-			/* One folder to name: with none the screen draws no controls. */
 			'**/api/suggestions*',
 			{
 				proposals: [
@@ -485,7 +441,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 			}
 		],
 		['**/api/assets?*', { items: [asset('a1'), asset('a2')], total: 2, limit: 60, offset: 0 }],
-		// Its own address: a list of files somebody opened, not a page of the library.
 		['**/api/recently-viewed*', { items: [asset('a1'), asset('a2')] }]
 	];
 
@@ -505,7 +460,6 @@ async function fillTheThinScreens(page: Page): Promise<void> {
 	);
 }
 
-/** One transparent pixel, as PNG: enough for a browser to lay a real thumbnail out. */
 const PIXEL = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
 	'base64'
@@ -515,10 +469,8 @@ for (const screen of SCREENS) {
 	test(`nothing on ${screen} is wearing the browser's look`, async ({ page }) => {
 		await fillTheThinScreens(page);
 		await page.goto(screen);
-		// The rail says the shell has drawn, not the screen inside it.
 		await expect(page.locator('nav.rail')).toBeVisible();
 
-		/* Polled: both a readiness wait and the positive control, since an empty screen passes. */
 		const controls = page.locator(
 			'main button:visible, main input:visible, main select:visible, main textarea:visible'
 		);
@@ -552,7 +504,6 @@ test('every top-level screen is either checked here or excused by name', async (
 	).toEqual([]);
 });
 
-/* From what the app declares, so a new pane is gated the moment it exists. */
 const SECTIONS = SETTINGS_SECTIONS.map((section) => section.id);
 
 for (const section of SECTIONS) {
@@ -560,8 +511,6 @@ for (const section of SECTIONS) {
 		await page.goto(`/settings/${section}`);
 		await expect(page.locator('.settings')).toBeVisible();
 
-		/* Until what the pane drew stops changing: panes fetch their own content, and how many
-		 * controls one has depends on the library behind it. */
 		await page.waitForLoadState('networkidle');
 		await settled(page);
 
@@ -570,8 +519,6 @@ for (const section of SECTIONS) {
 	});
 }
 
-/* Panes whose controls exist only once a consent switch is on: switched on, measured, and left
- * as found, since the install is shared. */
 const BEHIND_A_SWITCH = [
 	{ section: 'semantic', switchLabel: /Search by what a picture looks like/i },
 	{ section: 'faces', switchLabel: /Use facial recognition/i }
@@ -583,7 +530,6 @@ for (const { section, switchLabel } of BEHIND_A_SWITCH) {
 		await expect(page.locator('.settings')).toBeVisible();
 
 		const consent = page.getByRole('switch', { name: switchLabel });
-		// Not skipped when missing: a renamed switch would silently take this check off.
 		const offered = await consent.count();
 		if (offered === 0) {
 			await expect(
@@ -597,7 +543,6 @@ for (const { section, switchLabel } of BEHIND_A_SWITCH) {
 		if (!wasOn) await consent.click();
 
 		try {
-			// Waited for: between the click and the render the pane is empty.
 			const controls = page.locator('.settings button:visible, .settings select:visible');
 			await expect(async () => {
 				expect(await controls.count()).toBeGreaterThan(1);
@@ -615,7 +560,6 @@ for (const { section, switchLabel } of BEHIND_A_SWITCH) {
 }
 
 test('nor anything in a form that only appears when it is opened', async ({ page }) => {
-	/* A form behind a button, where undressed controls collect. */
 	const csrf = await page.request
 		.get('/api/auth/me')
 		.then(async (answer) => (await answer.json()).csrf_token as string);
@@ -627,7 +571,6 @@ test('nor anything in a form that only appears when it is opened', async ({ page
 	const id = (await made.json()).id as string;
 
 	await page.goto(`/sites/${id}`);
-	/* Editing turns the record into one form with one Save. */
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	await expect(page.getByRole('form', { name: /^Editing / })).toBeVisible();
 
@@ -636,7 +579,6 @@ test('nor anything in a form that only appears when it is opened', async ({ page
 });
 
 test('nor the list the search box drops down while somebody is typing', async ({ page }) => {
-	/* The suggestions exist only once a key is pressed; answered here, whatever the library holds. */
 	await page.route('**/api/search/suggest*', (route) =>
 		route.fulfill({
 			status: 200,
@@ -664,7 +606,6 @@ test('nor the list the search box drops down while somebody is typing', async ({
 });
 
 test('nor the controls the sidebar only grows while it is being rearranged', async ({ page }) => {
-	/* Rearranging is a mode: its buttons do not exist until it is asked for. */
 	await page.goto('/browse');
 	await page.getByRole('link', { name: 'Tags', exact: true }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Edit the sidebar' }).click();
@@ -674,14 +615,8 @@ test('nor the controls the sidebar only grows while it is being rearranged', asy
 	expect(offences.length, `\n${report(offences)}\n`).toBe(0);
 });
 
-/*
- * A button never has a square corner: a `var()` declared on a card resolves to nothing outside it,
- * and only the rendered page can tell. A deliberately bare control (no background, no border) and
- * a SCRIM covering the window are excused by shape, not by name.
- */
 async function squareCorners(page: Page, where: string): Promise<string[]> {
 	return page.evaluate((where) => {
-		/* Measured against the viewport, so a merely large element is not excused. */
 		const scrim = (element: Element, style: CSSStyleDeclaration) => {
 			if (style.position !== 'fixed') return false;
 			const box = element.getBoundingClientRect();
@@ -695,7 +630,6 @@ async function squareCorners(page: Page, where: string): Promise<string[]> {
 			return invisible && style.borderStyle === 'none';
 		};
 
-		/* Not `offsetParent`, null for a fixed element: overlays and toasts would be missed. */
 		const drawn = (element: Element) => {
 			const box = element.getBoundingClientRect();
 			if (box.width === 0 || box.height === 0) return false;
@@ -741,7 +675,6 @@ for (const screen of SCREENS) {
 }
 
 test('and the square-corner check can tell when a corner really is square', async ({ page }) => {
-	/* A planted button with the radius taken off must be caught. */
 	await page.goto('/browse');
 	await expect(page.locator('nav.rail')).toBeVisible();
 
@@ -757,15 +690,12 @@ test('and the square-corner check can tell when a corner really is square', asyn
 	expect(found.some((one) => one.includes('Planted'))).toBe(true);
 });
 
-/* No file input is ever visible: no CSS reaches its "No file chosen" text, so it is hidden from
- * sight behind a styled label. The scans above cannot see it, so this checks the shape. */
 async function visibleFilePickers(page: Page): Promise<string[]> {
 	return page.evaluate(() =>
 		Array.from(document.querySelectorAll('input[type="file"]'))
 			.filter((element) => {
 				const box = element.getBoundingClientRect();
 				const style = getComputedStyle(element);
-				// Bigger than the one-pixel clip the hidden ones use.
 				return (
 					box.width > 2 &&
 					box.height > 2 &&
@@ -807,7 +737,6 @@ test('and that check can tell when a file picker is bare', async ({ page }) => {
 	expect(await visibleFilePickers(page)).toContain('planted-picker');
 });
 
-/* Controls that exist only once something is picked: Ctrl-click picks first, then measure. */
 const PICKABLE = [
 	{ screen: '/organize/faces-to-name', card: 'a.faces' },
 	{ screen: '/organize/known-people', card: 'a.faces' },
@@ -816,12 +745,10 @@ const PICKABLE = [
 
 for (const { screen, card } of PICKABLE) {
 	test(`no button in the selection bar on ${screen} has a square corner`, async ({ page }) => {
-		// Without them these walls have nothing to pick.
 		await fillTheThinScreens(page);
 		await page.goto(screen);
 		await expect(page.locator('nav.rail')).toBeVisible();
 
-		// Waited for: nothing to pick must FAIL, or an empty screen passes.
 		const first = page.locator(card).first();
 		await expect(
 			first,
@@ -829,7 +756,6 @@ for (const { screen, card } of PICKABLE) {
 		).toBeVisible();
 		await first.click({ modifiers: ['Control'] });
 
-		/* By role and name: `.bar` is the filter row's class too. */
 		const bar = page.getByRole('region', { name: 'Selection' }).first();
 		await expect(bar, 'picking something drew no selection bar').toBeVisible();
 

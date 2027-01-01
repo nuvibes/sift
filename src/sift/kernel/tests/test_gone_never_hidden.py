@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The answer that nothing gone before it was kept was ever hidden is given once and stays given:
-every start takes away by it what a step wrote as not known. And a file whose library folder goes
-is written down by what reads it first, whichever order its hides and locations go in."""
 
 from __future__ import annotations
 
@@ -10,7 +7,7 @@ import re
 import pytest
 from structlog.testing import capture_logs
 
-import sift.main  # noqa: F401 (every component registers its tables on import)
+import sift.main  # noqa: F401
 from sift.kernel.access import Role, gone_from_hidden
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
@@ -33,7 +30,6 @@ BACK_BEFORE_IT = (
 
 @pytest.fixture
 async def library(temp_db: Database) -> Database:
-    """One admin with a PIN, one thing known to have been in their Hidden, one not known of."""
     await temp_db.initialize_schema()
     admin = await create_user(temp_db, Role.ADMIN)
     await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
@@ -66,7 +62,6 @@ async def test_the_answer_tells_of_what_is_not_known_and_of_nothing_known(
 async def test_what_an_update_writes_as_not_known_goes_by_the_answer_in_the_same_start(
     library: Database, answered: bool
 ) -> None:
-    """Both steps that write it run again here, as on a library from before either."""
     if answered:
         await gone_from_hidden.say_never_hidden(library)
     await library.execute(
@@ -89,8 +84,6 @@ async def test_what_an_update_writes_as_not_known_goes_by_the_answer_in_the_same
 
 
 async def test_no_trigger_writes_a_row_as_not_known(library: Database) -> None:
-    """Every start tells of each such row once there is an answer, so only the steps that look back
-    may write one: none is written of anything that goes from then on."""
     triggers = await library.fetch_all(
         "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%gone_from_hidden%'"
     )
@@ -110,8 +103,6 @@ async def test_no_trigger_writes_a_row_as_not_known(library: Database) -> None:
 async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answered(
     temp_db: Database, library_store: LibraryStore, way: str, answered_first: bool
 ) -> None:
-    """On record with no place when the steps looked back, found again, hidden, then removed: what
-    was in Hidden is known by then, and the answer is not about it."""
     db, admin, root, folder, file = temp_db, await create_user(temp_db, Role.ADMIN), *_ids()
     await db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
     await _placed(db, root, folder, file)
@@ -131,7 +122,6 @@ async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answere
     elif way != "file":
         await db.execute("DELETE FROM asset_locations")
     if way in ("location", "library folder"):
-        # The hide goes too, so nothing but what was written then can say it.
         assert await _rows(db) == [("asset", file, 1)]
         await db.execute("DELETE FROM asset_user_state")
     await db.execute("DELETE FROM assets WHERE id = ?", (file,))
@@ -142,15 +132,10 @@ async def test_a_file_once_not_known_and_then_hidden_is_held_whatever_is_answere
     assert [tuple(one) for one in held] == [(file, 1, 1)]
 
 
-# --- a library folder's files, whichever trigger comes to them ------------------------------------
-
-
 @pytest.mark.parametrize("hidden", ["asset", "folder", "root"])
 async def test_a_library_folders_files_are_written_down_before_anything_of_it_goes(
     temp_db: Database, library_store: LibraryStore, hidden: str
 ) -> None:
-    """By the library folder's own trigger alone. What goes first after it, a hide or a location,
-    is SQLite's to choose, and a verdict asked again without the hide says the file is shown."""
     db, admin, root, folder, file = temp_db, await create_user(temp_db, Role.ADMIN), *_ids()
     await _placed(db, root, folder, file)
     await hide(db, hidden, {"asset": file, "folder": folder, "root": root}[hidden], admin.id)
@@ -167,7 +152,6 @@ async def test_a_library_folders_files_are_written_down_before_anything_of_it_go
 async def test_a_location_that_goes_by_itself_writes_its_file_down(
     temp_db: Database, library_store: LibraryStore
 ) -> None:
-    """By the location's own trigger alone, and only as the last of them goes."""
     db, admin, root, folder, file = temp_db, await create_user(temp_db, Role.ADMIN), *_ids()
     await _placed(db, root, folder, file)
     await _located(db, root, folder, file, "b.jpg")

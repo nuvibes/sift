@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""While a library folder's files are being taken it is still there: it can't be added a second
-time, and added again after, it brings its files back to whoever may see them."""
 
 from __future__ import annotations
 

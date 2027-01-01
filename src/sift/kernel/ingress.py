@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one gate every file passes through on its way in: the leading bytes decide what it is.
-
-`verify_ingress` reads the ends of the file (blocking, slow on a share: never on the loop),
-`verify_format` asks ffprobe whether Sift processes the format, and `verify_decodable` asks it to
-parse the file. Nothing here ever executes an ingested file.
-"""
 
 from __future__ import annotations
 
@@ -39,8 +33,6 @@ log = get_logger(__name__)
 
 
 class Kind(StrEnum):
-    """What a file is, as far as Sift is concerned."""
-
     VIDEO = "video"
     IMAGE = "image"
     GIF = "gif"
@@ -48,8 +40,6 @@ class Kind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MediaType:
-    """One accepted format; `family` is what an extension is matched to: an `.mp4` is often MOV."""
-
     name: str
     kind: Kind
     family: str
@@ -57,7 +47,6 @@ class MediaType:
     mime: str
 
 
-# The one allowlist of media types in Sift.
 ALLOWED_MEDIA: tuple[MediaType, ...] = (
     MediaType("mp4", Kind.VIDEO, "isobmff-video", frozenset({".mp4", ".m4v"}), "video/mp4"),
     MediaType("mov", Kind.VIDEO, "isobmff-video", frozenset({".mov"}), "video/quicktime"),
@@ -66,19 +55,14 @@ ALLOWED_MEDIA: tuple[MediaType, ...] = (
     MediaType("jpeg", Kind.IMAGE, "jpeg", frozenset({".jpg", ".jpeg"}), "image/jpeg"),
     MediaType("png", Kind.IMAGE, "png", frozenset({".png"}), "image/png"),
     MediaType("webp", Kind.IMAGE, "webp", frozenset({".webp"}), "image/webp"),
-    # Its own entry: ffmpeg cannot read these, `sift.kernel.webp` does.
     MediaType("webp-animated", Kind.GIF, "webp", frozenset({".webp"}), "image/webp"),
     MediaType("heic", Kind.IMAGE, "heif", frozenset({".heic", ".heif"}), "image/heic"),
     MediaType("avif", Kind.IMAGE, "heif", frozenset({".avif"}), "image/avif"),
-    # Sequences are a GIF to Sift; two entries, because a browser needs the right MIME type.
     MediaType("avif-sequence", Kind.GIF, "heif", frozenset({".avif"}), "image/avif"),
     MediaType("heic-sequence", Kind.GIF, "heif", frozenset({".heic", ".heif"}), "image/heic"),
     MediaType("gif", Kind.GIF, "gif", frozenset({".gif"}), "image/gif"),
 )
 
-#: Which generation of `classify` a row's type was decided by (`assets.classified_version`); rows
-#: below it are read again by the reclassify task. Raise it only with a schema step that stamps
-#: every row the change cannot reach.
 CLASSIFIER_VERSION = 2
 
 ALLOWED_EXTENSIONS: frozenset[str] = frozenset(
@@ -87,7 +71,6 @@ ALLOWED_EXTENSIONS: frozenset[str] = frozenset(
 
 _BY_NAME: dict[str, MediaType] = {media.name: media for media in ALLOWED_MEDIA}
 
-#: Every extension a family's members are named with, for saying when a name and the bytes differ.
 _FAMILY_EXTENSIONS: dict[str, frozenset[str]] = {
     family: frozenset(
         extension
@@ -100,9 +83,6 @@ _FAMILY_EXTENSIONS: dict[str, frozenset[str]] = {
 
 
 def media_name(name: str, path: Path) -> str:
-    """`name` as a file handed out is called: one that does not end as a picture or a video does is
-    given the ending the library's own copy has, so a name can never make the file open as a
-    program."""
     if PurePath(name).suffix.lower() in ALLOWED_EXTENSIONS:
         return name
     ending = path.suffix.lower()
@@ -110,12 +90,6 @@ def media_name(name: str, path: Path) -> str:
 
 
 class Origin(StrEnum):
-    """Where the bytes came from, which decides whether Sift may move the file.
-
-    Every origin is verified the same; Sift moves only a refused file it wrote itself, never one of
-    the user's own.
-    """
-
     SCAN = "scan"
     WATCH = "watch"
     DOWNLOAD = "download"
@@ -130,24 +104,17 @@ class Origin(StrEnum):
 
 
 class Reason(StrEnum):
-    """Why a file was refused. Safe to log: it describes the decision, not the file."""
-
     EMPTY = "empty"
     UNREADABLE = "unreadable"
     SIGNATURE_NOT_ALLOWED = "signature_not_allowed"
-    # Raised by nothing now; older records carry it.
     EXTENSION_CONTRADICTS_SIGNATURE = "extension_contradicts_signature"
 
-    # An appended payload or a cut-short file: the last bytes cannot say which.
     DOES_NOT_END_WHERE_IT_SHOULD = "does_not_end_where_it_should"
 
     NOT_DECODABLE = "not_decodable"
-    #: A format Sift keeps its tools from (`subprocess_policy`): said of the format alone.
     FORMAT_NOT_PROCESSED = "format_not_processed"
-    #: The decoder did not answer in time: a stalled share, never a standing verdict.
     TIMED_OUT = "timed_out"
 
-    # A file or an installation that could not read an accepted animated WebP.
     ANIMATED_WEBP_UNREADABLE = "animated_webp_unreadable"
     NO_VIDEO_STREAM = "no_video_stream"
     PIXELS_EXCEEDED = "pixels_exceeded"
@@ -155,8 +122,6 @@ class Reason(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class IngressResult:
-    """Proof that a file was verified, and what it is; only `verify_ingress` constructs one."""
-
     path: Path
     media: MediaType
     size: int
@@ -164,18 +129,15 @@ class IngressResult:
 
 
 class NoDestination(LookupError):
-    """There is nowhere to put the file: the place is missing, not the bytes. Said to a person."""
+    pass
 
 
-#: The refusals about a moment rather than the bytes, cleared by the next scan that sees the file.
 TRANSIENT_REASONS: frozenset[Reason] = frozenset(
     {Reason.UNREADABLE, Reason.EMPTY, Reason.TIMED_OUT}
 )
 
 
 class IngressRejected(Exception):
-    """A file was refused, and is not to be hashed, indexed, decoded or served."""
-
     def __init__(
         self,
         reason: Reason,
@@ -189,16 +151,11 @@ class IngressRejected(Exception):
         self.quarantined_to = quarantined_to
 
 
-# --- Signatures ---------------------------------------------------------------------------
-# Identified structurally, not by a library: too strict eats real files, too lenient is a hole.
-
 _HEAD_BYTES = 4096
 _TAIL_BYTES = 32
 
-# A malformed file can make a decoder spin.
 _PROBE_TIMEOUT_SECONDS = 30
 
-# The most pixels one frame may declare: far above 8K, far below a decompression bomb.
 _MAX_DECODE_PIXELS = 200_000_000
 
 _EBML = b"\x1a\x45\xdf\xa3"
@@ -206,34 +163,27 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _PNG_END = b"IEND\xaeB`\x82"
 _GIF_END = b"\x3b"
 
-#: A WebP's extended header and its animation flag, read from the header: ffmpeg cannot read these.
 _WEBP_EXTENDED = b"VP8X"
 _WEBP_ANIMATION_FLAG = 0x02
 _WEBP_FLAGS_AT = 20
 
 
 def _webp_is_animated(head: bytes) -> bool:
-    """Whether a WebP holds a sequence of frames rather than one picture."""
     if head[12:16] != _WEBP_EXTENDED or len(head) <= _WEBP_FLAGS_AT:
         return False
     return bool(head[_WEBP_FLAGS_AT] & _WEBP_ANIMATION_FLAG)
 
 
-# Brands of a still image; every other ISO base-media file is video, for ffprobe to confirm.
 _HEIF_BRANDS = frozenset({b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"})
 
-# The AV1 flavour of the same container. `avif` is one picture; `avis` is a sequence of them.
 _AVIF_BRANDS = frozenset({b"avif", b"avis"})
 
-# Brands of a sequence, checked before `_HEIF_BRANDS`: an animated AVIF carries both.
 _SEQUENCE_BRANDS = frozenset({b"msf1", b"avis"})
 
-# Audio-only: the container is MP4's, so the brand is all there is.
 _AUDIO_BRANDS = frozenset({b"M4A ", b"M4B ", b"M4P ", b"F4A ", b"F4B "})
 
 
 def _iso_brands(head: bytes) -> list[bytes] | None:
-    """The brands in an ISO base-media header (`ftyp`), or None if this is not one."""
     if len(head) < 12 or head[4:8] != b"ftyp":
         return None
 
@@ -246,7 +196,6 @@ def _iso_brands(head: bytes) -> list[bytes] | None:
 
 
 def _matroska_doctype(head: bytes) -> bytes | None:
-    """The DocType of an EBML file (`matroska` or `webm`), found by its element id, or None."""
     if not head.startswith(_EBML):
         return None
 
@@ -264,11 +213,7 @@ def _matroska_doctype(head: bytes) -> bytes | None:
 
 
 def classify(head: bytes, tail: bytes) -> MediaType | Reason:
-    """What the bytes are, or the reason they are refused. Never both, never neither.
-
-    Formats that define their end are checked at the tail too; JPEG is exempt, as a motion photo
-    appends a video to the still.
-    """
+    # quirk: A motion photo appends a video after the end of its JPEG
     if head[:3] == b"\xff\xd8\xff":
         return _BY_NAME["jpeg"]
 
@@ -295,11 +240,9 @@ def classify(head: bytes, tail: bytes) -> MediaType | Reason:
 
 
 def _iso_media(brands: list[bytes]) -> MediaType | Reason:
-    """What an ISO base-media file is, by its brands."""
     if any(brand in _AUDIO_BRANDS for brand in brands):
         return Reason.NO_VIDEO_STREAM
     av1 = any(brand in _AVIF_BRANDS for brand in brands)
-    # A sequence first: it carries the still-image brands as well.
     if any(brand in _SEQUENCE_BRANDS for brand in brands):
         return _BY_NAME["avif-sequence" if av1 else "heic-sequence"]
     if av1:
@@ -308,46 +251,35 @@ def _iso_media(brands: list[bytes]) -> MediaType | Reason:
         return _BY_NAME["heic"]
     if brands[0] == b"qt  ":
         return _BY_NAME["mov"]
-    # Not an allowlist: real MP4s carry brands nobody has heard of; ffprobe judges.
+    # quirk: Real MP4 files carry brands nobody has heard of
     return _BY_NAME["mp4"]
 
 
 def detect(head: bytes, tail: bytes) -> MediaType | None:
-    """`classify`, for callers that only want to know whether it is media."""
     outcome = classify(head, tail)
     return outcome if isinstance(outcome, MediaType) else None
 
 
 def describe(head: bytes) -> str:
-    """What a refused file appears to be, for a log line; it decides nothing."""
     if _looks_like_a_web_page(head):
         return _WEB_PAGE
     guess = filetype.guess(bytearray(head))
     return str(guess.mime) if guess is not None else "unrecognized"
 
 
-#: What `describe` calls a web page, which the signature library has no matcher for.
 _WEB_PAGE = "text/html"
 
-#: How a web page starts, lowercased, once any byte order mark and leading whitespace are gone.
 _WEB_PAGE_OPENINGS = (b"<!doctype html", b"<html", b"<head", b"<body")
 
 
 def _looks_like_a_web_page(head: bytes) -> bool:
-    """Whether the leading bytes are markup a browser draws as a page: a label, never a verdict."""
     opening = head[:256].removeprefix(b"\xef\xbb\xbf").lstrip().lower()
     return opening.startswith(_WEB_PAGE_OPENINGS)
 
 
-# --- The gate -----------------------------------------------------------------------------
-
-
 @waits_on_storage
 def read_ends(path: Path) -> tuple[bytes, bytes, int]:
-    """The leading and trailing bytes, and the size; blocking, and slow on a share.
-
-    Opened non-blocking and checked on the descriptor, so a named pipe in a library cannot hang it.
-    """
+    # quirk: Opening a named pipe waits for a writer for ever unless it is opened non-blocking
     fd = os.open(system_path(path), os.O_RDONLY | O_NONBLOCK)
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
@@ -363,12 +295,10 @@ def read_ends(path: Path) -> tuple[bytes, bytes, int]:
 _UNSAFE_IN_NAME = re.compile(r"[^A-Za-z0-9._-]")
 
 
-#: The note beside a quarantined file: its name plus this, so the two sort together.
 NOTE_SUFFIX = ".why.json"
 
 
 def _write_note(destination: Path, note: dict[str, object], handle: str) -> None:
-    """Say why this file is here beside the file itself: the note travels with it, unlike a row."""
     try:
         write_bytes(
             destination.with_name(destination.name + NOTE_SUFFIX),
@@ -385,7 +315,6 @@ def _quarantine(
     *,
     note: dict[str, object],
 ) -> Path | None:
-    """Move a refused file away under a rebuilt name; where it went, or None if it could not."""
     directory = settings.quarantine_dir
     safe_name = _UNSAFE_IN_NAME.sub("_", path.name)[:64].lstrip(".") or "file"
     destination = directory / f"{handle}-{safe_name}"
@@ -393,7 +322,6 @@ def _quarantine(
     try:
         os.makedirs(system_path(directory), exist_ok=True)
 
-        # Two files under one temporary name collide; the earlier one is evidence.
         attempt = 1
         while os.path.exists(system_path(destination)):
             destination = directory / f"{handle}-{attempt}-{safe_name}"
@@ -411,12 +339,6 @@ def _quarantine(
 def verify_ingress(
     path: Path, *, origin: Origin, settings: Settings, tallied: bool = False
 ) -> IngressResult:
-    """Decide whether a file may enter Sift; `IngressRejected` if not.
-
-    The extension is never consulted: it is a claim, not evidence. A refused file Sift wrote is
-    moved to quarantine; one in the user's own library is left alone. `tallied`: the caller counts
-    its refusals and says them in one line (the pictures of one archive), so none is an event here.
-    """
     handle = hashed(str(path))
 
     try:
@@ -435,7 +357,6 @@ def verify_ingress(
         raise _reject(outcome, path, origin, settings, handle, describe(head), tallied)
 
     media = outcome
-    # Not checked, only said, so the log explains a type its name does not give.
     suffix = path.suffix.lower()
     if suffix and suffix not in _FAMILY_EXTENSIONS[media.family]:
         log.info(
@@ -448,7 +369,6 @@ def verify_ingress(
     return IngressResult(path=path, media=media, size=size, origin=origin)
 
 
-#: What a decoder answers of a file deleted since the gate read it, as of one it cannot read.
 _SAID_OF_A_GONE_FILE = frozenset({Reason.NOT_DECODABLE, Reason.ANIMATED_WEBP_UNREADABLE})
 
 
@@ -463,7 +383,6 @@ def _is_gone(path: Path) -> bool:
 
 
 def _gone(handle: str, origin: Origin) -> IngressRejected:
-    """The refusal of a file deleted before it was read: no security event, and nothing to move."""
     log.info("ingress.file_gone", handle=handle, origin=str(origin))
     return IngressRejected(Reason.UNREADABLE)
 
@@ -477,9 +396,6 @@ def _reject(
     detected: str | None,
     tallied: bool = False,
 ) -> IngressRejected:
-    """Quarantine if the file is Sift's to move, record it unless its caller tallies it, and build
-    the exception."""
-    # Read before the move; None, not zero, where it cannot be read.
     try:
         size = os.stat(system_path(path)).st_size
     except OSError:
@@ -516,23 +432,14 @@ def _reject(
     return IngressRejected(reason, detected=detected, quarantined_to=destination)
 
 
-# --- The decoder check --------------------------------------------------------------------
-
-
 async def verify_format(
     result: IngressResult, *, settings: Settings, tallied: bool = False
 ) -> None:
-    """Refuse a video in a format Sift keeps its tools from, before it is taken in.
-
-    ffprobe is asked, held to the decoders every later read is held to, and reads little past the
-    file's head. Any other answer lets the file in: broken or cut short is for its probe to say.
-    """
     if result.media.kind is not Kind.VIDEO:
         return
-    # Here, not at the top: the lanes load the content store, which imports the gate.
     from sift.kernel import lanes
 
-    # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
+    # quirk: ffprobe has no mark for the end of its options, so a file named -v reads as an option
     target = await lanes.ask(result.path, partial(real_path, result.path))
     argv = [settings.ffprobe_path, "-v", "error", "-probesize", "32", "-analyzeduration", "0"]
     argv += ["-show_entries", "stream=codec_name", "-of", "csv=p=0", tool_path(target)]
@@ -551,15 +458,12 @@ async def verify_format(
 
 
 async def verify_decodable(result: IngressResult, *, settings: Settings) -> None:
-    """Confirm a file really decodes and has a picture, before anything decodes it for real."""
     if result.media.name == "webp-animated":
         await _verify_animated_webp(result, settings=settings)
         return
 
-    # Here, not at the top: the lanes load the content store, which imports the gate.
     from sift.kernel import lanes
 
-    # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
     target = await lanes.ask(result.path, partial(real_path, result.path))
 
     argv = [
@@ -580,7 +484,6 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
     try:
         probe = await run_tool(argv, time_limit=_PROBE_TIMEOUT_SECONDS)
     except SubprocessError:
-        # Not answered is not broken: a stalled share is no standing verdict.
         raise await _reject_decoded(Reason.TIMED_OUT, result, settings, handle, "timeout") from None
 
     if probe.returncode != 0:
@@ -597,7 +500,6 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
 
 
 def _refusal(stderr: bytes) -> tuple[Reason, str]:
-    """Why ffprobe refused a file, and what it said, or the name of a format it was kept from."""
     detail = stderr.decode("utf-8", "replace").strip()
     kept = refused_format(detail)
     return (Reason.NOT_DECODABLE, detail) if kept is None else (Reason.FORMAT_NOT_PROCESSED, kept)
@@ -606,7 +508,6 @@ def _refusal(stderr: bytes) -> tuple[Reason, str]:
 async def verify_probed(
     result: IngressResult, argv: list[str], *, settings: Settings
 ) -> dict[str, Any]:
-    """`verify_decodable` asked of the reader's own ffprobe `argv`, whose JSON answer it returns."""
     handle = hashed(str(result.path))
     try:
         probe = await run_tool(
@@ -644,9 +545,7 @@ async def verify_probed(
 
 
 def _within_pixel_cap(stdout: bytes) -> bool:
-    """Whether every video stream sits within the pixel ceiling, against a decode bomb."""
     for line in stdout.decode("utf-8", "replace").splitlines():
-        # Parsed, never raising: an exception here would abandon the bomb check.
         dims = [
             value for value in (as_int(field) for field in line.split(",")) if value is not None
         ]
@@ -656,8 +555,6 @@ def _within_pixel_cap(stdout: bytes) -> bool:
 
 
 async def _verify_animated_webp(result: IngressResult, *, settings: Settings) -> None:
-    """The same two questions, asked of the tool that can read an animated WebP."""
-    # Here, not at the top: the content store the WebP module reads is built on this gate.
     from sift.kernel import webp
 
     handle = hashed(str(result.path))
@@ -682,7 +579,6 @@ async def _reject_decoded(
     detail: str | None,
     tallied: bool = False,
 ) -> IngressRejected:
-    """Build the refusal on a thread: refusing a file Sift wrote moves it."""
 
     def refuse() -> IngressRejected:
         if reason in _SAID_OF_A_GONE_FILE and _is_gone(result.path):
@@ -692,18 +588,13 @@ async def _reject_decoded(
     return await asyncio.to_thread(refuse)
 
 
-# --- Keeping the gate the only way in -----------------------------------------------------
-
-
 def unguarded_ingress(source_root: Path) -> Iterator[str]:
-    """Yield a complaint for every place a file could get in without being verified."""
     ingest_calls = {
         "ingest",
         "hash_file",
         "identity_file",
         "content_hash",
         "index_asset",
-        # Recording an asset or its place is indexing it, whoever computed the digest.
         "upsert_asset",
         "add_location",
     }
@@ -747,7 +638,6 @@ def _called_name(node: ast.Call) -> str | None:
 
 
 def _extension_literals(tree: ast.AST) -> Iterator[set[str]]:
-    """Every collection of string constants in a module, a dict's keys included."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Set | ast.List | ast.Tuple):
             elements: list[ast.expr] = list(node.elts)

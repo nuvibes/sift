@@ -1,10 +1,3 @@
-# Second person: the docs speak to the reader about the reader's own Sift and library, never "this
-# Sift" or "this library" in their own voice ("Sift keeps your library on this device"). The computer
-# the reader is on is "this device", as the screen says it, and MachineNames holds the other names
-# for it. A screen label written in bold (**This Sift**) is quoted, and the rule leaves it; a
-# settings path is never read (TokenIgnores). The generated settings pages are left out in
-# .vale.ini, because their rows are the registry's copy as the screen draws it; their openings are
-# read on their own.
 extends: existence
 message: "Write your Sift, your library or this device, not '%s'."
 level: error

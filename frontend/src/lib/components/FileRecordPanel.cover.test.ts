@@ -1,5 +1,3 @@
-/* A file's record: where it is on disk, and the three presses that change the file and read it
- * again (the song name put back, a past act undone, a stash-box answered). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';

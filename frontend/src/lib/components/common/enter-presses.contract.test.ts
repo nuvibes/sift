@@ -1,7 +1,3 @@
-/* Every one-line box answers Enter: inside a sheet (`Modal`, `ConfirmDialog`) or a form it does
- * without asking, and anywhere else a screen hands it the press beside it (`onEnter`) or answers
- * the key itself. Static: it reads the source, so a new box with no Enter fails here. */
-
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,17 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
-/** A one-line box: the primitives that draw one, or a bare text input. NumberInput commits on
- *  Enter itself and is not one of them. */
 const ONE_LINE =
 	/<(TextInput|PasswordInput)\b|<input\b(?![^>]*type="(checkbox|radio|file|range|color|hidden)")/;
 
-/** Where Enter is already answered: a sheet, a form, a press handed over, or the key read. */
 const ANSWERED =
 	/<(Modal|ConfirmDialog|form|FormCard)\b|\bonEnter\(|['"]Enter['"]|onsubmit|onchange=\{/;
 
-/** Boxes with nothing to press: what is typed acts as it is typed. Named, so a new one is a
- *  decision. */
 const NOTHING_TO_PRESS: Record<string, string> = {
 	'lib/components/shell/ClauseEditor.svelte': 'narrows the list as it is typed'
 };
@@ -35,7 +26,6 @@ function everySvelteFile(dir: string): string[] {
 	return found;
 }
 
-/** The screens that draw a one-line box and answer Enter nowhere in the file. */
 function unanswered(): string[] {
 	return everySvelteFile(SOURCE)
 		.map((path) => [relative(SOURCE, path).replaceAll('\\', '/'), readFileSync(path, 'utf8')])

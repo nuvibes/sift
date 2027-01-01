@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a read may ask of the counts kept for a reader."""
 
 from __future__ import annotations
 

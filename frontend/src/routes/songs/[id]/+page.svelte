@@ -1,6 +1,4 @@
 <script lang="ts">
-	/* One song: its cover and name, who it credits, the files that carry it, and what else those
-	 * files reach. */
 	import type { Crumb } from '$lib/components/common';
 	import { coverBody, type Frame, type CoverMore } from '$lib/entity/cover-frame';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
@@ -84,12 +82,10 @@
 		| 'vault'
 	>;
 
-	/** What a song with no cover is drawn as, here and on its card: the Music page's own glyph. */
 	const MUSIC = iconOf('song');
 
 	const songId = $derived(page.params.id ?? '');
 	const here = stillHere(() => songId);
-	/* History has no wall behind it, so it is kept out of `tabsFor`. */
 	const HISTORY = 'history';
 
 	const asked = $derived(page.url.searchParams.get('show'));
@@ -97,14 +93,10 @@
 	const shown = $derived<RelatedKind>(chosenTab('song', asked));
 	const fileWords = new TabWords();
 
-	/* The subject, shared with every other entity page: a re-read leaves this song on screen,
-	   and `follow` re-reads a name, a heart or a cover that has moved. */
 	const subject = new EntitySubject<Song>((id) => api.get<Song>(`/songs/${id}`));
 	subject.follow(() => songId);
 	const song = $derived(subject.value);
 
-	/* Everything the record is made of, in one place: the summary under the name, the panel
-	   beside it and the form are three surfaces over the same facts. */
 	const recordValues = $derived({
 		name: song?.name ?? '',
 		details: song?.notes ?? '',
@@ -112,22 +104,17 @@
 	});
 	let confirmDelete = $state(false);
 	let mergeOpen = $state(false);
-	/* Which one the merge sheet was opened on, for an answer that lands once another is open. */
 	let merging = '';
 	let confirmVault = $state(false);
 
-	/* Sharing a song shares every file carrying it, and keeps doing so as more files are set to
-	   it: the point of sharing a subject rather than a folder. */
 	let shareOpen = $state(false);
 	const shareTarget = $derived<ShareTarget | null>(
 		song ? { type: 'song', id: song.id, label: song.name } : null
 	);
 
-	/* The numbers beside the tab words, asked for all together when the page settles. */
 	const counts = new TabCounts();
 	let editing = $state(false);
 
-	/* What this page can do to this song, behind the one door every entity page wears. */
 	const options = $derived<Verb[]>([
 		...(session.isAdmin
 			? [
@@ -155,8 +142,6 @@
 					}
 				]
 			: askForThing(false, 'song', song)),
-		/* Only reachable with Hidden open: with it shut, a hidden song's page answers that it is
-		   not here. */
 		song?.vault
 			? {
 					id: 'unhide',
@@ -172,8 +157,6 @@
 				}
 	]);
 
-	/* Hiding the song and bringing it back, through the ONE mechanism every wall and page uses
-	   (`setHidden`: the Privacy wording, the refusal with no PIN set, the Undo). */
 	const hiddenAs = $derived({
 		noun: 'Song',
 		stays: vault.unlocked,
@@ -186,7 +169,6 @@
 		if (!song) return;
 		const one = song.id;
 		const moved = await setHidden([one], true, hiddenAs);
-		// Away from a page that is about to stop answering: hidden, it is not here for you.
 		if (moved.length > 0 && here(one)) await leaveFor('/songs');
 	}
 
@@ -196,11 +178,8 @@
 		const moved = await setHidden([one], false, hiddenAs);
 		if (moved.length > 0) subject.amend(one, { vault: false });
 	}
-	/** Whether the picture chooser is open. Opened by the pencil on the cover. */
 	let pickingPicture = $state(false);
 
-	/* WHO MADE IT, for the line under the name: by hand, from AcoustID, or from a download's
-	   page. */
 	let madeBy = $state<Maker | null>(null);
 	let madeByFor = $state('');
 	$effect(() => {
@@ -212,11 +191,8 @@
 		});
 	});
 
-	/** The whole record, saved once. The name, the details and the artists are three routes; what
-	 * changed is what is sent. */
 	async function saveRecord(draft: Record<string, unknown>) {
 		if (!song) return;
-		/* Held from the press: the page may be on another song before the last write goes. */
 		const one = song;
 		const wanted = String(draft.name ?? '').trim() || one.name;
 		if (wanted !== one.name) {
@@ -234,8 +210,6 @@
 		toasts.show('Details saved', { tone: 'success' });
 	}
 
-	/* The form's list as names: trimmed, blanks dropped, each once (the first spelling kept), in
-	   the order they were put. */
 	function artistsOf(value: unknown): string[] {
 		const listed = Array.isArray(value) ? value.map((one) => String(one).trim()) : [];
 		const seen = new Set<string>();
@@ -248,10 +222,8 @@
 	}
 
 	$effect(() => counts.follow('song', songId));
-	/* The strip's numbers follow the library as its walls do: History has no wall to report one. */
 	reloadOnLibraryChange(() => counts.refresh());
 
-	/* How many files the Files tab holds while picks filter it (null: nothing picked). */
 	let narrowedFiles = $state<number | null>(null);
 	let narrowedAsk = 0;
 	$effect(() => {
@@ -281,7 +253,6 @@
 		}
 	]);
 
-	/* This account's own opinion of the song, not the song's. */
 	async function heart(favorite: boolean) {
 		if (!song) return;
 		try {
@@ -304,8 +275,6 @@
 		}
 	}
 
-	/* The cover, chosen from the song's own files: a still of a video set to this music. */
-	/* Bound to its own id: the header's Undo may be pressed once another song is on screen. */
 	const coverOf =
 		(one: string) => async (assetId: string | null, atMs: number | null, more?: CoverMore) => {
 			subject.value = await api.put<Song>(`/songs/${one}/cover`, {
@@ -329,7 +298,6 @@
 		}
 	}
 
-	/* A picture from outside the library, an album's sleeve say. */
 	async function uploadCover(file: File) {
 		if (!song) return;
 		const form = new FormData();
@@ -338,8 +306,6 @@
 		toasts.show('Cover set', { tone: 'success' });
 	}
 
-	/* Taking a file off the song. The file stays exactly where it is on disk and keeps its
-	   fingerprints; only its Music field is emptied, which the wording says. */
 	async function takeOff(assetId: string, forget: (id: string) => void) {
 		if (!song) return;
 		const { id, name: called } = song;
@@ -371,9 +337,6 @@
 
 <svelte:head><title>Song</title></svelte:head>
 
-<!-- A link dropped anywhere on this page is fetched and put on this song, as one dropped on its
-     card on the Music wall is. Only while there IS one: a page still settling has no id to aim
-     at. See `EntityDropZone`. -->
 {#if song}
 	<EntityDropZone kind="song" id={song.id} name={song.name} />
 {/if}
@@ -392,7 +355,6 @@
 {:else}
 	{@const held = song}
 	{#snippet tabStrip()}
-		<!-- Drawn with its numbers, so a number landing never widens a tab under the hand. -->
 		{#if counts.answered}
 			<EntityTabs
 				tabs={tabsCarryingPicks(tabs, page.url)}
@@ -463,9 +425,6 @@
 			{/snippet}
 		</PageFrame>
 	{:else if showingHistory}
-		<!-- History draws the identity and the tab strip in the shape every other tab does
-		     (`PageAbove`, then the strip as the heading row), so the strip stands at one height
-		     on every tab. -->
 		<EntityHistory
 			{crumbs}
 			{identity}
@@ -500,7 +459,6 @@
 							/>
 						{/snippet}
 						{#snippet menuExtra(item, grid)}
-							<!-- Admin only: the cover and which files carry it are the song itself. -->
 							{#if session.isAdmin}
 								<ContextMenuGroup>
 									<ContextMenuItem
@@ -559,10 +517,8 @@
 {/if}
 
 <ShareDialog bind:open={shareOpen} targets={shareTarget ? [shareTarget] : []} />
-<!-- Renaming an artist on every song, from the right-click on an artist under the name. -->
 <ArtistRenameDialog />
 
-<!-- No button of its own: the row in the Options menu opens it. -->
 {#if song}
 	<MergeEntities
 		people={[{ id: song.id, name: song.name, files: song.item_count }]}
@@ -575,7 +531,6 @@
 	/>
 {/if}
 
-<!-- The pencil's sheet: the song's own files, through the same route the menu writes through. -->
 {#if song}
 	<PickPicture
 		bind:open={pickingPicture}

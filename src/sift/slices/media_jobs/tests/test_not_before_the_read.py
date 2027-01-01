@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pass waiting on files still being read says no less time than the read does.
-
-Priced from its own items alone (a thumbnail is a fifth of a second), Generate would say "under a
-minute" for most of a first import and finish minutes later, because every file it counts is
-behind the read.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +31,6 @@ from sift.slices.media_jobs.share_pace import PACE_WINDOW_SECONDS, PACED_BY_SHAR
 
 pytestmark = pytest.mark.unit
 
-#: What a folder never read leaves without a time.
 EVERY_ROW = _counting(FilesToRead(uncounted=1))
 ROUTER = sys.modules[not_known_yet.__module__]
 share_pace = sys.modules[ShareWaits.__module__]
@@ -60,14 +53,10 @@ def test_a_pass_after_the_read_says_at_least_what_the_read_says() -> None:
     said = not_before_the_read(answer)
 
     assert (said["generate"].quick_seconds, said["generate"].slow_seconds) == (120, 240)
-    # Identify's files come from the read as well.
     assert (said["identify"].quick_seconds, said["identify"].slow_seconds) == (120, 240)
 
 
 def test_a_read_with_files_waiting_and_none_queued_leaves_the_pass_its_own_range() -> None:
-    """Files away from their folders wait for the read and nothing queues them: the read says
-    nothing, and a pass after it that has measured its own range keeps it rather than saying
-    nothing too."""
     answer = {
         "scan": _family("Scan", waiting=80, quick=None, slow=None),
         "identify": _family("Identify", waiting=230, quick=600, slow=1000),
@@ -90,8 +79,6 @@ def test_once_everything_is_read_a_pass_keeps_its_own_price() -> None:
 
 
 def test_the_pictures_coming_from_the_read_are_generate_running() -> None:
-    """At the tail of a first import Generate would read "Not started" between one file's last
-    picture and the next file's read: its work is on the way and none of it queued yet."""
     read = _family("Scan", waiting=20, quick=30, slow=60).model_copy(update={"outstanding": 12})
     answer = {"scan": read, "generate": _family("Generate", waiting=40, quick=5, slow=9)}
 
@@ -116,8 +103,6 @@ async def _nothing(_context: object) -> None:
 
 
 class _Book:
-    """A ledger pricing every file at a second, writing down what each family was priced from."""
-
     def __init__(self) -> None:
         self.left: dict[str, float] = {}
         self.kinds: dict[str, dict[str, float]] = {}
@@ -130,15 +115,12 @@ class _Book:
         self.kinds[family.value] = dict(kinds or {})
         return Estimate(quick_seconds=int(left), slow_seconds=int(left), items=100, at_once=1)
 
-    def row(self, *_args: object, **_named: object) -> None:
-        """A row's words are not written down here."""
+    def row(self, *_args: object, **_named: object) -> None: ...
 
-    def open_run(self, _family: Family) -> None:
-        """No run is open here."""
+    def open_run(self, _family: Family) -> None: ...
 
 
 def _first_import() -> dict[str, KindOfWork]:
-    """The admin's screen at minute 48: 23,167 files read in and lacking their work."""
     for job_type, family in (
         ("walking", Family.SCAN),
         ("thumbnail", Family.GENERATE),
@@ -159,7 +141,6 @@ def _first_import() -> dict[str, KindOfWork]:
     }
 
 
-#: 100,296 files listed, 23,167 of them read: 77,129 still to read, a tenth of them videos.
 _LISTED_UNREAD = {"video": 7712.9, "image": 69416.1}
 
 
@@ -178,8 +159,6 @@ async def test_while_a_folder_is_uncounted_nothing_from_the_scan_on_shows_a_time
 
 
 async def test_while_a_folder_read_before_is_listed_again_only_the_scan_row_waits_for_it() -> None:
-    """Its files are in the library's own count already, so the passes after the read know what
-    they have left."""
     ledger = _Book()
 
     families = await _families(
@@ -219,7 +198,6 @@ def test_a_read_listing_a_folder_it_read_before_leaves_a_pass_its_own_range() ->
 
     assert (listing.quick_seconds, listing.time_unknown) == (60, None)
     assert (reading.quick_seconds, reading.time_unknown) == (None, "Estimating.")
-    # With files listed and not read yet a pass waits for the read, whatever folder is listed.
     assert _listing_again(FilesToRead(uncounted=1, read_before=1))
     assert not _listing_again(FilesToRead({"video": 4.0}, uncounted=1, read_before=1))
     assert not _listing_again(None)
@@ -235,15 +213,12 @@ async def test_once_every_folder_is_counted_the_files_left_include_the_unread_on
         unread=FilesToRead(by_kind=dict(_LISTED_UNREAD), uncounted=0),
     )
 
-    # Before: 23,167 a product. After: the 77,129 still to read as well, and a preview only of
-    # the videos among them.
     assert book.left["generate"] == 23167 + 77129 + 23167 + 7713
     assert book.left["identify"] == book.left["semantic"] == 23167 + 77129
     assert book.kinds["generate"]["video"] == pytest.approx(2 * 7712.9)
     generate = families["generate"]
     assert generate.time_unknown is None
     assert generate.quick_seconds is not None and generate.quick_seconds >= 77129
-    # The row itself counts files once: the parts are made for the same files.
     assert (generate.done, generate.total) == (0, 23167 + 77129)
 
 
@@ -271,7 +246,6 @@ def test_the_share_is_named_on_each_pass_with_a_task_running_and_on_no_other() -
     assert not_known_yet({"scan": read}, counting=(), pace=said)["scan"].pace == said
     idle = read.model_copy(update={"outstanding": 0, "running": 0})
     assert not_known_yet({"scan": idle}, counting=(), pace=said)["scan"].pace is None
-    # Work waiting with nothing of it running reads nothing from the share: no blame.
     held = read.model_copy(update={"outstanding": 11, "running": 0})
     assert not_known_yet({"scan": held}, counting=(), pace=said)["scan"].pace is None
     making = _family("Generate", waiting=9, quick=30, slow=60).model_copy(update={"running": 3})
@@ -322,7 +296,6 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
         (films,): "Films",
         (shows, "/disk/Local", films): "Films and Shows",
         (trips, films, shows): "Films, Shows and Trips",
-        # Past three, two named and the rest counted: never a list of every folder.
         (trips, films, shows, "/nas/Zoo", "/nas/Art"): "Art, Films and 3 more",
     }
     for where, folders in named.items():
@@ -333,7 +306,6 @@ async def test_the_share_setting_the_pace_is_named_by_its_folders(
     monkeypatch.setattr(
         share_pace.lanes, "installed", lambda: SimpleNamespace(readings=lambda: given)
     )
-    # The share's own count leaves out what the tools read through it: no figure is said.
     said = await share_pace._paced_by(_Folders(films))
     assert said == "The network share with Films is limiting the speed of this task."
 
@@ -376,7 +348,6 @@ def test_a_share_is_named_only_when_its_readers_waited_most_of_the_last_minute()
     assert stale.busiest(_readings(nas=500.0), 10 * PACE_WINDOW_SECONDS) is None
     assert stale.busiest(_readings(nas=500.0), 11 * PACE_WINDOW_SECONDS) is None, "begun again"
 
-    # Read every half minute, the minute slides: a long wait that has aged out no longer counts.
     sliding = ShareWaits()
     half = PACE_WINDOW_SECONDS / 2
     sliding.busiest(_readings(nas=0.0), 0.0)
@@ -421,7 +392,6 @@ def test_a_familys_workers_are_the_caps_of_its_kinds_with_work_not_the_pools() -
         "preview": KindOfWork(done=0, outstanding=0, failed=0, waiting=0),
     }
     assert _running_together(pool, types, work) == 2  # type: ignore[arg-type]
-    # With nothing waiting anywhere, what the family could use: every kind's cap.
     assert _running_together(pool, types, {}) == 9  # type: ignore[arg-type]
     assert _running_together(pool, types) == 9  # type: ignore[arg-type]
     assert _running_together(None, types, work) == 1

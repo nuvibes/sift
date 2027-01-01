@@ -1,5 +1,3 @@
-/* The sweep watcher, which has to survive the screen that started it. */
-
 import { pageOf, passOf, range, record } from '$lib/jobs/testing-records';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,19 +18,15 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/* One page of a sweep. `parent` is what makes the chain a chain: the first page has none, and each
- * later one hangs off the page that queued it. */
 function sweepPage(id: string, state: string, at: number, parent: string | null = null) {
 	return { id, parent_id: parent, state, created_at: at, note: null };
 }
 
-/* The two routes `resume` reads, answered by what each query asks for. */
 function answering(options: { sweeps: ReturnType<typeof sweepPage>[]; scansWaiting?: number }) {
 	mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 		const query = init?.query ?? {};
 		if (query.type === 'face_sweep') return Promise.resolve({ jobs: options.sweeps });
 		if (query.type === 'face_scan') {
-			// Split across the two states the caller sums, so the total is what it asked for.
 			const waiting = options.scansWaiting ?? 0;
 			return Promise.resolve({ total: query.state === 'queued' ? waiting : 0 });
 		}
@@ -60,9 +54,6 @@ describe('picking up a sweep that is already running', () => {
 	});
 
 	it('follows a run that has finished queueing while its scans carry on', async () => {
-		/* The state somebody reopening the screen is most likely to arrive in, and the easy one
-		 * to get wrong: no sweep job is working, so "is a sweep running" reads as no, and the
-		 * hours of actual scanning would have nothing on screen at all. */
 		answering({
 			sweeps: [sweepPage('page-2', 'done', 200, 'page-1'), sweepPage('page-1', 'done', 100, null)],
 			scansWaiting: 412
@@ -93,8 +84,6 @@ describe('picking up a sweep that is already running', () => {
 	});
 
 	it('does not walk out of the run when a page id loops back on itself', async () => {
-		/* A guard rather than a scenario: a job whose parent chain cycles would spin forever here,
-		 * in a function called on every mount. */
 		answering({
 			sweeps: [
 				sweepPage('page-a', 'running', 200, 'page-b'),
@@ -110,7 +99,6 @@ describe('picking up a sweep that is already running', () => {
 
 describe('saying roughly how long is left', () => {
 	it('rounds to what somebody would plan around', () => {
-		/* Deliberately vague. */
 		expect(describeWait(20)).toBe('under a minute left');
 		expect(describeWait(59)).toBe('under a minute left');
 		expect(describeWait(60)).toBe('under 5 minutes left');
@@ -120,16 +108,12 @@ describe('saying roughly how long is left', () => {
 	});
 
 	it('never says nothing is left while files are still queued', () => {
-		/* A run down to its last file is still running, and "0 minutes left" beside a bar that is
-		 * not full reads as a fault. */
 		expect(describeWait(0)).toBe('under a minute left');
 	});
 });
 
 describe('what a failure says', () => {
 	it('drops the exception class the queue records in front of the message', async () => {
-		/* The queue stores the class name and the message, which is what an admin reading the
-		 * jobs dashboard wants. */
 		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 			const query = init?.query ?? {};
 			if (query.state === 'failed' && query.parent_id === 'page-1') {
@@ -148,14 +132,12 @@ describe('what a failure says', () => {
 	});
 });
 
-/* What a run that was switched off halfway says when it ends. */
 describe('what is said when a run ends', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		sweep.stopped();
 	});
 
-	/** Follow a run, let one tick pass, and hand back whatever was announced. */
 	async function ranToTheEnd(options: {
 		enabled: boolean;
 		note?: string | null;
@@ -172,7 +154,6 @@ describe('what is said when a run ends', () => {
 			if (path === '/faces/settings') return Promise.resolve({ enabled: options.enabled });
 			const query = init?.query ?? {};
 			if (query.type === 'face_sweep') return Promise.resolve({ jobs: [page] });
-			// The run's children: how many files it queued.
 			if (query.type === 'face_scan' && query.state === undefined) {
 				return Promise.resolve({ jobs: [], total: options.queued ?? 0 });
 			}
@@ -231,8 +212,6 @@ describe('what is said when a run ends', () => {
 	});
 
 	it('says what the run DID, not what it was about to do', async () => {
-		/* Not the sweep's own note, which is about QUEUEING and is written the moment the walk
-		 * over the library finishes, while every one of those scans is still to run. */
 		const said = await ranToTheEnd({
 			enabled: true,
 			note: '40 files queued to scan.',
@@ -250,9 +229,6 @@ describe('what is said when a run ends', () => {
 	});
 
 	it('lets the sweep speak for a run that found nothing to do', async () => {
-		/* The one case where the sweep's own sentence is the right one out here: it is already
-		   in the past tense, and it names the reason (the settings), which nothing at this end
-		   knows. */
 		const said = await ranToTheEnd({
 			enabled: true,
 			note: 'Everything has already been scanned under these settings.',
@@ -263,8 +239,6 @@ describe('what is said when a run ends', () => {
 	});
 
 	it('says the queue was skipped when the switch went off underneath it', async () => {
-		/* The claim somebody acts on. An empty queue is not the same as a library that has been
-		   looked at, and from out here the two are identical. */
 		const said = await ranToTheEnd({ enabled: false });
 
 		expect(said).toMatch(/turned off/i);
@@ -273,8 +247,6 @@ describe('what is said when a run ends', () => {
 	});
 
 	it('still announces the ending when the settings answer cannot be read', async () => {
-		/* A settings read that fails must not turn a completed run into a warning about a switch
-		   nobody touched, and it must not swallow the ending either. */
 		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 			if (path === '/faces/settings') return Promise.reject(new Error('offline'));
 			const query = init?.query ?? {};

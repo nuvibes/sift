@@ -1,5 +1,3 @@
-/* A share a Sift on another computer names is asked about once, before anything touches it. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -12,7 +10,6 @@ vi.mock('./paths', async (importOriginal) => ({
 	dragAddonFile: () => FAKE_ADDON
 }));
 
-/* The transfer runs in a second process in the application, and a test must never start one. */
 vi.mock('./transfers', () => ({
 	transfers: () => ({
 		start: async (
@@ -27,7 +24,6 @@ vi.mock('./transfers', () => ({
 	})
 }));
 
-/* Whether a share answers is the network's question; here the test says, and counts the asking. */
 const shareAnswers = vi.hoisted(() => ({ reached: new Set<string>(), touched: [] as string[] }));
 vi.mock('./assets', async (importOriginal) => {
 	const real = await importOriginal<typeof import('./assets')>();
@@ -148,7 +144,6 @@ describe('a drag from a Sift on another computer', () => {
 		expect(dialogCalls).toHaveLength(1);
 		expect(dialogCalls[0]?.message).toBe(`Open files directly from ${SHARE}?`);
 		expect(dialogCalls[0]?.detail).toContain(AWAY);
-		/* The safe answer is the default and the one Escape gives. */
 		expect(dialogCalls[0]).toMatchObject({ defaultId: NO, cancelId: NO });
 		expect(saved).toEqual([]);
 	});
@@ -191,7 +186,6 @@ describe('a drag from a Sift on another computer', () => {
 		await drag();
 		expect(saved).toEqual([{ origin: AWAY, share: SHARE }]);
 
-		/* Another file: the first one was fetched, and is dragged from where it landed. */
 		expect(await drag('A2')).toBe('dragged');
 		expect(shareAnswers.touched).toEqual([FILE]);
 		expect(addon.calls.at(-1)).toMatchObject({ verb: 'startDrag', path: FILE });

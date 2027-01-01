@@ -1,12 +1,3 @@
-/*
- * THE ORDERS A WALL OFFERS, and what it calls them.
- *
- * Favorites offers two orders no other wall of files does (when each heart was pressed, either way
- * round), and the wall of marks names its time orders by what they read (when each mark was made).
- * Asserted on the menu the bar is handed and on the order a page is asked in, which is the whole of
- * both behaviours a test without a browser can see. That the server obeys the order is pinned where
- * the statement lives.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -84,7 +75,6 @@ describe('the Favorites orders', () => {
 
 		expect(labelOf('favorited')).toBe('Recently favorited');
 		expect(labelOf('favorited_oldest')).toBe('Oldest favorited');
-		// The whole vocabulary is still there beside them.
 		expect(labelOf('newest')).toBe('Newest first');
 		expect(labelOf('favorite')).toBeUndefined();
 	});

@@ -1,4 +1,3 @@
-/* Swaps in progress past the first read, and one in a state with no words of its own. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

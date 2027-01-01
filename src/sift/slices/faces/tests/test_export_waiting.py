@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The facial fingerprints file carries the people waiting for a matching face as well as the
-people Sift can recognize, and refuses whoever a swap refuses."""
 
 from __future__ import annotations
 
@@ -95,8 +93,6 @@ def _rows(pack: packs.Pack) -> dict[str, int]:
 def test_a_library_that_recognizes_nobody_exports_everyone_waiting_by_name(
     client: TestClient,
 ) -> None:
-    """A folder import on a library with no files: nobody recognized, three waiting, and the
-    file carries the three with the faces the waiting list counts, the models never fetched."""
     turn_on(client)
     sign_in(client, "admin")
     write(
@@ -121,7 +117,6 @@ def test_a_library_that_recognizes_nobody_exports_everyone_waiting_by_name(
 def test_a_person_and_an_entry_of_one_name_are_one_person_in_the_file(
     client: TestClient,
 ) -> None:
-    """Faces joined by their picture, the other names joined, and her own confirmed count."""
     turn_on(client)
     sign_in(client, "admin")
     write(
@@ -138,15 +133,12 @@ def test_a_person_and_an_entry_of_one_name_are_one_person_in_the_file(
 
     assert (person.name, len(person.faces), person.confirmed) == ("Neve Arbor", 3, 2)
     assert person.aliases == ("Neve A",)
-    # Carried, but as the person she already is, so the line under Export counts nobody more.
     assert (waiting["exportable"], waiting["items"][0]["exportable"]) == (0, True)
 
 
 def test_only_the_waiting_list_s_entries_with_this_model_s_faces_are_carried(
     client: TestClient,
 ) -> None:
-    """Another model's numbers mean nothing elsewhere; a swap's entry waits on a person's page;
-    a claimed entry is somebody already; one an Undo declined is still on the list."""
     turn_on(client)
     sign_in(client, "admin")
     write(
@@ -222,8 +214,6 @@ def test_a_picked_person_deleted_since_is_left_out_and_the_rest_still_go(
 def test_a_person_kept_local_never_leaves_in_a_file_nor_does_their_name(
     client: TestClient,
 ) -> None:
-    """Kept local: refused from everyone and from a pick, and an entry waiting under the same name
-    is refused with them, since it would carry the name out."""
     turn_on(client)
     sign_in(client, "admin")
     write(
@@ -252,7 +242,6 @@ def test_a_person_kept_local_never_leaves_in_a_file_nor_does_their_name(
 
 
 def test_do_not_swap_keeps_nobody_out_of_a_file(client: TestClient) -> None:
-    """A person marked Do not swap still goes in a file: that file is Kept local's door alone."""
     turn_on(client)
     sign_in(client, "admin")
     write(
@@ -305,8 +294,6 @@ def test_nobody_to_carry_is_refused_in_words_and_recognition_off_counts_nobody(
 def test_two_libraries_files_both_stay_where_two_files_of_one_name_replace(
     client: TestClient,
 ) -> None:
-    """A file is an edition of every earlier file of its name, so a library's own name is what
-    keeps a second library's file from deleting the first one's waiting people."""
     turn_on(client)
     sign_in(client, "admin")
 
@@ -351,7 +338,6 @@ def test_two_libraries_files_both_stay_where_two_files_of_one_name_replace(
 async def test_a_file_carries_a_waiting_person_s_pictures_only_when_asked(
     service: FaceService, store: Store, temp_db: Database
 ) -> None:
-    """Built from what is stored, no model loaded: the numbers are already here."""
     pack = packs.build(
         name="a file",
         version="1",
@@ -401,7 +387,6 @@ async def test_a_file_carries_a_waiting_person_s_pictures_only_when_asked(
             name="mine",
             version="1",
             person_ids=[],
-            # One claimed since the list was read is left out.
             entry_ids=["e-claimed", entry_id],
             include_pictures=False,
         ),

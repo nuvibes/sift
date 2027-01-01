@@ -1,5 +1,3 @@
-/* The explorer's own drawing: the folders in a folder, and what it says when it cannot read one. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -28,7 +26,6 @@ function json(body: unknown, status = 200): Response {
 	});
 }
 
-/** The read this draws from: the folder tree. The files are the wall's, not this component's. */
 function serving(over: { folders?: unknown | 'refuse'; assets?: unknown } = {}) {
 	const mock = vi.fn(async (url: URL | RequestInfo): Promise<Response> => {
 		const path = new URL(String(url), 'http://sift.test').pathname;
@@ -36,8 +33,6 @@ function serving(over: { folders?: unknown | 'refuse'; assets?: unknown } = {}) 
 			if (over.folders === 'refuse') return json({ detail: 'no' }, 500);
 			return json(over.folders ?? FOLDERS);
 		}
-		// Still answered, because the properties panel counts what is in a folder through it, but
-		// nothing this component DRAWS comes from here.
 		if (path.endsWith('/assets')) return json(over.assets ?? { items: [], total: 0 });
 		if (path.endsWith('/sharing/reach')) {
 			return json({
@@ -49,7 +44,6 @@ function serving(over: { folders?: unknown | 'refuse'; assets?: unknown } = {}) 
 				users: []
 			});
 		}
-		// An admin's folder also asks for its ZIP files.
 		if (path.endsWith('/photo-sets/zips')) return json({ zips: [] });
 		return json({});
 	});
@@ -57,7 +51,6 @@ function serving(over: { folders?: unknown | 'refuse'; assets?: unknown } = {}) 
 	return mock;
 }
 
-/** Let the mount's own fetch land. `flushSync` alone only drains Svelte, not the network. */
 async function settle(times = 4) {
 	for (let round = 0; round < times; round += 1) {
 		await new Promise((done) => setTimeout(done, 0));
@@ -93,8 +86,6 @@ describe('the folder explorer', () => {
 		expect(shown()).toContain('Archive');
 	});
 
-	/* One hover box for every tile: a folder's marks sit on its name's line, the tile's foot,
-	 * and never on a line of their own. */
 	it("puts a tile's marks on its name's line, so every tile is one height", async () => {
 		serving({
 			folders: {
@@ -109,13 +100,11 @@ describe('the folder explorer', () => {
 		for (const tile of tiles) {
 			const pressed = tile.querySelector('button');
 			const kids = [...(pressed?.children ?? [])].map((one) => one.className.split(' ')[0]);
-			// The picture, then the foot: nothing else is a row of the tile.
 			expect(kids).toEqual(['art', 'foot']);
 		}
 		expect(host.querySelector('.foot .marks')).not.toBeNull();
 	});
 
-	/* The newest file under each folder walks its files: only an order by time asks for it. */
 	it('asks when the newest file was imported only for an order by time', async () => {
 		session.viewer = { role: 'admin', can_save_to_device: true } as Viewer;
 		const facts = (mock: ReturnType<typeof serving>) =>
@@ -185,7 +174,6 @@ describe('the folder explorer', () => {
 				).length;
 			expect(asked()).toBe(0);
 
-			// One tile comes near: one cover is asked for, the other still is not.
 			const [observer] = watching;
 			const target = observer.watched[0];
 			observer.tell(
@@ -212,8 +200,6 @@ describe('the folder explorer', () => {
 		row?.click();
 		await settle();
 
-		// The component does not decide. Left to decide, the address would not change and neither
-		// reloading nor the back button would follow anybody up a folder.
 		expect(onmove).toHaveBeenCalledWith('inner-1');
 	});
 
@@ -228,7 +214,6 @@ describe('the folder explorer', () => {
 	});
 
 	it('does not call a folder list it could not read an empty one', async () => {
-		/* THE SAME INVARIANT, ABOUT THE READ THIS COMPONENT MAKES. */
 		serving({ folders: 'refuse' });
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'inner-1' } });
 		await settle();
@@ -240,9 +225,6 @@ describe('the folder explorer', () => {
 	});
 
 	it('names the folders inside this one, so the wall below can leave them out', async () => {
-		/* `in:` means a folder's whole SUBTREE to the server, so the wall under a folder would
-		 * draw every file beneath it: a folder holding only folders would come up as a wall of
-		 * its grandchildren's tiles. */
 		serving();
 		const onlisted = vi.fn();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', onlisted } });
@@ -253,7 +235,6 @@ describe('the folder explorer', () => {
 	});
 
 	it('says nothing about the children until the tree has landed', async () => {
-		/* Before the read, "no folders" is not an answer: it is the absence of one. */
 		serving({ folders: 'refuse' });
 		const onlisted = vi.fn();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'inner-1', onlisted } });
@@ -263,8 +244,6 @@ describe('the folder explorer', () => {
 	});
 
 	it('keeps the folders drawn while a bell re-reads them, and an equal answer moves nothing', async () => {
-		/* A bell rings about once a second while files are imported: a skeleton over the list on
-		 * each is a flash, and re-rows the wall under the band. */
 		serving();
 		const onlisted = vi.fn();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1', onlisted } });
@@ -296,9 +275,6 @@ describe('the folder explorer', () => {
 	});
 
 	it('shows a folder whose parent the viewer cannot see', async () => {
-		/* Restrict a folder, share one folder inside it, and the inner one is in the answer
-		 * while its parent is not: nearest-wins working as intended, and the whole reason
-		 * restrict is worth having. */
 		serving({
 			folders: {
 				folders: [
@@ -320,15 +296,12 @@ describe('the folder explorer', () => {
 	});
 });
 
-/* jsdom has no pointer capture and the menu primitives release it on the way down; absent, the
-   handler throws and no menu ever opens. */
 for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 	if (!(name in Element.prototype)) {
 		Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
 	}
 }
 
-/** The words of a menu row, with the icon ligature's private-use codepoints taken out. */
 function words(row: Element): string {
 	return (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 }
@@ -346,9 +319,6 @@ describe("a folder's own menu", () => {
 		document.body.innerHTML = '';
 	});
 
-	/* Add to, the door a file's menu and the selection bar open, with its six rows opening out,
-	 * and no naming questions of its own: one way to put things on a person or a Site, on every
-	 * screen. */
 	it('offers Add to with the same rows as every other door, and no naming questions', async () => {
 		serving();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
@@ -383,7 +353,6 @@ describe("a folder's own menu", () => {
 		);
 	});
 
-	/* Who sees it, the rows every folder menu draws (`folderVerbs`), and never a report row. */
 	it('offers Hide and Share, and no Visibility', async () => {
 		serving();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
@@ -414,7 +383,6 @@ describe("a folder's own menu", () => {
 			?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 }));
 	}
 
-	/* Every row a folder means, from the one builder the walls use: the delete last and alone. */
 	it("draws a folder's own rows through the walls' menu builder", async () => {
 		serving();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
@@ -431,7 +399,6 @@ describe("a folder's own menu", () => {
 		expect(said.at(-1)).toBe('Delete');
 	});
 
-	/* Two folders picked as every wall picks; a picked row's menu is the picked folders' rows. */
 	it('picks folders with a modifier click and offers the rows for all of them', async () => {
 		serving();
 		mounted = mount(FolderExplorer, { target: host, props: { here: 'top-1' } });
@@ -457,7 +424,6 @@ describe("a folder's own menu", () => {
 		expect(picked).not.toContain('Rename');
 		expect(picked).not.toContain('Properties');
 
-		/* Offered in a swap together: swap mode opens with both folders picked. */
 		const offer = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
 			(row) => words(row) === 'Offer in a Swap'
 		)!;

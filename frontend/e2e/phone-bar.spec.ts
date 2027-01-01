@@ -3,29 +3,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { stillFor } from './settled';
 
-/*
- * The top bar and the wall headers at a phone's width, and the top bar at the desktop window's
- * narrowest.
- *
- * ## The two phones
- *
- * 393 and 412 wide are the two phones the layout is photographed on: an iPhone and a Pixel. At
- * that width the bar is a row of squares (the search, one control for Filter and Sort, Hidden,
- * Add), the search opens as a field the width of the screen, and Filter and Sort open as a sheet
- * from the bottom edge. Beside the squares the field would be squeezed to 72px, its words cut
- * at three letters.
- *
- * ## The snap width
- *
- * 960 is half of a 1920 screen, which is where the desktop window lands when it is snapped to one
- * side, and the narrowest the window will go. The bar can come apart there (a control dropping to
- * a second row) and Theater can leave the rail. So the claim is pinned at that width: every control on
- * the bar on one row inside it, and Theater still a row of the rail.
- *
- * Measured in a browser rather than in the unit suite, because the claims are about pixels and the
- * unit environment lays nothing out.
- */
-
 const PHONES = [
 	{ name: 'iPhone', width: 393, height: 659 },
 	{ name: 'Pixel', width: 412, height: 839 }
@@ -33,7 +10,6 @@ const PHONES = [
 
 const SNAP = { width: 960, height: 900 };
 
-/** A file on a wall, as the server lists it. */
 const A_FILE = {
 	id: 'm1',
 	media_type: 'image',
@@ -44,7 +20,6 @@ const A_FILE = {
 	added_at: 1
 };
 
-/** Every visible control on the top bar, as boxes. */
 async function barControls(page: Page) {
 	return page.locator('header.topbar button:visible').evaluateAll((buttons) =>
 		buttons.map((one) => {
@@ -60,14 +35,12 @@ async function barControls(page: Page) {
 	);
 }
 
-/** The bar's own box. */
 async function barBox(page: Page) {
 	const box = await page.locator('header.topbar').boundingBox();
 	if (!box) throw new Error('no top bar on the page');
 	return box;
 }
 
-/** Every control inside the bar's box and on one row: one centre line, within a pixel. */
 async function expectOneRow(page: Page, where: string) {
 	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 	const bar = await barBox(page);
@@ -104,7 +77,6 @@ for (const phone of PHONES) {
 			await page.goto('/browse');
 			const door = page.locator('header.topbar').getByRole('button', { name: /^Search/ });
 			await expect(door).toBeVisible();
-			/* A field to look at: most of the bar, which Filter and Add leave it. */
 			expect((await door.boundingBox())!.width).toBeGreaterThan(phone.width / 2);
 			await expect(page.locator('header.topbar .search')).toHaveCount(0);
 			await expect(page.locator('header.topbar [aria-label="Filter"]')).toHaveCount(0);
@@ -135,8 +107,6 @@ for (const phone of PHONES) {
 			await page.goto('/library');
 			const eye = page.getByRole('main').getByRole('button', { name: 'Unlock Hidden' });
 			await expect(eye).toBeVisible();
-			/* A page's content rises into place, moved by script: mid-way a row's box reads a hair under
-			   its height. */
 			await stillFor(eye);
 			expect((await eye.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 			await eye.click();
@@ -162,7 +132,6 @@ for (const phone of PHONES) {
 				.click();
 			const field = page.getByRole('dialog', { name: 'Search' }).locator('input').first();
 			await expect(field).toBeFocused();
-			/* The overlay arrives on a motion; measured mid-way it is 98% of its width. */
 			await page
 				.getByRole('dialog', { name: 'Search' })
 				.evaluate((dialog) =>
@@ -175,8 +144,6 @@ for (const phone of PHONES) {
 			expect(box!.width, 'the field is not the width of the screen').toBeGreaterThanOrEqual(
 				phone.width - 2 * 16 - 1
 			);
-			/* 16px or larger, or the phone's browser zooms the page into the field when it is
-			   pressed. */
 			const size = await field.evaluate((one) => parseFloat(getComputedStyle(one).fontSize));
 			expect(size).toBeGreaterThanOrEqual(16);
 		});
@@ -191,7 +158,6 @@ for (const phone of PHONES) {
 			const rows = page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option');
 			await expect(rows.filter({ hasText: 'A Person in the file' })).toBeVisible();
 			await expect(rows.filter({ hasText: 'people:' })).toHaveCount(0);
-			/* Once the overlay has arrived: mid-way it is drawn a little under its size. */
 			await expect
 				.poll(async () => (await rows.first().boundingBox())!.height)
 				.toBeGreaterThanOrEqual(48);
@@ -214,13 +180,11 @@ for (const phone of PHONES) {
 			await page.getByRole('button', { name: 'Filter and sort' }).click();
 			const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
 			await expect(sheet).toBeVisible();
-			/* The one shared chooser (`Select`), the desktop's own Sort control: its trigger is a button. */
 			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
 			await expect(sheet.locator('.facet-rows')).toBeVisible();
 			const box = await sheet.boundingBox();
 			expect(Math.round(box!.x)).toBe(0);
 			expect(Math.round(box!.width)).toBe(phone.width);
-			/* A row opens its values in the same sheet, in place of the rest, and Back returns to them. */
 			await sheet.locator('[data-facet="tags"]').click();
 			const back = sheet.getByRole('button', { name: 'Back to all filters' });
 			await expect(back).toBeFocused();

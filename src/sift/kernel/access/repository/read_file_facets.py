@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The facet columns under a wall of files: each column decided from the stored counts, then read
-from the counts kept for it, from the stored column less another, or from the files the filter
-keeps, the columns of one filter walked together."""
 
 from __future__ import annotations
 
@@ -99,34 +96,26 @@ from sift.kernel.access.shared_files import sharing_counts
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
-#: Which partition each facet column counts, by the kind its counts are kept under.
 _PARTITION_COLUMNS = {"media": "media"}
 
 
 def _carries_any(kind: str) -> str:
     kept = kept_counts(CountsOf.THING, "permitted", reader="?1", kind=f"'{kind}'")
-    # Module constants only.
     return f"SELECT 1 FROM {kept} WHERE user_id = ?1 AND kind = '{kind}' AND permitted > 0 LIMIT 1"  # noqa: S608
 
 
-#: Whether any file shown to a viewer carries a dimension, off the counts kept of each thing.
 _CARRIES_ANY: dict[str, str] = {
     dimension: _carries_any("username" if kind == "site" else kind)
     for dimension, (_link, kind) in PRESENCE_LINKS.items()
 }
 
-#: Behind those placeholders, the concealed files of some kinds (NULL: any) whose every name of a
-#: dimension is hidden: what a kept count of the files carrying it holds and its Has row does not.
 _CONCEALED_UNNAMED: dict[str, str] = {
-    dimension: _CONCEALED_LACKING[dimension, dimension]  # noqa: S608 (module constants only)
+    dimension: _CONCEALED_LACKING[dimension, dimension]  # noqa: S608
     + " AND (:kinds IS NULL OR EXISTS (SELECT 1 FROM assets pa WHERE pa.id = pc.asset_id"
     " AND pa.media_type IN (SELECT value FROM json_each(:kinds))))"
     for dimension in PRESENCE_LINKS
 }
 
-#: The columns only some files have a value in, by a link or a measure of their own, and the
-#: condition that is every file that could have one, a list read off an index. Where those are few
-#: against the files kept, they are listed first (`_linked_first`); any other file has no value.
 _ONLY_LINKED = {
     **{word: "carries_" + word for word in PERSON_COLUMNS},
     "usernames": "carries_usernames",
@@ -136,13 +125,10 @@ _ONLY_LINKED = {
 
 
 def _none_shown(stored: Sequence[_Count | None], reveal: int, hidden_only: bool) -> bool:
-    """Whether a stored count says the question reaches no file the viewer is shown."""
     return 0 in (_shown(row, reveal=reveal, named=1, hidden_only=hidden_only)[0] for row in stored)
 
 
 class FileFacets(LackingColumns):
-    """The facet columns of a wall of files."""
-
     async def facet_counts(
         self,
         viewer: Viewer,
@@ -153,9 +139,6 @@ class FileFacets(LackingColumns):
         limit: int = 24,
         words: WordMatches | None = None,
     ) -> list[FacetCount]:
-        """How many of the files this query reaches carry each value of one dimension, from the
-        statement that decides what those files are, or for a question that narrows nothing from
-        the stored counts kept by the same rules; a concealed value is absent, never a zero."""
         column = await self._column(viewer, facet, asset_filter, hidden_only, limit, words)
         if column.links_first:
             column = _from_its_links(column)
@@ -173,8 +156,6 @@ class FileFacets(LackingColumns):
         limit: int = 24,
         words: WordMatches | None = None,
     ) -> dict[str, list[FacetCount]]:
-        """`facet_counts` of several dimensions together, each the same answer: the columns that
-        group the files the filter keeps read them in one walk, not one walk each."""
         columns = [
             await self._column(viewer, facet, asset_filter, hidden_only, limit, words)
             for facet in dict.fromkeys(facets)
@@ -189,8 +170,6 @@ class FileFacets(LackingColumns):
                     riders.append((key, column))
                 else:
                     groups.setdefault(key, []).append(column)
-        # A column read from its own links joins a walk of the same files the panel makes anyway:
-        # an arm over the files already kept, not a statement that keeps them again.
         alone: set[str] = set()
         for key, column in riders:
             if key in groups:
@@ -200,7 +179,6 @@ class FileFacets(LackingColumns):
         columns = [_from_its_links(one) if one.facet in alone else one for one in columns]
         for (where, _), together in groups.items():
             walked |= await self._walked_together(where, together)
-        # The columns read as the stored ones less the files carrying a dimension share one walk.
         less = [
             column
             for column in columns
@@ -213,8 +191,6 @@ class FileFacets(LackingColumns):
     async def _walked_together(
         self, where: str, columns: Sequence[_Column]
     ) -> dict[str, list[Any]]:
-        """The rows of every walking column, Has row and counted total of `columns`, which share
-        one filter, from one statement over the files it keeps, by the key each arm names."""
         arms: list[tuple[str, str, str, str]] = []
         keys: list[str] = []
         for column in columns:
@@ -255,16 +231,13 @@ class FileFacets(LackingColumns):
         limit: int,
         words: WordMatches | None,
     ) -> _Column:
-        """How one column is read: decided from the stored counts, not yet read."""
         reveal = self._reveal_existence(viewer)
         asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
         opened = words is None and _only_opened(asset_filter)
-        # Placeholders behind a shut vault: a hidden name is left out, its files still counted.
         locked = reveal == 1 and not self._reveal_named(viewer)
         stored, whole, asset_filter = await self._counted(viewer, asset_filter, asked, locked)
         empty = _none_shown(stored, reveal, hidden_only)
         links_first = await self._links_first(viewer, facet, stored if whole else [], asked)
-        # A column the filter itself splits by, under nothing else: the stored column, cut.
         cut = _cut_to(asset_filter, _PARTITION_COLUMNS.get(facet))
         stored_column = await self._stored_column(viewer, facet, asset_filter, cut, locked)
         kept = (
@@ -286,10 +259,8 @@ class FileFacets(LackingColumns):
         grouped = _marked_files(facet, rest, asset_filter)
         listed = _lists_its_files(facet, rest)
         grouping = not (empty or bare or listed or stored_column)
-        # Every file of a kind is listed for an admin's read alone, and never beside marked files.
         whole_kind = not (links_first or theirs or rest is not None)
         where, _, bound = _narrowed(viewer, grouped, words, whole=whole_kind)
-        # The folder column reads every name, each then counted as choosing it filters.
         size_read = _EVERY_VALUE if rest is not None or facet in ("in", "sharing") else size
         folders, shown = await self._folder_binds(viewer, facet)
         params = shown | self._asked_params(
@@ -330,14 +301,11 @@ class FileFacets(LackingColumns):
     async def _counted(
         self, viewer: Viewer, asset_filter: AssetFilter, asked: _Asked, locked: bool
     ) -> tuple[list[_Count | None], bool, AssetFilter]:
-        """The question's stored terms, or the one stored count of the files lacking a dimension."""
         stored, whole, rest = await self._stored_terms(viewer, asset_filter, asked)
         lacking = await self._lacking_count(viewer, rest, locked)
         return (stored, whole, rest) if lacking is None else ([lacking], True, rest)
 
     async def _bare(self, viewer: Viewer, facet: str) -> bool:
-        """Whether a guest is shown no file carrying the column's dimension. While their counts
-        refill, no count of one says nothing."""
         if viewer.is_admin or facet not in FACET_PRESENCE:
             return False
         if await self._db.fetch_one(_CARRIES_ANY[facet], (viewer.id,)) is not None:
@@ -348,8 +316,6 @@ class FileFacets(LackingColumns):
     async def _folder_binds(
         self, viewer: Viewer, facet: str
     ) -> tuple[tuple[Folder, ...], dict[str, object]]:
-        """The folder column's folders the viewer may see and the bind of those a name resolves
-        to; nothing for any other column."""
         if facet != "in":
             return (), {}
         folders = tuple(await self._folders(viewer))
@@ -358,8 +324,6 @@ class FileFacets(LackingColumns):
     async def _folders_kept(
         self, viewer: Viewer, column: _Column, kept: str, params: Mapping[str, object]
     ) -> list[Any]:
-        """The folder column off the counts kept by name for its question, read by `kept` with
-        `params`: every value, each name then counted as choosing it filters (`_folder_rows`)."""
         asked = column.asset_filter, column.asked.hidden_only, _read_size(viewer, column)
         return await self._folder_rows(
             viewer, *asked, (kept, {**params, "limit": _EVERY_VALUE}), folders=column.folders
@@ -368,9 +332,6 @@ class FileFacets(LackingColumns):
     async def _folders_read(
         self, viewer: Viewer, column: _Column, rows: Sequence[Any]
     ) -> list[Any]:
-        """The folder column from rows by exact name already read, every value: the stored counts,
-        whole or less another walk's; each name then counted as choosing it filters
-        (`_folder_rows`)."""
         asked = column.asset_filter, column.asked.hidden_only, _read_size(viewer, column)
         return await self._folder_rows(
             viewer,
@@ -392,8 +353,6 @@ class FileFacets(LackingColumns):
         opened: bool,
         words: WordMatches | None,
     ) -> _Kept:
-        """Which counts kept for it a column not stored is read from, asked in turn: per kind, of
-        what the viewer opened, under one thing, or the stored column less the files left out."""
         by_kind = (
             await self._by_kind(viewer, facet, asset_filter, stored, locked) if whole else None
         )
@@ -413,8 +372,6 @@ class FileFacets(LackingColumns):
             )
         if words is None and (lacked := await self._lacked(viewer, facet, asset_filter, locked)):
             return lacked
-        # A count kept by folder name takes in folders a guest is not shown, which the walk of
-        # the rest leaves out: their column is never the stored one less another.
         if _told_apart(viewer, facet) or not await self._kept_whole(facet):
             return _Kept()
         if whole and (
@@ -426,13 +383,9 @@ class FileFacets(LackingColumns):
         return _Kept()
 
     async def _kept_whole(self, facet: str) -> bool:
-        """Whether a column's counts kept other than whole hold every file (`KEPT_FILLED_LATER`)."""
         return facet not in KEPT_FILLED_LATER or await self._whole(KEPT_FILLED_LATER[facet])
 
     async def _by_viewed(self, viewer: Viewer, facet: str, locked: bool) -> bool:
-        """Whether a column of what the viewer opened, under nothing else, is read off their own
-        counts of what they viewed. Behind placeholders a hidden folder's name is left out, which
-        no count can tell."""
         if facet not in BY_VIEWED_COLUMNS or not await self._kept_whole(facet):
             return False
         return not (
@@ -444,8 +397,6 @@ class FileFacets(LackingColumns):
     async def _has_by_thing(
         self, viewer: Viewer, facet: str, by_thing: tuple[str, str], locked: bool
     ) -> bool:
-        """Whether a column kept under one thing reads its Has row off those counts too: behind
-        placeholders, only while the viewer hides nothing of the dimension."""
         return facet in BY_THING_PRESENCE[by_thing[0]] and not (
             locked and await self._db.fetch_one(_HIDES_ONE[facet], (viewer.id,)) is not None
         )
@@ -453,7 +404,6 @@ class FileFacets(LackingColumns):
     async def _answered(
         self, viewer: Viewer, column: _Column, walked: Mapping[str, Sequence[Any]]
     ) -> list[FacetCount]:
-        """One column's counts, its rows read here or taken from `walked` (`_walked_together`)."""
         if column.empty:
             return []
         walks = column.less is not None and column.less_from == LESS_WALKED
@@ -472,7 +422,6 @@ class FileFacets(LackingColumns):
             FacetCount(
                 value=str(row["facet_value"]),
                 count=int(row["files"]),
-                # Asked of the table: a dimension with no label has no such column at all.
                 label=str(row["facet_label"]) if column.label else None,
             )
             for row in rows
@@ -504,9 +453,6 @@ class FileFacets(LackingColumns):
         )
 
     async def _has_kept(self, viewer: Viewer, column: _Column) -> int:
-        """A Has row behind a shut vault's placeholders, off the count kept for the question less
-        the files whose every name is hidden (`_CONCEALED_UNNAMED`), looked for only where the
-        viewer hides one: it costs the concealed files at most, never the library."""
         facet, kinds = column.facet, column.by_kind
         params = column.params | {
             "presence": "has_" + facet,
@@ -521,8 +467,6 @@ class FileFacets(LackingColumns):
     async def _with_rest(
         self, viewer: Viewer, column: _Column, rows: Sequence[Any]
     ) -> list[dict[str, Any]]:
-        """A `_MARKED_REST` column: the marked files' rows and the rest of the wall's stored total
-        under the value they hold, ordered and cut as the column's own statement would."""
         marked = [
             (int(row["files"]), str(row["facet_value"]))
             for row in rows
@@ -552,8 +496,6 @@ class FileFacets(LackingColumns):
     async def _column_rows(
         self, viewer: Viewer, column: _Column, walked: Mapping[str, Sequence[Any]]
     ) -> tuple[Sequence[Any], int | None]:
-        """A column's rows, from the source it was decided for, and its Has row where that source
-        counts it."""
         facet, params, cut = column.facet, column.params, column.cut
         size = _read_size(viewer, column)
         if column.bare:
@@ -578,8 +520,6 @@ class FileFacets(LackingColumns):
         return [row for row in every if str(row["facet_value"]) in cut][:size], None
 
     async def _own_rows(self, viewer: Viewer, column: _Column) -> Sequence[Any]:
-        """A column read by its statement; Sharing status, on a wall that narrows nothing, from
-        the guests' lists where they are long (`sharing_counts`)."""
         facet, query, asked = column.facet, column.query, column.asset_filter
         narrowed = asked.leaving or _constrains(asked.where) or column.asked.hidden_only
         if facet == "sharing" and column.rest is not None and not narrowed:
@@ -594,7 +534,6 @@ class FileFacets(LackingColumns):
     async def _walked_rows(
         self, viewer: Viewer, column: _Column, read: Sequence[Any]
     ) -> Sequence[Any]:
-        """A column from the rows its walk read; the folder column's are named here."""
         if column.placed:
             direct = column.asset_filter.folder_depth is FolderDepth.DIRECT
             borne = _names_borne(viewer, column.folders)
@@ -607,8 +546,6 @@ class FileFacets(LackingColumns):
     async def _less_rows(
         self, viewer: Viewer, column: _Column, less: Where, walked: Mapping[str, Sequence[Any]]
     ) -> tuple[Sequence[Any], int | None]:
-        """A column read as the stored one less the files the question leaves out (`_absent`,
-        `_others`), and its Has row the same way."""
         facet, params = column.facet, column.params
         if "has_" + facet == less.key and column.less_from != LESS_WALKED:
             return [], 0
@@ -635,8 +572,6 @@ class FileFacets(LackingColumns):
     async def _kind_rows(
         self, viewer: Viewer, column: _Column, by_kind: frozenset[str]
     ) -> tuple[Sequence[Any], int | None]:
-        """A column kept per kind, read for the kinds asked (`BY_KIND_COLUMNS`); the folder column
-        by name (`_folder_rows`)."""
         params = column.params | {"kinds": json.dumps(sorted(by_kind))}
         kept = stored_for(BY_KIND_COLUMNS[column.facet], theirs=column.theirs)
         if column.facet == "in":
@@ -649,8 +584,6 @@ class FileFacets(LackingColumns):
     async def _thing_rows(
         self, viewer: Viewer, column: _Column, by_thing: tuple[str, str]
     ) -> tuple[Sequence[Any], int | None]:
-        """A column kept under one Site or person (`BY_THING_COLUMNS`), its Has row off the same
-        counts or that thing's own stored count where none is kept for it."""
         thing, thing_id = by_thing
         under = column.params | {"thing": thing_id}
         kept = stored_for(BY_THING_COLUMNS[thing][column.facet], theirs=column.theirs)
@@ -673,7 +606,6 @@ class FileFacets(LackingColumns):
     async def _viewed_rows(
         self, viewer: Viewer, column: _Column
     ) -> tuple[Sequence[Any], int | None]:
-        """A column of what the viewer opened, off their counts of it (`BY_VIEWED_COLUMNS`)."""
         kept = stored_for(BY_VIEWED_COLUMNS[column.facet], theirs=column.theirs)
         if column.facet == "in":
             return await self._folders_kept(viewer, column, kept, column.params), None
@@ -692,11 +624,6 @@ class FileFacets(LackingColumns):
         whole: bool,
         asked: _Asked,
     ) -> AssetFilter:
-        """The filter of an `_ONLY_LINKED` column, its linked files listed first where they number
-        under half the files of the wall, or of the one stored term the question is. Past that,
-        listing them first costs more than walking the files kept and testing each. An admin's
-        alone: the links counted are the library's, and anybody else's column reads its links
-        from their own files."""
         if facet not in _ONLY_LINKED or not whole or len(stored) > 1 or not viewer.is_admin:
             return asset_filter
         if await self._stored_column(viewer, facet, asset_filter, None, False):
@@ -713,10 +640,6 @@ class FileFacets(LackingColumns):
     async def _links_first(
         self, viewer: Viewer, facet: str, stored: Sequence[_Count | None], asked: _Asked
     ) -> bool:
-        """Whether a column is read from its own links rather than from the files the filter keeps
-        (`AssetFilter.predicate`): when fewer files carry the dimension at all than the one stored
-        term the question is, as a handful of tags against every video. An admin's alone: anybody
-        else's columns read their own files either way, so one walk reads them all."""
         if facet not in FACET_PRESENCE or len(stored) != 1 or not viewer.is_admin:
             return False
         reveal = self._reveal_existence(viewer)
@@ -744,14 +667,9 @@ class FileFacets(LackingColumns):
         has: int | None = None,
         total: int | None = None,
     ) -> list[FacetCount]:
-        """A presence facet's counts with its Has and No rows first; any other's as counted. `has`
-        is the files carrying it, and `total` the wall's counted total, where the caller already
-        knows (`_by_complement`, `_walked_together`)."""
         if facet not in FACET_PRESENCE:
             return counted
         reveal = self._reveal_existence(viewer)
-        # "Has" from the link, "No" as the rest of the wall's total. Only a locked tile behind a shut
-        # vault can carry nothing but hidden things, which the stored count cannot tell.
         link, kept = FACET_PRESENCE[facet]
         carried = (
             [{"files": has}]

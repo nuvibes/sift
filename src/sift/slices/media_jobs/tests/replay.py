@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Play a recorded import through the ledger and Activity's rows on a stand-in clock, and score
-the time left each row said against when its work really ended."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
 
-# The `ran` event lands in the workbench's table.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.db import Database
 from sift.kernel.jobs import ledger as ledger_module
@@ -46,15 +43,12 @@ FAMILIES = {
     "identify_file": Family.IDENTIFY,
 }
 WALKS = ("scan", "scan_count")
-#: A pass's catch-up, a page of its files a task, which no count of files left is of.
 PAGES = ("fingerprint_stash_box",)
 COUNTED = {
     "fingerprint_file": "files fingerprinted",
     "fingerprint_stash_box": "files fingerprinted",
 }
-#: A task that makes several products of a file in one job, and the types of those products.
 CARRIED = {"identify_file": ("face_scan", "watermark_read")}
-#: The products it names, by the types they are counted under.
 NAMED = {"face_scan": "faces", "watermark_read": "watermarks", "semantic_describe": "meaning"}
 STEP = 10.0
 TICK = 3.0
@@ -65,7 +59,6 @@ async def _kept(_pause: Pause) -> None:
 
 
 def _unkept_holding() -> Holding:
-    """A pause nobody keeps: the fake pool reads none back."""
     return Holding(lambda: None, keep=_kept)
 
 
@@ -77,13 +70,9 @@ class Job:
     claimed: float | None
     ended: float | None
     ok: bool
-    #: The file's bytes, where the recording has them.
     size: int | None = None
-    #: When its file came to be known of; None: from the start.
     known: float | None = None
-    #: A video's length in whole seconds, where the recording has it.
     seconds: int | None = None
-    #: How many files it does itself.
     files: int = 1
 
     @property
@@ -97,7 +86,6 @@ class Job:
 class Recording:
     jobs: list[Job]
     marks: list[tuple[str, float, int]]
-    #: Items still to do at the start that its jobs do not hold, by type and kind (a slice of a run).
     left: Counter[tuple[str, str]] = field(default_factory=Counter)
 
     @property
@@ -128,7 +116,6 @@ def load(name: str) -> Recording:
 
 class Clock:
     now = 0.0
-    #: Where the recording being played starts, after any played before it.
     offset = 0.0
 
     def time(self) -> float:
@@ -156,9 +143,7 @@ class Said:
     slow: int | None
     unknown: str | None
     waiting: int
-    #: The time is the least the work takes, not a window.
     at_least: bool = False
-    #: Why the row is not running, where it says.
     reason: str | None = None
 
 
@@ -189,9 +174,6 @@ async def replay(
     kinds_counted: bool = True,
     named: bool = False,
 ) -> list[Said]:
-    """Every claim and end into the ledger, the pool's tick every 3 s, a page every 10 s; `after`
-    is played first, unscored, as the run this machine did before. Without `kinds_counted` the
-    files left are counted with no media kind; `named` gives the page the carriers' rows too."""
     for job_type, family in FAMILIES.items():
         carries = job_type in CARRIED
         register_handler(
@@ -219,7 +201,6 @@ async def replay(
     kept = [one["time"] for one in timed]
     for one in timed:
         one["time"] = clock
-    # A fresh hold on the shown figures: one left by an earlier play would hold this one's.
     steady, pooled._STEADY = pooled._STEADY, time_left.Steady()
     try:
         await database.initialize_schema()
@@ -300,8 +281,6 @@ async def _play(
 
 
 class _State:
-    """The queue and the library's counts at one moment of the recording."""
-
     def __init__(
         self,
         record: Recording,
@@ -315,17 +294,13 @@ class _State:
         self.whole = record.whole
         self.kinds_counted = kinds_counted
         self.left: Counter[tuple[str, str]] = Counter(record.left)
-        #: The videos left of a known length, by type and then by their seconds.
         self.lengths: dict[str, Counter[int]] = {}
         self.active: Counter[str] = Counter()
         self.running: Counter[str] = Counter()
         self.waiting: Counter[str] = Counter()
         self.done: Counter[str] = Counter()
-        #: The bytes of the files the read has left, and how many files they are of.
         self.unread_bytes = 0.0
         self.sized = 0
-        #: The images the walks still had to read at the newest `unread` mark: files they settle
-        #: with no task of their own (an archive found as it was), which only a walk's count shows.
         self.unread: float | None = None
         for name, mark_at, files in record.marks:
             if name == "unread" and mark_at <= at:
@@ -337,7 +312,6 @@ class _State:
             if job.type in WALKS:
                 if claimed and not ended:
                     walking = walking or job.type == "scan"
-                    # A walk under way is the read's work due, as the queue counts it.
                     self.active[job.type] += 1
                 if (job.queued is None or job.queued <= at or claimed) and not ended:
                     counting = counting or job.type == "scan_count"
@@ -386,14 +360,12 @@ class _State:
             )
             for job_type, mix in kinds.items()
         }
-        # A walk under way is outstanding work nothing counts, as the queue's tally has it.
         for walk in (*WALKS, *PAGES):
             if self.active[walk]:
                 work[walk] = KindOfWork(done=0, outstanding=self.active[walk], failed=0)
         if not self.kinds_counted:
             kinds = {one: {time_left.ANY_KIND: sum(mix.values())} for one, mix in kinds.items()}
         if self.unread is not None:
-            # The read's own count, there with nothing waiting, as the library's has it.
             work.setdefault("probe", KindOfWork(done=self.done["probe"], outstanding=0, failed=0))
             work["probe"] = work["probe"].model_copy(
                 update={"waiting": work["probe"].waiting or 0, "total": work["probe"].total or 0}
@@ -408,7 +380,6 @@ class _State:
             {t: {"running": n} for t, n in self.running.items()},
             held={},
             live=self._lines(),
-            # A file with no task yet: the read has still to hand it on.
             coming={
                 one: max(0, (kind.waiting or 0) - self.active[one])
                 for one, kind in work.items()
@@ -441,7 +412,6 @@ class _State:
         ]
 
     def _lines(self) -> list[LiveWork]:
-        """The carrier's tasks as the queue groups them, where the replay names their products."""
         return [
             LiveWork(
                 type=carrier,
@@ -457,9 +427,6 @@ class _State:
         ]
 
     def _carried(self, work: dict[str, KindOfWork], kinds: dict[str, dict[str, float]]) -> None:
-        """A carrier's files as each of its products' files left, as the library counts them,
-        with the carrier's media kinds where the recording has them; the carrier's own count is
-        the same files, as the library counts its runs' files, with no kind."""
         for carrier, products in CARRIED.items():
             mix = kinds.pop(carrier, None)
             if mix is None:
@@ -471,7 +438,6 @@ class _State:
                 kinds[product] = dict(mix) if self.kinds_counted else {time_left.ANY_KIND: left}
                 work[product] = KindOfWork(
                     done=done,
-                    # The queue tallies the carrier's tasks under the carrier alone.
                     outstanding=0 if self.named else self.active[carrier],
                     failed=0,
                     waiting=left,
@@ -487,7 +453,6 @@ class _State:
 
 
 def ends(record: Recording) -> dict[str, float]:
-    """When each row's last job ended."""
     out: dict[str, float] = {}
     for job in record.jobs:
         family = FAMILIES[job.type].value
@@ -497,8 +462,6 @@ def ends(record: Recording) -> dict[str, float]:
 
 
 def scored(record: Recording, said: list[Said]) -> dict[str, dict[str, float | None]]:
-    """Per row: minutes with a time, words holding the real end (within a minute) overall and by
-    third, the numbers holding it, minutes stopped, word changes an hour, and the ends' move a minute."""
     finish = ends(record)
     counted = max(
         (job.ended or 0.0 for job in record.jobs if job.type == "scan_count"), default=0.0
@@ -523,7 +486,6 @@ def scored(record: Recording, said: list[Said]) -> dict[str, dict[str, float | N
             low, high = time_left.window_of(one.quick, one.slow)
             windows.append((low, high))
             third = thirds[min(2, int(3 * (one.at - counted) / (end - counted)))]
-            # A floor holds while the real finish is no sooner than it.
             if one.at_least:
                 high = int(truth + time_left.TOLERANCE)
             right = low - time_left.TOLERANCE <= truth <= high + time_left.TOLERANCE
@@ -549,8 +511,6 @@ def scored(record: Recording, said: list[Said]) -> dict[str, dict[str, float | N
 
 
 def horizon(record: Recording, said: list[Said], family: str, items: int) -> float | None:
-    """For a slice of a run: how often the next `items` items took a time inside the said range,
-    scaled from what was left."""
     types = {t for t, f in FAMILIES.items() if f.value == family and t not in WALKS}
     ended = sorted(j.ended for j in record.jobs if j.type in types and j.ended is not None)
     hit = n = 0
@@ -567,7 +527,6 @@ def horizon(record: Recording, said: list[Said], family: str, items: int) -> flo
 
 
 def steadiness(said: list[Said], family: str) -> dict[str, float | None]:
-    """Minutes with a time, word changes an hour, and the slow end's move a minute beyond the clock."""
     mine = [one for one in said if one.family == family]
     windows = [
         None if one.quick is None or one.slow is None else time_left.window_of(one.quick, one.slow)
@@ -589,15 +548,7 @@ def steadiness(said: list[Said], family: str) -> dict[str, float | None]:
     }
 
 
-#: The bar a row's time left is held to, read once a minute as the ledger says it. After a row's
-#: first `MARK_AFTER` seconds, its words hold the real finish (within the ledger's minute) and are
-#: TIGHT: the high end at most `MARK_TIGHT` times the low (a low under a minute counts as one) or
-#: the two at most `MARK_SPAN` apart. From the first figure on, none is WILD, its middle off the
-#: real finish by more than `MARK_OFF` times and by more than `MARK_OFF_GRACE` seconds, and none
-#: RISES past `MARK_RISE` times what the last one counted down to (and five minutes) while the
-#: files left did not grow.
 MARK_AFTER = 120.0
-#: The share of a row's minutes, in percent, that are held and tight to meet the bar.
 MARK_SHARE = 80
 MARK_TIGHT = 3.0
 MARK_SPAN = 600.0
@@ -612,8 +563,6 @@ def _per_minute(said: list[Said]) -> list[Said]:
 
 
 def marked(record: Recording, said: list[Said]) -> dict[str, dict[str, int | None]]:
-    """Per row, its minutes against the bar: how many were scored, the share held, tight, both
-    and still measuring (in percent), and how many were wild or rose."""
     begun: dict[str, float] = {}
     for job in record.jobs:
         at = job.queued if job.queued is not None else job.claimed
@@ -662,14 +611,10 @@ def marked(record: Recording, said: list[Said]) -> dict[str, dict[str, int | Non
     return out
 
 
-#: A slice of a run is scored on the time its next this many files took, scaled to what was left.
 HORIZON = 300
 
 
 def ranged(record: Recording, said: list[Said]) -> dict[str, tuple[int, float]]:
-    """Per row, of its minutes with a range after its first `MARK_AFTER` seconds: the share whose
-    words held the real finish (within the ledger's minute) in percent, and the median width of
-    those words, the high end over the low (a low under a minute counts as one)."""
     finish = ends(record)
     begun: dict[str, float] = {}
     for job in record.jobs:
@@ -701,8 +646,6 @@ def ranged(record: Recording, said: list[Said]) -> dict[str, tuple[int, float]]:
 
 
 def _truth(record: Recording, one: Said, end: float, ended: list[float]) -> float | None:
-    """The time the row's work really took from this minute: to its end, or for a slice of a run
-    the next `HORIZON` files' time scaled to the files left; None past what the recording holds."""
     if record.whole:
         return end - one.at if one.at < end else None
     done = sum(1 for at in ended if at <= one.at)
@@ -712,8 +655,6 @@ def _truth(record: Recording, one: Said, end: float, ended: list[float]) -> floa
 
 
 def flips(said: list[Said]) -> dict[str, int]:
-    """Per row, how often its words with no range went back, a page later, to what they said
-    the page before the one between (A, B, A, each a sentence): a row taking turns on screen."""
     out: dict[str, int] = {}
     for family in sorted({one.family for one in said}):
         mine = [one for one in said if one.family == family]

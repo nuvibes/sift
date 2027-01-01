@@ -1,4 +1,3 @@
-/* Lists that arrive as records of their own are saved as the words in them. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import RecordForm from './RecordForm.svelte';
@@ -23,7 +22,6 @@ vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	}
 	return { ...real, fields: new Standing() };
 });
-/* Each field's own editor has tests of its own; what the form makes of a draft is this one's. */
 vi.mock('./FieldEditor.svelte', () => ({ default: () => ({}) }));
 
 let drawn: Record<string, unknown> | null = null;

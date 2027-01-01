@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Sign-in codes: setting them up, the backup codes shown once, and turning them off. */
 	/* LIVE: nothing moves it (only this form turns codes on or off; read again after each) */
 	import { onMount } from 'svelte';
 	import {
@@ -24,14 +23,12 @@
 	import { CODES } from './Profile.search';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* Fewer backup codes than this left, and the row says so. */
 	const FEW_LEFT = 2;
 
 	let codes = $state<CodesState | null>(null);
 	let loadFailed = $state(false);
 	let failure: unknown = $state(null);
 
-	/* Setting up: the password, what the app scans, the first code, then the backup codes. */
 	let password = $state('');
 	let offer = $state<CodeOffer | null>(null);
 	let code = $state('');
@@ -40,7 +37,6 @@
 	let passwordError = $state<string | undefined>(undefined);
 	let codeError = $state<string | undefined>(undefined);
 
-	/* The key in groups of four, the way an app's entry box reads back. */
 	const grouped = $derived(offer?.typed.match(/.{1,4}/g)?.join(' ') ?? '');
 
 	onMount(() => void load());
@@ -282,7 +278,6 @@
 		gap: var(--space-2);
 	}
 
-	/* Selectable in one gesture, with even figures, to type into an app. */
 	.typed,
 	.backup {
 		font: var(--text-body);

@@ -3,13 +3,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { rewrite } from './routes';
 
-/*
- * The download manager against the real server: the screen is real, the paste box sends one link
- * or many the right way, and the word is Cookies across the whole assembled page. The rows are
- * SERVED rather than queued: this is about what the screen draws and sends.
- */
-
-/** One row of the queue with every field the wire carries: a cast draws a missing field blank. */
 function row(over: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
 		id: 'one',
@@ -40,9 +33,7 @@ function row(over: Record<string, unknown> = {}): Record<string, unknown> {
 	};
 }
 
-/** Serve the queue a fixed list. */
 async function serve(page: Page, downloads: Record<string, unknown>[]): Promise<void> {
-	/* By path: the list carries its narrowing in the query string. */
 	await page.route(
 		(url) => url.pathname === '/api/downloads',
 		async (route) => {
@@ -58,7 +49,6 @@ async function serve(page: Page, downloads: Record<string, unknown>[]): Promise<
 	);
 }
 
-/* The fixture's Site, added to the real supported list: an unknown Site is drawn by its key. */
 async function knowOneSite(page: Page): Promise<void> {
 	await page.route('**/api/supported-sites', async (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();
@@ -83,8 +73,6 @@ async function knowOneSite(page: Page): Promise<void> {
 	});
 }
 
-/* A default download folder, or the paste box asks where to put it first
- * (`Destinations.hasNowhereFor`). */
 async function aDownloadFolder(page: Page): Promise<void> {
 	await page.route('**/api/site-options', async (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();
@@ -101,7 +89,6 @@ test('the download manager is a screen, and an empty one says so', async ({ page
 
 	await expect(page.getByRole('heading', { name: 'Downloads' })).toBeVisible();
 
-	/* The region, not the sentence: an empty queue still says something. */
 	const said = await page.locator('main p, main li').allInnerTexts();
 	expect(
 		said.join(' ').trim().length,
@@ -112,7 +99,6 @@ test('the download manager is a screen, and an empty one says so', async ({ page
 test('it offers one box to paste links into, and the button counts what is in it', async ({
 	page
 }) => {
-	/* The button counts what it is about to take; one link is not counted out loud. */
 	await signInAsAdmin(page);
 	await serve(page, []);
 	await page.goto('/downloads');
@@ -128,7 +114,6 @@ test('it offers one box to paste links into, and the button counts what is in it
 test('the queue is narrowed by state tabs that say how many are in each state', async ({
 	page
 }) => {
-	/* "Needs you" gathers the cookies row AND the failed one (`needsYou`): two of three. */
 	await signInAsAdmin(page);
 	await serve(page, [
 		row(),
@@ -142,18 +127,14 @@ test('the queue is narrowed by state tabs that say how many are in each state', 
 		await expect(tabs.getByRole('link', { name: new RegExp(label) })).toBeVisible();
 	}
 
-	// Read off the tabs themselves.
 	await expect(tabs.getByRole('link', { name: /Needs you/ })).toContainText('2');
 	await expect(tabs.getByRole('link', { name: /All/ })).toContainText('3');
 
-	// The tab is the address, so a reload lands on it.
 	await tabs.getByRole('link', { name: /Failed/ }).click();
 	await expect(page).toHaveURL(/\/downloads\?show=failed$/);
 });
 
 test('every row stands its columns at the same x', async ({ page }) => {
-	/* Fixed tracks per row, so a row's contents cannot move its neighbours' columns. Wide enough
-	   that the columns stand beside the name (`FACTS_UNDER_THE_NAME`). */
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await signInAsAdmin(page);
 	await serve(page, [
@@ -166,7 +147,6 @@ test('every row stands its columns at the same x', async ({ page }) => {
 
 	const list = page.getByRole('list', { name: 'Downloads' });
 	await expect(list.locator('li')).toHaveCount(4);
-	/* Every cell by the edge it is aligned on. */
 	const columns = await list.evaluate((ul) =>
 		[...ul.querySelectorAll(':scope > li')].map((li) => {
 			const box = (selector: string) => li.querySelector(selector)?.getBoundingClientRect();
@@ -186,8 +166,6 @@ test('every row stands its columns at the same x', async ({ page }) => {
 	for (const one of columns) expect(one).toEqual(columns[0]);
 });
 
-/* The queue reaches the right edge like every wall: each row's last visible thing at rest (the
- * fold arrow, `DataRow`), the tabs' line and the search end within a row's padding of it. */
 test('the rows, the tabs and the search reach the frame right gutter', async ({ page }) => {
 	await signInAsAdmin(page);
 	await page.setViewportSize({ width: 1600, height: 1000 });
@@ -198,7 +176,6 @@ test('the rows, the tabs and the search reach the frame right gutter', async ({ 
 	await page.goto('/downloads');
 	const list = page.getByRole('list', { name: 'Downloads' });
 	await expect(list.locator('li')).toHaveCount(2);
-	// The glyphs hidden, as at rest.
 	await page.mouse.move(0, 0);
 
 	const edges = await page.evaluate(() => {
@@ -219,7 +196,6 @@ test('the rows, the tabs and the search reach the frame right gutter', async ({ 
 	expect(edges.list, JSON.stringify(edges)).toBe(edges.content);
 	expect(edges.tabs, JSON.stringify(edges)).toBe(edges.content);
 	expect(edges.search, JSON.stringify(edges)).toBe(edges.content);
-	// Within the row's padding (12px) and a pixel.
 	expect(edges.ends.length, JSON.stringify(edges)).toBe(2);
 	for (const end of edges.ends) {
 		expect(edges.content - end, JSON.stringify(edges)).toBeLessThanOrEqual(13);
@@ -229,7 +205,6 @@ test('the rows, the tabs and the search reach the frame right gutter', async ({ 
 test('a row that is waiting says it is waiting for cookies, and offers to take them', async ({
 	page
 }) => {
-	/* The fix is on the row, in the thing's own word (cookies). */
 	await signInAsAdmin(page);
 	await knowOneSite(page);
 	await serve(page, [row({ status: 'blocked', filename: 'later.mp4' })]);
@@ -242,25 +217,21 @@ test('a row that is waiting says it is waiting for cookies, and offers to take t
 	const sheet = page.getByRole('dialog');
 	await expect(sheet).toBeVisible();
 	await expect(sheet.getByText('Cookies', { exact: true }).first()).toBeVisible();
-	// Opened from a row, so it knows which Site.
 	await expect(sheet).toContainText('One Site');
 });
 
 test('the Sites pane opens the same sheet, by its own door', async ({ page }) => {
-	/* One component behind three doors, not a second form in Settings. */
 	await signInAsAdmin(page);
 	await page.goto('/settings/sites');
 
 	await page.getByRole('button', { name: 'Cookies' }).first().click();
 
-	/* By name: Settings is a dialog too, open behind it. */
 	const sheet = page.getByRole('dialog', { name: 'Cookies' });
 	await expect(sheet).toBeVisible();
 	await expect(sheet.getByText('Cookies', { exact: true }).first()).toBeVisible();
 });
 
 test('nothing on the page calls it a login', async ({ page }) => {
-	/* Over the whole document: the only shape that catches a string nobody expected. */
 	await signInAsAdmin(page);
 	await serve(page, [
 		row(),
@@ -286,8 +257,6 @@ test.describe('who is turned away', () => {
 	});
 });
 
-/* One line goes to `/downloads`; several go to `/downloads/links` as one request that says which
- * were refused. A loop would lose the rest the moment one was refused. */
 test('several links pasted together go as one request, not one each', async ({ page }) => {
 	await signInAsAdmin(page);
 	await aDownloadFolder(page);
@@ -321,7 +290,6 @@ test('several links pasted together go as one request, not one each', async ({ p
 });
 
 test('what is left in the box after a paste is only what still needs doing', async ({ page }) => {
-	/* Only the refused line stays in the box, or pressing again would queue the good ones twice. */
 	await signInAsAdmin(page);
 	await aDownloadFolder(page);
 

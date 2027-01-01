@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A username's ID (the Site's own number for it), typed by a person (`catalog.set_username_number`).
-
-What is pinned here, at the catalog and without a server in front of it:
-
-- A typed ID fills a blank, and typing the one it already has is no change.
-- It REPLACES one only where replacing was asked for, and then it is recorded as typed with nothing
-  counted: a person has now vouched for it, whatever the row said before.
-- An ID ANOTHER username on the same Site already has is refused and names that username, onto a
-  blank and over an ID alike, rather than reaching the uniqueness rule and a 500. The same ID on
-  another Site is not a clash: a number is the Site's.
-"""
 
 from __future__ import annotations
 
@@ -17,7 +6,7 @@ import json
 
 import pytest
 
-import sift.slices.workbench.schema  # noqa: F401 (the ledger's tables, for the History line)
+import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import (
     MADE_BY_A_PERSON,
     seed_site_username,
@@ -78,7 +67,6 @@ async def test_an_id_another_username_on_the_site_has_is_refused_by_name(
     elsewhere = await _username(temp_db, "Fansly", "wrenly")
     await set_username_number(temp_db, username_id=old_name, number="12345678")
 
-    # Another Site's number is its own: the same digits there are no clash.
     assert (
         await set_username_number(temp_db, username_id=elsewhere, number="12345678")
     ).outcome == "written"
@@ -100,9 +88,6 @@ async def test_an_id_another_username_on_the_site_has_is_refused_by_name(
 async def test_a_typed_id_is_said_in_history_with_the_one_it_replaced(
     temp_db: Database, actors: Actors
 ) -> None:
-    """The row keeps only the current number, so the line is the one place the old one is kept:
-    on the username, and on the person it belongs to. A number typed with nobody behind it (a
-    caller passing no actor) and a refusal write nothing."""
     wren = await _username(temp_db, "Instagram", "wrenly")
     person = "person-wren"
     await temp_db.execute(

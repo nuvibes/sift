@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How far a large press's pages are: read while they run, for Activity, and over with them."""
 
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ _READ = tuple[int, int, bool] | None
 
 
 async def _run(library: Library, monkeypatch: pytest.MonkeyPatch) -> list[_READ]:
-    """The pages run as a write starts them, and what was read of them before each."""
     _lib, database, _root = library
     read: list[_READ] = []
     real = visibility_refill.next_page
@@ -46,7 +44,6 @@ async def test_the_files_left_of_a_large_share_fall_to_none(
     read = await _run(library, monkeypatch)
     assert read[0] == (owed, owed, False)
     left = [one[0] for one in read if one is not None]
-    # Shown to the last page, the most there were standing still.
     assert len(left) == len(read) and left == sorted(left, reverse=True) and left[-1] == 0
     assert {one[1] for one in read if one is not None} == {owed}
 

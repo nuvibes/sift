@@ -1,5 +1,3 @@
-/* A guest whose sign-in is turned off: the row reads as what is set for them, and one sentence
- * says why they see nothing. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -29,7 +27,6 @@ vi.mock('$lib/library/guest-groups', async (importOriginal) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: vi.fn() } }));
 
-/* The settings bell rings every reader of the settings. */
 noServerAt('/api/settings');
 
 const SAID =
@@ -102,7 +99,6 @@ function words(element: Element | null | undefined): string | null {
 	return element ? (element.textContent ?? '').replace(/\s+/g, ' ').trim() : null;
 }
 
-/** Everything a row draws of what is set: the word, its colour, each reason, each button. */
 function drawnFor(name: string) {
 	const one = row(name);
 	return {

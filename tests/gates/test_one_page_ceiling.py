@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every paged route accepts the same largest page, and it is the one the client asks for.
-
-The client sizes a page by measuring the screen, capped at `MAX_PAGE_SIZE`; a route declaring a
-lower ceiling is refused as malformed before any handler runs, so a big monitor fails where a laptop
-works. Every route with a `limit` declares `MAX_PAGE_SIZE` or is named in `NOT_A_PAGE` with why,
-read from the published schema the framework enforces.
-"""
 
 from __future__ import annotations
 
@@ -21,7 +14,6 @@ from sift.main import create_app
 
 pytestmark = [pytest.mark.gate]
 
-#: Routes whose `limit` means something other than rows on a page, each with why.
 NOT_A_PAGE: dict[tuple[str, str], str] = {
     ("GET", "/api/ledger/{event_id}/files"): (
         "the screen does not size this page: a line's 'Show each' sends only an offset, and the "
@@ -42,7 +34,6 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 
 
 def _limit_ceilings(app: FastAPI) -> dict[tuple[str, str], int | None]:
-    """Every (method, path) carrying a `limit` and its maximum; None is no upper bound at all."""
     found: dict[tuple[str, str], int | None] = {}
     for path, operations in app.openapi()["paths"].items():
         for method, operation in operations.items():
@@ -50,8 +41,6 @@ def _limit_ceilings(app: FastAPI) -> dict[tuple[str, str], int | None]:
                 if parameter.get("name") != "limit" or parameter.get("in") != "query":
                     continue
                 schema = parameter.get("schema", {})
-                # An optional parameter is published as a union with null, and the constraint sits
-                # on the non-null branch rather than at the top level.
                 branches = schema.get("anyOf", [schema])
                 ceiling = next(
                     (branch.get("maximum") for branch in branches if "maximum" in branch), None
@@ -80,7 +69,6 @@ def test_every_paged_route_accepts_the_page_the_client_asks_for(app: FastAPI) ->
 
 
 def test_nothing_is_excused_that_is_not_there(app: FastAPI) -> None:
-    """No excuse outlives its route."""
     stale = sorted(set(NOT_A_PAGE) - set(_limit_ceilings(app)))
 
     assert not stale, (

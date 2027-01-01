@@ -1,5 +1,3 @@
-/* The stash-boxes: the stash-boxes Sift can ask about a person, a site or a file. */
-
 import { api, ApiError } from '$lib/api/client';
 import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 import { UNREACHABLE } from '$lib/shell/unreachable';
@@ -8,14 +6,10 @@ import type { components } from '$lib/api/schema';
 
 export type StashBox = components['schemas']['BoxResponse'];
 
-/** One subject as a stash-box describes it, already in Sift's words. */
 export type FoundRecord = components['schemas']['RecordFound'];
 
-/** What one box said. A box that could not be asked answers with a sentence and no records. */
 export type BoxAnswer = components['schemas']['BoxAnswer'];
 
-/* The three Sift has been checked against, offered as a starting point. */
-/* The consent switch, by the key the server declared it under. */
 export const STASH_SCAN_KEY = 'stash_boxes.scan';
 
 export const KNOWN_BOXES = [
@@ -46,23 +40,17 @@ export class StashBoxes {
 		return this.#busy;
 	}
 
-	/** Read the boxes again when a setting moves: a box added, switched, re-routed or removed in
-	 * another window, or by another admin, is said on the settings bell. */
 	follow(): void {
 		whenChanged(settingChanges, () => void this.load());
 	}
 
 	async load(): Promise<void> {
-		// Every write in this class reloads, so this is the one place a box is ever added, removed,
-		// switched or renamed.
 		forgetEnrichBoxes();
 		try {
 			const answer = await api.get<components['schemas']['BoxList']>('/stash-boxes');
 			this.#items = answer.boxes;
 			this.#problem = null;
 		} catch (error) {
-			// An admin who is not signed in is not a broken screen; every other failure is worth a
-			// sentence, because this pane is where somebody comes to find out why nothing works.
 			this.#problem = said(error);
 			this.#items = [];
 		}
@@ -93,7 +81,6 @@ export class StashBoxes {
 		return this.#write(id, { requests_per_minute });
 	}
 
-	/** Send this box's questions through a tunnel, or `direct` for this machine's own connection. */
 	async setRoute(id: string, route: string | null): Promise<string | undefined> {
 		return this.#write(id, { route });
 	}
@@ -118,7 +105,6 @@ export class StashBoxes {
 		}
 	}
 
-	/** Throw away what one box has said, so the next question is asked for real. */
 	async forgetAnswers(id: string): Promise<string | undefined> {
 		try {
 			await api.del(`/stash-boxes/${id}/answers`);
@@ -128,7 +114,6 @@ export class StashBoxes {
 		}
 	}
 
-	/** Ask a box the smallest real question there is. Returns the problem, or nothing. */
 	async check(id: string): Promise<string | undefined> {
 		try {
 			const answer = await api.post<components['schemas']['CheckResult']>(
@@ -140,7 +125,6 @@ export class StashBoxes {
 		}
 	}
 
-	/** What every switched-on box knows about a name. Reads only; writes nothing anywhere. */
 	async lookUp(term: string): Promise<BoxAnswer[]> {
 		const answer = await api.get<components['schemas']['LookUpResult']>('/stash-boxes/look-up', {
 			query: { term }
@@ -148,7 +132,6 @@ export class StashBoxes {
 		return answer.answers;
 	}
 
-	/** What the boxes make of one file, from hashes Sift already holds. */
 	async recognise(assetId: string): Promise<BoxAnswer[]> {
 		const answer = await api.get<components['schemas']['LookUpResult']>(
 			`/stash-boxes/recognise/${assetId}`

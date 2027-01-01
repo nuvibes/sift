@@ -1,8 +1,5 @@
-/* Opening the port, which is the one thing Sift does that needs rights it otherwise never has. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/* PowerShell is never started from a test. */
 const execFile = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ execFile }));
 
@@ -15,12 +12,10 @@ import {
 	type Runner
 } from './firewall';
 
-/** What the read script prints on a machine whose only network Windows files as private. */
 const PRIVATE_OPEN = 'networks: Private\r\nopen Private\r\n';
 
 const PORT = 5171;
 
-/** What a script would look like on the far side of -EncodedCommand. */
 function decode(base64: string): string {
 	return Buffer.from(base64, 'base64').toString('utf16le');
 }
@@ -33,13 +28,11 @@ describe('what it asks Windows', () => {
 		expect(read).toContain(`-contains '${PORT}'`);
 	});
 
-	/* Windows translates `netsh`'s output and does not translate object fields. */
 	it('reads the rule as an object rather than parsing printed text', () => {
 		expect(scripts.read(PORT)).toContain('Get-NetFirewallRule');
 		expect(scripts.read(PORT)).not.toContain('netsh');
 	});
 
-	/* A rule that is disabled, outbound or blocking has the right name and lets nothing through. */
 	it('counts only a rule that is enabled, inbound and allowing', () => {
 		const read = scripts.read(PORT);
 
@@ -48,8 +41,6 @@ describe('what it asks Windows', () => {
 		expect(read).toContain("$rule.Action -ne 'Allow'");
 	});
 
-	/* The narrowest rule that works. A wider one is somebody's home network opened further than
-	 * they agreed to, and they agreed to this on the strength of a sentence on a screen. */
 	it('creates one inbound TCP rule, on private networks only', () => {
 		const create = scripts.create(PORT);
 
@@ -61,16 +52,12 @@ describe('what it asks Windows', () => {
 		expect(create).toContain('-Profile Private');
 	});
 
-	/* Windows files a new network as Public unless told otherwise, and a rule on private
-	 * networks only opens nothing there. */
 	it('reads which networks the machine is on, and the profile the rule reaches', () => {
 		const read = scripts.read(PORT);
 		expect(read).toContain('Get-NetConnectionProfile');
 		expect(read).toContain('$rule.Profile');
 	});
 
-	/* The profile says which KIND of network; it says nothing about where a connection comes
-	 * from. */
 	it('lets in only addresses on the same local network, on every profile', () => {
 		expect(scripts.create(PORT)).toContain('-RemoteAddress LocalSubnet');
 		expect(scripts.create(PORT, 'any')).toContain('-RemoteAddress LocalSubnet');
@@ -82,8 +69,6 @@ describe('what it asks Windows', () => {
 		expect(scripts.create(PORT)).not.toContain('-Profile Any -RemoteAddress');
 	});
 
-	/* An older version's rule, on a port Sift no longer uses, would otherwise sit beside the new
-	 * one for ever, and the rule that is found first decides what the screen says. */
 	it('replaces its own earlier rule instead of adding a second', () => {
 		expect(scripts.create(PORT)).toContain(`Remove-NetFirewallRule -DisplayName '${RULE_NAME}'`);
 	});
@@ -106,7 +91,6 @@ describe('the elevated half', () => {
 		expect(elevate).toContain('-Wait');
 	});
 
-	/* The inner script travels as an argument of the outer one, through two layers of quoting. */
 	it('carries the rule across intact', () => {
 		const create = scripts.create(PORT);
 		const elevate = scripts.elevate(create);
@@ -116,7 +100,6 @@ describe('the elevated half', () => {
 		expect(decode((carried as RegExpExecArray)[1] as string)).toBe(create);
 	});
 
-	/* A cancelled prompt is an ordinary answer, not a crash. */
 	it('survives a prompt that was refused', () => {
 		expect(scripts.elevate('whatever')).toContain('catch');
 	});
@@ -136,8 +119,6 @@ describe('what it answers', () => {
 		});
 	});
 
-	/* The rule is there and reads as open, and the network the machine is on is one the rule
-	 * does not reach. */
 	it('says which networks the rule reaches, so a public network can be told from a private one', async () => {
 		const onPublic = await firewallState(
 			PORT,
@@ -155,9 +136,6 @@ describe('what it answers', () => {
 		expect(domain.networks).toEqual(['Domain']);
 	});
 
-	/* Three ways of not knowing, and all of them must read as not knowing rather than as closed:
-	 * the screen offers to open the port when it is closed, and offering that to somebody whose
-	 * PowerShell could not be asked is an administrator prompt raised for no reason. */
 	it('does not guess when it could not ask', async () => {
 		const unknown = { state: 'unknown', networks: null, scope: null };
 		expect(await firewallState(PORT, async () => null)).toEqual(unknown);
@@ -167,12 +145,9 @@ describe('what it answers', () => {
 		);
 	});
 
-	/* THE ANSWER IS READ, NOT CLAIMED. */
 	it('answers with the state afterwards, whatever the elevated half said', async () => {
 		const run = vi.fn<Runner>();
-		run
-			.mockResolvedValueOnce('') // the elevated half, saying nothing useful
-			.mockResolvedValueOnce(PRIVATE_OPEN); // the read that follows it
+		run.mockResolvedValueOnce('').mockResolvedValueOnce(PRIVATE_OPEN);
 
 		expect((await openFirewall(PORT, run)).state).toBe('open');
 		expect(run).toHaveBeenCalledTimes(2);
@@ -185,8 +160,6 @@ describe('what it answers', () => {
 		expect((await openFirewall(PORT, run)).state).toBe('closed');
 	});
 
-	/* The elevated call is given minutes because a person has to answer a dialog; the read is
-	 * given seconds because nobody is waiting on it. */
 	it('gives the prompt longer than the read', async () => {
 		const waits: number[] = [];
 		const run: Runner = async (_script, timeout) => {
@@ -199,8 +172,6 @@ describe('what it answers', () => {
 	});
 });
 
-/* The tunnel program listens on this computer only, so it needs no rule: the elevated step writes
- * none, and takes away the one an earlier version wrote, under the same one prompt. */
 describe('the tunnel program', () => {
 	it('gets no rule, and the rule an earlier version wrote is removed in the same script', () => {
 		const create = scripts.create(PORT, 'any');
@@ -223,7 +194,6 @@ describe('the tunnel program', () => {
 		);
 	});
 
-	/* Nothing on a screen reads it, and asking cost the read a fifth of a second. */
 	it('is not asked about when the port is read', async () => {
 		expect(scripts.read(PORT)).not.toContain('wireproxy');
 		expect(scripts.read(PORT)).not.toContain('tunnel');

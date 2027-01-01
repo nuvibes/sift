@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pages whose walk would cost the library or every keyed file rather than the page.
-
-A page of hidden files alone walks the viewer's own hidden files off their index while they are
-few: walked in the sort's order it passes every file the viewer sees to find none. A page under a
-photo set is read from its members, as its files sit together in every order. A sort the viewer's
-own key leads, asked for those keyed files alone, walks them off the key's index and builds no
-list of them first."""
 
 from __future__ import annotations
 
@@ -99,7 +92,6 @@ async def test_a_hidden_page_walks_the_hidden_files_and_finds_the_same_rows(
 
 
 def _stats(permitted: int, concealed: int, library: int) -> Row:
-    # A stored row is read by its names alone, so a mapping stands in for it.
     return cast(
         Row,
         {"permitted": permitted, "concealed": concealed, "library": library, "refilling": 0},
@@ -107,12 +99,10 @@ def _stats(permitted: int, concealed: int, library: int) -> Row:
 
 
 def test_a_hidden_page_walks_the_hidden_files_while_few_are_shown() -> None:
-    # A guest holds no hidden file; a shut vault shows none of many; an open one shows them all.
     assert _drive_of(_stats(68_000, 0, 309_000), hidden=True, reveal=1) == DRIVE_CONCEALED
     assert _drive_of(_stats(309_000, 13_000, 309_000), hidden=True, reveal=0) == DRIVE_CONCEALED
     assert _drive_of(_stats(309_000, 13_000, 309_000), hidden=True, reveal=1) == DRIVE_LIBRARY
     assert _drive_of(None, hidden=True, reveal=1) == DRIVE_CONCEALED
-    # Any other page is chosen as before.
     assert _drive_of(_stats(68_000, 0, 309_000)) == DRIVE_LIBRARY
     assert _drive_of(_stats(1_000, 0, 309_000)) == DRIVE_VERDICT
 
@@ -145,7 +135,6 @@ async def test_a_keyed_sort_of_its_keyed_files_alone_walks_them_off_the_key(
     mark = KEYED_FIRST[sort][0]
     keyed_alone = AssetFilter(where=Where(mark))
     for viewer in _ways(actors):
-        # Anybody but an admin walks their own keyed files where a key of theirs is kept.
         driven = their_order(sort, admin=viewer.is_admin) or ORDER_DRIVES[sort]
         drive_from = _DRIVES[driven[0]][0]
         for offset, limit in ((0, 200), (0, 4), (3, 5)):

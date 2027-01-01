@@ -1,5 +1,3 @@
-/* The questions that have to be answered before a backend can exist. */
-
 import { dialog } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -11,19 +9,15 @@ import type { DataLocations } from './paths';
 import type { DesktopSettings } from './settings';
 import { rememberedDataLocation } from './uninstall';
 
-/** Where the library would go if nobody said otherwise. What the screen offers. */
 export function suggestedDataLocation(): DataLocations {
 	return defaultDataLocations();
 }
 
-/** What the folder screen offers: a library an earlier installation left, or the default. */
 export interface Offered {
 	locations: DataLocations;
-	/** True when a database is already there: the offer is to carry on with it. */
 	existing: boolean;
 }
 
-/** The folder the screen offers first. */
 export async function offeredDataLocation(
 	remembered: () => Promise<DataLocations | null> = rememberedDataLocation,
 	exists: (file: string) => boolean = fs.existsSync
@@ -37,7 +31,6 @@ export async function offeredDataLocation(
 	};
 }
 
-/** The machine's own folder dialog, for somebody who wants the library somewhere else. */
 export async function pickDataLocation(): Promise<DataLocations | null> {
 	const picked = await dialog.showOpenDialog({
 		title: 'Choose where Sift keeps your library',
@@ -49,7 +42,6 @@ export async function pickDataLocation(): Promise<DataLocations | null> {
 	return { dataDir: `${chosen}\\data`, cacheDir: `${chosen}\\cache` };
 }
 
-/* Proving it is writable NOW, rather than letting the backend fail on it later. */
 export function assertWritable(locations: DataLocations): string | null {
 	for (const dir of [locations.dataDir, locations.cacheDir]) {
 		try {
@@ -62,8 +54,6 @@ export function assertWritable(locations: DataLocations): string | null {
 	return null;
 }
 
-/** Everything that can be said against a chosen folder before the backend is started on it: on a
- * network drive, where the database cannot live, or not writable. */
 export async function refuseLocation(
 	locations: DataLocations,
 	ask?: DriveKindAsker
@@ -72,12 +62,10 @@ export async function refuseLocation(
 	return assertWritable(locations);
 }
 
-/** True when first run still has questions outstanding. */
 export function needsFirstRun(settings: DesktopSettings): boolean {
 	return settings.mode === null || (settings.mode === 'standalone' && settings.dataDir === null);
 }
 
-/** Which screen answers what is still outstanding, as a route on the shell's own scheme. */
 export function firstRunRoute(settings: DesktopSettings): string | null {
 	if (settings.mode === null) return '/start';
 	if (settings.mode === 'standalone' && settings.dataDir === null) return '/library-location';

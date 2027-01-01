@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Hidden's endpoints: opening always costs the PIN, shutting costs nothing, both per user."""
 
 from __future__ import annotations
 
@@ -41,13 +40,9 @@ def _auth(request: Request) -> AuthService:
 
 
 def _missing() -> HTTPException:
-    """The same 404 as a never-minted id: "you may not" is what concealment withholds."""
     return HTTPException(
         status.HTTP_404_NOT_FOUND, "Sift couldn't find that file. It may have been deleted."
     )
-
-
-# --- Opening and shutting --------------------------------------------------------------------
 
 
 @router.get("/vault")
@@ -70,7 +65,7 @@ async def unlock(
 ) -> VaultState:
     """Show this user's hidden things in this browser; the PIN shares the lock screen's throttle."""
     key = session_key(request)
-    if key is None:  # pragma: no cover (current_viewer resolved a session, so the token is there)
+    if key is None:  # pragma: no cover
         raise _missing()
     try:
         ok = await _auth(request).verify_pin(viewer.id, body.pin)
@@ -94,12 +89,9 @@ async def lock(
 ) -> Response:
     """Hide them again: no proof and no precondition, since this direction fails safe."""
     key = session_key(request)
-    if key is not None:  # pragma: no cover (current_viewer resolved a session)
+    if key is not None:  # pragma: no cover
         _auth(request).vault_unlocks.lock(key)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-# --- Putting things in -----------------------------------------------------------------------
 
 
 @router.put(

@@ -6,9 +6,6 @@ import { toasts } from '$lib/shell/toasts.svelte';
 import Updates from './Updates.svelte';
 import { COPY } from './Updates.search';
 
-/* Updating the computer running Sift from another one: only an admin is offered it, only where
- * this window cannot install, and the wait ends either back on the new run or with a sentence. */
-
 const viewer = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('$lib/shell/session.svelte', () => ({ session: viewer }));
 const followSwitch = vi.hoisted(() => vi.fn(async () => true));

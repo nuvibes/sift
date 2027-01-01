@@ -25,15 +25,8 @@
 	import type { Verb } from '$lib/components/common/verbs';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* The stash-boxes, on the Stash-boxes section. A stash-box is a shared database of who is in
-	 * what: StashDB, FansDB, PMVStash. */
-
-	/* The list, handed in rather than made here, so the panel that unlocks the master key can
-	   re-read it. */
 	let { boxes = new StashBoxes() }: { boxes?: StashBoxes } = $props();
 
-	/* The tunnels, read only to NAME the ways out. The same store the Routing pane uses, so the
-	   two screens cannot come to offer different lists of the same tunnels. */
 	const tunnels = new Tunnels();
 	const ways = $derived([
 		{ value: DIRECT, label: 'Direct (your own IP address)' },
@@ -61,7 +54,6 @@
 
 	onMount(() => {
 		void boxes.load();
-		// Only to name the ways out. A failure here leaves the list at Direct, which is honest.
 		void tunnels.load();
 	});
 
@@ -97,13 +89,10 @@
 		if (!replacing || !replacement.trim()) return;
 		const { id } = replacing;
 		await boxes.replaceKey(id, replacement.trim());
-		// Another box's form may be open since, with its own key half typed.
 		if (replacing?.id !== id) return;
 		replacement = '';
 		replacing = null;
 	}
-
-	/* Auto-enriching the whole library is not a button of this list's. */
 
 	async function look(event: SubmitEvent) {
 		event.preventDefault();
@@ -123,9 +112,6 @@
 		}
 	}
 
-	/** The handful of fields worth showing in a chooser. The rest arrive when linking is built. */
-	/* The acts on a box, declared once for the row's menu and its right-click: Test asks the box a
-	   question, Edit key replaces the sealed key, Delete is the destructive one and is drawn last. */
 	function boxVerbs(box: StashBox): Verb[] {
 		return [
 			{ id: 'test', label: 'Test', icon: 'sync', run: () => void check(box) },
@@ -163,8 +149,6 @@
 	<p class="lede">
 		Choose one of the three stash-boxes under Add a stash-box, then enter your API key.
 	</p>
-	<!-- The reassurance stays, because it is the question anybody connecting a public service asks
-	     first, and it is folded because it is read once. -->
 	<MoreAbout>
 		<p>Sift only reads from a stash-box. It never edits, votes on or submits anything.</p>
 	</MoreAbout>
@@ -175,20 +159,11 @@
 		<ul class="boxes">
 			{#each boxes.items as box (box.id)}
 				<li>
-					<!-- The record's head, a row of the pane: what the box is on the left, what can be
-					     done to it on the right, ending at the pane's edge, and whether it is used at
-					     all as the switch last, as a tunnel's row says it. -->
-					<!-- The shared row, not a hand-written one: `DataRow` opens the same declared list
-					     of verbs from the three-dot menu and from a right-click, Delete last as the one
-					     destructive verb, and the switch that says whether the box is used at all sits
-					     at the row's end, as a tunnel's row has it. -->
 					<DataRow verbs={boxVerbs(box)} ids={[box.id]} menuLabel="More for {box.name}">
 						<div class="what">
 							<span class="name">{box.name}</span>
 							<span class="endpoint">{box.endpoint}</span>
 						</div>
-						<!-- In the row's trailing slot, so the switch stands at the pane's right edge
-						     with the three dots before it, not under the name. -->
 						{#snippet trailing()}
 							<Switch
 								checked={box.enabled}
@@ -198,7 +173,6 @@
 						{/snippet}
 					</DataRow>
 					<div class="marks">
-						<!-- THREE states, not two. -->
 						{#if !box.has_key}
 							<Badge state="blocked" label="No key" />
 						{:else if box.key_ready}
@@ -215,21 +189,13 @@
 					{/if}
 					<Problem message={checked[box.id]} />
 
-					<!-- How this box files its creators, said rather than asked. -->
 					<p class="filing">
 						{box.sites_are === 'person'
 							? `${box.name} lists creators as studios, so Sift looks for a Person there.`
 							: `${box.name} calls a Person a performer and a Site a studio.`}
 					</p>
 
-					<!--
-						Where its traffic goes out. A stash-box question carries a key and a name to
-						somebody else's service, which is exactly the kind of traffic somebody sets a
-						tunnel up for.
-					-->
 					<div class="pair">
-						<!-- A settings row, so it lines up with every control on the pane rather than being
-						     a stacked form field in the middle of a list. -->
 						<LabelledRow
 							label="Connect through"
 							help="Select a tunnel to hide your IP address from this stash-box."
@@ -273,8 +239,6 @@
 		<p class="lede">No stash-boxes yet.</p>
 	{/if}
 
-	<!-- Open while there is none; once there is one, a stash-box is added rarely, so the form is
-	     folded under its name. -->
 	{#if boxes.items.length > 0}
 		<Fold summary="Add a stash-box">{@render addForm()}</Fold>
 	{:else}
@@ -284,8 +248,6 @@
 
 {#snippet addForm()}
 	<FormCard title="Add a stash-box" help="Sift encrypts your key when you save it." onsubmit={add}>
-		<!-- A row like the fields under it: what it is on the left, the three answers on the right,
-		     ending where every box ends. -->
 		<div class="presets">
 			<span class="hint">Start from a tested stash-box</span>
 			<span class="picks" role="group" aria-label="Start from a tested stash-box">
@@ -416,14 +378,12 @@
 />
 
 <style>
-	/* Side by side where there is room, stacked where there is not. */
 	.pair {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
 		gap: var(--space-4);
 	}
 
-	/* How this box files its creators, stated rather than asked. */
 	.filing {
 		margin: 0;
 		color: var(--sift-ink-3);
@@ -440,8 +400,6 @@
 		gap: var(--space-4);
 	}
 
-	/* Records as the pane's rows: no box around each, the pane's edges for its edges, and a
-	   hairline between two, drawn by the lower one. */
 	.boxes {
 		gap: 0;
 		margin-block-end: 0;
@@ -454,9 +412,6 @@
 		padding-block: var(--space-4);
 	}
 
-	/* The record's head row on the pane's edges, as a list with `edges` stands (`DataRows`): the
-	   row is pulled out by the room its hover ground needs and pads its name back in by the
-	   same, so the name starts where the badge, the sentence and every other row's name start. */
 	.boxes > li > :global(.line) {
 		margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
 	}
@@ -494,7 +449,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The same two columns as a field's row in the form, the answers ending at the right edge. */
 	.presets {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) var(--settings-control-col-wide, min(26rem, 60%));
@@ -507,8 +461,6 @@
 		justify-content: var(--row-pack, flex-end);
 	}
 
-	/* Stacked on a phone, as the fields under it stack (`FormCard`): the name, then the three
-	   answers under it from the row's start. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.presets {
 			grid-template-columns: minmax(0, 1fr);
@@ -516,14 +468,12 @@
 		}
 	}
 
-	/* A row's name, as the fields under it name theirs. */
 	.presets > .hint {
 		font: var(--text-body);
 		font-weight: 600;
 		color: var(--sift-ink);
 	}
 
-	/* The line between the last record and the form under it, drawn by the lower one. */
 	.boxes + :global(form.card) {
 		border-block-start: 1px solid var(--sift-line);
 	}

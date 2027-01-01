@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A slice declares a waiting table as names, and the kernel writes the statements from them.
-
-The declaration is the one thing a slice hands the kernel, and every name in it is written into a
-statement. So a name that is not a plain identifier is refused where it is declared, before any
-statement could carry it.
-"""
 
 from __future__ import annotations
 
@@ -42,9 +36,6 @@ def test_every_trigger_is_named_under_the_table_and_watches_what_was_declared() 
 
 
 def test_the_rule_asks_for_a_copy_that_is_there_and_watches_every_copy() -> None:
-    """A file with no present copy is work nothing can do, and counting it would leave the Music
-    card far above what a run ever hands out. The rule reads the shared fragment the Build's own
-    page and count read, and a copy arriving, changing status or going re-decides its file."""
     from sift.kernel.content.presence import HAS_A_PRESENT_COPY
 
     made = triggers(Waiting(table="some_waiting", done="some_done", filled=("acodec",)))

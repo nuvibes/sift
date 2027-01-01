@@ -1,7 +1,3 @@
-/*
- * One open file: what its menus do to it, the keys and the phone that act on it, and where a loop
- * or a face starts it playing.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
@@ -9,7 +5,6 @@ const served = vi.hoisted(() => ({
 	file: {} as Record<string, unknown>,
 	organize: {} as Record<string, unknown>,
 	faces: [] as Record<string, unknown>[],
-	/** The record is still on its way. */
 	waits: false
 }));
 
@@ -157,7 +152,6 @@ const rows = () => [
 const row = (label: string) => rows().find((one) => words(one) === label);
 const recordReads = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/assets/a-1');
 
-/** Open the menu behind a button, once it holds the row, and give back that row. */
 async function rowBehind(door: string, label: string) {
 	await eventually(() => expect(labelled(door), `no ${door}`).toBeDefined());
 	labelled(door)!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file removed from Sift stays out of every later scan until somebody brings it back.
-
-Driven through the real deleter and the real scan on real files. The memory is the scanner's own
-(`scan_rejections`), the one a picture removed out of an archive is written in: a row per place
-the file sat, keyed by path, size and age so a pass walks past it unread, and by identity so a
-moved or renamed copy of the same bytes is known when a scan reads it.
-"""
 
 from __future__ import annotations
 
@@ -43,7 +36,6 @@ async def _in_sift(database: Database) -> dict[str, str]:
 
 
 async def _remembered(database: Database) -> list[tuple[str, str]]:
-    """The rows Skipped lists: those whose file was on disk when last looked for."""
     rows = await database.fetch_all(
         "SELECT rel_path, reason FROM scan_rejections WHERE on_disk = 1 ORDER BY rel_path", ()
     )
@@ -71,7 +63,6 @@ async def _removed(
     admin: Viewer,
     rel_path: str = "clip.mp4",
 ) -> str:
-    """A file scanned in and then removed from Sift; its asset id."""
     await _scan(context_for, managed, settings, service)
     asset_id = (await _in_sift(service._db))[rel_path]
     await deleter.remove(asset_id, mode="sift", actor=admin)
@@ -87,8 +78,6 @@ async def test_an_ordinary_file_removed_from_sift_stays_out_of_every_later_scan(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Two scans: the first reads the file once and writes down its exact age, the second walks
-    past it without reading. Neither takes it in, and the other file is untouched."""
     held = _put(managed, "clip.mp4")
     _put(managed, "other.png", "accepted.png")
     await _removed(context_for, managed, settings, service, deleter, admin)
@@ -113,8 +102,6 @@ async def test_a_renamed_file_with_the_same_bytes_stays_out(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Moved on disk after it was removed: still the same bytes, so still out, and the memory moves
-    with it rather than counting it twice."""
     held = _put(managed, "clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
     (managed.path / "kept").mkdir()
@@ -124,7 +111,6 @@ async def test_a_renamed_file_with_the_same_bytes_stays_out(
 
     assert await _in_sift(temp_db) == {}
     assert await _remembered(temp_db) == [("kept/renamed.mp4", REMOVED_FROM_SIFT)]
-    # The old path is gone from disk and from Skipped, and still remembered by what it was.
     assert await _every_row(temp_db) == ["clip.mp4", "kept/renamed.mp4"]
 
 
@@ -137,8 +123,6 @@ async def test_a_moved_file_stays_out_whichever_folder_is_scanned_first(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """The old folder scanned alone finds the path gone, and keeps the memory of what the file
-    is: the new folder scanned after leaves it out. Skipped lists only the place it is now."""
     held = _put(managed, "old/clip.mp4")
     _put(managed, "new/other.png", "accepted.png")
     await _removed(context_for, managed, settings, service, deleter, admin, "old/clip.mp4")
@@ -168,7 +152,6 @@ async def test_a_removed_file_deleted_from_disk_leaves_skipped(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Deleted outside Sift, it is not listed for ever; a copy put back later still stays out."""
     held = _put(managed, "clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
     held.unlink()
@@ -192,8 +175,6 @@ async def test_every_copy_of_a_removed_file_stays_out(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Copies are one file with several places, and removing it removes every one: a copy that
-    turns up later somewhere else is left out too."""
     _put(managed, "clip.mp4")
     _put(managed, "again/clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
@@ -218,8 +199,6 @@ async def test_a_different_file_at_the_same_path_comes_in(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Different bytes at the path a file was removed from are a new file: taken in, and the
-    memory of the old one at that path goes."""
     _put(managed, "clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
     _put(managed, "clip.mp4", "accepted.mov")
@@ -239,8 +218,6 @@ async def test_try_again_brings_it_back_with_its_copies_and_leaves_no_row(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """The way back is the press under Skipped. For a removed file it forgets every copy, or the
-    copy left behind would keep the one brought back out by its identity."""
     _put(managed, "clip.mp4")
     _put(managed, "again/clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
@@ -257,7 +234,6 @@ async def test_try_again_brings_it_back_with_its_copies_and_leaves_no_row(
 async def test_try_again_on_a_refused_file_forgets_only_that_file(
     service: LibraryService, managed: Library, temp_db: Database
 ) -> None:
-    """A refusal by the gate has no identity, so bringing one back touches no other row."""
     for path in ("a.mp4", "b.mp4"):
         await temp_db.execute(
             "INSERT INTO scan_rejections (id, root_id, rel_path, size_bytes, mtime_ns, reason,"
@@ -315,8 +291,6 @@ async def test_one_copy_removed_leaves_the_copy_that_stays_in_sift(
     temp_db: Database,
     admin: Viewer,
 ) -> None:
-    """Taking one place off a file that has two: that place stays out, and the other stays in Sift
-    even when a later scan reads it again."""
     _put(managed, "clip.mp4")
     kept = _put(managed, "again/clip.mp4")
     await _scan(context_for, managed, settings, service)
@@ -338,7 +312,6 @@ async def test_one_copy_removed_leaves_the_copy_that_stays_in_sift(
 async def test_a_walked_file_no_removed_file_shares_a_size_with_is_never_hashed(
     service: LibraryService, managed: Library, temp_db: Database
 ) -> None:
-    """The cost rule: one seek by size, and the identity read only where a removed file had it."""
 
     async def never() -> str:
         raise AssertionError("hashed a file no removed file could be")
@@ -392,8 +365,6 @@ async def test_the_same_size_with_other_bytes_comes_in(
 async def test_the_upgrade_adds_the_identity_and_keeps_every_row(
     managed: Library, temp_db: Database
 ) -> None:
-    """A library from before keeps what it remembered; nothing invents a memory of a file removed
-    earlier, since none was written then."""
     from sift.slices.library_roots.schema import initialize_scan_memory
 
     async with temp_db.write() as connection:
@@ -427,8 +398,6 @@ async def test_two_removed_files_at_one_path_are_both_remembered(
     admin: Viewer,
     tmp_path: Path,
 ) -> None:
-    """A removed, taken off the disk, another file put at its path and removed too: the first
-    file's memory survives, so a copy of it brought back later still stays out."""
     held = _put(managed, "clip.mp4")
     await _removed(context_for, managed, settings, service, deleter, admin)
     away = tmp_path / "away.mp4"
@@ -457,8 +426,6 @@ async def test_a_removed_picture_is_listed_again_when_its_archive_comes_back(
     admin: Viewer,
     tmp_path: Path,
 ) -> None:
-    """The archive taken away hides the removed picture from Skipped; put back, the picture is
-    still left out and listed again, so it can be brought back."""
     gallery(managed.path / "shoot.zip", ["01.png", "02.png"], tmp_path)
     await _removed(context_for, managed, settings, service, deleter, admin, "shoot.zip/02.png")
     away = tmp_path / "away.zip"

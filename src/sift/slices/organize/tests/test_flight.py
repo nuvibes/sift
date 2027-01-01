@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Several small files of one move in flight at once: how many, in what order, which go alone, and
-what a target's room and a failure do to the rest. The files here are waits, not copies."""
 
 from __future__ import annotations
 
@@ -17,13 +15,10 @@ from sift.testing.together import Together
 
 pytestmark = pytest.mark.anyio
 
-#: The size from which a file goes alone, written out rather than read from the module.
 SIXTY_FOUR_MB = 64 * 1024 * 1024
 
 
 class _Files:
-    """Files that each take a moment, and who was in flight as each started."""
-
     def __init__(self, together: int = 1) -> None:
         self.together = Together(together)
         self.flying: set[str] = set()
@@ -38,7 +33,6 @@ class _Files:
         until_begun: str | None = None,
         fails: BaseException | None = None,
     ) -> Callable[[], Coroutine[Any, Any, None]]:
-        """One file's move, which `until_begun` holds until the file named has begun."""
 
         async def run() -> None:
             self.beside[name] = set(self.flying)
@@ -216,5 +210,4 @@ async def test_a_file_whose_task_was_cancelled_is_not_a_failure() -> None:
 
 
 def _at(width: int) -> Pace:
-    """A pace held at `width`: no window here is long enough to change it."""
     return Pace(cap=width, width=width)

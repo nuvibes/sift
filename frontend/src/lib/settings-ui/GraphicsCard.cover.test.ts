@@ -1,5 +1,3 @@
-/* The GPU block while its support is on the way down. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

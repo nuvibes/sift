@@ -1,8 +1,3 @@
-/*
- * "Select all 312,027": what the bar offers, what it says while the server lists them, and what
- * each verb sends in place of ids. The server is stood in for; the grid, the bar, the menus and the
- * sheets are the real ones.
- */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -15,10 +10,8 @@ import { SvelteURL } from 'svelte/reactivity';
 const LIBRARY = 312_027;
 
 const server = vi.hoisted(() => ({
-	/** A selection of its own a test: a task of the last one is still followed as the next begins. */
 	made: 0,
 	id: 'sel',
-	/** What the selection answers next. */
 	state: 'ready' as 'listing' | 'ready' | 'failed',
 	files: 312_027,
 	hidden: null as number | null,
@@ -143,7 +136,6 @@ beforeEach(() => {
 	session.viewer = { role: 'admin', can_save_to_device: true } as Viewer;
 	movable.forget();
 	toasts.clear();
-	// jsdom gives every box no size, and a wall of no width draws no tile.
 	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
 	vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(900);
 });
@@ -210,7 +202,6 @@ async function everything(extra: Record<string, unknown> = {}) {
 
 const sent = (path: string) => server.posts.filter((one) => one.path === path);
 
-/** A row of the menu a press on the bar opens. */
 async function row(door: string, name: string): Promise<HTMLElement> {
 	const opener = host.querySelector<HTMLElement>(`.bar button[aria-label^="${door}"]`);
 	(opener ?? press(door)).dispatchEvent(
@@ -302,7 +293,6 @@ it('leaves out what is unticked, and sends it so', async () => {
 		selection: { id: server.id, except_ids: ['a1', 'a2'] },
 		favorite: true
 	});
-	// The act has it: nothing is selected, and the list stays until its task is done with it.
 	await until(() => expect(host.querySelector('.bar')).toBeNull());
 	expect(server.dropped).toEqual([]);
 });

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Other programs' load, read with Sift's own work taken out, and the rule that judges it."""
 
 from __future__ import annotations
 
@@ -67,7 +66,6 @@ def test_a_reading_is_busy_over_any_line_and_quiet_only_under_half_of_every_one(
     assert Load(processor=BUSY_PROCESSOR / 2 - 1, own=80).quiet() is True
     assert Load(processor=BUSY_PROCESSOR / 2, own=0).quiet() is False
     assert Load(processor=0, own=0, memory_free=LOW_MEMORY * 1.2).quiet() is False
-    # What Sift holds is no other program's: it is counted with what is free.
     held = LOW_MEMORY - 1
     assert Load(processor=0, own=0, memory_free=1, memory_own=held).busy() == []
     assert Load(processor=0, own=0, memory_free=1, memory_own=held).quiet() is False
@@ -75,8 +73,6 @@ def test_a_reading_is_busy_over_any_line_and_quiet_only_under_half_of_every_one(
 
 
 class _Api:
-    """Cumulative processor times and the other readings, as a test moves them."""
-
     def __init__(self) -> None:
         self.busy, self.total, self.own, self.memory = 0, 0, 0, 50.0
         self.held: dict[int, float] = {}
@@ -99,7 +95,6 @@ class _Api:
         return self.front
 
     def uses(self, pid: int, used: int, parent: int = 1) -> None:
-        """A program of the session works on."""
         was = self.session.get((pid, pid), Program(0, parent))
         self.session[pid, pid] = Program(was.used + used, parent)
 
@@ -144,7 +139,6 @@ class _Clock:
 
 
 def _reader(api: _Api, clock: Callable[[], float] = time.monotonic) -> DeviceLoad:
-    """A reader whose readings a test takes one after another, with no wait between them."""
     return DeviceLoad(lambda: api, clock, least=0.0)
 
 
@@ -161,22 +155,17 @@ def test_sifts_own_processor_time_is_taken_out_of_the_whole(no_tools: None) -> N
     load = reader.read()
     assert load is not None
     assert (load.processor, load.own) == (30.0, 40.0)
-    # Sift's count running ahead of the device's never makes others negative.
     api.advance(busy=100, own=300)
     load = reader.read()
     assert load is not None and load.processor == 0.0
-    # A clock that did not move measures nothing.
     api.advance(busy=0, own=0, total=0)
     assert reader.read() is None
 
 
-#: A window with only Sift working, in tenths of a percent of the device: Sift's own, the kernel,
-#: interrupts, two services that work when Sift's tools start, and every other program.
 _SIFT, _KERNEL, _INTERRUPTS, _SERVICES, _REST = 787, 38, 13, (65, 46), 37
 
 
 def _only_sift_works(api: _Api, *, kernel: int = _KERNEL, person: int = 0) -> None:
-    """One reading of that window, with `person` taken by another program from Sift's share."""
     api.interrupts += _INTERRUPTS
     for pid, used in ((4, kernel), (100, _SERVICES[0]), (101, _SERVICES[1])):
         api.services[pid, 1] = api.services.get((pid, 1), 0) + used
@@ -195,7 +184,6 @@ def test_the_systems_work_for_sift_is_never_another_program(no_tools: None) -> N
     assert (load.own, round(load.system, 1), round(load.processor, 1)) == (78.7, 16.2, 3.7)
     assert load.said()["processor_system"] == 16.2
     assert "processor_machines" not in load.said()
-    # The kernel far over the line, for ten minutes of readings: still nobody else's work.
     for _ in range(200):
         _only_sift_works(api, kernel=300)
         assert reader.tick(acting=True) is False
@@ -210,8 +198,6 @@ def test_a_persons_heavy_program_is_caught_in_two_readings_while_sift_works(
     for _ in range(5):
         _only_sift_works(api)
         assert reader.tick(acting=True) is False
-    # Six threads of sixteen. No reading names the program: one that starts and ends between two
-    # readings, as a compiler's do, is caught the same way.
     _only_sift_works(api, person=375)
     assert reader.tick(acting=True) is False
     _only_sift_works(api, person=375)
@@ -293,7 +279,6 @@ def test_a_programs_kind_is_read_from_what_started_it() -> None:
     assert of(browser, 1, front=page) == (50, "in_front")
     assert of(browser, 1) == (50, "in_background")
     assert of(tool, 2) is None, "Sift's own is not looked at"
-    # Its parent's id now belongs to a process younger than it: Sift did not start it.
     assert of(30, 0) == (50, "in_background")
     assert busiest_other(before, before, set(), 0) is None
 
@@ -301,7 +286,6 @@ def test_a_programs_kind_is_read_from_what_started_it() -> None:
 def test_a_new_process_counts_whole_and_sifts_own_never() -> None:
     last = {(4, 1): 100, (7, 1): 500, (9, 1): 50}
     now = {(4, 1): 130, (7, 2): 20, (9, 1): 90}
-    # 30 of the kernel and 20 of an id used again; 9 is Sift's.
     assert used_since(last, now, {9}) == 50
 
 
@@ -310,7 +294,7 @@ def test_a_refused_reading_is_said_once_and_never_calls_the_processor_busy(
 ) -> None:
     uncached_log(monkeypatch, device_load)
     api = _Api()
-    api.refuses = -0x3FFFFFDE  # STATUS_ACCESS_DENIED, as Windows returns it
+    api.refuses = -0x3FFFFFDE
     reader = _reader(api, _Clock())
     with capture_logs() as logs:
         reader.read()
@@ -321,7 +305,6 @@ def test_a_refused_reading_is_said_once_and_never_calls_the_processor_busy(
         ("device_load.processor_unreadable", "0xC0000022")
     ]
     assert reader.latest is not None and reader.latest.processor == 0.0
-    # Readable again: the first such reading has nothing to measure the system's side from.
     api.refuses = 0
     for expected in (0.0, 80.0):
         api.advance(busy=900, own=100)
@@ -373,7 +356,6 @@ def test_two_busy_readings_step_back_and_a_quiet_minute_comes_back(
     assert [(one["event"], one["processor_others"], one["acting"]) for one in logs] == [
         ("device_load.others_busy", 40.0, False)
     ]
-    # Quiet, then busy again before the minute: still stepped back, and the minute starts over.
     api.advance(busy=50, own=0)
     reader.tick(acting=False)
     clock.now += QUIET_SECONDS - 1
@@ -406,7 +388,6 @@ def test_a_busy_hour_writes_a_line_a_minute_and_quiet_says_how_long_it_lasted(
     with capture_logs() as logs:
         for step in range(1200):
             clock.now += 3
-            # Over the line, then under it but not quiet: the spell holds and keeps what it was over.
             api.advance(busy=500 if step % 2 else 300, own=100)
             reader.tick(acting=False)
     assert reader.over == ["processor"]
@@ -459,7 +440,6 @@ def test_low_memory_is_busy_only_while_other_programs_hold_it(
 def test_a_reading_too_soon_after_the_last_judges_nothing_and_measures_nothing(
     no_tools: None,
 ) -> None:
-    """A turbo or eco press wakes the pool, and a program starting fills the moment since."""
     api, clock = _Api(), _Clock()
     reader = DeviceLoad(lambda: api, clock)
     reader.tick(acting=True)
@@ -477,9 +457,6 @@ def test_a_reading_too_soon_after_the_last_judges_nothing_and_measures_nothing(
     assert reader.latest is not None
     assert reader.latest.processor == 10.0, "the whole time since the reading before the press"
     assert reader.busy is False
-
-
-# --- the real readings ---------------------------------------------------------------------------
 
 
 @WINDOWS_ONLY
@@ -566,8 +543,6 @@ def test_an_ended_model_process_keeps_its_time_once() -> None:
 def test_a_model_process_is_known_by_the_id_it_works_under(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A virtual environment's Python on Windows is a launcher: the graphics counters name the
-    interpreter it started, which is Sift's own work and never another program's."""
 
     class Child:
         pid = 40
@@ -611,9 +586,6 @@ def test_a_model_process_is_known_by_the_id_it_works_under(
     assert child not in device_load._CHILDREN
 
 
-# --- the Windows calls refusing ------------------------------------------------------------------
-
-
 class _Pdh:
     def __init__(self, *, opens: int = 0, adds: int = 0, collects: int = 0, size: int = 0) -> None:
         self.opens, self.adds, self.collects, self.size = opens, adds, collects, size
@@ -650,7 +622,6 @@ class _Kernel32:
         return 0
 
 
-#: Processes of the system's session as Windows listed them: threads, handles, user time, parent.
 _THE_KERNEL = (591, 7870, 0, 0)
 _THE_KERNELS_OWN = (50, 0, 0, 4)
 _A_SERVICE = (12, 240, 900, 700)
@@ -664,9 +635,7 @@ _A_VIRTUAL_MACHINE = (25, 0, 0, 4200)
         (_THE_KERNEL, False),
         (_THE_KERNELS_OWN, False),
         (_A_SERVICE, False),
-        # A service that only ever works in the kernel.
         ((3, 80, 0, 700), False),
-        # An ended process somebody still holds, and one that ran code of its own.
         ((0, 0, 0, 700), False),
         ((3, 0, 900, 700), False),
     ],
@@ -680,8 +649,6 @@ def test_only_a_virtual_machines_shape_is_a_program(
 
 
 class _Ntdll:
-    """Answers the two questions: the cores' times, then the processes above, ids counted from 1."""
-
     def __init__(self, *rows: tuple[int, int, int, int], refuses: int | None = None) -> None:
         self.rows, self.refuses = rows, refuses
 
@@ -730,8 +697,6 @@ def test_each_windows_call_that_refuses_reads_as_nothing_rather_than_failing() -
 
 
 class _Refusing(_Kernel32):
-    """A device of 100 bytes: process 1 may not be opened, 2 says nothing, 3 holds ten."""
-
     def __init__(self) -> None:
         self.closed: list[int] = []
 
@@ -776,8 +741,6 @@ def test_off_windows_an_ended_child_adds_nothing(monkeypatch: pytest.MonkeyPatch
 
 
 async def test_a_reading_is_taken_off_the_loop(no_tools: None) -> None:
-    """The system's calls block for up to a second while every core is busy: a reading on the
-    loop held it for 1,027 ms under a Generate, and every request waited with it."""
     api = _Api()
     threads: list[int] = []
 
@@ -794,8 +757,6 @@ async def test_a_reading_is_taken_off_the_loop(no_tools: None) -> None:
 
 
 def test_the_pool_supervisor_takes_every_reading_off_the_loop() -> None:
-    """The pool's supervisor takes the reading off the loop at each of its calls, read from its
-    own code: `tick` on the loop is for a test's clock."""
     import ast
 
     from sift.wiring import workers

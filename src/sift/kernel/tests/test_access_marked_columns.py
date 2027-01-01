@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The columns a file leaves its one value only by a mark of the viewer's or a Loop (Favorites, Rating,
-O count, View status, Loops) are read on a stored total from the marked files alone, the rest under
-that value: the same answers the files' own grouping gives, for every viewer, at a cost that
-follows the marks, not the library."""
 
 from __future__ import annotations
 
@@ -30,8 +26,6 @@ _FACETS = [*_MARKED, "media"]
 
 
 async def _library(temp_db: Database, actors: Actors, plain: int, tag: str = "") -> dict[str, str]:
-    """`plain` files nobody marked, and twelve each marked another way by the admin and the guest:
-    hearts, O counts, views, a place held part-way, Loops; one tag on the first four."""
     ids = {name: new_id() for name in ("root", "f1", "tag")}
     async with temp_db.write() as c:
         await c.execute(
@@ -136,9 +130,6 @@ async def test_the_marked_columns_answer_as_the_walk_for_every_viewer(
         with monkeypatch.context() as walked:
             walked.setattr(facet_column, "_MARKED_REST", {})
             assert marked == await _both(access, viewer, asked, hidden), (label, named, hidden)
-        # A wall of hidden files alone is empty where nothing is hidden, and reads no column.
-        # The files with a Loop are listed from every Loop there is, which only an admin's read
-        # does: anybody else's column of Loops is counted over their own files.
         rests = len(_MARKED) - (not viewer.is_admin)
         assert read["rest"] - before == rests or (hidden and not marked["fav"])
     shown = await _both(access, actors.admin, NO_FILTER, False)
@@ -150,7 +141,6 @@ async def test_the_marked_columns_answer_as_the_walk_for_every_viewer(
 async def test_a_question_that_narrows_groups_every_file_it_keeps(
     access: Repository, actors: Actors, temp_db: Database
 ) -> None:
-    """Where the total is not stored the column is the files' own grouping: no rest is read."""
     ids = await _library(temp_db, actors, plain=4)
     for kind, expected in (("video", {"yes": 2}), ("image", {"no": 2})):
         both = AllOf((Where("tags", (ids["tag"],)), Where("media_type", (kind,))))
@@ -177,7 +167,6 @@ def _panel_steps(path: Path, viewer: Viewer) -> int:
 async def test_the_marked_columns_cost_the_marks_not_the_library(
     actors: Actors, temp_db: Database, tmp_path: Path, concealment: Concealment
 ) -> None:
-    """Flat: five times the unmarked files cost the columns nothing more."""
     ids = await _library(temp_db, actors, plain=100)
     await hide(temp_db, "tag", ids["tag"], actors.admin.id)
     viewer = replace(actors.admin, concealment=concealment)

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Whatever is written and in whatever order, an answer read through its keeping is the answer
-read with nothing kept; a write to nothing a user is shown moves nothing of theirs; and a write
-that moves what a guest is shown tells them."""
 
 from __future__ import annotations
 
@@ -11,7 +8,6 @@ from typing import Any, cast
 
 import pytest
 
-# For its side effect: registering the table History is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import changes
 from sift.kernel.access import (
@@ -41,8 +37,6 @@ SEEDS = (1, 2, 3, 4, 5)
 WRITES = 24
 
 _WORDED = AssetFilter(where=AllOf((Where("text_match"),)), text="zqxv")
-# Asked of a file's own row, so its question is the same whichever files answer it: the total a
-# continued page carries is kept on the user's mark and nothing else.
 _VIDEOS = AssetFilter(where=AllOf((Where("media_type", ("video",)),)))
 
 _KINDS = (
@@ -63,8 +57,6 @@ async def bus() -> AsyncIterator[ChangeBus]:
 
 
 class _Library:
-    """A small library, three users, and the writes drawn from."""
-
     def __init__(
         self,
         db: Database,
@@ -115,12 +107,10 @@ class _Library:
         return tuple(found)
 
     async def first_video(self, service: BrowseService, viewer: Viewer) -> str | None:
-        """The page whose total a later one carries, and the file that later page starts after."""
         page = await service.page(viewer, limit=1, offset=0, asset_filter=_VIDEOS)
         return page.items[0].asset.id if page.items else None
 
     async def carried(self, service: BrowseService, viewer: Viewer, after: str | None) -> int:
-        """The total of the page continued after a file: carried, where one is kept."""
         if after is None:
             return 0
         page = await service.page(viewer, limit=1, offset=0, asset_filter=_VIDEOS, after=after)
@@ -134,7 +124,6 @@ class _Library:
         self.files.remove(file)
 
     async def write(self, pick: random.Random) -> str:
-        """One write, by name. Those ending `unseen` change nothing a guest is shown."""
         kind = pick.choice(_KINDS)
         file, guest = pick.choice(self.files), pick.choice(self.guests)
         tag, actor = pick.choice(self.tag_ids), Actor.user(self.admin.id)
@@ -213,7 +202,6 @@ async def test_a_kept_answer_is_the_answer_read_afresh(
         kind = await library.write(pick)
 
         said = f"seed {seed}, write {at} ({kind})"
-        # Read before any first page is, which would count the total again.
         for viewer, anchor in zip(viewers, anchors, strict=True):
             kept_total = await library.carried(library.kept, viewer, anchor)
             assert kept_total == await library.carried(library._service(), viewer, anchor), (
@@ -241,7 +229,6 @@ async def test_a_kept_answer_is_the_answer_read_afresh(
 async def test_a_grant_to_a_guest_moves_what_an_admin_is_told_of_sharing(
     library: _Library, effect: Effect
 ) -> None:
-    """The column, a panel read with it, a column filtered by it and a carried total."""
     admin, guest = library.admin, library.guests[0]
     for file in library.files[:3]:
         await library.access.grant(ObjectType.ITEM, file, guest.id, effect)

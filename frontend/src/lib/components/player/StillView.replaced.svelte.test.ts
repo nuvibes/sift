@@ -1,4 +1,3 @@
-/* A GIF replaced by the next one in the same view: what the first still has to say is nobody's. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -16,7 +15,6 @@ vi.mock('$lib/settings-ui/settings', () => ({
 
 import StillView from './StillView.svelte';
 
-/** A decoder as the browser's is: a frame asked for and not decoded yet is refused on `close`. */
 class Decoder {
 	static all: Decoder[] = [];
 	tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 5 } };

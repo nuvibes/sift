@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* A page shown again while it is still open, after a reload that kept something unreadable, and a
- * file opened from a search. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const post = vi.hoisted(() => vi.fn());

@@ -1,7 +1,3 @@
-// Writes the docs site's pages and screens into src/lib/generated/docs as plain-text data for
-// Settings > Documentation. A page, link or menu entry it cannot place stops the build.
-// With --check it reads the site the same way and writes nothing.
-
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

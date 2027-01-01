@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The copies without their place, kept one per version of a file and bounded together."""
 
 from __future__ import annotations
 
@@ -105,7 +104,6 @@ def test_a_copy_that_would_not_go_still_counts_against_the_bound(
 def test_a_drive_that_stops_answering_holds_up_no_other_drives_copies(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As many copies as are made at one time hang on one drive; another drive's is still made."""
     disks = SilentDisk(monkeypatch, silent=tmp_path / "silent", well=tmp_path / "well")
     monkeypatch.setattr(places_kept, "_MAKING", {})
     for name in ("silent", "well"):

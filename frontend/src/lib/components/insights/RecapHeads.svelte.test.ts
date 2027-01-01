@@ -1,8 +1,3 @@
-/*
- * The recaps list with none in it: on the recaps screen, a page's empty state with its glyph and
- * title; in Insights' Recaps block, under that block's own heading, the sentence alone, carrying
- * what the title would have said.
- */
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

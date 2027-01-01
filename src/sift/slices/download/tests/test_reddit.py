@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Reddit resolver: pure media-collection from a post's JSON, and the branching resolve that picks
-embedded RedGIFs, then direct gallery/image items, then a subprocess fallback. The network is faked;
-the cookie-health killswitch is the real module, reset between tests."""
 
 from __future__ import annotations
 
@@ -44,8 +41,8 @@ def test_handles_reddit_hosts() -> None:
     [
         ("https://www.reddit.com/r/pics/comments/abc/a_title/", "pics"),
         ("https://old.reddit.com/r/AskReddit/", "AskReddit"),
-        ("https://www.reddit.com/r/pics", "pics"),  # no trailing slash
-        ("https://www.reddit.com/user/someone", None),  # not a subreddit path
+        ("https://www.reddit.com/r/pics", "pics"),
+        ("https://www.reddit.com/user/someone", None),
         ("https://v.redd.it/abcdef", None),
     ],
 )
@@ -57,14 +54,14 @@ def test_subreddit_from_url(url: str, expected: str | None) -> None:
     ("url", "already_json"),
     [
         ("https://www.reddit.com/r/pics/comments/abc/t/", False),
-        ("https://www.reddit.com/r/pics/comments/abc/t/?utm=1", False),  # a query is dropped
+        ("https://www.reddit.com/r/pics/comments/abc/t/?utm=1", False),
         ("https://www.reddit.com/r/pics/comments/abc/t.json", True),
     ],
 )
 def test_json_url(url: str, already_json: bool) -> None:
     result = _json_url(url)
     assert result.endswith("raw_json=1")
-    assert result.count(".json") == 1  # never doubled up
+    assert result.count(".json") == 1
 
 
 def test_gallery_media_prefers_mp4_then_gif_then_still_then_preview() -> None:
@@ -79,9 +76,9 @@ def test_gallery_media_prefers_mp4_then_gif_then_still_then_preview() -> None:
 
 
 def test_gallery_media_gives_up_on_nothing_usable() -> None:
-    assert _gallery_media(None) is None  # not a dict
-    assert _gallery_media({"s": {}}) is None  # no keys, no previews
-    assert _gallery_media({"s": {}, "p": [{}]}) is None  # a preview with no url
+    assert _gallery_media(None) is None
+    assert _gallery_media({"s": {}}) is None
+    assert _gallery_media({"s": {}, "p": [{}]}) is None
 
 
 def test_collect_reddit_images_reads_a_gallery_and_unescapes_urls() -> None:
@@ -91,14 +88,14 @@ def test_collect_reddit_images_reads_a_gallery_and_unescapes_urls() -> None:
             "gallery_data": {"items": [{"media_id": "A"}, {"media_id": "Gone"}, {"media_id": "B"}]},
             "media_metadata": {
                 "A": {"s": {"u": "https://i.redd.it/a.jpg?x=1&amp;y=2"}},
-                "Gone": {"s": {}},  # a removed item with no usable media: skipped, not a hole
+                "Gone": {"s": {}},
                 "B": {"s": {"mp4": "https://i.redd.it/b.mp4"}},
             },
         },
         out,
     )
     assert out == [
-        RedditMedia("https://i.redd.it/a.jpg?x=1&y=2", "image"),  # &amp; decoded
+        RedditMedia("https://i.redd.it/a.jpg?x=1&y=2", "image"),
         RedditMedia("https://i.redd.it/b.mp4", "video"),
     ]
 
@@ -113,7 +110,7 @@ def test_collect_reddit_images_falls_back_to_the_largest_preview() -> None:
     out: list[RedditMedia] = []
     collect_reddit_images(
         {
-            "url": "https://www.reddit.com/r/pics/comments/abc/t/",  # a permalink, not media
+            "url": "https://www.reddit.com/r/pics/comments/abc/t/",
             "preview": {"images": [{"source": {"url": "https://preview.redd.it/p.jpg?a=1"}}]},
         },
         out,
@@ -123,16 +120,14 @@ def test_collect_reddit_images_falls_back_to_the_largest_preview() -> None:
 
 def test_collect_reddit_images_finds_nothing_worth_keeping() -> None:
     out: list[RedditMedia] = []
-    collect_reddit_images(None, out)  # not a dict
-    collect_reddit_images({"url": "https://youtu.be/abc"}, out)  # a video link, not direct media
-    collect_reddit_images({"preview": {"images": []}}, out)  # no previews
-    collect_reddit_images({"preview": {"images": [{"source": {}}]}}, out)  # a preview with no url
+    collect_reddit_images(None, out)
+    collect_reddit_images({"url": "https://youtu.be/abc"}, out)
+    collect_reddit_images({"preview": {"images": []}}, out)
+    collect_reddit_images({"preview": {"images": [{"source": {}}]}}, out)
     assert out == []
 
 
 def test_collect_reddit_images_leaves_a_video_post_for_the_subprocess() -> None:
-    # A hosted-video post carries a preview thumbnail, but delivering that still would hand back a
-    # screenshot instead of the clip: it must yield nothing so the resolver routes it to yt-dlp.
     out: list[RedditMedia] = []
     collect_reddit_images(
         {
@@ -143,7 +138,7 @@ def test_collect_reddit_images_leaves_a_video_post_for_the_subprocess() -> None:
         out,
     )
     collect_reddit_images(
-        {  # an external video embed, flagged by post_hint rather than is_video
+        {
             "post_hint": "rich:video",
             "url": "https://youtu.be/abc",
             "preview": {"images": [{"source": {"url": "https://preview.redd.it/frame2.jpg"}}]},
@@ -158,7 +153,7 @@ def test_parse_reddit_json_reads_crossposts_then_the_post_deduped() -> None:
         "url_overridden_by_dest": "https://i.redd.it/shared.jpg",
         "crosspost_parent_list": [
             {"url_overridden_by_dest": "https://i.redd.it/original.jpg"},
-            {"url_overridden_by_dest": "https://i.redd.it/shared.jpg"},  # a duplicate, dropped
+            {"url_overridden_by_dest": "https://i.redd.it/shared.jpg"},
         ],
     }
     listing = [{"data": {"children": [{"data": post}]}}, {"data": {"children": []}}]
@@ -172,7 +167,7 @@ def test_parse_reddit_json_reads_crossposts_then_the_post_deduped() -> None:
     "text",
     [
         "not json at all",
-        "[]",  # empty listing, no children
+        "[]",
         '[{"data": {"children": [{"data": "not a dict"}]}}]',
     ],
 )
@@ -181,15 +176,15 @@ def test_parse_reddit_json_yields_nothing_on_a_bad_shape(text: str) -> None:
 
 
 def test_media_item_types_by_kind_not_extension() -> None:
-    video = _media_item(0, RedditMedia("https://i.redd.it/x.gif", "video"))  # path lies, kind wins
+    video = _media_item(0, RedditMedia("https://i.redd.it/x.gif", "video"))
     assert (video.media_type, video.ext, video.accept) == ("video", ".mp4", "video/*,*/*;q=0.8")
     gif = _media_item(1, RedditMedia("https://i.redd.it/y.gif", "gif"))
     assert (gif.media_type, gif.ext, gif.accept) == ("gif", ".gif", "image/gif,image/*,*/*;q=0.8")
     image = _media_item(2, RedditMedia("https://i.redd.it/z.png?a=1", "image"))
     assert (image.media_type, image.ext, image.accept) == ("image", ".png", None)
     bare = _media_item(3, RedditMedia("https://i.redd.it/noext", "image"))
-    assert bare.ext == ".jpg"  # a URL with no extension defaults
-    assert image.referer == "https://www.reddit.com/"  # every item carries the Reddit referer
+    assert bare.ext == ".jpg"
+    assert image.referer == "https://www.reddit.com/"
 
 
 def _responder(
@@ -198,7 +193,6 @@ def _responder(
     html: Fetched,
     js: Fetched,
 ) -> Any:
-    """A fake guarded_get: the `.json` read is told apart from the HTML scrape by the URL."""
 
     async def fake_get(url: str, **kwargs: Any) -> Fetched:
         calls.append({"url": url, **kwargs})
@@ -224,7 +218,7 @@ async def test_resolve_prefers_embedded_redgifs(monkeypatch: pytest.MonkeyPatch)
     media = await resolve_reddit("https://www.reddit.com/r/gifs/comments/abc/t/")
 
     assert [item.url for item in media.items] == [
-        "https://www.redgifs.com/watch/AbcDef",  # deduped by id
+        "https://www.redgifs.com/watch/AbcDef",
         "https://www.redgifs.com/watch/OtherId",
     ]
     assert all(item.backend == "ytdlp" for item in media.items)
@@ -259,8 +253,7 @@ async def test_resolve_reads_direct_images_from_the_json(monkeypatch: pytest.Mon
     assert len(media.items) == 1
     assert media.items[0].url == "https://i.redd.it/x.jpg"
     assert media.items[0].backend == "direct"
-    assert all(call["cookies"] == {"session": "T"} for call in calls)  # the login rides along
-    # the reads are pointed at www (the canonical host), and never with a redirect to follow
+    assert all(call["cookies"] == {"session": "T"} for call in calls)
     assert all(call["url"].startswith("https://www.reddit.com/") for call in calls)
     assert all("allow_redirects" not in call for call in calls)
 
@@ -268,15 +261,13 @@ async def test_resolve_reads_direct_images_from_the_json(monkeypatch: pytest.Mon
 async def test_resolve_points_a_non_www_reddit_host_at_www(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # An old./apex reddit URL is rewritten to www so the read needs no redirect (the client follows
-    # none). A redd.it short link is left alone: it falls through to the subprocess route.
     monkeypatch.setattr(reddit, "load_cookie_jar", lambda _f, _d: {})
     calls: list[dict[str, Any]] = []
     monkeypatch.setattr(curl_mod, "guarded_get", _responder(calls, html=_NO_HTML, js=_NO_JSON))
 
     await resolve_reddit("https://old.reddit.com/r/pics/comments/abc/t/")
 
-    assert calls  # the reads happened
+    assert calls
     assert all(call["url"].startswith("https://www.reddit.com/") for call in calls)
 
 
@@ -295,8 +286,6 @@ async def test_resolve_falls_back_to_ytdlp_for_a_video_host(
 async def test_resolve_a_video_permalink_goes_to_the_subprocess_not_its_thumbnail(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A comments permalink for a hosted video: its JSON carries a preview still, but the resolver
-    # must route it to the subprocess (gallery-dl then yt-dlp) rather than deliver the thumbnail.
     post = {
         "is_video": True,
         "url_overridden_by_dest": "https://v.redd.it/abcdef",
@@ -309,7 +298,7 @@ async def test_resolve_a_video_permalink_goes_to_the_subprocess_not_its_thumbnai
     media = await resolve_reddit("https://www.reddit.com/r/videos/comments/abc/t/")
 
     (item,) = media.items
-    assert item.backend == "gallerydl"  # not a direct image item
+    assert item.backend == "gallerydl"
     assert item.fallback_backend == "ytdlp"
 
 
@@ -325,7 +314,6 @@ async def test_resolve_falls_back_to_gallerydl_for_a_plain_post(
 
 
 async def test_resolve_ignores_a_failed_html_scrape(monkeypatch: pytest.MonkeyPatch) -> None:
-    # a non-200 on the HTML scrape yields no redgifs, so the resolve moves on to the JSON read
     monkeypatch.setattr(reddit, "load_cookie_jar", lambda _f, _d: {})
     monkeypatch.setattr(
         curl_mod, "guarded_get", _responder([], html=Fetched(500, {}, ""), js=_NO_JSON)
@@ -333,7 +321,7 @@ async def test_resolve_ignores_a_failed_html_scrape(monkeypatch: pytest.MonkeyPa
 
     media = await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
-    assert media.items[0].backend == "gallerydl"  # scrape found nothing -> subprocess fallback
+    assert media.items[0].backend == "gallerydl"
 
 
 async def test_resolve_swallows_network_errors_and_falls_through(
@@ -347,7 +335,7 @@ async def test_resolve_swallows_network_errors_and_falls_through(
 
     media = await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
-    assert media.items[0].backend == "gallerydl"  # both best-effort reads failed -> subprocess
+    assert media.items[0].backend == "gallerydl"
 
 
 async def test_a_run_of_json_auth_failures_trips_the_killswitch(
@@ -366,8 +354,7 @@ async def test_a_run_of_json_auth_failures_trips_the_killswitch(
     for _ in range(3):
         await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
-    assert cookie_health.should_use_cookies("reddit.com") is False  # tripped after three 403s
-    # once tripped, the cookie jar is not even loaded again
+    assert cookie_health.should_use_cookies("reddit.com") is False
     before = len(loaded)
     await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
     assert len(loaded) == before
@@ -376,9 +363,7 @@ async def test_a_run_of_json_auth_failures_trips_the_killswitch(
 async def test_a_cookieless_403_does_not_trip_the_killswitch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # With no saved login, the .json read goes out cookieless and Reddit's anti-bot wall 403s it.
-    # That is not a dead login (there was none), so it must not trip the switch or warn.
-    monkeypatch.setattr(reddit, "load_cookie_jar", lambda _f, _d: {})  # no cookies configured
+    monkeypatch.setattr(reddit, "load_cookie_jar", lambda _f, _d: {})
     monkeypatch.setattr(
         curl_mod, "guarded_get", _responder([], html=_NO_HTML, js=Fetched(403, {}, ""))
     )
@@ -386,7 +371,7 @@ async def test_a_cookieless_403_does_not_trip_the_killswitch(
     for _ in range(5):
         await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
-    assert cookie_health.should_use_cookies("reddit.com") is True  # nothing to trip
+    assert cookie_health.should_use_cookies("reddit.com") is True
 
 
 async def test_a_non_auth_json_error_does_not_count_toward_the_trip(
@@ -400,7 +385,7 @@ async def test_a_non_auth_json_error_does_not_count_toward_the_trip(
     for _ in range(5):
         await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
-    assert cookie_health.should_use_cookies("reddit.com") is True  # a 500 is not an auth failure
+    assert cookie_health.should_use_cookies("reddit.com") is True
 
 
 async def test_a_json_success_resets_the_failure_streak(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -410,14 +395,11 @@ async def test_a_json_success_resets_the_failure_streak(monkeypatch: pytest.Monk
     monkeypatch.setattr(reddit, "load_cookie_jar", lambda _f, _d: {"session": "T"})
     monkeypatch.setattr(curl_mod, "guarded_get", _responder([], html=_NO_HTML, js=ok))
 
-    await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")  # a 200 clears the streak
+    await resolve_reddit("https://www.reddit.com/r/pics/comments/abc/t/")
 
     cookie_health.record_auth_failure("reddit.com")
     cookie_health.record_auth_failure("reddit.com")
-    assert cookie_health.should_use_cookies("reddit.com") is True  # never three in a row
-
-
-# --------------------------------------------------------------------------- naming facts
+    assert cookie_health.should_use_cookies("reddit.com") is True
 
 
 def test_the_posts_title_id_and_time_are_read_from_its_json() -> None:
@@ -459,7 +441,7 @@ async def test_resolve_names_the_post_from_the_link_and_its_json(
     media = await resolve_reddit("https://www.reddit.com/r/pics/comments/1abc23/a_post_title/")
 
     assert media.title == "A post title"
-    assert media.post_id == "1abc23"  # the link's own, before the body's
+    assert media.post_id == "1abc23"
     assert media.posted == datetime.fromtimestamp(1.7e9, UTC)
 
 

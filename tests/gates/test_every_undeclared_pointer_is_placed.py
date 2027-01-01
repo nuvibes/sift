@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every column that names a person, a username, a Site or a tag without a foreign key is placed.
-
-A foreign key is found by `test_a_refusal_takes_back_what_it_filed`. A column that names one of
-these by id alone (a grant, the ledger, a kept count) is invisible to it, so a door that lets a row
-go would delete something such a column still holds. Each one is placed here: asked as a holder
-(`holding.NOT_DECLARED`, or the ledger every door reads), or said not to hold, with why. A new one
-fails until it is placed.
-"""
 
 from __future__ import annotations
 
@@ -16,19 +8,17 @@ from pathlib import Path
 
 import pytest
 
-import sift.main  # noqa: F401 (imported for its side effect: every component registers its schema)
+import sift.main  # noqa: F401
 from sift.kernel.access import ObjectType
 from sift.kernel.access.catalog import NOT_DECLARED, SHELL_TABLES
 from sift.kernel.db import Database
 
 pytestmark = [pytest.mark.gate, pytest.mark.anyio]
 
-#: A column's name that may hold the id of a person, a username, a Site or a tag.
 _NAMES = re.compile(
     r"(^|_)(person|site|tag|username|object|subject|keeping|losing)_ids?$|^site_ids$"
 )
 
-#: Asked by `holding.held_among` as the ledger: an act of a person on the row holds it.
 LEDGER = frozenset(
     {
         ("workbench_decision_subjects", "subject_id"),
@@ -36,7 +26,6 @@ LEDGER = frozenset(
     }
 )
 
-#: Named and never holding, each with why.
 NOT_HOLDING: dict[tuple[str, str], str] = {
     ("face_disagreements", "person_id"): "kept by its rule from the filings, which hold her",
     ("face_names_set_aside", "person_id"): "a name a model switch took off, until History says so",
@@ -103,8 +92,6 @@ async def test_every_undeclared_pointer_is_placed(library: Database) -> None:
 
 
 def test_every_kind_a_grant_can_name_is_asked_of_the_grants() -> None:
-    """One column names every kind by its `object_type`, so the scan above sees it once: each kind
-    a grant can be on is checked here on its own."""
     granted = {kind for kind in SHELL_TABLES if kind in {one.value for one in ObjectType}}
     assert granted, "no kind a grant can name: the shell kinds or the grant's types moved"
     for kind in sorted(granted):

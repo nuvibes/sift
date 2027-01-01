@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which act made a tag Sift put on a file it produced: written, read back, and filled in.
-
-`produced` says only that Sift made a file. The two tags it puts on one (a compressed copy's, an
-edited copy's) are told apart by the act that made them, so each one's Created by line wears the
-glyph of the verb that made it. A tag made before the act was written down gets it from the files
-it was put on, and a tag with nothing left to read keeps the general mark.
-"""
 
 from __future__ import annotations
 
@@ -119,7 +112,6 @@ async def test_the_step_reads_each_tag_s_act_off_the_files_it_was_put_on(
     await made(world.twin, "trim", 20)
     await filed(world.loose, smaller, "produced")
     await filed(world.twin, changed, "produced")
-    # Put on by hand, so it says nothing about how the tag was made.
     await filed(world.loose, changed, "user")
     await filed(world.loose, typed, "produced")
 
@@ -127,19 +119,14 @@ async def test_the_step_reads_each_tag_s_act_off_the_files_it_was_put_on(
         await schema.initialize_catalog(connection, 77)
 
     assert await _act_of(temp_db, smaller) == ACT_COMPRESS
-    # Every editor operation is the one act.
     assert await _act_of(temp_db, changed) == ACT_EDIT
-    # Nothing left to read: the general mark, never a guess.
     assert await _act_of(temp_db, emptied) is None
-    # Somebody else's tag is not this step's to describe.
     assert await _act_of(temp_db, typed) is None
 
 
 async def test_a_made_tags_history_says_the_act_and_wears_its_mark(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
-    """The tag's own History does not say "while creating a copy" for both tags under one mark:
-    its first line names the act the way the tag's page does, and carries the act for its glyph."""
     viewer = await access.load_viewer(actors.admin.id)
     assert viewer is not None
     for act, words in ((ACT_COMPRESS, "compressing"), (ACT_EDIT, "editing")):
@@ -155,7 +142,6 @@ async def test_a_made_tags_history_says_the_act_and_wears_its_mark(
         assert text_of(made.pieces).endswith(f"to the library while {words} files")
         assert (made.kind, made.via, made.how) == ("added", "produced", act)
 
-    # A tag with no act kept says the pass's own words and carries no act.
     await temp_db.execute("UPDATE tags SET created_by_act = NULL WHERE name = 'Made by edit'")
     row = await temp_db.fetch_one("SELECT id FROM tags WHERE name = 'Made by edit'")
     assert row is not None

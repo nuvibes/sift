@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tag card's Loops cell: the Loops that carry the tag themselves, counted as the tag's own Loops
-wall lists them, at the cost of the Loops of the tags on the page."""
 
 from __future__ import annotations
 
@@ -47,7 +45,6 @@ async def test_the_cell_is_what_the_tags_loops_wall_lists_for_everybody(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
     own, busy = await _tag(temp_db), await _tag(temp_db)
-    # `world.tag` is on the file and on its Loops: reached both ways, each counted once.
     for tag, asset_id, many in (
         (own, world.solo, 2),
         (own, world.twin, 3),
@@ -85,7 +82,6 @@ async def _steps(db: Database, viewer: Viewer, tags: list[str]) -> int:
 async def test_a_card_costs_nothing_for_loops_under_a_tag_that_is_not_on_the_page(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """Nearly every Loop under one tag is what leads the planner to read all of them a card."""
     busy, page = await _tag(temp_db), [await _tag(temp_db) for _ in range(20)]
     await _loops(temp_db, world.solo, page[0], 1)
     await _loops(temp_db, world.solo, busy, 40)

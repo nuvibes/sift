@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The check on the tunnel client Sift builds says when a move is due, and only then.
-
-`scripts/check_tunnel_client.py` asks two questions that need the network, so nothing here runs it
-against the world: the scan of the built file and the release list are stood in for by text and
-objects this file makes. What is held is the judgement between an answer and the manifest: a new
-advisory is said, a known one is not, a closed one asks to leave the list, a newer release is said,
-and a question that could not be asked is never read as a clean answer.
-"""
 
 from __future__ import annotations
 
@@ -52,7 +44,6 @@ def _manifest(**changes: Any) -> dict[str, Any]:
 
 
 def _scan_output(*ids: str) -> str:
-    """govulncheck's shape: JSON objects one after another, findings among other messages."""
     parts: list[dict[str, Any]] = [{"config": {"scanner_name": "govulncheck"}}]
     for one in ids:
         parts.append({"osv": {"id": one}})
@@ -172,7 +163,6 @@ def test_the_run_exits_one_when_a_move_is_due_and_nought_when_none_is(
 
 
 def test_the_manifest_lists_the_findings_already_judged() -> None:
-    """The list the check compares against exists, is ids, and every id is explained in the note."""
     (entry,) = [
         one
         for one in json.loads(MANIFEST.read_text("utf-8"))["built"]

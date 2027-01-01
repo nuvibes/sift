@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Add to on a folder whose files cannot be read. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const show = vi.hoisted(() => vi.fn());

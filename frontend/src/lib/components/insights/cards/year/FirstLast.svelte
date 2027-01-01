@@ -1,10 +1,4 @@
 <script lang="ts">
-	/*
-	 * THE PERIOD AS A STRIP: its first file at the left and its last at the right, the time
-	 * between them a track, and under the track the seam ("A lot happened in between") with the
-	 * files imported in between as its figure. Each file is its picture, its name as a way to it,
-	 * and the time of day it was opened or closed.
-	 */
 	import { Avatar, HistorySentence } from '$lib/components/common';
 	import FigureCard from '$lib/components/charts/FigureCard.svelte';
 	import type { components } from '$lib/api/schema';
@@ -21,7 +15,6 @@
 	let { rows, figure = null }: Props = $props();
 
 	const ENDS = ['First', 'Last'];
-	/* The marks along the track, one a stretch of the period. */
 	const TICKS = 5;
 </script>
 
@@ -82,8 +75,6 @@
 		overflow: hidden;
 	}
 
-	/* The two ends and the track between them, on one line: first at the left, last at the right,
-	   each one's words under its picture. */
 	.strip {
 		display: grid;
 		grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 5fr);
@@ -112,7 +103,6 @@
 		block-size: 100%;
 	}
 
-	/* Each end's words within its own column: a long name is cut on its one line. */
 	.about {
 		display: flex;
 		flex-direction: column;
@@ -153,7 +143,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The track runs between the two pictures at their middle, a dot for each stretch of it. */
 	.track {
 		display: flex;
 		grid-column: 2;

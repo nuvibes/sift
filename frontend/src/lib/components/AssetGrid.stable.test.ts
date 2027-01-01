@@ -1,7 +1,3 @@
-/*
- * A file arriving must not disturb the wall: tiles keep their elements (asserted with `toBe` on the
- * node) and take only the place they need. jsdom's widths are stubbed.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
@@ -15,7 +11,6 @@ vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
 			if (path === '/assets') {
-				/* `from` is honoured, or a shifted page would pass every assertion. */
 				const asked = options?.query ?? {};
 				const anchor = asked.from as string | undefined;
 				const offset =
@@ -44,7 +39,6 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
-/* `replaceState` too, or unhandled rejections hide behind passing tests. */
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn() }));
 vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
@@ -73,7 +67,6 @@ function file(id: string, shape: { width: number; height: number }) {
 	};
 }
 
-/* Mixed proportions: the harder case, and the ordinary one. */
 function library(count: number, from = 0) {
 	const shapes = [
 		{ width: 1920, height: 1080 },
@@ -86,7 +79,6 @@ function library(count: number, from = 0) {
 }
 
 beforeEach(() => {
-	// A zero-wide wall draws nothing, and every assertion would pass.
 	Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
 		configurable: true,
 		get: () => 1200
@@ -141,7 +133,6 @@ describe('a file arriving at the front of the wall', () => {
 		expect(drawn.size, 'no tiles were drawn, so nothing below proves anything').toBe(12);
 	});
 
-	/* Identity, never appearance. */
 	it('leaves every tile that was already there in its own element as the new one comes in', async () => {
 		page.items = library(12);
 		const before = tiles(await wall());
@@ -154,7 +145,6 @@ describe('a file arriving at the front of the wall', () => {
 		const after = tiles(host);
 		expect(after.get('new'), 'the new file never came in').toBeDefined();
 
-		// One in pushes one off the end; the rest must be the SAME elements.
 		let kept = 0;
 		for (const [id, element] of before) {
 			const now = after.get(id);

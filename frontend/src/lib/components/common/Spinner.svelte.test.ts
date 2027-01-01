@@ -7,16 +7,12 @@ import { flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import Spinner from './Spinner.svelte';
 
-/* A spinner is the size it says: `border-box`, or the border adds about five pixels; a source
- * test, as jsdom lays nothing out. */
-
 const SOURCE = readFileSync(
 	join(dirname(fileURLToPath(import.meta.url)), 'Spinner.svelte'),
 	'utf8'
 );
 
 describe('under reduced motion', () => {
-	/* Under reduced motion the arc stops, drawn as a whole ring. */
 	let drawn: Record<string, unknown> | undefined;
 	let host: HTMLElement | undefined;
 
@@ -45,7 +41,6 @@ describe('under reduced motion', () => {
 		document.documentElement.dataset.motion = 'reduce';
 		const arc = spinner();
 
-		// The ring's colour is not computed here; the gallery draws it.
 		expect(getComputedStyle(arc).animation).toBe('none');
 	});
 });
@@ -63,9 +58,7 @@ describe('the arc', () => {
 	});
 
 	it('still declares a border to draw the arc with', () => {
-		// The pair is what makes the rule mean anything.
 		expect(SOURCE).toContain('border-style: solid;');
-		// One rule reads each rung's custom property.
 		expect(SOURCE).toMatch(/border-width:\s*var\(--spinner-border\);/);
 		expect(SOURCE).toMatch(/--spinner-border:\s*[\d.]+px;/);
 	});

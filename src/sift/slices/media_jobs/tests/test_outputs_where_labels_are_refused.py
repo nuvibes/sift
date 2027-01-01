@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A still and a hover clip are drawn where Sift's folder lets the account change files but not
-label them: Modify without Full control, as a new folder on any drive gives."""
 
 from __future__ import annotations
 
@@ -64,7 +62,6 @@ async def test_it_is_drawn_confined_and_moved_into_place(
     kept = settings.cache_dir / drawn[0].rel_cache_path
     assert kept.stat().st_size > 0
     assert kept.stat().st_size == drawn[0].size_bytes
-    # The folder refuses a label, so the tool wrote beside it: confined all the same.
     assert not confine.set_label(kept, confine.LOW_LABEL)
     assert state.lost == {}
     assert _left_behind(settings) == []

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kept block index: a scan of the files that changed files exactly the pairs a scan of the
-whole library files, and reads a bounded number of buckets whatever the library's size."""
 
 from __future__ import annotations
 
@@ -37,8 +35,6 @@ def _flipped(word: int, rng: random.Random, bits: int) -> int:
 
 
 class _Made:
-    """Fingerprints in clusters of near ones, of all three kinds, from one seed."""
-
     def __init__(self, seed: int) -> None:
         self.rng = random.Random(seed)
         self.made = 0
@@ -80,7 +76,6 @@ class _Made:
 
 
 async def _put(db: Database, rows: list[tuple[Any, ...]]) -> None:
-    """The files, each in the one library folder: a file with no place left is in no group."""
     async with db.write() as connection:
         await connection.executemany(_PUT, rows)
         await connection.execute(
@@ -109,7 +104,6 @@ async def _table(db: Database) -> dict[tuple[str, str, str], tuple[Any, ...]]:
 async def _whole_would_file(
     service: DedupService, db: Database
 ) -> dict[tuple[str, str, str], tuple[Any, ...]]:
-    """The table as a scan of the whole library would leave it."""
     want = await _table(db)
     for pair in (await service.plan()).pairs:
         key = (pair.asset_a, pair.asset_b, pair.method)
@@ -123,7 +117,6 @@ async def _ids(db: Database) -> list[str]:
 
 
 async def _a_round(db: Database, made: _Made) -> None:
-    """Files added, changed in every way the scan reads, removed, and listed again."""
     rng = made.rng
     ids = await _ids(db)
     rows = [row for _ in range(4) for row in made.cluster()]
@@ -166,7 +159,6 @@ async def _a_round(db: Database, made: _Made) -> None:
 
 
 async def _held(db: Database) -> tuple[set[tuple[str, str, bytes]], set[tuple[Any, ...]]]:
-    """The kept index by asset, so two builds compare whatever slots they gave."""
     import numpy as np
 
     rows = await db.fetch_all("SELECT slot, asset_id, method, words FROM dedup_files")
@@ -182,8 +174,6 @@ async def _held(db: Database) -> tuple[set[tuple[str, str, bytes]], set[tuple[An
 async def test_a_scan_of_the_changed_files_files_exactly_what_a_whole_scan_files(
     temp_db: Database, service: DedupService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Randomized adds, changes of every column the scan reads, removals and relisted files, from a
-    fixed seed: after each, the pairs table equals the whole scan's, element by element."""
     made = _Made(seed=20261211)
     await _put(temp_db, [row for _ in range(70) for row in made.cluster()])
     await _put(temp_db, [made.fresh() for _ in range(150)])
@@ -225,8 +215,6 @@ async def _stills(db: Database, rng: random.Random, count: int, start: int) -> N
 async def test_a_scan_of_a_few_changed_files_reads_buckets_bounded_by_them_not_the_library(
     temp_db: Database, service: DedupService
 ) -> None:
-    """At two library sizes eight times apart, the bucket rows a scan of three changed files reads
-    stay under what three files can ask for, while the whole scan reads every fingerprint."""
     rng = random.Random(7)
     asked = 3 * _BLOCKS * len(_block_masks())
     read: list[int] = []
@@ -322,8 +310,6 @@ async def test_the_triggers_list_every_move_with_a_rising_mark(
 
 
 async def test_the_final_schema_keeps_the_triggers_on_assets(temp_db: Database) -> None:
-    """A step anywhere that rebuilt `assets` would drop them, and every scan would then compare
-    the whole library; asserted on the schema every component's last step leaves."""
     await temp_db.initialize_schema()
     rows = await temp_db.fetch_all(
         "SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'dedup_%'"
@@ -361,8 +347,6 @@ def test_a_partner_gone_since_the_list_was_read_is_no_pair() -> None:
 async def test_a_file_leaving_the_index_alone_and_two_loops_the_frame_rule_turns_down(
     temp_db: Database, service: DedupService
 ) -> None:
-    """Each frame of either GIF is near one of the other's, so they are measured, but no thirty
-    frames pair off: eleven frames are near every frame and the rest only those eleven."""
     made = _Made(seed=5)
     await _put(temp_db, [row for _ in range(10) for row in made.cluster()])
     await service.scan()
@@ -406,8 +390,6 @@ async def test_the_groups_come_from_the_kept_grouping_and_stay_right_after_a_sca
     clock: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A restart and a decision answer from the grouping kept in the library; after a scan of the
-    changed files files and removes pairs, what is answered equals a fresh grouping."""
     made = _Made(seed=11)
     await _put(temp_db, [row for _ in range(40) for row in made.cluster()])
     await service.scan()

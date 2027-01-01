@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A large folder's delete is handed to a task: the press waits for none of its files."""
 
 from __future__ import annotations
 
@@ -10,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+import sift.main  # noqa: F401
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.access.job_lines import lines_for
 from sift.kernel.access.sentences_pieces import text_of
@@ -40,8 +39,6 @@ from sift.testing.fixtures import create_user, hide
 
 
 class Forgets:
-    """The saved filters' side: what it was told is gone."""
-
     def __init__(self) -> None:
         self.told: list[tuple[str, str, list[str]]] = []
 
@@ -73,7 +70,6 @@ def claimed(
     tmp_path: Path,
     clean_handlers: None,
 ) -> Callable[[], Any]:
-    """The task waiting in the queue, claimed as a worker claims it."""
     folder_task.register(deleter=deleter, access=access, forgets=lambda: forgets)
     capabilities = SystemCapabilities(
         content=content_store, library=library_store, workspaces=Workspaces(tmp_path / "work")
@@ -101,7 +97,6 @@ def press(
 async def filed(
     content_store: ContentStore, library_store: LibraryStore, managed: Library
 ) -> tuple[FolderRow, list[str]]:
-    """A folder of more files than one page, and than a press waits for."""
     return await _filed(content_store, library_store, managed, PAGE_FILES + 5)
 
 

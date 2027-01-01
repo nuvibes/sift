@@ -1,20 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test's library opens the connections it uses, and no others.
-
-Every connection parses the whole schema before its first answer, about 50 ms, and opening a
-library opens six. Here the writer alone is opened with the file, the readers and the sweeper as
-they are wanted, and how long a read takes on this machine is measured once. One more reader is
-wanted only where none has come back in half the time it takes to open, and where the asker is on the
-event loop the library was opened on, as nothing else can wait for it. The first is the sweeper's
-connection, where one is open and nothing sweeps.
-
-A test also opens the library of an application it has running, to put rows in it and read them
-back, seven times a test and more. Opened beside itself so, a library is not checked again and gets
-no inline connection, and its connections are kept for the next time, until the application closes.
-
-A test marked `starts_empty` opens everything, as the application does, and so does one that is
-counting the steps of what it opens.
-"""
 
 from __future__ import annotations
 
@@ -38,8 +22,6 @@ from sift.testing.prepared_steps import marked
 
 @dataclass(slots=True)
 class _Kept:
-    """The connections of a library that was opened beside itself, for the next one."""
-
     writer: Connection
     readers: list[Connection]
     extensions: frozenset[str]
@@ -47,19 +29,15 @@ class _Kept:
 
 @dataclass(slots=True)
 class _State:
-    #: Every library opened and not let go yet, and the event loop it was opened on: to tell one
-    #: opened beside itself, and who can wait for its readers.
     open: weakref.WeakKeyDictionary[Database, asyncio.AbstractEventLoop] = field(
         default_factory=weakref.WeakKeyDictionary
     )
     kept: dict[Path, _Kept] = field(default_factory=dict)
-    #: How long a read takes on this machine, once measured.
     read_seconds: float | None = None
 
 
 STATE = _State()
 
-#: In the place of a sweeper not opened yet.
 _LATER = cast("Connection", object())
 
 _connect = Database.connect
@@ -119,8 +97,6 @@ async def _opened_as_wanted(self: Database, *, still_damaged: bool = False) -> N
 
 
 def _let_go_whole(database: Database) -> _Kept | None:
-    """The connections of a library opened beside itself, out of its hands, where nothing is using
-    them and no work of its own is left to stop."""
     writer = database._writer
     idle = database._opened == database._read_pool.qsize()
     at_work = database._after_boot or database._held_until_close or database._write_lock.locked()
@@ -143,7 +119,6 @@ async def _kept_or_closed(self: Database) -> None:
             if kept is not None:
                 STATE.kept[self.path] = kept
         elif self.path in STATE.kept:
-            # Before its own: the last connection to close folds the log back.
             left = STATE.kept.pop(self.path)
             for connection in (*left.readers, left.writer):
                 await connection.close()
@@ -151,7 +126,6 @@ async def _kept_or_closed(self: Database) -> None:
 
 
 def _from_the_sweeper(database: Database) -> Connection | None:
-    """The sweeper's connection for a reader, where nothing sweeps or is waiting to."""
     sweeper, lane = database._sweeper, database._sweep_lock
     if sweeper is None or sweeper is _LATER or lane.locked() or lane._waiters:
         return None
@@ -189,7 +163,6 @@ def _timed_once(database_path: Path) -> float:
         return _timed(database_path)
     if STATE.read_seconds is None:
         measured = _timed(database_path)
-        # No answer is an answer about that file alone.
         if measured == float("inf"):
             return measured
         STATE.read_seconds = measured
@@ -206,7 +179,6 @@ _PATCH.setattr(Database, "_borrow", _borrowed)
 
 @pytest.hookimpl(trylast=True)
 def pytest_runtest_teardown() -> None:
-    """What a test left because its own library was never closed."""
     while STATE.kept:
         _path, left = STATE.kept.popitem()
         for connection in (*left.readers, left.writer):

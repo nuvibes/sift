@@ -1,8 +1,6 @@
 name: codeql
 
-# GitHub's code scanning over the Python backend, the TypeScript of the client and the shell, and
-# these workflows themselves. GitHub stores the results for a public repository; a private one on
-# the free plan cannot, so there the job is skipped by the repository's visibility.
+# quirk: GitHub stores no code scanning results for a private repository on the free plan
 
 on:
   push:
@@ -12,7 +10,6 @@ on:
   schedule:
     - cron: "41 4 * * 2"
 
-# Each job states the permissions it needs, and the workflow grants none by default.
 permissions: {}
 
 concurrency:
@@ -43,8 +40,6 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
-  # A new error-level alert fails the run: open on this ref and, on a pull request, not already open
-  # on the default branch. Read once every analysis has landed (`analyze` waits for its processing).
   alerts:
     if: ${{ !github.event.repository.private }}
     needs: analyze

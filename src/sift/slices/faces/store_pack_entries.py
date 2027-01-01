@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Who a pack named and this library could not place: the entries held, their faces, and what
-the pass over facial fingerprints compares them with."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ from sift.slices.faces.models import Vector
 from sift.slices.faces.store_pictures import PicturesStore, _write_pictures
 from sift.slices.faces.store_records import now_ms
 
-#: Every appearance a recognizer described, with its clearest description (see `library_faces`).
 _LIBRARY_FACES = (
     "SELECT t.id AS track_id, t.asset_id AS asset_id, t.person_id AS person_id, "
     "t.attribution AS attribution, t.pile_id AS pile_id, d.embedding AS embedding "
@@ -34,10 +31,6 @@ _LIBRARY_FACES_OF_FILE = splice(_LIBRARY_FACES, SCOPE="WHERE t.asset_id = ? ")
 
 
 class PackEntriesStore(PicturesStore):
-    """The entries a pack brought and the faces under them (`Store`)."""
-
-    # --- what a pack brought and could not place -----------------------------------------------
-
     async def keep_pack_entry(
         self,
         *,
@@ -48,15 +41,6 @@ class PackEntriesStore(PicturesStore):
         source: str | None = None,
         confirmed: int | None = None,
     ) -> str:
-        """Hold somebody a pack named, without making them a Person. Returns the entry's id.
-
-        Re-importing the same pack finds the entry already there and hands back the same id, which
-        is what stops a second import doubling anything, and what lets an entry keep the person
-        it was eventually claimed by. `source` is the folder it was read from where that is not
-        the pack's own name, and `confirmed` the confirmed faces the file said they had: both
-        written here alone, with the row, so the first folder to bring somebody stays theirs; an
-        entry made before folders were named takes its name from the first import that brings it again.
-        """
         entry_id = new_id()
         await self._db.execute(
             "INSERT INTO pack_entries"
@@ -91,10 +75,6 @@ class PackEntriesStore(PicturesStore):
         recognizer: str,
         turned: bool = False,
     ) -> str | None:
-        """One face under an unclaimed entry. None if the entry already holds this exact picture.
-
-        Stored as a reference is, since a claim copies it into one; a `turned` face is never copied.
-        """
         face_id = new_id()
         path = self.crop_path(self.reference_root, face_id)
         held = await self._db.fetch_one(
@@ -123,12 +103,6 @@ class PackEntriesStore(PicturesStore):
         return face_id
 
     async def unclaimed_entries(self, name: str | None = None) -> list[Row]:
-        """Everybody a pack named who is still nobody here, optionally narrowed to one name.
-
-        Matched on the name OR any of the also-known-as names the pack carried, because that is
-        how somebody added by hand months later would be recognized as the entry: they typed one
-        of the names the pack already knew.
-        """
         if name is None:
             return await self._db.fetch_all(
                 "SELECT * FROM pack_entries WHERE claimed_person_id IS NULL "
@@ -143,19 +117,9 @@ class PackEntriesStore(PicturesStore):
         )
         return rows
 
-    #: How a swap names the packs it holds People under (`f"swap {session} {person}"`, where the
-    #: swap hands them over). A swap's People are a suggestion about somebody this library already
-    #: has, never a person to make or to claim by face, so the pass over facial fingerprints leaves
-    #: them held for the person's own page to offer.
     SWAPPED_PACKS = "swap "
 
     async def fingerprints_held(self, recognizer: str) -> list[tuple[str, bytes]]:
-        """Every face of every entry the pass over facial fingerprints may still place, as
-        (entry, description): unclaimed, not declined, from a facial fingerprints file or a
-        folder of people, and described by `recognizer` (another model's numbers mean nothing
-        here). A swap's entries are left out (see `SWAPPED_PACKS`). Raw bytes, because the caller
-        stacks them into one array and a tuple of floats per face would cost ten times the memory.
-        """
         rows = await self._db.fetch_all(
             "SELECT e.id AS entry_id, f.embedding AS embedding FROM pack_entries e"
             " JOIN face_packs p ON p.id = e.pack_id"
@@ -167,8 +131,6 @@ class PackEntriesStore(PicturesStore):
         return [(str(row["entry_id"]), bytes(row["embedding"])) for row in rows]
 
     async def held_for_export(self, recognizer: str) -> list[Row]:
-        """Every entry on the waiting list with a face `recognizer` made, by name: what a facial
-        fingerprints file carries besides People. Declined entries too, since the list shows them."""
         rows = await self._db.fetch_all(
             "SELECT e.id AS entry_id, e.name AS name, e.aliases AS aliases, e.links AS links,"
             " e.confirmed AS confirmed FROM pack_entries e JOIN face_packs p ON p.id = e.pack_id"
@@ -180,7 +142,6 @@ class PackEntriesStore(PicturesStore):
         return sorted(rows, key=lambda row: (sort_key(str(row["name"])), str(row["entry_id"])))
 
     async def people_named(self, names: Sequence[str]) -> dict[str, list[str]]:
-        """Every person called one of these names, ignoring case, keyed by the folded name."""
         if not names:
             return {}
         sql, params = in_clause(
@@ -192,9 +153,6 @@ class PackEntriesStore(PicturesStore):
         return found
 
     async def fingerprints_stamp(self) -> tuple[int, int, int]:
-        """What the held entries look like now, cheaply: how many are waiting, how many faces are
-        held, and the newest entry. A cached description of them is good while this is unchanged:
-        an import adds faces, a claim or a decline takes an entry out of the waiting count."""
         row = await self._db.fetch_one(
             "SELECT (SELECT COUNT(*) FROM pack_entries"
             "        WHERE claimed_person_id IS NULL AND declined_at IS NULL) AS waiting,"
@@ -202,13 +160,11 @@ class PackEntriesStore(PicturesStore):
             " (SELECT COALESCE(MAX(created_at), 0) FROM pack_entries) AS newest",
             (),
         )
-        if row is None:  # pragma: no cover (an aggregate always answers one row)
+        if row is None:  # pragma: no cover
             return (0, 0, 0)
         return (int(row["waiting"]), int(row["faces"]), int(row["newest"]))
 
     async def open_groups(self, recognizer: str) -> list[tuple[str, bytes]]:
-        """Every open group of faces made by `recognizer`, with its middle: what a held entry is
-        compared with to ask a group whether it is that person."""
         rows = await self._db.fetch_all(
             "SELECT id, centroid FROM face_piles WHERE status = 'open' AND recognizer = ?"
             " ORDER BY id",
@@ -217,8 +173,6 @@ class PackEntriesStore(PicturesStore):
         return [(str(row["id"]), bytes(row["centroid"])) for row in rows]
 
     async def entry(self, entry_id: str) -> Row | None:
-        """One entry with the name of the file or folder it came from (`pack`): its own folder
-        where a folder import gave one, the pack's name otherwise."""
         return await self._db.fetch_one(
             "SELECT e.*, COALESCE(e.source, p.name) AS pack"
             " FROM pack_entries e JOIN face_packs p ON p.id = e.pack_id WHERE e.id = ?",
@@ -228,10 +182,6 @@ class PackEntriesStore(PicturesStore):
     async def library_faces(
         self, recognizer: str, asset_id: str | None = None
     ) -> list[tuple[str, str, str | None, str | None, str | None, bytes]]:
-        """Every appearance described by `recognizer` (or one file's), with its clearest
-        description chosen as `unattributed` chooses it: (track, file, person, attribution, group,
-        description). What the pass over facial fingerprints compares the held entries with, and
-        the attribution is what tells it whose own pictures already match the face."""
         if asset_id is None:
             rows = await self._db.sweep_all(
                 _LIBRARY_FACES_ALL, (recognizer,), what="facial fingerprints"
@@ -254,14 +204,12 @@ class PackEntriesStore(PicturesStore):
         return await self._db.fetch_one("SELECT * FROM face_packs WHERE id = ?", (pack_id,))
 
     async def pack_entry_names(self, pack_id: str) -> set[str]:
-        """The names a file's people are held under, folded."""
         rows = await self._db.fetch_all(
             "SELECT name FROM pack_entries WHERE pack_id = ?", (pack_id,)
         )
         return {str(row["name"]).casefold() for row in rows}
 
     async def pack_face_ids(self, pack_id: str) -> set[str]:
-        """Every face a file's people hold, by id."""
         rows = await self._db.fetch_all(
             "SELECT f.id FROM pack_entry_faces f JOIN pack_entries e ON e.id = f.entry_id"
             " WHERE e.pack_id = ?",
@@ -270,7 +218,6 @@ class PackEntriesStore(PicturesStore):
         return {str(row["id"]) for row in rows}
 
     async def claimed_entries(self, pack_id: str) -> list[Row]:
-        """A file's people somebody here claimed, with the file's id as a claim reads it."""
         return await self._db.fetch_all(
             "SELECT * FROM pack_entries WHERE pack_id = ? AND claimed_person_id IS NOT NULL"
             " ORDER BY id",
@@ -284,8 +231,6 @@ class PackEntriesStore(PicturesStore):
         )
 
     async def claim_entry_on(self, connection: Connection, entry_id: str, person_id: str) -> bool:
-        """Mark an entry claimed by a person inside the caller's write, only while it is nobody's.
-        False when somebody else's write placed it first."""
         rows = await connection.execute_fetchall(
             "UPDATE pack_entries SET claimed_person_id = ? "
             "WHERE id = ? AND claimed_person_id IS NULL RETURNING id",
@@ -294,9 +239,6 @@ class PackEntriesStore(PicturesStore):
         return bool(list(rows))
 
     async def decline_entry(self, entry_id: str) -> None:
-        """Hold an entry again and keep the pass over facial fingerprints from placing it: what an
-        Undo of the person it made or claimed leaves. Adding the person by hand still finds it
-        (`unclaimed_entries` reads declined entries too)."""
         await self._db.execute(
             "UPDATE pack_entries SET claimed_person_id = NULL, declined_at = ? WHERE id = ?",
             (now_ms(), entry_id),

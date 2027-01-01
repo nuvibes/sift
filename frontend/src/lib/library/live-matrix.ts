@@ -1,5 +1,3 @@
-/* What every screen draws, and so which bells it has to hear: the live matrix. */
-
 export type Bell =
 	| 'libraryChanges'
 	| 'arrivals'
@@ -32,7 +30,6 @@ type Thing =
 	| 'mine'
 	| 'screens';
 
-/** The bells the server rings when each thing moves. `settled` is a scan or a download ending. */
 export const THING_BELLS: Record<Thing, Bell[]> = {
 	files: ['arrivals', 'libraryChanges'],
 	opinions: ['assetState'],
@@ -46,7 +43,6 @@ export const THING_BELLS: Record<Thing, Bell[]> = {
 	faces: ['libraryChanges'],
 	folders: ['libraryChanges'],
 	history: ['libraryChanges'],
-	/* What the server says about a file or a thing beyond its row: its name, details, reach. */
 	record: ['libraryChanges'],
 	counts: ['libraryChanges', 'settled'],
 	jobs: ['jobChanges'],
@@ -57,14 +53,10 @@ export const THING_BELLS: Record<Thing, Bell[]> = {
 };
 
 interface MatrixRow {
-	/** The route file under `src/`, or `settings/<section id>`. */
 	screen: string;
-	/** The file that draws it, under `src/`: the route itself, a pane, or the view a route opens. */
 	file: string;
-	/** What keeps it, where that is not the file itself: a wall's grid and its catch-up. Imported by it. */
 	via?: string[];
 	shows: Thing[];
-	/** Whether what belongs on it hangs on this account's heart, stars or views (Favorites). */
 	membership?: 'opinions';
 	owes?: Thing[];
 	why?: string;
@@ -325,7 +317,6 @@ export const LIVE_MATRIX: MatrixRow[] = [
 		why: 'a setup step, before any library'
 	},
 	{
-		/* A request's swap moves with the jobs; a guest's own requests are rung by messages alone. */
 		screen: 'routes/swap/+page.svelte',
 		file: 'routes/swap/+page.svelte',
 		via: [

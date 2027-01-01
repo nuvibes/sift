@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The kinds index: built new, added by the version 34 step, read by a count or a column under a
-kind, and kept off a page, whose order's own index stops at the page."""
 
 from __future__ import annotations
 
@@ -54,7 +52,6 @@ async def test_a_library_at_version_34_is_left_alone(temp_db: Database) -> None:
         assert "ix_assets_media" not in await _indexes(connection)
 
 
-#: A library's own shape: most files stills, a few in a hundred videos, a handful of GIFs.
 _SKEW = (("image", 40000), ("video", 3000), ("gif", 60))
 
 _BINDS = {
@@ -87,7 +84,6 @@ async def _plan(access: object, temp_db: Database, sql: str, bound: dict[str, ob
 
 @pytest.fixture
 async def skewed(access: object, temp_db: Database) -> None:
-    """The skew, analysed the way the library analyses itself."""
     rows = [
         (f"{kind}-{n}", f"skew-{kind}-{n}", kind, n) for kind, count in _SKEW for n in range(count)
     ]
@@ -128,8 +124,6 @@ async def test_a_page_under_a_kind_walks_its_order_and_not_the_kind(
 async def test_a_page_walks_the_order_only_under_a_kind_of_many_files(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    """A kind of most of the library is read off the order's own index, which stops at the page;
-    a kind of a few files off those files, which the order's index would pass over looking for."""
     await library(temp_db, access, world, actors)
     for _ in range(40):
         await _file(temp_db, "image", (world.root_two, None, f"m{new_id()}.jpg"))

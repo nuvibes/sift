@@ -1,16 +1,8 @@
-// What `check_unseen_name.js` refuses, as a function of one component's text, so the unit suite can
-// hand it lines and watch it refuse them.
-
 import { withoutComments } from './tree.js';
 
 const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
 
-/**
- * The line of every `.unseen` a component's own stylesheet names, scoped or `:global`.
- *
- * Only the style block is read: a `one.unseen` in a script is a value, not a class.
- *
- * @param {string} text the whole component
+/** @param {string} text the whole component
  * @returns {number[]}
  */
 export function unseenRulesIn(text) {

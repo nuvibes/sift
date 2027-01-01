@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The verbs on one download: cancel, fetch anyway, retry, remove, pause, resume, restore, first."""
 
 from __future__ import annotations
 

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sharing status says what the tile's mark says, by any route a grant reaches a file, and each of
-its counts is the files choosing it leaves on the wall."""
 
 from __future__ import annotations
 
@@ -19,7 +17,6 @@ from sift.testing.fixtures import Actors, World, create_user, hide, plain_files
 
 pytestmark = pytest.mark.integration
 
-#: What `sharing:` reads each value as (`test_parser.py`).
 _VALUES: dict[str, Where | AllOf] = {
     "shared": Where("shared"),
     "restricted": Where("restricted"),
@@ -33,7 +30,6 @@ _LINKS = (
 
 
 async def _reached(db: Database, world: World) -> dict[ObjectType, str | None]:
-    """One thing of every kind a grant can be made on, each over some files and not others."""
     network = new_id()
     async with db.write() as c:
         await c.execute(
@@ -71,7 +67,6 @@ async def _files(access: Repository, viewer: Viewer, asked: AssetFilter) -> set[
 
 
 async def _agrees(access: Repository, viewer: Viewer, said: object) -> dict[str, GrantMark]:
-    """Every file under exactly the values its mark says, on the wall and in the column."""
     every = await _files(access, viewer, NO_FILTER)
     marks = await access.visible_marks(viewer, ObjectType.ITEM, sorted(every))
     marked = {file: one for file, one in marks.items() if one.shared or one.restricted}
@@ -109,7 +104,6 @@ async def test_the_column_and_the_filter_say_what_the_mark_says_by_every_route(
         assert set(kept) == set(alone), kind
         assert not any(one.shared for one in kept.values()), kind
         await access.revoke(kind, thing, other.id, Effect.RESTRICT)
-    # One guest's share under their own restrict: withheld, and shared with nobody.
     await access.grant(ObjectType.GLOBAL, None, actors.guest.id, Effect.SHARE)
     await access.grant(ObjectType.TAG, world.tag, actors.guest.id, Effect.RESTRICT)
     marks = await _agrees(access, actors.admin, "a restrict within a share")
@@ -126,7 +120,6 @@ async def test_the_guests_lists_stepped_through_count_what_listing_them_counts(
     monkeypatch: pytest.MonkeyPatch,
     abreast: int,
 ) -> None:
-    """Three guests, some files withheld and some in Hidden, with Hidden shut, locked and open."""
     await _reached(temp_db, world)
     guests = [actors.guest, *[await create_user(temp_db, Role.GUEST) for _ in range(2)]]
     for guest, folder in zip(guests, (world.mid, world.other, world.mid), strict=True):
@@ -162,7 +155,7 @@ async def test_the_guests_lists_are_stepped_through_and_none_is_sorted(
 ) -> None:
     del access
     asked = {"viewer": "", "reveal": 0, "guests": "[]", "others": None}
-    # nosemgrep: sift-no-string-built-sql (a module constant)
+    # nosemgrep: sift-no-string-built-sql
     plan = await temp_db.fetch_all(f"EXPLAIN QUERY PLAN {shared_files._SHARING_COUNTS}", asked)
     said = [str(row["detail"]) for row in plan]
     assert said.count("MERGE (EXCEPT)") == shared_files._ABREAST
@@ -185,7 +178,6 @@ async def test_a_guest_whose_sign_in_is_off_still_counts(
 async def test_each_count_is_the_wall_its_value_opens(
     access: Repository, actors: Actors, temp_db: Database, world: World, facet: str
 ) -> None:
-    """Over every filter, and with Hidden shut, locked and open."""
     await _reached(temp_db, world)
     other = await create_user(temp_db, Role.GUEST)
     await access.grant(ObjectType.FOLDER, world.mid, actors.guest.id, Effect.SHARE)
@@ -197,7 +189,6 @@ async def test_each_count_is_the_wall_its_value_opens(
             " VALUES (?, ?, ?, 0)",
             (file, actors.admin.id, rating),
         )
-    # A row with no stars is a file not rated, and another User's stars are not this viewer's.
     await temp_db.execute(
         "INSERT INTO asset_user_state (asset_id, user_id, rating, favorite, updated_at)"
         " SELECT id, ?, NULL, 1, 0 FROM assets WHERE id NOT IN (?, ?, ?) LIMIT 2",
@@ -254,7 +245,6 @@ async def test_each_count_is_the_wall_its_value_opens(
 async def test_a_file_hidden_behind_a_shut_hidden_is_absent_from_every_count(
     access: Repository, actors: Actors, temp_db: Database, world: World
 ) -> None:
-    """The one shared file, hidden: no Shared row, not one of nought."""
     await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     column = await access.facet_counts(actors.admin, "sharing", limit=50)
@@ -267,8 +257,6 @@ async def test_a_file_hidden_behind_a_shut_hidden_is_absent_from_every_count(
 async def test_a_short_column_is_the_top_of_the_whole_one(
     access: Repository, actors: Actors, temp_db: Database, world: World, limit: int
 ) -> None:
-    """Not shared is the most files read as one word, and Shared the most once a file both shared
-    and restricted is counted under each: the column is cut after that."""
     other = await create_user(temp_db, Role.GUEST)
     await plain_files(temp_db, world.other, 4)
     added = await temp_db.fetch_all("SELECT id FROM assets WHERE identity LIKE 'plain-%'")

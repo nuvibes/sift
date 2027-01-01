@@ -4,12 +4,6 @@ import { signInAsAdmin } from './admin';
 import { holdPictures, type Door } from './held-pictures';
 import { agreed } from './settled';
 
-/*
- * A press asks for its own list while the pictures of the wall it leaves are still coming. Every
- * picture here waits until the test lets it go, so a list that queues behind one never comes: the
- * test reads order, not time.
- */
-
 const LISTED = { waiting: 240, small: 900 };
 
 function groups(url: URL) {
@@ -52,7 +46,6 @@ function person(at: number) {
 	};
 }
 
-/** A photo on Browse. */
 function photo(at: number) {
 	return {
 		id: `a${at}`,
@@ -67,7 +60,6 @@ function photo(at: number) {
 	};
 }
 
-/** The one pile this opens, as the board names it: face recognition itself stays as it is. */
 const PILE = {
 	name: 'faces-to-name',
 	title: 'Unnamed faces',
@@ -84,7 +76,6 @@ const PILE = {
 	preview: []
 };
 
-/** Rows of a paged list, from where the request says. */
 function paged(url: URL, total: number, row: (at: number) => unknown) {
 	const limit = Number(url.searchParams.get('limit') ?? '24');
 	const after = url.searchParams.get('after');
@@ -98,7 +89,6 @@ function paged(url: URL, total: number, row: (at: number) => unknown) {
 	};
 }
 
-/** Held by a test that looks at the screen before a list has answered. */
 let listHeld: Promise<void> | null = null;
 
 async function answer(url: URL): Promise<unknown> {
@@ -130,7 +120,6 @@ test.afterEach(async () => {
 	await door.close();
 });
 
-/** The reads of one list since the last `forget`. */
 function readsOf(path: string): URL[] {
 	return door.reads().filter((url) => url.pathname === path);
 }
@@ -145,7 +134,6 @@ const card = (page: Page, group: string) => page.locator(`a.faces[href*="${group
 const pager = (page: Page) => page.getByRole('button', { name: 'Go to a position' });
 const smallGroups = (page: Page) => page.getByRole('link', { name: '900 small groups' });
 
-/** The groups wall open and still: its page measured and read whole, its pictures waiting. */
 async function openGroups(page: Page): Promise<void> {
 	await page.goto(`${door.at}/organize/faces-to-name`);
 	await expect(card(page, 'waiting-0')).toBeVisible();
@@ -154,7 +142,6 @@ async function openGroups(page: Page): Promise<void> {
 	door.forget();
 }
 
-/** Keeps the next list from answering until the returned call. */
 function holdList(): () => void {
 	let release = () => {};
 	listHeld = new Promise((done) => (release = done));
@@ -169,7 +156,6 @@ test('the small groups are asked for while the pictures of the wall being left a
 
 	await expect.poll(groupsAsked).toContain('small at 0');
 	await expect(card(page, 'small-0')).toBeVisible();
-	// The wall that was left holds no connection: its pictures stopped.
 	await expect.poll(() => door.held().filter((path) => path.includes('waiting-'))).toEqual([]);
 
 	door.forget();
@@ -193,7 +179,6 @@ test('between a press and its answer nothing of the old list stands under the ne
 	await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0);
 	await expect(pager(page)).toContainText('of 900 small groups');
 
-	// A page turn keeps the total, which is this list's, and takes the old page down.
 	release = holdList();
 	await page.getByRole('button', { name: 'Next page' }).click();
 	await expect(page.locator('a.faces')).toHaveCount(0);

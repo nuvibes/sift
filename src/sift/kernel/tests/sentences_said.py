@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every line the record can say, with the things it names: the table the sentence tests read."""
 
 from __future__ import annotations
 
 from sift.kernel.access import sentences as say
 from sift.kernel.vocabulary import Subject
 
-#: Names invented for this file; see `tests/gates/data/names_cast.txt`.
 SOMEBODY = "Neve Alder"
 A_BOX = "StashDB"
 PERSON = say.thing("person", "p1", SOMEBODY)
@@ -19,18 +17,15 @@ FOLDER = say.thing("folder", "clips", "clips")
 FILES = say.thing("files", "p1", "7,000 files", href="/browse?people=x")
 SHELF = say.thing("collection", "c1", "d")
 USERNAME = say.thing("username", "u1", "harlowquin")
-#: The other install in a swap, as its device id is shown: eight groups of four base32 characters.
 DEVICE = "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567"
 
 
 def _page(verb: str, here: str, **rest: object) -> say.Line:
-    """One ledger act on the page of a thing it names, said by You unless the row says otherwise."""
     by = str(rest.pop("by", say.YOU))
     return say.event_said(verb, by=by, here=here, own=_own(here, rest), **rest).pieces  # type: ignore[arg-type]
 
 
 def _own(here: str, rest: dict[str, object]) -> say.Piece:
-    """The page's own thing: the event's object on its side of the act, or the page's kind."""
     if rest.get("from_object"):
         return say.thing(str(rest["object_kind"]), str(rest["object_id"]), str(rest["object_name"]))
     if here == say.VANTAGE_FILE:
@@ -41,19 +36,16 @@ def _own(here: str, rest: dict[str, object]) -> say.Piece:
 
 
 def _feed(verb: str, **rest: object) -> say.Line:
-    """One ledger act in the Settings feed, which names everything."""
     by = str(rest.pop("by", say.YOU))
     return say.feed_line(verb, by=by, **rest).pieces  # type: ignore[arg-type]
 
 
-#: The two files a library can say it came from, named as their writers name them.
 BACKUP = say.thing("backup", "1700000000", "the backup from 14 November 2023")
 DATABASE_FILE = say.thing(
     "database_file", "old-library.sqlite3", "the database file old-library.sqlite3"
 )
 
 
-#: The computer running Sift, named as it names itself, and the two ways a window says where it is.
 COMPUTER = say.thing("computer", "DESK-ONE", "DESK-ONE")
 
 
@@ -68,8 +60,6 @@ PERSON_PAGE = say.VANTAGE_PERSON
 ENTITY_PAGE = say.VANTAGE_ENTITY
 
 
-#: EVERY LINE A HISTORY CAN SAY, as (what it is, who said it (None if passive), the line).
-#: Two fields a box filled in: one value, and a list with its rows.
 _FILLED = (
     say.FilledField("gender", values=(say.said("Female"),)),
     say.FilledField("aliases", count=2, values=(say.said("Ada"), say.said("Bea"))),
@@ -77,7 +67,6 @@ _FILLED = (
 
 
 SAID: tuple[tuple[str, str | None, say.Line], ...] = (
-    # --- a file's own thread
     ("file: arrived", "Sift", say.added(FILE, "holiday.mp4")),
     ("file: arrived with no name", "Sift", say.added(FILE, None)),
     ("file: moved", "You", say.moved("You", FILE, "clips/summer/holiday.mp4")),
@@ -85,7 +74,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: renamed", "Sift", say.renamed("Sift", FILE, "clips/holiday.mp4")),
     ("file: a move undone", None, say.undone(say.moved("You", FILE, "clips/holiday.mp4"))),
     ("file: a decision undone", None, say.undone(say.said("You named ", PERSON, " in ", FILE))),
-    # A song name Sift shared, put back by its Undo: said as a song name, not as a decision.
     ("file: a song name undone", None, say.undone(say.said("Sift named the Song Blue on ", FILE))),
     ("file: named from a folder", "Sift", say.named_sentence("Sift", "folder", (PERSON,), FILE)),
     ("file: named by a box", A_BOX, say.named_sentence(A_BOX, "stash_box", (PERSON,), FILE)),
@@ -107,7 +95,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: a box, nothing recorded", A_BOX, say.recognized(A_BOX, None, None, file=FILE)),
     ("file: a box changed nothing", A_BOX, say.recognized(A_BOX, False, [], file=FILE)),
     ("file: a box had no match", "Sift", say.asked_and_found_nothing(A_BOX, FILE, 5)),
-    # What a box filled in, every field named with its values, and a link older than that record.
     ("box: filled in, named", A_BOX, say.box_filled_named(A_BOX, _FILLED)),
     (
         "box: linked before the record",
@@ -116,14 +103,12 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ),
     ("file: faces found", "Sift", say.looked_for_faces(FILE, 2, say.listed([(PERSON,)]))),
     ("file: no faces", "Sift", say.looked_for_faces(FILE, 0, ())),
-    # A pass somebody pressed, said as theirs, and its fingerprints said the same way.
     (
         "file: a pressed look",
         "You",
         say.had_sift("You", say.said("look for faces in ", FILE), "it found none"),
     ),
     ("file: pressed fingerprints", "You", say.fingerprinted_by("You", FILE, empty=False)),
-    # A press of a pass no line on the file says, and three of them folded into one line.
     ("file: a press no line said", "You", say.pressed_here("You", ["faces"], FILE)),
     (
         "file: three presses folded",
@@ -173,8 +158,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: pictures generated", "Sift", say.made_ready(FILE, ["thumb", "preview", "sprite"])),
     ("file: indexed", "Sift", say.read_its_meaning(FILE)),
     ("file: indexed again with new models", "Sift", say.read_its_meaning(FILE, again=True)),
-    # The passes whose rows said nothing on a file's History before: each pass's answer, the empty
-    # ones as plainly as the full.
     ("file: a music fingerprint", "Sift", say.music_fingerprinted(FILE, empty=False)),
     ("file: no sound to fingerprint", "Sift", say.music_fingerprinted(FILE, empty=True)),
     ("file: details read again", "Sift", say.details_read(FILE, again=True)),
@@ -191,7 +174,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: kept hidden by Sift", "Sift", say.kept_hidden(FILE)),
     ("file: kept private by Sift", "Sift", say.kept_private("fff", FILE)),
     ("file: a box's answer refused", None, say.kept_mine(None, PERSON, A_BOX, "breast type")),
-    # --- a person's own thread
     ("person: arrived from a folder", "Sift", say.person_added("Sift", PERSON, "folder")),
     ("person: arrived, nobody recorded", None, say.person_added(None, PERSON)),
     (
@@ -239,13 +221,11 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         "Sift",
         say.recognized_face(PERSON, FILE, [0.76]),
     ),
-    # --- an entity's own thread
     ("entity: a tag arrived", "Sift", say.entity_added("Sift", TAG, " from a folder name")),
     ("entity: a Collection created", "You", say.entity_created("You", SHELF)),
     ("entity: a Photo Set created, nobody recorded", None, say.entity_created(None, SHELF)),
     ("entity: a tag put on files", "Sift", say.put_on("Sift", TAG, "folder", FILES)),
     ("entity: a tag put on, nobody recorded", None, say.put_on(None, TAG, None, FILES)),
-    # A song's own page: the files it was named on, in the family a song's naming is said in.
     (
         "entity: a song named on files from AcoustID",
         "Sift",
@@ -266,8 +246,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         None,
         say.song_named_here(None, SONG, FILE, 1, None, None),
     ),
-    # The one line catalog step 81 writes for a library: its songs moved onto rows.
-    # `feed_line` answers None for any other `added`; this one is the step's.
     (
         "feed: songs moved onto their own rows",
         "Sift",
@@ -278,7 +256,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         "Sift",
         say.boxes_recorded("Sift", {"boxes_recorded": 12}) or say.said(),
     ),
-    # The one line Insights' step 6 writes for a library: the deleted files it kept the days of.
     (
         "feed: departures kept",
         "Sift",
@@ -312,7 +289,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         "Sift",
         say.downloads_folded("Sift", FILE, PERSON_PAGE, PERSON),
     ),
-    # --- the ledger's acts, at a vantage
     (
         "ledger: a tag added",
         "You",
@@ -703,7 +679,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ),
     ("ledger: a decision", "You", _page("decided", FILE_PAGE, title="You agreed with 19 matches")),
     ("ledger: an act from a newer build", "You", _page("invented_later", FILE_PAGE)),
-    # --- the same acts in the feed, which names everything
     (
         "feed: Sift recognized a face",
         "Sift",
@@ -843,7 +818,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
             payload={"song": "Blue", "source": "shared", "from": "a2"},
         ),
     ),
-    # The Organize music card's Later: a receipt's own words, which name nobody first.
     (
         "feed: the music card's Later",
         None,
@@ -962,7 +936,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
             payload={"code": "wall-login"},
         ),
     ),
-    # --- the feed's fold: one press of many acts, said once
     (
         "feed folded: a task filed files under many usernames",
         "Sift",
@@ -1087,8 +1060,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
             subject_counts={"asset": 9},
         ).pieces,
     ),
-    # One settle of a file's music names every file sharing its song after ONE file; a Site's page
-    # and AcoustID each say their own place. The files open under "Show each".
     (
         "feed folded: a song named on many files from the same music",
         "Sift",
@@ -1132,7 +1103,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
             payload={"song": "Blue"},
         ).pieces,
     ),
-    # --- the file's routine lines, the stash-box's grade and a shelf's additions
     ("file: routine folded", "Sift", say.processed(FILE)),
     (
         "file: a box recognized it, a certain match",
@@ -1159,8 +1129,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         None,
         say.kept_mine(None, PERSON, A_BOX, "breast type", "Natural", "Fake"),
     ),
-    # --- a swap with another Sift: the file's arrival, the feed's two ends of a swap, and one
-    # swap's arrivals folded. The device id is the only thing that names the other side.
     (
         "file: arrived by swap",
         "Sift",
@@ -1169,8 +1137,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("swap: started", "You", say.swap_started("You", {"role": "host"})),
     ("swap: joined, nobody recorded", None, say.swap_started(None, {"role": "guest"})),
     ("swap: ended, nothing recorded", None, say.swap_ended({})),
-    # --- where a library came from: a backup restored over it, or imported on the Database
-    # Switcher as a new library from a backup or from a Sift database file
     (
         "feed: a library restored from a backup",
         "Sift",
@@ -1181,8 +1147,6 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         "Sift",
         _feed("adopted", by=say.SIFT, subjects=[("database_file", DATABASE_FILE)]),
     ),
-    # --- an act on the computer running Sift, asked from a window: who, on which computer, and
-    # from which device (the Sift app's own computer, its own screen, or a browser's "another")
     (
         "feed: sharing turned on from another computer's Sift app",
         "You",

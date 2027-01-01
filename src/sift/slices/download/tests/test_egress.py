@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The four places a download's way out has to be honoured, and the Site lookup the router is given.
-
-The route is only worth having if every one of them carries it. Two of the four are downloader
-tools Sift runs, and their route is a flag on a command line; the other two are clients inside this
-process. A route that reached the tools and not the clients would leak the traffic of exactly the
-sites somebody put on a tunnel, because those are the sites the in-process resolvers exist for.
-
-How the route is CHOSEN (a Site's own over the default, and the refusal when its tunnel is gone
-or down) is the kernel router's, tested in `kernel/tests/test_tunnels_egress.py`. What is this
-slice's is which Site a URL belongs to, and that the router is handed this slice's catalog to say.
-"""
 
 from __future__ import annotations
 
@@ -29,22 +18,15 @@ _PROXY = "http://127.0.0.1:45000"
 _URL = "https://www.reddit.com/r/x/comments/1/t/"
 
 
-# --- the four ways out ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("builder", [build_ytdlp_argv, build_gallerydl_argv])
 def test_a_downloader_tool_is_given_the_route_on_its_command_line(builder: Any) -> None:
-    """The tool is handed the tool proxy, chained to the route's tunnel."""
     argv = builder(_URL, Path("/work"), proxy=_PROXY)
     assert TOOL_PROXY.chained_to(argv[argv.index("--proxy") + 1]) == _PROXY
-    # And the URL is still the last argument, after the end-of-options marker.
     assert argv[-1] == _URL and argv[-2] == "--"
 
 
 @pytest.mark.parametrize("builder", [build_ytdlp_argv, build_gallerydl_argv])
 def test_a_downloader_tool_with_no_route_goes_through_the_tool_proxy_directly(builder: Any) -> None:
-    """A site set to Direct still carries a real proxy value (the tool proxy, chained nowhere),
-    never an empty one, which some tools read as a proxy of the empty string."""
     argv = builder(_URL, Path("/work"))
     handed = argv[argv.index("--proxy") + 1]
     assert handed and TOOL_PROXY.chained_to(handed) is None
@@ -104,17 +86,12 @@ async def test_the_impersonating_client_carries_the_route(monkeypatch: pytest.Mo
     assert seen["proxy"] == _PROXY
 
 
-# --- which Site a URL is, as the router is told it ------------------------------------------------
-
-
 def test_a_url_is_its_sites_key_and_an_unknown_host_is_none() -> None:
     assert site_key_of(_URL) == "reddit"
     assert site_key_of("https://example-host.test/x") is None
 
 
 async def test_the_catalog_is_what_lets_a_sites_own_route_win() -> None:
-    """The router with this slice's catalog, as the application wires it: a Site with a route of its
-    own takes it, and every other URL follows the default."""
 
     async def default() -> str:
         return "t1"

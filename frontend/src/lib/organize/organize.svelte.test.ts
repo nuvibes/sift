@@ -1,5 +1,3 @@
-/* The board, held between visits, and the one request two callers share. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -12,12 +10,10 @@ vi.mock('$lib/api/client', () => ({
 
 const mocked = vi.mocked(api);
 
-/** A board told apart by its one queue's count: a distinct number per answer. */
 function aBoard(count: number): Board {
 	return { queues: [{ name: 'folders', count } as Board['queues'][number]] };
 }
 
-/** An answer this test decides when to give, so two calls can be in flight at the same time. */
 function held(value: Board) {
 	let settle: (answer: Board) => void = () => {};
 	const promise = new Promise<Board>((resolve) => (settle = resolve));
@@ -114,8 +110,6 @@ describe('the held board', () => {
 	});
 
 	it('asks for the whole board when a queue it was asked about is new on the board', async () => {
-		/* A merge keeps only the queues already held, so a pile that has just become available
-		   would never appear, and its own page would say no queue has that name. */
 		const queue = (name: string, count: number) => ({ name, count }) as Board['queues'][number];
 		const whole = { queues: [queue('folders', 1), queue('sites', 2)] };
 		mocked.get
@@ -185,7 +179,6 @@ describe('the cards still being counted', () => {
 			...over
 		}) as Q;
 
-	/** Answers this test gives by hand: the whole board, or one card's own `only` ask. */
 	function asks() {
 		const waiting = new Map<string, ReturnType<typeof held>>();
 		mocked.get.mockImplementation(((_path: string, options?: { query?: { only?: string[] } }) => {

@@ -1,18 +1,12 @@
-/*
- * The scrub line's seeks: one in flight, the newest place kept, nothing carried to the next file.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { dropWaitingSeek, seekTo } from './seek';
 
-/** A video as far as seeking goes: setting `currentTime` starts a seek that `land` finishes. */
 function fakeVideo() {
 	const target = new EventTarget();
 	const sets: number[] = [];
 	let seeking = false;
 	let at = 0;
-	// Accessors, not a copied object: `Object.assign` would copy the getters' values once.
 	Object.defineProperties(target, {
 		seeking: { get: () => seeking },
 		currentTime: {

@@ -1,4 +1,3 @@
-/* The pager's numbers and its jump box: where each press lands. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -52,7 +51,6 @@ function button(label: string): HTMLButtonElement {
 	return found;
 }
 
-/** Opens the jump box from the position, which it replaces. */
 function openBox(label: string): HTMLInputElement {
 	button(label).click();
 	flushSync();

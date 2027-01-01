@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The carried folders' sizes are walked off every request: one walk at a time, never side by side,
-ended by the library's close, and walked again when old, asked again or replaced."""
 
 from __future__ import annotations
 
@@ -21,8 +19,6 @@ pytestmark = pytest.mark.anyio
 
 
 class HeldWalk:
-    """`_measure` held until released, counting the folders it was asked to walk."""
-
     def __init__(self) -> None:
         self.released = threading.Event()
         self.started = threading.Event()
@@ -47,7 +43,6 @@ def held(monkeypatch: pytest.MonkeyPatch) -> HeldWalk:
 async def test_two_asks_while_a_walk_runs_start_one_walk(
     backup: BackupService, held: HeldWalk
 ) -> None:
-    """Every open Backup pane asks as it draws; the folders are walked once, never side by side."""
     first = await backup.contents()
     second = await backup.contents()
     await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
@@ -79,7 +74,6 @@ async def test_figures_that_have_stood_too_long_are_measured_again(
 async def test_an_ask_to_measure_again_during_a_walk_walks_once_more_after_it(
     backup: BackupService, held: HeldWalk
 ) -> None:
-    """A backup taken while the folders are walked asks again, so its figures are not the walk's."""
     backup.sizes.ask()
     await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     backup.sizes.ask(again=True)
@@ -91,7 +85,6 @@ async def test_an_ask_to_measure_again_during_a_walk_walks_once_more_after_it(
 async def test_the_library_closing_ends_the_walk(
     backup: BackupService, prepared_db: Database, held: HeldWalk
 ) -> None:
-    """Left running, the walk would hold a thread past the close; the close stops it."""
     backup.sizes.ask()
     await asyncio.to_thread(held.started.wait, EVENTUALLY_SECONDS)
     await prepared_db.close()
@@ -136,7 +129,6 @@ def test_a_set_stop_ends_the_walk_before_it_lists_anything(tmp_path: Path) -> No
 
 
 def test_a_junction_or_a_link_is_never_followed(tmp_path: Path) -> None:
-    """One pointing elsewhere would count what is not the library's; one back up, for ever."""
     root = tmp_path / "faces"
     root.mkdir()
     (root / "one.jpg").write_bytes(b"FACE")

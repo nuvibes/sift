@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A read whose asker has gone stops where it is, and its connection serves the next one whole."""
 
 from __future__ import annotations
 
 import asyncio
-import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (its error, raised by hand)
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -17,13 +16,10 @@ from sift.kernel.db_held import HeldRead
 
 pytestmark = pytest.mark.anyio
 
-#: Counts for the better part of a minute when nothing stops it.
 _ENDLESS = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 200000000) SELECT COUNT(*) FROM n"
 
-#: The same numbers, a row each.
 _ROWS = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 200000000) SELECT x FROM n"
 
-#: The same as the rows a held read keeps.
 _HELD = HeldRead(
     name="given_up",
     table=("x",),
@@ -35,7 +31,6 @@ _HELD = HeldRead(
 
 
 async def _given_up(read: asyncio.Task[object]) -> float:
-    """Leave this read once it is under way: the seconds until its connection is free again."""
     await asyncio.sleep(0.2)
     began = time.monotonic()
     read.cancel()
@@ -46,7 +41,6 @@ async def _given_up(read: asyncio.Task[object]) -> float:
 
 @pytest.fixture
 async def one_reader(tmp_path: Path) -> AsyncIterator[Database]:
-    """A library with one read connection, so the next read is on the one given up."""
     database = Database(tmp_path / "one.sqlite3", readers=1)
     await database.connect()
     try:
@@ -87,7 +81,6 @@ async def test_a_transaction_left_open_by_a_read_given_up_is_closed(one_reader: 
 async def test_a_read_given_up_between_two_rows_does_not_stop_the_next(
     one_reader: Database,
 ) -> None:
-    """Its cursor lives as long as whoever left it, and SQLite stops every statement beside it."""
     left = []
 
     async def one_row() -> None:
@@ -124,7 +117,6 @@ async def test_a_read_that_cannot_be_stopped_still_gives_its_connection_back(
 
 
 async def test_an_asker_canceled_again_leaves_the_connection_whole(one_reader: Database) -> None:
-    """As a task group cancels: on every turn of the loop until its task has ended."""
 
     async def in_a_transaction() -> None:
         async with one_reader.read() as connection:

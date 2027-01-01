@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Running an external tool: bounded output, killed on timeout, reaped on cancellation.
-
-Real child processes are spawned (via the test interpreter), so the mechanics (the pipe reads, the
-kill, the exit code) are exercised for real rather than mocked.
-"""
 
 from __future__ import annotations
 
@@ -42,8 +37,6 @@ async def test_small_output_is_returned_whole() -> None:
 async def test_an_answer_past_the_cap_is_an_error_never_a_shorter_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Memory stays bounded and the rest is drained so the tool finishes, but what was kept is not
-    the answer, so the caller is told rather than handed the first part of it."""
     monkeypatch.setattr(sp, "_MAX_OUTPUT_BYTES", 8)
     with pytest.raises(sp.OutputTooLong):
         await sp.run(
@@ -93,7 +86,6 @@ async def test_a_tool_that_overruns_is_stopped() -> None:
 async def test_a_run_closes_the_pipes_it_read(
     monkeypatch: pytest.MonkeyPatch, script: str, limit: float
 ) -> None:
-    """Left to the collector, each run would leave two open files behind it."""
     started: list[Any] = []
     real_start = sp._start
 
@@ -106,7 +98,6 @@ async def test_a_run_closes_the_pipes_it_read(
         await sp.run([sys.executable, "-c", script], time_limit=limit)
     (process,) = started
     deadline = time.monotonic() + EVENTUALLY_SECONDS
-    # A pipe closed on another thread has no event to wait on.
     while not (process.stdout.closed and process.stderr.closed) and time.monotonic() < deadline:  # noqa: ASYNC110
         await asyncio.sleep(0.02)
     assert process.stdout.closed
@@ -118,17 +109,6 @@ async def test_a_run_closes_the_pipes_it_read(
 async def test_a_cancelled_run_kills_the_tool_rather_than_leaving_it_behind(
     tmp_path: Path, priority: sp.Priority
 ) -> None:
-    """The reason every tool is spawned from one function instead of four.
-
-    A caller cancelled mid-run that simply re-raised would leave the tool fetching or decoding in
-    the background, an orphan nobody is waiting for and nothing will ever reap. So the child is
-    killed on the way out and the cancellation continues.
-
-    Run at both priorities on purpose. At the low one the thing actually launched is `nice`, which
-    replaces itself with the tool, so the process id being killed is still the tool's. If that
-    ever stopped being true, the kill would land on a wrapper that had already gone and the tool
-    would survive its own cancellation, which is exactly the leak this is here to prevent.
-    """
     marker = tmp_path / "pid"
     child = (
         "import os, pathlib, sys, time;"
@@ -138,12 +118,6 @@ async def test_a_cancelled_run_kills_the_tool_rather_than_leaving_it_behind(
     )
 
     task = asyncio.create_task(sp.run([REAL_PYTHON, "-c", child], time_limit=60, priority=priority))
-    # Bounded rather than open-ended: a tool that never starts is a failure to report here, not a
-    # test that hangs until the runner gives up on it.
-    # WAITING FOR THE CONTENT, NOT FOR THE FILE. `write_text` creates the file and then writes to
-    # it, so on a loaded machine `exists()` is true for a moment while it still holds nothing, and
-    # the read that follows comes back empty and `int('')` raises inside the setup of a test about
-    # something else entirely.
     said = ""
     for _ in range(int(EVENTUALLY_SECONDS / 0.02)):
         said = marker.read_text().strip() if marker.exists() else ""
@@ -161,16 +135,7 @@ async def test_a_cancelled_run_kills_the_tool_rather_than_leaving_it_behind(
 
 
 def _still_running(pid: int) -> bool:
-    """Whether that process id is still a live process. A question, on either site.
-
-    `os.kill(pid, 0)` is the POSIX way to ask without touching. It is not a way to ask on Windows:
-    every signal there but a console one becomes TerminateProcess, so the question would kill what
-    it was asking about, and with zero it does not even get that far, it answers WinError 87.
-
-    The Windows half asks the kernel for a handle and then whether that handle is signalled, which
-    is true only once the process has ended. Gone means gone rather than merely killed: a
-    killed-but-unreaped child is still a process id, and still a leak.
-    """
+    # quirk: On Windows os.kill ends the process for any signal but a console one, and signal 0 is an error
     if not ON_WINDOWS:
         try:
             os.kill(pid, 0)
@@ -185,7 +150,6 @@ def _still_running(pid: int) -> bool:
     if not handle:
         return False
     try:
-        # Zero milliseconds: signalled already means it has ended, anything else means it has not.
         signalled: int = ctypes.windll.kernel32.WaitForSingleObject(handle, 0)
         return signalled != 0
     finally:
@@ -207,7 +171,6 @@ WINDOWS_PRIORITY_ONLY = pytest.mark.skipif(
 
 
 def test_creation_flags_are_zero_at_normal_priority() -> None:
-    """The ordinary path stays byte-for-byte what it was, on every site."""
     assert sp.creation_flags(sp.Priority.NORMAL) == 0
 
 
@@ -233,13 +196,6 @@ def test_creation_flags_name_the_below_normal_class_on_windows_only() -> None:
         assert flags == 0
 
 
-#: What a child reports its own class as. Asked of the running child rather than of the command
-#: that started it, for the reason the nice test gives: a flag that was assembled and then refused
-#: by the kernel looks identical from outside.
-# The handle's type is declared on both sides. Left to ctypes' default (a C int), the
-# pseudo-handle GetCurrentProcess answers with, -1 as a 64-bit HANDLE, was truncated on the way
-# back and again on the way in, and GetPriorityClass answered 0 ("no such process") for every
-# class, which read as the flag never having been applied.
 _READS_ITS_OWN_CLASS = (
     "import ctypes, sys;"
     "k = ctypes.windll.kernel32;"
@@ -250,7 +206,6 @@ _READS_ITS_OWN_CLASS = (
 
 
 def _own_class() -> int:
-    """The priority class this process runs in, read the way the child reads its own."""
     import ctypes
 
     k = ctypes.windll.kernel32
@@ -262,13 +217,6 @@ def _own_class() -> int:
 
 @pytest.fixture
 def at_normal_class() -> Iterator[int]:
-    """This process at the normal class for one test, and the class it is then in.
-
-    A test run started below normal (a service, a scheduled task, `start /belownormal`) hands that
-    class to every child it starts, so a background child would read below normal whether or not
-    the flag was applied. Raising this process to normal first is what lets the pair tell them
-    apart; a process may always move itself back up to normal.
-    """
     import ctypes
     import subprocess
 
@@ -277,8 +225,6 @@ def at_normal_class() -> Iterator[int]:
     if before != subprocess.NORMAL_PRIORITY_CLASS:
         k.SetPriorityClass(k.GetCurrentProcess(), subprocess.NORMAL_PRIORITY_CLASS)
         if _own_class() != subprocess.NORMAL_PRIORITY_CLASS:
-            # A service's job object can hold its processes below normal; from there the pair
-            # cannot tell the flag from inheritance, and the test is the machine's, not this one's.
             pytest.skip("this process cannot raise itself to the normal class here")
     try:
         yield _own_class()
@@ -303,8 +249,6 @@ async def test_a_background_child_is_created_below_normal_on_windows(at_normal_c
 @WINDOWS_PRIORITY_ONLY
 @pytest.mark.integration
 async def test_a_normal_child_keeps_its_parents_class_on_windows(at_normal_class: int) -> None:
-    """The other half of the pair, so the test above cannot pass on a machine that runs everything
-    below normal."""
     result = await sp.run([sys.executable, "-c", _READS_ITS_OWN_CLASS], time_limit=30)
     assert result.returncode == 0, result.stderr
     assert int(result.stdout.decode()) == at_normal_class
@@ -315,7 +259,6 @@ async def test_a_normal_child_keeps_its_parents_class_on_windows(at_normal_class
 async def test_a_captured_background_child_is_created_below_normal_too(
     at_normal_class: int,
 ) -> None:
-    """`capture` launches by a different road and has to arrive at the same class."""
     import subprocess
 
     assert at_normal_class == subprocess.NORMAL_PRIORITY_CLASS
@@ -328,10 +271,6 @@ async def test_a_captured_background_child_is_created_below_normal_too(
 async def test_a_tool_is_started_on_a_thread_and_not_on_the_loop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Process creation off the loop: the creation, and the steps that set the new process up,
-    run on a thread of their own. On Windows, run on the loop, it holds every other coroutine for
-    about 16 ms per tool. Read as the thread itself, not as a time, which a loaded machine cannot
-    tell from the fault."""
     seen: list[int] = []
     set_up = sp.step_aside
 
@@ -344,31 +283,14 @@ async def test_a_tool_is_started_on_a_thread_and_not_on_the_loop(
     assert seen and threading.get_ident() not in seen
 
 
-# --- priority ---------------------------------------------------------------------------
-#
-# The point of these is that the setting REACHES the operating system. A test that only checks the
-# arguments Sift assembles proves it built a command; it does not prove the machine agreed to it,
-# and "asked politely and was ignored" is the outcome worth catching. So the ones below read the
-# priority back out of a real child.
-
-
 @pytest.fixture(autouse=True)
 def _forget_which_tools_exist() -> Iterator[None]:
-    """The lookup is cached for the life of the process, and these tests change its answer.
-
-    Cleared on the way OUT as well as on the way in, which is the half that matters. Monkeypatching
-    puts back the function it replaced but knows nothing about a cache holding what that function
-    said while it was replaced, so a test that pretended neither utility exists would leave
-    "neither utility exists" cached for every test that ran after it in the same process, and those
-    would quietly stop deprioritising anything while still passing.
-    """
     tool_priority._priority_tools.cache_clear()
     yield
     tool_priority._priority_tools.cache_clear()
 
 
 def test_normal_priority_changes_nothing_about_the_command() -> None:
-    """The ordinary path is byte-for-byte what it was before any of this existed."""
     assert sp.launch_prefix(sp.Priority.NORMAL) == []
 
 
@@ -376,11 +298,6 @@ def test_background_priority_asks_for_both_the_processor_and_the_disk() -> None:
     prefix = sp.launch_prefix(sp.Priority.BACKGROUND)
 
     if ON_WINDOWS:
-        # NOTHING, deliberately, and this is the assertion rather than a skip. Those names belong
-        # to Unix tools, so anything answering to them here came from another toolchain that is on
-        # PATH, and the prefix replaces the process that gets launched, which is what the kill
-        # and the reaping are aimed at. A foreign `nice.EXE` in front of a tool is worse than no
-        # scheduling hint at all.
         assert prefix == []
         return
 
@@ -393,12 +310,6 @@ def test_background_priority_asks_for_both_the_processor_and_the_disk() -> None:
 
 
 def test_both_utilities_present_asks_for_both_halves(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The whole prefix, assembled, on a machine that has both.
-
-    Driven through the site gate rather than skipped where the prefix is never built: this is
-    what a POSIX install really gets, and the arm that adds the disk half is not reachable at all
-    on a machine where neither tool exists.
-    """
     monkeypatch.setattr("sift.kernel.subprocess_priority._UNIX_PRIORITY_TOOLS", True)
     monkeypatch.setattr(
         "sift.kernel.subprocess_priority.shutil.which",
@@ -418,13 +329,6 @@ def test_both_utilities_present_asks_for_both_halves(monkeypatch: pytest.MonkeyP
 
 
 def test_a_missing_utility_costs_only_its_own_half(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A scheduling hint, not a dependency. A machine without one of these still gets the other,
-    and one without either runs the tool rather than refusing to.
-
-    Driven on every site rather than skipped where the prefix is never built. The rule is about
-    what happens when a tool is absent, and a machine where BOTH are always absent is the strongest
-    case it has, so the site gate is turned on here and the lookup is answered by hand.
-    """
     monkeypatch.setattr("sift.kernel.subprocess_priority._UNIX_PRIORITY_TOOLS", True)
     monkeypatch.setattr(
         "sift.kernel.subprocess_priority.shutil.which",
@@ -444,19 +348,9 @@ def test_a_missing_utility_costs_only_its_own_half(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.integration
 async def test_a_background_child_really_runs_below_everything_else() -> None:
-    """Read back out of the running child rather than off the command that started it.
-
-    A prefix that was assembled correctly and then refused by the kernel looks identical from the
-    outside, and this is the only thing that tells the two apart. Both halves are read: the
-    processor share from the scheduler, the disk class from the io scheduler.
-    """
     if not all(tool_priority._priority_tools()):
         pytest.skip("this machine has neither nice nor ionice")
 
-    # The child reports on itself (`os.nice(0)` returns the current value without changing it)
-    # rather than the test inspecting it from outside. What is being checked is the priority of the
-    # process Sift actually spawned, and asking that process is the only way to be sure it is that
-    # one and not a wrapper around it.
     reads_its_own_priority = (
         "import os, subprocess, sys;"
         "sys.stdout.write(str(os.nice(0)));"
@@ -480,8 +374,6 @@ async def test_a_background_child_really_runs_below_everything_else() -> None:
 @POSIX_PRIORITY_ONLY
 @pytest.mark.integration
 async def test_a_normal_child_is_left_where_it_was() -> None:
-    """The other half of the pair. Without this the test above passes on a machine that runs
-    everything at nineteen, and the setting would be proving nothing."""
     result = await sp.run(
         [sys.executable, "-c", "import os, sys; sys.stdout.write(str(os.nice(0)))"],
         time_limit=30,
@@ -492,12 +384,8 @@ async def test_a_normal_child_is_left_where_it_was() -> None:
     assert result.stdout.decode() != tool_priority._BACKGROUND_NICE
 
 
-# --- handing a tool its input ---------------------------------------------------------------------
-
-
 @pytest.mark.integration
 async def test_a_tool_can_be_handed_bytes_rather_than_a_filename() -> None:
-    """For the tools that are given data rather than something to open."""
     result = await sp.run(
         [sys.executable, "-c", "import sys; sys.stdout.write(sys.stdin.read().upper())"],
         time_limit=30,
@@ -510,7 +398,6 @@ async def test_a_tool_can_be_handed_bytes_rather_than_a_filename() -> None:
 
 @pytest.mark.integration
 async def test_a_tool_that_stops_reading_part_way_is_an_ordinary_end() -> None:
-    """It has all it needs, or it has failed. Either way the broken pipe is not a fault to raise."""
     result = await sp.run(
         [sys.executable, "-c", "import sys; sys.stdout.write(sys.stdin.read(4))"],
         time_limit=30,
@@ -521,7 +408,6 @@ async def test_a_tool_that_stops_reading_part_way_is_an_ordinary_end() -> None:
     assert result.stdout == b"xxxx"
 
 
-#: A tool that answers while it is still being fed: each piece of its input goes straight back out.
 _ECHO = (
     "import sys\n"
     "while chunk := sys.stdin.buffer.read1(1 << 16):\n"
@@ -532,9 +418,6 @@ _ECHO = (
 
 @pytest.mark.integration
 async def test_a_tool_fed_its_input_finishes_while_the_shared_pool_has_one_thread_to_give() -> None:
-    """Fed, read and drained together. Those three waits run on threads of the tool's own, so a
-    shared pool with a single thread free does not leave the tool stopped on a full pipe until its
-    time limit ends it."""
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=1))
     payload = os.urandom(4 << 20)
 
@@ -546,8 +429,6 @@ async def test_a_tool_fed_its_input_finishes_while_the_shared_pool_has_one_threa
 
 @pytest.mark.integration
 async def test_a_tool_given_no_input_is_not_left_waiting_for_any() -> None:
-    """A tool started by a server has no business reading the server's own input, so it is closed
-    rather than left open: otherwise a tool that reads it waits for ever."""
     result = await sp.run(
         [sys.executable, "-c", "import sys; sys.stdout.write(repr(sys.stdin.read()))"],
         time_limit=30,
@@ -557,9 +438,6 @@ async def test_a_tool_given_no_input_is_not_left_waiting_for_any() -> None:
     assert result.stdout == b"''"
 
 
-# --- reading a tool's output as it arrives ----------------------------------------------------------
-
-
 WRITES_PIECES = (
     "import sys\nfor index in range(6):\n    sys.stdout.buffer.write(bytes([index]) * 8)\n"
 )
@@ -567,9 +445,6 @@ WRITES_PIECES = (
 
 @pytest.mark.integration
 async def test_output_arrives_in_pieces_of_the_size_asked_for() -> None:
-    """The other runner keeps what a tool said, capped. That is right for a report and wrong for a
-    tool whose output IS the work: past the cap it hands back a short answer with nothing to say it
-    was short."""
     pieces = [
         piece
         async for piece in sp.stream(
@@ -584,8 +459,6 @@ async def test_output_arrives_in_pieces_of_the_size_asked_for() -> None:
 
 @pytest.mark.integration
 async def test_a_trailing_part_piece_is_dropped_rather_than_handed_over() -> None:
-    """What a tool killed mid-write leaves behind. Handed over, it would be a piece with rubbish
-    on the end, which nothing downstream could tell from a real one."""
     pieces = [
         piece
         async for piece in sp.stream(
@@ -602,7 +475,6 @@ async def test_a_trailing_part_piece_is_dropped_rather_than_handed_over() -> Non
 async def test_a_tool_that_ran_to_the_end_and_failed_is_reported_rather_than_read_as_empty() -> (
     None
 ):
-    """A tool that could not do the work and one that had none to do produce the same nothing."""
     with pytest.raises(sp.SubprocessError, match="failed with status"):
         [
             piece
@@ -614,8 +486,6 @@ async def test_a_tool_that_ran_to_the_end_and_failed_is_reported_rather_than_rea
 
 @pytest.mark.integration
 async def test_a_caller_that_stops_reading_kills_the_tool() -> None:
-    """Otherwise it carries on decoding into a pipe nobody is reading. A killed tool's exit status
-    says nothing about the work, so it is not reported as a failure either."""
     reader: AsyncGenerator[bytes] = sp.stream(
         [
             sys.executable,
@@ -639,8 +509,6 @@ async def test_a_caller_that_stops_reading_kills_the_tool() -> None:
 async def test_a_stream_closed_with_output_unread_lets_go_of_its_pipe(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Past what a reader holds, the loop stops reading and never meets the pipe's end, so the
-    end of the tool does not close it."""
     started: list[asyncio.subprocess.Process] = []
     real = asyncio.create_subprocess_exec
 
@@ -716,14 +584,6 @@ async def test_a_streaming_tool_that_ignores_its_input_is_not_a_fault() -> None:
     assert pieces == [b"ok!!"]
 
 
-# --- the capture that never touches the event loop ------------------------------------------------
-#
-# Its own launcher rather than a flag on `run`: starting a process from a large Python process
-# costs the kernel real work, and `create_subprocess_exec` does that ON the loop. A face pass over
-# one long video is sixty launches, eight files at a time, enough to stop the whole application
-# for minutes inside exactly that call. Everything here happens on a thread.
-
-
 async def test_a_captured_tool_hands_back_everything_it_wrote() -> None:
     written = await sp.capture(
         [sys.executable, "-c", "import sys; sys.stdout.write('the answer')"], time_limit=10
@@ -744,14 +604,11 @@ async def test_a_captured_tool_that_will_not_start_is_reported() -> None:
 
 
 async def test_a_captured_tool_that_overruns_is_stopped() -> None:
-    """Its own timeout, enforced on its own thread rather than by the loop: there is no loop
-    involved here to enforce one."""
     with pytest.raises(sp.TookTooLong, match="took too long"):
         await sp.capture([sys.executable, "-c", "import time; time.sleep(30)"], time_limit=0.3)
 
 
 async def test_a_cancelled_capture_ends_its_tool(tmp_path: Path) -> None:
-    """A cancelled job must not leave its decoder running to its own time limit."""
     marker = tmp_path / "still-running"
     argv = [sys.executable, "-c", f"import time; time.sleep(2); open({str(marker)!r}, 'w')"]
     task = asyncio.ensure_future(sp.capture(argv, time_limit=60))
@@ -760,23 +617,17 @@ async def test_a_cancelled_capture_ends_its_tool(tmp_path: Path) -> None:
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, EVENTUALLY_SECONDS)
 
-    # Past the tool's own two seconds: a tool the cancel left running writes its file by then.
     await asyncio.sleep(3)
     assert not marker.exists()
 
 
 async def test_a_captured_tool_that_failed_raises_rather_than_reading_as_empty() -> None:
-    """A decoder handed a file it cannot open writes nothing and exits non-zero. Handing back an
-    empty list would turn an unreadable file into a file with nothing in it, which reads as a
-    perfectly good answer."""
     with pytest.raises(sp.SubprocessError, match="exit code 4"):
         await sp.capture([sys.executable, "-c", "raise SystemExit(4)"], time_limit=10)
 
 
 @pytest.mark.integration
 async def test_a_captured_tool_can_be_asked_for_at_a_lower_priority() -> None:
-    """The same prefix every other launcher gets. Background work must not contend with the
-    interface, and a capture is background work by definition: nobody is waiting on a frame."""
     written = await sp.capture(
         [sys.executable, "-c", "print('quietly')"],
         time_limit=10,
@@ -784,9 +635,6 @@ async def test_a_captured_tool_can_be_asked_for_at_a_lower_priority() -> None:
     )
 
     assert written.strip() == b"quietly"
-
-
-# --- watching a tool report on itself -------------------------------------------------------
 
 
 async def test_each_line_of_output_is_handed_over_as_it_arrives() -> None:
@@ -797,20 +645,10 @@ async def test_each_line_of_output_is_handed_over_as_it_arrives() -> None:
         on_line=seen.append,
     )
     assert seen == ["one", "two", "three"]
-    # The output is still collected and still returned. Watching is in addition to, never instead.
-    # By lines rather than byte-for-byte: `print` writes the site's own line ending, and what
-    # this is about is that watching a tool does not consume its output.
     assert result.stdout.splitlines() == [b"one", b"two", b"three"]
 
 
 async def test_a_line_rewritten_in_place_is_still_seen_as_lines() -> None:
-    """The trap this exists for, and it is not hypothetical.
-
-    A tool showing a progress bar rewrites one line with a carriage return and emits no newline at
-    all until it is finished. A reader splitting only on newlines therefore waits for the whole
-    download and then receives every update in one go, as a single enormous line, which is
-    indistinguishable from progress reporting being broken.
-    """
     seen: list[str] = []
     await sp.run(
         [sys.executable, "-c", r"import sys; sys.stdout.write('10%\r50%\r100%\r')"],
@@ -821,9 +659,6 @@ async def test_a_line_rewritten_in_place_is_still_seen_as_lines() -> None:
 
 
 async def test_watching_reads_the_output_and_never_the_error_stream() -> None:
-    """Load-bearing: a failure is classified from stderr, and a caller wanting progress from stdout
-    must not be able to affect that. If these ever merged, turning on detailed logging would start
-    feeding diagnostics to something expecting progress."""
     seen: list[str] = []
     result = await sp.run(
         [
@@ -839,8 +674,6 @@ async def test_watching_reads_the_output_and_never_the_error_stream() -> None:
 
 
 async def test_a_watcher_that_raises_does_not_take_the_read_down_with_it() -> None:
-    """A tool whose output stops being read blocks on a full pipe, so a bad progress line would
-    become a hung download rather than a logged mistake."""
 
     def explode(_line: str) -> None:
         raise ValueError("bad line")
@@ -859,7 +692,6 @@ async def test_a_tool_that_says_nothing_reports_nothing() -> None:
 
 
 async def test_a_last_line_with_no_ending_is_still_handed_over() -> None:
-    """A tool killed mid-write, or one that simply does not end its last line, still said it."""
     seen: list[str] = []
     await sp.run(
         [sys.executable, "-c", "import sys; sys.stdout.write('done')"],
@@ -870,8 +702,6 @@ async def test_a_last_line_with_no_ending_is_still_handed_over() -> None:
 
 
 async def test_a_blank_line_between_two_lines_is_not_handed_over() -> None:
-    """A tool draws its own spacing. Handing a watcher an empty string is a progress update with
-    nothing in it, and every seam that reads one has to check for it separately."""
     seen: list[str] = []
     await sp.run(
         [sys.executable, "-c", r"import sys; sys.stdout.write('one\n\n   \ntwo\n')"],
@@ -884,16 +714,6 @@ async def test_a_blank_line_between_two_lines_is_not_handed_over() -> None:
 async def test_a_tool_that_overruns_the_cap_is_still_watched_to_the_end(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Past the cap the rest is read and thrown away, so the tool never blocks on a full pipe while
-    the memory held stays bounded. The WATCHING has to survive that: a download whose tool is
-    chatty enough to pass the cap is exactly the long one somebody is watching a bar for, and it
-    would go quiet at the moment it mattered.
-
-    The cap and the read size are both moved rather than met. Meeting the real cap means sixteen
-    megabytes of output to answer a question about a boundary, and leaving the read at 64 KiB
-    would swallow the whole of a small output in one read, so the second loop would find the stream
-    already at its end and never run at all.
-    """
     monkeypatch.setattr(sp, "_MAX_OUTPUT_BYTES", 8)
     monkeypatch.setattr(sp, "_READ_CHUNK", 4)
     seen: list[str] = []
@@ -903,19 +723,14 @@ async def test_a_tool_that_overruns_the_cap_is_still_watched_to_the_end(
         on_line=seen.append,
     )
     assert seen == ["one", "two", "three", "four"]
-    # And what is kept is still bounded by the cap.
     assert len(result.stdout) <= 8
 
-
-# --- the whole tree, on Windows ----------------------------------------------------------------
 
 type LeftOpen = Callable[[], list[object]]
 
 
 @pytest.fixture
 def left_open() -> LeftOpen:
-    """The tools this test started whose job is still open. A tool of an earlier test in this
-    process may still hold one, and is not this test's to answer for."""
     before = set(sp._JOBS)
     return lambda: [tool.args for tool in list(sp._JOBS) if tool not in before]
 
@@ -925,8 +740,6 @@ WINDOWS_JOBS_ONLY = pytest.mark.skipif(
     reason="a job object is the Windows answer to a launcher's child; elsewhere nothing is added",
 )
 
-#: A grandchild that proves it is alive by writing to a file every tenth of a second. Its pipes are
-#: its own, so the tool's pipes close when the tool dies and nothing waits on the grandchild.
 _HEARTBEAT = (
     "import sys, time\n"
     "while True:\n"
@@ -935,7 +748,6 @@ _HEARTBEAT = (
     "    time.sleep(0.1)\n"
 )
 
-#: A launcher: starts the heartbeat as a child, then either hangs or leaves immediately.
 _LAUNCHER = (
     "import subprocess, sys, time\n"
     "subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2]],"
@@ -947,7 +759,6 @@ _LAUNCHER = (
 
 
 async def _still_beating(heart: Path) -> bool:
-    """Whether the grandchild is still writing, read twice with a gap longer than its beat."""
     await asyncio.sleep(0.5)
     before = heart.stat().st_size
     await asyncio.sleep(0.6)
@@ -958,9 +769,6 @@ async def _still_beating(heart: Path) -> bool:
 async def test_a_killed_launcher_takes_its_child_with_it(
     tmp_path: Path, left_open: LeftOpen
 ) -> None:
-    """`process.kill()` on gallery-dl's one-file launcher would leave the real program (its
-    child) downloading with nobody holding it. The kill ends the tool's job, which is the tool
-    and everything it started."""
     heart = tmp_path / "heart"
     with pytest.raises(sp.SubprocessError, match="too long"):
         await sp.run([REAL_PYTHON, "-c", _LAUNCHER, _HEARTBEAT, str(heart), "hang"], time_limit=2.0)
@@ -973,8 +781,6 @@ async def test_a_killed_launcher_takes_its_child_with_it(
 async def test_a_child_left_behind_by_a_tool_that_exited_is_ended_with_it(
     tmp_path: Path, left_open: LeftOpen
 ) -> None:
-    """The same orphan by the other road: the tool leaves normally and its child is still going.
-    Closing the job after the run ends it, because the job is made to kill on close."""
     heart = tmp_path / "heart"
     result = await sp.run(
         [REAL_PYTHON, "-c", _LAUNCHER, _HEARTBEAT, str(heart), "leave"], time_limit=20
@@ -985,14 +791,6 @@ async def test_a_child_left_behind_by_a_tool_that_exited_is_ended_with_it(
     assert not left_open()
 
 
-# --- the memory a background tool may take -------------------------------------------------------
-#
-# Two tools reading moments of 4K files can hold tens of gigabytes between them and starve the
-# database of memory. A background tool is held to a share of the machine, and one that asks for
-# more is ended and fails: it is not left refused and retrying, which is what a decoder does.
-
-#: Asks for far more than the limit below and, refused, asks again for ever, the way a decoder
-#: that is denied a picture reports the error and carries on. Only being ended stops it.
 _GREEDY = (
     "import time\n"
     "while True:\n"
@@ -1009,7 +807,6 @@ def test_a_background_tool_is_held_to_a_share_of_the_machine(
     monkeypatch.setattr(tool_priority, "_machine_memory", 64 << 30)
     assert sp.memory_limit_for(sp.Priority.BACKGROUND) == 16 << 30
     assert sp.memory_limit_for(sp.Priority.NORMAL) is None, "somebody is waiting on this one"
-    # Half the machine shared by the tools running together, never more than half a tool's limit.
     assert sp.planned_memory(12) == (64 << 30) // 2 // 12
     assert sp.planned_memory(1) == (16 << 30) // 2
     monkeypatch.setattr(tool_priority, "_machine_memory", None)
@@ -1029,7 +826,6 @@ async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
 ) -> None:
     monkeypatch.setattr(tool_priority, "_machine_memory", 800 * 2**20)
     argv = [REAL_PYTHON, "-c", _GREEDY]
-    # Its own limit is far past the wait, so a tool left sitting at its share fails the wait.
     with pytest.raises(sp.SubprocessError, match="more memory than a background tool may use"):
         async with asyncio.timeout(EVENTUALLY_SECONDS):
             if launcher == "run":
@@ -1060,13 +856,6 @@ async def test_a_tool_somebody_is_waiting_for_is_not_held_to_the_share(
     assert done.returncode == 0
 
 
-# --- a child that runs for as long as Sift does ------------------------------------------------
-#
-# A long-lived child (the tunnel client) started outside any job would survive a hard stop of
-# Sift with its ports and its VPN session, and the next boot would have to guess whose it was. It
-# is held in a kill-on-close job whose only handle is Sift's own, so Windows ends it with Sift.
-
-#: A stand-in for Sift: starts the heartbeat as a long-lived child, says so, and waits to be killed.
 _HOLDER = (
     "import asyncio, sys\n"
     "sys.path.insert(0, sys.argv[1])\n"
@@ -1083,9 +872,6 @@ _HOLDER = (
 async def test_a_long_lived_child_ends_when_the_process_holding_it_is_killed(
     tmp_path: Path,
 ) -> None:
-    """THE PROPERTY, end to end: the process that started the child is killed outright (no
-    shutdown code runs, which is a crash, a forced end, or a restart that would not wait), and the
-    child goes with it. Otherwise the tunnel client would stay up after every such stop."""
     heart = tmp_path / "heart"
     source = str(Path(sp.__file__).resolve().parents[2])
     holder = await asyncio.create_subprocess_exec(
@@ -1111,8 +897,6 @@ async def test_a_long_lived_child_ends_when_the_process_holding_it_is_killed(
 async def test_a_long_lived_child_runs_until_it_is_stopped_and_is_reaped(
     tmp_path: Path, left_open: LeftOpen
 ) -> None:
-    """Started, still running when asked, stopped, reaped, and on Windows its job let go once it
-    has, so nothing is held for a child that has gone."""
     heart = tmp_path / "heart"
     child = await sp.start_long_lived([REAL_PYTHON, "-c", _HEARTBEAT, str(heart)])
     running_when_asked = child.returncode is None
@@ -1126,8 +910,6 @@ async def test_a_long_lived_child_runs_until_it_is_stopped_and_is_reaped(
 
 
 async def test_waiting_for_a_long_lived_child_is_bounded() -> None:
-    """A wait with a limit ends at the limit and leaves the child running rather than a thread
-    blocked behind it."""
     child = await sp.start_long_lived([REAL_PYTHON, "-c", "import time; time.sleep(60)"])
     try:
         with pytest.raises(TimeoutError):
@@ -1147,8 +929,6 @@ async def test_where_there_is_no_job_a_long_lived_child_still_runs(
     monkeypatch: pytest.MonkeyPatch,
     left_open: LeftOpen,
 ) -> None:
-    """There is no job to put it in anywhere but Windows, and a machine that will not make one is the same
-    case: the child runs, uncontained, rather than the launch failing over a safety net."""
     monkeypatch.setattr(sp, "_job_api", lambda: None)
     child = await sp.start_long_lived([REAL_PYTHON, "-c", "import time; time.sleep(60)"])
     try:
@@ -1160,7 +940,6 @@ async def test_where_there_is_no_job_a_long_lived_child_still_runs(
 
 
 async def test_extra_variables_are_added_to_the_environment_never_instead_of_it() -> None:
-    """A tool given one variable must still have everything else: a PATH, a system root."""
     shown = await sp.run(
         [
             sys.executable,
@@ -1174,13 +953,9 @@ async def test_extra_variables_are_added_to_the_environment_never_instead_of_it(
     assert shown.stdout == b"here|True"
 
 
-# --- the machine's memory, and the job calls where Windows will not make one ---------------------
-
-
 def test_the_machine_s_memory_is_what_the_hardware_report_said_and_nothing_where_it_could_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A report of none, or of zero, is "could not say", never a limit of nothing."""
     monkeypatch.setattr(tool_priority, "_machine_memory", None)
 
     sp.set_machine_memory(64 << 30)
@@ -1213,8 +988,6 @@ def test_there_are_no_job_calls_off_windows_or_where_kernel32_will_not_load(
 
 
 class _Api:
-    """The job calls, answered by a script rather than by Windows."""
-
     def __init__(self, *, job: int = 7, port: int = 5, sets: bool = True) -> None:
         self.job = job
         self.port = port
@@ -1257,15 +1030,11 @@ class _Api:
 
 
 class _Tool:
-    """Something a job can be made of: a handle, and a weak reference to it."""
-
     _handle = 11
 
 
 @pytest.mark.skipif(not ON_WINDOWS, reason="the job calls are Windows' own")
 def test_a_memory_watch_that_cannot_be_set_up_says_so_rather_than_watching_nothing() -> None:
-    """No port, or a job that will not report to it: None, so the caller runs the tool without a
-    limit nothing is listening for."""
     assert subprocess_jobs._MemoryWatch(_Api(port=0)).watch(7, _Tool()) is None  # type: ignore[arg-type]
 
     refusing = subprocess_jobs._MemoryWatch(_Api(sets=False))
@@ -1275,9 +1044,6 @@ def test_a_memory_watch_that_cannot_be_set_up_says_so_rather_than_watching_nothi
 
 @pytest.mark.skipif(not ON_WINDOWS, reason="the job calls are Windows' own")
 def test_only_a_breach_by_a_job_still_held_ends_it_and_a_gone_port_ends_the_listening() -> None:
-    """A wait that took nothing off is waited again; another kind of message, and one about a job
-    already forgotten, end nothing; a breach ends its job and marks a tool that is still there; a
-    port that is gone stops the thread rather than spinning on it."""
     api = _Api()
     watch = subprocess_jobs._MemoryWatch(api)
     watch._port = 5
@@ -1307,8 +1073,6 @@ def test_only_a_breach_by_a_job_still_held_ends_it_and_a_gone_port_ends_the_list
 def test_a_tool_whose_job_cannot_be_made_or_set_still_runs_and_holds_no_handle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Tolerant by design: a job that will not be made, or will not take its limits, leaves the
-    tool running uncontained, and a limit nothing could listen for is not set at all."""
     tool = _Tool()
     monkeypatch.setattr(sp, "_job_api", lambda: _Api(job=0))
     sp._contain(tool, memory_limit=1 << 20)  # type: ignore[arg-type]
@@ -1326,8 +1090,6 @@ def test_a_tool_whose_job_cannot_be_made_or_set_still_runs_and_holds_no_handle(
 
 
 class _RateApi(_Api):
-    """The job calls, recording each processor rate set and on which job."""
-
     def __init__(self) -> None:
         super().__init__()
         self.rates: list[tuple[int, int, int]] = []
@@ -1345,17 +1107,12 @@ class _RateApi(_Api):
 
 
 class _Held:
-    """A tool to contain: a handle, and a weak reference to it."""
-
     _handle = 12
 
 
 def test_a_background_tool_is_held_to_the_rate_in_force_and_let_go_with_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Outside the group, the step back's rate reaches every background tool: one already running when it
-    moves, one started while it holds, never a tool somebody is waiting on; and it is lifted from
-    the running ones when the whole device is back."""
     api = _RateApi()
     monkeypatch.setattr(sp, "_job_api", lambda: api)
     monkeypatch.setattr(GROUP, "take", lambda _handle: False)
@@ -1392,8 +1149,6 @@ _SPIN_HALF_A_SECOND = (
 
 @WINDOWS_JOBS_ONLY
 async def test_every_tools_processor_time_is_counted_while_it_runs_and_after_it_ends() -> None:
-    """What the device's load takes out as Sift's own: a running tool's job, by its ids, and an
-    ended one's total kept once its job has closed."""
     before, _ = sp.tools_time()
     child = await sp.start_long_lived([REAL_PYTHON, "-c", _SPIN_HALF_A_SECOND])
     _, running = sp.tools_time()
@@ -1419,8 +1174,6 @@ def test_a_job_that_will_not_say_its_time_counts_none(monkeypatch: pytest.Monkey
 def test_a_rate_is_kept_where_there_are_no_jobs_to_hold_a_tool_to(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without the job calls nothing can be held, but the rate in force is still what the step
-    back asked for, so the next tool started where jobs work is held to it."""
     monkeypatch.setattr(sp, "_job_api", lambda: None)
     monkeypatch.setattr(sp, "_background_rate", None)
 
@@ -1443,8 +1196,6 @@ print(sum(float(child.communicate()[0]) for child in children))
 async def test_a_tool_that_spins_four_processors_is_held_to_one_while_the_step_back_holds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real operating system: a background tool whose four children each spin for a second and
-    a half spends about one processor's worth while held to one processor, not four."""
     from sift.kernel.budget import processor_rate
 
     monkeypatch.setattr(sp, "_background_rate", None)
@@ -1464,7 +1215,6 @@ async def test_a_tool_that_spins_four_processors_is_held_to_one_while_the_step_b
 async def test_a_streamed_tool_the_loop_will_not_name_still_runs_uncontained(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No `Popen` behind it means no job to make; the tool runs and is read as before."""
     monkeypatch.setattr(sp, "_popen_of", lambda process: None)
 
     pieces = [
@@ -1480,8 +1230,6 @@ async def test_a_streamed_tool_the_loop_will_not_name_still_runs_uncontained(
 async def test_a_long_lived_launch_cancelled_while_it_starts_ends_what_it_made(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Nothing will ever hold a child whose launch was cancelled, so it is let finish starting and
-    then ended rather than left running."""
     import threading
 
     made: list[object] = []
@@ -1602,12 +1350,7 @@ def test_only_a_tool_started_paused_is_let_go(monkeypatch: pytest.MonkeyPatch) -
     assert let_go == ["paused"]
 
 
-# --- what a failed capture says, and what each tool cost the job it ran for ------------------------
-
-
 async def test_a_captured_tool_that_failed_keeps_the_end_of_what_it_said() -> None:
-    """A decoder's own words are what tell broken bytes from a passing fault, so the failure keeps
-    them; the exit code alone says neither."""
     script = (
         "import sys; sys.stderr.write('x' * 3000 + '\\ninvalid data found when processing input\\n');"
         " raise SystemExit(69)"
@@ -1632,7 +1375,6 @@ def test_the_tail_of_nothing_is_nothing() -> None:
 async def test_a_refusal_a_mender_rewrites_is_run_once_more(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The rewrite runs once; a refusal no mender takes up is the caller's as before."""
     monkeypatch.setattr(sp, "_MENDERS", [])
     refuses = [sys.executable, "-c", "import sys; sys.stderr.write('mend me'); raise SystemExit(3)"]
     works = [sys.executable, "-c", "print('mended')"]
@@ -1656,8 +1398,6 @@ async def test_a_refusal_a_mender_rewrites_is_run_once_more(
 
 
 def test_a_long_refusal_keeps_its_first_line_where_the_cause_is() -> None:
-    """A tool of many outputs says its cause once, then a line for each output it could not
-    write: the cause is kept in front of the end."""
     said = b"[graph 0 input] Invalid color space\n" + b"Nothing was written\n" * 400
     kept = sp.said_tail(said)
     assert kept.startswith("[graph 0 input] Invalid color space\n")
@@ -1682,7 +1422,6 @@ async def test_each_tool_is_filed_to_the_job_it_ran_for_with_what_it_read(
         else:
             async for _ in sp.stream(argv, frame_bytes=1, time_limit=10):
                 pass
-    # Outside a job, nobody is told.
     await sp.run(argv, time_limit=10)
 
     said = cost.summary()
@@ -1698,8 +1437,6 @@ async def test_each_tool_is_filed_to_the_job_it_ran_for_with_what_it_read(
 async def test_a_tool_put_in_its_job_late_still_has_every_byte_counted(
     launcher: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A busy machine can reach the job well after the tool started; the tool waits for it, so
-    the reads it makes first are still the job's."""
     from sift.kernel.log import JobCost, costing
 
     payload = tmp_path / "payload.bin"

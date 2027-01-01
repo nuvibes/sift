@@ -1,22 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a file is, and where it sits.
-
-Identity is the content, not the path: one asset per unique BLAKE3 digest, and a location row for
-each place those bytes physically live. Import the same file twice and it is one asset with two
-locations; rename it, and it is the same asset with its tags still attached.
-
-A feature uses two things:
-
-    checked = verify_ingress(path, origin=Origin.SCAN, settings=settings)
-    result = await store.ingest(checked, root_id=root.id, rel_path="clips/holiday.mp4")
-
-`ingest` takes what the ingress gate returned, never a path, so nothing can be hashed or indexed
-without having been checked first.
-
-These tables carry no permissions. Reading them directly returns rows regardless of who is
-asking, which is why nothing outside the kernel does: the access layer is the sanctioned read
-path, and it is the only one that knows who is asking.
-"""
 
 from __future__ import annotations
 

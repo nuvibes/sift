@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The box's own page for one of its entries, for the boxes whose pages Sift knows.
-
-What a record's stash-box section presses through to. The things worth defending are the ones the
-screen cannot see: a creator on a box whose studios are the creators lives under `/studios/`
-there; a box Sift does not know the pages of gets no page rather than a guess; and the page is on
-the same site as the one History opens for that box's scenes, because both read one table.
-"""
 
 from __future__ import annotations
 
@@ -47,7 +40,6 @@ def test_each_kind_is_on_the_boxs_own_shelf_for_it(subject: Subject, shelf: str)
 
 
 def test_a_creator_on_a_box_whose_studios_are_the_creators_is_a_studio_there() -> None:
-    """The fact the screen never holds: linked as a person here, filed as a studio there."""
     box = _box("https://pmvstash.org/graphql", SITES_ARE_PEOPLE)
 
     assert entry_page(box, Subject.PERSON, AN_ID) == f"https://pmvstash.org/studios/{AN_ID}"
@@ -55,7 +47,6 @@ def test_a_creator_on_a_box_whose_studios_are_the_creators_is_a_studio_there() -
 
 
 def test_the_page_is_on_the_site_history_opens_for_the_same_boxs_scenes() -> None:
-    """One table says where a box's site is, so an entry and a scene can never be on two sites."""
     for endpoint in ("https://stashdb.org/graphql", "https://www.fansdb.cc/graphql"):
         entry = urlsplit(entry_page(_box(endpoint), Subject.TAG, AN_ID) or "")
         scene = urlsplit(scene_page(endpoint, AN_ID) or "")
@@ -64,10 +55,6 @@ def test_the_page_is_on_the_site_history_opens_for_the_same_boxs_scenes() -> Non
 
 
 def test_nothing_typed_into_the_boxs_address_reaches_the_page() -> None:
-    """Every signed-in viewer reads this answer; the address a box was added with is an admin's
-    setting, and anything written into it beside the host stays there."""
-    # A userinfo, a port, a path, a query and a fragment beside the host: every one stays
-    # behind. (A name-and-password form reads as an address to the secrets scanner.)
     box = _box("https://noreply@stashdb.org:8443/graphql?x=1#y")
 
     assert entry_page(box, Subject.SITE, "s1") == "https://stashdb.org/studios/s1"
@@ -89,8 +76,6 @@ def test_an_id_is_one_segment_of_the_page_whatever_it_holds() -> None:
     ],
 )
 def test_a_box_whose_pages_sift_does_not_know_gets_none(endpoint: str) -> None:
-    """A self-hosted box may serve its pages anywhere, and a link to a missing page is worse than
-    an id drawn as text: History's rule for a scene, kept for an entry."""
     assert entry_page(_box(endpoint), Subject.PERSON, AN_ID) is None
 
 

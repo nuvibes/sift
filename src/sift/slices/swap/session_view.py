@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the swap screens read of a running session from memory: its extras, and how many of each
-direction's files are added."""
 
 from __future__ import annotations
 
@@ -29,8 +27,6 @@ from sift.slices.swap.weight import names_shown
 
 
 def extras_of(live: _Live) -> LiveExtras:
-    """The manifest and the live facts the swap screens draw: what this side receives, or on a
-    side that only sends, what it offered."""
     receiving, sending = live.receiving_half(), live.sending_half()
     rows: list[ManifestGroup] | None = None
     now: CrossingNow | None = None
@@ -77,8 +73,6 @@ def extras_of(live: _Live) -> LiveExtras:
 
 
 def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles:
-    """The files that came and were not let in, in the order they were refused, which is the order
-    the session keeps them in: a page read while more are refused moves nothing before it."""
     receiving = None if live is None else live.receiving_half()
     if receiving is None or receiving.offer is None:
         return RefusedFiles()
@@ -91,8 +85,6 @@ def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles
 async def added_page(
     live: _Live | None, access: Repository, viewer: Viewer, *, offset: int, limit: int
 ) -> AddedFiles:
-    """The files counted as added here, by the name each has now. One let go because Hidden holds
-    it comes last, and is named only while this viewer's Hidden is unlocked."""
     receiving = None if live is None else live.receiving_half()
     if receiving is None or receiving.offer is None:
         return AddedFiles()
@@ -114,7 +106,6 @@ async def added_page(
 
 
 def shared_page(live: _Live | None, *, offset: int, limit: int) -> SharedFiles:
-    """The offered files under more than one offered person, as the offer screen counts them."""
     receiving = None if live is None else live.receiving_half()
     if receiving is None or receiving.offer is None or receiving.screen is None:
         return SharedFiles()
@@ -123,8 +114,6 @@ def shared_page(live: _Live | None, *, offset: int, limit: int) -> SharedFiles:
 
 
 def added_of(flow: object) -> tuple[int | None, bool]:
-    """A direction's files added on the side receiving them, and whether all of them are: the
-    other side's word where this side sends, this side's own count where it receives."""
     if isinstance(flow, _Sending):
         return flow.peer_added, flow.all_added
     if isinstance(flow, _Receiving):

@@ -1,8 +1,6 @@
 <script lang="ts">
-	/* DRESSED BY: .item, .ui-menu (the shared ContextMenu and ContextMenuItem style the rows and the
-	   surface this file hands them, with `:global` from their own files). */
+	/* DRESSED BY: .item, .ui-menu (the shared ContextMenu and ContextMenuItem style the rows and the */
 
-	/* The users who may sign in, and where they come from. */
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
@@ -44,14 +42,11 @@
 	import { inviteLink, PUBLIC_ADDRESS_KEY, type InviteLink } from './invite-link';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
-	/* `invite_ends_at` as the server sends it, until the generated types carry it. */
 	type User = components['schemas']['UserResponse'] & { invite_ends_at?: number | null };
 
-	/* Who is being signed out everywhere, and whether the question is on screen. */
 	let signingOut = $state<User | null>(null);
 	let signOutOpen = $state(false);
 
-	/* An invite link, shown once, for the guest it was made for. */
 	let invited = $state<{ user: User; link: InviteLink } | null>(null);
 
 	async function signOutEverywhere(user: User) {
@@ -98,7 +93,6 @@
 		);
 	}
 
-	/* A link made and not yet used, and when it stops working. */
 	function inviteWords(user: User): string {
 		const ends = user.invite_ends_at;
 		if (ends === null || ends === undefined) return '';
@@ -134,37 +128,27 @@
 
 	let newUsername = $state('');
 	let newPassword = $state('');
-	/* Typed twice, and that is not ceremony. An admin types this password blind and then says it
-	 * out loud to somebody else. */
 	let newPasswordAgain = $state('');
 	let creating = $state(false);
 	let nameError = $state<string | undefined>(undefined);
 	let passwordError = $state<string | undefined>(undefined);
 
-	/** Which user a row-level request is in flight for, so two clicks cannot race. */
 	let busy = $state<string | null>(null);
 
-	/** The open reset form: whose password it sets, what is typed and what was refused. A new one
-	 *  per opening, so nothing typed for one guest is there for the next. */
 	let reset = $state<{ user: User; password: string; again: string; error?: string } | null>(null);
 
-	/* Who is being removed, and whether the question is on screen: two things rather than one. */
 	let removing = $state<User | null>(null);
 	let removeOpen = $state(false);
 
-	/* The one-click guest, and the password it was given. */
 	let generated = $state<{ user: User; password: string } | null>(null);
 	let generating = $state(false);
 
-	/** Which user is being renamed, and to what. */
 	let renaming = $state<User | null>(null);
 	let newName = $state('');
 	let renameError = $state<string | undefined>(undefined);
 
-	/* The sheet a guest's groups are chosen in. */
 	let groupSheet = $state<ReturnType<typeof AddToGroup> | null>(null);
 
-	/* Whose grants the sub-page is open on. */
 	let grantsOf = $state<User | null>(null);
 
 	function showGrants(user: User) {
@@ -188,8 +172,6 @@
 
 	async function copyPassword() {
 		if (!generated) return;
-		// Through the app's own helper rather than the browser clipboard API, which is absent on a
-		// plain-http origin, which is what Sift is on a home network.
 		const copied = await copyText(generated.password);
 		toasts.show(
 			copied ? 'Password copied' : "Sift couldn't copy the password. Write it down instead.",
@@ -211,12 +193,9 @@
 			});
 			renaming = null;
 			await load();
-			// Their own name is on screen in the session menu, so a rename of yourself has to be
-			// re-read rather than left showing the old one until the next reload.
 			if (user.id === session.viewer?.id) await session.load();
 			toasts.show('Guest renamed', { tone: 'success' });
 		} catch (error) {
-			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && error.status === 409)
 				renameError = error.detail ?? "That username can't be used.";
 			else renameError = faultOr(error, "Sift couldn't save the username.");
@@ -227,7 +206,6 @@
 
 	const guests = $derived(users.filter((user) => user.role === 'guest'));
 
-	/* Everything that can be done to a guest's user, declared once. */
 	function userVerbs(user: User): Verb[] {
 		return [
 			{
@@ -298,8 +276,6 @@
 	onMount(() => {
 		void load();
 	});
-	/* A user made, turned off, removed or given a new role in another window or by another admin
-	   is said on the settings bell (the auth service's `_say`); the list follows it. */
 	whenChanged(settingChanges, () => void load());
 
 	async function load() {
@@ -331,8 +307,6 @@
 			await load();
 			toasts.show('Guest created', { tone: 'success' });
 		} catch (error) {
-			// The conflict is the one refusal worth saying plainly.
-			/* The server's own words, not a sentence written here. */
 			if (error instanceof ApiError && error.status === 409)
 				nameError = error.detail ?? "That username can't be used.";
 			else if (error instanceof ApiError && error.status === 422)
@@ -499,15 +473,10 @@
 		</SettingGroup>
 
 		<SettingGroup id="users.guests" heading={GUESTS.name}>
-			<!-- The anchor of "Show what they can see", which every guest's row offers. -->
 			<div id="users.grants">
 				{#if guests.length === 0}
 					<p class="note">No guests yet.</p>
 				{:else}
-					<!-- The shared row, not a hand-written one: `DataRow` opens the same declared
-				     list of verbs from the three-dot menu and from a right-click, so the two
-				     cannot come to mean different things, and it holds the list still while a
-				     pointer is inside it. -->
 					<DataRows items={guests} key={(user: User) => user.id} label="Guests" edges>
 						{#snippet row(user: User)}
 							<DataRow verbs={userVerbs(user)} ids={[user.id]} menuLabel="More for {user.username}">
@@ -638,8 +607,6 @@
 			{/key}
 		{/if}
 
-		<!-- The rules every guest is held to, under the guests they apply to and below the one
-		     guest's open form, so Rename and Reset password open beside the row they came from. -->
 		<GuestRules />
 
 		<SettingGroup heading="Your account">
@@ -680,8 +647,6 @@
 />
 
 <style>
-	/* The invented credentials, set apart from the form above them: this is something to read
-	   and copy rather than something to fill in, and it is on screen once. */
 	.generated {
 		display: flex;
 		flex-direction: column;
@@ -693,8 +658,6 @@
 		margin-top: var(--space-3);
 	}
 
-	/* The new guest's username: a value to read out, not a heading over the card: the group's
-	   heading above already says what this is. */
 	.username {
 		margin: 0;
 		font: var(--text-body);
@@ -702,7 +665,6 @@
 		color: var(--sift-ink);
 	}
 
-	/* Selectable in one gesture, with tabular figures. */
 	.password {
 		margin: 0;
 		font: var(--text-body);
@@ -713,8 +675,6 @@
 		word-break: break-all;
 	}
 
-	/* Ordinary block flow rather than a gapped column: the space each group leaves under itself
-	   then collapses with the room above the next group's heading, as it does on every pane. */
 	.lede,
 	.note {
 		margin: var(--space-2) 0 0;
@@ -731,9 +691,6 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* The row's one control, dressed. */
-	/* A blocked user is dimmed rather than hidden. Somebody who blocked a guest last month and
-	   is wondering why they cannot get in needs to find the row, not lose it. */
 	.who.off .name {
 		color: var(--sift-ink-3);
 	}

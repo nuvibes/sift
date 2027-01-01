@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * The words of every act a player offers, and the key each answers on each keyboard (`ACT_KEYS`),
- * declared once. `acts-gate.test.ts` refuses a player's own copy, and the retired names anywhere.
- */
 
 import type { ShortcutId } from '$lib/shell/shortcuts';
 
@@ -37,13 +33,8 @@ export const ACTS = {
 
 export type Act = keyof typeof ACTS;
 
-/**
- * `mini` answers the player's keys less the step pair and Shuffle; `picture`'s bare arrows step
- * files.
- */
 export type Keyboard = 'player' | 'mini' | 'picture' | 'theater';
 
-/** No key where an act or a keyboard is absent. */
 export const ACT_KEYS: Readonly<
 	Partial<Record<Act, Readonly<Partial<Record<Keyboard, ShortcutId>>>>>
 > = {
@@ -86,7 +77,6 @@ export function keyOf(act: Act, keyboard: Keyboard): ShortcutId | undefined {
 	return ACT_KEYS[act]?.[keyboard];
 }
 
-/** One glyph, one act, so the gate can tell a button that IS the act. */
 export const ACT_GLYPHS: Readonly<Record<string, readonly Act[]>> = {
 	play_arrow: ['play', 'pause'],
 	pause: ['play', 'pause'],
@@ -111,7 +101,6 @@ export const ACT_GLYPHS: Readonly<Record<string, readonly Act[]>> = {
 	bookmark_add: ['saveLoop']
 };
 
-/** Retired names, refused anywhere in the client. */
 export const RETIRED: Readonly<Record<string, Act>> = {
 	'Fill the screen': 'fullScreen',
 	'Go fullscreen': 'fullScreen',

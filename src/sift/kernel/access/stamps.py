@@ -1,14 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Raising the picture-address counter for everyone one logical object decides for; here because it
-reads `acl_grants`."""
 
 from __future__ import annotations
 
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection
 
-#: Every user whose view depends on one logical object: those a grant names and those who hid it.
-#: One literal statement per kind, since a table name cannot be bound.
 _BUMP_FOR_TAG = """
 UPDATE users SET cache_stamp = cache_stamp + 1
  WHERE id IN (SELECT subject_user_id FROM acl_grants
@@ -61,8 +57,6 @@ UPDATE users SET cache_stamp = cache_stamp + 1
 RETURNING id
 """
 
-#: Every logical object kind. Must match `ObjectType.LOGICAL_TYPES`, held by `test_cache_stamp`
-#: since importing it here would be a cycle.
 _BUMP_FOR_OBJECT = {
     "tag": _BUMP_FOR_TAG,
     "person": _BUMP_FOR_PERSON,
@@ -76,9 +70,6 @@ _BUMP_FOR_OBJECT = {
 async def bump_stamps_for_object(
     connection: Connection, object_type: str, object_id: str
 ) -> Audience:
-    """Make the addresses unreachable for everyone one logical object decides for, and return
-    who."""
-    # A plain string: the kind arrives as the access layer's enumeration.
     kind = str(object_type)
     statement = _BUMP_FOR_OBJECT.get(kind)
     if statement is None:
@@ -87,13 +78,11 @@ async def bump_stamps_for_object(
     return Audience.of(rows)
 
 
-#: The users one tag, person or Collection is restricted for.
 _RESTRICTED_FOR = """
 SELECT DISTINCT subject_user_id AS id FROM acl_grants
  WHERE object_type = :kind AND object_id = :object AND effect = 'restrict'
 """
 
-#: The same of a Site: a restriction of one above it reaches its files too.
 _RESTRICTED_FOR_SITE = """
 WITH RECURSIVE above(id) AS (
   SELECT :object
@@ -105,7 +94,6 @@ SELECT DISTINCT g.subject_user_id AS id FROM above
 
 
 async def restricted_for(connection: Connection, object_type: str, object_id: str) -> Audience:
-    """The users one logical object is restricted for: files put on it are files taken from them."""
     kind = str(object_type)
     statement = _RESTRICTED_FOR_SITE if kind == "site" else _RESTRICTED_FOR
     return Audience.of(

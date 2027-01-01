@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real application and two users, which is the whole of what these tests need.
-
-No library is seeded. Nothing in this slice reads an asset, resolves a permission or streams a byte:
-a cell's source is a query, and running it is the search route's job under the resolver that
-already decides who may see what. What is under test here is a saved wall: whose it is, whether it
-adds up, and whether one user can reach another's.
-
-Two users, because half of what this slice promises is only visible with a second one in the
-database. A route scoped by `user_id` looks identical to an unscoped one until somebody else has a
-row for it to return by mistake.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +20,6 @@ PASSWORD = "A-Theater-Test-Passw0rd!"
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    """The application, with the worker pool held idle: nothing here queues any work."""
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
 
@@ -54,7 +42,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str = "admin", *, who: str = "one") -> str:
-    """Become somebody, replacing whoever the client was. Returns their user id."""
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=f"theater-{role}-{who}", password=PASSWORD
     )
@@ -74,7 +61,6 @@ def cell(
     sort: str | None = None,
     aspect: str = "dynamic",
 ) -> dict[str, object]:
-    """One cell, as the client sends it. Named arguments so a test says only what it is about."""
     return {
         "source": source,
         "media_kind": media_kind,
@@ -93,12 +79,6 @@ def wall(
     cells: list[dict[str, object]] | None = None,
     shape: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    """A whole arrangement, defaulting to the smallest one that adds up.
-
-    No shape by default, which is deliberately the older spelling: a wall saved before walls could
-    be built carries a preset name and nothing else, and most of these tests are about the parts
-    that did not change.
-    """
     body: dict[str, object] = {
         "name": name,
         "layout": layout,
@@ -110,7 +90,6 @@ def wall(
 
 
 def row(*widths: int) -> dict[str, object]:
-    """A shape of one row, with a cell of each width across it."""
     slots = []
     col = 0
     for width in widths:

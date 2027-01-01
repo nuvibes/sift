@@ -1,5 +1,3 @@
-/* What a test gets when it imports 'svelte' (see `vite.config.ts`): the library itself, and a list of
- * what is mounted. The list is the process's, since a test may load its modules afresh. */
 import { mount as put, unmount as take } from 'svelte';
 
 export * from 'svelte';
@@ -19,7 +17,6 @@ export const unmount: typeof take = (made, options) => {
 	return take(made, options);
 };
 
-/** Take off everything still mounted. */
 export function clearThePage(): void {
 	for (const takeOff of onThePage.values()) takeOff();
 	onThePage.clear();

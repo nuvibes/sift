@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file with no index entry is indexed again by the index's own upkeep, whatever a scan decided
-about it: a resumed walk that judged a file unchanged need not tell the search anything."""
 
 from __future__ import annotations
 
@@ -61,8 +59,6 @@ async def test_files_left_out_of_the_index_are_indexed_again_without_a_scan(
 async def test_a_catch_up_that_left_files_behind_asks_for_the_rest(
     database: Database, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A pass indexes a bounded page, so a gap larger than the page is closed by the passes it
-    asks for itself, and the last one asks for nothing."""
     from sift.kernel.access import search_index
     from sift.slices.search import jobs
 
@@ -96,7 +92,6 @@ async def test_a_catch_up_that_left_files_behind_asks_for_the_rest(
 async def test_a_catch_up_that_could_index_nothing_does_not_ask_for_another(
     database: Database, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Files no pass can index would otherwise queue one pass after another without end."""
     from sift.slices.search import jobs
 
     async def none_at_all(_database: Database) -> int:

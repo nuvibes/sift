@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What one site does differently: its tool, what its files are called, where they land.
-
-A destination is a folder that already exists; Sift never builds a tree of its own."""
 
 from __future__ import annotations
 
@@ -19,7 +16,6 @@ from sift.kernel.wiring import Part
 from sift.slices.download.naming import DEFAULT_TEMPLATE
 from sift.slices.download.sources.sites.catalog import by_key
 
-#: No site key can be this: keys are plain lowercase names.
 DEFAULT_SCOPE = "*default*"
 
 _READ_ALL = "SELECT scope, naming, dest_folder_id, downloader FROM site_options"
@@ -36,23 +32,16 @@ _CLEAR = "DELETE FROM site_options WHERE scope = ?"
 
 @dataclass(frozen=True, slots=True)
 class SiteOptions:
-    """What a site was given, or what everything follows. Absent fields mean "no opinion here"."""
-
-    #: None follows the default; empty keeps the fetcher's name, a different answer.
     naming: str | None = None
     dest_folder_id: str | None = None
-    #: A tool chosen here also turns off Sift's own reader for the site.
     downloader: str | None = None
 
 
 class SiteOptionStore:
-    """Reading and writing what each site does differently. One per database, held on the app."""
-
     def __init__(self, database: Database) -> None:
         self._db = database
 
     async def all(self) -> dict[str, SiteOptions]:
-        """Everything set, by scope, for the settings screen. One read rather than one per site."""
         rows = await self._db.fetch_all(_READ_ALL)
         return {
             str(row["scope"]): SiteOptions(
@@ -64,7 +53,6 @@ class SiteOptionStore:
         }
 
     async def resolve(self, site_key: str | None) -> SiteOptions:
-        """What applies to one site, each field falling back on its own; the name per `_naming`."""
         fallback = await self._one(DEFAULT_SCOPE)
         if site_key is None:
             return fallback
@@ -91,7 +79,6 @@ class SiteOptionStore:
         actor: Actor | None = None,
         folders: Mapping[str, str] | None = None,
     ) -> None:
-        """Give a site (or everything) its own answers, one History line per answer that moved."""
         now = SiteOptions(naming=naming, dest_folder_id=dest_folder_id, downloader=downloader)
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             was = await self._held_on(connection, scope)
@@ -104,7 +91,6 @@ class SiteOptionStore:
     async def clear(
         self, scope: str, *, actor: Actor | None = None, folders: Mapping[str, str] | None = None
     ) -> None:
-        """Put a site back to following the default. Idempotent. Said in History as `set` is."""
         async with telling(self._db, EVERY_ADMIN, About.SETTINGS) as connection:
             was = await self._held_on(connection, scope)
             await connection.execute(_CLEAR, (scope,))
@@ -112,7 +98,6 @@ class SiteOptionStore:
                 await _say_changes(connection, actor, scope, was, SiteOptions(), folders or {})
 
     async def held(self, scope: str) -> SiteOptions:
-        """What this scope's own row says, with nothing filled in from anywhere else."""
         async with self._db.read() as connection:
             return await self._held_on(connection, scope)
 
@@ -150,13 +135,11 @@ DOWNLOAD_FOLDER = "Download folder"
 
 
 def _whose(scope: str) -> str:
-    """Whose setting it is, as a line says it: "Instagram's"."""
     record = by_key(scope)
     return f"{record.site if record is not None else scope}'s"
 
 
 def _value_said(field: str, value: str | None, folders: Mapping[str, str]) -> str:
-    """One answer in the words its card draws."""
     if value is None:
         return _SAID[field][1]
     if field == "dest_folder_id":
@@ -174,7 +157,6 @@ async def _say_changes(
     now: SiteOptions,
     folders: Mapping[str, str],
 ) -> None:
-    """One History line per field of a Site's settings that moved, in the settings hub's shape."""
     for field, (words, _unset) in _SAID.items():
         before, after = getattr(was, field), getattr(now, field)
         if before == after:
@@ -205,7 +187,6 @@ async def _say_changes(
 
 
 def _naming(typed: str | None, site_key: str, for_all_sites: str | None) -> str | None:
-    """Typed for the Site (empty included), else Sift's shipped name, else the all-Sites rule."""
     if typed is not None:
         return typed
     record = by_key(site_key)

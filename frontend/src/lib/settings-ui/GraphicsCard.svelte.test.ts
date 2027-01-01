@@ -4,11 +4,6 @@ import GraphicsCard from './GraphicsCard.svelte';
 import GraphicsCardRemove from './GraphicsCardRemove.svelte';
 import { GraphicsCardState } from './graphics-card-state.svelte';
 
-/* The panel has five states and the whole point of it is that they read differently. */
-
-/* `vi.hoisted`, because a `vi.mock` factory is lifted to the top of the file and an ordinary
-   const is not: without it the factory runs before these exist and every import in the module
-   graph fails with "cannot access before initialization". */
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
 const del = vi.hoisted(() => vi.fn());
@@ -104,7 +99,6 @@ describe('the graphics card panel', () => {
 	});
 
 	it('offers nothing when the machine already has a runtime that drives the card', async () => {
-		/* The answer to "what if I already have these files". */
 		get.mockResolvedValue(machine({ already_capable: true }));
 
 		const said = await draw();
@@ -134,13 +128,11 @@ describe('the graphics card panel', () => {
 	}, 15_000);
 
 	it('names the size BEFORE anybody agrees to the download', async () => {
-		/* Over a gigabyte is not a thing to start on somebody's connection and mention afterwards. */
 		get.mockResolvedValue(machine());
 
 		const said = await draw();
 
 		expect(said).toMatch(/1\.3 GB/);
-		// The card is named once, by the device table's GPU row on the same pane.
 		expect(said).not.toMatch(/NVIDIA GeForce RTX 4080/);
 	});
 
@@ -163,12 +155,8 @@ describe('the graphics card panel', () => {
 	});
 
 	it('says the download is kept with the library rather than inside the application', async () => {
-		/* Not decoration: it is the reason the feature does not switch itself off at the next
-		   update, and somebody deciding whether to spend a gigabyte is entitled to know it. */
 		get.mockResolvedValue(machine());
 
-		// `\s+` rather than a space: the sentence wraps in the markup, so the rendered text carries
-		// a newline and an indent in the middle of it.
 		expect(await draw()).toMatch(/Updating Sift keeps it/i);
 	});
 
@@ -184,7 +172,6 @@ describe('the graphics card panel', () => {
 	});
 
 	it('reports what the card said when the test fails, not only that it failed', async () => {
-		/* A red mark with no sentence leaves somebody with no next step. */
 		get.mockResolvedValue(machine({ installed: true }));
 		post.mockResolvedValue({ works: false, problem: 'the driver is too old for this runtime' });
 		await draw();
@@ -218,7 +205,6 @@ describe('the graphics card panel', () => {
 	});
 
 	it('lets installed support be tested, with no restart before it, and says Passed', async () => {
-		/* The models run in a child process started fresh, so a download takes effect immediately. */
 		get.mockResolvedValue(machine({ installed: true }));
 		post.mockResolvedValue({ works: true, problem: null });
 
@@ -252,8 +238,6 @@ describe('the graphics card panel', () => {
 	});
 
 	it('joins a download already running when the screen is opened', async () => {
-		/* A gigabyte outlives the settings sheet. Without this, closing and reopening shows the
-		   button again and the only way to find out is to reload the page. */
 		get.mockResolvedValue(machine());
 
 		await draw();
@@ -262,18 +246,14 @@ describe('the graphics card panel', () => {
 	});
 
 	it('says what happened rather than drawing an empty panel when the read fails', async () => {
-		/* Drawing "no card" on a failed read would be a confident wrong answer about the machine. */
 		get.mockRejectedValue(new Error('offline'));
 
-		// Nothing at all rather than a confident wrong answer about somebody's machine.
 		expect(await draw()).toBe('');
 	});
 });
 
 describe('deleting GPU support', () => {
 	it('is not in the block that describes the card, but in its own last group', async () => {
-		/* The way out of a pane is its last group. Drawn here it would sit mid-pane, between the
-		   card's test and the benchmark. */
 		get.mockResolvedValue(machine({ installed: true }));
 		const card = new GraphicsCardState();
 		await draw(card);

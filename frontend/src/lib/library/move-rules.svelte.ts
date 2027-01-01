@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* LIVE: followed by lib/library/MoveRules.svelte (load on the settings bell, which a rule's change and every run of its moves ring) */
-/* Where a folder's files go once Sift has finished with them: the rules, as the Folders pane
- * lists and sets them. Admin only; the server answers a guest at the door. */
 
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 
-/** One folder's rule, both folders as the computer running Sift names them. */
 type MoveRule = components['schemas']['MoveRuleView'];
 export type Timing = MoveRule['timing'];
 
@@ -56,13 +53,10 @@ export const MOVE_COPY = {
 	failed: "Sift couldn't load your rules."
 };
 
-/** Whether a folder of the rule has left the library. One added again is another folder to a rule,
- * so the rule never moves a file again. */
 export function ruleGone(rule: MoveRule): boolean {
 	return !rule.path || !rule.target_path;
 }
 
-/** The line under a rule's name: where its files go and when, or why they go nowhere. */
 export function ruleHelp(rule: MoveRule): string {
 	if (!rule.path && !rule.target_path) return MOVE_COPY.goneBoth;
 	if (!rule.path) return `${MOVE_COPY.toward(rule.target_path)}. ${MOVE_COPY.goneFrom}`;
@@ -81,7 +75,6 @@ export class MoveRules {
 	loaded = $state(false);
 	failed = $state<string | null>(null);
 	busy = $state(false);
-	/** The last save was refused because the folder to move to isn't in the library yet. */
 	targetOutside = $state(false);
 
 	async load(): Promise<void> {
@@ -95,7 +88,6 @@ export class MoveRules {
 		}
 	}
 
-	/** Give a folder its rule, or change the one it has; the sentence that refused it, or null. */
 	async put(
 		folderPath: string,
 		targetPath: string,
@@ -118,7 +110,6 @@ export class MoveRules {
 		}
 	}
 
-	/** Add the folder to move to as a library folder, the way Folders adds one, then save. */
 	async addTargetAndPut(
 		folderPath: string,
 		targetPath: string,
@@ -145,7 +136,6 @@ export class MoveRules {
 		}
 	}
 
-	/** Move finished files now: one rule's, or every rule's. */
 	async moveNow(id?: string): Promise<string | null> {
 		try {
 			await api.post<components['schemas']['MoveNowDone']>('/organize/rules/move', {

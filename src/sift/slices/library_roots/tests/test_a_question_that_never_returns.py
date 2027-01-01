@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Sift asks a library folder outside a file's read (whether a file is still there, which
-folders moved, what a new place lists) is given up as a read is, and concludes nothing."""
 
 from __future__ import annotations
 
@@ -45,8 +43,6 @@ Hang = Callable[..., None]
 
 @pytest.fixture
 def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
-    """The share is its own storage; whatever a test makes block, blocks until this is set. The
-    waits are short from the moment a test plants a hang until the share answers again."""
     share = tmp_path / "share"
     monkeypatch.setattr(
         lanes,
@@ -60,7 +56,6 @@ def released(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Releas
 
 @pytest.fixture
 def hangs(released: Released, monkeypatch: pytest.MonkeyPatch) -> Hang:
-    """Make one blocking function wait for the share before it answers."""
 
     def hang(module: Any, name: str) -> None:
         real = getattr(module, name)
@@ -274,7 +269,6 @@ async def test_a_burst_that_cannot_be_asked_about_is_kept_and_scanned_once_it_an
 async def test_where_a_folder_is_is_said_while_its_drive_does_not_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # By its name: the package's own `router` is the routes.
     router = importlib.import_module("sift.slices.library_roots.router")
     (tmp_path / "clips").mkdir()
     made = (await router._on_the_disk(tmp_path, "clips"))[1]

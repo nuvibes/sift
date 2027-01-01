@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A drive that stops answering while files go: a press is given up and says what went and what stayed,
-and a task waits for the drive and carries on with nothing lost from its count."""
 
 from __future__ import annotations
 
@@ -45,7 +43,6 @@ def drive(monkeypatch: pytest.MonkeyPatch, managed: Library) -> Iterator[SilentD
 
 @pytest.fixture
 async def two(library_store: LibraryStore, managed: Library, add_file: Any) -> tuple[str, ...]:
-    """Two files in a folder: their ids, and the folder's."""
     folder = await library_store.upsert_folder(managed.root.id, "harbor")
     first = await add_file(managed, "harbor/a.mp4", folder_id=folder.id)
     second = await add_file(managed, "harbor/b.jpg", source="accepted.jpg", folder_id=folder.id)
@@ -85,7 +82,6 @@ async def test_a_press_is_given_up_and_says_what_went_and_what_stayed(
     managed: Library,
     two: tuple[str, ...],
 ) -> None:
-    """It waited for as long as the drive did, with nothing on the screen."""
     drive.hangs(service, "_unlink", about=managed.path / "harbor/b.jpg")
 
     assert await pressed(deleter, admin, two) == SILENT
@@ -123,7 +119,6 @@ async def test_a_selections_task_waits_for_the_drive_and_counts_every_file(
     job_queue: JobQueue,
     managed: Library,
 ) -> None:
-    """The file asked for last goes from the disk as the drive answers, after it was given up on."""
     ids = await selections._stored_twice(managed, content_store)
     context = await context_of(ids)
     drive.hangs(service, "_unlink", about=managed.path / "many5.mp4")
@@ -168,7 +163,6 @@ async def test_a_folders_task_waits_for_the_drive_and_counts_every_file(
 
 
 async def test_a_folders_task_waits_though_the_drive_answers_the_next_question() -> None:
-    """Going on to the folder itself, it would have failed for a file that was only late."""
     stopped = lanes.StoppedAnswering(Path("clip.mp4"), "drive")
 
     async def silent(page: Mapping[str, Any], *, again: bool) -> tuple[int, dict[str, OSError]]:
@@ -189,7 +183,6 @@ async def test_a_folders_task_waits_though_the_drive_answers_the_next_question()
 async def test_a_drive_that_stops_answering_is_not_there_and_has_changed_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The delete itself then says that the drive does not answer."""
 
     async def silent(path: Path, question: Callable[[], object]) -> object:
         raise lanes.StoppedAnswering(path, "drive")

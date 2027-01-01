@@ -1,6 +1,5 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Prove every way Sift reaches the internet honours the route it is given; needs a real tunnel."""
 
 from __future__ import annotations
 
@@ -15,15 +14,13 @@ from pathlib import Path
 
 from sift.slices.download.sources import argv, curl, fetcher, net
 
-#: Both loopback; both overridable where something else holds the port.
 TUNNEL_PROXY = os.environ.get("SIFT_TUNNEL_PROXY", "http://127.0.0.1:9080")
 RECORDER_PORT = int(os.environ.get("SIFT_RECORDER_PORT", "9099"))
 RECORDER = f"http://127.0.0.1:{RECORDER_PORT}"
 
-#: A service that answers with the address the request came from. The whole check turns on it.
 ECHO = "https://ipinfo.io/json"
 
-#: An address the tool has no extractor for is refused first, which reads like a proxy ignored.
+# quirk: yt-dlp and gallery-dl refuse an address they have no extractor for before they ask the proxy
 TOOLS = (
     ("yt-dlp", argv.build_ytdlp_argv, "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "youtube.com"),
     ("gallery-dl", argv.build_gallerydl_argv, "https://www.reddit.com/r/pics/", "reddit.com"),
@@ -43,7 +40,6 @@ def _fail(name: str, detail: str) -> None:
 
 
 async def _recorder() -> asyncio.Server:
-    """A proxy that notes the first line of every request and then refuses it."""
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         asked.append((await reader.readline()).decode("latin-1").strip())
@@ -94,7 +90,6 @@ async def main() -> int:
         _fail("streaming fetcher", "came out somewhere else")
 
     print("\nall four, against a proxy that records and refuses:")
-    # Every call below is expected to fail: contacting the proxy at all is the claim.
     asked.clear()
     with contextlib.suppress(Exception):
         await curl.guarded_get(ECHO, proxy=RECORDER, time_limit=15)
@@ -108,7 +103,6 @@ async def main() -> int:
 
     for name, build, url, host in TOOLS:
         asked.clear()
-        # Started on the loop, not waited on: the recorder is a server in this same process.
         with tempfile.TemporaryDirectory() as workspace:
             child = await asyncio.create_subprocess_exec(
                 *build(url, Path(workspace), proxy=RECORDER),

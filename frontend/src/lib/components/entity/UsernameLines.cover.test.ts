@@ -1,7 +1,3 @@
-/*
- * What a username's sheet says when a write is refused, and joining the username to a person from
- * the picker in it.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -24,7 +20,6 @@ vi.mock('$lib/people/people-picker', () => ({
 		choices: [{ id: 'p-2', name: 'Orla Tennant' }].filter((one) => one.name.includes(typed)),
 		more: 0
 	})),
-	// The picker's own: the name typed, picked as it stands (`typed-person`).
 	makePerson: async (name: string) => typedPerson(name)
 }));
 vi.mock('$lib/entity/creator-art.svelte', async (importActual) => ({
@@ -94,7 +89,6 @@ const said = () => vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one)
 const button = (label: string, within: ParentNode = document) =>
 	[...within.querySelectorAll('button')].find((one) => words(one) === label)!;
 
-/** Draw one username and open its sheet. */
 async function open(over: Partial<Username> = {}) {
 	mounted = mount(UsernameLines, {
 		target: host,
@@ -114,7 +108,6 @@ function type(label: string, value: string) {
 	flushSync();
 }
 
-/** Open the people picker and give back the row holding these words, once it is there. */
 async function personRow(holding: string, typed = '') {
 	button('Choose a Person').dispatchEvent(
 		new PointerEvent('pointerdown', { bubbles: true, button: 0 })
@@ -182,8 +175,6 @@ describe('who it belongs to', () => {
 		(await personRow('Create Elina Sorrel', 'Elina Sorrel')).click();
 
 		await eventually(() => expect(said()).toEqual(['orlatennant is this Person']));
-		// ONE call: the join carries the name and the server makes the person with it, so the
-		// join's Undo takes back both.
 		expect(writes.attach).toHaveBeenCalledTimes(1);
 		expect(writes.attach).toHaveBeenCalledWith('u-1', { newPersonName: 'Elina Sorrel' });
 	});

@@ -1,32 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Where a setting is, written the way a person reads it: `Settings > Privacy > Auto-lock > Lock
- * Hidden when you leave Sift`. */
 
 import { getContext, setContext } from 'svelte';
 
-/** The first crumb of every path: the screen's own name. */
 const PATH_ROOT = 'Settings';
 
-/** Between two crumbs. */
 const PATH_JOIN = ' > ';
 
-/** Where a copy button stands: the crumbs above it, and the heading of the group it is in. */
 export interface Place {
-	/** The crumbs from the section down to (not including) the nearest group heading. */
 	trail: () => string[];
-	/** The heading of the group this is in, where the group has one. */
 	group?: () => string | undefined;
 }
 
 const PLACE = Symbol('settings-place');
 
-/** A path, from its crumbs after `Settings`. Empty crumbs are left out. */
 export function pathOf(crumbs: readonly (string | undefined)[]): string {
 	const said = crumbs.map((crumb) => crumb?.trim() ?? '').filter(Boolean);
 	return [PATH_ROOT, ...said].join(PATH_JOIN);
 }
 
-/** The crumbs after `Settings` in something typed or pasted, or null when it is not a path. */
 export function crumbsOf(text: string): string[] | null {
 	const bare = text.trim().replace(/^[`'"]+|[`'"]+$/g, '');
 	if (!/[>\u203a]/.test(bare)) return null;
@@ -40,17 +31,14 @@ export function crumbsOf(text: string): string[] | null {
 	return crumbs.length < 2 ? null : crumbs;
 }
 
-/** Where this component stands, or undefined outside Settings (no copy button is drawn there). */
 export function placeHere(): Place | undefined {
 	return getContext<Place | undefined>(PLACE);
 }
 
-/** The pane: the section's own name starts every path under it. */
 export function sectionPlace(label: () => string): void {
 	setContext<Place>(PLACE, { trail: () => [label()] });
 }
 
-/** A sub-page: its title and the press that opened it follow whatever is above it. */
 export function pagePlace(crumbs: () => (string | undefined)[]): void {
 	const above = placeHere();
 	setContext<Place>(PLACE, {
@@ -58,29 +46,24 @@ export function pagePlace(crumbs: () => (string | undefined)[]): void {
 	});
 }
 
-/** A group: its heading stands between what is above and each row in it. */
 export function groupPlace(heading: () => string | undefined): void {
 	const above = placeHere();
 	if (!above) return;
 	setContext<Place>(PLACE, { trail: () => full(above), group: heading });
 }
 
-/** A dialog a pane opened: what it names is not a setting, so nothing in it has a path to copy. */
 export function noPlace(): void {
 	setContext<Place | undefined>(PLACE, undefined);
 }
 
-/** The path of a ROW named `name` standing here: through the group's heading. */
 export function rowPath(place: Place, name: string): string {
 	return pathOf([...full(place), name]);
 }
 
-/** The path of a HEADING named `name` standing here: its own group is the one it names. */
 export function headingPath(place: Place, name: string): string {
 	return pathOf([...place.trail(), name]);
 }
 
-/** The path of the page itself: a section's or a sub-page's title. */
 export function pagePath(place: Place): string {
 	return pathOf(place.trail());
 }

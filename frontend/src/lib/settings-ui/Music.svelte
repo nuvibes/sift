@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* Settings > Music: which song a file uses. Two halves of one feature behind one door. */
 	import MusicLookupSection from './MusicLookup.svelte';
 	import { COPY as POINTER } from './FeatureSwitch.svelte';
 	import { LOOKUP_KEY } from './music-lookup.svelte';
@@ -15,19 +14,13 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
-	/* One reader, shared with Unlock: the AcoustID key is sealed like a stash-box's key and
-	   locked by the same restart, so unlocking re-reads it. */
 	const lookup = new MusicLookup();
 
-	/* The lookup task's row, on Tasks, where its presses are. */
 	const LOOKUP_WHEN = 'tasks.music-lookup.when';
 
-	/* How many files Ask again would ask about now, and after how long a file is asked again. */
 	const again = $derived(lookup.state?.ask_again ?? 0);
 	const againAfter = $derived(lookup.state?.ask_again_after_days ?? 30);
 
-	/* When lookups run, and Ask again, are drawn only while they are on: a link landing on
-	   either while they are off rings the switch and says so. */
 	$effect(() =>
 		explainAbsentRows((key) => {
 			const state = lookup.state;

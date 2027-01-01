@@ -5,11 +5,6 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import PickMark, { PICK_MARKS, type PickPurpose } from './PickMark.svelte';
 import source from './PickMark.svelte?raw';
 
-/*
- * The one look of a thing picked on a wall, whatever it is for: a wash over the picture that can
- * be found at a glance, and a filled mark in the middle saying what the pick is for.
- */
-
 let host: HTMLElement;
 let drawn: ReturnType<typeof mount> | undefined;
 
@@ -40,13 +35,10 @@ describe('a pick on a wall', () => {
 	});
 
 	it('washes the picture at a strength that can be found at a glance', () => {
-		// The unit environment drops a `color-mix` it cannot compute, so the rule is read as written.
 		expect(source).toMatch(/\.pick \{[^}]*background: var\(--sift-pick-wash\);/);
 	});
 
 	it('says what the pick is for with a filled mark, one for each purpose', () => {
-		// Three purposes: a filter pick, a swap pick, and a thing that will not go in swap mode
-		// (the same mark in the danger colour, so it is never also picked).
 		expect(PICK_MARKS).toEqual({
 			filter: 'filter_alt',
 			swap: 'swap_horizontal_circle',

@@ -1,4 +1,3 @@
-/* The old address of a username's page: a redirect to the Files wall filtered to it. */
 import { describe, expect, it } from 'vitest';
 
 import { load } from './+page';

@@ -1,8 +1,4 @@
 <script lang="ts">
-	/*
-	 * How ONE field of a record is edited, the only definition, for the form's column and the
-	 * file's grid alike. It never draws its own label; the caller passes the id it points at.
-	 */
 	import {
 		Button,
 		DateField,
@@ -34,24 +30,19 @@
 
 	interface Props {
 		field: FieldDescription;
-		/** The caller holds the draft. */
 		value: unknown;
 		onchange: (next: unknown) => void;
 		id?: string;
 		describedBy?: string;
-		/** Never offered as the value of a field naming something: a Site is not part of itself. */
 		self?: string;
 	}
 
 	let { field, value, onchange, id, describedBy, self }: Props = $props();
 
-	/** A half-typed entry, not part of the record. */
 	let typing = $state('');
 
-	/** The registry's `LIST_KINDS`; the adder's empty box says the field's own `entry`. */
 	const isList = $derived(field.kind === 'names' || field.kind === 'links');
 
-	/** The registry's `ordered`: a song's artists in credit order. */
 	const ordered = $derived(field.ordered === true);
 
 	function asText(one: unknown): string {
@@ -63,7 +54,6 @@
 	const list = $derived(Array.isArray(value) ? (value as unknown[]).map(asText) : []);
 	const chips = $derived(Array.isArray(value) ? (value as { id: string; name: string }[]) : []);
 
-	/* The server's alphabetical page, less what is in the draft, counted into `more`. */
 	async function askTags(typed: string): Promise<PickPage> {
 		const asked = await tagStore.choices(typed, PICK_PAGE);
 		const on = new Set(chips.map((one) => one.id));
@@ -75,7 +65,6 @@
 		};
 	}
 
-	/* The one write before Save: a tag must exist before a draft can name it. */
 	async function makeTag(named: string): Promise<PickChoice> {
 		const made = await tagStore.create(named);
 		return { id: made.id, name: made.name };
@@ -89,7 +78,6 @@
 		onchange([...list, wanted]);
 	}
 
-	/* Not trimmed as typed: "Jane" on the way to "Janet" is not a duplicate. */
 	function edit(at: number, text: string) {
 		onchange(list.map((held, index) => (index === at ? text : held)));
 	}
@@ -102,19 +90,11 @@
 		onchange(next);
 	}
 
-	/*
-	 * A nationality is CHOSEN, never typed; the empty first option clears it (`Select` swaps `''`
-	 * internally).
-	 */
 	const countries = [
 		{ value: '', label: 'Not set' },
 		...COUNTRY_CODES.map((code) => ({ value: code, label: COUNTRIES[code] }))
 	];
 
-	/*
-	 * Imperial is feet and inches, saved as whole centimetres (`$lib/shell/measure`); nothing above
-	 * zero is no height.
-	 */
 	const centimetres = $derived.by(() => {
 		const written = typeof value === 'number' ? String(value) : String(value ?? '').trim();
 		const read = Number(written);
@@ -123,7 +103,6 @@
 
 	const parts = $derived(centimetres === null ? { feet: 0, inches: 0 } : heightParts(centimetres));
 
-	/* Both boxes write the whole height; an empty pair clears it. */
 	function heightTyped(feet: number, inches: number): void {
 		const held = heightFromParts(feet, inches);
 		onchange(held > 0 ? held : '');
@@ -139,10 +118,8 @@
 </script>
 
 {#if isList}
-	<!-- The list lives inside the control, or the field's text-box look does not reach it. -->
 	<div class="adding">
 		{#if field.suggests}
-			<!-- Completes from what the library knows, by the registry's vocabulary. -->
 			<SuggestInput
 				{id}
 				{describedBy}
@@ -163,8 +140,6 @@
 				oninput={(event) => (typing = event.currentTarget.value)}
 				onkeydown={(event) => {
 					if (event.key !== 'Enter') return;
-					// Enter adds to the list; it must not submit the record, which would save while
-					// somebody was still filling one field in.
 					event.preventDefault();
 					add();
 				}}
@@ -176,7 +151,6 @@
 	</div>
 
 	{#if list.length > 0}
-		<!-- Every entry is a BOX, keyed by position, so editing a character keeps the caret. -->
 		<ul class="entries">
 			{#each list as entry, at (at)}
 				{@const mark =
@@ -238,7 +212,6 @@
 		</ul>
 	{/if}
 {:else if field.kind === 'tags'}
-	<!-- The shared tag picker, `inline`, writing into the draft only. -->
 	<div class="tags">
 		{#each chips as chip (chip.id)}
 			<TagChip
@@ -280,7 +253,6 @@
 		placeholder="Not set"
 	/>
 {:else if field.kind === 'flag'}
-	<!-- One switch for yes or no, written back as a real boolean. -->
 	<Switch
 		{id}
 		{describedBy}
@@ -296,7 +268,6 @@
 		oninput={(event) => onchange(event.currentTarget.value)}
 	/>
 {:else if field.kind === 'length' && appearance.units === 'imperial'}
-	<!-- Two boxes with their units inside; each names itself. -->
 	<div class="parts">
 		<NumberInput
 			{id}
@@ -320,7 +291,6 @@
 		/>
 	</div>
 {:else if field.suggests}
-	<!-- Completes from Sites that exist, never refusing a new one. -->
 	<SuggestInput
 		{id}
 		{describedBy}
@@ -330,7 +300,7 @@
 		leaveOut={self ? [self] : []}
 	/>
 {:else}
-	<!-- `type="text"`: `type="url"` refuses an address without a scheme, and a clear. -->
+	<!-- quirk: An input of type url refuses an address that has no scheme -->
 	<TextInput
 		{id}
 		{describedBy}
@@ -355,7 +325,6 @@
 		min-inline-size: 0;
 	}
 
-	/* One entry per row, full width. */
 	.entries {
 		list-style: none;
 		margin: var(--space-2) 0 0;

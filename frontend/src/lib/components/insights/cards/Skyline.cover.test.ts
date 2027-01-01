@@ -1,5 +1,3 @@
-/* A period's bars as a skyline: the tallest named, and each bar read out under the pointer or the
- * keyboard. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';

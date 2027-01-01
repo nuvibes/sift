@@ -1,12 +1,3 @@
-/*
- * Run task on the SELECTION BAR: the same group of groups the right-click menu draws, opened from
- * one button, and a pass two levels down acts on everything picked.
- *
- * The bar draws a group as a door whose rows are `VerbMenuItems` (the right-click renderer) so
- * a stage inside Run task opens out exactly as it does on a tile's menu. This pins that it does, at
- * the depth Run task needs: a renderer that drew only one level would put "Generate now" in the bar
- * with nothing behind it.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { runNowVerb } from '$lib/grid/verbs';
@@ -55,7 +46,6 @@ async function press(named: string): Promise<ReturnType<typeof vi.fn>> {
 
 	const door = [...host.querySelectorAll('button')].find((one) => words(one) === 'Run task');
 	expect(door, 'the bar has no Run task').toBeTruthy();
-	/* The library opens on POINTERDOWN. See `MenuButton.svelte.test.ts`. */
 	door?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
 

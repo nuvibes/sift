@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What described these numbers, written on every row that holds a description.
-
-The stored squares are what make changing the recognizer cheap: a swap measures them again instead
-of opening a file. The three tables that remember a decision, and the pile whose middle is an
-average of descriptions, all hold numbers in one model's space, and without a stamp they say
-nothing about which. Matching then compares a new description against an old one and answers confidently
-about nothing.
-
-The stamp is DERIVED rather than handed in, from the scan row of the file each face was found in.
-That is what these check: that it is written at all, that it is the model that actually described
-the file rather than whatever is configured, and that a model swap carries it forward with the
-numbers it rewrites.
-"""
 
 from __future__ import annotations
 
@@ -41,9 +28,6 @@ pytestmark = pytest.mark.integration
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
-#: The model the pass in these tests ran under, and a second one for the swap. Words rather than
-#: the model list's names, because what is being checked is that the value TRAVELS: a model list
-#: name would pass just as well with the stamp read from the wrong place.
 _THEN = "test-recognizer"
 _NOW = "test-recognizer-two"
 
@@ -111,11 +95,6 @@ async def _scanned(store: Store, asset_id: str, *, faces: int = 1) -> list[str]:
 async def test_a_scan_row_says_which_code_scored_and_sampled_it(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """The two numbers the tuning fingerprint folds, kept as numbers as well.
-
-    Folded, they say the tuning moved and never which part of it; as columns they are a set a pass
-    can be pointed at, which is the whole reason they were given columns.
-    """
     await _scanned(store, clip.asset.id)
 
     row = await temp_db.fetch_one(
@@ -152,8 +131,6 @@ async def test_a_face_set_aside_and_a_hand_grouping_say_it_too(
     assert moved is not None
     await store.remember_grouping(moved)
 
-    # Two statements written out rather than one built from a name: the rule this repository
-    # keeps everywhere else, and ruff refuses the f-string outright.
     for statement in (
         "SELECT recognizer FROM face_ignored",
         "SELECT recognizer FROM face_grouping",
@@ -166,8 +143,6 @@ async def test_a_face_set_aside_and_a_hand_grouping_say_it_too(
 async def test_a_pile_says_what_described_the_faces_it_holds(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """Derived from the members after they are put in, never handed in: a stamp threaded through
-    each of the seven methods that build or move a pile is a rule in seven places."""
     tracks = await _scanned(store, clip.asset.id, faces=2)
 
     pile = await store.set_aside(tracks)
@@ -180,9 +155,6 @@ async def test_a_pile_says_what_described_the_faces_it_holds(
 async def test_a_model_swap_carries_the_stamp_onto_the_decision_it_rewrites(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """The moment the old numbers stop existing is the only moment the decision can be found, and
-    it is the same moment its stamp has to move. Left behind, the row would hold the new model's
-    numbers under the old model's name and no read could tell."""
     tracks = await _scanned(store, clip.asset.id)
     person = await _a_person(temp_db)
     await store.remember_confirmation(tracks[0], person)
@@ -215,18 +187,6 @@ async def test_a_model_swap_carries_the_stamp_onto_the_decision_it_rewrites(
 async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_versions(
     store: Store, clip: Ingested, temp_db: Database
 ) -> None:
-    """All three copies of the settled rule, held in step by one test.
-
-    The rule is written out in three places (`unsettled_among`, `lack` and `settled_count`)
-    because each asks it of a different shape of statement, and three copies is three chances to
-    add a term to two of them.
-
-    The state built here cannot arise from the code as it stands: the tuning fingerprint folds both
-    versions, so a row scored by older code already has a different digest. That is exactly why it
-    is built by hand. The columns exist so that a change to either one is a set a pass can be
-    pointed at rather than a fingerprint that differs, and the day the fingerprint stops folding
-    them the term in these three statements is the only thing left saying so.
-    """
     await _scanned(store, clip.asset.id)
     async with temp_db.write() as connection:
         await connection.execute(
@@ -240,8 +200,6 @@ async def test_every_read_that_decides_a_scan_is_stale_asks_the_two_code_version
 
     lacking = store.lack(digest)
     rows = await temp_db.fetch_all(
-        # `noqa: S608`: what is spliced is a module constant in the store, and this is the
-        # same concatenation the content store makes of a `Lack` in production.
         "SELECT a.id FROM assets a WHERE"  # noqa: S608  # nosemgrep: sift-no-string-built-sql
         " " + lacking.condition,
         list(lacking.params),

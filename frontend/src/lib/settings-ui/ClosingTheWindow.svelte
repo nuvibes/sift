@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* What the window's close button does. */
 	import { onMount } from 'svelte';
 	import { Switch } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
@@ -7,7 +6,6 @@
 	import SettingGroup from './SettingGroup.svelte';
 	import { KEEP_RUNNING } from './ClosingTheWindow.search';
 
-	/* Null until the shell has answered, and the row is not drawn before then. */
 	let keeping = $state<boolean | null>(null);
 
 	const offered = bridge.canKeepRunningWhenClosed();
@@ -17,7 +15,6 @@
 	});
 
 	async function setIt(on: boolean) {
-		/* Shown immediately and then corrected by what the shell answers. */
 		keeping = on;
 		keeping = await bridge.setKeepRunningWhenClosed(on);
 	}

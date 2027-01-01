@@ -1,38 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Compress a real file with the ffmpeg that ships, and check what came out.
-
-Every test around the compressor asserts what ffmpeg is ASKED for: the argument list, built by a
-pure function, read in a test. None of them hands the list to ffmpeg. That is the right split for
-almost everything and it leaves one hole: an argument that is a no-op on one ffmpeg can silently
-discard the only frame on the next, write nothing, and exit 0. An ffmpeg behaviour confirmed on any
-build but the one that ships is not confirmed.
-
-So this runs the real commands and looks at the files:
-
-* **A size encode makes the file smaller and it still decodes.** Not merely "ffmpeg exited 0":
-  that is true of an empty output, which is exactly the failure mode.
-* **The sound is carried across untouched.** The promise everywhere except one named case, and the
-  only way to check it is to compare the packets on both sides rather than to read the arguments
-  back.
-* **A rewrap changes the container and nothing else.** The picture that comes out has to be the
-  same picture, bit for bit, or "nothing is re-encoded" is not true.
-* **The picture is never scaled up**, which is what stops a small source being made bigger and
-  worse by a rung whose height is above it.
-
-And the editor's half, which has two holes of its own that only the real tool can close:
-
-* **A cut really is a stream copy.** "It must not silently become a re-encode" is the whole promise
-  of trimming, and no argument list can prove it. The packets that come out are hashed against the
-  packets that went in over the same range, taken by a command written here rather than by the one
-  under test, so a builder that quietly started encoding produces different bytes and fails.
-* **Every builder writes to a path with NO extension and it still comes out in the right format.**
-  That is not a contrivance: it is exactly what the write seam hands the encoder, so that the folder
-  scan walks past a half-written file. Left to infer the format from the name, ffmpeg has nothing to
-  infer from, so every one of these is checked by writing to an extension-less path and reading
-  back what the file turned out to be.
-
-    python scripts/check_compress.py
-"""
 
 from __future__ import annotations
 
@@ -47,8 +13,6 @@ from sift.kernel.config import Settings, vendored_tool
 from sift.slices.media_edit import encode, operations, orientation, tuning
 from sift.slices.media_edit.operations import MOVING_FORMATS, STILL_FORMATS, StillFormat, Turn
 
-#: The builds Sift's own settings pick, vendor/bin's in a checkout as in an installed copy. The
-#: reference commands below use them too, so both sides of every comparison are read by what ships.
 FFMPEG = vendored_tool("ffmpeg")
 FFPROBE = vendored_tool("ffprobe")
 
@@ -82,12 +46,6 @@ async def _probe(path: Path, stream: str, fields: str) -> list[str]:
 
 
 async def _stream_digest(path: Path, stream: str) -> str:
-    """The packets of one stream, hashed. What "carried across untouched" actually means.
-
-    Comparing the FILES would fail on a container change that is supposed to happen; comparing the
-    decoded pictures would pass on a re-encode that happened to look similar. The packets are the
-    thing being copied, so they are the thing compared.
-    """
     process = await asyncio.create_subprocess_exec(
         FFMPEG,
         "-nostdin",
@@ -110,7 +68,6 @@ async def _stream_digest(path: Path, stream: str) -> str:
 
 
 async def _source(into: Path, settings: Settings) -> Path:
-    """A file worth compressing: big enough that a target is a real target, with sound on it."""
     path = into / "source.mp4"
     await _run(
         [
@@ -132,8 +89,7 @@ async def check(work: Path, settings: Settings) -> list[str]:
     source_video = await _stream_digest(source, "0:v:0")
     print(f"     source {source_size // 1024} KB, 1280x720")
 
-    # --- a size encode ---------------------------------------------------------------------
-    rung = tuning.RUNGS[4]  # the first that caps the picture at the floor
+    rung = tuning.RUNGS[4]
     smaller = work / "smaller.mp4"
     await _run(encode.compress_args(source, smaller, rung=rung, settings=settings))
 
@@ -156,12 +112,10 @@ async def check(work: Path, settings: Settings) -> list[str]:
             )
         print(f"ok   at the floor  {width}x{height}")
 
-    # --- the sound is not touched ----------------------------------------------------------
     if await _stream_digest(smaller, "0:a:0") != source_audio:
         failures.append("the sound changed on a size encode, and it never should")
     print("ok   sound copied  packets identical to the source")
 
-    # --- a rewrap changes the container and nothing else -------------------------------------
     rewrapped = work / "rewrapped.mp4"
     await _run(encode.rewrap_args(source, rewrapped, settings=settings))
     if not rewrapped.exists() or rewrapped.stat().st_size == 0:
@@ -173,7 +127,6 @@ async def check(work: Path, settings: Settings) -> list[str]:
             failures.append("the rewrap changed the sound")
         print("ok   rewrap clean  video and sound both bit-identical")
 
-    # --- a small source is never made bigger -------------------------------------------------
     small = work / "small.mp4"
     await _run(
         [
@@ -194,15 +147,7 @@ async def check(work: Path, settings: Settings) -> list[str]:
     return failures
 
 
-# --- the editor's half ----------------------------------------------------------------------
-
-
 async def _packets_of_the_first(source: Path, seconds: float) -> str:
-    """The source's own video packets over the range a cut is about to take.
-
-    Written out here rather than built by the module under test, which is the point: if the cut
-    builder ever stops saying `-c copy`, the packets it produces stop matching these and this fails.
-    """
     process = await asyncio.create_subprocess_exec(
         FFMPEG, "-nostdin", "-v", "error", "-i", str(source),
         "-t", f"{seconds:.3f}", "-map", "0:v:0", "-c", "copy", "-f", "md5", "-",
@@ -213,15 +158,6 @@ async def _packets_of_the_first(source: Path, seconds: float) -> str:
 
 
 async def _check_the_cut(work: Path, source: Path, settings: Settings) -> list[str]:
-    """Trimming, against the real tool. Two claims, and the first is the whole feature.
-
-    **A cut copies rather than encodes.** Everything about trimming being worth having (instant on
-    a two-hour film, and identical quality) rests on that, and an argument list cannot show it.
-    The packets that come out are compared against the packets that went in.
-
-    **The destination has no extension**, exactly as the write seam hands it over, so this also
-    proves the container came from the `-f` that was passed rather than from a name ffmpeg read.
-    """
     failures: list[str] = []
     nameless = work / "cut-with-no-extension"
     await _run(
@@ -267,7 +203,6 @@ async def _probe_format(path: Path) -> str:
 
 
 async def _a_picture(into: Path, extension: str, settings: Settings) -> Path:
-    """One frame, 640 by 480, in whichever still format is being checked."""
     path = into / f"picture.{extension}"
     await _run(
         [
@@ -280,15 +215,6 @@ async def _a_picture(into: Path, extension: str, settings: Settings) -> Path:
 
 
 async def _check_the_stills(work: Path, settings: Settings) -> list[str]:
-    """Cropping, resizing and rotating, on the ffmpeg that ships, into paths with no extension.
-
-    This is where the still builders are most exposed. A photograph's format is not fixed the way a
-    compression's is, so each one names its own muxer and codec, and with nothing in the
-    destination name to fall back on, a table that is slightly wrong produces a file in the wrong
-    format, or no file at all, with a zero exit code either way.
-    """
-    # What ffprobe calls each of them once written, which is not always what the ENCODER is called:
-    # a WebP is written by `libwebp` and read back as `webp`.
     read_back_as = {"jpeg": "mjpeg", "png": "png", "webp": "webp"}
 
     failures: list[str] = []
@@ -317,9 +243,6 @@ async def _check_the_stills(work: Path, settings: Settings) -> list[str]:
             f"{name}-mirrored-no-extension", operations.turn_filter(Turn.MIRROR)
         )
         flipped = await _still(f"{name}-flipped-no-extension", operations.turn_filter(Turn.FLIP))
-        # Several operations in one run, which is what a Save carrying more than one produces. The
-        # size it comes out at is the proof the chain ran in order: cropped first and then turned,
-        # 320 by 240 becomes 240 by 320. Turned first it would be something else entirely.
         together = await _still(
             f"{name}-together-no-extension",
             operations.crop_filter(left=10, top=20, width=320, height=240),
@@ -354,23 +277,10 @@ async def _check_the_stills(work: Path, settings: Settings) -> list[str]:
 
 
 async def _check_a_turned_photograph(work: Path, settings: Settings) -> list[str]:
-    """A photograph carrying a camera's note, read and then acted on, by the real tool.
-
-    Two halves and both need the tool. **Reading** it: the note lives in the picture rather than in
-    the container, and whether ffprobe reports it (and in which of the two places) is a fact
-    about ffmpeg rather than about anything here. **Acting** on it: what makes a crop land on the
-    part of the picture somebody dragged over is the turn going first in the chain, and the only
-    proof of that is the size the file comes out at.
-
-    The photograph is built here rather than kept as a fixture: an EXIF block is a dozen bytes of
-    well-documented structure, and a binary file checked in is one nobody can read the contents of.
-    """
     failures: list[str] = []
     fmt = STILL_FORMATS["jpeg"]
     plain = await _a_picture(work, "jpg", settings)
 
-    # `Orientation` = 6: taken with the camera held upright, so it is stored on its side and every
-    # viewer turns it a quarter clockwise before drawing it. 640 by 480 stored, 480 by 640 seen.
     tiff = b"MM\x00\x2a" + struct.pack(">I", 8)
     entry = struct.pack(">H", 1) + struct.pack(">HHI", 0x0112, 3, 1) + struct.pack(">HH", 6, 0)
     exif = b"Exif\x00\x00" + tiff + entry + struct.pack(">I", 0)
@@ -385,9 +295,6 @@ async def _check_a_turned_photograph(work: Path, settings: Settings) -> list[str
         return failures
     print("ok   turned photo  the camera's note is read as a quarter turn")
 
-    # The seen picture is 480 by 640. A rectangle over its top half is 480 by 320, and that is
-    # only true if the turn happens BEFORE the crop. The other order cuts 480 by 320 out of a
-    # picture that is 640 across and hands back something 320 by 480.
     cut = work / "turned-cropped-no-extension"
     await _run(
         operations.still_args(
@@ -410,8 +317,6 @@ async def _check_a_turned_photograph(work: Path, settings: Settings) -> list[str
 
 
 async def _probe_json(argv: list[str]) -> dict[str, object]:
-    """Whatever ffprobe said, parsed. Its own runner because it wants the output rather than the
-    exit code, and because the argument list is the one the editor really uses."""
     process = await asyncio.create_subprocess_exec(
         *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
     )
@@ -420,7 +325,6 @@ async def _probe_json(argv: list[str]) -> dict[str, object]:
 
 
 async def main() -> None:
-    # The build Sift's own settings pick: vendor/bin's, in a checkout as in an installed copy.
     if not shutil.which(FFMPEG):
         raise SystemExit(
             f"no ffmpeg at {FFMPEG}: fetch the shipped tools with scripts/fetch_vendor.py"

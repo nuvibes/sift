@@ -1,4 +1,3 @@
-/* The head of a phone's sheet: whose it is, the way back, and Close. */
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

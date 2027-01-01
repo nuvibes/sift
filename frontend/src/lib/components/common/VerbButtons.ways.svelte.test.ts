@@ -1,7 +1,3 @@
-/*
- * A press with another way to do it is a split button on the bar: the press does what it always
- * did, and the arrow opens the other way, with whatever its row has to say.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 

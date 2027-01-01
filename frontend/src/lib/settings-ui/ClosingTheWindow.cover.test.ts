@@ -1,5 +1,3 @@
-/* Whether closing the window keeps Sift running: what the shell answers is what is shown. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 

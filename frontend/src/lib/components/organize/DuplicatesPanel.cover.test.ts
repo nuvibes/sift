@@ -1,5 +1,3 @@
-/* The Duplicates tab's dials, its filter moving under it, the group an address points at, and what
- * it says of a comparison that did not finish. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -59,7 +57,6 @@ interface Asked {
 	query: { offset?: string; needs_you: string };
 }
 
-/** Every read of the groups, by where it started and whether it was narrowed. */
 let reads: { offset: number; needsYou: string }[] = [];
 let total: number;
 let pager: PagerProps | null = null;

@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Backup pane's words, and what somebody can type to find them. */
 import { counted } from '$lib/entity/entity-counts';
 import { size } from '$lib/library/facts';
 import type { Searchable } from './search';
 
 export const COPY = {
-	/* What a person needs before pressing: the one sentence always shown, that the media files are
-	   not in a backup, then under it what is, how a library comes back and the admin password. */
 	lede: [
 		'Backups include your Sift library, but ',
 		'not your media files',
@@ -21,38 +18,28 @@ export const COPY = {
 		help: 'Save your whole Sift library as one file in your backup folder.',
 		row: 'Your whole library, in one file',
 		button: 'Save a backup',
-		/* Where the press put it, said as the computer running Sift names the folder. */
 		savedIn: (folder: string) => `Saved in ${folder}.`,
-		/* The Sift app on that computer opens the folder; anywhere else, a copy comes to this device. */
 		show: 'Show in folder',
 		copy: 'Download a copy',
 		copyLabel: (name: string) => `Download a copy of ${name}`,
-		/* While the task runs: the share of its bytes written, as the Duplicate says its copy. */
 		saving: (percent: number) => `Backing up\u2026 ${percent}%`,
-		/* Before the first byte is packed (the database copied and checked first): no figure yet. */
 		starting: 'Backing up\u{2026}',
 		lost: 'Sift lost track of the backup. Check it in Activity.'
 	},
-	/** In place of a folder's size not measured yet, as Storage folders says it. */
 	measuring: 'measuring',
-	/** What the next file holds, read from the disk: `parts` is empty until the list is in. */
 	fileHolds: (parts: string) =>
 		`Save your whole library as one file, including the database ${parts ? `, plus ${parts}` : ''}.`,
 	fileMore:
 		"Sift saves the file in your backup folder and never deletes it automatically. On another device, you can download a copy when it's done.",
 	automatic: 'Automatic backups',
 	notLoaded: "Sift couldn't load these settings. Reload the page to try again.",
-	/** The backup task's When, drawn here as Faces draws its task's. */
 	when: 'When to run',
-	/** The facts a phone reads beside it. */
 	folder: 'Backup folder',
 	newest: 'Newest backup',
 	besideData:
 		'Your backups and library are on the same disk, so you could lose both if it fails. Choose a backup folder on another drive above.',
-	/* The Backup folder row: what an empty folder means, and the way back to it. */
 	folderEmpty: 'Default folder',
 	folderReset: 'Use the default folder',
-	/** The backups in the folder whose names carry no library's mark. No rule deletes them. */
 	unmarked: {
 		name: 'Backups Sift leaves alone',
 		says: "Delete backups you don't need anymore. Sift never deletes backups you saved yourself or backups from an unknown library.",
@@ -65,10 +52,8 @@ export const COPY = {
 			`This permanently deletes ${name}, because the backup folder's drive doesn't have a Recycle Bin.`,
 		confirm: 'Delete backup'
 	},
-	/** Which automatic backups the figures keep, and what lowering one would delete first. */
 	kept: {
 		name: 'Backups kept now',
-		/* Why each is kept: a word beside its day, never a colour alone. Strongest first. */
 		reasons: {
 			by_hand: 'Saved by you',
 			month: 'Monthly',
@@ -79,7 +64,6 @@ export const COPY = {
 		none: 'No automatic backups yet.',
 		unreadable:
 			"Sift can't open the backup folder, so it didn't save your new numbers. Check that the folder's drive is connected, then try again.",
-		/** One by its day; more are counted, over the list that shows each. */
 		going: (days: readonly string[], bytes: number) =>
 			`${days.length === 1 ? `The backup from ${days[0]}` : `${counted(days.length)} older backups`} would be deleted (${size(bytes) ?? ''})`,
 		says: "Sift doesn't delete anything until you click Delete, and it keeps backups you saved yourself.",
@@ -104,8 +88,6 @@ export const COPY = {
 			`This replaces your Tags, ratings, People, Collections, settings, faces Sift learned from and uploaded covers with the ones in ${file}. You can't undo this. It doesn't change your media files.`,
 		confirm: 'Restore'
 	},
-	/** The libraries on this device (`DatabaseSwitcher.svelte`): listed and made on General, imported
-	 * from a file or from Stash here. */
 	switcher: {
 		name: 'Libraries',
 		help: 'Open another library, create a new one or duplicate this one.',
@@ -129,14 +111,12 @@ export const COPY = {
 		upgrade: 'Open and upgrade',
 		cancel: 'Cancel',
 		forget: 'Remove from this list',
-		/** The door beside a library's Open, and what is behind it. */
 		more: (name: string) => `More for ${name}`,
 		opensAtStart: 'Opens when Sift starts',
 		openAtStart: 'Open this library when Sift starts',
 		openLastAtStart: 'Open the last used library instead',
 		cannotChoose: "Sift couldn't save which library opens at start. Try again in a moment.",
 		cannotForget: "Sift couldn't remove that library from the list. Try again in a moment.",
-		/** Deleting a library in the libraries folder: to the Recycle Bin, its name typed first. */
 		remove: {
 			begin: 'Delete\u2026',
 			ask: (name: string) => `Delete ${name}?`,
@@ -151,13 +131,11 @@ export const COPY = {
 		},
 		none: 'No other libraries yet.',
 		newLabel: 'New library',
-		/** The heading over Migrate from Stash and Import a database file, on Backup and restore. */
 		importLibrary: 'Import a library',
 		newPlaceholder: 'Name',
 		create: 'Create and open',
 		createdHelp: 'Create an empty library with you as its admin. It uses the same password.',
 		createdIn: 'Created in ',
-		/** Where a new library is kept: the libraries folder unless another is chosen. */
 		where: {
 			label: 'New library location',
 			help: 'Choose a folder for the next library you create, for example on a larger drive.',
@@ -170,7 +148,6 @@ export const COPY = {
 		chooseMore:
 			"Sift opens a library's own sift.sqlite3 file from its current location. It copies any other Sift database to a new library folder in the same location, and doesn't change the original.",
 		importFile: 'Import a database file',
-		/* From another computer: the picker of the computer running Sift opens only on its screen. */
 		pickThere: (machine: string | null) =>
 			`To choose a database file on ${machine ?? 'the computer running Sift'}, use the Sift app there.`,
 		importChoose: 'Choose a file\u2026',
@@ -182,7 +159,6 @@ export const COPY = {
 		cannotList: "Sift couldn't load the list of libraries. Reload the page to try again.",
 		stillSwitching: 'Sift is still opening the library. Reload this page in a moment.',
 		cannotSwitch: "Sift couldn't open that library. Try again in a moment.",
-		/** Duplicate this library: a second library made from this one, beside "New library". */
 		duplicate: {
 			name: 'Duplicate this library',
 			help: 'Create a copy of this library, so you can try changes without affecting the original.',
@@ -206,7 +182,6 @@ export const COPY = {
 				"Sift couldn't calculate how much space the copy needs. Reload the page to try again.",
 			cannotStart: "Sift couldn't start the copy. Try again in a moment."
 		},
-		/** Bringing a Stash library in: read its database, then bring it into this library. */
 		stash: {
 			name: 'Migrate from Stash',
 			help: "Import your People, Sites, Tags, ratings and markers from Stash. This doesn't change your Stash library.",
@@ -250,7 +225,6 @@ export const COPY = {
 			opening: (name: string) => `Opening ${name}\u2026`,
 			stillOpening: 'Sift is still opening the new library. Reload this page in a moment.',
 			cannotCreate: "Sift couldn't create the new library. Try again in a moment.",
-			/* Only the kinds that have any: "0 Sites and 0 Tags" is a count of nothing said twice. */
 			favorites: (people: number, sites: number, tags: number) => {
 				const kinds = [
 					[people, 'People'],
@@ -267,7 +241,6 @@ export const COPY = {
 				`${counted(people)} People, ${counted(sites)} Sites and ${counted(scenes)} files matched to a stash-box, whose People and Sites stay linked`,
 			filters: (all: number, over: number) =>
 				`${counted(all)} saved filters, ${counted(over)} of them for files, which become saved searches where Sift has the same filter`,
-			/** One pair of folders by name; more are counted, over the fold that lists each pair. */
 			matched: (pairs: readonly (readonly [string, string])[]) =>
 				`${pairs.length === 1 ? `Stash's folder ${pairs[0][0]} is matched to ${pairs[0][1]}` : `${counted(pairs.length)} of Stash's folders match folders`} in this library by name. Sift matches the rest using their fingerprints.`,
 			matchedFold: 'Show which',
@@ -275,8 +248,6 @@ export const COPY = {
 			matchedNoun: 'folders',
 			noneMatched:
 				"None of Stash's folders match a folder in this library by name, so Sift matches files using their fingerprints.",
-			/* Everything that stays behind, said in full, one thing a line, under a fold on the
-			   pane. */
 			notComingFold: "What Sift doesn't import from Stash",
 			notComing: [
 				'The dates you played files or used the O counter, because Stash estimates most of them. Sift does import the counts, your last position and your total viewing time.',
@@ -298,7 +269,6 @@ export const COPY = {
 			waitingLede:
 				"These Stash files aren't in this library yet. Sift adds their details after you import them. The path shows where the file is in Stash.",
 			waitingNoun: 'waiting',
-			/** What one waiting row is: a picture, or else a file (Stash's own word for it is not ours). */
 			kindOf: (kind: string) => (kind === 'image' ? 'Picture' : 'File'),
 			stars: (n: number) => (n === 1 ? '1 star' : `${counted(n)} stars`),
 			markerAt: (title: string, at: string) => (title ? `${title} at ${at}` : `A marker at ${at}`),
@@ -374,7 +344,6 @@ export const SEARCHABLE: Searchable[] = [
 		help: COPY.switcher.stash.help,
 		keywords: 'stash migrate migration import move from stash performers studios scenes markers'
 	},
-	/* Every other name the pane draws, so the search finds each (`check_settings_search_covers_panes.js`). */
 	{
 		name: COPY.now.row,
 		section: 'backup',

@@ -1,7 +1,5 @@
 <script lang="ts">
-	/* The player's own window in the Sift app (`PopoutWindow`): the shell opens it here, on the file
-	   and the second it was handed. Anything else in the address draws nothing.
-	   WHY NOT FRAMED: the whole window is the picture, with no page around it. */
+	/* WHY NOT FRAMED: the whole window is the picture, with no page around it. */
 	import { page } from '$app/state';
 	import PopoutWindow from '$lib/components/player/PopoutWindow.svelte';
 

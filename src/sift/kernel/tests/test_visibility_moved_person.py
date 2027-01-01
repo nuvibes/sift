@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A person of many files given another nationality is a recorded move: its write reads no member
-and moves nobody's rows, its counts follow in pages and end exact. A task about to write what a
-waiting move would be read whole for can run the pages first. A library at version 37 takes the
-new triggers without a rebuild."""
 
 from __future__ import annotations
 
@@ -31,7 +27,6 @@ _COUNTRY = "UPDATE people SET country = ? WHERE id = ?"
 
 
 async def _person(database: Database, person: str) -> set[str]:
-    """The files of a person of many, who has a nationality."""
     await database.execute(_COUNTRY, ("SE", person))
     while await visibility_refill.next_page(database):
         pass
@@ -62,12 +57,10 @@ async def test_a_person_given_another_nationality_waits_and_ends_exact(library: 
     assert before.get("SE", 0) >= len(files)
     await database.execute(_COUNTRY, ("NO", lib.person))
     await _recorded(database, files)
-    # Counted under the old nationality until its page.
     assert await _nationalities(database, lib.admin) == before
     assert await _paged(database, shown) > 1
     after = await _nationalities(database, lib.admin)
     assert after.get("NO", 0) - before.get("NO", 0) == len(files)
-    # And none at all, which counts the files under no nationality.
     await database.execute(_COUNTRY, (None, lib.person))
     await _recorded(database, files)
     assert await _paged(database, shown) > 1
@@ -95,7 +88,6 @@ async def test_the_pages_run_until_no_move_waits(
     _lib, database = library
     username, _here, there, files = await _username(database)
     monkeypatch.setattr(visibility_refill, "PACED", lambda: _small(150))
-    # Nothing waits: no page is run.
     await visibility_refill.until_no_move_waits(database)
     await database.execute(_MOVE_USERNAME, (there, username))
     assert await _waiting(database) == files
@@ -108,11 +100,10 @@ async def test_the_pages_run_until_no_move_waits(
 async def test_a_library_at_version_thirty_seven_takes_the_told_moves_without_a_rebuild(
     temp_db: Database, world: World
 ) -> None:
-    """The version 38 step: the triggers rewritten and the new step's view made, nothing rebuilt."""
     step = "visibility_step_" + visibility_moving.MOVED[visibility_moving.PERSON]
     async with temp_db.write() as connection:
         await visibility._drop_triggers(connection)
-        # nosemgrep: sift-no-string-built-sql (a constant view name)
+        # nosemgrep: sift-no-string-built-sql
         await connection.execute("DROP VIEW " + step)
         await connection.execute("DELETE FROM viewer_stats")
         await visibility.initialize(connection, 37)
@@ -122,7 +113,6 @@ async def test_a_library_at_version_thirty_seven_takes_the_told_moves_without_a_
                 "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis_%'"
             )
         }
-        # Not rebuilt: the totals taken away above are still gone.
         assert not await connection.execute_fetchall("SELECT 1 FROM viewer_stats")
     built = {name: ddl for name, _table, ddl in visibility.triggers()}
     assert set(present) == set(built)

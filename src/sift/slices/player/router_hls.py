@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The HLS routes: the master and media playlists and the segments, split out of the player's router."""
 
 from __future__ import annotations
 
@@ -42,6 +41,7 @@ async def hls_master(
 
     Declared before `hls/{segment}`, which would otherwise match "master.m3u8".
     """
+    # quirk: FastAPI matches routes in the order they are declared, so a parameter takes a word declared after it
     asset = await _open(access, viewer, asset_id)
     body = master_playlist(asset, base_url=f"/api/assets/{asset_id}/hls")
     return Response(
@@ -106,14 +106,12 @@ async def hls_segment(
         produced = await player.segment(asset, index=index, plan=plan, who=viewer.id)
     except SegmentUnavailable as error:
         log.warning("player.segment_unavailable", asset_id=asset_id, index=index, error=str(error))
-        # 503, not 404: a failed build must not look like a refusal.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Sift couldn't load the next part of the video. Try again.",
         ) from None
 
     try:
-        # A conversion is ffmpeg's, which carries the source's tags over: none of them a place.
         instead = None if viewer.is_admin else await _place_free(produced.path)
     except places.CannotRemovePlaces:
         await _dropped(produced)
@@ -140,38 +138,33 @@ async def hls_segment(
 
 
 async def _place_free(path: Path) -> bytes | None:
-    """A segment's bytes with its places taken out, or None when it carries none."""
     return await asyncio.to_thread(places_served.sent_instead, path)
 
 
 async def _dropped(produced: Segment) -> None:
-    """A segment made for this request alone, removed once it is sent or refused."""
     if produced.ephemeral:
         await asyncio.to_thread(produced.path.unlink, missing_ok=True)
 
 
 def _whole(size: int) -> Any:
     span = byte_range(f"bytes=0-{max(0, size - 1)}", max(1, size))
-    assert span is not None  # noqa: S101 - a constructed range is always parseable
+    assert span is not None  # noqa: S101
     return span
 
 
 def _segment_index(segment: str, asset: Asset) -> int:
-    """Which segment `0.m4s` or `init.mp4` names; 404 for anything else, before the filesystem."""
     if segment == tuning.INIT_SEGMENT_NAME:
         return -1
     if not segment.endswith(tuning.SEGMENT_SUFFIX):
         raise _missing()
     raw = segment[: -len(tuning.SEGMENT_SUFFIX)]
     index = as_int(raw)
-    # Only the init segment is under zero.
     if index is None or index < 0 or index >= policy.segment_count(asset.duration_ms):
         raise _missing()
     return index
 
 
 def _plan_from_query(request: Request, asset: Asset) -> policy.Plan:
-    """The plan this segment is asked under, validated: a height must be one of the ladder's."""
     height: int | None = None
     candidate = as_int(request.query_params.get("height"))
     if candidate is not None:

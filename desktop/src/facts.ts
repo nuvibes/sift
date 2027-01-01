@@ -1,5 +1,3 @@
-/* The facts of this device a report needs, written once per start of the backend. */
-
 import { app } from 'electron';
 import * as fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +6,6 @@ import * as path from 'node:path';
 
 import { log, type Fields } from './log';
 
-/** The bundled packages that carry native code, by the name their dist-info folder starts with. */
 export const NATIVE = [
 	'onnxruntime',
 	'numpy',
@@ -20,7 +17,6 @@ export const NATIVE = [
 	'blake3'
 ] as const;
 
-/** The version in a Windows file's fixed version block; null where it has none. */
 function versionIn(data: Buffer): string | null {
 	const at = data.indexOf(Buffer.from([0xbd, 0x04, 0xef, 0xfe]));
 	if (at < 0 || data.length < at + 16) return null;
@@ -29,7 +25,6 @@ function versionIn(data: Buffer): string | null {
 	return `${high >>> 16}.${high & 0xffff}.${low >>> 16}.${low & 0xffff}`;
 }
 
-/** A Windows file's version, from its fixed version block; null where it has none. */
 export function fileVersion(file: string): string | null {
 	try {
 		return versionIn(fs.readFileSync(file));
@@ -38,8 +33,6 @@ export function fileVersion(file: string): string | null {
 	}
 }
 
-/** `fileVersion` off the main thread: a runtime library is read whole, which took half a second on
- *  a slow disk while the window waited. */
 export async function fileVersionSoon(file: string): Promise<string | null> {
 	try {
 		return versionIn(await readFile(file));
@@ -48,14 +41,11 @@ export async function fileVersionSoon(file: string): Promise<string | null> {
 	}
 }
 
-/** Each native package's version, read off the dist-info folders beside the interpreter. */
 export function nativeVersions(packages: string): Fields {
 	let names: string[] = [];
 	try {
 		names = fs.readdirSync(packages);
-	} catch {
-		/* no packages: every one reads as missing */
-	}
+	} catch {}
 	const found: Fields = {};
 	for (const one of NATIVE) {
 		const folder = names.find((name) => name.toLowerCase().startsWith(`${one}-`));
@@ -72,7 +62,6 @@ function systemRuntime(): string {
 	return path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'msvcp140.dll');
 }
 
-/** The facts of this start: the interpreter is the bundled one, or a checkout's. */
 export function startFacts(
 	python: string,
 	held: boolean,
@@ -97,7 +86,6 @@ export function startFacts(
 	};
 }
 
-/** Write this start's facts to the app's log, and hand them back. */
 export async function writeFacts(python: string, held: boolean): Promise<Fields> {
 	const [beside, system] = await Promise.all([
 		fileVersionSoon(path.join(runtimeHome(python), 'msvcp140.dll')),

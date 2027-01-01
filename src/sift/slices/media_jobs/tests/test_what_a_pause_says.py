@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the queue's rows and passes say under a pause: a swap started before Pause all tasks is
-left to run and not drawn Paused, and a pass paused with nothing waiting still says so."""
 
 from __future__ import annotations
 
@@ -38,7 +36,6 @@ def test_a_swap_waiting_for_a_worker_is_not_drawn_paused_by_a_pause_of_every_tas
 
 
 async def _under(pause: Pause, steps: StepSummary | None, state: JobState) -> JobView:
-    """A scan's row as the list says it under this pause."""
     row: Any = JobView.model_construct(id="a", type="scan", state=state, steps=steps)
     job: Any = SimpleNamespace(id="a", payload={})
     holding = SimpleNamespace(
@@ -55,7 +52,6 @@ async def _under(pause: Pause, steps: StepSummary | None, state: JobState) -> Jo
         (Pause(), {"running": 1}, False),
         (Pause(everything=True), {"running": 1}, True),
         (Pause(types=frozenset({"scan"})), {"queued": 4}, True),
-        # Its other steps go on for as long as they take: it is in progress.
         (Pause(types=frozenset({"scan"})), {"running": 1}, False),
         (Pause(everything=True), None, True),
     ],
@@ -109,7 +105,6 @@ def test_paused_work_says_no_time_and_says_one_again_after_resume(
     sign_in(client, "admin")
 
     def said() -> list[tuple[object, bool]]:
-        """The scan's row and near duplicates': the reason, and whether anything is said of time."""
         page = client.get("/api/jobs").json()
         rows = [page["families"]["scan"]]
         rows += [one for one in page["housekeeping"] if one["job_type"] == "dedup_scan"]

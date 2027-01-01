@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Over HTTP: a guest's History, box lines and tag lists name nothing they may not be shown."""
 
 from __future__ import annotations
 
@@ -62,8 +61,6 @@ def _linked_event(path: Path, admin: str, joined: str, person: str) -> None:
 
 
 def seeded(client: TestClient, library: Library, admin: str) -> Things:
-    """A Site, person and tag on the shared file, each filled by a box naming a hidden Site, tag
-    and username; a second box linked to the Site before runs were recorded."""
     one = Things(new_id(), new_id(), new_id(), new_id(), new_id(), new_id())
     box, older, username = new_id(), new_id(), new_id()
     link = "INSERT INTO {}_stash_box_links ({}_id, box_id, remote_id, payload, fetched_at) VALUES (?, ?, 'r1', ?, ?)"

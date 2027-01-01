@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Two lookups cost the same however full their table is: the songs a deleted file's own was the
-source of, and the people of one name."""
 
 from __future__ import annotations
 
@@ -39,7 +37,6 @@ async def _steps_to_delete(database: Database, asset: str) -> int:
         return 0
 
     async with database.write() as connection:
-        # The first statement after a change to the schema reads it whole; not this delete's work.
         await connection.execute_fetchall("SELECT COUNT(*) FROM sqlite_schema")
         await connection.set_progress_handler(step, 1)
         await connection.execute("DELETE FROM assets WHERE id = ?", (asset,))
@@ -55,7 +52,6 @@ async def test_a_deleted_file_reads_no_song_that_came_from_another(temp_db: Data
         await connection.execute(_SONG, (song,))
         await connection.execute(_NAMED, (source, song, None))
         await connection.execute(_NAMED, (named, song, origin))
-    # The first delete of a connection compiles the triggers.
     await _steps_to_delete(temp_db, warmed)
     before = await _steps_to_delete(temp_db, first)
     async with temp_db.write() as connection:
@@ -92,5 +88,4 @@ async def test_a_person_is_found_by_name_without_reading_everybody(temp_db: Data
     among = await called("esme WRENFIELD")
 
     assert among[1] == alone[1] == [person]
-    # An index a level deeper adds a step or two.
     assert among[0] - alone[0] < 10

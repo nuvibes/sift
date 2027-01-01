@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An ordinary test's application starts on a library already made, instead of an empty folder.
-
-Making the schema is most of a start's time, and the same for every test. Each test process makes
-one library with the running code's own schema steps, keeps it in memory, and writes it into a
-test's empty data folder as the application opens it. The start also hashes passwords at the floor
-cost and is told of no graphics cards, which on Windows are the ones this machine has. What one
-start can do for every later one of its process is done once (`once_a_process`), and nothing is
-looked for that only an older library is owed (`owes_nothing`).
-
-A test about any of these is marked `starts_empty`, and gets a real first start.
-"""
 
 from __future__ import annotations
 
@@ -47,8 +36,6 @@ STARTS_EMPTY = "starts_empty"
 
 @dataclass(frozen=True, slots=True)
 class MadeOf:
-    """What a library is made of: every registered component, its steps, and every invariant."""
-
     components: dict[str, SchemaComponent]
     invariants: dict[str, Invariant]
 
@@ -59,8 +46,6 @@ def registered_now() -> MadeOf:
 
 @dataclass(frozen=True, slots=True)
 class PreparedLibrary:
-    """A library's file as it stood once closed, and what made it."""
-
     file: bytes
     made_of: MadeOf
     process: int
@@ -77,12 +62,10 @@ async def _made_at(path: Path) -> None:
 
 
 def make_library() -> PreparedLibrary:
-    """Make a library from nothing with the schema steps registered now."""
     made_of = registered_now()
     with tempfile.TemporaryDirectory(prefix="sift-prepared-") as folder:
         path = Path(folder) / DATABASE_FILENAME
         asyncio.run(_made_at(path))
-        # A log left beside the file would hold rows a copy of the file alone does not.
         left = sorted(one.name for one in Path(folder).iterdir())
         if left != [DATABASE_FILENAME]:
             raise RuntimeError(f"the prepared library was not closed whole: {left}")
@@ -91,13 +74,10 @@ def make_library() -> PreparedLibrary:
 
 @dataclass(slots=True)
 class _State:
-    #: Whether the test running now starts on the prepared library.
     ordinary: bool = False
     library: PreparedLibrary | None = None
     installed: bool = False
-    #: The file last put in a data folder, not opened yet: nothing in it is due.
     given_at: Path | None = None
-    #: The data folders whose last start was the first on the library put there.
     new: set[Path] = field(default_factory=set)
 
 
@@ -105,19 +85,15 @@ _STATE = _State()
 
 
 def prepared_library() -> PreparedLibrary | None:
-    """The library this process gives its ordinary tests, or None before it has made one."""
     return _STATE.library
 
 
 def just_given(path: Path) -> bool:
-    """Whether this file is the prepared library, never opened since it was put there."""
     given, _STATE.given_at = _STATE.given_at == path, None
     return given
 
 
 def _give(data_dir: Path) -> None:
-    """Put the prepared library in an empty data folder. A folder with a library of its own is left
-    alone, and so is one a test means to start with other components than the library is made of."""
     library = _STATE.library
     path = data_dir / DATABASE_FILENAME
     _STATE.new.discard(data_dir)
@@ -131,7 +107,6 @@ def _give(data_dir: Path) -> None:
 
 
 def _install() -> None:
-    """Put the answers in front of the application's start, for the life of the process."""
     from sift.slices import auth
     from sift.wiring import lifespan
     from sift.wiring.storage import build_storage
@@ -149,7 +124,6 @@ def _install() -> None:
     def at_the_floor(total_ram_bytes: int | None) -> auth.Argon2Params:
         return params_for(None if _STATE.ordinary else total_ram_bytes)
 
-    # `probe` and `reprobe` both list the cards through it, so a test's machine has none to show.
     listed = hardware.windows_display_adapters
 
     @functools.wraps(listed)
@@ -166,10 +140,7 @@ def _install() -> None:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item: pytest.Item) -> None:
-    """Decide how this test's application starts, before any fixture of it has run: a fixture may
-    start one for its whole module, and may stand in for a step the library is made with."""
     _STATE.ordinary = item.get_closest_marker(STARTS_EMPTY) is None
-    # Without the application loaded there is nothing to start, and a unit test starts nothing.
     if "sift.main" not in sys.modules or item.get_closest_marker("unit") is not None:
         return
     if not _STATE.installed:

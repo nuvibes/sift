@@ -1,14 +1,11 @@
-/* NOTHING READS THE SURFACE-STEP HOVERS: THEY ARE GONE. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, it } from 'vitest';
 
-/** `src/`, which holds `app.css` and every component that could dress itself. */
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** A read of either retired name, spaced any way CSS allows. */
 const READS = /var\(\s*--hover-surface(?:-raised)?\s*[,)]/;
 
 function filesUnder(from: string): string[] {
@@ -30,7 +27,6 @@ const READING = filesUnder(SOURCE)
 	.sort();
 
 it('is reading a real tree', () => {
-	// A survey matching nothing would pass for ever.
 	expect(filesUnder(SOURCE).length).toBeGreaterThan(100);
 });
 

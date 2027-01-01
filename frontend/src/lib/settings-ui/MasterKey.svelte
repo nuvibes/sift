@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A new key for the saved cookies, keys and tunnels: the password, then one press. */
 	/* LIVE: nothing moves it (only this form changes the key) */
 	import { Button, FormCard, PasswordInput, Hint } from '$lib/components/common';
 	import { api, ApiError } from '$lib/api/client';

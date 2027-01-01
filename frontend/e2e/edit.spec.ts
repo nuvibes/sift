@@ -3,10 +3,6 @@ import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { settled } from './settled';
 
-/* The editor in a real browser: the rules are the server's, so these check the joins of the
- * geometry: which gestures a file is offered, what a drag puts in the request, that the panel
- * reports the server's rectangle, that a rectangle follows a turn, that the sheet holds still. */
-
 type Media = 'image' | 'video' | 'gif';
 
 function anAsset(media: Media, over: Record<string, unknown> = {}) {
@@ -65,19 +61,16 @@ function aVerdict(over: Partial<Verdict> = {}): Verdict {
 
 type Step = Record<string, unknown>;
 
-/** The steps the last request carried, or nothing when none has gone out. */
 function lastSteps(asked: Record<string, unknown>[]): Step[] {
 	return (asked.at(-1)?.steps as Step[]) ?? [];
 }
 
-/* Every preflight in order: the panel re-asks on every change, so the LAST one is what counts. */
 async function serve(
 	page: Page,
 	media: Media,
 	options: {
 		verdict?: (body: Record<string, unknown>) => Verdict;
 		asset?: Record<string, unknown>;
-		/** What the panel is told the picture measures as it is SEEN. */
 		frame?: { width: number; height: number };
 	} = {}
 ): Promise<{ asked: Record<string, unknown>[]; started: Record<string, unknown>[] }> {
@@ -100,7 +93,6 @@ async function serve(
 	await page.route('**/api/assets/e1/view', (route) => route.fulfill({ status: 204, body: '' }));
 	await page.route('**/api/assets/e1/stream', (route) => route.fulfill({ status: 404 }));
 
-	/* An edit lands a new file beside the original, so a folder to write into is served. */
 	await page.route('**/api/library/roots', (route) =>
 		route.fulfill({
 			status: 200,
@@ -164,7 +156,6 @@ async function serve(
 	return { asked, started };
 }
 
-/** Open the file's Options menu, the three dots, by its accessible name. */
 async function openTheOptions(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Options for this file', exact: true }).click();
 }
@@ -177,10 +168,7 @@ async function openTheEditor(page: Page, verb: 'Modify' | 'Trim' = 'Modify'): Pr
 	await settled(page.getByRole('alertdialog'));
 }
 
-/** Drag one of the rectangle's handles to a point given as a fraction of the picture. */
 async function dragGrip(page: Page, grip: string, to: { x: number; y: number }): Promise<void> {
-	/* Through the runner's checks, so a press does not land while the opening menu is still
-	   closing, with fonts loaded and the box still so the stage does not reflow under it. */
 	const stage = page.locator('figure.stage');
 	await page.evaluate(() => document.fonts.ready);
 	await expect
@@ -192,7 +180,6 @@ async function dragGrip(page: Page, grip: string, to: { x: number; y: number }):
 		.toBe(true);
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		await page.locator(`[data-grip="${grip}"]`).hover();
-		// Read before the press; a stage that moved under the drag is dragged again.
 		const box = (await stage.boundingBox())!;
 		await page.mouse.down();
 		await page.mouse.move(box.x + box.width * to.x, box.y + box.height * to.y, { steps: 10 });
@@ -202,8 +189,6 @@ async function dragGrip(page: Page, grip: string, to: { x: number; y: number }):
 	}
 }
 
-/** The asks once the dialog has answered about the rectangle as drawn; the button is dead until
-then. */
 async function askedAboutTheDrawnRectangle(
 	page: Page,
 	traffic: { asked: Record<string, unknown>[] }
@@ -217,17 +202,12 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 });
 
-// --- which gestures a kind of file is offered ---------------------------------------------------
-
 test('a clip is offered Trim and a photograph is offered Modify', async ({ page }) => {
-	/* Both kinds of file in one test, so the two words cannot drift. Modify, not Edit: "Edit" is
-	 * what half the application means by renaming. */
 	await serve(page, 'video');
 	await page.goto('/asset/e1');
 	await openTheOptions(page);
 	await expect(page.getByRole('menuitem', { name: 'Trim' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Modify' })).toHaveCount(0);
-	/* Create GIF has its own row rather than being a switch inside Trim. */
 	await expect(page.getByRole('menuitem', { name: 'Create GIF' })).toBeVisible();
 
 	await serve(page, 'image');
@@ -235,7 +215,6 @@ test('a clip is offered Trim and a photograph is offered Modify', async ({ page 
 	await openTheOptions(page);
 	await expect(page.getByRole('menuitem', { name: 'Modify' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Trim' })).toHaveCount(0);
-	// A photograph has no stretch of time, so the row is absent.
 	await expect(page.getByRole('menuitem', { name: 'Create GIF' })).toHaveCount(0);
 });
 
@@ -243,7 +222,6 @@ test('a photograph is offered the gestures you do to a photograph', async ({ pag
 	await serve(page, 'image');
 	await openTheEditor(page);
 
-	// Free is a shape somebody chooses, so it is a button too.
 	const shapes = page.getByRole('group', { name: 'Crop shape' }).getByRole('button');
 	await expect(shapes).toHaveCount(5);
 	await expect(shapes.nth(0)).toContainText('Free');
@@ -261,7 +239,6 @@ test('a video is offered the lengths worth asking for, and marks on the picture'
 	await serve(page, 'video');
 	await openTheEditor(page, 'Trim');
 
-	/* Six buttons, five of them lengths: Create GIF is a pressed state, checked by position. */
 	const lengths = page.getByRole('group', { name: 'Clip length' }).getByRole('button');
 	await expect(lengths).toHaveCount(6);
 	await expect(lengths.nth(0)).toContainText('5s');
@@ -269,12 +246,10 @@ test('a video is offered the lengths worth asking for, and marks on the picture'
 	await expect(lengths.nth(5)).toContainText('Create GIF');
 	await expect(page.getByRole('button', { name: /^Clip start, at/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Clip end, at/ })).toBeVisible();
-	// The marks sit across the video itself.
 	await expect(page.locator('figure.stage video')).toBeVisible();
 });
 
 test('an animation is not offered the editor at all', async ({ page }) => {
-	/* A trim copies packets, and each GIF frame depends on the one before: no trim is offered. */
 	await serve(page, 'gif');
 	await page.goto('/asset/e1');
 	await openTheOptions(page);
@@ -283,10 +258,7 @@ test('an animation is not offered the editor at all', async ({ page }) => {
 	await expect(page.getByRole('menuitem', { name: 'Modify' })).toHaveCount(0);
 });
 
-// --- the geometry, which is the half only a browser can answer ----------------------------------
-
 test('the frame the rectangle is drawn on carries the picture own shape', async ({ page }) => {
-	/* Letterboxed, the pointer is read off the BOX while the numbers are about the PICTURE. */
 	await serve(page, 'image');
 	await openTheEditor(page);
 
@@ -302,14 +274,12 @@ test('a handle dragged over the picture is sent in the picture own pixels', asyn
 	const traffic = await serve(page, 'image');
 	await openTheEditor(page);
 
-	// On a 1600 by 1200 picture the middle is 800 by 600.
 	await dragGrip(page, 'se', { x: 0.5, y: 0.5 });
 
 	const crop = (await askedAboutTheDrawnRectangle(page, traffic)).find(
 		(step) => step.operation === 'crop'
 	)!;
 
-	// Within one per cent: a pointer lands on whole device pixels.
 	expect(Math.abs(Number(crop.width) - 800), `width came out ${crop.width}`).toBeLessThan(16);
 	expect(Math.abs(Number(crop.height) - 600), `height came out ${crop.height}`).toBeLessThan(12);
 	expect(crop.left).toBe(0);
@@ -317,7 +287,6 @@ test('a handle dragged over the picture is sent in the picture own pixels', asyn
 });
 
 test('a rectangle follows the picture when it is turned', async ({ page }) => {
-	/* A rectangle left where its numbers were would cover something else after a turn. */
 	const traffic = await serve(page, 'image');
 	await openTheEditor(page);
 	await dragGrip(page, 'se', { x: 0.5, y: 0.5 });
@@ -327,7 +296,6 @@ test('a rectangle follows the picture when it is turned', async ({ page }) => {
 
 	await expect.poll(() => lastSteps(traffic.asked).length).toBe(2);
 	const steps = await askedAboutTheDrawnRectangle(page, traffic);
-	// The turn first, then the rectangle in the frame it made, its sides swapped.
 	expect(steps[0]).toMatchObject({ operation: 'rotate', turn: 'right' });
 	expect(Math.abs(Number(steps[1].width) - 600)).toBeLessThan(12);
 	expect(Math.abs(Number(steps[1].height) - 800)).toBeLessThan(16);
@@ -336,7 +304,6 @@ test('a rectangle follows the picture when it is turned', async ({ page }) => {
 test('the sheet does not move under the pointer while a rectangle is being dragged', async ({
 	page
 }) => {
-	/* The lines under the picture hold still, or the centred sheet slides under the drag. */
 	await serve(page, 'image');
 	await openTheEditor(page);
 
@@ -358,7 +325,6 @@ test('the sheet does not move under the pointer while a rectangle is being dragg
 test('a photograph stored in two places asks which copy, and sends the one chosen', async ({
 	page
 }) => {
-	/* The server refuses a file in two places with no copy named; the dialog names one. */
 	const traffic = await serve(page, 'image', {
 		verdict: (body) =>
 			body.location_id
@@ -375,7 +341,6 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 			status: 200,
 			contentType: 'application/json',
 			body: JSON.stringify({
-				// On offer when any copy can be changed: the dialog asks which.
 				can_organize: true,
 				reason: null,
 				undo_move_id: null,
@@ -407,7 +372,6 @@ test('a photograph stored in two places asks which copy, and sends the one chose
 });
 
 test('nothing is asked about a photograph nothing has been done to yet', async ({ page }) => {
-	/* Nothing to ask about, and an invented edit would name the copy after it. */
 	const traffic = await serve(page, 'image');
 	await openTheEditor(page);
 
@@ -416,19 +380,14 @@ test('nothing is asked about a photograph nothing has been done to yet', async (
 });
 
 test('a photograph a camera turned is aimed at the way it is seen', async ({ page }) => {
-	/* Stored 1600 by 1200, drawn 1200 by 1600: the browser obeys the camera's note unasked. */
 	await serve(page, 'image', { frame: { width: 1200, height: 1600 } });
 	await openTheEditor(page);
 
-	/* The panel does not print the frame's numbers; the stage's shape is the claim. */
 	const box = (await page.locator('figure.stage').boundingBox())!;
 	expect(Math.abs(box.width / box.height - 1200 / 1600)).toBeLessThan(0.02);
 });
 
-// --- what the panel says about what will happen -------------------------------------------------
-
 test('the size reported back is the one the server will really cut', async ({ page }) => {
-	/* Colour is stored at half resolution, so odd sizes round down: 605 said, 604 on disk. */
 	await serve(page, 'image', {
 		verdict: () =>
 			aVerdict({
@@ -502,7 +461,6 @@ test('a cut says it may start a moment early, which is the price of it being ins
 });
 
 test('the two handles cannot be dragged past each other', async ({ page }) => {
-	/* Crossed, the server refuses with a sentence about length, nothing to do with the press. */
 	const traffic = await serve(page, 'video');
 	await openTheEditor(page, 'Trim');
 
@@ -541,7 +499,6 @@ test('a plain press on the kept part looks there, and a drag slides the piece', 
 test('a video that has never had a strip built still edits, and asks for none', async ({
 	page
 }) => {
-	/* The frames come from the video itself, so a video added a moment ago is editable. */
 	let stripAsked = 0;
 	await page.route('**/api/assets/*/sprite*', (route) => {
 		stripAsked += 1;
@@ -550,12 +507,9 @@ test('a video that has never had a strip built still edits, and asks for none', 
 	await serve(page, 'video');
 	await openTheEditor(page, 'Trim');
 
-	// The panel works and asks for no strip at all: the video is its own preview.
 	await expect(page.getByRole('button', { name: /^Clip start, at/ })).toBeVisible();
 	expect(stripAsked).toBe(0);
 });
-
-// --- and starting it ------------------------------------------------------------------------------
 
 test('saving sends the edit that was asked about and says it is running', async ({ page }) => {
 	const traffic = await serve(page, 'image');
@@ -593,7 +547,6 @@ test('the name the copy will have can be typed over, and the extension cannot', 
 });
 
 test('one file is edited from the menu and a selection is compressed', async ({ page }) => {
-	/* Both verbs land a new file, so the library needs a folder it may write to. */
 	await serve(page, 'image');
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();

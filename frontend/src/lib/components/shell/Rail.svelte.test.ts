@@ -1,13 +1,3 @@
-/*
- * The rail, and the one thing on it that reports as well as navigates.
- *
- * Sift works in the background, which leaves nothing on screen saying so: a file dropped into a
- * watched folder is probed, thumbnailed and previewed with no sign of it except the jobs queue. The
- * jobs queue is a section of Settings, and an ambient "something is happening" must not live only
- * on a screen nobody has open, so the Settings gear turns, and it is also the way to the queue that
- * is turning it.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -19,10 +9,8 @@ import codepoints from '$lib/generated/icon-codepoints.json';
 import { rail } from './rail-state.svelte';
 import { noServerAt } from '../../../test-setup';
 
-/* Left unanswered on purpose: the note that the Downloads outcomes were seen, which this file does not follow. */
 noServerAt('/api/downloads/seen');
 
-/* The press behind the leaf and the bolt, caught here: what it sends is `turbo-mode.test.ts`'s. */
 const presses = vi.hoisted(() => ({ asked: [] as boolean[], answer: Promise.resolve() }));
 vi.mock('./turbo-mode', async (original) => ({
 	...(await original<typeof import('./turbo-mode')>()),
@@ -32,9 +20,6 @@ vi.mock('./turbo-mode', async (original) => ({
 	})
 }));
 
-/* Mutable, so one file can render the rail as both an admin and a guest. `vi.hoisted` because a
- * `vi.mock` factory is lifted above every ordinary declaration in the file and would otherwise
- * close over a variable that does not exist yet. */
 const mocks = vi.hoisted(() => ({
 	session: { isAdmin: true, isSignedIn: true },
 	saved: { items: [] as { id: string; name: string; query: string }[], ensure: () => {} }
@@ -61,8 +46,6 @@ afterEach(() => {
 	presses.answer = Promise.resolve();
 	mocks.session.isAdmin = true;
 	mocks.saved.items = [];
-	// The rail's arrangement is one object for the whole application, so a test that rearranges it
-	// hands the next one a rail somebody else moved.
 	rail.reset();
 	rail.editing = false;
 	host?.remove();
@@ -76,13 +59,11 @@ function render() {
 	return host;
 }
 
-/** A nav link's icon wrapper (the thing that turns) by its destination. */
 function glyphOf(href: string): HTMLElement {
 	const link = host.querySelector(`a[href="${href}"]`) as HTMLElement;
 	return link.querySelector('.glyph') as HTMLElement;
 }
 
-/** The glyph character rendered inside a link, so a swap from one icon to another is observable. */
 function glyphChar(href: string): string {
 	return (glyphOf(href).querySelector('.icon') as HTMLElement).textContent ?? '';
 }
@@ -105,11 +86,6 @@ describe('the busy gear on Settings', () => {
 	});
 
 	it('turns for work that brings nothing in, which is most of it', () => {
-		/*
-		 * The gear turns for any work in flight except a download (`working`), not only arriving
-		 * work (`busy`: imports, probes, thumbnails), so a library-wide face pass turns it too, on
-		 * the item that leads to the queue running it, whatever kind of work it is.
-		 */
 		render();
 		imports.busy = 0;
 		imports.downloading = 0;
@@ -131,8 +107,6 @@ describe('the busy gear on Settings', () => {
 	});
 
 	it('does not turn for a download alone: that is the Downloads item now', () => {
-		// A download does not turn the gear: it is excluded from `working` outright, so a lone
-		// download leaves the gear still.
 		render();
 		imports.busy = 1;
 		imports.downloading = 1;
@@ -144,8 +118,6 @@ describe('the busy gear on Settings', () => {
 });
 
 describe('the Downloads row while a download fetches', () => {
-	/* Nothing turns for a download: the Downloads screen shows each download's progress, and a
-	 * second thing spinning in the corner would be a distraction. */
 	it('keeps its own glyph, still, and nothing in the rail turns for it', () => {
 		render();
 		const idle = glyphChar('/downloads');
@@ -171,7 +143,6 @@ describe('the Downloads row while a download fetches', () => {
 	});
 });
 
-/** A queue page carrying only what the leaf reads. */
 function queuePage(facts: {
 	running: number;
 	stepping_back: boolean;
@@ -186,7 +157,6 @@ function queuePage(facts: {
 	} as unknown as NonNullable<typeof imports.queue>;
 }
 
-/** The leaf or bolt's button, or null. */
 function turboModeButton(): HTMLButtonElement | null {
 	return host.querySelector('.turbo-mode button');
 }
@@ -201,15 +171,12 @@ describe('the leaf and the bolt above the rule', () => {
 		expect(button).not.toBeNull();
 		expect(button?.getAttribute('aria-pressed')).toBe('false');
 		expect(button?.getAttribute('aria-label')).toBe('Turbo mode');
-		// Above the rule, in the bottom half.
 		const footer = host.querySelector('.group.footer') as HTMLElement;
 		const rule = footer.querySelector('.rail-rule') as HTMLElement;
 		const holder = footer.querySelector('.turbo-mode') as HTMLElement;
 		expect(holder.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
-	/* A window too short for the whole list has no room to spare above the rule, so a leaf that
-	   took its room as it came moved every row under it. */
 	it('keeps its room for an admin before the leaf comes, so no row moves as it does', () => {
 		render();
 		const rows = () => [...(host.querySelector('.footer') as HTMLElement).children];
@@ -285,7 +252,6 @@ describe('the leaf and the bolt above the rule', () => {
 		);
 	});
 
-	/* Read from the stylesheet: a pressed ghost would otherwise sit in a filled circle at rest. */
 	it('draws the bolt yellow on the bare ground, its circle only under the pointer', () => {
 		const at = source.indexOf(
 			".turbo-mode :global(.btn.ghost.rail-turbo-mode[aria-pressed='true']:hover:not(:disabled)) {"
@@ -308,7 +274,6 @@ describe('the leaf and the bolt above the rule', () => {
 		turboModeButton()?.click();
 		turboModeButton()?.click();
 		flushSync();
-		// One press at a time, and never dimmed while it is out.
 		expect(presses.asked).toEqual([true]);
 		expect(turboModeButton()?.disabled).toBe(false);
 		expect(turboModeButton()?.className).not.toContain('dimmed');
@@ -329,7 +294,6 @@ describe('the leaf and the bolt above the rule', () => {
 		flushSync();
 		expect(turboModeButton()).toBeNull();
 
-		// Nobody here: the full count by itself, neither flag set.
 		imports.queue = queuePage({ running: 12, stepping_back: false, turbo_mode: false });
 		flushSync();
 		expect(turboModeButton()).toBeNull();
@@ -358,9 +322,6 @@ describe('the leaf and the bolt above the rule', () => {
 });
 
 describe('what the rail contains, and in what order', () => {
-	/* The order is a decision, not an accident, so it is written down somewhere that fails when it
-	 * changes. The top group is the ways of looking at a library; the bottom group is the places
-	 * you go TO. */
 	it('lists the ways of looking, in the order they were chosen', () => {
 		render();
 
@@ -397,8 +358,6 @@ describe('what the rail contains, and in what order', () => {
 	});
 
 	it('keeps Library and Jobs out of it entirely', () => {
-		// Both are sections of Settings. A rail slot pointing at them would be a second way to
-		// somewhere with one home, and they have no routes of their own.
 		render();
 
 		expect(host.querySelector('a[href="/library"]')).toBeNull();
@@ -414,15 +373,9 @@ describe('what the rail contains, and in what order', () => {
 	});
 });
 
-/*
- * A window snapped to half of a 1920 screen is about 960 wide, which the desktop window allows.
- * The rail goes icon-only there and keeps every row: a row that comes and goes as the window is
- * resized is one nobody can learn where to find.
- */
 describe('the rail at the width of a snapped window', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	/** Answer every media query the way a window `width` wide would. */
 	function windowOf(width: number): void {
 		vi.stubGlobal('matchMedia', (query: string) => {
 			const min = /min-width:\s*(\d+)px/.exec(query);
@@ -451,24 +404,15 @@ describe('the rail at the width of a snapped window', () => {
 
 describe('the rail a guest is shown', () => {
 	it('offers Settings but not the admin destinations beside it', () => {
-		/* Filtered per item rather than as a block, so a guest gets a bottom group with one row in it
-		 * rather than none. None of this is what protects those screens: the server refuses them.
-		 * It is about not offering a door that will not open. */
 		mocks.session.isAdmin = false;
 		render();
 
 		expect(host.querySelector('a[href="/settings"]')).not.toBeNull();
 		expect(host.querySelector('a[href="/downloads"]')).toBeNull();
-		// Hidden is theirs now: a guest has their own hidden set and needs somewhere to look at it.
 		expect(host.querySelector('a[href="/hidden"]')).not.toBeNull();
 	});
 
 	it('does not offer Organize, which is the admin decides what the library says', () => {
-		/* Absent rather than shown and refused. The server turns a guest away from everything behind
-		 * it, and that is the control; this is about not offering a door that will not open.
-		 *
-		 * It sits ABOVE the rule, unlike the other admin row, so this is not covered by the group
-		 * below the rule being filtered: each item is filtered on its own. */
 		mocks.session.isAdmin = false;
 		render();
 
@@ -489,10 +433,6 @@ describe('the rail a guest is shown', () => {
 });
 
 describe('what the arrangement does to the rail', () => {
-	/* The rail draws the order the browser remembers, not the order the code was written in. These
-	 * assert the drawn rail follows it: the stored arrangement being READ is tested where it is
-	 * stored; this is it being obeyed. */
-
 	it('draws the rows in the arrangement, not in the order they are declared', () => {
 		rail.nudge('favorites', -1);
 		render();
@@ -507,13 +447,10 @@ describe('what the arrangement does to the rail', () => {
 		render();
 
 		expect(host.querySelector('a[href="/tags"]')).toBeNull();
-		// And not by leaving out the rest of them with it.
 		expect(host.querySelector('a[href="/browse"]')).not.toBeNull();
 	});
 
 	it('draws a row on the side of the rule it was moved to', () => {
-		/* The rule is a position rather than a wall. A row dragged below it belongs to the bottom of
-		 * the rail from then on, which is the group the rule sits in. */
 		rail.placeInRegion('tags', 'below');
 		render();
 
@@ -523,10 +460,6 @@ describe('what the arrangement does to the rail', () => {
 });
 
 describe('rearranging is a mode, and it is off', () => {
-	/* A rail row is a link somebody clicks dozens of times a day. Nothing here may be picked up by a
-	 * click with a little drift in it, which is what a rail full of draggable anchors gives you:
-	 * a browser drags an anchor by default. */
-
 	it('so no row can be dragged until it is asked for', () => {
 		render();
 
@@ -553,15 +486,11 @@ describe('rearranging is a mode, and it is off', () => {
 	});
 
 	it('and every row but Settings offers to be put away', () => {
-		// Settings is where a hidden row is put back. A control that removes the way back is not a
-		// control anybody should be offered.
 		render();
 
 		rail.editing = true;
 		flushSync();
 
-		// The label is on the control rather than the glyph inside it: the shared button requires
-		// one from an icon-only caller.
 		const labels = [...host.querySelectorAll('.put-away')].map((button) =>
 			button.getAttribute('aria-label')
 		);
@@ -590,11 +519,6 @@ describe('the searches somebody kept', () => {
 	const search = (id: string, name: string, query = 'q=beach') => ({ id, name, query });
 
 	it('are not on the rail at all', () => {
-		/*
-		 * Saved searches are not a group on the rail: the rail carries places Sift has, and a saved
-		 * search is a question somebody wrote. They are made, renamed and deleted on the filter
-		 * bar. Asserted, so putting them back is a decision.
-		 */
 		mocks.saved.items = [search('one', 'Beaches'), search('two', 'Long ones')];
 
 		const host = render();
@@ -606,11 +530,6 @@ describe('the searches somebody kept', () => {
 });
 
 describe('the Sites asking for cookies', () => {
-	/* The rail says the machine is working (a turning glyph, a pulsing dot), and without this
-	   would say nothing at all about the queue having STOPPED and being sat waiting on a person.
-	   Those look identical from a rail with only a spinner on it. The count is the same number the
-	   Downloads screen's Edit cookies row wears under Options, read from the same store the dot
-	   comes from. */
 	it('counts the downloads waiting and the Sites whose cookies ran out', () => {
 		imports.waitingForCookies = 2;
 		imports.expiredCookies = 1;
@@ -621,8 +540,6 @@ describe('the Sites asking for cookies', () => {
 		expect(row.querySelector('.wanted')?.textContent).toBe('3');
 	});
 
-	/* The colour is not the only thing saying so: what a screen reader is told has to carry it too,
-	   the way the status dot's own words do. */
 	it('says so in the label, for anybody who cannot see the colour', () => {
 		imports.waitingForCookies = 1;
 
@@ -640,9 +557,6 @@ describe('the Sites asking for cookies', () => {
 		expect(row.getAttribute('aria-label')).toBe('Downloads');
 	});
 
-	/* Said while another download fetches: a download fetching and a download waiting for cookies
-	   are two different downloads, and a queue commonly has both. The fetching one turns nothing
-	   and lights nothing; the count stays. */
 	it('stays while another download fetches, which draws nothing of its own', () => {
 		imports.downloading = 1;
 		imports.waitingForCookies = 1;
@@ -656,19 +570,7 @@ describe('the Sites asking for cookies', () => {
 	});
 });
 
-/*
- * "Mark downloads as seen", on the Downloads row's own right-click menu.
- *
- * The dot on Downloads (green for a finished download, red for a failed one) goes out on opening
- * the Downloads screen, and acknowledging it should not mean leaving whatever somebody is doing,
- * so the row's menu offers the same acknowledgement where the dot is. It is declared as data beside the
- * destination (`nav.ts`) and drawn by the shared verb list, so these open the real menu rather than
- * reading the source: what is held is that the right row carries it, that it says why when it is
- * refused, and that choosing it puts the dot out.
- */
 describe('the Downloads row marks its outcomes as seen', () => {
-	/* jsdom has no pointer capture and the menu primitive releases it on the way down; absent, the
-	   handler throws and no menu opens. A gap in the test environment, not in the app. */
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -690,11 +592,8 @@ describe('the Downloads row marks its outcomes as seen', () => {
 		flushSync();
 	}
 
-	/** The words of a row, with the icon ligature's private-use codepoints taken out. */
 	const words = (row: Element) => (row.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
 
-	/** Right-click the rail row with this id, and wait for its menu. By the row's own id rather
-	    than its address: the brand at the head of the rail is a link to Browse too. */
 	async function openMenuOf(id: string): Promise<HTMLElement[]> {
 		const trigger = host
 			.querySelector(`a[data-rail-row="${id}"]`)
@@ -770,8 +669,6 @@ describe('a row of the rail', () => {
 	it("is dressed by the rail alone: a menu row's rule does not reach it", () => {
 		const row = render().querySelector('a.item') as HTMLElement;
 
-		/* A menu row writes `.item` too. The rail's rows are not in a menu, so its layout and inset
-		   must not arrive here. */
 		applyStyles(contextMenuItem);
 		expect(getComputedStyle(row).display).not.toBe('flex');
 

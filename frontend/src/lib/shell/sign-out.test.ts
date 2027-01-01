@@ -21,8 +21,6 @@ vi.mock('$lib/player/mini.svelte', () => ({ mini: { close: mocks.closePanel } })
 
 import { LANDING_WAIT_MS, signOut } from './sign-out';
 
-/* A read sent while the session is open and answered after it ends is refused, and the browser
-   writes the refusal into its console as an error on the sign-in page. */
 describe('signing out', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();

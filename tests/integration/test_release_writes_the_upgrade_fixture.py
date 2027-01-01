@@ -1,17 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A release writes the library the next release's upgrade test starts from, and keeps only that one.
-
-The upgrade test (`test_a_library_from_the_last_release_comes_forward.py`) brings a library in the
-shape the last release made forward in one boot. That library is a dump of a new one made by the
-released code, and a dump written by hand once is a fixture that stops being the last release the
-day the next one ships. So the release writes it (`write_upgrade_fixture`): the dump with its SQL
-comments taken out, gzipped, under its own version, and every older one deleted.
-
-What is proved here: the comments go and nothing else does, a string holding either comment mark
-is left as it is, only this version's fixture stays, the test picks the newest by version and not
-by spelling, and the fixture in the tree is in the shape the release writes. The last case makes a
-library with this checkout's own interpreter, the way the release makes one with the runtime.
-"""
 
 from __future__ import annotations
 
@@ -32,7 +19,6 @@ _DATA = Path(__file__).parent / "data"
 
 
 def _load() -> ModuleType:
-    """The script, imported by path: it is an operator tool rather than part of the package."""
     spec = importlib.util.spec_from_file_location("sift_release_fixture_script", _SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -90,7 +76,6 @@ def test_only_the_fixtures_named_go(tmp_path: Path) -> None:
 
 
 def test_the_fixtures_in_the_tree_are_the_ones_a_release_writes() -> None:
-    """Each named for a version, a whole dump with no comment left to take out."""
     fixtures = sorted(_DATA.glob("library-*.sql.gz"))
     assert fixtures
     for fixture in fixtures:
@@ -125,7 +110,6 @@ def test_a_release_makes_the_library_its_own_code_creates(tmp_path: Path) -> Non
     from sift.kernel.access.schema import CATALOG_VERSION
     from sift.kernel.db import registered_components
 
-    # One release under the catalog's baseline, which this build refuses, and one at it.
     baseline = registered_components()["catalog"].baseline
     assert baseline is not None and baseline > 1
     _library_at(tmp_path / "library-0.0.1.sql.gz", baseline - 1)

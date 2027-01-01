@@ -1,14 +1,10 @@
-/* The Watermarks pane, on the one Recognition layout. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { SettingEntry } from '$lib/settings-ui/settings';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { noServerAt } from '../../test-setup';
 
-/* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
 noServerAt('/api/performance/models');
-// How the task stands is read with its When, and is no part of these tests.
 noServerAt('/api/jobs');
 noServerAt('/api/settings');
 
@@ -135,7 +131,6 @@ it('says it is off as its status, and keeps what it found', async () => {
 
 	expect(line()).toBe('Off. Sift keeps its existing results.');
 	expect(host.querySelector('[id="tasks.watermarks.when"]')).toBeNull();
-	// The way out stays: switching it off is not deleting what it found.
 	expect(host.querySelector('[id="watermarks.forget"]')).not.toBeNull();
 });
 

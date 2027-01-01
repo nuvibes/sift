@@ -13,13 +13,6 @@ import { pageTrail } from './trail.svelte';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/* The one wire that no test of `page-scroll.ts` can see: that a frame actually says which box it is.
- *
- * Every screen in Sift scrolls inside this frame and nothing else scrolls, so if this effect is
- * removed the position memory goes quiet: it answers nought for every screen, which reads exactly
- * like a person having been at the top. Nothing else in the suite would notice.
- */
-
 const body = createRawSnippet(() => ({ render: () => '<p>a screen</p>' }));
 
 let host: HTMLElement | null = null;
@@ -61,12 +54,6 @@ describe('a frame and the position memory', () => {
 });
 
 describe('the trail band', () => {
-	/*
-	 * On a desk the frame draws no trail of its own: it says the trail to the top bar, which draws
-	 * it on the search box's line, so no band pushes a trailed screen's header below an untrailed
-	 * one's. On a phone the bar has no room for it and the frame draws it as the page's first line.
-	 * One crumb is where you are, not a way back: shown nowhere.
-	 */
 	const trail = [{ label: 'People', href: '/people' }, { label: 'Somebody' }];
 
 	afterEach(() => {
@@ -88,7 +75,6 @@ describe('the trail band', () => {
 		frame = null;
 		expect(pageTrail.crumbs).toEqual([]);
 
-		/* A newer screen's trail outlives the older screen going away after it arrived. */
 		const newer = Symbol('newer');
 		pageTrail.say(newer, [{ label: 'Tags', href: '/tags' }, { label: 'A tag' }]);
 		draw({ crumbs: trail });
@@ -124,12 +110,6 @@ describe('the trail band', () => {
 	});
 });
 
-/*
- * Every screen's first content on one line, Theater's. jsdom lays nothing out, so what is held is
- * the rule's text: on a desk the header's top inset is the page's own inset and nothing else, and
- * Theater (a screen with no frame) insets its title by the same amount. The browser measurement is
- * `e2e/page-alignment.spec.ts`.
- */
 describe("every screen's first line", () => {
 	const stylesheet = readFileSync(resolve(HERE, 'PageFrame.svelte'), 'utf8');
 	const pageHeader = readFileSync(resolve(HERE, 'PageHeader.svelte'), 'utf8');
@@ -139,8 +119,6 @@ describe("every screen's first line", () => {
 		const header = stylesheet.match(/\n\t\.frame-header \{\n\t\tpadding-block-start: ([^;]*);/);
 		expect(header, 'no desk rule for the header inset in PageFrame').not.toBeNull();
 		expect(header![1]).toBe('var(--page-pad)');
-		/* The trailed inset is a phone's alone: outside the phone's block, nothing moves a trailed
-		   title. */
 		const desk = stylesheet.slice(
 			0,
 			stylesheet.indexOf(
@@ -159,13 +137,6 @@ describe("every screen's first line", () => {
 	});
 });
 
-/*
- * The backdrop, and the two things about it jsdom cannot see: the layer covers every row above the
- * body, and the picture fills the band rather than sitting at its own width. jsdom computes no grid
- * and no `object-fit`, so what can be held is that the rules still say so, the same bargain
- * `contrast.test.ts` strikes for the ink lift it cannot measure. Read from the file, narrowly: the
- * rule's text, not its effect.
- */
 describe('the picture a screen stands on', () => {
 	const stylesheet = readFileSync(resolve(HERE, 'PageFrame.svelte'), 'utf8');
 
@@ -173,19 +144,9 @@ describe('the picture a screen stands on', () => {
 		const layer = stylesheet.match(/\n\t\.frame-backdrop\s*\{([^}]*)\}/);
 		expect(layer, 'no .frame-backdrop block in PageFrame').not.toBeNull();
 
-		/*
-		 * First line to last, so the ground covers the whole page, and a row added to the frame
-		 * later is under it too.
-		 */
 		expect(layer![1]).toContain('grid-row: 1 / -1;');
 	});
 
-	/*
-	 * And edge to edge sideways: the ground is the page, so it has no margin and no corner; any put
-	 * back would make it read as a card floating in the page. Written as an absence because that is
-	 * what the rule is. jsdom computes no grid, so the file's own text is what is held, on the
-	 * bargain described above.
-	 */
 	it('runs edge to edge rather than being inset like the furniture standing on it', () => {
 		const layer = stylesheet.match(/\n\t\.frame-backdrop\s*\{([^}]*)\}/);
 		expect(layer, 'no .frame-backdrop block in PageFrame').not.toBeNull();
@@ -200,17 +161,10 @@ describe('the picture a screen stands on', () => {
 		const picture = stylesheet.match(/\n\t\.backdrop-picture\s*\{([^}]*)\}/);
 		expect(picture, 'no .backdrop-picture block in PageFrame').not.toBeNull();
 
-		/*
-		 * An absolutely positioned `<img>` with `width: auto` takes its intrinsic width whatever
-		 * its offsets say, so without these two it would sit at its own width against the left of a
-		 * wider band. Both axes, written from the blur's own token so they cannot drift from the
-		 * inset that opens the margin they fill.
-		 */
 		for (const axis of ['inline-size', 'block-size'])
 			expect(picture![1]).toContain(`${axis}: calc(100% + 4 * var(--band-blur));`);
 		expect(picture![1]).toContain('inset: calc(-2 * var(--band-blur));');
 
-		// A portrait cover cropped to a wide band keeps its middle, which is where a subject is.
 		expect(picture![1]).toContain('object-fit: cover;');
 		expect(picture![1]).toContain('object-position: center;');
 	});
@@ -220,8 +174,6 @@ describe("the trail band's height", () => {
 	const stylesheet = readFileSync(resolve(HERE, 'PageFrame.svelte'), 'utf8');
 
 	it('is a floor, so a trail that wraps onto a second line pushes the title down instead of being cut', () => {
-		/* At 393 wide three crumbs wrap to two lines, and in a band of one fixed
-		   height standing on its floor the first line goes up under the top bar, cut in half. */
 		const band = stylesheet.match(/\n\t\.frame-trail\s*\{([^}]*)\}/);
 		expect(band, 'no .frame-trail block in PageFrame').not.toBeNull();
 		expect(band![1]).toContain('min-block-size: calc(var(--page-pad) + var(--space-3));');
@@ -230,13 +182,6 @@ describe("the trail band's height", () => {
 });
 
 describe('at a phone width the rows above the body scroll with it', () => {
-	/*
-	 * At a phone's size (393x659, 412x839) a person's page can come to more than the whole window
-	 * above its body, so the body's track would be left nothing and the files under the tabs never
-	 * drawn. On a phone the trail, the header and the tools are drawn at the top of the one
-	 * scrolling box instead of in tracks of their own; on a desktop, and under a body that fills its
-	 * box, they stay where they were.
-	 */
 	const header = createRawSnippet(() => ({ render: () => '<h1>A title</h1>' }));
 	const tools = createRawSnippet(() => ({ render: () => '<nav>Tabs</nav>' }));
 	const crumbs = [{ label: 'People', href: '/people' }, { label: 'Somebody' }];
@@ -250,7 +195,6 @@ describe('at a phone width the rows above the body scroll with it', () => {
 		const scroller = draw({ header, tools, crumbs });
 		for (const row of ['.frame-trail', '.frame-header', '.frame-tools'])
 			expect(scroller.querySelector(row), `${row} is not in the scrolling box`).not.toBeNull();
-		// Drawn once: the phone branch replaces the desktop's rows rather than copying them.
 		expect(host!.querySelectorAll('.frame-header')).toHaveLength(1);
 	});
 

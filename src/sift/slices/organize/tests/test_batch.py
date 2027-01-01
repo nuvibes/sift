@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Renaming a batch of files from one template: the plan, carrying it out, and taking it back.
-
-The plan is pure and is tested as a function. Carrying it out is tested against real files in a
-real library, because what matters is where the bytes are afterwards and that nothing was written
-over.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +10,6 @@ from typing import Any
 
 import pytest
 
-# Registers `workbench_decisions`, the table a receipt is written to (see `test_ledger_door`).
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import naming as kernel_naming
 from sift.kernel.access import Role, Viewer
@@ -51,8 +44,6 @@ from .conftest import Library
 
 
 class _ReadsFacts:
-    """The one thing `library_facts` asks of the organizer: the kernel's naming facts."""
-
     def __init__(self, content: ContentStore) -> None:
         self._content = content
 
@@ -86,12 +77,7 @@ def _states(rows: Sequence[Any]) -> list[tuple[str, str]]:
     return [(row.after, row.state) for row in rows]
 
 
-# --- the plan --------------------------------------------------------------------------------
-
-
 def test_the_words_offered_for_library_files_are_the_kernels_words() -> None:
-    """One set of words for both features: a word offered here that the kernel does not fill would
-    be typed in and left as typed."""
     assert set(WORDS) == set(TOKENS)
 
 
@@ -124,7 +110,6 @@ def test_a_clash_left_alone_says_whether_the_disk_or_the_batch_holds_the_name() 
 
 
 def test_a_name_given_up_earlier_in_the_batch_is_free_for_a_later_file() -> None:
-    """Renumbering a run: the second file takes the name the first has just left."""
     places = [("a", _place("a", "x - 2.mp4")), ("b", _place("b", "x - 3.mp4"))]
     stems = {"a": "x - 1", "b": "x - 2"}
     on_disk = {HERE: {"x - 2.mp4", "x - 3.mp4"}}
@@ -149,9 +134,6 @@ def test_a_file_that_cannot_be_renamed_is_a_row_with_its_reason() -> None:
     assert planned.rows[0].state == "refused"
     assert (planned.rows[0].before, planned.rows[0].after) == ("one.mp4", "one.mp4")
     assert planned.rows[0].reason == "Only admins can rename or move files."
-
-
-# --- the facts -------------------------------------------------------------------------------
 
 
 async def test_date_is_the_day_the_file_was_added_and_n_counts_the_batch(
@@ -183,13 +165,7 @@ async def test_date_is_the_day_the_file_was_added_and_n_counts_the_batch(
     assert fill("{n} {name}", facts[first.asset.id]) == "2 first"
 
 
-# --- carrying it out and taking it back ------------------------------------------------------
-
-
 class _Recorder:
-    """Writes a receipt through the ledger's door as the workbench does, and keeps what each one
-    was opened with; `kept` reads them back as they stand, every later rename added."""
-
     def __init__(self) -> None:
         self.said: list[dict[str, Any]] = []
         self.ids: list[str] = []
@@ -258,10 +234,8 @@ async def test_a_batch_renames_every_file_and_writes_one_receipt_that_undoes_it_
         three.asset.id: "three.webm",
     }
 
-    # One of them renamed again since: it keeps its newer name, and the other two go back.
     await organizer.rename(two.asset.id, new_name="kept.mkv", actor=admin)
     receipts = BatchRenameReceipts(organizer, touched=_nothing)
-    # The answer says it went back in part: two of three, and why the third stayed.
     assert await receipts.reverse(admin, "receipt-1", receipt["payload"]) == Reversal(
         put_back=2,
         of=3,
@@ -308,8 +282,6 @@ async def test_a_guest_is_planned_nothing(
 async def test_undo_walks_a_renumbered_run_backwards_so_each_name_is_free_when_it_is_wanted(
     organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """The second file took the name the first gave up. Put back first-to-last, the first file's
-    old name is still the second file's, and the undo would refuse it."""
     one = await add_file(managed, "x - 2.mp4")
     two = await add_file(managed, "x - 3.mp4", source="accepted_png_wearing_mp4.mp4")
     recorder = _Recorder()
@@ -336,7 +308,6 @@ async def test_undo_walks_a_renumbered_run_backwards_so_each_name_is_free_when_i
 
 
 def test_an_undo_says_nothing_extra_when_every_name_went_back() -> None:
-    """The line is for an undo that went back in part or not at all; a whole one says nothing."""
     assert undone_in_part(3, 3) is None
     assert (
         undone_in_part(0, 3)
@@ -366,13 +337,9 @@ def test_a_line_names_the_one_file_by_both_names_and_counts_several() -> None:
     beach = Subject(kind="asset", id="a1", name="beach.mp4")
     named = Named(kind="asset", id="a1", recorded="beach.mp4", name_then=True)
     assert line(["m1"], {"a1": "IMG_1.mp4"}, beach) == (DOER, " renamed ", "IMG_1.mp4 to ", named)
-    # From before the old name was kept, and from before a receipt named its files.
     assert line(["m1"], {}, beach) == (DOER, " renamed ", named)
     assert line(["m1"], {}) == (DOER, " renamed ", Named(kind="asset", id=""))
     assert line(["m1", "m2", "m3"], {}) == (DOER, " renamed 3 files together")
-
-
-# --- the plan's own refusals and clashes ----------------------------------------------------------
 
 
 def test_a_name_the_template_made_that_no_disk_could_hold_is_refused_with_why() -> None:
@@ -385,8 +352,6 @@ def test_a_name_the_template_made_that_no_disk_could_hold_is_refused_with_why() 
 
 
 def test_numbering_that_reaches_the_files_own_name_keeps_it() -> None:
-    """`Beach` is taken and the file is already `Beach-1`: the first free number is its own name,
-    so it stays as it is rather than moving to `Beach-2`."""
     planned = plan(
         [("a", _place("a", "Beach-1.mp4"))],
         {"a": "Beach"},
@@ -418,16 +383,11 @@ def test_the_note_counts_the_files_that_kept_their_names() -> None:
 
 
 def test_a_folder_that_cannot_be_listed_holds_no_names(tmp_path: Path) -> None:
-    """A folder gone between the plan's reads holds nothing to clash with; the rename itself is
-    what then refuses, file by file."""
     from sift.slices.organize.batch import _listing
 
     assert _listing(tmp_path / "not-here") == set()
     (tmp_path / "Clip.MP4").write_bytes(b"x")
     assert _listing(tmp_path) == {"clip.mp4"}
-
-
-# --- where each file of a batch sits, and why one cannot move --------------------------------------
 
 
 async def test_each_file_a_batch_cannot_rename_is_planned_with_its_own_reason(
@@ -478,12 +438,8 @@ async def test_each_file_a_batch_cannot_rename_is_planned_with_its_own_reason(
         packed.asset.id: LeftAlone(INSIDE_AN_ARCHIVE, "packed.mp4"),
         gone.asset.id: LeftAlone("Sift couldn't find the file in the folder.", "gone.mp4"),
         shut.asset.id: LeftAlone("Sift is not allowed to write to that folder.", "clip.mp4"),
-        # Nothing about a file this user cannot see, not even a name.
         "not-a-file": LeftAlone(OUT_OF_REACH),
     }
-
-
-# --- a file stored in more than one folder -----------------------------------------------------------
 
 
 async def test_one_file_in_two_folders_has_the_copy_named_renamed_and_no_other(
@@ -529,7 +485,6 @@ async def test_a_copy_that_is_not_one_of_the_files_is_out_of_reach(
 async def test_a_batch_names_every_file_it_could_not_rename_and_why(
     organizer: Organizer, temp_db: Database, managed: Library, add_file: Any, admin: Viewer
 ) -> None:
-    """The one planned out and the one refused on the way, in what the press answers with."""
     one = await add_file(managed, "one.mp4")
     twice = await add_file(managed, "twice.mkv", source="accepted.mkv")
     await add_file(managed, "copy/twice.mkv", source="accepted.mkv")
@@ -547,7 +502,6 @@ async def test_a_batch_names_every_file_it_could_not_rename_and_why(
         (lost.asset.id, "lost.webm"),
     ]
     assert applied.kept[0].reason == SEVERAL_COPIES
-    # Two reasons, so no one sentence for both.
     assert applied.kept_because is None
 
 
@@ -587,9 +541,6 @@ async def test_a_batch_in_a_library_folder_that_has_left_is_refused_once_for_eve
     assert len(asked) == 1
 
 
-# --- a batch as a task, a file refused on the way, and a batch taken back twice ---------------------
-
-
 class _Queue:
     def __init__(self) -> None:
         self.queued: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
@@ -600,8 +551,6 @@ class _Queue:
 
 
 class _Task:
-    """The job's context as the batch task reads it, stopping after `stop_after` files."""
-
     def __init__(self, payload: dict[str, Any], *, stop_after: int | None = None) -> None:
         self.payload = payload
         self.notes: list[str] = []
@@ -623,7 +572,6 @@ class _Task:
     async def report_progress(self, fraction: float) -> None:
         self.reported.append(fraction)
 
-    #: The stop word the task hears once `stop_after` files are done.
     stop_word = "cancel"
 
     def stopping(self) -> str | None:
@@ -647,9 +595,6 @@ async def test_a_batch_stopped_part_way_renames_only_the_rest_when_it_runs_again
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Sift stopping, or a pause, part way: the row carries on with the files not yet renamed, `{n}` counts
-    on, no file gets the template filled over the name it was already given, and the batch
-    writes one receipt for every file it renamed."""
     from sift.kernel.jobs import JobCanceled, JobPaused
     from sift.slices.organize.batch import rename_batch
 
@@ -747,8 +692,6 @@ async def test_a_batch_handed_back_and_cancelled_while_it_waits_has_its_receipt(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """No stretch runs after a cancel of a waiting row: the receipt the first stretch wrote names
-    the file it renamed, History has it, and Undo takes back exactly that one."""
     from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
     from sift.slices.organize.batch import rename_batch
 
@@ -836,8 +779,6 @@ async def test_a_receipt_taken_back_while_the_batch_runs_is_not_added_to(
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """The renames after it go on a new receipt of their own, so each Undo takes back only what
-    its own line names."""
     files = await _three(managed, add_file)
     recorder = _Recorder()
     renamer = BatchRenamer(organizer, temp_db, recorder, touched=_nothing)
@@ -873,8 +814,6 @@ async def test_a_batch_in_a_folder_served_from_another_machine_is_handed_to_a_ta
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A rename over the network is not waited for. The task carries the template as filled and
-    runs once: a second attempt would fill it over names the first already gave."""
     from sift.slices.organize import service as organize_service
     from sift.slices.organize.batch import RENAME_BATCH
 

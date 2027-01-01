@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Real bytes, a real library and a real queue for the slice that takes files in: media drawn by
-ffmpeg, refusals from the ingress gate's corpus."""
 
 from __future__ import annotations
 
@@ -17,16 +15,12 @@ from sift.kernel.jobs import JobContext, JobQueue, SystemCapabilities, register_
 from sift.slices.capture import jobs
 from sift.slices.capture.pipeline import PROBE
 
-#: Short enough that a suite drawing several stays quick, long enough to be a real video.
 VIDEO_SECONDS = 2
 
-#: The files the ingress gate is tested against, reused rather than re-made. A refusal here is the
-#: same refusal the kernel proves it gives.
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
 
 
 def draw(path: Path, source: str, seconds: int | None = None) -> Path:
-    """Make a real media file with ffmpeg. Raises with ffmpeg's own words if it will not."""
     path.parent.mkdir(parents=True, exist_ok=True)
     argv = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", source]
     if seconds is not None:
@@ -42,7 +36,6 @@ def draw(path: Path, source: str, seconds: int | None = None) -> Path:
 
 
 def corpus_file(destination: Path, name: str) -> Path:
-    """Copy a file out of the ingress corpus, so the original is never moved by the gate."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(CORPUS / name, destination)
     return destination
@@ -50,8 +43,6 @@ def corpus_file(destination: Path, name: str) -> Path:
 
 @pytest.fixture
 async def root(library_store: LibraryStore, tmp_path: Path) -> Root:
-    """A watched library root; where an untargeted file lands is a setting, handed in as an answer
-    (see `CaptureService.default_destination`)."""
     directory = tmp_path / "library"
     directory.mkdir()
     return await library_store.create_root(name="Downloads", abs_path=directory)
@@ -64,7 +55,6 @@ def root_path(root: Root) -> Path:
 
 @pytest.fixture
 async def default_folder(library_store: LibraryStore, root: Root) -> str:
-    """Where a file with no target lands: the library's top folder, resolved by the caller."""
     top = await library_store.root_folder(root.id)
     assert top is not None
     return top.id
@@ -72,14 +62,10 @@ async def default_folder(library_store: LibraryStore, root: Root) -> str:
 
 @pytest.fixture
 async def subfolder(library_store: LibraryStore, root: Root) -> FolderRow:
-    """A folder inside the root, for the drop-target-sets-the-destination case."""
     return await library_store.upsert_folder(root.id, "Vacations")
 
 
 class RecordingReindexer:
-    """Stands in for the search index and remembers what it was told; the index is not this
-    slice's."""
-
     def __init__(self) -> None:
         self.told: list[str] = []
         self.rebuilds = 0
@@ -94,7 +80,7 @@ class RecordingReindexer:
     async def index_now(self, asset_ids: Sequence[str]) -> None:
         self.told.extend(asset_ids)
 
-    async def queue_many(self, asset_ids: Sequence[str]) -> None:  # pragma: no cover (no rename)
+    async def queue_many(self, asset_ids: Sequence[str]) -> None:  # pragma: no cover
         await self.touched_many(asset_ids)
 
     async def renamed(self) -> None:
@@ -108,8 +94,6 @@ def reindexer() -> RecordingReindexer:
 
 @pytest.fixture
 def handlers(settings: object, reindexer: RecordingReindexer, clean_handlers: None) -> None:
-    """Claim this slice's job types, and `probe` as a no-op: the queue refuses an unclaimed type,
-    and what is asserted is that the import asked for a probe."""
     jobs.register_handlers(settings=settings, reindexer=reindexer)  # type: ignore[arg-type]
 
     async def nothing(context: JobContext) -> None:
@@ -127,8 +111,6 @@ def capabilities(content_store: ContentStore, library_store: LibraryStore) -> Sy
 def context_for(
     job_queue: JobQueue, capabilities: SystemCapabilities, handlers: None
 ) -> Callable[[str, dict[str, object]], Awaitable[JobContext]]:
-    """A handler's context for a job really queued and claimed: progress, cancellation and fan-out
-    are fenced on the claim."""
 
     async def build(job_type: str, payload: dict[str, object]) -> JobContext:
         job_id = await job_queue.enqueue(job_type, payload)

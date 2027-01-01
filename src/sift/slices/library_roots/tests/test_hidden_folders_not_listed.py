@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Settings > Folders lists no library folder in Hidden while Hidden is locked, whichever way it was
-hidden, and says that one is left out."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ def _as_a_library_folder(client: TestClient, root_id: str) -> None:
 
 
 def _from_its_menu(client: TestClient, _root_id: str) -> None:
-    """The menu hides the library folder's top folder."""
     (top,) = [one for one in client.get(FOLDERS).json()["folders"] if one["parent_id"] is None]
     assert client.put(f"/api/folders/{top['id']}/vault", json={"vault": True}).is_success
 

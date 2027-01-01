@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* What a thing kept by its id is called now, and what a failed ask leaves alone. */
 import { afterEach, expect, it, vi } from 'vitest';
 import { Unreachable } from '$lib/api/client';
 import { askNames, nameNow } from './names-now.svelte';

@@ -1,5 +1,3 @@
-/* What every settings pane needs: the declarations, the values, and a write that can be undone. */
-
 import {
 	fetchSettings,
 	saveSettings,
@@ -12,25 +10,17 @@ import { toasts } from '$lib/shell/toasts.svelte';
 export class SettingsPanel {
 	sections = $state<SettingSection[]>([]);
 	loading = $state(true);
-	/** True when the settings could not be read at all. A pane draws its own line about it. */
 	failed = $state(false);
-	/** What was caught, for the problem line. */
 	failure = $state<unknown>(null);
 
-	/** Live values by key, so a row can be given one and a rollback can put one back. */
 	#values = $state<Record<string, unknown>>({});
 
 	constructor() {
-		/* Re-read when a setting moves somewhere else: this account on a second browser, or
-		 * another admin changing one the whole installation shares. */
 		whenChanged(settingChanges, () => void this.load());
 	}
 
-	/* Whether the pane has drawn an answer: a re-read after that is in place, never a loading state. */
 	#drawn = false;
 
-	/* When each key's last write landed (endless while it is out): a re-read asked before then
-	   may answer the value from before it, so that key keeps the one drawn. */
 	#stamp = 0;
 	#written = new Map<string, number>();
 
@@ -55,7 +45,6 @@ export class SettingsPanel {
 			}
 			this.#values = values;
 		} catch (error) {
-			// A re-read that fails leaves the pane as drawn.
 			if (first) [this.failed, this.failure] = [true, error];
 		} finally {
 			if (!this.failed) this.#drawn = true;
@@ -63,12 +52,10 @@ export class SettingsPanel {
 		}
 	}
 
-	/** Every setting declared into a section, or an empty list when the caller may not see it. */
 	in(section: string): SettingEntry[] {
 		return this.sections.find((one) => one.name === section)?.settings ?? [];
 	}
 
-	/** The declarations for named keys, in the order asked for, skipping any not on offer. */
 	pick(...keys: string[]): SettingEntry[] {
 		const all = new Map(
 			this.sections.flatMap((section) => section.settings ?? []).map((one) => [one.key, one])
@@ -84,12 +71,10 @@ export class SettingsPanel {
 		return this.#values[key];
 	}
 
-	/** Write one setting. Shows the new value immediately, and puts the old one back if it is refused. */
 	async save(key: string, next: unknown): Promise<void> {
 		await this.saveAll({ [key]: next });
 	}
 
-	/** Write settings one answer decides together: all of them, or none. */
 	async saveAll(updates: Record<string, unknown>): Promise<void> {
 		const keys = Object.keys(updates);
 		const previous = Object.fromEntries(keys.map((key) => [key, this.#values[key]]));

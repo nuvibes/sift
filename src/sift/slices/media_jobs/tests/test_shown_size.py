@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A video of pixels that are not square: its stored size and its pictures, made on real files."""
 
 from __future__ import annotations
 
@@ -105,7 +104,6 @@ async def test_a_file_stored_squeezed_is_owed_its_pictures_once(
     hardware: HardwareReport,
     temp_db: Database,
 ) -> None:
-    """As an earlier version left it: the size of its pixels, every picture current."""
     asset_id = wide.asset.id
     await jobs.probe(
         await context_for("probe", {"asset_id": asset_id}), settings=settings, hardware=hardware

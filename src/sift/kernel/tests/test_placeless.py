@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files with no place left, kept by the writes: every write that can give a file its first
-place or take its last one is tried, and the kept rows are compared with a walk of the library."""
 
 from __future__ import annotations
 
@@ -76,7 +74,6 @@ async def test_every_write_that_moves_a_files_last_place_moves_its_row(
 
     await database.execute("DELETE FROM asset_locations WHERE id = 'at-a.jpg'")
     await database.execute("DELETE FROM asset_locations WHERE id = 'at-c.jpg'")
-    # A path that now holds other bytes: the location row names another file.
     await database.execute(
         "UPDATE asset_locations SET asset_id = 'born-placeless' WHERE id = 'at-d.jpg'"
     )
@@ -92,7 +89,6 @@ async def test_every_write_that_moves_a_files_last_place_moves_its_row(
 async def test_the_stranded_read_asks_each_kept_row_for_its_place_again(
     database: Database,
 ) -> None:
-    """A kept row that is wrong can only be one too many, never a placed file offered."""
     await _file(database, "placed", "a.jpg")
     await _file(database, "stranded")
     await database.execute("INSERT INTO placeless_assets (asset_id) VALUES ('placed')")

@@ -39,8 +39,6 @@ describe('The tabs of Tasks and Activity by address', () => {
 	});
 
 	it('owns every setting the Log tab draws, so a link to one opens that tab', () => {
-		/* The Log tab's rows are listed in `Logs.svelte`; a key listed there and not here would
-		   land on Tasks, where the row is not, and the link would say the setting had moved. */
 		const pane = readFileSync('src/lib/settings-ui/Logs.svelte', 'utf8');
 		const listed = pane.slice(
 			pane.indexOf('LOG_SETTINGS'),
@@ -52,8 +50,6 @@ describe('The tabs of Tasks and Activity by address', () => {
 	});
 
 	it('owns what a search finds on the Log tab, and the group ids its panes draw', async () => {
-		/* A search result or a door carries one of these keys; unowned, it opened Tasks, where the
-		   row is not. */
 		const found = [
 			...(await import('$lib/settings-ui/Recorder.search')).SEARCHABLE,
 			...(await import('$lib/settings-ui/Logs.search')).SEARCHABLE
@@ -69,9 +65,7 @@ describe('The tabs of Tasks and Activity by address', () => {
 		expect(Object.keys(OWNED)).not.toContain('tasks.scan.when');
 		expect(landingFor('?show=elsewhere', '')).toEqual({ tab: 'tasks' });
 		expect(landingFor('', '')).toEqual({ tab: 'tasks' });
-		// A task's row named on the queue's old address still opens Tasks, where it is drawn.
 		expect(landingFor('?show=now', '#tasks.duplicates.when')).toEqual({ tab: 'tasks' });
-		// The known positive: a tab it has is honoured.
 		expect(landingFor('?show=log', '')).toEqual({ tab: 'log' });
 	});
 });

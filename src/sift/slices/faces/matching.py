@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Deciding who a face belongs to, by arithmetic over numbers already stored.
-
-No vector database: a few hundred people is one matrix multiply, and adding a person re-reads no
-file. Above the attach line (`tuning.bar_for`, per person) a face is named, between it and the
-suggest line it is offered, below it nothing; a refused person is never matched again.
-"""
 
 from __future__ import annotations
 
@@ -17,14 +11,11 @@ from sift.slices.faces import tuning
 from sift.slices.faces.clustering import agglomerate
 from sift.slices.faces.models import Attribution, Match, Origin, Reference, Vector
 
-#: Rows compared with everybody at a time, so the scores never fill memory.
 _BLOCK = 1024
 
 
 @dataclass(frozen=True, slots=True)
 class AlikePair:
-    """Two people whose pictures are alike, the lower id first, and the best of their likenesses."""
-
     person_id: str
     other_person_id: str
     likeness: float
@@ -32,32 +23,21 @@ class AlikePair:
 
 @dataclass(frozen=True, slots=True)
 class Gallery:
-    """Everybody Sift can recognize, arranged once per re-match for comparing many faces."""
-
     people: tuple[str, ...]
-    """Who each row of `vectors` belongs to. Several rows may name the same person."""
     vectors: np.ndarray
     starters_only: frozenset[str] = frozenset()
-    """Who is described by STARTER pictures alone (`Origin.SEED`): the people a match may only be
-    asked about. Worked out from the same rows the vectors are, so the gallery and the rule about
-    it cannot come from two reads that disagree. See `service_matching._attach_bar`."""
     look_alikes: frozenset[str] = frozenset()
-    """Everybody in `alike_pairs`. Only `assembled` works the two out."""
     alike_pairs: tuple[AlikePair, ...] = ()
-    """Every two people here who look alike, the most alike first (`alike_pairs`)."""
 
     def __len__(self) -> int:
         return len(self.people)
 
 
 def describe(references: Sequence[Reference], *, groups: int = tuning.MATCH_GROUPS) -> list[Vector]:
-    """How to describe one person for matching: one blend of their references, or with `groups`
-    one per cluster; the blend measures better at ordinary gallery sizes."""
     return describe_vectors([reference.vector for reference in references], groups=groups)
 
 
 def describe_vectors(vectors: Sequence[Vector] | np.ndarray, *, groups: int) -> list[Vector]:
-    """`describe` over the numbers alone."""
     if len(vectors) == 0:
         return []
     if groups <= 1:
@@ -69,7 +49,6 @@ def describe_vectors(vectors: Sequence[Vector] | np.ndarray, *, groups: int) -> 
 
 
 def _blend(vectors: Sequence[Vector] | np.ndarray) -> Vector:
-    """The middle of several descriptions, at unit length so it compares as a single face does."""
     stacked = np.asarray(vectors, dtype=np.float32)
     middle = stacked.mean(axis=0)
     length = float(np.linalg.norm(middle))
@@ -81,7 +60,6 @@ def _blend(vectors: Sequence[Vector] | np.ndarray) -> Vector:
 def build_gallery(
     by_person: Mapping[str, Sequence[Reference]], *, groups: int = tuning.MATCH_GROUPS
 ) -> Gallery:
-    """Arrange everybody's references into one block of numbers."""
     people: list[str] = []
     rows: list[Vector] = []
     starters: set[str] = set()
@@ -103,8 +81,6 @@ def build_gallery(
 def build_gallery_rows(
     rows: Sequence[tuple[str, str, bytes]], *, groups: int = tuning.MATCH_GROUPS
 ) -> Gallery:
-    """`build_gallery` from (person, origin, stored vector) rows, the numbers unpacked as one
-    block: a gallery of thousands of faces is built without a record and a tuple per face."""
     if not rows:
         return Gallery(people=(), vectors=np.zeros((0, 0), dtype=np.float32))
     matrix = np.frombuffer(b"".join(blob for _, _, blob in rows), dtype="<f4").reshape(
@@ -133,9 +109,6 @@ def build_gallery_rows(
 def folded(
     rows: Sequence[tuple[str, str, bytes]], going: Mapping[str, str]
 ) -> list[tuple[str, str, bytes]]:
-    """The gallery's rows as the merges under way will leave them: a person going counts as who
-    keeps them, whose starters then stand down beside a picture of either, and one being deleted
-    (kept by "") is nobody."""
     if not going:
         return list(rows)
     kept = [(going.get(person, person), origin, blob) for person, origin, blob in rows]
@@ -145,9 +118,6 @@ def folded(
 
 @dataclass(frozen=True, slots=True)
 class PersonBlock:
-    """One person's part of a gallery: her rows, whether starters alone describe her, and how
-    many of her own references (never starters) the rows were made from."""
-
     vectors: np.ndarray
     starters_only: bool
     own: int
@@ -156,9 +126,6 @@ class PersonBlock:
 def gallery_blocks(
     rows: Sequence[tuple[str, str, bytes]], *, groups: int = tuning.MATCH_GROUPS
 ) -> dict[str, PersonBlock]:
-    """`build_gallery_rows`, kept per person, so a gallery is built again only for the people
-    whose references moved (`assembled`). Each person's rows are worked out from her own
-    references alone, so a part built apart is the part a whole build makes."""
     built = build_gallery_rows(rows, groups=groups)
     own: dict[str, int] = {}
     for person_id, origin, _blob in rows:
@@ -177,18 +144,14 @@ def gallery_blocks(
 
 
 def alike_pairs(people: Sequence[str], vectors: np.ndarray) -> tuple[AlikePair, ...]:
-    """Every two people with a row of one `tuning.LOOK_ALIKE` or more alike to a row of the other,
-    by the likeness of their closest rows, the most alike first."""
     if len(people) == 0:
         return ()
     who = np.unique(np.asarray(people), return_inverse=True)[1]
     found: dict[tuple[str, str], float] = {}
     for start in range(0, len(people), _BLOCK):
         scores = vectors[start : start + _BLOCK] @ vectors.T
-        # Each two people once: the lower id's row against the higher's.
         near = scores >= tuning.LOOK_ALIKE
         near &= who[start : start + _BLOCK, None] < who[None, :]
-        # `flatnonzero`: `argwhere` on a block costs as much as the likenesses themselves.
         for place in np.flatnonzero(near):
             row, column = divmod(int(place), len(people))
             pair = (people[start + row], people[column])
@@ -200,13 +163,10 @@ def alike_pairs(people: Sequence[str], vectors: np.ndarray) -> tuple[AlikePair, 
 
 
 def look_alikes(pairs: Sequence[AlikePair]) -> frozenset[str]:
-    """Everybody who looks like somebody else."""
     return frozenset(one for pair in pairs for one in (pair.person_id, pair.other_person_id))
 
 
 def assembled(blocks: Mapping[str, PersonBlock]) -> tuple[Gallery, dict[str, int]]:
-    """The gallery a whole build makes from these people's parts, in its order, and each
-    person's count of her own references this model measured (absent rather than zero)."""
     order = sorted(blocks)
     if not order:
         return Gallery(people=(), vectors=np.zeros((0, 0), dtype=np.float32)), {}
@@ -230,7 +190,6 @@ def best_match(
     rejected: Iterable[str] = (),
     floor: float = tuning.SUGGEST_CONFIDENCE,
 ) -> Match | None:
-    """The likeliest person for one face, or None; refused people are removed before choosing."""
     if len(gallery) == 0 or not vector:
         return None
     scores = gallery.vectors @ np.asarray(vector, dtype=np.float32)
@@ -250,7 +209,6 @@ def best_match(
 
 
 def rows_by_person(gallery: Gallery) -> dict[str, np.ndarray]:
-    """Which rows of the gallery describe each person, worked out once for a whole pass."""
     rows: dict[str, list[int]] = {}
     for index, person_id in enumerate(gallery.people):
         rows.setdefault(person_id, []).append(index)
@@ -258,8 +216,6 @@ def rows_by_person(gallery: Gallery) -> dict[str, np.ndarray]:
 
 
 def likeness(vector: Vector, gallery: Gallery, rows: np.ndarray | None) -> float | None:
-    """How closely one face resembles one person, on the stored confidences' scale, unfloored;
-    None without rows or a description."""
     if rows is None or len(rows) == 0 or not vector:
         return None
     scores = gallery.vectors[rows] @ np.asarray(vector, dtype=np.float32)
@@ -272,10 +228,8 @@ def verdict(
     attach_above: float = tuning.AUTO_APPLY_CONFIDENCE,
     ask_above: float = tuning.SUGGEST_CONFIDENCE,
 ) -> Attribution | None:
-    """What to do about a match: attach it, offer it, or nothing, against the bars handed in."""
     if match is None:
         return None
-    # The top of the scale is never: single precision can put a match a hair over one.
     if attach_above < tuning.ALWAYS_ASK and match.confidence >= attach_above:
         return Attribution.MATCHED
     return Attribution.SUGGESTED if match.confidence >= ask_above else None

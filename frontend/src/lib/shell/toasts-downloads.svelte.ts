@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Saying a download finished on whatever screen is open, from the `downloadChanges` bell.
- * `download.finished_message`: Off (the default, costing nothing), each, or once for many. The
- * first read only remembers.
- */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -31,12 +26,8 @@ export interface FinishedToast {
 	assetId: string | null;
 }
 
-/** How many of the newest finished downloads one look reads. */
 const LOOK = 50;
 
-/**
- * THE SHAPE RULE: one download is its name and Open; several together, a count and which they are.
- */
 export function finishedToasts(answer: FinishedMessage, finished: Finished[]): FinishedToast[] {
 	if (answer === 'off' || finished.length === 0) return [];
 	if (answer === 'together' && finished.length > 1) {
@@ -58,12 +49,10 @@ export function finishedToasts(answer: FinishedMessage, finished: Finished[]): F
 	}));
 }
 
-/** Anything else is Off, the safe direction. */
 function asAnswer(value: unknown): FinishedMessage {
 	return value === 'each' || value === 'together' ? value : 'off';
 }
 
-/** One per tab; `say` is handed in so a test can listen. */
 export class FinishedDownloads {
 	answer = $state<FinishedMessage>('off');
 
@@ -98,9 +87,7 @@ export class FinishedDownloads {
 				const entry = section.settings?.find((one) => one.key === FINISHED_MESSAGE_KEY);
 				if (entry) this.answer = asAnswer(entry.value);
 			}
-		} catch {
-			// Unread is Off. A message missed is quieter than one said wrongly.
-		}
+		} catch {}
 		if (this.answer === 'off') {
 			this.#seen = null;
 			this.#held = [];
@@ -120,7 +107,6 @@ export class FinishedDownloads {
 			const page = await this.#read();
 			this.#take(page);
 		} catch {
-			// The next ring asks again.
 		} finally {
 			this.#reading = false;
 		}

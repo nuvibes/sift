@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The console step that takes back names a folder named for somebody else gave its files.
-
-It says what it would do and changes nothing unless told to apply; applying wants a backup from
-the last hour or the flag that says there is one; it writes History as the one admin, or the one
-named; and it will not touch a library this version has not opened yet.
-"""
 
 from __future__ import annotations
 
@@ -28,8 +22,7 @@ NOW = 2_000_000_000.0
 
 @pytest.fixture
 async def library(temp_db: Database) -> tuple[str, str]:
-    """One file in a folder named for somebody else, filed under Nadia Vance by a folder pass."""
-    import sift.main  # noqa: F401  every component registered, as a start does
+    import sift.main  # noqa: F401
 
     await temp_db.initialize_schema()
     root_id, asset_id, person_id = new_id(), new_id(), new_id()
@@ -164,7 +157,6 @@ async def test_a_library_this_version_has_not_opened_is_refused(
 def test_the_command_line_says_a_refusal_as_a_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A fresh data folder has no tables of this version, so the step stops with its sentence."""
     seen: list[object] = []
 
     async def refuse(database: Database, **_: object) -> int:
@@ -196,7 +188,6 @@ def test_the_command_line_runs_and_prints(
 def test_a_library_open_in_a_running_sift_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Checked on the library's file before anything opens it (`held_open` has its own test)."""
     asked: list[Path] = []
 
     def held(database: Path) -> bool:

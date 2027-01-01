@@ -1,15 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A real application, a library on disk, and two users to share it between.
-
-Over HTTP against the app as it ships, because what is being tested is not whether a row lands in
-a table (that much the kernel already proves), but whether making that row through the endpoint
-changes what somebody else's next request comes back with. Half of this slice's value is that the
-two halves meet: the panel writes a grant and the resolver reads it, on the very next request, with
-nothing cached in between.
-
-Everything is seeded on a connection of this file's own. The test client drives the application on
-its own event loop, and a write issued from the test's loop meets a lock held on the app's.
-"""
 
 from __future__ import annotations
 
@@ -56,12 +45,6 @@ _LINK_TAG = "INSERT INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
 
 @dataclass(frozen=True, slots=True)
 class Library:
-    """Two clips in one folder, one of them attributed to a person and carrying a tag.
-
-    Two, so that "the guest sees what was shared" can be told apart from "the guest sees
-    everything": with one clip those two are the same answer.
-    """
-
     root: str
     folder: str
     first: str
@@ -104,12 +87,6 @@ def db_path(client: TestClient) -> Path:
 
 
 def sign_in(client: TestClient, role: str, *, username: str | None = None) -> str:
-    """Become somebody, and return their user id.
-
-    The session is swapped on the same client rather than a second one being built, so a test can
-    make a change as an admin and then look at the result as the guest without anything having
-    been kept between the two but the database.
-    """
     who = username or f"sharing-{role}"
     user_id, token, csrf = establish_session(
         db_path(client), role=role, username=who, password=PASSWORD
@@ -160,8 +137,6 @@ def library(client: TestClient, tmp_path: Path) -> Library:
             )
         )
 
-    # Only the first clip carries the person and the tag, so a logical share reaches one of the two
-    # rather than all of them, which is what makes a logical share observably a share.
     statements.append((_LINK_PERSON, (ids[0], person)))
     statements.append((_LINK_TAG, (ids[0], tag)))
 
@@ -170,7 +145,6 @@ def library(client: TestClient, tmp_path: Path) -> Library:
 
 
 def visible_ids(client: TestClient) -> list[str]:
-    """Every asset the user currently signed in can see, by id."""
     response = client.get("/api/assets")
     assert response.status_code == 200, response.text
     return [item["id"] for item in response.json()["items"]]
@@ -189,15 +163,6 @@ _LINK_PHOTO_SET = "INSERT INTO photo_set_items (photo_set_id, asset_id) VALUES (
 
 @dataclass(frozen=True, slots=True)
 class Reach:
-    """The library again, with the two shapes a reach report has to follow up and out of.
-
-    A NETWORK over a LABEL, and the second clip released by the label: the files are filed under
-    what published them and never under the network, so "shared by the network" is a sentence only
-    a reader that walks `sites.parent_id` can say. A PHOTO SET over the first clip, for the
-    other kind of membership a grant can name: it is the one kind that can be shared and not the
-    one kind a file's grant chain was asking about.
-    """
-
     network: str
     label: str
     username: str

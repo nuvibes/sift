@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The end of the log, and a copy fit to leave the machine; admin-only, read-only."""
 
 from __future__ import annotations
 
@@ -26,31 +25,24 @@ router = APIRouter(tags=["logs"])
 
 DEFAULT_LINES = 200
 
-#: A filter keeps its level and everything louder.
 LEVELS: tuple[str, ...] = ("debug", "info", "warning", "error", "critical")
 
 Level = Literal["debug", "info", "warning", "error", "critical"]
 
-#: A bound past any real `log_backups`, so a folder filled by hand is never an endless walk.
 _MOST_ROTATIONS = 50
 
-#: Never searched: every line carries them, so "info" would match everything.
 _NOT_SEARCHED = frozenset({"timestamp", "level"})
 
 _MOST_SEARCH = 200
 
-#: A search that is a job's id: the whole kept log is searched, and the job's summary leads.
 _A_JOB_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}", re.IGNORECASE)
 
-#: A search made only of these is in the raw line exactly as typed, so a block can be passed over.
 _AS_WRITTEN = re.compile(r"[A-Za-z0-9_.:-]+")
 
-#: The line that says the whole of a job (`kernel.jobs.worker_pool._summarize`).
 _SUMMARY = "job.summary"
 
 
 def _parsed(line: str) -> LogLine:
-    """One line, taken apart if it will come apart; otherwise its raw text alone."""
     try:
         held: Any = json.loads(line)
     except ValueError:
@@ -85,7 +77,6 @@ async def recent(
 
 
 def _read(path: Path, lines: int, level: str | None = None, search: str | None = None) -> LogPage:
-    """The blocking half, so the route above is one `to_thread` and nothing else."""
     try:
         size = path.stat().st_size
     except OSError:
@@ -97,8 +88,6 @@ def _read(path: Path, lines: int, level: str | None = None, search: str | None =
         _with_rotations(path),
         lines,
         keep,
-        # Bounded only when filtered: an unfiltered read has its lines within a few blocks. A job
-        # is looked for in the whole log: its id is in few lines, and those are anywhere.
         budget=None if keep is None or job is not None else SEARCH_BUDGET,
         within=needle.casefold().encode() if _AS_WRITTEN.fullmatch(needle) else None,
     )
@@ -116,7 +105,6 @@ def _read(path: Path, lines: int, level: str | None = None, search: str | None =
 
 
 def _summary_first(lines: list[LogLine], job: str) -> list[LogLine]:
-    """A job's lines with its summary first: where its time went, before what it did."""
     led = [one for one in lines if one.event == _SUMMARY and _record_job(one.raw) == job]
     return led + [one for one in lines if one not in led]
 
@@ -128,12 +116,10 @@ def _record_job(raw: str) -> str | None:
 
 
 def _with_rotations(path: Path) -> list[Path]:
-    """The log and the rotated files beside it, newest first: an error may be in `.1`."""
     return [path, *(path.with_name(f"{path.name}.{n}") for n in range(1, _MOST_ROTATIONS + 1))]
 
 
 def _keeps(level: str | None, search: str | None) -> Callable[[str], bool] | None:
-    """A filtered read's test of one raw line; a line with no level passes only at Debug."""
     floor = LEVELS.index(level) if level in LEVELS else 0
     needle = (search or "").strip().casefold()
     if floor == 0 and not needle:
@@ -162,7 +148,6 @@ def _record(raw: str) -> dict[str, Any] | None:
 
 
 def _searched_text(record: dict[str, Any]) -> str:
-    """The event and the fields as the screen draws them, so a match is a visible one."""
     event = record.get("event")
     fields = (
         f"{key}={value if isinstance(value, str) else json.dumps(value)}"
@@ -184,7 +169,6 @@ async def archive(
     """`Download log`: the library's log whole, redacted, zipped as the desktop app does."""
     settings = part_of(request, SETTINGS)
     places = [("library", Path(settings.data_dir))]
-    # The app's own logs too: a browser window has no other way to reach them.
     if (app := await asyncio.to_thread(app_logs, settings)) is not None:
         places.append(("app", app))
     made = io.BytesIO()
@@ -193,6 +177,5 @@ async def archive(
 
 
 def app_logs(settings: Settings) -> Path | None:
-    """The desktop app's log folder, as the app that started this backend said; else None."""
     folder = settings.app_log_dir
     return folder if folder is not None and folder.is_dir() else None

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Takes back jobs whose workers stopped answering: a heartbeat quiet for minutes means nobody."""
 
 from __future__ import annotations
 
@@ -21,11 +20,6 @@ async def sweep(
     stale_after: int = STALE_AFTER_SECONDS,
     quiet_before: frozenset[str] = frozenset(),
 ) -> frozenset[str]:
-    """Requeue jobs with a quiet heartbeat, then prune what is settled and old, reclaiming first.
-
-    A job held by a worker here is taken only if the sweep before found it quiet too: after the
-    computer slept or the database was held, its heartbeat gets a sweep's time to land. Returns the
-    held jobs found quiet, for the next sweep."""
     quiet = queue.quiet_in_hand(stale_after)
     requeued, failed = await queue.reclaim(
         stale_after=stale_after, error=_STOPPED_RESPONDING, spare=quiet - quiet_before
@@ -51,7 +45,6 @@ async def run_watchdog(
     stale_after: int = STALE_AFTER_SECONDS,
     interval: float = SWEEP_INTERVAL_SECONDS,
 ) -> None:
-    """Sweep on a timer until told to stop."""
     quiet: frozenset[str] = frozenset()
     while not stop.is_set():
         with contextlib.suppress(TimeoutError):
@@ -62,6 +55,5 @@ async def run_watchdog(
         try:
             quiet = await sweep(queue, stale_after=stale_after, quiet_before=quiet)
         except Exception:
-            # The watchdog recovers from failure; it does not get to die of one.
             log.exception("jobs.watchdog.failed")
             quiet = frozenset()

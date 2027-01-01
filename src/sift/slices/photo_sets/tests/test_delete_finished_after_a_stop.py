@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A delete a stop cut short, between the pages that let a set's pictures go, is finished at the
-next start, as it was asked, with the one line it owed."""
 
 from __future__ import annotations
 
@@ -33,11 +31,10 @@ pytestmark = [pytest.mark.integration]
 
 
 class _Stopped(Exception):
-    """The process went away between two pages."""
+    pass
 
 
 def _cut_short(client: TestClient, monkeypatch: pytest.MonkeyPatch, set_id: str, user: str) -> None:
-    """Delete the set as a person would, the process gone after its first write."""
     app = client.app
     assert isinstance(app, FastAPI)
 
@@ -71,7 +68,6 @@ def test_a_delete_cut_short_is_finished_at_the_next_start_with_its_one_line(
     _cut_short(client, monkeypatch, set_id, user)
 
     path = db_path(client)
-    # As the stop leaves it: the set is there, and so is what its delete was asked as.
     assert read(path, "SELECT id FROM photo_sets") == [{"id": set_id}]
     assert read(path, "SELECT actor_id, recorded FROM photo_set_deleting") == [
         {"actor_id": user, "recorded": 1}
@@ -95,7 +91,6 @@ def test_a_delete_cut_short_is_finished_at_the_next_start_with_its_one_line(
     assert read(path, "SELECT id FROM photo_sets") == []
     assert read(path, "SELECT photo_set_id FROM photo_set_deleting") == []
     assert [one["actor_id"] for one in _deleted_lines(client)] == [user]
-    # A start with nothing left writes nothing.
     assert client.portal.call(start) is False  # type: ignore[union-attr]
 
 
@@ -114,7 +109,6 @@ def test_a_delete_cut_short_is_finished_by_the_next_start_itself(
         path = db_path(first)
     assert read(path, "SELECT id FROM photo_sets") == [{"id": set_id}]
 
-    # The same library, started again: nothing but the start hands the delete to its task.
     get_settings.cache_clear()
     with job_registries_kept(), TestClient(create_app()):
         until = time.monotonic() + 30
@@ -139,7 +133,6 @@ def test_a_delete_that_ends_leaves_nothing_to_finish(client: TestClient, shoot: 
 
 
 async def test_the_deleting_step_comes_to_a_library_from_before_it(temp_db: Database) -> None:
-    """Twice is once, and the filling tables beside it are untouched."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await connection.execute("DROP TABLE photo_set_deleting")

@@ -1,18 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writing PART of a person's or a site's record, which is what an import does.
-
-The forms next door send a whole record and get a statement that replaces one: right for a form,
-because it drew every field and sends them all back. A stash-box sends whatever it happened to
-carry, so an import needs a writer that leaves every field it did not name exactly as it was.
-
-Nothing else in the application uses these two, so a fault in them is one the edit forms would
-never show. A RETURNING statement whose rows are never read makes both raise on the first call (see
-`tests/gates/test_returning_is_read.py`, the gate that holds that rule).
-
-Driven against the service rather than over HTTP, because the route that reaches them is the
-reconcile screen's and it is tested where that screen is tested. What is under test here is the
-writer itself: what it changes, and what it leaves alone.
-"""
 
 from __future__ import annotations
 
@@ -72,8 +58,6 @@ async def test_a_persons_record_is_written_a_field_at_a_time(
 async def test_a_persons_name_and_notes_are_left_alone_unless_they_are_named(
     service: PeopleService, temp_db: Database
 ) -> None:
-    """They are not record columns and they are not sent by an import. Reading silence as a value
-    would make an ordinary import blank the notes somebody typed."""
     person = await _a_person(temp_db)
 
     await service.merge_person_record(person, columns={"country": "GB"}, actor=Actor.sift("stash"))
@@ -116,7 +100,6 @@ async def test_a_sites_record_is_written_a_field_at_a_time(
 async def test_merging_onto_something_that_is_not_there_says_so_rather_than_raising(
     service: PeopleService,
 ) -> None:
-    """An import can be applying a decision taken before somebody removed what it names."""
     gone = new_id()
 
     assert (

@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the four cards about using Sift say: a headline and a context line, each chosen by the
-first rule its figures meet, in the order written here. Every rule is named, so a test can hold
-each one to its figures.
-
-A length is only ever said of time that was recorded: a visit with no page in front and no file
-open is not counted at all (`session_ms:session` files no zero).
-"""
 
 from __future__ import annotations
 
@@ -19,17 +12,13 @@ from sift.slices.insights.recaps_voice import share, spoken
 
 _MINUTE = 60_000
 
-#: A usual visit at least this long is a long stay; one this short or shorter is in and out.
 SETTLED_MS = 30 * _MINUTE
 QUICK_MS = 5 * _MINUTE
 
-#: A day is the busy one with this many visits at least, and twice the usual day's.
 BUSY_AT_LEAST = 3
 
-#: Past this many days a day is said by its date rather than its weekday.
 WEEKDAYS_UP_TO = 7
 
-#: Each kind of device as a line names it, and as a figure's label (Settings > Profile's words).
 DEVICE_PHRASES: Mapping[str, str] = {
     "app": "the Sift app",
     "computer": "a computer",
@@ -48,8 +37,6 @@ DEVICE_LABELS: Mapping[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class Voiced:
-    """A card's two lines, and the rule that chose them."""
-
     rule: str
     headline: str
     context: str
@@ -69,7 +56,6 @@ def _day_said(day: date, span_days: int) -> str:
 
 
 def visits(lengths: Sequence[int], per_day: Mapping[date, int], span_days: int) -> Voiced | None:
-    """Visits to Sift and their lengths; None for none."""
     if not lengths:
         return None
     if len(lengths) == 1:
@@ -114,7 +100,6 @@ def visits(lengths: Sequence[int], per_day: Mapping[date, int], span_days: int) 
 
 
 def opened_from(views: Mapping[str, int]) -> Voiced | None:
-    """Where files were opened from, by screen name; None for no view."""
     ranked = _top(views)
     if not ranked:
         return None
@@ -144,7 +129,6 @@ def opened_from(views: Mapping[str, int]) -> Voiced | None:
 
 
 def devices(time_on: Mapping[str, int]) -> Voiced | None:
-    """Time in Sift by the kind of device; None for no time."""
     ranked = _top({kind: ms for kind, ms in time_on.items() if kind in DEVICE_PHRASES})
     if not ranked:
         return None
@@ -173,7 +157,6 @@ def devices(time_on: Mapping[str, int]) -> Voiced | None:
 
 
 def screens(time_on: Mapping[str, int]) -> Voiced | None:
-    """Time each screen was in front, by screen name; None for none."""
     ranked = _top(time_on)
     if not ranked:
         return None

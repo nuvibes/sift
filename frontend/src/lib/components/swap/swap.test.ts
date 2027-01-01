@@ -1,10 +1,3 @@
-/* The swap screens' own reading of a session: which step it is on, the estimate's words, the
- * pasted token as one string, the ended session's words and the tunnel's "can host" words.
- *
- * The step is where the one rule that matters most lives (the code comes before the offer) so
- * it is held here, over plain values, rather than only through a drawn page.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { NOT_ENOUGH_TO_SAY } from '$lib/shell/when';
 import { wordsOf } from '$lib/components/common/toast-pieces';
@@ -98,8 +91,6 @@ describe('the step a session is on', () => {
 });
 
 describe("the estimate, from the session's own rate", () => {
-	/* The same words every estimate says while it is measuring, from the one rule in `$lib/shell/when`,
-	   never a sentence of the swap's own. */
 	it('says there is not enough to say yet until a rate has been measured', () => {
 		expect(timeLeft({ rate_bps: null, wanted_bytes: 1000, sent_bytes: 0 })).toBe(NOT_ENOUGH_TO_SAY);
 		expect(timeLeft({ rate_bps: 0, wanted_bytes: 1000, sent_bytes: 0 })).toBe(NOT_ENOUGH_TO_SAY);
@@ -108,7 +99,6 @@ describe("the estimate, from the session's own rate", () => {
 	});
 
 	it('divides what is left by the rate, in bits', () => {
-		// 3 GB left at 10 Mbit/s: 3e9 * 8 / 1e7 = 2400 s = 40 minutes, on a five-minute step.
 		const left = { rate_bps: 10_000_000, wanted_bytes: 4_000_000_000, sent_bytes: 1_000_000_000 };
 		expect(timeLeft(left)).toBe('About 40 minutes left');
 		expect(timeLeft({ ...left, sent_bytes: 3_990_000_000 })).toBe('Under a minute left');
@@ -168,7 +158,6 @@ describe('the words around a swap', () => {
 				'There were too many attempts to use this token. Ask the other person to start a new Swap.'
 			);
 		}
-		// One way from the guest to the host: a swap, its one direction's files, each side's verb.
 		const way = { offered_files: 3, wanted_files: 3, files: 3, bytes: 9, done: true };
 		const back = { two_way: true, end_reason: 'done', state: 'done' as const };
 		expect(
@@ -306,9 +295,7 @@ describe('a swap that sends and receives', () => {
 		expect(stageOf(offered, true)).toBe('offer');
 		expect(stageOf({ ...offered, answered: true }, true)).toBe('progress');
 		expect(stageOf(offered, true, true)).toBe('progress');
-		// The host too: both ways, the host has an offer to answer.
 		expect(stageOf(session({ role: 'host', state: 'offered', ...BOTH }), true)).toBe('offer');
-		// Files moving the other way while theirs is still unanswered here: the offer comes first.
 		expect(stageOf(session({ state: 'transferring', ...BOTH }), false)).toBe('offer');
 		expect(stageOf(session({ state: 'transferring', ...BOTH, answered: true }), false)).toBe(
 			'progress'
@@ -333,7 +320,6 @@ describe('a swap that sends and receives', () => {
 			sending: { ...still, offered_files: 3, wanted_files: 3, files: 3 },
 			receiving: { ...still, offered_files: 1, wanted_files: 1, files: 1 }
 		});
-		// Both ways is an exchange, and its end says so.
 		expect(endedWords(ended)).toBe('The exchange is finished: 3 files sent and 1 received.');
 		expect(endedWords({ ...ended, end_reason: 'ended by them' })).toBe(
 			'The other person ended the exchange. 3 files sent and 1 received.'
@@ -344,7 +330,6 @@ describe('a swap that sends and receives', () => {
 		expect(endedWords(session({ state: 'ended', end_reason: 'older' }))).toContain(
 			"The other person's version of Sift can't exchange files"
 		);
-		// Another version of a swap: the words say which side updates, in a swap or an exchange.
 		for (const two_way of [false, true]) {
 			expect(endedWords(session({ state: 'ended', end_reason: 'theirs older', two_way }))).toBe(
 				"The other person's version of Sift is too old. Ask them to update Sift, then swap again."
@@ -498,7 +483,6 @@ describe('what the receiver and the picks say', () => {
 			"holiday.mp4 isn't offered, because the file is kept out of Swaps.",
 			"beach.mp4 isn't offered, because the file is filed under the Tag private, which is kept local."
 		]);
-		// One in locked Hidden has no name to say.
 		expect(said([one], 1, { ...beach, id: null, name: null })[1]).toMatch(
 			/^One more file isn't offered, because the file is filed under/
 		);

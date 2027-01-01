@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Recently viewed (`opened`) answers what the viewed rows and the part-way rows answer together,
-and reads a file's own row only for a state row not viewed, the one the part-way rule needs its
-length for: a viewer's views cost one read of their state rows, not a seek into the library each."""
 
 from __future__ import annotations
 
@@ -16,7 +13,6 @@ from sift.kernel.db import Database
 
 pytestmark = pytest.mark.anyio
 
-# The rule as one join of every state row to its file, the form this one replaces.
 _JOINED = (
     "SELECT a.id FROM assets a WHERE a.id IN (SELECT s.asset_id FROM asset_user_state s"  # noqa: S608
     " JOIN assets sa ON sa.id = s.asset_id WHERE s.user_id = :viewer"
@@ -62,7 +58,6 @@ async def test_opened_is_the_joined_answer_and_seeks_no_viewed_file(
             "INSERT INTO users (id, username, password_hash, role, created_at, disabled)"
             " VALUES ('u', 'u', 'x', 'admin', 0, 0)"
         )
-        # Part-way, finished, barely begun, no length, viewed: every arm of the rule.
         hour = 3_600_000
         cases = [
             ("p1", None, hour // 2, hour),
@@ -98,7 +93,5 @@ async def test_opened_is_the_joined_answer_and_seeks_no_viewed_file(
             ]
             path = tmp_path / "test.sqlite3"
             taken.append((_steps(path, sql, bound), _steps(path, _JOINED, bound)))
-    # Both read every state row; the joined form seeks each viewed file as well, and costs more
-    # by about that seek per row at either size (some fifteen in a hundred steps here).
     for kept, joined in taken:
         assert kept * 8 < joined * 7, taken

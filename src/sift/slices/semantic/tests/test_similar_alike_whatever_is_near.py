@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's Similar is ranked among their own files from the start: more hidden lookalikes than
-one visibility batch holds cost them no read more than a subject with none."""
 
 from __future__ import annotations
 

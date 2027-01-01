@@ -1,5 +1,3 @@
-/* The test config type-checks the tests. */
-
 import * as path from 'node:path';
 
 import ts from 'typescript';
@@ -25,8 +23,6 @@ describe('what each typecheck reads', () => {
 	});
 
 	it('the build config still leaves the tests out of what ships', () => {
-		/* The other half, so the rule above cannot be satisfied by deleting the build's exclude:
-		   a dist/ carrying *.test.js would be packaged into the installer. */
 		const files = filesOf('tsconfig.json');
 		expect(files.some((one) => one.endsWith('.test.ts'))).toBe(false);
 		expect(files.some((one) => path.basename(one) === 'main.ts')).toBe(true);

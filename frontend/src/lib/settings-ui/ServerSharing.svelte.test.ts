@@ -1,6 +1,3 @@
-/* The sharing switch and the firewall of the computer running Sift, seen from another computer.
- * Both are drawn under Reaching Sift on Privacy and Security, and every press asks the SERVER. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ServerFirewall from './ServerFirewall.svelte';

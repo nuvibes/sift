@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The library's endpoints: the roots, admin-only, and the folder tree, scoped to whoever asks."""
 
 from __future__ import annotations
 
@@ -93,35 +92,29 @@ def _service(request: Request) -> LibraryService:
 
 
 async def _rewatch(request: Request) -> None:
-    """Tell the watcher, if one runs, that the roots changed, rather than wait for a restart."""
     watcher = part_or_none(request, WATCHER)
     if watcher is not None:
         await watcher.refresh_if_watching()
 
 
-#: Enough for a busy share.
 _REACHABLE_TIMEOUT = 1.5
 
 
 async def _reachable(path: Path) -> bool:
-    """Whether a folder on another machine answers, without a dead mount holding the request."""
     return await _presence_elsewhere(path) == "here"
 
 
 async def _presence_elsewhere(path: Path) -> Presence:
-    """`presence` for a folder on another machine; one that did not answer in time is silent."""
     try:
         return await asyncio.wait_for(asyncio.to_thread(presence, path), _REACHABLE_TIMEOUT)
     except (TimeoutError, OSError):
         return "silent"
 
 
-#: What a library folder Sift may not write in costs, for the sentence on its row.
 _ROW_COST = "Sift can't rename, move or modify the files in it"
 
 
 async def _why_not_written(path: Path) -> str | None:
-    """The reason this folder refuses writing now; None too where the disk did not say in time."""
     try:
         await asyncio.wait_for(check_folder_may_change(path, so=_ROW_COST), _REACHABLE_TIMEOUT)
     except LibraryWriteRefused as refused:
@@ -133,13 +126,11 @@ async def _why_not_written(path: Path) -> str | None:
 
 
 async def _refusing(roots: Sequence[Root]) -> dict[str, str | None]:
-    """The reason each of these library folders refuses writing, all asked together."""
     said = await asyncio.gather(*(_why_not_written(Path(one.abs_path)) for one in roots))
     return dict(zip((one.id for one in roots), said, strict=True))
 
 
 def _refused(refusal: LibraryError) -> HTTPException:
-    """A folder that can't be used is a 400; one whose storage didn't answer, a 409 to try again."""
     silent = isinstance(refusal, FolderNotAnswering)
     code = status.HTTP_409_CONFLICT if silent else status.HTTP_400_BAD_REQUEST
     return HTTPException(code, str(refusal))
@@ -158,8 +149,6 @@ def _root_view(
     scanning: bool = False,
     placed: bool = True,
 ) -> RootView:
-    """A root as a screen sees it: `hidden` is the asker's own, `mark` comes from its top folder.
-    Not `placed`, it is named without where it sits on this computer."""
     return RootView(
         id=root.id,
         name=folder_by_name(named_after(Path(root.abs_path))),
@@ -192,7 +181,6 @@ def _folder_view(
         root_id=folder.root_id,
         parent_id=folder.parent_id,
         name=folder.name,
-        # A path names the folders above, which may not be this viewer's to see.
         rel_path=folder.rel_path if viewer.is_admin else "",
         shared=mark.shared if mark else False,
         restricted=mark.restricted if mark else False,
@@ -209,8 +197,6 @@ def _folder_view(
 async def _writable_roots(
     library: LibraryStore, root_ids: set[str], *, wait: bool
 ) -> dict[str, bool | None]:
-    """Whether Sift may write in each of these libraries, asked of the disk now and never stored;
-    None for a share where nobody `wait`s for it."""
     roots = [root for root in await library.roots() if root.id in root_ids]
 
     async def asked(root: Root) -> bool | None:
@@ -256,7 +242,6 @@ async def add_grant(
     return GrantView(id=grant.id, path=grant.abs_path, granted_at=grant.granted_at)
 
 
-#: The most file-name patterns one listing takes, and the longest of them.
 _MOST_NAMES = 8
 _LONGEST_NAME = 64
 
@@ -275,7 +260,6 @@ async def browse(
     if len(names) > _MOST_NAMES or any(len(name) > _LONGEST_NAME for name in names):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ask for fewer or shorter filenames.")
     if scope == "machine":
-        # The whole computer, so a remote Sift can be administered; it grants nothing.
         roots = await machine_roots()
     else:
         roots = await _places(library)
@@ -297,7 +281,6 @@ async def browse(
 
 
 async def _places(library: LibraryStore) -> list[Path]:
-    """Every folder Sift has: the library folders and the grants, each once."""
     places = [grant.abs_path for grant in await library.grants()]
     places += [root.abs_path for root in await library.roots()]
     seen: dict[str, Path] = {}
@@ -321,16 +304,13 @@ async def list_roots(
     is not listed, and `hidden_left_out` says that some are not.
     Without `wait`, no share is asked whether it answers: its `reachable` and `presence` are null."""
     hidden = await library.hidden_roots(viewer.id)
-    # Whose folders may still arrive: a scan of the root or of a folder in it, waiting or running.
     scanning = {str(payload.get("root_id")) for payload in await queue.live_payloads(SCAN)}
     every = await library.roots()
-    # A root not yet scanned has no top folder, so no mark.
     tops = {
         folder.root_id: folder for folder in await access.visible_folders(viewer, top_level=True)
     }
     left_out = set[str]()
     if not viewer.show_hidden:
-        # Hidden as a library folder, or as the top folder its row's own menu hides.
         opened = replace(viewer, show_hidden=True)
         there = {one.root_id for one in await access.visible_folders(opened, top_level=True)}
         left_out = hidden | (there - tops.keys())
@@ -338,7 +318,6 @@ async def list_roots(
     marks = await access.visible_marks(
         viewer, ObjectType.FOLDER, [folder.id for folder in tops.values()]
     )
-    # Shares are asked together, so several dead ones cost one timeout; local roots are a stat.
     elsewhere = [root for root in roots if root.kind == RootKind.NAS] if wait else []
     answered = await asyncio.gather(
         *(_presence_elsewhere(Path(root.abs_path)) for root in elsewhere)
@@ -348,9 +327,7 @@ async def list_roots(
         if root.kind != RootKind.NAS:
             where[root.id] = presence(Path(root.abs_path))
     cannot_write = await _refusing([root for root in roots if where.get(root.id) == "here"])
-    # `reachable` is the older one-word reading of `presence`.
     reachable = {root_id: found == "here" for root_id, found in where.items()}
-    # One machine runs this server, so one answer for every local root.
     here = machine_name()
     profile = await profile_to_blur(viewer, preferences)
     return RootsView(
@@ -390,12 +367,9 @@ async def add_root(
     except LibraryError as refusal:
         raise _refused(refusal) from refusal
     await _rewatch(request)
-    # Read it now, since watching only reports later changes.
-    # The folder-added reaction goes first and may hold the scan behind a benchmark.
     react = part_or_none(request, wiring.ON_FOLDER_ADDED)
     taken_over = await react(root.id, viewer.id, body.scan) if react is not None else False
     if body.scan and not taken_over:
-        # See `jobs.requested_by`.
         await queue_scan(queue, {"root_id": root.id}, requested_by=viewer.id)
     if body.vault:
         await service.set_root_hidden(viewer, root.id, hidden=True)
@@ -483,19 +457,13 @@ async def rescan_root(
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND, "That folder isn't in that library folder anymore."
             )
-    # `scan_shape` gives a press and the watcher the same spelling, so the dedupe sees them.
     payload: dict[str, object] = scan_shape(root_id, folder)
-    # Only when asked; left out when false so an ordinary rescan keeps its dedupe identity.
     if scan_only:
         payload["scan_only"] = True
-    # Deduped against a double press, and at the waited-on priority so a press waits for one job at
-    # most.
-    # A scan the machine started stays at the ordinary priority.
     job_id = await queue_scan(queue, payload, priority=WAITED_ON_PRIORITY, requested_by=viewer.id)
     return {"job_id": job_id}
 
 
-#: The count beside them says how many there are.
 REJECTIONS_PAGE = 500
 
 
@@ -542,7 +510,6 @@ async def quarantined(
         )
         for root in roots
     ]
-    # It may be a network mount.
     moved = await asyncio.to_thread(quarantine.listing, settings)
     return QuarantineView(
         moved=[
@@ -631,16 +598,12 @@ async def allow_rejection(
 
 
 async def _folder_of(database: Database, root_id: str, rel_path: str) -> list[Subject]:
-    """The folder a skipped file is in, as the thing its receipt names; none where Sift lists no
-    such folder."""
     place = (root_id, rel_path.rpartition("/")[0])
     found = (await folder_ids(database, [place])).get(place)
     return [] if found is None else [Subject(kind="folder", id=found, name=place[1] or None)]
 
 
 def _said_of_one(rel_path: str, root_name: str, reason: str | None) -> tuple[str, str]:
-    """The receipt of one skipped file brought back: its title and its detail. The folder is a
-    subject and never words, so the act is left out while that folder is in the reader's Hidden."""
     name = PurePosixPath(rel_path.replace("\\", "/")).name or rel_path
     if reason == REMOVED_FROM_SIFT:
         return (
@@ -654,7 +617,6 @@ def _said_of_one(rel_path: str, root_name: str, reason: str | None) -> tuple[str
     )
 
 
-#: The most files a receipt for several keeps by their paths.
 MOST_BROUGHT_BACK_NAMED = 100
 
 
@@ -706,8 +668,6 @@ async def _brought_back(
     files: Sequence[tuple[str, str]],
     reason: str | None,
 ) -> tuple[str, str, dict[str, object]]:
-    """The receipt of a press on Skipped: one file by its name, or how many with their paths kept
-    to list. A library folder in Hidden has none of its files named."""
     names = {root.id: root.name for root in await library.roots()}
     hidden = await library.hidden_roots(viewer.id)
     named = [one for one in files if one[0] in names and one[0] not in hidden]
@@ -728,7 +688,6 @@ async def _brought_back(
         {
             "brought_back": brought,
             "files": [rel_path for _root, rel_path in listed],
-            # Each file's library folder beside it, so a read can tell which are in Hidden.
             "roots": [root_id for root_id, _path in listed],
             "unlisted": len(files) - len(named),
         },
@@ -772,7 +731,7 @@ async def list_folders(
     )
 
 
-# Before `/folders/{folder_id}`: FastAPI matches in declaration order.
+# quirk: FastAPI matches routes in the order they are declared, so a parameter takes a word declared after it
 @router.get("/folders/facts")
 async def folder_facts(
     access: Annotated[Repository, Depends(wiring.access)],
@@ -839,7 +798,6 @@ async def folder_properties(
     try:
         directory, created_at = await _on_the_disk(Path(root.abs_path), folder.rel_path)
     except (LibraryError, OSError, ValueError, PathEscape):
-        # A 500 would confirm the id belongs to something.
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "That folder isn't in your library anymore."
         ) from None
@@ -848,7 +806,6 @@ async def folder_properties(
     counted = contents or FolderContents(files=0, bytes=0, folders=0)
 
     return FolderProperties(
-        # From outside, where it sits within the library and never on this computer.
         location=str(directory)
         if not answering_outside()
         else folder.rel_path or folder_by_name(folder.name),
@@ -861,8 +818,6 @@ async def folder_properties(
 
 
 async def _on_the_disk(base: Path, rel_path: str) -> tuple[Path, float | None]:
-    """Where a folder is and when it was made, or only where the library has it while its drive does
-    not answer."""
     try:
         directory = await lanes.ask(base / "any", partial(_folder_directory, base, rel_path))
         return directory, await lanes.ask(directory, partial(_created_at, directory))
@@ -871,12 +826,10 @@ async def _on_the_disk(base: Path, rel_path: str) -> tuple[Path, float | None]:
 
 
 def _folder_directory(base: Path, rel_path: str) -> Path:
-    """Where a folder really is, confined to its library as a write is. Blocking: use a thread."""
     return confine(base, base / rel_path) if rel_path else confine(base, base)
 
 
 def _created_at(directory: Path) -> float | None:
-    """When the directory was made, or None: `st_birthtime`, else `st_ctime` (Windows' creation)."""
     try:
         stat = stat_whole(directory)
     except OSError:
@@ -885,11 +838,7 @@ def _created_at(directory: Path) -> float | None:
     return float(born) if born is not None else float(stat.st_ctime)
 
 
-# Creating, renaming and moving a folder all write into a library through the one door.
-
-
 def _written(folder: FolderRow) -> FolderView:
-    """A folder as a write into its library hands it back."""
     return FolderView(
         id=folder.id,
         root_id=folder.root_id,
@@ -959,7 +908,6 @@ async def root_moved(
 ) -> RootView:
     """Tell Sift where a library folder is now, after it was moved or renamed outside Sift."""
     try:
-        # Through the service, which tells every admin's library list.
         root = await service.repoint_root(root_id, Path(body.abs_path))
     except LibraryError as refusal:
         raise _refused(refusal) from refusal
@@ -968,6 +916,5 @@ async def root_moved(
             status.HTTP_404_NOT_FOUND, "That library folder isn't in your library anymore."
         )
     await _rewatch(request)
-    # A library that has been away has almost certainly changed.
     await queue_scan(queue, {"root_id": root.id}, requested_by=viewer.id)
     return _root_view(root, hidden=root_id in await library.hidden_roots(viewer.id))

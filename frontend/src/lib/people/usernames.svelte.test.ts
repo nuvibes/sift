@@ -1,5 +1,3 @@
-/* Usernames, read whole and filed by the card they are drawn under. */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), del: vi.fn() }));
@@ -62,8 +60,6 @@ describe('which usernames are lines', () => {
 		expect(filed.get('s-2')?.map((one) => one.id)).toEqual(['a-3']);
 	});
 
-	/* The Site's "poster unknown" row holds files and has no name: its files stay filed, and it
-	   is never listed under a card on a Site's People tab or a person's Sites tab. */
 	it('never lists a username with no name, even one holding files', () => {
 		const rows = [
 			username({ id: 'a-1', person_id: 'p-1' }),
@@ -105,7 +101,6 @@ describe('reading every username', () => {
 	});
 
 	it('stops on an empty page whatever the total says', async () => {
-		// A total that moved while the read was going must not become a loop that never ends.
 		mocks.get.mockResolvedValue({ items: [], total: 50 });
 
 		expect(await usernames.allOf({ personId: 'p-1' })).toEqual([]);
@@ -143,7 +138,6 @@ describe('the usernames under a wall of cards', () => {
 });
 
 describe("the two writes a username line's sheet makes", () => {
-	/* The sheet under a person's Sites tab is where these are made. */
 	it("writes a typed number through the username's own write", async () => {
 		mocks.put.mockResolvedValueOnce(username({ number: '4242' }));
 

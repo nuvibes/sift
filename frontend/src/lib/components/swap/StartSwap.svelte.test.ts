@@ -1,14 +1,8 @@
-/*
- * Start a swap's facial fingerprints sheet: somebody whose fingerprints will not go is in the
- * sheet, wearing the refused state with its reason, as on the people sheet beside it.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { KnownPerson } from '$lib/people/faces.svelte';
 import { noServerAt } from '../../../test-setup';
 import { fingerprintChoices } from './StartSwap.svelte';
 
-/* A person's row asks once for the shipped creator pictures, which this file is not about. */
 noServerAt('/api/creator-art');
 
 function known(

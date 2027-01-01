@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one way this slice reaches the network: every connection vetted as it opens.
-
-A name is resolved, checked and pinned (no DNS rebind); a literal IP and a name for this machine
-are checked on the request and on every redirect, through a proxy too."""
 
 from __future__ import annotations
 
@@ -38,9 +34,6 @@ DEFAULT_USER_AGENT = (
 
 
 class GuardedResolver(AbstractResolver):
-    """Refuse a host if any address it offers is private; pin the connection to a checked one.
-    `trusted_proxy` is the one host exempt: the system's proxy, for Sift's own feeds only."""
-
     def __init__(self, *, trusted_proxy: str | None = None) -> None:
         self._trusted = trusted_proxy
 
@@ -51,7 +44,6 @@ class GuardedResolver(AbstractResolver):
         try:
             infos = await loop.getaddrinfo(host, port, family=family, type=socket.SOCK_STREAM)
         except socket.gaierror as exc:
-            # Not an SSRF attempt: an ordinary unreachable download.
             raise OSError(f"could not resolve {host!r}") from exc
 
         trusted = host.rstrip(".").lower() == self._trusted
@@ -81,8 +73,7 @@ class GuardedResolver(AbstractResolver):
 
 
 def _vet_literal_host(host: str | None) -> None:
-    """Refuse a host that is a non-public address, or names this machine: the ones the resolver
-    never sees, or under a proxy never judges. Any other name is the resolver's at connect time."""
+    # quirk: aiohttp never asks its resolver about a host that is already an address
     if host is None:
         return
     if not all(address_is_public(address) for address in named_here(host)):
@@ -96,7 +87,6 @@ def _vet_literal_host(host: str | None) -> None:
 async def _vet_request_start(
     _session: aiohttp.ClientSession, _ctx: SimpleNamespace, params: aiohttp.TraceRequestStartParams
 ) -> None:
-    """The first address the session is about to open, checked before the socket."""
     _vet_literal_host(params.url.host)
 
 
@@ -105,7 +95,6 @@ async def _vet_redirect(
     _ctx: SimpleNamespace,
     params: aiohttp.TraceRequestRedirectParams,
 ) -> None:
-    """Each redirect target (`Location`, else `URI`, as aiohttp follows), checked before it is."""
     location = params.response.headers.get("Location") or params.response.headers.get("URI")
     if location:
         _vet_literal_host(urlsplit(urljoin(str(params.url), location)).hostname)
@@ -123,7 +112,6 @@ async def _vet_hop_here(
     _ctx: SimpleNamespace,
     params: aiohttp.TraceRequestRedirectParams,
 ) -> None:
-    """Behind the system's proxy, every redirect target looked up here and held to public."""
     location = params.response.headers.get("Location") or params.response.headers.get("URI")
     if location:
         await vet_url(urljoin(str(params.url), location))
@@ -136,7 +124,6 @@ def _hops_looked_up_here() -> aiohttp.TraceConfig:
 
 
 def _pace_trace(pacer: Pacer) -> aiohttp.TraceConfig:
-    """Every request the session starts waits its turn behind the one before it."""
 
     async def _wait_its_turn(
         _session: aiohttp.ClientSession,
@@ -151,7 +138,6 @@ def _pace_trace(pacer: Pacer) -> aiohttp.TraceConfig:
 
 
 def policy_timeout(policy: RunPolicy) -> aiohttp.ClientTimeout:
-    """The connection timeout as a session's budget to connect and between reads; no total."""
     stuck = policy.pacing.timeout_seconds
     return aiohttp.ClientTimeout(total=None, sock_connect=stuck, sock_read=stuck)
 
@@ -164,9 +150,7 @@ async def guarded_session(
     observe: tuple[aiohttp.TraceConfig, ...] = (),
     policy: RunPolicy | None = None,
 ) -> AsyncIterator[aiohttp.ClientSession]:
-    """An aiohttp session whose every connection is vetted before it opens; no exempt host."""
     paced = (_pace_trace(Pacer.for_policy(policy)),) if policy is not None else ()
-    # Under `proxy` the name resolves at the proxy: a check, not a pin. HTTP proxies only.
     session = await outbound_session(
         resolver=GuardedResolver(),
         headers={"User-Agent": user_agent or DEFAULT_USER_AGENT},
@@ -182,12 +166,8 @@ async def guarded_session(
 
 @asynccontextmanager
 async def feed_session(caller: str, url: str) -> AsyncIterator[aiohttp.ClientSession]:
-    """The session for one of Sift's own feeds: through the system's proxy where one is set for
-    `url`, the guard trusting that proxy's host and no other; `url` and every redirect are still
-    looked up here and held to public. With no proxy, exactly `guarded_session`."""
     route = await asyncio.to_thread(system_proxy_for, caller, url)
     if route is None:
-        # One of Sift's own feeds, never a site's: this machine's address, and no tunnel.
         async with guarded_session(proxy=None) as session:
             yield session
         return

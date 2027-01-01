@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A lane's places and the jobs claimed for them: a place is claimed for once, the most urgent
-waiter has it, and each one freed while rows wait is said."""
 
 from __future__ import annotations
 
@@ -40,7 +38,6 @@ def rooms() -> Iterator[list[str]]:
 
 
 async def _in_line(lane: Lane, urgencies: list[int], order: list[int]) -> list[asyncio.Task[None]]:
-    """A reader for each urgency, waiting in this order; each says its place in it once it reads."""
 
     async def read(at: int, urgency: int) -> None:
         with lanes_module.may_give_way(f"J{at}", urgency):
@@ -158,7 +155,6 @@ async def test_where_reads_are_short_one_job_more_waits_for_the_next_place(
     lane.give_back()
     assert await asyncio.wait_for(ahead, EVENTUALLY_SECONDS) == "J1"
 
-    # A long read after all: it gives way, and none is claimed ahead until reads are short again.
     monkeypatch.setattr(lanes_module, "AHEAD_SECONDS", 0.3)
     await lane.take(ORDINARY)
     lanes_module.expect(NAS.key, "J2")

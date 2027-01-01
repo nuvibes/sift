@@ -1,5 +1,3 @@
-/* Where one row sits in a query: the grid asks the page that starts at that row and reads its
- * offset, and answers null for a query that does not hold the row or a request that fails. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sending a folder or file to the Recycle Bin, only where the move really will be one."""
 
 from __future__ import annotations
 
@@ -13,10 +12,9 @@ from sift.kernel.long_paths import listed, real_path, system_path
 
 
 class NoRecycleBin(Exception):
-    """The folder cannot be moved to a Recycle Bin, so it has been left where it is."""
+    pass
 
 
-#: `SHFileOperationW`'s own numbers (see SHFILEOPSTRUCTW).
 _FO_DELETE = 0x0003
 _FOF_SILENT = 0x0004
 _FOF_NOCONFIRMATION = 0x0010
@@ -25,12 +23,11 @@ _FOF_NOERRORUI = 0x0400
 _FOF_WANTNUKEWARNING = 0x4000
 _DRIVE_FIXED = 3
 
-#: `SHFileOperationW` takes no path of this many characters, whatever Windows is set to.
+# quirk: SHFileOperationW takes no path of 260 characters or more, whatever Windows is set to
 _EXPLORERS_LIMIT = 260
 
 
 def _structures() -> tuple[type[ctypes.Structure], type[ctypes.Structure]]:
-    """The two structures the calls take, built on Windows only (`wintypes` is Windows' own)."""
     from ctypes import wintypes
 
     class ShFileOp(ctypes.Structure):
@@ -55,8 +52,7 @@ def _structures() -> tuple[type[ctypes.Structure], type[ctypes.Structure]]:
     return ShFileOp, BinInfo
 
 
-def has_recycle_bin(place: Path) -> bool:  # pragma: no cover (asks this machine's Windows)
-    """Whether `place` would go to a Recycle Bin if deleted: a fixed drive with a bin. Blocking."""
+def has_recycle_bin(place: Path) -> bool:  # pragma: no cover
     if sys.platform != "win32":
         return False
     drive = real_path(place).anchor
@@ -71,8 +67,7 @@ def has_recycle_bin(place: Path) -> bool:  # pragma: no cover (asks this machine
 
 
 def too_deep_for_the_bin(target: Path) -> bool:
-    """Whether `target`, or anything in it, has a path longer than Explorer's own move takes: what
-    it cannot put in the bin it may delete for good. Blocking."""
+    # quirk: Explorer's delete may remove for good what has too long a path for the recycle bin
     waiting = [target]
     while waiting:
         here = waiting.pop()
@@ -86,8 +81,7 @@ def too_deep_for_the_bin(target: Path) -> bool:
 
 def to_recycle_bin(
     folder: Path,
-) -> None:  # pragma: no cover (moves a real folder into this machine's bin)
-    """Move `folder` to the Recycle Bin. Blocking. Raises `NoRecycleBin`. Never run by a test."""
+) -> None:  # pragma: no cover
     if sys.platform != "win32":
         raise NoRecycleBin(
             "Sift can't use the Recycle Bin on this device, so it didn't delete anything. If"
@@ -117,7 +111,6 @@ def to_recycle_bin(
         )
     operation = shfileop()
     operation.wFunc = _FO_DELETE
-    # A list of paths, each ended by a NUL, and the list ended by one more.
     operation.pFrom = str(target) + "\0\0"
     operation.fFlags = (
         _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT | _FOF_NOERRORUI | _FOF_WANTNUKEWARNING

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file's place while the viewer's kept counts refill (`visibility_refill`): those counts read
-low until the refill ends, so a place counted from the far end of the wall would come out short of
-the first row. The place is the ranked one all the same, and a page opened at it is served."""
 
 from __future__ import annotations
 
@@ -42,7 +39,6 @@ async def test_a_place_counted_while_the_counts_refill_is_the_ranked_place(
             patched.setattr(read_file_positions, "_KEYED_IN_MEMORY", frozenset())
             return await access.position_of(**asked)
 
-    # A guest whose counts are owed: read as none at first, then as those the refill has reached.
     await temp_db.execute(
         "INSERT INTO visibility_refill (user_id, after) VALUES (?, '')", (guest.id,)
     )

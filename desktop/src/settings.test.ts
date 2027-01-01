@@ -1,5 +1,3 @@
-/* The one file that survives between launches, and what happens when it is wrong. */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -40,8 +38,6 @@ describe('load', () => {
 		expect(load().mode).toBeNull();
 	});
 
-	/* The setting that decides whether this is a program on one computer or a service on a
-	 * network. */
 	it('does not share on the network unless it has been asked to, in so many words', () => {
 		expect(load().shareOnNetwork).toBe(false);
 
@@ -54,7 +50,6 @@ describe('load', () => {
 		expect(load().shareOnNetwork).toBe(true);
 	});
 
-	/* The browser links open in, and the reason it is checked at all. */
 	it('takes a browser only as a string, and treats anything else as no choice', () => {
 		expect(load().browser).toBeNull();
 
@@ -84,7 +79,6 @@ describe('load', () => {
 		expect(settings.servers).toEqual([{ label: 'the study', origin: 'http://10.0.0.5:5171' }]);
 	});
 
-	/* Hand-editable, so the shape is trusted nowhere. */
 	it('drops a saved server that is not one, and keeps the ones that are', () => {
 		write(
 			JSON.stringify({
@@ -99,8 +93,6 @@ describe('load', () => {
 		expect(load().servers).toEqual([]);
 	});
 
-	/* THE DEFENSIVE READING GOES TOWARDS THE SETTING'S OWN DEFAULT, which for this one is ON and
-	 * for `shareOnNetwork` above is off. */
 	it('keeps Sift running when the file says nothing at all about it', () => {
 		write('{"version":1,"mode":"standalone"}');
 		expect(load().keepRunningWhenClosed).toBe(true);
@@ -115,8 +107,6 @@ describe('load', () => {
 		expect(load().keepRunningWhenClosed).toBe(false);
 	});
 
-	/* Each entry names two folders this application will later start a backend on, so the shape is
-	 * trusted nowhere: the same rule the saved servers are filtered by, and for a stronger reason. */
 	it('drops a remembered library that is not one, and keeps the ones that are', () => {
 		const good = { dataDir: 'D:\\L\\data', cacheDir: 'D:\\L\\cache', name: 'L', lastOpened: 7 };
 		write(
@@ -138,7 +128,6 @@ describe('load', () => {
 		expect(load().libraries).toEqual([]);
 	});
 
-	/* A share named here is one a server may send this computer to, so the shape is trusted nowhere. */
 	it('drops an allowed share that is not one, and reads a field that is not a list as none', () => {
 		const good = { origin: 'http://192.168.1.20:5171', share: '\\\\nas\\media' };
 		write(JSON.stringify({ allowedShares: [good, 'nonsense', null, { origin: 7, share: 'x' }] }));
@@ -202,8 +191,6 @@ describe('locations', () => {
 		expect(chosen.dataDir.endsWith(path.join('Local', 'Sift', 'data'))).toBe(true);
 	});
 
-	/* Half-settled is reachable: the two questions are asked separately, and somebody can close
-	 * the window between them. */
 	it('falls back for one half while keeping the other', () => {
 		const chosen = locations({ ...load(), dataDir: 'E:\\d' });
 		expect(chosen.dataDir).toBe('E:\\d');
@@ -218,8 +205,6 @@ describe('the sharing switch belongs to a server', () => {
 		expect(mayShare('standalone')).toBe(true);
 	});
 
-	/* A machine used as a client and then set up as a server must not boot on every address
-	 * unasked: unsaying the mode takes the sharing switch with it. */
 	it('goes when the mode is unsaid, with the server last joined', () => {
 		const forgotten = withoutMode({
 			...load(),

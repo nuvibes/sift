@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How many acts of each press each User's Hidden holds back by a file: kept the record summed again
-after every write that moves an act, a file or a verdict; App History's page read from it is the page
-read from Hidden itself, at a cost that does not grow with Hidden; a guest is told nothing by it."""
 
 from __future__ import annotations
 
@@ -45,7 +42,6 @@ def _id(n: int) -> str:
 
 @pytest.fixture
 async def record(temp_db: Database, monkeypatch: pytest.MonkeyPatch) -> Database:
-    """An admin and a guest, each with a row of each of `FILES` files, nothing in Hidden."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     monkeypatch.setattr(history_held_presses, "RUN_PAGES", False)
     await temp_db.initialize_schema()
@@ -109,7 +105,6 @@ async def _hide(db: Database, *files: int, hidden: int = 1) -> None:
 
 
 async def _from_hidden(db: Database, viewer: Viewer, **narrowed: object) -> tuple[list[Press], int]:
-    """The page read from what Hidden holds itself, with nothing kept."""
     with pytest.MonkeyPatch.context() as patch:
         for one in ("", "_KIND"):
             patch.setattr(history_feed_pages, f"_KEPT{one}_PAGE", "SELECT 0 AS total WHERE 0")
@@ -118,7 +113,6 @@ async def _from_hidden(db: Database, viewer: Viewer, **narrowed: object) -> tupl
 
 
 async def _right(db: Database) -> int:
-    """What is kept is the record summed again, and the page is the one Hidden gives; its total."""
     assert await held_differences(db) == []
     page = await presses_recent(db, ADMIN)
     assert page == await _from_hidden(db, ADMIN)
@@ -135,21 +129,17 @@ async def test_every_write_leaves_what_is_kept_the_record_summed_again(record: D
     assert await _right(record) == 20
     await _hide(record, 3, 103, 7, 100)
     assert await _right(record) == 17
-    # One of the two files an act names is shown again: the other holds it still.
     await _hide(record, 103, hidden=0)
     assert await _right(record) == 17
     await _hide(record, 3, hidden=0)
     assert await _right(record) == 18
-    # An act between two presses joins them, and its going parts them.
     for n, at in ((40, 90_000), (41, 90_100), (42, 90_050)):
         await _act(record, n, AT + at, (n,), verb="filed")
         await _hide(record, 40)
         await _right(record)
     joined = await _right(record)
     await record.execute("DELETE FROM workbench_decisions WHERE id = ?", (_id(42),))
-    # The press left whole in Hidden is off the page: one act of the two was its file's alone.
     assert await _right(record) == joined
-    # An act done with a file in Hidden, on one file and on many, arriving and hidden after.
     await _act(record, 50, AT + 100_000, (50,), object=("asset", "a0007"))
     await _act(record, 51, AT + 110_000, (51, 52), object=("asset", "a0007"), touched=2)
     await _act(record, 52, AT + 120_000, (53, 54), object=("asset", "a0055"), touched=2)
@@ -158,7 +148,6 @@ async def test_every_write_leaves_what_is_kept_the_record_summed_again(record: D
     assert await _right(record) == before - 1
     await _hide(record, 7, 55, hidden=0)
     await _right(record)
-    # What no writer does today: a file taken off an act, changed on it, and an act's own change.
     await _hide(record, 10, 11, 12, 13)
     for change, named in (
         ("DELETE FROM workbench_decision_subjects WHERE subject_id = ?", ("a0010",)),
@@ -183,8 +172,6 @@ async def test_every_write_leaves_what_is_kept_the_record_summed_again(record: D
 
 
 async def test_a_line_tells_its_things_right_after_every_write(record: Database) -> None:
-    """Acts naming people, Sites and tags, on one file and on many, some held by a person besides:
-    recorded, undone, renamed, merged and deleted while files go in and out of Hidden."""
     chance = random.Random(11)
     async with record.write() as connection:
         for n in range(70):
@@ -262,7 +249,6 @@ async def test_a_line_tells_its_things_right_after_every_write(record: Database)
                     _id(chance.randrange(acts)),
                 )
         await _right(record)
-    # Every file a line could name in Hidden, then none.
     await _hide(record, *range(60))
     await fill_owed(record)
     await _right(record)
@@ -280,7 +266,6 @@ async def test_a_press_on_many_files_is_off_once_the_last_of_them_is_in_hidden(
     for hidden, shown in (((0,), 1), ((1,), 0)):
         await _hide(record, *hidden)
         assert await _right(record) == shown
-    # Its next page names a file in sight, then one in Hidden.
     await _hide(record, 3)
     await _named(record, 0, 2)
     assert await _right(record) == 1
@@ -298,8 +283,6 @@ async def test_a_press_on_many_files_is_off_once_the_last_of_them_is_in_hidden(
 async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
     record: Database, hidden: str, queue: str
 ) -> None:
-    """A file that reads every file already on its act makes a press on 20,000 hold each save for
-    seconds. A receipt is on as many as its act, and never says so."""
     steps = 0
 
     def step() -> int:
@@ -310,14 +293,11 @@ async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
     async def cost(n: int, before: int) -> int:
         nonlocal steps
         page = [f"p{n}-{file:05d}" for file in range(before + 40)]
-        # The one is the last a read in order comes to, of those written before the count; the later
-        # are what a save adds, behind all it had.
         kept_out = {"none": [], "one": [page[before - 1]], "later": page[before:], "all": page}
         await _put_in_hidden(record, kept_out[hidden])
         at, whole = AT + n * 10**6, before + 40
         await _act(record, n, at, (), touched=whole)
         if queue != "ledger":
-            # It says no `touched`; a second one a moment before is in its press, and held back.
             await _act(record, n + 100, at, (), queue="tags")
         if queue == "two receipts":
             await _put_in_hidden(record, [f"q{n}"])
@@ -337,7 +317,6 @@ async def test_a_page_of_files_costs_the_same_however_many_the_act_is_on(
                 await writer.set_progress_handler(None, 1)
         return steps
 
-    # A first act prepares the statements, so none counted carries that.
     await cost(9, 40)
     few, many = await cost(0, 100), await cost(1, 1000)
     assert await held_differences(record) == []
@@ -360,7 +339,6 @@ async def _put_in_hidden(db: Database, files: list[str]) -> None:
 async def test_a_kind_leaves_out_a_press_whose_acts_naming_it_are_held_back(
     record: Database,
 ) -> None:
-    """The press has an act in sight still, and none that names a person."""
     async with record.write() as connection:
         await connection.execute(
             "INSERT INTO people (id, name, created_at) VALUES ('p1', 'one', 0)"
@@ -398,14 +376,12 @@ async def test_a_file_deleted_from_hidden_is_held_back_still(record: Database) -
     assert await _right(record) == 4
     await record.execute("DELETE FROM assets WHERE id IN ('a0002', 'a0003')")
     assert await _right(record) == 4
-    # What was kept of its going says it was not hidden after all, then that it was.
     for held, shown in ((0, 5), (1, 4)):
         await record.execute(
             "UPDATE gone_from_hidden SET held = ? WHERE thing_id = 'a0002' AND user_id = ?",
             (held, ADMIN.id),
         )
         assert await _right(record) == shown
-    # The file is there again under its own id, in sight.
     await record.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES ('a0002', 'digest-2', 1, 'video', 0)"
@@ -425,7 +401,6 @@ async def test_a_file_deleted_from_hidden_is_held_back_still(record: Database) -
 async def test_a_file_moved_twice_in_a_write_is_owed_once_whatever_the_write_says_of_conflicts(
     record: Database,
 ) -> None:
-    """A trigger's own OR IGNORE gives way to the conflict rule of the statement that fires it."""
     for n in range(3):
         await _act(record, n, AT + n * 200, (n,))
     async with record.write() as connection:
@@ -455,7 +430,6 @@ async def test_many_files_hidden_at_once_are_held_back_before_they_are_counted(
         await _act(record, n, AT + n * 200, (n,))
     many = range(SETTLED_NOW + 10)
     await _hide(record, *many)
-    # Every one is owed, and none is on the page.
     owed = await record.fetch_all("SELECT file_id FROM workbench_held_owed")
     assert len(owed) == len(many)
     assert (await presses_recent(record, ADMIN))[1] == 10
@@ -473,8 +447,6 @@ async def test_a_count_that_ends_between_the_reads_of_a_page_leaves_it_right(
     hidden_between: bool,
     narrowed: dict[str, str],
 ) -> None:
-    """One press, one of its acts held back by the person it names and most by their files, hidden
-    before the page is read or after its first read, and counted as the next one ends."""
     acts = SETTLED_NOW + 20
     for n in range(acts):
         await _act(record, n, AT + n, (n,))
@@ -522,7 +494,6 @@ async def test_the_pages_start_behind_the_write_that_owes_many(
     assert record not in history_held_presses._RUNNING
     monkeypatch.setattr(history_held_presses, "RUN_PAGES", True)
     await _hide(record, 200)
-    # A write while the pages run starts no second run of them.
     await _hide(record, 201)
     await history_held_presses._RUNNING[record]
     assert await record.fetch_all(ANY_OWED) == []
@@ -555,7 +526,6 @@ async def test_a_start_counts_again_where_a_trigger_went_and_owes_what_was_misse
     async with record.write() as connection:
         await keep_true(connection)
     assert await _right(record) == 2
-    # Nothing is written where nothing is missing.
     async with record.write() as connection:
         await keep_true(connection)
         assert await connection.execute_fetchall(ANY_OWED, ()) == []
@@ -564,7 +534,6 @@ async def test_a_start_counts_again_where_a_trigger_went_and_owes_what_was_misse
 async def test_the_rows_of_an_older_shape_are_counted_again_behind_the_start(
     record: Database,
 ) -> None:
-    """More files in Hidden than a write counts itself, so the page is read with none counted."""
     for n in range(SETTLED_NOW + 6):
         await _act(record, n, AT + n * 200, (n, n + 1))
     await _hide(record, *range(1, SETTLED_NOW + 4))
@@ -590,7 +559,6 @@ async def test_the_rows_of_an_older_shape_are_counted_again_behind_the_start(
 async def test_a_start_with_every_trigger_in_place_reads_nothing_of_hidden(
     record: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What Hidden holds is not walked before Sift answers: the triggers kept the counts."""
     await _act(record, 0, AT, (0,))
     await _hide(record, 0)
     monkeypatch.setattr(history_held_presses, "_OWE_DIFFERENCES", "SELECT not_read FROM nowhere")
@@ -609,7 +577,6 @@ async def _steps(db: Database, viewer: Viewer) -> tuple[int, list[str]]:
 
 
 async def test_a_page_costs_no_more_for_a_larger_hidden(record: Database) -> None:
-    """Each press off the page costs its place in the count, never the acts of its files."""
     for n in range(200):
         await _act(record, n, AT + n * 200, (n,))
         await _act(record, 300 + n, AT + 500_000 + n * 200, (n,), verb="filed")
@@ -652,9 +619,7 @@ async def test_a_guest_reads_none_of_it_and_a_locked_admin_no_name_or_count_from
     named = {thing.id for line in lines for thing in (*line.subjects, *line.event.subjects)}
     assert named.isdisjoint({"a0000", "a0001", "a0021"})
     assert lines[0].folded == 1 or lines[0].subject_counts == {"asset": 1}
-    # Their Hidden open, the admin is told of all of it, and none of it is read from here.
     assert (await presses_recent(record, replace(ADMIN, show_hidden=True)))[1] == 9
-    # A guest made an admin, then deleted, with files of their own in Hidden.
     await record.execute(
         "UPDATE viewer_assets SET concealed = 1 WHERE user_id = ? AND asset_id = 'a0005'",
         (GUEST.id,),

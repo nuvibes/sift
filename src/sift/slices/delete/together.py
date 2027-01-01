@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One wait for several files a program has open, each deleted by itself."""
 
 from __future__ import annotations
 
@@ -20,13 +19,10 @@ async def stayed_after_one_wait(
     wait: HeldWait,
     may_go: Callable[[str], Awaitable[bool]],
 ) -> list[str]:
-    """Delete these files through `remove`, each tried again until it goes or the wait is over;
-    those that stayed. `may_go` is asked before each try."""
     left = list(dict.fromkeys(asset_ids))
     stayed: list[str] = []
 
     async def goes(asset_id: str) -> bool | None:
-        """Whether it went, or None while a program has it open."""
         if not await may_go(asset_id):
             return False
         try:

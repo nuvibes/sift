@@ -1,10 +1,5 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: the one place the layout draws a Notice; the Notice is drawn there.
-	 *
-	 * Draws the Notice shown now, and asks the facts no screen of their own offers one for: a Site
-	 * waiting for Cookies, and new Smart Search models. Every Notice is an admin's: a guest can act
-	 * on none of them.
-	 */
+	/* NOT ON THE GALLERY: the one place the layout draws a Notice; the Notice is drawn there. */
 	import { goto } from '$app/navigation';
 	import Notice from '$lib/components/common/Notice.svelte';
 	import { imports } from '$lib/library/imports.svelte';
@@ -17,8 +12,6 @@
 	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import { guide } from '$lib/tips/guide.svelte';
 
-	/* A Notice waits while a tour walks, one tip over the page at a time, and while swap mode's drawer
-	 * stands where a Notice would. The drawer itself says when a tunnel is missing. */
 	const showing = $derived(
 		session.isAdmin && guide.tour === null && !swapMode.on ? notices.showing : null
 	);

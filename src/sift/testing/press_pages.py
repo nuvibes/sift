@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The checks every page that pages its own presses' files answers to, over HTTP as a signed-in
-guest: only their own files and their own total, a page at a time; never a file in their Hidden;
-404 for a page they may not open and for a press done with another page."""
 
 from __future__ import annotations
 
@@ -17,10 +14,8 @@ from sift.kernel.ledger import Actor, Object, record_press
 from sift.kernel.vocabulary import SubjectKind
 from sift.testing.writes import some_files
 
-#: More than two pages of files, the guest seeing all but the last ten.
 FILES = 260
 SEEN = 249
-#: The files of the press on the page the guest is not given, every one in their sight.
 ELSEWHERE = 5
 _SEES = (
     "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, ?)"
@@ -53,7 +48,6 @@ _COUNTED = (
 
 
 def _files(db_path: Path, admin: str) -> list[str]:
-    """`FILES` files then `ELSEWHERE` more, every one in the admin's sight."""
 
     async def work(database: Database) -> list[str]:
         files = sorted(await some_files(database, FILES)) + await some_files(database, ELSEWHERE)
@@ -65,7 +59,6 @@ def _files(db_path: Path, admin: str) -> list[str]:
 
 
 def _recorded(db_path: Path, admin: str, kind: str, page: str, files: list[str]) -> str:
-    """A press on `page` written straight to the record, for a page with no writer of its own here."""
 
     async def work(database: Database) -> str:
         async with database.write() as connection:
@@ -90,8 +83,6 @@ def _press_of(db_path: Path, page: str) -> str:
 
 
 def _guest_sees(db_path: Path, guest: str, kind: str, page: str, files: list[str]) -> None:
-    """`SEEN` files in the guest's sight, one in their Hidden, the rest never theirs, and the page
-    counted for them as the visibility fold counts it, so they may open it."""
 
     async def work(database: Database) -> None:
         async with database.write() as connection:
@@ -115,9 +106,6 @@ def guest_pages_only_their_own_files(
     unshared: str,
     add: Callable[[str, list[str]], None] | None = None,
 ) -> None:
-    """`route` is the page's address with no id (`/api/collections`); `shared` is a page the guest
-    is given, `unshared` one they are not; `add` puts files on a page through its own writer, which
-    records the press. Signed in as an admin on entry."""
     guest = sign_in(client, "guest")
     admin = sign_in(client)
     files = _files(db_path, admin)
@@ -143,9 +131,7 @@ def guest_pages_only_their_own_files(
         assert page["total"] == SEEN and page["offset"] == offset
         listed += [one["id"] for one in page["items"]]
     assert len(listed) == SEEN and set(listed) == set(files[:SEEN])
-    # The file in their Hidden and the files never theirs are in no page of theirs.
     assert not set(listed) & set(files[SEEN:])
 
-    # A page they may not open, and a press done with another page, are nothing to them.
     assert client.get(f"{route}/{unshared}/history/{other}/files").status_code == 404
     assert client.get(f"{route}/{shared}/history/{other}/files").status_code == 404

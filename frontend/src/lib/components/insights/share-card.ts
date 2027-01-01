@@ -1,34 +1,12 @@
-/*
- * A recap card as a picture: the card on screen painted again onto a canvas 1080 wide, for the
- * deck to hand to the one door every screenshot in Sift takes (`$lib/player/snapshot`'s
- * `deliver`: the clipboard, the library or a download, as the person's own screenshot setting
- * says).
- *
- * PAINTED FROM THE PAGE. A browser cannot read the pixels of its own page (only the desktop app's
- * shell can take the window), so the card is painted again from where the page laid it out: its
- * ground, every picture, its shades and bars, and every line of its words in its own face and colour, at its
- * own place, three times over for a card 360 wide. One layout serves both, so the picture and the
- * card cannot drift. Only a card that may be saved is offered (`RecapCard`'s `savable`): never a
- * locked tile, never a card that names something hidden.
- *
- * A picture on the card that cannot be drawn (none, a 404, a failed decode) is left off, and the
- * card is saved without it rather than not at all.
- *
- * The deck's video paints the same way, frame by frame (`deck-video.ts`), with each figure at the
- * number it has counted up to by that frame (`counting`).
- */
 import { nearNow } from '$lib/grid/near';
 
-/** The picture's width: a phone's screen at the resolution a phone shows one. */
 const PICTURE_WIDTH = 1080;
 
-/** What a picture of a card is called: the recap and the card, so two cards of one recap differ. */
 export function pictureName(period: string, index: number): string {
 	const safe = period.replace(/[^a-z0-9-]+/gi, '-');
 	return `recap-${safe}-${index + 1}.png`;
 }
 
-/** A word of a run of text, and the box the page drew it in. */
 export interface Word {
 	start: number;
 	end: number;
@@ -37,7 +15,6 @@ export interface Word {
 	height: number;
 }
 
-/** A line of a run of text as the page broke it: its words, and where its first one starts. */
 export interface Line {
 	text: string;
 	left: number;
@@ -45,8 +22,6 @@ export interface Line {
 	height: number;
 }
 
-/** The words of a run joined into the lines the page broke them into: a word whose box stands
- *  lower than the line's middle starts the next line. */
 export function linesOf(text: string, words: readonly Word[]): Line[] {
 	const lines: Line[] = [];
 	let first: Word | null = null;
@@ -74,8 +49,6 @@ export function linesOf(text: string, words: readonly Word[]): Line[] {
 	return lines;
 }
 
-/* A colour as the card resolves it, read off a probe inside it, so a derived token (a mix in
-   OKLCH) arrives as a colour the canvas can paint rather than as the expression. */
 function colourOf(card: HTMLElement, colour: string): string {
 	const probe = document.createElement('span');
 	probe.style.setProperty('color', colour);
@@ -85,7 +58,6 @@ function colourOf(card: HTMLElement, colour: string): string {
 	return value;
 }
 
-/* A length as written in a computed style, in px; a share of `of` where it is a percentage. */
 function pixels(value: string, of: number): number {
 	const number = Number.parseFloat(value);
 	if (Number.isNaN(number)) return 0;
@@ -96,7 +68,6 @@ interface Painting {
 	context: CanvasRenderingContext2D;
 	origin: DOMRect;
 	scale: number;
-	/** A figure's words at this moment, given its final words; absent, the final words. */
 	counting?: (final: string) => string;
 }
 
@@ -121,8 +92,6 @@ function roundedBox(painting: Painting, element: Element, style: CSSStyleDeclara
 	painting.context.roundRect(box.x, box.y, box.width, box.height, radius);
 }
 
-/* The card's ground, as its stylesheet draws it: the accent's run deepest at the foot, and a light
-   of the first shade over the top. */
 function paintGround(painting: Painting, card: HTMLElement): void {
 	const { context } = painting;
 	const { width, height } = painting.origin;
@@ -132,23 +101,18 @@ function paintGround(painting: Painting, card: HTMLElement): void {
 	run.addColorStop(1, colourOf(card, 'var(--sift-accent-shade-2)'));
 	context.fillStyle = run;
 	context.fillRect(0, 0, width, height);
-	// radial-gradient(120% 60% at 20% 0%, shade-1, transparent 70%): an ellipse, drawn as a circle
-	// squeezed to its height.
 	const across = 1.2 * width;
 	context.save();
 	context.translate(0.2 * width, 0);
 	context.scale(1, (0.6 * height) / across);
 	const light = context.createRadialGradient(0, 0, 0, 0, 0, across);
 	light.addColorStop(0, shade1);
-	// The shade itself, clear: a canvas fades towards the stop's own colour, so `transparent`
-	// (clear black) would darken the edge of the light where CSS does not.
 	light.addColorStop(0.7, colourOf(card, 'rgb(from var(--sift-accent-shade-1) r g b / 0)'));
 	context.fillStyle = light;
 	context.fillRect(-across, -across, 2 * across, 2 * across);
 	context.restore();
 }
 
-/** A run of text split at its commas outside any brackets: a gradient's arguments. */
 export function topLevel(text: string): string[] {
 	const parts: string[] = [];
 	let depth = 0;
@@ -165,8 +129,6 @@ export function topLevel(text: string): string[] {
 	return parts;
 }
 
-/** A top-to-bottom linear gradient's stops, each its colour and its place from 0 to 1; null for
- *  any other gradient, which the painter leaves to the box's own colour. */
 export function verticalStops(image: string): { colour: string; at: number }[] | null {
 	const found = /^linear-gradient\((.*)\)$/.exec(image.trim());
 	if (!found) return null;
@@ -185,7 +147,6 @@ export function verticalStops(image: string): { colour: string; at: number }[] |
 	});
 }
 
-/* A box's top-to-bottom gradient, as the shade a card's ground fades through to its foot. */
 function paintGradient(painting: Painting, element: Element, style: CSSStyleDeclaration): void {
 	const stops = verticalStops(style.backgroundImage);
 	if (!stops) return;
@@ -221,8 +182,6 @@ function paintPicture(painting: Painting, image: HTMLImageElement, style: CSSSty
 	painting.context.restore();
 }
 
-/* A run's words and where the page drew each. A word the page broke across lines (a long name
-   breaks anywhere) is taken a letter at a time, so each line gets its own part of it. */
 function wordsOf(node: Text, origin: DOMRect): Word[] {
 	const words: Word[] = [];
 	const range = document.createRange();
@@ -253,7 +212,6 @@ function wordsOf(node: Text, origin: DOMRect): Word[] {
 
 function paintWords(painting: Painting, node: Text, style: CSSStyleDeclaration): void {
 	const { context } = painting;
-	// A figure still counting up is painted at the figure it lands on, or where a frame has it.
 	const landed = node.parentElement?.closest('[data-final]')?.getAttribute('data-final');
 	const final = landed == null ? null : (painting.counting?.(landed) ?? landed);
 	const words = wordsOf(node, painting.origin);
@@ -299,7 +257,6 @@ function paintElement(painting: Painting, element: Element, card: HTMLElement): 
 	context.restore();
 }
 
-/** Settles once the card's second beat has landed (`data-built`), so its number is painted. */
 export function built(card: HTMLElement): Promise<void> {
 	if (card.dataset.built !== 'false') return Promise.resolve();
 	return new Promise((settle) => {
@@ -312,14 +269,10 @@ export function built(card: HTMLElement): Promise<void> {
 	});
 }
 
-/** The longest a card waits for its pictures before it is painted without them. */
 export const PICTURES_WAIT_MS = 4000;
 
-/* Cards painted without a picture that never came: a film paints one card many times, and waits
-   for it once. */
 const gaveUp = new WeakSet<HTMLElement>();
 
-/* Settles once no `Avatar` of the card is still loading its picture; `stop` ends the watch. */
 function avatarsLoaded(card: HTMLElement): { done: Promise<void>; stop: () => void } {
 	const loading = () => card.querySelector('.avatar[data-status="loading"] > .waiting') !== null;
 	if (!loading()) return { done: Promise.resolve(), stop: () => {} };
@@ -333,15 +286,12 @@ function avatarsLoaded(card: HTMLElement): { done: Promise<void>; stop: () => vo
 	return { done, stop: () => watch?.disconnect() };
 }
 
-/* Every picture of the card asked for now, near the screen or not, and waited for: painted before
-   it has loaded, a picture would be missing from the card. */
 async function picturesLoaded(card: HTMLElement): Promise<void> {
 	nearNow(card);
 	if (gaveUp.has(card)) return;
 	const avatars = avatarsLoaded(card);
 	const decoded = avatars.done.then(() => {
 		const pictures = [...card.querySelectorAll('img')];
-		// Nobody scrolls to a card laid out to be painted, so a lazy picture would never load.
 		for (const one of pictures) one.loading = 'eager';
 		return Promise.all(pictures.map((one) => one.decode().catch(() => undefined)));
 	});
@@ -357,9 +307,6 @@ async function picturesLoaded(card: HTMLElement): Promise<void> {
 	avatars.stop();
 }
 
-/** The card painted at 1080 wide onto a canvas, each counting figure at `counting`'s words. Null
- *  for a card that may not be saved (the second lock on the deck's door), one not laid out, or
- *  where the browser gives no canvas. */
 export async function paintCard(
 	card: HTMLElement,
 	counting?: (final: string) => string
@@ -372,7 +319,6 @@ export async function paintCard(
 	await built(card);
 	await document.fonts.ready;
 	await picturesLoaded(card);
-	// Read after the waits: the page may have moved under the card while they ran.
 	const origin = card.getBoundingClientRect();
 	const scale = PICTURE_WIDTH / origin.width;
 	canvas.width = PICTURE_WIDTH;
@@ -384,7 +330,6 @@ export async function paintCard(
 	return canvas;
 }
 
-/** The card painted at 1080 wide, as a PNG, or null where `paintCard` gives no canvas. */
 export async function cardPicture(card: HTMLElement): Promise<Blob | null> {
 	const canvas = await paintCard(card);
 	if (canvas === null) return null;

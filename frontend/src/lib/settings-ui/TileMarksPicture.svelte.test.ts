@@ -1,5 +1,3 @@
-/* The picture of a tile that every mark is set from. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -15,8 +13,6 @@ import {
 	type MarkAnswer
 } from '$lib/grid/tile-marks.svelte';
 
-/* The store, stood in for. Its own behaviour (what it saves, what it puts back on a refusal) is
-   `tile-marks.svelte.test.ts`. */
 const answers = vi.hoisted(() => new Map<string, string>());
 const set = vi.hoisted(() => vi.fn());
 
@@ -33,8 +29,6 @@ vi.mock('$lib/grid/tile-marks.svelte', async (importOriginal) => {
 	};
 });
 
-/** The declarations the words come from. Every label and sentence on this picture is the setting's
- *  own, read out of the panel, so the picture cannot drift from the registry. */
 const declarations = {
 	entry: (key: string) => ({ label: `The ${key.split('.').pop()} mark`, help: `What ${key} does.` })
 };
@@ -77,7 +71,6 @@ it('says each mark s name and its current answer, for somebody who cannot see th
 
 	const said = marks().map((each) => each.getAttribute('aria-label'));
 	expect(said).toContain('The pinned mark: only when you point at the tile. Press to change.');
-	/* And the ones nobody set read as the shipped answer rather than as blank. */
 	expect(said.filter((one) => one?.includes(': always.'))).toHaveLength(MARK_KEYS.length - 1);
 });
 
@@ -110,8 +103,6 @@ it('steps only on hover -> never, and never -> always, so a press always changes
 it('takes every word from the declarations rather than writing its own', () => {
 	draw();
 
-	/* A label the component invented would still draw; one read from the panel carries the shape
-	   the stand-in gave it. */
 	for (const each of marks()) {
 		expect(each.getAttribute('aria-label')).toMatch(/^The \w+ mark: /);
 	}
@@ -120,12 +111,9 @@ it('takes every word from the declarations rather than writing its own', () => {
 it("lays out each mark's target over Pressable's block, whichever sheet arrives last", () => {
 	draw();
 	const target = marks()[0];
-	/* This file's sheet first, so equal weight would hand the answer to `Pressable`, which is
-	   the coin toss the rule must not rest on. */
 	applyStyles(source, target.closest('.picture'));
 	applyStyles(pressable, target);
 
-	/* Another file's picture, holding something called a target: not this file's to dress. */
 	const elsewhere = document.createElement('div');
 	elsewhere.className = 'picture';
 	elsewhere.innerHTML = '<span class="target">Hint</span>';

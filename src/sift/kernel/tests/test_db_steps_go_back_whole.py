@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A start whose schema step fails leaves the library as it was: a table the step created is gone,
-one it dropped is back, a component stepped before the failing one is back too, and the next start
-brings every component forward once."""
 
 from __future__ import annotations
 
@@ -20,7 +17,7 @@ Step = Callable[[Connection, int], Awaitable[None]]
 
 
 class _Broken(Exception):
-    """A step that cannot finish."""
+    pass
 
 
 async def _first(connection: Connection, on_disk: int) -> None:
@@ -63,7 +60,6 @@ async def _start(path: Path, components: dict[str, tuple[int, Step]]) -> None:
 
 
 def _as_it_stands(path: Path) -> tuple[dict[str, int], set[str], list[str]]:
-    """Each recorded version, the tables there, and the rows of `kept`, read raw."""
     connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
         versions = dict(connection.execute("SELECT component, version FROM schema_version"))

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Saved Layouts panel: putting one up, renaming it, deleting it, and what is said when a
- * press does not work. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -28,7 +26,6 @@ beforeEach(() => {
 	vi.spyOn(api, 'get').mockResolvedValue({ items: [KEPT] } as never);
 	vi.spyOn(api, 'patch').mockResolvedValue(KEPT as never);
 	vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
-	/* A wall says it is being watched; this file is not about that. */
 	vi.spyOn(api, 'post').mockResolvedValue({} as never);
 });
 

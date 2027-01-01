@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { codec, depth, dimensions, length, rate, size, sizeOf } from './facts';
 
-/* The one definition of a file's facts. Two things are being checked and the second is the point
- * of the file. */
-
 describe('a size on disk', () => {
 	it('is written in whichever unit keeps it to three or four figures', () => {
 		expect(size(999)).toBe('999 B');
@@ -15,8 +12,6 @@ describe('a size on disk', () => {
 	});
 
 	it('divides by a thousand, because that is what the units it writes mean', () => {
-		// The one that matters: dividing by 1024 and writing `GB` anyway would make this file read
-		// 5.6 GB in one panel and 6.0 GB on the record below it.
 		expect(size(6_000_000_000)).toBe('6.0 GB');
 	});
 
@@ -41,7 +36,6 @@ describe('a size on its way to a total', () => {
 		expect(sizeOf(11_030_000_000, 11_530_000_000)).toBe('11.0 GB of 11.5 GB');
 		expect(sizeOf(11_530_000_000, 11_530_000_000)).toBe('11.5 GB of 11.5 GB');
 		expect(sizeOf(123_456_000_000, 250_000_000_000)).toBe('123.4 GB of 250.0 GB');
-		// Where `size` drops the tenth, the moving figure keeps it.
 		expect(size(11_030_000_000)).toBe('11 GB');
 	});
 
@@ -120,7 +114,6 @@ describe('an encoder', () => {
 	});
 
 	it('passes through a name nobody here anticipated', () => {
-		// More use than "Unknown": a codec this table has never heard of is still readable.
 		expect(codec('dirac')).toBe('dirac');
 	});
 
@@ -138,8 +131,6 @@ describe('a bit depth', () => {
 	});
 
 	it('treats zero as not knowing', () => {
-		// Zero is what a file that could not be read is written down as, not a picture with no
-		// colour in it.
 		expect(depth(0)).toBeNull();
 		expect(depth(null)).toBeNull();
 	});

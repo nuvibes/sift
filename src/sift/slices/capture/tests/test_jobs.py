@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The import job: resolving a staged file from its id and running the one pipeline over it."""
 
 from __future__ import annotations
 
@@ -35,7 +34,6 @@ Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
 
 
 def _stage(settings: Settings, staging_id: str, source_name: str, drawn: Path) -> None:
-    """Put a drawn file where the job will look for it, under a staging id."""
     staging_dir = settings.data_dir / STAGING_DIR_NAME / staging_id
     staging_dir.mkdir(parents=True)
     (staging_dir / source_name).write_bytes(drawn.read_bytes())
@@ -60,8 +58,7 @@ async def test_it_imports_the_staged_file_and_cleans_up_after_itself(
     await run_import(ctx, settings=settings, reindexer=reindexer)
 
     assert await content_store.location_at(root.id, "clip.mp4") is not None
-    assert len(await ctx.queue.children(ctx.job.id)) == 1  # probing
-    # The scratch copy is gone once the file is in.
+    assert len(await ctx.queue.children(ctx.job.id)) == 1
     assert not (settings.data_dir / STAGING_DIR_NAME / staging_id).exists()
 
 
@@ -74,8 +71,6 @@ async def test_a_screenshot_is_named_after_the_file_it_was_taken_of(
     reindexer: RecordingReindexer,
     default_folder: str,
 ) -> None:
-    """`<the file's name>-ss.png`, and a second screenshot of the same file is numbered by the
-    folder. A screenshot of a file that has gone keeps the name it arrived with."""
     video = draw(tmp_path / "src" / "Beach Day.mp4", "testsrc2=size=64x64:rate=5", VIDEO_SECONDS)
     staging_id = new_id()
     _stage(settings, staging_id, "Beach Day.mp4", video)
@@ -122,8 +117,6 @@ async def test_a_screenshot_is_named_after_what_the_file_is_called_now(
     reindexer: RecordingReindexer,
     default_folder: str,
 ) -> None:
-    """A file renamed since it arrived: the screenshot takes the name the screen shows, never the
-    long name the file was imported under."""
     video = draw(
         tmp_path / "src" / "clip [Beach Day].mp4", "testsrc2=size=64x64:rate=5", VIDEO_SECONDS
     )
@@ -170,8 +163,6 @@ async def test_a_file_dropped_again_lands_nothing_and_its_job_says_where_it_alre
     reindexer: RecordingReindexer,
     default_folder: str,
 ) -> None:
-    """The drop answers with this note when the import settles, so a second drop of the same
-    bytes is told where the first one is rather than reading as nothing having happened."""
     drawn = draw(tmp_path / "src" / "clip.mp4", "testsrc2=size=64x64:rate=5", VIDEO_SECONDS)
     for name in ("clip.mp4", "the same clip.mp4"):
         staging_id = new_id()
@@ -188,8 +179,6 @@ async def test_a_file_dropped_again_lands_nothing_and_its_job_says_where_it_alre
 
 
 class _Named:
-    """The two content reads `_named_after` makes, answered for one file."""
-
     def __init__(self, asset: object, locations: list[object]) -> None:
         self._asset = asset
         self._locations = locations
@@ -208,7 +197,6 @@ def _named_context(asset: object, locations: list[object]) -> JobContext:
 async def test_a_screenshot_of_a_file_with_no_name_to_take_keeps_the_name_it_arrived_with(
     tmp_path: Path,
 ) -> None:
-    """No copy present and no name recorded on import: there is nothing to sit beside."""
     staged = tmp_path / "frame-0m03s.png"
     staged.write_bytes(b"png")
     nameless = SimpleNamespace(original_filename=None)
@@ -222,7 +210,6 @@ async def test_a_screenshot_of_a_file_with_no_name_to_take_keeps_the_name_it_arr
 async def test_a_retried_screenshot_already_under_its_new_name_is_not_renamed_again(
     tmp_path: Path,
 ) -> None:
-    """The rename happens inside the staging folder, so a retry finds the file already named."""
     staged = tmp_path / "Beach Day-ss.png"
     staged.write_bytes(b"png")
     asset = SimpleNamespace(original_filename="clip [Beach Day].mp4")
@@ -265,7 +252,6 @@ async def test_a_disguised_staged_file_is_refused_and_the_scratch_space_is_clear
     ctx = await context_for(
         IMPORT, {"staging_id": staging_id, "origin": "upload", "dest_folder_id": default_folder}
     )
-    # A refusal is a run that finished: nothing broke, and no retry reads the bytes differently.
     await run_import(ctx, settings=settings, reindexer=reindexer)
 
     job = await ctx.queue.get(ctx.job.id)
@@ -296,7 +282,6 @@ async def test_a_staging_directory_with_no_file_in_it_is_gone_too(
     reindexer: RecordingReindexer,
     default_folder: str,
 ) -> None:
-    """A directory that holds only another directory holds no file to import."""
     staging_id = new_id()
     staging_dir = settings.data_dir / STAGING_DIR_NAME / staging_id
     (staging_dir / "not-a-file").mkdir(parents=True)
@@ -310,8 +295,8 @@ async def test_a_staging_directory_with_no_file_in_it_is_gone_too(
 @pytest.mark.parametrize(
     ("payload", "match"),
     [
-        ({"origin": "drop"}, "staged file"),  # no staging_id
-        ({"staging_id": 123, "origin": "drop"}, "staged file"),  # not an id
+        ({"origin": "drop"}, "staged file"),
+        ({"staging_id": 123, "origin": "drop"}, "staged file"),
         ({"staging_id": "not-an-id", "origin": "drop"}, "staged file"),
         ({"staging_id": None, "origin": None}, "staged file"),
     ],
@@ -363,8 +348,6 @@ async def test_a_failure_that_may_pass_keeps_the_staged_file_for_the_retry(
     default_folder: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The destination's drive is away for a moment. The bytes stay where the retry will look,
-    and the retry then takes them in and clears the scratch space."""
     drawn = draw(tmp_path / "src" / "clip.mp4", "testsrc2=size=64x64:rate=5", VIDEO_SECONDS)
     staging_id = new_id()
     _stage(settings, staging_id, "clip.mp4", drawn)
@@ -391,8 +374,6 @@ async def test_a_failure_that_may_pass_keeps_the_staged_file_for_the_retry(
 
 
 def test_the_sweep_at_start_clears_only_what_no_job_can_ask_for(settings: Settings) -> None:
-    """A staged file older than the queue keeps a job for is gone; a younger one may still be
-    retried and stays."""
     staging_root = settings.data_dir / STAGING_DIR_NAME
     old, young = new_id(), new_id()
     for staging_id in (old, young):
@@ -414,9 +395,6 @@ def test_the_sweep_at_start_clears_only_what_no_job_can_ask_for(settings: Settin
 def test_a_staged_folder_that_vanishes_under_the_sweep_is_left_to_whoever_took_it(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The sweep lists the staging area and then asks each entry its age, and an import can finish
-    and clear its own folder between the two. That folder is nobody's to remove any more, and its
-    disappearance must not stop the sweep reaching the rest."""
     import os
 
     staging_root = settings.data_dir / STAGING_DIR_NAME

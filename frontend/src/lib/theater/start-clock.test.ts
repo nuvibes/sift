@@ -1,5 +1,3 @@
-/* A cell's start: poster on screen, or a hold let go, to the first `playing`; once; never hidden. */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { StartClock } from './start-clock';
 
@@ -22,7 +20,6 @@ describe('a start', () => {
 		start.shown('a', false);
 		now = 1_830;
 		expect(start.playing('a')).toBe(830);
-		// A stall and a second `playing` later is not a start.
 		now = 9_000;
 		expect(start.playing('a')).toBeNull();
 	});

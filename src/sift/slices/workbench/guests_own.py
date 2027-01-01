@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's own Collection in an admin's App History: counted in its line, never named or linked.
-
-An admin is told of a guest's own Collection on asking and by no list, and the feed is a list."""
 
 from __future__ import annotations
 
@@ -23,7 +20,6 @@ def _pieces(line: Sequence[HistoryPiece]) -> Iterator[HistoryPiece]:
 
 
 def _named(view: LedgerEventView) -> set[str]:
-    """The Collections a line names, wherever in it."""
     found = {
         one.id for one in (*view.subjects, view.object) if one is not None and one.kind == KIND
     }
@@ -35,7 +31,6 @@ def _named(view: LedgerEventView) -> set[str]:
 
 
 def _nameless(line: Sequence[HistoryPiece], held: set[str]) -> list[HistoryPiece]:
-    """The line with each held Collection in a stranger's words, its kind said once."""
     out: list[HistoryPiece] = []
     before = KIND_BEFORE[KIND].casefold()
     for one in line:
@@ -57,7 +52,6 @@ def _thing(one: LedgerThingView | None, held: set[str]) -> LedgerThingView | Non
 
 
 async def unnamed(database: Database, items: list[LedgerEventView]) -> list[LedgerEventView]:
-    """The feed's lines with every guest's own Collection left nameless and unlinked."""
     asked = sorted({one for view in items for one in _named(view)})
     held = await guests_own(database, asked) if asked else set()
     if not held:

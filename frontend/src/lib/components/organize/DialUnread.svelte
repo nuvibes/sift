@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* A dial whose setting has not been read: its shape, never the value the page started with. */
 	import { Skeleton } from '$lib/components/common';
 </script>
 

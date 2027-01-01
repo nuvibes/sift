@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How a refusal reaches the caller, and the cases the ordinary paths cannot produce.
-
-Three of these are the translation from the service's own exceptions to a status code. They are
-tested directly rather than through a request because the routes that raise them answer the
-permission question at the door, so the branch is unreachable from outside, and it is kept anyway:
-it is the layer that stops a service refusal ever leaving as a 500, and a service is free to grow a
-new refusal tomorrow.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +32,6 @@ def test_you_may_not_is_a_403() -> None:
 
 
 def test_the_state_of_the_disk_says_no_is_a_409() -> None:
-    """A reasonable request that cannot be carried out. Not the caller's fault, not a 500."""
     assert _refusal(Refused("No.")).status_code == status.HTTP_409_CONFLICT
     assert (
         _refusal(LibraryWriteRefused("The folder is read-only.")).status_code
@@ -49,7 +40,6 @@ def test_the_state_of_the_disk_says_no_is_a_409() -> None:
 
 
 def test_a_refusal_keeps_its_own_sentence() -> None:
-    """Written for the person who pressed the button, and passed through unchanged."""
     error: HTTPException = _refusal(NotFound("Sift could not find the file."))
     assert error.detail == "Sift could not find the file."
 
@@ -61,7 +51,6 @@ async def test_a_file_with_nowhere_to_be_is_reported_rather_than_crashed(
     admin: Viewer,
     temp_db: Database,
 ) -> None:
-    """An asset whose last location has gone: nothing to compress, and nothing to write beside."""
     ingested = await add_file(managed, "clip.mp4")
     await temp_db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (ingested.asset.id,))
 
@@ -74,14 +63,6 @@ async def test_a_file_with_nowhere_to_be_is_reported_rather_than_crashed(
 
 
 class RefusingService:
-    """A service that refuses everything, for the branch a request cannot reach.
-
-    Both routes answer the permission question at the door, so the only caller that could make
-    the service refuse is one that has already been let through, which leaves the translation
-    below unreachable from outside and worth keeping anyway. Driven directly rather than through a
-    request, because there is no request that produces it.
-    """
-
     async def preflight(self, *_args: Any, **_kwargs: Any) -> Any:
         raise Refused("Sift will not do that.")
 
@@ -90,7 +71,6 @@ class RefusingService:
 
 
 def _anyone() -> Viewer:
-    """A viewer for a path that never looks at one. Tests may build one; nothing else may."""
     from sift.kernel.access import Role
 
     return Viewer(id="01HX0000000000000000000301", role=Role.ADMIN)
@@ -125,12 +105,6 @@ async def test_a_write_refusal_from_starting_arrives_as_a_status() -> None:
 async def test_the_table_is_not_rebuilt_on_a_database_that_already_has_it(
     temp_db: Database,
 ) -> None:
-    """The upgrade path: a database already carrying this component is left alone.
-
-    Worth a test rather than an assumption. A step that ran again on an existing database is how a
-    migration destroys something, and the shape here (one `if` on the version) is the shape that
-    is easy to get wrong when a second version is added later.
-    """
     from sift.slices.media_edit import schema
 
     await temp_db.initialize_schema()
@@ -142,11 +116,6 @@ async def test_the_table_is_not_rebuilt_on_a_database_that_already_has_it(
 
 
 def test_a_file_concealed_by_the_vault_answers_locked_rather_than_gone() -> None:
-    """The same relaxation the organize router makes, for the same reason and reached by nothing.
-
-    404 tells the person who locked their own vault that their file has been deleted. The three
-    assertions under it are what stop this being a mapper that answers 423 to everything.
-    """
     from fastapi import status
 
     from sift.kernel.reach import ConcealedByVault

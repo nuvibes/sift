@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The swap's "Do not swap" routes: on a file, a person, a Site or a tag, read and set
-(`refusal.py`). Admin-only, like every swap route; every write is CSRF-checked."""
 
 from __future__ import annotations
 
@@ -20,7 +18,6 @@ router = APIRouter()
 
 
 def _refusal_kind(subject: str) -> refusal.Kind:
-    """One of the four kinds that can be kept out of swaps, or a 404."""
     for kind in refusal.KINDS:
         if kind == subject:
             return kind

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One interpreter build, pinned in `.python-build`: the suite runs on it and the installer ships
-it, so the SQLite the tests ran on is the SQLite a user gets."""
 
 from __future__ import annotations
 

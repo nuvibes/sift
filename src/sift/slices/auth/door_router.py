@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The routes about getting in: the sign-in code, invites, devices, and the password asked again.
-
-Mounted under the same prefix as the rest of sign-in (`router`), which includes this one.
-"""
 
 from __future__ import annotations
 
@@ -73,9 +69,6 @@ def _already_on() -> HTTPException:
     return HTTPException(status.HTTP_409_CONFLICT, "Sign-in codes are already on.")
 
 
-# --- the password, asked again ---------------------------------------------------------------
-
-
 Config = Annotated[Settings, Depends(wiring.settings)]
 
 
@@ -89,8 +82,6 @@ async def _password(service: AuthService, viewer: Viewer, password: str) -> None
 async def _moved(
     request: Request, response: Response, settings: Settings, service: AuthService
 ) -> str:
-    """Move the session to a new token once the act has gone through; the new token. Only then,
-    since a refusal's answer would not carry the new cookie."""
     try:
         moved = await service.move(token_from(request))
     except InvalidCredentials as exc:
@@ -133,9 +124,6 @@ async def password_given_when(
         proved_at=session.proved_at,
         seconds_ago=service.proved_ago(session),
     )
-
-
-# --- sign-in codes ---------------------------------------------------------------------------
 
 
 @router.get("/codes")
@@ -191,7 +179,6 @@ async def turn_codes_on(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "That code isn't correct. Check the time on your phone, then enter the newest code.",
         )
-    # The row keeps what `confirm` wrote on it as it moves.
     await _moved(request, response, settings, service)
     return BackupCodesResponse(codes=made)
 
@@ -215,8 +202,6 @@ async def turn_codes_off(
     await _moved(request, response, settings, service)
 
 
-# --- the master key --------------------------------------------------------------------------
-
 _KEY_NOT_CHANGED = (
     "Sift couldn't change the key that protects your saved cookies and keys. The old"
     " key still works."
@@ -238,9 +223,6 @@ async def change_master_key(
     except (NoMasterKey, MasterKeyShared, MasterKeyCorrupted) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, _KEY_NOT_CHANGED) from exc
     return MasterKeyChanged(sealed=done.sealed, unreadable=done.unreadable)
-
-
-# --- devices ---------------------------------------------------------------------------------
 
 
 @router.get("/sessions")
@@ -325,9 +307,6 @@ async def read_failed(
         last_at=found.last_at,
         outside_hours=[FailedHour(at=one.at, tries=one.tries) for one in found.outside_hours],
     )
-
-
-# --- invites ---------------------------------------------------------------------------------
 
 
 @router.post("/users/{user_id}/invite", dependencies=[Depends(csrf_protect)])

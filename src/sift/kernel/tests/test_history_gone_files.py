@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A file no longer there that an admin's Hidden held as it went is named by no line of History while
-Hidden is shut; one nobody can say was shown is held too; and App History counts the lines it shows."""
 
 from __future__ import annotations
 
@@ -50,8 +48,6 @@ class Record(NamedTuple):
 
 @pytest.fixture
 async def record(temp_db: Database, access: Repository) -> Record:
-    """Three files an admin named a person in, tagged in one press and set as the person's cover,
-    one of them in the admin's Hidden; then that one and another leave, each with its line."""
     admin, guest = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.GUEST)
     await temp_db.execute(PIN, (admin.id,))
     files, person = {name: new_id() for name in NAMES}, new_id()
@@ -109,7 +105,6 @@ async def record(temp_db: Database, access: Repository) -> Record:
 
 
 async def _named(record: Record, viewer: Viewer) -> set[str]:
-    """Which files every read of History names to this viewer."""
     db = record.db
     acts = await events_recent(db, viewer, limit=100)
     page, total = await presses_recent(db, viewer)
@@ -149,7 +144,6 @@ async def test_a_line_counts_the_gone_files_its_reader_is_told_of(record: Record
 async def test_a_gone_file_nobody_can_say_was_shown_is_held_from_an_admin_with_a_pin(
     record: Record,
 ) -> None:
-    """One that went before whose Hidden held it was kept."""
     await record.db.execute("DELETE FROM gone_from_hidden")
     await record.db.execute(
         "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known)"
@@ -158,7 +152,6 @@ async def test_a_gone_file_nobody_can_say_was_shown_is_held_from_an_admin_with_a
     )
     assert await _named(record, record.admin) == {THERE}
     assert await _named(record, replace(record.admin, show_hidden=True)) == set(NAMES)
-    # Without a PIN nothing can be hidden, so nothing went from their Hidden.
     await record.db.execute("UPDATE users SET pin_hash = NULL WHERE id = ?", (record.admin.id,))
     assert await _named(record, record.admin) == set(NAMES)
 
@@ -218,7 +211,6 @@ async def test_a_folded_line_of_counted_presses_lists_no_file_in_hidden(record: 
 
 
 async def _steps(db: Database, admin: Viewer, press: str) -> int:
-    """What it costs to say what is held back from one press."""
     heard: list[StatementRun] = []
     budget = statement_budget()
     budget.heard = heard
@@ -260,10 +252,7 @@ async def test_a_file_in_hidden_is_not_sought_once_for_every_act_held_back(recor
 async def test_a_persons_line_that_counts_deleted_files_still_opens_to_each(
     record: Record, left: int, snapshot: bool
 ) -> None:
-    """A count is what the line opens to: a file deleted since stays in both, by the name it had
-    where one was kept, with nowhere to go."""
     files = await some_files(record.db, 2)
-    # Each is in a folder and in sight, as a file still in the library is.
     await record.db.execute("DELETE FROM placeless_assets")
     async with record.db.write() as connection:
         await connection.executemany(

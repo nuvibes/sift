@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A long job's plan: written a batch per write, read back in order, checkpointed on the claim,
-gone with the job, and the attempt a restart does not spend."""
 
 from __future__ import annotations
 

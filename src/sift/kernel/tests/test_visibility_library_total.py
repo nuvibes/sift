@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A reader's library total after a large change is one row: true from the write that takes their
-files, and never ahead of the counts by thing for a reader who gained some."""
 
 from __future__ import annotations
 
@@ -49,8 +47,6 @@ _READ = splice(
     " WHERE user_id = :user",
     KEPT=kept_counts(CountsOf.LIBRARY, *FILES, *BYTES, reader=":user"),
 )
-# The total worked out from each file: as it is now for a reader owed a loss, and for anybody else
-# as their counts by thing hold it, less what was added up and has not reached them.
 _FROM_FILES = (
     "SELECT COALESCE(SUM(f.answer IS NOT NULL), 0) - COALESCE(MAX(s.permitted), 0),"
     " COALESCE(SUM(f.answer), 0) - COALESCE(MAX(s.concealed), 0),"
@@ -85,7 +81,6 @@ async def _as_before(database: Database, *users: str) -> None:
     for user in users:
         total = await _row(database, _READ, user)
         assert total == await _row(database, _FROM_FILES, user)
-        # The panel's None is the total less the files with one: never more than there are.
         [tagged], [none] = [await _row(database, sql, user) for sql in (_TAGGED, _WITHOUT_A_TAG)]
         assert total[0] - tagged <= none
 
@@ -99,7 +94,6 @@ async def _hide(library: Library, user: str) -> None:
 
 
 async def _show(library: Library, user: str) -> None:
-    """Shown again with the hide still owed, and then once more with nothing owed."""
     _lib, database, root = library
     await _hide(library, user)
     await visibility_refill.next_page(database)
@@ -162,8 +156,6 @@ async def test_the_total_reads_the_same_after_every_page(
 
 
 async def test_a_gain_and_a_loss_of_the_same_files_are_each_counted_once(library: Library) -> None:
-    """A share gained and still owed, a hide of part of it, files grown and then deleted: the total
-    catches up as its reader is first owed a loss, and stays true."""
     lib, database, _root = library
     guest = lib.guests[0]
     await _gain(library, guest)
@@ -206,8 +198,6 @@ async def test_the_total_costs_the_same_however_much_is_owed(library: Library) -
 
 
 async def test_a_library_that_owes_when_it_takes_the_step_reads_as_it_did(library: Library) -> None:
-    """Version 52 kept the total as the counts by thing: owed, and added up apart. One guest gained
-    files that are still owed, one is refilled as they are read from the files still theirs."""
     lib, database, _root = library
     gains, refilled = lib.guests[:2]
     await _shared(library, refilled, 2)
@@ -239,20 +229,17 @@ async def test_a_library_that_owes_when_it_takes_the_step_reads_as_it_did(librar
         assert await _owed(database) == owed
         assert await _row(database, _READ, gains) == lagging
         assert await counts_read.apart(database, lib.admin) == {}
-        # As every count of theirs reads: from all of their files.
         assert await counts_read.apart(database, refilled) == {}
     [held] = await database.fetch_all(
         "SELECT permitted FROM viewer_stats WHERE user_id = ?", (refilled,)
     )
     assert held["permitted"] == 701
-    # Their counts were not dropped for this refill, so it starts again as a press starts one.
     await database.execute(visibility_refill.call("?"), (refilled,))
     await _pages_end(database)
     await _ends_true(database)
 
 
 async def test_a_file_hidden_by_one_and_taken_from_another_in_one_write(library: Library) -> None:
-    """The write folds the few files hidden for one User whole, with what it owes the other."""
     lib, database, _root = library
     guest = lib.guests[0]
     await _shared(library, guest, 2)
@@ -276,7 +263,6 @@ async def test_a_file_hidden_by_one_and_taken_from_another_in_one_write(library:
 
 
 async def test_showing_a_thing_of_many_files_reads_none_of_them(library: Library) -> None:
-    """Its files are decided after the press: a list of them made there is made for nothing."""
     lib, database, root = library
     [folder] = await database.fetch_all(
         "SELECT folder_id AS id, COUNT(*) AS files FROM asset_locations WHERE root_id = ?"
@@ -293,7 +279,6 @@ async def test_showing_a_thing_of_many_files_reads_none_of_them(library: Library
     with pytest.raises(RuntimeError, match="measured"):
         async with database.write() as connection:
             await connection.execute(*hidden_row("folder", folder["id"], lib.admin))
-            # Counted as many, which its show is then decided after the press for.
             await connection.execute(
                 "UPDATE viewer_entity_counts SET permitted = 5000 WHERE kind = 'folder'"
                 " AND user_id = ? AND object_id = ?",
@@ -311,7 +296,6 @@ async def test_files_owed_and_waiting_on_a_move_are_read_without_moving_the_tota
 ) -> None:
     lib, database, root = library
     [name] = await database.fetch_all("SELECT id, site_id FROM usernames ORDER BY id LIMIT 1")
-    # A move waits where it reaches more pairs than a write counts.
     await database.execute(
         "INSERT OR IGNORE INTO asset_usernames (username_id, asset_id)"
         " SELECT ?, asset_id FROM asset_locations WHERE root_id = ? LIMIT 1000",
@@ -337,8 +321,6 @@ async def test_files_owed_and_waiting_on_a_move_are_read_without_moving_the_tota
 async def test_a_page_that_takes_from_a_reader_catches_up_what_they_were_shown(
     library: Library, summed: bool
 ) -> None:
-    """Shown files again, their total waits with the counts; the first page of a loss takes in
-    all of them, those added up by thing among them, and then what it takes."""
     lib, database, root = library
     await _hide(library, lib.admin)
     await _pages_end(database)

@@ -1,5 +1,3 @@
-/* The copies the last task left where they were, and what the chooser says when the server does
- * not go along with it. */
 import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -39,7 +37,6 @@ let drawn: Record<string, unknown> | null = null;
 beforeEach(() => {
 	get.mockReset().mockResolvedValue(viewOf());
 	post.mockReset().mockResolvedValue({});
-	/* jsdom has no pointer capture, and the primitive releases it on the way down. */
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, {

@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A folder made, renamed or moved in a library folder that stops answering: refused in a sentence
-instead of waited for without end, and what the disk does late is undone, since the person was told
-nothing changed."""
 
 from __future__ import annotations
 
@@ -52,7 +49,6 @@ def _moving(base: Path) -> Awaitable[Any]:
     return move_directory(base / "Holidays", base / "Trips")
 
 
-#: What hangs, whose call it is, and what is asked; `after`, the disk does it and then says nothing.
 STEPS: dict[str, tuple[Any, str, Callable[[Path], Awaitable[Any]], bool]] = {
     "whether Sift may write": (library_write, "check_folder_writable", check_may_change, False),
     "a new folder, if the name is taken": (os.path, "exists", _making, False),
@@ -102,7 +98,6 @@ async def test_every_file_of_a_folder_that_stops_answering_stays(
     targets = [base / "one.mp4", base / "two.mp4"]
     disk.hangs(library_write, "may_delete", about=base)
     assert await those_kept(base, targets, seconds=60) == set(targets)
-    # None is asked about once the time is up.
     assert await those_kept(base, targets, seconds=0) == set()
 
 

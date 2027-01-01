@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What song is in a file: a whole-track Chromaprint fingerprint per file, read only when asked."""
 
 from __future__ import annotations
 
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import PER_FILE, ScheduledTask, register_schedule
-from sift.slices.music import landing as landing  # registers the landing hook
-from sift.slices.music import schema as schema  # registers the schema component
+from sift.slices.music import landing as landing
+from sift.slices.music import schema as schema
 from sift.slices.music import settings
 from sift.slices.music.acoustid import AcoustIDClient
 from sift.slices.music.jobs import AUDIO_FINGERPRINT, fingerprint_one, register_handlers
@@ -32,7 +31,6 @@ from sift.slices.music.service import CLAIM_ONLY, SERVICE, MusicService
 from sift.slices.music.settings import FINGERPRINT_KEY, LOOKUP_KEY
 from sift.slices.music.store import MusicStore, NameStore
 
-#: Only when pressed by default: a library is never read for its music on its own.
 register_schedule(
     ScheduledTask(
         id="music",
@@ -46,7 +44,6 @@ register_schedule(
     )
 )
 
-#: AcoustID lookups get their own When, since they send fingerprints off this device.
 register_schedule(
     ScheduledTask(
         id=LOOKUP_TASK,

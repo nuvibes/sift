@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* The Get to know Sift pane's words, and what somebody can type to find it. */
 import type { Searchable } from './search';
 
 export const COPY = {

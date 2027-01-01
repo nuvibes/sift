@@ -4,8 +4,6 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import DownloadTools from './DownloadTools.svelte';
 
-/* The download tools on Settings > Updates. */
-
 type Tools = components['schemas']['DownloadTools'];
 
 const SHIPPED: Tools = {
@@ -180,7 +178,6 @@ it('says what each tool is for before the tools are read, with only the versions
 
 	expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
 	expect(text()).not.toContain('Checking');
-	// What the pane knows before the read is drawn for real: each purpose, and the check.
 	expect(text()).toContain('Downloads photo galleries.');
 	expect(text()).toContain("Combines a video's picture and sound, and generates previews");
 	expect(host.querySelectorAll('.unread')).toHaveLength(4);

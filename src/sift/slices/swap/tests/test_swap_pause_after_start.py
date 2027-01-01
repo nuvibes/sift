@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pause of all tasks pressed after Start, before a worker takes the swap's task, leaves it to run."""
 
 from __future__ import annotations
 

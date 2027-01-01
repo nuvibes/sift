@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The joining exchange on its own: four frames between a guest and a host, each changed in turn.
-
-Every field either side sends is covered by both signatures, so changing any of them on the way is
-refused by the side that reads it; the commitment, the one-time keys and what each side says
-included. One on the path who sets keys of its own on each side shows the two people different
-codes. The session's key is the same on both sides, and nobody else's.
-"""
 
 from __future__ import annotations
 
@@ -43,8 +36,6 @@ def _exchange(
     reveal: Change = dict,
     final: Change = dict,
 ) -> tuple[Joined, Joined]:
-    """The four frames between a fresh guest and host, each passed through its change. Returns
-    what each side holds at the end: the guest's, then the host's."""
     secret = secret or os.urandom(32)
     guest = GuestJoining(_device(), secret, _GUEST_SAYS)
     host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
@@ -70,7 +61,6 @@ def test_both_sides_reach_one_code_and_one_key_and_read_what_the_other_said() ->
     assert (guest.peer.both, guest.peer.songs, guest.peer.striped) == (True, True, False)
     assert guest.peer.model == "model-h" and host.peer.model == "model-g"
     assert (host.peer.striped, host.peer.once, host.peer.counts) == (True, True, True)
-    # Fresh keys every time: two exchanges under one secret share neither code nor key.
     again, _host = _exchange()
     assert again.key != guest.key
 
@@ -104,8 +94,6 @@ def test_every_value_either_side_sends_changed_on_the_way_is_refused(
 def test_what_a_side_says_of_itself_changed_on_the_way_is_refused(
     says: dict[str, Any], frame: str
 ) -> None:
-    """The flags and the face model are in the exchange both signatures cover: a side cannot be
-    made to read the other as one that takes less, or more, than it said."""
     with pytest.raises(ProtocolError):
         _exchange(**{frame: lambda said: {**said, "says": says}})  # type: ignore[arg-type]
 
@@ -137,9 +125,6 @@ def test_a_side_holding_another_secret_is_refused() -> None:
 
 @pytest.mark.unit
 def test_one_on_the_path_with_keys_of_its_own_shows_the_two_people_different_codes() -> None:
-    """Holding the token, it plays the host to the guest and the guest to the host. Each half is
-    a good exchange, so neither side refuses: the codes are what tell them, and the guest's
-    commitment leaves it one guess at a matching pair, never a search."""
     secret = os.urandom(32)
     guest = GuestJoining(_device(), secret, _GUEST_SAYS)
     host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
@@ -156,14 +141,11 @@ def test_one_on_the_path_with_keys_of_its_own_shows_the_two_people_different_cod
 
     assert guest_joined.code != host_joined.code
     assert guest_joined.key != host_joined.key
-    # And the device the guest heard is the relay's, not the one its token names.
     assert guest.host_device == relay.id != host.device.id
 
 
 @pytest.mark.unit
 def test_a_one_time_key_of_no_use_is_refused() -> None:
-    """A one-time key whose shared value is all zeros (a low-order point) would give a key anybody
-    could work out."""
     zero = "00" * 32
     for frame in ("answer", "reveal"):
         with pytest.raises(ProtocolError):
@@ -173,8 +155,6 @@ def test_a_one_time_key_of_no_use_is_refused() -> None:
         handshake._session_key(mine, bytes(32), os.urandom(32), os.urandom(32))
 
     class _Zeros:
-        """A library that hands back the all-zero value rather than refusing it."""
-
         def exchange(self, _theirs: object) -> bytes:
             return bytes(32)
 
@@ -210,7 +190,6 @@ def test_a_side_saying_what_a_sift_does_not_is_refused() -> None:
     for says in ({"both": True}, {"both": 2}, {"model": ""}, {"model": "m" * 129}, {"later": 1}):
         with pytest.raises(ProtocolError):
             GuestJoining(_device(), os.urandom(32), says)
-    # A face model's name is read clean: what a screen or a log would show of it.
     secret = os.urandom(32)
     guest = GuestJoining(_device(), secret, {"model": "model\u202e-g\x07"})
     host = HostJoining(_device(), secret, {}, _SESSION)
@@ -220,9 +199,6 @@ def test_a_side_saying_what_a_sift_does_not_is_refused() -> None:
 
 @pytest.mark.unit
 def test_values_other_than_the_ones_committed_to_are_refused_even_signed() -> None:
-    """One holding the token who has seen the host's values and only then picks its own, to steer
-    the code, signs the host's exchange properly with a key of its own: the commitment it sent
-    first is what refuses it."""
     secret = os.urandom(32)
     host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
     first = GuestJoining(_device(), secret, _GUEST_SAYS)
@@ -241,8 +217,6 @@ def test_values_other_than_the_ones_committed_to_are_refused_even_signed() -> No
 
 
 def _grind(says: dict[str, Any]) -> None:
-    """A guest that committed, saw the host's values, and only then changed what it says (to steer
-    the code), signing the exchange as changed with its own key: refused for its commitment."""
     secret = os.urandom(32)
     host = HostJoining(_device(), secret, _HOST_SAYS, _SESSION)
     guest = GuestJoining(_device(), secret, _GUEST_SAYS)
@@ -268,8 +242,6 @@ def test_what_a_guest_says_is_bound_by_its_commitment_field_by_field(left_out: s
 
 @pytest.mark.parametrize("model", ["model-h", "model-g ", "0", "m" * 128])
 def test_a_face_model_chosen_after_the_hosts_values_is_refused(model: str) -> None:
-    """The relay's search: the model is free text, so each try is another code. Every one is
-    refused, so a search buys nothing."""
     _grind({**_GUEST_SAYS, "model": model})
 
 

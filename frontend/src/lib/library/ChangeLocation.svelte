@@ -1,7 +1,4 @@
 <script lang="ts">
-	/* Change location: library folders pointed at a copy of their files elsewhere, after a check
-	   of the new location. The folders under the old one change together or not at all. */
-
 	import {
 		Button,
 		Checkbox,
@@ -27,13 +24,9 @@
 
 	interface Props {
 		open?: boolean;
-		/** Where the folders are now, as the dialog first offers it. */
 		from?: string;
-		/** The library folders picked, by id: only these are ticked. None named is all of them. */
 		picked?: string[];
-		/** The library's folders, so one named here is the way to its files. */
 		library?: Pick<Library, 'roots' | 'named'>;
-		/** Told once the folders changed, to read the library again. */
 		onchanged?: () => void;
 	}
 
@@ -41,7 +34,6 @@
 
 	const moving = new ChangeLocation();
 
-	/* Fresh every time it opens: a dialog left half way is not picked up again. */
 	$effect(() => {
 		if (!open) {
 			moving.stop();
@@ -55,7 +47,6 @@
 		void moving.loadLast();
 	});
 
-	/* The old location is one the folders can be named by; the new one is pointed at. */
 	const starts = $derived(startsOf(from).map((place) => ({ value: place, label: place })));
 	let sheet = $state<FolderSheet>();
 	let choosing = $state(false);
@@ -64,7 +55,6 @@
 		return moving.check?.folders.find((one) => one.root_id === rootId);
 	}
 
-	/* The folders picked hold for the place they were picked in, not for another one above it. */
 	function find() {
 		void moving.plan(picked.length > 0 && moving.oldStart === from ? picked : undefined);
 	}
@@ -73,7 +63,6 @@
 		return library?.named(rootId, name) ?? name;
 	}
 
-	/* The last change is kept as ids alone, so a folder removed since has no name. */
 	const lastFolders = $derived(
 		(moving.last?.root_ids ?? []).map((id) => {
 			const root = library?.roots.find((one) => one.id === id);
@@ -92,7 +81,6 @@
 		onchanged?.();
 		toasts.show([...COPY.changed(folders), `. ${changed.notes.join(' ')}`], { tone: 'success' });
 	}
-	/* Why Change is greyed: the first thing still to do. */
 	const whyNotYet = $derived.by(() => {
 		if (moving.ready) return '';
 		if (running) return GREYED.checkRunning;
@@ -281,7 +269,6 @@
 	{/snippet}
 </Modal>
 
-<!-- The copy is usually on another drive or share, so the drives are offered first. -->
 <FolderSheet
 	bind:this={sheet}
 	bind:open={choosing}
@@ -307,7 +294,6 @@
 		gap: var(--space-2);
 	}
 
-	/* The place, as long as it is, cut rather than widening the sheet. */
 	.chosen {
 		flex: 1;
 		min-inline-size: 0;
@@ -326,7 +312,6 @@
 		margin-block-end: var(--space-3);
 	}
 
-	/* The folders, the tick and the presses, each clear of the next. */
 	.planned {
 		display: flex;
 		flex-direction: column;

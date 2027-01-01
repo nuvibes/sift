@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A catalog row whose parent went while foreign keys were off is let go once, as its key says."""
 
 from __future__ import annotations
 

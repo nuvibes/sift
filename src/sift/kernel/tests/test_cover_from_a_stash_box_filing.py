@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The catalog step that gives the people a stash-box filed a picture, where they had none.
-
-A library written before the stash-box's filing gave a picture, as every other filing Sift makes
-does, holds people drawn as letters beside files of their own. This step fills that gap for such a
-library, and nothing else.
-"""
 
 from __future__ import annotations
 
@@ -31,9 +25,6 @@ async def _cover(database: Database, person_id: str) -> tuple[str | None, str | 
 async def test_the_step_gives_a_stash_box_s_people_their_first_file_and_nothing_else(
     temp_db: Database, world: World
 ) -> None:
-    # A library at the version before the step: the rule that gives every kind its first file's
-    # picture (catalog v75, `default_covers`) is not there yet, so a filing gives nothing. Its
-    # files are pictures, the only kind a default cover is.
     await temp_db.execute("UPDATE assets SET media_type = 'image'")
     async with temp_db.write() as connection:
         for statement in default_covers.drop_triggers():
@@ -60,10 +51,6 @@ async def test_the_step_gives_a_stash_box_s_people_their_first_file_and_nothing_
     async with temp_db.write() as connection:
         await schema.initialize_catalog(connection, 73)
 
-    # The first file the stash-box filed them on, not the one somebody filed by hand earlier.
     assert await _cover(temp_db, brought) == (world.loose, None)
-    # An uploaded picture is a picture: it stays, and no file is put beside it.
     assert await _cover(temp_db, chosen) == (None, "an-upload")
-    # A person filed by hand only is not this step's to decide; the rule after it gives them the
-    # first file they have.
     assert await _cover(temp_db, by_hand) == (world.loose, None)

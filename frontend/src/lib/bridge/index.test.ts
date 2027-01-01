@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bridge } from './index';
 
-/* In a browser the bridge does nothing and says so.
- *
- * This is the case that runs for almost everybody, and it is the one that would break quietly: a
- * missing method on `window` throws when it is called, and the throw happens inside a drag handler
- * where it looks like the drag simply did not work.
- */
-
 afterEach(() => {
 	vi.unstubAllGlobals();
 	delete window.sift;
@@ -23,8 +16,6 @@ describe('with no desktop client', () => {
 		expect(() => bridge.startDrag('01HX')).not.toThrow();
 	});
 
-	/* Not a limitation. Granting Sift a folder is exactly the decision that should require the
-	 * machine itself, so a browser answering "nowhere" is the correct answer to the question. */
 	it('answers no folder rather than throwing when asked to open a dialog', async () => {
 		await expect(bridge.chooseFolder()).resolves.toBeNull();
 	});
@@ -32,8 +23,6 @@ describe('with no desktop client', () => {
 
 describe('with the desktop client', () => {
 	it('reports what the client actually has, one method at a time', () => {
-		// A client that ships drag before it ships the folder dialog is a real state, and each
-		// capability is answered by whether that method is there, not by one flag saying "desktop".
 		window.sift = { startDrag: vi.fn() };
 
 		expect(bridge.canNativeDrag()).toBe(true);
@@ -66,9 +55,6 @@ describe('choosing a folder', () => {
 });
 
 describe('dragging a file out', () => {
-	/* The value crosses a process boundary from code that ships separately, so it is CHECKED
-	 * against the three names rather than cast: a shell one version ahead could answer something
-	 * this page has never heard of, and "unavailable" is the honest reading of that. */
 	it('reads an answer it does not recognise as nothing having happened', async () => {
 		window.sift = { startDrag: vi.fn().mockResolvedValue('something-new') };
 
@@ -76,10 +62,6 @@ describe('dragging a file out', () => {
 	});
 
 	it('passes the answer it knows straight through', async () => {
-		/* One outcome, not two. A shell answering `prepared` (a drag that takes two gestures)
-		 * is a shell one version behind, which the test above covers as an answer this page does
-		 * not recognise.
-		 */
 		window.sift = { startDrag: vi.fn().mockResolvedValue('dragged') };
 		await expect(bridge.startDrag('01HX')).resolves.toBe('dragged');
 	});
@@ -132,8 +114,6 @@ describe('a picture of the window', () => {
 });
 
 describe('saving a server', () => {
-	/* A browser answers the refusal itself rather than silently doing nothing: the connect screen
-	 * has a form on it, and a form that submits to nowhere is the worst of the three outcomes. */
 	it('refuses in words in a browser rather than doing nothing', async () => {
 		expect(bridge.canSaveServer()).toBe(false);
 		await expect(bridge.saveServer('http://x:5171')).resolves.toBe(
@@ -155,8 +135,6 @@ describe('saving a server', () => {
 		await expect(bridge.lastServer()).resolves.toBeNull();
 	});
 
-	/* A shell from before the connect screen could say why, or list what it had saved, still
-	 * answers the last address, so the screen starts from it rather than from blank. */
 	it('reads the connect state off an older shell from the last address alone', async () => {
 		window.sift = { lastServer: vi.fn().mockResolvedValue('http://x:5171') };
 
@@ -196,12 +174,6 @@ describe('updating', () => {
 	});
 });
 
-/* Whether this page is inside the desktop application at all.
- *
- * What needs it is a screen naming whose computer it is describing: "there is no second computer"
- * is true both on the machine running the library and in a browser, and those two want different
- * words: a browser is not a machine.
- */
 describe('isDesktop', () => {
 	it('is false with no bridge, which is what a browser has', () => {
 		expect(bridge.isDesktop()).toBe(false);
@@ -214,12 +186,6 @@ describe('isDesktop', () => {
 	});
 });
 
-/* The firewall, which is the one thing Sift ever asks Windows for administrator rights to do.
- *
- * `unknown` rather than `closed` is the answer everywhere it cannot be asked, and the difference
- * matters on the screen: closed is what puts a button up offering to open it, so answering closed
- * in a browser would offer an administrator prompt that nothing could ever raise.
- */
 describe('the firewall', () => {
 	const UNKNOWN = { state: 'unknown', networks: null, scope: null };
 
@@ -228,8 +194,6 @@ describe('the firewall', () => {
 		await expect(bridge.openFirewall()).resolves.toEqual(UNKNOWN);
 	});
 
-	/* A shell older than this verb is the same case as a browser: it has the sharing switch and not
-	 * the button, and the screen falls back to saying what to run by hand. */
 	it('is unknown in a client that has the switch but not this', async () => {
 		window.sift = { setSharing: vi.fn() };
 
@@ -248,8 +212,6 @@ describe('the firewall', () => {
 		await expect(bridge.openFirewall()).resolves.toEqual(open);
 	});
 
-	/* A shell from before the networks were read answers the word alone. It is an answer that
-	 * knows nothing about the networks, and the screen treats it as such rather than as a fault. */
 	it('reads an older shell word as a report that knows nothing about the networks', async () => {
 		window.sift = {
 			firewall: vi.fn().mockResolvedValue('closed'),
@@ -268,8 +230,6 @@ describe('the firewall', () => {
 		});
 	});
 
-	/* It takes nothing at all. The port and the rule belong to the shell, and a verb that accepted
-	 * either would be a verb for "run this as administrator". */
 	it('asks for nothing but which networks, so there is nothing else for a page to name', async () => {
 		const openFirewall = vi.fn().mockResolvedValue('open');
 		window.sift = { openFirewall };
@@ -282,9 +242,6 @@ describe('the firewall', () => {
 	});
 });
 
-/* What version the application in front of you is, which the page cannot work out for itself:
- * everything it can see is served by the library's machine, and in client mode that is another
- * computer. */
 describe('the version of this copy', () => {
 	it('is nothing in a browser, where there is no copy to have a version', async () => {
 		await expect(bridge.shellVersion()).resolves.toBeNull();
@@ -303,7 +260,6 @@ describe('the version of this copy', () => {
 	});
 });
 
-/* The library's Detail setting, handed to the shell's own log. */
 describe("the shell log's detail", () => {
 	it('is nothing in a browser and from a shell too old to be told', async () => {
 		await expect(bridge.shellLogDetail(true, false)).resolves.toBeNull();
@@ -320,7 +276,6 @@ describe("the shell log's detail", () => {
 	});
 });
 
-/* Every log of this app and its library, made into one archive by the shell. */
 describe('the log archive', () => {
 	it('is nothing in a browser and from a shell that cannot make one', async () => {
 		expect(bridge.canSaveLogArchive()).toBe(false);
@@ -353,7 +308,6 @@ describe('the canvas colour handed to the desktop window', () => {
 	});
 });
 
-/* Open in Explorer: an id crosses, and only a word this page knows comes back. */
 describe('showing one file in its folder', () => {
 	it('is not offered in a browser, and answers unavailable if asked anyway', async () => {
 		expect(bridge.canShowFile()).toBe(false);

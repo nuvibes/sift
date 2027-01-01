@@ -1,4 +1,3 @@
-/* The line over a wall while files are imported: how many, a turning arc, and the time on a hover. */
 import type { TaskRecord } from '$lib/jobs/standing';
 import { glanceOf, noEnd, pageOf, passOf, range, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +11,6 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceSt
 
 let drawn: Record<string, unknown>;
 
-/** The page of tasks as the server answers it, with the Generate pass carrying this time. */
 const answers = (ends: TaskRecord['ends']) =>
 	vi.mocked(api.get).mockResolvedValue({
 		...pageOf({
@@ -26,7 +24,6 @@ const line = () => document.querySelector<HTMLElement>('.working')!;
 const tip = () =>
 	document.querySelector('[role="tooltip"]')?.textContent?.replace(/\s+/g, ' ').trim();
 
-/** Point at one part of the line, and wait out the tooltip's delay. */
 function pointAt(part: string) {
 	line().dispatchEvent(new MouseEvent('pointerenter'));
 	line()

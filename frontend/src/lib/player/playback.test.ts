@@ -1,12 +1,3 @@
-/*
- * Which of the three paths gets attached, and whether it is cleaned up.
- *
- * The teardown test is the one that matters most and it is easy to under-rate. On this design a
- * player that keeps running does not merely waste the browser's time: it keeps requesting
- * segments, and every segment request makes the server transcode. A leaked player is a leaked
- * ffmpeg workload, on someone's home server, for a video nobody is watching.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const destroy = vi.fn();
@@ -16,7 +7,6 @@ const construct = vi.fn();
 const startLoad = vi.fn();
 const recoverMediaError = vi.fn();
 
-/** Every error hls.js was subscribed to, so a test can deliver one. */
 let handlers: Record<string, (event: string, data: unknown) => void> = {};
 
 vi.mock('hls.js', () => {
@@ -137,7 +127,6 @@ describe('direct play', () => {
 		expect(element.getAttribute('src')).toBeNull();
 	});
 
-	/* The server names the file itself for both: a remux's `/stream` serves the repackaged copy. */
 	it.each(['remux', 'unread'] as const)(
 		'plays a %s plan the same way, never through hls.js',
 		(route) => {
@@ -154,11 +143,6 @@ describe('direct play', () => {
 
 describe('native HLS', () => {
 	it('is preferred over the JavaScript player where the browser has it', () => {
-		/*
-		 * Checked before reaching for hls.js, and the order is not a preference. On iPhone there
-		 * are no Media Source Extensions, so hls.js cannot work at all. Taking the other branch
-		 * there is a player that never starts.
-		 */
 		nativeHls.mockReturnValue(true);
 		const element = video();
 
@@ -180,33 +164,12 @@ describe('hls.js', () => {
 	});
 
 	it('is torn down when the player closes', () => {
-		/*
-		 * Without this the player keeps fetching segments for a video nobody is watching, and on
-		 * this design every one of those requests starts a transcode.
-		 */
 		attach(video(), plan()).detach();
 
 		expect(destroy).toHaveBeenCalledOnce();
 	});
 
 	it('reads ahead of the playhead, but a bounded distance', () => {
-		/*
-		 * Two failures, one on each side, and this guards the shape rather than the number.
-		 *
-		 * NO CEILING at all is the expensive one. The server makes each piece of video on demand,
-		 * so an unbounded buffer converts a whole film for somebody who watched ten seconds of it:
-		 * "only convert what is being watched" would stop being true.
-		 *
-		 * TOO SMALL a ceiling costs the thing people do most. At ten seconds the player is never
-		 * more than a piece or two ahead, so every drag of the scrub bar lands on video that does
-		 * not exist yet and has to wait for it to be made. Thirty is enough slack for a seek to
-		 * feel immediate and still a couple of seconds of a graphics card's time if the clip is
-		 * abandoned.
-		 *
-		 * The bounds are wide because the number between them is a tuning choice; what must not
-		 * change without somebody meaning it is that there IS a ceiling and that it leaves room to
-		 * seek into.
-		 */
 		attach(video(), plan());
 
 		const config = construct.mock.calls[0][0] as {
@@ -227,8 +190,6 @@ describe('hls.js', () => {
 	});
 
 	it('sends the session with every segment request', () => {
-		// The playlist and each segment are permission-scoped. Without credentials each one is a
-		// 401 and the player shows nothing.
 		attach(video(), plan());
 
 		const config = construct.mock.calls[0][0] as {
@@ -245,11 +206,6 @@ describe('hls.js', () => {
 	});
 
 	it('retries a network failure rather than giving up on it', () => {
-		/*
-		 * The likely failure on the hardware this targets: the server is still transcoding the
-		 * segment and the request timed out. hls.js does not retry a fatal error by itself, so
-		 * without this the player simply stops with no picture and no message.
-		 */
 		attach(video(), plan());
 
 		fail('networkError');
@@ -376,7 +332,6 @@ describe('a direct play that fails', () => {
 
 	it('says what the element said, in a sentence', () => {
 		const element = video();
-		// The element's own numbering: 1 aborted, 2 network, 3 decode, 4 source not supported.
 		brokenOn(element, 2);
 		expect(directFailure(element)).toContain('connection');
 		brokenOn(element, 3);
@@ -392,34 +347,23 @@ describe('where to start from', () => {
 	});
 
 	it('stays at the beginning when there is nowhere to go back to', () => {
-		// Most of a library: never played, too short to bother with, or watched to the end. The
-		// server decides which; null is how it says so.
 		expect(startAt(null, 3600)).toBeNull();
 		expect(startAt(undefined, 3600)).toBeNull();
 		expect(startAt(0, 3600)).toBeNull();
 	});
 
 	it('will not seek a video whose length this browser does not know yet', () => {
-		// A live stream reads Infinity and an element with no metadata reads NaN. Seeking against
-		// either is undefined behaviour rather than a position.
 		expect(startAt(5_000, 0)).toBeNull();
 		expect(startAt(5_000, Number.NaN)).toBeNull();
 		expect(startAt(5_000, Number.POSITIVE_INFINITY)).toBeNull();
 	});
 
 	it('will not land on the end of the video', () => {
-		/*
-		 * The two lengths come from different places (one measured at import, one read out of the
-		 * container by this browser), and a disagreement of a frame is ordinary. Seeking to the end
-		 * opens on a black frame with nothing left to play, which looks like a broken file.
-		 */
 		expect(startAt(3_600_000, 3600)).toBe(3599.75);
 		expect(startAt(9_999_999, 3600)).toBe(3599.75);
 	});
 
 	it('leaves a video too short to hold a position alone', () => {
-		// A quarter-second clip has no room between its start and the margin off its end. The
-		// clamp must not turn that into a seek to zero, which is a pointless element rebuild.
 		expect(startAt(100, 0.2)).toBeNull();
 	});
 });
@@ -487,11 +431,6 @@ describe('changing quality', () => {
 	});
 
 	it('tears the old player down before starting the new one', () => {
-		/*
-		 * On this design a player left running keeps asking for segments, and every segment request
-		 * makes the server encode one. Changing quality four times without this would leave four
-		 * streams being produced for one person watching one video.
-		 */
 		const element = video();
 		const first = attach(element, plan({ route: 'transcode' }));
 
@@ -502,11 +441,6 @@ describe('changing quality', () => {
 	});
 
 	it('keeps the place rather than starting again from the beginning', () => {
-		/*
-		 * The failure that makes a quality menu a control people learn not to touch. The new stream
-		 * is a different address, so as far as the element is concerned it starts at zero, and
-		 * somebody four minutes into something expects to still be four minutes into it.
-		 */
 		const element = video();
 		Object.defineProperty(element, 'duration', { value: 600, configurable: true });
 		element.currentTime = 240;
@@ -518,8 +452,6 @@ describe('changing quality', () => {
 		expect(element.currentTime).toBe(240);
 	});
 
-	/* jsdom's <video> has no `play` or `pause` worth the name (`play` throws "Not implemented"),
-	 * so both are stood in for, along with the one property the decision is actually made from. */
 	function videoThatIs(playing: boolean) {
 		const element = video();
 		element.play = vi.fn(async () => undefined);
@@ -528,17 +460,6 @@ describe('changing quality', () => {
 		return element;
 	}
 
-	/* THE AUTOPLAY ATTRIBUTE.
-	 *
-	 * Picking a smaller size on a video that is PAUSED must not start it playing. An `autoplay`
-	 * attribute is not "play this when it opens": it is "play this every time a source is
-	 * loaded", and a quality change loads a new source into the same element, after the code that
-	 * pauses on the first load has already run.
-	 *
-	 * Both halves are asserted deliberately. `play` not being called is not enough: with
-	 * `autoplay` back the element would start on its own without this function calling anything,
-	 * and a test that only watched for a call would stay green through the whole fault.
-	 */
 	it('leaves a paused video paused', () => {
 		const element = videoThatIs(false);
 		const first = attach(element, plan({ route: 'transcode' }));
@@ -551,7 +472,6 @@ describe('changing quality', () => {
 	});
 
 	it('leaves a playing video playing', () => {
-		// Changing quality is not a request to stop, either. The other half of the same promise.
 		const element = videoThatIs(true);
 		const first = attach(element, plan({ route: 'transcode' }));
 
@@ -563,15 +483,13 @@ describe('changing quality', () => {
 	});
 
 	it('does not seek past the end of a stream that is shorter than the position', () => {
-		// The two lengths come from different places and disagree by a frame often enough. Seeking
-		// to or past the end opens on a black frame with no obvious way back.
 		const element = video();
 		Object.defineProperty(element, 'duration', { value: 10, configurable: true });
 		element.currentTime = 240;
 		const first = attach(element, plan({ route: 'transcode' }));
 
 		changeQuality(element, first, plan({ route: 'transcode' }), rung());
-		// What a real element does when a new source is attached, and what jsdom does not.
+		// quirk: A browser sets currentTime to zero when a new source is attached, and jsdom does not
 		element.currentTime = 0;
 		element.dispatchEvent(new Event('loadedmetadata'));
 

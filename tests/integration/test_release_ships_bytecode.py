@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The runtime ships every module compiled, in the form that is checked against its source."""
 
 from __future__ import annotations
 

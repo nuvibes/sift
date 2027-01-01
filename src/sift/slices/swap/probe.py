@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A tunnel's own speed, with nothing of the swap in it.
-
-One device hosts a sink behind its tunnel's mapped port; the other pushes bytes to it through its
-own tunnel for a few seconds. What the sink counts is the path's figure, to put beside a swap's.
-A sink takes only a connection that opens with the probe's secret, and closes itself when its
-seconds are up.
-"""
 
 from __future__ import annotations
 
@@ -27,7 +20,6 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 SECRET_BYTES = 32
-#: The longest a sink stays up, and the most connections a send opens.
 SECONDS_CAP = 120
 STREAMS_CAP = 16
 _CHUNK = bytes(1 << 20)
@@ -38,8 +30,6 @@ NEEDS_A_TUNNEL = "A speed test goes through a tunnel. Choose a tunnel, then try 
 
 @dataclass
 class Sink:
-    """One hosted sink: where it can be reached and what it has counted."""
-
     tunnel_id: str
     secret: bytes
     seconds: int
@@ -65,8 +55,6 @@ class Sink:
 
 @dataclass(frozen=True, slots=True)
 class Sent:
-    """What a send pushed through this device's tunnel."""
-
     sent: int
     seconds: float
     streams: int
@@ -78,8 +66,6 @@ class Sent:
 
 
 class Probes:
-    """The sinks this device hosts, one per tunnel at a time, and the sends it makes."""
-
     def __init__(
         self, hoster: Hoster, egress: Egress, clock: Callable[[], float] = time.monotonic
     ) -> None:
@@ -89,7 +75,6 @@ class Probes:
         self.sinks: dict[str, Sink] = {}
 
     async def host(self, tunnel_id: str, master_key: bytes, seconds: int) -> Sink:
-        """Host a sink behind `tunnel_id` for `seconds`. Raises what the tunnel manager raises."""
         await self.stop(tunnel_id)
         seconds = max(1, min(seconds, SECONDS_CAP))
         secret = os.urandom(SECRET_BYTES)
@@ -169,8 +154,6 @@ class Probes:
         seconds: int,
         streams: int,
     ) -> Sent:
-        """Push bytes to a sink at `address:port` through `tunnel_id` on `streams` connections.
-        Refused where that names no tunnel: the other device would see this one's own address."""
         seconds = max(1, min(seconds, SECONDS_CAP))
         streams = max(1, min(streams, STREAMS_CAP))
         async with self.egress.through(tunnel_id) as proxy:

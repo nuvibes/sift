@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""App History's feed, one line per press: the page, what each folded line holds, and Undo all.
-
-Which acts are one press is the record's rule (`history_events`, the fold's key and its gaps); this
-reads a page of presses under it, with the vault's answer applied as every read of the record does.
-"""
 
 from __future__ import annotations
 
@@ -47,10 +42,6 @@ from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 
-# The acts of each folded line on a page (`:lines`, a JSON list of `[top, press label, oldest moment,
-# oldest id, newest moment]`), each with its line's newest act as `top`: the acts of the line's press
-# from its oldest to its newest, under the same vault and the same narrowing as the page. A seek on
-# the label and the moments, so it costs the press and not the record; walked once for both halves.
 _MEMBERS = splice(
     """
 WITH lines AS (
@@ -73,10 +64,6 @@ folds AS MATERIALIZED (
     FILTERED=_FILTERED,
 )
 
-# What each folded press was done WITH (`part` 0), one row per thing, with how many acts named it,
-# how many of those recorded no task (a backfill says so) and how many are receipts still standing:
-# summed, how many acts the line holds. Then what it was ABOUT (`part` 1), each thing once, newest
-# first. Both halves read the walked acts from the CTE, never the other way round.
 _FOLDED_THINGS = splice(
     """{{MEMBERS}}
 SELECT 0 AS part, f.top AS top, d.object_kind AS kind, d.object_id AS id,
@@ -103,8 +90,6 @@ SELECT 1, f.top, s.kind, s.subject_id, MAX(s.name), 0, 0, 0, MAX(f.at), MAX(f.id
     GONE=gone_file_said("s.subject_id"),
 )
 
-# The presses among `:presses` every act of which is about a thing of one kind: narrowed to it, such
-# a press is the line it is without the narrowing. Read from indexes alone, no act's row.
 _ALL_OF_KIND = """
 SELECT p.value AS press_id
   FROM json_each(:presses) p
@@ -115,8 +100,6 @@ SELECT p.value AS press_id
                              WHERE s.decision_id = d.id AND s.kind = :kind))
 """
 
-# A folded line read from its press's stored totals (`history_press_totals`) less what the vault holds
-# back from this admin (`history_held`), where the press is summed whole; such a press is walked.
 _STORED_TOTALS = """
 SELECT t.press_id AS press_id, t.acts AS acts, t.untold AS untold, t.standing AS standing,
        t.objects AS objects, t.kinds AS kinds
@@ -125,12 +108,6 @@ SELECT t.press_id AS press_id, t.acts AS acts, t.untold AS untold, t.standing AS
  WHERE t.whole = 1
 """
 
-# What those lines list, a page of each at most (`:shown`): the things done with most, the newest
-# things of each kind it was about, and where its files are paged, its first files by id. Each a seek
-# on its own order, so a line costs its pages and never the things it names. The things the vault
-# took an act from (`:objects` and `:subjects`, each `press kind id`) are left out: `_stored` has them.
-# So are the files in the Hidden of `:hiding`, where those are told by the press's own row and not
-# one by one (`_kept_lines`).
 _STORED_THINGS = """
 WITH kinds AS (
   SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
@@ -180,8 +157,6 @@ SELECT 2, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
  WHERE k.by_id = 1
 """
 
-# The press written under each of the receipts `:receipts`, as a line's span is read: its newest
-# and oldest act this viewer is told of and its label. No row for a receipt with nothing under it.
 _UNDER = splice(
     """
 SELECT r.value AS receipt,
@@ -198,16 +173,12 @@ SELECT r.value AS receipt,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-# The acts written under one receipt that this viewer is told of: what its line's files are paged
-# from.
 _ACTS_UNDER = splice(
     "SELECT d.id AS id FROM workbench_decisions d WHERE d.under = :receipt\n{{NOTHING_HIDDEN}}\n"
     " ORDER BY d.decided_at, d.id\n",
     NOTHING_HIDDEN=NOTHING_HIDDEN,
 )
 
-# Every act of the press one act belongs to that the feed holds, newest first: what "Undo all" puts
-# back.
 _FOLDED_MEMBERS = splice(
     """
 SELECT d.id AS id, d.queue AS queue
@@ -224,7 +195,6 @@ SELECT d.id AS id, d.queue AS queue
     FILTERED=_FILTERED,
 )
 
-# The acts a page of presses is drawn from: each press's newest and, where it folded, its oldest.
 _EVENTS_BY_ID = splice(
     "{{COLUMNS}}\n  FROM workbench_decisions d\n WHERE d.id IN (?*)\n",
     COLUMNS=_EVENT_COLUMNS,
@@ -233,8 +203,6 @@ _EVENTS_BY_ID = splice(
 
 @dataclass(frozen=True, slots=True)
 class FoldedThing:
-    """One thing a folded press was done with, and how many of its acts named it."""
-
     kind: str
     id: str
     name: str | None
@@ -243,18 +211,6 @@ class FoldedThing:
 
 @dataclass(frozen=True, slots=True)
 class Press:
-    """One line of the feed: a press, told by its newest act, and what the rest of it adds.
-
-    `event` is the newest act, which is the line's id, its moment and its receipt; a press of one
-    act is that act and nothing else (`folded` 1, the rest empty). A folded press adds its oldest
-    act (a setting's "from" is the oldest's), the things it was done with (the most-named first, at
-    most `FEED_FOLD_SHOWN`, of `objects_total`), the newest things of each kind it was about (each
-    once, at most `FEED_FOLD_SHOWN` a kind, of `subject_counts`; where its files run past that, its
-    files are `first_files` by id instead), and two counts the line may need: the acts that recorded
-    no task (the backfill's "before this was recorded") and the receipts still standing (what Undo
-    all has left).
-    """
-
     event: LedgerEvent
     folded: int = 1
     first: LedgerEvent | None = None
@@ -265,11 +221,7 @@ class Press:
     objects_total: int = 0
     subject_counts: Mapping[str, int] = field(default_factory=dict)
     first_files: tuple[Thing, ...] = ()
-    #: A press on many files recorded as one act: how many of its files this viewer may see, its
-    #: first page in `event.subjects` and the rest paged (`press_files`). None for any other line.
     files: int | None = None
-    #: On a receipt's line: the acts written under it, as a folded press holds its acts (its
-    #: `folded` their count). The line is the receipt's and these are what it opens to.
     under: Press | None = None
 
 
@@ -295,20 +247,12 @@ async def presses_recent(
     verb: str | None = None,
     decisions: bool = False,
 ) -> tuple[list[Press], int]:
-    """The feed, one line per press, newest first, and how many presses the filtered feed holds.
-
-    See `history_events` for what a press is. The page is ranked in presses, so `offset` counts
-    lines: the feed's pager already counted what it held, which is lines. Three reads for a page:
-    the presses, their acts, and (only where a press folded) how many acts it holds and what they
-    were done with and about, one walk of the stretch of time each folded press spans.
-    """
     values = _fold_values(viewer, kind, verb, decisions)
     asked = {**values, "limit": _kept(limit), "offset": max(0, offset)}
     read = None if viewer.is_admin else await page_for_guest(database, viewer, kind, asked)
     rows, total = read or await page_of_presses(database, viewer, kind, asked)
     if not rows:
         return [], total
-    # A line whose oldest act is not its newest folded more than one.
     firsts = {str(row["id"]): str(row["first"]) for row in rows if row["first"] != row["id"]}
     wanted = sorted({*(str(row["id"]) for row in rows), *firsts.values()})
     statement, bound = in_clause(_EVENTS_BY_ID, wanted)
@@ -331,7 +275,6 @@ async def presses_recent(
         else:
             held = await _stored(database, values, whole, near=near)
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
-    # A line of one act that is a receipt may have acts written under it.
     alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
     under = await _written_under(
         database, viewer, [one for one in alone if events[one].queue != LEDGER_QUEUE]
@@ -350,7 +293,6 @@ async def presses_recent(
             replace(
                 parts.shaped(),
                 event=event,
-                # Its oldest act and its newest at the least, should either go between the reads.
                 folded=max(parts.acts, 2),
                 first=events.get(firsts[key]),
             )
@@ -362,15 +304,12 @@ async def presses_recent(
 async def _all_of_kind(
     database: Database, kind: str, spans: list[list[object]]
 ) -> list[list[object]]:
-    """The folded lines among `spans` a narrowing to `kind` leaves whole."""
     bound = {"presses": json.dumps([one[1] for one in spans]), "kind": kind}
     whole = {str(row["press_id"]) for row in await database.fetch_all(_ALL_OF_KIND, bound)}
     return [one for one in spans if str(one[1]) in whole]
 
 
 async def _said_again(database: Database, lines: Sequence[Press]) -> list[Press]:
-    """Each press that read files' details, saying "again" only where all its files are on the line
-    and each had been read before."""
     told: list[tuple[LedgerEvent, list[str]]] = []
     for one in lines:
         things = one.subjects if one.folded > 1 else one.event.subjects
@@ -384,15 +323,12 @@ async def _said_again(database: Database, lines: Sequence[Press]) -> list[Press]
 async def _subjects_read(
     database: Database, viewer: Viewer, events: dict[str, LedgerEvent]
 ) -> tuple[dict[str, LedgerEvent], dict[str, int]]:
-    """Each act with what it was about, and how many files each press on many files names that
-    this viewer may see: such a press carries a page of those (`press_files`), never the rest."""
     files: dict[str, int] = {}
     read: dict[str, LedgerEvent] = {}
     for key, one in events.items():
         if is_press(one):
             seen, total = await press_files(database, viewer, key)
             read[key] = replace(one, subjects=tuple(seen))
-            # One file in sight is said as a single-file act says it, by its name and no count.
             if total == 1 and len(seen) == 1:
                 read[key] = replace(read[key], count=None)
             else:
@@ -405,9 +341,6 @@ async def _subjects_read(
 
 @dataclass(slots=True)
 class _Held:
-    """What one folded line holds, gathered off its acts or read from its press's totals: see
-    `Press`. Each subject with the moment and id of its newest act."""
-
     objects: list[FoldedThing] = field(default_factory=list)
     subjects: list[tuple[int, str, Thing]] = field(default_factory=list)
     acts: int = 0
@@ -418,7 +351,6 @@ class _Held:
     first_files: list[Thing] = field(default_factory=list)
 
     def shaped(self) -> Press:
-        """The line as `Press` carries it, the same whether walked or read from the totals."""
         counts = self.counts or dict(Counter(thing.kind for _at, _latest, thing in self.subjects))
         newest = sorted(self.subjects, key=lambda one: (one[0], one[1], one[2].kind, one[2].id))
         paged = counts.get("asset", 0) > FEED_FOLD_SHOWN
@@ -431,7 +363,6 @@ class _Held:
         files = self.first_files or [one[2] for one in self.subjects if one[2].kind == "asset"]
         return Press(
             event=_NO_EVENT,
-            # The most acts first: the thing a task did most with leads what it opens to.
             objects=tuple(
                 sorted(self.objects, key=lambda one: (-one.acts, one.kind, one.id))[
                     :FEED_FOLD_SHOWN
@@ -448,7 +379,6 @@ class _Held:
         )
 
 
-# A placeholder the line's own act replaces (`presses_recent`).
 _NO_EVENT = LedgerEvent(
     id="", at=0, verb=None, actor_kind=None, actor_id=None, user_id=None, object=None,
     count=None, queue="", payload="", title="", detail="", reversed_at=None,
@@ -461,8 +391,6 @@ async def _stored(
     spans: Sequence[list[object]],
     near: str | None = None,
 ) -> dict[str, _Held]:
-    """The folded lines among `spans` whose press is summed whole, read from its stored totals less
-    what the vault holds back from this admin, by the line's newest act; the rest are walked."""
     if not spans:
         return {}
     tops = {str(one[1]): str(one[0]) for one in spans}
@@ -513,7 +441,6 @@ async def _stored(
 
 
 def _left(totals: Row, less: Less) -> _Held:
-    """A press's own totals less what is held back from it."""
     counts = {
         str(kind): left
         for kind, n in json.loads(str(totals["kinds"])).items()
@@ -529,7 +456,6 @@ def _left(totals: Row, less: Less) -> _Held:
 
 
 def _listed(press: str, left: _Held, less: Less) -> Iterator[Listing]:
-    """A listing for each kind of thing its line was about, with those left in part."""
     for kind, n in (left.counts or {}).items():
         parts = {thing: one for (of, thing), one in less.subjects.items() if one and of == kind}
         yield Listing(press, kind, kind == "asset" and n > FEED_FOLD_SHOWN, parts)
@@ -538,8 +464,6 @@ def _listed(press: str, left: _Held, less: Less) -> Iterator[Listing]:
 async def _kept_lines(
     database: Database, values: dict[str, object], spans: Sequence[list[object]], near: str
 ) -> dict[str, _Held]:
-    """`_stored` where what Hidden's files hold back is kept by press: `near` is what anything else
-    holds. A line costs its press's row, the things some of whose acts are held, and what it lists."""
     if not spans:
         return {}
     tops = {str(one[1]): str(one[0]) for one in spans}
@@ -597,7 +521,6 @@ async def _done_with(
     taken: Mapping[str, Less],
     held: Mapping[str, _Held],
 ) -> None:
-    """Adds the things in part each press was done with, those with the most acts left first."""
     done_with = [
         (press, key, one)
         for press, less in taken.items()
@@ -619,7 +542,6 @@ def _lists(parts: _Held, listing: Listing, thing: Thing, one: Part) -> None:
 
 
 def _take_apart(parts: _Held, less: Withheld, *, paged: bool) -> None:
-    """The things the vault took an act from, each as this admin is told of it, or not at all."""
     for (kind, thing), left in less.objects.items():
         if left is not None:
             parts.objects.append(FoldedThing(kind=kind, id=thing, name=left[1], acts=left[0]))
@@ -634,7 +556,6 @@ def _take_apart(parts: _Held, less: Withheld, *, paged: bool) -> None:
 
 
 def _take(parts: _Held, row: Row) -> None:
-    """One stored thing onto its line."""
     kind, thing = str(row["kind"]), str(row["id"])
     name = None if row["name"] is None else str(row["name"])
     if row["part"] == 0:
@@ -650,9 +571,6 @@ def _take(parts: _Held, row: Row) -> None:
 async def _held(
     database: Database, values: dict[str, object], spans: Sequence[list[object]]
 ) -> dict[str, _Held]:
-    """What each folded line on a page was done with and about, by its newest act's id. Each line
-    as `_MEMBERS` seeks it: its newest act, its press label, and the moment and id of its oldest, then the
-    moment of its newest."""
     if not spans:
         return {}
     bound = {**values, "lines": json.dumps(spans)}
@@ -690,8 +608,6 @@ async def _held(
 async def _written_under(
     database: Database, viewer: Viewer, receipts: Sequence[str]
 ) -> dict[str, Press]:
-    """What was written under each of these receipts, by receipt: its acts as a folded press is
-    read, from the stored totals where they are whole, with no narrowing but the vault's."""
     if not receipts:
         return {}
     values = _fold_values(viewer, None, None, False)
@@ -724,7 +640,6 @@ async def _written_under(
 
 
 async def acts_under(database: Database, viewer: Viewer, receipt_id: str) -> list[str]:
-    """The acts written under one receipt that this viewer is told of, oldest first."""
     rows = await database.fetch_all(_ACTS_UNDER, {**verdict_of(viewer), "receipt": receipt_id})
     return [str(row["id"]) for row in rows]
 
@@ -738,12 +653,8 @@ async def press_of(
     verb: str | None = None,
     decisions: bool = False,
 ) -> list[tuple[str, str]]:
-    """Every act of the press `event_id` belongs to, newest first, with the queue each was taken
-    on, as the feed filtered that way folds it: the line somebody pressed Undo all on. Empty where
-    this viewer's feed has no such act."""
     rows = await database.fetch_all(
         _FOLDED_MEMBERS, {**_fold_values(viewer, kind, verb, decisions), "event": event_id}
     )
     acts = [(str(row["id"]), str(row["queue"])) for row in rows]
-    # An act the feed does not hold is no line's, so its press is nobody's to undo from here.
     return acts if any(one == event_id for one, _queue in acts) else []

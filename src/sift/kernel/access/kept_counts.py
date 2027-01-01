@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The counts kept for each reader, as a statement reads from them.
-
-Every read takes its table from `kept_counts`, never by name: a count read past it could say how
-much is in Hidden. Only the modules keeping the counts name the tables."""
 
 from __future__ import annotations
 
@@ -14,20 +10,15 @@ from sift.kernel.access.visibility_owed_places import PLACES_OWED
 from sift.kernel.db_two_texts import read_before, two_texts
 from sift.kernel.sql_splice import splice
 
-#: How many files, how large they are and how long they run, each beside its share in Hidden.
 FILES: Final = ("permitted", "concealed")
 BYTES: Final = ("permitted_bytes", "concealed_bytes")
 LENGTHS: Final = ("permitted_ms", "concealed_ms")
 
 
-#: The table with a row for each reader still owed a loss.
 _OWING: Final = "visibility_owing"
 
 
 class CountsOf(Enum):
-    """What is counted for a reader: all their files, the files of one thing, the things of one
-    kind, the files two things share, and the things of one kind sharing a file with a thing."""
-
     LIBRARY = auto()
     THING = auto()
     WALL = auto()
@@ -37,7 +28,6 @@ class CountsOf(Enum):
 
 class _Table(NamedTuple):
     name: str
-    #: What names a row beside its `user_id`: always readable.
     key: frozenset[str]
     measures: frozenset[str]
 
@@ -63,8 +53,6 @@ _TABLES: Final = {
 }
 
 
-#: How far each table is from its rows for a reader still owed a loss (`visibility_due`), by what
-#: names its row.
 _OF_WALL: Final = (
     "(SELECT l.user_id AS user_id,"
     " SUM((c.permitted + l.permitted > 0) - (c.permitted > 0)) AS permitted,"
@@ -75,7 +63,6 @@ _OF_WALL: Final = (
     " ON c.user_id = l.user_id AND c.kind = '<<KIND>>' AND c.object_id = l.object_id"
     " GROUP BY l.user_id)"
 )
-# How many partners each side of a pair gains or loses: the pairs that reach nothing, or leave it.
 _OF_PARTNERS: Final = " UNION ALL ".join(
     f"SELECT l.user_id AS user_id, l.kind_{one} AS kind, l.id_{one} AS object_id,"  # noqa: S608
     f" l.kind_{other} AS partner_kind, (c.permitted + l.permitted > 0) - (c.permitted > 0)"
@@ -87,7 +74,6 @@ _OF_PARTNERS: Final = " UNION ALL ".join(
     " AND c.kind_a = l.kind_a AND c.id_a = l.id_a AND c.kind_b = l.kind_b AND c.id_b = l.id_b"
     for one, other in ("ab", "ba")
 )
-# How many partners a card loses: its pairs that reach nothing, or leave it.
 _OF_CARDS: Final = (
     "SELECT l.id AS id, l.kind AS kind, (c.permitted + l.permitted > 0) - (c.permitted > 0)"
     " AS permitted, (c.permitted + l.permitted > c.concealed + l.concealed)"
@@ -95,17 +81,13 @@ _OF_CARDS: Final = (
     " ON c.user_id = :viewer AND c.kind_<<CARD>> = :kind AND c.id_<<CARD>> = l.id"
     " AND c.kind_<<OTHER>> = l.kind AND c.id_<<OTHER>> = l.partner"
 )
-#: The numbers no loss is subtracted from: a folder's newest file is walked for again.
 _NOT_SUMMED: Final = frozenset({"newest", "newest_shown"})
 
 
-#: A read of the counts, whatever it reads, as a statement holds it.
 KEPT_READ: Final = r"@<(?:(?!@<).)*?@>"
 
 
 def _due(of: CountsOf, reader: str | None, key: dict[str, str]) -> tuple[str, frozenset[str]]:
-    """What is owed of these counts, and the key it is still joined on: a kind the statement names
-    is read by itself."""
     named = _named(key.get("kind"))
     if of is CountsOf.WALL:
         if named is None:
@@ -133,14 +115,11 @@ def _due(of: CountsOf, reader: str | None, key: dict[str, str]) -> tuple[str, fr
 
 
 def _due_of_kind(kind: str, reader: str | None) -> str:
-    """What is owed of each thing of a kind, a row each. For a reader the statement binds by name it
-    is read before the statement, once however many counts of the kind that has."""
     numbers: tuple[str, ...] = (*FILES, *BYTES, *LENGTHS)
     summed = ", ".join(f"SUM({one}) AS {one}" for one in numbers)
     due = f"SELECT user_id, object_id, {summed} FROM visibility_due_{kind}"  # noqa: S608
     grouped = f"{due}{_asked({'user_id': reader})} GROUP BY user_id, object_id"
     if kind == "place" and reader == ":viewer":
-        # No sizes are kept of a folder's name.
         numbers, grouped = FILES, PLACES_OWED
     if not _is_named(reader):
         return grouped
@@ -151,8 +130,6 @@ def _due_of_kind(kind: str, reader: str | None) -> str:
     each = "".join(
         f", json_extract(value, '$[{at}]') AS {one}" for at, one in enumerate(numbers, 1)
     )
-    # The LIMIT and the CAST are for the engine: a list of its own, and one it can index by the thing.
-    # Without either it walks the whole list again for every row beside it.
     return (
         f"SELECT {reader} AS user_id, CAST(json_extract(value, '$[0]') AS TEXT) AS object_id{each}"  # noqa: S608
         f" FROM json_each({read}) LIMIT -1"
@@ -164,18 +141,15 @@ def _is_named(reader: str | None) -> bool:
 
 
 def _asked(held: dict[str, str | None]) -> str:
-    """The conditions a subquery can hold itself to, where the engine takes none in for it."""
     asked = " AND ".join(f"{name} = {sql}" for name, sql in held.items() if _bound(sql))
     return f" WHERE {asked}" if asked else ""
 
 
 def _named(kind: str | None) -> str | None:
-    """The kind a statement names outright, or the mark standing for one."""
     return kind[1:-1] if kind is not None and kind[:1] == kind[-1:] == "'" else None
 
 
 def _bound(sql: str | None) -> bool:
-    """Whether the statement binds this, so that a subquery reads it once for every row."""
     return sql is not None and sql[:1] in {":", "?"}
 
 
@@ -186,19 +160,6 @@ def kept_counts(
     card: str | None = None,
     **key: str,
 ) -> str:
-    """What a statement writes after FROM or JOIN to read these counts; its alias follows.
-
-    `measures` are the numbers it reads. `reader` and `key` are the SQL its own conditions hold
-    `user_id` and the row's key to, as a subquery standing there could read it. A `?` or a column of
-    a table joined beside this one is not: it is left out, and `reader` is then None.
-
-    While nobody is owed a loss this is the table's name, and while anyone is, a subquery that takes
-    it off, a row left with no file no row (`db_two_texts`). A thing whose `kind` is left out is any
-    of those with a page but a folder.
-
-    `card` is the side of a pair (`a` or `b`) that is one of the cards a page draws, or `""` for how
-    many partners a card has, in a statement that opens with `owed_to_cards`: what is owed is then
-    read from there."""
     if card is not None:
         return two_texts(_OWING, _TABLES[of].name, _less_owed_to_cards(of, card), reader)
     owed = _less_owed(of, *measures, reader=reader, **key)
@@ -206,7 +167,6 @@ def kept_counts(
 
 
 def _less_owed(of: CountsOf, *measures: str, reader: str | None, **key: str) -> str:
-    """The counts with what the pages still owe taken off, as a subquery."""
     table = _TABLES[of]
     unknown = {*measures} - table.measures | {*key} - table.key
     if unknown:
@@ -219,7 +179,6 @@ def _less_owed(of: CountsOf, *measures: str, reader: str | None, **key: str) -> 
     if of is CountsOf.THING and kind is not None and not _bound(key.get("object_id")):
         due = f"({_due_of_kind(kind, reader)})"
         if _is_named(reader):
-            # Held once, or the engine finds each row by its one reader.
             same = [f"c.user_id = {reader}"]
     else:
         held = {"user_id": reader} | {name: key[name] for name in sorted(joined & key.keys())}
@@ -240,14 +199,10 @@ def _less_owed(of: CountsOf, *measures: str, reader: str | None, **key: str) -> 
     return owed + ")" if of in {CountsOf.LIBRARY, CountsOf.WALL} else owed + there + ")"
 
 
-#: What the cards of a page (`:ids`, of `:kind`) are owed, by card, partner and its kind. Read
-#: before the statement: it names this for every cell.
 _OWED_CARDS: Final = "owed_cards"
 
 
 def owed_to_cards(pairs: str) -> str:
-    """What a statement counting the pairs of a page's cards writes first in its WITH;
-    `pairs` reads what they are owed (`visibility_owed_cards`)."""
     each = ", ".join(
         [f"CAST(json_extract(value, '$[{at}]') AS TEXT)" for at in range(3)]
         + [f"json_extract(value, '$[{at}]')" for at in (3, 4)]
@@ -263,7 +218,6 @@ def owed_to_cards(pairs: str) -> str:
 
 
 def _less_owed_to_cards(of: CountsOf, card: str | None) -> str:
-    """The pairs of a page's cards, or how many partners each has, with what is owed taken off."""
     if of is CountsOf.PAIR:
         other = "b" if card == "a" else "a"
         return (
@@ -289,13 +243,10 @@ def _less_owed_to_cards(of: CountsOf, card: str | None) -> str:
 
 
 def kept_from_counts(table: str, made: str, *measures: str, reader: str, **key: str) -> str:
-    """What a statement writes to read `table`, which triggers keep from the counts of things: while
-    anyone is owed a loss, `made` from those counts as they are read (`{{KEPT}}`) in its place."""
     counts = _less_owed(CountsOf.THING, *measures, reader=reader, **key)
     return two_texts(_OWING, table, splice(made, KEPT=counts), reader)
 
 
-#: Where the files of a thing with a page are listed: a table, and its column naming the thing.
 FILED: Final = {
     "tag": ("asset_tags", "tag_id"),
     "person": ("asset_people", "person_id"),
@@ -313,7 +264,6 @@ FILED: Final = {
         "an.ancestor_id",
     ),
 }
-#: The first of a thing's files that is the reader's at all, or that is outside their Hidden.
 _ANY_FILE: Final = (
     "EXISTS (SELECT 1 FROM (SELECT asset_id FROM {{FILED}} WHERE {{COLUMN}} = c.object_id) m"
     " CROSS JOIN viewer_assets v ON v.user_id = c.user_id AND v.asset_id = m.asset_id{{SHOWN}})"
@@ -321,12 +271,6 @@ _ANY_FILE: Final = (
 
 
 def only_in_hidden(*, reader: str, kind: str | None = None, object_id: str | None = None) -> str:
-    """What a statement writes in place of `kept_counts` to ask only whether every file a thing has
-    is in Hidden (`permitted <= concealed`), never how many it has.
-
-    While anyone is owed a loss these are the things that hold, each with 1 for both numbers, read
-    from the files themselves and stopping at the first one shown: what is owed is not summed. A
-    kind named outright is read once, however many rows ask."""
     named = _named(kind)
     asked = [f"c.user_id = {reader}", "c.permitted > 0"]
     if named is not None:
@@ -348,15 +292,11 @@ def only_in_hidden(*, reader: str, kind: str | None = None, object_id: str | Non
     return two_texts(_OWING, _TABLES[CountsOf.THING].name, f"({owed})", reader)
 
 
-#: The kinds an act names that Hidden can hold whole; a folder is held by its own rule.
 SAID: Final = ("person", "tag", "collection", "site", "photo_set", "song")
-#: The same, as a statement lists them.
 SAID_LISTED: Final = ", ".join(f"'{kind}'" for kind in SAID)
 
 
 def said_in_hidden() -> str:
-    """`only_in_hidden` for what acts name (`SAID`), by `:viewer` while `:reveal` is 0: read once before the
-    statement, however many of its parts ask. While nobody is owed it holds the other kinds too."""
     held = " UNION ALL ".join(
         "SELECT c.kind, c.object_id FROM viewer_entity_counts c"  # noqa: S608
         f" WHERE :reveal = 0 AND c.user_id = :viewer AND c.permitted > 0 AND c.kind = '{one}'"
@@ -373,9 +313,6 @@ def said_in_hidden() -> str:
 
 
 def any_shown(kind: str, *, reader: str) -> str:
-    """What a statement writes in place of `kept_counts` to ask of single things of one kind, each
-    named by its `object_id`, only whether they have a file and one outside Hidden (`permitted > 0`,
-    `permitted > concealed`): while the reader is owed a loss, two walks to the first such file."""
     owed = (
         "(SELECT c.user_id, c.kind, c.object_id, 1 AS permitted,"  # noqa: S608
         f" NOT {_any_file(kind, shown=True)} AS concealed FROM viewer_entity_counts c"
@@ -385,10 +322,6 @@ def any_shown(kind: str, *, reader: str) -> str:
 
 
 def with_a_file(reader: str | None = None) -> str:
-    """What a statement writes in place of `kept_counts` to ask only which things with a page have a
-    file for its reader (`permitted > 0`), never how many. It holds itself to `reader` and to the
-    things it asks about: while anyone is owed a loss each is a walk to the first file still
-    theirs."""
     kinds = ", ".join(f"'{kind}'" for kind in FILED)
     owed = (
         "(SELECT c.user_id, c.kind, c.object_id, 1 AS permitted"  # noqa: S608
@@ -399,10 +332,6 @@ def with_a_file(reader: str | None = None) -> str:
 
 
 def with_any_file_now(things: str, *, reader: str, kind: str) -> str:
-    """What a statement writes in place of `kept_counts` to ask which `things`, a list it binds, all
-    of one `kind` it binds, have a file for its reader (`permitted > 0`). While anyone is owed a
-    loss, a reader who is has each thing walked to the first file still theirs, and any other their
-    count read: what is owed is not summed."""
     walked = " ".join(f"WHEN '{one}' THEN {_any_file(one)}" for one in (*FILED, _ONE_FILE))
     counted = (
         "EXISTS (SELECT 1 FROM viewer_entity_counts k WHERE k.user_id = c.user_id"  # noqa: S608
@@ -417,7 +346,6 @@ def with_any_file_now(things: str, *, reader: str, kind: str) -> str:
     return two_texts(_OWING, _TABLES[CountsOf.THING].name, owed, reader)
 
 
-#: The kind whose things are each a mark on one file, with no list of files to walk.
 _ONE_FILE: Final = "loop"
 
 

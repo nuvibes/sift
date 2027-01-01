@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A hide of many files holds them back a page a write, and its press answers after the last: every
-file held back whatever was written between two pages, every count exact after each, and a hide a
-stop left half way finished by the next start."""
 
 from __future__ import annotations
 
@@ -41,7 +38,6 @@ from sift.testing import counts_read
 from sift.testing.built_library import Built
 from sift.testing.library import hidden_row
 
-#: More than a press decides in its write.
 _FILES = visibility_deferred.DEFER_FROM + 600
 _PAGE = 1_000
 _KINDS = ("root", "folder", *vt._HIDING_TABLES)
@@ -52,14 +48,11 @@ _MOVE_COPY = "UPDATE asset_locations SET root_id = ?, folder_id = ? WHERE asset_
 
 @dataclass
 class Many:
-    """A library with a thing of every kind that can be hidden, each of the same many files."""
-
     database: Database
     path: Path
     admin: str
     guest: str
     files: list[str]
-    #: A file in none of the things, and the location it is in.
     beside: str
     elsewhere: tuple[str, str]
     ids: dict[str, str]
@@ -72,13 +65,11 @@ class Many:
         return {file for file, concealed in (await self.rows(user)).items() if concealed}
 
     async def write(self, kind: str, *, hidden: bool, user: str = "") -> None:
-        """The state row written by itself, as a write that pages nothing does."""
         await self.database.execute(
             *hidden_row(kind, self.ids[kind], user or self.admin, hidden=hidden)
         )
 
     async def press(self, kind: str, *, hidden: bool = True, user: str = "") -> None:
-        """The hide or show as each kind's own press makes it."""
         db, thing, who = self.database, self.ids[kind], user or self.admin
         settings = Settings(data_dir=self.path / "data", cache_dir=self.path / "cache")
         access = Repository(db, ContentStore(db, settings))
@@ -104,7 +95,6 @@ class Many:
             pass
 
     async def whole(self) -> None:
-        """Nothing under way, every answer, count and cover what the facts give."""
         assert await self.database.fetch_all(_UNDER_WAY) == []
         await self.settle()
         async with self.database.write() as connection:
@@ -114,8 +104,6 @@ class Many:
 
 @dataclass
 class Made:
-    """The library as it was made, and what is in it once it is."""
-
     path: Path
     fields: dict[str, Any] | None = None
 
@@ -147,7 +135,7 @@ async def _put_in_everything(database: Database) -> dict[str, Any]:
             ("collections", "collection"),
         ):
             await run(
-                # nosemgrep: sift-no-string-built-sql (names from this test's own list)
+                # nosemgrep: sift-no-string-built-sql
                 f"INSERT INTO {table} (id, name, name_sort, created_at)"  # noqa: S608
                 " VALUES (?, 'many.example', 'many.example', 0)",
                 (ids[kind],),
@@ -194,7 +182,6 @@ async def _put_in_everything(database: Database) -> dict[str, Any]:
             " created_at) VALUES (?, 'root', ?, ?, 'share', 0)",
             (new_id(), ids["root"], ids["guest"]),
         )
-        # The one file the library itself keeps in Hidden is no part of this.
         await run("DELETE FROM asset_user_state")
         await run("DELETE FROM person_user_state")
         await visibility.refresh_everything(connection)
@@ -213,7 +200,6 @@ async def _put_in_everything(database: Database) -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def made(tmp_path_factory: pytest.TempPathFactory) -> Made:
-    """Where the first test keeps the library it made, for the rest to copy."""
     return Made(tmp_path_factory.mktemp("many") / "made.sqlite3")
 
 
@@ -222,7 +208,6 @@ async def many(
     built_library: Built, made: Made, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Many]:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    # A page of one size on any machine, once the first has been written.
     monkeypatch.setattr(
         visibility_hiding,
         "PagePacer",
@@ -248,8 +233,6 @@ async def many(
 async def _between_writes(
     many: Many, look: Callable[[int], Awaitable[None]]
 ) -> AsyncIterator[list[int]]:
-    """After each write of what runs inside, before its next: `look`, given how many there were.
-    What `look` itself writes is not counted."""
     written, count, looking = Database.write, [0], False
 
     @asynccontextmanager
@@ -271,7 +254,6 @@ async def _between_writes(
         yield count
 
 
-# The press's own write, one a page of files, and the last with the covers.
 _WRITES = 1 + -(-_FILES // _PAGE) + 1
 
 
@@ -289,7 +271,6 @@ async def test_each_press_answers_with_every_file_held_back_a_page_a_write(
         assert seen <= now, "a file held back is shown again"
         assert len(now - seen) <= _PAGE, "one write held back more than its page"
         seen = now
-        # Of one kind after every page, of the rest after one: the counts are read whole each time.
         if kind == "root" or writes == 3:
             assert await counts_read.apart(many.database, many.admin) == {}
 
@@ -303,7 +284,6 @@ async def test_each_press_answers_with_every_file_held_back_a_page_a_write(
     await many.press(kind, hidden=False)
     await many.settle()
     assert await many.held_back() == before
-    # The same hide in one write leaves the same rows.
     await many.write(kind, hidden=True)
     assert await many.rows() == paged
 
@@ -336,9 +316,9 @@ async def _taken_from(many: Many, kind: str, file: str) -> None:
         "tag": ("asset_tags", "tag_id"),
     }[kind]
     thing = many.ids["username" if kind == "site" else kind]
-    # nosemgrep: sift-no-string-built-sql (names from the table above)
+    # nosemgrep: sift-no-string-built-sql
     await many.database.execute(
-        # nosemgrep: sift-no-string-built-sql (names from this test's own constants)
+        # nosemgrep: sift-no-string-built-sql
         f"DELETE FROM {table} WHERE asset_id = ? AND {column} = ?",  # noqa: S608
         (file, thing),
     )
@@ -363,8 +343,6 @@ async def _put_in(many: Many, kind: str, file: str) -> None:
 
 @pytest.mark.parametrize("kind", _KINDS)
 async def test_files_taken_put_in_and_deleted_between_two_pages(many: Many, kind: str) -> None:
-    """The first and the last file taken from the thing, one before its page and one after; one of
-    each deleted; and a file put in it that no page read."""
     first, last = many.files[0], many.files[-1]
     gone = {many.files[1], many.files[-2]}
 
@@ -431,7 +409,6 @@ async def test_a_hide_pressed_again_after_a_show_starts_from_its_first_file(many
     async def look(writes: int) -> None:
         if writes == 3:
             await many.write("root", hidden=False)
-            # The hide keeps the pages out while it runs, so the show's are run past its lock.
             while await visibility_refill._next_page(
                 many.database, visibility_refill.Paced.largest()
             ):
@@ -492,7 +469,6 @@ async def test_a_press_given_up_half_way_still_ends_hidden(many: Many) -> None:
         pressing.append(asyncio.create_task(many.press("root")))
         with pytest.raises(asyncio.CancelledError):
             await pressing[0]
-        # Nobody asks for them again: only the run the press left goes on.
         await asyncio.gather(*visibility_hiding._RUNNING[many.database].values())
     assert await many.held_back() == set(many.files)
     await many.whole()
@@ -527,7 +503,6 @@ async def test_a_hide_of_few_files_and_one_pressed_again_leave_nothing_under_way
 
 
 async def test_a_merge_of_somebody_whose_hide_is_under_way_leaves_none(many: Many) -> None:
-    """The User's own state follows the merge, and the triggers on it decide every file."""
     kept = new_id()
     await many.database.execute(
         "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, 'kept', 'kept', 0)",
@@ -553,7 +528,6 @@ async def test_a_merge_of_somebody_whose_hide_is_under_way_leaves_none(many: Man
 async def test_a_folder_made_a_library_folder_is_hidden_again_from_whoever_hid_its_own(
     many: Many,
 ) -> None:
-    """Its files are held back already, so its write holds back none and leaves nothing to page."""
     await many.press("root")
     await many.settle()
     change = SimpleNamespace(folder_id=many.ids["folder"], from_root_id=many.ids["root"])
@@ -574,10 +548,10 @@ async def test_a_folder_made_a_library_folder_is_hidden_again_from_whoever_hid_i
 async def test_a_page_asks_of_each_file_what_the_whole_hide_reads(many: Many) -> None:
     for kind in _KINDS:
         bound = {"user": many.admin, "object": many.ids[kind]}
-        # nosemgrep: sift-no-string-built-sql (module constants)
+        # nosemgrep: sift-no-string-built-sql
         whole = await many.database.fetch_all(visibility_hiding.REACH[kind], bound)
         one_by_one = await many.database.fetch_all(
-            # nosemgrep: sift-no-string-built-sql (module constants)
+            # nosemgrep: sift-no-string-built-sql
             f"SELECT v.id AS asset_id FROM (SELECT id, id AS asset_id FROM assets) v"  # noqa: S608
             f" WHERE EXISTS ({visibility_hiding.REACHES[kind]})",
             {"object": many.ids[kind]},

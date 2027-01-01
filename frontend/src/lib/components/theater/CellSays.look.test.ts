@@ -1,5 +1,3 @@
-/* What a cell draws over a file it can't reach: a tile's mark and words, never a playback fault. */
-
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 

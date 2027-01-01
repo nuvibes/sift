@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Preference storage, and the update check built directly on it."""
 
 from __future__ import annotations
 
@@ -16,13 +15,10 @@ from sift.slices import faces, semantic, settings_hub, update_notify, watermarks
 from sift.slices.download.sources.net import feed_session
 from sift.wiring.built import Storage
 
-#: What the desktop app holds off for one start after Sift kept stopping; nothing stored changes.
 HELD_OFF = frozenset({faces.ENABLED_KEY, semantic.ENABLED_KEY, watermarks.ENABLED_KEY})
 
 
 class HoldingOff(settings_hub.SettingsService):
-    """The settings, with the optional features read as off."""
-
     async def get_app(self, key: str) -> Any:
         return False if key in HELD_OFF else await super().get_app(key)
 
@@ -30,12 +26,6 @@ class HoldingOff(settings_hub.SettingsService):
 def build_preferences(
     app: FastAPI, store: Storage, release_feed: str | None
 ) -> settings_hub.SettingsService:
-    """Preference storage, and the one thing built directly on it.
-
-    Built early: almost everything after takes a reader for it. The update check is here because
-    what it remembers, the version somebody dismissed, is a preference; it reads a public feed and
-    applies nothing. Its connector is handed in: a slice does not import a slice.
-    """
     holding = get_settings().hold_optional_features
     hub = (HoldingOff if holding else settings_hub.SettingsService)(store.database)
     if holding:

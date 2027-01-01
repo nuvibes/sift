@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An ordinary test's application starts on a library this process made with this code's own steps,
-and a test marked `starts_empty` gets a real first start: every step run, at this machine's costs."""
 
 from __future__ import annotations
 
@@ -43,9 +41,7 @@ _VERSIONS = "SELECT component, version FROM schema_version ORDER BY component"
 @dataclass
 class _Start:
     app: FastAPI
-    #: The library's file as the application was about to open it; None where there was none.
     found: list[bytes | None] = field(default_factory=list)
-    #: Whether the start listed this machine's own graphics cards, as only Windows is asked to.
     listed_cards: bool = False
 
 
@@ -64,7 +60,6 @@ def _started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[_Start
         return opened(data_dir, **rest)
 
     async def heard(argv: list[str], **rest: Any) -> Any:
-        # Asked for the cards only where Windows lists no adapter to this process.
         start.listed_cards |= argv[0] == "powershell.exe"
         return await run_tool(argv, **rest)
 
@@ -152,7 +147,6 @@ def test_only_a_first_ordinary_start_collects_everything_and_a_real_one_always_d
         start(ordinary=False),
         start(ordinary=True),
     ]
-    # The real start's end lets go of what the first set aside, so the next one sets it aside again.
     assert asked == [1, 0, 1, 1]
 
 
@@ -172,18 +166,14 @@ def test_a_marked_start_makes_the_whole_library_from_an_empty_folder(
             assert _read(made, statement) == _read(prepared, statement)
 
 
-#: What is by nature a start's own, by table and column. Every other value must be the same.
 PER_START: dict[str, set[str]] = {
-    # A task's random id, and the times it was queued at and is due.
     "jobs": {"id", "root_id", "created_at", "updated_at", "run_after"},
     "job_family_tallies": {"root_id"},
-    # When the start looked for numbers an earlier benchmark had stored.
     "benchmark_numbers_settled": {"settled_at"},
 }
 
 
 def _rows(path: Path) -> dict[str, list[str]]:
-    """Every table's rows, each as text and in order, without the columns in `PER_START`."""
     connection = sqlite3.connect(path)
     try:
         tables = [
@@ -194,7 +184,7 @@ def _rows(path: Path) -> dict[str, list[str]]:
         ]
         found = {}
         for table in tables:
-            # nosemgrep: sift-no-string-built-sql (a table's name, read from the schema)
+            # nosemgrep: sift-no-string-built-sql
             read = connection.execute(f'SELECT * FROM "{table}"')  # noqa: S608
             kept = [
                 at
@@ -207,7 +197,6 @@ def _rows(path: Path) -> dict[str, list[str]]:
         connection.close()
 
 
-#: One start and a clean stop in a process of its own: a process's second start is refused.
 _ONE_START = """
 import sys
 from fastapi.testclient import TestClient
@@ -223,7 +212,6 @@ with TestClient(create_app()):
 
 
 def _started_alone(folder: Path, how: str) -> Path:
-    """The library one start leaves, made in a fresh interpreter."""
     env = {**os.environ, "SIFT_DATA_DIR": str(folder / "data"), "SIFT_CACHE_DIR": str(folder / "c")}
     ran = subprocess.run(
         [sys.executable, "-c", _ONE_START, how],
@@ -244,7 +232,6 @@ def test_a_start_on_the_prepared_library_leaves_the_rows_a_first_start_leaves(
     assert first.keys() == ordinary.keys()
     differing = sorted(table for table in first if first[table] != ordinary[table])
     assert not differing, differing
-    # What only a start that ran to its end leaves: the tasks it queued and the work it priced.
     assert first["jobs"] and first["work_prices"], "the first start did not run to its end"
 
 

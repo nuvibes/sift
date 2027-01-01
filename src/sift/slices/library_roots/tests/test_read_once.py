@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""On a share, a file's bytes cross the network once, and every read of the share takes its lane.
-
-The share is stood in for: the library folder is said to be remote, real lanes are installed, and
-every file opened under it is noted with whether the reader held a place in the lane. What is
-asserted is what a share's owner pays for: how many times each file was opened, how many bytes
-were read, and that the passes after the take-in find their bytes without the share at all.
-"""
 
 from __future__ import annotations
 
@@ -36,7 +29,6 @@ Context = Callable[..., Awaitable[JobContext]]
 SHARE = Storage(key="\\\\nas\\library\\", remote=True)
 DISK = Storage(key="C:\\", remote=False)
 
-#: Every file opened under the watched folder, and whether its reader held a lane place then.
 _OPENED: list[tuple[Path, bool]] = []
 _WATCHED: list[Path] = []
 _HOOKED: list[bool] = []
@@ -58,7 +50,6 @@ def _audit(event: str, args: tuple[Any, ...]) -> None:
 
 @pytest.fixture
 def share(root_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[lanes.StorageLanes]:
-    """The library folder as a two-place share, every open under it noted."""
 
     def storage_for(path: Path) -> Storage:
         return SHARE if root_path in (path, *path.parents) else DISK
@@ -121,7 +112,6 @@ async def test_on_a_share_each_file_is_read_once_in_the_lane_and_the_passes_neve
     opened = [path for path, _ in _OPENED]
     for one in files.values():
         assert opened.count(one) == 1, f"{one.name} was opened {opened.count(one)} times"
-    # Its index once, and once more for every picture together.
     assert opened.count(archive) == 2
     lane = share.lane_for(root_path / "in" / "x")
     assert lane.bytes_read >= sum(one.stat().st_size for one in files.values())
@@ -152,7 +142,6 @@ async def test_a_scan_that_builds_nothing_copies_no_video(
     reindexer: RecordingReindexer,
     content_store: ContentStore,
 ) -> None:
-    """Its passes read a video's identity and a probe's few hundred kilobytes, not the whole."""
     _put(root_path)
 
     await _scan(context_for, root, settings, service, reindexer, scan_only=True)
@@ -220,8 +209,6 @@ async def test_a_scan_somebody_asked_for_reads_ahead_of_a_whole_walk(
     reindexer: RecordingReindexer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A scan of a moved folder or a named file must not wait out every read a walk of the same
-    share has queued: it reads at the kind above the walk's."""
     _put(root_path)
     ranks: list[int] = []
     real = copy_settled

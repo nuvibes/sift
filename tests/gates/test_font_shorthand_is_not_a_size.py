@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A font shorthand handed to `font-size` is dropped, and nothing says so.
-
-The type tokens are `font` shorthands, and CSS drops a whole declaration that gives one to a single
-property, silently; the element keeps its inherited size, which looks deliberate. So a token whose
-value is a shorthand may only be used as `font`.
-"""
 
 from __future__ import annotations
 
@@ -21,11 +15,8 @@ REPO = Path(__file__).resolve().parents[2]
 SHEET = REPO / "frontend" / "src" / "app.css"
 SOURCE = REPO / "frontend" / "src"
 
-#: `--name: <value>;` at the top of the sheet, where the type scale is declared.
 _TOKEN = re.compile(r"--(?P<name>[a-z0-9-]+):\s*(?P<value>[^;]+);")
 
-#: A shorthand carries a size and a line height separated by a slash, and then a family. A plain
-#: length ("0.875rem") has neither, which is what tells the two apart without a CSS parser.
 _SHORTHAND = re.compile(r"/\s*[\d.]+\s")
 
 
@@ -42,7 +33,6 @@ def _styled_files() -> list[Path]:
 
 
 def test_the_sheet_really_declares_shorthand_tokens() -> None:
-    """Meta-check. A sheet this gate cannot read would pass it while proving nothing."""
     tokens = _shorthand_tokens()
 
     assert len(tokens) >= 5, f"the type scale should be shorthands; found {sorted(tokens)}"

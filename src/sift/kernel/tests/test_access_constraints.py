@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A History line's group as an address spells it, and the condition it filters a wall to.
-
-An address is typed by whoever pastes it, so every spelling that cannot be a filing has to read as
-nothing rather than as something wider: a filing that could not be read must never filter a wall
-to the whole Site.
-"""
 
 from __future__ import annotations
 
@@ -16,7 +10,6 @@ from sift.kernel.access.filing_address import BOX_SOURCE, Filing
 pytestmark = pytest.mark.unit
 
 THING = "01HX0000000000000000000601"
-#: A day in late 2023, as the day number a filing is stored by.
 DAY = 19675
 
 

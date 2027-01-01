@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * Says that Sift is benchmarking this device and what it set, in every admin window, read
- * when a benchmark's task moves; the first read only remembers. The sentence is the server's (`said`), as
- * Activity's.
- */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -21,7 +16,6 @@ export type FirstBenchmarkRead = Pick<
 >;
 
 export interface BenchmarkToast {
-	/** `<job id>:start` or `<job id>:end`, so each is said once. */
 	key: string;
 	message: string;
 	tone: 'info' | 'success' | 'error';
@@ -32,7 +26,6 @@ export interface BenchmarkToast {
 const GOING = new Set(['waiting', 'running']);
 const GAVE_WAY = 'gave_way';
 
-/** THE RULE: running once, ended once; a device already benchmarked says nothing. */
 export function benchmarkToasts(
 	read: FirstBenchmarkRead,
 	said: ReadonlySet<string>
@@ -65,9 +58,7 @@ function keysOf(read: FirstBenchmarkRead): string[] {
 	return GOING.has(read.state) ? [start] : [start, `${read.job_id}:end`];
 }
 
-/** One per tab; `read` and `say` are handed in for a test. */
 export class BenchmarkToasts {
-	/** The server's sentence for a folder held back while the run waits, kept on every read. */
 	held = $state<string | null>(null);
 
 	#said = new Set<string>();
@@ -108,7 +99,6 @@ export class BenchmarkToasts {
 		try {
 			this.#take(await this.#read());
 		} catch {
-			// The next ring asks again.
 		} finally {
 			this.#reading = false;
 		}

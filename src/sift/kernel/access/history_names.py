@@ -1,12 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a thing an event named is called now.
-
-A line says a thing by the name it has today (`kernel.ledger.NAME_NOW`): the name stored with the
-event answers for one that has gone, in the line of a rename, which is where an older name is
-found, and in a line that came over by a merge, which was of the one that went (`merged_lines`).
-One gone with no name stored keeps its kind, and a tunnel-valued setting's ids are said by
-the tunnels' names now. One read per kind.
-"""
 
 from __future__ import annotations
 
@@ -22,19 +14,15 @@ from sift.kernel.settings_registry import get_registered
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_events import LedgerEvent
 
-#: How many ids one read binds, under SQLite's variable limit and far over an ordinary page.
 _NAMES_PER_READ: Final = 10_000
 
 
-#: The act whose line says the names of its own time.
 _NAMES_ITS_TIME: Final = "renamed"
 
 
 def said_now(
     kind: str, stored: str | None, thing_id: str, now: Mapping[tuple[str, str], str]
 ) -> str | None:
-    """The name a line says: today's, else the one stored. A folder still called what the end of
-    its stored path says keeps the path."""
     today = now.get((kind, thing_id))
     if today is None or stored is None:
         return today or stored
@@ -46,7 +34,6 @@ def said_now(
 async def names_now(
     database: Database, wanted: Mapping[str, Sequence[str]]
 ) -> dict[tuple[str, str], str]:
-    """What these things are called now, by kind and id. A thing not found is left out."""
     named: dict[tuple[str, str], str] = {}
     for kind, ids in wanted.items():
         statement = NAME_NOW.get(kind)
@@ -67,7 +54,6 @@ def tunnel_ids(payload: Mapping[str, object]) -> list[object]:
 
 
 def tunnels_said_in(payload: Mapping[str, object], said: Mapping[str, str]) -> dict[str, object]:
-    """The payload with each side said: a tunnel's name, or its menu's word for none."""
     declared = get_registered(str(payload.get("key")))
     none = declared.choice_labels[0] if declared and declared.choice_labels else None
     before, after = (
@@ -115,7 +101,6 @@ _CAME_OVER: Final = "SELECT decision_id, kind FROM merged_lines WHERE decision_i
 
 
 async def came_over(database: Database, event_ids: Sequence[str]) -> set[tuple[str, str]]:
-    """The events a merge brought to the one kept, each with the kind of the thing it was of."""
     if not event_ids:
         return set()
     statement, values = in_clause(_CAME_OVER, sorted(set(event_ids)))
@@ -124,7 +109,6 @@ async def came_over(database: Database, event_ids: Sequence[str]) -> set[tuple[s
 
 
 async def objects_named(database: Database, events: Sequence[LedgerEvent]) -> list[LedgerEvent]:
-    """The events, each object named as it is now where it is still there."""
     events = await _tunnels_said(database, list(events))
     over = await came_over(database, [one.id for one in events if one.object is not None])
     asked: dict[str, list[str]] = {}
@@ -152,6 +136,4 @@ def _keeps_its_objects_name(one: LedgerEvent, over: Collection[tuple[str, str]])
 
 
 def says_its_time(verb: str | None, stored: str | None, *, over: bool = False) -> bool:
-    """Whether a line keeps the name stored with it, where one was: a rename's, and one a merge
-    brought over (`came_over`)."""
     return (over or verb == _NAMES_ITS_TIME) and stored is not None

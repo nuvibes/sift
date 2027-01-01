@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Hidden over a selection Sift keeps: a task, the PIN asked at the press, and each file out of
-sight once the task has reached it."""
 
 from __future__ import annotations
 
@@ -36,7 +34,6 @@ def a_file_a_page(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _read(client: TestClient, sql: str) -> list[dict[str, object]]:
-    """Rows read back on a connection of this helper's own."""
 
     async def run() -> list[dict[str, object]]:
         database = Database(db_path(client), readers=1)
@@ -89,7 +86,6 @@ def test_everything_is_hidden_by_one_task_whose_words_say_no_way(
     assert done["note"] == f"Updated Hidden for {len(everything)} files."
     assert lock(client) in (200, 204)
     assert grid_ids(client) == []
-    # A page a file here, and History still holds the press as one: every act, one press.
     [held] = _read(
         client,
         "SELECT COUNT(*) AS acts, COUNT(DISTINCT press_id) AS presses"
@@ -101,7 +97,6 @@ def test_everything_is_hidden_by_one_task_whose_words_say_no_way(
 def test_a_hide_is_one_press_however_long_its_pages_take(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The record's clock an hour on at every act, as a task paused between its pages finds it."""
     sign_in_with_pin(client, "admin")
     assert unlock(client) == 200
     files = len(grid_ids(client))
@@ -174,7 +169,6 @@ def test_a_task_counts_only_the_files_it_changed(
     done = _done(client, selected["id"], answer.json()["job_id"])
 
     moved = len(everything) - 1
-    # Not how many needed no change: that would count what somebody's Hidden held.
     assert done["note"] == f"Updated Hidden for {moved} files."
     assert lines() - before == moved
 

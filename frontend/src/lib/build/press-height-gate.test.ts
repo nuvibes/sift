@@ -1,9 +1,3 @@
-/** What the one-press-height gate refuses, driven with lines written for the purpose.
- *
- * `scripts/check_press_height.js` holds every press to `--control-height`, and the small height to
- * the holders that are themselves small.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { KEPT, pressHeightFaultsIn } from '../../../scripts/lib/press-height.js';

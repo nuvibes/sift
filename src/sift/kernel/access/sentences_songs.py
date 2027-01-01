@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The lines for a song moved, kept or merged."""
 
 from __future__ import annotations
 
@@ -25,24 +24,14 @@ from sift.kernel.access.sentences_pieces import (
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import BOXES_RECORDED, DEPARTURES_KEPT
 
-#: The words after the song for a name AcoustID gave, and for one carried from a file with the same
-#: music (`_song_line`); a payload with no source is read as a Site's page.
 SONG_FROM_ACOUSTID = " from AcoustID"
 
 SONG_FROM_SAME_MUSIC = ", from the same music as "
 
-#: Where a song came with a file another library sent: the swap that brought the file in.
 SONG_FROM_SWAP = " from a Swap"
 
 
 def departures_kept(by: str, payload: Mapping[str, object]) -> Line | None:
-    """The one line Insights' version 6 step writes for a library (`insights.schema`): "Sift kept
-    the dates of the 13 files deleted before the update, for Insights". None for any other
-    `added`, which says itself.
-
-    The files are what the step kept, so they are the number said; the rest is why, because kept
-    deletions nobody asked for read as something going wrong.
-    """
     kept = payload.get(DEPARTURES_KEPT)
     if not isinstance(kept, int) or isinstance(kept, bool) or kept < 1:
         return None
@@ -53,9 +42,6 @@ def departures_kept(by: str, payload: Mapping[str, object]) -> Line | None:
 
 
 def boxes_recorded(by: str, payload: Mapping[str, object]) -> Line | None:
-    """The one line the stash-box feature's version 21 step writes for a library
-    (`stash_boxes.filed_by`): "Sift recorded which stash-box added the people, tags and Sites on
-    12 files". None for any other `added`."""
     boxed = payload.get(BOXES_RECORDED)
     if not isinstance(boxed, int) or isinstance(boxed, bool) or boxed < 1:
         return None
@@ -63,9 +49,6 @@ def boxes_recorded(by: str, payload: Mapping[str, object]) -> Line | None:
 
 
 def songs_moved(by: str, payload: Mapping[str, object], count: int | None) -> Line | None:
-    """The one line catalog step 81 writes for a library (`songs.move_named_songs`), both numbers
-    said, and the one the music feature's step 5 writes (`songs.credit_kept_answers`). None for any
-    other `added`."""
     credited = payload.get("credited")
     if isinstance(credited, int) and not isinstance(credited, bool) and credited >= 1:
         return said(
@@ -83,7 +66,6 @@ def songs_moved(by: str, payload: Mapping[str, object], count: int | None) -> Li
 
 
 def _named(song: str | None) -> str:
-    """The act and its song; a payload that lost the song says "a song" once."""
     return f" named the Song {song}" if song else " named a Song"
 
 
@@ -95,12 +77,6 @@ def _song_line(
     source: object = None,
     device: object = None,
 ) -> Line:
-    """A song Sift named on `file`, said the same on every page and in the feed.
-
-    `source` is the payload's: None or `site` for a Site's page (`origin` is that Site), `acoustid`
-    for AcoustID's answer, `shared` for a name that came from another file with the same music
-    (`origin` is that file), `swap` for the song a file came with from another library.
-    """
     act = said(by, _named(song), " on ", file if file else A_FILE)
     if source == "swap":
         named = non_empty_str(device)
@@ -124,12 +100,6 @@ def merged_line(
     kind: str | None,
     files_brought: object = None,
 ) -> Said:
-    """A merge, read on the survivor's page (`into` None), the page of the one going, or the feed.
-
-    On the survivor's page the line names who was merged in and folds what came over under "Show
-    each"; a merge that brought nothing says so in words, and an older merge that recorded nothing
-    says only that it happened.
-    """
     who = listed([(one,) for one in others]) or said(A_THING.get(kind or "", NOT_NAMED))
     if here is not None and into is None:
         line = said(by, " merged ", who, " into ", here)
@@ -153,13 +123,10 @@ def merged_line(
 
 
 def _bringing(count: object) -> str | None:
-    """ ", bringing 12 files": what a merge recorded it brought, off the survivor's page, whose
-    fold says it already."""
     if not isinstance(count, int) or isinstance(count, bool) or count < 1:
         return None
     return f", bringing {files(count)}"
 
 
 def as_then(line: Line, name: str, page: Piece) -> Line:
-    """A line about an act taken under ANOTHER name (somebody merged into this page), said so."""
     return said(line, ", when ", page, f" was called {name}")

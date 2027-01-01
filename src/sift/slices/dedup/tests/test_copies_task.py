@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The extra copies task: off is nothing at all, and a run after a scan judges only new copies."""
 
 from __future__ import annotations
 
@@ -41,8 +40,6 @@ pytestmark = pytest.mark.unit
 
 @dataclass
 class Spy:
-    """Removing extra copies, answering `armed` as told and noting every other call."""
-
     held: Armed | None
     calls: list[str] = field(default_factory=list)
     runs: list[int | None] = field(default_factory=list)
@@ -252,8 +249,6 @@ def test_a_run_says_what_it_did_and_whether_it_reached_the_end(
 
 @dataclass
 class Paged(Spy):
-    """One copy removed and one page judged, then on only if the task says so."""
-
     async def run(
         self, *, since: int | None, tally: Tally, progress: Progress | None = None, **_: Any
     ) -> bool:
@@ -305,7 +300,6 @@ async def test_a_pass_whose_kept_tally_cannot_be_read_starts_afresh(
 async def test_a_cancelled_run_after_a_scan_reports_what_it_did_and_keeps_the_mark(
     job_queue: JobQueue, admin: Viewer, temp_db: Database, clean_handlers: None, tmp_path: Path
 ) -> None:
-    """The copies it had not reached are still new to the next run."""
     spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
     context, claimed = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=False)
     context.told_to_stop(STOP_TO_CANCEL)

@@ -1,5 +1,3 @@
-/* The column beside a cover: its opinions, and the one picker that puts a tag on it. */
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 
@@ -77,7 +75,6 @@ const adder = () =>
 	);
 const choices = () => [...document.querySelectorAll<HTMLElement>('[data-choice-id]')];
 
-/** Open the picker, and wait for the rows the server answered; one picked lately comes first. */
 async function openPicker(ids: string[]): Promise<void> {
 	pressWithMouse(adder()!);
 	await vi.waitFor(() => {

@@ -11,9 +11,7 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: not a control. It is a form on the one dialog (`Modal`, which is bits-ui),
-	   built from the shared field, box, chip and select. */
-	/* Renaming a batch of files from one template. */
+	/* WHY NOT BITS-UI: not a control. */
 	import { Button, Chip, Field, Modal, Select, TextInput, Hint } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { ApiError } from '$lib/api/client';
@@ -46,14 +44,9 @@
 
 	interface Props {
 		open?: boolean;
-		/** The files, in the order they are shown, which is the order `{n}` counts in. */
 		assetIds?: readonly string[];
-		/** Or a folder: every file it shows, in name order. Read when the sheet opens. */
 		folderId?: string | null;
-		/** Told once files have new names, so whoever drew them can say so. */
 		ondone?: () => void;
-		/** Where the plan comes from. The server's, always, except on a page that only shows the
-		 *  sheet and must write nothing. */
 		preview?: typeof previewRename;
 	}
 
@@ -73,13 +66,9 @@
 	let files = $state<string[]>([]);
 	let box = $state<HTMLInputElement | null>(null);
 
-	/* One file stored in more than one folder is renamed one copy at a time: the copies that can
-	   be, null until asked, so no plan is asked for before the copy is known. */
 	let copies = $state<FileCopy[] | null>(null);
 	let copy = $state<string | null>(null);
 
-	/* Every open starts from the same place: a template left over from the last batch is a
-	   template nobody chose for this one. */
 	$effect(() => {
 		if (!open) return;
 		template = STARTING_TEMPLATE;
@@ -91,7 +80,6 @@
 		void gather();
 	});
 
-	/* Which opening of the sheet is on screen: a slow answer about an earlier one is dropped. */
 	let opening = 0;
 
 	async function gather() {
@@ -108,7 +96,6 @@
 		} else gathered = assetIds.slice(0, MOST_FILES);
 		if (mine !== opening) return;
 		files = gathered;
-		// One file starts from its own name: "{n}" would give it a " 1" nobody asked for.
 		template = startingTemplate(gathered.length);
 		let found: FileCopy[] = [];
 		try {
@@ -121,13 +108,10 @@
 		if (mine !== opening) return;
 		const several = found.length > 1;
 		const free = several ? found.filter((one) => one.reason === null) : [];
-		// With none free, the first is still named, so its row in the plan says why.
 		copy = several ? (free[0] ?? found[0]).location_id : null;
 		copies = free;
 	}
 
-	/* Which plan was asked for last. The box asks on every pause in typing and the answers are
-	   not bound to come back in order: only the newest question's answer may reach the screen. */
 	let asked = 0;
 	let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -142,7 +126,6 @@
 		return () => clearTimeout(waiting);
 	});
 
-	/** How long the box waits after the last key before it asks. */
 	const PAUSE_MS = 250;
 
 	async function ask(batch: string[], words: string, rule: OnClash, chosen: string | null) {
@@ -166,7 +149,6 @@
 		return failure instanceof ApiError && failure.detail ? failure.detail : fallback;
 	}
 
-	/** The words the server fills, in the order people reach for them. */
 	const words = $derived(
 		plan
 			? WORD_ORDER.filter((word) => word in plan!.words && !(one && word === 'n'))
@@ -186,7 +168,6 @@
 
 	const quoted = (called?: string | null) => (called ? `"${called}"` : null);
 
-	/* The sheet's words follow the count: one file is named once its plan is read. */
 	const one = $derived(files.length === 1);
 	const name = $derived(one ? quoted(plan?.rows[0]?.before) : null);
 	const heading = $derived(`Rename ${name ?? filesSaid(files.length)}`);
@@ -235,17 +216,13 @@
 
 	const moves = (row: RenameRow) => row.state === 'renamed' || row.state === 'numbered';
 
-	/** A second sentence, after the first one's full stop, where there is one. */
 	const after = (said: ToastPiece[]) => (said.length > 0 ? [{ text: '. ' }, ...said] : []);
 
-	/** What Undo says when every name went back: one file by its name, several as a whole. */
 	const putBack = (renamed: number, before: string | undefined) =>
 		renamed === 1 && before ? `Restored the name ${before}` : 'Restored every name';
 
 	async function undo(receiptId: string, whole: string) {
 		try {
-			/* Through the record's own Undo, and said from its counts: a batch where some files
-			   were renamed again since goes back only in part, and says how many. */
 			const put = await undoDecision(receiptId);
 			toasts.show(undoneLine(put, whole, 'There was nothing left to undo'));
 			if (put.undone) ondone?.();
@@ -321,11 +298,9 @@
 			{#each plan.rows as row (row.asset_id)}
 				{@const note = rowNote(row)}
 				<li class="row" class:kept={!moves(row)}>
-					<!-- A file that cannot be renamed may be one this sheet was never told the name of. -->
 					<span class="before">{row.before || 'One file'}</span>
 					<Icon name="arrow_forward" size={16} />
 					<span class="after">{row.after || row.before}</span>
-					<!-- Always drawn, empty or not: the row lends four parts to four columns. -->
 					<span class="note">{note ?? ''}</span>
 				</li>
 			{/each}
@@ -370,11 +345,9 @@
 
 <style>
 	:global(.batch-rename) {
-		/* The width only. `.sheet` clamps it to the window. */
 		--sheet-inline: 44rem;
 	}
 
-	/* The copy, when there is one to choose, above the name it takes. */
 	.copy {
 		margin-block-end: var(--space-3);
 	}
@@ -385,7 +358,6 @@
 		gap: var(--space-2) var(--space-3);
 		align-items: baseline;
 		margin: 0 0 var(--space-4);
-		/* The words belong to the field above, so they stand off its help by the field's own gap. */
 		margin-block-start: var(--space-2);
 		font: var(--text-body-sm);
 		color: var(--sift-ink-3);
@@ -396,7 +368,6 @@
 		margin: 0;
 	}
 
-	/* A word is data: the braces and the mono are what a reader then finds in the box. */
 	.word {
 		font: var(--text-data);
 	}
@@ -418,7 +389,6 @@
 		font: var(--text-body-sm);
 	}
 
-	/* Each row lends its four parts to the list's columns, so every arrow stands in one column. */
 	.row {
 		display: contents;
 	}
@@ -442,12 +412,10 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* A reason can be a sentence; it wraps in its own column rather than squeezing the names. */
 	.note {
 		color: var(--sift-ink-3);
 	}
 
-	/* On a phone the reason goes under its two names, which keep the whole width. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.plan {
 			grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

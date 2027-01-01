@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The adapter: what it sends, what it refuses to send, and what it makes of what comes back.
-
-No network. The session is a stand-in that records the request and answers with whatever the test
-put there, which is what makes the two rules that matter testable at all: a 200 carrying `errors`
-is indistinguishable from a success at the socket, so it has to be proved at this seam.
-"""
 
 from __future__ import annotations
 
@@ -59,8 +53,6 @@ class _Answer:
 
 
 class _Session:
-    """Records what went out and answers with what the test put in."""
-
     def __init__(self, answers: list[_Answer]) -> None:
         self._answers = answers
         self.sent: list[dict[str, Any]] = []
@@ -71,14 +63,6 @@ class _Session:
 
 
 def _factory(session: _Session) -> SessionFactory:
-    """The adapter's session factory, standing in a fake for the real client.
-
-    Cast rather than annotated as what it really is. `SessionFactory` promises an `aiohttp`
-    session, the double is not one and cannot be without dragging the whole client in, and the
-    adapter only ever calls `post` and `get` on what it is handed. The cast says exactly that, at
-    the boundary, once, which is better than no annotation at all: with no return type mypy stops
-    checking the body entirely.
-    """
 
     @asynccontextmanager
     async def open_session(**_: Any) -> AsyncIterator[_Session]:
@@ -89,17 +73,10 @@ def _factory(session: _Session) -> SessionFactory:
 
 def _adapter(*answers: _Answer) -> tuple[StashBoxAdapter, _Session]:
     session = _Session(list(answers))
-    # A clock that never advances, so the pacing never actually sleeps in a test.
     return StashBoxAdapter(_factory(session), clock=lambda: 1000.0), session
 
 
 async def test_a_200_carrying_errors_is_a_failure_and_not_an_empty_result() -> None:
-    """The whole reason `errors` is read before `data`.
-
-    An unauthenticated query answers 200 with an errors array. Read `data` first and a dead key is
-    reported as "this person is not in the stash-box" for ever, which is the one failure nobody
-    would go looking for.
-    """
     adapter, _ = _adapter(_Answer({"errors": [{"message": "not authorized"}], "data": None}))
 
     with pytest.raises(StashBoxUnreachable) as refused:
@@ -117,7 +94,6 @@ async def test_the_key_travels_in_the_apikey_header() -> None:
 
 
 async def test_a_box_with_no_key_is_asked_without_one_rather_than_refused() -> None:
-    """An unkeyed box is a feature that is absent, not an error. Some queries need no key."""
     adapter, session = _adapter(_Answer({"data": {"searchPerformers": {"performers": []}}}))
 
     await adapter.search(dataclasses.replace(A_BOX, api_key=None), "anybody")
@@ -142,7 +118,6 @@ async def test_an_empty_term_asks_nobody_anything() -> None:
 
 
 async def test_a_performer_comes_back_in_sifts_words() -> None:
-    """Their vocabulary stops at this boundary: what comes out is a person with Sift's field keys."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -193,12 +168,6 @@ async def test_a_performer_comes_back_in_sifts_words() -> None:
     assert one.file_count == 12
     assert one.fields["aliases"] == ["Another"]
     assert one.fields["measurements"] == "32-B-24-34"
-    # The `urls[]` split, which is the mapping and not a formatting detail. A page somebody posts
-    # to is a username on a site; a page in a reference database is a link about them. Flattened
-    # into one list of addresses, the `site` object beside each one would be thrown away, and
-    # that object IS what says which of the two an address is.
-    # The Site is the ADDRESS'S host, never the box's "Site" beside it. A host Sift does not know
-    # comes out with a blank site, for the writer to ask the library about (`_accounts`).
     assert one.fields["accounts"] == [
         {"site": "", "handle": "esmewrenfield", "url": "https://example.com/esmewrenfield"}
     ]
@@ -207,7 +176,6 @@ async def test_a_performer_comes_back_in_sifts_words() -> None:
 
 
 async def test_a_superseded_id_is_followed_rather_than_orphaned() -> None:
-    """A stash-box merges two entries and the old id starts answering with a pointer."""
     adapter, session = _adapter(
         _Answer({"data": {"findPerformer": {"id": "old", "name": "Old", "merged_into_id": "new"}}}),
         _Answer({"data": {"findPerformer": {"id": "new", "name": "New"}}}),
@@ -221,11 +189,6 @@ async def test_a_superseded_id_is_followed_rather_than_orphaned() -> None:
 
 
 async def test_a_degenerate_fingerprint_is_never_sent() -> None:
-    """An all-zero perceptual hash is answered with dozens of unrelated scenes.
-
-    Refused before it goes out rather than filtered after, so a question that cannot mean anything
-    is never asked, which also means it does not spend one of this box's paced requests.
-    """
     adapter, session = _adapter()
 
     assert await adapter.recognise(A_BOX, {"phash": "0" * 16}) == []
@@ -233,7 +196,6 @@ async def test_a_degenerate_fingerprint_is_never_sent() -> None:
 
 
 async def test_a_perceptual_only_answer_with_a_pile_in_it_is_a_no() -> None:
-    """Their matching is fuzzy and capped: a long list is the matcher shrugging, not candidates."""
     scenes = [{"id": str(n), "title": f"Scene {n}"} for n in range(20)]
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [scenes]}}))
 
@@ -241,7 +203,6 @@ async def test_a_perceptual_only_answer_with_a_pile_in_it_is_a_no() -> None:
 
 
 async def test_an_exact_hash_answer_is_kept_however_many_come_back() -> None:
-    """An exact-file hash is an identity. The cap is about the FUZZY matcher, not about this."""
     scenes: list[dict[str, object]] = [{"id": str(n), "title": f"Scene {n}"} for n in range(20)]
     scenes[7]["fingerprints"] = [
         {"hash": "1234567890ABCDEF", "algorithm": "OSHASH", "duration": 60}
@@ -251,7 +212,6 @@ async def test_an_exact_hash_answer_is_kept_however_many_come_back() -> None:
     found = await adapter.recognise(A_BOX, {"oshash": "1234567890abcdef"})
 
     assert len(found) == 20
-    # The scene that carries the file's hash leads, because the caller keeps the first.
     assert found[0].remote_id == "7"
     assert found[0].confidence == EXACT
 
@@ -264,9 +224,6 @@ def _answered(*scenes: dict[str, Any]) -> _Answer:
 
 
 async def test_a_scene_that_came_back_on_the_picture_alone_is_not_exact() -> None:
-    """The oshash goes out beside the perceptual hash, so reading every answer as exact would
-    trust whichever of the two the box had matched. A clip of a few seconds could be given three
-    different films that way, each applied without anybody being asked."""
     adapter, _ = _adapter(
         _answered(
             {
@@ -299,8 +256,6 @@ async def test_a_scene_carrying_the_files_md5_is_exact() -> None:
 
 
 async def test_a_lone_scene_whose_picture_is_far_off_is_only_a_candidate() -> None:
-    """The box matches within its own distance; past the one Stash's tagger shows, it is no
-    evidence here."""
     far = f"{int(_OURS['phash'], 16) ^ 0x1FF:016x}"
     adapter, _ = _adapter(
         _answered({"id": "1", "fingerprints": [{"hash": far, "algorithm": "PHASH", "duration": 9}]})
@@ -312,7 +267,6 @@ async def test_a_lone_scene_whose_picture_is_far_off_is_only_a_candidate() -> No
 
 
 async def test_a_pile_is_a_no_when_the_exact_hash_sent_matched_none_of_it() -> None:
-    """Having SENT an oshash no longer lifts the ceiling: only a scene carrying it does."""
     scenes = [{"id": str(n), "title": f"Scene {n}"} for n in range(20)]
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [scenes]}}))
 
@@ -329,13 +283,6 @@ async def test_one_perceptual_answer_is_strong_but_not_certain() -> None:
 
 
 def test_a_picture_reported_as_minus_one_wide_is_not_the_biggest_one() -> None:
-    """A stash-box reports `width: -1` sometimes, and a broken picture then WINS on area.
-
-    The fixture matters more than it looks. `-1 x -1` is an area of one, so a broken picture of that
-    shape loses to anything real whether or not it was dropped, and a check built on one passes
-    with the guard deleted. Two negatives multiply to a large positive, which is the arrangement
-    where dropping it is the only thing standing between a screen and a picture that will not load.
-    """
     biggest = _picture(
         [
             {"url": "https://img/broken", "width": -4000, "height": -6000},
@@ -347,9 +294,6 @@ def test_a_picture_reported_as_minus_one_wide_is_not_the_biggest_one() -> None:
 
 
 def test_a_picture_with_no_size_is_ranked_after_every_sized_one_and_never_dropped() -> None:
-    """A box reports `width: -1` for a VECTOR logo, and for a studio whose only logo is one that
-    is the only picture there is: dropping it would leave linked Sites with none. Last, so any raster
-    wins; kept, so the cover fetch can draw it."""
     from sift.slices.stash_boxes.adapter import _pictures
 
     assert _pictures(
@@ -372,8 +316,6 @@ def test_nothing_at_all_is_no_picture() -> None:
 
 
 async def test_an_answer_survives_a_trip_through_the_cache() -> None:
-    """What goes into the cache has to come back out as the same thing, or a cached answer is a
-    different answer, which is the shape of bug nobody notices for a month."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -402,22 +344,7 @@ async def test_something_that_is_not_an_answer_is_a_failure_not_a_crash() -> Non
         await adapter.search(A_BOX, "anybody")
 
 
-# --- pictures -------------------------------------------------------------------------------
-#
-# Fetched by Sift rather than linked to, because Sift's own pages run under `img-src 'self'`. That
-# makes this a small proxy, and a proxy that will fetch whatever it is handed is a way into the
-# network the machine sits on, so all three refusals below are load-bearing.
-
-
 class _Bytes(_Answer):
-    """A picture arriving the way one actually arrives: in pieces.
-
-    `read(n)` on a response body returns whatever has arrived, not `n` bytes, so a double that
-    hands over everything in one go would pass a proxy that serves only the first packet. The pieces
-    are deliberately smaller than anything the code asks for, so a reader that does not loop is
-    caught rather than accidentally satisfied.
-    """
-
     PIECE = 3
 
     def __init__(
@@ -429,8 +356,6 @@ class _Bytes(_Answer):
     ) -> None:
         super().__init__(None, status, {"Content-Type": kind})
         self._bytes = body
-        # Overridable only so the cap test can hand over twelve megabytes without yielding it four
-        # million times. Everything else takes the mean default.
         self._piece = piece or self.PIECE
 
     async def iter_chunked(self, _size: int) -> AsyncIterator[bytes]:
@@ -450,8 +375,6 @@ def _getter(*answers: _Answer) -> tuple[StashBoxAdapter, _GetSession]:
 
 
 async def test_a_picture_on_another_host_is_never_fetched() -> None:
-    """The URL comes out of somebody else's stash-box. A doctored entry pointing at an address on
-    this machine's own network must not be fetched by a server that can reach it."""
     adapter, session = _getter()
 
     assert await adapter.picture(A_BOX, "http://10.0.0.1/admin") is None
@@ -459,16 +382,12 @@ async def test_a_picture_on_another_host_is_never_fetched() -> None:
 
 
 async def test_a_picture_that_is_not_an_image_is_refused() -> None:
-    """Served from Sift's own origin, so what it claims to be matters."""
     adapter, _ = _getter(_Bytes(b"<html>", kind="text/html"))
 
     assert await adapter.picture(A_BOX, "https://stashdb.example/img/1") is None
 
 
 async def test_a_vector_is_refused_everywhere_but_a_cover_fetch() -> None:
-    """The chooser's picture route hands a box's bytes to a browser as they are, and an SVG
-    served from Sift's own address is a document running under Sift's origin. Only a fetch whose
-    bytes go to the cover door, which draws one safely, takes it."""
     drawing = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
     adapter, _ = _getter(_Bytes(drawing, kind="image/svg+xml"))
 
@@ -490,28 +409,17 @@ async def test_a_picture_over_the_cap_is_refused_rather_than_read() -> None:
 
 
 async def test_a_picture_on_the_boxs_own_host_comes_back_with_its_type() -> None:
-    """The body is deliberately longer than one piece of the double.
-
-    A body no longer than one piece would come back whole even from a reader that does not loop.
-    """
     whole = b"\xff\xd8\xff" + b"a picture is longer than one packet" * 40
     adapter, session = _getter(_Bytes(whole, kind="image/jpeg"))
 
     got = await adapter.picture(A_BOX, "https://stashdb.example/img/1")
 
     assert got == (whole, "image/jpeg")
-    # No key on a request that does not need one. Stash-box images are public.
     assert "ApiKey" not in str(session.sent[0].get("headers", {}))
 
 
 async def test_a_picture_arrives_whole_rather_than_as_its_first_packet() -> None:
-    """A picture arriving in pieces is read whole.
-
-    A response body does not arrive in one piece and `read(n)` does not wait for n bytes: it
-    returns what is in the buffer. A reader that does not loop would serve the first packet: a 200,
-    a correct content type, and an image the browser could not finish drawing.
-    """
-    whole = bytes(range(256)) * 500  # comfortably more than any one read
+    whole = bytes(range(256)) * 500
     adapter, _ = _getter(_Bytes(whole))
 
     got = await adapter.picture(A_BOX, "https://stashdb.example/img/1")
@@ -520,13 +428,7 @@ async def test_a_picture_arrives_whole_rather_than_as_its_first_packet() -> None
     assert len(got[0]) == len(whole), "the picture came back truncated"
 
 
-# --- sites and tags, which come back the way a person does ----------------------------------------
-
-
 async def test_a_site_comes_back_as_a_site_in_sifts_words() -> None:
-    """Their word for one is a studio and it stops at this file. The parent comes across as a NAME
-    rather than as their id: a stash-box's id names a row in somebody else's library, so what a
-    person can be shown and asked about is the name."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -565,9 +467,6 @@ async def test_a_site_with_no_parent_carries_none_rather_than_an_empty_one() -> 
 
 
 async def test_a_tag_comes_back_with_its_one_category() -> None:
-    """One word, never a tree. A stash-box's group of categories is a grouping of CATEGORIES rather
-    than of tags, Sift has nowhere to keep it, and a second word beside the first would be a field
-    nothing fills in."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -594,8 +493,6 @@ async def test_a_tag_comes_back_with_its_one_category() -> None:
 
 
 async def test_a_name_that_is_only_spaces_asks_nobody_anything() -> None:
-    """Every one of these would otherwise send a request to three public services to ask about
-    nothing, through a throttle that exists to stop Sift doing that."""
     adapter, session = _adapter()
 
     assert await adapter.search_sites(A_BOX, "   ") == []
@@ -633,8 +530,6 @@ async def test_one_scene_by_id_is_asked_by_its_id_and_read_as_certain() -> None:
 
 
 async def test_a_superseded_id_that_leads_nowhere_answers_with_nothing() -> None:
-    """Followed once, because a chain of merges that loops is somebody else's bug and not something
-    to hang on, and the entry it was merged into can have been removed since."""
     adapter, _ = _adapter(
         _Answer({"data": {"findPerformer": {"id": "old", "name": "Old", "merged_into_id": "new"}}}),
         _Answer({"data": {"findPerformer": None}}),
@@ -656,12 +551,7 @@ async def test_a_pointer_to_itself_is_not_followed() -> None:
     assert len(session.sent) == 1
 
 
-# --- what a mark reads as -------------------------------------------------------------------------
-
-
 async def test_a_mark_reads_as_one_line_however_much_of_it_the_stash_box_carries() -> None:
-    """Tattoos and piercings arrive as a place and a description, and a stash-box often has only
-    one of the two. A record row reading "None: a rose" is worse than one reading "a rose"."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -691,9 +581,6 @@ async def test_a_mark_reads_as_one_line_however_much_of_it_the_stash_box_carries
     assert found[0].fields["tattoos"] == ["left arm: a rose", "right arm", "a star"]
 
 
-# --- what a service that is not answering looks like -----------------------------------------------
-
-
 async def test_an_id_the_box_does_not_know_answers_with_nothing() -> None:
     adapter, _ = _adapter(_Answer({"data": {"findPerformer": None}}))
 
@@ -710,8 +597,6 @@ async def test_a_refusal_the_service_gives_is_reported_by_its_status() -> None:
 
 
 async def test_a_connection_that_fails_names_the_box_and_never_the_address() -> None:
-    """A client error can carry the URL, and the URL can carry a key when somebody has configured
-    one that way, so what is reported is the message this file writes, never the exception."""
     import aiohttp
 
     class _Broken(_Session):
@@ -741,12 +626,7 @@ async def test_a_service_that_does_not_answer_in_time_says_so() -> None:
     assert "didn't respond in time." in str(refused.value)
 
 
-# --- reading a username out of an address----------------------------------------------------------
-
-
 async def test_an_address_with_nothing_after_the_host_carries_no_handle() -> None:
-    """A username is what somebody would type into a search box after seeing it on a filename, and
-    a Username spelled `www` is worse than no Username at all."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -757,18 +637,13 @@ async def test_an_address_with_nothing_after_the_host_carries_no_handle() -> Non
                                 "id": "p1",
                                 "name": "A Name",
                                 "urls": [
-                                    # Nothing after the host at all.
                                     {"url": "https://example.test/", "site": {"name": "A Site"}},
-                                    # A numeric id, which says the username is not the last piece.
                                     {"url": "https://example.test/1234", "site": {"name": "B"}},
-                                    # A file, for the same reason.
                                     {
                                         "url": "https://example.test/index.html",
                                         "site": {"name": "C"},
                                     },
-                                    # No site beside it, which does not matter (see below).
                                     {"url": "https://example.test/esmewrenfield"},
-                                    # And one that is a username.
                                     {"url": "https://example.test/neve", "site": {"name": "D"}},
                                 ],
                             }
@@ -781,9 +656,6 @@ async def test_an_address_with_nothing_after_the_host_carries_no_handle() -> Non
 
     found = await adapter.search(A_BOX, "a name")
 
-    # The two with a name in them are usernames (the one with no `site` beside it too, since the
-    # site is the address's host and never the box's word), and the three with none are LINKS.
-    # Dropping them would lose the one address a person's own site is ever given as.
     assert found[0].fields["accounts"] == [
         {"site": "", "handle": "esmewrenfield", "url": "https://example.test/esmewrenfield"},
         {"site": "", "handle": "neve", "url": "https://example.test/neve"},
@@ -794,11 +666,6 @@ async def test_an_address_with_nothing_after_the_host_carries_no_handle() -> Non
         "https://example.test/index.html",
     ]
 
-
-# --- a box whose creators are filed as studios -----------------------------------------------
-#
-# PMVStash is the real one: a creator there is found under studios, and a search for them among
-# performers comes back empty.
 
 A_CREATOR_BOX = Box(
     id="box-2",
@@ -818,29 +685,16 @@ _A_SCENE = {
 
 
 async def test_a_recognised_file_files_the_studio_as_a_PERSON_on_such_a_box() -> None:
-    """The half of the flag the SCAN goes through, which is how most files are recognised at all.
-
-    Without it every file matched on PMVStash would put its creator into `site`, and the enricher
-    would make a Site out of that field and attribute the file to nobody.
-
-    The creator comes first and the performers keep their places: a box can carry both, and on one
-    that files creators as studios the creator is the primary attribution.
-    """
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [[_A_SCENE]]}}))
 
     found = await adapter.recognise(A_CREATOR_BOX, {"oshash": "abc123abc123abc1"})
 
     assert found[0].fields["people"] == ["quillmoss", "Someone Else"]
-    # ...and the answer says which of them that is, in a field of its own rather than by position.
     assert found[0].fields["creator"] == "quillmoss"
-    # Absent rather than empty: `site` is the field that makes the enricher invent a site, and
-    # there is no site in this answer for it to invent one from.
     assert "site" not in found[0].fields
 
 
 async def test_a_person_picked_on_such_a_box_is_fetched_from_its_STUDIOS() -> None:
-    """The chooser's search reads studios there, so the id it hands back is a studio's, and the
-    link fetches by that id, so it must ask `findStudio`, not `findPerformer`."""
     adapter, session = _adapter(
         _Answer({"data": {"findStudio": {"id": "c1", "name": "quillmoss", "aliases": ["nu"]}}})
     )
@@ -854,23 +708,16 @@ async def test_a_person_picked_on_such_a_box_is_fetched_from_its_STUDIOS() -> No
 
 
 async def test_an_ordinary_box_still_fetches_a_person_from_its_PERFORMERS() -> None:
-    """The other side, so the rule cannot become "every box asks its studios"."""
     adapter, session = _adapter(_Answer({"data": {"findPerformer": {"id": "p1", "name": "Jane"}}}))
 
     assert await adapter.person(A_BOX, "p1") is not None
     assert "findPerformer" in session.sent[0]["json"]["query"]
 
 
-_THE_OLD_WORD = "platform"  # the old word, spelled once
+_THE_OLD_WORD = "platform"
 
 
 def test_a_kept_record_in_a_word_this_build_does_not_write_is_unreadable() -> None:
-    """The reader forgives nothing: the rows are rewritten by the schema (v14), not translated.
-
-    A reader that translated an old word on every read would keep it alive in the rows and hide the
-    next stale one the same way. `test_schema` proves the rewrite; this proves the reader does not
-    cover for a row the rewrite missed, so such a row is logged rather than hidden.
-    """
     kept = json.dumps(
         [{"source_id": "b", "remote_id": "s1", "subject": _THE_OLD_WORD, "name": "A Site"}]
     )
@@ -882,25 +729,16 @@ def test_a_kept_record_in_a_word_this_build_does_not_write_is_unreadable() -> No
 
 
 async def test_an_ordinary_box_still_files_the_studio_as_a_SITE() -> None:
-    """The other side, so the rule cannot quietly become "no box has sites".
-
-    Without this the branch could be inverted, or the flag ignored the other way, and the suite
-    would stay green while StashDB and FansDB stopped filing anything under a site.
-    """
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [[_A_SCENE]]}}))
 
     found = await adapter.recognise(A_BOX, {"oshash": "abc123abc123abc1"})
 
     assert found[0].fields["site"] == "quillmoss"
     assert found[0].fields["people"] == ["Someone Else"]
-    # And no creator is named, for the same reason the other way round: the studio here IS a site,
-    # it is already in `site`, and a `creator` on this answer would mark a site as a person.
     assert "creator" not in found[0].fields
 
 
 async def test_a_person_is_looked_for_among_the_STUDIOS_on_such_a_box() -> None:
-    """The question goes to the half of the service the creators are on, and what comes back is a
-    person, because that is what the entry describes here."""
     adapter, session = _adapter(
         _Answer(
             {
@@ -930,9 +768,6 @@ async def test_a_person_is_looked_for_among_the_STUDIOS_on_such_a_box() -> None:
 
 
 async def test_the_network_a_creator_posts_under_never_lands_on_their_RECORD() -> None:
-    """It is shown in the chooser, where it tells two entries apart and claims nothing, and it is
-    kept out of the fields: a site's name written under somebody's name on a person's record
-    reads as another person of the same name being distinguished."""
     adapter, _ = _adapter(
         _Answer(
             {
@@ -956,8 +791,6 @@ async def test_the_network_a_creator_posts_under_never_lands_on_their_RECORD() -
 
 
 async def test_such_a_box_offers_no_SITES_at_all() -> None:
-    """The mirror of the fault. Answering a site lookup with the creators would fill somebody's
-    Sites list with humans; an empty answer is the truth about a box like this."""
     adapter, session = _adapter()
 
     assert await adapter.search_sites(A_CREATOR_BOX, "quillmoss") == []
@@ -965,7 +798,6 @@ async def test_such_a_box_offers_no_SITES_at_all() -> None:
 
 
 async def test_an_ordinary_box_still_asks_the_PERFORMERS() -> None:
-    """The case the three above must not break."""
     adapter, session = _adapter(
         _Answer({"data": {"searchPerformers": {"performers": [{"id": "p1", "name": "Somebody"}]}}})
     )
@@ -977,12 +809,6 @@ async def test_an_ordinary_box_still_asks_the_PERFORMERS() -> None:
 
 
 def test_a_term_with_no_words_in_it_ranks_nothing_and_marks_nothing() -> None:
-    """The list comes back exactly as the service ranked it.
-
-    Every entry answers "all nought of the words", so partitioning would be a no-op that still
-    rewrote every record, and marking them all as answering everything would be a claim about a
-    question nobody asked. The service's own order is the only honest answer here.
-    """
     found = [
         FoundRecord(source_id="box", remote_id="1", subject=Subject.PERSON, name="Jane"),
         FoundRecord(source_id="box", remote_id="2", subject=Subject.PERSON, name="Doe"),
@@ -993,14 +819,6 @@ def test_a_term_with_no_words_in_it_ranks_nothing_and_marks_nothing() -> None:
 
 
 def test_the_entries_answering_every_word_typed_lead_the_chooser() -> None:
-    """A stash-box's search matches ANY of the words, because it is built to complete one somebody
-    is typing. Ask for a two-word name and it answers with the person and nine others who share a
-    first name or a surname, and the nine look exactly as much like answers.
-
-    Marked and moved rather than dropped: an entry filed under a spelling nobody here would type,
-    an accent, a middle name, comes back only through the fuzzy half, and dropping it would make
-    them unreachable through Sift while the service itself finds them.
-    """
     found = [
         FoundRecord(source_id="box", remote_id="1", subject=Subject.PERSON, name="Jane Someone"),
         FoundRecord(source_id="box", remote_id="2", subject=Subject.PERSON, name="Jane Doe"),
@@ -1013,8 +831,6 @@ def test_the_entries_answering_every_word_typed_lead_the_chooser() -> None:
 
 
 def test_a_name_matched_only_in_part_is_kept_and_marked() -> None:
-    # The half that would be lost by filtering. Nothing here is thrown away; the screen draws the
-    # rest behind a press, with a count.
     found = [FoundRecord(source_id="box", remote_id="1", subject=Subject.PERSON, name="Jane")]
 
     marked = ranked(found, "jane doe")
@@ -1024,8 +840,6 @@ def test_a_name_matched_only_in_part_is_kept_and_marked() -> None:
 
 
 def test_a_word_is_matched_against_every_name_an_entry_goes_by() -> None:
-    """ "Any of them finds it" is the rule everywhere else in Sift, so somebody typing a stage name
-    must not be told there is no such person."""
     found = [
         FoundRecord(
             source_id="box",
@@ -1041,8 +855,6 @@ def test_a_word_is_matched_against_every_name_an_entry_goes_by() -> None:
 
 
 def test_the_services_own_order_is_kept_within_each_half() -> None:
-    # A stable partition rather than a sort: their ranking is fine, and re-ordering inside a half
-    # would be Sift second-guessing a service about its own data.
     found = [
         FoundRecord(source_id="box", remote_id=str(n), subject=Subject.PERSON, name=name)
         for n, name in enumerate(["Jane Doe", "Jane Someone", "Jane Doe Two", "Jane Else"])
@@ -1052,48 +864,23 @@ def test_the_services_own_order_is_kept_within_each_half() -> None:
 
 
 def test_the_scene_query_asks_for_every_field_the_record_reads() -> None:
-    """The request and the mapper are two halves of one agreement, and only one of them is visible
-    when a field goes missing.
-
-    A field dropped from the query costs nothing at the mapper: `raw.get("tags")` answers None, the
-    record comes back without them, and the rule that would have imported them has nothing to act
-    on. Nothing raises and nothing on screen says which half is at fault.
-    """
     for asked in ("title", "details", "release_date", "production_date", "code", "duration"):
         assert asked in _BY_FINGERPRINT, asked
-    # The four that are nested, each with the one sub-field the mapper reads off it.
     assert "tags { name }" in _BY_FINGERPRINT
-    # The studio's other names, parent and addresses too: they are what tell a creator from a
-    # studio.
     assert "studio { id name aliases parent { id name } urls { url } }" in _BY_FINGERPRINT
     assert "performers { as performer { id name } }" in _BY_FINGERPRINT
-    # What says which of the hashes sent a scene actually matched.
     assert "fingerprints { hash algorithm duration }" in _BY_FINGERPRINT
     assert "urls { url" in _BY_FINGERPRINT
 
 
 def test_a_kept_answer_that_is_not_a_list_of_records_reads_as_nothing() -> None:
-    """The tolerant reader's own refusal, and the one arm of it nothing reached.
-
-    A single unreadable link row would take out the reconcile screen, the pile waiting to be
-    enriched, and therefore the WHOLE Organize board, so every shape this can be handed answers
-    with an empty list rather than raising. A payload that decodes to JSON but is not a list of
-    records is one of those shapes: a version that wrote an object, or a truncated array that
-    happened to close.
-    """
     assert from_json('{"not": "a list"}') == []
     assert from_json('"a bare string"') == []
     assert from_json("null") == []
-    # And the known positive beside them, so this is a refusal rather than a reader that always
-    # answers with nothing.
     assert from_json("[]") == []
 
 
-# --- the way out: a stored route is a tunnel id, resolved by the downloads' own resolver ---------
-
-
 def _routed(route: str | None, opened: list[str | None], *, up: bool = True) -> Any:
-    """A route opener standing in for `EgressRouter.through`: records what it was asked to open."""
 
     @asynccontextmanager
     async def through(asked: str | None) -> AsyncIterator[str | None]:
@@ -1120,7 +907,6 @@ async def _ask_through(route: str | None, *, up: bool = True) -> tuple[_Session,
 
 
 async def test_a_tunnel_id_is_resolved_to_its_proxy_address_and_never_sent_as_one() -> None:
-    """A stored id handed to the client AS the proxy would reach nothing."""
     session, opened = await _ask_through("01TUNNELID")
 
     assert opened == ["01TUNNELID"]
@@ -1130,7 +916,7 @@ async def test_a_tunnel_id_is_resolved_to_its_proxy_address_and_never_sent_as_on
 async def test_a_stored_proxy_address_is_used_as_it_stands() -> None:
     session, opened = await _ask_through("http://127.0.0.1:3128")
 
-    assert opened == []  # an address is not a tunnel id, and is not looked up as one
+    assert opened == []
     assert session.sent[0]["proxy"] == "http://127.0.0.1:3128"
 
 
@@ -1151,14 +937,10 @@ async def test_a_tunnel_that_is_down_refuses_in_the_boxes_words_and_sends_nothin
         match=r"isn't connected or was deleted\. Turn it on in Settings > Sites and Tunnels, or select another one in Settings > Stash-boxes\.",
     ):
         await adapter.search(dataclasses.replace(A_BOX, route="01T"), "anybody")
-    assert session.sent == []  # never a fall back to the machine's own address
+    assert session.sent == []
 
 
 async def test_a_box_on_a_private_address_gets_the_whole_guard_and_only_its_proxy() -> None:
-    """No host is exempt: the boxes Sift asks are the official public ones, so the session is opened
-    with the box's way out and nothing that could loosen the public-only rule for its endpoint. The
-    refusal itself is proved against a real loopback listener in the download slice's `test_net.py`.
-    """
     asked: list[dict[str, Any]] = []
     session = _Session([_Answer({"errors": [{"message": "stop here"}]})])
 
@@ -1175,16 +957,7 @@ async def test_a_box_on_a_private_address_gets_the_whole_guard_and_only_its_prox
     assert asked == [{"proxy": None}]
 
 
-# --- which Site an address is filed under -------------------------------------------------------
-#
-# The box names a `site` beside each address, and that name is its word for the KIND of link:
-# "Reddit User", "Studio Profile", "Modeling Agency", "Home". A library filed by it would grow Sites
-# called exactly that, holding unrelated sites' usernames and every agency side by side. The Site
-# is the address's own host, named the way the icon pack that ships with Sift names it.
-
-
 def _a_person_listing(*urls: tuple[str, str]) -> _Answer:
-    """A box's answer about one person whose `urls[]` are these (address, the box's word) pairs."""
     return _Answer(
         {
             "data": {
@@ -1220,7 +993,6 @@ async def test_an_address_is_filed_under_its_hosts_site_never_under_the_boxs_wor
 
 
 async def test_a_site_the_box_spells_another_way_takes_the_name_sift_gives_it() -> None:
-    """The box's own spelling of a real site is still the box's word: the pack's name wins."""
     adapter, _ = _adapter(_a_person_listing(("https://justfor.fans/esmewren", "JustForFans")))
 
     found = await adapter.search(A_BOX, "esme")
@@ -1243,7 +1015,6 @@ async def test_a_page_on_a_known_sites_subdomain_is_that_site() -> None:
 
 
 async def test_a_host_the_pack_does_not_know_carries_no_site_and_never_the_boxs_word() -> None:
-    """Blank, for the writer to ask the library about, never "Home" or "Modeling Agency"."""
     adapter, _ = _adapter(
         _a_person_listing(
             ("https://esmewren.example.test/about/esmewren", "Home"),
@@ -1269,7 +1040,6 @@ async def test_a_reference_database_is_still_a_link_whatever_the_box_calls_it() 
 
 
 async def test_a_stash_boxs_own_page_is_a_link_never_a_username() -> None:
-    """ThePornDB, StashDB and FansDB are the reference databases themselves: a page about a person."""
     pages = (
         "https://theporndb.net/performers/esme-wrenfield",
         "https://stashdb.org/performers/esmewren",
@@ -1285,7 +1055,6 @@ async def test_a_stash_boxs_own_page_is_a_link_never_a_username() -> None:
 
 
 def _a_listing_of_sites(*urls: tuple[str, dict[str, Any]]) -> _Answer:
-    """A box's answer about one person whose `urls[]` carry these whole `site` objects."""
     performer = {
         "id": "p1",
         "name": "Esme Wrenfield",
@@ -1298,7 +1067,6 @@ def _a_listing_of_sites(*urls: tuple[str, dict[str, Any]]) -> _Answer:
 async def test_a_site_the_box_files_as_a_database_is_a_link_whatever_its_host(
     category: str,
 ) -> None:
-    """A host no list knows, read as a reference by the box's own category for its site."""
     page = "https://refs.example.test/people/esmewren"
     site = {"name": "Refbook", "url": "https://refs.example.test/", "category": {"name": category}}
     adapter, session = _adapter(_a_listing_of_sites((page, site)))
@@ -1334,12 +1102,6 @@ async def test_a_persons_own_home_page_with_no_name_in_it_is_a_link() -> None:
 
 
 async def test_a_page_tab_a_channel_id_and_the_film_database_are_not_usernames() -> None:
-    """The name in a page's address, never the tab showing, the channel's id or a slug about them.
-
-    Read by the kernel (`sift.kernel.urls.username_in`, whose own tests hold every shape); this
-    holds the adapter to it: a tab is taken off, an address with no name in it and the film
-    database's page are links: none of them becomes a username, and so none becomes an alias.
-    """
     adapter, _ = _adapter(
         _a_person_listing(
             ("https://www.manyvids.com/Profile/1001/esmewren/Store/Videos", "ManyVids"),
@@ -1359,14 +1121,7 @@ async def test_a_page_tab_a_channel_id_and_the_film_database_are_not_usernames()
     ]
 
 
-# --- the box's own ids for the people and the site a scene names ----------------------------------
-
-
 async def test_a_recognised_scene_keeps_the_boxs_own_id_for_each_person_and_its_site() -> None:
-    """The query asks for `performer { id name }` and `studio { id name }`, and a mapper that
-    dropped both ids would leave a person a confirmed match INVENTED a bare name with no link, and
-    the cover a link brings would never come. The id is the performer's whatever name the credit uses, so it
-    is keyed by the name that goes into `people`: that is the name the writer makes the row under."""
     scene = {
         "id": "s1",
         "title": "A Clip",
@@ -1387,15 +1142,11 @@ async def test_a_recognised_scene_keeps_the_boxs_own_id_for_each_person_and_its_
     }
     assert found.id_for("person", " jane somebody ") == "pf-1"
     assert found.id_for("person", "someone with no id") is None
-    # ...and the ids survive being KEPT, which is where the apply reads them from: a match is
-    # written to Sift's own table and read back before anything is applied.
     (kept,) = from_json(as_json([found]))
     assert kept.refs == found.refs
 
 
 async def test_on_a_creators_box_the_studios_id_is_the_CREATORS() -> None:
-    """The studio is a person on such a box, so its id lands under the kind its name does: a
-    site id for a name that is made into a person would link nobody."""
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [[_A_SCENE]]}}))
 
     (found,) = await adapter.recognise(A_CREATOR_BOX, {"oshash": "abc123abc123abc1"})
@@ -1404,7 +1155,6 @@ async def test_on_a_creators_box_the_studios_id_is_the_CREATORS() -> None:
 
 
 def test_a_kept_record_with_no_ids_or_ids_of_a_strange_shape_still_reads() -> None:
-    """Every record kept before the ids were carries none, and must read exactly as it did."""
     plain = json.dumps(
         [{"source_id": "b", "remote_id": "r", "subject": "asset", "name": "A Clip", "fields": {}}]
     )
@@ -1414,12 +1164,7 @@ def test_a_kept_record_with_no_ids_or_ids_of_a_strange_shape_still_reads() -> No
     assert [one.refs for one in from_json(strange)] == [{}]
 
 
-# --- the edges of an answer ------------------------------------------------------------------------
-
-
 async def test_a_box_set_to_a_tunnel_where_no_tunnels_exist_refuses_and_sends_nothing() -> None:
-    """Built with no route opener (a caller that has no tunnels to hand in), a tunnel id is a
-    box that cannot be asked, never one asked directly from the machine's own address."""
     session = _Session([])
     adapter = StashBoxAdapter(_factory(session), clock=lambda: 1000.0)
 
@@ -1438,7 +1183,6 @@ async def test_a_person_the_creators_box_has_no_studio_for_answers_with_nothing(
 
 
 async def test_a_credit_that_is_not_a_record_is_passed_over_and_the_rest_kept() -> None:
-    """One malformed entry in a scene's credits costs that credit, not the scene."""
     scene = {
         "id": "s1",
         "title": "A Clip",
@@ -1469,11 +1213,6 @@ def test_a_kept_kind_whose_ids_are_all_empty_is_left_out_and_the_others_kept() -
     assert [one.refs for one in from_json(kept)] == [{"person": {"Jane Doe": "pf-1"}}]
 
 
-# --- a creator a box files as a studio under a network -----------------------------------------
-#
-# Some boxes keep every creator as a studio named "<handle> (<network>)" beneath a studio for the
-# network. Such a studio is the creator's username on the network's Site, never a Site.
-
 A_FAN_BOX = Box(id="box-3", name="FansDB", endpoint="https://fans.example/graphql", api_key="k")
 
 
@@ -1487,8 +1226,6 @@ def _creator_scene(studio: dict[str, Any]) -> dict[str, Any]:
 
 
 async def test_a_creator_studio_under_a_network_is_a_username_on_the_networks_site() -> None:
-    """The Site is the one the creator's own page is on, and the name is the studio's without the
-    network in brackets. No `site` at all: that field is what would make a Site of the creator."""
     studio = {
         "id": "c9",
         "name": "quillmoss (OnlyFans)",
@@ -1507,7 +1244,6 @@ async def test_a_creator_studio_under_a_network_is_a_username_on_the_networks_si
         {"site": "OnlyFans", "handle": "quillmoss", "url": "https://onlyfans.com/quillmoss"}
     ]
     assert found[0].fields["people"] == ["Esme Wrenfield"]
-    # The box's id for the studio is kept with the answer, under the username it now is.
     assert found[0].refs["username"] == {"quillmoss": "c9"}
     assert "site" not in found[0].refs
 
@@ -1541,12 +1277,10 @@ async def test_a_creator_with_no_page_lands_on_the_site_the_pack_names_the_netwo
 @pytest.mark.parametrize(
     ("studio", "site"),
     [
-        # A producer's label under its owner: no brackets, so a Site.
         (
             {"id": "c1", "name": "Marrowvale Studios", "parent": {"id": "n", "name": "Marrowvale"}},
             "Marrowvale Studios",
         ),
-        # Brackets that are not the parent's name, under a network the pack knows: a Site.
         (
             {
                 "id": "c1",
@@ -1555,12 +1289,10 @@ async def test_a_creator_with_no_page_lands_on_the_site_the_pack_names_the_netwo
             },
             "Marrowvale Studio (Official)",
         ),
-        # The creator shape on a network no page and no pack names: left a Site, never invented.
         (
             {"id": "c1", "name": "quillmoss (Quillhouse)", "parent": {"name": "Quillhouse"}},
             "quillmoss (Quillhouse)",
         ),
-        # No parent at all: a Site.
         ({"id": "c1", "name": "quillmoss (OnlyFans)"}, "quillmoss (OnlyFans)"),
     ],
 )
@@ -1596,7 +1328,6 @@ async def test_a_box_whose_studios_are_people_never_reads_one_as_a_username() ->
 
 
 def test_a_network_is_called_by_its_own_name_and_never_the_boxs_bracket() -> None:
-    """Only the bracket goes; a name that is nothing but the bracket is left alone."""
     assert network_name("Harbour Network") == "Harbour Network"
     assert network_name("Quillhouse (Network)") == "Quillhouse"
     assert network_name("Quillhouse (network) ") == "Quillhouse"
@@ -1613,8 +1344,6 @@ def test_a_network_is_called_by_its_own_name_and_never_the_boxs_bracket() -> Non
     ],
 )
 def test_no_site_a_box_names_carries_the_network_bracket_in_its_name(raw: dict[str, Any]) -> None:
-    """The network is a mark on a Site (its Sites within), never a word in its name: not the
-    network's own name, and not the parent a studio names, whatever the box spells."""
     found = _site(A_BOX, raw, confidence=1.0)
 
     for said in (found.fields.get("name"), found.fields.get("parent")):
@@ -1622,8 +1351,6 @@ def test_no_site_a_box_names_carries_the_network_bracket_in_its_name(raw: dict[s
 
 
 def test_a_studios_parent_carries_its_own_name_and_the_boxs_id_under_both_spellings() -> None:
-    """So the parent a studio names is made under its own name and linked to that studio by id,
-    and a network's own record agrees with the Site that name made, keeping the box's spelling."""
     studio = _site(
         A_BOX,
         {
@@ -1647,12 +1374,8 @@ def test_a_studios_parent_carries_its_own_name_and_the_boxs_id_under_both_spelli
         {"id": "s2", "name": "Quillhouse", "parent": {"id": "n1", "name": "Quillhouse (Network)"}},
         confidence=1.0,
     )
-    # The flagship IS the network: one Site, which names no parent rather than itself.
     assert "parent" not in flagship.fields
     assert flagship.refs == {}
-
-
-# --- a creator's own studio, with no network above it ------------------------------------------
 
 
 def _a_creators_scene(*performers: str) -> dict[str, Any]:
@@ -1675,8 +1398,6 @@ def _a_creators_scene(*performers: str) -> dict[str, Any]:
 
 
 async def test_a_creators_own_store_crediting_her_is_her_username_and_never_a_site() -> None:
-    """Her studio, her store page among its links, her on the scene: a username on ManyVids, filed
-    with the box's id for the studio so her picture is kept the way a network creator's is."""
     scene = _a_creators_scene("Esme Wrenfield")
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [[scene]]}}))
 
@@ -1694,7 +1415,6 @@ async def test_a_creators_own_store_crediting_her_is_her_username_and_never_a_si
 
 
 async def test_a_scene_of_her_studio_that_does_not_credit_her_stays_a_site_for_now() -> None:
-    """One sign of two: filed as before, and asked about on Organize once its scenes are counted."""
     scene = _a_creators_scene("Wren Halloway")
     adapter, _ = _adapter(_Answer({"data": {"findScenesBySceneFingerprints": [[scene]]}}))
 
@@ -1705,7 +1425,6 @@ async def test_a_scene_of_her_studio_that_does_not_credit_her_stays_a_site_for_n
 
 
 def test_a_creators_first_page_on_a_host_sift_knows_names_the_site() -> None:
-    """A page on a host Sift has no name for is passed over for the next one it does."""
     from sift.slices.stash_boxes.adapter import creator_account
 
     found = creator_account(
@@ -1725,8 +1444,6 @@ def test_a_creators_first_page_on_a_host_sift_knows_names_the_site() -> None:
 
 
 def test_a_scenes_evidence_reads_only_the_fingerprints_it_can_compare() -> None:
-    """A malformed entry or an empty hash says nothing, and a perceptual hash is measured only
-    against one that was sent."""
     from sift.slices.stash_boxes.adapter import _evidence
 
     scene = {
@@ -1739,7 +1456,6 @@ def test_a_scenes_evidence_reads_only_the_fingerprints_it_can_compare() -> None:
     }
     assert _evidence(scene, {"OSHASH": "abc123abc123abc1"}) == (True, None)
     assert _evidence({"fingerprints": None}, {"PHASH": "ffffffffffffffff"}) == (False, None)
-    # Of several perceptual hashes the nearest is kept, and one that cannot be measured is not.
     nearest = {
         "fingerprints": [
             {"algorithm": "PHASH", "hash": "fffffffffffffff0"},

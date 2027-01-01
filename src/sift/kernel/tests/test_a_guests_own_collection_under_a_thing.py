@@ -1,7 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A guest's own collection is counted by nobody, under one Site or person too: filing a file into
-one moves no count of the Filter panel under any thing, whether read off the counts kept under it
-or counted from the files."""
 
 from __future__ import annotations
 
@@ -35,7 +32,6 @@ async def _shelved(db: Database, owner: str | None, file: str) -> None:
 async def _told(
     access: Repository, viewers: list[Viewer], terms: list[Where], *, walked: bool
 ) -> list[object]:
-    """Each viewer's Has row under each thing: a guest's own collection is still named to them."""
     told: list[object] = []
     for viewer in viewers:
         for term in terms:
@@ -59,7 +55,6 @@ async def test_a_guests_own_collection_moves_no_count_under_any_thing(
 ) -> None:
     things = await _things(temp_db, access, world, actors)
     viewers, terms = _ways(actors), _asked(things)
-    # Under some Site or person, and in no collection yet.
     lonely = things.shelf.files[8]
     before = await _told(access, viewers, terms, walked=walked)
 
@@ -68,6 +63,5 @@ async def test_a_guests_own_collection_moves_no_count_under_any_thing(
     assert await _told(access, viewers, terms, walked=walked) == before
     await columns_agree(access, actors, things)
 
-    # The same file in the library's own collection does move a count: the question reaches it.
     await _shelved(temp_db, None, lonely)
     assert await _told(access, viewers, terms, walked=walked) != before

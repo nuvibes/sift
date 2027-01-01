@@ -72,7 +72,6 @@ test('the flyout draws the last five picks first, marked, then every collection 
 	const list = page.locator('.pick .list').filter({ hasText: STEM }).first();
 	await expect(list.locator('.item').filter({ hasText: nameOf('I') })).toBeVisible();
 
-	/* Every row this spec made, in drawn order, with whether it wears the mark. */
 	const rows = await list.locator('.item').evaluateAll(
 		(items, stem) =>
 			items

@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a run's History line counts for each reader: the files in Hidden are left out while Hidden
-is locked. The runs are closed by the real ledger and the lines said by the feed's own builder."""
 
 from __future__ import annotations
 
@@ -38,14 +36,11 @@ WHY = "It couldn't be read."
 
 @dataclass
 class Library:
-    """A library of made-up files, one admin's Hidden, and the runs over them."""
-
     database: Database
     access: Repository
     admin: Viewer
 
     async def files(self, *names: str, hidden: int = 0) -> list[str]:
-        """Files of these names, the first `hidden` of them in the admin's Hidden."""
         ids = [new_id() for _name in names]
         for at, (one, name) in enumerate(zip(ids, names, strict=True)):
             await self.database.execute(
@@ -76,7 +71,6 @@ class Library:
     async def scan(
         self, done: list[tuple[str | None, bool]], unreadable: tuple[str, ...] = ()
     ) -> None:
-        """A scan's run: each file it finished, and whether it was new; then those that failed."""
         book = Ledger(self.database, families_of={"probe": Family.SCAN})
         for asset_id, new in done:
             book.finished("probe", duration_ms=1, ok=True, asset_id=asset_id, arrived=new)
@@ -86,7 +80,6 @@ class Library:
         await book.settle({}, settings={})
 
     async def ran(self, **payload: Any) -> None:
-        """A run's line as an earlier Sift wrote it."""
         async with self.database.write() as connection:
             await record_event(
                 connection,
@@ -97,7 +90,6 @@ class Library:
             )
 
     async def line(self, **reader: Any) -> tuple[str, list[str]]:
-        """The run's line for the admin, Hidden locked unless said, and what it opens to."""
         viewer = replace(self.admin, **reader)
         presses, _total = await presses_recent(self.database, viewer, verb="ran")
         (event,) = [press.event for press in presses]
@@ -130,7 +122,6 @@ async def library(
 async def test_the_files_in_hidden_are_left_out_until_it_is_open(
     library: Library, monkeypatch: pytest.MonkeyPatch, kept: int
 ) -> None:
-    """Whether they are among the files listed or past them."""
     monkeypatch.setattr(run_failures, "DONE_KEPT", kept)
     files = await library.files("a.mp4", "b.mp4", "c.mp4", "d.mp4", "e.mp4", hidden=3)
     await library.scan([(one, at != 1) for at, one in enumerate(files)])
@@ -143,7 +134,6 @@ async def test_the_files_in_hidden_are_left_out_until_it_is_open(
 
 
 async def test_a_locked_tile_does_not_put_a_hidden_file_back_in_the_line(library: Library) -> None:
-    """Hidden shown as locked tiles says a file is there, and never its name."""
     await library.scan([(one, True) for one in await library.files("sealed", "beach", hidden=1)])
     assert await library.line(concealment=Concealment.PLACEHOLDER) == (
         "You ran Scan in 42 s: 1 file, 1 new",
@@ -185,7 +175,6 @@ async def test_past_the_list_a_file_is_counted_as_it_was_when_the_run_ended(
 async def test_a_file_deleted_since_is_counted_unless_it_was_in_hidden(library: Library) -> None:
     sealed, beach, dune = await library.files("sealed.mp4", "beach.mp4", "dune.mp4", hidden=1)
     await library.scan([(one, True) for one in (sealed, beach, dune)])
-    # So that there is something in Hidden still.
     await library.files("other.mp4", hidden=1)
     await library.database.execute("DELETE FROM assets WHERE id IN (?, ?)", (sealed, beach))
     line, opens = await library.line()
@@ -218,7 +207,6 @@ async def test_a_run_whose_every_file_was_deleted_says_so_where_its_count_opens(
 async def test_past_the_list_the_deleted_ones_are_said_to_be_among_the_newest(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The line keeps its newest files alone, so nobody knows how many of the rest are gone."""
     monkeypatch.setattr(run_failures, "DONE_KEPT", 3)
     files = await library.files("a.mp4", "b.mp4", "c.mp4", "d.mp4", "e.mp4")
     await library.scan([(one, True) for one in files])
@@ -261,7 +249,6 @@ async def test_a_run_that_did_not_name_every_file_says_no_count_while_hidden_is_
 ) -> None:
     (beach,) = await library.files("beach.mp4")
     await library.scan([(beach, True), (None, False)])
-    # Nobody without a PIN has hidden anything.
     assert (await library.line())[0].endswith(": 2 files, 1 new")
     await library.give_pin()
     assert (await library.line())[0] == "You ran Scan in 42 s"

@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A product's bar on Activity: its two ends range over one set of files.
-
-The count of what is lacking reads only read files with a copy there, and so does the denominator:
-a whole library's would count every unread file, every file with no copy and every photo as done.
-"""
 
 from __future__ import annotations
 
@@ -31,7 +26,7 @@ pytestmark = pytest.mark.unit
 
 _EPOCH = 1_700_000_000
 
-#: The seek into a file's copies, as an older and a newer SQLite each word it.
+# quirk: A newer SQLite words the same step of a query plan differently
 _SEEKS_LOCATIONS = re.compile(
     r"SEARCH l (?:EXISTS )?USING (?:COVERING INDEX ix_loc_present|INDEX ix_loc_asset)"
     r" \(asset_id=\?\)"
@@ -109,10 +104,9 @@ async def test_done_is_the_files_that_have_it_while_a_first_import_is_still_bein
         await _file(temp_db, library_root, "video", pictures=both),
         await _file(temp_db, library_root, "image", pictures=(DerivativeKind.THUMB,)),
     }
-    await _file(temp_db, library_root, "video")  # read, and lacking both
-    await _file(temp_db, library_root, "video", read=False)  # coming
-    await _file(temp_db, library_root, "image", read=False)  # coming, for a thumbnail only
-    # Neither end counts a file with no copy there, nor one the read or this work gave up on.
+    await _file(temp_db, library_root, "video")
+    await _file(temp_db, library_root, "video", read=False)
+    await _file(temp_db, library_root, "image", read=False)
     await _file(temp_db, library_root, "video", present=False, pictures=both)
     await _given_up(
         temp_db, await _file(temp_db, library_root, "video", read=False), VerdictProduct.PROBE
@@ -185,7 +179,6 @@ async def test_a_count_among_some_files_seeks_only_those(
 
 
 def _counts_a_bar_is_drawn_from() -> list[tuple[str, str, tuple[object, ...]]]:
-    """Every statement the Activity screen's bars are counted by, with values to bind."""
     probe = VerdictProduct.PROBE.value
     statements: list[tuple[str, str, tuple[object, ...]]] = [
         ("unread", identity._COUNT_UNREAD, (probe,)),
@@ -227,26 +220,16 @@ async def test_a_count_a_bar_is_drawn_from_walks_the_library_once_and_seeks_the_
     statement: str,
     params: tuple[object, ...],
 ) -> None:
-    """Each count is one pass over the files and an index seek per file into every other table.
-
-    About twenty of these make one count of what is still to come, which is over a second on a
-    library of a hundred thousand files already. One of them walking a second table per file
-    instead of seeking it would turn that second into minutes, and nothing on screen would say why.
-    """
-    del content_store  # the store is what builds the schema the statements read
+    del content_store
     plan = await temp_db.fetch_all(
         "EXPLAIN QUERY PLAN " + statement,  # nosemgrep: sift-no-string-built-sql
         params,
     )
     steps = [str(row["detail"]) for row in plan]
     walks = [step for step in steps if step.startswith("SCAN ")]
-    # The files never read are a partial index of their own, walked instead of the library.
     unread = label == "unread" or label.startswith("coming ")
-    # A count by kind may walk the files in kind order (`ix_assets_media`): still one walk.
     by_kind = label.endswith(" by kind")
     whole = ["SCAN a", "SCAN a USING INDEX ix_assets_media"] if by_kind else ["SCAN a"]
-    # A newer SQLite reads that index alone when it holds every column the count needs and says
-    # "COVERING": the same walk of the same rows, so either wording is the one walk.
     partial = [
         "SCAN a USING INDEX ix_assets_unread",
         "SCAN a USING COVERING INDEX ix_assets_unread",
@@ -254,6 +237,4 @@ async def test_a_count_a_bar_is_drawn_from_walks_the_library_once_and_seeks_the_
     allowed = partial if unread else whole
     assert len(walks) == 1 and walks[0] in allowed, (label, steps)
     if "asset_locations" in statement:
-        # A newer SQLite runs a correlated EXISTS as a semi-join and names the step
-        # "SEARCH l EXISTS USING ...": the same seek per file, so either wording is the seek.
         assert any(_SEEKS_LOCATIONS.fullmatch(s) for s in steps), steps

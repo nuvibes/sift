@@ -1,41 +1,21 @@
 <script lang="ts" module>
 	import type { IconName } from '$lib/design/icons';
 
-	/** One place a row of the list goes to: a real address, with the glyph and the name it has everywhere. */
 	export interface Destination {
 		id: string;
 		href: string;
 		label: string;
 		icon: IconName;
-		/** How many things are there, at the end of the row. */
 		count?: number;
-		/** What the count counts, where the name does not say it ("39 waiting"). */
 		unit?: string;
-		/**
-		 * Takes a plain press instead of following the link, for a place that opens over the screen
-		 * (a Settings section). The row stays a real link either way.
-		 */
 		open?: (event: MouseEvent) => void;
-		/** A press of the row's own at its end, for the one thing done there without going in. */
 		act?: { icon: IconName; name: string; label: string; pressed: boolean; press: () => void };
 	}
 </script>
 
 <script lang="ts">
-	/* NOT ON THE GALLERY: it is the list the phone's Library and More screens are made of, and both are
-	   screens of their own at a real address; the rows it is built from (`DataRows`, `DataRow`) are
-	   drawn on the gallery in every state they have. */
+	/* NOT ON THE GALLERY: it is the list the phone's Library and More screens are made of, and both are screens of their own at a real address; the rows it is built from (`DataRows`, `DataRow`) are drawn on the gallery in every state they have. */
 
-	/*
-	 * A list of places to go, one row each: the glyph, the name, and the chevron that says the row
-	 * leads somewhere.
-	 *
-	 * The rows are the shared list's rows, so they have its height, its hairline between two rows and
-	 * its hover ground. What this adds is that the WHOLE row is the link: the link's own box is the
-	 * words, and a press on the row's inset beside them would otherwise do nothing, which on a phone
-	 * is a press that misses. A link rather than a pressable row because each row is an address: it
-	 * can be opened in a new tab, copied and read as a link.
-	 */
 	import Button from '$lib/components/common/Button.svelte';
 	import DataRow from '$lib/components/common/DataRow.svelte';
 	import DataRows from '$lib/components/common/DataRows.svelte';
@@ -45,7 +25,6 @@
 
 	interface Props {
 		items: readonly Destination[];
-		/** Names the list for a screen reader. */
 		label: string;
 	}
 
@@ -89,8 +68,6 @@
 </div>
 
 <style>
-	/* The row is what the link covers, so the row is what it is positioned against. Bounded by this
-	   file's own wrapper: no other list's rows are reached. */
 	.places :global(.line) {
 		position: relative;
 	}
@@ -105,7 +82,6 @@
 		font: var(--text-body);
 	}
 
-	/* The whole row, the inset included, is the press. */
 	.go::after {
 		content: '';
 		position: absolute;
@@ -121,7 +97,6 @@
 		box-shadow: var(--focus-ring);
 	}
 
-	/* Over the link's cover, so its press is its own. */
 	.act {
 		position: relative;
 		z-index: 1;
@@ -141,7 +116,6 @@
 		font: var(--text-data);
 	}
 
-	/* Quieter than the name: it says where the row goes, and the name is what the row is. */
 	.onward {
 		display: inline-flex;
 		color: var(--sift-ink-3);

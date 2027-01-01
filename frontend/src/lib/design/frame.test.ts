@@ -1,5 +1,3 @@
-/* A screen that lays itself out gets the whole box, and the layout knows which those are. */
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +7,8 @@ import { describe, expect, it } from 'vitest';
 const ROUTES = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'routes');
 const LAYOUT = join(ROUTES, '+layout.svelte');
 
-/** Components that ARE a frame with something particular in them. */
 const FRAMES = ['PageFrame', 'AssetGrid', 'EntityGrid'];
 
-/** Every `+page.svelte`, as the route id SvelteKit gives it. */
 function routes(): { id: string; body: string }[] {
 	const found: { id: string; body: string }[] = [];
 	const walk = (at: string) => {
@@ -32,7 +28,6 @@ function routes(): { id: string; body: string }[] {
 	return found;
 }
 
-/** The one place a screen is chosen at RUNTIME rather than written into the route. */
 const PANEL_REGISTRY = resolve(
 	dirname(fileURLToPath(import.meta.url)),
 	'..',
@@ -40,7 +35,6 @@ const PANEL_REGISTRY = resolve(
 	'panels.ts'
 );
 
-/** The components one of the registry's two maps can hand a route, as paths on disk. */
 function registered(map: 'PANELS' | 'DETAILS'): string[] {
 	const body = readFileSync(PANEL_REGISTRY, 'utf8');
 	const lib = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +50,6 @@ function registered(map: 'PANELS' | 'DETAILS'): string[] {
 		.map((match) => join(lib, match[2]));
 }
 
-/** The markup half of a component, with its comments stripped so a mention in prose does not count. */
 function markupOf(body: string): string {
 	return body.slice(body.lastIndexOf('</script>')).replace(/<!--[\s\S]*?-->/g, '');
 }
@@ -66,17 +59,13 @@ function holdsAFrame(body: string): boolean {
 	return FRAMES.some((name) => markup.includes(`<${name}`));
 }
 
-/** Screens that fill the box WITHOUT a frame, each with its reason. */
 const WITHOUT_A_FRAME: Record<string, string> = {
 	'/theater': 'playing cells fill exactly the height of the box, and the wall never scrolls'
 };
 
-/* The component gallery's screens belong to its own repository, nested at `routes/design/` and
- * absent from a clone. */
 const GALLERY = '/design';
 const inGallery = (id: string) => id === GALLERY || id.startsWith(`${GALLERY}/`);
 
-/** The library components a route draws, as paths on disk. */
 function drawn(body: string): string[] {
 	const lib = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 	const markup = markupOf(body);
@@ -85,8 +74,6 @@ function drawn(body: string): string[] {
 		.map((match) => join(lib, match[2]));
 }
 
-/** Whether this route draws a frame at all. Deliberately "contains one" rather than "opens with
- * one". */
 function drawsAFrame(body: string): boolean {
 	if (holdsAFrame(body)) return true;
 	if (drawn(body).some((path) => holdsAFrame(readFileSync(path, 'utf8')))) return true;
@@ -101,14 +88,10 @@ function drawsAFrame(body: string): boolean {
 	return panels.length > 0 && panels.every((path) => holdsAFrame(readFileSync(path, 'utf8')));
 }
 
-/** The route ids the layout gives the whole box to. */
 function declared(): Set<string> {
 	const body = readFileSync(LAYOUT, 'utf8');
 	const block = body.slice(body.indexOf('const FULL_BLEED_ROUTES'));
-	// To `]);` and not to the first `]`. Half these ids hold one (`/organize/[queue]`), so stopping
-	// at the first `]` would read the list only as far as the third entry.
 	const list = block.slice(block.indexOf('['), block.indexOf(']);') + 1);
-	/* Comments stripped first. */
 	const written = list.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 	return new Set([...written.matchAll(/'([^']+)'/g)].map((match) => match[1]));
 }
@@ -129,7 +112,6 @@ describe('the layout and the frames agree about which screens lay themselves out
 		).toEqual([]);
 	});
 
-	/** The ids on the list that draw no frame, on one side of the gallery's line. */
 	function unframedOnTheList(gallery: boolean): string[] {
 		const framed = new Set(
 			routes()

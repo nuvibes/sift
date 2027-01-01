@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The backup folder read for the rule in `retention`: this library's backups, their moments and
-sizes, and what a set of figures keeps and deletes among them.
-
-A backup's moment is the one its name carries, never the file's time, which a copy to another
-drive can change.
-"""
 
 from __future__ import annotations
 
@@ -21,8 +15,6 @@ from sift.slices.backup.retention import Dated, Reason, Tiers, verdicts
 
 @dataclass(frozen=True, slots=True)
 class KeptBackup:
-    """One of this library's backups in the folder."""
-
     name: str
     taken_at: float
     size_bytes: int
@@ -31,9 +23,6 @@ class KeptBackup:
 
 @dataclass(frozen=True, slots=True)
 class Keeping:
-    """What a set of figures keeps, newest first with its reason, and what it deletes. Nothing goes
-    where the folder could not be read whole (`readable` false)."""
-
     folder: str
     readable: bool
     kept: tuple[tuple[KeptBackup, Reason], ...]
@@ -45,8 +34,6 @@ class Keeping:
 
 
 def dated_in(folder: Path, library: str) -> list[KeptBackup]:
-    """This library's backups in `folder`, automatic and saved by hand. Blocking. An absent folder
-    holds none; any other failure to read it raises, so nothing is decided on half a listing."""
     try:
         entries = [one for one, _entry in listed(folder)]
     except FileNotFoundError:
@@ -68,7 +55,6 @@ def dated_in(folder: Path, library: str) -> list[KeptBackup]:
 
 
 def keeping_of(folder: str, listed: Sequence[KeptBackup], tiers: Tiers) -> Keeping:
-    """The rule over a listing: the one function the preview, the press and the schedule share."""
     by_name = {one.name: one for one in listed}
     found = verdicts([Dated(one.name, one.taken_at, one.by_hand) for one in listed], tiers, day_of)
     return Keeping(

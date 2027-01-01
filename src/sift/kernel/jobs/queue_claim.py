@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Taking work out: the claim, the caps it honours, and what has the queue to itself."""
 
 from __future__ import annotations
 
@@ -27,35 +26,12 @@ log = get_logger("sift.kernel.jobs.queue")
 
 _NOTHING_PAUSED = Pause()
 
-#: Whether a worker's next claim would be something a person pressed: anything queued and claimable
-#: at the waited-on urgency or better, one seek of `ix_jobs_claim_by_id`. Asked by the process's own
-#: loops before each piece of housekeeping, so nothing a person waits on shares the database.
 _SOMEBODY_WAITING = """
 SELECT EXISTS (SELECT 1 FROM jobs
                 WHERE state = 'queued' AND priority <= ?
                   AND (run_after IS NULL OR run_after <= ?)) AS waiting
 """
 
-# The claim. `attempts` goes up on the attempt, not on the failure, so a job whose handler takes the
-# process down still runs out of attempts and stops. One seek per kind of work and timing that
-# waits (`ix_jobs_claim_heads`), so a claim reads a few dozen rows however long the queue and
-# whatever is at its cap; and the rows put off to a moment now past (`ix_jobs_queued_later`), which
-# go before the work of their urgency that never waited: a settle asked for during a run runs in it.
-# Then the read (the scan family: a file's first step) up to its cap, so files keep arriving, and
-# every other worker on the oldest work: no kind waits while another runs. Held products are read
-# row by row.
-# A row whose file's storage is known (`storage`) is outside the heads: while that storage's lane is
-# full (`:full`) the rows of the types that read their file (`:reads`) are passed over without being
-# read, and the rest are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order
-# as the heads. The storages are found by a seek each (`stored`), never a read of their rows.
-# On the background's turn (`:turn`, `BACKGROUND_TURN`) each kind's first row at the background's
-# urgency is sought as well, and goes after everything a person waits on and before the rest.
-# A walk somebody pressed goes before older pressed work and a scan of what just changed (`:urgent`),
-# while no pressed walk runs: one row that brings a folder in never waits out thousands of per-file
-# rows. At its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks
-# its root.
-# The pass over every folder names no root and hands the walks out: known by its type (`:every`).
-# The tasks a pause of products leaves free are given by id (`:free`, `queue_by_product`).
 _CLAIM = """
 WITH RECURSIVE stored(storage) AS (
      SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
@@ -201,14 +177,12 @@ RETURNING *
 
 
 def reading_types() -> list[str]:
-    """The job types that read files or walk folders."""
     from sift.kernel.jobs.worker_pool import registered_families
 
     return sorted(kind for kind, family in registered_families().items() if family is Family.SCAN)
 
 
 def walk_giving_types() -> str:
-    """The types that hand out a walk of every folder, as `:every` takes them."""
     from sift.kernel.jobs.registry import walk_giving_job_types
 
     return json.dumps(sorted(walk_giving_job_types()))
@@ -221,8 +195,6 @@ def _kept_types() -> frozenset[str]:
 
 
 class _Beside(TypedDict):
-    """The walks at their cap with a place beside it, as `claim_parameters` takes them."""
-
     beside: list[str]
     pressed: list[str]
     walk_pressed: bool
@@ -242,12 +214,6 @@ def claim_parameters(
     turn: bool = False,
     by_product: HeldByProduct = NOTHING_BY_PRODUCT,
 ) -> dict[str, object]:
-    """`_CLAIM`'s parameters: the types at their cap, quiet hours (open, types), the held products,
-    the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), the storages whose
-    lane is full (`lanes.full_storages`), the walks at their cap a pressed one may run beside,
-    whether a pressed walk runs already, so the next waits its turn, the types that read their file
-    and so wait for its storage, whether the background has its turn (`BACKGROUND_TURN`), and what
-    a pause of products holds and leaves free (`queue_by_product`)."""
     reading = reading_types()
     return {
         "reading": json.dumps(reading),
@@ -272,7 +238,6 @@ def claim_parameters(
     }
 
 
-# The kinds with rows waiting for a full storage, each with that storage: a seek for each pair.
 _BEHIND_A_LANE = """
 SELECT kind.value AS type, lane.value AS storage
   FROM json_each(:reads) AS kind, json_each(:full) AS lane
@@ -282,9 +247,6 @@ SELECT kind.value AS type, lane.value AS storage
 """
 
 
-# A walk somebody or the watcher asked for (some named files, or one folder) runs beside a whole
-# walk at its type's cap, in one place of its own (`narrow`), and a whole one a person pressed in
-# another (`pressed`), a folder pressed included: what fills those places now, of these types.
 _ASKED_RUNNING = """
 SELECT type,
        json_type(payload, '$.paths') IS NOT NULL
@@ -297,8 +259,6 @@ SELECT type,
         OR json_type(payload, '$.folder_id') IS NOT NULL)
 """
 
-# The pressed walk the claim takes next, ahead of its place by urgency and age (`_CLAIM`): the head
-# of each of these types' pressed rows, where it is a walk, a seek each. None while one is running.
 _WALK_NEXT = """
 SELECT walk.id, walk.priority
   FROM json_each(:reading) AS kind
@@ -320,9 +280,6 @@ SELECT walk.id, walk.priority
  LIMIT 1
 """
 
-# Which of those types wait as walks (a root and no file, as `_TO_READ` reads a walk): one seek of
-# each type's oldest waiting row, so a type of per-file rows is never read through for an asked-for
-# walk it cannot hold.
 _WALKS_WAITING = """
 SELECT kind.value AS type FROM json_each(?) AS kind
  WHERE (SELECT json_type(walk.payload, '$.asset_id') IS NULL FROM jobs AS walk
@@ -334,8 +291,6 @@ _RUNNING_BY_TYPE = (
     "SELECT type, COUNT(*) AS running FROM jobs WHERE state = 'running' GROUP BY type"
 )
 
-# THE QUEUE TO ITSELF: whether a job of a type that has it (`worker_pool._EXCLUSIVE`) runs or waits
-# claimable now. Asked inside the write lock, so a seek of `ix_jobs_by_type` per type and state.
 _EXCLUSIVE_HELD = """
 SELECT state FROM jobs
  WHERE type IN (?*)
@@ -343,9 +298,6 @@ SELECT state FROM jobs
    AND (state = 'running' OR run_after IS NULL OR run_after <= ?)
 """
 
-# The claim of named types only: an exclusive one waiting, or what a pause of everything leaves to
-# run (`registry._WATCHED`). `+priority` keeps the planner on the types' own waiting rows rather than
-# every waiting row in claim order, inside the write lock.
 _CLAIM_ONLY = """
 UPDATE jobs
    SET state = 'running',
@@ -369,7 +321,6 @@ UPDATE jobs
 RETURNING *
 """
 
-# A walk of named files, of a kind of walk with a place for one, or work a worker is kept for.
 _SMALL_WALK = """state = 'queued' AND (run_after IS NULL OR run_after <= :now)
    AND type IN (SELECT value FROM json_each(:types))
    AND (type IN (SELECT value FROM json_each(:kept)) OR json_type(payload, '$.paths') IS NOT NULL)"""
@@ -404,7 +355,6 @@ RETURNING *
     SMALL=_SMALL_WALK,
 )
 
-# What a benchmark holds back: every waiting row the claim would take now, but its own kind.
 _PAUSE_CLAIMABLE = """
 UPDATE jobs SET state = 'paused', stop_wanted = ?, updated_at = ?
  WHERE id IN (
@@ -422,14 +372,12 @@ RETURNING id
 async def _claim_only(
     connection: Connection, worker_id: str, now: int, types: Sequence[str], hold: tuple[bool, str]
 ) -> Job | None:
-    """`_CLAIM_ONLY` for these types."""
     sql, params = in_clause(_CLAIM_ONLY, types)
     rows = await _fetch(connection, sql, (worker_id, now, now, now, now, *params, *hold))
     return _claimed(rows, worker_id)
 
 
 def _claimed(rows: Sequence[Row], worker_id: str) -> Job | None:
-    """The row a claim took, as a job, logged; None where it took nothing."""
     if not rows:
         return None
     job = _to_job(rows[0])
@@ -443,11 +391,7 @@ def _claimed(rows: Sequence[Row], worker_id: str) -> Job | None:
     return job
 
 
-#: Why a claim took nothing at all: the library takes no writes, or a job with the queue to
-#: itself runs or waits.
 STOPPED_WRITING, STOPPED_EXCLUSIVE = "writing_stopped", "exclusive"
-#: Why a claim passed a kind over: at its cap, paused (a cap of zero), its readiness not met, its
-#: quiet hours closed, or its files on a storage with every place taken.
 HELD_CAP, HELD_PAUSED, HELD_NOT_READY, HELD_QUIET = "cap", "paused", "not_ready", "quiet_hours"
 HELD_LANE = "lane_full"
 
@@ -455,7 +399,6 @@ HELD_LANE = "lane_full"
 def _held_by(
     caps: Mapping[str, int], full: Collection[str], not_ready: Collection[str], quiet: QuietHold
 ) -> dict[str, str]:
-    """The kinds a claim passed over and why, from what it already knew: no statement."""
     held = {kind: HELD_QUIET for kind in (() if quiet.open else quiet.types)}
     held.update(dict.fromkeys(not_ready, HELD_NOT_READY))
     held.update({kind: HELD_PAUSED if caps.get(kind, 1) <= 0 else HELD_CAP for kind in full})
@@ -463,12 +406,6 @@ def _held_by(
 
 
 def _capped(limits: Mapping[str, int] | None) -> dict[str, int]:
-    """The caps a claim must honour: what the pool was told, plus what the work itself declares.
-
-    A type declared `alone` does its own work twice when two run, on any machine and any setting,
-    so its cap is a floor of one that a setting may not raise (`min`), and a type paused at zero
-    stays paused. Read through the registry, so every claimer honours it and not only the pool.
-    """
     from sift.kernel.jobs.worker_pool import registered_alone
 
     merged = dict(limits or {})
@@ -478,11 +415,7 @@ def _capped(limits: Mapping[str, int] | None) -> dict[str, int]:
 
 
 class Claiming(ByProduct):
-    """Taking work out of the queue."""
-
     async def somebody_waiting(self) -> bool:
-        """Whether anything a person is waiting for is queued and claimable now. See
-        `_SOMEBODY_WAITING`."""
         row = await self._db.fetch_one(_SOMEBODY_WAITING, (WAITED_ON_PRIORITY, int(self._now())))
         return bool(row is not None and row["waiting"])
 
@@ -495,18 +428,6 @@ class Claiming(ByProduct):
         only: Collection[str] | None = None,
         small_walks: bool = False,
     ) -> Job | None:
-        """Take the next job, atomically. Returns None when there is nothing to take. What `pause`
-        holds by its products is passed over; what it holds by type is `limits`' to say
-        (`Holding.caps`). With `only`, nothing but those types is taken, and with `small_walks`
-        nothing but a walk of named files and the types a worker is kept for, by the same caps,
-        readiness and quiet hours.
-
-        The count and the claim share one short `write()` block, so no other writer starts a capped
-        type between them; readiness and quiet hours are asked BEFORE the lock.
-
-        Nothing is claimed before the file's start-up check has answered, nor ever once it is
-        found damaged: every job writes.
-        """
         await self._db.checked()
         if self._db.damage.writing_stopped:
             self.claim_stopped = STOPPED_WRITING
@@ -514,7 +435,6 @@ class Claiming(ByProduct):
         self.claim_stopped = None
         now = self._now()
         held_back = await self._not_ready_types()
-        # QUIET HOURS, asked before the lock for the reason readiness is: it is a settings read.
         quiet = await self._held()
         hold = (quiet.open, json.dumps(sorted(quiet.types)))
         by_product = await self.held_by_product(pause, held_back)
@@ -530,9 +450,6 @@ class Claiming(ByProduct):
             lanes_full = {kind: why for kind, why in self.held_by.items() if why == HELD_LANE}
             self.held_by = lanes_full | _held_by(caps, full, held_back, quiet)
 
-            # A JOB THAT HAS THE QUEUE TO ITSELF IS ALONE ON THE MACHINE (the device's benchmark
-            # must measure the machine, not other work): while one runs nothing else is claimed, and
-            # while one waits it is the only thing that can be. Asked inside the lock with the claim.
             if exclusive:
                 sql, params = in_clause(_EXCLUSIVE_HELD, exclusive)
                 states = {row["state"] for row in await _fetch(connection, sql, (*params, now))}
@@ -573,7 +490,6 @@ class Claiming(ByProduct):
         by_product: HeldByProduct,
         beside: _Beside,
     ) -> list[Row]:
-        """The claim of any work, with what the queue knows of its storages and turns."""
         asked = claim_parameters(
             worker_id,
             now,
@@ -589,7 +505,6 @@ class Claiming(ByProduct):
         return await self._take(connection, asked)
 
     async def small_walk_waits(self) -> bool:
-        """Whether the worker kept for short walks has one to take: a read, for that worker."""
         rows = await self._db.fetch_all(_WALKS_WAITING, (json.dumps(reading_types()),))
         kept = _kept_types()
         types = {str(row["type"]) for row in rows} | kept
@@ -611,8 +526,6 @@ class Claiming(ByProduct):
         beside: Collection[str],
         hold: tuple[bool, str],
     ) -> Job | None:
-        """`_CLAIM_SMALL_WALK`, of each kind with a place: under its cap, or beside it for a walk
-        of named files."""
         waiting = await _fetch(connection, _WALKS_WAITING, (json.dumps(reading_types()),))
         kept = _kept_types() - set(at_capacity)
         walks = {str(row["type"]) for row in waiting}
@@ -631,7 +544,6 @@ class Claiming(ByProduct):
         )
 
     async def _take(self, connection: Connection, asked: Mapping[str, object]) -> list[Row]:
-        """The row `_CLAIM` takes, counted towards the background's turn and its storage's places."""
         rows = list(await connection.execute_fetchall(_CLAIM, asked))
         await self._note_the_full_lanes(connection, asked, took=bool(rows))
         for row in rows:
@@ -644,8 +556,6 @@ class Claiming(ByProduct):
     async def _note_the_full_lanes(
         self, connection: Connection, asked: Mapping[str, object], *, took: bool
     ) -> None:
-        """Say which kinds wait behind a full lane, and have each place freed there said while they
-        do. Only a claim that took nothing knows no other storage has rows waiting."""
         behind: list[Row] = []
         if asked["full"] != "[]" and asked["reads"] != "[]":
             pairs = {"reads": asked["reads"], "full": asked["full"]}
@@ -655,15 +565,12 @@ class Claiming(ByProduct):
         rows_wait({str(row["storage"]) for row in behind}, nowhere_else=not took)
 
     def _count_the_turn(self, priority: int) -> None:
-        """Count a claim towards the background's turn, or give the turn up to the row that had it.
-        Work somebody waits on is outside the count, as the turn never goes before it."""
         if priority >= BACKGROUND_PRIORITY:
             self._since_background = 0
         elif priority > WAITED_ON_PRIORITY:
             self._since_background += 1
 
     async def pause_waiting_for_benchmark(self, *, chunk: int = PAUSE_CHUNK) -> int:
-        """Pause, as the benchmark's, every waiting row the claim would take now. How many."""
         from sift.kernel.jobs.worker_pool import exclusive_job_types
 
         quiet = await self._held()
@@ -686,7 +593,6 @@ class Claiming(ByProduct):
     async def _beside_the_cap(
         connection: Connection, at_capacity: Collection[str], limits: Mapping[str, int] | None
     ) -> _Beside:
-        """Which walks at their cap, not paused, have a place free beside it."""
         reading = reading_types()
         if not reading:
             return _Beside(beside=[], pressed=[], walk_pressed=False)
@@ -708,13 +614,8 @@ class Claiming(ByProduct):
 
     @staticmethod
     async def _at_capacity(connection: Connection, limits: Mapping[str, int]) -> set[str]:
-        """The job types that already have as many running as they are allowed."""
         if not limits:
             return set()
-        # A type capped at zero is paused, and it is at capacity whether or not anything of it is
-        # running. It has to be added from the limits rather than found in the rows below: a paused
-        # type has nothing running, so it never appears in a count of what is running, and reading
-        # only those rows would let the one thing that must not start be the one thing that does.
         paused = {job_type for job_type, limit in limits.items() if limit <= 0}
         rows = await _fetch(connection, _RUNNING_BY_TYPE, ())
         return paused | {

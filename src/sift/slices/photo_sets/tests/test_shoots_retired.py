@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The step that retires proposing shoots: their tables and the pass's jobs go, every Photo Set a
-shoot became stays exactly as it was."""
 
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ from sift.slices.photo_sets import shoots_retired
 
 pytestmark = pytest.mark.integration
 
-#: The tables as the last build that proposed shoots created them.
 _OLD_TABLES = (
     "CREATE TABLE shoot_proposals (id TEXT PRIMARY KEY,"
     " person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,"
@@ -43,7 +40,6 @@ _JOB = (
 
 
 async def _library_from_before(connection: Connection, waiting: int = 1) -> None:
-    """Shoots waiting and filed, a set one became with its pictures and cover, the pass's jobs."""
     for statement in _OLD_TABLES:
         await connection.execute(statement)
     await connection.execute(
@@ -78,7 +74,6 @@ async def _library_from_before(connection: Connection, waiting: int = 1) -> None
 
 
 async def _every_row(database: Database) -> dict[str, list[tuple[Any, ...]]]:
-    """Every table but the retired ones and the job rows, whole, in a fixed order."""
     names = await database.fetch_all(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
         " AND name NOT LIKE 'shoot_%' AND name NOT IN ('jobs', 'job_tallies', 'job_family_tallies', 'job_holds')"
@@ -100,7 +95,6 @@ async def _tables(database: Database) -> set[str]:
 
 
 async def test_the_step_drops_the_shoots_and_keeps_every_set(temp_db: Database) -> None:
-    """Twice is once; every other table is the same row for row."""
     await temp_db.initialize_schema()
     async with temp_db.write() as connection:
         await _library_from_before(connection)
@@ -115,7 +109,6 @@ async def test_the_step_drops_the_shoots_and_keeps_every_set(temp_db: Database) 
     jobs = await temp_db.fetch_all("SELECT id FROM jobs WHERE id LIKE 'job-%' ORDER BY id")
     assert [row["id"] for row in jobs] == ["job-other"]
     assert await temp_db.fetch_all("SELECT * FROM job_holds WHERE name = 'shoots_look'") == []
-    # The set a shoot became, its pictures and its cover.
     kept = await temp_db.fetch_all("SELECT cover_asset_id, origin FROM photo_sets")
     assert [(row["cover_asset_id"], row["origin"]) for row in kept] == [("asset-1", "shoot")]
 
